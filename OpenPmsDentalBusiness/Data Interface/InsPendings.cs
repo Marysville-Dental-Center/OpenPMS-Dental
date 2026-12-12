@@ -90,17 +90,6 @@ namespace OpenPmsDentalBusiness {
 			return Db.NonQ(command);
 		}
 
-		///<summary>Patient merge moves inspending.PatNum and inspending.PatNumSubscriber from patFrom to patTo with the other patient columns
-		///(Patients.StringArrayPatNumForeignKeys). Afterwards a row whose patient and subscriber became the same person must be Self; this sets that.
-		///Returns the number of rows changed.</summary>
-		public static long FixRelationshipAfterMerge(long patTo) {
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetLong(MethodBase.GetCurrentMethod(),patTo);
-			}
-			string command="UPDATE inspending SET Relationship="+POut.Int((int)Relat.Self)+" WHERE PatNum="+POut.Long(patTo)
-				+" AND PatNumSubscriber="+POut.Long(patTo)+" AND Relationship!="+POut.Int((int)Relat.Self);
-			return Db.NonQ(command);
-		}
 		#endregion Modification Methods
 
 		#region Misc Methods

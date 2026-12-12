@@ -1,7 +1,7 @@
 // Packages ADOPT-PORTAL-EMAIL and UNIQUE-EMAIL: adoption keeps the patient portal column patient._portal_active_email and its unique key
 // (owner decision of 2026-11-25), fork step 2026120501 makes it every patient's e-mail address (owner, 2026-12-05), the schema verifier allows
-// them with exactly the expected definitions, and the program loads, saves, merges and backs up patients with them there. A shared address on
-// save is the rule's message; "same for family" copies phones only; a merge moves the address.
+// them with exactly the expected definitions, and the program loads, saves and backs up patients with them there. A shared address on save is
+// the rule's message; "same for family" copies phones only. A merge moves the address too: the OpenPMS API's (mergePatients, step 2; SP-STMT).
 // A fresh development database (the seed dump and the 24.3 convert chain), the office's column and key added as a patient portal made them
 // (active patients only), then adopted with every fork migration step. Synthetic rows only. Skipped (inconclusive) when the local MariaDB does not answer.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
@@ -209,25 +209,6 @@ namespace ForkMigrationTests {
 			Family family=Patients.GetFamily(patientGuarantor.PatNum);
 			PatientEditSameForFamily patientEditSameForFamily=new PatientEditSameForFamily(Patients.GetPat(patientGuarantor.PatNum),family);
 			Assert.IsTrue(patientEditSameForFamily.EmailPhoneSameForFamily || PrefC.GetBool(PrefName.SameForFamilyCheckboxesUnchecked));
-		}
-
-		[TestMethod]
-		public void Patients_Merge_MovesTheEmail() {
-			//The patient merged into has none: it gets the address, and the patient merged from (archived) has none left.
-			Patient patientTo=NewPatient("");
-			Patient patientFrom=NewPatient("kept.merge@example.test");
-			Assert.IsTrue(Patients.MergeTwoPatients(patientTo.PatNum,patientFrom.PatNum));
-			Assert.AreEqual("kept.merge@example.test",Patients.GetPat(patientTo.PatNum).Email);
-			Assert.AreEqual("",Patients.GetPat(patientFrom.PatNum).Email);
-			Assert.AreEqual(1,PIn.Int(DataCore.GetScalar("SELECT COUNT(*) FROM patient WHERE _portal_active_email='kept.merge@example.test'")));
-			Assert.AreEqual(1,PIn.Int(DataCore.GetScalar("SELECT COUNT(*) FROM securitylog WHERE PatNum="+POut.Long(patientTo.PatNum)
-				+" AND LogText LIKE 'Patient merge: the e-mail address of PatNum "+POut.Long(patientFrom.PatNum)+" was cleared and given to%'")));
-			//It has its own: it keeps it, and the other's is cleared.
-			Patient patientTo2=NewPatient("kept.merge2@example.test");
-			Patient patientFrom2=NewPatient("kept.merge3@example.test");
-			Assert.IsTrue(Patients.MergeTwoPatients(patientTo2.PatNum,patientFrom2.PatNum));
-			Assert.AreEqual("kept.merge2@example.test",Patients.GetPat(patientTo2.PatNum).Email);
-			Assert.AreEqual("",Patients.GetPat(patientFrom2.PatNum).Email);
 		}
 
 		[TestMethod]

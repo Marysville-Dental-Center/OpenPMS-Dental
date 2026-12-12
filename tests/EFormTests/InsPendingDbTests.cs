@@ -361,24 +361,7 @@ namespace EFormTests {
 		}
 		#endregion Conversion
 
-		#region Patient merge, delete, Database Maintenance, Patient List Add
-		[TestMethod]
-		public void PatientMerge_MovesRowsAndFixesSelf() {
-			Patient patientTo=InsertPatient("Keep","Merge");
-			Patient patientFrom=InsertPatient("Dupe","Merge");
-			Patient patientOther=InsertPatient("Other","Merge");
-			InsPending insPendingFromAsPatient=new InsPending() { PatNum=patientFrom.PatNum,PatNumSubscriber=patientTo.PatNum,Relationship=Relat.Spouse,
-				SubscriberID="M1",CarrierName="Merge Carrier" };
-			InsPendings.Insert(insPendingFromAsPatient);
-			InsPending insPendingFromAsSub=new InsPending() { PatNum=patientOther.PatNum,PatNumSubscriber=patientFrom.PatNum,Relationship=Relat.Child,
-				SubscriberID="M2",CarrierName="Merge Carrier" };
-			InsPendings.Insert(insPendingFromAsSub);
-			Patients.MergeTwoPatientPointOfNoReturn(patientTo.PatNum,patientFrom.PatNum,new List<PatField>(),new List<PatField>());
-			InsPending insPendingMoved=InsPendings.GetOne(insPendingFromAsPatient.InsPendingNum);
-			Assert.AreEqual(patientTo.PatNum,insPendingMoved.PatNum);
-			Assert.AreEqual(Relat.Self,insPendingMoved.Relationship,"patient and subscriber are now the same person");
-			Assert.AreEqual(patientTo.PatNum,InsPendings.GetOne(insPendingFromAsSub.InsPendingNum).PatNumSubscriber);
-		}
+		#region Patient delete, Database Maintenance, Patient List Add (SP-STMT: a merge is the OpenPMS API's, mergePatients)
 
 		[TestMethod]
 		public void PatientDelete_RemovesPendingRows() {
@@ -428,6 +411,6 @@ namespace EFormTests {
 				+" AND LogText LIKE '%Created from eForm Patient List field, eForm #12%'"));
 			Assert.IsTrue(Patients.GetFamily(patientChild.PatNum).ListPats.Any(x => x.PatNum==patientNew.PatNum));
 		}
-		#endregion Patient merge, delete, Database Maintenance, Patient List Add
+		#endregion Patient delete, Database Maintenance, Patient List Add
 	}
 }

@@ -31,6 +31,10 @@ RX_NAME = re.compile(r"^[A-Za-z][A-Za-z0-9_]*$")
 RX_SHA = re.compile(r"^[0-9a-f]{40}$")
 RX_HEX64 = re.compile(r"^[0-9a-f]{64}$")
 
+# The C# name of a schema whose own name is a table class of the program that most files use beside OpenPmsDentalBusiness.Api: the same
+# name there would make every such use ambiguous (SP-STMT: mergePatients answers with the Patient schema).
+CLASS_NAMES = {"Patient": "ApiPatient"}
+
 
 def read_pin():
     pin = {}
@@ -120,7 +124,8 @@ class Generator:
 
     def ref_name(self, node):
         if isinstance(node, dict) and "$ref" in node and node["$ref"].startswith("#/components/schemas/"):
-            return node["$ref"].split("/")[-1]
+            name = node["$ref"].split("/")[-1]
+            return CLASS_NAMES.get(name, name)
         return None
 
     def flatten(self, schema):

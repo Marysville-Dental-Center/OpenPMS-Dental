@@ -330,3 +330,5 @@ getStatementMailingDocument
 markStatementMailingPrinted
 markStatementMailingMailed
 cancelStatementMailing
+# SP-STMT, last part (owner, 2026-12-12: "Merge through the API"): Merge Patients, done whole by the API (feature PatientMerge on /patients).
+mergePatients

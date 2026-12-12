@@ -320,6 +320,7 @@ namespace OpenPmsApi.Tests {
 				ProgramLinks?.AddToCapabilities(systemCapabilities);
 				if(Statements!=null) {
 					systemCapabilities.Parts.Add(FakeStatementsApi.MakePart());
+					systemCapabilities.Parts.Add(FakeStatementsApi.MakeMergePart());
 				}
 				return Json(200,systemCapabilities);
 			}

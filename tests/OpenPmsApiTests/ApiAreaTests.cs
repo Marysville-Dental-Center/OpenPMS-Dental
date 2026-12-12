@@ -34,6 +34,7 @@ namespace OpenPmsApi.Tests {
 				Operations=new System.Collections.Generic.List<string> { "getSettingValues","updateSettingValues" } });
 			systemCapabilities.Parts.Add(systemPartSettings);
 			systemCapabilities.Parts.Add(FakeStatementsApi.MakePart());
+			systemCapabilities.Parts.Add(FakeStatementsApi.MakeMergePart());
 			return systemCapabilities;
 		}
 
@@ -44,7 +45,7 @@ namespace OpenPmsApi.Tests {
 			foreach(ApiArea apiArea in ApiRouting.AreasInThisBuild) {
 				Assert.IsTrue(ApiRouting.IsRouted(apiArea,true,CapabilitiesServingEveryArea,apiFailFast,ADDRESS),apiArea.ToString());
 			}
-			CollectionAssert.AreEqual(new[] { ApiArea.Maintenance,ApiArea.Email,ApiArea.CommOptOut,ApiArea.Recalls,ApiArea.Statements },
+			CollectionAssert.AreEqual(new[] { ApiArea.Maintenance,ApiArea.Email,ApiArea.CommOptOut,ApiArea.Recalls,ApiArea.Statements,ApiArea.PatientMerge },
 				ApiRouting.GetAreasServed(CapabilitiesServingEveryArea()).ToList());
 		}
 
@@ -89,7 +90,7 @@ namespace OpenPmsApi.Tests {
 			systemCapabilitiesNoOp.Parts.Add(FakeStatementsApi.MakePart(null,"getStatementPdf"));
 			Assert.ThrowsExactly<ApiAreaUnavailableException>(() => ApiRouting.IsRouted(ApiArea.Statements,true,() => systemCapabilitiesNoOp,apiFailFast,ADDRESS),
 				"An operation missing: not served.");
-			CollectionAssert.AreEqual(new[] { ApiArea.Maintenance,ApiArea.Email,ApiArea.CommOptOut,ApiArea.Recalls,ApiArea.Statements },
+			CollectionAssert.AreEqual(new[] { ApiArea.Maintenance,ApiArea.Email,ApiArea.CommOptOut,ApiArea.Recalls,ApiArea.Statements,ApiArea.PatientMerge },
 				ApiRouting.GetAreasServed(CapabilitiesServingEveryArea()).ToList());
 			CollectionAssert.AreEqual(new[] { ApiArea.Maintenance },ApiRouting.GetAreasServed(systemCapabilitiesNoOp).ToList());
 		}

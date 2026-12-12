@@ -1,0 +1,83 @@
+// SP-STMT, last part (the owner, 2026-12-12: "Merge through the API (Recommended)"): Merge Patients through the OpenPMS API (mergePatients,
+// feature PatientMerge on /patients; specification OpenPMS-Dental-API 1d7ec5c, the service's design docs/patient-merge.md). The API is the one writer
+// of every table the merge changes, statements and recalls among them, so the program's own merge (Patients.MergeTwoPatients) is gone. The window's
+// checks and questions stay the program's; the answer to the per-field question is PatFieldsFromMerged.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using DbPatField=OpenPmsDentalBusiness.PatField;
+
+namespace OpenPmsDentalBusiness.Api {
+	///<summary>A custom patient field both patients have with different values: the window asks which to keep.</summary>
+	public class PatFieldConflict {
+		public string FieldName { get; set; }="";
+		public string ValueInto { get; set; }="";
+		public string ValueFrom { get; set; }="";
+	}
+
+	public static class ApiPatientMerge {
+		public const string ResourcePath="/patients";
+		public const string FeaturePatientMerge="PatientMerge";
+		///<summary>The most field names one merge names (the specification's maxItems).</summary>
+		public const int MaxPatFieldsFromMerged=500;
+
+		public static string[] OperationIds { get; }=new[] { "mergePatients" };
+
+		///<summary>Tests only: the session the calls go through (one to the fake API). Null in the program, which uses ApiConnection's.</summary>
+		public static Func<ApiSession>? FuncGetSessionOverride { get; set; }
+
+		private static ApiSession GetSession() {
+			return FuncGetSessionOverride!=null ? FuncGetSessionOverride() : ApiConnection.GetSession();
+		}
+
+		///<summary>The fields both patients have with different values, in the merged patient's order, as Patients.MergeTwoPatients asked about them
+		///one by one. A field only the merged patient has moves without a question; one with the same value stays.</summary>
+		public static List<PatFieldConflict> GetPatFieldConflicts(IEnumerable<DbPatField> listPatFieldsInto,IEnumerable<DbPatField> listPatFieldsFrom) {
+			List<PatFieldConflict> listPatFieldConflicts=new List<PatFieldConflict>();
+			List<DbPatField> listInto=listPatFieldsInto.ToList();
+			foreach(DbPatField patFieldFrom in listPatFieldsFrom) {
+				foreach(DbPatField patFieldInto in listInto.Where(x => x.FieldName==patFieldFrom.FieldName)) {
+					if(patFieldFrom.FieldValue!=patFieldInto.FieldValue) {
+						listPatFieldConflicts.Add(new PatFieldConflict { FieldName=patFieldFrom.FieldName??"",ValueInto=patFieldInto.FieldValue??"",
+							ValueFrom=patFieldFrom.FieldValue??"" });
+					}
+				}
+			}
+			return listPatFieldConflicts;
+		}
+
+		///<summary>The question for one field, word for word as the program's merge asked it.</summary>
+		public static string GetPatFieldQuestion(PatFieldConflict patFieldConflict) {
+			return "The two patients being merged have different values set for the patient field:\r\n\""+patFieldConflict.FieldName+"\"\r\n\r\n"
+				+"The merge into patient has the value: \""+patFieldConflict.ValueInto+"\"\r\n"
+				+"The merge from patient has the value: \""+patFieldConflict.ValueFrom+"\"\r\n\r\n"
+				+"Would you like to overwrite the merge into value with the merge from value?\r\n(Cancel will abort the merge)";
+		}
+
+		///<summary>The idempotency key of one merge (opms-merge{From}-{Into}-{attempt}): a retry after a dropped connection replays the first answer, and
+		///each click of Merge is a new attempt.</summary>
+		public static string MakeKey(long patNumFrom,long patNumInto,Guid guidAttempt) {
+			return "opms-merge"+patNumFrom.ToString(CultureInfo.InvariantCulture)+"-"+patNumInto.ToString(CultureInfo.InvariantCulture)+"-"
+				+guidAttempt.ToString("N",CultureInfo.InvariantCulture);
+		}
+
+		///<summary>mergePatients: the merged chart's records move to the kept one, its image files with them, and the families' aging is computed
+		///again; one transaction, then the files. Returns the kept patient. Throws ApiException (422 same_patient or insurance_and_discount_plan, 409
+		///image_storage_unsupported, and the like); listPatFieldsFromMerged names the fields whose merged value is kept (the window's Yes).</summary>
+		public static ApiPatient Merge(long patNumFrom,long patNumInto,IReadOnlyList<string> listPatFieldsFromMerged,Guid guidAttempt) {
+			if(listPatFieldsFromMerged.Count>MaxPatFieldsFromMerged) {
+				throw new ArgumentException("At most "+MaxPatFieldsFromMerged+" patient fields are named.",nameof(listPatFieldsFromMerged));
+			}
+			MergePatientsRequest mergePatientsRequest=new MergePatientsRequest {
+				PatNumFrom=patNumFrom,
+				PatNumInto=patNumInto,
+				PatFieldsFromMerged=listPatFieldsFromMerged.Distinct(StringComparer.Ordinal).ToList(),
+			};
+			return GetSession().Send<ApiPatient>(new ApiCall(ApiOperations.MergePatients) { Body=mergePatientsRequest,
+				IdempotencyKey=MakeKey(patNumFrom,patNumInto,guidAttempt),Timeout=TimeSpan.FromMinutes(10) }).Value!;
+		}
+	}
+}

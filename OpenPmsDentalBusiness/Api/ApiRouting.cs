@@ -27,6 +27,9 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>SP-STMT: the statements area and aging, statement, statementprod, stmtlink, dunning, ebill, a statement's document and the stored
 		///aging (docs/specs/scheduled-processes-api.md, section 4): every write goes through the API, which makes, draws and sends statements.</summary>
 		Statements,
+		///<summary>SP-STMT, last part: Merge Patients (mergePatients, feature PatientMerge on /patients), which the API does whole, the image files
+		///with it, since it is the one writer of the statements area's tables a merge moves (owner, 2026-12-12: "Merge through the API").</summary>
+		PatientMerge,
 	}
 
 	///<summary>Whether a business method's area goes to the API (3.1): every area this build has does, on every computer, from the release that
@@ -37,7 +40,7 @@ namespace OpenPmsDentalBusiness.Api {
 	///area's tables itself.</summary>
 	public static class ApiRouting {
 		///<summary>The areas this build has, in their order.</summary>
-		public static IReadOnlyList<ApiArea> AreasInThisBuild { get; }=new[] { ApiArea.Maintenance,ApiArea.Email,ApiArea.CommOptOut,ApiArea.Recalls,ApiArea.Statements };
+		public static IReadOnlyList<ApiArea> AreasInThisBuild { get; }=new[] { ApiArea.Maintenance,ApiArea.Email,ApiArea.CommOptOut,ApiArea.Recalls,ApiArea.Statements,ApiArea.PatientMerge };
 
 		///<summary>The operations of routine maintenance: the specification's Equipment Maintenance part, 24 of its 26 (docs/specs/maintenance-api.md,
 		///section 3; OpenPMS-Dental-API 69f9d67), and the settings catalog's values, where the work days are kept since API-SET-1 (the part's own
@@ -118,6 +121,7 @@ namespace OpenPmsDentalBusiness.Api {
 				case ApiArea.Recalls:
 					return "2026121231";
 				case ApiArea.Statements:
+				case ApiArea.PatientMerge://the same release
 					return "2026121240";
 				default:
 					throw new ArgumentOutOfRangeException(nameof(apiArea),apiArea,"An area without its step.");
@@ -136,6 +140,8 @@ namespace OpenPmsDentalBusiness.Api {
 					return "the recalls area";//"The recalls area works through the OpenPMS API, ..." 
 				case ApiArea.Statements:
 					return "the statements area (statements and aging)";
+				case ApiArea.PatientMerge:
+					return "Merge Patients";
 				default:
 					return apiArea.ToString();
 			}
@@ -155,6 +161,8 @@ namespace OpenPmsDentalBusiness.Api {
 					return ApiRecalls.OperationIds;
 				case ApiArea.Statements:
 					return ApiStatements.OperationIds;
+				case ApiArea.PatientMerge:
+					return ApiPatientMerge.OperationIds;
 				default:
 					return Array.Empty<string>();
 			}
@@ -172,6 +180,8 @@ namespace OpenPmsDentalBusiness.Api {
 					return (ApiRecalls.ResourcePath,ApiRecalls.FeatureRecallsArea);
 				case ApiArea.Statements://SP-STMT: StatementsArea on /statements, listed only once the API does every statement and aging write
 					return (ApiStatements.ResourcePath,ApiStatements.FeatureStatementsArea);
+				case ApiArea.PatientMerge://SP-STMT: PatientMerge on /patients, listed once the API merges as the program did
+					return (ApiPatientMerge.ResourcePath,ApiPatientMerge.FeaturePatientMerge);
 				default:
 					return null;
 			}

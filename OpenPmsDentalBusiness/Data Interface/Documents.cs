@@ -940,34 +940,6 @@ namespace OpenPmsDentalBusiness {
 			Db.NonQ(command);
 		}
 
-		///<summary>Moves one document from one patient to another and updates the file name accordingly.
-		///Only call when physically storing images in a folder share and after the physical images have been successfully copied over to the "to patient" folder.</summary>
-		public static void MergePatientDocument(long patNumFrom,long patNumTo,string fileNameOld,string fileNameNew) {
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),patNumFrom,patNumTo,fileNameOld,fileNameNew);
-				return;
-			}
-			string command="UPDATE document"
-				+" SET PatNum="+POut.Long(patNumTo)+","
-				+" FileName='"+POut.String(fileNameNew)+"'"
-				+" WHERE PatNum="+POut.Long(patNumFrom)
-				+" AND FileName='"+POut.String(fileNameOld)+"'";
-			Db.NonQ(command);
-		}
-
-		///<summary>Moves all documents from one patient to another.
-		///Only call when physically storing images in a folder share and only if every document.Filename matches a file in patNumTo's folder.</summary>
-		public static void MergePatientDocuments(long patNumFrom,long patNumTo) {
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),patNumFrom,patNumTo);
-				return;
-			}
-			string command="UPDATE document"
-				+" SET PatNum="+POut.Long(patNumTo)
-				+" WHERE PatNum="+POut.Long(patNumFrom);
-			Db.NonQ(command);
-		}
-
 		///<summary>Attempts to open the document using the default program. If not using AtoZfolder saves a local temp file and opens it. Returns empty string on success, otherwise returns error message.</summary>
 		public static string OpenDoc(long docNum) {
 			Meth.NoCheckMiddleTierRole();

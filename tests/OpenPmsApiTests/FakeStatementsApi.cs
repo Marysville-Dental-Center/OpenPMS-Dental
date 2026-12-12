@@ -56,6 +56,17 @@ namespace OpenPmsApi.Tests {
 		public HashSet<string> HashSetForbidden { get; }=new HashSet<string>(StringComparer.Ordinal);
 		///<summary>getStatementPdf answers 422 layout_unusable.</summary>
 		public bool IsLayoutUnusable { get; set; }
+		///<summary>The merges asked (mergePatients' bodies), and the refusal the next one gets (422 or 409 with the code), if any.</summary>
+		public List<MergePatientsRequest> ListMerges { get; }=new List<MergePatientsRequest>();
+		public (int status,string code)? MergeRefusal { get; set; }
+
+		///<summary>The capabilities' part of Merge Patients: mergePatients and the feature PatientMerge on /patients.</summary>
+		public static SystemPart MakeMergePart() {
+			SystemPart systemPart=new SystemPart { Name="patients",Enabled=true };
+			systemPart.Resources.Add(new SystemPartResourcesItem { Path=ApiPatientMerge.ResourcePath,Since="1.0",
+				Operations=ApiPatientMerge.OperationIds.ToList(),Features=new List<string> { ApiPatientMerge.FeaturePatientMerge } });
+			return systemPart;
+		}
 
 		///<summary>The capabilities' part: every operation of the area, StatementsArea on /statements, Statements and Aging on /workflow/jobs.
 		///arrayFeaturesExcept leaves features out, arrayExcept operations.</summary>
@@ -116,7 +127,7 @@ namespace OpenPmsApi.Tests {
 
 		///<summary>Whether the path is the area's.</summary>
 		public static bool IsPath(string path) {
-			return path.StartsWith("/statements",StringComparison.Ordinal) || path.StartsWith("/statementprods/",StringComparison.Ordinal)
+			return path=="/patients/Merge" || path.StartsWith("/statements",StringComparison.Ordinal) || path.StartsWith("/statementprods/",StringComparison.Ordinal)
 				|| path.StartsWith("/ebills",StringComparison.Ordinal) || path.StartsWith("/dunnings",StringComparison.Ordinal)
 				|| path.StartsWith("/accountmodules/",StringComparison.Ordinal) || path.StartsWith("/workflow/statement",StringComparison.Ordinal)
 				|| (path.StartsWith("/workflow/runs/",StringComparison.Ordinal) && path.EndsWith("/Cancel",StringComparison.Ordinal));
@@ -129,6 +140,14 @@ namespace OpenPmsApi.Tests {
 				return Problem(403,"forbidden","You do not have permission for this.");
 			}
 			switch(operation) {
+				case "mergePatients": {
+					MergePatientsRequest mergePatientsRequest=JsonSerializer.Deserialize<MergePatientsRequest>(body,ApiJson.Options)!;
+					ListMerges.Add(mergePatientsRequest);
+					if(MergeRefusal!=null) {
+						return Problem(MergeRefusal.Value.status,MergeRefusal.Value.code,"The merge was refused.");
+					}
+					return Json(200,new ApiPatient { PatNum=mergePatientsRequest.PatNumInto,LName="Synthetic",FName="Kept" },ETag(1));
+				}
 				case "createStatement": {
 					StatementCreate statementCreate=JsonSerializer.Deserialize<StatementCreate>(body,ApiJson.Options)!;
 					Statement statement=Add(statementCreate.PatNum??0,statementCreate.Mode??"Mail",statementCreate.IsSent??false);
@@ -492,6 +511,8 @@ namespace OpenPmsApi.Tests {
 			int count=arrayParts.Length;
 			string last=arrayParts[count-1];
 			switch(first) {
+				case "patients":
+					return "mergePatients";
 				case "statements":
 					if(count==1) {
 						return "createStatement";

@@ -393,7 +393,9 @@ namespace InventoryTests {
 		}
 
 		///<summary>Merging two patients moves the procedures to the patient kept; the ledger rows and the awaiting rows follow them, so the stock
-		///window and a recall by lot name the chart that is kept, not the archived one.</summary>
+		///window and a recall by lot name the chart that is kept, not the archived one. SP-STMT: Merge Patients is done by the OpenPMS API, which moves
+		///every column of Patients.StringArrayPatNumForeignKeys (step 9 of mergePatients); the test moves the procedures' and the inventory tables' rows
+		///as it does, and checks that the list names the inventory tables' columns.</summary>
 		[TestMethod]
 		public void PatientMerge_LedgerAndAwaitingRowsFollowTheProcedures() {
 			Supply supply=InvData.Supply(onHand:5);
@@ -404,7 +406,11 @@ namespace InventoryTests {
 			InventoryTracking.ConfirmMaterials(new List<long> { procedureUsed.ProcNum },InventoryTracking.GetDefaultMaterials(new List<Procedure> { procedureUsed }));
 			Procedure procedureAwaiting=InvData.SetStatus(InvData.Proc(patNumFrom,codeNum),ProcStat.C);
 			Assert.IsTrue(IsPending(procedureAwaiting.ProcNum));
-			Patients.MergeTwoPatientPointOfNoReturn(patNumTo,patNumFrom,new List<PatField>(),new List<PatField>());
+			foreach(string column in new[] { "procedurelog.PatNum","supplyledger.PatNum","supplyprocpending.PatNum" }) {
+				Assert.IsTrue(Patients.StringArrayPatNumForeignKeys.Contains(column),column);
+				string[] arrayParts=column.Split('.');
+				DataCore.NonQ("UPDATE "+arrayParts[0]+" SET "+arrayParts[1]+"="+POut.Long(patNumTo)+" WHERE "+arrayParts[1]+"="+POut.Long(patNumFrom));
+			}
 			Assert.AreEqual(patNumTo,Procedures.GetOneProc(procedureUsed.ProcNum,false).PatNum);
 			List<SupplyLedger> listSupplyLedgers=SupplyLedgers.GetForProcs(new List<long> { procedureUsed.ProcNum });
 			Assert.AreEqual(1,listSupplyLedgers.Count);

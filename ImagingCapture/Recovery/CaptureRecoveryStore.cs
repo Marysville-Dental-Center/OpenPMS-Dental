@@ -20,7 +20,7 @@ namespace ImagingCapture.Recovery {
 		bool IsAuthorized(EnumPermType permType,DateTime date,out string message);
 		///<summary>Patients.GetPat, or null when there is no such patient.</summary>
 		Patient GetPatient(long patNum);
-		///<summary>The patient patNum was merged into (Patients.MergeTwoPatients archives the patient merged from and moves its mounts and
+		///<summary>The patient patNum was merged into (Merge Patients, done by the OpenPMS API, archives the patient merged from and moves its mounts and
 		///documents), following later merges of that patient, or 0 when patNum is not a merged patient (PatientLinks.WasPatientMerged).</summary>
 		long GetMergedIntoPatNum(long patNum);
 		///<summary>Mounts.GetByNum, or null when there is no such mount.</summary>

@@ -193,13 +193,22 @@ namespace ImagingCapture.Tests.Db {
 			Assert.AreEqual(slot2.MountItemNum,Documents.GetByNum(documentInSlot.DocNum).MountItemNum,"The slot's image is untouched.");
 		}
 
+		///<summary>What a merge leaves that the recovery reads (SP-STMT: Merge Patients is done by the OpenPMS API, mergePatients, steps 9, 12 and 14
+		///of its specification): the merged chart archived, its mounts moved to the chart kept, and the Merge link between them.</summary>
+		private static void MergeAsTheApiDoes(long patNumInto,long patNumFrom) {
+			DataCore.NonQ("UPDATE mount SET PatNum="+POut.Long(patNumInto)+" WHERE PatNum="+POut.Long(patNumFrom));
+			DataCore.NonQ("UPDATE document SET PatNum="+POut.Long(patNumInto)+" WHERE PatNum="+POut.Long(patNumFrom));
+			DataCore.NonQ("UPDATE patient SET PatStatus="+POut.Int((int)PatientStatus.Archived)+" WHERE PatNum="+POut.Long(patNumFrom));
+			PatientLinks.Insert(new PatientLink { PatNumFrom=patNumFrom,PatNumTo=patNumInto,LinkType=PatientLinkType.Merge });
+		}
+
 		[TestMethod]
 		public void Assign_TheOriginatingPatientWasMergedIntoAnother_Refused_ReassignFilesItForTheSurvivingPatient() {
 			//The file waits in the quarantine (the 30-day warning); meanwhile the office merges the duplicate chart _patientFrom into _patientOther.
 			//The merge archives _patientFrom and moves its mount to _patientOther. Assign must not file into the archived chart.
 			CaptureFileEntry entry=_files.Quarantine(Fields(3,"capdb-merged-"+CaptureDb.NewSuffix()),_receivedAt);
-			Assert.IsTrue(Patients.MergeTwoPatients(_patientOther.PatNum,_patientFrom.PatNum));
-			Assert.AreEqual(PatientStatus.Archived,CaptureDb.GetPatient(_patientFrom.PatNum).PatStatus,"Patients.MergeTwoPatients archives the chart.");
+			MergeAsTheApiDoes(_patientOther.PatNum,_patientFrom.PatNum);
+			Assert.AreEqual(PatientStatus.Archived,CaptureDb.GetPatient(_patientFrom.PatNum).PatStatus,"A merge archives the chart.");
 			Assert.AreEqual(_patientOther.PatNum,Mounts.GetByNum(_mount.MountNum).PatNum,"It moves the mount.");
 			Assert.AreEqual(_patientOther.PatNum,_store.GetMergedIntoPatNum(_patientFrom.PatNum));
 			Assert.AreEqual(0,_store.GetMergedIntoPatNum(_patientOther.PatNum),"The surviving patient was not merged.");
@@ -225,8 +234,8 @@ namespace ImagingCapture.Tests.Db {
 			Patient patientThird=CaptureDb.CreatePatient("Third",_provNum);
 			Assert.AreEqual(0,_store.GetMergedIntoPatNum(_patientFrom.PatNum));
 			Assert.AreEqual(0,_store.GetMergedIntoPatNum(0));
-			Assert.IsTrue(Patients.MergeTwoPatients(_patientOther.PatNum,_patientFrom.PatNum));
-			Assert.IsTrue(Patients.MergeTwoPatients(patientThird.PatNum,_patientOther.PatNum));
+			MergeAsTheApiDoes(_patientOther.PatNum,_patientFrom.PatNum);
+			MergeAsTheApiDoes(patientThird.PatNum,_patientOther.PatNum);
 			Assert.AreEqual(patientThird.PatNum,_store.GetMergedIntoPatNum(_patientFrom.PatNum),"The chart that holds the records now.");
 			Assert.AreEqual(patientThird.PatNum,_store.GetMergedIntoPatNum(_patientOther.PatNum));
 			Assert.AreEqual(0,_store.GetMergedIntoPatNum(patientThird.PatNum));

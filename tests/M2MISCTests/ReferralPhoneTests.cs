@@ -108,7 +108,7 @@ namespace M2MISCTests {
 			Assert.AreEqual("1(503)555-0142",ReferralPhones.FromPatientPhone("1(503)555-0142"));
 			Assert.AreEqual("+44 20 7946 0958",ReferralPhones.FromPatientPhone("+44 20 7946 0958"));
 			string patients=TestDb.ReadRepoFile("OpenPmsDentalBusiness","Data Interface","Patients.cs");
-			StringAssert.Contains(patients,"referral.Telephone=ReferralPhones.FromPatientPhone(patientTo.HmPhone);");
+			//SP-STMT: Merge Patients is the OpenPMS API's (mergePatients: the referral takes the kept chart's phone as Edit Referral copies it).
 			StringAssert.Contains(patients,"referral.Telephone=ReferralPhones.FromPatientPhone(patient.HmPhone);");
 			Assert.IsFalse(Regex.IsMatch(patients,@"\.Telephone=TelephoneNumbers\.FormatNumbersExactTen"),"No 10-digit copy of the home phone is left.");
 			StringAssert.Contains(TestDb.ReadRepoFile("WpfControlsOD","Frms","FrmReferralEdit.xaml.cs"),

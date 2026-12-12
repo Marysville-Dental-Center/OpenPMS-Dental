@@ -108,49 +108,6 @@ namespace OpenPmsDentalBusiness{
 			}			
 		}
 
-		///<summary>Merge the PatientNote for patFrom into the PatientNote for patTo.  Appends to FamFinancial, Medical, Service, MedicalComp, Treatment.
-		///Overwrites ICEName, ICEPhone, OrthoMonthsTreatOverride, DateOrthoPlacementOverride, but only if those fields are not already set for patTo.
-		///</summary>
-		public static void Merge(Patient patFrom,Patient patTo) {
-			PatientNote patNoteFrom=PatientNotes.Refresh(patFrom.PatNum,patFrom.Guarantor);//Never returns null.
-			PatientNote patNoteTo=PatientNotes.Refresh(patTo.PatNum,patTo.Guarantor);//Never returns null.
-			string strMergeDiv="\r\n";
-			if(!string.IsNullOrEmpty(patNoteTo.FamFinancial)) {//FamFinancial
-				patNoteTo.FamFinancial+=strMergeDiv;
-			}
-			patNoteTo.FamFinancial+=patNoteFrom.FamFinancial;
-			//Skip ApptPhone, no longer used as of 4/2007.
-			if(!string.IsNullOrEmpty(patNoteTo.Medical)) {//Medical
-				patNoteTo.Medical+=strMergeDiv;
-			}
-			patNoteTo.Medical+=patNoteFrom.Medical;
-			if(!string.IsNullOrEmpty(patNoteTo.Service)) {//Service
-				patNoteTo.Service+=strMergeDiv;
-			}
-			patNoteTo.Service+=patNoteFrom.Service;
-			if(!string.IsNullOrEmpty(patNoteTo.MedicalComp)) {//MedicalComp
-				patNoteTo.MedicalComp+=strMergeDiv;
-			}
-			patNoteTo.MedicalComp+=patNoteFrom.MedicalComp;
-			if(!string.IsNullOrEmpty(patNoteTo.Treatment)) {//Treatment
-				patNoteTo.Treatment+=strMergeDiv;
-			}
-			patNoteTo.Treatment+=patNoteFrom.Treatment;
-			if(string.IsNullOrEmpty(patNoteTo.ICEName)) {//ICEName, only change if patNotTo was not set.
-				patNoteTo.ICEName+=patNoteFrom.ICEName;
-			}
-			if(string.IsNullOrEmpty(patNoteTo.ICEPhone)) {//ICEPhone, only change if patNotTo was not set.
-				patNoteTo.ICEPhone+=patNoteFrom.ICEPhone;
-			}
-			if(patNoteTo.OrthoMonthsTreatOverride==-1) {//OrthoMonthsTreatOverride, only change if patNoteTo was not set.
-				patNoteTo.OrthoMonthsTreatOverride=patNoteFrom.OrthoMonthsTreatOverride;
-			}
-			if(patNoteTo.DateOrthoPlacementOverride==DateTime.MinValue) {//DateOrthoPlacementOverride, only change if patNotTo was not set (owner, 2026-12-05: was !=, which overwrote a set date and never filled an unset one).
-				patNoteTo.DateOrthoPlacementOverride=patNoteFrom.DateOrthoPlacementOverride;
-			}
-			PatientNotes.Update(patNoteTo,patTo.Guarantor);//Will cause the guarantor's FamFinancial field to be updated.
-		}
-
 		///<summary>patientnote.UserNumOrthoLocked value: nobody holds the ortho chart lock.</summary>
 		public const long ORTHO_LOCK_NONE=0;
 		///<summary>patientnote.UserNumOrthoLocked value: another session with the same user name just took control.</summary>

@@ -108,145 +108,87 @@ namespace OpenPmsDental {
 					}
 				}
 			}
-			Cursor=Cursors.WaitCursor;
-			List<Task> listTasksPatient=Tasks.RefreshPatientTickets(_patientFrom.PatNum);//Get this before the merge, because the merge updates Task.KeyNum.
-			bool isSuccessfulMerge=false;
+			//The question for each patient field both have with different values (Patients.MergeTwoPatients asked it before SP-STMT). Cancel: the
+			//API is never called.
+			List<OpenPmsDentalBusiness.Api.PatFieldConflict> listPatFieldConflicts=OpenPmsDentalBusiness.Api.ApiPatientMerge.GetPatFieldConflicts(
+				PatFields.Refresh(_patientTo.PatNum),PatFields.Refresh(_patientFrom.PatNum));
+			List<string> listPatFieldsFromMerged=new List<string>();
+			foreach(OpenPmsDentalBusiness.Api.PatFieldConflict patFieldConflict in listPatFieldConflicts) {
+				DialogResult dialogResult=MessageBox.Show(OpenPmsDentalBusiness.Api.ApiPatientMerge.GetPatFieldQuestion(patFieldConflict),"Warning",
+					MessageBoxButtons.YesNoCancel);
+				if(dialogResult==DialogResult.Cancel) {
+					return;//Completely cancels the entire merge. No changes have been made at this point.
+				}
+				if(dialogResult==DialogResult.Yes) {
+					listPatFieldsFromMerged.Add(patFieldConflict.FieldName);
+				}
+			}
+			MergeThroughApi(listPatFieldsFromMerged);
+		}
+
+		///<summary>SP-STMT: the merge through the OpenPMS API (mergePatients, feature PatientMerge), the one writer of every table it changes: the
+		///records, the image files, the families' aging, the tasks' refresh signals and the security log entries. The program then refreshes its own
+		///open task lists, says when files stayed behind, and moves to the kept patient.</summary>
+		private void MergeThroughApi(List<string> listPatFieldsFromMerged) {
 			try {
-				isSuccessfulMerge=Patients.MergeTwoPatients(_patientTo.PatNum,_patientFrom.PatNum);
+				OpenPmsDentalBusiness.Api.ApiRouting.IsRouted(OpenPmsDentalBusiness.Api.ApiArea.PatientMerge);
 			}
-			catch(Exception ex) {
-				SecurityLogs.MakeLogEntry(EnumPermType.PatientMerge,_patientTo.PatNum,
-					"Error occurred while merging Patient: "+_patientFrom.GetNameFL()+"\r\nPatNum From: "+_patientFrom.PatNum+"\r\nPatNum To: "+_patientTo.PatNum);
-				Cursor=Cursors.Default;
-				FriendlyException.Show(Lan.g(this,"Unable to fully merge patients.  Contact support."),ex);
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				MessageBox.Show(this,ex.Message);//Not served: the merge is refused, never done directly.
+				return;
 			}
-			if(isSuccessfulMerge) {
-				//The patient has been successfully merged.
-				#region Refresh Patient's Tasks
-				List<Signalod> listSignals=new List<Signalod>();
-				for(int i=0;i<listTasksPatient.Count;i++) {
-					Signalod signal=new Signalod();
-					signal.IType=InvalidType.Task;
-					signal.FKeyType=KeyType.Task;
-					signal.FKey=listTasksPatient[i].TaskNum;
-					signal.DateViewing=DateTime.MinValue;//Mimics Signalods.SetInvalid()
-					listSignals.Add(signal);
+			List<Task> listTasksPatient=Tasks.RefreshPatientTickets(_patientFrom.PatNum);//Before the merge, which moves Task.KeyNum.
+			long patNumFrom=_patientFrom.PatNum;
+			long patNumInto=_patientTo.PatNum;
+			Guid guidAttempt=Guid.NewGuid();
+			UI.ProgressWin progressWin=new UI.ProgressWin();
+			progressWin.StartingMessage=Lan.g(this,"Merging patients...");
+			progressWin.ActionMain=() => OpenPmsDentalBusiness.Api.ApiPatientMerge.Merge(patNumFrom,patNumInto,listPatFieldsFromMerged,guidAttempt);
+			try {
+				progressWin.ShowDialog();
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				MessageBox.Show(this,ex.Message);
+				return;
+			}
+			if(progressWin.IsCancelled) {
+				//The merge cannot be undone and may have gone on in the API: say so instead of guessing.
+				MsgBox.Show(this,"The merge may still finish in the OpenPMS API. Check the patient at the bottom before merging again.");
+				return;
+			}
+			#region Refresh Patient's Tasks
+			//The API inserted the signals; this computer's own open task lists refresh now, as before.
+			List<Signalod> listSignals=new List<Signalod>();
+			for(int i=0;i<listTasksPatient.Count;i++) {
+				Signalod signal=new Signalod();
+				signal.IType=InvalidType.Task;
+				signal.FKeyType=KeyType.Task;
+				signal.FKey=listTasksPatient[i].TaskNum;
+				signal.DateViewing=DateTime.MinValue;
+				listSignals.Add(signal);
+			}
+			FormOpenDental.S_HandleRefreshedTasks(listSignals,listTasksPatient.Select(x => x.TaskNum).ToList(),listTasksPatient,new List<TaskNote>()
+				,new List<UserOdPref>());
+			#endregion
+			//The API moves the files of an image folder; a file it could not copy keeps its document on the merged chart.
+			if(PrefC.AtoZfolderUsed!=DataStorageType.InDatabase) {
+				int countNotCopied=Documents.GetAllWithPat(patNumFrom).Length;
+				if(countNotCopied>0) {
+					MessageBox.Show(Lan.g(this,"Some files belonging to the from patient were not copied.")+"\r\n"
+						+Lan.g(this,"Number of files not copied")+": "+countNotCopied);
 				}
-				Signalods.SetInvalid(InvalidType.TaskPatient,KeyType.Undefined,_patientTo.PatNum);//Ensure anyone viewing Patient tab of new pat gets refreshed.
-				Signalods.Insert(listSignals.ToArray());//Refreshes existing tasks in all other tabs.
-				//Causes Task area and open Task Edit windows to refresh immediately.  No popups, alright to pass empty lists for listRefreshedTaskNotes and 
-				//listBlockedTaskLists.
-				FormOpenDental.S_HandleRefreshedTasks(listSignals,listTasksPatient.Select(x => x.TaskNum).ToList(),listTasksPatient,new List<TaskNote>()
-					,new List<UserOdPref>());
-				#endregion
-				//Now copy the physical images from the old patient to the new if they are using an AtoZ image share.
-				//This has to happen in the UI because the middle tier server might not have access to the image share.
-				//If the users are storing images within the database, those images have already been taken care of in the merge method above.
-				int fileCopyFailures=0;
-				if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ) {
-					#region Copy AtoZ Documents
-					//Move the patient documents within the 'patFrom' A to Z folder to the 'patTo' A to Z folder.
-					//We have to be careful here of documents with the same name. We have to rename such documents
-					//so that no documents are overwritten/lost.
-					string atozPath=ImageStore.GetPreferredAtoZpath();
-					string atozFrom=ImageStore.GetPatientFolder(_patientFrom,atozPath);
-					string atozTo=ImageStore.GetPatientFolder(_patientTo,atozPath);
-					string[] stringArrayFromFiles=Directory.GetFiles(atozFrom);
-					if(atozFrom==atozTo) {
-						//Very rarely, two patients have the same image folder.  PatFrom and PatTo both have Documents that point to the same file.  Since we 
-						//are about to copy the image file for PatFrom to PatTo's directory and delete the file from PatFrom's directory, we would break the 
-						//file reference for PatTo's Document.  In this case, skip deleting the original file, since PatTo's Document still references it.
-						Documents.MergePatientDocuments(_patientFrom.PatNum,_patientTo.PatNum);
-					}
-					else {
-						//foreach(string fileCur in stringArrayFromFiles) {
-						for(int i=0;i<stringArrayFromFiles.Length;i++) {
-							string fileName=Path.GetFileName(stringArrayFromFiles[i]);
-							string destFileName=fileName;
-							string destFilePath=ODFileUtils.CombinePaths(atozTo,fileName);
-							if(File.Exists(destFilePath)) {
-								//The file being copied has the same name as a possibly different file within the destination a to z folder.
-								//We need to copy the file under a unique file name and then make sure to update the document table to reflect
-								//the change.
-								destFileName=_patientFrom.PatNum.ToString()+"_"+fileName;
-								destFilePath=ODFileUtils.CombinePaths(atozTo,destFileName);
-								while(File.Exists(destFilePath)) {
-									destFileName=_patientFrom.PatNum.ToString()+"_"+fileName+"_"+DateTime.Now.ToString("yyyyMMddhhmmss");
-									destFilePath=ODFileUtils.CombinePaths(atozTo,destFileName);
-								}
-							}
-							try {
-								File.Copy(stringArrayFromFiles[i],destFilePath); //Will throw exception if file already exists.
-							}
-							catch(Exception ex) {
-								ex.DoNothing();
-								fileCopyFailures++;
-								continue;//copy failed, increment counter and move onto the next file
-							}
-							//If the copy did not fail, try to delete the old file.
-							//We can now safely update the document FileName and PatNum to the "to" patient.
-							Documents.MergePatientDocument(_patientFrom.PatNum,_patientTo.PatNum,fileName,destFileName);
-							try {
-								File.Delete(stringArrayFromFiles[i]);
-							}
-							catch(Exception ex) {
-								ex.DoNothing();
-								//If we were unable to delete the file then it is probably because someone has the document open currently.
-								//Just skip deleting the file. This means that occasionally there will be an extra file in their backup
-								//which is just clutter but at least the merge is guaranteed this way.
-							}
-						}
-						if(fileCopyFailures>0) {
-							MessageBox.Show(Lan.g(this,"Some files belonging to the from patient were not copied.")+"\r\n"
-								+Lan.g(this,"Number of files not copied")+": "+fileCopyFailures);
-						}
-					}
-					#endregion Copy AtoZ Documents
-				}//end if AtoZFolderUsed
-				else if(CloudStorage.IsCloudStorage) {
-					string atozFrom=ImageStore.GetPatientFolder(_patientFrom,"");
-					string atozTo=ImageStore.GetPatientFolder(_patientTo,"");
-					if(atozFrom==atozTo) {
-						//Very rarely, two patients have the same image folder.  PatFrom and PatTo both have Documents that point to the same file.  Since we 
-						//are about to copy the image file for PatFrom to PatTo's directory and delete the file from PatFrom's directory, we would break the 
-						//file reference for PatTo's Document.  In this case, skip deleting the original file, since PatTo's Document still references it.
-						Documents.MergePatientDocuments(_patientFrom.PatNum,_patientTo.PatNum);
-					}
-					else {
-						bool success=false;
-						UI.ProgressWin progressWin=new UI.ProgressWin();
-						progressWin.StartingMessage="Moving Documents...";
-						progressWin.ActionMain=() => success=CloudStorage.Move(atozFrom,atozTo);
-						progressWin.ShowDialog();
-						if(!success){
-							MsgBox.Show(this,"Some files belonging to the patient were not copied.");//+"\r\n"
-								//+Lan.g(this,"Number of files not copied")+": "+fileCopyFailures);
-						}
-						//if(progressWin.IsCancelled){
-						//	fileCopyFailures=taskStateMove.CountTotal-taskStateMove.CountSuccess;
-						//}
-						//else {
-						//	fileCopyFailures=taskStateMove.CountFailed;
-						//}
-					}
-				}
-				Cursor=Cursors.Default;
-				//Make log entry here not in parent form because we can merge multiple patients at a time.
-				SecurityLogs.MakeLogEntry(EnumPermType.PatientMerge,_patientTo.PatNum,
-					"Patient: "+_patientFrom.GetNameFL()+"\r\nPatNum From: "+_patientFrom.PatNum+"\r\nPatNum To: "+_patientTo.PatNum);
-				textPatNumFrom.Text="";
-				textPatientNameFrom.Text="";
-				textPatFromBirthdate.Text="";
-				//Set currently selected patient to Merge From patient
-				if(FormOpenDental.PatNumCur==_patientFrom.PatNum) {
-					GlobalFormOpenDental.PatientSelected(_patientTo,true);
-				}
-				//This will cause CheckUIState() to disabled the merge button until the user selects a new _patFrom.
-				_patientFrom=null;
-				CheckUIState();
-				MsgBox.Show(this,"Patients merged successfully.");
-			}//end MergeTwoPatients
-			Cursor=Cursors.Default;
+			}
+			textPatNumFrom.Text="";
+			textPatientNameFrom.Text="";
+			textPatFromBirthdate.Text="";
+			//Set currently selected patient to Merge From patient
+			if(FormOpenDental.PatNumCur==patNumFrom) {
+				GlobalFormOpenDental.PatientSelected(Patients.GetPat(patNumInto),true);
+			}
+			//This will cause CheckUIState() to disabled the merge button until the user selects a new _patFrom.
+			_patientFrom=null;
+			CheckUIState();
+			MsgBox.Show(this,"Patients merged successfully.");
 		}
 
 	}
