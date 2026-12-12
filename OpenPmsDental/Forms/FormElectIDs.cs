@@ -7,6 +7,7 @@ using OpenPmsDentalBusiness;
 using OpenPmsDental.UI;
 using System.Collections.Generic;
 using System.Linq;
+using OpenPmsDentalBusiness.Eclaims;
 
 namespace OpenPmsDental{
 	/// <summary>
@@ -19,6 +20,9 @@ namespace OpenPmsDental{
 		public ElectID ElectIDSelected;
 		private List<ElectID> _listElectIDs;
 		private List<ElectID> _listElectIDsToShow;
+		///<summary>PAYERS-ONE (docs/specs/consistency-fixes.md, section 5): opened from Clearinghouse Payers (its Clearinghouse Payers button then
+		///goes back to it).</summary>
+		public bool IsOpenedFromClearinghousePayers;
 
 		///<summary></summary>
 		public FormElectIDs() {
@@ -49,6 +53,7 @@ namespace OpenPmsDental{
 				comboCommBridge.SetSelectedEnum(commBridge);
 			}
 			FillElectIDs(0);
+			SetOtherClearinghousesLine(OpenPmsApiPayerList.IsApiDentalClearinghouse());
 			if(IsSelectMode){
 				butAdd.Visible=false;
 			}
@@ -56,6 +61,35 @@ namespace OpenPmsDental{
 				butOK.Visible=false;
 			}
 			Plugins.HookAddCode(this,"FormElectIDs.Load_end");
+		}
+
+		///<summary>PAYERS-ONE: while the OpenPMS API is the dental clearinghouse, the line saying this list is for other clearinghouses and the
+		///Clearinghouse Payers button; otherwise neither, and the grid takes their place, as Open Dental has it.</summary>
+		private void SetOtherClearinghousesLine(bool isApiDentalClearinghouse) {
+			labelOtherClearinghouses.Text=Lan.g(this,OpenPmsApiPayerList.MessageOtherClearinghouses);
+			if(isApiDentalClearinghouse) {
+				return;
+			}
+			labelOtherClearinghouses.Visible=false;
+			butClearinghousePayers.Visible=false;
+			LayoutManager.Move(gridElectIDs,new Rectangle(gridElectIDs.Left,labelOtherClearinghouses.Top,gridElectIDs.Width,
+				gridElectIDs.Bottom-labelOtherClearinghouses.Top));
+		}
+
+		///<summary>PAYERS-ONE: Clearinghouse Payers, the one payer list (back to it when this window was opened from it).</summary>
+		private void butClearinghousePayers_Click(object sender,EventArgs e) {
+			if(IsOpenedFromClearinghousePayers) {
+				DialogResult=DialogResult.Cancel;
+				return;
+			}
+			using FormClearinghousePayers formClearinghousePayers=new FormClearinghousePayers();
+			formClearinghousePayers.IsSelectMode=IsSelectMode;
+			formClearinghousePayers.ShowDialog();
+			if(!IsSelectMode || formClearinghousePayers.DialogResult!=DialogResult.OK) {
+				return;
+			}
+			ElectIDSelected=new ElectID { PayorID=formClearinghousePayers.PayerIdSelected,CarrierName="" };
+			DialogResult=DialogResult.OK;
 		}
 
 		private void FillElectIDs(long electIDNum) {

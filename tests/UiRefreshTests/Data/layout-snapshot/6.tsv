@@ -212,20 +212,25 @@ OpenPmsDental/Forms/FormClearinghousePayerEdit.Designer.cs	butDown	290,325	75,24
 OpenPmsDental/Forms/FormClearinghousePayerEdit.Designer.cs	labelTaxId	8,357	150,23	
 OpenPmsDental/Forms/FormClearinghousePayerEdit.Designer.cs	textTaxId	164,357	120,23	
 OpenPmsDental/Forms/FormClearinghousePayerEdit.Designer.cs	checkAutomatic	164,384	380,23	
-OpenPmsDental/Forms/FormClearinghousePayerEdit.Designer.cs	labelNotes	8,411	150,23	
-OpenPmsDental/Forms/FormClearinghousePayerEdit.Designer.cs	textNotes	164,411	380,60	
-OpenPmsDental/Forms/FormClearinghousePayerEdit.Designer.cs	labelChannels	8,479	150,23	
-OpenPmsDental/Forms/FormClearinghousePayerEdit.Designer.cs	textChannels	164,479	380,60	
-OpenPmsDental/Forms/FormClearinghousePayerEdit.Designer.cs	butSave	388,551	75,24	
-OpenPmsDental/Forms/FormClearinghousePayerEdit.Designer.cs	butCancel	469,551	75,24	
-OpenPmsDental/Forms/FormClearinghousePayerEdit.Designer.cs	.			552,583
-OpenPmsDental/Forms/FormClearinghousePayers.Designer.cs	labelSetting	8,8	844,32	
-OpenPmsDental/Forms/FormClearinghousePayers.Designer.cs	gridMain	8,48	844,428	
+OpenPmsDental/Forms/FormClearinghousePayerEdit.Designer.cs	checkMedicaid	164,411	380,23	
+OpenPmsDental/Forms/FormClearinghousePayerEdit.Designer.cs	labelNotes	8,438	150,23	
+OpenPmsDental/Forms/FormClearinghousePayerEdit.Designer.cs	textNotes	164,438	380,60	
+OpenPmsDental/Forms/FormClearinghousePayerEdit.Designer.cs	labelChannels	8,506	150,23	
+OpenPmsDental/Forms/FormClearinghousePayerEdit.Designer.cs	textChannels	164,506	380,60	
+OpenPmsDental/Forms/FormClearinghousePayerEdit.Designer.cs	butSave	388,578	75,24	
+OpenPmsDental/Forms/FormClearinghousePayerEdit.Designer.cs	butCancel	469,578	75,24	
+OpenPmsDental/Forms/FormClearinghousePayerEdit.Designer.cs	.			552,610
+OpenPmsDental/Forms/FormClearinghousePayers.Designer.cs	labelSetting	8,8	914,32	
+OpenPmsDental/Forms/FormClearinghousePayers.Designer.cs	labelSearch	8,48	52,23	
+OpenPmsDental/Forms/FormClearinghousePayers.Designer.cs	textSearch	66,48	200,23	
+OpenPmsDental/Forms/FormClearinghousePayers.Designer.cs	gridMain	8,80	914,396	
 OpenPmsDental/Forms/FormClearinghousePayers.Designer.cs	butAdd	8,488	75,24	
 OpenPmsDental/Forms/FormClearinghousePayers.Designer.cs	butEdit	89,488	75,24	
-OpenPmsDental/Forms/FormClearinghousePayers.Designer.cs	butRefresh	696,488	75,24	
-OpenPmsDental/Forms/FormClearinghousePayers.Designer.cs	butClose	777,488	75,24	
-OpenPmsDental/Forms/FormClearinghousePayers.Designer.cs	.			860,520
+OpenPmsDental/Forms/FormClearinghousePayers.Designer.cs	butPayerIds	170,488	240,24	
+OpenPmsDental/Forms/FormClearinghousePayers.Designer.cs	butRefresh	272,48	75,24	
+OpenPmsDental/Forms/FormClearinghousePayers.Designer.cs	butClose	847,488	75,24	
+OpenPmsDental/Forms/FormClearinghousePayers.Designer.cs	butOK	766,488	75,24	
+OpenPmsDental/Forms/FormClearinghousePayers.Designer.cs	.			930,520
 OpenPmsDental/Forms/FormClinics.designer.cs	groupClinicOrder	668,124	238,111	
 OpenPmsDental/Forms/FormClinics.designer.cs	butUp	8,23	75,26	
 OpenPmsDental/Forms/FormClinics.designer.cs	butDown	8,77	75,26	
@@ -410,11 +415,13 @@ OpenPmsDental/Forms/FormElectIDEdit.designer.cs	labelPayerService	504,8	80,23
 OpenPmsDental/Forms/FormElectIDEdit.designer.cs	textPayerService	590,8	112,23	
 OpenPmsDental/Forms/FormElectIDEdit.designer.cs	gridAttributes	442,35	260,312	
 OpenPmsDental/Forms/FormElectIDEdit.designer.cs	.			710,391
-OpenPmsDental/Forms/FormElectIDs.designer.cs	gridElectIDs	8,35	900,640	
+OpenPmsDental/Forms/FormElectIDs.designer.cs	gridElectIDs	8,75	900,600	
 OpenPmsDental/Forms/FormElectIDs.designer.cs	butOK	833,698	75,25	
 OpenPmsDental/Forms/FormElectIDs.designer.cs	butAdd	8,698	75,25	
 OpenPmsDental/Forms/FormElectIDs.designer.cs	labelCommBridge	8,8	84,23	
 OpenPmsDental/Forms/FormElectIDs.designer.cs	comboCommBridge	98,8	160,23	
+OpenPmsDental/Forms/FormElectIDs.designer.cs	labelOtherClearinghouses	8,35	764,32	
+OpenPmsDental/Forms/FormElectIDs.designer.cs	butClearinghousePayers	778,39	130,24	
 OpenPmsDental/Forms/FormElectIDs.designer.cs	.			916,731
 OpenPmsDental/Forms/FormEmailAddresses.designer.cs	label2	8,8	689,33	
 OpenPmsDental/Forms/FormEmailAddresses.designer.cs	groupEmailPrefs	796,40	106,164	

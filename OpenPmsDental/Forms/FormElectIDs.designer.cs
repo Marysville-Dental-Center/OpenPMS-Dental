@@ -38,6 +38,8 @@ namespace OpenPmsDental {
 			this.butAdd = new OpenPmsDental.UI.Button();
 			this.labelCommBridge = new System.Windows.Forms.Label();
 			this.comboCommBridge = new OpenPmsDental.UI.ComboBox();
+			this.labelOtherClearinghouses = new System.Windows.Forms.Label();
+			this.butClearinghousePayers = new OpenPmsDental.UI.Button();
 			this.SuspendLayout();
 			// 
 			// gridElectIDs
@@ -46,9 +48,9 @@ namespace OpenPmsDental {
 			this.gridElectIDs.Anchor = ((System.Windows.Forms.AnchorStyles)((((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom) 
             | System.Windows.Forms.AnchorStyles.Left) 
             | System.Windows.Forms.AnchorStyles.Right)));
-			this.gridElectIDs.Location = new System.Drawing.Point(8, 35);
+			this.gridElectIDs.Location = new System.Drawing.Point(8, 75);
 			this.gridElectIDs.Name = "gridElectIDs";
-			this.gridElectIDs.Size = new System.Drawing.Size(900, 640);
+			this.gridElectIDs.Size = new System.Drawing.Size(900, 600);
 			this.gridElectIDs.TabIndex = 140;
 			this.gridElectIDs.TranslationName = "TableApptProcs";
 			this.gridElectIDs.CellDoubleClick += new OpenPmsDental.UI.ODGridClickEventHandler(this.gridElectIDs_CellDoubleClick);
@@ -93,9 +95,29 @@ namespace OpenPmsDental {
 			this.comboCommBridge.TabIndex = 279;
 			this.comboCommBridge.SelectionChangeCommitted += new System.EventHandler(this.comboCommBridge_SelectionChangeCommitted);
 			// 
+			// labelOtherClearinghouses
+			// 
+			this.labelOtherClearinghouses.Location = new System.Drawing.Point(8, 35);
+			this.labelOtherClearinghouses.Name = "labelOtherClearinghouses";
+			this.labelOtherClearinghouses.Size = new System.Drawing.Size(764, 32);
+			this.labelOtherClearinghouses.TabIndex = 281;
+			this.labelOtherClearinghouses.Text = "Claims go through the OpenPMS API: carriers pick their payer from Clearinghouse Payers. This list is for other clearinghouses.";
+			this.labelOtherClearinghouses.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+			// 
+			// butClearinghousePayers
+			// 
+			this.butClearinghousePayers.Location = new System.Drawing.Point(778, 39);
+			this.butClearinghousePayers.Name = "butClearinghousePayers";
+			this.butClearinghousePayers.Size = new System.Drawing.Size(130, 24);
+			this.butClearinghousePayers.TabIndex = 282;
+			this.butClearinghousePayers.Text = "Clearinghouse Payers";
+			this.butClearinghousePayers.Click += new System.EventHandler(this.butClearinghousePayers_Click);
+			// 
 			// FormElectIDs
 			// 
 			this.ClientSize = new System.Drawing.Size(916, 731);
+			this.Controls.Add(this.butClearinghousePayers);
+			this.Controls.Add(this.labelOtherClearinghouses);
 			this.Controls.Add(this.labelCommBridge);
 			this.Controls.Add(this.comboCommBridge);
 			this.Controls.Add(this.butOK);
@@ -116,5 +138,7 @@ namespace OpenPmsDental {
 		private UI.Button butAdd;
 		private Label labelCommBridge;
 		private UI.ComboBox comboCommBridge;
+		private Label labelOtherClearinghouses;
+		private UI.Button butClearinghousePayers;
 	}
 }

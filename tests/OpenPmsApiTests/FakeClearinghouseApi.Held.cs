@@ -130,7 +130,12 @@ namespace OpenPmsApi.Tests {
 				return CreatePayer(recordedRequest);//CH-PAYERS
 			}
 			if(method=="GET" && path=="/clearinghouse/payers") {
-				return Page(ListPayers,dictQuery,"/api/v1/clearinghouse/payers?",
+				//PAYERS-ONE: Q (part of the name) and PayerId (a payer ID the payer holds), as the specification filters them.
+				string q=Uri.UnescapeDataString(dictQuery.GetValueOrDefault("Q","").Replace('+',' '));
+				string payerIdQuery=Uri.UnescapeDataString(dictQuery.GetValueOrDefault("PayerId",""));
+				List<ClearinghousePayer> listPayersFound=ListPayers.Where(x => (q=="" || x.Name.Contains(q,StringComparison.OrdinalIgnoreCase))
+					&& (payerIdQuery=="" || x.PayerIds.Any(y => string.Equals(y,payerIdQuery,StringComparison.OrdinalIgnoreCase)))).ToList();
+				return Page(listPayersFound,dictQuery,"/api/v1/clearinghouse/payers?",
 					(listItems,next) => new ClearinghousePayerList { Items=listItems,Next=next,ServerDateTime=DateTimeOffset.UtcNow });
 			}
 			if(method=="GET" && arrayParts.Length==4 && arrayParts[1]=="payers" && arrayParts[3]=="AttachmentRequirements"

@@ -24,7 +24,7 @@ OpenPmsDental.FormEhrLabResultEdit	6	tool	UI-12-6 batch 2
 OpenPmsDental.FormEhrPatientSelectSimple	6	tool	UI-12-6 batch 2
 OpenPmsDental.FormEhrTimeSynch	6	tool	UI-12-6 batch 2
 OpenPmsDental.FormElectIDEdit	6	tool	UI-12-6 batch 2
-OpenPmsDental.FormElectIDs	6	tool	UI-12-6 batch 2
+OpenPmsDental.FormElectIDs	6	tool	UI-12-6 batch 2; PAYERS-ONE (the line for other clearinghouses, Clearinghouse Payers)
 OpenPmsDental.FormEmailAddresses	6	tool	UI-12-6 batch 2
 OpenPmsDental.FormEmailAutographEdit	6	tool	UI-12-6 batch 2
 OpenPmsDental.FormEmailTemplateEdit	6	tool	UI-12-6 batch 2
@@ -100,8 +100,8 @@ OpenPmsDental.FormSignNotes	6	tool	FB-2a.3 (Sign Note, new)
 OpenPmsDental.FormMaintWorkDays	6	tool	MAINT-2 (Maintenance Work Days, new)
 OpenPmsDental.FormPatientEmailShared	6	tool	UNIQUE-EMAIL (Patients Sharing an E-mail Address, new)
 OpenPmsDental.FormClaimsHeld	6	tool	HELD-CLAIMS (Held Claims, new); CH-MAIL (Claims to Send)
-OpenPmsDental.FormClearinghousePayers	6	tool	HELD-CLAIMS (Clearinghouse Payers, new); CH-PAYERS (Add, Edit)
-OpenPmsDental.FormClearinghousePayerEdit	6	tool	CH-PAYERS (Edit Payer, Add Payer, new)
+OpenPmsDental.FormClearinghousePayers	6	tool	HELD-CLAIMS (Clearinghouse Payers, new); CH-PAYERS (Add, Edit); PAYERS-ONE (Search, OK, the Payer IDs button)
+OpenPmsDental.FormClearinghousePayerEdit	6	tool	CH-PAYERS (Edit Payer, Add Payer, new); PAYERS-ONE (Medicaid payer)
 OpenPmsDental.FormPdfPreview	6	tool	CH-MAIL (Print Preview, new)
 OpenPmsDental.UserControlSchedulingRelease	6	tool	SREL-1 (the appointment window's Scheduling tab, new)
 OpenPmsDental.FormPredeterminationSetup	6	tool	PREDET-2 (Predeterminations setup, new)

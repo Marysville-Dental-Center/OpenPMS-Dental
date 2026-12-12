@@ -4962,6 +4962,15 @@ namespace OpenPmsDental{
 			if(!Security.IsAuthorized(EnumPermType.Setup)) {
 				return;
 			}
+			//PAYERS-ONE (docs/specs/consistency-fixes.md, section 5): with the OpenPMS API as the dental clearinghouse, the one payer list.
+			if(OpenPmsDentalBusiness.Eclaims.OpenPmsApiPayerList.GetPayerListWindow(OpenPmsDentalBusiness.Eclaims.OpenPmsApiPayerList.IsApiDentalClearinghouse())
+				==OpenPmsDentalBusiness.Eclaims.PayerListWindow.ClearinghousePayers)
+			{
+				using FormClearinghousePayers formClearinghousePayers=new FormClearinghousePayers();
+				formClearinghousePayers.ShowDialog();
+				SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Payer IDs");
+				return;
+			}
 			using FormElectIDs formElectIDs=new FormElectIDs();
 			formElectIDs.IsSelectMode=false;
 			formElectIDs.ShowDialog();

@@ -47,6 +47,12 @@ This file collects the notes of the version after 0.3.1 until it is released; th
   claims mailing address (the carrier's or its own), the order the ways to reach it are tried, its tax ID and notes, kept by the OpenPMS
   API; **Add** adds a payer the clearinghouse does not know, reached by fax or mail. Both need Carrier Edit.
   ([How-to](../how-to/send-claims-through-the-openpms-api.md#payers), [design](../specs/clearinghouse-followups.md).)
+- **One payer list.** With the OpenPMS API as the dental clearinghouse, **Setup > Family/Insurance > Payer IDs** opens Clearinghouse
+  Payers, and Insurance Plan's **Search IDs** picks the electronic ID from it (a payer with several IDs asks which); the names beside the
+  ID come from the API's payers. Clearinghouse Payers has a **Search** box, a **Medicaid** column, and Edit Payer a **Medicaid payer**
+  box (the claims then carry the providers' Medicaid IDs). Open Dental's Payer IDs list stays for other clearinghouses (**Other
+  clearinghouses' payer IDs...**). Without the API as the dental clearinghouse nothing changes.
+  ([How-to](../how-to/send-claims-through-the-openpms-api.md#payers), [design](../specs/consistency-fixes.md#5-f10-one-payer-list-clearinghouse-payers-payers-one).)
 - **A payer's site that needs a person.** When the OpenPMS API reaches a payer through its website and the site needs a person (a
   one-time code, new terms, a sign-in that stopped working), its workflow alert gets **Respond...** in the Workflow window's Alerts:
   send what the site asked for (hidden, never kept), say it was done on the site, or dismiss it. Needs Claim Send.

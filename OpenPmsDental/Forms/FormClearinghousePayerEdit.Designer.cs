@@ -50,6 +50,7 @@
 			this.labelTaxId = new System.Windows.Forms.Label();
 			this.textTaxId = new System.Windows.Forms.TextBox();
 			this.checkAutomatic = new OpenPmsDental.UI.CheckBox();
+			this.checkMedicaid = new OpenPmsDental.UI.CheckBox();
 			this.labelNotes = new System.Windows.Forms.Label();
 			this.textNotes = new System.Windows.Forms.TextBox();
 			this.labelChannels = new System.Windows.Forms.Label();
@@ -298,72 +299,81 @@
 			this.checkAutomatic.TabIndex = 16;
 			this.checkAutomatic.Text = "Send claims automatically";
 			//
+			// checkMedicaid
+			//
+			this.checkMedicaid.Location = new System.Drawing.Point(164, 411);
+			this.checkMedicaid.Name = "checkMedicaid";
+			this.checkMedicaid.Size = new System.Drawing.Size(380, 23);
+			this.checkMedicaid.TabIndex = 17;
+			this.checkMedicaid.Text = "Medicaid payer";
+			//
 			// labelNotes
 			//
-			this.labelNotes.Location = new System.Drawing.Point(8, 411);
+			this.labelNotes.Location = new System.Drawing.Point(8, 438);
 			this.labelNotes.Name = "labelNotes";
 			this.labelNotes.Size = new System.Drawing.Size(150, 23);
-			this.labelNotes.TabIndex = 17;
+			this.labelNotes.TabIndex = 18;
 			this.labelNotes.Text = "Notes";
 			this.labelNotes.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
 			//
 			// textNotes
 			//
-			this.textNotes.Location = new System.Drawing.Point(164, 411);
+			this.textNotes.Location = new System.Drawing.Point(164, 438);
 			this.textNotes.MaxLength = 1000;
 			this.textNotes.Multiline = true;
 			this.textNotes.Name = "textNotes";
 			this.textNotes.ScrollBars = System.Windows.Forms.ScrollBars.Vertical;
 			this.textNotes.Size = new System.Drawing.Size(380, 60);
-			this.textNotes.TabIndex = 18;
+			this.textNotes.TabIndex = 19;
 			//
 			// labelChannels
 			//
-			this.labelChannels.Location = new System.Drawing.Point(8, 479);
+			this.labelChannels.Location = new System.Drawing.Point(8, 506);
 			this.labelChannels.Name = "labelChannels";
 			this.labelChannels.Size = new System.Drawing.Size(150, 23);
-			this.labelChannels.TabIndex = 19;
+			this.labelChannels.TabIndex = 20;
 			this.labelChannels.Text = "Channels";
 			this.labelChannels.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
 			//
 			// textChannels
 			//
-			this.textChannels.Location = new System.Drawing.Point(164, 479);
+			this.textChannels.Location = new System.Drawing.Point(164, 506);
 			this.textChannels.Multiline = true;
 			this.textChannels.Name = "textChannels";
 			this.textChannels.ReadOnly = true;
 			this.textChannels.ScrollBars = System.Windows.Forms.ScrollBars.Vertical;
 			this.textChannels.Size = new System.Drawing.Size(380, 60);
-			this.textChannels.TabIndex = 20;
+			this.textChannels.TabIndex = 21;
 			//
 			// butSave
 			//
-			this.butSave.Location = new System.Drawing.Point(388, 551);
+			this.butSave.Location = new System.Drawing.Point(388, 578);
 			this.butSave.Name = "butSave";
 			this.butSave.Size = new System.Drawing.Size(75, 24);
-			this.butSave.TabIndex = 21;
+			this.butSave.TabIndex = 22;
 			this.butSave.Text = "&Save";
 			this.butSave.Click += new System.EventHandler(this.butSave_Click);
 			//
 			// butCancel
 			//
 			this.butCancel.DialogResult = System.Windows.Forms.DialogResult.Cancel;
-			this.butCancel.Location = new System.Drawing.Point(469, 551);
+			this.butCancel.Location = new System.Drawing.Point(469, 578);
 			this.butCancel.Name = "butCancel";
 			this.butCancel.Size = new System.Drawing.Size(75, 24);
-			this.butCancel.TabIndex = 22;
+			this.butCancel.TabIndex = 23;
 			this.butCancel.Text = "&Cancel";
 			//
 			// FormClearinghousePayerEdit
 			//
 			this.CancelButton = this.butCancel;
-			this.ClientSize = new System.Drawing.Size(552, 583);
+			this.ClientSize = new System.Drawing.Size(552, 610);
 			this.Controls.Add(this.butCancel);
 			this.Controls.Add(this.butSave);
 			this.Controls.Add(this.textChannels);
 			this.Controls.Add(this.labelChannels);
 			this.Controls.Add(this.textNotes);
 			this.Controls.Add(this.labelNotes);
+			this.Controls.Add(this.checkMedicaid);
 			this.Controls.Add(this.checkAutomatic);
 			this.Controls.Add(this.textTaxId);
 			this.Controls.Add(this.labelTaxId);
@@ -420,6 +430,7 @@
 		private System.Windows.Forms.Label labelTaxId;
 		private System.Windows.Forms.TextBox textTaxId;
 		private OpenPmsDental.UI.CheckBox checkAutomatic;
+		private OpenPmsDental.UI.CheckBox checkMedicaid;
 		private System.Windows.Forms.Label labelNotes;
 		private System.Windows.Forms.TextBox textNotes;
 		private System.Windows.Forms.Label labelChannels;

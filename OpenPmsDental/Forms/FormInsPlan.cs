@@ -769,8 +769,37 @@ namespace OpenPmsDental {
 		///<summary>Only called from FillCarrier and textElectID_Validating. Fills comboElectIDdescript as appropriate.</summary>
 		private void FillPayor() {
 			//textElectIDdescript.Text=ElectIDs.GetDescript(textElectID.Text);
+			if(OpenPmsApiPayerList.IsApiDentalClearinghouse()) {
+				_=FillPayorFromApiAsync(textElectID.Text);//PAYERS-ONE: the API's payers, read off the UI thread
+				return;
+			}
+			FillPayorNames(ElectIDs.GetDescripts(textElectID.Text));
+		}
+
+		///<summary>PAYERS-ONE (docs/specs/consistency-fixes.md, section 5): the names of the API's payers holding the electronic ID, read off the UI
+		///thread; electid's when the API does not answer. A read finished after the ID changed again is dropped.</summary>
+		private async System.Threading.Tasks.Task FillPayorFromApiAsync(string payerId) {
+			FillPayorNames(new List<string>());
+			if(payerId.Trim()=="") {
+				return;
+			}
+			List<string> listPayorNames;
+			try {
+				OpenPmsDentalBusiness.Api.Clearinghouse.ClearinghouseApiClient clearinghouseApiClient=OpenPmsApiClaimsToSend.CreateClient();
+				listPayorNames=await System.Threading.Tasks.Task.Run(() => OpenPmsApiPayerList.ReadPayerNames(clearinghouseApiClient,payerId,ElectIDs.GetDescripts));
+			}
+			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
+				OpenPmsDentalBusiness.Api.ApiLog.Write("PAYERS-ONE: the payer names could not be read: "+ex.GetType().Name);
+				return;
+			}
+			if(IsDisposed || textElectID.Text!=payerId) {
+				return;
+			}
+			FillPayorNames(listPayorNames);
+		}
+
+		private void FillPayorNames(List<string> listPayorNames) {
 			comboElectIDdescript.Items.Clear();
-			List<string> listPayorNames=ElectIDs.GetDescripts(textElectID.Text);
 			if(listPayorNames.Count>1) {
 				comboElectIDdescript.Items.Add("multiple payors use this ID");
 			}
@@ -1261,7 +1290,8 @@ namespace OpenPmsDental {
 			}
 			//else{//anyplace including Canada
 			List<string> listElectIDs=ElectIDs.GetDescripts(textElectID.Text);
-			if(listElectIDs.Count==0) {//if none found in the predefined list
+			//PAYERS-ONE: with the OpenPMS API as the dental clearinghouse a new ID is fine (the API makes its payer when its first claim is sent).
+			if(listElectIDs.Count==0 && !OpenPmsApiPayerList.IsApiDentalClearinghouse()) {//if none found in the predefined list
 				if(!Carriers.ElectIdInUse(textElectID.Text)) {
 					if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Electronic ID not found. Continue anyway?")) {
 						textElectID.Text=_electIdCur;//They clicked Cancel, set it back to what it was.
@@ -1316,6 +1346,18 @@ namespace OpenPmsDental {
 		}
 
 		private void butSearch_Click(object sender,System.EventArgs e) {
+			//PAYERS-ONE (docs/specs/consistency-fixes.md, section 5): with the OpenPMS API as the dental clearinghouse, picked from Clearinghouse Payers.
+			if(OpenPmsApiPayerList.GetPayerListWindow(OpenPmsApiPayerList.IsApiDentalClearinghouse())==PayerListWindow.ClearinghousePayers) {
+				using FormClearinghousePayers formClearinghousePayers=new FormClearinghousePayers();
+				formClearinghousePayers.IsSelectMode=true;
+				if(formClearinghousePayers.ShowDialog()!=DialogResult.OK) {
+					return;
+				}
+				textElectID.Text=formClearinghousePayers.PayerIdSelected;
+				_electIdCur=textElectID.Text;
+				FillPayor();
+				return;
+			}
 			using FormElectIDs formElectIDs=new FormElectIDs();
 			formElectIDs.IsSelectMode=true;
 			formElectIDs.ShowDialog();

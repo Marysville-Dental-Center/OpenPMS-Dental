@@ -258,15 +258,26 @@ namespace OpenPmsDentalBusiness.Api.Clearinghouse {
 
 		///<summary>HELD-CLAIMS: the payers the API reaches, page by page, at most MaxListItems.</summary>
 		public List<ClearinghousePayer> ListPayers() {
+			return ListPayers(null,null);
+		}
+
+		///<summary>PAYERS-ONE (docs/specs/consistency-fixes.md, section 5): the payers whose name holds q (Q, at most 100 characters) and that hold
+		///payerId (PayerId, at most 20); null for either: no filter. Page by page, at most MaxListItems.</summary>
+		public List<ClearinghousePayer> ListPayers(string? q,string? payerId) {
 			CheckServed(OperationIdsPayers,MessageNotServedPayers);
 			List<ClearinghousePayer> listPayers=new List<ClearinghousePayer>();
 			for(int offset=0;offset<MaxListItems;offset+=ReportPageSize) {
-				ApiCall apiCall=new ApiCall(ApiOperations.ListClearinghousePayers) {
-					Query=new List<KeyValuePair<string,string>> {
-						new KeyValuePair<string,string>("Offset",offset.ToString(CultureInfo.InvariantCulture)),
-						new KeyValuePair<string,string>("Limit",ReportPageSize.ToString(CultureInfo.InvariantCulture)),
-					},
+				List<KeyValuePair<string,string>> listQuery=new List<KeyValuePair<string,string>> {
+					new KeyValuePair<string,string>("Offset",offset.ToString(CultureInfo.InvariantCulture)),
+					new KeyValuePair<string,string>("Limit",ReportPageSize.ToString(CultureInfo.InvariantCulture)),
 				};
+				if(!string.IsNullOrEmpty(q)) {
+					listQuery.Add(new KeyValuePair<string,string>("Q",q!));
+				}
+				if(!string.IsNullOrEmpty(payerId)) {
+					listQuery.Add(new KeyValuePair<string,string>("PayerId",payerId!));
+				}
+				ApiCall apiCall=new ApiCall(ApiOperations.ListClearinghousePayers) { Query=listQuery };
 				ClearinghousePayerList clearinghousePayerList=_funcSession().Send<ClearinghousePayerList>(apiCall).Value!;
 				listPayers.AddRange(clearinghousePayerList.Items);
 				if(clearinghousePayerList.Items.Count<ReportPageSize || string.IsNullOrEmpty(clearinghousePayerList.Next)) {

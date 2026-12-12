@@ -108,9 +108,15 @@ namespace OpenPmsDentalBusiness.Eclaims {
 
 		///<summary>Clearinghouse Payers read again: null when the API failed (logged).</summary>
 		public static List<ClearinghousePayerRow>? ReadPayerRows(ClearinghouseApiClient clearinghouseApiClient,Func<long,string> funcCarrierName) {
+			return ReadPayerRows(clearinghouseApiClient,funcCarrierName,null);
+		}
+
+		///<summary>Clearinghouse Payers read again with the window's search (PAYERS-ONE; q null: every payer): null when the API failed (logged).
+		///</summary>
+		public static List<ClearinghousePayerRow>? ReadPayerRows(ClearinghouseApiClient clearinghouseApiClient,Func<long,string> funcCarrierName,string? q) {
 			List<ClearinghousePayer> listPayers;
 			try {
-				listPayers=clearinghouseApiClient.ListPayers();
+				listPayers=clearinghouseApiClient.ListPayers(q,null);
 			}
 			catch(Exception ex) when(ex is ApiException || ex is ClearinghouseApiNotServedException) {
 				ApiLog.Write("API-EVENTS: Clearinghouse Payers could not read the payers again: "+ex.GetType().Name);

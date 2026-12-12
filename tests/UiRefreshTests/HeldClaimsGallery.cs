@@ -4,7 +4,8 @@
 // "after" with an API address and fictional rows (Example names, EX claim numbers); CH-MAIL (docs/specs/clearinghouse-followups.md, section 4):
 // "mail" draws Claims to Send showing To mail with fictional mailings; CH-PAYERS (section 5): "payer-api" draws Edit Payer with a payer the API
 // made, "payer-added" with one the practice added (fax and mail); "mail" also draws Print Preview with a synthetic packet in the browser's PDF
-// viewer (ClaimsToSendGallery.ShowPdfPicture). Nothing is shown; no database.
+// viewer (ClaimsToSendGallery.ShowPdfPicture). PAYERS-ONE (docs/specs/consistency-fixes.md, section 5): the payers' Medicaid value from
+// fictional electid rows (EX200 Medicaid), in Clearinghouse Payers' column and Edit Payer's box. Nothing is shown; no database.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -14,6 +15,7 @@ using System.Globalization;
 using System.Reflection;
 using System.Windows.Forms;
 using CodeBase;
+using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Eclaims;
 
@@ -92,6 +94,7 @@ namespace UiRefreshTests {
 					Set(form,"_funcCarrierName",new Func<long,string>(x => x==51 ? "Example Dental Plan" : "Example Mutual"));
 					Set(form,"_funcCarrierAddress",new Func<List<long>,ClearinghouseAddress?>(x => x.Count==0 ? null
 						: new ClearinghouseAddress { Name="Example Dental Plan",Address="PO Box 0100",City="Springfield",State="ST",Zip="00010" }));
+					Set(form,"_funcElectIds",new Func<List<ElectID>>(MakeElectIds));//PAYERS-ONE
 					if(state=="payer-api" || state=="payer-added") {
 						Set(form,"<PayerNum>k__BackingField",state=="payer-api" ? 1L : 3L);
 						Call(form,"SetPayer",state=="payer-api" ? MakeApiPayer() : MakeAddedPayer(),"\"p1-1\"");
@@ -108,6 +111,7 @@ namespace UiRefreshTests {
 					break;
 				case WINDOW_PAYERS:
 					((Control)Get(form,"labelSetting")).Text=OpenPmsApiClaimsToSend.MessageSettingLine;
+					Set(form,"_funcElectIds",new Func<List<ElectID>>(MakeElectIds));//PAYERS-ONE
 					Call(form,"FillGrid",isAfter ? MakePayerRows() : new List<ClearinghousePayerRow>());
 					break;
 			}
@@ -161,13 +165,22 @@ namespace UiRefreshTests {
 			return clearinghousePayer;
 		}
 
-		private static List<ClearinghousePayerRow> MakePayerRows() {
+		public static List<ClearinghousePayerRow> MakePayerRows() {
 			return new List<ClearinghousePayerRow> {
-				new ClearinghousePayerRow { PayerNum=1,Name="Example Dental Plan",PayerIds="EX001, EX002",Carriers="Example Dental Plan",
-					Channels="Electronic (Ok), Mail (Ok)",IsSettingUsed=true,IsAutomatic=false },
-				new ClearinghousePayerRow { PayerNum=2,Name="Example Mutual",PayerIds="EX100",Carriers="Example Mutual",
+				new ClearinghousePayerRow { PayerNum=1,Name="Example Dental Plan",PayerIds="EX001, EX002",ListPayerIds=new List<string> { "EX001","EX002" },
+					Carriers="Example Dental Plan",Channels="Electronic (Ok), Mail (Ok)",IsSettingUsed=true,IsAutomatic=false },
+				new ClearinghousePayerRow { PayerNum=2,Name="Example Mutual",PayerIds="EX100",ListPayerIds=new List<string> { "EX100" },Carriers="Example Mutual",
 					Channels="Electronic (Ok), Mail (Ok)",IsSettingUsed=true,IsAutomatic=true },
-				new ClearinghousePayerRow { PayerNum=3,Name="Sample Benefits",PayerIds="EX200",Carriers="Sample Benefits",Channels="Mail (Ok)" },
+				new ClearinghousePayerRow { PayerNum=3,Name="Sample Benefits",PayerIds="EX200",ListPayerIds=new List<string> { "EX200" },Carriers="Sample Benefits",
+					Channels="Mail (Ok)" },
+			};
+		}
+
+		///<summary>PAYERS-ONE: the program's fictional electid rows: Sample Benefits' EX200 is a Medicaid payer ID.</summary>
+		public static List<ElectID> MakeElectIds() {
+			return new List<ElectID> {
+				new ElectID { PayorID="EX200",CarrierName="Sample Benefits",IsMedicaid=true,ProviderTypes="",Comments="",CommBridge=EclaimsCommBridge.OpenPmsApi,
+					Attributes="" },
 			};
 		}
 

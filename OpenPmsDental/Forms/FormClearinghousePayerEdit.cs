@@ -1,6 +1,7 @@
 ﻿// CH-PAYERS (docs/specs/clearinghouse-followups.md, section 5): Edit Payer, one clearinghouse payer's settings as the OpenPMS API keeps them, or a
 // payer the practice adds (Add Payer). Opened from Clearinghouse Payers. The API's calls run in a progress window, off the UI thread; the logic is
-// in OpenPmsApiPayers. Carrier Edit is checked before the window opens and again before Save.
+// in OpenPmsApiPayers. Carrier Edit is checked before the window opens and again before Save. PAYERS-ONE (docs/specs/consistency-fixes.md,
+// section 5): Medicaid payer, saved to the program's electid rows of the payer's IDs after the API saved the payer (OpenPmsApiPayerList).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -29,6 +30,10 @@ namespace OpenPmsDental {
 		///replaces them).</summary>
 		private Func<long,string> _funcCarrierName=Carriers.GetName;
 		private Func<List<long>,ClearinghouseAddress?> _funcCarrierAddress=GetCarrierAddressFromDb;
+		///<summary>PAYERS-ONE: the electid rows from the program's cache (the gallery replaces them), and whether the payer was Medicaid when read.
+		///</summary>
+		private Func<List<ElectID>> _funcElectIds=() => ElectIDs.GetDeepCopy();
+		private bool _isMedicaidOriginal;
 
 		///<summary>The payer to edit; 0 to add one.</summary>
 		public long PayerNum { get; set; }
@@ -91,6 +96,8 @@ namespace OpenPmsDental {
 			_listOrderApi=clearinghousePayer.ChannelOrder;
 			_payerEditOriginal=OpenPmsApiPayers.FromPayer(clearinghousePayer,_funcCarrierAddress(clearinghousePayer.CarrierNums??new List<long>()));
 			FillFields(_payerEditOriginal);
+			_isMedicaidOriginal=OpenPmsApiPayerList.IsMedicaid(_payerEditOriginal.ListPayerIds,_funcElectIds());
+			checkMedicaid.Checked=_isMedicaidOriginal;
 		}
 
 		///<summary>The first of the carriers with a complete address, from the practice database, as the API uses it.</summary>
@@ -235,6 +242,9 @@ namespace OpenPmsDental {
 				return;
 			}
 			string error=OpenPmsApiPayers.Validate(payerEdit,IsCreate());
+			if(error=="") {
+				error=OpenPmsApiPayerList.ValidateMedicaid(payerEdit.ListPayerIds,checkMedicaid.Checked);
+			}
 			if(error!="") {
 				MsgBox.Show(this,error);
 				return;
@@ -277,7 +287,18 @@ namespace OpenPmsDental {
 				return;
 			}
 			PayerSaved=clearinghousePayer;
+			SaveMedicaid(payerEdit,clearinghousePayer);
 			DialogResult=DialogResult.OK;
+		}
+
+		///<summary>PAYERS-ONE: after the API saved the payer, its Medicaid value to electid when the box changed or a Medicaid payer's IDs changed.
+		///clearinghousePayer: the payer as saved (null when nothing of the API's changed).</summary>
+		private void SaveMedicaid(PayerEdit payerEdit,ClearinghousePayer? clearinghousePayer) {
+			List<string> listPayerIds=clearinghousePayer?.PayerIds??payerEdit.ListPayerIds;
+			if(!OpenPmsApiPayerList.IsMedicaidSaveNeeded(_payerEditOriginal.ListPayerIds,_isMedicaidOriginal,listPayerIds,checkMedicaid.Checked)) {
+				return;
+			}
+			OpenPmsApiPayerList.SaveMedicaid(clearinghousePayer?.PayerNum??PayerNum,listPayerIds,clearinghousePayer?.Name??payerEdit.Name,checkMedicaid.Checked);
 		}
 	}
 }

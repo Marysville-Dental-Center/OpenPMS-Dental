@@ -43,6 +43,11 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		public long PayerNum;
 		public string Name="";
 		public string PayerIds="";
+		///<summary>PAYERS-ONE: the payer IDs one by one (PayerIds joins them).</summary>
+		public List<string> ListPayerIds=new List<string>();
+		///<summary>PAYERS-ONE: true when the 837 marks one of the payer IDs Medicaid (the program's electid rows; OpenPmsApiPayerList.SetMedicaid).
+		///</summary>
+		public bool IsMedicaid;
 		public string Carriers="";
 		///<summary>Each channel with its state ("Electronic (Ok), Mail (Ok)").</summary>
 		public string Channels="";
@@ -184,6 +189,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			clearinghousePayerRow.PayerNum=clearinghousePayer.PayerNum;
 			clearinghousePayerRow.Name=clearinghousePayer.Name;
 			clearinghousePayerRow.PayerIds=string.Join(", ",clearinghousePayer.PayerIds);
+			clearinghousePayerRow.ListPayerIds=new List<string>(clearinghousePayer.PayerIds);
 			clearinghousePayerRow.Carriers=string.Join(", ",(clearinghousePayer.CarrierNums??new List<long>()).Select(funcCarrierName).Where(x => x!=""));
 			clearinghousePayerRow.Channels=string.Join(", ",clearinghousePayer.Channels.Select(x => x.Channel+" ("+x.State+")"));
 			clearinghousePayerRow.IsAutomatic=clearinghousePayer.ElectronicClaims==ClearinghouseApiClient.ElectronicClaimsAutomatic;

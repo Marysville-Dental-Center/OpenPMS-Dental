@@ -112,25 +112,40 @@ API did not answer (hover over the cell for why); blank otherwise. A practice th
 
 ## Payers
 
-**Setup** > **Family/Insurance** > **Clearinghouses** > **Payers** lists the payers the OpenPMS API knows, with the ways it reaches each.
+**Setup** > **Family/Insurance** > **Payer IDs** (or **Clearinghouses** > **Payers**) opens **Clearinghouse Payers**, the one list of
+payers while the OpenPMS API is the dental clearinghouse: the payers the API knows, their payer IDs, carriers and the ways it reaches each.
 Changing a payer needs the Carrier Edit permission.
+
+- To find a payer, type part of its name in **Search** and press Enter (or **Refresh**).
 
 - To let a payer's claims go on their own, click its **Send Claims Automatically** cell (an X means automatic). The column is empty for
   payers whose claims are not entered on their website.
 - **Edit** (or a double-click) opens the payer: its carriers (**Choose...**), the **Claims fax number** (ten digits), the **Claims mailing
   address** (the carrier's, or one typed here), the **Channel order** (Up and Down: which way is tried first), the **Tax ID** and notes.
   **Channels** shows each way to reach the payer as the API reports it. A payer the API made keeps its name and payer IDs.
+- **Medicaid payer** in Edit Payer marks the payer's IDs as Medicaid: its claims then carry the billing and treating providers' Medicaid
+  IDs. The **Medicaid** column shows it. A Medicaid payer needs a payer ID.
 - **Add** adds a payer the clearinghouse does not know, reached by fax or mail: its name, payer IDs, carriers, fax number or address.
+- **Other clearinghouses' payer IDs...** (shown when a medical or eligibility clearinghouse other than the API is set as a default) opens
+  the Payer IDs list those clearinghouses use.
+
+To give a carrier its electronic ID, click **Search IDs** in the insurance plan: Clearinghouse Payers opens to pick from. Select the payer
+and click **OK** (or double-click it); a payer with more than one payer ID asks which. The payer's name then shows beside the ID. An ID
+the list does not have can still be typed: the API adds its payer when the first claim is sent. If the API does not answer, **Use the
+Payer IDs list** picks from the Payer IDs list instead.
 
 ![Clearinghouse Payers: fictional payers, one sending claims automatically](../screenshots/howto-clearinghouse-payers.png)
 
-![Edit Payer: a fictional payer the practice added, reached by fax and mail](../screenshots/howto-payer-edit.png)
+![Edit Payer: a fictional payer the practice added, reached by fax and mail, marked as a Medicaid payer](../screenshots/howto-payer-edit.png)
+
+![Clearinghouse Payers opened from Search IDs: OK picks the selected payer's ID](../screenshots/howto-payer-pick.png)
 
 Reference: [the design](../specs/clearinghouse-openpms-api.md), [port note CH-API](../port-notes/CH-API.md); held claims:
 [design](../specs/held-claims.md), [port note HELD-CLAIMS](../port-notes/HELD-CLAIMS.md), [port note HELD-FAX](../port-notes/HELD-FAX.md);
 the claims to mail: [design](../specs/clearinghouse-followups.md#4-ch-mail-the-mailings-to-print-in-claims-to-send),
 [port note CH-MAIL](../port-notes/CH-MAIL.md); the payers: [design](../specs/clearinghouse-followups.md#5-ch-payers-the-payers-settings-and-payers-the-practice-adds),
-[port note CH-PAYERS](../port-notes/CH-PAYERS.md);
+[port note CH-PAYERS](../port-notes/CH-PAYERS.md); one payer list: [design](../specs/consistency-fixes.md#5-f10-one-payer-list-clearinghouse-payers-payers-one),
+[port note PAYERS-ONE](../port-notes/PAYERS-ONE.md);
 attachments: [design](../specs/clearinghouse-followups.md#9-ch-attach-claim-attachments), [port note CH-ATTACH](../port-notes/CH-ATTACH.md);
 a claim's delivery: [design](../specs/consistency-fixes.md#1-f1-a-claims-delivery-state-in-edit-claim-and-the-outstanding-claims-ch-delivery),
 [port note CH-DELIVERY](../port-notes/CH-DELIVERY.md).
