@@ -2534,7 +2534,8 @@ The approved pictures are in [approved.tsv](../../tests/WindowChecksTests/UiAppr
 
 ## Recurring Charges: bold rows and cards in doubt (2026-12-12)
 
-In Open Dental's Recurring Charges a row is bold when its amount differs from the value it is compared with, and Hide Bold hides those
-rows. The OS-BILLING build had reused bold for a card in doubt. The owner: "Keep both (Recommended)". Bold keeps Open Dental's meaning
-(the OpenPMS API returns the value compared), and a card in doubt is marked separately: its own row colour, the Note column and the
-counts line.
+The OS-BILLING build had reused bold for a card in doubt. The owner was first asked as if Open Dental showed bold rows for an amount that
+differs from the family's balance, and answered "Keep both (Recommended)". The facts were wrong: Open Dental's window ticks Hide Bold and
+hides the box when it opens, so that bold never shows. Asked again with the facts corrected, the owner: "As Open Dental: no bold
+(Recommended)". Hide Bold stays ticked and hidden; the bold code is kept and never shows (the OpenPMS API returns its input,
+`CanChargeWhenNoBal`). A card in doubt is not bold: it is marked by its own row colour, the Note column and the counts line.
