@@ -2697,7 +2697,8 @@ Family Balancer, ERA posting and recurring card charges not yet). The program ha
 recurring card charges and EdgeExpress pay-page reconciling at a practice; ERA posting falls back (the program imports the 835s as
 before). Asked whether to hold the release until billing is built or to release with the billing windows on the old code, the owner
 answered "Hold until billing built (Recommended)": no release until the service has built and tested every OS-BILLING feature; the
-program and the API then deploy together as planned ([OS-BILLING](../port-notes/OS-BILLING.md)).
+program and the API then deploy together as planned ([OS-BILLING](../port-notes/OS-BILLING.md)). The hold ended with
+[Release 0.4](#release-04-2026-12-13).
 
 ## UPDATE-SVC signature, Update Setup, and galleries G-UPDATE-CHECK and G-PERF-FIX (2026-12-13)
 
@@ -2828,3 +2829,15 @@ Asked on 2026-12-13 after the first three answers, the owner answered:
 The owner approved G-UPDATE-SVC (the updater service and the office's release key; [UPDATE-SVC](../port-notes/UPDATE-SVC.md)) and
 G-PAYPLAN-PROJ (the dynamic payment plan window's schedule from the OpenPMS API; [PAYPLAN-PROJ](../port-notes/PAYPLAN-PROJ.md)): "Approve"
 for each. The changed pictures are in [approved.tsv](../../tests/WindowChecksTests/UiApproved/approved.tsv).
+
+## Release 0.4 (2026-12-13)
+
+The owner said: "We want a release today". Asked what goes in, the owner answered "Everything"; for the ERA paths, "Everything, maybe
+late". Release 0.4 holds everything built since 0.3.1: the Scheduled Processes packages and Open Dental's service jobs in the OpenPMS API
+(SP-INS, SP-RECALL, SP-STMT, OS-ALERTS, OS-DATA, OS-VENDOR, OS-EMAIL, OS-BILLING), the clearinghouse follow-ups and the consistency fixes,
+the patient services' settings, scheduling releases and predeterminations, staff feedback FB-3, FORK-ROWS-1, UPDATE-CHECK, UPDATE-SVC,
+CATCHUP-PROG, PAYPLAN-PROJ, CARD-DESK and PERF-FIX. Eight fork migration steps (level 2026121351); the program and the OpenPMS API
+(specification `f29ce4c`, service `355f385`) deploy together, as the entry "SP + all OS packages" of 2026-12-12 planned; this ends the hold
+of [The next release waits for the OS-BILLING service](#the-next-release-waits-for-the-os-billing-service-2026-12-13). Released from the
+tag `v0.4` built on GitHub Actions, unsigned, the first release with a GitHub build attestation
+([v0.4.md](../release-notes/v0.4.md)).

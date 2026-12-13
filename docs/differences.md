@@ -43,7 +43,7 @@ tests for all of it. Open PMS - Dental is not affiliated with or endorsed by Ope
   [routine-maintenance.md](specs/routine-maintenance.md)).
 - **Calls, texts and the OpenPMS API**, new in this project: a CRM for leads and callers with its follow-up inbox, voicemail and texts; a
   softphone at each workstation, with click to call from every window and the caller's chart on an incoming call; and, through the
-  practice's own OpenPMS API server, the practice's workflow and its alerts, the shared front desk devices; and, built on main for the next version, the API as the practice's
+  practice's own OpenPMS API server, the practice's workflow and its alerts, the shared front desk devices; and, since 0.4, the API as the practice's
   clearinghouse (claims, reports and eligibility, claims held for staff, claims to mail), predeterminations the provider decides, and
   planned visits released for online booking or for staff ([crm.md](specs/crm.md), [click-to-call.md](specs/click-to-call.md),
   [openpms-api-mode.md](specs/openpms-api-mode.md), [clearinghouse-openpms-api.md](specs/clearinghouse-openpms-api.md),

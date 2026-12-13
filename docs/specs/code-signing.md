@@ -133,7 +133,7 @@ the release comes from `Required dlls` any more.
 ### 3.3 C3, maintained, released, documented: met
 
 - Maintained: thousands of commits since the fork, daily on `main`, a nightly build.
-- Released: seven releases on GitHub (0.0 on 2026-11-02 to 0.3.1 on 2026-12-06), each with the setup, the source archive,
+- Released: eight releases on GitHub (0.0 on 2026-11-02 to 0.4 on 2026-12-13), each with the setup, the source archive,
   `SHA256SUMS.txt` and release notes, the setup being the form that would be signed.
 - Documented: the release page carries the release notes; the project site and the README describe the program's functions.
 
@@ -164,17 +164,17 @@ project's certificate (C7, C11).
 
 Measured on a local build of `main` on 2026-12-13 (the attributes come from the source, so a Release build has the same). Every shipped
 .NET project links [SharedAssemblyInfo.cs](../../SharedAssemblyInfo.cs) (`AssemblyProduct("Open PMS - Dental")`,
-`AssemblyCompany("Open PMS - Dental contributors")`, `AssemblyInformationalVersion("0.3.1")`), which becomes the Win32 product name and
-product version; `installer/OpenPmsDental.iss` and `Direct2dWrapper`'s resource script carry the same by hand. The two rows in bold
-were fixed by CODESIGN-0 (2026-12-13, Q7).
+`AssemblyCompany("Open PMS - Dental contributors")`, `AssemblyInformationalVersion("0.4")`, the release version since 2026-12-13), which
+becomes the Win32 product name and product version; `installer/OpenPmsDental.iss` and `Direct2dWrapper`'s resource script carry the same
+by hand. The two rows in bold were fixed by CODESIGN-0 (2026-12-13, Q7).
 
 | File | Product name | Product version | File version | Change |
 |---|---|---|---|---|
-| `OpenPmsDental.exe`/`.dll`, `OpenPmsDentalBusiness.dll`, `CodeBase.dll`, `DataConnectionBase.dll`, `ImagingCapture.dll`, `ImagingDeviceManager.dll`, `ODCrypt.dll`, `OpenPmsDentalDbSettings.exe`/`.dll`, `Direct2dWrapper.dll` | Open PMS - Dental | 0.3.1 | 24.3.63.0 | none |
-| `OpenPmsDentalGraph.dll` (16.1.1.0), `SparksToothChart.dll` (4.7.1.0), `ODR.dll` (4.6.1.0), `ServiceManager.exe`/`.dll` (15.4.1.0), `UpdateFileCopier.exe`/`.dll` (13.1.0.0), `OpenPmsDentalStorage.dll`, `PasswordVaultWrapper.dll`, `WpfControlsOD.dll`, `Helper32\OpenPmsDentalHelper32.exe`/`.dll` (1.0.0.0) | Open PMS - Dental | 0.3.1 | as shown | none: SignPath restricts the product name and product version, not the file version |
+| `OpenPmsDental.exe`/`.dll`, `OpenPmsDentalBusiness.dll`, `CodeBase.dll`, `DataConnectionBase.dll`, `ImagingCapture.dll`, `ImagingDeviceManager.dll`, `ODCrypt.dll`, `OpenPmsDentalDbSettings.exe`/`.dll`, `Direct2dWrapper.dll` | Open PMS - Dental | 0.4 | 24.3.63.0 | none |
+| `OpenPmsDentalGraph.dll` (16.1.1.0), `SparksToothChart.dll` (4.7.1.0), `ODR.dll` (4.6.1.0), `ServiceManager.exe`/`.dll` (15.4.1.0), `UpdateFileCopier.exe`/`.dll` (13.1.0.0), `OpenPmsDentalStorage.dll`, `PasswordVaultWrapper.dll`, `WpfControlsOD.dll`, `Helper32\OpenPmsDentalHelper32.exe`/`.dll` (1.0.0.0) | Open PMS - Dental | 0.4 | as shown | none: SignPath restricts the product name and product version, not the file version |
 | `opms_sip.dll` | Open PMS - Dental | was **1.0.0.0** | 1.0.0.0 | done: **the release version**, from `SharedAssemblyInfo.cs` when CMake configures the shim (`native/softphone/CMakeLists.txt`) |
 | `OpenPmsDental.XmlSerializers.dll`, `OpenPmsDentalBusiness.XmlSerializers.dll` | was **(none)** | was **24.3.63.0** | 24.3.63.0 | done: **product name, company, copyright and release version**, the attributes of `SharedAssemblyInfo.cs` added to the generator's `SgenAssemblyInfo.cs` (`Directory.Build.targets`, `ODSerializerProductInfo`) |
-| `OpenPmsDental-<version>-Setup.exe` | Open PMS - Dental | 0.3.1 (text), 0.3.1.0 (binary) | 0.3.1.0 | none, if SignPath reads the text version; else the binary one becomes the restriction's value (checked with the test certificate, CODESIGN-3) |
+| `OpenPmsDental-<version>-Setup.exe` | Open PMS - Dental | 0.4 (text), 0.4.0.0 (binary) | 0.4.0.0 | none, if SignPath reads the text version; else the binary one becomes the restriction's value (checked with the test certificate, CODESIGN-3) |
 | `RdlEngine.dll`, `RdlViewer.dll` | RDL Project | 2.9.3.0 | 2.9.3.0 | none: upstream, not signed (Q6) |
 
 Pinned since CODESIGN-0: `ReleaseFilesTests.BuiltOwnFiles_NameTheProductAndTheReleaseVersion` checks that every own `.exe` and `.dll` of
@@ -230,8 +230,8 @@ invented users or practices.
 
 | # | Step | Check (the project is ready when every row passes) |
 |---|---|---|
-| P1 | Regular tagged releases with release notes | At least three more releases after 0.3.1, each tagged on `main`, built by `release-build.yml` from the tag, with notes on the release page, over at least three months (`gh release list`) |
-| P2 | Attested builds | Every release from the first after UPDATE-SVC's attestation step carries a GitHub build attestation that `gh attestation verify` accepts (update-service.md, section 7) |
+| P1 | Regular tagged releases with release notes | At least three more releases after 0.3.1, each tagged on `main`, built by `release-build.yml` from the tag, with notes on the release page, over at least three months (`gh release list`). So far one: 0.4 (2026-12-13) |
+| P2 | Attested builds | Every release from the first after UPDATE-SVC's attestation step, 0.4 (2026-12-13), carries a GitHub build attestation that `gh attestation verify` accepts (update-service.md, section 7) |
 | P3 | The project site and documents | The site is current at each release (its status section, the release links); the how-to guides cover every user-facing feature; `check_doc_links.py` passes |
 | P4 | Issues and discussions | Issues and Discussions are open (they are); questions and problems from people outside the team are answered there, in public; the count is what it is |
 | P5 | Users | Practices or people who use or test the program and are willing to say so in public (an issue, a discussion, a link). None is listed until it exists |

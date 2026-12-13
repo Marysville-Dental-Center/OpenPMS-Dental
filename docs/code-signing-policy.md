@@ -21,8 +21,8 @@ setup and `SHA256SUMS.txt` come from the same page.
 ## The build attestation
 
 A build attestation is GitHub's signed record that a file was built by a named workflow of this repository, from a named tag, on GitHub's
-own runners. It is being added to the release build ([update-service.md](specs/update-service.md), section 7); **releases 0.0 to 0.3.1 have
-none**, and this page will name the first release that carries one. For such a release, on any computer with the
+own runners. The release build makes one for the setup, the source archive and `SHA256SUMS.txt` ([update-service.md](specs/update-service.md),
+section 7); **0.4 is the first release that carries one** (releases 0.0 to 0.3.1 have none). For such a release, on any computer with the
 [GitHub CLI](https://cli.github.com):
 
 ```text

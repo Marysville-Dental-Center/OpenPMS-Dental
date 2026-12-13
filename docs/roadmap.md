@@ -4,7 +4,7 @@ Planned work, as agreed with the owner. Each item is scoped with the owner and s
 [specs/](specs/) before any code (CLAUDE.md, "Design before code"). The owner's decisions are in
 [decisions/owner-questions.md](decisions/owner-questions.md).
 
-Status on 2026-12-12.
+Status on 2026-12-13.
 
 ## Planned
 
@@ -80,21 +80,21 @@ password in every request and checks no permissions on the server, so it is neit
   in openPMS. Apply this type of extraction in the future too."): every API part's settings are entries of the API's settings catalog,
   each part edited in its feature's setup ([specs/api-practice-settings.md](specs/api-practice-settings.md);
   [specs/openpms-api-mode.md](specs/openpms-api-mode.md), section 3.10). The rule itself is in CLAUDE.md.
-  **Status:** API-SET-1 to API-SET-3 built (in the next version, below).
+  **Status:** API-SET-1 to API-SET-3 built, released in 0.4 (below).
 - The Middle Tier server (`OpenPmsDentalServer`) stays ported to .NET 10 and left out of the release.
 - Design: [specs/openpms-api-mode.md](specs/openpms-api-mode.md) (designed; the owner's answers of 2026-11-29 applied), then packages API-0 onward: new features built on the API first (owner, 2026-11-29: "We'll start with new features"), moving existing tables after them.
 
 ### The clearinghouse through the OpenPMS API: what follows
 
 The API is the practice's clearinghouse since CH-API, and claims it would enter on a payer's website wait for staff since HELD-CLAIMS
-(below, "Done in the next version"). The follow-ups' design (the owner, 2026-12-10: "Finish clearinghouse follow-ups"; decided
+(below, "Released in 0.4"). The follow-ups' design (the owner, 2026-12-10: "Finish clearinghouse follow-ups"; decided
 2026-12-10, [specs/clearinghouse-followups.md](specs/clearinghouse-followups.md)) has seven packages: CH-MAIL, CH-PAYERS, CH-INTERVENE,
-API-EVENTS, CH-270 and CH-ATTACH are built (in the next version), and so are the payer's claim number kept on the claim (CH-PAYERNUM;
+API-EVENTS, CH-270 and CH-ATTACH are built (released in 0.4), and so are the payer's claim number kept on the claim (CH-PAYERNUM;
 the owner, 2026-12-10: "Yes, plan it") and a patient found by it (CH-CLAIMSEARCH). Radiographs never go by fax, so that setting needs
 nothing.
 
 - **Built:** retrying a failed delivery from Claims to Send (CH-RETRY, the API's `retryClearinghouseDelivery`, warning when the API's
-  `MayBeWithPayer` says the payer may already have the claim; the owner scheduled it 2026-12-12; in the next version,
+  `MayBeWithPayer` says the payer may already have the claim; the owner scheduled it 2026-12-12; released in 0.4,
   [port note](port-notes/CH-RETRY.md)). The API's service builds the retry and `MayBeWithPayer` in its own session.
 
 ### CareCredit, rebuilt direct to Synchrony
@@ -117,7 +117,7 @@ refunds from the payment window) worked through Open Dental's closed `Bridges.dl
   checked ([specs/port-backlog.md](specs/port-backlog.md)); the design [specs/vendor-direct/carecredit.md](specs/vendor-direct/carecredit.md)
   (a draft of 2026-10-18) refreshed against the program first.
 - **Moves to the OpenPMS API:** the poll and the nightly batch become API jobs with the credentials in the API's key store (OS-VENDOR,
-  [specs/od-service-jobs-api.md](specs/od-service-jobs-api.md), in the next release).
+  [specs/od-service-jobs-api.md](specs/od-service-jobs-api.md), released in 0.4).
 
 ### Open Dental 26.3
 
@@ -169,34 +169,34 @@ computes or checks them.
 
 - **The consistency fixes** (owner, 2026-12-11: "all recommended"): a claim's delivery state with Send Again (CH-DELIVERY), one alert list
   (ALERTS-ONE), one payer list (PAYERS-ONE), the carrier as the one place for a payer's address and tax ID (CH-PAYERCARRIER, with the API's
-  change) and the insurance check at the Scheduled Processes time (INSCHECK-TIME, with the API's change; all five built)
+  change) and the insurance check at the Scheduled Processes time (INSCHECK-TIME, with the API's change; all five built, released in 0.4)
   ([specs/consistency-fixes.md](specs/consistency-fixes.md)).
 - **Scheduled Processes' Recall Sync and Statements rows**: Open Dental ran them in its service, which Open PMS does not ship, so nothing
   runs them; the window says so (INSCHECK-TIME). The OpenPMS API runs both itself, and the API part of Ins Verify Batch's Create
   Adjustments and Change Ins History is written now, all in one design (owner, 2026-12-11 and 2026-12-12;
   [specs/scheduled-processes-api.md](specs/scheduled-processes-api.md)). The HIE export follows the
   same rule: periodic work runs in the API, never on a program computer (owner, 2026-12-12). The statements area, aging and Merge Patients
-  go through the API on the program's side: **built** (SP-STMT, [port note](port-notes/SP-STMT.md)); the API's side is its session's.
+  go through the API on the program's side: **built**, released in 0.4 (SP-STMT, [port note](port-notes/SP-STMT.md)), with the API's side.
 - **The program's other periodic jobs move to the OpenPMS API** (owner, 2026-12-12: "One design, after SP (Recommended)"; "Close gaps
   from open Dental's service"; design: [specs/od-service-jobs-api.md](specs/od-service-jobs-api.md)): one design places each as an API
   job, with an order, built after the Scheduled Processes packages. Today on every program computer: the
   maintenance reminders' alerts, the inventory alerts, the Canadian ITRANS carrier list. On one chosen computer: claim report retrieval
   for other clearinghouses, Podium invitations, CareCredit's results and daily batch, PaySimple's ACH status, the clock check. Set up but
-  run by nothing (Open Dental's service did): the HIE export and claim snapshots at a set time (OS-DATA: the program's part built,
-  [port note](port-notes/OS-DATA.md); they run once the API's service has them), aging at a set time, dynamic payment plan
+  run by nothing (Open Dental's service did): the HIE export and claim snapshots at a set time (OS-DATA, released in 0.4,
+  [port note](port-notes/OS-DATA.md)), aging at a set time, dynamic payment plan
   charges, automated recurring and repeating charges (these go with the billing engine, after statements), Transworld, the e-mail inbox
   check. Kept as they are (owner, 2026-12-12): the ITRANS carrier list and the other clearinghouses' report retrieval. Podium, CareCredit,
-  PaySimple's ACH status and Transworld: program part built (OS-VENDOR, [port note](port-notes/OS-VENDOR.md)); the API's service builds its part.
+  PaySimple's ACH status and Transworld: built, program and API, released in 0.4 (OS-VENDOR, [port note](port-notes/OS-VENDOR.md)).
 - **The program's periodic work catches up after downtime** (owner, 2026-12-13, the common rule; CATCHUP-PROG,
   [specs/catch-up-program.md](specs/catch-up-program.md)): claim reports at a time of day, task reminders missed while idle, the
   empty job scheduler's removal and deferred predeterminations at the next sign-in (with the OpenPMS API's
-  `listDueWorkflowPredeterminations`) are built ([port note](port-notes/CATCHUP-PROG.md)).
+  `listDueWorkflowPredeterminations`) are built, released in 0.4 ([port note](port-notes/CATCHUP-PROG.md)).
 - **The weekly signal purge moves to the OpenPMS API** (CATCHUP-PROG's audit, 2026-12-13): `Signalods.ClearOldSignals`, run at program
   start, deletes signals older than two days once a week (`SignalLastClearedDate`). It is practice-wide housekeeping run by whichever
   program starts first, so by the rule "Periodic work runs in the OpenPMS API" it belongs in the API's workflow, a future move. It
   already catches up by itself, since it deletes by age ([catch-up-program.md](specs/catch-up-program.md#6-the-weekly-signal-purge)).
 - **Performance** (owner, 2026-12-12: "program can be very sluggish"; the [study](reports/2026-12-12-performance-study.md)): API calls that
-  do not freeze, a faster start-up and fewer queries: **built** (PERF-FIX, [port note](port-notes/PERF-FIX.md), design
+  do not freeze, a faster start-up and fewer queries: **built**, released in 0.4 (PERF-FIX, [port note](port-notes/PERF-FIX.md), design
   [specs/performance-fixes.md](specs/performance-fixes.md)). Claims to Send's report retrieval as an API job was not chosen.
 - **Where UI elements go** (owner, 2026-12-02). Rules for every element the program adds on top of Open Dental (one home per
   feature, setup in the Setup menu, counts only on the main toolbar, shown from local facts), Open Dental's own left as they are; then
@@ -209,7 +209,7 @@ computes or checks them.
   to fork tables of their own (owner, 2026-12-12: "Do the program's own permission numbers and release rows still in Open Dental's tables";
   package FORK-ROWS, design [specs/fork-rows.md](specs/fork-rows.md), decided 2026-12-12; the release rows are also written where older
   releases look for one release, then removed in FORK-ROWS-2; the API serves both tables' grants as one `/grouppermissions`). FORK-ROWS-1
-  is built (steps 2026121241 and 2026121242, [port note](port-notes/FORK-ROWS.md)); FORK-ROWS-2 comes in the release after it.
+  is built, released in 0.4 (steps 2026121241 and 2026121242, [port note](port-notes/FORK-ROWS.md)); FORK-ROWS-2 comes in the release after it.
 - **Each patient has a different e-mail address** (UNIQUE-EMAIL; owner, 2026-11-25, deferred 2026-11-26, decided 2026-12-05): no two
   patients share an address (Non-patient, Archived and Deleted charts exempt), enforced by the patient portal column's unique key, which a schema step sets (the one
   exception to Open Dental's tables); a save that hits it gets the program's message, "same for family" copies phones only, and the upgrade
@@ -223,9 +223,6 @@ computes or checks them.
   libjpeg-turbo, OpenJPEG and CharLS, plugged into the in-house reader's decoder hook. Today the reader opens uncompressed DICOM, RLE and
   JPEG Baseline, and names the format of any other compressed file
   ([reports/2026-11-02-dicom-codecs-research.md](reports/2026-11-02-dicom-codecs-research.md)).
-- **The next release**, when the owner asks for one ([develop/release-process.md](develop/release-process.md)): after the Scheduled
-  Processes packages and Open Dental's service jobs (SP-INS, SP-RECALL, SP-STMT, OS-ALERTS, OS-DATA, OS-VENDOR, OS-EMAIL, OS-BILLING)
-  are built, program and API, deployed together (owner, 2026-12-12).
 
 ## Built from these designs
 
@@ -278,7 +275,7 @@ Owner, 2026-11-26: "Add CRM functionality with lead tracking and in program VOIP
 The provider decides in the Treatment Plan module which procedures get a predetermination; the program makes and sends each one with no
 staff step, and the OpenPMS API keeps the decisions, the payer's answers and the follow-up tasks
 ([specs/predetermination-decision.md](specs/predetermination-decision.md)). Status: PREDET-1 is in the API's specification; PREDET-2
-and PREDET-3 built 2026-12-08, PREDET-4 2026-12-09 (in the next version).
+and PREDET-3 built 2026-12-08, PREDET-4 2026-12-09 (released in 0.4).
 
 - **PREDET-2** (done, [port note](port-notes/PREDET-2.md)): the Predet column, Setup > Family / Insurance > Predeterminations, the
   preauthorization made and sent by the program, and the existing flags reading the decision.
@@ -295,7 +292,7 @@ A provider decides how a planned visit gets scheduled: the patient books it onli
 signed, or staff schedule it with the provider's preferences; routine work can be released automatically by procedure code. The OpenPMS
 API keeps the releases and sends the messages; the program is where providers and staff make and follow them
 ([specs/scheduling-releases.md](specs/scheduling-releases.md)). Status: SREL-1 built 2026-12-07, SREL-2 and SREL-3 2026-12-09
-(in the next version); the API's specification is written, its implementation is built by the API's own repository.
+(released in 0.4); the API's specification is written, its implementation is built by the API's own repository.
 
 - **SREL-1** (done, [port note](port-notes/SREL-1.md)): the Scheduling tab in a planned appointment's window, the Chart's Scheduling
   column, Treatment Plan's **Plan + Release**, the Planned Appointment Tracker's Released filter, and urgency as the appointment's priority.
@@ -307,7 +304,11 @@ API keeps the releases and sends the messages; the program is where providers an
 
 ## Done in the next version
 
-Built after 0.3.1 (tagged on 2026-12-06); the release notes collect them in [release-notes/next.md](release-notes/next.md).
+Built after 0.4 (tagged on 2026-12-13); the release notes collect them in [release-notes/next.md](release-notes/next.md). Nothing yet.
+
+## Released in 0.4
+
+Released on 2026-12-13; what each one changes is in [release-notes/v0.4.md](release-notes/v0.4.md).
 
 - **The OpenPMS API's settings from its catalog, and Patient Services Setup** ([API-SET-1](port-notes/API-SET-1.md), owner, 2026-12-07):
   Setup > CRM, Front Desk Devices, the Workflow window's Settings and maintenance's work days read from the API's settings catalog;
@@ -376,6 +377,22 @@ Built after 0.3.1 (tagged on 2026-12-06); the release notes collect them in [rel
   ([port note FB-3g](port-notes/FB-3g.md)): a code's default notes go into the visit's group note, not into each procedure.
 - **Fix:** the CRM's contact window no longer stops the program when the mouse rests on its Call button (staff report).
 
+- **Scheduled work in the OpenPMS API** (owner, 2026-12-12: "SP + all OS packages", program and API deployed together): billing runs
+  ([OS-BILLING](port-notes/OS-BILLING.md)), statements, aging and Merge Patients ([SP-STMT](port-notes/SP-STMT.md)), recalls and Recall
+  Sync ([SP-RECALL](port-notes/SP-RECALL.md)), e-mail ([OS-EMAIL](port-notes/OS-EMAIL.md)), claim snapshots and the HIE export
+  ([OS-DATA](port-notes/OS-DATA.md)), the alerts the API raises ([OS-ALERTS](port-notes/OS-ALERTS.md)), Podium, CareCredit, PaySimple's ACH
+  checks and Transworld ([OS-VENDOR](port-notes/OS-VENDOR.md)); the insurance check at the practice's times (SP-INS, with INSCHECK-TIME).
+- **The consistency fixes** ([CH-DELIVERY](port-notes/CH-DELIVERY.md), [ALERTS-ONE](port-notes/ALERTS-ONE.md),
+  [PAYERS-ONE](port-notes/PAYERS-ONE.md), [CH-PAYERCARRIER](port-notes/CH-PAYERCARRIER.md), [INSCHECK-TIME](port-notes/INSCHECK-TIME.md))
+  and retrying a failed claim ([CH-RETRY](port-notes/CH-RETRY.md)).
+- **Updates that install themselves again, and without an administrator** ([UPDATE-CHECK](port-notes/UPDATE-CHECK.md),
+  [UPDATE-SVC](port-notes/UPDATE-SVC.md), [UPDATE-SETUP](port-notes/UPDATE-SETUP.md)); the first release with a GitHub build attestation.
+- **The program's own permission grants and release rows in tables of their own** ([FORK-ROWS](port-notes/FORK-ROWS.md), FORK-ROWS-1).
+- **The program's periodic work catches up** ([CATCHUP-PROG](port-notes/CATCHUP-PROG.md)), **a dynamic payment plan shows the API's
+  schedule** ([PAYPLAN-PROJ](port-notes/PAYPLAN-PROJ.md)), **card answers that say nothing are not approvals**
+  ([CARD-DESK](port-notes/CARD-DESK.md)), **no false "Open Dental Service" alarm** ([OD-MONITOR](port-notes/OD-MONITOR.md)), **a faster
+  program** ([PERF-FIX](port-notes/PERF-FIX.md)) and **every window in the new look** ([design](specs/dash-theme.md)).
+
 ## Released in 0.3.1
 
 Released on 2026-12-06; what each one changes is in [release-notes/v0.3.1.md](release-notes/v0.3.1.md).
@@ -407,7 +424,7 @@ Released on 2026-12-05; what each one changes is in [release-notes/v0.3.md](rele
   [IMG-EXTRAS](port-notes/IMG-EXTRAS.md)).
 - **Routine maintenance round 2** (step pictures, Yes/No results, corrective actions, work days; [MAINT-2](port-notes/MAINT-2.md)) and
   **through the OpenPMS API on every computer** ([MAINT-API-1](port-notes/MAINT-API-1.md), [MAINT-API-2](port-notes/MAINT-API-2.md)).
-- **Prescription templates imported from a file** (RX-IMPORT; removed after 0.3, see "Done in the next version").
+- **Prescription templates imported from a file** (RX-IMPORT; removed in 0.4, see "Released in 0.4").
 - **Each patient has a different e-mail address** ([UNIQUE-EMAIL](port-notes/UNIQUE-EMAIL.md),
   [how-to](how-to/give-each-patient-their-own-email-address.md)).
 - **Fixes:** discount plan years, the main menu's widths, Listen to Call Recordings for the Admin group

@@ -51,7 +51,7 @@ footer { border-top: 1px solid var(--line); padding-block: 24px 40px; font-size:
     <p>The hash must equal the setup's line. This shows the file is the one published on the release page. It does not show who built it: the setup and <code>SHA256SUMS.txt</code> come from the same page.</p>
 
     <h2>The build attestation</h2>
-    <p>A build attestation is GitHub's signed record that a file was built by a named workflow of the repository, from a named tag, on GitHub's own runners. It is being added to the release build; <strong>releases 0.0 to 0.3.1 have none</strong>, and this page will name the first release that carries one. For such a release, on any computer with the <a href="https://cli.github.com">GitHub CLI</a>:</p>
+    <p>A build attestation is GitHub's signed record that a file was built by a named workflow of the repository, from a named tag, on GitHub's own runners. The release build makes one for the setup, the source archive and <code>SHA256SUMS.txt</code>; <strong>0.4 is the first release that carries one</strong> (releases 0.0 to 0.3.1 have none). For such a release, on any computer with the <a href="https://cli.github.com">GitHub CLI</a>:</p>
     <pre><code>gh attestation verify OpenPmsDental-&lt;version&gt;-Setup.exe --repo &lt;owner&gt;/OpenPMS-Dental --signer-workflow &lt;owner&gt;/OpenPMS-Dental/.github/workflows/release-build.yml --source-ref refs/tags/v&lt;version&gt; --deny-self-hosted-runners</code></pre>
     <p><code>&lt;owner&gt;</code> is the repository's owner, as in the address of the release page. A pass ends with exit code 0 and "Verification succeeded!". Anything else: do not install the file.</p>
 
