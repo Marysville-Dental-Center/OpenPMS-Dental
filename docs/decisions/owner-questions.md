@@ -2545,3 +2545,10 @@ hides the box when it opens, so that bold never shows. Asked again with the fact
 The owner approved G-OS-DATA (claim snapshots and the HIE export run by the OpenPMS API: Preferences' Claim Snapshot group, HIE Setup's
 line and folder check, the two jobs in Workflow Setup; [OS-DATA](../port-notes/OS-DATA.md)): "Approve". The approved pictures are in
 [approved.tsv](../../tests/WindowChecksTests/UiApproved/approved.tsv).
+
+## Gallery G-OS-BILLING approved (2026-12-12)
+
+The owner approved G-OS-BILLING (repeating, recurring and dynamic payment plan charges and the Family Balancer run by the OpenPMS API:
+Recurring Charges with its in-doubt row colour and no bold, as Open Dental, Repeating Charges, the Family Balancer and the Account
+module's preference pages; [OS-BILLING](../port-notes/OS-BILLING.md)): "Approve". The approved pictures are in
+[approved.tsv](../../tests/WindowChecksTests/UiApproved/approved.tsv).

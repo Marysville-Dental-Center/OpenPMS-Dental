@@ -88,5 +88,6 @@ program does not run it itself (it never did: Open Dental's service ran these jo
 ## Gallery
 
 G-OS-BILLING: Recurring Charges (the list with a card in doubt and one not usable, and a run going on), Repeating Charges and the Family
-Balancer running, and the two preference pages with the API's notes, at 100% and 150% (`OsBillingGallery`, FitGallery states `osbill-*`).
+Balancer running, and the two preference pages with the API's notes, at 100% and 150% (`OsBillingGallery`, FitGallery states `osbill-*`). Approved by the owner (2026-12-12, "Approve"; the after pictures, taken at 3e222c5c1, are rows of
+[approved.tsv](../../tests/WindowChecksTests/UiApproved/approved.tsv)).
 How-to: [run billing charges through the OpenPMS API](../how-to/run-billing-charges-through-the-openpms-api.md).
