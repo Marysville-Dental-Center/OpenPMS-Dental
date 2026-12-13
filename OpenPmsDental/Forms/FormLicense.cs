@@ -112,7 +112,7 @@ namespace OpenPmsDental{
 		///version, for everything the fork adds or changes; Open Dental's code keeps "version 2 of the GNU GPL, or any later version"), how the two
 		///combine (Open Dental's code conveyed under the GNU GPL version 3, the AGPL's network clause applying to the combination as a whole, and,
 		///since PDFsharp as built here is a modified version, to any version of the program that users reach over a network), where the source of
-		///the release is (its source archive, with PDFsharp, MigraDoc and WeCantSpell.Hunspell as built), then the texts: the GNU AGPL version 3
+		///the release is (its source archive, with PDFsharp, MigraDoc, WeCantSpell.Hunspell and the Direct Project as built), then the texts: the GNU AGPL version 3
 		///(LICENSE), the GNU GPL version 2 (Resources\GPL.txt, the same text as LICENSE-GPL-2.0.txt) and the GNU GPL version 3
 		///(LICENSE-GPL-3.0.txt).</summary>
 		public static string GetProgramLicenseText() {
@@ -136,7 +136,8 @@ namespace OpenPmsDental{
 				+"Where the source is: the complete source of this release, the Corresponding Source of everything its setup installs, is the source "
 				+"archive OpenPmsDental-"+OpenPmsDentalBusiness.ForkVersions.GetReleaseVersion(typeof(LicenseList).Assembly)+"-source.zip published "
 				+"with the release, next to the setup. It holds the "
-				+"program's source at the release commit and the source of PDFsharp, MigraDoc and WeCantSpell.Hunspell as built (git submodules of "
+				+"program's source at the release commit and the source of PDFsharp, MigraDoc, WeCantSpell.Hunspell and the Direct Project as built "
+				+"(git submodules of "
 				+"the repository). PDFsharp is built with one file changed: empira's licence wrapper, which needs empira's prebuilt "
 				+"PdfSharp.License.dll, is replaced by an open one that holds the AGPL licence check itself (NOTICE in the program folder).\r\n\r\n"
 				+"Third-party components keep their own licenses: see \""+NameThirdPartyNotices+"\" and the entries after it.\r\n\r\n"

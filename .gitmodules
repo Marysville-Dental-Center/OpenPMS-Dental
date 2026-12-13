@@ -4,3 +4,6 @@
 [submodule "third-party/WeCantSpell.Hunspell"]
 	path = third-party/WeCantSpell.Hunspell
 	url = https://github.com/aarondandy/WeCantSpell.Hunspell.git
+[submodule "third-party/nhin-d"]
+	path = third-party/nhin-d
+	url = https://github.com/DirectProject/nhin-d.git

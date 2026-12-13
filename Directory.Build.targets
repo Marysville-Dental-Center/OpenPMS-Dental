@@ -140,6 +140,25 @@
     </Copy>
   </Target>
 
+  <!--
+    The product name and the release version of the two XmlSerializers files (OpenPmsDental and OpenPmsDentalBusiness, the projects that use
+    Microsoft.XmlSerializer.Generator; CODESIGN-0, docs/specs/code-signing.md section 3.6, owner question Q7). The generator's
+    GenerateAssemblyVersionInfo writes obj\...\SgenAssemblyInfo.cs with the parent assembly's version only, and compiles it with the generated
+    serializers; this appends the assembly attributes of SharedAssemblyInfo.cs (product, company, copyright, and the release version as the
+    informational version, which becomes the file's product version), as every other own file carries them. Its using line is left out (the
+    generator's file has its own). Projects without the generator have no such target, so this never runs for them.
+  -->
+  <Target Name="ODSerializerProductInfo" AfterTargets="GenerateAssemblyVersionInfo" Condition="'$(_SerializerCsAssemblyInfoIntermediateFolder)' != ''">
+    <PropertyGroup>
+      <_ODSharedAssemblyInfoPath>$(MSBuildThisFileDirectory)SharedAssemblyInfo.cs</_ODSharedAssemblyInfoPath>
+      <_ODSharedAssemblyInfoText>$([System.IO.File]::ReadAllText('$(_ODSharedAssemblyInfoPath)').Replace('using System.Reflection;',''))</_ODSharedAssemblyInfoText>
+    </PropertyGroup>
+    <Error Condition="!$(_ODSharedAssemblyInfoText.Contains('AssemblyProduct')) or !$(_ODSharedAssemblyInfoText.Contains('AssemblyInformationalVersion'))"
+      Text="ODSerializerProductInfo: $(_ODSharedAssemblyInfoPath) names no AssemblyProduct or AssemblyInformationalVersion." />
+    <WriteLinesToFile File="$(_SerializerCsAssemblyInfoIntermediateFolder)" Lines="$([MSBuild]::Escape($(_ODSharedAssemblyInfoText)))" Overwrite="false"
+      Encoding="Unicode" />
+  </Target>
+
   <Target Name="ODRecordCompilerAnalyzers" BeforeTargets="CoreCompile" Condition="'$(UsingMicrosoftNETSdk)' == 'true'">
     <WriteLinesToFile File="$(IntermediateOutputPath)$(MSBuildProjectName).analyzers.txt" Lines="@(Analyzer->'%(NuGetPackageId)|%(Filename)%(Extension)')"
       Overwrite="true" WriteOnlyWhenDifferent="true" />

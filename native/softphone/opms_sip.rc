@@ -1,10 +1,16 @@
-// The version resource of opms_sip.dll (the softphone's native library; docs/specs/crm.md, section 4.1).
+// The version resource of opms_sip.dll (the softphone's native library; docs/specs/crm.md, section 4.1). Its product name and product
+// version are those of every file of the program: the product version is the release version, which CMakeLists.txt reads from
+// SharedAssemblyInfo.cs and passes in (OPMS_PRODUCT_VERSION_*; CODESIGN-0). The file version stays the shim's own.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #include <winver.h>
 
+#if !defined(OPMS_PRODUCT_VERSION_TEXT) || !defined(OPMS_PRODUCT_VERSION_MAJOR) || !defined(OPMS_PRODUCT_VERSION_MINOR) || !defined(OPMS_PRODUCT_VERSION_PATCH)
+#error The release version is passed in by CMakeLists.txt (from SharedAssemblyInfo.cs); build with tools\Build-Softphone.ps1.
+#endif
+
 VS_VERSION_INFO VERSIONINFO
  FILEVERSION 1,0,0,0
- PRODUCTVERSION 1,0,0,0
+ PRODUCTVERSION OPMS_PRODUCT_VERSION_MAJOR,OPMS_PRODUCT_VERSION_MINOR,OPMS_PRODUCT_VERSION_PATCH,0
  FILEFLAGSMASK 0x3fL
  FILEFLAGS 0x0L
  FILEOS VOS_NT_WINDOWS32
@@ -22,7 +28,7 @@ BEGIN
             VALUE "LegalCopyright", "GNU Affero General Public License, version 3 or later"
             VALUE "OriginalFilename", "opms_sip.dll"
             VALUE "ProductName", "Open PMS - Dental"
-            VALUE "ProductVersion", "1.0.0.0"
+            VALUE "ProductVersion", OPMS_PRODUCT_VERSION_TEXT
         END
     END
     BLOCK "VarFileInfo"

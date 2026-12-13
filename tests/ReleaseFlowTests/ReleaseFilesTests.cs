@@ -145,6 +145,60 @@ namespace ReleaseFlowTests {
 			StringAssert.Contains(fileVersionInfo.LegalCopyright,"Open PMS - Dental contributors");
 		}
 
+		///<summary>CODESIGN-0 (docs/specs/code-signing.md, section 3.6, owner question Q7): every own program file of the allow-list (each "own"
+		///.exe and .dll Build-Release.ps1 -ListFiles prints) names the product and carries the release version as its product version, as code
+		///signing's product checks require: the assemblies through the shared assembly info, both XmlSerializers files through
+		///Directory.Build.targets (ODSerializerProductInfo), Direct2dWrapper.dll through its version resource, and opms_sip.dll through its
+		///version resource, which takes the release version from SharedAssemblyInfo.cs when CMake configures it. Checked in the Debug build's
+		///output folder, which holds them all; a release checks its staging folder the same way (Test-StagingFolder -Full).</summary>
+		[TestMethod]
+		public void BuiltOwnFiles_NameTheProductAndTheReleaseVersion() {
+			string releaseVersion=GetAttributeValues(StripComments(TestPaths.ReadSource("SharedAssemblyInfo.cs")),"AssemblyInformationalVersion").Single();
+			string script=Path.Combine(TestPaths.RepoRoot,"tools","Build-Release.ps1");
+			ProcessStartInfo processStartInfo=new ProcessStartInfo("powershell.exe");
+			processStartInfo.Arguments="-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \""+script+"\" -ListFiles";
+			processStartInfo.UseShellExecute=false;
+			processStartInfo.RedirectStandardOutput=true;
+			processStartInfo.RedirectStandardError=true;
+			processStartInfo.CreateNoWindow=true;
+			string output;
+			using(Process process=Process.Start(processStartInfo)) {
+				System.Threading.Tasks.Task<string> taskErr=process.StandardError.ReadToEndAsync();
+				output=process.StandardOutput.ReadToEnd();
+				process.WaitForExit();
+				Assert.AreEqual(0,process.ExitCode,output+taskErr.Result);
+			}
+			List<string> listOwn=output.Split('\n').Select(x => x.Trim()).Where(x => x.StartsWith("own|"))
+				.Select(x => x.Substring("own|".Length)).Where(x => Regex.IsMatch(x,@"\.(exe|dll)$",RegexOptions.IgnoreCase)).ToList();
+			foreach(string fileName in new[] { "OpenPmsDental.exe","OpenPmsDental.XmlSerializers.dll","OpenPmsDentalBusiness.XmlSerializers.dll","opms_sip.dll",
+				"Direct2dWrapper.dll",@"Helper32\OpenPmsDentalHelper32.exe" })
+			{
+				CollectionAssert.Contains(listOwn,fileName,"The allow-list's own files.");
+			}
+			string folder=Path.Combine(TestPaths.RepoRoot,"OpenPmsDental","bin","Debug");
+			if(!File.Exists(Path.Combine(folder,"OpenPmsDental.exe"))) {
+				BuildOutput.NotBuilt(@"OpenPmsDental\bin\Debug is not built. Build OpenDental.Local.slnf (Debug|x64) first.");
+			}
+			List<string> listMissing=listOwn.Where(x => !File.Exists(Path.Combine(folder,x))).ToList();
+			if(listMissing.Count>0) {
+				BuildOutput.NotBuilt(@"Not in OpenPmsDental\bin\Debug: "+string.Join(", ",listMissing)
+					+@". Build OpenDental.Local.slnf (Debug|x64), and opms_sip.dll with tools\Build-Softphone.ps1 first.");
+			}
+			List<string> listProblems=new List<string>();
+			foreach(string fileName in listOwn) {
+				FileVersionInfo fileVersionInfo=FileVersionInfo.GetVersionInfo(Path.Combine(folder,fileName));
+				if(fileVersionInfo.ProductName!="Open PMS - Dental" || fileVersionInfo.ProductVersion!=releaseVersion) {
+					listProblems.Add(fileName+": \""+fileVersionInfo.ProductName+"\" "+fileVersionInfo.ProductVersion);
+				}
+			}
+			Assert.AreEqual(0,listProblems.Count,"Own files without the product name or the release version "+releaseVersion+": "+string.Join("; ",listProblems));
+			//The native softphone library takes its version from the shared assembly info, never a number of its own.
+			string rc=TestPaths.ReadSource("native","softphone","opms_sip.rc");
+			StringAssert.Contains(rc,"VALUE \"ProductName\", \"Open PMS - Dental\"");
+			StringAssert.Contains(rc,"VALUE \"ProductVersion\", OPMS_PRODUCT_VERSION_TEXT");
+			StringAssert.Contains(TestPaths.ReadSource("native","softphone","CMakeLists.txt"),"SharedAssemblyInfo.cs");
+		}
+
 		[TestMethod]
 		public void OutputFolder_HasTheNativeRuntimeDlls() {
 			string folder=Path.Combine(TestPaths.RepoRoot,"OpenPmsDental","bin","Debug");

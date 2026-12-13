@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project>
+  <!-- The Direct Project's .NET reference implementation 1.2.0.8 (Health.Direct.Common, Health.Direct.Agent, Health.Direct.ResolverPlugins),
+       built from its source in the git submodule third-party\nhin-d (https://github.com/DirectProject/nhin-d.git, tag dotnet-1.2.0.8), the
+       version the program shipped prebuilt from Required dlls until CODESIGN-0. BSD 3-Clause (csharp\copyright_header.txt). The three
+       projects next to this file compile the folders of upstream's agent.csproj, common.csproj and resolverPlugins.csproj, for .NET 10 x64
+       like every project of the repository, instead of upstream's .NET Framework 3.5. Upstream's own assembly attributes
+       (csharp\GlobalAssemblyInfo.cs and each Properties\AssemblyInfo.cs) are compiled as they are, so the names, version 1.2.0.8, product,
+       company and copyright are upstream's; not strong-named, as upstream's are not. An upgrade moves the submodule pin and changes the
+       values below (docs\develop\third-party-source-builds.md). -->
+  <PropertyGroup>
+    <SourceBuildRepository>https://github.com/DirectProject/nhin-d</SourceBuildRepository>
+    <SourceBuildTag>dotnet-1.2.0.8</SourceBuildTag>
+    <SourceBuildCommit>72998e88081e4e1d31133fea66ea561c180c77ec</SourceBuildCommit>
+    <SourceBuildCommitDate>2013-12-05</SourceBuildCommitDate>
+    <SourceBuildVersion>1.2.0.8</SourceBuildVersion>
+    <!-- Marks this build; upstream's files have no informational version (their product version is the file version). -->
+    <SourceBuildInformationalVersion>1.2.0.8+72998e88081e.open-pms-dental-source-build</SourceBuildInformationalVersion>
+    <!-- Upstream's source carries its assembly attributes (title, product, company, copyright, versions, ComVisible, Guid): SourceBuild.targets
+         writes only the informational version and the source metadata. -->
+    <SourceBuildUpstreamAssemblyInfo>true</SourceBuildUpstreamAssemblyInfo>
+    <!-- csharp\ of the submodule. -->
+    <DirectSourceRoot>$(ThirdPartyRoot)nhin-d\csharp\</DirectSourceRoot>
+    <!-- Upstream's code is C# 3 (Visual Studio 2008 and 2012 projects). 7.3, the newest version a .NET Framework project gets by default,
+         compiles it with the same meaning: no later language change touches it. -->
+    <LangVersion>7.3</LangVersion>
+    <Nullable>disable</Nullable>
+    <WarningLevel>0</WarningLevel>
+    <!-- Upstream's Release build: TRACE only. -->
+    <DefineConstants>TRACE</DefineConstants>
+    <!-- System.Configuration (ConfigurationManager) and System.Security.Cryptography.Pkcs (SignedCms, EnvelopedCms), which upstream takes
+         from the .NET Framework, are in Microsoft.WindowsDesktop.App on .NET 10, as for the program. -->
+    <UseWindowsForms>true</UseWindowsForms>
+  </PropertyGroup>
+</Project>

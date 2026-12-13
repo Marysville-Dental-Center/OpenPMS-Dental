@@ -55,7 +55,8 @@ namespace LibSpellTests {
 		public static bool IsInSubmodule(string path) {
 			string relative=Relative(path);
 			return relative.StartsWith(@"third-party\PDFsharp\",StringComparison.OrdinalIgnoreCase)
-				|| relative.StartsWith(@"third-party\WeCantSpell.Hunspell\",StringComparison.OrdinalIgnoreCase);
+				|| relative.StartsWith(@"third-party\WeCantSpell.Hunspell\",StringComparison.OrdinalIgnoreCase)
+				|| relative.StartsWith(@"third-party\nhin-d\",StringComparison.OrdinalIgnoreCase);
 		}
 
 		///<summary>Folders never searched: build output, git data, the packages folder, worktrees, editor data.</summary>

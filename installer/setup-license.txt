@@ -4,7 +4,7 @@ The program is licensed under the GNU Affero General Public License, version 3 o
 
 The other third-party components keep their own licenses (THIRD-PARTY-NOTICES.txt in the program folder).
 
-The Corresponding Source of this program as installed, including PDFsharp, MigraDoc and WeCantSpell.Hunspell as built for this setup, is the source archive OpenPmsDental-@VERSION@-source.zip published with this release (NOTICE in the program folder says where).
+The Corresponding Source of this program as installed, including PDFsharp, MigraDoc, WeCantSpell.Hunspell and the Direct Project as built for this setup, is the source archive OpenPmsDental-@VERSION@-source.zip published with this release (NOTICE in the program folder says where).
 
 The program comes with ABSOLUTELY NO WARRANTY, to the extent permitted by law (sections 15 and 16 of each license below).
 

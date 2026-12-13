@@ -62,7 +62,7 @@ if(-not $SkipBefore) {
 		git -C $root archive --format=tar -o $tar $BeforeCommit
 		tar -xf $tar -C $BeforeRoot
 		Remove-Item $tar
-		foreach($sub in 'third-party\PDFsharp','third-party\WeCantSpell.Hunspell') {
+		foreach($sub in 'third-party\PDFsharp','third-party\WeCantSpell.Hunspell','third-party\nhin-d') {
 			Copy-Item -Recurse -Force (Join-Path $root "$sub\*") (Join-Path $BeforeRoot $sub)
 		}
 	}

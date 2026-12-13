@@ -114,7 +114,8 @@ namespace VendorDirectTests.PayConnectV1Removal {
 			List<string> listOffenders=new List<string>();
 			foreach(string pathProject in Directory.EnumerateFiles(root,"*.csproj",SearchOption.AllDirectories)) {
 				string relative=pathProject.Substring(root.Length);
-				if(IsBuildOutput(relative)) {
+				//The Direct Project's submodule (CODESIGN-0) is upstream's whole repository, samples included; none of its project files is built.
+				if(IsBuildOutput(relative) || relative.StartsWith(@"\third-party\nhin-d\",StringComparison.OrdinalIgnoreCase)) {
 					continue;
 				}
 				string text=File.ReadAllText(pathProject);

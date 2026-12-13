@@ -1,7 +1,7 @@
 // The Corresponding Source of a release: tools\Build-Release.ps1 writes OpenPmsDental-<version>-source.zip, the repository at the release
-// commit with every submodule at its pinned commit, so the source of PDFsharp, MigraDoc and WeCantSpell.Hunspell as built is published with each
-// release; the setup's pages, NOTICE, the notices and the program's licence text say where it is. -WriteSourceArchive writes only the archive
-// (git archive, offline); nothing is built.
+// commit with every submodule at its pinned commit (of the Direct Project's, the folders the build compiles), so the source of PDFsharp, MigraDoc,
+// WeCantSpell.Hunspell and the Direct Project as built is published with each release; the setup's pages, NOTICE, the notices and the program's
+// licence text say where it is. -WriteSourceArchive writes only the archive (git archive, offline); nothing is built.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
@@ -15,6 +15,10 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace PdfLibraryTests {
 	[TestClass]
 	public class SourceArchiveTests {
+		///<summary>The Direct Project's submodule and its pin (CODESIGN-0; tests\LibraryUpdateTests\DirectSourceBuildTests.cs checks the build).</summary>
+		private const string DIRECT_PATH="third-party/nhin-d";
+		private const string DIRECT_COMMIT="72998e88081e4e1d31133fea66ea561c180c77ec";
+
 		private static string ReleaseVersion() {
 			Match match=Regex.Match(File.ReadAllText(SourceBuild.Combine("SharedAssemblyInfo.cs")),@"AssemblyInformationalVersion\(""([^""]+)""\)");
 			Assert.IsTrue(match.Success);
@@ -62,7 +66,7 @@ namespace PdfLibraryTests {
 					{
 						Assert.IsTrue(hashSetFiles.Contains(name),"Not in the archive: "+name);
 					}
-					//Every submodule at the commit the release commit pins, whole.
+					//Every submodule at the commit the release commit pins, whole, but the Direct Project's (below).
 					foreach((string path,string commit) in new[] { (SourceBuild.PDFSHARP_PATH,SourceBuild.PDFSHARP_COMMIT),
 						(SourceBuild.WECANTSPELL_PATH,SourceBuild.WECANTSPELL_COMMIT) })
 					{
@@ -72,6 +76,22 @@ namespace PdfLibraryTests {
 						Assert.AreEqual(0,listSubMissing.Count,path+", not in the archive: "+string.Join(", ",listSubMissing.Take(20)));
 						Assert.AreEqual(listSubmodule.Count,hashSetFiles.Count(x => x.StartsWith(path+"/")),path+": nothing else under it.");
 					}
+					//The Direct Project (CODESIGN-0): of its repository (Java and .NET, 297 MB) only the folders the build compiles, with the
+					//licence header and the authors, whole; the rest of that repository is at its address.
+					string[] arrayDirectPaths=new[] { "csharp/agent/","csharp/common/","csharp/resolverPlugin/","csharp/GlobalAssemblyInfo.cs",
+						"csharp/copyright_header.txt","csharp/authors.txt","csharp/README" };
+					List<string> listDirect=ListCommitFiles(SourceBuild.Combine(DIRECT_PATH),DIRECT_COMMIT)
+						.Where(x => arrayDirectPaths.Any(y => y.EndsWith("/") ? x.StartsWith(y) : x==y)).ToList();
+					Assert.IsTrue(listDirect.Count>150,DIRECT_PATH+": "+listDirect.Count+" files.");
+					List<string> listDirectMissing=listDirect.Where(x => !hashSetFiles.Contains(DIRECT_PATH+"/"+x)).ToList();
+					Assert.AreEqual(0,listDirectMissing.Count,DIRECT_PATH+", not in the archive: "+string.Join(", ",listDirectMissing.Take(20)));
+					Assert.AreEqual(listDirect.Count,hashSetFiles.Count(x => x.StartsWith(DIRECT_PATH+"/")),DIRECT_PATH+": nothing else under it.");
+					foreach(string name in new[] { "csharp/common/Caching/CachingBase.cs","csharp/agent/DirectAgent.cs",
+						"csharp/resolverPlugin/LdapCertResolver.cs","csharp/copyright_header.txt" })
+					{
+						Assert.IsTrue(hashSetFiles.Contains(DIRECT_PATH+"/"+name),"Not in the archive: "+name);
+					}
+					Assert.IsTrue(hashSetFiles.Contains("third-party/build/Health.Direct.Common/SystemWebCompat.cs"));
 					foreach(string name in new[] { "third-party/PDFsharp/LICENSE","third-party/PDFsharp/src/StrongnameKey.snk",
 						"third-party/PDFsharp/"+SourceBuild.REPLACED_FILE,"third-party/PDFsharp/src/foundation/src/PDFsharp/src/PdfSharp-gdi/PdfSharp-gdi.csproj",
 						"third-party/WeCantSpell.Hunspell/license.txt","third-party/WeCantSpell.Hunspell/WeCantSpell.Hunspell/WordList.cs" })
@@ -88,6 +108,7 @@ namespace PdfLibraryTests {
 					StringAssert.Contains(commits,"Repository: commit "+commitHead);
 					StringAssert.Contains(commits,SourceBuild.PDFSHARP_PATH+": commit "+SourceBuild.PDFSHARP_COMMIT+", "+SourceBuild.PDFSHARP_URL);
 					StringAssert.Contains(commits,SourceBuild.WECANTSPELL_PATH+": commit "+SourceBuild.WECANTSPELL_COMMIT+", "+SourceBuild.WECANTSPELL_URL);
+					StringAssert.Contains(commits,DIRECT_PATH+": commit "+DIRECT_COMMIT+", https://github.com/DirectProject/nhin-d.git (only csharp/agent, ");
 				}
 			}
 			finally {
@@ -122,7 +143,8 @@ namespace PdfLibraryTests {
 			string version=ReleaseVersion();
 			StringAssert.Contains(File.ReadAllText(SourceBuild.Combine("installer/setup-info.txt")),"OpenPmsDental-@VERSION@-source.zip");
 			StringAssert.Contains(File.ReadAllText(SourceBuild.Combine("installer/setup-license.txt")),
-				"The Corresponding Source of this program as installed, including PDFsharp, MigraDoc and WeCantSpell.Hunspell as built for this setup, is the "
+				"The Corresponding Source of this program as installed, including PDFsharp, MigraDoc, WeCantSpell.Hunspell and the Direct Project as built for this "
+				+"setup, is the "
 				+"source archive OpenPmsDental-@VERSION@-source.zip published with this release");
 			string notice=Regex.Replace(File.ReadAllText(SourceBuild.Combine("NOTICE")),@"\s+"," ");
 			StringAssert.Contains(notice,"Where the source is: the complete source of each release, the Corresponding Source of everything its setup installs, is "
@@ -134,12 +156,13 @@ namespace PdfLibraryTests {
 				+SourceBuild.REPLACEMENT_FILE+", changed by the Open PMS - Dental contributors on 2026-11-02.");
 			string program=OpenPmsDental.LicenseList.GetProgramLicenseText();
 			StringAssert.Contains(program,"is the source archive OpenPmsDental-"+version+"-source.zip published with the release");
-			StringAssert.Contains(program,"source of PDFsharp, MigraDoc and WeCantSpell.Hunspell as built");
+			StringAssert.Contains(program,"source of PDFsharp, MigraDoc, WeCantSpell.Hunspell and the Direct Project as built");
 			Dictionary<string,string> dictTexts=OpenPmsDental.LicenseList.GetEntries().ToDictionary(x => x.Name,x => x.Text);
 			StringAssert.Contains(dictTexts["PDFsharp"],SourceBuild.PDFSHARP_COMMIT,"Help > About > View Licenses: PDFsharp built from the pinned source.");
 			StringAssert.Contains(dictTexts["PDFsharp"],SourceBuild.REPLACED_FILE);
 			StringAssert.Contains(dictTexts["MigraDoc"],SourceBuild.PDFSHARP_COMMIT);
 			StringAssert.Contains(dictTexts["WeCantSpell.Hunspell"],SourceBuild.WECANTSPELL_COMMIT);
+			StringAssert.Contains(dictTexts["Direct Project"],DIRECT_COMMIT,"The Direct Project built from the pinned source (CODESIGN-0).");
 		}
 	}
 }

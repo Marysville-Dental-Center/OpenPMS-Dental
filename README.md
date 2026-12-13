@@ -86,7 +86,7 @@ You need Windows 11 64-bit and:
 - **The .NET SDK that `global.json` pins** (10.0.115), machine-wide or per user.
 - **The offline package folder.** The build downloads nothing: `nuget.config` restores from the folder that `OPMS_NUGET_OFFLINE` names, with the packages of `Directory.Packages.props`.
 
-Get the source with its submodules (PDFsharp/MigraDoc and WeCantSpell.Hunspell are built from their upstream source):
+Get the source with its submodules (PDFsharp/MigraDoc, WeCantSpell.Hunspell and the Direct Project are built from their upstream source):
 
 ```bash
 git clone --recurse-submodules https://github.com/Marysville-Dental-Center/OpenPMS-Dental.git

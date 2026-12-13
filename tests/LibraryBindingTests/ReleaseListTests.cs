@@ -19,17 +19,13 @@ namespace LibraryBindingTests {
 		///short and exact. (MimeKit 2.4.1's BouncyCastle.Crypto left it with the MailKit and MimeKit 4 update, which ships BouncyCastle.Cryptography.)
 		///</summary>
 		private static readonly Dictionary<string,string> _dictKnownGaps=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase) {
-			{ "Health.Direct.Config.Client","Health.Direct.ResolverPlugins uses it only for the Direct configuration service; the program uses only its "
-				+"LdapCertResolver" },
-			{ "Health.Direct.Config.Store","Health.Direct.ResolverPlugins uses it only for the Direct configuration service; the program uses only its "
-				+"LdapCertResolver" },
 			//TC-4 (docs/port-notes/TC-4.md): no package or file holds SRTM.dll (SRTM 0.0.8.0, the itinero/srtm reader).
 			{ "SRTM","HelixToolkit.Wpf uses it only in its terrain models (HgtTerrainModel and the TerrainVisual3D that loads one); the tooth chart "
 				+"never shows terrain (HelixReferenceTests)" },
-			//S3b-5: the two references .NET 10's shared framework does not answer, which the .NET Framework did (its System.ServiceModel) or which
-			//the .NET builds brought. Recorded for the lead (docs/port-notes/S3b-5.md): each needs a launch check before a release.
-			{ "System.ServiceModel","Health.Direct.ResolverPlugins (a .NET Framework file of Required dlls) references the .NET Framework's WCF for the "
-				+"Direct configuration service's client, as Health.Direct.Config.Client above; the program uses only its LdapCertResolver" },
+			//S3b-5: the references .NET 10's shared framework does not answer, which the .NET builds brought. Recorded for the lead
+			//(docs/port-notes/S3b-5.md): each needs a launch check before a release. The Direct Project's Health.Direct.Config.Client,
+			//Health.Direct.Config.Store and System.ServiceModel (the prebuilt Health.Direct.ResolverPlugins' resolvers of the Direct configuration
+			//service) left with CODESIGN-0: its build from source leaves those two resolvers out.
 			{ "Microsoft.Windows.SDK.NET","Microsoft.Web.WebView2.Wpf of lib_manual/net5.0-windows10.0.17763.0 (the WebView2 package's build files) "
 				+"references the Windows SDK projection for its WinRT interop members, which the program's WebView2 control does not use" },
 			{ "WinRT.Runtime","Microsoft.Web.WebView2.Wpf of lib_manual/net5.0-windows10.0.17763.0 references C#/WinRT's runtime for the same WinRT "

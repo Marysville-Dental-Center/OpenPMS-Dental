@@ -558,7 +558,10 @@ namespace UiRefreshTests {
 			}
 			foreach(string folderChild in Directory.EnumerateDirectories(folder)) {
 				string name=Path.GetFileName(folderChild);
-				if(_arraySkipFolders.Contains(name,StringComparer.OrdinalIgnoreCase)) {
+				//The Direct Project's submodule (CODESIGN-0): upstream's whole repository (its Java web pages too), none of it shipped but the
+				//three libraries third-party\build compiles.
+				if(_arraySkipFolders.Contains(name,StringComparer.OrdinalIgnoreCase)
+					|| folderChild.EndsWith(@"\third-party\nhin-d",StringComparison.OrdinalIgnoreCase)) {
 					continue;
 				}
 				foreach(string file in EnumerateFiles(folderChild,pattern)) {

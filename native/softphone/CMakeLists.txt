@@ -15,9 +15,29 @@ find_package(Pj CONFIG REQUIRED)
 set(OPMS_SIP_OUTPUT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/bin/x64/$<CONFIG>" CACHE PATH "Where opms_sip.dll goes")
 set(OPMS_PJSIP_COMMIT "" CACHE STRING "The PJSIP commit this shim is built against (third-party/native-dependencies.json)")
 
+# The release version, for the version resource's product version (opms_sip.rc; CODESIGN-0, docs/specs/code-signing.md section 3.6): the
+# AssemblyInformationalVersion of SharedAssemblyInfo.cs, which every .NET file of the program carries as its product version. Read at
+# configure time; a change of that file configures again.
+set(OPMS_SHARED_ASSEMBLY_INFO "${CMAKE_CURRENT_SOURCE_DIR}/../../SharedAssemblyInfo.cs")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${OPMS_SHARED_ASSEMBLY_INFO}")
+file(READ "${OPMS_SHARED_ASSEMBLY_INFO}" OPMS_SHARED_ASSEMBLY_INFO_TEXT)
+if(NOT OPMS_SHARED_ASSEMBLY_INFO_TEXT MATCHES "AssemblyInformationalVersion\\(\"(([0-9]+)\\.([0-9]+)(\\.([0-9]+))?)\"\\)")
+  message(FATAL_ERROR "No release version (AssemblyInformationalVersion(\"major.minor[.patch]\")) in ${OPMS_SHARED_ASSEMBLY_INFO}")
+endif()
+set(OPMS_PRODUCT_VERSION_TEXT "${CMAKE_MATCH_1}")
+set(OPMS_PRODUCT_VERSION_MAJOR "${CMAKE_MATCH_2}")
+set(OPMS_PRODUCT_VERSION_MINOR "${CMAKE_MATCH_3}")
+set(OPMS_PRODUCT_VERSION_PATCH "${CMAKE_MATCH_5}")
+if(OPMS_PRODUCT_VERSION_PATCH STREQUAL "")
+  set(OPMS_PRODUCT_VERSION_PATCH 0)
+endif()
+message(STATUS "opms_sip product version ${OPMS_PRODUCT_VERSION_TEXT}")
+
 add_library(opms_sip SHARED opms_sip.c opms_sip.h opms_sip.rc)
 target_link_libraries(opms_sip PRIVATE Pj::pjsua-lib)
-target_compile_definitions(opms_sip PRIVATE OPMS_SIP_EXPORTS _CRT_SECURE_NO_WARNINGS "OPMS_PJSIP_COMMIT=\"${OPMS_PJSIP_COMMIT}\"")
+target_compile_definitions(opms_sip PRIVATE OPMS_SIP_EXPORTS _CRT_SECURE_NO_WARNINGS "OPMS_PJSIP_COMMIT=\"${OPMS_PJSIP_COMMIT}\""
+  "OPMS_PRODUCT_VERSION_TEXT=\"${OPMS_PRODUCT_VERSION_TEXT}\"" "OPMS_PRODUCT_VERSION_MAJOR=${OPMS_PRODUCT_VERSION_MAJOR}"
+  "OPMS_PRODUCT_VERSION_MINOR=${OPMS_PRODUCT_VERSION_MINOR}" "OPMS_PRODUCT_VERSION_PATCH=${OPMS_PRODUCT_VERSION_PATCH}")
 # Warnings as in the program's native code; C4311/C4312 (pointer truncation) are errors, as in Direct2dWrapper.
 target_compile_options(opms_sip PRIVATE /W3 /sdl /guard:cf /we4311 /we4312 /we4013 /we4047 /we4133)
 target_link_options(opms_sip PRIVATE /guard:cf /DYNAMICBASE /NXCOMPAT /HIGHENTROPYVA)

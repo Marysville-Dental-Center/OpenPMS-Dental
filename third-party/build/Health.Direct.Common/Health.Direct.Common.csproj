@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project>
+  <!-- Health.Direct.Common 1.2.0.8 from the Direct Project's source in the submodule third-party\nhin-d (csharp\common), as upstream's
+       common.csproj compiles it, for .NET 10. DirectProject.props; docs\develop\third-party-source-builds.md. -->
+  <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk" />
+  <PropertyGroup>
+    <RootNamespace>Health.Direct.Common</RootNamespace>
+    <AssemblyName>Health.Direct.Common</AssemblyName>
+  </PropertyGroup>
+  <Import Project="..\SourceBuild.props" />
+  <Import Project="..\DirectProject.props" />
+  <PropertyGroup>
+    <SourceBuildUpstreamProject>$(DirectSourceRoot)common\common.csproj</SourceBuildUpstreamProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Upstream: csharp\GlobalAssemblyInfo.cs and every .cs file of the project folder but Metadata\IPackager.cs, which common.csproj does
+         not list. -->
+    <Compile Include="$(DirectSourceRoot)GlobalAssemblyInfo.cs">
+      <Link>Properties\GlobalAssemblyInfo.cs</Link>
+    </Compile>
+    <Compile Include="$(DirectSourceRoot)common\**\*.cs" Exclude="$(DirectSourceRoot)common\bin\**;$(DirectSourceRoot)common\obj\**;$(DirectSourceRoot)common\Metadata\IPackager.cs">
+      <Link>%(RecursiveDir)%(Filename)%(Extension)</Link>
+    </Compile>
+    <!-- The parts of the .NET Framework's System.Web that upstream uses and .NET 10 does not have (the ASP.NET cache, HostingEnvironment). -->
+    <Compile Include="SystemWebCompat.cs">
+      <Link>SourceBuild\SystemWebCompat.cs</Link>
+    </Compile>
+  </ItemGroup>
+  <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />
+  <Import Project="..\SourceBuild.targets" />
+</Project>

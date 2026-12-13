@@ -13,13 +13,11 @@
   <ItemGroup>
     <!-- BouncyCastle (the SFTP tests generate host keys with it; SSH.NET and MimeKit use it themselves), MailKit, MimeKit, Newtonsoft.Json
          and SSH.NET come as packages through the projects below. -->
-    <!-- The Direct Project parser every downloaded email goes through (EmailMessages.RawEmailToIncomingMessage). -->
-    <Reference Include="Health.Direct.Agent">
-      <HintPath>..\..\Required dlls\Health.Direct.Agent.dll</HintPath>
-    </Reference>
-    <Reference Include="Health.Direct.Common">
-      <HintPath>..\..\Required dlls\Health.Direct.Common.dll</HintPath>
-    </Reference>
+    <!-- The Direct Project parser every downloaded email goes through (EmailMessages.RawEmailToIncomingMessage), and its resolvers,
+         built from source since CODESIGN-0 (DirectSourceBuildTests). -->
+    <ProjectReference Include="..\..\third-party\build\Health.Direct.Agent\Health.Direct.Agent.csproj" />
+    <ProjectReference Include="..\..\third-party\build\Health.Direct.Common\Health.Direct.Common.csproj" />
+    <ProjectReference Include="..\..\third-party\build\Health.Direct.ResolverPlugins\Health.Direct.ResolverPlugins.csproj" />
     <!-- Reads the references of built assemblies without loading them (S3a-8 of the .NET 10 move: .NET has no reflection-only load). The
          NuGet package, from the offline package folder (nuget.config), at the version of Directory.Packages.props. -->
     <PackageReference Include="Mono.Cecil" />

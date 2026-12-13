@@ -68,7 +68,10 @@ is part of this repository.
 PDFsharp and MigraDoc 6.5.0 are built by this project from empira's AGPL
 source (https://github.com/empira/PDFsharp, tag v6.5.0, commit
 96d5ef81d304d314228712e28e5d7ac3d5e29f86), a git submodule of this
-repository, and so is the WeCantSpell.Hunspell 7.0.1 spell checker. The
+repository, and so are the WeCantSpell.Hunspell 7.0.1 spell checker and the
+Direct Project 1.2.0.8 libraries of Direct secure messaging
+(https://github.com/DirectProject/nhin-d, tag dotnet-1.2.0.8, BSD 3-Clause
+License). The
 PDFsharp built here is a modified version (GNU AGPL version 3, section 5a):
 one file, src/foundation/src/PDFsharp/src/PdfSharp/root/PdfSharpLicense.cs,
 is replaced by third-party/build/PdfSharp-gdi/PdfSharpLicense.cs, changed on
@@ -80,8 +83,9 @@ docs/develop/third-party-source-builds.md say more.
 Where the source is: the complete source of each release, the Corresponding
 Source of everything its setup installs, is the source archive
 OpenPmsDental-<version>-source.zip published with the release, next to the
-setup. It holds this repository at the release commit and the PDFsharp and
-WeCantSpell.Hunspell submodules at the commits that commit pins.
+setup. It holds this repository at the release commit and its submodules
+(PDFsharp, WeCantSpell.Hunspell, and the parts of the Direct Project the
+build compiles) at the commits that commit pins.
 
 Use over a network: the fork's own code is under the GNU AGPL, and by
 section 13 of the GNU GPL version 3 and of the GNU AGPL, the special

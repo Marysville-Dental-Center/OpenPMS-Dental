@@ -67,7 +67,10 @@ namespace LibraryUpdateTests {
 				string folder=stackFolders.Pop();
 				foreach(string sub in Directory.GetDirectories(folder)) {
 					string name=Path.GetFileName(sub).ToLowerInvariant();
-					if(name=="bin" || name=="obj" || name=="packages" || name==".git" || name==".vs" || name==".claude") {
+					//The Direct Project's submodule (CODESIGN-0): upstream's whole repository, whose other projects name their own libraries;
+					//the three projects that compile it are in third-party\build.
+					if(name=="bin" || name=="obj" || name=="packages" || name==".git" || name==".vs" || name==".claude"
+						|| sub.EndsWith(@"\third-party\nhin-d",StringComparison.OrdinalIgnoreCase)) {
 						continue;
 					}
 					stackFolders.Push(sub);

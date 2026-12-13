@@ -33,8 +33,9 @@ namespace BINBTests {
 		[TestMethod]
 		public void TheFiveFiles_AreNotInRequiredDlls() {
 			string folder=Path.Combine(TestPaths.RepoRoot,"Required dlls");
-			Assert.IsTrue(Directory.Exists(folder),"Required dlls stays for the files without a package (the Direct Project, the CDR and QBFC interop).");
-			Assert.IsTrue(File.Exists(Path.Combine(folder,"Health.Direct.Agent.dll")),"The check looks at the right folder.");
+			Assert.IsTrue(Directory.Exists(folder),"Required dlls stays for the files without a package (the CDR and QBFC interop; the Direct Project "
+				+"left with CODESIGN-0).");
+			Assert.IsTrue(File.Exists(Path.Combine(folder,"Interop.QBFC10.dll")),"The check looks at the right folder.");
 			List<string> listFound=Directory.GetFiles(folder,"*",SearchOption.AllDirectories).Select(x => Path.GetFileName(x))
 				.Where(x => _regexAssembly.IsMatch(x)).ToList();
 			Assert.AreEqual(0,listFound.Count,"Back in Required dlls: "+string.Join(", ",listFound));

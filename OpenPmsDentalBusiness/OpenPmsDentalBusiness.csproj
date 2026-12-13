@@ -81,15 +81,11 @@
     <PackageReference Include="Whisper.net" />
   </ItemGroup>
   <ItemGroup>
-    <Reference Include="Health.Direct.Agent">
-      <HintPath>..\Required dlls\Health.Direct.Agent.dll</HintPath>
-    </Reference>
-    <Reference Include="Health.Direct.Common">
-      <HintPath>..\Required dlls\Health.Direct.Common.dll</HintPath>
-    </Reference>
-    <Reference Include="Health.Direct.ResolverPlugins">
-      <HintPath>..\Required dlls\Health.Direct.ResolverPlugins.dll</HintPath>
-    </Reference>
+    <!-- Direct secure messaging (EmailMessages): the Direct Project's .NET reference implementation 1.2.0.8, built from its source in the
+         git submodule third-party\nhin-d (third-party\build, CODESIGN-0); until then prebuilt .NET Framework files of Required dlls. -->
+    <ProjectReference Include="..\third-party\build\Health.Direct.Agent\Health.Direct.Agent.csproj" />
+    <ProjectReference Include="..\third-party\build\Health.Direct.Common\Health.Direct.Common.csproj" />
+    <ProjectReference Include="..\third-party\build\Health.Direct.ResolverPlugins\Health.Direct.ResolverPlugins.csproj" />
     <PackageReference Include="MySqlConnector" />
     <!--
       Not in the .NET 10 shared frameworks (S3b-3): WMI (System.Management: LocalDiagnostics, MiscData, the computer and printer lists),

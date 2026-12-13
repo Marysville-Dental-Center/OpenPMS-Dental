@@ -8,7 +8,7 @@
 
 A tracked file is binary when it has a NUL byte in its first 8000 bytes (git's rule) and no UTF-16 byte order mark; every other
 tracked file is text and must decode as strict UTF-8, with or without a byte order mark. Git submodules (third-party/PDFsharp,
-third-party/WeCantSpell.Hunspell) are not read. A UTF-16 file (byte order mark FF FE or FE FF) is reported as UTF-16.
+third-party/WeCantSpell.Hunspell, third-party/nhin-d) are not read. A UTF-16 file (byte order mark FF FE or FE FF) is reported as UTF-16.
 
 The report names every byte that is not UTF-8, its line, the character it is in Windows-1252, and where it sits: in a C# string or
 char literal, a C# comment, XML or XAML text, an attribute or comment, or elsewhere.

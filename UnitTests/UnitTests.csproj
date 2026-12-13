@@ -37,10 +37,7 @@
     <ODOwnAssemblyInitialize>true</ODOwnAssemblyInitialize>
   </PropertyGroup>
   <ItemGroup>
-    <Reference Include="Health.Direct.Common, Version=1.2.0.8, Culture=neutral, processorArchitecture=MSIL">
-      <SpecificVersion>False</SpecificVersion>
-      <HintPath>..\Required dlls\Health.Direct.Common.dll</HintPath>
-    </Reference>
+    <ProjectReference Include="..\third-party\build\Health.Direct.Common\Health.Direct.Common.csproj" />
     <!-- Mono.Cecil 0.10.3 (Mono.Cecil, Mono.Cecil.Mdb, Mono.Cecil.Pdb, Mono.Cecil.Rocks): the NuGet package, from the offline package
          folder (nuget.config), at the version of Directory.Packages.props. Newtonsoft.Json comes as a package through the projects below. -->
     <PackageReference Include="Mono.Cecil" />

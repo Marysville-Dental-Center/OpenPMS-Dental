@@ -597,7 +597,7 @@ every build (section 3) is explained by a source the package changed (the test a
 removed. S2-1's 28 new files are accepted under this rule (`docs/port-notes/S2-1.md`, section 4).
 
 **Left in `Required dlls` after stage 2:** SharpDX x3 and Tao x2 (to be retired by the planned WPF 3D tooth chart, `docs/roadmap.md`;
-until then they run on x64 too, S3a-15), `Windows.winmd` (removed in 3a). Also the Health.Direct DLLs, the interop DLLs of QuickBooks
+until then they run on x64 too, S3a-15), `Windows.winmd` (removed in 3a). Also the Health.Direct DLLs (built from source since CODESIGN-0, 2026-12-13), the interop DLLs of QuickBooks
 Desktop and Schick, and `NDde.dll` if it comes back: they are kept, and their port is to be planned (open point O-10). The QuickBooks
 Desktop and Schick interop DLLs move to the 32-bit helper program (S3a-13, S3a-14), unless the vendor check finds a 64-bit way (O-14).
 
@@ -2148,7 +2148,8 @@ self-contained (open point O-15, decision 20).
   - RdlEngine's SQL Server, ODBC and OLE DB data providers: `Microsoft.Data.SqlClient`, `System.Data.Odbc` and `System.Data.OleDb`
     (packages); RdlDesign's data source dialogs use the same providers.
   - Direct secure messaging (HISP): the Health.Direct DLLs are CLR 2.0 binaries; Direct comes back on top of S0-3's MimeKit code in a
-    new package of the lead, after the revert of S0-2a.
+    new package of the lead, after the revert of S0-2a. Since CODESIGN-0 (2026-12-13) the three DLLs are built from the Direct
+    Project's source for .NET 10 (`third-party/nhin-d`, [third-party-source-builds.md](../develop/third-party-source-builds.md)).
   - If feasible: the DentX, Dexis Integrator and Vipersoft program links and `NDde.dll`, removed earlier (REL-FILES, 2026-11-07,
     `docs/port-notes/REL-FILES.md`). Their feasibility includes NDde's licence question (REL-FILES 2 in `docs/decisions/owner-questions.md`).
 

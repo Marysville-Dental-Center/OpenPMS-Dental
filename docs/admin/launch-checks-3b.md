@@ -186,9 +186,10 @@ runtime after it, and the file count of the copier's temp folder.
 
 ## 5. A Direct message through the LDAP resolver
 
-**What it proves.** The second known gap of LibraryBindingTests: `Health.Direct.ResolverPlugins` (a .NET Framework file) references the .NET
-Framework's System.ServiceModel, which .NET 10 does not have. The program uses only its `LdapCertResolver`; the check proves that a Direct
-message is sent with a recipient certificate found through LDAP on .NET 10 x64.
+**What it proves.** That a Direct message is sent with a recipient certificate found through LDAP on .NET 10 x64. Until CODESIGN-0 this
+was the second known gap of LibraryBindingTests: the prebuilt `Health.Direct.ResolverPlugins` (a .NET Framework file) referenced the .NET
+Framework's System.ServiceModel, which .NET 10 does not have. Since CODESIGN-0 the Direct Project is built from its source for .NET 10
+(`third-party/nhin-d`), without the two resolvers that needed it; the program uses only its `LdapCertResolver`.
 
 **Steps.** On a test PC with a test database (not the office's): Setup > Manage > E-mail, the Direct address of the office's Direct
 provider with its certificate (as set up for EHR, `docs/specs/ehr-rebuild-plan.md` section 11); send a Direct message with a synthetic

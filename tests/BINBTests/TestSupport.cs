@@ -68,7 +68,10 @@ namespace BINBTests {
 				}
 				foreach(string subfolder in Directory.GetDirectories(folder)) {
 					string name=Path.GetFileName(subfolder);
-					if(name.StartsWith(".") || _arrayFoldersSkipped.Contains(name,StringComparer.OrdinalIgnoreCase)) {
+					//The Direct Project's submodule (CODESIGN-0) is upstream's whole repository; what the build compiles of it is checked in
+					//tests\LibraryUpdateTests (DirectSourceBuildTests).
+					if(name.StartsWith(".") || _arrayFoldersSkipped.Contains(name,StringComparer.OrdinalIgnoreCase)
+						|| subfolder.EndsWith(@"\third-party\nhin-d",StringComparison.OrdinalIgnoreCase)) {
 						continue;
 					}
 					stackFolders.Push(subfolder);

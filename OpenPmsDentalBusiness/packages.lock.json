@@ -267,6 +267,23 @@
           "MySqlConnector": "[2.6.2, )"
         }
       },
+      "health.direct.agent": {
+        "type": "Project",
+        "dependencies": {
+          "Health.Direct.Common": "[1.0.0, )"
+        }
+      },
+      "health.direct.common": {
+        "type": "Project"
+      },
+      "health.direct.resolverplugins": {
+        "type": "Project",
+        "dependencies": {
+          "Health.Direct.Agent": "[1.0.0, )",
+          "Health.Direct.Common": "[1.0.0, )",
+          "System.DirectoryServices.Protocols": "[10.0.15, )"
+        }
+      },
       "ODCrypt": {
         "type": "Project"
       },

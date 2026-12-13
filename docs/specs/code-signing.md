@@ -1,6 +1,7 @@
 # CODESIGN: code signing through SignPath Foundation (design)
 
-Status: design, written 2026-12-13. **Not applied for and not built.** The owner started the track ("Lets do the sign path route in
+Status: design, written 2026-12-13. **Not applied for**; the preparation CODESIGN-0 (the Direct Project from source, the product name
+and version on every own file) is built ([port note CODESIGN-0](../port-notes/CODESIGN-0.md)), the signing itself is not. The owner started the track ("Lets do the sign path route in
 parallel. What do I need to sign up for?", then "Yes" to the design, the policy pages and draft application answers) and then decided
 **"Don't apply yet. We need to build some reputation"** ([owner-questions.md](../decisions/owner-questions.md#code-signing-through-signpath-foundation-design-now-apply-after-reputation-2026-12-13)).
 So this document says what the project must show and change before it applies (sections 3 and 4), how releases are signed once SignPath
@@ -106,10 +107,9 @@ Every file the setup installs is on one of `tools/Build-Release.ps1`'s three all
 | Group | Files | Source |
 |---|---|---|
 | The program's own | `OpenPmsDental.exe`/`.dll`, `OpenPmsDentalBusiness.dll`, `CodeBase.dll`, `DataConnectionBase.dll`, `WpfControlsOD.dll`, `OpenPmsDentalGraph.dll`, `OpenPmsDentalStorage.dll`, `SparksToothChart.dll`, `ODCrypt.dll`, `PasswordVaultWrapper.dll`, `ImagingDeviceManager.dll`, `ImagingCapture.dll`, `ODR.dll`, `Direct2dWrapper.dll`, `opms_sip.dll` (with PJSIP), `ServiceManager.exe`/`.dll`, `UpdateFileCopier.exe`/`.dll`, `OpenPmsDentalDbSettings.exe`/`.dll`, `Helper32\OpenPmsDentalHelper32.exe`/`.dll`, the two generated `*.XmlSerializers.dll` | This repository; each staged file must equal its project's own output |
-| Built here from upstream source | PDFsharp (4 DLLs), MigraDoc (2), `WeCantSpell.Hunspell.dll` | Git submodules at their release tags, pinned by commit (third-party-source-builds.md) |
+| Built here from upstream source | PDFsharp (4 DLLs), MigraDoc (2), `WeCantSpell.Hunspell.dll`, `Health.Direct.Agent.dll`, `Health.Direct.Common.dll`, `Health.Direct.ResolverPlugins.dll` (the Direct Project 1.2.0.8, BSD 3-Clause, since CODESIGN-0) | Git submodules at their release tags, pinned by commit (third-party-source-builds.md) |
 | Upstream source kept in this repository | `RdlEngine.dll`, `RdlViewer.dll` (the RDL Project, LGPL 2.1, as Open Dental carried it, ported) | `RdlEngine/`, `RdlViewer/` |
 | NuGet packages | The MIT, Apache and BSD libraries above | Locked by version and content hash; byte for byte the package's file |
-| Prebuilt, from `Required dlls` | `Health.Direct.Agent.dll`, `Health.Direct.Common.dll`, `Health.Direct.ResolverPlugins.dll` (Direct Project 1.2, BSD 3-Clause) | Published (github.com/DirectProject/nhin-d-dotnet), but these bytes were not built by this project |
 | .NET runtime (self-contained), x64 and x86 | Every file of the runtime packs' `RuntimeList.xml` | MIT, github.com/dotnet; signed by Microsoft |
 | Setup files | `TWAINDSM.dll` x64 and x86 | LGPL 2.1; the TWAIN Working Group's release, signed by it; its source zip in every source archive |
 | Microsoft Edge WebView2 SDK | `Microsoft.Web.WebView2.Core.dll`, `.WinForms.dll`, `.Wpf.dll`, `WebView2Loader.dll` | BSD 3-Clause; signed by Microsoft; **no published source** |
@@ -123,9 +123,12 @@ Microsoft's signed installer, run only when the person installing chooses it: a 
 the interface to the WebView2 Runtime, a Windows component; the application argues they are System Libraries (the GPL 3.0's definition:
 a part of a major component of the operating system, used only to work with it) and lists them (Q4). The project signs none of them.
 
-**Risk R3 (small): the Direct Project's three DLLs are prebuilt.** Their source is published, but nothing shows these bytes came from it.
-C7 allows unsigned upstream binaries in a signed package; the catalog of section 5.3 would vouch for their hashes, though. Building them
-from source as a submodule, as PDFsharp is, closes this (build plan, CODESIGN-0, Q5).
+**Risk R3 (small), closed: the Direct Project's three DLLs were prebuilt.** Their source was published, but nothing showed the bytes of
+`Required dlls` came from it. C7 allows unsigned upstream binaries in a signed package; the catalog of section 5.3 would vouch for their
+hashes, though. CODESIGN-0 (2026-12-13, Q5) builds them from source as PDFsharp is built: the git submodule `third-party/nhin-d`
+(github.com/DirectProject/nhin-d, tag `dotnet-1.2.0.8`, the version shipped), compiled by `third-party/build`, its compiled folders in the
+source archive, the prebuilt copies gone ([third-party-source-builds.md](../develop/third-party-source-builds.md)). No third-party file of
+the release comes from `Required dlls` any more.
 
 ### 3.3 C3, maintained, released, documented: met
 
@@ -162,18 +165,21 @@ project's certificate (C7, C11).
 Measured on a local build of `main` on 2026-12-13 (the attributes come from the source, so a Release build has the same). Every shipped
 .NET project links [SharedAssemblyInfo.cs](../../SharedAssemblyInfo.cs) (`AssemblyProduct("Open PMS - Dental")`,
 `AssemblyCompany("Open PMS - Dental contributors")`, `AssemblyInformationalVersion("0.3.1")`), which becomes the Win32 product name and
-product version; `installer/OpenPmsDental.iss` and `Direct2dWrapper`'s resource script carry the same by hand.
+product version; `installer/OpenPmsDental.iss` and `Direct2dWrapper`'s resource script carry the same by hand. The two rows in bold
+were fixed by CODESIGN-0 (2026-12-13, Q7).
 
 | File | Product name | Product version | File version | Change |
 |---|---|---|---|---|
 | `OpenPmsDental.exe`/`.dll`, `OpenPmsDentalBusiness.dll`, `CodeBase.dll`, `DataConnectionBase.dll`, `ImagingCapture.dll`, `ImagingDeviceManager.dll`, `ODCrypt.dll`, `OpenPmsDentalDbSettings.exe`/`.dll`, `Direct2dWrapper.dll` | Open PMS - Dental | 0.3.1 | 24.3.63.0 | none |
 | `OpenPmsDentalGraph.dll` (16.1.1.0), `SparksToothChart.dll` (4.7.1.0), `ODR.dll` (4.6.1.0), `ServiceManager.exe`/`.dll` (15.4.1.0), `UpdateFileCopier.exe`/`.dll` (13.1.0.0), `OpenPmsDentalStorage.dll`, `PasswordVaultWrapper.dll`, `WpfControlsOD.dll`, `Helper32\OpenPmsDentalHelper32.exe`/`.dll` (1.0.0.0) | Open PMS - Dental | 0.3.1 | as shown | none: SignPath restricts the product name and product version, not the file version |
-| `opms_sip.dll` | Open PMS - Dental | **1.0.0.0** | 1.0.0.0 | **the release version**, from `SharedAssemblyInfo.cs` at build time (CODESIGN-1) |
-| `OpenPmsDental.XmlSerializers.dll`, `OpenPmsDentalBusiness.XmlSerializers.dll` | **(none)** | **24.3.63.0** | 24.3.63.0 | **product name and release version** (CODESIGN-1, Q7) |
+| `opms_sip.dll` | Open PMS - Dental | was **1.0.0.0** | 1.0.0.0 | done: **the release version**, from `SharedAssemblyInfo.cs` when CMake configures the shim (`native/softphone/CMakeLists.txt`) |
+| `OpenPmsDental.XmlSerializers.dll`, `OpenPmsDentalBusiness.XmlSerializers.dll` | was **(none)** | was **24.3.63.0** | 24.3.63.0 | done: **product name, company, copyright and release version**, the attributes of `SharedAssemblyInfo.cs` added to the generator's `SgenAssemblyInfo.cs` (`Directory.Build.targets`, `ODSerializerProductInfo`) |
 | `OpenPmsDental-<version>-Setup.exe` | Open PMS - Dental | 0.3.1 (text), 0.3.1.0 (binary) | 0.3.1.0 | none, if SignPath reads the text version; else the binary one becomes the restriction's value (checked with the test certificate, CODESIGN-3) |
 | `RdlEngine.dll`, `RdlViewer.dll` | RDL Project | 2.9.3.0 | 2.9.3.0 | none: upstream, not signed (Q6) |
 
-A test pins this (CODESIGN-1): every PE file of the program's allow-list has the product name "Open PMS - Dental" and the release version.
+Pinned since CODESIGN-0: `ReleaseFilesTests.BuiltOwnFiles_NameTheProductAndTheReleaseVersion` checks that every own `.exe` and `.dll` of
+the program's allow-list in the built output has the product name "Open PMS - Dental" and the release version, and a release's staging
+check (`Build-Release.ps1`, `Test-StagingFolder -Full`) refuses a file without them.
 The release version is one value per build already: `Build-Release.ps1` stops when `SharedAssemblyInfo.cs` and the setup's `AppVersion`
 differ.
 
@@ -213,7 +219,7 @@ were downloaded 25 times in all. That is not "a certain verifiable reputation". 
 | R1 | Components commercially dual-licensed by their upstream (PDFsharp/MigraDoc, PJSIP) | Medium | Q3: disclose and ask |
 | R2 | The WebView2 SDK without published source | Low to medium | Q4: System Library argument |
 | R7 | A catalog signed with the project's certificate that lists upstream files (section 5.3) | Medium | Q6: ask SignPath before relying on it |
-| R3 | The Direct Project's DLLs prebuilt | Low | CODESIGN-0, Q5 |
+| R3 | The Direct Project's DLLs prebuilt | Closed | CODESIGN-0 built them from source (2026-12-13) |
 | R8 | Future conditions: only signed files in packages, SBOM (C7) | Low now | Upstream files stay unsigned; an SBOM can come from the lock files and allow-lists if asked |
 
 ## 4. Reputation before applying
@@ -234,7 +240,7 @@ invented users or practices.
 | P8 | A stable public download page | The GitHub Releases page, linked from the site's home page as the download, with every release's setup, source archive, `SHA256SUMS.txt` and notes; no release removed |
 | P9 | Contributors secured | The organization requires two-factor authentication; every member has it |
 | P10 | The fork's review | Q1 answered and the answer in practice for at least one release (section 8) |
-| P11 | Eligibility fixes done | CODESIGN-0 and CODESIGN-1 built (the Direct Project from source if chosen; product name and version on every file the project would sign) |
+| P11 | Eligibility fixes done | CODESIGN-0 built (the Direct Project from source; product name and version on every file the project would sign): done 2026-12-13 |
 
 When P1 to P11 pass, the lead brings the owner the draft application, updated with the facts of that day; the owner decides and applies.
 
@@ -487,9 +493,9 @@ reviewer before it reaches `main`; the owner approves each visual change from it
 | Q2 | Who are the members of each role, and who approves? | The owner as Approver; the organization's members with write access as Committers and reviewers; the organization requires two-factor authentication first (P9) |
 | Q3 | PDFsharp/MigraDoc and PJSIP are also sold commercially by their upstream: disclose and ask SignPath, or replace them first? | Disclose and ask in the application; replace only if SignPath requires it |
 | Q4 | The WebView2 SDK's four Microsoft files have no published source: list them as System Libraries? | Yes: list them, unsigned by the project, with the argument of section 3.2 |
-| Q5 | Build the Direct Project's three DLLs from source (a submodule, as PDFsharp), so no prebuilt third-party file ships? | Yes, before applying (CODESIGN-0), if its repository has the source of the version shipped |
+| Q5 | Build the Direct Project's three DLLs from source (a submodule, as PDFsharp), so no prebuilt third-party file ships? | Yes, before applying (CODESIGN-0), if its repository has the source of the version shipped. **Decided 2026-12-13:** "Build Direct from source (Recommended)"; built (its repository has the tag `dotnet-1.2.0.8`) |
 | Q6 | Sign a catalog that lists every installed file, upstream ones included; and, if Smart App Control still blocks unsigned upstream DLLs, add the catalog to Windows' catalog store at setup? | Ask SignPath about the catalog in the application; add it to the store only if the test of CODESIGN-5 shows it is needed, with a notice in the setup |
-| Q7 | The two generated `*.XmlSerializers.dll` files: give them the product name and version and sign them, or leave them unsigned? | Give them the metadata and sign them: they are the project's own code |
+| Q7 | The two generated `*.XmlSerializers.dll` files: give them the product name and version and sign them, or leave them unsigned? | Give them the metadata and sign them: they are the project's own code. **Decided 2026-12-13:** "Product metadata (Recommended)"; the metadata is built (CODESIGN-0), the signing comes with CODESIGN-3 |
 | Q8 | Two approvals per release (the program's files, then the setup); and a GitHub environment reviewer on top? | Two SignPath approvals; no environment reviewer (the `v*` tag rule and the tag ruleset protect the token) |
 | Q9 | Add `SECURITY.md` and turn on private vulnerability reporting? | Yes, now: it is part of the project's reputation (P7) and costs nothing. **Decided 2026-12-13:** "SECURITY.md (Recommended)"; the file is in place |
 | Q10 | The RDL Project's `RdlEngine.dll` and `RdlViewer.dll` (LGPL, upstream code kept in this repository): keep them as upstream files, unsigned? | Yes: keep their own metadata and leave them unsigned |
@@ -497,12 +503,13 @@ reviewer before it reaches `main`; the owner approves each visual change from it
 
 ## 10. Build plan
 
-Packages, in order. CODESIGN-0 and CODESIGN-1 are worth doing before applying (P11); the rest only after SignPath approves.
+Packages, in order. CODESIGN-0 and CODESIGN-1 are worth doing before applying (P11); the rest only after SignPath approves. Both are
+done: CODESIGN-0 was built on 2026-12-13 with CODESIGN-1's metadata in it, and `SECURITY.md` came with the owner's answers.
 
 | Package | What | Tests |
 |---|---|---|
-| CODESIGN-0 | (If Q5 is yes) the Direct Project built from source: a submodule at the release tag of the shipped version, built by `third-party/build`, its source in the source archive, its prebuilt copies gone from `Required dlls` | The staging check as for PDFsharp; `SourceArchiveTests` |
-| CODESIGN-1 | Metadata: `opms_sip.rc` takes the release version from `SharedAssemblyInfo.cs` at build time; the XmlSerializers files get the product name and version (Q7); `SECURITY.md` (Q9) | A release-flow test: every own PE file of the allow-list has product name "Open PMS - Dental" and the release version |
+| CODESIGN-0 (done) | The Direct Project built from source: a submodule at the release tag of the shipped version, built by `third-party/build`, its source in the source archive, its prebuilt copies gone from `Required dlls`; and CODESIGN-1's metadata | The staging check as for PDFsharp; `SourceArchiveTests`; `DirectSourceBuildTests`; `BuiltOwnFiles_NameTheProductAndTheReleaseVersion` |
+| CODESIGN-1 (done) | Metadata (built in CODESIGN-0): `opms_sip.rc` takes the release version from `SharedAssemblyInfo.cs` at build time; the XmlSerializers files get the product name and version (Q7); `SECURITY.md` (Q9) | A release-flow test: every own PE file of the allow-list has product name "Open PMS - Dental" and the release version |
 | CODESIGN-2 | `Build-Release.ps1`: the catalog `OpenPmsDental.cat` on the allow-list and in the staging folder; a mode that compiles and checks the setup from a given staging folder; `SHA256SUMS.txt` and the build id over the final files | `InstallerTests` with the new mode; a catalog test with a test certificate (catalog, sign, `Test-FileCatalog` passes) |
 | CODESIGN-3 | `release-build.yml`: the `to-sign` artifact and the `sign` job (5.5); `.signpath/artifact-configurations/`; the environment `signing` and its secret (the owner sets them); a full run with `test-signing` | A release-flow test that the artifact configuration lists exactly the own PE files; a test-signed run on a trial tag |
 | CODESIGN-4 | The policy pages and the home page (7.3); the setup's information page names its system changes (3.7); the release process and installing documents | `check_doc_links.py`; `InstallerTests` for the setup pages |

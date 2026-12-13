@@ -114,7 +114,9 @@ namespace NoHqTests {
 					continue;
 				}
 				listFiles.AddRange(Directory.EnumerateFiles(dir,"*.cs",SearchOption.AllDirectories)
-					.Where(x => !x.Contains(@"\obj\") && !x.Contains(@"\bin\") && !x.Contains(@"\PluginExample\") && !x.Contains(@"\UnitTests\")));
+					.Where(x => !x.Contains(@"\obj\") && !x.Contains(@"\bin\") && !x.Contains(@"\PluginExample\") && !x.Contains(@"\UnitTests\")
+						//The Direct Project's submodule (CODESIGN-0): upstream's repository, whose examples and tools are not product code.
+						&& !x.Contains(@"\third-party\nhin-d\")));
 			}
 			return listFiles;
 		}

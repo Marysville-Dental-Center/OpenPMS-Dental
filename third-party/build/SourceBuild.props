@@ -1,19 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Project>
-  <!-- Settings shared by the projects that build a third-party library from its upstream source: PDFsharp/MigraDoc and WeCantSpell.Hunspell,
-       git submodules under third-party\ that this repository references instead of copying (docs\third-party-source-builds.md). Each project
-       is an SDK-style project for .NET 10 (net10.0-windows x64, the target framework of the repository's Directory.Build.props, since S3b-2
-       of docs\specs\net10-plan.md) with explicit SDK imports: the SDK's Sdk.props, then this file, then its library's props file
-       (PDFsharp.props, or the properties in WeCantSpell.Hunspell.csproj), then the SDK's Sdk.targets, and SourceBuild.targets last, so
-       $(IntermediateOutputPath) is set when SourceBuild.targets uses it. Nothing inside a submodule is changed, and nothing is downloaded:
-       the upstream project files (NuGet, GitVersion, SourceLink) are not used; these project files compile the same source as upstream's
-       .NET 10 build (net10.0 or net10.0-windows), x64 like the program. The only package they reference is a support assembly the sources
-       use that .NET 10 does not have built in (Microsoft.Extensions.Logging.Abstractions), never a PDFsharp, MigraDoc or WeCantSpell
-       package, at the version of the repository's Directory.Packages.props and from the offline folder of nuget.config, as every project's
-       packages (package S2-1). The .NET Framework support packages (System.Memory, System.Buffers, System.Runtime.CompilerServices.Unsafe)
-       are part of .NET 10 and went with S3b-2. The logging source generator that Microsoft.Extensions.Logging.Abstractions brings stays off
-       (Directory.Packages.props): PdfSharp-gdi\LoggerMessages.cs and MigraDoc.DocumentObjectModel\LoggerMessages.cs hold what it writes for
-       upstream's LogMessages.cs, so these projects compile the files SourceBuildItems.txt lists and nothing the generator would add. -->
+  <!-- Settings shared by the projects that build a third-party library from its upstream source: PDFsharp/MigraDoc, WeCantSpell.Hunspell
+       and the Direct Project (Health.Direct.*, since CODESIGN-0), git submodules under third-party\ that this repository references instead
+       of copying (docs\third-party-source-builds.md). Each project is an SDK-style project for .NET 10 (net10.0-windows x64, the target
+       framework of the repository's Directory.Build.props, since S3b-2 of docs\specs\net10-plan.md) with explicit SDK imports: the SDK's
+       Sdk.props, then this file, then its library's props file (PDFsharp.props, DirectProject.props, or the properties in
+       WeCantSpell.Hunspell.csproj), then the SDK's Sdk.targets, and SourceBuild.targets last, so $(IntermediateOutputPath) is set when
+       SourceBuild.targets uses it. Nothing inside a submodule is changed, and nothing is downloaded: the upstream project files (NuGet,
+       GitVersion, SourceLink) are not used; these project files compile the same source as upstream's .NET 10 build (net10.0 or
+       net10.0-windows), x64 like the program. The only package they reference is a support assembly the sources use that .NET 10 does not
+       have built in (Microsoft.Extensions.Logging.Abstractions; System.DirectoryServices.Protocols for the Direct Project's LDAP resolver),
+       never a PDFsharp, MigraDoc, WeCantSpell or Direct Project package, at the version of the repository's Directory.Packages.props and
+       from the offline folder of nuget.config, as every project's packages (package S2-1). The .NET Framework support packages
+       (System.Memory, System.Buffers, System.Runtime.CompilerServices.Unsafe) are part of .NET 10 and went with S3b-2. The logging source
+       generator that Microsoft.Extensions.Logging.Abstractions brings stays off (Directory.Packages.props): PdfSharp-gdi\LoggerMessages.cs
+       and MigraDoc.DocumentObjectModel\LoggerMessages.cs hold what it writes for upstream's LogMessages.cs, so these projects compile the
+       files SourceBuildItems.txt lists and nothing the generator would add. -->
   <PropertyGroup>
     <OutputType>Library</OutputType>
     <!-- Visual Studio's platforms; the solution builds these projects as x86 (.NET Framework, until S3b-2) and x64. -->

@@ -32,7 +32,12 @@ namespace PdfLibraryTests {
 		///<summary>The packages a source-build project may reference: the support assemblies the sources use (S2-1 of the .NET 10 move, from the
 		///offline folder at the versions of Directory.Packages.props).</summary>
 		private static readonly string[] _arraySupportPackages=new[] { "Microsoft.Extensions.Logging.Abstractions","System.Memory","System.Buffers",
-			"System.Runtime.CompilerServices.Unsafe" };
+			"System.Runtime.CompilerServices.Unsafe",
+			//The Direct Project's LDAP resolver (CODESIGN-0).
+			"System.DirectoryServices.Protocols" };
+		///<summary>The Direct Project's three source builds (CODESIGN-0; tests\LibraryUpdateTests, DirectSourceBuildTests).</summary>
+		private static readonly string[] _arrayDirectProjects=new[] { "Health.Direct.Common","Health.Direct.Agent","Health.Direct.ResolverPlugins" };
+		private const string DIRECT_PATH="third-party/nhin-d";
 		///<summary>The resources of empira's 6.5.0 NuGet files, by assembly. The build must embed the same, under the same names.</summary>
 		private static readonly Dictionary<string,string[]> _dictResources=new Dictionary<string,string[]> {
 			{ "PdfSharp-gdi",new[] { "PdfSharp.Forms.PagePreview.resources","PdfSharp.Forms.PagePreviewCanvas.resources","PdfSharp.Resources.sRGB2014.icc" } },
@@ -53,11 +58,13 @@ namespace PdfLibraryTests {
 				listModules.Add((match.Groups[1].Value,dictKeys["path"],dictKeys["url"]));
 			}
 			CollectionAssert.AreEqual(new[] { SourceBuild.PDFSHARP_PATH+"|"+SourceBuild.PDFSHARP_PATH+"|"+SourceBuild.PDFSHARP_URL,
-				SourceBuild.WECANTSPELL_PATH+"|"+SourceBuild.WECANTSPELL_PATH+"|"+SourceBuild.WECANTSPELL_URL },
+				SourceBuild.WECANTSPELL_PATH+"|"+SourceBuild.WECANTSPELL_PATH+"|"+SourceBuild.WECANTSPELL_URL,
+				//The Direct Project (CODESIGN-0; its pin and build: tests\LibraryUpdateTests, DirectSourceBuildTests).
+				DIRECT_PATH+"|"+DIRECT_PATH+"|https://github.com/DirectProject/nhin-d.git" },
 				listModules.Select(x => x.Name+"|"+x.Path+"|"+x.Url).ToArray(),gitModules);
 			//The repository holds no copy of the upstream source next to the submodules. The folder also holds the vendored Fluent SVGs
 			//of UI-7a (fluentui-system-icons): upstream files byte for byte with their licence, not a source copy beside a submodule.
-			CollectionAssert.AreEquivalent(new[] { "build","fluentui-system-icons","PDFsharp","WeCantSpell.Hunspell" },
+			CollectionAssert.AreEquivalent(new[] { "build","fluentui-system-icons","nhin-d","PDFsharp","WeCantSpell.Hunspell" },
 				Directory.GetDirectories(SourceBuild.Combine("third-party")).Select(Path.GetFileName).ToArray());
 		}
 
@@ -209,7 +216,7 @@ namespace PdfLibraryTests {
 			string slnf=File.ReadAllText(SourceBuild.Combine("OpenDental.Local.slnf"));
 			List<string> listProjects=Directory.GetFiles(buildFolder,"*.csproj",SearchOption.AllDirectories)
 				.Where(x => !x.Contains(@"\bin\") && !x.Contains(@"\obj\")).ToList();
-			CollectionAssert.AreEquivalent(_arrayProjects.Select(x => x.Project).Concat(new[] { "WeCantSpell.Hunspell" }).ToArray(),
+			CollectionAssert.AreEquivalent(_arrayProjects.Select(x => x.Project).Concat(new[] { "WeCantSpell.Hunspell" }).Concat(_arrayDirectProjects).ToArray(),
 				listProjects.Select(Path.GetFileNameWithoutExtension).ToArray());
 			int countPackageReferences=0;
 			foreach(string path in listProjects) {
@@ -243,7 +250,13 @@ namespace PdfLibraryTests {
 				//4.8 and x86 before stage 3b).
 				Assert.AreEqual("net10.0-windows",projectFile.GetProperty("TargetFramework"),name);
 				Assert.AreEqual("x64",projectFile.GetProperty("PlatformTarget"),name);
-				if(name!="WeCantSpell.Hunspell") {
+				if(_arrayDirectProjects.Contains(name)) {
+					//The Direct Project (CODESIGN-0): its props file, upstream's own assembly attributes, not strong-named.
+					CollectionAssert.Contains(projectFile.FilesRead,Path.Combine(buildFolder,"DirectProject.props"),name);
+					Assert.AreEqual("true",projectFile.GetProperty("SourceBuildUpstreamAssemblyInfo"),name);
+					Assert.AreNotEqual("true",projectFile.GetProperty("SignAssembly"),name);
+				}
+				else if(name!="WeCantSpell.Hunspell") {
 					CollectionAssert.Contains(projectFile.FilesRead,Path.Combine(buildFolder,"PDFsharp.props"),name);
 					Assert.AreEqual("true",projectFile.GetProperty("SignAssembly"),name);
 					string pathKey=Path.Combine(SubmoduleFolder(SourceBuild.PDFSHARP_PATH),"src","StrongnameKey.snk");
@@ -256,7 +269,8 @@ namespace PdfLibraryTests {
 			Assert.IsTrue(countPackageReferences>0,"No source-build project references a support package: the PackageReference items were not read.");
 			//The build of the upstream projects (SDK style, NuGet, GitVersion) is never invoked: no project of the solution points into a submodule.
 			foreach(Match match in Regex.Matches(sln,@"^Project\(""[^""]+""\) = ""[^""]+"", ""([^""]+)""",RegexOptions.Multiline)) {
-				Assert.IsFalse(match.Groups[1].Value.StartsWith(@"third-party\PDFsharp\") || match.Groups[1].Value.StartsWith(@"third-party\WeCantSpell.Hunspell\"),
+				Assert.IsFalse(match.Groups[1].Value.StartsWith(@"third-party\PDFsharp\") || match.Groups[1].Value.StartsWith(@"third-party\WeCantSpell.Hunspell\")
+					|| match.Groups[1].Value.StartsWith(@"third-party\nhin-d\"),
 					match.Groups[1].Value);
 			}
 		}

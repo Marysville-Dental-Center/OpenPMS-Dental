@@ -57,7 +57,8 @@ namespace ProjectFileTests {
 					string relative=subfolder.Substring(root.Length+1);
 					if(!arraySkipped.Contains(Path.GetFileName(subfolder),StringComparer.OrdinalIgnoreCase)
 						&& !relative.Equals(@"third-party\PDFsharp",StringComparison.OrdinalIgnoreCase)
-						&& !relative.Equals(@"third-party\WeCantSpell.Hunspell",StringComparison.OrdinalIgnoreCase))
+						&& !relative.Equals(@"third-party\WeCantSpell.Hunspell",StringComparison.OrdinalIgnoreCase)
+						&& !relative.Equals(@"third-party\nhin-d",StringComparison.OrdinalIgnoreCase))
 					{
 						stackFolders.Push(subfolder);
 					}
@@ -149,7 +150,7 @@ namespace ProjectFileTests {
 		public void SdkStyleProjects_GetTheSdksDefineConstantsAndNoWarn_AsMSBuildEvaluatesThem() {
 			//What MSBuild 18 -getProperty gave the SDK-style projects of the solution filter in S1-T2's review: TRACE;DEBUG and 1701;1702 for every
 			//project whose own file sets neither (S1-1's, as xCodeBase, xODR, UpdateFileCopier, RdlEngine and DevDbTool), and NoWarn
-			//1701;1702;CS0436;CS1591 for the seven third-party source builds, whose DefineConstants are their own (third-party\build\SourceBuild.props
+			//1701;1702;CS0436;CS1591 for the ten third-party source builds (the Direct Project's three since CODESIGN-0), whose DefineConstants are their own (third-party\build\SourceBuild.props
 			//sets DisableImplicitConfigurationDefines and adds CS0436;CS1591 to $(NoWarn)).
 			List<string> listProblems=new List<string>();
 			int countOwnDefaults=0;
@@ -175,7 +176,7 @@ namespace ProjectFileTests {
 					listProblems.Add(projectFile.Name+": DefineConstants "+defineConstants+", NoWarn "+noWarn);
 				}
 			}
-			Assert.AreEqual(7,countSourceBuilds,"The seven source-build projects of third-party\\build.");
+			Assert.AreEqual(10,countSourceBuilds,"The ten source-build projects of third-party\\build (PDFsharp/MigraDoc, WeCantSpell.Hunspell, the Direct Project).");
 			Assert.IsTrue(countOwnDefaults>=18,"S1-1's 18 SDK-style projects set neither; "+countOwnDefaults+" found.");
 			Assert.AreEqual(0,listProblems.Count,string.Join("; ",listProblems));
 		}
@@ -183,7 +184,7 @@ namespace ProjectFileTests {
 		[TestMethod]
 		public void ThirdPartySourceBuilds_ProjectFileAgreesWithTheBuild() {
 			List<ProjectFile> listProjects=Projects().Where(x => x.FullPath.IndexOf(@"\third-party\build\",StringComparison.OrdinalIgnoreCase)>=0).ToList();
-			Assert.AreEqual(7,listProjects.Count,"The seven source-build projects of third-party\\build.");
+			Assert.AreEqual(10,listProjects.Count,"The ten source-build projects of third-party\\build (PDFsharp/MigraDoc, WeCantSpell.Hunspell, the Direct Project).");
 			List<string> listProblems=new List<string>();
 			foreach(ProjectFile projectFile in listProjects) {
 				string folderObj=Path.Combine(projectFile.Folder,"obj");

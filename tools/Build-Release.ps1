@@ -11,8 +11,8 @@ Microsoft.WindowsDesktop.App.Runtime, win-x64 and win-x86, in the offline NuGet 
 not typed in here. The release channel publishes the runtime files as the release's runtime part (ForkReleases.GetRuntimePart).
 
 1. Builds as Release x64, through the shared build lane when -BuildLane is given (with -LaneProjects, only those projects and what they
-   reference, through the lane's scoped restore). PDFsharp/MigraDoc and WeCantSpell.Hunspell build from their source in the git
-   submodules under third-party\ (docs\develop\third-party-source-builds.md).
+   reference, through the lane's scoped restore). PDFsharp/MigraDoc, WeCantSpell.Hunspell and the Direct Project build from their source in
+   the git submodules under third-party\ (docs\develop\third-party-source-builds.md).
 2. Checks OpenPmsDental\bin\Release: every file must be on the allow-lists below or be one the release never ships (debug symbols,
    XML documentation). A file on the deny-list, an unknown file or a sub folder other than Helper32\ fails the script. The release-flow
    checks refuse a build whose .deps.json files name more than one runtime version, whose helper runs on another runtime version than the
@@ -22,8 +22,8 @@ not typed in here. The release channel publishes the runtime files as the releas
    LICENSE-LGPL-2.1.txt, NOTICE, THIRD-PARTY-NOTICES.txt, db\init\new-database.sql and db\README.md, and checks the staging folder again: allow-list, deny-list, every allowed file present,
    every third-party file named in THIRD-PARTY-NOTICES.txt, every file built from this repository equal to its project's own output, every
    third-party file of a NuGet package byte for byte the package's file at the version OpenPmsDental\packages.lock.json names (from the
-   offline package folder or the global packages folder the restore used; Test-PackageFiles), every other third-party file equal to its copy
-   in "Required dlls", every runtime file byte for byte its runtime pack's file, the PE machine of every exe and native file (0x8664 at the
+   offline package folder or the global packages folder the restore used; Test-PackageFiles), every other third-party file equal to the
+   output of the project that builds it, every runtime file byte for byte its runtime pack's file, the PE machine of every exe and native file (0x8664 at the
    top and for the x64 runtime, 0x14C for Helper32\; a managed file IL only or of its folder's machine), the native files free of the debug
    C runtime, every .runtimeconfig.json of one runtime version, and OpenPmsDental.exe's versions (file version 24.3.63.0, the database
    compatibility version; product version the release version of SharedAssemblyInfo.cs).
@@ -37,7 +37,8 @@ not typed in here. The release channel publishes the runtime files as the releas
    into <OutDir>, checks that the files the compiler packed are exactly the staged files and the two TWAINDSM.dll, and adds the setup's SHA-256 to
    SHA256SUMS.txt.
 6. Writes the source archive, <OutDir>\OpenPmsDental-<version>-source.zip: the repository at the release commit (git archive HEAD) with
-   every submodule at the commit the release commit pins (PDFsharp/MigraDoc and WeCantSpell.Hunspell), the source of the setup's
+   every submodule at the commit the release commit pins (PDFsharp/MigraDoc, WeCantSpell.Hunspell and the Direct Project; of the Direct
+   Project's repository only the folders the build compiles, $SubmoduleArchivePaths), the source of the setup's
    TWAINDSM.dll (the approved twain-dsm-2.5.1.zip, byte for byte, as third-party-source/twain-dsm-2.5.1.zip), and SOURCE-COMMITS.txt naming
    them, so the Corresponding Source of everything the setup ships is published with the release even if an upstream repository goes away.
    Its SHA-256 goes into SHA256SUMS.txt. A submodule that is not checked out at its pinned commit fails the script (the shipped files were
@@ -99,7 +100,7 @@ and print its build id. Nothing is built or written. Used by tests\ReleaseFlowTe
 
 .PARAMETER Full
 With -CheckFolder: also the checks a release runs on its staging folder that need the Release build and the program's restore (step 3):
-every file built here equal to its project's Release output, every third-party file the file of its NuGet package or of "Required dlls",
+every file built here equal to its project's Release output, every third-party file the file of its NuGet package or its project's output,
 the native files and the versions. Used by tests\ReleaseFlowTests\PackageFilesTests.cs.
 
 .PARAMETER ListFiles
@@ -223,9 +224,8 @@ $HelperFolder='Helper32'
 #  program's output from the package at the version OpenPmsDental\packages.lock.json names, and the staged file must be byte for byte that
 #  package's file, the runtime or native asset the program's restore names (Test-PackageFiles). Nothing of these comes from "Required dlls" any
 #  more (S2-4).
-#- 'Required dlls': a byte copy of the repository's "Required dlls" file, for the files that have no NuGet package (the plan's "Left in
-#  Required dlls after stage 2": the Direct Project; SharpDX and Tao left with TC-9b, docs/port-notes/TC-9b.md).
-#- otherwise the project output it is built from.
+#- otherwise the project output it is built from. No shipped file comes from "Required dlls" any more: SharpDX and Tao left it with TC-9b
+#  (docs/port-notes/TC-9b.md), the Direct Project's three files with CODESIGN-0 (built from source, below).
 $ThirdPartyFiles=[ordered]@{
 	'BouncyCastle.Cryptography.dll'='package:BouncyCastle.Cryptography'
 	#The WPF tooth chart's 3D helpers (TC-4, docs/port-notes/TC-4.md): Helix Toolkit 3.1.2 and the packages it brings that have a .NET Framework file
@@ -238,9 +238,6 @@ $ThirdPartyFiles=[ordered]@{
 	'Google.Apis.Auth.dll'='package:Google.Apis.Auth'
 	'Google.Apis.Core.dll'='package:Google.Apis.Core'
 	'Google.Apis.Gmail.v1.dll'='package:Google.Apis.Gmail.v1'
-	'Health.Direct.Agent.dll'='Required dlls'
-	'Health.Direct.Common.dll'='Required dlls'
-	'Health.Direct.ResolverPlugins.dll'='Required dlls'
 	'HelixToolkit.dll'='package:HelixToolkit'
 	'HelixToolkit.Geometry.dll'='package:HelixToolkit.Geometry'
 	'HelixToolkit.Maths.dll'='package:HelixToolkit.Maths'
@@ -300,9 +297,10 @@ $ThirdPartyFiles['RdlEngine.dll']='RdlEngine\bin\Release'
 $ThirdPartyFiles['RdlViewer.dll']='RdlViewer\bin\Release'
 #Built here from the upstream source in the git submodules under third-party\ (docs\develop\third-party-source-builds.md): PDFsharp and MigraDoc
 #6.5.0 (third-party\PDFsharp, with this project's PdfSharpLicense.cs in place of empira's wrapper around its closed PdfSharp.License.dll,
-#which no release ships) and WeCantSpell.Hunspell 7.0.1 (third-party\WeCantSpell.Hunspell).
+#which no release ships), WeCantSpell.Hunspell 7.0.1 (third-party\WeCantSpell.Hunspell) and the Direct Project 1.2.0.8 (third-party\nhin-d,
+#CODESIGN-0; prebuilt files of "Required dlls" until then).
 foreach($name in @('PdfSharp-gdi','PdfSharp.Charting-gdi','PdfSharp.Shared','PdfSharp.System','MigraDoc.DocumentObjectModel','MigraDoc.Rendering-gdi',
-	'WeCantSpell.Hunspell'))
+	'WeCantSpell.Hunspell','Health.Direct.Agent','Health.Direct.Common','Health.Direct.ResolverPlugins'))
 {
 	$ThirdPartyFiles[$name+'.dll']='third-party\build\'+$name+'\bin\Release'
 }
@@ -337,8 +335,17 @@ $RequiredReasons=[ordered]@{
 }
 
 #The source archive's name and top folder ({0}: the release version). It holds the repository at the release commit and every submodule
-#(third-party\PDFsharp, third-party\WeCantSpell.Hunspell) at the commit the release commit pins (git ls-tree HEAD, .gitmodules).
+#(third-party\PDFsharp, third-party\WeCantSpell.Hunspell, third-party\nhin-d) at the commit the release commit pins (git ls-tree HEAD,
+#.gitmodules).
 $SourceArchiveName='OpenPmsDental-{0}-source'
+#Submodules of which the source archive holds only the paths listed, at the pinned commit: those the build compiles and their licence, when
+#the rest of the upstream repository is far larger than what the release ships. The Direct Project's repository (third-party\nhin-d) also
+#holds its Java implementation, tools, installers and prebuilt files (about 300 MB); the release ships only the three .NET libraries its
+#csharp\agent, csharp\common and csharp\resolverPlugin folders build (third-party\build\Health.Direct.*). Every other submodule goes in whole.
+$SubmoduleArchivePaths=@{
+	'third-party/nhin-d'=@('csharp/agent','csharp/common','csharp/resolverPlugin','csharp/GlobalAssemblyInfo.cs','csharp/copyright_header.txt',
+		'csharp/authors.txt','csharp/README')
+}
 
 #Native files of the program folder: every apphost and native DLL is x64 (PE machine 0x8664, decision 19) and must not need the debug C
 #runtime, which may not be redistributed. WebView2Loader.dll is the WebView2 package's runtimes\win-x64\native asset: an x86 or arm64 loader
@@ -1176,8 +1183,16 @@ function Test-StagingFolder([string]$folder,[switch]$Full){
 		if(-not (Test-Path -LiteralPath $path -PathType Leaf)){ continue }
 		$info=[System.Diagnostics.FileVersionInfo]::GetVersionInfo($path)
 		if($info.FileVersion -ne $CompatVersion){ $problems.Add("$name file version is $($info.FileVersion), not the compatibility version $CompatVersion") }
+	}
+	#Every own program file (.exe, .dll) names the product and carries the release version as its product version, which code signing's
+	#product name and version check (CODESIGN-0; docs/specs/code-signing.md, section 3.6): the shared assembly info, the XmlSerializers
+	#files' generated attributes (Directory.Build.targets, ODSerializerProductInfo), and the version resources of the native files.
+	foreach($name in @($OwnFiles.Keys | Where-Object { $_ -match '\.(exe|dll)$' })){
+		$path=Join-Path $folder $name
+		if(-not (Test-Path -LiteralPath $path -PathType Leaf)){ continue }
+		$info=[System.Diagnostics.FileVersionInfo]::GetVersionInfo($path)
 		if($info.ProductVersion -ne $releaseVersion){ $problems.Add("$name product version is $($info.ProductVersion), not the release version $releaseVersion") }
-		if($info.ProductName -ne 'Open PMS - Dental'){ $problems.Add("$name product name is $($info.ProductName)") }
+		if($info.ProductName -ne 'Open PMS - Dental'){ $problems.Add("$name product name is $($info.ProductName), not Open PMS - Dental") }
 	}
 	return ,$problems
 }
@@ -1299,7 +1314,9 @@ function Write-SourceArchive([string]$folder,[string]$version){
 		foreach($submodule in $submodules){
 			$index++
 			$part=Join-Path $temp "submodule$index.zip"
-			[void](Invoke-Git (Join-Path $RepoRoot $submodule.Path) @('archive','--format=zip',"--prefix=$name/$($submodule.Path)/",'-o',$part,$submodule.Commit))
+			$archiveArgs=@('archive','--format=zip',"--prefix=$name/$($submodule.Path)/",'-o',$part,$submodule.Commit)
+			if($SubmoduleArchivePaths.ContainsKey($submodule.Path)){ $archiveArgs+=@('--')+$SubmoduleArchivePaths[$submodule.Path] }
+			[void](Invoke-Git (Join-Path $RepoRoot $submodule.Path) $archiveArgs)
 			$parts.Add($part)
 		}
 		if(Test-Path -LiteralPath $archivePath){ Remove-Item -LiteralPath $archivePath -Force }
@@ -1352,7 +1369,13 @@ function Write-SourceArchive([string]$folder,[string]$version){
 			$lines.Add("Repository: commit $commit")
 			$lines.Add('')
 			$lines.Add('Submodules, each at the commit the release commit pins, built from this source by third-party/build:')
-			foreach($submodule in $submodules){ $lines.Add("$($submodule.Path): commit $($submodule.Commit), $($submodule.Url)") }
+			foreach($submodule in $submodules){
+				$line="$($submodule.Path): commit $($submodule.Commit), $($submodule.Url)"
+				if($SubmoduleArchivePaths.ContainsKey($submodule.Path)){
+					$line+=' (only '+($SubmoduleArchivePaths[$submodule.Path] -join ', ')+': what the build compiles, with its licence; the rest of that repository is at its address)'
+				}
+				$lines.Add($line)
+			}
 			$lines.Add('')
 			$lines.Add('The source of TWAINDSM.dll, which the setup installs into the Windows system folder (GNU LGPL 2.1, LICENSE-LGPL-2.1.txt):')
 			$lines.Add("$TwainDsmSourceEntry`: SHA-256 $TwainDsmSourceSha256, the TWAIN Working Group's source of the release TWAINDSM.dll $TwainDsmVersion comes from, as $TwainDsmSourceUrl publishes it")
@@ -1501,7 +1524,8 @@ Write-Host "Release version $releaseVersion (compatibility version $CompatVersio
 #endregion Versions
 
 #region Submodules
-#Before the build: PDFsharp/MigraDoc and WeCantSpell.Hunspell build from the submodules, and the source archive holds their pinned commits.
+#Before the build: PDFsharp/MigraDoc, WeCantSpell.Hunspell and the Direct Project build from the submodules, and the source archive holds their
+#pinned commits.
 Assert-SourceArchivePossible
 #endregion Submodules
 

@@ -68,9 +68,8 @@
     <DotNetCliToolReference Include="Microsoft.XmlSerializer.Generator" Version="10.0.15" />
   </ItemGroup>
   <ItemGroup>
-    <Reference Include="Health.Direct.Common">
-      <HintPath>..\Required dlls\Health.Direct.Common.dll</HintPath>
-    </Reference>
+    <!-- The Direct Project's Health.Direct.Common 1.2.0.8, built from its source (third-party\build, CODESIGN-0). -->
+    <ProjectReference Include="..\third-party\build\Health.Direct.Common\Health.Direct.Common.csproj" />
     <!-- The WebView2 SDK, the version of Directory.Packages.props (1.0.4314.35 for .NET 10), with its build files: they reference the WebView2
          assemblies built for .NET (lib_manual) and bring the native x64 WebView2Loader.dll (runtimes\win-x64\native), which
          Microsoft.Web.WebView2.Core.dll loads for every WebView2 window (CodeBase/Controls/ODWebView2.cs); Directory.Build.targets and the

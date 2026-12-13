@@ -24,12 +24,14 @@ version 2, in LICENSE-GPL-2.0.txt, version 3 in LICENSE-GPL-3.0.txt, and the
 GNU Affero General Public License, version 3, in LICENSE.
 Copyright years are in each project's own license file at its source address.
 
-PDFsharp, MigraDoc and WeCantSpell.Hunspell are built by this project from
-their source: git submodules of this repository (third-party/PDFsharp and
-third-party/WeCantSpell.Hunspell) pinned to the upstream release commits named
-below, compiled by the project files in third-party/build. The source archive
-of each release, OpenPmsDental-<version>-source.zip next to the setup, holds
-the repository and both submodules at the commits the release was built from
+PDFsharp, MigraDoc, WeCantSpell.Hunspell and the Direct Project are built by
+this project from their source: git submodules of this repository
+(third-party/PDFsharp, third-party/WeCantSpell.Hunspell and third-party/nhin-d)
+pinned to the upstream release commits named below, compiled by the project
+files in third-party/build. The source archive of each release,
+OpenPmsDental-<version>-source.zip next to the setup, holds the repository and
+the submodules at the commits the release was built from (of third-party/nhin-d,
+the folders the build compiles, with the license)
 (docs/develop/third-party-source-builds.md).
 
 The files of a component that comes as a NuGet package are that package's own
@@ -244,10 +246,22 @@ Notices:   CommunityToolkit.Common.dll holds code of PedroLamas/DeferredEvents 1
 
 --- Component: Direct Project
 Files:     Health.Direct.Agent.dll, Health.Direct.Common.dll, Health.Direct.ResolverPlugins.dll
-Version:   1.2 (.NET reference implementation)
-Copyright: The Direct Project
+Version:   1.2.0.8 (the .NET reference implementation), built by this project from its source:
+           the git submodule third-party/nhin-d at tag dotnet-1.2.0.8 (commit
+           72998e88081e4e1d31133fea66ea561c180c77ec), the csharp/common, csharp/agent and
+           csharp/resolverPlugin projects, compiled by third-party/build for .NET 10 (assembly
+           version 1.2.0.8, as upstream's)
+Copyright: Copyright (c) 2010, Direct Project (copyright 2010-2013 in its assembly attributes)
 License:   BSD 3-Clause License
-Source:    https://github.com/DirectProject/nhin-d-dotnet
+Source:    https://github.com/DirectProject/nhin-d (tag dotnet-1.2.0.8); as built, in the source
+           archive of each release (the csharp folders above of third-party/nhin-d, and
+           third-party/build)
+Note:      Every compiled file is as the Direct Project published it. The resolvers of the Direct
+           configuration service (BundleResolver and MultiSourceAnchorResolver, with their settings
+           and index), which need upstream's configuration service, are not compiled. .NET 10 has
+           no System.Web, so third-party/build/Health.Direct.Common/SystemWebCompat.cs, written by
+           the Open PMS - Dental contributors, gives the library's cache the part of System.Web's
+           cache it uses.
 
 --- Component: WeCantSpell.Hunspell
 Files:     WeCantSpell.Hunspell.dll

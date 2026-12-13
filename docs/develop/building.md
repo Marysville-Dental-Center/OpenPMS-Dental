@@ -23,7 +23,7 @@ vs_buildtools.exe --passive --wait --norestart --add Microsoft.VisualStudio.Work
 
 ## Get the source
 
-PDFsharp/MigraDoc and the WeCantSpell.Hunspell spell checker are built from their upstream source, which this repository references as git submodules instead of copying it (`third-party/PDFsharp`, `third-party/WeCantSpell.Hunspell`; [docs/develop/third-party-source-builds.md](third-party-source-builds.md)). Clone with them, or fetch them after cloning:
+PDFsharp/MigraDoc, the WeCantSpell.Hunspell spell checker and the Direct Project's libraries (Direct secure messaging) are built from their upstream source, which this repository references as git submodules instead of copying it (`third-party/PDFsharp`, `third-party/WeCantSpell.Hunspell`, `third-party/nhin-d`; [docs/develop/third-party-source-builds.md](third-party-source-builds.md)). Clone with them, or fetch them after cloning:
 
 ```bash
 git clone --recurse-submodules <repository address>
@@ -58,7 +58,9 @@ softphone ([specs/crm.md](../specs/crm.md), section 4.1).
   x64, toolset v143, Release, static; TLS through Schannel, SRTP without OpenSSL, G.711 and G.722, WMME audio; the options and
   `native\softphone\config_site.h` name the build folder), then builds the program's shim `native\softphone` into
   `native\softphone\bin\x64\Release\opms_sip.dll` and checks that it imports only Windows' own DLLs and the Visual C++ runtime. It
-  needs no administrator rights and runs at below-normal priority; the first run takes a few minutes, later ones seconds.
+  needs no administrator rights and runs at below-normal priority; the first run takes a few minutes, later ones seconds. The shim's
+  version resource names the product and takes the release version from `SharedAssemblyInfo.cs` when CMake configures it (CODESIGN-0),
+  so `opms_sip.dll` carries the same product name and version as the program's other files.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\Build-Softphone.ps1

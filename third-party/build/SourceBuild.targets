@@ -9,7 +9,8 @@
        that marks this build, and where the source came from), the InternalsVisibleTo attributes read from the upstream project file named by
        $(SourceBuildUpstreamProject), so they follow upstream on every upgrade, and, for PDFsharp, the GitVersionInformation class.
        SourceBuildWriteItems writes obj\...\SourceBuildItems.txt, the files the compiler and the resource generator were given, which
-       tests\PdfLibraryTests and tests\LibSpellTests compare with the upstream project files. -->
+       tests\PdfLibraryTests, tests\LibSpellTests and tests\LibraryUpdateTests (DirectSourceBuildTests) compare with the upstream project
+       files. -->
   <PropertyGroup>
     <SourceBuildInfoFile>$(IntermediateOutputPath)SourceBuildInfo.g.cs</SourceBuildInfoFile>
     <SourceBuildItemsFile>$(IntermediateOutputPath)SourceBuildItems.txt</SourceBuildItemsFile>
@@ -35,6 +36,10 @@
       <_SourceBuildLine Include="// &lt;auto-generated&gt;" />
       <_SourceBuildLine Include="// Written by third-party\build\SourceBuild.targets for $(AssemblyName), built from $(SourceBuildRepository) $(SourceBuildTag) ($(SourceBuildCommit))." />
       <_SourceBuildLine Include="// &lt;/auto-generated&gt;" />
+    </ItemGroup>
+    <!-- The attributes upstream's own source sets when it carries them (SourceBuildUpstreamAssemblyInfo, the Direct Project: its
+         GlobalAssemblyInfo.cs and Properties\AssemblyInfo.cs) are not written again. -->
+    <ItemGroup Condition="'$(SourceBuildUpstreamAssemblyInfo)'!='true'">
       <_SourceBuildLine Include="[assembly: global::System.Reflection.AssemblyTitle(&quot;$(AssemblyName)&quot;)]" />
       <_SourceBuildLine Include="[assembly: global::System.Reflection.AssemblyProduct(&quot;$(SourceBuildProduct)&quot;)]" />
       <_SourceBuildLine Include="[assembly: global::System.Reflection.AssemblyDescription(&quot;$(SourceBuildDescription)&quot;)]" Condition="'$(SourceBuildDescription)'!=''" />
@@ -43,6 +48,8 @@
       <_SourceBuildLine Include="[assembly: global::System.Reflection.AssemblyConfiguration(&quot;$(Configuration)&quot;)]" />
       <_SourceBuildLine Include="[assembly: global::System.Reflection.AssemblyVersion(&quot;$(SourceBuildAssemblyVersion)&quot;)]" />
       <_SourceBuildLine Include="[assembly: global::System.Reflection.AssemblyFileVersion(&quot;$(SourceBuildFileVersion)&quot;)]" />
+    </ItemGroup>
+    <ItemGroup>
       <_SourceBuildLine Include="[assembly: global::System.Reflection.AssemblyInformationalVersion(&quot;$(SourceBuildInformationalVersion)&quot;)]" />
       <_SourceBuildLine Include="[assembly: global::System.Reflection.AssemblyMetadata(&quot;SourceRepository&quot;, &quot;$(SourceBuildRepository)&quot;)]" />
       <_SourceBuildLine Include="[assembly: global::System.Reflection.AssemblyMetadata(&quot;SourceTag&quot;, &quot;$(SourceBuildTag)&quot;)]" />

@@ -38,12 +38,11 @@ namespace LibraryBindingTests {
 		};
 
 		///<summary>What "Required dlls" holds after stage 2 of the .NET 10 move: the files that have no NuGet package (docs/specs/net10-plan.md, "Left
-		///in Required dlls after stage 2"). The Direct Project's three files and the interop of Schick (CDR) and QuickBooks Desktop.
-		///Windows.winmd left with S3a-5 (the Credential Manager in place of PasswordVault; BINBTests, RemovedBinariesTests), and SharpDX and Tao
-		///with TC-9b (BINBTests, SharpDXTaoRemovedTests).</summary>
+		///in Required dlls after stage 2"). The interop of Schick (CDR) and QuickBooks Desktop, which no release ships. Windows.winmd left with
+		///S3a-5 (the Credential Manager in place of PasswordVault; BINBTests, RemovedBinariesTests), SharpDX and Tao with TC-9b (BINBTests,
+		///SharpDXTaoRemovedTests), and the Direct Project's three files with CODESIGN-0 (built from its source, third-party\build).</summary>
 		private static readonly string[] _arrayRequiredDllsLeft=new[] {
-			"Health.Direct.Agent.dll","Health.Direct.Common.dll","Health.Direct.ResolverPlugins.dll","Interop.CDRDATALib.dll","Interop.CDRDicom.dll",
-			"Interop.QBFC10.dll",
+			"Interop.CDRDATALib.dll","Interop.CDRDicom.dll","Interop.QBFC10.dll",
 		};
 
 		///<summary>The files S2-4 deleted from "Required dlls" that come from no package: System.Security.Cryptography.Pkcs 8.0.1, which nothing
@@ -284,8 +283,8 @@ namespace LibraryBindingTests {
 		///framework has them, and the files it shares with a package ship as Build-Release's "runtime" files), and Roslyn (the report engine's VB
 		///code), the System.* Windows packages and WinForms.DataVisualization are new. The three WebView2 managed files come from the WebView2
 		///package's own build files (lib_manual), not its restore assets, so PackageOf maps none of them: Build-Release checks them through
-		///$PackageBuildFiles (Test-PackageFiles), not this test. The other third-party files of the allow-list are the ones "Required dlls" keeps
-		///(the Direct Project; SharpDX and Tao left with TC-9b) or are built here.</summary>
+		///$PackageBuildFiles (Test-PackageFiles), not this test. The other third-party files of the allow-list are built here (no file of
+		///"Required dlls" ships since CODESIGN-0, which builds the Direct Project from its source; SharpDX and Tao left with TC-9b).</summary>
 		[TestMethod]
 		public void ShippedPackageFiles_AreTheFilesOfTheLockFilesVersions() {
 			List<string> listThird=BuildRelease.ListFiles().Where(x => x.Key=="third").Select(x => x.Value).ToList();
@@ -302,8 +301,8 @@ namespace LibraryBindingTests {
 				"WinForms.DataVisualization.dll","WinForms.DataVisualization.Utilities.dll",
 				"Whisper.net.dll","Microsoft.Extensions.AI.Abstractions.dll" },
 				listFromPackages.ToArray(),string.Join(", ",listFromPackages));
-			CollectionAssert.AreEquivalent(new[] { "Health.Direct.Agent.dll","Health.Direct.Common.dll","Health.Direct.ResolverPlugins.dll" },
-				listThird.Where(x => RequiredDlls.Files.ContainsKey(x)).ToArray(),"The shipped files of Required dlls.");
+			CollectionAssert.AreEquivalent(new string[0],listThird.Where(x => RequiredDlls.Files.ContainsKey(x)).ToArray(),
+				"No shipped file comes from Required dlls (CODESIGN-0).");
 			string folderProgram=RepoPaths.Combine("OpenPmsDental");
 			List<LockedPackage> listLocked=NuGetFiles.ReadLockFile(Path.Combine(folderProgram,"packages.lock.json"));
 			List<string> listProblems=new List<string>();
@@ -364,8 +363,8 @@ namespace LibraryBindingTests {
 				"ref/net45/Fixture.dll, which is no file of a lib, runtimes/win/lib or runtimes/win-x64/native folder");
 			AssertThrows<InvalidOperationException>(() => PackageFiles.CheckMapping("Fixture.Package",new[] { "runtimes/win-x86/native/Fixture.dll" },"x"),
 				"runtimes/win-x86/native/Fixture.dll, which is no file of");
-			AssertThrows<InvalidOperationException>(() => PackageFiles.CheckMapping("Fixture.Package",new[] { "lib/net45/Health.Direct.Common.dll" },"x"),
-				"Health.Direct.Common.dll, which \"Required dlls\" holds too");
+			AssertThrows<InvalidOperationException>(() => PackageFiles.CheckMapping("Fixture.Package",new[] { "lib/net45/Interop.QBFC10.dll" },"x"),
+				"Interop.QBFC10.dll, which \"Required dlls\" holds too");
 			//A package entry of a lock file without its resolved version is not skipped either.
 			string folder=Path.Combine(Path.GetTempPath(),"LibraryBindingTests_"+Guid.NewGuid().ToString("N"));
 			Directory.CreateDirectory(folder);
