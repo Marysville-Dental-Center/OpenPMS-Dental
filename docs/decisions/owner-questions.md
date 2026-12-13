@@ -2491,3 +2491,9 @@ Seven tracks of one batch each ran the whole test run (`-Mode Full`) behind the 
 owner: "each track runs only its build and related suites, with one full run after they all land. Make this the standing rule". Each
 track's gate is its build and the suites its change affects; the lead runs one full run over `main` after the batch's tracks have
 landed (CLAUDE.md, "Fast iterations").
+
+## Gallery G-OS-ALERTS approved (2026-12-12)
+
+The owner approved G-OS-ALERTS (the alerts the OpenPMS API raises: the Alerts window with a maintenance reminder and a stock alert,
+Time Synch's check box and Chart > General's radiology text; [OS-ALERTS](../port-notes/OS-ALERTS.md)): "Approve". The approved
+pictures are in [approved.tsv](../../tests/WindowChecksTests/UiApproved/approved.tsv).

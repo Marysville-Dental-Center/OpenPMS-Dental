@@ -67,3 +67,6 @@ not raise these alerts itself when the API does not list a check: as the insuran
 ## Gallery
 
 Time Synch and Chart preferences (their texts), and the Alerts window with a maintenance reminder for a group, at 100% and 150%.
+
+G-OS-ALERTS, approved by the owner (2026-12-12, "Approve"; the after pictures are rows of
+[approved.tsv](../../tests/WindowChecksTests/UiApproved/approved.tsv)).
