@@ -37,10 +37,11 @@
 # PAYPLAN-PROJ to 355f7d0 with a dynamic plan's projected charges (listProjectedPayPlanCharges; the payment plan window's future rows,
 # docs/specs/payplan-projection.md), issueDynamicPayPlanCharges' 409 plan_busy, resolveRecurringChargeInDoubt's 409 no_payment_type and
 # card_busy, and the catch-up section of listWorkflowJobTypes (c3aa5b7); d6458a5 and 355f7d0 add only the clearinghouse delivery retry's descriptions.
-# PREDET-CATCHUP to 44db44e with the deferred predeterminations due across patients (listDueWorkflowPredeterminations; the program's
+# PREDET-CATCHUP to f29ce4c with the deferred predeterminations due across patients (listDueWorkflowPredeterminations, added by 44db44e;
+# f29ce4c changes only its descriptions: planned procedures only, recorded decisions only, DecidedBefore with an offset; the program's
 # catch-up at sign-in, docs/specs/catch-up-program.md, section 4).
 # Move the pin to the first tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
-commit=44db44e463b19e7b2dc34da80a91778c39427d0f
+commit=f29ce4c1ea1f830d0091ba75ebf3a685e907fa24
 version=1.0.0-draft
-bundle-sha256=4a65c2a94dcdb1d5d1268bd9e250ffe7def2724097c0ab5b5898932b74d86e3a
+bundle-sha256=3861e217f32d1810d61ea22368e1285b7ab1b958d28dc6377bc54cbca7106037

@@ -36,11 +36,12 @@ next sign-in, waited for its API part and was built after by package PREDET-CATC
 - **The weekly signal purge**: a roadmap item (design section 6); no code change.
 - **Deferred predeterminations at the next sign-in** (section 4; owner: "At next sign-in (Recommended)" and, for its API part, "This
   release"; package PREDET-CATCHUP).
-  - The specification pin moved to OpenPMS-Dental-API `44db44e` (one commit after `355f7d0`), which adds
+  - The specification pin moved to OpenPMS-Dental-API `f29ce4c` (two commits after `355f7d0`): `44db44e` adds
     `listDueWorkflowPredeterminations` (`GET /workflow/predeterminations/Due`); `tools/api-client/operations.txt` lists it and
     `ApiModels.g.cs` is regenerated (`WorkflowPredeterminationDue`, `WorkflowPredeterminationDueList`).
   - `PredetClient.IsDueServed` (the capabilities must list it; unknown capabilities ask nothing) and `PredetClient.ReadDue(quietMinutes)`:
-    the API's time from a first answer that lists nothing, `DecidedBefore` its `ServerDateTime` less the quiet time, then every page by
+    the API's time from a first answer that lists nothing, `DecidedBefore` its `ServerDateTime` less the quiet time (sent in UTC with its
+    `Z`, whole seconds: the API answers 400 to a time without an offset), then every page by
     `Offset`; 403, the API not answering and other failures give an outcome and a log line with the status and code, never a throw.
   - `PredetCatchUp.Run` (business layer, `Api/Workflow/PredetCatchUp.cs`): the lease, the read, the items grouped by patient
     (`GroupByPatient`), one `RunAndReport` per patient with the lease renewed before each, the lease released at the end; a patient's
@@ -66,7 +67,7 @@ next sign-in, waited for its API part and was built after by package PREDET-CATC
 - ForkMigrationTests `VendorJobLeasesRemovedStepTests`: the step's file, name and one statement; on a scratch database the four lease rows
   are deleted, the program link's own rows kept, a second run changes nothing.
 - OpenPmsApiTests `PredetCatchUpTests` (the fake API serves `listDueWorkflowPredeterminations`): `DecidedBefore` from the API's time less the
-  quiet time, and who is due; two pages read before any patient runs, each patient once in the API's order; grouping; the lease (another
+  quiet time, sent as UTC with its `Z` (the query and `FormatDecidedBefore`), and who is due; two pages read before any patient runs, each patient once in the API's order; grouping; the lease (another
   computer does nothing, expiry, release, a lease taken over stops the run, its value's format); 403 and the API not answering skipped with
   the lease released; no capability or unknown capabilities, no call; a patient's failure does not stop the others, a sign-out does.
 - OpenPmsApiTests `WorkflowApiTests.Generated_WorkflowOperations_HaveTheSpecificationsFlags`: 31 workflow operations, the new one's method, path and

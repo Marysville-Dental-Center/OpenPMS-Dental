@@ -92,12 +92,13 @@ older than the quiet time is run once, on one computer at a time, never twice.
 **Its API part.** The decisions are the OpenPMS API's own data, kept in its own store, and `listWorkflowPredeterminations` reads one patient
 only (`PatNum` is required); nothing in the practice database tells the program which patients have a decision waiting. The owner chose
 to add the API part in this release (2026-12-13: "This release"), so the specification has a separate operation (OpenPMS-Dental-API
-`44db44e`): **`listDueWorkflowPredeterminations`**, `GET /workflow/predeterminations/Due`, permission `TPModule` or `AppointmentsModule`.
-Its query is `DecidedBefore` (UTC, required), `Offset` and `Limit` (at most 1000); its answer `WorkflowPredeterminationDueList` lists
-`PatNum`, `ProcNum` and `DateTDecided` per procedure, ordered by `PatNum`, then `ProcNum`, with `Next` and `ServerDateTime`. **Due** is a
-procedure in the state `Waiting` (decided Yes, in no sent preauthorization, not `DeclinedOption`) of a patient whose every decision (Yes or
-No, on any procedure) is earlier than `DecidedBefore`, so a patient whose decisions are still being changed waits, as the quiet time does
-in the module. Nothing is written.
+`44db44e`, its descriptions final in `f29ce4c`): **`listDueWorkflowPredeterminations`**, `GET /workflow/predeterminations/Due`, permission `TPModule` or `AppointmentsModule`.
+Its query is `DecidedBefore` (required, with an offset, else `400`), `Offset` and `Limit` (at most 1000); its answer
+`WorkflowPredeterminationDueList` lists `PatNum`, `ProcNum` and `DateTDecided` per procedure, ordered by `PatNum`, then `ProcNum`, with
+`Next` and `ServerDateTime`. **Due** is a procedure in the state `Waiting` (decided Yes, in no sent preauthorization, not
+`DeclinedOption`), still planned (`TP` or `TPi`, no lab procedure), of a patient whose every recorded decision (Yes or No, on any
+procedure) is earlier than `DecidedBefore`, so a patient whose decisions are still being changed waits, as the quiet time does in the
+module. Nothing is written.
 
 **Built (PREDET-CATCHUP).** At each sign-in the main window starts one run on a thread of its own (`FormOpenDental.BeginPredetCatchUpThread`,
 with the other sign-in threads in `FormOpenDentalThreads.SetThreads`; `PredetL.RunCatchUp`, never the UI thread):
@@ -114,6 +115,7 @@ with the other sign-in threads in `FormOpenDentalThreads.SetThreads`; `PredetL.R
    over (it expired during one patient) stops before the next patient.
 3. **The read:** `DecidedBefore` is the API's time less the quiet time (`PredetSettings.GetQuietMinutes`). The API's time is the
    `ServerDateTime` of a first answer (a request with a `DecidedBefore` of 2000-01-01, which lists nothing), never this computer's clock.
+   It is sent in UTC with its `Z`, in whole seconds (`2026-12-13T09:00:00Z`); the API answers `400` to a time without an offset.
    Then every page is read, by `Offset` (500 a page), before any patient runs, since running a patient changes what is due
    (`PredetClient.ReadDue`).
 4. **The run:** the items grouped by patient (`PredetCatchUp.GroupByPatient`, in the API's order), and each patient run once with
@@ -188,4 +190,4 @@ README's step row, the vendor-direct and OS-VENDOR notes that named the job host
 ## 9. Questions
 
 1. **Item 3's API part**: the catch-up needs a list of waiting decisions across patients (section 4). Asked of the owner on 2026-12-13,
-   answered **"This release"**: `listDueWorkflowPredeterminations` (specification `44db44e`), built (PREDET-CATCHUP).
+   answered **"This release"**: `listDueWorkflowPredeterminations` (specification `44db44e`, `f29ce4c`), built (PREDET-CATCHUP).

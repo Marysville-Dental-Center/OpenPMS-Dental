@@ -1,6 +1,6 @@
 // PREDET-CATCHUP (docs/specs/catch-up-program.md, section 4; owner, 2026-12-13: "At next sign-in (Recommended)", and "This release" for its API
 // part): the deferred predeterminations a closed program left waiting, made and sent at the next sign-in on one computer at a time. The program
-// reads every procedure due across patients from the OpenPMS API (listDueWorkflowPredeterminations, specification 44db44e), groups them by patient
+// reads every procedure due across patients from the OpenPMS API (listDueWorkflowPredeterminations, specification f29ce4c), groups them by patient
 // and runs each patient once as the Treatment Plan module's per-patient catch-up does (PredetPreAuths.RunAndReport), under a lease in the program's
 // settings table (forksetting, PredetCatchUpLease) taken with a compare-and-set on the database server's clock. Never twice: the lease, and the
 // run's own guard (a preauthorization only for procedures not already in one). The log gets numbers and status codes, never patient data.

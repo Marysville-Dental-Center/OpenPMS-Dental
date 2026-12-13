@@ -1,5 +1,5 @@
 ﻿// PREDET-CATCHUP (docs/specs/catch-up-program.md, section 4): the deferred predeterminations caught up at sign-in, against the fake API
-// (FakePredeterminationsApi's listDueWorkflowPredeterminations, specification 44db44e): every page read before any patient runs, the due procedures
+// (FakePredeterminationsApi's listDueWorkflowPredeterminations, specification f29ce4c): every page read before any patient runs, the due procedures
 // grouped by patient and each patient run once, DecidedBefore the API's time less the quiet time, the lease of one computer at a time (another
 // computer holding it does nothing; it expires; it is released), 403 and the API not answering skipped, nothing asked without the capability, a
 // patient's failure not stopping the others, a sign-out stopping the run. Times come from the fake's clock and a ManualTimeProvider. Synthetic data.
@@ -102,6 +102,8 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(2,rig.Fake.ListDecidedBefore.Count,"A probe for the API's time, then the page.");
 			Assert.IsTrue(rig.Fake.ListDecidedBefore[0].Year<2001,"The probe asks for nothing.");
 			Assert.AreEqual(_dateTimeServer.AddMinutes(-QuietMinutes),rig.Fake.ListDecidedBefore[1],"The API's ServerDateTime less the quiet time, not this computer's clock.");
+			Assert.IsTrue(rig.Fake.ListCalls.Any(x => x.Contains("DecidedBefore=2026-12-13T17%3A45%3A00Z",StringComparison.Ordinal)
+				|| x.Contains("DecidedBefore=2026-12-13T17:45:00Z",StringComparison.Ordinal)),"UTC with its Z in the query: "+string.Join(" | ",rig.Fake.ListCalls));
 			Assert.AreEqual(11,predetDueRead.Items.Single().ProcNum);
 			Assert.AreEqual(5001,predetDueRead.Items.Single().PatNum);
 		}
@@ -136,6 +138,22 @@ namespace OpenPmsApi.Tests {
 			CollectionAssert.AreEqual(listPatNumsRun,predetCatchUpResult.ListPatNumsRun);
 			Assert.AreEqual("",leaseRow.Value,"The lease is released.");
 			Assert.IsTrue(listLog.All(x => !x.Contains("Synthetic",StringComparison.OrdinalIgnoreCase)));
+		}
+
+		///<summary>The API answers 400 to a DecidedBefore without an offset: it is always UTC with its Z, whole seconds, whatever the offset of the time
+		///given and the computer's culture.</summary>
+		[TestMethod]
+		public void FormatDecidedBefore_IsUtcWithZ() {
+			Assert.AreEqual("2026-12-13T09:00:00Z",PredetClient.FormatDecidedBefore(new DateTimeOffset(2026,12,13,1,0,0,TimeSpan.FromHours(-8))));
+			Assert.AreEqual("2026-12-13T09:00:00Z",PredetClient.FormatDecidedBefore(new DateTimeOffset(2026,12,13,9,0,0,789,TimeSpan.Zero)));
+			System.Globalization.CultureInfo cultureInfoBefore=System.Globalization.CultureInfo.CurrentCulture;
+			try {
+				System.Globalization.CultureInfo.CurrentCulture=new System.Globalization.CultureInfo("ar-SA");
+				Assert.AreEqual("2026-12-13T09:00:00Z",PredetClient.FormatDecidedBefore(new DateTimeOffset(2026,12,13,9,0,0,TimeSpan.Zero)));
+			}
+			finally {
+				System.Globalization.CultureInfo.CurrentCulture=cultureInfoBefore;
+			}
 		}
 
 		[TestMethod]

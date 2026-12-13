@@ -3,8 +3,8 @@
 // one a test marks as not treatment planned, 403 for users without PredeterminationDecide, and a replayed answer for a repeated idempotency key;
 // PREDET-4: reportWorkflowPredeterminationNotSent (one alert per patient and plan, 404, 409, 422) while IsReportServed. F7 (specification 0c97d67):
 // a procedure a test marks as held only by declined treatment options is decided as DeclinedOption, and its report is 409 declined_option.
-// PREDET-CATCHUP (specification 44db44e): listDueWorkflowPredeterminations while IsDueServed: the Waiting procedures of patients whose every decision
-// is earlier than DecidedBefore, by PatNum then ProcNum, paged by Offset and Limit, 403 for users in UsersWithoutListPermission. Listed in the capabilities while IsServed. In memory, synthetic data only. Served by FakeApiServer for /workflow/predeterminations when a test
+// PREDET-CATCHUP (specification f29ce4c): listDueWorkflowPredeterminations while IsDueServed: the Waiting procedures still planned (not in
+// ProcNumsNotPlanned) of patients whose every recorded decision is earlier than DecidedBefore (with an offset, else 400), by PatNum then ProcNum, paged by Offset and Limit, 403 for users in UsersWithoutListPermission. Listed in the capabilities while IsServed. In memory, synthetic data only. Served by FakeApiServer for /workflow/predeterminations when a test
 // gives the server one (FakeApiServer.Predeterminations).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
@@ -148,7 +148,7 @@ namespace OpenPmsApi.Tests {
 				.Select(x => x.PatNum).ToHashSet();
 			List<WorkflowPredeterminationDue> listDue=ListStates
 				.Where(x => x.State==PredetLogic.STATE_WAITING && x.Decision==PredetLogic.DECISION_YES && x.DateTDecided!=null
-					&& !hashSetPatNumsChanged.Contains(x.PatNum))
+					&& !hashSetPatNumsChanged.Contains(x.PatNum) && !ProcNumsNotPlanned.Contains(x.ProcNum))
 				.OrderBy(x => x.PatNum).ThenBy(x => x.ProcNum)
 				.Select(x => new WorkflowPredeterminationDue { PatNum=x.PatNum,ProcNum=x.ProcNum,DateTDecided=x.DateTDecided!.Value }).ToList();
 			WorkflowPredeterminationDueList workflowPredeterminationDueList=new WorkflowPredeterminationDueList { ServerDateTime=DateTimeNow };

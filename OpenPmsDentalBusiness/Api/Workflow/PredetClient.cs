@@ -348,9 +348,10 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 				&& ApiRouting.IsServed(systemCapabilities,new[] { ApiOperations.ListDueWorkflowPredeterminations.OperationId });
 		}
 
-		///<summary>DecidedBefore as the query sends it: UTC, ISO 8601, invariant digits.</summary>
+		///<summary>DecidedBefore as the query sends it: UTC with its Z ("2026-12-13T09:00:00Z"), whole seconds, invariant digits; the API answers 400
+		///to a time without an offset. Cut to the second, so the moment sent is never later than the API's time less the quiet time.</summary>
 		public static string FormatDecidedBefore(DateTimeOffset dateTimeOffset) {
-			return dateTimeOffset.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'",CultureInfo.InvariantCulture);
+			return dateTimeOffset.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'",CultureInfo.InvariantCulture);
 		}
 
 		///<summary>PREDET-CATCHUP (docs/specs/catch-up-program.md, section 4): every procedure whose deferred predetermination is due, across patients
