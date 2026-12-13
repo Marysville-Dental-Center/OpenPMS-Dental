@@ -36,6 +36,13 @@ namespace OpenPmsDental {
 		private int _pagesPrinted;
 		/// <summary>Set to true when CreateSchedule() is called. Will be false if the payment plan terms have changed and the user has not clicked Create Schedule to generate an up-to-date schedule and note. If false, the user will be displayed a warning when saving the payment plan to encourage creating an updated schedule.</summary>
 		private bool _createdSchedule;
+		///<summary>PAYPLAN-PROJ (docs/specs/payplan-projection.md): the saved plan's charges to come from the OpenPMS API, read once after each read of
+		///the plan from the database; null until read.</summary>
+		private OpenPmsDentalBusiness.Api.Workflow.PayPlanProjection _payPlanProjection;
+		///<summary>PAYPLAN-PROJ: the plan's terms as last read from the database; null for a plan not saved yet.</summary>
+		private PayPlanTerms _payPlanTermsSaved;
+		///<summary>PAYPLAN-PROJ: true while the grid shows the saved plan without its charges to come (they could not be read).</summary>
+		private bool _isScheduleMissing;
 		#endregion
 		#region Properties
 		private decimal _sumAttachedProduction {
@@ -164,6 +171,47 @@ namespace OpenPmsDental {
 		/// <summary>Used to load the local payment plan data. Passing in an optional payPlan will override the use of the class wide pay plan module data. Using the optional for the initial load.</summary>
 		private void LoadPayDataFromDB() {
 			_dynamicPaymentPlanData=PayPlanEdit.GetDynamicPaymentPlanModuleData(_dynamicPaymentPlanData.PayPlan);
+			//PAYPLAN-PROJ: the charges to come are read again from the OpenPMS API the next time the grid is filled.
+			_payPlanProjection=null;
+			_payPlanTermsSaved=null;
+			if(!_dynamicPaymentPlanData.PayPlan.IsNew && _dynamicPaymentPlanData.PayPlan.PayPlanNum>0) {
+				_payPlanTermsSaved=PayPlanEdit.GetPayPlanTerms(_dynamicPaymentPlanData.PayPlan,_dynamicPaymentPlanData.ListPayPlanLinks);
+			}
+		}
+
+		///<summary>PAYPLAN-PROJ (docs/specs/payplan-projection.md): the charges the grid shows. For the saved plan: those in the database and the charges
+		///to come as the OpenPMS API projects them (one rule, the API's), or those in the database and a note when the charges to come cannot be read.
+		///For terms not saved yet (a new plan, or terms or production changed): the program's preview of those terms, as before.</summary>
+		private List<PayPlanCharge> GetScheduleCharges(PayPlanTerms terms) {
+			_isScheduleMissing=false;
+			if(!IsShowingSavedPlan(terms)) {
+				ShowScheduleNote("");
+				return PayPlanEdit.GetPayPlanChargesForDynamicPaymentPlanSchedule(_dynamicPaymentPlanData.PayPlan,terms,_dynamicPaymentPlanData.ListPayPlanChargesDb,_dynamicPaymentPlanData.ListPayPlanLinks,_dynamicPaymentPlanData.ListPaySplits);
+			}
+			if(_payPlanProjection==null) {
+				_payPlanProjection=BillingChargesL.ReadPayPlanProjection(_dynamicPaymentPlanData.PayPlan);
+			}
+			_isScheduleMissing=!_payPlanProjection.IsRead;
+			ShowScheduleNote(_payPlanProjection.Note);
+			return OpenPmsDentalBusiness.Api.Workflow.PayPlanProjections.Combine(_dynamicPaymentPlanData.ListPayPlanChargesDb,_payPlanProjection.ListCharges);
+		}
+
+		///<summary>PAYPLAN-PROJ: whether the window shows the plan as the database holds it (the API projects only that): saved, no production added
+		///and not saved, and the terms shown are the saved terms.</summary>
+		private bool IsShowingSavedPlan(PayPlanTerms terms) {
+			if(_payPlanTermsSaved==null || _dynamicPaymentPlanData.PayPlan.IsNew || _dynamicPaymentPlanData.PayPlan.PayPlanNum<=0) {
+				return false;
+			}
+			if(_dynamicPaymentPlanData.ListPayPlanLinks.Any(x => x.PayPlanLinkNum==0)) {
+				return false;
+			}
+			return OpenPmsDentalBusiness.Api.Workflow.PayPlanProjections.AreTermsSaved(terms,_payPlanTermsSaved);
+		}
+
+		///<summary>PAYPLAN-PROJ: the note shown in place of the charges to come ("" hides it).</summary>
+		private void ShowScheduleNote(string note) {
+			labelScheduleNote.Text=note;
+			labelScheduleNote.Visible=note!="";
 		}
 
 		private void gridCharges_RightClickDelete(object sender,EventArgs e) {
@@ -342,7 +390,7 @@ namespace OpenPmsDental {
 			col=new GridColumn(Lan.g("PayPlanAmortization","Balance"),70,HorizontalAlignment.Right);//6
 			gridCharges.Columns.Add(col);
 			gridCharges.ListGridRows.Clear();
-			List<PayPlanCharge> listPayPlanChargesExpected=PayPlanEdit.GetPayPlanChargesForDynamicPaymentPlanSchedule(_dynamicPaymentPlanData.PayPlan,terms,_dynamicPaymentPlanData.ListPayPlanChargesDb,_dynamicPaymentPlanData.ListPayPlanLinks,_dynamicPaymentPlanData.ListPaySplits);
+			List<PayPlanCharge> listPayPlanChargesExpected=GetScheduleCharges(terms);//PAYPLAN-PROJ: the charges to come from the OpenPMS API
 			_dynamicPaymentPlanData.ListPayPlanChargesExpected=listPayPlanChargesExpected;
 			//The above method call will set the terms.AreTermsValid field.
 			//CreateRowsForDynamicPayPlanCharges expects the charges to be sorted in ascending ChargeDue order. Not ordering can lead to wrong charge number in the desciption of the rows
@@ -404,6 +452,9 @@ namespace OpenPmsDental {
 				_dynamicPaymentPlanData.TotalInterest+=listPayPlanChargesExpected[i].Interest;
 			}
 			textTotalCost.Text=(_sumAttachedProduction+(decimal)_dynamicPaymentPlanData.TotalInterest).ToString("f");
+			if(_isScheduleMissing) {
+				textTotalCost.Text="";//PAYPLAN-PROJ: the interest to come is not known.
+			}
 			gridCharges.EndUpdate();
 			if(gridCharges.ListGridRows.Count>0 && totalsRowIndex != -1) {
 				gridCharges.ListGridRows[totalsRowIndex].ColorLborder=Color.Black;
@@ -596,6 +647,7 @@ namespace OpenPmsDental {
 				if(SaveData(isUiValid:isUiValid)) {
 					groupTerms.Enabled=false;
 					groupBoxFrequency.Enabled=false;
+					FillCharges(isSilent:true);//PAYPLAN-PROJ: the saved terms' schedule, from the OpenPMS API.
 				}
 				else {
 					//failed saving. Return user to form.
@@ -1016,6 +1068,10 @@ namespace OpenPmsDental {
 
 		///<summary>When the button to issue new charges is pressed.</summary>
 		private void butAddCharge_Click(object sender,EventArgs e) {
+			if(_isScheduleMissing) {//PAYPLAN-PROJ
+				MsgBox.Show(Lan.g(this,"The next charge cannot be read from the OpenPMS API right now. Reopen the plan when it is back."));
+				return;
+			}
 			//Get the next pay plan charge to be due.
 			PayPlanCharge payPlanChargeNext=_dynamicPaymentPlanData.ListPayPlanChargesExpected
 				.OrderBy(x=>x.ChargeDate)
@@ -1050,6 +1106,11 @@ namespace OpenPmsDental {
 			}
 			if(!_dynamicPaymentPlanData.PayPlan.IsLocked) {//if not permanently locked
 				butUnlock.Visible=true;
+			}
+			FillCharges(isSilent:true);//PAYPLAN-PROJ: the saved plan's schedule, from the OpenPMS API.
+			if(_isScheduleMissing) {
+				MsgBox.Show(Lan.g(this,"The plan cannot be printed until its charges to come can be read from the OpenPMS API."));
+				return;
 			}
 			Sheet sheet=null;
 			sheet=PayPlanToSheet(_dynamicPaymentPlanData.PayPlan);
@@ -1123,6 +1184,10 @@ namespace OpenPmsDental {
 			if(!ValidateTerms() || !TryGetTermsFromUI(out PayPlanTerms terms)) {
 				return;
 			} 
+			if(_isScheduleMissing) {//PAYPLAN-PROJ: a printed plan without its charges to come would understate the loan's cost.
+				MsgBox.Show(Lan.g(this,"The plan cannot be printed until its charges to come can be read from the OpenPMS API."));
+				return;
+			}
 			if(PrefC.GetBool(PrefName.PayPlansUseSheets)) {
 				Sheet sheet=null;
 				sheet=PayPlanToSheet(_dynamicPaymentPlanData.PayPlan);
@@ -1343,6 +1408,9 @@ namespace OpenPmsDental {
 			sheet.Parameters.Add(new SheetParameter(true,"Principal") { ParamValue=_sumAttachedProduction.ToString("n") });
 			sheet.Parameters.Add(new SheetParameter(true,"totalFinanceCharge") { ParamValue=_dynamicPaymentPlanData.TotalInterest });
 			sheet.Parameters.Add(new SheetParameter(true,"totalCostOfLoan") {ParamValue=(_sumAttachedProduction+(decimal)_dynamicPaymentPlanData.TotalInterest).ToString("n")});
+			//PAYPLAN-PROJ: the charges to come the window shows (the OpenPMS API's schedule), for the sheet's schedule.
+			sheet.Parameters.Add(new SheetParameter(false,OpenPmsDentalBusiness.SheetFramework.SheetDataTableUtil.ParamPayPlanChargesToCome) {
+				ParamValue=_dynamicPaymentPlanData.ListPayPlanChargesExpected.FindAll(x => x.PayPlanChargeNum==0 && !x.IsDownPayment) });
 			SheetFiller.FillFields(sheet);
 			return sheet;
 		}

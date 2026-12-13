@@ -34,8 +34,11 @@
 # CH-RETRY to 36a5866 with MayBeWithPayer on a failed delivery part and on the delivery (docs/specs/clearinghouse-followups.md, section 10).
 # FORK-ROWS to f8ba922 with one /grouppermissions over grouppermission and forkgrouppermission, keyed by GroupPermKey (docs/specs/fork-rows.md,
 # section 3); the program does not call it.
+# PAYPLAN-PROJ to 355f7d0 with a dynamic plan's projected charges (listProjectedPayPlanCharges; the payment plan window's future rows,
+# docs/specs/payplan-projection.md), issueDynamicPayPlanCharges' 409 plan_busy, resolveRecurringChargeInDoubt's 409 no_payment_type and
+# card_busy, and the catch-up section of listWorkflowJobTypes (c3aa5b7); d6458a5 and 355f7d0 add only the clearinghouse delivery retry's descriptions.
 # Move the pin to the first tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
-commit=f8ba9224cdc029d678d29a99916eed533fdc3394
+commit=355f7d0f6d09722a67f6b068706d22938f3e25a5
 version=1.0.0-draft
-bundle-sha256=d75edecc3f846b3395cacffe28b7395e9f76bcfc5422eedcf72dd0c920a7dda7
+bundle-sha256=ab5747dbbe44bc83d9b5e7fa9b47942329324cb345935832820725908de33385

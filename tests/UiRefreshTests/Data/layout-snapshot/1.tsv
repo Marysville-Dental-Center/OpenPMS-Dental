@@ -1930,6 +1930,7 @@ OpenPmsDental/Forms/FormPayPlanDynamic.Designer.cs	contextMenuLinkedProduction		
 OpenPmsDental/Forms/FormPayPlanDynamic.Designer.cs	toolStripMenuItem1		117,22	
 OpenPmsDental/Forms/FormPayPlanDynamic.Designer.cs	checkProductionLock	158,90	61,20	
 OpenPmsDental/Forms/FormPayPlanDynamic.Designer.cs	labelOverchargedWarning	396,654	662,14	
+OpenPmsDental/Forms/FormPayPlanDynamic.Designer.cs	labelScheduleNote	396,690	683,36	
 OpenPmsDental/Forms/FormPayPlanDynamic.Designer.cs	textNote	396,556	683,94	
 OpenPmsDental/Forms/FormPayPlanDynamic.Designer.cs	.			1087,901
 OpenPmsDental/Forms/FormPayPlanTemplateEdit.Designer.cs	butSave	420,411	75,24	

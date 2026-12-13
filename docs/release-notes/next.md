@@ -15,6 +15,12 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   missed. A task reminder that came due while the computer was idle now pops up once when it is used again. The program's empty
   per-minute job scheduler is removed, with the lease rows its jobs left in the program links' properties (fork migration step
   2026121351). ([Port note](../port-notes/CATCHUP-PROG.md).)
+- **A dynamic payment plan shows the charges the OpenPMS API will make.** The charges to come of a saved dynamic payment plan are now the
+  API's schedule, so the window, its totals and its printout match what is charged, including plans on the nth weekday of the month
+  (the 2nd Tuesday, for example), which the program's own calculation put on the wrong dates. When the API cannot give the schedule, the
+  plan lists the charges already made with a note, and Add Charge and printing wait until it is back. A plan being charged at the moment
+  it opens, and a charge in doubt that cannot be settled yet in Recurring Charges, are told to staff in plain words.
+  ([How-to](../how-to/run-billing-charges-through-the-openpms-api.md#dynamic-payment-plans), [port note](../port-notes/PAYPLAN-PROJ.md).)
 - **Card answers that say nothing are not approvals.** When the card processor's answer has no response code, an X-Web void, return or
   card deletion, and an EdgeExpress void, return or capture, now stop with "The card processor gave no clear answer ... Check the
   transaction in the card processor's portal before trying again." instead of being recorded as done. An EdgeExpress decline is saved as

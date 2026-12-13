@@ -4,6 +4,8 @@
 // /workflow/jobs are the test's; a run starts Queued and the test moves it (Advance, Finish); 409 run_in_progress for a second run of the same job,
 // 409 not_in_doubt, 409 not_open_dynamic, 403 for users the test names, a replayed answer for a repeated idempotency key. In memory, synthetic data
 // only. Served by FakeApiServer when a test gives the server one (FakeApiServer.Billing).
+// PAYPLAN-PROJ: a plan's charges to come (listProjectedPayPlanCharges, 404 for a plan the test gave none), issueDynamicPayPlanCharges' 409 plan_busy,
+// and resolveRecurringChargeInDoubt's 409 no_payment_type and card_busy.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -46,6 +48,17 @@ namespace OpenPmsApi.Tests {
 		public List<string> ListCalls { get; }=new List<string>();
 		public List<string> ListBodies { get; }=new List<string>();
 		public int Total { get; set; }=3;
+		///<summary>PAYPLAN-PROJ: the charges to come of each plan listProjectedPayPlanCharges answers for (404 for any other).</summary>
+		public Dictionary<long,List<ApiPayPlanCharge>> ProjectedCharges { get; }=new Dictionary<long,List<ApiPayPlanCharge>>();
+		///<summary>PAYPLAN-PROJ: whether /payplancharges lists listProjectedPayPlanCharges.</summary>
+		public bool IsProjectionListed { get; set; }=true;
+		///<summary>PAYPLAN-PROJ: a Next link the projection answers with (the operation is not paged: the client refuses it).</summary>
+		public string? ProjectedNext { get; set; }
+		///<summary>PAYPLAN-PROJ: plans another writer holds (issueDynamicPayPlanCharges answers 409 plan_busy).</summary>
+		public HashSet<long> PayPlanNumsBusy { get; }=new HashSet<long>();
+		///<summary>PAYPLAN-PROJ: when set, resolveRecurringChargeInDoubt answers 409 with this code and ResolveConflictTitle.</summary>
+		public string? ResolveConflictCode { get; set; }
+		public string ResolveConflictTitle { get; set; }="";
 
 		public void AddToCapabilities(SystemCapabilities systemCapabilities) {
 			SystemPart systemPart=new SystemPart { Name="billing",Enabled=true };
@@ -55,6 +68,10 @@ namespace OpenPmsApi.Tests {
 					ApiOperations.RunFamilyBalancer.OperationId,ApiOperations.GetBillingChargeRun.OperationId,ApiOperations.CancelWorkflowRun.OperationId } });
 			systemPart.Resources.Add(new SystemPartResourcesItem { Path="/payplans",Since="1.0",
 				Operations=new List<string> { ApiOperations.IssueDynamicPayPlanCharges.OperationId } });
+			if(IsProjectionListed) {
+				systemPart.Resources.Add(new SystemPartResourcesItem { Path="/payplancharges",Since="1.0",
+					Operations=new List<string> { ApiOperations.ListProjectedPayPlanCharges.OperationId } });
+			}
 			if(IsProgramLinksServed) {
 				systemPart.Resources.Add(new SystemPartResourcesItem { Path="/programlinks",Since="1.0",
 					Operations=new List<string> { ApiOperations.SetSystemProgramLinkCredentials.OperationId,ApiOperations.TestSystemProgramLink.OperationId } });
@@ -65,7 +82,7 @@ namespace OpenPmsApi.Tests {
 		///<summary>Whether FakeApiServer should send the request here.</summary>
 		public bool IsMine(string path) {
 			if(path.StartsWith("/workflow/billingcharges",StringComparison.Ordinal) || path.StartsWith("/workflow/billingchargeruns/",StringComparison.Ordinal)
-				|| path.StartsWith("/payplans/",StringComparison.Ordinal)
+				|| path.StartsWith("/payplans/",StringComparison.Ordinal) || path.StartsWith("/payplancharges/",StringComparison.Ordinal)
 				|| path.StartsWith("/programlinks/",StringComparison.Ordinal))
 			{
 				return true;
@@ -144,6 +161,9 @@ namespace OpenPmsApi.Tests {
 			}
 			if(method=="POST" && path.StartsWith("/workflow/billingcharges/recurringcharges/",StringComparison.Ordinal) && path.EndsWith("/Resolve",StringComparison.Ordinal)) {
 				long recurringChargeNum=long.Parse(path.Split('/')[4],CultureInfo.InvariantCulture);
+				if(ResolveConflictCode!=null) {
+					return FakeApiServer.Problem(409,ResolveConflictCode,ResolveConflictTitle);
+				}
 				WorkflowRecurringChargeDue? workflowRecurringChargeDue=ListDue.FirstOrDefault(x => x.InDoubtRecurringChargeNum==recurringChargeNum);
 				if(workflowRecurringChargeDue==null) {
 					return FakeApiServer.Problem(409,BillingChargesClient.CodeNotInDoubt,"This recurring charge is not in doubt.");
@@ -180,10 +200,27 @@ namespace OpenPmsApi.Tests {
 			}
 			if(method=="POST" && path.StartsWith("/payplans/",StringComparison.Ordinal) && path.EndsWith("/IssueCharges",StringComparison.Ordinal)) {
 				long payPlanNum=long.Parse(path.Split('/')[2],CultureInfo.InvariantCulture);
+				if(PayPlanNumsBusy.Contains(payPlanNum)) {
+					return FakeApiServer.Problem(409,BillingChargesClient.CodePlanBusy,"The payment plan is being charged; try again later.");
+				}
 				if(!PayPlanNumsOpenDynamic.Contains(payPlanNum)) {
 					return FakeApiServer.Problem(409,BillingChargesClient.CodeNotOpenDynamic,"Not an open dynamic payment plan.");
 				}
 				return Json(200,new PayPlan { PayPlanNum=payPlanNum,IsDynamic=true,IsClosed=false });
+			}
+			if(method=="GET" && path=="/payplancharges/Projected") {
+				Dictionary<string,string> dictQuery=ParseQuery(query);
+				if(!dictQuery.TryGetValue("PayPlanNum",out string? payPlanNumText)
+					|| !long.TryParse(payPlanNumText,NumberStyles.None,CultureInfo.InvariantCulture,out long payPlanNumProjected) || payPlanNumProjected<1)
+				{
+					return FakeApiServer.Problem(400,"validation_failed","PayPlanNum is missing or invalid.");
+				}
+				if(!ProjectedCharges.TryGetValue(payPlanNumProjected,out List<ApiPayPlanCharge>? listProjected)) {
+					return FakeApiServer.Problem(404,"not_found","No such dynamic payment plan.");
+				}
+				PayPlanChargeList payPlanChargeList=new PayPlanChargeList { Next=ProjectedNext,ServerDateTime=DateTimeOffset.UtcNow };
+				payPlanChargeList.Items.AddRange(listProjected);
+				return Json(200,payPlanChargeList);
 			}
 			if(method=="POST" && path.StartsWith("/programlinks/",StringComparison.Ordinal) && path.EndsWith("/SetCredentials",StringComparison.Ordinal)) {
 				long programNum=long.Parse(path.Split('/')[2],CultureInfo.InvariantCulture);

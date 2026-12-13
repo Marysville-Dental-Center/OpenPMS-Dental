@@ -2,7 +2,7 @@
 // design OpenPMS-Dental-API-Service 9b44673 docs/billing-charges.md, section 11): the billing runs the program's windows ask the OpenPMS API for.
 // Repeating Charges (runRepeatingCharges), the Recurring Charges list (listDueRecurringCharges, runRecurringCharges, resolveRecurringChargeInDoubt),
 // the Family Balancer (runFamilyBalancer), a run's progress (getBillingChargeRun) and its Stop (cancelWorkflowRun), and a dynamic payment plan's
-// charges when its window opens (issueDynamicPayPlanCharges). Each needs its feature on /workflow/jobs: without it the run is refused with a message,
+// charges when its window opens (issueDynamicPayPlanCharges) and those to come (listProjectedPayPlanCharges, PAYPLAN-PROJ). Each needs its feature on /workflow/jobs: without it the run is refused with a message,
 // and the program never runs the work itself (no fallback). Synchronous: the windows call it on a background thread. The log gets operation names,
 // numbers and status codes, never patient data. BillingChargeRuns is what the windows show of a run; no window code here.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
@@ -40,6 +40,12 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		public const string CodeRunInProgress="run_in_progress";
 		public const string CodeNotOpenDynamic="not_open_dynamic";
 		public const string CodeNotInDoubt="not_in_doubt";
+		///<summary>issueDynamicPayPlanCharges: another writer (the nightly run, for example) holds the plan (specification 77a8e5c).</summary>
+		public const string CodePlanBusy="plan_busy";
+		///<summary>resolveRecurringChargeInDoubt: Charged while the practice has no payment type (specification d4edf6a).</summary>
+		public const string CodeNoPaymentType="no_payment_type";
+		///<summary>resolveRecurringChargeInDoubt: a run in progress holds the card (specification d4edf6a).</summary>
+		public const string CodeCardBusy="card_busy";
 		public const string OutcomeCharged="Charged";
 		public const string OutcomeNotCharged="NotCharged";
 		///<summary>At most this many cards are sent in one run (the specification's maxItems).</summary>
@@ -153,9 +159,30 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 				if(apiException.Status==409 && apiException.Code==CodeNotOpenDynamic) {
 					return "This payment plan is not an open dynamic payment plan, so no charges were issued.";
 				}
+				if(apiException.Status==409 && apiException.Code==CodePlanBusy) {
+					return "This payment plan is being charged in the OpenPMS API right now, so its charges due were not issued now. Reopen the plan "
+						+"shortly to see them.";
+				}
+				if(apiException.Status==409 && (apiException.Code==CodeNoPaymentType || apiException.Code==CodeCardBusy)) {
+					return "The charge in doubt was not settled: "+GetInDoubtTitle(apiException)+" The charge stays in doubt and is asked about again at "
+						+"the next Send.";
+				}
 				return "The OpenPMS API did not run "+GetToolText(billingChargeTool)+": "+ex.Message;
 			}
 			return "The OpenPMS API did not run "+GetToolText(billingChargeTool)+": "+ex.Message;
+		}
+
+		///<summary>The problem's title of a charge in doubt that could not be settled (409 no_payment_type, card_busy), or the program's own words
+		///when the API gave none.</summary>
+		public static string GetInDoubtTitle(ApiException apiException) {
+			string title=(apiException.Message??"").Trim();
+			if(title!="" && !title.StartsWith("The OpenPMS API answered ",StringComparison.Ordinal)) {
+				return title.EndsWith(".",StringComparison.Ordinal) ? title : title+".";
+			}
+			if(apiException.Code==CodeNoPaymentType) {
+				return "No payment type is defined. Add one in Setup, Definitions, Payment Types, then resolve this charge again.";
+			}
+			return "A run in progress holds this card. Settle the charge after the run.";
 		}
 
 		///<summary>A key for one click (the tool, the moment, a discriminator such as the cards' hash), so a retried request is answered once.</summary>
@@ -298,13 +325,31 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		}
 
 		///<summary>A dynamic payment plan's charges due up to today and its prepayments moved onto them (issueDynamicPayPlanCharges), as its window opens.
-		///Throws ApiException (409 not_open_dynamic).</summary>
+		///Throws ApiException (409 not_open_dynamic, 409 plan_busy).</summary>
 		public PayPlan IssueDynamicPayPlanCharges(long payPlanNum,string idempotencyKey) {
 			ApiSession apiSession=GetSessionServed(BillingChargeTool.PayPlanCharges,ApiOperations.IssueDynamicPayPlanCharges);
 			PayPlan payPlan=apiSession.Send<PayPlan>(new ApiCall(ApiOperations.IssueDynamicPayPlanCharges) {
 				PathValues=new Dictionary<string,long> { { "PayPlanNum",payPlanNum } },IdempotencyKey=idempotencyKey }).Value!;
 			ApiLog.Write("OS-BILLING: dynamic payment plan "+payPlanNum.ToString(CultureInfo.InvariantCulture)+"'s charges issued by the API.");
 			return payPlan;
+		}
+
+		///<summary>PAYPLAN-PROJ: a dynamic payment plan's charges to come as the PayPlanCharges run will issue them (listProjectedPayPlanCharges), for
+		///the plan's window. BillingChargesNotServedException when the API does not list the operation; ApiException (404 for no such dynamic plan).
+		///The answer is unchecked here: PayPlanProjections.ToPayPlanCharges checks it.</summary>
+		public PayPlanChargeList ListProjectedPayPlanCharges(long payPlanNum) {
+			ApiSession apiSession=_funcSession();
+			SystemCapabilities systemCapabilities=GetCapabilities(apiSession);
+			if(!ApiRouting.IsApiVersionSupported(systemCapabilities.ApiVersion)
+				|| !ApiRouting.IsServed(systemCapabilities,new[] { ApiOperations.ListProjectedPayPlanCharges.OperationId }))
+			{
+				ApiLog.Write("PAYPLAN-PROJ: listProjectedPayPlanCharges refused here: the API does not list it.");
+				throw new BillingChargesNotServedException(ApiOperations.ListProjectedPayPlanCharges.OperationId,
+					"The OpenPMS API at "+Address+" does not show payment plan schedules yet.");
+			}
+			return apiSession.Send<PayPlanChargeList>(new ApiCall(ApiOperations.ListProjectedPayPlanCharges) {
+				Query=new List<KeyValuePair<string,string>> { new KeyValuePair<string,string>("PayPlanNum",payPlanNum.ToString(CultureInfo.InvariantCulture)) }
+			}).Value!;
 		}
 		#endregion Runs
 	}

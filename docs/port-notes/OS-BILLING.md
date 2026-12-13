@@ -37,7 +37,8 @@ program does not run it itself (it never did: Open Dental's service ran these jo
   progress in a new line above the buttons; the done message has the procedures and claims added and the API's message. The lock and
   date checks, the security log entries and the AvaTax ping moved to the API. Closing the window leaves the run going on in the API.
 - **Dynamic payment plans** (`FormPayPlanDynamic`): opening a saved plan asks the API to issue its charges due (`issueDynamicPayPlanCharges`);
-  a plan that is not an open dynamic plan is not an error; other failures are shown and the plan opens with the charges it has.
+  a plan that is not an open dynamic plan is not an error; other failures are shown and the plan opens with the charges it has. Its
+  charges to come are the API's schedule since [PAYPLAN-PROJ](PAYPLAN-PROJ.md) (`listProjectedPayPlanCharges`; `409` `plan_busy` worded there).
 - **Recurring Charges** (`FormCreditRecurringCharges`): the list comes from `listDueRecurringCharges` (the user's clinics, inactive cards
   too, every page: the program follows the API's `Next` link until it is null, so a long list is never cut short; the window filters as
   before). Bold is as in Open Dental (the owner, 2026-12-12, "As Open Dental: no bold"): the rule for the amounts that differ is ported,

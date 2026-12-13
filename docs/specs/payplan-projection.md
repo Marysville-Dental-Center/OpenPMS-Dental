@@ -5,7 +5,7 @@ charges still to come, which the program has worked out itself (`PayPlanEdit.Get
 `PayPlanEdit.CalcPeriodsForFrequency`). Since [OS-BILLING](../port-notes/OS-BILLING.md) the OpenPMS API issues the charges (the
 `PayPlanCharges` job each day, and `issueDynamicPayPlanCharges` when the window opens), and on 2026-12-13 the owner fixed two of its rules
 that the program's own calculation does not follow. This package makes the window show the API's schedule, so one rule, the API's, says
-both what is charged and what the patient is shown. Package **PAYPLAN-PROJ**. Status: **design**.
+both what is charged and what the patient is shown. Package **PAYPLAN-PROJ**. Status: **built** ([port note PAYPLAN-PROJ](../port-notes/PAYPLAN-PROJ.md)).
 
 ## Contents
 
@@ -21,7 +21,7 @@ both what is charged and what the patient is shown. Package **PAYPLAN-PROJ**. St
 
 ## 1. The owner's decisions
 
-From the service's build of the payment plan charges (owner, 2026-12-13; specification `77a8e5c`, its `decisions.md`;
+From the service's build of the payment plan charges (owner, 2026-12-13; specification `77a8e5c`, its `decisions.md`, and `34d34bb`;
 [owner-questions.md](../decisions/owner-questions.md#payplan-proj-a-dynamic-plans-missed-periods-and-nth-weekday-plans-2026-12-13)):
 
 - **Missed periods** are charged at the next run, each on its own date, never more than the plan's total.
@@ -38,7 +38,8 @@ One rule in one place: the window takes the API's.
 will issue over the rest of its life, from its first period on or after today, computed and not stored (no `PayPlanChargeNum`, no stamps),
 each on the plan's own period date, `Principal` and `Interest` rounded to cents as stored, never more than the plan's total, all in one
 answer (no paging). Past periods not yet charged are not listed: the next `PayPlanCharges` run charges them. `404` for no such plan and for
-a plan that is not dynamic; `400` for a missing or invalid `PayPlanNum`.
+a plan that is not dynamic; `400` for a missing or invalid `PayPlanNum`. The period count is the run's own rule; the split of a period
+between principal and interest can differ by cents from what the run charges on the day, while the dates and the total agree (`34d34bb`).
 
 The program asks for it over the sign-in's API session, as OS-BILLING's issue call does (`BillingChargesClient`), when the operation is
 listed in the API's capabilities.
@@ -95,7 +96,7 @@ The answer is untrusted. It is refused as a whole, as an invalid answer (the not
 - a charge has no date, a date before 1880 or after 9999, `Principal` or `Interest` that is not a number within plus or minus 100 million,
   a `ChargeType` other than `Debit`, a `LinkType` the program does not know, `IsDownPayment` true, or a `PayPlanNum` other than the plan's.
 
-Each charge becomes a `PayPlanCharge` of the plan: its patient and guarantor from the plan when the answer has none, its provider, clinic,
+Each charge becomes a `PayPlanCharge` of the plan: its patient and guarantor the plan's, its provider, clinic,
 `FKey` and `LinkType` as given, an empty note, no `PayPlanChargeNum`.
 
 ## 6. New answer codes of calls the program already makes
@@ -125,7 +126,7 @@ Each charge becomes a `PayPlanCharge` of the plan: its patient and guarantor fro
 `listProjectedPayPlanCharges` for the plans a test gives it): the projected rows mapped and combined with the charges already made; the
 operation not listed, the API down, `404`, a paged or bad answer each give the note and only the database's charges; the totals of the
 combined rows; whether the window's terms are the saved ones; `plan_busy`, `no_payment_type` and `card_busy` in staff words. The window's
-wiring is checked from its source (VGPTests).
+wiring is checked from its source (`tests/BPAYTests/PayPlanProjectionWiringTests.cs`).
 
 Gallery G-PAYPLAN-PROJ: the dynamic payment plan window with the note, at 100% and 150% (FitGallery state `ppproj-unavailable`).
 
@@ -134,7 +135,7 @@ Gallery G-PAYPLAN-PROJ: the dynamic payment plan window with the note, at 100% a
 | Step | What |
 |---|---|
 | 1 | This design, listed in [docs/README.md](../README.md). |
-| 2 | The specification pin to `77a8e5c` and the client regenerated (`listProjectedPayPlanCharges`, its `ApiPayPlanCharge`). |
+| 2 | The specification pin to `77a8e5c`, then `34d34bb` (finally `355f7d0`, with only the clearinghouse retry's descriptions after it), and the client regenerated (`listProjectedPayPlanCharges`, its `ApiPayPlanCharge`). |
 | 3 | `BillingChargesClient.ListProjectedPayPlanCharges`, `PayPlanProjections` (the checks, the mapping, the rows, the notes), the window. |
 | 4 | Tests, gallery, the port note, the release notes, OS-BILLING's port note pointing here. |
 

@@ -32,8 +32,9 @@ RX_SHA = re.compile(r"^[0-9a-f]{40}$")
 RX_HEX64 = re.compile(r"^[0-9a-f]{64}$")
 
 # The C# name of a schema whose own name is a table class of the program that most files use beside OpenPmsDentalBusiness.Api: the same
-# name there would make every such use ambiguous (SP-STMT: mergePatients answers with the Patient schema).
-CLASS_NAMES = {"Patient": "ApiPatient"}
+# name there would make every such use ambiguous (SP-STMT: mergePatients answers with the Patient schema; PAYPLAN-PROJ:
+# listProjectedPayPlanCharges answers with PayPlanCharge).
+CLASS_NAMES = {"Patient": "ApiPatient", "PayPlanCharge": "ApiPayPlanCharge"}
 
 
 def read_pin():

@@ -94,6 +94,26 @@ namespace OpenPmsDental {
 			}
 		}
 
+		///<summary>PAYPLAN-PROJ (docs/specs/payplan-projection.md): a saved dynamic plan's charges to come from the API (listProjectedPayPlanCharges),
+		///behind a progress window; or, when they cannot be read, why, with the note the window shows in their place (no message box: the issue call
+		///as the window opens already says when the API is not answering).</summary>
+		public static PayPlanProjection ReadPayPlanProjection(OpenPmsDentalBusiness.PayPlan payPlan) {
+			BillingChargesClient? billingChargesClient=CreateClient();
+			if(billingChargesClient==null) {
+				return PayPlanProjections.MakeNoAddress();
+			}
+			PayPlanProjection? payPlanProjection=null;
+			ProgressWin progressWin=new ProgressWin();
+			progressWin.ShowCancelButton=false;
+			progressWin.StartingMessage=Lans.g("BillingChargesL","Asking the OpenPMS API for the plan's charges to come...");
+			progressWin.ActionMain=() => {
+				payPlanProjection=PayPlanProjections.Read(billingChargesClient,payPlan);
+			};
+			progressWin.ShowDialog();
+			return payPlanProjection??PayPlanProjections.FromException(new ApiException(ApiOperations.ListProjectedPayPlanCharges.OperationId,0,"not_read","",
+				"the schedule was not read"),billingChargesClient.Address);
+		}
+
 		#region Credentials
 		///<summary>The program's copy of a card processor's credentials as the cache has it now (call before Save, and after DataValid.SetInvalid).
 		///</summary>

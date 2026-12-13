@@ -274,6 +274,8 @@ resolveRecurringChargeInDoubt
 runFamilyBalancer
 getBillingChargeRun
 issueDynamicPayPlanCharges
+# PAYPLAN-PROJ (docs/specs/payplan-projection.md): the future charges the dynamic payment plan window shows.
+listProjectedPayPlanCharges
 setSystemProgramLinkCredentials
 testSystemProgramLink
 # OS-DATA (docs/specs/od-service-jobs-api.md, section 4): whether the HIE export folder of HIE Setup is one the API can write to.

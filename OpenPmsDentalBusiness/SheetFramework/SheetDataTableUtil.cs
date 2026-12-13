@@ -579,14 +579,23 @@ namespace OpenPmsDentalBusiness.SheetFramework {
 			return sortRetVal;
 		}
 
+		///<summary>PAYPLAN-PROJ (docs/specs/payplan-projection.md): a dynamic payment plan's charges to come, as the plan's window shows them (the OpenPMS
+		///API's schedule). Without it the sheet's schedule is the program's calculation.</summary>
+		public const string ParamPayPlanChargesToCome="payPlanChargesToCome";
+
 		private static DataTable GetTable_DynamicPayPlanMain(Sheet sheet) {
 			PayPlan payPlan=(PayPlan)SheetParameter.GetParamByName(sheet.Parameters,"payplan").ParamValue;
 			List<PayPlanCharge> listPayPlanCharges=PayPlanCharges.GetForPayPlan(payPlan.PayPlanNum);
 			List<PayPlanLink> listPayPlanLinks=PayPlanLinks.GetListForPayplan(payPlan.PayPlanNum);
 			PayPlanTerms terms=PayPlanEdit.GetPayPlanTerms(payPlan,listPayPlanLinks);
 			Family family=Patients.GetFamily(payPlan.PatNum);
-			List<PayPlanCharge> listExpectedCharges=PayPlanEdit.GetListExpectedCharges(listPayPlanCharges
-				,terms,family,listPayPlanLinks,payPlan,false);
+			List<PayPlanCharge> listExpectedCharges;
+			if(SheetParameter.GetParamByName(sheet.Parameters,ParamPayPlanChargesToCome)?.ParamValue is List<PayPlanCharge> listChargesToCome) {
+				listExpectedCharges=listChargesToCome.Select(x => x.Copy()).ToList();
+			}
+			else {
+				listExpectedCharges=PayPlanEdit.GetListExpectedCharges(listPayPlanCharges,terms,family,listPayPlanLinks,payPlan,false);
+			}
 			bool hasExpectedChargesAwaitingCompletion=false;
 			if(payPlan.DynamicPayPlanTPOption==DynamicPayPlanTPOptions.AwaitComplete) {
 				List<PayPlanCharge> listExpectedPayPlanChargesAwaitingCompletion=PayPlanEdit.GetListExpectedChargesAwaitingCompletion(listPayPlanCharges

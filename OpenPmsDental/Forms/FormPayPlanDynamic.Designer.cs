@@ -119,6 +119,7 @@ namespace OpenPmsDental {
 			this.toolStripMenuItem1 = new System.Windows.Forms.ToolStripMenuItem();
 			this.checkProductionLock = new OpenPmsDental.UI.CheckBox();
 			this.labelOverchargedWarning = new System.Windows.Forms.Label();
+			this.labelScheduleNote = new System.Windows.Forms.Label();
 			this.textNote = new OpenPmsDental.ODtextBox();
 			this.groupTerms.SuspendLayout();
 			this.groupTreatmentPlanned.SuspendLayout();
@@ -1094,6 +1095,16 @@ namespace OpenPmsDental {
 			this.labelOverchargedWarning.TextAlign = System.Drawing.ContentAlignment.TopRight;
 			this.labelOverchargedWarning.Visible = false;
 			// 
+			// labelScheduleNote
+			// 
+			this.labelScheduleNote.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right)));
+			this.labelScheduleNote.Location = new System.Drawing.Point(396, 690);
+			this.labelScheduleNote.Name = "labelScheduleNote";
+			this.labelScheduleNote.Size = new System.Drawing.Size(683, 36);
+			this.labelScheduleNote.TabIndex = 202;
+			this.labelScheduleNote.Text = "The charges to come cannot be shown right now.";
+			this.labelScheduleNote.Visible = false;
+			// 
 			// textNote
 			// 
 			this.textNote.AcceptsTab = true;
@@ -1120,6 +1131,7 @@ namespace OpenPmsDental {
 			this.Controls.Add(this.labelTotalTx);
 			this.Controls.Add(this.textTotalTxAmt);
 			this.Controls.Add(this.labelOverchargedWarning);
+			this.Controls.Add(this.labelScheduleNote);
 			this.Controls.Add(this.checkProductionLock);
 			this.Controls.Add(this.tabControl1);
 			this.Controls.Add(this.label2);
@@ -1251,6 +1263,7 @@ namespace OpenPmsDental {
 		private System.Windows.Forms.Label label16;
 		private OpenPmsDental.UI.CheckBox checkProductionLock;
 		private System.Windows.Forms.Label labelOverchargedWarning;
+		private System.Windows.Forms.Label labelScheduleNote;
 		private System.Windows.Forms.Label labelInterestDelay2;
 		private System.Windows.Forms.Label labelInterestDelay1;
 		private ValidDouble textInterestDelay;

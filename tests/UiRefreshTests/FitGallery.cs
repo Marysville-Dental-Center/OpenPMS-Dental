@@ -194,6 +194,7 @@ namespace UiRefreshTests {
 							UpdateCheckGallery.Prepare(root,window,state);//UPDATE-CHECK: Help > Update's states and the Alerts window's notice (states upd-*)
 							OsAlertsGallery.Prepare(root,window);//OS-ALERTS: Time Synch's and Chart > General's texts before, only when its gallery asks for them
 							OsBillingGallery.Prepare(root,window,state);//OS-BILLING: the billing windows' runs in the OpenPMS API (states osbill*)
+							PayPlanProjGallery.Prepare(root,window,state);//PAYPLAN-PROJ: the dynamic payment plan window's note (state ppproj-unavailable)
 							OsVendorGallery.Prepare(root,window);//OS-VENDOR: the program link setups and HL7 Defs filled with fictional values, only when its gallery asks
 							List<string[]> listOwnerHere=controlPicture==root ? listOwner.Where(x => x[1]==window).ToList() : new List<string[]>();
 							//UI-PLAIN-2: a plain window with the program's frame is drawn whole, its title bar on top, in every picture of it (its
@@ -757,6 +758,10 @@ namespace UiRefreshTests {
 			}
 			//OS-BILLING: the billing windows' runs in the OpenPMS API (OsBillingGallery fills them after the font pass).
 			if(state.StartsWith("osbill",StringComparison.Ordinal)) {
+				return root;
+			}
+			//PAYPLAN-PROJ: the dynamic payment plan window's note (PayPlanProjGallery fills it after the font pass).
+			if(state.StartsWith(PayPlanProjGallery.STATE_PREFIX,StringComparison.Ordinal)) {
 				return root;
 			}
 			if(window=="OpenPmsDental.FormRpUnearnedIncome" && state=="lineitem") {

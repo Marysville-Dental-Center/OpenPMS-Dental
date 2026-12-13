@@ -44,5 +44,13 @@ the output come from the API; the same button, now **Stop**, stops the run. Clos
 Opening a dynamic payment plan asks the API to add the charges due up to today, so the plan shows them. The API also adds them every
 day at the **Pay Plan run time** (Setup > Account > Payments).
 
+A saved plan's charges to come are the API's schedule, the dates and amounts its runs will charge. When the API cannot give them (it is not
+answering, for example), the plan lists the charges already made with a note below the Note box, Total Cost is blank, and Add Charge,
+Print and Sign & Print wait until the plan is reopened with the API back. While you change a plan's terms, the rows show a preview of the
+new terms until you save them. If the plan is being charged at that moment, the window says so: reopen it shortly.
+
+In Recurring Charges, settling a charge in doubt can be refused while no payment type is defined or while a run holds the card; the
+window shows the API's reason and the charge stays in doubt until the next Send.
+
 See the [design](../specs/od-service-jobs-api.md#7-billing-jobs-repeating-payment-plan-and-recurring-charges-the-family-balancer-automatic-era-posting)
 for what the API does in each run.
