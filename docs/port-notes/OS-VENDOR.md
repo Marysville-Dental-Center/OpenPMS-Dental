@@ -73,6 +73,7 @@ package built.
   merchant numbers and two pollers' payment, and `PaySimpleAchStatusSyncTests`.
 - Layout: the snapshot rewritten for the four windows; the grid rules pass. Gallery G-OS-VENDOR: Podium, CareCredit, PaySimple and
   Transworld Setup and HL7 Defs, before and after at 100% and 150%, and the windows filled with fictional values (`OsVendorGallery`,
-  `OPMS_UI_OSVENDOR_GALLERY_STATE=filled`).
+  `OPMS_UI_OSVENDOR_GALLERY_STATE=filled`). Approved by the owner (2026-12-12, "Approve"; the after pictures are rows of
+  [approved.tsv](../../tests/WindowChecksTests/UiApproved/approved.tsv)).
 
 How-to: [Connect Podium, CareCredit, PaySimple and Transworld](../how-to/connect-podium-carecredit-paysimple-and-transworld.md).

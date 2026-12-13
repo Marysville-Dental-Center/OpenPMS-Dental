@@ -2552,3 +2552,9 @@ The owner approved G-OS-BILLING (repeating, recurring and dynamic payment plan c
 Recurring Charges with its in-doubt row colour and no bold, as Open Dental, Repeating Charges, the Family Balancer and the Account
 module's preference pages; [OS-BILLING](../port-notes/OS-BILLING.md)): "Approve". The approved pictures are in
 [approved.tsv](../../tests/WindowChecksTests/UiApproved/approved.tsv).
+
+## Gallery G-OS-VENDOR approved (2026-12-12)
+
+The owner approved G-OS-VENDOR (Podium, CareCredit, PaySimple ACH and Transworld through the OpenPMS API: their setup windows with the
+credentials kept by the API, and HL7 Defs naming Open PMS; [OS-VENDOR](../port-notes/OS-VENDOR.md)): "Approve". The approved pictures are
+in [approved.tsv](../../tests/WindowChecksTests/UiApproved/approved.tsv).
