@@ -49,6 +49,18 @@ How-to: [Take claim snapshots and export CCDs to the HIE](../how-to/take-claim-s
   `SummaryOfCare-PatientA.xml` (with race and a vaccine) and `SummaryOfCare-PatientB-NonAscii.xml` (accents
   in the names and city). UTF-8 without a BOM, the generator's CRLF line ends, `-text` in `.gitattributes`; the tests compare byte for byte.
   The service fetches them from the pinned program commit, applies the same stabilisation to its own document and compares.
+- **The HIE export's reference patient:** `tests/EhrTests/Golden/Generated-SummaryOfCare.xml` is the summary of care of the patient of
+  `tests/EhrTests/Golden/Generated-SummaryOfCare.seed.sql`, plain SQL run on an empty database made from `db/init/new-database.sql` (the
+  test, `HieExportGoldenTests`, builds its scratch database from those two files only, so the service seeds the same rows), made stable
+  the same way and compared byte for byte. The seed's comments say what each row covers: a provider with blank first name and NPI (the
+  author and performer get the generator's cleaned copy, the legal authenticator and the encounter table the provider as read); two
+  races written 3, 2, 1 and read without `ORDER BY` in key order, so the race in the header is the one written last; eighteen smoking
+  statuses at one moment (more than 16 rows: .NET's introsort orders the ties) and the last one ending on the export's day; vital signs
+  with halves, a large, a negative and a sub-one value (MariaDB `FLOAT` sends 1234567.5 as 1234570); lab results of every value-type
+  spelling the parser takes (and falls back from) with numbers in decimals, negatives, `-0`, E notation and 16 digits, read without
+  `ORDER BY` in the order written; and a second patient whose name holds U+0001, for which the generator throws and no document is
+  written. The test also pins those row orders as MariaDB returns them. The clock is not fixed (the legacy generator reads
+  `DateTime.Now`); the stabilisation replaces what it writes.
 - [ui-organization.md](../specs/ui-organization.md) #59; the layout snapshot and the element inventory (`UI-13-inventory.tsv`); the
   how-to and its pictures; the Workflow how-to's practice-jobs section; the release notes.
 

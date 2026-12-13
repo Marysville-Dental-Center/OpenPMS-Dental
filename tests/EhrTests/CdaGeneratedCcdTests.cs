@@ -361,7 +361,7 @@ namespace EhrTests {
 			string xml=GenerateStableXml(() => EhrCCD.GenerateSummaryOfCare(patient,out string warnings,canValidate:false));
 			StringAssert.Contains(xml,"Transfer of care to another provider.");
 			StringAssert.Contains(xml,"<?xml-stylesheet type=\"text/xsl\" href=\"ccd.xsl\"?>");
-			AssertXmlMatches("SummaryOfCare-PatientA.xml",xml);
+			AssertXmlMatches(@"SummaryOfCare\SummaryOfCare-PatientA.xml",xml);
 		}
 
 		///<summary>OS-DATA: the summary of care of the patient with accents in each name and the city, recorded as XML (UTF-8, the characters kept).
@@ -372,28 +372,29 @@ namespace EhrTests {
 			string xml=GenerateStableXml(() => EhrCCD.GenerateSummaryOfCare(patient,out string warnings,canValidate:false));
 			StringAssert.Contains(xml,"Zoë");
 			StringAssert.Contains(xml,"Ångström-Núñez");
-			AssertXmlMatches("SummaryOfCare-PatientB-NonAscii.xml",xml);
+			AssertXmlMatches(@"SummaryOfCare\SummaryOfCare-PatientB-NonAscii.xml",xml);
 		}
 
-		///<summary>The summary of care made stable by MakeStable and, as well, each day written from the clock (a value="yyyyMMdd" of the export's
-		///day, as the smoking status's high date) made 20261102, so the recorded file holds on any day.</summary>
-		private static string GenerateStableXml(Func<string> funcGenerate) {
+		///<summary>The summary of care made stable by MakeStable and, as well, each day written from the clock (an eight-digit yyyyMMdd of the
+		///export's day, in an attribute or a table cell, as the last smoking status's end date) made 20261102, so the recorded file holds on any
+		///day. The synthetic rows hold no date of the day the tests run.</summary>
+		internal static string GenerateStableXml(Func<string> funcGenerate) {
 			DateTime dateTimeBefore=DateTime.Now;
 			string xml=funcGenerate();
 			DateTime dateTimeAfter=DateTime.Now;
 			Assert.IsFalse(string.IsNullOrEmpty(xml));
 			string xmlStable=MakeStable(xml,dateTimeBefore,dateTimeAfter);
 			string[] arrayDays={dateTimeBefore.ToString("yyyyMMdd",CultureInfo.InvariantCulture),dateTimeAfter.ToString("yyyyMMdd",CultureInfo.InvariantCulture)};
-			xmlStable=Regex.Replace(xmlStable,@"(\svalue="")(\d{8})("")",
-				match => arrayDays.Contains(match.Groups[2].Value) ? match.Groups[1].Value+"20261102"+match.Groups[3].Value : match.Value);
+			xmlStable=Regex.Replace(xmlStable,@"\b\d{8}\b",match => arrayDays.Contains(match.Value) ? "20261102" : match.Value);
 			Assert.IsFalse(Regex.IsMatch(xmlStable,@"\b[0-9a-f]{8}-(?!0000-0000-0000-)[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b"),"Every GUID is fixed.");
 			return xmlStable;
 		}
 
 		///<summary>The stable document against its recorded file, byte for byte (UTF-8 without a byte order mark, the generator's own CRLF line ends).
-		///With EHR_RECORD_GOLDEN=1, or when the file is missing, records it and ends the test as inconclusive.</summary>
-		private static void AssertXmlMatches(string name,string xml) {
-			string path=TestPaths.Combine(CdaGolden.FOLDER+@"\SummaryOfCare\"+name);
+		///With EHR_RECORD_GOLDEN=1, or when the file is missing, records it and ends the test as inconclusive. The name is relative to the golden
+		///folder.</summary>
+		internal static void AssertXmlMatches(string name,string xml) {
+			string path=TestPaths.Combine(CdaGolden.FOLDER+@"\"+name);
 			byte[] arrayActual=new UTF8Encoding(false).GetBytes(xml);
 			if(Environment.GetEnvironmentVariable("EHR_RECORD_GOLDEN")=="1" || !File.Exists(path)) {
 				Directory.CreateDirectory(Path.GetDirectoryName(path)!);
