@@ -8,3 +8,6 @@ root = true
 # DefaultValue) is an error by default on .NET 10. A warning for the switch, as the plan's S3b-1 row says; the layer packages decide each
 # property (https://learn.microsoft.com/en-us/dotnet/desktop/winforms/compiler-messages/wfo1000).
 dotnet_diagnostic.WFO1000.severity = warning
+# WFO2001 (a Task passed to InvokeAsync without a CancellationToken) is off (owner, 2026-12-12): it took 244 of the program's 290 analyzer-seconds
+# per compile and reported nothing (docs/develop/building.md, "Fast inner loop").
+dotnet_diagnostic.WFO2001.severity = none

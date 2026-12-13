@@ -94,6 +94,28 @@ a commit. While you iterate on one area:
 - A Dev Drive (ReFS, https://learn.microsoft.com/windows/dev-drive/) for the repository and the offline package folder makes the many
   copy-local files cheap to copy; it is a machine setup, not a requirement.
 
+Two settings keep the inner loop short (owner, 2026-12-12; [owner-questions.md](../decisions/owner-questions.md#build-speed-wfo2001-off-a-fixed-build-stamp-in-debug-2026-12-12)):
+
+- **WFO2001 is off** (`.editorconfig`). Windows Forms' analyzer for a Task passed to `InvokeAsync` without a CancellationToken took 244 of
+  the 290 analyzer-seconds of the program's compile and reported nothing in the whole build. Without it the program compiles in about
+  20 s instead of 165 s.
+- **A Debug build keeps its first build stamp** (`ForkBuildStampOnce` in `OpenPmsDental.csproj`). It writes `ForkBuildUtc` only when
+  `obj\Debug\ForkBuildStamp.cs` is missing (after a clean, or in a new worktree). A new stamp at every change of the program's inputs
+  compiled the program again whenever a reference's file changed (ImagingCapture's output changes with every change to
+  OpenPmsDentalBusiness), changed its reference assembly and compiled about 30 test projects again. A Release build, which the release
+  and nightly builds make, still writes a new stamp whenever an input changed ([release-process.md](release-process.md)).
+
+The full build of `OpenDental.Local.slnf` (Debug, x64, `-m`, analyzers on, 16 logical processors), before and after the two settings:
+
+| Build | Before | After |
+|---|---|---|
+| Cold (new worktree, with restore) | 292 s | 127 s |
+| No change | 26 s | 27 s (17 s when repeated) |
+| A one-line comment in `OpenPmsDentalBusiness\Data Interface\Statements.cs` | 243 s | 61 s |
+| A one-line comment in `OpenPmsDental\Forms\FormFinanceCharges.cs` | 241 s | 63 s |
+| The program only (`OpenPmsDental.csproj`), after a window change | 172 s | 28 s |
+| The program only, no change | 173 s | 7 s |
+
 ## The solution and the solution filter
 
 - **`OpenDental.Local.slnf`** loads the program and its libraries, services and tools, the adoption and synthetic-data tools under `tools/`, and every test project under `tests/`. The older or standalone projects listed under [Repository layout](repository-layout.md) are not in it. `OpenDental.sln` lists the same projects, so either one builds the same set. The build scripts read the filter, so add a new project to both.

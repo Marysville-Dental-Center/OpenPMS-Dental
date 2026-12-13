@@ -93,6 +93,27 @@ namespace ProjectFileTests {
 		}
 
 		[TestMethod]
+		public void TheProgram_KeepsItsFirstBuildStampInDebug_AndWritesANewOneInReleaseWhenAnInputChanged() {
+			//Owner, 2026-12-12 (docs/develop/building.md, "Fast inner loop"; docs/develop/release-process.md): a Release build, which release-build.yml
+			//and Build-Release.ps1 build, rewrites ForkBuildUtc whenever an input of the program changed, as before; a Debug build writes it only
+			//when the stamp file is missing, so a reference's new file does not compile the program and every project that references it again.
+			string path=Path.Combine(FixtureFolder.RepoRoot(),"OpenPmsDental","OpenPmsDental.csproj");
+			Assert.AreEqual("true",ProjectFile.Load(path,"Debug","x64").GetProperty("ForkBuildStampOnce"),"Debug keeps its first stamp.");
+			Assert.AreEqual("",ProjectFile.Load(path,"Release","x64").GetProperty("ForkBuildStampOnce"),"Release writes a new one.");
+			StringAssert.EndsWith(ProjectFile.Load(path,"Release","x64").GetProperty("ForkBuildStampFile"),@"\Release\ForkBuildStamp.cs");
+			System.Xml.Linq.XElement[] arrayTargets=System.Xml.Linq.XDocument.Load(path).Root.Elements("Target").ToArray();
+			System.Xml.Linq.XElement targetWrite=arrayTargets.Single(x => (string)x.Attribute("Name")=="ForkWriteBuildStamp");
+			Assert.AreEqual("'$(ForkBuildStampOnce)' != 'true' or !Exists('$(ForkBuildStampFile)')",(string)targetWrite.Attribute("Condition"),
+				"Skipped only in Debug, and only when the stamp file is there.");
+			Assert.AreEqual("@(Compile);@(ReferencePath);@(EmbeddedResource);$(MSBuildProjectFullPath);@(ForkBuildStampInput)",(string)targetWrite.Attribute("Inputs"),
+				"Release: a new stamp when something compiled into the program changed.");
+			Assert.AreEqual("$(ForkBuildStampFile)",(string)targetWrite.Attribute("Outputs"));
+			Assert.AreEqual("CoreCompile",(string)targetWrite.Attribute("BeforeTargets"));
+			System.Xml.Linq.XElement targetInclude=arrayTargets.Single(x => (string)x.Attribute("Name")=="ForkIncludeBuildStamp");
+			Assert.IsNull(targetInclude.Attribute("Condition"),"The stamp file is compiled in every configuration.");
+		}
+
+		[TestMethod]
 		public void EveryProject_ReadsTheNearestDirectoryBuildProps_AndGetsTheExtensionsPathMSBuildGives() {
 			//MSBuild 18 -getProperty gives every project of the solution filter its own obj\ folder as MSBuildProjectExtensionsPath, the classic
 			//projects without a Microsoft.Common.props import of their own too (S1-T2's review checked OpenPmsDental, OpenPmsDentalBusiness,

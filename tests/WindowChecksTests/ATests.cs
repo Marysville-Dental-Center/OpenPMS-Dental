@@ -141,12 +141,14 @@ namespace WindowChecksTests {
 				DateTime dateBuild=DateTime.ParseExact(match.Groups[1].Value,"yyyy-MM-dd'T'HH:mm:ss'Z'",CultureInfo.InvariantCulture,
 					DateTimeStyles.AdjustToUniversal|DateTimeStyles.AssumeUniversal);
 				//The stamp is written before the compile (ForkWriteBuildStamp, BeforeTargets CoreCompile) into the program's managed assembly, which the
-				//compile writes: OpenPmsDental.dll on .NET (the .exe is the apphost, copied after it), the .exe on .NET Framework (WINCHK-5).
+				//compile writes: OpenPmsDental.dll on .NET (the .exe is the apphost, copied after it), the .exe on .NET Framework (WINCHK-5). A Debug
+				//build keeps the first stamp of its obj folder (ForkBuildStampOnce, owner 2026-12-12), so the assembly may be written any time after it;
+				//A7 keeps the 0 to 6 minutes of a Release build.
 				string pathAssembly=Path.Combine(WinChkEnv.DebugFolder,ProgramFileName(WinChkEnv.DebugFolder));
 				DateTime dateWrite=File.GetLastWriteTimeUtc(pathAssembly);
 				double minutes=(dateWrite-dateBuild).TotalMinutes;
-				checkResult.Expect(minutes>=0 && minutes<=5,"The stamp is "+minutes.ToString("0.0")+" minutes before "+Path.GetFileName(pathAssembly)
-					+"'s LastWriteTimeUtc ("+dateWrite.ToString("s")+"Z)");
+				checkResult.Expect(minutes>=0,"The stamp is "+minutes.ToString("0.0")+" minutes before "+Path.GetFileName(pathAssembly)
+					+"'s LastWriteTimeUtc ("+dateWrite.ToString("s")+"Z), not after it");
 			}
 			checkResult.Note("Read with Mono.Cecil from a copy of the file (no PowerShell window, nothing loaded); text in A3-build-stamp.txt instead of a picture");
 			WinChkFixture.Finish(checkResult);

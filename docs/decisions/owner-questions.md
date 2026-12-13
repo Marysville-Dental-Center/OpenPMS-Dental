@@ -2564,3 +2564,17 @@ in [approved.tsv](../../tests/WindowChecksTests/UiApproved/approved.tsv).
 The owner approved G-SP-STMT (statements, aging and Merge Patients through the OpenPMS API: Billing List, Electronic Billing setup and
 Preferences > Account - General; [SP-STMT](../port-notes/SP-STMT.md)): "Approve". The approved pictures are in
 [approved.tsv](../../tests/WindowChecksTests/UiApproved/approved.tsv).
+
+## Build speed: WFO2001 off, a fixed build stamp in Debug (2026-12-12)
+
+Measured on a new worktree of `main` (`fb8dd410c`, 16 logical processors, Debug x64, analyzers on): a cold build of `OpenDental.Local.slnf`
+took 292 s, a build with no change 26 s, and a one-line change in OpenPmsDentalBusiness or in a window about 240 s. Two causes: compiling
+the program took 165 s, 244 of its 290 analyzer-seconds in Windows Forms' WFO2001 (a Task passed to `InvokeAsync` without a
+CancellationToken), which reported nothing in the whole build; and `ForkWriteBuildStamp` wrote a new `ForkBuildUtc` whenever an input of
+the program changed, so a change to OpenPmsDentalBusiness (through ImagingCapture's output) compiled the program and about 30 test projects
+again. With the stamp held fixed, the business change took 63 s. The owner: "Fixed stamp in Debug (Recommended), Turn off WFO2001
+(Recommended)". WFO2001 is off in `.editorconfig`; a Debug build writes the stamp only when its file is missing and keeps it after that,
+while a Release build (the release and nightly builds) still writes a new one whenever an input changed. After the change: cold 127 s,
+no change 27 s, the business change 61 s, the window change 63 s, the program alone after a window change 28 s (was 172 s); the table is in
+[building.md](../develop/building.md#fast-inner-loop). A shared build cache (MSBuildCache) was not chosen for now: it would save only a new
+worktree's first build.
