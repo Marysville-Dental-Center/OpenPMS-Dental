@@ -7,6 +7,9 @@
 // coalesced, never overwritten by an older read (CrmCountRefresh).
 // UI-ORG-1 (docs/specs/ui-organization.md #9, U8): the check no longer decides whether the CRM's entries are shown (the main window shows them from
 // sign-in by the API address); it decides whether the module shows its tabs or says why (GetUnavailableText), and the module's Refresh asks again.
+// API-RECONNECT (openpms-api-mode.md 3.13; owner, 2026-12-13): a session that timed out no longer needs a restart: while the user is active each
+// refresh asks again, and once the program has opened a new session the CRM is Available again with its module and windows kept. NotServed is asked
+// again at each refresh too. Only an early end (revoked) stays Ended for the sign-in.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -184,12 +187,10 @@ namespace OpenPmsDental {
 			if(crmSession.State!=CrmState.Available) {
 				_actionSetAvailable(false);//UI-ORG-1: the module says why (not served, not answering), from the state now
 			}
-			if(crmSession.State==CrmState.NotServed) {
-				_crmRefreshTrigger.Stop();//final until the next sign-in or the module's Refresh
-			}
 			if(crmSession.State==CrmState.Available) {
 				if(Ui!=null) {
 					Ui.ContactChanged-=Ui_ContactChanged;
+					Ui.CloseAll();//API-RECONNECT: a CRM that was not served and is again starts its windows anew
 				}
 				Ui=CreateUi(crmSession);
 				Ui.ContactChanged+=Ui_ContactChanged;
@@ -198,7 +199,8 @@ namespace OpenPmsDental {
 				_crmRefreshState=new CrmRefreshState();
 				_crmCountRefresh=CreateCountRefresh(crmSession,_generation);
 			}
-			if(crmSession.State==CrmState.Available || crmSession.State==CrmState.Unavailable) {
+			//API-RECONNECT: NotServed is asked again at each refresh too, like Unavailable.
+			if(crmSession.State==CrmState.Available || crmSession.State==CrmState.Unavailable || crmSession.State==CrmState.NotServed) {
 				_crmRefreshTrigger.Start(TimeSpan.FromSeconds(_crmRefreshValues.Seconds));
 				ActionSessionChanged?.Invoke(crmSession);
 			}
@@ -297,7 +299,7 @@ namespace OpenPmsDental {
 
 		private void Timer_Tick(object? sender,EventArgs e) {
 			CrmSession? crmSession=Session;
-			if(crmSession==null || _isPolling || crmSession.State==CrmState.Ended) {
+			if(crmSession==null || _isPolling || (crmSession.State==CrmState.Ended && crmSession.IsEndFinal)) {
 				return;
 			}
 			ReadRefreshValues();
@@ -308,17 +310,18 @@ namespace OpenPmsDental {
 			}
 			_isPolling=true;
 			int generation=_generation;
-			bool isUnavailable=crmSession.State==CrmState.Unavailable;
+			//API-RECONNECT: Unavailable, NotServed and Ended after a time-out ask again (the session reopened after the user's activity).
+			bool isRecheck=crmSession.IsRecheckDue;
 			bool canSeeStatus=crmSession.Permissions.CanSeeStatus;
 			//CRM-1c: the poll's count takes a ticket too, so an answer older than an action's read is not shown over it (crm.md 12.16).
-			long ticket=_crmCountRefresh?.BeginRead()??0;
+			long ticket=isRecheck ? 0 : _crmCountRefresh?.BeginRead()??0;
 			System.Threading.Tasks.Task.Run(() => {
-				if(isUnavailable) {
+				if(isRecheck) {
 					bool isChanged=crmSession.Recheck(true,IsAuthorizedQuietly,ApiConnection.GetSession,ApiLog.Write);
 					ApplyOnUiThread(generation,() => {
 						_isPolling=false;
 						if(isChanged) {
-							ApplyCheck(crmSession);//Available: the module's tabs; NotServed: it says so (UI-ORG-1)
+							ApplyRechecked(crmSession);
 						}
 					});
 					return;
@@ -339,6 +342,28 @@ namespace OpenPmsDental {
 			});
 		}
 
+		///<summary>A recheck changed the state (on the UI thread): Ended after a time-out that is Available again keeps its module and windows and
+		///reads the count now; Ended that turned final shows the early end's banner and stops; anything else is the sign-in's check (ApplyCheck).
+		///</summary>
+		private void ApplyRechecked(CrmSession crmSession) {
+			if(crmSession.State==CrmState.Available && Ui!=null && Ui.Session==crmSession) {
+				ApiLog.Write("The CRM is available again: the OpenPMS API session was opened again for this sign-in.");
+				_crmRefreshState=new CrmRefreshState();
+				_controlCrm.ShowBanner("",false);
+				_controlCrm.SetWriteEnabled();
+				ActionSessionChanged?.Invoke(crmSession);
+				Timer_Tick(this,EventArgs.Empty);//the count now
+				return;
+			}
+			if(crmSession.State==CrmState.Ended) {
+				_crmRefreshTrigger.Stop();//ended early now: final for the sign-in
+				_controlCrm.ShowBanner(crmSession.MessageEnded,false);
+				_controlCrm.SetWriteEnabled();
+				return;
+			}
+			ApplyCheck(crmSession);//Available: the module's tabs; NotServed: it says so (UI-ORG-1)
+		}
+
 		private void ApplyRefresh(CrmSession crmSession,CountCommInboxResponse? countCommInboxResponse,string banner,ApiException? apiException,long ticket) {
 			_isPolling=false;
 			bool isAnswering=countCommInboxResponse!=null;
@@ -353,8 +378,10 @@ namespace OpenPmsDental {
 			//CRM-1b: a source behind or down says so with Sync status, which opens the Sync tab (crm.md 12.4.2).
 			bool isSyncProblem=banner!="";
 			if(crmSession.State==CrmState.Ended) {
-				_crmRefreshTrigger.Stop();
-				banner=ApiSession.MessageEnded;
+				if(crmSession.IsEndFinal) {
+					_crmRefreshTrigger.Stop();//ended early: final for the sign-in
+				}
+				banner=crmSession.MessageEnded;//API-RECONNECT: a time-out says it reconnects; an early end says to sign in again
 				isSyncProblem=false;
 			}
 			else if(!isAnswering) {

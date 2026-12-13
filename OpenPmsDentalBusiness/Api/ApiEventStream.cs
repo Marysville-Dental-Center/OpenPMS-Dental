@@ -323,8 +323,14 @@ namespace OpenPmsDentalBusiness.Api {
 				catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested) {
 					break;
 				}
+				catch(ApiException ex) when(ex.Status==401 && ApiSession.IsTimedOutException(ex)) {
+					//API-RECONNECT (openpms-api-mode.md 3.13): the session timed out; the next open goes through the sign-in's session, which is
+					//opened again once the user has used the program since. Until then the stream waits, as after a drop.
+					SetState(ApiEventStreamState.NotConnected,ex.Message);
+					_isNextOpenOnInput=true;
+				}
 				catch(ApiException ex) when(ex.Status==401) {
-					//The session ended (the token could not be refreshed): no stream for this sign-in any more.
+					//The session ended early (revoked, signed out elsewhere): no stream for this sign-in any more.
 					SetState(ApiEventStreamState.Off,ex.Message);
 					_actionLog("Events: the stream stopped: "+ex.ToLogLine());
 					return;

@@ -78,6 +78,12 @@ namespace OpenPmsApi.Tests {
 		///<summary>When set, POST /auth/sessions answers 403 with this code.</summary>
 		public string RefuseSessionsCode { get; set; }="";
 		public TimeSpan AccessTokenLifetime { get; set; }=TimeSpan.FromMinutes(15);
+		///<summary>API-RECONNECT: the IdleTimeout every issue and refresh carries (duration-hms), null for none, as the API's staff sessions.</summary>
+		public string? SessionIdleTimeout { get; set; }
+		///<summary>API-RECONNECT: how long each createAuthSession takes, to let threads meet.</summary>
+		public int CreateDelayMs { get; set; }
+		///<summary>API-RECONNECT: each session's ExpiresAt, fixed at its open (12 hours) and never moved by a refresh, as the API does.</summary>
+		private readonly Dictionary<long,DateTimeOffset> _dictSessionExpires=new Dictionary<long,DateTimeOffset>();
 		///<summary>How long each refresh takes, to let threads meet.</summary>
 		public int RefreshDelayMs { get; set; }
 		///<summary>The next POST /test/items is carried out and then its connection aborted, as an answer lost on the wire.</summary>
@@ -422,6 +428,9 @@ namespace OpenPmsApi.Tests {
 		}
 
 		private (int,string,string,string,bool,bool) CreateSession(RecordedRequest recordedRequest) {
+			if(CreateDelayMs>0) {
+				Thread.Sleep(CreateDelayMs);
+			}
 			string idempotencyKey=recordedRequest.GetHeader("Idempotency-Key");
 			lock(_lock) {
 				if(idempotencyKey!="" && _dictIdempotent.TryGetValue("sessions:"+idempotencyKey,out (int status,string body,string eTag) replay)) {
@@ -453,13 +462,18 @@ namespace OpenPmsApi.Tests {
 			_dictAccessTokens[accessToken]=sessionNum;
 			_dictRefreshTokens[refreshToken]=sessionNum;
 			DateTimeOffset now=DateTimeOffset.UtcNow;
+			if(!_dictSessionExpires.TryGetValue(sessionNum,out DateTimeOffset dateTimeExpires)) {
+				dateTimeExpires=now.AddHours(12);
+				_dictSessionExpires[sessionNum]=dateTimeExpires;
+			}
 			return new AuthSessionIssued {
 				SessionNum=sessionNum,
 				Kind="Staff",
 				ClientNum=1,
 				UserNum=userNum,
 				DateTimeStart=now,
-				ExpiresAt=now.AddHours(12),
+				ExpiresAt=dateTimeExpires,
+				IdleTimeout=SessionIdleTimeout,
 				State="Active",
 				AccessToken=accessToken,
 				AccessTokenExpiresAt=now+AccessTokenLifetime,

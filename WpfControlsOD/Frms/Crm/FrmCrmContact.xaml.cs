@@ -476,7 +476,7 @@ namespace OpenPmsDental {
 			butBoxSave.IsEnabled=canWrite;
 			SetStripEnabled();
 			if(!_crmUi.Session.IsApiAnswering || _crmUi.Session.State==CrmState.Ended) {
-				ShowMessage(_crmUi.Session.State==CrmState.Ended ? ApiSession.MessageEnded
+				ShowMessage(_crmUi.Session.State==CrmState.Ended ? _crmUi.Session.MessageEnded
 					: "The OpenPMS API is not answering; changes cannot be saved until it is back.",isProblem:true);
 			}
 		}

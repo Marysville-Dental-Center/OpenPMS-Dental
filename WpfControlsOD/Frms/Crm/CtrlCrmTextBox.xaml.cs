@@ -275,6 +275,7 @@ namespace OpenPmsDental {
 				CanCheck=crmPermissions.CanCheckText,
 				IsNoCallerId=_crmTextTarget.IsNoCallerId,
 				State=crmUi.Session.State,
+				MessageEnded=crmUi.Session.MessageEnded,
 				IsApiAnswering=crmUi.Session.IsApiAnswering,
 				Check=_commSendCheck,
 				CodeRefusedAtSend=_codeRefusedAtSend,

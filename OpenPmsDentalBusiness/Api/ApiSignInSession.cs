@@ -1,0 +1,242 @@
+// API-RECONNECT (docs/specs/openpms-api-mode.md, section 3.13): the signed-in user's API session for one sign-in after another, kept by
+// ApiConnection: opened on first use, one open at a time, the capabilities read with it, the sign-in's event stream beside it; and, once the
+// session timed out (its 12 hours, or idle), a new one for the same sign-in at the user's next activity. An early end stays final. No static
+// state: ApiConnection holds the process's one instance; the tests make their own with a fake API and a clock they move.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Diagnostics;
+using System.Threading;
+
+namespace OpenPmsDentalBusiness.Api {
+	///<summary>The sign-in's session (3.5, 3.13). funcOpen opens a session for the user signed in now (ApiSession.Open; it throws
+	///ApiConfigurationException without an address or a user, ApiException when the API refuses or is down). Thread-safe: one lock; the open (network
+	///I/O) runs outside it, one at a time, while log off may take the lock on the UI thread.</summary>
+	public sealed class ApiSignInSession {
+		///<summary>A reopen that got no answer is not tried again sooner than this (a technical bound: no loop against an API that is down).</summary>
+		public static readonly TimeSpan ReopenRetryInterval=TimeSpan.FromSeconds(30);
+		///<summary>How long a call waits for another thread's open (the open and the capabilities' read, each within a call's time limit and its retry)
+		///before it gives up.</summary>
+		public static readonly TimeSpan OpenWaitLimit=TimeSpan.FromTicks(ApiTransport.DefaultTimeout.Ticks*3);
+		public const string MessageSignedOut="The user signed out while the OpenPMS API session was being opened.";
+		public const string MessageOpening="The OpenPMS API session is still being opened. Try again in a moment.";
+		private readonly object _lock=new object();
+		private readonly Func<ApiSession> _funcOpen;
+		private readonly TimeProvider _timeProvider;
+		private readonly Func<DateTimeOffset> _funcLastActivity;
+		private readonly Action<string> _actionLog;
+		private ApiSession? _apiSession;
+		///<summary>What the server serves, read when the session opened (GET /capabilities); null when it could not be read.</summary>
+		private SystemCapabilities? _systemCapabilities;
+		///<summary>API-EVENTS: the sign-in's event stream (GetEvents), kept through a reopen, ended with the sign-in.</summary>
+		private ApiEventStream? _apiEventStream;
+		///<summary>Counts the sign-ins' ends (EndSignIn), so a session opened outside the lock for a user who has since logged off is not kept.</summary>
+		private long _generationSignIn;
+		///<summary>A thread is opening the session now (the first open or a reopen); the others wait for it.</summary>
+		private bool _isOpening;
+		///<summary>The API refused a reopen in this sign-in: final, as an early end.</summary>
+		private bool _isEndFinal;
+		///<summary>When the last reopen got no answer, or null.</summary>
+		private DateTimeOffset? _dateTimeReopenFailed;
+
+		///<summary>funcLastActivity: the user's last input in the program (Security.DateTimeLastActivity), on timeProvider's clock.</summary>
+		public ApiSignInSession(Func<ApiSession> funcOpen,TimeProvider timeProvider,Func<DateTimeOffset> funcLastActivity,Action<string> actionLog) {
+			_funcOpen=funcOpen;
+			_timeProvider=timeProvider;
+			_funcLastActivity=funcLastActivity;
+			_actionLog=actionLog;
+		}
+
+		///<summary>Which sign-in this is: changes at each EndSignIn.</summary>
+		public long GetGenerationSignIn() {
+			lock(_lock) {
+				return _generationSignIn;
+			}
+		}
+
+		///<summary>3.13, a pure function: whether a session that ended (apiSessionEnd at dateTimeEnded) may be replaced now by a new one for the same
+		///sign-in: only after a time-out, only when the user's last input came after the end, and, with an idle time-out, within it of now.</summary>
+		public static bool MayReopen(ApiSessionEnd apiSessionEnd,DateTimeOffset dateTimeEnded,TimeSpan? timeSpanIdle,DateTimeOffset dateTimeLastActivity,
+			DateTimeOffset dateTimeNow)
+		{
+			if(apiSessionEnd!=ApiSessionEnd.Expired && apiSessionEnd!=ApiSessionEnd.Idle) {
+				return false;
+			}
+			if(dateTimeLastActivity<=dateTimeEnded) {
+				return false;
+			}
+			if(timeSpanIdle!=null && timeSpanIdle.Value>TimeSpan.Zero && dateTimeNow-dateTimeLastActivity>timeSpanIdle.Value) {
+				return false;
+			}
+			return true;
+		}
+
+		///<summary>The sign-in's session, opened on first use; after a time-out, a new one at the user's next activity (3.13). generationSignIn (not
+		///null): work asked in that sign-in; once it has ended this throws ApiException signed_out and never opens a session for whoever is signed in
+		///now. Throws ApiConfigurationException, ApiException (the API refused or is down), and ApiException 401 with ApiSession.MessageEnded (ended
+		///early: final for the sign-in) or ApiSession.MessageTimedOut (timed out, no input since).</summary>
+		public ApiSession GetSession(long? generationSignIn) {
+			long generation;
+			ApiSession? apiSessionEnded;
+			lock(_lock) {
+				Stopwatch stopwatch=Stopwatch.StartNew();
+				while(true) {
+					if(generationSignIn!=null && generationSignIn.Value!=_generationSignIn) {
+						throw new ApiException(ApiOperations.CreateAuthSession.OperationId,0,"signed_out","",MessageSignedOut);
+					}
+					if(_apiSession!=null && _apiSession.IsOpen) {
+						return _apiSession;
+					}
+					if(!_isOpening) {
+						break;
+					}
+					TimeSpan timeSpanWait=OpenWaitLimit-stopwatch.Elapsed;
+					if(timeSpanWait<=TimeSpan.Zero) {
+						throw new ApiUnavailableException(ApiOperations.CreateAuthSession.OperationId,MessageOpening);
+					}
+					Monitor.Wait(_lock,timeSpanWait);
+				}
+				apiSessionEnded=_apiSession;
+				if(apiSessionEnded!=null) {
+					CheckReopenLocked(apiSessionEnded);//throws when it stays ended for now
+				}
+				_isOpening=true;
+				generation=_generationSignIn;
+			}
+			return OpenOutsideLock(generation,apiSessionEnded);
+		}
+
+		///<summary>Throws unless the ended session may be replaced now.</summary>
+		private void CheckReopenLocked(ApiSession apiSessionEnded) {
+			string operationId=ApiOperations.CreateAuthSession.OperationId;
+			if(_isEndFinal || !apiSessionEnded.IsTimedOut) {
+				throw new ApiException(operationId,401,"session_ended","",ApiSession.MessageEnded);
+			}
+			DateTimeOffset dateTimeNow=_timeProvider.GetUtcNow();
+			if(!MayReopen(apiSessionEnded.EndReason,apiSessionEnded.DateTimeEnded,apiSessionEnded.IdleTimeout,_funcLastActivity(),dateTimeNow)) {
+				throw apiSessionEnded.MakeEndedException(operationId);
+			}
+			if(_dateTimeReopenFailed!=null && dateTimeNow-_dateTimeReopenFailed.Value<ReopenRetryInterval) {
+				throw apiSessionEnded.MakeEndedException(operationId);
+			}
+		}
+
+		private ApiSession OpenOutsideLock(long generation,ApiSession? apiSessionEnded) {
+			ApiSession? apiSessionOpened=null;
+			SystemCapabilities? systemCapabilities=null;
+			bool isDone=false;
+			try {
+				//API-2 (3.7.1): opened outside the lock, because opening is network I/O (up to the time-out against a server that is down) and log off
+				//takes the lock on the UI thread. The sign-in generation says whether the user is still the one this session was opened for.
+				apiSessionOpened=_funcOpen();
+				//3.9: what the server serves, read once when the session opens, also outside the lock; null (logged) when it cannot be read.
+				systemCapabilities=ReadCapabilities(apiSessionOpened);
+				isDone=true;
+			}
+			catch(ApiException ex) when(apiSessionEnded!=null) {
+				lock(_lock) {
+					if(generation==_generationSignIn) {
+						if(ex.Status>=400 && ex.Status<500) {
+							//3.13: the API refused the new session (the user hidden or locked, the certificate): final for the sign-in.
+							_isEndFinal=true;
+							_actionLog("The OpenPMS API refused a new session for the same sign-in after session "+apiSessionEnded.SessionNum
+								+" timed out; it stays ended: "+ex.ToLogLine());
+							throw new ApiException(ex.OperationId,401,"session_ended",ex.RequestId,ApiSession.MessageEnded,null,ex);
+						}
+						_dateTimeReopenFailed=_timeProvider.GetUtcNow();//no answer: tried again at a later call, not sooner than the interval
+					}
+				}
+				throw;
+			}
+			finally {
+				if(!isDone) {
+					lock(_lock) {
+						_isOpening=false;
+						Monitor.PulseAll(_lock);
+					}
+				}
+			}
+			ApiSession? apiSessionKept=null;
+			lock(_lock) {
+				_isOpening=false;
+				Monitor.PulseAll(_lock);
+				if(generation==_generationSignIn) {
+					if(_apiSession==null || !_apiSession.IsOpen) {
+						_apiSession=apiSessionOpened;
+						_systemCapabilities=systemCapabilities;
+						_dateTimeReopenFailed=null;
+						if(apiSessionEnded!=null) {
+							_actionLog("The OpenPMS API session "+apiSessionEnded.SessionNum+" timed out ("+apiSessionEnded.EndReason+"); session "
+								+apiSessionOpened.SessionNum+" opened for the same sign-in.");
+						}
+						return apiSessionOpened;
+					}
+					apiSessionKept=_apiSession;//another thread opened one meanwhile: that one is kept
+				}
+			}
+			try {
+				apiSessionOpened.Revoke();
+			}
+			catch(ApiException ex) {
+				_actionLog("An extra OpenPMS API session could not be revoked; the API ends it by inactivity: "+ex.ToLogLine());
+			}
+			if(apiSessionKept==null) {
+				throw new ApiException(ApiOperations.CreateAuthSession.OperationId,0,"signed_out","",MessageSignedOut);
+			}
+			return apiSessionKept;
+		}
+
+		///<summary>3.9: what the server serves, read once when the session opens; null (logged) when it cannot be read: the session still works.</summary>
+		private SystemCapabilities? ReadCapabilities(ApiSession apiSession) {
+			try {
+				return apiSession.Send<SystemCapabilities>(new ApiCall(ApiOperations.GetCapabilities)).Value;
+			}
+			catch(ApiException ex) {
+				_actionLog("The OpenPMS API's capabilities could not be read: "+ex.ToLogLine());
+				return null;
+			}
+		}
+
+		///<summary>The capabilities read when the sign-in's session opened, while it is open; null otherwise. Never sends anything.</summary>
+		public SystemCapabilities? GetCapabilities() {
+			lock(_lock) {
+				if(_apiSession==null || !_apiSession.IsOpen) {
+					return null;
+				}
+				return _systemCapabilities;
+			}
+		}
+
+		///<summary>The sign-in's event stream, made (not started) by funcCreate(generation) once the session is open and its capabilities list
+		///streamEvents; null otherwise. Kept through a reopen (it opens through the sign-in's current session), ended with the sign-in. Never sends
+		///anything.</summary>
+		public ApiEventStream? GetEvents(Func<long,ApiEventStream> funcCreate) {
+			lock(_lock) {
+				if(_apiSession==null || !_apiSession.IsOpen || !ApiEventStream.IsServed(_systemCapabilities)) {
+					return null;
+				}
+				if(_apiEventStream==null) {
+					_apiEventStream=funcCreate(_generationSignIn);
+				}
+				return _apiEventStream;
+			}
+		}
+
+		///<summary>Ends the sign-in (log off, user switch, exit): forgets its session, capabilities and stream and moves the generation on, so nothing
+		///opened for it is kept. Returns the session and the stream for the caller to sign out and stop. Never sends anything.</summary>
+		public ApiSession? EndSignIn(out ApiEventStream? apiEventStream) {
+			lock(_lock) {
+				ApiSession? apiSession=_apiSession;
+				apiEventStream=_apiEventStream;
+				_apiSession=null;
+				_systemCapabilities=null;
+				_apiEventStream=null;
+				_isEndFinal=false;
+				_dateTimeReopenFailed=null;
+				_generationSignIn++;
+				Monitor.PulseAll(_lock);
+				return apiSession;
+			}
+		}
+	}
+}

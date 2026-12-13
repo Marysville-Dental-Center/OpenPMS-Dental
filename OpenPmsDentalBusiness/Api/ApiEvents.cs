@@ -248,10 +248,20 @@ namespace OpenPmsDentalBusiness.Api {
 			}
 		}
 
+		///<summary>API-RECONNECT (openpms-api-mode.md 3.13): told once when the connection is closed (disposed), so its session counts it as in use
+		///until then. Set by ApiSession.</summary>
+		internal Action? ActionClosed {
+			get { return _actionClosedOnce; }
+			set { _actionClosedOnce=value; }
+		}
+		private Action? _actionClosedOnce;
+
 		public void Dispose() {
 			_stream.Dispose();
 			_httpResponseMessage.Dispose();
 			_memoryStreamLine.Dispose();
+			Action? actionClosed=Interlocked.Exchange(ref _actionClosedOnce,null);
+			actionClosed?.Invoke();
 		}
 	}
 }

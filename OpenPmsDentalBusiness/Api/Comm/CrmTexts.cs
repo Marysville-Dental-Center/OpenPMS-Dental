@@ -172,6 +172,8 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 		public bool CanCheck { get; set; }
 		public bool IsNoCallerId { get; set; }
 		public CrmState State { get; set; }=CrmState.Available;
+		///<summary>API-RECONNECT: the words while Ended (CrmSession.MessageEnded): the time-out's or the early end's.</summary>
+		public string MessageEnded { get; set; }=ApiSession.MessageEnded;
 		public bool IsApiAnswering { get; set; }=true;
 		///<summary>The last check's answer; null before the first, or without Text Message View.</summary>
 		public CommSendCheck? Check { get; set; }
@@ -224,9 +226,9 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 			}
 			crmTextBandState.Kind=CrmTextBandKind.Box;
 			if(crmTextBandInput.State==CrmState.Ended) {
-				//For good: the banner's words, the draft can still be copied (14.11).
+				//The banner's words, the draft can still be copied (14.11): for good after an early end, until the CRM reconnects after a time-out.
 				crmTextBandState.IsBoxReadOnly=true;
-				crmTextBandState.Message=ApiSession.MessageEnded;
+				crmTextBandState.Message=crmTextBandInput.MessageEnded;
 				crmTextBandState.IsMessageProblem=true;
 				return crmTextBandState;
 			}
@@ -455,6 +457,13 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 			if(!(exception is ApiException apiException)) {
 				crmTextSendOutcome.IsRefusal=true;
 				crmTextSendOutcome.Message="Not sent: "+exception.Message;
+				return crmTextSendOutcome;
+			}
+			if(ApiSession.IsTimedOutException(apiException)) {
+				//API-RECONNECT (openpms-api-mode.md 3.13): refused before anything was sent; words, picture and key kept, and pressed again it goes
+				//through the session opened for the sign-in after this very input.
+				crmTextSendOutcome.IsNoAnswer=true;
+				crmTextSendOutcome.Message=ApiSession.MessageTimedOut;
 				return crmTextSendOutcome;
 			}
 			if(apiException.Message==ApiSession.MessageEnded) {

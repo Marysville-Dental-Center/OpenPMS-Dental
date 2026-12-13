@@ -118,6 +118,12 @@ These were in Setup > OpenPMS API > Practice settings in 0.2.
 
 On a computer set up for the OpenPMS API the **CRM** module, the toolbar's **Inbox**, **Communication** and **Setup** > **CRM** are always
 there. If the API is not answering, or its server does not offer the CRM, the module says why and what to do; click **Refresh** once it is
-fixed. Without the Communication Contacts permission, a click says the permission is needed.
+fixed (the CRM also asks again at every refresh). Without the Communication Contacts permission, a click says the permission is needed.
+
+If the banner says **"The connection to the OpenPMS API timed out; it reconnects when you use the program."**, the API session ran out
+(after 12 hours, or after the practice's log-off-after-inactivity while nobody used the computer). Just keep working: the program opens a
+new session for you at your next key press or mouse move, and the CRM is back within one refresh, with its windows and drafts kept. No
+restart is needed. Only **"The OpenPMS API session has ended. Log off and sign in again."** (the session was ended on purpose, for example
+by an administrator) still needs a log off and a new sign-in.
 
 Reference: [the CRM](../specs/crm.md), sections 11, 12 and 14; [where UI elements go](../specs/ui-organization.md), 4.3.

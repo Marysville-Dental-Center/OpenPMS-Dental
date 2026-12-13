@@ -23,7 +23,8 @@ through the OpenPMS API](../how-to/send-claims-through-the-openpms-api.md), "Eve
   a new pattern reconnects at once. The last `EventNum` is kept in memory and sent as `Last-Event-ID`; `reset` tells every subscriber to
   read again, and a subscriber may also read again on every connect (the report retrieval's catch-up). Reconnects after 1, 2, 5, 10, 30,
   then every 60 seconds (from the first again once it was connected); a `401` after the refresh stops it for the sign-in (the session
-  ended). Closed while the user is inactive past the alert poll's limit (`Security.DateTimeLastActivity`, 3.5 of the API mode: nothing
+  ended early; since [API-RECONNECT](API-RECONNECT.md) a session that timed out leaves it waiting, and it connects again through the new
+  session). Closed while the user is inactive past the alert poll's limit (`Security.DateTimeLastActivity`, 3.5 of the API mode: nothing
   keeps an idle session alive), within 5 seconds also when nothing arrives, and reopened at the next input. State: Off, Connected, or Not
   connected with why.
 - **A subscriber's read again** (`Api/ApiEventRefresh`): off the UI thread, one at a time, one more queued with the latest state however

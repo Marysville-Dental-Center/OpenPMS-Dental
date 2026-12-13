@@ -1,5 +1,6 @@
 // CRM-1: whether the CRM is there for the signed-in user, what the server serves of it, what the user may do, and the refresh setting and state
 // (docs/specs/crm.md, sections 11.1, 11.5 and 11.6). No window and no static state: the main window owns one CrmSession per sign-in.
+// API-RECONNECT (openpms-api-mode.md 3.13): Ended after a time-out and NotServed are asked again at each refresh while the user is active.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -14,14 +15,15 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 		Off,
 		///<summary>The user has no Communication Contacts: no session is opened.</summary>
 		NoPermission,
-		///<summary>The server does not serve CRM-1's core operations (or another major version of the specification): final until the next sign-in.
-		///</summary>
+		///<summary>The server does not serve CRM-1's core operations (or another major version of the specification): asked again at every refresh
+		///(API-RECONNECT), so the CRM appears when the API serves it.</summary>
 		NotServed,
 		///<summary>The API could not be asked (down, the session refused) before the module first appeared: asked again at every refresh.</summary>
 		Unavailable,
 		Available,
-		///<summary>Once Available, the session ended (ApiSession.MessageEnded): the module stays with a banner, writes are disabled and polling stops,
-		///because the program never opens another session for the same sign-in (review finding 5).</summary>
+		///<summary>Once Available, the session ended: the module stays with a banner and writes are disabled. Ended early (ApiSession.MessageEnded,
+		///IsEndFinal) it stays so for the sign-in and polling stops; timed out (ApiSession.MessageTimedOut) it is asked again at each refresh while the
+		///user is active, and Available once the program has opened a new session (API-RECONNECT, openpms-api-mode.md 3.13).</summary>
 		Ended,
 	}
 
@@ -164,10 +166,29 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 		///sign-in); false shows the not-answering banner and disables writes.</summary>
 		public bool IsApiAnswering { get; private set; }=true;
 
-		///<summary>Asks again: only an Unavailable CRM, at each refresh, before the module first appeared. Once Available or Ended nothing here changes
-		///the state (presence is fixed at sign-in, review finding 5). Returns whether the state changed.</summary>
+		///<summary>Ended early: final for the sign-in (ApiSession.MessageEnded). False while the CRM is not Ended, and for a time-out.</summary>
+		public bool IsEndFinal { get; private set; }
+
+		///<summary>The banner's words while Ended: the time-out's (it reconnects) or the early end's (log off and sign in again).</summary>
+		public string MessageEnded {
+			get {
+				return IsEndFinal ? ApiSession.MessageEnded : ApiSession.MessageTimedOut;
+			}
+		}
+
+		///<summary>Whether the refresh asks again (Recheck) rather than polls: Unavailable, NotServed, and Ended after a time-out (API-RECONNECT).</summary>
+		public bool IsRecheckDue {
+			get {
+				return State==CrmState.Unavailable || State==CrmState.NotServed || (State==CrmState.Ended && !IsEndFinal);
+			}
+		}
+
+		///<summary>Asks again, at each refresh: an Unavailable or NotServed CRM, and since API-RECONNECT (3.13) an Ended one whose session timed out,
+		///through funcSession (ApiConnection.GetSession opens a new session for the sign-in after the user's activity), then the full check: the
+		///capabilities, the permissions and the time zone anew. Available, and Ended early, are never changed here (presence is fixed at sign-in,
+		///review finding 5). Returns whether the state changed.</summary>
 		public bool Recheck(bool hasAddress,Func<EnumPermType,bool> funcIsAuthorized,Func<ApiSession> funcSession,Action<string>? actionLog=null) {
-			if(State==CrmState.Available || State==CrmState.Ended) {
+			if(State==CrmState.Available || (State==CrmState.Ended && IsEndFinal)) {
 				return false;
 			}
 			CrmState crmStateOld=State;
@@ -180,9 +201,20 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 				}
 				catch(ApiException ex) {
 					reason=ex.Message;
+					if(crmStateOld==CrmState.Ended) {
+						//Still ended: timed out with no activity since, or the API not answering the new session (asked again next time); or now
+						//final (the API refused the new session, or it ended early). The module stays with its banner either way.
+						IsEndFinal=ApiSession.IsEndedException(ex) && !ApiSession.IsTimedOutException(ex);
+						Reason=MessageEnded;
+						return IsEndFinal;
+					}
 				}
 			}
 			State=CrmAvailability.Decide(hasAddress,hasPermission,systemCapabilities);
+			IsEndFinal=false;
+			if(State==CrmState.Available) {
+				IsApiAnswering=true;
+			}
 			if(State==CrmState.Available && systemCapabilities!=null) {
 				Permissions=new CrmPermissions(ApiRouting.GetOperationsListed(systemCapabilities),funcIsAuthorized);
 				TimeZone=CommFormat.ResolveTimeZone(systemCapabilities.TimeZone,actionLog);
@@ -209,14 +241,16 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 		}
 
 		///<summary>A refresh of an Available CRM answered (true) or not (false). The module stays either way; a session that ended turns the CRM
-		///Ended for the rest of the sign-in. Returns whether what the banner shows changed.</summary>
+		///Ended: for the rest of the sign-in when it ended early, until a refresh finds a new session when it timed out (API-RECONNECT). Returns
+		///whether what the banner shows changed.</summary>
 		public bool ApplyRefresh(bool isAnswering,ApiException? apiException) {
 			if(State!=CrmState.Available) {
 				return false;
 			}
-			if(apiException!=null && apiException.Message==ApiSession.MessageEnded) {
+			if(ApiSession.IsEndedException(apiException)) {
 				State=CrmState.Ended;
-				Reason=ApiSession.MessageEnded;
+				IsEndFinal=!ApiSession.IsTimedOutException(apiException);
+				Reason=MessageEnded;
 				IsApiAnswering=false;
 				return true;
 			}

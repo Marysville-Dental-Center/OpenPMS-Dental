@@ -56,4 +56,9 @@ to the API uses it on every computer from then on; there is nothing to turn on.
 On a computer without an API address, or while the API is not answering, that part cannot be used: its windows say why and offer
 **Retry** where it helps. Nothing is written to the database instead. **Help** > **About** lists the parts that use the API.
 
-Reference: [the program's API mode](../specs/openpms-api-mode.md), sections 3.4 and 3.9.
+A signed-in user's API session lasts at most 12 hours, and ends sooner when nobody uses the computer for the practice's
+log-off-after-inactivity. Then the program says "The connection to the OpenPMS API timed out; it reconnects when you use the program."
+and opens a new session for the same user at their next key press or mouse move; nobody needs to restart. A session an administrator
+ended stays ended until the user logs off and signs in again.
+
+Reference: [the program's API mode](../specs/openpms-api-mode.md), sections 3.4, 3.9 and 3.13.

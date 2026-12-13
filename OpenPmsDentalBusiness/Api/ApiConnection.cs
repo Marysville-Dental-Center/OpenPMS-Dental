@@ -1,5 +1,6 @@
 // The process's OpenPMS API connection, and what Help > About shows of it. Package API-0 (docs/specs/openpms-api-mode.md, sections 3.4, 3.5 and
 // 3.11); API-0b (section 3.9) moved Setup's Test and the saving of the address to the connection settings tool and added the About summary.
+// API-RECONNECT (section 3.13): the sign-in's session is kept by ApiSignInSession, which reopens a session that timed out at the user's next activity.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -21,14 +22,10 @@ namespace OpenPmsDentalBusiness.Api {
 		private static bool _isAddressRead;
 		private static ApiAddress? _apiAddress;
 		private static ApiTransport? _apiTransport;
-		private static ApiSession? _apiSession;
-		///<summary>What the server serves, read when the session opened (GET /capabilities); null when it could not be read.</summary>
-		private static SystemCapabilities? _systemCapabilities;
-		///<summary>API-EVENTS: this sign-in's event stream (GetEvents), ended with the session.</summary>
-		private static ApiEventStream? _apiEventStream;
-		public const string MessageSignedOut="The user signed out while the OpenPMS API session was being opened.";
-		///<summary>Counts the sign-ins' ends (EndSession), so a session opened outside the lock for a user who has since logged off is not kept.</summary>
-		private static long _generationSignIn;
+		public const string MessageSignedOut=ApiSignInSession.MessageSignedOut;
+		///<summary>API-RECONNECT (3.13): the signed-in user's session, sign-in after sign-in: its capabilities, its event stream, and the reopen after
+		///a time-out on the user's activity (Security.DateTimeLastActivity).</summary>
+		private static readonly ApiSignInSession _apiSignInSession=new ApiSignInSession(OpenForUserSignedIn,TimeProvider.System,GetLastActivity,ApiLog.Write);
 
 		///<summary>The ETags read in this sign-in's session; cleared when it ends.</summary>
 		public static ApiETags ETags { get; }=new ApiETags();
@@ -41,9 +38,16 @@ namespace OpenPmsDentalBusiness.Api {
 
 		///<summary>Which sign-in this is: changes at each EndSession. A job that carries it (RecallSyncs) uses this sign-in's session only.</summary>
 		public static long GetGenerationSignIn() {
-			lock(_lock) {
-				return _generationSignIn;
+			return _apiSignInSession.GetGenerationSignIn();
+		}
+
+		///<summary>3.13: the user's last input in the program (key press or mouse move in any of its windows), MinValue before any.</summary>
+		private static DateTimeOffset GetLastActivity() {
+			DateTime dateTimeLastActivity=Security.DateTimeLastActivity;
+			if(dateTimeLastActivity.Year<2) {
+				return DateTimeOffset.MinValue;
 			}
+			return new DateTimeOffset(DateTime.SpecifyKind(dateTimeLastActivity,DateTimeKind.Local));
 		}
 
 		///<summary>For ApiRouting.IsRouted: opens this sign-in's session when it is not open (GetSession's exceptions), then what the server serves.
@@ -96,32 +100,25 @@ namespace OpenPmsDentalBusiness.Api {
 		}
 
 		///<summary>The signed-in user's session, opened on first use. Throws ApiConfigurationException (no address, no user, no certificate or CA),
-		///ApiException (the API refused or is down), and ApiException with ApiSession.MessageEnded once this sign-in's session has ended: the program
-		///never opens another for the same sign-in, which would undo a revocation (3.5).</summary>
+		///ApiException (the API refused or is down), and ApiException 401 once this sign-in's session has ended: ApiSession.MessageEnded when the API
+		///ended it early (final for the sign-in: a revocation is never undone), ApiSession.MessageTimedOut when it timed out (its 12 hours, or idle)
+		///and the user has not used the program since; at the user's next activity a new session is opened for the same sign-in (3.13).</summary>
 		public static ApiSession GetSession() {
-			return GetSessionOfSignIn(null);
+			return _apiSignInSession.GetSession(null);
 		}
 
 		///<summary>PERF-FIX: GetSession for work asked in the sign-in generationSignIn (GetGenerationSignIn): once that sign-in has ended it throws
 		///ApiException signed_out and never opens a session for whoever is signed in now.</summary>
 		public static ApiSession GetSession(long generationSignIn) {
-			return GetSessionOfSignIn(generationSignIn);
+			return _apiSignInSession.GetSession(generationSignIn);
 		}
 
-		private static ApiSession GetSessionOfSignIn(long? generationSignIn) {
+		///<summary>Opens a session for the user signed in now (ApiSignInSession calls it outside its lock): the address, the user and the transport
+		///read under this class's lock, then createAuthSession.</summary>
+		private static ApiSession OpenForUserSignedIn() {
 			ApiTransport apiTransport;
 			Userod? userod;
-			long generation;
 			lock(_lock) {
-				if(generationSignIn!=null && generationSignIn.Value!=_generationSignIn) {
-					throw new ApiException(ApiOperations.CreateAuthSession.OperationId,0,"signed_out","",MessageSignedOut);
-				}
-				if(_apiSession!=null) {
-					if(!_apiSession.IsOpen) {
-						throw new ApiException(ApiOperations.CreateAuthSession.OperationId,401,"session_ended","",ApiSession.MessageEnded);
-					}
-					return _apiSession;
-				}
 				ApiAddress apiAddress=GetAddress()??throw new ApiConfigurationException("No OpenPMS API address is set on this computer (the connection settings tool, OpenPMS API).");
 				userod=Security.CurUser;
 				if(userod==null || userod.UserNum<=0) {
@@ -132,73 +129,24 @@ namespace OpenPmsDentalBusiness.Api {
 					FailFast.SetRecheck(ApiFailFast.MakeHealthCheck(_apiTransport));//PERF-FIX: the background recheck while the API does not answer
 				}
 				apiTransport=_apiTransport;
-				generation=_generationSignIn;
 			}
-			//API-2 (3.7.1): opened outside the lock, because opening is network I/O (up to the time-out against a server that is down) and log off
-			//takes the lock on the UI thread. The sign-in generation says whether the user is still the one this session was opened for.
-			ApiSession apiSessionOpened=ApiSession.Open(apiTransport,TimeProvider.System,userod.UserNum,GetAuthMethod(userod),ODEnvironment.MachineName,
-				GetClinicNum());
-			//3.9: what the server serves, read once when the session opens, also outside the lock; null (logged) when it cannot be read.
-			SystemCapabilities? systemCapabilities=ReadCapabilities(apiSessionOpened);
-			ApiSession? apiSessionKept=null;
-			lock(_lock) {
-				if(generation==_generationSignIn) {
-					if(_apiSession==null) {
-						_apiSession=apiSessionOpened;
-						_systemCapabilities=systemCapabilities;
-						return apiSessionOpened;
-					}
-					apiSessionKept=_apiSession;//another thread opened one meanwhile: that one is kept
-				}
-			}
-			try {
-				apiSessionOpened.Revoke();
-			}
-			catch(ApiException ex) {
-				ApiLog.Write("An extra OpenPMS API session could not be revoked; the API ends it by inactivity: "+ex.ToLogLine());
-			}
-			if(apiSessionKept==null) {
-				throw new ApiException(ApiOperations.CreateAuthSession.OperationId,0,"signed_out","",MessageSignedOut);
-			}
-			return apiSessionKept;
-		}
-
-		///<summary>3.9: what the server serves, read once when the session opens; null (logged) when it cannot be read: the session still works.</summary>
-		private static SystemCapabilities? ReadCapabilities(ApiSession apiSession) {
-			try {
-				return apiSession.Send<SystemCapabilities>(new ApiCall(ApiOperations.GetCapabilities)).Value;
-			}
-			catch(ApiException ex) {
-				ApiLog.Write("The OpenPMS API's capabilities could not be read: "+ex.ToLogLine());
-				return null;
-			}
+			return ApiSession.Open(apiTransport,TimeProvider.System,userod.UserNum,GetAuthMethod(userod),ODEnvironment.MachineName,GetClinicNum());
 		}
 
 		///<summary>The capabilities read when this sign-in's session opened, while it is open; null when the API is off, no session was opened (API-0b
 		///routes no area, so nothing opens one at sign-in yet), it has ended, or they could not be read. Never sends anything.</summary>
 		public static SystemCapabilities? GetCapabilities() {
-			lock(_lock) {
-				if(_apiSession==null || !_apiSession.IsOpen) {
-					return null;
-				}
-				return _systemCapabilities;
-			}
+			return _apiSignInSession.GetCapabilities();
 		}
 
 		///<summary>API-EVENTS (docs/specs/clearinghouse-followups.md, section 7): the sign-in's event stream, made (not started) once this sign-in's
-		///session is open and its capabilities list streamEvents; null otherwise. Kept beside the session it uses and ended with it (EndSession).
-		///Never sends anything.</summary>
+		///session is open and its capabilities list streamEvents; null otherwise. The sign-in's, ended with it (EndSession); API-RECONNECT (3.13): it
+		///opens through the sign-in's current session, so after a reopen it connects again by itself. Never sends anything.</summary>
 		public static ApiEventStream? GetEvents() {
-			lock(_lock) {
-				if(_apiSession==null || !_apiSession.IsOpen || !ApiEventStream.IsServed(_systemCapabilities)) {
-					return null;
-				}
-				if(_apiEventStream==null) {
-					ApiSession apiSession=_apiSession;
-					_apiEventStream=new ApiEventStream(apiSession.OpenEventStreamAsync,TimeProvider.System);
-				}
-				return _apiEventStream;
-			}
+			return _apiSignInSession.GetEvents(generation => new ApiEventStream(
+				(types,lastEventId,readTimeout,isBackground,cancellationToken) => GetSession(generation)
+					.OpenEventStreamAsync(types,lastEventId,readTimeout,isBackground,cancellationToken),
+				TimeProvider.System));
 		}
 
 		///<summary>How the program signed the user in: the Windows sign-in when domain log-in is on and the user has a domain account, else its own.
@@ -227,16 +175,7 @@ namespace OpenPmsDentalBusiness.Api {
 			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
 				ApiLog.Write("The queued recall syncs could not be finished before the sign-in ended: "+ex.GetType().Name);
 			}
-			ApiSession? apiSession;
-			ApiEventStream? apiEventStream;
-			lock(_lock) {
-				apiSession=_apiSession;
-				_apiSession=null;
-				_systemCapabilities=null;
-				apiEventStream=_apiEventStream;
-				_apiEventStream=null;
-				_generationSignIn++;
-			}
+			ApiSession? apiSession=_apiSignInSession.EndSignIn(out ApiEventStream? apiEventStream);
 			apiEventStream?.Dispose();//API-EVENTS: the stream ends before its session (never waits)
 			ETags.Clear();
 			if(apiSession==null) {
