@@ -296,12 +296,14 @@ namespace OpenPmsDental{
 			if(_formArManager==null || _formArManager.IsDisposed) {
 				List<string> listRefusalMessages;
 				bool isApiUnavailable;
-				while(!ValidateConnectionDetails(out listRefusalMessages,out isApiUnavailable)) {//only validate connection details if the ArManager form does not exist yet
+				bool isHostKeyRefused;
+				while(!ValidateConnectionDetails(out listRefusalMessages,out isApiUnavailable,out isHostKeyRefused)) {//only validate connection details if the ArManager form does not exist yet
 					if(isApiUnavailable) {
 						return;//Told already.
 					}
-					//OS-VENDOR: the OpenPMS API tests the connection and records a refused host key for Setup, SSH Host Keys; its message names it.
-					if(listRefusalMessages.Any(x => x.IndexOf("host key",StringComparison.OrdinalIgnoreCase)>=0)) {
+					//OS-VENDOR: the OpenPMS API tests the connection and records a refused host key for Setup, SSH Host Keys; the test's FailureCode
+					//host_key_refused says so (never its message's wording).
+					if(isHostKeyRefused) {
 						//The server's host key is not the stored one (SshHostKeyCheck). Retyping the program link does not help; Setup, SSH Host Keys does.
 						string msgRefused=Lan.g(this,"The SFTP server of the Transworld (TSI) program link was refused for its SSH host key.")+"\r\n\r\n"
 							+string.Join("\r\n\r\n",listRefusalMessages);
@@ -986,10 +988,12 @@ namespace OpenPmsDental{
 
 		///<summary>True when the Transworld program link's SFTP details of any of the user's clinics connect, as the OpenPMS API tests them
 		///(testSystemProgramLink, OS-VENDOR). listRefusalMessages: each failed test's reason, once. isApiUnavailable: no test could be made (the user was
-		///told).</summary>
-		private bool ValidateConnectionDetails(out List<string> listRefusalMessages,out bool isApiUnavailable) {
+		///told). isHostKeyRefused: a failed test's FailureCode was host_key_refused (ProgramLinkRules.IsHostKeyRefused).</summary>
+		private bool ValidateConnectionDetails(out List<string> listRefusalMessages,out bool isApiUnavailable,out bool isHostKeyRefused) {
 			listRefusalMessages=new List<string>();
 			isApiUnavailable=false;
+			isHostKeyRefused=false;
+			bool isAnyHostKeyRefused=false;//an out parameter cannot be used in a lambda
 			Program program=Programs.GetCur(ProgramName.Transworld);
 			List<long> listClinicNums=new List<long>();
 			if(PrefC.HasClinicsEnabled) {
@@ -1016,6 +1020,9 @@ namespace OpenPmsDental{
 							isAnyPassed=true;
 							return;
 						}
+						if(ProgramLinkRules.IsHostKeyRefused(systemProgramLinkTest)) {
+							isAnyHostKeyRefused=true;
+						}
 						reason=ProgramLinkRules.GetTestText(systemProgramLinkTest);
 					}
 					catch(OpenPmsDentalBusiness.Api.ApiException ex) {
@@ -1033,6 +1040,7 @@ namespace OpenPmsDental{
 				return false;
 			}
 			listRefusalMessages=listReasons;
+			isHostKeyRefused=!isAnyPassed && isAnyHostKeyRefused;
 			return isAnyPassed;
 		}
 		#endregion Methods - Private

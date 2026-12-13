@@ -3,11 +3,6 @@
 # LayoutSnapshotTests with OPMS_UI_LAYOUT_SNAPSHOT_WRITE=1; the test fails on any change that Data/fit-fixes.tsv does not list.
 # One file per rollout slice (UI-12T): the designer files a slice owns; unsliced.tsv the rest (a slice file wins over it).
 file	control	location	size	client_size
-OpenPmsDental/Forms/FormEmailSkipped.Designer.cs	labelIntro	8,8	584,32	
-OpenPmsDental/Forms/FormEmailSkipped.Designer.cs	gridMain	8,44	584,212	
-OpenPmsDental/Forms/FormEmailSkipped.Designer.cs	butCopy	8,268	75,24	
-OpenPmsDental/Forms/FormEmailSkipped.Designer.cs	butClose	517,268	75,24	
-OpenPmsDental/Forms/FormEmailSkipped.Designer.cs	.			600,300
 OpenPmsDental/UI/BordersDpi/FormODBase.cs	.			284,261
 OpenPmsDental/UI/ImagesModule/UnmountedBar.Designer.cs	.		100,50	
 OpenPmsDental/UI/ImagesModule/WindowingSlider.Designer.cs	.		100,50	

@@ -83,8 +83,9 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>The Billing List's results after Send: the counts and skipped statements as the old results message said them, then the run's
-		///electronic statement files to save and its print batch to print.</summary>
-		public static void ShowSendResults(Form owner,WorkflowStatementRun workflowStatementRun) {
+		///electronic statement files to save and its print batch to print. funcGetMode: a statement's mode, for the words of a skip reason that depend
+		///on it (ChannelUnavailable).</summary>
+		public static void ShowSendResults(Form owner,WorkflowStatementRun workflowStatementRun,Func<long,StatementMode?>? funcGetMode=null) {
 			string text="";
 			if(!StatementRunText.IsDone(workflowStatementRun)) {
 				text=StatementRunText.GetFailureText(workflowStatementRun)+"\r\n\r\n";
@@ -93,7 +94,7 @@ namespace OpenPmsDental {
 			text+=Lan.g("FormBilling","Printed:")+" "+printed+"\r\n"
 				+Lan.g("FormBilling","Emailed:")+" "+emailed+"\r\n"
 				+Lan.g("FormBilling","SentElect:")+" "+sentElectronically;
-			string skipped=StatementRunText.GetSkippedText(workflowStatementRun,patNum => Lan.g("FormBilling","PatNum:")+" "+patNum);
+			string skipped=StatementRunText.GetSkippedText(workflowStatementRun,patNum => Lan.g("FormBilling","PatNum:")+" "+patNum,funcGetMode);
 			if(skipped=="") {
 				MessageBox.Show(owner,text);
 			}

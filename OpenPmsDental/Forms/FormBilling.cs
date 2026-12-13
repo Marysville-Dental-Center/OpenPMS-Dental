@@ -539,7 +539,10 @@ namespace OpenPmsDental {
 			labelEmailed.Text=Lan.g(this,"E-mailed=")+"0";
 			labelSentElect.Text=Lan.g(this,"SentElect=")+"0";
 			//The API sends electronic statements as they are; the question about the whole account history stays the program's (sendStatements).
-			Statement statementElectronic=Statements.GetStatements(listStatementNums).FirstOrDefault(x => x.Mode_==StatementMode.Electronic);
+			List<Statement> listStatements=Statements.GetStatements(listStatementNums);
+			//Each statement's mode, for the words of a skip reason that depend on it (ChannelUnavailable: e-mail or the statement service not set up).
+			Dictionary<long,StatementMode> dictModes=listStatements.GroupBy(x => x.StatementNum).ToDictionary(x => x.Key,x => x.First().Mode_);
+			Statement statementElectronic=listStatements.FirstOrDefault(x => x.Mode_==StatementMode.Electronic);
 			if(statementElectronic!=null && (IsHistoryStartMinDate || statementElectronic.DateRangeFrom.Year<1880)) {
 				if(MessageBox.Show(this,Lan.g(this,"Sending statements electronically for all account history could result in many pages. Continue?"),"",
 					MessageBoxButtons.YesNo)!=DialogResult.Yes)
@@ -564,7 +567,7 @@ namespace OpenPmsDental {
 				labelPrinted.Text=Lan.g(this,"Printed=")+countPrinted.ToString();
 				labelEmailed.Text=Lan.g(this,"E-mailed=")+countEmailed.ToString();
 				labelSentElect.Text=Lan.g(this,"SentElect=")+countSentElect.ToString();
-				StatementRunL.ShowSendResults(this,workflowStatementRun);
+				StatementRunL.ShowSendResults(this,workflowStatementRun,x => dictModes.TryGetValue(x,out StatementMode statementMode) ? statementMode : (StatementMode?)null);
 				if(workflowStatementRun.State=="Cancelled") {
 					break;
 				}

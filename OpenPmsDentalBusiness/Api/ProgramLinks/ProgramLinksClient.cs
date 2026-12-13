@@ -53,6 +53,13 @@ namespace OpenPmsDentalBusiness.Api.ProgramLinks {
 		///<summary>Spec 54b174d: Transworld's placements need the collection billing type set in Transworld Setup.</summary>
 		public const string CodeCollectionBillingTypeMissing="collection_billing_type_missing";
 		#endregion Codes
+		#region A failed test's FailureCode (spec bb690c5)
+		///<summary>The SFTP server presented a key other than the remembered one; the API recorded the refusal for Setup, SSH Host Keys.</summary>
+		public const string FailureHostKeyRefused="host_key_refused";
+		public const string FailureCredentialsRejected="credentials_rejected";
+		public const string FailureCredentialsMissing="credentials_missing";
+		public const string FailureUnreachable="unreachable";
+		#endregion A failed test's FailureCode
 
 		public static ProgramLinkPart PartPodium { get; }=new ProgramLinkPart("Podium","Podium",ApiOperations.GetSystemProgramLink,
 			ApiOperations.SetSystemProgramLinkCredentials);

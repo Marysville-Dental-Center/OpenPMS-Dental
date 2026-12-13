@@ -101,6 +101,27 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
+		public void GetSkippedText_ChannelUnavailable_SaysWhichServiceIsNotSetUp() {
+			//Spec cd92d6b: an e-mail statement while the API has no e-mail area is skipped ChannelUnavailable; so is an electronic one while the
+			//statement service has no credentials. The words say which, by the statement's mode.
+			WorkflowStatementRun run=MakeRun("PartlySucceeded");
+			run.Skipped.Add(new WorkflowStatementRunSkippedItem { StatementNum=20,PatNum=50,Reason="ChannelUnavailable" });
+			run.Skipped.Add(new WorkflowStatementRunSkippedItem { StatementNum=21,PatNum=51,Reason="ChannelUnavailable" });
+			run.Skipped.Add(new WorkflowStatementRunSkippedItem { StatementNum=22,PatNum=52,Reason="ChannelUnavailable" });
+			run.Skipped.Add(new WorkflowStatementRunSkippedItem { StatementNum=23,PatNum=53,Reason="NoAddress" });
+			Dictionary<long,B.StatementMode> dictModes=new Dictionary<long,B.StatementMode> {
+				[20]=B.StatementMode.Email,[21]=B.StatementMode.Electronic,[23]=B.StatementMode.Email };
+			string text=StatementRunText.GetSkippedText(run,x => "PatNum: "+x,x => dictModes.TryGetValue(x,out B.StatementMode mode) ? mode : (B.StatementMode?)null);
+			StringAssert.Contains(text,"PatNum: 50 - not e-mailed: e-mail is not set up in the OpenPMS API");
+			StringAssert.Contains(text,"PatNum: 51 - not sent electronically: the statement service is not set up in the OpenPMS API");
+			StringAssert.Contains(text,"PatNum: 52 - the sending service is not set up","A statement whose mode is not known: the general words.");
+			StringAssert.Contains(text,"PatNum: 53 - no e-mail address","Other reasons read as before.");
+			Assert.AreEqual("the sending service is not set up",StatementRunText.GetReasonText("ChannelUnavailable"));
+			Assert.AreEqual("the sending service is not set up",StatementRunText.GetReasonText("ChannelUnavailable",B.StatementMode.Mail));
+			Assert.AreEqual("not e-mailed: e-mail is not set up in the OpenPMS API",StatementRunText.GetReasonText("ChannelUnavailable",B.StatementMode.Email));
+		}
+
+		[TestMethod]
 		public void GetFailureText_CancelledAndFailed() {
 			WorkflowStatementRun run=MakeRun("Cancelled");
 			StringAssert.Contains(StatementRunText.GetFailureText(run),"cancelled");

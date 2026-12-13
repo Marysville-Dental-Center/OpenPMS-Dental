@@ -153,6 +153,13 @@ namespace OpenPmsDentalBusiness.Api.ProgramLinks {
 			}
 			return message=="" ? "The connection test failed." : "The connection test failed: "+message;
 		}
+
+		///<summary>True when the test failed because the SFTP server's host key is not the remembered one: FailureCode host_key_refused (spec bb690c5),
+		///never Message's wording. An answer without a FailureCode is a generic failure (GetTestText shows its Message).</summary>
+		public static bool IsHostKeyRefused(SystemProgramLinkTest systemProgramLinkTest) {
+			return !systemProgramLinkTest.Passed
+				&& string.Equals(systemProgramLinkTest.FailureCode,ProgramLinksClient.FailureHostKeyRefused,StringComparison.Ordinal);
+		}
 		#endregion Credentials
 
 		#region Answers

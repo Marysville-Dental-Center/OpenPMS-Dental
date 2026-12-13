@@ -102,16 +102,33 @@ namespace OpenPmsDentalBusiness.Api {
 			}
 		}
 
-		///<summary>The statements a run did not send, one line each: the patient (funcGetPatientText, from the program's own database), why, and the
-		///API's detail. Empty when none.</summary>
-		public static string GetSkippedText(WorkflowStatementRun workflowStatementRun,Func<long,string> funcGetPatientText) {
+		///<summary>The words for why a statement of this mode was not sent. ChannelUnavailable says which service is not set up (spec cd92d6b: an
+		///e-mail statement while the API has no e-mail area or the clinic's sending address is not set; an electronic one while the statement service
+		///has no credentials); every other reason, or an unknown mode, reads as GetReasonText.</summary>
+		public static string GetReasonText(string reason,StatementMode? statementMode) {
+			if(reason=="ChannelUnavailable") {
+				switch(statementMode) {
+					case StatementMode.Email:
+						return Lans.g("Billing","not e-mailed: e-mail is not set up in the OpenPMS API");
+					case StatementMode.Electronic:
+						return Lans.g("Billing","not sent electronically: the statement service is not set up in the OpenPMS API");
+				}
+			}
+			return GetReasonText(reason);
+		}
+
+		///<summary>The statements a run did not send, one line each: the patient (funcGetPatientText, from the program's own database), why (by the
+		///statement's mode when funcGetMode knows it), and the API's detail. Empty when none.</summary>
+		public static string GetSkippedText(WorkflowStatementRun workflowStatementRun,Func<long,string> funcGetPatientText,
+			Func<long,StatementMode?>? funcGetMode=null)
+		{
 			if(workflowStatementRun.Skipped.Count==0) {
 				return "";
 			}
 			StringBuilder stringBuilder=new StringBuilder();
 			stringBuilder.Append(Lans.g("Billing","Statements not sent")+": "+workflowStatementRun.Skipped.Count.ToString(CultureInfo.CurrentCulture)+"\r\n");
 			foreach(WorkflowStatementRunSkippedItem item in workflowStatementRun.Skipped) {
-				stringBuilder.Append(funcGetPatientText(item.PatNum)+" - "+GetReasonText(item.Reason));
+				stringBuilder.Append(funcGetPatientText(item.PatNum)+" - "+GetReasonText(item.Reason,funcGetMode?.Invoke(item.StatementNum)));
 				if(!string.IsNullOrWhiteSpace(item.Detail)) {
 					stringBuilder.Append(" ("+item.Detail!.Trim()+")");
 				}

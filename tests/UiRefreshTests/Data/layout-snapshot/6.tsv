@@ -448,6 +448,11 @@ OpenPmsDental/Forms/FormEmailAutographEdit.designer.cs	label1	11,62	92,23
 OpenPmsDental/Forms/FormEmailAutographEdit.designer.cs	textDescription	109,8	857,23	
 OpenPmsDental/Forms/FormEmailAutographEdit.designer.cs	label3	31,8	72,23	
 OpenPmsDental/Forms/FormEmailAutographEdit.designer.cs	.			974,703
+OpenPmsDental/Forms/FormEmailSkipped.Designer.cs	labelIntro	8,8	584,32	
+OpenPmsDental/Forms/FormEmailSkipped.Designer.cs	gridMain	8,44	584,212	
+OpenPmsDental/Forms/FormEmailSkipped.Designer.cs	butCopy	8,268	75,24	
+OpenPmsDental/Forms/FormEmailSkipped.Designer.cs	butClose	517,268	75,24	
+OpenPmsDental/Forms/FormEmailSkipped.Designer.cs	.			600,300
 OpenPmsDental/Forms/FormEmailTemplateEdit.designer.cs	butSave	892,682	75,25	
 OpenPmsDental/Forms/FormEmailTemplateEdit.designer.cs	label2	58,33	52,23	
 OpenPmsDental/Forms/FormEmailTemplateEdit.designer.cs	textBodyText	116,102	851,568	

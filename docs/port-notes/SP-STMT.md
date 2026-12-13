@@ -28,7 +28,9 @@ Patients (all 2026-12-12, [decisions](../decisions/owner-questions.md)).
   preferences.
 - **Billing List** (`FormBilling`): **Send** is `sendStatements` in chunks of 10,000, then the run's results (printed, e-mailed, sent,
   skipped with the reason, the files to save for Output to File, ClaimX and EDS, offered with a Save dialog or saved to the folder the
-  preference names). **Cancel** in the progress window cancels the run (`cancelWorkflowRun`); there is no Pause. The mail and in-person
+  preference names). A statement skipped `ChannelUnavailable` (specification `cd92d6b`) says which service is not set up, by the
+  statement's mode: "not e-mailed: e-mail is not set up in the OpenPMS API" (the API has no e-mail area, or the clinic's sending address is
+  not set) or "not sent electronically: the statement service is not set up in the OpenPMS API" (`StatementRunText.GetReasonText`). **Cancel** in the progress window cancels the run (`cancelWorkflowRun`); there is no Pause. The mail and in-person
   statements of a run come back as a print batch, shown in a print preview (`FormPdfPreview`, with the inserter barcode stamped when it is
   on); printed, it is marked printed (`markStatementMailingPrinted`). A new **Print Batches** button opens the batches still waiting.
   **E-mail From** is fixed: the API sends from the clinic's or practice's statement address. Delete is `deleteStatements` (Documents
@@ -80,7 +82,7 @@ Patients (all 2026-12-12, [decisions](../decisions/owner-questions.md)).
 ## Tests
 
 `tests/OpenPmsApiTests`: `StatementsApiTests` (every routed business method against the fake API, `FakeStatementsApi`), `StatementRunTextTests`
-(the run texts and the billing options), `PatientMergeApiTests` (the per-field question, the request, the refusals, the feature),
+(the run texts, `ChannelUnavailable` by the statement's mode, and the billing options), `PatientMergeApiTests` (the per-field question, the request, the refusals, the feature),
 `ApiAreaTests` and `ApiSettingsTests` (three areas). `tests/PdfLibraryTests/StatementMailingPdfTests` (the print batch with and without the
 inserter barcode). The database suites (`StatementTests`, `BPRINTTests`, `ODOPTSTests`, `BillingTests`, `LedgersTests`, `AgingDataTests` and
 the rest) choose the direct path on their scratch databases.

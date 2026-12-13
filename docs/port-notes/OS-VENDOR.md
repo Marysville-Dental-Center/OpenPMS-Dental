@@ -7,7 +7,7 @@ API"), [the program links in the OpenPMS API](../decisions/owner-questions.md#th
 [desk card charges stay in the program](../decisions/owner-questions.md#desk-card-charges-stay-in-the-program-open-dentals-name-no-longer-sent-2026-12-12)
 (PaySimple's desk charges keep the program's own encrypted credentials; HL7 names Open PMS, CDAnet as is). The API part is the
 specification OpenPMS-Dental-API `081468b`, `9abcae8`, `7d9e965`, `f89e5e4`, `b14c88d`, with the answers its build gives (`54b174d`, `6e4caae`,
-`0eeea33`; the pin is `ec467f3`), and the service's design
+`0eeea33`, and `bb690c5` with a failed test's `FailureCode`; the pin is `bb690c5`), and the service's design
 OpenPMS-Dental-API-Service `docs/program-links.md` (`a253c20`, `0bce656`, `df7994b`, `9ee3152`), whose section 11 is the table this
 package built.
 
@@ -42,7 +42,9 @@ package built.
 - **Transworld:** the A/R Manager's **Send** calls `sendTransworldPlacements` and **Update Status** `updateTransworldAccountStatus`
   (`ArManager`); a payment plan for a placed account in the Account module sends the suspend message with `updateTransworldAccountStatus`
   (`SS`, `AccountModule`). The connection checks (opening the A/R Manager, before a send) test each clinic through the API; a host key
-  refusal still offers Setup, SSH Host Keys. `TsiTransLogs.ValidateClinicSftpDetails` checks only that the link is filled in, and
+  refusal still offers Setup, SSH Host Keys. A refusal is known by the test's `FailureCode` `host_key_refused` (specification `bb690c5`,
+  `ProgramLinkRules.IsHostKeyRefused`), never by the wording of its `Message`; an answer without a `FailureCode` is a generic failure, its
+  `Message` shown as it is. `TsiTransLogs.ValidateClinicSftpDetails` checks only that the link is filled in, and
   `SuspendGuar` is gone. The program makes no SFTP connection to Transworld.
 - **A feature the API does not list** (`Podium`, `CareCredit`, `PaySimple`, `PaySimpleAchStatus`, `Transworld` on `/programlinks`)
   refuses that link's moved actions with a message to update the API; there is no fallback (owner, 2026-12-05).
@@ -57,8 +59,9 @@ package built.
 
 ## Tests
 
-- `tests/OpenPmsApiTests/ProgramLinksTests.cs` (new, 14) against the fake API's program links (`FakeProgramLinksApi.cs`): the identifier
-  rule, credentials sent write-only and their states, tests with typed or stored values, the status line, a feature not listed refused
+- `tests/OpenPmsApiTests/ProgramLinksTests.cs` (new, 16) against the fake API's program links (`FakeProgramLinksApi.cs`): the identifier
+  rule, credentials sent write-only and their states, tests with typed or stored values, a host key refusal by `FailureCode` and never by
+  `Message`, the status line, a feature not listed refused
   without a request, the API's refusal text, CareCredit's page request, purchase, pullback, clear, acknowledge and reprocess, PaySimple's
   ACH run and one payment's check, the webhooks, Transworld's placements, status updates and summary.
 - `AlertListTests.OpenTarget_ProgramLinkResources` (new): the three resources, and malformed ones refused whole.

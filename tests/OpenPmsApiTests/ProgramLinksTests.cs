@@ -119,12 +119,43 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(0,rig.Fake.ListTests.Last().Item3.Count,"No values: the stored credentials.");
 			Assert.AreEqual(5,rig.Fake.ListTests.Last().Item2);
 			Assert.AreEqual("The connection test passed.",ProgramLinkRules.GetTestText(systemProgramLinkTest));
+			Assert.IsNull(systemProgramLinkTest.FailureCode);
+			Assert.IsFalse(ProgramLinkRules.IsHostKeyRefused(systemProgramLinkTest));
 			rig.Fake.IsTestPassed=false;
 			rig.Fake.TestMessage="The SFTP server refused the user name or password.";
+			rig.Fake.TestFailureCode=ProgramLinksClient.FailureCredentialsRejected;
 			systemProgramLinkTest=rig.Client.Test(ProgramLinksClient.PartCareCredit,ProgramNumCareCredit,0,new Dictionary<string,string> {
 				[ProgramLinksClient.CredentialCareCreditClientId]="typed-id",[ProgramLinksClient.CredentialCareCreditClientSecret]="typed-secret" });
 			CollectionAssert.AreEquivalent(new[] { "ClientId","ClientSecret" },rig.Fake.ListTests.Last().Item3);
+			Assert.AreEqual("credentials_rejected",systemProgramLinkTest.FailureCode);
+			Assert.IsFalse(ProgramLinkRules.IsHostKeyRefused(systemProgramLinkTest));
 			Assert.AreEqual("The connection test failed: The SFTP server refused the user name or password.",ProgramLinkRules.GetTestText(systemProgramLinkTest));
+		}
+
+		[TestMethod]
+		public void Test_HostKeyRefusal_ByFailureCode_NeverByMessage() {
+			using Rig rig=new Rig();
+			rig.Fake.IsTestPassed=false;
+			//A host-key refusal: the code says so, whatever the message's words.
+			rig.Fake.TestMessage="The SFTP server's key changed: stored SHA256:synthetic-a, presented SHA256:synthetic-b.";
+			rig.Fake.TestFailureCode=ProgramLinksClient.FailureHostKeyRefused;
+			SystemProgramLinkTest systemProgramLinkTest=rig.Client.Test(ProgramLinksClient.PartTransworld,ProgramNumTransworld,0);
+			Assert.AreEqual("host_key_refused",systemProgramLinkTest.FailureCode);
+			Assert.IsTrue(ProgramLinkRules.IsHostKeyRefused(systemProgramLinkTest));
+			Assert.AreEqual("The connection test failed: "+rig.Fake.TestMessage,ProgramLinkRules.GetTestText(systemProgramLinkTest),
+				"The window shows the message for staff, as before.");
+			//A message naming a host key is not a refusal without the code: an answer without FailureCode is the generic failure.
+			rig.Fake.TestMessage="The SFTP server's host key could not be read.";
+			rig.Fake.TestFailureCode=null;
+			systemProgramLinkTest=rig.Client.Test(ProgramLinksClient.PartTransworld,ProgramNumTransworld,0);
+			Assert.IsNull(systemProgramLinkTest.FailureCode);
+			Assert.IsFalse(ProgramLinkRules.IsHostKeyRefused(systemProgramLinkTest));
+			Assert.AreEqual("The connection test failed: The SFTP server's host key could not be read.",ProgramLinkRules.GetTestText(systemProgramLinkTest));
+			//Other codes are not host-key refusals; a passed test never is, whatever it carries.
+			foreach(string failureCode in new[] { ProgramLinksClient.FailureUnreachable,ProgramLinksClient.FailureCredentialsMissing,"HOST_KEY_REFUSED" }) {
+				Assert.IsFalse(ProgramLinkRules.IsHostKeyRefused(new SystemProgramLinkTest { Passed=false,FailureCode=failureCode }),failureCode);
+			}
+			Assert.IsFalse(ProgramLinkRules.IsHostKeyRefused(new SystemProgramLinkTest { Passed=true,FailureCode=ProgramLinksClient.FailureHostKeyRefused }));
 		}
 
 		[TestMethod]

@@ -120,7 +120,10 @@ namespace SshHostKeyTests {
 			int end=controlManage.IndexOf("private void butDaycare_Click(");
 			Assert.IsTrue(start>=0 && end>start);
 			string body=controlManage.Substring(start,end-start);
-			int indexRefusal=body.IndexOf("\"host key\"");
+			//The refusal is known by the API test's FailureCode host_key_refused (ProgramLinkRules.IsHostKeyRefused), never by its message's words.
+			Assert.IsFalse(body.Contains("\"host key\""),"No branch on the message's wording.");
+			StringAssert.Contains(controlManage,"ProgramLinkRules.IsHostKeyRefused(");
+			int indexRefusal=body.IndexOf("if(isHostKeyRefused)");
 			int indexCheck=body.IndexOf("Security.IsAuthorized(EnumPermType.SecurityAdmin,true)");
 			int indexOpen=body.IndexOf("new FormSshHostKeys()");
 			int indexProgramLink=body.IndexOf("new FormTransworldSetup()");

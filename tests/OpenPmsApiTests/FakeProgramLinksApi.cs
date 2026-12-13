@@ -29,6 +29,8 @@ namespace OpenPmsApi.Tests {
 		///<summary>The connection test's answer; its message when it fails.</summary>
 		public bool IsTestPassed { get; set; }=true;
 		public string TestMessage { get; set; }="";
+		///<summary>A failed test's FailureCode (spec bb690c5): null answers none, as a service that does not know it.</summary>
+		public string? TestFailureCode { get; set; }
 		///<summary>Each test's request: (ProgramNum, ClinicNum, the names of the values it was given to test instead of the stored ones).</summary>
 		public List<Tuple<long,long,List<string>>> ListTests { get; }=new List<Tuple<long,long,List<string>>>();
 		///<summary>When set, every CareCredit, PaySimple and Transworld action answers this problem (status, code, title).</summary>
@@ -129,7 +131,7 @@ namespace OpenPmsApi.Tests {
 					: systemProgramLinkTestRequest.Values.Value.EnumerateObject().Select(x => x.Name).ToList();
 				ListTests.Add(Tuple.Create(programNum,systemProgramLinkTestRequest.ClinicNum,listNames));
 				return FakeApiServer.Json(200,new SystemProgramLinkTest { ProgramNum=programNum,ClinicNum=systemProgramLinkTestRequest.ClinicNum,Passed=IsTestPassed,
-					Message=TestMessage=="" ? null : TestMessage,DateTimeTested=new DateTimeOffset(2026,12,12,9,5,0,TimeSpan.Zero),
+					Message=TestMessage=="" ? null : TestMessage,FailureCode=IsTestPassed ? null : TestFailureCode,DateTimeTested=new DateTimeOffset(2026,12,12,9,5,0,TimeSpan.Zero),
 					UsedStoredCredentials=listNames.Count==0 });
 			}
 			return FakeApiServer.Problem(404,"not_found","No such path.");
