@@ -2558,3 +2558,9 @@ module's preference pages; [OS-BILLING](../port-notes/OS-BILLING.md)): "Approve"
 The owner approved G-OS-VENDOR (Podium, CareCredit, PaySimple ACH and Transworld through the OpenPMS API: their setup windows with the
 credentials kept by the API, and HL7 Defs naming Open PMS; [OS-VENDOR](../port-notes/OS-VENDOR.md)): "Approve". The approved pictures are
 in [approved.tsv](../../tests/WindowChecksTests/UiApproved/approved.tsv).
+
+## Gallery G-SP-STMT approved (2026-12-12)
+
+The owner approved G-SP-STMT (statements, aging and Merge Patients through the OpenPMS API: Billing List, Electronic Billing setup and
+Preferences > Account - General; [SP-STMT](../port-notes/SP-STMT.md)): "Approve". The approved pictures are in
+[approved.tsv](../../tests/WindowChecksTests/UiApproved/approved.tsv).

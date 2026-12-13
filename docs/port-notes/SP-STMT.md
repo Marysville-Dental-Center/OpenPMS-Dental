@@ -94,3 +94,9 @@ default layout as a PDF, to compare the API's statement engine with; the test ch
 Update the OpenPMS API to the release that serves the statements area and Merge Patients first, then the computers
 ([set up the OpenPMS API](../how-to/set-up-the-openpms-api.md#parts-of-the-program-that-use-the-api)). The API takes the e-statement
 sign-ins into its key store at its deploy and empties the columns; nothing to enter again. How-to: [send statements and age accounts](../how-to/send-statements-and-age-accounts.md).
+
+## Gallery
+
+G-SP-STMT: Billing List (Print Batches; E-mail From fixed), Electronic Billing setup (sign-ins kept by the API, shown "(kept)") and
+Preferences > Account - General without the aging lock, at 100% and 150%. Approved by the owner (2026-12-12, "Approve"; the after pictures
+are rows of [approved.tsv](../../tests/WindowChecksTests/UiApproved/approved.tsv)).
