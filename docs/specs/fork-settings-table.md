@@ -186,6 +186,8 @@ in the migrations README, and the owner is asked to confirm it (below).
 
 **Other rows of the program's own in Open Dental's tables,** outside this package and noted for the roadmap item: the fork's permission
 numbers in `grouppermission` (10150, 10200 to 10203), and the release's `documentmisc` rows (`ForkRuntimeManifest`, `ForkRuntimeSegment`).
+Their package is FORK-ROWS ([fork-rows.md](fork-rows.md), 2026-12-12), which found more: every grant of a `PermType` from 10000 and the
+release channel's four types, 100 to 103.
 
 ## Tests
 

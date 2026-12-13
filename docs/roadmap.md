@@ -185,8 +185,11 @@ computes or checks them.
   approved (2026-12-02), released in 0.2.1 ([specs/ui-organization.md](specs/ui-organization.md); [port note](port-notes/UI-ORG-1.md)).
 - **The program's own other rows in Open Dental's tables** (owner, 2026-11-29: "All as recommended", crm.md 12.15 answer 9). Every setting
   of the program's own has left Open Dental's `preference` table for its settings table `forksetting` (FORKSET, FORKSET-2: done, below);
-  the migration bookkeeping rows stay in `preference` for good (the design and the migrations README say why). Still to look at: the
-  program's own permission numbers in `grouppermission` and the release's `documentmisc` rows.
+  the migration bookkeeping rows stay in `preference` for good (the design and the migrations README say why). The program's own
+  permission grants in `grouppermission` (every `PermType` from 10000) and the release channel's `documentmisc` rows (types 100 to 103) move
+  to fork tables of their own (owner, 2026-12-12: "Do the program's own permission numbers and release rows still in Open Dental's tables";
+  package FORK-ROWS, design [specs/fork-rows.md](specs/fork-rows.md), under review; the release rows are also written where older releases
+  look for one release, then removed in FORK-ROWS-2).
 - **Each patient has a different e-mail address** (UNIQUE-EMAIL; owner, 2026-11-25, deferred 2026-11-26, decided 2026-12-05): no two
   patients share an address (Non-patient, Archived and Deleted charts exempt), enforced by the patient portal column's unique key, which a schema step sets (the one
   exception to Open Dental's tables); a save that hits it gets the program's message, "same for family" copies phones only, and the upgrade

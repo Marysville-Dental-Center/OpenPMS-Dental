@@ -2578,3 +2578,19 @@ while a Release build (the release and nightly builds) still writes a new one wh
 no change 27 s, the business change 61 s, the window change 63 s, the program alone after a window change 28 s (was 172 s); the table is in
 [building.md](../develop/building.md#fast-inner-loop). A shared build cache (MSBuildCache) was not chosen for now: it would save only a new
 worktree's first build.
+
+## FORK-ROWS (2026-12-12)
+
+The roadmap item of 2026-11-29 ("All as recommended", [crm.md](../specs/crm.md) 12.15, answer 9): the program's own other rows in Open
+Dental's tables. The owner: "Do the program's own permission numbers and release rows still in Open Dental's tables". Design:
+[fork-rows.md](../specs/fork-rows.md) (package FORK-ROWS, under review): the grants of the program's permissions (every `PermType` from
+10000, not only 10150 and 10200 to 10203) move from `grouppermission` to the fork table `forkgrouppermission`, and the release channel's
+`documentmisc` rows (types 100 to 103) to `forkreleasepart`; the migration bookkeeping rows stay in `preference`, as decided on
+2026-11-29. Open questions, each with its recommendation (section 10 of the design):
+
+1. How long the release rows are also written where older releases look for their update. Recommended: one release (FORK-ROWS-2 then
+   deletes them; a computer off for that whole release is updated with the setup).
+2. The other fork-only numbers in Open Dental's columns (audit entries, alerts and their categories and subscriptions, a view preference,
+   the OpenPMS API as a clearinghouse). Recommended: leave them, stated in the migrations README.
+3. The OpenPMS API's shape for the program's grants. Recommended: a resource of their own, `/forkgrouppermissions`, with
+   `/grouppermissions` keeping Open Dental's numbers.
