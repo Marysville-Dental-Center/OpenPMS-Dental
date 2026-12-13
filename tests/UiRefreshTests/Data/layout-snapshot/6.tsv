@@ -182,6 +182,10 @@ OpenPmsDental/Forms/FormClaimsHeld.Designer.cs	comboLabels	133,0	130,23
 OpenPmsDental/Forms/FormClaimsHeld.Designer.cs	butView	269,0	75,24	
 OpenPmsDental/Forms/FormClaimsHeld.Designer.cs	butMarkMailed	350,0	100,24	
 OpenPmsDental/Forms/FormClaimsHeld.Designer.cs	butCancelMailing	456,0	110,24	
+OpenPmsDental/Forms/FormClaimsHeld.Designer.cs	panelRetry	8,488	566,24	
+OpenPmsDental/Forms/FormClaimsHeld.Designer.cs	butRetry	0,0	75,24	
+OpenPmsDental/Forms/FormClaimsHeld.Designer.cs	butRetryMail	81,0	110,24	
+OpenPmsDental/Forms/FormClaimsHeld.Designer.cs	butRetryFax	197,0	110,24	
 OpenPmsDental/Forms/FormClaimsHeld.Designer.cs	butRefresh	696,488	75,24	
 OpenPmsDental/Forms/FormClaimsHeld.Designer.cs	butClose	777,488	75,24	
 OpenPmsDental/Forms/FormClaimsHeld.Designer.cs	.			860,520

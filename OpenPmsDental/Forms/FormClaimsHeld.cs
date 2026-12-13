@@ -4,7 +4,9 @@
 // Claims). The API's calls run in a progress window, off the UI thread; the logic is in OpenPmsApiClaimsToSend. API-EVENTS (section 7): while it is
 // open and the OpenPMS API's event stream runs, what is shown is read again quietly on clearinghouse.delivery.* (Held, Failed) and
 // clearinghouse.mailing.* (To mail), the selection kept; Refresh stays. CH-DELIVERY (docs/specs/consistency-fixes.md, section 1): Failed shows Sent
-// again for a claim sent again since, and Edit Claim's Claims to Send opens the window on the view holding the claim (ViewStart).
+// again for a claim sent again since, and Edit Claim's Claims to Send opens the window on the view holding the claim (ViewStart). CH-RETRY
+// (docs/specs/clearinghouse-followups.md, section 10): Failed has Retry, Retry by Mail and Retry by Fax (shown when the payer's fax channel takes
+// claims), each asking first with the delivery read again (OpenPmsApiClaimsToSend.Retry.cs).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -154,8 +156,8 @@ namespace OpenPmsDental {
 			return _clearinghouseApiClient;
 		}
 
-		///<summary>The line over the grid and the buttons that apply to what is shown: the send buttons for Held (disabled for Failed), the mailing
-		///buttons for To mail.</summary>
+		///<summary>The line over the grid and the buttons that apply to what is shown: the send buttons for Held, the retry buttons for Failed
+		///(CH-RETRY), the mailing buttons for To mail.</summary>
 		private void FillInfo() {
 			bool isFailed=IsFailedShown();
 			bool isMail=IsMailShown();
@@ -165,19 +167,20 @@ namespace OpenPmsDental {
 			else {
 				labelInfo.Text=Lan.g(this,isFailed ? OpenPmsApiClaimsToSend.MessageFailedInfo : OpenPmsApiClaimsToSend.MessageHeldInfo);
 			}
-			panelSend.Visible=!isMail;
+			panelSend.Visible=!isMail && !isFailed;
+			panelRetry.Visible=isFailed;
 			panelMail.Visible=isMail;
-			butSend.Enabled=!isFailed;
-			butSendMail.Enabled=!isFailed;
 			gridMain.SelectionMode=isMail ? GridSelectionMode.MultiExtended : GridSelectionMode.OneRow;
 			SetFaxButton();
 		}
 
-		///<summary>Send by Fax is enabled for a selected held claim whose payer has a fax channel; a click says why when it cannot take the claim.</summary>
+		///<summary>Send by Fax is enabled for a selected held claim whose payer has a fax channel; a click says why when it cannot take the claim.
+		///CH-RETRY: Retry by Fax is shown for a selected failed claim whose payer's fax channel is Ok with Claims837.</summary>
 		private void SetFaxButton() {
 			int index=gridMain.GetSelectedIndex();
-			HeldClaimRow? heldClaimRow=index==-1 || IsFailedShown() || IsMailShown() ? null : gridMain.ListGridRows[index].Tag as HeldClaimRow;
-			butSendFax.Enabled=heldClaimRow!=null && heldClaimRow.HasFax;
+			HeldClaimRow? heldClaimRow=index==-1 || IsMailShown() ? null : gridMain.ListGridRows[index].Tag as HeldClaimRow;
+			butSendFax.Enabled=!IsFailedShown() && heldClaimRow!=null && heldClaimRow.HasFax;
+			butRetryFax.Visible=IsFailedShown() && OpenPmsApiClaimsToSend.IsRetryFaxShown(heldClaimRow);
 		}
 
 		///<summary>Reads what is shown from the API and fills the grid; a failure is shown and leaves the grid empty.</summary>
@@ -204,13 +207,12 @@ namespace OpenPmsDental {
 				if(state==ClearinghouseApiClient.StateFailed) {
 					//CH-DELIVERY: each failed claim's newest delivery, so a claim sent again since shows Sent again
 					dictNewest=OpenPmsApiClaimDelivery.ReadNewest(GetClient(),listDeliveries.Select(x => x.ClaimNum??0).ToList());
-					return;
 				}
 				if(listDeliveries.Count==0) {
 					return;
 				}
 				try {
-					listPayers=GetClient().ListPayers();//which payers take faxes now: Send by Fax
+					listPayers=GetClient().ListPayers();//which payers take faxes now: Send by Fax, Retry by Fax (CH-RETRY)
 				}
 				catch(Exception ex) when(ex is ApiException || ex is ClearinghouseApiNotServedException) {
 					ApiLog.Write("HELD-FAX: the payers could not be read; no claim offers fax.");
@@ -373,6 +375,78 @@ namespace OpenPmsDental {
 			}
 			else if(isSent && channel==ClearinghouseApiClient.ChannelFax) {
 				MsgBox.Show(this,OpenPmsApiClaimsToSend.MessageSentByFax);
+			}
+			RefreshRows();
+		}
+
+		private void butRetry_Click(object sender,EventArgs e) {
+			RetrySelected(null);
+		}
+
+		private void butRetryMail_Click(object sender,EventArgs e) {
+			RetrySelected(ClearinghouseApiClient.ChannelMail);
+		}
+
+		private void butRetryFax_Click(object sender,EventArgs e) {
+			RetrySelected(ClearinghouseApiClient.ChannelFax);
+		}
+
+		///<summary>CH-RETRY: retries the selected failed claim on its own channel (channel null), by mail or by fax. Reads the delivery first and asks,
+		///quoting its reason and parts; when the payer may already have the claim the question warns first and its default answer is No. Then
+		///refreshes. One claim at a time.</summary>
+		private void RetrySelected(string? channel) {
+			int index=gridMain.GetSelectedIndex();
+			if(index==-1) {
+				MsgBox.Show(this,"Please select a claim first.");
+				return;
+			}
+			if(!Security.IsAuthorized(EnumPermType.ClaimSend)) {
+				return;
+			}
+			HeldClaimRow heldClaimRow=(HeldClaimRow)gridMain.ListGridRows[index].Tag;
+			string refusal=OpenPmsApiClaimsToSend.GetRetryRefusal(heldClaimRow);
+			if(refusal!="") {
+				MsgBox.Show(this,refusal);
+				return;
+			}
+			ClaimRetry? claimRetry=null;
+			bool isRead=false;
+			string message="";
+			ProgressWin progressWin=new ProgressWin();
+			progressWin.StartingMessage=Lan.g(this,"Reading the claim's delivery from the OpenPMS API...");
+			progressWin.ActionMain=() => {
+				isRead=OpenPmsApiClaimsToSend.ReadRetry(GetClient(),heldClaimRow.DeliveryNum,channel,out claimRetry,out message);
+			};
+			progressWin.ShowDialog();
+			if(progressWin.IsCancelled) {
+				return;
+			}
+			if(!isRead || claimRetry==null) {
+				MessageBox.Show(this,Lan.g(this,message));//nothing failed any more, or the API's words
+				RefreshRows();
+				return;
+			}
+			string question=OpenPmsApiClaimsToSend.GetRetryQuestion(claimRetry,x => Lan.g(this,x));
+			//Windows' own box: the program's has no default button; No is the default when the payer may already have the claim.
+			DialogResult dialogResult=System.Windows.Forms.MessageBox.Show(this,question,Lan.g(this,"Retry"),MessageBoxButtons.YesNo,
+				claimRetry.IsWarning ? MessageBoxIcon.Warning : MessageBoxIcon.Question,
+				claimRetry.IsWarning ? MessageBoxDefaultButton.Button2 : MessageBoxDefaultButton.Button1);
+			if(dialogResult!=DialogResult.Yes) {
+				return;
+			}
+			bool isRetried=false;
+			ClaimRetry claimRetryAsked=claimRetry;
+			ProgressWin progressWinRetry=new ProgressWin();
+			progressWinRetry.StartingMessage=Lan.g(this,"Sending the claim again through the OpenPMS API...");
+			progressWinRetry.ActionMain=() => {
+				isRetried=OpenPmsApiClaimsToSend.Retry(GetClient(),claimRetryAsked,out message);
+			};
+			progressWinRetry.ShowDialog();
+			if(isRetried) {
+				MsgBox.Show(this,OpenPmsApiClaimsToSend.GetRetriedMessage(claimRetryAsked));
+			}
+			else if(message!="") {
+				MessageBox.Show(this,Lan.g(this,message));//409 (nothing failed any more) and 422 (the channel not offered) in the API's words
 			}
 			RefreshRows();
 		}

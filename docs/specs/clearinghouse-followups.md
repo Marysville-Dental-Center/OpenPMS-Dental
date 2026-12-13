@@ -1,7 +1,9 @@
 # Clearinghouse follow-ups through the OpenPMS API (CH-MAIL, CH-PAYERS, CH-INTERVENE, API-EVENTS, CH-270, CH-ATTACH, CH-RETRY)
 
 Status (2026-12-10): **design decided**: the owner answered section 11 on 2026-12-10, the recommended option each time
-([owner-questions.md](../decisions/owner-questions.md#clearinghouse-follow-ups-2026-12-10)): CH-RETRY waits; the others are built.
+([owner-questions.md](../decisions/owner-questions.md#clearinghouse-follow-ups-2026-12-10)): CH-RETRY waited, and the others were built; all seven are built now.
+The owner scheduled CH-RETRY on 2026-12-12 ("Do ... retrying a failed claim delivery from Claims to Send (CH-RETRY)"); built 2026-12-12
+([port note](../port-notes/CH-RETRY.md)), with section 10's refinement for the API's `MayBeWithPayer` (section 12, question 1, answered).
 CH-MAIL built 2026-12-10 ([port note](../port-notes/CH-MAIL.md)); CH-PAYERS built 2026-12-10 ([port note](../port-notes/CH-PAYERS.md)); CH-INTERVENE built 2026-12-10 ([port note](../port-notes/CH-INTERVENE.md)); API-EVENTS built 2026-12-10 ([port note](../port-notes/API-EVENTS.md)); CH-270 built 2026-12-10 ([port note](../port-notes/CH-270.md)); CH-ATTACH built 2026-12-10 ([port note](../port-notes/CH-ATTACH.md)). The owner, 2026-12-10: "Finish clearinghouse follow-ups". It follows
 [CH-API](clearinghouse-openpms-api.md) (claims, reports and eligibility through the API) and [HELD-CLAIMS](held-claims.md) (held claims, Send
 by Fax), and takes the five items their "Not in this package" sections and the [roadmap](../roadmap.md) left. The questions of section 11
@@ -41,7 +43,7 @@ regenerate the API client (all but CH-270) run one at a time (CLAUDE.md, "Parall
 | 4 | **API-EVENTS** | 5, events | Reports imported and windows refreshed as the API's events come, one stream every area can use | Built |
 | 5 | **CH-270** | 5, the 270 | Eligibility asked in 5010 through the API | Takes 4010 and 5010 |
 | 6 | **CH-ATTACH** | 4 | The claim window's images sent with the claim through the API; the payer's required attachments as warnings | Built |
-| 7 | **CH-RETRY** | 1 | **Retry** of a failed delivery, after the owner says staff trust the failure reasons | Not built |
+| 7 | **CH-RETRY** | 1 | **Retry** of a failed delivery, after the owner says staff trust the failure reasons (scheduled 2026-12-12; built) | `MayBeWithPayer` specified (36a5866, agreed with the service); the retry its own session builds |
 
 Why this order: a claim to a payer reached only by mail waits in the API's mailings and nobody can print it from the program today; a
 payer outside the electronic channel has no fax channel until the practice sets its claims fax number (CH-PAYERS); a payer's site waiting
@@ -54,7 +56,7 @@ CH-RETRY comes last by the roadmap's condition and because the service has not b
 |---|---|---|---|
 | `listClearinghouseDeliveries`, `sendClearinghouseDelivery` | ClaimSend (list: or ClaimView) | Built (the program uses them, HELD-CLAIMS) | - |
 | `getClearinghouseDelivery` | ClaimSend, ClaimView | Built | CH-RETRY |
-| `retryClearinghouseDelivery` | ClaimSend | **Not built** | CH-RETRY |
+| `retryClearinghouseDelivery` | ClaimSend | **Not built** in `8ac7f5d`; `MayBeWithPayer` on a failed part and the delivery agreed with the service 2026-12-12 (specification 36a5866) | CH-RETRY |
 | `listClearinghousePayers`, `getClearinghousePayer`, `updateClearinghousePayer` | list, get: ClaimSend, ClaimView, InsuranceVerification; update: CarrierEdit | Built (the program uses them for `ElectronicClaims`) | CH-PAYERS |
 | `createClearinghousePayer` | CarrierEdit | Built (`IsPracticeAdded`) | CH-PAYERS |
 | `getClearinghousePayerAttachmentRequirements` | ClaimSend, ClaimView | Built (the program uses it for Send Claims' warnings; requirements are practice-kept data, empty until added) | CH-ATTACH |
@@ -289,19 +291,28 @@ the API connection, before and after, at 100% and 150%. **Docs:** the how-to's "
 
 ## 10. CH-RETRY: retrying a failed delivery
 
-Built only when the owner says staff trust the failure reasons (question 1) and the service has built `retryClearinghouseDelivery`.
+Built only when the owner says staff trust the failure reasons (question 1) and the service has built `retryClearinghouseDelivery`. The
+owner scheduled it on 2026-12-12; the specification answered section 12's question 1 the same day with `MayBeWithPayer` (36a5866, below).
 
-- **Claims to Send, Failed:** **Retry**, **Retry by Mail** and **Retry by Fax** (as the send buttons; fax only when the payer's fax
-  channel is `Ok` with `Claims837`, HELD-FAX's test). Each asks first, quoting the failed part's reason as the API wrote it, with "If the
-  claim is on the payer's site already, do not retry: it would reach the payer twice." `getClearinghouseDelivery` is read first, so the
-  question shows every part and the reason is current.
-- `retryClearinghouseDelivery` with `{}` or `{"Channel":...}`, key `opms-dlv{DeliveryNum}-retry-{Channel}-{Attempts}` (the failed part's
-  `Attempts`, so a later failure can be retried again while a dropped connection replays). `409` (nothing failed any more) and `422` (the
-  channel not offered) in the API's words; then refresh.
-- Until then Failed stays read only, as HELD-CLAIMS designed it.
+- **Claims to Send, Failed:** **Retry...**, **Retry by Mail...** and **Retry by Fax...**, in the send buttons' place (Failed shows them
+  instead of the send buttons); Retry by Fax is shown only for a selected claim whose payer's fax channel is `Ok` with `Claims837`, HELD-FAX's
+  test. A claim **Sent again** since is not retried (the click says so). Each reads `getClearinghouseDelivery` first, so the question shows
+  every part and the current reason, quoting the failed part's reason as the API wrote it.
+- **`MayBeWithPayer`** (a failed part's, null in other states; the delivery's is the OR of its failed parts'). **False** (it never went, or
+  the payer refused it): the question quotes the reason, says the API reports the payer does not have the claim, and offers the retry.
+  **True, or null on a failed part (treated as true):** the question starts "The payer may already have this claim. Sending it again could
+  reach the payer twice. Check the payer's site first." and its default answer is **No**; same-channel Retry is still allowed after it, and
+  Retry by Mail or by Fax gets the same warning. (The specification says a client offers a same-channel retry only when it is false and warns
+  otherwise; the program warns, as the owner's scheduling asked.)
+- `retryClearinghouseDelivery` with `{}` or `{"Channel":...}` (a channel that is the failed part's own is sent as `{}`, the same retry), key
+  `opms-dlv{DeliveryNum}-retry-{Channel}-{Attempts}` (the channel it goes on, the failed part's `Attempts`, so a later failure can be
+  retried again while a dropped connection replays). `409` (nothing failed any more) and `422` (the channel not offered) in the API's
+  words; then refresh. A read finding no failed part says so and refreshes.
+- **Permission:** Claim Send, the operation's `x-permission`, checked on the click as the send buttons do.
 
-**Tests:** the bodies and keys, the question's text, `409`, `422`, not served. **Gallery:** Failed with the buttons and the question, at
-100% and 150%. **Docs:** the how-to; port note.
+**Tests:** the bodies and keys, the question's text, `MayBeWithPayer` false, true and null, `409`, `422`, Retry by Fax shown only when
+the fax channel takes claims, not served. **Gallery:** Failed with the buttons and the questions (false and true), at 100% and 150%.
+**Docs:** the how-to; port note.
 
 ## 11. Questions for the owner
 
@@ -342,7 +353,8 @@ For the API's own sessions, not the owner; none blocks CH-MAIL, CH-PAYERS or CH-
 
 1. **Retry (CH-RETRY):** build `retryClearinghouseDelivery`; and could a failed part say, as data, whether the claim may have reached the
    payer (a part stopped part way on the site) rather than only in `FailReason`'s words? The program would then offer Retry on the same
-   channel only when it cannot have arrived. That is a specification change, by that repository's rules.
+   channel only when it cannot have arrived. That is a specification change, by that repository's rules. *Answered 2026-12-12:*
+   `MayBeWithPayer` on a failed part and on the delivery (specification 36a5866, agreed with the service); section 10 uses it.
 2. **Events (API-EVENTS):** does an open stream count as activity on the session? The program closes it while the user is idle either way.
 3. **Attachments (CH-ATTACH):** confirm the program need not upload images (the service reads `claimattach` for the payer's site as it
    does for mail); build `getClearinghousePayerAttachmentRequirements` where the service knows a payer's requirements.

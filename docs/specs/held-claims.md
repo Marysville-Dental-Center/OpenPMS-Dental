@@ -47,7 +47,7 @@ An ordinary standalone window (U10). At the top, **Show**: **Held** (default) or
 | Reason | **Failed:** the first failed part's `FailReason`, as the API wrote it; **Held:** empty |
 
 - **Held**: `listClearinghouseDeliveries?State=Held`; **Failed**: `?State=Failed` (each matches the delivery's overall state, so a
-  delivery with a failed part and a held part lists under Failed, read only), page by page. The API sends numbers only (`ClaimNum`,
+  delivery with a failed part and a held part lists under Failed, read only until CH-RETRY added Retry), page by page. The API sends numbers only (`ClaimNum`,
   `PatNum`, `PayerNum`); the program finds the names (the review: no names in the API's listings).
 - **Send** (the selected claim) and **Send by Mail**: `sendClearinghouseDelivery` with an empty body, or `{"Channel":"Mail"}`. One claim
   at a time, as the API's setting describes. The program checks `ClaimSend` first (the click says which permission is missing); the API

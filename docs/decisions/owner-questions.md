@@ -2028,6 +2028,16 @@ CH-PAYERNUM stays as built); an area moves to the API whole, in one release. Thi
 Asked on 2026-12-10 whether the program should keep the payer's claim number (`REF*1K`) on the claim when it imports a 277CA, rather
 than only in the 277, the owner: "Yes, plan it" ([roadmap](../roadmap.md), "The clearinghouse through the OpenPMS API: what follows").
 
+**CH-RETRY scheduled (2026-12-12).** The owner: "Do ... retrying a failed claim delivery from Claims to Send (CH-RETRY)", which ends the
+wait of 2026-12-10 ("Later (Recommended)"). The design's question to the API side (whether a failed part can say, as data, that the
+claim may have reached the payer) was answered the same day by an agreement between the program and the API's service, recorded in the
+specification (OpenPMS-Dental-API 36a5866): a failed delivery part carries `MayBeWithPayer` (true when the API cannot rule out that the
+payer holds the claim, so a retry could make a duplicate; false when it never went or the payer refused it; null in other states), and
+the delivery's is true when any failed part's is. The program reads the delivery before each retry; when `MayBeWithPayer` is true, or
+null on a failed part, its question warns "The payer may already have this claim. Sending it again could reach the payer twice. Check
+the payer's site first." with No as the default answer, and still allows the retry, on the same channel or another
+([clearinghouse-followups.md](../specs/clearinghouse-followups.md#10-ch-retry-retrying-a-failed-delivery), section 10).
+
 ## Practice settings kept by the OpenPMS API (API-SET, 2026-12-07)
 
 Design: [specs/api-practice-settings.md](../specs/api-practice-settings.md). The owner answered, 2026-12-07:

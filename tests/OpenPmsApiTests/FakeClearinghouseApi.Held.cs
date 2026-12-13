@@ -67,6 +67,9 @@ namespace OpenPmsApi.Tests {
 			if(IsHeldServed && IsAttachmentRequirementsServed) {
 				systemPart.Resources[0].Operations.AddRange(ClearinghouseApiClient.OperationIdsAttachmentRequirements);//CH-ATTACH
 			}
+			if(IsHeldServed && IsRetryServed) {
+				systemPart.Resources[0].Operations.AddRange(ClearinghouseApiClient.OperationIdsRetry);//CH-RETRY
+			}
 			return systemPart;
 		}
 
@@ -127,6 +130,12 @@ namespace OpenPmsApi.Tests {
 			}
 			if(method=="POST" && arrayParts.Length==4 && arrayParts[1]=="deliveries" && arrayParts[3]=="Send" && long.TryParse(arrayParts[2],out long deliveryNum)) {
 				return SendDelivery(recordedRequest,deliveryNum);
+			}
+			if(method=="GET" && arrayParts.Length==3 && arrayParts[1]=="deliveries" && long.TryParse(arrayParts[2],out long deliveryNumGet)) {
+				return GetDelivery(deliveryNumGet);//CH-RETRY
+			}
+			if(method=="POST" && arrayParts.Length==4 && arrayParts[1]=="deliveries" && arrayParts[3]=="Retry" && long.TryParse(arrayParts[2],out long deliveryNumRetry)) {
+				return RetryDelivery(recordedRequest,deliveryNumRetry);//CH-RETRY
 			}
 			if(path.StartsWith("/clearinghouse/payers",StringComparison.Ordinal) && IsPayersDropped) {
 				return (0,"","","",false,true);//CH-PAYERS: an API that does not answer

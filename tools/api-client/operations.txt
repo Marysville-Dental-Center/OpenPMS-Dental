@@ -141,6 +141,9 @@ getClearinghousePayer
 updateClearinghousePayer
 # CH-PAYERS (docs/specs/clearinghouse-followups.md, section 5): payers the practice adds
 createClearinghousePayer
+# CH-RETRY (docs/specs/clearinghouse-followups.md, section 10): a failed delivery read part by part and retried
+getClearinghouseDelivery
+retryClearinghouseDelivery
 # SREL-1 (docs/specs/scheduling-releases.md): scheduling releases of planned appointments.
 listSchedulingReleases
 createSchedulingRelease

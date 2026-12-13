@@ -67,12 +67,28 @@ Until the practice trusts how the API enters claims on a payer's website, each s
 2. Select a claim and click **Send** to send it the way the payer takes it, **Send by Mail** to have it printed with the day's
    mailings instead, or **Send by Fax** to fax it. Send by Fax is enabled when the payer has a claims fax number; it faxes once the
    OpenPMS API sends faxes for the practice (its own setting, `API_FAX=send`), and until then a click says so and sends nothing.
-3. **Show** > **Failed** lists the claims that could not be sent, with the reason. A failed claim may have reached the payer's site part
-   way: look for it there first. If it is not there, open the claim (double-click) and press **Send Again** (see
-   [A claim's delivery](#a-claims-delivery)); it is then in Insurance Claims, to send again or print. A failed claim sent again since
-   shows **Sent again** in the State column.
+3. **Show** > **Failed** lists the claims that could not be sent, with the reason. Retry them as below, or open the claim (double-click)
+   and press **Send Again** (see [A claim's delivery](#a-claims-delivery)) to send it another way from Insurance Claims. A failed claim
+   sent again since shows **Sent again** in the State column and is not retried.
 
 ![Claims to Send showing Held: three fictional claims waiting for staff to send them](../screenshots/howto-held-claims.png)
+
+### Retry a failed claim
+
+1. In Claims to Send, **Show** > **Failed**, and select the claim.
+2. Click **Retry...** to send it again the way it went, **Retry by Mail...** to have it printed with the day's mailings instead, or
+   **Retry by Fax...** to fax it. Retry by Fax is shown only when the payer's fax channel can take claims now.
+3. Open PMS reads the claim's delivery again and asks first, showing why it failed, in the OpenPMS API's words, and each part of the
+   delivery.
+   - When the API knows the payer does not have the claim (it never went, or the payer refused it), the question says so; **Yes** retries.
+   - When the payer may already have it (for example, the payer's site stopped answering after the claim was entered), the question
+     starts with a warning: "The payer may already have this claim. Sending it again could reach the payer twice. Check the payer's site
+     first." Its default answer is **No**. Look for the claim on the payer's site, and retry only if it is not there.
+4. The claim leaves Failed. If someone retried it meanwhile, or the payer cannot take it that way, the window says so in the API's words.
+
+Retrying needs the Claim Send permission.
+
+![Claims to Send showing Failed: a fictional failed claim selected, with Retry, Retry by Mail and Retry by Fax](../screenshots/howto-claims-retry.png)
 
 ### Print the claims to mail
 

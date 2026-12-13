@@ -31,8 +31,9 @@
 # 0eeea33) at ec467f3.
 # OS-VENDOR's follow-up to bb690c5 with a failed test's FailureCode (host_key_refused, credentials_rejected, credentials_missing,
 # unreachable), which the program branches on instead of Message's wording.
+# CH-RETRY to 36a5866 with MayBeWithPayer on a failed delivery part and on the delivery (docs/specs/clearinghouse-followups.md, section 10).
 # Move the pin to the first tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
-commit=bb690c52ec7028041954b3f5e4d7315b49ab3fd6
+commit=36a5866c9874dd8a1c12ad40f536a047786d89a7
 version=1.0.0-draft
-bundle-sha256=fe1cecdd0fa8d184b95b98500bfc5559e3f6c804ea6bfb1af0bbd39e9cb5b65f
+bundle-sha256=0b892cbbae0bed3b7da62bfdc10e5aa74d285c15de946039b3863d76fd39e6de

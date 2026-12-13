@@ -125,6 +125,12 @@ This file collects the notes of the version after 0.3.1 until it is released; th
   copies. Outstanding Insurance Claims has a **Delivery** column (Held, Failed, To mail). Fixed with it: Claims to Send's advice for a
   failed claim (print it from Insurance Claims) did not work for a claim marked Sent; a failed claim sent again since shows **Sent again**.
   ([How-to](../how-to/send-claims-through-the-openpms-api.md#a-claims-delivery), [design](../specs/consistency-fixes.md#1-f1-a-claims-delivery-state-in-edit-claim-and-the-outstanding-claims-ch-delivery).)
+- **Retry a failed claim from Claims to Send.** With the OpenPMS API as the clearinghouse, Claims to Send's **Failed** has **Retry...**,
+  **Retry by Mail...** and **Retry by Fax...** (shown when the payer's fax channel takes claims). Each reads the claim's delivery again and
+  asks first, with the reason in the API's words and every part of the delivery; when the payer may already have the claim, the question
+  warns "The payer may already have this claim. Sending it again could reach the payer twice. Check the payer's site first." and answers
+  No by default. Needs Claim Send. ([How-to](../how-to/send-claims-through-the-openpms-api.md#retry-a-failed-claim),
+  [design](../specs/clearinghouse-followups.md#10-ch-retry-retrying-a-failed-delivery).)
 - **Initial or Replacement kept on the procedures.** A crown, bridge or denture marked Initial or Replacement in Edit Claim's **Crown,
   Bridge, or Denture** box is now saved on each of the claim's prostheses, so the electronic claim no longer asks again for what was chosen
   on the claim; the paper claim prints what the procedures say. **No** is offered only for a claim without one. A claim made before this

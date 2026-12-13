@@ -48,6 +48,11 @@ namespace OpenPmsDentalBusiness.Api.Clearinghouse {
 			ApiOperations.GetClearinghousePayerAttachmentRequirements.OperationId });
 		public const string MessageNotServedAttachmentRequirements="The OpenPMS API does not offer the payers' attachment requirements.";
 		public const string MessageNotServedMailings="The OpenPMS API does not offer the mailings to print that this version of Open PMS uses.";
+		///<summary>CH-RETRY (docs/specs/clearinghouse-followups.md, section 10): what Claims to Send's Retry calls, its own set: an API may serve the
+		///held claims and not yet the retry.</summary>
+		public static IReadOnlyList<string> OperationIdsRetry { get; }=Array.AsReadOnly(new[] {
+			ApiOperations.GetClearinghouseDelivery.OperationId,ApiOperations.RetryClearinghouseDelivery.OperationId });
+		public const string MessageNotServedRetry="The OpenPMS API does not offer retrying a failed claim that this version of Open PMS uses.";
 		///<summary>CH-INTERVENE (docs/specs/clearinghouse-followups.md, section 6): what Payer Site Needs a Person calls.</summary>
 		public static IReadOnlyList<string> OperationIdsInterventions { get; }=Array.AsReadOnly(new[] {
 			ApiOperations.GetClearinghouseIntervention.OperationId,ApiOperations.RespondClearinghouseIntervention.OperationId });
@@ -280,6 +285,30 @@ namespace OpenPmsDentalBusiness.Api.Clearinghouse {
 				PathValues=new Dictionary<string,long> { { "DeliveryNum",deliveryNum } },
 				IdempotencyKey=idempotencyKey,
 				Body=new SendClearinghouseDeliveryRequest { Channel=channel },//the operation's body is optional; the transport sends a typed one
+			};
+			return _funcSession().Send<ClearinghouseDelivery>(apiCall).Value!;
+		}
+
+		///<summary>CH-RETRY: one delivery, part by part (getClearinghouseDelivery), read before a retry so the question shows every part and the
+		///current reason.</summary>
+		public ClearinghouseDelivery GetDelivery(long deliveryNum) {
+			CheckServed(OperationIdsRetry,MessageNotServedRetry);
+			ApiCall apiCall=new ApiCall(ApiOperations.GetClearinghouseDelivery) {
+				PathValues=new Dictionary<string,long> { { "DeliveryNum",deliveryNum } },
+			};
+			return _funcSession().Send<ClearinghouseDelivery>(apiCall).Value!;
+		}
+
+		///<summary>CH-RETRY: sends a delivery's failed parts again (retryClearinghouseDelivery), on their own channel (channel null: the body {}, no
+		///Channel) or on channel (ChannelMail, ChannelFax). idempotencyKey: one per delivery, channel and the failed part's attempts, so a dropped
+		///connection replays the first answer and a later failure can be retried again. 409: nothing failed any more; 422: the channel not offered.
+		///</summary>
+		public ClearinghouseDelivery RetryDelivery(long deliveryNum,string? channel,string idempotencyKey) {
+			CheckServed(OperationIdsRetry,MessageNotServedRetry);
+			ApiCall apiCall=new ApiCall(ApiOperations.RetryClearinghouseDelivery) {
+				PathValues=new Dictionary<string,long> { { "DeliveryNum",deliveryNum } },
+				IdempotencyKey=idempotencyKey,
+				Body=new RetryClearinghouseDeliveryRequest { Channel=channel },//the operation's body is optional; the transport sends a typed one
 			};
 			return _funcSession().Send<ClearinghouseDelivery>(apiCall).Value!;
 		}

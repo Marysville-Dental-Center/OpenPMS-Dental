@@ -232,8 +232,11 @@ namespace UiRefreshTests {
 			}
 		}
 
-		///<summary>Shows the message box as Edit Claim does, captures it once it is up and answers it (idClose).</summary>
-		private static void Show(string folder,string name,string caption,string text,MessageBoxButtons messageBoxButtons,int idClose) {
+		///<summary>Shows the message box as Edit Claim does, captures it once it is up and answers it (idClose). CH-RETRY's questions
+		///(ClaimRetryGallery) pass their icon and default button.</summary>
+		internal static void Show(string folder,string name,string caption,string text,MessageBoxButtons messageBoxButtons,int idClose,
+			MessageBoxIcon messageBoxIcon=MessageBoxIcon.None,MessageBoxDefaultButton messageBoxDefaultButton=MessageBoxDefaultButton.Button1)
+		{
 			string captionUnique=caption+" ";//a caption no other window has
 			Exception? exceptionCapture=null;
 			Thread thread=new Thread(() => {
@@ -268,7 +271,7 @@ namespace UiRefreshTests {
 			});
 			thread.IsBackground=true;
 			thread.Start();
-			StaRunner.Run(() => MessageBox.Show(text,captionUnique,messageBoxButtons),TimeSpan.FromSeconds(30));
+			StaRunner.Run(() => MessageBox.Show(text,captionUnique,messageBoxButtons,messageBoxIcon,messageBoxDefaultButton),TimeSpan.FromSeconds(30));
 			thread.Join(TimeSpan.FromSeconds(15));
 			if(exceptionCapture!=null) {
 				throw new AssertFailedException(exceptionCapture.Message,exceptionCapture);

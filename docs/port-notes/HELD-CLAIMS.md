@@ -17,7 +17,7 @@ for by the API's clearinghouse work on the owner's behalf (2026-12-06) and revie
   read-then-update with a `412` reloading the row. Send on the delivery's own channel goes as the body `{}` (the transport sends a typed
   body; the API takes `{}` as no body, confirmed by its clearinghouse work).
 - **Held Claims** (`FormClaimsHeld`): from a **Held Claims** button in Insurance Claims' toolbar after Get Reports, shown with an API
-  address. Show Held or Failed; Send and Send by Mail (ClaimSend), one claim at a time; Failed is read only, with the API's reason as
+  address. Show Held or Failed; Send and Send by Mail (ClaimSend), one claim at a time; Failed is read only (until [CH-RETRY](CH-RETRY.md)), with the API's reason as
   written and the line to look on the payer's site first; double-click opens the claim; Refresh and on opening (the program reads no
   API events yet).
 - **Clearinghouse Payers** (`FormClearinghousePayers`): from a **Payers** button in Setup > Family/Insurance > Clearinghouses, shown with

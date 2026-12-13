@@ -190,6 +190,7 @@ namespace UiRefreshTests {
 							ReleaseDefaultsGallery.Prepare(root,window);//SREL-2: the provider's Online Scheduling tab, only when its gallery asks for it
 							ClaimAttachGallery.Prepare(root,window);//CH-ATTACH: Edit Claim's NEA/Manual attachments, only when its gallery asks for them
 							ClaimDeliveryGallery.Prepare(root,window,state);//CH-DELIVERY: Edit Claim's Delivery row and the outstanding claims' Delivery field (states delivery*)
+							ClaimRetryGallery.Prepare(root,window,state);//CH-RETRY: Claims to Send's Failed with the retry buttons (state retry)
 							OsAlertsGallery.Prepare(root,window);//OS-ALERTS: Time Synch's and Chart > General's texts before, only when its gallery asks for them
 							OsBillingGallery.Prepare(root,window,state);//OS-BILLING: the billing windows' runs in the OpenPMS API (states osbill*)
 							OsVendorGallery.Prepare(root,window);//OS-VENDOR: the program link setups and HL7 Defs filled with fictional values, only when its gallery asks
@@ -743,6 +744,10 @@ namespace UiRefreshTests {
 			if((window==ClaimDeliveryGallery.WINDOW_CLAIM || window==ClaimDeliveryGallery.WINDOW_OUTSTANDING || window==ClaimDeliveryGallery.WINDOW_HELD)
 				&& state.StartsWith("delivery",StringComparison.Ordinal))
 			{
+				return root;
+			}
+			//CH-RETRY: Claims to Send's Failed with the retry buttons (ClaimRetryGallery fills it after the font pass).
+			if(window==ClaimRetryGallery.WINDOW_HELD && state==ClaimRetryGallery.STATE) {
 				return root;
 			}
 			//OS-BILLING: the billing windows' runs in the OpenPMS API (OsBillingGallery fills them after the font pass).

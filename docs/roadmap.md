@@ -91,10 +91,11 @@ The API is the practice's clearinghouse since CH-API, and claims it would enter 
 2026-12-10, [specs/clearinghouse-followups.md](specs/clearinghouse-followups.md)) has seven packages: CH-MAIL, CH-PAYERS, CH-INTERVENE,
 API-EVENTS, CH-270 and CH-ATTACH are built (in the next version), and so are the payer's claim number kept on the claim (CH-PAYERNUM;
 the owner, 2026-12-10: "Yes, plan it") and a patient found by it (CH-CLAIMSEARCH). Radiographs never go by fax, so that setting needs
-nothing. Left:
+nothing.
 
-- Retrying a failed delivery from Claims to Send (CH-RETRY, the API's `retryClearinghouseDelivery`), once staff trust the failure
-  reasons; it waits for the owner's word (2026-12-10: "Later (Recommended)").
+- **Built:** retrying a failed delivery from Claims to Send (CH-RETRY, the API's `retryClearinghouseDelivery`, warning when the API's
+  `MayBeWithPayer` says the payer may already have the claim; the owner scheduled it 2026-12-12; in the next version,
+  [port note](port-notes/CH-RETRY.md)). The API's service builds the retry and `MayBeWithPayer` in its own session.
 
 ### CareCredit, rebuilt direct to Synchrony
 

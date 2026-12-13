@@ -75,7 +75,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				return null;
 			}
 			List<ClearinghousePayer>? listPayers=null;
-			if(!isFailed && listDeliveries.Count>0) {
+			if(listDeliveries.Count>0) {//Held: Send by Fax; Failed: Retry by Fax (CH-RETRY)
 				try {
 					listPayers=clearinghouseApiClient.ListPayers();
 				}
