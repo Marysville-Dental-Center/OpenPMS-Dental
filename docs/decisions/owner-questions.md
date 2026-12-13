@@ -2771,6 +2771,18 @@ whose answer "Office key now, SignPath later" leaves the project's signature for
   plainly; SignPath decides.
 - **Open:** the design's questions Q2 to Q4, Q6, Q8, Q10 and Q11 (section 9), settled when the owner applies.
 
+## PAYPLAN-PROJ: a dynamic plan's missed periods and nth-weekday plans (2026-12-13)
+
+Building the payment plan charges, the OpenPMS API's service asked the owner two questions about dynamic payment plans (recorded in the
+specification, `77a8e5c`, its `decisions.md`). The owner decided:
+
+- **Missed periods** are charged at the next run, each on its own date, never more than the plan's total.
+- **A plan whose first payment is the nth weekday of its month** is charged on every period, on the nth-weekday dates of its schedule:
+  **"Charge them; bug fix"** (the program's period count walked first weekdays and never charged such a plan after its first period).
+
+With package PAYPLAN-PROJ the dynamic payment plan window shows the API's schedule, so it follows the same rules
+([payplan-projection.md](../specs/payplan-projection.md)).
+
 ## CARD-DESK: four card-code bugs fixed (2026-12-13)
 
 Building the billing runs, the OpenPMS API's service found four bugs in the card code the program and the service share (B1 to B4 in
