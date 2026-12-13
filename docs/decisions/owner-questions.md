@@ -2539,3 +2539,9 @@ differs from the family's balance, and answered "Keep both (Recommended)". The f
 hides the box when it opens, so that bold never shows. Asked again with the facts corrected, the owner: "As Open Dental: no bold
 (Recommended)". Hide Bold stays ticked and hidden; the bold code is kept and never shows (the OpenPMS API returns its input,
 `CanChargeWhenNoBal`). A card in doubt is not bold: it is marked by its own row colour, the Note column and the counts line.
+
+## Gallery G-OS-DATA approved (2026-12-12)
+
+The owner approved G-OS-DATA (claim snapshots and the HIE export run by the OpenPMS API: Preferences' Claim Snapshot group, HIE Setup's
+line and folder check, the two jobs in Workflow Setup; [OS-DATA](../port-notes/OS-DATA.md)): "Approve". The approved pictures are in
+[approved.tsv](../../tests/WindowChecksTests/UiApproved/approved.tsv).

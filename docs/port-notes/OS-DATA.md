@@ -92,4 +92,6 @@ How-to: [Take claim snapshots and export CCDs to the HIE](../how-to/take-claim-s
 G-OS-DATA, 100% and 150%: Preferences > Family - General and Enterprise > Family (FitGallery, `OPMS_UI_OSDATA_GALLERY_STATE` = `create`,
 `service`, `older`; before: the group hidden for Claim Created, no Enabled box on Family - General, a read-only one above the group on the
 Enterprise page), HIE Setup (`served`, `older`; before: no line) and Workflow Setup (WorkflowWindowGallery, `job-form-claim-snapshot`,
-`job-form-hie-export`, `jobs-data`; before: the insurance check's line and Scheduled Processes... on both forms).
+`job-form-hie-export`, `jobs-data`; before: the insurance check's line and Scheduled Processes... on both forms). Approved by the owner (2026-12-12, "Approve"; the after pictures are rows of
+[approved.tsv](../../tests/WindowChecksTests/UiApproved/approved.tsv), taken at df975b656; 15e317da7 then made HIE Setup's line 4 px
+shorter, the window and its text unchanged).
