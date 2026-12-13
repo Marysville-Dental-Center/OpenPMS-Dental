@@ -2688,3 +2688,13 @@ The owner said: "program can be very sluggish. Find opportunities to improve per
 (Recommended), Fewer queries (Recommended), API calls don't freeze (Recommended)". The fourth, Claims to Send's report retrieval moved to a
 job of the OpenPMS API, was not chosen. Design: [performance-fixes.md](../specs/performance-fixes.md) (package PERF-FIX); it asks no
 question.
+
+## The next release waits for the OS-BILLING service (2026-12-13)
+
+The OpenPMS API's service had built only part of OS-BILLING (repeating charges posting procedures only; payment plan charges, the
+Family Balancer, ERA posting and recurring card charges not yet). The program has no fallback for an area moved to the API (rule of
+2026-12-05), so a release before the service is complete would stop repeating charges, dynamic payment plan charges, the Family Balancer,
+recurring card charges and EdgeExpress pay-page reconciling at a practice; ERA posting falls back (the program imports the 835s as
+before). Asked whether to hold the release until billing is built or to release with the billing windows on the old code, the owner
+answered "Hold until billing built (Recommended)": no release until the service has built and tested every OS-BILLING feature; the
+program and the API then deploy together as planned ([OS-BILLING](../port-notes/OS-BILLING.md)).
