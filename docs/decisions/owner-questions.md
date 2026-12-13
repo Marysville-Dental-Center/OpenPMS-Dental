@@ -2741,3 +2741,8 @@ the entry "UPDATE-SVC signature, Update Setup, and galleries G-UPDATE-CHECK and 
   General > Miscellaneous) into Update Setup beside the release key, the owner answered **"Leave it in Preferences"**, against the
   recommendation to move it. The name stays edited only in Preferences (it also names the computer that runs the automatic ITRANS update);
   Update Setup shows it read-only, with a pointer to where it is set, beside the key's fingerprint.
+- **SignPath later.** Asked "We won't need this if we use SignPath right?", the owner was told that a SignPath project signature plus a
+  signed catalog of every file would replace the office key, and was offered three choices: wait for SignPath, office key now and SignPath
+  later, or design for SignPath now. The owner answered **"Office key now, SignPath later"**. The service's trust (the signature check, the
+  trusted-key store and their refusal codes) is behind one interface, so the project signature later changes only that; the rule that the
+  service installs only a known newer build stays whatever the trust (design, sections 6.8 and 12).

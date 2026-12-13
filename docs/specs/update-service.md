@@ -3,7 +3,7 @@
 Status: design, written 2026-12-13 and revised the same day after the owner's decision **"Office key + attestations (Recommended)"**
 ([owner-questions.md](../decisions/owner-questions.md#update-svc-office-release-key-and-attestations-2026-12-13)), which replaces the
 earlier answer "Project code signature", and after the owner's two answers of the same day: "One computer publishes+signs (Recommended)"
-and "Exactly one key" (section 12). **Not built.** The owner chose the updater service on 2026-12-12 ("Updater service (Recommended)",
+and "Exactly one key", and "Office key now, SignPath later" (section 13; what changes then: section 12). **Not built.** The owner chose the updater service on 2026-12-12 ("Updater service (Recommended)",
 [update-check.md](update-check.md) section 6, option (a)).
 
 ## Contents
@@ -19,7 +19,8 @@ and "Exactly one key" (section 12). **Not built.** The owner chose the updater s
 - [9. How it composes with FORK-ROWS, UPDATE-CHECK and older releases](#9-how-it-composes-with-fork-rows-update-check-and-older-releases)
 - [10. Tests](#10-tests)
 - [11. Documents, gallery and build plan](#11-documents-gallery-and-build-plan)
-- [12. The owner's answers](#12-the-owners-answers)
+- [12. When SignPath signs](#12-when-signpath-signs)
+- [13. The owner's answers](#13-the-owners-answers)
 
 ## 1. What the service does
 
@@ -354,6 +355,21 @@ Each request and its outcome go to the updater's log in `C:\ProgramData\OpenPMS-
 numbers and codes only). On a refusal for a signature reason the program also writes a security log entry (UpdateInstall) with the release
 and the code, so the office sees an unsigned or wrongly signed publish.
 
+### 6.8 One trust, behind one interface
+
+The owner answered "Office key now, SignPath later" (section 13). So everything that decides **whose** release the service trusts is behind
+one interface, `IReleaseTrust`, and adding the project's signature later changes that and nothing else:
+
+- `CheckManifest(manifestBytes, signatureRowText)`: before anything is downloaded (the office key: the signature row against the key);
+- `CheckFiles(downloadFolder, manifest)`: after the download and the hash checks (the office key: nothing more; a catalog later);
+- `RefusalCodes`: the codes it may answer, which join the pipe's fixed list (the office key: `no-trusted-key`, `not-signed`, `other-key`,
+  `wrong-signature`);
+- `Describe()`: what Help > Update shows of it (the office key: the trusted fingerprint).
+
+`OfficeKeyTrust` is the one implementation: it holds the trusted-key store (`ITrustedKeyStore`, the registry value of 6.2) and the
+signature check (`ReleaseSignature.Verify`). The rest of 6.3 is the service's own and does not change with the trust: `busy`, the
+decision and the **known-newer rule**, the file and path checks, `other-service`, `other-session`, the install and the restart.
+
 ## 7. GitHub attestations
 
 ### 7.1 The release build
@@ -527,7 +543,30 @@ WindowChecksTests, UiRefreshTests, NoHqTests), then `-Mode Full` once (the packa
 | 6 | The setup and uninstaller (`Updater\`, the service), `Build-Release.ps1` (`UpdaterFiles\`, the signer), the two workflows; their tests |
 | 7 | Documents, the owner's script, gallery, gate, `-Mode Full` |
 
-## 12. The owner's answers
+## 12. When SignPath signs
+
+Not built: the owner chose "Office key now, SignPath later". When the project's releases are code-signed (SignPath's open-source signing,
+release-process.md "Building on GitHub Actions"), the project's signature replaces the office key:
+
+- **The release build** makes a Windows catalog, `OpenPmsDental.cat`, listing the SHA-256 of every file the setup installs (`New-FileCatalog`
+  or `makecat` over the staging folder), and SignPath signs it with the project's certificate, with the setup and the programs. The catalog
+  is a file of the program folder, so it is published with the release like any other file.
+- **The service** gets a second implementation, `ProjectSignatureTrust`, behind `IReleaseTrust` (6.8): `CheckFiles` verifies the
+  catalog's Authenticode signature with `WinVerifyTrust`, requires the signer's certificate to be the project's (its publisher and the
+  certificate's thumbprint or public key, fixed in the updater's code, which a release cannot change because `Updater\` is never written by
+  a release), and requires every file of the manifest to be in the catalog with its hash. `CheckManifest` then has nothing to check
+  (the manifest is unsigned; the files carry the proof). Its refusal codes: `catalog-missing`, `catalog-not-signed`, `catalog-other-signer`,
+  `file-not-in-catalog`.
+- **The downgrade rule stays as it is:** known newer only (6.3, step 4), whatever the trust.
+- **The office key is retired:** Create Release Key, the signer helper, the signature row and the `ReleaseKey` row go (the part type values
+  stay unused, never reused); Update Setup's release key row and Help > Update's Trust Release Key go; publishing needs no administrator.
+- **What each computer needs:** an updater with `ProjectSignatureTrust`, which comes, as any change to the updater, with the setup or one
+  update an administrator approves (one UAC prompt per computer, 6.1). Until a computer has it, its updater keeps the office key, so the
+  office keeps signing (or computers use UAC) through that release. No trust step: the project's certificate is in the updater's code.
+- **What the office loses:** builds the office makes itself can no longer use the service (they are not signed with the project's
+  certificate); they update with the copier and UAC.
+
+## 13. The owner's answers
 
 All of 2026-12-13, recorded in [owner-questions.md](../decisions/owner-questions.md#update-svc-office-release-key-and-attestations-2026-12-13):
 
@@ -539,5 +578,8 @@ All of 2026-12-13, recorded in [owner-questions.md](../decisions/owner-questions
    administrator step per workstation (4.5).
 4. **The update server's name:** "Leave it in Preferences", against the recommendation to move it into Update Setup beside the key. It is
    edited only in Setup > Preferences > Main Window - General > Miscellaneous; Update Setup shows it read-only with that pointer (4.1).
+5. **SignPath:** asked "We won't need this if we use SignPath right?", the owner was told that a SignPath project signature plus a signed
+   catalog of every file would replace the office key, and chose **"Office key now, SignPath later"** over waiting for SignPath or designing
+   for SignPath now. The trust is behind one interface (6.8); section 12 says what changes then.
 
 No question is open.
