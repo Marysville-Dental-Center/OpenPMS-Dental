@@ -2657,3 +2657,10 @@ and staff who have checked the payer's site may still retry; Retry by Mail or by
 warns. The owner approved G-CH-RETRY (Claims to Send's Failed view with Retry, Retry by Mail and Retry by Fax, and the two retry
 questions; [CH-RETRY](../port-notes/CH-RETRY.md)): "Approve". The approved pictures are in
 [approved.tsv](../../tests/WindowChecksTests/UiApproved/approved.tsv).
+
+## Statements: products matched by number and kind (2026-12-12)
+
+Given in the OpenPMS API service's session and recorded there (its statements-area design, section 16): the program's
+`StatementProds.CreateManyForStatement` removed earlier rows by `FKey` alone, so a procedure and an adjustment with the same number on one
+statement removed each other's product. The owner chose "Keep API; bug fix": the API matches the number and the kind. The program needs
+no change: since [SP-STMT](../port-notes/SP-STMT.md) it no longer writes statement products.
