@@ -50,6 +50,11 @@ jobs:
   build:
     needs: check
     if: needs.check.outputs.build == 'true'
+    # release-build.yml's build job attests the setup (UPDATE-SVC): a called workflow's job never gets more than this job grants.
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
     uses: ./.github/workflows/release-build.yml
     with:
       label: ${{ needs.check.outputs.label }}

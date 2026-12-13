@@ -36,6 +36,10 @@ namespace OpenPmsDentalBusiness {
 		public string Message="";
 		///<summary>The action button's text: "Update", "Publish This Build", or "" for none.</summary>
 		public string ActionText="";
+		///<summary>UPDATE-SVC: how this computer installs the published release, with or without an administrator (design section 8.1).</summary>
+		public string UpdatesHere="";
+		///<summary>UPDATE-SVC: Trust Release Key is shown (the updater is installed and does not trust the published key).</summary>
+		public bool ShowTrust;
 	}
 
 	public static class UpdateCheck {
@@ -134,6 +138,27 @@ namespace OpenPmsDentalBusiness {
 					break;
 			}
 			return updateCheckResult;
+		}
+
+		///<summary>UPDATE-SVC (design section 8.1): adds the published manifest's signature to the Published row and fills Updates here and
+		///Trust Release Key from this computer's updater (its service, the key it trusts) and the published key. Informational: the service
+		///decides for itself.</summary>
+		public static void AddUpdater(UpdateCheckResult updateCheckResult,PublishedSignatureState publishedSignatureState,ReleaseKeyRow? releaseKeyRow,
+			UpdaterServiceInfo updaterServiceInfo,string trustedFingerprint)
+		{
+			string signature=ReleaseKeys.DescribeSignatureState(publishedSignatureState,releaseKeyRow);
+			if(signature!="") {
+				updateCheckResult.Published+=", "+signature;
+			}
+			UpdaterReadiness updaterReadiness=UpdaterReadinessRules.Get(updaterServiceInfo,trustedFingerprint,releaseKeyRow);
+			updateCheckResult.UpdatesHere=UpdaterReadinessRules.Describe(updaterReadiness,trustedFingerprint);
+			updateCheckResult.ShowTrust=updaterReadiness==UpdaterReadiness.TrustNeeded;
+			//The updater would trust the key, but this release is not signed with it: this update needs an administrator (the service refuses it).
+			if(updaterReadiness==UpdaterReadiness.WithoutAdministrator && publishedSignatureState!=PublishedSignatureState.SignedWithPublishedKey
+				&& publishedSignatureState!=PublishedSignatureState.NothingPublished)
+			{
+				updateCheckResult.UpdatesHere="With an administrator for this release: it is not signed with the key the updater trusts";
+			}
 		}
 
 		///<summary>The notice a running program puts in Alerts when the database names another build than the one it runs (ForkProgramVersion,

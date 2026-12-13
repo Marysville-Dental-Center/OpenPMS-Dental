@@ -2746,6 +2746,11 @@ the entry "UPDATE-SVC signature, Update Setup, and galleries G-UPDATE-CHECK and 
   later, or design for SignPath now. The owner answered **"Office key now, SignPath later"**. The service's trust (the signature check, the
   trusted-key store and their refusal codes) is behind one interface, so the project signature later changes only that; the rule that the
   service installs only a known newer build stays whatever the trust (design, sections 6.8 and 12).
+- **No taskbar icon.** Asked "Now there's an update service. Does it make sense to have a task bar icon?", the owner was told that the
+  service has no window and acts only when the program asks; that an icon would be a third program running all day on every computer; that
+  the program already shows the update state (the Alerts row, Help > Update, the restart and fallback messages); and that an icon would only
+  make sense for updates while the program is closed. The owner answered **"Ok leave it out"**. No tray or notification-area icon and no
+  per-user status process; all update status stays inside the program (design, section 13).
 
 ## Code signing through SignPath Foundation: design now, apply after reputation (2026-12-13)
 

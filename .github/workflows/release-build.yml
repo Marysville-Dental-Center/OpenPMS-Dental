@@ -2,6 +2,9 @@
 # SHA256SUMS.txt, the Inno Setup 6 installer and the source archive), uploaded UNSIGNED as an artifact for code signing to sign later.
 # Started by hand (Actions > Release build > Run workflow, or: gh workflow run release-build.yml --ref v<version>), or called by
 # nightly.yml for the nightly build of main (nightly: true uploads only the setup, the source archive and SHA256SUMS.txt). No secrets.
+# Attested (UPDATE-SVC, docs/specs/update-service.md section 7): the build job's OIDC token, minted for the run, lets actions/attest sign a
+# SLSA build provenance for the setup, the source archive and SHA256SUMS.txt with Sigstore's public-good instance; GitHub keeps the
+# attestation, and an administrator checks a setup with gh attestation verify before installing it. No secret is stored for it.
 # Outbound: GitHub (checkout, the TWAIN DSM release, Inno Setup's release, PJSIP's repository at its pinned commit, the actions cache) and nuget.org for the packages the committed lock files
 # pin (restored in locked mode, so a package whose content hash differs from the lock file fails); Microsoft's Build Tools 2026
 # installer only on an image without MSBuild 18.
@@ -52,6 +55,11 @@ jobs:
   build:
     # Windows Server 2025 with Visual Studio 2026 (MSBuild 18, MSVC 14.44 v143, Windows 11 SDK 10.0.26100, .NET Framework 4.8 SDK).
     runs-on: windows-2025-vs2026
+    # The attestation's permissions on this job only (the workflow's stay contents: read): the OIDC token and the attestation's write.
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
     timeout-minutes: 150
     defaults:
       run:
@@ -161,6 +169,15 @@ jobs:
           powershell -NoProfile -ExecutionPolicy Bypass -File tools\Build-Release.ps1 -OutDir $out -MSBuildPath '${{ steps.msbuild.outputs.path }}' -Iscc '${{ steps.inno.outputs.path }}' -TwainDsmZip (Join-Path $env:RUNNER_TEMP 'twaindsm\dsm_020501.zip') -TwainDsmSourceZip (Join-Path $env:RUNNER_TEMP 'twaindsm\twain-dsm-2.5.1.zip')
           if ($LASTEXITCODE -ne 0) { Write-Host "Build-Release.ps1 ended with exit code $LASTEXITCODE"; exit $LASTEXITCODE }
           Get-ChildItem -LiteralPath $out | Format-Table Name, Length -AutoSize | Out-String | Write-Host
+
+      # The build provenance of what an office installs (docs/admin/installing.md, "Checking a setup"); nightlies are attested too.
+      - name: Build provenance attestation
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            ${{ runner.temp }}/release/OpenPmsDental-*-Setup.exe
+            ${{ runner.temp }}/release/OpenPmsDental-*-source.zip
+            ${{ runner.temp }}/release/SHA256SUMS.txt
 
       - name: Artifact name
         id: name

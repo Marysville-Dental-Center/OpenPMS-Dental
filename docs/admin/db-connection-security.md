@@ -361,6 +361,11 @@ takes the office CA from Group Policy instead.
 password mode, to store the database password of that user with DPAPI (Cancel for a user without a password). Silent: `/DBSECRETSFILE=`
 with a `DbPassword=...` line. Once `require_secure_transport` is ON (section 4.1), such a computer connects with `<db-server>` instead.
 
+**The updater service** (UPDATE-SVC, [specs/update-service.md](../specs/update-service.md)) runs as LocalSystem and reads the
+database the program folder's `FreeDentalConfig.xml` names with the same code and the same credential: the password stored for the
+computer or the computer's client certificate, both readable by LocalSystem. It only reads the release rows and two preferences; it
+needs no other right of the database account.
+
 Later changes: `OpenPmsDentalDbSettings.exe` in the program folder, as an administrator. The tool keeps its copy of the office CA in the
 program folder (`ConnectionSettings\office-ca.pem`), which only administrators may change. The line under the CA field says where the
 office CA comes from: the file, Group Policy (with the certificate's name and thumbprint), or none.

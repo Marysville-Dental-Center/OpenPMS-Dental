@@ -1,0 +1,287 @@
+// The office's release key in the program (UPDATE-SVC, docs/specs/update-service.md sections 4, 5 and 8): its published public part, whether
+// this computer signs a publish, the signing step of ForkReleases.Publish, the warnings around an unsigned publish, and what Help > Update and
+// Update Setup show of the key and the signature.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Globalization;
+using System.Text;
+
+namespace OpenPmsDentalBusiness {
+	///<summary>What the signer answered for one manifest.</summary>
+	public class ReleaseSignResult {
+		public bool IsSigned;
+		public byte[] Signature=new byte[0];
+		///<summary>The SubjectPublicKeyInfo of the key that signed.</summary>
+		public byte[] PublicKey=new byte[0];
+		///<summary>Why it did not sign, for the person publishing; "" when it signed.</summary>
+		public string Reason="";
+
+		public static ReleaseSignResult Signed(byte[] arraySignature,byte[] arrayPublicKey) {
+			return new ReleaseSignResult { IsSigned=true,Signature=arraySignature,PublicKey=arrayPublicKey };
+		}
+
+		public static ReleaseSignResult Failed(string reason) {
+			return new ReleaseSignResult { Reason=reason };
+		}
+	}
+
+	///<summary>How ForkReleases.Publish signs (the program's seam; the tests pass a key made in memory).</summary>
+	public class ReleasePublishSigner {
+		///<summary>Signs the manifest's bytes with the key whose fingerprint (32 hex digits, ReleaseSigning.ShortFingerprint) is given: the program
+		///starts the signer helper elevated (ReleaseSignerClient).</summary>
+		public Func<byte[],string,ReleaseSignResult> FuncSign=(x,y) => ReleaseSignResult.Failed("No signer.");
+		///<summary>Asked when this computer holds the key but signing failed: the question of ReleaseKeys.GetUnsignedQuestion, Yes to publish
+		///unsigned. Null (a silent run) never publishes unsigned.</summary>
+		public Func<string,bool>? FuncConfirmUnsigned;
+		///<summary>True when the name is this computer's (the key row's Computer).</summary>
+		public Func<string,bool> FuncIsThisComputer=x => string.Equals(x,Environment.MachineName,StringComparison.OrdinalIgnoreCase);
+	}
+
+	///<summary>Thrown by ForkReleases.Publish when this computer holds the release key, signing failed and nobody agreed to publish unsigned:
+	///nothing was published.</summary>
+	public class ReleaseSigningException:Exception {
+		public ReleaseSigningException(string message):base(message) {
+		}
+	}
+
+	///<summary>Whether a publish on this computer is signed (design section 5.5).</summary>
+	public enum ReleaseSigningPlan {
+		///<summary>No release key is published: unsigned, as before UPDATE-SVC.</summary>
+		NoKey,
+		///<summary>A key is published, but another computer holds it: unsigned, with a warning first.</summary>
+		OtherComputer,
+		///<summary>This computer holds the key: signed.</summary>
+		ThisComputer,
+	}
+
+	///<summary>The published manifest's signature as Help > Update shows it (informational; the updater service decides for itself).</summary>
+	public enum PublishedSignatureState {
+		NothingPublished,
+		NotSigned,
+		SignedWithPublishedKey,
+		SignedWithOtherKey,
+		WrongSignature,
+	}
+
+	public static class ReleaseKeys {
+		///<summary>The published release key (ForkReleasePartType.ReleaseKey), or null when none is published or its row is not readable.</summary>
+		public static ReleaseKeyRow? GetPublishedKeyRow() {
+			ForkReleasePart? forkReleasePart=ForkReleaseParts.GetSingle(ForkReleasePartType.ReleaseKey);
+			return ReleaseKeyRow.TryParse(ReleaseSigning.DecodeRow(forkReleasePart?.RawBase64));
+		}
+
+		public static ReleaseSigningPlan GetSigningPlan(ReleaseKeyRow? releaseKeyRow,Func<string,bool> funcIsThisComputer) {
+			if(releaseKeyRow==null) {
+				return ReleaseSigningPlan.NoKey;
+			}
+			return funcIsThisComputer(releaseKeyRow.Computer) ? ReleaseSigningPlan.ThisComputer : ReleaseSigningPlan.OtherComputer;
+		}
+
+		///<summary>The signing step of ForkReleases.Publish (design section 5.2): the signature row's RawBase64 to write with the program part, or ""
+		///for an unsigned publish. Unsigned without asking when there is no signer (the tests, and tools that publish), no key, or another computer
+		///holds it. On the key computer a failed signing asks releasePublishSigner.FuncConfirmUnsigned; with No, or no question (a silent run), it
+		///throws ReleaseSigningException and nothing is published. A signature is kept only when it verifies with the published key.</summary>
+		public static string SignForPublish(byte[] arrayManifest,ReleasePublishSigner? releasePublishSigner,out bool isSigned) {
+			isSigned=false;
+			if(releasePublishSigner==null) {
+				return "";
+			}
+			ReleaseKeyRow? releaseKeyRow=GetPublishedKeyRow();
+			if(GetSigningPlan(releaseKeyRow,releasePublishSigner.FuncIsThisComputer)!=ReleaseSigningPlan.ThisComputer || releaseKeyRow==null) {
+				return "";
+			}
+			string reason;
+			ReleaseSignResult releaseSignResult=releasePublishSigner.FuncSign(arrayManifest,ReleaseSigning.ShortFingerprint(releaseKeyRow.Fingerprint));
+			if(!releaseSignResult.IsSigned) {
+				reason=releaseSignResult.Reason;
+			}
+			else if(ReleaseSigning.ComputeFingerprint(releaseSignResult.PublicKey)!=releaseKeyRow.Fingerprint) {
+				reason="the key on this computer is not the published release key";
+			}
+			else if(!ReleaseSigning.VerifyManifest(releaseKeyRow.PublicKey,arrayManifest,releaseSignResult.Signature)) {
+				reason="the signature does not verify";
+			}
+			else {
+				isSigned=true;
+				return ReleaseSigning.EncodeRow(ReleaseSignatureRow.Create(arrayManifest,releaseSignResult.Signature,releaseKeyRow.PublicKey).Serialize());
+			}
+			if(releasePublishSigner.FuncConfirmUnsigned!=null && releasePublishSigner.FuncConfirmUnsigned(GetUnsignedQuestion(reason))) {
+				return "";
+			}
+			throw new ReleaseSigningException("The release could not be signed ("+reason+"), so it was not published. The other computers keep the "
+				+"previous release.");
+		}
+
+		///<summary>The question when this computer holds the key and signing failed (design section 5.5). Its default answer is No.</summary>
+		public static string GetUnsignedQuestion(string reason) {
+			return "The release could not be signed ("+reason+"). Publish it without a signature? Every computer then needs an administrator to "
+				+"install it.";
+		}
+
+		///<summary>The warning the publish question gets on a computer that does not hold the published key (design section 5.5), "" elsewhere.
+		///</summary>
+		public static string GetUnsignedWarning(ReleaseKeyRow? releaseKeyRow,Func<string,bool> funcIsThisComputer) {
+			if(GetSigningPlan(releaseKeyRow,funcIsThisComputer)!=ReleaseSigningPlan.OtherComputer || releaseKeyRow==null) {
+				return "";
+			}
+			return "This computer does not hold the office's release key ("+ReleaseSigning.FormatFingerprint(releaseKeyRow.Fingerprint)+", on "
+				+releaseKeyRow.Computer+"), so this release will not be signed and every computer needs an administrator to install it. To sign it, "
+				+"publish on the computer that holds the key, or, on the named update server, replace the key in Update Setup.";
+		}
+
+		///<summary>The line the startup publish question gets while a key exists (design section 5.5), "" without one.</summary>
+		public static string GetAttestationReminder(ReleaseKeyRow? releaseKeyRow) {
+			if(releaseKeyRow==null) {
+				return "";
+			}
+			return "Sign and publish only a setup you checked with gh attestation verify (Installing, Updates).";
+		}
+
+		///<summary>The published manifest's signature against the published key (Help > Update's Published row).</summary>
+		public static PublishedSignatureState GetPublishedSignatureState(byte[]? arrayManifest,string? signatureRowText,ReleaseKeyRow? releaseKeyRow) {
+			if(arrayManifest==null) {
+				return PublishedSignatureState.NothingPublished;
+			}
+			ReleaseSignatureRow? releaseSignatureRow=ReleaseSignatureRow.TryParse(signatureRowText);
+			if(releaseSignatureRow==null || releaseSignatureRow.ManifestSha256!=ReleaseManifest.ComputeSha256(arrayManifest)) {
+				return PublishedSignatureState.NotSigned;
+			}
+			if(releaseKeyRow==null || releaseSignatureRow.KeyFingerprint!=releaseKeyRow.Fingerprint) {
+				return PublishedSignatureState.SignedWithOtherKey;
+			}
+			switch(ReleaseSigning.Check(releaseKeyRow.PublicKey,arrayManifest,signatureRowText)) {
+				case ReleaseSignatureCheck.Ok:
+					return PublishedSignatureState.SignedWithPublishedKey;
+				default:
+					return PublishedSignatureState.WrongSignature;
+			}
+		}
+
+		///<summary>Reads the published manifest's bytes, its signature row and the key row and gives the state.</summary>
+		public static PublishedSignatureState ReadPublishedSignatureState(ReleaseKeyRow? releaseKeyRow) {
+			ForkReleasePart? forkReleasePartManifest=ForkReleaseParts.GetManifest(isRuntime:false);
+			byte[]? arrayManifest=null;
+			if(forkReleasePartManifest!=null) {
+				try {
+					arrayManifest=Convert.FromBase64String(forkReleasePartManifest.RawBase64??"");
+				}
+				catch(FormatException) {
+					arrayManifest=new byte[0];
+				}
+			}
+			string? signatureRowText=ReleaseSigning.DecodeRow(ForkReleaseParts.GetSingle(ForkReleasePartType.ProgramManifestSignature)?.RawBase64);
+			return GetPublishedSignatureState(arrayManifest,signatureRowText,releaseKeyRow);
+		}
+
+		///<summary>What the Published row of Help > Update adds about the signature (design section 8.1).</summary>
+		public static string DescribeSignatureState(PublishedSignatureState publishedSignatureState,ReleaseKeyRow? releaseKeyRow) {
+			switch(publishedSignatureState) {
+				case PublishedSignatureState.SignedWithPublishedKey:
+					return "signed with the office's release key "+ShortGroups(releaseKeyRow?.Fingerprint);
+				case PublishedSignatureState.SignedWithOtherKey:
+					return "signed with another key";
+				case PublishedSignatureState.WrongSignature:
+					return "its signature does not match it";
+				case PublishedSignatureState.NotSigned:
+					return "not signed";
+				default:
+					return "";
+			}
+		}
+
+		///<summary>"3F2A 91C0 ..." (the first two groups) for a short mention; "" for none.</summary>
+		public static string ShortGroups(string? fingerprint) {
+			string formatted=ReleaseSigning.FormatFingerprint(fingerprint??"");
+			return formatted.Length<9 ? "" : formatted.Substring(0,9)+" ...";
+		}
+
+		///<summary>Update Setup's Release key row (design section 4.1): the fingerprint, where the key is and when it was made, or why there is
+		///none; and a warning when the key's computer is not the named update server.</summary>
+		public static string DescribeKeyForSetup(ReleaseKeyRow? releaseKeyRow,string updateServerName) {
+			if(releaseKeyRow==null) {
+				return "None: every computer needs an administrator for each update";
+			}
+			string where=releaseKeyRow.Provider==ReleaseKeyProvider.Platform ? "in the TPM of "+releaseKeyRow.Computer : "on "+releaseKeyRow.Computer;
+			string text=ReleaseSigning.FormatFingerprint(releaseKeyRow.Fingerprint)+" ("+where+", created "
+				+releaseKeyRow.CreatedUtc.ToLocalTime().ToString("d",CultureInfo.CurrentCulture)+")";
+			if(updateServerName.Trim()!="" && !string.Equals(releaseKeyRow.Computer,updateServerName.Trim(),StringComparison.OrdinalIgnoreCase)) {
+				text=ReleaseSigning.FormatFingerprint(releaseKeyRow.Fingerprint)+" (on "+releaseKeyRow.Computer+", which is not the update server: "
+					+"releases it publishes are not signed until a key is created on "+updateServerName.Trim()+")";
+			}
+			return text;
+		}
+
+		///<summary>Update Setup's Update server row (design section 4.1): the name, read-only, and where it is set.</summary>
+		public static string DescribeUpdateServerForSetup(string updateServerName) {
+			if(string.IsNullOrWhiteSpace(updateServerName)) {
+				return "Not named (set it in Setup > Preferences > Main Window - General > Miscellaneous)";
+			}
+			return updateServerName.Trim()+" (set in Setup > Preferences > Main Window - General > Miscellaneous)";
+		}
+
+		///<summary>The line beside Create Release Key: why it is disabled, or what the key does.</summary>
+		public static string GetCreateKeyNote(string updateServerName,Func<string,bool> funcIsThisComputer) {
+			string refusal=GetCreateKeyRefusal(updateServerName,funcIsThisComputer);
+			if(refusal!="") {
+				return refusal;
+			}
+			return "Releases this computer publishes are signed with it; the other computers then update without an administrator.";
+		}
+
+		///<summary>What Create or Replace Release Key says when the key was made (design section 4.1).</summary>
+		public static string GetKeyCreatedMessage(ReleaseKeyRow releaseKeyRow,bool isReplace) {
+			string where=releaseKeyRow.Provider==ReleaseKeyProvider.Platform ? "in this computer's TPM" : "in this computer's key store";
+			return (isReplace ? "Release key replaced " : "Release key created ")+where+". Fingerprint: "+ReleaseSigning.FormatFingerprint(releaseKeyRow.Fingerprint)
+				+". Keep a note of it: each computer shows it once, for an administrator to compare.";
+		}
+
+		///<summary>The question before Replace Release Key (design section 4.5). Its default answer is No.</summary>
+		public static string GetReplaceQuestion() {
+			return "Replace the release key? The old key is deleted, and each computer needs an administrator once to trust the new one.";
+		}
+
+		///<summary>Why Create Release Key is disabled in Update Setup, or "" when this computer may make the key: only the named update server.
+		///</summary>
+		public static string GetCreateKeyRefusal(string updateServerName,Func<string,bool> funcIsThisComputer) {
+			if(string.IsNullOrWhiteSpace(updateServerName)) {
+				return "Name the update server first (Setup > Preferences > Main Window - General > Miscellaneous, Update Server); only that computer "
+					+"holds the release key.";
+			}
+			if(!funcIsThisComputer(updateServerName.Trim())) {
+				return "Create it on the update server, "+updateServerName.Trim()+".";
+			}
+			return "";
+		}
+
+		///<summary>Publishes the public part of a key the signer made (Create or Replace Release Key) and writes the security log entry. Returns the
+		///row written.</summary>
+		public static ReleaseKeyRow PublishKey(byte[] arrayPublicKey,ReleaseKeyProvider releaseKeyProvider,string computerName,DateTime dateTimeUtc,
+			long userNum,string compNameForLog,bool isReplace)
+		{
+			ReleaseKeyRow releaseKeyRow=ReleaseKeyRow.Create(arrayPublicKey,releaseKeyProvider,computerName,dateTimeUtc);
+			ForkReleaseParts.ReplaceReleaseKey(ReleaseSigning.EncodeRow(releaseKeyRow.Serialize()));
+			SecurityLog securityLog=new SecurityLog();
+			securityLog.PermType=EnumPermType.UpdateInstall;
+			securityLog.UserNum=userNum;
+			securityLog.LogDateTime=DateTime.Now;
+			securityLog.LogText=(isReplace ? "Release key replaced" : "Release key created")+" on "+releaseKeyRow.Computer+" ("+releaseKeyRow.Provider
+				+"). Fingerprint "+ReleaseSigning.FormatFingerprint(releaseKeyRow.Fingerprint)+".";
+			securityLog.CompName=compNameForLog;
+			SecurityLogs.MakeLogEntry(securityLog);
+			return releaseKeyRow;
+		}
+
+		///<summary>The security log entry of a refusal for a signature reason (design section 6.7), so the office sees an unsigned or wrongly signed
+		///publish.</summary>
+		public static void LogSignatureRefusal(string releaseText,string code,long userNum,string compNameForLog) {
+			SecurityLog securityLog=new SecurityLog();
+			securityLog.PermType=EnumPermType.UpdateInstall;
+			securityLog.UserNum=userNum;
+			securityLog.LogDateTime=DateTime.Now;
+			securityLog.LogText="The updater refused release "+releaseText+": "+code+". The update was offered with an administrator instead.";
+			securityLog.CompName=compNameForLog;
+			SecurityLogs.MakeLogEntry(securityLog);
+		}
+	}
+}

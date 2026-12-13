@@ -181,6 +181,7 @@ OpenPmsDentalBusiness/Misc/ForkMigrations/Seed25_3Step.cs	Open Dental 25.3 seed 
 OpenPmsDentalBusiness/Misc/ForkMigrations/Seed26_1.cs	 Open Dental 25.3 PhoneExtension grant(s) from 272 to 	Origin note: the office needs to know that this concerns Open Dental (adoption, schema parity, data written by Open Dental)
 OpenPmsDentalBusiness/Misc/ForkMigrations/Seed26_1Step.cs	Open Dental 25.4 and 26.1 seed rows	Origin note: the office needs to know that this concerns Open Dental (adoption, schema parity, data written by Open Dental)
 OpenPmsDentalBusiness/Misc/ForkRelease/ForkReleases.cs	OpenDentalReplicationService	File, folder or service name of an Open Dental program or config file that the program looks for; a name on disk, not a text
+OpenPmsDentalBusiness/Misc/ForkRelease/ReleaseInstaller.cs	OpenDentalReplicationService	File, folder or service name of an Open Dental program or config file that the program looks for; a name on disk, not a text
 OpenPmsDentalBusiness/Misc/LocalDiagnostics.cs	Open Dental schema	Origin note: the office needs to know that this concerns Open Dental (adoption, schema parity, data written by Open Dental)
 OpenPmsDentalBusiness/Properties/Settings.Designer.cs	OpenDentBusiness_OpenDentalServer_ServiceMain	Generated settings name or the default Middle Tier URL path; identifiers
 OpenPmsDentalBusiness/Properties/Settings.Designer.cs	http://localhost/OpenDentalServer/ServiceMain.asmx	Generated settings name or the default Middle Tier URL path; identifiers
@@ -225,7 +226,6 @@ ServiceManager/FormWebConfigSettings.cs	OpenDentalServiceConfig.xml	File, folder
 ServiceManager/FormWebConfigSettings.cs	OpenDentalWebConfig.xml	File, folder or service name of an Open Dental program or config file that the program looks for; a name on disk, not a text
 ServiceManager/FormWebConfigSettings.cs	opendental	Database name: the default database is still called opendental
 SharedAssemblyInfo.cs	Jordan Sparks, D.M.D., Open Dental Software, Inc. and	GPL attribution and copyright notice (required)
-UpdateFileCopier/FormMain.cs	\\OpenDentalReplicationService	File, folder or service name of an Open Dental program or config file that the program looks for; a name on disk, not a text
 WpfControlsOD/Bridges/DemandForce.cs	Open Dental	Third-party bridge field or identifier that the vendor program expects; kept until the vendor confirms another name (the owner's answer, docs/port-notes/UI-BRAND.md section 10)
 WpfControlsOD/Bridges/DexisIntegrator.cs	.FormOpenDental	Code identifier (class, method, hook, Lans category or settings name), never shown as text
 WpfControlsOD/Bridges/Oryx.cs	/api/auth/opendental/v1/login	Third-party bridge field or identifier that the vendor program expects

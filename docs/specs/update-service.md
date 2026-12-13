@@ -3,7 +3,8 @@
 Status: design, written 2026-12-13 and revised the same day after the owner's decision **"Office key + attestations (Recommended)"**
 ([owner-questions.md](../decisions/owner-questions.md#update-svc-office-release-key-and-attestations-2026-12-13)), which replaces the
 earlier answer "Project code signature", and after the owner's two answers of the same day: "One computer publishes+signs (Recommended)"
-and "Exactly one key", and "Office key now, SignPath later" (section 13; what changes then: section 12). **Not built.** The owner chose the updater service on 2026-12-12 ("Updater service (Recommended)",
+and "Exactly one key", "Office key now, SignPath later" and "Ok leave it out" (no taskbar icon) (section 13; what changes then: section 12). **Built** ([port note UPDATE-SVC](../port-notes/UPDATE-SVC.md), which lists the deviations).
+The SignPath trust of section 12 is not built. The owner chose the updater service on 2026-12-12 ("Updater service (Recommended)",
 [update-check.md](update-check.md) section 6, option (a)).
 
 ## Contents
@@ -258,7 +259,8 @@ The hardening of the first version of this design stays; what changed is the sig
 
 - `OpenPmsDentalUpdater.exe`, its own project (net10.0-windows x64, self-contained), in **its own folder**, `{app}\Updater\`. A release never
   writes there: the service refuses a manifest with any path under `Updater\` and never writes there itself. The release carries the
-  updater's own files in `{app}\UpdaterFiles\` (published like `Helper32\`; nothing runs from there); the `install` verb (6.2) builds
+  updater's own files at the top of the program folder, beside the program, as it carries UpdateFileCopier's (nothing runs them from
+  there but the setup's and the copier's `install`); the `install` verb (6.2) builds
   `Updater\` from them and from the runtime and library files its `.deps.json` names, copied from the program folder after checking them
   against the installed release manifest. So `Updater\` changes only with the setup or an update an administrator consented to; a change to
   the updater costs one UAC prompt per computer, which should be rare.
@@ -273,7 +275,8 @@ The hardening of the first version of this design stays; what changed is the sig
 ### 6.2 Installing it, and the key it trusts
 
 - **`OpenPmsDentalUpdater.exe install`**, run elevated by the setup (new installs and setup upgrades) and by the elevated copier at the end of
-  a successful update when the service is not registered or `Updater\` differs from `UpdaterFiles\`: checks the folders as above, builds
+  a successful update when the service is not registered or `Updater\` differs from the program folder's updater files: checks the folders
+  as above, builds
   `Updater\`, registers and starts the service, opens the log folder `C:\ProgramData\OpenPMS-Dental\Logger` to the Users group on computers
   installed before (UPDATE-CHECK section 7), then runs the trust step. One UAC prompt per computer, ever, when a key is already published.
 - **The trust step, `OpenPmsDentalUpdater.exe trust`** (also started elevated by the program, 8.3): reads the `ReleaseKey` row from the
@@ -427,7 +430,9 @@ The program never calls GitHub: the check is a person's step on their own comput
 - The **Published** row adds the signature: "signed with the office's release key 3F2A 91C0 …", "not signed", or "signed with another
   key (…)" (the program checks it with the published key row; informational only, the service decides for itself).
 - A new row, **Updates here:** "Without an administrator (the updater trusts key 3F2A …)"; "With an administrator: the updater is not
-  installed yet; the next update installs it"; "With an administrator once: the updater does not trust the published key yet". The program
+  installed yet; the next update installs it"; "With an administrator once: the updater does not trust the published key yet"; "With an
+  administrator for this release: it is not signed with the key the updater trusts" (the updater trusts the key, the release is not
+  signed with it). The program
   reads the trusted key from the registry (Users may read it), the service's state from the service manager, and `status` over the pipe.
 - **Trust Release Key**, a button on that row, shown only when the updater is installed and a key is published that it does not trust
   (4.5, the step ahead of time): it runs the trust step (6.2) elevated. No program permission beyond signing in: the gate is Windows'
@@ -515,9 +520,11 @@ the program's elevated starts (`IElevatedRunner`: ShellExecute, or a recorder).
   with no key, with a key and with a key on another computer, on the grid at 100% and 150%; the layout snapshot, `grid-main-sizes.tsv` and
   `grid-hand` rows through their tools. **NoHqTests:** unchanged.
 - **For the owner, never run by an agent:** `tools/updater/Test-UpdaterElevated.ps1`, run as an administrator on a test computer (never the
-  office's): creates a release key, publishes a signed test release to a scratch database, installs the service, updates a standard user's
-  session without a prompt, then publishes unsigned and with a changed segment and sees each refused with the copier offered, replaces the
-  key and sees the next update ask for the one trust step, uninstalls, and prints each step's result.
+  office's; it refuses a computer with the program, the service or a release key): copies the built program into a test folder under
+  Program Files, makes a scratch database `updsvc_e2e`, installs the service (`install-quiet`), creates a release key with the signer,
+  publishes a signed test release, sees it refused before trust, runs the trust step (the owner answers Yes), has the service install it,
+  sees a changed manifest refused, and removes everything (the test `ElevatedEndToEndTests`, category `Elevated`). As built, the tests the
+  design placed in ReleaseFlowTests are in UpdaterServiceTests, and the publish-signing tests on a database in FORKROWSTests (port note).
 
 The gate: a full `OpenDental.Local.slnf` build and the targeted suites (ReleaseFlowTests, FORKROWSTests, UpdaterServiceTests,
 WindowChecksTests, UiRefreshTests, NoHqTests), then `-Mode Full` once (the package touches startup, the setup and the release).
@@ -540,7 +547,7 @@ WindowChecksTests, UiRefreshTests, NoHqTests), then `-Mode Full` once (the packa
 | 3 | The signer helper; `Publish` signs, and warns where it cannot; Update Setup's update server and release key rows; their tests |
 | 4 | The updater project: `install`, `trust`, the service, the pipe, the checks of 6.3; UpdaterServiceTests |
 | 5 | The program's side: the pull through the service, the trust step, the fallbacks, Help > Update's rows and Trust Release Key, the copier's `install` at its end |
-| 6 | The setup and uninstaller (`Updater\`, the service), `Build-Release.ps1` (`UpdaterFiles\`, the signer), the two workflows; their tests |
+| 6 | The setup and uninstaller (`Updater\`, the service), `Build-Release.ps1` (the updater and the signer), the two workflows; their tests |
 | 7 | Documents, the owner's script, gallery, gate, `-Mode Full` |
 
 ## 12. When SignPath signs
@@ -581,5 +588,10 @@ All of 2026-12-13, recorded in [owner-questions.md](../decisions/owner-questions
 5. **SignPath:** asked "We won't need this if we use SignPath right?", the owner was told that a SignPath project signature plus a signed
    catalog of every file would replace the office key, and chose **"Office key now, SignPath later"** over waiting for SignPath or designing
    for SignPath now. The trust is behind one interface (6.8); section 12 says what changes then.
+6. **A taskbar icon:** asked "Now there's an update service. Does it make sense to have a task bar icon?", the owner was told the service has
+   no window and acts only when the program asks, an icon would be a third program running all day on every computer, and the program
+   already shows the update state (the Alerts row, Help > Update, the restart and fallback messages); it would only help updates while the
+   program is closed. The owner answered **"Ok leave it out"**: no tray or notification-area icon and no per-user status process; all
+   update status stays inside the program.
 
 No question is open.

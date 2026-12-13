@@ -131,11 +131,15 @@ namespace ReleaseFlowTests {
 			//The evaluated items, so the check holds for the classic project file and the SDK-style one of the .NET 10 move alike.
 			ProjectFile.Load(Path.Combine(TestPaths.RepoRoot,"UpdateFileCopier","UpdateFileCopier.csproj"))
 				.AssertCompiles(@"..\OpenPmsDentalBusiness\Misc\ForkRelease\ReleaseManifest.cs");
-			string text=StripComments(TestPaths.ReadSource("UpdateFileCopier","FormMain.cs"));
-			StringAssert.Contains(text,"VerifyRelease(_sourceDirectory)");
-			StringAssert.Contains(text,"VerifyRelease(TempPathSource)");
-			int indexVerify=text.IndexOf("VerifyRelease(_sourceDirectory)");
-			int indexMove=text.IndexOf("MoveFilesToDestDir(listSourceFiles)");
+			//Since UPDATE-SVC the copy is ReleaseInstaller's, linked into the copier and the updater service.
+			ProjectFile.Load(Path.Combine(TestPaths.RepoRoot,"UpdateFileCopier","UpdateFileCopier.csproj"))
+				.AssertCompiles(@"..\OpenPmsDentalBusiness\Misc\ForkRelease\ReleaseInstaller.cs");
+			StringAssert.Contains(StripComments(TestPaths.ReadSource("UpdateFileCopier","FormMain.cs")),"new ReleaseInstaller(");
+			string text=StripComments(TestPaths.ReadSource("OpenPmsDentalBusiness","Misc","ForkRelease","ReleaseInstaller.cs"));
+			StringAssert.Contains(text,"VerifyRelease(_folderSource,releaseInstallResult)");
+			StringAssert.Contains(text,"VerifyRelease(TempPathSource,releaseInstallResult)");
+			int indexVerify=text.IndexOf("VerifyRelease(_folderSource,releaseInstallResult)");
+			int indexMove=text.IndexOf("MoveFilesToDestDir(listSourceFiles,releaseInstallResult)");
 			Assert.IsTrue(indexVerify<indexMove,"Files are checked before anything is copied into the installation.");
 		}
 

@@ -15,7 +15,8 @@ updates itself from the database: nobody downloads anything.
 ## How the other computers update
 
 - **At startup**, a computer whose build is not the published one updates to it without asking: a progress window names the version,
-  Windows asks for an administrator, and the program starts again on the new version.
+  and the program starts again on the new version. With a signed release and an updater that trusts the office's release key, no
+  administrator is needed; otherwise Windows asks for one.
 - **After the idle time** (when the computer becomes active again), it does the same, since nobody's work is open.
 - **While someone works**, it never updates by itself. **Alerts (n)** counts a row from **This computer**: "A new version is available".
   Select it and click **Open** for Help > Update, or leave it for the next start.
@@ -30,6 +31,22 @@ updates itself from the database: nobody downloads anything.
 When there is nothing to do, the window says why: up to date, a newer build here that the update server must publish first, or a Debug
 build.
 
+## Sign releases with the office release key
+
+With a release key, the other computers install updates without an administrator.
+
+1. On the **update server**, open **Help > Update > Setup** (needs **Security Admin**). **Update server** names it; another computer's
+   name or "Not named" means this is not the computer to do it on.
+2. Click **Create Release Key**. Windows asks for an administrator. Keep a note of the **fingerprint** the program shows.
+3. Publish as before: releases published on this computer are now signed.
+4. On each other computer, the next update (or **Help > Update > Trust Release Key**) shows the fingerprint and asks an administrator,
+   once, whether to trust it. Compare it with your note, then click **Yes**.
+
+![Update Setup on the update server with the release key and Replace Release Key](../screenshots/howto-update-release-key.png)
+
+Help > Update's **Published** row says whether the release is signed, and **Updates here** whether this computer installs it without an
+administrator. **Replace Release Key** makes a new key; every computer then needs the administrator's Yes once more.
+
 ## Change how often it checks
 
 In **Setup > Update Setup**, set **Check for a new version every** _n_ **minutes** (default 30; 0: never) and click **Save** (needs
@@ -40,3 +57,4 @@ In **Setup > Update Setup**, set **Check for a new version every** _n_ **minutes
 - [Installing in an office: updates](../admin/installing.md#updates)
 - [Release process: what the other workstations do](../develop/release-process.md#what-the-other-workstations-do)
 - [Design: UPDATE-CHECK](../specs/update-check.md)
+- [Design: the updater service and the release key (UPDATE-SVC)](../specs/update-service.md)

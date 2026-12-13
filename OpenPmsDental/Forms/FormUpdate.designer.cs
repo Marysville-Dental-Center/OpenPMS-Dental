@@ -28,6 +28,9 @@
 			this.labelPublishedValue = new System.Windows.Forms.Label();
 			this.labelUpdateServer = new System.Windows.Forms.Label();
 			this.labelUpdateServerValue = new System.Windows.Forms.Label();
+			this.labelUpdatesHere = new System.Windows.Forms.Label();
+			this.labelUpdatesHereValue = new System.Windows.Forms.Label();
+			this.butTrust = new OpenPmsDental.UI.Button();
 			this.labelState = new System.Windows.Forms.Label();
 			this.butAction = new OpenPmsDental.UI.Button();
 			this.butShowUpdateHistory = new OpenPmsDental.UI.Button();
@@ -54,24 +57,24 @@
 			//
 			// labelPublished
 			//
-			this.labelPublished.Location = new System.Drawing.Point(8, 59);
+			this.labelPublished.Location = new System.Drawing.Point(8, 63);
 			this.labelPublished.Name = "labelPublished";
-			this.labelPublished.Size = new System.Drawing.Size(140, 23);
+			this.labelPublished.Size = new System.Drawing.Size(140, 36);
 			this.labelPublished.TabIndex = 2;
 			this.labelPublished.Text = "Published";
-			this.labelPublished.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
+			this.labelPublished.TextAlign = System.Drawing.ContentAlignment.TopRight;
 			//
 			// labelPublishedValue
 			//
-			this.labelPublishedValue.Location = new System.Drawing.Point(154, 59);
+			this.labelPublishedValue.Location = new System.Drawing.Point(154, 63);
 			this.labelPublishedValue.Name = "labelPublishedValue";
-			this.labelPublishedValue.Size = new System.Drawing.Size(658, 23);
+			this.labelPublishedValue.Size = new System.Drawing.Size(658, 36);
 			this.labelPublishedValue.TabIndex = 3;
-			this.labelPublishedValue.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+			this.labelPublishedValue.TextAlign = System.Drawing.ContentAlignment.TopLeft;
 			//
 			// labelUpdateServer
 			//
-			this.labelUpdateServer.Location = new System.Drawing.Point(8, 86);
+			this.labelUpdateServer.Location = new System.Drawing.Point(8, 103);
 			this.labelUpdateServer.Name = "labelUpdateServer";
 			this.labelUpdateServer.Size = new System.Drawing.Size(140, 23);
 			this.labelUpdateServer.TabIndex = 4;
@@ -80,22 +83,49 @@
 			//
 			// labelUpdateServerValue
 			//
-			this.labelUpdateServerValue.Location = new System.Drawing.Point(154, 86);
+			this.labelUpdateServerValue.Location = new System.Drawing.Point(154, 103);
 			this.labelUpdateServerValue.Name = "labelUpdateServerValue";
 			this.labelUpdateServerValue.Size = new System.Drawing.Size(658, 23);
 			this.labelUpdateServerValue.TabIndex = 5;
 			this.labelUpdateServerValue.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
 			//
+			// labelUpdatesHere
+			//
+			this.labelUpdatesHere.Location = new System.Drawing.Point(8, 130);
+			this.labelUpdatesHere.Name = "labelUpdatesHere";
+			this.labelUpdatesHere.Size = new System.Drawing.Size(140, 23);
+			this.labelUpdatesHere.TabIndex = 11;
+			this.labelUpdatesHere.Text = "Updates here";
+			this.labelUpdatesHere.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
+			//
+			// labelUpdatesHereValue
+			//
+			this.labelUpdatesHereValue.Location = new System.Drawing.Point(154, 130);
+			this.labelUpdatesHereValue.Name = "labelUpdatesHereValue";
+			this.labelUpdatesHereValue.Size = new System.Drawing.Size(520, 23);
+			this.labelUpdatesHereValue.TabIndex = 12;
+			this.labelUpdatesHereValue.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+			//
+			// butTrust
+			//
+			this.butTrust.Location = new System.Drawing.Point(680, 130);
+			this.butTrust.Name = "butTrust";
+			this.butTrust.Size = new System.Drawing.Size(132, 23);
+			this.butTrust.TabIndex = 13;
+			this.butTrust.Text = "Trust Release Key";
+			this.butTrust.Visible = false;
+			this.butTrust.Click += new System.EventHandler(this.butTrust_Click);
+			//
 			// labelState
 			//
-			this.labelState.Location = new System.Drawing.Point(8, 113);
+			this.labelState.Location = new System.Drawing.Point(8, 157);
 			this.labelState.Name = "labelState";
 			this.labelState.Size = new System.Drawing.Size(804, 46);
 			this.labelState.TabIndex = 6;
 			//
 			// butAction
 			//
-			this.butAction.Location = new System.Drawing.Point(8, 171);
+			this.butAction.Location = new System.Drawing.Point(8, 215);
 			this.butAction.Name = "butAction";
 			this.butAction.Size = new System.Drawing.Size(132, 23);
 			this.butAction.TabIndex = 7;
@@ -104,7 +134,7 @@
 			//
 			// butShowUpdateHistory
 			//
-			this.butShowUpdateHistory.Location = new System.Drawing.Point(599, 171);
+			this.butShowUpdateHistory.Location = new System.Drawing.Point(599, 215);
 			this.butShowUpdateHistory.Name = "butShowUpdateHistory";
 			this.butShowUpdateHistory.Size = new System.Drawing.Size(132, 23);
 			this.butShowUpdateHistory.TabIndex = 8;
@@ -113,7 +143,7 @@
 			//
 			// butClose
 			//
-			this.butClose.Location = new System.Drawing.Point(737, 171);
+			this.butClose.Location = new System.Drawing.Point(737, 215);
 			this.butClose.Name = "butClose";
 			this.butClose.Size = new System.Drawing.Size(75, 23);
 			this.butClose.TabIndex = 9;
@@ -130,11 +160,14 @@
 			//
 			// FormUpdate
 			//
-			this.ClientSize = new System.Drawing.Size(820, 202);
+			this.ClientSize = new System.Drawing.Size(820, 246);
 			this.Controls.Add(this.butClose);
 			this.Controls.Add(this.butShowUpdateHistory);
 			this.Controls.Add(this.butAction);
 			this.Controls.Add(this.labelState);
+			this.Controls.Add(this.butTrust);
+			this.Controls.Add(this.labelUpdatesHereValue);
+			this.Controls.Add(this.labelUpdatesHere);
 			this.Controls.Add(this.labelUpdateServerValue);
 			this.Controls.Add(this.labelUpdateServer);
 			this.Controls.Add(this.labelPublishedValue);
@@ -158,6 +191,9 @@
 		private System.Windows.Forms.Label labelPublishedValue;
 		private System.Windows.Forms.Label labelUpdateServer;
 		private System.Windows.Forms.Label labelUpdateServerValue;
+		private System.Windows.Forms.Label labelUpdatesHere;
+		private System.Windows.Forms.Label labelUpdatesHereValue;
+		private OpenPmsDental.UI.Button butTrust;
 		private System.Windows.Forms.Label labelState;
 		private OpenPmsDental.UI.Button butAction;
 		private OpenPmsDental.UI.Button butShowUpdateHistory;

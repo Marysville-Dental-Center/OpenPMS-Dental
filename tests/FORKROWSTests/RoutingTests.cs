@@ -78,7 +78,10 @@ namespace FORKROWSTests {
 
 		[TestMethod]
 		public void ReleasePartTypes_MapOneToOne_OntoTheDocumentMiscTypes() {
-			CollectionAssert.AreEqual(new[] { 0,1,2,3 },Enum.GetValues(typeof(ForkReleasePartType)).Cast<int>().ToArray());
+			//4 and 5 (UPDATE-SVC: the manifest's signature and the release key) are never in documentmisc.
+			CollectionAssert.AreEqual(new[] { 0,1,2,3,4,5 },Enum.GetValues(typeof(ForkReleasePartType)).Cast<int>().ToArray());
+			Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => ForkReleaseParts.GetDocumentMiscType(ForkReleasePartType.ProgramManifestSignature));
+			Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => ForkReleaseParts.GetDocumentMiscType(ForkReleasePartType.ReleaseKey));
 			Assert.AreEqual(DocumentMiscType.ForkReleaseManifest,ForkReleaseParts.GetDocumentMiscType(ForkReleasePartType.ProgramManifest));
 			Assert.AreEqual(DocumentMiscType.ForkReleaseSegment,ForkReleaseParts.GetDocumentMiscType(ForkReleasePartType.ProgramSegment));
 			Assert.AreEqual(DocumentMiscType.ForkRuntimeManifest,ForkReleaseParts.GetDocumentMiscType(ForkReleasePartType.RuntimeManifest));

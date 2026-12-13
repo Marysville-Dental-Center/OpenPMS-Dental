@@ -9,7 +9,10 @@ namespace OpenPmsDental {
 	///"It should check the db for the version. Update if newer version exist"). It shows this computer's release, the one published in the database and
 	///the update server, says what the startup rules make of them (UpdateCheck.Evaluate over ForkReleases.Decide) and offers the one action that
 	///follows: Update (the startup pull itself, PrefL.PullPublishedRelease) or Publish This Build (Update Setup's Recopy, PrefL.CopyFromHereToUpdateFiles).
-	///Open Dental's download controls, which did nothing in this program, are gone with this design. Setup (the menu) opens Update Setup.</summary>
+	///Open Dental's download controls, which did nothing in this program, are gone with this design. Setup (the menu) opens Update Setup.
+	///UPDATE-SVC (docs/specs/update-service.md section 8.1): the Published row says whether the release is signed with the office's release key,
+	///Updates here says whether this computer's updater installs it without an administrator, and Trust Release Key runs the updater's trust step
+	///when it does not trust the published key yet.</summary>
 	public partial class FormUpdate : FormODBase {
 		private UpdateCheckResult _updateCheckResult;
 
@@ -39,6 +42,12 @@ namespace OpenPmsDental {
 			if(updateHistory!=null) {
 				updateCheckResult.ThisComputer+=", "+Lan.g(this,"installed")+" "+updateHistory.DateTimeUpdated.ToShortDateString();
 			}
+			//UPDATE-SVC: the signature and this computer's updater (its service, the key it trusts: both readable without an administrator).
+			ReleaseKeyRow releaseKeyRow=ReleaseKeys.GetPublishedKeyRow();
+			PublishedSignatureState publishedSignatureState=releaseManifestPublished==null ? PublishedSignatureState.NothingPublished
+				: ReleaseKeys.ReadPublishedSignatureState(releaseKeyRow);
+			UpdaterClient updaterClient=new UpdaterClient();
+			UpdateCheck.AddUpdater(updateCheckResult,publishedSignatureState,releaseKeyRow,updaterClient.GetService(),updaterClient.GetTrustedFingerprint());
 			return updateCheckResult;
 		}
 
@@ -54,6 +63,8 @@ namespace OpenPmsDental {
 			labelThisComputerValue.Text=updateCheckResult.ThisComputer;
 			labelPublishedValue.Text=Lan.g(this,updateCheckResult.Published);
 			labelUpdateServerValue.Text=Lan.g(this,updateCheckResult.UpdateServer);
+			labelUpdatesHereValue.Text=Lan.g(this,updateCheckResult.UpdatesHere);
+			butTrust.Visible=updateCheckResult.ShowTrust;
 			labelState.Text=Lan.g(this,updateCheckResult.Message);
 			butAction.Visible=updateCheckResult.ActionText!="";
 			butAction.Text=Lan.g(this,updateCheckResult.ActionText);
@@ -96,6 +107,15 @@ namespace OpenPmsDental {
 				}
 				ShowResult(Evaluate());
 			}
+		}
+
+		///<summary>The updater's trust step (design sections 4.5 and 6.2), ahead of the next update: UAC, the fingerprint, Yes. No program permission
+		///beyond signing in: the gate is Windows' and the administrator's.</summary>
+		private void butTrust_Click(object sender,EventArgs e) {
+			if(PrefL.RunUpdaterTrustStep()) {
+				MsgBox.Show(this,"This computer's updater trusts the release key. Updates need no administrator.");
+			}
+			ShowResult(Evaluate());
 		}
 
 		private void butShowUpdateHistory_Click(object sender,EventArgs e) {

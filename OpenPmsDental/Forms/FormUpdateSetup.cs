@@ -6,6 +6,7 @@ using System.IO;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 using CodeBase;
+using OpenPmsDental.UI;
 using System.Xml;
 using System.Text;
 
@@ -37,6 +38,59 @@ namespace OpenPmsDental{
 			//UPDATE-CHECK: how often a running program checks the database for a new version (the program's setting UpdateCheckMinutes).
 			textUpdateCheckMinutes.Text=UpdateCheck.ParseIntervalMinutes(ForkSettings.GetCachedOrDefault(UpdateCheck.KEY_INTERVAL_MINUTES,null))
 				.ToString(System.Globalization.CultureInfo.CurrentCulture);
+			ShowReleaseKey(PrefC.GetString(PrefName.WebServiceServerName),ReleaseKeys.GetPublishedKeyRow(),IsThisComputer);
+		}
+
+		private static bool IsThisComputer(string name) {
+			return !string.IsNullOrWhiteSpace(name) && ODEnvironment.IdIsThisComputer(name.Trim().ToLower());
+		}
+
+		///<summary>UPDATE-SVC (docs/specs/update-service.md section 4.1): the update server's name, read-only (it is set in Preferences), and the
+		///office's release key with Create (or Replace) Release Key, enabled only on the named update server.</summary>
+		private void ShowReleaseKey(string updateServerName,ReleaseKeyRow releaseKeyRow,Func<string,bool> funcIsThisComputer) {
+			labelUpdateServerValue.Text=Lan.g(this,ReleaseKeys.DescribeUpdateServerForSetup(updateServerName));
+			labelReleaseKeyValue.Text=Lan.g(this,ReleaseKeys.DescribeKeyForSetup(releaseKeyRow,updateServerName));
+			butReleaseKey.Text=Lan.g(this,releaseKeyRow==null ? "Create Release Key" : "Replace Release Key");
+			butReleaseKey.Enabled=ReleaseKeys.GetCreateKeyRefusal(updateServerName,funcIsThisComputer)=="";
+			labelReleaseKeyNote.Text=Lan.g(this,ReleaseKeys.GetCreateKeyNote(updateServerName,funcIsThisComputer));
+		}
+
+		///<summary>Create or Replace Release Key (design sections 4.1 and 4.5): Security Admin; the signer helper makes the key elevated (UAC asks),
+		///then its public part is published and its fingerprint shown.</summary>
+		private void butReleaseKey_Click(object sender,EventArgs e) {
+			if(!Security.IsAuthorized(EnumPermType.SecurityAdmin)) {
+				return;
+			}
+			string updateServerName=PrefC.GetString(PrefName.WebServiceServerName);
+			string refusal=ReleaseKeys.GetCreateKeyRefusal(updateServerName,IsThisComputer);
+			if(refusal!="") {
+				MsgBox.Show(this,refusal);
+				return;
+			}
+			bool isReplace=ReleaseKeys.GetPublishedKeyRow()!=null;
+			if(isReplace && System.Windows.Forms.MessageBox.Show(Lan.g(this,ReleaseKeys.GetReplaceQuestion()),Lan.g(this,"Replace Release Key"),MessageBoxButtons.YesNo,
+				MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)
+			{
+				return;
+			}
+			ReleaseSignerClient releaseSignerClient=new ReleaseSignerClient(ODFileUtils.CombinePaths(Application.StartupPath,ProgramNames.ReleaseSignerExeFileName),
+				new ShellElevatedRunner(),TimeSpan.FromMinutes(5));
+			ReleaseKeyCreateResult releaseKeyCreateResult=null;
+			//The helper is started and waited for on the progress window's worker thread, not the UI thread.
+			ProgressWin progressWin=new ProgressWin();
+			progressWin.StartingMessage=Lan.g(this,"Waiting for an administrator to approve the release key...");
+			progressWin.ActionMain=() => releaseKeyCreateResult=releaseSignerClient.CreateKey(isReplace);
+			progressWin.ShowCancelButton=false;
+			progressWin.ShowDialog();
+			if(releaseKeyCreateResult==null || !releaseKeyCreateResult.IsCreated) {
+				MsgBox.Show(this,Lan.g(this,"No release key was made")+(releaseKeyCreateResult==null || releaseKeyCreateResult.Reason=="" ? "." : ": "
+					+releaseKeyCreateResult.Reason+"."));
+				return;
+			}
+			ReleaseKeyRow releaseKeyRow=ReleaseKeys.PublishKey(releaseKeyCreateResult.PublicKey,releaseKeyCreateResult.Provider,ODEnvironment.MachineName,
+				DateTime.UtcNow,Security.CurUser.UserNum,Security.GetComplexComputerName(),isReplace);
+			MsgBox.Show(this,Lan.g(this,ReleaseKeys.GetKeyCreatedMessage(releaseKeyRow,isReplace)));
+			ShowReleaseKey(updateServerName,releaseKeyRow,IsThisComputer);
 		}
 
 		private void butRecopy_Click(object sender,EventArgs e) {

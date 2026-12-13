@@ -105,10 +105,9 @@ namespace BINATests {
 		public void ReleaseChannel_PublishesNoSparks3DFolder() {
 			Assert.IsFalse(ForkReleases.ListSpecialDirs.Contains("Sparks3D",StringComparer.OrdinalIgnoreCase),
 				"The fork release must not publish a Sparks3D folder.");
-			string source=RepoFiles.Read(@"UpdateFileCopier\FormMain.cs");
-			Match match=Regex.Match(source,@"_listSpecialDirs=new List<string>\(\)\s*\{(?<items>[^}]*)\}");
-			Assert.IsTrue(match.Success,"UpdateFileCopier's special folder list not found.");
-			StringAssert.DoesNotMatch(match.Groups["items"].Value,new Regex("Sparks3D",RegexOptions.IgnoreCase),
+			//UpdateFileCopier and the updater service copy with ReleaseInstaller (UPDATE-SVC), whose special folder list is the copier's.
+			StringAssert.Contains(RepoFiles.Read(@"UpdateFileCopier\FormMain.cs"),"new ReleaseInstaller(");
+			Assert.IsFalse(ReleaseInstaller.ListSpecialDirs.Contains("Sparks3D",StringComparer.OrdinalIgnoreCase),
 				"UpdateFileCopier must not copy a Sparks3D folder.");
 		}
 

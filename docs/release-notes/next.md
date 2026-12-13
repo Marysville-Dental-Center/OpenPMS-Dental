@@ -260,6 +260,12 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   this computer's version, the published one and the update server, with **Update** or **Publish This Build**; Open Dental's download
   controls are gone. The copier stops only the programs running from its own folder. Logs go to `C:\ProgramData\OpenPMS-Dental\Logger`,
   one folder per computer. ([How-to](../how-to/update-the-program.md), [design](../specs/update-check.md).)
+- **Updates without an administrator.** A new service, Open PMS - Dental Updater, installs a release signed with the office's release
+  key, so the other computers update without asking for an administrator. The update server makes the key once (Help > Update > Setup,
+  **Create Release Key**, Security Admin) and signs what it publishes; each computer's administrator confirms the key's fingerprint once.
+  Unsigned releases update as before, with an administrator. Each release's setup now has a GitHub attestation, checked with
+  `gh attestation verify`. ([How-to](../how-to/update-the-program.md#sign-releases-with-the-office-release-key),
+  [design](../specs/update-service.md).)
 - **Update Setup is shorter.** Open Dental's update-server address, website path, web proxy, msi buttons and "Simultaneously update
   other databases" are gone from it: nothing used them. Their values stay in the database. Notification Time, Recopy and the check
   interval stay; the update server is named in Setup > Preferences > Main Window - General > Miscellaneous, as before.

@@ -278,7 +278,7 @@ namespace ReleaseFlowTests {
 			}
 		}
 
-		///<summary>After a copy, UpdateFileCopier checks every runtime file of the installation folder against the release's runtime part before it
+		///<summary>After a copy, UpdateFileCopier (its copy is ReleaseInstaller since UPDATE-SVC, shared with the updater service) checks every runtime file of the installation folder against the release's runtime part before it
 		///writes the release manifest (VerifyFiles): a folder that kept one file of the old runtime has problems, so no manifest is written and the
 		///workstation never claims runtime files of two versions. The copier's own code: the check comes before the manifest, a mismatch writes none
 		///and says to run the setup; it copies Helper32\, skips the runtime part's manifest, and stops every process of the folder first.</summary>
@@ -295,17 +295,17 @@ namespace ReleaseFlowTests {
 				SyntheticBuild.CopyLikeTheCopier(folderNew,folderOld);
 				Assert.AreEqual(0,releaseRuntimePartNew.VerifyFiles(folderOld).Count,"Every runtime file of the new version.");
 				string copier=FileCopierStartTests.StripComments(TestPaths.ReadSource("UpdateFileCopier","FormMain.cs"));
-				string move=FileCopierStartTests.GetMethodBody(copier,"private bool MoveFilesToDestDir(");
-				int indexCheck=move.IndexOf("_releaseManifest.RuntimePart.VerifyFiles(_destDirectory)",StringComparison.Ordinal);
+				string installer=FileCopierStartTests.StripComments(TestPaths.ReadSource("OpenPmsDentalBusiness","Misc","ForkRelease","ReleaseInstaller.cs"));
+				string move=FileCopierStartTests.GetMethodBody(installer,"private ReleaseInstallOutcome? MoveFilesToDestDir(");
+				int indexCheck=move.IndexOf("releaseManifest.RuntimePart.VerifyFiles(_folderDest)",StringComparison.Ordinal);
 				int indexManifest=move.IndexOf("File.Copy(sourceManifest,",StringComparison.Ordinal);
 				Assert.IsTrue(indexCheck>0 && indexCheck<indexManifest,"The runtime check comes before the release manifest is written.");
 				string between=move.Substring(indexCheck,indexManifest-indexCheck);
-				StringAssert.Contains(between,"_hasRuntimeMismatch=true;");
-				StringAssert.Contains(between,"return true;");
-				StringAssert.Contains(move,"sourceFile.FileInfoCur.Name==ReleaseRuntimePart.MANIFEST_FILE_NAME");
+				StringAssert.Contains(between,"return ReleaseInstallOutcome.RuntimeMismatch;");
+				StringAssert.Contains(move,"fileEntry.FileInfo.Name==ReleaseRuntimePart.MANIFEST_FILE_NAME");
 				StringAssert.Contains(FileCopierStartTests.GetMethodBody(copier,"private void LaunchOpenDental("),"Run the setup of this release on this workstation");
-				StringAssert.Contains(copier,"\"\\\\Helper32\",");
-				string verify=FileCopierStartTests.GetMethodBody(copier,"private bool VerifyRelease(");
+				CollectionAssert.Contains(ReleaseInstaller.ListSpecialDirs.ToList(),"Helper32");
+				string verify=FileCopierStartTests.GetMethodBody(installer,"private bool VerifyRelease(");
 				StringAssert.Contains(verify,"ReleaseRuntimePart.ParseManifest(");
 				StringAssert.Contains(verify,"releaseManifest.VerifyFolder(folder,hasRuntimePart)");
 				StringAssert.Contains(FileCopierStartTests.GetMethodBody(copier,"private void StartFileCopierThread("),"KillProcessesInFolder(_destDirectory);");

@@ -43,6 +43,12 @@ namespace OpenPmsDental {
 			this.labelUpdateCheck = new System.Windows.Forms.Label();
 			this.textUpdateCheckMinutes = new System.Windows.Forms.TextBox();
 			this.labelUpdateCheckMinutes = new System.Windows.Forms.Label();
+			this.labelUpdateServer = new System.Windows.Forms.Label();
+			this.labelUpdateServerValue = new System.Windows.Forms.Label();
+			this.labelReleaseKey = new System.Windows.Forms.Label();
+			this.labelReleaseKeyValue = new System.Windows.Forms.Label();
+			this.butReleaseKey = new OpenPmsDental.UI.Button();
+			this.labelReleaseKeyNote = new System.Windows.Forms.Label();
 			this.SuspendLayout();
 			//
 			// labelRecopy
@@ -66,7 +72,7 @@ namespace OpenPmsDental {
 			// butSave
 			//
 			this.butSave.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right)));
-			this.butSave.Location = new System.Drawing.Point(656, 110);
+			this.butSave.Location = new System.Drawing.Point(656, 243);
 			this.butSave.Name = "butSave";
 			this.butSave.Size = new System.Drawing.Size(75, 24);
 			this.butSave.TabIndex = 1;
@@ -125,9 +131,57 @@ namespace OpenPmsDental {
 			this.labelUpdateCheckMinutes.Text = "minutes while the program is in use (0: never)";
 			this.labelUpdateCheckMinutes.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
 			//
+			// labelUpdateServer
+			//
+			this.labelUpdateServer.Location = new System.Drawing.Point(8, 102);
+			this.labelUpdateServer.Name = "labelUpdateServer";
+			this.labelUpdateServer.Size = new System.Drawing.Size(235, 20);
+			this.labelUpdateServer.TabIndex = 62;
+			this.labelUpdateServer.Text = "Update server";
+			this.labelUpdateServer.TextAlign = System.Drawing.ContentAlignment.TopRight;
+			//
+			// labelUpdateServerValue
+			//
+			this.labelUpdateServerValue.Location = new System.Drawing.Point(249, 102);
+			this.labelUpdateServerValue.Name = "labelUpdateServerValue";
+			this.labelUpdateServerValue.Size = new System.Drawing.Size(482, 20);
+			this.labelUpdateServerValue.TabIndex = 63;
+			//
+			// labelReleaseKey
+			//
+			this.labelReleaseKey.Location = new System.Drawing.Point(8, 126);
+			this.labelReleaseKey.Name = "labelReleaseKey";
+			this.labelReleaseKey.Size = new System.Drawing.Size(235, 20);
+			this.labelReleaseKey.TabIndex = 64;
+			this.labelReleaseKey.Text = "Release key";
+			this.labelReleaseKey.TextAlign = System.Drawing.ContentAlignment.TopRight;
+			//
+			// labelReleaseKeyValue
+			//
+			this.labelReleaseKeyValue.Location = new System.Drawing.Point(249, 126);
+			this.labelReleaseKeyValue.Name = "labelReleaseKeyValue";
+			this.labelReleaseKeyValue.Size = new System.Drawing.Size(482, 50);
+			this.labelReleaseKeyValue.TabIndex = 65;
+			//
+			// butReleaseKey
+			//
+			this.butReleaseKey.Location = new System.Drawing.Point(249, 180);
+			this.butReleaseKey.Name = "butReleaseKey";
+			this.butReleaseKey.Size = new System.Drawing.Size(140, 24);
+			this.butReleaseKey.TabIndex = 66;
+			this.butReleaseKey.Text = "Create Release Key";
+			this.butReleaseKey.Click += new System.EventHandler(this.butReleaseKey_Click);
+			//
+			// labelReleaseKeyNote
+			//
+			this.labelReleaseKeyNote.Location = new System.Drawing.Point(395, 183);
+			this.labelReleaseKeyNote.Name = "labelReleaseKeyNote";
+			this.labelReleaseKeyNote.Size = new System.Drawing.Size(336, 48);
+			this.labelReleaseKeyNote.TabIndex = 67;
+			//
 			// FormUpdateSetup
 			//
-			this.ClientSize = new System.Drawing.Size(739, 142);
+			this.ClientSize = new System.Drawing.Size(739, 275);
 			this.Controls.Add(this.butChangeTime);
 			this.Controls.Add(this.textUpdateTime);
 			this.Controls.Add(this.label12);
@@ -137,6 +191,12 @@ namespace OpenPmsDental {
 			this.Controls.Add(this.labelUpdateCheck);
 			this.Controls.Add(this.textUpdateCheckMinutes);
 			this.Controls.Add(this.labelUpdateCheckMinutes);
+			this.Controls.Add(this.labelUpdateServer);
+			this.Controls.Add(this.labelUpdateServerValue);
+			this.Controls.Add(this.labelReleaseKey);
+			this.Controls.Add(this.labelReleaseKeyValue);
+			this.Controls.Add(this.butReleaseKey);
+			this.Controls.Add(this.labelReleaseKeyNote);
 			this.MaximizeBox = false;
 			this.MinimizeBox = false;
 			this.Name = "FormUpdateSetup";
@@ -158,5 +218,11 @@ namespace OpenPmsDental {
 		private Label labelUpdateCheck;
 		private TextBox textUpdateCheckMinutes;
 		private Label labelUpdateCheckMinutes;
+		private Label labelUpdateServer;
+		private Label labelUpdateServerValue;
+		private Label labelReleaseKey;
+		private Label labelReleaseKeyValue;
+		private OpenPmsDental.UI.Button butReleaseKey;
+		private Label labelReleaseKeyNote;
 	}
 }

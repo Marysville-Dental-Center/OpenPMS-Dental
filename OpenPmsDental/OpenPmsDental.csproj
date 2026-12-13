@@ -133,6 +133,16 @@
     <ProjectReference Include="..\UpdateFileCopier\UpdateFileCopier.csproj">
       <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
     </ProjectReference>
+    <!-- Build order only: the updater service and the release signer helper (UPDATE-SVC, docs/specs/update-service.md sections 5.3 and 6) link
+         the release code of OpenPmsDentalBusiness into their own assemblies, so they are not referenced as assemblies (their types would meet
+         the business layer's); CopyUpdaterAndSigner below copies their files next to OpenPmsDental.exe, where the release staging and the
+         installer take them from. They run on the folder's runtime; the updater's install step copies itself into Updater\. -->
+    <ProjectReference Include="..\OpenPmsDentalUpdater\OpenPmsDentalUpdater.csproj">
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\OpenPmsDentalReleaseSigner\OpenPmsDentalReleaseSigner.csproj">
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
     <ProjectReference Include="..\WpfControlsOD\WpfControlsOD.csproj" />
   </ItemGroup>
   <ItemGroup>
@@ -5813,6 +5823,9 @@
          code on .NET. Missing inputs would force a new stamp at every build. -->
     <ForkBuildStampInput Include="..\UpdateFileCopier\bin\$(Configuration)\UpdateFileCopier.exe" Condition="Exists('..\UpdateFileCopier\bin\$(Configuration)\UpdateFileCopier.exe')" />
     <ForkBuildStampInput Include="..\UpdateFileCopier\bin\$(Configuration)\UpdateFileCopier.dll" Condition="Exists('..\UpdateFileCopier\bin\$(Configuration)\UpdateFileCopier.dll')" />
+    <!-- UPDATE-SVC: the updater's and the release signer's assemblies are part of the build id too. -->
+    <ForkBuildStampInput Include="..\OpenPmsDentalUpdater\bin\$(Configuration)\OpenPmsDentalUpdater.dll" Condition="Exists('..\OpenPmsDentalUpdater\bin\$(Configuration)\OpenPmsDentalUpdater.dll')" />
+    <ForkBuildStampInput Include="..\OpenPmsDentalReleaseSigner\bin\$(Configuration)\OpenPmsDentalReleaseSigner.dll" Condition="Exists('..\OpenPmsDentalReleaseSigner\bin\$(Configuration)\OpenPmsDentalReleaseSigner.dll')" />
   </ItemGroup>
   <Target Name="ForkWriteBuildStamp" BeforeTargets="CoreCompile" Condition="'$(ForkBuildStampOnce)' != 'true' or !Exists('$(ForkBuildStampFile)')" Inputs="@(Compile);@(ReferencePath);@(EmbeddedResource);$(MSBuildProjectFullPath);@(ForkBuildStampInput)" Outputs="$(ForkBuildStampFile)">
     <PropertyGroup>
@@ -5839,6 +5852,23 @@
     </ItemGroup>
     <Copy SourceFiles="@(_ODUpdateFileCopierFile)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true">
       <!-- Listed for Clean, as the build's own outputs are (S3b-7, the handoff of S3b-4). -->
+      <Output TaskParameter="CopiedFiles" ItemName="FileWrites" />
+    </Copy>
+  </Target>
+  <!-- The updater and the release signer next to the program (UPDATE-SVC), as UpdateFileCopier: each one's apphost, assembly, .runtimeconfig.json
+       and .deps.json. -->
+  <Target Name="CopyUpdaterAndSigner" AfterTargets="Build" Condition="Exists('..\OpenPmsDentalUpdater\bin\$(Configuration)\OpenPmsDentalUpdater.exe') and Exists('..\OpenPmsDentalReleaseSigner\bin\$(Configuration)\OpenPmsDentalReleaseSigner.exe')">
+    <ItemGroup>
+      <_OpmsUpdaterFile Include="..\OpenPmsDentalUpdater\bin\$(Configuration)\OpenPmsDentalUpdater.exe" />
+      <_OpmsUpdaterFile Include="..\OpenPmsDentalUpdater\bin\$(Configuration)\OpenPmsDentalUpdater.dll" />
+      <_OpmsUpdaterFile Include="..\OpenPmsDentalUpdater\bin\$(Configuration)\OpenPmsDentalUpdater.runtimeconfig.json" />
+      <_OpmsUpdaterFile Include="..\OpenPmsDentalUpdater\bin\$(Configuration)\OpenPmsDentalUpdater.deps.json" />
+      <_OpmsUpdaterFile Include="..\OpenPmsDentalReleaseSigner\bin\$(Configuration)\OpenPmsDentalReleaseSigner.exe" />
+      <_OpmsUpdaterFile Include="..\OpenPmsDentalReleaseSigner\bin\$(Configuration)\OpenPmsDentalReleaseSigner.dll" />
+      <_OpmsUpdaterFile Include="..\OpenPmsDentalReleaseSigner\bin\$(Configuration)\OpenPmsDentalReleaseSigner.runtimeconfig.json" />
+      <_OpmsUpdaterFile Include="..\OpenPmsDentalReleaseSigner\bin\$(Configuration)\OpenPmsDentalReleaseSigner.deps.json" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_OpmsUpdaterFile)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true">
       <Output TaskParameter="CopiedFiles" ItemName="FileWrites" />
     </Copy>
   </Target>

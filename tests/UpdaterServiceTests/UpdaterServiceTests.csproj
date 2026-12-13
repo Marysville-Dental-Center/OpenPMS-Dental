@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Tests for package UPDATE-SVC (docs/specs/update-service.md section 10): the updater service's checks before an update (6.3) on a test
+       release signed with a test key, its pipe and answers, its install and trust steps through seams, the release signer helper's checks and
+       key store, the installer's rename-and-replace, the program's pull through the service (8.3) and source checks. Test keys only, made in
+       memory or as a user key of a test name that the test deletes; never a machine key. No database, nothing elevated, no service registered:
+       every elevated part is behind a seam (IServiceRegistrar, ITrustedKeyStore, IUserProcessLauncher, IProcessInspector, IReleaseKeyStore).
+       The elevated end-to-end checks are tools/updater/Test-UpdaterElevated.ps1, which the owner runs. Every .cs file under this folder is
+       compiled, with the updater's and the signer's own files (not their Program.cs): they link the release code of OpenPmsDentalBusiness, so
+       their assemblies' types would meet the business layer's here. -->
+  <PropertyGroup>
+    <UseWindowsForms>true</UseWindowsForms>
+    <!-- The updater's and the signer's files are C# 8 with nullable annotations; the tests' own files say #nullable enable. -->
+    <LangVersion>14.0</LangVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\OpenPmsDentalUpdater\UpdaterSupport.cs">
+      <Link>Updater\UpdaterSupport.cs</Link>
+    </Compile>
+    <Compile Include="..\..\OpenPmsDentalUpdater\UpdateRunner.cs">
+      <Link>Updater\UpdateRunner.cs</Link>
+    </Compile>
+    <Compile Include="..\..\OpenPmsDentalUpdater\WindowsParts.cs">
+      <Link>Updater\WindowsParts.cs</Link>
+    </Compile>
+    <Compile Include="..\..\OpenPmsDentalUpdater\UpdaterSetup.cs">
+      <Link>Updater\UpdaterSetup.cs</Link>
+    </Compile>
+    <Compile Include="..\..\OpenPmsDentalReleaseSigner\ReleaseKeyStore.cs">
+      <Link>Signer\ReleaseKeyStore.cs</Link>
+    </Compile>
+    <Compile Include="..\..\OpenPmsDentalReleaseSigner\SignerRunner.cs">
+      <Link>Signer\SignerRunner.cs</Link>
+    </Compile>
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\CodeBase\xCodeBase.csproj" />
+    <ProjectReference Include="..\..\DataConnectionBase\xDataConnectionBase.csproj" />
+    <ProjectReference Include="..\..\OpenPmsDentalBusiness\OpenPmsDentalBusiness.csproj" />
+  </ItemGroup>
+</Project>

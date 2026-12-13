@@ -289,6 +289,9 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Set by ForkReleases.Publish only, never serialized or parsed: why the release could not also be written where releases before
 		///FORK-ROWS look for it (docs/specs/fork-rows.md, section 4.5), "" when it was. The person publishing is told.</summary>
 		public string PublishWarning="";
+		///<summary>Set by ForkReleases.Publish only, never serialized or parsed: true when the publish wrote a signature row made with the office's
+		///release key (UPDATE-SVC, docs/specs/update-service.md section 5).</summary>
+		public bool IsSigned;
 		///<summary>The runtime the release's programs run on, from the optional "Runtime" line. Null when the manifest has none: a release of the
 		///.NET Framework 4.8 build, x86 (GetRuntimeOrDefault).</summary>
 		public ReleaseRuntime Runtime;
@@ -613,7 +616,7 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>The problems of one listed file in the folder: an unsafe path, missing, the wrong size or the wrong SHA-256. what ("" or "runtime
 		///file") goes before the path in each problem.</summary>
-		internal static List<string> VerifyFile(string folder,ReleaseManifestFile releaseManifestFile,string what) {
+		public static List<string> VerifyFile(string folder,ReleaseManifestFile releaseManifestFile,string what) {
 			List<string> listProblems=new List<string>();
 			string prefix=what=="" ? "" : what+" ";
 			if(!IsSafeRelativePath(releaseManifestFile.RelativePath)) {

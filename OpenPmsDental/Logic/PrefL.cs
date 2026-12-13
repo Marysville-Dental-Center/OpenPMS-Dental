@@ -293,7 +293,8 @@ namespace OpenPmsDental {
 					ReleaseManifest releaseManifestReplaced=null;
 					PublishRelease(releaseIdentityRunning,isSilent,"",doAsk:false,funcPublish:() => releaseManifestReplaced=funcPublish());
 					return releaseManifestReplaced;
-				});
+				},
+				releasePublishSigner:GetPublishSigner(isSilent));
 			switch(releaseReplaceResult.Outcome) {
 				case ReleaseReplaceOutcome.Replaced:
 					return true;
@@ -331,15 +332,28 @@ namespace OpenPmsDental {
 		///given, publishes in place of ForkReleases.Publish (Recopy's replacement of a manifest that is not readable, S3a-10f).</summary>
 		private static bool PublishRelease(ReleaseIdentity releaseIdentity,bool isSilent,string reason,bool doAsk,Func<ReleaseManifest> funcPublish=null) {
 			if(funcPublish==null) {
-				funcPublish=() => ForkReleases.Publish(Application.StartupPath,releaseIdentity,ODEnvironment.MachineName);
+				//UPDATE-SVC: signed with the office's release key when this computer holds it (docs/specs/update-service.md section 5).
+				ReleasePublishSigner releasePublishSigner=GetPublishSigner(isSilent);
+				funcPublish=() => ForkReleases.Publish(Application.StartupPath,releaseIdentity,ODEnvironment.MachineName,null,releasePublishSigner);
 			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return true;//Releases are published over a direct connection only.
 			}
-			if(!isSilent && doAsk) {
+			//UPDATE-SVC (design section 5.5): on a computer that does not hold the published release key the question warns that the release will
+			//not be signed; while a key exists it reminds to sign only a setup whose attestation was checked.
+			string warningUnsigned="";
+			string reminderAttestation="";
+			if(!isSilent) {
+				ReleaseKeyRow releaseKeyRow=ReleaseKeys.GetPublishedKeyRow();
+				warningUnsigned=ReleaseKeys.GetUnsignedWarning(releaseKeyRow,IsThisComputer);
+				reminderAttestation=ReleaseKeys.GetAttestationReminder(releaseKeyRow);
+			}
+			if(!isSilent && (doAsk || warningUnsigned!="")) {
 				string message=(reason==""?"":reason+"\r\n\r\n")
 					+Lan.g("Prefs","Publish this build (release")+" "+releaseIdentity+") "
 					+Lan.g("Prefs","so the other workstations update to it when they start?")+"\r\n"
+					+(warningUnsigned=="" ? "" : "\r\n"+Lan.g("Prefs",warningUnsigned)+"\r\n")
+					+(reminderAttestation=="" || !doAsk ? "" : "\r\n"+Lan.g("Prefs",reminderAttestation)+"\r\n")
 					+Lan.g("Prefs","Click Cancel to run it on this workstation only.");
 				if(MessageBox.Show(message,"",MessageBoxButtons.OKCancel)!=DialogResult.OK) {
 					return true;
@@ -357,6 +371,14 @@ namespace OpenPmsDental {
 					progressWin.ActionMain=() => releaseManifest=funcPublish();
 					progressWin.ShowCancelButton=false;
 					progressWin.ShowDialog();
+				}
+			}
+			catch(ReleaseSigningException ex) {
+				//UPDATE-SVC: this computer holds the release key, signing failed and nobody agreed to publish unsigned. Nothing was published.
+				FormOpenDental.ExitCode=303;//Failed inserting update files into the database.
+				Logger.WriteLine("Publish: "+ex.Message,"Updater");
+				if(!isSilent) {
+					MessageBox.Show(Lan.g("Prefs",ex.Message));
 				}
 			}
 			catch(Exception ex) {
@@ -379,7 +401,8 @@ namespace OpenPmsDental {
 				PermType=EnumPermType.UpdateInstall,
 				UserNum=0,//Created before a user logs in.
 				LogDateTime=DateTime.Now,
-				LogText="Release "+releaseIdentity+" published with "+releaseManifest.ListFiles.Count+" files."
+				LogText="Release "+releaseIdentity+" published with "+releaseManifest.ListFiles.Count+" files"
+					+(releaseManifest.IsSigned ? ", signed with the office's release key." : ", not signed.")
 					+(releaseManifest.PublishWarning=="" ? "" : " "+releaseManifest.PublishWarning),
 				CompName=Security.GetComplexComputerName()
 			});
@@ -390,6 +413,105 @@ namespace OpenPmsDental {
 				MsgBox.Show("Prefs","Release published. The other workstations update when they start.");
 			}
 			return true;
+		}
+
+		///<summary>True when the name is this computer's (the update server's rule, GetUpdateServerRole).</summary>
+		private static bool IsThisComputer(string name) {
+			return !string.IsNullOrWhiteSpace(name) && ODEnvironment.IdIsThisComputer(name.Trim().ToLower());
+		}
+
+		///<summary>UPDATE-SVC (design sections 5.2 and 5.5): how ForkReleases.Publish signs. On the computer that holds the published key the
+		///signer helper signs, started elevated (UAC asks); when it fails, the person is asked whether to publish unsigned (default No). A silent
+		///run starts no helper and asks nothing, so on the key computer it never publishes unsigned.</summary>
+		private static ReleasePublishSigner GetPublishSigner(bool isSilent) {
+			ReleasePublishSigner releasePublishSigner=new ReleasePublishSigner();
+			releasePublishSigner.FuncIsThisComputer=IsThisComputer;
+			if(isSilent) {
+				releasePublishSigner.FuncSign=(arrayManifest,shortFingerprint) => ReleaseSignResult.Failed("a silent run does not sign");
+				return releasePublishSigner;
+			}
+			string pathSigner=ODFileUtils.CombinePaths(Application.StartupPath,ProgramNames.ReleaseSignerExeFileName);
+			releasePublishSigner.FuncSign=(arrayManifest,shortFingerprint) => new ReleaseSignerClient(pathSigner,new ShellElevatedRunner(),TimeSpan.FromMinutes(5))
+				.Sign(arrayManifest,shortFingerprint);
+			//The publish runs in the progress window's worker thread: the question goes to the UI thread.
+			SynchronizationContext synchronizationContext=SynchronizationContext.Current;
+			releasePublishSigner.FuncConfirmUnsigned=question => {
+				bool isYes=false;
+				SendOrPostCallback sendOrPostCallback=x => isYes=System.Windows.Forms.MessageBox.Show(Lan.g("Prefs",question),Lan.g("Prefs","Publish without a signature"),
+					MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)==DialogResult.Yes;
+				if(synchronizationContext==null) {
+					sendOrPostCallback(null);
+				}
+				else {
+					synchronizationContext.Send(sendOrPostCallback,null);
+				}
+				return isYes;
+			};
+			return releasePublishSigner;
+		}
+
+		///<summary>UPDATE-SVC (design section 8.3): true when the program is connected directly to the database the program folder's
+		///FreeDentalConfig.xml names, the one the updater service reads.</summary>
+		private static bool IsConfiguredDatabase() {
+			if(RemotingClient.MiddleTierRole!=MiddleTierRole.ClientDirect) {
+				return false;
+			}
+			try {
+				DbConnectionConfig dbConnectionConfig=DbConnectionConfig.ReadFile(DbConnectionConfig.GetConfigPath(Application.StartupPath));
+				return dbConnectionConfig!=null
+					&& string.Equals((dbConnectionConfig.ServerName??"").Trim(),(DataConnection.GetServerName()??"").Trim(),StringComparison.OrdinalIgnoreCase)
+					&& string.Equals((dbConnectionConfig.Database??"").Trim(),(DataConnection.GetDatabaseName()??"").Trim(),StringComparison.OrdinalIgnoreCase);
+			}
+			catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException || ex is XmlException || ex is InvalidOperationException
+				|| ex is ApplicationException)
+			{
+				Logger.WriteLine("The connection settings could not be read ("+ex.GetType().Name+"); the update uses the copier.","Updater");
+				return false;
+			}
+		}
+
+		///<summary>UPDATE-SVC (design section 6.2): the updater's trust step, started elevated from the program folder (UAC asks; the administrator
+		///compares the fingerprint and answers Yes or No). Returns true when it ran to its end with the key trusted.</summary>
+		public static bool RunUpdaterTrustStep() {
+			string pathUpdater=ODFileUtils.CombinePaths(Application.StartupPath,ProgramNames.UpdaterExeFileName);
+			if(!File.Exists(pathUpdater)) {
+				return false;
+			}
+			bool isTrusted=false;
+			ProgressWin progressWin=new ProgressWin();
+			progressWin.StartingMessage=Lan.g("Prefs","Waiting for an administrator to confirm the release key...");
+			progressWin.ActionMain=() => {
+				using Process process=new ShellElevatedRunner().Start(pathUpdater,new List<string> { "trust" });
+				if(process==null) {
+					return;//UAC declined.
+				}
+				process.WaitForExit();
+				isTrusted=process.ExitCode==0;
+			};
+			progressWin.ShowCancelButton=false;
+			progressWin.ShowDialog();
+			return isTrusted;
+		}
+
+		///<summary>UPDATE-SVC (design section 8.3): the pull through the updater service. Returns its outcome; the caller exits on Installing and
+		///falls back to the copier otherwise.</summary>
+		private static UpdaterPullResult PullThroughUpdater(ReleaseManifest releaseManifestPublished) {
+			UpdaterClient updaterClient=new UpdaterClient();
+			bool isUpdaterChanged=UpdaterPull.IsUpdaterChanged(releaseManifestPublished,
+				ODFileUtils.CombinePaths(Application.StartupPath,ProgramNames.UpdaterFolderName));
+			ReleaseKeyRow releaseKeyRow=ReleaseKeys.GetPublishedKeyRow();
+			return UpdaterPull.Run(updaterClient,IsConfiguredDatabase(),isUpdaterChanged,releaseKeyRow,
+				funcSendUpdate:() => {
+					UpdaterAnswer updaterAnswer=null;
+					ProgressWin progressWin=new ProgressWin();
+					progressWin.StartingMessage=Lan.g("Prefs","Updating this computer to")+" "+releaseManifestPublished.ReleaseVersion+"...";
+					progressWin.ActionMain=() => updaterAnswer=updaterClient.Send(UpdaterCodes.REQUEST_UPDATE);
+					progressWin.ShowCancelButton=false;
+					progressWin.ShowDialog();
+					return updaterAnswer;
+				},
+				actionTell:text => MessageBox.Show(Lan.g("Prefs",text)),
+				funcTrust:RunUpdaterTrustStep);
 		}
 
 		///<summary>Help > Update's Update and the re-activation's update (UPDATE-CHECK, docs/specs/update-check.md sections 4 and 5): reads the
@@ -414,6 +536,22 @@ namespace OpenPmsDental {
 			if(isSilent) {
 				FormOpenDental.ExitCode=312;//Stored version is higher that client version after an update was successful.
 				return false;
+			}
+			//UPDATE-SVC (design section 8.3): the updater service installs a release signed with the key it trusts, without an administrator.
+			UpdaterPullResult updaterPullResult=PullThroughUpdater(releaseManifestPublished);
+			if(updaterPullResult.Outcome==UpdaterPullOutcome.Installing) {
+				Logger.WriteLine("The updater installs release "+releaseManifestPublished.ReleaseVersion+"; the program exits.","Updater");
+				Environment.Exit(0);//The service waits for this process to end, installs and starts the program again.
+				return true;
+			}
+			Logger.WriteLine("Update with the copier: "+updaterPullResult.Reason,"Updater");
+			if(updaterPullResult.Outcome==UpdaterPullOutcome.RefusedUseCopier) {
+				if(UpdaterPull.IsSignatureRefusal(updaterPullResult.Code)) {
+					ReleaseKeys.LogSignatureRefusal(releaseManifestPublished.ReleaseVersion+" (build "
+						+releaseManifestPublished.BuildId.Substring(0,Math.Min(12,releaseManifestPublished.BuildId.Length))+")",updaterPullResult.Code,
+						Security.CurUser?.UserNum??0,Security.GetComplexComputerName());
+				}
+				MessageBox.Show(Lan.g("Prefs",updaterPullResult.Message));
 			}
 			string folderUpdate=ODFileUtils.CombinePaths(PrefC.GetTempFolderPath(),"ForkRelease");
 			ReleaseDownloadResult releaseDownloadResult=null;

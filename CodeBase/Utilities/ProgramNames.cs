@@ -35,6 +35,17 @@ namespace CodeBase {
 		///<summary>The administrator tool in the program folder that sets up and changes this computer's database connection settings
 		///(docs/specs/db-connection-security.md). The connection refusal messages name it.</summary>
 		public const string DbSettingsExeFileName="OpenPmsDentalDbSettings.exe";
+		///<summary>The updater service (UPDATE-SVC, docs/specs/update-service.md section 6): shipped at the top of the program folder, from where its
+		///install step copies it into UpdaterFolderName and runs it from there as the service UpdaterServiceName.</summary>
+		public const string UpdaterExeFileName="OpenPmsDentalUpdater.exe";
+		///<summary>The sub folder of the program folder the updater service runs from. A release never writes there.</summary>
+		public const string UpdaterFolderName="Updater";
+		///<summary>The Windows service name of the updater.</summary>
+		public const string UpdaterServiceName="OpenPmsDentalUpdater";
+		///<summary>The name of the updater service's pipe (\\.\pipe\OpenPmsDentalUpdater).</summary>
+		public const string UpdaterPipeName="OpenPmsDentalUpdater";
+		///<summary>The helper that makes the office's release key and signs a release with it, started elevated (UPDATE-SVC, section 5.3).</summary>
+		public const string ReleaseSignerExeFileName="OpenPmsDentalReleaseSigner.exe";
 		#endregion Program files
 
 		#region Local configuration files

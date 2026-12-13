@@ -59,6 +59,8 @@
 #define ExeName "OpenPmsDental.exe"
 #define ConfigFileName "FreeDentalConfig.xml"
 #define DbSettingsExeName "OpenPmsDentalDbSettings.exe"
+; The updater service (UPDATE-SVC, docs/specs/update-service.md section 6), installed and removed by its own install and uninstall verbs.
+#define UpdaterExeName "OpenPmsDentalUpdater.exe"
 #define EventLogSource "OpenPMS-Dental"
 #define SourceUrl "https://github.com/Marysville-Dental-Center/OpenPMS-Dental"
 #ifndef StagingDir
@@ -1235,6 +1237,46 @@ begin
       + '); Windows asks on the softphone''s first start instead.');
 end;
 
+{ UPDATE-SVC (docs/specs/update-service.md section 6.2): the updater service. Its install step builds {app}\Updater from the program
+  folder's files, registers and starts the service as LocalSystem, and asks an administrator to trust the office's release key when one is
+  published that it does not trust yet (install-quiet in a silent setup asks nothing). A failure is logged and does not stop setup: updates
+  then use the copier and UAC, as before. }
+procedure InstallUpdaterService;
+var
+  ResultCode, ShowCmd: Integer;
+  Verb: String;
+begin
+  { The trust question is a message box of the updater: shown in an interactive setup. }
+  if WizardSilent then begin
+    Verb := 'install-quiet';
+    ShowCmd := SW_HIDE;
+  end
+  else begin
+    Verb := 'install';
+    ShowCmd := SW_SHOW;
+  end;
+  if Exec(ExpandConstant('{app}\{#UpdaterExeName}'), Verb, ExpandConstant('{app}'), ShowCmd, ewWaitUntilTerminated, ResultCode)
+    and (ResultCode = 0) then
+    Log('The updater service is installed.')
+  else
+    Log('The updater service was not installed (exit code ' + IntToStr(ResultCode) + '); updates use the copier with UAC.');
+end;
+
+{ The uninstall removes the service and the key it trusts before the files go; RemoveProgramFolder then deletes {app}\Updater, the
+  service's own folder (built by its install step, so the uninstaller did not install its files). }
+procedure UninstallUpdaterService;
+var
+  ResultCode: Integer;
+begin
+  if not FileExists(ExpandConstant('{app}\{#UpdaterExeName}')) then
+    exit;
+  if Exec(ExpandConstant('{app}\{#UpdaterExeName}'), 'uninstall', ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, ResultCode)
+    and (ResultCode = 0) then
+    Log('The updater service is removed.')
+  else
+    Log('The updater service was not removed (exit code ' + IntToStr(ResultCode) + ').');
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep = ssInstall then begin
@@ -1249,6 +1291,7 @@ begin
     SetUpConnection;
     AddSoftphoneFirewallRule;
     OpenLoggerFolder;
+    InstallUpdaterService;
   end;
 end;
 
@@ -1266,6 +1309,8 @@ end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
+  if CurUninstallStep = usUninstall then
+    UninstallUpdaterService;
   if CurUninstallStep = usUninstall then
     RemoveSoftphoneFirewallRule
   else if CurUninstallStep = usPostUninstall then

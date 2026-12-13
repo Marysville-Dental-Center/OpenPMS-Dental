@@ -115,16 +115,19 @@ OpenPmsDental/Forms/FormTasks.designer.cs	splitterPanel2	0,543	1230,153
 OpenPmsDental/Forms/FormTasks.designer.cs	.			1230,696
 OpenPmsDental/Forms/FormUpdate.designer.cs	labelThisComputer	8,32	140,23	
 OpenPmsDental/Forms/FormUpdate.designer.cs	labelThisComputerValue	154,32	658,23	
-OpenPmsDental/Forms/FormUpdate.designer.cs	labelPublished	8,59	140,23	
-OpenPmsDental/Forms/FormUpdate.designer.cs	labelPublishedValue	154,59	658,23	
-OpenPmsDental/Forms/FormUpdate.designer.cs	labelUpdateServer	8,86	140,23	
-OpenPmsDental/Forms/FormUpdate.designer.cs	labelUpdateServerValue	154,86	658,23	
-OpenPmsDental/Forms/FormUpdate.designer.cs	labelState	8,113	804,46	
-OpenPmsDental/Forms/FormUpdate.designer.cs	butAction	8,171	132,23	
-OpenPmsDental/Forms/FormUpdate.designer.cs	butShowUpdateHistory	599,171	132,23	
-OpenPmsDental/Forms/FormUpdate.designer.cs	butClose	737,171	75,23	
+OpenPmsDental/Forms/FormUpdate.designer.cs	labelPublished	8,63	140,36	
+OpenPmsDental/Forms/FormUpdate.designer.cs	labelPublishedValue	154,63	658,36	
+OpenPmsDental/Forms/FormUpdate.designer.cs	labelUpdateServer	8,103	140,23	
+OpenPmsDental/Forms/FormUpdate.designer.cs	labelUpdateServerValue	154,103	658,23	
+OpenPmsDental/Forms/FormUpdate.designer.cs	labelUpdatesHere	8,130	140,23	
+OpenPmsDental/Forms/FormUpdate.designer.cs	labelUpdatesHereValue	154,130	520,23	
+OpenPmsDental/Forms/FormUpdate.designer.cs	butTrust	680,130	132,23	
+OpenPmsDental/Forms/FormUpdate.designer.cs	labelState	8,157	804,46	
+OpenPmsDental/Forms/FormUpdate.designer.cs	butAction	8,215	132,23	
+OpenPmsDental/Forms/FormUpdate.designer.cs	butShowUpdateHistory	599,215	132,23	
+OpenPmsDental/Forms/FormUpdate.designer.cs	butClose	737,215	75,23	
 OpenPmsDental/Forms/FormUpdate.designer.cs	menuMain	0,0	820,24	
-OpenPmsDental/Forms/FormUpdate.designer.cs	.			820,202
+OpenPmsDental/Forms/FormUpdate.designer.cs	.			820,246
 OpenPmsDental/Forms/FormWikiEdit.designer.cs	contextMenuMain		104,98	
 OpenPmsDental/Forms/FormWikiEdit.designer.cs	menuItemCut		103,22	
 OpenPmsDental/Forms/FormWikiEdit.designer.cs	menuItemCopy		103,22	

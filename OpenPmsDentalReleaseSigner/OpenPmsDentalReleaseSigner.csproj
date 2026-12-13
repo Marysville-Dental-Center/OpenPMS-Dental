@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The signer helper (UPDATE-SVC, docs/specs/update-service.md section 5.3): makes the office's release key in this computer's machine key
+       store and signs a release manifest with it, started elevated by the program. Shipped at the top of the program folder as
+       OpenPmsDentalReleaseSigner.exe (ProgramNames.ReleaseSignerExeFileName). It references no program assembly: the manifest and signature
+       formats are linked files, so it checks the release with the program's own code and never connects to the database. -->
+  <PropertyGroup>
+    <!-- net10.0-windows x64, self-contained, win-x64 (Directory.Build.props, Directory.Build.Net.props). No window. -->
+    <LangVersion>14.0</LangVersion>
+    <OutputType>WinExe</OutputType>
+    <RootNamespace>OpenPmsDentalReleaseSigner</RootNamespace>
+    <AssemblyName>OpenPmsDentalReleaseSigner</AssemblyName>
+    <ApplicationManifest>Properties\app.manifest</ApplicationManifest>
+    <ApplicationIcon>..\branding\app.ico</ApplicationIcon>
+    <Platforms>AnyCPU;x86</Platforms>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)' == 'Debug' ">
+    <DebugType>full</DebugType>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)' == 'Release' ">
+    <DebugType>pdbonly</DebugType>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\SharedAssemblyInfo.cs">
+      <Link>Properties\SharedAssemblyInfo.cs</Link>
+    </Compile>
+    <Compile Include="..\OpenPmsDentalBusiness\Misc\ForkRelease\ReleaseManifest.cs">
+      <Link>Linked\ReleaseManifest.cs</Link>
+    </Compile>
+    <Compile Include="..\OpenPmsDentalBusiness\Misc\ForkRelease\ReleaseInstaller.cs">
+      <Link>Linked\ReleaseInstaller.cs</Link>
+    </Compile>
+    <Compile Include="..\OpenPmsDentalBusiness\Misc\ForkRelease\ReleaseSignature.cs">
+      <Link>Linked\ReleaseSignature.cs</Link>
+    </Compile>
+  </ItemGroup>
+</Project>

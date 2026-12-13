@@ -662,14 +662,20 @@ OpenPmsDental/Forms/FormTestLatency.designer.cs	groupBoxAverage	396,8	188,197
 OpenPmsDental/Forms/FormTestLatency.designer.cs	.			592,213
 OpenPmsDental/Forms/FormUpdateSetup.designer.cs	labelRecopy	8,35	235,34	
 OpenPmsDental/Forms/FormUpdateSetup.designer.cs	butRecopy	249,32	67,24	
-OpenPmsDental/Forms/FormUpdateSetup.designer.cs	butSave	656,110	75,24	
+OpenPmsDental/Forms/FormUpdateSetup.designer.cs	butSave	656,243	75,24	
 OpenPmsDental/Forms/FormUpdateSetup.designer.cs	butChangeTime	447,8	67,20	
 OpenPmsDental/Forms/FormUpdateSetup.designer.cs	textUpdateTime	249,8	192,20	
 OpenPmsDental/Forms/FormUpdateSetup.designer.cs	label12	95,8	148,20	
 OpenPmsDental/Forms/FormUpdateSetup.designer.cs	labelUpdateCheck	8,75	235,23	
 OpenPmsDental/Forms/FormUpdateSetup.designer.cs	textUpdateCheckMinutes	249,75	48,23	
 OpenPmsDental/Forms/FormUpdateSetup.designer.cs	labelUpdateCheckMinutes	303,75	428,23	
-OpenPmsDental/Forms/FormUpdateSetup.designer.cs	.			739,142
+OpenPmsDental/Forms/FormUpdateSetup.designer.cs	labelUpdateServer	8,102	235,20	
+OpenPmsDental/Forms/FormUpdateSetup.designer.cs	labelUpdateServerValue	249,102	482,20	
+OpenPmsDental/Forms/FormUpdateSetup.designer.cs	labelReleaseKey	8,126	235,20	
+OpenPmsDental/Forms/FormUpdateSetup.designer.cs	labelReleaseKeyValue	249,126	482,50	
+OpenPmsDental/Forms/FormUpdateSetup.designer.cs	butReleaseKey	249,180	140,24	
+OpenPmsDental/Forms/FormUpdateSetup.designer.cs	labelReleaseKeyNote	395,183	336,48	
+OpenPmsDental/Forms/FormUpdateSetup.designer.cs	.			739,275
 OpenPmsDental/Forms/FormXDRSetup.designer.cs	butSave	407,488	75,24	
 OpenPmsDental/Forms/FormXDRSetup.designer.cs	labelLocationID	67,35	72,23	
 OpenPmsDental/Forms/FormXDRSetup.designer.cs	textLocationID	145,35	276,23	

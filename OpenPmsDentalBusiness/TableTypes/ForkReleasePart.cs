@@ -40,5 +40,11 @@ namespace OpenPmsDentalBusiness {
 		RuntimeManifest=2,
 		///<summary>3. A segment of the runtime part's archive (documentmisc type 103, ForkRuntimeSegment).</summary>
 		RuntimeSegment=3,
+		///<summary>4. The signature of the program part's manifest, made with the office's release key (UPDATE-SVC, docs/specs/update-service.md
+		///section 5.4; file name ForkRelease.manifest.sig). Written with the program part by ForkReleaseParts.Replace; never in documentmisc.</summary>
+		ProgramManifestSignature=4,
+		///<summary>5. The public part of the office's release key (UPDATE-SVC, section 4.4; file name ReleaseKey.txt), one row, written by
+		///ForkReleaseParts.ReplaceReleaseKey; never in documentmisc.</summary>
+		ReleaseKey=5,
 	}
 }

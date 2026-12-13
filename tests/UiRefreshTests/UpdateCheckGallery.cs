@@ -4,6 +4,11 @@
 // Setup as Load leaves it (state upd-run: Open Dental's settings hidden, the interval 30). The before pictures are the old Help > Update as its
 // Load left it (state upd-before, drawn from the commit before UPDATE-CHECK) and the old Update Setup in upd-run. UPDATE-SETUP's gallery draws
 // Update Setup in upd-run too: before, with the settings Load hid; after, without them (docs/specs/update-setup.md).
+// UPDATE-SVC's gallery (docs/specs/update-service.md sections 4.1 and 8.1): Help > Update with the signature and Updates here in upd-update
+// (signed, this computer's updater trusts the key), upd-unsigned (not signed: an administrator once) and upd-trust (the updater does not trust
+// the published key: Trust Release Key); Update Setup in upd-run (the update server named elsewhere, no key: Create Release Key disabled),
+// upd-key (this computer is the update server and holds the key: Replace Release Key), upd-keyother (the key was made on a computer that is not
+// the update server) and upd-noserver (no update server named).
 // Fictional versions, build ids and computer names; no database.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
@@ -24,6 +29,14 @@ namespace UiRefreshTests {
 		private static readonly string[] _arrayHiddenBefore={ "label1","textUpdateServerAddress","label3","textWebsitePath","groupBox1","checkShowMsi","label10" };
 		public const string STATE_PREFIX="upd-";
 		private const BindingFlags FLAGS=BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public;
+		///<summary>A fictional release key: the P-256 base point as the public key (a valid point; nobody holds a private key for it here).</summary>
+		private const string GALLERY_KEY_HEX="3059301306072a8648ce3d020106082a8648ce3d03010703420004"
+			+"6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296"
+			+"4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5";
+
+		private static ReleaseKeyRow GetGalleryKeyRow(string computer) {
+			return ReleaseKeyRow.Create(Convert.FromHexString(GALLERY_KEY_HEX),ReleaseKeyProvider.Platform,computer,new DateTime(2026,12,13,18,4,11,DateTimeKind.Utc));
+		}
 
 		public static bool IsState(string window,string state) {
 			return (window==WINDOW_UPDATE || window==WINDOW_ALERTS || window==WINDOW_SETUP) && state.StartsWith(STATE_PREFIX,StringComparison.Ordinal);
@@ -55,6 +68,15 @@ namespace UiRefreshTests {
 				Control? textMinutes=Find(root,"textUpdateCheckMinutes");
 				if(textMinutes!=null) {
 					textMinutes.Text=UpdateCheck.INTERVAL_MINUTES_DEFAULT.ToString(System.Globalization.CultureInfo.CurrentCulture);
+				}
+				//UPDATE-SVC: the update server and the release key rows, as Load fills them from the database.
+				MethodInfo? methodShowKey=form.GetType().GetMethod("ShowReleaseKey",FLAGS);
+				if(methodShowKey!=null) {
+					string updateServerName=state=="upd-noserver" ? "" : "UPDATE-SERVER";
+					ReleaseKeyRow? releaseKeyRow=state=="upd-key" ? GetGalleryKeyRow("UPDATE-SERVER")
+						: state=="upd-keyother" ? GetGalleryKeyRow("WORKSTATION-01") : null;
+					Func<string,bool> funcIsThisComputer=x => state=="upd-key" && x=="UPDATE-SERVER";
+					methodShowKey.Invoke(form,new object?[] { updateServerName,releaseKeyRow,funcIsThisComputer });
 				}
 				return;
 			}
@@ -106,6 +128,21 @@ namespace UiRefreshTests {
 			}
 			if(state!="upd-publish") {
 				updateCheckResult.ThisComputer+=", installed 12/7/2026";
+			}
+			//UPDATE-SVC: the signature and this computer's updater.
+			ReleaseKeyRow releaseKeyRowGallery=GetGalleryKeyRow("WORKSTATION-01");
+			UpdaterServiceInfo updaterServiceInfo=new UpdaterServiceInfo { IsInstalled=true,IsRunning=true,ProcessId=4242 };
+			switch(state) {
+				case "upd-unsigned":
+					UpdateCheck.AddUpdater(updateCheckResult,PublishedSignatureState.NotSigned,releaseKeyRowGallery,updaterServiceInfo,releaseKeyRowGallery.Fingerprint);
+					break;
+				case "upd-trust":
+					UpdateCheck.AddUpdater(updateCheckResult,PublishedSignatureState.SignedWithPublishedKey,releaseKeyRowGallery,updaterServiceInfo,"");
+					break;
+				default:
+					UpdateCheck.AddUpdater(updateCheckResult,PublishedSignatureState.SignedWithPublishedKey,releaseKeyRowGallery,updaterServiceInfo,
+						releaseKeyRowGallery.Fingerprint);
+					break;
 			}
 			//Publish This Build as a user with Update Install sees it (enabled); the other states do not depend on it.
 			form.GetType().GetMethod("ShowResult",FLAGS,null,new[] { typeof(UpdateCheckResult),typeof(bool) },null)!.Invoke(form,new object[] { updateCheckResult,true });

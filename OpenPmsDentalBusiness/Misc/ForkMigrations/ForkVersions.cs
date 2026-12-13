@@ -114,29 +114,13 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Parses a version stored in a preference. Returns null for blank or malformed values instead of throwing.</summary>
 		public static Version ParseVersion(string value) {
-			Version version;
-			if(string.IsNullOrWhiteSpace(value) || !Version.TryParse(value.Trim(),out version)) {
-				return null;
-			}
-			//Stored versions always have four parts; treat missing parts as 0 so 25.3.48 and 25.3.48.0 compare equal.
-			return new Version(version.Major,version.Minor,Math.Max(version.Build,0),Math.Max(version.Revision,0));
+			return ReleaseVersionOrder.Parse(value);//UPDATE-SVC: one implementation, shared with the updater service (ForkReleaseCore.cs).
 		}
 
 		///<summary>Compares two release versions of our own scheme ("0.0", "0.1", "1.0.2"). Malformed values sort lowest. Returns &lt;0, 0 or &gt;0.
 		///</summary>
 		public static int CompareReleaseVersions(string releaseVersionA,string releaseVersionB) {
-			Version versionA=ParseVersion(releaseVersionA);
-			Version versionB=ParseVersion(releaseVersionB);
-			if(versionA==null && versionB==null) {
-				return 0;
-			}
-			if(versionA==null) {
-				return -1;
-			}
-			if(versionB==null) {
-				return 1;
-			}
-			return versionA.CompareTo(versionB);
+			return ReleaseVersionOrder.Compare(releaseVersionA,releaseVersionB);
 		}
 
 		///<summary>One field of a ForkAdoptedFrom value ("source=25.3.48.0;started=...;adopted=..."), or null when the value is blank or has no such

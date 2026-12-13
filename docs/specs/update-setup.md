@@ -26,6 +26,8 @@ rows stay in the database unchanged: the window no longer reads or writes them, 
   (`PatientL.MainTitleUpdateCountdown`); Change still saves it at once.
 - **Recopy** and its line: publishes this build into the database.
 - **Check for a new version every** _n_ **minutes** (UPDATE-CHECK, the program's setting `UpdateCheckMinutes`).
+- Since UPDATE-SVC, two rows under it: **Update server** (the name, read-only, with where it is set) and **Release key** (its fingerprint,
+  with Create or Replace Release Key); the window is 739 x 275 ([update-service.md](update-service.md) section 4.1).
 - **The update server name** (`WebServiceServerName`) is not edited in this window: it is **Update Server** in Setup > Preferences >
   Main Window - General > Miscellaneous, where Open Dental keeps it. It stays there. The same preference also names the computer that runs
   the automatic ITRANS carrier update (`ItransNCpl`), so it is not an update setting only (ui-organization U12: two jobs stay two places),

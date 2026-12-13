@@ -208,6 +208,17 @@ $OwnFiles=[ordered]@{
 	'OpenPmsDentalDbSettings.dll.config'=''
 	'OpenPmsDentalDbSettings.runtimeconfig.json'=''
 	'OpenPmsDentalDbSettings.deps.json'=''
+	#The updater service and the release signer helper (UPDATE-SVC, docs/specs/update-service.md sections 5.3 and 6): OpenPmsDental.csproj
+	#copies their four files each next to the program. They run on the program folder's runtime; the updater's install step copies itself and
+	#the files its .deps.json names into Updater\, from where the service runs (the release never writes there).
+	'OpenPmsDentalUpdater.exe'='OpenPmsDentalUpdater\bin\Release'
+	'OpenPmsDentalUpdater.dll'='OpenPmsDentalUpdater\bin\Release'
+	'OpenPmsDentalUpdater.runtimeconfig.json'=''
+	'OpenPmsDentalUpdater.deps.json'=''
+	'OpenPmsDentalReleaseSigner.exe'='OpenPmsDentalReleaseSigner\bin\Release'
+	'OpenPmsDentalReleaseSigner.dll'='OpenPmsDentalReleaseSigner\bin\Release'
+	'OpenPmsDentalReleaseSigner.runtimeconfig.json'=''
+	'OpenPmsDentalReleaseSigner.deps.json'=''
 	#The 32-bit helper program (S3a-13 of the .NET 10 move, docs/port-notes/S3a-13.md): it runs the vendor pieces that exist only as 32-bit code
 	#(QuickBooks Desktop's QBFC, and Schick CDR, Topaz and Guru as the fallback of decision 23) for the program, which starts it from Helper32\.
 	#Self-contained for win-x86 with its own x86 runtime beside it (decision 20); Helper32\ is the one sub folder of the program folder.
@@ -350,7 +361,8 @@ $SubmoduleArchivePaths=@{
 #Native files of the program folder: every apphost and native DLL is x64 (PE machine 0x8664, decision 19) and must not need the debug C
 #runtime, which may not be redistributed. WebView2Loader.dll is the WebView2 package's runtimes\win-x64\native asset: an x86 or arm64 loader
 #of the same package fails here.
-$NativeFiles=@('OpenPmsDental.exe','ServiceManager.exe','UpdateFileCopier.exe','OpenPmsDentalDbSettings.exe','Direct2dWrapper.dll','opms_sip.dll','WebView2Loader.dll')
+$NativeFiles=@('OpenPmsDental.exe','ServiceManager.exe','UpdateFileCopier.exe','OpenPmsDentalDbSettings.exe','OpenPmsDentalUpdater.exe',
+	'OpenPmsDentalReleaseSigner.exe','Direct2dWrapper.dll','opms_sip.dll','WebView2Loader.dll')
 #Files that are x86 whatever the program is (S3a-13): the 32-bit helper program loads vendor code that exists only as 32-bit code, so it stays
 #x86 when the program and everything else is x64. PE machine 0x14C, and for a managed file the CLR header's 32BITREQUIRED flag (an AnyCPU file
 #has machine 0x14C too, and would run as a 64-bit process on 64-bit Windows); the helper's .exe is a native x86 apphost (no CLR header), its
@@ -375,7 +387,7 @@ $NotShippedFolders=@(
 #is in OpenPmsDental.dll (the .exe is the apphost).
 $BuildIdFiles=@('OpenPmsDental.exe','OpenPmsDental.dll','OpenPmsDentalBusiness.dll','CodeBase.dll','DataConnectionBase.dll','WpfControlsOD.dll',
 	'OpenPmsDentalGraph.dll','OpenPmsDentalStorage.dll','SparksToothChart.dll','ODCrypt.dll','PasswordVaultWrapper.dll','ImagingDeviceManager.dll',
-	'ImagingCapture.dll','UpdateFileCopier.exe')
+	'ImagingCapture.dll','UpdateFileCopier.exe','OpenPmsDentalUpdater.dll','OpenPmsDentalReleaseSigner.dll')
 
 #The runtime part (decision 20): the runtime packs whose file lists (data\RuntimeList.xml) name the runtime files of the program folder. Each
 #entry: the folder in the program folder ('' the top, Helper32 the helper's), the pack id, its runtime identifier, the profiles the program
