@@ -231,10 +231,11 @@ security, which rests only on things an attacker who knows the design still cann
   It replaces its own executable last (renamed while running, the service restarted by the service manager).
 - **The pipe** accepts connections from interactive users of the computer only (its security descriptor), one request at a time; the
   service impersonates the caller only to take the token it starts the program with, in the caller's session.
-- **What it does not change:** whoever can write the release rows in the database can publish a build that every workstation installs.
-  That is true today (the administrator at the UAC prompt sees only "UpdateFileCopier.exe, unknown publisher"). The real protection is a
-  signature: once the releases are code-signed (SignPath, open), the service also requires every executable and library it installs to
-  carry the project's signature, with the certificate's publisher fixed in the service.
+- **What it does not change, and what it would make worse:** whoever can write the release rows in the database can publish a build
+  that every workstation installs. Today each install still needs an administrator's consent at UAC; the service removes that click, and
+  the HL7 service and the updater's own runtime, both run as LocalSystem from files a release replaces, would let any program user get
+  SYSTEM. The service therefore needs a signature a database writer cannot make: found on 2026-12-13 and written up, with the options,
+  in [update-service.md](update-service.md) section 2 (questions for the owner there).
 
 **The first update to the release with the service** still goes through the copier and UAC once per workstation (owner question 4,
 decided): the elevated copier registers the service at the end of that update, one administrator prompt per computer, ever. The same
