@@ -543,7 +543,7 @@ Both answered by the owner on 2026-11-07 (`docs/decisions/owner-questions.md`, "
    rows with `DataConnection.BulkCopy` (`MySqlBulkLoader`, a `LOAD DATA LOCAL INFILE`), which MySqlConnector refuses without
    `AllowLoadLocalInfile=true`, so the backup stopped at the first table with rows (second test, section 9.5). **Answered (the
    recommendation): copy the rows with `INSERT` statements.** Built: `MakeABackup` still reads each table in batches of 10,000 rows
-   (`documentmisc` one row at a time) and still reports "Backing up table: <table>" and, with `doVerify`, the row counts; each batch
+   (`documentmisc` and the release table `forkreleasepart` one row at a time, `MiscData.IsBackedUpOneRowAtATime`) and still reports "Backing up table: <table>" and, with `doVerify`, the row counts; each batch
    is written with ordinary `INSERT` statements (`MiscData.GetBackupInsertStatements`: at most 1,000 rows and about 4 MB of data per
    statement, a larger row alone, every value a parameter, so NULLs, bytes, dates and numbers arrive as they were read). No connection
    sets `AllowLoadLocalInfile`, and `DataConnection.BulkCopy` is removed, so nothing writes a temporary file of the rows any more. The

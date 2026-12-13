@@ -286,6 +286,9 @@ namespace OpenPmsDentalBusiness {
 		public string PublishedBy="";
 		///<summary>SHA-256 of the zipped archive. Blank in the copy of the manifest that is inside the archive.</summary>
 		public string ArchiveSha256="";
+		///<summary>Set by ForkReleases.Publish only, never serialized or parsed: why the release could not also be written where releases before
+		///FORK-ROWS look for it (docs/specs/fork-rows.md, section 4.5), "" when it was. The person publishing is told.</summary>
+		public string PublishWarning="";
 		///<summary>The runtime the release's programs run on, from the optional "Runtime" line. Null when the manifest has none: a release of the
 		///.NET Framework 4.8 build, x86 (GetRuntimeOrDefault).</summary>
 		public ReleaseRuntime Runtime;

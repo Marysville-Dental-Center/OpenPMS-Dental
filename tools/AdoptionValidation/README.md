@@ -224,7 +224,7 @@ client programs.
 | `Program.cs` | Command line |
 | `Rehearsal.cs` | The run, the checks, the timings and the cross-run comparison |
 | `HeadlessAdoption.cs` | Adoption, migration, verifier, SecurityHash check and row check without the program (rehearsal and `adopt`), `adopt`'s checks, the connection checks |
-| `AdoptionRowCheck.cs` | What adoption may change in `preference`, `documentmisc`, `securitylog`, `securityloghash` (nothing), `displayreport`, `grouppermission`, `codegroup`, `program`, `toolbutitem` and `updatehistory`, in the columns the 25.4 and 26.1 steps change, and in the tables and columns they add, row by row |
+| `AdoptionRowCheck.cs` | What adoption may change in `preference`, `documentmisc`, `securitylog`, `securityloghash` (nothing), `displayreport`, `grouppermission`, the program's permission table `forkgrouppermission` ("Program permissions:", exactly the planned grants, and none left in `grouppermission`, with `ForkRowsCheck`), `codegroup`, `program`, `toolbutitem` and `updatehistory`, in the columns the 25.4 and 26.1 steps change, and in the tables and columns they add, row by row |
 | `DxcCreditScorePlan.cs` | What the DXC Patient Credit Score step (B-SHELL) changes: the program rows of that discontinued link it disables and the toolbar buttons it deletes, read-only |
 | `TrojanExpressCollectPlan.cs` | What the Trojan Express Collect step (P262-LINKS) changes: the program rows of that discontinued link it disables and the toolbar buttons it deletes, read-only (the DXC plan's readers) |
 | `UdsPlusRowPlan.cs` | What the UDS+ report row step (M2-UDS) changes: the row it adds after the sealant measure, the rows it moves and the grants it copies, read-only |

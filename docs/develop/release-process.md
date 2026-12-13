@@ -109,13 +109,18 @@ The **update server** is the workstation named in the `WebServiceServerName` pre
 3. At startup, `PrefL.CheckProgramVersion` sees that this build isn't the published one and asks whether to publish it. If you click Cancel, this workstation runs the build without publishing it. Update Setup's Recopy button publishes the running build at any time, under the same rules: with a blank `WebServiceServerName` it refuses to replace a different published build that this one isn't known to be newer than. A silent run publishes only when nothing is published yet. It never replaces a published release, because nobody is asked. On the named update server, Recopy also replaces a published release whose manifest cannot be read, after asking (see [A manifest that cannot be read](#a-manifest-that-cannot-be-read)).
 4. Publishing (`ForkReleases.Publish`) works like this:
    - While it runs, `UpdateInProgressOnComputerName` is set, so other workstations wait.
-   - **The runtime part first** (stage 3b, decision 20 of [specs/net10-plan.md](../specs/net10-plan.md); [port-notes/S3b-7.md](../port-notes/S3b-7.md)). The .NET 10 release is self-contained: the x64 .NET runtime beside the programs and the helper's x86 runtime in `Helper32\` are about 250 MB, and they change only with a .NET patch. Its runtime files are the files the programs' `.deps.json` files name from the runtime packs (`ForkReleases.GetRuntimePart`); they must be of one version, and their key is the SHA-256 over the version and each file's path, size and SHA-256. When that key differs from the published runtime part's (the first .NET 10 publish, and each monthly runtime release), it zips them and writes them as `ForkRuntimeSegment` rows (`DocMiscType` 103), then their own manifest as one `ForkRuntimeManifest` row (`DocMiscType` 102), last (`DocumentMiscs.ReplaceForkRuntime`). With the same key it writes no runtime row.
+   - **The runtime part first** (stage 3b, decision 20 of [specs/net10-plan.md](../specs/net10-plan.md); [port-notes/S3b-7.md](../port-notes/S3b-7.md)). The .NET 10 release is self-contained: the x64 .NET runtime beside the programs and the helper's x86 runtime in `Helper32\` are about 250 MB, and they change only with a .NET patch. Its runtime files are the files the programs' `.deps.json` files name from the runtime packs (`ForkReleases.GetRuntimePart`); they must be of one version, and their key is the SHA-256 over the version and each file's path, size and SHA-256. When that key differs from the published runtime part's (the first .NET 10 publish, and each monthly runtime release), it zips them and writes them as `RuntimeSegment` rows (part type 3) of the release table `forkreleasepart`, then their own manifest as one `RuntimeManifest` row (part type 2), last (`ForkReleaseParts.Replace`). With the same key it writes no runtime row.
    - It zips the installation folder (the program part), except local files: `FreeDentalConfig.xml`, logs, files with `__` in the name, Open Dental's `Manifest.txt`, the two manifests and the runtime files. The `OpenDentalReplicationService` and `Helper32` sub folders are included (a `Sparks3D` folder no longer is: Sparks3D was removed in BIN-A).
    - It also leaves out the files an earlier release shipped and this one no longer does (`ForkReleases.ListRetiredFiles`, such as the storage library of v0.0, [port-notes/RENAME.md](../port-notes/RENAME.md#storage-rename-2026-11-02)). UpdateFileCopier never deletes a file, so a workstation that pulled a release still has them; nothing loads them, and this way it cannot pass them on when it publishes.
-   - It writes the zip as `ForkReleaseSegment` rows (`DocMiscType` 101, about 1 MB of base64 each).
-   - It then writes the manifest as one `ForkReleaseManifest` row (`DocMiscType` 100).
+   - It writes the zip as `ProgramSegment` rows (part type 1, about 1 MB of base64 each).
+   - It then writes the manifest as one `ProgramManifest` row (part type 0).
+   - Then it writes the same rows where releases before FORK-ROWS look for their update: Open Dental's `documentmisc` table, the program
+     part as types 101 and 100 and the runtime part, when `documentmisc`'s own is not the one the program part names, as types 103 and 102
+     (FORK-ROWS-1, [specs/fork-rows.md](../specs/fork-rows.md) section 4.5). The program reads only `forkreleasepart`. If this second
+     write fails, the release is still published; the person publishing is told that computers on earlier releases cannot update until
+     Recopy writes it again. FORK-ROWS-2, a release later, stops writing `documentmisc` and deletes those rows.
    - Finally it sets `ForkProgramVersion`.
-   - Open Dental's types are 0 to 2; the column is `tinyint(4)`.
+   - Step 2026121242 copied a release published before FORK-ROWS into `forkreleasepart`, so the first FORK-ROWS release reads it there.
 
 The manifest (`ForkRelease.manifest`, `ReleaseManifest`) names the product `Open PMS - Dental`. It also records:
 
@@ -146,7 +151,7 @@ If the published manifest row is really damaged (it is written last and in one s
 named update server can replace it (S3a-10f, the owner's decision of 2026-11-15; [port-notes/S3a-10.md](../port-notes/S3a-10.md) section 12).
 At startup its message about the unreadable manifest ends with "Recopy in Update Setup offers to replace the published release with this
 build". Update Setup > Recopy on that computer then asks, Yes/No with No as the default, whether to replace it: Yes deletes the
-`documentmisc` rows of types 100 and 101 and publishes this build as for a first release, and the other workstations update to it when
+program part's rows of `forkreleasepart` (and their copy in `documentmisc` types 100 and 101) and publishes this build as for a first release, and the other workstations update to it when
 they start. A security log entry (Update Install) records the replacement and the reason. No changes nothing. Answer No when a newer
 version of the program may have published that release (a newer version installed on another computer): its manifest is unreadable to an
 older build, and Yes would replace it with the older build. Nothing else ever replaces it: a silent run, startup, a blank

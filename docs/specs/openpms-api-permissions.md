@@ -3,7 +3,8 @@
 Owner decision of 2026-11-29 ([owner-questions.md](../decisions/owner-questions.md), "on permissions for the OpenPMS API's features"): "Add
 fork-only permissions for each (contacts, recordings, workflow setup, analytics drill-down)". The security model behind it (2026-11-28): "I
 want to continue to use the OD permissions model. CRM access and detailed permissions are tracked in the OD db. They can be added via openpms
-by openpms admin." So the four permissions are ordinary `EnumPermType` values: stored as `grouppermission` rows in the office's database,
+by openpms admin." So the four permissions are ordinary `EnumPermType` values: stored as grant rows in the office's database (since FORK-ROWS,
+2026-12-12, in the program's own table `forkgrouppermission`, which has `grouppermission`'s columns; [fork-rows.md](fork-rows.md)),
 granted per user group in Setup > Security like every other permission, and read by the OpenPMS API (the `x-permission` lists of its
 specification, the OpenPMS-Dental-API repository) as well as by the program.
 

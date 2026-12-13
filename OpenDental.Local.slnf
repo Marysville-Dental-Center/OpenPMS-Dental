@@ -66,6 +66,7 @@
       "tests\\FeeTests\\FeeTests.csproj",
       "tests\\ForkMigrationTests\\ForkMigrationTests.csproj",
       "tests\\FB2Tests\\FB2Tests.csproj",
+      "tests\\FORKROWSTests\\FORKROWSTests.csproj",
       "tests\\FORKSETTests\\FORKSETTests.csproj",
       "tests\\FormatParityTests\\FormatParityTests.csproj",
       "tests\\GoldenOutputTests\\GoldenOutputTests.csproj",

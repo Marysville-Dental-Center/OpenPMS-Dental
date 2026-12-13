@@ -57,7 +57,7 @@ namespace AdoptionValidation {
 				List<string> listParts=MaintPermissionGrants.ArrayPermTypes.Where(x => CountFor(x)>0)
 					.Select(x => x+" to "+CountFor(x)+" (user group "+string.Join(", ",ListGrants.Where(y => y.PermType==x).Select(y => y.UserGroupNum))+")")
 					.ToList();
-				listLines.Add(step+" adds "+ListGrants.Count+" grouppermission row(s) (FKey 0, no date limit) for the "+ListUserGroupsAdmin.Count
+				listLines.Add(step+" adds "+ListGrants.Count+" forkgrouppermission row(s) (FKey 0, no date limit; written into grouppermission, step "+ForkPermissionTables.LEVEL+" moves them) for the "+ListUserGroupsAdmin.Count
 					+" user group(s) with Security Admin: "+string.Join("; ",listParts)+". The adoption log says "
 					+string.Join(" and ",MaintPermissionGrants.ArrayPermTypes.Where(x => CountFor(x)>0).Select(x => "\""+MaintPermissionGrants.Describe(x,CountFor(x))+"\""))
 					+"; adopt's row check (step 4) requires exactly these rows.");

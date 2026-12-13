@@ -122,13 +122,17 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Grants Inventory Adjust to every user group that holds Supplier Edit, the people who look after supplies today, unless some group
 		///has Inventory Adjust already. Writes a Security Admin audit entry. Returns the number of groups granted.</summary>
 		private static int GrantAdjustToSupplierGroups() {
-			if(PIn.Long(Db.GetCount("SELECT COUNT(*) FROM grouppermission WHERE PermType="+(int)EnumPermType.InventoryAdjust))>0) {
+			//Inventory Adjust is one of the program's own permissions: its grants are rows of forkgrouppermission (FORK-ROWS), Supplier Edit's of
+			//Open Dental's grouppermission.
+			if(PIn.Long(Db.GetCount("SELECT COUNT(*) FROM "+GroupPermissions.GetTableName(EnumPermType.InventoryAdjust)+" WHERE PermType="
+				+(int)EnumPermType.InventoryAdjust))>0)
+			{
 				return 0;
 			}
-			List<long> listUserGroupNums=Db.GetTable("SELECT DISTINCT UserGroupNum FROM grouppermission WHERE PermType="+(int)EnumPermType.SupplierEdit
-				+" ORDER BY UserGroupNum").Select().Select(x => PIn.Long(x[0].ToString())).ToList();
+			List<long> listUserGroupNums=Db.GetTable("SELECT DISTINCT UserGroupNum FROM "+GroupPermissions.GetTableName(EnumPermType.SupplierEdit)
+				+" WHERE PermType="+(int)EnumPermType.SupplierEdit+" ORDER BY UserGroupNum").Select().Select(x => PIn.Long(x[0].ToString())).ToList();
 			foreach(long userGroupNum in listUserGroupNums) {
-				Crud.GroupPermissionCrud.Insert(new GroupPermission { UserGroupNum=userGroupNum,PermType=EnumPermType.InventoryAdjust,FKey=0,
+				GroupPermissions.InsertNoCache(new GroupPermission { UserGroupNum=userGroupNum,PermType=EnumPermType.InventoryAdjust,FKey=0,
 					NewerDate=DateTime.MinValue,NewerDays=0 });
 			}
 			if(listUserGroupNums.Count>0) {

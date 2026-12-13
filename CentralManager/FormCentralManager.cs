@@ -47,6 +47,8 @@ namespace CentralManager {
 		private List<WindowInfo> _listWindowInfos=new List<WindowInfo>();
 		private object _lockObj=new object();
 		private string _progVersion;
+		///<summary>This database's ForkSchemaLevel (FORK-ROWS): a remote database at another level is shown as such and not synced.</summary>
+		private string _forkSchemaLevel="";
 		#endregion Fields - Private
 
 		#region Constructor
@@ -127,7 +129,7 @@ namespace CentralManager {
 				if(conn.DatabaseName=="" && conn.ServerName=="" && conn.ServiceURI=="") {
 					continue;
 				}
-				ODThread odThread=new ODThread(ConnectAndVerify,new object[] { conn,_progVersion });
+				ODThread odThread=new ODThread(ConnectAndVerify,new object[] { conn,_progVersion,_forkSchemaLevel });
 				odThread.Name="VerifyThread"+i;
 				odThread.GroupName="Verify";
 				odThread.AddExceptionHandler((ex) => {
@@ -283,6 +285,7 @@ namespace CentralManager {
 			FillComboGroups(PrefC.GetLong(PrefName.ConnGroupCEMT));
 			_listConnsAll=CentralConnections.GetConnections();
 			_progVersion=PrefC.GetString(PrefName.ProgramVersion);
+			_forkSchemaLevel=ForkVersions.GetMarker(ForkVersions.PREF_FORK_SCHEMA_LEVEL)??"";
 			labelVersion.Text="Version: "+_progVersion;
 			FillGridConns();
 			_listGroupPermissions_Reports=GroupPermissions.GetPermsForReports(Security.CurUser);
@@ -606,6 +609,13 @@ namespace CentralManager {
 			string err="OK";
 			if(progVersionRemote!=progVersion) {
 				err=progVersionRemote;
+			}
+			else {
+				//FORK-ROWS: ProgramVersion is the same sentinel on every adopted database; the fork schema level tells two releases apart.
+				string refusalLevel=CentralSyncHelper.GetSchemaLevelRefusal((string)odThread.Parameters[2],ForkVersions.GetMarker(ForkVersions.PREF_FORK_SCHEMA_LEVEL));
+				if(refusalLevel!="") {
+					err=refusalLevel;
+				}
 			}
 			odThread.Tag=new object[] { connection,err };
 		}

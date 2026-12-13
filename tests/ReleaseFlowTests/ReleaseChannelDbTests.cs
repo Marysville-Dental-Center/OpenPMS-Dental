@@ -42,6 +42,7 @@ namespace ReleaseFlowTests {
 
 		private static void CreateDb() {
 			ScratchDb.Create(DB_NAME,is253:false);
+			ScratchDb.Exec(DB_NAME,OpenPmsDentalBusiness.ForkMigrations.FeatureSteps.ForkReleaseTables.CREATE_FORK_RELEASE_PART);//The release table (FORK-ROWS).
 			ScratchDb.SetPref(DB_NAME,"DataBaseVersion","24.3.63.0");
 			ScratchDb.SetPref(DB_NAME,"ProgramVersion","24.3.63.0");
 			//Open Dental update rows that must never be read or used.
@@ -59,7 +60,10 @@ namespace ReleaseFlowTests {
 			ReleaseManifest releaseManifest=ForkReleases.Publish(folderInstall,releaseIdentity,"SERVER1",new DateTime(2026,10,19,9,0,0,DateTimeKind.Utc));
 			CollectionAssert.AreEquivalent(new[] { "Big.dll","OpenPmsDental.exe","OpenPmsDentalBusiness.dll","OpenDentalReplicationService\\shader.dat","UpdateFileCopier.exe" },
 				releaseManifest.ListFiles.Select(x => x.RelativePath).ToArray(),"Local settings, logs, Open Dental's Manifest.txt and other folders stay local.");
-			Assert.IsTrue(int.Parse(ScratchDb.Scalar(DB_NAME,"SELECT COUNT(*) FROM documentmisc WHERE DocMiscType=101"))>=3);
+			Assert.IsTrue(int.Parse(ScratchDb.Scalar(DB_NAME,"SELECT COUNT(*) FROM forkreleasepart WHERE PartType=1"))>=3);
+			Assert.AreEqual("1",ScratchDb.Scalar(DB_NAME,"SELECT COUNT(*) FROM forkreleasepart WHERE PartType=0"));
+			//FORK-ROWS-1's window: the same rows in documentmisc, where releases before FORK-ROWS look for their update.
+			Assert.AreEqual(ScratchDb.Scalar(DB_NAME,"SELECT COUNT(*) FROM forkreleasepart WHERE PartType=1"),ScratchDb.Scalar(DB_NAME,"SELECT COUNT(*) FROM documentmisc WHERE DocMiscType=101"));
 			Assert.AreEqual("1",ScratchDb.Scalar(DB_NAME,"SELECT COUNT(*) FROM documentmisc WHERE DocMiscType=100"));
 			Assert.AreEqual(ForkReleases.FormatProgramVersion(releaseIdentity),ScratchDb.GetPref(DB_NAME,"ForkProgramVersion"));
 			Assert.AreEqual("24.3.63.0",ScratchDb.GetPref(DB_NAME,"ProgramVersion"),"Publishing never touches Open Dental's version preferences.");
@@ -96,10 +100,10 @@ namespace ReleaseFlowTests {
 			CreateDb();
 			string folderInstall=MakeInstallFolder();
 			ForkReleases.Publish(folderInstall,Identity(folderInstall),"SERVER1");
-			string segment=ScratchDb.Scalar(DB_NAME,"SELECT RawBase64 FROM documentmisc WHERE DocMiscType=101 ORDER BY FileName LIMIT 1");
+			string segment=ScratchDb.Scalar(DB_NAME,"SELECT RawBase64 FROM forkreleasepart WHERE PartType=1 ORDER BY FileName LIMIT 1");
 			byte[] arrayBytes=Convert.FromBase64String(segment);
 			arrayBytes[arrayBytes.Length/2]^=0xFF;
-			ScratchDb.Exec(DB_NAME,"UPDATE documentmisc SET RawBase64='"+Convert.ToBase64String(arrayBytes)+"' WHERE DocMiscType=101 AND FileName='0001'");
+			ScratchDb.Exec(DB_NAME,"UPDATE forkreleasepart SET RawBase64='"+Convert.ToBase64String(arrayBytes)+"' WHERE PartType=1 AND FileName='0001'");
 			string folderPull=Path.Combine(TestPaths.NewTempFolder("tamper"),"ForkRelease");
 			ReleaseDownloadResult releaseDownloadResult=ForkReleases.DownloadAndVerify(folderPull);
 			Assert.IsFalse(releaseDownloadResult.IsOk);
@@ -113,9 +117,9 @@ namespace ReleaseFlowTests {
 			string folderInstall=MakeInstallFolder();
 			ForkReleases.Publish(folderInstall,Identity(folderInstall),"SERVER1");
 			string manifest=Encoding.UTF8.GetString(Convert.FromBase64String(
-				ScratchDb.Scalar(DB_NAME,"SELECT RawBase64 FROM documentmisc WHERE DocMiscType=100")));
+				ScratchDb.Scalar(DB_NAME,"SELECT RawBase64 FROM forkreleasepart WHERE PartType=0")));
 			string manifestOther=manifest.Replace("Product="+ReleaseManifest.PRODUCT_NAME,"Product=Some Other Program");
-			ScratchDb.Exec(DB_NAME,"UPDATE documentmisc SET RawBase64='"+Convert.ToBase64String(Encoding.UTF8.GetBytes(manifestOther))+"' WHERE DocMiscType=100");
+			ScratchDb.Exec(DB_NAME,"UPDATE forkreleasepart SET RawBase64='"+Convert.ToBase64String(Encoding.UTF8.GetBytes(manifestOther))+"' WHERE PartType=0");
 			Assert.IsNull(ForkReleases.GetPublishedManifest(out string error));
 			StringAssert.Contains(error,"another product");
 			Assert.IsFalse(ForkReleases.DownloadAndVerify(Path.Combine(TestPaths.NewTempFolder("other"),"ForkRelease")).IsOk);
@@ -128,11 +132,11 @@ namespace ReleaseFlowTests {
 			ForkReleases.Publish(folderInstall,Identity(folderInstall),"SERVER1");
 			//Change one file hash in the published manifest; the archive's own copy then differs, and the file check fails too.
 			string manifest=Encoding.UTF8.GetString(Convert.FromBase64String(
-				ScratchDb.Scalar(DB_NAME,"SELECT RawBase64 FROM documentmisc WHERE DocMiscType=100")));
+				ScratchDb.Scalar(DB_NAME,"SELECT RawBase64 FROM forkreleasepart WHERE PartType=0")));
 			ReleaseManifest releaseManifest=ReleaseManifest.Parse(manifest);
 			releaseManifest.ListFiles.First(x => x.RelativePath=="OpenPmsDental.exe").Sha256=new string('0',64);
-			ScratchDb.Exec(DB_NAME,"UPDATE documentmisc SET RawBase64='"+Convert.ToBase64String(Encoding.UTF8.GetBytes(releaseManifest.Serialize()))
-				+"' WHERE DocMiscType=100");
+			ScratchDb.Exec(DB_NAME,"UPDATE forkreleasepart SET RawBase64='"+Convert.ToBase64String(Encoding.UTF8.GetBytes(releaseManifest.Serialize()))
+				+"' WHERE PartType=0");
 			ReleaseDownloadResult releaseDownloadResult=ForkReleases.DownloadAndVerify(Path.Combine(TestPaths.NewTempFolder("hash"),"ForkRelease"));
 			Assert.IsFalse(releaseDownloadResult.IsOk);
 		}
@@ -145,6 +149,7 @@ namespace ReleaseFlowTests {
 			File.WriteAllText(Path.Combine(folderInstall,"OpenPmsDental.exe"),"rebuilt");
 			ReleaseIdentity releaseIdentity=Identity(folderInstall);
 			ForkReleases.Publish(folderInstall,releaseIdentity,"SERVER1");
+			Assert.AreEqual("1",ScratchDb.Scalar(DB_NAME,"SELECT COUNT(*) FROM forkreleasepart WHERE PartType=0"));
 			Assert.AreEqual("1",ScratchDb.Scalar(DB_NAME,"SELECT COUNT(*) FROM documentmisc WHERE DocMiscType=100"));
 			Assert.AreEqual(releaseIdentity.BuildId,ForkReleases.GetPublishedManifest(out string _).BuildId);
 			string folderPull=Path.Combine(TestPaths.NewTempFolder("republish"),"ForkRelease");

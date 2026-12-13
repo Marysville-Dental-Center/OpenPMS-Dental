@@ -21,6 +21,19 @@ namespace CentralManager {
 		private static List<AlertSub> _listAlertSubs;
 		private static List<DisplayReport> _listDisplayReports;
 
+		///<summary>Why a remote database is not synced (FORK-ROWS, docs/specs/fork-rows.md, section 2.3), or "" when it is at this database's fork
+		///schema level. ProgramVersion is the same sentinel on every adopted database, so it cannot tell two releases apart; the level can. A
+		///database at another level may keep the program's grants in another table than this release does, so it is updated first.</summary>
+		public static string GetSchemaLevelRefusal(string schemaLevelCentral,string schemaLevelRemote) {
+			string levelCentral=(schemaLevelCentral??"").Trim();
+			string levelRemote=(schemaLevelRemote??"").Trim();
+			if(string.Equals(levelCentral,levelRemote,StringComparison.Ordinal)) {
+				return "";
+			}
+			return "schema level "+(levelRemote=="" ? "none" : levelRemote)+", this database's "+(levelCentral=="" ? "none" : levelCentral)
+				+"; update this database first";
+		}
+
 		///<summary>Called from the interface to sync all settings.</summary>
 		public static string PushBoth(List<CentralConnection> listConns) {
 			return PushSecurity(listConns,false,false);
@@ -71,6 +84,9 @@ namespace CentralManager {
 			string failedConns="";
 			string nameConflicts="";
 			string failedSyncCodes="";
+			string otherLevels="";
+			//FORK-ROWS: a database at another fork schema level is not synced (its permission tables may differ from this one's).
+			string schemaLevel=ForkVersions.GetMarker(ForkVersions.PREF_FORK_SCHEMA_LEVEL)??"";
 			for(int i=0;i<listConns.Count;i++) {
 				List<CentralUserData> listCentralDataForThreads=new List<CentralUserData>();
 				for(int j=0;j<listCentralUserData.Count;j++) {
@@ -78,21 +94,21 @@ namespace CentralManager {
 				}
 				ODThread odThread=null;
 				if(isUsers) {
-					odThread=new ODThread(ConnectAndSyncUsers,new object[] { listConns[i],listCentralDataForThreads});
+					odThread=new ODThread(ConnectAndSyncUsers,new object[] { listConns[i],listCentralDataForThreads,schemaLevel });
 					odThread.AddExceptionHandler((e) => {
 						string error=$"Connection '{GetServerNameDisplay((CentralConnection)odThread.Parameters[0])}' failed to sync users:\r\n{e}";
 						listSyncErrors.Add(error);
 					});
 				}
 				else if(isLocks) {
-					odThread=new ODThread(ConnectAndSyncLocks,new object[] { listConns[i] });
+					odThread=new ODThread(ConnectAndSyncLocks,new object[] { listConns[i],schemaLevel });
 					odThread.AddExceptionHandler((e) => {
 						string error=$"Connection '{GetServerNameDisplay((CentralConnection)odThread.Parameters[0])}' failed to sync locks:\r\n{e}";
 						listSyncErrors.Add(error);
 					});
 				}
 				else {
-					odThread=new ODThread(ConnectAndSyncAll,new object[] { listConns[i],listCentralDataForThreads });
+					odThread=new ODThread(ConnectAndSyncAll,new object[] { listConns[i],listCentralDataForThreads,schemaLevel });
 					odThread.AddExceptionHandler((e) => {
 						string error=$"Connection '{GetServerNameDisplay((CentralConnection)odThread.Parameters[0])}' failed to sync all:\r\n{e}";
 						listSyncErrors.Add(error);
@@ -110,6 +126,9 @@ namespace CentralManager {
 				failedConns+=((List<string>)listComplThreads[i].Tag)[0];
 				nameConflicts+=((List<string>)listComplThreads[i].Tag)[1];
 				failedSyncCodes+=((List<string>)listComplThreads[i].Tag)[2];
+				if(((List<string>)listComplThreads[i].Tag).Count>3) {
+					otherLevels+=((List<string>)listComplThreads[i].Tag)[3];
+				}
 				listComplThreads[i].QuitAsync();
 			}
 			string errorText="";
@@ -124,6 +143,9 @@ namespace CentralManager {
 			}
 			if(failedSyncCodes!="") {
 				errorText+="Incorrect Sync Codes:\r\n"+failedSyncCodes+"\r\n";
+			}
+			if(otherLevels!="") {
+				errorText+="Databases at another schema level, not synced:\r\n"+otherLevels+"Update these databases first.\r\n";
 			}
 			if(string.IsNullOrWhiteSpace(errorText)) {
 				errorText="Done";
@@ -222,6 +244,11 @@ namespace CentralManager {
 					return;
 				}
 			}
+			string refusalLevel=GetSchemaLevelRefusal((string)odThread.Parameters[2],ForkVersions.GetMarker(ForkVersions.PREF_FORK_SCHEMA_LEVEL));
+			if(refusalLevel!="") {
+				odThread.Tag=new List<string>() { "","","",serverName+": "+refusalLevel+"\r\n" };
+				return;
+			}
 			//Push the preferences to the server.
 			Prefs.UpdateStringNoCache(PrefName.SecurityLockDate,_securityLockDate);
 			Prefs.UpdateIntNoCache(PrefName.SecurityLockDays,_securityLockDays);
@@ -295,6 +322,11 @@ namespace CentralManager {
 					return;
 				}
 			}
+			string refusalLevel=GetSchemaLevelRefusal((string)odThread.Parameters[2],ForkVersions.GetMarker(ForkVersions.PREF_FORK_SCHEMA_LEVEL));
+			if(refusalLevel!="") {
+				odThread.Tag=new List<string>() { "","","",serverName+": "+refusalLevel+"\r\n" };
+				return;
+			}
 			//Get remote users, usergroups, associated permissions, and alertsubs
 			List<Userod> listRemoteUsers=Userods.GetUsersNoCache();
 			#region Detect Conflicts
@@ -359,6 +391,11 @@ namespace CentralManager {
 					odThread.Tag=new List<string>() { serverName+"\r\n","",remoteSyncCode };
 					return;
 				}
+			}
+			string refusalLevel=GetSchemaLevelRefusal((string)odThread.Parameters[1],ForkVersions.GetMarker(ForkVersions.PREF_FORK_SCHEMA_LEVEL));
+			if(refusalLevel!="") {
+				odThread.Tag=new List<string>() { "","","",serverName+": "+refusalLevel+"\r\n" };
+				return;
 			}
 			//Push the preferences to the server.
 			Prefs.UpdateStringNoCache(PrefName.SecurityLockDate,_securityLockDate);

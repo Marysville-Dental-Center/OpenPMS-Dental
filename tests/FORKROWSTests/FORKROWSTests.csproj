@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Tests for package FORK-ROWS (docs/specs/fork-rows.md): the program's permission grants in forkgrouppermission (GroupPermissions routes each
+       grant to its table by ForkEnums.IsForkOnly, reads both, and the other writers follow) and the published release in forkreleasepart
+       (ForkReleaseParts, with the copy in documentmisc for earlier releases during FORK-ROWS-1). The rules need no database; the database tests
+       use one scratch MariaDB database on 127.0.0.1 (a 24.3.63 seed through the fork migration runner) whose name starts with forkrows_,
+       synthetic rows only, dropped afterwards. Every .cs file under this folder is compiled. -->
+  <PropertyGroup>
+    <!-- S3b-5 of docs/specs/net10-plan.md: every test project is .NET 10 (tests\Directory.Build.props). Windows Forms: the restore prunes
+         what the business library's Windows Desktop framework holds (S3b-3). -->
+    <UseWindowsForms>true</UseWindowsForms>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\CodeBase\xCodeBase.csproj" />
+    <ProjectReference Include="..\..\DataConnectionBase\xDataConnectionBase.csproj" />
+    <ProjectReference Include="..\..\OpenPmsDentalBusiness\OpenPmsDentalBusiness.csproj" />
+    <!-- The database tests' synthetic user groups and users. -->
+    <ProjectReference Include="..\..\UnitTestsCore\UnitTestsCore.csproj" />
+  </ItemGroup>
+</Project>

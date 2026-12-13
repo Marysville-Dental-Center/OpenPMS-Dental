@@ -175,6 +175,9 @@ namespace OpenPmsDentalBusiness{
 			command="DELETE FROM grouppermission WHERE UserGroupNum='"
 				+POut.Long(userGroup.UserGroupNum)+"'";
 			Db.NonQ(command);
+			//The group's grants of the program's own permissions (FORK-ROWS).
+			command="DELETE FROM "+GroupPermissions.TABLE_FORK_GROUP_PERMISSION+" WHERE UserGroupNum="+POut.Long(userGroup.UserGroupNum);
+			Db.NonQ(command);
 		}
 		
 		///<summary>Deletes without using the cache.  Doesn't check dependencies.  Useful for multithreaded connections.</summary>
@@ -186,6 +189,9 @@ namespace OpenPmsDentalBusiness{
 			string command="DELETE FROM usergroup WHERE UserGroupNum="+POut.Long(userGroup.UserGroupNum);
 			Db.NonQ(command);
 			command="DELETE FROM grouppermission WHERE UserGroupNum="+POut.Long(userGroup.UserGroupNum);
+			Db.NonQ(command);
+			//The group's grants of the program's own permissions (FORK-ROWS).
+			command="DELETE FROM "+GroupPermissions.TABLE_FORK_GROUP_PERMISSION+" WHERE UserGroupNum="+POut.Long(userGroup.UserGroupNum);
 			Db.NonQ(command);
 		}
 

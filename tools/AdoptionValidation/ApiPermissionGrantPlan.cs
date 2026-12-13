@@ -76,7 +76,7 @@ namespace AdoptionValidation {
 					return step+" changes nothing: "+(ListSetupGroups.Count==0 ? "no user group has Setup."
 						: "each user group with Setup has Patient Services Setup already.");
 				}
-				return step+" adds "+ListPatientServicesGrants.Count+" grouppermission row(s) (FKey 0, no date limit): "+PatientServicesSetupGrant.PERM_TYPE+" to "
+				return step+" adds "+ListPatientServicesGrants.Count+" forkgrouppermission row(s) (FKey 0, no date limit; written into grouppermission, step "+ForkPermissionTables.LEVEL+" moves them): "+PatientServicesSetupGrant.PERM_TYPE+" to "
 					+ListPatientServicesGrants.Count+" of the "+ListSetupGroups.Count+" user group(s) with "+PatientServicesSetupGrant.SOURCE_PERM_TYPE+" (user group "
 					+string.Join(", ",ListPatientServicesGrants.Select(x => x.UserGroupNum))+"). The adoption log says \""
 					+PatientServicesSetupGrant.Describe(ListPatientServicesGrants.Count)+"\"; adopt's row check (step 4) requires exactly these rows.";
@@ -95,7 +95,7 @@ namespace AdoptionValidation {
 					return step+" changes nothing: "+(ListAdminGroups.Count==0 ? "no user group has Security Admin."
 						: "each user group with Security Admin has Listen to Call Recordings already.");
 				}
-				return step+" adds "+ListListenGrants.Count+" grouppermission row(s) (FKey 0, no date limit): "+CallRecordingListenGrant.PERM_TYPE+" to "
+				return step+" adds "+ListListenGrants.Count+" forkgrouppermission row(s) (FKey 0, no date limit; written into grouppermission, step "+ForkPermissionTables.LEVEL+" moves them): "+CallRecordingListenGrant.PERM_TYPE+" to "
 					+ListListenGrants.Count+" of the "+ListAdminGroups.Count+" user group(s) with "+CallRecordingListenGrant.SOURCE_PERM_TYPE+" (user group "
 					+string.Join(", ",ListListenGrants.Select(x => x.UserGroupNum))+"). The adoption log says \""+CallRecordingListenGrant.Describe(ListListenGrants.Count)
 					+"\"; adopt's row check (step 4) requires exactly these rows.";
@@ -125,7 +125,7 @@ namespace AdoptionValidation {
 						+" user group(s) with "+string.Join(" or ",ApiPermissionGrants.ArrayRules.First(y => y.PermType==x).ArraySourcePermTypes)
 						+" (user group "+string.Join(", ",ListGrants.Where(y => y.PermType==x).Select(y => y.UserGroupNum))+")")
 					.ToList();
-				listLines.Add(step+" adds "+ListGrants.Count+" grouppermission row(s) (FKey 0, no date limit): "+string.Join("; ",listParts)
+				listLines.Add(step+" adds "+ListGrants.Count+" forkgrouppermission row(s) (FKey 0, no date limit; written into grouppermission, step "+ForkPermissionTables.LEVEL+" moves them): "+string.Join("; ",listParts)
 					+". The adoption log says "
 					+string.Join(" and ",ApiPermissionGrants.ArrayPermTypes.Where(x => CountFor(x)>0).Select(x => "\""+ApiPermissionGrants.Describe(x,CountFor(x))+"\""))
 					+"; adopt's row check (step 4) requires exactly these rows.");

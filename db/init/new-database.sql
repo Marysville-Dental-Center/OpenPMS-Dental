@@ -1,7 +1,7 @@
 /*
 Open PMS - Dental: a new database.
 
-Creates the 468 tables of a database at fork schema level 2026121240 (the Open Dental 26.2.0 schema and the
+Creates the 470 tables of a database at fork schema level 2026121242 (the Open Dental 26.2.0 schema and the
 fork's), with the rows the program needs to start: preferences, definitions, user groups and permissions, the user Admin,
 program links (all off) and procedure codes (named by their code only). No patients and no office data. Admin has a blank
 password, which the program asks to set at the first logon. No third-party copyrighted content: no CDT descriptors, no
@@ -6416,6 +6416,33 @@ CREATE TABLE `files` (
   PRIMARY KEY (`DocNum`)
 ) ENGINE=MyISAM DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_general_ci;
 
+/*Table structure for table `forkgrouppermission` */
+
+CREATE TABLE `forkgrouppermission` (
+  `ForkGroupPermNum` bigint(20) NOT NULL AUTO_INCREMENT,
+  `NewerDate` date NOT NULL DEFAULT '0001-01-01',
+  `NewerDays` int(11) NOT NULL,
+  `UserGroupNum` bigint(20) NOT NULL,
+  `PermType` smallint(6) NOT NULL,
+  `FKey` bigint(20) NOT NULL,
+  PRIMARY KEY (`ForkGroupPermNum`),
+  KEY `FKey` (`FKey`),
+  KEY `UserGroupNum` (`UserGroupNum`)
+) ENGINE=MyISAM DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_general_ci;
+
+/*Data for the table `forkgrouppermission` */
+
+INSERT INTO `forkgrouppermission` (`ForkGroupPermNum`,`NewerDate`,`NewerDays`,`UserGroupNum`,`PermType`,`FKey`) VALUES
+(1,'0001-01-01',0,1,10000,0),
+(2,'0001-01-01',0,1,10001,0),
+(3,'0001-01-01',0,1,10150,0),
+(4,'0001-01-01',0,1,10200,0),
+(5,'0001-01-01',0,2,10200,0),
+(6,'0001-01-01',0,1,10202,0),
+(7,'0001-01-01',0,1,10203,0),
+(8,'0001-01-01',0,1,10201,0),
+(9,'0001-01-01',0,1,10206,0);
+
 /*Table structure for table `forkrecordlock` */
 
 CREATE TABLE `forkrecordlock` (
@@ -6429,6 +6456,18 @@ CREATE TABLE `forkrecordlock` (
   PRIMARY KEY (`ForkRecordLockNum`),
   UNIQUE KEY `RecordTypeNum` (`RecordType`,`RecordNum`),
   KEY `UserNum` (`UserNum`)
+) ENGINE=MyISAM DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_general_ci;
+
+/*Table structure for table `forkreleasepart` */
+
+CREATE TABLE `forkreleasepart` (
+  `ForkReleasePartNum` bigint(20) NOT NULL AUTO_INCREMENT,
+  `PartType` tinyint(4) NOT NULL,
+  `FileName` varchar(255) NOT NULL,
+  `DateCreated` date NOT NULL DEFAULT '0001-01-01',
+  `RawBase64` longtext NOT NULL,
+  PRIMARY KEY (`ForkReleasePartNum`),
+  UNIQUE KEY `PartTypeFileName` (`PartType`,`FileName`)
 ) ENGINE=MyISAM DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_general_ci;
 
 /*Table structure for table `forksetting` */
@@ -6855,16 +6894,7 @@ INSERT INTO `grouppermission` (`GroupPermNum`,`NewerDate`,`NewerDays`,`UserGroup
 (335,'0001-01-01',0,1,22,61),
 (336,'0001-01-01',0,1,272,0),
 (337,'0001-01-01',0,1,273,0),
-(338,'0001-01-01',0,1,22,62),
-(339,'0001-01-01',0,1,10000,0),
-(340,'0001-01-01',0,1,10001,0),
-(341,'0001-01-01',0,1,10150,0),
-(342,'0001-01-01',0,1,10200,0),
-(343,'0001-01-01',0,2,10200,0),
-(344,'0001-01-01',0,1,10202,0),
-(345,'0001-01-01',0,1,10203,0),
-(346,'0001-01-01',0,1,10201,0),
-(347,'0001-01-01',0,1,10206,0);
+(338,'0001-01-01',0,1,22,62);
 
 /*Table structure for table `guardian` */
 
@@ -10357,11 +10387,11 @@ INSERT INTO `preference` (`PrefName`,`ValueString`,`PrefNum`,`Comments`) VALUES
 ('BackupIndexesDisabled','1',1163,NULL),
 ('InsOutOfNetworkBlankLikeZero','0',1164,NULL),
 ('EformsSpaceToRightEachField','10',1165,NULL),
-('ForkAdoptedFrom','new=1;source=24.3.63.0;level=2026121240;adopted=db/init/new-database.sql',1166,''),
+('ForkAdoptedFrom','new=1;source=24.3.63.0;level=2026121242;adopted=db/init/new-database.sql',1166,''),
 ('OdSchemaCompat','26.2.0',1167,''),
-('ForkSchemaLevel','2026121240',1168,''),
+('ForkSchemaLevel','2026121242',1168,''),
 ('ForkMigrationInProgress','',1169,NULL),
-('ForkMigrationsApplied','2026101901,2026101902,2026101903,2026101904,2026101905,2026101906,2026101907,2026101951,2026101971,2026102401,2026102402,2026102403,2026102501,2026110101,2026110103,2026110104,2026110201,2026110202,2026110203,2026110204,2026110205,2026110206,2026110207,2026110211,2026110212,2026110213,2026110221,2026110701,2026110731,2026110781,2026110801,2026111401,2026112301,2026112302,2026112303,2026112311,2026112312,2026112451,2026112801,2026112901,2026112911,2026113001,2026120201,2026120301,2026120401,2026120501,2026120510,2026120520,2026120701,2026121001,2026121101,2026121231,2026121240',1170,NULL),
+('ForkMigrationsApplied','2026101901,2026101902,2026101903,2026101904,2026101905,2026101906,2026101907,2026101951,2026101971,2026102401,2026102402,2026102403,2026102501,2026110101,2026110103,2026110104,2026110201,2026110202,2026110203,2026110204,2026110205,2026110206,2026110207,2026110211,2026110212,2026110213,2026110221,2026110701,2026110731,2026110781,2026110801,2026111401,2026112301,2026112302,2026112303,2026112311,2026112312,2026112451,2026112801,2026112901,2026112911,2026113001,2026120201,2026120301,2026120401,2026120501,2026120510,2026120520,2026120701,2026121001,2026121101,2026121231,2026121240,2026121241,2026121242',1170,NULL),
 ('ApptMirrorSecondary','0',1171,NULL),
 ('TaskCategoryShow','0',1172,NULL),
 ('IncomeTransfersLimitToPatPayments','0',1173,NULL),

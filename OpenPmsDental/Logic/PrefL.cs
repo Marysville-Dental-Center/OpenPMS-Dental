@@ -379,9 +379,13 @@ namespace OpenPmsDental {
 				PermType=EnumPermType.UpdateInstall,
 				UserNum=0,//Created before a user logs in.
 				LogDateTime=DateTime.Now,
-				LogText="Release "+releaseIdentity+" published with "+releaseManifest.ListFiles.Count+" files.",
+				LogText="Release "+releaseIdentity+" published with "+releaseManifest.ListFiles.Count+" files."
+					+(releaseManifest.PublishWarning=="" ? "" : " "+releaseManifest.PublishWarning),
 				CompName=Security.GetComplexComputerName()
 			});
+			if(!isSilent && releaseManifest.PublishWarning!="") {//FORK-ROWS-1: the copy for computers on earlier releases failed.
+				MessageBox.Show(releaseManifest.PublishWarning);
+			}
 			if(!isSilent && doAsk) {
 				MsgBox.Show("Prefs","Release published. The other workstations update when they start.");
 			}

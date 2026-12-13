@@ -190,7 +190,8 @@ computes or checks them.
   permission grants in `grouppermission` (every `PermType` from 10000) and the release channel's `documentmisc` rows (types 100 to 103) move
   to fork tables of their own (owner, 2026-12-12: "Do the program's own permission numbers and release rows still in Open Dental's tables";
   package FORK-ROWS, design [specs/fork-rows.md](specs/fork-rows.md), decided 2026-12-12; the release rows are also written where older
-  releases look for one release, then removed in FORK-ROWS-2; the API serves both tables' grants as one `/grouppermissions`).
+  releases look for one release, then removed in FORK-ROWS-2; the API serves both tables' grants as one `/grouppermissions`). FORK-ROWS-1
+  is built (steps 2026121241 and 2026121242, [port note](port-notes/FORK-ROWS.md)); FORK-ROWS-2 comes in the release after it.
 - **Each patient has a different e-mail address** (UNIQUE-EMAIL; owner, 2026-11-25, deferred 2026-11-26, decided 2026-12-05): no two
   patients share an address (Non-patient, Archived and Deleted charts exempt), enforced by the patient portal column's unique key, which a schema step sets (the one
   exception to Open Dental's tables); a save that hits it gets the program's message, "same for family" copies phones only, and the upgrade

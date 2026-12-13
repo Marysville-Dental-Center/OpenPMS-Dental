@@ -100,8 +100,8 @@ namespace OpenPmsDentalBusiness {
 		public bool IsRuntimeIncluded;
 	}
 
-	///<summary>The fork's own release channel. The update server stores its binaries in documentmisc rows of the fork-only types
-	///ForkReleaseManifest and ForkReleaseSegment, with a manifest that names our product and the SHA-256 of the archive and of every file. Other
+	///<summary>The fork's own release channel. The update server stores its binaries in the program's release table forkreleasepart (FORK-ROWS;
+	///ForkReleaseParts: the program part's manifest and segments, and the runtime part's), with a manifest that names our product and the SHA-256 of the archive and of every file. Other
 	///workstations pull that release on startup through UpdateFileCopier. Open Dental's UpdateFiles rows are never read, and there is never a
 	///downgrade prompt. See docs/develop/release-process.md.</summary>
 	public class ForkReleases {
@@ -485,8 +485,9 @@ namespace OpenPmsDentalBusiness {
 			}
 			return errorPublished+"\r\n\r\n"
 				+"This computer is the update server. Replace the published release with this build?\r\n"
-				+"Yes deletes the published release from the database (the release manifest and its archive: the documentmisc rows of types "
-				+(int)DocumentMiscType.ForkReleaseManifest+" and "+(int)DocumentMiscType.ForkReleaseSegment+") and publishes this build, "
+				+"Yes deletes the published release from the database (the release manifest and its archive: the program part's rows of the release "
+				+"table forkreleasepart, and their copy in the documentmisc rows of types "+(int)DocumentMiscType.ForkReleaseManifest+" and "
+				+(int)DocumentMiscType.ForkReleaseSegment+" that earlier releases read) and publishes this build, "
 				+releaseIdentityRunning+", as for a first release. The other workstations then update to this build when they start.\r\n"
 				+"If a newer version of the program published that release (a newer version installed on another computer), click No: Yes would "
 				+"replace that release with this older build. Click Yes only when the person who looks after the program has looked at it.\r\n"
@@ -750,7 +751,7 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Publishes the files of the folder as the current release: stores the archive segments and the manifest, then sets the
 		///ForkProgramVersion marker. Direct connection only. Callers set UpdateInProgressOnComputerName around it so other workstations wait.
 		///A self-contained build (S3b-7, decision 20) is published in two parts. The runtime part (GetRuntimePart: the runtime files of both
-		///architectures) is written first, and only when its key differs from the published runtime part's (DocumentMiscs.ReplaceForkRuntime, its
+		///architectures) is written first, and only when its key differs from the published runtime part's (ForkReleaseParts.Replace, its
 		///manifest last); with the same key no runtime row is written and the program part names the published one. Then the program part, its
 		///manifest last, as before. A .NET Framework build has no runtime part and writes no runtime row.</summary>
 		public static ReleaseManifest Publish(string folder,ReleaseIdentity releaseIdentity,string publishedBy,DateTime? dateTimeUtc=null) {
@@ -760,6 +761,7 @@ namespace OpenPmsDentalBusiness {
 				throw new ApplicationException("Releases can only be published over a direct database connection.");
 			}
 			ReleaseRuntimePart releaseRuntimePart=GetRuntimePart(folder);
+			List<string> listRuntimeSegments=null;//The runtime part's rows when this publish wrote them.
 			if(releaseRuntimePart!=null) {
 				ReleaseRuntimePart releaseRuntimePartPublished=GetPublishedRuntimePart(out string errorRuntime);
 				if(releaseRuntimePartPublished!=null && releaseRuntimePartPublished.IsSameAs(releaseRuntimePart)) {
@@ -767,15 +769,59 @@ namespace OpenPmsDentalBusiness {
 				}
 				else {
 					byte[] arrayRuntime=BuildRuntimeArchive(folder,releaseRuntimePart);
-					DocumentMiscs.ReplaceForkRuntime(Convert.ToBase64String(Encoding.UTF8.GetBytes(releaseRuntimePart.SerializeManifest())),
-						SplitSegments(arrayRuntime));
+					listRuntimeSegments=SplitSegments(arrayRuntime);
+					ForkReleaseParts.Replace(isRuntime:true,Convert.ToBase64String(Encoding.UTF8.GetBytes(releaseRuntimePart.SerializeManifest())),
+						listRuntimeSegments);
 				}
 			}
 			byte[] arrayArchive;
 			ReleaseManifest releaseManifest=BuildRelease(folder,releaseIdentity,publishedBy,dateTimeUtc??DateTime.UtcNow,out arrayArchive,releaseRuntimePart);
-			DocumentMiscs.ReplaceForkRelease(Convert.ToBase64String(Encoding.UTF8.GetBytes(releaseManifest.Serialize())),SplitSegments(arrayArchive));
+			string manifestBase64=Convert.ToBase64String(Encoding.UTF8.GetBytes(releaseManifest.Serialize()));
+			List<string> listSegments=SplitSegments(arrayArchive);
+			ForkReleaseParts.Replace(isRuntime:false,manifestBase64,listSegments);
+			releaseManifest.PublishWarning=PublishForOlderReleases(releaseRuntimePart,listRuntimeSegments,manifestBase64,listSegments);
 			ForkVersions.SetMarker(ForkVersions.PREF_FORK_PROGRAM_VERSION,FormatProgramVersion(releaseIdentity));
 			return releaseManifest;
+		}
+
+		///<summary>FORK-ROWS-1's window (docs/specs/fork-rows.md, section 4.5): releases before FORK-ROWS look for their update in documentmisc (types
+		///100 to 103), so the same rows are written there too, after forkreleasepart, which is the release. The runtime part is written there only
+		///when documentmisc's own runtime part is not the one the program part names (its key and archive SHA-256), with the very rows
+		///forkreleasepart holds, so both name the same archive. A failure here does not undo the publish: returns why, for the person publishing,
+		///"" when both tables hold the release. FORK-ROWS-2 removes this.</summary>
+		private static string PublishForOlderReleases(ReleaseRuntimePart releaseRuntimePart,List<string> listRuntimeSegments,string manifestBase64,
+			List<string> listSegments)
+		{
+			try {
+				if(releaseRuntimePart!=null) {
+					ReleaseRuntimePart releaseRuntimePartOld=null;
+					DocumentMisc documentMiscRuntime=DocumentMiscs.GetForkRuntimeManifest();
+					if(documentMiscRuntime!=null) {
+						try {
+							releaseRuntimePartOld=ReleaseRuntimePart.ParseManifest(Encoding.UTF8.GetString(Convert.FromBase64String(documentMiscRuntime.RawBase64??"")));
+						}
+						catch(FormatException) {
+							releaseRuntimePartOld=null;//Not readable: written again below.
+						}
+					}
+					if(releaseRuntimePartOld==null || !releaseRuntimePartOld.IsSameAs(releaseRuntimePart)
+						|| releaseRuntimePartOld.ArchiveSha256!=releaseRuntimePart.ArchiveSha256)
+					{
+						ForkReleasePart forkReleasePartRuntime=ForkReleaseParts.GetManifest(isRuntime:true);
+						if(forkReleasePartRuntime==null) {
+							return "The runtime part is not in the new release table, so it was not written for computers on earlier releases.";
+						}
+						List<string> listRuntime=listRuntimeSegments??ForkReleaseParts.GetSegments(isRuntime:true).Select(x => x.RawBase64).ToList();
+						DocumentMiscs.ReplaceForkRuntime(forkReleasePartRuntime.RawBase64,listRuntime);
+					}
+				}
+				DocumentMiscs.ReplaceForkRelease(manifestBase64,listSegments);
+				return "";
+			}
+			catch(Exception ex) when(ex is MySqlConnector.MySqlException || ex is InvalidOperationException) {
+				return "The release is published, but writing it where earlier releases look for it failed ("+ex.Message+"). Computers on releases "
+					+"before this one cannot update until Recopy in Update Setup writes it again.";
+			}
 		}
 
 		///<summary>The archive as base64 segments of SEGMENT_BYTES bytes each, the rows of a release part.</summary>
@@ -791,8 +837,8 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Recopy over a published manifest that is not readable (S3a-10f, docs/port-notes/S3a-10.md section 12). When
 		///GetReplaceUnreadableQuestion offers it (the named update server, a manifest Decide refuses as RefuseUnreadable, not silent), asks
 		///funcConfirm with that question; on Yes it reads the manifest again, and only when it is still unreadable for the same reason it replaces
-		///the rows of types ForkReleaseManifest and ForkReleaseSegment with this build through Publish (as for a first release: Publish deletes every
-		///row of both types and writes the new ones) and writes a security log entry. funcConfirm is the seam the program answers with a Yes/No box
+		///the program part's rows (ForkReleaseParts, and their copy in documentmisc for earlier releases) with this build through Publish (as for a
+		///first release: Publish deletes every row of the part and writes the new ones) and writes a security log entry. funcConfirm is the seam the program answers with a Yes/No box
 		///whose default is No, and the tests answer themselves. funcRunPublish runs the publish (the program wraps it with
 		///UpdateInProgressOnComputerName and its progress window, and returns null when it failed); null runs Publish directly. Nothing is asked and
 		///nothing changes for NotOffered, Declined and Changed.</summary>
@@ -847,13 +893,13 @@ namespace OpenPmsDentalBusiness {
 		///product is null too, with error saying why: that is not "nothing published", and Decide refuses it (RefuseUnreadable).</summary>
 		public static ReleaseManifest GetPublishedManifest(out string error) {
 			error="";
-			DocumentMisc documentMisc=DocumentMiscs.GetForkReleaseManifest();
-			if(documentMisc==null) {
+			ForkReleasePart forkReleasePart=ForkReleaseParts.GetManifest(isRuntime:false);
+			if(forkReleasePart==null) {
 				return null;
 			}
 			ReleaseManifest releaseManifest;
 			try {
-				releaseManifest=ReleaseManifest.Parse(Encoding.UTF8.GetString(Convert.FromBase64String(documentMisc.RawBase64??"")));
+				releaseManifest=ReleaseManifest.Parse(Encoding.UTF8.GetString(Convert.FromBase64String(forkReleasePart.RawBase64??"")));
 			}
 			catch(Exception ex) {
 				error="The published release manifest is not readable: "+ex.Message;
@@ -866,16 +912,16 @@ namespace OpenPmsDentalBusiness {
 			return releaseManifest;
 		}
 
-		///<summary>The published runtime part (its manifest row, DocumentMiscType.ForkRuntimeManifest, S3b-7), or null. Null with error "" when none
+		///<summary>The published runtime part (its manifest row, ForkReleasePartType.RuntimeManifest, S3b-7), or null. Null with error "" when none
 		///is published; null with error saying why when the row does not parse (ReleaseRuntimePart.ParseManifest).</summary>
 		public static ReleaseRuntimePart GetPublishedRuntimePart(out string error) {
 			error="";
-			DocumentMisc documentMisc=DocumentMiscs.GetForkRuntimeManifest();
-			if(documentMisc==null) {
+			ForkReleasePart forkReleasePart=ForkReleaseParts.GetManifest(isRuntime:true);
+			if(forkReleasePart==null) {
 				return null;
 			}
 			try {
-				return ReleaseRuntimePart.ParseManifest(Encoding.UTF8.GetString(Convert.FromBase64String(documentMisc.RawBase64??"")));
+				return ReleaseRuntimePart.ParseManifest(Encoding.UTF8.GetString(Convert.FromBase64String(forkReleasePart.RawBase64??"")));
 			}
 			catch(Exception ex) {
 				error="The published runtime part manifest is not readable: "+ex.Message;
@@ -948,16 +994,10 @@ namespace OpenPmsDentalBusiness {
 				releaseDownloadResult.ListProblems.Add(refusalRuntime);
 				return releaseDownloadResult;
 			}
-			List<DocumentMisc> listSegments=DocumentMiscs.GetForkReleaseSegments();
+			List<ForkReleasePart> listSegments=ForkReleaseParts.GetSegments(isRuntime:false);
 			byte[] arrayArchive;
 			try {
-				using(MemoryStream memoryStream=new MemoryStream()) {
-					foreach(DocumentMisc documentMisc in listSegments) {
-						byte[] arrayBytes=Convert.FromBase64String(documentMisc.RawBase64??"");
-						memoryStream.Write(arrayBytes,0,arrayBytes.Length);
-					}
-					arrayArchive=memoryStream.ToArray();
-				}
+				arrayArchive=JoinSegments(listSegments);
 			}
 			catch(Exception ex) {
 				releaseDownloadResult.ListProblems.Add("The release archive is not readable: "+ex.Message);
@@ -1008,7 +1048,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			byte[] arrayArchive;
 			try {
-				arrayArchive=JoinSegments(DocumentMiscs.GetForkRuntimeSegments());
+				arrayArchive=JoinSegments(ForkReleaseParts.GetSegments(isRuntime:true));
 			}
 			catch(Exception ex) {
 				listProblems.Add("The runtime part's archive is not readable: "+ex.Message);
@@ -1030,10 +1070,10 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>The segment rows' base64 joined into the archive bytes. Throws FormatException for a row that is not base64.</summary>
-		private static byte[] JoinSegments(List<DocumentMisc> listSegments) {
+		private static byte[] JoinSegments(List<ForkReleasePart> listSegments) {
 			using(MemoryStream memoryStream=new MemoryStream()) {
-				foreach(DocumentMisc documentMisc in listSegments) {
-					byte[] arrayBytes=Convert.FromBase64String(documentMisc.RawBase64??"");
+				foreach(ForkReleasePart forkReleasePart in listSegments) {
+					byte[] arrayBytes=Convert.FromBase64String(forkReleasePart.RawBase64??"");
 					memoryStream.Write(arrayBytes,0,arrayBytes.Length);
 				}
 				return memoryStream.ToArray();

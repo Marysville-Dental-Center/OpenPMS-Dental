@@ -1,5 +1,5 @@
 // The runtime part on the release channel (S3b-7 of the .NET 10 move, decision 20; docs/port-notes/S3b-7.md, section 7 of
-// docs/specs/net10-plan.md "Self-contained runtime part"): a publish writes the runtime part (documentmisc types 102 and 103) only when its key
+// docs/specs/net10-plan.md "Self-contained runtime part"): a publish writes the runtime part (forkreleasepart part types 2 and 3; FORK-ROWS) only when its key
 // differs from the published one, then the program part, its manifest last; a pull downloads the runtime part only when the published key
 // differs from the installation's, and checks both parts in full before anything is copied; a runtime part that is not the one the release
 // names, or whose archive does not match, is refused; a workstation never ends with runtime files of two versions. Synthetic self-contained
@@ -51,6 +51,7 @@ namespace ReleaseFlowTests {
 			ScratchDb.Exec(DB_NAME,"CREATE TABLE documentmisc (DocMiscNum bigint(20) NOT NULL AUTO_INCREMENT,DateCreated date NOT NULL DEFAULT '0001-01-01',"
 				+"FileName varchar(255) NOT NULL,DocMiscType tinyint(4) NOT NULL,RawBase64 longtext NOT NULL,PRIMARY KEY (DocMiscNum)) "
 				+"ENGINE=MyISAM DEFAULT CHARSET=utf8mb3");
+			ScratchDb.Exec(DB_NAME,OpenPmsDentalBusiness.ForkMigrations.FeatureSteps.ForkReleaseTables.CREATE_FORK_RELEASE_PART);//The release table (FORK-ROWS).
 			new DataConnection().SetDb("127.0.0.1",DB_NAME,"root","","root","",DatabaseType.MySql,true,DevDbTls.GetSslCa("127.0.0.1"));
 		}
 
@@ -68,10 +69,10 @@ namespace ReleaseFlowTests {
 			return ForkReleases.Publish(folder,releaseIdentity,"SERVER1",dateTimeBuildUtc.AddMinutes(30));
 		}
 
-		///<summary>The rows of the type: DocMiscNum and RawBase64, in DocMiscNum order.</summary>
-		private static List<string> GetRows(DocumentMiscType documentMiscType) {
-			return DocumentMiscs.GetByType(documentMiscType,canIncludeRawBase64:true).OrderBy(x => x.DocMiscNum)
-				.Select(x => x.DocMiscNum+"|"+x.RawBase64).ToList();
+		///<summary>The release table's rows of the part type: ForkReleasePartNum and RawBase64, in ForkReleasePartNum order.</summary>
+		private static List<string> GetRows(ForkReleasePartType forkReleasePartType) {
+			return DataCore.GetTable("SELECT ForkReleasePartNum,RawBase64 FROM forkreleasepart WHERE PartType="+(int)forkReleasePartType+" ORDER BY ForkReleasePartNum")
+				.Select().Select(x => x[0]+"|"+x[1]).ToList();
 		}
 
 		private static ReleaseIdentity RunningNet10(string buildId) {
@@ -79,7 +80,7 @@ namespace ReleaseFlowTests {
 				Runtime=ReleaseRuntime.GetRunning() };
 		}
 
-		///<summary>A release with a new runtime: the publish writes the runtime part (its manifest row of type 102 and its segments of type 103) and
+		///<summary>A release with a new runtime: the publish writes the runtime part (its manifest row of part type 2 and its segments of part type 3) and
 		///the program part, which names it; a pull from an installation of another runtime downloads both parts, checks them and holds the release's
 		///runtime files; a pull with no installation folder known downloads both too.</summary>
 		[TestMethod]
@@ -88,9 +89,9 @@ namespace ReleaseFlowTests {
 			string folderServer=NewFolder("server");
 			ReleaseManifest releaseManifest=PublishBuild(folderServer,"10.0.15","a",new DateTime(2027,1,10,9,0,0,DateTimeKind.Utc));
 			Assert.IsNotNull(releaseManifest.RuntimePart);
-			Assert.AreEqual(1,GetRows(DocumentMiscType.ForkRuntimeManifest).Count);
-			Assert.IsTrue(GetRows(DocumentMiscType.ForkRuntimeSegment).Count>=1);
-			Assert.AreEqual(1,GetRows(DocumentMiscType.ForkReleaseManifest).Count);
+			Assert.AreEqual(1,GetRows(ForkReleasePartType.RuntimeManifest).Count);
+			Assert.IsTrue(GetRows(ForkReleasePartType.RuntimeSegment).Count>=1);
+			Assert.AreEqual(1,GetRows(ForkReleasePartType.ProgramManifest).Count);
 			ReleaseRuntimePart releaseRuntimePartPublished=ForkReleases.GetPublishedRuntimePart(out string errorRuntime);
 			Assert.AreEqual("",errorRuntime);
 			Assert.IsTrue(releaseRuntimePartPublished.IsSameAs(releaseManifest.RuntimePart));
@@ -129,19 +130,19 @@ namespace ReleaseFlowTests {
 			CreateDb();
 			string folderServer=NewFolder("server_same");
 			ReleaseManifest releaseManifestFirst=PublishBuild(folderServer,"10.0.15","first",new DateTime(2027,1,10,9,0,0,DateTimeKind.Utc));
-			List<string> listRuntimeManifestRows=GetRows(DocumentMiscType.ForkRuntimeManifest);
-			List<string> listRuntimeSegmentRows=GetRows(DocumentMiscType.ForkRuntimeSegment);
-			List<string> listProgramRows=GetRows(DocumentMiscType.ForkReleaseManifest);
+			List<string> listRuntimeManifestRows=GetRows(ForkReleasePartType.RuntimeManifest);
+			List<string> listRuntimeSegmentRows=GetRows(ForkReleasePartType.RuntimeSegment);
+			List<string> listProgramRows=GetRows(ForkReleasePartType.ProgramManifest);
 			ReleaseManifest releaseManifestSecond=PublishBuild(folderServer,"10.0.15","second",new DateTime(2027,1,20,9,0,0,DateTimeKind.Utc));
 			Assert.AreNotEqual(releaseManifestFirst.BuildId,releaseManifestSecond.BuildId,"Another build of the program.");
-			CollectionAssert.AreEqual(listRuntimeManifestRows,GetRows(DocumentMiscType.ForkRuntimeManifest),"No runtime manifest row written.");
-			CollectionAssert.AreEqual(listRuntimeSegmentRows,GetRows(DocumentMiscType.ForkRuntimeSegment),"No runtime segment written.");
-			CollectionAssert.AreNotEqual(listProgramRows,GetRows(DocumentMiscType.ForkReleaseManifest),"The program part is replaced.");
+			CollectionAssert.AreEqual(listRuntimeManifestRows,GetRows(ForkReleasePartType.RuntimeManifest),"No runtime manifest row written.");
+			CollectionAssert.AreEqual(listRuntimeSegmentRows,GetRows(ForkReleasePartType.RuntimeSegment),"No runtime segment written.");
+			CollectionAssert.AreNotEqual(listProgramRows,GetRows(ForkReleasePartType.ProgramManifest),"The program part is replaced.");
 			Assert.AreEqual(releaseManifestFirst.RuntimePart.Key,releaseManifestSecond.RuntimePart.Key);
 			Assert.AreEqual(releaseManifestFirst.RuntimePart.ArchiveSha256,releaseManifestSecond.RuntimePart.ArchiveSha256,
 				"The program part names the runtime part that is published.");
 			//The pull never reads a runtime segment: make them unreadable.
-			ScratchDb.Exec(DB_NAME,"UPDATE documentmisc SET RawBase64='*** not base64 ***' WHERE DocMiscType="+(int)DocumentMiscType.ForkRuntimeSegment);
+			ScratchDb.Exec(DB_NAME,"UPDATE forkreleasepart SET RawBase64='*** not base64 ***' WHERE PartType="+(int)ForkReleasePartType.RuntimeSegment);
 			string folderInstall=NewFolder("install_same");
 			SyntheticBuild.Write(folderInstall,"10.0.15",programSalt:"first");
 			string folderPull=Path.Combine(NewFolder("pull_same"),"ForkRelease");
@@ -173,12 +174,12 @@ namespace ReleaseFlowTests {
 			CreateDb();
 			string folderServer=NewFolder("server_bump");
 			ReleaseManifest releaseManifestOld=PublishBuild(folderServer,"10.0.14","old",new DateTime(2027,1,10,9,0,0,DateTimeKind.Utc));
-			List<string> listOldRows=GetRows(DocumentMiscType.ForkRuntimeManifest).Concat(GetRows(DocumentMiscType.ForkRuntimeSegment)).ToList();
+			List<string> listOldRows=GetRows(ForkReleasePartType.RuntimeManifest).Concat(GetRows(ForkReleasePartType.RuntimeSegment)).ToList();
 			ReleaseManifest releaseManifestNew=PublishBuild(folderServer,"10.0.15","new",new DateTime(2027,2,10,9,0,0,DateTimeKind.Utc));
 			Assert.AreNotEqual(releaseManifestOld.RuntimePart.Key,releaseManifestNew.RuntimePart.Key);
-			List<string> listNewRows=GetRows(DocumentMiscType.ForkRuntimeManifest).Concat(GetRows(DocumentMiscType.ForkRuntimeSegment)).ToList();
+			List<string> listNewRows=GetRows(ForkReleasePartType.RuntimeManifest).Concat(GetRows(ForkReleasePartType.RuntimeSegment)).ToList();
 			Assert.AreEqual(0,listNewRows.Intersect(listOldRows).Count(),"Every runtime row was replaced.");
-			Assert.AreEqual(1,GetRows(DocumentMiscType.ForkRuntimeManifest).Count);
+			Assert.AreEqual(1,GetRows(ForkReleasePartType.RuntimeManifest).Count);
 			Assert.AreEqual("10.0.15",ForkReleases.GetPublishedRuntimePart(out string _).Version);
 			Assert.AreEqual("Microsoft.NETCore.App 10.0.15 win-x64",ForkReleases.GetPublishedManifest(out string _).Runtime.ToString());
 			string folderInstallNew=NewFolder("install_bumped");
@@ -207,9 +208,9 @@ namespace ReleaseFlowTests {
 			SyntheticBuild.Write(folderOther,"10.0.16");
 			ReleaseRuntimePart releaseRuntimePartOther=ForkReleases.GetRuntimePart(folderOther);
 			byte[] arrayOther=ForkReleases.BuildRuntimeArchive(folderOther,releaseRuntimePartOther);
-			List<string> listSavedManifest=GetRows(DocumentMiscType.ForkRuntimeManifest);
-			string rawManifestSaved=DocumentMiscs.GetForkRuntimeManifest().RawBase64;
-			DocumentMiscs.ReplaceForkRuntime(Convert.ToBase64String(Encoding.UTF8.GetBytes(releaseRuntimePartOther.SerializeManifest())),
+			List<string> listSavedManifest=GetRows(ForkReleasePartType.RuntimeManifest);
+			string rawManifestSaved=ForkReleaseParts.GetManifest(isRuntime:true).RawBase64;
+			ForkReleaseParts.Replace(isRuntime:true,Convert.ToBase64String(Encoding.UTF8.GetBytes(releaseRuntimePartOther.SerializeManifest())),
 				new List<string> { Convert.ToBase64String(arrayOther) });
 			ReleaseDownloadResult releaseDownloadResult=ForkReleases.DownloadAndVerify(Path.Combine(NewFolder("pull_mismatch"),"ForkRelease"),RunningNet10("old"),
 				folderInstall);
@@ -217,12 +218,12 @@ namespace ReleaseFlowTests {
 			StringAssert.Contains(releaseDownloadResult.ListProblems.Single(),"is not the one this release needs");
 			StringAssert.Contains(releaseDownloadResult.ListProblems.Single(),"Publish the release again from the update server.");
 			//No runtime part at all.
-			DocumentMiscs.DeleteAllForType(DocumentMiscType.ForkRuntimeManifest);
+			ScratchDb.Exec(DB_NAME,"DELETE FROM forkreleasepart WHERE PartType="+(int)ForkReleasePartType.RuntimeManifest);
 			releaseDownloadResult=ForkReleases.DownloadAndVerify(Path.Combine(NewFolder("pull_none"),"ForkRelease"),RunningNet10("old"),folderInstall);
 			Assert.IsFalse(releaseDownloadResult.IsOk);
 			StringAssert.StartsWith(releaseDownloadResult.ListProblems.Single(),"The runtime part this release needs is not published.");
 			//The right manifest row, but segments of other bytes: the archive does not match its SHA-256.
-			DocumentMiscs.ReplaceForkRuntime(rawManifestSaved,new List<string> { Convert.ToBase64String(arrayOther) });
+			ForkReleaseParts.Replace(isRuntime:true,rawManifestSaved,new List<string> { Convert.ToBase64String(arrayOther) });
 			releaseDownloadResult=ForkReleases.DownloadAndVerify(Path.Combine(NewFolder("pull_badsegment"),"ForkRelease"),RunningNet10("old"),folderInstall);
 			Assert.IsFalse(releaseDownloadResult.IsOk);
 			StringAssert.StartsWith(releaseDownloadResult.ListProblems.Single(),"The runtime part's archive does not match its SHA-256.");
@@ -241,7 +242,7 @@ namespace ReleaseFlowTests {
 			ReleaseIdentity releaseIdentityBridge=new ReleaseIdentity { ReleaseVersion="0.0",BuildId=ForkReleases.ComputeBuildId(folderBridge),
 				BuildUtc=new DateTime(2026,12,1,9,0,0,DateTimeKind.Utc),Runtime=ReleaseRuntime.NetFramework48X86 };
 			ForkReleases.Publish(folderBridge,releaseIdentityBridge,"SERVER1",new DateTime(2026,12,1,9,30,0,DateTimeKind.Utc));
-			Assert.AreEqual(0,GetRows(DocumentMiscType.ForkRuntimeManifest).Count,"A .NET Framework build has no runtime part.");
+			Assert.AreEqual(0,GetRows(ForkReleasePartType.RuntimeManifest).Count,"A .NET Framework build has no runtime part.");
 			ReleaseManifest releaseManifestBridge=ForkReleases.GetPublishedManifest(out string error);
 			Assert.IsNull(releaseManifestBridge.Runtime);
 			string folderServer=NewFolder("net10_server");
@@ -256,7 +257,7 @@ namespace ReleaseFlowTests {
 			Assert.AreEqual("",error);
 			Assert.AreEqual("Microsoft.NETCore.App 10.0.15 win-x64",releaseManifestNet10.Runtime.ToString());
 			Assert.IsNotNull(releaseManifestNet10.RuntimePart);
-			Assert.AreEqual(1,GetRows(DocumentMiscType.ForkRuntimeManifest).Count);
+			Assert.AreEqual(1,GetRows(ForkReleasePartType.RuntimeManifest).Count);
 			//The .NET Framework workstation: refused, nothing downloaded.
 			Assert.AreEqual(ReleaseAction.RefuseOtherRuntime,ForkReleases.Decide(releaseManifestNet10,error,releaseIdentityBridge,UpdateServerRole.OtherComputer,false).Action);
 			string folderPull=Path.Combine(NewFolder("pull_bridge"),"ForkRelease");

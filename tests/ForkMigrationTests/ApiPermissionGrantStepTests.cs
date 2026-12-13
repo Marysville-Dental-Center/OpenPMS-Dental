@@ -97,17 +97,14 @@ namespace ForkMigrationTests {
 		}
 
 		///<summary>The user groups of db/init/new-database.sql, as the file has them. After the grants every group with a stand-in holds its new
-		///permission (the grants inserted them, or the file already has them once it is regenerated), the step adds no CallRecordingListen row, and a
+		///permission (the grants inserted them, or the file already has them once it is regenerated, in forkgrouppermission since FORK-ROWS), the step adds no CallRecordingListen row, and a
 		///second run inserts nothing.</summary>
 		[TestMethod]
 		public void Grants_OnTheNewDatabaseGroups_EveryStandInGroupEndsWithItsPermission() {
 			RequireServer();
 			string database=CreateScratch("new");
 			try {
-				string sql=File.ReadAllText(TestDb.FindRepoFile(Path.Combine("db","init","new-database.sql")),new UTF8Encoding(false));
-				DataCore.NonQ(ExtractStatement(sql,"CREATE TABLE `grouppermission` ("));
-				DataCore.NonQ(ExtractStatement(sql,"INSERT INTO `grouppermission` ("));
-				DataCore.NonQ(ExtractStatement(sql,"CREATE TABLE `preference` ("));
+				LoadNewDatabaseGrants();
 				long countListenBefore=Count("grouppermission WHERE PermType="+(int)EnumPermType.CallRecordingListen);
 				RunStep(database);
 				List<(long UserGroupNum,int PermType)> listRows=ApiPermissionGrants.ReadRows();
@@ -178,10 +175,7 @@ namespace ForkMigrationTests {
 			RequireServer();
 			string database=CreateScratch("listennew");
 			try {
-				string sql=File.ReadAllText(TestDb.FindRepoFile(Path.Combine("db","init","new-database.sql")),new UTF8Encoding(false));
-				DataCore.NonQ(ExtractStatement(sql,"CREATE TABLE `grouppermission` ("));
-				DataCore.NonQ(ExtractStatement(sql,"INSERT INTO `grouppermission` ("));
-				DataCore.NonQ(ExtractStatement(sql,"CREATE TABLE `preference` ("));
+				LoadNewDatabaseGrants();
 				List<long> listAdminGroups=CallRecordingListenGrant.GetSourceGroups(ApiPermissionGrants.ReadRows());
 				Assert.IsTrue(listAdminGroups.Count>0,"The new database has an Admin group with Security Admin.");
 				CollectionAssert.IsSubsetOf(listAdminGroups,Groups(EnumPermType.CallRecordingListen),"The regenerated file gives the Admin group recordings.");
@@ -246,10 +240,7 @@ namespace ForkMigrationTests {
 			RequireServer();
 			string database=CreateScratch("patsvcnew");
 			try {
-				string sql=File.ReadAllText(TestDb.FindRepoFile(Path.Combine("db","init","new-database.sql")),new UTF8Encoding(false));
-				DataCore.NonQ(ExtractStatement(sql,"CREATE TABLE `grouppermission` ("));
-				DataCore.NonQ(ExtractStatement(sql,"INSERT INTO `grouppermission` ("));
-				DataCore.NonQ(ExtractStatement(sql,"CREATE TABLE `preference` ("));
+				LoadNewDatabaseGrants();
 				List<long> listSetupGroups=PatientServicesSetupGrant.GetSourceGroups(ApiPermissionGrants.ReadRows());
 				Assert.IsTrue(listSetupGroups.Count>0,"The new database has a group with Setup.");
 				CollectionAssert.IsSubsetOf(listSetupGroups,Groups(EnumPermType.PatientServicesSetup),"The regenerated file gives the Setup groups patient services.");
@@ -288,6 +279,21 @@ namespace ForkMigrationTests {
 			using(MySqlConnection connection=TestDb.OpenServer()) {
 				TestDb.Exec(connection,"DROP DATABASE IF EXISTS `"+name+"`");
 			}
+		}
+
+		///<summary>grouppermission and preference as db/init/new-database.sql creates them, with the file's grants as they were before step 2026121241
+		///(FORK-ROWS) moved the grants of the program's own permissions into forkgrouppermission: the file's grouppermission rows, then its
+		///forkgrouppermission rows put back, in their order. The grant steps run before that step, so this is the table they read and write.</summary>
+		private static void LoadNewDatabaseGrants() {
+			string sql=File.ReadAllText(TestDb.FindRepoFile(Path.Combine("db","init","new-database.sql")),new UTF8Encoding(false));
+			DataCore.NonQ(ExtractStatement(sql,"CREATE TABLE `grouppermission` ("));
+			DataCore.NonQ(ExtractStatement(sql,"INSERT INTO `grouppermission` ("));
+			DataCore.NonQ(ExtractStatement(sql,"CREATE TABLE `"+ForkPermissionTables.TABLE_FORK_GROUP_PERMISSION+"` ("));
+			DataCore.NonQ(ExtractStatement(sql,"INSERT INTO `"+ForkPermissionTables.TABLE_FORK_GROUP_PERMISSION+"` ("));
+			DataCore.NonQ("INSERT INTO grouppermission (NewerDate,NewerDays,UserGroupNum,PermType,FKey) SELECT NewerDate,NewerDays,UserGroupNum,PermType,FKey "
+				+"FROM "+ForkPermissionTables.TABLE_FORK_GROUP_PERMISSION+" ORDER BY ForkGroupPermNum");
+			DataCore.NonQ("DROP TABLE "+ForkPermissionTables.TABLE_FORK_GROUP_PERMISSION);
+			DataCore.NonQ(ExtractStatement(sql,"CREATE TABLE `preference` ("));
 		}
 
 		///<summary>grouppermission and preference exactly as db/init/new-database.sql creates them, empty.</summary>

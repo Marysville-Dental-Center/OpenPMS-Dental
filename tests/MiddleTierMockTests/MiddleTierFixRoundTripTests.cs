@@ -208,6 +208,40 @@ namespace MiddleTierMockTests {
 			}
 		}
 
+		///<summary>The release table (FORK-ROWS, ForkReleaseParts) through the Middle Tier: Replace writes the program part's manifest and segments on
+		///the server, the readers bring them back the same, and the runtime part is a part of its own that Replace of the program part leaves alone.
+		///</summary>
+		[TestMethod]
+		public void MiddleTier_ForkReleasePartsReplace_WritesManifestAndSegments() {
+			string manifestBase64=Convert.ToBase64String(Encoding.UTF8.GetBytes("FORK-ROWS manifest"));
+			List<string> listSegmentsBase64=new List<string> {
+				Convert.ToBase64String(Encoding.UTF8.GetBytes("segment one")),
+				Convert.ToBase64String(Encoding.UTF8.GetBytes("segment two")) };
+			string runtimeBase64=Convert.ToBase64String(Encoding.UTF8.GetBytes("FORK-ROWS runtime"));
+			ScratchDb.UseMockMiddleTier(ScratchDb.NewMockServer());
+			try {
+				ForkReleaseParts.Replace(isRuntime:true,runtimeBase64,new List<string> { Convert.ToBase64String(Encoding.UTF8.GetBytes("runtime segment")) });
+				ForkReleaseParts.Replace(isRuntime:false,manifestBase64,listSegmentsBase64);
+				ForkReleasePart forkReleasePartManifest=ForkReleaseParts.GetManifest(isRuntime:false);
+				Assert.IsNotNull(forkReleasePartManifest);
+				Assert.AreEqual(ForkReleaseParts.FILE_NAME_PROGRAM_MANIFEST,forkReleasePartManifest.FileName);
+				Assert.AreEqual(ForkReleasePartType.ProgramManifest,forkReleasePartManifest.PartType);
+				Assert.AreEqual(manifestBase64,forkReleasePartManifest.RawBase64);
+				List<ForkReleasePart> listSegments=ForkReleaseParts.GetSegments(isRuntime:false);
+				CollectionAssert.AreEqual(new[] { "0001","0002" },listSegments.Select(x => x.FileName).ToArray());
+				CollectionAssert.AreEqual(listSegmentsBase64,listSegments.Select(x => x.RawBase64).ToList());
+				Assert.AreEqual(runtimeBase64,ForkReleaseParts.GetManifest(isRuntime:true).RawBase64,"The program part leaves the runtime part alone.");
+				Assert.AreEqual(1,ForkReleaseParts.GetSegments(isRuntime:true).Count);
+				Assert.AreEqual(2,GetPayloadsFor("OpenPmsDentalBusiness.ForkReleaseParts.Replace").Count);
+			}
+			finally {
+				ScratchDb.UseDirectConnection();
+				using(MySqlConnection connection=ScratchDb.OpenServer(ScratchDb.DbName)) {
+					ScratchDb.Exec(connection,"DELETE FROM forkreleasepart");
+				}
+			}
+		}
+
 		///<summary>Signalods.RefreshTimed through the Middle Tier after its parameter order fix: a signal from a few seconds ago is returned for a check
 		///since a minute ago, and not for a check since now. The time the client sends is its own (no read-only server, so no look-back).</summary>
 		[TestMethod]

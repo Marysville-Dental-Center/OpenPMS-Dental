@@ -73,8 +73,7 @@ namespace OpenPmsDentalBusiness{
 
 		private class GroupPermissionCache : CacheListAbs<GroupPermission> {
 			protected override List<GroupPermission> GetCacheFromDb() {
-				string command="SELECT * FROM grouppermission";
-				return Crud.GroupPermissionCrud.SelectMany(command);
+				return SelectBothTables("");
 			}
 			protected override List<GroupPermission> TableToList(DataTable table) {
 				return Crud.GroupPermissionCrud.TableToList(table);
@@ -127,6 +126,79 @@ namespace OpenPmsDentalBusiness{
 		}
 		#endregion
 
+		#region Tables (FORK-ROWS)
+		//FORK-ROWS (docs/specs/fork-rows.md, section 2.3): a grant of one of the program's own permissions (ForkEnums.IsForkOnly, 10000 and up) is a
+		//row of forkgrouppermission, every other grant a row of Open Dental's grouppermission; a GroupPermission's GroupPermNum is that table's key.
+		//The cache holds each row only under the table its PermType names, so an object's number always belongs to the table its PermType routes to.
+		///<summary>Open Dental's table of grants.</summary>
+		public const string TABLE_GROUP_PERMISSION="grouppermission";
+		///<summary>The program's table of grants of its own permissions (ForkPermissionTables, step 2026121241).</summary>
+		public const string TABLE_FORK_GROUP_PERMISSION="forkgrouppermission";
+
+		///<summary>True when the permission's grants are rows of forkgrouppermission: one of the program's own values (ForkEnums.IsForkOnly).</summary>
+		public static bool IsInForkTable(EnumPermType enumPermType) {
+			Meth.NoCheckMiddleTierRole();
+			return ForkEnums.IsForkOnly(enumPermType);
+		}
+
+		///<summary>The table that holds the permission's grants: forkgrouppermission for the program's own permissions, else grouppermission.</summary>
+		public static string GetTableName(EnumPermType enumPermType) {
+			Meth.NoCheckMiddleTierRole();
+			return IsInForkTable(enumPermType) ? TABLE_FORK_GROUP_PERMISSION : TABLE_GROUP_PERMISSION;
+		}
+
+		///<summary>The key column of the permission's table.</summary>
+		private static string GetKeyColumn(EnumPermType enumPermType) {
+			return IsInForkTable(enumPermType) ? "ForkGroupPermNum" : "GroupPermNum";
+		}
+
+		///<summary>True when the database has forkgrouppermission. Every database the program runs on has it once step 2026121241 ran (the version
+		///guard runs the steps before anything reads grants); a database before that step (an older test copy, a database being adopted) has every
+		///grant in grouppermission, so the readers then read grouppermission alone, unfiltered, as the OpenPMS API does (section 3.3).</summary>
+		public static bool HasForkTable() {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetBool(MethodBase.GetCurrentMethod());
+			}
+			string command="SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='"+TABLE_FORK_GROUP_PERMISSION+"'";
+			return PIn.Long(Db.GetCount(command))>0;
+		}
+
+		///<summary>The grants of both tables, each with its own table's key: grouppermission's rows of Open Dental's permissions (PermType below
+		///10000; a stray row of the program's numbers there is ignored, section 2.6) and forkgrouppermission's rows of the program's permissions.
+		///whereAnd, when not empty, is one more condition on columns both tables have (for example "UserGroupNum=5"). Without forkgrouppermission
+		///(HasForkTable), grouppermission alone, every row.</summary>
+		private static List<GroupPermission> SelectBothTables(string whereAnd) {
+			string and=string.IsNullOrEmpty(whereAnd) ? "" : " AND "+whereAnd;
+			if(!HasForkTable()) {
+				return Crud.GroupPermissionCrud.SelectMany("SELECT * FROM grouppermission"+(string.IsNullOrEmpty(whereAnd) ? "" : " WHERE "+whereAnd));
+			}
+			List<GroupPermission> listGroupPermissions=Crud.GroupPermissionCrud.SelectMany("SELECT * FROM grouppermission WHERE PermType<"
+				+POut.Int(ForkEnums.FIRST_VALUE)+and);
+			listGroupPermissions.AddRange(Crud.ForkGroupPermissionCrud.SelectMany("SELECT * FROM forkgrouppermission WHERE PermType>="
+				+POut.Int(ForkEnums.FIRST_VALUE)+and).Select(x => x.ToGroupPermission()));
+			return listGroupPermissions;
+		}
+
+		///<summary>Inserts the row into the table of its PermType and sets its GroupPermNum to the new key. No checks: the callers make them.</summary>
+		private static long InsertIntoTable(GroupPermission groupPermission) {
+			if(!IsInForkTable(groupPermission.PermType)) {
+				return Crud.GroupPermissionCrud.Insert(groupPermission);
+			}
+			ForkGroupPermission forkGroupPermission=ForkGroupPermission.FromGroupPermission(groupPermission);
+			groupPermission.GroupPermNum=Crud.ForkGroupPermissionCrud.Insert(forkGroupPermission);
+			return groupPermission.GroupPermNum;
+		}
+
+		///<summary>Updates the row by its key in the table of its PermType. No checks: the callers make them.</summary>
+		private static void UpdateInTable(GroupPermission groupPermission) {
+			if(!IsInForkTable(groupPermission.PermType)) {
+				Crud.GroupPermissionCrud.Update(groupPermission);
+				return;
+			}
+			Crud.ForkGroupPermissionCrud.Update(ForkGroupPermission.FromGroupPermission(groupPermission));
+		}
+		#endregion Tables (FORK-ROWS)
+
 		///<summary></summary>
 		public static void Update(GroupPermission groupPermission){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
@@ -141,7 +213,7 @@ namespace OpenPmsDentalBusiness{
 					throw new Exception(Lans.g("GroupPermissions","This type of permission may not have a date or days set."));
 				}
 			}
-			Crud.GroupPermissionCrud.Update(groupPermission);
+			UpdateInTable(groupPermission);
 		}
 
 		///<summary>Update that doesn't use the local cache or validation. Useful for multiple database connections.</summary>
@@ -150,7 +222,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),groupPermission);
 				return;
 			}
-			Crud.GroupPermissionCrud.Update(groupPermission);
+			UpdateInTable(groupPermission);
 		}
 
 		///<summary>Deletes GroupPermissions based on primary key.  Do not call this method unless you have checked specific dependencies first.  E.g. after deleting this permission, there will still be a security admin user.  This method is only called from the CEMT sync.  RemovePermission should probably be used instead.</summary>
@@ -159,7 +231,8 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),groupPermission);
 				return;
 			}
-			string command="DELETE FROM grouppermission WHERE GroupPermNum = "+POut.Long(groupPermission.GroupPermNum);
+			string command="DELETE FROM "+GetTableName(groupPermission.PermType)+" WHERE "+GetKeyColumn(groupPermission.PermType)+" = "
+				+POut.Long(groupPermission.GroupPermNum);
 			Db.NonQ(command);
 		}
 
@@ -169,11 +242,11 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),groupPermission);
 				return;
 			}
-			string command=$@"DELETE FROM grouppermission 
-				WHERE NewerDate={POut.Date(groupPermission.NewerDate)} 
-				AND NewerDays={POut.Int(groupPermission.NewerDays)} 
-				AND UserGroupNum={POut.Long(groupPermission.UserGroupNum)} 
-				AND PermType={POut.Int((int)groupPermission.PermType)} 
+			string command=$@"DELETE FROM {GetTableName(groupPermission.PermType)}
+				WHERE NewerDate={POut.Date(groupPermission.NewerDate)}
+				AND NewerDays={POut.Int(groupPermission.NewerDays)}
+				AND UserGroupNum={POut.Long(groupPermission.UserGroupNum)}
+				AND PermType={POut.Int((int)groupPermission.PermType)}
 				AND FKey={POut.Long(groupPermission.FKey)}";
 			Db.NonQ(command);
 		}
@@ -184,7 +257,8 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),enumPermType,userGroupNum);
 				return;
 			}
-			string command="DELETE FROM grouppermission WHERE PermType="+POut.Enum<EnumPermType>(enumPermType)+" AND UserGroupNum="+POut.Long(userGroupNum);
+			string command="DELETE FROM "+GetTableName(enumPermType)+" WHERE PermType="+POut.Enum<EnumPermType>(enumPermType)
+				+" AND UserGroupNum="+POut.Long(userGroupNum);
 			Db.NonQ(command);
 		}
 
@@ -206,7 +280,7 @@ namespace OpenPmsDentalBusiness{
 				}
 			}
 			if(groupPermission.PermType!=EnumPermType.SecurityAdmin){
-				return Crud.GroupPermissionCrud.Insert(groupPermission);
+				return InsertIntoTable(groupPermission);
 			}
 			//Make sure there are no hidden users in the group that is about to get the Security Admin permission.
 			string command="SELECT COUNT(*) FROM userod "
@@ -225,7 +299,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetLong(MethodBase.GetCurrentMethod(),groupPermission);
 			}
-			string command="INSERT INTO grouppermission (NewerDate,NewerDays,UserGroupNum,PermType,FKey) VALUES (" 
+			string command="INSERT INTO "+GetTableName(groupPermission.PermType)+" (NewerDate,NewerDays,UserGroupNum,PermType,FKey) VALUES ("
 				+POut.Date(groupPermission.NewerDate)+","
 				+POut.Int(groupPermission.NewerDays)+","
 				+POut.Long(groupPermission.UserGroupNum)+","
@@ -253,16 +327,45 @@ namespace OpenPmsDentalBusiness{
 					throw new Exception(Lans.g("FormSecurity","There must always be at least one user in a user group that has the Security Admin permission."));
 				}
 			}
-			command="DELETE FROM grouppermission WHERE UserGroupNum="+POut.Long(userGroupNum)+" "
+			command="DELETE FROM "+GetTableName(enumPermType)+" WHERE UserGroupNum="+POut.Long(userGroupNum)+" "
 				+"AND PermType="+POut.Long((int)enumPermType);
  			Db.NonQ(command);
 		}
 
+		///<summary>Inserts, updates and deletes so the database holds listGroupPermissionsNew where it held listGroupPermissionsOld. Each list is split by
+		///kind (IsInForkTable) and each table's generated Sync gets its own part, so a key is compared only with keys of its own table. A row
+		///inserted into forkgrouppermission gets its new key in its GroupPermNum, as an inserted grouppermission row does. True when either table
+		///changed.</summary>
 		public static bool Sync(List<GroupPermission> listGroupPermissionsNew,List<GroupPermission> listGroupPermissionsOld) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),listGroupPermissionsNew,listGroupPermissionsOld);
 			}
-			return Crud.GroupPermissionCrud.Sync(listGroupPermissionsNew,listGroupPermissionsOld);
+			SplitByTable(listGroupPermissionsNew,out List<GroupPermission> listNewOd,out List<GroupPermission> listNewFork);
+			SplitByTable(listGroupPermissionsOld,out List<GroupPermission> listOldOd,out List<GroupPermission> listOldFork);
+			bool isChanged=false;
+			if(listNewOd.Count>0 || listOldOd.Count>0) {
+				isChanged|=Crud.GroupPermissionCrud.Sync(listNewOd,listOldOd);
+			}
+			if(listNewFork.Count>0 || listOldFork.Count>0) {
+				//The generated Sync sorts its lists, so each row keeps a reference to the grant it came from.
+				List<(GroupPermission groupPermission,ForkGroupPermission forkGroupPermission)> listPairs=listNewFork
+					.Select(x => (x,ForkGroupPermission.FromGroupPermission(x))).ToList();
+				isChanged|=Crud.ForkGroupPermissionCrud.Sync(listPairs.Select(x => x.forkGroupPermission).ToList(),
+					listOldFork.Select(x => ForkGroupPermission.FromGroupPermission(x)).ToList());
+				foreach((GroupPermission groupPermission,ForkGroupPermission forkGroupPermission) pair in listPairs) {
+					pair.groupPermission.GroupPermNum=pair.forkGroupPermission.ForkGroupPermNum;//The key of a row the sync inserted.
+				}
+			}
+			return isChanged;
+		}
+
+		///<summary>Splits grants by the table their PermType names (IsInForkTable), keeping their order.</summary>
+		public static void SplitByTable(List<GroupPermission> listGroupPermissions,out List<GroupPermission> listGroupPermissionsOd,
+			out List<GroupPermission> listGroupPermissionsFork)
+		{
+			Meth.NoCheckMiddleTierRole();
+			listGroupPermissionsOd=listGroupPermissions.Where(x => !IsInForkTable(x.PermType)).ToList();
+			listGroupPermissionsFork=listGroupPermissions.Where(x => IsInForkTable(x.PermType)).ToList();
 		}
 
 		///<summary>Gets a GroupPermission based on the supplied userGroupNum and permType.  If not found, then it returns null.  Used in FormSecurity when double clicking on a dated permission or when clicking the all button.</summary>
@@ -282,11 +385,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<GroupPermission>>(MethodBase.GetCurrentMethod(),userGroupNum);
 			}
-			List<GroupPermission> listGroupPermissions=new List<GroupPermission>();
-			string command="SELECT * FROM grouppermission WHERE UserGroupNum="+POut.Long(userGroupNum);
-			DataTable tableGroupPerms=Db.GetTable(command);
-			listGroupPermissions=Crud.GroupPermissionCrud.TableToList(tableGroupPerms);
-			return listGroupPermissions;
+			return SelectBothTables("UserGroupNum="+POut.Long(userGroupNum));//Both tables, as the cache (FORK-ROWS).
 		}
 
 		///<summary>Gets a list of GroupPermissions that are associated with reports. Uses Reports (22) permission.</summary>
@@ -740,7 +839,7 @@ namespace OpenPmsDentalBusiness{
 				return;
 			}
 			//Remove all permissions for the user group and perm type.
-			string command=$"DELETE FROM grouppermission WHERE UserGroupNum={POut.Long(userGroupNum)} AND PermType={POut.Enum(enumPermType)}";
+			string command=$"DELETE FROM {GetTableName(enumPermType)} WHERE UserGroupNum={POut.Long(userGroupNum)} AND PermType={POut.Enum(enumPermType)}";
 			Db.NonQ(command);
 			//AdjustmentTypeDeny is a permission that denies access to a usergroup when they have this permission. When a user clicks 'Set All', they want the user group to have every permission.
 			//This means they want the user group to have access to every adjustment type. So we need to delete all adjustment type deny permissions for this user group, which we do above. 
@@ -755,7 +854,7 @@ namespace OpenPmsDentalBusiness{
 			groupPermission.PermType=enumPermType;
 			groupPermission.UserGroupNum=userGroupNum;
 			groupPermission.FKey=0;
-			Crud.GroupPermissionCrud.Insert(groupPermission);
+			InsertIntoTable(groupPermission);
 		}
 
 		///<summary>Gets the description for the specified permisssion.  Already translated.</summary>

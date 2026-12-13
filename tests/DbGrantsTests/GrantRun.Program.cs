@@ -539,7 +539,7 @@ namespace DbGrantsTests {
 		#endregion Backups
 
 		#region Release channel
-		///<summary>The release channel's rows (documentmisc): publishing a release of synthetic files as the update server does (PublishRelease),
+		///<summary>The release channel's rows (forkreleasepart, and documentmisc for earlier releases during FORK-ROWS-1): publishing a release of synthetic files as the update server does (PublishRelease),
 		///reading the manifest, downloading and checking it as a workstation does, publishing again over it, and deleting Open Dental's update
 		///files as the adoption does.</summary>
 		private void RunReleaseChannel() {
@@ -572,7 +572,7 @@ namespace DbGrantsTests {
 					throw new ApplicationException(string.Join("; ",releaseDownloadResult.ListProblems));
 				}
 			});
-			Report.Allowed("ForkReleases.Publish again over the published release (DocumentMiscs.ReplaceForkRelease: DELETE, INSERT)",() => {
+			Report.Allowed("ForkReleases.Publish again over the published release (ForkReleaseParts.Replace and DocumentMiscs.ReplaceForkRelease: DELETE, INSERT)",() => {
 				File.WriteAllText(Path.Combine(folderInstall,"OpenPmsDental.exe"),"synthetic program "+Guid.NewGuid());
 				ForkReleases.Publish(folderInstall,new ReleaseIdentity { ReleaseVersion="0.0",BuildId=ForkReleases.ComputeBuildId(folderInstall) },
 					"GRANTTEST");

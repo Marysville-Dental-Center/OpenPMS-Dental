@@ -55,7 +55,8 @@ namespace InventoryTests {
 				}
 				DataCore.NonQ("DELETE FROM forksetting WHERE SettingKey IN('"+InventoryTracking.KEY_ENABLED+"','"+InventoryTracking.KEY_EXPIRY_ALERT_DAYS+"')");
 				DataCore.NonQ("DELETE FROM alertcategorylink WHERE AlertType IN("+(int)AlertType.InventoryLowStock+","+(int)AlertType.InventoryExpiring+")");
-				DataCore.NonQ("DELETE FROM grouppermission WHERE PermType="+(int)EnumPermType.InventoryAdjust);
+				//The grant of the program's own permission is in forkgrouppermission (FORK-ROWS); Supplier Edit is Open Dental's, in grouppermission.
+				DataCore.NonQ("DELETE FROM "+GroupPermissions.GetTableName(EnumPermType.InventoryAdjust)+" WHERE PermType="+(int)EnumPermType.InventoryAdjust);
 				//Synthetic supplies as an office's supply list has them, with the old free-typed On Hand.
 				DataCore.NonQ("INSERT INTO supply (SupplierNum,CatalogNumber,Descript,Category,ItemOrder,LevelDesired,IsHidden,Price,BarCodeOrID,DispDefaultQuant,"
 					+"DispUnitsCount,DispUnitDesc,LevelOnHand,OrderQty) VALUES "
@@ -71,7 +72,8 @@ namespace InventoryTests {
 				_dictChecksumsAfter=Checksums();
 				_dictPrefsAfterSteps=ReadPrefs();
 				_countLinksAfterSteps=CountLinks();
-				_countGrantsAfterSteps=PIn.Int(DataCore.GetScalar("SELECT COUNT(*) FROM grouppermission WHERE PermType="+(int)EnumPermType.InventoryAdjust));
+				_countGrantsAfterSteps=PIn.Int(DataCore.GetScalar("SELECT COUNT(*) FROM "+GroupPermissions.GetTableName(EnumPermType.InventoryAdjust)+" WHERE PermType="
+					+(int)EnumPermType.InventoryAdjust));
 				_tableOpening=DataCore.GetTable("SELECT supply.CatalogNumber,supplyledger.* FROM supplyledger INNER JOIN supply ON supply.SupplyNum=supplyledger.SupplyNum "
 					+"ORDER BY supply.CatalogNumber");
 				_tableSupply=DataCore.GetTable("SELECT CatalogNumber,LevelOnHand FROM supply WHERE CatalogNumber LIKE 'MIG-%' ORDER BY CatalogNumber");
@@ -84,7 +86,8 @@ namespace InventoryTests {
 				_countGrantedSecond=InventoryTracking.SaveSettings(true,30);
 				_dictPrefs=ReadPrefs();
 				_countLinks=CountLinks();
-				_listGroupsGranted=DataCore.GetTable("SELECT UserGroupNum FROM grouppermission WHERE PermType="+(int)EnumPermType.InventoryAdjust).Select()
+				_listGroupsGranted=DataCore.GetTable("SELECT UserGroupNum FROM "+GroupPermissions.GetTableName(EnumPermType.InventoryAdjust)+" WHERE PermType="
+					+(int)EnumPermType.InventoryAdjust).Select()
 					.Select(x => PIn.Long(x[0].ToString())).ToList();
 			}
 			catch(Exception ex) {

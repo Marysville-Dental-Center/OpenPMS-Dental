@@ -63,7 +63,10 @@ feature may take them in their enum: `DocumentMiscType` 100 and 101 (the release
 (the Patient Forms view of package B-EF, inside inventory tracking's range, so in `UserOdFkeyType` inventory tracking has 114 taken).
 The release channel's runtime part (package S3b-7 of the .NET 10 move, `docs/port-notes/S3b-7.md`) takes the next two values beside its
 first two: `DocumentMiscType` 102 `ForkRuntimeManifest` and 103 `ForkRuntimeSegment`, the same table and column, so no schema change. The
-release channel keeps one block, 100 to 103, below every range; `ForkEnums.ListEarlierValues` lists the four with it.
+release channel keeps one block, 100 to 103, below every range; `ForkEnums.ListEarlierValues` lists the four with it. Since FORK-ROWS
+(2026-12-12, [fork-rows.md](../specs/fork-rows.md)) the release is kept in the program's own table `forkreleasepart` (part types 0 to 3);
+the four `documentmisc` values are written beside it for one release, so that earlier releases can update, and stay reserved. The grants
+of the program's own permissions (`EnumPermType` 10000 and up) are kept in `forkgrouppermission`, not `grouppermission`.
 
 ## Every fork-only value
 

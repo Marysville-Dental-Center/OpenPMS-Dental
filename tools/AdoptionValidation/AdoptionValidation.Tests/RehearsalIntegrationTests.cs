@@ -681,6 +681,42 @@ namespace AdoptionValidation.Tests {
 			}
 		}
 
+		///<summary>Negative control for the program's permission table (FORK-ROWS): the report comparison allows forkgrouppermission as an added
+		///table without its rows; adopt's row check holds it to exactly the grants the program's grant steps plan (step 2026121241 moves them there)
+		///and finds a grant of the program's own permissions left in grouppermission.</summary>
+		[TestMethod]
+		public void RowCheck_HoldsTheProgramPermissionsToThePlannedGrants() {
+			SkipIfNeeded();
+			string tampered=Rehearsal.DbPrefix+Tag+"_tamperedperm";
+			List<string> listLog=new List<string>();
+			Assert.AreEqual(Program.ExitPass,Program.Run(new[] { "copy","--original",Adopted(1),"--database",tampered },listLog.Add),string.Join("\r\n",listLog));
+			using(Db db=Db.Open(_server)) {
+				AdoptionRowCheck.Result resultClean=AdoptionRowCheck.Run(db,Source(1),tampered);
+				Assert.IsTrue(resultClean.Passed,"An untouched adopted copy passes. "+string.Join("\r\n",resultClean.ListFailures));
+				Assert.IsTrue(resultClean.IsProgramPermissionsAdded);
+				Assert.IsFalse(resultClean.ListForkTablesAdded.Contains("forkgrouppermission"),"Held to the plans, not to empty.");
+				Assert.IsTrue(resultClean.ListLines.Any(x => x.StartsWith("Program permissions: forkgrouppermission added (step 2026121241), ")),
+					string.Join("\r\n",resultClean.ListLines));
+				Assert.IsTrue(resultClean.CountMaintGrantsAdded>0,"The synthetic office has a Security Admin group, so the maintenance grants are planned.");
+				db.Use(tampered);
+				long groupAdmin=db.ScalarLong("SELECT UserGroupNum FROM usergroup WHERE Description='"+OfficeFixture.ArrayGroupsFixture[0]+"'");
+				Assert.AreEqual(1,db.Execute("DELETE FROM forkgrouppermission ORDER BY ForkGroupPermNum LIMIT 1"));
+				Assert.AreEqual(1,db.Execute("INSERT INTO forkgrouppermission (NewerDate,NewerDays,UserGroupNum,PermType,FKey) VALUES ('0001-01-01',0,"+groupAdmin+","
+					+(int)OpenPmsDentalBusiness.EnumPermType.InventoryAdjust+",0)"));
+				Assert.AreEqual(1,db.Execute("INSERT INTO grouppermission (NewerDate,NewerDays,UserGroupNum,PermType,FKey) VALUES ('0001-01-01',0,"+groupAdmin+","
+					+(int)OpenPmsDentalBusiness.EnumPermType.MaintenanceSetup+",0)"));
+				AdoptionRowCheck.Result result=AdoptionRowCheck.Run(db,Source(1),tampered);
+				string failures=string.Join("\r\n",result.ListFailures);
+				Assert.IsFalse(result.Passed);
+				StringAssert.Contains(failures,"No forkgrouppermission row holds the planned grant (user group ");
+				StringAssert.Contains(failures,"(user group "+groupAdmin+", PermType "+(int)OpenPmsDentalBusiness.EnumPermType.InventoryAdjust
+					+", FKey 0, NewerDate 0001-01-01, NewerDays 0) is not one of the grants migration-preview lists");
+				StringAssert.Contains(failures,"1 grouppermission row(s) grant one of the program's own permissions (PermType 10000 and up)");
+				StringAssert.Contains(failures,"(the grants of the program's own permissions end in forkgrouppermission)");
+				db.Execute("DROP DATABASE IF EXISTS `"+tampered+"`");//This run's own copy; ClassCleanup drops it too if an assert stopped the test.
+			}
+		}
+
 		///<summary>Negative control for the 26.1 rules: the report comparison allows grouppermission as a whole table, the new tables and columns without
 		///their values, and claimpayment.Note and DateLastAssigned as whole columns; adopt's row check does not let a change through that the 25.4 and 26.1
 		///steps do not make.</summary>

@@ -171,6 +171,36 @@ class StepsTests(unittest.TestCase):
                 db.run("INSERT INTO patient (PatNum,PatStatus,Email) VALUES (8,7,'a@example.com');")
             db.run("INSERT INTO patient (PatNum,PatStatus,Email) VALUES (9,3,'a@example.com');")  # an Archived one is not
 
+    def test_the_fork_rows_steps_move_the_programs_grants_and_copy_the_release_and_run_again_safely(self):
+        # FORK-ROWS (docs/specs/fork-rows.md): step A moves the grants of the program's own permissions (PermType 10000 and up) out of
+        # grouppermission; step B copies the release rows (documentmisc types 100 to 103) and keeps them.
+        grants = sql_steps.STEPS_DIR / "2026121241_fork_group_permissions.sql"
+        release = sql_steps.STEPS_DIR / "2026121242_fork_release_parts.sql"
+        with Scratch() as db:
+            db.run("CREATE TABLE grouppermission (GroupPermNum BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY, NewerDate DATE NOT NULL DEFAULT '0001-01-01',"
+                   " NewerDays INT NOT NULL, UserGroupNum BIGINT NOT NULL, PermType SMALLINT NOT NULL, FKey BIGINT NOT NULL) ENGINE=MyISAM DEFAULT CHARSET=utf8mb3;"
+                   "INSERT INTO grouppermission (NewerDate,NewerDays,UserGroupNum,PermType,FKey) VALUES ('0001-01-01',0,1,24,0),"
+                   "('2026-01-02',7,1,10000,0),('0001-01-01',0,2,10200,5),('0001-01-01',0,2,10200,5),('0001-01-01',0,3,13,0);"
+                   "CREATE TABLE documentmisc (DocMiscNum BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY, DateCreated DATE NOT NULL DEFAULT '0001-01-01',"
+                   " FileName VARCHAR(255) NOT NULL, DocMiscType TINYINT NOT NULL, RawBase64 LONGTEXT NOT NULL) ENGINE=MyISAM DEFAULT CHARSET=utf8mb3;"
+                   "INSERT INTO documentmisc (DateCreated,FileName,DocMiscType,RawBase64) VALUES ('2026-12-01','ForkRelease.manifest',100,'TQ=='),"
+                   "('2026-12-01','0001',101,'QQ=='),('2026-12-01','0002',101,'Qg=='),('2026-12-01','ForkRuntime.manifest',102,'Ug=='),"
+                   "('2026-12-01','0001',103,'Uw=='),('2026-12-01','UpdateFiles.zip',0,'AAAA');")
+            said = []
+            for _ in range(2):  # safe to run again
+                sql_steps.run_statements(db, grants.read_text(encoding="utf-8-sig"), grants.name, log=said.append)
+                sql_steps.run_statements(db, release.read_text(encoding="utf-8-sig"), release.name, log=said.append)
+            self.assertEqual(db.run("SELECT UserGroupNum,PermType FROM grouppermission ORDER BY GroupPermNum"), [["1", "24"], ["3", "13"]],
+                             "only Open Dental's grants stay")
+            self.assertEqual(db.run("SELECT NewerDate,NewerDays,UserGroupNum,PermType,FKey FROM forkgrouppermission ORDER BY ForkGroupPermNum"),
+                             [["2026-01-02", "7", "1", "10000", "0"], ["0001-01-01", "0", "2", "10200", "5"], ["0001-01-01", "0", "2", "10200", "5"]],
+                             "moved with their dates and FKeys; two equal rows stay two")
+            self.assertEqual(db.run("SELECT PartType,FileName,RawBase64 FROM forkreleasepart ORDER BY PartType,FileName"),
+                             [["0", "ForkRelease.manifest", "TQ=="], ["1", "0001", "QQ=="], ["1", "0002", "Qg=="], ["2", "ForkRuntime.manifest", "Ug=="],
+                              ["3", "0001", "Uw=="]], "each release row once")
+            self.assertEqual(db.run("SELECT COUNT(*) FROM documentmisc"), [["6"]], "documentmisc is kept")
+            self.assertEqual(len([x for x in said if "Moved" in x]), 1, "the second run moves nothing")
+
     def test_a_level_used_twice_or_a_bad_name_is_refused(self):
         with self.assertRaises(SystemExit):
             sql_steps.steps(step_dir({"2026120101_a.sql": "", "2026120101_b.sql": ""}))

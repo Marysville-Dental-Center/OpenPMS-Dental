@@ -1,6 +1,6 @@
 // Recopy over a published manifest that is not readable (S3a-10f, docs/port-notes/S3a-10.md section 12; the owner's decision of 2026-11-15):
-// only the named update server is offered it, only after a Yes to the question, and then the documentmisc rows of types 100 and 101 hold
-// this build, published as for a first release, with a security log entry. No, a silent run and every other computer change nothing. The
+// only the named update server is offered it, only after a Yes to the question, and then the release rows (forkreleasepart, and their copy in documentmisc
+// types 100 and 101 for earlier releases) hold this build, published as for a first release, with a security log entry. No, a silent run and every other computer change nothing. The
 // question is the seam these tests answer: no window is shown. Synthetic files and rows only, in scratch databases named s3a10f_ that the
 // tests drop.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
@@ -43,6 +43,7 @@ namespace ReleaseFlowTests {
 			ScratchDb.Exec(DB_NAME,"CREATE TABLE documentmisc (DocMiscNum bigint(20) NOT NULL AUTO_INCREMENT,DateCreated date NOT NULL DEFAULT '0001-01-01',"
 				+"FileName varchar(255) NOT NULL,DocMiscType tinyint(4) NOT NULL,RawBase64 longtext NOT NULL,PRIMARY KEY (DocMiscNum)) "
 				+"ENGINE=MyISAM DEFAULT CHARSET=utf8mb3");
+			ScratchDb.Exec(DB_NAME,OpenPmsDentalBusiness.ForkMigrations.FeatureSteps.ForkReleaseTables.CREATE_FORK_RELEASE_PART);//The release table (FORK-ROWS).
 			//The two security log tables as db/init/new-database.sql has them.
 			ScratchDb.Exec(DB_NAME,"CREATE TABLE securitylog (SecurityLogNum bigint(20) NOT NULL AUTO_INCREMENT,PermType smallint(6) NOT NULL,"
 				+"UserNum bigint(20) NOT NULL,LogDateTime datetime NOT NULL DEFAULT '0000-00-00 00:00:00',LogText text DEFAULT NULL,PatNum bigint(20) NOT NULL,"
@@ -74,7 +75,7 @@ namespace ReleaseFlowTests {
 		}
 
 		private static void SetManifestRowRaw(string rawBase64) {
-			ScratchDb.Exec(DB_NAME,"UPDATE documentmisc SET RawBase64='"+MySqlConnector.MySqlHelper.EscapeString(rawBase64)+"' WHERE DocMiscType=100");
+			ScratchDb.Exec(DB_NAME,"UPDATE forkreleasepart SET RawBase64='"+MySqlConnector.MySqlHelper.EscapeString(rawBase64)+"' WHERE PartType=0");
 		}
 
 		private static void SetManifestRow(string text) {
@@ -96,7 +97,8 @@ namespace ReleaseFlowTests {
 		///security log.</summary>
 		private static string Snapshot() {
 			return ScratchDb.Scalar(DB_NAME,"SELECT CONCAT_WS('|',(SELECT GROUP_CONCAT(DocMiscNum,':',DocMiscType,':',FileName,':',MD5(RawBase64) ORDER BY "
-				+"DocMiscNum SEPARATOR ';') FROM documentmisc),(SELECT GROUP_CONCAT(PrefName,'=',ValueString ORDER BY PrefNum SEPARATOR ';') FROM preference),"
+				+"DocMiscNum SEPARATOR ';') FROM documentmisc),(SELECT GROUP_CONCAT(ForkReleasePartNum,':',PartType,':',FileName,':',MD5(RawBase64) ORDER BY "
+				+"ForkReleasePartNum SEPARATOR ';') FROM forkreleasepart),(SELECT GROUP_CONCAT(PrefName,'=',ValueString ORDER BY PrefNum SEPARATOR ';') FROM preference),"
 				+"(SELECT COUNT(*) FROM securitylog),(SELECT COUNT(*) FROM securityloghash))");
 		}
 
@@ -125,7 +127,8 @@ namespace ReleaseFlowTests {
 				Assert.AreEqual(1,listQuestions.Count,pair.Key+": asked once.");
 				string question=listQuestions[0];
 				Assert.IsTrue(question.StartsWith(errorDamaged),pair.Key+": the question starts with the reason. "+question);
-				StringAssert.Contains(question,"the documentmisc rows of types 100 and 101","It says what is replaced.");
+				StringAssert.Contains(question,"the program part's rows of the release table forkreleasepart, and their copy in the documentmisc rows of types 100 and 101",
+					"It says what is replaced.");
 				StringAssert.Contains(question,"publishes this build, "+releaseIdentityNew+", as for a first release");
 				StringAssert.Contains(question,"The other workstations then update to this build when they start.");
 				StringAssert.Contains(question,"click No");
@@ -134,6 +137,7 @@ namespace ReleaseFlowTests {
 				Assert.AreEqual("",error,pair.Key);
 				Assert.AreEqual(releaseIdentityNew.BuildId,releaseManifestPublished.BuildId,pair.Key);
 				Assert.AreEqual(releaseIdentityNew.BuildId,releaseReplaceResult.Manifest.BuildId);
+				Assert.AreEqual("1",ScratchDb.Scalar(DB_NAME,"SELECT COUNT(*) FROM forkreleasepart WHERE PartType=0"),pair.Key);
 				Assert.AreEqual("1",ScratchDb.Scalar(DB_NAME,"SELECT COUNT(*) FROM documentmisc WHERE DocMiscType=100"),pair.Key);
 				Assert.AreEqual("0",ScratchDb.Scalar(DB_NAME,"SELECT COUNT(*) FROM documentmisc WHERE DocMiscType NOT IN (100,101)"),pair.Key);
 				string folderPull=Path.Combine(TestPaths.NewTempFolder("s3a10f_pull"),"ForkRelease");
@@ -218,6 +222,7 @@ namespace ReleaseFlowTests {
 			Assert.AreEqual(ReleaseReplaceOutcome.NotOffered,ForkReleases.ReplaceUnreadableRelease(folderNew,releaseIdentityNew,"SERVER1","SERVER1",
 				UpdateServerRole.ThisComputer,false,funcNeverAsked).Outcome,"Nothing published.");
 			Assert.AreEqual("0",ScratchDb.Scalar(DB_NAME,"SELECT COUNT(*) FROM documentmisc"));
+			Assert.AreEqual("0",ScratchDb.Scalar(DB_NAME,"SELECT COUNT(*) FROM forkreleasepart"));
 			ReleaseManifest releaseManifestOld=PublishOld();
 			string snapshot=Snapshot();
 			Assert.AreEqual(ReleaseReplaceOutcome.NotOffered,ForkReleases.ReplaceUnreadableRelease(folderNew,releaseIdentityNew,"SERVER1","SERVER1",

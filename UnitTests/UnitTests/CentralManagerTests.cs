@@ -35,6 +35,21 @@ namespace UnitTests.CentralManager_Tests {
 		public static void TearDownClass() {
 		}
 
+		///<summary>FORK-ROWS (docs/specs/fork-rows.md, section 2.3): a remote database at another fork schema level is not synced, because it may keep
+		///the program's grants in another table; the same level, blanks and spaces aside, is synced.</summary>
+		[TestMethod]
+		public void CentralSyncHelper_GetSchemaLevelRefusal_OnlyTheSameLevelIsSynced() {
+			Assert.AreEqual("",CentralSyncHelper.GetSchemaLevelRefusal("2026121242","2026121242"));
+			Assert.AreEqual("",CentralSyncHelper.GetSchemaLevelRefusal(" 2026121242","2026121242 "));
+			Assert.AreEqual("",CentralSyncHelper.GetSchemaLevelRefusal(null,""));
+			Assert.AreEqual("schema level 2026121240, this database's 2026121242; update this database first",
+				CentralSyncHelper.GetSchemaLevelRefusal("2026121242","2026121240"));
+			Assert.AreEqual("schema level none, this database's 2026121242; update this database first",
+				CentralSyncHelper.GetSchemaLevelRefusal("2026121242",""));
+			Assert.AreEqual("schema level 2026121242, this database's none; update this database first",
+				CentralSyncHelper.GetSchemaLevelRefusal(null,"2026121242"));
+		}
+
 		[TestMethod]
 		public void CentralSyncHelper_SyncDisplayReportFKeysCEMT_OnlySyncKnownInternalReports() {
 			#region Add DisplayReports to listDisplayReportsRemote

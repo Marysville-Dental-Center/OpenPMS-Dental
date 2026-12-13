@@ -329,23 +329,23 @@ The last lines are the Open Dental 25.4, 26.1 and 26.2 steps of item 6 and the f
   History Proc Code ..., codes ...; ...` with one part per added group ("with four quadrant rows" for perio scaling), then "Insurance
   History: the existing code groups, ... were not changed; ...". These parts are the lines the adoption log will show. On a database whose
   ten Insurance History preferences are all empty it says `changes nothing: none of the ten InsHist*Codes preferences has a value`.
-- `Step 2026110206 (routine maintenance permissions) adds N grouppermission row(s) (FKey 0, no date limit) for the N user group(s) with
+- `Step 2026110206 (routine maintenance permissions) adds N forkgrouppermission row(s) (FKey 0, no date limit; written into grouppermission, step 2026121241 moves them) for the N user group(s) with
   Security Admin: MaintenanceSetup to N (user group ...); MaintenanceRecord to N (user group ...).` It quotes the lines the adoption log will
   show ("Granted MaintenanceSetup to N Security Admin user group(s)", the same for MaintenanceRecord). Every Open Dental database has a
   Security Admin group, so this is normal: the people who run the program's security get the new routine maintenance permissions and can
   give them to others. `... changes nothing: each of the N user group(s) with Security Admin has both permissions already.` is just as
   normal.
-- `Step 2026112801 (OpenPMS API permissions) adds N grouppermission row(s) (FKey 0, no date limit): CommContacts to N of the N user group(s)
+- `Step 2026112801 (OpenPMS API permissions) adds N forkgrouppermission row(s) (FKey 0, no date limit; written into grouppermission, step 2026121241 moves them): CommContacts to N of the N user group(s)
   with CommlogCreate or CommlogEdit (user group ...); WorkflowSetup to N of the N user group(s) with EServicesSetup (user group ...);
   AnalyticsDrillDown to N of the N user group(s) with UserQuery (user group ...).` It quotes the lines the
   adoption log will show ("Granted CommContacts to N user group(s) with CommlogCreate or CommlogEdit", and the same for the other two). The
   groups that could use the OpenPMS API's contacts, scheduled work and analytics drill-down through those Open Dental permissions keep them
   under the new ones. `... changes nothing: ...` is just as normal.
-- `Step 2026120520 (Listen to Call Recordings) adds N grouppermission row(s) (FKey 0, no date limit): CallRecordingListen to N of the N user
+- `Step 2026120520 (Listen to Call Recordings) adds N forkgrouppermission row(s) (FKey 0, no date limit; written into grouppermission, step 2026121241 moves them): CallRecordingListen to N of the N user
   group(s) with SecurityAdmin (user group ...).` The adoption log says "Granted CallRecordingListen to N user group(s) with SecurityAdmin":
   the office's administrators may play call recordings; an administrator gives them to other groups in Security. `... changes nothing: ...`
   is just as normal.
-- `Step 2026120701 (Patient Services Setup) adds N grouppermission row(s) (FKey 0, no date limit): PatientServicesSetup to N of the N user
+- `Step 2026120701 (Patient Services Setup) adds N forkgrouppermission row(s) (FKey 0, no date limit; written into grouppermission, step 2026121241 moves them): PatientServicesSetup to N of the N user
   group(s) with Setup (user group ...).` The adoption log says "Granted PatientServicesSetup to N user group(s) with Setup": whoever sets up
   the practice may also set up online booking, patient forms and the patient app. `... changes nothing: ...` is just as normal.
 - `Steps 2026110211 to 2026110213 (inventory tracking) create the tables of this program supplyledger, supplylot, supplyproccode,
@@ -762,9 +762,11 @@ prints each step with its time; `adoption-log.txt` keeps everything. Expect, in 
   or column changed, no other row added, none removed"), `grouppermission` ("N of the N Open Dental 25.3 PhoneExtension grant(s) moved from
   272 to 274; BlockoutAdd granted to N of N user group(s), BlockoutDelete granted to N of N user group(s), as migration-preview lists, ...;
   Reports for the UDS+ report row granted to N of the N user group(s) that may run the FQHC Dental Sealant Measure, as migration-preview
-  lists; MaintenanceSetup and MaintenanceRecord for the user groups with Security Admin: N of the N planned row(s) added (FKey 0, no date
-  limit), as migration-preview lists; ...; CommContacts, WorkflowSetup, AnalyticsDrillDown for the user groups with their stand-in
-  permissions: N of the N planned row(s) added (FKey 0, no date limit), as migration-preview lists; no other row changed, added or removed"),
+  lists; no other row changed, added or removed"), "Program permissions:" ("forkgrouppermission added (step 2026121241),
+  MaintenanceSetup and MaintenanceRecord for the user groups with Security Admin: N of the N planned row(s); ...; CommContacts,
+  WorkflowSetup, AnalyticsDrillDown for the user groups with their stand-in permissions: N of the N planned row(s); ... (FKey 0, no date
+  limit), as migration-preview lists; no other row, and no grant of the program's own permissions left in grouppermission.": the grant
+  steps wrote these into `grouppermission` and step 2026121241 moved them to the program's own permission table),
   `codegroup` ("N of the N code group(s) migration-preview lists marked Show In History as
   planned, ProcCodes and the history columns only (...); N of the N planned code group(s) added with the planned values (CodeGroupNum ...); no
   other row or column changed, none removed"), `program` ("N of the N DXC Patient Credit Score row(s) migration-preview lists disabled,
@@ -846,10 +848,18 @@ person reads them all):
 - this program's own table of SSH host keys (step 2026110221): `TableAdded` for `sshhostkey` (0 rows); step 4's row check printed it under
   "Fork tables:", empty;
 - this program's own tables of the Imaging adjust tools (steps 2026112301 and 2026112302): `TableAdded` for `documentadjust` and
-  `imageadjustpreset` (0 rows); step 4's row check printed them under "Fork tables:", empty. Step 2026112303 adds one `grouppermission` row (Image
-  Adjust Presets, FKey 0, no date limit) for each user group with Setup, as step 0.2 lists; step 4's row check requires exactly those rows;
-- the OpenPMS API permissions (step 2026112801): no table changes; it adds one `grouppermission` row (FKey 0, no date limit) per user group
-  and new permission step 0.2 lists; step 4's row check requires exactly those rows;
+  `imageadjustpreset` (0 rows); step 4's row check printed them under "Fork tables:", empty. Step 2026112303 adds one grant (Image
+  Adjust Presets, FKey 0, no date limit) for each user group with Setup, as step 0.2 lists; step 4's row check requires exactly those rows
+  in `forkgrouppermission`;
+- the OpenPMS API permissions (step 2026112801): no table changes; it adds one grant (FKey 0, no date limit) per user group and new
+  permission step 0.2 lists; step 4's row check requires exactly those rows in `forkgrouppermission`;
+- this program's own permission table (step 2026121241, a SQL step, FORK-ROWS): `TableAdded` for `forkgrouppermission`, with the grants of
+  the program's own permissions the grant steps above wrote into `grouppermission` and this step moved; step 4's row check prints it under
+  "Program permissions:", exactly the grants step 0.2 lists. Its adoption log says "Moved N grant(s) of the program's own permissions from
+  grouppermission to forkgrouppermission" and "Deleted N grant(s) ..." with the same N;
+- this program's own release table (step 2026121242, a SQL step, FORK-ROWS): `TableAdded` for `forkreleasepart` (0 rows: an Open Dental
+  database has no release of this program to copy; the first start publishes one); step 4's row check prints it under "Fork tables:",
+  empty;
 - this program's own tables of the Image camera session (steps 2026112311 and 2026112312): `TableAdded` for `mountitemdefguide` and
   `mountitemguide` (0 rows); step 4's row check printed them under "Fork tables:", empty;
 - this program's own table of imaging device settings (step 2026112901, a SQL step): `TableAdded` for `imagingdevicesetting` (0 rows); step 4's

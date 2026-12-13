@@ -1,5 +1,5 @@
 // The release-channel guards of the bridge release on a scratch database (S3a-10 of docs/specs/net10-plan.md): a published manifest that is not
-// readable, one for another product and the .NET 10 release are read from the documentmisc rows, refused, and never downloaded. Synthetic files
+// readable, one for another product and the .NET 10 release are read from the release rows (forkreleasepart since FORK-ROWS), refused, and never downloaded. Synthetic files
 // and rows only, in scratch databases named s3a10_ that the tests drop.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
@@ -39,6 +39,7 @@ namespace ReleaseFlowTests {
 			ScratchDb.Exec(DB_NAME,"CREATE TABLE documentmisc (DocMiscNum bigint(20) NOT NULL AUTO_INCREMENT,DateCreated date NOT NULL DEFAULT '0001-01-01',"
 				+"FileName varchar(255) NOT NULL,DocMiscType tinyint(4) NOT NULL,RawBase64 longtext NOT NULL,PRIMARY KEY (DocMiscNum)) "
 				+"ENGINE=MyISAM DEFAULT CHARSET=utf8mb3");
+			ScratchDb.Exec(DB_NAME,OpenPmsDentalBusiness.ForkMigrations.FeatureSteps.ForkReleaseTables.CREATE_FORK_RELEASE_PART);//The release table (FORK-ROWS).
 			new DataConnection().SetDb("127.0.0.1",DB_NAME,"root","","root","",DatabaseType.MySql,true,DevDbTls.GetSslCa("127.0.0.1"));
 		}
 
@@ -64,11 +65,11 @@ namespace ReleaseFlowTests {
 		}
 
 		private static void SetManifestRow(string text) {
-			ScratchDb.Exec(DB_NAME,"UPDATE documentmisc SET RawBase64='"+Convert.ToBase64String(Encoding.UTF8.GetBytes(text))+"' WHERE DocMiscType=100");
+			ScratchDb.Exec(DB_NAME,"UPDATE forkreleasepart SET RawBase64='"+Convert.ToBase64String(Encoding.UTF8.GetBytes(text))+"' WHERE PartType=0");
 		}
 
 		private static void SetManifestRowRaw(string rawBase64) {
-			ScratchDb.Exec(DB_NAME,"UPDATE documentmisc SET RawBase64='"+MySqlConnector.MySqlHelper.EscapeString(rawBase64)+"' WHERE DocMiscType=100");
+			ScratchDb.Exec(DB_NAME,"UPDATE forkreleasepart SET RawBase64='"+MySqlConnector.MySqlHelper.EscapeString(rawBase64)+"' WHERE PartType=0");
 		}
 
 		///<summary>Every way the published manifest row can be unreadable gives an error, never "nothing published", and every role refuses it.
@@ -100,7 +101,7 @@ namespace ReleaseFlowTests {
 				Assert.IsNull(ForkReleases.GetPublishedManifestOrMarker(RunningBridge("marker")),pair.Key+": the restart check lets the workstation run on.");
 				Assert.IsFalse(ForkReleases.DownloadAndVerify(Path.Combine(TestPaths.NewTempFolder("s3a10_unreadable"),"ForkRelease"),RunningBridge()).IsOk,pair.Key);
 			}
-			Assert.AreEqual("1",ScratchDb.Scalar(DB_NAME,"SELECT COUNT(*) FROM documentmisc WHERE DocMiscType=100"),"Nothing replaced the published row.");
+			Assert.AreEqual("1",ScratchDb.Scalar(DB_NAME,"SELECT COUNT(*) FROM forkreleasepart WHERE PartType=0"),"Nothing replaced the published row.");
 		}
 
 		///<summary>A bridge workstation reads the .NET 10 release's manifest (its Runtime and runtime part lines), refuses it with "run the new setup"

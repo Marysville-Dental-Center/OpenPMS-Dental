@@ -32,8 +32,10 @@
 # OS-VENDOR's follow-up to bb690c5 with a failed test's FailureCode (host_key_refused, credentials_rejected, credentials_missing,
 # unreachable), which the program branches on instead of Message's wording.
 # CH-RETRY to 36a5866 with MayBeWithPayer on a failed delivery part and on the delivery (docs/specs/clearinghouse-followups.md, section 10).
+# FORK-ROWS to f8ba922 with one /grouppermissions over grouppermission and forkgrouppermission, keyed by GroupPermKey (docs/specs/fork-rows.md,
+# section 3); the program does not call it.
 # Move the pin to the first tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
-commit=36a5866c9874dd8a1c12ad40f536a047786d89a7
+commit=f8ba9224cdc029d678d29a99916eed533fdc3394
 version=1.0.0-draft
-bundle-sha256=0b892cbbae0bed3b7da62bfdc10e5aa74d285c15de946039b3863d76fd39e6de
+bundle-sha256=d75edecc3f846b3395cacffe28b7395e9f76bcfc5422eedcf72dd0c920a7dda7

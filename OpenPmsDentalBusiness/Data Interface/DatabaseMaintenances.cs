@@ -4766,20 +4766,31 @@ namespace OpenPmsDentalBusiness {
 			}
 			string log="";
 			string command;
+			//Open Dental's grants and the program's own (forkgrouppermission, FORK-ROWS), checked and fixed under this one method.
+			List<string> listTables=new List<string> { GroupPermissions.TABLE_GROUP_PERMISSION };
+			if(GroupPermissions.HasForkTable()) {
+				listTables.Add(GroupPermissions.TABLE_FORK_GROUP_PERMISSION);
+			}
 			switch(dbmMode) {
 				case DbmMode.Check:
-					command=$"SELECT COUNT(GroupPermNum) FROM grouppermission WHERE NewerDays<0 OR NewerDays>{GroupPermissions.NewerDaysMax}";
-					int numFound=PIn.Int(Db.GetCount(command));
+					int numFound=0;
+					foreach(string table in listTables) {
+						command=$"SELECT COUNT(*) FROM {table} WHERE NewerDays<0 OR NewerDays>{GroupPermissions.NewerDaysMax}";
+						numFound+=PIn.Int(Db.GetCount(command));
+					}
 					if(numFound>0 || verbose) {
 						log+=Lans.g("FormDatabaseMaintenance","Group permissions with invalid NewerDays found: ")+numFound.ToString()+"\r\n";
 					}
 					break;
 				case DbmMode.Fix:
 					string methodName=MethodBase.GetCurrentMethod().Name;
-					command=$@"UPDATE grouppermission 
-						SET NewerDays=(CASE WHEN NewerDays<0 THEN 0 ELSE {GroupPermissions.NewerDaysMax} END) 
-						WHERE NewerDays<0 OR NewerDays>{GroupPermissions.NewerDaysMax}";
-					int numfixed=(int)Db.NonQ(command);
+					int numfixed=0;
+					foreach(string table in listTables) {
+						command=$@"UPDATE {table}
+							SET NewerDays=(CASE WHEN NewerDays<0 THEN 0 ELSE {GroupPermissions.NewerDaysMax} END)
+							WHERE NewerDays<0 OR NewerDays>{GroupPermissions.NewerDaysMax}";
+						numfixed+=(int)Db.NonQ(command);
+					}
 					if(numfixed>0 || verbose) {
 						log+=Lans.g("FormDatabaseMaintenance","Group permissions with invalid NewerDays fixed: ")+numfixed.ToString()+"\r\n";
 					}

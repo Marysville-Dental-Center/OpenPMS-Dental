@@ -245,7 +245,7 @@ namespace OpenPmsDentalBusiness {
 						}
 						long count=PIn.Long(dcon.GetCount(command));
 						int limit=10000;
-						if(tableName=="documentmisc") { //This table can have really large rows so just to be safe, handle the backup one row at a time
+						if(IsBackedUpOneRowAtATime(tableName)) { //This table can have really large rows so just to be safe, handle the backup one row at a time
 							limit=1;
 						}
 						int offset=0;
@@ -310,6 +310,15 @@ namespace OpenPmsDentalBusiness {
 				return "*";
 			}
 			return string.Join(",",listStored);
+		}
+
+		///<summary>True for the tables whose rows can be very large, which the backup copies one row at a time: documentmisc (Open Dental's update
+		///files, and the program's release rows for releases before FORK-ROWS) and forkreleasepart (the program's published release, segments of
+		///about a megabyte each; FORK-ROWS, docs/specs/fork-rows.md, section 4.6).</summary>
+		public static bool IsBackedUpOneRowAtATime(string tableName) {
+			Meth.NoCheckMiddleTierRole();
+			return string.Equals(tableName,"documentmisc",StringComparison.OrdinalIgnoreCase)
+				|| string.Equals(tableName,"forkreleasepart",StringComparison.OrdinalIgnoreCase);
 		}
 
 		///<summary>The most rows one INSERT statement of a backup to another server holds (GetBackupInsertStatements).</summary>

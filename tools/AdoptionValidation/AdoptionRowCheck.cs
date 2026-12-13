@@ -31,11 +31,14 @@ namespace AdoptionValidation {
 	///- grouppermission: the 25.4 blockout permission split that migration-preview lists (Migration26_1Plan): the Open Dental 25.3 PhoneExtension
 	///  grants move from 272 to 274 (PermType only), and each planned BlockoutAdd and BlockoutDelete grant is added as a copy of its Blockouts grant;
 	///  and the UDS+ step's report permissions: one Reports grant for the added row (FKey its DisplayReportNum, no date limit) per planned user group;
-	///  and the Image Adjust Presets grant step's rows (ImageAdjustGrantPlan), and the routine maintenance grant step's rows (MaintenanceGrantPlan): Maintenance Setup and Maintenance Record Completion (FKey 0, no date
-	///  limit) for each planned user group with Security Admin; and the OpenPMS API permission grant step's rows (ApiPermissionGrantPlan: CommContacts,
-	///  WorkflowSetup and AnalyticsDrillDown, FKey 0, no date limit, for the planned user groups), step 2026120520's CallRecordingListen rows
-	///  (FKey 0, no date limit) for the planned user groups with Security Admin, and step 2026120701's PatientServicesSetup rows (FKey 0, no date
-	///  limit) for the planned user groups with Setup; no other row may change, be added or go;
+	///  no other row may change, be added or go, and no grant of the program's own permissions (PermType 10000 and up) may be left there;
+	///- forkgrouppermission, the program's permission grants (FORK-ROWS; a table of this program, ForkPermissionTables), the second table of this
+	///  program adoption writes rows into: exactly the rows the program's grant steps plan, which step 2026121241 moves there out of grouppermission:
+	///  the Image Adjust Presets grant step's rows (ImageAdjustGrantPlan), the routine maintenance grant step's rows (MaintenanceGrantPlan):
+	///  Maintenance Setup and Maintenance Record Completion (FKey 0, no date limit) for each planned user group with Security Admin; the OpenPMS API
+	///  permission grant step's rows (ApiPermissionGrantPlan: CommContacts, WorkflowSetup and AnalyticsDrillDown, FKey 0, no date limit, for the
+	///  planned user groups), step 2026120520's CallRecordingListen rows (FKey 0, no date limit) for the planned user groups with Security Admin,
+	///  and step 2026120701's PatientServicesSetup rows (FKey 0, no date limit) for the planned user groups with Setup; no other row;
 	///- codegroup: what the Insurance History step plans (InsHistCodeGroupPlan): each planned new group (since 2026-11-07 the step only adds groups used
 	///  for Insurance History) is one added row with the planned values; a planned update (none since then) may change only ProcCodes and the three
 	///  26.1 history columns; no other row or column may change, no other row may be added, and no row may go;
@@ -142,6 +145,9 @@ namespace AdoptionValidation {
 			public int CountListenGrantsAdded;
 			///<summary>Patient Services Setup grants step 2026120701 added, all of them planned (PlanApiPermGrants.ListPatientServicesGrants).</summary>
 			public int CountPatientServicesGrantsAdded;
+			///<summary>True when adoption added the program's permission table (forkgrouppermission, FORK-ROWS), which holds the five grant steps'
+			///rows (the Count*GrantsAdded above count them there).</summary>
+			public bool IsProgramPermissionsAdded;
 			///<summary>claimpayment notes that were NULL and are now empty.</summary>
 			public long CountNotesBlanked;
 			///<summary>The new columns checked (table.column), each holding its default in every row, or for the ones in ListColumnsAlterTime the one
@@ -205,6 +211,7 @@ namespace AdoptionValidation {
 			CheckSecurityLogHash(db,original,adopted,result);
 			CheckDisplayReport(db,original,adopted,result);
 			CheckGroupPermission(db,original,adopted,result);
+			CheckProgramPermissions(db,original,adopted,result);
 			CheckCodeGroup(db,original,adopted,result);
 			CheckProgram(db,original,adopted,result);
 			CheckToolButItem(db,original,adopted,result);
@@ -521,13 +528,9 @@ namespace AdoptionValidation {
 
 		///<summary>The 25.4 blockout permission split of the seed step (Seed26_1Step), as migration-preview plans it from the original
 		///(Migration26_1Plan): the Open Dental 25.3 PhoneExtension rows (272) move to 274, PermType only, and each planned BlockoutAdd and BlockoutDelete
-		///grant is one added row, a copy of its Blockouts row (user group, FKey, date limits) with the new PermType. The UDS+ step's Reports grants and
-		///the routine maintenance grant step's rows (MaintenanceGrantPlan: Maintenance Setup and Maintenance Record Completion, FKey 0, no date limit,
-		///for the planned Security Admin groups), the Image Adjust Presets grant step's rows (ImageAdjustGrantPlan: FKey 0, no date limit, for the
-		///planned Setup groups), the OpenPMS API permission grant step's rows (ApiPermissionGrantPlan: FKey 0, no date limit, for the planned user
-		///groups), step 2026120520's CallRecordingListen rows (ApiPermissionGrantPlan.ListListenGrants, for the planned Security Admin groups) and
-		///step 2026120701's PatientServicesSetup rows (ApiPermissionGrantPlan.ListPatientServicesGrants, for the planned Setup groups) are added
-		///rows too. Nothing else in grouppermission may change, be added or go.</summary>
+		///grant is one added row, a copy of its Blockouts row (user group, FKey, date limits) with the new PermType. The UDS+ step's Reports grants are
+		///added rows too. The grants of the program's own permissions that the earlier grant steps write here end in forkgrouppermission (step
+		///2026121241; CheckProgramPermissions), so none of them is an added row. Nothing else in grouppermission may change, be added or go.</summary>
 		private static void CheckGroupPermission(Db db,string original,string adopted,Result result) {
 			bool hasOriginal=Migration26_1Plan.HasTable(db,original,"grouppermission");
 			bool hasAdopted=Migration26_1Plan.HasTable(db,adopted,"grouppermission");
@@ -584,28 +587,9 @@ namespace AdoptionValidation {
 				listExpected.AddRange(listGroupsUds.Select(x => (new Migration26_1Plan.GroupPermRow { UserGroupNum=x,FKey=result.DisplayReportNumAdded,
 					NewerDate=DateTime.MinValue,NewerDays=0 }.Describe((int)EnumPermType.Reports),PermNameUdsPlusReports)));
 			}
-			//The routine maintenance grant step's rows: Maintenance Setup and Maintenance Record Completion (FKey 0, no date limit) for the planned
-			//Security Admin groups.
-			List<MaintPermissionGrants.Grant> listMaintGrants=result.PlanMaintGrants?.ListGrants??new List<MaintPermissionGrants.Grant>();
-			listExpected.AddRange(listMaintGrants.Select(x => (new Migration26_1Plan.GroupPermRow { UserGroupNum=x.UserGroupNum,FKey=0,NewerDate=DateTime.MinValue,
-				NewerDays=0 }.Describe((int)x.PermType),PermNameMaintenanceGrants)));
-			//The Image Adjust Presets grant step's rows: Image Adjust Presets (FKey 0, no date limit) for the planned Setup groups.
-			List<ImageAdjustPresetGrants.Grant> listImageAdjustGrants=result.PlanImageAdjustGrants?.ListGrants??new List<ImageAdjustPresetGrants.Grant>();
-			listExpected.AddRange(listImageAdjustGrants.Select(x => (new Migration26_1Plan.GroupPermRow { UserGroupNum=x.UserGroupNum,FKey=0,NewerDate=DateTime.MinValue,
-				NewerDays=0 }.Describe((int)x.PermType),PermNameImageAdjustGrants)));
-			//The OpenPMS API permission grant step's rows: CommContacts, WorkflowSetup and AnalyticsDrillDown (FKey 0, no date limit) for the planned
-			//user groups.
-			List<ApiPermissionGrants.Grant> listApiPermGrants=result.PlanApiPermGrants?.ListGrants??new List<ApiPermissionGrants.Grant>();
-			listExpected.AddRange(listApiPermGrants.Select(x => (new Migration26_1Plan.GroupPermRow { UserGroupNum=x.UserGroupNum,FKey=0,NewerDate=DateTime.MinValue,
-				NewerDays=0 }.Describe((int)x.PermType),PermNameApiPermGrants)));
-			//The Listen to Call Recordings grant step's rows: CallRecordingListen (FKey 0, no date limit) for the planned Security Admin groups.
-			List<ApiPermissionGrants.Grant> listListenGrants=result.PlanApiPermGrants?.ListListenGrants??new List<ApiPermissionGrants.Grant>();
-			listExpected.AddRange(listListenGrants.Select(x => (new Migration26_1Plan.GroupPermRow { UserGroupNum=x.UserGroupNum,FKey=0,NewerDate=DateTime.MinValue,
-				NewerDays=0 }.Describe((int)x.PermType),PermNameListenGrants)));
-			//The Patient Services Setup grant step's rows: PatientServicesSetup (FKey 0, no date limit) for the planned Setup groups.
-			List<ApiPermissionGrants.Grant> listPatientServicesGrants=result.PlanApiPermGrants?.ListPatientServicesGrants??new List<ApiPermissionGrants.Grant>();
-			listExpected.AddRange(listPatientServicesGrants.Select(x => (new Migration26_1Plan.GroupPermRow { UserGroupNum=x.UserGroupNum,FKey=0,
-				NewerDate=DateTime.MinValue,NewerDays=0 }.Describe((int)x.PermType),PermNamePatientServicesGrants)));
+			//The grants of the program's own permissions (the routine maintenance, Image Adjust Presets, OpenPMS API, Listen to Call Recordings and
+			//Patient Services Setup grant steps) end in forkgrouppermission (step 2026121241, FORK-ROWS): CheckProgramPermissions holds that table to
+			//them, and none may be left here.
 			int countExpected=listExpected.Count;
 			if(diff.CountOnlySecond>diff.ListOnlySecond.Count) {
 				result.ListFailures.Add(diff.CountOnlySecond+" grouppermission rows were added; the fork migration adds "+countExpected+".");
@@ -620,28 +604,14 @@ namespace AdoptionValidation {
 						int index=listExpected.FindIndex(x => x.describe==describe);
 						if(index<0) {
 							result.ListFailures.Add("grouppermission row "+row.GroupPermNum+" ("+describe+") was added; the fork migration adds only the BlockoutAdd and "
-								+"BlockoutDelete grants, the UDS+ report's Reports grants, the routine maintenance grants, the Image Adjust Presets grants, the OpenPMS API "
-								+"permission grants, the Listen to Call Recordings grants and the Patient Services Setup grants migration-preview lists for "+original+".");
+								+"BlockoutDelete grants and the UDS+ report's Reports grants migration-preview lists for "+original+" there"
+								+(row.PermType>=ForkEnums.FIRST_VALUE ? " (the grants of the program's own permissions end in "
+									+ForkPermissionTables.TABLE_FORK_GROUP_PERMISSION+")" : "")+".");
 							continue;
 						}
 						string permName=listExpected[index].permName;
 						if(permName==PermNameUdsPlusReports) {
 							result.CountReportPermsCopied++;
-						}
-						else if(permName==PermNameMaintenanceGrants) {
-							result.CountMaintGrantsAdded++;
-						}
-						else if(permName==PermNameImageAdjustGrants) {
-							result.CountImageAdjustGrantsAdded++;
-						}
-						else if(permName==PermNameApiPermGrants) {
-							result.CountApiPermGrantsAdded++;
-						}
-						else if(permName==PermNameListenGrants) {
-							result.CountListenGrantsAdded++;
-						}
-						else if(permName==PermNamePatientServicesGrants) {
-							result.CountPatientServicesGrantsAdded++;
 						}
 						else {
 							result.DictPermsGranted[permName]=(result.DictPermsGranted.TryGetValue(permName,out int countSoFar) ? countSoFar : 0)+1;
@@ -665,17 +635,121 @@ namespace AdoptionValidation {
 				+", as migration-preview lists, each a copy of the group's "+EnumPermType.Blockouts+" grant"
 				+(result.PlanUdsPlus==null || !result.PlanUdsPlus.Rows.IsAdded ? "" : "; "+EnumPermType.Reports+" for the UDS+ report row granted to "
 					+result.CountReportPermsCopied+" of the "+listGroupsUds.Count+" user group(s) that may run the FQHC Dental Sealant Measure, as migration-preview lists")
-				+(listMaintGrants.Count==0 ? "" : "; "+string.Join(" and ",MaintPermissionGrants.ArrayPermTypes)+" for the user groups with Security Admin: "
-					+result.CountMaintGrantsAdded+" of the "+listMaintGrants.Count+" planned row(s) added (FKey 0, no date limit), as migration-preview lists")
-				+(listImageAdjustGrants.Count==0 ? "" : "; "+string.Join(" and ",ImageAdjustPresetGrants.ArrayPermTypes)+" for the user groups with Setup: "
-					+result.CountImageAdjustGrantsAdded+" of the "+listImageAdjustGrants.Count+" planned row(s) added (FKey 0, no date limit), as migration-preview lists")
-				+(listApiPermGrants.Count==0 ? "" : "; "+string.Join(", ",ApiPermissionGrants.ArrayPermTypes)+" for the user groups with their stand-in permissions: "
-					+result.CountApiPermGrantsAdded+" of the "+listApiPermGrants.Count+" planned row(s) added (FKey 0, no date limit), as migration-preview lists")
-				+(listListenGrants.Count==0 ? "" : "; "+CallRecordingListenGrant.PERM_TYPE+" for the user groups with Security Admin: "
-					+result.CountListenGrantsAdded+" of the "+listListenGrants.Count+" planned row(s) added (FKey 0, no date limit), as migration-preview lists")
-				+(listPatientServicesGrants.Count==0 ? "" : "; "+PatientServicesSetupGrant.PERM_TYPE+" for the user groups with Setup: "
-					+result.CountPatientServicesGrantsAdded+" of the "+listPatientServicesGrants.Count+" planned row(s) added (FKey 0, no date limit), as migration-preview lists")
 				+(isClean ? "; no other row changed, added or removed." : " (see the failures)."));
+		}
+
+		///<summary>The grants of the program's own permissions (FORK-ROWS, docs/specs/fork-rows.md, section 2.5): the routine maintenance grant step's
+		///rows (MaintenanceGrantPlan: Maintenance Setup and Maintenance Record Completion for the planned Security Admin groups), the Image Adjust
+		///Presets grant step's rows (ImageAdjustGrantPlan: the planned Setup groups), the OpenPMS API permission grant step's rows
+		///(ApiPermissionGrantPlan: the planned user groups), step 2026120520's CallRecordingListen rows (ApiPermissionGrantPlan.ListListenGrants)
+		///and step 2026120701's PatientServicesSetup rows (ApiPermissionGrantPlan.ListPatientServicesGrants), each FKey 0 without a date limit. Those
+		///steps write them into grouppermission and step 2026121241 moves them into forkgrouppermission, the second table of this program that
+		///adoption fills (after the stock ledger): it must hold exactly those rows and no other. The shared check (ForkRowsCheck) finds a grant
+		///of the program's numbers left in grouppermission.</summary>
+		private static void CheckProgramPermissions(Db db,string original,string adopted,Result result) {
+			int countFailuresBefore=result.ListFailures.Count;
+			string table=ForkPermissionTables.TABLE_FORK_GROUP_PERMISSION;
+			HashSet<string> setTablesOriginal=new HashSet<string>(TableNames(db,original),StringComparer.OrdinalIgnoreCase);
+			HashSet<string> setTablesAdopted=new HashSet<string>(TableNames(db,adopted),StringComparer.OrdinalIgnoreCase);
+			foreach(string problem in ForkRowsCheck.GetProblems(command => db.ScalarLong(command),adopted)) {
+				result.ListFailures.Add(problem);
+			}
+			if(!setTablesAdopted.Contains(table)) {
+				result.ListLines.Add("Program permissions: "+table+" missing (see the failures).");
+				return;
+			}
+			if(setTablesOriginal.Contains(table)) {
+				long countOriginal=db.ScalarLong("SELECT COUNT(*) FROM `"+original+"`.`"+table+"`");
+				long countAdopted=db.ScalarLong("SELECT COUNT(*) FROM `"+adopted+"`.`"+table+"`");
+				if(countOriginal!=countAdopted) {
+					result.ListFailures.Add("The program's permission table ("+table+") had "+countOriginal+" row(s) and has "+countAdopted+"; adoption leaves a table it "
+						+"finds alone.");
+				}
+				result.ListLines.Add("Program permissions: "+table+" was there before, "+countAdopted+" row(s)"
+					+(result.ListFailures.Count==countFailuresBefore ? ", unchanged." : " (see the failures)."));
+				return;
+			}
+			List<(string describe,string permName)> listExpected=new List<(string describe,string permName)>();
+			//The routine maintenance grant step's rows: Maintenance Setup and Maintenance Record Completion (FKey 0, no date limit) for the planned
+			//Security Admin groups.
+			List<MaintPermissionGrants.Grant> listMaintGrants=result.PlanMaintGrants?.ListGrants??new List<MaintPermissionGrants.Grant>();
+			listExpected.AddRange(listMaintGrants.Select(x => (new Migration26_1Plan.GroupPermRow { UserGroupNum=x.UserGroupNum,FKey=0,NewerDate=DateTime.MinValue,
+				NewerDays=0 }.Describe((int)x.PermType),PermNameMaintenanceGrants)));
+			//The Image Adjust Presets grant step's rows: Image Adjust Presets (FKey 0, no date limit) for the planned Setup groups.
+			List<ImageAdjustPresetGrants.Grant> listImageAdjustGrants=result.PlanImageAdjustGrants?.ListGrants??new List<ImageAdjustPresetGrants.Grant>();
+			listExpected.AddRange(listImageAdjustGrants.Select(x => (new Migration26_1Plan.GroupPermRow { UserGroupNum=x.UserGroupNum,FKey=0,NewerDate=DateTime.MinValue,
+				NewerDays=0 }.Describe((int)x.PermType),PermNameImageAdjustGrants)));
+			//The OpenPMS API permission grant step's rows: CommContacts, WorkflowSetup and AnalyticsDrillDown (FKey 0, no date limit) for the planned
+			//user groups.
+			List<ApiPermissionGrants.Grant> listApiPermGrants=result.PlanApiPermGrants?.ListGrants??new List<ApiPermissionGrants.Grant>();
+			listExpected.AddRange(listApiPermGrants.Select(x => (new Migration26_1Plan.GroupPermRow { UserGroupNum=x.UserGroupNum,FKey=0,NewerDate=DateTime.MinValue,
+				NewerDays=0 }.Describe((int)x.PermType),PermNameApiPermGrants)));
+			//The Listen to Call Recordings grant step's rows: CallRecordingListen (FKey 0, no date limit) for the planned Security Admin groups.
+			List<ApiPermissionGrants.Grant> listListenGrants=result.PlanApiPermGrants?.ListListenGrants??new List<ApiPermissionGrants.Grant>();
+			listExpected.AddRange(listListenGrants.Select(x => (new Migration26_1Plan.GroupPermRow { UserGroupNum=x.UserGroupNum,FKey=0,NewerDate=DateTime.MinValue,
+				NewerDays=0 }.Describe((int)x.PermType),PermNameListenGrants)));
+			//The Patient Services Setup grant step's rows: PatientServicesSetup (FKey 0, no date limit) for the planned Setup groups.
+			List<ApiPermissionGrants.Grant> listPatientServicesGrants=result.PlanApiPermGrants?.ListPatientServicesGrants??new List<ApiPermissionGrants.Grant>();
+			listExpected.AddRange(listPatientServicesGrants.Select(x => (new Migration26_1Plan.GroupPermRow { UserGroupNum=x.UserGroupNum,FKey=0,
+				NewerDate=DateTime.MinValue,NewerDays=0 }.Describe((int)x.PermType),PermNamePatientServicesGrants)));
+			int countExpected=listExpected.Count;
+			List<object[]> listRows=db.Rows("SELECT ForkGroupPermNum,UserGroupNum,PermType,FKey,NewerDate,NewerDays FROM `"+adopted+"`.`"+table+"` ORDER BY ForkGroupPermNum");
+			foreach(Migration26_1Plan.GroupPermRow row in listRows.Select(Migration26_1Plan.ToGroupPermRow)) {
+				string describe=row.Describe(row.PermType);
+				int index=listExpected.FindIndex(x => x.describe==describe);
+				if(index<0) {
+					result.ListFailures.Add(table+" row "+row.GroupPermNum+" ("+describe+") is not one of the grants migration-preview lists for "+original
+						+"; the fork migration moves only the routine maintenance, Image Adjust Presets, OpenPMS API permission, Listen to Call Recordings and "
+						+"Patient Services Setup grants there.");
+					continue;
+				}
+				string permName=listExpected[index].permName;
+				if(permName==PermNameMaintenanceGrants) {
+					result.CountMaintGrantsAdded++;
+				}
+				else if(permName==PermNameImageAdjustGrants) {
+					result.CountImageAdjustGrantsAdded++;
+				}
+				else if(permName==PermNameApiPermGrants) {
+					result.CountApiPermGrantsAdded++;
+				}
+				else if(permName==PermNameListenGrants) {
+					result.CountListenGrantsAdded++;
+				}
+				else if(permName==PermNamePatientServicesGrants) {
+					result.CountPatientServicesGrantsAdded++;
+				}
+				listExpected.RemoveAt(index);
+			}
+			foreach((string describe,string permName) expected in listExpected) {
+				result.ListFailures.Add("No "+table+" row holds the planned grant ("+expected.describe+").");
+			}
+			result.IsProgramPermissionsAdded=true;
+			bool isClean=result.ListFailures.Count==countFailuresBefore;
+			List<string> listParts=new List<string>();
+			if(listMaintGrants.Count>0) {
+				listParts.Add(string.Join(" and ",MaintPermissionGrants.ArrayPermTypes)+" for the user groups with Security Admin: "+result.CountMaintGrantsAdded
+					+" of the "+listMaintGrants.Count+" planned row(s)");
+			}
+			if(listImageAdjustGrants.Count>0) {
+				listParts.Add(string.Join(" and ",ImageAdjustPresetGrants.ArrayPermTypes)+" for the user groups with Setup: "+result.CountImageAdjustGrantsAdded
+					+" of the "+listImageAdjustGrants.Count+" planned row(s)");
+			}
+			if(listApiPermGrants.Count>0) {
+				listParts.Add(string.Join(", ",ApiPermissionGrants.ArrayPermTypes)+" for the user groups with their stand-in permissions: "+result.CountApiPermGrantsAdded
+					+" of the "+listApiPermGrants.Count+" planned row(s)");
+			}
+			if(listListenGrants.Count>0) {
+				listParts.Add(CallRecordingListenGrant.PERM_TYPE+" for the user groups with Security Admin: "+result.CountListenGrantsAdded+" of the "
+					+listListenGrants.Count+" planned row(s)");
+			}
+			if(listPatientServicesGrants.Count>0) {
+				listParts.Add(PatientServicesSetupGrant.PERM_TYPE+" for the user groups with Setup: "+result.CountPatientServicesGrantsAdded+" of the "
+					+listPatientServicesGrants.Count+" planned row(s)");
+			}
+			result.ListLines.Add("Program permissions: "+table+" added (step "+ForkPermissionTables.LEVEL+"), "
+				+(countExpected==0 ? "no grant planned" : string.Join("; ",listParts)+" (FKey 0, no date limit), as migration-preview lists")
+				+(isClean ? "; no other row, and no grant of the program's own permissions left in grouppermission." : " (see the failures)."));
 		}
 
 		///<summary>The name under which the expected grants list the UDS+ report row step's Reports grants (not a permission the seed step grants).</summary>
@@ -1121,8 +1195,12 @@ namespace AdoptionValidation {
 			foreach(string table in TableNames(db,adopted).Where(x => !setTablesOriginal.Contains(x))) {
 				LocalOnly.EnsureSafeIdentifier(table);
 				if(InventoryPlan.IsHeldToPlan(table)) {
-					//The one table of this program that adoption writes rows into, the inventory stock ledger (its opening balances): CheckInventoryLedger
+					//The first table of this program that adoption writes rows into, the inventory stock ledger (its opening balances): CheckInventoryLedger
 					//lists it and holds it to the plan instead.
+					continue;
+				}
+				if(string.Equals(table,ForkPermissionTables.TABLE_FORK_GROUP_PERMISSION,StringComparison.OrdinalIgnoreCase)) {
+					//The second, the program's permission grants (FORK-ROWS): CheckProgramPermissions lists it and holds it to the grant plans.
 					continue;
 				}
 				//This program's own tables (ForkTableSet, for example routine maintenance) are listed apart from the Open Dental 25.4 and 26.1 ones.
