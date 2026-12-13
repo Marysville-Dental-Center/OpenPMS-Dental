@@ -4,7 +4,8 @@ The owner, 2026-12-12: "In program update still doesn't work, why?", and how it 
 Update if newer version exist" ([owner-questions.md](../decisions/owner-questions.md#update-check-2026-12-12)). The owner also asked
 "Why starts it as an administrator?" and "Investigate the update server's first start after an install. Is this needed?". Package
 **UPDATE-CHECK**. Status: **decided** (the owner's answers of 2026-12-12, section 11), **built** ([port note](../port-notes/UPDATE-CHECK.md)).
-The updater service (section 6) is package **UPDATE-SVC**, after this one.
+The updater service (section 6) is package **UPDATE-SVC**, after this one. Update Setup's unused Open Dental settings went in
+**UPDATE-SETUP** ([update-setup.md](update-setup.md)).
 
 ## Contents
 

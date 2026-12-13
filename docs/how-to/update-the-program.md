@@ -7,8 +7,8 @@ updates itself from the database: nobody downloads anything.
 
 ## Publish a new version
 
-1. Install the new version on the **update server** (the computer named in **Setup > Update Setup**, or any computer when none is named)
-   with its setup.
+1. Install the new version on the **update server** (the computer named in **Setup > Preferences > Main Window - General >
+   Miscellaneous**, **Update Server**, or any computer when none is named) with its setup.
 2. Start it. It offers to publish the build; click **OK**. Or open **Help > Update** and click **Publish This Build** (needs the
    **Update Install** permission).
 

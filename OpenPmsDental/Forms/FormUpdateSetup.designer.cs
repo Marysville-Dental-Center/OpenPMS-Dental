@@ -34,22 +34,6 @@ namespace OpenPmsDental {
 		/// </summary>
 		private void InitializeComponent()
 		{
-			this.textWebsitePath = new System.Windows.Forms.TextBox();
-			this.label3 = new System.Windows.Forms.Label();
-			this.textUpdateServerAddress = new System.Windows.Forms.TextBox();
-			this.label1 = new System.Windows.Forms.Label();
-			this.textMultiple = new System.Windows.Forms.TextBox();
-			this.label5 = new System.Windows.Forms.Label();
-			this.label6 = new System.Windows.Forms.Label();
-			this.groupBox1 = new OpenPmsDental.UI.GroupBox();
-			this.textWebProxyPassword = new System.Windows.Forms.TextBox();
-			this.label9 = new System.Windows.Forms.Label();
-			this.textWebProxyUserName = new System.Windows.Forms.TextBox();
-			this.label8 = new System.Windows.Forms.Label();
-			this.textWebProxyAddress = new System.Windows.Forms.TextBox();
-			this.label7 = new System.Windows.Forms.Label();
-			this.checkShowMsi = new OpenPmsDental.UI.CheckBox();
-			this.label10 = new System.Windows.Forms.Label();
 			this.labelRecopy = new System.Windows.Forms.Label();
 			this.butRecopy = new OpenPmsDental.UI.Button();
 			this.butSave = new OpenPmsDental.UI.Button();
@@ -59,164 +43,20 @@ namespace OpenPmsDental {
 			this.labelUpdateCheck = new System.Windows.Forms.Label();
 			this.textUpdateCheckMinutes = new System.Windows.Forms.TextBox();
 			this.labelUpdateCheckMinutes = new System.Windows.Forms.Label();
-			this.groupBox1.SuspendLayout();
 			this.SuspendLayout();
-			// 
-			// textWebsitePath
-			// 
-			this.textWebsitePath.Location = new System.Drawing.Point(249, 32);
-			this.textWebsitePath.Name = "textWebsitePath";
-			this.textWebsitePath.Size = new System.Drawing.Size(474, 20);
-			this.textWebsitePath.TabIndex = 36;
-			// 
-			// label3
-			// 
-			this.label3.Location = new System.Drawing.Point(99, 32);
-			this.label3.Name = "label3";
-			this.label3.Size = new System.Drawing.Size(144, 20);
-			this.label3.TabIndex = 37;
-			this.label3.Text = "Website Path for Updates";
-			this.label3.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
 			//
-			// textUpdateServerAddress
-			// 
-			this.textUpdateServerAddress.Location = new System.Drawing.Point(249, 8);
-			this.textUpdateServerAddress.Name = "textUpdateServerAddress";
-			this.textUpdateServerAddress.Size = new System.Drawing.Size(474, 20);
-			this.textUpdateServerAddress.TabIndex = 43;
-			// 
-			// label1
-			// 
-			this.label1.Location = new System.Drawing.Point(91, 8);
-			this.label1.Name = "label1";
-			this.label1.Size = new System.Drawing.Size(152, 20);
-			this.label1.TabIndex = 44;
-			this.label1.Text = "Server Address for Updates";
-			this.label1.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
-			// 
-			// textMultiple
-			// 
-			this.textMultiple.Font = new System.Drawing.Font("Courier New", 8.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-			this.textMultiple.Location = new System.Drawing.Point(249, 167);
-			this.textMultiple.Multiline = true;
-			this.textMultiple.Name = "textMultiple";
-			this.textMultiple.Size = new System.Drawing.Size(266, 41);
-			this.textMultiple.TabIndex = 45;
-			// 
-			// label5
-			// 
-			this.label5.Location = new System.Drawing.Point(63, 170);
-			this.label5.Name = "label5";
-			this.label5.Size = new System.Drawing.Size(180, 32);
-			this.label5.TabIndex = 46;
-			this.label5.Text = "Simultaneously update other databases";
-			this.label5.TextAlign = System.Drawing.ContentAlignment.TopRight;
-			// 
-			// label6
-			// 
-			this.label6.Location = new System.Drawing.Point(521, 170);
-			this.label6.Name = "label6";
-			this.label6.Size = new System.Drawing.Size(210, 32);
-			this.label6.TabIndex = 47;
-			this.label6.Text = "Separate with commas.  Do not include this database.";
-			// 
-			// groupBox1
-			// 
-			this.groupBox1.Controls.Add(this.textWebProxyPassword);
-			this.groupBox1.Controls.Add(this.label9);
-			this.groupBox1.Controls.Add(this.textWebProxyUserName);
-			this.groupBox1.Controls.Add(this.label8);
-			this.groupBox1.Controls.Add(this.textWebProxyAddress);
-			this.groupBox1.Controls.Add(this.label7);
-			this.groupBox1.Location = new System.Drawing.Point(8, 60);
-			this.groupBox1.Name = "groupBox1";
-			this.groupBox1.Size = new System.Drawing.Size(723, 99);
-			this.groupBox1.TabIndex = 48;
-			this.groupBox1.TabStop = false;
-			this.groupBox1.Text = "Web Proxy (most users will ignore this section)";
-			// 
-			// textWebProxyPassword
-			// 
-			this.textWebProxyPassword.Font = new System.Drawing.Font("Courier New", 8.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-			this.textWebProxyPassword.Location = new System.Drawing.Point(241, 71);
-			this.textWebProxyPassword.Name = "textWebProxyPassword";
-			this.textWebProxyPassword.PasswordChar = '*';
-			this.textWebProxyPassword.Size = new System.Drawing.Size(128, 20);
-			this.textWebProxyPassword.TabIndex = 46;
-			// 
-			// label9
-			// 
-			this.label9.Location = new System.Drawing.Point(171, 71);
-			this.label9.Name = "label9";
-			this.label9.Size = new System.Drawing.Size(64, 20);
-			this.label9.TabIndex = 47;
-			this.label9.Text = "Password";
-			this.label9.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
-			// 
-			// textWebProxyUserName
-			// 
-			this.textWebProxyUserName.Font = new System.Drawing.Font("Courier New", 8.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-			this.textWebProxyUserName.Location = new System.Drawing.Point(241, 47);
-			this.textWebProxyUserName.Name = "textWebProxyUserName";
-			this.textWebProxyUserName.Size = new System.Drawing.Size(128, 20);
-			this.textWebProxyUserName.TabIndex = 44;
-			// 
-			// label8
-			// 
-			this.label8.Location = new System.Drawing.Point(167, 47);
-			this.label8.Name = "label8";
-			this.label8.Size = new System.Drawing.Size(68, 20);
-			this.label8.TabIndex = 45;
-			this.label8.Text = "UserName";
-			this.label8.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
-			// 
-			// textWebProxyAddress
-			// 
-			this.textWebProxyAddress.Font = new System.Drawing.Font("Courier New", 8.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-			this.textWebProxyAddress.Location = new System.Drawing.Point(241, 23);
-			this.textWebProxyAddress.Name = "textWebProxyAddress";
-			this.textWebProxyAddress.Size = new System.Drawing.Size(474, 20);
-			this.textWebProxyAddress.TabIndex = 42;
-			// 
-			// label7
-			// 
-			this.label7.Location = new System.Drawing.Point(179, 23);
-			this.label7.Name = "label7";
-			this.label7.Size = new System.Drawing.Size(56, 20);
-			this.label7.TabIndex = 43;
-			this.label7.Text = "Address";
-			this.label7.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
-			// 
-			// checkShowMsi
-			// 
-			this.checkShowMsi.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkShowMsi.Location = new System.Drawing.Point(249, 212);
-			this.checkShowMsi.Name = "checkShowMsi";
-			this.checkShowMsi.Size = new System.Drawing.Size(139, 20);
-			this.checkShowMsi.TabIndex = 51;
-			this.checkShowMsi.Text = "Show buttons for msi";
-			// 
-			// label10
-			// 
-			this.label10.Location = new System.Drawing.Point(394, 212);
-			this.label10.Name = "label10";
-			this.label10.Size = new System.Drawing.Size(246, 19);
-			this.label10.TabIndex = 52;
-			this.label10.Text = "(most users will not check this option)";
-			this.label10.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			// 
 			// labelRecopy
-			// 
-			this.labelRecopy.Location = new System.Drawing.Point(8, 263);
+			//
+			this.labelRecopy.Location = new System.Drawing.Point(8, 35);
 			this.labelRecopy.Name = "labelRecopy";
-			this.labelRecopy.Size = new System.Drawing.Size(235, 66);
+			this.labelRecopy.Size = new System.Drawing.Size(235, 34);
 			this.labelRecopy.TabIndex = 53;
 			this.labelRecopy.Text = "Publishes this build into the database; the other computers update to it.";
 			this.labelRecopy.TextAlign = System.Drawing.ContentAlignment.TopRight;
-			// 
+			//
 			// butRecopy
-			// 
-			this.butRecopy.Location = new System.Drawing.Point(249, 260);
+			//
+			this.butRecopy.Location = new System.Drawing.Point(249, 32);
 			this.butRecopy.Name = "butRecopy";
 			this.butRecopy.Size = new System.Drawing.Size(67, 24);
 			this.butRecopy.TabIndex = 54;
@@ -224,85 +64,75 @@ namespace OpenPmsDental {
 			this.butRecopy.Click += new System.EventHandler(this.butRecopy_Click);
 			//
 			// butSave
-			// 
+			//
 			this.butSave.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right)));
-			this.butSave.Location = new System.Drawing.Point(656, 387);
+			this.butSave.Location = new System.Drawing.Point(656, 110);
 			this.butSave.Name = "butSave";
 			this.butSave.Size = new System.Drawing.Size(75, 24);
 			this.butSave.TabIndex = 1;
 			this.butSave.Text = "&Save";
 			this.butSave.Click += new System.EventHandler(this.butSave_Click);
-			// 
+			//
 			// butChangeTime
-			// 
-			this.butChangeTime.Location = new System.Drawing.Point(447, 236);
+			//
+			this.butChangeTime.Location = new System.Drawing.Point(447, 8);
 			this.butChangeTime.Name = "butChangeTime";
 			this.butChangeTime.Size = new System.Drawing.Size(67, 20);
 			this.butChangeTime.TabIndex = 58;
 			this.butChangeTime.Text = "Change";
 			this.butChangeTime.Click += new System.EventHandler(this.butChangeTime_Click);
-			// 
+			//
 			// textUpdateTime
-			// 
+			//
 			this.textUpdateTime.Font = new System.Drawing.Font("Courier New", 8.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-			this.textUpdateTime.Location = new System.Drawing.Point(249, 236);
+			this.textUpdateTime.Location = new System.Drawing.Point(249, 8);
 			this.textUpdateTime.Name = "textUpdateTime";
 			this.textUpdateTime.ReadOnly = true;
 			this.textUpdateTime.Size = new System.Drawing.Size(192, 20);
 			this.textUpdateTime.TabIndex = 55;
-			// 
+			//
 			// label12
-			// 
-			this.label12.Location = new System.Drawing.Point(95, 236);
+			//
+			this.label12.Location = new System.Drawing.Point(95, 8);
 			this.label12.Name = "label12";
 			this.label12.Size = new System.Drawing.Size(148, 20);
 			this.label12.TabIndex = 56;
 			this.label12.Text = "Update Notification Time";
 			this.label12.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
-			// 
+			//
 			// labelUpdateCheck
-			// 
-			this.labelUpdateCheck.Location = new System.Drawing.Point(8, 335);
+			//
+			this.labelUpdateCheck.Location = new System.Drawing.Point(8, 75);
 			this.labelUpdateCheck.Name = "labelUpdateCheck";
 			this.labelUpdateCheck.Size = new System.Drawing.Size(235, 23);
 			this.labelUpdateCheck.TabIndex = 59;
 			this.labelUpdateCheck.Text = "Check for a new version every";
 			this.labelUpdateCheck.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
-			// 
+			//
 			// textUpdateCheckMinutes
-			// 
-			this.textUpdateCheckMinutes.Location = new System.Drawing.Point(249, 335);
+			//
+			this.textUpdateCheckMinutes.Location = new System.Drawing.Point(249, 75);
 			this.textUpdateCheckMinutes.Name = "textUpdateCheckMinutes";
 			this.textUpdateCheckMinutes.Size = new System.Drawing.Size(48, 23);
 			this.textUpdateCheckMinutes.TabIndex = 60;
-			// 
+			//
 			// labelUpdateCheckMinutes
-			// 
-			this.labelUpdateCheckMinutes.Location = new System.Drawing.Point(303, 335);
+			//
+			this.labelUpdateCheckMinutes.Location = new System.Drawing.Point(303, 75);
 			this.labelUpdateCheckMinutes.Name = "labelUpdateCheckMinutes";
 			this.labelUpdateCheckMinutes.Size = new System.Drawing.Size(428, 23);
 			this.labelUpdateCheckMinutes.TabIndex = 61;
 			this.labelUpdateCheckMinutes.Text = "minutes while the program is in use (0: never)";
 			this.labelUpdateCheckMinutes.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			// 
+			//
 			// FormUpdateSetup
-			// 
-			this.ClientSize = new System.Drawing.Size(739, 419);
+			//
+			this.ClientSize = new System.Drawing.Size(739, 142);
 			this.Controls.Add(this.butChangeTime);
 			this.Controls.Add(this.textUpdateTime);
 			this.Controls.Add(this.label12);
 			this.Controls.Add(this.butRecopy);
 			this.Controls.Add(this.labelRecopy);
-			this.Controls.Add(this.label10);
-			this.Controls.Add(this.checkShowMsi);
-			this.Controls.Add(this.groupBox1);
-			this.Controls.Add(this.label6);
-			this.Controls.Add(this.textMultiple);
-			this.Controls.Add(this.label5);
-			this.Controls.Add(this.textUpdateServerAddress);
-			this.Controls.Add(this.label1);
-			this.Controls.Add(this.textWebsitePath);
-			this.Controls.Add(this.label3);
 			this.Controls.Add(this.butSave);
 			this.Controls.Add(this.labelUpdateCheck);
 			this.Controls.Add(this.textUpdateCheckMinutes);
@@ -314,30 +144,12 @@ namespace OpenPmsDental {
 			this.Text = "Update Setup";
 			this.FormClosing += new System.Windows.Forms.FormClosingEventHandler(this.FormUpdateSetup_FormClosing);
 			this.Load += new System.EventHandler(this.FormUpdateSetup_Load);
-			this.groupBox1.ResumeLayout(false);
-			this.groupBox1.PerformLayout();
 			this.ResumeLayout(false);
 			this.PerformLayout();
 
 		}
 		#endregion
 		private OpenPmsDental.UI.Button butSave;
-		private TextBox textWebsitePath;
-		private Label label3;
-		private TextBox textUpdateServerAddress;
-		private Label label1;
-		private TextBox textMultiple;
-		private Label label5;
-		private Label label6;
-		private OpenPmsDental.UI.GroupBox groupBox1;
-		private TextBox textWebProxyPassword;
-		private Label label9;
-		private TextBox textWebProxyUserName;
-		private Label label8;
-		private TextBox textWebProxyAddress;
-		private Label label7;
-		private OpenPmsDental.UI.CheckBox checkShowMsi;
-		private Label label10;
 		private Label labelRecopy;
 		private OpenPmsDental.UI.Button butRecopy;
 		private UI.Button butChangeTime;

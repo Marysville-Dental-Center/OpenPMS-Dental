@@ -240,3 +240,7 @@ This file collects the notes of the version after 0.3.1 until it is released; th
   this computer's version, the published one and the update server, with **Update** or **Publish This Build**; Open Dental's download
   controls are gone. The copier stops only the programs running from its own folder. Logs go to `C:\ProgramData\OpenPMS-Dental\Logger`,
   one folder per computer. ([How-to](../how-to/update-the-program.md), [design](../specs/update-check.md).)
+- **Update Setup is shorter.** Open Dental's update-server address, website path, web proxy, msi buttons and "Simultaneously update
+  other databases" are gone from it: nothing used them. Their values stay in the database. Notification Time, Recopy and the check
+  interval stay; the update server is named in Setup > Preferences > Main Window - General > Miscellaneous, as before.
+  ([Design](../specs/update-setup.md).)

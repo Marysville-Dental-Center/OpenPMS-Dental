@@ -2,7 +2,8 @@
 // draws it in its states upd-update (a new version published: Update), upd-current (up to date: no button) and upd-publish (this computer may
 // publish: Publish This Build, for a user with Update Install), the Alerts window with this computer's notice (state upd-notice), and Update
 // Setup as Load leaves it (state upd-run: Open Dental's settings hidden, the interval 30). The before pictures are the old Help > Update as its
-// Load left it (state upd-before, drawn from the commit before UPDATE-CHECK) and the old Update Setup in upd-run.
+// Load left it (state upd-before, drawn from the commit before UPDATE-CHECK) and the old Update Setup in upd-run. UPDATE-SETUP's gallery draws
+// Update Setup in upd-run too: before, with the settings Load hid; after, without them (docs/specs/update-setup.md).
 // Fictional versions, build ids and computer names; no database.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
@@ -37,13 +38,18 @@ namespace UiRefreshTests {
 				return;
 			}
 			if(window==WINDOW_SETUP) {
+				//UPDATE-SETUP: the window without those settings has neither the controls nor HideUnusedSettings; the windows before it are drawn as
+				//their Load left them.
 				MethodInfo methodHide=form.GetType().GetMethod("HideUnusedSettings",FLAGS);
 				if(methodHide!=null) {
 					methodHide.Invoke(form,null);
 				}
 				else {
 					foreach(string name in _arrayHiddenBefore) {
-						Find(root,name)!.Visible=false;
+						Control? control=Find(root,name);
+						if(control!=null) {
+							control.Visible=false;
+						}
 					}
 				}
 				Control? textMinutes=Find(root,"textUpdateCheckMinutes");

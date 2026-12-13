@@ -30,31 +30,13 @@ namespace OpenPmsDental{
 			if(!Security.IsAuthorized(EnumPermType.SecurityAdmin,true)) {
 				butSave.Enabled=false;
 			}
-			textUpdateServerAddress.Text=PrefC.GetString(PrefName.UpdateServerAddress);
-			textWebsitePath.Text=PrefC.GetString(PrefName.UpdateWebsitePath);
-			textWebProxyAddress.Text=PrefC.GetString(PrefName.UpdateWebProxyAddress);
-			textWebProxyUserName.Text=PrefC.GetString(PrefName.UpdateWebProxyUserName);
-			textWebProxyPassword.Text=PrefC.GetString(PrefName.UpdateWebProxyPassword);
-			textMultiple.Text=PrefC.GetString(PrefName.UpdateMultipleDatabases);
-			checkShowMsi.Checked=PrefC.GetBool(PrefName.UpdateShowMsiButtons);
+			//UPDATE-SETUP (owner, 2026-12-13, "Consolidate"): Open Dental's update-server, web proxy, msi and other-databases settings are gone from
+			//this window; nothing read them. Their preference rows are left as they are (docs/specs/update-setup.md).
 			_dateTimeUpdate=PrefC.GetDateT(PrefName.UpdateDateTime);
 			textUpdateTime.Text=_dateTimeUpdate.ToString();
 			//UPDATE-CHECK: how often a running program checks the database for a new version (the program's setting UpdateCheckMinutes).
 			textUpdateCheckMinutes.Text=UpdateCheck.ParseIntervalMinutes(ForkSettings.GetCachedOrDefault(UpdateCheck.KEY_INTERVAL_MINUTES,null))
 				.ToString(System.Globalization.CultureInfo.CurrentCulture);
-			HideUnusedSettings();
-		}
-
-		///<summary>These settings only pointed at Open Dental's update servers, which this build never contacts. Their preference values are left
-		///unchanged. Called by Load (and by the UI gallery, which draws the window without Load).</summary>
-		private void HideUnusedSettings() {
-			label1.Visible=false;
-			textUpdateServerAddress.Visible=false;
-			label3.Visible=false;
-			textWebsitePath.Visible=false;
-			groupBox1.Visible=false;
-			checkShowMsi.Visible=false;
-			label10.Visible=false;
 		}
 
 		private void butRecopy_Click(object sender,EventArgs e) {
@@ -100,10 +82,6 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
-			if(textMultiple.Text.Contains(" ")) {
-				MsgBox.Show(this,"No spaces allowed in the database list.");
-				return;
-			}
 			string problemInterval=UpdateCheck.GetIntervalProblem(textUpdateCheckMinutes.Text);
 			if(problemInterval!="") {
 				MsgBox.Show(this,problemInterval);
@@ -119,19 +97,7 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,ex.Message);
 				return;
 			}
-			bool isChanged=false;
-			isChanged |= Prefs.UpdateString(PrefName.UpdateServerAddress,textUpdateServerAddress.Text);
-			isChanged |= Prefs.UpdateBool(PrefName.UpdateShowMsiButtons,checkShowMsi.Checked);
-			isChanged |= Prefs.UpdateString(PrefName.UpdateWebsitePath,textWebsitePath.Text);
-			isChanged |= Prefs.UpdateString(PrefName.UpdateWebProxyAddress,textWebProxyAddress.Text);
-			isChanged |= Prefs.UpdateString(PrefName.UpdateWebProxyUserName,textWebProxyUserName.Text);
-			isChanged |= Prefs.UpdateString(PrefName.UpdateWebProxyPassword,textWebProxyPassword.Text);
-			isChanged |= Prefs.UpdateString(PrefName.UpdateMultipleDatabases,textMultiple.Text);
-			if(isChanged) {
-				Cursor=Cursors.WaitCursor;
-				DataValid.SetInvalid(InvalidType.Prefs);
-				Cursor=Cursors.Default;
-			}
+			//The notification time is saved by Change; the window has no other preference to save.
 			DialogResult=DialogResult.OK;
 		}
 

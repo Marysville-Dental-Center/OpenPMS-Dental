@@ -890,7 +890,7 @@ A line for any other table in the Allowed section: stop, go to Rollback, and giv
 release client line says `Exits` with `database writes no`, and the last line is "Every Open Dental release client refuses this database."
 (exit code 0). This comparison holds only now: once the program has started (6.2), its own writes are in the database.
 
-6.2. **[workstation] First start and smoke test.** On the update server (the workstation named in Update Setup, `WebServiceServerName`),
+6.2. **[workstation] First start and smoke test.** On the update server (the workstation named in Setup > Preferences > Main Window - General > Miscellaneous, Update Server, `WebServiceServerName`),
 install this program's release build with its setup, which installs into `C:\Program Files\Open PMS - Dental\` (64-bit; [installing.md](installing.md)), never over the Open Dental
 folder. Start it (`OpenPmsDental.exe`); in the Choose Database window enter the server (`<db-server>` or `<db-server-ip>`, as in the workstations' `FreeDentalConfig.xml`) and the database
 `opendental_pms`. The version guard says the database is adopted and up to date (if it offers to publish this build, see step 8.1); log in. If
@@ -937,7 +937,7 @@ not find, is given to the developers, and the switch goes on.
 
 ## 8. Switch every workstation
 
-8.1. On the update server (the workstation named in Update Setup, `WebServiceServerName`), start the release build and accept "publish this
+8.1. On the update server (the workstation named in Setup > Preferences > Main Window - General > Miscellaneous, Update Server, `WebServiceServerName`), start the release build and accept "publish this
 build" (see [release-process.md](../develop/release-process.md)).
 
 8.2. Every other workstation of the step 0.5 list installs this program once, in its own folder as in step 6.2, starts it, is pointed at

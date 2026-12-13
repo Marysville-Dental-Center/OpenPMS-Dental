@@ -40,7 +40,7 @@ an encrypted USB drive: whoever has it can issue certificates the workstations t
    program folder with the old `FreeDentalConfig.xml`. Never set such a workstation up only with the connection settings tool, or by
    running the new setup over it: both keep that file and its rights. When the program offers to publish on a workstation, answer
    **Cancel** there too; when it says to
-   run the new release on the update server first (Update Setup names another computer as the update server), close it: it starts once
+   run the new release on the update server first (Setup > Preferences > Main Window - General > Miscellaneous, Update Server names another computer), close it: it starts once
    the release is published. When version 0.0 is uninstalled on every workstation, publish the release on the update server with Update
    Setup > **Recopy** ([docs/develop/release-process.md](../develop/release-process.md)). There is no in-place upgrade from version 0.0 (owner decision of
    2026-11-02) as long as the release is published only then: setup's upgrade path, for a program folder that already has
