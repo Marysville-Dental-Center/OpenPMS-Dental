@@ -2509,3 +2509,11 @@ the recall rows, so it ships in the same release as SP-RECALL and the program no
 The owner approved G-SP-RECALL (the recalls area through the OpenPMS API: Scheduled Processes' Recall Sync line, Recall Types' Sync
 following the API's run, Procedure Code Tools without the Recall Types reset; [SP-RECALL](../port-notes/SP-RECALL.md)): "Approve". The
 approved pictures are in [approved.tsv](../../tests/WindowChecksTests/UiApproved/approved.tsv).
+
+## Statement production rows from Billing (2026-12-12)
+
+Given in the OpenPMS API service's session and reported here by it. Open Dental's Billing sends never wrote `statementprod` rows (the
+statement data built for a batch never lists them, so the batch sync wrote nothing), so Late Charges never reached statements sent from
+Billing. The owner: "Fix the bug, consistently". The API's Billing sends write the rows, also with DocNum 0 for electronic statements sent
+without a PDF; every statement path in the program writes them the same way (SP-STMT). Late Charges may now reach accounts it did not reach
+before.
