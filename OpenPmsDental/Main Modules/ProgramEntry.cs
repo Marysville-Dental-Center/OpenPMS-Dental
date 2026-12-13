@@ -120,6 +120,7 @@ namespace OpenPmsDental {
 					return;
 				}
 			}
+			StartupWarmUp.Start();//PERF-FIX (performance-fixes.md, 3.2): the version checks' inputs, computed while the main window is made
 			FormOpenDental formOpenDental=new FormOpenDental(commandLineArgs);
 			CrashReport.FuncAppState=() => GetCrashAppState(formOpenDental);
 			Exception submittedException=null;

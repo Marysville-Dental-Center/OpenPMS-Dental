@@ -109,6 +109,11 @@ Boilerplate for the new WpfControls.UI.Menu is over in Menu.xaml.cs
 			return _menuStripOD.Items;
 		}
 
+		///<summary>Lays out the drop-down of the item now, as its opening does (PERF-FIX): for a picture of a drop-down that is not opened.</summary>
+		public void LayoutDropDown(ToolStripDropDownItem toolStripDropDownItem){
+			_menuStripOD.LayoutDropDownNow(toolStripDropDownItem);
+		}
+
 		///<summary>Returns null if not found.</summary>
 		public MenuItemOD GetMenuItemByName(string name){
 			for(int i=0;i<_menuStripOD.Items.Count;i++){
@@ -188,12 +193,14 @@ Boilerplate for the new WpfControls.UI.Menu is over in Menu.xaml.cs
 		public bool IsUpdating;
 		///<summary>Just holds the scaling factor.</summary>
 		public LayoutManagerForms LayoutManager=new LayoutManagerForms();
+
+		///<summary>Lays out a drop-down when it opens (PERF-FIX, docs/specs/performance-fixes.md, 3.4). One instance, so it is attached once.</summary>
+		private readonly EventHandler _eventHandlerDropDownOpening;
 		#endregion Fields
 
 		#region Constructor
 		public MenuStripOD(){
-			
-		
+			_eventHandlerDropDownOpening=DropDownItem_DropDownOpening;
 		}
 		#endregion Constructor
 
@@ -211,6 +218,9 @@ Boilerplate for the new WpfControls.UI.Menu is over in Menu.xaml.cs
 		#endregion Methods - Public Static
 
 		#region Methods - Public
+		///<summary>Lays out the menu bar. PERF-FIX (docs/specs/performance-fixes.md, 3.4): a drop-down is laid out when it opens (its DropDownOpening,
+		///before Windows shows it: mouse, keyboard and PerformClick alike), with the same formula; a drop-down that is open now is laid out again here
+		///at once. It laid out every drop-down and submenu each time an item was added, shown, hidden or renamed.</summary>
 		public void LayoutItems(){
 			if(IsUpdating){
 				return;
@@ -235,13 +245,31 @@ Boilerplate for the new WpfControls.UI.Menu is over in Menu.xaml.cs
 				//also, the space this gives us on the screen for text is smaller, so this seems to include padding and border.
 				((MenuItemOD)Items[i]).SetRectBounds(new Rectangle(xpos,0,width,height));
 				xpos+=Items[i].Width;
-				LayoutDropdown((ToolStripDropDownItem)Items[i],g);
+				AttachDropDownLayout((ToolStripDropDownItem)Items[i]);
+				if(IsDropDownOpen((ToolStripDropDownItem)Items[i])){
+					LayoutDropdown((ToolStripDropDownItem)Items[i],g);
+				}
 			}
 			g.Dispose();
+		}
+
+		///<summary>Lays out the item's drop-down now, as its opening does.</summary>
+		public void LayoutDropDownNow(ToolStripDropDownItem toolStripDropDownItem){
+			if(LayoutManager==null){
+				LayoutManager=new LayoutManagerForms();
+			}
+			using Graphics g=CreateGraphics();
+			LayoutDropdown(toolStripDropDownItem,g);
 		}
 		#endregion Methods - Public
 
 		#region Methods - Event Handlers
+		private void DropDownItem_DropDownOpening(object sender,EventArgs e){
+			if(sender is ToolStripDropDownItem toolStripDropDownItem){
+				LayoutDropDownNow(toolStripDropDownItem);
+			}
+		}
+
 		protected override void OnFontChanged(EventArgs e){
 			base.OnFontChanged(e);
 			LayoutItems();
@@ -261,7 +289,18 @@ Boilerplate for the new WpfControls.UI.Menu is over in Menu.xaml.cs
 		#endregion Methods - Event Handlers
 		
 		#region Methods - Private
-		///<summary>Recursive</summary>
+		///<summary>The item's drop-down lays itself out when it opens. Attached once (removed first).</summary>
+		private void AttachDropDownLayout(ToolStripDropDownItem toolStripDropDownItem){
+			toolStripDropDownItem.DropDownOpening-=_eventHandlerDropDownOpening;
+			toolStripDropDownItem.DropDownOpening+=_eventHandlerDropDownOpening;
+		}
+
+		///<summary>Whether the item's drop-down is on screen now. Makes no drop-down for an item without one.</summary>
+		private static bool IsDropDownOpen(ToolStripDropDownItem toolStripDropDownItem){
+			return toolStripDropDownItem.HasDropDownItems && toolStripDropDownItem.DropDown.Visible;
+		}
+
+		///<summary>Lays out the drop-down's items and size; its submenus lay themselves out when they open, and one that is open now is laid out again.</summary>
 		private void LayoutDropdown(ToolStripDropDownItem toolStripDropDownItem,Graphics g){
 			if(toolStripDropDownItem.DropDownItems.Count==0){
 				return;
@@ -293,7 +332,11 @@ Boilerplate for the new WpfControls.UI.Menu is over in Menu.xaml.cs
 				if(toolStripDropDownItem.DropDownItems[d].GetType()==typeof(ToolStripSeparator)){
 					continue;
 				}
-				LayoutDropdown((ToolStripDropDownItem)toolStripDropDownItem.DropDownItems[d],g);//recursive
+				ToolStripDropDownItem toolStripDropDownItemChild=(ToolStripDropDownItem)toolStripDropDownItem.DropDownItems[d];
+				AttachDropDownLayout(toolStripDropDownItemChild);
+				if(IsDropDownOpen(toolStripDropDownItemChild)){
+					LayoutDropdown(toolStripDropDownItemChild,g);//recursive, for a submenu that is open
+				}
 			}
 		}
 		///<summary>The width of a drop-down's items: the icon and check column at the left, the widest item (its text, and its shortcut keys after it

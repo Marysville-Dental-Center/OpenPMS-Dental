@@ -281,7 +281,12 @@ namespace OpenPmsDentalBusiness.ForkMigrations {
 		///<summary>The SQL steps embedded in the assembly (resources named RESOURCE_PREFIX plus the file name), in file name order. Throws for a bad
 		///file, a file larger than MAX_FILE_BYTES, or a file that is not UTF-8.</summary>
 		public static List<SqlForkMigrationStep> FromAssembly(Assembly assembly) {
-			List<SqlForkMigrationStep> listSteps=new List<SqlForkMigrationStep>();
+			return ReadTexts(assembly).Select(x => new SqlForkMigrationStep(x.FileName,x.Text)).ToList();
+		}
+
+		///<summary>The file names and texts of the SQL steps embedded in the assembly, read and checked as FromAssembly reads them, not parsed.</summary>
+		public static List<(string FileName,string Text)> ReadTexts(Assembly assembly) {
+			List<(string FileName,string Text)> listTexts=new List<(string FileName,string Text)>();
 			List<string> listNames=assembly.GetManifestResourceNames()
 				.Where(x => x.StartsWith(RESOURCE_PREFIX,StringComparison.Ordinal))
 				.OrderBy(x => x,StringComparer.Ordinal)
@@ -305,9 +310,9 @@ namespace OpenPmsDentalBusiness.ForkMigrations {
 				catch(DecoderFallbackException ex) {
 					throw new ApplicationException("SQL fork migration step "+fileName+" is not UTF-8.",ex);
 				}
-				listSteps.Add(new SqlForkMigrationStep(fileName,text));
+				listTexts.Add((fileName,text));
 			}
-			return listSteps;
+			return listTexts;
 		}
 	}
 }

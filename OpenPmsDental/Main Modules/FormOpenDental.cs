@@ -4091,7 +4091,7 @@ namespace OpenPmsDental{
 					controlCrm.Visible=true;
 					this.ActiveControl=this.controlCrm;
 					if(menuBarClicked && _crmHost.IsAvailable) {
-						controlCrm.CtrlCrm.RefreshShown();
+						controlCrm.RefreshShown();
 					}
 					break;
 			}

@@ -193,7 +193,7 @@ namespace OpenPmsDental {
 				}
 				Ui=CreateUi(crmSession);
 				Ui.ContactChanged+=Ui_ContactChanged;
-				_controlCrm.CtrlCrm.Initialize(Ui);
+				_controlCrm.Initialize(Ui);
 				_actionSetAvailable(true);
 				_crmRefreshState=new CrmRefreshState();
 				_crmCountRefresh=CreateCountRefresh(crmSession,_generation);
@@ -274,7 +274,7 @@ namespace OpenPmsDental {
 			string tip=_crmRefreshState.DateTimeRead==null ? "The follow-up inbox."
 				: "The follow-up inbox; read at "+_crmRefreshState.DateTimeRead.Value.LocalDateTime.ToShortTimeString()+".";
 			_actionSetBadge(_crmRefreshState.GetBadgeText(),tip);
-			_controlCrm.CtrlCrm.SetInboxCount(_crmRefreshState.GetBadgeText());
+			_controlCrm.SetInboxCount(_crmRefreshState.GetBadgeText());
 		}
 
 		private bool IsUserActive() {
@@ -362,15 +362,15 @@ namespace OpenPmsDental {
 				isSyncProblem=false;
 			}
 			ShowBadge();
-			_controlCrm.CtrlCrm.ShowBanner(banner,isSyncProblem);
-			_controlCrm.CtrlCrm.SetWriteEnabled();
+			_controlCrm.ShowBanner(banner,isSyncProblem);
+			_controlCrm.SetWriteEnabled();
 			if(Ui!=null) {
 				Ui.RefreshSeconds=_crmRefreshValues.Seconds;
 			}
 			//11.5: the Inbox tab on screen reads its first page again at every interval (the count alone misses some items); it waits while a box is
 			//open, at most two minutes (12.3).
-			if(isAnswering && _controlCrm.Visible && _controlCrm.CtrlCrm.IsInboxShown) {
-				_controlCrm.CtrlCrm.RefreshInboxFromTimer();
+			if(isAnswering && _controlCrm.Visible && _controlCrm.IsInboxShown) {
+				_controlCrm.RefreshInboxFromTimer();
 			}
 			if(isAnswering) {
 				ActionRefreshed?.Invoke();
@@ -384,7 +384,7 @@ namespace OpenPmsDental {
 			_crmRefreshTrigger.Stop();
 			_isPolling=false;
 			Ui?.CloseAll();
-			_controlCrm.CtrlCrm.Clear();
+			_controlCrm.Clear();
 			bool wasAvailable=IsAvailable;
 			if(Ui!=null) {
 				Ui.ContactChanged-=Ui_ContactChanged;

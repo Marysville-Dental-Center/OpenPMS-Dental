@@ -23,17 +23,54 @@ namespace OpenPmsDentalBusiness.ForkMigrations {
 		public const string PrefNameSchemaLevel="ForkSchemaLevel";
 		public const string PrefNameInProgress="ForkMigrationInProgress";
 
+		///<summary>PERF-FIX (docs/specs/performance-fixes.md, 3.2): this assembly's step classes and SQL step texts, found once per process (the
+		///reflection over the assembly's types and the reading of its resources), thread-safe. A discovery that throws throws again on every call,
+		///as it did when nothing was kept. Never changed after it is made.</summary>
+		private static readonly Lazy<StepSources> _lazyStepSourcesThisAssembly=new Lazy<StepSources>(
+			() => StepSources.Discover(typeof(ForkMigrationRunner).Assembly),System.Threading.LazyThreadSafetyMode.ExecutionAndPublication);
+
 		///<summary>All steps in this assembly, C# and SQL, ordered by level. Throws if a step has no attribute, an invalid level, or a level another step
-		///uses (a level belongs to one step, C# or SQL).</summary>
+		///uses (a level belongs to one step, C# or SQL). New step objects on every call; the discovery behind them is done once per process.</summary>
 		public static List<ForkMigrationStep> GetSteps() {
-			return GetSteps(typeof(ForkMigrationRunner).Assembly);
+			return MakeSteps(new List<StepSources> { _lazyStepSourcesThisAssembly.Value });
 		}
 
 		///<summary>All steps in the given assemblies, ordered by level: the C# step classes and the SQL steps embedded as resources
-		///(SqlForkMigrationStep.FromAssembly). Validated like GetSteps().</summary>
+		///(SqlForkMigrationStep.FromAssembly). Validated like GetSteps(). Discovered again on every call (the tests' own assemblies).</summary>
 		public static List<ForkMigrationStep> GetSteps(params Assembly[] arrayAssemblies) {
+			return MakeSteps(arrayAssemblies.Select(x => StepSources.Discover(x)).ToList());
+		}
+
+		private static List<ForkMigrationStep> MakeSteps(List<StepSources> listStepSources) {
 			List<ForkMigrationStep> listSteps=new List<ForkMigrationStep>();
-			foreach(Assembly assembly in arrayAssemblies) {
+			foreach(StepSources stepSources in listStepSources) {
+				foreach(Type type in stepSources.ListTypes) {
+					ForkMigrationStep step=(ForkMigrationStep)Activator.CreateInstance(type);
+					ValidateStep(step);
+					listSteps.Add(step);
+				}
+				foreach((string FileName,string Text) sqlText in stepSources.ListSqlTexts) {
+					SqlForkMigrationStep step=new SqlForkMigrationStep(sqlText.FileName,sqlText.Text);
+					ValidateStep(step);
+					listSteps.Add(step);
+				}
+			}
+			ValidateLevelsUnique(listSteps);
+			return listSteps.OrderBy(x => x.Level).ToList();
+		}
+
+		///<summary>An assembly's step classes (in the order of its types) and its SQL steps' file names and texts.</summary>
+		private sealed class StepSources {
+			public IReadOnlyList<Type> ListTypes { get; }
+			public IReadOnlyList<(string FileName,string Text)> ListSqlTexts { get; }
+
+			private StepSources(List<Type> listTypes,List<(string FileName,string Text)> listSqlTexts) {
+				ListTypes=listTypes.AsReadOnly();
+				ListSqlTexts=listSqlTexts.AsReadOnly();
+			}
+
+			public static StepSources Discover(Assembly assembly) {
+				List<Type> listTypes=new List<Type>();
 				foreach(Type type in assembly.GetTypes()) {
 					if(type.IsAbstract || !typeof(ForkMigrationStep).IsAssignableFrom(type) || typeof(SqlForkMigrationStep).IsAssignableFrom(type)) {
 						continue;
@@ -41,17 +78,10 @@ namespace OpenPmsDentalBusiness.ForkMigrations {
 					if(type.GetConstructor(Type.EmptyTypes)==null) {
 						throw new ApplicationException("Fork migration step "+type.FullName+" needs a public parameterless constructor.");
 					}
-					ForkMigrationStep step=(ForkMigrationStep)Activator.CreateInstance(type);
-					ValidateStep(step);
-					listSteps.Add(step);
+					listTypes.Add(type);
 				}
-				foreach(SqlForkMigrationStep step in SqlForkMigrationStep.FromAssembly(assembly)) {
-					ValidateStep(step);
-					listSteps.Add(step);
-				}
+				return new StepSources(listTypes,SqlForkMigrationStep.ReadTexts(assembly));
 			}
-			ValidateLevelsUnique(listSteps);
-			return listSteps.OrderBy(x => x.Level).ToList();
 		}
 
 		///<summary>Throws if two steps share a level.</summary>

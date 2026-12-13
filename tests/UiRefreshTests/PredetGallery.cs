@@ -294,6 +294,7 @@ namespace UiRefreshTests {
 					menuItemPredeterminations.Available=true;
 				}
 				menuOD.EndUpdate();
+				menuOD.LayoutDropDown(menuItemFamIns);//laid out as its opening lays it out (PERF-FIX)
 				ToolStripDropDown dropDown=menuItemFamIns.DropDown;
 				dropDown.CreateControl();
 				using Bitmap bitmap=new Bitmap(Math.Max(1,dropDown.Width),Math.Max(1,dropDown.Height),PixelFormat.Format24bppRgb);

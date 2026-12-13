@@ -112,6 +112,7 @@ namespace UiRefreshTests {
 							+menuItemOD.DropDownItems.Count+" items"+Environment.NewLine);
 					}
 					menuOD.EndUpdate();
+					menuOD.LayoutDropDown(menuItemOD);//laid out as its opening lays it out (PERF-FIX)
 					ToolStripDropDown dropDown=menuItemOD.DropDown;
 					dropDown.CreateControl();
 					using Bitmap bitmap=new Bitmap(Math.Max(1,dropDown.Width),Math.Min((int)(400*scale),Math.Max(1,dropDown.Height)),PixelFormat.Format24bppRgb);
@@ -150,6 +151,7 @@ namespace UiRefreshTests {
 					System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.GetValue(formOpenDental)!;
 				menuItemOnlineScheduling.Available=true;
 				menuOD.EndUpdate();
+				menuOD.LayoutDropDown(menuItemAppts);//laid out as its opening lays it out (PERF-FIX)
 				ToolStripDropDown dropDown=menuItemAppts.DropDown;
 				dropDown.CreateControl();
 				using Bitmap bitmap=new Bitmap(Math.Max(1,dropDown.Width),Math.Max(1,dropDown.Height),PixelFormat.Format24bppRgb);

@@ -29,7 +29,7 @@ namespace OpenPmsDental {
 			controlCrm.Dock=DockStyle.Fill;
 			LayoutManager.Add(controlCrm,splitContainer.Panel1);
 			_crmHost=new CrmHost(this,controlCrm,CrmSetAvailable,CrmSetBadge,CrmOpenPatient,CrmSelectPatient);
-			controlCrm.CtrlCrm.ActionRecheck=() => _crmHost?.Recheck();
+			controlCrm.ActionRecheck=() => _crmHost?.Recheck();
 			controlFamily.ActionOpenCrmCommunication=OpenCrmCommunication;
 			controlChart.ActionOpenCrmCommunication=OpenCrmCommunication;
 		}
@@ -86,7 +86,7 @@ namespace OpenPmsDental {
 			if(_crmHost==null) {
 				return;
 			}
-			controlCrm.CtrlCrm.ShowUnavailable(_isCrmShown ? _crmHost.GetUnavailableText() : "");
+			controlCrm.ShowUnavailable(_isCrmShown ? _crmHost.GetUnavailableText() : "");
 		}
 
 		///<summary>The toolbar Inbox's count (the number of contacts in the follow-up inbox; nothing at 0) and its tool tip.</summary>
@@ -127,8 +127,8 @@ namespace OpenPmsDental {
 			AllNeutral();
 			SetModuleSelected(true);
 			if(_crmHost.IsAvailable) {
-				controlCrm.CtrlCrm.ShowInboxTab();
-				controlCrm.CtrlCrm.RefreshShown();
+				controlCrm.ShowInboxTab();
+				controlCrm.RefreshShown();
 			}
 			moduleBar.Invalidate();
 		}
