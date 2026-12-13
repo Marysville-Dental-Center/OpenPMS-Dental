@@ -100,6 +100,13 @@ tools read them on an Open Dental database. Every release, older ones included, 
 the guard of every earlier release. The program's other settings go in `forksetting` (`ForkSettings`): FORKSET moved the CRM's two, and
 FORKSET-2 (step 2026113001) the other fifteen, so these six are the only rows of the program's own left in `preference`.
 
+**The program's values in Open Dental's columns are not rows of its own** (owner, 2026-12-12, FORK-ROWS,
+`docs/specs/fork-rows.md`): an audit entry written under one of the program's permissions (`securitylog.PermType`), the program's alert
+types in `alertitem`, `alertcategorylink` and `alertsub`, the Patient Forms view preference (`userodpref.FkeyType` 114) and the OpenPMS
+API as a clearinghouse (`clearinghouse.CommBridge` and `electid.CommBridge` 111) are the office's own records of kinds those columns hold,
+told apart from Open Dental's numbers by FORK-ENUMS' ranges. They stay where they are, as values. Only rows of the program's own move to
+fork-only tables: FORK-ROWS moves the grants of its permissions (`forkgrouppermission`) and its release channel (`forkreleasepart`).
+
 ## Schema verifier
 
 `SchemaVerifier` embeds three references:

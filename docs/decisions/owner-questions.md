@@ -2583,10 +2583,10 @@ worktree's first build.
 
 The roadmap item of 2026-11-29 ("All as recommended", [crm.md](../specs/crm.md) 12.15, answer 9): the program's own other rows in Open
 Dental's tables. The owner: "Do the program's own permission numbers and release rows still in Open Dental's tables". Design:
-[fork-rows.md](../specs/fork-rows.md) (package FORK-ROWS, under review): the grants of the program's permissions (every `PermType` from
+[fork-rows.md](../specs/fork-rows.md) (package FORK-ROWS, decided 2026-12-12): the grants of the program's permissions (every `PermType` from
 10000, not only 10150 and 10200 to 10203) move from `grouppermission` to the fork table `forkgrouppermission`, and the release channel's
 `documentmisc` rows (types 100 to 103) to `forkreleasepart`; the migration bookkeeping rows stay in `preference`, as decided on
-2026-11-29. Open questions, each with its recommendation (section 10 of the design):
+2026-11-29. The questions asked, each with its recommendation (section 10 of the design):
 
 1. How long the release rows are also written where older releases look for their update. Recommended: one release (FORK-ROWS-2 then
    deletes them; a computer off for that whole release is updated with the setup).
@@ -2594,3 +2594,19 @@ Dental's tables. The owner: "Do the program's own permission numbers and release
    the OpenPMS API as a clearinghouse). Recommended: leave them, stated in the migrations README.
 3. The OpenPMS API's shape for the program's grants. Recommended: a resource of their own, `/forkgrouppermissions`, with
    `/grouppermissions` keeping Open Dental's numbers.
+
+**The owner's answers (2026-12-12):**
+
+1. Release rows in `documentmisc`: "One release (Recommended)". FORK-ROWS-1 publishes the release to both `forkreleasepart` and
+   `documentmisc`; FORK-ROWS-2, the next release, stops writing `documentmisc` and deletes its rows of types 100 to 103. A computer off
+   for that whole release is updated with the setup.
+2. Other fork-only numbers in Open Dental's columns: "Leave them, state the rule (Recommended)". The program's values in Open Dental's
+   columns (`securitylog.PermType`, the alert types in `alertitem`, `alertcategorylink` and `alertsub`, `userodpref.FkeyType` 114,
+   `CommBridge` 111) stay as values; only rows of the program's own move. The rule is stated in the migrations README.
+3. The API's shape: the owner asked "Elaborate this. Give me context", then "What are pro and cons", and was given a table of them (one
+   call or two for a Security window; the client picking where to write; one event stream or two; generated or hand-written; paging
+   across two tables; keys that change form if the storage changes again). The owner chose "One resource, table in the key", against
+   the lead's recommendation of two resources (a generated `/forkgrouppermissions` beside `/grouppermissions`, because the two tables
+   number their rows independently and two generated resources need no hand-written code). Decided: one `/grouppermissions` over both
+   tables, keyed by the string `GroupPermKey` (`grouppermission-345`, `forkgrouppermission-12`), written by hand in the specification;
+   design section 3.2.

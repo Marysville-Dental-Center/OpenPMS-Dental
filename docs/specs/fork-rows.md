@@ -3,7 +3,7 @@
 The owner, 2026-12-12: "Do the program's own permission numbers and release rows still in Open Dental's tables"
 ([owner-questions.md](../decisions/owner-questions.md#fork-rows-2026-12-12)), the roadmap item the decision of 2026-11-29 put there
 ("All as recommended", [crm.md](crm.md) 12.15, answer 9; [fork-settings-table.md](fork-settings-table.md), "Other rows of the program's
-own in Open Dental's tables"). Package **FORK-ROWS**. Status: **design, under review** (2026-12-12); its questions are in section 10.
+own in Open Dental's tables"). Package **FORK-ROWS**. Status: **design, decided** (2026-12-12); the owner's answers are in section 10.
 
 ## Why
 
@@ -31,7 +31,7 @@ Nothing changes on screen: no window, default, permission or behaviour changes, 
 7. [Tests](#7-tests)
 8. [Documents and the port note](#8-documents-and-the-port-note)
 9. [Build plan](#9-build-plan)
-10. [Questions for the owner](#10-questions-for-the-owner)
+10. [The owner's answers](#10-the-owners-answers)
 
 ## 1. What moves and what stays
 
@@ -78,7 +78,8 @@ numbers upward from 277 and never reaches it), so a number the program does not 
   the program's permissions, by the program and by the OpenPMS API), `alertitem.Type` and `FormToOpen`, `alertcategorylink.AlertType`
   and `alertsub.Type` (the fork alert types 127, 126, 119, 118, 111 and form types 127, 119), `userodpref.FkeyType` 114 (the Patient
   Forms view), `clearinghouse.CommBridge` and `electid.CommBridge` 111 (the OpenPMS API as a clearinghouse). They are the office's own
-  records of kinds those columns hold, kept apart by FORK-ENUMS' ranges. This design leaves them; question 2 asks the owner.
+  records of kinds those columns hold, kept apart by FORK-ENUMS' ranges. They stay, as values (the owner,
+  answer 2 of section 10); the migrations README states the rule.
 - **`databasemaintenance`**: Open Dental's table gets a row per Database Maintenance method name when the window opens
   (`DatabaseMaintenances.InsertMissingDBMs`), so a method the program added would add a row of its own there. This design adds none, which is
   why its check of rows left behind is a test and not a Database Maintenance method (section 6).
@@ -200,7 +201,7 @@ Database Maintenance's NewerDays check, test helpers and the adoption tools).
 - **Copying a group's permissions.** The program has no Copy Group command; Copy User copies a user's group memberships
   (`usergroupattach`), not grants. The one copy of grants is the Central Manager's sync, above.
 - **The security log.** Grant changes are logged as today (`SecurityLogs.MakeLogEntry(EnumPermType.SecurityAdmin, ...)` in the Security
-  window and `FormGroupPermEdit`); entries written under the program's permissions stay in `securitylog` (question 2), and the audit
+  window and `FormGroupPermEdit`); entries written under the program's permissions stay in `securitylog` (answer 2), and the audit
   trail's permission filter (`GroupPermissions.HasAuditTrail`, `Enum.GetValues`) is unchanged.
 - **Date limits.** `PermTakesDates` decides, as before, whether a grant may carry a date; `Insert` and `Update` refuse a date on a
   permission that takes none, whatever its table. `GetDateRestrictedForPermission` and `Security.IsAuthorized` read the cache. A test pins
@@ -247,7 +248,8 @@ plans list, as today) and the program's grants in `forkgrouppermission`.
 
 The program's rules: the API checks permissions on every request, and a feature's API part is written from here: its operations go into
 the specification repository (OpenPMS-Dental-API, by its own rules) and a design for the service's builder session. This section is that
-part. Nothing in it is edited from here; the lead hands it on.
+part. Nothing in it is edited from here; the lead hands it on. The owner chose its shape on 2026-12-12: **one resource, the table in the
+key** (section 10, answer 3).
 
 ### 3.1 How the API describes and checks permissions today
 
@@ -257,12 +259,18 @@ Read from the specification at `c12aa9a` (the program's pin is `bb690c5`) and th
   "Every operation has"); `GET /auth/me` returns the permissions the server will enforce; `getAuthDirectory` reports
   `ForkPermissionsApplied`. No operation names a table or a number, so **no `x-permission` changes**.
 - **The core resource `/grouppermissions`** (`listGroupPermissions`, `createGroupPermission`, `getGroupPermission`,
-  `updateGroupPermission`, `deleteGroupPermission`, all `SecurityAdmin`; events `grouppermission.created`, `.updated`, `.deleted`) is
-  generated from the program's `GroupPermission` table class (catalog `tools/catalog/staff.yaml`, schema `GroupPermission` with
-  `x-table: grouppermission` in `openapi/core.gen.yaml`), keyed by `GroupPermNum`, and its `PermType` is the whole `EnumPermType`,
-  the program's names included.
-- **Coverage** (`docs/coverage.md`, by `tools/coverage.py` from the program's table classes): `documentmisc` is excluded ("internal:
-  update files and release manifests ..."); the program's newer fork tables wait under "Not decided" until the catalog decides.
+  `updateGroupPermission`, `deleteGroupPermission`, all `SecurityAdmin`, tag Staff and Security; events `grouppermission.created`,
+  `.updated`, `.deleted`) is generated by `tools/gen_core.py` from the catalog entry `grouppermissions` in `tools/catalog/staff.yaml` and
+  the program's `GroupPermission` table class (schema `GroupPermission` with `x-table: grouppermission` in `openapi/core.gen.yaml`), keyed
+  by `GroupPermNum` (`/grouppermissions/{GroupPermNum}`), and its `PermType` is the whole `EnumPermType`, the program's names included.
+- **Conventions that bear on the new shape** (style.md and `openapi/common.yaml`): path parameters are named after the key column and, in
+  the hand-written parts, "always an integer"; keys end in `Num`; lists take `Offset` and `Limit` and return `{ "Items", "Next",
+  "ServerDateTime" }`; writes are `POST` (201 with `Location`), `PUT` with `If-Match` (only the fields to change) and `DELETE` with
+  `If-Match` (204); the shared errors are `BadRequest` (`validation_failed` with field errors), `NotFound`, `Conflict`,
+  `PreconditionFailed` and `UnprocessableEntity`. The event envelope (`openapi/system.yaml`) has `Resource` (the changed record's path) and
+  `Key` (an integer or null).
+- **Coverage** (`docs/coverage.md`, by `tools/coverage.py`): a table is covered when a catalog resource names its class, excluded when
+  `tools/catalog/_excluded*.yaml` gives a reason; `documentmisc` is excluded ("internal: update files and release manifests ...").
 - **The service** (OpenPMS-Dental-API-Service): `crates/core/src/perms.rs`, `PermSet::for_user`, reads `ForkMigrationsApplied` first, then
   `SELECT PermType, NewerDate, NewerDays FROM grouppermission WHERE UserGroupNum IN (...)` for the user's groups; its `FORK` list maps the
   program's names to numbers and stand-ins until step 2026112801. `crates/core/src/grants.rs` declares `("grouppermission", "SELECT")`.
@@ -270,45 +278,97 @@ Read from the specification at `c12aa9a` (the program's pin is `bb690c5`) and th
   `crates/api/tests/common/mod.rs`: groups made with named permissions). No route serves `/grouppermissions` yet, and the service never
   reads or writes `documentmisc`.
 
-### 3.2 The specification: what changes (to hand on)
+### 3.2 The resource: one `/grouppermissions` over both tables
 
-1. **A core resource for the program's grants**, generated from the new table class like every core resource: catalog entry in
-   `tools/catalog/staff.yaml` beside `grouppermissions`, path `forkgrouppermissions`, table `ForkGroupPermission`, label "program
-   permissions" / "program permission", the same operations, filters (`UserGroupNum`, `PermType`, `FKey`, `UserGroupNums`) and permissions
-   (`SecurityAdmin` for every operation), and events `forkgrouppermission.created`, `.updated`, `.deleted` (`SecurityAdmin`). Its
-   description: the grants of the program's own permissions (`PermType` 10000 and up), with the same meaning as a group permission;
-   a `PermType` below 10000 is refused (422).
-2. **`/grouppermissions` keeps Open Dental's numbers only.** Its description (catalog and the generated schema) says the program's own
-   permissions are granted in `/forkgrouppermissions`; `createGroupPermission` and `updateGroupPermission` refuse a `PermType` of 10000
-   or more (422, naming the other resource). A separate resource rather than one over both tables, because the two tables number their
-   rows independently: one `/grouppermissions/{GroupPermNum}` could not tell two rows with the same number apart (question 3).
-3. **Coverage:** `forkgrouppermission` covered by `/forkgrouppermissions`; `forkreleasepart` excluded, "internal: the program's release
-   channel, stored in the database for distributing the program" (the reason `documentmisc` has today); `documentmisc`'s reason becomes
-   "internal: Open Dental's update files (adoption deletes them) and, until FORK-ROWS-2, a copy of the program's published release for
-   workstations on releases before FORK-ROWS".
-4. **The permission model's text** (the `Auth` tag in `openapi/auth.yaml`, [guide.md](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API/blob/main/docs/guide.md)
-   where it describes user groups and their permissions): a group's permissions are its rows in both resources. `/auth/me`,
-   `getAuthDirectory` and every `x-permission` are unchanged.
-5. A decision row in the specification's `docs/decisions.md` with the owner's words of 2026-12-12 and this design's commit.
+The shape the specification writes, exactly. Path, operation ids, tag, permissions and schema names stay what they are, so a client of
+the resource keeps its names; what changes is the key, the source of the rows and how the resource is written.
+
+**The key.** `GroupPermKey`, a string `<table>-<number>`: the name of the row's table, a hyphen, and its key in that table, in decimal
+without leading zeros: `grouppermission-345` (the row `GroupPermNum` 345 of `grouppermission`), `forkgrouppermission-12` (the row
+`ForkGroupPermNum` 12 of `forkgrouppermission`). Pattern `^(grouppermission|forkgrouppermission)-[1-9][0-9]{0,18}$`. The table names are
+those the schema lists (below), so the key explains itself, and no word of a brand or product is in it. Two style rules do not fit, and
+the key is the documented exception to them (style.md gains the sentence): a path parameter "always an integer", and keys ending in
+`Num`. They cannot fit: two tables number their rows independently, so no integer names a row without an invented encoding (an offset or
+a sign that would mean a table), which is what the owner's choice avoids; and a key that is not a number should not be named as one.
+
+- **`GroupPermNum` is not in the resource.** A number alone is ambiguous across the two tables, so the schema has no `GroupPermNum` (nor
+  `ForkGroupPermNum`); `GroupPermKey` is the one identifier, read-only.
+- **The schema `GroupPermission`**: `GroupPermKey` (string, read-only, the pattern above), `NewerDate`, `NewerDays`, `UserGroupNum`,
+  `PermType` (`EnumPermType`, every value), `FKey`, with today's descriptions; its description says a permission's row is kept in
+  `grouppermission` for Open Dental's permissions and in `forkgrouppermission` for the program's own (`PermType` 10000 and up), and that
+  the key names which. It carries `x-core: true` (`tools/check.py`'s mark for a core schema, so its name needs no part prefix) and
+  `x-tables: [grouppermission, forkgrouppermission]` (a list; not `x-table`, which marks a generated schema of one table). `GroupPermissionCreate` and `GroupPermissionUpdate` have the five fields without the key, `GroupPermissionList` the list
+  envelope.
+
+**The operations** (all `x-permission: [SecurityAdmin]`, `x-since: "1.0"`, tag Staff and Security):
+
+| Operation | Request | Behaviour |
+|---|---|---|
+| `listGroupPermissions` `GET /grouppermissions` | filters as today: `UserGroupNum`, `PermType`, `FKey`, `UserGroupNums`; `Offset`, `Limit` | Rows of both tables in key order: `grouppermission` rows by `GroupPermNum`, then `forkgrouppermission` rows by `ForkGroupPermNum`. `Offset` counts in that order across both, so paging is stable and `Next` works as for every list. A `PermType` filter reads only its table. After step A, a `grouppermission` row with `PermType` 10000 or more (a stray row, 2.6) is not listed, as the permission check ignores it; on a database before step A every grant is a `grouppermission` row and listed as one. |
+| `createGroupPermission` `POST /grouppermissions` | `GroupPermissionCreate`, `Idempotency-Key` | The server writes the row to `forkgrouppermission` when `PermType` is 10000 or more, otherwise to `grouppermission`, with the rules the resource states today. 201 with the `GroupPermission` (its `GroupPermKey`), `Location: /grouppermissions/{GroupPermKey}` and `ETag`. |
+| `getGroupPermission` `GET /grouppermissions/{GroupPermKey}` | | The row; `ETag`. |
+| `updateGroupPermission` `PUT /grouppermissions/{GroupPermKey}` | `GroupPermissionUpdate`, `If-Match` | Changes the fields sent. A `PermType` that would move the row to the other table (from below 10000 to 10000 or more, or back) is refused, 422 `permission_table_change` ("delete it and create the new one"); a change within the table is allowed as today. 412 when `If-Match` does not match. |
+| `deleteGroupPermission` `DELETE /grouppermissions/{GroupPermKey}` | `If-Match` | 204; 409 `last_admin` as today. |
+
+- **Keys that name nothing.** A `GroupPermKey` that does not match the pattern: **400** `validation_failed` with a field error on
+  `GroupPermKey` (the parameter's pattern, as for any malformed parameter). A well-formed key with no such row, or naming a stray
+  `grouppermission` row with `PermType` 10000 or more: **404**.
+- **Keys and step A.** Step A moves each of the program's grants to a new row, so its key changes once, from `grouppermission-<n>` to
+  `forkgrouppermission-<m>`, at the deploy that applies the step; a key read before it gives 404 after it. Nothing keeps keys across that
+  deploy: the program grants on the database path (2.4).
+- **Events** stay `grouppermission.created`, `.updated` and `.deleted` (Resource `/grouppermissions`, permission `SecurityAdmin`). Each
+  event's `Resource` is the row's path with its key (`/grouppermissions/forkgrouppermission-12`), and its `Key` is null: the envelope's
+  `Key` is an integer, and the path already names the row. The event types' descriptions say so. No envelope change.
+
+**Written by hand, not generated.** The generator makes a core resource from one catalog entry and one table class with an integer key;
+this resource is neither. So:
+
+- the entry `grouppermissions` leaves `tools/catalog/staff.yaml` (the generator then makes no `/grouppermissions` and no
+  `GroupPermission` schema in `core.gen.yaml`);
+- the paths, schemas and the three event types are written in `openapi/auth.yaml`, the part for identity and a user's permissions,
+  keeping the core-style path `/grouppermissions`, the tag Staff and Security and the schema names (as `system.yaml` keeps `/events` and
+  `/health` without a prefix); style.md's exception names these too;
+- **coverage:** both `grouppermission` (GroupPermission) and `forkgrouppermission` (ForkGroupPermission) are **covered** by
+  `/grouppermissions`: `tools/coverage.py` also counts a table as covered when a hand-written part's schema names it in `x-tables`, and
+  reports that path for it. `forkreleasepart` (ForkReleasePart) is excluded, "internal: the program's release channel, stored in the
+  database for distributing the program"; `documentmisc`'s reason becomes "internal: Open Dental's update files (adoption deletes them)
+  and, until FORK-ROWS-2, a copy of the program's published release for computers on releases before FORK-ROWS";
+- `docs/reference/staff-and-security.md` and `docs/reference/events.md` (generated by `tools/gen_docs.py`) show the new key.
+
+**Unchanged:** `/auth/me`, `getAuthDirectory` (`ForkPermissionsApplied`), every `x-permission`, `EnumPermType` and the user group
+resources. The permission model's text (the `Auth` tag in `openapi/auth.yaml`, [guide.md](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API/blob/main/docs/guide.md))
+gains one sentence: a group's permissions are kept in two tables, one per numbering, and `/grouppermissions` serves both. A decision row
+in the specification's `docs/decisions.md` records the owner's words of 2026-12-12 and this design's commit; as version 1 is an unreleased
+draft, the key's change is allowed within `v1`.
 
 ### 3.3 The service: design note for the builder session
 
-- **`PermSet::for_user` reads both tables.** Keep reading `ForkMigrationsApplied` first. Until step A is in it, read
-  `grouppermission` and, when it exists, `forkgrouppermission`, every row of both; once step A is in it, read `grouppermission` rows with
-  `PermType < 10000` and `forkgrouppermission` rows with `PermType >= 10000`, as the program does. Read both in one statement
-  (`... FROM grouppermission ... UNION ALL ... FROM forkgrouppermission ...`): MyISAM locks both tables for the statement, so a move in progress
-  is seen whole. Unfiltered before the step is recorded, because step A copies before it deletes and records the step last: a grant is
-  then always in one table or both, never in neither. A missing table (MariaDB error 1146, a database before step A) means
-  `grouppermission` alone. The step's level comes from the program's build (as `FORK_STEP` does); the stand-ins logic is unchanged.
-- **Grants:** `("forkgrouppermission", "SELECT")` in `grants.rs`, and the generated `deploy/db-setup/api-grants.sql` again (the owner
-  applies it); INSERT, UPDATE and DELETE only when the service serves the new resource's writes. Wherever it deletes a group's permissions
+- **`PermSet::for_user` reads both tables** (unchanged from the first version of this design). Keep reading `ForkMigrationsApplied`
+  first. Until step A is in it, read `grouppermission` and, when it exists, `forkgrouppermission`, every row of both; once step A is in it,
+  read `grouppermission` rows with `PermType < 10000` and `forkgrouppermission` rows with `PermType >= 10000`, as the program does. Read
+  both in one statement (`... FROM grouppermission ... UNION ALL ... FROM forkgrouppermission ...`): MyISAM locks both tables for the
+  statement, so a move in progress is seen whole. Unfiltered before the step is recorded, because step A copies before it deletes and
+  records the step last: a grant is then always in one table or both, never in neither. A missing table (MariaDB error 1146, a database
+  before step A) means `grouppermission` alone. The step's level comes from the program's build (as `FORK_STEP` does); the stand-ins
+  logic is unchanged.
+- **`/grouppermissions` is hand-written routes**, not the generic core handler (which serves one table with an integer key):
+  - a key parser (`grouppermission-<n>` or `forkgrouppermission-<n>`, the pattern of 3.2; 400 otherwise) and a formatter, one place;
+  - list: `SELECT 0 AS T, GroupPermNum AS N, ... FROM grouppermission WHERE PermType < 10000 AND <filters> UNION ALL SELECT 1, ForkGroupPermNum, ... FROM forkgrouppermission WHERE <filters> ORDER BY T, N LIMIT ? OFFSET ?`
+    (one statement, the filters bound as parameters, a `PermType` filter skipping the other table), the key made from `T` and `N`; before
+    step A is in `ForkMigrationsApplied` (or with error 1146), the `grouppermission` part alone and unfiltered;
+  - create: the table by `PermType`; the rules the specification states for a grant; the key of the new row; the event;
+  - update and delete: the row by key in its table; the `PermType` crossing check (422 `permission_table_change`); `last_admin` (409)
+    on delete as specified; `ETag` and `If-Match` as everywhere; the event with `Resource` `/grouppermissions/<key>` and `Key` null;
+  - a security log entry for each write, as the program's Security window writes one when a grant changes (`SecurityAdmin`,
+    "Permission '...' granted to '...'" and "... revoked from '...'"), so a grant made through the API is in the same audit trail.
+- **Grants:** `("forkgrouppermission", "SELECT")` in `grants.rs`, with INSERT, UPDATE and DELETE on both tables once the write routes
+  are served; the generated `deploy/db-setup/api-grants.sql` again (the owner applies it). Wherever it deletes a group's permissions
   (`deleteUserGroup`, when served) it deletes from both tables.
-- **The new resource** (3.2, item 1), when the core resources are served: reads and writes `forkgrouppermission` only, and refuses a
-  `PermType` below 10000; `/grouppermissions` refuses 10000 and up.
 - **Fixtures:** once the test database comes from a `new-database.sql` with step A, the fixtures insert the program's numbers (10000 and
   up) into `forkgrouppermission`: `tests/fixtures/core_seed.sql`'s 10200 row and the helpers in `crates/api/tests/common/mod.rs` (by the
-  number of the named permission). A test: a user whose group has `CommContacts` only in `forkgrouppermission` holds it; a stray 10200 row
-  left in `grouppermission` after the step does not grant it.
+  number of the named permission). Tests: a user whose group has `CommContacts` only in `forkgrouppermission` holds it; a stray 10200 row
+  left in `grouppermission` after the step does not grant it and is not listed; a list pages across the two tables; create picks the
+  table; an update that crosses tables is 422; a malformed key is 400 and an unknown one 404.
 - **`db apply`** runs step A and step B (section 4) like any SQL step of the pinned commit. Step B copies the published release's rows
   inside the server (`INSERT ... SELECT` of `longtext` rows, a few hundred megabytes at most): no client packet limit applies, but the
   deploy should allow it a minute.
@@ -318,9 +378,10 @@ Read from the specification at `c12aa9a` (the program's pin is `bb690c5`) and th
 
 The program's release with step A and the service release that reads `forkgrouppermission` are deployed together: the API's deploy
 applies the steps of the pinned commit, then starts the service that reads both tables; the program's update server then publishes the
-program. An older service still running while the steps apply loses the program's grants between step A's
-delete and its restart (seconds); a newer service against a database before step A reads `grouppermission` alone. Neither needs a switch
-or setting.
+program. An older service still running while the steps apply loses the program's grants between step A's delete and its restart
+(seconds); a newer service against a database before step A reads `grouppermission` alone. Neither needs a switch or setting. The
+program does not use `/grouppermissions` (it grants in its own Security window, on the database path, 2.4), so the program's generated
+client gains the new key's types at its next pin move without any caller changing.
 
 ## 4. The release rows
 
@@ -403,7 +464,7 @@ database has no such row; there only the table is created.
   told, with the reason, that computers on older releases cannot update until Recopy in Update Setup writes them again.
 - **A workstation on an older release** is refused by its guard, finds the new release in `documentmisc`, pulls it and from then on reads
   `forkreleasepart`. Nothing changes for it otherwise.
-- **The end, FORK-ROWS-2** (the next release, question 1): `Publish` stops writing `documentmisc`; a SQL step deletes its rows of types
+- **The end, FORK-ROWS-2** (the next release; the owner's answer 1): `Publish` stops writing `documentmisc`; a SQL step deletes its rows of types
   100 to 103 (`DELETE FROM documentmisc WHERE DocMiscType IN (100,101,102,103);`, with its log line); `DocumentMiscs` loses the six
   methods. The four `DocumentMiscType` values stay in the enum and in FORK-ENUMS as earlier values, never reused, because older releases
   read them. A workstation that was off for the whole of FORK-ROWS-1 then sees "This workstation needs the newer release." and is updated
@@ -489,11 +550,11 @@ the rows change in the same commit as the code:
 
 One package, two tracks that do not meet; the permissions track carries the API hand-off.
 
-1. This design is reviewed and the questions answered.
+1. This design is reviewed and the owner's questions answered (2026-12-12, section 10).
 2. **FORK-ROWS-1, permissions:** `ForkPermissionTables`, step A, `ForkGroupPermission` and its generated CRUD, `GroupPermissions`'
    routing, the other writers, the Central Manager's level check, `ForkRowsCheck`; the adoption plans and row check; tests. The API part
    (section 3) goes to the specification repository and the service's session at the same time; the program's pin moves to the
-   specification commit with `/forkgrouppermissions` (the generated client gains the new types, one track at a time).
+   specification commit with `/grouppermissions` keyed by `GroupPermKey` (the generated client gains the new types, one track at a time).
 3. **FORK-ROWS-1, release channel:** `ForkReleaseTables`, step B, `ForkReleaseParts`, `ForkReleases` through it, the dual write, the
    backup; tests.
 4. `db/init/new-database.sql` regenerated with MariaDB; the documents of section 8; the build of the touched projects and the targeted
@@ -501,19 +562,27 @@ One package, two tracks that do not meet; the permissions track carries the API 
 5. **FORK-ROWS-2**, in the release after it: step C, `Publish` without the old rows, `DocumentMiscs`' six methods removed, `ForkRowsCheck`
    adding `documentmisc`, the documents.
 
-## 10. Questions for the owner
+## 10. The owner's answers
 
-1. **How long do the release rows stay where older releases look?** Recommended: **one release.** The release with this package publishes
-   to both tables; the next release (FORK-ROWS-2) stops and deletes the old rows. A computer that does not start during that whole release
-   is updated with the setup. Alternatives: (a) keep writing both for good, so no computer ever needs the setup, but the rows never leave
-   `documentmisc` and each publish stores the release twice; (b) no window: the release that moves them deletes them, and every computer
-   is updated with the setup once; (c) a time instead of a release (a setting, say 90 days after the first publish to the new table).
-2. **The other fork-only numbers in Open Dental's columns** (1.3: audit entries under the program's permissions, the program's alert types
-   in alerts, their categories and subscriptions, the Patient Forms view preference, the OpenPMS API as a clearinghouse). Recommended:
-   **leave them**, stated in the migrations README beside the bookkeeping exception: they are the office's own records of kinds those
-   columns hold, apart from Open Dental's numbers by FORK-ENUMS' ranges, and moving them would split one list (the audit trail, the Alerts
-   menu, the clearinghouses) across two tables. Alternative: move each kind to a fork table in a package of its own, starting with the
-   configuration rows (`alertcategorylink`, `alertsub`), which are most like grants.
-3. **The API's shape for the program's grants.** Recommended: **a resource of their own, `/forkgrouppermissions`** (3.2), generated from the
-   new table like every core resource, with `/grouppermissions` keeping Open Dental's numbers. Alternative: one `/grouppermissions` over both
-   tables with a new key that says which table (for example a text key), which changes the generated resource and every client of it.
+The three questions of this design, asked and answered on 2026-12-12 ([owner-questions.md](../decisions/owner-questions.md#fork-rows-2026-12-12)).
+
+1. **How long the release rows stay where older releases look.** The owner: "One release (Recommended)". The release with this
+   package (FORK-ROWS-1) publishes to both tables; the next release (FORK-ROWS-2) stops and deletes the old rows (4.5). A computer that
+   does not start during that whole release is updated with the setup. Not chosen: writing both for good (every publish stores the
+   release twice and the rows never leave `documentmisc`); no window (every computer updated with the setup once); a time instead of a
+   release.
+2. **The other fork-only numbers in Open Dental's columns** (1.3). The owner: "Leave them, state the rule (Recommended)". They stay, as
+   values: the office's own records of kinds those columns hold, apart from Open Dental's numbers by FORK-ENUMS' ranges; moving them
+   would split one list (the audit trail, the Alerts menu, the clearinghouses) across two tables. The rule, in the migrations README beside
+   the bookkeeping exception: only rows of the program's own move to fork-only tables; the program's values in Open Dental's columns stay.
+   Not chosen: a fork table per kind, starting with `alertcategorylink` and `alertsub`.
+3. **The API's shape for the program's grants.** The owner asked for the context and then the pros and cons, and chose **"One resource,
+   table in the key"**: one `/grouppermissions` over both tables, keyed by `GroupPermKey` (3.2). The lead had recommended two resources,
+   `/grouppermissions` for Open Dental's numbers and a generated `/forkgrouppermissions` for the program's, because the two tables number
+   their rows independently, so a `GroupPermNum` cannot name a row of both, and two generated resources need no hand-written code. The
+   pros and cons the owner weighed:
+   - for one resource: a Security window reads a group's grants in one call, not two; a client never picks where a grant is written (the
+     server picks by `PermType`); one event stream for grants, not two;
+   - for two resources: both generated from the catalog like every core resource, where one resource is hand-written; each list pages
+     within one table, where one resource pages across two; integer keys that stay put, where a string key that names a table changes
+     form again if the storage changes again.
