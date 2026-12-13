@@ -22,13 +22,14 @@ namespace OpenPmsDentalBusiness.Api {
 		}
 
 		///<summary>A transport for address with this computer's settings: the database's client certificate (DataConnection.ClientCertificateThumbprint)
-		///and office CA (DataConnection.OfficeCaPath). Throws ApiConfigurationException when either is missing.</summary>
-		public static ApiTransport CreateTransportForThisComputer(ApiAddress apiAddress,TimeProvider timeProvider) {
+		///and office CA (DataConnection.OfficeCaPath). Throws ApiConfigurationException when either is missing. apiFailFast: told of every call's
+		///answer or its absence (PERF-FIX).</summary>
+		public static ApiTransport CreateTransportForThisComputer(ApiAddress apiAddress,TimeProvider timeProvider,ApiFailFast? apiFailFast=null) {
 			X509Certificate2Collection x509Certificate2CollectionCa=ApiServerCertificateValidator.LoadOfficeCa(DataConnectionBase.DataConnection.OfficeCaPath);
 			ApiServerCertificateValidator apiServerCertificateValidator=new ApiServerCertificateValidator(x509Certificate2CollectionCa,timeProvider);
 			X509Certificate2 x509Certificate2Client=ApiClientCertificate.FindInLocalMachine(DataConnectionBase.DataConnection.ClientCertificateThumbprint);
 			HttpClient httpClient=CreateHttpClient(apiAddress,x509Certificate2Client,apiServerCertificateValidator);
-			return new ApiTransport(apiAddress,httpClient,apiServerCertificateValidator);
+			return new ApiTransport(apiAddress,httpClient,apiServerCertificateValidator,null,true,timeProvider,apiFailFast);
 		}
 	}
 

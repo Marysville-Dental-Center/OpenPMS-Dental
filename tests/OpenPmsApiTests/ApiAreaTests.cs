@@ -146,7 +146,7 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
-		public void IsRouted_ApiDown_UnavailableThenFailsFastFor30Seconds() {
+		public void IsRouted_ApiDown_UnavailableThenFailsFastUntilAnAnswer() {
 			ManualTimeProvider manualTimeProvider=new ManualTimeProvider();
 			ApiFailFast apiFailFast=new ApiFailFast(manualTimeProvider);
 			int countAsked=0;
@@ -161,9 +161,13 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(1,countAsked);
 			manualTimeProvider.Advance(TimeSpan.FromSeconds(29));
 			Assert.ThrowsExactly<ApiAreaUnavailableException>(() => ApiRouting.IsRouted(ApiArea.Maintenance,true,funcDown,apiFailFast,ADDRESS));
-			Assert.AreEqual(1,countAsked,"Within 30 seconds the call fails at once, without waiting for the connect time-out.");
-			manualTimeProvider.Advance(TimeSpan.FromSeconds(1));
-			Assert.IsTrue(ApiRouting.IsRouted(ApiArea.Maintenance,true,CapabilitiesServingMaintenance,apiFailFast,ADDRESS),"Tried again.");
+			Assert.AreEqual(1,countAsked,"The call fails at once, without waiting for the connect time-out.");
+			//PERF-FIX (performance-fixes.md, 2.1): no time limit; only an answer ends it (the transport's, or the background recheck's).
+			manualTimeProvider.Advance(TimeSpan.FromMinutes(10));
+			Assert.ThrowsExactly<ApiAreaUnavailableException>(() => ApiRouting.IsRouted(ApiArea.Maintenance,true,CapabilitiesServingMaintenance,apiFailFast,
+				ADDRESS),"Capabilities kept from the opening are no answer.");
+			apiFailFast.NoteSuccess();
+			Assert.IsTrue(ApiRouting.IsRouted(ApiArea.Maintenance,true,CapabilitiesServingMaintenance,apiFailFast,ADDRESS),"An answer came: tried again.");
 			Assert.IsFalse(apiFailFast.IsFailing());
 			//An answer that refuses (a status) is not an outage, and the computer's setup (no user signed in, no certificate) is none either: neither fails fast.
 			Assert.ThrowsExactly<ApiException>(() => ApiRouting.IsRouted(ApiArea.Maintenance,true,

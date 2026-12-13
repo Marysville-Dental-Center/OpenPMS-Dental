@@ -40,36 +40,123 @@ namespace OpenPmsDentalBusiness.Api {
 		}
 	}
 
-	///<summary>Fail fast after an outage (docs/specs/maintenance-api.md, section 5): once a call found the API not answering, the routed areas'
-	///calls fail at once for Window instead of each waiting for the connect time-out; the first call after it tries again. Thread-safe.</summary>
+	///<summary>Fail fast after an outage (docs/specs/maintenance-api.md, section 5; PERF-FIX, docs/specs/performance-fixes.md, 2.1): once a call
+	///got no answer from the API (it could not connect, or the time ran out), the routed areas' calls fail at once instead of each waiting for the
+	///time-out, until an answer comes: any HTTP answer, a refusal or a server error included, from any call or from the background recheck. The
+	///transport notes both (ApiTransport). Thread-safe.</summary>
 	public sealed class ApiFailFast {
-		public static readonly TimeSpan Window=TimeSpan.FromSeconds(30);
-		private readonly TimeProvider _timeProvider;
+		///<summary>How often the background recheck asks the API's health while it is failing. Not a setting (performance-fixes.md, 2.1): calls fail
+		///at once whatever its value and the recheck runs in the background, so it only decides how soon the areas resume when nothing else has
+		///talked to the API; staff have nothing to decide there.</summary>
+		public static readonly TimeSpan RecheckInterval=TimeSpan.FromSeconds(30);
+		private readonly Func<TimeSpan,System.Threading.Tasks.Task> _funcDelay;
+		private readonly Action<Func<System.Threading.Tasks.Task>> _actionRunInBackground;
 		private readonly object _lock=new object();
-		private DateTimeOffset? _dateTimeFailed;
+		private bool _isFailing;
+		private bool _isRechecking;
+		private Action? _actionRecheck;
 
-		public ApiFailFast(TimeProvider timeProvider) {
-			_timeProvider=timeProvider;
+		///<summary>timeProvider times the recheck's wait. funcDelay and actionRunInBackground are for the tests (default: a delay of timeProvider,
+		///and Task.Run, a thread-pool thread).</summary>
+		public ApiFailFast(TimeProvider timeProvider,Func<TimeSpan,System.Threading.Tasks.Task>? funcDelay=null,
+			Action<Func<System.Threading.Tasks.Task>>? actionRunInBackground=null)
+		{
+			_funcDelay=funcDelay??(timeSpan => System.Threading.Tasks.Task.Delay(timeSpan,timeProvider));
+			_actionRunInBackground=actionRunInBackground??(func => System.Threading.Tasks.Task.Run(func));
 		}
 
-		///<summary>True within Window of the last failure.</summary>
+		///<summary>True from a call that got no answer until the next answer.</summary>
 		public bool IsFailing() {
 			lock(_lock) {
-				return _dateTimeFailed!=null && _timeProvider.GetUtcNow()-_dateTimeFailed.Value<Window;
+				return _isFailing;
 			}
 		}
 
-		public void NoteFailure() {
+		///<summary>True while the background recheck runs (at most one).</summary>
+		public bool IsRechecking() {
 			lock(_lock) {
-				_dateTimeFailed=_timeProvider.GetUtcNow();
+				return _isRechecking;
 			}
 		}
 
-		///<summary>The API answered: calls go through again at once (Retry on the board).</summary>
+		///<summary>The health check the background recheck runs: one call that ends in an answer or none, noted by the transport. Set by
+		///ApiConnection when it makes the transport; null stops the rechecks.</summary>
+		public void SetRecheck(Action? actionRecheck) {
+			lock(_lock) {
+				_actionRecheck=actionRecheck;
+			}
+		}
+
+		///<summary>A call got no answer. Starts the background recheck when none runs; never runs it on the caller's thread.</summary>
+		public void NoteFailure() {
+			bool isStarting;
+			lock(_lock) {
+				_isFailing=true;
+				isStarting=_actionRecheck!=null && !_isRechecking;
+				if(isStarting) {
+					_isRechecking=true;
+				}
+			}
+			if(isStarting) {
+				_actionRunInBackground(RecheckLoopAsync);
+			}
+		}
+
+		///<summary>The API answered: calls go through again at once.</summary>
 		public void NoteSuccess() {
 			lock(_lock) {
-				_dateTimeFailed=null;
+				_isFailing=false;
 			}
+		}
+
+		///<summary>While failing: waits RecheckInterval, then runs the health check, until an answer (its own or any other call's) ends the failure.
+		///One at a time (_isRechecking); the decision to stop and NoteFailure's decision to start are taken under the same lock.</summary>
+		private async System.Threading.Tasks.Task RecheckLoopAsync() {
+			try {
+				while(true) {
+					await _funcDelay(RecheckInterval).ConfigureAwait(false);
+					Action? actionRecheck;
+					lock(_lock) {
+						if(!_isFailing || _actionRecheck==null) {
+							_isRechecking=false;
+							return;
+						}
+						actionRecheck=_actionRecheck;
+					}
+					actionRecheck();
+					lock(_lock) {
+						if(!_isFailing) {
+							_isRechecking=false;
+							return;
+						}
+					}
+				}
+			}
+			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
+				lock(_lock) {
+					_isRechecking=false;
+				}
+				ApiLog.Write("The OpenPMS API's background recheck stopped: "+ex.GetType().Name);
+			}
+		}
+
+		///<summary>The background recheck's health check through apiTransport: one getHealth (no token; a 503 is the API's answer that it is not
+		///ready), limited to the connect time-out and not retried. The transport notes the answer or its absence and logs a failure; never throws an
+		///ApiException.</summary>
+		public static Action MakeHealthCheck(ApiTransport apiTransport) {
+			return () => {
+				ApiCall apiCall=new ApiCall(ApiOperations.GetHealth) {
+					Timeout=ApiHttp.ConnectTimeout,
+					IsRetryAllowed=false,
+					StatusesAsAnswer=new[] { 503 },
+				};
+				try {
+					apiTransport.Send<SystemHealth>(apiCall);
+				}
+				catch(ApiException) {
+					//Noted and logged by the transport: no answer keeps the areas failing, any answer ended it.
+				}
+			};
 		}
 	}
 }

@@ -185,13 +185,16 @@ namespace OpenPmsDentalBusiness.Api {
 		private readonly ApiServerCertificateValidator? _apiServerCertificateValidator;
 		private readonly Action<string> _actionLog;
 		private readonly TimeProvider _timeProvider;
+		///<summary>PERF-FIX (docs/specs/performance-fixes.md, 2.1): told of every call that got no answer and every answer; null notes nothing.</summary>
+		private readonly ApiFailFast? _apiFailFast;
 
 		public ApiAddress Address { get; }
 
 		///<summary>actionLog gets one line per failure (ApiException.ToLogLine and the reason of a refused certificate); null logs to the program's log
-		///folder OpenPmsApi.</summary>
+		///folder OpenPmsApi. apiFailFast, when given, is told of each call that got no answer (it could not connect, or the time ran out) and of
+		///each answer, whatever its status.</summary>
 		public ApiTransport(ApiAddress apiAddress,HttpClient httpClient,ApiServerCertificateValidator? apiServerCertificateValidator,
-			Action<string>? actionLog=null,bool isHttpClientOwned=true,TimeProvider? timeProvider=null)
+			Action<string>? actionLog=null,bool isHttpClientOwned=true,TimeProvider? timeProvider=null,ApiFailFast? apiFailFast=null)
 		{
 			Address=apiAddress;
 			_httpClient=httpClient;
@@ -199,6 +202,7 @@ namespace OpenPmsDentalBusiness.Api {
 			_actionLog=actionLog??ApiLog.Write;
 			_isHttpClientOwned=isHttpClientOwned;
 			_timeProvider=timeProvider??TimeProvider.System;
+			_apiFailFast=apiFailFast;
 		}
 
 		///<summary>Sends the call and returns the answer, or throws ApiException (ApiUnavailableException, ApiPreconditionFailedException,
@@ -349,6 +353,7 @@ namespace OpenPmsDentalBusiness.Api {
 				catch(ApiConnectionFailedException ex) {
 					ApiUnavailableException apiUnavailableException=new ApiUnavailableException(apiOperation.OperationId,ex.Message,ex.InnerException);
 					_actionLog(apiUnavailableException.ToLogLine()+(ex.Reason=="" ? "" : " "+ex.Reason));
+					_apiFailFast?.NoteFailure();
 					throw apiUnavailableException;
 				}
 			}
@@ -477,6 +482,7 @@ namespace OpenPmsDentalBusiness.Api {
 				throw new ApiConnectionFailedException("The OpenPMS API at "+Address+" did not answer within "+(int)timeout.TotalSeconds+" seconds.","",
 					false,ex);
 			}
+			_apiFailFast?.NoteSuccess();//an answer, whatever its status
 			using(httpResponseMessage) {
 				byte[] arrayAnswer;
 				try {
@@ -727,12 +733,15 @@ namespace OpenPmsDentalBusiness.Api {
 			}
 			catch(HttpRequestException ex) {
 				ApiConnectionFailedException apiConnectionFailedException=ConnectionFailed(apiOperation,ex);
+				_apiFailFast?.NoteFailure();
 				throw Fail(new ApiUnavailableException(apiOperation.OperationId,apiConnectionFailedException.Message,ex));
 			}
 			catch(OperationCanceledException ex) when(!cancellationToken.IsCancellationRequested) {
+				_apiFailFast?.NoteFailure();
 				throw Fail(new ApiUnavailableException(apiOperation.OperationId,"The OpenPMS API at "+Address+" did not answer within "
 					+(int)DefaultTimeout.TotalSeconds+" seconds.",ex));
 			}
+			_apiFailFast?.NoteSuccess();//an answer, whatever its status
 			int status=(int)httpResponseMessage.StatusCode;
 			string mediaType=httpResponseMessage.Content.Headers.ContentType?.MediaType??"";
 			if(status==200 && string.Equals(mediaType,MediaEventStream,StringComparison.OrdinalIgnoreCase)) {
@@ -751,6 +760,9 @@ namespace OpenPmsDentalBusiness.Api {
 					arrayAnswer=ReadBounded(httpResponseMessage,cancellationTokenSourceLinked.Token,false);
 				}
 				catch(Exception ex) when(ex is IOException || ex is ObjectDisposedException || ex is OperationCanceledException || ex is HttpRequestException) {
+					if(!cancellationToken.IsCancellationRequested) {
+						_apiFailFast?.NoteFailure();
+					}
 					throw Fail(new ApiUnavailableException(apiOperation.OperationId,"The OpenPMS API at "+Address+" stopped while answering.",ex));
 				}
 				//A failure status: problem details to an ApiException, as for every other call.

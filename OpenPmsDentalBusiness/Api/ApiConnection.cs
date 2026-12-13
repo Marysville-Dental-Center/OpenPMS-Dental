@@ -32,7 +32,8 @@ namespace OpenPmsDentalBusiness.Api {
 
 		///<summary>The ETags read in this sign-in's session; cleared when it ends.</summary>
 		public static ApiETags ETags { get; }=new ApiETags();
-		///<summary>Fail fast after the API did not answer (MAINT-API-1), for every routed area of this workstation.</summary>
+		///<summary>Fail fast after the API did not answer (MAINT-API-1), for every routed area of this workstation; the transport notes every call's
+		///answer or its absence, and a background getHealth finds the API again (PERF-FIX, docs/specs/performance-fixes.md, 2.1).</summary>
 		public static ApiFailFast FailFast { get; }=new ApiFailFast(TimeProvider.System);
 		///<summary>For ApiRouting.IsRouted: opens this sign-in's session when it is not open (GetSession's exceptions), then what the server serves.
 		///</summary>
@@ -103,7 +104,8 @@ namespace OpenPmsDentalBusiness.Api {
 					throw new ApiConfigurationException("No user is signed in.");
 				}
 				if(_apiTransport==null) {
-					_apiTransport=ApiHttp.CreateTransportForThisComputer(apiAddress,TimeProvider.System);
+					_apiTransport=ApiHttp.CreateTransportForThisComputer(apiAddress,TimeProvider.System,FailFast);
+					FailFast.SetRecheck(ApiFailFast.MakeHealthCheck(_apiTransport));//PERF-FIX: the background recheck while the API does not answer
 				}
 				apiTransport=_apiTransport;
 				generation=_generationSignIn;

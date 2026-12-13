@@ -57,7 +57,7 @@ namespace OpenPmsDentalBusiness.Api {
 
 		///<summary>Whether the business methods of the area go to the API on this workstation: true for every area of this build when this
 		///sign-in's server serves it. Throws ApiAreaUnavailableException when it cannot be used (no API address on this computer, not served, the
-		///API down, or down a moment ago: ApiFailFast), and ApiConfigurationException when no user is signed in or the certificate is not set up.
+		///API down: a call got no answer and none has answered since, ApiFailFast), and ApiConfigurationException when no user is signed in or the certificate is not set up.
 		///Never false in the program, unless a test sets FuncIsRoutedOverride.</summary>
 		public static bool IsRouted(ApiArea apiArea) {
 			if(FuncIsRoutedOverride!=null) {
@@ -101,7 +101,7 @@ namespace OpenPmsDentalBusiness.Api {
 			if(systemCapabilities==null || !IsApiVersionSupported(systemCapabilities.ApiVersion) || !IsAreaServed(systemCapabilities,apiArea)) {
 				throw ApiAreaUnavailableException.MakeNotServed(apiArea);
 			}
-			apiFailFast.NoteSuccess();
+			//PERF-FIX (performance-fixes.md, 2.1): capabilities kept from the session's opening are no answer; only the transport notes success.
 			return true;
 		}
 
