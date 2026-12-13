@@ -2497,3 +2497,9 @@ landed (CLAUDE.md, "Fast iterations").
 The owner approved G-OS-ALERTS (the alerts the OpenPMS API raises: the Alerts window with a maintenance reminder and a stock alert,
 Time Synch's check box and Chart > General's radiology text; [OS-ALERTS](../port-notes/OS-ALERTS.md)): "Approve". The approved
 pictures are in [approved.tsv](../../tests/WindowChecksTests/UiApproved/approved.tsv).
+
+## Patient merge moves recalls through the OpenPMS API, in this batch (2026-12-12)
+
+With the recalls area routed through the API (SP-RECALL), Merge Patients still moved `recall.PatNum` itself. The owner: "API
+operation, this batch (Recommended)". Merge Patients through the API (`mergePatients`, spec 1d7ec5c; the SP-STMT answer above) moves
+the recall rows, so it ships in the same release as SP-RECALL and the program no longer writes recall rows in a merge.
