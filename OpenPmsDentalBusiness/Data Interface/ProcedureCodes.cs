@@ -324,6 +324,28 @@ namespace OpenPmsDentalBusiness{
 			return new ProcedureCode();
 		}
 
+		///<summary>PERF-FIX (docs/specs/performance-fixes.md, 4): the code from the cache, and from the database only when the cache does not have it
+		///(a code added on another computer whose signal has not arrived). A new instance when neither has it, or for 0. listProcedureCodesFromDb,
+		///when given, keeps the codes read from the database, so a caller that asks for many reads each missing code once.</summary>
+		public static ProcedureCode GetProcCodeCacheFirst(long codeNum,Dictionary<long,ProcedureCode> dictProcedureCodesFromDb=null) {
+			Meth.NoCheckMiddleTierRole();
+			if(codeNum==0) {
+				return new ProcedureCode();
+			}
+			ProcedureCode procedureCode=_procedureCodeCache.GetFirstOrDefaultFromList(x => x.CodeNum==codeNum);
+			if(procedureCode!=null) {
+				return procedureCode;
+			}
+			if(dictProcedureCodesFromDb!=null && dictProcedureCodesFromDb.TryGetValue(codeNum,out procedureCode)) {
+				return procedureCode;
+			}
+			procedureCode=GetProcCodeFromDb(codeNum);
+			if(dictProcedureCodesFromDb!=null) {
+				dictProcedureCodesFromDb[codeNum]=procedureCode;
+			}
+			return procedureCode;
+		}
+
 		///<summary>Gets code from db to avoid having to constantly refresh in FormProcCodes</summary>
 		public static ProcedureCode GetProcCodeFromDb(long codeNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {

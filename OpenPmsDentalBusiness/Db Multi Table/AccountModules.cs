@@ -215,6 +215,36 @@ namespace OpenPmsDentalBusiness {
 			return retVal;
 		}
 
+		///<summary>PERF-FIX (docs/specs/performance-fixes.md, 4): each claim's adjustment total as the account shows it (adjAmt_): the sum of the
+		///adjustments of the claim's procedures, every procedure once per claim (a procedure on two claims counts for each, as before), from the
+		///claim-procedure rows (ClaimNum, ProcNum) and one read of the procedures' adjustment sums through funcGetTable (the caller's connection).
+		///Keyed by ClaimNum as text; no query when there are no rows.</summary>
+		public static Dictionary<string,double> GetAdjTotalsByClaim(DataTable rawProcNumsClaim,Func<string,DataTable> funcGetTable) {
+			Meth.NoCheckMiddleTierRole();
+			Dictionary<string,double> dictAdjTotalsByClaim=new Dictionary<string,double>();
+			if(rawProcNumsClaim.Rows.Count==0) {
+				return dictAdjTotalsByClaim;
+			}
+			List<long> listProcNums=rawProcNumsClaim.Rows.OfType<DataRow>().Select(x => x.Field<long>("ProcNum")).Distinct().ToList();
+			string command="SELECT ProcNum,SUM(AdjAmt) AdjTotal FROM adjustment "
+				+"WHERE ProcNum IN("+string.Join(",",listProcNums.Select(x => POut.Long(x)))+") "
+				+"GROUP BY ProcNum";
+			Dictionary<long,double> dictAdjTotalsByProc=new Dictionary<long,double>();
+			foreach(DataRow dataRow in funcGetTable(command).Rows) {
+				dictAdjTotalsByProc[PIn.Long(dataRow["ProcNum"].ToString())]=PIn.Double(dataRow["AdjTotal"].ToString());
+			}
+			foreach(IGrouping<string,DataRow> groupClaim in rawProcNumsClaim.Rows.OfType<DataRow>().GroupBy(x => x["ClaimNum"].ToString())) {
+				double adjTotal=0;
+				foreach(long procNum in groupClaim.Select(x => x.Field<long>("ProcNum")).Distinct()) {
+					if(dictAdjTotalsByProc.TryGetValue(procNum,out double adjTotalProc)) {
+						adjTotal+=adjTotalProc;
+					}
+				}
+				dictAdjTotalsByClaim[groupClaim.Key]=adjTotal;
+			}
+			return dictAdjTotalsByClaim;
+		}
+
 		///<summary>If intermingled=true the patnum of any family member will get entire family intermingled.  toDate should not be Max, or PayPlan amort will include too many charges.  The 10 days will not be added to toDate until creating the actual amortization schedule.</summary>
 		public static DataSet GetStatementDataSet(Statement stmt,bool isComputeAging=true,bool doIncludePatLName=false){
 			//long patNum,bool singlePatient,DateTime fromDate,DateTime toDate,bool intermingled) {
@@ -1616,11 +1646,21 @@ namespace OpenPmsDentalBusiness {
 			if(!isInvoice && statement.StatementType!=StmtType.LimitedStatement) {
 				rawProcNumsClaim=dataConnection.GetTable(command);
 			}
+			//PERF-FIX (docs/specs/performance-fixes.md, 4): the claim-procedure rows grouped by claim once, and the adjustments of every procedure on
+			//the family's claims read in one query in this method's connection, instead of one query (Adjustments.GetTotForProcs) per claim.
+			Dictionary<string,List<DataRow>> dictClaimProcRows=rawProcNumsClaim.Rows.OfType<DataRow>().GroupBy(x => x["ClaimNum"].ToString())
+				.ToDictionary(x => x.Key,x => x.ToList());
+			Dictionary<string,double> dictAdjTotalsByClaim=new Dictionary<string,double>();
+			if(rawClaim.Rows.Count>0) {
+				dictAdjTotalsByClaim=GetAdjTotalsByClaim(rawProcNumsClaim,x => dataConnection.GetTable(x));
+			}
 			foreach(DataRow rcRow in rawClaim.Rows) {//rawClaim will have 0 rows if isInvoice or StatementType is LimitedStatement
 				if(rawProcNumsClaim.Rows.Count==0) {
 					break;
 				}
-				List<DataRow> listRowMatches=rawProcNumsClaim.Rows.OfType<DataRow>().ToList().FindAll(x => x["ClaimNum"].ToString()==rcRow["ClaimNum"].ToString());
+				if(!dictClaimProcRows.TryGetValue(rcRow["ClaimNum"].ToString(),out List<DataRow> listRowMatches)) {
+					listRowMatches=new List<DataRow>();
+				}
 				Dictionary<long,List<DataRow>> dictProcNumRows=listRowMatches.GroupBy(x => x.Field<long>("ProcNum"))
 					.ToDictionary(x => x.Key,x => x.ToList());
 				if(dictProcNumRows.Count>0) {
@@ -1632,7 +1672,7 @@ namespace OpenPmsDentalBusiness {
 					}
 					rcRow["procAmt_"]=procAmt_;
 					//Take every unique ProcNum and get every adjustment associated.
-					rcRow["adjAmt_"]=Adjustments.GetTotForProcs(dictProcNumRows.Keys.ToList()).ToStringNetFx();
+					rcRow["adjAmt_"]=dictAdjTotalsByClaim[rcRow["ClaimNum"].ToString()].ToStringNetFx();
 				}
 			}
 			DateTime daterec;

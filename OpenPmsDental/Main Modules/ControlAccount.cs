@@ -3290,7 +3290,7 @@ namespace OpenPmsDental {
 				GridRow row=new GridRow();
 				row.Cells.Add(PIn.DateT(table.Rows[i]["DateService"].ToString()).ToShortDateString());
 				long codeNum=PIn.Long(table.Rows[i]["CodeNum"].ToString());
-				ProcedureCode procedureCode=ProcedureCodes.GetProcCodeFromDb(codeNum);
+				ProcedureCode procedureCode=ProcedureCodes.GetProcCodeCacheFirst(codeNum);//PERF-FIX (performance-fixes.md, 4): the cache first
 				row.Cells.Add(procedureCode.ProcCode);
 				double insPayEst=PIn.Double(table.Rows[i]["InsPayEst"].ToString());
 				double writeOff=PIn.Double(table.Rows[i]["WriteOff"].ToString());

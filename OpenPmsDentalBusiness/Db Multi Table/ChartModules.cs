@@ -133,13 +133,11 @@ namespace OpenPmsDentalBusiness {
 				Dictionary<string,List<DataRow>> dictNotes=rawNotes.Select().GroupBy(x => x["ProcNum"].ToString())
 					.ToDictionary(x => x.Key,x => x.OrderByDescending(y => PIn.DateT(y["EntryDateTime"].ToString()))
 						.ThenByDescending(y => PIn.Long(y["ProcNoteNum"].ToString())).ToList());
-				Dictionary<string,ProcedureCode> dictProcCodes=ProcedureCodes.GetAllCodes().GroupBy(x => x.CodeNum)
-					.ToDictionary(x => x.Key.ToString(),x => x.First());
+				//PERF-FIX (docs/specs/performance-fixes.md, 4): each code from the cache, and from the database only for a code the cache does not
+				//have, once per code per refresh, instead of the whole procedurecode table read on every refresh.
+				Dictionary<long,ProcedureCode> dictProcCodesFromDb=new Dictionary<long,ProcedureCode>();
 				foreach(DataRow rowProc in rawProcs.Rows) {
-					ProcedureCode procCode;
-					if(!dictProcCodes.TryGetValue(rowProc["CodeNum"].ToString(),out procCode)) {
-						procCode=ProcedureCodes.GetProcCode(PIn.Long(rowProc["CodeNum"].ToString()));
-					}
+					ProcedureCode procCode=ProcedureCodes.GetProcCodeCacheFirst(PIn.Long(rowProc["CodeNum"].ToString()),dictProcCodesFromDb);
 					row=table.NewRow();
 					row["AbbrDesc"]=rowProc["AbbrDesc"].ToString();
 					row["aptDateTime"]=PIn.DateT(rowProc["AptDateTime"].ToString());
