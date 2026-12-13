@@ -117,6 +117,9 @@ namespace OpenPmsDental{
 		private Dictionary<long,TaskList> _dictionaryAllTaskLists;
 		///<summary>Tracks reminder tasks that were not allowed to popup because we had too many FormTaskEdit windows open already.</summary>
 		private List<Task> _listTasksRemindersOverLimit=null;
+		///<summary>CATCHUP-PROG (docs/specs/catch-up-program.md, section 3): how far the reminders have been checked, so one that came due while the
+		///computer was idle pops up once when it is active again, and none pops up twice for the same due time.</summary>
+		private readonly TaskReminderCatchUp _taskReminderCatchUp=new TaskReminderCatchUp();
 		///<summary>Tracks the normal (non-reminder) tasks for the currently logged in user.  Is null until the first signal refresh.</summary>
 		private List<long> _listTaskNumsNormal=null;
 		///<summary>Tracks the UserNum of the user for which the _listReminderTaskNums and _listOtherTaskNums belong to so we can compensate for different users logging off/on.</summary>
@@ -3262,6 +3265,7 @@ namespace OpenPmsDental{
 		}
 
 		private void PreprocessForTasks(){
+			List<Task> listTasksDueReminders;
 			if(_userNumTasks!=Security.CurUser.UserNum //The user has changed since the last signal tick was run (when logoff then logon),
 				|| _listTasksReminders==null || _listTaskNumsNormal==null)//or first time processing signals since the program started.
 			{
@@ -3272,6 +3276,8 @@ namespace OpenPmsDental{
 				_listTasksReminders=new List<Task>();
 				_listTasksRemindersOverLimit=new List<Task>();
 				List<UserOdPref> listUserOdPrefsBlockedTasks=UserOdPrefs.GetByUserAndFkeyType(Security.CurUser.UserNum,UserOdFkeyType.TaskListBlock);
+				List<Task> listTasksRemindersShown=new List<Task>();
+				DateTime dateTimeRemindersChecked=DateTime.Now;
 				if(_dictionaryAllTaskLists==null || listTasksRefreshed.Exists(x => !_dictionaryAllTaskLists.ContainsKey(x.TaskListNum))) {//Refresh dict if needed.
 					_dictionaryAllTaskLists=TaskLists.GetAll().ToDictionary(x => x.TaskListNum);
 				}
@@ -3305,6 +3311,7 @@ namespace OpenPmsDental{
 							if((isTrackedByUser && listTasksRefreshed[i].IsUnread) || (!isTrackedByUser && listTasksRefreshed[i].TaskStatus==TaskStatusEnum.New)) {//See def of task.IsUnread
 								//NOTE: POPUPS ONLY HAPPEN IF THEY ARE MARKED AS NEW. (Also, they will continue to pop up as long as they are marked "new")
 								TaskPopupHelper(listTasksRefreshed[i],listUserOdPrefsBlockedTasks);
+								listTasksRemindersShown.Add(listTasksRefreshed[i]);
 							}
 						}
 					}
@@ -3313,14 +3320,13 @@ namespace OpenPmsDental{
 				//The user will load the appt module eventually and these refreshes are the only updates the appointment module receives for reminders.
 				controlAppt.RefreshReminders(_listTasksReminders);
 				_dateReminderRefresh=DateTime.Today;
+				_taskReminderCatchUp.Start(dateTimeRemindersChecked,listTasksRemindersShown);
 				Logger.LogToPath("CurUser change",LogPath.Signals,LogPhase.End);
 			}
-			//Check to see if a reminder task became due between the last signal interval and the current signal interval.
-			else if(_listTasksReminders.FindAll(x => x.DateTimeEntry <= DateTime.Now
-				&& x.DateTimeEntry >= DateTime.Now.AddSeconds(-PrefC.GetInt(PrefName.ProcessSigsIntervalInSecs))).Count > 0)
+			//Check to see if a reminder task became due since the last pass: within the last signal interval as before, or (CATCHUP-PROG) earlier,
+			//while the computer was idle and no pass ran, when it is still New or unread as the database has it now.
+			else if((listTasksDueReminders=GetDueReminders()).Count > 0)
 			{
-				List<Task> listTasksDueReminders=_listTasksReminders.FindAll(x => x.DateTimeEntry <= DateTime.Now
-					&& x.DateTimeEntry >= DateTime.Now.AddSeconds(-PrefC.GetInt(PrefName.ProcessSigsIntervalInSecs)));
 				Logger.LogToPath("Reminder task due",LogPath.Signals,LogPhase.Start);
 				List<Signalod> listSignalods=new List<Signalod>();
 				for(int i=0;i<listTasksDueReminders.Count;i++) {
@@ -3718,6 +3724,19 @@ namespace OpenPmsDental{
 			if(listSignalodsTasks.Count > 0 || listTasksPopup.Count>0) {
 				UserControlTasks.RefreshTasksForAllInstances(listSignalodsTasks);
 			}
+		}
+
+		///<summary>CATCHUP-PROG: the reminders due since the last pass (TaskReminderCatchUp). A reminder missed while the computer was idle is read
+		///again from the database, so one read, done or moved meanwhile does not pop up.</summary>
+		private List<Task> GetDueReminders() {
+			if(PrefC.GetBool(PrefName.TasksUseRepeating)) {//Reminders are not used with repeating tasks (the list is empty then).
+				return new List<Task>();
+			}
+			long userNum=Security.CurUser.UserNum;
+			long clinicNum=Clinics.ClinicNum;
+			return _taskReminderCatchUp.GetDue(_listTasksReminders,DateTime.Now,PrefC.GetInt(PrefName.ProcessSigsIntervalInSecs),
+				PrefC.GetBool(PrefName.TasksNewTrackedByUser),
+				listTaskNums => Tasks.GetNewTasksThisUser(userNum,clinicNum,listTaskNums).FindAll(x => !string.IsNullOrEmpty(x.ReminderGroupId)));
 		}
 
 		///<summary>Takes one task and determines if it should popup for the current user.  Displays task popup if needed.</summary>

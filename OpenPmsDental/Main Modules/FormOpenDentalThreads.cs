@@ -91,7 +91,6 @@ namespace OpenPmsDental {
 					//OS-ALERTS (docs/specs/od-service-jobs-api.md, section 3): the clock check and the maintenance reminders are the OpenPMS API's alert
 					//checks (ClockCheck, MaintenanceReminders); their threads are gone, with no fallback here.
 					Logger.LogActionIfOverTimeLimit("CheckAlerts",LogPath.Threads,() => CheckAlerts(doRunOnThread: true));
-					Logger.LogActionIfOverTimeLimit("BeginVendorJobsThread",LogPath.Threads,() => BeginVendorJobsThread());
 					Logger.LogActionIfOverTimeLimit("BeginWorkflowAlertsThread",LogPath.Threads,() => BeginWorkflowAlertsThread());
 					Logger.LogActionIfOverTimeLimit("BeginApiEventsThread",LogPath.Threads,() => BeginApiEventsThread());//API-EVENTS
 					Logger.LogActionIfOverTimeLimit("BeginUpdateCheckThread",LogPath.Threads,() => BeginUpdateCheckThread());//UPDATE-CHECK
@@ -121,7 +120,6 @@ namespace OpenPmsDental {
 						case FormODThreadNames.UpdateFormText:
 						case FormODThreadNames.WebSync:
 						case FormODThreadNames.CheckAlerts:
-						case FormODThreadNames.VendorJobs:
 						default:
 							//Add these to our list so we can wait on them to exit before restarting the threads next time.
 							_listThreadExitWaitHandles.AddRange(ODThread.QuitAsyncThreadsByGroupName(threadName.GetDescription()));
@@ -164,17 +162,6 @@ namespace OpenPmsDental {
 			odThread.GroupName=FormODThreadNames.CanadianItransCarrier.GetDescription();
 			odThread.Name=FormODThreadNames.CanadianItransCarrier.GetDescription();
 			odThread.Start();
-		}
-
-		#endregion
-		#region VendorJobsThread
-
-		///<summary>Starts the vendor-direct job host (VendorDirect.VendorJobHost), which starts no thread unless a vendor package added a job.</summary>
-		private void BeginVendorJobsThread() {
-			if(IsThreadAlreadyRunning(FormODThreadNames.VendorJobs)) {
-				return;
-			}
-			VendorDirect.VendorJobHost.Start(FormODThreadNames.VendorJobs.GetDescription());
 		}
 
 		#endregion
@@ -255,9 +242,22 @@ namespace OpenPmsDental {
 				return;
 			}
 			int claimReportRetrieveIntervalMS=(int)CodeBase.ODTimeSpan.FromMinutes(PrefC.GetInt(PrefName.ClaimReportReceiveInterval)).TotalMilliseconds;
+			//CATCHUP-PROG (docs/specs/catch-up-program.md, section 2): a time of day (interval 0) used to run once and end the thread, so a sign-in
+			//before the time retrieved nothing that day. The thread now looks every minute; the first run at sign-in is as before (it retrieves
+			//when a set time was missed, and imports reports downloaded by hand), and later runs only when the set time has come.
+			bool isTimeOfDayMode=claimReportRetrieveIntervalMS<=0;
+			if(isTimeOfDayMode) {
+				claimReportRetrieveIntervalMS=(int)TimeSpan.FromMinutes(1).TotalMilliseconds;
+			}
+			bool isFirstRun=true;
 			ODThread odThread=new ODThread(claimReportRetrieveIntervalMS,(o) => {
 				string claimReportComputer=PrefC.GetString(PrefName.ClaimReportComputerName);
 				if(claimReportComputer=="" || claimReportComputer!=Dns.GetHostName()) {
+					return;
+				}
+				bool isFirstRunNow=isFirstRun;
+				isFirstRun=false;
+				if(isTimeOfDayMode && !isFirstRunNow && !Clearinghouses.IsTimeToRetrieveReportsAutomatic()) {
 					return;
 				}
 				//Only run for the selected clinic, if clinics are enabled. API-EVENTS: the OpenPMS API clearinghouse is skipped while the event stream
@@ -752,6 +752,9 @@ namespace OpenPmsDental {
 			Dashboard,
 			RegistrationKeyIsDisabled,
 			DataReaderNullMonitor,
+			///<summary>Not used. The vendor job host's thread was removed by CATCHUP-PROG (owner, 2026-12-13: no periodic work on practice computers;
+			///docs/specs/catch-up-program.md, section 5). Kept so the later values keep their numbers.</summary>
+			[Obsolete]
 			VendorJobs,
 			///<summary>Not used. The maintenance reminders' thread was removed by OS-ALERTS: the OpenPMS API's MaintenanceReminders raises them. Kept so
 			///the later values keep their numbers.</summary>

@@ -5,7 +5,8 @@ could not run does what it missed when it is back, once each and never twice. Mo
 "Periodic work runs in the OpenPMS API", 2026-12-12), but a few timers are still the program's, by earlier decisions or because their
 area is still on the database path. An audit of those timers against the new rule found the four items below; the owner decided the open
 ones on 2026-12-13 ([owner-questions.md](../decisions/owner-questions.md#catchup-prog-the-programs-periodic-work-catches-up-2026-12-13)).
-Package **CATCHUP-PROG**. Status: **design**; items 1, 2 and 4 are built from it, item 3 waits for its API part (section 4).
+Package **CATCHUP-PROG**. Status: items 1, 2 and 4 **built** ([port note CATCHUP-PROG](../port-notes/CATCHUP-PROG.md)); item 3 waits
+for its API part (section 4).
 
 ## Contents
 
@@ -119,7 +120,7 @@ OpenPMS API (OS-VENDOR, OS-BILLING), so no job class is left: the thread found n
 
 **The owner's answer** (question 4): "Remove it (Recommended)". So no periodic work can return to practice computers through it.
 
-**Removed:** `OpenPmsDental/Logic/VendorDirect/VendorJobHost.cs`, `BeginVendorJobsThread` and the `VendorJobs` thread name, and
+**Removed:** `OpenPmsDental/Logic/VendorDirect/VendorJobHost.cs`, `BeginVendorJobsThread` (the `VendorJobs` thread name stays, unused), and
 `OpenPmsDentalBusiness/VendorDirect/VendorJobs.cs` (`IVendorBackgroundJob`, `IVendorJobLease`, `VendorJobLeaseValue`, `VendorJobLease`,
 `VendorJobScheduler`). No fork table and no preference belongs to it.
 
@@ -132,8 +133,8 @@ are rows of the program's own in Open Dental's table, which the program does not
 has none. The hiding (`ProgramProperties.FilterProperties`, the copy to clinics, Edge Express setup) goes with them.
 
 **Tests:** the scheduler's and the lease's tests are removed with the code; a test checks that no type named `VendorJobHost`,
-`VendorJobScheduler` or `IVendorBackgroundJob` exists in the program's assemblies and that the thread names have no `VendorJobs`, and the
-step's test checks it deletes the lease rows only.
+`VendorJobScheduler` or `IVendorBackgroundJob` exists in the program's assemblies and that no thread starts it (the thread name
+`VendorJobs` stays, obsolete, so later values keep their numbers), and the step's test checks it deletes the lease rows only.
 
 ## 6. The weekly signal purge
 
@@ -159,7 +160,7 @@ Time comes from parameters (the functions take `now`), so no test waits on the c
 
 ## 8. Documents
 
-A port note (CATCHUP-PROG), a line in the release notes, the roadmap item (section 6), the fork migration
+A port note ([CATCHUP-PROG](../port-notes/CATCHUP-PROG.md)), a line in the release notes, the roadmap item (section 6), the fork migration
 README's step row, the vendor-direct and OS-VENDOR notes that named the job host. No window's look changes, so no gallery.
 
 ## 9. Questions

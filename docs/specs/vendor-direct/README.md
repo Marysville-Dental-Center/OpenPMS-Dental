@@ -784,6 +784,7 @@ Where specs disagree, the following wins:
   - CareCredit: batch QuickScreen and result polling, if implemented
   - later, Gmail and Microsoft 365 inbox polling (both specs' open question)
 
-  It is the interim until a local service host exists (the decoupling plan's rule 6).
+  It is the interim until a local service host exists (the decoupling plan's rule 6). **Removed** (CATCHUP-PROG, owner 2026-12-13): every
+  job moved to the OpenPMS API, and periodic work runs there ([catch-up-program.md](../catch-up-program.md#5-the-empty-job-scheduler-removed)).
 - **`ProductIdentity`**: the product name and version used in sender fields and `User-Agent`.
 - **`tests/VendorDirectTests`**: a test project with a wildcard include, plus a fake `HttpMessageHandler` and a `CDT` round-trip helper for every package.

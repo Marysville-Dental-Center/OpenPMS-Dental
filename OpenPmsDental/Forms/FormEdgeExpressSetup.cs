@@ -371,9 +371,6 @@ namespace OpenPmsDental {
 				_program.Enabled=checkEnabled.Checked;
 				Programs.Update(_program);
 			}
-			//The vendor job host keeps its lease in a row of this program. Sync from the cache's current copy, so this window never writes a stale lease.
-			_listProgramProperties.RemoveAll(x => VendorJobLease.IsLeaseProperty(x.PropertyDesc));
-			_listProgramProperties.AddRange(ProgramProperties.GetForProgram(_program.ProgramNum).FindAll(x => VendorJobLease.IsLeaseProperty(x.PropertyDesc)));
 			ProgramProperties.Sync(_listProgramProperties,_program.ProgramNum);
 			LogAuthKeyChanges();
 			string strEdgeExpressOnlinePaymentsEnabled=EdgeExpressProps.IsOnlinePaymentsEnabled;

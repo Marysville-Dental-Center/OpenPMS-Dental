@@ -512,21 +512,10 @@ namespace OpenPmsDentalBusiness {
 			double minutesDiff=DateTime.Now.Subtract(dateTimeLastReport).TotalMinutes;
 			result.Msg="";
 			if(isAutomaticMode) {
-				if(minutesClaimReportReceiveInternal!=0) { //preference is set instead of pref for specific time. 
-					if(minutesDiff < minutesClaimReportReceiveInternal) {
-						//Automatically retrieving reports from this computer and the report interval has not passed yet.
-						result.IsSuccess=false;
-						return result;
-					}
-				}
-				else {//pref is set for specific time, not interval
-					if(DateTime.Now.TimeOfDay < timeToReceive.TimeOfDay //We haven't reach to the time to retrieve
-						|| dateTimeLastReport.Date==DateTime.Today)//Or we have already retrieved today
-					{
-						//Automatically retrieving reports and the time has not come to pass yet
-						result.IsSuccess=false;
-						return result;
-					}
+				//CATCHUP-PROG (docs/specs/catch-up-program.md, section 2): in time mode, due when the last run is before the most recent set time.
+				if(!IsTimeToRetrieveAutomatic(DateTime.Now,dateTimeLastReport,minutesClaimReportReceiveInternal,timeToReceive)) {
+					result.IsSuccess=false;
+					return result;
 				}
 			}
 			else if(minutesDiff < 1) {
@@ -538,6 +527,33 @@ namespace OpenPmsDentalBusiness {
 			}
 			result.IsSuccess=true;
 			return result;
+		}
+
+		///<summary>CATCHUP-PROG: true when the claim report timer should retrieve now, read from the preferences (the last run from the database).
+		///The thread asks this each minute in time mode before it does anything else.</summary>
+		public static bool IsTimeToRetrieveReportsAutomatic() {
+			Meth.NoCheckMiddleTierRole();
+			return IsTimeToRetrieveReports(true).IsSuccess;
+		}
+
+		///<summary>CATCHUP-PROG (docs/specs/catch-up-program.md, section 2): the automatic retrieval's rule, free of the database. Interval mode
+		///(intervalMinutes not 0): due once intervalMinutes have passed since dateTimeLast. Time mode: due when dateTimeLast is before the most
+		///recent set time (GetLastReceiveTime), so it runs at the time every day and once after a missed day, never twice.</summary>
+		public static bool IsTimeToRetrieveAutomatic(DateTime dateTimeNow,DateTime dateTimeLast,double intervalMinutes,DateTime timeOfDay) {
+			if(intervalMinutes!=0) {
+				return dateTimeNow.Subtract(dateTimeLast).TotalMinutes>=intervalMinutes;
+			}
+			return dateTimeLast<GetLastReceiveTime(dateTimeNow,timeOfDay);
+		}
+
+		///<summary>CATCHUP-PROG: the most recent set time at or before dateTimeNow: today's once it has come, otherwise yesterday's. Only the time
+		///of day of timeOfDay counts.</summary>
+		public static DateTime GetLastReceiveTime(DateTime dateTimeNow,DateTime timeOfDay) {
+			DateTime dateTimeToday=dateTimeNow.Date+timeOfDay.TimeOfDay;
+			if(dateTimeNow<dateTimeToday) {
+				return dateTimeToday.AddDays(-1);
+			}
+			return dateTimeToday;
 		}
 
 		private static void RetrieveReportsAutomaticHelper(Clearinghouse clearinghouseClin,Clearinghouse clearinghouseHq,long clearinghouseNumDefault

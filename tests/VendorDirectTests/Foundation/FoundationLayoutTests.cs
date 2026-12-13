@@ -1,5 +1,5 @@
 // Tests that the vendor-direct scaffolding (README section 3) stays in place: the program names, the project wildcards, the business-layer stubs
-// that later packages fill in, and the registry and job host. Files that later packages own are tested by those packages.
+// that later packages fill in, and the registry; the job host is gone (CATCHUP-PROG). Files that later packages own are tested by those packages.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.IO;
@@ -78,16 +78,31 @@ namespace VendorDirectTests.Foundation {
 		}
 
 		[TestMethod]
-		public void ProgramProject_HasTheRegistryAndJobHost() {
+		public void ProgramProject_HasTheRegistry() {
 			//Only the foundation's own files. The forms and helpers that later packages fill in, rename or delete are theirs to test.
 			string root=GetRepositoryRoot();
 			ProjectFile projectFileProgram=ProjectFile.Load(Path.Combine(root,@"OpenPmsDental\OpenPmsDental.csproj"));
-			foreach(string file in new[] { @"Logic\VendorDirect\IProgramLinkSetup.cs",@"Logic\VendorDirect\ProgramLinkSetupRegistry.cs",
-				@"Logic\VendorDirect\VendorJobHost.cs" })
-			{
+			foreach(string file in new[] { @"Logic\VendorDirect\IProgramLinkSetup.cs",@"Logic\VendorDirect\ProgramLinkSetupRegistry.cs" }) {
 				Assert.IsTrue(File.Exists(Path.Combine(root,"OpenPmsDental",file)),file);
 				projectFileProgram.AssertCompiles(file);
 			}
+		}
+
+		///<summary>CATCHUP-PROG (docs/specs/catch-up-program.md, section 5; owner, 2026-12-13: "Remove it (Recommended)"): the per-minute vendor job
+		///host and its scheduler are gone, so no periodic work can return to practice computers through them; it is the OpenPMS API's.</summary>
+		[TestMethod]
+		public void JobHost_IsRemoved() {
+			string root=GetRepositoryRoot();
+			Assert.IsFalse(File.Exists(Path.Combine(root,@"OpenPmsDental\Logic\VendorDirect\VendorJobHost.cs")));
+			Assert.IsFalse(File.Exists(Path.Combine(root,@"OpenPmsDentalBusiness\VendorDirect\VendorJobs.cs")));
+			Assembly assemblyBusiness=typeof(Programs).Assembly;
+			foreach(string typeName in new[] { "IVendorBackgroundJob","IVendorJobLease","VendorJobLease","VendorJobLeaseValue","VendorJobScheduler" }) {
+				Assert.IsNull(assemblyBusiness.GetType("OpenPmsDentalBusiness.VendorDirect."+typeName),typeName);
+			}
+			string threads=ReadRepoFile(@"OpenPmsDental\Main Modules\FormOpenDentalThreads.cs");
+			Assert.IsFalse(threads.Contains("BeginVendorJobsThread"),"No thread starts it.");
+			Assert.IsFalse(threads.Contains("VendorJobHost"));
+			StringAssert.Contains(threads.Replace("\r\n","\n"),"\t\t\t[Obsolete]\n\t\t\tVendorJobs,","The thread name stays, unused, so later values keep their numbers.");
 		}
 
 		[TestMethod]

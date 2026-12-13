@@ -10,6 +10,11 @@ the program sends, and when, in the [privacy statement](../privacy.md).
 
 ## So far
 
+- **Periodic work catches up.** With claim reports retrieved at a set time of day, the computer that receives them now retrieves at that
+  time every day while someone is signed in (before, only when someone signed in after the time), and once at sign-in when a day was
+  missed. A task reminder that came due while the computer was idle now pops up once when it is used again. The program's empty
+  per-minute job scheduler is removed, with the lease rows its jobs left in the program links' properties (fork migration step
+  2026121351). ([Port note](../port-notes/CATCHUP-PROG.md).)
 - **Card answers that say nothing are not approvals.** When the card processor's answer has no response code, an X-Web void, return or
   card deletion, and an EdgeExpress void, return or capture, now stop with "The card processor gave no clear answer ... Check the
   transaction in the card processor's portal before trying again." instead of being recorded as done. An EdgeExpress decline is saved as

@@ -184,7 +184,7 @@ WPF use, which other WPF windows then pay instead).
 
 `VendorJobHost.Start` discovers the vendor jobs by reflection on the UI thread (115 ms) when the first module shows. The discovery moves
 into the job thread's first run; when it finds no job, the thread ends (today it is never started). The jobs and their schedule are
-unchanged.
+unchanged. (Later the host itself was removed: [catch-up-program.md](catch-up-program.md#5-the-empty-job-scheduler-removed).)
 
 ### 3.4 The menu's drop-downs laid out when they open
 

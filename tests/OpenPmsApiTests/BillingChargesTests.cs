@@ -430,7 +430,7 @@ namespace OpenPmsApi.Tests {
 		}
 		#endregion Credentials
 
-		#region ERA posting and the vendor job host
+		#region ERA posting and the removed vendor job host
 		[TestMethod]
 		public void GetReports_WithEraPostingListed_LeavesTheErasToTheApi() {
 			foreach(bool isEraPostingListed in new[] { true,false }) {
@@ -465,9 +465,11 @@ namespace OpenPmsApi.Tests {
 
 		[TestMethod]
 		public void VendorJobs_TheEdgeExpressReconcileJobIsTheApis() {
-			Assert.IsFalse(VendorJobScheduler.DiscoverJobs().Any(x => x.Name=="EdgeExpressReconcile"),
-				"The program's EdgeExpressReconcileJob is gone; the API's EdgeExpressReconcile job settles the pay page sessions.");
+			//CATCHUP-PROG removed the vendor job host and its scheduler (owner, 2026-12-13), so no job class can come back to a practice computer.
+			Assert.IsNull(typeof(Programs).Assembly.GetType("OpenPmsDentalBusiness.VendorDirect.VendorJobScheduler"),
+				"The program's EdgeExpressReconcileJob and its scheduler are gone; the API's EdgeExpressReconcile job settles the pay page sessions.");
+			Assert.IsFalse(typeof(Programs).Assembly.GetTypes().Any(x => x.Name.EndsWith("ReconcileJob",StringComparison.Ordinal)));
 		}
-		#endregion ERA posting and the vendor job host
+		#endregion ERA posting and the removed vendor job host
 	}
 }

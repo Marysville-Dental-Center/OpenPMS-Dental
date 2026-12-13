@@ -17,7 +17,7 @@ package built.
   the integration name's row), the vendor job host's CareCredit poll and batch jobs and PaySimple's ACH status job, and CareCredit's
   session poller are gone. The API runs `PodiumInvitations`, `CareCreditResults`, `CareCreditQuickScreen` and `PaySimpleAchStatus`, and
   Transworld's account updates (`TransworldSync`, new work). With OS-BILLING's `EdgeExpressReconcile` in the API too, the vendor job
-  host has no job left and starts no thread.
+  host has no job left and starts no thread; CATCHUP-PROG removed it ([port note](CATCHUP-PROG.md)).
 - **Credentials are the API's, write-only.** Podium's API token, CareCredit's client ID and secret and Transworld's SFTP password (per
   clinic) are sent with `setSystemProgramLinkCredentials` on Save and never kept or shown by the program: each box is empty and the text
   beside it says "Set" (with the date) or "Not set" from `getSystemProgramLink`. Changing one needs Manage High Security Program Properties

@@ -77,8 +77,6 @@ namespace OpenPmsDentalBusiness {
 		public static List<ProgramProperty> FilterProperties(Program progCur,List<ProgramProperty> listProps) {
 			//If any other programs need to apply filtration, add it here.
 			List<ProgramProperty> listProgramProperty=PDMP.FilterAndSortProperties(progCur,listProps);
-			//Vendor job lease rows are bookkeeping for the background job host, not settings.
-			listProgramProperty.RemoveAll(x => VendorDirect.VendorJobLease.IsLeaseProperty(x.PropertyDesc));
 			return listProgramProperty;
 		}
 
@@ -170,7 +168,6 @@ namespace OpenPmsDentalBusiness {
 			if(listDescsSkip.Count>0) {
 				whereSkip+="AND PropertyDesc NOT IN("+string.Join(",",listDescsSkip.Select(x => "'"+POut.String(x)+"'"))+") ";
 			}
-			whereSkip+="AND PropertyDesc NOT LIKE '"+POut.String(VendorDirect.VendorJobLease.PropertyDescPrefix)+"%' ";
 			bool hasInsert=false;
 			string command="";
 			if(DataConnection.DBtype==DatabaseType.MySql) {

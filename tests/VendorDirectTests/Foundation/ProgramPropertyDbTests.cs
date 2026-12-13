@@ -171,10 +171,8 @@ namespace VendorDirectTests.Foundation {
 			ProgramProperties.InsertIfMissing(programNum,"API Key",0,SecretsTestHelper.Protect("integrator"),true,true);
 			ProgramProperties.InsertIfMissing(programNum,"API Secret",0,SecretsTestHelper.Protect("merchant"),true,true);
 			ProgramProperties.InsertIfMissing(programNum,"PaymentType",0,"12",false,false);
-			ProgramProperties.InsertIfMissing(programNum,VendorJobLease.PropertyDescPrefix+"Recon",0,"",false,false);
 			Assert.IsTrue(ProgramProperties.InsertForClinic(programNum,new List<long> { 21 }));
 			Assert.IsNull(ProgramProperties.GetOneFromDb(programNum,"API Key",21),"The integrator key is practice-wide.");
-			Assert.IsNull(ProgramProperties.GetOneFromDb(programNum,VendorJobLease.PropertyDescPrefix+"Recon",21));
 			ProgramProperty programPropertySecret=ProgramProperties.GetOneFromDb(programNum,"API Secret",21);
 			Assert.IsNotNull(programPropertySecret);
 			Assert.IsTrue(programPropertySecret.IsMasked,"A copied secret stays masked.");
@@ -200,32 +198,5 @@ namespace VendorDirectTests.Foundation {
 			Assert.AreNotEqual(fingerprint1,VendorCredentials.GetFingerprint(programNum,0,"Consumer Key","Consumer Secret"));
 		}
 
-		[TestMethod]
-		public void VendorJobLease_OneHolderAtATime() {
-			long programNum=EnsureProgram(ProgramName.PaySimple);
-			Programs.RefreshCache();
-			VendorJobLease lease=new VendorJobLease();
-			LeaseJob job=new LeaseJob();
-			Assert.IsTrue(lease.TryAcquire(job,TimeSpan.FromMinutes(10)));
-			Assert.IsTrue(lease.TryAcquire(job,TimeSpan.FromMinutes(10)),"The holder renews.");
-			ProgramProperty programProperty=ProgramProperties.GetOneFromDb(programNum,VendorJobLease.PropertyDescPrefix+job.Name,0);
-			StringAssert.StartsWith(programProperty.PropertyValue,VendorJobLease.CurrentOwner+"|");
-			//Another session on this same computer (a terminal server) takes over the row with an unexpired lease.
-			VendorJobLeaseValue valueOther=new VendorJobLeaseValue { Owner=CodeBase.ODEnvironment.MachineName+"/1/other-session",ExpiresUtc=DateTime.UtcNow.AddHours(1) };
-			Assert.IsTrue(ProgramProperties.UpdateValueIfUnchanged(programProperty.ProgramPropertyNum,programProperty.PropertyValue,valueOther.ToString()));
-			Assert.IsFalse(lease.TryAcquire(job,TimeSpan.FromMinutes(10)),"Another process on the same computer holds the lease.");
-			ProgramProperties.RefreshCache();
-			Program program=Programs.GetProgram(programNum);
-			Assert.IsFalse(ProgramProperties.FilterProperties(program,ProgramProperties.GetForProgram(programNum)).Any(x => VendorJobLease.IsLeaseProperty(x.PropertyDesc)),
-				"Lease rows are hidden from the property grid.");
-		}
-
-		private sealed class LeaseJob : IVendorBackgroundJob {
-			public string Name { get { return "DbLeaseTest"; } }
-			public ProgramName ProgramName { get { return ProgramName.PaySimple; } }
-			public TimeSpan Interval { get { return TimeSpan.FromMinutes(10); } }
-			public bool ShouldRun() { return true; }
-			public void Run() { }
-		}
 	}
 }

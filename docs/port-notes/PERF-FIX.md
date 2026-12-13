@@ -46,6 +46,7 @@ Why: the owner, 2026-12-12: "program can be very sluggish. Find opportunities to
 - `ForkMigrationRunner.GetSteps()` keeps the discovered step types and SQL step texts in a `Lazy<T>` and makes new step objects on each
   call (`SqlForkMigrationStep.ReadTexts`, new). `GetSteps(params Assembly[])` still discovers on every call.
 - `VendorJobHost`: the jobs are found on the job thread's first run (a `Lazy<T>`), not on the UI thread; with no job the thread ends.
+  (CATCHUP-PROG then removed the host: [port note](CATCHUP-PROG.md).)
 - `MenuStripOD.LayoutItems` lays out the bar; a drop-down is laid out in its `DropDownOpening` (each opening, same formula), and one that is
   open is laid out again at once. `MenuOD.LayoutDropDown` lays one out now, for the galleries that draw a drop-down without opening it.
 

@@ -71,8 +71,9 @@ program does not run it itself (it never did: Open Dental's service ran these jo
 - **ERA posting**: `OpenPmsApiClearinghouse.RetrieveReports` leaves the `Remittance835` reports to the API once it lists `EraPosting` (the
   API imports, posts and acknowledges them); the other report types are picked up as before.
 - **EdgeExpress reconcile**: the vendor job host's `EdgeExpressReconcileJob` is removed; the API's `EdgeExpressReconcile` job settles the
-  pay page sessions. `EdgeExpress.CNP.ReconcilePending` stays (the desk payment window still uses it). The vendor job host is not
-  retired: its CareCredit and PaySimple jobs are OS-VENDOR's.
+  pay page sessions. `EdgeExpress.CNP.ReconcilePending` stays (the desk payment window still uses it). The vendor job host was not
+  retired here: its CareCredit and PaySimple jobs were OS-VENDOR's. CATCHUP-PROG removed the empty host
+  ([port note](CATCHUP-PROG.md)).
 - **Desk** one-time charges, refunds, voids, saved cards and terminals are unchanged, for every processor.
 
 ## Tests

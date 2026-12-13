@@ -187,6 +187,14 @@ computes or checks them.
   charges, automated recurring and repeating charges (these go with the billing engine, after statements), Transworld, the e-mail inbox
   check. Kept as they are (owner, 2026-12-12): the ITRANS carrier list and the other clearinghouses' report retrieval. Podium, CareCredit,
   PaySimple's ACH status and Transworld: program part built (OS-VENDOR, [port note](port-notes/OS-VENDOR.md)); the API's service builds its part.
+- **The program's periodic work catches up after downtime** (owner, 2026-12-13, the common rule; CATCHUP-PROG,
+  [specs/catch-up-program.md](specs/catch-up-program.md)): claim reports at a time of day, task reminders missed while idle and the
+  empty job scheduler's removal are built ([port note](port-notes/CATCHUP-PROG.md)). Still to do: deferred predeterminations at the
+  next sign-in (owner: "At next sign-in"), which needs a list of the decisions waiting across patients from the OpenPMS API first.
+- **The weekly signal purge moves to the OpenPMS API** (CATCHUP-PROG's audit, 2026-12-13): `Signalods.ClearOldSignals`, run at program
+  start, deletes signals older than two days once a week (`SignalLastClearedDate`). It is practice-wide housekeeping run by whichever
+  program starts first, so by the rule "Periodic work runs in the OpenPMS API" it belongs in the API's workflow, a future move. It
+  already catches up by itself, since it deletes by age ([catch-up-program.md](specs/catch-up-program.md#6-the-weekly-signal-purge)).
 - **Performance** (owner, 2026-12-12: "program can be very sluggish"; the [study](reports/2026-12-12-performance-study.md)): API calls that
   do not freeze, a faster start-up and fewer queries: **built** (PERF-FIX, [port note](port-notes/PERF-FIX.md), design
   [specs/performance-fixes.md](specs/performance-fixes.md)). Claims to Send's report retrieval as an API job was not chosen.

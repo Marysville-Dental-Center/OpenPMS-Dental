@@ -49,7 +49,7 @@ namespace OpenPmsDentalBusiness {
 			///<summary>Per clinic: "Production" (the default when blank) or "Sandbox". See PaySimple.Environments.</summary>
 			public const string PaySimpleEnvironment="PaySimple Environment";
 			///<summary>ClinicNum 0 only: "1" (the default when blank) runs the hourly ACH status check, "0" turns it off. Manual checks always run.
-			///The job's lease lives in the "VendorJobLease.PaySimpleAchStatus" row written by the vendor job host.</summary>
+			///The check is the OpenPMS API's (OS-VENDOR); the program's vendor job host and its lease rows are gone (CATCHUP-PROG).</summary>
 			public const string PaySimpleAchStatusCheck="PaySimpleAchStatusCheck";
 		}
 
