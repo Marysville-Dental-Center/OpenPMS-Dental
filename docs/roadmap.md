@@ -171,7 +171,8 @@ computes or checks them.
   job, with an order, built after the Scheduled Processes packages. Today on every program computer: the
   maintenance reminders' alerts, the inventory alerts, the Canadian ITRANS carrier list. On one chosen computer: claim report retrieval
   for other clearinghouses, Podium invitations, CareCredit's results and daily batch, PaySimple's ACH status, the clock check. Set up but
-  run by nothing (Open Dental's service did): the HIE export, claim snapshots at a set time, aging at a set time, dynamic payment plan
+  run by nothing (Open Dental's service did): the HIE export and claim snapshots at a set time (OS-DATA: the program's part built,
+  [port note](port-notes/OS-DATA.md); they run once the API's service has them), aging at a set time, dynamic payment plan
   charges, automated recurring and repeating charges (these go with the billing engine, after statements), Transworld, the e-mail inbox
   check. Kept as they are (owner, 2026-12-12): the ITRANS carrier list and the other clearinghouses' report retrieval.
 - **Where UI elements go** (owner, 2026-12-02). Rules for every element the program adds on top of Open Dental (one home per

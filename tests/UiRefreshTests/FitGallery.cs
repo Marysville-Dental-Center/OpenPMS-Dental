@@ -184,6 +184,7 @@ namespace UiRefreshTests {
 							PayerCarrierGallery.Prepare(root,window);//CH-PAYERCARRIER: Edit Carrier's Tax ID and payer line, only when its gallery asks
 							InsCheckTimeGallery.Prepare(root,window);//INSCHECK-TIME: Scheduled Processes' line, rows and boxes, only when its gallery asks
 							RecallSyncGallery.Prepare(root,window);//SP-RECALL: Scheduled Processes' Recall Sync line, Recall Types' line, only when its gallery asks
+							OsDataGallery.Prepare(root,window);//OS-DATA: the Claim Snapshot groups and HIE Setup's line, only when its gallery asks
 							SchedulingReleaseGallery.Prepare(root,window);//SREL-1: a planned appointment's Scheduling tab, only when its gallery asks for it
 							PredetGallery.Prepare(root,window);//PREDET-2: the Predet column's states and the setup window, only when its gallery asks for them
 							ReleaseDefaultsGallery.Prepare(root,window);//SREL-2: the provider's Online Scheduling tab, only when its gallery asks for it

@@ -273,3 +273,5 @@ getBillingChargeRun
 issueDynamicPayPlanCharges
 setSystemProgramLinkCredentials
 testSystemProgramLink
+# OS-DATA (docs/specs/od-service-jobs-api.md, section 4): whether the HIE export folder of HIE Setup is one the API can write to.
+checkHieExportFolder

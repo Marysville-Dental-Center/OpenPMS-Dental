@@ -188,6 +188,12 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			RunWorkflowJobRequest runWorkflowJobRequest=new RunWorkflowJobRequest { Note=string.IsNullOrWhiteSpace(note) ? null : note.Trim() };
 			return Send<WorkflowRun>(new ApiCall(ApiOperations.RunWorkflowJob) { PathValues=Path("JobNum",jobNum),Body=runWorkflowJobRequest }).Value!;
 		}
+
+		///<summary>OS-DATA: whether the API's HIE export can write into the folder HIE Setup names (checkHieExportFolder; 200 whatever the answer).</summary>
+		public WorkflowHieExportFolder CheckHieExportFolder(string pathExportCCD) {
+			WorkflowHieExportFolderCheck workflowHieExportFolderCheck=new WorkflowHieExportFolderCheck { PathExportCCD=pathExportCCD };
+			return Send<WorkflowHieExportFolder>(new ApiCall(ApiOperations.CheckHieExportFolder) { Body=workflowHieExportFolderCheck }).Value!;
+		}
 		#endregion Jobs
 
 		#region Templates

@@ -12,6 +12,8 @@ using System.Xml.Serialization;
 using CodeBase;
 using DataConnectionBase;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Workflow;
 
 namespace OpenPmsDental {
 	public partial class FormPreferences:FormODBase {
@@ -753,6 +755,10 @@ namespace OpenPmsDental {
 			prefValSync.PrefName_=PrefName.ClaimSnapshotTriggerType;
 			prefValSync.PrefVal=PrefC.GetString(PrefName.ClaimSnapshotTriggerType);
 			_listPrefValSyncs.Add(prefValSync);
+			prefValSync=new PrefValSync();//OS-DATA: the Enabled box of both Claim Snapshot groups, editable (owner, 2026-12-12)
+			prefValSync.PrefName_=PrefName.ClaimSnapshotEnabled;
+			prefValSync.PrefVal=PrefC.GetString(PrefName.ClaimSnapshotEnabled);
+			_listPrefValSyncs.Add(prefValSync);
 			prefValSync=new PrefValSync();
 			prefValSync.PrefName_=PrefName.ShowFeatureSuperfamilies;
 			prefValSync.PrefVal=PrefC.GetString(PrefName.ShowFeatureSuperfamilies);
@@ -836,7 +842,47 @@ namespace OpenPmsDental {
 			userControlEnterpriseReports.FillEnterpriseReports();
 			userControlServerConnections.FillServerConnections();
 			userControlExperimentalPrefs.FillExperimentalPrefs();
+			bool hasApiAddress=ApiConnection.GetAddress()!=null;
+			userControlFamilyGeneral.HasApiAddress=hasApiAddress;
+			userControlEnterpriseFamily.HasApiAddress=hasApiAddress;
 			FillSynced();
+			ClaimSnapshot_Read(hasApiAddress);
+		}
+
+		///<summary>OS-DATA (od-service-jobs-api.md, section 4): with an API address, reads the OpenPMS API's claim snapshot job off the UI thread for the
+		///Claim Snapshot groups' line (the job's last run); the window is usable meanwhile.</summary>
+		private void ClaimSnapshot_Read(bool hasApiAddress) {
+			if(!hasApiAddress) {
+				return;
+			}
+			//The permissions are read here, on the UI thread: listing the jobs needs Workflow Setup.
+			bool isWorkflowSetup=Security.IsAuthorized(EnumPermType.WorkflowSetup,true);
+			bool isSecurityAdmin=Security.IsAuthorized(EnumPermType.SecurityAdmin,true);
+			Func<EnumPermType,bool> funcIsAuthorized=x => (x==EnumPermType.WorkflowSetup && isWorkflowSetup) || (x==EnumPermType.SecurityAdmin && isSecurityAdmin);
+			System.Threading.Tasks.Task.Run(() => DataJobs.Read(DataJobs.JobTypeClaimSnapshot,DataJobs.FeatureClaimSnapshot,ApiConnection.GetSession,
+				ApiConnection.GetCapabilities,funcIsAuthorized)).ContinueWith(task => {
+				if(task.IsFaulted) {
+					ApiLog.Write("OS-DATA: Preferences could not read the OpenPMS API: "+task.Exception?.GetBaseException().GetType().Name);
+				}
+				DataJobsRead dataJobsRead=task.IsFaulted ? new DataJobsRead() : task.Result;
+				if(IsDisposed || !IsHandleCreated) {
+					return;
+				}
+				try {
+					BeginInvoke(() => {
+						if(IsDisposed) {
+							return;
+						}
+						userControlFamilyGeneral.ClaimSnapshotRead=dataJobsRead;
+						userControlEnterpriseFamily.ClaimSnapshotRead=dataJobsRead;
+						userControlFamilyGeneral.ShowClaimSnapshotLine();
+						userControlEnterpriseFamily.ShowClaimSnapshotLine();
+					});
+				}
+				catch(InvalidOperationException ex) {
+					ApiLog.Write("OS-DATA: Preferences closed before the OpenPMS API answered: "+ex.GetType().Name);
+				}
+			},System.Threading.Tasks.TaskScheduler.Default);
 		}
 
 		private void UserControl_SyncChanged(object sender,EventArgs e) {
@@ -893,6 +939,8 @@ namespace OpenPmsDental {
 			_changed|=Prefs.UpdateString(PrefName.ClaimSnapshotRunTime,prefValSync.PrefVal);
 			prefValSync=_listPrefValSyncs.Find(x=>x.PrefName_==PrefName.ClaimSnapshotTriggerType);
 			_changed|=Prefs.UpdateString(PrefName.ClaimSnapshotTriggerType,prefValSync.PrefVal);
+			prefValSync=_listPrefValSyncs.Find(x=>x.PrefName_==PrefName.ClaimSnapshotEnabled);
+			_changed|=Prefs.UpdateString(PrefName.ClaimSnapshotEnabled,prefValSync.PrefVal);
 			prefValSync=_listPrefValSyncs.Find(x=>x.PrefName_==PrefName.ShowFeatureSuperfamilies);
 			_changed|=Prefs.UpdateString(PrefName.ShowFeatureSuperfamilies,prefValSync.PrefVal);
 			prefValSync=_listPrefValSyncs.Find(x=>x.PrefName_==PrefName.CloneCreateSuperFamily);

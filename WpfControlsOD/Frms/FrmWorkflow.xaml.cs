@@ -549,7 +549,9 @@ namespace OpenPmsDental {
 
 		private async void butJobAdd_Click(object? sender,EventArgs e) {
 			try {
-				WorkflowGrid workflowGrid=WorkflowView.GetJobTypes(_workflowJobsData.ListJobTypes,_workflowJobsData.ListJobs);
+				//OS-DATA (od-service-jobs-api.md, section 4): the API makes the HIE export's jobs, one per HIE setting; New does not offer them.
+				WorkflowGrid workflowGrid=WorkflowView.GetJobTypes(_workflowJobsData.ListJobTypes.Where(x => !PracticeJobs.IsAddHidden(x.JobType)),
+					_workflowJobsData.ListJobs);
 				FrmWorkflowGrid frmWorkflowGrid=new FrmWorkflowGrid("Add a job: pick its kind",workflowGrid);
 				frmWorkflowGrid.IsPick=true;
 				frmWorkflowGrid.TextTop="A new job is saved off. Preview it, then turn it on.";
@@ -568,10 +570,10 @@ namespace OpenPmsDental {
 				if(jsonObjectDefaults!=null) {
 					jsonObjectValue["Settings"]=jsonObjectDefaults;
 				}
-				//INSCHECK-TIME (consistency-fixes.md, section 3): a job whose schedule is the practice's gets no schedule of its own; it is created with
-				//the only Trigger the API takes for it.
-				bool isTriggerFromPractice=InsuranceCheckSchedule.IsTypeFromPractice(workflowJobType.JobType,_workflowJobsData.ListJobs,
-					_workflowWindowContext.IsPracticeScheduleServed,_workflowWindowContext.IsRecallSyncServed);
+				//INSCHECK-TIME (consistency-fixes.md, section 3) and OS-DATA: a job whose schedule is the practice's gets no schedule of its own; it is
+				//created with the only Trigger the API takes for it.
+				bool isTriggerFromPractice=PracticeJobs.IsTypeFromPractice(workflowJobType.JobType,_workflowJobsData.ListJobs,
+					_workflowWindowContext.IsPracticeScheduleServed,_workflowWindowContext.IsRecallSyncServed,_workflowWindowContext.IsClaimSnapshotServed);
 				if(isTriggerFromPractice) {
 					InsuranceCheckSchedule.RemoveTrigger(jsonObjectSchema,jsonObjectValue);
 				}
@@ -579,8 +581,9 @@ namespace OpenPmsDental {
 				WorkflowForm workflowForm=new WorkflowForm(jsonObjectSchema,jsonObjectValue,_workflowWindowContext.Time);
 				FrmWorkflowForm frmWorkflowForm=new FrmWorkflowForm("New job: "+WorkflowView.Clean(workflowJobType.Title,100),workflowForm,_workflowWindowContext,false);
 				if(isTriggerFromPractice) {
-					frmWorkflowForm.TextSchedule=InsuranceCheckSchedule.GetTextScheduleFromPractice(workflowJobType.JobType);
-					frmWorkflowForm.ActionSchedule=_workflowWindowContext.ActionOpenScheduledProcesses;
+					frmWorkflowForm.TextSchedule=PracticeJobs.GetNewJobScheduleText(workflowJobType.JobType);
+					frmWorkflowForm.ActionSchedule=_workflowWindowContext.GetActionOpenSetup(workflowJobType.JobType);
+					frmWorkflowForm.TextScheduleButton=PracticeJobs.GetSetupButtonText(workflowJobType.JobType);
 				}
 				WorkflowLoader? workflowLoader=_workflowLoader;
 				frmWorkflowForm.FuncSave=(jsonObjectResult,jsonObjectChanges) => {
@@ -634,8 +637,9 @@ namespace OpenPmsDental {
 						jsonObjectValue[name]=jsonNode?.DeepClone();
 					}
 				}
-				//INSCHECK-TIME (consistency-fixes.md, section 3): a job whose schedule is the practice's shows it read only, with a way to Scheduled
-				//Processes, and never sends a Trigger (an older service sends no TriggerFrom: its schedule is edited as before).
+				//INSCHECK-TIME (consistency-fixes.md, section 3) and OS-DATA: a job whose schedule is the practice's shows it read only, with a way to
+				//the window that sets it (Scheduled Processes, Preferences, HIE Setup), and never sends a Trigger (an older service sends no TriggerFrom:
+				//its schedule is edited as before).
 				bool isTriggerFromPractice=InsuranceCheckSchedule.IsTriggerFromPractice(workflowJob);
 				if(isTriggerFromPractice) {
 					InsuranceCheckSchedule.RemoveTrigger(jsonObjectSchema,jsonObjectValue);
@@ -645,8 +649,9 @@ namespace OpenPmsDental {
 				bool isReadOnly=!workflowAccess.CanEditJobs;
 				FrmWorkflowForm frmWorkflowForm=new FrmWorkflowForm("Job: "+WorkflowView.Clean(workflowJob.Name,100),workflowForm,_workflowWindowContext,isReadOnly);
 				if(isTriggerFromPractice) {
-					frmWorkflowForm.TextSchedule=InsuranceCheckSchedule.GetScheduleText(workflowJob.JobType,workflowJob.Trigger);
-					frmWorkflowForm.ActionSchedule=_workflowWindowContext.ActionOpenScheduledProcesses;
+					frmWorkflowForm.TextSchedule=PracticeJobs.GetJobScheduleText(workflowJob);
+					frmWorkflowForm.ActionSchedule=_workflowWindowContext.GetActionOpenSetup(workflowJob.JobType);
+					frmWorkflowForm.TextScheduleButton=PracticeJobs.GetSetupButtonText(workflowJob.JobType);
 				}
 				WorkflowLoader workflowLoader=_workflowLoader!;
 				DateTimeOffset dateTimeStart=workflowJob.StartAt;

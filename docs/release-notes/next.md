@@ -94,6 +94,13 @@ This file collects the notes of the version after 0.3.1 until it is released; th
   it cannot be used, recall changes are refused with the reason. **Removed:** Procedure Code Tools' **Recall Types** reset (recall types are
   the practice's own list). Needs the OpenPMS API version that serves the recalls area, with its database grants applied.
   ([How-to](../how-to/use-the-workflow-window.md#recall-sync-runs-in-the-openpms-api), [design](../specs/scheduled-processes-api.md#3-recall-sync).)
+- **Claim snapshots and the HIE export run by the OpenPMS API.** Claim snapshots at a set time and the export of summaries of care (CCDs)
+  to an HIE, which Open Dental's service did, are the OpenPMS API's jobs. **Setup** > **Preferences** > **Family - General** (and
+  **Enterprise** > **Family**) always shows the Claim Snapshot group, now with an editable **Claim Snapshot Enabled** box, and a line on
+  who takes the snapshots with the API's last run. **Setup** > **Advanced Setup** > **HIE** asks the API at Save whether it can write into
+  the export folder (which must be a share the API's server reaches) instead of checking this computer, and says when the API exports.
+  In Workflow Setup both jobs show their times read only, with **Preferences...** or **HIE Setup...**.
+  ([How-to](../how-to/take-claim-snapshots-and-export-to-the-hie.md), [design](../specs/od-service-jobs-api.md#4-data-jobs-claim-snapshots-the-hie-export-the-itrans-carrier-list).)
 - **Eligibility in 5010 through the OpenPMS API.** With the OpenPMS API as the clearinghouse, the eligibility request (270) is now sent in
   the current X12 version, 5010, and its answer read in the same version; other clearinghouses keep the 4010 request they accept. Nothing
   changes on screen. ([Design](../specs/clearinghouse-followups.md#8-ch-270-the-programs-270-in-5010).)

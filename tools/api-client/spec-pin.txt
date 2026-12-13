@@ -22,6 +22,7 @@
 # OS-BILLING to main with the billing charges (the RepeatingCharges, PayPlanCharges, RecurringCharges and FamilyBalancer runs the
 # windows start, issueDynamicPayPlanCharges, EraPosting) and the card processors' credentials in both places
 # (docs/specs/od-service-jobs-api.md, section 7).
+# OS-DATA with the ClaimSnapshot and HieExport jobs and checkHieExportFolder (docs/specs/od-service-jobs-api.md, section 4).
 # Move the pin to the first tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
 commit=e676d480ea043c2f368c875f103c7a66dae9d278

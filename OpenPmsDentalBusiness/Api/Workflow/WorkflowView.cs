@@ -183,7 +183,8 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 				string lastRun=workflowJob.LastRunAt==null ? "" : workflowTime.Format(workflowJob.LastRunAt)+" ("+Words(workflowJob.LastRunState)+")";
 				string nextRun=workflowTime.Format(workflowJob.NextRunAt);
 				if(nextRun=="" && InsuranceCheckSchedule.IsTriggerFromPractice(workflowJob) && workflowJob.Trigger?.Schedule==null) {
-					nextRun="No time set";//INSCHECK-TIME: no Ins Verify Batch row in Scheduled Processes
+					//INSCHECK-TIME: no Ins Verify Batch row in Scheduled Processes; OS-DATA: snapshots not at a set time, the HIE setting off.
+					nextRun=PracticeJobs.GetNoScheduleText(workflowJob.JobType);
 				}
 				WorkflowGridRow workflowGridRow=workflowGrid.Add(workflowJob,ApiTransport.CleanText(workflowJob.Name,100),type,workflowJob.Enabled ? "On" : "Off",
 					GetJobState(workflowJob),lastRun,nextRun,funcClinicName(workflowJob.ClinicNum));
@@ -358,6 +359,12 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			}
 			if(apiException.Code=="job_disabled") {
 				message+=" The job is off: turn it on first.";
+			}
+			if(apiException.Code=="job_required") {
+				message+=" The OpenPMS API needs this job: turn it off instead.";//OS-DATA: the claim snapshot job, an HIE export job
+			}
+			if(apiException.Code=="job_made_by_implementation") {
+				message+=" The OpenPMS API makes these jobs itself, one for each HIE setting in "+DataJobs.PathHieSetup+".";//OS-DATA
 			}
 			if(apiException.Code==InsuranceCheckSchedule.CodeTriggerFromPractice) {
 				return InsuranceCheckSchedule.TextTriggerFromPractice;//INSCHECK-TIME: plain words, never the schedule's fields

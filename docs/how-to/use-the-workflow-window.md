@@ -97,6 +97,11 @@ follow at the next Recall Sync.
 
 ![Recall Types following a Recall Sync run](../screenshots/howto-recall-types-sync.png)
 
+**Claim Snapshots** and the **HIE Export** jobs (one per HIE setting, made by the API) also take their times from the program: the claim
+snapshot run time in **Setup** > **Preferences** > **Family - General**, and each setting's export time in **Setup** > **Advanced Setup** >
+**HIE**. Their forms show the time read only, with **Preferences...** or **HIE Setup...**; **New** does not offer HIE Export. See
+[Take claim snapshots and export CCDs to the HIE](take-claim-snapshots-and-export-to-the-hie.md).
+
 ## The other setup tabs
 
 - **Templates:** the message texts the jobs use; **Preview** renders one with sample values.

@@ -2417,15 +2417,16 @@ OpenPmsDental/User Controls/Preferences/UserControlEnterpriseAppts.Designer.cs	c
 OpenPmsDental/User Controls/Preferences/UserControlEnterpriseAppts.Designer.cs	checkApptSecondaryProviderConsiderOpOnly	8,32	297,20	
 OpenPmsDental/User Controls/Preferences/UserControlEnterpriseAppts.Designer.cs	checkApptsRequireProc	8,8	207,20	
 OpenPmsDental/User Controls/Preferences/UserControlEnterpriseAppts.Designer.cs	.		494,660	
-OpenPmsDental/User Controls/Preferences/UserControlEnterpriseFamily.Designer.cs	checkShowFeeSchedGroups	8,104	170,20	
-OpenPmsDental/User Controls/Preferences/UserControlEnterpriseFamily.Designer.cs	groupClaimSnapshot	8,132	478,81	
-OpenPmsDental/User Controls/Preferences/UserControlEnterpriseFamily.Designer.cs	textClaimSnapshotRunTime	132,50	96,20	
-OpenPmsDental/User Controls/Preferences/UserControlEnterpriseFamily.Designer.cs	comboClaimSnapshotTriggerType	132,23	338,23	
-OpenPmsDental/User Controls/Preferences/UserControlEnterpriseFamily.Designer.cs	labelClaimSnapshotTrigger	24,23	102,23	
-OpenPmsDental/User Controls/Preferences/UserControlEnterpriseFamily.Designer.cs	labelClaimSnapshotRunTime	24,50	102,23	
+OpenPmsDental/User Controls/Preferences/UserControlEnterpriseFamily.Designer.cs	checkShowFeeSchedGroups	8,80	170,20	
+OpenPmsDental/User Controls/Preferences/UserControlEnterpriseFamily.Designer.cs	groupClaimSnapshot	8,108	478,141	
+OpenPmsDental/User Controls/Preferences/UserControlEnterpriseFamily.Designer.cs	labelClaimSnapshotApi	24,101	446,32	
+OpenPmsDental/User Controls/Preferences/UserControlEnterpriseFamily.Designer.cs	textClaimSnapshotRunTime	132,74	96,20	
+OpenPmsDental/User Controls/Preferences/UserControlEnterpriseFamily.Designer.cs	comboClaimSnapshotTriggerType	132,47	338,23	
+OpenPmsDental/User Controls/Preferences/UserControlEnterpriseFamily.Designer.cs	labelClaimSnapshotTrigger	24,47	102,23	
+OpenPmsDental/User Controls/Preferences/UserControlEnterpriseFamily.Designer.cs	labelClaimSnapshotRunTime	24,74	102,23	
 OpenPmsDental/User Controls/Preferences/UserControlEnterpriseFamily.Designer.cs	checkShowFeaturePatientClone	8,32	95,20	
 OpenPmsDental/User Controls/Preferences/UserControlEnterpriseFamily.Designer.cs	checkShowFeatureSuperfamilies	8,8	101,20	
-OpenPmsDental/User Controls/Preferences/UserControlEnterpriseFamily.Designer.cs	checkClaimSnapshotEnabled	8,80	154,20	
+OpenPmsDental/User Controls/Preferences/UserControlEnterpriseFamily.Designer.cs	checkClaimSnapshotEnabled	24,23	178,20	
 OpenPmsDental/User Controls/Preferences/UserControlEnterpriseFamily.Designer.cs	checkCloneCreateSuperFamily	8,56	354,20	
 OpenPmsDental/User Controls/Preferences/UserControlEnterpriseFamily.Designer.cs	.		494,660	
 OpenPmsDental/User Controls/Preferences/UserControlEnterpriseGeneral.Designer.cs	checkDatabaseGlobalVariablesDontSet	8,756	373,20	
@@ -2510,18 +2511,20 @@ OpenPmsDental/User Controls/Preferences/UserControlFamilyGeneral.Designer.cs	che
 OpenPmsDental/User Controls/Preferences/UserControlFamilyGeneral.Designer.cs	checkAllowPatsAtHQ	8,167	334,20	
 OpenPmsDental/User Controls/Preferences/UserControlFamilyGeneral.Designer.cs	checkSelectProv	8,95	434,20	
 OpenPmsDental/User Controls/Preferences/UserControlFamilyGeneral.Designer.cs	checkGoogleAddress	8,71	253,20	
-OpenPmsDental/User Controls/Preferences/UserControlFamilyGeneral.Designer.cs	groupBoxClaimSnapshot	8,549	478,81	
-OpenPmsDental/User Controls/Preferences/UserControlFamilyGeneral.Designer.cs	comboClaimSnapshotTriggerType	192,23	278,23	
-OpenPmsDental/User Controls/Preferences/UserControlFamilyGeneral.Designer.cs	textClaimSnapshotRunTime	192,50	112,23	
-OpenPmsDental/User Controls/Preferences/UserControlFamilyGeneral.Designer.cs	label30	24,50	162,23	
-OpenPmsDental/User Controls/Preferences/UserControlFamilyGeneral.Designer.cs	label31	24,23	162,23	
+OpenPmsDental/User Controls/Preferences/UserControlFamilyGeneral.Designer.cs	groupBoxClaimSnapshot	8,549	478,141	
+OpenPmsDental/User Controls/Preferences/UserControlFamilyGeneral.Designer.cs	checkClaimSnapshotEnabled	24,23	178,20	
+OpenPmsDental/User Controls/Preferences/UserControlFamilyGeneral.Designer.cs	labelClaimSnapshotApi	24,101	446,32	
+OpenPmsDental/User Controls/Preferences/UserControlFamilyGeneral.Designer.cs	comboClaimSnapshotTriggerType	192,47	278,23	
+OpenPmsDental/User Controls/Preferences/UserControlFamilyGeneral.Designer.cs	textClaimSnapshotRunTime	192,74	112,23	
+OpenPmsDental/User Controls/Preferences/UserControlFamilyGeneral.Designer.cs	label30	24,74	162,23	
+OpenPmsDental/User Controls/Preferences/UserControlFamilyGeneral.Designer.cs	label31	24,47	162,23	
 OpenPmsDental/User Controls/Preferences/UserControlFamilyGeneral.Designer.cs	groupBoxSuperFamily	8,415	478,126	
 OpenPmsDental/User Controls/Preferences/UserControlFamilyGeneral.Designer.cs	comboSuperFamSort	192,23	278,23	
 OpenPmsDental/User Controls/Preferences/UserControlFamilyGeneral.Designer.cs	labelSuperFamSort	24,23	162,23	
 OpenPmsDental/User Controls/Preferences/UserControlFamilyGeneral.Designer.cs	checkSuperFamSync	8,50	361,20	
 OpenPmsDental/User Controls/Preferences/UserControlFamilyGeneral.Designer.cs	checkSuperFamAddIns	8,74	431,20	
 OpenPmsDental/User Controls/Preferences/UserControlFamilyGeneral.Designer.cs	checkCloneCreateSuperFamily	8,98	354,20	
-OpenPmsDental/User Controls/Preferences/UserControlFamilyGeneral.Designer.cs	.		494,660	
+OpenPmsDental/User Controls/Preferences/UserControlFamilyGeneral.Designer.cs	.		494,698	
 OpenPmsDental/User Controls/Preferences/UserControlFamilyInsurance.Designer.cs	groupBoxPerVisitProcedureCodes	8,562	478,81	
 OpenPmsDental/User Controls/Preferences/UserControlFamilyInsurance.Designer.cs	butPickPerVisitInsAmountProcCode	330,50	23,23	
 OpenPmsDental/User Controls/Preferences/UserControlFamilyInsurance.Designer.cs	butPickPerVisitPatAmountProcCode	330,23	23,23	

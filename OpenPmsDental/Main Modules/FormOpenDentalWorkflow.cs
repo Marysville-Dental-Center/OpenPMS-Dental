@@ -377,6 +377,11 @@ namespace OpenPmsDental {
 			workflowWindowContext.IsPracticeScheduleServed=InsuranceCheckSchedule.IsServed(systemCapabilities);
 			workflowWindowContext.IsRecallSyncServed=RecallSyncSchedule.IsServed(systemCapabilities);//SP-RECALL: and Recall Sync's, its Recall Sync rows
 			workflowWindowContext.ActionOpenScheduledProcesses=() => MenuItemScheduledProcesses_Click(this,EventArgs.Empty);
+			//OS-DATA (od-service-jobs-api.md, section 4): the claim snapshot job's time is Preferences' run time (Family - General, the third top node),
+			//an HIE export job's the export time of HIE Setup.
+			workflowWindowContext.IsClaimSnapshotServed=DataJobs.IsServed(systemCapabilities,DataJobs.FeatureClaimSnapshot);
+			workflowWindowContext.ActionOpenPreferences=() => LaunchPrerencesWithMenuItem(2);
+			workflowWindowContext.ActionOpenHieSetup=() => menuItemHIE_Click(this,EventArgs.Empty);
 			return workflowWindowContext;
 		}
 

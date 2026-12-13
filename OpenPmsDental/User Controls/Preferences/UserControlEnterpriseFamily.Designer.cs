@@ -26,6 +26,7 @@ namespace OpenPmsDental {
 		private void InitializeComponent() {
 			this.checkShowFeeSchedGroups = new OpenPmsDental.UI.CheckBox();
 			this.groupClaimSnapshot = new OpenPmsDental.UI.GroupBox();
+			this.labelClaimSnapshotApi = new System.Windows.Forms.Label();
 			this.textClaimSnapshotRunTime = new System.Windows.Forms.TextBox();
 			this.comboClaimSnapshotTriggerType = new OpenPmsDental.UI.ComboBox();
 			this.labelClaimSnapshotTrigger = new System.Windows.Forms.Label();
@@ -40,7 +41,7 @@ namespace OpenPmsDental {
 			// checkShowFeeSchedGroups
 			// 
 			this.checkShowFeeSchedGroups.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkShowFeeSchedGroups.Location = new System.Drawing.Point(8, 104);
+			this.checkShowFeeSchedGroups.Location = new System.Drawing.Point(8, 80);
 			this.checkShowFeeSchedGroups.Name = "checkShowFeeSchedGroups";
 			this.checkShowFeeSchedGroups.Size = new System.Drawing.Size(170, 20);
 			this.checkShowFeeSchedGroups.TabIndex = 287;
@@ -48,19 +49,29 @@ namespace OpenPmsDental {
 			// 
 			// groupClaimSnapshot
 			// 
+			this.groupClaimSnapshot.Controls.Add(this.checkClaimSnapshotEnabled);
+			this.groupClaimSnapshot.Controls.Add(this.labelClaimSnapshotApi);
 			this.groupClaimSnapshot.Controls.Add(this.textClaimSnapshotRunTime);
 			this.groupClaimSnapshot.Controls.Add(this.comboClaimSnapshotTriggerType);
 			this.groupClaimSnapshot.Controls.Add(this.labelClaimSnapshotTrigger);
 			this.groupClaimSnapshot.Controls.Add(this.labelClaimSnapshotRunTime);
-			this.groupClaimSnapshot.Location = new System.Drawing.Point(8, 132);
+			this.groupClaimSnapshot.Location = new System.Drawing.Point(8, 108);
 			this.groupClaimSnapshot.Name = "groupClaimSnapshot";
-			this.groupClaimSnapshot.Size = new System.Drawing.Size(478, 81);
+			this.groupClaimSnapshot.Size = new System.Drawing.Size(478, 141);
 			this.groupClaimSnapshot.TabIndex = 286;
 			this.groupClaimSnapshot.Text = "Claim Snapshot";
 			// 
+			// labelClaimSnapshotApi
+			// 
+			this.labelClaimSnapshotApi.Location = new System.Drawing.Point(24, 101);
+			this.labelClaimSnapshotApi.Name = "labelClaimSnapshotApi";
+			this.labelClaimSnapshotApi.Size = new System.Drawing.Size(446, 32);
+			this.labelClaimSnapshotApi.TabIndex = 273;
+			this.labelClaimSnapshotApi.Text = "A snapshot is taken when a claim is created; the run time is not used.";
+			// 
 			// textClaimSnapshotRunTime
 			// 
-			this.textClaimSnapshotRunTime.Location = new System.Drawing.Point(132, 50);
+			this.textClaimSnapshotRunTime.Location = new System.Drawing.Point(132, 74);
 			this.textClaimSnapshotRunTime.Name = "textClaimSnapshotRunTime";
 			this.textClaimSnapshotRunTime.Size = new System.Drawing.Size(96, 20);
 			this.textClaimSnapshotRunTime.TabIndex = 270;
@@ -68,7 +79,7 @@ namespace OpenPmsDental {
 			// 
 			// comboClaimSnapshotTriggerType
 			// 
-			this.comboClaimSnapshotTriggerType.Location = new System.Drawing.Point(132, 23);
+			this.comboClaimSnapshotTriggerType.Location = new System.Drawing.Point(132, 47);
 			this.comboClaimSnapshotTriggerType.Name = "comboClaimSnapshotTriggerType";
 			this.comboClaimSnapshotTriggerType.Size = new System.Drawing.Size(338, 23);
 			this.comboClaimSnapshotTriggerType.TabIndex = 269;
@@ -76,7 +87,7 @@ namespace OpenPmsDental {
 			// 
 			// labelClaimSnapshotTrigger
 			// 
-			this.labelClaimSnapshotTrigger.Location = new System.Drawing.Point(24, 23);
+			this.labelClaimSnapshotTrigger.Location = new System.Drawing.Point(24, 47);
 			this.labelClaimSnapshotTrigger.Name = "labelClaimSnapshotTrigger";
 			this.labelClaimSnapshotTrigger.Size = new System.Drawing.Size(102, 23);
 			this.labelClaimSnapshotTrigger.TabIndex = 272;
@@ -85,7 +96,7 @@ namespace OpenPmsDental {
 			// 
 			// labelClaimSnapshotRunTime
 			// 
-			this.labelClaimSnapshotRunTime.Location = new System.Drawing.Point(24, 50);
+			this.labelClaimSnapshotRunTime.Location = new System.Drawing.Point(24, 74);
 			this.labelClaimSnapshotRunTime.Name = "labelClaimSnapshotRunTime";
 			this.labelClaimSnapshotRunTime.Size = new System.Drawing.Size(102, 23);
 			this.labelClaimSnapshotRunTime.TabIndex = 271;
@@ -115,12 +126,12 @@ namespace OpenPmsDental {
 			// checkClaimSnapshotEnabled
 			// 
 			this.checkClaimSnapshotEnabled.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkClaimSnapshotEnabled.Enabled = false;
-			this.checkClaimSnapshotEnabled.Location = new System.Drawing.Point(8, 80);
+			this.checkClaimSnapshotEnabled.Location = new System.Drawing.Point(24, 23);
 			this.checkClaimSnapshotEnabled.Name = "checkClaimSnapshotEnabled";
-			this.checkClaimSnapshotEnabled.Size = new System.Drawing.Size(154, 20);
-			this.checkClaimSnapshotEnabled.TabIndex = 282;
+			this.checkClaimSnapshotEnabled.Size = new System.Drawing.Size(178, 20);
+			this.checkClaimSnapshotEnabled.TabIndex = 268;
 			this.checkClaimSnapshotEnabled.Text = "Claim Snapshot Enabled";
+			this.checkClaimSnapshotEnabled.Click += new System.EventHandler(this.checkClaimSnapshotEnabled_Click);
 			// 
 			// checkCloneCreateSuperFamily
 			// 
@@ -139,7 +150,6 @@ namespace OpenPmsDental {
 			this.Controls.Add(this.groupClaimSnapshot);
 			this.Controls.Add(this.checkShowFeaturePatientClone);
 			this.Controls.Add(this.checkShowFeatureSuperfamilies);
-			this.Controls.Add(this.checkClaimSnapshotEnabled);
 			this.Controls.Add(this.checkCloneCreateSuperFamily);
 			this.Name = "UserControlEnterpriseFamily";
 			this.Size = new System.Drawing.Size(494, 660);
@@ -160,6 +170,7 @@ namespace OpenPmsDental {
 		private UI.CheckBox checkShowFeaturePatientClone;
 		private UI.CheckBox checkShowFeatureSuperfamilies;
 		private UI.CheckBox checkClaimSnapshotEnabled;
+		private System.Windows.Forms.Label labelClaimSnapshotApi;
 		private UI.CheckBox checkCloneCreateSuperFamily;
 	}
 }

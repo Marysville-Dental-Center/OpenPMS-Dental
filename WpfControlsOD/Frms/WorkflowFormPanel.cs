@@ -57,6 +57,25 @@ namespace OpenPmsDental {
 		///<summary>INSCHECK-TIME: opens the program's Scheduled Processes (the job form's button for a job whose schedule is the practice's); null:
 		///no button.</summary>
 		public Action? ActionOpenScheduledProcesses { get; set; }
+		///<summary>OS-DATA (od-service-jobs-api.md, section 4): the API takes claim snapshots at the run time of the program's Preferences (feature
+		///ClaimSnapshot), so a new claim snapshot job gets no schedule of its own.</summary>
+		public bool IsClaimSnapshotServed { get; set; }
+		///<summary>OS-DATA: opens the program's Preferences at Family - General (the claim snapshot job's button); null: no button.</summary>
+		public Action? ActionOpenPreferences { get; set; }
+		///<summary>OS-DATA: opens the program's HIE Setup (an HIE export job's button); null: no button.</summary>
+		public Action? ActionOpenHieSetup { get; set; }
+		///<summary>OS-DATA: the action of the job form's button for a job type whose schedule is the practice's (null: none).</summary>
+		public Action? GetActionOpenSetup(string jobType) {
+			switch(PracticeJobs.GetSetupWindow(jobType)) {
+				case PracticeSetupWindow.ScheduledProcesses:
+					return ActionOpenScheduledProcesses;
+				case PracticeSetupWindow.Preferences:
+					return ActionOpenPreferences;
+				case PracticeSetupWindow.HieSetup:
+					return ActionOpenHieSetup;
+			}
+			return ActionOpenScheduledProcesses;
+		}
 		///<summary>The templates and jobs as pick lists for a Reference field (set by the window as it loads them).</summary>
 		public List<KeyValuePair<long,string>> ListTemplates { get; } =new List<KeyValuePair<long,string>>();
 		public List<KeyValuePair<long,string>> ListJobs { get; } =new List<KeyValuePair<long,string>>();

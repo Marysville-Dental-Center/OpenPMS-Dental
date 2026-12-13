@@ -608,7 +608,7 @@ OpenPmsDental/Forms/FormHcpcs.designer.cs	gridMain	8,35	945,641
 OpenPmsDental/Forms/FormHcpcs.designer.cs	butSearch	552,8	75,23	
 OpenPmsDental/Forms/FormHcpcs.designer.cs	butOK	878,688	75,24	
 OpenPmsDental/Forms/FormHcpcs.designer.cs	.			961,720
-OpenPmsDental/Forms/FormHieSetup.designer.cs	butSave	460,145	75,24	
+OpenPmsDental/Forms/FormHieSetup.designer.cs	butSave	460,193	75,24	
 OpenPmsDental/Forms/FormHieSetup.designer.cs	comboClinic	111,8	235,23	
 OpenPmsDental/Forms/FormHieSetup.designer.cs	checkEnabled	154,35	78,20	
 OpenPmsDental/Forms/FormHieSetup.designer.cs	checkMedicaidOnly	154,59	113,20	
@@ -617,7 +617,8 @@ OpenPmsDental/Forms/FormHieSetup.designer.cs	labelExportPath	48,83	100,23
 OpenPmsDental/Forms/FormHieSetup.designer.cs	labelExportTimeOfDay	8,110	140,23	
 OpenPmsDental/Forms/FormHieSetup.designer.cs	dateTimeOfExportCCD	154,110	112,23	
 OpenPmsDental/Forms/FormHieSetup.designer.cs	butBrowse	505,83	30,23	
-OpenPmsDental/Forms/FormHieSetup.designer.cs	.			543,177
+OpenPmsDental/Forms/FormHieSetup.designer.cs	labelApiExport	8,137	527,48	
+OpenPmsDental/Forms/FormHieSetup.designer.cs	.			543,225
 OpenPmsDental/Forms/FormIcd10s.designer.cs	textCode	146,8	400,23	
 OpenPmsDental/Forms/FormIcd10s.designer.cs	label1	8,8	132,23	
 OpenPmsDental/Forms/FormIcd10s.designer.cs	gridMain	8,35	945,641	

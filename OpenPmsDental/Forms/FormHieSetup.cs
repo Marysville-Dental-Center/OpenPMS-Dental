@@ -1,15 +1,25 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Workflow;
 
 namespace OpenPmsDental {
+	//OS-DATA (docs/specs/od-service-jobs-api.md, section 4): the OpenPMS API's HieExport jobs write the CCDs (one job per setting here), so the
+	//export folder is checked by the API (checkHieExportFolder) at Save, not on this computer, and a line under the time says what the API does
+	//with the setting shown and its job's last run.
 	public partial class FormHieSetup:FormODBase {
 		private long _clinicNumPreviouslySelected;
 		private List<HieClinic> _listHieClinics;
+		///<summary>OS-DATA: this computer has an OpenPMS API address.</summary>
+		private bool _hasApiAddress;
+		///<summary>OS-DATA: the API's HIE export jobs, read off the UI thread at load; null while reading.</summary>
+		private DataJobsRead _dataJobsRead;
+		///<summary>OS-DATA: Save is asking the API about the folders.</summary>
+		private bool _isSaving;
 
 		public FormHieSetup() {
 			InitializeComponent();
@@ -24,7 +34,9 @@ namespace OpenPmsDental {
 				comboClinic.ClinicNumSelected=0;
 				_clinicNumPreviouslySelected=comboClinic.ClinicNumSelected;
 			}
+			_hasApiAddress=ApiConnection.GetAddress()!=null;
 			FillUIFromFields();
+			HieExport_Read();
 		}
 
 		private void AddNeededHieClinic(long clinicNum) {
@@ -46,6 +58,46 @@ namespace OpenPmsDental {
 			checkMedicaidOnly.Checked=hieClinic.SupportedCarrierFlags.HasFlag(HieCarrierFlags.Medicaid);
 			textExportPath.Text=hieClinic.PathExportCCD;
 			dateTimeOfExportCCD.Value=DateTime.Today+hieClinic.TimeOfDayExportCCD;
+			ShowApiLine();
+		}
+
+		///<summary>OS-DATA: the line under the time for the setting shown (its Enabled box as it is now) and what was read.</summary>
+		private void ShowApiLine() {
+			HieClinic hieClinic=_listHieClinics.FirstOrDefault(x => x.ClinicNum==comboClinic.ClinicNumSelected);
+			labelApiExport.Text=DataJobs.GetHieText(checkEnabled.Checked,hieClinic?.HieClinicNum??0,_hasApiAddress,_dataJobsRead);
+		}
+
+		///<summary>OS-DATA: with an API address, reads the API's HIE export jobs off the UI thread; the window is usable meanwhile.</summary>
+		private void HieExport_Read() {
+			if(!_hasApiAddress) {
+				return;
+			}
+			//The permissions are read here, on the UI thread: listing the jobs needs Workflow Setup.
+			bool isWorkflowSetup=Security.IsAuthorized(EnumPermType.WorkflowSetup,true);
+			bool isSecurityAdmin=Security.IsAuthorized(EnumPermType.SecurityAdmin,true);
+			Func<EnumPermType,bool> funcIsAuthorized=x => (x==EnumPermType.WorkflowSetup && isWorkflowSetup) || (x==EnumPermType.SecurityAdmin && isSecurityAdmin);
+			System.Threading.Tasks.Task.Run(() => DataJobs.Read(DataJobs.JobTypeHieExport,DataJobs.FeatureHieExport,ApiConnection.GetSession,
+				ApiConnection.GetCapabilities,funcIsAuthorized)).ContinueWith(task => {
+				if(task.IsFaulted) {
+					ApiLog.Write("OS-DATA: HIE Setup could not read the OpenPMS API: "+task.Exception?.GetBaseException().GetType().Name);
+				}
+				DataJobsRead dataJobsRead=task.IsFaulted ? new DataJobsRead() : task.Result;
+				if(IsDisposed || !IsHandleCreated) {
+					return;
+				}
+				try {
+					BeginInvoke(() => {
+						if(IsDisposed) {
+							return;
+						}
+						_dataJobsRead=dataJobsRead;
+						ShowApiLine();
+					});
+				}
+				catch(InvalidOperationException ex) {
+					ApiLog.Write("OS-DATA: HIE Setup closed before the OpenPMS API answered: "+ex.GetType().Name);
+				}
+			},System.Threading.Tasks.TaskScheduler.Default);
 		}
 
 		///<summary>Updates the hieclinic values with the values on the form. Validation should happen before calling this method.</summary>
@@ -64,6 +116,8 @@ namespace OpenPmsDental {
 				.ForEach(x => x.SupportedCarrierFlags=hieCarrierFlagSelected);
 		}
 
+		///<summary>An enabled setting needs a folder. Whether the OpenPMS API can write into it is asked at Save (OS-DATA): the folder is on a share the
+		///API's server reaches, not necessarily on this computer.</summary>
 		private bool IsValid() {
 			if(!checkEnabled.Checked) {//Disabled
 				return true;
@@ -73,19 +127,6 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,$"{labelExportPath.Text} cannot be blank.");
 				return false;
 			}
-			if(!Directory.Exists(textExportPath.Text)
-				&& MsgBox.Show(this,MsgBoxButtons.YesNo,"Export path does not exist or is inaccessible.\r\nAttempt to create?"))
-			{
-				try {
-					Directory.CreateDirectory(textExportPath.Text);
-					MsgBox.Show(this,"Folder created.");
-				}
-				catch {
-					if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Not able to create folder.\r\nContinue anyway?")) {
-						return false;
-					}
-				}
-			}
 			return true;
 		}
 
@@ -94,6 +135,10 @@ namespace OpenPmsDental {
 			if(folderBrowserDialog.ShowDialog()==DialogResult.OK) {
 				textExportPath.Text=folderBrowserDialog.SelectedPath;
 			}
+		}
+
+		private void checkEnabled_Click(object sender,EventArgs e) {
+			ShowApiLine();
 		}
 
 		private void comboClinic_SelectionChangeCommitted(object sender,EventArgs e) {
@@ -110,13 +155,56 @@ namespace OpenPmsDental {
 			FillUIFromFields();
 		}
 
-		private void butSave_Click(object sender,EventArgs e) {
-			if(!IsValid()) {
+		///<summary>OS-DATA: the folders of the enabled settings are checked by the OpenPMS API off the UI thread; a folder it cannot use, or an API it
+		///cannot reach, is said and the user decides whether to save anyway.</summary>
+		private async void butSave_Click(object sender,EventArgs e) {
+			if(_isSaving) {
 				return;
 			}
-			FillFieldsFromUI(comboClinic.ClinicNumSelected);
-			HieClinics.Sync(_listHieClinics);
-			DialogResult=DialogResult.OK;
+			try {
+				if(!IsValid()) {
+					return;
+				}
+				FillFieldsFromUI(comboClinic.ClinicNumSelected);
+				bool hasClinics=PrefC.HasClinicsEnabled;
+				List<HieFolderToCheck> listHieFolderToChecks=_listHieClinics.Where(x => x.IsEnabled && !string.IsNullOrWhiteSpace(x.PathExportCCD))
+					.Select(x => new HieFolderToCheck { ClinicName=GetClinicName(x.ClinicNum,hasClinics),PathExportCCD=x.PathExportCCD }).ToList();
+				bool hasApiAddress=_hasApiAddress;
+				_isSaving=true;
+				butSave.Enabled=false;
+				Cursor=Cursors.WaitCursor;
+				HieFolderCheckResult hieFolderCheckResult=await System.Threading.Tasks.Task.Run(() => DataJobs.CheckFolders(listHieFolderToChecks,hasApiAddress,
+					ApiConnection.GetSession,ApiConnection.GetCapabilities));
+				if(IsDisposed) {
+					return;
+				}
+				Cursor=Cursors.Default;
+				string question=DataJobs.GetSaveQuestion(hieFolderCheckResult);
+				if(question!="" && !MsgBox.Show(this,MsgBoxButtons.YesNo,question)) {
+					return;
+				}
+				HieClinics.Sync(_listHieClinics);
+				DialogResult=DialogResult.OK;
+			}
+			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
+				ApiLog.Write("OS-DATA: HIE Setup could not save: "+ex.GetType().Name);
+				MsgBox.Show(this,"The HIE settings could not be saved: "+ex.Message);
+			}
+			finally {
+				_isSaving=false;
+				if(!IsDisposed) {
+					butSave.Enabled=true;
+					Cursor=Cursors.Default;
+				}
+			}
+		}
+
+		///<summary>The setting's clinic for a message: "" without clinics, the clinic's abbreviation, or Headquarters.</summary>
+		private string GetClinicName(long clinicNum,bool hasClinics) {
+			if(!hasClinics) {
+				return "";
+			}
+			return clinicNum==0 ? comboClinic.HqDescription : Clinics.GetAbbr(clinicNum);
 		}
 
 	}

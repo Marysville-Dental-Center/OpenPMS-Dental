@@ -101,10 +101,34 @@ it does today.
 - **HIE export:** an `HieExport` job per HIE clinic, every 5 minutes for an hour from `TimeOfDayExportCCD`: one CCD per queued patient per
   day, Medicaid filter, files into the export folder, queue rows deleted. The API generates the CCD (Open Dental's summary of care, about
   3,500 lines to port), and queues on its own appointment and patient writes as the program does. The export folder is a path the API
-  host reaches (a share), set in HIE Setup. The program's 14 queueing sites stay (an insert is not the export), until the appointments
+  host reaches (a share), set in HIE Setup. The program's 13 queueing sites stay (an insert is not the export), until the appointments
   and patients areas move.
 - **ITRANS carrier list** (Canada, ITRANS 2.0): **not moved for now** (question 7, the owner: "Actually skip this work for now"): it
   stays the hourly check on program computers, reading `n-cpl.json` from the ITRANS install.
+
+**The program part (OS-DATA).** The API part is the specification OpenPMS-Dental-API `437b82d` (job types `ClaimSnapshot` and `HieExport`,
+`TriggerFrom` `Practice`; `checkHieExportFolder`; features `ClaimSnapshot` and `HieExport` on `/workflow/jobs`) and the service design
+OpenPMS-Dental-API-Service `4832ff5` (`docs/service-data-jobs.md`). The owner's answers of 2026-12-12: the Preferences group always shows
+the trigger, run time and Enabled box ("Always show them (Recommended)"); the Medicaid-only filter checks each patient's own plans ("Each
+patient's own plans (Recommended)", which the specification already says).
+
+- **Setup > Preferences, Family - General and Enterprise > Family, Claim Snapshot group:** always shown (no longer hidden while the trigger is
+  Claim Created), with the Enabled box (`ClaimSnapshotEnabled`) in the group on both pages, editable, saved with the trigger and run time
+  (`FormPreferences.SaveSyncedPrefs`). A line under the run time says what happens: snapshots are off; taken when a claim is created or an
+  insurance payment is received; or, with Service, "The OpenPMS API takes claim snapshots at this time." and the job's last run
+  (`listWorkflowJobs?JobType=ClaimSnapshot`, read off the UI thread) once the feature is listed, else why it is not shown. The commented-out
+  direct saves and hide code go.
+- **Setup > Advanced Setup > HIE:** the local folder check and its "Attempt to create?" (which tested the program computer, not the API's
+  host) is replaced by `checkHieExportFolder` at Save for each enabled setting, its message shown with Save anyway or not; a line under the
+  time: "The OpenPMS API writes the CCDs into this shared folder every 5 minutes for an hour from the time shown." and the setting's job's
+  last run (`listWorkflowJobs?JobType=HieExport`, the job whose `Settings.HieClinicNum` is the setting's).
+- **Workflow Setup:** both are practice jobs: no schedule editor; a read-only schedule line ("daily at 11:30 PM", "every 5 minutes from 9:00 PM
+  to 10:00 PM") with **Preferences...** or **HIE Setup...** beside it; HieExport is not offered by New (the API makes its jobs); Next run of
+  a job with no schedule says why.
+- **Unchanged:** the program's 13 HIE queueing sites (an insert is not the export); `HieQueues.ProcessQueues` and
+  `ClaimSnapshots.CreateClaimSnapShotService` keep their code and tests, with no program caller (nothing is cut).
+- **The reference documents:** `tests/EhrTests` records the summaries of care as XML, made stable as `CdaGeneratedCcdTests.MakeStable`
+  does, beside the rendered pages, so the API's port compares byte for byte at the pinned program commit.
 
 ## 5. Outside vendors: Podium, CareCredit, PaySimple, Transworld, other clearinghouses' reports
 
@@ -208,7 +232,7 @@ retires the program's timer for that job in the same release.
 | Package | Jobs | Size |
 |---|---|---|
 | OS-ALERTS | maintenance reminders, inventory alerts, clock check, radiology, connections; alert recipients and kinds; program part built ([port note](../port-notes/OS-ALERTS.md)) | medium |
-| OS-DATA | claim snapshots, HIE export (the CCD in the API) | medium; HIE large |
+| OS-DATA | claim snapshots, HIE export (the CCD in the API); program part built ([port note OS-DATA](../port-notes/OS-DATA.md)) | medium; HIE large |
 | OS-VENDOR | Podium, CareCredit, PaySimple ACH, Transworld | medium each; Transworld large |
 | OS-EMAIL | the e-mail area (receive, send, attachments, credentials) and the chart's communication opt-outs (OS-OPTOUT); program part built ([port note](../port-notes/OS-EMAIL.md)) | large |
 | OS-BILLING | repeating, payment plan and recurring charges, Family Balancer, automatic ERA posting; one ordered billing run with SP-STMT's aging and statements | large; program part built ([port note OS-BILLING](../port-notes/OS-BILLING.md)) |

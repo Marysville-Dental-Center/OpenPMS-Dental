@@ -33,12 +33,13 @@ namespace OpenPmsDental{
 			this.dateTimeOfExportCCD = new System.Windows.Forms.DateTimePicker();
 			this.butBrowse = new OpenPmsDental.UI.Button();
 			this.folderBrowserDialog = new System.Windows.Forms.FolderBrowserDialog();
+			this.labelApiExport = new System.Windows.Forms.Label();
 			this.SuspendLayout();
 			// 
 			// butSave
 			// 
 			this.butSave.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right)));
-			this.butSave.Location = new System.Drawing.Point(460, 145);
+			this.butSave.Location = new System.Drawing.Point(460, 193);
 			this.butSave.Name = "butSave";
 			this.butSave.Size = new System.Drawing.Size(75, 24);
 			this.butSave.TabIndex = 3;
@@ -63,6 +64,7 @@ namespace OpenPmsDental{
 			this.checkEnabled.Size = new System.Drawing.Size(78, 20);
 			this.checkEnabled.TabIndex = 15;
 			this.checkEnabled.Text = "Is Enabled";
+			this.checkEnabled.Click += new System.EventHandler(this.checkEnabled_Click);
 			// 
 			// checkMedicaidOnly
 			// 
@@ -120,9 +122,18 @@ namespace OpenPmsDental{
 			this.butBrowse.UseVisualStyleBackColor = true;
 			this.butBrowse.Click += new System.EventHandler(this.butBrowse_Click);
 			// 
+			// labelApiExport
+			// 
+			this.labelApiExport.Location = new System.Drawing.Point(8, 137);
+			this.labelApiExport.Name = "labelApiExport";
+			this.labelApiExport.Size = new System.Drawing.Size(527, 48);
+			this.labelApiExport.TabIndex = 10;
+			this.labelApiExport.Text = "The OpenPMS API writes the CCDs into this shared folder every 5 minutes for an hour from the time shown.";
+			// 
 			// FormHieSetup
 			// 
-			this.ClientSize = new System.Drawing.Size(543, 177);
+			this.ClientSize = new System.Drawing.Size(543, 225);
+			this.Controls.Add(this.labelApiExport);
 			this.Controls.Add(this.butBrowse);
 			this.Controls.Add(this.dateTimeOfExportCCD);
 			this.Controls.Add(this.labelExportTimeOfDay);
@@ -152,5 +163,6 @@ namespace OpenPmsDental{
 		private System.Windows.Forms.DateTimePicker dateTimeOfExportCCD;
 		private UI.Button butBrowse;
 		private System.Windows.Forms.FolderBrowserDialog folderBrowserDialog;
+		private System.Windows.Forms.Label labelApiExport;
 	}
 }

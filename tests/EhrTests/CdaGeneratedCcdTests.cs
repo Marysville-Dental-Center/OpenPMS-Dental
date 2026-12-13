@@ -1,6 +1,8 @@
 // Three CCDs that EhrCCD builds from synthetic patients, rendered through the stylesheet child and compared with recorded pages (package EHR-3 of
 // docs/specs/ehr-rebuild-plan.md, docs/port-notes/EHR-3.md): a summary of care, a clinical summary and a patient export of a patient with a
-// non-ASCII name. They need a database: a scratch database of their own on the local MariaDB (127.0.0.1:3306, root, blank password) whose name
+// non-ASCII name; and the summaries of care of both patients as stable XML, recorded for the OpenPMS API's port of the generator (OS-DATA,
+// docs/port-notes/OS-DATA.md; tests\EhrTests\Golden\SummaryOfCare, compared byte for byte). They need a database: a scratch database of
+// their own on the local MariaDB (127.0.0.1:3306, root, blank password) whose name
 // starts with ehr3_ plus this run's id, built from db/init/new-database.sql and the fork migrations as the EHR-1 helper builds its own, filled
 // with synthetic rows (made-up names and places, a CVX code, CDCREC race codes, a TEST SNOMED row) and dropped at the end; leftovers older than
 // 12 hours are dropped first, and only names starting with ehr3_. Without the server the tests are inconclusive (EHR_TEST_DB=skip skips them;
@@ -347,6 +349,76 @@ namespace EhrTests {
 			//CDA.xsl writes the family name in capitals with translate(), which knows a to z only: the other letters stay as they are.
 			StringAssert.Contains(text,"ÅNGSTRöM-NúñEZ");
 			StringAssert.Contains(text,"Søndre Exampleton");
+		}
+
+		///<summary>OS-DATA (docs/specs/od-service-jobs-api.md, section 4): the summary of care the HIE export writes (GenerateSummaryOfCare without
+		///validation, as HieQueues.ProcessQueues and the OpenPMS API's HieExport job make it), made stable, is recorded as XML in
+		///tests\EhrTests\Golden\SummaryOfCare and compared byte for byte, line ends included (.gitattributes: -text): the API's port of the generator
+		///reads these files at the pinned program commit, applies the same MakeStable and compares its own document with them.</summary>
+		[TestMethod]
+		public void SummaryOfCare_XmlAsRecorded() {
+			Patient patient=Patients.GetPat(_patNumA);
+			string xml=GenerateStableXml(() => EhrCCD.GenerateSummaryOfCare(patient,out string warnings,canValidate:false));
+			StringAssert.Contains(xml,"Transfer of care to another provider.");
+			StringAssert.Contains(xml,"<?xml-stylesheet type=\"text/xsl\" href=\"ccd.xsl\"?>");
+			AssertXmlMatches("SummaryOfCare-PatientA.xml",xml);
+		}
+
+		///<summary>OS-DATA: the summary of care of the patient with accents in each name and the city, recorded as XML (UTF-8, the characters kept).
+		///</summary>
+		[TestMethod]
+		public void SummaryOfCare_NonAsciiName_XmlAsRecorded() {
+			Patient patient=Patients.GetPat(_patNumB);
+			string xml=GenerateStableXml(() => EhrCCD.GenerateSummaryOfCare(patient,out string warnings,canValidate:false));
+			StringAssert.Contains(xml,"Zoë");
+			StringAssert.Contains(xml,"Ångström-Núñez");
+			AssertXmlMatches("SummaryOfCare-PatientB-NonAscii.xml",xml);
+		}
+
+		///<summary>The summary of care made stable by MakeStable and, as well, each day written from the clock (a value="yyyyMMdd" of the export's
+		///day, as the smoking status's high date) made 20261102, so the recorded file holds on any day.</summary>
+		private static string GenerateStableXml(Func<string> funcGenerate) {
+			DateTime dateTimeBefore=DateTime.Now;
+			string xml=funcGenerate();
+			DateTime dateTimeAfter=DateTime.Now;
+			Assert.IsFalse(string.IsNullOrEmpty(xml));
+			string xmlStable=MakeStable(xml,dateTimeBefore,dateTimeAfter);
+			string[] arrayDays={dateTimeBefore.ToString("yyyyMMdd",CultureInfo.InvariantCulture),dateTimeAfter.ToString("yyyyMMdd",CultureInfo.InvariantCulture)};
+			xmlStable=Regex.Replace(xmlStable,@"(\svalue="")(\d{8})("")",
+				match => arrayDays.Contains(match.Groups[2].Value) ? match.Groups[1].Value+"20261102"+match.Groups[3].Value : match.Value);
+			Assert.IsFalse(Regex.IsMatch(xmlStable,@"\b[0-9a-f]{8}-(?!0000-0000-0000-)[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b"),"Every GUID is fixed.");
+			return xmlStable;
+		}
+
+		///<summary>The stable document against its recorded file, byte for byte (UTF-8 without a byte order mark, the generator's own CRLF line ends).
+		///With EHR_RECORD_GOLDEN=1, or when the file is missing, records it and ends the test as inconclusive.</summary>
+		private static void AssertXmlMatches(string name,string xml) {
+			string path=TestPaths.Combine(CdaGolden.FOLDER+@"\SummaryOfCare\"+name);
+			byte[] arrayActual=new UTF8Encoding(false).GetBytes(xml);
+			if(Environment.GetEnvironmentVariable("EHR_RECORD_GOLDEN")=="1" || !File.Exists(path)) {
+				Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+				File.WriteAllBytes(path,arrayActual);
+				Assert.Inconclusive("Recorded "+name+": review it, then commit it.");
+			}
+			byte[] arrayExpected=File.ReadAllBytes(path);
+			if(arrayExpected.AsSpan().SequenceEqual(arrayActual)) {
+				return;
+			}
+			string expected=Encoding.UTF8.GetString(arrayExpected);
+			int index=0;
+			while(index<expected.Length && index<xml.Length && expected[index]==xml[index]) {
+				index++;
+			}
+			int start=Math.Max(0,index-120);
+			Assert.Fail(name+" differs at character "+index+" (expected "+arrayExpected.Length+" bytes, got "+arrayActual.Length+").\r\nExpected: "
+				+Excerpt(expected,start)+"\r\nActual:   "+Excerpt(xml,start));
+		}
+
+		private static string Excerpt(string text,int start) {
+			if(start>=text.Length) {
+				return "(end)";
+			}
+			return text.Substring(start,Math.Min(240,text.Length-start)).Replace("\r","\\r").Replace("\n","\\n");
 		}
 
 		///<summary>MakeStable leaves nothing of the clock or the time zone: two documents made at different times compare equal.</summary>

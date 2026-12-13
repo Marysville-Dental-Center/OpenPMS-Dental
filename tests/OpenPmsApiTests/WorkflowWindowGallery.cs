@@ -34,7 +34,10 @@ namespace OpenPmsApi.Tests {
 			"unavailable-not-offered","unavailable-not-answering","unavailable-no-permission",
 			//INSCHECK-TIME (consistency-fixes.md, section 3): the insurance check's form, its schedule the Ins Verify Batch times of Scheduled
 			//Processes (read only, with Scheduled Processes...), and with no time set.
-			"job-form-practice","job-form-practice-no-time" };
+			"job-form-practice","job-form-practice-no-time",
+			//OS-DATA (od-service-jobs-api.md, section 4): the claim snapshot and HIE export jobs' forms (their schedules the program's Preferences and HIE
+			//Setup, read only, with a button to each) and the Jobs tab with both.
+			"job-form-claim-snapshot","job-form-hie-export","jobs-data" };
 		///<summary>CH-INTERVENE: the moment the payer site's alert and window are drawn at, fixed so that the pictures do not change from one drawing
 		///to the next (8:15 AM in the practice's time zone, the morning of the fake API's other alerts).</summary>
 		private static readonly DateTimeOffset _dateTimeNow=new DateTimeOffset(2026,11,28,16,15,0,TimeSpan.Zero);
@@ -136,6 +139,10 @@ namespace OpenPmsApi.Tests {
 			WorkflowLoader workflowLoader=workflowWindowContext.FuncCreateLoader();
 			WorkflowJobsData workflowJobsData=workflowLoader.LoadJobs();
 			switch(state) {
+				case "job-form-claim-snapshot":
+				case "job-form-hie-export":
+				case "jobs-data":
+					return CreateDataJobWindow(state,workflowHarness,workflowWindowContext,workflowLoader);
 				case "job-form-practice":
 				case "job-form-practice-no-time": {
 					long jobNumPractice=state=="job-form-practice" ? workflowHarness.Server.Workflow.AddInsuranceCheckForTest(true,"05:00","13:00")

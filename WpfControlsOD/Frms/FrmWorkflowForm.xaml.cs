@@ -38,6 +38,9 @@ namespace OpenPmsDental {
 		public string TextSchedule { get; set; }="";
 		///<summary>INSCHECK-TIME: the line's button, Scheduled Processes...; null hides it.</summary>
 		public Action? ActionSchedule { get; set; }
+		///<summary>OS-DATA: the button's text, its access key after the underscore (PracticeJobs.GetSetupButtonText); "" keeps _Scheduled Processes....
+		///</summary>
+		public string TextScheduleButton { get; set; }="";
 		///<summary>After OK: the whole object (every member kept) and the changed members.</summary>
 		public JsonObject? Result { get; private set; }
 		public JsonObject? Changes { get; private set; }
@@ -85,6 +88,9 @@ namespace OpenPmsDental {
 		///returns the row's height.</summary>
 		private double LayOutSchedule(double y) {
 			bool hasButton=ActionSchedule!=null;
+			if(TextScheduleButton!="") {
+				butSchedule.Text=TextScheduleButton;
+			}
 			double widthLabel=panelFields.Width-(hasButton ? butSchedule.Width+UiGrid.PAD : 0);
 			labelSchedule.IsWrap=true;
 			labelSchedule.Text=TextSchedule;
@@ -108,13 +114,28 @@ namespace OpenPmsDental {
 				ActionSchedule();
 			}
 			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
-				ApiLog.Write("Workflow, "+_title+", Scheduled Processes could not be opened: "+ex.GetType().Name);
-				MsgBox.Show(this,"Scheduled Processes could not be opened: "+ex.Message);
+				string window=GetScheduleButtonText().Replace("_","").TrimEnd('.');
+				ApiLog.Write("Workflow, "+_title+", "+window+" could not be opened: "+ex.GetType().Name);
+				MsgBox.Show(this,window+" could not be opened: "+ex.Message);
 			}
 		}
 
+		private string GetScheduleButtonText() {
+			return TextScheduleButton=="" ? "_Scheduled Processes..." : TextScheduleButton;
+		}
+
+		///<summary>The button's access key: the letter after the underscore of its text (S for Scheduled Processes...).</summary>
+		private Key GetScheduleButtonKey() {
+			string text=GetScheduleButtonText();
+			int index=text.IndexOf('_');
+			if(index<0 || index+1>=text.Length || !char.IsLetter(text[index+1])) {
+				return Key.S;
+			}
+			return (Key)Enum.Parse(typeof(Key),char.ToUpperInvariant(text[index+1]).ToString());
+		}
+
 		private void FrmWorkflowForm_PreviewKeyDown(object sender,KeyEventArgs e) {
-			if(butSchedule.Visible && butSchedule.IsAltKey(Key.S,e)) {
+			if(butSchedule.Visible && butSchedule.IsAltKey(GetScheduleButtonKey(),e)) {
 				butSchedule_Click(this,new EventArgs());
 			}
 			if(butOK.IsAltKey(Key.O,e)) {

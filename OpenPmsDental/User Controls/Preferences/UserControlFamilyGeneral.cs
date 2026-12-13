@@ -64,6 +64,12 @@ namespace OpenPmsDental {
 			SyncChanged?.Invoke(this,new EventArgs());
 		}
 
+		private void checkClaimSnapshotEnabled_Click(object sender,EventArgs e) {
+			PrefValSync prefValSync=ListPrefValSyncs.Find(x=>x.PrefName_==PrefName.ClaimSnapshotEnabled);
+			prefValSync.PrefVal=POut.Bool(checkClaimSnapshotEnabled.Checked);
+			SyncChanged?.Invoke(this,new EventArgs());
+		}
+
 		private void comboClaimSnapshotTriggerType_ChangeCommitted(object sender,EventArgs e) {
 			ClaimSnapshotTrigger claimSnapshotTriggerType=comboClaimSnapshotTriggerType.GetSelected<ClaimSnapshotTrigger>();
 			PrefValSync prefValSync=ListPrefValSyncs.Find(x=>x.PrefName_==PrefName.ClaimSnapshotTriggerType);
@@ -124,21 +130,8 @@ namespace OpenPmsDental {
 			checkSuperFamSync.Checked=PrefC.GetBool(PrefName.PatientAllSuperFamilySync);
 			checkSuperFamAddIns.Checked=PrefC.GetBool(PrefName.SuperFamNewPatAddIns);
 				//checkCloneCreateSuperFamily.Checked=PrefC.GetBool(PrefName.CloneCreateSuperFamily);
-			//users should only see the claimsnapshot tab page if they have it set to something other than ClaimCreate.
-			//if a user wants to be able to change claimsnapshot settings, the following MySQL statement should be run:
-			//UPDATE preference SET ValueString = 'Service'	 WHERE PrefName = 'ClaimSnapshotTriggerType'
-			//if(PIn.Enum<ClaimSnapshotTrigger>(PrefC.GetString(PrefName.ClaimSnapshotTriggerType),true) == ClaimSnapshotTrigger.ClaimCreate) {
-			//	groupBoxClaimSnapshot.Visible=false;
-			//}
-			//stays in FillFamilyGeneral() to only hide groupBoxClaimSnapshot upon form open when ClaimCreate is selected
-			PrefValSync prefValSync=ListPrefValSyncs.Find(x=>x.PrefName_==PrefName.ClaimSnapshotTriggerType);
-			ClaimSnapshotTrigger claimSnapshotTrigger=PIn.Enum<ClaimSnapshotTrigger>(prefValSync.PrefVal,isEnumAsString:true);
-			if(claimSnapshotTrigger==ClaimSnapshotTrigger.ClaimCreate) {
-				groupBoxClaimSnapshot.Visible=false;
-			}
+			//OS-DATA (owner, 2026-12-12): the Claim Snapshot group is always shown, with its Enabled box; the values are filled by FillSynced.
 			comboClaimSnapshotTriggerType.Items.AddEnums<ClaimSnapshotTrigger>();
-			//comboClaimSnapshotTriggerType.SelectedIndex=(int)PIn.Enum<ClaimSnapshotTrigger>(PrefC.GetString(PrefName.ClaimSnapshotTriggerType),true);
-			//textClaimSnapshotRunTime.Text=PrefC.GetDateT(PrefName.ClaimSnapshotRunTime).ToShortTimeString();
 			checkPreferredReferrals.Checked=PrefC.GetBool(PrefName.ShowPreferedReferrals);
 			checkAutoFillPatEmail.Checked=PrefC.GetBool(PrefName.AddFamilyInheritsEmail);
 			//UNIQUE-EMAIL (owner, 2026-12-05): each patient has a different e-mail address, so Add Family never copies one; the setting is kept as
@@ -178,7 +171,6 @@ namespace OpenPmsDental {
 			//	MsgBox.Show(this,"Done");
 			//}
 			//Changed|=Prefs.UpdateBool(PrefName.PatientPhoneUsePhonenumberTable,checkPatientPhoneUsePhonenumberTable.Checked);
-			//claimSnapshotRunTime=new DateTime(1881,01,01,claimSnapshotRunTime.Hour,claimSnapshotRunTime.Minute,claimSnapshotRunTime.Second);
 			Changed|=Prefs.UpdateBool(PrefName.TextMsgOkStatusTreatAsNo,checkTextMsgOkStatusTreatAsNo.Checked);
 			Changed|=Prefs.UpdateBool(PrefName.TextOptOutSendNotification,checkDoSendOptOutText.Checked);
 			Changed|=Prefs.UpdateBool(PrefName.FamPhiAccess,checkFamPhiAccess.Checked);
@@ -190,7 +182,6 @@ namespace OpenPmsDental {
 				Changed|=Prefs.UpdateBool(PrefName.SuperFamNewPatAddIns,checkSuperFamAddIns.Checked);
 			}
 			//Changed|=Prefs.UpdateBool(PrefName.CloneCreateSuperFamily,checkCloneCreateSuperFamily.Checked);
-			//Changed|=Prefs.UpdateDateT(PrefName.ClaimSnapshotRunTime,claimSnapshotRunTime);
 			Changed|=Prefs.UpdateBool(PrefName.ShowPreferedReferrals,checkPreferredReferrals.Checked);
 			Changed|=Prefs.UpdateBool(PrefName.AddFamilyInheritsEmail,checkAutoFillPatEmail.Checked);
 			Changed|=Prefs.UpdateBool(PrefName.ClinicAllowPatientsAtHeadquarters,checkAllowPatsAtHQ.Checked);
@@ -199,15 +190,23 @@ namespace OpenPmsDental {
 			Changed|=Prefs.UpdateBool(PrefName.SameForFamilyCheckboxesUnchecked,checkSameForFamily.Checked);
 			Changed|=Prefs.UpdateBool(PrefName.ShowPreferredPronounsForPats,checkPreferredPronouns.Checked);
 			Changed|=Prefs.UpdateBool(PrefName.AddressVerifyWithUSPS,checkAddressVerifyWithUSPS.Checked);
-			//foreach(ClaimSnapshotTrigger claimSnapshotTriggerType in Enum.GetValues(typeof(ClaimSnapshotTrigger))) {
-			//	if(claimSnapshotTriggerType.GetDescription()==comboClaimSnapshotTriggerType.Text) {
-			//		if(Prefs.UpdateString(PrefName.ClaimSnapshotTriggerType,claimSnapshotTriggerType.ToString())) {
-			//			Changed=true;
-			//		}
-			//		break;
-			//	}
-			//}
 			return true;
+		}
+
+		///<summary>OS-DATA (od-service-jobs-api.md, section 4): what this computer knows of the OpenPMS API's claim snapshot job, set by FormPreferences
+		///(read off the UI thread; null while reading or not read).</summary>
+		public OpenPmsDentalBusiness.Api.Workflow.DataJobsRead ClaimSnapshotRead { get; set; }
+		///<summary>OS-DATA: this computer has an OpenPMS API address (set by FormPreferences before FillSynced).</summary>
+		public bool HasApiAddress { get; set; }
+
+		///<summary>OS-DATA: the group's line from the synced Enabled box and trigger and what was read (the Enabled box, trigger and run time are always
+		///shown: owner, 2026-12-12).</summary>
+		public void ShowClaimSnapshotLine() {
+			PrefValSync prefValSyncEnabled=ListPrefValSyncs.Find(x=>x.PrefName_==PrefName.ClaimSnapshotEnabled);
+			PrefValSync prefValSyncTrigger=ListPrefValSyncs.Find(x=>x.PrefName_==PrefName.ClaimSnapshotTriggerType);
+			ClaimSnapshotTrigger claimSnapshotTrigger=PIn.Enum<ClaimSnapshotTrigger>(prefValSyncTrigger.PrefVal,isEnumAsString:true);
+			labelClaimSnapshotApi.Text=OpenPmsDentalBusiness.Api.Workflow.DataJobs.GetClaimSnapshotText(PIn.Bool(prefValSyncEnabled.PrefVal),
+				claimSnapshotTrigger,HasApiAddress,ClaimSnapshotRead);
 		}
 
 		public void FillSynced(){
@@ -219,11 +218,11 @@ namespace OpenPmsDental {
 			textClaimSnapshotRunTime.Text=PIn.DateT(prefValSync.PrefVal).ToShortTimeString();
 			//-------------------------------------------------------------------------------------------------------------------------------------------
 			prefValSync=ListPrefValSyncs.Find(x=>x.PrefName_==PrefName.ClaimSnapshotTriggerType);
-			//users should only see the claimsnapshot tab page if they have it set to something other than ClaimCreate.
-			//if a user wants to be able to change claimsnapshot settings, the following MySQL statement should be run:
-			//UPDATE preference SET ValueString = 'Service'	 WHERE PrefName = 'ClaimSnapshotTriggerType'
 			ClaimSnapshotTrigger claimSnapshotTrigger=PIn.Enum<ClaimSnapshotTrigger>(prefValSync.PrefVal,isEnumAsString:true);
 			comboClaimSnapshotTriggerType.SetSelectedEnum(claimSnapshotTrigger);
+			prefValSync=ListPrefValSyncs.Find(x=>x.PrefName_==PrefName.ClaimSnapshotEnabled);
+			checkClaimSnapshotEnabled.Checked=PIn.Bool(prefValSync.PrefVal);
+			ShowClaimSnapshotLine();
 			//-------------------------------------------------------------------------------------------------------------------------------------------
 			prefValSync=ListPrefValSyncs.Find(x=>x.PrefName_==PrefName.ShowFeatureSuperfamilies);
 			if(!PIn.Bool(prefValSync.PrefVal)) {

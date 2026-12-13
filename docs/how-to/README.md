@@ -18,6 +18,7 @@ reference when you need more. The screenshots show fictional data only.
 | [See and set up the practice's workflow](use-the-workflow-window.md) | The API's automated jobs on or off with their settings, previewed, and their alerts seen in the Alerts window with the program's; Recall Sync run from Recall Types |
 | [Set up e-mail through the OpenPMS API](set-up-email-through-the-openpms-api.md) | The practice's addresses sending and receiving through the OpenPMS API: passwords and sign-ins, the inbox, the unsubscribe page, Direct certificates |
 | [Send claims and check eligibility through the OpenPMS API](send-claims-through-the-openpms-api.md) | The OpenPMS API as the practice's clearinghouse: claims, reports and eligibility through it; held claims sent by staff |
+| [Take claim snapshots and export CCDs to the HIE](take-claim-snapshots-and-export-to-the-hie.md) | Claim snapshots at a set time and the nightly CCD export to a shared folder, both run by the OpenPMS API |
 
 ## Imaging
 

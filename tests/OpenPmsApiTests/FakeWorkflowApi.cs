@@ -21,7 +21,7 @@ namespace OpenPmsApi.Tests {
 		public string ContentType="application/json";
 	}
 
-	public sealed class FakeWorkflowApi {
+	public sealed partial class FakeWorkflowApi {
 		private readonly object _lock=new object();
 		private readonly Dictionary<long,JsonObject> _dictJobs=new Dictionary<long,JsonObject>();
 		private readonly Dictionary<long,int> _dictJobVersions=new Dictionary<long,int>();
@@ -283,6 +283,8 @@ namespace OpenPmsApi.Tests {
 						return Page(ListItems.Where(x => x.PatNum==patNum).Cast<object>().ToList(),dictQuery,typeof(WorkflowRunItemList));
 					case "alerts":
 						return AnswerAlerts(method,num,action,body,dictQuery);
+					case "hieexport":
+						return AnswerHieExport(method,body);
 				}
 			}
 			return Problem(404,"not_found","No such workflow path.");
@@ -311,6 +313,7 @@ namespace OpenPmsApi.Tests {
 					if(action=="Acknowledge") return "acknowledgeWorkflowAlert";
 					if(action=="Resolve") return "resolveWorkflowAlert";
 					return num==0 ? "listWorkflowAlerts" : "getWorkflowAlert";
+				case "hieexport": return "checkHieExportFolder";
 			}
 			return "";
 		}
@@ -338,7 +341,11 @@ namespace OpenPmsApi.Tests {
 				if(jobType=="InsuranceCheck" && IsTriggerRefusedForPractice(jsonObject)) {
 					return Problem(422,"trigger_from_practice","This job runs at the times set in the program's Scheduled Processes.");
 				}
-				if(jobType=="InsuranceCheck") {
+				FakeAnswer? answerDataJob=RefuseDataJobCreate(jobType,jsonObject);
+				if(answerDataJob!=null) {
+					return answerDataJob;
+				}
+				if(jobType=="InsuranceCheck" || jobType==JobTypeClaimSnapshot) {
 					jsonObject["TriggerFrom"]="Practice";
 				}
 				long jobNumNew=++_jobNumLast;
@@ -391,6 +398,9 @@ namespace OpenPmsApi.Tests {
 				if(jsonObjectJob["State"]?.GetValue<string>()=="Running") {
 					return Problem(409,"run_in_progress","A run is in progress.");
 				}
+				if(IsDataJobRequired(jsonObjectJob)) {
+					return Problem(409,"job_required","This job cannot be deleted: pause it instead.");
+				}
 				_dictJobs.Remove(jobNum);
 				return new FakeAnswer { Status=204 };
 			}
@@ -407,7 +417,7 @@ namespace OpenPmsApi.Tests {
 					return Problem(409,"job_type_unavailable","This job type cannot be enabled.");
 				}
 				if(jsonObjectJob["TriggerFrom"]?.GetValue<string>()=="Practice" && IsTriggerRefusedForPractice(jsonObjectChanges)) {
-					return Problem(422,"trigger_from_practice","This job runs at the times set in the program's Scheduled Processes.");
+					return Problem(422,"trigger_from_practice",GetTriggerFromPracticeTitle(jsonObjectJob["JobType"]?.GetValue<string>()??""));
 				}
 				foreach(KeyValuePair<string,JsonNode?> keyValuePair in jsonObjectChanges) {
 					jsonObjectJob[keyValuePair.Key]=keyValuePair.Value?.DeepClone();
