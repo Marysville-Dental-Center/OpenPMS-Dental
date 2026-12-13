@@ -126,7 +126,7 @@ namespace OpenPmsDental{
 			// 
 			this.labelApiExport.Location = new System.Drawing.Point(8, 137);
 			this.labelApiExport.Name = "labelApiExport";
-			this.labelApiExport.Size = new System.Drawing.Size(527, 48);
+			this.labelApiExport.Size = new System.Drawing.Size(527, 44);
 			this.labelApiExport.TabIndex = 10;
 			this.labelApiExport.Text = "The OpenPMS API writes the CCDs into this shared folder every 5 minutes for an hour from the time shown.";
 			// 

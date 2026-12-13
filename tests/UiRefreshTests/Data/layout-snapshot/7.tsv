@@ -617,7 +617,7 @@ OpenPmsDental/Forms/FormHieSetup.designer.cs	labelExportPath	48,83	100,23
 OpenPmsDental/Forms/FormHieSetup.designer.cs	labelExportTimeOfDay	8,110	140,23	
 OpenPmsDental/Forms/FormHieSetup.designer.cs	dateTimeOfExportCCD	154,110	112,23	
 OpenPmsDental/Forms/FormHieSetup.designer.cs	butBrowse	505,83	30,23	
-OpenPmsDental/Forms/FormHieSetup.designer.cs	labelApiExport	8,137	527,48	
+OpenPmsDental/Forms/FormHieSetup.designer.cs	labelApiExport	8,137	527,44	
 OpenPmsDental/Forms/FormHieSetup.designer.cs	.			543,225
 OpenPmsDental/Forms/FormIcd10s.designer.cs	textCode	146,8	400,23	
 OpenPmsDental/Forms/FormIcd10s.designer.cs	label1	8,8	132,23	
