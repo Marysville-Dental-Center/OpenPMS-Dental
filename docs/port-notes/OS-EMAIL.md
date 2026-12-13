@@ -94,4 +94,5 @@ reads of the practice database, which the API keeps.
 
 `G-OS-EMAIL`: Edit Email Address (Password, Gmail), Email Addresses, Register Certificate, Setup > CRM with the unsubscribe page, before
 and after, and Patients Not E-mailed (after only), at 100% and 150% (`tests/UiRefreshTests/OsEmailGallery.cs`,
-`tests/OpenPmsApiTests/OsEmailCrmGallery.cs`).
+`tests/OpenPmsApiTests/OsEmailCrmGallery.cs`). Approved by the owner (2026-12-12, "Approve email"; the after pictures are rows of
+[approved.tsv](../../tests/WindowChecksTests/UiApproved/approved.tsv)).

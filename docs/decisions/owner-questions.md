@@ -2525,3 +2525,9 @@ When only the merged patient has an `ehrpatient` row, Open Dental's merge means 
 over"), but its update keys on the new PatNum, so nothing moves. The owner: "Move it (fix the bug) (Recommended)". The merge through the
 OpenPMS API (`mergePatients`, SP-STMT) moves the row; a documented bug fix. Recalls are not moved, as in Open Dental (they would duplicate):
 they stay on the merged chart and the kept chart's recalls are synced again.
+
+## Gallery G-OS-EMAIL approved (2026-12-12)
+
+The owner approved G-OS-EMAIL (the e-mail area through the OpenPMS API: Edit Email Address, Email Addresses, Register Certificate,
+Setup > CRM with the unsubscribe page, and the new Patients Not E-mailed window; [OS-EMAIL](../port-notes/OS-EMAIL.md)): "Approve email".
+The approved pictures are in [approved.tsv](../../tests/WindowChecksTests/UiApproved/approved.tsv).
