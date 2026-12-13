@@ -2664,3 +2664,11 @@ Given in the OpenPMS API service's session and recorded there (its statements-ar
 `StatementProds.CreateManyForStatement` removed earlier rows by `FKey` alone, so a procedure and an adjustment with the same number on one
 statement removed each other's product. The owner chose "Keep API; bug fix": the API matches the number and the kind. The program needs
 no change: since [SP-STMT](../port-notes/SP-STMT.md) it no longer writes statement products.
+
+## PERF-FIX (2026-12-12)
+
+The owner said: "program can be very sluggish. Find opportunities to improve performance". After the
+[performance study](../reports/2026-12-12-performance-study.md), asked which of its four proposals to build, the owner chose "Faster startup
+(Recommended), Fewer queries (Recommended), API calls don't freeze (Recommended)". The fourth, Claims to Send's report retrieval moved to a
+job of the OpenPMS API, was not chosen. Design: [performance-fixes.md](../specs/performance-fixes.md) (package PERF-FIX); it asks no
+question.
