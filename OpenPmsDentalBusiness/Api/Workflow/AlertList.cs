@@ -220,6 +220,8 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		public const string NoteAcknowledgeWorkflow="(for everyone)";
 		///<summary>OS-ALERTS: one alert shared by a user group or a permission's holders: acknowledging it acknowledges it for all of them.</summary>
 		public const string NoteAcknowledgeShared="(for all it is for)";
+		///<summary>UPDATE-CHECK: under the disabled Acknowledge for this computer's notice: it goes by itself.</summary>
+		public const string NoteAcknowledgeComputer="(goes after the update)";
 		///<summary>OS-ALERTS: the kinds the API resolves only by itself (resolveWorkflowAlert answers 409 resolves_itself).</summary>
 		public const string KindReminder="Reminder";
 		public const string KindStock="Stock";
@@ -330,9 +332,10 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			return listRows;
 		}
 
-		///<summary>UPDATE-CHECK: the row of this computer's notice that a new version is available (UpdateCheck.GetNotice), shown first.</summary>
+		///<summary>UPDATE-CHECK: the row of this computer's notice that a new version is available (UpdateCheck.GetNotice), shown first. Alert # is
+		///blank: the notice is no stored alert and has no number.</summary>
 		public static AlertListRow GetComputerRow(string notice) {
-			return new AlertListRow { Kind=AlertListKind.Computer,Number="U",Read="",From=FromComputer,Description=notice };
+			return new AlertListRow { Kind=AlertListKind.Computer,Number="",Read="",From=FromComputer,Description=notice };
 		}
 
 		///<summary>A workflow alert's Description: its title and, in brackets, its severity and how often it happened when more than once ("Claim delivery
@@ -427,6 +430,9 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		///OS-ALERTS: an alert of a user group or a permission's holders, for all it is for).</summary>
 		public static string GetAcknowledgeNote(IEnumerable<AlertListRow> enumerableRows) {
 			List<AlertListRow> listRows=enumerableRows.ToList();
+			if(listRows.Count>0 && listRows.All(x => x.Kind==AlertListKind.Computer)) {
+				return NoteAcknowledgeComputer;
+			}
 			if(listRows.Count>0 && listRows.All(x => x.Kind==AlertListKind.Workflow)) {
 				if(listRows.Any(x => x.WorkflowAlert!=null && IsShared(x.WorkflowAlert))) {
 					return NoteAcknowledgeShared;

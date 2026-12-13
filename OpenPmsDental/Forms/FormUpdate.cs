@@ -45,6 +45,11 @@ namespace OpenPmsDental {
 		///<summary>Shows a result: the three facts, the state line and the action button, which is hidden when there is nothing to do. Publish This
 		///Build is enabled only for a user with Update Install, as Recopy is.</summary>
 		private void ShowResult(UpdateCheckResult updateCheckResult) {
+			ShowResult(updateCheckResult,Security.IsAuthorized(EnumPermType.UpdateInstall,true));
+		}
+
+		///<summary>Shows the result; Publish This Build is enabled only for a user with Update Install (isPublishAllowed).</summary>
+		private void ShowResult(UpdateCheckResult updateCheckResult,bool isPublishAllowed) {
 			_updateCheckResult=updateCheckResult;
 			labelThisComputerValue.Text=updateCheckResult.ThisComputer;
 			labelPublishedValue.Text=Lan.g(this,updateCheckResult.Published);
@@ -52,7 +57,7 @@ namespace OpenPmsDental {
 			labelState.Text=Lan.g(this,updateCheckResult.Message);
 			butAction.Visible=updateCheckResult.ActionText!="";
 			butAction.Text=Lan.g(this,updateCheckResult.ActionText);
-			butAction.Enabled=updateCheckResult.State!=UpdateCheckState.PublishAvailable || Security.IsAuthorized(EnumPermType.UpdateInstall,true);
+			butAction.Enabled=updateCheckResult.State!=UpdateCheckState.PublishAvailable || isPublishAllowed;
 		}
 
 		private void LayoutMenu() {

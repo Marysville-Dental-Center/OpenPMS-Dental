@@ -1,6 +1,8 @@
 // The gallery of UPDATE-CHECK (docs/specs/update-check.md, sections 4 and 5; docs/port-notes/UPDATE-CHECK.md): Help > Update as FitGallery
 // draws it in its states upd-update (a new version published: Update), upd-current (up to date: no button) and upd-publish (this computer may
-// publish: Publish This Build), and the Alerts window with this computer's notice (state upd-notice). Update Setup's new row needs no state.
+// publish: Publish This Build, for a user with Update Install), the Alerts window with this computer's notice (state upd-notice), and Update
+// Setup as Load leaves it (state upd-run: Open Dental's settings hidden, the interval 30). The before pictures are the old Help > Update as its
+// Load left it (state upd-before, drawn from the commit before UPDATE-CHECK) and the old Update Setup in upd-run.
 // Fictional versions, build ids and computer names; no database.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
@@ -16,11 +18,14 @@ namespace UiRefreshTests {
 	public static class UpdateCheckGallery {
 		public const string WINDOW_UPDATE="OpenPmsDental.FormUpdate";
 		public const string WINDOW_ALERTS="OpenPmsDental.FormAlerts";
+		public const string WINDOW_SETUP="OpenPmsDental.FormUpdateSetup";
+		///<summary>What Update Setup's Load hides, for the window before UPDATE-CHECK, which had no HideUnusedSettings (the same list).</summary>
+		private static readonly string[] _arrayHiddenBefore={ "label1","textUpdateServerAddress","label3","textWebsitePath","groupBox1","checkShowMsi","label10" };
 		public const string STATE_PREFIX="upd-";
 		private const BindingFlags FLAGS=BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public;
 
 		public static bool IsState(string window,string state) {
-			return (window==WINDOW_UPDATE || window==WINDOW_ALERTS) && state.StartsWith(STATE_PREFIX,StringComparison.Ordinal);
+			return (window==WINDOW_UPDATE || window==WINDOW_ALERTS || window==WINDOW_SETUP) && state.StartsWith(STATE_PREFIX,StringComparison.Ordinal);
 		}
 
 		public static void Prepare(Control root,string window,string state) {
@@ -31,11 +36,45 @@ namespace UiRefreshTests {
 			if(form==null) {
 				return;
 			}
+			if(window==WINDOW_SETUP) {
+				MethodInfo methodHide=form.GetType().GetMethod("HideUnusedSettings",FLAGS);
+				if(methodHide!=null) {
+					methodHide.Invoke(form,null);
+				}
+				else {
+					foreach(string name in _arrayHiddenBefore) {
+						Find(root,name)!.Visible=false;
+					}
+				}
+				Control? textMinutes=Find(root,"textUpdateCheckMinutes");
+				if(textMinutes!=null) {
+					textMinutes.Text=UpdateCheck.INTERVAL_MINUTES_DEFAULT.ToString(System.Globalization.CultureInfo.CurrentCulture);
+				}
+				return;
+			}
+			if(window==WINDOW_UPDATE && state=="upd-before") {
+				//The window before UPDATE-CHECK as its Load left it (FormUpdate_Load of 8dfee2bdd): the version line, the message, the area under it cut.
+				Find(root,"labelVersion")!.Text="Using Version: 0.3.1  Since: 12/7/2026";
+				Find(root,"panelClassic")!.Visible=false;
+				Find(root,"butCheck2")!.Visible=false;
+				Control textMessage=Find(root,"textConnectionMessage")!;
+				textMessage.Text="Checking for updates with Open Dental is not available in this build. Install new versions manually.\r\n"
+					+"After a new version is installed on one computer, the other computers update themselves from this database.";
+				Control controlClient=(Control?)form.GetType().GetField("PanelClient",FLAGS)?.GetValue(form) ?? form;
+				object layoutManager=form.GetType().GetField("LayoutManager",FLAGS)!.GetValue(form)!;
+				int pad=(int)layoutManager.GetType().GetMethod("Scale",new[] { typeof(float) })!.Invoke(layoutManager,new object[] { 8f })!;
+				form.Height-=controlClient.ClientSize.Height-textMessage.Bottom-pad;
+				return;
+			}
 			if(window==WINDOW_ALERTS) {
 				form.GetType().GetField("ListAlertItems",FLAGS)!.SetValue(form,new List<AlertItem>());
 				form.GetType().GetField("ListAlertReads",FLAGS)!.SetValue(form,new List<AlertRead>());
 				form.GetType().GetField("UpdateNotice",FLAGS)!.SetValue(form,UpdateCheck.GetNoticeText("0.4"));
 				form.GetType().GetMethod("FillGrid",FLAGS)!.Invoke(form,null);
+				//The notice selected, as staff see it before Open: Open enabled, the window it opens named.
+				object grid=form.GetType().GetField("gridMain",FLAGS)!.GetValue(form)!;
+				grid.GetType().GetMethod("SetSelected",new[] { typeof(int),typeof(bool) })!.Invoke(grid,new object[] { 0,true });
+				form.GetType().GetMethod("UpdateButtons",FLAGS)!.Invoke(form,null);
 				return;
 			}
 			ReleaseIdentity releaseIdentityRunning=new ReleaseIdentity { ReleaseVersion="0.3.1",BuildId="783970fd4ac0aa11",
@@ -62,7 +101,13 @@ namespace UiRefreshTests {
 			if(state!="upd-publish") {
 				updateCheckResult.ThisComputer+=", installed 12/7/2026";
 			}
-			form.GetType().GetMethod("ShowResult",FLAGS)!.Invoke(form,new object[] { updateCheckResult });
+			//Publish This Build as a user with Update Install sees it (enabled); the other states do not depend on it.
+			form.GetType().GetMethod("ShowResult",FLAGS,null,new[] { typeof(UpdateCheckResult),typeof(bool) },null)!.Invoke(form,new object[] { updateCheckResult,true });
+		}
+
+		private static Control? Find(Control root,string name) {
+			Control[] arrayControls=root.Controls.Find(name,true);
+			return arrayControls.Length==0 ? null : arrayControls[0];
 		}
 	}
 }

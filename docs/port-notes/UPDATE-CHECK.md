@@ -25,7 +25,8 @@ No schema change: the interval is a row of the program's settings table (`forkse
 - **The check while someone works** (`FormOpenDentalUpdateCheck.cs`): a thread of the sign-in (`FormODThreadNames.UpdateCheck`) wakes
   every minute and reads the version rows when `UpdateCheckMinutes` have passed (default 30, 0 = never, read each time); the manifest is read
   only when another build is named. `UpdateCheck.GetNotice` gives the notice when the startup rules would pull it; never in a Debug build.
-- **Alerts:** `AlertListKind.Computer`, From "This computer" (`AlertList.GetComputerRow`), only Open; counted in Alerts (n)
+- **Alerts:** `AlertListKind.Computer`, From "This computer", Alert # blank (no stored alert, no number), under the disabled Acknowledge
+  "(goes after the update)" (`AlertList.GetComputerRow`, `NoteAcknowledgeComputer`), only Open; counted in Alerts (n)
   (`GetUpdateNoticeCount`), listed first in the Alerts window (`FormAlerts.UpdateNotice`); Open opens Help > Update.
 - **Help > Update** (`FormUpdate`): three rows (This computer, Published, Update server), the state line and one action from
   `UpdateCheck.Evaluate`: **Update** (`PullPublishedRelease`) or **Publish This Build** (`PrefL.CopyFromHereToUpdateFiles`, Update
@@ -33,6 +34,8 @@ No schema change: the interval is a row of the program's settings table (`forkse
   is 820 x 202. Setup and Update History stay.
 - **Update Setup:** **Check for a new version every** _n_ **minutes (0: never)** under Recopy, saved with `ForkSettings.Save` (Security
   Admin, a security-log entry, the signal); the window is 27 pixels taller.
+  Recopy's line says what Recopy does now ("Publishes this build into the database; the other computers update to it."), in place of
+  Open Dental's shared Update Files folder; the hiding of Open Dental's update-server settings is `HideUnusedSettings`, called by Load.
 - **Logs** (owner, 2026-12-12, "One shared folder"): `Logger.GetDirectory` uses `C:\ProgramData\OpenPMS-Dental\Logger` when this user
   can write it, else `%LOCALAPPDATA%\OpenPMS-Dental\Logger` (`ChooseComputerLogDirectory`, `CanWriteFolder`, once per process); the My
   Documents switch and `LoggerDirOverride` still win, ParseLogs' error file follows, the web branch is unchanged. The setup makes the folder
@@ -57,8 +60,9 @@ No schema change: the interval is a row of the program's settings table (`forkse
 
 ## Gallery
 
-G-UPDATE-CHECK: Help > Update before, and after in its three states (Update, up to date, Publish This Build), the Alerts window with the
-notice, and Update Setup before and after, at 100% and 150% (`UpdateCheckGallery`, `FitGallery`).
+G-UPDATE-CHECK, every window in its run-time state, at 100% and 150% (`UpdateCheckGallery`, `FitGallery`): Help > Update before (as
+its Load left it, drawn from the commit before) and after in its three states (Update, up to date, Publish This Build for a user with Update
+Install), the Alerts window with the notice selected, and Update Setup before and after as Load leaves it.
 
 ## Where the build differs from the design
 

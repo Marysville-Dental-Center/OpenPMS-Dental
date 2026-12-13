@@ -121,6 +121,8 @@ namespace ReleaseFlowTests {
 			Assert.AreEqual(AlertListActions.Open,AlertList.GetActions(alertListRow,null));
 			Assert.AreEqual(alertListRow.Description,AlertList.GetDetail(alertListRow,WorkflowTime.Utc,x => ""));
 			Assert.AreEqual(0,AlertList.GetToAcknowledge(new[] { alertListRow }).Count);
+			Assert.AreEqual("",alertListRow.Number,"No stored alert, no number.");
+			Assert.AreEqual(AlertList.NoteAcknowledgeComputer,AlertList.GetAcknowledgeNote(new[] { alertListRow }));
 		}
 
 		///<summary>Logs (owner, 2026-12-12, "One shared folder"): the computer's folder when this user can write it, else the user's own; a real probe.
