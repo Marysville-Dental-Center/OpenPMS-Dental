@@ -2390,7 +2390,8 @@ Writing OS-ALERTS' API part ([od-service-jobs-api.md](../specs/od-service-jobs-a
 
 Also in the specification, as written: the checks' values (4 hours, 5 seconds, 24 hours, 6 failures, 50%) are the jobs' settings; the
 clock check runs from the API's host against the database server's time; radiology orders raise one alert per user linked to the
-provider; these alerts resolve themselves when their condition goes, and a person's resolve re-arms them, as deleting them did.
+provider; these alerts resolve themselves when their condition goes. A person acknowledges them; maintenance reminders and stock
+alerts cannot be resolved by hand (the API answers 409 `resolves_itself`; corrected 2026-12-12 to match the specification at ac7d8a4).
 
 ## CareCredit's connection and two OS-DATA answers (2026-12-12)
 
