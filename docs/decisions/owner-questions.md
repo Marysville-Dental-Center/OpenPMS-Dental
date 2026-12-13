@@ -2501,8 +2501,9 @@ pictures are in [approved.tsv](../../tests/WindowChecksTests/UiApproved/approved
 ## Patient merge moves recalls through the OpenPMS API, in this batch (2026-12-12)
 
 With the recalls area routed through the API (SP-RECALL), Merge Patients still moved `recall.PatNum` itself. The owner: "API
-operation, this batch (Recommended)". Merge Patients through the API (`mergePatients`, spec 1d7ec5c; the SP-STMT answer above) moves
-the recall rows, so it ships in the same release as SP-RECALL and the program no longer writes recall rows in a merge.
+operation, this batch (Recommended)". Merge Patients through the API (`mergePatients`, spec 1d7ec5c; the SP-STMT answer above) leaves
+the merged chart's recalls in place and syncs the kept chart's recalls through the API, so it ships in the same release as SP-RECALL
+and the program no longer writes recall rows in a merge (corrected 2026-12-12: Open Dental never moved recalls in a merge).
 
 ## Gallery G-SP-RECALL approved (2026-12-12)
 
