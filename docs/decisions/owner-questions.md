@@ -2784,3 +2784,18 @@ Building the billing runs, the OpenPMS API's service found four bugs in the card
 
 The desk (front-desk card payments) stays in the program, so the program's copy gets the same fixes (package CARD-DESK); at the desk, an
 answer with no response code is an error staff see, which says to check the card processor's portal before trying again.
+
+## CATCHUP-PROG: the program's periodic work catches up (2026-12-13)
+
+An audit of the program's own periodic work against the common rule "Periodic work catches up after downtime" (2026-12-13) found three
+open questions ([catch-up-program.md](../specs/catch-up-program.md)). Asked on 2026-12-13, the owner answered:
+
+1. "A task reminder that came due while the computer was idle never pops up. What should happen when the user returns?"
+   **"Pop up once on return (Recommended)"**.
+2. "A deferred predetermination (sent 15 minutes after the provider's decision) waits until someone reopens that patient if the program
+   closed first. Catch up how?" **"At next sign-in (Recommended)"**.
+3. "Remove the empty per-minute job scheduler (VendorJobHost) from the program, so no periodic work can return to practice computers?"
+   **"Remove it (Recommended)"**.
+
+Claim report retrieval at a time of day, which ran once per sign-in, follows the rule without a question: it retrieves at the set time
+every day and once at sign-in after a missed day.
