@@ -63,4 +63,5 @@ to 2.77 s; the Account module of a large family 27 to 39 fewer queries; the Char
 
 ## 6. Gallery
 
-G-PERF-FIX: the batch aging's progress window at 100% and 150% (the one picture that changes).
+G-PERF-FIX: the batch aging's progress window at 100% and 150% (the one picture that changes). Approved by the owner
+(2026-12-13, "Approve"; the after pictures are rows of [approved.tsv](../../tests/WindowChecksTests/UiApproved/approved.tsv)).

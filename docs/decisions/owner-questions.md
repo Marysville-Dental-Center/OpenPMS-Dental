@@ -2698,3 +2698,16 @@ recurring card charges and EdgeExpress pay-page reconciling at a practice; ERA p
 before). Asked whether to hold the release until billing is built or to release with the billing windows on the old code, the owner
 answered "Hold until billing built (Recommended)": no release until the service has built and tested every OS-BILLING feature; the
 program and the API then deploy together as planned ([OS-BILLING](../port-notes/OS-BILLING.md)).
+
+## UPDATE-SVC signature, Update Setup, and galleries G-UPDATE-CHECK and G-PERF-FIX (2026-12-13)
+
+- **The updater service needs a signature.** Any program user can write the release rows, so a service that installs whatever is
+  published would let any user run code as SYSTEM on every computer ([update-service.md](../specs/update-service.md)). The owner chose
+  "Project code signature (Recommended)": the service installs only builds carrying the project's code signature, and it is built once
+  releases are signed; until then updates keep the copier and the administrator prompt.
+- **Update Setup is consolidated.** Its Open Dental update settings that nothing reads (server address, website path, web proxy, msi
+  buttons, simultaneously update other databases) and the empty band they leave go; Notification Time, Recopy, the check interval and the
+  update server name stay. The owner: "Consolidate (Recommended)".
+- **Galleries approved:** G-UPDATE-CHECK ([UPDATE-CHECK](../port-notes/UPDATE-CHECK.md)) and G-PERF-FIX
+  ([PERF-FIX](../port-notes/PERF-FIX.md)): "Approve" for each. The approved pictures are in
+  [approved.tsv](../../tests/WindowChecksTests/UiApproved/approved.tsv).

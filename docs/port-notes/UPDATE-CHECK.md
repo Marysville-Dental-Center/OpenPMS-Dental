@@ -62,7 +62,8 @@ No schema change: the interval is a row of the program's settings table (`forkse
 
 G-UPDATE-CHECK, every window in its run-time state, at 100% and 150% (`UpdateCheckGallery`, `FitGallery`): Help > Update before (as
 its Load left it, drawn from the commit before) and after in its three states (Update, up to date, Publish This Build for a user with Update
-Install), the Alerts window with the notice selected, and Update Setup before and after as Load leaves it.
+Install), the Alerts window with the notice selected, and Update Setup before and after as Load leaves it. Approved by the owner
+(2026-12-13, "Approve"; the after pictures are rows of [approved.tsv](../../tests/WindowChecksTests/UiApproved/approved.tsv)).
 
 ## Where the build differs from the design
 
