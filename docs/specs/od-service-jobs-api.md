@@ -63,6 +63,11 @@ work today; under the rule they move too.
 - **Its Open Dental setting turns it on** (question 5, the owner: "Run at once"): a job whose setting is on in the database runs from
   the release on, catching up as Open Dental would (repeating charges backdate within Open Dental's limit, dynamic plans issue missed
   periods, failed recurring charges retry daily).
+- **It catches up after downtime** (common rule "Periodic work catches up after downtime", owner, 2026-12-13): a run whose time came
+  while the API was down is made when it is back, once each, never twice; date-tied work (claim snapshots, the metrics digest, Podium
+  invitations) once per missed date; work whose moment passed (staff lists, reminder stages, missed-call follow-ups) recorded as missed;
+  the rest in one run. Each job's rule is stated in the specification
+  ([Catching up after downtime](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API/blob/main/docs/reference/workflow-job-types.md)); the program's own periodic work is in [catch-up-program.md](catch-up-program.md).
 - **One rule per job:** the job's logic lives in the API only. A program window that runs the same work by hand (Tools > Repeating
   Charges, Recurring Charges, the Family Balancer) asks the API to run the job now and shows its run.
 - **Deployed together** (question 4, the owner: "They will be deployed together"): every job here ships in one release with the API

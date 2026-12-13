@@ -49,6 +49,9 @@ The insurance check set the pattern; Recall Sync and Statements follow it:
 - The program finds it through `getCapabilities` features on `/workflow/jobs` (`RecallSync`, `Statements`), and only then says, in
   Scheduled Processes, that the API runs the row; without the feature the row keeps its "not run" line.
 - One run at a time per job, kept by the API (the program's in-process guard in `SynchAllPatients` does not hold across computers).
+- A run missed while the API was down is made once when it is back (Recall Sync every patient, Statements and the insurance check
+  batch whoever is due, Aging as of today), never twice (common rule "Periodic work catches up after downtime", owner, 2026-12-13;
+  the specification's [Catching up after downtime](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API/blob/main/docs/reference/workflow-job-types.md)).
 
 ## 3. Recall Sync
 
