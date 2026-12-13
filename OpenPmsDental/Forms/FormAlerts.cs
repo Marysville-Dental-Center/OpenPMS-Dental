@@ -28,6 +28,10 @@ namespace OpenPmsDental {
 		public AlertListWorkflow AlertListWorkflow;
 		///<summary>ALERTS-ONE: the workflow alert whose Open closed the window (ActionTypeCur OpenForm); null for a program alert.</summary>
 		public WorkflowAlert WorkflowAlertCur;
+		///<summary>UPDATE-CHECK: this computer's notice that a new version is available, shown as the first row; "" for none.</summary>
+		public string UpdateNotice="";
+		///<summary>UPDATE-CHECK: true when Open on the notice closed the window (ActionTypeCur OpenForm): the caller opens Help > Update.</summary>
+		public bool IsUpdateNoticeOpened;
 		#endregion Fields Public
 
 		#region Fields Private
@@ -60,6 +64,7 @@ namespace OpenPmsDental {
 		private void butOpenForm_Click(object sender,EventArgs e) {
 			AlertListRow alertListRow=GetSelectedRow();
 			WorkflowAlertCur=alertListRow?.Kind==AlertListKind.Workflow ? alertListRow.WorkflowAlert : null;
+			IsUpdateNoticeOpened=alertListRow?.Kind==AlertListKind.Computer;
 			ActionTypeCur=ActionType.OpenForm;
 			Close();
 			//Don't fire event. We want this form to close first.
@@ -179,6 +184,9 @@ namespace OpenPmsDental {
 			long alertItemNumSelected=GetSelectedRow()?.AlertItem?.AlertItemNum??0;
 			long alertNumSelected=GetSelectedRow()?.WorkflowAlert?.AlertNum??0;
 			_listRows=AlertList.GetRows(ListAlertItems,ListAlertReads,_listWorkflowAlerts,x => AlertMenuItemHelper(x)+x.Description,AlertListWorkflow?.Caller);
+			if(!string.IsNullOrEmpty(UpdateNotice)) {
+				_listRows.Insert(0,AlertList.GetComputerRow(UpdateNotice));//UPDATE-CHECK: this computer's own notice, first
+			}
 			gridMain.BeginUpdate();
 			gridMain.Columns.Clear();
 			GridColumn col=new GridColumn(Lan.g("TableAlerts","Alert #"),46,HorizontalAlignment.Center);
@@ -251,6 +259,7 @@ namespace OpenPmsDental {
 			butResolve.Enabled=alertListActions.HasFlag(AlertListActions.Resolve);
 			if(butOpenForm.Enabled) {
 				string window=alertListRow.Kind==AlertListKind.Program ? alertListRow.AlertItem.FormToOpen.GetDescription()
+					: alertListRow.Kind==AlertListKind.Computer ? "Update"//UPDATE-CHECK: Help > Update
 					: AlertList.GetOpenTarget(alertListRow.WorkflowAlert).WindowName;
 				labelOpenForm.Text=Lan.g(this,"Window to open")+":\r\n"+Lan.g(this,window);//ALERTS-ONE: the window's name on its own line(s)
 			}

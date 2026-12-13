@@ -77,7 +77,7 @@ namespace ReleaseFlowTests {
 			List<string> listGuardCalls=textMain.Split('\n').Where(x => x.Contains("PrefL.CheckForkVersionGuard(")).ToList();
 			Assert.AreEqual(2,listGuardCalls.Count,"Before and after conversion.");
 			Assert.IsTrue(listGuardCalls.All(x => !x.Contains("IsDebug")));
-			string lineSafe=textMain.Split('\n').Single(x => x.Contains("!IsDbConnectionSafe(out errorMsg)"));
+			string lineSafe=textMain.Split('\n').Single(x => x.Contains("!IsDbConnectionSafe(out errorMsg,"));
 			Assert.IsFalse(lineSafe.Contains("IsDebug"),"The re-activation check runs in Debug builds too.");
 			int indexGuard=textMain.IndexOf("PrefL.CheckForkVersionGuard(");
 			int indexConvert=textMain.IndexOf("PrefL.ConvertDB(");

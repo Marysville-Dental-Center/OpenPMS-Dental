@@ -1213,13 +1213,37 @@ namespace OpenPmsDentalBusiness {
 		///<summary>How PrefL.OpenFileCopier starts UpdateFileCopier: through ShellExecute (UseShellExecute=true). The copier's manifest asks for
 		///requireAdministrator, and only ShellExecute asks for consent; CreateProcess, which UseShellExecute=false means, refuses such a program with
 		///ERROR_ELEVATION_REQUIRED (740) for a standard user. True is the .NET Framework default, so nothing changes today; on .NET the default is
-		///false (S3a-10 (iv) of docs/specs/net10-plan.md).</summary>
-		public static System.Diagnostics.ProcessStartInfo GetFileCopierStartInfo(string pathExe,string arguments) {
+		///false (S3a-10 (iv) of docs/specs/net10-plan.md).
+		///The arguments go into ArgumentList (UPDATE-CHECK F1, docs/specs/update-check.md section 3), which .NET quotes the way Windows splits a
+		///command line, also for ShellExecute: a program folder ending in a backslash stays one argument. Releases 0.1 to 0.3.1 quoted it by hand
+		///as "folder\", whose \" Windows reads as a literal quote, so the copier got three arguments and copied nothing.</summary>
+		public static System.Diagnostics.ProcessStartInfo GetFileCopierStartInfo(string pathExe,List<string> listArguments) {
 			System.Diagnostics.ProcessStartInfo processStartInfo=new System.Diagnostics.ProcessStartInfo();
 			processStartInfo.FileName=pathExe;
-			processStartInfo.Arguments=arguments;
+			foreach(string argument in listArguments) {
+				processStartInfo.ArgumentList.Add(argument);
+			}
 			processStartInfo.UseShellExecute=true;
 			return processStartInfo;
+		}
+
+		///<summary>The arguments a pull gives UpdateFileCopier (CopierArguments.ToList): the download folder, this process's id, the program folder,
+		///whether to stop the processes that run from it, whether to start the program again, and with serverName the connection to start it with
+		///(mySqlPassHash only for a server on this computer, as the caller decides). Five arguments, or nine with a server.</summary>
+		public static List<string> GetFileCopierArguments(string folderUpdate,int processId,string folderDest,bool doKillProcesses,bool doLaunchProgram,
+			string serverName="",string databaseName="",string mySqlUser="",string mySqlPassHash="")
+		{
+			CopierArguments copierArguments=new CopierArguments();
+			copierArguments.FolderSource=folderUpdate??"";
+			copierArguments.ProcessId=processId;
+			copierArguments.FolderDest=folderDest??"";
+			copierArguments.DoKillProcesses=doKillProcesses;
+			copierArguments.DoLaunchProgram=doLaunchProgram;
+			copierArguments.ServerName=serverName??"";
+			copierArguments.DatabaseName=databaseName??"";
+			copierArguments.MySqlUser=mySqlUser??"";
+			copierArguments.MySqlPassHash=mySqlPassHash??"";
+			return copierArguments.ToList();
 		}
 		#endregion File copier
 	}

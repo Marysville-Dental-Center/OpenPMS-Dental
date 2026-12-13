@@ -2648,6 +2648,22 @@ The questions asked, each with its recommendation (design section 11):
 4. With (a): the copier registers the service during one update (recommended), or the setup runs once on each workstation.
 5. Logs: `%LOCALAPPDATA%\OpenPMS-Dental\Logger` per user (recommended), or one folder under `%ProgramData%` opened to every user.
 
+**The owner's answers (2026-12-12):**
+
+- Questions 1 and 2: **"Auto + alert (Recommended)"**. At startup and when the computer becomes active again the program updates without
+  asking, with a progress window only. While someone is working it never updates; a check every `UpdateCheckMinutes` (a program setting,
+  default 30, 0 = off, edited in Update Setup) puts "A new version is available" in Alerts. Built in UPDATE-CHECK.
+- Questions 3 and 4: **"Updater service (Recommended)"**: option (a), a LocalSystem service, installed by one update with one administrator
+  prompt per computer, ever: the copier registers the service during that update. The service applies only the exact hash-checked build
+  published in the database, into its own folder, then starts the program again as the user; no paths or passwords pass to it. Its pipe
+  accepts only "update" and "status"; it writes only the manifest's files inside its own folder; it never runs a downloaded program as
+  SYSTEM. Built as package UPDATE-SVC after UPDATE-CHECK.
+- Question 5: **"One shared folder"**: logs go to `C:\ProgramData\OpenPMS-Dental\Logger`, one folder per computer, writable by every user.
+  The lead had recommended `%LOCALAPPDATA%` per user, for privacy (one user cannot read or change another's logs) and because it needs no
+  ACL. The folder's ACL (Users may create and modify files) is set by the setup on new installs, and on installed computers by the elevated
+  step that registers the updater service; until then the program falls back to `%LOCALAPPDATA%\OpenPMS-Dental\Logger` when it cannot
+  write there. The My Documents switch and `LoggerDirOverride` still win, ParseLogs follows, and the web branch is unchanged.
+
 ## CH-RETRY: a same-channel retry when the payer may have the claim, and gallery G-CH-RETRY approved (2026-12-12)
 
 Asked whether Retry on the same channel stays allowed when the OpenPMS API says the payer may already have the failed claim

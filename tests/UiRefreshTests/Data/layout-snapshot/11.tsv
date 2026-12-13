@@ -678,11 +678,14 @@ OpenPmsDental/Forms/FormUpdateSetup.designer.cs	checkShowMsi	249,212	139,20
 OpenPmsDental/Forms/FormUpdateSetup.designer.cs	label10	394,212	246,19	
 OpenPmsDental/Forms/FormUpdateSetup.designer.cs	labelRecopy	8,263	235,66	
 OpenPmsDental/Forms/FormUpdateSetup.designer.cs	butRecopy	249,260	67,24	
-OpenPmsDental/Forms/FormUpdateSetup.designer.cs	butSave	656,360	75,24	
+OpenPmsDental/Forms/FormUpdateSetup.designer.cs	butSave	656,387	75,24	
 OpenPmsDental/Forms/FormUpdateSetup.designer.cs	butChangeTime	447,236	67,20	
 OpenPmsDental/Forms/FormUpdateSetup.designer.cs	textUpdateTime	249,236	192,20	
 OpenPmsDental/Forms/FormUpdateSetup.designer.cs	label12	95,236	148,20	
-OpenPmsDental/Forms/FormUpdateSetup.designer.cs	.			739,392
+OpenPmsDental/Forms/FormUpdateSetup.designer.cs	labelUpdateCheck	8,335	235,23	
+OpenPmsDental/Forms/FormUpdateSetup.designer.cs	textUpdateCheckMinutes	249,335	48,23	
+OpenPmsDental/Forms/FormUpdateSetup.designer.cs	labelUpdateCheckMinutes	303,335	428,23	
+OpenPmsDental/Forms/FormUpdateSetup.designer.cs	.			739,419
 OpenPmsDental/Forms/FormXDRSetup.designer.cs	butSave	407,488	75,24	
 OpenPmsDental/Forms/FormXDRSetup.designer.cs	labelLocationID	67,35	72,23	
 OpenPmsDental/Forms/FormXDRSetup.designer.cs	textLocationID	145,35	276,23	

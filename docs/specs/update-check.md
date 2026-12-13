@@ -3,7 +3,8 @@
 The owner, 2026-12-12: "In program update still doesn't work, why?", and how it should work: "It should check the db for the version.
 Update if newer version exist" ([owner-questions.md](../decisions/owner-questions.md#update-check-2026-12-12)). The owner also asked
 "Why starts it as an administrator?" and "Investigate the update server's first start after an install. Is this needed?". Package
-**UPDATE-CHECK**. Status: **design**, waiting for the owner's answers (section 11).
+**UPDATE-CHECK**. Status: **decided** (the owner's answers of 2026-12-12, section 11), **built** ([port note](../port-notes/UPDATE-CHECK.md)).
+The updater service (section 6) is package **UPDATE-SVC**, after this one.
 
 ## Contents
 
@@ -139,22 +140,19 @@ servers, and the owner's answer defines the window as the database's version che
 ### 4.1 What the window shows
 
 ```
-Update                                                         [Setup]
-+- This computer ----------------------------------------------------------+
-|  Version 0.3 (build 953f4a96407e), built 2026-12-06 05:56 UTC            |
-|  Installed since 12/06/2026                                              |
-+- Published in the database ----------------------------------------------+
-|  Version 0.3.1 (build 783970fd4ac0), built 2026-12-07 03:36 UTC          |
-|  Published 12/07/2026 by <computer>       Update server: any computer    |
-+--------------------------------------------------------------------------+
-A newer version is published. Update installs it on this computer and
-starts the program again.
-                              [Update History]   [Update]   [Close]
+Update
+ Setup
+           This computer:  0.3, build 953f4a96407e, built 12/6/2026 5:56 AM, installed 12/6/2026
+             Published:    0.3.1, build 783970fd4ac0, built 12/7/2026 3:36 AM, published 12/7/2026 3:40 AM by <computer>
+         Update server:    Not named: any computer with a newer build publishes it
+ A new version is published. Update installs it on this computer and starts the program again.
+ [Update]                                                        [Update History]   [Close]
 ```
 
-The two groups' lines come from `ForkReleases.GetRunningIdentity()` and `ForkReleases.GetPublishedManifest()` (manifest: release, build,
-build time, publish time, publishing computer); "Installed since" from the update history as today (`AboutBoxInfo.GetUpdateHistory`).
-Dates a person reads are local and in the current culture; the build time stays UTC as in the publish question.
+As built, the facts are three label rows on the layout grid rather than two group boxes: the same lines, in less room. They come from
+`ForkReleases.GetRunningIdentity()` and `ForkReleases.GetPublishedManifest()` (manifest: release, build, build time, publish time,
+publishing computer); "installed" from the update history as before (`AboutBoxInfo.GetUpdateHistory`). Times a person reads are local and
+in the current culture.
 
 ### 4.2 The states and the action button
 
@@ -169,8 +167,8 @@ The state is `ForkReleases.Decide` for this computer, the rule startup uses, so 
 | Refused: unreadable manifest, another runtime | Decide's message | none (Recopy in Update Setup keeps its S3a-10f offer) |
 | Debug build | "Debug builds do not publish or pull releases." | none |
 
-**Update** calls the startup pull itself (`PrefL.PullRelease`, made callable from the window): the same download, checks, question,
-copier and elevation, no second updater. **Publish This Build** calls Update Setup's Recopy (`PrefL.CopyFromHereToUpdateFiles`), which
+**Update** calls the startup pull itself (`PrefL.PullPublishedRelease`, which decides as startup does and runs `PrefL.PullRelease`): the
+same download, checks, copier and elevation, no second updater; since the owner's answer there is no question, only the progress window. **Publish This Build** calls Update Setup's Recopy (`PrefL.CopyFromHereToUpdateFiles`), which
 already applies the role rules. **Setup** (the menu) opens Update Setup as today, with Update Install. **Update History** stays.
 
 The logic is `UpdateCheck.Evaluate(published manifest, its error, running identity, role, isDebug, update server name)` in
@@ -184,19 +182,23 @@ shows it. The window follows the layout grid (UI-12) and UiTheme; it has no fixe
 after being idle (`IsDbConnectionSafe`): if another build was published it ends with "You will have to restart". Nothing checks while it
 is in use.
 
-**What this design adds**, following the owner's "Update if newer version exist":
+**What this design adds**, following the owner's "Update if newer version exist" and the answer "Auto + alert" (2026-12-12; questions 1
+and 2):
 
-1. **At startup, no question** before an update (owner question 1): the progress window says "Updating this computer to 0.3.1…" and
+1. **At startup, no question** before an update (owner question 1): the progress window says "Updating this computer to 0.3.1..." and
    the copier runs. Today's OK/Cancel ("Files will now be copied") is the only step a person has to take apart from UAC; Cancel only
    ends the program.
 2. **When the workstation becomes active again** after being idle and a newer build is published, it updates through the same pull
-   (it was idle: nobody's work is open), instead of ending with "You will have to restart".
+   (it was idle: nobody's work is open), instead of ending with "You will have to restart". It decides as startup does
+   (`ForkReleases.Decide` gives Pull); otherwise, or when the copier did not start, it ends as before.
 3. **While in use**, every *n* minutes (owner question 2) the program reads the one row `ForkProgramVersion` and, when a newer build is
-   published, puts an alert in **Alerts (n)** for this computer: "A newer version (0.3.1) is published. Help > Update installs it." It
-   never updates by itself while someone works. *n* is a setting (behaviour values are settings): `UpdateCheckMinutes` in the program's
-   settings table ([fork-settings-table.md](fork-settings-table.md)), default 30, 0 for never, edited in Update Setup (Help > Update >
+   published that the startup rules would update to, puts an alert in **Alerts (n)** for this computer: "A new version is available
+   (0.3.1). It is installed when the program starts or after this computer was idle; Help > Update installs it now." It never updates by
+   itself while someone works. *n* is a setting (behaviour values are settings): `UpdateCheckMinutes` in the program's settings table
+   ([fork-settings-table.md](fork-settings-table.md)), default 30, 0 for never, from 0 to 1440, edited in Update Setup (Help > Update >
    Setup). The alert is local to the computer and not stored (ui-organization U4: a one-off event goes to the Alerts menu; ALERTS-ONE's
-   one list).
+   one list): a row of its own kind, From "This computer", whose **Open** opens Help > Update; it counts in Alerts (n) and goes when the
+   computer runs the published build.
 
 This is the client's own job, not periodic work of the business: the rule that periodic work runs in the OpenPMS API covers jobs over
 the practice's data (syncs, batches, statements); a workstation checking its own database for its own program is the workstation's.
@@ -213,7 +215,8 @@ staff without an administrator's password cannot update; the owner's rule is "Au
 | (c) Users get Modify on the program folder | The setup grants it; the copier runs without elevation | Simplest | Any user, or anything running as a user, can replace the program's files for every user of the computer (and the program reads `FreeDentalConfig.xml` from there): a privilege-escalation path. Weaker than today |
 | (d) Keep UAC | As today, fixed by F1 to F3 | No new part | An administrator at every workstation at every update |
 
-**Recommended: (a)**, as its own package (UPDATE-SVC) after this one; this package fixes (d) so the update works now. The service's
+**Decided: (a)** (owner, 2026-12-12, "Updater service (Recommended)"), as its own package (UPDATE-SVC) after this one; this package
+fixes (d) so the update works now. The service's
 security, which rests only on things an attacker who knows the design still cannot change:
 
 - **It takes no input but "update" and "status".** No path, file, manifest or credential crosses the pipe. Its program folder is its own
@@ -233,8 +236,9 @@ security, which rests only on things an attacker who knows the design still cann
   signature: once the releases are code-signed (SignPath, open), the service also requires every executable and library it installs to
   carry the project's signature, with the certificate's publisher fixed in the service.
 
-**The first update to the release with the service** still goes through the copier and UAC once per workstation (owner question 4): the
-elevated copier can register the service at the end of that update, or the setup is run once on each workstation.
+**The first update to the release with the service** still goes through the copier and UAC once per workstation (owner question 4,
+decided): the elevated copier registers the service at the end of that update, one administrator prompt per computer, ever. The same
+elevated step opens the log folder of section 7 to every user on computers installed before.
 
 ## 7. Logs a standard user can write
 
@@ -242,12 +246,16 @@ elevated copier can register the service at the end of that update, or the setup
 set; the error file of `ParseLogs` ("Errors - <time>.txt") goes into the program folder. Under `C:\Program Files` both fail for a standard
 user, silently.
 
-**Recommended: `%LOCALAPPDATA%\OpenPMS-Dental\Logger`** (`ProgramNames.LocalAppDataFolderName`, where the window sizes and crash reports
-already are), for the desktop programs; the My Documents switch and the override keep winning, and the web branch (`web.config`) keeps its
-`ProgramData` folder. ParseLogs' error file goes into the same folder. Per user: no ACL for the setup to grant, every user can write it,
-and one user cannot read or change another's logs (logs carry IDs, but not everyone's). The alternative, `%ProgramData%\OpenPMS-Dental\Logs`
-with Modify for Users granted by the setup, keeps one folder per computer for support, but any user could then change or delete
-another's logs, and installs made before that setup would have no ACL. Owner question 5.
+**Decided (owner, 2026-12-12, "One shared folder"): `C:\ProgramData\OpenPMS-Dental\Logger`**, one folder per computer that every user
+may write. The lead had recommended `%LOCALAPPDATA%\OpenPMS-Dental\Logger` per user, for privacy (one user cannot read or change another's
+logs) and because it needs no access list; the owner chose one folder for support.
+
+- **Who opens it:** the setup on a new install or upgrade (`OpenLoggerFolder`: the local Users group gets Modify, inherited; nothing is
+  changed through a junction or link), and on computers installed before, the elevated step that registers the updater service (UPDATE-SVC).
+- **Until then** a user who cannot write there (Windows lets the first user create the folder; others then only read it) gets
+  `%LOCALAPPDATA%\OpenPMS-Dental\Logger`: `Logger.ChooseComputerLogDirectory` tries the shared folder once per process with a probe file.
+- The My Documents switch and `LoggerDirOverride` still win, the web branch (`web.config`) is unchanged, and ParseLogs' error file goes into
+  the log folder (`GetDirectory("")`), no longer into the program folder.
 
 ## 8. How it composes with FORK-ROWS
 
@@ -295,12 +303,15 @@ reaches out. The launch check that needs a person: a real UAC prompt on a test P
 |---|---|---|
 | 1 | F1, F2, F3 and their tests (CopierCommandLineTests, CopierEndToEndTests, KillScopeTests) | `PrefL`, `ForkReleases`, `UpdateFileCopier` |
 | 2 | `UpdateCheck` and Help > Update; the dead controls out; its tests and the UiRefresh data | `OpenPmsDentalBusiness/Misc/ForkRelease`, `FormUpdate` |
-| 3 | Section 5 as the owner answers: startup without the question, re-activation pulls, the periodic check and its setting in Update Setup | `PrefL`, `FormOpenDental`, `FormUpdateSetup`, the settings table |
-| 4 | Section 7, the logs | `CodeBase/Utilities/Logger.cs` |
+| 3 | Section 5 as the owner answered: startup without the question, re-activation pulls, the periodic check, its alert and its setting in Update Setup | `PrefL`, `FormOpenDental`, `FormAlerts`/`AlertList`, `FormUpdateSetup`, the settings table |
+| 4 | Section 7, the logs, and the setup's access list for them | `CodeBase/Utilities/Logger.cs`, `installer/OpenPmsDental.iss` |
 | 5 | Documents, how-to, gallery (Help > Update and Update Setup, before and after at 100% and 150%) | as above |
-| later | UPDATE-SVC (section 6), if the owner chooses (a) | its own design |
+| next | UPDATE-SVC (section 6), decided | its own design |
 
 ## 11. Questions for the owner
+
+**Answered 2026-12-12** ([owner-questions.md](../decisions/owner-questions.md#update-check-2026-12-12)): 1 and 2 "Auto + alert
+(Recommended)", 3 and 4 "Updater service (Recommended)", 5 "One shared folder" (against the recommendation). The questions as asked:
 
 1. **At startup, update without asking?** Recommended: yes, a progress window only ("Updating this computer to 0.3.1…"); the other
    choice keeps today's OK/Cancel, where Cancel ends the program anyway.

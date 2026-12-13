@@ -2,17 +2,16 @@ using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 using System;
-using System.Diagnostics;
-using System.Drawing;
-using System.IO;
 using System.Windows.Forms;
-using System.Xml;
 
 namespace OpenPmsDental {
-	///<summary>Shows the current version, the update history and the update setup. It used to check Open Dental's servers for new versions and
-	///download Setup.exe from them. That was removed: this build never contacts Open Dental's servers. Install new versions manually; other
-	///workstations still update themselves from the files stored in this database (see Setup, Recopy).</summary>
+	///<summary>Help > Update (UPDATE-CHECK, docs/specs/update-check.md section 4): the database's version check, as the owner described it (2026-12-12,
+	///"It should check the db for the version. Update if newer version exist"). It shows this computer's release, the one published in the database and
+	///the update server, says what the startup rules make of them (UpdateCheck.Evaluate over ForkReleases.Decide) and offers the one action that
+	///follows: Update (the startup pull itself, PrefL.PullPublishedRelease) or Publish This Build (Update Setup's Recopy, PrefL.CopyFromHereToUpdateFiles).
+	///Open Dental's download controls, which did nothing in this program, are gone with this design. Setup (the menu) opens Update Setup.</summary>
 	public partial class FormUpdate : FormODBase {
+		private UpdateCheckResult _updateCheckResult;
 
 		///<summary></summary>
 		public FormUpdate() {
@@ -23,23 +22,37 @@ namespace OpenPmsDental {
 
 		private void FormUpdate_Load(object sender, System.EventArgs e) {
 			LayoutMenu();
-			//The release version is shown, as in About. The "Since" date comes from the updatehistory row of the release version, or failing that of
-			//the compatibility version (AboutBoxInfo.GetUpdateHistoryVersions).
+			ShowResult(Evaluate());
+		}
+
+		///<summary>Reads the published release and evaluates it for this computer, as the startup check does.</summary>
+		private UpdateCheckResult Evaluate() {
+			ReleaseManifest releaseManifestPublished=ForkReleases.GetPublishedManifest(out string errorPublished);
+			ReleaseIdentity releaseIdentityRunning=ForkReleases.GetRunningIdentity();
+			UpdateCheckResult updateCheckResult=UpdateCheck.Evaluate(releaseManifestPublished,errorPublished,releaseIdentityRunning,
+				PrefL.GetUpdateServerRole(),ODBuild.IsDebug(),PrefC.GetString(PrefName.WebServiceServerName));
+			//The release version as About shows it, and when it was installed, from the update history as before.
 			System.Reflection.Assembly assemblyProgram=typeof(FormUpdate).Assembly;
-			labelVersion.Text=Lan.g(this,"Using Version:")+" "+AboutBoxInfo.GetReleaseVersion(assemblyProgram);
+			updateCheckResult.ThisComputer=UpdateCheck.FormatRelease(AboutBoxInfo.GetReleaseVersion(assemblyProgram),releaseIdentityRunning.BuildId,
+				releaseIdentityRunning.BuildUtc);
 			UpdateHistory updateHistory=AboutBoxInfo.GetUpdateHistory(assemblyProgram);
 			if(updateHistory!=null) {
-				labelVersion.Text+="  "+Lan.g(this,"Since")+": "+updateHistory.DateTimeUpdated.ToShortDateString();
+				updateCheckResult.ThisComputer+=", "+Lan.g(this,"installed")+" "+updateHistory.DateTimeUpdated.ToShortDateString();
 			}
-			//Checking for, downloading and installing versions from Open Dental's servers is not available.
-			panelClassic.Visible=false;
-			butCheck2.Visible=false;
-			textConnectionMessage.Text=Lan.g(this,"Checking for updates with Open Dental is not available in this build. Install new versions manually.")
-				+"\r\n"+Lan.g(this,"After a new version is installed on one computer, the other computers update themselves from this database.");
-			//UI-12 slice 14: the window loses the room of Open Dental's states under the message (the version groups and the classic panel stand
-			//in one area there, which the fork never shows): its bottom a padding (UiGrid.PAD) under the message. The designer keeps the area.
-			Control controlClient=PanelClient ?? (Control)this;
-			Height-=controlClient.ClientSize.Height-textConnectionMessage.Bottom-LayoutManager.Scale(UiGrid.PAD);
+			return updateCheckResult;
+		}
+
+		///<summary>Shows a result: the three facts, the state line and the action button, which is hidden when there is nothing to do. Publish This
+		///Build is enabled only for a user with Update Install, as Recopy is.</summary>
+		private void ShowResult(UpdateCheckResult updateCheckResult) {
+			_updateCheckResult=updateCheckResult;
+			labelThisComputerValue.Text=updateCheckResult.ThisComputer;
+			labelPublishedValue.Text=Lan.g(this,updateCheckResult.Published);
+			labelUpdateServerValue.Text=Lan.g(this,updateCheckResult.UpdateServer);
+			labelState.Text=Lan.g(this,updateCheckResult.Message);
+			butAction.Visible=updateCheckResult.ActionText!="";
+			butAction.Text=Lan.g(this,updateCheckResult.ActionText);
+			butAction.Enabled=updateCheckResult.State!=UpdateCheckState.PublishAvailable || Security.IsAuthorized(EnumPermType.UpdateInstall,true);
 		}
 
 		private void LayoutMenu() {
@@ -56,12 +69,28 @@ namespace OpenPmsDental {
 			formUpdateSetup.ShowDialog();
 		}
 
-		private void ShowNotAvailable() {
-			MessageBox.Show(Lan.g(this,"Checking for and downloading updates from Open Dental is not available in this build."));
-		}
-
-		private void butCheckForUpdates_Click(object sender,EventArgs e) {
-			ShowNotAvailable();
+		private void butAction_Click(object sender,EventArgs e) {
+			if(_updateCheckResult==null) {
+				return;
+			}
+			if(_updateCheckResult.State==UpdateCheckState.UpdateAvailable) {
+				//The startup pull itself: the download, its checks, the copier. The copier ends this program and starts the new one.
+				PrefL.PullPublishedRelease(isSilent:false);
+				ShowResult(Evaluate());
+				return;
+			}
+			if(_updateCheckResult.State==UpdateCheckState.PublishAvailable) {
+				if(!Security.IsAuthorized(EnumPermType.UpdateInstall)) {
+					return;
+				}
+				Cursor=Cursors.WaitCursor;
+				bool isPublished=PrefL.CopyFromHereToUpdateFiles(ForkVersions.CompatVersion,false,true,true);
+				Cursor=Cursors.Default;
+				if(isPublished) {
+					MsgBox.Show(this,"This build is published. The other computers update to it.");
+				}
+				ShowResult(Evaluate());
+			}
 		}
 
 		private void butShowUpdateHistory_Click(object sender,EventArgs e) {
@@ -69,61 +98,8 @@ namespace OpenPmsDental {
 			formUpdateHistory.ShowDialog();
 		}
 
-		#region Installs and downloads. The buttons stay hidden because nothing is ever checked for.
-
-		private void butInstallBuild_Click(object sender,EventArgs e) {
-			ShowNotAvailable();
+		private void butClose_Click(object sender,EventArgs e) {
+			Close();
 		}
-
-		private void butInstallStable_Click(object sender,EventArgs e) {
-			ShowNotAvailable();
-		}
-
-		private void butInstallBeta_Click(object sender,EventArgs e) {
-			ShowNotAvailable();
-		}
-
-		private void butInstallAlpha_Click(object sender,EventArgs e) {
-			ShowNotAvailable();
-		}
-
-		private void checkAcknowledgeBeta_CheckedChanged(object sender,EventArgs e) {
-		}
-
-		private void butDownMsiBuild_Click(object sender,EventArgs e) {
-			ShowNotAvailable();
-		}
-
-		private void butDownloadMsiStable_Click(object sender,EventArgs e) {
-			ShowNotAvailable();
-		}
-
-		private void butDownloadMsiBeta_Click(object sender,EventArgs e) {
-			ShowNotAvailable();
-		}
-
-		private void butDownloadMsiAlpha_Click(object sender,EventArgs e) {
-			ShowNotAvailable();
-		}
-
-		private void butCheck_Click(object sender, System.EventArgs e) {
-			ShowNotAvailable();
-		}
-
-		private void butDownload_Click(object sender, System.EventArgs e) {
-			ShowNotAvailable();
-		}
-
-		#endregion
-
-		///<summary>No longer used here. Moved to FormAbout.</summary>
-		private void butLicense_Click(object sender,EventArgs e) {
-			using FormLicense formLicense=new FormLicense();
-			formLicense.ShowDialog();
-		}
-
-		private void FormUpdate_FormClosing(object sender,FormClosingEventArgs e) {
-		}
-
 	}
 }

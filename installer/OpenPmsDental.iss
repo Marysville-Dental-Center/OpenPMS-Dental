@@ -1176,6 +1176,36 @@ begin
   LimitImagingFolder(Imaging + '\Capture', AccessGrant);
 end;
 
+{ UPDATE-CHECK (owner, 2026-12-12, "One shared folder"; docs/specs/update-check.md section 7): the programs' logs go to one folder per
+  computer, {commonappdata}\OpenPMS-Dental\Logger, which every user of the computer may write: the local Users group (S-1-5-32-545) gets
+  Modify on it, inherited by what is created inside. Nothing is changed when the folder or a folder above it up to ProgramData is a junction
+  or link. A failure is logged and does not stop setup; the program then writes its logs under each user's own app data folder. }
+procedure OpenLoggerFolder;
+var
+  Logger, Parent, Top: String;
+  ResultCode: Integer;
+begin
+  Logger := ExpandConstant('{commonappdata}\OpenPMS-Dental\Logger');
+  if not ForceDirectories(Logger) then begin
+    Log('Could not create ' + Logger + '; the programs keep their logs under each user''s app data folder.');
+    exit;
+  end;
+  Top := ExpandConstant('{commonappdata}');
+  Parent := Logger;
+  while Length(Parent) > Length(Top) do begin
+    if IsReparsePoint(Parent) then begin
+      Log('Access to ' + Logger + ' not changed: ' + Parent + ' is a junction or link.');
+      exit;
+    end;
+    Parent := ExtractFileDir(Parent);
+  end;
+  if not Exec(ExpandConstant('{sys}\icacls.exe'), AddQuotes(Logger) + ' /grant *S-1-5-32-545:(OI)(CI)M /Q', '', SW_HIDE,
+    ewWaitUntilTerminated, ResultCode) or (ResultCode <> 0) then
+    Log('Could not open ' + Logger + ' to the Users group (icacls ' + IntToStr(ResultCode) + ').')
+  else
+    Log('The Users group may write the logs in ' + Logger + '.');
+end;
+
 { CRM-3a's softphone (docs/specs/crm.md, section 4.1.4; owner, 2026-11-29): the Windows Defender Firewall rule for incoming calls. The
   softphone's SIP transport and media take any free port, so the rule is the program's: inbound, allow, every protocol, the private and
   domain profiles only. Deleted and added again by its name and the program's path, so an upgrade leaves one rule and another
@@ -1218,6 +1248,7 @@ begin
     LimitImagingFolders;
     SetUpConnection;
     AddSoftphoneFirewallRule;
+    OpenLoggerFolder;
   end;
 end;
 

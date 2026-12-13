@@ -55,29 +55,6 @@ namespace UiRefreshTests {
 						control.Location=new Point(control.Left,topRequired);
 					}
 					return root;
-				case "OpenPmsDental.FormUpdate#load":
-					//What the fork's Load shows: the message, the window a padding under it (FormUpdate_Load since slice 14).
-					Control textMessage=Find(root,"textConnectionMessage");
-					textMessage.Text="Checking for updates with Open Dental is not available in this build. Install new versions manually.\r\n"
-						+"After a new version is installed on one computer, the other computers update themselves from this database.";
-					Form formUpdate=root.FindForm();
-					int heightLessUpdate=root.ClientSize.Height-textMessage.Bottom-CodeBase.UiGrid.PAD;
-					int heightRoot=root.Height;
-					formUpdate.Height-=heightLessUpdate;
-					if(root!=formUpdate && root.Height==heightRoot) {
-						root.Height-=heightLessUpdate;//the client panel, when it does not follow the window off screen
-					}
-					return root;
-				case "OpenPmsDental.FormUpdate#classic":
-					//The panels the fork's Load hides: the classic check for updates.
-					Find(root,"panelClassic").Visible=true;
-					return root;
-				case "OpenPmsDental.FormUpdate#versions":
-					//The version groups and the second Check button, which no code of the fork shows.
-					foreach(string name in new string[] { "groupBuild","groupStable","groupBeta","groupAlpha","butCheck2" }) {
-						Find(root,name).Visible=true;
-					}
-					return root;
 				case "OpenPmsDental.FormQuery#report":
 					//IsReport: the print preview over the window, the zoom panel, no Print Preview button (FormQuery_Load).
 					Find(root,"printPreviewControl2").Visible=true;

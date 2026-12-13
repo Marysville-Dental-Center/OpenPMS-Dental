@@ -113,44 +113,18 @@ OpenPmsDental/Forms/FormTasks.designer.cs	splitContainer	0,0	1230,696
 OpenPmsDental/Forms/FormTasks.designer.cs	splitterPanel1	0,0	1230,539	
 OpenPmsDental/Forms/FormTasks.designer.cs	splitterPanel2	0,543	1230,153	
 OpenPmsDental/Forms/FormTasks.designer.cs	.			1230,696
-OpenPmsDental/Forms/FormUpdate.designer.cs	labelVersion	8,32	631,23	
-OpenPmsDental/Forms/FormUpdate.designer.cs	label1	0,0	100,23	
-OpenPmsDental/Forms/FormUpdate.designer.cs	textUpdateCode	94,93	112,23	
-OpenPmsDental/Forms/FormUpdate.designer.cs	textWebsitePath	94,66	529,23	
-OpenPmsDental/Forms/FormUpdate.designer.cs	label3	8,66	80,23	
-OpenPmsDental/Forms/FormUpdate.designer.cs	textResult	94,147	529,23	
-OpenPmsDental/Forms/FormUpdate.designer.cs	textResult2	94,174	529,66	
-OpenPmsDental/Forms/FormUpdate.designer.cs	label4	8,93	80,23	
-OpenPmsDental/Forms/FormUpdate.designer.cs	label6	8,8	615,50	
-OpenPmsDental/Forms/FormUpdate.designer.cs	panelClassic	8,160	631,275	
-OpenPmsDental/Forms/FormUpdate.designer.cs	butCheck	94,120	120,23	
-OpenPmsDental/Forms/FormUpdate.designer.cs	butDownload	94,244	84,23	
-OpenPmsDental/Forms/FormUpdate.designer.cs	textConnectionMessage	8,86	631,66	
-OpenPmsDental/Forms/FormUpdate.designer.cs	groupBuild	8,160	631,100	
-OpenPmsDental/Forms/FormUpdate.designer.cs	butDownloadMsiBuild	457,69	84,23	
-OpenPmsDental/Forms/FormUpdate.designer.cs	textBuild	8,42	615,23	
-OpenPmsDental/Forms/FormUpdate.designer.cs	butInstallBuild	549,69	74,23	
-OpenPmsDental/Forms/FormUpdate.designer.cs	label2	8,22	615,18	
-OpenPmsDental/Forms/FormUpdate.designer.cs	groupBeta	8,376	631,116	
-OpenPmsDental/Forms/FormUpdate.designer.cs	checkAcknowledgeBeta	8,87	397,18	
-OpenPmsDental/Forms/FormUpdate.designer.cs	butDownloadMsiBeta	457,85	84,23	
-OpenPmsDental/Forms/FormUpdate.designer.cs	textBeta	8,58	615,23	
-OpenPmsDental/Forms/FormUpdate.designer.cs	butInstallBeta	549,85	74,23	
-OpenPmsDental/Forms/FormUpdate.designer.cs	label5	8,22	615,34	
-OpenPmsDental/Forms/FormUpdate.designer.cs	groupStable	8,268	631,100	
-OpenPmsDental/Forms/FormUpdate.designer.cs	butDownloadMsiStable	457,69	84,23	
-OpenPmsDental/Forms/FormUpdate.designer.cs	textStable	8,42	615,23	
-OpenPmsDental/Forms/FormUpdate.designer.cs	butInstallStable	549,69	74,23	
-OpenPmsDental/Forms/FormUpdate.designer.cs	label11	8,22	615,18	
-OpenPmsDental/Forms/FormUpdate.designer.cs	butCheck2	8,59	120,23	
-OpenPmsDental/Forms/FormUpdate.designer.cs	butShowUpdateHistory	507,59	132,23	
-OpenPmsDental/Forms/FormUpdate.designer.cs	groupAlpha	8,500	631,100	
-OpenPmsDental/Forms/FormUpdate.designer.cs	butDownloadMsiAlpha	457,69	84,23	
-OpenPmsDental/Forms/FormUpdate.designer.cs	textAlpha	8,42	615,23	
-OpenPmsDental/Forms/FormUpdate.designer.cs	butInstallAlpha	549,69	74,23	
-OpenPmsDental/Forms/FormUpdate.designer.cs	label7	8,22	615,18	
-OpenPmsDental/Forms/FormUpdate.designer.cs	menuMain	0,0	647,24	
-OpenPmsDental/Forms/FormUpdate.designer.cs	.			647,608
+OpenPmsDental/Forms/FormUpdate.designer.cs	labelThisComputer	8,32	140,23	
+OpenPmsDental/Forms/FormUpdate.designer.cs	labelThisComputerValue	154,32	658,23	
+OpenPmsDental/Forms/FormUpdate.designer.cs	labelPublished	8,59	140,23	
+OpenPmsDental/Forms/FormUpdate.designer.cs	labelPublishedValue	154,59	658,23	
+OpenPmsDental/Forms/FormUpdate.designer.cs	labelUpdateServer	8,86	140,23	
+OpenPmsDental/Forms/FormUpdate.designer.cs	labelUpdateServerValue	154,86	658,23	
+OpenPmsDental/Forms/FormUpdate.designer.cs	labelState	8,113	804,46	
+OpenPmsDental/Forms/FormUpdate.designer.cs	butAction	8,171	132,23	
+OpenPmsDental/Forms/FormUpdate.designer.cs	butShowUpdateHistory	599,171	132,23	
+OpenPmsDental/Forms/FormUpdate.designer.cs	butClose	737,171	75,23	
+OpenPmsDental/Forms/FormUpdate.designer.cs	menuMain	0,0	820,24	
+OpenPmsDental/Forms/FormUpdate.designer.cs	.			820,202
 OpenPmsDental/Forms/FormWikiEdit.designer.cs	contextMenuMain		104,98	
 OpenPmsDental/Forms/FormWikiEdit.designer.cs	menuItemCut		103,22	
 OpenPmsDental/Forms/FormWikiEdit.designer.cs	menuItemCopy		103,22	

@@ -82,20 +82,14 @@ namespace UpdateFileCopier {
 			StartFileCopierThread();
 		}
 
-		///<summary>Kills the program (ProgramNames.ProcessName) and the other programs in the installation directory and then starts a file copier thread.</summary>
+		///<summary>Stops the processes that run from the installation directory and then starts a file copier thread.</summary>
 		private void StartFileCopierThread() {
 			Cursor=Cursors.WaitCursor;
 			if(_doKillServices) {//Generally kill except when dealing with DynamicMode
-				//Kill every instance of the program (ProgramNames.ProcessName, matched by its whole name).
-				//An exe under another name (an older install that used a different name) is not closed.
-				KillProcess(ProgramNames.ProcessName);
-				//Kill known applications that are present within the installation directory so that the resources are freed if currently in use.
-				//A customer complained on the forums about CentralManager explicitly.  DatabaseIntegrityCheck and ServiceManager are just in case.
-				KillProcess("CentralManager");
-				KillProcess("DatabaseIntegrityCheck");
-				KillProcess("ServiceManager");
-				//Every other process that runs from the installation folder (S3b-7): the programs there share one runtime (the x64 one beside the
-				//exes, the helper's in Helper32\), so the connection settings tool, the helper and the HL7 service hold runtime files too.
+				//Only the processes that run from the installation folder (UPDATE-CHECK F3, docs/specs/update-check.md section 3): the program, the
+				//ServiceManager, the connection settings tool, the helper and the HL7 service there share its runtime files (S3b-7). A program of the
+				//same name in another folder (another install, a test copy) is not this folder's and is left running; before, every process named
+				//like the program or a few other tools was stopped, wherever it ran from.
 				KillProcessesInFolder(_destDirectory);
 				//Create a separate thread to copy over the files from the UpdateFiles folder share.
 				//In putting this logic in a thread, the user can close the window and not disrupt the copying process.
@@ -116,21 +110,6 @@ namespace UpdateFileCopier {
 			SetLabelText("Critical Error: "+error
 				+"\r\n\r\nPlease address the error above, make sure all instances of Open PMS - Dental are closed, then click Retry.");
 			butRetry.Visible=true;
-		}
-
-		///<summary></summary>
-		private static void KillProcess(string name) {
-			Process[] processes=Process.GetProcessesByName(name);
-			for(int i=0;i<processes.Length;i++) {
-				try {
-					processes[i].Kill();//CloseMainWindow and Close were ineffective if a dialog was open.
-				}
-				catch {
-					//Kill() could fail if the process is closed between the time that the process list is read and the time that the Kill() function is called.
-					//Since each Kill() call could take a few seconds, this exception could easily be caused by user interaction. In this case, the instance
-					//is already closed so we don't need to take any further action.
-				}
-			}
 		}
 
 		///<summary>Stops every process whose program file is in the folder or one of its sub folders (Helper32\), except this one. A process whose

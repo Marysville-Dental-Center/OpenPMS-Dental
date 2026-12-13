@@ -20,6 +20,9 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		Program,
 		///<summary>The OpenPMS API's workflow alert: the same for everyone, acknowledged and resolved with Workflow Setup.</summary>
 		Workflow,
+		///<summary>UPDATE-CHECK: this computer's own notice that a new version is available (UpdateCheck.GetNotice). Not stored: it goes when the
+		///computer runs the published build. Open opens Help > Update.</summary>
+		Computer,
 	}
 
 	///<summary>The Alerts window's buttons a row allows.</summary>
@@ -201,6 +204,8 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 	public static class AlertList {
 		public const string FromProgram="Program";
 		public const string FromWorkflow="Workflow";
+		///<summary>UPDATE-CHECK: the From of this computer's own notice.</summary>
+		public const string FromComputer="This computer";
 		public const string ReadAcknowledged="Ack";
 		public const string LineReading="Reading the OpenPMS API's workflow alerts...";
 		public const string LineMore="The OpenPMS API has more workflow alerts than shown here.";
@@ -325,6 +330,11 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			return listRows;
 		}
 
+		///<summary>UPDATE-CHECK: the row of this computer's notice that a new version is available (UpdateCheck.GetNotice), shown first.</summary>
+		public static AlertListRow GetComputerRow(string notice) {
+			return new AlertListRow { Kind=AlertListKind.Computer,Number="U",Read="",From=FromComputer,Description=notice };
+		}
+
 		///<summary>A workflow alert's Description: its title and, in brackets, its severity and how often it happened when more than once ("Claim delivery
 		///failed (Error, 3 times)").</summary>
 		public static string GetWorkflowDescription(WorkflowAlert workflowAlert) {
@@ -346,6 +356,9 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		///no Resolve on a Reminder or Stock alert, which resolves only by itself (OS-ALERTS).</summary>
 		public static AlertListActions GetActions(AlertListRow alertListRow,WorkflowAccess? workflowAccess) {
 			AlertListActions alertListActions=AlertListActions.None;
+			if(alertListRow.Kind==AlertListKind.Computer) {
+				return AlertListActions.Open;//UPDATE-CHECK: Help > Update; nothing to read, acknowledge or delete
+			}
 			if(alertListRow.Kind==AlertListKind.Program) {
 				ActionType actionType=alertListRow.AlertItem?.Actions??ActionType.None;
 				if(actionType.HasFlag(ActionType.Delete)) {

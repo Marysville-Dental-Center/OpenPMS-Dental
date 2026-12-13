@@ -1,0 +1,42 @@
+# Update the program
+
+A new version of Open PMS - Dental is installed once, on the update server, and published into the database. Every other computer then
+updates itself from the database: nobody downloads anything.
+
+![Help > Update: this computer's release, the published one, the update server, and Update](../screenshots/howto-update-the-program.png)
+
+## Publish a new version
+
+1. Install the new version on the **update server** (the computer named in **Setup > Update Setup**, or any computer when none is named)
+   with its setup.
+2. Start it. It offers to publish the build; click **OK**. Or open **Help > Update** and click **Publish This Build** (needs the
+   **Update Install** permission).
+
+## How the other computers update
+
+- **At startup**, a computer whose build is not the published one updates to it without asking: a progress window names the version,
+  Windows asks for an administrator, and the program starts again on the new version.
+- **After the idle time** (when the computer becomes active again), it does the same, since nobody's work is open.
+- **While someone works**, it never updates by itself. **Alerts (n)** counts a row from **This computer**: "A new version is available".
+  Select it and click **Open** for Help > Update, or leave it for the next start.
+
+![The Alerts window with this computer's row: a new version is available](../screenshots/howto-update-alert.png)
+
+## Update now
+
+1. Open **Help > Update**. It shows this computer's release, the published one and the update server.
+2. Click **Update**. The program closes, the new version is copied, and the program starts again.
+
+When there is nothing to do, the window says why: up to date, a newer build here that the update server must publish first, or a Debug
+build.
+
+## Change how often it checks
+
+In **Setup > Update Setup**, set **Check for a new version every** _n_ **minutes** (default 30; 0: never) and click **Save** (needs
+**Security Admin**).
+
+## Reference
+
+- [Installing in an office: updates](../admin/installing.md#updates)
+- [Release process: what the other workstations do](../develop/release-process.md#what-the-other-workstations-do)
+- [Design: UPDATE-CHECK](../specs/update-check.md)

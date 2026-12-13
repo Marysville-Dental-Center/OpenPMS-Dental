@@ -150,6 +150,46 @@ namespace CodeBase {
 		}
 
 		#endregion
+		///<summary>The desktop programs' log folder, chosen once per process (ChooseComputerLogDirectory).</summary>
+		private static readonly Lazy<string> _lazyComputerLogDirectory=new Lazy<string>(() => ChooseComputerLogDirectory(
+			Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),ProgramNames.ProgramDataFolderName,"Logger"),
+			Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),ProgramNames.LocalAppDataFolderName,"Logger"),
+			CanWriteFolder));
+
+		///<summary>UPDATE-CHECK (owner, 2026-12-12, docs/specs/update-check.md section 7): the logs of the desktop programs go to one folder per
+		///computer, %ProgramData%\OpenPMS-Dental\Logger (folderComputer), which the setup and the updater service's registration open to every user.
+		///Until that is writable for this user (a computer installed before), they go to %LOCALAPPDATA%\OpenPMS-Dental\Logger (folderUser). The My
+		///Documents switch, LoggerDirOverride and the web branch come first in GetDirectory, as before.</summary>
+		public static string ChooseComputerLogDirectory(string folderComputer,string folderUser,Func<string,bool> funcCanWrite) {
+			if(funcCanWrite(folderComputer)) {
+				return folderComputer;
+			}
+			return folderUser;
+		}
+
+		///<summary>True when this process can create the folder (if missing) and a file in it: a probe file written and deleted.</summary>
+		public static bool CanWriteFolder(string folder) {
+			try {
+				Directory.CreateDirectory(folder);
+				string pathProbe=Path.Combine(folder,"write-check-"+Guid.NewGuid().ToString("N")+".tmp");
+				File.WriteAllText(pathProbe,"");
+				File.Delete(pathProbe);
+				return true;
+			}
+			catch(UnauthorizedAccessException) {
+				return false;
+			}
+			catch(IOException) {
+				return false;
+			}
+			catch(NotSupportedException) {
+				return false;
+			}
+			catch(ArgumentException) {
+				return false;
+			}
+		}
+
 		public static string GetDirectory(string subDirectory) {
 			subDirectory=ScrubSubDirPath(subDirectory);
 			string ret = "";
@@ -181,7 +221,9 @@ namespace CodeBase {
 				}
 			}
 			else {
-				ret=ODFileUtils.CombinePaths(AppDomain.CurrentDomain.BaseDirectory,"Logger");
+				//UPDATE-CHECK (owner, 2026-12-12, "One shared folder"): one folder per computer, never the program folder, which a standard user cannot
+				//write under C:\Program Files.
+				ret=_lazyComputerLogDirectory.Value;
 			}
 			if(!string.IsNullOrEmpty(subDirectory)) {
 				ret=ODFileUtils.CombinePaths(ret,subDirectory);
@@ -414,7 +456,7 @@ namespace CodeBase {
 				if(!di.Exists) {
 					return;
 				}
-				using(StreamWriter sw = new StreamWriter(ODFileUtils.CombinePaths(AppDomain.CurrentDomain.BaseDirectory,"Errors - "+DateTime.Now.ToString("MM-dd-yy HH-mm-ss")+".txt"))) {
+				using(StreamWriter sw = new StreamWriter(ODFileUtils.CombinePaths(GetDirectory(""),"Errors - "+DateTime.Now.ToString("MM-dd-yy HH-mm-ss")+".txt"))) {
 					ParseDirectory(di,sw);
 					foreach(DirectoryInfo diSub in di.GetDirectories()) {
 						ParseDirectory(diSub,sw);

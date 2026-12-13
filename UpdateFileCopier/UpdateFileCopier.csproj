@@ -86,6 +86,10 @@
     <Compile Include="..\OpenPmsDentalBusiness\Misc\ForkRelease\ReleaseManifest.cs">
       <Link>ReleaseManifest.cs</Link>
     </Compile>
+    <!-- UPDATE-CHECK F2 (docs/specs/update-check.md section 3): the copier reads its arguments with the class the program builds them with. -->
+    <Compile Include="..\OpenPmsDentalBusiness\Misc\ForkRelease\CopierArguments.cs">
+      <Link>CopierArguments.cs</Link>
+    </Compile>
     <Compile Include="..\SharedAssemblyInfo.cs">
       <Link>Properties\SharedAssemblyInfo.cs</Link>
     </Compile>

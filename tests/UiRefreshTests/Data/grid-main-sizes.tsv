@@ -799,7 +799,7 @@ OpenPmsDental/Forms/FormUcums.designer.cs	785,691
 OpenPmsDental/Forms/FormUnsched.designer.cs	909,696		
 OpenPmsDental/Forms/FormUnschedListPatient.Designer.cs	594,369		
 OpenPmsDental/Forms/FormUnschedListSetup.designer.cs	286,180		
-OpenPmsDental/Forms/FormUpdate.designer.cs	647,586		
+OpenPmsDental/Forms/FormUpdate.designer.cs	647,586	height	UI-12 slice 14: Load cut the window's height to its message (FormUpdate_Load, Height-=...), so it never showed main's 586; UPDATE-CHECK (2026-12-12) redesigned it at 820,202 with Open Dental's download controls gone (update-check.md section 4.1)
 OpenPmsDental/Forms/FormUpdateHistory.designer.cs	329,475		
 OpenPmsDental/Forms/FormUpdateInProgress.designer.cs	566,195		
 OpenPmsDental/Forms/FormUpdateSetup.designer.cs	734,392		

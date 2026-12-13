@@ -18,11 +18,14 @@ namespace ReleaseFlowTests {
 		[TestMethod]
 		public void StartInfo_UsesShellExecute_ForTheElevationPrompt() {
 			ProcessStartInfo processStartInfo=ForkReleases.GetFileCopierStartInfo(@"C:\Temp\openpms-dental\ForkReleaseCopier\UpdateFileCopier.exe",
-				"\"C:\\Temp\\ForkRelease\" 1234 \"C:\\Program Files (x86)\\Open PMS - Dental\" True True");
+				new List<string>() { @"C:\Temp\ForkRelease","1234",@"C:\Program Files\Open PMS - Dental\","True","True" });
 			Assert.IsTrue(processStartInfo.UseShellExecute,"CreateProcess refuses a requireAdministrator program (ERROR_ELEVATION_REQUIRED); only "
 				+"ShellExecute asks for consent.");
 			Assert.AreEqual(@"C:\Temp\openpms-dental\ForkReleaseCopier\UpdateFileCopier.exe",processStartInfo.FileName);
-			StringAssert.StartsWith(processStartInfo.Arguments,"\"C:\\Temp\\ForkRelease\" 1234 ");
+			//The arguments as a list (UPDATE-CHECK F1): .NET quotes them, so the folder's trailing backslash stays in its argument.
+			Assert.AreEqual("",processStartInfo.Arguments);
+			CollectionAssert.AreEqual(new[] { @"C:\Temp\ForkRelease","1234",@"C:\Program Files\Open PMS - Dental\","True","True" },
+				CopierCommandLineTests.SplitAsWindows(CopierCommandLineTests.GetCommandLineArguments(processStartInfo)));
 			Assert.IsFalse(processStartInfo.RedirectStandardOutput || processStartInfo.RedirectStandardError || processStartInfo.RedirectStandardInput,
 				"ShellExecute cannot redirect.");
 		}
@@ -48,7 +51,10 @@ namespace ReleaseFlowTests {
 			StringAssert.Contains(body,"File.Exists(ODFileUtils.CombinePaths(folderUpdate,ReleaseRuntimePart.MANIFEST_FILE_NAME))");
 			StringAssert.Contains(body,"folderRuntime=folderUpdate;");
 			Assert.IsTrue(Regex.IsMatch(body,@"FILE_COPIER_FOLDER_NAME\),\s*folderRuntime\);"),"CopyFileCopier gets the runtime folder.");
-			StringAssert.Contains(body,"process.StartInfo=ForkReleases.GetFileCopierStartInfo(startFileName,arguments);");
+			StringAssert.Contains(body,"process.StartInfo=ForkReleases.GetFileCopierStartInfo(startFileName,listArguments);");
+			//UPDATE-CHECK F1: the arguments come from GetFileCopierArguments as a list, never quoted by hand.
+			StringAssert.Contains(body,"List<string> listArguments=ForkReleases.GetFileCopierArguments(folderUpdate,processId,destDir,killServices,openCopiedFiles,");
+			Assert.IsFalse(body.Contains("\"\\\"\"+"),"No argument is quoted by hand.");
 			StringAssert.Contains(body,"process.StartInfo.UseShellExecute=true;");
 			Assert.IsFalse(body.Contains("File.Copy("),"The copier's files are copied by CopyFileCopier, every one of them.");
 			Assert.IsFalse(Regex.IsMatch(body,@"UseShellExecute\s*=\s*false"));
@@ -64,7 +70,16 @@ namespace ReleaseFlowTests {
 		[TestMethod]
 		public void PullRelease_ChecksTheRuntimeBeforeDownloading() {
 			string textPrefL=StripComments(TestPaths.ReadSource("OpenPmsDental","Logic","PrefL.cs"));
-			string bodyPull=GetMethodBody(textPrefL,"private static void PullRelease(");
+			string bodyPull=GetMethodBody(textPrefL,"public static bool PullRelease(");
+			//UPDATE-CHECK (owner, 2026-12-12, "Auto + alert"): no question before the copy; the progress window names the version.
+			Assert.IsFalse(bodyPull.Contains("MessageBoxButtons.OKCancel"),"No question before the update.");
+			Assert.IsFalse(bodyPull.Contains("Files will now be copied"));
+			StringAssert.Contains(bodyPull,"Lan.g(\"Prefs\",\"Updating this computer to\")");
+			StringAssert.Contains(bodyPull,"return OpenFileCopier(folderUpdate,Application.StartupPath,killServices:true,useLocalUpdateFileCopier,openCopiedFiles:true);");
+			//Help > Update and the re-activation decide as startup does, then pull.
+			string bodyPublished=GetMethodBody(textPrefL,"public static bool PullPublishedRelease(");
+			StringAssert.Contains(bodyPublished,"ForkReleases.Decide(releaseManifestPublished,errorPublished,releaseIdentityRunning,GetUpdateServerRole(),");
+			StringAssert.Contains(bodyPublished,"if(releaseDecision.Action!=ReleaseAction.Pull) {");
 			//The install folder is passed, so the runtime part comes along only when its key differs (S3b-7).
 			StringAssert.Contains(bodyPull,"ForkReleases.DownloadAndVerify(folderUpdate,releaseIdentityRunning,Application.StartupPath)");
 			//The architecture refusal again on what was downloaded, before the copier starts.

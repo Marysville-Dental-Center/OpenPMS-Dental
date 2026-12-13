@@ -10,6 +10,7 @@ reference when you need more. The screenshots show fictional data only.
 | [Set up a new database](set-up-a-new-database.md) | A new, empty office database and the program connected to it |
 | [Move from Open Dental](move-from-open-dental.md) | Your Open Dental database adopted, with its patients and history |
 | [Installing in an office](../admin/installing.md) (reference) | The database server settings, the workstations and updates |
+| [Update the program](update-the-program.md) | A new version installed on each computer from the database: at startup, after the idle time, or now from Help > Update |
 | [Set up the OpenPMS API on a computer](set-up-the-openpms-api.md) | The computer knows the practice's OpenPMS API server, tested |
 | [Work leads and the follow-up inbox in the CRM](use-the-crm.md) | Leads and callers followed up, sorted, and made patients, from the CRM module |
 | [Set up patient forms and the Patient App](set-up-patient-forms-and-the-patient-app.md) | How patients sign their forms, where signed documents are filed, and what the Patient App does, in Setup > eForms |

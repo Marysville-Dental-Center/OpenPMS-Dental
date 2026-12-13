@@ -63,7 +63,8 @@ namespace UiRefreshTests {
 	[TestClass]
 	public class Brand2Tests {
 		///<summary>New installs name the A to Z folder OpenPmsImages: the Create AtoZ Folder window's default (also the share it creates), the
-		///examples of the Paths and Backup windows and UpdateFileCopier's debugging default. An office's configured folder is read as it is.</summary>
+		///examples of the Paths and Backup windows. An office's configured folder is read as it is. UpdateFileCopier's debugging default, a fixed
+		///folder it fell back to, is gone (UPDATE-CHECK F2): it names no folder of its own.</summary>
 		[TestMethod]
 		public void AtoZFolder_NewInstallsDefaultToOpenPmsImages() {
 			Assert.AreEqual("OpenPmsImages",ProgramNames.DefaultAtoZFolderName);
@@ -80,8 +81,8 @@ namespace UiRefreshTests {
 			StringAssert.Contains(code,"\"SHARE \"+ProgramNames.DefaultAtoZFolderName+\"=");
 			StringAssert.Contains(File.ReadAllText(Path.Combine(root,"OpenPmsDental","Forms","FormPath.resx")),@"(like C:\OpenPmsImages ), otherwise");
 			StringAssert.Contains(File.ReadAllText(Path.Combine(root,"OpenPmsDental","Forms","FormBackup.designer.cs")),@"(example:)\r\nC:\\OpenPmsImages\\");
-			StringAssert.Contains(File.ReadAllText(Path.Combine(root,"UpdateFileCopier","Program.cs")),
-				"@\"C:\\\"+CodeBase.ProgramNames.DefaultAtoZFolderName+@\"\\UpdateFiles\"");
+			Assert.IsFalse(File.ReadAllText(Path.Combine(root,"UpdateFileCopier","Program.cs")).Contains("UpdateFiles"),
+				"The copier falls back to no fixed folder (UPDATE-CHECK F2).");
 			foreach(string file in new[] { @"WpfControlsOD\Frms\FrmAtoZFoldersCreate.xaml",@"WpfControlsOD\Frms\FrmAtoZFoldersCreate.xaml.cs",
 				@"OpenPmsDental\Forms\FormPath.resx",@"OpenPmsDental\Forms\FormBackup.designer.cs",@"UpdateFileCopier\Program.cs" })
 			{

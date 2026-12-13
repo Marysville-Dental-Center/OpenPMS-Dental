@@ -3186,8 +3186,14 @@ namespace OpenPmsDental{
 					//1. there is a mismatch between the current software version and the program version stored in the db (ProgramVersion pref)
 					//2. the UpdateInProgressOnComputerName pref is set (regardless of whether or not the computer name matches this machine name)
 					//3. the CorruptedDatabase flag is set
-					if(!IsDbConnectionSafe(out errorMsg)) {//The version guard runs in Debug builds too; the release comparison inside is Release only.
+					if(!IsDbConnectionSafe(out errorMsg,out bool isNewBuildPublished)) {//The version guard runs in Debug builds too; the release comparison inside is Release only.
 						timerSignals.Stop();
+						if(isNewBuildPublished) {
+							//UPDATE-CHECK (owner, 2026-12-12): the computer was idle, so nobody's work is open: it updates without asking, as at startup
+							//(PrefL.PullPublishedRelease decides as startup does). The copier ends this program and starts the new one; if it did not
+							//start, the program ends as before.
+							this.Invoke(() => PrefL.PullPublishedRelease(isSilent:false));
+						}
 						MessageBox.Show(this,errorMsg);
 						ProcessKillCommand();
 						return;
@@ -3443,8 +3449,9 @@ namespace OpenPmsDental{
 
 		///<summary>Called when _hasSignalProcessingPaused is true and we are about to start processing signals again.  We may have missed a shutdown workstations signal, so this method will check the version, the update in progress pref, and the corrupt db pref.  Returns false if the OD
 		///instance should be restarted.  The errorMsg out variable will be set to the error message for the first failed check.</summary>
-		private bool IsDbConnectionSafe(out string errorMsg) {
+		private bool IsDbConnectionSafe(out string errorMsg,out bool isNewBuildPublished) {
 			errorMsg="";
+			isNewBuildPublished=false;//UPDATE-CHECK: another build is published that this computer may not keep running (re-activation pulls it)
 			Prefs.RefreshCache();//this is a db call, but will only happen once when an inactive workstation is re-activated
 			//The fork version guard, as at startup (Debug builds too). DataBaseVersion and ProgramVersion are not compared with this program's version:
 			//on an adopted database they hold the sentinel, and the release version is our own scheme.
@@ -3465,6 +3472,7 @@ namespace OpenPmsDental{
 				if(isOtherBuildPublished && !ForkReleases.MayRunUnpublishedBuild(ForkReleases.GetPublishedManifestOrMarker(releaseIdentityPublished),
 					releaseIdentityRunning,PrefL.GetUpdateServerRole()))
 				{
+					isNewBuildPublished=true;
 					errorMsg=Lan.g(this,"You are running release")+" "+releaseIdentityRunning+", "
 						+Lan.g(this,"but the update server published release")+" "+releaseIdentityPublished+".\r\n\r\n"
 						+Lan.g(this,"You will have to restart")+" "+AboutBoxInfo.GetSoftwareName()+" "+Lan.g(this,"to correct the version mismatch.");
@@ -3514,7 +3522,9 @@ namespace OpenPmsDental{
 			if(_menuItemAlerts==null) {
 				return;
 			}
-			AlertMenuText alertMenuText=AlertList.GetMenuText(AlertList.GetProgramUnread(_listAlertItems.Count,_listAlertReads.Count),_workflowAlertStatus);
+			//UPDATE-CHECK: this computer's notice that a new version is available counts with the program's alerts.
+			AlertMenuText alertMenuText=AlertList.GetMenuText(AlertList.GetProgramUnread(_listAlertItems.Count,_listAlertReads.Count)+GetUpdateNoticeCount(),
+				_workflowAlertStatus);
 			_menuItemAlerts.Text=Lan.g(this,"Alerts")+alertMenuText.Suffix;
 			if(alertMenuText.IsRed) {
 				_menuItemAlerts.ForeColor=Color.Red;
@@ -6508,12 +6518,17 @@ namespace OpenPmsDental{
 			_formAlerts.ListAlertItems=_listAlertItems;
 			_formAlerts.ListAlertReads=_listAlertReads;
 			_formAlerts.AlertListWorkflow=GetAlertListWorkflow();//ALERTS-ONE: the OpenPMS API's workflow alerts in the same list
+			_formAlerts.UpdateNotice=_updateNotice;//UPDATE-CHECK: this computer's notice, first
 			_formAlerts.ClickAlert+=FormAlerts_Click;
 			_formAlerts.ShowDialog();//modal
 			if(_formAlerts.ActionTypeCur!=ActionType.OpenForm){
 				return;
 			}
 			_formAlerts.Dispose();
+			if(_formAlerts.IsUpdateNoticeOpened) {//UPDATE-CHECK: Open on the notice opens Help > Update
+				menuItemUpdate_Click(this,EventArgs.Empty);
+				return;
+			}
 			if(_formAlerts.WorkflowAlertCur!=null) {//ALERTS-ONE: Open on a workflow alert
 				OpenWorkflowAlert(_formAlerts.WorkflowAlertCur);
 				return;

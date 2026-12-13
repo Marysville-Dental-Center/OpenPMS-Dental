@@ -388,18 +388,34 @@ namespace OpenPmsDental {
 			return true;
 		}
 
+		///<summary>Help > Update's Update and the re-activation's update (UPDATE-CHECK, docs/specs/update-check.md sections 4 and 5): reads the
+		///published release and, when the startup rules give Pull for this computer (ForkReleases.Decide), runs the startup pull (PullRelease).
+		///Returns true when the copier was started; false when there was nothing to pull or the pull stopped (it said why).</summary>
+		public static bool PullPublishedRelease(bool isSilent) {
+			ReleaseIdentity releaseIdentityRunning=ForkReleases.GetRunningIdentity();
+			ReleaseManifest releaseManifestPublished=ForkReleases.GetPublishedManifest(out string errorPublished);
+			ReleaseDecision releaseDecision=ForkReleases.Decide(releaseManifestPublished,errorPublished,releaseIdentityRunning,GetUpdateServerRole(),
+				ODBuild.IsDebug(),PrefC.GetString(PrefName.WebServiceServerName));
+			if(releaseDecision.Action!=ReleaseAction.Pull) {
+				return false;
+			}
+			return PullRelease(releaseManifestPublished,releaseIdentityRunning,isSilent);
+		}
+
 		///<summary>Downloads the published release, checks the archive and every file with SHA-256, and starts UpdateFileCopier, which checks the
-		///files again, copies them over this installation and restarts the program. On any problem nothing on this workstation changes.</summary>
-		private static void PullRelease(ReleaseManifest releaseManifestPublished,ReleaseIdentity releaseIdentityRunning,bool isSilent) {
+		///files again, copies them over this installation and restarts the program. On any problem nothing on this workstation changes. No question
+		///is asked (owner, 2026-12-12, UPDATE-CHECK): the progress window says which version this computer is updated to. Returns true when the
+		///copier was started.</summary>
+		public static bool PullRelease(ReleaseManifest releaseManifestPublished,ReleaseIdentity releaseIdentityRunning,bool isSilent) {
 			if(isSilent) {
 				FormOpenDental.ExitCode=312;//Stored version is higher that client version after an update was successful.
-				return;
+				return false;
 			}
 			string folderUpdate=ODFileUtils.CombinePaths(PrefC.GetTempFolderPath(),"ForkRelease");
 			ReleaseDownloadResult releaseDownloadResult=null;
 			try {
 				ProgressWin progressWin=new ProgressWin();
-				progressWin.StartingMessage=Lan.g("Prefs","Downloading the release...");
+				progressWin.StartingMessage=Lan.g("Prefs","Updating this computer to")+" "+releaseManifestPublished.ReleaseVersion+"...";
 				//The runtime part comes along only when its key differs from this installation's (S3b-7); both parts are checked before anything is copied.
 				progressWin.ActionMain=() => releaseDownloadResult=ForkReleases.DownloadAndVerify(folderUpdate,releaseIdentityRunning,Application.StartupPath);
 				progressWin.ShowCancelButton=false;
@@ -408,7 +424,7 @@ namespace OpenPmsDental {
 			catch(Exception ex) {
 				FormOpenDental.ExitCode=ForkVersionGuard.EXIT_CODE_RELEASE_INVALID;
 				FriendlyException.Show(Lan.g("Prefs","The published release could not be downloaded. Nothing was changed on this workstation."),ex);
-				return;
+				return false;
 			}
 			if(releaseDownloadResult==null || !releaseDownloadResult.IsOk) {
 				FormOpenDental.ExitCode=ForkVersionGuard.EXIT_CODE_RELEASE_INVALID;
@@ -416,30 +432,19 @@ namespace OpenPmsDental {
 				MessageBox.Show(Lan.g("Prefs","The published release failed its checks, so it was not installed. Nothing was changed on this workstation.")
 					+"\r\n"+string.Join("\r\n",listProblems.Take(10))+(listProblems.Count>10?"\r\n...":"")+"\r\n\r\n"
 					+Lan.g("Prefs","Publish the release again from the update server."));
-				return;
+				return false;
 			}
-			ReleaseIdentity releaseIdentityPublished=new ReleaseIdentity {
-				ReleaseVersion=releaseDownloadResult.Manifest.ReleaseVersion,
-				BuildId=releaseDownloadResult.Manifest.BuildId
-			};
 			//Never start a copier for a release of another architecture or runtime than this process (decision 19): the download checked it, and it is
 			//checked again on what was downloaded, right before the copier starts.
 			string refusalArchitecture=ForkReleases.GetRuntimeRefusal(releaseDownloadResult.Manifest,releaseIdentityRunning);
 			if(refusalArchitecture!="") {
 				FormOpenDental.ExitCode=ForkVersionGuard.EXIT_CODE_RELEASE_INVALID;
 				MessageBox.Show(refusalArchitecture);
-				return;
+				return false;
 			}
-			if(MessageBox.Show(Lan.g("Prefs","Files will now be copied.")+"\r\n"
-				+Lan.g("Prefs","This workstation will be updated from")+" "+releaseIdentityRunning+" "+Lan.g("Prefs","to")+" "+releaseIdentityPublished+"."
-				+(releaseDownloadResult.IsRuntimeIncluded ? "\r\n"+Lan.g("Prefs","The release brings a new .NET runtime")+" ("
-					+releaseDownloadResult.Manifest.RuntimePart.Version+")." : ""),
-				"",MessageBoxButtons.OKCancel)!=DialogResult.OK)
-			{
-				return;
-			}
+			//No question before the copy (owner, 2026-12-12: "Auto + alert"); the copier's own window shows the copy.
 			bool useLocalUpdateFileCopier=!File.Exists(ODFileUtils.CombinePaths(folderUpdate,"UpdateFileCopier.exe"));
-			OpenFileCopier(folderUpdate,Application.StartupPath,killServices:true,useLocalUpdateFileCopier,openCopiedFiles:true);
+			return OpenFileCopier(folderUpdate,Application.StartupPath,killServices:true,useLocalUpdateFileCopier,openCopiedFiles:true);
 		}
 		#endregion Release channel
 
@@ -656,27 +661,27 @@ namespace OpenPmsDental {
 			//wait a moment to make sure the file was copied
 			Thread.Sleep(500);
 			//launch UpdateFileCopier to copy all files to here.
-			int processId=Process.GetCurrentProcess().Id;
-			string arguments="\""+folderUpdate+"\""//pass the source directory to the file copier.
-				+" "+processId.ToString()//and the processId of Open Dental.
-				+" \""+destDir+"\""//and the destination directory
-				+" "+killServices.ToString()//and whether to kill all processes or not
-				+" "+openCopiedFiles.ToString();//and whether to open the copied files or not.
+			//The arguments as a list (UPDATE-CHECK F1): .NET quotes them, so the program folder, which ends in a backslash, stays one argument.
+			int processId=Environment.ProcessId;
+			string serverName="";
+			string databaseName="";
+			string mySqlUser="";
+			string mySqlDatabasePassHash="";
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientDirect && !string.IsNullOrEmpty(DataConnection.GetServerName())) {
-				string mySqlDatabasePassHash="";
 				//The password goes on the command line only for a server on this computer, as before. For a server over the network the restarted
 				//program takes the password stored on this computer (DPAPI); it refuses one on the command line (docs/specs/db-connection-security.md).
 				if(DbConnectionSecurity.IsLoopbackServer(DataConnection.GetServerName())) {
 					Secrets.Encrypt(DataConnection.GetMysqlPass(),out mySqlDatabasePassHash);//sets encryptedPwd ot value or null
 				}
-				arguments+=" \""+DataConnection.GetServerName()+"\""//and server name for reconnecting to database
-					+" \""+DataConnection.GetDatabaseName()+"\""//and database name for reconnecting to database
-					+" \""+DataConnection.GetMysqlUser()+"\""//and mysqluser for reconnecting to database
-					+" \""+mySqlDatabasePassHash+"\"";//and mysqlpassHash for reconnecting to database
+				serverName=DataConnection.GetServerName();
+				databaseName=DataConnection.GetDatabaseName();
+				mySqlUser=DataConnection.GetMysqlUser();
 			}
+			List<string> listArguments=ForkReleases.GetFileCopierArguments(folderUpdate,processId,destDir,killServices,openCopiedFiles,serverName,
+				databaseName,mySqlUser,mySqlDatabasePassHash??"");
 			//UseShellExecute=true, so UAC asks for consent for the copier's requireAdministrator manifest (S3a-10, ForkReleases.GetFileCopierStartInfo).
 			Process process=new Process();
-			process.StartInfo=ForkReleases.GetFileCopierStartInfo(startFileName,arguments);
+			process.StartInfo=ForkReleases.GetFileCopierStartInfo(startFileName,listArguments);
 			process.StartInfo.UseShellExecute=true;//As GetFileCopierStartInfo sets it, stated where the process starts, as every start states it (S3a-2).
 			try {
 				process.Start();

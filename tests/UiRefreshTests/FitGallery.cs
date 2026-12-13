@@ -191,6 +191,7 @@ namespace UiRefreshTests {
 							ClaimAttachGallery.Prepare(root,window);//CH-ATTACH: Edit Claim's NEA/Manual attachments, only when its gallery asks for them
 							ClaimDeliveryGallery.Prepare(root,window,state);//CH-DELIVERY: Edit Claim's Delivery row and the outstanding claims' Delivery field (states delivery*)
 							ClaimRetryGallery.Prepare(root,window,state);//CH-RETRY: Claims to Send's Failed with the retry buttons (state retry)
+							UpdateCheckGallery.Prepare(root,window,state);//UPDATE-CHECK: Help > Update's states and the Alerts window's notice (states upd-*)
 							OsAlertsGallery.Prepare(root,window);//OS-ALERTS: Time Synch's and Chart > General's texts before, only when its gallery asks for them
 							OsBillingGallery.Prepare(root,window,state);//OS-BILLING: the billing windows' runs in the OpenPMS API (states osbill*)
 							OsVendorGallery.Prepare(root,window);//OS-VENDOR: the program link setups and HL7 Defs filled with fictional values, only when its gallery asks
@@ -744,6 +745,10 @@ namespace UiRefreshTests {
 			if((window==ClaimDeliveryGallery.WINDOW_CLAIM || window==ClaimDeliveryGallery.WINDOW_OUTSTANDING || window==ClaimDeliveryGallery.WINDOW_HELD)
 				&& state.StartsWith("delivery",StringComparison.Ordinal))
 			{
+				return root;
+			}
+			//UPDATE-CHECK: Help > Update's states and the Alerts window's notice (UpdateCheckGallery fills them after the font pass).
+			if(UpdateCheckGallery.IsState(window,state)) {
 				return root;
 			}
 			//CH-RETRY: Claims to Send's Failed with the retry buttons (ClaimRetryGallery fills it after the font pass).

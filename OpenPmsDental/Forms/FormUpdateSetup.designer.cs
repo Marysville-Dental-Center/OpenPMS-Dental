@@ -56,6 +56,9 @@ namespace OpenPmsDental {
 			this.butChangeTime = new OpenPmsDental.UI.Button();
 			this.textUpdateTime = new System.Windows.Forms.TextBox();
 			this.label12 = new System.Windows.Forms.Label();
+			this.labelUpdateCheck = new System.Windows.Forms.Label();
+			this.textUpdateCheckMinutes = new System.Windows.Forms.TextBox();
+			this.labelUpdateCheckMinutes = new System.Windows.Forms.Label();
 			this.groupBox1.SuspendLayout();
 			this.SuspendLayout();
 			// 
@@ -224,7 +227,7 @@ namespace OpenPmsDental {
 			// butSave
 			// 
 			this.butSave.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right)));
-			this.butSave.Location = new System.Drawing.Point(656, 360);
+			this.butSave.Location = new System.Drawing.Point(656, 387);
 			this.butSave.Name = "butSave";
 			this.butSave.Size = new System.Drawing.Size(75, 24);
 			this.butSave.TabIndex = 1;
@@ -258,9 +261,34 @@ namespace OpenPmsDental {
 			this.label12.Text = "Update Notification Time";
 			this.label12.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
 			// 
+			// labelUpdateCheck
+			// 
+			this.labelUpdateCheck.Location = new System.Drawing.Point(8, 335);
+			this.labelUpdateCheck.Name = "labelUpdateCheck";
+			this.labelUpdateCheck.Size = new System.Drawing.Size(235, 23);
+			this.labelUpdateCheck.TabIndex = 59;
+			this.labelUpdateCheck.Text = "Check for a new version every";
+			this.labelUpdateCheck.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
+			// 
+			// textUpdateCheckMinutes
+			// 
+			this.textUpdateCheckMinutes.Location = new System.Drawing.Point(249, 335);
+			this.textUpdateCheckMinutes.Name = "textUpdateCheckMinutes";
+			this.textUpdateCheckMinutes.Size = new System.Drawing.Size(48, 23);
+			this.textUpdateCheckMinutes.TabIndex = 60;
+			// 
+			// labelUpdateCheckMinutes
+			// 
+			this.labelUpdateCheckMinutes.Location = new System.Drawing.Point(303, 335);
+			this.labelUpdateCheckMinutes.Name = "labelUpdateCheckMinutes";
+			this.labelUpdateCheckMinutes.Size = new System.Drawing.Size(428, 23);
+			this.labelUpdateCheckMinutes.TabIndex = 61;
+			this.labelUpdateCheckMinutes.Text = "minutes while the program is in use (0: never)";
+			this.labelUpdateCheckMinutes.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+			// 
 			// FormUpdateSetup
 			// 
-			this.ClientSize = new System.Drawing.Size(739, 392);
+			this.ClientSize = new System.Drawing.Size(739, 419);
 			this.Controls.Add(this.butChangeTime);
 			this.Controls.Add(this.textUpdateTime);
 			this.Controls.Add(this.label12);
@@ -277,6 +305,9 @@ namespace OpenPmsDental {
 			this.Controls.Add(this.textWebsitePath);
 			this.Controls.Add(this.label3);
 			this.Controls.Add(this.butSave);
+			this.Controls.Add(this.labelUpdateCheck);
+			this.Controls.Add(this.textUpdateCheckMinutes);
+			this.Controls.Add(this.labelUpdateCheckMinutes);
 			this.MaximizeBox = false;
 			this.MinimizeBox = false;
 			this.Name = "FormUpdateSetup";
@@ -313,5 +344,8 @@ namespace OpenPmsDental {
 		private UI.Button butChangeTime;
 		private TextBox textUpdateTime;
 		private Label label12;
+		private Label labelUpdateCheck;
+		private TextBox textUpdateCheckMinutes;
+		private Label labelUpdateCheckMinutes;
 	}
 }

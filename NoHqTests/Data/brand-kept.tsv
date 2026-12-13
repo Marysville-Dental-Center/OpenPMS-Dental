@@ -32,8 +32,6 @@ OpenPmsDental/Forms/FormInfobutton.cs	Open Dental Software, version	HL7 Infobutt
 OpenPmsDental/Forms/FormOrthoChart.cs	that an instance of OD changed from '{}' to '{}'	Developer-only text (log, exception for developers, designer property description, development path)
 OpenPmsDental/Forms/FormSheetTools.designer.cs	another Open PMS - Dental or Open Dental	Compatibility note: sheet files exported from Open Dental can be imported
 OpenPmsDental/Forms/FormTxtMsgEdit.cs	Open Dental	Third-party bridge field or identifier that the vendor program expects; kept until the vendor confirms another name (the owner's answer, docs/port-notes/UI-BRAND.md section 10)
-OpenPmsDental/Forms/FormUpdate.cs	Checking for and downloading updates from Open Dental is not available in this build.	Origin note: the office needs to know that this concerns Open Dental (adoption, schema parity, data written by Open Dental)
-OpenPmsDental/Forms/FormUpdate.cs	Checking for updates with Open Dental is not available in this	Origin note: the office needs to know that this concerns Open Dental (adoption, schema parity, data written by Open Dental)
 OpenPmsDental/Logic/PatientL.cs	FormOpenDental	Code identifier (class, method, hook, Lans category or settings name), never shown as text
 OpenPmsDental/Logic/PrefL.cs	Failed to create OpenDentalServiceConfig.xml file.	Names Open Dental's own Windows service (OpenDentalService), which this program does not ship; not a self-reference
 OpenPmsDental/Logic/PrefL.cs	Failed to install OpenDentalService, try running	Names Open Dental's own Windows service (OpenDentalService), which this program does not ship; not a self-reference

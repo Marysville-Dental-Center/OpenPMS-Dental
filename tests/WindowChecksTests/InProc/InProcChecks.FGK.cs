@@ -287,10 +287,13 @@ namespace WindowChecksTests.InProc {
 			if(!InspectWindow(ui,checkResult,opened,"FormUpdate",null,close:false)) {
 				return;
 			}
-			string version=ui.Invoke(() => FindControl(ui,opened.Hwnd,"labelVersion",true).Text);
-			string message=ui.Invoke(() => FindControl(ui,opened.Hwnd,"textConnectionMessage",true).Text);
-			checkResult.Expect(version.StartsWith("Using Version:"),"'"+version+"'",version);
-			checkResult.Expect(message.StartsWith("Checking for updates with Open Dental is not available in this build."),"'"+message+"' (no server contacted)",message);
+			//UPDATE-CHECK: the database's version check: this computer's release, the published one, and the state (no server contacted).
+			string version=ui.Invoke(() => FindControl(ui,opened.Hwnd,"labelThisComputerValue",true).Text);
+			string published=ui.Invoke(() => FindControl(ui,opened.Hwnd,"labelPublishedValue",true).Text);
+			string message=ui.Invoke(() => FindControl(ui,opened.Hwnd,"labelState",true).Text);
+			checkResult.Expect(version.Contains(", build "),"'"+version+"'",version);
+			checkResult.Expect(published!="","'"+published+"'",published);
+			checkResult.Expect(message!="" && !message.Contains("Open Dental"),"'"+message+"'",message);
 			checkResult.AddShot(ui.Shot(opened.Hwnd,"K10.png"),"Update");
 			MenuOD menuOD=FindMenuOD(ui,opened.Hwnd);
 			Ui.Opened openedSetup=ui.Open("Update > menu Setup",() => menuOD.GetMenuItems().OfType<ToolStripMenuItem>().First(x => x.Text.Replace("&","")=="Setup").PerformClick());

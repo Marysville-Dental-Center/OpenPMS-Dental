@@ -233,3 +233,10 @@ This file collects the notes of the version after 0.3.1 until it is released; th
   Transworld Setup has **Test connection**. PaySimple's charges at the desk are unchanged. HL7 messages name Open PMS as their sending
   application, a setting in Setup > Advanced Setup > HL7. ([How-to](../how-to/connect-podium-carecredit-paysimple-and-transworld.md),
   [design](../specs/od-service-jobs-api.md#5-outside-vendors-podium-carecredit-paysimple-transworld-other-clearinghouses-reports).)
+- **Updates install themselves again.** Since 0.1 a workstation's update closed the program and copied nothing, because of how the
+  folder was passed to the copier on .NET 10; until this version is published, update workstations with the setup. Now each computer
+  updates from the database without asking: at startup and when it becomes active again after the idle time. While someone works, Alerts
+  says "A new version is available" (checked every 30 minutes; Setup > Update Setup changes it, 0 turns it off). **Help > Update** shows
+  this computer's version, the published one and the update server, with **Update** or **Publish This Build**; Open Dental's download
+  controls are gone. The copier stops only the programs running from its own folder. Logs go to `C:\ProgramData\OpenPMS-Dental\Logger`,
+  one folder per computer. ([How-to](../how-to/update-the-program.md), [design](../specs/update-check.md).)

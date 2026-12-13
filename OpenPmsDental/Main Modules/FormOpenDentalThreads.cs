@@ -94,6 +94,7 @@ namespace OpenPmsDental {
 					Logger.LogActionIfOverTimeLimit("BeginVendorJobsThread",LogPath.Threads,() => BeginVendorJobsThread());
 					Logger.LogActionIfOverTimeLimit("BeginWorkflowAlertsThread",LogPath.Threads,() => BeginWorkflowAlertsThread());
 					Logger.LogActionIfOverTimeLimit("BeginApiEventsThread",LogPath.Threads,() => BeginApiEventsThread());//API-EVENTS
+					Logger.LogActionIfOverTimeLimit("BeginUpdateCheckThread",LogPath.Threads,() => BeginUpdateCheckThread());//UPDATE-CHECK
 					Logger.LogToPath("Started threads",LogPath.Threads,LogPhase.Unspecified);
 					return;
 				}
@@ -757,7 +758,9 @@ namespace OpenPmsDental {
 			[Obsolete]
 			MaintenanceReminders,
 			///<summary>API-2: the poll of the OpenPMS API's open workflow alerts (docs/specs/openpms-api-mode.md, 3.7.1).</summary>
-			WorkflowAlerts
+			WorkflowAlerts,
+			///<summary>UPDATE-CHECK: the check for a newer published build every UpdateCheckMinutes (docs/specs/update-check.md, section 5).</summary>
+			UpdateCheck
 		}
 	}
 }

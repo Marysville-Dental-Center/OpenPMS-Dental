@@ -39,6 +39,9 @@ namespace OpenPmsDental{
 			checkShowMsi.Checked=PrefC.GetBool(PrefName.UpdateShowMsiButtons);
 			_dateTimeUpdate=PrefC.GetDateT(PrefName.UpdateDateTime);
 			textUpdateTime.Text=_dateTimeUpdate.ToString();
+			//UPDATE-CHECK: how often a running program checks the database for a new version (the program's setting UpdateCheckMinutes).
+			textUpdateCheckMinutes.Text=UpdateCheck.ParseIntervalMinutes(ForkSettings.GetCachedOrDefault(UpdateCheck.KEY_INTERVAL_MINUTES,null))
+				.ToString(System.Globalization.CultureInfo.CurrentCulture);
 			if(PrefC.AtoZfolderUsed!=DataStorageType.LocalAtoZ) {
 				labelRecopy.Text=@"Recopy all of the files from C:\Program Files (x86)\Open PMS - Dental\ into a special place in the database for future use in updating other computers.";
 			}
@@ -97,6 +100,21 @@ namespace OpenPmsDental{
 		private void butSave_Click(object sender, System.EventArgs e) {
 			if(textMultiple.Text.Contains(" ")) {
 				MsgBox.Show(this,"No spaces allowed in the database list.");
+				return;
+			}
+			string problemInterval=UpdateCheck.GetIntervalProblem(textUpdateCheckMinutes.Text);
+			if(problemInterval!="") {
+				MsgBox.Show(this,problemInterval);
+				return;
+			}
+			int minutesUpdateCheck=int.Parse(textUpdateCheckMinutes.Text.Trim(),System.Globalization.NumberStyles.None,System.Globalization.CultureInfo.CurrentCulture);
+			try {
+				//The program's setting: ForkSettings.Save writes the security-log entry and the preference signal.
+				ForkSettings.Save(new System.Collections.Generic.List<ForkSetting> { new ForkSetting { SettingKey=UpdateCheck.KEY_INTERVAL_MINUTES,
+					SettingValue=minutesUpdateCheck.ToString(System.Globalization.CultureInfo.InvariantCulture) } },EnumPermType.SecurityAdmin,"Update Setup: ");
+			}
+			catch(ApplicationException ex) {
+				MsgBox.Show(this,ex.Message);
 				return;
 			}
 			bool isChanged=false;

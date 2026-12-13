@@ -646,13 +646,6 @@ OpenPmsDental/Forms/FormTsiHistory.designer.cs	textSelectedFieldDetails	BackColo
 OpenPmsDental/Forms/FormTsiHistory.designer.cs	textSelectedFieldName	BackColor	SystemColors.Window	1	an input's box: SurfaceRaised's value (SystemColors.Window is also its high-contrast partner); the input frame draws the box in it
 OpenPmsDental/Forms/FormTxtMsgEdit.designer.cs	textCharCount	BackColor	SystemColors.Control	1	a read-only or locked box's grey: the state, as Windows shows a read-only box
 OpenPmsDental/Forms/FormTxtMsgEdit.designer.cs	textMessage	BackColor	SystemColors.Window	1	an input's box: SurfaceRaised's value (SystemColors.Window is also its high-contrast partner); the input frame draws the box in it
-OpenPmsDental/Forms/FormUpdate.designer.cs	textAlpha	BackColor	SystemColors.Window	1	an input's box: SurfaceRaised's value (SystemColors.Window is also its high-contrast partner); the input frame draws the box in it
-OpenPmsDental/Forms/FormUpdate.designer.cs	textBeta	BackColor	SystemColors.Window	1	an input's box: SurfaceRaised's value (SystemColors.Window is also its high-contrast partner); the input frame draws the box in it
-OpenPmsDental/Forms/FormUpdate.designer.cs	textBuild	BackColor	SystemColors.Window	1	an input's box: SurfaceRaised's value (SystemColors.Window is also its high-contrast partner); the input frame draws the box in it
-OpenPmsDental/Forms/FormUpdate.designer.cs	textConnectionMessage	BackColor	SystemColors.Window	1	an input's box: SurfaceRaised's value (SystemColors.Window is also its high-contrast partner); the input frame draws the box in it
-OpenPmsDental/Forms/FormUpdate.designer.cs	textResult	BackColor	SystemColors.Window	1	an input's box: SurfaceRaised's value (SystemColors.Window is also its high-contrast partner); the input frame draws the box in it
-OpenPmsDental/Forms/FormUpdate.designer.cs	textResult2	BackColor	SystemColors.Window	1	an input's box: SurfaceRaised's value (SystemColors.Window is also its high-contrast partner); the input frame draws the box in it
-OpenPmsDental/Forms/FormUpdate.designer.cs	textStable	BackColor	SystemColors.Window	1	an input's box: SurfaceRaised's value (SystemColors.Window is also its high-contrast partner); the input frame draws the box in it
 OpenPmsDental/Forms/FormUpdateHistory.designer.cs	label1	ForeColor	Color.Firebrick	1	a deliberate status colour: a warning, an error or a note in colour
 OpenPmsDental/Forms/FormUserEdit.designer.cs	securityTreeUser	BackColor	Color.Transparent	1	transparent: shows the colour behind it (its parent's token)
 OpenPmsDental/Forms/FormUserEdit.designer.cs	textUserNum	BackColor	SystemColors.Control	1	a read-only or locked box's grey: the state, as Windows shows a read-only box
