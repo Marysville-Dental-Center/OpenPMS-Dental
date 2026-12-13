@@ -125,8 +125,9 @@ describe but left to the first area:
   each area's step is in this build.
 - **Served, after sign-in:** the capabilities are read when the session opens; an area routed but not served (or the API not answering, or a
   specification of another major version) is unavailable with a message naming why, never written directly.
-- **Fail fast after an outage:** after a call fails to connect, the area's calls fail at once for 30 seconds instead of each waiting for the
-  connect time-out; the board says maintenance is unavailable and offers **Retry**.
+- **Fail fast after an outage:** after a call gets no answer, the area's calls fail at once instead of each waiting for the time-out, until
+  the API answers again: a background check looks every 30 seconds, and any answer ends it ([performance-fixes.md](performance-fixes.md),
+  2.1); the board says maintenance is unavailable and offers **Retry**.
 - **The coverage test:** every method that writes one of the area's five tables (found by scanning the business library for their CRUD
   classes and SQL) has the routing line; a new writer without it fails the test.
 - **The write guard:** the routed-mode tests (`MaintenanceApiTests`) run the program's own business methods with the area routed and no

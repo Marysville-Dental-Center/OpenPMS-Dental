@@ -25,7 +25,8 @@ code 144) described below were removed; maintenance routes with its release on e
   this build does not have stops the program at start-up (exit code 144). `ApiRouting.IsRouted` is false for an area that is off and
   never asks the server; for one that is on it opens the session and is true only when the server serves every operation, else throws
   `ApiAreaUnavailableException` (not served, or not answering), never falling back to the database. `ApiFailFast` makes the calls fail at
-  once for 30 seconds after the API did not answer. No routing line calls it yet, and nothing turns the switch on: both come with the
+  once for 30 seconds after the API did not answer (since [PERF-FIX](PERF-FIX.md): until the API answers again, rechecked in the
+  background). No routing line calls it yet, and nothing turns the switch on: both come with the
   adapters and Setup > OpenPMS API > Areas.
 - Help > About's OpenPMS API box now says "Areas of this version that use the API: none served." when the server serves none.
 

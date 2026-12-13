@@ -4,7 +4,7 @@ The owner, 2026-12-12: "program can be very sluggish. Find opportunities to impr
 [performance study](../reports/2026-12-12-performance-study.md) the owner chose three of its four proposals: "Faster startup (Recommended),
 Fewer queries (Recommended), API calls don't freeze (Recommended)" ([owner-questions.md](../decisions/owner-questions.md#perf-fix-2026-12-12)).
 The fourth, moving Claims to Send's report retrieval to a job of the OpenPMS API, was not chosen and is not part of this package. Package
-**PERF-FIX**. Status: **design**.
+**PERF-FIX**. Status: **built** ([port note PERF-FIX](../port-notes/PERF-FIX.md)); section 7 has the measurements.
 
 ## Contents
 
@@ -81,15 +81,20 @@ thread, inside every Account module refresh; with the API down, a time-out per r
 - `AccountModules.GetAll` gets an overload with `isAgingDeferred`; the existing signature stays (shared signatures stay stable). The
   Account module defers the aging whenever the statements area goes through the API (always in the program; a test on a database keeps
   today's path, `StatementRunL.IsApiWay`). Everything else `GetAll` reads is unchanged: the ledger, the misc table, the family.
-- After `RefreshModuleScreen`, a new class `AccountAgingAfterShow` (in `OpenPmsDental/Logic`, no form code) runs the family's aging on a
-  thread-pool thread, then reads the guarantor once (`Patients.GetPat`) for the figures the aging writes: `BalOver90`, `Bal_61_90`,
-  `Bal_31_60`, `Bal_0_30`, `BalTotal`, `InsEst`, `PayPlanDue`. On the UI thread, when the module still shows the same family from the same
-  refresh, the module copies those figures into its family and calls `FillAging` again. A newer refresh supersedes an older one's result.
+- After `RefreshModuleScreen`, a new class `AccountAgingAfterShow` (business layer, `Db Multi Table/AccountAgingAfterShow.cs`, no form
+  code) runs the family's aging on a thread-pool thread, then reads the family once for the figures the aging writes: `BalOver90`,
+  `Bal_61_90`, `Bal_31_60`, `Bal_0_30`, `BalTotal`, `InsEst`, `PayPlanDue` (`AccountAgingFigures`, by patient). On the UI thread, when the
+  module still shows the same family from the same refresh, the module copies those figures into its family and calls `FillAging` again.
+  A newer refresh supersedes an older one's result.
 - A refusal or no answer is logged as today ("Aging: the family of patient ... kept its stored aging") and the stored aging stays on
   screen, now at once instead of after the time-out.
-- **Actions that read the guarantor's stored aging wait for it.** The Account module's Statement button and the items of its drop-down
-  (invoice, receipt, limited statement and the others), which read the guarantor's `BalTotal` and `InsEst` for the new statement, first
-  await the family's pending aging, in `async` handlers with their try/catch; they never block the UI thread.
+- **Actions that read the guarantor's stored aging wait for it.** Nothing writes the account from stale aging: the Account module's
+  toolbar (Payment, Adjustment, Statement and the others), the items of the Statement drop-down (walkout, e-mail, receipt, invoice, limited
+  statements, more), refund, income transfer, allocate unearned, the payment plan items and the double-clicks on the ledger and on a payment
+  plan first wait for the family's pending aging: the handler returns, and runs again on the UI thread when the aging is done (an `async`
+  wait with its try/catch); the UI thread is never blocked. The payment window writes a recurring charge's family balance from the
+  guarantor's `BalTotal`; it opens only after the aging. The statement window and the statement items read the database. Finance charges,
+  the aging reports, the Billing List and the A/R Manager are not opened from the Account module and run or read the aging themselves.
 
 What staff see: the module shows at once with the aging stored last, and the aging boxes change a moment later when the figures moved
 (normally one round trip, tens of milliseconds). The patient dashboard reads the family as the module refresh gave it and catches up at its
@@ -125,10 +130,11 @@ logged, not thrown (`ApiRecalls.TryAfterWrite`), and the recalls follow at the p
   one is asked for. A job that has started is never absorbed: a request that comes while it runs queues a new one, so every write is
   followed by a sync that starts after it. A pending job reads the patient's state when it runs, so merging pending duplicates loses
   nothing.
-- **The user who made the change.** Each job carries the sign-in it was asked in. `ApiConnection.EndSession` (log off, user switch, exit)
-  first runs what is left of that sign-in's queue on its own thread, as the syncs ran before this change, and waits for the job running on
-  the worker, at most the call time-out (and at once when the API is failing, 2.1). Then it signs out. A job never runs in another user's
-  session.
+- **The user who made the change.** Each job carries the sign-in it was asked in (the session's generation). `ApiConnection.EndSession`
+  (log off, user switch, exit) first lets the worker finish what is left of that sign-in's queue, waiting at most 30 seconds
+  (`RecallSyncQueue.EndSignInLimit`; with the API failing, 2.1, each job is refused at once). Jobs still waiting then are dropped and
+  logged by patient number only (the API's nightly Recall Sync catches them up). Then it signs out. A job never runs in another user's
+  session: a job of an ended sign-in is refused.
 - **Call sites that need the result** await it: `Recalls.SynchAsync(patNum)` returns a task that completes when that patient's queued
   sync (this request included) has run. Recalls for Patient (`FormRecallsPat.FillGrid`) syncs and then lists the patient's recalls; it
   awaits, in an `async` method with its try/catch.
@@ -202,11 +208,11 @@ The results stay identical; each change has a test that compares the old and the
   claims counts for each, as today. The value goes into `adjAmt_` with the same `ToStringNetFx()`; the test compares the texts for every
   claim. With no claims, no query runs.
 - **Account module, insurance estimates.** `ControlAccount.FillInsEstBreakdown` reads each row's procedure code from the database
-  (`ProcedureCodes.GetProcCodeFromDb`). It now reads the cache (`ProcedureCodes.GetProcCode`) and goes to the database only for a code the
-  cache does not have (one added on another computer whose signal has not arrived), so the code shown is the same.
+  (`ProcedureCodes.GetProcCodeFromDb`). It now reads the cache and goes to the database only for a code the cache does not have
+  (`ProcedureCodes.GetProcCodeCacheFirst`, new; a code added on another computer whose signal has not arrived), so the code shown is the same.
 - **Chart module, progress notes.** `ChartModules.GetProgNotes` reads the whole `procedurecode` table on every Chart refresh
   (`ProcedureCodes.GetAllCodes`). It now takes each code from the cache, and from the database only for a code the cache does not have,
-  once per code per refresh. Today it falls back from the database to the cache; the new order reads the same rows. A code edited on another
+  once per code per refresh (the same method). Before, it fell back from the database to the cache; the new order reads the same rows. A code edited on another
   computer shows its new text when the signal refreshes the cache, as the rest of the program does.
 
 For the heavy family of the study this removes 22 adjustment queries and 12 procedure code queries per Account select (80 to about 46),
@@ -230,12 +236,10 @@ New tests use no live API (the stand-in API `FakeApiServer` and the transport's 
 | `RecallSyncQueueTests` | OpenPmsApiTests | Order; coalescing (Synch absorbs SynchScheduled, a started job absorbs nothing); `SynchAsync` completes after the patient's job; a refusal is logged, not thrown; `EndSession` runs the sign-in's pending jobs before signing out; a job never runs in a later sign-in; `PatientSynched` raised |
 | Existing `RecallsApiTests` | OpenPmsApiTests | Adjusted to wait for the queue where they assert the fake API's calls |
 | `AccountAgingDeferredTests` | BACCTTests (database) | `GetAll` with the aging deferred returns the same ledger, misc and family tables as today's path; `AccountAgingAfterShow` gives the figures the deferred aging stored |
-| `AccountQueryParityTests` | BACCTTests (database) | A synthetic family with claims sharing procedures, adjustments on some, none on others: `adjAmt_` and every other account column equal to the old per-claim queries' (kept in the test as the oracle); the query count lower (`QueryMonitor`) |
-| `ProcCodeCacheParityTests` | BACCTTests (database) | `GetProgNotes`' table equal to the old whole-table read's; a code missing from the cache still read from the database; the insurance estimate rows' codes equal |
-| `StatementRunUpdateAgingTests` | OpenPmsApiTests | The aging runs off the calling thread; a refusal reaches the message as today |
-| `MenuLazyLayoutTests` | UiRefreshTests | A drop-down laid out on opening has the widths and heights of today's eager layout, at 100% and 150%; changes while open re-lay it |
-| `ControlCrmLazyTests` | UiRefreshTests | No `CtrlCrm` before the first show; the state given before it is there when it is built |
-| `StartupWarmUpTests` | ForkMigrationTests | The cached step discovery gives the same steps, levels and order as the uncached; the warm-up never throws into the program |
+| `QueryParityTests` | BACCTTests (database) | A synthetic family with claims sharing procedures, adjustments on some, none on others: each claim's `adjAmt_` text equal to the old per-claim query's (kept in the test as the oracle); one adjustments query for the family (`QueryMonitor`); procedure codes from the cache equal the database's; a code missing from the cache still read from the database, once per refresh, and the Chart's progress notes use it |
+| `AccountAgingDeferredTests` (also) | BACCTTests (database) | `AgingUpdate.Run` runs the aging through the progress window's runner, off the calling thread; a refusal reaches the message as today |
+| `StartupLazyTests` | BSHELLTests | No `CtrlCrm` before the first show, the state given before it there when it is built; the warm-up's parts, a failing one logged while the others run, on a background thread; a drop-down laid out on opening has the widths and heights of the layout of the whole menu, at 100% and 150%, a submenu waits for its own opening, a changed item is laid out again at the next opening |
+| `StepDiscoveryCacheTests` | ForkMigrationTests | The cached step discovery gives the same steps, levels, order and statements as a fresh one, new objects on each call, from many threads at once |
 
 The gate: a full `OpenDental.Local.slnf` build; `-Mode Targeted` with OpenPmsApiTests, BACCTTests, ForkMigrationTests, M2SHELLTests,
 BSHELLTests, ToothChartHostTests (the Chart module), UiRefreshTests and WindowChecksTests (NoHqTests runs with every targeted run);
@@ -251,12 +255,28 @@ report:
 
 | Measure | Before | After |
 |---|---:|---:|
-| Start-up to `FormOpenDentalShown end`, medium / large (median of 3) | (to measure) | (to measure) |
-| `FormOpenDental` constructor (CRM control) | | |
-| `LayoutMenu` | | |
-| Account, heavy family: queries / SQL ms (warm) | | |
-| Chart, heavy: queries (warm) | | |
-| Account module refresh with the API not answering | 10 to 30 s (from the code) | at once after the first time-out (test) |
+| Start-up to `FormOpenDentalShown end`, from the process start, medium / large (median of 3) | 3,850 / 3,925 ms | 2,722 / 2,772 ms |
+| Window title shown, medium / large (median of 3) | 1,825 / 1,807 ms | 1,057 / 1,065 ms |
+| `FormOpenDental` constructor (the CRM control), median of 6 | 1,376 ms | 700 ms |
+| `LayoutMenu` | 298 ms | 65 ms |
+| Version checks and migrations (`PrefsStartup`: release identity, step discovery) | 342 ms | 68 ms |
+| First module and threads (job discovery) | 491 ms | 384 ms |
+| Caches (`RefreshLocalData`) | 326 ms | 413 ms |
+| Imaging control | 94 ms | 312 ms |
+| Account, heavy-chart family, medium / large: queries / SQL ms (warm) | 83 / 67; 79 / 65 | 47 / 62; 40 / 55 |
+| Account, heavy-account family, medium / large: queries / SQL ms (warm) | 67 / 59; 78 / 55 | 40 / 50; 41 / 56 |
+| Chart, heavy, medium / large: queries (warm) | 37; 34 | 36; 33 |
+| Account module refresh with the API not answering | 10 to 30 s each time (from the code) | at once after the first time-out (`ApiFailFastTests`) |
+
+Measured on 2026-12-13 on the two synthetic databases, one computer, the server on it. The start-up gains about 1.1 s (29%): the CRM
+control, the menu layout and the release identity and step discovery leave the start-up's path. Two steps grew because work moved: the
+Imaging control now pays a first-use cost the CRM control paid before, most likely loading the WPF libraries (about 0.2 s), and the caches run beside the
+warm-up thread (about 0.09 s). The Account module of a large family runs 27 to 39 fewer queries, its SQL time 0 to 15% less on one
+computer; on a network each query saved is a round trip. The Chart saves the one whole-table read of `procedurecode`, which is small
+here (46 codes) and grows with the practice's code list. Module paint times and the other module switches did not change.
+
+Both builds were measured with the same files: a build of the program project alone lacks `Direct2dWrapper.dll`, which the full
+solution build has, and the harness's off-screen paint times differ by up to three times with and without it.
 
 The API's own round trips still cannot be measured here (no API server runs on the test computer); the outage behaviour is shown by the
 tests with the stand-in API.

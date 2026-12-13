@@ -83,6 +83,8 @@ the recall rule. Two ways (question 1):
   window (with its Sync button running the job) go through the API's operations, most of them specified already (`synchRecalls`,
   `setRecallStatus`, `switchRecallType`, `/recalltypes`, `/recalltriggers`). A completed procedure stays a billing write in the
   program, so after it the program asks the API to sync that patient (`synchRecalls`). One release routes all of it, with no switch.
+  The per-patient syncs are queued and sent in the background, one patient's pending requests merged into one, so a write never waits
+  for the sync on the UI thread; log off waits at most 30 seconds for the queue ([performance-fixes.md](performance-fixes.md), 2.4).
 - **B. The job only.** The API runs the nightly sync with its own copy of the rule; the program keeps the per-patient sync until the
   recalls area moves later. Smaller now, but two copies of the rule to keep equal, and `recall` keeps two writers.
 

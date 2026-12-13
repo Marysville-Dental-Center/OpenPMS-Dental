@@ -168,8 +168,12 @@ if(ApiRouting.IsRouted(ApiArea.Appointments)) {
 - **Retries** only where they are safe: `GET`, and `POST` with an `Idempotency-Key` (every create the program sends carries one, so a retry
   after a lost answer cannot create twice). Never for `PUT` or `DELETE` without `If-Match`. API-0 retries once, at once, only when the
   connection failed or broke before an answer, never after a time-out (that would double the wait) and never the sign-out at log off; an
-  answer (`503` and `429` included) is never retried by the transport, which never sleeps. Failing fast for a while after an outage, so that
-  each call of a routed area does not wait for the connect time-out, is for the first package that routes an area.
+  answer (`503` and `429` included) is never retried by the transport, which never sleeps.
+- **Failing fast** ([performance-fixes.md](performance-fixes.md), 2.1): the transport notes every call that ends without an answer (no
+  connection, a time-out, the answer stopped) in the connection's `ApiFailFast`, and every answer, an error status included, as success.
+  While the API is marked failing, a routed area's calls fail at once with the message below instead of each waiting for its time-out, and
+  one background check (`getHealth`, the connect time-out, no retry; never on the caller's thread, never two at once) runs every 30 seconds
+  until the API answers; any answer ends the failing state.
 - **Concurrency:** the API requires `If-Match` on `PUT` and `DELETE` (unless the operation says otherwise) and answers `412` when the object
   changed. Only single-object answers carry an `ETag` (the specification's guide, "Reading"); objects in a list have none, so an adapter
   that edits an object from a list reads it alone first (`GET` by its ID) when the window opens, and keeps that `ETag`. The `ETag`s are kept

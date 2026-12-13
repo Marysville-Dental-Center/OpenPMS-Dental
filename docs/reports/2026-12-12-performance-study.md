@@ -20,7 +20,7 @@ number comes from a measurement described below; where something could not be me
 - **The fork's UI layer costs little.** The themed painting (`UiControlPaint`) is about 5% of the measured paint time; the theme's
   fonts and pens are cached, and the rounded fills make one brush and one path per paint. `GridColumnFit` runs only in tests.
 
-The ten opportunities, ranked, are in [section 8](#8-opportunities-ranked).
+The ten opportunities, ranked, are in [section 8](#8-opportunities-ranked). The measurements after the fixes the owner chose are in [section 11](#11-after-the-fixes-perf-fix).
 
 ## 1. The test computer and the method
 
@@ -148,7 +148,7 @@ and waits for them. The caches refill on the UI thread when a signal invalidates
 | Call | When | Code |
 |---|---|---|
 | `updateAccountAging` | every Account module refresh, when statements are routed | `AccountModules.GetAll` → `Ledgers.ComputeAging` → `ApiStatements.UpdateAccountAging` |
-| `updateFamiliesAging`, once per guarantor in a loop | Batch insurance payment, Edit ERA (835) | `FormClaimPayBatch` line 275, `FormEtrans835Edit` line 229 |
+| `updateFamiliesAging`, one call per 1,000 families (correction: this study first read the per-guarantor loop of the database path, which the program no longer takes; the calls were batched since SP-STMT) | Batch insurance payment, Edit ERA (835) | `FormClaimPayBatch.RunAgingForClaims`, `FormEtrans835Edit.RunAgingForClaims` → `StatementRunL.UpdateAging` |
 | `synchRecalls`, `synchRecallsScheduled` | after appointment and procedure changes (17 call sites in the program's windows and modules, more in the business layer: the Appointments module's moves and status changes, completing procedures in the Chart, Edit Appointment, Edit Procedure) | `Recalls.Synch`, `Recalls.SynchScheduledApptFull` through `ApiRecalls.TryAfterWrite` |
 
 Already off the UI thread: the CRM module's check (`StartCrm`).
@@ -258,3 +258,34 @@ the module switches on a single computer (2 to 90 ms warm) and the fork's themed
 - The harness hosts the modules off screen and turns on `ODBuild.IsUnitTest`, so a message box throws instead of waiting. A watchdog closes
   any window the program opens, records it, and stops a step after 60 s with a stack dump; each run under the database lock lasted under a
   minute.
+
+## 11. After the fixes (PERF-FIX)
+
+The owner chose opportunities 1 (API calls that do not freeze), 2 (a faster start-up) and 3 (fewer queries); they are built as
+[PERF-FIX](../specs/performance-fixes.md). The same harness and start-up runs, on two new synthetic databases of the same sizes, before
+and after the package:
+
+| Measure | Before | After |
+|---|---:|---:|
+| Start-up to `FormOpenDentalShown end`, from the process start, medium / large (median of 3) | 3,850 / 3,925 ms | 2,722 / 2,772 ms |
+| Window title shown, medium / large (median of 3) | 1,825 / 1,807 ms | 1,057 / 1,065 ms |
+| `FormOpenDental` constructor (the CRM control), median of 6 | 1,376 ms | 700 ms |
+| `LayoutMenu` | 298 ms | 65 ms |
+| Version checks and migrations (`PrefsStartup`: release identity, step discovery) | 342 ms | 68 ms |
+| First module and threads (job discovery) | 491 ms | 384 ms |
+| Caches (`RefreshLocalData`) | 326 ms | 413 ms |
+| Imaging control | 94 ms | 312 ms |
+| Account, heavy-chart family, medium / large: queries / SQL ms (warm) | 83 / 67; 79 / 65 | 47 / 62; 40 / 55 |
+| Account, heavy-account family, medium / large: queries / SQL ms (warm) | 67 / 59; 78 / 55 | 40 / 50; 41 / 56 |
+| Chart, heavy, medium / large: queries (warm) | 37; 34 | 36; 33 |
+| Account module refresh with the API not answering | 10 to 30 s each time (from the code) | at once after the first time-out (`ApiFailFastTests`) |
+
+Measured on 2026-12-13 on the two synthetic databases, one computer, the server on it. The start-up gains about 1.1 s (29%): the CRM
+control, the menu layout and the release identity and step discovery leave the start-up's path. Two steps grew because work moved: the
+Imaging control now pays a first-use cost the CRM control paid before, most likely loading the WPF libraries (about 0.2 s), and the caches run beside the
+warm-up thread (about 0.09 s). The Account module of a large family runs 27 to 39 fewer queries, its SQL time 0 to 15% less on one
+computer; on a network each query saved is a round trip. The Chart saves the one whole-table read of `procedurecode`, which is small
+here (46 codes) and grows with the practice's code list. Module paint times and the other module switches did not change.
+
+Both builds were measured with the same files: a build of the program project alone lacks `Direct2dWrapper.dll`, which the full
+solution build has, and the harness's off-screen paint times differ by up to three times with and without it.
