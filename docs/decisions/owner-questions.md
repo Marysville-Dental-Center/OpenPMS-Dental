@@ -2761,4 +2761,12 @@ whose answer "Office key now, SignPath later" leaves the project's signature for
   privacy statement), and claim no application: SignPath's wording and the team roles are added only when the owner applies (design,
   section 7.3). The design lists the reputation steps with a check for each (section 4), nothing artificial; the owner decides when to
   apply. The draft application answers are kept outside the repository for the owner.
-- **Open:** the design's questions Q1 to Q11 (section 9), the fork's code review obligation first (Q1).
+- **Prep now.** Asked "Code-signing prep that also builds reputation: which should I do now (each is a small track)?", the owner chose
+  **"SECURITY.md (Recommended), Build Direct from source (Recommended), Product metadata (Recommended)"** (Q9, Q5, Q7): the security policy
+  ([SECURITY.md](../../SECURITY.md); the owner turns on GitHub's private vulnerability reporting), the Direct Project's DLLs built from their
+  source, and the product name and version on every file the project builds (CODESIGN-0).
+- **The fork's review (Q1).** Asked how to meet SignPath's fork condition "code reviews for all changes of the upstream code base", when
+  changes go straight to `main` with an AI review only, the owner chose **"State it, approver reviews (Recommended)"**: before approving each
+  signing, the owner reviews the release's build-file changes and its package list; the application describes the AI-assisted workflow
+  plainly; SignPath decides.
+- **Open:** the design's questions Q2 to Q4, Q6, Q8, Q10 and Q11 (section 9), settled when the owner applies.

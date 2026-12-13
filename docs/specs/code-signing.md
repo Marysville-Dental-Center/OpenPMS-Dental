@@ -230,7 +230,7 @@ invented users or practices.
 | P4 | Issues and discussions | Issues and Discussions are open (they are); questions and problems from people outside the team are answered there, in public; the count is what it is |
 | P5 | Users | Practices or people who use or test the program and are willing to say so in public (an issue, a discussion, a link). None is listed until it exists |
 | P6 | The code signing policy page in place | The [code signing policy](../code-signing-policy.md) and [privacy statement](../privacy.md) linked from the home page, README and release pages (done 2026-12-13) |
-| P7 | A security policy | `SECURITY.md` at the repository root, with GitHub's private vulnerability reporting turned on (Settings > Code security) (Q9) |
+| P7 | A security policy | [`SECURITY.md`](../../SECURITY.md) at the repository root (done 2026-12-13), with GitHub's private vulnerability reporting turned on (Settings > Code security; the owner turns it on) (Q9) |
 | P8 | A stable public download page | The GitHub Releases page, linked from the site's home page as the download, with every release's setup, source archive, `SHA256SUMS.txt` and notes; no release removed |
 | P9 | Contributors secured | The organization requires two-factor authentication; every member has it |
 | P10 | The fork's review | Q1 answered and the answer in practice for at least one release (section 8) |
@@ -483,7 +483,7 @@ reviewer before it reaches `main`; the owner approves each visual change from it
 
 | # | Question | Recommendation |
 |---|---|---|
-| Q1 | How does the project meet the fork condition "code reviews for all changes of the upstream code base" (section 8)? | Option 1: the approver's review of the build files and the package list at each release, stated plainly in the application with the AI-assisted workflow; SignPath decides |
+| Q1 | How does the project meet the fork condition "code reviews for all changes of the upstream code base" (section 8)? | Option 1: the approver's review of the build files and the package list at each release, stated plainly in the application with the AI-assisted workflow; SignPath decides. **Decided 2026-12-13:** "State it, approver reviews (Recommended)" |
 | Q2 | Who are the members of each role, and who approves? | The owner as Approver; the organization's members with write access as Committers and reviewers; the organization requires two-factor authentication first (P9) |
 | Q3 | PDFsharp/MigraDoc and PJSIP are also sold commercially by their upstream: disclose and ask SignPath, or replace them first? | Disclose and ask in the application; replace only if SignPath requires it |
 | Q4 | The WebView2 SDK's four Microsoft files have no published source: list them as System Libraries? | Yes: list them, unsigned by the project, with the argument of section 3.2 |
@@ -491,7 +491,7 @@ reviewer before it reaches `main`; the owner approves each visual change from it
 | Q6 | Sign a catalog that lists every installed file, upstream ones included; and, if Smart App Control still blocks unsigned upstream DLLs, add the catalog to Windows' catalog store at setup? | Ask SignPath about the catalog in the application; add it to the store only if the test of CODESIGN-5 shows it is needed, with a notice in the setup |
 | Q7 | The two generated `*.XmlSerializers.dll` files: give them the product name and version and sign them, or leave them unsigned? | Give them the metadata and sign them: they are the project's own code |
 | Q8 | Two approvals per release (the program's files, then the setup); and a GitHub environment reviewer on top? | Two SignPath approvals; no environment reviewer (the `v*` tag rule and the tag ruleset protect the token) |
-| Q9 | Add `SECURITY.md` and turn on private vulnerability reporting? | Yes, now: it is part of the project's reputation (P7) and costs nothing |
+| Q9 | Add `SECURITY.md` and turn on private vulnerability reporting? | Yes, now: it is part of the project's reputation (P7) and costs nothing. **Decided 2026-12-13:** "SECURITY.md (Recommended)"; the file is in place |
 | Q10 | The RDL Project's `RdlEngine.dll` and `RdlViewer.dll` (LGPL, upstream code kept in this repository): keep them as upstream files, unsigned? | Yes: keep their own metadata and leave them unsigned |
 | Q11 | If SignPath declines: Microsoft's Artifact Signing (paid, identity-validated; the certificate names the organization) instead? | Decide then; nothing to do now |
 
