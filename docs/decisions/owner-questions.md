@@ -2620,3 +2620,30 @@ Dental's tables. The owner: "Do the program's own permission numbers and release
    number their rows independently and two generated resources need no hand-written code). Decided: one `/grouppermissions` over both
    tables, keyed by the string `GroupPermKey` (`grouppermission-345`, `forkgrouppermission-12`), written by hand in the specification;
    design section 3.2.
+
+## UPDATE-CHECK (2026-12-12)
+
+The owner reported: "In program update still doesn't work, why?", and said how it should work: "It should check the db for the version.
+Update if newer version exist". The owner then asked "Why starts it as an administrator?" and "Investigate the update server's first
+start after an install. Is this needed?". Design: [update-check.md](../specs/update-check.md) (package UPDATE-CHECK).
+
+- **Why it did not work** (measured, design section 2): since the .NET 10 releases (0.1 to 0.3.1) the program starts the update copier
+  with its destination folder ending in a backslash before the closing quote; the copier gets a broken command line, copies nothing and
+  closes. Publishing and the decision to update work.
+- **The first start on the update server needs no Windows administrator** (measured from a read-only program folder as a standard user:
+  backups, fork steps and publish all succeed); the documents no longer say to start it as one.
+- **Help > Update** becomes the database's version check, as the owner described it: this computer's version and build time, the
+  published one, and Update (the startup pull's own code), Publish This Build (Recopy's rules) or "up to date". Open Dental's download
+  controls (Check for Updates, Download, Website Path, Update Code, and the Install and Download msi buttons of the build, stable, beta
+  and alpha groups) did nothing in this program ("not available in this build"); the redesign consolidates them away as part of this
+  answer. "Nothing is cut" protects features, and these are the dead controls of the download feature removed with Open Dental's servers.
+
+The questions asked, each with its recommendation (design section 11):
+
+1. At startup, update without asking. Recommended: yes, a progress window only.
+2. While the program is in use: an alert in Alerts (n) checked every 30 minutes (a setting), and the update when the computer becomes
+   active again after being idle. Recommended.
+3. Updating without an administrator: (a) an updater service (recommended, its own package), (b) a scheduled task, (c) Users may modify
+   the program folder, (d) keep UAC.
+4. With (a): the copier registers the service during one update (recommended), or the setup runs once on each workstation.
+5. Logs: `%LOCALAPPDATA%\OpenPMS-Dental\Logger` per user (recommended), or one folder under `%ProgramData%` opened to every user.

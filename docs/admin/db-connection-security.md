@@ -25,8 +25,9 @@ an encrypted USB drive: whoever has it can issue certificates the workstations t
 2. **The update server.** Uninstall version 0.0 there first (Windows Settings > Apps, or Control Panel > Programs and Features). Its
    uninstaller removes the whole program folder, including the `FreeDentalConfig.xml` its setup wrote. Then install the new version with
    its setup, as an administrator (section 6): setup runs the connection settings tool, which sets up the office CA and the client
-   certificate or the password. Start the program there as an administrator: it makes the backup database and updates the database
-   (section 5 lists the rights this needs). **Do not publish the new version yet.** At this start, and at every start until it is
+   certificate or the password. Start the program there, as any Windows user: it makes the backup database and updates the database
+   with the database account's rights (section 5 lists them), and needs no Windows administrator for that
+   ([specs/update-check.md](../specs/update-check.md) section 2.2). **Do not publish the new version yet.** At this start, and at every start until it is
    published, the program offers to publish it ([docs/develop/release-process.md](../develop/release-process.md), `PrefL.CheckProgramVersion`): answer
    **Cancel**. Do not start it with `IsSilentUpdate=true` either: a silent start publishes by itself when nothing is published yet. A
    workstation that still runs version 0.0 pulls any newer published build at its next start and installs it over itself, and that keeps
