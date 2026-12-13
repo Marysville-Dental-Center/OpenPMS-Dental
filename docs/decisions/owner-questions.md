@@ -2517,3 +2517,10 @@ statement data built for a batch never lists them, so the batch sync wrote nothi
 Billing. The owner: "Fix the bug, consistently". The API's Billing sends write the rows, also with DocNum 0 for electronic statements sent
 without a PDF; every statement path in the program writes them the same way (SP-STMT). Late Charges may now reach accounts it did not reach
 before.
+
+## Merge Patients moves the EHR record (2026-12-12)
+
+When only the merged patient has an `ehrpatient` row, Open Dental's merge means to move it to the kept patient ("bring the patfrom entry
+over"), but its update keys on the new PatNum, so nothing moves. The owner: "Move it (fix the bug) (Recommended)". The merge through the
+OpenPMS API (`mergePatients`, SP-STMT) moves the row; a documented bug fix. Recalls are not moved, as in Open Dental (they would duplicate):
+they stay on the merged chart and the kept chart's recalls are synced again.
