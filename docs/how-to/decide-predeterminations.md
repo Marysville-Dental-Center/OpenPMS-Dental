@@ -28,7 +28,8 @@ and each procedure's state, and files the follow-up tasks.
 2. Click a cell to tick it, or click a ticked one to untick it. To decide several at once, select their rows and press **Space**.
 3. Move on. Once the patient's decisions have been left alone for the quiet time (15 minutes unless changed), or as soon as you open
    another patient or leave the module, Open PMS makes one preauthorization for the patient's primary plan with the ticked procedures and
-   sends it through the clearinghouse. The cell then shows **Sent**.
+   sends it through the clearinghouse. The cell then shows **Sent**. If Open PMS was closed before then, the next sign-in on any computer
+   makes and sends it.
 
 If something stops it (no clearinghouse, a procedure marked "Do not bill to ins", procedures of different clinics), nothing is made, the
 procedures stay ticked, and a **workflow alert** says why ("A predetermination was not sent", in the Workflow window and the **Workflow

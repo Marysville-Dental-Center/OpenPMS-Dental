@@ -178,6 +178,9 @@ decideWorkflowPredeterminations
 # PREDET-4 (docs/specs/predetermination-decision.md, section 3): the report of a predetermination the program could not make or send, from which
 # the API raises its workflow alert.
 reportWorkflowPredeterminationNotSent
+# PREDET-CATCHUP (docs/specs/catch-up-program.md, section 4): the deferred predeterminations due across patients, which the program
+# runs at sign-in on one computer at a time.
+listDueWorkflowPredeterminations
 # CH-MAIL (docs/specs/clearinghouse-followups.md, section 4): the mailings to print, in Claims to Send's To mail.
 listClearinghouseMailings
 printClearinghouseMailings

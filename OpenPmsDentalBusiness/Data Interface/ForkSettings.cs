@@ -34,6 +34,8 @@ namespace OpenPmsDentalBusiness {
 		public const string TEXT_NONE="(none)";
 		///<summary>MySQL's error number for a table that does not exist.</summary>
 		private const int MYSQL_ERROR_NO_SUCH_TABLE=1146;
+		///<summary>MySQL's error number for a duplicate unique key.</summary>
+		private const int MYSQL_ERROR_DUPLICATE_KEY=1062;
 
 		#region CachePattern
 		///<summary>The whole table by key (without case, as the column compares keys).</summary>
@@ -245,6 +247,48 @@ namespace OpenPmsDentalBusiness {
 				Signalods.SetInvalid(InvalidType.Prefs);
 			}
 			return listKeysChanged;
+		}
+
+		///<summary>PREDET-CATCHUP (docs/specs/catch-up-program.md, section 4): a compare-and-set of one row, for a lease (PredetCatchUpLease), not a
+		///setting: writes valueNew only when the row still holds valueOld exactly (null: only when the key has no row; a row made at the same time
+		///by another computer wins through the unique key) and says whether it wrote. No permission, no security-log entry, no cache update and no
+		///signal: the row is read directly (GetValue). Throws ApplicationException for a key or value that is not valid.</summary>
+		public static bool UpdateValueIfUnchanged(string key,string? valueOld,string valueNew) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetBool(MethodBase.GetCurrentMethod(),key,valueOld,valueNew);
+			}
+			string problem=GetKeyProblem(key);
+			if(problem=="") {
+				problem=GetValueProblem(key,valueNew);
+			}
+			if(problem!="") {
+				throw new ApplicationException(problem);
+			}
+			using(MySqlConnection mySqlConnection=OpenConnection()) {
+				if(valueOld==null) {
+					using(MySqlCommand mySqlCommand=new MySqlCommand("INSERT INTO forksetting (SettingKey,SettingValue,DateTEdit) VALUES (@key,@value,NOW())",
+						mySqlConnection))
+					{
+						mySqlCommand.Parameters.Add(new MySqlParameter("@key",key));
+						mySqlCommand.Parameters.Add(new MySqlParameter("@value",valueNew));
+						try {
+							return mySqlCommand.ExecuteNonQuery()>0;
+						}
+						catch(MySqlException ex) when(ex.Number==MYSQL_ERROR_DUPLICATE_KEY) {
+							return false;//Another computer made the row first.
+						}
+					}
+				}
+				//BINARY: the column's collation ignores letter case; the comparison must be exact.
+				using(MySqlCommand mySqlCommand=new MySqlCommand("UPDATE forksetting SET SettingValue=@value,DateTEdit=NOW() "
+					+"WHERE SettingKey=@key AND BINARY SettingValue=BINARY @valueOld",mySqlConnection))
+				{
+					mySqlCommand.Parameters.Add(new MySqlParameter("@key",key));
+					mySqlCommand.Parameters.Add(new MySqlParameter("@value",valueNew));
+					mySqlCommand.Parameters.Add(new MySqlParameter("@valueOld",valueOld));
+					return mySqlCommand.ExecuteNonQuery()>0;
+				}
+			}
 		}
 		#endregion Modification Methods
 

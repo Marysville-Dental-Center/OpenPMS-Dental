@@ -188,9 +188,9 @@ computes or checks them.
   check. Kept as they are (owner, 2026-12-12): the ITRANS carrier list and the other clearinghouses' report retrieval. Podium, CareCredit,
   PaySimple's ACH status and Transworld: program part built (OS-VENDOR, [port note](port-notes/OS-VENDOR.md)); the API's service builds its part.
 - **The program's periodic work catches up after downtime** (owner, 2026-12-13, the common rule; CATCHUP-PROG,
-  [specs/catch-up-program.md](specs/catch-up-program.md)): claim reports at a time of day, task reminders missed while idle and the
-  empty job scheduler's removal are built ([port note](port-notes/CATCHUP-PROG.md)). Still to do: deferred predeterminations at the
-  next sign-in (owner: "At next sign-in"), which needs a list of the decisions waiting across patients from the OpenPMS API first.
+  [specs/catch-up-program.md](specs/catch-up-program.md)): claim reports at a time of day, task reminders missed while idle, the
+  empty job scheduler's removal and deferred predeterminations at the next sign-in (with the OpenPMS API's
+  `listDueWorkflowPredeterminations`) are built ([port note](port-notes/CATCHUP-PROG.md)).
 - **The weekly signal purge moves to the OpenPMS API** (CATCHUP-PROG's audit, 2026-12-13): `Signalods.ClearOldSignals`, run at program
   start, deletes signals older than two days once a week (`SignalLastClearedDate`). It is practice-wide housekeeping run by whichever
   program starts first, so by the rule "Periodic work runs in the OpenPMS API" it belongs in the API's workflow, a future move. It

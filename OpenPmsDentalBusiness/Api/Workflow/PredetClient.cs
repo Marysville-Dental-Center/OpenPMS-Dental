@@ -2,7 +2,8 @@
 // session: each procedure's state (listWorkflowPredeterminations) and the provider's decisions (decideWorkflowPredeterminations, permission
 // PredeterminationDecide), and the PredeterminationFollowUp job's settings (WorkflowPredeterminationSettings, through listWorkflowJobs, getWorkflowJob
 // and updateWorkflowJob with If-Match) for Setup > Family/Insurance > Predeterminations; PREDET-4: the report of a predetermination the program
-// could not make or send (reportWorkflowPredeterminationNotSent). Synchronous: the windows call it on a background thread.
+// could not make or send (reportWorkflowPredeterminationNotSent); PREDET-CATCHUP: the procedures due across patients for the catch-up at sign-in
+// (listDueWorkflowPredeterminations, docs/specs/catch-up-program.md, section 4). Synchronous: the windows call it on a background thread.
 // The log gets operation names, numbers and status codes, never patient data.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
@@ -332,6 +333,89 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 				+dateTimeAttempt.ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture);
 		}
 		#endregion Reports of predeterminations not sent
+
+		#region The catch-up at sign-in
+		///<summary>PREDET-CATCHUP: the probe's DecidedBefore, a moment before any decision, so its answer lists nothing and gives the API's time.</summary>
+		private static readonly DateTimeOffset _dateTimeProbe=new DateTimeOffset(2000,1,1,0,0,0,TimeSpan.Zero);
+
+		///<summary>PREDET-CATCHUP: true only when the capabilities list listDueWorkflowPredeterminations; unknown capabilities count as not served (the
+		///catch-up asks nothing then, and the per-patient catch-up remains).</summary>
+		public static bool IsDueServed(SystemCapabilities? systemCapabilities) {
+			if(systemCapabilities==null) {
+				return false;
+			}
+			return ApiRouting.IsApiVersionSupported(systemCapabilities.ApiVersion)
+				&& ApiRouting.IsServed(systemCapabilities,new[] { ApiOperations.ListDueWorkflowPredeterminations.OperationId });
+		}
+
+		///<summary>DecidedBefore as the query sends it: UTC, ISO 8601, invariant digits.</summary>
+		public static string FormatDecidedBefore(DateTimeOffset dateTimeOffset) {
+			return dateTimeOffset.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'",CultureInfo.InvariantCulture);
+		}
+
+		///<summary>PREDET-CATCHUP (docs/specs/catch-up-program.md, section 4): every procedure whose deferred predetermination is due, across patients
+		///(listDueWorkflowPredeterminations). Asks nothing unless the capabilities list it. The API's time comes from a first answer (a probe that lists
+		///nothing); DecidedBefore is that ServerDateTime less quietMinutes; then every page is read, by Offset, before the caller runs any. Never throws
+		///for the API's failures: 403, the API not answering and any other failure are logged with status and code and give the outcome.</summary>
+		public PredetDueRead ReadDue(int quietMinutes) {
+			PredetDueRead predetDueRead=new PredetDueRead();
+			if(!IsDueServed(_funcCapabilities())) {
+				predetDueRead.Outcome=PredetDueOutcome.NotServed;
+				ApiLog.Write("PREDET: the catch-up at sign-in is skipped: the API does not list "+ApiOperations.ListDueWorkflowPredeterminations.OperationId+".");
+				return predetDueRead;
+			}
+			try {
+				WorkflowPredeterminationDueList workflowPredeterminationDueListProbe=SendDue(_dateTimeProbe,0,1);
+				DateTimeOffset dateTimeDecidedBefore=PredetCatchUp.GetDecidedBefore(workflowPredeterminationDueListProbe.ServerDateTime,quietMinutes);
+				predetDueRead.DecidedBefore=dateTimeDecidedBefore;
+				HashSet<long> hashSetProcNums=new HashSet<long>();
+				int offset=0;
+				for(int page=0;;page++) {
+					if(page>=PredetCatchUp.PAGES_MAX) {
+						throw new ApiException(ApiOperations.ListDueWorkflowPredeterminations.OperationId,200,"invalid_answer","",
+							"The OpenPMS API's list of due predeterminations did not end after "+PredetCatchUp.PAGES_MAX.ToString(CultureInfo.InvariantCulture)+" pages.");
+					}
+					WorkflowPredeterminationDueList workflowPredeterminationDueList=SendDue(dateTimeDecidedBefore,offset,PredetCatchUp.PAGE_SIZE);
+					List<WorkflowPredeterminationDue> listPage=workflowPredeterminationDueList.Items??new List<WorkflowPredeterminationDue>();
+					offset+=listPage.Count;
+					predetDueRead.Items.AddRange(listPage.Where(x => x!=null && hashSetProcNums.Add(x.ProcNum)));
+					if(workflowPredeterminationDueList.Next==null || listPage.Count==0) {
+						break;
+					}
+				}
+				predetDueRead.Outcome=PredetDueOutcome.Read;
+			}
+			catch(ApiForbiddenException ex) {
+				//The user lacks the Treatment Plan and Appointments module permissions: the next sign-in by someone who has one runs them.
+				ApiLog.Write("PREDET: the catch-up at sign-in is skipped for this user (no permission): "+ex.ToLogLine());
+				predetDueRead.Outcome=PredetDueOutcome.Forbidden;
+				predetDueRead.Items.Clear();
+			}
+			catch(ApiUnavailableException ex) {
+				ApiLog.Write("PREDET: the catch-up at sign-in is skipped: the API is not answering: "+ex.ToLogLine());
+				predetDueRead.Outcome=PredetDueOutcome.NotAnswering;
+				predetDueRead.Items.Clear();
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("PREDET: the catch-up at sign-in could not read the due predeterminations: "+ex.ToLogLine());
+				predetDueRead.Outcome=PredetDueOutcome.Failed;
+				predetDueRead.Items.Clear();
+			}
+			return predetDueRead;
+		}
+
+		private WorkflowPredeterminationDueList SendDue(DateTimeOffset dateTimeDecidedBefore,int offset,int limit) {
+			List<KeyValuePair<string,string>> listQuery=new List<KeyValuePair<string,string>> {
+				new KeyValuePair<string,string>("DecidedBefore",FormatDecidedBefore(dateTimeDecidedBefore)),
+				new KeyValuePair<string,string>("Limit",limit.ToString(CultureInfo.InvariantCulture)),
+			};
+			if(offset>0) {
+				listQuery.Add(new KeyValuePair<string,string>("Offset",offset.ToString(CultureInfo.InvariantCulture)));
+			}
+			return _funcSession().Send<WorkflowPredeterminationDueList>(new ApiCall(ApiOperations.ListDueWorkflowPredeterminations) { Query=listQuery }).Value
+				??throw new ApiException(ApiOperations.ListDueWorkflowPredeterminations.OperationId,200,"invalid_answer","","The OpenPMS API's answer had no list.");
+		}
+		#endregion The catch-up at sign-in
 
 		#region The follow-up job's settings
 		///<summary>The PredeterminationFollowUp job and its settings, with its ETag; or why they are not shown (the API not answering, Workflow Setup

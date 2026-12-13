@@ -94,6 +94,7 @@ namespace OpenPmsDental {
 					Logger.LogActionIfOverTimeLimit("BeginWorkflowAlertsThread",LogPath.Threads,() => BeginWorkflowAlertsThread());
 					Logger.LogActionIfOverTimeLimit("BeginApiEventsThread",LogPath.Threads,() => BeginApiEventsThread());//API-EVENTS
 					Logger.LogActionIfOverTimeLimit("BeginUpdateCheckThread",LogPath.Threads,() => BeginUpdateCheckThread());//UPDATE-CHECK
+					Logger.LogActionIfOverTimeLimit("BeginPredetCatchUpThread",LogPath.Threads,() => BeginPredetCatchUpThread());//PREDET-CATCHUP
 					Logger.LogToPath("Started threads",LogPath.Threads,LogPhase.Unspecified);
 					return;
 				}
@@ -763,7 +764,10 @@ namespace OpenPmsDental {
 			///<summary>API-2: the poll of the OpenPMS API's open workflow alerts (docs/specs/openpms-api-mode.md, 3.7.1).</summary>
 			WorkflowAlerts,
 			///<summary>UPDATE-CHECK: the check for a newer published build every UpdateCheckMinutes (docs/specs/update-check.md, section 5).</summary>
-			UpdateCheck
+			UpdateCheck,
+			///<summary>PREDET-CATCHUP: the deferred predeterminations due across patients, run once at sign-in (docs/specs/catch-up-program.md, section 4).
+			///</summary>
+			PredetCatchUp
 		}
 	}
 }

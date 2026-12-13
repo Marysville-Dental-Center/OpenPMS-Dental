@@ -5,8 +5,8 @@ could not run does what it missed when it is back, once each and never twice. Mo
 "Periodic work runs in the OpenPMS API", 2026-12-12), but a few timers are still the program's, by earlier decisions or because their
 area is still on the database path. An audit of those timers against the new rule found the four items below; the owner decided the open
 ones on 2026-12-13 ([owner-questions.md](../decisions/owner-questions.md#catchup-prog-the-programs-periodic-work-catches-up-2026-12-13)).
-Package **CATCHUP-PROG**. Status: items 1, 2 and 4 **built** ([port note CATCHUP-PROG](../port-notes/CATCHUP-PROG.md)); item 3 waits
-for its API part (section 4).
+Package **CATCHUP-PROG**. Status: items 1, 2 and 4 **built** ([port note CATCHUP-PROG](../port-notes/CATCHUP-PROG.md)); item 3 **built**
+by PREDET-CATCHUP with its API part, `listDueWorkflowPredeterminations` (section 4; owner, 2026-12-13: "This release").
 
 ## Contents
 
@@ -26,7 +26,7 @@ for its API part (section 4).
 |---|---|---|
 | Claim reports, "time of day" mode | Checked once per sign-in: signed in before the set time and still signed in, nothing is retrieved that day | At the set time every day while signed in, and once at sign-in when a day was missed |
 | Task reminders | A reminder that came due while the computer was idle never pops up | Pops up once when the computer is active again |
-| Deferred predeterminations | Wait until someone reopens that patient | Run at the next sign-in on one computer (needs an API part, section 4) |
+| Deferred predeterminations | Wait until someone reopens that patient | Run at the next sign-in on one computer (section 4) |
 | Vendor job scheduler | An empty per-minute scheduler with no job | Removed |
 | Weekly signal purge | Run by the first program start of the week | Unchanged; a roadmap item moves it to the API |
 
@@ -89,27 +89,44 @@ Treatment Plan again (`PredetStartRunIfDue`, the per-patient catch-up).
 **The owner's answer** (question 3): "At next sign-in (Recommended)". At program start or sign-in on any computer, every pending decision
 older than the quiet time is run once, on one computer at a time, never twice.
 
-**What it needs that is not there.** The decisions are the OpenPMS API's own data, kept in its own store (design section 4), and the
-program can read them for one patient only: `listWorkflowPredeterminations` requires `PatNum`. Nothing in the practice database tells the
-program which patients have a decision waiting. So the catch-up needs an API part, and per CLAUDE.md ("A new feature's API part is written
-from here") its operation goes into the specification first. Proposed:
+**Its API part.** The decisions are the OpenPMS API's own data, kept in its own store, and `listWorkflowPredeterminations` reads one patient
+only (`PatNum` is required); nothing in the practice database tells the program which patients have a decision waiting. The owner chose
+to add the API part in this release (2026-12-13: "This release"), so the specification has a separate operation (OpenPMS-Dental-API
+`44db44e`): **`listDueWorkflowPredeterminations`**, `GET /workflow/predeterminations/Due`, permission `TPModule` or `AppointmentsModule`.
+Its query is `DecidedBefore` (UTC, required), `Offset` and `Limit` (at most 1000); its answer `WorkflowPredeterminationDueList` lists
+`PatNum`, `ProcNum` and `DateTDecided` per procedure, ordered by `PatNum`, then `ProcNum`, with `Next` and `ServerDateTime`. **Due** is a
+procedure in the state `Waiting` (decided Yes, in no sent preauthorization, not `DeclinedOption`) of a patient whose every decision (Yes or
+No, on any procedure) is earlier than `DecidedBefore`, so a patient whose decisions are still being changed waits, as the quiet time does
+in the module. Nothing is written.
 
-- `listWorkflowPredeterminations` without `PatNum` when `State=Waiting` is given, with `DecidedBefore` (a time): the procedures decided yes,
-  not yet in a sent preauthorization, decided before that time, across patients, paged as the other lists are. Same permission.
-- Or a separate operation, `listWorkflowPredeterminationsWaiting`, returning only `PatNum` and `ProcNum` pairs.
+**Built (PREDET-CATCHUP).** At each sign-in the main window starts one run on a thread of its own (`FormOpenDental.BeginPredetCatchUpThread`,
+with the other sign-in threads in `FormOpenDentalThreads.SetThreads`; `PredetL.RunCatchUp`, never the UI thread):
 
-With it, the program's part is:
+1. **Nothing to do** without an API address, without a session (logged), or when `/capabilities` does not list
+   `listDueWorkflowPredeterminations` under `/workflow/predeterminations` (unknown capabilities count as not listed): the per-patient
+   catch-up remains.
+2. **The lease:** one row in `forksetting`, key `PredetCatchUpLease`, value "owner|expiry (UTC)", the owner "{computer}/{process}/{random}"
+   (`PredetCatchUpLease`, `PredetCatchUpLeaseValue`, as the removed vendor job lease of section 5). It is taken and renewed with a
+   compare-and-set (`ForkSettings.UpdateValueIfUnchanged`: the row is written only over the exact value read, or made only when it has
+   none) on the database server's clock (`MiscData.GetNowDateTime`), renewed before each patient and set blank when the run ends. Another
+   computer signing in while it is held skips. It holds 10 minutes without renewal (`PredetCatchUpLease.Duration`), so a program killed
+   mid-run frees it; this is a technical bound, not a practice behaviour, so it is a constant, not a setting. A run whose lease was taken
+   over (it expired during one patient) stops before the next patient.
+3. **The read:** `DecidedBefore` is the API's time less the quiet time (`PredetSettings.GetQuietMinutes`). The API's time is the
+   `ServerDateTime` of a first answer (a request with a `DecidedBefore` of 2000-01-01, which lists nothing), never this computer's clock.
+   Then every page is read, by `Offset` (500 a page), before any patient runs, since running a patient changes what is due
+   (`PredetClient.ReadDue`).
+4. **The run:** the items grouped by patient (`PredetCatchUp.GroupByPatient`, in the API's order), and each patient run once with
+   `PredetPreAuths.RunAndReport` (no renewals), exactly as the per-patient catch-up runs it. A patient whose run throws is logged with its
+   number and tried again at the next catch-up; the others go on. A sign-out stops the run before the next patient.
+5. **Skipped:** a `403` (the user lacks both module permissions) is logged with the status and code only and skipped quietly; the next
+   sign-in by someone who has one runs it. The API not answering, or any other failure, is logged and skipped.
+6. **Never twice:** the lease, and `RunAndReport`'s guard: a preauthorization only for procedures not already in one. A procedure in a
+   preauthorization made but not sent stays `Waiting` and is listed again; the next run sends it, or reports it again
+   (`reportWorkflowPredeterminationNotSent`), as the module does.
 
-- At sign-in (the thread start in `FormOpenDentalThreads`, on a worker thread), when the server lists the operation: take a lease, list
-  the patients with decisions waiting longer than the quiet time, and run each patient's `PredetPreAuths.RunAndReport` once.
-- **The lease:** one row in `forksetting` (`PredetCatchUpLease`), "owner|expiry", taken with a compare-and-set update on the database
-  server's clock, as the removed vendor job lease did (section 5): one computer runs the catch-up; another signing in while it runs skips.
-- **Never twice:** `RunAndReport` makes a preauthorization only for procedures not already in one (the guard the per-patient catch-up
-  relies on), and a patient whose run failed is reported to the API (PREDET-4) and tried again at the next catch-up, not in a loop.
-- The per-patient catch-up and the run on module close or patient change stay. Claims stay on the database path (the area rule), so this
-  stays in the program.
-
-This item is not built until the lead (or the owner) chooses the API part; section 9.
+The per-patient catch-up (`PredetStartRunIfDue`) and the run on module close or patient change are unchanged. Claims stay on the database
+path (the area rule), so this runs in the program. The log gets numbers, status codes and counts only.
 
 ## 5. The empty job scheduler removed
 
@@ -155,8 +172,13 @@ Time comes from parameters (the functions take `now`), so no test waits on the c
   sign-in sets the mark.
 - **Scheduler removal** (VendorDirectTests): no host, scheduler or job interface; the step deletes only `VendorJobLease.%` rows and is safe
   to run twice (database test); ForkMigrationTests' step list and `new-database.sql`.
-- **Predeterminations:** when built (section 4): the catch-up runs each due patient once, skips one decided within the quiet time, respects
-  a lease another computer holds, and does not run a patient twice.
+- **Predeterminations** (OpenPmsApiTests `PredetCatchUpTests`, against the fake API's `listDueWorkflowPredeterminations`): `DecidedBefore`
+  is the API's `ServerDateTime` less the quiet time, and only patients quiet since then are due (one decided within the quiet time, or with
+  a later No on another procedure, is not); two pages are read before the first patient runs; each patient runs once, in the API's order;
+  the lease: another computer holding it does nothing, it expires, its release frees it, a lease taken over stops the run; `403` and the API
+  not answering are skipped and the lease released; no capability (or unknown capabilities) asks nothing; a patient's failure does not stop
+  the others, a sign-out does. M2CARRIERTests `PredetDbTests`: the lease's compare-and-set on a scratch database, and two catch-ups of the
+  same patient make one preauthorization (the guard).
 
 ## 8. Documents
 
@@ -165,5 +187,5 @@ README's step row, the vendor-direct and OS-VENDOR notes that named the job host
 
 ## 9. Questions
 
-1. **Item 3's API part** (for the lead): the catch-up needs a list of waiting decisions across patients (section 4). Add it to the
-   specification (and the service's design), or keep item 3 to the per-patient catch-up until then?
+1. **Item 3's API part**: the catch-up needs a list of waiting decisions across patients (section 4). Asked of the owner on 2026-12-13,
+   answered **"This release"**: `listDueWorkflowPredeterminations` (specification `44db44e`), built (PREDET-CATCHUP).

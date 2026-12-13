@@ -1,9 +1,13 @@
 // PREDET-2 (docs/specs/predetermination-decision.md): the program's way to the OpenPMS API's predeterminations: a client for this sign-in's
 // session when the computer has an API address (null when it has none: the Predet column is hidden and Open Dental's [PreAuth] behaviour stays),
 // and a read off the UI thread. The decisions and states themselves are the API's (PredetClient); what they mean is PredetLogic's.
+// PREDET-CATCHUP (docs/specs/catch-up-program.md, section 4): the catch-up at sign-in, run by the main window's thread (RunCatchUp).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
+using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
+using CodeBase;
 using Task=System.Threading.Tasks.Task;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
@@ -39,6 +43,38 @@ namespace OpenPmsDental {
 				}
 				return predetRead;
 			});
+		}
+
+		///<summary>PREDET-CATCHUP: the deferred predeterminations due across patients, made and sent once each, on one computer at a time (the lease in
+		///forksetting). On the sign-in thread, never the UI thread. Nothing without an API address, without a session (logged), or when the API does
+		///not list listDueWorkflowPredeterminations (the per-patient catch-up remains); a 403 or the API not answering is logged and skipped. Each
+		///patient as the Treatment Plan module's per-patient catch-up runs it (PredetPreAuths.RunAndReport, no renewals). Stops when the user signs out.
+		///Null when nothing was tried.</summary>
+		public static PredetCatchUpResult? RunCatchUp() {
+			if(ApiConnection.GetAddress()==null || Security.CurUser==null) {
+				return null;
+			}
+			long generationSignIn=ApiConnection.GetGenerationSignIn();
+			SystemCapabilities? systemCapabilities;
+			try {
+				systemCapabilities=ApiConnection.GetCapabilitiesOpening();
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("PREDET: the catch-up at sign-in is skipped: no OpenPMS API session: "+ex.ToLogLine());
+				return null;
+			}
+			if(!PredetClient.IsDueServed(systemCapabilities)) {
+				ApiLog.Write("PREDET: the catch-up at sign-in is skipped: the API does not list "+ApiOperations.ListDueWorkflowPredeterminations.OperationId+".");
+				return null;
+			}
+			PredetClient predetClient=new PredetClient(() => ApiConnection.GetSession(generationSignIn),ApiConnection.GetCapabilities,
+				ApiConnection.GetAddressText());
+			PredetCatchUpLease predetCatchUpLease=PredetCatchUpLease.CreateForDatabase(PredetCatchUpLease.GetOwner(ODEnvironment.MachineName,
+				Environment.ProcessId));
+			int quietMinutes=PredetSettings.GetQuietMinutes();
+			return PredetCatchUp.Run(predetCatchUpLease,() => predetClient.ReadDue(quietMinutes),
+				patNum => PredetPreAuths.RunAndReport(predetClient,patNum,new List<long>(),DateTimeOffset.Now),ApiLog.Write,
+				() => ApiConnection.GetGenerationSignIn()==generationSignIn);
 		}
 	}
 }

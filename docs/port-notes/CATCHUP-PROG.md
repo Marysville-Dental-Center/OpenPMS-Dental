@@ -1,9 +1,10 @@
-# CATCHUP-PROG: the program's periodic work catches up after downtime (items 1, 2 and 4 built)
+# CATCHUP-PROG: the program's periodic work catches up after downtime (all four items built)
 
 Design: [catch-up-program.md](../specs/catch-up-program.md). The common rule "Periodic work catches up after downtime" (owner, 2026-12-13)
 applied to the timers still in the program; the owner's answers of 2026-12-13 are in
 [owner-questions.md](../decisions/owner-questions.md#catchup-prog-the-programs-periodic-work-catches-up-2026-12-13). No window's look
-changes (no gallery). One fork migration step (2026121351, SQL), which deletes rows only.
+changes (no gallery). One fork migration step (2026121351, SQL), which deletes rows only. Item 3, the deferred predeterminations at the
+next sign-in, waited for its API part and was built after by package PREDET-CATCHUP (owner, 2026-12-13: "This release"), recorded here.
 
 ## Done
 
@@ -33,14 +34,23 @@ changes (no gallery). One fork migration step (2026121351, SQL), which deletes r
   - Step 2026121351 (`db/migrations/2026121351_vendor_job_leases_removed.sql`) deletes the `programproperty` rows whose `PropertyDesc`
     starts with `VendorJobLease.`, which releases up to 0.3.1 wrote. No table, column or preference belonged to the host.
 - **The weekly signal purge**: a roadmap item (design section 6); no code change.
-
-## Not built
-
-- **Deferred predeterminations at the next sign-in** (section 4; owner: "At next sign-in (Recommended)"). The decisions are the OpenPMS
-  API's data and `listWorkflowPredeterminations` requires `PatNum`, so the program cannot find the patients with a decision waiting. The
-  design proposes the API part (a list of waiting decisions across patients); the program's part (a `forksetting` lease, one run per
-  patient through `PredetPreAuths.RunAndReport`) follows once it is in the specification. The per-patient catch-up and the run on module
-  close or patient change are unchanged.
+- **Deferred predeterminations at the next sign-in** (section 4; owner: "At next sign-in (Recommended)" and, for its API part, "This
+  release"; package PREDET-CATCHUP).
+  - The specification pin moved to OpenPMS-Dental-API `44db44e` (one commit after `355f7d0`), which adds
+    `listDueWorkflowPredeterminations` (`GET /workflow/predeterminations/Due`); `tools/api-client/operations.txt` lists it and
+    `ApiModels.g.cs` is regenerated (`WorkflowPredeterminationDue`, `WorkflowPredeterminationDueList`).
+  - `PredetClient.IsDueServed` (the capabilities must list it; unknown capabilities ask nothing) and `PredetClient.ReadDue(quietMinutes)`:
+    the API's time from a first answer that lists nothing, `DecidedBefore` its `ServerDateTime` less the quiet time, then every page by
+    `Offset`; 403, the API not answering and other failures give an outcome and a log line with the status and code, never a throw.
+  - `PredetCatchUp.Run` (business layer, `Api/Workflow/PredetCatchUp.cs`): the lease, the read, the items grouped by patient
+    (`GroupByPatient`), one `RunAndReport` per patient with the lease renewed before each, the lease released at the end; a patient's
+    failure is logged and the others go on; a sign-out or a lease taken over stops it.
+  - `PredetCatchUpLease` (key `PredetCatchUpLease` in `forksetting`, "owner|expiry", 10 minutes, a technical bound and so a constant) on
+    `ForkSettings.UpdateValueIfUnchanged`, a new compare-and-set of one row (no permission, log, cache or signal: it is a lease, not a
+    setting) with the database server's clock.
+  - `PredetL.RunCatchUp` and `FormOpenDental.BeginPredetCatchUpThread` (`FormOpenDentalPredetCatchUp.cs`; thread name
+    `FormODThreadNames.PredetCatchUp`, added last): one run per sign-in on a worker thread, started with the other sign-in threads. The
+    per-patient catch-up and the run on module close or patient change are unchanged.
 
 ## Tests
 
@@ -55,3 +65,12 @@ changes (no gallery). One fork migration step (2026121351, SQL), which deletes r
   checks the scheduler type is gone.
 - ForkMigrationTests `VendorJobLeasesRemovedStepTests`: the step's file, name and one statement; on a scratch database the four lease rows
   are deleted, the program link's own rows kept, a second run changes nothing.
+- OpenPmsApiTests `PredetCatchUpTests` (the fake API serves `listDueWorkflowPredeterminations`): `DecidedBefore` from the API's time less the
+  quiet time, and who is due; two pages read before any patient runs, each patient once in the API's order; grouping; the lease (another
+  computer does nothing, expiry, release, a lease taken over stops the run, its value's format); 403 and the API not answering skipped with
+  the lease released; no capability or unknown capabilities, no call; a patient's failure does not stop the others, a sign-out does.
+- OpenPmsApiTests `WorkflowApiTests.Generated_WorkflowOperations_HaveTheSpecificationsFlags`: 31 workflow operations, the new one's method, path and
+  permission.
+- M2CARRIERTests `PredetDbTests`: `CatchUpLease_OnTheDatabase_OneComputerAtATime` (the compare-and-set on a scratch database: made once,
+  exact match, letter case; the lease taken, refused, taken over once expired, released; the program's lease on the server's clock) and
+  `CatchUp_TwoSignIns_MakeOnePreauthorization` (the guard).

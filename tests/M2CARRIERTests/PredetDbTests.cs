@@ -3,7 +3,9 @@
 // check that stops it leaves no claim and, since PREDET-4, raises no alert of the program's own but gives the OpenPMS API's report (the reason, the
 // plan or none, the procedures, the claim), a claim made once and sent (or its reason reported), never a second claim for the same procedures, an
 // alert of PREDET-2 removed once sent; the appointment table's procedures behind the PreAuth tag, a code only the practice's list names included
-// (section 7, F4); and the program's two settings read with their defaults. Synthetic rows
+// (section 7, F4); and the program's two settings read with their defaults. PREDET-CATCHUP (docs/specs/catch-up-program.md, section 4): the
+// catch-up at sign-in's lease row in forksetting (a compare-and-set: one computer at a time, an expired lease taken over, released), and two
+// catch-ups of the same due patient making one preauthorization (the run's guard). Synthetic rows
 // only, made-up "Z" codes. Skipped (inconclusive) when the local MariaDB does not answer.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
@@ -359,6 +361,65 @@ namespace M2CARRIERTests {
 				Pattern="XXXX",PatternSecondary="",ProvNum=1,ProcDescript="",Note="",ProvBarText="",ProcsColored="",ColorOverride=Color.Empty };
 			Appointments.Insert(appointment);
 			return appointment;
+		}
+
+		///<summary>PREDET-CATCHUP: the lease row's compare-and-set on the database: a row made once (a second insert loses), written only over the exact
+		///value (letter case counts), and the lease of one computer at a time on it, taken over once expired and released.</summary>
+		[TestMethod]
+		public void CatchUpLease_OnTheDatabase_OneComputerAtATime() {
+			DataCore.NonQ("DELETE FROM forksetting WHERE SettingKey='"+PredetCatchUpLease.KEY+"'");
+			Assert.IsTrue(ForkSettings.UpdateValueIfUnchanged(PredetCatchUpLease.KEY,null,"a"),"No row: made.");
+			Assert.IsFalse(ForkSettings.UpdateValueIfUnchanged(PredetCatchUpLease.KEY,null,"b"),"A row already made: the second insert loses.");
+			Assert.IsFalse(ForkSettings.UpdateValueIfUnchanged(PredetCatchUpLease.KEY,"A","c"),"Letter case counts.");
+			Assert.IsTrue(ForkSettings.UpdateValueIfUnchanged(PredetCatchUpLease.KEY,"a","d"));
+			Assert.AreEqual("d",ForkSettings.GetValue(PredetCatchUpLease.KEY));
+			DataCore.NonQ("DELETE FROM forksetting WHERE SettingKey='"+PredetCatchUpLease.KEY+"'");
+			DateTime dateTimeNowUtc=MiscData.GetNowDateTime().ToUniversalTime();
+			PredetCatchUpLease predetCatchUpLeaseA=new PredetCatchUpLease(() => ForkSettings.GetValue(PredetCatchUpLease.KEY),
+				(valueOld,valueNew) => ForkSettings.UpdateValueIfUnchanged(PredetCatchUpLease.KEY,valueOld,valueNew),() => dateTimeNowUtc,"WS-A/100/a");
+			PredetCatchUpLease predetCatchUpLeaseB=new PredetCatchUpLease(() => ForkSettings.GetValue(PredetCatchUpLease.KEY),
+				(valueOld,valueNew) => ForkSettings.UpdateValueIfUnchanged(PredetCatchUpLease.KEY,valueOld,valueNew),() => dateTimeNowUtc,"WS-B/200/b");
+			Assert.IsTrue(predetCatchUpLeaseA.TryTake());
+			Assert.IsFalse(predetCatchUpLeaseB.TryTake(),"Held by the other computer.");
+			dateTimeNowUtc=dateTimeNowUtc.Add(PredetCatchUpLease.Duration).AddSeconds(1);
+			Assert.IsTrue(predetCatchUpLeaseB.TryTake(),"Expired: taken over.");
+			predetCatchUpLeaseB.Release();
+			Assert.AreEqual("",ForkSettings.GetValue(PredetCatchUpLease.KEY));
+			//The program's lease, on the database server's clock.
+			PredetCatchUpLease predetCatchUpLeaseDb=PredetCatchUpLease.CreateForDatabase(PredetCatchUpLease.GetOwner("WS-C",300));
+			Assert.IsTrue(predetCatchUpLeaseDb.TryTake());
+			Assert.IsFalse(PredetCatchUpLease.CreateForDatabase(PredetCatchUpLease.GetOwner("WS-C",300)).TryTake(),"Another process, same computer.");
+			predetCatchUpLeaseDb.Release();
+			Assert.AreEqual("",ForkSettings.GetValue(PredetCatchUpLease.KEY));
+		}
+
+		///<summary>PREDET-CATCHUP: the same patient due at two sign-ins (the synthetic practice cannot send, so the API still lists it): one
+		///preauthorization, made by the first catch-up; the second makes none (the run's guard), and tries to send the one made.</summary>
+		[TestMethod]
+		public void CatchUp_TwoSignIns_MakeOnePreauthorization() {
+			DataCore.NonQ("DELETE FROM forksetting WHERE SettingKey='"+PredetCatchUpLease.KEY+"'");
+			AddClearinghouse();
+			Patient patient=AddInsuredPatient("Z7212",out _,out _);
+			Procedure procedureCrown=AddProc(patient.PatNum,_codeNumCrown);
+			Procedure procedureBridge=AddProc(patient.PatNum,_codeNumBridge);
+			List<WorkflowPredetermination> listStates=Waiting(patient,procedureCrown,procedureBridge);
+			PredetDueRead predetDueRead=new PredetDueRead { Outcome=PredetDueOutcome.Read };
+			predetDueRead.Items.AddRange(listStates.Select(x => new WorkflowPredeterminationDue { PatNum=x.PatNum,ProcNum=x.ProcNum }));
+			List<PredetRunResult> listRunResults=new List<PredetRunResult>();
+			for(int signIn=0;signIn<2;signIn++) {
+				PredetCatchUpResult predetCatchUpResult=PredetCatchUp.Run(PredetCatchUpLease.CreateForDatabase(PredetCatchUpLease.GetOwner("WS-"+signIn,400)),
+					() => predetDueRead,patNum => {
+						PredetRunResult predetRunResult=PredetPreAuths.Run(patNum,listStates,new List<long>());
+						listRunResults.Add(predetRunResult);
+						return predetRunResult;
+					},x => { });
+				Assert.IsTrue(predetCatchUpResult.IsLeaseTaken,"The first catch-up released the lease.");
+				CollectionAssert.AreEqual(new List<long> { patient.PatNum },predetCatchUpResult.ListPatNumsRun,"Once per patient, not per procedure.");
+			}
+			Assert.AreEqual(1,listRunResults[0].ListClaimNumsCreated.Count,string.Join(" | ",listRunResults[0].ListNotSent.Select(x => x.GetLogText())));
+			Assert.AreEqual(0,listRunResults[1].ListClaimNumsCreated.Count,"The guard: a preauthorization only for procedures not already in one.");
+			Assert.AreEqual(1,GetPreAuths(patient.PatNum).Count);
+			Assert.AreEqual(2,ClaimProcs.RefreshForClaim(GetPreAuths(patient.PatNum)[0].ClaimNum).Count);
 		}
 
 		[TestMethod]

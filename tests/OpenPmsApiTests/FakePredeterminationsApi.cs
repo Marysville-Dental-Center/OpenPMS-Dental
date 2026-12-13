@@ -2,7 +2,9 @@
 // a test sets per procedure, a decision turning a procedure Waiting (yes) or Declined (no), 409 for a procedure in a sent preauthorization, 422 for
 // one a test marks as not treatment planned, 403 for users without PredeterminationDecide, and a replayed answer for a repeated idempotency key;
 // PREDET-4: reportWorkflowPredeterminationNotSent (one alert per patient and plan, 404, 409, 422) while IsReportServed. F7 (specification 0c97d67):
-// a procedure a test marks as held only by declined treatment options is decided as DeclinedOption, and its report is 409 declined_option. Listed in the capabilities while IsServed. In memory, synthetic data only. Served by FakeApiServer for /workflow/predeterminations when a test
+// a procedure a test marks as held only by declined treatment options is decided as DeclinedOption, and its report is 409 declined_option.
+// PREDET-CATCHUP (specification 44db44e): listDueWorkflowPredeterminations while IsDueServed: the Waiting procedures of patients whose every decision
+// is earlier than DecidedBefore, by PatNum then ProcNum, paged by Offset and Limit, 403 for users in UsersWithoutListPermission. Listed in the capabilities while IsServed. In memory, synthetic data only. Served by FakeApiServer for /workflow/predeterminations when a test
 // gives the server one (FakeApiServer.Predeterminations).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
@@ -34,6 +36,12 @@ namespace OpenPmsApi.Tests {
 		public List<WorkflowAlert> ListAlerts { get; }=new List<WorkflowAlert>();
 		///<summary>Users the API refuses a decision to (403): they lack PredeterminationDecide.</summary>
 		public HashSet<long> UsersWithoutPermission { get; }=new HashSet<long>();
+		///<summary>PREDET-CATCHUP: whether listDueWorkflowPredeterminations is served (listed in the capabilities and answered).</summary>
+		public bool IsDueServed { get; set; }=true;
+		///<summary>PREDET-CATCHUP: users the API refuses the lists to (403): they lack TPModule and AppointmentsModule.</summary>
+		public HashSet<long> UsersWithoutListPermission { get; }=new HashSet<long>();
+		///<summary>PREDET-CATCHUP: the DecidedBefore of each listDueWorkflowPredeterminations request, in order.</summary>
+		public List<DateTimeOffset> ListDecidedBefore { get; }=new List<DateTimeOffset>();
 		///<summary>Every request's "METHOD pathAndQuery Idempotency-Key".</summary>
 		public List<string> ListCalls { get; }=new List<string>();
 		public List<string> ListBodies { get; }=new List<string>();
@@ -49,6 +57,9 @@ namespace OpenPmsApi.Tests {
 			List<string> listOperationIds=PredetClient.OperationIds.ToList();
 			if(IsReportServed) {
 				listOperationIds.Add(ApiOperations.ReportWorkflowPredeterminationNotSent.OperationId);
+			}
+			if(IsDueServed) {
+				listOperationIds.Add(ApiOperations.ListDueWorkflowPredeterminations.OperationId);
 			}
 			systemPart.Resources.Add(new SystemPartResourcesItem { Path="/workflow/predeterminations",Since="1.0",Operations=listOperationIds });
 			systemCapabilities.Parts.Add(systemPart);
@@ -112,6 +123,42 @@ namespace OpenPmsApi.Tests {
 			return answer;
 		}
 
+		///<summary>PREDET-CATCHUP: listDueWorkflowPredeterminations as the specification says: a procedure Waiting (decided yes) of a patient whose every
+		///decision (yes or no, any procedure) is earlier than DecidedBefore, by PatNum then ProcNum, a page of Limit (at most 1000) from Offset, Next set
+		///while more follow; 400 without DecidedBefore, 403 for a user without the list permission.</summary>
+		private (int,string,string,string,bool,bool) AnswerDue(Dictionary<string,string> dictQuery,long userNum) {
+			if(UsersWithoutListPermission.Contains(userNum)) {
+				return FakeApiServer.Problem(403,"forbidden","Not authorized for TPModule or AppointmentsModule.");
+			}
+			if(!dictQuery.TryGetValue("DecidedBefore",out string? textDecidedBefore)
+				|| !DateTimeOffset.TryParse(textDecidedBefore,CultureInfo.InvariantCulture,DateTimeStyles.None,out DateTimeOffset dateTimeDecidedBefore))
+			{
+				return FakeApiServer.Problem(400,"validation_failed","DecidedBefore is required.");
+			}
+			if(!textDecidedBefore.EndsWith("Z",StringComparison.Ordinal)) {
+				return FakeApiServer.Problem(400,"validation_failed","DecidedBefore is sent in UTC.");
+			}
+			ListDecidedBefore.Add(dateTimeDecidedBefore);
+			int offset=dictQuery.TryGetValue("Offset",out string? textOffset) ? int.Parse(textOffset,CultureInfo.InvariantCulture) : 0;
+			int limit=dictQuery.TryGetValue("Limit",out string? textLimit) ? int.Parse(textLimit,CultureInfo.InvariantCulture) : 100;
+			if(limit<1 || limit>1000 || offset<0) {
+				return FakeApiServer.Problem(400,"validation_failed","Limit is 1 to 1000.");
+			}
+			HashSet<long> hashSetPatNumsChanged=ListStates.Where(x => x.Decision!=null && (x.DateTDecided==null || x.DateTDecided>=dateTimeDecidedBefore))
+				.Select(x => x.PatNum).ToHashSet();
+			List<WorkflowPredeterminationDue> listDue=ListStates
+				.Where(x => x.State==PredetLogic.STATE_WAITING && x.Decision==PredetLogic.DECISION_YES && x.DateTDecided!=null
+					&& !hashSetPatNumsChanged.Contains(x.PatNum))
+				.OrderBy(x => x.PatNum).ThenBy(x => x.ProcNum)
+				.Select(x => new WorkflowPredeterminationDue { PatNum=x.PatNum,ProcNum=x.ProcNum,DateTDecided=x.DateTDecided!.Value }).ToList();
+			WorkflowPredeterminationDueList workflowPredeterminationDueList=new WorkflowPredeterminationDueList { ServerDateTime=DateTimeNow };
+			workflowPredeterminationDueList.Items.AddRange(listDue.Skip(offset).Take(limit));
+			if(offset+limit<listDue.Count) {
+				workflowPredeterminationDueList.Next="/workflow/predeterminations/Due?Offset="+(offset+limit).ToString(CultureInfo.InvariantCulture);
+			}
+			return (200,JsonSerializer.Serialize(workflowPredeterminationDueList,_jsonSerializerOptions),"","application/json; charset=utf-8",false,false);
+		}
+
 		public WorkflowPredetermination Set(long patNum,long procNum,string state,Action<WorkflowPredetermination>? actionMore=null) {
 			lock(_lock) {
 				ListStates.RemoveAll(x => x.ProcNum==procNum);
@@ -144,6 +191,9 @@ namespace OpenPmsApi.Tests {
 					WorkflowPredeterminationList workflowPredeterminationList=new WorkflowPredeterminationList { ServerDateTime=DateTimeNow };
 					workflowPredeterminationList.Items.AddRange(ListStates.Where(x => x.PatNum==patNum).OrderBy(x => x.ProcNum));
 					return Json(workflowPredeterminationList);
+				}
+				if(method=="GET" && path=="/workflow/predeterminations/Due" && IsDueServed) {
+					return AnswerDue(dictQuery,userNum);
 				}
 				if(method=="POST" && path=="/workflow/predeterminations/Decide") {
 					ListBodies.Add(recordedRequest.Body);

@@ -59,7 +59,9 @@ plans show the column read-only, as presented.
 ## 3. After yes: created, sent and posted with no staff step
 
 - **Created by the program** once the provider has left the patient's decisions alone for a quiet time (a program setting, default 15
-  minutes, so the plan is finished first), or at once when the provider moves to another patient or closes the module: one
+  minutes, so the plan is finished first), or at once when the provider moves to another patient or closes the module; if the program
+  closes first, at the next sign-in on any computer, one computer at a time, through the API's list of what is due across patients
+  (`listDueWorkflowPredeterminations`; [catch-up-program.md](catch-up-program.md#4-deferred-predeterminations-at-the-next-sign-in)): one
   preauthorization per patient and insurance plan for the ☑ procedures not yet in one (primary only; a secondary predetermination stays
   the PreAuthorization button's, by hand), with the rows the PreAuthorization button makes (`PreAuthL.CreatePreAuth`: the claim, a preauth
   claimproc and estimate per procedure, the codes' default claim notes), without opening Edit Claim. A check that would stop the button

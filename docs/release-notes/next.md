@@ -14,7 +14,9 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   time every day while someone is signed in (before, only when someone signed in after the time), and once at sign-in when a day was
   missed. A task reminder that came due while the computer was idle now pops up once when it is used again. The program's empty
   per-minute job scheduler is removed, with the lease rows its jobs left in the program links' properties (fork migration step
-  2026121351). ([Port note](../port-notes/CATCHUP-PROG.md).)
+  2026121351). A predetermination the provider decided that was still waiting for its quiet time when Open PMS closed is now made and
+  sent at the next sign-in, on one computer at a time (it needs the OpenPMS API's list of what is due, `listDueWorkflowPredeterminations`;
+  before, it waited until someone opened that patient's Treatment Plan again). ([Port note](../port-notes/CATCHUP-PROG.md).)
 - **A dynamic payment plan shows the charges the OpenPMS API will make.** The charges to come of a saved dynamic payment plan are now the
   API's schedule, so the window, its totals and its printout match what is charged, including plans on the nth weekday of the month
   (the 2nd Tuesday, for example), which the program's own calculation put on the wrong dates. When the API cannot give the schedule, the

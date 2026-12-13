@@ -70,7 +70,10 @@ namespace OpenPmsApi.Tests {
 			Assert.IsNull(ApiOperations.CancelWorkflowRun.TypeRequest,"x-no-body");
 			Assert.AreEqual("WorkflowSetup,FamilyModule",ApiOperations.ListWorkflowHistory.Permission);
 			Assert.AreEqual("",ApiOperations.ListWorkflowAlerts.Permission);
-			Assert.AreEqual(30,ApiOperations.All.Count(x => x.OperationId.Contains("Workflow")),"The settings' two are the catalog's since API-SET-1; PREDET-2 adds the predeterminations' two, PREDET-4 the report of one not sent.");
+			Assert.AreEqual(31,ApiOperations.All.Count(x => x.OperationId.Contains("Workflow")),"The settings' two are the catalog's since API-SET-1; PREDET-2 adds the predeterminations' two, PREDET-4 the report of one not sent, PREDET-CATCHUP the list of those due.");
+			Assert.AreEqual("TPModule,AppointmentsModule",ApiOperations.ListDueWorkflowPredeterminations.Permission);
+			Assert.AreEqual("GET",ApiOperations.ListDueWorkflowPredeterminations.Method);
+			Assert.AreEqual("/workflow/predeterminations/Due",ApiOperations.ListDueWorkflowPredeterminations.PathTemplate);
 			Assert.AreEqual("TPModule",ApiOperations.ReportWorkflowPredeterminationNotSent.Permission);
 			Assert.IsTrue(ApiOperations.ReportWorkflowPredeterminationNotSent.TakesIdempotencyKey);
 			//The generator's fixes: a single allOf of an enum is its string, a oneOf with null its nullable schema.

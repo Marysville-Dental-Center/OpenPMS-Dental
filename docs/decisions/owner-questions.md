@@ -2817,6 +2817,12 @@ open questions ([catch-up-program.md](../specs/catch-up-program.md)). Asked on 2
 Claim report retrieval at a time of day, which ran once per sign-in, follows the rule without a question: it retrieves at the set time
 every day and once at sign-in after a missed day.
 
+Asked on 2026-12-13 after the first three answers, the owner answered:
+
+4. "Deferred predeterminations at next sign-in need a new API operation (list waiting decisions across patients) before the program can
+   catch them up. When?" **"This release"**. The operation is `listDueWorkflowPredeterminations` (OpenPMS-Dental-API `44db44e`); the
+   program's part is built by PREDET-CATCHUP ([catch-up-program.md](../specs/catch-up-program.md#4-deferred-predeterminations-at-the-next-sign-in)).
+
 ## Galleries G-UPDATE-SVC and G-PAYPLAN-PROJ approved (2026-12-13)
 
 The owner approved G-UPDATE-SVC (the updater service and the office's release key; [UPDATE-SVC](../port-notes/UPDATE-SVC.md)) and
