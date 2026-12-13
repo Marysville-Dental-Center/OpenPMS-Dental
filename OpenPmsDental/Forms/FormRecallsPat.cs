@@ -37,8 +37,29 @@ namespace OpenPmsDental {
 			FillGrid();
 		}
 
+		///<summary>Lists the patient's recalls as stored, then syncs them (SP-RECALL: the OpenPMS API's synchRecalls, which also sets the scheduled
+		///dates) and lists them again when the sync has run. PERF-FIX (docs/specs/performance-fixes.md, 2.4): the sync runs on the recall queue's
+		///worker and the window awaits it, never blocking.</summary>
 		private void FillGrid() {
-			Recalls.Synch(PatNum);//SP-RECALL: the OpenPMS API's synchRecalls, which also sets the scheduled dates
+			FillGridFromDb();
+			_=SynchThenFillGridAsync();
+		}
+
+		private async System.Threading.Tasks.Task SynchThenFillGridAsync() {
+			try {
+				await Recalls.SynchAsync(PatNum);//never faults: a refusal is logged
+				if(IsDisposed || !IsHandleCreated) {
+					return;
+				}
+				FillGridFromDb();
+			}
+			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
+				//The recalls as read before the sync stay listed; the same failure a sync-then-list would have shown.
+				FriendlyException.Show(Lan.g(this,"The patient's recalls could not be read again after the recall sync."),ex);
+			}
+		}
+
+		private void FillGridFromDb() {
 			_listRecalls=Recalls.GetList(PatNum);
 			gridMain.BeginUpdate();
 			gridMain.Columns.Clear();

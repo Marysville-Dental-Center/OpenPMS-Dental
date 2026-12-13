@@ -35,6 +35,17 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>Fail fast after the API did not answer (MAINT-API-1), for every routed area of this workstation; the transport notes every call's
 		///answer or its absence, and a background getHealth finds the API again (PERF-FIX, docs/specs/performance-fixes.md, 2.1).</summary>
 		public static ApiFailFast FailFast { get; }=new ApiFailFast(TimeProvider.System);
+		///<summary>PERF-FIX (docs/specs/performance-fixes.md, 2.4): the recall syncs that follow the program's writes, run in the background in the
+		///sign-in they were asked in; EndSession lets them finish first.</summary>
+		public static RecallSyncQueue RecallSyncs { get; }=new RecallSyncQueue(ApiRecalls.RunQueuedSync,GetGenerationSignIn);
+
+		///<summary>Which sign-in this is: changes at each EndSession. A job that carries it (RecallSyncs) uses this sign-in's session only.</summary>
+		public static long GetGenerationSignIn() {
+			lock(_lock) {
+				return _generationSignIn;
+			}
+		}
+
 		///<summary>For ApiRouting.IsRouted: opens this sign-in's session when it is not open (GetSession's exceptions), then what the server serves.
 		///</summary>
 		public static SystemCapabilities? GetCapabilitiesOpening() {
@@ -88,10 +99,23 @@ namespace OpenPmsDentalBusiness.Api {
 		///ApiException (the API refused or is down), and ApiException with ApiSession.MessageEnded once this sign-in's session has ended: the program
 		///never opens another for the same sign-in, which would undo a revocation (3.5).</summary>
 		public static ApiSession GetSession() {
+			return GetSessionOfSignIn(null);
+		}
+
+		///<summary>PERF-FIX: GetSession for work asked in the sign-in generationSignIn (GetGenerationSignIn): once that sign-in has ended it throws
+		///ApiException signed_out and never opens a session for whoever is signed in now.</summary>
+		public static ApiSession GetSession(long generationSignIn) {
+			return GetSessionOfSignIn(generationSignIn);
+		}
+
+		private static ApiSession GetSessionOfSignIn(long? generationSignIn) {
 			ApiTransport apiTransport;
 			Userod? userod;
 			long generation;
 			lock(_lock) {
+				if(generationSignIn!=null && generationSignIn.Value!=_generationSignIn) {
+					throw new ApiException(ApiOperations.CreateAuthSession.OperationId,0,"signed_out","",MessageSignedOut);
+				}
 				if(_apiSession!=null) {
 					if(!_apiSession.IsOpen) {
 						throw new ApiException(ApiOperations.CreateAuthSession.OperationId,401,"session_ended","",ApiSession.MessageEnded);
@@ -192,9 +216,17 @@ namespace OpenPmsDentalBusiness.Api {
 			return clinicNum>0 ? (long?)clinicNum : null;
 		}
 
-		///<summary>Ends the signed-in user's session, if one is open (log off, user switch, exit): signs out within ApiSession.SignOutTimeout, forgets
-		///the tokens and the ETags whatever the answer. Never throws; does nothing when no session was opened.</summary>
+		///<summary>Ends the signed-in user's session, if one is open (log off, user switch, exit): lets the queued recall syncs finish (RecallSyncs,
+		///capped), then signs out within ApiSession.SignOutTimeout, forgets the tokens and the ETags whatever the answer. Never throws; does nothing
+		///more when no session was opened.</summary>
 		public static void EndSession() {
+			//PERF-FIX (2.4): the sign-in's queued recall syncs run in its session first, at most a call's time limit (at once with the API failing).
+			try {
+				RecallSyncs.EndSignIn(RecallSyncQueue.EndSignInLimit);
+			}
+			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
+				ApiLog.Write("The queued recall syncs could not be finished before the sign-in ended: "+ex.GetType().Name);
+			}
 			ApiSession? apiSession;
 			ApiEventStream? apiEventStream;
 			lock(_lock) {

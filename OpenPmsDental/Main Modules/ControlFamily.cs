@@ -562,6 +562,40 @@ namespace OpenPmsDental{
 				});
 			LayoutToolBar();
 			//gridPat.Height=this.ClientRectangle.Bottom-gridPat.Top-2;
+			//PERF-FIX (docs/specs/performance-fixes.md, 2.4): a queued recall sync of the family shown lists its recalls again when it has run.
+			OpenPmsDentalBusiness.Api.ApiConnection.RecallSyncs.PatientSynched+=RecallSyncs_PatientSynched;
+			Disposed+=(sender,e) => OpenPmsDentalBusiness.Api.ApiConnection.RecallSyncs.PatientSynched-=RecallSyncs_PatientSynched;
+		}
+
+		///<summary>PERF-FIX (2.4): raised on the recall queue's worker after a patient's sync ran; the recalls are read again on the UI thread.</summary>
+		private void RecallSyncs_PatientSynched(long patNum) {
+			if(IsDisposed || !IsHandleCreated) {
+				return;
+			}
+			try {
+				BeginInvoke(new Action(() => RefreshRecallsAfterSync(patNum)));
+			}
+			catch(InvalidOperationException ex) {
+				//The window's handle went away meanwhile: the module reads the recalls when it is shown next.
+				OpenPmsDentalBusiness.Api.ApiLog.Write("Family module: the recalls were not read again after a sync: "+ex.GetType().Name);
+			}
+		}
+
+		///<summary>PERF-FIX (2.4): when the module shows the patient's family, its recall column and the recall list are read again.</summary>
+		private void RefreshRecallsAfterSync(long patNum) {
+			if(IsDisposed || !Visible || _family==null || _patient==null || _loadData==null || !_family.ListPats.Any(x => x.PatNum==patNum)) {
+				return;
+			}
+			try {
+				_listRecalls=Recalls.GetList(_family.ListPats.Select(x => x.PatNum).ToList());
+			}
+			catch(Exception ex) when(ex is MySqlConnector.MySqlException || ex is ApplicationException || ex is InvalidOperationException) {
+				OpenPmsDentalBusiness.Api.ApiLog.Write("Family module: the recalls could not be read again after a sync: "+ex.GetType().Name);
+				return;
+			}
+			_loadData.ListRecalls=_listRecalls;
+			FillFamilyData();
+			FillGridRecall();
 		}
 
 		///<summary>Causes the toolbar to be laid out again.</summary>

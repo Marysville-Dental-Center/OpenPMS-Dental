@@ -41,10 +41,16 @@ namespace OpenPmsApi.Tests {
 
 		[TestCleanup]
 		public void TestCleanup() {
+			WaitForRecallSyncs();
 			ApiRouting.FuncIsRoutedOverride=null;
 			ApiRecalls.FuncGetSessionOverride=null;
 			_transport.Dispose();
 			_server.Dispose();
+		}
+
+		///<summary>PERF-FIX (docs/specs/performance-fixes.md, 2.4): the follow-up syncs run on the recall queue's worker; the test waits for them.</summary>
+		private static void WaitForRecallSyncs() {
+			Assert.IsTrue(ApiConnection.RecallSyncs.WhenIdleAsync().Wait(TimeSpan.FromSeconds(30)),"The queued recall syncs ran.");
 		}
 
 		private static SystemCapabilities Capabilities(bool isRecallsAreaListed) {
@@ -97,7 +103,9 @@ namespace OpenPmsApi.Tests {
 			//A completed procedure is saved; the sync that follows is refused: the procedure stays saved, the recalls follow later.
 			Fake.StatusRefuseAll=503;
 			B.Recalls.Synch(PAT_NUM);
+			WaitForRecallSyncs();
 			B.Recalls.SynchScheduledApptFull(PAT_NUM);
+			WaitForRecallSyncs();
 			B.Patients.UpdateRecalls(new B.Patient { PatNum=PAT_NUM,PatStatus=B.PatientStatus.Inactive },new B.Patient { PatNum=PAT_NUM,PatStatus=B.PatientStatus.Patient },
 				"Patient Status Tool");
 			CollectionAssert.AreEqual(new[] { "POST /recalls/Synch","POST /recalls/SynchScheduled","POST /recalls/PatientStatus" },Fake.ListRequests);
@@ -109,8 +117,9 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void Synch_AndScheduled_AskTheApiForThePatient() {
 			Fake.AddRecall(PAT_NUM,TYPE_PROPHY);
-			B.Recalls.Synch(PAT_NUM);
+			B.Recalls.SynchAsync(PAT_NUM).Wait();
 			B.Recalls.SynchScheduledApptFull(PAT_NUM);
+			WaitForRecallSyncs();
 			CollectionAssert.AreEqual(new[] { "POST /recalls/Synch","POST /recalls/SynchScheduled" },Fake.ListRequests);
 			Assert.AreEqual(PAT_NUM,(long)JsonNode.Parse(Fake.ListBodies[0].Item2)!["PatNum"]!);
 			List<B.Recall> listRecalls=ApiRecalls.Synch(PAT_NUM);

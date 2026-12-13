@@ -784,17 +784,25 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Synchronizes all recalls for one patient: SP-RECALL, the OpenPMS API's one recall rule (synchRecalls), which adds the recalls the
 		///patient's completed procedures call for, recalculates their dates (a due date set by hand kept), switches Prophy and Perio when the practice
 		///turned it on, and sets the scheduled dates. Called after the program's own writes the rule reads: a refusal is logged, not thrown
-		///(ApiRecalls.TryAfterWrite), and the recalls follow at the patient's next change or the API's nightly Recall Sync.</summary>
+		///(ApiRecalls.TryAfterWrite), and the recalls follow at the patient's next change or the API's nightly Recall Sync. PERF-FIX
+		///(docs/specs/performance-fixes.md, 2.4): queued and run in the background (Api.ApiConnection.RecallSyncs); returns at once. A caller that
+		///reads the recalls next awaits SynchAsync.</summary>
 		public static void Synch(long patNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),patNum);
 				return;
 			}
-			Api.ApiRecalls.TryAfterWrite(() => {
-				if(IsRuleRouted()) {
-					Api.ApiRecalls.Synch(patNum);
-				}
-			},"The recall sync",patNum);
+			Api.ApiConnection.RecallSyncs.Enqueue(patNum,Api.RecallSyncKind.Synch);//Api.ApiRecalls.RunQueuedSync on the queue's worker
+		}
+
+		///<summary>PERF-FIX: Synch, and a task that completes when the patient's queued sync (this request included) has run, done or refused and
+		///logged; it never faults. For a window that lists the patient's recalls right after: it awaits, never blocks its UI thread.</summary>
+		public static System.Threading.Tasks.Task SynchAsync(long patNum) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				Synch(patNum);
+				return System.Threading.Tasks.Task.CompletedTask;
+			}
+			return Api.ApiConnection.RecallSyncs.Enqueue(patNum,Api.RecallSyncKind.Synch);
 		}
 
 		/// <summary>Returns true if the patNum has a past due recall in the list that matches the types.</summary>
@@ -812,17 +820,13 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Synchronizes the DateScheduled of the patient's recalls with their appointments: SP-RECALL, the OpenPMS API's
 		///synchRecallsScheduled. Called after appointment changes (deleting one, sending it to the unscheduled list, setting it complete, etc.): a
-		///refusal is logged, not thrown.</summary>
+		///refusal is logged, not thrown. PERF-FIX: queued and run in the background, as Synch.</summary>
 		public static void SynchScheduledApptFull(long patNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),patNum);
 				return;
 			}
-			Api.ApiRecalls.TryAfterWrite(() => {
-				if(IsRuleRouted()) {
-					Api.ApiRecalls.SynchScheduled(patNum);
-				}
-			},"The scheduled dates' sync",patNum);
+			Api.ApiConnection.RecallSyncs.Enqueue(patNum,Api.RecallSyncKind.SynchScheduled);
 		}
 
 		///<summary>Gives the recall type's new default interval to the enabled recalls of the type that had defaultIntervalOld (a due date set by hand is

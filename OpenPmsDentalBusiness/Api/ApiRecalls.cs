@@ -119,6 +119,35 @@ namespace OpenPmsDentalBusiness.Api {
 			return text=="" ? "Open PMS" : text;
 		}
 
+		///<summary>PERF-FIX (docs/specs/performance-fixes.md, 2.4): one job of ApiConnection.RecallSyncs, on its worker: the sync, in the session of
+		///the sign-in it was asked in (never another), a refusal logged as TryAfterWrite logs it.</summary>
+		public static void RunQueuedSync(long patNum,RecallSyncKind recallSyncKind,long generationSignIn) {
+			string what=recallSyncKind==RecallSyncKind.Synch ? "The recall sync" : "The scheduled dates' sync";
+			TryAfterWrite(() => {
+				Func<ApiSession> funcGetSession=FuncGetSessionOverride??(() => ApiConnection.GetSession(generationSignIn));
+				bool isRouted;
+				if(ApiRouting.FuncIsRoutedOverride!=null) {
+					isRouted=ApiRouting.FuncIsRoutedOverride(ApiArea.Recalls);
+				}
+				else {
+					isRouted=ApiRouting.IsRouted(ApiArea.Recalls,ApiConnection.GetAddress()!=null,() => {
+						funcGetSession();
+						return ApiConnection.GetCapabilities();
+					},ApiConnection.FailFast,ApiConnection.GetAddressText());
+				}
+				if(!isRouted) {
+					return;
+				}
+				ApiSession apiSession=funcGetSession();
+				if(recallSyncKind==RecallSyncKind.Synch) {
+					apiSession.Send<RecallList>(new ApiCall(ApiOperations.SynchRecalls) { Body=new SynchRecallsRequest { PatNum=patNum } });
+				}
+				else {
+					apiSession.Send<RecallList>(new ApiCall(ApiOperations.SynchRecallsScheduled) { Body=new SynchRecallsScheduledRequest { PatNum=patNum } });
+				}
+			},what,patNum);
+		}
+
 		///<summary>Runs a request that follows one of the program's own writes (a procedure, an appointment, insurance history, a patient's status):
 		///the program's write is already saved, so a request the API refuses or cannot take is logged (what and the patient's number, never more) and
 		///not thrown; the patient's recalls follow at their next change or the API's nightly Recall Sync. Returns whether it was done.</summary>

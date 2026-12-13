@@ -62,11 +62,16 @@ namespace P262MiscTests {
 
 		[TestMethod]
 		public void RecallSync_IsTheApisRule() {
-			//SP-RECALL: the one-patient sync, with the switch, is the OpenPMS API's synchRecalls; the program keeps no copy of the rule.
+			//SP-RECALL: the one-patient sync, with the switch, is the OpenPMS API's synchRecalls; the program keeps no copy of the rule. PERF-FIX:
+			//queued, and the queue's job sends synchRecalls.
 			string source=Read("OpenPmsDentalBusiness","Data Interface","Recalls.cs");
 			int idxSynch=source.IndexOf("public static void Synch(long patNum)");
 			Assert.IsTrue(idxSynch>0);
-			Assert.IsTrue(source.IndexOf("Api.ApiRecalls.Synch(patNum);",idxSynch)>idxSynch);
+			Assert.IsTrue(source.IndexOf("Api.ApiConnection.RecallSyncs.Enqueue(patNum,Api.RecallSyncKind.Synch);",idxSynch)>idxSynch);
+			string business=Read("OpenPmsDentalBusiness","Api","ApiRecalls.cs");
+			int idxRun=business.IndexOf("public static void RunQueuedSync(");
+			Assert.IsTrue(idxRun>0);
+			Assert.IsTrue(business.IndexOf("new ApiCall(ApiOperations.SynchRecalls)",idxRun)>idxRun);
 			Assert.AreEqual(0,Regex.Matches(source,"SwitchIfNeeded|QueueDataBatches|PatBatchData").Count,"No recall rule left in the program.");
 		}
 
