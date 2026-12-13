@@ -345,7 +345,7 @@ codes". "make the password blank": every program link password property starts e
 The questions about the new capture work (the capture session, unassigned captures, 16-bit X-rays, the camera, mount templates) are in their own list, [imaging-capture-owner-questions.md](imaging-capture-owner-questions.md). The ones marked [BEFORE PATIENT USE] must be settled before the capture session is turned on for patients. Settled since that list was written: 16-bit is the default once a computer's sensor passes Test capture (until then that computer captures 8-bit), and a 16-bit X-ray that cannot go back into its own slot is filed as an 8-bit copy with the 16-bit original kept. Answered on 2026-11-07 (that list, "Answered on 2026-11-07"): counsel reviewed the capture's regulatory position with no changes; the capture session is on by default for new installs; 16 bits stay the default; patient use waits for the phantom comparison; the sensor is a Twain Radiograph device only.
 
 **First clinic run (OP1, 2026-11-22; test build 1f46c8deâ¦bf31 from main 127cc2bdf, local MariaDB, made-up patient).** The 64-bit route works with the real k-Sensor: KPTwain 1.2 64-bit opened through the setup's TWAINDSM.dll 2.5.1.0, and Test capture passed (16-bit, polarity and byte order right, metadata through). Launch check 6 is not passed yet: no verification record was written, because the run sheet (W:\OpenPMS\INSTRUCTIONS.md) did not say to click **Write verification record**, so Acquire saved 8-bit ("no Test capture record"). The run sheet is corrected; the next visit repeats Test capture with the record, then Acquire, which should save 16-bit. Follow-ups:
-  - **Code signing (needs the owner).** Windows 11 Smart App Control, on by default on new PCs, blocks the unsigned build (DataConnectionBase.dll; the connection tool exited -532462766), and turning it off cannot be undone without a reset. Office PCs with it on cannot run an unsigned release. **Question:** get a code-signing certificate or a signing service for the setup and the program's files before a release? Recommended: yes.
+  - **Code signing (needs the owner).** Windows 11 Smart App Control, on by default on new PCs, blocks the unsigned build (DataConnectionBase.dll; the connection tool exited -532462766), and turning it off cannot be undone without a reset. Office PCs with it on cannot run an unsigned release. **Question:** get a code-signing certificate or a signing service for the setup and the program's files before a release? Recommended: yes. **Answered 2026-12-13:** SignPath Foundation's free open-source signing, applied for once the project has built the reputation it asks for; until then releases stay unsigned ([Code signing through SignPath Foundation](#code-signing-through-signpath-foundation-design-now-apply-after-reputation-2026-12-13)).
   - The Test capture window makes the record step easy to miss: it should say plainly after a passed test that no record is written until the button is clicked. Small fix, next imaging package.
   - MariaDB 13.0.2 was used (the run sheet said 10.11): the schema loaded and the program ran, but 10.11 stays the supported server; the run sheet now says so.
   - Main is still version 0.0, so a dry run carries v0.0's release notes (.NET Framework 4.8, 32-bit). The next test or release build gets version 0.1 and its own notes; the stale notes are off the share.
@@ -2746,3 +2746,19 @@ the entry "UPDATE-SVC signature, Update Setup, and galleries G-UPDATE-CHECK and 
   later, or design for SignPath now. The owner answered **"Office key now, SignPath later"**. The service's trust (the signature check, the
   trusted-key store and their refusal codes) is behind one interface, so the project signature later changes only that; the rule that the
   service installs only a known newer build stays whatever the trust (design, sections 6.8 and 12).
+
+## Code signing through SignPath Foundation: design now, apply after reputation (2026-12-13)
+
+Design: [code-signing.md](../specs/code-signing.md). It answers the follow-up "Code signing (needs the owner)" of the first clinic run
+(above) and picks up the entry [UPDATE-SVC: office release key and attestations](#update-svc-office-release-key-and-attestations-2026-12-13),
+whose answer "Office key now, SignPath later" leaves the project's signature for later.
+
+- **The SignPath route, in parallel.** The owner asked "Lets do the sign path route in parallel. What do I need to sign up for?". Shown
+  SignPath Foundation's conditions, the owner answered **"Yes"** to "Shall I start that track (the design, the site's code-signing-policy
+  and privacy pages, and draft answers for your SignPath application)?".
+- **Not yet.** The owner then said **"Don't apply yet. We need to build some reputation"**. So the policy pages say only what is true
+  today (releases are unsigned; a download is checked with `SHA256SUMS.txt` and, once releases carry one, a GitHub build attestation; the
+  privacy statement), and claim no application: SignPath's wording and the team roles are added only when the owner applies (design,
+  section 7.3). The design lists the reputation steps with a check for each (section 4), nothing artificial; the owner decides when to
+  apply. The draft application answers are kept outside the repository for the owner.
+- **Open:** the design's questions Q1 to Q11 (section 9), the fork's code review obligation first (Q1).

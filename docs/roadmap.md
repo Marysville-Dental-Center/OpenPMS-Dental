@@ -124,6 +124,13 @@ refunds from the payment window) worked through Open Dental's closed `Bridges.dl
 When Open Dental marks it stable: `main` moves to its schema and its features are re-implemented from its public documents, as 24.4 to
 26.2 were ([specs/features-26.2.md](specs/features-26.2.md)).
 
+### Code signing through SignPath Foundation
+
+Owner, 2026-12-13: "Lets do the sign path route in parallel", then "Don't apply yet. We need to build some reputation". The design
+([specs/code-signing.md](specs/code-signing.md)) audits the project against SignPath Foundation's conditions, lists the reputation steps
+with a check for each (its section 4), and plans the signing of releases on GitHub with the owner's approval of each one. The owner applies
+when those checks pass; until then releases stay unsigned ([code signing policy](code-signing-policy.md)).
+
 ### Remove security by obscurity
 
 Owner, 2026-11-28: "General security rule: remove security by obscurity. Openpms doesn't do this today, but we want to move towards

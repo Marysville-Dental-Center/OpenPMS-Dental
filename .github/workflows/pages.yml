@@ -1,5 +1,6 @@
 # The project site on GitHub Pages: site/ with the logo, a sitemap and robots.txt, deployed on every push to main that changes them.
-# The site's address comes from GitHub at deploy time and replaces __BASE_URL__ in index.html, so no file the site is built from names it.
+# The site's address comes from GitHub at deploy time and replaces __BASE_URL__ in the pages, so no file the site is built from names it;
+# __REPO_URL__ (the repository's address, for links from the code signing policy and privacy pages) is filled in the same way.
 name: Project site
 
 on:
@@ -40,18 +41,20 @@ jobs:
       - name: Assemble the site
         env:
           BASE_URL: ${{ steps.pages.outputs.base_url }}
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}
           GOOGLE_SITE_VERIFICATION: ${{ vars.GOOGLE_SITE_VERIFICATION }}
           BING_SITE_VERIFICATION: ${{ vars.BING_SITE_VERIFICATION }}
           GOOGLE_ANALYTICS_ID: ${{ vars.GOOGLE_ANALYTICS_ID }}
         run: |
           set -euo pipefail
           test -n "$BASE_URL"
+          test -n "$REPO_URL"
           mkdir -p _site
           cp -r site/. _site/
           cp branding/logo.svg _site/logo.svg
           cp branding/logo-256.png _site/logo-256.png
           today=$(date -u +%Y-%m-%d)
-          printf '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>%s/</loc><lastmod>%s</lastmod></url>\n</urlset>\n' "$BASE_URL" "$today" > _site/sitemap.xml
+          printf '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>%s/</loc><lastmod>%s</lastmod></url>\n  <url><loc>%s/code-signing-policy.html</loc><lastmod>%s</lastmod></url>\n  <url><loc>%s/privacy.html</loc><lastmod>%s</lastmod></url>\n</urlset>\n' "$BASE_URL" "$today" "$BASE_URL" "$today" "$BASE_URL" "$today" > _site/sitemap.xml
           printf 'User-agent: *\nAllow: /\nSitemap: %s/sitemap.xml\n' "$BASE_URL" > _site/robots.txt
           verify=""
           if [ -n "$GOOGLE_SITE_VERIFICATION" ]; then verify="$verify<meta name=\"google-site-verification\" content=\"$GOOGLE_SITE_VERIFICATION\">"; fi
@@ -61,8 +64,9 @@ jobs:
             if ! printf '%s' "$GOOGLE_ANALYTICS_ID" | grep -Eq '^G-[A-Z0-9]{4,20}$'; then echo "GOOGLE_ANALYTICS_ID is not a GA4 measurement ID (G-...)"; exit 1; fi
             analytics="<script async src=\"https://www.googletagmanager.com/gtag/js?id=$GOOGLE_ANALYTICS_ID\"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','$GOOGLE_ANALYTICS_ID');</script>"
           fi
-          sed -i -e "s#__BASE_URL__#$BASE_URL#g" -e "s#<!-- site-verification -->#$verify#" -e "s#<!-- site-analytics -->#$analytics#" _site/index.html
-          if grep -q "__BASE_URL__" _site/index.html; then echo "A __BASE_URL__ placeholder was left in index.html"; exit 1; fi
+          pages="_site/index.html _site/code-signing-policy.html _site/privacy.html"
+          sed -i -e "s#__BASE_URL__#$BASE_URL#g" -e "s#__REPO_URL__#$REPO_URL#g" -e "s#<!-- site-verification -->#$verify#" -e "s#<!-- site-analytics -->#$analytics#" $pages
+          if grep -l -e "__BASE_URL__" -e "__REPO_URL__" $pages; then echo "A __BASE_URL__ or __REPO_URL__ placeholder was left in the pages above"; exit 1; fi
           touch _site/.nojekyll
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:

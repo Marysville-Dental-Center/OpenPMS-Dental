@@ -71,6 +71,9 @@ December 2026, on `main`:
 - **Independent of Open Dental Software, Inc.:** no eServices, registration keys, update servers or help browser; `NoHqTests` checks on every run that nothing calls Open Dental's servers.
 - **Open Dental features through 26.2** (the 26.2 changes chosen with the owner) on Open Dental's 26.2.0 schema. An Open Dental 24.3.63, 25.3.48 or 26.2 database can be adopted (rehearsed on synthetic data).
 - **Version 0.3.1 is the current release** ([download](https://github.com/Marysville-Dental-Center/OpenPMS-Dental/releases/tag/v0.3.1), [release notes](docs/release-notes/v0.3.1.md)): the office CA from Group Policy, frequency limits in years and months from an eligibility (271) import, names instead of hex numbers in Capture settings, and a fix for Edit Claim. Version 0.3 ([release notes](docs/release-notes/v0.3.md)) brought typing notes in Progress Notes and payments in Edit Claim, images out of and into mounts, two modules at once and the GNU AGPL for the program's own code.
+- **Not code-signed yet:** releases are unsigned, so Windows SmartScreen may warn about them and Smart App Control may block them. How to
+  check a download: the [code signing policy](docs/code-signing-policy.md); what the program sends and when: the
+  [privacy statement](docs/privacy.md).
 - **The UI refresh is done** ([docs/specs/ui-refresh-plan.md](docs/specs/ui-refresh-plan.md)), approved by the owner on 2026-11-24: new colours, controls, window frame, Fluent icons, Segoe UI 9 pt, every window laid out on one spacing grid, calendars in the new style and a progress ring.
 
 Next: the next version, built on `main` and not released yet ([release notes so far](docs/release-notes/next.md)): claims, reports and eligibility through the OpenPMS API as the practice's clearinghouse, forms and online scheduling set up in the program, predeterminations decided by the provider, planned visits released for scheduling, declined treatment options, and the scheduled work Open Dental's service ran, now done by the OpenPMS API: the insurance check at the practice's times; recalls and Recall Sync; statements, aging and Merge Patients; the maintenance, stock, clock and radiology alerts; claim snapshots and the HIE export; e-mail sent and received; Podium, CareCredit, PaySimple's ACH checks and Transworld; and the billing runs (repeating, recurring and payment plan charges, the Family Balancer and ERA posting). Then scribing with a local speech-to-text model, and more of the program's data through the OpenPMS API. The full roadmap with the owner's decisions is [docs/roadmap.md](docs/roadmap.md).
@@ -116,6 +119,8 @@ The full reference, with the solution layout, version numbers and every option, 
 - [How-to guides](docs/how-to/README.md): setting up a new database, moving from Open Dental, X-rays, photos, inventory, maintenance, the OpenPMS API, the CRM, the softphone.
 - [Installing in an office](docs/admin/installing.md): the database server, the workstations and updates.
 - [How Open PMS - Dental differs from Open Dental](docs/differences.md): the changes, what stayed, what was removed, and the numbers.
+- [Code signing policy](docs/code-signing-policy.md) and [privacy statement](docs/privacy.md): how to check a download, and what the
+  program sends (nothing, unless the practice asks for it).
 - [Testing](docs/develop/testing.md): what the tests cover and how to run them.
 - [Repository layout](docs/develop/repository-layout.md): what each folder holds, the branches, Open Dental's own resources.
 - [Owner decisions and questions](docs/decisions/owner-questions.md) and the [port notes](docs/port-notes/) of every package.

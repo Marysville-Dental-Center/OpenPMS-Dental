@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Code signing policy: Open PMS - Dental</title>
+<meta name="description" content="Open PMS - Dental's code signing policy: releases are not code-signed yet; how to check a download with SHA-256 and a GitHub build attestation, and how releases are built.">
+<meta name="robots" content="index, follow">
+<!-- The site's and the repository's addresses are filled in at deploy (.github/workflows/pages.yml). -->
+<link rel="canonical" href="__BASE_URL__/code-signing-policy.html">
+<!-- site-analytics -->
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<style>
+:root { --brand-ink: #2E4675; --bg: #FFFFFF; --bg-soft: #F4F6FA; --fg: #1B1F27; --fg-muted: #4D5566; --line: #DDE2EC; color-scheme: light; }
+@media (prefers-color-scheme: dark) {
+  :root { --brand-ink: #A9C0EB; --bg: #12151B; --bg-soft: #1A1F28; --fg: #E7EAF0; --fg-muted: #A6AEBD; --line: #2C3340; color-scheme: dark; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.6 "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif; }
+a { color: var(--brand-ink); }
+.wrap { max-width: 860px; margin: 0 auto; padding: 0 20px; }
+header.top { border-bottom: 1px solid var(--line); }
+header.top .wrap { display: flex; align-items: center; gap: 10px; padding-block: 14px; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 600; color: var(--fg); text-decoration: none; }
+.brand img { width: 28px; height: 28px; }
+main { padding-block: 32px 48px; }
+h1 { font-size: 32px; line-height: 1.2; margin: 0 0 16px; }
+h2 { font-size: 22px; margin: 32px 0 8px; }
+code, pre { font-family: "Cascadia Mono", Consolas, ui-monospace, monospace; font-size: 0.92em; background: var(--bg-soft); border: 1px solid var(--line); border-radius: 4px; }
+code { padding: 1px 5px; }
+pre { padding: 10px 12px; overflow-x: auto; white-space: pre-wrap; word-break: break-all; }
+pre code { border: 0; padding: 0; background: none; }
+.lead { font-size: 18px; }
+footer { border-top: 1px solid var(--line); padding-block: 24px 40px; font-size: 14px; color: var(--fg-muted); }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap"><a class="brand" href="./"><img src="logo.svg" alt="" width="28" height="28">Open PMS - Dental</a></div>
+</header>
+<main>
+  <div class="wrap">
+    <h1>Code signing policy</h1>
+    <p class="lead"><strong>Releases of Open PMS - Dental are not code-signed yet.</strong> Windows shows the setup as coming from an unknown publisher: SmartScreen may warn about it, and Smart App Control, where it is on, may block the setup or the program. Signing is planned; until releases are signed, this page says so.</p>
+    <p>What a download can be checked with today:</p>
+
+    <h2>The SHA-256 of the files</h2>
+    <p>Each release page carries <code>SHA256SUMS.txt</code>: the SHA-256 of the setup (first line), of the source archive (second line) and of every file the setup installs (<code>staging/...</code>). In PowerShell:</p>
+    <pre><code>Get-FileHash .\OpenPmsDental-&lt;version&gt;-Setup.exe -Algorithm SHA256</code></pre>
+    <p>The hash must equal the setup's line. This shows the file is the one published on the release page. It does not show who built it: the setup and <code>SHA256SUMS.txt</code> come from the same page.</p>
+
+    <h2>The build attestation</h2>
+    <p>A build attestation is GitHub's signed record that a file was built by a named workflow of the repository, from a named tag, on GitHub's own runners. It is being added to the release build; <strong>releases 0.0 to 0.3.1 have none</strong>, and this page will name the first release that carries one. For such a release, on any computer with the <a href="https://cli.github.com">GitHub CLI</a>:</p>
+    <pre><code>gh attestation verify OpenPmsDental-&lt;version&gt;-Setup.exe --repo &lt;owner&gt;/OpenPMS-Dental --signer-workflow &lt;owner&gt;/OpenPMS-Dental/.github/workflows/release-build.yml --source-ref refs/tags/v&lt;version&gt; --deny-self-hosted-runners</code></pre>
+    <p><code>&lt;owner&gt;</code> is the repository's owner, as in the address of the release page. A pass ends with exit code 0 and "Verification succeeded!". Anything else: do not install the file.</p>
+
+    <h2>How releases are built</h2>
+    <ul>
+      <li>A release is the tag <code>v&lt;version&gt;</code> on <code>main</code>, built from that tag by the workflow <code>.github/workflows/release-build.yml</code> on GitHub's own Windows runner, with every tool and download pinned by version and SHA-256 and every NuGet package by its content hash. The workflow needs no secrets, and its runs and logs are public (<a href="__REPO_URL__/blob/main/docs/develop/release-process.md#building-on-github-actions">the release process</a>).</li>
+      <li>Every release carries its source archive, <code>OpenPmsDental-&lt;version&gt;-source.zip</code>: the repository at the tag with the third-party source it builds.</li>
+      <li>Nightly builds are test builds of <code>main</code>, published only as workflow artifacts, never as releases.</li>
+    </ul>
+
+    <h2>Privacy</h2>
+    <p>The program sends no information to other networked systems unless the user or the person installing or operating it asks for it: the <a href="privacy.html">privacy statement</a>.</p>
+
+    <h2>Reporting a problem</h2>
+    <p>A file that fails these checks, or anything else wrong with a release: <a href="__REPO_URL__/issues">open an issue</a>. Never attach patient data.</p>
+  </div>
+</main>
+<footer>
+  <div class="wrap"><p><a href="./">Home</a> · <a href="__REPO_URL__/releases">Releases</a> · <a href="privacy.html">Privacy</a> · <a href="__REPO_URL__/blob/main/docs/code-signing-policy.md">This policy in the repository</a></p></div>
+</footer>
+</body>
+</html>

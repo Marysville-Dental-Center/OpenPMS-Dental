@@ -1,0 +1,41 @@
+# Privacy statement
+
+**Open PMS - Dental does not transfer any information to other networked systems unless specifically requested by the user or the person
+installing or operating it.** What that means in practice:
+
+## Nothing phones home
+
+- Patient data, images and documents stay in the practice's own database and image folder, on its own network.
+- The program sends no usage statistics, telemetry, licence checks or update checks to the project, to Open Dental Software or to anyone
+  else. The project runs no server the program talks to. Tests check on every run that nothing calls Open Dental's servers
+  ([NoHqTests](../NoHqTests/)).
+- Crash reports are text files on the computer (`%LOCALAPPDATA%\OpenPMS-Dental\CrashReports`); nothing uploads them.
+
+## The practice's own systems
+
+The program connects to the systems the practice sets up and names: its database server, its update server (one of its own computers;
+updates never come from the internet), the Middle Tier when used, the OpenPMS API on the practice's own server when an address is set
+([Set up the OpenPMS API](how-to/set-up-the-openpms-api.md)), and its phone system for the softphone.
+
+## Integrations, only when the practice turns them on
+
+Every link to an outside service ships turned off: clearinghouses and payers' services, e-prescribing, card and payment processors,
+patient financing, e-mail providers, address checks, postcards and other vendors' services. Its buttons, menus and background work appear
+only after the practice turns it on with its own account. Then the program sends that service what the task needs, straight from the
+practice's computers to the vendor, and the vendor's own privacy policy applies. Which services to use, and the agreements with them, are
+the practice's decision.
+
+## Third-party components
+
+- **Microsoft Edge WebView2 Runtime**, a Windows component, shows web pages in some windows when a user opens them (an integration's page,
+  for example). Microsoft's privacy statement covers it.
+- **The setup** downloads Microsoft's Visual C++ installer only when the person installing chooses that (`/PREREQS=download`, or Download
+  on the setup's page); otherwise it downloads nothing.
+- The program's other libraries ([THIRD-PARTY-NOTICES.txt](../THIRD-PARTY-NOTICES.txt)) send nothing on their own.
+
+## The project site and GitHub
+
+The project site (GitHub Pages) counts visits with Google Analytics. The repository, its releases and its issues are on GitHub, under
+GitHub's privacy statement. Neither is part of the program.
+
+See also the [code signing policy](code-signing-policy.md).

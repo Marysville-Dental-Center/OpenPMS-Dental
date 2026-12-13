@@ -5,6 +5,9 @@ Open PMS - Dental is a fork of Open Dental (c) Open Dental Software, Inc. and co
 This file collects the notes of the version after 0.3.1 until it is released; the release renames it to `v<version>.md`. The notes of
 0.3.1 are [v0.3.1.md](v0.3.1.md).
 
+Releases are not code-signed yet: how to check this release's files is in the [code signing policy](../code-signing-policy.md), and what
+the program sends, and when, in the [privacy statement](../privacy.md).
+
 ## So far
 
 - **No false "Open Dental Service" alarm, and POP3 mail in the Inbox.** The program no longer watches for Open Dental's service (which
