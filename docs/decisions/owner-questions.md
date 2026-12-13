@@ -2647,3 +2647,13 @@ The questions asked, each with its recommendation (design section 11):
    the program folder, (d) keep UAC.
 4. With (a): the copier registers the service during one update (recommended), or the setup runs once on each workstation.
 5. Logs: `%LOCALAPPDATA%\OpenPMS-Dental\Logger` per user (recommended), or one folder under `%ProgramData%` opened to every user.
+
+## CH-RETRY: a same-channel retry when the payer may have the claim, and gallery G-CH-RETRY approved (2026-12-12)
+
+Asked whether Retry on the same channel stays allowed when the OpenPMS API says the payer may already have the failed claim
+(`MayBeWithPayer` true), the owner answered "Allow after warning (Recommended)": the question warns first, with No as the default answer,
+and staff who have checked the payer's site may still retry; Retry by Mail or by Fax gets the same warning. The specification's
+`retryClearinghouseDelivery` wording (a client offers a same-channel retry only when `MayBeWithPayer` is false) is changed to say a client
+warns. The owner approved G-CH-RETRY (Claims to Send's Failed view with Retry, Retry by Mail and Retry by Fax, and the two retry
+questions; [CH-RETRY](../port-notes/CH-RETRY.md)): "Approve". The approved pictures are in
+[approved.tsv](../../tests/WindowChecksTests/UiApproved/approved.tsv).

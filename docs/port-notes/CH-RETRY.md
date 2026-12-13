@@ -29,9 +29,9 @@ Claims are on the database path; the delivery is the API's, read and retried thr
 
 ## Where the build differs from the design
 
-- **Same channel when the payer may have the claim.** The specification says a client offers a same-channel retry only when
-  `MayBeWithPayer` is false and warns otherwise; as the owner's scheduling asked, the program allows it after the warning, whose default
-  answer is No. Retry by Mail or by Fax gets the same warning.
+- **Same channel when the payer may have the claim.** The program allows it after the warning, whose default answer is No; Retry by
+  Mail or by Fax gets the same warning. The owner decided this on 2026-12-12 ("Allow after warning (Recommended)"); the specification's
+  wording, which said a client offers a same-channel retry only when `MayBeWithPayer` is false, is changed to match.
 - **A channel that is the failed part's own** (Retry by Mail of a failed mail part) is sent as Retry (`{}`, the same key), so the two
   buttons cannot make two different requests for one retry.
 - **Several failed parts.** The key and the quoted reason are the first failed part's (by the API's order), as the row's reason is; the
@@ -55,7 +55,8 @@ Claims are on the database path; the delivery is the API's, read and retried thr
 
 G-CH-RETRY (`ClaimRetryGallery`; FitGallery state `FormClaimsHeld#retry`, `OPMS_CHRETRY_BEFORE=1` for Failed as main shows it; the
 questions by `Gallery_ClaimRetryQuestions`, `OPMS_CHRETRY_QUESTIONS`): Claims to Send's Failed at 100% and 150%, and the two questions
-(the payer cannot have the claim; it may) at 100% (Windows' own message box, drawn at this desktop's scale).
+(the payer cannot have the claim; it may) at 100% (Windows' own message box, drawn at this desktop's scale). Approved by the owner
+(2026-12-12, "Approve"; the after pictures are rows of [approved.tsv](../../tests/WindowChecksTests/UiApproved/approved.tsv)).
 
 ## For the API's service
 
