@@ -743,7 +743,7 @@ namespace OpenPmsDentalBusiness {
 			}
 
 			///<summary>Converts the XML string result from the EdgeExpress API to an XWebResponse. Throws exceptions.</summary>
-			private static XWebResponse CreateEdgeExpressXWebResponse(string result,EdgeExpressTransType edgeExpressTransactionType,bool isDirectPay) {
+			internal static XWebResponse CreateEdgeExpressXWebResponse(string result,EdgeExpressTransType edgeExpressTransactionType,bool isDirectPay) {
 				XWebResponse xResponse=new XWebResponse();
 				if(edgeExpressTransactionType.In(EdgeExpressTransType.CreditSale,EdgeExpressTransType.CreditAuth)) {
 					//The fields in the response depend on which URL is used to make the payment.
@@ -757,7 +757,7 @@ namespace OpenPmsDentalBusiness {
 					}
 				}
 				else if(edgeExpressTransactionType==EdgeExpressTransType.QueryPayment) {
-					string responseCode=WebSerializer.DeserializeNode(result,"RESPONSECODE");
+					string responseCode=ReadResponseCode(result);
 					XWebResponseCodes responseCodeEnum=PIn.Enum<XWebResponseCodes>(responseCode,defaultEnumOption:XWebResponseCodes.Undefined);
 					if(responseCodeEnum==XWebResponseCodes.InvalidReferenceError) {
 						//XWeb gives this code before the patient completes the transaction. They also give this code when the OrderId doesn't exist.
@@ -771,7 +771,7 @@ namespace OpenPmsDentalBusiness {
 					EdgeExpressTransType.CreditReturn,
 					EdgeExpressTransType.CreditOnlineCapture)
 				) {
-					string responseCode=WebSerializer.DeserializeNode(result,"RESPONSECODE");
+					string responseCode=ReadResponseCode(result);
 					XWebResponseCodes responseCodeEnum=PIn.Enum<XWebResponseCodes>(responseCode,defaultEnumOption:XWebResponseCodes.Undefined);
 					if(responseCodeEnum==XWebResponseCodes.InvalidReferenceError) {
 						string transaction=WebSerializer.DeserializeNode(result,"TRANSACTIONID");
@@ -781,7 +781,9 @@ namespace OpenPmsDentalBusiness {
 					xResponse=ConvertEdgeExpressResponse(result);
 				}
 				else if(edgeExpressTransactionType==EdgeExpressTransType.AliasDelete) {
-					xResponse.XWebResponseCode=PIn.Enum<XWebResponseCodes>(WebSerializer.DeserializeNode(result,"RESPONSECODE"));
+					//ResponseCode is set too: callers that read it got 0 (Approval) for every answer before (CARD-DESK).
+					xResponse.XWebResponseCode=PIn.Enum<XWebResponseCodes>(ReadResponseCode(result),defaultEnumOption:XWebResponseCodes.Undefined);
+					xResponse.ResponseCode=(int)xResponse.XWebResponseCode;
 					xResponse.ResponseDescription=WebSerializer.DeserializeNode(result,"RESPONSEDESCRIPTION");
 					if(xResponse.XWebResponseCode==XWebResponseCodes.AliasSuccess) {
 						xResponse.TransactionStatus=XWebTransactionStatus.EdgeExpressAliasDeleted;//Not Tracked by eConnector.
@@ -791,7 +793,8 @@ namespace OpenPmsDentalBusiness {
 					}
 				}
 				else if(edgeExpressTransactionType==EdgeExpressTransType.AliasUpdate) {
-					xResponse.XWebResponseCode=PIn.Enum<XWebResponseCodes>(WebSerializer.DeserializeNode(result,"RESPONSECODE"));
+					xResponse.XWebResponseCode=PIn.Enum<XWebResponseCodes>(ReadResponseCode(result),defaultEnumOption:XWebResponseCodes.Undefined);
+					xResponse.ResponseCode=(int)xResponse.XWebResponseCode;
 					xResponse.ResponseDescription=WebSerializer.DeserializeNode(result,"RESPONSEDESCRIPTION");
 					if(xResponse.XWebResponseCode==XWebResponseCodes.AliasSuccess) {
 						xResponse.TransactionStatus=XWebTransactionStatus.EdgeExpressAliasUpdated;//Not Tracked by eConnector.
@@ -803,13 +806,33 @@ namespace OpenPmsDentalBusiness {
 				return xResponse;
 			}
 
+			///<summary>The answer's RESPONSECODE. Throws the no-answer ODException (XWebResponse.GetNoAnswerMessage) when it is missing or blank: whether
+			///the card processor acted is not known (CARD-DESK B1).</summary>
+			private static string ReadResponseCode(string result) {
+				string responseCode=WebSerializer.DeserializeNode(result,"RESPONSECODE",doThrowIfNotFound:false);
+				if(string.IsNullOrWhiteSpace(responseCode)) {
+					throw new ODException(XWebResponse.GetNoAnswerMessage());
+				}
+				return responseCode.Trim();
+			}
+
+			///<summary>True if xWebResponse, as ConvertEdgeExpressResponse made it, is an approval with an approved amount (APPROVEDAMOUNT above zero):
+			///that is what the card was charged, and it is kept in place of the amount asked for (CARD-DESK B3).</summary>
+			internal static bool IsApprovedAmount(XWebResponse xWebResponse) {
+				return xWebResponse.XWebResponseCode==XWebResponseCodes.Approval && xWebResponse.Amount>0;
+			}
+
 			///<summary>Converts the XML string result from the EdgeExpress API for a QueryPayment to an XWebResponse.</summary>
-			private static XWebResponse ConvertEdgeExpressResponse(string result) {
+			internal static XWebResponse ConvertEdgeExpressResponse(string result) {
 				EdgeExpressResponse eeResponse;
 				using(StringReader sr = new StringReader(result)) {
 					//XWeb's xml references this class as RESULT but OD wants to deserialize to a class called EdgeExpressResponse. 
 					//We must explicitly specific the XmlRoot node name here to make that conversion.	
 					eeResponse=(EdgeExpressResponse)new XmlSerializer(typeof(EdgeExpressResponse),new XmlRootAttribute("RESULT")).Deserialize(sr);
+				}
+				//Without RESPONSECODE the code reads 0, which is Approval. No code is no answer: the charge is in doubt (owner, 2026-12-13, CARD-DESK B1).
+				if(!eeResponse.RESPONSECODESpecified) {
+					throw new ODException(XWebResponse.GetNoAnswerMessage());
 				}
 				//if we don't get a valid exp date back in response, set AccountExpirationDate to the default "0001-01-01"
 				DateTime expDate = DateTime.MinValue;
@@ -895,7 +918,10 @@ namespace OpenPmsDentalBusiness {
 				}
 				try {
 					XWebResponse response=SendEdgeExpressRequest(patNum,EdgeExpressTransType.CreditSale,isHostPay:false,isWebPayment,amount,			doCreateAlias:false,alias:alias,allowDuplicates:allowDuplicates,clinicNum:clinicNum);
-					response.Amount=amount;
+					//An approval keeps the amount the card processor approved (APPROVEDAMOUNT); otherwise the row records the amount asked for (CARD-DESK B3).
+					if(!IsApprovedAmount(response)) {
+						response.Amount=amount;
+					}
 					response.PayNote=payNote;
 					response.CCSource=ccSource;
 					FinishEdgeExpressUrlRequest(response);
@@ -973,7 +999,7 @@ namespace OpenPmsDentalBusiness {
 					return response;
 				}
 				catch(Exception ex) {
-					throw new ODException("Error creating return request.",ex);
+					throw new ODException("Error creating return request. "+ex.Message,ex);
 				}
 			}
 
@@ -986,7 +1012,7 @@ namespace OpenPmsDentalBusiness {
 					return response;
 				}
 				catch(Exception ex) {
-					throw new ODException("Error creating return request.",ex);
+					throw new ODException("Error creating return request. "+ex.Message,ex);
 				}
 			}
 
@@ -1121,6 +1147,9 @@ namespace OpenPmsDentalBusiness {
 						xWebResponseUpdate=xWebResponseNew;
 						//ResponseCode came over as an int from XML. We need to convert that the XWebResponseCode enum here. Note we are using the otkOutput.ResponseCode (not the otkOld.ResponseCode).
 						xWebResponseUpdate.XWebResponseCode=XWebResponse.ConvertResponseCode(xWebResponseUpdate.ResponseCode);
+						//The amount the card processor approved (APPROVEDAMOUNT), before SetPersistentFields puts back the amount asked for.
+						bool isApprovedAmount=IsApprovedAmount(xWebResponseNew);
+						double amountApproved=xWebResponseNew.Amount;
 						//Save existing fields from the old db version to the new db version.
 						xWebResponseUpdate.SetPersistentFields(
 							xWebResponseOld.XWebResponseNum,
@@ -1139,9 +1168,13 @@ namespace OpenPmsDentalBusiness {
 						//finds the row (XWebResponses.GetOneByPaymentNum) for a void or return. An approval for existingPayment, or a payment created below,
 						//replaces it.
 						xWebResponseUpdate.PaymentNum=(xWebResponseDb??xWebResponseOld).PaymentNum;
-						//The credit card's ExpDate will only be valid when we actually completed a payment.
-						if(!string.IsNullOrEmpty(xWebResponseUpdate.ExpDate)) {
-							xWebResponseUpdate.AccountExpirationDate=XWebResponse.ConvertExpDate(xWebResponseUpdate.ExpDate);
+						//An approval keeps the amount that was approved, which is what the card was charged (owner, 2026-12-13, CARD-DESK B3).
+						if(isApprovedAmount) {
+							xWebResponseUpdate.Amount=amountApproved;
+						}
+						//The credit card's ExpDate will only be valid when we actually completed a payment. One that can't be read changes nothing (CARD-DESK B4).
+						if(XWebResponse.TryConvertExpDate(xWebResponseUpdate.ExpDate,out DateTime dateExpiration)) {
+							xWebResponseUpdate.AccountExpirationDate=dateExpiration;
 						}
 						bool doInsertCreditCard=false;
 						bool doInsertPayment=false;
@@ -1171,6 +1204,9 @@ namespace OpenPmsDentalBusiness {
 								xWebResponseUpdate.TransactionStatus=XWebTransactionStatus.EdgeExpressExpired;
 								break;
 							case XWebResponseCodes.Declined:
+								//No charge was made. There is no declined status: EdgeExpressExpired settles the row, and XWebResponseCode still says
+								//Declined (owner, 2026-12-13, CARD-DESK B3). Before, the status stayed 0 (HpfMonitoringError).
+								xWebResponseUpdate.TransactionStatus=XWebTransactionStatus.EdgeExpressExpired;
 								break;
 							case XWebResponseCodes.PartialApproval:
 							case XWebResponseCodes.OtkSuccess:
@@ -1185,7 +1221,18 @@ namespace OpenPmsDentalBusiness {
 							isSettled=true;
 						}
 						if(isActedOn && doInsertCreditCard) {
-							CreditCards.InsertFromXWeb(xWebResponseUpdate);
+							//The row is settled with the card processor's answer. A card on file that can't be saved must not undo that (the catch below
+							//would set the row back to pending and the finally write it over the settled row): note it and go on (CARD-DESK B3).
+							try {
+								CreditCards.InsertFromXWeb(xWebResponseUpdate);
+							}
+							catch(Exception ex) {
+								string debugError="Card on file not saved: "+ex.Message;
+								xWebResponseUpdate.DebugError=string.IsNullOrEmpty(xWebResponseUpdate.DebugError) ? debugError
+									: xWebResponseUpdate.DebugError+"\r\n"+debugError;
+								ODException.SwallowAnyException(() => Logger.WriteLine("XWebResponseNum "+xWebResponseUpdate.XWebResponseNum
+									+": the card on file was not saved ("+ex.GetType().Name+"); see the row's DebugError.","EdgeExpress"));
+							}
 						}
 						if(isActedOn && doInsertPayment) {
 							//Insert Payment, PaySplit, and set FK.
@@ -1303,6 +1350,10 @@ namespace OpenPmsDentalBusiness {
 							break;
 						case XWebTransactionStatus.EdgeExpressExpired:
 						case XWebTransactionStatus.EdgeExpressMonitoringError:
+							if(xWebResponseProcessed.XWebResponseCode==XWebResponseCodes.Declined) {
+								reconcileResult.CountDeclined++;//A decline settles as EdgeExpressExpired (CARD-DESK B3).
+								break;
+							}
 							reconcileResult.CountExpired++;
 							break;
 						case XWebTransactionStatus.EdgeExpressPending:

@@ -1110,6 +1110,7 @@ namespace OpenPmsDentalBusiness {
 			//An ACH payment is tracked by its PaySimple payment ID until it settles or fails (PaySimpleAchStatusSync).
 			string externalId="";
 			PaymentStatus paymentStatus=PaymentStatus.None;
+			bool doCreatePayment=true;//False for a validation error: no $0 payment (CARD-DESK B2).
 			try {
 				PaySimple.ApiResponse response=PaySimple.MakePaymentByToken(patCur,new CreditCard() {
 					CreditCardNum=chargeData.RecurringCharge.CreditCardNum,
@@ -1153,8 +1154,17 @@ namespace OpenPmsDentalBusiness {
 				}
 			}
 			catch(Exception ex) {
-				MarkDeclined(chargeData,Lans.g(_lanThis,"Error processing card:")+" "+ex.Message,LogLevel.Information);
-				chargeData.IsDeclinedByProcessor=chargeData.IsDeclinedByProcessor && IsPaySimpleDecline(ex);//Only PaySimple's own decline e-mails the patient.
+				if(ex is PaySimpleException && chargeData.RecurringCharge.ChargeStatus!=RecurringChargeStatus.ChargeSuccessful) {
+					//PaySimple refused the request with its error object (a validation error): nothing was charged and the card did not decline. Report
+					//it and leave the card alone: marked failed, not declined (so "inactivate declined cards" doesn't touch it), and no $0 payment
+					//(owner, 2026-12-13, CARD-DESK B2).
+					MarkFailed(chargeData,Lans.g(_lanThis,"Error processing card:")+" "+ex.Message);
+					doCreatePayment=false;
+				}
+				else {
+					MarkDeclined(chargeData,Lans.g(_lanThis,"Error processing card:")+" "+ex.Message,LogLevel.Information);
+					chargeData.IsDeclinedByProcessor=chargeData.IsDeclinedByProcessor && IsPaySimpleDecline(ex);//Only PaySimple's own decline e-mails the patient.
+				}
 				string clinicDesc="";
 				if(PrefC.HasClinicsEnabled && dictClinicNumDesc.ContainsKey(clinicNumCur)) {
 					clinicDesc=dictClinicNumDesc[clinicNumCur];
@@ -1162,8 +1172,10 @@ namespace OpenPmsDentalBusiness {
 				AddErrorToStrb(strBuilderResultText,ex.Message,clinicDesc);
 			}
 			finally {
-				CreatePayment(patCur,chargeData,strBuilderResultText.ToString(),resultAmt,receipt,chargeData.CCSource,externalId:externalId,
-					paymentStatus:paymentStatus);
+				if(doCreatePayment) {
+					CreatePayment(patCur,chargeData,strBuilderResultText.ToString(),resultAmt,receipt,chargeData.CCSource,externalId:externalId,
+						paymentStatus:paymentStatus);
+				}
 				strBuilderResultFile.AppendLine(strBuilderResultText.ToString());//add to the file string builder
 			}
 		}

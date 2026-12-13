@@ -205,6 +205,38 @@ namespace M2RECURTests {
 		}
 
 		[TestMethod]
+		public void ValidationError_ReportedWithTheCardUntouched_NoPayment() {
+			//CARD-DESK B2 (owner, 2026-12-13): PaySimple refuses the charge with its error object (HTTP 400). Nothing was charged and the card did
+			//not decline: the charge is marked failed, not declined (so "inactivate declined cards" leaves the card alone), nobody is e-mailed and no
+			//$0 payment is posted.
+			SetUpPaySimple(hasCredentials:true);
+			bool isInactivateDeclinedBefore=PrefC.GetBool(PrefName.RecurringChargesInactivateDeclinedCards);
+			Prefs.UpdateBool(PrefName.RecurringChargesInactivateDeclinedCards,true);
+			try {
+				Patient patient=RecurDb.CreatePatient("PsInvalid",email:"ps.invalid@example.com");
+				RecurringChargeData chargeData=MakePaySimpleCharge(patient,40);
+				string json="{\"Meta\":{\"Errors\":{\"ErrorCode\":\"InvalidInput\",\"ErrorMessages\":[{\"Field\":\"Amount\",\"Message\":\"Amount is not valid (synthetic)\"}]},"
+					+"\"HttpStatus\":\"BadRequest\",\"HttpStatusCode\":400,\"PagingDetails\":null},\"Response\":null}";
+				_fakePaySimpleHandler.Enqueue(request => new HttpResponseMessage(HttpStatusCode.BadRequest) { Content=new StringContent(json,Encoding.UTF8,"application/json") });
+				StringBuilder strBuilderResultFile=new StringBuilder();
+				_testChargerator.SendPaySimple(chargeData,strBuilderResultFile);
+				RecurringChargeFailEmailResult result=_testChargerator.SendFailEmailIfNeeded(chargeData);
+				Assert.AreEqual(RecurringChargeStatus.ChargeFailed,chargeData.RecurringCharge.ChargeStatus,"Failed, not declined.");
+				Assert.IsFalse(chargeData.IsDeclinedByProcessor);
+				StringAssert.Contains(chargeData.RecurringCharge.ErrorMsg,"Error processing card:");
+				StringAssert.Contains(chargeData.RecurringCharge.ErrorMsg,"Amount is not valid (synthetic)");
+				StringAssert.Contains(strBuilderResultFile.ToString(),"Amount is not valid (synthetic)","Reported in the results file.");
+				Assert.AreEqual(RecurringChargeFailEmailStatus.NotNeeded,result.Status);
+				Assert.AreEqual(0,_listEmailMessagesSent.Count);
+				Assert.AreEqual("0",DataCore.GetScalar("SELECT COUNT(*) FROM payment WHERE PatNum="+POut.Long(patient.PatNum)),"No $0 payment.");
+				Assert.AreEqual(1,_fakePaySimpleHandler.ListRequests.Count(x => x=="POST /v4/payment"));
+			}
+			finally {
+				Prefs.UpdateBool(PrefName.RecurringChargesInactivateDeclinedCards,isInactivateDeclinedBefore);
+			}
+		}
+
+		[TestMethod]
 		public void ChargedThenAnErrorAfterwards_NoEmail() {
 			//PaySimple approves the charge, then the card row is gone when SendPaySimple reads it back (deleted during the run): the code after the
 			//charge throws, and the catch calls MarkDeclined on a charge that went through.

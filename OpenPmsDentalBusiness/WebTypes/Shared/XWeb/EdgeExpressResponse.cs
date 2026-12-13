@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using System.Xml.Serialization;
 
 namespace OpenPmsDentalBusiness.WebTypes.Shared.XWeb {
 	///<summary>All the fields from an Edge Express API response.</summary>
@@ -31,6 +32,9 @@ namespace OpenPmsDentalBusiness.WebTypes.Shared.XWeb {
 		public string PROCESSORRESPONSE;
 		public int RECEIPTID;
 		public int RESPONSECODE;
+		///<summary>Set by XmlSerializer when the answer has a RESPONSECODE element. Without one, RESPONSECODE stays 0, which is Approval.</summary>
+		[XmlIgnore]
+		public bool RESPONSECODESpecified;
 		public string RESPONSEDESCRIPTION;
 		public string RETURNID;
 		public string STATE;

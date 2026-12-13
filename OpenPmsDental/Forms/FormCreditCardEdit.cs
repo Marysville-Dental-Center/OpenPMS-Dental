@@ -531,7 +531,14 @@ namespace OpenPmsDental {
 			//Delete the archived X-Charge token 
 			if(!hasDuplicateXCharge && ((_isEdgeExpressEnabled || _isXChargeEnabled) && CreditCardCur.XChargeToken!="")) {
 				if(CreditCardCur.IsXWeb()) {
-					OpenPmsDentalBusiness.WebTypes.Shared.XWeb.XWebs.DeleteCreditCard(_patient.PatNum,CreditCardCur.CreditCardNum);//Also deletes cc from db
+					try {
+						OpenPmsDentalBusiness.WebTypes.Shared.XWeb.XWebs.DeleteCreditCard(_patient.PatNum,CreditCardCur.CreditCardNum);//Also deletes cc from db
+					}
+					catch(ODException ex) {
+						//A refusal, or no clear answer from the card processor (CARD-DESK): the card stays on file.
+						MessageBox.Show(ex.Message);
+						return;
+					}
 				}
 				else if(CreditCardCur.CCSource==CreditCardSource.EdgeExpressRCM || CreditCardCur.CCSource==CreditCardSource.EdgeExpressCNP || CreditCardCur.CCSource==CreditCardSource.EdgeExpressPaymentPortal) {
 					Cursor=Cursors.WaitCursor;
@@ -545,7 +552,8 @@ namespace OpenPmsDental {
 					catch(Exception ex) {
 						try {
 							XWebResponse xWebResponse=EdgeExpress.CNP.DeleteAlias(_patient.PatNum,CreditCardCur.XChargeToken);
-							if(PIn.Enum<XWebResponseCodes>(xWebResponse.ResponseCode)==XWebResponseCodes.Approval) {
+							//Done only on an approval or alias success read from the answer (ResponseCode was never set here, so every answer passed; CARD-DESK).
+							if(xWebResponse.XWebResponseCode==XWebResponseCodes.Approval || xWebResponse.XWebResponseCode==XWebResponseCodes.AliasSuccess) {
 								ex.DoNothing();
 							}
 							else {
@@ -733,7 +741,8 @@ namespace OpenPmsDental {
 					catch(Exception ex) {
 						try {
 							XWebResponse xWebResponse=EdgeExpress.CNP.UpdateAlias(_patient.PatNum,CreditCardCur.XChargeToken,CreditCardCur.CCExpiration);
-							if(PIn.Enum<XWebResponseCodes>(xWebResponse.ResponseCode)==XWebResponseCodes.Approval) {
+							//Done only on an approval or alias success read from the answer (ResponseCode was never set here, so every answer passed; CARD-DESK).
+							if(xWebResponse.XWebResponseCode==XWebResponseCodes.Approval || xWebResponse.XWebResponseCode==XWebResponseCodes.AliasSuccess) {
 								//CNP was successful, don't throw error.
 								ex.DoNothing();
 							}

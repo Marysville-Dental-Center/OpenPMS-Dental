@@ -1,5 +1,9 @@
 ﻿using OpenPmsDentalBusiness;
 using System;
+using System.Globalization;
+using System.IO;
+using System.Xml;
+using System.Xml.Linq;
 using System.Xml.Serialization;
 using CodeBase;
 
@@ -129,15 +133,57 @@ namespace OpenPmsDentalBusiness {
 			return XWebResponseCodes.Undefined;
 		}
 
-		///<summary>Returned from XWeb Gateway as a string. Helper method to convert to DateTime. Format is yyMM from XWeb gateway</summary>
-		public static DateTime ConvertExpDate(string expDate) {
+		///<summary>Returned from XWeb Gateway as a string: four digits, MMyy. Sets dateExpiration to the first of that month in 20yy and returns true.
+		///Returns false, with dateExpiration DateTime.MinValue, for a blank or unreadable value, so no made-up date (Open Dental's 1880-01-01)
+		///reaches a card on file.</summary>
+		public static bool TryConvertExpDate(string expDate,out DateTime dateExpiration) {
+			dateExpiration=DateTime.MinValue;
+			if(expDate==null) {
+				return false;
+			}
+			string expDateTrimmed=expDate.Trim();
+			if(expDateTrimmed.Length!=4) {
+				return false;
+			}
+			if(!int.TryParse(expDateTrimmed.Substring(0,2),NumberStyles.None,CultureInfo.InvariantCulture,out int month)
+				|| !int.TryParse(expDateTrimmed.Substring(2,2),NumberStyles.None,CultureInfo.InvariantCulture,out int year)
+				|| month<1 || month>12)
+			{
+				return false;
+			}
+			//Add 2000 to the year and expire on first of month.
+			dateExpiration=new DateTime(2000+year,month,1);
+			return true;
+		}
+
+		///<summary>True if the root of the card processor's XML answer has an element named elementName (exact case, as XmlSerializer reads it)
+		///with a value. An answer without its response code deserializes with the code 0, which is Approval, so the code's presence is checked
+		///here first. False for XML that can't be read.</summary>
+		public static bool HasElementValue(string xml,string elementName) {
+			if(string.IsNullOrEmpty(xml)) {
+				return false;
+			}
+			XmlReaderSettings xmlReaderSettings=new XmlReaderSettings();
+			xmlReaderSettings.DtdProcessing=DtdProcessing.Prohibit;
+			xmlReaderSettings.XmlResolver=null;
 			try {
-				//Add 2000 to the year and expire on first of month.				
-				return new DateTime(2000+int.Parse(expDate.Substring(2,2)),int.Parse(expDate.Substring(0,2)),1);
+				using StringReader stringReader=new StringReader(xml);
+				using XmlReader xmlReader=XmlReader.Create(stringReader,xmlReaderSettings);
+				XElement xElementRoot=XElement.Load(xmlReader);
+				XElement xElement=xElementRoot.Element(elementName);
+				return xElement!=null && !string.IsNullOrWhiteSpace(xElement.Value);
 			}
-			catch {
-				return new DateTime(1880,1,1);
+			catch(XmlException ex) {
+				ex.DoNothing();//Unreadable XML has no response code; the caller reports that.
+				return false;
 			}
+		}
+
+		///<summary>What staff see when the card processor's answer has no response code: whether the charge, void, return or card deletion went
+		///through is not known, so nothing is recorded as done.</summary>
+		public static string GetNoAnswerMessage() {
+			return Lans.g("XWebs","The card processor gave no clear answer, so Open PMS cannot tell whether this went through. "
+				+"Check the transaction in the card processor's portal before trying again.");
 		}
 
 		///<summary>These fields should persist from instance to instance for the same OTK.</summary>

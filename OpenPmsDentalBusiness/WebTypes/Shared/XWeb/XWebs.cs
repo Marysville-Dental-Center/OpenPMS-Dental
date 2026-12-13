@@ -56,6 +56,22 @@ namespace OpenPmsDentalBusiness.WebTypes.Shared.XWeb {
 			return new XWebInputDTGDeleteAlias(patNum,creditCardNum,logSource).GenerateOutput(doThrowWhenOnlinePaymentsDisabled:false);//Allow the card to be deleted even if online payments are turned off.
 		}
 
+		///<summary>Copies the Decline Minimizer's card information from a payment's answer onto creditCard, and returns true if anything changed.
+		///Only a real value is copied: an answer with no expiry, or one that can't be read, leaves the card's expiry as it is, and a blank masked
+		///number leaves the card's (owner, 2026-12-13, CARD-DESK B4).</summary>
+		internal static bool ApplyDeclineMinimizer(CreditCard creditCard,XWebResponse response) {
+			bool isChanged=false;
+			if(XWebResponse.TryConvertExpDate(response.ExpDate,out DateTime dateExpiration) && creditCard.CCExpiration!=dateExpiration) {
+				creditCard.CCExpiration=dateExpiration;
+				isChanged=true;
+			}
+			if(!string.IsNullOrWhiteSpace(response.MaskedAcctNum) && creditCard.CCNumberMasked!=response.MaskedAcctNum) {
+				creditCard.CCNumberMasked=response.MaskedAcctNum;
+				isChanged=true;
+			}
+			return isChanged;
+		}
+
 		#endregion
 
 		#region Events
@@ -229,14 +245,20 @@ namespace OpenPmsDentalBusiness.WebTypes.Shared.XWeb {
 			///<summary>Once XWeb Gateway response had been generated, the inheritor of this class may process it and add it to by overriding this method.</summary>
 			protected abstract void PostProcessOutput(XWebResponse response);
 			///<summary>Convert output (in xml) from the XWeb gateway to GatewayResponse.</summary>
-			private static XWebResponse CreateGatewayResponse(string xml) {
+			internal static XWebResponse CreateGatewayResponse(string xml) {
+				//An answer with no ResponseCode would deserialize with code 0, which is Approval. No code is no answer: whether the gateway acted is
+				//not known, so nothing may be recorded as done (owner, 2026-12-13, CARD-DESK B1).
+				if(!XWebResponse.HasElementValue(xml,"ResponseCode")) {
+					throw new ODException(XWebResponse.GetNoAnswerMessage());
+				}
 				using(StringReader sr = new StringReader(xml)) {
-					//XWeb's xml references this class as GatewayResponse but OD wants to deserialize to a class called XWebResponse. 
-					//We must explicitly specific the XmlRoot node name here to make that conversion.	
+					//XWeb's xml references this class as GatewayResponse but OD wants to deserialize to a class called XWebResponse.
+					//We must explicitly specific the XmlRoot node name here to make that conversion.
 					XWebResponse ret=(XWebResponse)(new XmlSerializer(typeof(XWebResponse),new XmlRootAttribute("GatewayResponse")).Deserialize(sr));
 					//Convert int to XWebStatus.
 					ret.XWebResponseCode=XWebResponse.ConvertResponseCode(ret.ResponseCode);
-					ret.AccountExpirationDate=XWebResponse.ConvertExpDate(ret.ExpDate);
+					//No expiry, or one that can't be read, is left at MinValue (the column's default), never a made-up date (CARD-DESK B4).
+					XWebResponse.TryConvertExpDate(ret.ExpDate,out ret.AccountExpirationDate);
 					return ret;
 				}
 			}
@@ -470,16 +492,7 @@ namespace OpenPmsDentalBusiness.WebTypes.Shared.XWeb {
 						response.GetFormattedNote(InsertPositivePayment),"",_ccSource,response.LogGuid);//todo: create a formatted receipt to show the web user after the payment has been accepted
 				}
 				//XWeb's Decline Minimizer will pass us back updated card information. Update our copy when necessary.
-				bool update=false;
-				if(_cc.CCExpiration!=response.AccountExpirationDate) {
-					_cc.CCExpiration=response.AccountExpirationDate;
-					update=true;
-				}
-				if(_cc.CCNumberMasked!=response.MaskedAcctNum) {
-					_cc.CCNumberMasked=response.MaskedAcctNum;
-					update=true;
-				}
-				if(update) {
+				if(ApplyDeclineMinimizer(_cc,response)) {
 					CreditCards.Update(_cc);
 				}
 			}

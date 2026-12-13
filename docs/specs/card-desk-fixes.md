@@ -4,7 +4,8 @@ Front-desk card payments (the desk) stay in the program: card data never reaches
 ([OS-BILLING](../port-notes/OS-BILLING.md)), the API's service found four bugs in the card code the program and the service share, and the
 owner chose a fix for each ("fix", given in the service session on 2026-12-13;
 [owner-questions.md](../decisions/owner-questions.md#card-desk-four-card-code-bugs-fixed-2026-12-13)). Three of them are reached by the
-desk. This package fixes them in the program's copy of the code, the same way the API now does. Package **CARD-DESK**. Status: **design**.
+desk. This package fixes them in the program's copy of the code, the same way the API now does. Package **CARD-DESK**. Status: **built**
+([port note CARD-DESK](../port-notes/CARD-DESK.md)).
 
 ## Contents
 
@@ -145,7 +146,7 @@ No network: the card processor is faked through `XWebs.Mock`, PaySimple through 
 |---|---|
 | 1 | This design, listed in [docs/README.md](../README.md). |
 | 2 | The fixes (section 3) and tests (section 6); a full `OpenDental.Local.slnf` build; the VendorDirect, M2RECUR and payment window suites. |
-| 3 | The port note CARD-DESK with the new text; a line in the release notes. The owner's choices are in owner-questions.md with this design. |
+| 3 | [Port note CARD-DESK](../port-notes/CARD-DESK.md) with the new text; a line in the release notes. The owner's choices are in owner-questions.md with this design. |
 
 ## 8. Questions for the owner
 

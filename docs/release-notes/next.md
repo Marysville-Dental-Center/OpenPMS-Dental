@@ -10,6 +10,12 @@ the program sends, and when, in the [privacy statement](../privacy.md).
 
 ## So far
 
+- **Card answers that say nothing are not approvals.** When the card processor's answer has no response code, an X-Web void, return or
+  card deletion, and an EdgeExpress void, return or capture, now stop with "The card processor gave no clear answer ... Check the
+  transaction in the card processor's portal before trying again." instead of being recorded as done. An EdgeExpress decline is saved as
+  settled, an approval keeps the amount the processor approved, and a card on file that can't be saved no longer sets the payment back to
+  pending. The Decline Minimizer no longer writes a blank or made-up (1880) expiry onto a card, and a PaySimple validation error in
+  recurring charges is reported without marking the card declined or posting a $0 payment. ([Port note](../port-notes/CARD-DESK.md).)
 - **No false "Open Dental Service" alarm, and POP3 mail in the Inbox.** The program no longer watches for Open Dental's service (which
   Open PMS does not run) and no longer raises the "Open Dental Service is down" alert; the E-mail Inbox downloads POP3 addresses' mail
   itself, as it already did for Gmail and Microsoft 365. ([Port note](../port-notes/OD-MONITOR.md).)

@@ -501,6 +501,94 @@ namespace VendorDirectTests.EdgeExpressTests {
 		}
 
 		[TestMethod]
+		public void ProcessTransaction_DeclineSettlesAsExpired_WithItsCode() {
+			//CARD-DESK B3: a decline left the status at 0 (HpfMonitoringError). There is no declined status: EdgeExpressExpired ("no charge made").
+			XWebResponse xWebResponse=InsertPending(2,DateTime.Now.AddMinutes(5));
+			FakeGateway(Answer("001","<APPROVEDAMOUNT>0.00</APPROVEDAMOUNT>"));
+			XWebResponse xWebResponseProcessed=EdgeExpress.CNP.ProcessTransaction(xWebResponse,null,doCreatePayment:false);
+			Assert.AreEqual(XWebTransactionStatus.EdgeExpressExpired,xWebResponseProcessed.TransactionStatus);
+			Assert.AreEqual(XWebResponseCodes.Declined,xWebResponseProcessed.XWebResponseCode);
+			XWebResponse xWebResponseDb=XWebResponses.GetOne(xWebResponse.XWebResponseNum);
+			Assert.AreEqual(XWebTransactionStatus.EdgeExpressExpired,xWebResponseDb.TransactionStatus);
+			Assert.AreEqual(XWebResponseCodes.Declined,xWebResponseDb.XWebResponseCode);
+			Assert.AreEqual(25,xWebResponseDb.Amount,0.001,"A decline records the amount asked for, as before.");
+			//Reconciliation still counts it a decline.
+			XWebResponse xWebResponseOld=InsertPending(2,DateTime.Now.Subtract(EdgeExpress.CNP.ReconcileDelay).AddMinutes(-1));
+			EdgeExpressReconcileResult reconcileResult=EdgeExpress.CNP.ReconcilePending();
+			Assert.AreEqual(1,reconcileResult.CountChecked);
+			Assert.AreEqual(1,reconcileResult.CountDeclined);
+			Assert.AreEqual(0,reconcileResult.CountExpired);
+			Assert.AreEqual(XWebTransactionStatus.EdgeExpressExpired,XWebResponses.GetOne(xWebResponseOld.XWebResponseNum).TransactionStatus);
+			Assert.AreEqual(0,CountAlerts());
+		}
+
+		[TestMethod]
+		public void ProcessTransaction_ApprovalKeepsTheApprovedAmount() {
+			//CARD-DESK B3: SetPersistentFields put the amount asked for (25) over APPROVEDAMOUNT.
+			XWebResponse xWebResponse=InsertPending(2,DateTime.Now.AddMinutes(5));
+			Payment payment=new Payment();
+			payment.PayNum=9010;
+			payment.ClinicNum=2;
+			FakeGateway(Approval(20));
+			XWebResponse xWebResponseProcessed=EdgeExpress.CNP.ProcessTransaction(xWebResponse,payment);
+			Assert.AreEqual(XWebTransactionStatus.EdgeExpressCompletePaymentApproved,xWebResponseProcessed.TransactionStatus);
+			Assert.AreEqual(20,xWebResponseProcessed.Amount,0.001);
+			Assert.AreEqual(20,XWebResponses.GetOne(xWebResponse.XWebResponseNum).Amount,0.001);
+			Assert.AreEqual(new DateTime(2030,12,1),XWebResponses.GetOne(xWebResponse.XWebResponseNum).AccountExpirationDate);
+		}
+
+		[TestMethod]
+		public void ProcessTransaction_CardSaveFails_RowStaysApproved() {
+			//CARD-DESK B3: the approval came with an alias, but the card on file can't be saved (no masked number in the answer). The catch used to
+			//set the settled row back to pending and the finally wrote that over it.
+			XWebResponse xWebResponse=InsertPending(2,DateTime.Now.AddMinutes(5),paymentNum:83);
+			Payment payment=new Payment();
+			payment.PayNum=83;
+			payment.ClinicNum=2;
+			FakeGateway(Answer("000","<TRANSACTIONID>T1002</TRANSACTIONID><APPROVALCODE>A22222</APPROVALCODE><APPROVEDAMOUNT>25</APPROVEDAMOUNT>"
+				+"<ALIAS>ALIAS-5151</ALIAS><TRANSACTIONTYPE>CREDITSALE</TRANSACTIONTYPE>"));
+			XWebResponse xWebResponseProcessed=EdgeExpress.CNP.ProcessTransaction(xWebResponse,payment);
+			Assert.AreEqual(XWebTransactionStatus.EdgeExpressCompletePaymentApproved,xWebResponseProcessed.TransactionStatus,xWebResponseProcessed.DebugError);
+			XWebResponse xWebResponseDb=XWebResponses.GetOne(xWebResponse.XWebResponseNum);
+			Assert.AreEqual(XWebTransactionStatus.EdgeExpressCompletePaymentApproved,xWebResponseDb.TransactionStatus,"The settled row stays settled.");
+			Assert.AreEqual(XWebResponseCodes.Approval,xWebResponseDb.XWebResponseCode);
+			Assert.AreEqual(83,xWebResponseDb.PaymentNum,"The charge stays linked to its payment.");
+			StringAssert.Contains(xWebResponseDb.DebugError,"Card on file not saved");
+			Assert.AreEqual(0,CountCreditCards());
+		}
+
+		[TestMethod]
+		public void ProcessPaymentDirect_NoResponseCode_IsNoAnswer_AndWritesNoRow() {
+			//CARD-DESK B1: the direct-pay answer with no RESPONSECODE was read as an approval (recurring charges only).
+			AddCreds(0,"800000000009","DirectPayKeyForPractice000000009","80000009");
+			ProgramProperties.RefreshCache();
+			try {
+				FakeGateway("<RESULT><RESPONSEDESCRIPTION>APPROVAL</RESPONSEDESCRIPTION><TRANSACTIONID>T1003</TRANSACTIONID>"
+					+"<APPROVEDAMOUNT>25.00</APPROVEDAMOUNT></RESULT>");
+				CodeBase.ODException odException=AssertEx.Throws<CodeBase.ODException>(() => EdgeExpress.CNP.ProcessPaymentDirect(PAT_NUM,"Recurring",25,
+					CreditCardSource.EdgeExpressCNP,false,"ALIAS-6161",false,new List<CreditCardSource> { CreditCardSource.EdgeExpressCNP }));
+				Assert.IsNotNull(odException.InnerException);
+				Assert.AreEqual(XWebResponse.GetNoAnswerMessage(),odException.InnerException.Message);
+				Assert.AreEqual(1,_listRequests.Count);
+				Assert.AreEqual("0",DataCore.GetScalar("SELECT COUNT(*) FROM xwebresponse"),"Nothing is recorded as charged.");
+				//With a code, an approval keeps the approved amount.
+				FakeGateway(Approval(24));
+				XWebResponse xWebResponse=EdgeExpress.CNP.ProcessPaymentDirect(PAT_NUM,"Recurring",25,CreditCardSource.EdgeExpressCNP,false,"ALIAS-6161",false,
+					new List<CreditCardSource> { CreditCardSource.EdgeExpressCNP });
+				Assert.AreEqual(24,xWebResponse.Amount,0.001);
+			}
+			finally {
+				using(MySqlConnection connection=new MySqlConnection(DevDbTls.Apply(CONNECTION))) {
+					connection.Open();
+					Exec(connection,"DELETE FROM "+DB_NAME+".programproperty WHERE ClinicNum=0 AND ProgramNum="+_programNumEdgeExpress
+						+" AND PropertyDesc IN ('"+ProgramProperties.PropertyDescs.EdgeExpress.XWebID+"','"+ProgramProperties.PropertyDescs.EdgeExpress.AuthKey+"','"
+						+ProgramProperties.PropertyDescs.EdgeExpress.TerminalID+"','"+ProgramProperties.PropertyDescs.EdgeExpress.PaymentType+"')");
+				}
+				ProgramProperties.RefreshCache();
+			}
+		}
+
+		[TestMethod]
 		public void ReconcilePending_UsesDatabaseTime() {
 			//HpfExpiration is database time. A row whose session ended more than ReconcileDelay ago by the database clock is reconciled.
 			DateTime dateTimeDb=MiscData.GetNowDateTime();
