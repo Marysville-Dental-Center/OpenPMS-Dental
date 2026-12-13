@@ -80,7 +80,9 @@ namespace M2SHELLTests {
 			Assert.AreEqual(2,Regex.Matches(run,@"FinanceChargeAudit\.LogRun\(").Count,"One entry for a finished run and one for a cancelled run.");
 			StringAssert.Contains(run,"isCancelled:true");
 			StringAssert.Contains(GetMethod(form,"private void butUndo_Click("),"SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,chargeType+\" Charges undo.","The undo entry stays.");
-			Assert.AreEqual(2,Regex.Matches(form,@"EnumPermType\.AgingRan").Count,"The aging entries stay.");
+			//SP-STMT: aging is a run of the OpenPMS API's Aging job, which writes the AgingRan entries itself; the window writes none.
+			Assert.AreEqual(0,Regex.Matches(form,@"EnumPermType\.AgingRan").Count,"The API's Aging job logs aging, not the window.");
+			StringAssert.Contains(GetMethod(form,"private bool RunAgingEnterprise("),"AgingRunL.RunAging(","Aging runs through the OpenPMS API.");
 			StringAssert.Contains(GetMethod(form,"private bool AddFinanceCharge("),"AddToChargesTotal(adjustment.AdjAmt);","Finance charges add to the total.");
 			StringAssert.Contains(GetMethod(form,"private void AddBillingCharge("),"AddToChargesTotal(AdjustmentCur.AdjAmt);","Billing charges add to the total.");
 		}
