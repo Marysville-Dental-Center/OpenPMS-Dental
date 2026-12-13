@@ -2770,3 +2770,17 @@ whose answer "Office key now, SignPath later" leaves the project's signature for
   signing, the owner reviews the release's build-file changes and its package list; the application describes the AI-assisted workflow
   plainly; SignPath decides.
 - **Open:** the design's questions Q2 to Q4, Q6, Q8, Q10 and Q11 (section 9), settled when the owner applies.
+
+## CARD-DESK: four card-code bugs fixed (2026-12-13)
+
+Building the billing runs, the OpenPMS API's service found four bugs in the card code the program and the service share (B1 to B4 in
+[card-desk-fixes.md](../specs/card-desk-fixes.md), section 2). Asked about each in the service session on 2026-12-13, the owner answered
+**"fix"** for all four:
+
+- **B1:** no response code is treated as in doubt, not approved.
+- **B2:** a PaySimple validation error is reported with the card untouched.
+- **B3:** EdgeExpress's decline status, failed card save and approved amount are fixed.
+- **B4:** the card's expiry is left unchanged when the answer has none.
+
+The desk (front-desk card payments) stays in the program, so the program's copy gets the same fixes (package CARD-DESK); at the desk, an
+answer with no response code is an error staff see, which says to check the card processor's portal before trying again.
