@@ -2503,3 +2503,9 @@ pictures are in [approved.tsv](../../tests/WindowChecksTests/UiApproved/approved
 With the recalls area routed through the API (SP-RECALL), Merge Patients still moved `recall.PatNum` itself. The owner: "API
 operation, this batch (Recommended)". Merge Patients through the API (`mergePatients`, spec 1d7ec5c; the SP-STMT answer above) moves
 the recall rows, so it ships in the same release as SP-RECALL and the program no longer writes recall rows in a merge.
+
+## Gallery G-SP-RECALL approved (2026-12-12)
+
+The owner approved G-SP-RECALL (the recalls area through the OpenPMS API: Scheduled Processes' Recall Sync line, Recall Types' Sync
+following the API's run, Procedure Code Tools without the Recall Types reset; [SP-RECALL](../port-notes/SP-RECALL.md)): "Approve". The
+approved pictures are in [approved.tsv](../../tests/WindowChecksTests/UiApproved/approved.tsv).

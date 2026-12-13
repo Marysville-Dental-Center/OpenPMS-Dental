@@ -89,3 +89,9 @@ builds it. The client's pin is OS-EMAIL's `4a16456`, which holds `192424f`; the 
   `ForkSettingCacheDbTests`, `InsHistDbTests` (its recall test is the service's now), `FormLayoutTests` of `BPROCTests` (seven Procedure
   Code Tools options), the layout snapshot (Recall Types' line as wide as the grid). The fixtures `RecallT` and `RecallTypeT` write with the
   CRUD layer directly.
+
+## Gallery
+
+G-SP-RECALL: Scheduled Processes (Recall Sync served, off, no time), Recall Types (idle, running, done, the API unavailable) and Procedure
+Code Tools without the Recall Types reset, at 100% and 150%. Approved by the owner (2026-12-12, "Approve"; the after pictures are rows of
+[approved.tsv](../../tests/WindowChecksTests/UiApproved/approved.tsv)).
