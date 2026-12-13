@@ -64,9 +64,16 @@ namespace OpenPmsDentalBusiness {
 		///<summary>If intermingled=true, the patnum of any family member will get entire family intermingled. Can throw exceptions.</summary>
 		public static LoadData GetAll(long patNum,DateTime fromDate,DateTime toDate,bool intermingled,bool showProcBreakdown,
 			bool showPayNotes,bool showAdjNotes,bool doMakeSecLog,bool doGetOrtho) {
+			return GetAll(patNum,fromDate,toDate,intermingled,showProcBreakdown,showPayNotes,showAdjNotes,doMakeSecLog,doGetOrtho,false);
+		}
+
+		///<summary>GetAll; isAgingDeferred (PERF-FIX, docs/specs/performance-fixes.md, 2.2): the family's aging is left out, and the module runs it
+		///after it shows (AccountAgingAfterShow); everything else read is the same.</summary>
+		public static LoadData GetAll(long patNum,DateTime fromDate,DateTime toDate,bool intermingled,bool showProcBreakdown,
+			bool showPayNotes,bool showAdjNotes,bool doMakeSecLog,bool doGetOrtho,bool isAgingDeferred) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<LoadData>(MethodBase.GetCurrentMethod(),patNum,fromDate,toDate,intermingled,showProcBreakdown,
-					showPayNotes,showAdjNotes,doMakeSecLog,doGetOrtho);
+					showPayNotes,showAdjNotes,doMakeSecLog,doGetOrtho,isAgingDeferred);
 			}
 			Family fam=new Family();
 			Patient pat=new Patient();
@@ -103,7 +110,8 @@ namespace OpenPmsDentalBusiness {
 			});//Benefits.Refresh
 			Action getAccount=new Action(() => {
 				Logger.LogAction("Get Account",LogPath.AccountModule,() => dataSetAccount=GetAccount(patNum,fromDate,toDate,intermingled,singlePatient,0
-				,showProcBreakdown,showPayNotes,false,showAdjNotes,false,pat,fam,out patientPayPlanDue,out dynamicPayPlanDue,out balanceForward));
+				,showProcBreakdown,showPayNotes,false,showAdjNotes,false,pat,fam,out patientPayPlanDue,out dynamicPayPlanDue,out balanceForward,
+				statement:null,doComputeAging:!isAgingDeferred));
 				for(int i=0;i<dataSetAccount.Tables.Count;i++) {
 					retVal.DataSetMain.Tables.Add(dataSetAccount.Tables[i].Copy());
 				}

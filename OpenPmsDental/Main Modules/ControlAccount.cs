@@ -52,6 +52,11 @@ namespace OpenPmsDental {
 		private List<PaySplit> _listPaySplitsHidden=new List<PaySplit>();
 		///<summary>This holds nearly all of the data needed for display.  It is retrieved in one call to the database.</summary>
 		private AccountModules.LoadData _loadData;
+		///<summary>PERF-FIX (docs/specs/performance-fixes.md, 2.2): the family's aging, run after the module shows, off the UI thread.</summary>
+		private readonly AccountAgingAfterShow _accountAgingAfterShow=new AccountAgingAfterShow();
+		///<summary>Whether the last refresh left the aging to _accountAgingAfterShow, and for which family view.</summary>
+		private bool _isAgingDeferred;
+		private bool _isSelectingFamilyAging;
 		///<summary>Partially implemented lock object for an attempted bug fix.</summary>
 		private object _lockDataSetMain=new object();
 		//There is a known visual bug with VScrollVisible=false that causes the scroll bar to overlap content on the first fill of the grid if the content exceeds the grid area.
@@ -582,6 +587,9 @@ namespace OpenPmsDental {
 		}
 
 		private void gridAccount_CellDoubleClick(object sender,ODGridClickEventArgs e) {
+			if(RunAfterPendingAging(() => gridAccount_CellDoubleClick(sender,e))) {//PERF-FIX (2.2): reads the guarantor's aging
+				return;
+			}
 			_scrollValueWhenDoubleClick=gridAccount.ScrollValue;
 			DataTable table=_dataSetMain.Tables["account"];
 			if(table.Rows[e.Row]["ProcNum"].ToString()!="0") {
@@ -805,6 +813,9 @@ namespace OpenPmsDental {
 		}
 
 		private void gridPayPlan_CellDoubleClick(object sender,ODGridClickEventArgs e) {
+			if(RunAfterPendingAging(() => gridPayPlan_CellDoubleClick(sender,e))) {//PERF-FIX (2.2): reads the guarantor's aging
+				return;
+			}
 			DataRow dataRow=(DataRow)gridPayPlan.ListGridRows[e.Row].Tag;
 			if(dataRow["PayPlanNum"].ToString()=="0") {//Installment Plan
 				using FormInstallmentPlanEdit formInstallmentPlanEdit=new FormInstallmentPlanEdit();
@@ -1111,6 +1122,9 @@ namespace OpenPmsDental {
 		}
 
 		private void menuItemAddRefund_Click(object sender,EventArgs e) {
+			if(RunAfterPendingAging(() => menuItemAddRefund_Click(sender,e))) {//PERF-FIX (2.2): reads the guarantor's aging
+				return;
+			}
 			ToolStripMenuItem menuItem=(ToolStripMenuItem)sender;
 			DataTable table=_dataSetMain.Tables["account"];
 			List<int> listRowsSelected=gridAccount.SelectedIndices.ToList();
@@ -1173,6 +1187,9 @@ namespace OpenPmsDental {
 		}
 
 		private void menuItemAllocateUnearned_Click(object sender,EventArgs e) {
+			if(RunAfterPendingAging(() => menuItemAllocateUnearned_Click(sender,e))) {//PERF-FIX (2.2): reads the guarantor's aging
+				return;
+			}
 			toolBarButPay_Click(0,isPrePay:true,isIncomeTransfer:true);
 		}
 
@@ -1236,10 +1253,16 @@ namespace OpenPmsDental {
 		}
 
 		private void MenuItemDynamicPayPlan_Click(object sender,EventArgs e) {
+			if(RunAfterPendingAging(() => MenuItemDynamicPayPlan_Click(sender,e))) {//PERF-FIX (2.2): reads the guarantor's aging
+				return;
+			}
 			PayPlanHelper(PayPlanModes.Dynamic);//when payment plan is dynamic, insurance vs. pat does not matter.
 		}
 
 		private void menuItemIncomeTransfer_Click(object sender,EventArgs e) {
+			if(RunAfterPendingAging(() => menuItemIncomeTransfer_Click(sender,e))) {//PERF-FIX (2.2): reads the guarantor's aging
+				return;
+			}
 			using FormIncomeTransferManage formIncomeTransferManage=new FormIncomeTransferManage(_family,_patient);
 			formIncomeTransferManage.ShowDialog();
 			ModuleSelected(_patient.PatNum);
@@ -1258,6 +1281,9 @@ namespace OpenPmsDental {
 		}
 
 		private void menuItemInvoice_Click(object sender,EventArgs e) {
+			if(RunAfterPendingAging(() => menuItemInvoice_Click(sender,e))) {//PERF-FIX (2.2): reads the guarantor's aging
+				return;
+			}
 			DataTable table=_dataSetMain.Tables["account"];
 			List<DataRow> listDataRowsSuperFam=new List<DataRow>();
 			Patient guarantor=Patients.GetPat(_patient.Guarantor);
@@ -1555,10 +1581,16 @@ namespace OpenPmsDental {
 		}
 
 		private void menuItemInsPayPlan_Click(object sender,EventArgs e) {
+			if(RunAfterPendingAging(() => menuItemInsPayPlan_Click(sender,e))) {//PERF-FIX (2.2): reads the guarantor's aging
+				return;
+			}
 			PayPlanHelper(PayPlanModes.Insurance);
 		}
 
 		private void menuItemLimited_Click(object sender,EventArgs e) {
+			if(RunAfterPendingAging(() => menuItemLimited_Click(sender,e))) {//PERF-FIX (2.2): reads the guarantor's aging
+				return;
+			}
 			DataTable table=_dataSetMain.Tables["account"];
 			DataRow dataRow;
 			#region Autoselect Today's Procedures
@@ -1640,6 +1672,9 @@ namespace OpenPmsDental {
 		}
 
 		private void menuItemLimitedCustom_Click(object sender,EventArgs e) {
+			if(RunAfterPendingAging(() => menuItemLimitedCustom_Click(sender,e))) {//PERF-FIX (2.2): reads the guarantor's aging
+				return;
+			}
 			DataRow dataRow;
 			DataTable table=_dataSetMain.Tables["account"];
 			#region Autoselect Items
@@ -1841,6 +1876,9 @@ namespace OpenPmsDental {
 		}
 
 		private void menuItemReceipt_Click(object sender,EventArgs e) {
+			if(RunAfterPendingAging(() => menuItemReceipt_Click(sender,e))) {//PERF-FIX (2.2): reads the guarantor's aging
+				return;
+			}
 			Statement statement=new Statement();
 			statement.PatNum=_patient.PatNum;
 			statement.DateSent=DateTime.Today;
@@ -1964,6 +2002,9 @@ namespace OpenPmsDental {
 		}
 
 		private void menuItemStatementEmail_Click(object sender,EventArgs e) {
+			if(RunAfterPendingAging(() => menuItemStatementEmail_Click(sender,e))) {//PERF-FIX (2.2): reads the guarantor's aging
+				return;
+			}
 			if(!Security.IsAuthorized(EnumPermType.EmailSend)) {
 				Cursor=Cursors.Default;
 				return;
@@ -2008,6 +2049,9 @@ namespace OpenPmsDental {
 		}
 
 		private void menuItemStatementMore_Click(object sender,EventArgs e) {
+			if(RunAfterPendingAging(() => menuItemStatementMore_Click(sender,e))) {//PERF-FIX (2.2): reads the guarantor's aging
+				return;
+			}
 			Statement statement=new Statement();
 			statement.PatNum=_patient.PatNum;
 			statement.DateSent=DateTime.Today;
@@ -2053,6 +2097,9 @@ namespace OpenPmsDental {
 		}
 
 		private void menuItemStatementWalkout_Click(object sender,EventArgs e) {
+			if(RunAfterPendingAging(() => menuItemStatementWalkout_Click(sender,e))) {//PERF-FIX (2.2): reads the guarantor's aging
+				return;
+			}
 			Statement statement=new Statement();
 			statement.PatNum=_patient.PatNum;
 			statement.DateSent=DateTime.Today;
@@ -2249,6 +2296,9 @@ namespace OpenPmsDental {
 
 		#region Methods - Event Handlers ToolBarMain
 		private void ToolBarMain_ButtonClick(object sender,ODToolBarButtonClickEventArgs e) {
+			if(RunAfterPendingAging(() => ToolBarMain_ButtonClick(sender,e))) {//PERF-FIX (2.2): reads the guarantor's aging
+				return;
+			}
 			if(e.Button.Tag.GetType()==typeof(string)) {
 				if(Patients.GetPat(_patient.PatNum).PatStatus==PatientStatus.Deleted) {
 					MsgBox.Show(this, "Selected patient has been deleted by another workstation.");
@@ -2534,10 +2584,79 @@ namespace OpenPmsDental {
 				}
 			}
 			Logger.LogAction("RefreshModuleScreen",LogPath.AccountModule,() => RefreshModuleScreen(isSelectingFamily));
+			StartAgingAfterShow(isSelectingFamily);
 			ODEvent.Fire(ODEventType.ModuleSelected,_loadData);
 			Plugins.HookAddCode(this,"ContrAccount.ModuleSelected_end",patNum,isSelectingFamily);
 			ModuleRefreshed?.Invoke(this,_patient?.PatNum??0);//FB-2c
 		}
+
+		#region PERF-FIX: the aging after the module shows
+		///<summary>PERF-FIX (2.2): the module shows the aging stored last; the family's aging runs now off the UI thread, and the aging boxes show its
+		///figures when they come, if the module still shows that refresh.</summary>
+		private void StartAgingAfterShow(bool isSelectingFamily) {
+			if(!_isAgingDeferred || _patient==null || _family==null) {
+				_accountAgingAfterShow.Clear();
+				return;
+			}
+			_isSelectingFamilyAging=isSelectingFamily;
+			long ticket=_accountAgingAfterShow.Start(_patient.Guarantor);
+			_=ApplyAgingAfterShowAsync(ticket);
+		}
+
+		private async System.Threading.Tasks.Task ApplyAgingAfterShowAsync(long ticket) {
+			List<AccountAgingFigures> listAgingFigures;
+			try {
+				listAgingFigures=await _accountAgingAfterShow.GetPendingAsync();
+			}
+			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
+				OpenPmsDentalBusiness.Api.ApiLog.Write("Aging: the family's figures could not be read after its aging: "+ex.GetType().Name);
+				return;
+			}
+			ApplyAgingFigures(ticket,listAgingFigures);
+		}
+
+		///<summary>Copies the figures into the family the module shows, when ticket is still its latest refresh, and fills the aging boxes again.
+		///Idempotent.</summary>
+		private void ApplyAgingFigures(long ticket,List<AccountAgingFigures> listAgingFigures) {
+			if(listAgingFigures==null || IsDisposed || !_accountAgingAfterShow.IsLatest(ticket) || _family==null) {
+				return;
+			}
+			for(int i=0;i<listAgingFigures.Count;i++) {
+				for(int j=0;j<_family.ListPats.Length;j++) {
+					listAgingFigures[i].ApplyTo(_family.ListPats[j]);
+				}
+				if(_patient!=null) {
+					listAgingFigures[i].ApplyTo(_patient);
+				}
+			}
+			Logger.LogAction("FillAging",LogPath.AccountModule,() => FillAging(_isSelectingFamilyAging));
+		}
+
+		///<summary>PERF-FIX (2.2): an action that reads the guarantor's aging (a statement, a payment, a payment plan) calls this first. False when no
+		///aging is pending: the action goes on now. True when it is: the action runs again on the UI thread once the aging is done (or refused), and
+		///the caller returns. Never blocks the UI thread.</summary>
+		private bool RunAfterPendingAging(Action action) {
+			System.Threading.Tasks.Task<List<AccountAgingFigures>> task=_accountAgingAfterShow.GetPendingAsync();
+			if(task.IsCompleted) {
+				return false;
+			}
+			_=RunAfterAgingAsync(task,_accountAgingAfterShow.GetTicket(),action);
+			return true;
+		}
+
+		private async System.Threading.Tasks.Task RunAfterAgingAsync(System.Threading.Tasks.Task<List<AccountAgingFigures>> task,long ticket,Action action) {
+			try {
+				ApplyAgingFigures(ticket,await task);
+			}
+			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
+				OpenPmsDentalBusiness.Api.ApiLog.Write("Aging: the family's figures could not be read after its aging: "+ex.GetType().Name);
+			}
+			if(IsDisposed || !IsHandleCreated) {
+				return;
+			}
+			BeginInvoke(action);//as a click of its own: an exception in it goes where a click's goes
+		}
+		#endregion PERF-FIX: the aging after the module shows
 
 		private void ToggleUseSuperFamCheckboxEnabled(bool prefEnabled) {
 			if(prefEnabled) {
@@ -2850,7 +2969,10 @@ namespace OpenPmsDental {
 				_patNumLast=patNum;
 			}
 			bool doGetAutoOrtho=PrefC.GetBool(PrefName.OrthoEnabled);
-			Action action=()=> _loadData=AccountModules.GetAll(patNum,dateFrom,dateTo,isSelectingFamily,checkShowDetail.Checked,true,true,doMakeSecLog,doGetAutoOrtho);
+			//PERF-FIX (2.2): with the statements area through the API (always, in the program) the aging runs after the module shows.
+			_isAgingDeferred=StatementRunL.IsApiWay();
+			Action action=()=> _loadData=AccountModules.GetAll(patNum,dateFrom,dateTo,isSelectingFamily,checkShowDetail.Checked,true,true,doMakeSecLog,doGetAutoOrtho,
+				_isAgingDeferred);
 			try {
 				Logger.LogAction("Patients.GetFamily",LogPath.AccountModule,action);
 			}

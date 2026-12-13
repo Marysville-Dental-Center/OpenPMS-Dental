@@ -42,17 +42,21 @@ namespace OpenPmsDental {
 
 		///<summary>Brings the families' aging up to date after a change to their accounts (updateAccountAging for one, updateFamiliesAging for more),
 		///as the windows did with Ledgers.ComputeAging. The change itself is saved already: a refusal is shown, never thrown, and the balances
-		///catch up at the next aging.</summary>
+		///catch up at the next aging. PERF-FIX (docs/specs/performance-fixes.md, 2.3): the aging runs on a background thread under the progress
+		///window ("Updating the families' aging..."), so the window stays responsive; Cancel stops the waiting, not the aging.</summary>
 		public static void UpdateAging(IWin32Window owner,List<long> listGuarantorNums) {
 			List<long> listGuarantorNumsDistinct=listGuarantorNums.Where(x => x!=0).Distinct().ToList();
 			if(listGuarantorNumsDistinct.Count==0) {
 				return;
 			}
-			try {
-				Ledgers.ComputeAging(listGuarantorNumsDistinct,DateTime.Today);
-			}
-			catch(Exception ex) when(ex is ApiException || ex is ApplicationException) {
-				MessageBox.Show(owner,Lan.g("AgingRun","The account was saved, but its aging could not be updated now:")+"\r\n"+ex.Message);
+			string message=AgingUpdate.Run(listGuarantorNumsDistinct,action => {
+				ProgressWin progressWin=new ProgressWin();
+				progressWin.StartingMessage=Lan.g("AgingRun","Updating the families' aging...");
+				progressWin.ActionMain=action;//AgingUpdate.Run's action keeps its own refusal: nothing is thrown out of the window
+				progressWin.ShowDialog();
+			});
+			if(message!="") {
+				MessageBox.Show(owner,Lan.g("AgingRun","The account was saved, but its aging could not be updated now:")+"\r\n"+message);
 			}
 		}
 
