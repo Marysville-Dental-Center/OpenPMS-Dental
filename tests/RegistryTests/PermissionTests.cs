@@ -213,7 +213,7 @@ namespace RegistryTests {
 			StringAssert.Contains(GroupPermissions.RESERVED_GRANT_MESSAGE,"cannot be granted in Open PMS - Dental");
 			//Set All's all-items grant refuses too; the lookups by permission find no group.
 			int indexAll=groupPermissions.IndexOf("public static void GiveUserGroupPermissionAll(");
-			Assert.IsTrue(indexAll>0 && groupPermissions.IndexOf("if(IsReserved(enumPermType)) {",indexAll)<groupPermissions.IndexOf("DELETE FROM grouppermission",indexAll));
+			Assert.IsTrue(indexAll>0 && groupPermissions.IndexOf("if(IsReserved(enumPermType)) {",indexAll)<groupPermissions.IndexOf("DELETE FROM {GetTableName(enumPermType)}",indexAll));
 			string userGroups=File.ReadAllText(TestPaths.GetRepoFile("OpenPmsDentalBusiness","Data Interface","UserGroups.cs"));
 			int indexLookup=userGroups.IndexOf("public static List<UserGroup> GetForPermission(EnumPermType permissions) {");
 			int indexLookupReserved=userGroups.IndexOf("if(GroupPermissions.IsReserved(permissions)) {",indexLookup);

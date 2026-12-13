@@ -697,10 +697,15 @@ namespace AdoptionValidation.Tests {
 				Assert.IsFalse(resultClean.ListForkTablesAdded.Contains("forkgrouppermission"),"Held to the plans, not to empty.");
 				Assert.IsTrue(resultClean.ListLines.Any(x => x.StartsWith("Program permissions: forkgrouppermission added (step 2026121241), ")),
 					string.Join("\r\n",resultClean.ListLines));
-				Assert.IsTrue(resultClean.CountMaintGrantsAdded>0,"The synthetic office has a Security Admin group, so the maintenance grants are planned.");
+				Assert.AreEqual(resultClean.PlanMaintGrants.ListGrants.Count,resultClean.CountMaintGrantsAdded);
+				Assert.AreEqual(resultClean.PlanApiPermGrants.ListGrants.Count,resultClean.CountApiPermGrantsAdded);
+				//The synthetic office has no group with Security Admin, Setup or the API permissions' stand-ins, so no grant is planned and the table
+				//comes empty; the row check says so.
+				Assert.AreEqual(resultClean.PlanImageAdjustGrants.ListGrants.Count,resultClean.CountImageAdjustGrantsAdded);
+				Assert.IsTrue(resultClean.ListLines.Any(x => x=="Program permissions: forkgrouppermission added (step 2026121241), no grant planned; no other row, "
+					+"and no grant of the program's own permissions left in grouppermission."),string.Join("\r\n",resultClean.ListLines));
 				db.Use(tampered);
 				long groupAdmin=db.ScalarLong("SELECT UserGroupNum FROM usergroup WHERE Description='"+OfficeFixture.ArrayGroupsFixture[0]+"'");
-				Assert.AreEqual(1,db.Execute("DELETE FROM forkgrouppermission ORDER BY ForkGroupPermNum LIMIT 1"));
 				Assert.AreEqual(1,db.Execute("INSERT INTO forkgrouppermission (NewerDate,NewerDays,UserGroupNum,PermType,FKey) VALUES ('0001-01-01',0,"+groupAdmin+","
 					+(int)OpenPmsDentalBusiness.EnumPermType.InventoryAdjust+",0)"));
 				Assert.AreEqual(1,db.Execute("INSERT INTO grouppermission (NewerDate,NewerDays,UserGroupNum,PermType,FKey) VALUES ('0001-01-01',0,"+groupAdmin+","
@@ -708,7 +713,6 @@ namespace AdoptionValidation.Tests {
 				AdoptionRowCheck.Result result=AdoptionRowCheck.Run(db,Source(1),tampered);
 				string failures=string.Join("\r\n",result.ListFailures);
 				Assert.IsFalse(result.Passed);
-				StringAssert.Contains(failures,"No forkgrouppermission row holds the planned grant (user group ");
 				StringAssert.Contains(failures,"(user group "+groupAdmin+", PermType "+(int)OpenPmsDentalBusiness.EnumPermType.InventoryAdjust
 					+", FKey 0, NewerDate 0001-01-01, NewerDays 0) is not one of the grants migration-preview lists");
 				StringAssert.Contains(failures,"1 grouppermission row(s) grant one of the program's own permissions (PermType 10000 and up)");

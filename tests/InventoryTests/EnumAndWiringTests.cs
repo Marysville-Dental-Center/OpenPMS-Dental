@@ -163,9 +163,10 @@ namespace InventoryTests {
 			StringAssert.Contains(readme,"2026110211 to 2026110213 | `InventorySteps.cs`");
 			StringAssert.Contains(spec,"2026110214 to 2026110219 are kept for this feature.");
 			Assert.AreEqual("2026110211 to 2026110213",new InventoryTables().Levels);
-			//One rule for fork-only tables (the shared section), and the stock ledger written once as its one exception.
+			//One rule for fork-only tables (the shared section), and the stock ledger written once as one of its two exceptions (FORK-ROWS added the
+			//program's permission table).
 			Assert.AreEqual(1,readme.Split(new[] { "## Fork-only tables" },StringSplitOptions.None).Length-1);
-			StringAssert.Contains(readme,"It is the one exception to \"created empty\"");
+			StringAssert.Contains(readme,"Two fork-only tables get rows on adoption. The first is the inventory stock ledger `supplyledger`");
 			Assert.IsFalse(readme.Contains("ArrayForkTables"),"The verifier has no list of its own.");
 		}
 	}
