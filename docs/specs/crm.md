@@ -423,16 +423,22 @@ is sent. With no address the program sends nothing to the API, as before. A user
 API: the user's session is opened (`ApiConnection.GetSession`, API-0's first use) and `GET /capabilities` read. Until the answer the module
 is absent; with it the module bar, the toolbar and the two modules are updated on the UI thread. If the API cannot be reached (down, the
 session refused) before the module first appears, it stays absent and the check is repeated at every refresh (11.5), so it appears when the
-API is back; a permission or capability answer is final until the next sign-in. The decision is a pure function (`CrmAvailability.Decide`:
+API is back; a permission answer is final until the next sign-in. Since API-RECONNECT (API mode 3.13; owner, 2026-12-13) a capability
+answer is not: `NotServed` is checked again at every refresh too, so the CRM appears when the API's communication part is turned on or its
+service is back, without a new sign-in. The decision is a pure function (`CrmAvailability.Decide`:
 address, permission, capabilities or the error, to `Off`, `NoPermission`, `NotServed`, `Unavailable` or `Available`), tested without a
 window.
 
 **Once there, it stays for the sign-in** (review finding 5): only sign-in decides presence, so an outage never pulls the module or an open
 contact window (with unsaved card edits) out from under the user. While the API is not answering, the module and its windows stay, a banner
 says "The OpenPMS API at <address> is not answering; the CRM's lists may be out of date.", edits are kept and Save, Sort as and the other
-writes are disabled until a refresh answers again. A session that has **ended** (`ApiSession.MessageEnded`: revoked, idle, its 12 hours
-over) is a final state of its own, `Ended`: the banner says "The OpenPMS API session has ended. Log off and sign in again.", writes are
-disabled and polling stops, because the program never opens another session for the same sign-in (API mode 3.5).
+writes are disabled until a refresh answers again. A session that has **ended** is a state of its own, `Ended`: writes are disabled and the
+banner says why. Since API-RECONNECT (API mode 3.13) it depends on how it ended: a session that **timed out** (its 12 hours over, or idle
+past the practice's time-out) says "The connection to the OpenPMS API timed out; it reconnects when you use the program.", and at each
+refresh while the user is active the CRM asks for the session again; once the program has opened a new one for the same sign-in it runs the
+full check (capabilities and permissions anew) and is `Available` again, its module, windows and drafts kept. A session the API **ended
+early** (revoked, signed out elsewhere, the user locked) stays `Ended` for the sign-in, "The OpenPMS API session has ended. Log off and
+sign in again.", and polling stops.
 
 **Sign-ins are kept apart** (review finding 2). The main window's `CrmHost` carries a **sign-in generation**, a number it increments at
 every sign-in and log off; a background check or poll records the generation it started under, and its result is dropped on the UI thread
@@ -623,7 +629,8 @@ API-0 has no event stream (`GET /api/v1/events` is designed for later, the API m
   `ForkCrmPollActiveMinutes`; a row of the program's own in Open Dental's `preference` table conflicts with CLAUDE.md's schema rule (review
   finding 16), so FORKSET's migration step 2026112911 moved their values into `forksetting` and deleted the two preference rows (owner,
   2026-11-29, 12.15 answer 9).
-- Polling stops at log off, exit and while the CRM is unavailable (then only the availability check runs at that interval). A refresh
+- Polling stops at log off, exit and while the CRM is unavailable, not served or timed out (then only the availability check runs at that
+  interval, while the user is active; API-RECONNECT), and for good after an early end. A refresh
   never overlaps itself, never blocks the UI thread (the call runs on a background thread, the result is applied with `BeginInvoke`), and a
   failed one is logged once and retried at the next interval; the badge keeps its last count and its tool tip says when it was last read.
 - When CRM-3b or the API's event stream arrives, events replace the timers (`comm.inboxitem.*`, `comm.contact.updated`,
@@ -1861,7 +1868,8 @@ Each control also needs its operation served (11.1): the band needs `sendCommTex
 As CRM-1 (11.1): the window stays, the banner says the API is not answering, and writes are disabled: Send text, Picture... and Asked not to
 be texted? are disabled with the band's message "Texts wait for the OpenPMS API.", the words and picture kept. A send under way when the API
 stops answering is the "No answer" row of 14.5: its key is kept, so the send pressed again once the API is back cannot send the text twice.
-An ended session (`Ended`) disables the band for good with the banner's words; the draft can still be copied.
+An ended session (`Ended`) disables the band with the banner's words, for good after an early end and until the CRM reconnects after a
+time-out (11.1); the draft can still be copied.
 
 ### 14.12 Operations to add, and what the API lacks
 

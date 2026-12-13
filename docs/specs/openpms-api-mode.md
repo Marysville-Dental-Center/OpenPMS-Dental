@@ -244,10 +244,13 @@ if(ApiRouting.IsRouted(ApiArea.Appointments)) {
   expiry is counted on the workstation's own clock (`TimeProvider`): the lifetime the answer gives (`AccessTokenExpiresAt` minus the
   answer's `Date`, or minus the time received when there is no `Date`) from when the answer arrived, so a workstation clock that differs
   from the server's does not matter.
-- **A `401`** refreshes once and sends the call again. If the refresh is refused too, the session has ended (revoked, idle, its 12 hours
-  over, a reused refresh token; the specification gives no code that tells these apart, a question for the API's session): the call fails
-  with "The OpenPMS API session has ended. Log off and sign in again." The program never opens a new session by itself for the same
-  sign-in, which would undo a revocation.
+- **A `401`** refreshes once and sends the call again. If the refresh is refused too, the session has ended. **Since API-RECONNECT (3.13;
+  owner, 2026-12-13: "crm needs program restart for api connection. Can you reconnect automatically?")** the program tells how from its own
+  clock: a session past its 12 hours (`ExpiresAt`) or idle past the practice's time-out (`IdleTimeout`) **timed out**, and the program opens
+  a new session for the same signed-in user at the user's next activity ("The connection to the OpenPMS API timed out; it reconnects when
+  you use the program."); a session the API ended before its time (revoked, signed out elsewhere, a reused refresh token, the client
+  revoked, the user hidden or locked) stays ended for the sign-in: "The OpenPMS API session has ended. Log off and sign in again." A
+  revocation is never undone. (Before API-RECONNECT every end was final for the sign-in.)
 - **Sign-out** refreshes first when the access token has expired (`SignOut` needs a valid token), is never retried, and waits at most 3
   seconds, so log off and exit do not wait long for an API that is down; a sign-out that fails is logged, the tokens are forgotten anyway,
   and the API ends the session by inactivity. The program writes its own log-on and log-off entries and never asks the API to
@@ -932,6 +935,98 @@ lists none of the placed-call operations yet, so only `CommCall`, `CommLiveCall`
 3. Not in API-PIN2: the communication settings (lead sources, `ExcludedUserNames`, the thresholds) are edited in Setup > OpenPMS API >
    Practice settings, its Communication section, which CRM-1b builds as API-SET's first section (crm.md 12.15, answer 5); UI-ORG-1 moved it to Setup > CRM.
 
+### 3.13 API-RECONNECT: a session that timed out reopens on the user's activity
+
+The owner, 2026-12-13: "crm needs program restart for api connection. Can you reconnect automatically?" Until now a workstation signed in
+for more than 12 hours (the refresh token's life, `auth.yaml` `createAuthSession`), or left idle past the practice's log-off-after-inactivity
+(the session's `IdleTimeout`), lost every routed area, the CRM and the event stream until the user logged off or the program restarted: the
+refresh's `401` ended the session, and `ApiConnection` never opened another for the sign-in (the old rule of 3.5). This section replaces
+that rule.
+
+**1. Telling a time-out from an early end.** The refresh's `401` does not say why the session ended, and once its token is gone the program
+cannot read the session's `EndedReason`. The API's session (2026-12-13) confirmed what the program can rely on: `IdleTimeout` is in both the
+create and the refresh answers (the practice's `SecurityLogOffAfterMinutes`; `null` when no limit is set); `ExpiresAt` is fixed at sign-in and
+never moved by a refresh; every refresh resets the idle clock; and for staff sessions **every request counts as activity**: the API honours
+`Openpms-Background` only on the front desk devices' requests, so the program's background polls, the event stream's connects and the refreshes
+all keep a staff session alive. So the program keeps, for each session, from its issue and every refresh (`AuthSessionIssued` carries
+`AuthSession`'s fields):
+
+- **when it expires,** `ExpiresAt` counted on the workstation's clock as the access token's expiry is (3.5): its distance from the answer's
+  `Date` (else from the time it arrived), added to the time the answer arrived: the latest the expiry can be on the workstation's clock, so a
+  workstation clock that differs from the server's does not matter;
+- **its idle time-out,** `IdleTimeout` (`duration-hms`; none when `null` or not a duration);
+- **its last use:** when the last request of **any** kind that may have reached the API finished (its answer, or its failure without one),
+  background ones, the event stream's and the refreshes included; only a `401` answer is not a use (the API refused it). The event stream's
+  connection counts as in use from its open to its close;
+- **the requests in flight,** each with the time it was sent.
+
+When the refresh is refused with `401` (or there is no refresh token left), `ApiSession` decides at that moment, once, how the session ended,
+and keeps it. It concludes a time-out only when it is **certain**; when unsure it is an early end:
+
+- **Expired:** now is at or after the expiry as counted above;
+- **Idle:** an idle time-out is set, now is at least that long after the last use, and no request still in flight was sent before the last
+  use plus the time-out (such a request may have reached the API and kept the session alive);
+- **Ended early** otherwise: revoked, signed out elsewhere, a reused refresh token, the client revoked, the user hidden, locked out or their
+  password changed (the refresh refuses those, `refreshAuthSession`).
+
+So with a 20-minute time-out, a user away 30 minutes while the event stream kept the session alive, and an administrator revoking it at
+minute 25, the end is early: the stream's last use was minutes before, not 20. The decision is taken **when the end is found, never again
+later**: deciding again at a later call would let a revoked session pass its expiry or its idle time and be reopened. The cost of certainty is
+small and on the safe side: an end found within a second or two of its natural time (the answer's travel, the `Date` header's whole
+seconds), or while a request sent before the end is still in flight, reads as early, and that user logs off and signs in again as before.
+When a refresh answers without a new refresh token (the API's last one before `ExpiresAt`), the access token is used until it expires
+rather than the session being given up early.
+
+**2. Reopening.** `ApiConnection.GetSession` (every routed area, the CRM, the workflow alerts, the event stream and the queued recall syncs
+use it) finds the sign-in's session ended and:
+
+- **Ended early:** stays ended for this sign-in, as before: `ApiException` 401 with "The OpenPMS API session has ended. Log off and sign in
+  again." Log off or user switch ends the sign-in, and the next sign-in opens a new session as always.
+- **Expired or idle:** opens a new session for the **same signed-in user** (the same sign-in generation, the same `createAuthSession` the
+  sign-in sends: `Method: Client`, the `UserNum`, the computer's name, the clinic), but **only on the user's activity after the old session
+  ended**: the program's last activity (`Security.DateTimeLastActivity`, set by every key press and mouse move in any of its windows, so every
+  call the user starts follows one) is after the moment the session ended (the expiry, or the last use plus the idle time-out),
+  and, when the session had an idle time-out, within that time-out of now. Work the program does on its own (the event stream's background
+  reconnect, the catch-up threads, the CRM's and the alerts' polls) gets the session reopened only when that holds; on an unattended computer
+  it never does, so the idle time-out still means something (those requests keep a session alive on the API, which is why an end while
+  they ran is read as early, part 1). Until then the call fails with `ApiException` 401 "The connection to the OpenPMS
+  API timed out; it reconnects when you use the program." The new session's capabilities are read again, as at every open (3.9).
+- **A reopen the API refuses** (an answer, `4xx`: the user hidden or locked, the password changed elsewhere, the certificate no longer
+  trusted) makes the end final for the sign-in, like an early end; the log gets the status and code only.
+- **A reopen that gets no answer** (the API down) is tried again at a later call, never sooner than 30 seconds after the last attempt (a
+  technical bound, so a constant), and never more than once per call: no loop.
+- **One reopen at a time:** the first thread that finds the session reopenable opens the new one outside the lock (network I/O; log off takes
+  the lock on the UI thread), as 3.7.1's first open does; the others wait for it (at most the open's own time limit) and get its session.
+  A log off while it opens drops the new session (revoked) exactly as for the first open.
+- **Logged:** "The OpenPMS API session N timed out (expired|idle); session M opened for the same sign-in." with session numbers only, and
+  the early end and a refused reopen with status and code.
+
+The ETags read in the sign-in are kept (they belong to the resources, not the session); the event stream is the sign-in's and opens through
+whatever session is current, so after a reopen it connects again by itself (its background reconnect gets the new session only after the
+user's activity, above); a stream whose session ended early stops for the sign-in as before.
+
+**3. The CRM follows the connection** ([crm.md](crm.md) 11.1 and 11.5). `Ended` is final only for an early end. For a time-out, at each
+refresh while the user is active the CRM asks for the session again and, once a new one is open, runs the full check (the capabilities and
+permissions anew, as at sign-in); it is `Available` again, its module, windows and drafts kept. `NotServed` is no longer final either: it is
+checked again at each refresh, like `Unavailable`, so the CRM appears when the API's communication part is turned on (or the service comes
+back) without a new sign-in. The banner while it is ended says which: the time-out's "The connection to the OpenPMS API timed out; it
+reconnects when you use the program." or the early end's "Log off and sign in again". The workflow alerts' poll treats a time-out as a failed
+read (the Alerts menu's "?", polled again while the user is active) and only an early end as `Ended`.
+
+**4. Security.** People still sign in to the program, never to the API, and no credential is sent: the new session's request is the
+sign-in's, vouched for by the workstation's client certificate (mutual TLS, 3.4), and the API checks the user again (hidden, locked out,
+service account) before it opens it. The 12-hour limit still bounds every session and so a stolen refresh token: a token is never extended,
+and a new session needs the workstation's certificate, whose key does not leave its key store. The program renews only for the user still
+signed in to it, after that user's own activity, and never after an early end, so a revocation is never undone. The idle time-out still ends
+an unattended workstation's session; the program's own log-off-after-inactivity still logs the user off as before (which ends the sign-in).
+Nothing here is obscurity: the decision rests on the session's own published fields and the workstation's clock.
+
+**5. Tests** (`ApiReconnectTests`, the fake API and a clock the tests move): expired, then reopened on activity; idle, then reopened on
+activity; ended early stays ended; a revocation while the event stream (or any request) kept an idle user's session alive stays ended; no activity after the end (background) opens nothing; a log off or a new sign-in opens nothing for the
+old one; the API refusing the reopen stays ended; two threads at once get one new session; the decision taken at the end, not later; the
+CRM from `Ended` to `Available` after a reconnect, from `NotServed` to `Available` when the capabilities list its operations, and its banner
+texts.
+
 ## 4. What changes for an office
 
 None until a release routes an area (3.1), which needs the API: the office updates the API first and gives every computer its address.
@@ -974,6 +1069,7 @@ area, and, in the end state, items 1 to 6 (stored credentials on the workstation
 | API-3 | The communication views the CRM needs (contacts, call log, texts, inbox), API-owned data, no table moves; the CRM design builds on it | API-0; the CRM design |
 | API-4 onward, new features | The other features built on the API, its data its own from the start (for example its analytics, scheduling, forms and patient parts as the program gets screens for them), one per package, before any table moves | API-0 and the API part each needs |
 | Table moves, after the new features | One area of existing tables per package, in the proposal's order unless the owner changes it when the first is planned: patients, appointments, documents (metadata; files stay in the file store), forms; then insurance and claims with the clearinghouse; then the rest. Each: adapters, the area's preference, its coverage test, its security log entries, a how-to | API-0 and the API's coverage of the area |
+| API-RECONNECT | A session that timed out (its 12 hours, or idle) reopens on the user's activity; an early end stays final; the CRM follows (3.13) | API-0; nothing new from the API |
 | MAINT-API-1 | Routine maintenance, the first area of existing tables routed, ahead of the order above (owner, 2026-12-04): the first-area machinery (the area switch in Setup > OpenPMS API areas, removed by MAINT-API-2, the start-up check, fail-fast, the coverage test, the write guard) and the maintenance adapters; design [maintenance-api.md](maintenance-api.md) | API-0; the specification's maintenance additions (its section 3) |
 
 Order: new features first, then the table moves (owner, 2026-11-29, section 1). Each package gets its design section first, as every package does.
