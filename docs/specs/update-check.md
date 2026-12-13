@@ -236,7 +236,8 @@ security, which rests only on things an attacker who knows the design still cann
   that every workstation installs. Today each install still needs an administrator's consent at UAC; the service removes that click, and
   the HL7 service and the updater's own runtime, both run as LocalSystem from files a release replaces, would let any program user get
   SYSTEM. The service therefore needs a signature a database writer cannot make: found on 2026-12-13 and written up, with the options,
-  in [update-service.md](update-service.md) section 2 (questions for the owner there).
+  in [update-service.md](update-service.md) section 2; decided the same day: the office's release key and GitHub attestations (its
+  section 3).
 
 **The first update to the release with the service** still goes through the copier and UAC once per workstation (owner question 4,
 decided): the elevated copier registers the service at the end of that update, one administrator prompt per computer, ever. The same

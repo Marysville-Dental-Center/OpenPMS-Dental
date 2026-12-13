@@ -2704,7 +2704,8 @@ program and the API then deploy together as planned ([OS-BILLING](../port-notes/
 - **The updater service needs a signature.** Any program user can write the release rows, so a service that installs whatever is
   published would let any user run code as SYSTEM on every computer ([update-service.md](../specs/update-service.md)). The owner chose
   "Project code signature (Recommended)": the service installs only builds carrying the project's code signature, and it is built once
-  releases are signed; until then updates keep the copier and the administrator prompt.
+  releases are signed; until then updates keep the copier and the administrator prompt. **Superseded the same day** by "Office key +
+  attestations (Recommended)": [UPDATE-SVC: office release key and attestations](#update-svc-office-release-key-and-attestations-2026-12-13).
 - **Update Setup is consolidated.** Its Open Dental update settings that nothing reads (server address, website path, web proxy, msi
   buttons, simultaneously update other databases) and the empty band they leave go; Notification Time, Recopy, the check interval and the
   update server name stay. The owner: "Consolidate (Recommended)".
@@ -2716,3 +2717,27 @@ program and the API then deploy together as planned ([OS-BILLING](../port-notes/
 
 The owner approved G-UPDATE-SETUP (Update Setup consolidated; [UPDATE-SETUP](../port-notes/UPDATE-SETUP.md)): "Approve". The approved
 pictures are in [approved.tsv](../../tests/WindowChecksTests/UiApproved/approved.tsv).
+
+## UPDATE-SVC: office release key and attestations (2026-12-13)
+
+Design: [update-service.md](../specs/update-service.md), revised to these answers. **This replaces the answer "Project code signature"** of
+the entry "UPDATE-SVC signature, Update Setup, and galleries G-UPDATE-CHECK and G-PERF-FIX".
+
+- **How releases are signed.** The owner asked "The administrator prompt stays until releases are signed: let's talk about options here. We
+  are currently using gh to build, how can it use an office key?". Shown the options, the owner chose **"Office key + attestations
+  (Recommended)"**: GitHub builds unchanged, with no secrets, and adds a build attestation; the administrator verifies the setup with
+  `gh attestation verify`; Publish signs the release manifest with the office's key (non-exportable, on the update server); the service
+  installs only office-signed releases; one admin prompt per release on one computer. It works now; SignPath can be added later.
+- **Where a release may be published and signed.** The owner answered **"One computer publishes+signs (Recommended)"**: the key holder is
+  the update server named in Update Setup (`WebServiceServerName`, edited in Preferences: below); it installs each new version, and Publish signs in the same step.
+  Another computer may still publish unsigned, as today's rules allow; workstations then use the copier and UAC. No "Sign Published
+  Release" step. Update Setup shows the key's fingerprint beside the update server's name. The other options shown and not chosen: "Publish
+  anywhere, sign separately" (sign only if the published release matches an attested file list from GitHub's build) and "Both".
+- **How many signing keys.** The owner answered **"Exactly one key"**, against the lead's recommendation of a short list of up to three
+  keys (the reason given: losing the one key computer means a step at every workstation). The service trusts exactly one office public
+  key; replacing the key (a new update server, or the old one lost) needs one administrator step per workstation to trust the new key,
+  designed to be as small as possible (design, section 4.5: one UAC prompt and one Yes, at the next update or ahead of it from Help > Update).
+- **The update server's name.** Asked whether to move "Update Server" (`WebServiceServerName`, Setup > Preferences > Main Window -
+  General > Miscellaneous) into Update Setup beside the release key, the owner answered **"Leave it in Preferences"**, against the
+  recommendation to move it. The name stays edited only in Preferences (it also names the computer that runs the automatic ITRANS update);
+  Update Setup shows it read-only, with a pointer to where it is set, beside the key's fingerprint.
