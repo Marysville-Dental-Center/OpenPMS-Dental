@@ -97,4 +97,5 @@ checks.
 G-UPDATE-SVC at 100% and 150% (`UpdateCheckGallery`, `FitGallery`): Help > Update before and after with a signed release the updater
 trusts, an unsigned one, and one whose key the updater does not trust yet (Trust Release Key); Update Setup before and after with the
 update server named elsewhere and no key, no update server, the key on this computer, and a key made on another computer. The trust
-question and the refusals are message boxes; their texts are in `UpdaterSetup.GetTrustQuestion` and `UpdaterPull.GetRefusalMessage`.
+question and the refusals are message boxes; their texts are in `UpdaterSetup.GetTrustQuestion` and `UpdaterPull.GetRefusalMessage`. Approved by the owner (2026-12-13, "Approve"; the changed after pictures are rows of
+[approved.tsv](../../tests/WindowChecksTests/UiApproved/approved.tsv)).

@@ -2816,3 +2816,9 @@ open questions ([catch-up-program.md](../specs/catch-up-program.md)). Asked on 2
 
 Claim report retrieval at a time of day, which ran once per sign-in, follows the rule without a question: it retrieves at the set time
 every day and once at sign-in after a missed day.
+
+## Galleries G-UPDATE-SVC and G-PAYPLAN-PROJ approved (2026-12-13)
+
+The owner approved G-UPDATE-SVC (the updater service and the office's release key; [UPDATE-SVC](../port-notes/UPDATE-SVC.md)) and
+G-PAYPLAN-PROJ (the dynamic payment plan window's schedule from the OpenPMS API; [PAYPLAN-PROJ](../port-notes/PAYPLAN-PROJ.md)): "Approve"
+for each. The changed pictures are in [approved.tsv](../../tests/WindowChecksTests/UiApproved/approved.tsv).

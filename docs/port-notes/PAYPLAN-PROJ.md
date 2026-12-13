@@ -63,4 +63,5 @@ totals without a call per plan.
 ## Gallery
 
 G-PAYPLAN-PROJ: the dynamic payment plan window at 100% and 150%, as before (unchanged pictures) and with the note (FitGallery state
-`ppproj-unavailable`, `tests/UiRefreshTests/PayPlanProjGallery.cs`, a fictional address).
+`ppproj-unavailable`, `tests/UiRefreshTests/PayPlanProjGallery.cs`, a fictional address). Approved by the owner (2026-12-13, "Approve"; the changed after pictures are rows of
+[approved.tsv](../../tests/WindowChecksTests/UiApproved/approved.tsv)).
