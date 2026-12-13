@@ -40,8 +40,9 @@ reads of the practice database, which the API keeps.
 - **Program Links > Gmail**: the OAuth client secret is sent to the API (`setEmailOAuthClientSecret`); the window shows only whether one is
   stored.
 - **Recall List and Confirmation List**: before sending, they ask the API which patients it would skip for the purpose
-  (`checkEmailRecipients`, a thousand a call), list them with their reasons and ask whether to e-mail the others; a patient refused while
-  sending (opted out, do not contact) is listed the same way. Until the practice sets its unsubscribe page the API refuses bulk e-mail
+  (`checkEmailRecipients`, a thousand a call), list them in **Patients Not E-mailed** (`FormEmailSkipped`: the patient, the reason and the
+  list, with Copy and Close; [ui-organization.md](../specs/ui-organization.md) row 58) and ask whether to e-mail the others; a patient
+  refused while sending (opted out, do not contact) is listed the same way. Until the practice sets its unsubscribe page the API refuses bulk e-mail
   (409 `unsubscribe_page_not_set`), and the lists say so and where to set it.
 - **Statements** (Billing and `Statements`) send with the purpose Statement, and the recurring charges' failure e-mail
   (`RecurringChargeFailEmails`) with PaymentFailure; neither reads an opt-out (below).
@@ -92,5 +93,5 @@ reads of the practice database, which the API keeps.
 ## Gallery
 
 `G-OS-EMAIL`: Edit Email Address (Password, Gmail), Email Addresses, Register Certificate, Setup > CRM with the unsubscribe page, before
-and after, and the skipped patients' list (after only), at 100% and 150% (`tests/UiRefreshTests/OsEmailGallery.cs`,
+and after, and Patients Not E-mailed (after only), at 100% and 150% (`tests/UiRefreshTests/OsEmailGallery.cs`,
 `tests/OpenPmsApiTests/OsEmailCrmGallery.cs`).

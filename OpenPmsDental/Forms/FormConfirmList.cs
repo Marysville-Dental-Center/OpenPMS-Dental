@@ -717,13 +717,11 @@ namespace OpenPmsDental{
 					gridMain.SetSelected(gridMain.SelectedIndices[i],false);
 				}
 			}
-			using MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(EmailRecipients.FormatSkipped(listSkipped));
-			msgBoxCopyPaste.ShowDialog();
-			if(gridMain.SelectedIndices.Length==0) {
-				MsgBox.Show(this,"No e-mail is sent: every selected patient is skipped.");
-				return false;
-			}
-			return true;
+			bool isAllSkipped=gridMain.SelectedIndices.Length==0;
+			using FormEmailSkipped formEmailSkipped=new FormEmailSkipped(listSkipped,Lan.g(this,"Confirmation"),
+				isAllSkipped ? EmailSkippedWhen.AllSkipped : EmailSkippedWhen.BeforeSending);
+			formEmailSkipped.ShowDialog();
+			return !isAllSkipped;
 		}
 
 		private void butEmail_Click(object sender,EventArgs e) {
@@ -882,8 +880,8 @@ namespace OpenPmsDental{
 			}
 			Cursor=Cursors.Default;
 			if(listSkippedSending.Count>0) {
-				using MsgBoxCopyPaste msgBoxCopyPasteSkipped=new MsgBoxCopyPaste(EmailRecipients.FormatSkipped(listSkippedSending));
-				msgBoxCopyPasteSkipped.ShowDialog();
+				using FormEmailSkipped formEmailSkipped=new FormEmailSkipped(listSkippedSending,Lan.g(this,"Confirmation"),EmailSkippedWhen.WhileSending);
+				formEmailSkipped.ShowDialog();
 			}
 			if(listPatNumsFailed.Count==gridMain.SelectedIndices.Length){ //all failed
 				//no need to refresh

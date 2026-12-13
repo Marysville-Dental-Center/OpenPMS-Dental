@@ -1076,9 +1076,14 @@ namespace OpenPmsDental {
 			}
 			Cursor=Cursors.Default;
 			if(listSkippedSending.Count>0) {
-				using MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(EmailRecipients.FormatSkipped(listSkippedSending));
-				msgBoxCopyPaste.ShowDialog();
+				using FormEmailSkipped formEmailSkipped=new FormEmailSkipped(listSkippedSending,GetEmailListName(),EmailSkippedWhen.WhileSending);
+				formEmailSkipped.ShowDialog();
 			}
+		}
+
+		///<summary>OS-EMAIL: the list the patients were selected in, for Patients Not E-mailed.</summary>
+		private string GetEmailListName() {
+			return Lan.g(this,IsRecallGridSelected() ? "Recall" : "Reactivation");
 		}
 
 		///<summary>OS-EMAIL: asks the OpenPMS API which rows of _tableAddress it would skip for a recall e-mail (checkEmailRecipients, Purpose Recall)
@@ -1108,13 +1113,12 @@ namespace OpenPmsDental {
 			}
 			Cursor=Cursors.Default;
 			if(listSkipped.Count>=listRecipients.Count) {
-				using MsgBoxCopyPaste msgBoxCopyPasteAll=new MsgBoxCopyPaste(Lan.g(this,"No e-mail is sent: every selected patient is skipped.")+"\r\n\r\n"
-					+EmailRecipients.FormatSkipped(listSkipped));
-				msgBoxCopyPasteAll.ShowDialog();
+				using FormEmailSkipped formEmailSkippedAll=new FormEmailSkipped(listSkipped,GetEmailListName(),EmailSkippedWhen.AllSkipped);
+				formEmailSkippedAll.ShowDialog();
 				return false;
 			}
-			using MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(EmailRecipients.FormatSkipped(listSkipped));
-			msgBoxCopyPaste.ShowDialog();
+			using FormEmailSkipped formEmailSkipped=new FormEmailSkipped(listSkipped,GetEmailListName(),EmailSkippedWhen.BeforeSending);
+			formEmailSkipped.ShowDialog();
 			if(MessageBox.Show(this,Lan.g(this,"E-mail the other selected patients?")+" ("+(listRecipients.Count-listSkipped.Count)+")",Text,
 				MessageBoxButtons.YesNo)!=DialogResult.Yes)
 			{

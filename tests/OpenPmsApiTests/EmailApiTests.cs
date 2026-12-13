@@ -244,8 +244,14 @@ namespace OpenPmsApi.Tests {
 			CollectionAssert.AreEqual(new[] { 3L,1200L },listSkipped.Select(x => x.PatNum).ToList());
 			Assert.IsTrue(EmailRecipients.IsSkipped(listSkipped,3," PAT3@example.com "));
 			Assert.IsFalse(EmailRecipients.IsSkipped(listSkipped,4,"pat4@example.com"));
-			Assert.AreEqual("These patients are not e-mailed (2):\r\nPatient 3: unsubscribed, or opted out of e-mail in the chart\r\n"
-				+"Patient 1200: the contact preference is Do Not Contact",EmailRecipients.FormatSkipped(listSkipped));
+			//Patients Not E-mailed: a row each (the reason as a sentence, the list), Copy's tab-separated text, and the line above the list.
+			CollectionAssert.AreEqual(new[] { "Patient 3","Unsubscribed, or opted out of e-mail in the chart.","Recall" },
+				EmailRecipients.GetSkippedCells(listSkipped[0],"Recall"));
+			Assert.AreEqual("Patient\tReason\tList\r\nPatient 3\tUnsubscribed, or opted out of e-mail in the chart.\tRecall\r\n"
+				+"Patient 1200\tThe contact preference is Do Not Contact.\tRecall",EmailRecipients.GetSkippedCopyText(listSkipped,"Recall"));
+			Assert.AreEqual("No e-mail is sent: every selected patient is skipped (2).",EmailRecipients.GetSkippedIntro(EmailSkippedWhen.AllSkipped,2));
+			Assert.AreEqual("These selected patients are not e-mailed (2). The others are e-mailed after you close this window and confirm.",
+				EmailRecipients.GetSkippedIntro(EmailSkippedWhen.BeforeSending,2));
 			EmailCheckPurposeSent("Recall");
 		}
 

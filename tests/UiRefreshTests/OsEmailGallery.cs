@@ -5,7 +5,8 @@
 //   and with Gmail chosen (after: the API's "Signed in as").
 // - email-addresses: Email Addresses' interval (after: the OpenPMS API checks the inboxes).
 // - email-certificate: Register Certificate (after: the practice's key store at the API, the certificate kept for the saved address).
-// - recall-skipped (after only): the list the Recall and Confirmation Lists show of the patients skipped, with their reasons.
+// - recall-skipped (after only): Patients Not E-mailed, the window the Recall and Confirmation Lists show of the patients skipped, with their
+//   reasons, before sending.
 // The before pictures are the after windows with the designer's earlier texts and sizes set back: nothing else of the windows changed.
 // Setup > CRM's Email group (the unsubscribe page) is drawn by tests/OpenPmsApiTests/OsEmailCrmGallery.cs.
 // Opt-in: OPMS_OSEMAIL_GALLERY names the folder. Files <before|after>/<name>-<100|150>.png. Fictional values only.
@@ -50,7 +51,7 @@ namespace UiRefreshTests {
 					("OpenPmsDental.FormEmailAddressEdit","email-address-gmail",true),
 					("OpenPmsDental.FormEmailAddresses","email-addresses",true),
 					("OpenPmsDental.FormEmailCertRegister","email-certificate",true),
-					("OpenPmsDental.MsgBoxCopyPaste","recall-skipped",false),
+					("OpenPmsDental.FormEmailSkipped","recall-skipped",false),
 				};
 				foreach(bool isAfter in new[] { false,true }) {
 					string folderSide=Path.Combine(folder,isAfter ? "after" : "before");
@@ -151,7 +152,19 @@ namespace UiRefreshTests {
 						new EmailRecipientSkipped { PatNum=1201,Address="jane@example.com",Name="Jane Example",Reason=EmailRecipients.ReasonOptedOut },
 						new EmailRecipientSkipped { PatNum=1410,Address="sam.sample@example.com",Name="Sam Sample",Reason=EmailRecipients.ReasonDoNotContact },
 					};
-					((TextBox)Find(root,"textMain")).Text=EmailRecipients.FormatSkipped(listSkipped);
+					//As its Load fills it (the window is built from its designer, without Load).
+					Find(root,"labelIntro").Text=EmailRecipients.GetSkippedIntro(EmailSkippedWhen.BeforeSending,listSkipped.Count);
+					OpenPmsDental.UI.GridOD gridOD=(OpenPmsDental.UI.GridOD)Find(root,"gridMain");
+					gridOD.BeginUpdate();
+					gridOD.Columns.Clear();
+					gridOD.Columns.Add(new OpenPmsDental.UI.GridColumn("Patient",170));
+					gridOD.Columns.Add(new OpenPmsDental.UI.GridColumn("Reason",290){ IsWidthDynamic=true });
+					gridOD.Columns.Add(new OpenPmsDental.UI.GridColumn("List",100));
+					gridOD.ListGridRows.Clear();
+					foreach(EmailRecipientSkipped skipped in listSkipped) {
+						gridOD.ListGridRows.Add(new OpenPmsDental.UI.GridRow(EmailRecipients.GetSkippedCells(skipped,"Recall")));
+					}
+					gridOD.EndUpdate();
 					break;
 			}
 		}

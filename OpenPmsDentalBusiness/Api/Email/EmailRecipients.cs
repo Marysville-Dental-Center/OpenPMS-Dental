@@ -220,14 +220,48 @@ namespace OpenPmsDentalBusiness.Api.Email {
 			}
 		}
 
-		///<summary>The skipped patients for the window to show: a heading and one line each, "name: reason".</summary>
-		public static string FormatSkipped(List<EmailRecipientSkipped> listSkipped) {
-			string text=Lans.g("EmailRecipients","These patients are not e-mailed")+" ("+listSkipped.Count+"):";
-			foreach(EmailRecipientSkipped skipped in listSkipped) {
-				string name=skipped.Name!="" ? skipped.Name : Lans.g("EmailRecipients","Patient")+" "+skipped.PatNum;
-				text+="\r\n"+name+": "+GetReasonText(skipped.Reason);
+		///<summary>Patients Not E-mailed's line above its list: before sending (the others are asked about next), every selected patient skipped
+		///(nothing sent), or refused while sending.</summary>
+		public static string GetSkippedIntro(EmailSkippedWhen emailSkippedWhen,int countSkipped) {
+			switch(emailSkippedWhen) {
+				case EmailSkippedWhen.AllSkipped:
+					return Lans.g("EmailRecipients","No e-mail is sent: every selected patient is skipped")+" ("+countSkipped+").";
+				case EmailSkippedWhen.WhileSending:
+					return Lans.g("EmailRecipients","These patients were not e-mailed: the OpenPMS API refused them while sending")+" ("+countSkipped+").";
+				default:
+					return Lans.g("EmailRecipients","These selected patients are not e-mailed")+" ("+countSkipped+"). "
+						+Lans.g("EmailRecipients","The others are e-mailed after you close this window and confirm.");
 			}
-			return text;
 		}
+
+		///<summary>A skipped patient's row: the name (else Patient and the number), the reason as a sentence, and the list it was sent from.</summary>
+		public static string[] GetSkippedCells(EmailRecipientSkipped skipped,string listName) {
+			string name=skipped.Name!="" ? skipped.Name : Lans.g("EmailRecipients","Patient")+" "+skipped.PatNum;
+			string reason=GetReasonText(skipped.Reason);
+			if(reason!="") {
+				reason=char.ToUpperInvariant(reason[0])+reason.Substring(1)+".";
+			}
+			return new[] { name,reason,listName };
+		}
+
+		///<summary>What Copy puts on the clipboard: the headings and one tab-separated line per patient, ready to paste into a spreadsheet.</summary>
+		public static string GetSkippedCopyText(List<EmailRecipientSkipped> listSkipped,string listName) {
+			List<string> listLines=new List<string> { Lans.g("EmailRecipients","Patient")+"\t"+Lans.g("EmailRecipients","Reason")+"\t"
+				+Lans.g("EmailRecipients","List") };
+			foreach(EmailRecipientSkipped skipped in listSkipped) {
+				listLines.Add(string.Join("\t",GetSkippedCells(skipped,listName)));
+			}
+			return string.Join("\r\n",listLines);
+		}
+	}
+
+	///<summary>When Patients Not E-mailed is shown (EmailRecipients.GetSkippedIntro).</summary>
+	public enum EmailSkippedWhen {
+		///<summary>Before sending: the others are e-mailed next.</summary>
+		BeforeSending,
+		///<summary>Every selected patient is skipped: nothing is sent.</summary>
+		AllSkipped,
+		///<summary>Refused while sending (opted out or do not contact meanwhile).</summary>
+		WhileSending,
 	}
 }

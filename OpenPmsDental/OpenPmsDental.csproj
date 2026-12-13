@@ -1520,6 +1520,9 @@
     <Compile Update="Forms\FormClearinghousePayers.Designer.cs">
       <DependentUpon>FormClearinghousePayers.cs</DependentUpon>
     </Compile>
+    <Compile Update="Forms\FormEmailSkipped.Designer.cs">
+      <DependentUpon>FormEmailSkipped.cs</DependentUpon>
+    </Compile>
     <Compile Update="Forms\FormPatientEmailShared.Designer.cs">
       <DependentUpon>FormPatientEmailShared.cs</DependentUpon>
     </Compile>

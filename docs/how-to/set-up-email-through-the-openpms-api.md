@@ -36,8 +36,8 @@ and Confirmation Lists send no e-mail and say so.
    **Edit...**.
 2. Type the address of the page on the practice's website, for example `https://www.example.com/unsubscribe`, and click **Save**.
 
-Before the lists send, they show the patients who will not be e-mailed and why (unsubscribed, do not contact, no address), and ask whether
-to e-mail the others. Statements and the recurring charges' failure e-mail always go: they cannot be opted out.
+Before the lists send, **Patients Not E-mailed** shows the patients who will not be e-mailed and why (unsubscribed, do not contact, no
+address); **Copy** puts the list on the clipboard. Close it, and the list asks whether to e-mail the others. Statements and the recurring charges' failure e-mail always go: they cannot be opted out.
 
 ## Direct messaging: certificates and trust anchors
 
