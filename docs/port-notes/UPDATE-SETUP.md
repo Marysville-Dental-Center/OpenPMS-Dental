@@ -57,4 +57,5 @@ G-UPDATE-SETUP: Update Setup before (main, as Load leaves it) and after, at 100%
 nothing cut (the Recopy line's two lines fit at 150%), the rows on the label and field columns, theme tokens only (no colour or font
 changed; the notification box keeps Open Dental's Courier New, as before), the 12-pixel gap over Save. The notification box is empty in
 both pictures, as in G-UPDATE-CHECK's (the gallery draws without a database); at run time it shows the saved time, which fits its
-192-pixel box.
+192-pixel box. Approved by the owner (2026-12-13, "Approve"; the after pictures are rows of
+[approved.tsv](../../tests/WindowChecksTests/UiApproved/approved.tsv)).

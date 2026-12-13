@@ -2711,3 +2711,8 @@ program and the API then deploy together as planned ([OS-BILLING](../port-notes/
 - **Galleries approved:** G-UPDATE-CHECK ([UPDATE-CHECK](../port-notes/UPDATE-CHECK.md)) and G-PERF-FIX
   ([PERF-FIX](../port-notes/PERF-FIX.md)): "Approve" for each. The approved pictures are in
   [approved.tsv](../../tests/WindowChecksTests/UiApproved/approved.tsv).
+
+## Gallery G-UPDATE-SETUP approved (2026-12-13)
+
+The owner approved G-UPDATE-SETUP (Update Setup consolidated; [UPDATE-SETUP](../port-notes/UPDATE-SETUP.md)): "Approve". The approved
+pictures are in [approved.tsv](../../tests/WindowChecksTests/UiApproved/approved.tsv).
