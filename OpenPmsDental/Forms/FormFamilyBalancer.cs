@@ -42,6 +42,8 @@ namespace OpenPmsDental {
 		}
 
 		private void FormFamilyBalancer_Load(object sender,EventArgs e) {
+			labelProgress.Text="";//Idle: no run yet.
+			labelPayments.Text="";
 			if(PatNum > 0) {
 				this.Text+=" - "+Lan.g(this,"Single Family Mode");
 				butConfigureAuto.Visible=false;

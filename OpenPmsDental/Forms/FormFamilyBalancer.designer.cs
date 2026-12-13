@@ -123,7 +123,7 @@ namespace OpenPmsDental{
 			this.labelProgress.Name = "labelProgress";
 			this.labelProgress.Size = new System.Drawing.Size(555, 15);
 			this.labelProgress.TabIndex = 154;
-			this.labelProgress.Text = "labelProgress";
+			this.labelProgress.Text = "";
 			this.labelProgress.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
 			// 
 			// labelPayments
@@ -133,7 +133,7 @@ namespace OpenPmsDental{
 			this.labelPayments.Name = "labelPayments";
 			this.labelPayments.Size = new System.Drawing.Size(468, 16);
 			this.labelPayments.TabIndex = 155;
-			this.labelPayments.Text = "labelPayments";
+			this.labelPayments.Text = "";
 			this.labelPayments.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
 			// 
 			// checkDeleteTransfers

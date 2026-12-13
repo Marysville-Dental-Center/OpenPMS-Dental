@@ -7,7 +7,7 @@ the program and card data never reaches the API; a recurring charge whose outcom
 
 ## Across the three repositories
 
-- **Specification** (OpenPMS-Dental-API `40d8829`, `e676d48`; `c782875` withdrawn): `runRepeatingCharges`, `listDueRecurringCharges`,
+- **Specification** (OpenPMS-Dental-API `40d8829`, `e676d48`, `ec467f3`; `c782875` withdrawn): `runRepeatingCharges`, `listDueRecurringCharges`,
   `runRecurringCharges`, `resolveRecurringChargeInDoubt`, `runFamilyBalancer`, `getBillingChargeRun`, `issueDynamicPayPlanCharges`,
   `setSystemProgramLinkCredentials`, `testSystemProgramLink`, and `cancelWorkflowRun` for a billing run; the jobs `RepeatingCharges`,
   `PayPlanCharges`, `RecurringCharges`, `FamilyBalancer`, `EraPosting` and `EdgeExpressReconcile`, listed as features on `/workflow/jobs`.
@@ -18,7 +18,7 @@ the program and card data never reaches the API; a recurring charge whose outcom
 ## The client
 
 `tools/api-client/operations.txt` gained the nine operations above (`cancelWorkflowRun` was already there); `spec-pin.txt` moved to
-`e676d48`; the generated client was regenerated (`generate_api_client.py --check` passes).
+`e676d48`, then `ec467f3` (the row's `CanChargeWhenNoBal`, and a billing run stopped by the permission that started it); the generated client was regenerated (`generate_api_client.py --check` passes).
 
 ## What changed
 
@@ -39,11 +39,17 @@ program does not run it itself (it never did: Open Dental's service ran these jo
 - **Dynamic payment plans** (`FormPayPlanDynamic`): opening a saved plan asks the API to issue its charges due (`issueDynamicPayPlanCharges`);
   a plan that is not an open dynamic plan is not an error; other failures are shown and the plan opens with the charges it has.
 - **Recurring Charges** (`FormCreditRecurringCharges`): the list comes from `listDueRecurringCharges` (the user's clinics, inactive cards
-  too; the window filters as before). A card in doubt shows in bold with the note "In doubt: settle it at Send"; a card whose processor
-  the API cannot use, "Processor not set up in the OpenPMS API" (a **Note** column, shown when a row has one, at the right end of the
-  list; the line beside Send counts both, so they are seen without scrolling). The old "Updated=" count shows "In doubt=" (the run's
-  counts). The hidden Hide Bold box no longer bolds differing amounts: the window always hid it, and the API's row has no "charge when
-  no balance" value to compare with; bold now marks a card in doubt. **Send** asks once per card in doubt: Yes, it was charged (the processor's transaction number is asked); No, it was not
+  too, every page: the program follows the API's `Next` link until it is null, so a long list is never cut short; the window filters as
+  before). Bold is as in Open Dental (the owner, 2026-12-12, "As Open Dental: no bold"): the rule for the amounts that differ is ported,
+  fed by the row's family balance, payment plan due, repeating amount and `CanChargeWhenNoBal` (`RecurringChargeList.GetBold`), and Load
+  ticks and hides the Hide Bold box, so it never shows. A card in doubt is never bold; it is marked apart: its row in the theme's `WarningSubtle` colour, the note "In doubt:
+  settle it at Send", and the line beside Send ("1 in doubt (highlighted): ..."). A card whose processor the API cannot use has the note
+  "Not set up in the OpenPMS API". The **Note** column (shown when a row has one, at the right end of the list) is readable without
+  scrolling: the window is 160 pixels wider on the layout grid (the grid takes the width), at 100% and 150%. The old "Updated=" count
+  shows "In doubt=" (the run's counts). The progress lines of Repeating Charges, Recurring Charges and the Family Balancer are blank at
+  rest (no designer sample text). The API lets a run be stopped by the permission that started it (`PaymentCreate` here, `SecurityAdmin`
+  for the Family Balancer, `RepeatChargeTool` for Repeating Charges) or `WorkflowSetup`; the windows check no permission for Stop or
+  closing themselves. **Send** asks once per card in doubt: Yes, it was charged (the processor's transaction number is asked); No, it was not
   (charged now with the others); Cancel (the default), left in doubt. The cards then go to `runRecurringCharges` (saved card numbers only,
   Force Duplicates as the box says); Send becomes **Stop** (`cancelWorkflowRun`) while the run goes on, with its progress in a new line.
   The X-Charge program path check is gone (the API charges, not this computer). Closing the window or the program stops the run.
@@ -73,7 +79,7 @@ program does not run it itself (it never did: Open Dental's service ran these jo
 
 - `tests/OpenPmsApiTests/BillingChargesTests.cs` against `FakeBillingChargesApi` (served by `FakeApiServer.Billing`): refusal without
   the feature (nothing sent), each run started, read, stopped and ended, 409s, a repeated idempotency key, cards in doubt settled, the
-  Recurring Charges list's rows and sends, the Family Balancer's requests and output, dynamic payment plans, credentials sent only when
+  Recurring Charges list's rows and sends, its pages followed to the end (a Next link elsewhere refused), Open Dental's bold rule, the Family Balancer's requests and output, dynamic payment plans, credentials sent only when
   changed and tested by the API, the ERAs left to `EraPosting`, and no EdgeExpress reconcile job in the program.
 - Adjusted: `M2RECURTests` (the fail e-mail counts come from the API's run), `VGPTests` (the in-doubt question settles the charge; the
   window no longer retries one), `VendorDirectTests` (the EdgeExpress job check). The repeat charge, payment plan, recurring charge and

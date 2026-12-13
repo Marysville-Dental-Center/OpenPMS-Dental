@@ -166,7 +166,7 @@ This file collects the notes of the version after 0.3.1 until it is released; th
 - **Billing runs in the OpenPMS API.** Repeating Charges, Recurring Charges, the Family Balancer and a dynamic payment plan's charges now
   run in the OpenPMS API: each window asks the API, shows its progress, and can stop the run (the run goes on if Repeating Charges is
   closed). The API runs them on schedule too, in order before aging and statements, and posts the OpenPMS API clearinghouse's ERAs itself.
-  A recurring charge whose outcome is unknown is never charged again by itself: Recurring Charges shows it in bold, and **Send** asks
+  A recurring charge whose outcome is unknown is never charged again by itself: Recurring Charges highlights it, and **Send** asks
   whether it was charged. The card processors' setup windows also send changed credentials to the API, and **Test** runs the API's test.
   Desk card charges, refunds, voids and saved cards stay in the program. Database Maintenance's Family Balance no longer asks for a fixed
   password; Security Admin is the check. Without an API that runs a job, its window says so and runs nothing.

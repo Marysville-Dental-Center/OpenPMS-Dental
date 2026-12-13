@@ -46,6 +46,8 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		public const int MaxCardsPerRun=10000;
 		///<summary>At most this many clinics are asked for (the specification's maxItems).</summary>
 		public const int MaxClinicsAsked=500;
+		///<summary>The most pages of recurring charges due read for one list.</summary>
+		public const int MaxDuePages=200;
 		private readonly Func<ApiSession> _funcSession;
 		private readonly Func<SystemCapabilities?> _funcCapabilities;
 
@@ -180,7 +182,8 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 				PathValues=new Dictionary<string,long> { { "RunNum",runNum } } }).Value!;
 		}
 
-		///<summary>Stops a run between its units (cancelWorkflowRun): the Recurring Charges list's Stop, the Family Balancer's Stop.</summary>
+		///<summary>Stops a run between its units (cancelWorkflowRun): the Recurring Charges list's Stop, the Family Balancer's Stop. The API allows it
+		///to the job's start permission (PaymentCreate, SecurityAdmin) or WorkflowSetup (specification ec467f3); the program checks none itself.</summary>
 		public WorkflowRun CancelRun(long runNum) {
 			WorkflowRun workflowRun=_funcSession().Send<WorkflowRun>(new ApiCall(ApiOperations.CancelWorkflowRun) {
 				PathValues=new Dictionary<string,long> { { "RunNum",runNum } } }).Value!;
@@ -189,7 +192,8 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		}
 
 		///<summary>The recurring charges due now for the clinics (null or empty: all the user may see), inactive cards too when isIncludeInactive
-		///(listDueRecurringCharges). One answer; the operation has no paging.</summary>
+		///(listDueRecurringCharges). Every page: the API's Next link is followed (its query, on this operation's path) until it is null, so a long
+		///list is never cut short; at most MaxDuePages pages, else the list is refused (invalid_answer) rather than shown short.</summary>
 		public List<WorkflowRecurringChargeDue> ListDueRecurringCharges(IEnumerable<long>? enumerableClinicNums,bool isIncludeInactive) {
 			ApiSession apiSession=GetSessionServed(BillingChargeTool.RecurringCharges,ApiOperations.ListDueRecurringCharges);
 			List<KeyValuePair<string,string>> listQuery=new List<KeyValuePair<string,string>>();
@@ -201,13 +205,52 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 				listQuery.Add(new KeyValuePair<string,string>("ClinicNums",string.Join(",",listClinicNums.Select(x => x.ToString(CultureInfo.InvariantCulture)))));
 			}
 			listQuery.Add(new KeyValuePair<string,string>("IncludeInactive",isIncludeInactive ? "true" : "false"));
-			WorkflowRecurringChargeDueList workflowRecurringChargeDueList=apiSession.Send<WorkflowRecurringChargeDueList>(
-				new ApiCall(ApiOperations.ListDueRecurringCharges) { Query=listQuery }).Value!;
-			if(workflowRecurringChargeDueList.Next!=null) {
-				ApiLog.Write("OS-BILLING: the recurring charges due came with a next page, which this version does not read.");
+			List<WorkflowRecurringChargeDue> listDue=new List<WorkflowRecurringChargeDue>();
+			HashSet<long> hashSetCreditCardNums=new HashSet<long>();
+			for(int page=0;page<MaxDuePages;page++) {
+				WorkflowRecurringChargeDueList workflowRecurringChargeDueList=apiSession.Send<WorkflowRecurringChargeDueList>(
+					new ApiCall(ApiOperations.ListDueRecurringCharges) { Query=listQuery }).Value!;
+				foreach(WorkflowRecurringChargeDue workflowRecurringChargeDue in workflowRecurringChargeDueList.Items??new List<WorkflowRecurringChargeDue>()) {
+					if(workflowRecurringChargeDue!=null && hashSetCreditCardNums.Add(workflowRecurringChargeDue.CreditCardNum)) {
+						listDue.Add(workflowRecurringChargeDue);//A card seen again (the list moved between pages) is kept once.
+					}
+				}
+				if(string.IsNullOrEmpty(workflowRecurringChargeDueList.Next)) {
+					return listDue;
+				}
+				listQuery=GetNextQuery(workflowRecurringChargeDueList.Next!,ApiOperations.ListDueRecurringCharges);
 			}
-			return (workflowRecurringChargeDueList.Items??new List<WorkflowRecurringChargeDue>()).Where(x => x!=null).GroupBy(x => x.CreditCardNum)
-				.Select(x => x.First()).ToList();
+			ApiLog.Write("OS-BILLING: the recurring charges due did not end after "+MaxDuePages.ToString(CultureInfo.InvariantCulture)+" pages.");
+			throw new ApiException(ApiOperations.ListDueRecurringCharges.OperationId,200,"invalid_answer","",
+				"The OpenPMS API's list of recurring charges due did not end after "+MaxDuePages.ToString(CultureInfo.InvariantCulture)+" pages.");
+		}
+
+		///<summary>The query of the API's Next link for the same operation: the link must be on the operation's path (with or without the API's base
+		///path), and its parameters are names of letters only with values of at most 2000 characters, at most 50 of them; anything else is refused
+		///as an invalid answer (the program never follows a link elsewhere).</summary>
+		public static List<KeyValuePair<string,string>> GetNextQuery(string next,ApiOperation apiOperation) {
+			string link=next.Trim();
+			int indexQuery=link.IndexOf('?');
+			string path=indexQuery<0 ? link : link.Substring(0,indexQuery);
+			string query=indexQuery<0 ? "" : link.Substring(indexQuery+1);
+			string pathOperation=apiOperation.GetRelativePath(null);
+			if(!path.EndsWith(pathOperation,StringComparison.Ordinal)
+				|| (path.Length>pathOperation.Length && !path.Substring(0,path.Length-pathOperation.Length).StartsWith("/",StringComparison.Ordinal)
+				&& !path.StartsWith("http",StringComparison.Ordinal)))
+			{
+				throw new ApiException(apiOperation.OperationId,200,"invalid_answer","","The OpenPMS API's next page is not on "+apiOperation.OperationId+".");
+			}
+			List<KeyValuePair<string,string>> listQuery=new List<KeyValuePair<string,string>>();
+			foreach(string pair in query.Split(new[] { '&' },StringSplitOptions.RemoveEmptyEntries)) {
+				int indexEquals=pair.IndexOf('=');
+				string name=Uri.UnescapeDataString((indexEquals<0 ? pair : pair.Substring(0,indexEquals)).Replace('+',' '));
+				string value=indexEquals<0 ? "" : Uri.UnescapeDataString(pair.Substring(indexEquals+1).Replace('+',' '));
+				if(name.Length==0 || name.Length>50 || !name.All(x => (x>='A' && x<='Z') || (x>='a' && x<='z')) || value.Length>2000 || listQuery.Count>=50) {
+					throw new ApiException(apiOperation.OperationId,200,"invalid_answer","","The OpenPMS API's next page has a query this program does not take.");
+				}
+				listQuery.Add(new KeyValuePair<string,string>(name,value));
+			}
+			return listQuery;
 		}
 
 		///<summary>The Recurring Charges list's Send: queues a run charging the cards (202). forceDuplicates: the window's box, or null for each clinic's

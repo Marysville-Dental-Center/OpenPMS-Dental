@@ -50,6 +50,9 @@ namespace UiRefreshTests {
 				SetIfNull(form,"_listRows",new List<RecurringChargeRow>());
 				SetIfNull(form,"_listClinics",new List<OpenPmsDentalBusiness.Clinic>());
 				SetIfNull(form,"_listProcessorColumns",new List<(string title,int width,long programNum)>());
+				//As Load leaves it: Hide Bold checked and hidden (Open Dental's window), so no amount is bold.
+				((OpenPmsDental.UI.CheckBox)Get(form,"checkHideBold")).Checked=true;
+				((Control)Get(form,"checkHideBold")).Visible=false;
 				Call(form,"ShowRows",RecurringChargeList.GetRows(GetDue(),GetName,x => ""));
 				Call(form,"ShowCounts",0,0,0);//As Load leaves them: the counts are the run's.
 				if(state==STATE_RUNNING) {

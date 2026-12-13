@@ -192,7 +192,7 @@ Two ways (question 1):
   (nothing posts these charges automatically).
 
 
-**As specified** (specification `40d8829`, `e676d48`; `c782875` withdrawn the same day; service design `9b44673`
+**As specified** (specification `40d8829`, `e676d48`, `ec467f3`; `c782875` withdrawn the same day; service design `9b44673`
 `docs/billing-charges.md`): jobs `RepeatingCharges`, `PayPlanCharges`, `RecurringCharges`, `FamilyBalancer` and `EraPosting` in the
 billing lane before Aging and Statements, and `EdgeExpressReconcile` (the vendor job host's last job). The manual windows (Repeating
 Charges, Recurring Charges, Family Balancer, the dynamic payment plan) ask the API to run and show its progress. Recurring charges send

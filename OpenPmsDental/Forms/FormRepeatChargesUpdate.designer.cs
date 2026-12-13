@@ -79,7 +79,7 @@ namespace OpenPmsDental {
 			this.labelProgress.Name = "labelProgress";
 			this.labelProgress.Size = new System.Drawing.Size(504, 18);
 			this.labelProgress.TabIndex = 6;
-			this.labelProgress.Text = "Running in the OpenPMS API: 0 of 0 repeating charges.";
+			this.labelProgress.Text = "";
 			this.labelProgress.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
 			// 
 			// FormRepeatChargesUpdate

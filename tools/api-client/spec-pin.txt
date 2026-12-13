@@ -21,10 +21,10 @@
 # Maintenance's two recall repairs, specification 192424f; docs/specs/scheduled-processes-api.md, section 3) are in the same commit.
 # OS-BILLING to main with the billing charges (the RepeatingCharges, PayPlanCharges, RecurringCharges and FamilyBalancer runs the
 # windows start, issueDynamicPayPlanCharges, EraPosting) and the card processors' credentials in both places
-# (docs/specs/od-service-jobs-api.md, section 7).
+# (docs/specs/od-service-jobs-api.md, section 7); its follow-up to ec467f3 with the row's CanChargeWhenNoBal for the window's bold rule.
 # OS-DATA with the ClaimSnapshot and HieExport jobs and checkHieExportFolder (docs/specs/od-service-jobs-api.md, section 4).
 # Move the pin to the first tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
-commit=e676d480ea043c2f368c875f103c7a66dae9d278
+commit=ec467f3a2527309b02fa2e272d3da585aa5b8613
 version=1.0.0-draft
-bundle-sha256=7e3bcb61f674b36d55c119fc33101621fcbc573ddaf53849ed3b42de1b4279e5
+bundle-sha256=acd39b96e7ce55ff16e8b02d156a67cb5e248c433653175db280447b3376e7b1

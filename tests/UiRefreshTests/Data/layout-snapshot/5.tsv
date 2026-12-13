@@ -355,30 +355,30 @@ OpenPmsDental/Forms/FormComputers.designer.cs	labelVersion	24,77	92,23
 OpenPmsDental/Forms/FormComputers.designer.cs	labelService	32,50	84,23	
 OpenPmsDental/Forms/FormComputers.designer.cs	labelName	36,23	80,23	
 OpenPmsDental/Forms/FormComputers.designer.cs	.			535,609
-OpenPmsDental/Forms/FormCreditRecurringCharges.designer.cs	checkHideBold	867,102	76,20	
-OpenPmsDental/Forms/FormCreditRecurringCharges.designer.cs	groupCounts	867,414	183,127	
+OpenPmsDental/Forms/FormCreditRecurringCharges.designer.cs	checkHideBold	1027,102	76,20	
+OpenPmsDental/Forms/FormCreditRecurringCharges.designer.cs	groupCounts	1027,414	183,127	
 OpenPmsDental/Forms/FormCreditRecurringCharges.designer.cs	labelUpdated	8,79	167,18	
 OpenPmsDental/Forms/FormCreditRecurringCharges.designer.cs	labelFailed	8,99	167,16	
 OpenPmsDental/Forms/FormCreditRecurringCharges.designer.cs	labelCharged	8,59	167,18	
 OpenPmsDental/Forms/FormCreditRecurringCharges.designer.cs	labelSelected	8,41	167,16	
 OpenPmsDental/Forms/FormCreditRecurringCharges.designer.cs	labelTotal	8,23	167,16	
-OpenPmsDental/Forms/FormCreditRecurringCharges.designer.cs	gridMain	8,8	851,533	
-OpenPmsDental/Forms/FormCreditRecurringCharges.designer.cs	groupClinics	867,178	183,228	
+OpenPmsDental/Forms/FormCreditRecurringCharges.designer.cs	gridMain	8,8	1011,533	
+OpenPmsDental/Forms/FormCreditRecurringCharges.designer.cs	groupClinics	1027,178	183,228	
 OpenPmsDental/Forms/FormCreditRecurringCharges.designer.cs	checkAllClin	8,23	36,20	
 OpenPmsDental/Forms/FormCreditRecurringCharges.designer.cs	listClinics	8,47	167,173	
 OpenPmsDental/Forms/FormCreditRecurringCharges.designer.cs	butPrintList	443,553	88,24	
 OpenPmsDental/Forms/FormCreditRecurringCharges.designer.cs	butNone	98,553	75,24	
 OpenPmsDental/Forms/FormCreditRecurringCharges.designer.cs	butAll	8,553	75,24	
-OpenPmsDental/Forms/FormCreditRecurringCharges.designer.cs	butRefresh	867,8	183,24	
-OpenPmsDental/Forms/FormCreditRecurringCharges.designer.cs	butSend	967,553	75,24	
-OpenPmsDental/Forms/FormCreditRecurringCharges.designer.cs	labelStatus	539,556	420,18	
+OpenPmsDental/Forms/FormCreditRecurringCharges.designer.cs	butRefresh	1027,8	183,24	
+OpenPmsDental/Forms/FormCreditRecurringCharges.designer.cs	butSend	1127,553	75,24	
+OpenPmsDental/Forms/FormCreditRecurringCharges.designer.cs	labelStatus	539,556	580,18	
 OpenPmsDental/Forms/FormCreditRecurringCharges.designer.cs	textDate	8,23	86,23	
 OpenPmsDental/Forms/FormCreditRecurringCharges.designer.cs	butToday	100,23	75,23	
-OpenPmsDental/Forms/FormCreditRecurringCharges.designer.cs	groupDateFilter	867,40	183,54	
-OpenPmsDental/Forms/FormCreditRecurringCharges.designer.cs	checkForceDuplicates	867,150	112,20	
+OpenPmsDental/Forms/FormCreditRecurringCharges.designer.cs	groupDateFilter	1027,40	183,54	
+OpenPmsDental/Forms/FormCreditRecurringCharges.designer.cs	checkForceDuplicates	1027,150	112,20	
 OpenPmsDental/Forms/FormCreditRecurringCharges.designer.cs	butHistory	344,553	75,24	
-OpenPmsDental/Forms/FormCreditRecurringCharges.designer.cs	checkShowInactive	867,126	145,20	
-OpenPmsDental/Forms/FormCreditRecurringCharges.designer.cs	.			1058,585
+OpenPmsDental/Forms/FormCreditRecurringCharges.designer.cs	checkShowInactive	1027,126	145,20	
+OpenPmsDental/Forms/FormCreditRecurringCharges.designer.cs	.			1218,585
 OpenPmsDental/Forms/FormDiscountPlanSubEdit.designer.cs	groupSubscriber	8,184	414,145	
 OpenPmsDental/Forms/FormDiscountPlanSubEdit.designer.cs	labelSubNote	16,77	96,23	
 OpenPmsDental/Forms/FormDiscountPlanSubEdit.designer.cs	textName	118,23	288,23	

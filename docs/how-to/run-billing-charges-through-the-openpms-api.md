@@ -23,9 +23,9 @@ progress; when it ends, a message says how many procedures and claims were added
 ![Recurring Charges with a card in doubt and one whose processor is not set up in the OpenPMS API](../screenshots/howto-recurring-charges-openpms-api.png)
 
 1. Open **Tools** > **CC Recurring Charges**. The list comes from the API.
-2. A card in **bold** is **in doubt**: an earlier charge may have reached the processor, and the API never charges it again by itself.
-   A card whose **Note** (the last column) says "Processor not set up in the OpenPMS API" is not sent; set up its processor first. The
-   line beside **Send** counts both.
+2. A **highlighted** card is **in doubt** (its **Note**, the last column, says so): an earlier charge may have reached the processor, and
+   the API never charges it again by itself. A card whose Note says "Not set up in the OpenPMS API" is not sent; set up its processor
+   first. The line beside **Send** counts both.
 3. Select the cards and click **Send**. For each card in doubt you are asked whether it was charged: check the processor's site, then
    **Yes** (type the processor's transaction number), **No** (it is charged now with the others) or **Cancel** (left in doubt).
 4. **Send** becomes **Stop** while the API charges the cards; the line beside it shows how far it is. When it ends, a message gives the

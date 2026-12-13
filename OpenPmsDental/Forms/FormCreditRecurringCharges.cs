@@ -168,9 +168,6 @@ namespace OpenPmsDental {
 				.Where(x => RecurringChargeList.IsShown(x.Due,checkShowInactive.Checked,dateExcludeBefore)).ToList();
 			bool hasNotes=listShown.Any(x => x.Note!="");
 			gridMain.BeginUpdate();
-			if(hasNotes) {
-				gridMain.HScrollVisible=true;
-			}
 			gridMain.Columns.Clear();
 			gridMain.Columns.Add(new GridColumn(Lan.g("TableRecurring","PatNum"),55));
 			if(_hasClinics) {
@@ -197,7 +194,7 @@ namespace OpenPmsDental {
 			}
 			gridMain.Columns.Add(new GridColumn("IsActive",70,HorizontalAlignment.Center));
 			if(hasNotes) {
-				gridMain.Columns.Add(new GridColumn(Lan.g("TableRecurring","Note"),250));
+				gridMain.Columns.Add(new GridColumn(Lan.g("TableRecurring","Note"),200));//Fits beside the others at the window's size.
 			}
 			gridMain.ListGridRows.Clear();
 			for(int i=0;i<listShown.Count;i++){
@@ -211,9 +208,21 @@ namespace OpenPmsDental {
 				row.Cells.Add(due.ChargeDate.ToDateTime(TimeOnly.MinValue).ToShortDateString());
 				row.Cells.Add((due.FamBal??0).ToString("c"));
 				row.Cells.Add((due.PayPlanDue??0)==0 ? "" : (due.PayPlanDue??0).ToString("c"));
+				int indexTotalDue=row.Cells.Count;
 				row.Cells.Add((due.TotalDue??0).ToString("c"));
 				row.Cells.Add((due.RepeatAmt??0).ToString("c"));
 				row.Cells.Add(due.ChargeAmt.ToString("c"));
+				if(!checkHideBold.Checked) {//Open Dental's bold: the amounts that differ (RecurringChargeList.GetBold). Load ticks and hides Hide Bold, as Open Dental.
+					RecurringChargeBold recurringChargeBold=RecurringChargeList.GetBold(due);
+					if(recurringChargeBold==RecurringChargeBold.RepeatAndCharge) {
+						row.Cells[indexTotalDue+1].Bold=YN.Yes;//"Repeat Amt"
+						row.Cells[indexTotalDue+2].Bold=YN.Yes;//"Charge Amt"
+					}
+					else if(recurringChargeBold==RecurringChargeBold.TotalAndCharge) {
+						row.Cells[indexTotalDue].Bold=YN.Yes;//"Total Due"
+						row.Cells[indexTotalDue+2].Bold=YN.Yes;//"Charge Amt"
+					}
+				}
 				for(int c=0;c<_listProcessorColumns.Count;c++) {
 					row.Cells.Add(due.ProgramNum==_listProcessorColumns[c].programNum ? "X" : "");
 				}
@@ -222,7 +231,7 @@ namespace OpenPmsDental {
 					row.Cells.Add(listShown[i].Note);
 				}
 				if(listShown[i].IsInDoubt) {
-					row.Bold=true;
+					row.ColorBackG=UiTheme.WarningSubtle;//A card in doubt: its own colour, never bold.
 				}
 				row.Tag=listShown[i];
 				gridMain.ListGridRows.Add(row);

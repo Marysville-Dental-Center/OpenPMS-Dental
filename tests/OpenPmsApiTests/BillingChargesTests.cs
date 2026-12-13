@@ -171,6 +171,45 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
+		public void DueList_FollowsNextUntilTheEnd_NeverCutShort() {
+			using Rig rig=new Rig(actionSetup:x => x.DuePageSize=2);
+			for(int i=1;i<=7;i++) {
+				rig.Fake.ListDue.Add(Due(100+i,200+i,clinicNum:i%2));
+			}
+			List<WorkflowRecurringChargeDue> listDue=rig.Client.ListDueRecurringCharges(new List<long> { 0,1 },true);
+			CollectionAssert.AreEqual(Enumerable.Range(101,7).Select(x => (long)x).ToList(),listDue.Select(x => x.CreditCardNum).ToList(),
+				"Every page, in the API's order.");
+			Assert.AreEqual(4,rig.Fake.CountCalls("GET /api/v1/workflow/billingcharges/DueRecurringCharges"));
+			Assert.IsTrue(rig.Fake.ListCalls.Skip(1).All(x => x.Contains("ClinicNums=0%2C1") && x.Contains("Cursor=c")),
+				"The later pages are the Next links, the clinics kept.");
+		}
+
+		[TestMethod]
+		public void NextLink_ElsewhereOrOdd_IsRefused() {
+			CollectionAssert.AreEqual(new[] { "IncludeInactive=true","Cursor=c4" },BillingChargesClient.GetNextQuery(
+				"/api/v1/workflow/billingcharges/DueRecurringCharges?IncludeInactive=true&Cursor=c4",ApiOperations.ListDueRecurringCharges)
+				.Select(x => x.Key+"="+x.Value).ToList());
+			Assert.ThrowsExactly<ApiException>(() => BillingChargesClient.GetNextQuery("/api/v1/patients?Cursor=c4",ApiOperations.ListDueRecurringCharges));
+			Assert.ThrowsExactly<ApiException>(() => BillingChargesClient.GetNextQuery("/api/v1/workflow/billingcharges/DueRecurringCharges?a.b=1",
+				ApiOperations.ListDueRecurringCharges));
+		}
+
+		[TestMethod]
+		public void Bold_OpenDentalsRule_AndInDoubtApart() {
+			WorkflowRecurringChargeDue due=Due(1,101);//Balance 75, repeating 75.
+			Assert.AreEqual(RecurringChargeBold.None,RecurringChargeList.GetBold(due));
+			due.FamBal=100m;
+			Assert.AreEqual(RecurringChargeBold.RepeatAndCharge,RecurringChargeList.GetBold(due),"More due than the repeating amount.");
+			due.FamBal=-20m;
+			due.PayPlanDue=30m;
+			Assert.AreEqual(RecurringChargeBold.TotalAndCharge,RecurringChargeList.GetBold(due),"A negative balance counts as zero: 30 less 75.");
+			due.CanChargeWhenNoBal=true;
+			Assert.AreEqual(RecurringChargeBold.None,RecurringChargeList.GetBold(due),"Charged without a balance: not bold.");
+			due.InDoubtRecurringChargeNum=5;
+			Assert.AreEqual(RecurringChargeBold.None,RecurringChargeList.GetBold(due),"In doubt is marked apart from bold.");
+		}
+
+		[TestMethod]
 		public void DueRows_NotesFiltersAndSend() {
 			List<WorkflowRecurringChargeDue> listDue=new List<WorkflowRecurringChargeDue> {
 				Due(1,101),Due(2,102,isActive:false),Due(3,103,inDoubtNum:900),Due(4,104,isUsable:false) };
@@ -191,7 +230,7 @@ namespace OpenPmsApi.Tests {
 			string prompt=RecurringChargeList.GetInDoubtPrompt(listRows[2]);
 			StringAssert.Contains(prompt,"ending 4242");
 			StringAssert.Contains(prompt,"RC900-");
-			Assert.AreEqual("1 in doubt (bold): Send asks about them. 1 not set up in the OpenPMS API.",RecurringChargeList.GetListNotice(listRows));
+			Assert.AreEqual("1 in doubt (highlighted): Send asks about them. 1 not set up in the OpenPMS API.",RecurringChargeList.GetListNotice(listRows));
 			Assert.AreEqual("",RecurringChargeList.GetListNotice(listRows.Take(2)));
 			Assert.AreEqual("",RecurringChargeList.GetNotUsableText(0));
 			StringAssert.StartsWith(RecurringChargeList.GetNotUsableText(1),"1 card(s) were not sent");

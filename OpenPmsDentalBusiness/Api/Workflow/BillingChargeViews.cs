@@ -49,9 +49,20 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		public List<RecurringChargeRow> ListNotUsable { get; }=new List<RecurringChargeRow>();
 	}
 
+	///<summary>Which amounts of a Recurring Charges row are bold (Open Dental's rule, ported). As in Open Dental the window ticks and hides Hide
+	///Bold, so it never shows (the owner, 2026-12-12, "As Open Dental: no bold").</summary>
+	public enum RecurringChargeBold {
+		///<summary>The amounts agree (or the difference is below zero and the card may be charged without a balance).</summary>
+		None,
+		///<summary>The balance and payment plan due exceed the repeating amount: Repeat Amt and Charge Amt bold.</summary>
+		RepeatAndCharge,
+		///<summary>The repeating amount exceeds them: Total Due and Charge Amt bold.</summary>
+		TotalAndCharge,
+	}
+
 	public static class RecurringChargeList {
 		public const string NoteInDoubt="In doubt: settle it at Send";
-		public const string NoteNotUsable="Processor not set up in the OpenPMS API";
+		public const string NoteNotUsable="Not set up in the OpenPMS API";
 
 		///<summary>The row's note: in doubt, or a processor the API cannot charge through; "" for a card the run charges.</summary>
 		public static string GetNote(WorkflowRecurringChargeDue workflowRecurringChargeDue) {
@@ -122,7 +133,20 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 				+"Cancel: leave it for now; it is not charged.";
 		}
 
-		///<summary>The line beside Send for the rows shown: how many are in doubt (bold) and how many the API cannot charge, so they are seen
+		///<summary>Open Dental's bold rule for a row (FormCreditRecurringCharges.FillGrid; the specification's WorkflowRecurringChargeDue): the
+		///family balance and the payment plan due, each counted only above zero, less the repeating amount; zero (within 0.0000001), or below
+		///zero while the card may be charged without a balance (CanChargeWhenNoBal): none. The window's Hide Bold turns it off. A card in doubt is
+		///marked apart (its row colour), not by bold.</summary>
+		public static RecurringChargeBold GetBold(WorkflowRecurringChargeDue workflowRecurringChargeDue) {
+			double diff=(Math.Max((double)(workflowRecurringChargeDue.FamBal??0),0)+Math.Max((double)(workflowRecurringChargeDue.PayPlanDue??0),0))
+				-(double)(workflowRecurringChargeDue.RepeatAmt??0);
+			if(Math.Abs(diff)<0.0000001 || (diff<0 && workflowRecurringChargeDue.CanChargeWhenNoBal)) {
+				return RecurringChargeBold.None;
+			}
+			return diff>0 ? RecurringChargeBold.RepeatAndCharge : RecurringChargeBold.TotalAndCharge;
+		}
+
+		///<summary>The line beside Send for the rows shown: how many are in doubt (highlighted) and how many the API cannot charge, so they are seen
 		///without scrolling to the Note column ("" when none).</summary>
 		public static string GetListNotice(IEnumerable<RecurringChargeRow> enumerableRows) {
 			List<RecurringChargeRow> listRows=enumerableRows.ToList();
@@ -130,7 +154,7 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			int countNotUsable=listRows.Count(x => !x.IsInDoubt && !x.Due.ProcessorUsable);
 			List<string> listParts=new List<string>();
 			if(countInDoubt>0) {
-				listParts.Add(countInDoubt.ToString(CultureInfo.CurrentCulture)+" in doubt (bold): Send asks about them.");
+				listParts.Add(countInDoubt.ToString(CultureInfo.CurrentCulture)+" in doubt (highlighted): Send asks about them.");
 			}
 			if(countNotUsable>0) {
 				listParts.Add(countNotUsable.ToString(CultureInfo.CurrentCulture)+" not set up in the OpenPMS API.");

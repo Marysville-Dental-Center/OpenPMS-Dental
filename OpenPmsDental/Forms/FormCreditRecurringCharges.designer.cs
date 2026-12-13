@@ -57,7 +57,7 @@ namespace OpenPmsDental{
 			// checkHideBold
 			// 
 			this.checkHideBold.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
-			this.checkHideBold.Location = new System.Drawing.Point(867, 102);
+			this.checkHideBold.Location = new System.Drawing.Point(1027, 102);
 			this.checkHideBold.Name = "checkHideBold";
 			this.checkHideBold.Size = new System.Drawing.Size(76, 20);
 			this.checkHideBold.TabIndex = 55;
@@ -72,7 +72,7 @@ namespace OpenPmsDental{
 			this.groupCounts.Controls.Add(this.labelCharged);
 			this.groupCounts.Controls.Add(this.labelSelected);
 			this.groupCounts.Controls.Add(this.labelTotal);
-			this.groupCounts.Location = new System.Drawing.Point(867, 414);
+			this.groupCounts.Location = new System.Drawing.Point(1027, 414);
 			this.groupCounts.Name = "groupCounts";
 			this.groupCounts.Size = new System.Drawing.Size(183, 127);
 			this.groupCounts.TabIndex = 34;
@@ -132,7 +132,7 @@ namespace OpenPmsDental{
 			this.gridMain.Location = new System.Drawing.Point(8, 8);
 			this.gridMain.Name = "gridMain";
 			this.gridMain.SelectionMode = OpenPmsDental.UI.GridSelectionMode.MultiExtended;
-			this.gridMain.Size = new System.Drawing.Size(851, 533);
+			this.gridMain.Size = new System.Drawing.Size(1011, 533);
 			this.gridMain.TabIndex = 29;
 			this.gridMain.Title = "Recurring Charges";
 			this.gridMain.TranslationName = "TableRecurring";
@@ -144,7 +144,7 @@ namespace OpenPmsDental{
 			this.groupClinics.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
 			this.groupClinics.Controls.Add(this.checkAllClin);
 			this.groupClinics.Controls.Add(this.listClinics);
-			this.groupClinics.Location = new System.Drawing.Point(867, 178);
+			this.groupClinics.Location = new System.Drawing.Point(1027, 178);
 			this.groupClinics.Name = "groupClinics";
 			this.groupClinics.Size = new System.Drawing.Size(183, 228);
 			this.groupClinics.TabIndex = 52;
@@ -206,7 +206,7 @@ namespace OpenPmsDental{
 			// butRefresh
 			// 
 			this.butRefresh.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
-			this.butRefresh.Location = new System.Drawing.Point(867, 8);
+			this.butRefresh.Location = new System.Drawing.Point(1027, 8);
 			this.butRefresh.Name = "butRefresh";
 			this.butRefresh.Size = new System.Drawing.Size(183, 24);
 			this.butRefresh.TabIndex = 40;
@@ -216,7 +216,7 @@ namespace OpenPmsDental{
 			// butSend
 			// 
 			this.butSend.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right)));
-			this.butSend.Location = new System.Drawing.Point(967, 553);
+			this.butSend.Location = new System.Drawing.Point(1127, 553);
 			this.butSend.Name = "butSend";
 			this.butSend.Size = new System.Drawing.Size(75, 24);
 			this.butSend.TabIndex = 1;
@@ -229,9 +229,9 @@ namespace OpenPmsDental{
             | System.Windows.Forms.AnchorStyles.Right)));
 			this.labelStatus.Location = new System.Drawing.Point(539, 556);
 			this.labelStatus.Name = "labelStatus";
-			this.labelStatus.Size = new System.Drawing.Size(420, 18);
+			this.labelStatus.Size = new System.Drawing.Size(580, 18);
 			this.labelStatus.TabIndex = 86;
-			this.labelStatus.Text = "Running in the OpenPMS API: 0 of 0 cards.";
+			this.labelStatus.Text = "";
 			this.labelStatus.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
 			// 
 			// textDate
@@ -257,7 +257,7 @@ namespace OpenPmsDental{
 			this.groupDateFilter.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
 			this.groupDateFilter.Controls.Add(this.butToday);
 			this.groupDateFilter.Controls.Add(this.textDate);
-			this.groupDateFilter.Location = new System.Drawing.Point(867, 40);
+			this.groupDateFilter.Location = new System.Drawing.Point(1027, 40);
 			this.groupDateFilter.Name = "groupDateFilter";
 			this.groupDateFilter.Size = new System.Drawing.Size(183, 54);
 			this.groupDateFilter.TabIndex = 35;
@@ -267,7 +267,7 @@ namespace OpenPmsDental{
 			// checkForceDuplicates
 			// 
 			this.checkForceDuplicates.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
-			this.checkForceDuplicates.Location = new System.Drawing.Point(867, 150);
+			this.checkForceDuplicates.Location = new System.Drawing.Point(1027, 150);
 			this.checkForceDuplicates.Name = "checkForceDuplicates";
 			this.checkForceDuplicates.Size = new System.Drawing.Size(112, 20);
 			this.checkForceDuplicates.TabIndex = 81;
@@ -288,7 +288,7 @@ namespace OpenPmsDental{
 			this.checkShowInactive.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
 			this.checkShowInactive.Checked = true;
 			this.checkShowInactive.CheckState = System.Windows.Forms.CheckState.Checked;
-			this.checkShowInactive.Location = new System.Drawing.Point(867, 126);
+			this.checkShowInactive.Location = new System.Drawing.Point(1027, 126);
 			this.checkShowInactive.Name = "checkShowInactive";
 			this.checkShowInactive.Size = new System.Drawing.Size(145, 20);
 			this.checkShowInactive.TabIndex = 84;
@@ -297,7 +297,7 @@ namespace OpenPmsDental{
 			// 
 			// FormCreditRecurringCharges
 			// 
-			this.ClientSize = new System.Drawing.Size(1058, 585);
+			this.ClientSize = new System.Drawing.Size(1218, 585);
 			this.Controls.Add(this.labelStatus);
 			this.Controls.Add(this.checkShowInactive);
 			this.Controls.Add(this.butHistory);

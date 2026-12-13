@@ -31,6 +31,8 @@ namespace OpenPmsApi.Tests {
 		public Dictionary<long,WorkflowBillingChargeRun> Runs { get; }=new Dictionary<long,WorkflowBillingChargeRun>();
 		///<summary>The cards due listDueRecurringCharges answers (filtered by the query).</summary>
 		public List<WorkflowRecurringChargeDue> ListDue { get; }=new List<WorkflowRecurringChargeDue>();
+		///<summary>When set, listDueRecurringCharges answers this many cards a page, with a Next link carrying a cursor.</summary>
+		public int? DuePageSize { get; set; }
 		///<summary>The open dynamic payment plans (issueDynamicPayPlanCharges answers 409 not_open_dynamic for any other).</summary>
 		public HashSet<long> PayPlanNumsOpenDynamic { get; }=new HashSet<long>();
 		///<summary>Users the API refuses (403).</summary>
@@ -124,8 +126,20 @@ namespace OpenPmsApi.Tests {
 				HashSet<long>? hashSetClinicNums=dictQuery.TryGetValue("ClinicNums",out string? clinics)
 					? new HashSet<long>(clinics.Split(',').Select(x => long.Parse(x,CultureInfo.InvariantCulture))) : null;
 				WorkflowRecurringChargeDueList workflowRecurringChargeDueList=new WorkflowRecurringChargeDueList { ServerDateTime=DateTimeOffset.UtcNow };
-				workflowRecurringChargeDueList.Items.AddRange(ListDue.Where(x => (isIncludeInactive || (x.IsRecurringActive??true))
-					&& (hashSetClinicNums==null || hashSetClinicNums.Contains(x.ClinicNum))));
+				List<WorkflowRecurringChargeDue> listMatching=ListDue.Where(x => (isIncludeInactive || (x.IsRecurringActive??true))
+					&& (hashSetClinicNums==null || hashSetClinicNums.Contains(x.ClinicNum))).ToList();
+				if(DuePageSize==null) {
+					workflowRecurringChargeDueList.Items.AddRange(listMatching);
+					return Json(200,workflowRecurringChargeDueList);
+				}
+				//Paged: a cursor the client must carry back from the Next link (it is not told the page size).
+				int offset=dictQuery.TryGetValue("Cursor",out string? cursor) ? int.Parse(cursor.Substring(1),CultureInfo.InvariantCulture) : 0;
+				workflowRecurringChargeDueList.Items.AddRange(listMatching.Skip(offset).Take(DuePageSize.Value));
+				if(offset+DuePageSize.Value<listMatching.Count) {
+					string queryNext=string.Join("&",dictQuery.Where(x => x.Key!="Cursor").Select(x => x.Key+"="+Uri.EscapeDataString(x.Value)));
+					workflowRecurringChargeDueList.Next="/api/v1/workflow/billingcharges/DueRecurringCharges?"+(queryNext=="" ? "" : queryNext+"&")
+						+"Cursor=c"+(offset+DuePageSize.Value).ToString(CultureInfo.InvariantCulture);
+				}
 				return Json(200,workflowRecurringChargeDueList);
 			}
 			if(method=="POST" && path.StartsWith("/workflow/billingcharges/recurringcharges/",StringComparison.Ordinal) && path.EndsWith("/Resolve",StringComparison.Ordinal)) {
