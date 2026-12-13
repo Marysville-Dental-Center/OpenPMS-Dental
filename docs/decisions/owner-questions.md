@@ -2531,3 +2531,10 @@ they stay on the merged chart and the kept chart's recalls are synced again.
 The owner approved G-OS-EMAIL (the e-mail area through the OpenPMS API: Edit Email Address, Email Addresses, Register Certificate,
 Setup > CRM with the unsubscribe page, and the new Patients Not E-mailed window; [OS-EMAIL](../port-notes/OS-EMAIL.md)): "Approve email".
 The approved pictures are in [approved.tsv](../../tests/WindowChecksTests/UiApproved/approved.tsv).
+
+## Recurring Charges: bold rows and cards in doubt (2026-12-12)
+
+In Open Dental's Recurring Charges a row is bold when its amount differs from the value it is compared with, and Hide Bold hides those
+rows. The OS-BILLING build had reused bold for a card in doubt. The owner: "Keep both (Recommended)". Bold keeps Open Dental's meaning
+(the OpenPMS API returns the value compared), and a card in doubt is marked separately: its own row colour, the Note column and the
+counts line.
