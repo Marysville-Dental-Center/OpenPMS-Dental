@@ -332,6 +332,10 @@ namespace M201Tests {
 			setAdoption.Add("displayreport");
 			Assert.AreEqual((PIn.Long(_dictRowCountsBefore["displayreport"])+1).ToString(),_dictRowCountsAfter["displayreport"]);
 			Assert.AreEqual("1",ScratchDb.Scalar(DB_OD253,"SELECT COUNT(*) FROM displayreport WHERE InternalName='"+DisplayReports.ReportNames.UdsPlus+"'"));
+			//The OpenPMS API clearinghouse (step 2026121401, CH-API follow-up; owner, 2026-12-14) is added to every database that has none: one row.
+			setAdoption.Add("clearinghouse");
+			Assert.AreEqual((PIn.Long(_dictRowCountsBefore["clearinghouse"])+1).ToString(),_dictRowCountsAfter["clearinghouse"]);
+			Assert.AreEqual("1",ScratchDb.Scalar(DB_OD253,"SELECT COUNT(*) FROM clearinghouse WHERE CommBridge=111 AND Description='OpenPMS API'"));
 			foreach(KeyValuePair<string,string> pair in _dictRowCountsBefore.Where(x => !setAdoption.Contains(x.Key))) {
 				Assert.AreEqual(pair.Value,_dictRowCountsAfter[pair.Key],"Row count of "+pair.Key);
 			}
@@ -373,8 +377,10 @@ namespace M201Tests {
 			string prefixSeed26_1=new OpenPmsDentalBusiness.ForkMigrations.Seeds26_1.Seed26_1Step().Level+": Inserted preference ";
 			//The feature steps also create this program's own tables (ForkTables, empty), which Open Dental does not have. The 26.2 step (package
 			//P262-SCHEMA) brings the database on to Open Dental 26.2.0; tests/P262SchemaTests checks what it does.
-			List<string> listChanges=_resultOd261.ListChanges.Where(x => !x.StartsWith(prefixSeed26_1) && !IsForkTableCreate(x) && !IsStep26_2Change(x))
-				.ToList();
+			//The OpenPMS API clearinghouse (step 2026121401; owner, 2026-12-14) is added to a database that has none, and made the practice's
+			//default dental and eligibility clearinghouse (preference rows, left out below); the clearinghouse table is checked on its own below.
+			List<string> listChanges=_resultOd261.ListChanges.Where(x => !x.StartsWith(prefixSeed26_1) && !IsForkTableCreate(x) && !IsStep26_2Change(x)
+				&& !x.StartsWith("2026121401: ")).ToList();
 			Assert.AreEqual(0,listChanges.Count,string.Join("\r\n",listChanges));
 			HashSet<string> setDifferences26_2=GetDifferences26_2();
 			Assert.AreEqual(0,_resultSchemaOd261.ListDifferences.Count(x => !(ForkTables.IsForkTable(x.Table) && x.Kind==SchemaDifferenceKind.ExtraTable)
@@ -383,10 +389,12 @@ namespace M201Tests {
 			HashSet<string> setTablesNew26_2=new HashSet<string>(SchemaVerifier.GetReference26_2_0().Tables.Select(x => x.Name)
 				.Where(x => !SchemaVerifier.GetReference26_1_70().HasTable(x)),StringComparer.OrdinalIgnoreCase);
 			//patient: step 2026120501 adds the virtual portal column and its key, which changes the table's checksum, not a stored value.
-			Dictionary<string,string> dictBefore=_dictChecksumsOd261Before.Where(x => x.Key!="preference" && x.Key!="patient").ToDictionary(x => x.Key,x => x.Value);
-			Dictionary<string,string> dictAfter=_dictChecksumsOd261After.Where(x => x.Key!="preference" && x.Key!="patient" && !ForkTables.IsForkTable(x.Key)
-				&& !setTablesNew26_2.Contains(x.Key)).ToDictionary(x => x.Key,x => x.Value);
+			Dictionary<string,string> dictBefore=_dictChecksumsOd261Before.Where(x => x.Key!="preference" && x.Key!="patient" && x.Key!="clearinghouse")
+				.ToDictionary(x => x.Key,x => x.Value);
+			Dictionary<string,string> dictAfter=_dictChecksumsOd261After.Where(x => x.Key!="preference" && x.Key!="patient" && x.Key!="clearinghouse"
+				&& !ForkTables.IsForkTable(x.Key) && !setTablesNew26_2.Contains(x.Key)).ToDictionary(x => x.Key,x => x.Value);
 			CollectionAssert.AreEquivalent(dictBefore.ToList(),dictAfter.ToList());
+			Assert.AreEqual("1",ScratchDb.Scalar(DB_OD261,"SELECT COUNT(*) FROM clearinghouse WHERE CommBridge=111 AND Description='OpenPMS API'"));
 			Assert.AreEqual("4.5",ScratchDb.Scalar(DB_OD261,"SELECT GradeOverride FROM evaluation"));
 			Assert.AreEqual("600",ScratchDb.Scalar(DB_OD261,"SELECT CHAR_LENGTH(Note) FROM claimpayment"));
 			Assert.AreEqual("2026-06-01 13:45:00",ScratchDb.Scalar(DB_OD261,"SELECT DATE_FORMAT(DateLastAssigned,'%Y-%m-%d %H:%i:%s') FROM insverify"));

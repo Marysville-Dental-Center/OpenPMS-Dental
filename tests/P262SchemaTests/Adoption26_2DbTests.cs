@@ -122,13 +122,16 @@ namespace P262SchemaTests {
 			//preference: DataBaseVersion and ProgramVersion get the sentinel, the fork markers and the steps' own preference rows are added.
 			//securitylog: the adoption's entry (no hash row since SECLOGHASH). patient: step 2026120501 adds the virtual portal column and its key,
 			//which changes the table's checksum; the column is virtual, so no stored value changes. Every other Open Dental table, securityloghash and the 26.2 columns and tables included, keeps every row as it was.
-			HashSet<string> setExpectedChanges=new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "preference","securitylog","patient" };
+			//clearinghouse: the OpenPMS API clearinghouse (step 2026121401; owner, 2026-12-14) is added to a database that has none, one row,
+			//checked below.
+			HashSet<string> setExpectedChanges=new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "preference","securitylog","patient","clearinghouse" };
 			List<string> listChanged=_dictChecksumsBefore.Keys
 				.Where(x => !setExpectedChanges.Contains(x) && _dictChecksumsAfter.TryGetValue(x,out string after) && after!=_dictChecksumsBefore[x])
 				.OrderBy(x => x).ToList();
 			Assert.AreEqual(0,listChanged.Count,"Changed: "+string.Join(", ",listChanged)+"\n"+string.Join("\n",_adoptionResult.ListLog));
 			Assert.AreEqual("12",ScratchDb.Scalar(DB_OD262,"SELECT ClaimFormNum FROM provider WHERE Abbr='SYN1'"));
 			Assert.AreEqual("SYN-RX-1",ScratchDb.Scalar(DB_OD262,"SELECT VendorRxId FROM glidewellmsg"));
+			Assert.AreEqual("1",ScratchDb.Scalar(DB_OD262,"SELECT COUNT(*) FROM clearinghouse WHERE CommBridge=111 AND Description='OpenPMS API'"));
 		}
 
 		[TestMethod]

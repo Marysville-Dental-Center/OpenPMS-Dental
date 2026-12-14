@@ -116,8 +116,9 @@ namespace BINBTests {
 			int indexHandler=source.IndexOf("private void comboCommBridge_SelectionChangeCommitted(");
 			int indexMessage=source.IndexOf("OpenPmsDentalBusiness.Eclaims.Eclaims.BCBSGA_NOT_AVAILABLE_MESSAGE",indexHandler);
 			Assert.IsTrue(indexHandler>0 && indexMessage>indexHandler && indexMessage<source.IndexOf("FillListBoxEraBehavior();",indexHandler));
-			//The list keeps every name, by value (CH-API: OpenPmsApi is 111, so positions are not the stored numbers).
-			StringAssert.Contains(source,"foreach(EclaimsCommBridge commBridge in Enum.GetValues(typeof(EclaimsCommBridge))) {");
+			//The list keeps every name, by value (CH-API: OpenPmsApi is 111, so positions are not the stored numbers), OpenPMS API first
+			//(GetCommBridgeOrder, which ClearinghouseApiTests holds to every name of the enum).
+			StringAssert.Contains(source,"foreach(EclaimsCommBridge commBridge in OpenPmsApiClearinghouse.GetCommBridgeOrder()) {");
 			StringAssert.Contains(source,"comboCommBridge.SetSelectedEnum(ClearinghouseCur.CommBridge);");
 			Assert.IsFalse(source.Contains("(EclaimsCommBridge)comboCommBridge.SelectedIndex"),"The selection is read by value.");
 		}
