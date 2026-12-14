@@ -32,7 +32,7 @@ read-only. A procedure's existing note still shows under its row, and **Sign Not
 
 ## Default notes
 
-A procedure code can have default notes (Setup > Procedure Codes, Edit Procedure Code: **Completed Note** and **TP'd Note**). When a
+A procedure code can have default notes (Lists > Procedure Codes, Edit Procedure Code: **Completed Note** and **TP'd Note**). When a
 procedure is set complete, its code's default notes go into the visit's group note, which the program makes if the visit has none: click
 the group note and fill in the blanks (`""`). Procedures get no note of their own; Procedure Info says where the visit's note is. A signed
 group note is never changed: the texts go into a new one beside it.
@@ -50,8 +50,8 @@ group note is never changed: the texts go into a new one beside it.
 
 ## Settings
 
-**Setup** > **Preferences** > **Chart - Procedures**, group **Chart Notes**: **Group notes: show a second signature box (co-signer)** (off
-by default).
+**Setup** > **Preferences** > **Chart - General** > **Procedures**, group **Chart Notes**: **Group notes: show a second signature box
+(co-signer)** (off by default).
 
 ## More
 

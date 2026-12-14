@@ -49,8 +49,8 @@ administrator. **Replace Release Key** makes a new key; every computer then need
 
 ## Change how often it checks
 
-In **Setup > Update Setup**, set **Check for a new version every** _n_ **minutes** (default 30; 0: never) and click **Save** (needs
-**Security Admin**).
+In **Help > Update** > **Setup** (Update Setup), set **Check for a new version every** _n_ **minutes** (default 30; 0: never) and click
+**Save** (needs **Security Admin**).
 
 ## Reference
 

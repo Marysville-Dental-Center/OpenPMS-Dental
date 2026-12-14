@@ -7,7 +7,7 @@ same way and the inboxes are checked even when no one has the program open. Sett
 
 ## Add an address
 
-1. **Setup** > **Email** > **Email Addresses**, then **Add** (or double-click an address to change it).
+1. **Setup** > **Manage** > **E-mail** (the Email Addresses window), then **Add** (or double-click an address to change it).
 2. Type the user name, the sender address, and the outgoing and incoming servers and ports, as before.
 3. Choose how the address signs in:
    - **Password**: type it and click **Save**. The password goes to the OpenPMS API and is never shown again; beside the box the window says
@@ -15,7 +15,7 @@ same way and the inboxes are checked even when no one has the program open. Sett
    - **Gmail (OAuth)** or **Microsoft 365**: click **Authorize...** (Gmail) or **Sign in...** (Microsoft 365). Your web browser opens the provider's sign-in page; sign in as the mailbox
      and allow access. The window then says **Signed in as** the mailbox. If the OpenPMS API asks for a device code instead, the window
      shows the code and the address to type it at. **Sign Out** ends the sign-in at the API.
-4. Gmail needs the practice's Google OAuth client once: **Setup** > **Program Links** > **Gmail**, with its client ID and secret. The
+4. Gmail needs the practice's Google OAuth client once: **Setup** > **Program Links** > **Gmail API**, with its client ID and secret. The
    secret goes to the OpenPMS API; the window only shows that one is stored.
 
 In **Email Addresses**, the number of minutes says how often the OpenPMS API checks every inbox for new mail.

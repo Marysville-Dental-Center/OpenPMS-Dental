@@ -18,8 +18,8 @@ ended), the window says "Workflow isn't available", why, and what to do; once th
 - Everyone sees the workflow alerts and the **Settings** tab. Jobs, templates and runs need the **Workflow Setup** permission; a patient's
   history needs Workflow Setup or **Family Module**. Changing a job's acting user needs **Security Admin**.
 - **Alerts (n)** in the main menu counts your unread program alerts plus the API's open workflow alerts (the same for everyone), read as
-  often as the program checks for alerts (Setup > Preferences > Main Window, "Check alerts every"). It shows **(2?)** when the API's alerts
-  cannot be read; the Alerts window says why.
+  often as the program checks for alerts (Setup > Preferences > Main Window - General > Miscellaneous, "Check alert interval in
+  seconds"). It shows **(2?)** when the API's alerts cannot be read; the Alerts window says why.
 
 ## See what failed
 

@@ -7,7 +7,7 @@ an empty band of about 160 pixels at the top, where Load hid Open Dental's updat
 
 ## 1. What goes
 
-Update Setup (Setup > Update Setup, or Help > Update > Setup) loses the settings that only its own Load and Save read. Their preference
+Update Setup (Help > Update > Setup) loses the settings that only its own Load and Save read. Their preference
 rows stay in the database unchanged: the window no longer reads or writes them, and nothing else does (section 3).
 
 | Control | Preference | Shown before |

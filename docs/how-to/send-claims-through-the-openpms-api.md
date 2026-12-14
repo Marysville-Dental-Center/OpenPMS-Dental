@@ -13,7 +13,7 @@ Manage. There is no login or password to set: each computer uses its own connect
 
 ## Set it up
 
-1. **Setup** > **Family/Insurance** > **Clearinghouses**, then **Add** (or double-click the clearinghouse to change).
+1. **Setup** > **Family / Insurance** > **Clearinghouses**, then **Add** (or double-click the clearinghouse to change).
 2. In **Comm Bridge**, choose **OpenPMS API**. The login, password and folders disappear; empty receiver fields get `ZZ` and `OPENPMSAPI`.
 3. In **Format**, choose `x837D_5010_dental` (or `x837_5010_med_inst` for medical claims).
 4. Fill the sender fields as for any clearinghouse, and keep them the same once claims are sent: unsolicited 835s go to the sender of the
@@ -129,7 +129,7 @@ API did not answer (hover over the cell for why); blank otherwise. A practice th
 
 ## Payers
 
-**Setup** > **Family/Insurance** > **Payer IDs** (or **Clearinghouses** > **Payers**) opens **Clearinghouse Payers**, the one list of
+**Setup** > **Family / Insurance** > **Payer IDs** (or **Clearinghouses** > **Payers**) opens **Clearinghouse Payers**, the one list of
 payers while the OpenPMS API is the dental clearinghouse: the payers the API knows, their payer IDs, carriers and the ways it reaches each.
 Changing a payer needs the Carrier Edit permission.
 

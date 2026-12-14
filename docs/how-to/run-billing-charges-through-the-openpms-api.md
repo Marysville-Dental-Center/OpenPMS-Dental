@@ -42,7 +42,7 @@ the output come from the API; the same button, now **Stop**, stops the run. Clos
 ## Dynamic payment plans
 
 Opening a dynamic payment plan asks the API to add the charges due up to today, so the plan shows them. The API also adds them every
-day at the **Pay Plan run time** (Setup > Account > Payments).
+day at the **Pay Plan run time** (Setup > Preferences > Account - General > Payments).
 
 A saved plan's charges to come are the API's schedule, the dates and amounts its runs will charge. When the API cannot give them (it is not
 answering, for example), the plan lists the charges already made with a note below the Note box, Total Cost is blank, and Add Charge,
