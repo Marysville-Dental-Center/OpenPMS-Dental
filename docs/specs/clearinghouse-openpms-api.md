@@ -129,8 +129,21 @@ is the API, so the two never both write those tables.
   (proposal 7.2).
 
 The envelope values (ISA and GS sender and receiver) stay in the window as for any clearinghouse. The API takes any that pass X12 syntax and
-swaps them back in its replies; unsolicited 835s are addressed to the sender of the latest 837 batch, so the values must stay the same once
-claims are sent. Choosing **OpenPMS API** fills empty receiver fields with `ZZ` / `OPENPMSAPI` (ISA07, ISA08, GS03).
+swaps them back in its replies; unsolicited 835s are addressed to the sender of the latest 837 batch, so the sender values must stay the
+same once claims are sent.
+
+**Choosing OpenPMS API sets what it needs** (owner, 2026-12-14, after setting it up by hand: "is the clearinghouse data missing openpms
+api also a miss? how can we fix it?"), over the values there, since the API takes any (`OpenPmsApiClearinghouse.ApplySetup`): the
+receiver `ZZ` / `OPENPMSAPI` (ISA07, ISA08, GS03), ISA15 `P`, the format `x837D_5010_dental` (unless `x837_5010_med_inst` is chosen), and
+the practice as the sender when no Sender TIN is set; ISA05 gets `ZZ` only when it is blank (a sender value). Before, it filled only empty
+receiver fields, so a clearinghouse changed to OpenPMS API (every database has Open Dental's rows, with their own receivers) kept the
+old receiver. **OpenPMS API is first** in the Comm Bridge list; the others follow in their stored order.
+
+**The update sets it up** (fork step 2026121401; owner, 2026-12-14: "just set it as defualt. no need to remind"): the update makes OpenPMS
+API the dental and eligibility clearinghouse. A database without a clearinghouse of the connection gets "OpenPMS API" with the values
+above, as the practice's own row; one that has it keeps its row as it is. The practice's row of the connection then becomes the default
+for dental claims and for eligibility (`ClearinghouseDefaultDent`, `ClearinghouseDefaultEligibility`, what Set Default writes); the medical
+default and each clinic's own defaults stay. The step runs once per database, so a default the office changes later stays.
 
 ## 7. Not in this package
 

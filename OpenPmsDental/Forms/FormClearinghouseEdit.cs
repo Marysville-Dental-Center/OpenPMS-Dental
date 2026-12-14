@@ -64,8 +64,8 @@ namespace OpenPmsDental{
 
 		private void FormClearinghouseEdit_Load(object sender,System.EventArgs e) {
 			comboFormat.Items.AddEnums<ElectronicClaimFormat>();
-			//CH-API: by value, because the values are not contiguous (OpenPmsApi is 111); the list keeps every name.
-			foreach(EclaimsCommBridge commBridge in Enum.GetValues(typeof(EclaimsCommBridge))) {
+			//CH-API: by value, because the values are not contiguous (OpenPmsApi is 111); the list keeps every name, OpenPMS API first.
+			foreach(EclaimsCommBridge commBridge in OpenPmsApiClearinghouse.GetCommBridgeOrder()) {
 				string translatedCommBridgeName=commBridge==EclaimsCommBridge.OpenPmsApi ? "OpenPMS API" : Lan.g("enumEclaimsCommBridge",commBridge.ToString());
 				comboCommBridge.Items.Add(translatedCommBridgeName,commBridge);
 			}
@@ -640,18 +640,35 @@ namespace OpenPmsDental{
 			checkIsClaimExportAllowed.Enabled=hasEclaimsEnabled;
 			UpdateClientProgramLabel();
 			if(comboCommBridge.GetSelected<EclaimsCommBridge>()==EclaimsCommBridge.OpenPmsApi) {
-				//CH-API: the API's receiver in the empty receiver fields; values already there stay (the API takes any, design section 6).
-				if(textISA07.Text.Trim()=="") {
-					textISA07.Text=OpenPmsApiClearinghouse.ReceiverQualifier;
-				}
-				if(textISA08.Text.Trim()=="") {
-					textISA08.Text=OpenPmsApiClearinghouse.ReceiverId;
-				}
-				if(textGS03.Text.Trim()=="") {
-					textGS03.Text=OpenPmsApiClearinghouse.ReceiverId;
-				}
+				ApplyOpenPmsApiSetup();
 			}
 			FillOpenPmsApi();
+		}
+
+		///<summary>CH-API (design section 6; owner, 2026-12-14): choosing OpenPMS API sets what it needs over the values there (the receiver
+		///ZZ / OPENPMSAPI, ISA15 P, a 5010 format) and makes the practice the sender when no sender is set (OpenPmsApiClearinghouse.ApplySetup).
+		///</summary>
+		private void ApplyOpenPmsApiSetup() {
+			Clearinghouse clearinghouse=new Clearinghouse();
+			clearinghouse.Eformat=comboFormat.SelectedIndex<0 ? ElectronicClaimFormat.None : (ElectronicClaimFormat)comboFormat.SelectedIndex;
+			clearinghouse.ISA05=textISA05.Text;
+			clearinghouse.SenderTIN=radioSenderOD.Checked ? "" : textSenderTIN.Text;
+			clearinghouse.SenderName=textSenderName.Text;
+			clearinghouse.SenderTelephone=textSenderTelephone.Text;
+			OpenPmsApiClearinghouse.ApplySetup(clearinghouse);
+			textISA05.Text=clearinghouse.ISA05;
+			textISA07.Text=clearinghouse.ISA07;
+			textISA08.Text=clearinghouse.ISA08;
+			textGS03.Text=clearinghouse.GS03;
+			textISA15.Text=clearinghouse.ISA15;
+			comboFormat.SelectedIndex=(int)clearinghouse.Eformat;
+			if(clearinghouse.SenderTIN=="") {
+				radioSenderOD.Checked=true;
+				radioSenderBelow.Checked=false;
+				textSenderTIN.Text="";
+				textSenderName.Text="";
+				textSenderTelephone.Text="";
+			}
 		}
 
 		private void comboFormat_SelectedIndexChanged(object sender,EventArgs e) {

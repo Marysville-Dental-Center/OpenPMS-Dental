@@ -69,7 +69,9 @@ same code):
    guide of each slot of a patient's mount). The OpenPMS API permission step gives the new Communication Contacts, Notes and Inbox permission
    to every user group that has Commlog Create or Commlog Edit, Workflow Setup to every user group that has eServices Setup, and Analytics
    Drill Down to every user group that has User Query; its step 2026120520 gives Listen to Call Recordings to every user group that has
-   Security Admin, and step 2026120701 gives Patient Services Setup to every user group that has Setup. The settings step (2026110731) moves only rows that release 0.0 wrote under
+   Security Admin, and step 2026120701 gives Patient Services Setup to every user group that has Setup. Step 2026121401 adds the
+   clearinghouse **OpenPMS API** (an Open Dental database has none) and makes it the default for dental claims and eligibility (owner,
+   2026-12-14); the medical default and the office's other clearinghouses stay. The settings step (2026110731) moves only rows that release 0.0 wrote under
    names of its own, which an Open Dental database never has, so it changes nothing here. Step 0.2 lists all these changes in advance
    (`migration-preview`); step 4 checks that adoption made exactly them.
 7. records the finish and adds a security log entry
@@ -98,8 +100,8 @@ program (step 0.11), which Open Dental 25.3.48 has no preference for. The second
 
 Starting this program and logging in writes to the database: this computer's row and its heartbeat, the Database Maintenance list, signals,
 login records, security log entries. Step 6.1 compares the adopted copy with its report from before adoption and accepts only the kinds of
-change adoption makes; seven tables, `preference`, `documentmisc`, `securitylog`, `displayreport`,
-`grouppermission`, `codegroup` and `toolbutitem`, and the column `program.Enabled`, it can only accept as a whole, and step 4 has checked
+change adoption makes; eight tables, `preference`, `documentmisc`, `securitylog`, `displayreport`,
+`grouppermission`, `codegroup`, `toolbutitem` and `clearinghouse`, and the column `program.Enabled`, it can only accept as a whole, and step 4 has checked
 those row by row. So the copy, the adoption
 and that comparison are done with the
 command-line tools, exactly as rehearsed, and **nobody starts this program on `opendental_pms` until step 6.1 has passed**. From step 6.2 on,
@@ -277,7 +279,7 @@ rounds those: every program shows them with the same 6 digits before and after, 
 logical backup to copy the database (steps 3.1 and 3.2 copy the stored values exactly), so nothing is to be done on the day; keep the file
 for the owner, because it says what the office's own nightly backups would round if they are `mariadb-dump` files (validation report, F12).
 
-Then, at any time (it reads only the `displayreport`, `grouppermission`, `program`, `toolbutitem`, `codegroup` and `procedurecode` tables, the
+Then, at any time (it reads only the `displayreport`, `grouppermission`, `program`, `toolbutitem`, `codegroup`, `clearinghouse` and `procedurecode` tables, the
 preferences, and which claim payment notes are NULL),
 the **fork migration preview**: [admin PC]
 `& $av migration-preview --database opendental @db | Tee-Object C:\Adoption\migration-preview.txt` (exit code 0). It lists what adoption's
@@ -345,6 +347,10 @@ The last lines are the Open Dental 25.4, 26.1 and 26.2 steps of item 6 and the f
   group(s) with SecurityAdmin (user group ...).` The adoption log says "Granted CallRecordingListen to N user group(s) with SecurityAdmin":
   the office's administrators may play call recordings; an administrator gives them to other groups in Security. `... changes nothing: ...`
   is just as normal.
+- `Step 2026121401 (the OpenPMS API clearinghouse): adds the clearinghouse "OpenPMS API" (CommBridge 111, the practice's own row) and makes
+  it the default for dental claims and eligibility (now dental N, eligibility N); ...` The adoption log says "Added the OpenPMS API
+  clearinghouse" and "Made the OpenPMS API clearinghouse the default for dental claims and eligibility (2 preferences)": claims and
+  eligibility go through the practice's OpenPMS API once it is set up ([how-to](../how-to/send-claims-through-the-openpms-api.md)).
 - `Step 2026120701 (Patient Services Setup) adds N forkgrouppermission row(s) (FKey 0, no date limit; written into grouppermission, step 2026121241 moves them): PatientServicesSetup to N of the N user
   group(s) with Setup (user group ...).` The adoption log says "Granted PatientServicesSetup to N user group(s) with Setup": whoever sets up
   the practice may also set up online booking, patient forms and the patient app. `... changes nothing: ...` is just as normal.
@@ -822,14 +828,16 @@ checks them, so there is nothing to do. The step number is kept so that the step
 Expect in `compare.txt`: `Unexpected differences: 0` (exit code 0), and in its "Allowed differences" only lines of these kinds (the second
 person reads them all):
 
-- lines for the tables `preference`, `documentmisc`, `securitylog`, `displayreport`, `grouppermission`, `codegroup` and
-  `toolbutitem`. A report can only allow these seven tables as a whole (`securityloghash` is not one of them: adoption leaves it as it was); step 4's row check compared them with `opendental` row by row and
+- lines for the tables `preference`, `documentmisc`, `securitylog`, `displayreport`, `grouppermission`, `codegroup`, `toolbutitem` and
+  `clearinghouse`. A report can only allow these eight tables as a whole (`securityloghash` is not one of them: adoption leaves it as it was); step 4's row check compared them with `opendental` row by row and
   printed exactly what changed in them. For `displayreport` that is the renames of step 0.2 and the UDS+ report row with the moved Public Health rows (`RowsChanged
   displayreport` one row up, and `ColumnChanged displayreport.<column>` for its columns, because an added row changes every column's
   checksum). For `codegroup` it is the Insurance History groups step 0.2 listed as added: `RowsChanged codegroup` and
   `ColumnChanged codegroup.<column>` for its columns (an added row changes every column's checksum); step 4's row check printed that no
   existing row changed. For `toolbutitem` it is the DXC Patient Credit Score and Trojan Express Collect buttons of step 0.2, if it listed any
-  (`RowsChanged toolbutitem` and `ColumnChanged toolbutitem.<column>`);
+  (`RowsChanged toolbutitem` and `ColumnChanged toolbutitem.<column>`). For `clearinghouse` it is the OpenPMS API clearinghouse of step 0.2
+  (`RowsChanged clearinghouse` and `ColumnChanged clearinghouse.<column>`); step 4's row check printed that it has the step's values and that
+  no other row changed;
 - `ColumnChanged program.Enabled`, only if step 0.2 listed the DXC Patient Credit Score or the Trojan Express Collect row as disabled: a
   report can only allow it as a whole column, and step 4's row check printed that only those rows changed, `Enabled` only;
 - this program's own tables of inventory tracking (steps 2026110211 to 2026110213): `TableAdded` for `supplylot`, `supplyproccode`,
@@ -1101,7 +1109,7 @@ Sign each line with time and initials.
 | 3.2 | `copy` into `opendental_pms` | `Copy: PASS` | |
 | 3.3 | Reports compared | 0 unexpected differences | |
 | 4 | `adopt` (adoption, migration check, verifier, row check) | `Adopt: PASS`, exit 0, log saved; "Blanked" list initialled; report row renames, the DXC Patient Credit Score and Trojan Express Collect rows and buttons, the UDS+ row and its grants, and the Insurance History code groups equal the 0.2 list | |
-| 6.1 | Validation before the first start | 0 unexpected differences, Allowed section read (`displayreport`, `grouppermission`, `codegroup` and `toolbutitem` as whole tables, `program.Enabled` as a whole column); startup check exit 0 | |
+| 6.1 | Validation before the first start | 0 unexpected differences, Allowed section read (`displayreport`, `grouppermission`, `codegroup`, `toolbutitem` and `clearinghouse` as whole tables, `program.Enabled` as a whole column); startup check exit 0 | |
 | 6.2 | First start, smoke test, aging report | OK | |
 | 7 | Passwords re-entered | `credentials` list empty or explained | |
 | 7.1 | Recorded settings set again in this program | Table of step 0.11, fifth column "set" (or "refused", given to the developers) and initialled by the second person on every row not "not found"; the settings that carry over by Open Dental's name show the values `migration-preview` listed (or the differences given to the developers) | |

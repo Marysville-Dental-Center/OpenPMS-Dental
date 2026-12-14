@@ -36,6 +36,8 @@ namespace AdoptionValidation {
 	///  Commlog Edit, WorkflowSetup to every user group with eServices Setup and AnalyticsDrillDown to every user group with User Query, the rows
 	///  they lack (ApiPermissionGrantPlan); step 2026120520 gives CallRecordingListen to every user group with Security Admin and step 2026120701
 	///  PatientServicesSetup to every user group with Setup, the rows they lack (the same plan).
+	///- the OpenPMS API clearinghouse step (the SQL step 2026121401, CH-API follow-up) adds the clearinghouse "OpenPMS API" where there is none
+	///  and makes it the dental and eligibility default (OpenPmsApiClearinghousePlan).
 	///adopt's row check (AdoptionRowCheck) holds the adopted copy to the same plans, made from the original. Two lines are about settings
 	///(docs/port-notes/SWMAP.md): the settings this program reads under Open Dental's own names, with what it will show (adoption keeps those rows
 	///as they are; runbook step 7.1 checks them), and the rows of release v0.0 the settings step (OdSettingNamesStep) would move, which an Open
@@ -68,6 +70,8 @@ namespace AdoptionValidation {
 			public TrojanExpressCollectPlan.Plan PlanTrojan=new TrojanExpressCollectPlan.Plan();
 			///<summary>What the program property description step changes.</summary>
 			public ProgramPropertyDescPlan.Plan PlanPropertyDescs=new ProgramPropertyDescPlan.Plan();
+			///<summary>What the OpenPMS API clearinghouse step changes.</summary>
+			public OpenPmsApiClearinghousePlan.Plan PlanApiClearinghouse=new OpenPmsApiClearinghousePlan.Plan();
 			///<summary>What the UDS+ report row step changes.</summary>
 			public UdsPlusRowPlan.Plan PlanUdsPlus=new UdsPlusRowPlan.Plan();
 			///<summary>What the Insurance History step changes.</summary>
@@ -139,6 +143,7 @@ namespace AdoptionValidation {
 				listLines.Add(GetSettingsMoveLine(ListSettingMoves));
 				listLines.AddRange(PlanTrojan.Lines());
 				listLines.AddRange(PlanPropertyDescs.Lines());
+				listLines.AddRange(PlanApiClearinghouse.Lines());
 				listLines.Add(GetReservedGrantsLine(ListReservedGrants));
 				listLines.Add(GetPluginLine(ListPluginRows));
 				return listLines;
@@ -324,6 +329,7 @@ namespace AdoptionValidation {
 			result.ListSettingMoves=OdSettingNames.Plan(funcGetRaw);
 			result.PlanTrojan=TrojanExpressCollectPlan.Make(db,database);
 			result.PlanPropertyDescs=ProgramPropertyDescPlan.Make(db,database);
+			result.PlanApiClearinghouse=OpenPmsApiClearinghousePlan.Make(db,database);
 			result.ListReservedGrants=ReadReservedGrants(db,database,result.Plan26_1.IsFromBefore25_4);
 			result.ListPluginRows=ReadPluginRows(db,database);
 			return result;

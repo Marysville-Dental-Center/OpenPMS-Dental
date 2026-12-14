@@ -1,7 +1,7 @@
 /*
 Open PMS - Dental: a new database.
 
-Creates the 470 tables of a database at fork schema level 2026121351 (the Open Dental 26.2.0 schema and the
+Creates the 470 tables of a database at fork schema level 2026121401 (the Open Dental 26.2.0 schema and the
 fork's), with the rows the program needs to start: preferences, definitions, user groups and permissions, the user Admin,
 program links (all off) and procedure codes (named by their code only). No patients and no office data. Admin has a blank
 password, which the program asks to set at the first logon. No third-party copyrighted content: no CDT descriptors, no
@@ -3017,7 +3017,8 @@ INSERT INTO `clearinghouse` (`ClearinghouseNum`,`Description`,`ExportPath`,`Payo
 (19,'Ramq','C:\\Ramq\\','',7,'','','','','','','',18,'',0,0,'','','','','','','','','',0,19,2,1,0,'',0),
 (20,'EdsMedical','','',6,'ZZ','','ZZ','EDS','P','','',19,'',0,0,'','','','EDS','','','','','',0,20,2,0,0,'',0),
 (21,'Lantek Networks Transmission Service','C:\\Lantek\\Claims','',5,'ZZ','','ZZ','660873269','P','','C:\\Lantek\\Reports',20,'C:\\Lantek\\Program\\Trakker.exe',0,0,'','','','660873269','','','','','',0,21,2,1,0,'',0),
-(22,'Vyne Dental','C:\\Users\\Public\\res\\DOTR\\upload','',5,'ZZ','','ZZ','RSSLL','P','','',22,'C:\\Users\\Public\\res\\RESPrinter\\ClaimListener.exe',0,0,'','','','RSSLL','','','','','',0,22,2,1,0,'',0);
+(22,'Vyne Dental','C:\\Users\\Public\\res\\DOTR\\upload','',5,'ZZ','','ZZ','RSSLL','P','','',22,'C:\\Users\\Public\\res\\RESPrinter\\ClaimListener.exe',0,0,'','','','RSSLL','','','','','',0,22,2,1,0,'',0),
+(23,'OpenPMS API','','',5,'ZZ','','ZZ','OPENPMSAPI','P','','',111,'',0,0,'','','','OPENPMSAPI','','','','','',0,23,2,0,0,'',0);
 
 /*Table structure for table `clinic` */
 
@@ -9517,7 +9518,7 @@ INSERT INTO `preference` (`PrefName`,`ValueString`,`PrefNum`,`Comments`) VALUES
 ('ProcCodeListShowHidden','1',293,NULL),
 ('AppointmentSearchBehavior','0',294,NULL),
 ('ClaimMedTypeIsInstWhenInsPlanIsMedical','0',295,NULL),
-('ClearinghouseDefaultDent','11',296,NULL),
+('ClearinghouseDefaultDent','23',296,NULL),
 ('ClearinghouseDefaultMed','0',297,NULL),
 ('ShowFeatureSuperfamilies','0',298,NULL),
 ('ProcGroupNoteDoesAggregate','0',299,NULL),
@@ -9712,7 +9713,7 @@ INSERT INTO `preference` (`PrefName`,`ValueString`,`PrefNum`,`Comments`) VALUES
 ('PayPeriodPayDateBeforeWeekend','1',488,NULL),
 ('PayPeriodPayDateExcludesWeekends','1',489,NULL),
 ('PayPeriodPayDay','0',490,NULL),
-('ClearinghouseDefaultEligibility','11',491,NULL),
+('ClearinghouseDefaultEligibility','23',491,NULL),
 ('BillingElectStmtUploadURL','https://claimconnect.dentalxchange.com/dci/upload.svl',492,NULL),
 ('ShowProviderPayrollReport','0',493,NULL),
 ('ClaimMedProvTreatmentAsOrdering','1',494,NULL),
@@ -10387,11 +10388,11 @@ INSERT INTO `preference` (`PrefName`,`ValueString`,`PrefNum`,`Comments`) VALUES
 ('BackupIndexesDisabled','1',1163,NULL),
 ('InsOutOfNetworkBlankLikeZero','0',1164,NULL),
 ('EformsSpaceToRightEachField','10',1165,NULL),
-('ForkAdoptedFrom','new=1;source=24.3.63.0;level=2026121351;adopted=db/init/new-database.sql',1166,''),
+('ForkAdoptedFrom','new=1;source=24.3.63.0;level=2026121401;adopted=db/init/new-database.sql',1166,''),
 ('OdSchemaCompat','26.2.0',1167,''),
-('ForkSchemaLevel','2026121351',1168,''),
+('ForkSchemaLevel','2026121401',1168,''),
 ('ForkMigrationInProgress','',1169,NULL),
-('ForkMigrationsApplied','2026101901,2026101902,2026101903,2026101904,2026101905,2026101906,2026101907,2026101951,2026101971,2026102401,2026102402,2026102403,2026102501,2026110101,2026110103,2026110104,2026110201,2026110202,2026110203,2026110204,2026110205,2026110206,2026110207,2026110211,2026110212,2026110213,2026110221,2026110701,2026110731,2026110781,2026110801,2026111401,2026112301,2026112302,2026112303,2026112311,2026112312,2026112451,2026112801,2026112901,2026112911,2026113001,2026120201,2026120301,2026120401,2026120501,2026120510,2026120520,2026120701,2026121001,2026121101,2026121231,2026121240,2026121241,2026121242,2026121351',1170,NULL),
+('ForkMigrationsApplied','2026101901,2026101902,2026101903,2026101904,2026101905,2026101906,2026101907,2026101951,2026101971,2026102401,2026102402,2026102403,2026102501,2026110101,2026110103,2026110104,2026110201,2026110202,2026110203,2026110204,2026110205,2026110206,2026110207,2026110211,2026110212,2026110213,2026110221,2026110701,2026110731,2026110781,2026110801,2026111401,2026112301,2026112302,2026112303,2026112311,2026112312,2026112451,2026112801,2026112901,2026112911,2026113001,2026120201,2026120301,2026120401,2026120501,2026120510,2026120520,2026120701,2026121001,2026121101,2026121231,2026121240,2026121241,2026121242,2026121351,2026121401',1170,NULL),
 ('ApptMirrorSecondary','0',1171,NULL),
 ('TaskCategoryShow','0',1172,NULL),
 ('IncomeTransfersLimitToPatPayments','0',1173,NULL),

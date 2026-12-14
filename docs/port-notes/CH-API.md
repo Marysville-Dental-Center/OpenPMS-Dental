@@ -49,3 +49,15 @@ by the API's clearinghouse work on the owner's behalf (2026-12-06), with that wo
 Held claims, sent by a person (their own package, [HELD-CLAIMS](HELD-CLAIMS.md), built after this one),
 attachments, the mailings and interventions window, the program's 270 in 5010, and the report event in place of the timer (design,
 section 7).
+
+## Follow-up: the update sets it up (2026-12-14)
+
+Owner, 2026-12-14 ("just set it as defualt. no need to remind"; [design](../specs/clearinghouse-openpms-api.md) section 6): fork step
+2026121401 (`db/migrations/2026121401_openpms_api_clearinghouse.sql`, `db/init/new-database.sql` regenerated) adds the OpenPMS API
+clearinghouse where there is none and makes the practice's row of it the dental and eligibility default; Edit Clearinghouse lists OpenPMS
+API first (`OpenPmsApiClearinghouse.GetCommBridgeOrder`) and choosing it sets the receiver, ISA15, the format and the practice as the
+sender over the values there (`ApplySetup`; before, only empty receiver fields were filled, so a row changed to the API kept Open Dental's
+receiver). Every way of choosing (the list, the arrow and letter keys, the mouse wheel) raises SelectionChangeCommitted in the program's
+ComboBox, and Add starts from empty fields; the clinic box shows a clinic's override, whose Comm Bridge is the practice's. Tests:
+`ClearinghouseApiTests.ApplySetup_SetsWhatTheApiNeeds_OverOldValues_AndTheListStartsWithIt`, `ForkMigrationTests`
+`OpenPmsApiClearinghouseStepTests` (the row and the defaults; an existing row kept; a second run changes nothing).

@@ -2870,3 +2870,14 @@ publishes, deletes or reaches production); for routine, reversible steps, make t
 assumed. This repository's more specific rules still stand (release builds, Open Dental's menus and windows, gallery
 approvals, database grants and credentials). Changed in the organization's common rules (Architecture 11f6057)
 and in this repository's [CLAUDE.md](../../CLAUDE.md); the other repositories take it at their next sync.
+
+## The OpenPMS API clearinghouse is set up by the update (2026-12-14)
+
+The owner set up the OpenPMS API clearinghouse by hand after the 0.4 deploy (finding the window, finding OpenPMS API at the end of the Comm
+Bridge list, typing the receiver values) and asked, 2026-12-14: **"is the clearinghouse data missing openpms api also a miss? how can we
+fix it?"** Asked whether the update should only add the clearinghouse and remind the office to make it the default, the owner answered:
+**"just set it as defualt. no need to remind"**. So the update makes OpenPMS API the dental and eligibility clearinghouse: fork step
+2026121401 adds "OpenPMS API" where no clearinghouse of the connection exists and makes the practice's row of it the dental and
+eligibility default (the medical default and each clinic's own defaults stay); Edit Clearinghouse lists OpenPMS API first and, when it is
+chosen, sets the receiver, ISA15, a 5010 format and the practice as the sender over the values there
+([clearinghouse-openpms-api.md](../specs/clearinghouse-openpms-api.md) section 6).

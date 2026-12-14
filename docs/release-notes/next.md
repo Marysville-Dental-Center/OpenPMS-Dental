@@ -10,6 +10,15 @@ the program sends, and when, in the [privacy statement](../privacy.md).
 
 ## So far
 
+### Claims through the OpenPMS API
+
+- **The update sets up the OpenPMS API clearinghouse** (owner, 2026-12-14): a database without one gets **OpenPMS API**, and the update
+  makes OpenPMS API the dental and eligibility clearinghouse (the medical default and each clinic's own defaults stay). A practice that
+  already had one keeps it as it is, now as its default.
+- **Choosing OpenPMS API in Edit Clearinghouse sets what it needs**: the receiver `ZZ` / `OPENPMSAPI`, ISA15 `P` and a 5010 format, over
+  the values there, and the practice as the sender when none is set. It is first in the Comm Bridge list
+  ([how-to](../how-to/send-claims-through-the-openpms-api.md#set-it-up)).
+
 ### Updates and the release key
 
 - **A release key made over Remote Desktop now signs.** 0.4 recorded the Remote Desktop client's name as the key's computer and as the

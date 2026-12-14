@@ -47,6 +47,9 @@ namespace AdoptionValidation {
 	///  buttons is deleted; no other program row or column may change, no other toolbutitem row may go, and no row may be added to either;
 	///- programproperty: what the program property description step plans (ProgramPropertyDescPlan): each planned row changes only PropertyDesc, to
 	///  the planned text; no other row or column may change, and no row may be added or go;
+	///- clearinghouse: what the OpenPMS API clearinghouse step plans (OpenPmsApiClearinghousePlan): one row added, with the step's values, when the
+	///  original has no clearinghouse of the API's connection, none otherwise; no row changes or goes. The preferences ClearinghouseDefaultDent and
+	///  ClearinghouseDefaultEligibility then name the practice's row of that connection;
 	///- claimpayment.Note: only NULL notes become empty strings, as many as migration-preview counts; insverify and insverifyhist.DateLastAssigned: every
 	///  value is the original date at midnight;
 	///- supplyledger, the inventory stock ledger (a table of this program, InventoryTables), the one table of this program adoption writes rows into:
@@ -68,7 +71,7 @@ namespace AdoptionValidation {
 		///<summary>The tables allowed-differences.adoption.json may allow whole ("Kind": "*"): this check compares each row by row.
 		///SECLOGHASH: securityloghash is no longer one of them; adoption leaves it as it was, and both comparisons hold it to that.</summary>
 		public static readonly string[] ArrayWholeTables={ "preference","documentmisc","securitylog","displayreport","grouppermission",
-			"codegroup",DxcCreditScorePlan.TABLE_TOOLBUTITEM };
+			"codegroup",DxcCreditScorePlan.TABLE_TOOLBUTITEM,OpenPmsApiClearinghousePlan.TABLE_CLEARINGHOUSE };
 		///<summary>The start of the security log entry adoption writes.</summary>
 		public static readonly string[] ArrayLogTexts={ "Database adopted from Open Dental " };
 
@@ -80,6 +83,8 @@ namespace AdoptionValidation {
 			public List<string> ListPrefsSeeded=new List<string>();
 			public List<string> ListPrefsSentinel=new List<string>();
 			public List<string> ListPrefsBlanked=new List<string>();
+			///<summary>The clearinghouse defaults the OpenPMS API clearinghouse step set to its row.</summary>
+			public List<string> ListPrefsClearinghouse=new List<string>();
 			public long CountUpdateFileRowsDeleted;
 			public long CountLogEntriesAdded;
 			///<summary>The displayreport renames found, each "old name to new name (DisplayReportNum n)", all of them planned.</summary>
@@ -117,6 +122,8 @@ namespace AdoptionValidation {
 			public List<long> ListToolButItemNumsDeletedTrojan=new List<long>();
 			///<summary>The program property description step's plan made from the original (what migration-preview lists for it).</summary>
 			public ProgramPropertyDescPlan.Plan PlanPropertyDescs;
+			///<summary>What the OpenPMS API clearinghouse step plans for the original.</summary>
+			public OpenPmsApiClearinghousePlan.Plan PlanApiClearinghouse;
 			///<summary>The programproperty rows the step renamed as planned (PropertyDesc only).</summary>
 			public List<long> ListProgramPropertyNumsRenamed=new List<long>();
 			///<summary>The inventory tracking steps' plan made from the original (what migration-preview lists for it).</summary>
@@ -201,6 +208,7 @@ namespace AdoptionValidation {
 			result.PlanDxc=DxcCreditScorePlan.Make(db,original);
 			result.PlanTrojan=TrojanExpressCollectPlan.Make(db,original);
 			result.PlanPropertyDescs=ProgramPropertyDescPlan.Make(db,original);
+			result.PlanApiClearinghouse=OpenPmsApiClearinghousePlan.Make(db,original);
 			result.PlanMaintGrants=MaintenanceGrantPlan.Make(db,original);
 			result.PlanImageAdjustGrants=ImageAdjustGrantPlan.Make(db,original);
 			result.PlanApiPermGrants=ApiPermissionGrantPlan.Make(db,original);
@@ -216,6 +224,7 @@ namespace AdoptionValidation {
 			CheckProgram(db,original,adopted,result);
 			CheckToolButItem(db,original,adopted,result);
 			CheckProgramProperty(db,original,adopted,result);
+			CheckClearinghouse(db,original,adopted,result);
 			CheckValueChangingColumns(db,original,adopted,result);
 			CheckNewTablesAndColumns(db,original,adopted,result);
 			CheckInventoryLedger(db,original,adopted,result);
@@ -290,19 +299,27 @@ namespace AdoptionValidation {
 					result.ListPrefsAdded.Add(name+" (changed)");
 					continue;
 				}
+				if(OpenPmsApiClearinghousePlan.ArrayPrefNames.Contains(name,StringComparer.OrdinalIgnoreCase)
+					&& Migration26_1Plan.HasTable(db,adopted,OpenPmsApiClearinghousePlan.TABLE_CLEARINGHOUSE)
+					&& valueNew==OpenPmsApiClearinghousePlan.GetApiClearinghouseNum(db,adopted).ToString(CultureInfo.InvariantCulture))
+				{
+					result.ListPrefsClearinghouse.Add(name);
+					continue;
+				}
 				bool isHqPref=Adoption.ListHqUrlPrefNames.Contains(name,StringComparer.OrdinalIgnoreCase) || Adoption.IsHqWebAddress(valueOld);
 				if(valueNew=="" && isHqPref) {
 					result.ListPrefsBlanked.Add(name);
 					continue;
 				}
-				result.ListFailures.Add("Preference "+name+" (PrefNum "+changed.Key+") changed; adoption only sets the version sentinels and blanks addresses of "
-					+"Open Dental's servers.");
+				result.ListFailures.Add("Preference "+name+" (PrefNum "+changed.Key+") changed; adoption only sets the version sentinels, blanks addresses of "
+					+"Open Dental's servers and makes the OpenPMS API clearinghouse the dental and eligibility default.");
 			}
 			result.ListLines.Add("preference: "+result.ListPrefsAdded.Count+" added ("+string.Join(", ",result.ListPrefsAdded)+"); "
 				+result.ListPrefsSeeded.Count+" of the "+dictSeedDefaults.Count+" 25.4 and 26.1 preference(s) migration-preview lists added with their defaults"
 				+(result.ListPrefsSeeded.Count==0 ? "" : " ("+string.Join(", ",result.ListPrefsSeeded)+")")+"; "
 				+result.ListPrefsSentinel.Count+" set to "+ForkVersions.SentinelVersion.ToString(4)+" ("+string.Join(", ",result.ListPrefsSentinel)+"); "
-				+result.ListPrefsBlanked.Count+" blanked ("+string.Join(", ",result.ListPrefsBlanked)+"); no other row changed or removed"
+				+result.ListPrefsBlanked.Count+" blanked ("+string.Join(", ",result.ListPrefsBlanked)+"); "
+				+result.ListPrefsClearinghouse.Count+" set to the OpenPMS API clearinghouse ("+string.Join(", ",result.ListPrefsClearinghouse)+"); no other row changed or removed"
 				+(diff.CountOnlyFirst>0 || result.ListFailures.Count>0 ? " (see the failures)" : "")+".");
 		}
 
@@ -1055,6 +1072,76 @@ namespace AdoptionValidation {
 			}
 			result.ListLines.Add("programproperty: "+DescribeLinkRows(result.ListProgramPropertyNumsRenamed,listPlanned.Count,"Dental Studio and Podium row(s)",
 				"renamed, PropertyDesc only","ProgramPropertyNum")+(isClean ? "; no other row or column changed, none added or removed." : " (see the failures)."));
+		}
+
+		///<summary>The OpenPMS API clearinghouse step (2026121401), as migration-preview plans it from the original (OpenPmsApiClearinghousePlan): one
+		///clearinghouse row added with the step's values (the practice's own, HqClearinghouseNum its own number) when the original has no row of the
+		///API's connection, none otherwise; no row changes or goes; both defaults then name the practice's row of the connection. allowed-differences.
+		///adoption.json allows clearinghouse as a whole table.</summary>
+		private static void CheckClearinghouse(Db db,string original,string adopted,Result result) {
+			string table=OpenPmsApiClearinghousePlan.TABLE_CLEARINGHOUSE;
+			bool hasOriginal=Migration26_1Plan.HasTable(db,original,table);
+			bool hasAdopted=Migration26_1Plan.HasTable(db,adopted,table);
+			if(!hasOriginal || !hasAdopted) {
+				if(hasOriginal || hasAdopted) {
+					result.ListFailures.Add("clearinghouse is missing from "+(hasOriginal ? adopted : original)+".");
+				}
+				result.ListLines.Add("clearinghouse: no such table"+(hasOriginal==hasAdopted ? " in either database." : " in one of them (see the failures)."));
+				return;
+			}
+			int countFailuresBefore=result.ListFailures.Count;
+			bool isAdding=result.PlanApiClearinghouse!=null && result.PlanApiClearinghouse.IsAdding;
+			RowComparer.TableDiff diff=RowComparer.Compare(db,original,adopted,table);
+			if(diff.ListColumnsInOneOnly.Count>0) {
+				result.ListFailures.Add("clearinghouse columns differ: "+string.Join(", ",diff.ListColumnsInOneOnly)+"; the fork migration changes no clearinghouse "
+					+"column's definition.");
+			}
+			if(diff.CountOnlyFirst>0) {
+				result.ListFailures.Add("clearinghouse row(s) of "+original+" are missing (ClearinghouseNum "+string.Join(", ",diff.ListOnlyFirst.Take(20))+"); the fork "
+					+"migration removes no clearinghouse row.");
+			}
+			if(diff.CountChanged>0) {
+				result.ListFailures.Add("clearinghouse row(s) changed (ClearinghouseNum "+string.Join(", ",diff.ListChanged.Take(20).Select(x => x.Key))+"); the fork "
+					+"migration changes no clearinghouse row.");
+			}
+			if(diff.CountOnlySecond!=(isAdding ? 1 : 0)) {
+				result.ListFailures.Add(diff.CountOnlySecond+" clearinghouse row(s) added (ClearinghouseNum "+string.Join(", ",diff.ListOnlySecond.Take(20))+"); the "
+					+"OpenPMS API clearinghouse step adds "+(isAdding ? "one" : "none, as "+original+" has one")+".");
+			}
+			else if(isAdding) {
+				long clearinghouseNum=diff.ListOnlySecond[0];
+				string num=clearinghouseNum.ToString(CultureInfo.InvariantCulture);
+				object[] row=db.Rows("SELECT "+string.Join(",",OpenPmsApiClearinghousePlan.DictAddedValues.Keys.Concat(new[] { "HqClearinghouseNum" }))
+					+" FROM `"+adopted+"`.clearinghouse WHERE ClearinghouseNum="+num)[0];
+				List<string> listWrong=new List<string>();
+				int i=0;
+				foreach(KeyValuePair<string,string> pair in OpenPmsApiClearinghousePlan.DictAddedValues) {
+					string value=row[i]==null || row[i] is DBNull ? "" : Convert.ToString(row[i],CultureInfo.InvariantCulture);
+					if(value!=pair.Value) {
+						listWrong.Add(pair.Key);
+					}
+					i++;
+				}
+				if(Convert.ToString(row[i],CultureInfo.InvariantCulture)!=num) {
+					listWrong.Add("HqClearinghouseNum");
+				}
+				if(listWrong.Count>0) {
+					result.ListFailures.Add("clearinghouse row "+num+" was added with other values than the OpenPMS API clearinghouse step's ("+string.Join(", ",listWrong)+").");
+				}
+			}
+			string apiNum=OpenPmsApiClearinghousePlan.GetApiClearinghouseNum(db,adopted).ToString(CultureInfo.InvariantCulture);
+			foreach(string prefName in OpenPmsApiClearinghousePlan.ArrayPrefNames) {
+				List<object[]> listRows=db.Rows("SELECT ValueString FROM `"+adopted+"`.preference WHERE PrefName='"+prefName+"'");
+				string value=listRows.Count==0 ? "" : Convert.ToString(listRows[0][0],CultureInfo.InvariantCulture);
+				if(listRows.Count>0 && value!=apiNum) {
+					result.ListFailures.Add("Preference "+prefName+" is "+value+"; the OpenPMS API clearinghouse step makes the practice's OpenPMS API clearinghouse ("
+						+apiNum+") the default.");
+				}
+			}
+			bool isClean=result.ListFailures.Count==countFailuresBefore;
+			result.ListLines.Add("clearinghouse: "+(isAdding ? "the OpenPMS API clearinghouse added ("+apiNum+") with the step's values" : "no row added (the original "
+				+"has the OpenPMS API clearinghouse, "+apiNum+")")+", the dental and eligibility defaults naming it"
+				+(isClean ? "; no other row changed, none removed." : " (see the failures)."));
 		}
 
 		///<summary>"n of the m {what} migration-preview lists {done} ({key} a, b)", the summary of one discontinued link's planned rows.</summary>

@@ -13,14 +13,16 @@ Manage. There is no login or password to set: each computer uses its own connect
 
 ## Set it up
 
-1. **Setup** > **Family / Insurance** > **Clearinghouses**, then **Add** (or double-click the clearinghouse to change).
-2. In **Comm Bridge**, choose **OpenPMS API**. The login, password and folders disappear; empty receiver fields get `ZZ` and `OPENPMSAPI`.
-3. In **Format**, choose `x837D_5010_dental` (or `x837_5010_med_inst` for medical claims).
-4. Fill the sender fields as for any clearinghouse, and keep them the same once claims are sent: unsolicited 835s go to the sender of the
-   latest batch.
-5. Check the line under the X12 fields: it names this computer's API connection.
-6. **Save**. In the Clearinghouses list, select it and click **Dental** under **Set Default**, and **Eligibility** to use it for
-   eligibility too.
+The update to this version adds the **OpenPMS API** clearinghouse and makes it the default for dental claims and eligibility. To check
+it, or to set up another one:
+
+1. **Setup** > **Family / Insurance** > **Clearinghouses**, then double-click **OpenPMS API** (or **Add**).
+2. In **Comm Bridge**, **OpenPMS API** is first. Choosing it hides the login, password and folders and sets the receiver (`ZZ`,
+   `OPENPMSAPI`), ISA15 `P` and the format `x837D_5010_dental` (keep `x837_5010_med_inst` for medical claims).
+3. Fill the sender fields as for any clearinghouse, or leave the practice as the sender, and keep them the same once claims are sent:
+   unsolicited 835s go to the sender of the latest batch.
+4. Check the line under the X12 fields: it names this computer's API connection.
+5. **Save**. In the Clearinghouses list, **Dental** and **Eligibility** under **Set Default** make a clearinghouse the default.
 
 A claim to a payer the API reaches through the payer's website waits until a person sends it, and a claim sent by mail waits to be printed:
 see [Claims to send](#claims-to-send).

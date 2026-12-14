@@ -167,6 +167,8 @@ namespace ForkMigrationTests {
 			HashSet<string> setTables26_1=GetTablesChangedBy26_1();
 			//The UDS+ report row (package M2-UDS, ReportRowUdsPlusStep) is added on every database from before 25.4.
 			setTables26_1.Add("displayreport");
+			//The OpenPMS API clearinghouse (step 2026121401, CH-API follow-up; owner, 2026-12-14) is added to every database that has none.
+			setTables26_1.Add("clearinghouse");
 			List<string> listChanged=_dictChecksumsBefore.Keys.Where(x => !setTables26_1.Contains(x))
 				.Where(x => !_dictChecksumsAfterAll.ContainsKey(x) || _dictChecksumsAfterAll[x]!=_dictChecksumsBefore[x]).ToList();
 			Assert.AreEqual(0,listChanged.Count,"Tables changed outside 25.4/26.1: "+string.Join(", ",listChanged));

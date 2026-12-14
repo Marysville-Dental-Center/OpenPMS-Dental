@@ -17,9 +17,52 @@ using OpenPmsDentalBusiness.Api.Clearinghouse;
 
 namespace OpenPmsDentalBusiness.Eclaims {
 	public static class OpenPmsApiClearinghouse {
-		///<summary>Choosing the connection fills empty receiver fields with these (ISA07, ISA08 and GS03; design section 6).</summary>
+		///<summary>Choosing the connection sets the receiver fields to these (ISA07, ISA08 and GS03; design section 6), over any values there: the
+		///API takes any, and these are what it expects. Step 2026121401 gives its clearinghouse the same.</summary>
 		public const string ReceiverQualifier="ZZ";
 		public const string ReceiverId="OPENPMSAPI";
+		///<summary>ISA05, the sender's qualifier, when none is set: mutually defined.</summary>
+		public const string SenderQualifierDefault="ZZ";
+		///<summary>ISA15 for the API's clearinghouse: production.</summary>
+		public const string UsageIndicator="P";
+		///<summary>The clearinghouse's name when step 2026121401 adds it.</summary>
+		public const string Description="OpenPMS API";
+
+		///<summary>The claim format choosing the connection leaves (design section 6): the medical 5010 when it is chosen, else the dental 5010.
+		///</summary>
+		public static ElectronicClaimFormat GetFormat(ElectronicClaimFormat electronicClaimFormat) {
+			return electronicClaimFormat==ElectronicClaimFormat.x837_5010_med_inst ? electronicClaimFormat : ElectronicClaimFormat.x837D_5010_dental;
+		}
+
+		///<summary>The values choosing the connection sets on a clearinghouse (design section 6): the receiver, ISA15 and the format; the sender
+		///qualifier ISA05 ZZ when it is blank (a sender value, kept once set); the practice as the sender when no sender is set (SenderTIN blank:
+		///its name and telephone go too). Other values stay.</summary>
+		public static void ApplySetup(Clearinghouse clearinghouse) {
+			if(string.IsNullOrWhiteSpace(clearinghouse.ISA05)) {
+				clearinghouse.ISA05=SenderQualifierDefault;
+			}
+			clearinghouse.ISA07=ReceiverQualifier;
+			clearinghouse.ISA08=ReceiverId;
+			clearinghouse.GS03=ReceiverId;
+			clearinghouse.ISA15=UsageIndicator;
+			clearinghouse.Eformat=GetFormat(clearinghouse.Eformat);
+			if(string.IsNullOrWhiteSpace(clearinghouse.SenderTIN)) {
+				clearinghouse.SenderTIN="";
+				clearinghouse.SenderName="";
+				clearinghouse.SenderTelephone="";
+			}
+		}
+
+		///<summary>The Comm Bridge list's order (design section 6): OpenPMS API first, then the others in their stored order.</summary>
+		public static List<EclaimsCommBridge> GetCommBridgeOrder() {
+			List<EclaimsCommBridge> listCommBridges=new List<EclaimsCommBridge> { EclaimsCommBridge.OpenPmsApi };
+			foreach(EclaimsCommBridge eclaimsCommBridge in Enum.GetValues(typeof(EclaimsCommBridge))) {
+				if(eclaimsCommBridge!=EclaimsCommBridge.OpenPmsApi) {
+					listCommBridges.Add(eclaimsCommBridge);
+				}
+			}
+			return listCommBridges;
+		}
 		public const string MessagePending="The payer has not answered yet. Its answer comes with Get Reports and is kept with this request in the "
 			+"plan's eligibility history.";
 		public const string ReportTypeEligibility271="Eligibility271";

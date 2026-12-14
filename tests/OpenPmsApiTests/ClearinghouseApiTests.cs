@@ -260,5 +260,35 @@ namespace OpenPmsApi.Tests {
 			StringAssert.StartsWith(OpenPmsApiClearinghouse.GetConnectionText(""),"This computer has no OpenPMS API connection");
 			Assert.IsNull(OpenPmsApiClearinghouse.GetGroupControlNumber("not x12"));
 		}
+
+		///<summary>Choosing OpenPMS API in Edit Clearinghouse (design section 6; owner, 2026-12-14): the receiver ZZ / OPENPMSAPI, ISA15 P and a
+		///5010 format over whatever was there; ISA05 ZZ only when blank; the practice as the sender when no Sender TIN is set, a set sender kept.
+		///OpenPMS API is first in the Comm Bridge list, and every connection is listed once.</summary>
+		[TestMethod]
+		public void ApplySetup_SetsWhatTheApiNeeds_OverOldValues_AndTheListStartsWithIt() {
+			Clearinghouse clearinghouse=new Clearinghouse { ISA05="30",ISA07="30",ISA08="330989922",GS03="330989922",ISA15="T",
+				Eformat=ElectronicClaimFormat.x837D_4010,SenderTIN="",SenderName="Left over",SenderTelephone="5550100000",Description="Kept" };
+			OpenPmsApiClearinghouse.ApplySetup(clearinghouse);
+			Assert.AreEqual("ZZ",clearinghouse.ISA07);
+			Assert.AreEqual("OPENPMSAPI",clearinghouse.ISA08);
+			Assert.AreEqual("OPENPMSAPI",clearinghouse.GS03);
+			Assert.AreEqual("P",clearinghouse.ISA15);
+			Assert.AreEqual(ElectronicClaimFormat.x837D_5010_dental,clearinghouse.Eformat);
+			Assert.AreEqual("30",clearinghouse.ISA05,"A sender qualifier that is set stays.");
+			Assert.AreEqual("",clearinghouse.SenderName,"No Sender TIN: the practice is the sender.");
+			Assert.AreEqual("",clearinghouse.SenderTelephone);
+			Assert.AreEqual("Kept",clearinghouse.Description);
+			clearinghouse=new Clearinghouse { ISA05="",Eformat=ElectronicClaimFormat.x837_5010_med_inst,SenderTIN="123456789",SenderName="Example Billing",
+				SenderTelephone="5550100001" };
+			OpenPmsApiClearinghouse.ApplySetup(clearinghouse);
+			Assert.AreEqual("ZZ",clearinghouse.ISA05,"A blank sender qualifier gets ZZ.");
+			Assert.AreEqual(ElectronicClaimFormat.x837_5010_med_inst,clearinghouse.Eformat,"The medical 5010 stays.");
+			Assert.AreEqual("123456789",clearinghouse.SenderTIN,"A sender that is set stays.");
+			Assert.AreEqual("Example Billing",clearinghouse.SenderName);
+			List<EclaimsCommBridge> listCommBridges=OpenPmsApiClearinghouse.GetCommBridgeOrder();
+			Assert.AreEqual(EclaimsCommBridge.OpenPmsApi,listCommBridges[0]);
+			CollectionAssert.AreEquivalent(Enum.GetValues(typeof(EclaimsCommBridge)).Cast<EclaimsCommBridge>().ToList(),listCommBridges);
+			Assert.AreEqual(EclaimsCommBridge.None,listCommBridges[1],"The others keep their order.");
+		}
 	}
 }
