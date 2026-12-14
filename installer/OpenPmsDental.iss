@@ -1178,10 +1178,10 @@ begin
   LimitImagingFolder(Imaging + '\Capture', AccessGrant);
 end;
 
-{ UPDATE-CHECK (owner, 2026-12-12, "One shared folder"; docs/specs/update-check.md section 7): the programs' logs go to one folder per
+(* UPDATE-CHECK (owner, 2026-12-12, "One shared folder"; docs/specs/update-check.md section 7): the programs' logs go to one folder per
   computer, {commonappdata}\OpenPMS-Dental\Logger, which every user of the computer may write: the local Users group (S-1-5-32-545) gets
   Modify on it, inherited by what is created inside. Nothing is changed when the folder or a folder above it up to ProgramData is a junction
-  or link. A failure is logged and does not stop setup; the program then writes its logs under each user's own app data folder. }
+  or link. A failure is logged and does not stop setup; the program then writes its logs under each user's own app data folder. *)
 procedure OpenLoggerFolder;
 var
   Logger, Parent, Top: String;
@@ -1237,10 +1237,10 @@ begin
       + '); Windows asks on the softphone''s first start instead.');
 end;
 
-{ UPDATE-SVC (docs/specs/update-service.md section 6.2): the updater service. Its install step builds {app}\Updater from the program
+(* UPDATE-SVC (docs/specs/update-service.md section 6.2): the updater service. Its install step builds {app}\Updater from the program
   folder's files, registers and starts the service as LocalSystem, and asks an administrator to trust the office's release key when one is
   published that it does not trust yet (install-quiet in a silent setup asks nothing). A failure is logged and does not stop setup: updates
-  then use the copier and UAC, as before. }
+  then use the copier and UAC, as before. *)
 procedure InstallUpdaterService;
 var
   ResultCode, ShowCmd: Integer;
@@ -1262,8 +1262,8 @@ begin
     Log('The updater service was not installed (exit code ' + IntToStr(ResultCode) + '); updates use the copier with UAC.');
 end;
 
-{ The uninstall removes the service and the key it trusts before the files go; RemoveProgramFolder then deletes {app}\Updater, the
-  service's own folder (built by its install step, so the uninstaller did not install its files). }
+(* The uninstall removes the service and the key it trusts before the files go; RemoveProgramFolder then deletes {app}\Updater, the
+  service's own folder (built by its install step, so the uninstaller did not install its files). *)
 procedure UninstallUpdaterService;
 var
   ResultCode: Integer;
