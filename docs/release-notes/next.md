@@ -41,8 +41,11 @@ the program sends, and when, in the [privacy statement](../privacy.md).
 - **The API says how a session ended.** When the OpenPMS API refuses to renew a session, it now says why: after the practice's
   log-off-after-inactivity or the 12 hours, the program reconnects at the user's next key press or mouse move, as 0.4 did when it could be
   sure by its own clock, and now also when it could not; after a sign-out, a revocation or a copied token, the user logs off and signs in
-  again. The event stream's reconnect on an unattended computer no longer keeps its session open. Needs the API service with this change;
-  with an older one the program decides as 0.4 did ([how-to](../how-to/set-up-the-openpms-api.md)).
+  again. The event stream's reconnect on an unattended computer no longer keeps its session open
+  ([how-to](../how-to/set-up-the-openpms-api.md)).
+- **The OpenPMS API this version needs:** the API service OpenPMS-Dental-API-Service `65dfd01` or later, deployed alongside it
+  (specification OpenPMS-Dental-API `b258ec8`, the program's pin). With an older service the program behaves as 0.4: it decides by its
+  own clock how a refused session ended. The **Patient portal** rows of the Patient App tab appear once the service has `83419fb`.
 
 ## To do before the release
 
