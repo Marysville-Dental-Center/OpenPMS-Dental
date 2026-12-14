@@ -47,6 +47,26 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   (specification OpenPMS-Dental-API `b258ec8`, the program's pin). With an older service the program behaves as 0.4: it decides by its
   own clock how a refused session ended. The **Patient portal** rows of the Patient App tab appear once the service has `83419fb`.
 
+## Before you install this version
+
+**From 0.4.** The program runs this version's database step itself (2026121401, the OpenPMS API clearinghouse): only the update
+server does, when it first starts on this version, after its backup; the OpenPMS API's `db apply` records steps the same way, so it
+finds the step done later. Do it at a quiet time: once the update server has run the step, the computers still on 0.4 stop at the
+version check (the database holds a step they do not know) until this version is published. In this order:
+
+1. **Back up** the practice database.
+2. **Check the setup** on a computer with the GitHub CLI: its SHA-256 against `SHA256SUMS.txt`, and `gh attestation verify` as in
+   [installing.md](../admin/installing.md#workstations), step 2, which must end with "Verification succeeded!"; otherwise do not install it.
+3. **Install this version on the update server** and start the program there: it shows the step to run, makes its backup and runs it.
+   Other computers cannot run it: they wait for the update server.
+4. **Publish:** **Help** > **Update**, **Publish This Build**, which signs it with the release key; for a release published unsigned,
+   **Sign and Publish**. A release key made over Remote Desktop with 0.4 is replaced first (**Replace Release Key**, "Updates and the
+   release key" above).
+5. **The workstations update** at their next start.
+6. **Then the OpenPMS API:** the API service at `65dfd01` or later, its `db/` pinned to this release's commit, deployed with its
+   `openpms-api-deploy`; its `db apply` finds the program's step already applied and runs the API's grants. Until then the API service of
+   0.4 keeps working with this version, which decides by its own clock how a refused session ended.
+
 ## To do before the release
 
 - Re-render the how-to picture of **Setup** > **eForms**, **Patient App** tab (`howto-eforms-patient-app.png`, EFormsWindowGallery
