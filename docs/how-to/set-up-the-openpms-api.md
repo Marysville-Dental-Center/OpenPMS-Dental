@@ -61,4 +61,4 @@ log-off-after-inactivity. Then the program says "The connection to the OpenPMS A
 and opens a new session for the same user at their next key press or mouse move; nobody needs to restart. A session an administrator
 ended stays ended until the user logs off and signs in again.
 
-Reference: [the program's API mode](../specs/openpms-api-mode.md), sections 3.4, 3.9 and 3.13.
+Reference: [the program's API mode](../specs/openpms-api-mode.md), sections 3.4, 3.9, 3.13 and 3.14.

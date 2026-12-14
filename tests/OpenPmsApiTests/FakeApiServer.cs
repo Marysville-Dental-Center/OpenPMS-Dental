@@ -86,6 +86,12 @@ namespace OpenPmsApi.Tests {
 		private readonly Dictionary<long,DateTimeOffset> _dictSessionExpires=new Dictionary<long,DateTimeOffset>();
 		///<summary>How long each refresh takes, to let threads meet.</summary>
 		public int RefreshDelayMs { get; set; }
+		///<summary>API-SESSION-END: each ended session's EndedReason, told with a refused refresh's session_ended as the service does since 65dfd01;
+		///a session ended with none is refused as a service before it did (session_ended alone).</summary>
+		private readonly Dictionary<long,string> _dictEndedReasons=new Dictionary<long,string>();
+		///<summary>API-SESSION-END: when set, a refused refresh answers 401 with this code and no reason (invalid_token,
+		///token_bound_to_another_client).</summary>
+		public string RefreshRefusalCode { get; set; }="";
 		///<summary>The next POST /test/items is carried out and then its connection aborted, as an answer lost on the wire.</summary>
 		public bool IsNextCreateAnswerLost { get; set; }
 		public int CountItemsCreated { get; private set; }
@@ -184,9 +190,17 @@ namespace OpenPmsApi.Tests {
 
 		///<summary>Ends every session, as an administrator's revocation or the idle time-out would: access and refresh tokens answer 401.</summary>
 		public void EndAllSessions() {
+			EndAllSessions("");
+		}
+
+		///<summary>API-SESSION-END: ends every session, each with endedReason ("" for none), which a refused refresh tells.</summary>
+		public void EndAllSessions(string endedReason) {
 			lock(_lock) {
 				foreach(long sessionNum in _dictAccessTokens.Values.Concat(_dictRefreshTokens.Values)) {
 					_hashSetSessionsEnded.Add(sessionNum);
+					if(endedReason!="" && !_dictEndedReasons.ContainsKey(sessionNum)) {
+						_dictEndedReasons[sessionNum]=endedReason;
+					}
 				}
 			}
 		}
@@ -500,7 +514,7 @@ namespace OpenPmsApi.Tests {
 					return Problem(401,"refresh_reused","The refresh token was already used.");
 				}
 				if(!_dictRefreshTokens.TryGetValue(refreshToken,out long sessionNum) || _hashSetSessionsEnded.Contains(sessionNum)) {
-					return Problem(401,"session_ended","The session has ended.");
+					return RefuseRefresh(sessionNum);
 				}
 				_hashSetRefreshUsed.Add(refreshToken);
 				AuthSessionIssued authSessionIssued=Issue(sessionNum,1);
@@ -510,6 +524,20 @@ namespace OpenPmsApi.Tests {
 				}
 				return (200,body,"","application/json",false,false);
 			}
+		}
+
+		///<summary>API-SESSION-END: a refused refresh, as AuthRefreshRefused (specification b258ec8): RefreshRefusalCode when set; session_ended with
+		///the session's EndedReason when it ended with one; else session_ended alone. Under _lock.</summary>
+		private (int,string,string,string,bool,bool) RefuseRefresh(long sessionNum) {
+			if(RefreshRefusalCode!="") {
+				return Problem(401,RefreshRefusalCode,"The refresh token was refused.");
+			}
+			if(!_dictEndedReasons.TryGetValue(sessionNum,out string? endedReason)) {
+				return Problem(401,"session_ended","The session has ended.");
+			}
+			AuthRefreshRefused authRefreshRefused=new AuthRefreshRefused { Type="https://api.example.com/problems/session_ended",
+				Title="The session has ended; sign in again",Status=401,Code="session_ended",Instance="req-401",EndedReason=endedReason };
+			return (401,JsonSerializer.Serialize(authRefreshRefused,ApiJson.Options),"","application/problem+json",false,false);
 		}
 
 		///<summary>The session of the request's bearer token, or 0 when it has none, an unknown one, a rejected one or one of an ended session.</summary>

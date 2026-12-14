@@ -372,6 +372,8 @@ def main():
     generator = Generator(bundle)
     ops = generator.operations(wanted)
     generator.add_class("Problem", {"$ref": "#/components/schemas/Problem"})
+    # API-SESSION-END (section 3.14): refreshAuthSession's 401 is a Problem with the ended session's EndedReason.
+    generator.add_class("AuthRefreshRefused", {"$ref": "#/components/schemas/AuthRefreshRefused"})
     text = render(pin, generator, ops)
     data = text.encode("utf-8")
     if args.check:

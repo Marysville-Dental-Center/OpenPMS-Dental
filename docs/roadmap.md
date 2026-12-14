@@ -195,14 +195,6 @@ computes or checks them.
   start, deletes signals older than two days once a week (`SignalLastClearedDate`). It is practice-wide housekeeping run by whichever
   program starts first, so by the rule "Periodic work runs in the OpenPMS API" it belongs in the API's workflow, a future move. It
   already catches up by itself, since it deletes by age ([catch-up-program.md](specs/catch-up-program.md#6-the-weekly-signal-purge)).
-- **The API says why a session ended** (API-RECONNECT, 2026-12-13): the program reopens a timed-out OpenPMS API session by itself and
-  tells a time-out from an early end (a revocation) by its own clock, from the session's `ExpiresAt` and `IdleTimeout`, because a refused
-  refresh does not say why; when it cannot be sure it treats the end as early, and a revocation that falls in an idle period the program
-  would also have ended can still be read as a time-out. Next, in the specification and the API service, for a later batch:
-  `refreshAuthSession`'s `401` carries the session's `EndedReason` (Revoked, SignedOut, RefreshReused or ClientRevoked never reopen);
-  `Openpms-Background` is documented for staff requests and the event stream (the service already honours it there) and honoured by
-  `refreshAuthSession` too; and the program counts only what the service counts as use (requests without the header, the event stream at
-  its opening request), so fewer time-outs read as early ([port note](port-notes/API-RECONNECT.md)).
 - **Performance** (owner, 2026-12-12: "program can be very sluggish"; the [study](reports/2026-12-12-performance-study.md)): API calls that
   do not freeze, a faster start-up and fewer queries: **built**, released in 0.4 (PERF-FIX, [port note](port-notes/PERF-FIX.md), design
   [specs/performance-fixes.md](specs/performance-fixes.md)). Claims to Send's report retrieval as an API job was not chosen.

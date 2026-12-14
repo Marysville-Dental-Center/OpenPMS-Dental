@@ -40,8 +40,10 @@
 # PREDET-CATCHUP to f29ce4c with the deferred predeterminations due across patients (listDueWorkflowPredeterminations, added by 44db44e;
 # f29ce4c changes only its descriptions: planned procedures only, recorded decisions only, DecidedBefore with an offset; the program's
 # catch-up at sign-in, docs/specs/catch-up-program.md, section 4).
+# API-SESSION-END to b258ec8 with refreshAuthSession's refusal saying how the session ended (AuthRefreshRefused: code and EndedReason) and
+# Openpms-Background on the refresh (docs/specs/openpms-api-mode.md, section 3.14); 596d220 before it changes only e-mail descriptions.
 # Move the pin to the first tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
-commit=f29ce4c1ea1f830d0091ba75ebf3a685e907fa24
+commit=b258ec821bd01aaf0d7afc2c4d959e8c8e48379d
 version=1.0.0-draft
-bundle-sha256=3861e217f32d1810d61ea22368e1285b7ab1b958d28dc6377bc54cbca7106037
+bundle-sha256=071aeddb38c749527f5efd0c1647a0532d7427b2e0cec5735dc7c584426ac21e

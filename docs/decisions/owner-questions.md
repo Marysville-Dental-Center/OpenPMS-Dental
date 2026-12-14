@@ -2860,6 +2860,18 @@ requests marked `Openpms-Background`, so some idle ends read as early). This rep
 opens another session for the same sign-in ([3.13](../specs/openpms-api-mode.md#313-api-reconnect-a-session-that-timed-out-reopens-on-the-users-activity);
 [port note API-RECONNECT](../port-notes/API-RECONNECT.md)).
 
+## API-SESSION-END: the API says how a session ended (2026-12-14)
+
+The owner, 2026-12-14: **"do all of the post deploy tasks now"**, for the follow-up API-RECONNECT left (above); the specification's side is
+OpenPMS-Dental-API `b258ec8` (its decision of the same day) and the service's `65dfd01`. Then, for this program's side: **"the program's side
+of the session follow-up: do it"**. A refused refresh now says how the session ended: after `Idle` or `Expired` the program opens a new
+session at the user's next activity, as before but on the API's word; after a sign-out, a revocation, a copied refresh token or a revoked
+client it stays ended. An API service that does not say yet leaves the program's own cautious decision. A refresh the event stream's
+background reconnect needs is marked `Openpms-Background`, so it no longer keeps an unattended computer's session open; the program's
+polls stay unmarked, since they run only while the user is active
+([3.14](../specs/openpms-api-mode.md#314-api-session-end-the-api-says-how-a-session-ended);
+[port note API-SESSION-END](../port-notes/API-SESSION-END.md)).
+
 ## Common rule: ask the owner about what is theirs to decide (2026-12-13)
 
 A prompt audit of the CLAUDE.md files found that the common rule "Ask the owner rather than assume" covered every

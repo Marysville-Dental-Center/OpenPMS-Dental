@@ -7,7 +7,8 @@ How-to: [Use the CRM](../how-to/use-the-crm.md#when-the-crm-is-not-there) and [S
 Nothing new from the API: the specification pin does not move. The API's session confirmed (2026-12-13) what the program relies on:
 `IdleTimeout` in the create and refresh answers, `ExpiresAt` fixed at sign-in, and every refresh resetting the idle clock. It honours
 `Openpms-Background` on staff requests too (not on a refresh), so the program, which counts every request as use, is cautious: some idle
-ends read as early, never the reverse. The follow-up (the `401` saying why, counting only what the API counts) is on the roadmap.
+ends read as early, never the reverse. The follow-up, the API saying how a session ended, is built:
+[API-SESSION-END](API-SESSION-END.md) (section 3.14); this program's own decision now applies only when the API does not say.
 
 ## Done
 

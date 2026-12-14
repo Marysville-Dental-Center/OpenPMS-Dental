@@ -47,7 +47,8 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>The call's time limit; null for ApiTransport.DefaultTimeout.</summary>
 		public TimeSpan? Timeout { get; set; }
 		///<summary>Sent as Openpms-Background: true, so the API serves it without counting it as the session's activity: a request the program makes
-		///on its own, without the user's input (the event stream's reconnect after a drop). Used by OpenEventStreamAsync.</summary>
+		///on its own, without the user's input (the event stream's reconnect after a drop), and the token refresh such a request needs (3.14; ApiSession
+		///marks it). Any operation may carry it (common.yaml Background).</summary>
 		public bool IsBackground { get; set; }
 		///<summary>Failure statuses the operation answers with its own schema, read as an answer (getHealth's 503 with a SystemHealth).</summary>
 		public IReadOnlyCollection<int>? StatusesAsAnswer { get; set; }
@@ -440,6 +441,9 @@ namespace OpenPmsDentalBusiness.Api {
 			if(!string.IsNullOrEmpty(apiCall.IfMatch)) {
 				httpRequestMessage.Headers.TryAddWithoutValidation("If-Match",apiCall.IfMatch);
 			}
+			if(apiCall.IsBackground) {
+				httpRequestMessage.Headers.TryAddWithoutValidation(HeaderBackground,"true");
+			}
 			if(!string.IsNullOrEmpty(apiCall.Prefer)) {
 				if(!System.Text.RegularExpressions.Regex.IsMatch(apiCall.Prefer,@"^(respond-async|wait=[0-9]{1,3})$")) {
 					throw new ArgumentException(apiOperation.OperationId+": Prefer is respond-async or wait=<seconds>.",nameof(apiCall));
@@ -626,7 +630,23 @@ namespace OpenPmsDentalBusiness.Api {
 			string message=title!="" ? title : "The OpenPMS API answered "+apiOperation.OperationId+" with status "+status+".";
 			ApiException apiException=new ApiException(apiOperation.OperationId,status,code,requestId,message,retryAfterSeconds);
 			apiException.FieldErrors=GetFieldErrors(problem);
+			if(status==401 && apiOperation.OperationId==ApiOperations.RefreshAuthSession.OperationId && problem!=null) {
+				apiException.EndedReason=GetEndedReason(arrayAnswer);
+			}
 			throw Fail(apiException);
+		}
+
+		///<summary>API-SESSION-END (3.14): the EndedReason of a refused refresh (AuthRefreshRefused), kept only when short and of safe characters
+		///(letters, digits, _ - . :, as a request ID: it goes to the log); "" when it has none or the answer cannot be read as one.</summary>
+		internal static string GetEndedReason(byte[] arrayAnswer) {
+			AuthRefreshRefused? authRefreshRefused;
+			try {
+				authRefreshRefused=JsonSerializer.Deserialize<AuthRefreshRefused>(arrayAnswer,ApiJson.Options);
+			}
+			catch(JsonException) {
+				return "";//Read as a Problem already: the code alone says what happened.
+			}
+			return Clean(authRefreshRefused?.EndedReason,40,isCode:false);
 		}
 
 		///<summary>The problem's field errors, bounded (API-2, 3.7.1): at most ApiFieldError.MaxCount, a field name of at most 200 characters of

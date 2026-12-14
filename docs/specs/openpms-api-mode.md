@@ -950,8 +950,8 @@ never moved by a refresh; and every refresh resets the idle clock. It also corre
 `Openpms-Background` on every request with a token, staff ones included, but not on `refreshAuthSession`, and an open event stream counts as
 activity only at its opening request. The program nevertheless counts **every request as use**, background ones and the open stream
 included: its last use is then never earlier than the API's, so a time-out it concludes is certain, and the only cost is that some idle
-ends read as early (the user logs off once). Counting only what the API counts, and the `401` saying why the session ended, are on the
-[roadmap](../roadmap.md). So the program keeps, for each session, from its issue and every refresh (`AuthSessionIssued` carries
+ends read as early (the user logs off once). Since 3.14 the `401` says how the session ended, and the program's own decision below applies
+only when it does not (an API service from before). So the program keeps, for each session, from its issue and every refresh (`AuthSessionIssued` carries
 `AuthSession`'s fields):
 
 - **when it expires,** `ExpiresAt` counted on the workstation's clock as the access token's expiry is (3.5): its distance from the answer's
@@ -1029,6 +1029,57 @@ activity; ended early stays ended; a revocation while the event stream (or any r
 old one; the API refusing the reopen stays ended; two threads at once get one new session; the decision taken at the end, not later; the
 CRM from `Ended` to `Available` after a reconnect, from `NotServed` to `Available` when the capabilities list its operations, and its banner
 texts.
+
+### 3.14 API-SESSION-END: the API says how a session ended
+
+The follow-up 3.13 left for a later batch (owner, 2026-12-14: "do all of the post deploy tasks now"). The specification
+(OpenPMS-Dental-API `b258ec8`, its decision of 2026-12-14) and the service (OpenPMS-Dental-API-Service `65dfd01`) now say how a refused
+refresh's session ended, and honour `Openpms-Background` on `refreshAuthSession` too. The pin moves to `b258ec8` (`AuthRefreshRefused`, the
+only new type the program reads).
+
+**1. Reading the refusal.** `refreshAuthSession`'s `401` is `AuthRefreshRefused`: the problem's `code` and, with `session_ended`, the ended
+session's `EndedReason`. The transport reads it for that operation only and keeps `EndedReason` only when it is short and of safe characters
+(at most 40 letters, digits and `_ - . :`, as a request ID, since it goes to the log; else ""; `ApiException.EndedReason`). `ApiSession`
+still decides once, when the refresh is refused:
+
+- `session_ended` with `Idle` or `Expired`: **timed out** (`Idle`, `Expired`), reopened on the user's activity as 3.13 part 2. The API's word
+  is enough: the program no longer needs to be certain by its own clock.
+- `session_ended` with `SignedOut`, `Revoked`, `RefreshReused`, `ClientRevoked`, or a reason the program does not know: **ended early**,
+  final for the sign-in.
+- `token_bound_to_another_client`: **ended early** (the workstation's certificate is not the one the session was issued to; the user signs
+  in again).
+- Anything else (`invalid_token`, `session_ended` with no reason, no code: an API service from before `65dfd01`): the program's own decision of
+  3.13 part 1, unchanged, so a program of this release works with the service of the last one as before.
+
+The checks that send nothing are unchanged: certainly past the expiry, or no refresh token left, is decided by the program's clock (3.13).
+
+**When it ended** (for `MayReopen`, 3.13 part 2: the user's input must come after that moment): for `Idle`, the last **counted** use (part 2)
+plus the idle time-out; for `Expired`, the expiry as 3.13 counts it; never later than now, and now when the program does not know the time-out
+or the expiry. A moment later than the true one only asks for a later input, so an error waits for the user's next action, never the reverse.
+
+**2. What counts as use.** The session keeps, beside 3.13's last use of any request (which its own decision still uses when the API does not
+say), the **counted use**: what the API counts as activity. That is a request without `Openpms-Background` when it finishes (never earlier than
+the API counted it), but a `401`; the event stream once, when the request that opens it is answered, and not when that request was marked
+background; and a refresh that is not marked background. Only the moment of an `Idle` end uses it.
+
+**3. `Openpms-Background` on the refresh.** The program refreshes when a call needs a token (a minute before the access token expires, or
+once after a `401`). The refresh carries the flag of the call that needs it. The program's only background request is the event stream's
+reconnect after a dropped connection (3.13; it already sends the header), so its refresh is marked too. Until `65dfd01` the service counted
+every refresh, and a reconnect on an unattended computer restarted the idle time through its refresh. The other requests stay unmarked, the
+polls included (the alerts' count, the CRM's refresh): they run only while the user is active in the program (3.5, [crm.md](crm.md) 11.5), so
+they stand for the person at the computer, as the program's own log-off after inactivity does. Marked, they would let the session of someone
+working in areas that do not use the API end and reopen at every idle time-out.
+
+**4. Logged.** The transport's line for the refused refresh carries the reason beside the status and code (`refreshAuthSession: status=401
+code=session_ended reason=Revoked request=…`); never a token or a body.
+
+**5. Tests** (`ApiSessionEndTests`, the fake API telling the reason as the service does, and the 3.13 tests unchanged against the fake that
+does not): `Idle` and `Expired` told by the API reopen on the user's activity even where the program's own clock would have read an early end
+(a background request kept its clock fresh); `Revoked`, `SignedOut`, `RefreshReused`, `ClientRevoked` and an unknown reason stay ended,
+past their 12 hours too; `token_bound_to_another_client` stays ended; `invalid_token` and `session_ended` without a reason keep 3.13's
+decision; the moment of an `Idle` end follows the counted use (a background request does not move it); the stream's reconnect sends its
+refresh with the header and a user's call does not; the transport logs the reason and drops one of unsafe characters (the program's own
+decision then applies).
 
 ## 4. What changes for an office
 

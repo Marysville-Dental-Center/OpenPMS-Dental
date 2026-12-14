@@ -17,6 +17,10 @@ namespace OpenPmsDentalBusiness.Api {
 		public int? RetryAfterSeconds { get; }
 		///<summary>The problem's field errors (API-2, 3.7.1): at most ApiFieldError.MaxCount, cleaned; for the message shown, never logged.</summary>
 		public IReadOnlyList<ApiFieldError> FieldErrors { get; internal set; }=Array.Empty<ApiFieldError>();
+		///<summary>API-SESSION-END (docs/specs/openpms-api-mode.md, 3.14): how the session ended, as a refused refreshAuthSession says it with code
+		///session_ended (AuthRefreshRefused.EndedReason: Idle, Expired, SignedOut, Revoked, RefreshReused, ClientRevoked), kept only when short and
+		///of safe characters (ApiTransport.GetEndedReason); "" when the answer gave none.</summary>
+		public string EndedReason { get; internal set; }="";
 
 		public ApiException(string operationId,int status,string code,string requestId,string message,int? retryAfterSeconds=null,Exception? inner=null)
 			:base(message,inner)
@@ -30,7 +34,8 @@ namespace OpenPmsDentalBusiness.Api {
 
 		///<summary>The line for the log: operation, status, code and request ID; never a token, a body, a detail or a path.</summary>
 		public string ToLogLine() {
-			return OperationId+": status="+Status+" code="+(Code==""?"-":Code)+" request="+(RequestId==""?"-":RequestId)+" ("+GetType().Name+")";
+			return OperationId+": status="+Status+" code="+(Code==""?"-":Code)+(EndedReason==""?"":" reason="+EndedReason)
+				+" request="+(RequestId==""?"-":RequestId)+" ("+GetType().Name+")";
 		}
 	}
 

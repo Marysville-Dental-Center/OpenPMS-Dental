@@ -36,6 +36,14 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   **Setup** > **eForms**, **Patient App** tab, lists them under **Patient portal** (Patient Services Setup changes them;
   [how-to](../how-to/set-up-patient-forms-and-the-patient-app.md)).
 
+### The OpenPMS API connection
+
+- **The API says how a session ended.** When the OpenPMS API refuses to renew a session, it now says why: after the practice's
+  log-off-after-inactivity or the 12 hours, the program reconnects at the user's next key press or mouse move, as 0.4 did when it could be
+  sure by its own clock, and now also when it could not; after a sign-out, a revocation or a copied token, the user logs off and signs in
+  again. The event stream's reconnect on an unattended computer no longer keeps its session open. Needs the API service with this change;
+  with an older one the program decides as 0.4 did ([how-to](../how-to/set-up-the-openpms-api.md)).
+
 ## To do before the release
 
 - Re-render the how-to picture of **Setup** > **eForms**, **Patient App** tab (`howto-eforms-patient-app.png`, EFormsWindowGallery

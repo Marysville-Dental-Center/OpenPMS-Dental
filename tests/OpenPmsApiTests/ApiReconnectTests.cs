@@ -1,6 +1,7 @@
 // API-RECONNECT (docs/specs/openpms-api-mode.md, section 3.13; owner, 2026-12-13): a session that timed out (its 12 hours, or idle) is opened again
 // for the same sign-in at the user's next activity; an early end (revoked) stays ended; the decision is taken once, when the end is found, and only
 // when certain (every request counts as the session's use, background ones too). Against the fake API with a clock the tests move. The CRM follows.
+// The fake refuses a refresh as a service before 65dfd01 did, without saying why; the API's word on it (3.14) is in ApiSessionEndTests.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -146,8 +147,9 @@ namespace OpenPmsApi.Tests {
 
 		[TestMethod]
 		public void RevokedWhileBackgroundRequestsKeptAnIdleUsersSessionAlive_StaysEnded() {
-			//The API counts every request as activity, Openpms-Background or not: a background poll at minute 10 kept the session alive, so a 401 at
-			//minute 25 with a 20-minute time-out is a revocation, not idleness.
+			//By the program's own clock, which counts every request, Openpms-Background or not (3.13, when the API does not say why): a background poll
+			//at minute 10 may have kept the session alive, so a 401 at
+			//minute 25 with a 20-minute time-out is read as an early end (the revocation it is), never as idleness.
 			using Rig rig=new Rig("00:20:00");
 			ApiSession apiSession=rig.SignIn.GetSession(null);
 			rig.Clock.Advance(TimeSpan.FromMinutes(10));
