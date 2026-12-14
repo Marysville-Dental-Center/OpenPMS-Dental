@@ -111,7 +111,9 @@ What each part stops, for an attacker who knows this design:
   is disabled with "Name the update server first (Setup > Preferences > Main Window - General > Miscellaneous, Update Server); only that
   computer holds the release key." Update Setup never sets the name. A key row whose `Computer` is not the named update server (the name was
   changed after the key was made) is shown as "on <computer>, which is not the update server: releases it publishes are not signed until a
-  key is created on <name>".
+  key is created on <name>". "The named update server" follows the role's rule (`IdIsThisComputer`): the preference may name it by its
+  computer name or by one of its addresses. So the key's computer is the update server when the names match (case ignored), when both are
+  the computer Update Setup runs on, or, on another computer, when the two names resolve to a shared address (`ReleaseKeys.IsKeyOnUpdateServer`).
 - **Windows administrator:** the key is made by the signer helper (5.3), started elevated, so UAC asks. The program then publishes the key's
   public part (4.4) and shows its fingerprint: "Release key created in this computer's TPM. Fingerprint: 3F2A 91C0 7B1E 44D2 0C9A E851 6F07
   B3D8. Keep a note of it: each computer shows it once, for an administrator to compare." The security log gets an entry (UpdateInstall).
@@ -148,7 +150,7 @@ administrator sees it with `certutil -key -csp "Microsoft Platform Crypto Provid
   PublicKey=<base64 SubjectPublicKeyInfo, DER>
   Fingerprint=<64 hex digits: SHA-256 of the SubjectPublicKeyInfo>
   Provider=Platform|Software
-  Computer=<the update server's name>
+  Computer=<the update server's own name: Environment.MachineName, also over Remote Desktop>
   CreatedUtc=2026-12-13T18:04:11Z
   ```
 
@@ -185,6 +187,9 @@ The old key, when its computer still exists, is deleted by Replace Release Key; 
 
 Every publish on the computer that holds the key signs: the startup publish (`PrefL.CheckProgramVersion` → `PublishRelease`), **Publish This
 Build** (Help > Update), **Recopy** and its replacement of an unreadable manifest (`ForkReleases.ReplaceUnreadableRelease` → `Publish`).
+"The computer that holds the key" is decided by the computer's own name (`ReleaseKeys.GetThisComputerName`, `Environment.MachineName`),
+which the key row's `Computer` and the manifest's `PublishedBy` record. Never `ODEnvironment.MachineName`: in a Remote Desktop session it is
+the client's name, so in 0.4 a key made over Remote Desktop was recorded under the client's name, and the server holding it published unsigned.
 `ForkReleases.Publish` gets a signing seam (`Func<byte[], ReleaseSignResult>`); the program passes the signer helper, the tests a test key.
 
 ### 5.2 Order

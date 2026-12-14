@@ -172,11 +172,63 @@ namespace UpdaterServiceTests {
 			StringAssert.StartsWith(ReleaseKeys.GetCreateKeyRefusal("",funcIsThisComputer),"Name the update server first");
 			Assert.AreEqual("Create it on the update server, SERVER2.",ReleaseKeys.GetCreateKeyRefusal("SERVER2",funcIsThisComputer));
 			Assert.AreEqual("",ReleaseKeys.GetCreateKeyRefusal("SERVER1",funcIsThisComputer));
-			Assert.AreEqual("None: every computer needs an administrator for each update",ReleaseKeys.DescribeKeyForSetup(null,"SERVER1"));
+			Assert.AreEqual("None: every computer needs an administrator for each update",ReleaseKeys.DescribeKeyForSetup(null,"SERVER1",funcIsThisComputer,null));
 			ReleaseKeyRow releaseKeyRow=NewKeyRow();
-			StringAssert.StartsWith(ReleaseKeys.DescribeKeyForSetup(releaseKeyRow,"SERVER1"),ReleaseSigning.FormatFingerprint(releaseKeyRow.Fingerprint)+" (in the TPM of SERVER1");
-			StringAssert.Contains(ReleaseKeys.DescribeKeyForSetup(releaseKeyRow,"SERVER2"),"which is not the update server");
+			StringAssert.StartsWith(ReleaseKeys.DescribeKeyForSetup(releaseKeyRow,"SERVER1",funcIsThisComputer,null),ReleaseSigning.FormatFingerprint(releaseKeyRow.Fingerprint)+" (in the TPM of SERVER1");
+			StringAssert.Contains(ReleaseKeys.DescribeKeyForSetup(releaseKeyRow,"SERVER2",funcIsThisComputer,null),"which is not the update server");
 			StringAssert.Contains(ReleaseKeys.GetKeyCreatedMessage(releaseKeyRow,isReplace:false),ReleaseSigning.FormatFingerprint(releaseKeyRow.Fingerprint));
+		}
+
+		///<summary>Regression (v0.4): with Update Server set to one of the key computer's addresses, the key is created and releases are signed
+		///(the role and signing accept the address), so the Release key row must not say the key is not on the update server.</summary>
+		[TestMethod]
+		public void UpdateSetup_KeyRow_AcceptsTheServerByAddress_AsTheRoleDoes() {
+			ReleaseKeyRow releaseKeyRow=NewKeyRow();//Computer SERVER1
+			string address="192.0.2.10";//documentation range (RFC 5737)
+			//On the key computer: SERVER1 is this computer, and so is its address.
+			Func<string,bool> funcOnServer=x => x=="SERVER1" || x==address;
+			Assert.AreEqual("",ReleaseKeys.GetCreateKeyRefusal(address,funcOnServer),"The role accepts the address: Create is enabled.");
+			Assert.AreEqual(ReleaseSigningPlan.ThisComputer,ReleaseKeys.GetSigningPlan(releaseKeyRow,funcOnServer),"Releases published here are signed.");
+			string text=ReleaseKeys.DescribeKeyForSetup(releaseKeyRow,address,funcOnServer,null);
+			StringAssert.StartsWith(text,ReleaseSigning.FormatFingerprint(releaseKeyRow.Fingerprint)+" (in the TPM of SERVER1");
+			Assert.IsFalse(text.Contains("which is not the update server"),text);
+			//On another computer: neither name is this computer; the names resolve to one computer, or they do not.
+			Func<string,bool> funcOnWorkstation=x => false;
+			Func<string,string,bool> funcSameComputer=(x,y) => (x=="SERVER1" && y==address) || (x==address && y=="SERVER1");
+			Assert.IsFalse(ReleaseKeys.DescribeKeyForSetup(releaseKeyRow,address,funcOnWorkstation,funcSameComputer).Contains("which is not the update server"));
+			StringAssert.Contains(ReleaseKeys.DescribeKeyForSetup(releaseKeyRow,address,funcOnWorkstation,(x,y) => false),"which is not the update server");
+			StringAssert.Contains(ReleaseKeys.DescribeKeyForSetup(releaseKeyRow,address,funcOnWorkstation,null),"which is not the update server");
+			//The key on this computer, the preference naming another computer: still the warning.
+			StringAssert.Contains(ReleaseKeys.DescribeKeyForSetup(releaseKeyRow,"192.0.2.20",funcOnServer,(x,y) => false),"which is not the update server");
+			//Case is ignored, and a blank preference names no server to differ from.
+			Assert.IsFalse(ReleaseKeys.DescribeKeyForSetup(releaseKeyRow,"server1",funcOnWorkstation,null).Contains("which is not the update server"));
+			Assert.IsFalse(ReleaseKeys.DescribeKeyForSetup(releaseKeyRow," ",funcOnWorkstation,null).Contains("which is not the update server"));
+			//The resolver: two address literals resolve without a lookup.
+			Assert.IsTrue(ReleaseKeys.ResolveToSameComputer("192.0.2.10"," 192.0.2.10 "));
+			Assert.IsFalse(ReleaseKeys.ResolveToSameComputer("192.0.2.10","192.0.2.20"));
+		}
+
+		///<summary>Regression (v0.4): over Remote Desktop, ODEnvironment.MachineName is the client's name. A key recorded under it was in the
+		///server's TPM, but the server never signed with it and Update Setup said it was not on the update server. The key row records
+		///GetThisComputerName (Environment.MachineName), the name every check compares with.</summary>
+		[TestMethod]
+		public void ReleaseKey_MadeOverRemoteDesktop_IsTheServersKey() {
+			string serverName=ReleaseKeys.GetThisComputerName();
+			Assert.AreEqual(Environment.MachineName,serverName);
+			string clientName="RDP-CLIENT-"+Guid.NewGuid().ToString("N").Substring(0,6);//ODEnvironment.MachineName in a remote session
+			ReleasePublishSigner releasePublishSigner=new ReleasePublishSigner();//the default FuncIsThisComputer
+			//The key row as Create Release Key now writes it, over Remote Desktop or at the console: this computer holds it and signs.
+			ReleaseKeyRow releaseKeyRow=NewKeyRow(serverName);
+			Assert.AreEqual(ReleaseSigningPlan.ThisComputer,ReleaseKeys.GetSigningPlan(releaseKeyRow,releasePublishSigner.FuncIsThisComputer));
+			Assert.AreEqual("",ReleaseKeys.GetUnsignedWarning(releaseKeyRow,releasePublishSigner.FuncIsThisComputer));
+			Assert.IsFalse(ReleaseKeys.DescribeKeyForSetup(releaseKeyRow,serverName,releasePublishSigner.FuncIsThisComputer,null)
+				.Contains("which is not the update server"));
+			//A row written by v0.4 over Remote Desktop names the client: it is not this computer's key and is not recognized; Update Setup warns,
+			//and Replace Release Key on the server writes the server's name.
+			ReleaseKeyRow releaseKeyRowClient=NewKeyRow(clientName);
+			Assert.AreEqual(ReleaseSigningPlan.OtherComputer,ReleaseKeys.GetSigningPlan(releaseKeyRowClient,releasePublishSigner.FuncIsThisComputer));
+			StringAssert.Contains(ReleaseKeys.DescribeKeyForSetup(releaseKeyRowClient,serverName,releasePublishSigner.FuncIsThisComputer,(x,y) => false),
+				"on "+clientName+", which is not the update server");
 		}
 	}
 }

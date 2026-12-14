@@ -285,7 +285,7 @@ namespace OpenPmsDental {
 			//A manifest that is not readable, on the named update server: replace it with this build after a Yes/No question whose default is No
 			//(S3a-10f, the owner's decision of 2026-11-15). Never in a silent run; every other computer refuses it below, as before.
 			ReleaseReplaceResult releaseReplaceResult=ForkReleases.ReplaceUnreadableRelease(Application.StartupPath,releaseIdentityRunning,
-				ODEnvironment.MachineName,Security.GetComplexComputerName(),GetUpdateServerRole(),isSilent,
+				ReleaseKeys.GetThisComputerName(),Security.GetComplexComputerName(),GetUpdateServerRole(),isSilent,
 				//The WinForms box directly, for its default button: No unless the person picks Yes. No progress window is showing yet.
 				funcConfirm:question => System.Windows.Forms.MessageBox.Show(question,Lan.g("Prefs","Replace the published release"),
 					MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)==DialogResult.Yes,
@@ -334,7 +334,7 @@ namespace OpenPmsDental {
 			if(funcPublish==null) {
 				//UPDATE-SVC: signed with the office's release key when this computer holds it (docs/specs/update-service.md section 5).
 				ReleasePublishSigner releasePublishSigner=GetPublishSigner(isSilent);
-				funcPublish=() => ForkReleases.Publish(Application.StartupPath,releaseIdentity,ODEnvironment.MachineName,null,releasePublishSigner);
+				funcPublish=() => ForkReleases.Publish(Application.StartupPath,releaseIdentity,ReleaseKeys.GetThisComputerName(),null,releasePublishSigner);
 			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return true;//Releases are published over a direct connection only.

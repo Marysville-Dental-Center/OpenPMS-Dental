@@ -49,7 +49,8 @@ namespace OpenPmsDental{
 		///office's release key with Create (or Replace) Release Key, enabled only on the named update server.</summary>
 		private void ShowReleaseKey(string updateServerName,ReleaseKeyRow releaseKeyRow,Func<string,bool> funcIsThisComputer) {
 			labelUpdateServerValue.Text=Lan.g(this,ReleaseKeys.DescribeUpdateServerForSetup(updateServerName));
-			labelReleaseKeyValue.Text=Lan.g(this,ReleaseKeys.DescribeKeyForSetup(releaseKeyRow,updateServerName));
+			labelReleaseKeyValue.Text=Lan.g(this,ReleaseKeys.DescribeKeyForSetup(releaseKeyRow,updateServerName,funcIsThisComputer,
+				ReleaseKeys.ResolveToSameComputer));
 			butReleaseKey.Text=Lan.g(this,releaseKeyRow==null ? "Create Release Key" : "Replace Release Key");
 			butReleaseKey.Enabled=ReleaseKeys.GetCreateKeyRefusal(updateServerName,funcIsThisComputer)=="";
 			labelReleaseKeyNote.Text=Lan.g(this,ReleaseKeys.GetCreateKeyNote(updateServerName,funcIsThisComputer));
@@ -87,7 +88,7 @@ namespace OpenPmsDental{
 					+releaseKeyCreateResult.Reason+"."));
 				return;
 			}
-			ReleaseKeyRow releaseKeyRow=ReleaseKeys.PublishKey(releaseKeyCreateResult.PublicKey,releaseKeyCreateResult.Provider,ODEnvironment.MachineName,
+			ReleaseKeyRow releaseKeyRow=ReleaseKeys.PublishKey(releaseKeyCreateResult.PublicKey,releaseKeyCreateResult.Provider,ReleaseKeys.GetThisComputerName(),
 				DateTime.UtcNow,Security.CurUser.UserNum,Security.GetComplexComputerName(),isReplace);
 			MsgBox.Show(this,Lan.g(this,ReleaseKeys.GetKeyCreatedMessage(releaseKeyRow,isReplace)));
 			ShowReleaseKey(updateServerName,releaseKeyRow,IsThisComputer);

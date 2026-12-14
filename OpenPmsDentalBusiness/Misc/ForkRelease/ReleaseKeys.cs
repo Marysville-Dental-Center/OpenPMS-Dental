@@ -34,8 +34,8 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Asked when this computer holds the key but signing failed: the question of ReleaseKeys.GetUnsignedQuestion, Yes to publish
 		///unsigned. Null (a silent run) never publishes unsigned.</summary>
 		public Func<string,bool>? FuncConfirmUnsigned;
-		///<summary>True when the name is this computer's (the key row's Computer).</summary>
-		public Func<string,bool> FuncIsThisComputer=x => string.Equals(x,Environment.MachineName,StringComparison.OrdinalIgnoreCase);
+		///<summary>True when the name is this computer's (the key row's Computer, ReleaseKeys.GetThisComputerName).</summary>
+		public Func<string,bool> FuncIsThisComputer=x => string.Equals(x,ReleaseKeys.GetThisComputerName(),StringComparison.OrdinalIgnoreCase);
 	}
 
 	///<summary>Thrown by ForkReleases.Publish when this computer holds the release key, signing failed and nobody agreed to publish unsigned:
@@ -65,6 +65,14 @@ namespace OpenPmsDentalBusiness {
 	}
 
 	public static class ReleaseKeys {
+		///<summary>The name of the computer the program runs on, as the key row's Computer and the manifest's PublishedBy record it: always
+		///Environment.MachineName, the name the signing plan, the update server's role and IdIsThisComputer compare with. Never
+		///ODEnvironment.MachineName, which in a Remote Desktop session is the client's name: a key made over Remote Desktop was recorded under the
+		///client's name, so the computer holding it never signed (v0.4).</summary>
+		public static string GetThisComputerName() {
+			return Environment.MachineName;
+		}
+
 		///<summary>The published release key (ForkReleasePartType.ReleaseKey), or null when none is published or its row is not readable.</summary>
 		public static ReleaseKeyRow? GetPublishedKeyRow() {
 			ForkReleasePart? forkReleasePart=ForkReleaseParts.GetSingle(ForkReleasePartType.ReleaseKey);
@@ -196,16 +204,56 @@ namespace OpenPmsDentalBusiness {
 			return formatted.Length<9 ? "" : formatted.Substring(0,9)+" ...";
 		}
 
+		///<summary>True when the key's computer is the named update server (design section 4.1), by the rule the role uses (GetUpdateServerRole,
+		///ODEnvironment.IdIsThisComputer): the same name, case ignored; or the key is on this computer and the preference names this computer, by
+		///its name or one of its addresses; or funcIsSameComputer finds that the two names are one computer (the program resolves them, for a
+		///computer that is neither). A blank preference names no server, so there is nothing to differ from.</summary>
+		public static bool IsKeyOnUpdateServer(ReleaseKeyRow releaseKeyRow,string updateServerName,Func<string,bool> funcIsThisComputer,
+			Func<string,string,bool>? funcIsSameComputer)
+		{
+			string serverName=updateServerName.Trim();
+			if(serverName=="" || string.Equals(releaseKeyRow.Computer,serverName,StringComparison.OrdinalIgnoreCase)) {
+				return true;
+			}
+			if(funcIsThisComputer(releaseKeyRow.Computer) && funcIsThisComputer(serverName)) {
+				return true;
+			}
+			return funcIsSameComputer!=null && funcIsSameComputer(releaseKeyRow.Computer,serverName);
+		}
+
+		///<summary>True when the two names resolve to a shared address (Update Setup's funcIsSameComputer). A name that does not resolve is not
+		///the same computer.</summary>
+		public static bool ResolveToSameComputer(string name1,string name2) {
+			try {
+				System.Net.IPAddress[] arrayAddresses1=System.Net.Dns.GetHostAddresses(name1.Trim());
+				System.Net.IPAddress[] arrayAddresses2=System.Net.Dns.GetHostAddresses(name2.Trim());
+				foreach(System.Net.IPAddress ipAddress in arrayAddresses1) {
+					if(!System.Net.IPAddress.IsLoopback(ipAddress) && Array.IndexOf(arrayAddresses2,ipAddress)>=0) {
+						return true;
+					}
+				}
+			}
+			catch(System.Net.Sockets.SocketException) {
+				return false;
+			}
+			catch(ArgumentException) {
+				return false;
+			}
+			return false;
+		}
+
 		///<summary>Update Setup's Release key row (design section 4.1): the fingerprint, where the key is and when it was made, or why there is
-		///none; and a warning when the key's computer is not the named update server.</summary>
-		public static string DescribeKeyForSetup(ReleaseKeyRow? releaseKeyRow,string updateServerName) {
+		///none; and a warning when the key's computer is not the named update server (IsKeyOnUpdateServer).</summary>
+		public static string DescribeKeyForSetup(ReleaseKeyRow? releaseKeyRow,string updateServerName,Func<string,bool> funcIsThisComputer,
+			Func<string,string,bool>? funcIsSameComputer)
+		{
 			if(releaseKeyRow==null) {
 				return "None: every computer needs an administrator for each update";
 			}
 			string where=releaseKeyRow.Provider==ReleaseKeyProvider.Platform ? "in the TPM of "+releaseKeyRow.Computer : "on "+releaseKeyRow.Computer;
 			string text=ReleaseSigning.FormatFingerprint(releaseKeyRow.Fingerprint)+" ("+where+", created "
 				+releaseKeyRow.CreatedUtc.ToLocalTime().ToString("d",CultureInfo.CurrentCulture)+")";
-			if(updateServerName.Trim()!="" && !string.Equals(releaseKeyRow.Computer,updateServerName.Trim(),StringComparison.OrdinalIgnoreCase)) {
+			if(!IsKeyOnUpdateServer(releaseKeyRow,updateServerName,funcIsThisComputer,funcIsSameComputer)) {
 				text=ReleaseSigning.FormatFingerprint(releaseKeyRow.Fingerprint)+" (on "+releaseKeyRow.Computer+", which is not the update server: "
 					+"releases it publishes are not signed until a key is created on "+updateServerName.Trim()+")";
 			}

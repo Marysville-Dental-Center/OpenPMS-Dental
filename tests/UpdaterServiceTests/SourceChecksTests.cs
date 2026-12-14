@@ -30,6 +30,27 @@ namespace UpdaterServiceTests {
 			return source.Substring(start,end-start);
 		}
 
+		///<summary>The key row's Computer and the manifest's PublishedBy are this computer's own name (ReleaseKeys.GetThisComputerName), never
+		///ODEnvironment.MachineName, the Remote Desktop client's name (v0.4: a key made over Remote Desktop never signed).</summary>
+		[TestMethod]
+		public void ReleaseKeyAndPublish_RecordThisComputersName_NotTheRemoteDesktopClients() {
+			string updateSetup=TestPaths.ReadSource("OpenPmsDental","Forms","FormUpdateSetup.cs");
+			string prefL=TestPaths.ReadSource("OpenPmsDental","Logic","PrefL.cs");
+			string[] arrayCalls={
+				Regex.Match(updateSetup,@"ReleaseKeys\.PublishKey\([^;]*;").Value,
+				Regex.Match(prefL,@"ForkReleases\.ReplaceUnreadableRelease\([^,]*,[^,]*,[^,]*,").Value,
+				Regex.Match(prefL,@"ForkReleases\.Publish\([^;]*;").Value,
+			};
+			foreach(string call in arrayCalls) {
+				Assert.AreNotEqual("",call,"Each call is found.");
+				StringAssert.Contains(call,"ReleaseKeys.GetThisComputerName()",call);
+				Assert.IsFalse(call.Contains("ODEnvironment.MachineName"),call);
+			}
+			string releaseKeysCode=string.Join("\n",TestPaths.ReadSource("OpenPmsDentalBusiness","Misc","ForkRelease","ReleaseKeys.cs").Split('\n')
+				.Where(x => !x.TrimStart().StartsWith("//",StringComparison.Ordinal)));
+			Assert.IsFalse(releaseKeysCode.Contains("ODEnvironment.MachineName"),"ReleaseKeys.cs, outside its comments.");
+		}
+
 		[TestMethod]
 		public void Updater_StartsProcessesOnlyThroughItsSeams() {
 			foreach(string fileName in _arrayUpdaterFiles) {
