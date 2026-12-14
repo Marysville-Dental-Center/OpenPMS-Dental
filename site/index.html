@@ -69,238 +69,517 @@
 :root {
   --brand: #3C5A96;
   --brand-ink: #2E4675;
+  --brand-bright: #4F7BD9;
+  --accent: #14A39A;
   --bg: #FFFFFF;
-  --bg-soft: #F4F6FA;
-  --fg: #1B1F27;
+  --bg-soft: #F5F7FB;
+  --fg: #151A23;
   --fg-muted: #4D5566;
-  --line: #DDE2EC;
+  --line: #E1E6EF;
   --card: #FFFFFF;
-  --on-brand: #FFFFFF;
+  --chip: #EEF2FA;
+  --shadow: 0 1px 2px rgba(20, 30, 60, 0.06), 0 8px 24px rgba(20, 30, 60, 0.08);
+  --shadow-lg: 0 24px 60px rgba(10, 20, 50, 0.28);
+  --hero-1: #1C2C52;
+  --hero-2: #2E4A8C;
+  --radius: 14px;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     --brand: #7C9BD6;
     --brand-ink: #A9C0EB;
-    --bg: #12151B;
-    --bg-soft: #1A1F28;
-    --fg: #E7EAF0;
+    --brand-bright: #8FB0F0;
+    --accent: #4CC9BF;
+    --bg: #10141B;
+    --bg-soft: #161C26;
+    --fg: #E8ECF3;
     --fg-muted: #A6AEBD;
-    --line: #2C3340;
-    --card: #1D232D;
-    --on-brand: #0E1320;
+    --line: #283041;
+    --card: #1A212D;
+    --chip: #222B3A;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.25);
+    --hero-1: #0C1424;
+    --hero-2: #1D3263;
     color-scheme: dark;
   }
 }
 * { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
 body {
   margin: 0;
   background: var(--bg);
   color: var(--fg);
   font: 16px/1.6 "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
 }
+h1, h2, h3 { font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif; }
 a { color: var(--brand-ink); }
-.wrap { max-width: 1040px; margin: 0 auto; padding: 0 max(20px, env(safe-area-inset-left, 0px)) 0 max(20px, env(safe-area-inset-right, 0px)); }
-header.top { border-bottom: 1px solid var(--line); }
-header.top .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-block: 14px; }
-.brand { display: flex; align-items: center; gap: 10px; font-weight: 600; color: var(--fg); text-decoration: none; }
-.brand img { width: 28px; height: 28px; }
-nav.top { display: flex; gap: 20px; flex-wrap: wrap; font-size: 15px; }
+img { max-width: 100%; }
+.wrap { max-width: 1160px; margin: 0 auto; padding: 0 max(24px, env(safe-area-inset-left, 0px)) 0 max(24px, env(safe-area-inset-right, 0px)); }
+.icon { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Header */
+header.top { position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--bg) 86%, transparent); backdrop-filter: saturate(1.4) blur(12px); border-bottom: 1px solid var(--line); }
+header.top .wrap { display: flex; align-items: center; justify-content: space-between; gap: 20px; height: 64px; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 650; font-size: 17px; color: var(--fg); text-decoration: none; white-space: nowrap; }
+.brand img { width: 30px; height: 30px; }
+nav.top { display: flex; align-items: center; gap: 26px; font-size: 15px; }
 nav.top a { color: var(--fg-muted); text-decoration: none; }
 nav.top a:hover { color: var(--fg); }
-.hero { padding-block: 72px 56px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 48px; align-items: center; }
-.hero-text { min-width: 0; }
-.hero-logo { width: 220px; height: 220px; border-radius: 48px; box-shadow: 0 12px 40px rgba(60, 90, 150, 0.25); }
-.hero h1 { font-size: clamp(32px, 5vw, 46px); line-height: 1.15; margin: 0 0 16px; letter-spacing: -0.01em; text-wrap: balance; }
-.hero p.lead { font-size: 19px; color: var(--fg-muted); max-width: 62ch; margin: 0 0 28px; }
+nav.top a.btn { color: #FFFFFF; }
+
+/* Buttons */
+.btn { display: inline-flex; align-items: center; gap: 8px; padding: 11px 20px; border-radius: 10px; font-weight: 600; font-size: 15px; text-decoration: none; border: 1px solid transparent; transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease; }
+.btn:hover { transform: translateY(-1px); }
+.btn.primary { background: var(--brand); color: #FFFFFF; box-shadow: 0 4px 14px rgba(60, 90, 150, 0.35); }
+.btn.primary:hover { background: var(--brand-ink); }
+.btn.small { padding: 7px 14px; font-size: 14px; border-radius: 8px; box-shadow: none; }
+.btn.light { background: #FFFFFF; color: #1C2C52; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25); }
+.btn.ghost { color: #FFFFFF; border-color: rgba(255, 255, 255, 0.45); }
+.btn.ghost:hover { background: rgba(255, 255, 255, 0.1); }
+.btn.outline { color: var(--brand-ink); border-color: var(--line); background: var(--card); }
+@media (prefers-color-scheme: dark) { .btn.primary { color: #0E1320; } nav.top a.btn { color: #0E1320; } .btn.primary:hover { background: var(--brand-bright); } }
+
+/* Hero */
+.hero { position: relative; overflow: hidden; color: #FFFFFF; background: radial-gradient(1200px 500px at 85% -10%, rgba(79, 123, 217, 0.55), transparent 60%), radial-gradient(800px 400px at 0% 110%, rgba(20, 163, 154, 0.35), transparent 60%), linear-gradient(160deg, var(--hero-1), var(--hero-2)); }
+.hero .wrap { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 56px; align-items: center; padding-block: 84px 96px; }
+.pill { display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px 5px 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); border: 1px solid rgba(255, 255, 255, 0.2); color: #FFFFFF; font-size: 14px; text-decoration: none; }
+.pill b { background: var(--accent); color: #062B28; border-radius: 999px; padding: 1px 9px; font-size: 13px; }
+.hero h1 { font-size: clamp(34px, 4.4vw, 52px); line-height: 1.06; letter-spacing: -0.025em; margin: 22px 0 20px; text-wrap: balance; }
+.hero h1 span { background: linear-gradient(90deg, #9CC2FF, #6EE7DA); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.hero p.lead { font-size: 19px; line-height: 1.55; color: rgba(255, 255, 255, 0.82); max-width: 54ch; margin: 0 0 32px; }
 .actions { display: flex; flex-wrap: wrap; gap: 12px; }
-.btn { display: inline-block; padding: 10px 18px; border-radius: 6px; font-weight: 600; text-decoration: none; border: 1px solid var(--brand); }
-.btn.primary { background: var(--brand); color: var(--on-brand); }
-.btn.secondary { color: var(--brand-ink); background: transparent; }
-.facts { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 28px; font-size: 14px; color: var(--fg-muted); padding: 0; list-style: none; }
-.facts li::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--brand); margin-right: 8px; vertical-align: middle; }
-section { padding-block: 56px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 32px 0 0; padding: 0; list-style: none; }
+.chips li { font-size: 13px; padding: 5px 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.16); color: rgba(255, 255, 255, 0.85); }
+.hero-visual { position: relative; }
+.window { margin: 0; border-radius: 12px; overflow: hidden; background: #FFFFFF; box-shadow: var(--shadow-lg); border: 1px solid rgba(255, 255, 255, 0.25); }
+.window .bar { display: flex; gap: 6px; padding: 9px 12px; background: #E9EDF5; }
+.window .bar i { width: 10px; height: 10px; border-radius: 50%; background: #C5CCDA; }
+.window img { display: block; width: 100%; height: auto; }
+.hero-visual .float { position: absolute; left: -40px; bottom: -56px; width: 36%; border-radius: 10px; overflow: hidden; box-shadow: var(--shadow-lg); border: 1px solid rgba(255, 255, 255, 0.35); background: #FFFFFF; }
+.hero-visual .float img { display: block; width: 100%; height: auto; }
+
+/* Value strip */
+.values { border-bottom: 1px solid var(--line); }
+.values .wrap { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px; padding-block: 40px; }
+.value { display: flex; gap: 14px; align-items: flex-start; }
+.value .ico { flex: none; width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; background: var(--chip); color: var(--brand); }
+.value h3 { font-size: 16px; margin: 0 0 2px; }
+.value p { margin: 0; font-size: 14px; color: var(--fg-muted); line-height: 1.5; }
+
+/* Sections */
+section { padding-block: 88px; scroll-margin-top: 64px; }
 section.soft { background: var(--bg-soft); border-block: 1px solid var(--line); }
-h2 { font-size: 26px; margin: 0 0 8px; text-wrap: balance; }
-.sub { color: var(--fg-muted); margin: 0 0 28px; max-width: 65ch; }
-.grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); }
-.card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 20px; min-width: 0; }
-.card h3 { margin: 0 0 6px; font-size: 17px; }
-.card p { margin: 0; color: var(--fg-muted); font-size: 15px; }
-.steps { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
-code { font-family: "Cascadia Mono", Consolas, ui-monospace, monospace; font-size: 0.92em; background: var(--bg-soft); border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; }
-ul.plain { margin: 0; padding-left: 20px; }
-ul.plain li { margin: 4px 0; }
-.stats { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); margin-bottom: 28px; }
-.stat { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 18px 20px; min-width: 0; }
-.stat .num { display: block; font-size: 30px; font-weight: 700; line-height: 1.2; color: var(--brand-ink); }
-.stat .what { display: block; margin-top: 4px; font-size: 15px; color: var(--fg-muted); }
-.note { font-size: 14px; color: var(--fg-muted); max-width: 80ch; margin: 24px 0 0; }
-.shots { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); }
-figure.shot { margin: 0; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 10px; min-width: 0; }
-figure.shot.wide { grid-column: 1 / -1; }
-figure.shot a { display: block; }
-figure.shot img { display: block; width: 100%; height: auto; border-radius: 4px; }
-figure.shot figcaption { margin-top: 8px; font-size: 14px; color: var(--fg-muted); }
-footer { border-top: 1px solid var(--line); padding-block: 28px 40px; font-size: 14px; color: var(--fg-muted); }
-footer p { margin: 0 0 8px; max-width: 80ch; }
+.head { max-width: 720px; margin: 0 auto 48px; text-align: center; }
+.eyebrow { display: inline-block; font-size: 13px; font-weight: 650; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); margin-bottom: 10px; }
+h2 { font-size: clamp(28px, 3.4vw, 38px); line-height: 1.15; letter-spacing: -0.02em; margin: 0 0 14px; text-wrap: balance; }
+.head p { margin: 0; font-size: 18px; color: var(--fg-muted); }
+
+/* Feature cards */
+.features { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+.feature { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 26px; box-shadow: var(--shadow); transition: transform 0.15s ease, box-shadow 0.15s ease; }
+.feature:hover { transform: translateY(-2px); }
+.feature .ico { width: 46px; height: 46px; border-radius: 12px; display: grid; place-items: center; color: #FFFFFF; background: linear-gradient(135deg, var(--brand), var(--brand-bright)); margin-bottom: 16px; }
+.feature h3 { margin: 0 0 6px; font-size: 18px; }
+.feature p { margin: 0; color: var(--fg-muted); font-size: 15px; line-height: 1.55; }
+
+/* Product tour */
+.tour { display: grid; gap: 96px; }
+.row { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 64px; align-items: center; }
+.row.flip .text { order: 2; }
+.row .text h3 { font-size: clamp(24px, 2.6vw, 30px); line-height: 1.2; letter-spacing: -0.015em; margin: 0 0 14px; }
+.row .text p { margin: 0 0 20px; color: var(--fg-muted); font-size: 17px; }
+.ticks { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.ticks li { position: relative; padding-left: 30px; font-size: 15px; }
+.ticks li::before { content: ""; position: absolute; left: 0; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.ticks li::after { content: ""; position: absolute; left: 6px; top: 7px; width: 5px; height: 9px; border: solid var(--accent); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.shot { margin: 0; border-radius: var(--radius); overflow: hidden; background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow); }
+.shot a { display: block; }
+.shot img { display: block; width: 100%; height: auto; }
+.shot.tall { max-width: 520px; justify-self: center; }
+
+/* Gallery */
+.gallery { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; margin-top: 96px; }
+.tile { margin: 0; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); }
+.tile a { display: block; aspect-ratio: 16 / 10; overflow: hidden; background: var(--bg-soft); }
+.tile img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top left; transition: transform 0.3s ease; }
+.tile a:hover img { transform: scale(1.03); }
+.tile figcaption { padding: 12px 16px 14px; font-size: 14px; color: var(--fg-muted); border-top: 1px solid var(--line); }
+.tile figcaption b { display: block; color: var(--fg); font-size: 15px; }
+
+/* Release */
+.release { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+.release-card { position: relative; border-radius: 18px; padding: 34px; color: #FFFFFF; background: radial-gradient(600px 260px at 100% 0%, rgba(20, 163, 154, 0.4), transparent 60%), linear-gradient(150deg, var(--hero-1), var(--hero-2)); box-shadow: var(--shadow-lg); }
+.release-card .ver { display: flex; align-items: baseline; gap: 14px; margin-bottom: 6px; }
+.release-card .ver strong { font-size: 44px; line-height: 1; letter-spacing: -0.03em; }
+.release-card .ver span { color: rgba(255, 255, 255, 0.75); font-size: 15px; }
+.release-card h3 { margin: 0 0 18px; font-size: 20px; font-weight: 600; color: rgba(255, 255, 255, 0.92); }
+.release-card ul { margin: 0 0 26px; padding: 0; list-style: none; display: grid; gap: 11px; }
+.release-card li { position: relative; padding-left: 24px; font-size: 15px; color: rgba(255, 255, 255, 0.88); line-height: 1.5; }
+.release-card li::before { content: ""; position: absolute; left: 2px; top: 8px; width: 8px; height: 8px; border-radius: 50%; background: #6EE7DA; }
+.timeline { margin: 0; padding: 4px 0 0; list-style: none; }
+.timeline li { position: relative; padding: 0 0 22px 28px; border-left: 2px solid var(--line); margin-left: 6px; }
+.timeline li:last-child { padding-bottom: 0; }
+.timeline li::before { content: ""; position: absolute; left: -7px; top: 4px; width: 12px; height: 12px; border-radius: 50%; background: var(--bg-soft); border: 2px solid var(--brand); }
+.timeline .when { display: block; font-size: 13px; color: var(--fg-muted); }
+.timeline a.v { font-weight: 650; text-decoration: none; }
+.timeline p { margin: 2px 0 0; font-size: 15px; color: var(--fg-muted); line-height: 1.5; }
+.timeline li.next::before { background: var(--accent); border-color: var(--accent); }
+
+/* Stats and differences */
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; margin-bottom: 40px; }
+.stat { text-align: center; padding: 28px 18px; border-radius: var(--radius); background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow); }
+.stat .num { display: block; font-size: 40px; font-weight: 700; line-height: 1.1; letter-spacing: -0.02em; background: linear-gradient(90deg, var(--brand), var(--accent)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.stat .what { display: block; margin-top: 8px; font-size: 14px; color: var(--fg-muted); line-height: 1.45; }
+.diffs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
+.diff { padding: 22px; border-radius: var(--radius); background: var(--card); border: 1px solid var(--line); }
+.diff h3 { margin: 0 0 6px; font-size: 16px; }
+.diff p { margin: 0; font-size: 14px; color: var(--fg-muted); line-height: 1.55; }
+details.method { margin: 32px auto 0; max-width: 860px; font-size: 14px; color: var(--fg-muted); }
+details.method summary { cursor: pointer; text-align: center; color: var(--brand-ink); font-weight: 600; }
+details.method p { margin: 14px 0 0; line-height: 1.6; }
+
+/* Principles */
+.principles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 36px 40px; }
+.principle { display: flex; gap: 16px; }
+.principle .ico { flex: none; width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.principle h3 { margin: 0 0 4px; font-size: 17px; }
+.principle p { margin: 0; font-size: 15px; color: var(--fg-muted); line-height: 1.55; }
+
+/* Get started */
+.steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; counter-reset: step; }
+.step { display: flex; flex-direction: column; padding: 26px; border-radius: var(--radius); background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow); }
+.step::before { counter-increment: step; content: counter(step); display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; margin-bottom: 16px; font-weight: 700; color: #FFFFFF; background: linear-gradient(135deg, var(--brand), var(--accent)); }
+.step h3 { margin: 0 0 8px; font-size: 18px; }
+.step p { margin: 0 0 18px; font-size: 15px; color: var(--fg-muted); line-height: 1.55; flex: 1; }
+.step a.more { font-weight: 600; text-decoration: none; }
+.step a.more::after { content: " \2192"; }
+code { font-family: "Cascadia Mono", Consolas, ui-monospace, monospace; font-size: 0.88em; background: var(--chip); border-radius: 5px; padding: 1px 6px; }
+.callout { display: flex; gap: 14px; align-items: flex-start; margin-top: 28px; padding: 18px 22px; border-radius: var(--radius); background: color-mix(in srgb, #E0A100 10%, var(--card)); border: 1px solid color-mix(in srgb, #E0A100 35%, var(--line)); font-size: 15px; }
+.callout .icon { flex: none; color: #B07D00; margin-top: 2px; }
+.callout p { margin: 0; color: var(--fg-muted); }
+.callout strong { color: var(--fg); }
+
+/* CTA band */
+.cta { text-align: center; color: #FFFFFF; background: radial-gradient(700px 300px at 50% 0%, rgba(79, 123, 217, 0.5), transparent 70%), linear-gradient(160deg, var(--hero-1), var(--hero-2)); }
+.cta h2 { color: #FFFFFF; }
+.cta p { margin: 0 auto 30px; max-width: 56ch; font-size: 18px; color: rgba(255, 255, 255, 0.8); }
+.cta .actions { justify-content: center; }
+
+/* Footer */
+footer { padding-block: 56px 40px; font-size: 14px; color: var(--fg-muted); border-top: 1px solid var(--line); }
+.foot { display: grid; grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr)); gap: 32px; margin-bottom: 36px; }
+.foot h4 { margin: 0 0 12px; font-size: 14px; color: var(--fg); }
+.foot ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.foot a { color: var(--fg-muted); text-decoration: none; }
+.foot a:hover { color: var(--fg); }
+.foot .brand { margin-bottom: 12px; }
+.legal { border-top: 1px solid var(--line); padding-top: 24px; }
+.legal p { margin: 0 0 10px; max-width: 110ch; font-size: 13px; line-height: 1.6; }
+.legal a { color: var(--fg-muted); }
+
+@media (max-width: 1020px) {
+  .hero .wrap { grid-template-columns: minmax(0, 1fr); padding-block: 64px 80px; }
+  .hero-visual { max-width: 680px; }
+  .values .wrap, .stats, .diffs, .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .features, .gallery, .principles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .release { grid-template-columns: minmax(0, 1fr); }
+  .foot { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 @media (max-width: 860px) {
-  .hero { grid-template-columns: minmax(0, 1fr); }
-  .hero-logo { display: none; }
+  nav.top a:not(.btn) { display: none; }
+  .row, .row.flip { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+  .row.flip .text { order: 0; }
+  .tour { gap: 64px; }
 }
 @media (max-width: 600px) {
-  nav.top { display: none; }
-  .hero { padding-block: 48px 40px; }
+  section { padding-block: 64px; }
+  .values .wrap, .features, .gallery, .principles, .stats, .diffs, .steps, .foot { grid-template-columns: minmax(0, 1fr); }
+  .hero-visual .float { display: none; }
+  .release-card { padding: 26px; }
+  .feature { display: grid; grid-template-columns: 46px minmax(0, 1fr); column-gap: 16px; padding: 20px; }
+  .feature .ico { grid-row: span 2; margin: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .btn, .feature, .tile img { transition: none; }
 }
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h2M14 14h2M8 17h2"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.2c3 .2 5.5 2.2 5.5 5.3"/></symbol>
+  <symbol id="i-tooth" viewBox="0 0 24 24"><path d="M7.5 3.5c-2.6 0-4.5 2-4.5 5 0 2.6 1.2 4.1 1.9 6.3.6 2 .9 5.7 2.6 5.7 1.6 0 1.6-3.4 2.4-5 .5-1 1.3-1.4 2.1-1.4s1.6.4 2.1 1.4c.8 1.6.8 5 2.4 5 1.7 0 2-3.7 2.6-5.7.7-2.2 1.9-3.7 1.9-6.3 0-3-1.9-5-4.5-5-1.8 0-2.8 1-4.5 1s-2.7-1-4.5-1z"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="M21 16l-5-5-8.5 8.5"/></symbol>
+  <symbol id="i-wallet" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10h18M7 15h3"/><path d="M6 6l9-3 1.5 3"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7.5 3v5.5c0 4.6-3.1 8.3-7.5 9.5-4.4-1.2-7.5-4.9-7.5-9.5V6L12 3z"/><path d="M8.8 12.2l2.2 2.2 4.3-4.6"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20h16"/><rect x="5.5" y="11" width="3" height="6.5" rx="1"/><rect x="10.5" y="7" width="3" height="10.5" rx="1"/><rect x="15.5" y="4" width="3" height="13.5" rx="1"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><path d="M5 3.5h3.2l1.6 4.3-2.1 1.4a11 11 0 0 0 7.1 7.1l1.4-2.1 4.3 1.6V19a2 2 0 0 1-2.2 2A16.5 16.5 0 0 1 3 5.7 2 2 0 0 1 5 3.5z"/></symbol>
+  <symbol id="i-building" viewBox="0 0 24 24"><path d="M4 21V5.5A1.5 1.5 0 0 1 5.5 4h8A1.5 1.5 0 0 1 15 5.5V21M15 10h3.5A1.5 1.5 0 0 1 20 11.5V21M2.5 21h19"/><path d="M8 8h3M8 12h3M8 16h3"/></symbol>
+  <symbol id="i-code" viewBox="0 0 24 24"><path d="M8.5 7L3.5 12l5 5M15.5 7l5 5-5 5M13.5 4.5l-3 15"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/><path d="M12 14.5v2.5"/></symbol>
+  <symbol id="i-infinity" viewBox="0 0 24 24"><path d="M12 12c-2-2.5-3.5-4-5.5-4a4 4 0 0 0 0 8c2 0 3.5-1.5 5.5-4zm0 0c2 2.5 3.5 4 5.5 4a4 4 0 0 0 0-8c-2 0-3.5 1.5-5.5 4z"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2.5L4.5 13.5H11l-1 8 8.5-11H12l1-8z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.7 2.7L16.2 9.5"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3.5l9.5 16.5h-19L12 3.5z"/><path d="M12 10v4.5M12 17.2v.3"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M4.5 19.5h15"/></symbol>
+  <symbol id="i-github" viewBox="0 0 24 24"><path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/></symbol>
+</svg>
+
 <header class="top">
   <div class="wrap">
-    <a class="brand" href="./"><img src="logo.svg" alt="" width="28" height="28">Open PMS - Dental</a>
+    <a class="brand" href="./"><img src="logo.svg" alt="" width="30" height="30">Open PMS - Dental</a>
     <nav class="top" aria-label="Sections">
-      <a href="#screenshots">Screenshots</a>
-      <a href="#differences">How it differs</a>
-      <a href="#philosophy">Philosophy</a>
       <a href="#features">Features</a>
-      <a href="#status">Status</a>
+      <a href="#tour">Tour</a>
+      <a href="#whats-new">What's new</a>
+      <a href="#differences">Why Open PMS</a>
       <a href="#get-started">Get started</a>
-      <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/how-to/README.md">How-to</a>
       <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental">GitHub</a>
+      <a class="btn primary small" href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/releases/tag/v0.4">Download</a>
     </nav>
   </div>
 </header>
 
 <main>
-  <div class="wrap hero">
-    <div class="hero-text">
-    <h1>Free, open-source practice management for dental offices</h1>
-    <p class="lead">Open PMS - Dental (OpenPMS) runs a dental practice on Windows: scheduling, charting, billing, insurance, imaging and reports. Derived from Open Dental, heavily extended: it grew from the Open Dental source code, developed in the open, on a modern 64-bit .NET, and it never phones home.</p>
-    <div class="actions">
-      <a class="btn primary" href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/releases">Releases</a>
-      <a class="btn secondary" href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental">Source code</a>
-      <a class="btn secondary" href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/develop/building.md">Build it</a>
+  <div class="hero">
+    <div class="wrap">
+      <div class="hero-text">
+        <a class="pill" href="#whats-new"><b>New</b> Version 0.4 is out: December 13, 2026</a>
+        <h1>Dental practice management that is <span>free, open and yours</span></h1>
+        <p class="lead">Open PMS - Dental runs a dental practice on Windows: scheduling, charting, billing, insurance, imaging and reports. Grown from Open Dental's source code, rebuilt on 64-bit .NET 10, developed in the open, and it never phones home.</p>
+        <div class="actions">
+          <a class="btn light" href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/releases/tag/v0.4"><svg class="icon"><use href="#i-download"/></svg>Download 0.4</a>
+          <a class="btn ghost" href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental"><svg class="icon"><use href="#i-github"/></svg>View the source</a>
+        </div>
+        <ul class="chips">
+          <li>GNU AGPL v3 or later</li>
+          <li>Windows 11, 64-bit</li>
+          <li>.NET 10, self-contained</li>
+          <li>MariaDB</li>
+        </ul>
+      </div>
+      <div class="hero-visual">
+        <figure class="window"><div class="bar"><i></i><i></i><i></i></div><img src="screenshots/appointments.png" width="1440" height="865" alt="The Appointments module: a day of appointments in three operatories, with the module bar on the left and the main toolbar on top"></figure>
+        <div class="float"><img src="screenshots/incoming-call.png" width="436" height="233" alt="The softphone's incoming-call notice naming the caller, with Open chart, Open contact, Answer and Decline"></div>
+      </div>
     </div>
-    <ul class="facts">
-      <li>GNU AGPL v3 or later</li>
-      <li>Windows 11, 64-bit</li>
-      <li>.NET 10, self-contained</li>
-      <li>MariaDB</li>
-    </ul>
-    </div>
-    <img class="hero-logo" src="logo.svg" alt="" width="220" height="220">
   </div>
 
-  <section id="screenshots" class="soft">
+  <div class="values">
     <div class="wrap">
-      <h2>Screenshots</h2>
-      <p class="sub">The program's own windows, with fictional patients and data only. Select a picture to see it full size.</p>
-      <div class="shots">
-        <figure class="shot wide"><a href="screenshots/appointments.png"><img src="screenshots/appointments.png" width="1440" height="865" loading="lazy" alt="The Appointments module: a day of appointments in three operatories, with the module bar on the left and the main toolbar on top"></a><figcaption>Appointments: the day's schedule by operatory.</figcaption></figure>
-        <figure class="shot"><a href="screenshots/family.png"><img src="screenshots/family.png" width="1440" height="865" loading="lazy" alt="The Family module: a family of three with their recall and dental plan"></a><figcaption>Family: members, recall and insurance.</figcaption></figure>
-        <figure class="shot"><a href="screenshots/treatment-plan.png"><img src="screenshots/treatment-plan.png" width="1440" height="865" loading="lazy" alt="The Treatment Plan module: four planned procedures with insurance estimates and the patient's portion"></a><figcaption>Treatment plan with insurance estimates.</figcaption></figure>
-        <figure class="shot"><a href="screenshots/account.png"><img src="screenshots/account.png" width="1440" height="865" loading="lazy" alt="The Account module: a patient's charges, insurance portions and payments with their running balance, and the family's balances"></a><figcaption>Account: charges, payments and balances.</figcaption></figure>
-        <figure class="shot"><a href="screenshots/tooth-chart.png"><img src="screenshots/tooth-chart.png" width="926" height="858" loading="lazy" alt="The 3D tooth chart with a crown, a filling, a sealant, an extraction and a root canal"></a><figcaption>The new 3D tooth chart, drawn in WPF.</figcaption></figure>
-        <figure class="shot"><a href="screenshots/perio-chart.png"><img src="screenshots/perio-chart.png" width="649" height="696" loading="lazy" alt="The perio chart of a full exam: probing depths, gingival margin, bleeding, suppuration and furcations"></a><figcaption>The perio chart of a full exam.</figcaption></figure>
-        <figure class="shot"><a href="screenshots/camera-capture.png"><img src="screenshots/camera-capture.png" width="1100" height="640" loading="lazy" alt="Intraoral camera capture: five photos taken into a template, shown with a synthetic camera picture"></a><figcaption>Native intraoral camera capture into a template.</figcaption></figure>
-        <figure class="shot"><a href="screenshots/dialog-patient-edit.png"><img src="screenshots/dialog-patient-edit.png" width="998" height="956" loading="lazy" alt="The Edit Patient Information window in the new look"></a><figcaption>Edit Patient Information, in the new look.</figcaption></figure>
-        <figure class="shot"><a href="screenshots/dialog-appointment-edit.png"><img src="screenshots/dialog-appointment-edit.png" width="1332" height="773" loading="lazy" alt="The Edit Appointment window: the patient's details, the appointment's settings, its four procedures with their fees and the communications log"></a><figcaption>Edit Appointment, with its procedures and fees.</figcaption></figure>
-        <figure class="shot wide"><a href="screenshots/crm-inbox.png"><img src="screenshots/crm-inbox.png" width="1440" height="380" loading="lazy" alt="The CRM module's follow-up inbox, Needs attention: five contacts with why each needs someone and how long it has waited, the rows waiting longest in amber and red marked Overdue"></a><figcaption>CRM: the follow-up inbox, coloured by how long each contact has waited.</figcaption></figure>
-        <figure class="shot"><a href="screenshots/crm-contact-text.png"><img src="screenshots/crm-contact-text.png" width="1040" height="660" loading="lazy" alt="A CRM contact: the Send a text band above History, which lists the contact's texts as conversations with calls and notes, and the contact's details on the right"></a><figcaption>A CRM contact: send a text, and its conversations in History.</figcaption></figure>
-        <figure class="shot"><a href="screenshots/incoming-call.png"><img src="screenshots/incoming-call.png" width="436" height="233" loading="lazy" alt="The softphone's incoming-call notice naming the caller: a patient with an appointment booked and the CRM contact's inbox items, with Open chart, Open contact, Answer and Decline"></a><figcaption>Who is calling: the incoming-call notice names the patient.</figcaption></figure>
-      </div>
+      <div class="value"><span class="ico"><svg class="icon"><use href="#i-code"/></svg></span><div><h3>Free and open source</h3><p>GNU AGPL v3 or later; every file the setup installs has published source.</p></div></div>
+      <div class="value"><span class="ico"><svg class="icon"><use href="#i-lock"/></svg></span><div><h3>Nothing phones home</h3><p>No vendor servers, no registration keys. Patient data stays on the office network.</p></div></div>
+      <div class="value"><span class="ico"><svg class="icon"><use href="#i-infinity"/></svg></span><div><h3>No limits, no fees</h3><p>No cap on providers, users, clinics or workstations, and nothing to pay per provider.</p></div></div>
+      <div class="value"><span class="ico"><svg class="icon"><use href="#i-heart"/></svg></span><div><h3>Familiar to staff</h3><p>Open Dental's database and workflows, so an office can move over from Open Dental.</p></div></div>
     </div>
-  </section>
-
-  <section id="differences">
-    <div class="wrap">
-      <h2>How it differs from Open Dental</h2>
-      <p class="sub">Derived from Open Dental, heavily extended. Most of the program is still Open Dental's code; around it is a large body of new and rewritten work.</p>
-      <div class="stats">
-        <div class="stat"><span class="num">about 80%</span><span class="what">of the program's lines are unchanged from Open Dental (78% counting only lines of 25 characters or more)</span></div>
-        <div class="stat"><span class="num">158,000</span><span class="what">lines of the program new or rewritten</span></div>
-        <div class="stat"><span class="num">360,000</span><span class="what">lines of tests, tools and native imaging, almost all new</span></div>
-        <div class="stat"><span class="num">1,206</span><span class="what">Open Dental files removed or rewritten past recognition, many of them its services and internal tools</span></div>
-      </div>
-      <div class="grid">
-        <div class="card"><h3>No Open Dental HQ</h3><p>No eServices, registration keys, update servers or help browser. A test suite checks on every run that nothing calls Open Dental's servers.</p></div>
-        <div class="card"><h3>No limits, no licence fees</h3><p>No cap on the number of providers, users, clinics or workstations, and nothing to pay per provider. There are no registration keys.</p></div>
-        <div class="card"><h3>Open code for the closed parts</h3><p>Open Dental shipped its EHR, encryption, vendor links, 3D chart engine and imaging device manager as closed DLLs. Each is rebuilt here as open code (the EHR from public specifications, with CMS's 2027 quality measures) or removed on purpose. Nothing was decompiled.</p></div>
-        <div class="card"><h3>Features through 26.2, re-implemented</h3><p>Open Dental's public source stops at 24.3.63. Later features are written again from the public manual, release notes and database documents, on the Open Dental 26.2.0 schema.</p></div>
-        <div class="card"><h3>.NET 10, 64-bit</h3><p>Moved from .NET Framework 4.8 (32-bit) to .NET 10 x64, self-contained; the Middle Tier is an ASP.NET Core server.</p></div>
-        <div class="card"><h3>A new look</h3><p>Segoe UI, Fluent icons, colour tokens, the program's own window frame, every window on one spacing grid, new calendars and a progress ring.</p></div>
-        <div class="card"><h3>A new 3D tooth chart</h3><p>Drawn in WPF in place of the DirectX and OpenGL engines, with free text and orthodontic hardware.</p></div>
-        <div class="card"><h3>Native imaging capture</h3><p>64-bit TWAIN scanning, sensor capture with 16-bit X-rays once a test capture verifies the device (and, where the sensor software offers one, its display image as the working X-ray with the 16-bit original kept), intraoral camera and video capture, an in-house DICOM reader.</p></div>
-        <div class="card"><h3>New tools for the practice</h3><p>Inventory tracking, routine maintenance tracking, a CRM for leads and callers with its follow-up inbox, voicemail and texts, and a softphone that places and answers the office's calls at each workstation, with click to call from every window that shows a phone number and the caller's chart or CRM contact on every incoming call. Built on main for the next version: claims, reports and eligibility can go through the practice's OpenPMS API as its clearinghouse, with each claim the API would enter on a payer's website held for staff to send until the practice lets that payer's claims go on their own. With the API, a provider releases a planned visit from its window: the patient books it online within the provider's options, or staff schedule it with its urgency; the provider ticks the planned procedures that need a predetermination and the program makes and sends each one; and the claims to mail are printed from Claims to Send. The scheduled work Open Dental's service ran is the API's too: recalls, statements and aging, the billing runs, e-mail, alerts, claim snapshots and the HIE export, and the outside vendors' links. The program also starts faster, runs fewer database queries in the Account and Chart modules, and no longer waits while the OpenPMS API does not answer.</p></div>
-        <div class="card"><h3>Security on the client side</h3><p>Network database connections encrypted and verified against the office's own certificate authority; updated libraries; WebView2 in place of Internet Explorer.</p></div>
-        <div class="card"><h3>Tested</h3><p>About 13,000 test methods in 133 test projects, where Open Dental's public source had about 2,000. They cover the re-implemented features, EHR, imaging, vendor links, security and every window's layout, run on scratch databases with fictional data, and pass in full before any change merges. <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/develop/testing.md">What they cover</a></p></div>
-      </div>
-      <p class="note">What stayed: the database schema (an Open Dental 24.3.63, 25.3.48 or 26.2 database can be adopted), the modules and workflows staff know, and Open Dental's GPL with every Open Dental copyright notice. Measured at commit 1616a3683 against the fork point, Open Dental 24.3.63.0: in code files, a line counts as Open Dental's when the paired Open Dental file holds the same line, with whitespace and the product rename folded; 1,407,829 hand-written lines in all, 60.7% of them unchanged. The method, the full table and the command to measure again are in <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/differences.md">How Open PMS - Dental differs from Open Dental</a> and <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/tree/main/tools/ForkMeasure">tools/ForkMeasure</a>.</p>
-    </div>
-  </section>
-
-  <section id="philosophy" class="soft">
-    <div class="wrap">
-      <h2>Philosophy</h2>
-      <p class="sub">A practice's software should be open, private and dependable. Everything here follows from that.</p>
-      <div class="grid">
-        <div class="card"><h3>Open, all the way down</h3><p>Every file the setup installs has published source. Closed libraries are rebuilt in the open or removed. Nothing is decompiled.</p></div>
-        <div class="card"><h3>Nothing phones home</h3><p>No vendor servers, no registration keys. Patient data and images stay on the office network. Integrations stay off until the office turns them on, with no advertising.</p></div>
-        <div class="card"><h3>Nothing is cut</h3><p>Every feature and every test is kept and ported, also ones a given office does not use.</p></div>
-        <div class="card"><h3>Familiar to staff</h3><p>The database follows Open Dental's schema, so an office can move over from Open Dental, and the workflows stay where staff expect them.</p></div>
-        <div class="card"><h3>Current and native</h3><p>.NET 10, 64-bit, the newest stable libraries from official sources, and each vendor's native 64-bit interface first.</p></div>
-        <div class="card"><h3>Reviewed and tested</h3><p>Every change is a small package with a plan and its own tests, reviewed independently, merged only after a full build and the test suites pass.</p></div>
-      </div>
-    </div>
-  </section>
+  </div>
 
   <section id="features">
     <div class="wrap">
-      <h2>Features</h2>
-      <p class="sub">The full working day of a dental office, from the first call to the insurance payment.</p>
-      <div class="grid">
-        <div class="card"><h3>Scheduling</h3><p>The appointment book with operatories and providers, recall, the ASAP and unscheduled lists, confirmations.</p></div>
-        <div class="card"><h3>Patients</h3><p>Families and guarantors, demographics, medical history, sheets and patient forms.</p></div>
-        <div class="card"><h3>Clinical</h3><p>A 3D tooth chart, the perio chart, procedures and progress notes, treatment plans, prescriptions.</p></div>
-        <div class="card"><h3>Imaging</h3><p>Open-source TWAIN scanning, native sensor capture and an in-house DICOM reader.</p></div>
-        <div class="card"><h3>Billing</h3><p>Accounts, payments, payment plans, adjustments and statements.</p></div>
-        <div class="card"><h3>Insurance</h3><p>Plans and benefits, estimates, printed and electronic claims (X12), electronic remittances.</p></div>
-        <div class="card"><h3>Reports</h3><p>Standard reports, custom RDL reports and dashboards.</p></div>
-        <div class="card"><h3>Calls and texts</h3><p>A CRM for leads and callers with a follow-up inbox, a softphone at each workstation, click to call from every window, who is calling, and texts with patients, through the practice's OpenPMS API.</p></div>
-        <div class="card"><h3>Running the practice</h3><p>Multiple clinics, users and permissions with an audit trail, task lists, a wiki, email, HL7 interfaces, a Middle Tier server, and, new in this project, inventory and routine maintenance tracking, the shared front desk devices with each user's PIN, and the practice's workflow (reminders, recalls, follow-ups) with its alerts.</p></div>
-        <div class="card"><h3>Secure by default</h3><p>Encrypted database connections with the office's own certificate authority; the database password kept with Windows DPAPI, never in a settings file.</p></div>
+      <div class="head">
+        <span class="eyebrow">Features</span>
+        <h2>Everything a dental office runs on</h2>
+        <p>The full working day of a dental office, from the first call to the insurance payment.</p>
+      </div>
+      <div class="features">
+        <div class="feature"><span class="ico"><svg class="icon"><use href="#i-calendar"/></svg></span><h3>Scheduling</h3><p>The appointment book by operatory and provider, recall, the ASAP and unscheduled lists, confirmations.</p></div>
+        <div class="feature"><span class="ico"><svg class="icon"><use href="#i-users"/></svg></span><h3>Patients</h3><p>Families and guarantors, demographics, medical history, sheets and patient forms.</p></div>
+        <div class="feature"><span class="ico"><svg class="icon"><use href="#i-tooth"/></svg></span><h3>Clinical</h3><p>A 3D tooth chart, the perio chart, procedures and progress notes, treatment plans, prescriptions.</p></div>
+        <div class="feature"><span class="ico"><svg class="icon"><use href="#i-image"/></svg></span><h3>Imaging</h3><p>Open-source TWAIN scanning, native sensor and intraoral camera capture, an in-house DICOM reader.</p></div>
+        <div class="feature"><span class="ico"><svg class="icon"><use href="#i-wallet"/></svg></span><h3>Billing</h3><p>Accounts, payments, payment plans, adjustments and statements.</p></div>
+        <div class="feature"><span class="ico"><svg class="icon"><use href="#i-shield"/></svg></span><h3>Insurance</h3><p>Plans and benefits, estimates, printed and electronic claims (X12), electronic remittances.</p></div>
+        <div class="feature"><span class="ico"><svg class="icon"><use href="#i-phone"/></svg></span><h3>Calls and texts</h3><p>A CRM for leads and callers, a softphone at each workstation, click to call and who is calling.</p></div>
+        <div class="feature"><span class="ico"><svg class="icon"><use href="#i-chart"/></svg></span><h3>Reports</h3><p>Standard reports, custom RDL reports and dashboards.</p></div>
+        <div class="feature"><span class="ico"><svg class="icon"><use href="#i-building"/></svg></span><h3>Running the practice</h3><p>Clinics, users and permissions with an audit trail, task lists, inventory and maintenance tracking.</p></div>
       </div>
     </div>
   </section>
 
-  <section id="status" class="soft">
+  <section id="tour" class="soft">
     <div class="wrap">
-      <h2>Where the project stands</h2>
-      <p class="sub">As of December 13, 2026.</p>
-      <ul class="plain">
-        <li><strong>Independent:</strong> nothing calls Open Dental Software's servers, and tests check that on every run.</li>
-        <li><strong>Current release:</strong> <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/releases/tag/v0.4">version 0.4</a> (December 13, 2026): the scheduled work Open Dental's service ran, now done by the OpenPMS API (billing runs, statements and aging, recalls and Recall Sync, e-mail sent and received, claim snapshots and the HIE export, Podium, CareCredit, PaySimple's ACH checks and Transworld, and the maintenance, stock, clock and radiology alerts); claims, reports and eligibility through the OpenPMS API as the practice's clearinghouse, with claims to mail printed, claim images sent and failed claims retried; forms and online scheduling set up in the program; predeterminations decided by the provider; planned visits released for scheduling; declined treatment options; the OpenPMS API connection back by itself after a time-out, with no restart; and updates that install themselves again, without an administrator once releases are signed with the office's release key. The first release with a GitHub build attestation. <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/release-notes/v0.4.md">Release notes</a>.</li>
-        <li><strong>Version 0.3.1</strong> (December 6, 2026): the office CA from Group Policy, so a computer in a Windows domain needs no CA file; frequency limits in years and months from an eligibility (271) import; names instead of hex numbers in Capture settings; and a fix for Edit Claim. <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/release-notes/v0.3.1.md">Release notes</a></li>
-        <li><strong>Version 0.3</strong> (December 5, 2026): typing notes in Progress Notes and payments in Edit Claim, images out of and into mounts, two modules at once, the main windows beside the program with Edit Claim one person at a time, blockouts dragged on the schedule, routine maintenance round 2 and through the OpenPMS API, prescription templates imported from a file (removed after 0.3), a different e-mail address for each patient, and the program's own code under the GNU AGPL v3 or later. <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/release-notes/v0.3.md">Release notes</a></li>
-        <li><strong>Version 0.2.1</strong> (December 2, 2026): the CRM's buttons at the top of each list and its Inbox count after every action; one place for each of the program's additions (Workflow in two windows, the CRM's settings in Setup &gt; CRM, new Setup places for inventory and the camera, the Supply Usage report in Reports &gt; Standard); the sensor software's display image as the working X-ray, with the 16-bit original kept and linked. <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/release-notes/v0.2.1.md">Release notes</a></li>
-        <li><strong>Version 0.2</strong> (November 30, 2026): the program as a client of the OpenPMS API: the CRM with its follow-up inbox, calls, voicemail and texts; a softphone with click to call everywhere and who is calling; Front Desk Devices and PINs for the shared devices; the Workflow window; Practice settings; the program's own settings table; a sensor's settings saved once for every computer; the BCBS Georgia dial-up connection and the security log's hash removed. <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/release-notes/v0.2.md">Release notes</a></li>
-        <li><strong>Version 0.1.1</strong> (November 26, 2026): tamper detection removed; Open Dental 26.2 databases can be adopted; every camera picture setting and flexible camera buttons; the camera, the X-ray preview and the graphical perio chart in their own windows; crash reports and fixes. <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/release-notes/v0.1.1.md">Release notes</a></li>
-        <li><strong>Version 0.1</strong> (November 25, 2026), the first on .NET 10, 64-bit and self-contained: the new look (Fluent icons, Segoe UI, every window laid out on one spacing grid, calendars in the new style and a progress ring); a new 3D tooth chart on WPF with free text and orthodontic hardware; EHR rebuilt; imaging with a camera session, video and X-ray adjust tools; Open Dental features through 26.1 plus the chosen 26.2 changes, on Open Dental's 26.2 database schema; updated libraries with encrypted database connections; WebView2 in place of Internet Explorer; inventory and routine maintenance tracking. An Open Dental 24.3.63 or 25.3.48 database can be adopted. <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/release-notes/v0.1.md">Release notes</a></li>
-        <li><strong>Not code-signed yet:</strong> the setup and the program are not digitally signed, so Windows SmartScreen may warn about them and Smart App Control may block them. Compare the setup's SHA-256 with the release's <code>SHA256SUMS.txt</code> and, from 0.4, check its GitHub build attestation; see the <a href="code-signing-policy.html">code signing policy</a>.</li>
-        <li><strong>Next:</strong> scribing with a local speech-to-text model, and more of the program's data through the OpenPMS API. See the <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/roadmap.md">roadmap</a>.</li>
-      </ul>
+      <div class="head">
+        <span class="eyebrow">A look inside</span>
+        <h2>Built for the people at the front desk and the chair</h2>
+        <p>The program's own windows, with fictional patients and data only. Select a picture to see it full size.</p>
+      </div>
+      <div class="tour">
+        <div class="row">
+          <div class="text">
+            <span class="eyebrow">Clinical</span>
+            <h3>A new 3D tooth chart</h3>
+            <p>Drawn in WPF in place of the DirectX and OpenGL engines, with free text and orthodontic hardware.</p>
+            <ul class="ticks">
+              <li>Crowns, fillings, sealants, extractions and root canals at a glance</li>
+              <li>The perio chart of a full exam: depths, bleeding, suppuration, furcations</li>
+              <li>Progress notes typed in place</li>
+            </ul>
+          </div>
+          <figure class="shot tall"><a href="screenshots/tooth-chart.png"><img src="screenshots/tooth-chart.png" width="926" height="858" loading="lazy" alt="The 3D tooth chart with a crown, a filling, a sealant, an extraction and a root canal"></a></figure>
+        </div>
+        <div class="row flip">
+          <div class="text">
+            <span class="eyebrow">Calls and texts</span>
+            <h3>Every caller, followed up</h3>
+            <p>A CRM for leads and callers with a follow-up inbox, voicemail and texts, through the practice's OpenPMS API.</p>
+            <ul class="ticks">
+              <li>A softphone that places and answers calls at each workstation</li>
+              <li>Click to call from every window that shows a phone number</li>
+              <li>The caller's chart or CRM contact on every incoming call</li>
+            </ul>
+          </div>
+          <figure class="shot"><a href="screenshots/crm-contact-text.png"><img src="screenshots/crm-contact-text.png" width="1040" height="660" loading="lazy" alt="A CRM contact: the Send a text band above History, which lists the contact's texts as conversations with calls and notes, and the contact's details on the right"></a></figure>
+        </div>
+        <div class="row">
+          <div class="text">
+            <span class="eyebrow">Imaging</span>
+            <h3>Capture built in, 64-bit</h3>
+            <p>TWAIN scanning, sensor capture with 16-bit X-rays, intraoral camera and video capture, and an in-house DICOM reader.</p>
+            <ul class="ticks">
+              <li>Intraoral photos taken straight into a template</li>
+              <li>Images out of and into mounts</li>
+              <li>Images on a second monitor</li>
+            </ul>
+          </div>
+          <figure class="shot"><a href="screenshots/camera-capture.png"><img src="screenshots/camera-capture.png" width="1100" height="640" loading="lazy" alt="Intraoral camera capture: five photos taken into a template, shown with a synthetic camera picture"></a></figure>
+        </div>
+        <div class="row flip">
+          <div class="text">
+            <span class="eyebrow">Treatment and insurance</span>
+            <h3>Plans patients understand</h3>
+            <p>Treatment plans with insurance estimates and the patient's portion, and claims, reports and eligibility through the practice's OpenPMS API.</p>
+            <ul class="ticks">
+              <li>Printed and electronic claims (X12) and remittances</li>
+              <li>Predeterminations decided by the provider</li>
+              <li>Declined treatment options kept with the plan</li>
+            </ul>
+          </div>
+          <figure class="shot"><a href="screenshots/treatment-plan.png"><img src="screenshots/treatment-plan.png" width="1440" height="865" loading="lazy" alt="The Treatment Plan module: four planned procedures with insurance estimates and the patient's portion"></a></figure>
+        </div>
+      </div>
+      <div class="gallery">
+        <figure class="tile"><a href="screenshots/family.png"><img src="screenshots/family.png" width="1440" height="865" loading="lazy" alt="The Family module: a family of three with their recall and dental plan"></a><figcaption><b>Family</b>Members, recall and insurance.</figcaption></figure>
+        <figure class="tile"><a href="screenshots/account.png"><img src="screenshots/account.png" width="1440" height="865" loading="lazy" alt="The Account module: a patient's charges, insurance portions and payments with their running balance, and the family's balances"></a><figcaption><b>Account</b>Charges, payments and balances.</figcaption></figure>
+        <figure class="tile"><a href="screenshots/crm-inbox.png"><img src="screenshots/crm-inbox.png" width="1440" height="380" loading="lazy" alt="The CRM module's follow-up inbox, Needs attention: five contacts with why each needs someone and how long it has waited, the rows waiting longest in amber and red marked Overdue"></a><figcaption><b>CRM inbox</b>Coloured by how long each contact has waited.</figcaption></figure>
+        <figure class="tile"><a href="screenshots/perio-chart.png"><img src="screenshots/perio-chart.png" width="649" height="696" loading="lazy" alt="The perio chart of a full exam: probing depths, gingival margin, bleeding, suppuration and furcations"></a><figcaption><b>Perio chart</b>A full exam, charted.</figcaption></figure>
+        <figure class="tile"><a href="screenshots/dialog-appointment-edit.png"><img src="screenshots/dialog-appointment-edit.png" width="1332" height="773" loading="lazy" alt="The Edit Appointment window: the patient's details, the appointment's settings, its four procedures with their fees and the communications log"></a><figcaption><b>Edit Appointment</b>Its procedures and fees.</figcaption></figure>
+        <figure class="tile"><a href="screenshots/dialog-patient-edit.png"><img src="screenshots/dialog-patient-edit.png" width="998" height="956" loading="lazy" alt="The Edit Patient Information window in the new look"></a><figcaption><b>Edit Patient Information</b>In the new look.</figcaption></figure>
+      </div>
     </div>
   </section>
 
-  <section id="get-started">
+  <section id="whats-new">
     <div class="wrap">
-      <h2>Get started</h2>
+      <div class="head">
+        <span class="eyebrow">Releases</span>
+        <h2>What's new</h2>
+        <p>Each release comes with its notes, its source archive and its checksums.</p>
+      </div>
+      <div class="release">
+        <div class="release-card">
+          <div class="ver"><strong>0.4</strong><span>December 13, 2026</span></div>
+          <h3>The practice's scheduled work moves to the OpenPMS API</h3>
+          <ul>
+            <li>Billing runs, statements and aging, recalls, e-mail, alerts, claim snapshots and the outside vendors' links, all run by the OpenPMS API</li>
+            <li>Claims, reports and eligibility through the OpenPMS API, with claims to mail printed and failed claims retried</li>
+            <li>Forms and online scheduling set up in the program; planned visits released for scheduling</li>
+            <li>Predeterminations decided by the provider, and declined treatment options</li>
+            <li>The OpenPMS API connection back by itself after a time-out</li>
+            <li>Updates that install themselves again, signed with the office's release key; the first release with a GitHub build attestation</li>
+          </ul>
+          <div class="actions">
+            <a class="btn light" href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/releases/tag/v0.4"><svg class="icon"><use href="#i-download"/></svg>Download 0.4</a>
+            <a class="btn ghost" href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/release-notes/v0.4.md">Release notes</a>
+          </div>
+        </div>
+        <ol class="timeline">
+          <li class="next"><span class="when">Next</span><a class="v" href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/roadmap.md">On the roadmap</a><p>Scribing with a local speech-to-text model, and more of the program's data through the OpenPMS API.</p></li>
+          <li><span class="when">December 6, 2026</span><a class="v" href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/release-notes/v0.3.1.md">0.3.1</a><p>The office CA from Group Policy; frequency limits from an eligibility import.</p></li>
+          <li><span class="when">December 5, 2026</span><a class="v" href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/release-notes/v0.3.md">0.3</a><p>Notes typed in Progress Notes, mounts, two modules at once; the program's code under the AGPL.</p></li>
+          <li><span class="when">December 2, 2026</span><a class="v" href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/release-notes/v0.2.1.md">0.2.1</a><p>One place for each of the program's additions; the sensor's display image as the working X-ray.</p></li>
+          <li><span class="when">November 30, 2026</span><a class="v" href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/release-notes/v0.2.md">0.2</a><p>The program as a client of the OpenPMS API: the CRM, the softphone and the front desk devices.</p></li>
+          <li><span class="when">November 26, 2026</span><a class="v" href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/release-notes/v0.1.1.md">0.1.1</a><p>Open Dental 26.2 databases adopted; every camera picture setting.</p></li>
+          <li><span class="when">November 25, 2026</span><a class="v" href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/release-notes/v0.1.md">0.1</a><p>The first on .NET 10, 64-bit: the new look, the 3D tooth chart and the EHR rebuilt.</p></li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <section id="differences" class="soft">
+    <div class="wrap">
+      <div class="head">
+        <span class="eyebrow">Why Open PMS</span>
+        <h2>Derived from Open Dental, heavily extended</h2>
+        <p>Most of the program is still Open Dental's code; around it is a large body of new and rewritten work.</p>
+      </div>
+      <div class="stats">
+        <div class="stat"><span class="num">~80%</span><span class="what">of the program's lines unchanged from Open Dental</span></div>
+        <div class="stat"><span class="num">158,000</span><span class="what">lines of the program new or rewritten</span></div>
+        <div class="stat"><span class="num">360,000</span><span class="what">lines of tests, tools and native imaging, almost all new</span></div>
+        <div class="stat"><span class="num">13,000</span><span class="what">test methods, where Open Dental's public source had about 2,000</span></div>
+      </div>
+      <div class="diffs">
+        <div class="diff"><h3>No Open Dental HQ</h3><p>No eServices, registration keys, update servers or help browser; a test checks on every run that nothing calls Open Dental's servers.</p></div>
+        <div class="diff"><h3>Open code for the closed parts</h3><p>The EHR, encryption, vendor links, 3D chart engine and imaging device manager rebuilt in the open, or removed. Nothing decompiled.</p></div>
+        <div class="diff"><h3>Features through 26.2</h3><p>Open Dental's later features written again from its public documents, on the Open Dental 26.2 database schema.</p></div>
+        <div class="diff"><h3>.NET 10, 64-bit</h3><p>Moved from .NET Framework 4.8 (32-bit) to .NET 10 x64, self-contained; the Middle Tier is an ASP.NET Core server.</p></div>
+        <div class="diff"><h3>A new look</h3><p>Segoe UI, Fluent icons, the program's own window frame, every window on one spacing grid.</p></div>
+        <div class="diff"><h3>Secure by default</h3><p>Database connections encrypted and verified against the office's own certificate authority; the password kept with Windows DPAPI.</p></div>
+        <div class="diff"><h3>Work runs in the practice's API</h3><p>Billing, statements, recalls and e-mail run in the practice's own OpenPMS API, not on a workstation.</p></div>
+        <div class="diff"><h3>Tested in full</h3><p>The suites cover features, EHR, imaging, vendor links, security and every window's layout, on fictional data. <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/develop/testing.md">What they cover</a></p></div>
+      </div>
+      <details class="method">
+        <summary>What stayed, and how the lines were measured</summary>
+        <p>What stayed: the database schema (an Open Dental 24.3.63, 25.3.48 or 26.2 database can be adopted), the modules and workflows staff know, and Open Dental's GPL with every Open Dental copyright notice. Measured at commit 1616a3683 against the fork point, Open Dental 24.3.63.0: in code files, a line counts as Open Dental's when the paired Open Dental file holds the same line, with whitespace and the product rename folded; 1,407,829 hand-written lines in all, 60.7% of them unchanged. About 80% of the program's lines are unchanged (78% counting only lines of 25 characters or more), and 1,206 Open Dental files were removed or rewritten past recognition, many of them its services and internal tools. The method, the full table and the command to measure again are in <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/differences.md">How Open PMS - Dental differs from Open Dental</a> and <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/tree/main/tools/ForkMeasure">tools/ForkMeasure</a>.</p>
+      </details>
+    </div>
+  </section>
+
+  <section id="philosophy">
+    <div class="wrap">
+      <div class="head">
+        <span class="eyebrow">Philosophy</span>
+        <h2>Open, private and dependable</h2>
+        <p>A practice's software should be all three. Everything here follows from that.</p>
+      </div>
+      <div class="principles">
+        <div class="principle"><span class="ico"><svg class="icon"><use href="#i-code"/></svg></span><div><h3>Open, all the way down</h3><p>Every file the setup installs has published source. Closed libraries are rebuilt in the open or removed.</p></div></div>
+        <div class="principle"><span class="ico"><svg class="icon"><use href="#i-lock"/></svg></span><div><h3>Nothing phones home</h3><p>Integrations stay off until the office turns them on, with no advertising.</p></div></div>
+        <div class="principle"><span class="ico"><svg class="icon"><use href="#i-box"/></svg></span><div><h3>Nothing is cut</h3><p>Every feature and every test is kept and ported, also ones a given office does not use.</p></div></div>
+        <div class="principle"><span class="ico"><svg class="icon"><use href="#i-heart"/></svg></span><div><h3>Familiar to staff</h3><p>The workflows stay where staff expect them, on Open Dental's database schema.</p></div></div>
+        <div class="principle"><span class="ico"><svg class="icon"><use href="#i-bolt"/></svg></span><div><h3>Current and native</h3><p>.NET 10, 64-bit, the newest stable libraries, and each vendor's native 64-bit interface first.</p></div></div>
+        <div class="principle"><span class="ico"><svg class="icon"><use href="#i-check"/></svg></span><div><h3>Reviewed and tested</h3><p>Every change is a small package with a plan and its own tests, merged only after a full build and the suites pass.</p></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="get-started" class="soft">
+    <div class="wrap">
+      <div class="head">
+        <span class="eyebrow">Get started</span>
+        <h2>From download to a working office</h2>
+        <p>Everything is documented, from the database server to the last workstation.</p>
+      </div>
       <div class="steps">
-        <div class="card"><h3>Install in an office</h3><p>A MariaDB 10.11 server, then the setup on each Windows 11 workstation; the program carries its own .NET runtime. <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/admin/installing.md">Installing in an office</a></p></div>
-        <div class="card"><h3>How-to guides</h3><p>Short guides with screenshots: a new database, moving from Open Dental, X-rays, a sensor's settings shared between computers, setting up the intraoral camera, intraoral photos, images on a second monitor, images out of and into mounts, inventory, routine maintenance, the OpenPMS API, the CRM, the softphone and click to call, who is calling, the workflow, the front desk devices with their PINs, claims and eligibility through the OpenPMS API, patient forms and the Patient App, online scheduling, predeterminations, releasing a planned appointment, finding a patient by a claim number, declined treatment options, statements and aging through the OpenPMS API, Initial or Replacement on a claim, notes typed in Progress Notes, the tooth chart resized, procedures deleted from the treatment plan, visits on procedure buttons, insurance payments typed into Edit Claim, windows beside the program, two modules at once, blockouts moved on the schedule, and a different e-mail address for each patient. <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/how-to/README.md">How-to guides</a></p></div>
-        <div class="card"><h3>Build from source</h3><p>Build Tools for Visual Studio 2026 and the pinned .NET SDK; clone with <code>--recurse-submodules</code> and build <code>OpenDental.Local.slnf</code>. <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/develop/building.md">Building</a></p></div>
-        <div class="card"><h3>Report a problem</h3><p>Open an issue with the version (Help &gt; About), what you did and what happened. Never attach patient data. <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/issues">Issues</a></p></div>
+        <div class="step"><h3>Install in an office</h3><p>A MariaDB 10.11 server, then the setup on each Windows 11 workstation; the program carries its own .NET runtime.</p><a class="more" href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/admin/installing.md">Installing in an office</a></div>
+        <div class="step"><h3>Learn the workflows</h3><p>Forty short how-to guides with screenshots, from a new database and moving from Open Dental to X-rays, the CRM and claims.</p><a class="more" href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/how-to/README.md">How-to guides</a></div>
+        <div class="step"><h3>Build from source</h3><p>Build Tools for Visual Studio 2026 and the pinned .NET SDK; clone with <code>--recurse-submodules</code>.</p><a class="more" href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/develop/building.md">Building</a></div>
+        <div class="step"><h3>Report a problem</h3><p>Open an issue with the version (Help &gt; About), what you did and what happened. Never attach patient data.</p><a class="more" href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/issues">Issues</a></div>
+      </div>
+      <div class="callout"><svg class="icon"><use href="#i-alert"/></svg><p><strong>Not code-signed yet.</strong> Windows SmartScreen may warn about the setup and Smart App Control may block it. Compare its SHA-256 with the release's <code>SHA256SUMS.txt</code> and, from 0.4, check its GitHub build attestation; see the <a href="code-signing-policy.html">code signing policy</a>.</p></div>
+    </div>
+  </section>
+
+  <section class="cta">
+    <div class="wrap">
+      <h2>Run your practice on software you own</h2>
+      <p>Free to use, free to change, and nothing leaves the office unless you turn it on.</p>
+      <div class="actions">
+        <a class="btn light" href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/releases/tag/v0.4"><svg class="icon"><use href="#i-download"/></svg>Download 0.4</a>
+        <a class="btn ghost" href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/admin/installing.md">Read the install guide</a>
       </div>
     </div>
   </section>
@@ -308,9 +587,42 @@ footer p { margin: 0 0 8px; max-width: 80ch; }
 
 <footer>
   <div class="wrap">
-    <p>Open PMS - Dental is a fork of Open Dental (c) Open Dental Software, Inc. and contributors, licensed under the GNU GPL v2. It is not affiliated with or endorsed by Open Dental Software, Inc. Open Dental is a trademark of its owner.</p>
-    <p>The program is licensed under the GNU AGPL v3 or later: everything it adds to or changes in Open Dental. Open Dental's own code keeps the GNU GPL v2 or later, conveyed in the program under the GNU GPL v3. Anyone who offers a changed version as a network service must offer its users the source. See the <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/NOTICE">NOTICE</a> and <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/LICENSE">LICENSE</a>.</p>
-    <p><a href="code-signing-policy.html">Code signing policy</a> · <a href="privacy.html">Privacy statement</a>: the program sends nothing to other networked systems unless the user or the person installing or operating it asks for it.</p>
+    <div class="foot">
+      <div>
+        <a class="brand" href="./"><img src="logo.svg" alt="" width="30" height="30">Open PMS - Dental</a>
+        <p>Free, open-source practice management for dental offices.</p>
+      </div>
+      <div>
+        <h4>Product</h4>
+        <ul>
+          <li><a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/releases">Releases</a></li>
+          <li><a href="#features">Features</a></li>
+          <li><a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/roadmap.md">Roadmap</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Documentation</h4>
+        <ul>
+          <li><a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/admin/installing.md">Installing</a></li>
+          <li><a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/how-to/README.md">How-to guides</a></li>
+          <li><a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/develop/building.md">Building</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Project</h4>
+        <ul>
+          <li><a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental">Source code</a></li>
+          <li><a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/SECURITY.md">Security policy</a></li>
+          <li><a href="code-signing-policy.html">Code signing policy</a></li>
+          <li><a href="privacy.html">Privacy statement</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="legal">
+      <p>Open PMS - Dental is a fork of Open Dental (c) Open Dental Software, Inc. and contributors, licensed under the GNU GPL v2. It is not affiliated with or endorsed by Open Dental Software, Inc. Open Dental is a trademark of its owner.</p>
+      <p>The program is licensed under the GNU AGPL v3 or later: everything it adds to or changes in Open Dental. Open Dental's own code keeps the GNU GPL v2 or later, conveyed in the program under the GNU GPL v3. Anyone who offers a changed version as a network service must offer its users the source. See the <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/NOTICE">NOTICE</a> and <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/LICENSE">LICENSE</a>.</p>
+      <p>Privacy: the program sends nothing to other networked systems unless the user or the person installing or operating it asks for it (<a href="privacy.html">privacy statement</a>).</p>
+    </div>
   </div>
 </footer>
 </body>
