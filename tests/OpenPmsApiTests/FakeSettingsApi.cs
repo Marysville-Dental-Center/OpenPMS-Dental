@@ -160,9 +160,9 @@ namespace OpenPmsApi.Tests {
 				"[]","PatientServicesSetup",x => { x.ReferenceKind="DiseaseDef"; x.MaxItems=200; });
 			_dictValues["PatientMe"]["PatientMe.HealthHistory.DentalConditions"]=new JsonArray(31L,33L);
 			//The patient website's portal invitations (API 83419fb; until then the website's own settings).
-			Add("PatientMe","Patient portal","PatientMe.Portal.InvitationDays","A portal invitation can be sent for","Integer","Setting","60",
+			Add("PatientMe","Patient portal","PatientMe.Portal.InvitationDays","A portal invitation still goes out this long after registering","Integer","Setting","60",
 				"PatientServicesSetup",x => { x.Minimum=1; x.Maximum=365; x.Unit="days"; });
-			Add("PatientMe","Patient portal","PatientMe.Portal.InvitationCheckMinutes","The website looks for invitations to send every","Integer",
+			Add("PatientMe","Patient portal","PatientMe.Portal.InvitationCheckMinutes","The website looks for portal invitations to send every","Integer",
 				"Setting","15","PatientServicesSetup",x => { x.Minimum=1; x.Maximum=1440; x.Unit="minutes"; });
 			Add("PatientMe","Fixed values","PatientMe.Intake.LifetimeDays","A sign-up can be read back for","Integer","Constant","7","",x => x.Unit="days");
 			//Scheduling: constants only.

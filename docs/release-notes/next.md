@@ -35,3 +35,9 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   patient website looks for invitations to send (default 15 minutes) were the website's own settings; the OpenPMS API now keeps them, and
   **Setup** > **eForms**, **Patient App** tab, lists them under **Patient portal** (Patient Services Setup changes them;
   [how-to](../how-to/set-up-patient-forms-and-the-patient-app.md)).
+
+## To do before the release
+
+- Re-render the how-to picture of **Setup** > **eForms**, **Patient App** tab (`howto-eforms-patient-app.png`, EFormsWindowGallery
+  `HowToScreenshots_EForms`) on a connected desktop, so it shows the **Patient portal** rows; the release renames this file without
+  this section.
