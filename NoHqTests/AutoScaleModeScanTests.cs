@@ -17,7 +17,10 @@ namespace NoHqTests {
 	public class AutoScaleModeScanTests {
 		private static readonly Regex _regexFont=new Regex(@"AutoScaleMode\s*=\s*(System\.Windows\.Forms\.)?AutoScaleMode\.Font\b");
 		private static readonly Regex _regexMode=new Regex(@"AutoScaleMode\s*=\s*(?:System\.Windows\.Forms\.)?AutoScaleMode\.(\w+)\s*;");
-		private static readonly string[] _arrayExcludedFolders=new string[] { "UnitTests","PluginExample","packages","obj","bin","tests",".git",".claude","node_modules" };
+		///<summary>Top-level folders that hold no product code. third-party holds the git submodules (upstream repositories, whose own forms and
+		///examples are not this repository's code): ThirdPartySkipTests checks it stays here.</summary>
+		internal static readonly string[] ArrayExcludedFolders=new string[] { "UnitTests","PluginExample","packages","obj","bin","tests",".git",".claude",
+			"node_modules","third-party" };
 		///<summary>The 12 OpenPmsDentalGraph UserControls (section 5.1).</summary>
 		public static readonly string[] ArrayGraphControls=new string[] {
 			@"OpenPmsDentalGraph\Dashboard\DashboardTabCtrl.Designer.cs",@"OpenPmsDentalGraph\Dashboard\DashboardPanelCtrl.Designer.cs",
@@ -110,13 +113,11 @@ namespace NoHqTests {
 			List<string> listFiles=new List<string>();
 			foreach(string dir in Directory.EnumerateDirectories(pathRoot)) {
 				string name=Path.GetFileName(dir);
-				if(_arrayExcludedFolders.Contains(name,StringComparer.OrdinalIgnoreCase)) {
+				if(ArrayExcludedFolders.Contains(name,StringComparer.OrdinalIgnoreCase)) {
 					continue;
 				}
 				listFiles.AddRange(Directory.EnumerateFiles(dir,"*.cs",SearchOption.AllDirectories)
-					.Where(x => !x.Contains(@"\obj\") && !x.Contains(@"\bin\") && !x.Contains(@"\PluginExample\") && !x.Contains(@"\UnitTests\")
-						//The Direct Project's submodule (CODESIGN-0): upstream's repository, whose examples and tools are not product code.
-						&& !x.Contains(@"\third-party\nhin-d\")));
+					.Where(x => !x.Contains(@"\obj\") && !x.Contains(@"\bin\") && !x.Contains(@"\PluginExample\") && !x.Contains(@"\UnitTests\")));
 			}
 			return listFiles;
 		}

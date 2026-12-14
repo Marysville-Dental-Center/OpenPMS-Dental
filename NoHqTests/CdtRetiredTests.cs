@@ -139,12 +139,14 @@ namespace NoHqTests {
 
 		#region Helpers
 		///<summary>Build output and other git worktrees aren't part of this checkout.</summary>
-		private static bool IsUnderIgnoredFolder(string pathRoot,string path) {
+		///<summary>Build output, packages, other copies and third-party (the git submodules, upstream repositories whose projects are not this
+		///repository's; ThirdPartySkipTests).</summary>
+		internal static bool IsUnderIgnoredFolder(string pathRoot,string path) {
 			string pathRelative=path.Substring(pathRoot.Length+1);
 			string[] arrayParts=pathRelative.Split(Path.DirectorySeparatorChar);
 			return arrayParts.Any(x => x.Equals("bin",StringComparison.OrdinalIgnoreCase) || x.Equals("obj",StringComparison.OrdinalIgnoreCase)
 				|| x.Equals(".claude",StringComparison.OrdinalIgnoreCase) || x.Equals(".git",StringComparison.OrdinalIgnoreCase)
-				|| x.Equals("packages",StringComparison.OrdinalIgnoreCase));
+				|| x.Equals("packages",StringComparison.OrdinalIgnoreCase) || x.Equals("third-party",StringComparison.OrdinalIgnoreCase));
 		}
 
 		///<summary>Loads the program's managed assembly from OpenPmsDental\bin\Debug (or Release): OpenPmsDental.dll when it is there (on .NET, where

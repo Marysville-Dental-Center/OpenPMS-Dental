@@ -36,7 +36,10 @@ namespace NoHqTests {
 		private const string PATH_TOPAZ_IN_PROCESS=@"OpenPmsDentalBusiness\UI\TopazInProcess.cs";
 		///<summary>This file, which names the patterns it scans for.</summary>
 		private const string PATH_THIS_FILE=@"NoHqTests\Helper32VendorScanTests.cs";
-		private static readonly string[] _arrayFoldersSkipped=new[] { "bin","obj","packages",".git",".vs",".claude","TestResults","node_modules" };
+		///<summary>Skipped wherever they are: build output, packages, and third-party (the git submodules, upstream repositories that are not this
+		///repository's code; ThirdPartySkipTests).</summary>
+		internal static readonly string[] ArrayFoldersSkipped=new[] { "bin","obj","packages",".git",".vs",".claude","TestResults","node_modules",
+			"third-party" };
 
 		private static List<string> GetFiles(string pathRoot,string pattern) {
 			List<string> listFiles=new List<string>();
@@ -46,7 +49,7 @@ namespace NoHqTests {
 				string folder=stackFolders.Pop();
 				foreach(string folderSub in Directory.GetDirectories(folder)) {
 					string name=Path.GetFileName(folderSub);
-					if(_arrayFoldersSkipped.Contains(name,StringComparer.OrdinalIgnoreCase) || name.StartsWith(".")) {
+					if(ArrayFoldersSkipped.Contains(name,StringComparer.OrdinalIgnoreCase) || name.StartsWith(".")) {
 						continue;
 					}
 					stackFolders.Push(folderSub);

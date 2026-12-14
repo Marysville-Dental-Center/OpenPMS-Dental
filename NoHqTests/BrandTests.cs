@@ -35,7 +35,7 @@ namespace NoHqTests {
 		///shown by FormPreferences in FormWebBrowserPrefs).</summary>
 		private static readonly string[] _arrayEmbeddedTextFiles=new string[] { "OpenPmsDental/Resources/PrefInfos.xml" };
 		///<summary>Top-level folders that hold no shipped program: tests, developer tools, documentation, data, third-party and build input.</summary>
-		private static readonly string[] _arrayFoldersSkipped=new string[] { "tests","UnitTests","UnitTestsCore","xCrudGenerator","DocumentationBuilder",
+		internal static readonly string[] _arrayFoldersSkipped=new string[] { "tests","UnitTests","UnitTestsCore","xCrudGenerator","DocumentationBuilder",
 			"tools","third-party","site","docs","db","Required dlls","packages","icons","branding","NoHqTests","PluginExample" };
 		///<summary>A kept row whose text is shorter than the whole literal must be at least this long, so that a short text never keeps every
 		///literal that contains it.</summary>

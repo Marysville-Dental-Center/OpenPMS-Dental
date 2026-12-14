@@ -28,7 +28,7 @@ namespace NoHqTests {
 		};
 
 		///<summary>Folders that hold no code of this repository, or only build output: skipped wherever they are.</summary>
-		private static readonly string[] _arrayFoldersSkipped=new string[] { "bin","obj","packages","third-party","node_modules","TestResults" };
+		internal static readonly string[] _arrayFoldersSkipped=new string[] { "bin","obj","packages","third-party","node_modules","TestResults" };
 
 		private static readonly Regex _regexFormerError=new Regex(@"\bPrefName\s*\.\s*("+string.Join("|",_arrayNamesFormerErrors)+@")\b");
 

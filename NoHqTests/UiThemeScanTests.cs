@@ -472,7 +472,7 @@ namespace NoHqTests {
 		}
 
 		///<summary>Build output, the third-party sources and other people's copies are not the repository's code.</summary>
-		private static bool IsSkippedFolder(string pathRelative) {
+		internal static bool IsSkippedFolder(string pathRelative) {
 			string[] arrayParts=pathRelative.Split('\\');
 			for(int i=0;i<arrayParts.Length-1;i++) {
 				string part=arrayParts[i];
