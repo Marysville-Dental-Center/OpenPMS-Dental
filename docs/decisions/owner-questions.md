@@ -2837,7 +2837,7 @@ late". Release 0.4 holds everything built since 0.3.1: the Scheduled Processes p
 (SP-INS, SP-RECALL, SP-STMT, OS-ALERTS, OS-DATA, OS-VENDOR, OS-EMAIL, OS-BILLING), the clearinghouse follow-ups and the consistency fixes,
 the patient services' settings, scheduling releases and predeterminations, staff feedback FB-3, FORK-ROWS-1, UPDATE-CHECK, UPDATE-SVC,
 CATCHUP-PROG, PAYPLAN-PROJ, CARD-DESK and PERF-FIX. Eight fork migration steps (level 2026121351); the program and the OpenPMS API
-(specification `f29ce4c`, service `1d5fb5e`, its database steps pinned to the release commit) deploy together, as the entry "SP + all OS packages" of 2026-12-12 planned; this ends the hold
+(specification `f29ce4c`, service `01a1ca2`, which is `1d5fb5e` with one of its tests fixed, its database steps pinned to the release commit) deploy together, as the entry "SP + all OS packages" of 2026-12-12 planned; this ends the hold
 of [The next release waits for the OS-BILLING service](#the-next-release-waits-for-the-os-billing-service-2026-12-13). Released from the
 tag `v0.4` built on GitHub Actions, unsigned, the first release with a GitHub build attestation
 ([v0.4.md](../release-notes/v0.4.md)).
