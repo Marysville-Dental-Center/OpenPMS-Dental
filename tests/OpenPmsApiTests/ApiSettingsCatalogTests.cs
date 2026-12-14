@@ -246,6 +246,30 @@ namespace OpenPmsApi.Tests {
 			Assert.IsFalse(apiSettingsEditorComm.Rows.Any(x => x.Key=="Comm.Email.UnsubscribeLinkDays"),"A constant is not a row.");
 		}
 
+		///<summary>The patient website's two portal invitation settings (API 83419fb) moved into the API's catalog: the Patient App tab lists them in their
+		///own group with no change to the window, each with its unit, limits and default, and saves them through updateSettingValues.</summary>
+		[TestMethod]
+		public void Rows_PortalInvitationSettings_FromTheCatalog() {
+			ApiSettingsEditor apiSettingsEditor=Editor("PatientMe");
+			CollectionAssert.Contains(apiSettingsEditor.Groups.ToList(),"Patient portal");
+			ApiSettingRow apiSettingRowDays=apiSettingsEditor.GetRow("PatientMe.Portal.InvitationDays");
+			Assert.AreEqual(ApiSettingKind.Integer,apiSettingRowDays.Kind);
+			Assert.AreEqual("Patient portal",apiSettingRowDays.Group);
+			Assert.AreEqual("PatientServicesSetup",apiSettingRowDays.Permission);
+			Assert.AreEqual("60 days",apiSettingsEditor.GetValueText(apiSettingRowDays));
+			Assert.AreEqual("1 to 365 days; default 60 days.",apiSettingsEditor.GetHint(apiSettingRowDays));
+			ApiSettingRow apiSettingRowMinutes=apiSettingsEditor.GetRow("PatientMe.Portal.InvitationCheckMinutes");
+			Assert.AreEqual("15 minutes",apiSettingsEditor.GetValueText(apiSettingRowMinutes));
+			Assert.AreEqual("1 to 1440 minutes; default 15 minutes.",apiSettingsEditor.GetHint(apiSettingRowMinutes));
+			Assert.AreNotEqual("",apiSettingsEditor.SetValue("PatientMe.Portal.InvitationDays","366"));
+			Assert.AreNotEqual("",apiSettingsEditor.SetValue("PatientMe.Portal.InvitationCheckMinutes","0"));
+			Assert.IsFalse(apiSettingsEditor.HasChanges,"A refused value changes nothing.");
+			Assert.AreEqual("",apiSettingsEditor.SetValue("PatientMe.Portal.InvitationDays","90"));
+			Assert.AreEqual("",apiSettingsEditor.SetValue("PatientMe.Portal.InvitationCheckMinutes","30"));
+			Assert.AreEqual("90",apiSettingsEditor.GetChanges()["PatientMe.Portal.InvitationDays"]!.ToJsonString());
+			Assert.AreEqual("30",apiSettingsEditor.GetChanges()["PatientMe.Portal.InvitationCheckMinutes"]!.ToJsonString());
+		}
+
 		[TestMethod]
 		public void Rows_ChoiceWeekdaysAndText() {
 			ApiSettingsEditor apiSettingsEditor=Editor("PatientMe");

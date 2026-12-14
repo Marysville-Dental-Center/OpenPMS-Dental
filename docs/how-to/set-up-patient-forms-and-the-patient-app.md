@@ -50,8 +50,9 @@ The **Forms** tab's **Due when** column sums up each form's rules.
 - **Settings tab:** the minor age (patients younger need a guardian's signature), whether a guardian may sign remotely, and the image
   category each kind of signed document is filed in.
 - **Patient App tab:** visit feedback (which rating counts as positive, the task list for low ratings), registration (the placeholder
-  carrier, how long a discount plan request stands) and the health history (how dental anxiety is charted, which problems count as dental
-  conditions).
+  carrier, how long a discount plan request stands), the health history (how dental anxiety is charted, which problems count as dental
+  conditions) and the patient portal (how many days a portal invitation can be sent for, and how often the patient website looks for
+  invitations to send).
 
   ![Setup > eForms, the Patient App tab](../screenshots/howto-eforms-patient-app.png)
 - A setting **set elsewhere** shows its value and where to change it (for example, the image category flagged for treatment plans, in Setup >

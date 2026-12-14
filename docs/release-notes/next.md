@@ -29,3 +29,9 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   release (this computer's build) is not signed with the key, for example one published before the key was made; Create Release Key
   asks **Sign the published release now?** Before, only Update Setup's Recopy signed it. How a workstation installs an unsigned
   release is unchanged ([how-to](../how-to/update-the-program.md#sign-releases-with-the-office-release-key)).
+### Patient portal invitations
+
+- **The portal invitation settings are set in Open PMS.** How many days a portal invitation can be sent for (default 60) and how often the
+  patient website looks for invitations to send (default 15 minutes) were the website's own settings; the OpenPMS API now keeps them, and
+  **Setup** > **eForms**, **Patient App** tab, lists them under **Patient portal** (Patient Services Setup changes them;
+  [how-to](../how-to/set-up-patient-forms-and-the-patient-app.md)).
