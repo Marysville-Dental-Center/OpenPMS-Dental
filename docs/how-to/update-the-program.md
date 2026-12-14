@@ -38,8 +38,10 @@ With a release key, the other computers install updates without an administrator
 1. On the **update server**, open **Help > Update > Setup** (needs **Security Admin**). **Update server** names it; another computer's
    name or "Not named" means this is not the computer to do it on.
 2. Click **Create Release Key**. Windows asks for an administrator. Keep a note of the **fingerprint** the program shows.
-3. Publish as before: releases published on this computer are now signed.
-4. On each other computer, the next update (or **Help > Update > Trust Release Key**) shows the fingerprint and asks an administrator,
+3. If a release is already published, the program asks **Sign the published release now?** Click **Yes**. Later, Help > Update offers
+   **Sign and Publish** whenever the published release of this build is not signed with the key (needs **Update Install**).
+4. Publish as before: releases published on this computer are now signed.
+5. On each other computer, the next update (or **Help > Update > Trust Release Key**) shows the fingerprint and asks an administrator,
    once, whether to trust it. Compare it with your note, then click **Yes**.
 
 ![Update Setup on the update server with the release key and Replace Release Key](../screenshots/howto-update-release-key.png)

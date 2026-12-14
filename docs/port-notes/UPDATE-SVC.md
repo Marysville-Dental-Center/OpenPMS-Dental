@@ -99,3 +99,12 @@ trusts, an unsigned one, and one whose key the updater does not trust yet (Trust
 update server named elsewhere and no key, no update server, the key on this computer, and a key made on another computer. The trust
 question and the refusals are message boxes; their texts are in `UpdaterSetup.GetTrustQuestion` and `UpdaterPull.GetRefusalMessage`. Approved by the owner (2026-12-13, "Approve"; the changed after pictures are rows of
 [approved.tsv](../../tests/WindowChecksTests/UiApproved/approved.tsv)).
+
+## Follow-up: Sign and Publish (2026-12-14)
+
+A release published before the key was made could only be signed through Recopy. Help > Update now offers **Sign and Publish** on the
+key-holding update server for its own published build that is not signed with the key, and Create Release Key asks to sign it
+([update-service.md](../specs/update-service.md) 5.6): `UpdateCheck.IsSignOffered`, `AddSigning`, `GetSignNowQuestion`,
+`MarkRemoteClientPublisher` (a publisher name 0.4 recorded over Remote Desktop). Tests: `UpdateCheckTests`
+(`AddSigning_OnlyTheKeyHoldingUpdateServer_ForItsOwnUnsignedBuild`, `MarkRemoteClientPublisher_SaysTheNameIsTheRemoteClients`); gallery
+state `upd-sign`.

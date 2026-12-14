@@ -92,6 +92,34 @@ namespace OpenPmsDental{
 				DateTime.UtcNow,Security.CurUser.UserNum,Security.GetComplexComputerName(),isReplace);
 			MsgBox.Show(this,Lan.g(this,ReleaseKeys.GetKeyCreatedMessage(releaseKeyRow,isReplace)));
 			ShowReleaseKey(updateServerName,releaseKeyRow,IsThisComputer);
+			OfferToSignPublished(releaseKeyRow);
+		}
+
+		///<summary>UPDATE-SVC (docs/specs/update-service.md section 5.6): right after a key is made, a published release of this build that is not
+		///signed with it is offered for signing (Yes by default), with Update Install, by Recopy's publish. A release published before the key was
+		///made otherwise needs an administrator on every computer until the next publish.</summary>
+		private void OfferToSignPublished(ReleaseKeyRow releaseKeyRow) {
+			ReleaseManifest releaseManifestPublished=ForkReleases.GetPublishedManifest(out string errorPublished);
+			if(releaseManifestPublished==null || !UpdateCheck.IsSignOffered(releaseManifestPublished,ForkReleases.GetRunningIdentity(),
+				ReleaseKeys.ReadPublishedSignatureState(releaseKeyRow),ReleaseKeys.GetSigningPlan(releaseKeyRow,IsThisComputer),PrefL.GetUpdateServerRole(),
+				ODBuild.IsDebug()))
+			{
+				return;
+			}
+			if(!Security.IsAuthorized(EnumPermType.UpdateInstall,true)) {
+				return;
+			}
+			if(System.Windows.Forms.MessageBox.Show(Lan.g(this,UpdateCheck.GetSignNowQuestion()),Lan.g(this,"Sign the published release"),MessageBoxButtons.YesNo,
+				MessageBoxIcon.Question,MessageBoxDefaultButton.Button1)!=DialogResult.Yes)
+			{
+				return;
+			}
+			Cursor=Cursors.WaitCursor;
+			PrefL.CopyFromHereToUpdateFiles(ForkVersions.CompatVersion,false,true,true);
+			Cursor=Cursors.Default;
+			if(ReleaseKeys.ReadPublishedSignatureState(releaseKeyRow)==PublishedSignatureState.SignedWithPublishedKey) {
+				MsgBox.Show(this,"The published release is signed with the office's release key. The other computers update without an administrator.");
+			}
 		}
 
 		private void butRecopy_Click(object sender,EventArgs e) {

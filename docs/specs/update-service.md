@@ -256,6 +256,29 @@ before UPDATE-SVC neither read nor need it.
   (Installing, Updates)."
 - Publishing stays a direct-connection operation (Middle Tier clients never publish).
 
+### 5.6 Signing a release that is already published
+
+A release published before the key was made (or signed with an earlier key) stays unsigned until the next publish, and in 0.4 the only way
+to sign it was Update Setup's **Recopy**: Help > Update showed "up to date" with no button, since the build was the running one. So the
+update server offers it (v0.4 follow-up, 2026-12-14):
+
+- **Help > Update, Sign and Publish.** When this computer is the named update server (`WebServiceServerName`), holds the published
+  release key (the signing plan of 5.1), runs the published build, and the published release is not signed with that key (not signed,
+  signed with another key, or a signature that does not match), the state line says "The published release is not signed with the
+  office's release key. Sign and Publish signs it, so the other computers update without an administrator." and the button is **Sign and
+  Publish**, enabled with **Update Install**. It runs Recopy's publish (`PrefL.CopyFromHereToUpdateFiles`), which signs as every publish on
+  this computer does (5.2, UAC for the signer); a failed signing asks as in 5.5. The rule is `UpdateCheck.IsSignOffered`, applied by
+  `UpdateCheck.AddSigning` after `Evaluate` and `AddUpdater`.
+- **Create (or Replace) Release Key** asks right after the key is made, by the same rule: "Sign the published release now? It was
+  published without this key, so every computer needs an administrator to install it until it is signed." Yes (the default) runs the same
+  publish, with Update Install.
+- Nothing else changes: a workstation installs an unsigned release as before (with an administrator, 6.3), and a release of another build
+  is the publish rules' (Publish This Build signs it).
+- **The publisher's name.** Since the fix of 4.1 every publish records `Environment.MachineName`. A release 0.4 published over Remote
+  Desktop names the session's client instead; in that session Help > Update's Published row adds "(this Remote Desktop session's client:
+  version 0.4 recorded it in place of the computer that published)" (`UpdateCheck.MarkRemoteClientPublisher`), and Sign and Publish
+  records the server's own name.
+
 ## 6. The service
 
 The hardening of the first version of this design stays; what changed is the signature, the trusted key and the refusals.

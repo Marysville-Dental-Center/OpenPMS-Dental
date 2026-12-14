@@ -73,6 +73,74 @@ namespace ReleaseFlowTests {
 				.Split(',')[0],"The build id's first twelve characters.");
 		}
 
+		///<summary>UPDATE-SVC section 5.6: Sign and Publish only on the named update server that holds the key, for the published release of its own
+		///build that is not signed with that key (not signed, another key, a signature that does not match); never on another computer, without the
+		///key, for another build, in a Debug build, or when it is signed. The question after Create Release Key follows the same rule.</summary>
+		[TestMethod]
+		public void AddSigning_OnlyTheKeyHoldingUpdateServer_ForItsOwnUnsignedBuild() {
+			ReleaseManifest releaseManifest=Published("0.4","same",_dateTimeNew);
+			ReleaseIdentity releaseIdentity=Running("0.4","same",_dateTimeNew);
+			Func<PublishedSignatureState,ReleaseSigningPlan,UpdateServerRole,ReleaseIdentity,bool,UpdateCheckResult> funcRun=(signature,plan,role,running,isDebug) => {
+				UpdateCheckResult result=UpdateCheck.Evaluate(releaseManifest,"",running,role,isDebug,"UPDATE-SERVER");
+				UpdateCheck.AddSigning(result,releaseManifest,running,signature,plan,role,isDebug);
+				return result;
+			};
+			foreach(PublishedSignatureState signature in new[] { PublishedSignatureState.NotSigned,PublishedSignatureState.SignedWithOtherKey,
+				PublishedSignatureState.WrongSignature })
+			{
+				UpdateCheckResult result=funcRun(signature,ReleaseSigningPlan.ThisComputer,UpdateServerRole.ThisComputer,releaseIdentity,false);
+				Assert.AreEqual(UpdateCheckState.SignAvailable,result.State,signature.ToString());
+				Assert.AreEqual(UpdateCheck.ActionSign,result.ActionText);
+				Assert.AreEqual(UpdateCheck.MessageSign,result.Message);
+				Assert.IsTrue(UpdateCheck.IsSignOffered(releaseManifest,releaseIdentity,signature,ReleaseSigningPlan.ThisComputer,UpdateServerRole.ThisComputer,false));
+			}
+			Assert.AreEqual(UpdateCheckState.UpToDate,funcRun(PublishedSignatureState.SignedWithPublishedKey,ReleaseSigningPlan.ThisComputer,
+				UpdateServerRole.ThisComputer,releaseIdentity,false).State,"Signed with the key: up to date.");
+			Assert.AreEqual(UpdateCheckState.UpToDate,funcRun(PublishedSignatureState.NotSigned,ReleaseSigningPlan.OtherComputer,UpdateServerRole.ThisComputer,
+				releaseIdentity,false).State,"Another computer holds the key.");
+			Assert.AreEqual(UpdateCheckState.UpToDate,funcRun(PublishedSignatureState.NotSigned,ReleaseSigningPlan.NoKey,UpdateServerRole.ThisComputer,
+				releaseIdentity,false).State,"No key.");
+			Assert.AreEqual(UpdateCheckState.UpToDate,funcRun(PublishedSignatureState.NotSigned,ReleaseSigningPlan.ThisComputer,UpdateServerRole.OtherComputer,
+				releaseIdentity,false).State,"Not the update server.");
+			Assert.AreEqual(UpdateCheckState.UpToDate,funcRun(PublishedSignatureState.NotSigned,ReleaseSigningPlan.ThisComputer,UpdateServerRole.AnyWorkstation,
+				releaseIdentity,false).State,"No update server named.");
+			Assert.AreEqual(UpdateCheckState.DebugBuild,funcRun(PublishedSignatureState.NotSigned,ReleaseSigningPlan.ThisComputer,UpdateServerRole.ThisComputer,
+				releaseIdentity,true).State,"Debug.");
+			UpdateCheckResult resultNewer=funcRun(PublishedSignatureState.NotSigned,ReleaseSigningPlan.ThisComputer,UpdateServerRole.ThisComputer,
+				Running("0.4.1","newer",_dateTimeNew.AddDays(1)),false);
+			Assert.AreEqual(UpdateCheckState.PublishAvailable,resultNewer.State,"Another build: Publish This Build, which signs.");
+			Assert.IsFalse(UpdateCheck.IsSignOffered(releaseManifest,Running("0.4.1","newer"),PublishedSignatureState.NotSigned,ReleaseSigningPlan.ThisComputer,
+				UpdateServerRole.ThisComputer,false));
+			Assert.IsFalse(UpdateCheck.IsSignOffered(null,releaseIdentity,PublishedSignatureState.NothingPublished,ReleaseSigningPlan.ThisComputer,
+				UpdateServerRole.ThisComputer,false));
+			StringAssert.StartsWith(UpdateCheck.GetSignNowQuestion(),"Sign the published release now?");
+			foreach(string text in new[] { UpdateCheck.MessageSign,UpdateCheck.ActionSign,UpdateCheck.GetSignNowQuestion() }) {
+				Assert.IsFalse(text.Contains("Open Dental"),text);
+			}
+		}
+
+		///<summary>A release 0.4 published over Remote Desktop names the session's client: the Published row says so in that session; a real computer
+		///name, a session on the console, or another client's name is shown as it is.</summary>
+		[TestMethod]
+		public void MarkRemoteClientPublisher_SaysTheNameIsTheRemoteClients() {
+			ReleaseManifest releaseManifest=Published("0.4","same",_dateTimeNew);
+			releaseManifest.PublishedBy="CLIENT-PC";
+			UpdateCheckResult result=UpdateCheck.Evaluate(releaseManifest,"",Running("0.4","same"),UpdateServerRole.ThisComputer,false,"UPDATE-SERVER");
+			string published=result.Published;
+			UpdateCheck.MarkRemoteClientPublisher(result,releaseManifest,"UPDATE-SERVER","client-pc");
+			StringAssert.StartsWith(result.Published,published+" (this Remote Desktop session's client");
+			foreach(string[] names in new[] { new[] { "UPDATE-SERVER","UPDATE-SERVER" },new[] { "UPDATE-SERVER","OTHER-CLIENT" },new[] { "UPDATE-SERVER","" } }) {
+				result=UpdateCheck.Evaluate(releaseManifest,"",Running("0.4","same"),UpdateServerRole.ThisComputer,false,"UPDATE-SERVER");
+				UpdateCheck.MarkRemoteClientPublisher(result,releaseManifest,names[0],names[1]);
+				Assert.AreEqual(published,result.Published,string.Join("/",names));
+			}
+			releaseManifest.PublishedBy="UPDATE-SERVER";
+			result=UpdateCheck.Evaluate(releaseManifest,"",Running("0.4","same"),UpdateServerRole.ThisComputer,false,"UPDATE-SERVER");
+			published=result.Published;
+			UpdateCheck.MarkRemoteClientPublisher(result,releaseManifest,"UPDATE-SERVER","CLIENT-PC");
+			Assert.AreEqual(published,result.Published,"The server's own name.");
+		}
+
 		///<summary>The notice in Alerts: only when another build is named and the startup rules would update to it; the manifest is read only then; never
 		///for a Debug build or a computer that may keep its newer build.</summary>
 		[TestMethod]

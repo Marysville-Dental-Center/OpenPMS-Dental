@@ -162,6 +162,7 @@ The state is `ForkReleases.Decide` for this computer, the rule startup uses, so 
 | Decide's answer | The line under the groups | The action button |
 |---|---|---|
 | Same build | "This computer is up to date." | none |
+| Same build, on the named update server that holds the release key, not signed with it ([update-service.md](update-service.md) 5.6) | "The published release is not signed with the office's release key. Sign and Publish signs it, so the other computers update without an administrator." | **Sign and Publish**, for a user with Update Install (Recopy's publish, which signs) |
 | Pull (a newer build, or the update server's build when the order is unknown) | "A newer version is published. Update installs it on this computer and starts the program again." (order unknown: "The update server published another build of this release. Update installs it.") | **Update** |
 | Publish (nothing published, a newer build here, or the named update server) | The publish rules of release-process.md in one line, as Decide's message says them | **Publish This Build**, for a user with Update Install (Recopy's rules: `PrefL.CopyFromHereToUpdateFiles`) |
 | Refused: newer than published, another computer is the update server | "This computer runs a newer build than the published one. Run it on the update server (<name>) first." | none |

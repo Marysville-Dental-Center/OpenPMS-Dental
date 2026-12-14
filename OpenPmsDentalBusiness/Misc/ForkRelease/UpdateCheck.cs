@@ -21,6 +21,10 @@ namespace OpenPmsDentalBusiness {
 		NothingPublished,
 		///<summary>A Debug build: it never publishes or pulls.</summary>
 		DebugBuild,
+		///<summary>UPDATE-SVC: this computer runs the published build, is the named update server and holds the office's release key, and the
+		///published release is not signed with it (published before the key was made, or with an earlier key). The window offers Sign and Publish.
+		///</summary>
+		SignAvailable,
 	}
 
 	///<summary>What Help > Update shows: three lines of facts, the state line and the one action, if any.</summary>
@@ -51,7 +55,10 @@ namespace OpenPmsDentalBusiness {
 		public const int INTERVAL_MINUTES_MAX=1440;
 		public const string ActionUpdate="Update";
 		public const string ActionPublish="Publish This Build";
+		public const string ActionSign="Sign and Publish";
 		public const string MessageUpToDate="This computer is up to date.";
+		public const string MessageSign="The published release is not signed with the office's release key. Sign and Publish signs it, so the other "
+			+"computers update without an administrator.";
 
 		///<summary>The interval from the setting's stored value: the default when there is no row or the value does not read, 0 (never) or a number
 		///of minutes up to INTERVAL_MINUTES_MAX.</summary>
@@ -159,6 +166,63 @@ namespace OpenPmsDentalBusiness {
 			{
 				updateCheckResult.UpdatesHere="With an administrator for this release: it is not signed with the key the updater trusts";
 			}
+		}
+
+		///<summary>UPDATE-SVC (docs/specs/update-service.md section 5.6): whether this computer offers to sign the published release, which is its
+		///own build. Only the named update server (updateServerRole ThisComputer) that holds the published release key (releaseSigningPlan
+		///ThisComputer), and only when the published release is this build and is not signed with that key: not signed, signed with another key,
+		///or with a signature that does not match it. A release of another build is the publish rules' (Publish This Build signs it).</summary>
+		public static bool IsSignOffered(ReleaseManifest? releaseManifestPublished,ReleaseIdentity releaseIdentityRunning,
+			PublishedSignatureState publishedSignatureState,ReleaseSigningPlan releaseSigningPlan,UpdateServerRole updateServerRole,bool isDebugBuild)
+		{
+			if(isDebugBuild || releaseManifestPublished==null || updateServerRole!=UpdateServerRole.ThisComputer
+				|| releaseSigningPlan!=ReleaseSigningPlan.ThisComputer)
+			{
+				return false;
+			}
+			if(string.IsNullOrEmpty(releaseManifestPublished.BuildId) || releaseManifestPublished.BuildId!=releaseIdentityRunning.BuildId) {
+				return false;
+			}
+			return publishedSignatureState==PublishedSignatureState.NotSigned || publishedSignatureState==PublishedSignatureState.SignedWithOtherKey
+				|| publishedSignatureState==PublishedSignatureState.WrongSignature;
+		}
+
+		///<summary>UPDATE-SVC (section 5.6): turns an up-to-date result into Sign and Publish when IsSignOffered. Call after Evaluate; the other
+		///states are left as they are.</summary>
+		public static void AddSigning(UpdateCheckResult updateCheckResult,ReleaseManifest? releaseManifestPublished,ReleaseIdentity releaseIdentityRunning,
+			PublishedSignatureState publishedSignatureState,ReleaseSigningPlan releaseSigningPlan,UpdateServerRole updateServerRole,bool isDebugBuild)
+		{
+			if(updateCheckResult.State!=UpdateCheckState.UpToDate || !IsSignOffered(releaseManifestPublished,releaseIdentityRunning,publishedSignatureState,
+				releaseSigningPlan,updateServerRole,isDebugBuild))
+			{
+				return;
+			}
+			updateCheckResult.State=UpdateCheckState.SignAvailable;
+			updateCheckResult.Message=MessageSign;
+			updateCheckResult.ActionText=ActionSign;
+		}
+
+		///<summary>The question Create Release Key asks right after the key is made, when IsSignOffered (section 5.6). Its default answer is Yes.
+		///</summary>
+		public static string GetSignNowQuestion() {
+			return "Sign the published release now? It was published without this key, so every computer needs an administrator to install it "
+				+"until it is signed.";
+		}
+
+		///<summary>v0.4 recorded the Remote Desktop client's name as the publisher of a release published over Remote Desktop (fixed in the next
+		///release: ReleaseKeys.GetThisComputerName). When the Published row names this session's client (remoteClientName, ODEnvironment.MachineName,
+		///differs from thisComputerName, Environment.MachineName), says so, so nobody takes it for the update server's name.</summary>
+		public static void MarkRemoteClientPublisher(UpdateCheckResult updateCheckResult,ReleaseManifest? releaseManifestPublished,string thisComputerName,
+			string remoteClientName)
+		{
+			string publishedBy=(releaseManifestPublished?.PublishedBy??"").Trim();
+			if(publishedBy=="" || string.IsNullOrWhiteSpace(remoteClientName)
+				|| string.Equals(remoteClientName.Trim(),(thisComputerName??"").Trim(),StringComparison.OrdinalIgnoreCase)
+				|| !string.Equals(publishedBy,remoteClientName.Trim(),StringComparison.OrdinalIgnoreCase))
+			{
+				return;
+			}
+			updateCheckResult.Published+=" (this Remote Desktop session's client: version 0.4 recorded it in place of the computer that published)";
 		}
 
 		///<summary>The notice a running program puts in Alerts when the database names another build than the one it runs (ForkProgramVersion,

@@ -8,7 +8,8 @@
 // (signed, this computer's updater trusts the key), upd-unsigned (not signed: an administrator once) and upd-trust (the updater does not trust
 // the published key: Trust Release Key); Update Setup in upd-run (the update server named elsewhere, no key: Create Release Key disabled),
 // upd-key (this computer is the update server and holds the key: Replace Release Key), upd-keyother (the key was made on a computer that is not
-// the update server) and upd-noserver (no update server named).
+// the update server) and upd-noserver (no update server named). Section 5.6: Help > Update in upd-sign (the update server holds the key and
+// runs the published build, which is not signed with it: Sign and Publish, for a user with Update Install).
 // Fictional versions, build ids and computer names; no database.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
@@ -118,6 +119,13 @@ namespace UiRefreshTests {
 					releaseManifestPublished.BuildUtc=releaseIdentityRunning.BuildUtc;
 					updateCheckResult=UpdateCheck.Evaluate(releaseManifestPublished,"",releaseIdentityRunning,UpdateServerRole.OtherComputer,false,"WORKSTATION-01");
 					break;
+				case "upd-sign":
+					releaseManifestPublished.ReleaseVersion=releaseIdentityRunning.ReleaseVersion;
+					releaseManifestPublished.BuildId=releaseIdentityRunning.BuildId;
+					releaseManifestPublished.BuildUtc=releaseIdentityRunning.BuildUtc;
+					releaseManifestPublished.PublishedBy="UPDATE-SERVER";
+					updateCheckResult=UpdateCheck.Evaluate(releaseManifestPublished,"",releaseIdentityRunning,UpdateServerRole.ThisComputer,false,"UPDATE-SERVER");
+					break;
 				case "upd-publish":
 					updateCheckResult=UpdateCheck.Evaluate(releaseManifestPublished,"",new ReleaseIdentity { ReleaseVersion="0.4",BuildId="9a8b7c6d5e4f3321",
 						BuildUtc=new DateTime(2026,12,12,16,45,0,DateTimeKind.Utc) },UpdateServerRole.ThisComputer,false,"WORKSTATION-01");
@@ -135,6 +143,11 @@ namespace UiRefreshTests {
 			switch(state) {
 				case "upd-unsigned":
 					UpdateCheck.AddUpdater(updateCheckResult,PublishedSignatureState.NotSigned,releaseKeyRowGallery,updaterServiceInfo,releaseKeyRowGallery.Fingerprint);
+					break;
+				case "upd-sign":
+					UpdateCheck.AddUpdater(updateCheckResult,PublishedSignatureState.NotSigned,releaseKeyRowGallery,updaterServiceInfo,releaseKeyRowGallery.Fingerprint);
+					UpdateCheck.AddSigning(updateCheckResult,releaseManifestPublished,releaseIdentityRunning,PublishedSignatureState.NotSigned,
+						ReleaseSigningPlan.ThisComputer,UpdateServerRole.ThisComputer,false);
 					break;
 				case "upd-trust":
 					UpdateCheck.AddUpdater(updateCheckResult,PublishedSignatureState.SignedWithPublishedKey,releaseKeyRowGallery,updaterServiceInfo,"");

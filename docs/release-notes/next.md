@@ -10,4 +10,13 @@ the program sends, and when, in the [privacy statement](../privacy.md).
 
 ## So far
 
-Nothing yet.
+### Updates and the release key
+
+- **A release key made over Remote Desktop now signs.** 0.4 recorded the Remote Desktop client's name as the key's computer and as the
+  release's publisher, so the update server never signed and Help > Update showed the client as the publisher. The program now records
+  the computer's own name. A key made over Remote Desktop with 0.4: on the update server, **Replace Release Key** in Help > Update >
+  Setup once. Help > Update marks a publisher name that is this Remote Desktop session's client.
+- **Sign and Publish.** On the update server that holds the release key, Help > Update offers **Sign and Publish** when the published
+  release (this computer's build) is not signed with the key, for example one published before the key was made; Create Release Key
+  asks **Sign the published release now?** Before, only Update Setup's Recopy signed it. How a workstation installs an unsigned
+  release is unchanged ([how-to](../how-to/update-the-program.md#sign-releases-with-the-office-release-key)).
