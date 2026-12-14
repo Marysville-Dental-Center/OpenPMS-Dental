@@ -78,7 +78,7 @@ namespace DbConnectionSecurityTests {
 		}
 
 		private void CreateSource(string hexAll,string textLarge) {
-			ExecRoot("CREATE DATABASE `"+_dbSource+"` CHARACTER SET utf8",
+			ExecRoot("CREATE DATABASE `"+_dbSource+"` CHARACTER SET utf8 COLLATE utf8_general_ci",
 				"CREATE TABLE `"+_dbSource+"`.`sample` (SampleNum bigint NOT NULL AUTO_INCREMENT PRIMARY KEY,Txt varchar(255),Note mediumtext,Raw longblob,"
 					+"DateTimeX datetime NOT NULL DEFAULT '0001-01-01 00:00:00',DateX date NOT NULL DEFAULT '0001-01-01',TimeX time,Amount decimal(20,10),"
 					+"Ratio double,Flag tinyint(4) NOT NULL DEFAULT 0,Big bigint,ItemOrder int(11)) ENGINE=InnoDB DEFAULT CHARSET=utf8",

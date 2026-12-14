@@ -242,7 +242,7 @@ namespace UpdaterServiceTests {
 			mySqlConnection.Open();
 			foreach(string sql in new[] {
 				"DROP DATABASE IF EXISTS "+DATABASE_NAME,
-				"CREATE DATABASE "+DATABASE_NAME+" CHARACTER SET utf8mb3",
+				"CREATE DATABASE "+DATABASE_NAME+" CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci",
 				"CREATE TABLE "+DATABASE_NAME+".preference (PrefNum bigint NOT NULL AUTO_INCREMENT,PrefName varchar(255) NOT NULL DEFAULT '',"
 					+"ValueString mediumtext NOT NULL,Comments text,PRIMARY KEY (PrefNum))",
 				"CREATE TABLE "+DATABASE_NAME+".forkreleasepart (ForkReleasePartNum bigint NOT NULL AUTO_INCREMENT,PartType tinyint NOT NULL,"

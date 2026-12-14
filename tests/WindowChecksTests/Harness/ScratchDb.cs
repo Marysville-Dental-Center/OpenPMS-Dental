@@ -103,7 +103,7 @@ namespace WindowChecksTests {
 			string name=PREFIX+DateTime.Now.ToString("MMddHHmmss");
 			using(MySqlConnection connection=Open("")) {
 				DropLeftovers(connection);
-				Exec(connection,"CREATE DATABASE `"+name+"` CHARACTER SET utf8mb3");
+				Exec(connection,"CREATE DATABASE `"+name+"` CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci");
 			}
 			_name=name;
 			Results.Log("Created "+name);

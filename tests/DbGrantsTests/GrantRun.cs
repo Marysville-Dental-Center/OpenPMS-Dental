@@ -236,7 +236,7 @@ namespace DbGrantsTests {
 			}
 			Report.Note("Office database "+Db+" from db/init/new-database.sql; fork tables dropped and levels from "+LEVEL_FIRST_PENDING
 				+" removed from ForkMigrationsApplied, so the start-up runs them: "+string.Join(", ",listForkTables)+".");
-			GrantServer.ExecRoot("CREATE DATABASE `"+DbOther+"` CHARACTER SET utf8mb3",
+			GrantServer.ExecRoot("CREATE DATABASE `"+DbOther+"` CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci",
 				"CREATE TABLE `"+DbOther+"`.`keep` (KeepNum bigint NOT NULL PRIMARY KEY) ENGINE=MyISAM",
 				"INSERT INTO `"+DbOther+"`.`keep` VALUES (1)");
 			GrantServer.ExecRoot("CREATE USER "+AccountSql+" IDENTIFIED BY '"+_password+"'");

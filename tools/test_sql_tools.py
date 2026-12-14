@@ -29,7 +29,7 @@ NO_CSHARP = Path(tempfile.mkdtemp(prefix="opms_nocs_"))
 class Scratch:
     def __enter__(self):
         self.name = "opms_sqltest_" + secrets.token_hex(6)
-        sql_steps.Db(None).run(f"CREATE DATABASE `{self.name}` CHARACTER SET utf8mb3", database=None)
+        sql_steps.Db(None).run(f"CREATE DATABASE `{self.name}` CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci", database=None)
         self.db = sql_steps.Db(self.name)
         return self.db
 

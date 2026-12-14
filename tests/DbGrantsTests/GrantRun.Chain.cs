@@ -92,7 +92,7 @@ namespace DbGrantsTests {
 			Report.Allowed("DROP DATABASE of the office database (the guide's warning: DROP on <database> allows it)",
 				() => ExecAccount("","DROP DATABASE `"+Db+"`"));
 			Report.Allowed("CREATE DATABASE of the office database again (CREATE on <database> allows it)",
-				() => ExecAccount("","CREATE DATABASE `"+Db+"` CHARACTER SET utf8mb3"));
+				() => ExecAccount("","CREATE DATABASE `"+Db+"` CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci"));
 		}
 	}
 }

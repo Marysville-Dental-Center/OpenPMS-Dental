@@ -51,7 +51,7 @@ namespace MiddleTierMockTests {
 			DataTable table=DataCore.GetTable(command);
 			//Create a custom database if needed.
 			if(table.Rows.Count==0) {
-				DataCore.NonQ($"CREATE DATABASE `{POut.String(databaseName)}` CHARACTER SET utf8");
+				DataCore.NonQ($"CREATE DATABASE `{POut.String(databaseName)}` CHARACTER SET utf8 COLLATE utf8_general_ci");
 				DataCore.NonQ($@"CREATE TABLE `{POut.String(databaseName)}`.`preference` (
 						`PrefName` varchar(255) NOT NULL DEFAULT '',
 						`ValueString` text NOT NULL,

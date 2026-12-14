@@ -172,7 +172,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			#endregion
 			#region Create databaseNameNew
-			command="CREATE DATABASE `"+POut.String(databaseNameNew)+"` CHARACTER SET utf8";
+			command="CREATE DATABASE `"+POut.String(databaseNameNew)+"` CHARACTER SET utf8 COLLATE utf8_general_ci";
 			Db.NonQ(command);
 			#endregion
 			#region Rename

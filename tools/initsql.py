@@ -178,7 +178,7 @@ def utf16_len(text):
 def scratch():
     name = "opms_initsql_" + secrets.token_hex(6)
     server = sql_steps.Db(None)
-    server.run(f"CREATE DATABASE `{name}` CHARACTER SET utf8mb3", database=None)
+    server.run(f"CREATE DATABASE `{name}` CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci", database=None)
     return server, name
 
 

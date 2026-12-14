@@ -194,7 +194,7 @@ namespace OpenPmsDentalBusiness {
 			while(Contains(databases,newDb)) {//if the new database name already exists find a unique one
 				newDb=originalNewDb+"_"+uniqueID++.ToString();
 			}
-			command="CREATE DATABASE `"+newDb+"` CHARACTER SET utf8";
+			command="CREATE DATABASE `"+newDb+"` CHARACTER SET utf8 COLLATE utf8_general_ci";
 			dconBackupServer.NonQ(command); //create the backup db on the backup server
 			//But get the tables from the current, not the backup server
 			command="SHOW FULL TABLES WHERE Table_type='BASE TABLE'";//Tables, not views.  Does not work in MySQL 4.1, however we test for MySQL version >= 5.0 in PrefL.
@@ -409,7 +409,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod());
 				return;
 			}
-			string command="CREATE DATABASE `"+GetArchiveDatabaseName()+"` CHARACTER SET utf8";
+			string command="CREATE DATABASE `"+GetArchiveDatabaseName()+"` CHARACTER SET utf8 COLLATE utf8_general_ci";
 			Db.NonQ(command);//We should already be connected to the archive server.
 		}
 

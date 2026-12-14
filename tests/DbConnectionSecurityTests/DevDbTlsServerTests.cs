@@ -101,7 +101,7 @@ namespace DbConnectionSecurityTests {
 			using(MySqlConnection mySqlConnection=new MySqlConnection(DevDbTls.Apply(ROOT))) {
 				mySqlConnection.Open();
 				try {
-					foreach(string command in new[] { "CREATE DATABASE `"+database+"` CHARACTER SET utf8mb3",
+					foreach(string command in new[] { "CREATE DATABASE `"+database+"` CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci",
 						"CREATE TABLE `"+database+"`.sample (SampleNum bigint NOT NULL AUTO_INCREMENT PRIMARY KEY,Txt varchar(50)) ENGINE=MyISAM",
 						"INSERT INTO `"+database+"`.sample (Txt) VALUES ('synthetic one'),('synthetic two')" })
 					{

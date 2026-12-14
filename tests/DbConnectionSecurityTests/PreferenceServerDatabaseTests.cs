@@ -28,8 +28,8 @@ namespace DbConnectionSecurityTests {
 			_dbReplica="test_dbsec_"+id+"_ro";
 			Match match=Regex.Match(SchemaVerifier.ReadReferenceDdl(),@"CREATE TABLE `preference` \(.*?\) ENGINE=[^;]*;",RegexOptions.Singleline);
 			Assert.IsTrue(match.Success,"The reference schema has the preference table.");
-			Exec("CREATE DATABASE `"+_dbMain+"` CHARACTER SET utf8mb3",
-				"CREATE DATABASE `"+_dbReplica+"` CHARACTER SET utf8mb3",
+			Exec("CREATE DATABASE `"+_dbMain+"` CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci",
+				"CREATE DATABASE `"+_dbReplica+"` CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci",
 				"USE `"+_dbMain+"`",match.Value,
 				"USE `"+_dbReplica+"`",match.Value);
 		}

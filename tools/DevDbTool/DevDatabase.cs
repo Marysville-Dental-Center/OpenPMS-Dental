@@ -93,7 +93,7 @@ namespace DevDbTool {
 
 		public void Create() {
 			Program.Info("Creating database "+_options.Database);
-			DataCore.NonQ("CREATE DATABASE `"+_options.Database+"` CHARACTER SET utf8");
+			DataCore.NonQ("CREATE DATABASE `"+_options.Database+"` CHARACTER SET utf8 COLLATE utf8_general_ci");
 		}
 
 		///<summary>Runs the seed dump as one multi-statement command, the same way FreshFromDump does. The file is UTF-8.</summary>

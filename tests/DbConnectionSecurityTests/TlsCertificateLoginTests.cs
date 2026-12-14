@@ -189,7 +189,7 @@ namespace DbConnectionSecurityTests {
 			using(MySqlConnection mySqlConnectionAdmin=new MySqlConnection(DevDbTls.Apply(ROOT))) {
 				mySqlConnectionAdmin.Open();
 				try {
-					Run(mySqlConnectionAdmin,"CREATE DATABASE `"+database+"` CHARACTER SET utf8mb3");
+					Run(mySqlConnectionAdmin,"CREATE DATABASE `"+database+"` CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci");
 					Run(mySqlConnectionAdmin,"CREATE TABLE `"+database+"`.sample (SampleNum bigint NOT NULL AUTO_INCREMENT PRIMARY KEY,Txt varchar(50)) ENGINE=MyISAM");
 					Run(mySqlConnectionAdmin,"INSERT INTO `"+database+"`.sample (Txt) VALUES ('synthetic tls row')");
 					//No password: the certificate is the only credential, so a login proves the certificate was sent and accepted.
