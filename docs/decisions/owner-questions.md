@@ -2859,3 +2859,14 @@ it is certain, from the session's `ExpiresAt` and `IdleTimeout` and its last req
 requests marked `Openpms-Background`, so some idle ends read as early). This replaces the rule of [openpms-api-mode.md](../specs/openpms-api-mode.md) 3.5 that the program never
 opens another session for the same sign-in ([3.13](../specs/openpms-api-mode.md#313-api-reconnect-a-session-that-timed-out-reopens-on-the-users-activity);
 [port note API-RECONNECT](../port-notes/API-RECONNECT.md)).
+
+## Common rule: ask the owner about what is theirs to decide (2026-12-13)
+
+A prompt audit of the CLAUDE.md files found that the common rule "Ask the owner rather than assume" covered every
+assumption, so a session could stop to ask about routine, reversible steps. Asked on cards, the owner, 2026-12-13, chose
+**"Narrow it (Recommended)"** and the rollout **"Source + OpenPMS-Dental (Recommended)"**. The common rules now say: ask
+the owner about what is theirs to decide (a product or design choice the documents leave open, a release, anything that
+publishes, deletes or reaches production); for routine, reversible steps, make the reasonable choice and say what you
+assumed. This repository's more specific rules still stand (release builds, Open Dental's menus and windows, gallery
+approvals, database grants and credentials). Changed in the organization's common rules (Architecture 11f6057)
+and in this repository's [CLAUDE.md](../../CLAUDE.md); the other repositories take it at their next sync.
