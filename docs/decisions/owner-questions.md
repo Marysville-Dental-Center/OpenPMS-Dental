@@ -2842,6 +2842,12 @@ of [The next release waits for the OS-BILLING service](#the-next-release-waits-f
 tag `v0.4` built on GitHub Actions, unsigned, the first release with a GitHub build attestation
 ([v0.4.md](../release-notes/v0.4.md)).
 
+Asked whether API-RECONNECT (below) goes into 0.4 or a 0.4.1 after it, the owner chose **"In 0.4, deploy ~18:30 (Recommended)"**. The
+first release build of the tag (on `182218c81`) stopped in Inno Setup's compiler: three comments in the setup script's code named
+`{app}` and `{commonappdata}`, whose `}` ended the comment (fixed in `31b4a670e`). Nothing had been built or published from the tag, so,
+asked whether to move it or release 0.4.1, the owner chose **"Move v0.4 to the fix (Recommended)"**: `v0.4` is on `31b4a670e`, and
+the GitHub release was published from its build.
+
 ## API-RECONNECT: the API connection comes back without a restart (2026-12-13)
 
 The owner, 2026-12-13: **"crm needs program restart for api connection. Can you reconnect automatically?"** A staff session of the OpenPMS
@@ -2849,7 +2855,7 @@ API lasts at most 12 hours and ends sooner after the practice's log-off-after-in
 sign-in, so the CRM and every routed area waited for a log off or a restart. Now a session that timed out is opened again for the same
 signed-in user at the user's next activity, and the CRM, the event stream and the routed areas carry on; a session the API ended early
 (revoked, signed out elsewhere, the user locked) stays ended, so a revocation is never undone. The program concludes a time-out only when
-it is certain, from the session's `ExpiresAt` and `IdleTimeout` and its last request of any kind (the API's session confirmed that every
-staff request counts as activity). This replaces the rule of [openpms-api-mode.md](../specs/openpms-api-mode.md) 3.5 that the program never
+it is certain, from the session's `ExpiresAt` and `IdleTimeout` and its last request of any kind (cautious: the API does not count
+requests marked `Openpms-Background`, so some idle ends read as early). This replaces the rule of [openpms-api-mode.md](../specs/openpms-api-mode.md) 3.5 that the program never
 opens another session for the same sign-in ([3.13](../specs/openpms-api-mode.md#313-api-reconnect-a-session-that-timed-out-reopens-on-the-users-activity);
 [port note API-RECONNECT](../port-notes/API-RECONNECT.md)).

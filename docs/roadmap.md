@@ -399,7 +399,8 @@ Released on 2026-12-13; what each one changes is in [release-notes/v0.4.md](rele
 - **The program's periodic work catches up** ([CATCHUP-PROG](port-notes/CATCHUP-PROG.md)), **a dynamic payment plan shows the API's
   schedule** ([PAYPLAN-PROJ](port-notes/PAYPLAN-PROJ.md)), **card answers that say nothing are not approvals**
   ([CARD-DESK](port-notes/CARD-DESK.md)), **no false "Open Dental Service" alarm** ([OD-MONITOR](port-notes/OD-MONITOR.md)), **a faster
-  program** ([PERF-FIX](port-notes/PERF-FIX.md)) and **every window in the new look** ([design](specs/dash-theme.md)).
+  program** ([PERF-FIX](port-notes/PERF-FIX.md)), **the OpenPMS API connection back without a restart** after a time-out
+([API-RECONNECT](port-notes/API-RECONNECT.md)) and **every window in the new look** ([design](specs/dash-theme.md)).
 
 ## Released in 0.3.1
 

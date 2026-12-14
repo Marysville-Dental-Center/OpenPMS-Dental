@@ -946,9 +946,12 @@ that rule.
 **1. Telling a time-out from an early end.** The refresh's `401` does not say why the session ended, and once its token is gone the program
 cannot read the session's `EndedReason`. The API's session (2026-12-13) confirmed what the program can rely on: `IdleTimeout` is in both the
 create and the refresh answers (the practice's `SecurityLogOffAfterMinutes`; `null` when no limit is set); `ExpiresAt` is fixed at sign-in and
-never moved by a refresh; every refresh resets the idle clock; and for staff sessions **every request counts as activity**: the API honours
-`Openpms-Background` only on the front desk devices' requests, so the program's background polls, the event stream's connects and the refreshes
-all keep a staff session alive. So the program keeps, for each session, from its issue and every refresh (`AuthSessionIssued` carries
+never moved by a refresh; and every refresh resets the idle clock. It also corrected (the same day) an earlier answer: the API honours
+`Openpms-Background` on every request with a token, staff ones included, but not on `refreshAuthSession`, and an open event stream counts as
+activity only at its opening request. The program nevertheless counts **every request as use**, background ones and the open stream
+included: its last use is then never earlier than the API's, so a time-out it concludes is certain, and the only cost is that some idle
+ends read as early (the user logs off once). Counting only what the API counts, and the `401` saying why the session ended, are on the
+[roadmap](../roadmap.md). So the program keeps, for each session, from its issue and every refresh (`AuthSessionIssued` carries
 `AuthSession`'s fields):
 
 - **when it expires,** `ExpiresAt` counted on the workstation's clock as the access token's expiry is (3.5): its distance from the answer's

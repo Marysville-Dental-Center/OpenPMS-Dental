@@ -5,8 +5,9 @@ the sign-in), and [crm.md](../specs/crm.md) 11.1, 11.5 and 14.11. The owner, 202
 you reconnect automatically?" ([owner-questions.md](../decisions/owner-questions.md#api-reconnect-the-api-connection-comes-back-without-a-restart-2026-12-13)).
 How-to: [Use the CRM](../how-to/use-the-crm.md#when-the-crm-is-not-there) and [Set up the OpenPMS API](../how-to/set-up-the-openpms-api.md).
 Nothing new from the API: the specification pin does not move. The API's session confirmed (2026-12-13) what the program relies on:
-`IdleTimeout` in the create and refresh answers, `ExpiresAt` fixed at sign-in, and every staff request counting as activity
-(`Openpms-Background` honoured only for front desk devices).
+`IdleTimeout` in the create and refresh answers, `ExpiresAt` fixed at sign-in, and every refresh resetting the idle clock. It honours
+`Openpms-Background` on staff requests too (not on a refresh), so the program, which counts every request as use, is cautious: some idle
+ends read as early, never the reverse. The follow-up (the `401` saying why, counting only what the API counts) is on the roadmap.
 
 ## Done
 
