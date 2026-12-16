@@ -1079,9 +1079,9 @@ namespace OpenPmsDental {
 				ProcGroupItems.Insert(procGroupItem);
 				listProcGroupItems.Add(procGroupItem);
 			}
-			//FB-2a, 3.6: the new group note opens for typing in its row (owner, 2026-12-03), not in the Group Note window: Esc there removes it, as
-			//the window's Cancel did; saving or leaving it keeps it, as OK did, and then the notes copied into it leave their procedures.
-			NoteRow_StartNewGroupNote(procedureGroup.ProcNum,listProcedures);
+			//FB-4a 2.5 (docs/specs/fb4-revisions.md; owner, 2026-12-15): the new group note opens the Group Note window, with Auto Note and the
+			//procedures attached; it replaces FB-2a 3.6, where it opened for typing in its row.
+			NoteRow_OpenNewGroupNote(procedureGroup,listProcGroupItems,listProcedures);
 		}
 
 		private void menuItemLabFee_Click(object sender,EventArgs e) {
@@ -3816,6 +3816,11 @@ namespace OpenPmsDental {
 			List<DataRow> listDataRows=table.Select()
 				.Where(x => DoesGridProgRowPassFilter(x,Pd.ListProcGroupItems,listProcNums))
 				.ToList();
+			//FB-4a 2.4 (docs/specs/fb4-revisions.md): each group note's procedures right above it
+			listDataRows=ProgNotesGroupOrder.PutProceduresAboveGroupNotes(listDataRows,
+				x => ChartModules.GetRowType(x,out long procNum)==ProgNotesRowType.Proc ? procNum : 0,
+				x => x["ProcCode"].ToString()==ProcedureCodes.GroupProcCode && ChartModules.GetRowType(x,out long _)==ProgNotesRowType.Proc,
+				Pd.ListProcGroupItems??new List<ProcGroupItem>());
 			if(isSamePat && listDataRowsSelected.Count==0 && !isForceFirstPage) {//Same patient without previously selected rows.
 				listSelectedIndicies=new List<int>();//By passing in an empty list gridProg paging system will attempt to select the current page.
 			}

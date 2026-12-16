@@ -83,6 +83,21 @@ namespace OpenPmsDental.UI {
 			}
 		}
 
+		///<summary>FB-4b (docs/specs/fb4-revisions.md, section 3): the width the buttons take, the right end of the widest row; 0 with none.</summary>
+		public int GetContentWidth() {
+			if(ListODPanelItems.Count==0) {
+				return 0;
+			}
+			using(Graphics g=CreateGraphics()) {
+				ComputeWidthsAndLocations(g);
+			}
+			int width=0;
+			for(int i=0;i<ListODPanelItems.Count;i++) {
+				width=Math.Max(width,ListODPanelItems[i].Location.X+ListODPanelItems[i].ItemWidth);
+			}
+			return width;
+		}
+
 		///<summary>Returns the panel item clicked on. Returns null if no item found.</summary>
 		public ODPanelItem PointToItem(Point loc) {
 			ODPanelItem retVal=null;

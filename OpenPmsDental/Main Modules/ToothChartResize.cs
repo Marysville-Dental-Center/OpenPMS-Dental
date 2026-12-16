@@ -2,7 +2,8 @@
 // is tested without a window or a database. From the rectangles the Chart's layout (the sheet) gave, the tooth chart's and its neighbours', and
 // the user's ratio: the parts right of the tooth chart move right by as much as it grew; the parts under it in its column move down and, when
 // they were as wide as it, grow as wide; a part fixed to the bottom keeps its bottom and gets shorter. The ratio is kept per user in a local
-// file beside the module window layouts (FB-2c 5.8), one line per user.
+// file beside the module window layouts (FB-2c 5.8), one line per user. FB-4b (docs/specs/fb4-revisions.md, section 3): a part on the right with
+// a least width keeps its right edge and gets narrower as the chart grows, down to that width, then moves right.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -31,6 +32,9 @@ namespace OpenPmsDental {
 		public bool IsAnchoredTop=true;
 		///<summary>The least height a part fixed to the bottom keeps; the tooth chart stops growing there.</summary>
 		public int HeightMinimum;
+		///<summary>FB-4b: the least width of a part right of the chart, the width its contents need. Such a part keeps its right edge and gets
+		///narrower as the chart grows, down to this width; 0 (or more than its width): it keeps its width and moves right.</summary>
+		public int WidthMinimum;
 	}
 
 	public static class ToothChartResize {
@@ -75,7 +79,7 @@ namespace OpenPmsDental {
 			foreach(ToothChartPart part in listParts) {
 				switch(GetPlace(rectangleChart,part)) {
 					case EnumToothChartPartPlace.Right:
-						ratioMax=Math.Min(ratioMax,1+(sizeModule.Width-part.Bounds.Right)/(double)rectangleChart.Width);
+						ratioMax=Math.Min(ratioMax,1+(sizeModule.Width-part.Bounds.Right+GetWidthGivable(part))/(double)rectangleChart.Width);
 						break;
 					case EnumToothChartPartPlace.Below:
 						if(part.IsAnchoredBottom) {
@@ -105,7 +109,10 @@ namespace OpenPmsDental {
 			Rectangle rectangle=part.Bounds;
 			switch(GetPlace(rectangleChart,part)) {
 				case EnumToothChartPartPlace.Right:
+					//FB-4b: narrower first, down to its least width, then moved right
+					int widthGiven=Math.Min(Math.Max(0,dx),GetWidthGivable(part));
 					rectangle.X+=dx;
+					rectangle.Width-=widthGiven;
 					return rectangle;
 				case EnumToothChartPartPlace.Below:
 					if(rectangle.Left==rectangleChart.Left && rectangle.Width==rectangleChart.Width) {
@@ -119,6 +126,14 @@ namespace OpenPmsDental {
 				default:
 					return rectangle;
 			}
+		}
+
+		///<summary>FB-4b: how much narrower a part right of the chart may get: down to its least width, never wider.</summary>
+		public static int GetWidthGivable(ToothChartPart part) {
+			if(part.WidthMinimum<=0) {
+				return 0;
+			}
+			return Math.Max(0,part.Bounds.Width-part.WidthMinimum);
 		}
 
 		///<summary>The ratio for the grip dragged to pointCorner (the chart's new lower right corner wanted, in the module's coordinates): the larger

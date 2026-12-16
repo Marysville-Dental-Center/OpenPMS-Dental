@@ -5,6 +5,10 @@
 // double-click opens Procedure Info. A click opens the group note with the cursor where it landed and the list still; the box is exactly the
 // note's lines, with no strip under it: Auto Note..., Edit Auto Note and Append... are on the right-click menu, the hint is the box's tooltip,
 // and the Signed column says Unsaved while a draft is held.
+// FB-4a (docs/specs/fb4-revisions.md, section 2): a group note looks the same typed or not: the list draws it with the box's own line breaks
+// and places (a second box, never shown, lays it out), the box has no border and the row's colours, and a click in its lines types there
+// without changing the selection. While the list scrolls the box steps aside and the list draws the unsaved text; it comes back where the
+// scrolling stops. A click on the group note's top line (its bar) selects it with its procedures, which are listed right above it.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
@@ -45,6 +49,18 @@ namespace OpenPmsDental {
 		private ToolStripMenuItem _menuItemNoteAppend;
 		private ToolStripMenuItem _menuItemNoteAddProc;
 		private ToolStripMenuItem _menuItemNoteSign;
+		///<summary>FB-4a: lays out group notes as the box does (the same class and settings), never shown; the list draws its lines.</summary>
+		private ODtextBox _textNoteMeasure;
+		///<summary>FB-4a: the lines of each note text at a width, so the list does not lay out a note again at every paint.</summary>
+		private readonly Dictionary<string,GridNoteLines> _dictNoteLines=new Dictionary<string,GridNoteLines>();
+		///<summary>FB-4a: brings the box back where the list's scrolling stopped.</summary>
+		private Timer _timerNoteScroll;
+		///<summary>FB-4a: true while the box is hidden for a scroll; its cursor kept in the two fields below.</summary>
+		private bool _isNoteRowScrollHidden;
+		private int _selectionStartBeforeScroll;
+		private int _selectionLengthBeforeScroll;
+		///<summary>FB-4a: true while the note's own typing scrolls the list to keep the cursor in view: the box then moves with it.</summary>
+		private bool _isNoteRowScrollingItself;
 
 		///<summary>The note open in its row.</summary>
 		private class NoteInRowState {
@@ -68,11 +84,6 @@ namespace OpenPmsDental {
 			public long ClinicNum;
 		}
 
-		///<summary>3.6: a group note just made from the right-click menu, open in its row instead of the Group Note window (owner, 2026-12-03).
-		///Esc removes it, as the window's Cancel did; saving or leaving it keeps it, as OK did. 0 when none.</summary>
-		private long _procNumGroupNoteNew;
-		///<summary>The procedures of the new group note, with their notes (copied into it when ProcGroupNoteDoesAggregate is on).</summary>
-		private List<Procedure> _listProceduresGroupNoteNew;
 		#endregion Fields - note in row
 
 		#region Startup and menu
@@ -96,6 +107,9 @@ namespace OpenPmsDental {
 				menuProgRight.Items.Insert(i,arrayItemsTop[i]);
 			}
 			Disposed+=(sender,e) => NoteRow_DisposeControls();
+			NoteRow_CreateControls();
+			gridProg.NoteLinesGetter=NoteRow_GetNoteLines;//FB-4a
+			gridProg.MouseDownTakenByOwner=NoteRow_IsMouseDownTaken;
 		}
 
 		///<summary>Shows the FB-2a items that apply to the selection (3.3). Edit Procedure... (Open... for other row types) for one row; FB-3a: Auto
@@ -301,7 +315,41 @@ namespace OpenPmsDental {
 			if(rectangleNote.Height>0 && rectangleNote.Contains(e.Location)) {
 				Point pointClick=e.Location;
 				BeginInvoke((Action)(() => NoteRow_Open(rowIndex,pointClick)));
+				return;
 			}
+			if(Control.ModifierKeys==Keys.None) {
+				long procNumGroup=NoteRow_GetProcNum(rowIndex);
+				BeginInvoke((Action)(() => NoteRow_SelectGroupWithProcedures(procNumGroup)));//FB-4a 2.3: the bar, after the grid's own click
+			}
+		}
+
+		///<summary>FB-4a 2.3: the list leaves its selection alone for a click in a group note's lines (the click types there). Not in audit mode.</summary>
+		private bool NoteRow_IsMouseDownTaken(MouseEventArgs e) {
+			if(checkAudit.Checked || IsPatientNull()) {
+				return false;
+			}
+			int rowIndex=gridProg.PointToRow(e.Y);
+			if(rowIndex<0 || !NoteRow_IsGroupNoteRow(rowIndex)) {
+				return false;
+			}
+			Rectangle rectangleNote=gridProg.GetRowNoteBounds(rowIndex,gridProg.NoteSpanStart);
+			return rectangleNote.Height>0 && rectangleNote.Contains(e.Location);
+		}
+
+		///<summary>FB-4a 2.3: the group note's bar clicked: the group note and its procedures shown in the list are selected.</summary>
+		private void NoteRow_SelectGroupWithProcedures(long procNumGroup) {
+			int rowGroup=NoteRow_FindRowIndex(procNumGroup);
+			if(procNumGroup==0 || rowGroup<0 || !gridProg.SelectedIndices.Contains(rowGroup)) {
+				return;
+			}
+			List<long> listProcNums=ProcGroupItems.GetForGroup(procNumGroup).Select(x => x.ProcNum).ToList();
+			for(int i=0;i<listProcNums.Count;i++) {
+				int rowIndex=NoteRow_FindRowIndex(listProcNums[i]);
+				if(rowIndex>=0) {
+					gridProg.SetSelected(rowIndex,true);
+				}
+			}
+			gridProg.Invalidate();
 		}
 
 		///<summary>Enter or F2 on one selected group note row opens its note, the cursor at its end. True when handled.</summary>
@@ -329,17 +377,23 @@ namespace OpenPmsDental {
 
 		///<summary>After the Progress Notes refill: opens the note again when its row is still there and selected alone.</summary>
 		private void NoteRow_AfterFill() {
+			//FB-4a: a note with an unsaved draft shows the draft, as the box would
+			foreach(KeyValuePair<long,string> keyValuePair in _dictNoteDrafts) {
+				int rowDraft=NoteRow_FindRowIndex(keyValuePair.Key);
+				if(rowDraft>=0) {
+					gridProg.ListGridRows[rowDraft].Note=keyValuePair.Value;
+				}
+			}
 			long procNum=_procNumNoteReopen;
 			_procNumNoteReopen=0;
 			if(procNum==0 || !_dictNoteDrafts.ContainsKey(procNum)) {
 				return;
 			}
 			int rowIndex=NoteRow_FindRowIndex(procNum);
-			int[] arraySelected=gridProg.SelectedIndices;
-			if(rowIndex<0 || arraySelected.Length!=1 || arraySelected[0]!=rowIndex) {
+			if(rowIndex<0) {
 				return;
 			}
-			BeginInvoke((Action)(() => NoteRow_Open(rowIndex)));
+			BeginInvoke((Action)(() => NoteRow_Open(rowIndex)));//FB-4a: the click no longer selects the row, so it is not asked
 		}
 
 		///<summary>Another patient, the module left, log off or closing: the draft is saved first (3.2). Called first in ModuleSelected and
@@ -416,7 +470,9 @@ namespace OpenPmsDental {
 			_textNoteRow.Text=text;
 			_isNoteRowSetting=false;
 			_textNoteRow.ReadOnly=!check.CanEdit;
-			_textNoteRow.BackColor=check.CanEdit ? UiTheme.Surface : UiTheme.SurfaceSubtle;
+			//FB-4a 2.1: the row's own colours, so opening the note changes nothing on screen
+			_textNoteRow.BackColor=gridProg.GetRowColorBack(rowIndex);
+			_textNoteRow.ForeColor=gridProg.GetRowColorText(rowIndex);
 			_toolTipNoteHint.SetToolTip(_textNoteRow,check.CanEdit ? Lan.g(this,"Ctrl+Enter saves, Esc reverts") : check.Reason);
 			NoteRow_UpdateState();
 			NoteRow_Layout();
@@ -458,13 +514,13 @@ namespace OpenPmsDental {
 			}
 			_fontNoteRow=new Font(UiTheme.FontGrid.FontFamily,LayoutManager.ScaleFontODZoom(UiTheme.FontGrid.SizeInPoints),UiTheme.FontGrid.Style);
 			_textNoteRow=new ODtextBox();
-			_textNoteRow.Multiline=true;
-			_textNoteRow.BorderStyle=BorderStyle.FixedSingle;
-			//The box is always as tall as the whole note; only the Progress Notes list scrolls (owner, 2026-12-03).
-			_textNoteRow.ScrollBars=RichTextBoxScrollBars.None;
-			_textNoteRow.Font=_fontNoteRow;
+			NoteRow_SetUpBox(_textNoteRow);
 			_textNoteRow.ForeColor=UiTheme.Text;
-			_textNoteRow.Visible=false;
+			_textNoteMeasure=new ODtextBox();
+			NoteRow_SetUpBox(_textNoteMeasure);
+			_textNoteMeasure.TabStop=false;//never parented: its size never lays out the list again
+			_timerNoteScroll=new Timer { Interval=250 };
+			_timerNoteScroll.Tick+=timerNoteScroll_Tick;
 			_textNoteRow.TextChanged+=textNoteRow_TextChanged;
 			_textNoteRow.KeyDown+=textNoteRow_KeyDown;
 			_textNoteRow.SelectionChanged+=(sender,e) => NoteRow_KeepCaretVisible();
@@ -472,17 +528,76 @@ namespace OpenPmsDental {
 			_toolTipNoteHint=new ToolTip();
 			gridProg.Controls.Add(_textNoteRow);
 			gridProg.Resize+=(sender,e) => NoteRow_Layout();
-			gridProg.VertScrollChanged+=(sender,e) => NoteRow_PlaceControls();
+			gridProg.VertScrollChanged+=(sender,e) => NoteRow_Scrolled();
+			gridProg.HorizScrolled+=(sender,e) => NoteRow_Scrolled();//FB-4b: Progress Notes narrower than its columns scrolls sideways
+		}
+
+		///<summary>FB-4a: the typing box and the box that lays notes out for the list, set up alike so they wrap alike: no border (the note looks as
+		///the list draws it), no scroll bars (the box is always as tall as the whole note; only the list scrolls, owner, 2026-12-03).</summary>
+		private void NoteRow_SetUpBox(ODtextBox textBox) {
+			textBox.Multiline=true;
+			textBox.WordWrap=true;
+			textBox.BorderStyle=BorderStyle.None;
+			textBox.ScrollBars=RichTextBoxScrollBars.None;
+			textBox.Font=_fontNoteRow;
+			textBox.Visible=false;
+		}
+
+		///<summary>FB-4a 2.1: a group note row's note as the box lays it out at width: its lines and places, and the box's height. Null for other rows
+		///(drawn as before). The row's Note is what the list shows: the saved note, or the draft while one is held.</summary>
+		private GridNoteLines NoteRow_GetNoteLines(GridRow gridRow,int width) {
+			if(_textNoteMeasure==null || width<=0 || !(gridRow.Tag is DataRow dataRow) || ChartModules.GetRowType(dataRow,out long _)!=ProgNotesRowType.Proc
+				|| dataRow["ProcCode"].ToString()!=ProcedureCodes.GroupProcCode)
+			{
+				return null;
+			}
+			string text=gridRow.Note??"";
+			string key=width.ToString()+"\u0001"+text;
+			if(_dictNoteLines.TryGetValue(key,out GridNoteLines gridNoteLinesKept)) {
+				return gridNoteLinesKept;
+			}
+			if(_dictNoteLines.Count>500) {
+				_dictNoteLines.Clear();
+			}
+			IntPtr handle=_textNoteMeasure.Handle;//made now if needed, so it can lay out
+			if(_textNoteMeasure.Width!=width) {
+				//never shown, the box does not lay its text out again when it is widened: it wraps where it is told, and its text is set again
+				_textNoteMeasure.Width=width;
+				_textNoteMeasure.RightMargin=width;
+				_textNoteMeasure.Text="";
+			}
+			if(_textNoteMeasure.Text!=text.Replace("\r\n","\n")) {
+				_textNoteMeasure.Text=text;
+			}
+			//the note area: the box's height and the row's line under it (the list draws that line on the area's last pixel)
+			GridNoteLines gridNoteLines=new GridNoteLines(_fontNoteRow,NoteRow_GetBoxHeight(_textNoteMeasure)+1);
+			string textBox=_textNoteMeasure.Text;//the box keeps line breaks as \n: its character indexes count them so
+			int countLines=handle==IntPtr.Zero ? 0 : _textNoteMeasure.GetLineFromCharIndex(textBox.Length)+1;
+			for(int i=0;i<countLines;i++) {
+				int start=_textNoteMeasure.GetFirstCharIndexFromLine(i);
+				if(start<0 || start>textBox.Length) {
+					break;
+				}
+				int end=i+1<countLines ? _textNoteMeasure.GetFirstCharIndexFromLine(i+1) : textBox.Length;
+				if(end<start) {
+					end=textBox.Length;
+				}
+				string line=textBox.Substring(start,end-start).TrimEnd('\r','\n');
+				if(line.Length==0) {
+					continue;
+				}
+				gridNoteLines.ListLines.Add(new GridNoteLine(line,_textNoteMeasure.GetPositionFromCharIndex(start)));
+			}
+			_dictNoteLines[key]=gridNoteLines;
+			return gridNoteLines;
 		}
 
 		///<summary>The box's bounds over the row's note span, inside the list's visible width (the note span runs past it when the columns are wider
 		///than the list); its height is the row's note area. Empty when the row is not found.</summary>
 		private Rectangle NoteRow_GetBoxBounds(int rowIndex) {
 			Rectangle rectangle=gridProg.GetRowNoteBounds(rowIndex,gridProg.NoteSpanStart);
-			int rightVisible=gridProg.ClientSize.Width-SystemInformation.VerticalScrollBarWidth;
-			if(rectangle.Right>rightVisible) {
-				rectangle.Width=Math.Max(LayoutManager.Scale(100),rightVisible-rectangle.Left);
-			}
+			//FB-4a: the width the list lays the note out in, so the box wraps it alike (cut to the rows area by NoteRow_ClipTo when wider)
+			rectangle.Width=Math.Max(1,gridProg.GetNoteLayoutWidth());
 			return rectangle;
 		}
 
@@ -501,25 +616,30 @@ namespace OpenPmsDental {
 			if(_textNoteRow.Width!=rectangleBox.Width) {
 				_textNoteRow.Width=rectangleBox.Width;//the lines wrap at the box's width before they are measured
 			}
-			gridProg.SetRowNoteEditing(gridProg.ListGridRows[rowIndex],NoteRow_GetBoxHeight());
+			gridProg.SetRowNoteEditing(gridProg.ListGridRows[rowIndex],NoteRow_GetBoxHeight()+1);//FB-4a: and the row's line under the box
 			NoteRow_PlaceControls();
 		}
 
 		///<summary>FB-3a: the box's height for its text: the top of the line after the last character, plus one line and the borders. An empty note
 		///is one line. Measured by the box itself (its handle is made if needed), so the height is exactly its wrapped lines.</summary>
 		private int NoteRow_GetBoxHeight() {
-			IntPtr handle=_textNoteRow.Handle;//made now if the box was never shown, so it can measure
+			return NoteRow_GetBoxHeight(_textNoteRow);
+		}
+
+		///<summary>FB-4a: the height of textBox for its text (the typing box, or the box that lays notes out for the list: the same rule for both).</summary>
+		private int NoteRow_GetBoxHeight(ODtextBox textBox) {
+			IntPtr handle=textBox.Handle;//made now if the box was never shown, so it can measure
 			int heightLine=_fontNoteRow.Height;
-			int topFirst=Math.Max(0,_textNoteRow.GetPositionFromCharIndex(0).Y);
+			int topFirst=Math.Max(0,textBox.GetPositionFromCharIndex(0).Y);
 			int topLast=topFirst;
-			if(_textNoteRow.TextLength>0) {
-				topLast=Math.Max(topFirst,_textNoteRow.GetPositionFromCharIndex(_textNoteRow.TextLength).Y);
-				if(handle!=IntPtr.Zero && _textNoteRow.Text.EndsWith("\n",StringComparison.Ordinal)) {
+			if(textBox.TextLength>0) {
+				topLast=Math.Max(topFirst,textBox.GetPositionFromCharIndex(textBox.TextLength).Y);
+				if(handle!=IntPtr.Zero && textBox.Text.EndsWith("\n",StringComparison.Ordinal)) {
 					//a note ending in a new line: its empty last line is where the cursor goes, so it counts
-					topLast=Math.Max(topLast,_textNoteRow.GetPositionFromCharIndex(_textNoteRow.TextLength-1).Y+heightLine);
+					topLast=Math.Max(topLast,textBox.GetPositionFromCharIndex(textBox.TextLength-1).Y+heightLine);
 				}
 			}
-			int heightBorders=2*SystemInformation.BorderSize.Height;
+			int heightBorders=textBox.BorderStyle==BorderStyle.None ? 0 : 2*SystemInformation.BorderSize.Height;
 			return topLast+heightLine+topFirst+heightBorders;
 		}
 
@@ -564,7 +684,8 @@ namespace OpenPmsDental {
 				return;
 			}
 			Rectangle rectangle=NoteRow_GetBoxBounds(rowIndex);
-			_textNoteRow.Bounds=new Rectangle(rectangle.Left,rectangle.Top,rectangle.Width,Math.Max(_fontNoteRow.Height,rectangle.Height));
+			//FB-4a: the note area less its last pixel, the row's line, which the box leaves showing
+			_textNoteRow.Bounds=new Rectangle(rectangle.Left,rectangle.Top,rectangle.Width,Math.Max(_fontNoteRow.Height,rectangle.Height-1));
 			NoteRow_ClipTo(_textNoteRow,gridProg.GetRowsArea());
 		}
 
@@ -587,11 +708,62 @@ namespace OpenPmsDental {
 			int topCaret=_textNoteRow.Top+_textNoteRow.GetPositionFromCharIndex(indexChar).Y;
 			int bottomCaret=topCaret+_fontNoteRow.Height;
 			Rectangle rectangleRows=gridProg.GetRowsArea();
-			if(bottomCaret>rectangleRows.Bottom) {
-				gridProg.ScrollValue+=bottomCaret-rectangleRows.Bottom;
+			_isNoteRowScrollingItself=true;//FB-4a: the box moves with the list (NoteRow_Scrolled)
+			try {
+				if(bottomCaret>rectangleRows.Bottom) {
+					gridProg.ScrollValue+=bottomCaret-rectangleRows.Bottom;
+				}
+				else if(topCaret<rectangleRows.Top) {
+					gridProg.ScrollValue-=rectangleRows.Top-topCaret;
+				}
 			}
-			else if(topCaret<rectangleRows.Top) {
-				gridProg.ScrollValue-=rectangleRows.Top-topCaret;
+			finally {
+				_isNoteRowScrollingItself=false;
+			}
+		}
+
+		///<summary>FB-4a 2.2: the list scrolled. The box steps aside while it scrolls (the list draws the unsaved text, which looks the same), and
+		///comes back with its cursor a quarter second after the last step. A scroll the note's own typing made moves the box with it.</summary>
+		private void NoteRow_Scrolled() {
+			if(_noteInRow==null || _textNoteRow==null) {
+				return;
+			}
+			if(_isNoteRowScrollingItself || (!_textNoteRow.Visible && !_isNoteRowScrollHidden)) {
+				NoteRow_PlaceControls();
+				return;
+			}
+			if(!_isNoteRowScrollHidden) {
+				_selectionStartBeforeScroll=_textNoteRow.SelectionStart;
+				_selectionLengthBeforeScroll=_textNoteRow.SelectionLength;
+				_isNoteRowScrollHidden=true;
+				bool hadFocus=_textNoteRow.ContainsFocus;
+				_textNoteRow.Visible=false;
+				if(hadFocus && gridProg.CanFocus) {
+					gridProg.Focus();//the wheel goes on scrolling the list
+				}
+			}
+			_timerNoteScroll.Stop();
+			_timerNoteScroll.Start();
+		}
+
+		private void timerNoteScroll_Tick(object sender,EventArgs e) {
+			_timerNoteScroll.Stop();
+			if(!_isNoteRowScrollHidden) {
+				return;
+			}
+			_isNoteRowScrollHidden=false;
+			if(_noteInRow==null) {
+				return;
+			}
+			NoteRow_PlaceControls();
+			_isNoteRowOpening=true;//the cursor goes back where it was without scrolling the list
+			try {
+				_textNoteRow.Visible=true;
+				_textNoteRow.Focus();
+				_textNoteRow.Select(Math.Min(_selectionStartBeforeScroll,_textNoteRow.TextLength),_selectionLengthBeforeScroll);
+			}
+			finally {
+				_isNoteRowOpening=false;
 			}
 		}
 
@@ -627,11 +799,21 @@ namespace OpenPmsDental {
 				return;
 			}
 			_noteInRow=null;
+			_isNoteRowScrollHidden=false;
+			_timerNoteScroll?.Stop();
 			bool hadFocus=_textNoteRow.ContainsFocus;
 			_textNoteRow.Visible=false;
 			gridProg.SetRowNoteEditing(null,0);
 			if(hadFocus && gridProg.CanFocus) {
 				gridProg.Focus();
+			}
+		}
+
+		///<summary>FB-4a: the list shows text as the procedure's note (the saved note after Esc, or after a draft typed back to it).</summary>
+		private void NoteRow_ShowNote(long procNum,string text) {
+			int rowIndex=NoteRow_FindRowIndex(procNum);
+			if(rowIndex>=0) {
+				gridProg.ListGridRows[rowIndex].Note=text??"";
 			}
 		}
 
@@ -648,6 +830,8 @@ namespace OpenPmsDental {
 		private void NoteRow_DisposeControls() {
 			_toolTipNoteRow?.Dispose();
 			_toolTipNoteHint?.Dispose();
+			_timerNoteScroll?.Dispose();
+			_textNoteMeasure?.Dispose();
 			_fontNoteRow?.Dispose();
 			_textNoteRow?.Region?.Dispose();//the clip region of NoteRow_ClipTo
 		}
@@ -663,6 +847,10 @@ namespace OpenPmsDental {
 			}
 			else {
 				_dictNoteDrafts.Remove(_noteInRow.ProcNum);
+			}
+			int rowIndexTyped=NoteRow_FindRowIndex(_noteInRow.ProcNum);
+			if(rowIndexTyped>=0) {
+				gridProg.ListGridRows[rowIndexTyped].Note=_textNoteRow.Text;//FB-4a: the list draws what is typed when the box steps aside
 			}
 			NoteRow_UpdateState();
 			NoteRow_Layout();
@@ -684,10 +872,8 @@ namespace OpenPmsDental {
 				e.Handled=true;
 				long procNum=_noteInRow.ProcNum;
 				_dictNoteDrafts.Remove(procNum);//Esc: the draft is dropped and the saved note shown
+				NoteRow_ShowNote(procNum,_noteInRow.NoteSaved);
 				NoteRow_Close();
-				if(NoteRow_FinishNewGroupNote(procNum,isKept:false)) {//a new group note: Esc removes it, as the window's Cancel did (3.6)
-					FillProgNotes(retainToothSelection:true);
-				}
 			}
 		}
 
@@ -771,11 +957,7 @@ namespace OpenPmsDental {
 				return true;
 			}
 			if(!_dictNoteDrafts.ContainsKey(_noteInRow.ProcNum)) {
-				long procNum=_noteInRow.ProcNum;
 				NoteRow_Close();
-				if(NoteRow_FinishNewGroupNote(procNum,isKept:true)) {
-					FillProgNotes(retainToothSelection:true);
-				}
 				return true;
 			}
 			return NoteRow_Save();
@@ -791,10 +973,8 @@ namespace OpenPmsDental {
 			string draft=_textNoteRow.Text;
 			if(!noteInRow.Check.CanEdit || !ProcNoteEditing.IsSaveNeeded(noteInRow.NoteSaved,draft)) {
 				_dictNoteDrafts.Remove(noteInRow.ProcNum);
+				NoteRow_ShowNote(noteInRow.ProcNum,noteInRow.NoteSaved);
 				NoteRow_Close();
-				if(NoteRow_FinishNewGroupNote(noteInRow.ProcNum,isKept:true)) {
-					FillProgNotes(retainToothSelection:true);
-				}
 				return true;
 			}
 			long userNum=Security.CurUser.UserNum;
@@ -919,57 +1099,32 @@ namespace OpenPmsDental {
 			}
 			_dictNoteDrafts.Remove(noteInRow.ProcNum);
 			NoteRow_Close();
-			NoteRow_FinishNewGroupNote(noteInRow.ProcNum,isKept:true);
 			FillProgNotes(retainToothSelection:true);
 		}
 		#endregion Saving
 
 		#region New group note
-		///<summary>3.6: the group note just made (ControlChart's Group Note item) opens for typing in its row. When it cannot open (a permission),
-		///it is kept as made, as the Group Note window's OK would.</summary>
-		private void NoteRow_StartNewGroupNote(long procNumGroup,List<Procedure> listProcedures) {
-			_procNumGroupNoteNew=procNumGroup;
-			_listProceduresGroupNoteNew=listProcedures;
+		///<summary>FB-4a 2.5: the group note just made from the right-click menu opens the Group Note window (Auto Note, the procedures attached, Add
+		///and Remove), as in Open Dental: OK keeps it, Cancel removes it (the window's own Cancel). Kept, the notes copied into it leave their
+		///procedures when ProcGroupNoteDoesAggregate is on (unsigned notes only, of the procedures still attached).</summary>
+		private void NoteRow_OpenNewGroupNote(Procedure procedureGroup,List<ProcGroupItem> listProcGroupItems,List<Procedure> listProcedures) {
+			using FormProcGroup formProcGroup=new FormProcGroup();
+			formProcGroup.ProcedureGroup=procedureGroup;
+			formProcGroup.ListProcGroupItems=listProcGroupItems;
+			formProcGroup.ListProcedures=listProcedures;
+			formProcGroup.ShowDialog();
+			if(formProcGroup.DialogResult==DialogResult.OK && PrefC.GetBool(PrefName.ProcGroupNoteDoesAggregate)) {
+				List<long> listProcNumsAttached=ProcGroupItems.GetForGroup(procedureGroup.ProcNum).Select(x => x.ProcNum).ToList();
+				List<Procedure> listProceduresToUpdate=listProcedures.Where(x => !string.IsNullOrWhiteSpace(x.Note) && string.IsNullOrWhiteSpace(x.Signature)
+					&& listProcNumsAttached.Contains(x.ProcNum)).ToList();
+				for(int i=0;i<listProceduresToUpdate.Count;i++) {
+					Procedure procedureOld=listProceduresToUpdate[i].Copy();
+					Procedure procedureChanged=listProceduresToUpdate[i].Copy();
+					procedureChanged.Note="";
+					Procedures.Update(procedureChanged,procedureOld);
+				}
+			}
 			ModuleSelected(Pd.PatNum);
-			NoteRow_ReselectAndOpen(procNumGroup);
-			if(_noteInRow==null || _noteInRow.ProcNum!=procNumGroup) {
-				if(NoteRow_FinishNewGroupNote(procNumGroup,isKept:true)) {
-					FillProgNotes(retainToothSelection:true);
-				}
-			}
-		}
-
-		///<summary>Ends the new group note's first opening: kept (saved or left), its procedures' notes copied into it are removed from them when
-		///ProcGroupNoteDoesAggregate is on (as after the window's OK: unsigned notes only); not kept (Esc), the group note and its links are
-		///deleted (as the window's Cancel). True when something changed that the list shows. Does nothing for another note.</summary>
-		private bool NoteRow_FinishNewGroupNote(long procNum,bool isKept) {
-			if(_procNumGroupNoteNew==0 || procNum!=_procNumGroupNoteNew) {
-				return false;
-			}
-			List<Procedure> listProcedures=_listProceduresGroupNoteNew??new List<Procedure>();
-			_procNumGroupNoteNew=0;
-			_listProceduresGroupNoteNew=null;
-			if(!isKept) {
-				Procedures.Delete(procNum);
-				List<ProcGroupItem> listProcGroupItems=ProcGroupItems.GetForGroup(procNum);
-				for(int i=0;i<listProcGroupItems.Count;i++) {
-					ProcGroupItems.Delete(listProcGroupItems[i].ProcGroupItemNum);
-				}
-				return true;
-			}
-			if(!PrefC.GetBool(PrefName.ProcGroupNoteDoesAggregate)) {
-				return false;
-			}
-			List<long> listProcNumsAttached=ProcGroupItems.GetForGroup(procNum).Select(x => x.ProcNum).ToList();
-			List<Procedure> listProceduresToUpdate=listProcedures.Where(x => !string.IsNullOrWhiteSpace(x.Note) && string.IsNullOrWhiteSpace(x.Signature)
-				&& listProcNumsAttached.Contains(x.ProcNum)).ToList();
-			for(int i=0;i<listProceduresToUpdate.Count;i++) {
-				Procedure procedureOld=listProceduresToUpdate[i].Copy();
-				Procedure procedureChanged=listProceduresToUpdate[i].Copy();
-				procedureChanged.Note="";
-				Procedures.Update(procedureChanged,procedureOld);
-			}
-			return listProceduresToUpdate.Count>0;
 		}
 		#endregion New group note
 	}

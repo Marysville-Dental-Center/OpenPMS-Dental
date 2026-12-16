@@ -72,6 +72,18 @@ namespace ImagingTests {
 			StringAssert.Contains(bodySave,"ImageEnhance.Save(_document,_documentOld,_settingsOld,_settings,_document.PatNum,patFolder);","Without the display.");
 		}
 
+		///<summary>FB-4d (docs/specs/fb4-revisions.md, section 5): while a slider moves, every preview has every setting (the image never flashes its
+		///unfiltered look); a slow preview is paced, never left out.</summary>
+		[TestMethod]
+		public void Slider_EveryPreviewHasItsFilters_ASlowOneIsPaced() {
+			string window=Window();
+			string bodyChanged=MethodBody(window,"private void track_ValueChanged(");
+			Assert.IsFalse(bodyChanged.Contains("doFilter:false") || bodyChanged.Contains("IsNeutral()"),"No preview without the filters.");
+			StringAssert.Contains(bodyChanged,"PreviewPaced();");
+			StringAssert.Contains(MethodBody(window,"private void PreviewTimed("),"Preview(doFilter:true);");
+			Assert.IsFalse(window.Contains("Preview(doFilter:false)") || window.Contains("Preview(doFilter:_settings.IsNeutral())"),"Nowhere.");
+		}
+
 		[TestMethod]
 		public void Window_RechecksThePermission_FlushesBeforeItMovesOn_FollowsTheModulesSlider_ClosesOnAPatientChange() {
 			string window=Window();

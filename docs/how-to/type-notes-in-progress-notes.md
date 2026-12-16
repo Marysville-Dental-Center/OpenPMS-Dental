@@ -8,14 +8,18 @@ only in group notes: a group note covers one procedure or several.
 ## Make a group note
 
 1. In the **Chart** module, select the procedures of the visit in Progress Notes (one, or several with Ctrl+click or Shift+click).
-2. Right-click and choose **Group Note** (second on the menu, under Edit Procedure...). The new note opens for typing in its row.
-   **Esc** removes it.
+2. Right-click and choose **Group Note** (second on the menu, under Edit Procedure...). The **Group Note** window opens, with **Auto
+   Note** and the procedures attached (**Add** and **Remove**). **OK** keeps the note; **Cancel** removes it.
+
+The procedures of a group note are listed right above it. Click the group note's top line (its date and description) to select the note
+with its procedures.
 
 ## Type in a group note
 
-1. **Click** where you want to type in the group note's note line: the cursor goes exactly there, and the list does not move. A
-   double-click does the same; **Enter** or **F2** puts the cursor at the end.
-2. Type. The box is as tall as the note's lines and grows a line when needed. Right-click the row for **Auto Note...** and, while the note
+1. **Click** where you want to type in the group note's text: the cursor goes exactly there, and nothing moves; the note looks the same
+   typed or not. A double-click does the same; with the row selected, **Enter** or **F2** puts the cursor at the end.
+2. Type. The note grows a line when needed. While you scroll the list, the cursor steps aside and comes back where it was when the
+   scrolling stops. Right-click the row for **Auto Note...** and, while the note
    has `[[prompts]]`, **Edit Auto Note**.
 3. **Ctrl+Enter** saves, and so does clicking another row, another patient or another module, or closing. **Esc** puts the note back as it
    was. The Signed column says **Unsaved** until it is saved. Clicking the tooth chart, the toolbar or Enter Treatment keeps the note
@@ -55,6 +59,7 @@ group note is never changed: the texts go into a new one beside it.
 
 ## More
 
-The design: [fb3-revisions.md](../specs/fb3-revisions.md), section 2 (group notes), and
+The design: [fb4-revisions.md](../specs/fb4-revisions.md), section 2 (one look, the procedures above their note, the Group Note window
+for a new note), [fb3-revisions.md](../specs/fb3-revisions.md), section 2 (group notes), and
 [fb3g-default-notes.md](../specs/fb3g-default-notes.md) (default notes), after
 [fb2-chart-notes-and-claims.md](../specs/fb2-chart-notes-and-claims.md), sections 3 and 3.6.

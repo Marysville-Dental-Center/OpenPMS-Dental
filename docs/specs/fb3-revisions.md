@@ -124,7 +124,8 @@ row unless the setting "Double-click a procedure" in Setup > Preferences, Chart 
 
 - **Making one:** select one procedure or several (an appointment's procedures, or just one), right-click, **Group Note**. The item moves
   to the top of the menu, under Edit Procedure.... Since 25.1 a group note can be made for any procedures, one included; it opens in its
-  row (FB-2a 3.6).
+  row (FB-2a 3.6). *Changed by [FB-4a](fb4-revisions.md), 2.5: it opens the Group Note window. FB-4a, 2.1 to 2.4, also draws the note
+  exactly as it is typed (no border), takes a click in its text without changing the selection, and lists its procedures above it.*
 - **A click on its note line** opens it for typing with the cursor exactly where the mouse clicked (the character under the pointer, or
   the end of that line when the click is past its end). **The list does not move**: the row keeps its place on screen, and nothing scrolls
   to the end of the note. Later, while typing, the list scrolls only when the line being typed would leave the visible rows.

@@ -55,6 +55,10 @@ namespace OpenPmsDental {
 		private ImageAdjustSettings _settings=new ImageAdjustSettings();
 		private ImageAdjustSettings _settingsOld=new ImageAdjustSettings();
 		private Timer _timerFilter;
+		///<summary>FB-4d: paces the previews while a slider moves when one preview takes longer than a step of the slider.</summary>
+		private Timer _timerPreview;
+		///<summary>FB-4d: how long the last preview took, in milliseconds.</summary>
+		private long _msPreviewLast;
 		private TrackBar trackBrightness;
 		private TrackBar trackContrast;
 		private TrackBar trackGamma;
@@ -69,6 +73,8 @@ namespace OpenPmsDental {
 			Lan.F(this);
 			_timerFilter=new Timer { Interval=300 };
 			_timerFilter.Tick+=timerFilter_Tick;
+			_timerPreview=new Timer { Interval=40 };
+			_timerPreview.Tick+=timerPreview_Tick;
 			SetTarget(null);
 		}
 		#endregion Constructor
@@ -295,7 +301,8 @@ namespace OpenPmsDental {
 
 		private void timerFilter_Tick(object sender,EventArgs e) {
 			_timerFilter.Stop();
-			Preview(doFilter:true);
+			_timerPreview.Stop();
+			PreviewTimed();
 			//The wheel and some keys change a slider with no MouseUp: saved once the value rests, unless a drag is still under way.
 			if(Control.MouseButtons==MouseButtons.None){
 				SaveIfChanged();
@@ -308,7 +315,8 @@ namespace OpenPmsDental {
 				return;
 			}
 			_timerFilter.Stop();
-			Preview(doFilter:true);
+			_timerPreview.Stop();
+			PreviewTimed();
 			SaveIfChanged();
 		}
 
@@ -324,10 +332,34 @@ namespace OpenPmsDental {
 			_settings.Gamma=trackGamma.Value/100.0;
 			_settings.Sharpen=trackSharpen.Value;
 			_settings.Smooth=(ImageSmooth)trackSmooth.Value;
-			//brightness/contrast at once (cheap); the filters once the slider rests
-			Preview(doFilter:_settings.IsNeutral());
+			//FB-4d (docs/specs/fb4-revisions.md, section 5): every preview has every setting, so the image never flashes its unfiltered look. A quick
+			//preview follows the slider at once; a slow one at most once per its own duration while the slider moves. Saved once the slider rests.
+			PreviewPaced();
 			_timerFilter.Stop();
 			_timerFilter.Start();
+		}
+
+		///<summary>FB-4d: the preview with every setting now, or, when the last one was slow, at the next tick of the pacing timer.</summary>
+		private void PreviewPaced(){
+			if(_msPreviewLast<=60){
+				PreviewTimed();
+				return;
+			}
+			if(!_timerPreview.Enabled){
+				_timerPreview.Interval=(int)Math.Max(30,Math.Min(400,_msPreviewLast));
+				_timerPreview.Start();
+			}
+		}
+
+		private void timerPreview_Tick(object sender,EventArgs e) {
+			_timerPreview.Stop();
+			PreviewTimed();
+		}
+
+		private void PreviewTimed(){
+			System.Diagnostics.Stopwatch stopwatch=System.Diagnostics.Stopwatch.StartNew();
+			Preview(doFilter:true);
+			_msPreviewLast=stopwatch.ElapsedMilliseconds;
 		}
 
 		protected override void OnFormClosing(FormClosingEventArgs e) {
@@ -338,6 +370,7 @@ namespace OpenPmsDental {
 		protected override void OnFormClosed(FormClosedEventArgs e) {
 			base.OnFormClosed(e);
 			_timerFilter.Dispose();
+			_timerPreview.Dispose();
 			_fontTarget?.Dispose();
 		}
 		#endregion Methods - Event Handlers
@@ -658,6 +691,7 @@ namespace OpenPmsDental {
 
 		///<summary>A change still waiting is shown with its filters and saved: before the window changes image or closes.</summary>
 		private void FlushPending(){
+			_timerPreview?.Stop();
 			if(_timerFilter!=null && _timerFilter.Enabled){
 				_timerFilter.Stop();
 				Preview(doFilter:true);

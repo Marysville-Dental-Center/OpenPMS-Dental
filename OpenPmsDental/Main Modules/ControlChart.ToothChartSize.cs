@@ -68,6 +68,9 @@ namespace OpenPmsDental {
 					IsAnchoredTop=(control.Anchor & AnchorStyles.Top)==AnchorStyles.Top,
 					HeightMinimum=Math.Max(heightMinimum,control.MinimumSize.Height),
 				};
+				if(control==tabControlProc || control==panelGridProg) {
+					part.WidthMinimum=ToothChart_GetColumnWidthMinimum();//FB-4b: narrower as the chart grows, down to what they need
+				}
 				if(ToothChartResize.GetPlace(_rectangleToothChartLayout,part)!=EnumToothChartPartPlace.Other) {
 					_listToothChartParts.Add((control,part));
 				}
@@ -100,9 +103,24 @@ namespace OpenPmsDental {
 			LayoutManager.Move(toothChartWrapper,new Rectangle(_rectangleToothChartLayout.Location,sizeChart));
 			foreach((Control control,ToothChartPart part) in _listToothChartParts) {
 				Rectangle rectangle=ToothChartResize.GetPartBounds(_rectangleToothChartLayout,part,sizeChart);
+				if(control.MinimumSize.Width>rectangle.Width) {
+					//FB-4b: the sheet layout's least size is the layout's own size (SheetUtil); the growing chart narrows the part below it
+					control.MinimumSize=new Size(rectangle.Width,control.MinimumSize.Height);
+				}
 				if(control.Bounds!=rectangle) {
 					LayoutManager.Move(control,rectangle);
 				}
+			}
+			//FB-4b: Progress Notes narrower than its columns scrolls sideways; at its own width or wider it fills with its last column, as before
+			if(gridProg.Parent==panelGridProg) {
+				bool isHScroll=gridProg.Width<gridProg.GetIdealWidth();
+				if(gridProg.HScrollVisible!=isHScroll) {
+					gridProg.HScrollVisible=isHScroll;
+				}
+			}
+			//FB-4b: treatment entry narrower with Progress Notes: the room right of the procedure buttons given up
+			if(tabControlProc.Parent==this) {
+				ToothChart_SetButtonsWidth(Math.Max(0,tabControlProc.Width-LayoutManager.Scale(WIDTH_TREATMENT_ENTRY_96)));
 			}
 			//The date slider is anchored left only in its panel: its length follows the panel as wide as the chart (the designer's 5 px at its right),
 			//never shorter than its designer length.
@@ -200,6 +218,18 @@ namespace OpenPmsDental {
 			ToothChart_WriteRatio();
 		}
 
+		///<summary>The treatment entry's own width at 100% (the sheet's ChartModuleTabs), with the procedure buttons at their designer width.</summary>
+		private const int WIDTH_TREATMENT_ENTRY_96=524;
+
+		///<summary>FB-4b: the least width of treatment entry and Progress Notes right of the tooth chart: treatment entry's own width, wider when
+		///the quick buttons' widest row needs more than the designer's room for them; never under 480 at 100%.</summary>
+		private int ToothChart_GetColumnWidthMinimum() {
+			int widthButtons=LayoutManager.Scale(168);
+			widthButtons=Math.Max(widthButtons,panelQuickButtons.GetContentWidth()+LayoutManager.Scale(6));//whichever list shows, never narrower than the quick buttons
+			int width=LayoutManager.Scale(WIDTH_TREATMENT_ENTRY_96-168)+widthButtons;
+			return Math.Max(LayoutManager.Scale(480),width);
+		}
+
 		///<summary>Treatment entry as wide as Progress Notes under it, when it is right above it at the same left edge (the standard layout); the Or
 		///Single Click panel takes the added width. Holds at today's size too (section 3).</summary>
 		private void LayoutTreatmentEntryWidth() {
@@ -209,7 +239,7 @@ namespace OpenPmsDental {
 			if(Math.Abs(tabControlProc.Left-panelGridProg.Left)>LayoutManager.Scale(2) || tabControlProc.Top>=panelGridProg.Top) {
 				return;
 			}
-			int widthLayout=LayoutManager.Scale(524);//the treatment entry's own width (the sheet's ChartModuleTabs)
+			int widthLayout=LayoutManager.Scale(WIDTH_TREATMENT_ENTRY_96);//the treatment entry's own width (the sheet's ChartModuleTabs)
 			if(panelGridProg.Width<=widthLayout || tabControlProc.Width==panelGridProg.Width) {
 				ToothChart_SetButtonsWidth(Math.Max(0,tabControlProc.Width-widthLayout));
 				return;

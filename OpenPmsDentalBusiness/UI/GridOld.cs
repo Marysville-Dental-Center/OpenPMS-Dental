@@ -141,6 +141,12 @@ namespace OpenPmsDental.UI {
 		///<summary>FB-2a: the row whose note is being typed in (SetRowNoteEditing), its note _heightNoteEditing tall; null for none.</summary>
 		private GridRow _gridRowNoteEditing;
 		private int _heightNoteEditing;
+		///<summary>FB-4a (docs/specs/fb4-revisions.md, 2.1): a row's note as its typing box lays it out, for the note's width; null draws the note as
+		///before. Set by the Chart's Progress Notes for group notes, so a note looks the same typed or not.</summary>
+		public Func<GridRow,int,GridNoteLines> NoteLinesGetter;
+		///<summary>FB-4a (2.3): true when the owner takes this left mouse down (a click in a group note's lines types there): the grid then leaves
+		///the selection as it is. Asked after the MouseDown event.</summary>
+		public Func<MouseEventArgs,bool> MouseDownTakenByOwner;
 		///<summary>Starts out 15, but code can push it higher to fit multiline text. If header is not visible, this will be set to 0.</summary>
 		private int _heightHeader=GridScreenLook.GetHeightHeader96();
 		///<summary>_heightHeader for printouts and sheets: the same rule, with the multiline headers measured in the print header font (UI-2a-3).
@@ -1233,7 +1239,22 @@ namespace OpenPmsDental.UI {
 					Columns[NoteSpanStop].State.Right-Columns[NoteSpanStart].State.XPos,
 					hNote);
 				_stringFormat.Alignment = StringAlignment.Near;
-				using(SolidBrush brush=new SolidBrush(GridScreenLook.GetTextColor(gridRow.ColorText,isSelected))){
+				GridNoteLines gridNoteLines=NoteLinesGetter?.Invoke(gridRow,GetNoteLayoutWidth());
+				if(gridNoteLines!=null) {
+					//FB-4a: each line where the typing box draws it (the box's left edge is one pixel right of the note area's, GetRowNoteBounds)
+					Color colorText=GridScreenLook.GetTextColor(gridRow.ColorText,isSelected);
+					TextFormatFlags textFormatFlags=TextFormatFlags.NoPadding|TextFormatFlags.NoPrefix|TextFormatFlags.SingleLine|TextFormatFlags.ExpandTabs
+						|TextFormatFlags.PreserveGraphicsTranslateTransform|TextFormatFlags.PreserveGraphicsClipping;
+					for(int i=0;i<gridNoteLines.ListLines.Count;i++) {
+						GridNoteLine gridNoteLine=gridNoteLines.ListLines[i];
+						if(gridNoteLine.Text.Length==0 || gridNoteLine.Location.Y>hNote) {
+							continue;
+						}
+						TextRenderer.DrawText(g,gridNoteLine.Text,gridNoteLines.Font,
+							new Point(rectangleNote.Left+1+gridNoteLine.Location.X,rectangleNote.Top+gridNoteLine.Location.Y),colorText,textFormatFlags);
+					}
+				}
+				else using(SolidBrush brush=new SolidBrush(GridScreenLook.GetTextColor(gridRow.ColorText,isSelected))){
 					if(gridRow.Note.Length<= TEXT_LENGTH_LIMIT) {
 						g.DrawString(gridRow.Note,font,brush,rectangleNote,_stringFormat);
 					}
@@ -1615,6 +1636,10 @@ namespace OpenPmsDental.UI {
 		///<summary></summary>
 		protected override void OnMouseDown(MouseEventArgs e) {
 			base.OnMouseDown(e);
+			if(e.Button==MouseButtons.Left && MouseDownTakenByOwner!=null && MouseDownTakenByOwner(e)) {
+				_isMouseDown=false;//FB-4a: a click in a group note's lines types there; the selection stays as it is
+				return;
+			}
 			_mouseButtonLastPressed=e.Button;//used in the click event.
 			_mouseClickLocation=e.Location;//stored for later use during context menu display
 			_mouseDownRow=PointToRow(e.Y);
@@ -3423,6 +3448,40 @@ namespace OpenPmsDental.UI {
 
 		///<summary>FB-2a: the note area of the row at rowIndex in client coordinates, from the left of column colStart to the right edge of the
 		///visible rows (left of the vertical scroll bar), under the row's cells. Empty when the row is not on this page.</summary>
+		///<summary>FB-4a: the note's width, the columns of the note span added up (the width ComputeRows lays notes out in); 0 without a span.</summary>
+		public int GetNoteLayoutWidth() {
+			int widthNote=0;
+			if(0 <= NoteSpanStart && NoteSpanStart < Columns.Count && 0 < NoteSpanStop && NoteSpanStop < Columns.Count) {
+				for(int i=NoteSpanStart;i<=NoteSpanStop;i++) {
+					widthNote+=Columns[i].State.Width;
+				}
+			}
+			return widthNote;
+		}
+
+		///<summary>FB-4a: the row's background as DrawRow fills it (selected, coloured, or the plain row), so a box over it can match.</summary>
+		public Color GetRowColorBack(int rowIndex) {
+			if(rowIndex<0 || rowIndex>=ListGridRows.Count) {
+				return GridScreenLook.GetRowBack(Color.White);
+			}
+			GridRow gridRow=ListGridRows[rowIndex];
+			if(_selectedIndices.Contains(rowIndex)) {
+				return GetSelectedColor(gridRow.ColorBackG,GridScreenLook.GetSelectionFill(ColorSelectedRow,_colorSelectedRowStock));
+			}
+			if(gridRow.ColorBackG!=Color.White) {
+				return gridRow.ColorBackG;
+			}
+			return GridScreenLook.GetRowBack(gridRow.ColorBackG);
+		}
+
+		///<summary>FB-4a: the row's text colour as DrawRow draws its note.</summary>
+		public Color GetRowColorText(int rowIndex) {
+			if(rowIndex<0 || rowIndex>=ListGridRows.Count) {
+				return GridScreenLook.GetTextColor(Color.Black,false);
+			}
+			return GridScreenLook.GetTextColor(ListGridRows[rowIndex].ColorText,_selectedIndices.Contains(rowIndex));
+		}
+
 		public Rectangle GetRowNoteBounds(int rowIndex,int colStart) {
 			if(rowIndex<0 || rowIndex>=ListGridRows.Count || Columns.Count==0) {
 				return Rectangle.Empty;
@@ -4216,6 +4275,12 @@ namespace OpenPmsDental.UI {
 					float heightNote=g.MeasureString(strToMeasure,fontNormal,widthNote,_stringFormat).Height;//Notes cannot be bold.  Always normal font.
 					heightNote=ScaleMS(heightNote);
 					ListGridRows[i].State.HeightNote=(int)heightNote;
+				}
+				if(widthNote>0 && NoteLinesGetter!=null) {
+					GridNoteLines gridNoteLines=NoteLinesGetter(ListGridRows[i],widthNote);
+					if(gridNoteLines!=null) {
+						ListGridRows[i].State.HeightNote=gridNoteLines.Height;//FB-4a: the box's height for this note, also for an empty one
+					}
 				}
 				if(_gridRowNoteEditing!=null && ListGridRows[i]==_gridRowNoteEditing && _heightNoteEditing>0) {
 					//FB-2a: the note typed in its row (SetRowNoteEditing). FB-3g: exactly the box's height, which the box measures from its own wrapped

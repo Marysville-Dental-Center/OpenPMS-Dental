@@ -99,5 +99,34 @@ namespace FB2Tests {
 			dictRatios=ToothChartResize.Put(dictRatios,8,1.3333333);
 			Assert.AreEqual("5,1.5\r\n8,1.3333\r\n",ToothChartResize.Format(dictRatios));
 		}
+
+		///<summary>FB-4b (docs/specs/fb4-revisions.md, section 3): treatment entry and Progress Notes with a least width (524) keep their right edge and
+		///get narrower as the chart grows, then move right; the chart can grow by their spare width too.</summary>
+		[TestMethod]
+		public void LeastWidth_TheRightPartsGetNarrowerFirst_ThenMoveRight() {
+			ToothChartPart partTabs=new ToothChartPart { Bounds=_partTabs.Bounds,WidthMinimum=524 };
+			ToothChartPart partNotes=new ToothChartPart { Bounds=_partNotes.Bounds,IsAnchoredBottom=true,HeightMinimum=100,WidthMinimum=524 };
+			Size sizeChart=ToothChartResize.GetChartSize(_rectangleChart.Size,1.2);//82 px wider
+			Assert.AreEqual(new Rectangle(494,1,592,259),ToothChartResize.GetPartBounds(_rectangleChart,partTabs,sizeChart),"its right edge kept");
+			Assert.AreEqual(new Rectangle(494,263,592,636),ToothChartResize.GetPartBounds(_rectangleChart,partNotes,sizeChart));
+			sizeChart=ToothChartResize.GetChartSize(_rectangleChart.Size,1.5);//205 px wider: 150 narrower, then 55 moved
+			Assert.AreEqual(new Rectangle(617,1,524,259),ToothChartResize.GetPartBounds(_rectangleChart,partTabs,sizeChart),"never under its least width");
+			Assert.AreEqual(150,ToothChartResize.GetWidthGivable(partNotes));
+			Assert.AreEqual(0,ToothChartResize.GetWidthGivable(_partNotes),"no least width: keeps its width");
+			Assert.AreEqual(0,ToothChartResize.GetWidthGivable(new ToothChartPart { Bounds=new Rectangle(0,0,300,10),WidthMinimum=400 }),"never wider");
+		}
+
+		[TestMethod]
+		public void LeastWidth_TheMaximumCountsTheSpareWidth() {
+			List<ToothChartPart> listParts=new List<ToothChartPart> {
+				new ToothChartPart { Bounds=_partTabs.Bounds,WidthMinimum=524 },
+				new ToothChartPart { Bounds=_partNotes.Bounds,IsAnchoredBottom=true,HeightMinimum=100,WidthMinimum=524 },
+				_partSlider,_partTreatmentNotes,_partPatientInfo,
+			};
+			//A module 1200 wide: 114 px of room at the right edge and 150 px of spare width, so 1+264/410 (it was 1+114/410).
+			Assert.AreEqual(1+264/410.0,ToothChartResize.GetRatioMaximum(_rectangleChart,listParts,new Size(1200,900)),1e-9);
+			//No room at the right edge: the spare width alone (it was today's size).
+			Assert.AreEqual(1+150/410.0,ToothChartResize.GetRatioMaximum(_rectangleChart,listParts,new Size(1086,900)),1e-9);
+		}
 	}
 }

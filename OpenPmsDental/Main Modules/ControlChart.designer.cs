@@ -779,7 +779,7 @@
 			// 
 			this.textDate.Location = new System.Drawing.Point(166, 2);
 			this.textDate.Name = "textDate";
-			this.textDate.Size = new System.Drawing.Size(60, 23);
+			this.textDate.Size = new System.Drawing.Size(74, 23);
 			this.textDate.TabIndex = 55;
 			this.textDate.Leave += new System.EventHandler(this.textDate_Leave);
 			// 
@@ -828,9 +828,9 @@
 			// butAddProc
 			// 
 			this.butAddProc.BackColor = System.Drawing.SystemColors.Control;
-			this.butAddProc.Location = new System.Drawing.Point(232, 2);
+			this.butAddProc.Location = new System.Drawing.Point(246, 2);
 			this.butAddProc.Name = "butAddProc";
-			this.butAddProc.Size = new System.Drawing.Size(112, 23);
+			this.butAddProc.Size = new System.Drawing.Size(98, 23);
 			this.butAddProc.TabIndex = 17;
 			this.butAddProc.Text = "Procedure List";
 			this.butAddProc.UseVisualStyleBackColor = false;

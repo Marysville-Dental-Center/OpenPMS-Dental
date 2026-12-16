@@ -6,7 +6,8 @@ the doctor signs from the right-click menu, **Sign Note...** (3.4); Group Note's
 **Superseded in part by [FB-3a](fb3-revisions.md) (2026-12-11):** notes are typed only in group notes; a procedure's click only selects it
 and its double-click opens Procedure Info, whose note is read-only; the double-click setting of 3.3 is removed; the group note's box is
 exactly its lines, with no strip under it, and opens with the cursor where the mouse clicked. Sections 3.2, 3.3 and 3.6 below describe
-FB-2a as it was built.
+FB-2a as it was built. **And by [FB-4a](fb4-revisions.md) (2026-12-16):** a new group note opens the Group Note window again (it no longer
+opens in its row, 3.6), the note looks the same typed or not, and its procedures are listed right above it.
 Approved by the owner: every mock of this design, round 2 included ("all approve", 2026-12-02). The owner's decision behind it (2026-12-02, [owner-questions.md](../decisions/owner-questions.md)): staff requests may replace Open
 Dental's behaviour, with a design and approval ("Obey what staff wants. change my earlier rule. You can replace OD"); "Design now, build after".
 

@@ -150,7 +150,7 @@ namespace UiRefreshTests {
 			}
 		}
 
-		private static void Save(string folder,string name,List<string> listSaved,List<string> listFailed,Func<Bitmap> funcDraw) {
+		internal static void Save(string folder,string name,List<string> listSaved,List<string> listFailed,Func<Bitmap> funcDraw) {
 			File.AppendAllText(Path.Combine(folder,"fb3-gallery-progress.txt"),DateTime.Now.ToString("HH:mm:ss",CultureInfo.InvariantCulture)+" "+name+Environment.NewLine);
 			//A dialog shown while drawing (a message box) would wait for a click forever: closed after 20 seconds, with its text in the progress file.
 			using System.Threading.Timer timer=new System.Threading.Timer(state => CloseDialogs(folder,name),null,20000,5000);
@@ -206,7 +206,7 @@ namespace UiRefreshTests {
 
 		#region Chart
 		///<summary>The Chart module of the patient at the scale; actionBeforeCapture runs after the module is filled.</summary>
-		private static Bitmap DrawChart(long patNum,float scale,Action<ControlChart> actionBeforeCapture) {
+		internal static Bitmap DrawChart(long patNum,float scale,Action<ControlChart> actionBeforeCapture) {
 			return DocScreenshots.DrawModule(EnumModuleType.Chart,new ControlChart(),control => {
 				ControlChart controlChart=(ControlChart)control;
 				controlChart.Pd=new PatientData();
@@ -220,13 +220,13 @@ namespace UiRefreshTests {
 			},scale,control => actionBeforeCapture((ControlChart)control));
 		}
 
-		private static GridOld GetGridProg(ControlChart controlChart) {
+		internal static GridOld GetGridProg(ControlChart controlChart) {
 			return (GridOld)typeof(ControlChart).GetField("gridProg",FLAGS).GetValue(controlChart);
 		}
 
 		///<summary>The group note opened by a click in the middle of its note (FB-3a; before FB-3a the note opened by its row), and a few words typed
 		///at the end, so its Signed cell says Unsaved.</summary>
-		private static void OpenGroupNoteAtClick(ControlChart controlChart,long procNumGroup) {
+		internal static void OpenGroupNoteAtClick(ControlChart controlChart,long procNumGroup) {
 			MethodInfo methodInfoOpen=typeof(ControlChart).GetMethod("NoteRow_Open",FLAGS);
 			if(methodInfoOpen==null) {
 				return;
@@ -284,7 +284,7 @@ namespace UiRefreshTests {
 		}
 
 		///<summary>FB-3b: the tooth chart at a ratio of its layout size, or held to it while a module is beside Chart (no grip).</summary>
-		private static void SetToothChartSize(ControlChart controlChart,double ratio,bool isHeld) {
+		internal static void SetToothChartSize(ControlChart controlChart,double ratio,bool isHeld) {
 			FieldInfo fieldInfoRatio=typeof(ControlChart).GetField("_ratioToothChart",FLAGS);
 			if(fieldInfoRatio==null) {
 				return;
