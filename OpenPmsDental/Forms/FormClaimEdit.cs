@@ -2729,21 +2729,26 @@ namespace OpenPmsDental{
 			if(formImageSelectClaimAttach.DialogResult!=DialogResult.OK){
 				return;
 			}
-			if(OpenPmsApiClaimAttachments.IsApiConnection(_clearinghouse)) {
-				//CH-ATTACH: the OpenPMS API prints the images with the claim; a file it cannot print (a PDF or TIFF) would fail the claim.
-				string refusal=OpenPmsApiClaimAttachments.GetRefusal(formImageSelectClaimAttach.ClaimAttachNew.ActualFileName);
-				if(refusal!="") {
-					MessageBox.Show(this,refusal);
-					return;
+			//FB-4c: Attach Images may attach several pictures at once; each is checked and counted as one attachment was.
+			int countAdded=0;
+			foreach(FormImageSelectClaimAttach.AttachedPicture attachedPicture in formImageSelectClaimAttach.ListAttached) {
+				if(OpenPmsApiClaimAttachments.IsApiConnection(_clearinghouse)) {
+					//CH-ATTACH: the OpenPMS API prints the images with the claim; a file it cannot print (a PDF or TIFF) would fail the claim.
+					string refusal=OpenPmsApiClaimAttachments.GetRefusal(attachedPicture.ClaimAttach.ActualFileName);
+					if(refusal!="") {
+						MessageBox.Show(this,refusal);
+						continue;
+					}
 				}
+				_claim.Attachments.Add(attachedPicture.ClaimAttach);
+				//CLAIM-ENCLOSURES-2: the image's type, kept by the attachment's file name, so the claim to the OpenPMS API says radiographs (PWK01 RB).
+				ClaimAttachKinds.Upsert(attachedPicture.ClaimAttach.ActualFileName,attachedPicture.ImgType);
+				countAdded++;
 			}
-			_claim.Attachments.Add(formImageSelectClaimAttach.ClaimAttachNew);
-			//CLAIM-ENCLOSURES-2: the image's type, kept by the attachment's file name, so the claim to the OpenPMS API says radiographs (PWK01 RB).
-			ClaimAttachKinds.Upsert(formImageSelectClaimAttach.ClaimAttachNew.ActualFileName,formImageSelectClaimAttach.ImgTypeAttached);
 			FillAttachments();
-			if(textRadiographs.IsValid()) {
+			if(countAdded>0 && textRadiographs.IsValid()) {
 				int radiographs=PIn.Int(textRadiographs.Text);
-				radiographs++;
+				radiographs+=countAdded;
 				textRadiographs.Text=radiographs.ToString();
 			}
 		}
@@ -2762,7 +2767,9 @@ namespace OpenPmsDental{
 			if(formImageSelectClaimAttach.DialogResult!=DialogResult.OK) {
 				return;
 			}
-			_claim.Attachments.Add(formImageSelectClaimAttach.ClaimAttachNew);
+			foreach(FormImageSelectClaimAttach.AttachedPicture attachedPicture in formImageSelectClaimAttach.ListAttached) {//FB-4c: one or several
+				_claim.Attachments.Add(attachedPicture.ClaimAttach);
+			}
 			FillAttachments();
 		}
 

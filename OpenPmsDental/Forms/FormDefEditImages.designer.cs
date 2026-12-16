@@ -31,6 +31,7 @@ namespace OpenPmsDental {
 			this.colorDialog1 = new System.Windows.Forms.ColorDialog();
 			this.butSave = new OpenPmsDental.UI.Button();
 			this.checkHidden = new OpenPmsDental.UI.CheckBox();
+			this.checkClaimAttachShow = new OpenPmsDental.UI.CheckBox();
 			this.groupBox1 = new OpenPmsDental.UI.GroupBox();
 			this.checkClaimResponses = new OpenPmsDental.UI.CheckBox();
 			this.checkThumbnails = new OpenPmsDental.UI.CheckBox();
@@ -72,7 +73,7 @@ namespace OpenPmsDental {
 			// butSave
 			// 
 			this.butSave.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right)));
-			this.butSave.Location = new System.Drawing.Point(561, 399);
+			this.butSave.Location = new System.Drawing.Point(561, 411);
 			this.butSave.Name = "butSave";
 			this.butSave.Size = new System.Drawing.Size(75, 25);
 			this.butSave.TabIndex = 4;
@@ -86,6 +87,14 @@ namespace OpenPmsDental {
 			this.checkHidden.Size = new System.Drawing.Size(62, 20);
 			this.checkHidden.TabIndex = 3;
 			this.checkHidden.Text = "Hidden";
+			// 
+			// checkClaimAttachShow
+			// 
+			this.checkClaimAttachShow.Location = new System.Drawing.Point(228, 379);
+			this.checkClaimAttachShow.Name = "checkClaimAttachShow";
+			this.checkClaimAttachShow.Size = new System.Drawing.Size(300, 20);
+			this.checkClaimAttachShow.TabIndex = 5;
+			this.checkClaimAttachShow.Text = "Show when attaching images to a claim";
 			// 
 			// groupBox1
 			// 
@@ -234,8 +243,9 @@ namespace OpenPmsDental {
 			// FormDefEditImages
 			// 
 			this.AcceptButton = this.butSave;
-			this.ClientSize = new System.Drawing.Size(644, 432);
+			this.ClientSize = new System.Drawing.Size(644, 444);
 			this.Controls.Add(this.groupBox1);
+			this.Controls.Add(this.checkClaimAttachShow);
 			this.Controls.Add(this.checkHidden);
 			this.Controls.Add(this.butSave);
 			this.Controls.Add(this.textName);
@@ -258,6 +268,7 @@ namespace OpenPmsDental {
 		private System.Windows.Forms.ColorDialog colorDialog1;
 		private OpenPmsDental.UI.Button butSave;
 		private OpenPmsDental.UI.CheckBox checkHidden;
+		private OpenPmsDental.UI.CheckBox checkClaimAttachShow;
 		private OpenPmsDental.UI.CheckBox checkToothCharts;
 		private OpenPmsDental.UI.CheckBox checkStatements;
 		private OpenPmsDental.UI.CheckBox checkPatientPictures;

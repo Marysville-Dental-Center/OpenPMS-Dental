@@ -1,0 +1,87 @@
+# FB-4: group notes the same typed or not, procedures above their note, a larger tooth chart, claim attachments as pictures, fixes (built)
+
+Design: [fb4-revisions.md](../specs/fb4-revisions.md), the staff's third round after 0.4, approved by the owner on 2026-12-16 ("Build it"
+for group notes and the tooth chart; for the attachments: "show indiviadual pictures, not as mounts, I don't need to ever attached mounted
+images. Make sure they're dated and show tooth numbers under each thumbnail."). Built in four commits, then the gallery and these notes.
+How-to: [type notes in Progress Notes](../how-to/type-notes-in-progress-notes.md), [attach images to a claim](../how-to/attach-images-to-a-claim.md).
+
+## Done
+
+- **FB-4a, group notes** (`ControlChart.NoteInRow.cs`, `GridOld`, new `GridNoteLines`, new `ProgNotesGroupOrder`): Progress Notes draws a
+  group note with the typing box's own line breaks and places (a second box, never shown, lays the note out; `GridOld.NoteLinesGetter`),
+  and the box has no border and the row's colours, so opening a note changes no pixel. A click in the note's text types there and keeps
+  the selection; a click on its top line (the bar) selects the note with its procedures. While the list scrolls the box steps aside and
+  the list draws the unsaved text; the cursor comes back where it was. Each group note's procedures are listed right above it (one on two
+  notes above the newest). A new group note opens the Group Note window again (Auto Note, the procedures; Cancel removes it).
+- **FB-4b, the tooth chart** (`ToothChartResize`, `ControlChart.ToothChartSize.cs`): treatment entry and Progress Notes keep their right
+  edge and get narrower as the chart grows, down to the width their contents need (`ODButtonPanel` reports its widest row); Progress
+  Notes scrolls sideways when narrower than its columns. Treatment entry's date box shows the whole year.
+- **FB-4c, claim attachments as pictures:**
+  - Edit Claim's **Add** opens **Attach Images** (`FormImageSelectClaimAttach`, rebuilt; one window for the job, `ui-organization.md`
+    U12): the patient's pictures as thumbnails (new owner-drawn `UI.ThumbnailPicker`, 120 px at 100%) under their folders, newest first,
+    each with its date and its tooth numbers (else its description) under it; a picture in a mount is shown and attached on its own, its
+    teeth from its mount position when it has none of its own. Click, Ctrl, Shift, the arrow keys and Ctrl+A select; double-click, Enter or
+    **Attach** attaches every selected picture, each through the CH-ATTACH check, and the radiograph count goes up by the number added. The
+    large preview on the right is the file the claim gets (`ClaimAttachImage`, DICOM through `ClaimAttachDicom`). Import, Snipping Tool
+    and Paste Image stay. Thumbnails and the preview load off the UI thread and stop when the window closes.
+  - The rules (new `ClaimAttachPictures`, tested without a window): which documents are pictures (images, DICOM, and PDF, text or Word as
+    the claim's file types allow), the groups in the folders' order with an unknown folder last, the order, the captions.
+  - Setup > Definitions > Image Categories: an image folder's edit window has **Show when attaching images to a claim**. The checked folders
+    are kept in the program's own settings (`forksetting` `ClaimAttachImageCats`, new `ClaimAttachImageCats`; changing it needs the Setup
+    permission); none checked shows every folder.
+- **FB-4d, fixes** (design section 5), each reproduced first:
+  - **Account empty until a restart, the right side blank** (new window checks, group `FB4`): Family docked to fill the whole module area
+    over the right side (Open Dental's set-up docked `controlFamily` where it meant `controlFamilyEcw`, `FormOpenDental.cs`); once Chart had
+    been shown, every layout of the module area threw, because the tooth chart's grip (FB-3b) was added with `Controls.Add`, which the
+    layout manager refuses (now `LayoutManager.Add` and `Move`); and Account's list stayed at its 60 px minimum after any module move,
+    because the split container kept the distance it was squeezed to while the module was briefly small. `UI.SplitContainer` now keeps the
+    distance asked for and limits only where the splitter is drawn (Open Dental's order: the first panel's minimum, then the second's,
+    which wins); a drag keeps where it was drawn.
+  - **Enhance** (`FormImageEnhance`): every preview has every setting, so the X-ray never flashes its unfiltered look; a preview slower
+    than a slider step is paced (at most once per its own duration, 30 to 400 ms) and the last one runs when the slider rests.
+  - **The employer suggestions** (`FormInsPlan`, `UI.ListBox.GetHeightForItems`): the lists were sized at Open Dental's 13 px a row, so
+    with the program's taller rows one match showed half a row; they now take the list's own row height.
+
+## Not as designed
+
+- **Enhance:** the design had the filters worked on the picture's shown size while the slider moves. Applying every setting to every
+  preview and pacing the slow ones was enough to end the flash on the synthetic films, so no second, smaller picture was added; the
+  design now says what was built.
+- **Attach Images is the old window rebuilt,** not a new `FormClaimAttachImages`: the window Add opened is the one job's only window, and
+  its callers and the CLAIMDCM wiring keep working. Its title is now Attach Images.
+- **No fork migration step** for the folder setting: a `forksetting` key without a row reads as "every folder", so there is nothing to add.
+
+## Found while building
+
+- **The gallery at 150%** showed the captions at the 100% size and no scroll bar over pictures taller than the window. The picker now
+  draws its text in pixels at the window's scale (as MonthCalendarOD, UI-CAL-2), and sets its scroll bar after every layout instead of
+  waiting for a layout that the layout manager's suspended resize never ran. The gallery fails if the bar is missing.
+- **The gate** found the two changed windows' button bars 8 px and 0 px under the content above them (the grid wants a section gap,
+  12 px): Attach Images' picker and preview are 4 px shorter, and the image folder's Save moved under the new box, the window 12 px
+  taller. The new control's coverage row names its look's package, UI-13.
+- **Mount items:** Open Dental's `MountItems.GetMountItems` for a patient is commented out; the pictures' mount positions are read per
+  mount (`Mounts.GetPatientData`, `MountItems.GetItemsForMount`).
+- **Not changed:** in a 600 px window of its own, Account's Communications Log is 20 px high: Open Dental's split is in pixels from the
+  top, as before.
+
+## Tests
+
+- `FB2Tests`: `ProgNotesGroupOrderTests`, `ToothChartResizeTests` (FB-4b's widths), `ClaimAttachPicturesTests` (the groups and order,
+  pictures from a mount one by one with the mount's teeth, the chosen folders and what may be attached, the setting's format, the picker's
+  layout and Click, Ctrl and Shift).
+- `UiRefreshTests`: `SplitContainerDistanceTests` (squeezed and back, set while small, a drag past the limit); the layout snapshot of the
+  two changed windows; the element inventory and coverage rows of `ThumbnailPicker`.
+- `ImagingTests` `EnhanceWiringTests`; `M2INSPLANTests` `FormInsPlanWindowTests` (two letters typed into Employer: the list shown, on top,
+  every match whole).
+- `WindowChecksTests` `FB4Tests` (opt-in, the program started on the synthetic dump): Account through every way a module moves (switching,
+  the right side and back, its own window and back, a resize), each module on the right side beside Family and Chart; what a person sees:
+  shown, its size, nothing on top at its middle, its rows, the list's share of the height. `SampleDumpTool` (`UiRefreshTests`,
+  `OPMS_SAMPLE_DUMP`) writes that dump from the screenshots' fictional practice ([testing](../develop/testing.md)).
+
+## Gallery
+
+G-FB4 (`tests/UiRefreshTests/FB4Gallery.cs` and `FB4cGallery.cs`, `OPMS_FB4_GALLERY`), at 100% and 150% on the screenshots' fictional
+practice with synthetic films and photos: a group note closed, opened by a click (0 pixels differ from closed), selected by its bar, a
+new group note's window; the tooth chart at its largest; Attach Images with two pictures selected and with only the X-ray folders chosen;
+an image folder's edit window, its box unchecked and checked. Before: the approved FB-3 pictures (FB-4a, FB-4b) and the commit before
+FB-4c (d94e06235). FB-4d is checked in the running program instead of pictures.

@@ -47,8 +47,8 @@ see [Claims to send](#claims-to-send).
 The images attached to a claim go to the payer with it.
 
 1. Open the claim, then the **Attachments** tab. Its **NEA/Manual** page is the one used; **DentalXChange** and **EDS** are greyed out.
-2. Under **Attached Images**, click **Add** and choose the images (JPEG, PNG, BMP or GIF). A PDF or TIFF is refused with the reason: the
-   API prints the images, and it cannot print those.
+2. Under **Attached Images**, click **Add** and choose the images in **Attach Images** ([how-to](attach-images-to-a-claim.md)): JPEG, PNG,
+   BMP or GIF. A PDF or TIFF is refused with the reason: the API prints the images, and it cannot print those.
 3. Leave **Electronically** chosen. The **Attachment ID Number** is filled in by Open PMS (`OPMS` and the claim number); there is
    nothing to type.
 4. **Save** and send the claim as usual. A faxed claim's images go by mail.

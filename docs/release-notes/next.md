@@ -10,6 +10,20 @@ the program sends, and when, in the [privacy statement](../privacy.md).
 
 ## So far
 
+### The staff's requests (FB-4)
+
+- **Group notes look the same typed or not** (owner, 2026-12-16): a click in a group note's text types right there and nothing moves; a
+  click on its top line selects it with its procedures, which are now listed right above it. A new group note opens the Group Note
+  window again (Auto Note, the procedures) ([how-to](../how-to/type-notes-in-progress-notes.md)).
+- **A larger tooth chart:** the columns on its right get narrower as it grows, down to what they need; the treatment entry date shows
+  its whole year.
+- **Claim attachments as pictures:** Add in Edit Claim's attachments shows the patient's pictures as thumbnails under their folders, each
+  dated with its tooth numbers, a mount's films one by one; select several and attach them at once. Each image folder's edit window says
+  whether it shows there (none checked: every folder) ([how-to](../how-to/attach-images-to-a-claim.md)).
+- **Fixes:** the Account module no longer shows empty until a restart after a module moves, and a module chosen for the right side
+  shows there; Enhance no longer flashes the X-ray's unfiltered look; Edit Insurance Plan's employer suggestions show every match
+  ([port note FB-4](../port-notes/FB-4.md)).
+
 ### Claims through the OpenPMS API
 
 - **The update sets up the OpenPMS API clearinghouse** (owner, 2026-12-14): a database without one gets **OpenPMS API**, and the update

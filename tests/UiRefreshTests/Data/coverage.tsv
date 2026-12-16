@@ -39,6 +39,7 @@ OpenPmsDental/UI/ListBox	UI-4b	the list box
 OpenPmsDental/UI/TabControl/*	UI-4b	the tab control, its pages and designers
 OpenPmsDental/UI/Splitters/*	UI-4b	the split container, its panels and designers
 OpenPmsDental/UI/MonthCalendarOD	UI-4b,UI-CAL	the calendar; UI-CAL: every calendar of the windows (the 33 stock ones replaced) and the stock date pickers' drop-down; UI-CAL-2: its text in pixels at its own scale, the 100% calendar scaled in every host
+OpenPmsDental/UI/ThumbnailPicker	UI-13	FB-4c: Attach Images' pictures under their folders, owner-drawn with UiTheme tokens and the grid fonts, its text in pixels at the window's scale (as MonthCalendarOD)
 OpenPmsDental/UI/ODDatePicker	UI-4b	the date picker
 OpenPmsDental/UI/ODDateRangePicker	UI-4b	the date range picker
 OpenPmsDental/UI/ClinicSelector/ComboBoxClinicPicker	UI-4b	the clinic picker

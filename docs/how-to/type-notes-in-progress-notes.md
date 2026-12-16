@@ -3,7 +3,7 @@
 Write a visit's note as a group note right in the Chart module's Progress Notes list, then sign several notes at once. Notes are typed
 only in group notes: a group note covers one procedure or several.
 
-![A group note opened by a click in its note line, Unsaved in the Signed column](../screenshots/howto-group-note-in-row.png)
+![A group note opened by a click in its note line: it looks as it did closed, its procedures listed right above it](../screenshots/howto-group-note-in-row.png)
 
 ## Make a group note
 

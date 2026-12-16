@@ -1,7 +1,8 @@
 # FB-4: group notes always open, procedures above their note, a larger tooth chart, claim attachments as pictures, fixes
 
 Package **FB-4**, the staff's third round of requests, after version 0.4. **Date:** 2026-12-15. **Status:** approved (owner, 2026-12-16: "Build
-it" for FB-4a and FB-4b; FB-4c as in section 4, with the owner's words there), being built; a gallery of the built result follows.
+it" for FB-4a and FB-4b; FB-4c as in section 4, with the owner's words there); built ([port note FB-4](../port-notes/FB-4.md)), its gallery
+G-FB4 with the owner.
 
 The requests (owner, 2026-12-15, quoted exactly):
 
@@ -113,8 +114,9 @@ With none checked, every folder shows (today's behaviour). The choice is kept in
 2. **The right side blank.** The module chosen for the right side is moved into the right side and shown; the same checks find why it stays
    blank (a module moved into the right side while still hidden from an earlier module, or laid out before it has its size).
 3. **Enhance.** While a slider moves, the preview applies only brightness and contrast and adds gamma, sharpening and smoothing a moment
-   later, so the image flashes its unfiltered look on every change. The preview keeps every setting at every step: the filters are worked
-   on the picture's shown size while the slider moves and on the full picture when it rests, so the image never shows the unfiltered look.
+   later, so the image flashes its unfiltered look on every change. The preview keeps every setting at every step, so the image never shows
+   the unfiltered look; a preview slower than a slider step is paced, and the last one runs when the slider rests. (As built: the first
+   design also worked the filters on the shown size while the slider moved; pacing was enough, [port note FB-4](../port-notes/FB-4.md).)
 4. **The employer suggestions.** Edit Insurance Plan's employer list is checked in the real window with fictional employers; the fix
    follows what the check shows.
 
@@ -122,8 +124,10 @@ With none checked, every folder shows (today's behaviour). The choice is kept in
 
 Group notes: `ControlChart.NoteInRow.cs` and `GridOld` (the note drawn as the box draws it; the order of rows in
 `ChartModules`, tested without a window). The tooth chart: `ToothChartResize` (tested without a window) and
-`ControlChart.ToothChartSize.cs`. Attachments: a new window `FormClaimAttachImages` and its rules in OpenPmsDentalBusiness (which folders,
-the order), the image category edit window, the setting in `forksetting` through a fork migration step. Enhance: `FormImageEnhance` and
+`ControlChart.ToothChartSize.cs`. Attachments: the window Add opened, `FormImageSelectClaimAttach`, rebuilt as Attach Images with an
+owner-drawn `UI.ThumbnailPicker`, and its rules in OpenPmsDentalBusiness (`ClaimAttachPictures`: which pictures, the folders, the order;
+`ClaimAttachImageCats`: the setting); the image category edit window; the setting in `forksetting`, which needs no fork migration step (no
+row means every folder). Enhance: `FormImageEnhance` and
 `ControlImageDisplay`. Claims and images are database areas, so nothing here goes through the OpenPMS API (owner, 2026-12-10).
 
 ## 7. Gallery and tests

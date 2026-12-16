@@ -302,6 +302,11 @@ API keeps the releases and sends the messages; the program is where providers an
 
 Built after 0.4 (tagged on 2026-12-13); the release notes collect them in [release-notes/next.md](release-notes/next.md).
 
+- **Staff feedback FB-4** ([port note FB-4](port-notes/FB-4.md), owner, 2026-12-16): group notes that look the same typed or not, with
+  their procedures right above them; a larger tooth chart; claim attachments picked as dated pictures with their tooth numbers, from the
+  folders Setup chooses ([how-to](how-to/attach-images-to-a-claim.md)); fixes for Account empty until a restart, a blank right side,
+  Enhance's flash and the employer suggestions.
+
 - **The weekly signal purge runs in the OpenPMS API** (SIGNAL-PURGE; owner, 2026-12-16: "Moving the weekly signal purge to the OpenPMS
   API do this now"): the API's workflow job `SignalPurge` deletes old signals and acknowledged messages once a week, as the program did
   at the first start-up of the week; the program no longer does. The program's part is built

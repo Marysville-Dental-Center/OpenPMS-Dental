@@ -68,6 +68,8 @@ namespace OpenPmsDental{
 				checkClaimResponses.Checked=true;
 			}
 			checkHidden.Checked=_def.IsHidden;
+			//FB-4c: the program's own setting (ClaimAttachImageCats), not a letter of Open Dental's; none checked anywhere shows every folder.
+			checkClaimAttachShow.Checked=!IsNew && ClaimAttachImageCats.GetDefNums().Contains(_def.DefNum);
 		}
 
 		private void checkPatientPictures_CheckedChanged(object sender,EventArgs e) {
@@ -285,6 +287,12 @@ namespace OpenPmsDental{
 			}
 			else{
 				DefL.Update(_def);
+			}
+			try {
+				ClaimAttachImageCats.SaveShown(_def.DefNum,checkClaimAttachShow.Checked);//FB-4c
+			}
+			catch(ApplicationException ex) {
+				MessageBox.Show(this,Lan.g(this,"The folder was saved, but whether it shows when attaching images to a claim was not:")+"\r\n"+ex.Message);
 			}
 			DialogResult=DialogResult.OK;
 		}

@@ -13,16 +13,26 @@ using OpenPmsDentalBusiness;
 using CodeBase;
 
 namespace OpenPmsDental{
-	/// <summary>Only used from Claim Edit to "attach" an image. These are not the kind that get sent with claims.</summary>
+	/// <summary>Only used from Claim Edit to "attach" an image. These are not the kind that get sent with claims.
+	/// FB-4c (docs/specs/fb4-revisions.md, section 4): Attach Images. The patient's pictures as thumbnails under their folders, each on its own (also
+	/// one in a mount), newest first, dated, with their tooth numbers; several may be attached at once; a preview of the one selected.</summary>
 	public partial class FormImageSelectClaimAttach:FormODBase {
 		public long PatNum;
 		private Patient _patient;
-		private Document[] _documentArray;
-		///<summary>If DialogResult==OK, then this will contain the new ClaimAttach with the filename that the file was saved under.  File will be in the EmailAttachments folder.  But ClaimNum will not be set.</summary>
-		public ClaimAttach ClaimAttachNew;
-		///<summary>CLAIM-ENCLOSURES-2: if DialogResult==OK, the type of the image ClaimAttachNew was made from (ClaimAttachKinds.GetKindOfDocument),
-		///which Edit Claim records for the attachment's file.</summary>
-		public ImageType ImgTypeAttached=ImageType.Document;
+		///<summary>The last attachment made (SaveAttachment), added to ListAttached.</summary>
+		private ClaimAttach ClaimAttachNew;
+		///<summary>CLAIM-ENCLOSURES-2: the type of the image ClaimAttachNew was made from (ClaimAttachKinds.GetKindOfDocument), which Edit Claim
+		///records for the attachment's file.</summary>
+		private ImageType ImgTypeAttached=ImageType.Document;
+		///<summary>If DialogResult==OK, the new attachments in the order chosen, each with the filename its file was saved under (in the
+		///EmailAttachments folder) and the type of the image it was made from. ClaimNum is not set.</summary>
+		public List<AttachedPicture> ListAttached=new List<AttachedPicture>();
+		///<summary>The patient's images folder, "" when the images are kept in the database.</summary>
+		private string _patFolder="";
+		///<summary>Stops the thumbnails and the preview loading when the window closes.</summary>
+		private CancellationTokenSource _cancellationTokenSource=new CancellationTokenSource();
+		///<summary>Counts the previews asked for; only the newest one is shown.</summary>
+		private int _countPreviews;
 		///<summary>Set to true to allow TXT files.</summary>
 		public bool CanAttachTxt=false;
 		///<summary>Set to true to allow DOC/DOCX files.</summary>
@@ -47,29 +57,218 @@ namespace OpenPmsDental{
 
 		private void FormImageSelect_Load(object sender,EventArgs e) {
 			_patient=Patients.GetPat(PatNum);
-			FillGrid();
+			thumbnailPicker.FuncScale=x => LayoutManager.Scale(x);
+			thumbnailPicker.FuncScaleF=x => LayoutManager.ScaleF(x);
+			thumbnailPicker.TextEmpty=Lan.g(this,"This patient has no pictures in the folders chosen for claims (Setup, Definitions, Image Categories).");
+			pictureBoxPreview.BackColor=UiTheme.SurfaceSubtle;
+			if(PrefC.AtoZfolderUsed!=DataStorageType.InDatabase) {
+				try {
+					_patFolder=ImageStore.GetPatientFolder(_patient,ImageStore.GetPreferredAtoZpath());
+				}
+				catch(Exception ex) when(ex is ApplicationException || ex is IOException || ex is UnauthorizedAccessException) {
+					Logger.WriteLine("FB-4c: the images folder of patient "+PatNum+" was not found: "+ex.GetType().Name,"ClaimAttach");
+				}
+			}
+			FillPictures();
 		}
 
-		private void FillGrid(){
-			gridMain.BeginUpdate();
-			gridMain.Columns.Clear();
-			GridColumn col=new GridColumn(Lan.g(this,"Date"),100);
-			gridMain.Columns.Add(col);
-			col=new GridColumn(Lan.g(this,"Category"),120);
-			gridMain.Columns.Add(col);
-			col=new GridColumn(Lan.g(this,"Description"),300);
-			gridMain.Columns.Add(col);
-			gridMain.ListGridRows.Clear();
-			GridRow row;
-			_documentArray=Documents.GetAllWithPat(PatNum);
-			for(int i=0;i<_documentArray.Length;i++){
-				row=new GridRow();
-				row.Cells.Add(_documentArray[i].DateCreated.ToString());
-				row.Cells.Add(Defs.GetName(DefCat.ImageCats,_documentArray[i].DocCategory));
-			  row.Cells.Add(_documentArray[i].Description);
-				gridMain.ListGridRows.Add(row);
+		///<summary>The pictures under their folders (ClaimAttachPictures), their thumbnails loaded in the background.</summary>
+		private void FillPictures() {
+			List<Document> listDocuments=Documents.GetAllWithPat(PatNum).ToList();
+			//The mount positions of pictures in mounts, for their tooth numbers: the patient's mounts' items (read only when a picture is in one).
+			Dictionary<long,MountItem> dictMountItems=new Dictionary<long,MountItem>();
+			if(listDocuments.Any(x => x.MountItemNum>0)) {
+				foreach(Mount mount in Mounts.GetPatientData(PatNum)) {
+					foreach(MountItem mountItem in MountItems.GetItemsForMount(mount.MountNum)) {
+						dictMountItems[mountItem.MountItemNum]=mountItem;
+					}
+				}
 			}
-			gridMain.EndUpdate();
+			List<ClaimAttachPictureGroup> listGroups=ClaimAttachPictures.Build(listDocuments,Defs.GetDefsForCategory(DefCat.ImageCats),
+				ClaimAttachImageCats.GetDefNums(),dictMountItems,IsAttachable,x => x.ToShortDateString(),x => Tooth.DisplayRange(x),Lan.g(this,"Other"));
+			List<UI.ThumbnailPicker.Group> listPickerGroups=new List<UI.ThumbnailPicker.Group>();
+			foreach(ClaimAttachPictureGroup claimAttachPictureGroup in listGroups) {
+				UI.ThumbnailPicker.Group group=new UI.ThumbnailPicker.Group();
+				group.Title=claimAttachPictureGroup.FolderName;
+				foreach(ClaimAttachPicture claimAttachPicture in claimAttachPictureGroup.ListPictures) {
+					UI.ThumbnailPicker.Tile tile=new UI.ThumbnailPicker.Tile();
+					tile.Tag=claimAttachPicture.Document;
+					tile.Line1=claimAttachPicture.DateText;
+					tile.Line2=claimAttachPicture.TeethText;
+					group.ListTiles.Add(tile);
+				}
+				listPickerGroups.Add(group);
+			}
+			thumbnailPicker.SetGroups(listPickerGroups);
+			_=LoadThumbnailsAsync(thumbnailPicker.ListTiles.ToList(),thumbnailPicker.SizePicture);//its own catch
+		}
+
+		///<summary>Whether this window may attach the file: an image (also DICOM), or a text, Word or PDF file where Edit Claim allows them.</summary>
+		private bool IsAttachable(string fileName) {
+			if(ImageHelper.HasImageExtension(fileName) || ClaimAttachDicom.IsDicomFileName(fileName)) {
+				return true;
+			}
+			string extension=Path.GetExtension(fileName).ToLowerInvariant();
+			return (CanAttachTxt && extension==".txt") || (CanAttachDoc && (extension==".doc" || extension==".docx")) || (CanAttachPdf && extension==".pdf");
+		}
+
+		///<summary>Each tile's thumbnail (Documents.GetThumbnail, made once and kept in the patient's Thumbnails folder), fitted into a square, made
+		///off the UI thread and handed to the picker on it.</summary>
+		private async System.Threading.Tasks.Task LoadThumbnailsAsync(List<UI.ThumbnailPicker.Tile> listTiles,int sizePicture) {
+			try {
+				CancellationToken cancellationToken=_cancellationTokenSource.Token;
+				string patFolder=_patFolder;
+				Color colorBack=UiTheme.SurfaceSubtle;
+				foreach(UI.ThumbnailPicker.Tile tile in listTiles) {
+					if(cancellationToken.IsCancellationRequested) {
+						return;
+					}
+					Document document=(Document)tile.Tag;
+					Bitmap bitmapFitted=await System.Threading.Tasks.Task.Run(() => MakeThumbnail(document,patFolder,sizePicture,colorBack),cancellationToken);
+					if(cancellationToken.IsCancellationRequested || IsDisposed) {
+						bitmapFitted?.Dispose();
+						return;
+					}
+					thumbnailPicker.SetBitmap(tile,bitmapFitted,bitmapFitted==null ? Lan.g(this,"No picture") : "");
+				}
+			}
+			catch(OperationCanceledException) {
+				//the window closed
+			}
+			catch(ObjectDisposedException ex) {
+				Logger.WriteLine("FB-4c: thumbnails of patient "+PatNum+" stopped, the window closed: "+ex.GetType().Name,"ClaimAttach");
+			}
+		}
+
+		///<summary>The document's thumbnail fitted into a square of sizePicture (its proportions kept, the rest in colorBack); null when none.</summary>
+		private static Bitmap MakeThumbnail(Document document,string patFolder,int sizePicture,Color colorBack) {
+			if(patFolder=="") {
+				return null;
+			}
+			Bitmap bitmapThumb;
+			try {
+				bitmapThumb=Documents.GetThumbnail(document,patFolder);
+			}
+			catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException
+				|| ex is System.Runtime.InteropServices.ExternalException || ex is OutOfMemoryException || ex is ODException)
+			{
+				Logger.WriteLine("FB-4c: no thumbnail for document "+document.DocNum+": "+ex.GetType().Name,"ClaimAttach");
+				return null;
+			}
+			if(bitmapThumb==null) {
+				return null;
+			}
+			using(bitmapThumb) {
+				return FitInSquare(bitmapThumb,sizePicture,colorBack);
+			}
+		}
+
+		///<summary>The picture scaled to fit a square of size, centred, its proportions kept.</summary>
+		private static Bitmap FitInSquare(Image image,int size,Color colorBack) {
+			Bitmap bitmap=new Bitmap(size,size);
+			using Graphics g=Graphics.FromImage(bitmap);
+			using SolidBrush solidBrush=new SolidBrush(colorBack);
+			g.FillRectangle(solidBrush,0,0,size,size);
+			if(image.Width>0 && image.Height>0) {
+				float scale=Math.Min((float)size/image.Width,(float)size/image.Height);
+				int width=Math.Max(1,(int)(image.Width*scale));
+				int height=Math.Max(1,(int)(image.Height*scale));
+				g.InterpolationMode=System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+				g.DrawImage(image,new Rectangle((size-width)/2,(size-height)/2,width,height));
+			}
+			return bitmap;
+		}
+
+		private void thumbnailPicker_SelectionChanged(object sender,EventArgs e) {
+			UI.ThumbnailPicker.Tile tile=thumbnailPicker.GetTileCurrent();
+			_=ShowPreviewAsync(tile?.Tag as Document);//its own catch
+		}
+
+		private void thumbnailPicker_TilesActivated(object sender,EventArgs e) {
+			AttachSelected();
+		}
+
+		///<summary>The selected picture as the claim would get it (ClaimAttachImage: with its crop, rotation, flip and brightness; a DICOM file as its
+		///8-bit copy), read off the UI thread; only the newest one asked for is shown.</summary>
+		private async System.Threading.Tasks.Task ShowPreviewAsync(Document document) {
+			int countPreview=++_countPreviews;
+			SetPreview(null);
+			if(document==null || _patFolder=="") {
+				return;
+			}
+			try {
+				string patFolder=_patFolder;
+				CancellationToken cancellationToken=_cancellationTokenSource.Token;
+				Bitmap bitmap=await System.Threading.Tasks.Task.Run(() => MakePreview(document,patFolder),cancellationToken);
+				if(countPreview!=_countPreviews || IsDisposed || cancellationToken.IsCancellationRequested) {
+					bitmap?.Dispose();
+					return;
+				}
+				SetPreview(bitmap);
+			}
+			catch(OperationCanceledException) {
+				//the window closed
+			}
+			catch(ObjectDisposedException ex) {
+				Logger.WriteLine("FB-4c: no preview for document "+document.DocNum+", the window closed: "+ex.GetType().Name,"ClaimAttach");
+			}
+		}
+
+		private void SetPreview(Bitmap bitmap) {
+			Image imageOld=pictureBoxPreview.Image;
+			pictureBoxPreview.Image=bitmap;
+			imageOld?.Dispose();
+		}
+
+		///<summary>The picture's bytes as attached (local images folder or cloud storage), as a bitmap; null when it cannot be read or is not a picture.</summary>
+		private static Bitmap MakePreview(Document document,string patFolder) {
+			try {
+				byte[] arrayBytes;
+				if(ClaimAttachDicom.IsDicomFileName(document.FileName)) {
+					arrayBytes=ClaimAttachDicom.BuildClaimAttachFile(document,patFolder)?.FileBytes;
+				}
+				else {
+					if(!ImageHelper.HasImageExtension(document.FileName)) {
+						return null;
+					}
+					byte[] arrayBytesFile=CloudStorage.IsCloudStorage ? CloudStorage.Download(patFolder,document.FileName)
+						: File.ReadAllBytes(ODFileUtils.CombinePaths(patFolder,document.FileName));
+					arrayBytes=arrayBytesFile==null ? null : ClaimAttachImage.BuildFileBytes(document,arrayBytesFile);
+				}
+				if(arrayBytes==null || arrayBytes.Length==0) {
+					return null;
+				}
+				using MemoryStream memoryStream=new MemoryStream(arrayBytes);
+				using Image image=Image.FromStream(memoryStream);
+				return new Bitmap(image);
+			}
+			catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException
+				|| ex is System.Runtime.InteropServices.ExternalException || ex is OutOfMemoryException || ex is ODException || ex is InvalidOperationException)
+			{
+				Logger.WriteLine("FB-4c: no preview for document "+document.DocNum+": "+ex.GetType().Name,"ClaimAttach");
+				return null;
+			}
+		}
+
+		///<summary>Attaches the selected pictures in the order shown; closes with OK when at least one was attached. One that cannot be attached shows
+		///its message (SaveAttachment) and the rest are still attached.</summary>
+		private void AttachSelected() {
+			List<Document> listDocuments=thumbnailPicker.GetSelected().Select(x => (Document)x.Tag).ToList();
+			if(listDocuments.Count==0) {
+				MsgBox.Show(this,"Please select an image first.");
+				return;
+			}
+			foreach(Document document in listDocuments) {
+				SaveAttachment(document);
+			}
+			if(ListAttached.Count>0) {
+				DialogResult=DialogResult.OK;
+			}
+		}
+
+		private void FormImageSelectClaimAttach_FormClosing(object sender,FormClosingEventArgs e) {
+			_cancellationTokenSource.Cancel();
+			SetPreview(null);
 		}
 
 		///<summary>Returns an image from the clipboard. If no image is found or there was an error, then returns with a popup message.</summary>
@@ -129,6 +328,9 @@ namespace OpenPmsDental{
 					return;
 				}
 				SaveAttachment(document);
+				if(ListAttached.Count>0) {
+					DialogResult=DialogResult.OK;
+				}
 		}
 
 		///<summary>Imports the passed in Bitmap, disposes the Bitmap, then calls SaveAttachment for the imported image.</summary>
@@ -148,10 +350,13 @@ namespace OpenPmsDental{
 			}
 			bitmap.Dispose();
 			SaveAttachment(document);
+			if(ListAttached.Count>0) {
+				DialogResult=DialogResult.OK;
+			}
 		}
 
-		///<summary>Sets ClaimAttachNew to the passed in document and closes the form. Will show a popup message and return if there are any errors 
-		///with trying to save the passed in document.</summary>
+		///<summary>Sets ClaimAttachNew to the passed in document and adds it to ListAttached (FB-4c: the caller closes the window). Will show a popup
+		///message and return if there are any errors with trying to save the passed in document.</summary>
 		private void SaveAttachment(Document document){
 			ImgTypeAttached=ClaimAttachKinds.GetKindOfDocument(document.ImgType,document.FileName);//CLAIM-ENCLOSURES-2
 			if(PrefC.AtoZfolderUsed==DataStorageType.InDatabase) {
@@ -256,7 +461,7 @@ namespace OpenPmsDental{
 			ClaimAttachNew=new ClaimAttach();
 			ClaimAttachNew.DisplayedFileName=document.FileName;
 			ClaimAttachNew.ActualFileName=newName;
-			DialogResult=DialogResult.OK;
+			ListAttached.Add(new AttachedPicture { ClaimAttach=ClaimAttachNew,ImgType=ImgTypeAttached });
 		}
 
 		///<summary>CLAIM-DCM: attaches a DICOM document as an 8-bit JPEG copy (ClaimAttachDicom.BuildClaimAttachFile: the stored window, crop,
@@ -320,7 +525,7 @@ namespace OpenPmsDental{
 			ClaimAttachNew=new ClaimAttach();
 			ClaimAttachNew.DisplayedFileName=claimAttachDicomFile.DisplayedFileName;
 			ClaimAttachNew.ActualFileName=newName;
-			DialogResult=DialogResult.OK;
+			ListAttached.Add(new AttachedPicture { ClaimAttach=ClaimAttachNew,ImgType=ImgTypeAttached });
 		}
 
 		#region Snipping tool
@@ -549,20 +754,14 @@ namespace OpenPmsDental{
 			StartSnipping();
 		}
 
-		private void gridMain_CellDoubleClick(object sender,ODGridClickEventArgs e) {
-			if(gridMain.GetSelectedIndex()==-1){
-				return;
-			}
-			SaveAttachment(_documentArray[gridMain.GetSelectedIndex()]);
-		}
-
 		private void butOK_Click(object sender,System.EventArgs e) {
-			if(gridMain.GetSelectedIndex()==-1){
-				MsgBox.Show(this,"Please select an image first.");
-				return;
-			}
-			SaveAttachment(_documentArray[gridMain.GetSelectedIndex()]);
+			AttachSelected();
 		}
 
+		///<summary>FB-4c: one attachment made: the claim's row (ClaimNum not set) and the type of the image it was made from.</summary>
+		public class AttachedPicture {
+			public ClaimAttach ClaimAttach;
+			public ImageType ImgType;
+		}
 	}
 }

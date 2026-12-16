@@ -32,6 +32,11 @@ Counts are `[TestMethod]`/`[DataTestMethod]` attributes in the repository on 202
   servers.
 - **Pictures compared, not just code.** The tooth chart and the windows are drawn and compared with pictures the owner approved
   (`tests/WindowChecksTests/UiApproved/`).
+- **The program itself, started on a synthetic database.** `WindowChecksTests` starts the program (opt-in: `OPMS_WINDOW_CHECKS=1` and
+  `OPMS_WINDOW_CHECKS_DUMP`, the synthetic dump) and checks windows and modules as a person sees them; `OPMS_WINDOW_CHECKS_GROUPS` picks
+  groups, e.g. `FB4` (Account through every way a module moves, each module on the right side; [port note FB-4](../port-notes/FB-4.md)).
+  `SampleDumpTool` (`UiRefreshTests`, opt-in `OPMS_SAMPLE_DUMP=<file>`) writes that dump on any machine from the screenshots' fictional
+  practice.
 - **Every change is checked in full before it merges.** Each change is a small package: its own tests, an independent review, and then
   a full build and run of the 19 main suites on `main` before it is pushed. Work split into parallel tracks is checked differently:
   each track runs its build and the suites its change affects, and one `Full` run covers `main` once all the tracks have landed.

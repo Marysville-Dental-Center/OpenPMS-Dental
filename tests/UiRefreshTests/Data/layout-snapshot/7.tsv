@@ -636,13 +636,15 @@ OpenPmsDental/Forms/FormImagePicker.designer.cs	.			806,523
 OpenPmsDental/Forms/FormImageSelect.designer.cs	butOK	412,547	75,26	
 OpenPmsDental/Forms/FormImageSelect.designer.cs	gridMain	8,8	479,527	
 OpenPmsDental/Forms/FormImageSelect.designer.cs	.			495,581
-OpenPmsDental/Forms/FormImageSelectClaimAttach.designer.cs	butOK	486,547	85,26	
-OpenPmsDental/Forms/FormImageSelectClaimAttach.designer.cs	gridMain	8,8	445,527	
-OpenPmsDental/Forms/FormImageSelectClaimAttach.designer.cs	labelPasteImage	461,128	110,18	
-OpenPmsDental/Forms/FormImageSelectClaimAttach.designer.cs	butPasteImage	486,100	85,24	
-OpenPmsDental/Forms/FormImageSelectClaimAttach.designer.cs	butSnipTool	486,72	85,24	
-OpenPmsDental/Forms/FormImageSelectClaimAttach.designer.cs	butImport	486,44	85,24	
-OpenPmsDental/Forms/FormImageSelectClaimAttach.designer.cs	.			579,581
+OpenPmsDental/Forms/FormImageSelectClaimAttach.designer.cs	butOK	904,606	96,26	
+OpenPmsDental/Forms/FormImageSelectClaimAttach.designer.cs	thumbnailPicker	8,8	592,586	
+OpenPmsDental/Forms/FormImageSelectClaimAttach.designer.cs	pictureBoxPreview	608,8	288,586	
+OpenPmsDental/Forms/FormImageSelectClaimAttach.designer.cs	labelHint	8,606	592,26	
+OpenPmsDental/Forms/FormImageSelectClaimAttach.designer.cs	labelPasteImage	904,92	96,18	
+OpenPmsDental/Forms/FormImageSelectClaimAttach.designer.cs	butPasteImage	904,64	96,24	
+OpenPmsDental/Forms/FormImageSelectClaimAttach.designer.cs	butSnipTool	904,36	96,24	
+OpenPmsDental/Forms/FormImageSelectClaimAttach.designer.cs	butImport	904,8	96,24	
+OpenPmsDental/Forms/FormImageSelectClaimAttach.designer.cs	.			1008,640
 OpenPmsDental/Forms/FormImagingDevices.designer.cs	gridMain	8,35	1051,516	
 OpenPmsDental/Forms/FormImagingDevices.designer.cs	butAdd	1067,36	75,24	
 OpenPmsDental/Forms/FormImagingDevices.designer.cs	label2	8,8	128,23	
