@@ -14,9 +14,9 @@ there's attachment or not"). No schema change, no window change, the electronic 
 
 - **Every connection.** The box is on the paper claim, whatever the clearinghouse; an image attached in Edit Claim is an enclosure for all
   of them.
-- **The counts are not filled in.** Radiographs, Images and Models stay what staff type, so the 837's `PWK01` and the older forms' radiograph
-  boxes are unchanged. A count from the attached images, and a warning for radiographs By Mail, are open questions for the owner (the
-  design's last section).
+- **The counts are not filled in.** Radiographs, Images and Models stay what staff type, so the older forms' radiograph boxes are
+  unchanged. Radiographs from the attached images and a warning for attachments By Mail followed, for the OpenPMS API connection, in
+  [CLAIM-ENCLOSURES-2](CLAIM-ENCLOSURES-2.md).
 
 ## Tests
 

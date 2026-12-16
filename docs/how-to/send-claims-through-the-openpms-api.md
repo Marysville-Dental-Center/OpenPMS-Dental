@@ -53,6 +53,10 @@ The images attached to a claim go to the payer with it.
    nothing to type.
 4. **Save** and send the claim as usual. A faxed claim's images go by mail.
 
+An image added from the patient's radiographs tells the payer it is a radiograph, so there is no need to type a radiograph count for it.
+If a claim's attachments are set to **By Mail** but its payer takes them electronically, **Send** names the claims and asks whether to
+send them by mail anyway: choose **No**, open each claim, choose **Electronically** and send again.
+
 Counts and boxes (radiographs, EoB, narrative, perio chart) are still sent separately, as the page says. **Send Claims** warns about a
 claim with a file attached that the API cannot print, and, in its **Warnings** column, about what the payer requires for the claim's
 procedures that the claim does not show, e.g. "Payer requires radiographs for D2740". Add what is missing (the images, a count, a box or

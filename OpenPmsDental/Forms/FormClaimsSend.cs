@@ -25,6 +25,9 @@ namespace OpenPmsDental{
 		///<summary>The text ValidateClaims added to a claim's Missing Info for XConnect errors, so it can come off again when the problems are
 		///resolved in the Claim Validation window.</summary>
 		private Dictionary<long,string> _dictXConnectMissingData=new Dictionary<long,string>();
+		///<summary>CLAIM-ENCLOSURES-2: the validated claims whose attachments are set to By Mail although the payer takes them electronically (the
+		///OpenPMS API's payer list). Send asks before it sends them.</summary>
+		private HashSet<long> _hashSetClaimNumsByMailToElectronic=new HashSet<long>();
 		///<summary>The list of all claims regardless of any filters.  Filled on load.  Make sure to update this list with any updates (e.g. after validating claims)</summary>
 		private ClaimSendQueueItem[] _claimSendQueueItemArrayQueueAll;
 		///<summary></summary>
@@ -824,6 +827,9 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"No claims to send.");
 				return;
 			}
+			if(!ConfirmAttachmentsByMail()) {//CLAIM-ENCLOSURES-2
+				return;
+			}
 			if(!ApplyXConnectResultsToSelection()) {
 				return;
 			}
@@ -871,6 +877,21 @@ namespace OpenPmsDental{
 					}
 				}
 			}
+		}
+
+		///<summary>CLAIM-ENCLOSURES-2 (owner, 2026-12-16): when selected claims have their attachments set to By Mail although the payer takes them
+		///electronically through the OpenPMS API, asks, naming each claim, whether to send them by mail anyway. False when the user chose No:
+		///nothing is sent, so the claims can be set to Electronically first.</summary>
+		private bool ConfirmAttachmentsByMail() {
+			List<ClaimSendQueueItem> listClaimSendQueueItemsByMail=gridMain.SelectedTags<ClaimSendQueueItem>()
+				.FindAll(x => _hashSetClaimNumsByMailToElectronic.Contains(x.ClaimNum));
+			if(listClaimSendQueueItemsByMail.Count==0) {
+				return true;
+			}
+			List<string> listClaimLines=listClaimSendQueueItemsByMail
+				.Select(x => x.PatName+", "+x.DateService.ToShortDateString()+(string.IsNullOrWhiteSpace(x.Carrier) ? "" : ", "+x.Carrier)).ToList();
+			return MessageBox.Show(this,OpenPmsApiMailedAttachments.GetQuestion(listClaimLines),Lan.g(this,"Send Claims"),MessageBoxButtons.YesNo,
+				MessageBoxIcon.Warning)==DialogResult.Yes;
 		}
 
 		private ClaimSendQueueItem ValidateProvidersTerms(ClaimSendQueueItem claimSendQueueItems,List<Claim> listClaims) {
@@ -938,11 +959,22 @@ namespace OpenPmsDental{
 			if(OpenPmsApiClaimAttachments.IsApiConnection(clearinghouseClin)) {
 				List<Claim> listClaimsValid=listClaims.FindAll(x => listClaimSendQueueItemsToValidate.Exists(y => y.ClaimNum==x.ClaimNum && y.IsValid));
 				ClearinghouseApiClient clearinghouseApiClient=OpenPmsApiClaimsToSend.CreateClient();
-				Dictionary<long,string> dictWarnings=OpenPmsApiAttachmentRequirements.GetWarnings(OpenPmsApiAttachmentRequirements.GetClaimsToCheck(listClaimsValid),
-					clearinghouseApiClient.ListPayers,clearinghouseApiClient.GetAttachmentRequirements);
+				List<OpenPmsApiAttachmentRequirements.ClaimToCheck> listClaimsToCheck=OpenPmsApiAttachmentRequirements.GetClaimsToCheck(listClaimsValid);
+				//The payers are read once for both checks.
+				List<OpenPmsDentalBusiness.Api.ClearinghousePayer> listPayersRead=null;
+				Func<List<OpenPmsDentalBusiness.Api.ClearinghousePayer>> funcListPayers=() => listPayersRead??=clearinghouseApiClient.ListPayers();
+				Dictionary<long,string> dictWarnings=OpenPmsApiAttachmentRequirements.GetWarnings(listClaimsToCheck,funcListPayers,
+					clearinghouseApiClient.GetAttachmentRequirements);
+				//CLAIM-ENCLOSURES-2: attachments set to By Mail for a payer that takes them electronically.
+				HashSet<long> hashSetByMail=OpenPmsApiMailedAttachments.GetClaimNumsByMailToElectronic(listClaimsToCheck,funcListPayers);
 				foreach(ClaimSendQueueItem claimSendQueueItem in listClaimSendQueueItemsToValidate) {
 					if(dictWarnings.TryGetValue(claimSendQueueItem.ClaimNum,out string warningRequirements)) {
 						claimSendQueueItem.Warnings+=(claimSendQueueItem.Warnings==""?"":", ")+warningRequirements;
+					}
+					_hashSetClaimNumsByMailToElectronic.Remove(claimSendQueueItem.ClaimNum);
+					if(hashSetByMail.Contains(claimSendQueueItem.ClaimNum)) {
+						_hashSetClaimNumsByMailToElectronic.Add(claimSendQueueItem.ClaimNum);
+						claimSendQueueItem.Warnings+=(claimSendQueueItem.Warnings==""?"":", ")+OpenPmsApiMailedAttachments.TextWarning;
 					}
 				}
 			}

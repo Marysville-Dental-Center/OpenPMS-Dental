@@ -26,28 +26,71 @@ counts and boxes have not already decided Y.
 
 Nothing else changes: the counts stay what staff type (Open Dental's columns, no schema change), the older forms' radiograph boxes
 (`IsRadiographsAttached`, `RadiographsNumAttached`, `RadiographsNotAttached`) still print the radiograph count, and the electronic claim
-(the 837's PWK segment) is unchanged for every connection, so `X837AttachGoldenTests` still hold.
+(the 837's PWK segment) is unchanged by this rule for every connection, so `X837AttachGoldenTests` still hold. The section below changes
+`PWK01` for the OpenPMS API connection only.
 
-## Not built: open questions
+## Radiographs from the attached images (CLAIM-ENCLOSURES-2)
 
-Two related changes the clearinghouse session offered are left to the owner, since they go beyond the box:
+The owner, 2026-12-16, on the two questions this design left open: **"Yes, API connection only"** and **"Yes, warn at send"**
+([owner-questions.md](../decisions/owner-questions.md#claim-enclosures-2-radiographs-from-the-attached-images-and-a-by-mail-warning-2026-12-16)).
+Both are for the OpenPMS API connection only; other connections' 837 and checks are unchanged.
 
-1. **A radiograph count from the attached images.** Edit Claim could fill Radiographs from the attached images, so the 837's `PWK01` reads
-   `RB` (radiology films) rather than `OZ` (support data) for images alone, and the OpenPMS API's "payer requires radiographs" warning
-   would not show for a claim whose radiographs are attached. The attached image keeps no category (`claimattach` holds a file name and,
-   for DentalXChange, its reference), so the count would have to be decided when the image is attached, from the Imaging module's
-   category and a mount's films; and it changes the 837 for every connection. Recommended: only for the OpenPMS API connection, deciding
-   `PWK01` from the categories at attach time, without writing Radiographs. The API reads `PWK01` only for wording: `RB` makes the
-   images "radiographs" rather than "attachments" in a mailing's cover letter and a batch's images-by-mail line; which images go, and how,
-   follows `PWK02` alone. The payer's attachment rules are served to the program and enforced by no one else, so the "payer requires
-   radiographs" warning is the program's own check (`OpenPmsApiAttachmentRequirements`) and could count the attached radiographs itself.
-2. **A warning when radiographs are marked By Mail for a payer that takes them electronically.** Send Claims would warn before sending
-   such a claim to the OpenPMS API (the API refuses By Mail for a payer's electronic form).
+### The image's type, kept when it is attached
+
+Edit Claim's **Add** attaches a copy of one of the patient's images (`FormImageSelectClaimAttach`). The copy keeps no link to its image, and
+Open Dental's `claimattach` rows are deleted and written again on every save of the claim, so the program keeps the type of the image each
+copy was made from in a fork-only table, keyed by the copy's file name (`ActualFileName`, unique, made by the program):
+
+- **`claimattachkind`** (`ClaimAttachKindNum`, `ActualFileName` varchar(255), `ImgType` tinyint), created empty by the SQL step
+  `2026121601_claim_attach_kinds.sql` (level 2026121601; `ClaimAttachKindTables`). Edit Claim writes a row when it attaches an image
+  (`ClaimAttachKinds.Upsert`); a file attached again keeps its last type. No schema change to Open Dental's tables.
+- **The type** is the image's own, as the Imaging module keeps it (`document.ImgType`: Radiograph, Photo, Document, Attachment, File),
+  and Radiograph for a DICOM file (the program attaches its 8-bit copy; DICOM is the radiographs' format). The Imaging module's folders
+  (image categories) are the practice's own names, so they are not read. An image pasted, snipped or imported in the picker is saved as
+  a claim attachment document (Attachment), so it is not a radiograph; neither is the perio chart.
+- Radiographs stays what staff type; Open Dental's **Add** still adds one to it for each image, as before.
+
+### What the electronic claim says
+
+For the OpenPMS API connection, `PWK01` is Open Dental's from the counts and boxes, then **`RB`** (radiology films) when an attached image
+was recorded as a radiograph, unless models (`DA`) take it, as a models count does in Open Dental; then `OZ` for other images alone, as
+before. The API reads `PWK01` only for wording: `RB` makes the images "radiographs" rather than "attachments" in a mailing's cover letter
+and a batch's images-by-mail line; which images go, and how, follows `PWK02` alone, so the API needs no change.
+
+The requirement check in Send Claims (`OpenPmsApiAttachmentRequirements`) counts an attached radiograph as radiographs (`RB`), so "Payer
+requires radiographs" no longer shows for a claim whose radiographs are attached. It also reads the claims' attached images itself now:
+the claim list Send Claims reads carries none, so before, images alone never counted as support data (`OZ`) in that check (a bug fixed
+here).
+
+### Attachments set to Mail for a payer that takes them electronically
+
+Send Claims checks, for each claim validated for the OpenPMS API, whether it has something attached
+(`OpenPmsApiClaimAttachments.HasAttachments`: an image, a count or a box) with its attachments set to **By Mail**, while the claim's payer
+takes attachments electronically (`OpenPmsApiMailedAttachments`). The payer is the API's (`listClearinghousePayers`, the one listing the
+claim's carrier or its electronic ID, as the requirement check finds it; the payers are read once for both checks). It takes them
+electronically when its `Electronic` channel carries `Claims837` and `Attachments` in `Transactions`, is not `Down` or `Disabled`, and its
+`AttachmentLimits` do not say `Supported` false.
+
+- **The Warnings column** says "Attachments set to Mail, but the payer takes them electronically" (after Open Dental's own "Attachments set
+  to Mail").
+- **Send** asks before it sends such claims, naming each (the patient, the date of service, the carrier, at most 15 lines): "These claims
+  have their attachments set to By Mail, but the payer takes them electronically: ... To send the images with the claim, choose No, open
+  each claim and set its attachments to Electronically. Send them by mail anyway?" **No** sends nothing; **Yes** sends them as they are.
+- Any attachment counts, not only radiographs: the payer refuses images by mail the same way whatever they are.
+- A payer the API does not know, or an API that cannot be reached, gives no warning and no question (the reason is logged, IDs only).
 
 ## Tests
 
 - `M2CLAIMFORMTests/ClaimEnclosuresTests`: the rule, each condition alone, By Mail alone, blanks and nulls.
 - `M2CLAIMFORMTests/EnclosuresPrintDbTests`: a synthetic claim printed on the installed ADA 2024 form: N with nothing attached, Y with one
   image in its list and no count, Y with only an attachment ID.
+- `ForkMigrationTests/ClaimAttachKindStepTests`: step 2026121601 is the SQL file at its level, its statement the table's declaration
+  character for character, the table a fork table read whole by `ClaimAttachKind`, the adoption rule, this design, the README and
+  `new-database.sql` name it; on a scratch database the table is made as declared, a file has one kind, and a second run changes nothing.
+- `OpenPmsApiTests/MailedAttachmentsTests` (no database): which payer channel takes attachments, only the claims By Mail to such a payer, the
+  payers read once and not at all with no claim By Mail, an API that fails gives no warning, the question's lines; the type kept (DICOM a
+  radiograph), the names that can be kept, which attachments are radiographs, radiographs in the requirement check's report types.
+- `GoldenOutputTests/X837AttachGoldenTests`: an attached radiograph writes `PWK*RB*EL` to the API, a photo `OZ`, models still `DA`; another
+  5010 clearinghouse writes no PWK for images alone, as before.
 
-Port note: [CLAIM-ENCLOSURES](../port-notes/CLAIM-ENCLOSURES.md).
+Port notes: [CLAIM-ENCLOSURES](../port-notes/CLAIM-ENCLOSURES.md), [CLAIM-ENCLOSURES-2](../port-notes/CLAIM-ENCLOSURES-2.md).

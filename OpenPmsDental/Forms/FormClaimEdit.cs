@@ -2738,6 +2738,8 @@ namespace OpenPmsDental{
 				}
 			}
 			_claim.Attachments.Add(formImageSelectClaimAttach.ClaimAttachNew);
+			//CLAIM-ENCLOSURES-2: the image's type, kept by the attachment's file name, so the claim to the OpenPMS API says radiographs (PWK01 RB).
+			ClaimAttachKinds.Upsert(formImageSelectClaimAttach.ClaimAttachNew.ActualFileName,formImageSelectClaimAttach.ImgTypeAttached);
 			FillAttachments();
 			if(textRadiographs.IsValid()) {
 				int radiographs=PIn.Int(textRadiographs.Text);

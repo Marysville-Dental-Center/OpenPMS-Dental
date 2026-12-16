@@ -24,6 +24,13 @@ the program sends, and when, in the [privacy statement](../privacy.md).
 - **The Enclosures box says Y when the claim has anything attached** (owner, 2026-12-16): box 39 of the ADA claim forms now also counts
   the images attached in Edit Claim and an attachment ID, so a claim with its images attached no longer needs a radiograph count typed to
   print Y ([port note CLAIM-ENCLOSURES](../port-notes/CLAIM-ENCLOSURES.md)).
+- **Attached radiographs are sent as radiographs** (owner, 2026-12-16): for the OpenPMS API, an image attached in Edit Claim from a
+  radiograph tells the payer radiographs, without a count typed, and the "Payer requires radiographs" warning counts it
+  ([port note CLAIM-ENCLOSURES-2](../port-notes/CLAIM-ENCLOSURES-2.md)).
+- **Send Claims asks before sending attachments by mail to a payer that takes them electronically** (owner, 2026-12-16): the claims are
+  named, so they can be set to Electronically first
+  ([how-to](../how-to/send-claims-through-the-openpms-api.md#attachments)).
+- **A new table for this:** the update adds `claimattachkind` (step 2026121601), empty.
 
 ### Updates and the release key
 

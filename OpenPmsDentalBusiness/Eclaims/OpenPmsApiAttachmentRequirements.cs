@@ -22,6 +22,9 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			public List<string> ListProcCodes=new List<string>();
 			///<summary>The report types the claim shows (GetReportTypesOnClaim).</summary>
 			public HashSet<string> HashSetTypesOnClaim=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+			///<summary>CLAIM-ENCLOSURES-2: the claim has something attached (OpenPmsApiClaimAttachments.HasAttachments) and its attachments are set to
+			///By Mail.</summary>
+			public bool IsAttachmentsByMail;
 		}
 
 		///<summary>The claims to check, from the practice database: each claim's carrier (its plan's) and the codes sent for its procedures (a
@@ -33,8 +36,16 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			}
 			List<ClaimProc> listClaimProcs=ClaimProcs.RefreshForClaims(listClaims.Select(x => x.ClaimNum).ToList());
 			Dictionary<long,InsPlan> dictPlans=InsPlans.GetPlans(listClaims.Select(x => x.PlanNum).Distinct().ToList()).ToDictionary(x => x.PlanNum);
+			//CLAIM-ENCLOSURES-2: the claims' images in Edit Claim's list (the claim list carries none) and which were attached from radiographs.
+			List<ClaimAttach> listClaimAttaches=ClaimAttachKinds.GetAttachmentsForClaims(listClaims.Select(x => x.ClaimNum).ToList());
+			HashSet<string> hashSetRadiographFiles=new HashSet<string>(
+				ClaimAttachKinds.GetRadiographFileNames(listClaimAttaches.Select(x => x.ActualFileName??"").ToList()),StringComparer.Ordinal);
 			foreach(Claim claim in listClaims) {
-				ClaimToCheck claimToCheck=new ClaimToCheck { ClaimNum=claim.ClaimNum,HashSetTypesOnClaim=GetReportTypesOnClaim(claim) };
+				Claim claimWithAttaches=claim.Copy();
+				claimWithAttaches.Attachments=listClaimAttaches.Where(x => x.ClaimNum==claim.ClaimNum).ToList();
+				bool hasRadiographImage=ClaimAttachKinds.HasRadiograph(claimWithAttaches.Attachments,hashSetRadiographFiles);
+				ClaimToCheck claimToCheck=new ClaimToCheck { ClaimNum=claim.ClaimNum,HashSetTypesOnClaim=GetReportTypesOnClaim(claimWithAttaches,hasRadiographImage),
+					IsAttachmentsByMail=ClaimAttaches.HasFlag(claim.AttachedFlags,ClaimAttaches.FlagMail) && OpenPmsApiClaimAttachments.HasAttachments(claimWithAttaches) };
 				if(dictPlans.TryGetValue(claim.PlanNum,out InsPlan? insPlan)) {
 					claimToCheck.CarrierNum=insPlan.CarrierNum;
 					claimToCheck.ElectId=Carriers.GetCarrier(insPlan.CarrierNum)?.ElectID??"";
@@ -66,6 +77,12 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		///<summary>The report types the claim shows in Edit Claim: the attachment boxes (EoB, Narrative, Perio Chart, Misc Support Data), the counts
 		///(radiographs, images, models), the images in its list (support data) and its narrative text.</summary>
 		public static HashSet<string> GetReportTypesOnClaim(Claim claim) {
+			return GetReportTypesOnClaim(claim,hasRadiographImage:false);
+		}
+
+		///<summary>As GetReportTypesOnClaim(claim), and radiographs (RB) when an image in its list was attached from a radiograph (CLAIM-ENCLOSURES-2:
+		///the 837 to the OpenPMS API says RB for it).</summary>
+		public static HashSet<string> GetReportTypesOnClaim(Claim claim,bool hasRadiographImage) {
 			HashSet<string> hashSetTypes=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 			string flags=claim.AttachedFlags??"";
 			if(flags.Contains("EoB")) {
@@ -83,7 +100,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			if(claim.AttachedImages>0) {
 				hashSetTypes.Add("XP");
 			}
-			if(claim.Radiographs>0) {
+			if(claim.Radiographs>0 || hasRadiographImage) {
 				hashSetTypes.Add("RB");
 			}
 			if(claim.AttachedModels>0) {

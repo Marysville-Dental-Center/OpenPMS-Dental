@@ -901,6 +901,10 @@ namespace OpenPmsDentalBusiness
 				if(isOpenPmsApi) {
 					//CH-ATTACH: the images attached in Edit Claim go with the claim through the OpenPMS API; its attachment ID is the program's own and
 					//never makes a PWK by itself.
+					//CLAIM-ENCLOSURES-2 (owner, 2026-12-16): an image attached from a radiograph says radiographs, as a typed count does; models stay DA.
+					if(pwk01!="RB" && pwk01!="DA" && ClaimAttachKinds.HasRadiograph(claim.Attachments)) {
+						pwk01="RB";//Radiology Films
+					}
 					if(claim.Attachments!=null && claim.Attachments.Count>0 && pwk01.Trim()=="") {
 						pwk01="OZ";//Support Data for Claim
 					}

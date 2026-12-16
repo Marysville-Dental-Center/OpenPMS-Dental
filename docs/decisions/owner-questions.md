@@ -2877,10 +2877,20 @@ polls stay unmarked, since they run only while the user is active
 The owner, 2026-12-16, passed on by the clearinghouse session, about the claim's Radiographs count and the ADA form's Enclosures box (box
 39): **"Fix this from the openpms. It can infer y/n based on whether there's attachment or not"**. The printed claim now prints Y when the
 claim has anything attached: as before a count or box in Edit Claim's Attachments group, and now also an image in its attached images list
-or an attachment ID; N when it has nothing. The counts stay what staff type and the electronic claim is unchanged. Still open for the owner:
-a radiograph count (or the 837's report type) from the attached images, and a Send Claims warning for radiographs By Mail to a payer that
-takes them electronically ([claim-enclosures.md](../specs/claim-enclosures.md#not-built-open-questions);
+or an attachment ID; N when it has nothing. The counts stay what staff type and the electronic claim is unchanged. The two questions left
+open were answered the same day (below) ([claim-enclosures.md](../specs/claim-enclosures.md);
 [port note CLAIM-ENCLOSURES](../port-notes/CLAIM-ENCLOSURES.md)).
+
+## CLAIM-ENCLOSURES-2: radiographs from the attached images, and a By Mail warning (2026-12-16)
+
+The owner, 2026-12-16, passed on by the clearinghouse session, chose from the options it gave: **"Yes, API connection only"**: for the
+OpenPMS API connection only, the electronic claim says radiographs (`PWK01` `RB`) from the attached images' type, recorded when each image
+is attached; Radiographs stays what staff type and other connections' 837 is unchanged. And **"Yes, warn at send"**: Send Claims warns,
+naming the claim, when its attachments are set to By Mail to a payer that takes attachments electronically, so staff mark them
+Electronically before it goes. The image's type is kept in the fork table `claimattachkind` (step 2026121601); the payer's electronic
+channel is read from the API's payer list; Send asks before sending such claims
+([claim-enclosures.md](../specs/claim-enclosures.md#radiographs-from-the-attached-images-claim-enclosures-2);
+[port note CLAIM-ENCLOSURES-2](../port-notes/CLAIM-ENCLOSURES-2.md)).
 
 ## Common rule: ask the owner about what is theirs to decide (2026-12-13)
 

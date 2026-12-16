@@ -20,6 +20,9 @@ namespace OpenPmsDental{
 		private Document[] _documentArray;
 		///<summary>If DialogResult==OK, then this will contain the new ClaimAttach with the filename that the file was saved under.  File will be in the EmailAttachments folder.  But ClaimNum will not be set.</summary>
 		public ClaimAttach ClaimAttachNew;
+		///<summary>CLAIM-ENCLOSURES-2: if DialogResult==OK, the type of the image ClaimAttachNew was made from (ClaimAttachKinds.GetKindOfDocument),
+		///which Edit Claim records for the attachment's file.</summary>
+		public ImageType ImgTypeAttached=ImageType.Document;
 		///<summary>Set to true to allow TXT files.</summary>
 		public bool CanAttachTxt=false;
 		///<summary>Set to true to allow DOC/DOCX files.</summary>
@@ -150,6 +153,7 @@ namespace OpenPmsDental{
 		///<summary>Sets ClaimAttachNew to the passed in document and closes the form. Will show a popup message and return if there are any errors 
 		///with trying to save the passed in document.</summary>
 		private void SaveAttachment(Document document){
+			ImgTypeAttached=ClaimAttachKinds.GetKindOfDocument(document.ImgType,document.FileName);//CLAIM-ENCLOSURES-2
 			if(PrefC.AtoZfolderUsed==DataStorageType.InDatabase) {
 				MsgBox.Show(this,"Error. Not using AtoZ images folder.");
 				return;

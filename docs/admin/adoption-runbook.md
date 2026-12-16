@@ -882,6 +882,9 @@ person reads them all):
   empty;
 - this program's own table of procedure button visits (step 2026121101, a SQL step, FB-3e): `TableAdded` for `procbuttonitemvisit` (0
   rows: Edit Procedure Button writes a row for each button code given a visit); step 4's row check prints it under "Fork tables:", empty;
+- this program's own table of claim attachment kinds (step 2026121601, a SQL step, CLAIM-ENCLOSURES-2): `TableAdded` for `claimattachkind`
+  (0 rows: Edit Claim writes a row for each image it attaches from the patient's images); step 4's row check prints it under "Fork tables:",
+  empty;
 - the routine maintenance round-2 columns (step 2026120401, a SQL step, MAINT-2): nothing to change, since the maintenance steps above
   created the tables with `maintstep.ImageFileName`, `maintfield.FailingAnswer` and `maintrecord.CorrectiveActions` already;
 - this program's own settings table (step 2026112911, a SQL step): `TableAdded` for `forksetting` (0 rows; an Open Dental database has no

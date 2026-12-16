@@ -76,6 +76,29 @@ namespace GoldenOutputTests {
 			Assert.AreEqual(0,GetSegments(GenerateBatch(isApi:false),"PWK").Count);
 		}
 
+		///<summary>CLAIM-ENCLOSURES-2: an image attached from a radiograph (its type kept in claimattachkind) says radiographs (RB) to the API without a
+		///count; a photo stays support data (OZ); models still win (DA). Another 5010 clearinghouse is unchanged: images alone write no PWK.</summary>
+		[TestMethod]
+		public void AttachedRadiograph_Api_Rb_Photo_Oz_OtherConnection_Unchanged() {
+			ClaimAttachKinds.Upsert("100_bitewing-right.jpg",ImageType.Radiograph);
+			ClaimAttachKinds.Upsert("100_smile.jpg",ImageType.Photo);
+			try {
+				SetClaim("Elect","",0,"bitewing-right.jpg");
+				CollectionAssert.AreEqual(new[] { "PWK*RB*EL***AC*"+Id+"~" },GetSegments(GenerateBatch(isApi:true),"PWK"));
+				Assert.AreEqual(0,GetSegments(GenerateBatch(isApi:false),"PWK").Count);
+				SetClaim("Elect","",0,"smile.jpg");
+				CollectionAssert.AreEqual(new[] { "PWK*OZ*EL***AC*"+Id+"~" },GetSegments(GenerateBatch(isApi:true),"PWK"));
+				Claim claim=Claims.GetClaim(GoldenData.ClaimNum);
+				claim.AttachedModels=1;
+				claim.Attachments=new List<ClaimAttach> { new ClaimAttach { DisplayedFileName="bitewing-right.jpg",ActualFileName="100_bitewing-right.jpg" } };
+				Claims.Update(claim);
+				CollectionAssert.AreEqual(new[] { "PWK*DA*EL***AC*"+Id+"~" },GetSegments(GenerateBatch(isApi:true),"PWK"));
+			}
+			finally {
+				DataCore.NonQ("DELETE FROM claimattachkind WHERE ActualFileName IN ('100_bitewing-right.jpg','100_smile.jpg')");
+			}
+		}
+
 		///<summary>Radiographs counted and By Mail: the report type and transmission are Open Dental's (RB, BM); the ID is the program's, never "00".</summary>
 		[TestMethod]
 		public void RadiographsByMail_Api_RbBmWithTheProgramsId_OtherConnection_Unchanged() {
