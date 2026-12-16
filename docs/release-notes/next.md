@@ -60,7 +60,8 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   sure by its own clock, and now also when it could not; after a sign-out, a revocation or a copied token, the user logs off and signs in
   again. The event stream's reconnect on an unattended computer no longer keeps its session open
   ([how-to](../how-to/set-up-the-openpms-api.md)).
-- **The OpenPMS API this version needs:** the API service OpenPMS-Dental-API-Service `65dfd01` or later, deployed alongside it
+- **The OpenPMS API this version needs:** the API service OpenPMS-Dental-API-Service `08cfb12` or later (the weekly signal purge;
+  `65dfd01` for the rest), deployed alongside it
   (specification OpenPMS-Dental-API `b258ec8`, the program's pin). With an older service the program behaves as 0.4: it decides by its
   own clock how a refused session ended. The **Patient portal** rows of the Patient App tab appear once the service has `83419fb`.
 
@@ -80,16 +81,14 @@ version check (the database holds a step they do not know) until this version is
    **Sign and Publish**. A release key made over Remote Desktop with 0.4 is replaced first (**Replace Release Key**, "Updates and the
    release key" above).
 5. **The workstations update** at their next start.
-6. **Then the OpenPMS API:** the API service at `65dfd01` or later, its `db/` pinned to this release's commit, deployed with its
-   `openpms-api-deploy`; its `db apply` finds the program's steps already applied and runs the API's grants. The service must also list the workflow
-   feature `SignalPurge` (the weekly signal purge), with its two grants on `signalod` and `sigmessage` applied: until it is deployed,
-   nothing purges old signals. Until then the API service of
-   0.4 keeps working with this version, which decides by its own clock how a refused session ended.
+6. **Then the OpenPMS API:** the API service at `08cfb12` or later, its `db/` pinned to this release's commit, deployed with its
+   `openpms-api-deploy`; its `db apply` finds the program's steps already applied and runs the API's grants, which now include the weekly signal
+   purge's `signalod` `SELECT, INSERT, DELETE` and `sigmessage` `SELECT, DELETE` (the service refuses to start without them). Until then the
+   API service of 0.4 keeps working with this version, which decides by its own clock how a refused session ended, but nothing purges
+   old signals; the new service's first run deletes everything old.
 
 ## To do before the release
 
-- Name here the API service commit that builds the weekly signal purge (`SignalPurge`, OpenPMS-Dental-API-Service design `0891e04`), in
-  "The OpenPMS API this version needs" and in step 6 above.
 - Re-render the how-to picture of **Setup** > **eForms**, **Patient App** tab (`howto-eforms-patient-app.png`, EFormsWindowGallery
   `HowToScreenshots_EForms`) on a connected desktop, so it shows the **Patient portal** rows; the release renames this file without
   this section.

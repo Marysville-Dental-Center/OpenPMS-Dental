@@ -4,7 +4,7 @@ The design: [signal-purge-api.md](../specs/signal-purge-api.md); the owner's dec
 [owner-questions.md](../decisions/owner-questions.md#signal-purge-the-weekly-signal-purge-runs-in-the-openpms-api-2026-12-16)
 (2026-12-16: "Moving the weekly signal purge to the OpenPMS API do this now"). The API's part: specification OpenPMS-Dental-API
 `5aa80ae` (the job type `SignalPurge`, feature `SignalPurge` on `/workflow/jobs`) and the service design OpenPMS-Dental-API-Service
-`0891e04` (`docs/signal-purge.md`), built by the API service's session.
+`0891e04` (`docs/signal-purge.md`), built by the API service's session as `08cfb12`.
 
 ## Done
 
@@ -20,6 +20,5 @@ The design: [signal-purge-api.md](../specs/signal-purge-api.md); the owner's dec
 
 ## Not done here
 
-- The API's job, its grants (`signalod` `DELETE`, `sigmessage` `DELETE`) and its tests: the API service's session builds them from
-  the service design. This release ships with the service that lists `SignalPurge`; until it is deployed nothing purges, and its first
-  run deletes everything old.
+- The API's job, its grants (`signalod` `SELECT, INSERT, DELETE` and `sigmessage` `SELECT, DELETE`) and its tests: built in the API service, `08cfb12`. This release
+  ships with that service; until it is deployed nothing purges, and its first run deletes everything old.

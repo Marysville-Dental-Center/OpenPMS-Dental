@@ -305,8 +305,8 @@ Built after 0.4 (tagged on 2026-12-13); the release notes collect them in [relea
 - **The weekly signal purge runs in the OpenPMS API** (SIGNAL-PURGE; owner, 2026-12-16: "Moving the weekly signal purge to the OpenPMS
   API do this now"): the API's workflow job `SignalPurge` deletes old signals and acknowledged messages once a week, as the program did
   at the first start-up of the week; the program no longer does. The program's part is built
-  ([design](specs/signal-purge-api.md), [port note](port-notes/SIGNAL-PURGE.md)); the API service's part is being built from its
-  design, and the release ships with it.
+  ([design](specs/signal-purge-api.md), [port note](port-notes/SIGNAL-PURGE.md)); the API service's part is built
+  (OpenPMS-Dental-API-Service `08cfb12`), and the release ships with it.
 
 ## Released in 0.4
 

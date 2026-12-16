@@ -1,7 +1,7 @@
 # The weekly signal purge runs in the OpenPMS API (SIGNAL-PURGE)
 
 Package **SIGNAL-PURGE**. **Date:** 2026-12-16. **Status: built** on the program's side ([port note SIGNAL-PURGE](../port-notes/SIGNAL-PURGE.md));
-the API's side is specified and designed, and is built by the API service's session.
+the API's side is built too (OpenPMS-Dental-API-Service `08cfb12`, by the API service's session; not yet deployed).
 
 The owner, 2026-12-16: "Moving the weekly signal purge to the OpenPMS API do this now", the roadmap item CATCHUP-PROG's audit found
 ([catch-up-program.md](catch-up-program.md#6-the-weekly-signal-purge)), under the standing rule "Periodic work runs in the OpenPMS API"
@@ -50,9 +50,12 @@ Written from here, as the rule "A new feature's API part is written from here" s
 
 - **Specification** OpenPMS-Dental-API `5aa80ae`: the job type `SignalPurge` in `listWorkflowJobTypes`, its section "The weekly
   signal purge", `deleteWorkflowJob`'s `409` `job_required` for it, the feature `SignalPurge` on `/workflow/jobs`, and the decision.
-- **Service design** OpenPMS-Dental-API-Service `0891e04` (`docs/signal-purge.md`): the module, its SQL, the grants (`signalod`
-  `DELETE` beside its `INSERT`; `sigmessage` `DELETE`), and its tests. The clearinghouse session, which builds the API service,
-  builds it. The owner applies the two grants at that deploy.
+- **Service design** OpenPMS-Dental-API-Service `0891e04` (`docs/signal-purge.md`): the module, its SQL, the grants and its tests.
+  The clearinghouse session, which builds the API service, built it as `08cfb12`. The grants are `signalod` `SELECT, INSERT, DELETE` and `sigmessage` `SELECT, DELETE`: the API
+  holds no database-wide read, and a delete whose condition reads a column needs `SELECT` on it. The owner applies them at that
+  deploy. The API's database sessions are in UTC, so where the program used `NOW()` the job uses the same instant in the database
+  server's own time zone (`CONVERT_TZ(UTC_TIMESTAMP(), '+00:00', @@global.time_zone)`): the preference and the two-day ages match
+  the program's exactly.
 
 The program needs no new API operation and no change to its specification pin. Nothing is shown for a run that goes well; a run that
 fails raises the job's `JobFailed` workflow alert, which the program's Alerts menu shows, as for every API job.
