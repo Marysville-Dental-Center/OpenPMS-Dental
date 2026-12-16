@@ -209,7 +209,8 @@ namespace OpenPmsDental{
 			LayoutManager.Add(controlFamily,splitContainer.Panel1);
 			//contrFamilyEcw
 			controlFamilyEcw=new ControlFamilyEcw() { Visible=false };
-			controlFamily.Dock=DockStyle.Fill;
+			controlFamilyEcw.Dock=DockStyle.Fill;//FB-4d: was controlFamily, which put Family's own docking back after the layout manager took it, so
+			//Family filled the whole module area over a module shown on the right side
 			LayoutManager.Add(controlFamilyEcw,splitContainer.Panel1);
 			//contrAccount
 			controlAccount=new ControlAccount() { Visible=false };

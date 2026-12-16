@@ -210,8 +210,7 @@ namespace OpenPmsDental.UI {
 			}
 			set{
 				_panel1MinSize96=(int)LayoutManager.UnscaleF(value);
-				SplitterDistance=SplitterDistance;//this run logic to adjust splitter if it's in an unacceptable spot.
-				LayoutPanels();
+				LayoutPanels();//FB-4d: the panels honour the new minimum; the distance asked for is kept (see SplitterDistance)
 				Invalidate();
 			}
 		}
@@ -227,7 +226,6 @@ namespace OpenPmsDental.UI {
 			}
 			set{
 				_panel2MinSize96=(int)LayoutManager.UnscaleF(value);
-				SplitterDistance=SplitterDistance;
 				LayoutPanels();
 				Invalidate();
 			}
@@ -258,28 +256,14 @@ namespace OpenPmsDental.UI {
 					//then we want to work with real screen coords, not conversion from 96dpi
 					return _splitterDistDragging;
 				}
-				int splitterDist=LayoutManager.Scale(_splitterDist96);
-				return splitterDist;
+				return ClampToSize(LayoutManager.Scale(_splitterDist96));//where the splitter is at the current size
 			}
 			set{
 				//this happens on mouse up, but not during mouse drag
-				int splitterDist=value;
-				int panel1MinSize=Panel1MinSize;//scaled
-				int panel2MinSize=Panel2MinSize;
-				int splitterWidth=SplitterWidth;
-				if(splitterDist<panel1MinSize){
-					splitterDist=panel1MinSize;
-				}
-				if(Orientation==Orientation.Vertical){
-					if(splitterDist>Width-panel2MinSize-splitterWidth){
-						splitterDist=Width-panel2MinSize-splitterWidth;
-					}
-				}
-				else{//horizontal
-					if(splitterDist>Height-panel2MinSize-splitterWidth){
-						splitterDist=Height-panel2MinSize-splitterWidth;
-					}
-				}
+				//FB-4d: the distance asked for is kept, limited only by Panel1MinSize; the current size limits where the splitter is drawn (the getter,
+				//LayoutPanels), not what is kept. Before, a container laid out briefly small (a module moved to its own window, to the right side or back)
+				//kept the distance it was squeezed to, so Account's list stayed 60 px high under a full-height Communications Log until a restart.
+				int splitterDist=Math.Max(value,Panel1MinSize);
 				int splitterDist96=(int)LayoutManager.UnscaleF(splitterDist);
 				if(splitterDist96==_splitterDist96){
 					return;//no change
@@ -379,7 +363,7 @@ namespace OpenPmsDental.UI {
 			_isMouseDown=true;
 			Invalidate();//the splitter's line in Accent while dragging
 			_pointMouseDown=e.Location;
-			_splitterDistWhenMouseDown=LayoutManager.Scale(_splitterDist96);
+			_splitterDistWhenMouseDown=ClampToSize(LayoutManager.Scale(_splitterDist96));//where it is drawn (FB-4d; not the getter, which gives the drag now)
 			if(Orientation==Orientation.Vertical){
 				Cursor=Cursors.VSplit;
 			}
@@ -432,7 +416,7 @@ namespace OpenPmsDental.UI {
 				Cursor=Cursors.Default;
 				return;
 			}
-			SplitterDistance=_splitterDistDragging;//if this is an unacceptable value due to min sizes, then the setter will handle it.
+			SplitterDistance=ClampToSize(_splitterDistDragging);//the user's choice, where the splitter could be drawn at this size
 			Cursor=Cursors.Default;
 		}
 		#endregion Methods - Mouse
@@ -455,6 +439,28 @@ namespace OpenPmsDental.UI {
 		#endregion Methods - Public
 
 		#region Methods - Private
+		///<summary>FB-4d: the distance limited by the minimum sizes at the container's current size (scaled pixels), as Open Dental's setter limited it.</summary>
+		private int ClampToSize(int splitterDist){
+			int panel1MinSize=Panel1MinSize;//scaled
+			int panel2MinSize=Panel2MinSize;
+			int splitterWidth=SplitterWidth;
+			if(splitterDist<panel1MinSize){
+				splitterDist=panel1MinSize;
+			}
+			//Then panel 2's minimum, which wins when the two do not fit (Open Dental's order).
+			if(Orientation==Orientation.Vertical){
+				if(splitterDist>Width-panel2MinSize-splitterWidth){
+					splitterDist=Width-panel2MinSize-splitterWidth;
+				}
+			}
+			else{//horizontal
+				if(splitterDist>Height-panel2MinSize-splitterWidth){
+					splitterDist=Height-panel2MinSize-splitterWidth;
+				}
+			}
+			return splitterDist;
+		}
+
 		private void LayoutPanels(){
 			if(panel1 is null){
 				return;

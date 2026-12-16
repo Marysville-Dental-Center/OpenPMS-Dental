@@ -140,7 +140,9 @@ namespace OpenPmsDental {
 			}
 			ToothChart_CreateGrip();
 			int size=LayoutManager.Scale(12);
-			_panelToothChartGrip.Bounds=new Rectangle(toothChartWrapper.Right-size,toothChartWrapper.Bottom-size,size,size);
+			//FB-4d: through the layout manager, which lays out only the controls it knows (a plain Bounds or Controls.Add made every later layout of
+			//the module area throw once Chart had been shown, so a module on the right side stayed blank behind the one on the left).
+			LayoutManager.Move(_panelToothChartGrip,new Rectangle(toothChartWrapper.Right-size,toothChartWrapper.Bottom-size,size,size));
 			_panelToothChartGrip.Visible=true;
 			_panelToothChartGrip.BringToFront();
 		}
@@ -160,7 +162,7 @@ namespace OpenPmsDental {
 			_panelToothChartGrip.DoubleClick+=panelToothChartGrip_DoubleClick;
 			_toolTipToothChartGrip=new ToolTip();
 			_toolTipToothChartGrip.SetToolTip(_panelToothChartGrip,Lan.g(this,"Drag to resize the tooth chart. Double-click for its usual size."));
-			Controls.Add(_panelToothChartGrip);
+			LayoutManager.Add(_panelToothChartGrip,this);
 		}
 
 		///<summary>Six dots on the diagonal, as a window's size grip.</summary>
