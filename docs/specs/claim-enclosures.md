@@ -37,7 +37,10 @@ Two related changes the clearinghouse session offered are left to the owner, sin
    would not show for a claim whose radiographs are attached. The attached image keeps no category (`claimattach` holds a file name and,
    for DentalXChange, its reference), so the count would have to be decided when the image is attached, from the Imaging module's
    category and a mount's films; and it changes the 837 for every connection. Recommended: only for the OpenPMS API connection, deciding
-   `PWK01` from the categories at attach time, without writing Radiographs.
+   `PWK01` from the categories at attach time, without writing Radiographs. The API reads `PWK01` only for wording: `RB` makes the
+   images "radiographs" rather than "attachments" in a mailing's cover letter and a batch's images-by-mail line; which images go, and how,
+   follows `PWK02` alone. The payer's attachment rules are served to the program and enforced by no one else, so the "payer requires
+   radiographs" warning is the program's own check (`OpenPmsApiAttachmentRequirements`) and could count the attached radiographs itself.
 2. **A warning when radiographs are marked By Mail for a payer that takes them electronically.** Send Claims would warn before sending
    such a claim to the OpenPMS API (the API refuses By Mail for a payer's electronic form).
 
