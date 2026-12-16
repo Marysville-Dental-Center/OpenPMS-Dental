@@ -398,6 +398,57 @@ namespace M2INSPLANTests {
 		}
 
 		[TestMethod]
+		public void EmployerTyped_TheSuggestionsShow_EachNameReadable() {
+			//FB-4d (docs/specs/fb4-revisions.md, section 5, item 4): staff report the employer suggestions do not show. The window is shown off
+			//screen, two letters are typed into Employer (its KeyUp, as a key does), and the list is checked as a person would see it: shown,
+			//on top at its place, with every matching employer, tall enough for its rows; the picture goes to Snapshots\ for a person.
+			Fixture fixture=InsertFixture("Window Dental E");
+			foreach(string empName in new[] { "Example Bakery","Example Manufacturing","Sample Works" }) {
+				Employers.Insert(new Employer { EmpName=empName,Address="",Address2="",City="",State="",Zip="",Phone="" });
+			}
+			Employers.RefreshCache();
+			string folder=System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Snapshots");
+			System.IO.Directory.CreateDirectory(folder);
+			RunSta("en-US",() => {
+				using FormInsPlan formInsPlan=new FormInsPlan(fixture.InsPlan,fixture.PatPlan,fixture.InsSub);
+				formInsPlan.StartPosition=FormStartPosition.Manual;
+				formInsPlan.Location=new Point(-20000,-20000);
+				formInsPlan.Show();
+				Application.DoEvents();
+				TextBox textEmployer=(TextBox)GetControl(formInsPlan,"textEmployer");
+				textEmployer.Focus();
+				textEmployer.Text="Ex";
+				textEmployer.SelectionStart=2;
+				typeof(FormInsPlan).GetMethod("textEmployer_KeyUp",BindingFlags.Instance|BindingFlags.NonPublic)
+					.Invoke(formInsPlan,new object[] { textEmployer,new KeyEventArgs(Keys.X) });
+				Application.DoEvents();
+				OpenPmsDental.UI.ListBox listBox=(OpenPmsDental.UI.ListBox)GetControl(formInsPlan,"_listBoxEmps");
+				using Bitmap bitmap=new Bitmap(formInsPlan.Width,formInsPlan.Height);
+				using(Graphics g=Graphics.FromImage(bitmap)) {
+					IntPtr hdc=g.GetHdc();
+					try {
+						PrintWindow(formInsPlan.Handle,hdc,PW_RENDERFULLCONTENT);
+					}
+					finally {
+						g.ReleaseHdc(hdc);
+					}
+				}
+				bitmap.Save(System.IO.Path.Combine(folder,"FormInsPlan-employer-typed.png"),System.Drawing.Imaging.ImageFormat.Png);
+				string state="visible "+listBox.Visible+", items "+listBox.Items.Count+", bounds "+listBox.Bounds+", parent "+listBox.Parent?.Name
+					+", index "+listBox.Parent?.Controls.GetChildIndex(listBox)+", focus "+(formInsPlan.ActiveControl?.Name??"none");
+				Console.WriteLine(state);
+				Assert.IsTrue(listBox.Visible,"The suggestions show: "+state);
+				Assert.AreEqual(2,listBox.Items.Count,"Both employers starting with Ex: "+state);
+				Point pointCenter=new Point(listBox.Left+listBox.Width/2,listBox.Top+Math.Min(listBox.Height/2,5));
+				Assert.AreSame(listBox,listBox.Parent.GetChildAtPoint(pointCenter,GetChildAtPointSkip.Invisible),"Nothing covers the list: "+state);
+				int heightRows=listBox.Items.Count*listBox.Font.Height;
+				Assert.IsTrue(listBox.ClientSize.Height>=heightRows,"Every name has its row: the list is "+listBox.ClientSize.Height+" px for "
+					+listBox.Items.Count+" rows of "+listBox.Font.Height+" px ("+state+")");
+				formInsPlan.Hide();
+			});
+		}
+
+		[TestMethod]
 		public void Drop_LogsThePlanNumInTheAuditText() {
 			Fixture fixture=InsertFixture("Same Name Dental");
 			Fixture fixtureOther=InsertFixture("Same Name Dental");//a second plan with the same carrier name

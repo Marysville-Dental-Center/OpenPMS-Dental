@@ -696,6 +696,14 @@ namespace OpenPmsDental.UI {
 			return retVal;
 		}
 
+		///<summary>FB-4d: the height that shows count rows whole, as OnPaint lays them out (its row height and the 2 pixels above and below them),
+		///before the list has painted. For a drop-down list sized to its matches.</summary>
+		public int GetHeightForItems(int count) {
+			using Font font=new Font(UiTheme.FontBody.FontFamily,LayoutManager.ScaleFontODZoom(UiTheme.FontBody.SizeInPoints));//as OnPaint
+			int heightLine=(int)Math.Ceiling(LayoutManager.ScaleMS(font.GetHeight()))+1;
+			return Math.Max(0,count)*heightLine+4;
+		}
+
 		///<summary>Gets the index at the specified point. Returns -1 if no index can be selected at that point.</summary>
 		public int IndexFromPoint(int x,int y) {
 			return IndexFromPoint(new Point(x,y));

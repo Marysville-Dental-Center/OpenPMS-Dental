@@ -920,9 +920,9 @@ namespace OpenPmsDental {
 			//if(IsHorizontalScrollBarVisibleForListBox(listBox)) {
 			//	horizontalScrollBarHeight=17;
 			//}
-			//Base line height is 13. The box height is not tall enough without the +5.
-			//Scroll bar height is always 17 and doesn't need to be scaled.
-			int h=LayoutManager.Scale(13*listItems.Count+5);//+horizontalScrollBarHeight;
+			//FB-4d (docs/specs/fb4-revisions.md, section 5): the list's own row height. Open Dental's 13 pixels a row fit its old font; the list's
+			//rows are taller since UI-2, so one match showed half a row and the suggestions looked missing.
+			int h=listBox.GetHeightForItems(listItems.Count);
 			if(h > ClientSize.Height-listBox.Top) {
 				h=ClientSize.Height-listBox.Top;
 			}
