@@ -28,7 +28,7 @@ by PREDET-CATCHUP with its API part, `listDueWorkflowPredeterminations` (section
 | Task reminders | A reminder that came due while the computer was idle never pops up | Pops up once when the computer is active again |
 | Deferred predeterminations | Wait until someone reopens that patient | Run at the next sign-in on one computer (section 4) |
 | Vendor job scheduler | An empty per-minute scheduler with no job | Removed |
-| Weekly signal purge | Run by the first program start of the week | Unchanged; a roadmap item moves it to the API |
+| Weekly signal purge | Run by the first program start of the week | Run by the OpenPMS API since SIGNAL-PURGE (section 6) |
 
 ## 2. Claim report retrieval at a time of day
 
@@ -159,8 +159,9 @@ has none. The hiding (`ProgramProperties.FilterProperties`, the copy to clinics,
 
 `Signalods.ClearOldSignals`, called at program start (`FormOpenDental`), deletes signals older than two days when the last purge
 (`SignalLastClearedDate`) is more than a week old. It is practice-wide housekeeping run by whichever program starts first, so by the
-periodic rule it belongs in the OpenPMS API's workflow. It already catches up by itself, since it deletes by age. A roadmap item records
-the move ([roadmap](../roadmap.md)); nothing changes now.
+periodic rule it belongs in the OpenPMS API's workflow. It already catches up by itself, since it deletes by age. It moved on
+2026-12-16 (owner: "Moving the weekly signal purge to the OpenPMS API do this now"): the API's workflow job `SignalPurge` runs it,
+and the program no longer does ([signal-purge-api.md](signal-purge-api.md), [port note SIGNAL-PURGE](../port-notes/SIGNAL-PURGE.md)).
 
 ## 7. Tests
 

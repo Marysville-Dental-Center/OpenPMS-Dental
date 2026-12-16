@@ -33,7 +33,8 @@ next sign-in, waited for its API part and was built after by package PREDET-CATC
     Edge Express setup no longer re-reads them before saving.
   - Step 2026121351 (`db/migrations/2026121351_vendor_job_leases_removed.sql`) deletes the `programproperty` rows whose `PropertyDesc`
     starts with `VendorJobLease.`, which releases up to 0.3.1 wrote. No table, column or preference belonged to the host.
-- **The weekly signal purge**: a roadmap item (design section 6); no code change.
+- **The weekly signal purge**: a roadmap item (design section 6); no code change. It moved to the OpenPMS API later
+  ([port note SIGNAL-PURGE](SIGNAL-PURGE.md)).
 - **Deferred predeterminations at the next sign-in** (section 4; owner: "At next sign-in (Recommended)" and, for its API part, "This
   release"; package PREDET-CATCHUP).
   - The specification pin moved to OpenPMS-Dental-API `f29ce4c` (two commits after `355f7d0`): `44db44e` adds

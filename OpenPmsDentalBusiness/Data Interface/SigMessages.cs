@@ -120,26 +120,8 @@ namespace OpenPmsDentalBusiness {
 			Crud.SigMessageCrud.Update(sigMessage);
 		}
 
-		///<summary>Deletes all sigmessages older than 2 days.</summary>
-		public static void ClearOldSigMessages() {
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod());
-				return;
-			}
-			//Get all ack'd messages older than two days.
-			string command="";
-			//easier to read than using the DbHelper Functions
-			command="SELECT SigMessageNum FROM sigmessage WHERE AckDateTime > "+POut.DateT(new DateTime(1880,1,1))+" "
-				+"AND AckDateTime < DATE_ADD(NOW(),INTERVAL -2 DAY)";
-			DataTable table=Db.GetTable(command);
-			if(table.Rows.Count < 1) {
-				return;//Nothing to delete.
-			}
-			//Delete all of the acks.
-			command="DELETE FROM sigmessage "
-				+"WHERE SigMessageNum IN ("+String.Join(",",table.Select().Select(x => PIn.Long(x["SigMessageNum"].ToString())))+")";
-			Db.NonQ(command);
-		}
+		//SIGNAL-PURGE (owner, 2026-12-16): ClearOldSigMessages, the purge of messages acknowledged more than two days ago, is part of the
+		//OpenPMS API's workflow job SignalPurge (docs/specs/signal-purge-api.md).
 	}
 }
 

@@ -51,6 +51,10 @@ the program sends, and when, in the [privacy statement](../privacy.md).
 
 ### The OpenPMS API connection
 
+- **The weekly signal purge runs in the OpenPMS API.** The program deleted old refresh signals and acknowledged messages at the first
+  start-up of each week, so that start-up waited for it, and a practice whose computers stayed open never purged. The API's workflow
+  job **Signal purge** (`SignalPurge`) now does it once a week, by the same rules; the program no longer does
+  ([design](../specs/signal-purge-api.md); [port note SIGNAL-PURGE](../port-notes/SIGNAL-PURGE.md)).
 - **The API says how a session ended.** When the OpenPMS API refuses to renew a session, it now says why: after the practice's
   log-off-after-inactivity or the 12 hours, the program reconnects at the user's next key press or mouse move, as 0.4 did when it could be
   sure by its own clock, and now also when it could not; after a sign-out, a revocation or a copied token, the user logs off and signs in
@@ -62,9 +66,9 @@ the program sends, and when, in the [privacy statement](../privacy.md).
 
 ## Before you install this version
 
-**From 0.4.** The program runs this version's database step itself (2026121401, the OpenPMS API clearinghouse): only the update
-server does, when it first starts on this version, after its backup; the OpenPMS API's `db apply` records steps the same way, so it
-finds the step done later. Do it at a quiet time: once the update server has run the step, the computers still on 0.4 stop at the
+**From 0.4.** The program runs this version's database steps itself (2026121401, the OpenPMS API clearinghouse; 2026121601, the claim
+attachment kinds): only the update server does, when it first starts on this version, after its backup; the OpenPMS API's `db apply`
+records steps the same way, so it finds them done later. Do it at a quiet time: once the update server has run the steps, the computers still on 0.4 stop at the
 version check (the database holds a step they do not know) until this version is published. In this order:
 
 1. **Back up** the practice database.
@@ -77,11 +81,15 @@ version check (the database holds a step they do not know) until this version is
    release key" above).
 5. **The workstations update** at their next start.
 6. **Then the OpenPMS API:** the API service at `65dfd01` or later, its `db/` pinned to this release's commit, deployed with its
-   `openpms-api-deploy`; its `db apply` finds the program's step already applied and runs the API's grants. Until then the API service of
+   `openpms-api-deploy`; its `db apply` finds the program's steps already applied and runs the API's grants. The service must also list the workflow
+   feature `SignalPurge` (the weekly signal purge), with its two grants on `signalod` and `sigmessage` applied: until it is deployed,
+   nothing purges old signals. Until then the API service of
    0.4 keeps working with this version, which decides by its own clock how a refused session ended.
 
 ## To do before the release
 
+- Name here the API service commit that builds the weekly signal purge (`SignalPurge`, OpenPMS-Dental-API-Service design `0891e04`), in
+  "The OpenPMS API this version needs" and in step 6 above.
 - Re-render the how-to picture of **Setup** > **eForms**, **Patient App** tab (`howto-eforms-patient-app.png`, EFormsWindowGallery
   `HowToScreenshots_EForms`) on a connected desktop, so it shows the **Patient portal** rows; the release renames this file without
   this section.

@@ -2902,6 +2902,16 @@ channel is read from the API's payer list; Send asks before sending such claims
 ([claim-enclosures.md](../specs/claim-enclosures.md#radiographs-from-the-attached-images-claim-enclosures-2);
 [port note CLAIM-ENCLOSURES-2](../port-notes/CLAIM-ENCLOSURES-2.md)).
 
+## SIGNAL-PURGE: the weekly signal purge runs in the OpenPMS API (2026-12-16)
+
+The owner, 2026-12-16, after asking what the roadmap item was: **"Moving the weekly signal purge to the OpenPMS API do this now.
+coordinate with claeringhouse session for API changes"**. The purge of old signals and acknowledged messages that the program ran at the
+first start-up of each week (`Signalods.ClearOldSignals`) is the API's workflow job `SignalPurge`, by the same rules; the program no
+longer runs it, and the release ships with the API service that does. The API's part was written from here (specification
+OpenPMS-Dental-API `5aa80ae`, service design OpenPMS-Dental-API-Service `0891e04`) and handed to the clearinghouse session to build.
+Assumed, as routine: the two days and the week stay fixed values, not settings, since no practice changes them
+([signal-purge-api.md](../specs/signal-purge-api.md); [port note SIGNAL-PURGE](../port-notes/SIGNAL-PURGE.md)).
+
 ## Common rule: ask the owner about what is theirs to decide (2026-12-13)
 
 A prompt audit of the CLAUDE.md files found that the common rule "Ask the owner rather than assume" covered every

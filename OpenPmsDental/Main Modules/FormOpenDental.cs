@@ -591,12 +591,13 @@ namespace OpenPmsDental{
 			ODEvent.Fired+=DataConnection_CredentialsFailedAfterLogin;
 			ODEvent.IsCredentialsFailedAfterLogin_EventSubscribed=true;
 			Logger.LogToPath("RefreshLocalData Prefs",LogPath.Startup,LogPhase.Unspecified);
-			RefreshLocalData(InvalidType.Prefs);//should only refresh preferences so that SignalLastClearedDate preference can be used in ClearOldSignals()
-			Signalods.ClearOldSignals();
+			RefreshLocalData(InvalidType.Prefs);
+			//SIGNAL-PURGE (owner, 2026-12-16): the weekly purge of old signals and messages (Signalods.ClearOldSignals) ran here; the OpenPMS
+			//API's workflow job SignalPurge does it now, so no start-up waits for it.
 			//We no longer do this shotgun approach because it can slow the loading time.
 			//RefreshLocalData(InvalidType.AllLocal);
 			List<InvalidType> listInvalidTypes=new List<InvalidType>();
-			//invalidTypes.Add(InvalidType.Prefs);//Preferences were refreshed above.  The only preference which might be stale is SignalLastClearedDate, but it is not used anywhere after calling ClearOldSignals() above.
+			//invalidTypes.Add(InvalidType.Prefs);//Preferences were refreshed above.
 			listInvalidTypes.Add(InvalidType.Defs);
 			listInvalidTypes.Add(InvalidType.Providers);//obviously heavily used
 			listInvalidTypes.Add(InvalidType.Programs);//already done above, but needs to be done explicitly to trigger the PostCleanup 

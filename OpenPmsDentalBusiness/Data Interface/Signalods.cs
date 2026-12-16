@@ -566,33 +566,8 @@ namespace OpenPmsDentalBusiness {
 			}
 		}
 
-		///<summary>Must be called after Preference cache has been filled.
-		///Deletes all signals older than 2 days if this has not been run within the last week.  Will fail silently if anything goes wrong.</summary>
-		public static void ClearOldSignals() {
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod());
-				return;
-			}
-			DateTime dateTimeServer=MiscData.GetNowDateTime();
-			if(Prefs.GetContainsKey(PrefName.SignalLastClearedDate.ToString())
-				&& PrefC.GetDateT(PrefName.SignalLastClearedDate)>dateTimeServer.AddDays(-7) //Has already been run in the past week. This is all server based time.
-				&& PrefC.GetDateT(PrefName.SignalLastClearedDate) < dateTimeServer) //SignalLastClearedDate isn't in the future job 46490
-			{
-				return;//Do not run this process again.
-			}
-			Prefs.UpdateDateT(PrefName.SignalLastClearedDate,dateTimeServer);//Set Last cleared to now.
-			string command="";
-			if(DataConnection.DBtype==DatabaseType.MySql) {//easier to read that using the DbHelper Functions and it also matches the ConvertDB3 script
-				command="DELETE FROM signalod WHERE SigDateTime < DATE_ADD(NOW(),INTERVAL -2 DAY)";//Itypes only older than 2 days
-				Db.NonQ(command);
-			}
-			else {//oracle
-				command="DELETE FROM signalod WHERE SigDateTime < CURRENT_TIMESTAMP -2";//Itypes only older than 2 days
-				Db.NonQ(command);
-			}
-			SigMessages.ClearOldSigMessages();//Clear messaging buttons which use to be stored in the signal table.
-			//SigElements.DeleteOrphaned();
-		}
+		//SIGNAL-PURGE (owner, 2026-12-16): ClearOldSignals, the weekly purge of signals older than two days that the program ran at start-up,
+		//is the OpenPMS API's workflow job SignalPurge (docs/specs/signal-purge-api.md).
 
 		///<summary>A helper class that locks access to a HashSet for thread safety.</summary>
 		private class ConcurrentHashSet<T> {

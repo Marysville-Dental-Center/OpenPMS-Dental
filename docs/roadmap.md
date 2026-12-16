@@ -191,10 +191,6 @@ computes or checks them.
   [specs/catch-up-program.md](specs/catch-up-program.md)): claim reports at a time of day, task reminders missed while idle, the
   empty job scheduler's removal and deferred predeterminations at the next sign-in (with the OpenPMS API's
   `listDueWorkflowPredeterminations`) are built, released in 0.4 ([port note](port-notes/CATCHUP-PROG.md)).
-- **The weekly signal purge moves to the OpenPMS API** (CATCHUP-PROG's audit, 2026-12-13): `Signalods.ClearOldSignals`, run at program
-  start, deletes signals older than two days once a week (`SignalLastClearedDate`). It is practice-wide housekeeping run by whichever
-  program starts first, so by the rule "Periodic work runs in the OpenPMS API" it belongs in the API's workflow, a future move. It
-  already catches up by itself, since it deletes by age ([catch-up-program.md](specs/catch-up-program.md#6-the-weekly-signal-purge)).
 - **Performance** (owner, 2026-12-12: "program can be very sluggish"; the [study](reports/2026-12-12-performance-study.md)): API calls that
   do not freeze, a faster start-up and fewer queries: **built**, released in 0.4 (PERF-FIX, [port note](port-notes/PERF-FIX.md), design
   [specs/performance-fixes.md](specs/performance-fixes.md)). Claims to Send's report retrieval as an API job was not chosen.
@@ -304,7 +300,13 @@ API keeps the releases and sends the messages; the program is where providers an
 
 ## Done in the next version
 
-Built after 0.4 (tagged on 2026-12-13); the release notes collect them in [release-notes/next.md](release-notes/next.md). Nothing yet.
+Built after 0.4 (tagged on 2026-12-13); the release notes collect them in [release-notes/next.md](release-notes/next.md).
+
+- **The weekly signal purge runs in the OpenPMS API** (SIGNAL-PURGE; owner, 2026-12-16: "Moving the weekly signal purge to the OpenPMS
+  API do this now"): the API's workflow job `SignalPurge` deletes old signals and acknowledged messages once a week, as the program did
+  at the first start-up of the week; the program no longer does. The program's part is built
+  ([design](specs/signal-purge-api.md), [port note](port-notes/SIGNAL-PURGE.md)); the API service's part is being built from its
+  design, and the release ships with it.
 
 ## Released in 0.4
 
