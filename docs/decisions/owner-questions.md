@@ -2872,6 +2872,16 @@ polls stay unmarked, since they run only while the user is active
 ([3.14](../specs/openpms-api-mode.md#314-api-session-end-the-api-says-how-a-session-ended);
 [port note API-SESSION-END](../port-notes/API-SESSION-END.md)).
 
+## CLAIM-ENCLOSURES: the Enclosures box from the claim's attachments (2026-12-16)
+
+The owner, 2026-12-16, passed on by the clearinghouse session, about the claim's Radiographs count and the ADA form's Enclosures box (box
+39): **"Fix this from the openpms. It can infer y/n based on whether there's attachment or not"**. The printed claim now prints Y when the
+claim has anything attached: as before a count or box in Edit Claim's Attachments group, and now also an image in its attached images list
+or an attachment ID; N when it has nothing. The counts stay what staff type and the electronic claim is unchanged. Still open for the owner:
+a radiograph count (or the 837's report type) from the attached images, and a Send Claims warning for radiographs By Mail to a payer that
+takes them electronically ([claim-enclosures.md](../specs/claim-enclosures.md#not-built-open-questions);
+[port note CLAIM-ENCLOSURES](../port-notes/CLAIM-ENCLOSURES.md)).
+
 ## Common rule: ask the owner about what is theirs to decide (2026-12-13)
 
 A prompt audit of the CLAUDE.md files found that the common rule "Ask the owner rather than assume" covered every

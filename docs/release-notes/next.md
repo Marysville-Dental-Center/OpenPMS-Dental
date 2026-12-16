@@ -19,6 +19,12 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   the values there, and the practice as the sender when none is set. It is first in the Comm Bridge list
   ([how-to](../how-to/send-claims-through-the-openpms-api.md#set-it-up)).
 
+### Printed claims
+
+- **The Enclosures box says Y when the claim has anything attached** (owner, 2026-12-16): box 39 of the ADA claim forms now also counts
+  the images attached in Edit Claim and an attachment ID, so a claim with its images attached no longer needs a radiograph count typed to
+  print Y ([port note CLAIM-ENCLOSURES](../port-notes/CLAIM-ENCLOSURES.md)).
+
 ### Updates and the release key
 
 - **A release key made over Remote Desktop now signs.** 0.4 recorded the Remote Desktop client's name as the key's computer and as the

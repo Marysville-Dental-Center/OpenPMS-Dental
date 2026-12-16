@@ -1456,8 +1456,11 @@ namespace OpenPmsDental{
 						}
 						break;
 					case "IsEnclosuresAttached":
-						if(_claim.Radiographs>0 || _claim.AttachedImages>0 || _claim.AttachedModels>0 || _claim.AttachedFlags.Contains("EoB") 
-							|| _claim.AttachedFlags.Contains("Note") || _claim.AttachedFlags.Contains("Perio") || _claim.AttachedFlags.Contains("Misc")) {
+						//CLAIM-ENCLOSURES: also Y for an image in Edit Claim's attached images list or an attachment ID. The claim list does not carry the
+						//attached images, so they are read only when the counts and boxes have not decided.
+						if(ClaimEnclosures.HasCountOrBox(_claim)
+							|| ClaimEnclosures.IsAttached(_claim,Claims.GetClaim(_claim.ClaimNum)?.Attachments))
+						{
 							_stringArrayDisplay[i]="Y";
 						}
 						else {

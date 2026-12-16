@@ -103,7 +103,7 @@ namespace M2CLAIMFORMTests {
 		}
 
 		///<summary>One procedure on the synthetic claim and what its line should print.</summary>
-		private class SyntheticLine {
+		internal class SyntheticLine {
 			public string Code;
 			public decimal Fee;
 			public DateTime DateService;
@@ -114,7 +114,7 @@ namespace M2CLAIMFORMTests {
 
 		///<summary>A Medi-Cal patient with one plan that uses the installed DC217_2019 form, and one claim with the given number of procedures.
 		///</summary>
-		private class SyntheticClaim {
+		internal class SyntheticClaim {
 			public long ClaimNum;
 			public long PatNum;
 			public string PatientLName;
