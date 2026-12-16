@@ -2271,6 +2271,16 @@ Plan's Search IDs picks from it; Edit Payer's Medicaid payer box; Payer IDs' lin
 [PAYERS-ONE](../port-notes/PAYERS-ONE.md)): "G-PAYERS-ONE approve". The approved pictures are in
 [approved.tsv](../../tests/WindowChecksTests/UiApproved/approved.tsv).
 
+## FB-4: the staff's third round (2026-12-15)
+
+The requests are quoted in [fb4-revisions.md](../specs/fb4-revisions.md). Asked whether to build the design as written or show mocks
+first (2026-12-16): group notes (always ready to type, the bar selects, procedures above their note, a new group note opens the Group Note
+window): "Build it (Recommended)"; the tooth chart (the columns on its right narrow down to what they need): "Build it (Recommended)"; claim
+attachments as pictures: "show indiviadual pictures, not as mounts, I don't need to ever attached mounted images. Make sure they're dated and
+show tooth numbers under each thumbnail." Which folders Attach Images shows is chosen in Setup, per image folder (the owner's own request:
+"or make it customizable which folders are seen there in the Setup"; none chosen: every folder). The new group note's window brings back the
+step FB-2a 3.6 replaced (2026-12-03).
+
 ## Galleries G-FB3 and G-FB3g approved (2026-12-12)
 
 The owner approved both galleries: G-FB3 (FB-3 as built: group notes opened by a click, the Chart's right-click menus, Procedure Info,

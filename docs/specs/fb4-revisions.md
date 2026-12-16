@@ -1,0 +1,133 @@
+# FB-4: group notes always open, procedures above their note, a larger tooth chart, claim attachments as pictures, fixes
+
+Package **FB-4**, the staff's third round of requests, after version 0.4. **Date:** 2026-12-15. **Status:** approved (owner, 2026-12-16: "Build
+it" for FB-4a and FB-4b; FB-4c as in section 4, with the owner's words there), being built; a gallery of the built result follows.
+
+The requests (owner, 2026-12-15, quoted exactly):
+
+1. "Occasionally when opening the Account module, nothing shows up, no claims,, have to exit openPMS, and open it again , then Account
+   modules show up again."
+2. "In Imaging module, the "Enhance" feature for the xrays, whenever a change is made, the xray briefly flickers back to its original
+   state. I don't want xray to flicker from original to new change."
+3. "In Edit Claim, where attachments go,, show only BW, FMX, PANP, Tooth Charts, Photos folders, or make it customizable which folders are
+   seen there in the Setup. Also, Make each image show as an icon/thumbnail, because right now can't tell what is what when opening the
+   "attachments", it only lets me select category, not individual images."
+4. "The tooth chart is still too small, when dragging it by the corner, it only becomes slightly bigger, not how the gallery portrayed it.
+   Make it be as wide as the Default View section, or as wide as the screen allows it."
+5. "When right clicking a module to add it to the right side, it doesn't work. The screen only flickers but remains blank on the right
+   side."
+6. "In Family → Insurance. When writing in the Employer, the dropdown of existing employers is not showing up."
+7. "When creating a group note (select several procedures, right click, group note), the next page should be where I'm able to add the
+   Auto Note and adjust procedures attached to the note."
+8. "Right now the group note has two states, one is editable, and the other is un-editable. The group note should always be editable. The
+   attached procedures to the group note can be selected if clicked only at "Group note bar" above the note, otherwise the note should
+   always be editable, to prevent the note from jumping around when going in and out of the default view. The cursor doesn't land exactly
+   where i want it to land, especially when scrolling down the note, and then clicking into it, it still jumps to a different line"
+9. "For any group note, the procedures attached to it, should be immediately above the note."
+10. "When scrolling though the procedure notes, it's lagging and shows triple text"
+
+With them, two pictures from the office's error reports: Progress Notes scrolled while a group note is open, its lines drawn several times
+over each other ("Chart error when scrolling"); and the treatment entry area with empty room right of the procedure buttons and the date
+box's year cut ("12/14/202", "Chart unutilized space").
+
+This design changes [FB-3](fb3-revisions.md) section 2 (a click opens the note; a new group note opens in its row) and section 3 (how far
+the tooth chart grows); that document says so where it is superseded.
+
+## 1. In short
+
+| Part | What changes |
+|---|---|
+| FB-4a | Group notes: the note is always ready to type in (no second look to switch to), a click lands the cursor exactly there however the list is scrolled, and scrolling is smooth; the row's top line (the group note bar) selects the note and its procedures; each group note's procedures are listed right above it; a new group note opens the Group Note window (Auto Note, the procedures attached). |
+| FB-4b | The tooth chart grows until the columns on its right reach the width their contents need, instead of only into the free strip at the window's edge; the treatment entry date shows its whole year. |
+| FB-4c | Adding an image to a claim shows the images as pictures, grouped by folder; Setup chooses which image folders it shows. |
+| FB-4d | Fixes: the Account module empty until the program restarts; a module chosen for the right side leaving the right side blank; Enhance flashing the image's unfiltered look; Edit Insurance Plan's employer suggestions not showing. |
+
+## 2. FB-4a: group notes
+
+**What happens today (the causes).** The Progress Notes list draws each note itself. A click in a group note lays a separate text box over
+the note's lines; the box wraps the text a little differently from the list (the list's note area is a few pixels narrower), so lines move
+when it appears and leaves, and the click's place is looked up in the box's lines, not the ones the user saw: after a scroll the two drift
+further apart. While the box is open, every step of a scroll moves the box and cuts it to the visible rows; the box repaints slower than
+the list scrolls, so its old lines stay on screen for a moment, drawn over each other (the "triple text"), and the scroll lags.
+
+**2.1 One look, always ready to type.** An unsigned, unlocked group note the user may edit is drawn by the list exactly as the box shows it:
+the same font, the same width and margins, so the same line breaks. A click anywhere in its lines puts the cursor at the character under the
+mouse at once, with nothing moving: the box appears in exactly the place and shape of the drawn note (the user does not see a second state).
+Leaving the note (a click elsewhere, Tab, another patient or module) saves it as today (Ctrl+Enter saves and Esc reverts, as today). A
+signed or locked note, or one the user may not edit, keeps the list's ordinary look and a click on it only selects the row, with the reason
+in its tooltip, as today.
+
+**2.2 Scrolling.** While the list scrolls, the box is not moved step by step: it is hidden and the list draws the note with its unsaved text,
+which looks the same; it is shown again with the cursor where it was when the scrolling stops (a quarter of a second without a scroll step).
+No ghost lines, no lag from the box.
+
+**2.3 The group note bar.** The group note's top line (date, "Group Note", provider, the columns) is its bar. A click on the bar selects the
+group note and highlights its procedures above it; the right-click menu acts on that selection (Group Note, Sign Note..., Edit Procedure...).
+A click in the note's lines never changes the selection: it types.
+
+**2.4 The procedures above their note.** In Progress Notes, each group note's attached procedures are listed directly above it, in their
+usual order, instead of where their date and status put them; the group note itself stays where its date puts it. A procedure the view
+hides (by status or date) stays hidden. A procedure attached to more than one group note (a signed one and a new one beside it, FB-3g) is
+listed above the newest. Other rows keep today's order.
+
+**2.5 A new group note opens the Group Note window.** Group Note on the right-click menu (one procedure or several) makes the group note as
+today and opens the Group Note window on it: the note with **Auto Note** and **Edit Auto Note**, the procedures attached with **Add** and
+**Remove**, the provider, date and signature. OK keeps it; Cancel removes it, as the window always did. After the window the note is typed in
+the list as in 2.1. This brings back Open Dental's step that FB-2a 3.6 replaced (owner, 2026-12-03); FB-2a and FB-3 say so.
+
+## 3. FB-4b: the tooth chart
+
+**Today.** Dragging the grip grows the tooth chart in proportion; the parts on its right (treatment entry and Progress Notes) slide right
+and keep their width, so the chart can only grow into the free strip at the window's right edge, often a few percent.
+
+**After.** The parts on the right keep their right edge and become narrower as the chart grows, down to the width their contents need:
+treatment entry down to its widest row of buttons and lists (the room right of the procedure buttons is given up first), Progress Notes down
+to 480 pixels at 100%. Below the chart, parts shrink to their minimum height as today. So the chart can grow until it is about as wide as
+Progress Notes was, or as far as the screen allows. Double-clicking the grip still gives its usual size, and a module beside Chart still
+holds it at its layout size (FB-3b).
+
+**The date box.** Treatment entry's date box is widened so the whole date shows at 100% and 150% ("12/14/2026").
+
+## 4. FB-4c: claim attachments as pictures
+
+**Today.** Edit Claim's attachment **Add** opens a list of the patient's documents with their date, folder and description; X-rays rarely
+have a description, so they cannot be told apart. Mounts (a full-mouth series, bitewings) are not listed.
+
+**4.1 The window.** Add opens **Attach Images**: the patient's images as thumbnails (about 120 pixels at 100%), grouped under their folder
+names, newest first in each folder, each with its date and its tooth numbers under it (the description when there are no tooth numbers).
+Every picture is shown on its own, also one that sits in a mount; a mount is never attached whole (owner, 2026-12-16: "show indiviadual
+pictures, not as mounts, I don't need to ever attached mounted images. Make sure they're dated and show tooth numbers under each
+thumbnail."). Click to select, Ctrl or Shift for several, double-click or **Attach** to attach; a large preview of the selected picture on
+the right. Paste, Snip and Import (today's buttons) stay.
+
+**4.2 Which folders.** Setup > Definitions > Image Categories: each folder's edit window gets **Show when attaching images to a claim**.
+With none checked, every folder shows (today's behaviour). The choice is kept in the program's own settings (forksetting
+`ClaimAttachImageCats`, a list of the folders' numbers), not in Open Dental's definition row, so Open Dental's own uses of the folders
+(the claim attachment folder letter "C" among them) do not change.
+
+## 5. FB-4d: fixes
+
+1. **Account empty until restart.** Reproduced in the real program on a scratch database (the program checks in `WindowChecksTests`):
+   switching modules, a module shown on the right and put back, a module in its own window put back. The fix follows what that shows; it is
+   recorded in the port note.
+2. **The right side blank.** The module chosen for the right side is moved into the right side and shown; the same checks find why it stays
+   blank (a module moved into the right side while still hidden from an earlier module, or laid out before it has its size).
+3. **Enhance.** While a slider moves, the preview applies only brightness and contrast and adds gamma, sharpening and smoothing a moment
+   later, so the image flashes its unfiltered look on every change. The preview keeps every setting at every step: the filters are worked
+   on the picture's shown size while the slider moves and on the full picture when it rests, so the image never shows the unfiltered look.
+4. **The employer suggestions.** Edit Insurance Plan's employer list is checked in the real window with fictional employers; the fix
+   follows what the check shows.
+
+## 6. Where it lives
+
+Group notes: `ControlChart.NoteInRow.cs` and `GridOld` (the note drawn as the box draws it; the order of rows in
+`ChartModules`, tested without a window). The tooth chart: `ToothChartResize` (tested without a window) and
+`ControlChart.ToothChartSize.cs`. Attachments: a new window `FormClaimAttachImages` and its rules in OpenPmsDentalBusiness (which folders,
+the order), the image category edit window, the setting in `forksetting` through a fork migration step. Enhance: `FormImageEnhance` and
+`ControlImageDisplay`. Claims and images are database areas, so nothing here goes through the OpenPMS API (owner, 2026-12-10).
+
+## 7. Gallery and tests
+
+A gallery at 100% and 150%, before and after: Progress Notes with a group note's procedures above it and its bar selected; the Group Note
+window after Group Note; the tooth chart at its largest; Attach Images and the image category's new box. Tests: the rows' order, the tooth
+chart's limits, the folders shown, the setting's step; the four fixes in the program checks.
