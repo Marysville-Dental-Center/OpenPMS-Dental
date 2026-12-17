@@ -1532,6 +1532,9 @@
     <Compile Update="Forms\FormEmailSkipped.Designer.cs">
       <DependentUpon>FormEmailSkipped.cs</DependentUpon>
     </Compile>
+    <Compile Update="Forms\FormProcedureAttachments.Designer.cs">
+      <DependentUpon>FormProcedureAttachments.cs</DependentUpon>
+    </Compile>
     <Compile Update="Forms\FormPatientEmailShared.Designer.cs">
       <DependentUpon>FormPatientEmailShared.cs</DependentUpon>
     </Compile>

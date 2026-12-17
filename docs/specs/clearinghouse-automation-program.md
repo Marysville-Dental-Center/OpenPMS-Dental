@@ -2,7 +2,8 @@
 
 **Status: designed 2026-12-16; the owner answered section 8 the same day. Parts A and B are built (CH-AUTO-1,
 [port note](../port-notes/CH-AUTO-1.md)); part C is built (CH-AUTO-2, [port note](../port-notes/CH-AUTO-2.md)) but its attachment entries'
-Open, which waits for part D's window; part E is not built (the claims move ships in this release); part D is next.**
+Open, which waits for part D's window; part D is built (CH-AUTO-3, [port note](../port-notes/CH-AUTO-3.md)), its window
+`FormProcedureAttachments.ShowForProcedures` ready for that Open; part E is not built (the claims move ships in this release).**
 
 The effort's design is the API's: OpenPMS-Dental-API-Service `docs/clearinghouse-automation.md` (e24d341), decided by the owner on
 2026-12-16, with `docs/report-import.md` and `docs/claims-move.md`. Its goal, in the owner's words: "Our high level goal is to be as
@@ -14,7 +15,7 @@ part 5, item 4): what changes in Open PMS - Dental, what the API must serve for 
 | A | Reports the API imports itself: Get Reports, the report thread and the event stream leave them to it | built (CH-AUTO-1); the program checks the API's `ReportImport` feature |
 | B | The Clearinghouses window for the OpenPMS API connection: only what it uses, its fixed values read-only | built (CH-AUTO-1) |
 | C | One work list for everything that needs a person (the owner's decision 11): the Alerts window, grown | built (CH-AUTO-2); Open on an attachment entry waits for part D's window |
-| D | The attachment prompt when a procedure is completed | the API's implementation of `ProcedureAttachments` (specification `f3cf0ed`) |
+| D | The attachment prompt when a procedure is completed | built (CH-AUTO-3), on the API's `ProcedureAttachments` (specification `adece29`, OpenPMS-Dental-API-Service `1e672f8`) |
 | E | A delivery the API retried by itself and confirmed: the claim marked Sent by the program's Sent rule | not built: the claims move ships in this release (section E) |
 
 The claims area's move to the API (`docs/claims-move.md` in the API's repository) is the next brief; section 6 has the program's notes on
@@ -148,19 +149,37 @@ once completed; several narratives go into one claim in the claim's procedure or
   - each procedure needing something, with what its payer needs ("Radiographs", "Narrative", "Periodontal chart"...), in the API's words;
   - the patient's pictures as Attach Images shows them (FB-4c's `ThumbnailPicker` and `ClaimAttachPictures`: dated, with their tooth
     numbers); ticked as suggestions, the newest of each kind (bitewing, periapical, panoramic) of the procedure's teeth, taken before its
-    date and within the last 12 months; the provider changes the choice;
+    date and within the last 12 months; the provider changes the choice. **The API picks them** (`SuggestedDocNums` of
+    `getProcedureAttachments`: the kind from the picture's description, then its mount's, then its folder's name, anything else a
+    periapical), and the window ticks exactly those while nothing is chosen, so the window and the API agree; the program classifies no
+    picture itself;
   - the narrative box, empty: the provider writes it; nothing is generated, and nothing leaves the office;
   - **Complete**, **Save Draft** and **Later**.
 - **Who completes:** only the user linked to the procedure's treating provider, who is the only one asked. From the work list, anyone may
   open the window and **Save Draft** (an assistant may pick the images and type a draft); **Complete** is the provider's (the API refuses
   anyone else with `403 not_procedure_provider`).
 - **Kept by the API:** the choice, the narrative, who completed it and when (the claims area is the API's in this effort, and a procedure
-  has no claim yet when it is completed). The claim made for the procedure carries them (its `claimattach` rows and narrative), and the
-  security log gets the completion.
+  has no claim yet when it is completed). The claim made for the procedure carries them (its `claimattach` rows and narrative), copied once,
+  as the program makes the claim; the API writes the completion's security log (ProcComplEdit, under the provider), the program none.
 - **Later, or a draft:** the procedure goes to the work list as "Waiting for the provider's attachments", for that provider; Open opens
   the same window.
 - **Edited after completion:** the attachments or the narrative changed in Edit Claim reopen the gate until the provider completes them
-  again (the API's rule); Edit Claim says so above its attachments.
+  again (the API's rule); Edit Claim says so above its attachments (not built yet: with the claims move, the API's gate).
+
+**As built (CH-AUTO-3):**
+
+- Every completion path reaches the prompt: the business layer raises `InventoryTracking.ProcCompleted` for every procedure completed in
+  the program (Procedures.Insert and Update, the Middle Tier's appointment paths), inventory tracking on or off; `MaterialsUsedL` collects
+  the user action's procedures and, after the Materials used panel, calls `ProcedureAttachmentsPromptL`, which reads off the UI thread and
+  opens the window once per patient, only for the signed-in user's own procedures billed to insurance whose state is `Needed` or `Draft`.
+  The payers' needs are the API's (each payer's `Required` and `Recommended` in the procedure's read), not read again from CH-ATTACH's
+  operation.
+- **Later** closes the window; closing with an unsaved change asks whether to keep it as a draft (Yes saves, No drops it, Cancel stays).
+  The API's suggestions count as unsaved until Save Draft or Complete, but closing without touching them asks nothing.
+- The claim's copy (`ClaimL.CreateClaim`, right after `AccountModules.CreateClaim`, before the missing-data check): each Completed
+  procedure's images, each once, as Attach Images writes them, and the narratives joined by a line break in the claim's line order. A
+  preauthorization and a Canadian secondary claim made by CDAnet (`Canadian.cs`, straight into `AccountModules.CreateClaim`) carry
+  nothing. An image the API names that is not the claim's patient's is refused, and staff are told how many were not attached.
 
 ## E. A delivery the API retried by itself (the API's C2)
 
@@ -233,4 +252,7 @@ last 12 months (Recommended)", 4 "Both (Recommended)" ([owner-questions.md](../d
 - **Part E**: not built (section E).
 - **Part C** (CH-AUTO-2, built): the code above, its tests (`WorkListTests`, `AlertsWorkListTests`), the gallery G-CH-AUTO-2, the how-to's
   "Work through the work list", the release notes. Open on an attachment entry follows part D.
-- **Part D** (CH-AUTO-3), on the specification's operations (`f3cf0ed`), with its gallery and how-to.
+- **Part D** (CH-AUTO-3, built): the window, the prompt, the claim's copy, their tests (`ProcedureAttachmentsTests`,
+  `ProcedureAttachmentsWindowTests`, `ProcedureAttachmentsClaimDbTests`), the gallery G-CH-AUTO-3, the how-to's "Attachments chosen when
+  the procedure is completed", the release notes. A targeted run (`OpenPmsApiTests`, `UiRefreshTests`, `BCLAIMTests`, `InventoryTests`,
+  `ImagingTests`, `M2CLAIMRCVTests`, `BINBTests`, `NoHqTests`, `AttributionTests`).

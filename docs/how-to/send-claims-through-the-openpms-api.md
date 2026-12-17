@@ -88,6 +88,25 @@ for its payers in the OpenPMS API; a payer with none gives no warning.
 
 ![Edit Claim's Attachments tab for a fictional claim through the OpenPMS API: two images attached, the attachment ID made by Open PMS](../screenshots/howto-claim-attachments-openpms-api.png)
 
+### Attachments chosen when the procedure is completed
+
+When the OpenPMS API serves procedure attachments, the provider chooses a procedure's pictures and narrative as it is completed, and the
+claim made later carries them.
+
+1. The provider sets the procedure complete (Chart's **Set Complete**, **Edit Procedure**, or the appointment's **Set Complete**). If a
+   payer of the patient needs pictures or a narrative for its code, **Attachments for the Claim** opens. It opens only for the user linked
+   to the procedure's provider, and only for procedures billed to insurance; anyone else is asked nothing.
+2. Each procedure shows what the primary and secondary payers need. The pictures ticked are the API's suggestions: the newest bitewing,
+   periapical and panoramic of the tooth from the last 12 months. Click a picture to tick it or clear it.
+3. Write the narrative in your own words if a payer needs one; nothing is written for you.
+4. Click **Complete**. **Save Draft** keeps the choice for later, and anyone may save one for the provider; **Later** closes the window.
+   A procedure not completed waits for its provider.
+
+A claim made afterwards for these procedures gets the completed pictures as its attachments and the narratives as its narrative, once, as it
+is made. A preauthorization gets nothing. Change them in Edit Claim as usual.
+
+![Attachments for the Claim for a fictional patient: a crown and its build-up waiting for the provider, the suggested bitewing, periapical and panoramic ticked](../screenshots/howto-procedure-attachments.png)
+
 ## Claims to send
 
 Until the practice trusts how the API enters claims on a payer's website, each such claim waits for a person to send it.
@@ -208,5 +227,7 @@ the claims to mail: [design](../specs/clearinghouse-followups.md#4-ch-mail-the-m
 [design](../specs/consistency-fixes.md#2-f2-the-carrier-is-the-one-place-for-a-payers-address-and-tax-id-ch-payercarrier),
 [port note CH-PAYERCARRIER](../port-notes/CH-PAYERCARRIER.md);
 attachments: [design](../specs/clearinghouse-followups.md#9-ch-attach-claim-attachments), [port note CH-ATTACH](../port-notes/CH-ATTACH.md);
+attachments chosen at completion: [design](../specs/clearinghouse-automation-program.md#d-the-attachment-prompt-when-a-procedure-is-completed),
+[port note CH-AUTO-3](../port-notes/CH-AUTO-3.md);
 a claim's delivery: [design](../specs/consistency-fixes.md#1-f1-a-claims-delivery-state-in-edit-claim-and-the-outstanding-claims-ch-delivery),
 [port note CH-DELIVERY](../port-notes/CH-DELIVERY.md).

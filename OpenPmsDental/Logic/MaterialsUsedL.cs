@@ -1,5 +1,6 @@
 // Inventory tracking (docs/specs/inventory-tracking.md): opens the Materials used panel by itself after procedures are completed, from every
-// completion path of the program, one panel per user action.
+// completion path of the program, one panel per user action. CH-AUTO-3: then the attachment prompt (ProcedureAttachmentsPromptL), inventory
+// tracking on or off.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
@@ -13,7 +14,9 @@ namespace OpenPmsDental {
 	///when the program is idle again and the window the user worked in is active again (any message box or window the same action opened has
 	///closed), opens one Materials used panel for the procedures of that action that await materials. So no completion path has to call it: the
 	///Chart module, the procedure edit window, the appointment windows, broken appointments and the Account module all reach it. Procedures
-	///completed on another thread are left on the Awaiting Materials list.</summary>
+	///completed on another thread are left on the Awaiting Materials list. CH-AUTO-3: it collects InventoryTracking.ProcCompleted, raised also
+	///while tracking is off (the panel then opens for none), and after the panel asks the procedures' provider for their claim attachments
+	///(ProcedureAttachmentsPromptL.Prompt); procedures completed on another thread are left to the work list.</summary>
 	public static class MaterialsUsedL {
 		private static readonly List<long> _listProcNumsQueued=new List<long>();
 		///<summary>The window that was active when the first procedure of the action was completed.</summary>
@@ -29,7 +32,7 @@ namespace OpenPmsDental {
 			}
 			_isStarted=true;
 			_controlMainThread=controlMainThread;
-			InventoryTracking.ProcSetComplete+=InventoryTracking_ProcSetComplete;
+			InventoryTracking.ProcCompleted+=InventoryTracking_ProcSetComplete;
 			Application.Idle+=Application_Idle;
 		}
 
@@ -70,6 +73,7 @@ namespace OpenPmsDental {
 			finally {
 				_isShowing=false;
 			}
+			ProcedureAttachmentsPromptL.Prompt(formActive,listProcNums);//CH-AUTO-3: reads in the background, never blocks; opens only when needed
 		}
 
 		///<summary>Opens the Materials used panel for those of the procedures that await materials, filled with their codes' default materials. Does

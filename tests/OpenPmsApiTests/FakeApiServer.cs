@@ -140,6 +140,8 @@ namespace OpenPmsApi.Tests {
 		public FakeProgramLinksApi? ProgramLinks { get; set; }
 		///<summary>SP-STMT: the statements area and aging this server serves, or null (none).</summary>
 		public FakeStatementsApi? Statements { get; set; }
+		///<summary>CH-AUTO-3: the procedures' attachments (/procedurelogs/{ProcNum}/Attachments) this server serves, or null (none).</summary>
+		public FakeProcedureAttachmentsApi? ProcedureAttachments { get; set; }
 
 		public FakeApiServer(X509Certificate2 x509Certificate2Server,X509Certificate2 x509Certificate2Ca) {
 			_x509Certificate2Ca=x509Certificate2Ca;
@@ -336,6 +338,7 @@ namespace OpenPmsApi.Tests {
 				FormsRules.AddToCapabilities(systemCapabilities);
 				SchedulingRules?.AddToCapabilities(systemCapabilities);
 				Predeterminations?.AddToCapabilities(systemCapabilities);
+				ProcedureAttachments?.AddToCapabilities(systemCapabilities);
 				Billing?.AddToCapabilities(systemCapabilities);
 				ProgramLinks?.AddToCapabilities(systemCapabilities);
 				if(Statements!=null) {
@@ -351,6 +354,10 @@ namespace OpenPmsApi.Tests {
 			//API-SET-2: the forms due rules (FakeFormsRulesApi).
 			if(path.StartsWith("/forms/rules",StringComparison.Ordinal)) {
 				return FormsRules.Answer(recordedRequest,method,path,GetUserNumOfSession(sessionNum));
+			}
+			//CH-AUTO-3: the procedures' attachments, when a test gave the server them (FakeProcedureAttachmentsApi).
+			if(ProcedureAttachments!=null && path.StartsWith("/procedurelogs/",StringComparison.Ordinal)) {
+				return ProcedureAttachments.Answer(recordedRequest,method,path,GetUserNumOfSession(sessionNum));
 			}
 			//PREDET-2: the predeterminations, when a test gave the server them (FakePredeterminationsApi), before the rest of /workflow/.
 			if(Predeterminations!=null && path.StartsWith("/workflow/predeterminations",StringComparison.Ordinal)) {

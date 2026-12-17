@@ -140,8 +140,9 @@ namespace OpenPmsDental{
 			}
 		}
 
-		///<summary>The document's thumbnail fitted into a square of sizePicture (its proportions kept, the rest in colorBack); null when none.</summary>
-		private static Bitmap MakeThumbnail(Document document,string patFolder,int sizePicture,Color colorBack) {
+		///<summary>The document's thumbnail fitted into a square of sizePicture (its proportions kept, the rest in colorBack); null when none. Also
+		///Attachments for the Claim's (CH-AUTO-3).</summary>
+		internal static Bitmap MakeThumbnail(Document document,string patFolder,int sizePicture,Color colorBack) {
 			if(patFolder=="") {
 				return null;
 			}

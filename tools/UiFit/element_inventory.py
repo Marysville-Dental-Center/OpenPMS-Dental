@@ -121,7 +121,7 @@ LOOKS = {
     "OpenPmsDental.UI.SplitContainer": ("yes", "UI.SplitContainer (UI-4b)", "OpenPmsDental/UI/Splitters/*", ""),
     "OpenPmsDental.UI.SplitterPanel": ("yes", "UI.SplitterPanel (UI-4b)", "OpenPmsDental/UI/Splitters/*", ""),
     "OpenPmsDental.UI.MonthCalendarOD": ("yes", "MonthCalendarOD (UI-4b)", "OpenPmsDental/UI/MonthCalendarOD", ""),
-    "OpenPmsDental.UI.ThumbnailPicker": ("yes", "ThumbnailPicker (FB-4c): UiTheme tokens and the grid fonts, drawn in pixels at the window's scale", "OpenPmsDental/UI/ThumbnailPicker", "Attach Images' owner-drawn pictures under their folders (Surface, SurfaceSubtle, AccentSubtle, Accent, Stroke, Text, TextSecondary; FontGrid, FontGridBold)"),
+    "OpenPmsDental.UI.ThumbnailPicker": ("yes", "ThumbnailPicker (FB-4c): UiTheme tokens and the grid fonts, drawn in pixels at the window's scale", "OpenPmsDental/UI/ThumbnailPicker", "Attach Images' and Attachments for the Claim's (CH-AUTO-3) owner-drawn pictures under their folders (Surface, SurfaceSubtle, AccentSubtle, Accent, Stroke, Text, TextSecondary; FontGrid, FontGridBold)"),
     "OpenPmsDental.UI.ODDatePicker": ("yes", "ODDatePicker (UI-4b)", "OpenPmsDental/UI/ODDatePicker", ""),
     "OpenPmsDental.UI.ODDateRangePicker": ("yes", "ODDateRangePicker (UI-4b)", "OpenPmsDental/UI/ODDateRangePicker", ""),
     "OpenPmsDental.UI.ComboBoxClinicPicker": ("yes", "ComboBoxClinicPicker (UI-4b)", "OpenPmsDental/UI/ClinicSelector/ComboBoxClinicPicker", ""),

@@ -62,6 +62,9 @@ namespace OpenPmsDental.UI {
 		public Func<float,float> FuncScaleF=x => x;
 		///<summary>Painted when there are no tiles.</summary>
 		public string TextEmpty="";
+		///<summary>CH-AUTO-3: the selection is a set of ticks (Attachments for the Claim): a click adds or removes the tile, as Ctrl+click does, and the
+		///arrow keys move without changing it (Space ticks). False (Attach Images): a click selects the tile alone.</summary>
+		public bool IsClickToggling;
 		public event EventHandler? SelectionChanged;
 		///<summary>Double-click or Enter on a tile.</summary>
 		public event EventHandler? TilesActivated;
@@ -283,7 +286,7 @@ namespace OpenPmsDental.UI {
 			if(tile==null) {
 				return;
 			}
-			Select(tile,ModifierKeys.HasFlag(Keys.Control),ModifierKeys.HasFlag(Keys.Shift));
+			Select(tile,ModifierKeys.HasFlag(Keys.Control) || IsClickToggling,ModifierKeys.HasFlag(Keys.Shift));
 		}
 
 		protected override void OnMouseDoubleClick(MouseEventArgs e) {
@@ -372,7 +375,14 @@ namespace OpenPmsDental.UI {
 			if(idxNew==idx || idxNew<0) {
 				return;
 			}
-			Select(_listTilesFlat[idxNew],isControl:false,isShift:e.Shift);
+			if(IsClickToggling && !e.Shift) {
+				_tileFocus=_listTilesFlat[idxNew];//CH-AUTO-3: moving does not change the ticks
+				ScrollToTile(_tileFocus);
+				Invalidate();
+				e.Handled=true;
+				return;
+			}
+			Select(_listTilesFlat[idxNew],isControl:IsClickToggling,isShift:e.Shift);
 			e.Handled=true;
 		}
 

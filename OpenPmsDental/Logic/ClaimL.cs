@@ -7,6 +7,9 @@ using System.Globalization;
 using System.Linq;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness.Eclaims;
+using ApiConnection=OpenPmsDentalBusiness.Api.ApiConnection;
+using ApiLog=OpenPmsDentalBusiness.Api.ApiLog;
+using ProcedureAttachmentsClient=OpenPmsDentalBusiness.Api.Clearinghouse.ProcedureAttachmentsClient;
 using System.Drawing;
 using System.Text.RegularExpressions;
 using System.Text;
@@ -29,6 +32,34 @@ namespace OpenPmsDental {
 
 		///<summary>Adds the message passed in to the ErrorMessage of the createClaimDataWrapper passed in.
 		///Shows the message passed in to the user if isVerbose is true. Be sure to translate message before calling this function.</summary>
+		///<summary>CH-AUTO-3 (docs/specs/clearinghouse-automation-program.md, part D): when the OpenPMS API is set up, the new claim carries its
+		///procedures' completed attachments (ProcedureAttachmentsClaim.CopyToClaim: the images as claim attachments, the narratives as its narrative),
+		///read in a progress window. A preauthorization carries nothing. The API not serving them or not answering leaves the claim as made; a failure
+		///here never undoes the claim, it only says the attachments were not carried.</summary>
+		private static void CopyProcedureAttachments(Claim claim) {
+			if(claim==null || claim.ClaimNum==0 || claim.ClaimType=="PreAuth" || ApiConnection.GetAddress()==null) {
+				return;
+			}
+			ProcedureAttachmentsClient procedureAttachmentsClient=new ProcedureAttachmentsClient(ApiConnection.GetSession);
+			string message="";
+			ProgressWin progressWin=new ProgressWin();
+			progressWin.StartingMessage=Lan.g("ClaimL","Attaching what the provider chose for the procedures...");
+			progressWin.ActionMain=() => message=ProcedureAttachmentsClaim.CopyToClaim(claim,procedureAttachmentsClient,ApiConnection.GetCapabilitiesOpening);
+			try {
+				progressWin.ShowDialog();
+			}
+			catch(Exception ex) {
+				ApiLog.Write("CH-AUTO-3: claim "+claim.ClaimNum+" was made without its procedures' attachments: "+ex.GetType().Name);
+				message=Lan.g("ClaimL","The claim was made, but the attachments the provider chose for its procedures could not be added. Attach them in Edit Claim.");
+			}
+			if(progressWin.IsCancelled) {
+				return;
+			}
+			if(message!="") {
+				MessageBox.Show(message);
+			}
+		}
+
 		private static void LogClaimError(CreateClaimDataWrapper createClaimDataWrapper,string message,bool isVerbose,string msgBoxHeader="") {
 			if(createClaimDataWrapper.ErrorMessage!="") {
 				createClaimDataWrapper.ErrorMessage+="\r\n";
@@ -501,6 +532,7 @@ namespace OpenPmsDental {
 				LogClaimError(createClaimDataWrapper,e.Message,isVerbose,msgBoxHeader);
 				return claim;
 			}
+			CopyProcedureAttachments(claim);//CH-AUTO-3: the procedures' completed attachments, once, as the claim is made
 			if(PrefC.GetBool(PrefName.ClaimEditRequireNoMissingData)) {
 				ClaimSendQueueItem[] claimSendQueueItemArray=Claims.GetQueueList(claim.ClaimNum,claim.ClinicNum,claim.CustomTracking);
 				//GetMissingData() guards around null, so if somehow we don't have a claim here we pass in null. ElementAtOrDefault will pass in null if there is no 0 index somehow.

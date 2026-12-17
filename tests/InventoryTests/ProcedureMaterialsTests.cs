@@ -430,6 +430,31 @@ namespace InventoryTests {
 			}
 		}
 
+		///<summary>CH-AUTO-3: ProcCompleted is raised for every completion, tracking on or off (the attachment prompt needs it); ProcSetComplete only
+		///while tracking is on.</summary>
+		[TestMethod]
+		public void ProcCompleted_IsRaisedAlsoWhileTrackingIsOff() {
+			long codeNum=InvData.Code();
+			List<long> listProcNumsCompleted=new List<long>();
+			List<long> listProcNumsSetComplete=new List<long>();
+			Action<long> actionCompleted=x => listProcNumsCompleted.Add(x);
+			Action<long> actionSetComplete=x => listProcNumsSetComplete.Add(x);
+			InvDb.SetTrackingRow("0");
+			InventoryTracking.ProcCompleted+=actionCompleted;
+			InventoryTracking.ProcSetComplete+=actionSetComplete;
+			try {
+				Procedure procedure=InvData.SetStatus(InvData.Proc(InvData.Patient(),codeNum),ProcStat.C);
+				InventoryTracking.NotifyProcsNowComplete(new List<Procedure>(),new List<Procedure> { new Procedure { ProcNum=900011,ProcStatus=ProcStat.C } });
+				CollectionAssert.AreEqual(new[] { procedure.ProcNum,900011 },listProcNumsCompleted);
+				Assert.AreEqual(0,listProcNumsSetComplete.Count,"The Materials used panel's event stays off with tracking.");
+			}
+			finally {
+				InventoryTracking.ProcCompleted-=actionCompleted;
+				InventoryTracking.ProcSetComplete-=actionSetComplete;
+				InvDb.SetTrackingRow("1");
+			}
+		}
+
 		[TestMethod]
 		public void TrackingOff_CompletingRecordsNothing_ButUncompletingStillRestores() {
 			Supply supply=InvData.Supply(onHand:10);

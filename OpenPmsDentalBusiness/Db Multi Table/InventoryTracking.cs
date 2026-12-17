@@ -28,6 +28,10 @@ namespace OpenPmsDentalBusiness {
 		///collects them from its own thread only and opens one Materials used panel per user action. Never raised on the Middle Tier server's side
 		///for a client.</summary>
 		public static event Action<long> ProcSetComplete;
+		///<summary>CH-AUTO-3: raised like ProcSetComplete, in the program on the thread that completed it, for each procedure that became complete,
+		///whether inventory tracking is on or off. The main window's after-completion steps (MaterialsUsedL: the Materials used panel while tracking
+		///is on, then the attachment prompt) collect it.</summary>
+		public static event Action<long> ProcCompleted;
 
 		#region Settings
 		///<summary>Databases (server and name) known to have the inventory tables. Only a positive answer is remembered: a database gets the tables
@@ -175,10 +179,14 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>Called by Procedures.Insert and Procedures.Update in the program, on the calling thread, after a procedure became complete. Raises
-		///ProcSetComplete while tracking is on.</summary>
+		///ProcCompleted always (CH-AUTO-3) and ProcSetComplete while tracking is on.</summary>
 		public static void NotifyProcSetComplete(long procNum) {
 			Meth.NoCheckMiddleTierRole();
-			if(procNum==0 || !IsEnabled()) {
+			if(procNum==0) {
+				return;
+			}
+			ProcCompleted?.Invoke(procNum);
+			if(!IsEnabled()) {
 				return;
 			}
 			ProcSetComplete?.Invoke(procNum);
@@ -189,7 +197,7 @@ namespace OpenPmsDentalBusiness {
 		///every procedure of listProceduresAfter that is complete and was not complete in listProceduresBefore (or was not in it).</summary>
 		public static void NotifyProcsNowComplete(List<Procedure> listProceduresBefore,List<Procedure> listProceduresAfter) {
 			Meth.NoCheckMiddleTierRole();
-			if(listProceduresAfter.IsNullOrEmpty() || !IsEnabled()) {
+			if(listProceduresAfter.IsNullOrEmpty()) {//CH-AUTO-3: also while tracking is off (ProcCompleted); ProcSetComplete still only while it is on
 				return;
 			}
 			listProceduresBefore=listProceduresBefore??new List<Procedure>();

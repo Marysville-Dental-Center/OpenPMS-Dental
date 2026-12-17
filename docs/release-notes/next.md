@@ -49,6 +49,13 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   changes. On, Open PMS keeps doing it with every clearinghouse, as before. With the API serving claims, Clearinghouses lists only the
   OpenPMS API connection ([how-to](../how-to/send-claims-through-the-openpms-api.md#who-makes-the-claims-legacy-open-dental-claims);
   [design](../specs/claims-move-program.md); [port note CLAIMS-MOVE-1](../port-notes/CLAIMS-MOVE-1.md)).
+- **The provider is asked for a procedure's claim attachments when completing it**: when the OpenPMS API serves them and the user
+  completing a procedure is its provider, **Attachments for the Claim** opens for the procedures billed to insurance whose payers need
+  pictures or a narrative, with what each payer needs, the patient's pictures (the API's suggestions ticked: the newest bitewing,
+  periapical and panoramic of the tooth from the last 12 months) and an empty narrative box: **Complete**, **Save Draft** or **Later**.
+  Anyone else is asked nothing; the procedure waits for its provider. A claim made afterwards carries the completed pictures as its
+  attachments and the narratives as its narrative
+  ([how-to](../how-to/send-claims-through-the-openpms-api.md#attachments-chosen-when-the-procedure-is-completed)).
 - **A claim retried from Claims to Send is marked Sent** (fix): Retry and Retry by Fax now mark the claim Sent, dated the retry day, as
   Send Claims does, with a Claim Send log; before, a claim set back to Unsent in Edit Claim stayed Unsent after the API sent it again
   ([how-to](../how-to/send-claims-through-the-openpms-api.md#retry-a-failed-claim)).

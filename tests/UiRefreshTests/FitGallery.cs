@@ -199,6 +199,7 @@ namespace UiRefreshTests {
 							OsBillingGallery.Prepare(root,window,state);//OS-BILLING: the billing windows' runs in the OpenPMS API (states osbill*)
 							PayPlanProjGallery.Prepare(root,window,state);//PAYPLAN-PROJ: the dynamic payment plan window's note (state ppproj-unavailable)
 							OsVendorGallery.Prepare(root,window);//OS-VENDOR: the program link setups and HL7 Defs filled with fictional values, only when its gallery asks
+							ProcedureAttachmentsGallery.Prepare(root,window,state);//CH-AUTO-3: Attachments for the Claim with fictional procedures and pictures (states pa-*)
 							List<string[]> listOwnerHere=controlPicture==root ? listOwner.Where(x => x[1]==window).ToList() : new List<string[]>();
 							//UI-PLAIN-2: a plain window with the program's frame is drawn whole, its title bar on top, in every picture of it (its
 							//content is below the band); the before pictures (the looks off: no frame) keep the window's printing, unless "frame" asks
@@ -761,6 +762,10 @@ namespace UiRefreshTests {
 			}
 			//CH-RETRY: Claims to Send's Failed with the retry buttons (ClaimRetryGallery fills it after the font pass).
 			if(window==ClaimRetryGallery.WINDOW_HELD && state==ClaimRetryGallery.STATE) {
+				return root;
+			}
+			//CH-AUTO-3: Attachments for the Claim, the provider's and an assistant's (ProcedureAttachmentsGallery fills it after the font pass).
+			if(window==ProcedureAttachmentsGallery.WINDOW && state.StartsWith("pa-",StringComparison.Ordinal)) {
 				return root;
 			}
 			//OS-BILLING: the billing windows' runs in the OpenPMS API (OsBillingGallery fills them after the font pass).
