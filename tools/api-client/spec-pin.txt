@@ -47,9 +47,10 @@
 # operations and the claims owner (ClaimsArea on /claims, ClaimsLegacyProgram); adece29 keeps a payer's FaxRadiographs; 51b7a5a says the
 # claims move's two settings are the program's own rows in forksetting (a missing ClaimsLegacyProgram row means the program owns claims);
 # 45e710c gives the writers the program's claims design found their operations (docs/specs/claims-move-program.md, section 8) and one
-# estimate rule (previewClaimEstimates).
+# estimate rule (previewClaimEstimates); bffdbba gives recomputeClaimEstimates the program callers' arguments (G13: PlanNums, IsForOrtho,
+# History, Cumulative, ExcludeOwnHistory).
 # Move the pin to the first tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
-commit=45e710c06de10c15ff6c2ac374a407d10f144aa6
+commit=bffdbbad62ecf42d8f866f282e868e15c111d70c
 version=1.0.0-draft
-bundle-sha256=175b535f5c1c69d3920199738411b8c42d4d37caa43651751e748ff8a8dc829e
+bundle-sha256=be0a4fb186b3a312e8abbc8289d797323d4550f79929941ac34a3d796feff379
