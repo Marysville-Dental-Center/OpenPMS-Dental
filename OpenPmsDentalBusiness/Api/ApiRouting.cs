@@ -30,6 +30,11 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>SP-STMT, last part: Merge Patients (mergePatients, feature PatientMerge on /patients), which the API does whole, the image files
 		///with it, since it is the one writer of the statements area's tables a merge moves (owner, 2026-12-12: "Merge through the API").</summary>
 		PatientMerge,
+		///<summary>CLAIMS-MOVE: the claims area, claim, claimproc (estimates included), claimattach, claimattachkind, claimtracking, claimvalcodelog,
+		///claimcondcodelog, claimsnapshot, claimpayment, the claims' etrans and message texts, etrans835, etrans835attach and the batch number
+		///(docs/specs/claims-move-program.md). Not in AreasInThisBuild: the one area with a setting (Legacy Open Dental claims, owner, 2026-12-16),
+		///decided by ApiClaims.IsClaimsAreaServed, which answers false instead of refusing while the API does not serve it.</summary>
+		Claims,
 	}
 
 	///<summary>Whether a business method's area goes to the API (3.1): every area this build has does, on every computer, from the release that
@@ -123,6 +128,8 @@ namespace OpenPmsDentalBusiness.Api {
 				case ApiArea.Statements:
 				case ApiArea.PatientMerge://the same release
 					return "2026121240";
+				case ApiArea.Claims://CLAIMS-MOVE: the step that writes Legacy Open Dental claims, off
+					return ClaimsLegacySetting.STEP_LEVEL;
 				default:
 					throw new ArgumentOutOfRangeException(nameof(apiArea),apiArea,"An area without its step.");
 			}
@@ -142,6 +149,8 @@ namespace OpenPmsDentalBusiness.Api {
 					return "the statements area (statements and aging)";
 				case ApiArea.PatientMerge:
 					return "Merge Patients";
+				case ApiArea.Claims:
+					return "the claims area";
 				default:
 					return apiArea.ToString();
 			}
@@ -163,6 +172,8 @@ namespace OpenPmsDentalBusiness.Api {
 					return ApiStatements.OperationIds;
 				case ApiArea.PatientMerge:
 					return ApiPatientMerge.OperationIds;
+				case ApiArea.Claims:
+					return ApiClaims.OperationIds;
 				default:
 					return Array.Empty<string>();
 			}
@@ -182,6 +193,8 @@ namespace OpenPmsDentalBusiness.Api {
 					return (ApiStatements.ResourcePath,ApiStatements.FeatureStatementsArea);
 				case ApiArea.PatientMerge://SP-STMT: PatientMerge on /patients, listed once the API merges as the program did
 					return (ApiPatientMerge.ResourcePath,ApiPatientMerge.FeaturePatientMerge);
+				case ApiArea.Claims://CLAIMS-MOVE: ClaimsArea on /claims, listed once the API is the area's one writer
+					return (ApiClaims.ResourcePath,ApiClaims.FeatureClaimsArea);
 				default:
 					return null;
 			}

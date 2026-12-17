@@ -41,8 +41,8 @@ nobody. The program's part, as the API's design lists it:
   Enterprise page: the same check box) are the practice's, not one connection's. They still serve the other clearinghouses, so they stay.
   With both features served, Clearinghouses says under them: "The OpenPMS API imports its own reports; these settings are for the other
   clearinghouses." (the API's D4 asked to hide them for this connection; they belong to none, so the line takes that place, as the
-  clearinghouse session accepted on 2026-12-16. With the claims setting of section 6 off, only the OpenPMS API connection is offered, and
-  they are hidden then, in the claims move.) The window asks the API in the background when it opens, so it never waits for it.
+  clearinghouse session accepted on 2026-12-16. With the claims setting of section 6 off and the API serving claims, only the OpenPMS API
+  connection is offered, and they are hidden then: [claims-move-program.md](claims-move-program.md), section 5.) The window asks the API in the background when it opens, so it never waits for it.
 - **Ships with the API's job**: a program older than this release still imports what it lists, and the job and that program could both
   import a report listed between the program's list and its acknowledgement, so the two ship together, as `EraPosting` did.
 
@@ -185,9 +185,10 @@ section 10). With the API's C2, a failure that never reached the payer is retrie
 
 ## 6. The claims move's setting: the program's notes
 
-The next brief moves the claims area to the API whole, with a new preference, **Legacy Open Dental claims** (`ClaimsLegacyProgram`,
-default off): off, the API owns the area and every claims, payment and estimate writer calls it; on, the program keeps it with its other
-connections. Notes for that design, not built here:
+The claims move ([claims-move-program.md](claims-move-program.md), CLAIMS-MOVE) moves the claims area to the API whole, with one setting,
+**Legacy Open Dental claims** (`ClaimsLegacyProgram`, a row of the program's `forksetting`, written off by step 2026121651): off, the API
+owns the area and every claims, payment and estimate writer calls it; on, the program keeps it with its other connections. The notes
+below were taken up there (the setting, its Setup and the Clearinghouses list in CLAIMS-MOVE-1):
 
 1. **It meets a standing rule.** "An area moved to the API switches with its release ... with no setting or switch" (owner, 2026-12-05;
    CLAUDE.md). The owner's words in the claims-move design ask for a setting, so the owner's decision supersedes that rule for the claims
@@ -196,8 +197,8 @@ connections. Notes for that design, not built here:
    does not retry by itself with it on (section E).
 3. **Switching while work is in flight**: the design refuses it (`409 claims_in_flight`). The program's Setup shows that refusal in the
    API's words and keeps the old value.
-4. **One owner per database, read on every request**: the program reads the preference from its cache, so a changed value reaches every
-   computer through the preference's signal, as other preferences do; the API reads it from the database itself.
+4. **One owner per database, read on every request**: the program reads the setting from its cache, so a changed value reaches every
+   computer through the preferences' signal, as other settings do; the API reads it from the database itself.
 
 ## 7. What the program needs from the API
 

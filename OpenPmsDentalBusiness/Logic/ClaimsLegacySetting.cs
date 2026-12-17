@@ -1,0 +1,185 @@
+// CLAIMS-MOVE (docs/specs/claims-move-program.md, section 2; the owner, 2026-12-16: "Can we keep these in the program, call it legacy Open Dental?
+// Have a setting to switch it on or off."): the program's two settings of the claims area, kept in its own settings table forksetting (CLAUDE.md:
+// no rows of the program's own in Open Dental's tables): Legacy Open Dental claims (ClaimsLegacyProgram), which says whether the program or the
+// OpenPMS API owns the claims area of this database, and the time the API makes each day's claims (ClaimCreationTime).
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using OpenPmsDentalBusiness.Api;
+
+namespace OpenPmsDentalBusiness {
+	///<summary>What a change of Legacy Open Dental claims did.</summary>
+	public enum ClaimsLegacySaveResult {
+		///<summary>The setting already had the value: nothing was written.</summary>
+		Unchanged,
+		///<summary>Saved through the OpenPMS API's setClaimsOwner (the API wrote the row and the security log).</summary>
+		SavedByApi,
+		///<summary>Saved by the program (ForkSettings.Save): the API's capabilities were read and do not list setClaimsOwner, so nothing of the area is
+		///the API's.</summary>
+		SavedByProgram,
+	}
+
+	///<summary>The claims area's settings (forksetting). Legacy Open Dental claims: 0 off (the OpenPMS API owns the area once it serves it), 1 on (the
+	///program owns it with its own claim connections). Fork step 2026121651 writes 0 when the key has no row; a missing row is read as on, by the
+	///API and by the program alike, so missing never means off. ClaimCreationTime: HH:mm:ss, missing 19:00:00; read by the API's ClaimCreation job.
+	///</summary>
+	public static class ClaimsLegacySetting {
+		///<summary>The forksetting key of Legacy Open Dental claims.</summary>
+		public const string KEY_LEGACY="ClaimsLegacyProgram";
+		///<summary>The forksetting key of the time the API makes each day's claims.</summary>
+		public const string KEY_CREATION_TIME="ClaimCreationTime";
+		///<summary>The fork step that writes the legacy setting's row, off.</summary>
+		public const string STEP_LEVEL="2026121651";
+		///<summary>The format the API reads ClaimCreationTime in.</summary>
+		public const string FORMAT_TIME="hh\\:mm\\:ss";//TimeSpan's hours are hh (its HH throws)
+		///<summary>The prefix of the security log entry of a change the program saves itself.</summary>
+		public const string LOG_PREFIX="Clearinghouses, claims: ";
+		///<summary>The setting's name, in the owner's words (2026-12-16: "call it legacy Open Dental"): Open Dental's claims code kept in the program.
+		///</summary>
+		public const string TextLegacyName="Legacy Open Dental claims";
+		///<summary>The line beside it in Clearinghouses.</summary>
+		public const string TextLegacyHelp="On: Open PMS makes and sends claims itself, through the clearinghouses above. Off: the OpenPMS API "
+			+"does, once it serves claims.";
+		public const string TextLegacyNotChanged="The claims setting was not changed.";
+		public const string TextLegacyChanged="The claims setting was changed. Restart Open PMS on every computer.";
+		///<summary>ClaimCreationTime when it has no row (the specification's default).</summary>
+		public static readonly TimeSpan CreationTimeDefault=new TimeSpan(19,0,0);
+
+		#region Legacy Open Dental claims
+		///<summary>Whether Legacy Open Dental claims is on (from the cache): a missing or blank row is on, as the API reads it.</summary>
+		public static bool IsLegacyOn() {
+			return IsLegacyOnFromValue(ForkSettings.GetCachedOrDefault(KEY_LEGACY,null));
+		}
+
+		///<summary>The stored value read: missing or blank is on (the program owns the area); otherwise 1 on, anything else off.</summary>
+		public static bool IsLegacyOnFromValue(string? value) {
+			if(string.IsNullOrWhiteSpace(value)) {
+				return true;
+			}
+			return value!.Trim()=="1";
+		}
+
+		///<summary>Changes Legacy Open Dental claims. Through the API's setClaimsOwner when its capabilities list it (getClaimsOwner first, for the
+		///ETag); by the program (ForkSettings.Save, Setup) when they are read and do not. Throws ApiAreaUnavailableException when they cannot be read
+		///(no API address on this computer, the API not answering): the API may own the area, and only it can tell whether anything is in flight.
+		///Throws ApiException 409 claims_in_flight (ClaimsInFlightException, with what is in flight) when the API refuses; the old value stays.
+		///After a save by the API, the cache is refreshed and the other computers are signalled.</summary>
+		public static ClaimsLegacySaveResult SaveLegacy(bool isOn) {
+			if(IsLegacyOn()==isOn && ForkSettings.GetCachedOrDefault(KEY_LEGACY,null)!=null) {
+				return ClaimsLegacySaveResult.Unchanged;
+			}
+			bool isOwnerServed=GetIsOwnerServed();
+			ClaimsLegacySaveResult claimsLegacySaveResult=SaveLegacy(isOn,isOwnerServed,ApiClaims.GetOwner,ApiClaims.SetOwner,SaveByProgram);
+			if(claimsLegacySaveResult==ClaimsLegacySaveResult.SavedByApi) {
+				ForkSettings.GetTableFromCache(true);
+				Signalods.SetInvalid(InvalidType.Prefs);
+			}
+			return claimsLegacySaveResult;
+		}
+
+		///<summary>SaveLegacy with its inputs, for the tests: isOwnerServed, whether the API lists getClaimsOwner and setClaimsOwner; funcGetOwner and
+		///funcSetOwner call them; actionSaveByProgram writes the row itself.</summary>
+		public static ClaimsLegacySaveResult SaveLegacy(bool isOn,bool isOwnerServed,Func<ApiResponse<ClaimsOwner>> funcGetOwner,
+			Func<bool,string,ClaimsOwner> funcSetOwner,Action<bool> actionSaveByProgram)
+		{
+			if(!isOwnerServed) {
+				actionSaveByProgram(isOn);
+				return ClaimsLegacySaveResult.SavedByProgram;
+			}
+			ApiResponse<ClaimsOwner> apiResponse=funcGetOwner();
+			if(apiResponse.Value!.PreferenceExists && apiResponse.Value.LegacyProgram==isOn) {
+				return ClaimsLegacySaveResult.Unchanged;
+			}
+			try {
+				funcSetOwner(isOn,apiResponse.ETag);
+			}
+			catch(ApiException ex) when(ex.Status==409 && ex.Code==ApiClaims.CodeClaimsInFlight) {
+				throw new ClaimsInFlightException(ex,ApiClaims.GetInFlightText(apiResponse.Value.InFlight));
+			}
+			return ClaimsLegacySaveResult.SavedByApi;
+		}
+
+		///<summary>Whether this computer's API lists the setting's owner operations. Throws ApiAreaUnavailableException when that cannot be told.</summary>
+		private static bool GetIsOwnerServed() {
+			if(ApiConnection.GetAddress()==null) {
+				throw ApiAreaUnavailableException.MakeNoAddress(ApiArea.Claims);
+			}
+			if(ApiConnection.FailFast.IsFailing()) {
+				throw ApiAreaUnavailableException.MakeNotAnswering(ApiArea.Claims,ApiConnection.GetAddressText());
+			}
+			SystemCapabilities? systemCapabilities;
+			try {
+				systemCapabilities=ApiConnection.GetCapabilitiesOpening();
+			}
+			catch(ApiException ex) when(ex.Status==0 && ex.Code!="signed_out" && !(ex is ApiConfigurationException)) {
+				ApiConnection.FailFast.NoteFailure();
+				throw ApiAreaUnavailableException.MakeNotAnswering(ApiArea.Claims,ApiConnection.GetAddressText(),ex);
+			}
+			if(systemCapabilities==null) {
+				throw ApiAreaUnavailableException.MakeNotAnswering(ApiArea.Claims,ApiConnection.GetAddressText());
+			}
+			return ApiClaims.IsOwnerServed(systemCapabilities);
+		}
+
+		private static void SaveByProgram(bool isOn) {
+			ForkSettings.Save(new List<ForkSetting> { new ForkSetting { SettingKey=KEY_LEGACY,SettingValue=isOn ? "1" : "0" } },EnumPermType.Setup,LOG_PREFIX);
+		}
+		#endregion Legacy Open Dental claims
+
+		#region ClaimCreationTime
+		///<summary>The time the API makes each day's claims (from the cache): the stored time, or CreationTimeDefault when it has no row or is not a
+		///time.</summary>
+		public static TimeSpan GetCreationTime() {
+			return ParseCreationTime(ForkSettings.GetCachedOrDefault(KEY_CREATION_TIME,null))??CreationTimeDefault;
+		}
+
+		///<summary>A stored value read as a time of day (HH:mm:ss, or HH:mm), or null when it is missing or not one.</summary>
+		public static TimeSpan? ParseCreationTime(string? value) {
+			if(string.IsNullOrWhiteSpace(value)) {
+				return null;
+			}
+			string text=value!.Trim();
+			foreach(string format in new[] { FORMAT_TIME,"h\\:mm\\:ss","hh\\:mm","h\\:mm" }) {
+				if(TimeSpan.TryParseExact(text,format,CultureInfo.InvariantCulture,out TimeSpan timeSpan) && timeSpan>=TimeSpan.Zero
+					&& timeSpan<TimeSpan.FromDays(1))
+				{
+					return timeSpan;
+				}
+			}
+			return null;
+		}
+
+		///<summary>The value the API reads: HH:mm:ss, seconds dropped to whole seconds.</summary>
+		public static string FormatCreationTime(TimeSpan timeSpan) {
+			TimeSpan timeSpanWhole=new TimeSpan(timeSpan.Hours,timeSpan.Minutes,timeSpan.Seconds);
+			return timeSpanWhole.ToString(FORMAT_TIME,CultureInfo.InvariantCulture);
+		}
+
+		///<summary>Saves the time (Setup permission, security log). Returns whether it changed. Throws ArgumentOutOfRangeException for a time outside
+		///the day.</summary>
+		public static bool SaveCreationTime(TimeSpan timeSpan) {
+			if(timeSpan<TimeSpan.Zero || timeSpan>=TimeSpan.FromDays(1)) {
+				throw new ArgumentOutOfRangeException(nameof(timeSpan),"A time of day.");
+			}
+			List<string> listChanged=ForkSettings.Save(new List<ForkSetting> {
+				new ForkSetting { SettingKey=KEY_CREATION_TIME,SettingValue=FormatCreationTime(timeSpan) } },EnumPermType.Setup,LOG_PREFIX);
+			return listChanged.Count>0;
+		}
+		#endregion ClaimCreationTime
+	}
+
+	///<summary>setClaimsOwner refused with 409 claims_in_flight: anything of the claims area is under way in the API. Message: the API's words, then
+	///what is under way.</summary>
+	public sealed class ClaimsInFlightException:ApiException {
+		public string InFlightText { get; }
+
+		public ClaimsInFlightException(ApiException apiException,string inFlightText)
+			:base(apiException.OperationId,apiException.Status,apiException.Code,apiException.RequestId,
+				(apiException.Message+(inFlightText=="" ? "" : " "+inFlightText)).Trim(),null,apiException)
+		{
+			InFlightText=inFlightText;
+		}
+	}
+}

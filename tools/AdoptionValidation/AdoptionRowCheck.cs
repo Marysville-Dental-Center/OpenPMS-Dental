@@ -1299,6 +1299,12 @@ namespace AdoptionValidation {
 					result.ListTablesAdded.Add(table);
 				}
 				long countRows=db.ScalarLong("SELECT COUNT(*) FROM `"+adopted+"`.`"+table+"`");
+				if(string.Equals(table,"forksetting",StringComparison.OrdinalIgnoreCase)) {
+					//CLAIMS-MOVE (docs/specs/claims-move-program.md, section 2): step 2026121651 writes the one row Legacy Open Dental claims, off
+					//(ClaimsLegacySetting), since the OpenPMS API reads a missing row as the program's; any other row is a failure.
+					countRows=db.ScalarLong("SELECT COUNT(*) FROM `"+adopted+"`.`forksetting` WHERE NOT (SettingKey='"+ClaimsLegacySetting.KEY_LEGACY
+						+"' AND SettingValue='0')");
+				}
 				if(countRows>0) {
 					if(isForkTable) {
 						countForkTablesWithRows++;

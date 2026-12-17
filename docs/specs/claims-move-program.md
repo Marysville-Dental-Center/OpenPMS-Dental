@@ -253,8 +253,8 @@ switch true it is refused with the API's area message rather than written direct
 
 | Piece | Content | Status |
 |---|---|---|
-| CLAIMS-MOVE-1 | The settings and their fork step, the switch, Clearinghouses (section 5), the transport's `question` | next |
-| CLAIMS-MOVE-2 | Estimates (section 7) | |
+| CLAIMS-MOVE-1 | The settings and their fork step, the switch, Clearinghouses (section 5), the transport's `question`; [port note](../port-notes/CLAIMS-MOVE-1.md) | built |
+| CLAIMS-MOVE-2 | Estimates (section 7) | next |
 | CLAIMS-MOVE-3 | Account's New Claim, Procedures Not Billed, Pre Auth | |
 | CLAIMS-MOVE-4 | Send Claims | |
 | CLAIMS-MOVE-5 | Outstanding Insurance | |

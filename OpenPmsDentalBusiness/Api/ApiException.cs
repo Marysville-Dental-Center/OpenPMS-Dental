@@ -21,6 +21,9 @@ namespace OpenPmsDentalBusiness.Api {
 		///session_ended (AuthRefreshRefused.EndedReason: Idle, Expired, SignedOut, Revoked, RefreshReused, ClientRevoked), kept only when short and
 		///of safe characters (ApiTransport.GetEndedReason); "" when the answer gave none.</summary>
 		public string EndedReason { get; internal set; }="";
+		///<summary>CLAIMS-MOVE (docs/specs/claims-move-program.md, section 3): the problem's question of a 409 question (a prompt of the program the
+		///API asks back; the caller shows it and sends the request again with the answer), bounded (ApiTransport.GetQuestion); null when none.</summary>
+		public ApiQuestion? Question { get; internal set; }
 
 		public ApiException(string operationId,int status,string code,string requestId,string message,int? retryAfterSeconds=null,Exception? inner=null)
 			:base(message,inner)
@@ -36,6 +39,21 @@ namespace OpenPmsDentalBusiness.Api {
 		public string ToLogLine() {
 			return OperationId+": status="+Status+" code="+(Code==""?"-":Code)+(EndedReason==""?"":" reason="+EndedReason)
 				+" request="+(RequestId==""?"-":RequestId)+" ("+GetType().Name+")";
+		}
+	}
+
+	///<summary>CLAIMS-MOVE: a question the API asks back (Problem.question): its code, the program's words, and the choices, each a label for staff and
+	///the value sent back in Answers under the code. Immutable.</summary>
+	public sealed class ApiQuestion {
+		public const int ChoicesMax=10;
+		public string Code { get; }
+		public string Text { get; }
+		public IReadOnlyList<(string label,string value)> Choices { get; }
+
+		public ApiQuestion(string code,string text,IReadOnlyList<(string label,string value)> choices) {
+			Code=code;
+			Text=text;
+			Choices=choices;
 		}
 	}
 

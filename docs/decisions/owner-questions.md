@@ -2912,6 +2912,23 @@ OpenPMS-Dental-API `5aa80ae`, service design OpenPMS-Dental-API-Service `0891e04
 Assumed, as routine: the two days and the week stay fixed values, not settings, since no practice changes them
 ([signal-purge-api.md](../specs/signal-purge-api.md); [port note SIGNAL-PURGE](../port-notes/SIGNAL-PURGE.md)).
 
+## CLAIMS-MOVE: the program's other claim connections stay, behind the setting Legacy Open Dental claims (2026-12-16)
+
+The claims area moves to the OpenPMS API whole (the API's design, OpenPMS-Dental-API-Service `docs/claims-move.md`; specification
+OpenPMS-Dental-API `6631242`). Asked what happens to the program's other claim connections (the clearinghouses other than the OpenPMS API,
+and Canada's), the owner answered on 2026-12-16, as relayed by the clearinghouse session: **"Can we keep these in the program, call it
+legacy Open Dental? Have a setting to switch it on or off. For our office, this is never going to be used and we'll just turn them off."**
+That meets the rule of 2026-12-05 that an area moved to the API switches with its release, with no setting or switch. The lead asked the
+owner directly the same day whether to record this and change that rule for the claims area only; the owner answered **"Yes, claims only
+(Recommended)"**.
+
+What it means: the program keeps its own claims code, unchanged, behind one setting, **Legacy Open Dental claims** (`ClaimsLegacyProgram`,
+in the program's settings table `forksetting`, off by default; fork step 2026121651 writes the row, off, since the API reads a missing row
+as the program's). Off, the OpenPMS API owns the claims area once it serves it, and every writer of the area calls the API; on, the program
+owns it exactly as before, with its own connections. Changing it is refused while anything of the area is under way in the API. Every other
+area still switches with its release, with no setting (CLAUDE.md, the rule's line changed in the same commit). The owner's practice will keep
+the setting off ([claims-move-program.md](../specs/claims-move-program.md)).
+
 ## CH-AUTO: the work list, the attachment prompt, its images and payers (2026-12-16)
 
 The owner answered the four questions of the program's clearinghouse automation design on 2026-12-16 (relayed by the clearinghouse

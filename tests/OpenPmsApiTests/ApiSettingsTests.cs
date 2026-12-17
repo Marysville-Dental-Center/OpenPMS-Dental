@@ -84,7 +84,9 @@ namespace OpenPmsApi.Tests {
 			//MAINT-API-1: the first area; OS-EMAIL: e-mail and the chart's communication opt-outs; SP-RECALL: recalls; SP-STMT: the statements area and
 			//Merge Patients.
 			ApiArea[] arrayAreas=new[] { ApiArea.Maintenance,ApiArea.Email,ApiArea.CommOptOut,ApiArea.Recalls,ApiArea.Statements,ApiArea.PatientMerge };
-			CollectionAssert.AreEqual(arrayAreas,Enum.GetValues(typeof(ApiArea)));
+			//CLAIMS-MOVE: the claims area is an area of the enum but not of AreasInThisBuild: the one area with a setting (Legacy Open Dental claims,
+			//owner, 2026-12-16), decided by ApiClaims.IsClaimsAreaServed.
+			CollectionAssert.AreEqual(arrayAreas.Append(ApiArea.Claims).ToArray(),Enum.GetValues(typeof(ApiArea)));
 			CollectionAssert.AreEqual(arrayAreas,ApiRouting.AreasInThisBuild.ToList());
 			//MAINT-API-2 (owner, 2026-12-05): routed with its release, no switch; a test process has no API address, so maintenance is unavailable,
 			//never direct.

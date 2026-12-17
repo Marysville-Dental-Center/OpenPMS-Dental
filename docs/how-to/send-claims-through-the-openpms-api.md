@@ -29,6 +29,25 @@ it, or to set up another one:
 A claim to a payer the API reaches through the payer's website waits until a person sends it, and a claim sent by mail waits to be printed:
 see [Claims to send](#claims-to-send).
 
+### Who makes the claims: Legacy Open Dental claims
+
+When the OpenPMS API serves the claims area, it makes, sends and receives the practice's claims itself; one setting, for the whole
+database, decides whether it does:
+
+1. **Setup** > **Family / Insurance** > **Clearinghouses**: the **Claims** group under the list (on a computer with the API's address).
+2. **Legacy Open Dental claims** on: Open PMS makes and sends claims itself, through the clearinghouses in the list, as before. Off (the
+   update writes it off): the OpenPMS API does, once it serves claims; until then nothing changes. A practice that sends claims through
+   another clearinghouse, or CDAnet, turns it on.
+3. **Make each day's claims at**: the time the API makes the day's claims for the procedures completed that day (7:00 PM unless changed).
+4. **Save**. The API changes the setting, and refuses while claims work is under way there (claims queued or held, deliveries not
+   finished, a report import): the window says what is under way and keeps the old value. After a change, restart Open PMS on every
+   computer.
+
+With the API serving claims, the list shows only **OpenPMS API**, and **Add** and **Automatic Report Settings** are hidden: the API
+imports every report. The design: [claims-move-program.md](../specs/claims-move-program.md).
+
+![Clearinghouses with the Claims group under the list](../screenshots/howto-clearinghouses-claims.png)
+
 ## Every day
 
 - **Send Claims** as before. The API's acknowledgement (999 or TA1) comes back at once and shows with the batch. If the API refuses the

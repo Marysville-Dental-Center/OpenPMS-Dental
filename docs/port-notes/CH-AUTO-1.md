@@ -29,4 +29,4 @@ specification OpenPMS-Dental-API `f3cf0ed` (the feature `ReportImport` on `/work
 
 - Parts C (the work list, the Alerts window grown) and D (the attachment prompt): next, on the specification's operations once the API
   serves them. Part E: not built (the claims move ships in this release).
-- Hiding the report settings when the legacy claims setting is off: with the claims move.
+- Hiding the report settings when the legacy claims setting is off: built with the claims move ([port note CLAIMS-MOVE-1](CLAIMS-MOVE-1.md)).

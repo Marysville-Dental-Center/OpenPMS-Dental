@@ -16,6 +16,14 @@ namespace OpenPmsDental{
 		private List<Clearinghouse> _listClearinghousesHq;
 		///<summary>CH-AUTO: the line under the report computer's settings; null until first shown.</summary>
 		private Label _labelReportsByApi;
+		///<summary>CLAIMS-MOVE (docs/specs/claims-move-program.md, section 2): the Claims group under the list, made at Load when this computer has an
+		///OpenPMS API address (ui-organization.md U8); null otherwise.</summary>
+		private OpenPmsDental.UI.GroupBox _groupClaims;
+		private OpenPmsDental.UI.CheckBox _checkLegacyClaims;
+		private ValidTime _textClaimCreationTime;
+		///<summary>CLAIMS-MOVE, section 5: the OpenPMS API owns the claims area here (the setting off and the API serving it, from the capabilities
+		///read at sign-in): only the OpenPMS API connection is listed, Add and the report computer's settings are hidden.</summary>
+		private bool _isClaimsAreaServed;
 		/// <summary>List of all clinic-level clearinghouses for the current clinic.</summary>
 		private List<Clearinghouse> _listClearinghousesClinics;
 		///<summary>List of all clinic-level clearinghouses.</summary>
@@ -39,6 +47,10 @@ namespace OpenPmsDental{
 		private void FormClearinghouses_Load(object sender, System.EventArgs e) {
 			if(OpenPmsDentalBusiness.Eclaims.OpenPmsApiClaimsToSend.IsShown()) {
 				MakeButPayers();
+				MakeGroupClaims();
+			}
+			if(OpenPmsDentalBusiness.Api.ApiClaims.IsClaimsAreaServedKept()) {
+				ShowClaimsAreaServed();
 			}
 			StartReportsByApiCheck();
 			textReportComputerName.Text=PrefC.GetString(PrefName.ClaimReportComputerName);
@@ -82,6 +94,9 @@ namespace OpenPmsDental{
 			gridMain.ListGridRows.Clear();
 			GridRow row;
 			for(int i=0;i<_listClearinghousesHq.Count;i++) {
+				if(_isClaimsAreaServed && _listClearinghousesHq[i].CommBridge!=EclaimsCommBridge.OpenPmsApi) {
+					continue;//CLAIMS-MOVE: the API owns the claims area; the program's other connections are the legacy setting's.
+				}
 				Clearinghouse[] clearinghouseArrayTags=new Clearinghouse[3];//[0]=clearinghouseHq, [1]=clearinghouseClinic, [2]=clearinghouseCur per ODGridRow
 				clearinghouseArrayTags[0]=_listClearinghousesHq[i].Copy(); //clearinghousehq.
 				clearinghouseArrayTags[2]=_listClearinghousesHq[i].Copy();//clearinghouseCur. will be clearinghouseHq if clearinghouseClinic doesn't exist.
@@ -123,6 +138,7 @@ namespace OpenPmsDental{
 
 		private void gridMain_CellDoubleClick(object sender,ODGridClickEventArgs e) {
 			Clearinghouse clearinghouseHq=((Clearinghouse[])(gridMain.ListGridRows[e.Row].Tag))[0].Copy();//cannot be null
+			int indexHq=_listClearinghousesHq.FindIndex(x => x.ClearinghouseNum==clearinghouseHq.ClearinghouseNum);//CLAIMS-MOVE: rows may be left out
 			using FormClearinghouseEdit formClearinghouseEdit=new FormClearinghouseEdit();
 			formClearinghouseEdit.ClearinghouseHq=clearinghouseHq;
 			formClearinghouseEdit.ClearinghouseHqOld=clearinghouseHq.Copy(); //cannot be null
@@ -140,10 +156,10 @@ namespace OpenPmsDental{
 				return;
 			}
 			if(formClearinghouseEdit.ClearinghouseCur==null) {//Clearinghouse was deleted.  Can only be deleted when HQ selected.
-				_listClearinghousesHq.RemoveAt(e.Row); //no need to update the nonHq list.
+				_listClearinghousesHq.RemoveAt(indexHq); //no need to update the nonHq list.
 			}
 			else { //Not deleted.  Both the non-HQ and HQ lists need to be updated.
-				_listClearinghousesHq[e.Row]=formClearinghouseEdit.ClearinghouseHq; //update Hq Clearinghouse.
+				_listClearinghousesHq[indexHq]=formClearinghouseEdit.ClearinghouseHq; //update Hq Clearinghouse.
 				//Update the clinical clearinghouse list by deleting all of the entries for the selected clearinghouse,
 				_listClearinghousesClinicsAll.RemoveAll(x => x.HqClearinghouseNum==clearinghouseHq.ClearinghouseNum);
 				//then adding the updated versions back to the list.
@@ -166,6 +182,104 @@ namespace OpenPmsDental{
 				formClearinghousePayers.ShowDialog();
 			};
 			LayoutManager.Add(butPayers,this);
+		}
+
+		///<summary>CLAIMS-MOVE (docs/specs/claims-move-program.md, section 2): the Claims group under the list, the list 62 px shorter for it: Legacy
+		///Open Dental claims and the time the OpenPMS API makes each day's claims (Load: when this computer has an OpenPMS API address).</summary>
+		private void MakeGroupClaims() {
+			int heightGroup=LayoutManager.Scale(58);
+			int gap=LayoutManager.Scale(4);
+			LayoutManager.MoveHeight(gridMain,gridMain.Height-heightGroup-gap);
+			_groupClaims=new OpenPmsDental.UI.GroupBox();
+			_groupClaims.Name="groupClaims";
+			_groupClaims.Text=Lan.g(this,"Claims");
+			_groupClaims.Anchor=AnchorStyles.Bottom|AnchorStyles.Left|AnchorStyles.Right;
+			_groupClaims.Bounds=new System.Drawing.Rectangle(gridMain.Left,gridMain.Bottom+gap,gridMain.Width,heightGroup);
+			_checkLegacyClaims=new OpenPmsDental.UI.CheckBox();
+			_checkLegacyClaims.Name="checkLegacyClaims";
+			_checkLegacyClaims.Text=Lan.g(this,ClaimsLegacySetting.TextLegacyName);
+			_checkLegacyClaims.CheckAlign=System.Drawing.ContentAlignment.MiddleLeft;
+			_checkLegacyClaims.Checked=ClaimsLegacySetting.IsLegacyOn();
+			_checkLegacyClaims.Bounds=new System.Drawing.Rectangle(LayoutManager.Scale(10),LayoutManager.Scale(22),LayoutManager.Scale(190),LayoutManager.Scale(20));
+			Label labelLegacyClaims=new Label();
+			labelLegacyClaims.Name="labelLegacyClaims";
+			labelLegacyClaims.Text=Lan.g(this,ClaimsLegacySetting.TextLegacyHelp);
+			labelLegacyClaims.Bounds=new System.Drawing.Rectangle(LayoutManager.Scale(204),LayoutManager.Scale(16),LayoutManager.Scale(420),LayoutManager.Scale(36));
+			labelLegacyClaims.TextAlign=System.Drawing.ContentAlignment.MiddleLeft;
+			Label labelClaimCreationTime=new Label();
+			labelClaimCreationTime.Name="labelClaimCreationTime";
+			labelClaimCreationTime.Text=Lan.g(this,"Make each day's claims at");
+			labelClaimCreationTime.Bounds=new System.Drawing.Rectangle(LayoutManager.Scale(630),LayoutManager.Scale(22),LayoutManager.Scale(160),LayoutManager.Scale(20));
+			labelClaimCreationTime.TextAlign=System.Drawing.ContentAlignment.MiddleRight;
+			_textClaimCreationTime=new ValidTime();
+			_textClaimCreationTime.Name="textClaimCreationTime";
+			_textClaimCreationTime.Text=DateTime.Today.Add(ClaimsLegacySetting.GetCreationTime()).ToShortTimeString();
+			_textClaimCreationTime.Bounds=new System.Drawing.Rectangle(LayoutManager.Scale(794),LayoutManager.Scale(21),LayoutManager.Scale(74),LayoutManager.Scale(23));
+			_groupClaims.Controls.Add(_checkLegacyClaims);
+			_groupClaims.Controls.Add(labelLegacyClaims);
+			_groupClaims.Controls.Add(labelClaimCreationTime);
+			_groupClaims.Controls.Add(_textClaimCreationTime);
+			LayoutManager.Add(_groupClaims,this);
+		}
+
+		///<summary>CLAIMS-MOVE (docs/specs/claims-move-program.md, section 5): the OpenPMS API owns the claims area here: only its connection is
+		///listed, and Add and the report computer's settings (for the other clearinghouses) are hidden (Load; the gallery calls it too).</summary>
+		private void ShowClaimsAreaServed() {
+			_isClaimsAreaServed=true;
+			groupRecieveSettings.Visible=false;
+			butAdd.Visible=false;
+			if(_listClearinghousesHq!=null) {
+				FillGrid();
+			}
+		}
+
+		///<summary>CLAIMS-MOVE: saves the Claims group (Save): the time, then Legacy Open Dental claims through the OpenPMS API (setClaimsOwner), whose
+		///refusal while claims work is under way is shown in its words with the old value kept. Returns false when the window must stay open.</summary>
+		private bool SaveGroupClaims() {
+			if(_groupClaims==null) {
+				return true;
+			}
+			if(_textClaimCreationTime.Text.Trim()=="" || !_textClaimCreationTime.IsValid()) {
+				MsgBox.Show(this,"Please enter the time to make each day's claims.");
+				return false;
+			}
+			try {
+				ClaimsLegacySetting.SaveCreationTime(PIn.DateT(_textClaimCreationTime.Text).TimeOfDay);
+			}
+			catch(ApplicationException ex) {//No Setup permission (ForkSettings.Save).
+				MessageBox.Show(this,ex.Message);
+				return false;
+			}
+			if(_checkLegacyClaims.Checked==ClaimsLegacySetting.IsLegacyOn()) {
+				return true;
+			}
+			if(!Security.IsAuthorized(EnumPermType.Setup)) {
+				_checkLegacyClaims.Checked=ClaimsLegacySetting.IsLegacyOn();
+				return false;
+			}
+			try {
+				Cursor=Cursors.WaitCursor;
+				ClaimsLegacySetting.SaveLegacy(_checkLegacyClaims.Checked);
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {//ClaimsInFlightException (the API's words), not answering, not permitted
+				OpenPmsDentalBusiness.Api.ApiLog.Write("CLAIMS-MOVE: the claims setting was not changed: "
+					+ex.ToLogLine());
+				Cursor=Cursors.Default;
+				MessageBox.Show(this,Lan.g(this,ClaimsLegacySetting.TextLegacyNotChanged)+"\r\n\r\n"+ex.Message);
+				_checkLegacyClaims.Checked=ClaimsLegacySetting.IsLegacyOn();
+				return false;
+			}
+			catch(ApplicationException ex) {//No Setup permission (ForkSettings.Save, the program's own save).
+				Cursor=Cursors.Default;
+				MessageBox.Show(this,ex.Message);
+				_checkLegacyClaims.Checked=ClaimsLegacySetting.IsLegacyOn();
+				return false;
+			}
+			finally {
+				Cursor=Cursors.Default;
+			}
+			MsgBox.Show(this,ClaimsLegacySetting.TextLegacyChanged);
+			return true;
 		}
 
 		///<summary>CH-AUTO (docs/specs/clearinghouse-automation-program.md, part A): with an OpenPMS API clearinghouse set up, asks the API off the UI
@@ -235,7 +349,7 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"Please select a row first.");
 				return;
 			}
-			Clearinghouse ch=_listClearinghousesHq[gridMain.GetSelectedIndex()];
+			Clearinghouse ch=((Clearinghouse[])gridMain.ListGridRows[gridMain.GetSelectedIndex()].Tag)[0];//CLAIMS-MOVE: the row's own (rows may be left out)
 			if(ch.Eformat==ElectronicClaimFormat.x837_5010_med_inst){//med/inst clearinghouse
 				MsgBox.Show(this,"The selected clearinghouse must first be set to a dental e-claim format.");
 				return;
@@ -260,7 +374,7 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"Please select a row first.");
 				return;
 			}
-			Clearinghouse clearinghouse=_listClearinghousesHq[gridMain.GetSelectedIndex()];
+			Clearinghouse clearinghouse=((Clearinghouse[])gridMain.ListGridRows[gridMain.GetSelectedIndex()].Tag)[0];//CLAIMS-MOVE: the row's own (rows may be left out)
 			if(clearinghouse.Eformat!=ElectronicClaimFormat.x837_5010_med_inst){//anything except the med/inst format
 				MsgBox.Show(this,"The selected clearinghouse must first be set to the med/inst e-claim format.");
 				return;
@@ -285,7 +399,7 @@ namespace OpenPmsDental{
 					MsgBox.Show(this,"Please select a row first.");
 					return;
 			}
-			Clearinghouse clearinghouse=_listClearinghousesHq[gridMain.GetSelectedIndex()];
+			Clearinghouse clearinghouse=((Clearinghouse[])gridMain.ListGridRows[gridMain.GetSelectedIndex()].Tag)[0];//CLAIMS-MOVE: the row's own (rows may be left out)
 			if(Prefs.UpdateLong(PrefName.ClearinghouseDefaultEligibility,clearinghouse.ClearinghouseNum)) {
 				DataValid.SetInvalid(InvalidType.Prefs);
 			}
@@ -373,6 +487,9 @@ namespace OpenPmsDental{
 			}
 			if(doInvalidateCache) {
 				DataValid.SetInvalid(InvalidType.Prefs);
+			}
+			if(!SaveGroupClaims()) {
+				return;
 			}
 			Close();
 		}

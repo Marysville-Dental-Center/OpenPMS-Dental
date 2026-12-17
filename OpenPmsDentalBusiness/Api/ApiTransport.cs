@@ -630,10 +630,34 @@ namespace OpenPmsDentalBusiness.Api {
 			string message=title!="" ? title : "The OpenPMS API answered "+apiOperation.OperationId+" with status "+status+".";
 			ApiException apiException=new ApiException(apiOperation.OperationId,status,code,requestId,message,retryAfterSeconds);
 			apiException.FieldErrors=GetFieldErrors(problem);
+			apiException.Question=GetQuestion(problem);
 			if(status==401 && apiOperation.OperationId==ApiOperations.RefreshAuthSession.OperationId && problem!=null) {
 				apiException.EndedReason=GetEndedReason(arrayAnswer);
 			}
 			throw Fail(apiException);
+		}
+
+		///<summary>CLAIMS-MOVE (docs/specs/claims-move-program.md, section 3): the problem's question (409 question: a prompt of the program the API asks
+		///back), bounded: its code as a code, its text and at most ApiQuestion.ChoicesMax choices; null when it has none, or no code or choice.</summary>
+		internal static ApiQuestion? GetQuestion(Problem? problem) {
+			ProblemQuestion? problemQuestion=problem?.Question;
+			if(problemQuestion==null) {
+				return null;
+			}
+			string code=Clean(problemQuestion.Code,80,isCode:true);
+			List<(string label,string value)> listChoices=new List<(string,string)>();
+			foreach(ProblemQuestionChoicesItem problemQuestionChoicesItem in (problemQuestion.Choices??new List<ProblemQuestionChoicesItem>()).Take(ApiQuestion.ChoicesMax)) {
+				string value=Clean(problemQuestionChoicesItem?.Value,80,isCode:true);
+				if(value=="") {
+					continue;
+				}
+				string label=CleanText(problemQuestionChoicesItem!.Label,100);
+				listChoices.Add((label=="" ? value : label,value));
+			}
+			if(code=="" || listChoices.Count==0) {
+				return null;
+			}
+			return new ApiQuestion(code,CleanText(problemQuestion.Text,1000),listChoices);
 		}
 
 		///<summary>API-SESSION-END (3.14): the EndedReason of a refused refresh (AuthRefreshRefused), kept only when short and of safe characters

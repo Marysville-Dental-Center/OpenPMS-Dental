@@ -43,6 +43,12 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   is listed there with the other alerts, and leaves the list by itself when its cause clears. **Open** goes to the one window that settles
   it: Claims to Send on the claim or the mailing, Edit Claim, the ERA or the task. The **For** column names the provider or user an entry
   waits for, and **Mine** lists only yours ([how-to](../how-to/use-the-workflow-window.md#work-through-the-work-list)).
+- **Who makes the claims: Legacy Open Dental claims** (owner, 2026-12-16): Setup > Family / Insurance > Clearinghouses has a **Claims**
+  group with the setting **Legacy Open Dental claims** and the time the OpenPMS API makes each day's claims (7:00 PM). Off, as the update
+  writes it, the API makes, sends and receives claims once it serves the claims area (a later release of the API); until then nothing
+  changes. On, Open PMS keeps doing it with every clearinghouse, as before. With the API serving claims, Clearinghouses lists only the
+  OpenPMS API connection ([how-to](../how-to/send-claims-through-the-openpms-api.md#who-makes-the-claims-legacy-open-dental-claims);
+  [design](../specs/claims-move-program.md); [port note CLAIMS-MOVE-1](../port-notes/CLAIMS-MOVE-1.md)).
 - **A claim retried from Claims to Send is marked Sent** (fix): Retry and Retry by Fax now mark the claim Sent, dated the retry day, as
   Send Claims does, with a Claim Send log; before, a claim set back to Unsent in Edit Claim stayed Unsent after the API sent it again
   ([how-to](../how-to/send-claims-through-the-openpms-api.md#retry-a-failed-claim)).
@@ -96,7 +102,7 @@ the program sends, and when, in the [privacy statement](../privacy.md).
 ## Before you install this version
 
 **From 0.4.** The program runs this version's database steps itself (2026121401, the OpenPMS API clearinghouse; 2026121601, the claim
-attachment kinds): only the update server does, when it first starts on this version, after its backup; the OpenPMS API's `db apply`
+attachment kinds; 2026121651, the setting Legacy Open Dental claims, written off): only the update server does, when it first starts on this version, after its backup; the OpenPMS API's `db apply`
 records steps the same way, so it finds them done later. Do it at a quiet time: once the update server has run the steps, the computers still on 0.4 stop at the
 version check (the database holds a step they do not know) until this version is published. In this order:
 

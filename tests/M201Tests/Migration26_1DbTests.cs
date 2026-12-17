@@ -379,8 +379,10 @@ namespace M201Tests {
 			//P262-SCHEMA) brings the database on to Open Dental 26.2.0; tests/P262SchemaTests checks what it does.
 			//The OpenPMS API clearinghouse (step 2026121401; owner, 2026-12-14) is added to a database that has none, and made the practice's
 			//default dental and eligibility clearinghouse (preference rows, left out below); the clearinghouse table is checked on its own below.
+			//The setting Legacy Open Dental claims (step 2026121651, CLAIMS-MOVE; owner, 2026-12-16) is written off, one row of the program's own
+			//table forksetting.
 			List<string> listChanges=_resultOd261.ListChanges.Where(x => !x.StartsWith(prefixSeed26_1) && !IsForkTableCreate(x) && !IsStep26_2Change(x)
-				&& !x.StartsWith("2026121401: ")).ToList();
+				&& !x.StartsWith("2026121401: ") && !x.StartsWith("2026121651: ")).ToList();
 			Assert.AreEqual(0,listChanges.Count,string.Join("\r\n",listChanges));
 			HashSet<string> setDifferences26_2=GetDifferences26_2();
 			Assert.AreEqual(0,_resultSchemaOd261.ListDifferences.Count(x => !(ForkTables.IsForkTable(x.Table) && x.Kind==SchemaDifferenceKind.ExtraTable)
