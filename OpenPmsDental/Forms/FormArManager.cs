@@ -13,6 +13,7 @@ using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.ProgramLinks;
 using OpenPmsDentalBusiness.Softphone;
+using Claim=OpenPmsDentalBusiness.Claim;//the specification's Claim (OpenPMS-Dental-API 6631242) is OpenPmsDentalBusiness.Api.Claim
 
 namespace OpenPmsDental {
 	public partial class FormArManager:FormODBase {

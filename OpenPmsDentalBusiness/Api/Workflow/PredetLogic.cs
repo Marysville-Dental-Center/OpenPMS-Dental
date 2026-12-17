@@ -15,6 +15,10 @@ using System.Linq;
 using CodeBase;
 
 namespace OpenPmsDentalBusiness.Api.Workflow {
+	//The specification's Claim and ClaimProc (the claims move, OpenPMS-Dental-API 6631242) are generated into OpenPmsDentalBusiness.Api;
+	//here the names mean the program's tables.
+	using Claim=OpenPmsDentalBusiness.Claim;
+	using ClaimProc=OpenPmsDentalBusiness.ClaimProc;
 	///<summary>What a Predet cell is (design section 2).</summary>
 	public enum PredetCellKind {
 		///<summary>Blank: not a candidate, not decided.</summary>

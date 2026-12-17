@@ -19,6 +19,8 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Workflow;
+using Claim=OpenPmsDentalBusiness.Claim;//the specification's Claim (OpenPMS-Dental-API 6631242) is OpenPmsDentalBusiness.Api.Claim
+using ClaimProc=OpenPmsDentalBusiness.ClaimProc;//the specification's ClaimProc (OpenPMS-Dental-API 6631242) is OpenPmsDentalBusiness.Api.ClaimProc
 
 namespace M2CARRIERTests {
 	[TestClass]

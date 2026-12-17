@@ -18,6 +18,7 @@ using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Clearinghouse;
 using OpenPmsDentalBusiness.Eclaims;
+using Claim=OpenPmsDentalBusiness.Claim;//the specification's Claim (OpenPMS-Dental-API 6631242) is OpenPmsDentalBusiness.Api.Claim
 
 namespace OpenPmsDental {
 	///<summary>Claims to Send: the deliveries held for staff (Show: Held), the mailings to print (To mail), and the deliveries that failed (Failed).

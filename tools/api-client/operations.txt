@@ -340,3 +340,34 @@ markStatementMailingMailed
 cancelStatementMailing
 # SP-STMT, last part (owner, 2026-12-12: "Merge through the API"): Merge Patients, done whole by the API (feature PatientMerge on /patients).
 mergePatients
+# CH-AUTO (docs/specs/clearinghouse-automation-program.md, part D): a procedure's attachments and narrative, completed by its provider.
+getProcedureAttachments
+putProcedureAttachments
+completeProcedureAttachments
+# The claims move (specification 6631242): the claims area's operations and its owner (ClaimsLegacyProgram).
+recomputeClaimEstimates
+createClaimsFromProcedures
+validateClaims
+sendClaims
+resendClaim
+retryClaim
+markClaimsPrinted
+saveClaimEdit
+deleteClaimWithProcedures
+splitClaim
+saveClaimProc
+receiveClaimPayment
+zeroOutClaims
+updateClaimsCustomTracking
+assignClaimTrackings
+attachClaimsToClaimPayment
+detachClaimsFromClaimPayment
+fixInsurancePayments
+attachEraClaim
+detachEraClaim
+receiveEraClaim
+autoProcessEra
+finalizeEraPayment
+acknowledgeEras
+getClaimsOwner
+setClaimsOwner
