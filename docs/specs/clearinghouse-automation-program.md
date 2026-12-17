@@ -1,8 +1,8 @@
 # Clearinghouse automation, the program's part (CH-AUTO)
 
 **Status: designed 2026-12-16; the owner answered section 8 the same day. Parts A and B are built (CH-AUTO-1,
-[port note](../port-notes/CH-AUTO-1.md)); part E is not built (the claims move ships in this release); parts C and D are next, on the
-specification's operations (OpenPMS-Dental-API `f3cf0ed`), once the API's implementation has them.**
+[port note](../port-notes/CH-AUTO-1.md)); part C is built (CH-AUTO-2, [port note](../port-notes/CH-AUTO-2.md)) but its attachment entries'
+Open, which waits for part D's window; part E is not built (the claims move ships in this release); part D is next.**
 
 The effort's design is the API's: OpenPMS-Dental-API-Service `docs/clearinghouse-automation.md` (e24d341), decided by the owner on
 2026-12-16, with `docs/report-import.md` and `docs/claims-move.md`. Its goal, in the owner's words: "Our high level goal is to be as
@@ -13,7 +13,7 @@ part 5, item 4): what changes in Open PMS - Dental, what the API must serve for 
 |---|---|---|
 | A | Reports the API imports itself: Get Reports, the report thread and the event stream leave them to it | built (CH-AUTO-1); the program checks the API's `ReportImport` feature |
 | B | The Clearinghouses window for the OpenPMS API connection: only what it uses, its fixed values read-only | built (CH-AUTO-1) |
-| C | One work list for everything that needs a person (the owner's decision 11): the Alerts window, grown | the API's implementation of the alerts' actions (specification `f3cf0ed`) |
+| C | One work list for everything that needs a person (the owner's decision 11): the Alerts window, grown | built (CH-AUTO-2); Open on an attachment entry waits for part D's window |
 | D | The attachment prompt when a procedure is completed | the API's implementation of `ProcedureAttachments` (specification `f3cf0ed`) |
 | E | A delivery the API retried by itself and confirmed: the claim marked Sent by the program's Sent rule | not built: the claims move ships in this release (section E) |
 
@@ -107,6 +107,21 @@ when its cause clears. The rule "one window for one job" (ui-organization U12) a
   held claims sent together). The work list leads to it; it does not copy its buttons.
 
 The other way (question 1, B), a new **Work List** window with its own feed, was not chosen.
+
+**Built (CH-AUTO-2, [port note](../port-notes/CH-AUTO-2.md)), on the specification `adece29`, with no feature flag:**
+
+- **Open** goes by the alert's `Action` and the number it needs from `ActionKeys`: `OpenDelivery` to Claims to Send on the delivery's row
+  (looked for in Held, then in Failed), `OpenMailing` to To mail on the mailing, `OpenClaim` to Edit Claim, `OpenEra` to the ERA's window,
+  `OpenTask` to the task (`ActionKeys.TaskNum`, not the alert's own `TaskNum`); `OpenIntervention` and `OpenPayer` by `Resource`, as
+  before. An alert with no `Action`, one this build does not know, or one without its number keeps the Open it had. An entry that no
+  longer waits in Claims to Send is said so there. `CompleteAttachments` opens part D's window once it is built; until then the entry is
+  listed without Open.
+- **For** is a column between From and Description: the provider's abbreviation, the user's name, or both; blank for anyone and for the
+  program's alerts.
+- **Mine**, under Resolve, shown with an OpenPMS API address and unticked when the window opens: only the workflow alerts for the signed-in
+  user (`For.UserNum`) or the user's provider (`For.ProvNum` = the user's `ProvNum`); the provider's are read with `listWorkflowAlerts`'
+  `ProvNum` and joined with the list read for everyone, each checked again in the program. The program's alerts and the update notice
+  name nobody and are not in Mine.
 
 ## D. The attachment prompt when a procedure is completed
 
@@ -215,5 +230,6 @@ last 12 months (Recommended)", 4 "Both (Recommended)" ([owner-questions.md](../d
 - **Part A and B** (one package, CH-AUTO-1, built): the code above, its tests, the gallery G-CH-AUTO, the how-to's setup section and Get
   Reports, the release notes. A targeted run (`OpenPmsApiTests`, `UiRefreshTests`, `NoHqTests`).
 - **Part E**: not built (section E).
-- **Parts C and D** (CH-AUTO-2, CH-AUTO-3), on the specification's operations (`f3cf0ed`) once the API's implementation serves them; each
-  with its gallery and how-to.
+- **Part C** (CH-AUTO-2, built): the code above, its tests (`WorkListTests`, `AlertsWorkListTests`), the gallery G-CH-AUTO-2, the how-to's
+  "Work through the work list", the release notes. Open on an attachment entry follows part D.
+- **Part D** (CH-AUTO-3), on the specification's operations (`f3cf0ed`), with its gallery and how-to.

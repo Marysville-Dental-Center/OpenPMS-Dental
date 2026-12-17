@@ -38,6 +38,11 @@ the program sends, and when, in the [privacy statement](../privacy.md).
 - **Edit Clearinghouse shows the OpenPMS API connection's own fields only**: ISA02, ISA04, the delimiters, Modem Port, Payors and the ERA
   list are hidden for it; the receiver, GS03, ISA15 and the format, which the connection sets, are read-only; a clinic's edit of the
   connection is read-only ([how-to](../how-to/send-claims-through-the-openpms-api.md#set-it-up)).
+- **The Alerts window is the one work list** (owner, 2026-12-16): what the OpenPMS API's claims and clearinghouse need from a person (a held
+  or failed claim, a mailing to print, an ERA not posted, an unpaid claim to follow up, a procedure waiting for its provider's attachments)
+  is listed there with the other alerts, and leaves the list by itself when its cause clears. **Open** goes to the one window that settles
+  it: Claims to Send on the claim or the mailing, Edit Claim, the ERA or the task. The **For** column names the provider or user an entry
+  waits for, and **Mine** lists only yours ([how-to](../how-to/use-the-workflow-window.md#work-through-the-work-list)).
 - **A claim retried from Claims to Send is marked Sent** (fix): Retry and Retry by Fax now mark the claim Sent, dated the retry day, as
   Send Claims does, with a Claim Send log; before, a claim set back to Unsent in Edit Claim stayed Unsent after the API sent it again
   ([how-to](../how-to/send-claims-through-the-openpms-api.md#retry-a-failed-claim)).

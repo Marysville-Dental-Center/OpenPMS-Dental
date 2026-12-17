@@ -6,7 +6,9 @@
 // clearinghouse.mailing.* (To mail), the selection kept; Refresh stays. CH-DELIVERY (docs/specs/consistency-fixes.md, section 1): Failed shows Sent
 // again for a claim sent again since, and Edit Claim's Claims to Send opens the window on the view holding the claim (ViewStart). CH-RETRY
 // (docs/specs/clearinghouse-followups.md, section 10): Failed has Retry, Retry by Mail and Retry by Fax (shown when the payer's fax channel takes
-// claims), each asking first with the delivery read again (OpenPmsApiClaimsToSend.Retry.cs).
+// claims), each asking first with the delivery read again (OpenPmsApiClaimsToSend.Retry.cs). CH-AUTO-2 (docs/specs/clearinghouse-automation-program.md,
+// part C): the Alerts window's Open on a work-list entry opens the window on the delivery's row (Held or Failed, DeliveryNumShown) or the mailing's
+// (To mail, MailingNumShown), or says the entry no longer waits here (OpenPmsApiClaimsToSend.WorkList.cs).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -44,6 +46,12 @@ namespace OpenPmsDental {
 		public long? ClinicNum { get; set; }
 		///<summary>CH-DELIVERY: the view shown on opening (Edit Claim's Claims to Send opens the one holding the claim); Held by default.</summary>
 		public ClaimsToSendView ViewStart { get; set; }=ClaimsToSendView.Held;
+		///<summary>CH-AUTO-2: the delivery the work list's Open names: its row is selected in Held, or else in Failed; 0 for none.</summary>
+		public long DeliveryNumShown { get; set; }
+		///<summary>CH-AUTO-2: the mailing the work list's Open names (with ViewStart ToMail): its row is selected; 0 for none.</summary>
+		public long MailingNumShown { get; set; }
+		///<summary>CH-AUTO-2: the last read of what is shown came back without an error and was not cancelled.</summary>
+		private bool _isReadOk;
 
 		public FormClaimsHeld() {
 			InitializeComponent();
@@ -66,7 +74,54 @@ namespace OpenPmsDental {
 				FillInfo();
 			}
 			RefreshRows();
+			ShowWorkListRow();
 			StartEvents();
+		}
+
+		///<summary>CH-AUTO-2: selects the row the work list's Open names: the mailing in To mail, or the delivery in Held and then in Failed (the
+		///view switched to it). When the read worked and the row is not there, says the entry no longer waits here.</summary>
+		private void ShowWorkListRow() {
+			if(MailingNumShown>0 && IsMailShown()) {
+				int indexMailing=OpenPmsApiClaimsToSend.FindRow(_listMailingRows,MailingNumShown,x => x.MailingNum);
+				if(indexMailing>=0) {
+					gridMain.SetSelected(indexMailing,true);
+					gridMain.ScrollToIndex(indexMailing);
+				}
+				else if(_isReadOk) {
+					MsgBox.Show(this,OpenPmsApiClaimsToSend.MessageMailingNotWaiting);
+				}
+				return;
+			}
+			if(DeliveryNumShown<=0) {
+				return;
+			}
+			bool isHeldSeen=false;
+			bool isFailedSeen=false;
+			while(true) {
+				ClaimsToSendView claimsToSendViewShown=(ClaimsToSendView)comboShow.SelectedIndex;
+				if(!IsMailShown()) {
+					if(!_isReadOk) {
+						return;//the read said why
+					}
+					int indexDelivery=OpenPmsApiClaimsToSend.FindRow(_listRows,DeliveryNumShown,x => x.DeliveryNum);
+					if(indexDelivery>=0) {
+						gridMain.SetSelected(indexDelivery,true);
+						gridMain.ScrollToIndex(indexDelivery);
+						SetFaxButton();
+						return;
+					}
+				}
+				ClaimsToSendView? claimsToSendViewNext=OpenPmsApiClaimsToSend.GetNextDeliveryView(claimsToSendViewShown,isHeldSeen,isFailedSeen);
+				isHeldSeen|=claimsToSendViewShown==ClaimsToSendView.Held;
+				isFailedSeen|=claimsToSendViewShown==ClaimsToSendView.Failed;
+				if(claimsToSendViewNext==null) {
+					MsgBox.Show(this,OpenPmsApiClaimsToSend.MessageDeliveryNotWaiting);
+					return;
+				}
+				comboShow.SelectedIndex=(int)claimsToSendViewNext.Value;
+				FillInfo();
+				RefreshRows();
+			}
 		}
 
 		///<summary>API-EVENTS: subscribes while the window is open, when the sign-in's event stream runs; nothing otherwise (Refresh stays).</summary>
@@ -186,6 +241,7 @@ namespace OpenPmsDental {
 
 		///<summary>Reads what is shown from the API and fills the grid; a failure is shown and leaves the grid empty.</summary>
 		private void RefreshRows() {
+			_isReadOk=false;
 			if(IsMailShown()) {
 				RefreshMailingRows();
 				return;
@@ -226,6 +282,7 @@ namespace OpenPmsDental {
 			if(error!="") {
 				MessageBox.Show(this,Lan.g(this,error));
 			}
+			_isReadOk=error=="";
 			List<HeldClaimRow> listRows=OpenPmsApiClaimsToSend.GetRows(listDeliveries,OpenPmsApiClaimsToSend.GetPatientNamesFromDb,
 				OpenPmsApiClaimsToSend.GetCarrierNamesFromDb);
 			OpenPmsApiClaimsToSend.SetFax(listRows,listPayers);
@@ -256,6 +313,7 @@ namespace OpenPmsDental {
 			if(error!="") {
 				MessageBox.Show(this,Lan.g(this,error));
 			}
+			_isReadOk=error=="";
 			FillMailingGrid(OpenPmsApiClaimsToSend.GetMailingRows(listMailings,OpenPmsApiClaimsToSend.GetPatientNamesFromDb,
 				OpenPmsApiClaimsToSend.GetCarrierNamesFromDb));
 		}

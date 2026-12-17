@@ -320,6 +320,13 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 				x => x.Next,x => Number(x.AlertNum),0,true);
 		}
 
+		///<summary>CH-AUTO-2: the open and acknowledged alerts for a provider (ProvNum: For.ProvNum, the provider's own part of the work list), with
+		///ForCaller as ListAlerts sends it.</summary>
+		public WorkflowPage<WorkflowAlert> ListAlerts(long provNum) {
+			return ReadPages<WorkflowAlertList,WorkflowAlert>(ApiOperations.ListWorkflowAlerts,null,Query(("ForCaller",ForCallerValue()),("ProvNum",Number(provNum))),
+				x => x.Items,x => x.Next,x => Number(x.AlertNum),0,true);
+		}
+
 		///<summary>ForCaller's value: "true" when the API lists AlertRecipients, else null (not sent, so an older server is asked as before).</summary>
 		private string? ForCallerValue() {
 			return IsForCaller ? "true" : null;

@@ -549,6 +549,9 @@ namespace OpenPmsApi.Tests {
 					listAlerts=listAlerts.Where(x => (x.RecipientUserNum??0)<=0 && (x.RecipientUserGroupNum??0)<=0 && string.IsNullOrEmpty(x.RecipientPermission)
 						|| FuncForCaller(x)).ToList();
 				}
+				if(dictQuery.TryGetValue("ProvNum",out string? provNum)) {//CH-AUTO-2: the provider's part of the work list (For.ProvNum)
+					listAlerts=listAlerts.Where(x => (x.For?.ProvNum??0).ToString(System.Globalization.CultureInfo.InvariantCulture)==provNum).ToList();
+				}
 				return Page(listAlerts.OrderBy(x => x.State=="Open" ? 0 : 1).Cast<object>().ToList(),dictQuery,typeof(WorkflowAlertList));
 			}
 			WorkflowAlert? workflowAlert=ListAlerts.FirstOrDefault(x => x.AlertNum==alertNum);

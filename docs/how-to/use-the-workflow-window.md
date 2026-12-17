@@ -33,6 +33,24 @@ ended), the window says "Workflow isn't available", why, and what to do; once th
 
 ![The Alerts window with program and workflow alerts](../screenshots/howto-alerts-window.png)
 
+## Work through the work list
+
+The Alerts window is also the practice's one work list: everything of the claims and the clearinghouse that needs a person is a workflow
+alert there, and it leaves the list by itself once its cause clears (the claim sent, the mailing mailed, the ERA posted, the claim paid).
+
+1. Click **Alerts (n)** in the main menu. **For** names the provider or user an entry waits for; it is blank when anyone may act.
+2. Tick **Mine** (under **Resolve**) to list only the entries for you or for the provider you are linked to (your user's provider). Untick
+   it to see everything again.
+3. Select an entry and click **Open**. The line above it names where it goes:
+   - a held or failed claim: **Claims to Send** on that claim (in **Held** or **Failed**); send or retry it there;
+   - a mailing to print: **Claims to Send** on **To mail**, the mailing selected; print it there, with the others if you like;
+   - an unpaid claim: its follow-up task, or **Edit Claim**;
+   - an ERA not posted: the ERA's window.
+4. Do the work in that window. The entry goes from the list at the next read (reopen the window to see it gone).
+
+**Claims to Send** stays the place for work on many claims at once (several mailings printed together, a payer's held claims sent one
+after another); the work list leads there.
+
 ## See what ran
 
 1. In the **Manage** module, click **Workflow**.

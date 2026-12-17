@@ -16,7 +16,9 @@ namespace OpenPmsDental {
 	///list, with a From column; a workflow row's Read says Ack once acknowledged; the buttons follow the selected row's kind (AlertList.GetActions):
 	///Open to the window the alert points to, Acknowledge and Resolve with an optional note (Workflow Setup), Delete never for a workflow alert. The
 	///workflow alerts are read on a background thread when the window opens and again after an acknowledge or resolve; the line under the detail says
-	///when they cannot be read. The rules are in AlertList, without a window.</summary>
+	///when they cannot be read. The rules are in AlertList, without a window. CH-AUTO-2 (docs/specs/clearinghouse-automation-program.md, part C; owner,
+	///2026-12-16, "Grow Alerts (Recommended)"): the one work list: Open goes where the alert's Action says (the main window opens it), the For column
+	///says whom an entry waits for, and Mine (with an OpenPMS API address) lists only what waits for the signed-in user or the user's provider.</summary>
 	public partial class FormAlerts:FormODBase {
 		#region Fields Public
 		public AlertItem AlertItemCur;
@@ -42,6 +44,13 @@ namespace OpenPmsDental {
 		///<summary>The workflow alerts as last read; null before the first read or when it failed.</summary>
 		private List<WorkflowAlert> _listWorkflowAlerts;
 		private bool _isReadingWorkflow;
+		///<summary>CH-AUTO-2: Mine asked for a read while one was running: read again when it is back.</summary>
+		private bool _isReadAgain;
+		///<summary>CH-AUTO-2: the alerts for the user's provider (listWorkflowAlerts' ProvNum), read while Mine is ticked; null before or when that
+		///read failed (Mine then keeps the user's own from the list read for everyone).</summary>
+		private List<WorkflowAlert> _listWorkflowAlertsProvider;
+		///<summary>CH-AUTO-2: Mine, made in Load when the window lists the API's alerts (under Resolve).</summary>
+		private OpenPmsDental.UI.CheckBox _checkMine;
 		#endregion Fields Private
 
 		#region Constructor
@@ -74,6 +83,7 @@ namespace OpenPmsDental {
 			try {
 				labelOpenForm.Text="";
 				label1.Text=Lan.g(this,AlertList.NoteAcknowledge);
+				MakeCheckMine();
 				SetWorkflowLine(AlertListWorkflow?.LineFirst??"");
 				FillGrid();
 				await ReadWorkflowAlertsAsync();
@@ -183,9 +193,16 @@ namespace OpenPmsDental {
 		public void FillGrid() {
 			long alertItemNumSelected=GetSelectedRow()?.AlertItem?.AlertItemNum??0;
 			long alertNumSelected=GetSelectedRow()?.WorkflowAlert?.AlertNum??0;
-			_listRows=AlertList.GetRows(ListAlertItems,ListAlertReads,_listWorkflowAlerts,x => AlertMenuItemHelper(x)+x.Description,AlertListWorkflow?.Caller);
-			if(!string.IsNullOrEmpty(UpdateNotice)) {
-				_listRows.Insert(0,AlertList.GetComputerRow(UpdateNotice));//UPDATE-CHECK: this computer's own notice, first
+			if(IsMineShown()) {
+				//CH-AUTO-2: Mine, the workflow alerts that wait for this user or the user's provider, nothing else
+				_listRows=AlertList.GetRows(new List<AlertItem>(),new List<AlertRead>(),
+					AlertList.GetMineAlerts(_listWorkflowAlerts,_listWorkflowAlertsProvider,AlertListWorkflow.Caller),x => x.Description,AlertListWorkflow.Caller);
+			}
+			else {
+				_listRows=AlertList.GetRows(ListAlertItems,ListAlertReads,_listWorkflowAlerts,x => AlertMenuItemHelper(x)+x.Description,AlertListWorkflow?.Caller);
+				if(!string.IsNullOrEmpty(UpdateNotice)) {
+					_listRows.Insert(0,AlertList.GetComputerRow(UpdateNotice));//UPDATE-CHECK: this computer's own notice, first
+				}
 			}
 			gridMain.BeginUpdate();
 			gridMain.Columns.Clear();
@@ -194,6 +211,8 @@ namespace OpenPmsDental {
 			col=new GridColumn(Lan.g("TableAlerts","Read"),45,HorizontalAlignment.Center);
 			gridMain.Columns.Add(col);
 			col=new GridColumn(Lan.g("TableAlerts","From"),70,HorizontalAlignment.Left);//ALERTS-ONE: Program or Workflow
+			gridMain.Columns.Add(col);
+			col=new GridColumn(Lan.g("TableAlerts","For"),90,HorizontalAlignment.Left);//CH-AUTO-2: the provider or user an entry waits for
 			gridMain.Columns.Add(col);
 			col=new GridColumn(Lan.g("TableAlerts","Description"),0,HorizontalAlignment.Left);
 			col.IsWidthDynamic=true;
@@ -205,6 +224,7 @@ namespace OpenPmsDental {
 				row.Cells.Add(_listRows[i].Number);
 				row.Cells.Add(_listRows[i].Read);
 				row.Cells.Add(Lan.g(this,_listRows[i].From));
+				row.Cells.Add(_listRows[i].For);
 				row.Cells.Add(_listRows[i].Description);
 				if(_listRows[i].IsDanger) {
 					row.ColorText=UiTheme.GetColor(EnumUiColor.Danger);
@@ -224,6 +244,37 @@ namespace OpenPmsDental {
 		#endregion Methods - Public
 
 		#region Methods - Helpers
+		///<summary>CH-AUTO-2: Mine, under Resolve, when the window lists the API's alerts (an OpenPMS API address); ticked, the list shows only the
+		///workflow alerts that wait for this user or the user's provider (the For column), the provider's read through the API's ProvNum filter.</summary>
+		private void MakeCheckMine() {
+			if(AlertListWorkflow==null || _checkMine!=null) {
+				return;
+			}
+			_checkMine=new OpenPmsDental.UI.CheckBox();
+			_checkMine.Name="checkMine";
+			_checkMine.Text=Lan.g(this,"Mine");
+			_checkMine.Anchor=AnchorStyles.Top|AnchorStyles.Right;
+			_checkMine.Bounds=new System.Drawing.Rectangle(butResolve.Left,butResolve.Bottom+12,butResolve.Width,20);
+			_checkMine.Click+=checkMine_Click;
+			LayoutManager.Add(_checkMine,this);
+		}
+
+		private bool IsMineShown() {
+			return _checkMine!=null && _checkMine.Checked && AlertListWorkflow!=null;
+		}
+
+		private async void checkMine_Click(object sender,EventArgs e) {
+			try {
+				FillGrid();
+				if(IsMineShown() && (AlertListWorkflow.Caller?.ProvNum??0)>0 && _listWorkflowAlertsProvider==null) {
+					await ReadWorkflowAlertsAsync();//the provider's own read, with the rest read again
+				}
+			}
+			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
+				ApiLog.Write("Alerts: Mine could not be shown: "+ex.GetType().Name);
+			}
+		}
+
 		private AlertListRow GetSelectedRow() {
 			if(gridMain.SelectedIndices.Length!=1 || gridMain.SelectedIndices[0]>=_listRows.Count) {
 				return null;
@@ -282,17 +333,44 @@ namespace OpenPmsDental {
 
 		///<summary>Reads the workflow alerts on a background thread and shows them with the program's; the line says why when they cannot be read.</summary>
 		private async System.Threading.Tasks.Task ReadWorkflowAlertsAsync() {
-			if(AlertListWorkflow==null || _isReadingWorkflow) {
+			if(AlertListWorkflow==null) {
+				return;
+			}
+			if(_isReadingWorkflow) {
+				_isReadAgain=true;//CH-AUTO-2: Mine was ticked during a read
 				return;
 			}
 			_isReadingWorkflow=true;
+			_isReadAgain=false;
 			string lineBefore=labelWorkflow.Text;
 			SetWorkflowLine(AlertList.LineReading);
 			try {
 				Func<AlertWorkflowRead> funcRead=AlertListWorkflow.FuncRead;
-				AlertWorkflowRead alertWorkflowRead=await System.Threading.Tasks.Task.Run(funcRead);
+				//CH-AUTO-2: with Mine ticked, the alerts for the user's provider too (listWorkflowAlerts' ProvNum), after the rest
+				long provNum=IsMineShown() ? AlertListWorkflow.Caller?.ProvNum??0 : 0;
+				Func<long,AlertWorkflowRead> funcReadProvider=AlertListWorkflow.FuncReadProvider;
+				AlertWorkflowRead alertWorkflowReadProvider=null;
+				AlertWorkflowRead alertWorkflowRead=await System.Threading.Tasks.Task.Run(() => {
+					AlertWorkflowRead alertWorkflowReadAll=funcRead();
+					if(provNum>0 && !alertWorkflowReadAll.IsEnded) {
+						alertWorkflowReadProvider=funcReadProvider(provNum);
+					}
+					return alertWorkflowReadAll;
+				});
 				if(IsDisposed) {
 					return;
+				}
+				string lineProvider="";
+				if(provNum==0) {
+					_listWorkflowAlertsProvider=null;//read again when Mine is ticked next, not kept from an older read
+				}
+				if(alertWorkflowReadProvider!=null) {
+					bool isProviderRead=alertWorkflowReadProvider.Problem=="" || alertWorkflowReadProvider.Problem==AlertList.LineMore;
+					_listWorkflowAlertsProvider=isProviderRead ? alertWorkflowReadProvider.ListAlerts : null;
+					if(!isProviderRead) {
+						ApiLog.Write("Alerts: Mine's read of the provider's workflow alerts failed.");
+						lineProvider=AlertList.LineMineCouldNotRead+alertWorkflowReadProvider.Problem;
+					}
 				}
 				if(alertWorkflowRead.Access!=null) {
 					AlertListWorkflow.Access=alertWorkflowRead.Access;
@@ -303,7 +381,7 @@ namespace OpenPmsDental {
 				if(alertWorkflowRead.Problem=="" || alertWorkflowRead.Problem==AlertList.LineMore) {
 					_listWorkflowAlerts=alertWorkflowRead.ListAlerts;
 				}
-				SetWorkflowLine(alertWorkflowRead.Problem!="" ? alertWorkflowRead.Problem : "");
+				SetWorkflowLine(alertWorkflowRead.Problem!="" ? alertWorkflowRead.Problem : lineProvider);
 				FillGrid();
 			}
 			catch(Exception ex) when(ex is ApiException || ex is InvalidOperationException) {
@@ -312,6 +390,9 @@ namespace OpenPmsDental {
 			}
 			finally {
 				_isReadingWorkflow=false;
+			}
+			if(_isReadAgain && !IsDisposed) {
+				await ReadWorkflowAlertsAsync();
 			}
 		}
 

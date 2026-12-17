@@ -11,6 +11,9 @@
 // OpenWorkflowAlert). The daily part (Runs, History) opens from the Manage module's Workflow on Runs.
 // OS-ALERTS (docs/specs/od-service-jobs-api.md, section 3): the alerts with a recipient are read for this user (ForCaller) and shown to whom they
 // are for (AlertRecipientCaller); Open goes to the maintenance board, Supply Inventory or the Radiology Order List.
+// CH-AUTO-2 (docs/specs/clearinghouse-automation-program.md, part C): the Alerts window is the one work list: Open goes where the alert's Action says
+// (Claims to Send on the delivery or the mailing, Edit Claim, the ERA, the task), the For column names the user's provider and users, and Mine reads
+// the provider's alerts through listWorkflowAlerts' ProvNum.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -137,11 +140,21 @@ namespace OpenPmsDental {
 				x => Security.IsAuthorized(x,true)) {
 				FuncUserGroupName=x => UserGroups.GetGroup(x)?.Description??"",
 				FuncPermissionName=x => GroupPermissions.GetDesc(x),
+				ProvNum=userodCur.ProvNum,//CH-AUTO-2: Mine, the user's provider
+				FuncProviderAbbr=x => Providers.GetAbbr(x),
+				FuncUserName=x => Userods.GetName(x),
 			};
 			alertListWorkflow.LineFirst=AlertList.GetMenuText(0,_workflowAlertStatus).WindowLine;
 			alertListWorkflow.FuncRead=() => AlertList.ReadWorkflow(workflowAlertMonitor,
 				x => new ApiWorkflow(ApiConnection.GetSession(),ApiConnection.ETags,x),x => Security.IsAuthorized(x,true),
 				x => BeginInvoke(() => ApplyWorkflowStatus(workflowAlertMonitor,x)));
+			alertListWorkflow.FuncReadProvider=provNum => {
+				SystemCapabilities? systemCapabilitiesRead=workflowAlertMonitor.Capabilities;
+				if(systemCapabilitiesRead==null) {
+					return new AlertWorkflowRead { Problem=AlertList.LineCouldNotRead.TrimEnd(' ',':')+"." };
+				}
+				return AlertList.ReadWorkflowForProvider(() => new ApiWorkflow(ApiConnection.GetSession(),ApiConnection.ETags,systemCapabilitiesRead),provNum);
+			};
 			alertListWorkflow.FuncAct=(listWorkflowAlerts,isResolve) => ActOnWorkflowAlerts(workflowAlertMonitor,listWorkflowAlerts,isResolve);
 			return alertListWorkflow;
 		}
@@ -238,12 +251,67 @@ namespace OpenPmsDental {
 					case AlertOpenKind.ProgramLink://OS-VENDOR: a program link's credentials or host key refused, its setup window
 						OpenWorkflowAlertProgramLink(alertOpenTarget.Num);
 						return;
+					case AlertOpenKind.Delivery://CH-AUTO-2: a held or failed delivery, Claims to Send on its row (Held or Failed, wherever it is)
+						using(FormClaimsHeld formClaimsHeld=new FormClaimsHeld()) {
+							formClaimsHeld.DeliveryNumShown=alertOpenTarget.Num;
+							formClaimsHeld.ShowDialog();
+						}
+						return;
+					case AlertOpenKind.Mailing://CH-AUTO-2: a mailing to print, Claims to Send's To mail on it
+						using(FormClaimsHeld formClaimsHeld=new FormClaimsHeld()) {
+							formClaimsHeld.ViewStart=OpenPmsDentalBusiness.Eclaims.ClaimsToSendView.ToMail;
+							formClaimsHeld.MailingNumShown=alertOpenTarget.Num;
+							formClaimsHeld.ShowDialog();
+						}
+						return;
+					case AlertOpenKind.Claim://CH-AUTO-2: Edit Claim, as Claims to Send opens it
+						OpenWorkflowAlertClaim(alertOpenTarget.Num);
+						return;
+					case AlertOpenKind.Era://CH-AUTO-2: an ERA not posted, its window as the ERA list opens it
+						OpenWorkflowAlertEra(alertOpenTarget.Num);
+						return;
+					case AlertOpenKind.Task://CH-AUTO-2: an unpaid claim's follow-up task, as Task Search opens it
+						OpenWorkflowAlertTask(alertOpenTarget.Num);
+						return;
 				}
 			}
 			catch(Exception ex) when(ex is ApiException || ex is InvalidOperationException) {
 				ApiLog.Write("Alerts: a workflow alert's window could not be opened: "+ex.GetType().Name);
 				MsgBox.Show(this,ex.Message);
 			}
+		}
+
+		///<summary>CH-AUTO-2: the claim an alert names (OpenClaim), in Edit Claim, as Claims to Send opens it.</summary>
+		private void OpenWorkflowAlertClaim(long claimNum) {
+			OpenPmsDentalBusiness.Claim? claim=Claims.GetClaim(claimNum);//the specification's Claim is OpenPmsDentalBusiness.Api.Claim
+			if(claim==null) {
+				MsgBox.Show(this,"The claim has been deleted.");
+				return;
+			}
+			using FormClaimEdit formClaimEdit=new FormClaimEdit(claim,Patients.GetPat(claim.PatNum),Patients.GetFamily(claim.PatNum));
+			formClaimEdit.ShowDialog();
+		}
+
+		///<summary>CH-AUTO-2: the ERA an alert names (OpenEra), in the ERA's window, as the ERA list opens it.</summary>
+		private void OpenWorkflowAlertEra(long etransNum) {
+			Etrans? etrans=Etranss.GetEtrans(etransNum);
+			if(etrans==null || etrans.Etype!=EtransType.ERA_835) {
+				MsgBox.Show(this,"This ERA no longer exists.");
+				return;
+			}
+			EtransL.ViewFormForEra(etrans,this);
+		}
+
+		///<summary>CH-AUTO-2: the task an alert names (OpenTask: ActionKeys.TaskNum, the follow-up task, not the alert's own), as Task Search opens it.
+		///</summary>
+		private void OpenWorkflowAlertTask(long taskNum) {
+			OpenPmsDentalBusiness.Task? task=Tasks.GetOne(taskNum);
+			if(task==null) {
+				MsgBox.Show(this,"The task no longer exists.");
+				return;
+			}
+			FormTaskEdit formTaskEdit=new FormTaskEdit(task);
+			formTaskEdit.Show();
 		}
 
 		///<summary>OS-VENDOR: the payment an alert names, in the payment window, as CareCredit Transactions opens one.</summary>

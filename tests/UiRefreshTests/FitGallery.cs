@@ -193,6 +193,7 @@ namespace UiRefreshTests {
 							ClaimDeliveryGallery.Prepare(root,window,state);//CH-DELIVERY: Edit Claim's Delivery row and the outstanding claims' Delivery field (states delivery*)
 							ClaimRetryGallery.Prepare(root,window,state);//CH-RETRY: Claims to Send's Failed with the retry buttons (state retry)
 							UpdateCheckGallery.Prepare(root,window,state);//UPDATE-CHECK: Help > Update's states and the Alerts window's notice (states upd-*)
+							ChAuto2Gallery.Prepare(root,window,state);//CH-AUTO-2: the Alerts window as the work list (states chauto2, chauto2-mine)
 							OsAlertsGallery.Prepare(root,window);//OS-ALERTS: Time Synch's and Chart > General's texts before, only when its gallery asks for them
 							OsBillingGallery.Prepare(root,window,state);//OS-BILLING: the billing windows' runs in the OpenPMS API (states osbill*)
 							PayPlanProjGallery.Prepare(root,window,state);//PAYPLAN-PROJ: the dynamic payment plan window's note (state ppproj-unavailable)
@@ -751,6 +752,10 @@ namespace UiRefreshTests {
 			}
 			//UPDATE-CHECK: Help > Update's states and the Alerts window's notice (UpdateCheckGallery fills them after the font pass).
 			if(UpdateCheckGallery.IsState(window,state)) {
+				return root;
+			}
+			//CH-AUTO-2: the Alerts window as the work list (ChAuto2Gallery fills it after the font pass).
+			if(window==ChAuto2Gallery.WINDOW && (state==ChAuto2Gallery.STATE_ALL || state==ChAuto2Gallery.STATE_MINE)) {
 				return root;
 			}
 			//CH-RETRY: Claims to Send's Failed with the retry buttons (ClaimRetryGallery fills it after the font pass).

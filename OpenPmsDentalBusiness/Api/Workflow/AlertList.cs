@@ -3,6 +3,9 @@
 // Setup acknowledges"; 2026-12-11, not filtered by Alert Categories) in one list, with no window: the Alerts menu's text, the rows of the Alerts
 // window, the buttons each row allows, the selected row's detail, and where Open goes for a workflow alert (the API session's answer A4). Each
 // alert stays where it is kept (the program's in the practice database, the API's in the API); the list joins them on screen only.
+// CH-AUTO-2 (docs/specs/clearinghouse-automation-program.md, part C; owner, 2026-12-16, "Grow Alerts (Recommended)"): the list is the one work
+// list. A workflow alert's Action (and the numbers in its ActionKeys) says where Open goes (GetOpenTarget); For says whom it waits for (the For
+// column, GetForText), and Mine keeps the user's own (IsMine, GetMineAlerts: the user's provider through listWorkflowAlerts' ProvNum, and the user).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -64,6 +67,16 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		Payment,
 		///<summary>OS-VENDOR: a program link (/programlinks/{n}, its credentials refused, a host key refused): its setup window.</summary>
 		ProgramLink,
+		///<summary>CH-AUTO-2: OpenDelivery, a held or failed delivery (ActionKeys.DeliveryNum): Claims to Send on the delivery's row.</summary>
+		Delivery,
+		///<summary>CH-AUTO-2: OpenMailing, a mailing to print (ActionKeys.MailingNum): Claims to Send's To mail on the mailing.</summary>
+		Mailing,
+		///<summary>CH-AUTO-2: OpenClaim (ActionKeys.ClaimNum): Edit Claim.</summary>
+		Claim,
+		///<summary>CH-AUTO-2: OpenEra, an ERA not posted (ActionKeys.EtransNum): the ERA's window.</summary>
+		Era,
+		///<summary>CH-AUTO-2: OpenTask, an unpaid claim's follow-up task (ActionKeys.TaskNum, not the alert's own TaskNum): the task.</summary>
+		Task,
 	}
 
 	///<summary>Where Open goes: the kind, the number it names (the intervention, the delivery or batch, the payer, the run, the job) and, for Runs,
@@ -74,11 +87,14 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		public AlertOpenKind Kind { get; }
 		public long Num { get; }
 		public long JobNum { get; }
+		///<summary>CH-AUTO-2: the patient the action's numbers name (ActionKeys.PatNum), 0 when none.</summary>
+		public long PatNum { get; }
 
-		public AlertOpenTarget(AlertOpenKind alertOpenKind,long num,long jobNum) {
+		public AlertOpenTarget(AlertOpenKind alertOpenKind,long num,long jobNum,long patNum=0) {
 			Kind=alertOpenKind;
 			Num=num;
 			JobNum=jobNum;
+			PatNum=patNum;
 		}
 
 		///<summary>The window Open goes to, for the line under the Open button ("Window to open: ...").</summary>
@@ -107,6 +123,16 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 						return "the payment";
 					case AlertOpenKind.ProgramLink:
 						return "the program link's setup";
+					case AlertOpenKind.Delivery:
+						return "Claims to Send, the claim";
+					case AlertOpenKind.Mailing:
+						return "Claims to Send, To mail";
+					case AlertOpenKind.Claim:
+						return "Edit Claim";
+					case AlertOpenKind.Era:
+						return "the ERA";
+					case AlertOpenKind.Task:
+						return "the task";
 				}
 				return "";
 			}
@@ -124,6 +150,12 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		public Func<long,string> FuncUserGroupName { get; set; }=x => "#"+x.ToString(CultureInfo.InvariantCulture);
 		///<summary>A permission's name for the detail.</summary>
 		public Func<EnumPermType,string> FuncPermissionName { get; set; }=x => x.ToString();
+		///<summary>CH-AUTO-2: the provider the user is linked to (userod.ProvNum), 0 when none: Mine lists the work-list entries for it.</summary>
+		public long ProvNum { get; set; }
+		///<summary>CH-AUTO-2: a provider's abbreviation for the For column ("" when it has none).</summary>
+		public Func<long,string> FuncProviderAbbr { get; set; }=x => "#"+x.ToString(CultureInfo.InvariantCulture);
+		///<summary>CH-AUTO-2: a user's name for the For column ("" when it has none).</summary>
+		public Func<long,string> FuncUserName { get; set; }=x => "#"+x.ToString(CultureInfo.InvariantCulture);
 
 		public AlertRecipientCaller(long userNum,IEnumerable<long> enumerableUserGroupNums,Func<EnumPermType,bool> funcIsAuthorized) {
 			UserNum=userNum;
@@ -147,6 +179,8 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		public string Read { get; set; }="";
 		///<summary>From: Program or Workflow.</summary>
 		public string From { get; set; }="";
+		///<summary>CH-AUTO-2: For, whom a workflow alert waits for (the provider's abbreviation, the user's name); "" when anyone may act.</summary>
+		public string For { get; set; }="";
 		public string Description { get; set; }="";
 		///<summary>An open workflow alert of severity Error: drawn in the danger colour, as the Workflow window's Alerts tab did.</summary>
 		public bool IsDanger { get; set; }
@@ -191,6 +225,9 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		public Func<long?,string> FuncUserName { get; set; }=x => x==null ? "" : "#"+x.Value.ToString(CultureInfo.InvariantCulture);
 		///<summary>Reads the open and acknowledged workflow alerts; called on a background thread.</summary>
 		public Func<AlertWorkflowRead> FuncRead { get; set; }=() => new AlertWorkflowRead();
+		///<summary>CH-AUTO-2: reads the open and acknowledged workflow alerts for a provider (listWorkflowAlerts' ProvNum), for Mine; called on a
+		///background thread, after FuncRead.</summary>
+		public Func<long,AlertWorkflowRead> FuncReadProvider { get; set; }=x => new AlertWorkflowRead();
 		///<summary>Acknowledges (false) or resolves (true) the alerts with one optional note; on the UI thread. True when they were.</summary>
 		public Func<List<WorkflowAlert>,bool,bool> FuncAct { get; set; }=(x,y) => false;
 		///<summary>The menu's line about the API's alerts when the window opens (the poll could not read them, or the session ended).</summary>
@@ -225,6 +262,15 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		///<summary>OS-ALERTS: the kinds the API resolves only by itself (resolveWorkflowAlert answers 409 resolves_itself).</summary>
 		public const string KindReminder="Reminder";
 		public const string KindStock="Stock";
+		///<summary>CH-AUTO-2: the work list's actions (WorkflowAlert.Action, the specification's enum).</summary>
+		public const string ActionOpenDelivery="OpenDelivery";
+		public const string ActionOpenMailing="OpenMailing";
+		public const string ActionOpenClaim="OpenClaim";
+		public const string ActionOpenEra="OpenEra";
+		public const string ActionOpenTask="OpenTask";
+		public const string ActionCompleteAttachments="CompleteAttachments";
+		///<summary>CH-AUTO-2: Mine's line when the provider's own read failed (the list read for everyone is filtered instead).</summary>
+		public const string LineMineCouldNotRead="Your provider's workflow alerts could not be read on their own; Mine shows those read with the others: ";
 		private static readonly Regex _regexResource=new Regex(@"^(?:/api/v1)?/(clearinghouse/deliveries|clearinghouse/batches|clearinghouse/payers|workflow/runs"
 			+@"|workflow/jobs|maintitems|supplies|providers)/([1-9][0-9]{0,18})$",RegexOptions.CultureInvariant);
 		///<summary>OS-VENDOR: the program links' resources (a payment, a program link, CareCredit's rows with or without a row's number).</summary>
@@ -326,10 +372,57 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			//Open first, then acknowledged (a stable sort keeps the API's order within each).
 			foreach(WorkflowAlert workflowAlert in listWorkflowAlerts.Where(x => x.State=="Open").Concat(listWorkflowAlerts.Where(x => x.State!="Open"))) {
 				listRows.Add(new AlertListRow { Kind=AlertListKind.Workflow,Number="W"+workflowAlert.AlertNum.ToString(CultureInfo.InvariantCulture),
-					Read=workflowAlert.State=="Acknowledged" ? ReadAcknowledged : "",From=FromWorkflow,Description=GetWorkflowDescription(workflowAlert),
+					Read=workflowAlert.State=="Acknowledged" ? ReadAcknowledged : "",From=FromWorkflow,For=GetForText(workflowAlert,alertRecipientCaller),
+					Description=GetWorkflowDescription(workflowAlert),
 					IsDanger=workflowAlert.State=="Open" && workflowAlert.Severity=="Error",WorkflowAlert=workflowAlert });
 			}
 			return listRows;
+		}
+
+		///<summary>CH-AUTO-2: the For column: the provider's abbreviation (For.ProvNum), the user's name (For.UserNum), both when both are set; "" when
+		///the alert names neither (anyone may act on it). Names come from the caller (the program's lists), cleaned and bounded.</summary>
+		public static string GetForText(WorkflowAlert workflowAlert,AlertRecipientCaller? alertRecipientCaller) {
+			List<string> listParts=new List<string>();
+			long provNum=workflowAlert.For?.ProvNum??0;
+			long userNum=workflowAlert.For?.UserNum??0;
+			if(provNum>0) {
+				string abbr=alertRecipientCaller==null ? "#"+provNum.ToString(CultureInfo.InvariantCulture) : alertRecipientCaller.FuncProviderAbbr(provNum);
+				listParts.Add(WorkflowView.Clean(abbr,30));
+			}
+			if(userNum>0) {
+				string name=alertRecipientCaller==null ? "#"+userNum.ToString(CultureInfo.InvariantCulture) : alertRecipientCaller.FuncUserName(userNum);
+				listParts.Add(WorkflowView.Clean(name,30));
+			}
+			return string.Join(", ",listParts.Where(x => x!=""));
+		}
+
+		///<summary>CH-AUTO-2: whether a workflow alert waits for the user: For names the user's provider (the user is linked to one) or the user.
+		///</summary>
+		public static bool IsMine(WorkflowAlert workflowAlert,AlertRecipientCaller? alertRecipientCaller) {
+			if(alertRecipientCaller==null || workflowAlert.For==null) {
+				return false;
+			}
+			long provNum=workflowAlert.For.ProvNum??0;
+			long userNum=workflowAlert.For.UserNum??0;
+			return (provNum>0 && provNum==alertRecipientCaller.ProvNum) || (userNum>0 && userNum==alertRecipientCaller.UserNum);
+		}
+
+		///<summary>CH-AUTO-2: Mine's workflow alerts: those of the list read for everyone, then those of the provider's read (listWorkflowAlerts with the
+		///user's ProvNum; null when it was not read or failed) that the first list did not have, each kept only when it is the user's (IsMine: a server
+		///that ignored ProvNum lists nobody else's here).</summary>
+		public static List<WorkflowAlert> GetMineAlerts(IEnumerable<WorkflowAlert>? enumerableWorkflowAlerts,IEnumerable<WorkflowAlert>? enumerableProviderAlerts,
+			AlertRecipientCaller? alertRecipientCaller)
+		{
+			List<WorkflowAlert> listMine=new List<WorkflowAlert>();
+			HashSet<long> hashSetAlertNums=new HashSet<long>();
+			foreach(WorkflowAlert workflowAlert in (enumerableWorkflowAlerts??Enumerable.Empty<WorkflowAlert>())
+				.Concat(enumerableProviderAlerts??Enumerable.Empty<WorkflowAlert>()))
+			{
+				if(IsMine(workflowAlert,alertRecipientCaller) && hashSetAlertNums.Add(workflowAlert.AlertNum)) {
+					listMine.Add(workflowAlert);
+				}
+			}
+			return listMine;
 		}
 
 		///<summary>UPDATE-CHECK: the row of this computer's notice that a new version is available (UpdateCheck.GetNotice), shown first. Alert # is
@@ -473,6 +566,10 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			if(workflowAlert.State=="Resolved") {
 				return AlertOpenTarget.None;
 			}
+			AlertOpenTarget? alertOpenTargetAction=GetOpenTargetByAction(workflowAlert);
+			if(alertOpenTargetAction!=null) {
+				return alertOpenTargetAction;
+			}
 			long interventionNum=OpenPmsApiInterventions.GetInterventionNum(workflowAlert.Resource);
 			if(interventionNum>0) {
 				return new AlertOpenTarget(AlertOpenKind.Intervention,interventionNum,0);
@@ -509,6 +606,35 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 				return new AlertOpenTarget(AlertOpenKind.WorkflowJob,workflowAlert.JobNum.Value,workflowAlert.JobNum.Value);
 			}
 			return AlertOpenTarget.None;
+		}
+
+		///<summary>CH-AUTO-2 (clearinghouse-automation-program.md, part C): where the alert's Action goes, with the number it needs from ActionKeys:
+		///OpenDelivery (DeliveryNum), OpenMailing (MailingNum), OpenClaim (ClaimNum), OpenEra (EtransNum), OpenTask (ActionKeys.TaskNum; the alert's own
+		///TaskNum is the task filed for an alert left unacknowledged). Null for any other Action (OpenIntervention and OpenPayer go by Resource, as
+		///before), no Action, or the number missing: the alert's Open is then today's.</summary>
+		private static AlertOpenTarget? GetOpenTargetByAction(WorkflowAlert workflowAlert) {
+			WorkflowAlertActionKeys? workflowAlertActionKeys=workflowAlert.ActionKeys;
+			if(workflowAlertActionKeys==null) {
+				return null;
+			}
+			long patNum=Math.Max(0,workflowAlertActionKeys.PatNum??0);
+			switch(workflowAlert.Action) {
+				case ActionOpenDelivery:
+					return GetTarget(AlertOpenKind.Delivery,workflowAlertActionKeys.DeliveryNum,patNum);
+				case ActionOpenMailing:
+					return GetTarget(AlertOpenKind.Mailing,workflowAlertActionKeys.MailingNum,patNum);
+				case ActionOpenClaim:
+					return GetTarget(AlertOpenKind.Claim,workflowAlertActionKeys.ClaimNum,patNum);
+				case ActionOpenEra:
+					return GetTarget(AlertOpenKind.Era,workflowAlertActionKeys.EtransNum,patNum);
+				case ActionOpenTask:
+					return GetTarget(AlertOpenKind.Task,workflowAlertActionKeys.TaskNum,patNum);
+			}
+			return null;
+		}
+
+		private static AlertOpenTarget? GetTarget(AlertOpenKind alertOpenKind,long? num,long patNum) {
+			return num!=null && num>0 ? new AlertOpenTarget(alertOpenKind,num.Value,0,patNum) : null;
 		}
 
 		///<summary>OS-VENDOR (docs/specs/od-service-jobs-api.md, section 5): /carecredit/responses (CareCredit Transactions), /payments/{n} (the
@@ -561,9 +687,19 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		///<summary>Reads the open and acknowledged workflow alerts (listWorkflowAlerts, the API's default states, up to ApiWorkflow.MaxPages pages) on the
 		///calling thread (never the UI thread). Never throws an ApiException: a failure is the read's Problem.</summary>
 		public static AlertWorkflowRead ReadWorkflow(Func<ApiWorkflow> funcApiWorkflow) {
+			return ReadWorkflowPages(() => funcApiWorkflow().ListAlerts());
+		}
+
+		///<summary>CH-AUTO-2: Mine's read of a provider's alerts (listWorkflowAlerts with ProvNum, For.ProvNum), as ReadWorkflow reads them all, on the
+		///calling thread (never the UI thread). Never throws an ApiException: a failure is the read's Problem.</summary>
+		public static AlertWorkflowRead ReadWorkflowForProvider(Func<ApiWorkflow> funcApiWorkflow,long provNum) {
+			return ReadWorkflowPages(() => funcApiWorkflow().ListAlerts(provNum));
+		}
+
+		private static AlertWorkflowRead ReadWorkflowPages(Func<WorkflowPage<WorkflowAlert>> funcRead) {
 			AlertWorkflowRead alertWorkflowRead=new AlertWorkflowRead();
 			try {
-				WorkflowPage<WorkflowAlert> workflowPage=funcApiWorkflow().ListAlerts();
+				WorkflowPage<WorkflowAlert> workflowPage=funcRead();
 				alertWorkflowRead.ListAlerts.AddRange(workflowPage.Items);
 				if(workflowPage.IsMore) {
 					alertWorkflowRead.Problem=LineMore;
