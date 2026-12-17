@@ -34,6 +34,9 @@ CodeBase/UI/UiDialogPaint	UI-4c	the dialog parts: the progress bar, the colour p
 CodeBase/UI/UiSliderPaint	UI-4c,UI-13	the imaging and appointment chrome's handles and cells; UI-13: the Fluent slider of the stock track bar
 CodeBase/UI/UiScrollPaint	UI-13	the Fluent scroll bar look every scroll bar is painted in
 CodeBase/UI/UiGrid	UI-12	the layout grid's numbers for code that places controls itself (draws nothing)
+CodeBase/UI/UiMessageBox	THEMED-MSGBOX	the program's message box in its theme (docs/specs/themed-message-box.md): the entry every message box comes through: the owner, the thread, Windows' box as the fallback
+CodeBase/UI/UiMessageBoxLayout	THEMED-MSGBOX	the themed message box's rules without a window: Windows' buttons, default button, Esc, ids, icons and answers, and the layout from measured sizes
+CodeBase/UI/FormUiMessageBox	THEMED-MSGBOX	the themed message box's window: a plain window (UiPlainWindow) with the Fluent icon in its token, the text in the body token, the stock buttons in the shared look and the default button filled with the accent
 CodeBase/UI/UiProgressRing	UI-LOAD	the busy indicator (UI-LOAD): an indeterminate Fluent progress ring in Accent, animated only while visible, static when Windows' animations are off; replaced the animated GIFs
 OpenPmsDental/UI/ListBox	UI-4b	the list box
 OpenPmsDental/UI/TabControl/*	UI-4b	the tab control, its pages and designers

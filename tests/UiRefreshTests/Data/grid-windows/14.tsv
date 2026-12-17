@@ -1,6 +1,7 @@
 window	slice	mode	note
 CodeBase.FormProgressExtended	14	tool	UI-12-14 the main program's and the separate programs' windows laid out by code
 CodeBase.FormProgressStatus	14	tool	UI-12-14 the main program's and the separate programs' windows laid out by code
+CodeBase.FormUiMessageBox	14	tool	THEMED-MSGBOX the program's message box, laid out by code (UiMessageBoxLayout)
 CodeBase.MsgBoxCopyPaste@CodeBase	14	tool	UI-12-14 the main program's and the separate programs' windows laid out by code
 CodeBase.MsgBoxCopyPaste@UpdateFileCopier	14	tool	UI-12-14 the main program's and the separate programs' windows laid out by code
 CodeBase.ODProgressBar	14	tool	UI-12-14 the main program's and the separate programs' windows laid out by code
