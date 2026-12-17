@@ -8,6 +8,7 @@ using System.Linq;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
+using PayPlan=OpenPmsDentalBusiness.PayPlan;
 
 namespace OpenPmsDental {
 	public static class ClaimsApiQuestionL {
@@ -15,6 +16,9 @@ namespace OpenPmsDental {
 		public static string? Ask(ApiQuestion apiQuestion) {
 			if(ClaimsNextInsurance.IsNextInsuranceQuestion(apiQuestion)) {
 				return AskNextInsurance(apiQuestion);
+			}
+			if(apiQuestion.Code==ClaimsPaymentRouted.CodeInsurancePaymentPlan) {
+				return AskInsurancePaymentPlan(apiQuestion);
 			}
 			switch(ApiClaims.GetQuestionButtons(apiQuestion)) {
 				case ApiQuestionButtons.OkCancel:
@@ -39,6 +43,19 @@ namespace OpenPmsDental {
 				return null;
 			}
 			return apiQuestion.Choices[inputBox.SelectedIndex].value;
+		}
+
+		///<summary>CLAIMS-MOVE G18 and G23: more than one insurance payment plan can take the payment (insurance_payment_plan): the program's
+		///FormPayPlanSelect on the plans offered; its Cancel goes on with none, as the program's does.</summary>
+		public static string? AskInsurancePaymentPlan(ApiQuestion apiQuestion) {
+			List<PayPlan> listPayPlans=ClaimsPaymentRouted.GetPayPlanNums(apiQuestion).Select(x => PayPlans.GetOne(x)).Where(x => x!=null).ToList();
+			long payPlanNumSelected=0;
+			using FormPayPlanSelect formPayPlanSelect=new FormPayPlanSelect(listPayPlans);
+			formPayPlanSelect.ShowDialog();
+			if(formPayPlanSelect.DialogResult==DialogResult.OK) {
+				payPlanNumSelected=formPayPlanSelect.PayPlanNumSelected;
+			}
+			return ClaimsPaymentRouted.GetPayPlanAnswer(apiQuestion,payPlanNumSelected);
 		}
 
 		///<summary>CLAIMS-MOVE-5 follow-up (G15): the next insurance question (next_insurance_claims; primary_claims after a medical claim) asked as

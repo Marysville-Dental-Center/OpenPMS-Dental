@@ -34,6 +34,8 @@ namespace OpenPmsDentalBusiness.Api {
 			"getClaimTracking","updateClaimTracking",
 			//CLAIMS-MOVE-6 follow-up: the date finalized after the ERA window's Batch (G17).
 			"finalizeClaimPaymentDates",
+			//CLAIMS-MOVE-6 follow-up: the ERA claim payment window (G18).
+			"previewEraClaim","splitEraClaim",
 		};
 
 		///<summary>The operations of the setting's owner (getClaimsOwner, setClaimsOwner): Setup changes the setting through them once listed.</summary>

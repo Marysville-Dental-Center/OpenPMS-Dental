@@ -1,0 +1,327 @@
+// CLAIMS-MOVE (docs/specs/claims-move-program.md, sections 4.3, 4.5, 4.6 and 8): the insurance payment windows with the claims area served by
+// the OpenPMS API. G18: the ERA claim payment window (FormEtrans835ClaimPay) opens on the rows previewEraClaim answers (nothing written before
+// it, the program's questions asked first), saves through receiveEraClaim and splits through splitEraClaim; rows the preview made carry their
+// RowKey (in ClaimProc.TagOD) and ClaimProcNum 0 until the API inserts them.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using OpenPmsDentalBusiness.Api;
+
+namespace OpenPmsDentalBusiness {
+	///<summary>G18: what the ERA claim payment window holds with the area served: the ERA claim, the preview's rows as the program's claim
+	///procedures (ListClaimProcs, the window's list), whether it is a supplemental payment and the insurance payment plan the preview chose.</summary>
+	public sealed class EraClaimPayRouted {
+		public long EtransNum { get; set; }
+		public int ClpSegmentIndex { get; set; }
+		public long ClaimNum { get; set; }
+		public bool IsSupplemental { get; set; }
+		public long InsPayPlanNum { get; set; }
+		public List<ClaimProc> ListClaimProcs { get; }=new List<ClaimProc>();
+	}
+
+	public static partial class ClaimsPaymentRouted {
+		///<summary>The program's money as the API's (a value no decimal holds is sent as 0, which the API refuses as the program would not store it).
+		///</summary>
+		public static decimal Money(double value) {
+			if(double.IsNaN(value) || double.IsInfinity(value) || Math.Abs(value)>7.9e27) {
+				return 0;
+			}
+			return (decimal)value;
+		}
+
+		///<summary>The key of a row a preview or a window made (ClaimProcNum 0), kept in its TagOD so the window's copies keep it; "" for a stored row.
+		///</summary>
+		public static string GetRowKey(ClaimProc claimProc) {
+			return claimProc.ClaimProcNum==0 && claimProc.TagOD is string rowKey ? rowKey : "";
+		}
+
+		///<summary>The row's status by the API's name; the statuses a payment entry row takes (Received, Supplemental, Preauth, CapClaim), else null
+		///(as the mode makes it).</summary>
+		public static string? GetEntryStatus(ClaimProcStatus claimProcStatus) {
+			switch(claimProcStatus) {
+				case ClaimProcStatus.Received:
+				case ClaimProcStatus.Supplemental:
+				case ClaimProcStatus.Preauth:
+				case ClaimProcStatus.CapClaim:
+					return claimProcStatus.ToString();
+			}
+			return null;
+		}
+
+		///<summary>A payment entry row from a claim procedure as the window holds it: the amounts, the allowed amount (null for the program's -1),
+		///the remarks, the pay tracking, the payment plan, the status, a preauthorization's estimate, and for a row the window or the preview made its
+		///key (ClaimProcNum 0).</summary>
+		public static ClaimPaymentEntryProceduresItem MakeEntryRow(ClaimProc claimProc) {
+			ClaimPaymentEntryProceduresItem claimPaymentEntryProceduresItem=new ClaimPaymentEntryProceduresItem {
+				ClaimProcNum=claimProc.ClaimProcNum,
+				InsPayAmt=Money(claimProc.InsPayAmt),
+				WriteOff=Money(claimProc.WriteOff),
+				DedApplied=Money(claimProc.DedApplied),
+				AllowedOverride=claimProc.AllowedOverride==-1 ? (decimal?)null : Money(claimProc.AllowedOverride),
+				Remarks=claimProc.Remarks??"",
+				ClaimPaymentTracking=claimProc.ClaimPaymentTracking,
+				PayPlanNum=claimProc.PayPlanNum,
+				Status=GetEntryStatus(claimProc.Status),
+			};
+			if(claimProc.Status==ClaimProcStatus.Preauth) {
+				claimPaymentEntryProceduresItem.InsPayEst=Money(claimProc.InsPayEst);
+			}
+			string rowKey=GetRowKey(claimProc);
+			if(rowKey!="") {
+				claimPaymentEntryProceduresItem.RowKey=rowKey;
+			}
+			return claimPaymentEntryProceduresItem;
+		}
+
+		#region The ERA claim payment window (G18)
+		///<summary>The program's EtransL.ImportEraClaimData before the window, through previewEraClaim: its questions asked through funcAsk (a No
+		///makes nothing, as the program's), then the window's rows as claim procedures: a stored row is the claim's own (listClaimProcsForClaim) with
+		///the ERA's values; a row the preview made (a supplemental row, the total row) is made as the program makes it before its insert, with
+		///ClaimProcNum 0 and its key. Null with errorText "" when a question was answered No or cancelled, with the API's words when it refused.
+		///</summary>
+		public static EraClaimPayRouted? PreviewEraClaim(long etransNum,int clpSegmentIndex,Claim claim,List<ClaimProc> listClaimProcsForClaim,
+			Func<ApiQuestion,string?> funcAsk,out string errorText)
+		{
+			errorText="";
+			EraClaimPreview? eraClaimPreview;
+			try {
+				eraClaimPreview=ApiClaims.PreviewEraClaim(etransNum,clpSegmentIndex,claim.ClaimNum,funcAsk);
+			}
+			catch(ApiException ex) when(ex.Status==409 && ex.Code==ClaimsEraRouted.CodeCancelled) {
+				return null;//No to a question: the program returns before the window, nothing made.
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("CLAIMS-MOVE: previewEraClaim for etrans "+etransNum.ToString(CultureInfo.InvariantCulture)+" refused: "+ex.ToLogLine());
+				errorText=ClaimsAreaRouted.GetUserText(ex);
+				return null;
+			}
+			if(eraClaimPreview==null) {
+				return null;
+			}
+			EraClaimPayRouted eraClaimPayRouted=new EraClaimPayRouted {
+				EtransNum=etransNum,
+				ClpSegmentIndex=clpSegmentIndex,
+				ClaimNum=claim.ClaimNum,
+				IsSupplemental=eraClaimPreview.IsSupplemental,
+				InsPayPlanNum=eraClaimPreview.InsPayPlanNum??0,
+			};
+			foreach(EraClaimPreviewRowsItem eraClaimPreviewRowsItem in eraClaimPreview.Rows) {
+				eraClaimPayRouted.ListClaimProcs.Add(MakeClaimProc(eraClaimPreviewRowsItem,claim,listClaimProcsForClaim,eraClaimPayRouted.InsPayPlanNum));
+			}
+			return eraClaimPayRouted;
+		}
+
+		///<summary>EtransL.ImportEraClaimData's switch: false when the claims area is not served (the program's own code runs, nothing is sent);
+		///true with PreviewEraClaim's result otherwise. Throws ApiException only when the API owns the area and does not answer.</summary>
+		public static bool PreviewEraClaimIfServed(long etransNum,int clpSegmentIndex,Claim claim,List<ClaimProc> listClaimProcsForClaim,
+			Func<ApiQuestion,string?> funcAsk,out EraClaimPayRouted? eraClaimPayRouted,out string errorText)
+		{
+			eraClaimPayRouted=null;
+			errorText="";
+			if(!ApiClaims.IsClaimsAreaServed()) {
+				return false;
+			}
+			eraClaimPayRouted=PreviewEraClaim(etransNum,clpSegmentIndex,claim,listClaimProcsForClaim,funcAsk,out errorText);
+			return true;
+		}
+
+		///<summary>One preview row as the program's claim procedure in the window's list.</summary>
+		public static ClaimProc MakeClaimProc(EraClaimPreviewRowsItem eraClaimPreviewRowsItem,Claim claim,List<ClaimProc> listClaimProcsForClaim,
+			long insPayPlanNum)
+		{
+			ClaimProc claimProc;
+			ClaimProc? claimProcStored=eraClaimPreviewRowsItem.ClaimProcNum>0
+				? listClaimProcsForClaim.FirstOrDefault(x => x.ClaimProcNum==eraClaimPreviewRowsItem.ClaimProcNum) : null;
+			if(claimProcStored!=null) {
+				claimProc=claimProcStored.Copy();
+			}
+			else if(eraClaimPreviewRowsItem.ProcNum>0) {
+				//A supplemental row: ClaimProcs.CreateSuppClaimProcs copies the received row of the procedure.
+				ClaimProc? claimProcReceived=listClaimProcsForClaim.FirstOrDefault(x => x.ProcNum==eraClaimPreviewRowsItem.ProcNum
+					&& x.Status==ClaimProcStatus.Received)
+					?? listClaimProcsForClaim.FirstOrDefault(x => x.ProcNum==eraClaimPreviewRowsItem.ProcNum);
+				claimProc=claimProcReceived!=null ? claimProcReceived.Copy() : MakeTotalRow(claim);
+				claimProc.ProcNum=eraClaimPreviewRowsItem.ProcNum;
+				claimProc.ClaimProcNum=0;
+				claimProc.ClaimPaymentNum=0;
+				claimProc.Etrans835AttachNum=0;
+				claimProc.InsPayEst=0;
+				claimProc.DateCP=DateTime.Today;
+				claimProc.DateEntry=DateTime.Today;
+				claimProc.DateInsFinalized=DateTime.MinValue;
+				if(insPayPlanNum>0) {
+					claimProc.PayPlanNum=insPayPlanNum;
+				}
+			}
+			else {
+				claimProc=MakeTotalRow(claim);
+				claimProc.PayPlanNum=insPayPlanNum;
+			}
+			claimProc.ClaimProcNum=claimProcStored?.ClaimProcNum ?? 0;
+			if(Enum.TryParse(eraClaimPreviewRowsItem.Status,ignoreCase:false,out ClaimProcStatus claimProcStatus)
+				&& Enum.IsDefined(typeof(ClaimProcStatus),claimProcStatus))
+			{
+				claimProc.Status=claimProcStatus;
+			}
+			if(eraClaimPreviewRowsItem.CodeSent!=null) {
+				claimProc.CodeSent=eraClaimPreviewRowsItem.CodeSent;
+			}
+			if(eraClaimPreviewRowsItem.FeeBilled!=null) {
+				claimProc.FeeBilled=(double)eraClaimPreviewRowsItem.FeeBilled.Value;
+			}
+			claimProc.DedApplied=(double)(eraClaimPreviewRowsItem.DedApplied??0);
+			claimProc.AllowedOverride=eraClaimPreviewRowsItem.AllowedOverride==null ? -1 : (double)eraClaimPreviewRowsItem.AllowedOverride.Value;
+			claimProc.InsPayAmt=(double)(eraClaimPreviewRowsItem.InsPayAmt??0);
+			if(eraClaimPreviewRowsItem.InsPayEst!=null) {
+				claimProc.InsPayEst=(double)eraClaimPreviewRowsItem.InsPayEst.Value;
+			}
+			else if(claimProc.Status==ClaimProcStatus.Preauth) {
+				claimProc.InsPayEst=claimProc.InsPayAmt;//The preview's paid amount is a preauthorization's estimate.
+			}
+			claimProc.WriteOff=(double)(eraClaimPreviewRowsItem.WriteOff??0);
+			claimProc.Remarks=eraClaimPreviewRowsItem.Remarks??"";
+			if(eraClaimPreviewRowsItem.ClaimAdjReasonCodes!=null) {
+				claimProc.ClaimAdjReasonCodes=eraClaimPreviewRowsItem.ClaimAdjReasonCodes;
+			}
+			claimProc.IsNew=eraClaimPreviewRowsItem.IsNew ?? claimProc.ClaimProcNum==0;
+			claimProc.TagOD=claimProc.ClaimProcNum==0 ? eraClaimPreviewRowsItem.RowKey : null;
+			return claimProc;
+		}
+
+		///<summary>The total row as Etranss.TryImportEraClaimData makes it (amounts set by the caller).</summary>
+		private static ClaimProc MakeTotalRow(Claim claim) {
+			ClaimProc claimProc=new ClaimProc();
+			claimProc.Status=ClaimProcStatus.Received;
+			claimProc.ClaimNum=claim.ClaimNum;
+			claimProc.PatNum=claim.PatNum;
+			claimProc.ProvNum=claim.ProvTreat;
+			claimProc.PlanNum=claim.PlanNum;
+			claimProc.InsSubNum=claim.InsSubNum;
+			claimProc.DateCP=DateTime.Today;
+			claimProc.ProcDate=claim.DateService;
+			claimProc.DateEntry=DateTime.Now;
+			claimProc.ClinicNum=claim.ClinicNum;
+			return claimProc;
+		}
+
+		///<summary>The window's rows as receiveEraClaim's and splitEraClaim's Payment: Supplemental for a supplemental payment, else ByProcedure.</summary>
+		public static ClaimPaymentEntry MakeEraPaymentEntry(EraClaimPayRouted eraClaimPayRouted,List<ClaimProc> listClaimProcs) {
+			return new ClaimPaymentEntry {
+				Mode=eraClaimPayRouted.IsSupplemental ? ModeSupplemental : ModeByProcedure,
+				Procedures=listClaimProcs.Select(MakeEntryRow).ToList(),
+			};
+		}
+
+		///<summary>The window's Save (FormEtrans835ClaimPay.butSave_Click after its checks) through receiveEraClaim: the allowed fees, the receive, the
+		///audit entries, the next insurance's claims (a Print answer's claims printed by the program), the snapshot, all the API's. False with
+		///errorText "" when a question was cancelled, with the API's words when it refused: nothing was written either way.</summary>
+		public static bool ReceiveEraClaim(EraClaimPayRouted eraClaimPayRouted,List<ClaimProc> listClaimProcs,bool isIncludeWriteOffPercCoPay,
+			Func<ApiQuestion,string?> funcAsk,out string errorText)
+		{
+			errorText="";
+			ReceiveEraClaimRequest receiveEraClaimRequest=new ReceiveEraClaimRequest {
+				ClpSegmentIndex=eraClaimPayRouted.ClpSegmentIndex,
+				ClaimNum=eraClaimPayRouted.ClaimNum,
+				Payment=MakeEraPaymentEntry(eraClaimPayRouted,listClaimProcs),
+				InsPayPlanNum=eraClaimPayRouted.InsPayPlanNum>0 ? eraClaimPayRouted.InsPayPlanNum : (long?)null,
+				IncludeWriteOffPercCoPay=isIncludeWriteOffPercCoPay,
+			};
+			try {
+				ApiEmpty? apiEmpty=ClaimsNextInsurance.SendAsking(funcAskUsed =>
+					ApiClaims.ReceiveEraClaim(eraClaimPayRouted.EtransNum,receiveEraClaimRequest,funcAskUsed) ? new ApiEmpty() : null,funcAsk);
+				return apiEmpty!=null;
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("CLAIMS-MOVE: receiveEraClaim for etrans "+eraClaimPayRouted.EtransNum.ToString(CultureInfo.InvariantCulture)+", claim "
+					+eraClaimPayRouted.ClaimNum.ToString(CultureInfo.InvariantCulture)+" refused: "+ex.ToLogLine());
+				errorText=ClaimsAreaRouted.GetUserText(ex);
+				return false;
+			}
+		}
+
+		///<summary>The window's Split Procs (Claims.InsertSplitClaim and the split claim's ERA match) through splitEraClaim, with the window's rows as
+		///they are: the overpaid check's question asked through funcAsk, the program's refusals in its words. The new claim's number, or 0 with
+		///errorText ("" when a question was cancelled). isClaimProcsChanged: the API set the rows of a preauthorization back to Preauth (409
+		///claimprocs_changed) and split nothing; the caller sets them so in memory, as ClaimL.ClaimIsValid does.</summary>
+		public static long SplitEraClaim(EraClaimPayRouted eraClaimPayRouted,List<ClaimProc> listClaimProcsWindow,List<ClaimProc> listClaimProcsSplit,
+			Func<ApiQuestion,string?> funcAsk,out string errorText,out bool isClaimProcsChanged)
+		{
+			errorText="";
+			isClaimProcsChanged=false;
+			SplitEraClaimRequest splitEraClaimRequest=new SplitEraClaimRequest {
+				ClpSegmentIndex=eraClaimPayRouted.ClpSegmentIndex,
+				ClaimNum=eraClaimPayRouted.ClaimNum,
+				Split=listClaimProcsSplit.Select(x => new SplitEraClaimRequestSplitItem { ClaimProcNum=x.ClaimProcNum,
+					RowKey=GetRowKey(x)=="" ? null : GetRowKey(x) }).ToList(),
+				Payment=MakeEraPaymentEntry(eraClaimPayRouted,listClaimProcsWindow),
+			};
+			ClaimSplitResult? claimSplitResult;
+			try {
+				claimSplitResult=ApiClaims.SplitEraClaim(eraClaimPayRouted.EtransNum,splitEraClaimRequest,funcAsk);
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("CLAIMS-MOVE: splitEraClaim for etrans "+eraClaimPayRouted.EtransNum.ToString(CultureInfo.InvariantCulture)+", claim "
+					+eraClaimPayRouted.ClaimNum.ToString(CultureInfo.InvariantCulture)+" refused: "+ex.ToLogLine());
+				isClaimProcsChanged=ex.Status==409 && ex.Code==CodeClaimProcsChanged;
+				errorText=ClaimsAreaRouted.GetUserText(ex);
+				return 0;
+			}
+			return claimSplitResult?.NewClaim.ClaimNum ?? 0;
+		}
+
+		///<summary>After a split: the claim's fee, deductible, estimate, paid and write-off totals read back, as Claims.InsertSplitClaim leaves them
+		///on the claim in memory.</summary>
+		public static void ReadSplitTotals(Claim claim) {
+			Claim? claimDb=ClaimsAreaRouted.ReadClaim(claim.ClaimNum);
+			if(claimDb==null) {
+				return;
+			}
+			claim.ClaimFee=claimDb.ClaimFee;
+			claim.DedApplied=claimDb.DedApplied;
+			claim.InsPayEst=claimDb.InsPayEst;
+			claim.InsPayAmt=claimDb.InsPayAmt;
+			claim.WriteOff=claimDb.WriteOff;
+		}
+
+		///<summary>409 of splitEraClaim for a preauthorization: its rows were set back to Preauth and nothing was split.</summary>
+		public const string CodeClaimProcsChanged="claimprocs_changed";
+		#endregion The ERA claim payment window (G18)
+
+		#region The insurance payment plan question
+		///<summary>The question of previewEraClaim and receiveClaimPayment when more than one insurance payment plan can take the payment
+		///(PayPlans.GetValidInsPayPlans); its choices are the plans' numbers and 0 for none.</summary>
+		public const string CodeInsurancePaymentPlan="insurance_payment_plan";
+
+		///<summary>The plans the question offers, by number (0, none, left out), in its order.</summary>
+		public static List<long> GetPayPlanNums(ApiQuestion apiQuestion) {
+			List<long> listPayPlanNums=new List<long>();
+			foreach((string label,string value) choice in apiQuestion.Choices) {
+				if(long.TryParse(choice.value,NumberStyles.None,CultureInfo.InvariantCulture,out long payPlanNum) && payPlanNum>0) {
+					listPayPlanNums.Add(payPlanNum);
+				}
+			}
+			return listPayPlanNums;
+		}
+
+		///<summary>The answer for the plan chosen in the program's window (FormPayPlanSelect); its Cancel keeps none (0), as the program goes on
+		///without a plan. Null when the API offers neither.</summary>
+		public static string? GetPayPlanAnswer(ApiQuestion apiQuestion,long payPlanNumSelected) {
+			string value=payPlanNumSelected.ToString(CultureInfo.InvariantCulture);
+			if(apiQuestion.Choices.Any(x => x.value==value)) {
+				return value;
+			}
+			return apiQuestion.Choices.Any(x => x.value=="0") ? "0" : null;
+		}
+		#endregion The insurance payment plan question
+
+		#region Payment entry modes
+		public const string ModeByTotal="ByTotal";
+		public const string ModeByProcedure="ByProcedure";
+		public const string ModeSupplemental="Supplemental";
+		public const string ModeInPlace="InPlace";
+		#endregion Payment entry modes
+	}
+}

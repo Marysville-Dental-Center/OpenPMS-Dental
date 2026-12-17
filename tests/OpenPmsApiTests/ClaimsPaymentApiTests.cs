@@ -1,0 +1,241 @@
+// CLAIMS-MOVE (docs/specs/claims-move-program.md, section 8): the insurance payment windows with the claims area served by the OpenPMS API.
+// G18: the ERA claim payment window's rows from previewEraClaim (its questions first, a No makes nothing), its Save through receiveEraClaim
+// (rows the preview made named by their key) and its Split Procs through splitEraClaim; the program's code with the area not served. On the fake
+// API; no database. Synthetic data only.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json.Nodes;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDentalBusiness.Api;
+using B=OpenPmsDentalBusiness;
+
+namespace OpenPmsApi.Tests {
+	[TestClass]
+	public class ClaimsPaymentApiTests {
+		private FakeApiServer _server=null!;
+		private ApiTransport _transport=null!;
+		private ApiSession _session=null!;
+		private bool _isServed;
+		private readonly Dictionary<long,B.Claim> _dictClaimsDb=new Dictionary<long,B.Claim>();
+		private FakeClaimsApi Fake => _server.Claims!;
+
+		[TestInitialize]
+		public void TestInitialize() {
+			_server=ApiTestKit.StartServer();
+			_server.Claims=new FakeClaimsApi();
+			_transport=ApiTestKit.CreateTransport(_server.Address,new List<string>());
+			_session=ApiSession.Open(_transport,TimeProvider.System,7,ApiAuthMethod.Password,"WORKSTATION-1",null);
+			ApiClaims.FuncGetSessionOverride=() => _session;
+			_isServed=true;
+			ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.Claims && _isServed;
+			B.ClaimsAreaRouted.FuncReadClaimOverride=claimNum => _dictClaimsDb.TryGetValue(claimNum,out B.Claim? claim) ? claim : null;
+		}
+
+		[TestCleanup]
+		public void TestCleanup() {
+			B.ClaimsAreaRouted.FuncReadClaimOverride=null;
+			ApiRouting.FuncIsRoutedOverride=null;
+			ApiClaims.FuncGetSessionOverride=null;
+			_transport.Dispose();
+			_server.Dispose();
+		}
+
+		private static ProblemQuestion YesNoQuestion(string code,string text) {
+			return new ProblemQuestion { Code=code,Text=text,Choices=new List<ProblemQuestionChoicesItem> {
+				new ProblemQuestionChoicesItem { Label="Yes",Value="Yes" },new ProblemQuestionChoicesItem { Label="No",Value="No" } } };
+		}
+
+		private static B.Claim MakeClaim() {
+			return new B.Claim { ClaimNum=81,PatNum=5,PlanNum=11,InsSubNum=12,ProvTreat=3,ClinicNum=2,ClaimStatus="R",
+				DateService=new DateTime(2026,11,2) };
+		}
+
+		private static List<B.ClaimProc> MakeClaimProcs() {
+			return new List<B.ClaimProc> {
+				new B.ClaimProc { ClaimProcNum=701,ClaimNum=81,ProcNum=501,Status=B.ClaimProcStatus.Received,ProvNum=4,PlanNum=11,FeeBilled=120,
+					InsPayAmt=60,ClaimPaymentNum=90,ProcDate=new DateTime(2026,11,2) },
+				new B.ClaimProc { ClaimProcNum=702,ClaimNum=81,ProcNum=502,Status=B.ClaimProcStatus.NotReceived,ProvNum=4,PlanNum=11,FeeBilled=80 },
+			};
+		}
+
+		private static EraClaimPreview MakePreview() {
+			return new EraClaimPreview { IsSupplemental=true,InsPayPlanNum=33,Rows=new List<EraClaimPreviewRowsItem> {
+				new EraClaimPreviewRowsItem { RowKey="total",ClaimProcNum=0,ProcNum=0,Status="Supplemental",InsPayAmt=5,DedApplied=0,WriteOff=0,
+					AllowedOverride=null,Remarks="Total remark",IsNew=true },
+				new EraClaimPreviewRowsItem { RowKey="supp-501",ClaimProcNum=0,ProcNum=501,Status="Supplemental",FeeBilled=0,InsPayAmt=12.5m,
+					DedApplied=2,WriteOff=1,AllowedOverride=70,Remarks="N130",ClaimAdjReasonCodes="45,253",IsNew=true },
+				new EraClaimPreviewRowsItem { RowKey="row-702",ClaimProcNum=702,ProcNum=502,Status="NotReceived",InsPayAmt=40,IsNew=false },
+			} };
+		}
+
+		#region G18: the ERA claim payment window
+		[TestMethod]
+		public void PreviewEraClaimIfServed_NotServed_FalseNothingSent() {
+			_isServed=false;
+			Assert.IsFalse(B.ClaimsPaymentRouted.PreviewEraClaimIfServed(41,7,MakeClaim(),MakeClaimProcs(),x => "Yes",
+				out B.EraClaimPayRouted? eraClaimPayRouted,out string errorText));
+			Assert.IsNull(eraClaimPayRouted);
+			Assert.AreEqual("",errorText);
+			Assert.AreEqual(0,Fake.Calls.Count);
+		}
+
+		[TestMethod]
+		public void PreviewEraClaim_QuestionsFirst_ThenTheRowsAsTheProgramsClaimProcs() {
+			Fake.AnswerProblem("previewEraClaim",409,ApiClaims.CodeQuestion,"Question",
+				YesNoQuestion("era_supplemental","You are about to post supplemental payments to this claim.\r\nContinue?"));
+			Fake.AnswerJson("previewEraClaim",MakePreview());
+			List<string> listAsked=new List<string>();
+			Assert.IsTrue(B.ClaimsPaymentRouted.PreviewEraClaimIfServed(41,7,MakeClaim(),MakeClaimProcs(),x => { listAsked.Add(x.Code); return "Yes"; },
+				out B.EraClaimPayRouted? eraClaimPayRouted,out string errorText));
+			Assert.AreEqual("",errorText);
+			CollectionAssert.AreEqual(new[] { "era_supplemental" },listAsked);
+			List<FakeClaimsApi.Call> listCalls=Fake.Calls;
+			Assert.AreEqual("/etranss/41/PreviewClaim",listCalls[0].Path);
+			Assert.AreEqual(7,(int)listCalls[0].BodyJson!["ClpSegmentIndex"]!);
+			Assert.AreEqual(81L,(long)listCalls[0].BodyJson!["ClaimNum"]!);
+			Assert.AreEqual("Yes",(string)listCalls[1].BodyJson!["Answers"]!["era_supplemental"]!);
+			Assert.IsNotNull(eraClaimPayRouted);
+			Assert.IsTrue(eraClaimPayRouted.IsSupplemental);
+			Assert.AreEqual(33L,eraClaimPayRouted.InsPayPlanNum);
+			List<B.ClaimProc> listClaimProcs=eraClaimPayRouted.ListClaimProcs;
+			Assert.AreEqual(3,listClaimProcs.Count,"The preview's rows, in its order.");
+			B.ClaimProc claimProcTotal=listClaimProcs[0];
+			Assert.AreEqual(0L,claimProcTotal.ClaimProcNum);
+			Assert.AreEqual(0L,claimProcTotal.ProcNum);
+			Assert.AreEqual(B.ClaimProcStatus.Supplemental,claimProcTotal.Status);
+			Assert.AreEqual(3L,claimProcTotal.ProvNum,"The total row is the claim's, as TryImportEraClaimData makes it.");
+			Assert.AreEqual(33L,claimProcTotal.PayPlanNum);
+			Assert.AreEqual(-1d,claimProcTotal.AllowedOverride,"A blank allowed amount is the program's -1.");
+			Assert.AreEqual("total",B.ClaimsPaymentRouted.GetRowKey(claimProcTotal));
+			Assert.IsTrue(claimProcTotal.IsNew);
+			B.ClaimProc claimProcSupp=listClaimProcs[1];
+			Assert.AreEqual(0L,claimProcSupp.ClaimProcNum);
+			Assert.AreEqual(501L,claimProcSupp.ProcNum);
+			Assert.AreEqual(4L,claimProcSupp.ProvNum,"A supplemental row copies the received row, as CreateSuppClaimProcs does.");
+			Assert.AreEqual(0L,claimProcSupp.ClaimPaymentNum);
+			Assert.AreEqual(12.5,claimProcSupp.InsPayAmt);
+			Assert.AreEqual(70d,claimProcSupp.AllowedOverride);
+			Assert.AreEqual("45,253",claimProcSupp.ClaimAdjReasonCodes);
+			Assert.AreEqual("supp-501",B.ClaimsPaymentRouted.GetRowKey(claimProcSupp));
+			Assert.AreEqual("supp-501",B.ClaimsPaymentRouted.GetRowKey(claimProcSupp.Copy()),"The window's copies keep the key.");
+			B.ClaimProc claimProcStored=listClaimProcs[2];
+			Assert.AreEqual(702L,claimProcStored.ClaimProcNum);
+			Assert.AreEqual(40d,claimProcStored.InsPayAmt);
+			Assert.AreEqual("",B.ClaimsPaymentRouted.GetRowKey(claimProcStored),"A stored row is named by its number.");
+			Assert.IsFalse(claimProcStored.IsNew);
+		}
+
+		[TestMethod]
+		public void PreviewEraClaim_NoIsCancelled_NothingShown_ARefusalInTheApisWords() {
+			Fake.AnswerProblem("previewEraClaim",409,B.ClaimsEraRouted.CodeCancelled,"Cancelled.");
+			Assert.IsNull(B.ClaimsPaymentRouted.PreviewEraClaim(41,7,MakeClaim(),MakeClaimProcs(),x => "No",out string errorText));
+			Assert.AreEqual("",errorText);
+			_server.Claims=new FakeClaimsApi();
+			Fake.AnswerProblem("previewEraClaim",422,"unprocessable","The claim is not matched to this ERA claim.");
+			Assert.IsNull(B.ClaimsPaymentRouted.PreviewEraClaim(41,7,MakeClaim(),MakeClaimProcs(),x => null,out errorText));
+			Assert.AreEqual("The claim is not matched to this ERA claim.",errorText);
+		}
+
+		[TestMethod]
+		public void ReceiveEraClaim_TheWindowsRows_NewOnesByKey_TheQuestionsAnsweredInThePayment() {
+			Fake.AnswerJson("previewEraClaim",MakePreview());
+			B.EraClaimPayRouted eraClaimPayRouted=B.ClaimsPaymentRouted.PreviewEraClaim(41,7,MakeClaim(),MakeClaimProcs(),x => null,out _)!;
+			eraClaimPayRouted.ListClaimProcs[1].InsPayAmt=15;//Typed in the window.
+			eraClaimPayRouted.ListClaimProcs[1].ClaimPaymentTracking=61;
+			Fake.AnswerProblem("receiveEraClaim",409,ApiClaims.CodeQuestion,"Question",
+				YesNoQuestion("save_allowed_fees","Save the allowed amounts to the allowed fee schedule?"));
+			Fake.Answer("receiveEraClaim",call => new FakeAnswer { Status=204,Body="" });
+			Assert.IsTrue(B.ClaimsPaymentRouted.ReceiveEraClaim(eraClaimPayRouted,eraClaimPayRouted.ListClaimProcs,false,x => "No",out string errorText));
+			Assert.AreEqual("",errorText);
+			List<FakeClaimsApi.Call> listCalls=Fake.Calls.Where(x => x.OperationId=="receiveEraClaim").ToList();
+			Assert.AreEqual(2,listCalls.Count);
+			JsonNode body=listCalls[1].BodyJson!;
+			Assert.AreEqual("/etranss/41/ReceiveClaim",listCalls[1].Path);
+			Assert.AreEqual(7,(int)body["ClpSegmentIndex"]!);
+			Assert.AreEqual(81L,(long)body["ClaimNum"]!);
+			Assert.AreEqual(33L,(long)body["InsPayPlanNum"]!);
+			Assert.IsFalse((bool)body["IncludeWriteOffPercCoPay"]!);
+			Assert.AreEqual("Supplemental",(string)body["Payment"]!["Mode"]!);
+			Assert.AreEqual("No",(string)body["Payment"]!["Answers"]!["save_allowed_fees"]!);
+			JsonArray jsonArrayRows=body["Payment"]!["Procedures"]!.AsArray();
+			Assert.AreEqual(3,jsonArrayRows.Count);
+			Assert.AreEqual("total",(string)jsonArrayRows[0]!["RowKey"]!);
+			Assert.IsNull(jsonArrayRows[0]!["AllowedOverride"],"The program's -1 is sent as blank.");
+			Assert.AreEqual(0L,(long)jsonArrayRows[1]!["ClaimProcNum"]!);
+			Assert.AreEqual("supp-501",(string)jsonArrayRows[1]!["RowKey"]!);
+			Assert.AreEqual(15m,(decimal)jsonArrayRows[1]!["InsPayAmt"]!);
+			Assert.AreEqual(61L,(long)jsonArrayRows[1]!["ClaimPaymentTracking"]!);
+			Assert.AreEqual("Supplemental",(string)jsonArrayRows[1]!["Status"]!);
+			Assert.AreEqual(702L,(long)jsonArrayRows[2]!["ClaimProcNum"]!);
+			Assert.IsNull(jsonArrayRows[2]!["RowKey"]);
+			Assert.IsNull(jsonArrayRows[2]!["Status"],"NotReceived is left to the mode.");
+		}
+
+		[TestMethod]
+		public void ReceiveEraClaim_Refused_TheApisWords_NotSupplemental_ByProcedure() {
+			Fake.AnswerJson("previewEraClaim",new EraClaimPreview { IsSupplemental=false,Rows=new List<EraClaimPreviewRowsItem> {
+				new EraClaimPreviewRowsItem { RowKey="row-702",ClaimProcNum=702,ProcNum=502,Status="NotReceived",InsPayAmt=40 } } });
+			B.EraClaimPayRouted eraClaimPayRouted=B.ClaimsPaymentRouted.PreviewEraClaim(41,7,MakeClaim(),MakeClaimProcs(),x => null,out _)!;
+			Fake.AnswerProblem("receiveEraClaim",422,"unprocessable",
+				"Please allocate all InsPay, Deductible, and Writeoff amounts from Total Payment rows to a procedure before continuing.");
+			Assert.IsFalse(B.ClaimsPaymentRouted.ReceiveEraClaim(eraClaimPayRouted,eraClaimPayRouted.ListClaimProcs,true,x => null,out string errorText));
+			Assert.AreEqual("Please allocate all InsPay, Deductible, and Writeoff amounts from Total Payment rows to a procedure before continuing.",errorText);
+			JsonNode body=Fake.Calls.Last().BodyJson!;
+			Assert.AreEqual("ByProcedure",(string)body["Payment"]!["Mode"]!);
+			Assert.IsNull(body["InsPayPlanNum"],"No plan: left out.");
+		}
+
+		[TestMethod]
+		public void SplitEraClaim_TheRowsCheckedByNumberOrKey_TheOverpaidQuestion_TheNewClaim() {
+			Fake.AnswerJson("previewEraClaim",MakePreview());
+			B.EraClaimPayRouted eraClaimPayRouted=B.ClaimsPaymentRouted.PreviewEraClaim(41,7,MakeClaim(),MakeClaimProcs(),x => null,out _)!;
+			Fake.AnswerProblem("splitEraClaim",409,ApiClaims.CodeQuestion,"Question",YesNoQuestion("overpaid_procedures",
+				"Remaining amount is negative.\r\nContinue?"));
+			Fake.AnswerJson("splitEraClaim",new ClaimSplitResult { Claim=new Claim { ClaimNum=81 },NewClaim=new Claim { ClaimNum=82 } });
+			List<B.ClaimProc> listSplit=new List<B.ClaimProc> { eraClaimPayRouted.ListClaimProcs[1],eraClaimPayRouted.ListClaimProcs[2] };
+			long claimNumNew=B.ClaimsPaymentRouted.SplitEraClaim(eraClaimPayRouted,eraClaimPayRouted.ListClaimProcs,listSplit,x => "Yes",
+				out string errorText,out bool isClaimProcsChanged);
+			Assert.AreEqual(82L,claimNumNew);
+			Assert.AreEqual("",errorText);
+			Assert.IsFalse(isClaimProcsChanged);
+			FakeClaimsApi.Call call=Fake.Calls.Last();
+			Assert.AreEqual("/etranss/41/SplitClaim",call.Path);
+			JsonArray jsonArraySplit=call.BodyJson!["Split"]!.AsArray();
+			Assert.AreEqual(0L,(long)jsonArraySplit[0]!["ClaimProcNum"]!);
+			Assert.AreEqual("supp-501",(string)jsonArraySplit[0]!["RowKey"]!);
+			Assert.AreEqual(702L,(long)jsonArraySplit[1]!["ClaimProcNum"]!);
+			Assert.IsNull(jsonArraySplit[1]!["RowKey"]);
+			Assert.AreEqual(3,call.BodyJson!["Payment"]!["Procedures"]!.AsArray().Count,"The window's rows as they are.");
+			Assert.AreEqual("Yes",(string)call.BodyJson!["Answers"]!["overpaid_procedures"]!);
+			_dictClaimsDb[81]=new B.Claim { ClaimNum=81,ClaimFee=80,InsPayAmt=40 };
+			B.Claim claim=MakeClaim();
+			B.ClaimsPaymentRouted.ReadSplitTotals(claim);
+			Assert.AreEqual(80d,claim.ClaimFee,"The claim's totals as InsertSplitClaim leaves them.");
+		}
+
+		[TestMethod]
+		public void SplitEraClaim_Preauth_ClaimProcsChanged_NothingSplit() {
+			Fake.AnswerJson("previewEraClaim",MakePreview());
+			B.EraClaimPayRouted eraClaimPayRouted=B.ClaimsPaymentRouted.PreviewEraClaim(41,7,MakeClaim(),MakeClaimProcs(),x => null,out _)!;
+			Fake.AnswerProblem("splitEraClaim",409,B.ClaimsPaymentRouted.CodeClaimProcsChanged,
+				"Status of procedures was changed back to preauth to match status of claim.");
+			Assert.AreEqual(0L,B.ClaimsPaymentRouted.SplitEraClaim(eraClaimPayRouted,eraClaimPayRouted.ListClaimProcs,
+				new List<B.ClaimProc> { eraClaimPayRouted.ListClaimProcs[2] },x => null,out string errorText,out bool isClaimProcsChanged));
+			Assert.IsTrue(isClaimProcsChanged);
+			Assert.AreEqual("Status of procedures was changed back to preauth to match status of claim.",errorText);
+		}
+
+		[TestMethod]
+		public void InsurancePaymentPlanQuestion_ThePlansOffered_CancelIsNone() {
+			ApiQuestion apiQuestion=new ApiQuestion(B.ClaimsPaymentRouted.CodeInsurancePaymentPlan,"Choose a payment plan.",
+				new List<(string,string)> { ("Plan from 2026-01-05","33"),("Plan from 2026-03-02","34"),("None","0") });
+			CollectionAssert.AreEqual(new List<long> { 33,34 },B.ClaimsPaymentRouted.GetPayPlanNums(apiQuestion));
+			Assert.AreEqual("34",B.ClaimsPaymentRouted.GetPayPlanAnswer(apiQuestion,34));
+			Assert.AreEqual("0",B.ClaimsPaymentRouted.GetPayPlanAnswer(apiQuestion,0),"The program's Cancel goes on with none.");
+		}
+		#endregion G18: the ERA claim payment window
+	}
+}

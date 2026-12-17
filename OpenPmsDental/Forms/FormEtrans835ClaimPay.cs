@@ -53,6 +53,9 @@ namespace OpenPmsDental {
 		///<summary>Open Dental 25.3: true when the user has Insurance Write-off Edit (119) for every claimproc this posting saves
 		///(ClaimProcs.IsInsWriteOffEditAuthorizedForAll). Without it the Writeoff column is read-only: the ERA's write-offs still post, but none can be typed.</summary>
 		private bool _isWriteOffEditable;
+		///<summary>CLAIMS-MOVE-6 follow-up (G18): set when the claims area is served: the rows came from previewEraClaim (those it made have
+		///ClaimProcNum 0 and their key), Save is receiveEraClaim and Split Procs splitEraClaim. Null runs the program's own writes.</summary>
+		public EraClaimPayRouted EraClaimPayRouted;
 
 		///<summary>The claimPaid is the individual EOB to load this window for.
 		///The listOtherSplitClaims will contain any split claims which are associated to claimPaid.</summary>
@@ -711,7 +714,8 @@ namespace OpenPmsDental {
 				//Need to set claimProc.WriteOff back to original value when including writeoffs.
 				for(int i=0;i<gridPayments.ListGridRows.Count;i++) {
 					ClaimProc claimProc=(ClaimProc)gridPayments.ListGridRows[i].Tag;
-					ClaimProc claimProcOld=_listClaimProcsOld.First(x => x.ClaimProcNum==claimProc.ClaimProcNum);
+					//CLAIMS-MOVE G18: the rows the preview made all have ClaimProcNum 0 and are told apart by their key (TagOD).
+					ClaimProc claimProcOld=_listClaimProcsOld.First(x => x.ClaimProcNum==claimProc.ClaimProcNum && Equals(x.TagOD,claimProc.TagOD));
 					if(claimProc.WriteOff==claimProcOld.WriteOff) {
 							continue;
 					}
@@ -727,8 +731,13 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please use the Split column to select at least one procedure.");
 				return;
 			}
-			if(ClaimL.AreCreditsGreaterThanProcFee(GetListClaimProcHypothetical())) {
-				return;
+			//CLAIMS-MOVE G18: with the claims area served, splitEraClaim checks the overpaid procedures (its Continue a question), the claim and the
+			//selection in the program's order and words, and splits; the grid's values are checked here first, as nothing else can read them.
+			bool isServed=EraClaimPayRouted!=null;
+			if(!isServed) {
+				if(ClaimL.AreCreditsGreaterThanProcFee(GetListClaimProcHypothetical())) {
+					return;
+				}
 			}
 			try {
 				SaveGridChanges();//User must zero out the inspay column to allow them to split.  Save changes to claimProcs.
@@ -737,47 +746,53 @@ namespace OpenPmsDental {
 				MessageBox.Show(ex.Message);
 				return;
 			}
-			#region Claim Validation
 			List<ClaimProc> listClaimProcsSelected=listRowsSelected.Select(x => x.Tag as ClaimProc).ToList();
-			switch(ClaimL.ClaimIsValid(_claim,listClaimProcsSelected)) {
-				case ClaimIsValidState.False:
-				case ClaimIsValidState.FalseClaimProcsChanged://Status of claimProcs were not preauth and claim was preauth.
+			if(isServed && !SplitProcsRouted(listClaimProcsSelected)) {
+				return;
+			}
+			if(!isServed) {
+				#region Claim Validation
+				switch(ClaimL.ClaimIsValid(_claim,listClaimProcsSelected)) {
+					case ClaimIsValidState.False:
+					case ClaimIsValidState.FalseClaimProcsChanged://Status of claimProcs were not preauth and claim was preauth.
+						return;
+					case ClaimIsValidState.True:
+						//Good to go.
+					break;
+				}
+				#endregion
+				#region Selection validation
+				//The following logic mimics FormClaimEdit.butSplit_Click(...)
+				if(listClaimProcsSelected.Any(x => x.ProcNum==0)){
+					MsgBox.Show(this,"Only procedures can be selected.  No total payments allowed.  Deselect all total payments before continuing.");
 					return;
-				case ClaimIsValidState.True:
-					//Good to go.
-				break;
-			}
-			#endregion
-			#region Selection validation
-			//The following logic mimics FormClaimEdit.butSplit_Click(...)
-			if(listClaimProcsSelected.Any(x => x.ProcNum==0)){
-				MsgBox.Show(this,"Only procedures can be selected.  No total payments allowed.  Deselect all total payments before continuing.");
-				return;
-			}
-			//Make sure that there is at least one procedure left on the claim before splitting.
-			//The claim would become orphaned if we allow users to split off all procedures on the claim and DBM would be required to run to clean up.
-			if(gridPayments.ListGridRows.Count==listClaimProcsSelected.Count) {//All procedures are selected for the split...
-				MsgBox.Show(this,"All procedures were selected.  At least one procedure must remain on this claim after splitting.  Deselect at least one procedure before continuing.");
-				return;
-			}
-			#endregion
-			//Point of no return-------------------------------------------------------------------------
-			//Selection validation logic ensures these are only procs that are eligible to split from this claim.
-			//InsertSplitClaim() changes the database immediately.  If the user cancels the current window, changes will be saved anyway.
-			Claim claimSplit=Claims.InsertSplitClaim(_claim,listClaimProcsSelected);
-			#region Split Etrans835Attach
-			//Insert a Etrans835Attach row to allow us to associate the split claim back to the original ERA/Claim it is split from.
-			//The split attach is inserted immediately.  If the user cancels the current window, changes will be saved anyway.
-			Etrans835Attach etrans835AttachSplit=new Etrans835Attach();
-			etrans835AttachSplit.EtransNum=_x835.EtransSource.EtransNum;
-			etrans835AttachSplit.ClpSegmentIndex=_hx835_Claim.ClpSegmentIndex;
-			etrans835AttachSplit.ClaimNum=claimSplit.ClaimNum;
-			Etrans835Attaches.Insert(etrans835AttachSplit);
-			#endregion
-			//Update the multi-visit groups
-			for(int i=0;i<ListClaimProcs.Count;i++) {
-				Procedure procedure=Procedures.GetOneProc(ListClaimProcs[i].ProcNum,false);
-				ProcMultiVisits.UpdateGroupForProc(procedure.ProcNum,procedure.ProcStatus);
+				}
+				//Make sure that there is at least one procedure left on the claim before splitting.
+				//The claim would become orphaned if we allow users to split off all procedures on the claim and DBM would be required to run to clean up.
+				if(gridPayments.ListGridRows.Count==listClaimProcsSelected.Count) {//All procedures are selected for the split...
+					MsgBox.Show(this,"All procedures were selected.  At least one procedure must remain on this claim after splitting.  Deselect at least one procedure before continuing.");
+					return;
+				}
+				#endregion
+				//Point of no return-------------------------------------------------------------------------
+				//Selection validation logic ensures these are only procs that are eligible to split from this claim.
+				//InsertSplitClaim() changes the database immediately.  If the user cancels the current window, changes will be saved anyway.
+				Claim claimSplit=Claims.InsertSplitClaim(_claim,listClaimProcsSelected);
+				#region Split Etrans835Attach
+				//Insert a Etrans835Attach row to allow us to associate the split claim back to the original ERA/Claim it is split from.
+				//The split attach is inserted immediately.  If the user cancels the current window, changes will be saved anyway.
+				Etrans835Attach etrans835AttachSplit=new Etrans835Attach();
+				etrans835AttachSplit.EtransNum=_x835.EtransSource.EtransNum;
+				etrans835AttachSplit.ClpSegmentIndex=_hx835_Claim.ClpSegmentIndex;
+				etrans835AttachSplit.ClaimNum=claimSplit.ClaimNum;
+				Etrans835Attaches.Insert(etrans835AttachSplit);
+				#endregion
+				//Update the multi-visit groups
+				//CLAIMS-MOVE G18: served, splitEraClaim updates them for every row that was on the claim (OpenPMS-Dental-API 94bbe06).
+				for(int i=0;i<ListClaimProcs.Count;i++) {
+					Procedure procedure=Procedures.GetOneProc(ListClaimProcs[i].ProcNum,false);
+					ProcMultiVisits.UpdateGroupForProc(procedure.ProcNum,procedure.ProcStatus);
+				}
 			}
 			//Remove all split claimProcs from the internal list, will not show in grid after FillGridProcedures();
 			ListClaimProcs.RemoveAll(x => listClaimProcsSelected.Contains(x));
@@ -818,27 +833,35 @@ namespace OpenPmsDental {
 				return;
 			}
 			List<ClaimProc> listClaimProcs=gridPayments.GetTags<ClaimProc>();
-			FeeL.SaveAllowedFeesFromClaimPayment(listClaimProcs,_listInsPlans);
-			Etranss.ReceiveEraPayment(_claim,_hx835_Claim,ListClaimProcs,checkIncludeWOPercCoPay.Checked,_isSupplementalPay,_insPlan);
-			ClaimProcs.CreateAuditTrailEntriesForOverrides(ListClaimProcs,_listClaimProcsDb);//Open Dental 25.1: ERA and typed overrides, against the database.
-			if(Security.IsAuthorized(EnumPermType.ClaimSend,suppressMessage:true)) {
-				MedicalEobL.PromptToAttachMedicalEob(_claim,ListClaimProcs);//Open Dental 25.2: before the primary claims are sent.
-				if(PrefC.GetBool(PrefName.ClaimMedReceivedPromptForPrimaryClaim) && _claim.MedType.In(EnumClaimMedType.Medical,EnumClaimMedType.Institutional)) {//Check for unsent primary claimprocs.
-					ClaimL.PromptForPrimaryOrSecondaryClaim(ListClaimProcs,false);
-				}
-				else if(PrefC.GetBool(PrefName.PromptForSecondaryClaim)) {//Check for unsent secondary claimprocs.
-					ClaimL.PromptForPrimaryOrSecondaryClaim(ListClaimProcs);
-				}
+			//CLAIMS-MOVE G18: with the claims area served, receiveEraClaim writes all of the below in the program's order (the allowed fees and the
+			//next insurance's claims asked as its questions first); the medical EOB prompt is not offered (its attachment row is not routed yet).
+			bool isServed=EraClaimPayRouted!=null;
+			if(isServed && !SaveRouted()) {
+				return;
 			}
-			if(PrefC.GetBool(PrefName.ClaimSnapshotEnabled)) {
-				Claim claim=Claims.GetClaim(_listClaimProcsOld[0].ClaimNum);
-				if(claim.ClaimType!="PreAuth") {
-					ClaimSnapshots.CreateClaimSnapshot(_listClaimProcsOld,ClaimSnapshotTrigger.InsPayment,claim.ClaimType);
+			if(!isServed) {
+				FeeL.SaveAllowedFeesFromClaimPayment(listClaimProcs,_listInsPlans);
+				Etranss.ReceiveEraPayment(_claim,_hx835_Claim,ListClaimProcs,checkIncludeWOPercCoPay.Checked,_isSupplementalPay,_insPlan);
+				ClaimProcs.CreateAuditTrailEntriesForOverrides(ListClaimProcs,_listClaimProcsDb);//Open Dental 25.1: ERA and typed overrides, against the database.
+				if(Security.IsAuthorized(EnumPermType.ClaimSend,suppressMessage:true)) {
+					MedicalEobL.PromptToAttachMedicalEob(_claim,ListClaimProcs);//Open Dental 25.2: before the primary claims are sent.
+					if(PrefC.GetBool(PrefName.ClaimMedReceivedPromptForPrimaryClaim) && _claim.MedType.In(EnumClaimMedType.Medical,EnumClaimMedType.Institutional)) {//Check for unsent primary claimprocs.
+						ClaimL.PromptForPrimaryOrSecondaryClaim(ListClaimProcs,false);
+					}
+					else if(PrefC.GetBool(PrefName.PromptForSecondaryClaim)) {//Check for unsent secondary claimprocs.
+						ClaimL.PromptForPrimaryOrSecondaryClaim(ListClaimProcs);
+					}
 				}
-			}
-			for(int i=0;i<listClaimProcs.Count;i++) {
-				ClaimProc claimProcOld=_listClaimProcsOld.FirstOrDefault(x => x.ClaimProcNum==listClaimProcs[i].ClaimProcNum);
-				ClaimProcs.CreateAuditTrailEntryForClaimProcPayment(listClaimProcs[i],claimProcOld,isInsPayCreate:true,isPaymentFromERA:true);
+				if(PrefC.GetBool(PrefName.ClaimSnapshotEnabled)) {
+					Claim claim=Claims.GetClaim(_listClaimProcsOld[0].ClaimNum);
+					if(claim.ClaimType!="PreAuth") {
+						ClaimSnapshots.CreateClaimSnapshot(_listClaimProcsOld,ClaimSnapshotTrigger.InsPayment,claim.ClaimType);
+					}
+				}
+				for(int i=0;i<listClaimProcs.Count;i++) {
+					ClaimProc claimProcOld=_listClaimProcsOld.FirstOrDefault(x => x.ClaimProcNum==listClaimProcs[i].ClaimProcNum);
+					ClaimProcs.CreateAuditTrailEntryForClaimProcPayment(listClaimProcs[i],claimProcOld,isInsPayCreate:true,isPaymentFromERA:true);
+				}
 			}
 			DialogResult=DialogResult.OK;
 		}

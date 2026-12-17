@@ -57,6 +57,38 @@ namespace OpenPmsDentalBusiness.Api {
 				Body=new FinalizeClaimPaymentDatesRequest { OnlyClaimNum=onlyClaimNum>0 ? onlyClaimNum : (long?)null } });
 		}
 
+		///<summary>previewEraClaim: the ERA claim payment window's rows for the ERA's claim at clpSegmentIndex matched to claimNum (G18), after the
+		///program's questions asked through funcAsk; nothing is written. Null when a question was cancelled. Throws ApiException (409 cancelled when a
+		///question was answered No).</summary>
+		public static EraClaimPreview? PreviewEraClaim(long etransNum,int clpSegmentIndex,long claimNum,Func<ApiQuestion,string?> funcAsk) {
+			PreviewEraClaimRequest previewEraClaimRequest=new PreviewEraClaimRequest { ClpSegmentIndex=clpSegmentIndex,ClaimNum=claimNum };
+			return SendAnswering(dictAnswers => {
+				previewEraClaimRequest.Answers=dictAnswers;
+				return Send<EraClaimPreview>(new ApiCall(ApiOperations.PreviewEraClaim) { PathValues=PathEtrans(etransNum),Body=previewEraClaimRequest })
+					.Value ?? new EraClaimPreview();
+			},funcAsk);
+		}
+
+		///<summary>receiveEraClaim: the ERA claim payment window's save (G18) with the window's rows (rows previewEraClaim made named by RowKey), its
+		///questions asked through funcAsk. False when a question was cancelled: nothing was written. Throws ApiException.</summary>
+		public static bool ReceiveEraClaim(long etransNum,ReceiveEraClaimRequest receiveEraClaimRequest,Func<ApiQuestion,string?> funcAsk) {
+			return SendAnswering(dictAnswers => {
+				receiveEraClaimRequest.Payment.Answers=dictAnswers;
+				Send<ApiEmpty>(new ApiCall(ApiOperations.ReceiveEraClaim) { PathValues=PathEtrans(etransNum),Body=receiveEraClaimRequest });
+				return new ApiEmpty();
+			},funcAsk)!=null;
+		}
+
+		///<summary>splitEraClaim: the ERA claim payment window's Split Procs (G18), the overpaid check's question asked through funcAsk. Null when a
+		///question was cancelled. Throws ApiException (422 with the program's words, 409 claimprocs_changed for a preauthorization).</summary>
+		public static ClaimSplitResult? SplitEraClaim(long etransNum,SplitEraClaimRequest splitEraClaimRequest,Func<ApiQuestion,string?> funcAsk) {
+			return SendAnswering(dictAnswers => {
+				splitEraClaimRequest.Answers=dictAnswers;
+				return Send<ClaimSplitResult>(new ApiCall(ApiOperations.SplitEraClaim) { PathValues=PathEtrans(etransNum),Body=splitEraClaimRequest })
+					.Value ?? new ClaimSplitResult();
+			},funcAsk);
+		}
+
 		///<summary>detachEraClaim: the ERA's claim at clpSegmentIndex no longer matched to a claim of the practice.</summary>
 		public static void DetachEraClaim(long etransNum,int clpSegmentIndex) {
 			Send<ApiEmpty>(new ApiCall(ApiOperations.DetachEraClaim) { PathValues=PathEtrans(etransNum),

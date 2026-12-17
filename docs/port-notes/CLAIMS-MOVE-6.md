@@ -1,4 +1,4 @@
-# CLAIMS-MOVE-6: the ERA windows through the OpenPMS API (program part, first half built)
+# CLAIMS-MOVE-6: the ERA windows through the OpenPMS API (program part)
 
 The design: [claims-move-program.md](../specs/claims-move-program.md), section 4.6. The operations: `attachEraClaim`, `detachEraClaim`,
 `updateEtransNote`, `deleteEra`, `addMissingEraSummaries` and `getEtrans` of the specification (OpenPMS-Dental-API), generated in the client.
@@ -48,10 +48,32 @@ With the claims switch true, each writer is routed where the program's own code 
   first and its answer as the program's result, a refusal in the program's words; Batch's question and partial payment read back, a No
   making nothing, a refusal in the API's words; `finalizeClaimPaymentDates` with and without one claim); `ClaimsAreaSwitchTests` (43).
 
-## Not done here (next track)
+## Follow-up: the ERA claim payment window (G18, OpenPMS-Dental-API 158811d, pinned at 2bbb8e5)
 
-- **The ERA claim payment window** (G18, answered in 158811d): `previewEraClaim` for the rows before the window (`RowKey`; a No is `409`
-  `cancelled`), the window's save through `receiveEraClaim` (`InsPayPlanNum`, `IncludeWriteOffPercCoPay`, rows by `RowKey`), and Split Procs
-  through `splitEraClaim` (the overpaid check's Continue is the question `overpaid_procedures`). Until it is built the window is refused with
-  the switch true (`EtransL.ImportEraClaimData`, with the gap's number), so the program never writes the API's claims; before this follow-up
-  it ran the program's own code.
+- **Before the window** (`EtransL.ImportEraClaimData`): `previewEraClaim` asks the program's questions (entered already from this ERA claim,
+  the same payment from another ERA, a supplemental payment: Yes or No as the program asks them, a No making nothing; the insurance payment
+  plan in the program's `FormPayPlanSelect`, whose Cancel goes on with none) and answers the window's rows. Nothing is inserted before the
+  window: the rows the preview makes (the supplemental rows, the total row) have `ClaimProcNum` 0 and their `RowKey`, kept in the claim
+  procedure's `TagOD` so the window's copies keep it (`ClaimsPaymentRouted.PreviewEraClaim`); a supplemental row copies the received row of
+  its procedure and the total row is made from the claim, as `TryImportEraClaimData` makes them. A Cancel of the window deletes nothing.
+- **Save** (`butSave_Click`): the window's own checks (the overpaid check, the grid's values, the total rows, the EOB totals' question) run
+  as before; then `receiveEraClaim` with the window's rows (`ClaimPaymentEntry`, `Supplemental` for a supplemental payment, else
+  `ByProcedure`; new rows by `RowKey`), `InsPayPlanNum` and the window's `IncludeWriteOffPercCoPay` box. The allowed fees' question
+  (`save_allowed_fees`) and the next insurance's question (CLAIMS-MOVE-5's asker, a Print answer's claims printed by the program) come back
+  as its questions; the receive, the audit entries, the snapshot and the security log are the API's.
+- **Split Procs** (`butSplitProcs_Click`): the empty selection and the grid's values are checked here; `splitEraClaim` makes the program's
+  other checks in its order and words (the overpaid check's Continue as the question `overpaid_procedures`); for a preauthorization whose rows
+  were not `Preauth`, the API sets them back and splits nothing (`409` `claimprocs_changed`), and the window sets them so in memory, as
+  `ClaimL.ClaimIsValid` does. `splitEraClaim` follows `butSplitProcs_Click` (OpenPMS-Dental-API 94bbe06): the split claim inserted as
+  `Claims.InsertSplitClaim` does, a plain `etrans835attach` row for it (not moved), and the multi-visit groups of every row that was on the
+  claim updated as `ProcMultiVisits.UpdateGroupForProc` does, inside the operation; so the window neither calls `updateMultiVisitClaims`
+  nor updates the groups itself when served. After a split the claim's totals are read back.
+- **The Claim Procedure window** opened from it deletes a row the preview made (`ClaimProcNum` 0) only from the window's list.
+- *Deviations:* the medical EOB prompt (`MedicalEobL`) is not offered after a served save: its attachment row (`claimattach`) is not routed
+  yet; Split Procs checks the grid's values before the overpaid procedures (the program checks the overpaid procedures first); the next
+  insurance's question is asked before the receive is written (the API asks every question first).
+- The switch adds `previewEraClaim` and `splitEraClaim` to the operations it requires (45).
+- **Tests:** `OpenPmsApiTests.ClaimsPaymentApiTests` (8: not served, nothing sent; the questions first, then the rows as the program's claim
+  procedures with their keys; a No and a refusal; the save's body with the window's rows, new ones by key, and the answers in the payment; a
+  refusal and `ByProcedure`; Split Procs by number or key with the overpaid question, the totals read back; a preauthorization's rows set
+  back; the payment plan question); `ClaimsAreaSwitchTests` (45).

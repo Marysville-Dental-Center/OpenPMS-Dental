@@ -219,18 +219,20 @@ namespace OpenPmsDental {
 		///if multiple plans are available.</summary>
 		public static void ImportEraClaimData(X835 x835,Hx835_Claim hx835_ClaimPaid,Claim claim,Patient patient,List<ClaimProc> listClaimProcsForClaim) {
 			bool isClaimsAreaServed;
+			EraClaimPayRouted eraClaimPayRouted;
+			string errorTextPreview;
 			try {
-				isClaimsAreaServed=OpenPmsDentalBusiness.Api.ApiClaims.IsClaimsAreaServed();
+				//CLAIMS-MOVE-6 follow-up (G18 of docs/specs/claims-move-program.md): with the claims area served, previewEraClaim asks the program's
+				//questions and answers the window's rows without writing; the window saves through receiveEraClaim and splits through splitEraClaim.
+				isClaimsAreaServed=ClaimsPaymentRouted.PreviewEraClaimIfServed(x835.EtransSource.EtransNum,hx835_ClaimPaid.ClpSegmentIndex,claim,
+					listClaimProcsForClaim,ClaimsApiQuestionL.Ask,out eraClaimPayRouted,out errorTextPreview);
 			}
 			catch(OpenPmsDentalBusiness.Api.ApiException ex) {//The API owns the claims area and does not answer: nothing is written.
 				MessageBox.Show(ex.Message);
 				return;
 			}
 			if(isClaimsAreaServed) {
-				//CLAIMS-MOVE-6: the ERA claim payment window goes through previewEraClaim, receiveEraClaim and splitEraClaim (G18 of
-				//docs/specs/claims-move-program.md, answered, not built yet); until then it is refused with the switch true, so the program never writes
-				//the API's claims.
-				MessageBox.Show(Lan.g("FormEtrans835Edit","While the OpenPMS API serves claims, this cannot be done here yet.")+" (G18)");
+				ImportEraClaimDataRouted(x835,hx835_ClaimPaid,claim,patient,eraClaimPayRouted,errorTextPreview);
 				return;
 			}
 			if(!ConfirmEraClaimNotEnteredYet(x835,hx835_ClaimPaid,listClaimProcsForClaim)) {//M2-ERA (26.1)
@@ -273,6 +275,29 @@ namespace OpenPmsDental {
 				List<ClaimProc> listClaimProcsToDelete=listClaimProcsForClaimModified.FindAll(x => !listClaimProcNumsForClaim.Contains(x.ClaimProcNum));
 				ClaimProcs.DeleteMany(listClaimProcsToDelete);
 			}
+		}
+
+		///<summary>CLAIMS-MOVE-6 follow-up (G18): ImportEraClaimData with the claims area served: the program's questions (entered already, the same
+		///payment from another ERA, a supplemental payment, the insurance payment plan) are previewEraClaim's, asked before the window; the window
+		///opens on the preview's rows and writes through receiveEraClaim and splitEraClaim.</summary>
+		private static void ImportEraClaimDataRouted(X835 x835,Hx835_Claim hx835_ClaimPaid,Claim claim,Patient patient,EraClaimPayRouted eraClaimPayRouted,
+			string errorText)
+		{
+			if(eraClaimPayRouted==null) {//A question answered No or cancelled (nothing shown), or refused
+				if(errorText!="") {
+					MessageBox.Show(errorText);
+				}
+				return;
+			}
+			Family family=Patients.GetFamily(claim.PatNum);
+			List<InsSub> listInsSubs=InsSubs.RefreshForFam(family);
+			List<InsPlan> listInsPlans=InsPlans.RefreshForSubList(listInsSubs);
+			List<PatPlan> listPatPlans=PatPlans.Refresh(claim.PatNum);
+			using FormEtrans835ClaimPay formEtrans835ClaimPay=new FormEtrans835ClaimPay(x835,hx835_ClaimPaid,claim,patient,family,listInsPlans,listPatPlans,
+				listInsSubs,eraClaimPayRouted.IsSupplemental);
+			formEtrans835ClaimPay.ListClaimProcs=eraClaimPayRouted.ListClaimProcs;
+			formEtrans835ClaimPay.EraClaimPayRouted=eraClaimPayRouted;
+			formEtrans835ClaimPay.ShowDialog();//Modal; nothing was inserted before it, so a Cancel deletes nothing.
 		}
 
 		///<summary>M2-ERA (Open Dental 26.1): claimprocs remember the ERA claim they were entered from (claimproc.Etrans835AttachNum). Before payment
