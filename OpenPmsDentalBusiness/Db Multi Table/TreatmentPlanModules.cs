@@ -308,7 +308,14 @@ namespace OpenPmsDentalBusiness {
 				//We don't want to save the claimprocs if it's a date other than DateTime.Today, since they are calculated using modified date information.
 				//Only save to db if this is the active TP.  Inactive TPs should not change what is stored in the db, only what is displayed in the grid.
 				if(dateTimeTP==DateTime.Today && treatPlan.TPStatus==TreatPlanStatus.Active) {
-					ClaimProcs.Synch(ref _listClaimProcs,listClaimProcsOld);
+					//CLAIMS-MOVE-10 (E4): with the claims area served, the API recomputes and writes the plan's estimates (recomputeClaimEstimates).
+					bool isServed=OpenPmsDentalBusiness.Api.ApiClaims.IsClaimsAreaServed();
+					if(isServed) {
+						ClaimEstimatesRouted.SaveTreatPlanEstimates(PatientCur.PatNum,_listClaimProcs,listProceduresForTPs);
+					}
+					if(!isServed) {
+						ClaimProcs.Synch(ref _listClaimProcs,listClaimProcsOld);
+					}
 				}
 			}
 			else { 
@@ -345,7 +352,14 @@ namespace OpenPmsDentalBusiness {
 				//We don't want to save the claimprocs if it's a date other than DateTime.Today, since they are calculated using modified date information.
 				//Only save to db if this is the active TP.  Inactive TPs should not change what is stored in the db, only what is displayed in the grid.
 				if(dateTimeTP==DateTime.Today && treatPlan.TPStatus==TreatPlanStatus.Active) {
-					ClaimProcs.Synch(ref _listClaimProcs,listClaimProcsOld);
+					//CLAIMS-MOVE-10 (E4): with the claims area served, the API recomputes and writes the plan's estimates (recomputeClaimEstimates).
+					bool isServed=OpenPmsDentalBusiness.Api.ApiClaims.IsClaimsAreaServed();
+					if(isServed) {
+						ClaimEstimatesRouted.SaveTreatPlanEstimates(PatientCur.PatNum,_listClaimProcs,listProceduresForTPs);
+					}
+					if(!isServed) {
+						ClaimProcs.Synch(ref _listClaimProcs,listClaimProcsOld);
+					}
 				}
 			}
 			//claimProcList=ClaimProcs.RefreshForTP(PatCur.PatNum);

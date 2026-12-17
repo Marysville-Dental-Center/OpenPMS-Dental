@@ -187,5 +187,53 @@ namespace OpenPmsApi.Tests {
 			Assert.IsFalse(text.Contains("Open Dental"),"Open PMS words only.");
 		}
 		#endregion Insurance adjustments (E3)
+
+		#region The Treatment Plan's save (E4)
+		[TestMethod]
+		public void MakeTreatPlanRequest_ThePlansOrder_LabsLeftToTheirParents_CumulativeAndHistory() {
+			List<B.Procedure> listProcedures=new List<B.Procedure> { new B.Procedure { ProcNum=30 },new B.Procedure { ProcNum=10 },
+				new B.Procedure { ProcNum=11,ProcNumLab=10 },new B.Procedure { ProcNum=20 } };
+			RecomputeClaimEstimatesRequest request=B.ClaimEstimatesRouted.MakeTreatPlanRequest(12,listProcedures);
+			Assert.AreEqual(12L,request.PatNum);
+			CollectionAssert.AreEqual(new List<long> { 30,10,20 },request.ProcNums);
+			Assert.AreEqual(true,request.Cumulative);
+			Assert.AreEqual(true,request.History);
+			Assert.IsNull(request.IsClaimProcRemoveNeeded);
+			Assert.IsNull(request.UseProcDateOnProc);
+			Assert.IsNull(request.HistoryDate);
+			Assert.IsNull(request.PlanNums,"The patient's current plans.");
+			Assert.IsNull(B.ClaimEstimatesRouted.MakeTreatPlanRequest(12,new List<B.Procedure> { new B.Procedure { ProcNum=30 } }).Cumulative);
+		}
+
+		[TestMethod]
+		public void SaveTreatPlanEstimates_Recomputed_NewRowsTakeTheirNumbers_DeletedRowsLeave_ValuesStayThePreviews() {
+			Fake.AnswerJson("recomputeClaimEstimates",new RecomputeClaimEstimatesResponse());
+			_listClaimProcsDb.Add(new B.ClaimProc { ClaimProcNum=501,ProcNum=10,PlanNum=5,InsSubNum=6,Status=B.ClaimProcStatus.Estimate,InsPayEst=1 });
+			_listClaimProcsDb.Add(new B.ClaimProc { ClaimProcNum=502,ProcNum=20,PlanNum=5,InsSubNum=6,Status=B.ClaimProcStatus.Estimate,InsPayEst=2 });
+			_listClaimProcsDb.Add(new B.ClaimProc { ClaimProcNum=400,ProcNum=20,PlanNum=7,InsSubNum=8,Status=B.ClaimProcStatus.Estimate });
+			B.ClaimProc claimProcHeld=new B.ClaimProc { ClaimProcNum=400,ProcNum=20,PlanNum=7,InsSubNum=8,Status=B.ClaimProcStatus.Estimate,InsPayEst=33 };
+			B.ClaimProc claimProcNew10=new B.ClaimProc { ClaimProcNum=0,ProcNum=10,PlanNum=5,InsSubNum=6,Status=B.ClaimProcStatus.Estimate,InsPayEst=40 };
+			B.ClaimProc claimProcNew20=new B.ClaimProc { ClaimProcNum=0,ProcNum=20,PlanNum=5,InsSubNum=6,Status=B.ClaimProcStatus.Estimate,InsPayEst=50 };
+			B.ClaimProc claimProcGone=new B.ClaimProc { ClaimProcNum=399,ProcNum=20,PlanNum=9,InsSubNum=9,Status=B.ClaimProcStatus.Estimate,DoDelete=true };
+			List<B.ClaimProc> listClaimProcs=new List<B.ClaimProc> { claimProcHeld,claimProcNew10,claimProcGone,claimProcNew20 };
+			B.ClaimEstimatesRouted.SaveTreatPlanEstimates(12,listClaimProcs,
+				new List<B.Procedure> { new B.Procedure { ProcNum=20 },new B.Procedure { ProcNum=10 } });
+			CollectionAssert.AreEqual(new[] { "recomputeClaimEstimates" },Fake.Calls.Select(x => x.OperationId).ToList());
+			CollectionAssert.AreEqual(new List<long> { 20,10 },Fake.Calls[0].BodyJson!["ProcNums"]!.AsArray().Select(x => (long)x!).ToList());
+			CollectionAssert.AreEqual(new[] { claimProcHeld,claimProcNew10,claimProcNew20 },listClaimProcs,"The row marked DoDelete leaves the list, as Synch.");
+			Assert.AreEqual(501L,claimProcNew10.ClaimProcNum);
+			Assert.AreEqual(502L,claimProcNew20.ClaimProcNum);
+			Assert.AreEqual(40,claimProcNew10.InsPayEst,"The values the module shows stay the preview's.");
+			Assert.AreEqual(33,claimProcHeld.InsPayEst);
+		}
+
+		[TestMethod]
+		public void SaveTreatPlanEstimates_OnlyLabs_NothingSent_DeletedRowsLeave() {
+			List<B.ClaimProc> listClaimProcs=new List<B.ClaimProc> { new B.ClaimProc { ClaimProcNum=399,ProcNum=11,DoDelete=true } };
+			B.ClaimEstimatesRouted.SaveTreatPlanEstimates(12,listClaimProcs,new List<B.Procedure> { new B.Procedure { ProcNum=11,ProcNumLab=10 } });
+			Assert.AreEqual(0,Fake.Calls.Count);
+			Assert.AreEqual(0,listClaimProcs.Count);
+		}
+		#endregion The Treatment Plan's save (E4)
 	}
 }
