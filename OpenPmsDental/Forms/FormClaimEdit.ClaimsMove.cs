@@ -3,9 +3,8 @@
 // claim as the program's Delete does, and removes its blue book rows and its snapshots as the program's close does.
 // CLAIMS-MOVE-7: the save (ClaimEdit.UpdateClaim with Mark All Received's rows, the claim procedures' clinic and the attachments' kinds),
 // Recalculate and the next insurance's recalculation (Recalculate true, G20), and the split's status go through saveClaimEdit; the split
-// through splitClaim. The payment
-// entry (By Total, By Procedure, Supplemental, the typed payments) and Finalize Payment are refused while the area is served, until gaps G22 and
-// G23 are answered.
+// through splitClaim. Finalize Payment (Batch, This Claim Only) through createClaimPaymentBatch (G22). The payment entry (By Total, By
+// Procedure, Supplemental, the typed payments) is refused while the area is served, until gap G23 is built.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System.Collections.Generic;

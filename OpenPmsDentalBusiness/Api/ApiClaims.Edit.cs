@@ -108,6 +108,15 @@ namespace OpenPmsDentalBusiness.Api {
 				IfMatch=GetClaimPaymentETag(claimPaymentNum),Body=new DetachClaimsFromClaimPaymentRequest { ClaimNums=Distinct(listClaimNums) } }).Value;
 		}
 
+		///<summary>createClaimPaymentBatch with the program's selection (G22): the partial payment Finalize Payment (Edit Claim's Batch and This Claim
+		///Only) and Create Check (Unfinalized Insurance Payments) make, its rows attached as ClaimProcs.AttachAllOutstandingToPayment attaches them and
+		///CheckAmt their paid total. clinicNum null: the claim's clinic. Throws ApiException (409 nothing_to_attach and the program's refusals in its
+		///words).</summary>
+		public static ClaimPayment CreateClaimPaymentBatchFinalize(long finalizeClaimNum,bool isThisClaimOnly,long? clinicNum) {
+			return Send<ClaimPayment>(new ApiCall(ApiOperations.CreateClaimPaymentBatch) { Body=new CreateClaimPaymentBatchRequest {
+				FinalizeClaimNum=finalizeClaimNum,ThisClaimOnly=isThisClaimOnly ? true : (bool?)null,ClinicNum=clinicNum } }).Value ?? new ClaimPayment();
+		}
+
 		///<summary>setClaimPaymentRowOrder: each listed claim's rows on the payment get its row (ClaimProcs.SetPaymentRow); claims not listed keep
 		///theirs. Nothing is sent for an empty list.</summary>
 		public static void SetClaimPaymentRowOrder(long claimPaymentNum,List<(long claimNum,int paymentRow)> listRows) {

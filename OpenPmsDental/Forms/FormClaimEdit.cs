@@ -2368,9 +2368,6 @@ namespace OpenPmsDental{
 			if(!ClaimIsValid()) {
 				return;
 			}
-			if(IsRefusedWhileServed("G22")) {//CLAIMS-MOVE-7: createClaimPaymentBatch does not attach as Finalize Payment does yet
-				return;
-			}
 			UpdateClaim();
 			if(_isClaimSaveRefused) {//CLAIMS-MOVE-7: the save was refused (shown)
 				return;
@@ -2379,36 +2376,49 @@ namespace OpenPmsDental{
 				MessageBox.Show(Lan.g(this,"There are no valid received payments for this claim."));
 				return;
 			}
-			ClaimPayment claimPayment=new ClaimPayment();
-			claimPayment.CheckDate=MiscData.GetNowDateTime().Date;//Today's date for easier tracking by the office and to avoid backdating before accounting lock dates.
-			claimPayment.IsPartial=true;
-			claimPayment.ClinicNum=_claim.ClinicNum;
-			claimPayment.CarrierName=Carriers.GetName(InsPlans.GetPlan(_claim.PlanNum,_listInsPlans).CarrierNum);
-			ClaimPayments.Insert(claimPayment);
 			long onlyOneClaimNum=0;
 			if(isThisClaimOnly) {
 				onlyOneClaimNum=_claim.ClaimNum;
 			}
-			List<ClaimProc> listClaimProcs=ClaimProcs.AttachAllOutstandingToPayment(claimPayment.ClaimPaymentNum,PrefC.DateClaimReceivedAfter,onlyOneClaimNum);
-			if(listClaimProcs.Count==0) {
-				MsgBox.Show(this,"There are no insurance payments to attach. Older insurance payments may be filtered out due to the Preference\r\n"+
-					"'Show $0 claim payments in batch ins for number days'.");
+			//CLAIMS-MOVE-7 follow-up (G22): with the claims area served, createClaimPaymentBatch makes the partial payment with the program's
+			//selection, attaches the outstanding rows as AttachAllOutstandingToPayment does and answers CheckAmt; nothing is made when none attach.
+			bool isServed=IsClaimsAreaServedNow();
+			ClaimPayment claimPayment=null;
+			if(isServed) {
+				claimPayment=ClaimsPaymentRouted.CreateFinalizePayment(_claim.ClaimNum,isThisClaimOnly,null,ClaimPayments.GetOne,out string errorText);
+				if(claimPayment==null) {
+					MessageBox.Show(this,errorText);
+					return;
+				}
+			}
+			if(!isServed) {
+				claimPayment=new ClaimPayment();
+				claimPayment.CheckDate=MiscData.GetNowDateTime().Date;//Today's date for easier tracking by the office and to avoid backdating before accounting lock dates.
+				claimPayment.IsPartial=true;
+				claimPayment.ClinicNum=_claim.ClinicNum;
+				claimPayment.CarrierName=Carriers.GetName(InsPlans.GetPlan(_claim.PlanNum,_listInsPlans).CarrierNum);
+				ClaimPayments.Insert(claimPayment);
+				List<ClaimProc> listClaimProcs=ClaimProcs.AttachAllOutstandingToPayment(claimPayment.ClaimPaymentNum,PrefC.DateClaimReceivedAfter,onlyOneClaimNum);
+				if(listClaimProcs.Count==0) {
+					MsgBox.Show(this,"There are no insurance payments to attach. Older insurance payments may be filtered out due to the Preference\r\n"+
+						"'Show $0 claim payments in batch ins for number days'.");
+					try {
+						ClaimPayments.Delete(claimPayment);
+					}
+					catch(Exception ex) {
+						MessageBox.Show(ex.Message);
+					}
+					return;
+				}
+				double amt=listClaimProcs.Sum(x => x.InsPayAmt);
+				claimPayment.CheckAmt=amt;
 				try {
-					ClaimPayments.Delete(claimPayment);
+					ClaimPayments.Update(claimPayment);
 				}
-				catch(Exception ex) {
+				catch(ApplicationException ex) {
 					MessageBox.Show(ex.Message);
+					return;
 				}
-				return;
-			}
-			double amt=listClaimProcs.Sum(x => x.InsPayAmt);
-			claimPayment.CheckAmt=amt;
-			try {
-				ClaimPayments.Update(claimPayment);
-			}
-			catch(ApplicationException ex) {
-				MessageBox.Show(ex.Message);
-				return;
 			}
 			FormFinalizePaymentHelper(claimPayment,_claim,_patient,_family,onlyOneClaimNum);
 			Signalods.SetInvalid(InvalidType.BillingList);
@@ -2425,7 +2435,7 @@ namespace OpenPmsDental{
 			formClaimPayEdit.ShowDialog();
 			if(formClaimPayEdit.DialogResult!=DialogResult.OK) {
 				try {
-					ClaimPayments.Delete(claimPayment);
+					ClaimPaymentsRouted.Delete(claimPayment);//CLAIMS-MOVE G17 and G22: deleteClaimPayment with the claims area served
 				}
 				catch(ApplicationException ex) {
 					MessageBox.Show(ex.Message);
@@ -2444,7 +2454,7 @@ namespace OpenPmsDental{
 					EobAttaches.Delete(listEobAttaches[i].EobAttachNum);
 				}
 				try {
-					ClaimPayments.Delete(claimPayment);
+					ClaimPaymentsRouted.Delete(claimPayment);//CLAIMS-MOVE G17 and G22: deleteClaimPayment with the claims area served
 				}
 				catch(ApplicationException ex) {
 					MessageBox.Show(ex.Message);

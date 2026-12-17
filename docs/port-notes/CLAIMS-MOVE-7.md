@@ -59,10 +59,24 @@ false the program's code runs unchanged.
   the program's words; the deposit on every update and `IsPartial` only when set; the detach of the payments still on the deposit; the
   tracking entry's status sent).
 
+## Follow-up: Finalize Payment and Create Check (G22, OpenPMS-Dental-API 2bbb8e5)
+
+- **Edit Claim's Batch and This Claim Only** (`FinalizePayment`): after the program's checks and the claim's save, `createClaimPaymentBatch`
+  with `FinalizeClaimNum` (the claim) and, for This Claim Only, `ThisClaimOnly`: the API makes the partial payment as the program's insert
+  does (today, the claim's clinic and carrier), attaches the outstanding rows as `ClaimProcs.AttachAllOutstandingToPayment` does and answers
+  `CheckAmt`, their paid total. The payment is read back and the program's windows open on it (`FormFinalizePaymentHelper`).
+- **Unfinalized Insurance Payments' Create Check**: the same with the report row's claim and its clinic (`ClinicNum`), every outstanding row.
+- Nothing to attach, Batch Insurance only (`ClaimPaymentBatchOnly`) or no received payment: the API makes nothing and its words are shown.
+- **The windows after it**: Edit Insurance Payment's and the batch window's saves were routed already (CLAIMS-MOVE-7, G21); a Cancel of
+  either now deletes the payment through `deleteClaimPayment` (`ClaimPaymentsRouted.Delete`; before, `FormFinalizePaymentHelper` called the
+  program's `ClaimPayments.Delete`, also after the ERA window's Batch, G17); the date finalized is `finalizeClaimPaymentDates` (G17).
+- *Deviation:* Create Check's refusal for nothing to attach names the preference as the API words it (the program's two windows name it
+  differently).
+- The switch adds `createClaimPaymentBatch` to the operations it requires (46).
+- **Tests:** `OpenPmsApiTests.ClaimsPaymentApiTests` (+3: This Claim Only's and Batch's body and the payment read back with its amount;
+  Create Check with the row's clinic; a refusal in the API's words); `ClaimsAreaSwitchTests` (46).
+
 ## Not done here (refused with the switch true, the gap's number in the message)
 
-- Gap G22 (answered in 2bbb8e5): Edit Claim's Finalize Payment (Batch, This Claim Only) and Unfinalized Insurance Payments' Create Check
-  through `createClaimPaymentBatch` with `FinalizeClaimNum` and `ThisClaimOnly`.
 - Gap G23 (answered in 2bbb8e5): Edit Claim's By Total, By Procedure, Supplemental and Pay in Place through `receiveClaimPayment`.
-- Pieces 8 (the estimate preview and G13's arguments) and 9 (merges, maintenance, the other writers), and the ERA claim payment window
-  (CLAIMS-MOVE-6, G18), are the next tracks' work.
+- Pieces 8 (the estimate preview and G13's arguments) and 9 (merges, maintenance, the other writers) are the next tracks' work.

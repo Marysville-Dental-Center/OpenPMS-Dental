@@ -175,40 +175,49 @@ namespace OpenPmsDental {
 				MessageBox.Show(Lan.g(this,"There are no valid received payments for this claim."));
 				return;
 			}
-			if(OpenPmsDentalBusiness.Api.ApiClaims.IsClaimsAreaServed()) {
-				//CLAIMS-MOVE-7: createClaimPaymentBatch does not attach as Create Check does yet (gap G22 of docs/specs/claims-move-program.md).
-				MessageBox.Show(this,Lan.g(this,"While the OpenPMS API serves claims, this cannot be done here yet.")+" (G22)");
-				return;
-			}
-			ClaimPayment claimPayment=new ClaimPayment();
-			claimPayment.CheckDate=MiscData.GetNowDateTime().Date;//Today's date for easier tracking by the office and to avoid backdating before accounting lock dates.
-			claimPayment.IsPartial=true;
-			claimPayment.ClinicNum=unfinalPay.ClinicCur.ClinicNum;
+			//CLAIMS-MOVE-7 follow-up (G22 of docs/specs/claims-move-program.md): with the claims area served, createClaimPaymentBatch makes the
+			//partial payment for the row's claim and clinic, attaches every outstanding row as AttachAllOutstandingToPayment does and answers CheckAmt.
+			bool isServed=OpenPmsDentalBusiness.Api.ApiClaims.IsClaimsAreaServed();
 			Family famCur=Patients.GetFamily(unfinalPay.PatientCur.PatNum);
-			List<InsSub> listInsSub=InsSubs.RefreshForFam(famCur);
-			List<InsPlan> listInsPlan=InsPlans.RefreshForSubList(listInsSub);
-			claimPayment.CarrierName=Carriers.GetName(InsPlans.GetPlan(unfinalPay.ClaimCur.PlanNum,listInsPlan).CarrierNum);
-			ClaimPayments.Insert(claimPayment);
-			List<ClaimProc> listClaimProcs=ClaimProcs.AttachAllOutstandingToPayment(claimPayment.ClaimPaymentNum,PrefC.DateClaimReceivedAfter);
-			if(listClaimProcs.Count==0) {
-				MsgBox.Show(this,"There are no insurance payments to attach. Older insurance payments may be filtered out due to the Preference\r\n"+
-					"'Show claims received after days (blank to disable)'.");
+			ClaimPayment claimPayment=null;
+			if(isServed) {
+				claimPayment=ClaimsPaymentRouted.CreateFinalizePayment(unfinalPay.ClaimCur.ClaimNum,false,unfinalPay.ClinicCur.ClinicNum,ClaimPayments.GetOne,
+					out string errorText);
+				if(claimPayment==null) {
+					MessageBox.Show(this,errorText);
+					return;
+				}
+			}
+			if(!isServed) {
+				claimPayment=new ClaimPayment();
+				claimPayment.CheckDate=MiscData.GetNowDateTime().Date;//Today's date for easier tracking by the office and to avoid backdating before accounting lock dates.
+				claimPayment.IsPartial=true;
+				claimPayment.ClinicNum=unfinalPay.ClinicCur.ClinicNum;
+				List<InsSub> listInsSub=InsSubs.RefreshForFam(famCur);
+				List<InsPlan> listInsPlan=InsPlans.RefreshForSubList(listInsSub);
+				claimPayment.CarrierName=Carriers.GetName(InsPlans.GetPlan(unfinalPay.ClaimCur.PlanNum,listInsPlan).CarrierNum);
+				ClaimPayments.Insert(claimPayment);
+				List<ClaimProc> listClaimProcs=ClaimProcs.AttachAllOutstandingToPayment(claimPayment.ClaimPaymentNum,PrefC.DateClaimReceivedAfter);
+				if(listClaimProcs.Count==0) {
+					MsgBox.Show(this,"There are no insurance payments to attach. Older insurance payments may be filtered out due to the Preference\r\n"+
+						"'Show claims received after days (blank to disable)'.");
+					try {
+						ClaimPayments.Delete(claimPayment);
+					}
+					catch(Exception ex) {
+						MessageBox.Show(ex.Message);
+					}
+					return;
+				}
+				double amt=listClaimProcs.Sum(x => x.InsPayAmt);
+				claimPayment.CheckAmt=amt;
 				try {
-					ClaimPayments.Delete(claimPayment);
+					ClaimPayments.Update(claimPayment);
 				}
-				catch(Exception ex) {
+				catch(ApplicationException ex) {
 					MessageBox.Show(ex.Message);
+					return;
 				}
-				return;
-			}
-			double amt=listClaimProcs.Sum(x => x.InsPayAmt);
-			claimPayment.CheckAmt=amt;
-			try {
-				ClaimPayments.Update(claimPayment);
-			}
-			catch(ApplicationException ex) {
-				MessageBox.Show(ex.Message);
-				return;
 			}
 			FormClaimEdit.FormFinalizePaymentHelper(claimPayment,unfinalPay.ClaimCur,unfinalPay.PatientCur,famCur);
 			LoadData();

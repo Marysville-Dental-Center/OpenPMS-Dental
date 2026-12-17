@@ -237,5 +237,44 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("0",B.ClaimsPaymentRouted.GetPayPlanAnswer(apiQuestion,0),"The program's Cancel goes on with none.");
 		}
 		#endregion G18: the ERA claim payment window
+
+		#region G22: Finalize Payment and Create Check
+		[TestMethod]
+		public void CreateFinalizePayment_ThisClaimOnly_TheProgramsSelection_ThePaymentReadBackWithItsAmount() {
+			Fake.AnswerJson("createClaimPaymentBatch",new ClaimPayment { ClaimPaymentNum=95,CheckAmt=142.5m,IsPartial=true });
+			B.ClaimPayment? claimPayment=B.ClaimsPaymentRouted.CreateFinalizePayment(81,true,null,
+				x => new B.ClaimPayment { ClaimPaymentNum=x,IsPartial=true },out string errorText);
+			Assert.AreEqual("",errorText);
+			Assert.IsNotNull(claimPayment);
+			Assert.AreEqual(95L,claimPayment.ClaimPaymentNum);
+			Assert.AreEqual(142.5,claimPayment.CheckAmt,"CheckAmt is the attached rows' paid total, as the program sets it.");
+			FakeClaimsApi.Call call=Fake.Calls.Single(x => x.OperationId=="createClaimPaymentBatch");
+			Assert.AreEqual("/claimpayments/Batch",call.Path);
+			Assert.AreEqual(81L,(long)call.BodyJson!["FinalizeClaimNum"]!);
+			Assert.IsTrue((bool)call.BodyJson!["ThisClaimOnly"]!);
+			Assert.IsNull(call.BodyJson!["ClaimNums"],"The program's selection: no claim list.");
+			Assert.IsNull(call.BodyJson!["CheckAmt"],"The API answers the amount.");
+			Assert.IsNull(call.BodyJson!["ClinicNum"],"Edit Claim: the claim's clinic.");
+		}
+
+		[TestMethod]
+		public void CreateFinalizePayment_CreateCheck_EveryOutstandingRow_TheRowsClinic() {
+			Fake.AnswerJson("createClaimPaymentBatch",new ClaimPayment { ClaimPaymentNum=96,CheckAmt=20m });
+			Assert.IsNotNull(B.ClaimsPaymentRouted.CreateFinalizePayment(81,false,4,x => new B.ClaimPayment { ClaimPaymentNum=x },out _));
+			FakeClaimsApi.Call call=Fake.Calls.Single(x => x.OperationId=="createClaimPaymentBatch");
+			Assert.IsNull(call.BodyJson!["ThisClaimOnly"],"Batch and Create Check: every outstanding row.");
+			Assert.AreEqual(4L,(long)call.BodyJson!["ClinicNum"]!);
+		}
+
+		[TestMethod]
+		public void CreateFinalizePayment_NothingToAttach_TheApisWords_NothingRead() {
+			Fake.AnswerProblem("createClaimPaymentBatch",409,"nothing_to_attach","There are no insurance payments to attach. Older insurance payments may "
+				+"be filtered out due to the Preference 'Show $0 claim payments in batch ins for number days'.");
+			int countRead=0;
+			Assert.IsNull(B.ClaimsPaymentRouted.CreateFinalizePayment(81,false,null,x => { countRead++; return null; },out string errorText));
+			StringAssert.StartsWith(errorText,"There are no insurance payments to attach.");
+			Assert.AreEqual(0,countRead);
+		}
+		#endregion G22: Finalize Payment and Create Check
 	}
 }

@@ -49,8 +49,8 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   changes. On, Open PMS keeps doing it with every clearinghouse, as before. With the API serving claims, Clearinghouses lists only the
   OpenPMS API connection ([how-to](../how-to/send-claims-through-the-openpms-api.md#who-makes-the-claims-legacy-open-dental-claims);
   [design](../specs/claims-move-program.md); [port note CLAIMS-MOVE-1](../port-notes/CLAIMS-MOVE-1.md)). With the API serving claims, Edit
-  Claim's save, Split, the Claim Procedure window and the insurance payment windows go through it; what it cannot take yet (typed
-  payments, Finalize Payment, Create Check) says so and writes nothing ([port note CLAIMS-MOVE-7](../port-notes/CLAIMS-MOVE-7.md)). New
+  Claim's save, Split, the Claim Procedure window, Finalize Payment, Create Check and the insurance payment windows go through it; what it
+  cannot take yet (the payment entry) says so and writes nothing ([port note CLAIMS-MOVE-7](../port-notes/CLAIMS-MOVE-7.md)). New
   Claim and the Primary menu item work for a patient with a secondary or tertiary plan too: the lead claim first, the later ones after Edit
   Claim's OK, as before ([port note CLAIMS-MOVE-4](../port-notes/CLAIMS-MOVE-4.md)). A claim sent or printed is received as no payment when
   the practice auto-receives claims without assignment, and the question about the next insurance's claims is asked as before
