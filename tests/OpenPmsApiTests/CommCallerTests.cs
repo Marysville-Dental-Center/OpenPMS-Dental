@@ -77,8 +77,10 @@ namespace OpenPmsApi.Tests {
 			public void AssertLogClean() {
 				lock(ListLog) {
 					foreach(string line in ListLog) {
+						//A call's key is a random GUID, which can hold "0123" by chance: it is no phone number, so it is left out of the check.
+						string lineNoGuids=System.Text.RegularExpressions.Regex.Replace(line,"[0-9a-fA-F]{32}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}","<guid>");
 						foreach(string secret in new[] { "0142","0123","0147","Jane","Example Dental","5550" }) {
-							Assert.IsFalse(line.Contains(secret),"'"+secret+"' in the log: "+line);
+							Assert.IsFalse(lineNoGuids.Contains(secret),"'"+secret+"' in the log: "+line);
 						}
 					}
 				}
