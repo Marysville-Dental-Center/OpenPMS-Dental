@@ -22,6 +22,12 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			CancellationToken cancellationToken=default)
 		{
 			error="";
+			//CLAIMS-MOVE-10 (E10; design sections 1 and 8): with the claims area served the eligibility transactions and the batch number are the API's
+			//to write, and the specification has no operation that makes and records the 270 for the program yet (gap G29): refused before anything
+			//is written. The API's insurance check asks the payers by itself.
+			if(OpenPmsDentalBusiness.Api.ApiClaims.IsClaimsAreaServed()) {
+				throw new ApplicationException(ClaimsLeftoversRouted.GetGapRefusalText(ClaimsLeftoversRouted.GapEligibility,"An eligibility request from Open PMS"));
+			}
 			Patient pat=Patients.GetPat(patNum);
 			Patient subsc=Patients.GetPat(insSub.Subscriber);
 			Clinic clinic=Clinics.GetClinic(pat.ClinicNum);

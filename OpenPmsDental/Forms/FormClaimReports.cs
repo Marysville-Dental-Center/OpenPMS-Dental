@@ -61,6 +61,11 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"Please select a clearinghouse first.");
 				return;
 			}
+			if(OpenPmsDentalBusiness.Eclaims.OpenPmsApiClearinghouse.IsClaimsAreaTheApis()) {
+				//CLAIMS-MOVE-10 (E11): with the claims area served the API imports every report; the program retrieves and imports none.
+				MsgBox.Show(this,OpenPmsDentalBusiness.Eclaims.OpenPmsApiClearinghouse.MessageReportsImportedByApi);
+				return;
+			}
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Connect to clearinghouse to retrieve reports?")) {
 				return;
 			}

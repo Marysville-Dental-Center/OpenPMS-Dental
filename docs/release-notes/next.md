@@ -68,6 +68,10 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   deleted procedure's estimates, insurance history, multi-visit groups, income transfers, the family balancer's insurance overpayments, a
   payment plan's delete, Database Maintenance's claim fixes, Ortho Auto Claims, repeat charges' claims and Edit All Procedures' save; Edit
   Procedure's Add Estimate is not available with the API keeping the claims yet ([port note CLAIMS-MOVE-9](../port-notes/CLAIMS-MOVE-9.md)).
+  Edit Claim's Delete, Overpaid/Underpaid and To Supplemental, the Insurance Plan window's adjustment Delete and the Treatment Plan
+  module's saved estimates go through the API as well; with it keeping the claims, the program retrieves no clearinghouse reports (the
+  API imports them), and adding or changing an insurance adjustment and an eligibility request from Open PMS are not available yet
+  ([port note CLAIMS-MOVE-10](../port-notes/CLAIMS-MOVE-10.md)).
 - **Claims to Send says what kind of failure a claim had**: a failed claim's reason starts with its kind (the payer's site was down, the
   payer refused it, it may be with the payer, the site needs a person, the OpenPMS API could not work the site) and whether it goes again
   by itself, before the OpenPMS API's own reason; Retry's question says the same, and a held claim waiting for its attachments says so

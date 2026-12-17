@@ -181,5 +181,17 @@ namespace OpenPmsDentalBusiness {
 			}
 		}
 		#endregion Insurance Plan's adjustments
+
+		#region Eligibility
+		///<summary>E10: the gap of eligibility from the program (x270Controller.RequestBenefits: the 270's batch number, its etrans and message text,
+		///the 271's; the 270 window's Delete of both): no operation makes and records them for the program (design section 8).</summary>
+		public const string GapEligibility="G29";
+
+		///<summary>E10: the 270 window's note (FormEtrans270Edit's Save, Etranss.Update) through updateEtransNote, its ETag read with getEtrans. False
+		///when the claims area is not served (the program's own write runs); throws ApiException when refused.</summary>
+		public static bool SaveEligibilityNote(Etrans etrans) {
+			return ClaimsEraRouted.SaveNote(etrans,isEraWindowClosed:false);
+		}
+		#endregion Eligibility
 	}
 }

@@ -472,6 +472,9 @@ namespace OpenPmsDentalBusiness {
 		///the program's event stream retrieves for now (the OpenPMS API's, while the stream is connected), skipped; null skips none.</summary>
 		public static void RetrieveReportsAutomatic(bool isAllClinics,Func<Clearinghouse,bool> funcIsSkipped=null) {
 			Meth.NoCheckMiddleTierRole();
+			if(OpenPmsApiClearinghouse.IsClaimsAreaTheApis()) {
+				return;//CLAIMS-MOVE-10 (E11): with the claims area served the API imports every report; the program retrieves and imports none.
+			}
 			List<long> listClinicNums=new List<long>();
 			if(isAllClinics) {
 				listClinicNums=Clinics.GetDeepCopy(true).Select(x => x.ClinicNum).ToList();
@@ -811,6 +814,10 @@ namespace OpenPmsDentalBusiness {
 		{
 			Meth.NoCheckMiddleTierRole();
 			odProgressExtended=odProgressExtended??new ODProgressExtendedNull();
+			if(OpenPmsApiClearinghouse.IsClaimsAreaTheApis()) {
+				//CLAIMS-MOVE-10 (E11): with the claims area served the API imports every report; nothing is retrieved or read from a folder here.
+				return isAutomaticMode ? "" : Lans.g("FormClaimReports",OpenPmsApiClearinghouse.MessageReportsImportedByApi);
+			}
 			Result result=IsTimeToRetrieveReports(isAutomaticMode,odProgressExtended);
 			string errorMessage=result.Msg;
 			bool doRetrieveReports=isTimeToRetrieve || (!isAutomaticMode && result.IsSuccess);			

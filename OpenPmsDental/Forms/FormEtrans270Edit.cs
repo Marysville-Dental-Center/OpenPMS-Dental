@@ -358,6 +358,11 @@ namespace OpenPmsDental {
 		private void butPrint_Click(object sender,EventArgs e) {
 			Clearinghouse clearinghouse=Clearinghouses.GetFirstOrDefault(x => x.ClearinghouseNum==EtransCur.ClearingHouseNum);
 			bool isClaimConnect=(clearinghouse?.CommBridge==EclaimsCommBridge.ClaimConnect);
+			//CLAIMS-MOVE-10 (E10): with the claims area served an earlier ClaimConnect request's benefits page is not fetched (it writes an etrans and
+			//asks ClaimConnect, which the program does not offer then): the request is printed as for the other connections.
+			if(isClaimConnect && OpenPmsDentalBusiness.Eclaims.OpenPmsApiClearinghouse.IsClaimsAreaTheApis()) {
+				isClaimConnect=false;
+			}
 			if(isClaimConnect && string.IsNullOrEmpty(_htmlResponse)) {
 				string x12message=EtransMessageTexts.GetMessageText(EtransCur.EtransMessageTextNum);
 				Etrans etransHtml=null;
@@ -462,6 +467,11 @@ namespace OpenPmsDental {
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete entire request and response?")) {
 				return;
 			}
+			//CLAIMS-MOVE-10 (E10): with the claims area served no operation deletes an eligibility request and its answer yet (gap G29): refused.
+			if(OpenPmsDentalBusiness.Api.ApiClaims.IsClaimsAreaServed()) {
+				MessageBox.Show(this,ClaimsLeftoversRouted.GetGapRefusalText(ClaimsLeftoversRouted.GapEligibility,"Deleting an eligibility request"));
+				return;
+			}
 			if(_etransAck271!=null) {
 				EtransMessageTexts.Delete(_etransAck271.EtransMessageTextNum);
 				Etranss.Delete(_etransAck271.EtransNum);
@@ -473,7 +483,19 @@ namespace OpenPmsDental {
 
 		private void butSave_Click(object sender,EventArgs e) {
 			EtransCur.Note=textNote.Text;
-			Etranss.Update(EtransCur);
+			//CLAIMS-MOVE-10 (E10): with the claims area served the note through updateEtransNote; a refusal is shown and the window stays open.
+			bool isServed;
+			try {
+				isServed=ClaimsLeftoversRouted.SaveEligibilityNote(EtransCur);
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				OpenPmsDentalBusiness.Api.ApiLog.Write("CLAIMS-MOVE: updateEtransNote for etrans "+EtransCur.EtransNum+" refused: "+ex.ToLogLine());
+				MessageBox.Show(this,ClaimsAreaRouted.GetUserText(ex));
+				return;
+			}
+			if(!isServed) {
+				Etranss.Update(EtransCur);
+			}
 			DialogResult=DialogResult.OK;
 		}
 

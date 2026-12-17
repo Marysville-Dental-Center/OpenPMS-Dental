@@ -94,6 +94,19 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		///</summary>
 		public const string MessageReportSettingsForOthers="The OpenPMS API imports its own reports; these settings are for the other clearinghouses.";
 
+		///<summary>CLAIMS-MOVE-10 (E11; design section 4.6): with the claims area served, every clearinghouse report is the API's (its report import
+		///and ERA posting, CH-AUTO), so the program imports none: no retrieval, no report folder, on any clearinghouse row. Also true when the API
+		///served the area in this sign-in's session and does not answer now (the area is never written directly then). Tests decide it through
+		///ApiRouting.FuncIsRoutedOverride (ApiArea.Claims). The 270 window's Print asks it too (E10).</summary>
+		public static bool IsClaimsAreaTheApis() {
+			try {
+				return ApiClaims.IsClaimsAreaServed();
+			}
+			catch(ApiAreaUnavailableException) {
+				return true;
+			}
+		}
+
 		///<summary>CH-AUTO: IsEveryReportImportedByApi, false when the API cannot be asked (logged by type only). Off the UI thread.</summary>
 		public static bool IsEveryReportImportedByApiOrFalse(ClearinghouseApiClient clearinghouseApiClient) {
 			try {
@@ -160,6 +173,9 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		public static string RetrieveReports(ClearinghouseApiClient clearinghouseApiClient,Clearinghouse clearinghouseClin,long userNum,
 			IODProgressExtended? odProgressExtended=null)
 		{
+			if(IsClaimsAreaTheApis()) {//CLAIMS-MOVE-10 (E11): the API imports them all.
+				return "";
+			}
 			return RetrieveReports(clearinghouseApiClient,odProgressExtended,(clearinghouseReport,x12) => {
 				if(clearinghouseReport.Type==ReportTypeEligibility271) {
 					AttachLate271(clearinghouseApiClient,clearinghouseClin,clearinghouseReport,x12,userNum);

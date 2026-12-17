@@ -235,5 +235,49 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(0,listClaimProcs.Count);
 		}
 		#endregion The Treatment Plan's save (E4)
+
+		#region Reports and eligibility (E10, E11)
+		[TestMethod]
+		public void Reports_FollowTheSwitch() {
+			Assert.IsTrue(OpenPmsApiClearinghouse.IsClaimsAreaTheApis());
+			_isServed=false;
+			Assert.IsFalse(OpenPmsApiClearinghouse.IsClaimsAreaTheApis());
+		}
+
+		[TestMethod]
+		public void Reports_Served_TheApiConnectionRetrievesNothing() {
+			ClearinghouseApiClient clearinghouseApiClient=new ClearinghouseApiClient(() => throw new InvalidOperationException("Must not be asked."));
+			Assert.AreEqual("",OpenPmsApiClearinghouse.RetrieveReports(clearinghouseApiClient,new B.Clearinghouse { HqClearinghouseNum=3 },7));
+		}
+
+		[TestMethod]
+		public void Reports_Served_TheTimerRetrievesNothing() {
+			//The program's timer returns before it reads a preference, a clearinghouse or the database.
+			B.Clearinghouses.RetrieveReportsAutomatic(false,x => throw new InvalidOperationException("Must not be asked."));
+		}
+
+		[TestMethod]
+		public void Eligibility_Served_RefusedBeforeAnythingIsWritten() {
+			ApplicationException ex=Assert.ThrowsExactly<ApplicationException>(() => B.Eclaims.x270Controller.RequestBenefits(new B.Clearinghouse(),
+				new B.InsPlan(),12,new B.Carrier(),new B.InsSub(),out string _));
+			StringAssert.Contains(ex.Message,"gap G29");
+		}
+
+		[TestMethod]
+		public void EligibilityNote_Served_UpdateEtransNoteWithTheETag_NotServed_TheProgramsOwn() {
+			Fake.AnswerJson("getEtrans",new Etrans { EtransNum=41 },"\"6\"");
+			Fake.AnswerJson("updateEtransNote",new Etrans { EtransNum=41 });
+			Assert.IsTrue(B.ClaimsLeftoversRouted.SaveEligibilityNote(new B.Etrans { EtransNum=41,Note="Synthetic note" }));
+			FakeClaimsApi.Call call=Fake.Calls.Last();
+			Assert.AreEqual("updateEtransNote",call.OperationId);
+			Assert.AreEqual("\"6\"",call.IfMatch);
+			Assert.AreEqual("Synthetic note",(string)call.BodyJson!["Note"]!);
+			Assert.IsFalse(call.BodyJson!.AsObject().ContainsKey("EraWindowClosed"));
+			_isServed=false;
+			int countCalls=Fake.Calls.Count;
+			Assert.IsFalse(B.ClaimsLeftoversRouted.SaveEligibilityNote(new B.Etrans { EtransNum=41 }));
+			Assert.AreEqual(countCalls,Fake.Calls.Count);
+		}
+		#endregion Reports and eligibility (E10, E11)
 	}
 }
