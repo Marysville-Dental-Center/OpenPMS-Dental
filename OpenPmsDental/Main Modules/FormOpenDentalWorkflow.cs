@@ -24,6 +24,7 @@ using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Workflow;
+using Etrans=OpenPmsDentalBusiness.Etrans;//the specification's Etrans (OpenPMS-Dental-API 6631242) is OpenPmsDentalBusiness.Api.Etrans
 
 namespace OpenPmsDental {
 	public partial class FormOpenDental {

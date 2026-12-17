@@ -388,3 +388,19 @@ createClaimTracking
 updateClaimTracking
 adjustInsuranceBenefits
 markClaimSent
+# CLAIMS-MOVE (docs/specs/claims-move-program.md, section 8, G1 to G12 and the estimate preview; specification 45e710c).
+updateEtransNote
+deleteEra
+addMissingEraSummaries
+undoClaimSends
+updateMultiVisitClaims
+deleteProcedureClaimProcs
+saveInsuranceHistoryClaimProcs
+reassignClaimReferences
+cancelNewClaim
+setClaimPaymentRowOrder
+transferClaimsPayAsTotal
+transferInsuranceOverpayments
+detachClaimProcsFromPayPlan
+runClaimsMaintenanceCheck
+previewClaimEstimates

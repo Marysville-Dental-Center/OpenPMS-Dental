@@ -14,6 +14,7 @@ using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Clearinghouse;
 using OpenPmsDentalBusiness.Eclaims;
+using Etrans=OpenPmsDentalBusiness.Etrans;//the specification's Etrans (OpenPMS-Dental-API 6631242) is OpenPmsDentalBusiness.Api.Etrans
 
 namespace OpenPmsApi.Tests {
 	[TestClass]
