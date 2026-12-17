@@ -801,7 +801,11 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,System.EventArgs e) {
-			if(ClaimL.AreCreditsGreaterThanProcFee(GetListClaimProcHypothetical())) {
+			//CLAIMS-MOVE-11: with the claims area served, receiveEraClaim checks the overpaid procedures (its Continue the question
+			//overpaid_procedures), the total rows and the EOB totals (the question era_eob_totals) in the program's order and words, as Split Procs
+			//leaves them to splitEraClaim; the grid's values are checked here first, as nothing else can read them. Each is asked once.
+			bool isServed=EraClaimPayRouted!=null;
+			if(!isServed && ClaimL.AreCreditsGreaterThanProcFee(GetListClaimProcHypothetical())) {
 				return;
 			}
 			try {
@@ -811,31 +815,32 @@ namespace OpenPmsDental {
 				MessageBox.Show(ex.Message);
 				return;
 			}
-			List<ClaimProc> listClaimProcsInGrid=gridPayments.ListGridRows.Select(x=>x.Tag as ClaimProc).ToList();
-			if(!PrefC.GetBool(PrefName.EraAllowTotalPayments)) {
-				if(listClaimProcsInGrid.Any(x=>x.ProcNum==0 && (!CompareDouble.IsZero(x.InsPayAmt) || !CompareDouble.IsZero(x.DedApplied) || !CompareDouble.IsZero(x.WriteOff)))) {
-					MsgBox.Show("Please allocate all InsPay, Deductible, and Writeoff amounts from Total Payment rows to a procedure before continuing.");
+			if(!isServed) {
+				List<ClaimProc> listClaimProcsInGrid=gridPayments.ListGridRows.Select(x=>x.Tag as ClaimProc).ToList();
+				if(!PrefC.GetBool(PrefName.EraAllowTotalPayments)) {
+					if(listClaimProcsInGrid.Any(x=>x.ProcNum==0 && (!CompareDouble.IsZero(x.InsPayAmt) || !CompareDouble.IsZero(x.DedApplied) || !CompareDouble.IsZero(x.WriteOff)))) {
+						MsgBox.Show("Please allocate all InsPay, Deductible, and Writeoff amounts from Total Payment rows to a procedure before continuing.");
+						return;
+					} 
+				}
+				bool isPromptNeeded=false;
+				if(_hx835_Claim.IsSplitClaim) {
+					isPromptNeeded=!HasValidSplitClaimTotals();//Show prompt if validation fails.
+				}
+				else if(textEobClaimFee.Text!=textClaimFee.Text
+					|| textEobDedApplied.Text!=textDedApplied.Text
+					|| textEobInsPayAllowed.Text!=textInsPayAllowed.Text
+					|| textEobInsPayAmt.Text!=textInsPayAmt.Text)
+				{
+					isPromptNeeded=true;
+				}
+				if(isPromptNeeded && !MsgBox.Show(this,MsgBoxButtons.YesNo,"Some of the EOB totals do not match the totals entered.  Continue?")) {
 					return;
-				} 
-			}
-			bool isPromptNeeded=false;
-			if(_hx835_Claim.IsSplitClaim) {
-				isPromptNeeded=!HasValidSplitClaimTotals();//Show prompt if validation fails.
-			}
-			else if(textEobClaimFee.Text!=textClaimFee.Text
-				|| textEobDedApplied.Text!=textDedApplied.Text
-				|| textEobInsPayAllowed.Text!=textInsPayAllowed.Text
-				|| textEobInsPayAmt.Text!=textInsPayAmt.Text)
-			{
-				isPromptNeeded=true;
-			}
-			if(isPromptNeeded && !MsgBox.Show(this,MsgBoxButtons.YesNo,"Some of the EOB totals do not match the totals entered.  Continue?")) {
-				return;
+				}
 			}
 			List<ClaimProc> listClaimProcs=gridPayments.GetTags<ClaimProc>();
 			//CLAIMS-MOVE G18: with the claims area served, receiveEraClaim writes all of the below in the program's order (the allowed fees, the
 			//medical EOB and the next insurance's claims asked as its questions first; a medical EOB file picked is attached after it, G26).
-			bool isServed=EraClaimPayRouted!=null;
 			if(isServed && !SaveRouted()) {
 				return;
 			}

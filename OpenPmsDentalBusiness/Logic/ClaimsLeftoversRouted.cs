@@ -3,7 +3,8 @@
 // by the claim's check (updateClaimProc), Overpaid/Underpaid and its To Supplemental (setPendingSupplementalClaimProc, deleteClaimProc), a new
 // claim's incomplete procedures taken off (deleteClaimProc, cancelNewClaim), the Insurance Plan window's adjustment deleted (deleteClaimProc).
 // Each calls its operation and leaves the caller's objects as the program's own code leaves them; a refusal is logged with its code and given
-// back in the API's words, never thrown. A writer whose operation the specification does not give yet is refused (GetGapRefusalText).
+// back in the API's words, never thrown. CLAIMS-MOVE-11: each call names the caller's case (Context) where the program checks other permissions
+// in it, and the last gaps' writers (G27 to G29) are in ClaimsLeftoversRouted.Gaps.cs.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -13,13 +14,7 @@ using System.Linq;
 using OpenPmsDentalBusiness.Api;
 
 namespace OpenPmsDentalBusiness {
-	public static class ClaimsLeftoversRouted {
-		///<summary>What a writer says when the API serves the claims area and the specification has no operation for it yet (design section 8: refused
-		///with the gap's number). what names the action, e.g. "Adding an insurance adjustment".</summary>
-		public static string GetGapRefusalText(string gap,string what) {
-			return what+" is not available while the OpenPMS API keeps the claims: the API cannot do it yet (claims move, gap "+gap+").";
-		}
-
+	public static partial class ClaimsLeftoversRouted {
 		private static string Num(long num) {
 			return num.ToString(CultureInfo.InvariantCulture);
 		}
@@ -33,11 +28,11 @@ namespace OpenPmsDentalBusiness {
 		#region Edit Claim
 		///<summary>E1: Edit Claim's Delete (ClaimL.DeleteClaimHelper and the ClaimDelete security log) through deleteClaimWithProcedures, its ETag read
 		///with getClaim: the API puts the procedures back to estimates or removes them as the program does, detaches the ERAs and writes the log.
-		///False with errorText when refused.</summary>
+		///Context EditClaim: a preauthorization's Delete needs ClaimView only, as the window enables it. False with errorText when refused.</summary>
 		public static bool DeleteClaim(long claimNum,out string errorText) {
 			errorText="";
 			try {
-				ApiClaims.DeleteClaimWithProcedures(claimNum);
+				ApiClaims.DeleteClaimWithProcedures(claimNum,ApiClaims.ContextEditClaim);
 				return true;
 			}
 			catch(ApiException ex) {
@@ -46,13 +41,14 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>E7: the claim's check on a preauthorization (ClaimL.ClaimIsValid): each row whose status is not Preauth set to Preauth through
-		///updateClaimProc, then in memory as the program's code sets it. A refusal stops at that row (the rows before it are saved and set) and is
-		///given back in errorText.</summary>
+		///updateClaimProc (Context PreauthClaimCheck: ClaimView only, as the program writes it with no check of its own), then in memory as the
+		///program's code sets it. A refusal stops at that row (the rows before it are saved and set) and is given back in errorText.</summary>
 		public static bool SetPreauthStatus(List<ClaimProc> listClaimProcs,out string errorText) {
 			errorText="";
 			foreach(ClaimProc claimProc in listClaimProcs.Where(x => x.Status!=ClaimProcStatus.Preauth)) {
 				try {
-					ApiClaims.UpdateClaimProc(claimProc.ClaimProcNum,new ClaimProcUpdate { Status=nameof(ClaimProcStatus.Preauth) });
+					ApiClaims.UpdateClaimProc(claimProc.ClaimProcNum,new ClaimProcUpdate { Status=nameof(ClaimProcStatus.Preauth) },
+						ApiClaims.ContextPreauthClaimCheck);
 				}
 				catch(ApiException ex) {
 					return Refused("updateClaimProc","claim procedure "+Num(claimProc.ClaimProcNum),ex,out errorText);
@@ -82,7 +78,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			foreach(ClaimProc claimProc in listClaimProcsIncomplete) {
 				try {
-					ApiClaims.DeleteClaimProc(claimProc.ClaimProcNum);
+					ApiClaims.DeleteClaimProc(claimProc.ClaimProcNum,ApiClaims.ContextNewClaimIncompleteProcedures);
 				}
 				catch(ApiException ex) {
 					return Refused("deleteClaimProc","claim procedure "+Num(claimProc.ClaimProcNum),ex,out errorText);
@@ -96,14 +92,15 @@ namespace OpenPmsDentalBusiness {
 		///<summary>E2: the Overpaid/Underpaid window's save (FormClaimOverpay.Save: DeleteMany, UpdateMany, InsertMany of the pending rows) in the
 		///program's order: a pending row the window clears through deleteClaimProc, a pending row it changes and a new one through
 		///setPendingSupplementalClaimProc (a new one on its payment row, found by funcGetPaymentRow; a changed one on itself), the amount as the row's
-		///InsEstTotalOverride (negative: overpaid). False with errorText at the first refusal; the rows before it are saved.</summary>
+		///InsEstTotalOverride (negative: overpaid). Each call names the case OverpaidUnderpaid: ClaimView only, as the window checks none. False with
+		///errorText at the first refusal; the rows before it are saved.</summary>
 		public static bool SaveOverpay(List<ClaimProc> listClaimProcsDelete,List<ClaimProc> listClaimProcsUpdate,List<ClaimProc> listClaimProcsInsert,
 			Func<ClaimProc,ClaimProc?> funcGetPaymentRow,out string errorText)
 		{
 			errorText="";
 			foreach(ClaimProc claimProc in listClaimProcsDelete) {
 				try {
-					ApiClaims.DeleteClaimProc(claimProc.ClaimProcNum);
+					ApiClaims.DeleteClaimProc(claimProc.ClaimProcNum,ApiClaims.ContextOverpaidUnderpaid);
 				}
 				catch(ApiException ex) {
 					return Refused("deleteClaimProc","claim procedure "+Num(claimProc.ClaimProcNum),ex,out errorText);
@@ -127,12 +124,14 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>The pending row's amount as the request takes it: an overpayment (insEstTotalOverride below 0) as InsOverpay, else InsUnderpay (0 for
-		///a Canadian lab's parent row, which the program keeps at 0).</summary>
+		///a Canadian lab's parent row, which the program keeps at 0), with the case OverpaidUnderpaid.</summary>
 		public static SetPendingSupplementalClaimProcRequest MakePendingRequest(double insEstTotalOverride) {
 			if(insEstTotalOverride<0) {
-				return new SetPendingSupplementalClaimProcRequest { InsOverpay=(decimal)Math.Round(-insEstTotalOverride,2) };
+				return new SetPendingSupplementalClaimProcRequest { InsOverpay=(decimal)Math.Round(-insEstTotalOverride,2),
+					Context=ApiClaims.ContextOverpaidUnderpaid };
 			}
-			return new SetPendingSupplementalClaimProcRequest { InsUnderpay=(decimal)Math.Round(insEstTotalOverride,2) };
+			return new SetPendingSupplementalClaimProcRequest { InsUnderpay=(decimal)Math.Round(insEstTotalOverride,2),
+				Context=ApiClaims.ContextOverpaidUnderpaid };
 		}
 
 		private static bool SetPending(long claimProcNum,double insEstTotalOverride,out string errorText) {
@@ -153,7 +152,8 @@ namespace OpenPmsDentalBusiness {
 			errorText="";
 			foreach(ClaimProc claimProc in listClaimProcsPending) {
 				try {
-					ApiClaims.SetPendingSupplementalClaimProc(claimProc.ClaimProcNum,new SetPendingSupplementalClaimProcRequest { ToSupplemental=true });
+					ApiClaims.SetPendingSupplementalClaimProc(claimProc.ClaimProcNum,new SetPendingSupplementalClaimProcRequest { ToSupplemental=true,
+						Context=ApiClaims.ContextOverpaidUnderpaid });
 				}
 				catch(ApiException ex) {
 					return Refused("setPendingSupplementalClaimProc","claim procedure "+Num(claimProc.ClaimProcNum),ex,out errorText);
@@ -164,16 +164,12 @@ namespace OpenPmsDentalBusiness {
 		#endregion Overpaid and underpaid
 
 		#region Insurance Plan's adjustments
-		///<summary>E3: the gap of the Insurance Plan window's adjustments (Add, and an edit's save). The specification's adjustInsuranceBenefits sets
-		///the benefit year's totals (it subtracts the practice's own claims and makes the year's adjustment rows one), and updateClaimProc refuses
-		///adjustment rows, so neither writes the row as Edit Insurance Adjustment does (design section 8).</summary>
-		public const string GapInsAdj="G28";
-
-		///<summary>E3: Edit Insurance Adjustment's Delete (ClaimProcs.Delete) through deleteClaimProc. False with errorText when refused.</summary>
+		///<summary>E3: Edit Insurance Adjustment's Delete (ClaimProcs.Delete) through deleteClaimProc, the case InsuranceAdjustment (no permission, as
+		///the Insurance Plan window checks none). False with errorText when refused.</summary>
 		public static bool DeleteInsAdjustment(ClaimProc claimProc,out string errorText) {
 			errorText="";
 			try {
-				ApiClaims.DeleteClaimProc(claimProc.ClaimProcNum);
+				ApiClaims.DeleteClaimProc(claimProc.ClaimProcNum,ApiClaims.ContextInsuranceAdjustment);
 				return true;
 			}
 			catch(ApiException ex) {
@@ -183,10 +179,6 @@ namespace OpenPmsDentalBusiness {
 		#endregion Insurance Plan's adjustments
 
 		#region Eligibility
-		///<summary>E10: the gap of eligibility from the program (x270Controller.RequestBenefits: the 270's batch number, its etrans and message text,
-		///the 271's; the 270 window's Delete of both): no operation makes and records them for the program (design section 8).</summary>
-		public const string GapEligibility="G29";
-
 		///<summary>E10: the 270 window's note (FormEtrans270Edit's Save, Etranss.Update) through updateEtransNote, its ETag read with getEtrans. False
 		///when the claims area is not served (the program's own write runs); throws ApiException when refused.</summary>
 		public static bool SaveEligibilityNote(Etrans etrans) {

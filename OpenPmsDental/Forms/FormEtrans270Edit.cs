@@ -467,17 +467,21 @@ namespace OpenPmsDental {
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete entire request and response?")) {
 				return;
 			}
-			//CLAIMS-MOVE-10 (E10): with the claims area served no operation deletes an eligibility request and its answer yet (gap G29): refused.
-			if(OpenPmsDentalBusiness.Api.ApiClaims.IsClaimsAreaServed()) {
-				MessageBox.Show(this,ClaimsLeftoversRouted.GetGapRefusalText(ClaimsLeftoversRouted.GapEligibility,"Deleting an eligibility request"));
+			//CLAIMS-MOVE-11 (G29): with the claims area served, the 271 and the 270 with their message texts through deleteEligibilityRequest; a
+			//refusal is shown in the API's words and the window stays open.
+			bool isServed=OpenPmsDentalBusiness.Api.ApiClaims.IsClaimsAreaServed();
+			if(isServed && !ClaimsLeftoversRouted.DeleteEligibilityRequest(EtransCur.EtransNum,out string errorText)) {
+				MessageBox.Show(this,errorText);
 				return;
 			}
-			if(_etransAck271!=null) {
-				EtransMessageTexts.Delete(_etransAck271.EtransMessageTextNum);
-				Etranss.Delete(_etransAck271.EtransNum);
+			if(!isServed) {
+				if(_etransAck271!=null) {
+					EtransMessageTexts.Delete(_etransAck271.EtransMessageTextNum);
+					Etranss.Delete(_etransAck271.EtransNum);
+				}
+				EtransMessageTexts.Delete(EtransCur.EtransMessageTextNum);
+				Etranss.Delete(EtransCur.EtransNum);
 			}
-			EtransMessageTexts.Delete(EtransCur.EtransMessageTextNum);
-			Etranss.Delete(EtransCur.EtransNum);
 			DialogResult=DialogResult.OK;
 		}
 

@@ -58,11 +58,13 @@ namespace OpenPmsDentalBusiness.Api {
 			return Send<ClaimProc>(new ApiCall(ApiOperations.SaveClaimProc) { PathValues=dictPath,IfMatch=eTag,Body=jsonObjectUpdate }).Value;
 		}
 
-		///<summary>deleteClaimProc with the row's ETag read now. Throws ApiException (409 with the program's words when refused).</summary>
-		public static void DeleteClaimProc(long claimProcNum) {
+		///<summary>deleteClaimProc with the row's ETag read now. context (CLAIMS-MOVE-11): the caller's case when the program checks other permissions
+		///in it (ContextAddEstimateCancel, ContextOverpaidUnderpaid, ContextNewClaimIncompleteProcedures, ContextInsuranceAdjustment); null for the
+		///delete as published. Throws ApiException (409 with the program's words when refused).</summary>
+		public static void DeleteClaimProc(long claimProcNum,string? context=null) {
 			Dictionary<string,long> dictPath=PathClaimProc(claimProcNum);
 			string eTag=Send<ClaimProc>(new ApiCall(ApiOperations.GetClaimProc) { PathValues=dictPath }).ETag;
-			Send<ApiEmpty>(new ApiCall(ApiOperations.DeleteClaimProc) { PathValues=dictPath,IfMatch=eTag });
+			Send<ApiEmpty>(new ApiCall(ApiOperations.DeleteClaimProc) { PathValues=dictPath,IfMatch=eTag,Query=QueryContext(context) });
 		}
 		#endregion Claim procedures
 
@@ -110,11 +112,12 @@ namespace OpenPmsDentalBusiness.Api {
 
 		///<summary>createClaimPaymentBatch with the program's selection (G22): the partial payment Finalize Payment (Edit Claim's Batch and This Claim
 		///Only) and Create Check (Unfinalized Insurance Payments) make, its rows attached as ClaimProcs.AttachAllOutstandingToPayment attaches them and
-		///CheckAmt their paid total. clinicNum null: the claim's clinic. Throws ApiException (409 nothing_to_attach and the program's refusals in its
-		///words).</summary>
-		public static ClaimPayment CreateClaimPaymentBatchFinalize(long finalizeClaimNum,bool isThisClaimOnly,long? clinicNum) {
+		///CheckAmt their paid total. clinicNum null: the claim's clinic. source (CLAIMS-MOVE-11): SourceUnfinalizedInsPay for Create Check, for its own
+		///nothing to attach words; null for Edit Claim's. Throws ApiException (409 nothing_to_attach and the program's refusals in its words).</summary>
+		public static ClaimPayment CreateClaimPaymentBatchFinalize(long finalizeClaimNum,bool isThisClaimOnly,long? clinicNum,string? source=null) {
 			return Send<ClaimPayment>(new ApiCall(ApiOperations.CreateClaimPaymentBatch) { Body=new CreateClaimPaymentBatchRequest {
-				FinalizeClaimNum=finalizeClaimNum,ThisClaimOnly=isThisClaimOnly ? true : (bool?)null,ClinicNum=clinicNum } }).Value ?? new ClaimPayment();
+				FinalizeClaimNum=finalizeClaimNum,ThisClaimOnly=isThisClaimOnly ? true : (bool?)null,ClinicNum=clinicNum,
+				Source=string.IsNullOrEmpty(source) ? null : source } }).Value ?? new ClaimPayment();
 		}
 
 		///<summary>setClaimPaymentRowOrder: each listed claim's rows on the payment get its row (ClaimProcs.SetPaymentRow); claims not listed keep

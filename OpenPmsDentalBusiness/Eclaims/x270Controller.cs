@@ -22,11 +22,11 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			CancellationToken cancellationToken=default)
 		{
 			error="";
-			//CLAIMS-MOVE-10 (E10; design sections 1 and 8): with the claims area served the eligibility transactions and the batch number are the API's
-			//to write, and the specification has no operation that makes and records the 270 for the program yet (gap G29): refused before anything
-			//is written. The API's insurance check asks the payers by itself.
+			//CLAIMS-MOVE-11 (G29; design sections 4.6 and 8): with the claims area served the eligibility transactions and the batch number are the
+			//API's to write: requestEligibility builds, sends and records the 270 and its answer as the code below does, the only path then (neither
+			//this code nor the OpenPMS API connection's transport runs). The clinic is the one whose clearinghouse settings the caller applied.
 			if(OpenPmsDentalBusiness.Api.ApiClaims.IsClaimsAreaServed()) {
-				throw new ApplicationException(ClaimsLeftoversRouted.GetGapRefusalText(ClaimsLeftoversRouted.GapEligibility,"An eligibility request from Open PMS"));
+				return ClaimsLeftoversRouted.RequestBenefits(patNum,plan,insSub,carrier,clearinghouseClin?.ClinicNum??0,out error);
 			}
 			Patient pat=Patients.GetPat(patNum);
 			Patient subsc=Patients.GetPat(insSub.Subscriber);

@@ -2,9 +2,9 @@
 // still wrote the claims area's tables with the area served. Edit Claim's Delete (deleteClaimWithProcedures with getClaim's ETag), a
 // preauthorization's rows set back to Preauth (updateClaimProc), a new claim's incomplete procedures (deleteClaimProc, or cancelNewClaim for all of
 // them), Overpaid/Underpaid and To Supplemental (deleteClaimProc and setPendingSupplementalClaimProc in the program's order), an insurance
-// adjustment's delete and the refusal of its add and edit (gap G28), the Treatment Plan module's save of the plan's estimates
-// (recomputeClaimEstimates with the plan's order, Cumulative and History; the module's list as Synch leaves it), the reports left to the API and
-// eligibility refused (gap G29), the 270 window's note (updateEtransNote). On the fake API; no database. Synthetic data only.
+// adjustment's delete, the Treatment Plan module's save of the plan's estimates (recomputeClaimEstimates with the plan's order, Cumulative and
+// History; the module's list as Synch leaves it), the reports left to the API, the 270 window's note (updateEtransNote). CLAIMS-MOVE-11 built
+// the gaps these refused (G28, G29): ClaimsLastGapsApiTests. On the fake API; no database. Synthetic data only.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -86,6 +86,7 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("\"3\"",call.IfMatch);
 			Assert.AreEqual("Preauth",(string)call.BodyJson!["Status"]!);
 			Assert.AreEqual(1,call.BodyJson!.AsObject().Count,"Only the status changes.");
+			Assert.AreEqual("?Context=PreauthClaimCheck",call.Query,"The check's case (CLAIMS-MOVE-11): no permission, as the program asks none.");
 			Assert.IsTrue(listClaimProcs.All(x => x.Status==B.ClaimProcStatus.Preauth));
 		}
 
@@ -106,6 +107,7 @@ namespace OpenPmsApi.Tests {
 			Assert.IsTrue(B.ClaimsLeftoversRouted.DeleteIncompleteProcedures(81,listOnClaim,listOnClaim.Take(1).ToList(),out string errorText),errorText);
 			CollectionAssert.AreEqual(new[] { "getClaimProc","deleteClaimProc" },Fake.Calls.Select(x => x.OperationId).ToList());
 			Assert.AreEqual("/claimprocs/7",Fake.Calls.Last().Path);
+			Assert.AreEqual("?Context=NewClaimIncompleteProcedures",Fake.Calls.Last().Query,"A new claim's case (CLAIMS-MOVE-11): ClaimView.");
 		}
 
 		[TestMethod]
@@ -135,6 +137,8 @@ namespace OpenPmsApi.Tests {
 				Fake.Calls.Select(x => x.OperationId).ToList());
 			List<FakeClaimsApi.Call> listCalls=Fake.Calls;
 			Assert.AreEqual("/claimprocs/11",listCalls[1].Path);
+			Assert.AreEqual("?Context=OverpaidUnderpaid",listCalls[1].Query,"Edit Claim's case (CLAIMS-MOVE-11): ClaimView.");
+			Assert.AreEqual("OverpaidUnderpaid",(string)listCalls[2].BodyJson!["Context"]!);
 			Assert.AreEqual("/claimprocs/12/PendingSupplemental",listCalls[2].Path,"A changed pending row on itself.");
 			Assert.AreEqual(25.5m,(decimal)listCalls[2].BodyJson!["InsOverpay"]!);
 			Assert.IsFalse(listCalls[2].BodyJson!.AsObject().ContainsKey("InsUnderpay"));
@@ -165,7 +169,8 @@ namespace OpenPmsApi.Tests {
 			List<B.ClaimProc> listPending=new List<B.ClaimProc> { new B.ClaimProc { ClaimProcNum=12,IsOverpay=true },new B.ClaimProc { ClaimProcNum=14,IsOverpay=true } };
 			Assert.IsTrue(B.ClaimsLeftoversRouted.ToSupplemental(listPending,out string errorText),errorText);
 			CollectionAssert.AreEqual(new[] { "/claimprocs/12/PendingSupplemental","/claimprocs/14/PendingSupplemental" },Fake.Calls.Select(x => x.Path).ToList());
-			Assert.IsTrue(Fake.Calls.All(x => (bool)x.BodyJson!["ToSupplemental"]! && x.BodyJson!.AsObject().Count==1));
+			Assert.IsTrue(Fake.Calls.All(x => (bool)x.BodyJson!["ToSupplemental"]! && x.BodyJson!.AsObject().Count==2));
+			Assert.IsTrue(Fake.Calls.All(x => (string?)x.BodyJson!["Context"]=="OverpaidUnderpaid"),"Edit Claim's case (CLAIMS-MOVE-11): ClaimView.");
 		}
 		#endregion Overpaid and underpaid (E2)
 
@@ -179,13 +184,6 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("\"2\"",Fake.Calls.Last().IfMatch);
 		}
 
-		[TestMethod]
-		public void GapRefusalText_NamesTheGap() {
-			string text=B.ClaimsLeftoversRouted.GetGapRefusalText(B.ClaimsLeftoversRouted.GapInsAdj,"Adding an insurance adjustment");
-			StringAssert.StartsWith(text,"Adding an insurance adjustment is not available");
-			StringAssert.Contains(text,"gap G28");
-			Assert.IsFalse(text.Contains("Open Dental"),"Open PMS words only.");
-		}
 		#endregion Insurance adjustments (E3)
 
 		#region The Treatment Plan's save (E4)
@@ -254,13 +252,6 @@ namespace OpenPmsApi.Tests {
 		public void Reports_Served_TheTimerRetrievesNothing() {
 			//The program's timer returns before it reads a preference, a clearinghouse or the database.
 			B.Clearinghouses.RetrieveReportsAutomatic(false,x => throw new InvalidOperationException("Must not be asked."));
-		}
-
-		[TestMethod]
-		public void Eligibility_Served_RefusedBeforeAnythingIsWritten() {
-			ApplicationException ex=Assert.ThrowsExactly<ApplicationException>(() => B.Eclaims.x270Controller.RequestBenefits(new B.Clearinghouse(),
-				new B.InsPlan(),12,new B.Carrier(),new B.InsSub(),out string _));
-			StringAssert.Contains(ex.Message,"gap G29");
 		}
 
 		[TestMethod]

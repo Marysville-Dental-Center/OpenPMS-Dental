@@ -1190,12 +1190,6 @@ namespace OpenPmsDental {
 			if(!Security.IsAuthorized(EnumPermType.InsWriteOffEdit,_procedure.DateEntryC)) {
 				return;
 			}
-			if(IsClaimsAreaServedNow()) {
-				//CLAIMS-MOVE-9: no operation of the OpenPMS API makes one estimate row for a chosen plan (gap G27); refused, nothing written.
-				MessageBox.Show(this,Lan.g(this,"Add Estimate cannot be used yet while the OpenPMS API keeps the claims (G27). "
-					+"The estimates are made when the procedure is saved."));
-				return;
-			}
 			using FormInsPlanSelectFam formInsPlanSelect=new FormInsPlanSelectFam(_patient.PatNum);
 			if(formInsPlanSelect.InsPlanSelected==null) {
 				formInsPlanSelect.ShowDialog();
@@ -1205,6 +1199,18 @@ namespace OpenPmsDental {
 			}
 			InsPlan insPlan=formInsPlanSelect.InsPlanSelected;
 			InsSub insSub=formInsPlanSelect.InsSubSelected;
+			//CLAIMS-MOVE-11 (G27): with the claims area served, the row (or the plan's row the procedure had) through createClaimProcEstimate, with the
+			//window's procedure and the typed fee; the Claim Procedure window then opens on it as below, and its Cancel goes through deleteClaimProc.
+			bool isServed=IsClaimsAreaServedNow();
+			ClaimProc claimProcServed=null;
+			if(isServed) {
+				claimProcServed=ClaimsLeftoversRouted.AddEstimate(_procedure,PIn.Double(textProcFee.Text),insPlan.PlanNum,insSub.InsSubNum,
+					ListClaimProcHists!=null,ClaimProcs.GetOneClaimProc,out string errorText);
+				if(claimProcServed==null) {
+					MessageBox.Show(this,errorText);
+					return;
+				}
+			}
 			_listClaimProcs=ClaimProcs.RefreshForProc(_procedure.ProcNum);
 			ClaimProc claimProcForProcInsPlan=_listClaimProcs
 				.Where(x => x.PlanNum == insPlan.PlanNum && x.Status != ClaimProcStatus.Preauth && !x.IsOverpay)
@@ -1212,7 +1218,11 @@ namespace OpenPmsDental {
 			ClaimProc claimProc = new ClaimProc();
 			BlueBookEstimateData blueBookEstimateData=new BlueBookEstimateData(_listInsPlans,_listInsSubs,_listPatPlans,new List<Procedure>{_procedure},_listSubstitutionLinks);
 			claimProc.IsNew=true;
-			if(claimProcForProcInsPlan!=null) {
+			if(isServed) {//The row the API made (or the plan's row the procedure had), as read now.
+				claimProc=_listClaimProcs.Find(x => x.ClaimProcNum==claimProcServed.ClaimProcNum)??claimProcServed;
+				claimProc.IsNew=claimProcServed.IsNew;
+			}
+			else if(claimProcForProcInsPlan!=null) {
 				claimProc = claimProcForProcInsPlan;
 				claimProc.IsNew=false;
 			}
@@ -1253,7 +1263,12 @@ namespace OpenPmsDental {
 			//FormC.NoPermission not needed because butAddEstimate not enabled
 			formClaimProc.ShowDialog();
 			if(formClaimProc.DialogResult==DialogResult.Cancel && claimProc.IsNew){
-				ClaimProcs.Delete(claimProc);
+				if(isServed && !ClaimsLeftoversRouted.CancelAddedEstimate(claimProc,out string errorTextCancel)) {
+					MessageBox.Show(this,errorTextCancel);
+				}
+				if(!isServed) {
+					ClaimProcs.Delete(claimProc);
+				}
 			}
 			FillIns();
 		}
@@ -2789,13 +2804,16 @@ namespace OpenPmsDental {
 				List<ClaimProcHist> histList=ClaimProcs.GetHistList(_procedure.PatNum,_listBenefits,_listPatPlans,_listInsPlans,-1,DateTime.Today,_listInsSubs);
 				//We don't want already existing claim procs on this procedure to affect the calculation for this procedure.
 				histList.RemoveAll(x => x.ProcNum==_procedure.ProcNum);
+				//CLAIMS-MOVE-11 (E5): with the claims area served, the secondary claims' fee update is the recompute's (ProcFeeOld), in the same call.
 				Procedures.ComputeEstimates(_procedure,_patient.PatNum,ref _listClaimProcs,_isQuickAdd,_listInsPlans,_listPatPlans,_listBenefits,
 					histList,new List<ClaimProcHist> { },true,
 					_patient.Age,_listInsSubs,
 					null,false,false,_listSubstitutionLinks,false,
-					null,_lookupFees,_orthoProcLink);
-				//ODOPTS (ClaimUpdateFeeForSecondary): after the claimprocs above are saved, so their in-memory copies cannot undo the new fee billed.
-				ClaimFeeForSecondary.UpdateForProcFeeChange(_procedure,_procedureOld.ProcFee);
+					null,_lookupFees,_orthoProcLink,procFeeOldServed:_procedureOld.ProcFee);
+				if(!IsClaimsAreaServedNow()) {
+					//ODOPTS (ClaimUpdateFeeForSecondary): after the claimprocs above are saved, so their in-memory copies cannot undo the new fee billed.
+					ClaimFeeForSecondary.UpdateForProcFeeChange(_procedure,_procedureOld.ProcFee);
+				}
 				if(_isEstimateRecompute
 					&& _procedure.ProcNumLab!=0//By definition of procedure.ProcNumLab, this will only happen in Canada and if ProcCur is a lab fee.
 					&& !Procedures.IsAttachedToClaim(_procedure.ProcNumLab))//If attached to a claim, then user should recreate claim because estimates will be inaccurate not matter what.

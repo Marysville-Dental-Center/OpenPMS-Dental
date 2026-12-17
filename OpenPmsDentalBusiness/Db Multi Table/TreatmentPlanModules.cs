@@ -309,9 +309,11 @@ namespace OpenPmsDentalBusiness {
 				//Only save to db if this is the active TP.  Inactive TPs should not change what is stored in the db, only what is displayed in the grid.
 				if(dateTimeTP==DateTime.Today && treatPlan.TPStatus==TreatPlanStatus.Active) {
 					//CLAIMS-MOVE-10 (E4): with the claims area served, the API recomputes and writes the plan's estimates (recomputeClaimEstimates).
+					//CLAIMS-MOVE-11 (G30): a scheduled procedure as of its appointment's date (TpEstimateDates), as computed above.
 					bool isServed=OpenPmsDentalBusiness.Api.ApiClaims.IsClaimsAreaServed();
 					if(isServed) {
-						ClaimEstimatesRouted.SaveTreatPlanEstimates(PatientCur.PatNum,_listClaimProcs,listProceduresForTPs);
+						ClaimEstimatesRouted.SaveTreatPlanEstimates(PatientCur.PatNum,_listClaimProcs,listProceduresForTPs,
+							x => tpEstimateDates.IsOnScheduledAppointment(x) ? tpEstimateDates.GetDateAsOf(x) : (DateTime?)null);
 					}
 					if(!isServed) {
 						ClaimProcs.Synch(ref _listClaimProcs,listClaimProcsOld);
@@ -353,9 +355,11 @@ namespace OpenPmsDentalBusiness {
 				//Only save to db if this is the active TP.  Inactive TPs should not change what is stored in the db, only what is displayed in the grid.
 				if(dateTimeTP==DateTime.Today && treatPlan.TPStatus==TreatPlanStatus.Active) {
 					//CLAIMS-MOVE-10 (E4): with the claims area served, the API recomputes and writes the plan's estimates (recomputeClaimEstimates).
+					//CLAIMS-MOVE-11 (G30): a scheduled procedure as of its appointment's date (TpEstimateDates), as computed above.
 					bool isServed=OpenPmsDentalBusiness.Api.ApiClaims.IsClaimsAreaServed();
 					if(isServed) {
-						ClaimEstimatesRouted.SaveTreatPlanEstimates(PatientCur.PatNum,_listClaimProcs,listProceduresForTPs);
+						ClaimEstimatesRouted.SaveTreatPlanEstimates(PatientCur.PatNum,_listClaimProcs,listProceduresForTPs,
+							x => tpEstimateDates.IsOnScheduledAppointment(x) ? tpEstimateDates.GetDateAsOf(x) : (DateTime?)null);
 					}
 					if(!isServed) {
 						ClaimProcs.Synch(ref _listClaimProcs,listClaimProcsOld);

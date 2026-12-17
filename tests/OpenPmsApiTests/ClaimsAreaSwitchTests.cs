@@ -33,7 +33,10 @@ namespace OpenPmsApi.Tests {
 				"IsRouted never routes it: IsClaimsAreaServed decides.");
 			Assert.AreEqual("2026121651",ApiRouting.GetStepLevel(ApiArea.Claims));
 			Assert.AreEqual((ApiClaims.ResourcePath,ApiClaims.FeatureClaimsArea),ApiRouting.GetFeature(ApiArea.Claims));
-			Assert.AreEqual(59,ApiRouting.GetOperationIds(ApiArea.Claims).Count,"Every claims operation the routed writers call (CLAIMS-MOVE-4 on).");
+			Assert.AreEqual(63,ApiRouting.GetOperationIds(ApiArea.Claims).Count,"Every claims operation the routed writers call (CLAIMS-MOVE-4 on).");
+			foreach(string operationId in new[] { "createClaimProcEstimate","createInsuranceAdjustment","requestEligibility","deleteEligibilityRequest" }) {
+				CollectionAssert.Contains(ApiClaims.OperationIds,operationId,"CLAIMS-MOVE-11 calls it (G27 to G29).");
+			}
 			foreach(string operationId in new[] { "reassignClaimReferences","deleteProcedureClaimProcs","saveInsuranceHistoryClaimProcs","updateMultiVisitClaims",
 				"transferClaimsPayAsTotal","transferInsuranceOverpayments","detachClaimProcsFromPayPlan","runClaimsMaintenanceCheck" })
 			{

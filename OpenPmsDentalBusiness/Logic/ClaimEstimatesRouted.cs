@@ -10,6 +10,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using CodeBase;
 using OpenPmsDentalBusiness.Api;
 
 namespace OpenPmsDentalBusiness {
@@ -22,14 +23,22 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Procedures.ComputeEstimates with saveToDb true: the API recomputes and writes the procedure's estimates; claimProcs is then what the
 		///program's own code leaves the caller. The caller's other arguments go as G13 gives them (CLAIMS-MOVE-8, MakeRecomputeRequestFor);
-		///dateHistory is the date the history list was read as of (SetCompleteInApptInList's appointment), null for today.</summary>
+		///dateHistory is the date the history list was read as of (SetCompleteInApptInList's appointment), null for today. procedureOptions
+		///(CLAIMS-MOVE-11): the steps the caller runs after this procedure's recompute, done by the API in the same call (ProcFeeOld: the secondary
+		///claims' fee update, E5; ProvNum: Set Complete's provider on every row of the procedure, E6); null for none.</summary>
 		public static void ComputeEstimates(Procedure proc,long patNum,ref List<ClaimProc> claimProcs,bool isInitialEntry,bool isClaimProcRemoveNeeded,
 			bool useProcDateOnProc,List<PatPlan>? patPlans=null,List<InsSub>? subList=null,List<ClaimProcHist>? histList=null,
-			List<ClaimProcHist>? loopList=null,bool isForOrtho=false,DateTime? dateHistory=null)
+			List<ClaimProcHist>? loopList=null,bool isForOrtho=false,DateTime? dateHistory=null,
+			RecomputeClaimEstimatesRequestProcedureOptionsItem? procedureOptions=null)
 		{
 			RecomputeClaimEstimatesRequest recomputeClaimEstimatesRequest=MakeRecomputeRequestFor(proc,patNum,claimProcs,isInitialEntry,
 				isClaimProcRemoveNeeded,useProcDateOnProc,patPlans,subList,histList,loopList,isForOrtho,dateHistory);
+			if(procedureOptions!=null) {
+				procedureOptions.ProcNum=proc.ProcNum;
+				recomputeClaimEstimatesRequest.ProcedureOptions=new List<RecomputeClaimEstimatesRequestProcedureOptionsItem> { procedureOptions };
+			}
 			RecomputeClaimEstimatesResponse recomputeClaimEstimatesResponse=ApiClaims.RecomputeEstimates(recomputeClaimEstimatesRequest);
+			LogSecondaryClaims(recomputeClaimEstimatesResponse);
 			claimProcs=ReadBack(patNum,recomputeClaimEstimatesRequest.ProcNums??new List<long> { proc.ProcNum },claimProcs,recomputeClaimEstimatesResponse,
 				isClaimProcRemoveNeeded);
 			if(SetTaxAmtsFromResponse(new List<Procedure> { proc },recomputeClaimEstimatesResponse)) {
@@ -75,6 +84,58 @@ namespace OpenPmsDentalBusiness {
 			recomputeClaimEstimatesRequest.IgnoreExistingClaimProcs=claimProcs.Any(x => x.ProcNum==proc.ProcNum) ? null : (bool?)true;
 			return recomputeClaimEstimatesRequest;
 		}
+
+		#region Procedure options (CLAIMS-MOVE-11: G30, E5, E6)
+		///<summary>E5: ProcFeeOld for a procedure whose fee a save changed (procFeeOld its fee before), as the program passes it to
+		///ClaimFeeForSecondary.UpdateForProcFeeChange; null when the fee did not change (the program's update then does nothing).</summary>
+		public static RecomputeClaimEstimatesRequestProcedureOptionsItem? MakeFeeChangeOptions(Procedure procedure,double procFeeOld) {
+			if(procedure.ProcNum==0 || CompareDouble.IsEqual(procFeeOld,procedure.ProcFee)) {
+				return null;
+			}
+			return new RecomputeClaimEstimatesRequestProcedureOptionsItem { ProcNum=procedure.ProcNum,ProcFeeOld=(decimal)Math.Round(procFeeOld,2) };
+		}
+
+		///<summary>E5 where the program calls ClaimFeeForSecondary.UpdateForProcFeeChange without a recompute just before it (the appointment's
+		///provider and fee update, Edit All Procedures for a procedure whose date did not change): recomputeClaimEstimates for the procedures whose
+		///fee changed, with their ProcFeeOld, after their save. The API recomputes their estimates first (the operation has no step without it: a
+		///deviation, design section 8) and then each unsent secondary claim of theirs as CalculateAndUpdateSecondaries does, with the ClaimEdit log,
+		///under ClaimUpdateFeeForSecondary. Nothing is sent when no fee changed. Returns the secondary claims the API recalculated. Throws
+		///ApiException.</summary>
+		public static List<long> UpdateSecondaryClaimsForFeeChange(long patNum,List<(Procedure procedure,double procFeeOld)> listProcedures) {
+			List<RecomputeClaimEstimatesRequestProcedureOptionsItem> listOptions=listProcedures
+				.Select(x => MakeFeeChangeOptions(x.procedure,x.procFeeOld)).Where(x => x!=null).Select(x => x!)
+				.GroupBy(x => x.ProcNum).Select(x => x.First()).ToList();
+			if(listOptions.Count==0) {
+				return new List<long>();
+			}
+			RecomputeClaimEstimatesRequest recomputeClaimEstimatesRequest=ApiClaims.MakeRecomputeRequest(patNum,listOptions.Select(x => x.ProcNum),
+				false,false,false);
+			recomputeClaimEstimatesRequest.ProcedureOptions=listOptions;
+			RecomputeClaimEstimatesResponse recomputeClaimEstimatesResponse=ApiClaims.RecomputeEstimates(recomputeClaimEstimatesRequest);
+			LogSecondaryClaims(recomputeClaimEstimatesResponse);
+			return recomputeClaimEstimatesResponse.SecondaryClaimNums??new List<long>();
+		}
+
+		///<summary>The secondary claims the API recalculated for a fee change, logged by number (the program's ClaimEdit log is the API's).</summary>
+		private static void LogSecondaryClaims(RecomputeClaimEstimatesResponse recomputeClaimEstimatesResponse) {
+			if((recomputeClaimEstimatesResponse.SecondaryClaimNums?.Count??0)==0) {
+				return;
+			}
+			ApiLog.Write("CLAIMS-MOVE: recomputeClaimEstimates recalculated the secondary claims "
+				+string.Join(",",recomputeClaimEstimatesResponse.SecondaryClaimNums!.Select(x => x.ToString(System.Globalization.CultureInfo.InvariantCulture)))
+				+" for a fee change.");
+		}
+
+		///<summary>E6: Set Complete's ClaimProcs.SetProvForProc with the claims area served: the API set the provider on the procedure's rows in the
+		///recompute (ProvNum); the caller's rows take it in memory as the program's code leaves them, nothing written here.</summary>
+		public static void SetProvForProcInMemory(Procedure procedure,List<ClaimProc> listClaimProcs) {
+			for(int i=0;i<listClaimProcs.Count;i++) {
+				if(listClaimProcs[i].ProcNum==procedure.ProcNum && listClaimProcs[i].ProvNum!=procedure.ProvNum) {
+					listClaimProcs[i].ProvNum=procedure.ProvNum;
+				}
+			}
+		}
+		#endregion Procedure options (CLAIMS-MOVE-11: G30, E5, E6)
 
 		private static long GetPlanNum(PatPlan patPlan,List<InsSub>? subList) {
 			InsSub? insSub=subList?.FirstOrDefault(x => x.InsSubNum==patPlan.InsSubNum);

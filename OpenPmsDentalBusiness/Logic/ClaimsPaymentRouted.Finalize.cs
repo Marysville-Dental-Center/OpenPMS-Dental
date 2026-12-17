@@ -13,14 +13,15 @@ namespace OpenPmsDentalBusiness {
 		///<summary>The program's Finalize Payment and Create Check before their windows (ClaimPayments.Insert, AttachAllOutstandingToPayment, the
 		///CheckAmt update) through createClaimPaymentBatch: finalizeClaimNum the claim it is finalized from, isThisClaimOnly for This Claim Only,
 		///clinicNum Create Check's row's clinic (null: the claim's). The payment read back (funcRead) with its CheckAmt; null with errorText in the
-		///API's words when it refused (nothing made: no row to attach, Batch Insurance only, no received payment).</summary>
+		///API's words when it refused (nothing made: no row to attach, Batch Insurance only, no received payment). source (CLAIMS-MOVE-11):
+		///ApiClaims.SourceUnfinalizedInsPay from Create Check, whose nothing to attach words name its own preference.</summary>
 		public static ClaimPayment? CreateFinalizePayment(long finalizeClaimNum,bool isThisClaimOnly,long? clinicNum,Func<long,ClaimPayment?> funcRead,
-			out string errorText)
+			out string errorText,string? source=null)
 		{
 			errorText="";
 			Api.ClaimPayment claimPaymentApi;
 			try {
-				claimPaymentApi=ApiClaims.CreateClaimPaymentBatchFinalize(finalizeClaimNum,isThisClaimOnly,clinicNum);
+				claimPaymentApi=ApiClaims.CreateClaimPaymentBatchFinalize(finalizeClaimNum,isThisClaimOnly,clinicNum,source);
 			}
 			catch(ApiException ex) {
 				ApiLog.Write("CLAIMS-MOVE: createClaimPaymentBatch (finalize claim "+finalizeClaimNum.ToString(CultureInfo.InvariantCulture)

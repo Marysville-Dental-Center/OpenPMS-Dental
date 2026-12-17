@@ -118,6 +118,7 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("/claimattaches",callAttach.Path);
 			Assert.AreEqual(90L,(long)callAttach.BodyJson!["ClaimNum"]!);
 			Assert.AreEqual("MedicalEOB_eob-synthetic.pdf",(string)callAttach.BodyJson!["DisplayedFileName"]!);
+			Assert.AreEqual(true,(bool)callAttach.BodyJson!["MedicalEob"]!,"The claim's EoB flag and the ClaimEdit log by the API (G26).");
 			string actualFileName=(string)callAttach.BodyJson!["ActualFileName"]!;
 			StringAssert.EndsWith(actualFileName,".pdf");
 			Assert.IsTrue(File.Exists(Path.Combine(_dirAttach,actualFileName)),"The file copied into the claim attachment folder by the program.");

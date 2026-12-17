@@ -126,9 +126,10 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>ClaimAttaches.AttachFileToClaim with the claims area served: the file copied into the claim attachment folder under a new name, as
-		///the program copies it, then the claim's attachment row through createClaimAttach. The claim's EoB paperwork flag and the ClaimEdit security
-		///log are not written (createClaimAttach in OpenPMS-Dental-API 66adf61 makes the row only; G26). Throws ODException with the program's words,
-		///or the API's when it refuses (the copied file is removed again then).</summary>
+		///the program copies it, then the claim's attachment row through createClaimAttach with MedicalEob (CLAIMS-MOVE-11, G26): the API puts EoB
+		///first in the claim's AttachedFlags, saves the claim and writes the ClaimEdit log "Medical EOB attached to the claim from {date}: {name}", as
+		///the program does. Throws ODException with the program's words, or the API's when it refuses (the copied file is removed again then).
+		///</summary>
 		public static void AttachFileRouted(long claimNum,string sourceFilePath,string displayedFileName) {
 			if(FuncGetAttachPathOverride==null && PrefC.AtoZfolderUsed!=DataStorageType.LocalAtoZ) {
 				throw new ODException(Lans.g("ClaimAttaches","Claim attachments need the A to Z images folder."));
@@ -145,7 +146,7 @@ namespace OpenPmsDentalBusiness {
 			File.Copy(sourceFilePath,pathCopied);
 			try {
 				ApiClaims.CreateClaimAttach(claimNum,actualFileName,
-					string.IsNullOrWhiteSpace(displayedFileName) ? Path.GetFileName(sourceFilePath) : displayedFileName);
+					string.IsNullOrWhiteSpace(displayedFileName) ? Path.GetFileName(sourceFilePath) : displayedFileName,isMedicalEob:true);
 			}
 			catch(ApiException ex) {
 				ApiLog.Write("CLAIMS-MOVE: createClaimAttach for claim "+claimNum.ToString(CultureInfo.InvariantCulture)+" refused: "+ex.ToLogLine());

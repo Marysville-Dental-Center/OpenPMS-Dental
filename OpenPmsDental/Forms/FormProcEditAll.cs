@@ -288,7 +288,7 @@ namespace OpenPmsDental {
 		///Outs new ClaimProcs added by Procedures.ComputeEstimates, listClaimProcs will contain any added claimProcs.</summary>
 		private void RecomputeEstimates(Procedure procedure,List<ClaimProc> listClaimProcs,out List<ClaimProc> listNewClaimProcs,
 			OrthoProcLink orthoProcLink,OrthoCase orthoCase,OrthoSchedule orthoSchedule,List<OrthoProcLink> listOrthoProcLinksForOrthoCase,
-			bool isSaveToDbServed=false)
+			bool isSaveToDbServed=false,double? procFeeOldServed=null)
 		{ 
 			List<ClaimProc> listClaimProcsOrig=new List<ClaimProc>(listClaimProcs);
 			Patient patient=Patients.GetPat(procedure.PatNum);
@@ -306,8 +306,32 @@ namespace OpenPmsDental {
 			Procedures.ComputeEstimates(procedure,patient.PatNum,ref listClaimProcs,false,listInsPlans,listPatPlans,listBenefits,listClaimProcHists,
 				new List<ClaimProcHist> { },isSaveToDb,patient.Age,listInsSubs
 				,useProcDateOnProc:true,
-				orthoProcLink:orthoProcLink,orthoCase:orthoCase,orthoSchedule:orthoSchedule,listOrthoProcLinksForOrthoCase:listOrthoProcLinksForOrthoCase);
+				orthoProcLink:orthoProcLink,orthoCase:orthoCase,orthoSchedule:orthoSchedule,listOrthoProcLinksForOrthoCase:listOrthoProcLinksForOrthoCase,
+				procFeeOldServed:procFeeOldServed);
 			listNewClaimProcs=listClaimProcs.Except(listClaimProcsOrig).ToList();
+		}
+
+		///<summary>CLAIMS-MOVE-11 (E5): the secondary claims' fee update of the procedures whose fee this save changed and that the save did not
+		///recompute (listProcNumsDone: those it did, with their ProcFeeOld), through recomputeClaimEstimates; a refusal shown in the API's words.
+		///</summary>
+		private void UpdateSecondaryClaimsRouted(List<long> listProcNumsDone) {
+			List<(Procedure procedure,double procFeeOld)> listProcedures=new List<(Procedure procedure,double procFeeOld)>();
+			for(int i=0;i<ListProcedures.Count;i++) {
+				Procedure procedureBefore=_listProceduresOld.Find(x => x.ProcNum==ListProcedures[i].ProcNum);
+				if(procedureBefore!=null && !listProcNumsDone.Contains(ListProcedures[i].ProcNum)) {
+					listProcedures.Add((ListProcedures[i],procedureBefore.ProcFee));
+				}
+			}
+			if(listProcedures.Count==0) {
+				return;
+			}
+			try {
+				ClaimEstimatesRouted.UpdateSecondaryClaimsForFeeChange(listProcedures[0].procedure.PatNum,listProcedures);
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				OpenPmsDentalBusiness.Api.ApiLog.Write("CLAIMS-MOVE: recomputeClaimEstimates (fee change) refused: "+ex.ToLogLine());
+				MessageBox.Show(this,ClaimsAreaRouted.GetUserText(ex));
+			}
 		}
 
 		///<summary>CLAIMS-MOVE-9: the rows of a procedure this save changed in memory (provider, clinic), each through saveClaimProc with the window's
@@ -337,6 +361,7 @@ namespace OpenPmsDental {
 			//recomputeClaimEstimates, each after its procedure is saved; the rows as read, to tell which changed.
 			bool isClaimsAreaServed=ClaimsOutsideRouted.IsServedNow();
 			List<ClaimProc> listClaimProcsRead=listClaimProcsAll.Select(x => x.Copy()).ToList();
+			List<long> listProcNumsFeeUpdatedServed=new List<long>();//CLAIMS-MOVE-11 (E5): the procedures recomputed with their ProcFeeOld.
 			//Get data for any OrthoCases that may be linked to procs in ProcList
 			List<OrthoCase> listOrthoCases=OrthoCases.Refresh(patNum);
 			List<OrthoProcLink> listOrthoProcLinksAllForPat=OrthoProcLinks.GetManyByOrthoCases(listOrthoCases.Select(x=>x.OrthoCaseNum).ToList());
@@ -455,8 +480,13 @@ namespace OpenPmsDental {
 							ClaimProcs.InsertMany(listClaimProcs);//Only insert claimProcs that were newly added.
 						}
 						else {
+							//CLAIMS-MOVE-11 (E5): the secondary claims' fee update with this recompute (ProcFeeOld), after it, as the program runs it after
+							//UpdateMany below.
 							RecomputeEstimates(ListProcedures[i],listClaimProcsForProc,out listClaimProcs,orthoProcLink,orthoCase,orthoSchedule,listOrthoProcLinksForOrthoCase,
-								isSaveToDbServed:true);
+								isSaveToDbServed:true,procFeeOldServed:procedureOld?.ProcFee);
+							if(procedureOld!=null) {
+								listProcNumsFeeUpdatedServed.Add(ListProcedures[i].ProcNum);
+							}
 						}
 					}
 				}
@@ -464,11 +494,17 @@ namespace OpenPmsDental {
 			if(!isClaimsAreaServed) {
 				ClaimProcs.UpdateMany(listClaimProcsAll);//Does not contain new claimProcs.
 			}
-			//ODOPTS (ClaimUpdateFeeForSecondary): after UpdateMany, so the in-memory claimprocs cannot write the old fee billed back, as in FormProcEdit.
-			for(int i=0;i<ListProcedures.Count;i++) {
-				Procedure procedureOld=_listProceduresOld.Find(x => x.ProcNum==ListProcedures[i].ProcNum);
-				if(procedureOld!=null) {
-					ClaimFeeForSecondary.UpdateForProcFeeChange(ListProcedures[i],procedureOld.ProcFee);
+			if(isClaimsAreaServed) {
+				//CLAIMS-MOVE-11 (E5): the procedures not recomputed above (their date did not change) through recomputeClaimEstimates with ProcFeeOld.
+				UpdateSecondaryClaimsRouted(listProcNumsFeeUpdatedServed);
+			}
+			if(!isClaimsAreaServed) {
+				//ODOPTS (ClaimUpdateFeeForSecondary): after UpdateMany, so the in-memory claimprocs cannot write the old fee billed back, as in FormProcEdit.
+				for(int i=0;i<ListProcedures.Count;i++) {
+					Procedure procedureOld=_listProceduresOld.Find(x => x.ProcNum==ListProcedures[i].ProcNum);
+					if(procedureOld!=null) {
+						ClaimFeeForSecondary.UpdateForProcFeeChange(ListProcedures[i],procedureOld.ProcFee);
+					}
 				}
 			}
 			Recalls.Synch(patNum);

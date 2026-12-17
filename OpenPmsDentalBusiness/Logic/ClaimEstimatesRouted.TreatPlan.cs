@@ -7,6 +7,7 @@
 // new row takes the number the API gave it, a row marked DoDelete leaves the list.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using OpenPmsDentalBusiness.Api;
@@ -15,13 +16,28 @@ namespace OpenPmsDentalBusiness {
 	public static partial class ClaimEstimatesRouted {
 		///<summary>recomputeClaimEstimates' body for the treatment plan's save: the plan's procedures in its order, the Canadian labs left to their
 		///parents (the loop skips them), Cumulative (the loop list) when there is more than one, History (the module's history list); the module's
-		///computation passes no isClaimProcRemoveNeeded (Synch then takes the deleted rows out). The dates are the API's default, today: the save runs
-		///only for a plan dated today.</summary>
-		public static RecomputeClaimEstimatesRequest MakeTreatPlanRequest(long patNum,List<Procedure> listProceduresForTp) {
-			List<long> listProcNums=listProceduresForTp.Where(x => x.ProcNumLab==0).Select(x => x.ProcNum).ToList();
+		///computation passes no isClaimProcRemoveNeeded (Synch then takes the deleted rows out). CLAIMS-MOVE-11 (G30): funcEstimateDate gives the date
+		///a procedure is estimated as of when it is not today (TpEstimateDates: a procedure on a scheduled appointment, the appointment's date), sent
+		///as its EstimateDate; the others are the API's default, today (the save runs only for a plan dated today).</summary>
+		public static RecomputeClaimEstimatesRequest MakeTreatPlanRequest(long patNum,List<Procedure> listProceduresForTp,
+			Func<Procedure,DateTime?>? funcEstimateDate=null)
+		{
+			List<Procedure> listProceduresComputed=listProceduresForTp.Where(x => x.ProcNumLab==0).ToList();
+			List<long> listProcNums=listProceduresComputed.Select(x => x.ProcNum).ToList();
 			RecomputeClaimEstimatesRequest recomputeClaimEstimatesRequest=ApiClaims.MakeRecomputeRequest(patNum,listProcNums,false,false,false);
 			recomputeClaimEstimatesRequest.History=true;
 			recomputeClaimEstimatesRequest.Cumulative=(recomputeClaimEstimatesRequest.ProcNums?.Count??0)>1 ? (bool?)true : null;
+			if(funcEstimateDate!=null) {
+				List<RecomputeClaimEstimatesRequestProcedureOptionsItem> listOptions=new List<RecomputeClaimEstimatesRequestProcedureOptionsItem>();
+				foreach(Procedure procedure in listProceduresComputed) {
+					DateTime? dateEstimate=funcEstimateDate(procedure);
+					if(procedure.ProcNum>0 && dateEstimate.HasValue && dateEstimate.Value.Year>1880 && listOptions.All(x => x.ProcNum!=procedure.ProcNum)) {
+						listOptions.Add(new RecomputeClaimEstimatesRequestProcedureOptionsItem { ProcNum=procedure.ProcNum,
+							EstimateDate=DateOnly.FromDateTime(dateEstimate.Value) });
+					}
+				}
+				recomputeClaimEstimatesRequest.ProcedureOptions=listOptions.Count==0 ? null : listOptions;
+			}
 			return recomputeClaimEstimatesRequest;
 		}
 
@@ -30,8 +46,10 @@ namespace OpenPmsDentalBusiness {
 		///plan and subscription that the list does not hold yet, and the rows marked DoDelete leave the list, as Synch leaves it. The values in the
 		///list stay the preview's (what the module shows). Nothing is sent when the plan has no procedure the loop computes. Throws ApiException.
 		///</summary>
-		public static void SaveTreatPlanEstimates(long patNum,List<ClaimProc> listClaimProcs,List<Procedure> listProceduresForTp) {
-			RecomputeClaimEstimatesRequest recomputeClaimEstimatesRequest=MakeTreatPlanRequest(patNum,listProceduresForTp);
+		public static void SaveTreatPlanEstimates(long patNum,List<ClaimProc> listClaimProcs,List<Procedure> listProceduresForTp,
+			Func<Procedure,DateTime?>? funcEstimateDate=null)
+		{
+			RecomputeClaimEstimatesRequest recomputeClaimEstimatesRequest=MakeTreatPlanRequest(patNum,listProceduresForTp,funcEstimateDate);
 			if(recomputeClaimEstimatesRequest.ProcNums!=null) {
 				ApiClaims.RecomputeEstimates(recomputeClaimEstimatesRequest);
 				List<ClaimProc> listClaimProcsNew=listClaimProcs.FindAll(x => x.ClaimProcNum==0 && !x.DoDelete);

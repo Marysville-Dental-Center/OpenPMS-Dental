@@ -181,8 +181,9 @@ namespace OpenPmsDental {
 			Family famCur=Patients.GetFamily(unfinalPay.PatientCur.PatNum);
 			ClaimPayment claimPayment=null;
 			if(isServed) {
+				//CLAIMS-MOVE-11: Source UnfinalizedInsPay, so nothing to attach is refused in Create Check's own words.
 				claimPayment=ClaimsPaymentRouted.CreateFinalizePayment(unfinalPay.ClaimCur.ClaimNum,false,unfinalPay.ClinicCur.ClinicNum,ClaimPayments.GetOne,
-					out string errorText);
+					out string errorText,OpenPmsDentalBusiness.Api.ApiClaims.SourceUnfinalizedInsPay);
 				if(claimPayment==null) {
 					MessageBox.Show(this,errorText);
 					return;

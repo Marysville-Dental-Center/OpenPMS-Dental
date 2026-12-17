@@ -102,11 +102,10 @@ true. The API asks it itself (the specification's session, 2026-12-17); only the
 - The transport keeps a question's code with dots between its parts (`ApiTransport.CleanQuestionCode`: a to z, 0 to 9, `_` and `.`, at most
   80 characters, not starting or ending with a dot); a code was letters, digits and `_` only, so these questions were dropped as refusals.
 - The switch adds `createClaimAttach` to the operations it requires (48).
-- *Deviations (G26, open):* the pinned specification (66adf61) names the medical EOB among the questions of `receiveEraClaim` and `Step`
-  `Others` but gives neither the codes nor their choices, and `createClaimAttach` makes the row only: for a picked file, and in Edit Claim's
-  served prompt, the claim's `EoB` paperwork flag (`AttachedFlags`) and the `ClaimEdit` security log "Medical EOB attached to the claim from"
-  are not written; and a picked file is attached after the write, so a next insurance's claim the Send answer sent went without it (the
-  program attaches it before sending).
+- *Deviation (G26):* a picked file is attached after the write, so a next insurance's claim the Send answer sent went without it (the
+  program attaches it before sending). The claim's `EoB` paperwork flag (`AttachedFlags`) and the `ClaimEdit` security log "Medical EOB
+  attached to the claim from" are written by the API since [CLAIMS-MOVE-11](CLAIMS-MOVE-11.md) (`createClaimAttach` with `MedicalEob`,
+  OpenPMS-Dental-API 8d73825), and the codes and choices are the specification's.
 - **Tests:** `OpenPmsApiTests.ClaimsMedicalEobApiTests` (8: the codes; Yes, then No to the files, the picked file copied and attached after
   the save; a Yes with no files question picked before the next claim and the last one after the save; no A to Z folder; a refused save
   attaching nothing; `createClaimAttach` refused, the copy removed; Step Others' medical EOB and Print answer printed after, and nothing printed

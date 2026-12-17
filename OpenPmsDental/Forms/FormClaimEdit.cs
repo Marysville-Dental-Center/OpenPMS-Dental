@@ -2289,12 +2289,16 @@ namespace OpenPmsDental{
 			_listClaimProcs=ClaimProcs.Refresh(_patient.PatNum);
 			List<ClaimProc> listClaimProcsOriginal=_listClaimProcs.Where(x => x.ClaimNum==_claim.ClaimNum).ToList();
 			//Update the multi-visit groups
-			for(int i=0;i<_listClaimProcs.Count;i++) {
-				if(_listClaimProcs[i].ProcNum==0) {
-					continue;//Not strictly necessary, because GetOneProc() would return an empty object. However, more efficient to skip.
+			//CLAIMS-MOVE-11 (E8): served, splitClaim updates them for the patient's procedures inside the operation (UpdateGroupForProc, then the
+			//in-process claims set back to W), so the program's loop and its updateMultiVisitClaims calls do not run.
+			if(!isServed) {
+				for(int i=0;i<_listClaimProcs.Count;i++) {
+					if(_listClaimProcs[i].ProcNum==0) {
+						continue;//Not strictly necessary, because GetOneProc() would return an empty object. However, more efficient to skip.
+					}
+					Procedure procedure=Procedures.GetOneProc(_listClaimProcs[i].ProcNum,false);
+					ProcMultiVisits.UpdateGroupForProc(procedure.ProcNum,procedure.ProcStatus);
 				}
-				Procedure procedure=Procedures.GetOneProc(_listClaimProcs[i].ProcNum,false);
-				ProcMultiVisits.UpdateGroupForProc(procedure.ProcNum,procedure.ProcStatus);
 			}
 			if(!listClaimProcsOriginal.Exists(x => ProcMultiVisits.IsProcInProcess(x.ProcNum)) && _claim.ClaimStatus=="I") {
 				_claim.ClaimStatus="W";

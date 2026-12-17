@@ -1942,7 +1942,12 @@ namespace OpenPmsDentalBusiness {
 				}
 			}
 			Sync(listProcNew,listProcOrig);
-			if(isUpdatingFees) {
+			//CLAIMS-MOVE-11 (E5): with the claims area served, the secondary claims' fee update through recomputeClaimEstimates (ProcFeeOld).
+			bool isClaimsAreaServed=isUpdatingFees && ClaimsOutsideRouted.IsServedNow();
+			if(isClaimsAreaServed) {
+				ClaimEstimatesRouted.UpdateSecondaryClaimsForFeeChange(apt.PatNum,listProcNew.Select((x,i) => (x,listProcOrig[i].ProcFee)).ToList());
+			}
+			if(isUpdatingFees && !isClaimsAreaServed) {
 				//ODOPTS (ClaimUpdateFeeForSecondary): a completed procedure on a primary claim can be re-priced here too. Nothing here saves claimprocs.
 				for(int i=0;i<listProcNew.Count;i++) {
 					ClaimFeeForSecondary.UpdateForProcFeeChange(listProcNew[i],listProcOrig[i].ProcFee);
@@ -2098,7 +2103,13 @@ namespace OpenPmsDentalBusiness {
 							procCur,procFeeHelper.ListBenefitsPrimary,procFeeHelper.ListFees);
 					}
 					Update(procCur,procOld);//Update fields if needed.
-					if(doUpdateProcFees) {
+					//CLAIMS-MOVE-11 (E5): with the claims area served, the secondary claims' fee update through recomputeClaimEstimates (ProcFeeOld).
+					bool isFeeUpdateServed=doUpdateProcFees && ClaimsOutsideRouted.IsServedNow();
+					if(isFeeUpdateServed) {
+						ClaimEstimatesRouted.UpdateSecondaryClaimsForFeeChange(procCur.PatNum,
+							new List<(Procedure procedure,double procFeeOld)> { (procCur,procOld.ProcFee) });
+					}
+					if(doUpdateProcFees && !isFeeUpdateServed) {
 						//ODOPTS (ClaimUpdateFeeForSecondary): a re-priced completed procedure updates its unsent secondary claims, as in the procedure window.
 						ClaimFeeForSecondary.UpdateForProcFeeChange(procCur,procOld.ProcFee);
 					}
@@ -3526,16 +3537,20 @@ namespace OpenPmsDentalBusiness {
 			OrthoSchedule orthoSchedule=null,
 			List<OrthoProcLink> listOrthoProcLinksForOrthoCase=null,
 			BlueBookEstimateData blueBookEstimateData=null,
-			List<long> listApptNums=null) 
+			List<long> listApptNums=null,
+			double? procFeeOldServed=null) 
 		{
 			Meth.NoCheckMiddleTierRole();
 			//CLAIMS-MOVE-2 and -8 (docs/specs/claims-move-program.md, section 7): with the claims area served by the OpenPMS API, a saving computation is
 			//the API's (recomputeClaimEstimates, after the caller's own save, with the caller's plans, history and loop list: G13); the computation that
-			//saves nothing is its preview (previewClaimEstimates), which writes nothing.
+			//saves nothing is its preview (previewClaimEstimates), which writes nothing. CLAIMS-MOVE-11 (E5): procFeeOldServed, the procedure's fee
+			//before the caller's save, makes the API run the caller's ClaimFeeForSecondary.UpdateForProcFeeChange after the recompute (served only;
+			//the caller runs the program's own update when the area is not served).
 			if(OpenPmsDentalBusiness.Api.ApiClaims.IsClaimsAreaServed()) {
 				if(saveToDb) {
 					ClaimEstimatesRouted.ComputeEstimates(proc,patNum,ref claimProcs,isInitialEntry,isClaimProcRemoveNeeded,useProcDateOnProc,
-						patPlans,subList,histList,loopList,isForOrtho);
+						patPlans,subList,histList,loopList,isForOrtho,
+						procedureOptions:procFeeOldServed.HasValue ? ClaimEstimatesRouted.MakeFeeChangeOptions(proc,procFeeOldServed.Value) : null);
 					return;
 				}
 				ClaimEstimatesRouted.PreviewEstimates(proc,patNum,claimProcs,isInitialEntry,isClaimProcRemoveNeeded,useProcDateOnProc,patPlans,histList,loopList);
@@ -4474,8 +4489,10 @@ namespace OpenPmsDentalBusiness {
 				}
 				if(isClaimsAreaServed) {
 					//CLAIMS-MOVE-8 (G13): the history as of the appointment's date, as GetHistList read it above (the ortho case is the API's to read).
+					//CLAIMS-MOVE-11 (E6): the procedure's provider set on every row of it after the recompute (SetProvForProc below), by the API.
 					ClaimEstimatesRouted.ComputeEstimates(procCur,apt.PatNum,ref claimProcList,false,false,false,patPlans,subList,histList,loopList,
-						isForOrtho:false,dateHistory:apt.AptDateTime);
+						isForOrtho:false,dateHistory:apt.AptDateTime,
+						procedureOptions:new OpenPmsDentalBusiness.Api.RecomputeClaimEstimatesRequestProcedureOptionsItem { ProvNum=procCur.ProvNum });
 				}
 				else if(isProcLinkedToOrthoCase) {//If proc was linked to orthoCase, Pass ortho case objects to ComputeEstimates.
 					ComputeEstimates(procCur,apt.PatNum,ref claimProcList,false,planList,patPlans,benefitList,
@@ -4497,7 +4514,12 @@ namespace OpenPmsDentalBusiness {
 				//Remove any from the histList that were just added to the loopList. This is needed so we don't count the estimated amounts twice (histList and loopList)
 				histList.RemoveAll(x => x.ProcNum==procCur.ProcNum
 					&& listClaimProcHistToAdd.Any(y => y.PatNum==x.PatNum && y.PlanNum==x.PlanNum && y.InsSubNum==x.InsSubNum));
-				ClaimProcs.SetProvForProc(procCur,claimProcList);
+				if(isClaimsAreaServed) {//CLAIMS-MOVE-11 (E6): the API set it with the recompute; the rows in memory as the program leaves them.
+					ClaimEstimatesRouted.SetProvForProcInMemory(procCur,claimProcList);
+				}
+				if(!isClaimsAreaServed) {
+					ClaimProcs.SetProvForProc(procCur,claimProcList);
+				}
 				//Add provnum to list to create an encounter later. Done to limit calls to DB from Encounters.InsertDefaultEncounter().
 				if(procOld.ProcStatus!=ProcStat.C) {//check for distinct later.
 					encounterProvNums.Add(procCur.ProvNum);

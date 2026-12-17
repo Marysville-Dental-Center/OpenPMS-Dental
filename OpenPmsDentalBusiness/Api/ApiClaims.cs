@@ -49,6 +49,8 @@ namespace OpenPmsDentalBusiness.Api {
 			"transferInsuranceOverpayments","detachClaimProcsFromPayPlan","runClaimsMaintenanceCheck",
 			//CLAIMS-MOVE-10: a preauthorization's rows set back to Preauth (E7), Overpaid/Underpaid and To Supplemental (E2).
 			"updateClaimProc","setPendingSupplementalClaimProc",
+			//CLAIMS-MOVE-11: Edit Procedure's Add Estimate (G27), Edit Insurance Adjustment's Add (G28), eligibility and its Delete (G29).
+			"createClaimProcEstimate","createInsuranceAdjustment","requestEligibility","deleteEligibilityRequest",
 		};
 
 		///<summary>The operations of the setting's owner (getClaimsOwner, setClaimsOwner): Setup changes the setting through them once listed.</summary>

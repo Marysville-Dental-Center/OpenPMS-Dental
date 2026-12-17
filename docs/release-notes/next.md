@@ -66,12 +66,15 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   history and the procedures before them, as before ([port note CLAIMS-MOVE-8](../port-notes/CLAIMS-MOVE-8.md)). The writers outside
   the claim windows go through the API too: merging plans, carriers, providers and referrals, a subscriber's plan change or delete, a
   deleted procedure's estimates, insurance history, multi-visit groups, income transfers, the family balancer's insurance overpayments, a
-  payment plan's delete, Database Maintenance's claim fixes, Ortho Auto Claims, repeat charges' claims and Edit All Procedures' save; Edit
-  Procedure's Add Estimate is not available with the API keeping the claims yet ([port note CLAIMS-MOVE-9](../port-notes/CLAIMS-MOVE-9.md)).
-  Edit Claim's Delete, Overpaid/Underpaid and To Supplemental, the Insurance Plan window's adjustment Delete and the Treatment Plan
-  module's saved estimates go through the API as well; with it keeping the claims, the program retrieves no clearinghouse reports (the
-  API imports them), and adding or changing an insurance adjustment and an eligibility request from Open PMS are not available yet
-  ([port note CLAIMS-MOVE-10](../port-notes/CLAIMS-MOVE-10.md)).
+  payment plan's delete, Database Maintenance's claim fixes, Ortho Auto Claims, repeat charges' claims and Edit All Procedures' save
+  ([port note CLAIMS-MOVE-9](../port-notes/CLAIMS-MOVE-9.md)). Edit Claim's Delete, Overpaid/Underpaid and To Supplemental, the
+  Insurance Plan window's adjustment Delete and the Treatment Plan module's saved estimates go through the API as well; with it keeping the
+  claims, the program retrieves no clearinghouse reports (the API imports them)
+  ([port note CLAIMS-MOVE-10](../port-notes/CLAIMS-MOVE-10.md)). The last ones follow: Edit Procedure's Add Estimate, adding and changing
+  an insurance adjustment, eligibility requests and their Delete, a scheduled procedure's treatment plan estimate as of its appointment,
+  the secondary claims' update after a fee change, Set Complete's provider on the estimates and a medical EOB's paperwork flag; each call
+  is checked against the permission the program checks in its window, and when a merge's claims update fails the program offers Retry
+  ([port note CLAIMS-MOVE-11](../port-notes/CLAIMS-MOVE-11.md)).
 - **Claims to Send says what kind of failure a claim had**: a failed claim's reason starts with its kind (the payer's site was down, the
   payer refused it, it may be with the payer, the site needs a person, the OpenPMS API could not work the site) and whether it goes again
   by itself, before the OpenPMS API's own reason; Retry's question says the same, and a held claim waiting for its attachments says so

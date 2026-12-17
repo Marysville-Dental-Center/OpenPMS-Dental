@@ -59,11 +59,14 @@ namespace OpenPmsDentalBusiness.Api {
 		}
 
 		///<summary>deleteClaimWithProcedures with the claim's ETag read now (getClaim): the program's claim delete (its procedures back to estimates or
-		///removed, its transactions detached, the security log). Throws ApiException (409 with the program's words when refused).</summary>
-		public static void DeleteClaimWithProcedures(long claimNum) {
+		///removed, its transactions detached, the security log). context (CLAIMS-MOVE-11): ContextEditClaim for Edit Claim's Delete (a
+		///preauthorization's then needs ClaimView only); null for Send Claims' (ClaimDelete). Throws ApiException (409 with the program's words when
+		///refused).</summary>
+		public static void DeleteClaimWithProcedures(long claimNum,string? context=null) {
 			Dictionary<string,long> dictPath=PathClaim(claimNum);
 			ApiResponse<Claim> apiResponseRead=Send<Claim>(new ApiCall(ApiOperations.GetClaim) { PathValues=dictPath });
-			Send<ApiEmpty>(new ApiCall(ApiOperations.DeleteClaimWithProcedures) { PathValues=dictPath,IfMatch=apiResponseRead.ETag });
+			Send<ApiEmpty>(new ApiCall(ApiOperations.DeleteClaimWithProcedures) { PathValues=dictPath,IfMatch=apiResponseRead.ETag,
+				Query=QueryContext(context) });
 		}
 
 		///<summary>retryClaim: the claim's failed delivery sent again (on channel when given) and the claim marked sent as a send marks it.</summary>

@@ -35,10 +35,49 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		#region Merges and moves (G8)
+		///<summary>The words of the Retry question when the claims area's part of a merge or move failed.</summary>
+		public const string MessageRetryReassign="The OpenPMS API could not update the claims for this change. Retry?";
+
+		///<summary>CLAIMS-MOVE-11: the program's asker for the Retry question of a merge or move (Yes: retry), set once at start-up as
+		///ClaimsNextInsurance.FuncAskProgram is; null where no one can be asked (the failure is then thrown, as before).</summary>
+		public static Func<string,bool>? FuncAskRetryProgram { get; set; }
+
+		///<summary>CLAIMS-MOVE-11: runs the claims area's part of a merge or move (reassignClaimReferences, safe to repeat), which comes after the
+		///program has written its own tables. When it fails (not answering, a server error; a refusal, 409 or 422, is thrown at once, as retrying
+		///gets the same answer) staff are asked funcAsk (null: FuncAskRetryProgram) whether to retry: Yes calls again; No leaves it, logged with
+		///the IDs only, and gives back null (or throws the failure when isThrowOnCancel, or when no one can be asked).</summary>
+		public static T? RunWithRetry<T>(Func<T> funcCall,string what,bool isThrowOnCancel=false,Func<string,bool>? funcAsk=null) where T:class {
+			Func<string,bool>? funcAskUsed=funcAsk??FuncAskRetryProgram;
+			while(true) {
+				try {
+					return funcCall();
+				}
+				catch(ApiException ex) when(ex.Status!=409 && ex.Status!=422) {
+					ApiLog.Write("CLAIMS-MOVE: reassignClaimReferences ("+what+") failed: "+ex.ToLogLine());
+					if(funcAskUsed==null) {
+						throw;
+					}
+					if(funcAskUsed(Lans.g("ClaimsOutsideRouted",MessageRetryReassign))) {
+						continue;
+					}
+					ApiLog.Write("CLAIMS-MOVE: reassignClaimReferences ("+what+") not retried: staff chose not to; the claims keep the old reference.");
+					if(isThrowOnCancel) {
+						throw;
+					}
+					return null;
+				}
+			}
+		}
+
 		///<summary>The claims area's part of a merge or move (reassignClaimReferences), after the program's own part: the rows it changed in claim and
-		///claimproc together, as the program's own UPDATEs count them (etrans left out, as Providers.Merge counts none). Throws ApiException.</summary>
-		public static long ReassignReferences(string kind,long fromNum,long? intoNum,long? patNum=null) {
-			Dictionary<string,int> dictRows=ApiClaims.ReassignClaimReferences(kind,fromNum,intoNum,patNum);
+		///claimproc together, as the program's own UPDATEs count them (etrans left out, as Providers.Merge counts none). A failure is offered to staff
+		///to retry (RunWithRetry); not retried, nothing is counted. Throws ApiException for a refusal.</summary>
+		public static long ReassignReferences(string kind,long fromNum,long? intoNum,long? patNum=null,Func<string,bool>? funcAsk=null) {
+			string what=kind+" "+Num(fromNum)+" into "+(intoNum.HasValue ? Num(intoNum.Value) : "none");
+			Dictionary<string,int>? dictRows=RunWithRetry(() => ApiClaims.ReassignClaimReferences(kind,fromNum,intoNum,patNum),what,funcAsk:funcAsk);
+			if(dictRows==null) {
+				return 0;
+			}
 			long count=0;
 			foreach(KeyValuePair<string,int> pair in dictRows) {
 				if(pair.Key=="claim" || pair.Key=="claimproc") {
@@ -49,10 +88,12 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>InsSubs.Delete's claimproc rows (SubscriberDeleted): a refusal in the program's words, as InsSubs.Delete words its own
-		///("Not allowed to delete: ..."), as ApplicationException.</summary>
-		public static void DeleteSubscriberClaimProcs(long insSubNum,string prefixNotAllowed) {
+		///("Not allowed to delete: ..."), as ApplicationException.
+		///CLAIMS-MOVE-11: a failure is offered to staff to retry; not retried, it is thrown as before, so the subscriber is not deleted.</summary>
+		public static void DeleteSubscriberClaimProcs(long insSubNum,string prefixNotAllowed,Func<string,bool>? funcAsk=null) {
 			try {
-				ApiClaims.ReassignClaimReferences(ApiClaims.ReferenceKindSubscriberDeleted,insSubNum,null);
+				RunWithRetry(() => ApiClaims.ReassignClaimReferences(ApiClaims.ReferenceKindSubscriberDeleted,insSubNum,null),
+					"SubscriberDeleted "+Num(insSubNum),isThrowOnCancel:true,funcAsk:funcAsk);
 			}
 			catch(ApiException ex) when(ex.Status==409) {
 				throw Refused("reassignClaimReferences","subscriber "+Num(insSubNum)+" deleted",ex,prefixNotAllowed);

@@ -89,6 +89,23 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
+		public void ComputeEstimates_Saving_TheFeeBefore_TheSecondaryClaimsUpdateInTheSameCall() {
+			//CLAIMS-MOVE-11 (E5): Edit Procedure's closing passes the fee before its save; the API runs UpdateForProcFeeChange after the recompute.
+			Fake.AnswerJson("recomputeClaimEstimates",new RecomputeClaimEstimatesResponse());
+			B.Procedure procedure=Proc(PROC_NUM);
+			procedure.ProcFee=120;
+			List<B.ClaimProc> listClaimProcs=new List<B.ClaimProc>();
+			B.Procedures.ComputeEstimates(procedure,PAT_NUM,ref listClaimProcs,false,new List<B.InsPlan>(),MakePatPlans(),new List<B.Benefit>(),
+				null,null,true,40,MakeInsSubs(),procFeeOldServed:100);
+			JsonArray arrayOptions=Fake.Calls.Last().BodyJson!["ProcedureOptions"]!.AsArray();
+			Assert.AreEqual(PROC_NUM,(long)arrayOptions.Single()!["ProcNum"]!);
+			Assert.AreEqual(100m,(decimal)arrayOptions.Single()!["ProcFeeOld"]!);
+			B.Procedures.ComputeEstimates(procedure,PAT_NUM,ref listClaimProcs,false,new List<B.InsPlan>(),MakePatPlans(),new List<B.Benefit>(),
+				null,null,true,40,MakeInsSubs(),procFeeOldServed:120);
+			Assert.IsFalse(Fake.Calls.Last().BodyJson!.AsObject().ContainsKey("ProcedureOptions"),"The fee did not change: nothing to update.");
+		}
+
+		[TestMethod]
 		public void ComputeEstimates_Saving_CallsRecomputeWithItsArguments_AndUpdatesTheCallersRowsInPlace() {
 			B.ClaimProc claimProcHeld=Row(11,PROC_NUM,10);
 			B.ClaimProc claimProcDropped=Row(12,PROC_NUM,20);

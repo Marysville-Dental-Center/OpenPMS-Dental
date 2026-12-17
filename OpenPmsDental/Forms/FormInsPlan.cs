@@ -1964,7 +1964,8 @@ namespace OpenPmsDental {
 				Clearinghouse clearinghouseClin=Clearinghouses.OverrideFields(clearinghouseHq,Clinics.ClinicNum);
 				string error;
 				Etrans etrans;
-				if(clearinghouseClin.CommBridge==EclaimsCommBridge.OpenPmsApi) {
+				//CLAIMS-MOVE-11 (G29): with the claims area served the request goes through the OpenPMS API's requestEligibility, also off the UI thread.
+				if(clearinghouseClin.CommBridge==EclaimsCommBridge.OpenPmsApi || ClaimsOutsideRouted.IsServedNow()) {
 					//CH-API (docs/specs/clearinghouse-openpms-api.md, 5): off the UI thread with Cancel, because a payer's site can take a minute or more.
 					//After Cancel the answer comes with Get Reports and is kept with the request.
 					Etrans etransWorker=null;

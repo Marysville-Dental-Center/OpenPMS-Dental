@@ -58,22 +58,27 @@ namespace OpenPmsDental{
 				MessageBox.Show(Lan.g("All","Please fix data entry errors first."));
 				return;
 			}
-			//CLAIMS-MOVE-10 (E3): with the claims area served, no operation writes the row as this window does yet (gap G28): refused, nothing saved.
-			if(OpenPmsDentalBusiness.Api.ApiClaims.IsClaimsAreaServed()) {
-				MessageBox.Show(this,ClaimsLeftoversRouted.GetGapRefusalText(ClaimsLeftoversRouted.GapInsAdj,
-					IsNew ? "Adding an insurance adjustment" : "Changing an insurance adjustment"));
-				return;
-			}
 			_claimProcCur.ProcDate=PIn.Date(textDate.Text);
 			_claimProcCur.InsPayAmt=PIn.Double(textInsUsed.Text);
 			_claimProcCur.DedApplied=PIn.Double(textDedUsed.Text);
+			//CLAIMS-MOVE-11 (G28): with the claims area served, the row through createInsuranceAdjustment (Add) or updateClaimProc (its three values);
+			//a refusal is shown in the API's words and the window stays open. The insurance edit log stays the program's.
+			bool isServed=OpenPmsDentalBusiness.Api.ApiClaims.IsClaimsAreaServed();
+			if(isServed && !ClaimsLeftoversRouted.SaveInsAdjustment(_claimProcCur,IsNew,out string errorText)) {
+				MessageBox.Show(this,errorText);
+				return;
+			}
 			if(IsNew){
-				ClaimProcs.Insert(_claimProcCur);
+				if(!isServed) {
+					ClaimProcs.Insert(_claimProcCur);
+				}
 				InsEditPatLogs.MakeLogEntry(_claimProcCur,null,InsEditPatLogType.Adjustment);
 				DialogResult=DialogResult.OK;
 				return;
 			}
-			ClaimProcs.Update(_claimProcCur);
+			if(!isServed) {
+				ClaimProcs.Update(_claimProcCur);
+			}
 			InsEditPatLogs.MakeLogEntry(_claimProcCur,_claimProcOld,InsEditPatLogType.Adjustment);
 			DialogResult=DialogResult.OK;
 		}

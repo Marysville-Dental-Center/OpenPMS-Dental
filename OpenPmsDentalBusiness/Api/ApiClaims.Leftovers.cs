@@ -8,12 +8,14 @@ using System.Collections.Generic;
 namespace OpenPmsDentalBusiness.Api {
 	public static partial class ApiClaims {
 		#region Claim procedures, the close audit's writers
-		///<summary>updateClaimProc with the row's ETag read now (getClaimProc): only the fields set in claimProcUpdate change. Throws ApiException (403
-		///without the permission, 422 for a row the operation does not change).</summary>
-		public static ClaimProc? UpdateClaimProc(long claimProcNum,ClaimProcUpdate claimProcUpdate) {
+		///<summary>updateClaimProc with the row's ETag read now (getClaimProc): only the fields set in claimProcUpdate change. context (CLAIMS-MOVE-11):
+		///the caller's case when the program checks other permissions in it (ContextPreauthClaimCheck); null for the update as published. Throws
+		///ApiException (403 without the permission, 422 for a row the operation does not change).</summary>
+		public static ClaimProc? UpdateClaimProc(long claimProcNum,ClaimProcUpdate claimProcUpdate,string? context=null) {
 			Dictionary<string,long> dictPath=PathClaimProc(claimProcNum);
 			string eTag=Send<ClaimProc>(new ApiCall(ApiOperations.GetClaimProc) { PathValues=dictPath }).ETag;
-			return Send<ClaimProc>(new ApiCall(ApiOperations.UpdateClaimProc) { PathValues=dictPath,IfMatch=eTag,Body=claimProcUpdate }).Value;
+			return Send<ClaimProc>(new ApiCall(ApiOperations.UpdateClaimProc) { PathValues=dictPath,IfMatch=eTag,Body=claimProcUpdate,
+				Query=QueryContext(context) }).Value;
 		}
 
 		///<summary>setPendingSupplementalClaimProc on claimProcNum: on the payment's own row it makes the pending row of an over- or underpayment, on a
@@ -23,5 +25,60 @@ namespace OpenPmsDentalBusiness.Api {
 				Body=setPendingSupplementalClaimProcRequest }).Value;
 		}
 		#endregion Claim procedures, the close audit's writers
+
+		#region The callers' cases (CLAIMS-MOVE-11)
+		///<summary>updateClaimProc: Edit Claim's repair inside the claim's check on a preauthorization (ClaimL.ClaimIsValid); ClaimView only.</summary>
+		public const string ContextPreauthClaimCheck="PreauthClaimCheck";
+		///<summary>deleteClaimProc and setPendingSupplementalClaimProc: Edit Claim's Overpaid/Underpaid (FormClaimOverpay); ClaimView only.</summary>
+		public const string ContextOverpaidUnderpaid="OverpaidUnderpaid";
+		///<summary>deleteClaimProc: a new claim's procedures that are not complete, taken off at Edit Claim's first showing; ClaimView only.</summary>
+		public const string ContextNewClaimIncompleteProcedures="NewClaimIncompleteProcedures";
+		///<summary>deleteClaimProc: Edit Insurance Adjustment's Delete (FormInsAdj); no permission, as the Insurance Plan window checks none.</summary>
+		public const string ContextInsuranceAdjustment="InsuranceAdjustment";
+		///<summary>deleteClaimProc: the Claim Procedure window's Cancel after Edit Procedure's Add Estimate; InsWriteOffEdit at DateEntryC.</summary>
+		public const string ContextAddEstimateCancel="AddEstimateCancel";
+		///<summary>deleteClaimWithProcedures: Edit Claim's Delete (a preauthorization's needs ClaimView only, as the window enables it).</summary>
+		public const string ContextEditClaim="EditClaim";
+		///<summary>createClaimPaymentBatch: Unfinalized Insurance Payments' Create Check, for its own nothing to attach words.</summary>
+		public const string SourceUnfinalizedInsPay="UnfinalizedInsPay";
+
+		///<summary>The query of an operation's optional Context; null when there is none.</summary>
+		private static IReadOnlyList<KeyValuePair<string,string>>? QueryContext(string? context) {
+			if(string.IsNullOrEmpty(context)) {
+				return null;
+			}
+			return new[] { new KeyValuePair<string,string>("Context",context!) };
+		}
+		#endregion The callers' cases (CLAIMS-MOVE-11)
+
+		#region The last gaps (CLAIMS-MOVE-11: G27, G28, G29)
+		///<summary>createClaimProcEstimate (G27): Edit Procedure's Add Estimate for the plan and subscriber picked, the row CreateEst makes with what
+		///ComputeBaseEst computes from the window's procedure, saved; Created false answers the plan's row the procedure had, unchanged. Throws
+		///ApiException (422 for a lab, 403 without InsWriteOffEdit).</summary>
+		public static CreateClaimProcEstimateResponse CreateClaimProcEstimate(CreateClaimProcEstimateRequest createClaimProcEstimateRequest) {
+			return Send<CreateClaimProcEstimateResponse>(new ApiCall(ApiOperations.CreateClaimProcEstimate) { Body=createClaimProcEstimateRequest }).Value
+				?? new CreateClaimProcEstimateResponse();
+		}
+
+		///<summary>createInsuranceAdjustment (G28): Edit Insurance Adjustment's Add, the row CreateInsPlanAdjustment makes with the window's values.
+		///Throws ApiException (422 when the subscriber is not of the plan).</summary>
+		public static ClaimProc CreateInsuranceAdjustment(CreateInsuranceAdjustmentRequest createInsuranceAdjustmentRequest) {
+			return Send<ClaimProc>(new ApiCall(ApiOperations.CreateInsuranceAdjustment) { Body=createInsuranceAdjustmentRequest }).Value ?? new ClaimProc();
+		}
+
+		///<summary>requestEligibility (G29): x270Controller.RequestBenefits in the API: the batch number, the 270 built, sent and recorded, its answer
+		///recorded and the 270's note. Throws ApiException (422 with the program's words for missing information or no default clearinghouse; 503 and
+		///502 for a connection failure and an answer that is not X12, the 270 deleted then).</summary>
+		public static RequestEligibilityResponse RequestEligibility(RequestEligibilityRequest requestEligibilityRequest) {
+			return Send<RequestEligibilityResponse>(new ApiCall(ApiOperations.RequestEligibility) { Body=requestEligibilityRequest }).Value
+				?? new RequestEligibilityResponse();
+		}
+
+		///<summary>deleteEligibilityRequest (G29) with the 270's ETag read now (getEtrans): the 270 window's Delete, the 271 and the 270 with their
+		///message texts. Throws ApiException (422 when the transaction is not a 270).</summary>
+		public static void DeleteEligibilityRequest(long etransNum) {
+			Send<ApiEmpty>(new ApiCall(ApiOperations.DeleteEligibilityRequest) { PathValues=PathEtrans(etransNum),IfMatch=GetEtransETag(etransNum) });
+		}
+		#endregion The last gaps (CLAIMS-MOVE-11: G27, G28, G29)
 	}
 }

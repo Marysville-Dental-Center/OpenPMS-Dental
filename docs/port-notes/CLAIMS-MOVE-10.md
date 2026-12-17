@@ -53,26 +53,20 @@ With the claims switch true:
 
 ## Deviations
 
-- **Permissions the program does not ask:** `updateClaimProc` (`ClaimEdit`, `ClaimProcReceivedEdit` or `InsPayEdit`) for the
-  preauthorization's status repair; `setPendingSupplementalClaimProc` (`InsPayCreate` or `InsPayEdit`) for Overpaid/Underpaid;
-  `deleteClaimProc` (`InsWriteOffEdit`) for clearing a pending row, an incomplete procedure's row and an insurance adjustment's Delete. The
-  program's windows ask none there. `deleteClaimWithProcedures` asks `ClaimDelete` for a preauthorization too, which Edit Claim asks only
-  for other claims. The program's own checks are unchanged.
-- **Overpaid/Underpaid on a row not received:** the specification makes a pending row "on a received row"; the program also on a not
-  received or capitation payment row. If the API refuses one, its words are shown. The remarks ("Ins Overpaid", "Ins Underpaid") are
-  assumed the API's, as the program writes them.
+- **Permissions** (settled in [CLAIMS-MOVE-11](CLAIMS-MOVE-11.md)): each call now names its case (`Context`), and the API checks the
+  permission the program checks there: none for the preauthorization's status repair and an insurance adjustment's Delete, `ClaimView`
+  for Overpaid/Underpaid and a new claim's incomplete procedures, Edit Claim's own rule for a preauthorization's Delete.
+- **Overpaid/Underpaid on a row not received** (settled in CLAIMS-MOVE-11): the case `OverpaidUnderpaid` allows a pending row on any
+  payment row, received or not, as the program. The remarks ("Ins Overpaid", "Ins Underpaid") are the API's, as the program writes them.
 - **A new claim whose every procedure is incomplete** is taken back as Cancel takes it (`cancelNewClaim`: the claim deleted, its rows back
   to estimates), because `deleteClaimProc` keeps a claim's last procedure; the program leaves an empty claim.
-- **The Treatment Plan's save** is as of today for every procedure: a procedure on a scheduled appointment is estimated in the module as of
-  the appointment's date (`TpEstimateDates`), but `recomputeClaimEstimates` takes no date per procedure (**G30**). The sales tax estimate is
-  the API's to save (section 7, as CLAIMS-MOVE-2).
-- **Eligibility** from the Insurance Plan window and deleting an eligibility request are not available until G29 is answered; an
-  earlier ClaimConnect request's benefits page is not fetched for Print.
-- **Insurance adjustments** cannot be added or changed until G28 is answered.
+- **The Treatment Plan's save:** a procedure on a scheduled appointment is estimated as of the appointment's date since CLAIMS-MOVE-11
+  (G30). The sales tax estimate is the API's to save (section 7, as CLAIMS-MOVE-2).
+- **Eligibility** and deleting an eligibility request go through the API since CLAIMS-MOVE-11 (G29); an earlier ClaimConnect request's
+  benefits page is not fetched for Print.
+- **Insurance adjustments** are added and changed through the API since CLAIMS-MOVE-11 (G28).
 
 ## Not done here
 
-- **E5 and E6** wait for the specification's answer (the lead sends them): the secondary claims' fee update (`ClaimFeeForSecondary`) and
-  Set Complete's provider on the procedure's rows (`ClaimProcs.SetProvForProc`). **E8**, Edit Claim's Split's multi-visit update, writes
-  nothing directly since CLAIMS-MOVE-9 routes `UpdateGroupForProc`; open only whether `splitClaim` updates the groups itself. All three are
-  in the design's section 8 with the audit's text.
+- **E5, E6 and E8** are built in [CLAIMS-MOVE-11](CLAIMS-MOVE-11.md): the secondary claims' fee update (`ClaimFeeForSecondary`), Set
+  Complete's provider on the procedure's rows (`ClaimProcs.SetProvForProc`) and Edit Claim's Split's multi-visit update.
