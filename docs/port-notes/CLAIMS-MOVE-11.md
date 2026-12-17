@@ -60,8 +60,6 @@ With the claims switch true:
 
 - **Add Estimate** saves the row with the values `ComputeBaseEst` computes at once (the program kept them in memory until the Claim
   Procedure window's OK, and its Cancel deleted the row it had inserted); the window's loop list is not sent (the operation takes none).
->>>END
-
 - **The ERA claim payment window's save** checks the grid's values before the overpaid procedures (the program the other way round), as
   Split Procs already did.
 - **A merge's Retry** is new: the program wrote the claims in the same database work and had nothing to retry; No leaves the claims with

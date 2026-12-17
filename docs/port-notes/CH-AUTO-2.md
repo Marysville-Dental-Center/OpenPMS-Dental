@@ -40,8 +40,6 @@ client is unchanged.
 - **A delivery is looked for in Held first**, then in Failed: the alert names the delivery, not its view, and the two reads stay what
   Claims to Send already does (no extra operation).
 
->>>END
-
 ## Tests
 
 `OpenPmsApiTests.WorkListTests` (6, new): Open for each action with its number (the alert's own TaskNum not used), today's Open for the
