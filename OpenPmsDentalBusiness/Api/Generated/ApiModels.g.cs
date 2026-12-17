@@ -367,9 +367,43 @@ namespace OpenPmsDentalBusiness.Api {
 		public static readonly ApiOperation DetachClaimProcsFromPayPlan=new ApiOperation("detachClaimProcsFromPayPlan","POST","/claimprocs/DetachPayPlan","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"PayPlanEdit",typeRequest:typeof(DetachClaimProcsFromPayPlanRequest),typeResponse:typeof(DetachClaimProcsFromPayPlanResponse));
 		public static readonly ApiOperation RunClaimsMaintenanceCheck=new ApiOperation("runClaimsMaintenanceCheck","POST","/claims/MaintenanceCheck","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"Setup",typeRequest:typeof(RunClaimsMaintenanceCheckRequest),typeResponse:typeof(ClaimsMaintenanceCheckResult));
 		public static readonly ApiOperation PreviewClaimEstimates=new ApiOperation("previewClaimEstimates","POST","/claimprocs/Preview","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"ClaimView,TPModule,ChartModule,AccountModule,AppointmentsModule,ProcEdit,ProcComplEdit",typeRequest:typeof(ClaimEstimatePreviewRequest),typeResponse:typeof(ClaimEstimatePreview));
+		public static readonly ApiOperation ListClaimAttaches=new ApiOperation("listClaimAttaches","GET","/claimattaches","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ClaimView",typeRequest:null,typeResponse:typeof(ClaimAttachList));
+		public static readonly ApiOperation CreateClaimAttach=new ApiOperation("createClaimAttach","POST","/claimattaches","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"ClaimEdit",typeRequest:typeof(ClaimAttachCreate),typeResponse:typeof(ClaimAttach));
+		public static readonly ApiOperation GetClaimAttach=new ApiOperation("getClaimAttach","GET","/claimattaches/{ClaimAttachNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ClaimView",typeRequest:null,typeResponse:typeof(ClaimAttach));
+		public static readonly ApiOperation DeleteClaimAttach=new ApiOperation("deleteClaimAttach","DELETE","/claimattaches/{ClaimAttachNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ClaimEdit",typeRequest:null,typeResponse:null);
+		public static readonly ApiOperation ListClaimCondCodeLogs=new ApiOperation("listClaimCondCodeLogs","GET","/claimcondcodelogs","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ClaimView",typeRequest:null,typeResponse:typeof(ClaimCondCodeLogList));
+		public static readonly ApiOperation CreateClaimCondCodeLog=new ApiOperation("createClaimCondCodeLog","POST","/claimcondcodelogs","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"ClaimEdit",typeRequest:typeof(ClaimCondCodeLogCreate),typeResponse:typeof(ClaimCondCodeLog));
+		public static readonly ApiOperation GetClaimCondCodeLog=new ApiOperation("getClaimCondCodeLog","GET","/claimcondcodelogs/{ClaimCondCodeLogNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ClaimView",typeRequest:null,typeResponse:typeof(ClaimCondCodeLog));
+		public static readonly ApiOperation UpdateClaimCondCodeLog=new ApiOperation("updateClaimCondCodeLog","PUT","/claimcondcodelogs/{ClaimCondCodeLogNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ClaimEdit",typeRequest:typeof(ClaimCondCodeLogUpdate),typeResponse:typeof(ClaimCondCodeLog));
+		public static readonly ApiOperation ListClaimPayments=new ApiOperation("listClaimPayments","GET","/claimpayments","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ClaimView,AccountModule",typeRequest:null,typeResponse:typeof(ClaimPaymentList));
+		public static readonly ApiOperation ListClaimProcs=new ApiOperation("listClaimProcs","GET","/claimprocs","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ClaimView,AccountModule,TPModule",typeRequest:null,typeResponse:typeof(ClaimProcList));
+		public static readonly ApiOperation ListClaims=new ApiOperation("listClaims","GET","/claims","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ClaimView",typeRequest:null,typeResponse:typeof(ClaimList));
+		public static readonly ApiOperation CreateClaim=new ApiOperation("createClaim","POST","/claims","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"ClaimEdit",typeRequest:typeof(ClaimWithProcs),typeResponse:typeof(Claim));
+		public static readonly ApiOperation UpdateClaim=new ApiOperation("updateClaim","PUT","/claims/{ClaimNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ClaimEdit,ClaimSentEdit",typeRequest:typeof(ClaimUpdate),typeResponse:typeof(Claim));
+		public static readonly ApiOperation DeleteClaim=new ApiOperation("deleteClaim","DELETE","/claims/{ClaimNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ClaimDelete",typeRequest:null,typeResponse:null);
+		public static readonly ApiOperation ListClaimSnapshots=new ApiOperation("listClaimSnapshots","GET","/claimsnapshots","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ClaimView",typeRequest:null,typeResponse:typeof(ClaimSnapshotList));
+		public static readonly ApiOperation GetClaimSnapshot=new ApiOperation("getClaimSnapshot","GET","/claimsnapshots/{ClaimSnapshotNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ClaimView",typeRequest:null,typeResponse:typeof(ClaimSnapshot));
+		public static readonly ApiOperation ListClaimTrackings=new ApiOperation("listClaimTrackings","GET","/claimtrackings","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ClaimView",typeRequest:null,typeResponse:typeof(ClaimTrackingList));
+		public static readonly ApiOperation GetClaimTracking=new ApiOperation("getClaimTracking","GET","/claimtrackings/{ClaimTrackingNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ClaimView",typeRequest:null,typeResponse:typeof(ClaimTracking));
+		public static readonly ApiOperation DeleteClaimTracking=new ApiOperation("deleteClaimTracking","DELETE","/claimtrackings/{ClaimTrackingNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"UpdateCustomTracking",typeRequest:null,typeResponse:null);
+		public static readonly ApiOperation ListClaimValCodeLogs=new ApiOperation("listClaimValCodeLogs","GET","/claimvalcodelogs","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ClaimView",typeRequest:null,typeResponse:typeof(ClaimValCodeLogList));
+		public static readonly ApiOperation CreateClaimValCodeLog=new ApiOperation("createClaimValCodeLog","POST","/claimvalcodelogs","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"ClaimEdit",typeRequest:typeof(ClaimValCodeLogCreate),typeResponse:typeof(ClaimValCodeLog));
+		public static readonly ApiOperation GetClaimValCodeLog=new ApiOperation("getClaimValCodeLog","GET","/claimvalcodelogs/{ClaimValCodeLogNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ClaimView",typeRequest:null,typeResponse:typeof(ClaimValCodeLog));
+		public static readonly ApiOperation UpdateClaimValCodeLog=new ApiOperation("updateClaimValCodeLog","PUT","/claimvalcodelogs/{ClaimValCodeLogNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ClaimEdit",typeRequest:typeof(ClaimValCodeLogUpdate),typeResponse:typeof(ClaimValCodeLog));
+		public static readonly ApiOperation DeleteClaimValCodeLog=new ApiOperation("deleteClaimValCodeLog","DELETE","/claimvalcodelogs/{ClaimValCodeLogNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"ClaimEdit",typeRequest:null,typeResponse:null);
+		public static readonly ApiOperation ListEtrans835Attaches=new ApiOperation("listEtrans835Attaches","GET","/etrans835attaches","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ClaimView",typeRequest:null,typeResponse:typeof(Etrans835AttachList));
+		public static readonly ApiOperation CreateEtrans835Attach=new ApiOperation("createEtrans835Attach","POST","/etrans835attaches","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,permission:"InsPayCreate",typeRequest:typeof(Etrans835AttachCreate),typeResponse:typeof(Etrans835Attach));
+		public static readonly ApiOperation GetEtrans835Attach=new ApiOperation("getEtrans835Attach","GET","/etrans835attaches/{Etrans835AttachNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ClaimView",typeRequest:null,typeResponse:typeof(Etrans835Attach));
+		public static readonly ApiOperation DeleteEtrans835Attach=new ApiOperation("deleteEtrans835Attach","DELETE","/etrans835attaches/{Etrans835AttachNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"InsPayCreate",typeRequest:null,typeResponse:null);
+		public static readonly ApiOperation ListEtrans835s=new ApiOperation("listEtrans835s","GET","/etrans835s","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ClaimView",typeRequest:null,typeResponse:typeof(Etrans835List));
+		public static readonly ApiOperation GetEtrans835=new ApiOperation("getEtrans835","GET","/etrans835s/{Etrans835Num}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ClaimView",typeRequest:null,typeResponse:typeof(Etrans835));
+		public static readonly ApiOperation UpdateEtrans835=new ApiOperation("updateEtrans835","PUT","/etrans835s/{Etrans835Num}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:true,permission:"InsPayCreate",typeRequest:typeof(Etrans835Update),typeResponse:typeof(Etrans835));
+		public static readonly ApiOperation GetEtransMessageText=new ApiOperation("getEtransMessageText","GET","/etransmessagetexts/{EtransMessageTextNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ClaimView",typeRequest:null,typeResponse:typeof(EtransMessageText));
+		public static readonly ApiOperation ListEtrans=new ApiOperation("listEtrans","GET","/etranss","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ClaimView",typeRequest:null,typeResponse:typeof(EtransList));
+		public static readonly ApiOperation GetEtrans=new ApiOperation("getEtrans","GET","/etranss/{EtransNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"ClaimView",typeRequest:null,typeResponse:typeof(Etrans));
 
 		///<summary>Every operation above.</summary>
-		public static IReadOnlyList<ApiOperation> All { get; }=new ApiOperation[] { GetHealth,GetCapabilities,CreateAuthSession,RefreshAuthSession,SignOutAuthSession,RevokeAuthSession,ListCommContacts,CreateCommContact,GetCommContact,UpdateCommContact,ClassifyCommContact,MergeCommContacts,ListCommContactPatientMatches,LinkCommContactPatient,UnlinkCommContactPatient,CreateCommContactPatient,ListCommContactTimeline,CreateCommNote,GetCommNote,UpdateCommNote,ListCommNoteRevisions,ListCommCalls,GetCommCall,GetCommCallRecording,ListCommVoicemails,GetCommVoicemailAudio,ListCommInbox,PutCommContactInInbox,CountCommInbox,ReopenCommInboxItem,HandleCommInboxContact,MarkCommContactNotAFit,GetCommStatus,ListFrontdeskDevices,GetFrontdeskDevice,UpdateFrontdeskDevice,RevokeFrontdeskDevice,UnlockFrontdeskDevice,CreateFrontdeskEnrollCode,ListFrontdeskPins,AssignFrontdeskPin,DisableFrontdeskPin,ListFrontdeskSessions,GetFrontdeskPinMe,AssignFrontdeskPinMe,ListWorkflowJobTypes,ListWorkflowJobs,CreateWorkflowJob,GetWorkflowJob,UpdateWorkflowJob,DeleteWorkflowJob,PreviewWorkflowJob,RunWorkflowJob,ListWorkflowTemplates,CreateWorkflowTemplate,GetWorkflowTemplate,UpdateWorkflowTemplate,DeleteWorkflowTemplate,PreviewWorkflowTemplate,GetWorkflowCalendar,UpdateWorkflowCalendar,GetWorkflowSending,UpdateWorkflowSending,ListWorkflowRuns,GetWorkflowRun,CancelWorkflowRun,ListWorkflowRunItems,ListWorkflowHistory,ListWorkflowAlerts,GetWorkflowAlert,AcknowledgeWorkflowAlert,ResolveWorkflowAlert,ListCommLiveCalls,AssignCommCallNumber,ListCommTexts,SendCommText,CheckCommTextable,GetCommText,GetCommTextMedia,CreateCommOptOut,GetCommOptOutStatus,ListCommLines,GetCommSoftphone,UpdateCommSoftphone,MatchCommPhoneNumber,CreateCommPlacedCall,UpdateCommPlacedCall,GetCommPlacedCall,ListMaintItems,GetMaintItem,CreateMaintItem,UpdateMaintItem,DeleteMaintItem,CreateMaintItemSetup,SaveMaintItemSetup,ListMaintSteps,GetMaintStep,CreateMaintStep,UpdateMaintStep,DeleteMaintStep,ListMaintFields,GetMaintField,CreateMaintField,UpdateMaintField,DeleteMaintField,ListMaintRecords,GetMaintRecord,CreateMaintRecord,CorrectMaintRecord,ListMaintRecordValues,GetMaintRecordValue,GetMaintWorkDays,SubmitClearinghouseBatch,ListClearinghouseReports,GetClearinghouseReportX12,AcknowledgeClearinghouseReport,RequestClearinghouseEligibility,GetClearinghouseEligibilityX12,ListClearinghouseDeliveries,SendClearinghouseDelivery,ListClearinghousePayers,GetClearinghousePayer,UpdateClearinghousePayer,CreateClearinghousePayer,GetClearinghouseDelivery,RetryClearinghouseDelivery,ListSchedulingReleases,CreateSchedulingRelease,GetSchedulingRelease,UpdateSchedulingRelease,WithdrawSchedulingRelease,ListSchedulingReleaseSlots,PreviewSchedulingReleaseSlots,GetSettingsCatalog,GetSettingValues,UpdateSettingValues,ListSpeechReviewAssistants,SetSpeechReviewAssistants,ListFormsRules,CreateFormsRule,GetFormsRule,UpdateFormsRule,DeleteFormsRule,ListSchedulingRules,CreateSchedulingRule,GetSchedulingRule,UpdateSchedulingRule,DeleteSchedulingRule,ListWorkflowPredeterminations,DecideWorkflowPredeterminations,ReportWorkflowPredeterminationNotSent,ListDueWorkflowPredeterminations,ListClearinghouseMailings,PrintClearinghouseMailings,GetClearinghouseMailing,GetClearinghouseMailingDocument,MarkClearinghouseMailingPrinted,MarkClearinghouseMailingMailed,CancelClearinghouseMailing,ListClearinghouseInterventions,GetClearinghouseIntervention,RespondClearinghouseIntervention,StreamEvents,GetClearinghousePayerAttachmentRequirements,GetEmailAddress,CreateEmailAddress,UpdateEmailAddress,DeleteEmailAddress,SetEmailAddressPassword,StartEmailAddressSignIn,GetEmailAddressSignIn,CompleteEmailAddressSignIn,SignOutEmailAddress,ListEmailAddressCertificates,ImportEmailAddressCertificate,ListEmailTrustAnchors,ImportEmailTrustAnchor,GetEmailTrust,TrustEmailCorrespondent,ListEmailOAuthClients,SetEmailOAuthClientSecret,AllocateEmailAttach,GetEmailAttach,CreateEmailAttach,DeleteEmailAttach,GetEmailAutograph,CreateEmailAutograph,UpdateEmailAutograph,DeleteEmailAutograph,GetEmailTemplate,CreateEmailTemplate,UpdateEmailTemplate,DeleteEmailTemplate,GetEmailMessage,CreateEmailMessage,UpdateEmailMessage,DeleteEmailMessage,SendEmailMessage,CheckEmailRecipients,ReceiveEmailMessages,SetEmailMessageRead,SetEmailMessagePatient,SetEmailMessageAttachments,DecryptEmailMessage,ReprocessEmailMessage,DeleteEmailMessagesBefore,RunEmailMaintenance,GetPatientCommOptOuts,UpdatePatientCommOptOuts,SynchRecalls,SynchRecallsScheduled,ApplyPatientStatusToRecalls,SynchAllRecalls,GetRecallSynchProgress,GetRecall,CreateRecall,UpdateRecall,DeleteRecall,SetRecallStatus,SwitchRecallType,GetRecallType,CreateRecallType,UpdateRecallType,SetRecallTypeTriggers,ApplyRecallTypeInterval,DeleteRecallTypeRecalls,RepairRecallsWithMissingType,RepairRecallTriggersWithBadCode,RunRepeatingCharges,ListDueRecurringCharges,RunRecurringCharges,ResolveRecurringChargeInDoubt,RunFamilyBalancer,GetBillingChargeRun,IssueDynamicPayPlanCharges,ListProjectedPayPlanCharges,SetSystemProgramLinkCredentials,TestSystemProgramLink,CheckHieExportFolder,ListSystemProgramLinks,GetSystemProgramLink,OpenCareCreditPage,GetCareCreditResponse,PullbackCareCreditResponse,ClearCareCreditResponsePayment,AcknowledgeCareCreditErrors,ReprocessCareCreditBatches,CheckPaySimpleAchPayments,CheckPaySimpleAchPayment,ListPaySimpleWebhooks,DeletePaySimpleWebhook,SendTransworldPlacements,UpdateTransworldAccountStatus,CreateStatement,GetStatement,UpdateStatement,DeleteStatements,DetachStatementDocument,CreateStatementInvoice,CreateLimitedStatement,DeleteStatementDocument,CreateStatementDocument,SetStatementProdsLateCharge,ClearStatementProdsLateCharge,ListEbills,CreateEbill,UpdateEbill,GetEbill,DeleteEbill,SetEbillCredentials,GetDunning,CreateDunning,UpdateDunning,DeleteDunning,UpdateAccountAging,UpdateFamiliesAging,RunAging,GetAgingRunProgress,CreateBillingStatements,SendStatements,GetStatementRun,GetStatementRunFile,GetStatementPdf,ListStatementMailings,GetStatementMailing,GetStatementMailingDocument,MarkStatementMailingPrinted,MarkStatementMailingMailed,CancelStatementMailing,MergePatients,GetProcedureAttachments,PutProcedureAttachments,CompleteProcedureAttachments,RecomputeClaimEstimates,CreateClaimsFromProcedures,ValidateClaims,SendClaims,ResendClaim,RetryClaim,MarkClaimsPrinted,SaveClaimEdit,DeleteClaimWithProcedures,SplitClaim,SaveClaimProc,ReceiveClaimPayment,ZeroOutClaims,UpdateClaimsCustomTracking,AssignClaimTrackings,AttachClaimsToClaimPayment,DetachClaimsFromClaimPayment,FixInsurancePayments,AttachEraClaim,DetachEraClaim,ReceiveEraClaim,AutoProcessEra,FinalizeEraPayment,AcknowledgeEras,GetClaimsOwner,SetClaimsOwner,GetClaim,GetClaimProc,GetClaimPayment,CreateClaimPayment,CreateClaimPaymentBatch,UpdateClaimPayment,DeleteClaimPayment,CreateSupplementalClaimProc,SetPendingSupplementalClaimProc,UpdateClaimProc,DeleteClaimProc,CreateClaimTracking,UpdateClaimTracking,AdjustInsuranceBenefits,MarkClaimSent,UpdateEtransNote,DeleteEra,AddMissingEraSummaries,UndoClaimSends,UpdateMultiVisitClaims,DeleteProcedureClaimProcs,SaveInsuranceHistoryClaimProcs,ReassignClaimReferences,CancelNewClaim,SetClaimPaymentRowOrder,TransferClaimsPayAsTotal,TransferInsuranceOverpayments,DetachClaimProcsFromPayPlan,RunClaimsMaintenanceCheck,PreviewClaimEstimates };
+		public static IReadOnlyList<ApiOperation> All { get; }=new ApiOperation[] { GetHealth,GetCapabilities,CreateAuthSession,RefreshAuthSession,SignOutAuthSession,RevokeAuthSession,ListCommContacts,CreateCommContact,GetCommContact,UpdateCommContact,ClassifyCommContact,MergeCommContacts,ListCommContactPatientMatches,LinkCommContactPatient,UnlinkCommContactPatient,CreateCommContactPatient,ListCommContactTimeline,CreateCommNote,GetCommNote,UpdateCommNote,ListCommNoteRevisions,ListCommCalls,GetCommCall,GetCommCallRecording,ListCommVoicemails,GetCommVoicemailAudio,ListCommInbox,PutCommContactInInbox,CountCommInbox,ReopenCommInboxItem,HandleCommInboxContact,MarkCommContactNotAFit,GetCommStatus,ListFrontdeskDevices,GetFrontdeskDevice,UpdateFrontdeskDevice,RevokeFrontdeskDevice,UnlockFrontdeskDevice,CreateFrontdeskEnrollCode,ListFrontdeskPins,AssignFrontdeskPin,DisableFrontdeskPin,ListFrontdeskSessions,GetFrontdeskPinMe,AssignFrontdeskPinMe,ListWorkflowJobTypes,ListWorkflowJobs,CreateWorkflowJob,GetWorkflowJob,UpdateWorkflowJob,DeleteWorkflowJob,PreviewWorkflowJob,RunWorkflowJob,ListWorkflowTemplates,CreateWorkflowTemplate,GetWorkflowTemplate,UpdateWorkflowTemplate,DeleteWorkflowTemplate,PreviewWorkflowTemplate,GetWorkflowCalendar,UpdateWorkflowCalendar,GetWorkflowSending,UpdateWorkflowSending,ListWorkflowRuns,GetWorkflowRun,CancelWorkflowRun,ListWorkflowRunItems,ListWorkflowHistory,ListWorkflowAlerts,GetWorkflowAlert,AcknowledgeWorkflowAlert,ResolveWorkflowAlert,ListCommLiveCalls,AssignCommCallNumber,ListCommTexts,SendCommText,CheckCommTextable,GetCommText,GetCommTextMedia,CreateCommOptOut,GetCommOptOutStatus,ListCommLines,GetCommSoftphone,UpdateCommSoftphone,MatchCommPhoneNumber,CreateCommPlacedCall,UpdateCommPlacedCall,GetCommPlacedCall,ListMaintItems,GetMaintItem,CreateMaintItem,UpdateMaintItem,DeleteMaintItem,CreateMaintItemSetup,SaveMaintItemSetup,ListMaintSteps,GetMaintStep,CreateMaintStep,UpdateMaintStep,DeleteMaintStep,ListMaintFields,GetMaintField,CreateMaintField,UpdateMaintField,DeleteMaintField,ListMaintRecords,GetMaintRecord,CreateMaintRecord,CorrectMaintRecord,ListMaintRecordValues,GetMaintRecordValue,GetMaintWorkDays,SubmitClearinghouseBatch,ListClearinghouseReports,GetClearinghouseReportX12,AcknowledgeClearinghouseReport,RequestClearinghouseEligibility,GetClearinghouseEligibilityX12,ListClearinghouseDeliveries,SendClearinghouseDelivery,ListClearinghousePayers,GetClearinghousePayer,UpdateClearinghousePayer,CreateClearinghousePayer,GetClearinghouseDelivery,RetryClearinghouseDelivery,ListSchedulingReleases,CreateSchedulingRelease,GetSchedulingRelease,UpdateSchedulingRelease,WithdrawSchedulingRelease,ListSchedulingReleaseSlots,PreviewSchedulingReleaseSlots,GetSettingsCatalog,GetSettingValues,UpdateSettingValues,ListSpeechReviewAssistants,SetSpeechReviewAssistants,ListFormsRules,CreateFormsRule,GetFormsRule,UpdateFormsRule,DeleteFormsRule,ListSchedulingRules,CreateSchedulingRule,GetSchedulingRule,UpdateSchedulingRule,DeleteSchedulingRule,ListWorkflowPredeterminations,DecideWorkflowPredeterminations,ReportWorkflowPredeterminationNotSent,ListDueWorkflowPredeterminations,ListClearinghouseMailings,PrintClearinghouseMailings,GetClearinghouseMailing,GetClearinghouseMailingDocument,MarkClearinghouseMailingPrinted,MarkClearinghouseMailingMailed,CancelClearinghouseMailing,ListClearinghouseInterventions,GetClearinghouseIntervention,RespondClearinghouseIntervention,StreamEvents,GetClearinghousePayerAttachmentRequirements,GetEmailAddress,CreateEmailAddress,UpdateEmailAddress,DeleteEmailAddress,SetEmailAddressPassword,StartEmailAddressSignIn,GetEmailAddressSignIn,CompleteEmailAddressSignIn,SignOutEmailAddress,ListEmailAddressCertificates,ImportEmailAddressCertificate,ListEmailTrustAnchors,ImportEmailTrustAnchor,GetEmailTrust,TrustEmailCorrespondent,ListEmailOAuthClients,SetEmailOAuthClientSecret,AllocateEmailAttach,GetEmailAttach,CreateEmailAttach,DeleteEmailAttach,GetEmailAutograph,CreateEmailAutograph,UpdateEmailAutograph,DeleteEmailAutograph,GetEmailTemplate,CreateEmailTemplate,UpdateEmailTemplate,DeleteEmailTemplate,GetEmailMessage,CreateEmailMessage,UpdateEmailMessage,DeleteEmailMessage,SendEmailMessage,CheckEmailRecipients,ReceiveEmailMessages,SetEmailMessageRead,SetEmailMessagePatient,SetEmailMessageAttachments,DecryptEmailMessage,ReprocessEmailMessage,DeleteEmailMessagesBefore,RunEmailMaintenance,GetPatientCommOptOuts,UpdatePatientCommOptOuts,SynchRecalls,SynchRecallsScheduled,ApplyPatientStatusToRecalls,SynchAllRecalls,GetRecallSynchProgress,GetRecall,CreateRecall,UpdateRecall,DeleteRecall,SetRecallStatus,SwitchRecallType,GetRecallType,CreateRecallType,UpdateRecallType,SetRecallTypeTriggers,ApplyRecallTypeInterval,DeleteRecallTypeRecalls,RepairRecallsWithMissingType,RepairRecallTriggersWithBadCode,RunRepeatingCharges,ListDueRecurringCharges,RunRecurringCharges,ResolveRecurringChargeInDoubt,RunFamilyBalancer,GetBillingChargeRun,IssueDynamicPayPlanCharges,ListProjectedPayPlanCharges,SetSystemProgramLinkCredentials,TestSystemProgramLink,CheckHieExportFolder,ListSystemProgramLinks,GetSystemProgramLink,OpenCareCreditPage,GetCareCreditResponse,PullbackCareCreditResponse,ClearCareCreditResponsePayment,AcknowledgeCareCreditErrors,ReprocessCareCreditBatches,CheckPaySimpleAchPayments,CheckPaySimpleAchPayment,ListPaySimpleWebhooks,DeletePaySimpleWebhook,SendTransworldPlacements,UpdateTransworldAccountStatus,CreateStatement,GetStatement,UpdateStatement,DeleteStatements,DetachStatementDocument,CreateStatementInvoice,CreateLimitedStatement,DeleteStatementDocument,CreateStatementDocument,SetStatementProdsLateCharge,ClearStatementProdsLateCharge,ListEbills,CreateEbill,UpdateEbill,GetEbill,DeleteEbill,SetEbillCredentials,GetDunning,CreateDunning,UpdateDunning,DeleteDunning,UpdateAccountAging,UpdateFamiliesAging,RunAging,GetAgingRunProgress,CreateBillingStatements,SendStatements,GetStatementRun,GetStatementRunFile,GetStatementPdf,ListStatementMailings,GetStatementMailing,GetStatementMailingDocument,MarkStatementMailingPrinted,MarkStatementMailingMailed,CancelStatementMailing,MergePatients,GetProcedureAttachments,PutProcedureAttachments,CompleteProcedureAttachments,RecomputeClaimEstimates,CreateClaimsFromProcedures,ValidateClaims,SendClaims,ResendClaim,RetryClaim,MarkClaimsPrinted,SaveClaimEdit,DeleteClaimWithProcedures,SplitClaim,SaveClaimProc,ReceiveClaimPayment,ZeroOutClaims,UpdateClaimsCustomTracking,AssignClaimTrackings,AttachClaimsToClaimPayment,DetachClaimsFromClaimPayment,FixInsurancePayments,AttachEraClaim,DetachEraClaim,ReceiveEraClaim,AutoProcessEra,FinalizeEraPayment,AcknowledgeEras,GetClaimsOwner,SetClaimsOwner,GetClaim,GetClaimProc,GetClaimPayment,CreateClaimPayment,CreateClaimPaymentBatch,UpdateClaimPayment,DeleteClaimPayment,CreateSupplementalClaimProc,SetPendingSupplementalClaimProc,UpdateClaimProc,DeleteClaimProc,CreateClaimTracking,UpdateClaimTracking,AdjustInsuranceBenefits,MarkClaimSent,UpdateEtransNote,DeleteEra,AddMissingEraSummaries,UndoClaimSends,UpdateMultiVisitClaims,DeleteProcedureClaimProcs,SaveInsuranceHistoryClaimProcs,ReassignClaimReferences,CancelNewClaim,SetClaimPaymentRowOrder,TransferClaimsPayAsTotal,TransferInsuranceOverpayments,DetachClaimProcsFromPayPlan,RunClaimsMaintenanceCheck,PreviewClaimEstimates,ListClaimAttaches,CreateClaimAttach,GetClaimAttach,DeleteClaimAttach,ListClaimCondCodeLogs,CreateClaimCondCodeLog,GetClaimCondCodeLog,UpdateClaimCondCodeLog,ListClaimPayments,ListClaimProcs,ListClaims,CreateClaim,UpdateClaim,DeleteClaim,ListClaimSnapshots,GetClaimSnapshot,ListClaimTrackings,GetClaimTracking,DeleteClaimTracking,ListClaimValCodeLogs,CreateClaimValCodeLog,GetClaimValCodeLog,UpdateClaimValCodeLog,DeleteClaimValCodeLog,ListEtrans835Attaches,CreateEtrans835Attach,GetEtrans835Attach,DeleteEtrans835Attach,ListEtrans835s,GetEtrans835,UpdateEtrans835,GetEtransMessageText,ListEtrans,GetEtrans };
 	}
 
 	///<summary>The fields of each request type whose schema allows null: the only ones ApiCall.NullFields may name.</summary>
@@ -391,6 +425,9 @@ namespace OpenPmsDentalBusiness.Api {
 			{ typeof(CancelClearinghouseMailingRequest),new string[] {} },
 			{ typeof(CancelStatementMailingRequest),new string[] {} },
 			{ typeof(CheckEmailRecipientsRequest),new string[] {} },
+			{ typeof(ClaimAttachCreate),new string[] {"ClaimNum"} },
+			{ typeof(ClaimCondCodeLogCreate),new string[] {"ClaimNum"} },
+			{ typeof(ClaimCondCodeLogUpdate),new string[] {"ClaimNum"} },
 			{ typeof(ClaimEditSave),new string[] {"Attachments","ConditionCodes","ValueCodes"} },
 			{ typeof(ClaimEstimatePreviewRequest),new string[] {} },
 			{ typeof(ClaimPaymentCreate),new string[] {"CheckDate","ClinicNum","DateIssued","PayGroup","PayType"} },
@@ -399,6 +436,10 @@ namespace OpenPmsDentalBusiness.Api {
 			{ typeof(ClaimProcUpdate),new string[] {"ClaimPaymentNum","ClaimPaymentTracking","ClinicNum","DateCP","DateInsFinalized","DateSuppReceived","Etrans835AttachNum","PayPlanNum","ProcDate","ProvNum"} },
 			{ typeof(ClaimTrackingCreate),new string[] {"ClaimNum","TrackingDefNum","TrackingErrorDefNum","UserNum"} },
 			{ typeof(ClaimTrackingUpdate),new string[] {"TrackingDefNum","TrackingErrorDefNum","UserNum"} },
+			{ typeof(ClaimUpdate),new string[] {"AccidentDate","CanadaEstTreatStartDate","CanadianDateInitialLower","CanadianDateInitialUpper","ClaimForm","ClinicNum","CustomTracking","DateIllnessInjuryPreg","DateOther","DateReceived","DateResent","DateSent","DateSentOrig","DateService","InsSubNum","InsSubNum2","OrderingReferralNum","OrthoDate","PatNum","PlanNum","PlanNum2","PriorDate","ProvBill","ProvOrderOverride","ProvTreat","ReferringProv"} },
+			{ typeof(ClaimValCodeLogCreate),new string[] {"ClaimNum"} },
+			{ typeof(ClaimValCodeLogUpdate),new string[] {"ClaimNum"} },
+			{ typeof(ClaimWithProcs),new string[] {"AccidentDate","CanadaEstTreatStartDate","CanadianDateInitialLower","CanadianDateInitialUpper","ClaimForm","ClinicNum","CustomTracking","DateIllnessInjuryPreg","DateOther","DateReceived","DateResent","DateSent","DateSentOrig","DateService","InsSubNum","InsSubNum2","OrderingReferralNum","OrthoDate","PatNum","PlanNum","PlanNum2","PriorDate","ProvBill","ProvOrderOverride","ProvTreat","ReferringProv"} },
 			{ typeof(ClearStatementProdsLateChargeRequest),new string[] {} },
 			{ typeof(ClearinghousePayerCreate),new string[] {"Address","FaxNumber","Notes","TaxId"} },
 			{ typeof(ClearinghousePayerUpdate),new string[] {"Address","FaxNumber","Notes","TaxId"} },
@@ -445,6 +486,8 @@ namespace OpenPmsDentalBusiness.Api {
 			{ typeof(EmailSignInRequest),new string[] {"RedirectUri"} },
 			{ typeof(EmailTemplateCreate),new string[] {} },
 			{ typeof(EmailTemplateUpdate),new string[] {} },
+			{ typeof(Etrans835AttachCreate),new string[] {"ClaimNum","EtransNum"} },
+			{ typeof(Etrans835Update),new string[] {} },
 			{ typeof(FinalizeEraPaymentRequest),new string[] {"PayType"} },
 			{ typeof(FormsRuleCreate),new string[] {"AppointmentTypeNums","ClinicNum","DiscountPlanNums","IntervalDays","JoinedSince","MaxAge","MinAge","OnSigned","UndatedSubsAfter"} },
 			{ typeof(FormsRuleUpdate),new string[] {"AppointmentTypeNums","ClinicNum","DiscountPlanNums","IntervalDays","JoinedSince","MaxAge","MinAge","OnSigned","UndatedSubsAfter"} },
@@ -1268,6 +1311,140 @@ namespace OpenPmsDentalBusiness.Api {
 		public decimal? WriteOff { get; set; }
 	}
 
+	public partial class ClaimAttach {
+		[JsonPropertyName("ActualFileName")]
+		public string? ActualFileName { get; set; }
+		[JsonPropertyName("ClaimAttachNum")]
+		public long? ClaimAttachNum { get; set; }
+		[JsonPropertyName("ClaimNum")]
+		public long? ClaimNum { get; set; }
+		[JsonPropertyName("DisplayedFileName")]
+		public string? DisplayedFileName { get; set; }
+		[JsonPropertyName("ImageReferenceId")]
+		public int? ImageReferenceId { get; set; }
+	}
+
+	public partial class ClaimAttachCreate {
+		[JsonRequired]
+		[JsonPropertyName("ActualFileName")]
+		public string ActualFileName { get; set; }="";
+		[JsonRequired]
+		[JsonPropertyName("ClaimNum")]
+		public long? ClaimNum { get; set; }
+		[JsonPropertyName("DisplayedFileName")]
+		public string? DisplayedFileName { get; set; }
+		[JsonPropertyName("ImageReferenceId")]
+		public int? ImageReferenceId { get; set; }
+	}
+
+	public partial class ClaimAttachList {
+		[JsonRequired]
+		[JsonPropertyName("Items")]
+		public List<ClaimAttach> Items { get; set; }=new List<ClaimAttach>();
+		[JsonRequired]
+		[JsonPropertyName("Next")]
+		public string? Next { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("ServerDateTime")]
+		public DateTimeOffset ServerDateTime { get; set; }
+	}
+
+	public partial class ClaimCondCodeLog {
+		[JsonPropertyName("ClaimCondCodeLogNum")]
+		public long? ClaimCondCodeLogNum { get; set; }
+		[JsonPropertyName("ClaimNum")]
+		public long? ClaimNum { get; set; }
+		[JsonPropertyName("Code0")]
+		public string? Code0 { get; set; }
+		[JsonPropertyName("Code1")]
+		public string? Code1 { get; set; }
+		[JsonPropertyName("Code10")]
+		public string? Code10 { get; set; }
+		[JsonPropertyName("Code2")]
+		public string? Code2 { get; set; }
+		[JsonPropertyName("Code3")]
+		public string? Code3 { get; set; }
+		[JsonPropertyName("Code4")]
+		public string? Code4 { get; set; }
+		[JsonPropertyName("Code5")]
+		public string? Code5 { get; set; }
+		[JsonPropertyName("Code6")]
+		public string? Code6 { get; set; }
+		[JsonPropertyName("Code7")]
+		public string? Code7 { get; set; }
+		[JsonPropertyName("Code8")]
+		public string? Code8 { get; set; }
+		[JsonPropertyName("Code9")]
+		public string? Code9 { get; set; }
+	}
+
+	public partial class ClaimCondCodeLogCreate {
+		[JsonRequired]
+		[JsonPropertyName("ClaimNum")]
+		public long? ClaimNum { get; set; }
+		[JsonPropertyName("Code0")]
+		public string? Code0 { get; set; }
+		[JsonPropertyName("Code1")]
+		public string? Code1 { get; set; }
+		[JsonPropertyName("Code10")]
+		public string? Code10 { get; set; }
+		[JsonPropertyName("Code2")]
+		public string? Code2 { get; set; }
+		[JsonPropertyName("Code3")]
+		public string? Code3 { get; set; }
+		[JsonPropertyName("Code4")]
+		public string? Code4 { get; set; }
+		[JsonPropertyName("Code5")]
+		public string? Code5 { get; set; }
+		[JsonPropertyName("Code6")]
+		public string? Code6 { get; set; }
+		[JsonPropertyName("Code7")]
+		public string? Code7 { get; set; }
+		[JsonPropertyName("Code8")]
+		public string? Code8 { get; set; }
+		[JsonPropertyName("Code9")]
+		public string? Code9 { get; set; }
+	}
+
+	public partial class ClaimCondCodeLogList {
+		[JsonRequired]
+		[JsonPropertyName("Items")]
+		public List<ClaimCondCodeLog> Items { get; set; }=new List<ClaimCondCodeLog>();
+		[JsonRequired]
+		[JsonPropertyName("Next")]
+		public string? Next { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("ServerDateTime")]
+		public DateTimeOffset ServerDateTime { get; set; }
+	}
+
+	public partial class ClaimCondCodeLogUpdate {
+		[JsonPropertyName("ClaimNum")]
+		public long? ClaimNum { get; set; }
+		[JsonPropertyName("Code0")]
+		public string? Code0 { get; set; }
+		[JsonPropertyName("Code1")]
+		public string? Code1 { get; set; }
+		[JsonPropertyName("Code10")]
+		public string? Code10 { get; set; }
+		[JsonPropertyName("Code2")]
+		public string? Code2 { get; set; }
+		[JsonPropertyName("Code3")]
+		public string? Code3 { get; set; }
+		[JsonPropertyName("Code4")]
+		public string? Code4 { get; set; }
+		[JsonPropertyName("Code5")]
+		public string? Code5 { get; set; }
+		[JsonPropertyName("Code6")]
+		public string? Code6 { get; set; }
+		[JsonPropertyName("Code7")]
+		public string? Code7 { get; set; }
+		[JsonPropertyName("Code8")]
+		public string? Code8 { get; set; }
+		[JsonPropertyName("Code9")]
+		public string? Code9 { get; set; }
+	}
+
 	public partial class ClaimCreateResult {
 		[JsonRequired]
 		[JsonPropertyName("Claims")]
@@ -1534,6 +1711,18 @@ namespace OpenPmsDentalBusiness.Api {
 		public bool? UseProcDateOnProc { get; set; }
 	}
 
+	public partial class ClaimList {
+		[JsonRequired]
+		[JsonPropertyName("Items")]
+		public List<Claim> Items { get; set; }=new List<Claim>();
+		[JsonRequired]
+		[JsonPropertyName("Next")]
+		public string? Next { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("ServerDateTime")]
+		public DateTimeOffset ServerDateTime { get; set; }
+	}
+
 	public partial class ClaimPayment {
 		[JsonPropertyName("BankBranch")]
 		public string? BankBranch { get; set; }
@@ -1625,6 +1814,18 @@ namespace OpenPmsDentalBusiness.Api {
 		public string? Remarks { get; set; }
 		[JsonPropertyName("WriteOff")]
 		public decimal? WriteOff { get; set; }
+	}
+
+	public partial class ClaimPaymentList {
+		[JsonRequired]
+		[JsonPropertyName("Items")]
+		public List<ClaimPayment> Items { get; set; }=new List<ClaimPayment>();
+		[JsonRequired]
+		[JsonPropertyName("Next")]
+		public string? Next { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("ServerDateTime")]
+		public DateTimeOffset ServerDateTime { get; set; }
 	}
 
 	public partial class ClaimPaymentUpdate {
@@ -1854,6 +2055,39 @@ namespace OpenPmsDentalBusiness.Api {
 		public long? EtransNum { get; set; }
 	}
 
+	public partial class ClaimSnapshot {
+		[JsonPropertyName("ClaimProcNum")]
+		public long? ClaimProcNum { get; set; }
+		[JsonPropertyName("ClaimSnapshotNum")]
+		public long? ClaimSnapshotNum { get; set; }
+		[JsonPropertyName("ClaimType")]
+		public string? ClaimType { get; set; }
+		[JsonPropertyName("DateTEntry")]
+		public DateTimeOffset? DateTEntry { get; set; }
+		[JsonPropertyName("Fee")]
+		public decimal? Fee { get; set; }
+		[JsonPropertyName("InsPayEst")]
+		public decimal? InsPayEst { get; set; }
+		[JsonPropertyName("ProcNum")]
+		public long? ProcNum { get; set; }
+		[JsonPropertyName("SnapshotTrigger")]
+		public string? SnapshotTrigger { get; set; }
+		[JsonPropertyName("Writeoff")]
+		public decimal? Writeoff { get; set; }
+	}
+
+	public partial class ClaimSnapshotList {
+		[JsonRequired]
+		[JsonPropertyName("Items")]
+		public List<ClaimSnapshot> Items { get; set; }=new List<ClaimSnapshot>();
+		[JsonRequired]
+		[JsonPropertyName("Next")]
+		public string? Next { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("ServerDateTime")]
+		public DateTimeOffset ServerDateTime { get; set; }
+	}
+
 	public partial class ClaimSplitResult {
 		[JsonRequired]
 		[JsonPropertyName("Claim")]
@@ -2066,6 +2300,61 @@ namespace OpenPmsDentalBusiness.Api {
 		public string? UniformBillType { get; set; }
 	}
 
+	public partial class ClaimValCodeLog {
+		[JsonPropertyName("ClaimField")]
+		public string? ClaimField { get; set; }
+		[JsonPropertyName("ClaimNum")]
+		public long? ClaimNum { get; set; }
+		[JsonPropertyName("ClaimValCodeLogNum")]
+		public long? ClaimValCodeLogNum { get; set; }
+		[JsonPropertyName("Ordinal")]
+		public int? Ordinal { get; set; }
+		[JsonPropertyName("ValAmount")]
+		public decimal? ValAmount { get; set; }
+		[JsonPropertyName("ValCode")]
+		public string? ValCode { get; set; }
+	}
+
+	public partial class ClaimValCodeLogCreate {
+		[JsonPropertyName("ClaimField")]
+		public string? ClaimField { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("ClaimNum")]
+		public long? ClaimNum { get; set; }
+		[JsonPropertyName("Ordinal")]
+		public int? Ordinal { get; set; }
+		[JsonPropertyName("ValAmount")]
+		public decimal? ValAmount { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("ValCode")]
+		public string ValCode { get; set; }="";
+	}
+
+	public partial class ClaimValCodeLogList {
+		[JsonRequired]
+		[JsonPropertyName("Items")]
+		public List<ClaimValCodeLog> Items { get; set; }=new List<ClaimValCodeLog>();
+		[JsonRequired]
+		[JsonPropertyName("Next")]
+		public string? Next { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("ServerDateTime")]
+		public DateTimeOffset ServerDateTime { get; set; }
+	}
+
+	public partial class ClaimValCodeLogUpdate {
+		[JsonPropertyName("ClaimField")]
+		public string? ClaimField { get; set; }
+		[JsonPropertyName("ClaimNum")]
+		public long? ClaimNum { get; set; }
+		[JsonPropertyName("Ordinal")]
+		public int? Ordinal { get; set; }
+		[JsonPropertyName("ValAmount")]
+		public decimal? ValAmount { get; set; }
+		[JsonPropertyName("ValCode")]
+		public string? ValCode { get; set; }
+	}
+
 	public partial class ClaimValidation {
 		[JsonPropertyName("AttachmentsIncompleteProcNums")]
 		public List<long>? AttachmentsIncompleteProcNums { get; set; }
@@ -2087,6 +2376,154 @@ namespace OpenPmsDentalBusiness.Api {
 		[JsonRequired]
 		[JsonPropertyName("Items")]
 		public List<ClaimValidation> Items { get; set; }=new List<ClaimValidation>();
+	}
+
+	public partial class ClaimWithProcs {
+		[JsonPropertyName("AccidentDate")]
+		public DateOnly? AccidentDate { get; set; }
+		[JsonPropertyName("AccidentRelated")]
+		public string? AccidentRelated { get; set; }
+		[JsonPropertyName("AccidentST")]
+		public string? AccidentST { get; set; }
+		[JsonPropertyName("AdmissionSourceCode")]
+		public string? AdmissionSourceCode { get; set; }
+		[JsonPropertyName("AdmissionTypeCode")]
+		public string? AdmissionTypeCode { get; set; }
+		[JsonPropertyName("AttachedFlags")]
+		public string? AttachedFlags { get; set; }
+		[JsonPropertyName("AttachmentID")]
+		public string? AttachmentID { get; set; }
+		[JsonPropertyName("CanadaAnticipatedPayAmount")]
+		public decimal? CanadaAnticipatedPayAmount { get; set; }
+		[JsonPropertyName("CanadaEstTreatStartDate")]
+		public DateOnly? CanadaEstTreatStartDate { get; set; }
+		[JsonPropertyName("CanadaInitialPayment")]
+		public decimal? CanadaInitialPayment { get; set; }
+		[JsonPropertyName("CanadaNumAnticipatedPayments")]
+		public int? CanadaNumAnticipatedPayments { get; set; }
+		[JsonPropertyName("CanadaPaymentMode")]
+		public int? CanadaPaymentMode { get; set; }
+		[JsonPropertyName("CanadaTransRefNum")]
+		public string? CanadaTransRefNum { get; set; }
+		[JsonPropertyName("CanadaTreatDuration")]
+		public int? CanadaTreatDuration { get; set; }
+		[JsonPropertyName("CanadianDateInitialLower")]
+		public DateOnly? CanadianDateInitialLower { get; set; }
+		[JsonPropertyName("CanadianDateInitialUpper")]
+		public DateOnly? CanadianDateInitialUpper { get; set; }
+		[JsonPropertyName("CanadianIsInitialLower")]
+		public string? CanadianIsInitialLower { get; set; }
+		[JsonPropertyName("CanadianIsInitialUpper")]
+		public string? CanadianIsInitialUpper { get; set; }
+		[JsonPropertyName("CanadianMandProsthMaterial")]
+		public int? CanadianMandProsthMaterial { get; set; }
+		[JsonPropertyName("CanadianMaterialsForwarded")]
+		public string? CanadianMaterialsForwarded { get; set; }
+		[JsonPropertyName("CanadianMaxProsthMaterial")]
+		public int? CanadianMaxProsthMaterial { get; set; }
+		[JsonPropertyName("CanadianReferralProviderNum")]
+		public string? CanadianReferralProviderNum { get; set; }
+		[JsonPropertyName("CanadianReferralReason")]
+		public int? CanadianReferralReason { get; set; }
+		[JsonPropertyName("ClaimForm")]
+		public long? ClaimForm { get; set; }
+		[JsonPropertyName("ClaimNote")]
+		public string? ClaimNote { get; set; }
+		[JsonPropertyName("ClaimStatus")]
+		public string? ClaimStatus { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("ClaimType")]
+		public string ClaimType { get; set; }="";
+		[JsonPropertyName("ClinicNum")]
+		public long? ClinicNum { get; set; }
+		[JsonPropertyName("CustomTracking")]
+		public long? CustomTracking { get; set; }
+		[JsonPropertyName("DateIllnessInjuryPreg")]
+		public DateOnly? DateIllnessInjuryPreg { get; set; }
+		[JsonPropertyName("DateIllnessInjuryPregQualifier")]
+		public string? DateIllnessInjuryPregQualifier { get; set; }
+		[JsonPropertyName("DateOther")]
+		public DateOnly? DateOther { get; set; }
+		[JsonPropertyName("DateOtherQualifier")]
+		public string? DateOtherQualifier { get; set; }
+		[JsonPropertyName("DateReceived")]
+		public DateOnly? DateReceived { get; set; }
+		[JsonPropertyName("DateResent")]
+		public DateOnly? DateResent { get; set; }
+		[JsonPropertyName("DateSent")]
+		public DateOnly? DateSent { get; set; }
+		[JsonPropertyName("DateSentOrig")]
+		public DateOnly? DateSentOrig { get; set; }
+		[JsonPropertyName("DateService")]
+		public DateOnly? DateService { get; set; }
+		[JsonPropertyName("EmployRelated")]
+		public string? EmployRelated { get; set; }
+		[JsonPropertyName("InsSubNum")]
+		public long? InsSubNum { get; set; }
+		[JsonPropertyName("InsSubNum2")]
+		public long? InsSubNum2 { get; set; }
+		[JsonPropertyName("IsOrtho")]
+		public bool? IsOrtho { get; set; }
+		[JsonPropertyName("IsOutsideLab")]
+		public bool? IsOutsideLab { get; set; }
+		[JsonPropertyName("IsProsthesis")]
+		public string? IsProsthesis { get; set; }
+		[JsonPropertyName("MedType")]
+		public string? MedType { get; set; }
+		[JsonPropertyName("Narrative")]
+		public string? Narrative { get; set; }
+		[JsonPropertyName("OrderingReferralNum")]
+		public long? OrderingReferralNum { get; set; }
+		[JsonPropertyName("OrthoDate")]
+		public DateOnly? OrthoDate { get; set; }
+		[JsonPropertyName("OrthoRemainM")]
+		public int? OrthoRemainM { get; set; }
+		[JsonPropertyName("OrthoTotalM")]
+		public int? OrthoTotalM { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("PatNum")]
+		public long? PatNum { get; set; }
+		[JsonPropertyName("PatRelat")]
+		public string? PatRelat { get; set; }
+		[JsonPropertyName("PatRelat2")]
+		public string? PatRelat2 { get; set; }
+		[JsonPropertyName("PatientStatusCode")]
+		public string? PatientStatusCode { get; set; }
+		[JsonPropertyName("PlaceService")]
+		public string? PlaceService { get; set; }
+		[JsonPropertyName("PlanNum")]
+		public long? PlanNum { get; set; }
+		[JsonPropertyName("PlanNum2")]
+		public long? PlanNum2 { get; set; }
+		[JsonPropertyName("PreAuthString")]
+		public string? PreAuthString { get; set; }
+		[JsonPropertyName("PriorAuthorizationNumber")]
+		public string? PriorAuthorizationNumber { get; set; }
+		[JsonPropertyName("PriorDate")]
+		public DateOnly? PriorDate { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("ProcNums")]
+		public List<long> ProcNums { get; set; }=new List<long>();
+		[JsonPropertyName("ProvBill")]
+		public long? ProvBill { get; set; }
+		[JsonPropertyName("ProvOrderOverride")]
+		public long? ProvOrderOverride { get; set; }
+		[JsonPropertyName("ProvTreat")]
+		public long? ProvTreat { get; set; }
+		[JsonPropertyName("Radiographs")]
+		public int? Radiographs { get; set; }
+		[JsonPropertyName("ReasonUnderPaid")]
+		public string? ReasonUnderPaid { get; set; }
+		[JsonPropertyName("RefNumString")]
+		public string? RefNumString { get; set; }
+		[JsonPropertyName("ReferringProv")]
+		public long? ReferringProv { get; set; }
+		[JsonPropertyName("ShareOfCost")]
+		public decimal? ShareOfCost { get; set; }
+		[JsonPropertyName("SpecialProgramCode")]
+		public string? SpecialProgramCode { get; set; }
+		[JsonPropertyName("UniformBillType")]
+		public string? UniformBillType { get; set; }
 	}
 
 	public partial class ClaimsMaintenanceCheckResult {
@@ -4647,6 +5084,108 @@ namespace OpenPmsDentalBusiness.Api {
 		public int? TransSetNum { get; set; }
 		[JsonPropertyName("UserNum")]
 		public long? UserNum { get; set; }
+	}
+
+	public partial class Etrans835 {
+		[JsonPropertyName("AutoProcessed")]
+		public string? AutoProcessed { get; set; }
+		[JsonPropertyName("ControlId")]
+		public string? ControlId { get; set; }
+		[JsonPropertyName("Etrans835Num")]
+		public long? Etrans835Num { get; set; }
+		[JsonPropertyName("EtransNum")]
+		public long? EtransNum { get; set; }
+		[JsonPropertyName("InsPaid")]
+		public decimal? InsPaid { get; set; }
+		[JsonPropertyName("IsApproved")]
+		public bool? IsApproved { get; set; }
+		[JsonPropertyName("PatientName")]
+		public string? PatientName { get; set; }
+		[JsonPropertyName("PayerName")]
+		public string? PayerName { get; set; }
+		[JsonPropertyName("PaymentMethodCode")]
+		public string? PaymentMethodCode { get; set; }
+		[JsonPropertyName("Status")]
+		public string? Status { get; set; }
+		[JsonPropertyName("TransRefNum")]
+		public string? TransRefNum { get; set; }
+	}
+
+	public partial class Etrans835Attach {
+		[JsonPropertyName("ClaimNum")]
+		public long? ClaimNum { get; set; }
+		[JsonPropertyName("ClpSegmentIndex")]
+		public int? ClpSegmentIndex { get; set; }
+		[JsonPropertyName("DateTimeEntry")]
+		public DateTimeOffset? DateTimeEntry { get; set; }
+		[JsonPropertyName("Etrans835AttachNum")]
+		public long? Etrans835AttachNum { get; set; }
+		[JsonPropertyName("EtransNum")]
+		public long? EtransNum { get; set; }
+	}
+
+	public partial class Etrans835AttachCreate {
+		[JsonRequired]
+		[JsonPropertyName("ClaimNum")]
+		public long? ClaimNum { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("ClpSegmentIndex")]
+		public int ClpSegmentIndex { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("EtransNum")]
+		public long? EtransNum { get; set; }
+	}
+
+	public partial class Etrans835AttachList {
+		[JsonRequired]
+		[JsonPropertyName("Items")]
+		public List<Etrans835Attach> Items { get; set; }=new List<Etrans835Attach>();
+		[JsonRequired]
+		[JsonPropertyName("Next")]
+		public string? Next { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("ServerDateTime")]
+		public DateTimeOffset ServerDateTime { get; set; }
+	}
+
+	public partial class Etrans835List {
+		[JsonRequired]
+		[JsonPropertyName("Items")]
+		public List<Etrans835> Items { get; set; }=new List<Etrans835>();
+		[JsonRequired]
+		[JsonPropertyName("Next")]
+		public string? Next { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("ServerDateTime")]
+		public DateTimeOffset ServerDateTime { get; set; }
+	}
+
+	public partial class Etrans835Update {
+		[JsonPropertyName("AutoProcessed")]
+		public string? AutoProcessed { get; set; }
+		[JsonPropertyName("IsApproved")]
+		public bool? IsApproved { get; set; }
+		[JsonPropertyName("Status")]
+		public string? Status { get; set; }
+	}
+
+	public partial class EtransList {
+		[JsonRequired]
+		[JsonPropertyName("Items")]
+		public List<Etrans> Items { get; set; }=new List<Etrans>();
+		[JsonRequired]
+		[JsonPropertyName("Next")]
+		public string? Next { get; set; }
+		[JsonRequired]
+		[JsonPropertyName("ServerDateTime")]
+		public DateTimeOffset ServerDateTime { get; set; }
+	}
+
+	public partial class EtransMessageText {
+		[JsonPropertyName("EtransMessageTextNum")]
+		public long? EtransMessageTextNum { get; set; }
+		[JsonPropertyName("MessageText")]
+		public string? MessageText { get; set; }
 	}
 
 	public partial class FieldError {

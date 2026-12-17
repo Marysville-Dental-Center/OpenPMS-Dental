@@ -13,6 +13,7 @@ using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Clearinghouse;
 using OpenPmsDentalBusiness.Eclaims;
 using Claim=OpenPmsDentalBusiness.Claim;//the specification's Claim (OpenPMS-Dental-API 6631242) is OpenPmsDentalBusiness.Api.Claim
+using ClaimAttach=OpenPmsDentalBusiness.ClaimAttach;//the specification's ClaimAttach is OpenPmsDentalBusiness.Api.ClaimAttach
 
 namespace OpenPmsApi.Tests {
 	[TestClass]
