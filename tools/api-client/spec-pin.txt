@@ -54,9 +54,11 @@
 # (applyNextInsuranceClaims, Process Secondary Claims); 8d73825 answers G26 to G30, E5 and E6 (createClaimAttach MedicalEob,
 # createClaimProcEstimate, createInsuranceAdjustment, requestEligibility, deleteEligibilityRequest, recomputeClaimEstimates ProcedureOptions)
 # and the permission Context of each case; 08f70f0 answers G31 (updateSecondaryClaimFees, the secondary claims' fee update alone);
-# 3847b9b answers G32 (deleteClaimProc Context ClaimProcWindow and NewProcedureCancel).
+# 3847b9b answers G32 (deleteClaimProc Context ClaimProcWindow and NewProcedureCancel); 4dd8770 and 700a2bf answer the step-by-step
+# review's S1 to S26; e404dcf follows them up (S24's clinic, receiveClaimPayment's status, saveClaimProc Context ProcEdit and its Answers,
+# deleteClaimProc ClaimProcWindow's other checks and Opener).
 # Move the pin to the first tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
-commit=3847b9b6dd01d6db2f63a880380c2836954d05b1
+commit=e404dcf232822a9f000f401dfb99fa679f7a0991
 version=1.0.0-draft
-bundle-sha256=517e02e1a91115c0d72afafffdbd71ce754c754553e53fc1fdfa5d448bbc99d7
+bundle-sha256=dfb641452140b1bac6b8c780e1ec895fd6edb6aed71d9afd25f49597024e9f06
