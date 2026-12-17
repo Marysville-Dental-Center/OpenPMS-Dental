@@ -31,7 +31,7 @@ OpenPMS API from that table (specification `51b7a5a`):
 
 | Key | Name in Setup | Values | Missing row | Written by |
 |---|---|---|---|---|
-| `ClaimsLegacyProgram` | **Legacy Open Dental claims** | `0` off: the API owns the claims area once it serves it. `1` on: the program owns it, with its own claim connections | **on** (the program's), by the API and the program alike: the API cannot tell an older program from one whose default is off | the API's `setClaimsOwner`, which Setup calls; the program itself only while the API does not list that operation |
+| `ClaimsLegacyProgram` | **Legacy Open Dental claims** | `0` (trimmed) off: the API owns the claims area once it serves it. `1` on: the program owns it, with its own claim connections; any other value, blank or a missing row reads as on, by the API and the program alike (aligned 2026-12-16), so a value neither wrote never hands the area to the API | **on** (the program's), by the API and the program alike: the API cannot tell an older program from one whose default is off | the API's `setClaimsOwner`, which Setup calls; the program itself only while the API does not list that operation |
 | `ClaimCreationTime` | **Make each day's claims at** | `HH:mm:ss`, the time the API's `ClaimCreation` job makes the day's claims | 19:00:00 | the program (Setup permission, security log) |
 
 - **The default is written, not implied.** Missing never means off, so fork step **2026121651**

@@ -76,10 +76,13 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
-		public void Legacy_MissingOrBlankIsOn_OneIsOn_ZeroIsOff() {
+		public void Legacy_OnUnlessTheTrimmedValueIsZero_AsTheApiReadsIt() {
 			Assert.IsTrue(ClaimsLegacySetting.IsLegacyOnFromValue(null),"Missing never means off.");
 			Assert.IsTrue(ClaimsLegacySetting.IsLegacyOnFromValue(" "));
 			Assert.IsTrue(ClaimsLegacySetting.IsLegacyOnFromValue("1"));
+			Assert.IsTrue(ClaimsLegacySetting.IsLegacyOnFromValue("true"),"A value neither component wrote never hands the area to the API.");
+			Assert.IsTrue(ClaimsLegacySetting.IsLegacyOnFromValue("x"));
+			Assert.IsTrue(ClaimsLegacySetting.IsLegacyOnFromValue("00"));
 			Assert.IsFalse(ClaimsLegacySetting.IsLegacyOnFromValue("0"));
 			Assert.IsFalse(ClaimsLegacySetting.IsLegacyOnFromValue(" 0 "));
 		}

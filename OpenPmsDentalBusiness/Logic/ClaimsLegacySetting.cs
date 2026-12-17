@@ -53,12 +53,10 @@ namespace OpenPmsDentalBusiness {
 			return IsLegacyOnFromValue(ForkSettings.GetCachedOrDefault(KEY_LEGACY,null));
 		}
 
-		///<summary>The stored value read: missing or blank is on (the program owns the area); otherwise 1 on, anything else off.</summary>
+		///<summary>The stored value read as the API reads it: on (the program owns the area) unless the trimmed value is 0, so a missing, blank or
+		///stray value neither component wrote never hands the area to the API.</summary>
 		public static bool IsLegacyOnFromValue(string? value) {
-			if(string.IsNullOrWhiteSpace(value)) {
-				return true;
-			}
-			return value!.Trim()=="1";
+			return value?.Trim()!="0";
 		}
 
 		///<summary>Changes Legacy Open Dental claims. Through the API's setClaimsOwner when its capabilities list it (getClaimsOwner first, for the

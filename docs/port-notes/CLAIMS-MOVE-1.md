@@ -7,8 +7,8 @@ The API's part: OpenPMS-Dental-API-Service `docs/claims-move.md`; the specificat
 
 ## Done
 
-- **The settings** (`ClaimsLegacySetting`): `ClaimsLegacyProgram` (Legacy Open Dental claims; a missing or blank row is on, as the API
-  reads it, so missing never means off) and `ClaimCreationTime` (`hh:mm:ss`, 19:00:00 when missing), rows of `forksetting`.
+- **The settings** (`ClaimsLegacySetting`): `ClaimsLegacyProgram` (Legacy Open Dental claims; on unless the trimmed value is `0`, as the
+  API reads it, so a missing, blank or stray value never means off) and `ClaimCreationTime` (`hh:mm:ss`, 19:00:00 when missing), rows of `forksetting`.
 - **Fork step 2026121651** (`db/migrations/2026121651_claims_legacy_program.sql`): inserts `ClaimsLegacyProgram` = `0` when the row is
   missing, keeps a value already there, safe to run twice; `db/init/new-database.sql` regenerated with the row. The adoption row check
   allows that one row in the new `forksetting`; the 26.1 migration test leaves the step's line out of the steps that change nothing.
