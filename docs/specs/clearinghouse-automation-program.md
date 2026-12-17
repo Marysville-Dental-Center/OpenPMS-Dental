@@ -226,7 +226,10 @@ with **Mark Mailed...**, a second step for the same act.
 The API decides what kind of failure an electronic part had from what it saw (`ClearinghouseFailureClass`: `SiteDown`, `WorkflowFault`,
 `WorkerFault`, `Undecided`, `NeedsPerson`, `PayerRefused`, `MayBeWithPayer`) and says what the part waits for before it goes again by itself
 (`WaitingFor`: `Site`, `WorkflowFix`, `WorkerRestart`, `RecentClaimsCheck`; for a held part `Attachments` or `Person`). Software retries only
-while the API owns the claims area; then `WaitingFor` says so, and staff need do nothing for that claim.
+while the API owns the claims area; then `WaitingFor` says so, and staff need do nothing for that claim. While the program owns the area
+(Legacy Open Dental claims on, or no `ClaimsLegacyProgram` row, or the owner unreadable), the API never sets `Site`, `WorkflowFix` or
+`WorkerRestart` and clears them on every failed part (confirmed by the clearinghouse session, 2026-12-16; OpenPMS-Dental-API-Service
+`c8c54d2`), so the program's words never promise a retry that will not come.
 
 - **Claims to Send's Reason** (Held and Failed) starts with the class in the program's words, then what the part waits for, then the API's
   own reason as before (`OpenPmsApiClaimsToSend.GetReasonText`). The part is the first failed one, else a held one waiting for its
