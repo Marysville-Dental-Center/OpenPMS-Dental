@@ -123,9 +123,11 @@ namespace OpenPmsApi.Tests {
 			return new FakeAnswer { Status=status,Body=JsonSerializer.Serialize(value,value.GetType(),ApiJson.Options),ETag=eTag };
 		}
 
-		public static FakeAnswer Problem(int status,string code,string title,ProblemQuestion? problemQuestion,string? detail=null) {
+		public static FakeAnswer Problem(int status,string code,string title,ProblemQuestion? problemQuestion,string? detail=null,
+			List<FieldError>? listFieldErrors=null)
+		{
 			Problem problem=new Problem { Type="https://api.example.com/problems/"+code,Title=title,Status=status,Code=code,Instance="req-"+status,
-				Detail=detail??"Synthetic detail that must never reach the log.",Question=problemQuestion };
+				Detail=detail??"Synthetic detail that must never reach the log.",Question=problemQuestion,Errors=listFieldErrors };
 			return new FakeAnswer { Status=status,Body=JsonSerializer.Serialize(problem,ApiJson.Options),ContentType="application/problem+json" };
 		}
 	}

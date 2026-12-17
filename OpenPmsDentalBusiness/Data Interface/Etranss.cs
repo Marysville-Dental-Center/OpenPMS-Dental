@@ -449,6 +449,11 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),etransNum);
 				return;
 			}
+			if(Api.ApiClaims.IsClaimsAreaServed()) {
+				//CLAIMS-MOVE-5: Send Claims' Undo through undoClaimSends (the claim back to W whatever it was; the etrans kept), as below.
+				Api.ApiClaims.UndoClaimSends(new List<long> { etransNum });
+				return;
+			}
 			//see if it's a claim.
 			string command="SELECT ClaimNum FROM etrans WHERE EtransNum="+POut.Long(etransNum);
 			DataTable table=Db.GetTable(command);
@@ -484,6 +489,10 @@ namespace OpenPmsDentalBusiness{
 		public static Etrans SetClaimSentOrPrinted(long claimNum,string claimStatus,long patNum,long clearinghouseNum,EtransType etype,int batchNumber,long userNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<Etrans>(MethodBase.GetCurrentMethod(),claimNum,claimStatus,patNum,clearinghouseNum,etype,batchNumber,userNum);
+			}
+			if(etype==EtransType.ClaimPrinted && Api.ApiClaims.IsClaimsAreaServed()) {
+				//CLAIMS-MOVE-5: every print of a claim (Send Claims, Claim Print, Edit Claim, the mailings) is recorded by markClaimsPrinted.
+				return ClaimsSendRouted.MarkPrinted(claimNum);
 			}
 			Etrans etrans=CreateEtransForClaim(claimNum,patNum,clearinghouseNum,etype,batchNumber,userNum);
 			etrans=SetCanadianEtransFields(etrans);//etrans.CarrierNum, etrans.CarrierNum2 and etrans.EType all set prior to calling this.

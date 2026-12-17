@@ -10,6 +10,29 @@ using OpenPmsDentalBusiness.Api;
 
 namespace OpenPmsDental {
 	public partial class FormClaimEdit {
+		///<summary>CLAIMS-MOVE-5: set while Resend's send runs: true for a replacement, false for the original again; null for a plain Send.</summary>
+		private bool? _isResendReplacement;
+
+		///<summary>CLAIMS-MOVE-5: Resend's send with the claims area served: resendClaim (its ETag read with getClaim) sets the correction type or the
+		///dates resent and sends the claim as sendClaims does. False for a plain Send or the area not served (Eclaims.SendBatch runs, routed itself).
+		///A refusal is shown in the API's words.</summary>
+		private bool ResendClaimRouted() {
+			if(_isResendReplacement==null) {
+				return false;
+			}
+			try {
+				if(!ApiClaims.IsClaimsAreaServed()) {
+					return false;
+				}
+				ApiClaims.ResendClaim(_claim.ClaimNum,_isResendReplacement.Value);
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("CLAIMS-MOVE: resendClaim for claim "+_claim.ClaimNum+" refused: "+ex.ToLogLine());
+				MessageBox.Show(this,ClaimsSendRouted.GetRefusalText(ex));
+			}
+			return true;
+		}
+
 		///<summary>Cancel of a new claim, after the program's checks of the close: with the claims area served, cancelNewClaim takes the claim back.
 		///Returns false when the area is not served (the program's own code runs). A refusal is shown in the API's words; one for a payment entered
 		///keeps the window open, as the program's check does, and any other closes it with the claim left as it is.</summary>

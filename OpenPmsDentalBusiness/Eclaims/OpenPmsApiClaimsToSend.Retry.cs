@@ -186,6 +186,10 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		public static bool RetryAndMarkSent(ClearinghouseApiClient clearinghouseApiClient,ClaimRetry claimRetry,long claimNum,long userNum,
 			out string message)
 		{
+			if(ApiClaims.IsClaimsAreaServed()) {
+				//CLAIMS-MOVE-5: retryClaim sends the failed parts again and marks the claim sent, with its security log.
+				return ClaimsSendRouted.Retry(claimNum,claimRetry.ChannelSent,out message);
+			}
 			if(!Retry(clearinghouseApiClient,claimRetry,out message)) {
 				return false;
 			}

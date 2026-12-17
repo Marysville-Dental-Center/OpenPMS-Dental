@@ -1898,6 +1898,11 @@ namespace OpenPmsDentalBusiness{
 		///Fields that have financial impact other than write-off are set to $0. Ignores preauths.
 		///Returns true if the claim and claimprocs are received in this method.</summary>
 		public static bool ReceiveAsNoPaymentIfNeeded(long claimNum) {
+			if(Api.ApiClaims.IsClaimsAreaServed()) {
+				//CLAIMS-MOVE-5: the claims area is the OpenPMS API's; its send and print are to receive the claim as no payment when the practice
+				//auto-receives claims without assignment (gap G15 of docs/specs/claims-move-program.md). The program writes nothing.
+				return false;
+			}
 			Claim claim=Claims.GetClaim(claimNum);
 			if(claim==null || claim.ClaimType=="PreAuth" || !ClinicPrefs.GetBool(PrefName.InsAutoReceiveNoAssign,claim.ClinicNum)) {
 				return false;

@@ -3150,8 +3150,10 @@ namespace OpenPmsDental{
 				listClaimSendQueueItems.Add(claimSendQueueItemsArrayCA[0]);
 				EnumClaimMedType enumClaimMedType=claimSendQueueItemsArrayCA[0].MedType;
 				using FormClaimFormItemEdit formClaimFormItemEdit=new FormClaimFormItemEdit();
-				Eclaims.SendBatch(clearinghouseClin,listClaimSendQueueItems,enumClaimMedType,formClaimFormItemEdit,
-					FormClaimPrint.FillRenaissance);//this also calls SetClaimSentOrPrinted which creates the etrans entry.
+				if(!ResendClaimRouted()) {
+					Eclaims.SendBatch(clearinghouseClin,listClaimSendQueueItems,enumClaimMedType,formClaimFormItemEdit,
+						FormClaimPrint.FillRenaissance);//this also calls SetClaimSentOrPrinted which creates the etrans entry.
+				}
 			}
 			Cursor=Cursors.Default;
 			SecurityLogs.MakeLogEntry(EnumPermType.ClaimSend,_patient.PatNum,Lan.g(this,"Claim sent from Claim Edit Window."),_claim.ClaimNum,dateTimeClaimCurSectEdit);
@@ -3230,6 +3232,7 @@ namespace OpenPmsDental{
 			}
 			using FormClaimResend formClaimResend=new FormClaimResend();
 			if(formClaimResend.ShowDialog()==DialogResult.OK) {
+				_isResendReplacement=formClaimResend.IsClaimReplacement();//CLAIMS-MOVE-5: what resendClaim is told, with the claims area served
 				if(formClaimResend.IsClaimReplacement()) {
 					comboCorrectionType.SelectedIndex=1;//replacement
 				}
@@ -3240,6 +3243,7 @@ namespace OpenPmsDental{
 					labelDateSent.Text="Date Resent";
 				}
 				SendClaim();
+				_isResendReplacement=null;
 			}
 		}
 

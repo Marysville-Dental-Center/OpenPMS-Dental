@@ -33,7 +33,7 @@ namespace OpenPmsApi.Tests {
 				"IsRouted never routes it: IsClaimsAreaServed decides.");
 			Assert.AreEqual("2026121651",ApiRouting.GetStepLevel(ApiArea.Claims));
 			Assert.AreEqual((ApiClaims.ResourcePath,ApiClaims.FeatureClaimsArea),ApiRouting.GetFeature(ApiArea.Claims));
-			Assert.AreEqual(28,ApiRouting.GetOperationIds(ApiArea.Claims).Count,"Every claims operation the routed writers call (CLAIMS-MOVE-4 on).");
+			Assert.AreEqual(29,ApiRouting.GetOperationIds(ApiArea.Claims).Count,"Every claims operation the routed writers call (CLAIMS-MOVE-4 on).");
 			CollectionAssert.AllItemsAreUnique(ApiClaims.OperationIds);
 			foreach(string operationId in ApiClaims.OperationIds) {
 				Assert.IsTrue(ApiOperations.All.Any(x => x.OperationId==operationId),"Generated: "+operationId);

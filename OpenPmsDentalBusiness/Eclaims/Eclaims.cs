@@ -44,6 +44,18 @@ namespace OpenPmsDentalBusiness.Eclaims
 		public static bool SendBatch(Clearinghouse clearinghouseClin,List<ClaimSendQueueItem> queueItems,EnumClaimMedType medType,
 			IFormClaimFormItemEdit formClaimFormItemEdit,Renaissance.FillRenaissanceDelegate fillRenaissance,Action<string> actionShow,bool isAutomatic)
 		{
+			bool isClaimsAreaServed;
+			try {
+				isClaimsAreaServed=Api.ApiClaims.IsClaimsAreaServed();
+			}
+			catch(Api.ApiException ex) {//The API owns the claims area and does not answer: nothing is sent.
+				actionShow(ex.Message);
+				return false;
+			}
+			if(isClaimsAreaServed) {
+				//CLAIMS-MOVE-5: every batch (Send Claims, Edit Claim's Send, the predeterminations the program sends) goes through sendClaims.
+				return ClaimsSendRouted.SendBatch(queueItems,actionShow);
+			}
 			string messageText="";
 			if(clearinghouseClin.Eformat==ElectronicClaimFormat.Canadian){
 				actionShow(Lans.g("Eclaims","Cannot send Canadian claims as part of Eclaims.SendBatch."));

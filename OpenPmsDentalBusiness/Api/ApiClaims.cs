@@ -28,7 +28,7 @@ namespace OpenPmsDentalBusiness.Api {
 			"assignClaimTrackings","attachClaimsToClaimPayment","detachClaimsFromClaimPayment","fixInsurancePayments","attachEraClaim","detachEraClaim",
 			"receiveEraClaim","autoProcessEra","finalizeEraPayment","acknowledgeEras","getClaimsOwner","setClaimsOwner",
 			//CLAIMS-MOVE-4 on: every further operation the routed writers call (lead, 2026-12-16: a partly built API never turns the switch on).
-			"getClaim","cancelNewClaim",
+			"getClaim","cancelNewClaim","undoClaimSends",
 		};
 
 		///<summary>The operations of the setting's owner (getClaimsOwner, setClaimsOwner): Setup changes the setting through them once listed.</summary>

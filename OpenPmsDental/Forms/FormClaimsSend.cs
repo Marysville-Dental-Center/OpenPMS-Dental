@@ -306,6 +306,10 @@ namespace OpenPmsDental{
 				if(!ClaimL.TryDeletePreAuthEobs(claim)) {
 					return;
 				}
+				if(DeleteClaimRouted(claim)) {
+					FillGrid();
+					return;
+				}
 				ClaimProcs.DeleteMany(listClaimProcs);
 				List<long> listEtrans835AttachNums=Etrans835Attaches.GetForClaimNums(claim.ClaimNum).Select(x => x.Etrans835AttachNum).ToList();
 				Claims.Delete(claim,listEtrans835AttachNums);
@@ -926,7 +930,8 @@ namespace OpenPmsDental{
 			Clearinghouse clearinghouseClin=Clearinghouses.OverrideFields(clearinghouseHq,Clinics.ClinicNum);
 			//Grabs list of claims here to prevent multiple database calls. Needed to extract provnums
 			List<Claim> listClaims=Claims.GetClaimsFromClaimNums(listClaimSendQueueItemsToValidate.Select(x => x.ClaimNum).ToList());
-			for(int i=0;i<listClaimSendQueueItemsToValidate.Count;i++) {
+			bool isValidatedByApi=ValidateClaimsRouted(listClaimSendQueueItemsToValidate);
+			for(int i=0;i<listClaimSendQueueItemsToValidate.Count && !isValidatedByApi;i++) {
 				listClaimSendQueueItemsToValidate[i]=Eclaims.GetMissingData(clearinghouseClin,listClaimSendQueueItemsToValidate[i]);
 				//Checked here instead of Eclaims.GetMissingData as we do not want it check within the FormClaimEdit.
 				//Claims with providers who have expired terms should still be able to be resent. Job F4401

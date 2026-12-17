@@ -1,0 +1,64 @@
+// CLAIMS-MOVE-5 (docs/specs/claims-move-program.md, sections 4.4 and 6): sending claims through the OpenPMS API: Send Claims' validation
+// (validateClaims), the send (sendClaims), a printed claim recorded (markClaimsPrinted), Undo of a send (undoClaimSends), Edit Claim's Resend
+// (resendClaim, with the claim's ETag) and Claims to Send's Retry (retryClaim).
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace OpenPmsDentalBusiness.Api {
+	public static partial class ApiClaims {
+		///<summary>422: a claim of the batch fails validation (the problem's field errors name each claim).</summary>
+		public const string CodeClaimsInvalid="claims_invalid";
+		///<summary>409: a procedure on a claim needs attachments its provider has not completed.</summary>
+		public const string CodeAttachmentsIncomplete="attachments_incomplete";
+
+		#region Sending
+		///<summary>validateClaims: what the program's Send Claims checks find for each claim, writing nothing.</summary>
+		public static List<ClaimValidation> ValidateClaims(List<long> listClaimNums) {
+			return Send<ClaimValidationList>(new ApiCall(ApiOperations.ValidateClaims) { Body=new ValidateClaimsRequest { ClaimNums=Distinct(listClaimNums) } })
+				.Value?.Items ?? new List<ClaimValidation>();
+		}
+
+		///<summary>sendClaims: the claims' 837 batch, all or nothing (422 claims_invalid, 409 attachments_incomplete). Throws ApiException.</summary>
+		public static ClaimSendResult SendClaims(List<long> listClaimNums) {
+			return Send<ClaimSendResult>(new ApiCall(ApiOperations.SendClaims) { Body=new SendClaimsRequest { ClaimNums=Distinct(listClaimNums) } }).Value
+				?? new ClaimSendResult();
+		}
+
+		///<summary>markClaimsPrinted: the claims' printed transactions and their status, as the program's print records them.</summary>
+		public static void MarkClaimsPrinted(List<long> listClaimNums) {
+			Send<ApiEmpty>(new ApiCall(ApiOperations.MarkClaimsPrinted) { Body=new MarkClaimsPrintedRequest { ClaimNums=Distinct(listClaimNums) } });
+		}
+
+		///<summary>undoClaimSends: Send Claims' Undo for the transactions; answers with the claims put back to waiting to send.</summary>
+		public static List<long> UndoClaimSends(List<long> listEtransNums) {
+			return Send<UndoClaimSendsResponse>(new ApiCall(ApiOperations.UndoClaimSends) { Body=new UndoClaimSendsRequest { EtransNums=Distinct(listEtransNums) } })
+				.Value?.ClaimNums ?? new List<long>();
+		}
+
+		///<summary>resendClaim with the claim's ETag read now (getClaim): Edit Claim's Resend, as a replacement or as the original again.</summary>
+		public static Claim? ResendClaim(long claimNum,bool isReplacement) {
+			Dictionary<string,long> dictPath=PathClaim(claimNum);
+			ApiResponse<Claim> apiResponseRead=Send<Claim>(new ApiCall(ApiOperations.GetClaim) { PathValues=dictPath });
+			return Send<Claim>(new ApiCall(ApiOperations.ResendClaim) { PathValues=dictPath,IfMatch=apiResponseRead.ETag,
+				Body=new ResendClaimRequest { AsReplacement=isReplacement ? (bool?)true : null } }).Value;
+		}
+
+		///<summary>deleteClaimWithProcedures with the claim's ETag read now (getClaim): the program's claim delete (its procedures back to estimates or
+		///removed, its transactions detached, the security log). Throws ApiException (409 with the program's words when refused).</summary>
+		public static void DeleteClaimWithProcedures(long claimNum) {
+			Dictionary<string,long> dictPath=PathClaim(claimNum);
+			ApiResponse<Claim> apiResponseRead=Send<Claim>(new ApiCall(ApiOperations.GetClaim) { PathValues=dictPath });
+			Send<ApiEmpty>(new ApiCall(ApiOperations.DeleteClaimWithProcedures) { PathValues=dictPath,IfMatch=apiResponseRead.ETag });
+		}
+
+		///<summary>retryClaim: the claim's failed delivery sent again (on channel when given) and the claim marked sent as a send marks it.</summary>
+		public static Claim? RetryClaim(long claimNum,string? channel) {
+			return Send<Claim>(new ApiCall(ApiOperations.RetryClaim) { PathValues=PathClaim(claimNum),
+				Body=new RetryClaimRequest { Channel=string.IsNullOrEmpty(channel) ? null : channel } }).Value;
+		}
+		#endregion Sending
+	}
+}
