@@ -51,9 +51,11 @@
 # History, Cumulative, ExcludeOwnHistory); 7897e7e adds HistoryDate, IgnoreExistingClaimProcs and the response's TaxAmts (the rest of G13); 158811d answers the claims move's G14 to G19 (the lead claim alone, the receive as no payment,
 # the ERA window's writers: previewEraClaim, splitEraClaim, finalizeClaimPaymentDates); 2bbb8e5 answers G20 to G24 (Edit Claim's save and
 # Recalculate, the claim payment's fields, Finalize Payment and Create Check, payment entry, a tracking entry's status); 66adf61 answers G25
-# (applyNextInsuranceClaims, Process Secondary Claims).
+# (applyNextInsuranceClaims, Process Secondary Claims); 8d73825 answers G26 to G30, E5 and E6 (createClaimAttach MedicalEob,
+# createClaimProcEstimate, createInsuranceAdjustment, requestEligibility, deleteEligibilityRequest, recomputeClaimEstimates ProcedureOptions)
+# and the permission Context of each case.
 # Move the pin to the first tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
-commit=66adf6162df4b1b1d8d6e61f217ea1ce173c3160
+commit=8d7382532954c90372c346a39250fc459e35d1ca
 version=1.0.0-draft
-bundle-sha256=8d799b36f9aced3659dda95f387cfcf16ade04e22363f3c97b92ba9e3942737b
+bundle-sha256=15d454109455dc17b5379ee58497c43ac097453cd21a8df7d9852a0189f6438d

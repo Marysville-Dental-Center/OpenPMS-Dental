@@ -9,7 +9,7 @@ namespace OpenPmsDentalBusiness.Api {
 		///displayedFileName. Throws ApiException.</summary>
 		public static ClaimAttach CreateClaimAttach(long claimNum,string actualFileName,string displayedFileName) {
 			return Send<ClaimAttach>(new ApiCall(ApiOperations.CreateClaimAttach) {
-				Body=new ClaimAttachCreate { ClaimNum=claimNum,ActualFileName=actualFileName,DisplayedFileName=displayedFileName } }).Value
+				Body=new ClaimAttachCreateRequest { ClaimNum=claimNum,ActualFileName=actualFileName,DisplayedFileName=displayedFileName } }).Value
 				?? new ClaimAttach();
 		}
 	}
