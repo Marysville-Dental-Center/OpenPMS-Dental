@@ -288,7 +288,11 @@ ba666a1da); G26 to G30 and E5, E6 and E8 of the close audit (the rows after G30)
 questions S1 to S26 are answered by 4dd8770, 700a2bf and e404dcf (pinned in 36e28cde9), every ask accepted, built in CLAIMS-MOVE-13; its follow-ups d4c17a0 (description only: the ERA window's row logs, Step Others' tertiary refusal) and 15880a3 (that refusal's `ErrorText` and `ErrorTitle`), built in CLAIMS-MOVE-13's follow-up. No writer is refused for
 a missing operation any more.
 
-**A bug fix the move makes (for the owner to accept), S24:** the pay-as-total transfer of a by-total payment whose claim has no procedure
+**The owner accepted the move's differences (2026-12-17):** every deviation the program side records (D1 to D33 of the set sent to
+the specification session; D23 since closed) and the API's own, in its design's section 8, with the S24 bug fix above
+([owner-questions.md](../decisions/owner-questions.md#the-claims-moves-differences-accepted-g-ch-auto-5-approved-release-held-2026-12-17)).
+
+**A bug fix the move makes (the owner accepted it, 2026-12-17), S24:** the pay-as-total transfer of a by-total payment whose claim has no procedure
 rows (`ClaimProcs.TransferClaimsAsTotalToProcedures`, the third layer) made the unearned patient payment with the claim's number as its
 `ClinicNum`. The API uses the claim's clinic, and the program's code now does too, with the switch true or false (CLAIMS-MOVE-13); the
 unearned split keeps the program's current clinic.

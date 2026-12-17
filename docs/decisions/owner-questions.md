@@ -2962,6 +2962,21 @@ The design's three questions (section 9), answered the same day, each "(Recommen
 - **Modality: "Every window waits (Recommended)".** Like the program's own dialogs: nothing else in Open PMS can be clicked until the box
   is answered.
 
+## The claims move's differences accepted, G-CH-AUTO-5 approved, release held (2026-12-17)
+
+Asked on cards, the owner answered three questions.
+
+- **The claims move's differences:** "Accept all (Recommended)". That accepts every difference the program side records for the claims
+  move (D1 to D33 of the set sent to the specification session, D23 since closed; the design's section 8 and the CLAIMS-MOVE port notes),
+  the API's own deviations in its design's section 8, and the bug fix that gives a by-total payment's unearned payment the claim's clinic
+  instead of the claim's number, on both paths (S24, [CLAIMS-MOVE-13](../port-notes/CLAIMS-MOVE-13.md)). The step-by-step review the
+  common rule asks for before a move is released is done ([claims-move-program.md](../specs/claims-move-program.md), section 8).
+- **G-CH-AUTO-5** (the kind of failure and whether a claim goes again by itself, in Claims to Send, and its Retry questions):
+  "Approve as it is", without a redraw. Its pictures were drawn at 639002cb7, before the themed message box, and are rows of
+  [approved.tsv](../../tests/WindowChecksTests/UiApproved/approved.tsv) ([CH-AUTO-5](../port-notes/CH-AUTO-5.md)).
+- **Release 0.5 for the claims move's deploy:** not tonight. The owner: "There are a few other changes (FB4, maybe?) being worked on. I
+  want to combine them." The claims move waits on main for the release that combines them; the API deploy goes out with it.
+
 ## Galleries G-THEMED-MSGBOX, G-CH-AUTO-2, G-CLAIMS-MOVE and G-CH-AUTO-3 approved (2026-12-17)
 
 The owner approved four galleries at once: "Approve all 4".

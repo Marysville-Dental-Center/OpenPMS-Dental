@@ -60,7 +60,7 @@ payment window):**
 - **S22:** a blank insurance adjustment date is sent as `0001-01-01` (no date) on Add and on an edit, as the program stores it.
 - **S24:** the Income Transfer window's pay-as-total transfer of a claim with no procedure rows sends the program's current clinic for the
   unearned split and reads back the splits the API made (Family Balancer counts them). **A bug fix on both paths:** the program put the
-  claim's number into the unearned payment's `ClinicNum`; it now puts the claim's clinic there, as the API does (for the owner to accept).
+  claim's number into the unearned payment's `ClinicNum`; it now puts the claim's clinic there, as the API does (the owner accepted it, 2026-12-17).
 - **S26:** the plan repair (`InsSubs.ValidatePlanNum`) drops the subscriber's claim procedures with `Context` `PlanRepair` (no permission).
 - **Gap (b):** the skipped preauthorizations' detach at the ERA window's Batch (`EtransL.FinalizeBatchPayment`) and the ERA automation's
   finalization (`Etranss`) catch the API's failure: the window shows it and finalizes nothing; the automation reports it as the payment's
@@ -84,7 +84,10 @@ The design's section 4.3 (Split), section 8 (the answers' commits, E8, the bug f
 
 ## Deviations
 
-- **The pay-as-total unearned payment's clinic** (a bug fix, both paths, for the owner to accept): the claim's clinic, where the program
+The owner accepted every difference of the claims move on 2026-12-17 ([owner-questions.md](../decisions/owner-questions.md#the-claims-moves-differences-accepted-g-ch-auto-5-approved-release-held-2026-12-17)).
+
+
+- **The pay-as-total unearned payment's clinic** (a bug fix, both paths, accepted by the owner on 2026-12-17): the claim's clinic, where the program
   put the claim's number.
 - **The ICD-9 question is asked once for all the claims** (the API's answer, S16): `sendClaims` asks `icd9_codes` once for the claims of
   the call, where the program asked "There are ICD-9 codes attached to a procedure..." for each claim.
