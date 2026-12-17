@@ -44,9 +44,10 @@
 # Openpms-Background on the refresh (docs/specs/openpms-api-mode.md, section 3.14); 596d220 before it changes only e-mail descriptions.
 # CH-AUTO and the claims move to adece29 (docs/specs/clearinghouse-automation-program.md): f3cf0ed's work list (WorkflowAlert's Action,
 # ActionKeys and For, listWorkflowAlerts' ProvNum) and procedure attachments (ProcedureAttachments on /procedurelogs), 6631242's claims-area
-# operations and the claims owner (ClaimsArea on /claims, ClaimsLegacyProgram); adece29 keeps a payer's FaxRadiographs.
+# operations and the claims owner (ClaimsArea on /claims, ClaimsLegacyProgram); adece29 keeps a payer's FaxRadiographs; 51b7a5a says the
+# claims move's two settings are the program's own rows in forksetting (a missing ClaimsLegacyProgram row means the program owns claims).
 # Move the pin to the first tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
-commit=adece2905db168e0c3ecfc486650a536c3771cde
+commit=51b7a5afd40aafc7aa1d97daf4835f43d328095b
 version=1.0.0-draft
-bundle-sha256=9f4931597e7a5c1c5d1964afd1dc823f1a24a17f075ffb30398b3c08f124b494
+bundle-sha256=209bcb70456905f841490daac7ed8ba83c55380999bfc4e1cc3db76323137977
