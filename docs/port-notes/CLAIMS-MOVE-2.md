@@ -21,8 +21,8 @@ the specification (OpenPMS-Dental-API), generated in the client (6e04c4d5f).
 
 ## Not done here
 
-- **The computation paths** (`saveToDb` false, Add Estimate, the Treatment Plan lists, Edit All Procedures): waiting for the estimate
-  preview the specification's session is adding (design, section 4.1).
+- **The computation paths** (`saveToDb` false, Add Estimate, the Treatment Plan lists, Edit All Procedures): `previewClaimEstimates`,
+  in the client since bc5e25155, routed in CLAIMS-MOVE-8 (design, section 4.1).
 - **The calls that compute before the procedure is saved** (design, section 7: Edit Procedure's fee, code change, No Bill Ins and
   treatment-planned fee; Treatment Plan's Update Fees; Edit Appointment's and Appointment Procedures' Add): fixed in their windows' piece,
   CLAIMS-MOVE-8.

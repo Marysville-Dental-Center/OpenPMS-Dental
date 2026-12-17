@@ -32,4 +32,4 @@ The API's part: OpenPMS-Dental-API-Service `docs/claims-move.md`; the specificat
 ## Not done here
 
 - The writers of the area (design, sections 4 and 6): the next pieces, from CLAIMS-MOVE-2 (estimates).
-- The gaps of the design's section 8, sent to the specification's session.
+- The writers of the design's section 8, whose operations the specification gave in 45e710c.
