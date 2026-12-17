@@ -17,7 +17,7 @@ boxes stay the Windows message box" (section 1, "Decided by default", and sectio
 6. [Tests and checks](#6-tests-and-checks)
 7. [The gallery](#7-the-gallery)
 8. [Risks](#8-risks)
-9. [Questions for the owner](#9-questions-for-the-owner)
+9. [The owner's answers](#9-the-owners-answers)
 10. [Slices](#10-slices)
 
 ## 1. How message boxes are shown today
@@ -120,7 +120,7 @@ padding need, at least as wide as the button row, at most as below.
 | RetryCancel | | &Retry, Cancel |
 | CancelTryContinue | | Cancel, &Try Again, &Continue |
 
-The texts and access keys are Windows' English ones (question 1). The access key works with or without Alt, as in Windows' box.
+The texts and access keys are Windows' English ones (the owner's answer 1, section 9). The access key works with or without Alt, as in Windows' box.
 
 **Icons** (Fluent, Filled style, from the approved Fluent download of `icons/README.md`; four new `UiGlyph` manifest rows with their SVGs
 and SHA-256 lines, no new download):
@@ -169,7 +169,7 @@ the box has no taskbar button; without one it has its own, as Windows'. On the p
 owner, so the box is above it, as today.
 
 **Dpi.** The program is PerMonitorV2: the box lays itself out from its monitor's dpi when it opens and again on a dpi change
-(`DpiChanged`), as the plain windows do; the program's own zoom (ComputerPrefs' Zoom) as question 2 says.
+(`DpiChanged`), as the plain windows do; the program's own zoom (ComputerPrefs' Zoom) does not apply (the owner's answer 2, section 9).
 
 **Screen readers.** The window's accessible role is Dialog, its name the caption, its description the text; the text's control has the
 role StaticText and the text as its name; the icon is a Graphic named Information, Question, Warning or Error; the buttons are push
@@ -184,8 +184,8 @@ inside another window.
 ## 3. Behaviour parity
 
 - **Results** as section 2.
-- **Modality.** The box is modal (`ShowDialog`) and the call returns only when it is answered. Question 3: the windows of the calling thread
-  wait while it is up (the program's own dialogs do the same); Windows' box disables only its owner.
+- **Modality.** The box is modal (`ShowDialog`) and the call returns only when it is answered. The windows of the calling thread wait
+  while it is up, as for the program's own dialogs (the owner's answer 3); Windows' box disables only its owner.
 - **The calling thread.** On a thread with a message loop or without one (before `Application.Run`, in `Main`, in `Program.cs` error
   paths), the box runs its own modal loop, as Windows' box. On a thread that is not STA (a worker thread), the box runs on a new STA thread
   that the caller waits for (the clipboard and the text field need STA); like Windows' box from such a thread it then has no owner unless
@@ -294,26 +294,28 @@ scales, the window inside the screen.
   harness, the galleries' helpers, an office's own scripts or remote-support tools) no longer finds it. The harness and helpers change in
   the same slice (section 6.2); the `WM_COMMAND` ids, `BM_CLICK` and `WM_GETTEXT` of the text and buttons keep working for other tools.
   The release notes say so.
-- **Modality** (question 3): with `ShowDialog` the windows beside the program (FB-2d) and the floating image windows wait for the answer,
+- **Modality** (the owner's answer 3): with `ShowDialog` the windows beside the program (FB-2d) and the floating image windows wait for the answer,
   where Windows' box left them usable.
 - **Threads.** A box from a worker thread now runs on its own STA thread; the progress path is unchanged. Tests cover MTA, STA without a
   loop and the progress path.
 - **Start-up and failure paths.** A box shown before the theme is ready or while the program is failing must still show: the fallback to
   Windows' box (section 3).
 - **Windows' language.** On a Windows in another language the buttons were in that language; they are now English like the rest of the
-  program (question 1).
+  program (the owner's answer 1).
 - **No network.** The box has no help button and no link; nothing in it reaches a server (NoHqTests).
 - **Size of the change.** About 6,100 calls change their look at once. The routing is a handful of files; the risk is in the window's
   behaviour, which section 6.1 tests kind by kind.
 
-## 9. Questions for the owner
+## 9. The owner's answers
 
-1. **Button language.** Windows' box labels its buttons in Windows' language; the themed box in English (Yes, No, OK, Cancel), like the
-   program's own buttons. Recommended: English.
-2. **The program's zoom.** Windows' box and the program's plain windows follow the monitor's dpi only; the program's main windows also
-   take ComputerPrefs' Zoom. Recommended: the dpi only, as today (a zoomed box would also need the plain windows' looks to zoom).
-3. **Modality.** The box waits like the program's own dialogs (every window of the program waits until it is answered), or like Windows'
-   box (only its owner waits; windows beside it stay usable). Recommended: like the program's dialogs.
+The owner answered on 2026-12-16, each with the recommended choice ([the owner's record](../decisions/owner-questions.md#themed-msgbox-every-message-box-takes-the-programs-theme-2026-12-16)):
+
+1. **Button language: English** ("English (Recommended)"). Windows' box labelled its buttons in Windows' language; the themed box says
+   Yes, No, OK, Cancel and the rest in English, like the program's own buttons.
+2. **Zoom: the monitor's dpi only** ("Monitor scaling only (Recommended)"), as Windows' box and the program's plain windows; ComputerPrefs'
+   Zoom does not apply.
+3. **Modality: every window waits** ("Every window waits (Recommended)"), as for the program's own dialogs (`ShowDialog`), where Windows'
+   box disabled only its owner.
 
 ## 10. Slices
 
