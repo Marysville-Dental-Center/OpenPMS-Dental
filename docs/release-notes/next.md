@@ -80,6 +80,11 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   the carriers whose transactions were not moved. Edit Procedure's estimates stay as shown after a change, Do Not Bill to Ins saves its
   estimates at once, a new insurance payment stays on its automatic deposit, Claims to Send's Retry is never sent twice, and Request
   Benefits' Cancel stops at once; Canadian Reverse is not offered while the API keeps the claims ([port note CLAIMS-MOVE-12](../port-notes/CLAIMS-MOVE-12.md)).
+  With the specification's answers built, a payment entered in Edit Claim keeps every change made in its windows (the Deductible move, a
+  provider, the total row's date), Mark All Received and Edit Procedure's own claim procedure changes are saved as Open PMS saves them, a
+  new insurance payment goes onto its deposit in one step, Resend asks the next insurance's question, Retry retries the delivery shown,
+  and an outage in the Claim Procedure window or insurance history ends with one message. Fixed on every computer: the pay-as-total
+  transfer's unearned payment now has the claim's clinic, not its number ([port note CLAIMS-MOVE-13](../port-notes/CLAIMS-MOVE-13.md)).
 - **Claims to Send says what kind of failure a claim had**: a failed claim's reason starts with its kind (the payer's site was down, the
   payer refused it, it may be with the payer, the site needs a person, the OpenPMS API could not work the site) and whether it goes again
   by itself, before the OpenPMS API's own reason; Retry's question says the same, and a held claim waiting for its attachments says so

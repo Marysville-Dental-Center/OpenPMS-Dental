@@ -38,8 +38,8 @@ With the claims switch true:
   Complete sends the procedure's provider (`ProvNum`), which the API sets on every row of the procedure after the recompute; the program's
   `SetProvForProc` sets the rows in memory only.
 - **Edit Claim's Split (E8):** the program's group loop (and its `updateMultiVisitClaims` calls) does not run with the switch true.
-  Corrected in [CLAIMS-MOVE-12](CLAIMS-MOVE-12.md): the pinned specification does not yet say that `splitClaim` runs `UpdateGroupForProc`
-  (8d73825 changed `splitEraClaim`); asked (S13).
+  Corrected in [CLAIMS-MOVE-12](CLAIMS-MOVE-12.md): the pinned specification did not yet say that `splitClaim` runs `UpdateGroupForProc`
+  (8d73825 changed `splitEraClaim`); asked (S13), answered and built in [CLAIMS-MOVE-13](CLAIMS-MOVE-13.md).
 - **Each caller's permission case (`Context`):** Edit Claim's Delete (`deleteClaimWithProcedures`, `EditClaim`: no `ClaimDelete` for a
   preauthorization, as the window), a preauthorization's status repair (`updateClaimProc`, `PreauthClaimCheck`: `ClaimView`, the permission
 Edit Claim is opened with), Overpaid/Underpaid

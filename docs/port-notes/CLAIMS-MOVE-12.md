@@ -61,7 +61,8 @@ window's thread when called from another).
 - **The Treatment Plan module's frequency branch** (`InsChecksFrequency`) sends every procedure's date (`EstimateDate`) and
   `UseProcDateOnProc`, as the module computes them there.
 - **A new insurance payment on the practice's automatic deposit** is put on it by `updateClaimPayment` after `createClaimPayment` (which
-  takes no deposit), so the deposit is never left with no payment; a refusal is shown and the payment kept.
+  took no deposit), so the deposit is never left with no payment; a refusal is shown and the payment kept. Since
+  [CLAIMS-MOVE-13](CLAIMS-MOVE-13.md) (S7) `createClaimPayment` takes the deposit and the second call is gone.
 - **Claims to Send's Retry** sends the row's own retry key as the Idempotency-Key, as the program's Retry does.
 - **The ERA window's Batch** finds the claim for Finalize Payment without detaching the skipped preauthorizations again
   (`finalizeEraPayment` did it).
@@ -85,8 +86,9 @@ window's thread when called from another).
 - `PreauthClaimCheck` needs `ClaimView`, the permission Edit Claim is opened with ([CLAIMS-MOVE-10](CLAIMS-MOVE-10.md),
   [CLAIMS-MOVE-11](CLAIMS-MOVE-11.md)).
 - The design's section 4.3: Canadian Reverse is disabled with the switch true.
-- E8 and Edit Claim's Split: the pinned specification does not yet say that `splitClaim` runs `UpdateGroupForProc` (8d73825 changed
-  `splitEraClaim`); asked (S13). The program's group loop stays skipped with the switch true until the answer is pinned.
+- E8 and Edit Claim's Split: the pinned specification did not yet say that `splitClaim` runs `UpdateGroupForProc` (8d73825 changed
+  `splitEraClaim`); asked (S13), answered and built in [CLAIMS-MOVE-13](CLAIMS-MOVE-13.md). The program's group loop stays skipped with the
+  switch true.
 - G30: in the `InsChecksFrequency` branch every procedure as of its `TpEstimateDates` date.
 - The merges' order on failure and their Retry ([CLAIMS-MOVE-9](CLAIMS-MOVE-9.md), [CLAIMS-MOVE-11](CLAIMS-MOVE-11.md)) and the security
   logs ([CLAIMS-MOVE-7](CLAIMS-MOVE-7.md)) corrected with (a) and (b).
@@ -112,15 +114,14 @@ window's thread when called from another).
   program's window threw a null reference); with the switch true the entry is saved with no error code.
 - **Request Benefits' Cancel:** the window stops showing the answer, but the API still records the 270 and the 271 it receives; the
   program's own path stopped writing once cancelled.
-- **A new insurance payment's deposit** is a second call (`updateClaimPayment`) until the specification answers S7; until S8 it needs
-  `InsPayEdit`, so a user with `InsPayCreate` alone sees its refusal and the payment is left off the deposit.
 - **Canadian Reverse** is not available with the switch true (no operation sends it).
-- **The security logs** are the API's except the Claim Procedure window's entries when it is opened from a payment entry, still written by
-  the program until S5 is answered (so `InsPayCreate` is written twice there).
+
+Two deviations this piece recorded were closed by [CLAIMS-MOVE-13](CLAIMS-MOVE-13.md): a new insurance payment's deposit as a second call
+(S7, S8) and the Claim Procedure window's own logs for a payment entry's rows (S5).
 
 ## After the specification (S items)
 
-The code marks each with `// CLAIMS-MOVE-12: after S<n>`:
+Built in [CLAIMS-MOVE-13](CLAIMS-MOVE-13.md); the code marked each with `// CLAIMS-MOVE-12: after S<n>`:
 
 - `ClaimsOutsideRouted.DeleteSubscriberClaimProcs`: after S26 (a `Context` for the plan repair, which checks no permission).
 - Edit Procedure: after S11, the provider and clinic of its claim procedure rows sent before the close's recompute (F18), and the four
