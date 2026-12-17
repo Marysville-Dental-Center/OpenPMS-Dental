@@ -5,6 +5,7 @@
 // Recalculate and the next insurance's recalculation (Recalculate true, G20), and the split's status go through saveClaimEdit; the split
 // through splitClaim. Finalize Payment (Batch, This Claim Only) through createClaimPaymentBatch (G22); the payment entry (By Total, By Procedure,
 // Supplemental, the typed payments) through receiveClaimPayment with the window's rows, new ones by key (G23).
+// CLAIMS-MOVE-10: Delete through deleteClaimWithProcedures (E1); a new claim's incomplete procedures through deleteClaimProc or cancelNewClaim (E9).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System.Collections.Generic;
@@ -124,6 +125,25 @@ namespace OpenPmsDental {
 				MessageBox.Show(this,ClaimsSendRouted.GetRefusalText(ex));
 			}
 			return true;
+		}
+
+		///<summary>CLAIMS-MOVE-10 (E1): Delete, after the window's checks, confirmations and a preauthorization's EOBs: deleteClaimWithProcedures (its
+		///ETag read with getClaim) deletes the claim as ClaimL.DeleteClaimHelper does and writes the security log. False when refused (shown in the
+		///API's words): the claim stays and the window stays open.</summary>
+		private bool DeleteClaimRouted() {
+			if(ClaimsLeftoversRouted.DeleteClaim(_claim.ClaimNum,out string errorText)) {
+				return true;
+			}
+			MessageBox.Show(this,errorText);
+			return false;
+		}
+
+		///<summary>CLAIMS-MOVE-10 (E9): a new claim's procedures that are not complete, taken off it through the API (ClaimsLeftoversRouted
+		///.DeleteIncompleteProcedures). A refusal is shown in the API's words; the window closes as before.</summary>
+		private void DeleteIncompleteRouted(List<ClaimProc> listClaimProcsIncomplete) {
+			if(!ClaimsLeftoversRouted.DeleteIncompleteProcedures(_claim.ClaimNum,_listClaimProcsForClaim,listClaimProcsIncomplete,out string errorText)) {
+				MessageBox.Show(this,errorText);
+			}
 		}
 
 		///<summary>Cancel of a new claim, after the program's checks of the close: with the claims area served, cancelNewClaim takes the claim back.

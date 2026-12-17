@@ -1278,7 +1278,16 @@ namespace OpenPmsDental {
 			}
 			if(claimType=="PreAuth") {
 				bool hasStatusChanged=false;
-				for(int i=0;i<listClaimProcsForClaim.Count;i++){
+				//CLAIMS-MOVE-10 (E7): with the claims area served, each row through updateClaimProc (Status Preauth), then in memory as below.
+				bool isServed=listClaimProcsForClaim.Any(x => x.Status!=ClaimProcStatus.Preauth) && OpenPmsDentalBusiness.Api.ApiClaims.IsClaimsAreaServed();
+				if(isServed) {
+					if(!ClaimsLeftoversRouted.SetPreauthStatus(listClaimProcsForClaim,out string errorText)) {
+						MessageBox.Show(errorText);
+						return ClaimIsValidState.FalseClaimProcsChanged;
+					}
+					hasStatusChanged=true;
+				}
+				for(int i=0;i<listClaimProcsForClaim.Count && !isServed;i++){
 					if(listClaimProcsForClaim[i].Status!=ClaimProcStatus.Preauth){
 						listClaimProcsForClaim[i].Status=ClaimProcStatus.Preauth;
 						ClaimProcs.Update(listClaimProcsForClaim[i]);

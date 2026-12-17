@@ -136,7 +136,14 @@ namespace OpenPmsDental{
 			if(!listProceduresIncomplete.IsNullOrEmpty() && IsNew) {//Only block the creation of new claims for incomplete procedures.
 				MsgBox.Show("One or more procedures attached to this claim are not complete. Cannot create claim for incomplete procedures.");
 				//Remove the claim procs for this claim since that is how we determine if a procedure is attached to a claim.
-				ClaimProcs.DeleteMany(_listClaimProcsForClaim.FindAll(x => x.ProcNum.In(listProceduresIncomplete.Select(x => x.ProcNum).ToArray())));
+				List<ClaimProc> listClaimProcsIncomplete=_listClaimProcsForClaim.FindAll(x => x.ProcNum.In(listProceduresIncomplete.Select(x => x.ProcNum).ToArray()));
+				bool isServed=IsClaimsAreaServedNow();
+				if(isServed) {//CLAIMS-MOVE-10 (E9): deleteClaimProc for each row, or cancelNewClaim when they are all the claim's; a refusal is shown
+					DeleteIncompleteRouted(listClaimProcsIncomplete);
+				}
+				if(!isServed) {
+					ClaimProcs.DeleteMany(listClaimProcsIncomplete);
+				}
 				DialogResult=DialogResult.OK;//Prevent the warning message in the FormClosing event from showing.
 				CloseIfBesideProgram();//FB-2d-1 part C: DialogResult alone closes only a blocking window
 				this.Close();
@@ -4185,11 +4192,17 @@ namespace OpenPmsDental{
 					return;
 				}
 			}
-			ClaimL.DeleteClaimHelper(_claim,listETrans835Attaches);
-			SecurityLogs.MakeLogEntry(EnumPermType.ClaimDelete,_claim.PatNum,_patient.GetNameLF()
-				+", "+Lan.g(this,"Date Entry")+": "+_claim.SecDateEntry.ToShortDateString()
-				+", "+Lan.g(this,"Date of Service")+": "+_claim.DateService.ToShortDateString(),
-				_claim.ClaimNum,dateTimeClaimCurSectEdit);
+			bool isServed=IsClaimsAreaServedNow();
+			if(isServed && !DeleteClaimRouted()) {//CLAIMS-MOVE-10 (E1): deleteClaimWithProcedures, which writes the security log; a refusal is shown
+				return;
+			}
+			if(!isServed) {
+				ClaimL.DeleteClaimHelper(_claim,listETrans835Attaches);
+				SecurityLogs.MakeLogEntry(EnumPermType.ClaimDelete,_claim.PatNum,_patient.GetNameLF()
+					+", "+Lan.g(this,"Date Entry")+": "+_claim.SecDateEntry.ToShortDateString()
+					+", "+Lan.g(this,"Date of Service")+": "+_claim.DateService.ToShortDateString(),
+					_claim.ClaimNum,dateTimeClaimCurSectEdit);
+			}
 			_isDeleting=true;
 			SaveCleanup();
 		}

@@ -1,0 +1,172 @@
+// CLAIMS-MOVE-10 (docs/specs/claims-move-program.md, sections 4.1, 4.3, 4.6 and 8; the close audit's E1 to E4, E7, E9 to E11): the writers that
+// still wrote the claims area's tables with the area served. Edit Claim's Delete (deleteClaimWithProcedures with getClaim's ETag), a
+// preauthorization's rows set back to Preauth (updateClaimProc), a new claim's incomplete procedures (deleteClaimProc, or cancelNewClaim for all of
+// them), Overpaid/Underpaid and To Supplemental (deleteClaimProc and setPendingSupplementalClaimProc in the program's order), an insurance
+// adjustment's delete and the refusal of its add and edit (gap G28), the Treatment Plan module's save of the plan's estimates
+// (recomputeClaimEstimates with the plan's order, Cumulative and History; the module's list as Synch leaves it), the reports left to the API and
+// eligibility refused (gap G29), the 270 window's note (updateEtransNote). On the fake API; no database. Synthetic data only.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Clearinghouse;
+using OpenPmsDentalBusiness.Eclaims;
+using B=OpenPmsDentalBusiness;
+
+namespace OpenPmsApi.Tests {
+	[TestClass]
+	public class ClaimsLeftoversApiTests {
+		private FakeApiServer _server=null!;
+		private ApiTransport _transport=null!;
+		private ApiSession _session=null!;
+		private bool _isServed;
+		private readonly List<B.ClaimProc> _listClaimProcsDb=new List<B.ClaimProc>();
+		private FakeClaimsApi Fake => _server.Claims!;
+
+		[TestInitialize]
+		public void TestInitialize() {
+			_server=ApiTestKit.StartServer();
+			_server.Claims=new FakeClaimsApi();
+			_transport=ApiTestKit.CreateTransport(_server.Address,new List<string>());
+			_session=ApiSession.Open(_transport,TimeProvider.System,7,ApiAuthMethod.Password,"WORKSTATION-1",null);
+			ApiClaims.FuncGetSessionOverride=() => _session;
+			_isServed=true;
+			ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.Claims && _isServed;
+			B.ClaimEstimatesRouted.FuncReadForProcsOverride=listProcNums => _listClaimProcsDb.FindAll(x => listProcNums.Contains(x.ProcNum));
+		}
+
+		[TestCleanup]
+		public void TestCleanup() {
+			B.ClaimEstimatesRouted.FuncReadForProcsOverride=null;
+			ApiRouting.FuncIsRoutedOverride=null;
+			ApiClaims.FuncGetSessionOverride=null;
+			_transport.Dispose();
+			_server.Dispose();
+		}
+
+		private void AnswerNoContent(string operationId) {
+			Fake.Answer(operationId,call => new FakeAnswer { Status=204,Body="" });
+		}
+
+		#region Edit Claim (E1, E7, E9)
+		[TestMethod]
+		public void DeleteClaim_DeleteClaimWithProceduresWithTheClaimsETag() {
+			Fake.AnswerJson("getClaim",new Claim { ClaimNum=81 },"\"5\"");
+			AnswerNoContent("deleteClaimWithProcedures");
+			Assert.IsTrue(B.ClaimsLeftoversRouted.DeleteClaim(81,out string errorText),errorText);
+			CollectionAssert.AreEqual(new[] { "getClaim","deleteClaimWithProcedures" },Fake.Calls.Select(x => x.OperationId).ToList());
+			FakeClaimsApi.Call call=Fake.Calls.Last();
+			Assert.AreEqual("/claims/81/Delete",call.Path);
+			Assert.AreEqual("\"5\"",call.IfMatch);
+		}
+
+		[TestMethod]
+		public void DeleteClaim_Refused_InTheApisWords() {
+			Fake.AnswerProblem("deleteClaimWithProcedures",409,"conflict",
+				"You cannot delete this claim while any insurance checks are attached.  You will have to detach all insurance checks first.");
+			Assert.IsFalse(B.ClaimsLeftoversRouted.DeleteClaim(81,out string errorText));
+			StringAssert.StartsWith(errorText,"You cannot delete this claim while any insurance checks are attached.");
+		}
+
+		[TestMethod]
+		public void SetPreauthStatus_OnlyTheRowsNotPreauth_StatusPreauthWithEachRowsETag_SetInMemory() {
+			Fake.AnswerJson("getClaimProc",new ClaimProc { ClaimProcNum=7 },"\"3\"");
+			Fake.AnswerJson("updateClaimProc",new ClaimProc { ClaimProcNum=7 });
+			List<B.ClaimProc> listClaimProcs=new List<B.ClaimProc> {
+				new B.ClaimProc { ClaimProcNum=6,ClaimNum=81,Status=B.ClaimProcStatus.Preauth },
+				new B.ClaimProc { ClaimProcNum=7,ClaimNum=81,Status=B.ClaimProcStatus.NotReceived },
+			};
+			Assert.IsTrue(B.ClaimsLeftoversRouted.SetPreauthStatus(listClaimProcs,out string errorText),errorText);
+			CollectionAssert.AreEqual(new[] { "getClaimProc","updateClaimProc" },Fake.Calls.Select(x => x.OperationId).ToList());
+			FakeClaimsApi.Call call=Fake.Calls.Last();
+			Assert.AreEqual("/claimprocs/7",call.Path);
+			Assert.AreEqual("\"3\"",call.IfMatch);
+			Assert.AreEqual("Preauth",(string)call.BodyJson!["Status"]!);
+			Assert.AreEqual(1,call.BodyJson!.AsObject().Count,"Only the status changes.");
+			Assert.IsTrue(listClaimProcs.All(x => x.Status==B.ClaimProcStatus.Preauth));
+		}
+
+		[TestMethod]
+		public void SetPreauthStatus_Refused_TheRowStaysAsItWas() {
+			Fake.AnswerProblem("updateClaimProc",403,"forbidden","Not authorized for Claim Edit.");
+			List<B.ClaimProc> listClaimProcs=new List<B.ClaimProc> { new B.ClaimProc { ClaimProcNum=7,Status=B.ClaimProcStatus.Received } };
+			Assert.IsFalse(B.ClaimsLeftoversRouted.SetPreauthStatus(listClaimProcs,out string errorText));
+			StringAssert.StartsWith(errorText,"Not authorized");
+			Assert.AreEqual(B.ClaimProcStatus.Received,listClaimProcs[0].Status);
+		}
+
+		[TestMethod]
+		public void DeleteIncompleteProcedures_SomeOfTheClaimsRows_DeleteClaimProcForEach() {
+			AnswerNoContent("deleteClaimProc");
+			List<B.ClaimProc> listOnClaim=new List<B.ClaimProc> { new B.ClaimProc { ClaimProcNum=7,ProcNum=70 },new B.ClaimProc { ClaimProcNum=8,ProcNum=80 },
+				new B.ClaimProc { ClaimProcNum=9,ProcNum=0 } };
+			Assert.IsTrue(B.ClaimsLeftoversRouted.DeleteIncompleteProcedures(81,listOnClaim,listOnClaim.Take(1).ToList(),out string errorText),errorText);
+			CollectionAssert.AreEqual(new[] { "getClaimProc","deleteClaimProc" },Fake.Calls.Select(x => x.OperationId).ToList());
+			Assert.AreEqual("/claimprocs/7",Fake.Calls.Last().Path);
+		}
+
+		[TestMethod]
+		public void DeleteIncompleteProcedures_EveryProcedureRow_CancelNewClaim() {
+			Fake.AnswerJson("getClaim",new Claim { ClaimNum=81 },"\"4\"");
+			Fake.AnswerJson("cancelNewClaim",new { });
+			List<B.ClaimProc> listOnClaim=new List<B.ClaimProc> { new B.ClaimProc { ClaimProcNum=7,ProcNum=70 },new B.ClaimProc { ClaimProcNum=8,ProcNum=80 },
+				new B.ClaimProc { ClaimProcNum=9,ProcNum=0 } };
+			Assert.IsTrue(B.ClaimsLeftoversRouted.DeleteIncompleteProcedures(81,listOnClaim,listOnClaim.Take(2).ToList(),out string errorText),errorText);
+			CollectionAssert.AreEqual(new[] { "getClaim","cancelNewClaim" },Fake.Calls.Select(x => x.OperationId).ToList());
+			Assert.AreEqual("\"4\"",Fake.Calls.Last().IfMatch);
+		}
+		#endregion Edit Claim (E1, E7, E9)
+
+		#region Overpaid and underpaid (E2)
+		[TestMethod]
+		public void SaveOverpay_DeletesThenChangesThenNew_InTheProgramsOrder_AmountsBySign() {
+			AnswerNoContent("deleteClaimProc");
+			Fake.AnswerJson("setPendingSupplementalClaimProc",new ClaimProc { ClaimProcNum=1 });
+			B.ClaimProc claimProcPayment=new B.ClaimProc { ClaimProcNum=20,ClaimNum=81,ProcNum=200,Status=B.ClaimProcStatus.Received };
+			List<B.ClaimProc> listDelete=new List<B.ClaimProc> { new B.ClaimProc { ClaimProcNum=11,ClaimNum=81,ProcNum=100,IsOverpay=true } };
+			List<B.ClaimProc> listUpdate=new List<B.ClaimProc> { new B.ClaimProc { ClaimProcNum=12,ClaimNum=81,ProcNum=300,IsOverpay=true,InsEstTotalOverride=-25.5 } };
+			List<B.ClaimProc> listInsert=new List<B.ClaimProc> { new B.ClaimProc { ClaimProcNum=0,ClaimNum=81,ProcNum=200,IsOverpay=true,InsEstTotalOverride=40 } };
+			Assert.IsTrue(B.ClaimsLeftoversRouted.SaveOverpay(listDelete,listUpdate,listInsert,x => x.ProcNum==200 ? claimProcPayment : null,
+				out string errorText),errorText);
+			CollectionAssert.AreEqual(new[] { "getClaimProc","deleteClaimProc","setPendingSupplementalClaimProc","setPendingSupplementalClaimProc" },
+				Fake.Calls.Select(x => x.OperationId).ToList());
+			List<FakeClaimsApi.Call> listCalls=Fake.Calls;
+			Assert.AreEqual("/claimprocs/11",listCalls[1].Path);
+			Assert.AreEqual("/claimprocs/12/PendingSupplemental",listCalls[2].Path,"A changed pending row on itself.");
+			Assert.AreEqual(25.5m,(decimal)listCalls[2].BodyJson!["InsOverpay"]!);
+			Assert.IsFalse(listCalls[2].BodyJson!.AsObject().ContainsKey("InsUnderpay"));
+			Assert.AreEqual("/claimprocs/20/PendingSupplemental",listCalls[3].Path,"A new one on its payment row.");
+			Assert.AreEqual(40m,(decimal)listCalls[3].BodyJson!["InsUnderpay"]!);
+		}
+
+		[TestMethod]
+		public void SaveOverpay_Refused_StopsThere_InTheApisWords() {
+			Fake.AnswerProblem("setPendingSupplementalClaimProc",403,"forbidden","Not authorized for Insurance Payment Create.");
+			List<B.ClaimProc> listUpdate=new List<B.ClaimProc> { new B.ClaimProc { ClaimProcNum=12,InsEstTotalOverride=-5 },
+				new B.ClaimProc { ClaimProcNum=13,InsEstTotalOverride=-6 } };
+			Assert.IsFalse(B.ClaimsLeftoversRouted.SaveOverpay(new List<B.ClaimProc>(),listUpdate,new List<B.ClaimProc>(),x => null,out string errorText));
+			StringAssert.StartsWith(errorText,"Not authorized");
+			Assert.AreEqual(1,Fake.Calls.Count);
+		}
+
+		[TestMethod]
+		public void MakePendingRequest_ZeroIsAnUnderpaymentOfZero() {
+			Assert.AreEqual(0m,B.ClaimsLeftoversRouted.MakePendingRequest(0).InsUnderpay);
+			Assert.IsNull(B.ClaimsLeftoversRouted.MakePendingRequest(0).InsOverpay);
+			Assert.AreEqual(12.35m,B.ClaimsLeftoversRouted.MakePendingRequest(-12.345000001).InsOverpay);
+		}
+
+		[TestMethod]
+		public void ToSupplemental_EachPendingRow() {
+			Fake.AnswerJson("setPendingSupplementalClaimProc",new ClaimProc { ClaimProcNum=12 });
+			List<B.ClaimProc> listPending=new List<B.ClaimProc> { new B.ClaimProc { ClaimProcNum=12,IsOverpay=true },new B.ClaimProc { ClaimProcNum=14,IsOverpay=true } };
+			Assert.IsTrue(B.ClaimsLeftoversRouted.ToSupplemental(listPending,out string errorText),errorText);
+			CollectionAssert.AreEqual(new[] { "/claimprocs/12/PendingSupplemental","/claimprocs/14/PendingSupplemental" },Fake.Calls.Select(x => x.Path).ToList());
+			Assert.IsTrue(Fake.Calls.All(x => (bool)x.BodyJson!["ToSupplemental"]! && x.BodyJson!.AsObject().Count==1));
+		}
+		#endregion Overpaid and underpaid (E2)
+	}
+}

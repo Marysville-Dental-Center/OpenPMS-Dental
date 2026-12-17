@@ -185,7 +185,8 @@ namespace OpenPmsDental {
 			return true;
 		}
 
-		private void Save() {
+		///<summary>Saves the grid's over- and underpayments. False when the OpenPMS API refused (shown): CLAIMS-MOVE-10 (E2).</summary>
+		private bool Save() {
 			List<ClaimProc> listDeleteClaimProcs=new List<ClaimProc>();
 			List<ClaimProc> listUpdateClaimProcs=new List<ClaimProc>();
 			List<ClaimProc> listInsertClaimProcs=new List<ClaimProc>();
@@ -239,9 +240,20 @@ namespace OpenPmsDental {
 					listUpdateClaimProcs.Add(claimProcOverpay);
 				}
 			}
-			ClaimProcs.DeleteMany(listDeleteClaimProcs);
-			ClaimProcs.UpdateMany(listUpdateClaimProcs);
-			ClaimProcs.InsertMany(listInsertClaimProcs);
+			//CLAIMS-MOVE-10 (E2): with the claims area served, the pending rows through deleteClaimProc and setPendingSupplementalClaimProc, in this order.
+			bool isServed=OpenPmsDentalBusiness.Api.ApiClaims.IsClaimsAreaServed();
+			if(isServed && !ClaimsLeftoversRouted.SaveOverpay(listDeleteClaimProcs,listUpdateClaimProcs,listInsertClaimProcs,
+				x => _listPaymentClaimProcs.FirstOrDefault(y => y.ClaimNum==x.ClaimNum && y.ProcNum==x.ProcNum),out string errorText))
+			{
+				MessageBox.Show(this,errorText);
+				return false;
+			}
+			if(!isServed) {
+				ClaimProcs.DeleteMany(listDeleteClaimProcs);
+				ClaimProcs.UpdateMany(listUpdateClaimProcs);
+				ClaimProcs.InsertMany(listInsertClaimProcs);
+			}
+			return true;
 		}
 
 		private void butToSupplemental_Click(object sender,EventArgs e) {
@@ -251,7 +263,9 @@ namespace OpenPmsDental {
 			if(!IsValid()) {
 				return;
 			}
-			Save();
+			if(!Save()) {
+				return;
+			}
 			_listClaimProcs=ClaimProcs.RefreshForClaims(new List<long> { _claimNum }).ToList();
 			_listClaimProcs=ClaimProcs.GetForClaimOverpay(_listClaimProcs,_claimNum);
 			List<ClaimProc> listClaimProcsOverpaid=_listClaimProcs.FindAll(x => x.IsOverpay);
@@ -259,7 +273,13 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"There are no pending supplemental insurance payments for this claim.");
 				return;
 			}
-			for(int i=0;i<listClaimProcsOverpaid.Count;i++) {
+			//CLAIMS-MOVE-10 (E2): with the claims area served, each pending row through setPendingSupplementalClaimProc with ToSupplemental.
+			bool isServed=OpenPmsDentalBusiness.Api.ApiClaims.IsClaimsAreaServed();
+			if(isServed && !ClaimsLeftoversRouted.ToSupplemental(listClaimProcsOverpaid,out string errorText)) {
+				MessageBox.Show(this,errorText);
+				return;
+			}
+			for(int i=0;i<listClaimProcsOverpaid.Count && !isServed;i++) {
 				ClaimProc claimProcOld=listClaimProcsOverpaid[i].Copy();
 				listClaimProcsOverpaid[i].Status=ClaimProcStatus.Supplemental;
 				listClaimProcsOverpaid[i].InsPayAmt=listClaimProcsOverpaid[i].InsEstTotalOverride;
@@ -277,7 +297,9 @@ namespace OpenPmsDental {
 			if(!IsValid()) {
 				return;
 			}
-			Save();
+			if(!Save()) {
+				return;
+			}
 			DialogResult=DialogResult.OK;
 		}
 

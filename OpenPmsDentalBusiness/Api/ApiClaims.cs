@@ -47,6 +47,8 @@ namespace OpenPmsDentalBusiness.Api {
 			//CLAIMS-MOVE-9: the writers outside the claim windows (G4, G6, G7, G8, G11, G12).
 			"reassignClaimReferences","deleteProcedureClaimProcs","saveInsuranceHistoryClaimProcs","updateMultiVisitClaims","transferClaimsPayAsTotal",
 			"transferInsuranceOverpayments","detachClaimProcsFromPayPlan","runClaimsMaintenanceCheck",
+			//CLAIMS-MOVE-10: a preauthorization's rows set back to Preauth (E7), Overpaid/Underpaid and To Supplemental (E2).
+			"updateClaimProc","setPendingSupplementalClaimProc",
 		};
 
 		///<summary>The operations of the setting's owner (getClaimsOwner, setClaimsOwner): Setup changes the setting through them once listed.</summary>
