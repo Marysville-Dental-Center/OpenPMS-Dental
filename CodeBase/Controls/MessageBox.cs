@@ -10,40 +10,44 @@ namespace CodeBase {
 	///The idea behind this class is for any project to create its own MessageBox class that simply extends this one.
 	///This will successfully hide System.Windows.Forms.MessageBox for the entire namespace of the extending class.
 	///E.g. see OpenPmsDental.MessageBox for more details.
+	///THEMED-MSGBOX (docs/specs/themed-message-box.md, section 4): every message box takes the program's theme. The box is UiMessageBox's
+	///window (CodeBase/UI), not Windows'; a class named MessageBox that extends this one hides Windows' in each namespace that shows one
+	///(OpenPmsDental and OpenPmsDental.Bridges in WpfControlsOD, an internal one in each other project's namespace). The overloads with a default
+	///button and the ones with WPF's types are the program's too, so a WPF-typed call in such a namespace compiles and answers as WPF's box.
 	///Side note: Visual Studio may suggest simplifying MessageBox.Show() to ODMessageBox.Show().  Do not do this.  Either ignore the suggestion
 	///or go remove the suggestion entirely in the Visual Studio settings.  To remove this suggestion from the OpenPmsDental project...
-	///Expand the References node in the Solution Explorer of the desired project > right click on Analyzers > Open Active Rule Set > 
+	///Expand the References node in the Solution Explorer of the desired project > right click on Analyzers > Open Active Rule Set >
 	///Once the ruleset editor is open, search for IDE0002 and uncheck the check box > Save (a warning will show about making a new file).</summary>
 	public class ODMessageBox {
 
 		///<summary>Shows a message to the user.  Automatically checks to see if a progress window is showing and will ask the progress window
 		///to show the message to the user so that the progress window doesn't cover up the question.</summary>
 		public static System.Windows.Forms.DialogResult Show(string text) {
-			return ShowHelper((formPB) => formPB.MsgBoxShow(text),() => System.Windows.Forms.MessageBox.Show(text));
+			return ShowHelper((formPB) => formPB.MsgBoxShow(text),() => UiMessageBox.Show(text));
 		}
 
 		///<summary>Shows a message to the user.  Automatically checks to see if a progress window is showing and will ask the progress window
 		///to show the message to the user so that the progress window doesn't cover up the question.</summary>
 		public static System.Windows.Forms.DialogResult Show(string text,string caption) {
-			return ShowHelper((formPB) => formPB.MsgBoxShow(text,caption),() => System.Windows.Forms.MessageBox.Show(text,caption));
+			return ShowHelper((formPB) => formPB.MsgBoxShow(text,caption),() => UiMessageBox.Show(text,caption));
 		}
 
 		///<summary>Shows a message to the user.  Automatically checks to see if a progress window is showing and will ask the progress window
 		///to show the message to the user so that the progress window doesn't cover up the question.</summary>
 		public static System.Windows.Forms.DialogResult Show(System.Windows.Forms.IWin32Window owner,string text) {
-			return ShowHelper((formPB) => formPB.MsgBoxShow(text),() => System.Windows.Forms.MessageBox.Show(owner,text));
+			return ShowHelper((formPB) => formPB.MsgBoxShow(text),() => UiMessageBox.Show(owner,text));
 		}
 
 		///<summary>Shows a message to the user.  Automatically checks to see if a progress window is showing and will ask the progress window
 		///to show the message to the user so that the progress window doesn't cover up the question.</summary>
 		public static System.Windows.Forms.DialogResult Show(System.Windows.Forms.IWin32Window owner,string text,string caption) {
-			return ShowHelper((formPB) => formPB.MsgBoxShow(text,caption),() => System.Windows.Forms.MessageBox.Show(owner,text,caption));
+			return ShowHelper((formPB) => formPB.MsgBoxShow(text,caption),() => UiMessageBox.Show(owner,text,caption));
 		}
 
 		///<summary>Shows a message to the user.  Automatically checks to see if a progress window is showing and will ask the progress window
 		///to show the message to the user so that the progress window doesn't cover up the question.</summary>
 		public static System.Windows.Forms.DialogResult Show(string text,string caption,System.Windows.Forms.MessageBoxButtons buttons) {
-			return ShowHelper((formPB) => formPB.MsgBoxShow(text,caption,buttons),() => System.Windows.Forms.MessageBox.Show(text,caption,buttons));
+			return ShowHelper((formPB) => formPB.MsgBoxShow(text,caption,buttons),() => UiMessageBox.Show(text,caption,buttons));
 		}
 
 		///<summary>Shows a message to the user.  Automatically checks to see if a progress window is showing and will ask the progress window
@@ -51,7 +55,7 @@ namespace CodeBase {
 		public static System.Windows.Forms.DialogResult Show(System.Windows.Forms.IWin32Window owner,string text,string caption,
 			System.Windows.Forms.MessageBoxButtons buttons)
 		{
-			return ShowHelper((formPB) => formPB.MsgBoxShow(text,caption,buttons),() => System.Windows.Forms.MessageBox.Show(owner,text,caption,buttons));
+			return ShowHelper((formPB) => formPB.MsgBoxShow(text,caption,buttons),() => UiMessageBox.Show(owner,text,caption,buttons));
 		}
 
 		///<summary>Shows a message to the user.  Automatically checks to see if a progress window is showing and will ask the progress window
@@ -59,7 +63,7 @@ namespace CodeBase {
 		public static System.Windows.Forms.DialogResult Show(string text,string caption,System.Windows.Forms.MessageBoxButtons buttons,
 			System.Windows.Forms.MessageBoxIcon icon)
 		{
-			return ShowHelper((formPB) => formPB.MsgBoxShow(text,caption,buttons,icon),() => System.Windows.Forms.MessageBox.Show(text,caption,buttons,icon));
+			return ShowHelper((formPB) => formPB.MsgBoxShow(text,caption,buttons,icon),() => UiMessageBox.Show(text,caption,buttons,icon));
 		}
 
 		///<summary>Shows a message to the user.  Automatically checks to see if a progress window is showing and will ask the progress window
@@ -67,7 +71,47 @@ namespace CodeBase {
 		public static System.Windows.Forms.DialogResult Show(System.Windows.Forms.IWin32Window owner,string text,string caption,
 			System.Windows.Forms.MessageBoxButtons buttons,System.Windows.Forms.MessageBoxIcon icon)
 		{
-			return ShowHelper((formPB) => formPB.MsgBoxShow(text,caption,buttons,icon),() => System.Windows.Forms.MessageBox.Show(owner,text,caption,buttons,icon));
+			return ShowHelper((formPB) => formPB.MsgBoxShow(text,caption,buttons,icon),() => UiMessageBox.Show(owner,text,caption,buttons,icon));
+		}
+
+		///<summary>Shows a message to the user with the default button (THEMED-MSGBOX: Windows' box was called directly for it before).
+		///Automatically checks to see if a progress window is showing and will ask the progress window to show the message.</summary>
+		public static System.Windows.Forms.DialogResult Show(string text,string caption,System.Windows.Forms.MessageBoxButtons buttons,
+			System.Windows.Forms.MessageBoxIcon icon,System.Windows.Forms.MessageBoxDefaultButton defaultButton)
+		{
+			return ShowHelper((formPB) => formPB.MsgBoxShow(text,caption,buttons,icon,defaultButton),
+				() => UiMessageBox.Show(text,caption,buttons,icon,defaultButton));
+		}
+
+		///<summary>Shows a message to the user with the owner and the default button. Automatically checks to see if a progress window is showing
+		///and will ask the progress window to show the message.</summary>
+		public static System.Windows.Forms.DialogResult Show(System.Windows.Forms.IWin32Window owner,string text,string caption,
+			System.Windows.Forms.MessageBoxButtons buttons,System.Windows.Forms.MessageBoxIcon icon,System.Windows.Forms.MessageBoxDefaultButton defaultButton)
+		{
+			return ShowHelper((formPB) => formPB.MsgBoxShow(text,caption,buttons,icon,defaultButton),
+				() => UiMessageBox.Show(owner,text,caption,buttons,icon,defaultButton));
+		}
+
+		///<summary>WPF's types (THEMED-MSGBOX): a call in a namespace this class hides that imports System.Windows. Answers as WPF's box.</summary>
+		public static System.Windows.MessageBoxResult Show(string text,string caption,System.Windows.MessageBoxButton button) {
+			return Show(text,caption,button,System.Windows.MessageBoxImage.None,System.Windows.MessageBoxResult.None);
+		}
+
+		///<summary>WPF's types with an icon.</summary>
+		public static System.Windows.MessageBoxResult Show(string text,string caption,System.Windows.MessageBoxButton button,
+			System.Windows.MessageBoxImage icon)
+		{
+			return Show(text,caption,button,icon,System.Windows.MessageBoxResult.None);
+		}
+
+		///<summary>WPF's types with an icon and the default answer (a button's answer; any other value, the first button, as WPF's box).</summary>
+		public static System.Windows.MessageBoxResult Show(string text,string caption,System.Windows.MessageBoxButton button,
+			System.Windows.MessageBoxImage icon,System.Windows.MessageBoxResult defaultResult)
+		{
+			MessageBoxButtons buttons=UiMessageBoxLayout.ToWinForms(button);
+			MessageBoxIcon iconWinForms=UiMessageBoxLayout.ToWinForms(icon);
+			MessageBoxDefaultButton defaultButton=UiMessageBoxLayout.ToDefaultButton(button,defaultResult);
+			return UiMessageBoxLayout.ToWpf(Show(text,caption,buttons,iconWinForms,defaultButton));
 		}
 
 		///<summary>Invokes one of the funcs passed in based on if there are any active progress windows showing and has focus.
@@ -118,5 +162,10 @@ namespace CodeBase {
 			return dialogResult;
 		}
 
+	}
+
+	///<summary>THEMED-MSGBOX: hides Windows Forms' MessageBox in CodeBase's own namespace, so CodeBase's calls reach the program's box too.
+	///Internal: no other project sees it. FormProgressBase calls UiMessageBox directly (this one would come back to it).</summary>
+	internal class MessageBox : ODMessageBox {
 	}
 }

@@ -20,7 +20,7 @@ namespace WindowChecksTests {
 
 		///<summary>The first visible window of the tool, or zero (message boxes that came first are recorded in the process's list).</summary>
 		private static IntPtr WaitForToolWindow(ProgramProcess programProcess,string title,int seconds=60) {
-			return programProcess.WaitForWindow((hwnd,className,text) => className!="#32770" && (title==null || text.Contains(title)),TimeSpan.FromSeconds(seconds));
+			return programProcess.WaitForWindow((hwnd,className,text) => !Native.IsMessageBox(hwnd) && (title==null || text.Contains(title)),TimeSpan.FromSeconds(seconds));
 		}
 
 		private static AutomationElement Element(IntPtr hwnd,string automationId) {

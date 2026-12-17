@@ -250,7 +250,7 @@ namespace OpenPmsDental {
 				ODFileUtils.ProcessStart("PWReports.exe");
 			}
 			catch {
-				System.Windows.Forms.MessageBox.Show("PracticeWeb Reports module unavailable.");
+				MessageBox.Show("PracticeWeb Reports module unavailable.");
 			}
 			SecurityLogs.MakeLogEntry(EnumPermType.Reports,0,"Practice Web");
 		}

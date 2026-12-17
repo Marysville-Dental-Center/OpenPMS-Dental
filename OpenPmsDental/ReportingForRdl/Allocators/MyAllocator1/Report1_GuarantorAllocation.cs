@@ -34,7 +34,7 @@ namespace OpenPmsDental.Reporting.Allocators.MyAllocator1.SupportingCode
 		{
 			if (!_ReportIsFilled)
 				Set_Queries_CurReport(Guarantor);
-			System.Windows.Forms.MessageBox.Show("This Report Preview Not Implemented Yet");
+			MessageBox.Show("This Report Preview Not Implemented Yet");
 			///// Commented Out Since 5.7 does not have this availabele
 			//FormQuery FormQuery2 = new FormQuery();
 			//FormQuery2.IsReport = true;

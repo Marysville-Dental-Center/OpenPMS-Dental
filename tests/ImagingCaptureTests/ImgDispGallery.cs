@@ -388,8 +388,8 @@ namespace ImagingCapture.Tests {
 			}
 		}
 
-		///<summary>Shows the system message box with question (OK and Cancel, as MsgBox.Show asks), prints it into path with PrintWindow once it is
-		///up, and closes it. Fails when it cannot be found.</summary>
+		///<summary>Shows the message box with question (OK and Cancel, as MsgBox.Show asks: the program's themed box, Windows' own in the before
+		///pictures), prints it into path with PrintWindow once it is up, and closes it. Fails when it cannot be found.</summary>
 		private static void PrintMessageBox(string question,string path) {
 			string title="";//as MsgBox.Show asks: no title
 			Exception exception=null;
@@ -427,7 +427,12 @@ namespace ImagingCapture.Tests {
 				}
 			});
 			thread.Start();
+#if IMGDISP_BEFORE
 			System.Windows.Forms.MessageBox.Show(question,title,System.Windows.Forms.MessageBoxButtons.OKCancel);
+#else
+			//THEMED-MSGBOX: MsgBox.Show shows the program's themed box (docs/specs/themed-message-box.md).
+			CodeBase.UiMessageBox.Show(question,title,System.Windows.Forms.MessageBoxButtons.OKCancel);
+#endif
 			thread.Join();
 			if(exception!=null) {
 				throw new AssertFailedException("The message box was not printed: "+exception.Message,exception);
@@ -451,7 +456,8 @@ namespace ImagingCapture.Tests {
 				GetWindowThreadProcessId(hwnd,out processIdWindow);
 				System.Text.StringBuilder stringBuilder=new System.Text.StringBuilder(64);
 				GetClassName(hwnd,stringBuilder,stringBuilder.Capacity);
-				if(processIdWindow==processId && stringBuilder.ToString()=="#32770" && IsWindowVisible(hwnd)) {
+				bool isMessageBox=stringBuilder.ToString()=="#32770" || GetProp(hwnd,"OpenPmsDental.MessageBox")!=IntPtr.Zero;//Windows' box or the themed one
+				if(processIdWindow==processId && isMessageBox && IsWindowVisible(hwnd)) {
 					hwndFound=hwnd;
 					return false;
 				}
@@ -469,6 +475,8 @@ namespace ImagingCapture.Tests {
 		private static extern int GetClassName(IntPtr hWnd,System.Text.StringBuilder lpClassName,int nMaxCount);
 		[DllImport("user32.dll")]
 		private static extern bool IsWindowVisible(IntPtr hWnd);
+		[DllImport("user32.dll",CharSet=CharSet.Unicode)]
+		private static extern IntPtr GetProp(IntPtr hWnd,string lpString);
 		[DllImport("user32.dll")]
 		private static extern bool GetWindowRect(IntPtr hWnd,out RECT lpRect);
 		[DllImport("user32.dll")]

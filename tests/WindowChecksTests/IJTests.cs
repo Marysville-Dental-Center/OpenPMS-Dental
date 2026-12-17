@@ -54,7 +54,7 @@ namespace WindowChecksTests {
 				//Since TC-8 the WPF chart is every computer's 3D chart: no developer switch (OPMS_TOOTHCHART_WPF) is needed or read.
 				using(ProgramProcess programProcessWpf=ProgramProcess.Start(ATests.DebugExe,ProgramProcess.ProgramArgs("chart")))
 				{
-					IntPtr hwnd=programProcessWpf.WaitForWindow((h,className,title) => className!="#32770" && title.Contains("Gatetest"),
+					IntPtr hwnd=programProcessWpf.WaitForWindow((h,className,title) => !Native.IsMessageBox(h) && title.Contains("Gatetest"),
 						TimeSpan.FromSeconds(WinChkFixture.CapTimeout(180)));
 					if(checkResultI8.Expect(hwnd!=IntPtr.Zero,"The program starts (out of process)")) {
 						System.Threading.Thread.Sleep(4000);

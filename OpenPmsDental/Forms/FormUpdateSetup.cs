@@ -69,7 +69,7 @@ namespace OpenPmsDental{
 				return;
 			}
 			bool isReplace=ReleaseKeys.GetPublishedKeyRow()!=null;
-			if(isReplace && System.Windows.Forms.MessageBox.Show(Lan.g(this,ReleaseKeys.GetReplaceQuestion()),Lan.g(this,"Replace Release Key"),MessageBoxButtons.YesNo,
+			if(isReplace && MessageBox.Show(Lan.g(this,ReleaseKeys.GetReplaceQuestion()),Lan.g(this,"Replace Release Key"),MessageBoxButtons.YesNo,
 				MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)
 			{
 				return;
@@ -109,7 +109,7 @@ namespace OpenPmsDental{
 			if(!Security.IsAuthorized(EnumPermType.UpdateInstall,true)) {
 				return;
 			}
-			if(System.Windows.Forms.MessageBox.Show(Lan.g(this,UpdateCheck.GetSignNowQuestion()),Lan.g(this,"Sign the published release"),MessageBoxButtons.YesNo,
+			if(MessageBox.Show(Lan.g(this,UpdateCheck.GetSignNowQuestion()),Lan.g(this,"Sign the published release"),MessageBoxButtons.YesNo,
 				MessageBoxIcon.Question,MessageBoxDefaultButton.Button1)!=DialogResult.Yes)
 			{
 				return;

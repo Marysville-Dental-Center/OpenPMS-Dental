@@ -107,6 +107,19 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   **Setup** > **eForms**, **Patient App** tab, lists them under **Patient portal** (Patient Services Setup changes them;
   [how-to](../how-to/set-up-patient-forms-and-the-patient-app.md)).
 
+### The look
+
+- **Every message box in the program's theme** (owner, 2026-12-16): the questions and notices the program, its tools (Service Manager,
+  the database settings, the updater) and its libraries show are the program's own box, not Windows': its title band, fonts and colours,
+  a Fluent icon in the theme's colour, and the buttons Windows' box had, in English, with its default button filled (Claims to Send's
+  Retry asks with the warning icon and No as the default when the payer may already have the claim). Keys, Esc, the close box, Ctrl+C and
+  the sounds work as in Windows' box; the open windows wait for the answer. Windows' own dialogs (open, save, print, colour, font) keep
+  Windows' look ([design](../specs/themed-message-box.md); [port note THEMED-MSGBOX](../port-notes/THEMED-MSGBOX.md)).
+- **For scripts and remote-support tools that answer message boxes:** the box is no longer Windows' dialog class `#32770` with `Static`
+  and `Button` children. It is a Windows Forms window with the window property `OpenPmsDental.MessageBox`; its text and buttons answer
+  `WM_GETTEXT`, the buttons `BM_CLICK`, and the window `WM_COMMAND` with Windows' ids (IDOK, IDCANCEL, IDYES, IDNO and the others) as
+  Windows' box did.
+
 ### The OpenPMS API connection
 
 - **The weekly signal purge runs in the OpenPMS API.** The program deleted old refresh signals and acknowledged messages at the first

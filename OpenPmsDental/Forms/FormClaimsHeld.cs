@@ -487,8 +487,8 @@ namespace OpenPmsDental {
 				return;
 			}
 			string question=OpenPmsApiClaimsToSend.GetRetryQuestion(claimRetry,x => Lan.g(this,x));
-			//Windows' own box: the program's has no default button; No is the default when the payer may already have the claim.
-			DialogResult dialogResult=System.Windows.Forms.MessageBox.Show(this,question,Lan.g(this,"Retry"),MessageBoxButtons.YesNo,
+			//The program's box with its default button (THEMED-MSGBOX): No when the payer may already have the claim, with the warning icon.
+			DialogResult dialogResult=MessageBox.Show(this,question,Lan.g(this,"Retry"),MessageBoxButtons.YesNo,
 				claimRetry.IsWarning ? MessageBoxIcon.Warning : MessageBoxIcon.Question,
 				claimRetry.IsWarning ? MessageBoxDefaultButton.Button2 : MessageBoxDefaultButton.Button1);
 			if(dialogResult!=DialogResult.Yes) {

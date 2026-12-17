@@ -163,7 +163,7 @@ namespace OpenPmsDental.UI {
 		///<summary>Asks where to save, then writes every row of the grid in the chosen format. Shows "Nothing to export" for an empty grid.</summary>
 		public static void ExportAs(this GridOD gridOD,string fileName,GridExportFormat gridExportFormat) {
 			if(gridOD.ListGridRows.Count==0) {
-				MessageBox.Show(Lans.g("GridOD","Nothing to export"));
+				ODMessageBox.Show(Lans.g("GridOD","Nothing to export"));
 				return;
 			}
 			string filePath;
@@ -195,10 +195,10 @@ namespace OpenPmsDental.UI {
 			}
 			catch(Exception ex) {
 				ex.DoNothing();
-				MessageBox.Show(Lans.g("GridOD","File in use by another program.  Close and try again."));
+				ODMessageBox.Show(Lans.g("GridOD","File in use by another program.  Close and try again."));
 				return;
 			}
-			MessageBox.Show(Lans.g("GridOD","File created successfully"));
+			ODMessageBox.Show(Lans.g("GridOD","File created successfully"));
 		}
 
 		///<summary>Shows a small menu under the control (usually the window's Export button) with Export .csv and Export .txt.</summary>

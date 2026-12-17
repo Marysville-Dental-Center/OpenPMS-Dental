@@ -233,9 +233,11 @@ namespace UiRefreshTests {
 		}
 
 		///<summary>Shows the message box as Edit Claim does, captures it once it is up and answers it (idClose). CH-RETRY's questions
-		///(ClaimRetryGallery) pass their icon and default button.</summary>
+		///(ClaimRetryGallery) pass their icon and default button. THEMED-MSGBOX: the program's themed box (UiMessageBox), found by its caption and
+		///marker; isWindows shows Windows' own box for a before picture, found by Windows' dialog class.</summary>
 		internal static void Show(string folder,string name,string caption,string text,MessageBoxButtons messageBoxButtons,int idClose,
-			MessageBoxIcon messageBoxIcon=MessageBoxIcon.None,MessageBoxDefaultButton messageBoxDefaultButton=MessageBoxDefaultButton.Button1)
+			MessageBoxIcon messageBoxIcon=MessageBoxIcon.None,MessageBoxDefaultButton messageBoxDefaultButton=MessageBoxDefaultButton.Button1,
+			bool isWindows=false)
 		{
 			string captionUnique=caption+" ";//a caption no other window has
 			Exception? exceptionCapture=null;
@@ -244,7 +246,7 @@ namespace UiRefreshTests {
 					IntPtr hwnd=IntPtr.Zero;
 					for(int i=0;i<100 && hwnd==IntPtr.Zero;i++) {
 						Thread.Sleep(100);
-						hwnd=FindWindow("#32770",captionUnique);
+						hwnd=isWindows ? FindWindow("#32770",captionUnique) : FindThemedBox(captionUnique);
 					}
 					if(hwnd==IntPtr.Zero) {
 						throw new InvalidOperationException("The message box "+name+" did not show.");
@@ -271,11 +273,25 @@ namespace UiRefreshTests {
 			});
 			thread.IsBackground=true;
 			thread.Start();
-			StaRunner.Run(() => MessageBox.Show(text,captionUnique,messageBoxButtons,messageBoxIcon,messageBoxDefaultButton),TimeSpan.FromSeconds(30));
+			if(isWindows) {
+				StaRunner.Run(() => MessageBox.Show(text,captionUnique,messageBoxButtons,messageBoxIcon,messageBoxDefaultButton),TimeSpan.FromSeconds(30));
+			}
+			else {
+				StaRunner.Run(() => UiMessageBox.Show(text,captionUnique,messageBoxButtons,messageBoxIcon,messageBoxDefaultButton),TimeSpan.FromSeconds(30));
+			}
 			thread.Join(TimeSpan.FromSeconds(15));
 			if(exceptionCapture!=null) {
 				throw new AssertFailedException(exceptionCapture.Message,exceptionCapture);
 			}
+		}
+
+		[DllImport("user32.dll",CharSet=CharSet.Unicode)]
+		private static extern IntPtr GetProp(IntPtr hwnd,string name);
+
+		///<summary>The program's themed message box with the caption (its marker property), or zero.</summary>
+		private static IntPtr FindThemedBox(string caption) {
+			IntPtr hwnd=FindWindow(null,caption);
+			return hwnd!=IntPtr.Zero && GetProp(hwnd,FormUiMessageBox.PROPERTY_MARKER)!=IntPtr.Zero ? hwnd : IntPtr.Zero;
 		}
 		#endregion The questions
 

@@ -557,7 +557,7 @@ class DataGridViewPrinter {
 			doContinue = DrawRows(g);
 		}
 		catch(Exception ex) {
-			MessageBox.Show("Operation failed: " + ex.Message.ToString(),Application.ProductName + " - Error",MessageBoxButtons.OK,MessageBoxIcon.Error);
+			OpenPmsDental.MessageBox.Show("Operation failed: " + ex.Message.ToString(),Application.ProductName + " - Error",MessageBoxButtons.OK,MessageBoxIcon.Error);
 			return false;
 		}
 		return doContinue;

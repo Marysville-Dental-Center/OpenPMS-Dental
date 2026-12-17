@@ -300,6 +300,21 @@ namespace UiRefreshTests {
 			Assert.AreEqual(System.Windows.MessageBoxResult.No,messageBoxResult,"Enter on the default button, No");
 		}
 
+		[TestMethod]
+		public void Routing_ODMessageBoxMsgBoxAndTheProgramsClass_ShowTheThemedBox() {
+			//ODMessageBox with the default button (Claims to Send's Retry shape): Enter answers No.
+			Assert.AreEqual(DialogResult.No,ShowWith(caption => ODMessageBox.Show("A fictional claim may already be with the payer. Send it again?",
+				caption,MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2),hwnd => PostKey(hwnd,Keys.Enter)));
+			//ODMessageBox with WPF's types, as a call in a namespace that imports System.Windows: Esc answers Cancel.
+			Assert.AreEqual(System.Windows.MessageBoxResult.Cancel,ShowWith(caption => ODMessageBox.Show("A fictional notice.",caption,
+				System.Windows.MessageBoxButton.OKCancel),hwnd => PostKey(hwnd,Keys.Escape)));
+			//MsgBox (WpfControlsOD): Yes.
+			Assert.IsTrue(ShowWith(caption => OpenPmsDental.MsgBox.Show(OpenPmsDental.MsgBoxButtons.YesNo,"A fictional question.",caption),
+				hwnd => PostMessage(hwnd,WM_COMMAND,new IntPtr(UiMessageBoxLayout.IDYES),IntPtr.Zero)));
+			//The program's namespace class, moved to WpfControlsOD: OK.
+			Assert.AreEqual(DialogResult.OK,ShowWith(caption => OpenPmsDental.MessageBox.Show("A fictional notice.",caption),hwnd => PostKey(hwnd,Keys.Enter)));
+		}
+
 		///<summary>Shows a YesNo-style box of the kind on an STA thread, runs actionAnswer on its window from another thread, and returns the answer.</summary>
 		private static DialogResult ShowAndAnswer(MessageBoxButtons messageBoxButtons,MessageBoxDefaultButton messageBoxDefaultButton,Action<IntPtr> actionAnswer) {
 			return ShowWith(caption => UiMessageBox.Show(null,"A fictional question for the check.",caption,messageBoxButtons,MessageBoxIcon.Question,

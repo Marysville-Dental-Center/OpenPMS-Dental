@@ -237,17 +237,52 @@ namespace WindowChecksTests {
 			return listHwnds;
 		}
 
-		///<summary>True for the standard dialog class, which MessageBox.Show (WinForms and WPF) creates.</summary>
-		public static bool IsDialogClass(IntPtr hwnd) {
-			return GetClass(hwnd)=="#32770";
+		///<summary>The window property the program's themed message box sets on its window (CodeBase FormUiMessageBox.PROPERTY_MARKER,
+		///THEMED-MSGBOX). For tests and automation only.</summary>
+		public const string PROPERTY_MESSAGE_BOX="OpenPmsDental.MessageBox";
+
+		[DllImport("user32.dll",CharSet=CharSet.Unicode)]
+		private static extern IntPtr GetProp(IntPtr hwnd,string name);
+
+		///<summary>True for a message box: Windows' standard dialog class, which Windows' MessageBox.Show (WinForms and WPF) creates, or the
+		///program's themed message box (THEMED-MSGBOX, docs/specs/themed-message-box.md section 6.2), a Windows Forms window with its marker.</summary>
+		public static bool IsMessageBox(IntPtr hwnd) {
+			return GetClass(hwnd)=="#32770" || IsThemedMessageBox(hwnd);
 		}
 
-		///<summary>The message of a standard message box: its static texts, joined. Buttons are left out.</summary>
+		///<summary>True for the program's themed message box (its window property).</summary>
+		public static bool IsThemedMessageBox(IntPtr hwnd) {
+			return hwnd!=IntPtr.Zero && GetProp(hwnd,PROPERTY_MESSAGE_BOX)!=IntPtr.Zero;
+		}
+
+		///<summary>True for a message box (IsMessageBox): Windows' standard dialog class or the program's themed box. The checks' old name.</summary>
+		public static bool IsDialogClass(IntPtr hwnd) {
+			return IsMessageBox(hwnd);
+		}
+
+		///<summary>A text child: Windows' Static or DirectUIHWND, or the themed box's Windows Forms label or scrolling text field when shown.</summary>
+		private static bool IsTextChild(IntPtr hwndChild) {
+			string className=GetClass(hwndChild);
+			if(className=="Static" || className.StartsWith("DirectUIHWND",StringComparison.Ordinal)) {
+				return true;
+			}
+			return className.StartsWith("WindowsForms10.",StringComparison.Ordinal)
+				&& (className.Contains(".STATIC.",StringComparison.OrdinalIgnoreCase) || className.Contains(".EDIT.",StringComparison.OrdinalIgnoreCase))
+				&& IsWindowVisible(hwndChild);
+		}
+
+		///<summary>A push button: Windows' Button class or a Windows Forms button (the themed box's).</summary>
+		private static bool IsButtonChild(IntPtr hwndChild) {
+			string className=GetClass(hwndChild);
+			return className=="Button"
+				|| (className.StartsWith("WindowsForms10.",StringComparison.Ordinal) && className.Contains(".BUTTON.",StringComparison.OrdinalIgnoreCase));
+		}
+
+		///<summary>The message of a message box: its static texts, joined. Buttons are left out.</summary>
 		public static string GetDialogMessage(IntPtr hwnd) {
 			List<string> listTexts=new List<string>();
 			foreach(IntPtr hwndChild in GetChildren(hwnd)) {
-				string className=GetClass(hwndChild);
-				if(className=="Static" || className.StartsWith("DirectUIHWND")) {
+				if(IsTextChild(hwndChild)) {
 					string text=GetText(hwndChild);
 					if(!string.IsNullOrWhiteSpace(text)) {
 						listTexts.Add(text);
@@ -261,7 +296,7 @@ namespace WindowChecksTests {
 		public static List<string> GetDialogButtons(IntPtr hwnd) {
 			List<string> listTexts=new List<string>();
 			foreach(IntPtr hwndChild in GetChildren(hwnd)) {
-				if(GetClass(hwndChild)=="Button") {
+				if(IsButtonChild(hwndChild)) {
 					listTexts.Add(GetText(hwndChild).Replace("&",""));
 				}
 			}
@@ -271,7 +306,7 @@ namespace WindowChecksTests {
 		///<summary>Presses the dialog's button with this text (no ampersands) by BM_CLICK. False when there is none.</summary>
 		public static bool ClickDialogButton(IntPtr hwnd,string text) {
 			foreach(IntPtr hwndChild in GetChildren(hwnd)) {
-				if(GetClass(hwndChild)=="Button" && string.Equals(GetText(hwndChild).Replace("&",""),text,StringComparison.OrdinalIgnoreCase)) {
+				if(IsButtonChild(hwndChild) && string.Equals(GetText(hwndChild).Replace("&",""),text,StringComparison.OrdinalIgnoreCase)) {
 					//Posted: a sent BM_CLICK would run the dialog's whole close inside this call.
 					PostMessage(hwndChild,BM_CLICK,IntPtr.Zero,IntPtr.Zero);
 					return true;

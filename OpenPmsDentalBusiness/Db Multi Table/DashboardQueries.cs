@@ -157,7 +157,7 @@ namespace OpenPmsDentalBusiness {
 				_elapsedTimeProvList+="DROP TABLE: "+stopWatch.Elapsed.ToString()+"\r\n";
 				_elapsedTimeProvList+="Total: "+stopWatchTotal.Elapsed.ToString();
 				if(_showElapsedTimesForDebug) {
-					System.Windows.Forms.MessageBox.Show(_elapsedTimeProvList);
+					MessageBox.Show(_elapsedTimeProvList);
 				}
 			#endif
 			return table;
@@ -262,7 +262,7 @@ namespace OpenPmsDentalBusiness {
 				_elapsedTimeProdProvs+="SELECT ProvNum FROM provider: "+stopWatch.Elapsed.ToString()+"\r\n";
 				_elapsedTimeProdProvs+="Total: "+stopWatchTotal.Elapsed.ToString();
 				if(_showElapsedTimesForDebug) {
-					System.Windows.Forms.MessageBox.Show(_elapsedTimeProdProvs);
+					MessageBox.Show(_elapsedTimeProdProvs);
 				}
 			#endif
 			List<List<int>> retVal=new List<List<int>>();
@@ -343,7 +343,7 @@ namespace OpenPmsDentalBusiness {
 				stopWatchTotal.Stop();
 				_elapsedTimeAR+="Total: "+stopWatchTotal.Elapsed.ToString();
 				if(_showElapsedTimesForDebug) {
-					System.Windows.Forms.MessageBox.Show(_elapsedTimeAR);
+					MessageBox.Show(_elapsedTimeAR);
 				}
 			#endif
 			return listRet;
@@ -455,7 +455,7 @@ namespace OpenPmsDentalBusiness {
 				_elapsedTimeProdInc+="tableIns: "+stopWatch.Elapsed.ToString()+"\r\n";
 				_elapsedTimeProdInc+="Total: "+stopWatchTotal.Elapsed.ToString();
 				if(_showElapsedTimesForDebug) {
-					System.Windows.Forms.MessageBox.Show(_elapsedTimeProdInc);
+					MessageBox.Show(_elapsedTimeProdInc);
 				}
 			#endif
 			//production--------------------------------------------------------------------
@@ -572,7 +572,7 @@ namespace OpenPmsDentalBusiness {
 				_elapsedTimeNewPatients+="SELECT dateFirstProc,COUNT(*): "+stopWatch.Elapsed.ToString()+"\r\n";
 				_elapsedTimeNewPatients+="Total: "+stopWatchTotal.Elapsed.ToString();
 				if(_showElapsedTimesForDebug) {
-					System.Windows.Forms.MessageBox.Show(_elapsedTimeNewPatients);
+					MessageBox.Show(_elapsedTimeNewPatients);
 				}
 			#endif
 			List<int> listInt=new List<int>();

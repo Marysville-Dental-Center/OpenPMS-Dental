@@ -75,7 +75,6 @@ OpenPmsDental/UI/IconLibrary/*	UI-7a,UI-7b	the icon library
 OpenPmsDental/UI/Direct2d/Direct2d	UI-7a,UI-7b	the Direct2D icon drawing
 OpenPmsDental/UI/Appt/ControlApptPanel*	keeps	appointment-book content (UQ-8); its print path is split in UI-2a
 OpenPmsDental/UI/SheetLayoutController	keeps	sheet content
-OpenPmsDental/UI/MessageBox	keeps	the Windows look (section 1)
 OpenPmsDental/UI/FolderBrowserDialog	keeps	the Windows look (section 1)
 OpenPmsDental/UI/ControlDoubleBuffered	no-drawing	a double-buffered base control
 OpenPmsDental/UI/ControlItalic	no-drawing	a control's own font in italic and back (Edit Claim's status box)
@@ -141,7 +140,8 @@ WpfControlsOD/UI/ColorODtemp	UI-1,UI-11	as ColorOD
 WpfControlsOD/UI/Graphics	UI-1,UI-11	the drawing helpers that take ColorOD's colours
 WpfControlsOD/UI/Controls/UserControls/CtrlEFormFill	keeps	eForm content (section 1)
 WpfControlsOD/UI/Controls/WebView2	keeps	the HTML is out of scope (section 1); only the window around it is restyled
-WpfControlsOD/UI/Dialogs/MsgBox	no-drawing	the Windows message box
+WpfControlsOD/UI/Dialogs/MsgBox	no-drawing	the program's message box: its Show calls reach ODMessageBox and the themed box (THEMED-MSGBOX)
+WpfControlsOD/UI/Dialogs/MessageBox	no-drawing	the class that hides Windows' MessageBox in the OpenPmsDental namespaces, so their calls reach ODMessageBox and the themed box (THEMED-MSGBOX; moved from OpenPmsDental/UI)
 WpfControlsOD/UI/ToothChart/ToothChartRelay	no-drawing	the tooth chart's relay
 WpfControlsOD/UI/ToothChart/ToothChartDashboardWait	no-drawing	a wait helper
 WpfControlsOD/UI/Controls/TestContr	no-drawing	a test control

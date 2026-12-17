@@ -749,7 +749,7 @@ In FormClosing:
 		private void butTopazSign_Click(object sender,EventArgs e) {
 			//this button is not even visible if Topaz is not allowed
 			if(!CheckTopaz()) {
-				MessageBox.Show(Lans.g(this,TopazWrapper.NOT_INSTALLED_MESSAGE)+TopazWrapper.GetLoadErrorLine());
+				ODMessageBox.Show(Lans.g(this,TopazWrapper.NOT_INSTALLED_MESSAGE)+TopazWrapper.GetLoadErrorLine());
 				return;
 			}
 			RestoreLabelText();
@@ -779,7 +779,7 @@ In FormClosing:
 				}
 			}
 			catch(Helper32Exception ex) {
-				MessageBox.Show(ex.Message);
+				ODMessageBox.Show(ex.Message);
 			}
 			OnSignatureChanged();
 		}

@@ -286,8 +286,8 @@ namespace OpenPmsDental {
 			//(S3a-10f, the owner's decision of 2026-11-15). Never in a silent run; every other computer refuses it below, as before.
 			ReleaseReplaceResult releaseReplaceResult=ForkReleases.ReplaceUnreadableRelease(Application.StartupPath,releaseIdentityRunning,
 				ReleaseKeys.GetThisComputerName(),Security.GetComplexComputerName(),GetUpdateServerRole(),isSilent,
-				//The WinForms box directly, for its default button: No unless the person picks Yes. No progress window is showing yet.
-				funcConfirm:question => System.Windows.Forms.MessageBox.Show(question,Lan.g("Prefs","Replace the published release"),
+				//The default button: No unless the person picks Yes. No progress window is showing yet.
+				funcConfirm:question => MessageBox.Show(question,Lan.g("Prefs","Replace the published release"),
 					MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)==DialogResult.Yes,
 				funcRunPublish:funcPublish => {
 					ReleaseManifest releaseManifestReplaced=null;
@@ -437,7 +437,7 @@ namespace OpenPmsDental {
 			SynchronizationContext synchronizationContext=SynchronizationContext.Current;
 			releasePublishSigner.FuncConfirmUnsigned=question => {
 				bool isYes=false;
-				SendOrPostCallback sendOrPostCallback=x => isYes=System.Windows.Forms.MessageBox.Show(Lan.g("Prefs",question),Lan.g("Prefs","Publish without a signature"),
+				SendOrPostCallback sendOrPostCallback=x => isYes=MessageBox.Show(Lan.g("Prefs",question),Lan.g("Prefs","Publish without a signature"),
 					MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)==DialogResult.Yes;
 				if(synchronizationContext==null) {
 					sendOrPostCallback(null);

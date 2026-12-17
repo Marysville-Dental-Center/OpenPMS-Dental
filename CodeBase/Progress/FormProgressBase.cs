@@ -46,19 +46,25 @@ namespace CodeBase {
 			threadForceCloseMonitor.Start();
 		}
 
-		///<summary>Shows a message to the user with this progress window as the owner.</summary>
+		///<summary>Shows a message to the user with this progress window as the owner, in the program's message box (THEMED-MSGBOX). UiMessageBox
+		///directly: ODMessageBox, which the namespace's MessageBox reaches, would come back here.</summary>
 		public DialogResult MsgBoxShow(string text,string caption="") {
-			return MessageBox.Show(this,text,caption);
+			return UiMessageBox.Show(this,text,caption);
 		}
 
 		///<summary>Shows a message to the user with this progress window as the owner.</summary>
 		public DialogResult MsgBoxShow(string text,string caption,MessageBoxButtons buttons) {
-			return MessageBox.Show(this,text,caption,buttons);
+			return UiMessageBox.Show(this,text,caption,buttons);
 		}
 
 		///<summary>Shows a message to the user with this progress window as the owner.</summary>
 		public DialogResult MsgBoxShow(string text,string caption,MessageBoxButtons buttons,MessageBoxIcon icon) {
-			return MessageBox.Show(this,text,caption,buttons,icon);
+			return UiMessageBox.Show(this,text,caption,buttons,icon);
+		}
+
+		///<summary>Shows a message to the user with this progress window as the owner and the default button.</summary>
+		public DialogResult MsgBoxShow(string text,string caption,MessageBoxButtons buttons,MessageBoxIcon icon,MessageBoxDefaultButton defaultButton) {
+			return UiMessageBox.Show(this,text,caption,buttons,icon,defaultButton);
 		}
 
 		public void ODEvent_Fired(ODEventArgs e) {

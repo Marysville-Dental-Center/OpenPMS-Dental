@@ -118,7 +118,7 @@ namespace WindowChecksTests.InProc {
 		///<summary>A window a person would see as a window: a form, a WPF window or a standard dialog; not a tooltip, drop-down or menu.</summary>
 		private bool IsRealWindow(IntPtr hwnd) {
 			string className=Native.GetClass(hwnd);
-			if(className=="#32770") {
+			if(Native.IsMessageBox(hwnd)) {
 				return true;
 			}
 			if(className.StartsWith("tooltips_class") || className.StartsWith("WindowsForms10.tooltips") || className=="#32768") {

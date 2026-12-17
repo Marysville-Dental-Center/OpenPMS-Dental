@@ -5,7 +5,7 @@ wrote "Retry window not consistent with the theme" (Claims to Send's Retry quest
 owner chose "Every message box (Recommended)": one themed window behind the program's shared entry points, with the theme's fonts, colours
 and icons, Yes/No/OK/Cancel and a default button, so every question and notice matches the program. This supersedes the UI plan's "Message
 boxes stay the Windows message box" (section 1, "Decided by default", and section 3.6, "Dialogs"). The decision is recorded in
-[owner-questions.md](../decisions/owner-questions.md). Status: design, written for review before it is built.
+[owner-questions.md](../decisions/owner-questions.md). Status: built ([port note THEMED-MSGBOX](../port-notes/THEMED-MSGBOX.md)).
 
 ## Contents
 
@@ -134,8 +134,8 @@ and SHA-256 lines, no new download):
 | Error, Hand, Stop | Error, Hand, Stop | `dismiss_circle` (Windows' error icon is a circle with a cross) | `Danger` |
 
 The icon is drawn by `UiIcons` in a 32 px box scaled with the dpi, from the nearest design scaled to the box (Fluent has 32 and 48 px
-designs of all four). The icon plays the sound Windows plays for it (`SystemSounds` Asterisk, Question, Exclamation, Hand); no icon, no
-sound, as Windows' box.
+designs of all four; the manifest rows take the 24, 32 and 48 px Filled designs). The box plays the sound Windows' box plays when it opens
+(`MessageBeep` with the icon's type: Asterisk, Question, Exclamation, Hand; without an icon `MB_OK`, the default sound).
 
 **The default button.** Button1 unless the call names another (Windows Forms `MessageBoxDefaultButton`, WPF `defaultResult`); a number
 past the last button means Button1, as Windows. The default button has the focus when the window opens and is the window's `AcceptButton`
@@ -215,7 +215,7 @@ No call site is rewritten where a namespace can route it: Open Dental's own desi
 | Business's `OpenPmsDental.UI` files (4 files, 11 calls) | `MessageBox.Show(` becomes `ODMessageBox.Show(` (a class in that namespace inside Business would clash with the program's) |
 | the 10 qualified calls in the program, Business's Microsoft 365 notice | `System.Windows.Forms.MessageBox.Show(` becomes `MessageBox.Show(`; Claims to Send's Retry uses the default-button overload, its warning icon and No as the default when the payer may already have the claim; the comment "Windows' own box" goes |
 | Business's 6 debug-only calls | the same, for one rule without exceptions |
-| `ODMessageBox`'s own Windows calls | stay: they are the fallback of section 3 |
+| `UiMessageBox`'s own Windows calls | stay: they are the fallback of section 3 (`ODMessageBox` now calls `UiMessageBox`) |
 
 A guard test (section 6.1) keeps it so: a new direct call to Windows' box in a themed project fails the build's tests.
 
@@ -241,11 +241,13 @@ A guard test (section 6.1) keeps it so: a new direct call to Windows' box in a t
   Esc says, the tab order, no text cut (the TextFit checks), the window inside its monitor's working area, the icon's glyph and token, the
   accessible names and roles; Enter, Esc, Alt+N, N and Ctrl+C on the shown window; `WM_COMMAND` with Windows' ids (IDOK to IDCONTINUE)
   answering as Windows' box does, so automation that posts them keeps working.
-- **Routing:** each entry point of section 4 reaches `UiMessageBox` (a fake window factory records the call: text, caption, buttons,
-  icon, default, owner); the progress window path still invokes onto the progress window's thread; a call from an MTA thread and one before
-  `Application.Run` answer; a failure to make the window falls back to Windows' box.
-- **Guard:** no `System.Windows.Forms.MessageBox.Show` or `System.Windows.MessageBox.Show` in the themed projects outside `ODMessageBox`'s
-  fallback, and the hiding classes of section 4 exist, so every unqualified call resolves to them.
+- **Routing:** `ODMessageBox` (with a default button and with WPF's types), `MsgBox` and `OpenPmsDental.MessageBox` show the themed box
+  (found by its caption and marker, answered by Windows' ids or keys); a call from an MTA thread and one from an STA thread without
+  `Application.Run` answer. No fake factory (no static mutable state): the tests drive the real window. The progress window path is
+  `ODMessageBox`'s unchanged code; the fallback when the window cannot be made is not driven by a test (it needs a failure to make a window).
+- **Guard:** no method of the program's assemblies and shipped exes calls `System.Windows.Forms.MessageBox.Show` or
+  `System.Windows.MessageBox.Show` (read from the built IL: calls, method groups, delegates) outside `UiMessageBox`'s fallback, and the
+  hiding classes of section 4 exist, so every unqualified call resolves to them.
 
 ### 6.2 Tests that change
 

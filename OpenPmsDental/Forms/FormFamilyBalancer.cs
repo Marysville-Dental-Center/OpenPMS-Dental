@@ -398,7 +398,7 @@ namespace OpenPmsDental {
 			if(_billingRunWatcher==null) {
 				return;
 			}
-			DialogResult dialogResult=System.Windows.Forms.MessageBox.Show(this,Lan.g(this,"The run goes on in the OpenPMS API after this window closes. Stop it?"),Text,
+			DialogResult dialogResult=MessageBox.Show(this,Lan.g(this,"The run goes on in the OpenPMS API after this window closes. Stop it?"),Text,
 				MessageBoxButtons.YesNoCancel,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2);
 			if(dialogResult==DialogResult.Cancel) {
 				e.Cancel=true;

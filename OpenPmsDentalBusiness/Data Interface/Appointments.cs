@@ -3680,7 +3680,7 @@ namespace OpenPmsDentalBusiness{
 					hl7Msg.PatNum=patient.PatNum;
 					HL7Msgs.Insert(hl7Msg);
 					if(ODBuild.IsDebug()) {
-						System.Windows.Forms.MessageBox.Show(messageHL7.ToString());
+						MessageBox.Show(messageHL7.ToString());
 					}
 				}
 			}

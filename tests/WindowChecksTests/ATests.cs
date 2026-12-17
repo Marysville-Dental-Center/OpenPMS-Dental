@@ -35,7 +35,7 @@ namespace WindowChecksTests {
 		{
 			ProgramProcess programProcessStarted=ProgramProcess.Start(exePath,ProgramProcess.ProgramArgs(module));
 			programProcess=programProcessStarted;
-			IntPtr hwndMain=programProcessStarted.WaitForWindow((hwnd,className,title) => className!="#32770" && title.Contains("Gatetest"),
+			IntPtr hwndMain=programProcessStarted.WaitForWindow((hwnd,className,title) => !Native.IsMessageBox(hwnd) && title.Contains("Gatetest"),
 				TimeSpan.FromSeconds(180),(hwnd,text) => {
 					if(dialogAction!=null && dialogAction(hwnd,text)) {
 						return true;

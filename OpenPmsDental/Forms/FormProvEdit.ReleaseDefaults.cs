@@ -60,7 +60,7 @@ namespace OpenPmsDental {
 			}
 			if(problem!="") {
 				tabControlProvider.SelectedTab=_tabPageReleaseDefaults;
-				System.Windows.Forms.MessageBox.Show(this,problem,Lan.g(this,"Online Scheduling"));
+				MessageBox.Show(this,problem,Lan.g(this,"Online Scheduling"));
 				return false;
 			}
 			if(_userControlReleaseDefaults.Save()) {

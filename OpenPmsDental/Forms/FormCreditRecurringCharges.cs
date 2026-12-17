@@ -463,8 +463,8 @@ namespace OpenPmsDental {
 		///<summary>Asks about one card in doubt and settles it in the API: true it was charged (with the processor's transaction number), false it was
 		///not (charged now with the others), null left as it is (cancelled, or the API refused).</summary>
 		private bool? AskInDoubt(RecurringChargeRow recurringChargeRow) {
-			//The WinForms box directly, for its default button: Cancel unless the user picks Yes or No.
-			DialogResult dialogResult=System.Windows.Forms.MessageBox.Show(this,RecurringChargeList.GetInDoubtPrompt(recurringChargeRow),
+			//The default button: Cancel unless the user picks Yes or No.
+			DialogResult dialogResult=MessageBox.Show(this,RecurringChargeList.GetInDoubtPrompt(recurringChargeRow),
 				Lan.g(this,"Recurring charge in doubt"),MessageBoxButtons.YesNoCancel,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button3);
 			if(dialogResult==DialogResult.Cancel) {
 				return null;

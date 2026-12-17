@@ -871,7 +871,7 @@ using OpenPmsDental.UI;
 				}
 				catch(Exception e) {//This should never ever happen.
 					//Showing a messagebox is NOT our normal way of handling errors on mouse events, but the user would get a popup for the unhandled exception, anyway.
-					MessageBox.Show("Error: Invalid Scroll Value. \r\n"
+					ODMessageBox.Show("Error: Invalid Scroll Value. \r\n"
 						+"Scroll value from: "+vScroll.Value+"\r\n"
 						+"Scroll value to: "+newValue+"\r\n"
 						+"Min scroll value: "+vScroll.Minimum+"\r\n"
@@ -1020,10 +1020,10 @@ using OpenPmsDental.UI;
 				}
 			}
 			catch {
-				MessageBox.Show(Lans.g(this,"File in use by another program.  Close and try again."));
+				ODMessageBox.Show(Lans.g(this,"File in use by another program.  Close and try again."));
 				return;
 			}
-			MessageBox.Show(Lans.g(this,"File created successfully"));
+			ODMessageBox.Show(Lans.g(this,"File created successfully"));
 		}
 
 		///<summary>Returns the text in the cell for the given row and column. Will throw if either index is invalid.</summary>

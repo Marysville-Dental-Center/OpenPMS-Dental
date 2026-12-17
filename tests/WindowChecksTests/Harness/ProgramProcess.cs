@@ -75,7 +75,7 @@ namespace WindowChecksTests {
 				foreach(IntPtr hwnd in GetWindows()) {
 					string className=Native.GetClass(hwnd);
 					string title=Native.GetText(hwnd);
-					if(className=="#32770" && !_hashSetDialogsSeen.Contains(hwnd)) {
+					if(Native.IsMessageBox(hwnd) && !_hashSetDialogsSeen.Contains(hwnd)) {
 						_hashSetDialogsSeen.Add(hwnd);
 						string text=Native.GetDialogMessage(hwnd);
 						string seen=title+": "+text+" ["+string.Join("/",Native.GetDialogButtons(hwnd))+"]";

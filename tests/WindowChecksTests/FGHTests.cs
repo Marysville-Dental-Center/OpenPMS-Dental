@@ -148,7 +148,7 @@ namespace WindowChecksTests {
 						+"<RecentFiles /></designerstate>");
 				}
 				using ProgramProcess programProcess=ProgramProcess.Start(Path.Combine(folderDesigner,"RdlDesigner.exe"),"\""+pathCopy+"\"");
-				IntPtr hwnd=programProcess.WaitForWindow((h,className,title) => className!="#32770" && title!="",TimeSpan.FromSeconds(60));
+				IntPtr hwnd=programProcess.WaitForWindow((h,className,title) => !Native.IsMessageBox(h) && title!="",TimeSpan.FromSeconds(60));
 				if(checkResultH1.Expect(hwnd!=IntPtr.Zero,"RdlDesigner opens ("+Native.GetText(hwnd)+")")) {
 					Thread.Sleep(4000);
 					checkResultH1.Expect(programProcess.ListDialogsSeen.Count==0,"No message box at the start",string.Join(" || ",programProcess.ListDialogsSeen));
@@ -272,7 +272,7 @@ namespace WindowChecksTests {
 						+"<RecentFiles /></designerstate>");
 				}
 				using ProgramProcess programProcess=ProgramProcess.Start(Path.Combine(folderDesigner,"RdlDesigner.exe"),"\""+pathCopy+"\"");
-				IntPtr hwnd=programProcess.WaitForWindow((h,className,title) => className!="#32770" && title!="",TimeSpan.FromSeconds(60));
+				IntPtr hwnd=programProcess.WaitForWindow((h,className,title) => !Native.IsMessageBox(h) && title!="",TimeSpan.FromSeconds(60));
 				if(checkResult.Expect(hwnd!=IntPtr.Zero,"RdlDesigner opens ("+Native.GetText(hwnd)+")")) {
 					Thread.Sleep(4000);
 					checkResult.Expect(programProcess.ListDialogsSeen.Count==0,"No message box at the start",string.Join(" || ",programProcess.ListDialogsSeen));
@@ -358,7 +358,7 @@ namespace WindowChecksTests {
 			if(!checkResult.Expect(ClickFormsButton(hwndProperties,"Check Syntax"),"Check Syntax is pressed (BM_CLICK)")) {
 				return;
 			}
-			IntPtr hwndMessage=programProcess.WaitForWindow((h,className,title) => className=="#32770" && !listBefore.Contains(h),TimeSpan.FromSeconds(30));
+			IntPtr hwndMessage=programProcess.WaitForWindow((h,className,title) => Native.IsMessageBox(h) && !listBefore.Contains(h),TimeSpan.FromSeconds(30));
 			if(checkResult.Expect(hwndMessage!=IntPtr.Zero,"Check Syntax answers with a message box")) {
 				string title=Native.GetText(hwndMessage);
 				string message=Native.GetDialogMessage(hwndMessage);
