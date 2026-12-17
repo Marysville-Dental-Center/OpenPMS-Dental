@@ -2944,6 +2944,24 @@ automatic retry's Sent marking (part E) is not built, since the claims move ship
 The owner approved gallery G-CH-AUTO (Edit Clearinghouse for the OpenPMS API connection and Clearinghouses' line, at 100% and 150%) the
 same day: "approve". The approved pictures are in [approved.tsv](../../tests/WindowChecksTests/UiApproved/approved.tsv).
 
+## THEMED-MSGBOX: every message box takes the program's theme (2026-12-16)
+
+Reviewing gallery G-CH-AUTO-5, the owner wrote, 2026-12-16: **"Retry window not consistent with the theme."** Retry's question was
+Windows' own message box, as every message box in the program was by the UI refresh plan's decision ("Message boxes stay the Windows
+message box", [ui-refresh-plan.md](../specs/ui-refresh-plan.md) section 1). Asked whether to theme only the Retry question, the claims
+windows' questions, or every message box behind the program's shared entry point, the owner chose **"Every message box (Recommended)"**:
+one themed window (the theme's fonts, colours and icons; Yes/No/OK/Cancel; a default button) behind the program's `MessageBox` and
+`MsgBox`, so every question and notice matches the program, Retry's included. This supersedes the plan's decision; the design is
+THEMED-MSGBOX ([themed-message-box.md](../specs/themed-message-box.md)).
+
+The design's three questions (section 9), answered the same day, each "(Recommended)":
+
+- **Button language: "English (Recommended)".** Yes, No, OK, Cancel, like every other button in Open PMS, whatever Windows' language.
+- **Zoom: "Monitor scaling only (Recommended)".** The box follows the monitor's dpi, as Windows' box and the plain windows do; not the
+  program's zoom setting.
+- **Modality: "Every window waits (Recommended)".** Like the program's own dialogs: nothing else in Open PMS can be clicked until the box
+  is answered.
+
 ## Common rule: ask the owner about what is theirs to decide (2026-12-13)
 
 A prompt audit of the CLAUDE.md files found that the common rule "Ask the owner rather than assume" covered every

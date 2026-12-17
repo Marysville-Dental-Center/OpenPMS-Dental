@@ -96,8 +96,9 @@ font, and one icon family. Staff who switch from Open Dental find every control 
   `Application.SetColorMode` stays on Classic (the default; the program never calls it).
 - Stock controls keep the Windows 11 look and only take the new font. Restyling them would mean replacing them with self-drawn ones,
   which risks behaviour and layout.
-- Message boxes stay the Windows message box (5,201 `MsgBox.Show` and 2,280 `MessageBox.Show` calls). Windows 11 already draws them
-  cleanly. A themed message box would be a new window layout.
+- ~~Message boxes stay the Windows message box (5,201 `MsgBox.Show` and 2,280 `MessageBox.Show` calls).~~ Superseded (owner, 2026-12-16,
+  [owner-questions.md](../decisions/owner-questions.md#themed-msgbox-every-message-box-takes-the-programs-theme-2026-12-16)): every
+  message box takes the program's theme, one themed window behind the shared entry point ([themed-message-box.md](themed-message-box.md)).
 - The 17 mouse cursors stay. Fluent has no cursors.
 - Data colours stay: appointment, procedure, account, chart graphic and other colours set in Setup > Definitions are the office's content,
   not the theme.
@@ -248,7 +249,8 @@ new shared dictionary cannot slip through. The table lives in `tests/UiRefreshTe
 | WinForms `IconLibrary/*`, `Direct2d/Direct2d` | UI-7a, UI-7b |
 | WinForms `Appt/ControlApptPanel*` | keeps its look: appointment-book content (UQ-8); its print path is split in UI-2a |
 | WinForms `SheetLayoutController` | keeps its look: sheet content |
-| WinForms `MessageBox`, `FolderBrowserDialog` | keep the Windows look (section 1) |
+| WinForms `MessageBox` | the themed message box (THEMED-MSGBOX, owner 2026-12-16; [themed-message-box.md](themed-message-box.md)) |
+| WinForms `FolderBrowserDialog` | keeps the Windows look (section 1) |
 | WinForms `ControlDoubleBuffered`, `FormLauncherHelper`, `ClinicSelector/ClinicPrefHelper`, `BordersDpi/MouseWatcher/*`, `Voice/*`, `TestForWpf` | no drawing of their own; windows among them get the frame and controls like any window |
 | WPF `Button`, `CheckBox`, `RadioButton`, `GroupBox`, `Panel`, `PanelAutoScroll`, `Label`, `LinkLabel`, `PictureBox` (border only), `ToolTip`, and their styles in `WpfControlsOD/Themes/Generic.xaml` | UI-4a |
 | WPF `ComboBox`, `ComboClinic`, `ListBox`, `ListView`, `TreeView`, `TabControl`, `TabPage`, `SplitContainer`, `DatePicker`, `MonthCalendar`, `TextBox`, `TextPassword`, `TextRich`, `TextVDate`, `TextVDouble`, `TextVInt`, `TextVTime`, `Supplemental/WindowComboPicker`, `Supplemental/WindowMonthCalendar`, `Supplemental/PopupHelper2`, `WpfControlsOD/Themes/TabControlDict.xaml`, their styles in `WpfControlsOD/Themes/Generic.xaml` | UI-4b |
@@ -487,7 +489,8 @@ Nothing here moves a control. Every change is how the control paints inside its 
     a copy in `FormFrame.cs:513-526`, which the UI-3 brief checks is reached), and Misc Colors do not apply. New: selected, `Accent`
     with white text; unselected, `SurfaceSubtle` with `Text` (14.9:1) and a 1 px `Stroke` outline. Caption button hover: `CaptionHover`
     on the selected one, `SubtleHover` on the unselected one; close hover `Danger` on both. Misc Colors still do not apply.
-- **Dialogs.** Windows message boxes stay as they are. The program's own small dialogs (input boxes, `MsgBoxCopyPaste`, progress
+- **Dialogs.** Message boxes are the program's themed message box (THEMED-MSGBOX, owner 2026-12-16; [themed-message-box.md](themed-message-box.md)).
+  The program's own small dialogs (input boxes, `MsgBoxCopyPaste`, progress
   windows) are ordinary windows and get the frame and controls above. Progress bars in self-drawn progress windows fill with `Accent`.
 
 ### 3.7 What makes sure nothing moves
