@@ -371,3 +371,20 @@ finalizeEraPayment
 acknowledgeEras
 getClaimsOwner
 setClaimsOwner
+# CLAIMS-MOVE (docs/specs/claims-move-program.md, section 8, C1 and C2): a claim's, claim procedure's and claim payment's ETag, and the
+# claims area's row operations the routed writers call beside its domain operations.
+getClaim
+getClaimProc
+getClaimPayment
+createClaimPayment
+createClaimPaymentBatch
+updateClaimPayment
+deleteClaimPayment
+createSupplementalClaimProc
+setPendingSupplementalClaimProc
+updateClaimProc
+deleteClaimProc
+createClaimTracking
+updateClaimTracking
+adjustInsuranceBenefits
+markClaimSent

@@ -192,6 +192,13 @@ class Generator:
         types = types if isinstance(types, list) else [types]
         nullable = "null" in types
         types = [t for t in types if t != "null"]
+        # CLAIMS-MOVE: a named schema of named values only ("additionalProperties" with a schema and no "properties", as ClaimAnswers),
+        # which became an empty class, is a dictionary, so it is written as a JSON object of those names. Such an object given in place
+        # (a setting's Values) stays JsonElement, as its callers read it.
+        extra = resolved.get("additionalProperties")
+        if name and types == ["object"] and isinstance(extra, dict) and extra and not resolved.get("properties") and "allOf" not in resolved:
+            value_type, value_nullable = self.type_of(extra, owner, pascal(prop) + "Value")
+            return "Dictionary<string," + value_type + ("?" if value_nullable else "") + ">", nullable
         if name and self.is_object(resolved):
             self.add_class(name, schema)
             return name, nullable
