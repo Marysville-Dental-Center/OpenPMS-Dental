@@ -276,5 +276,121 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(0,countRead);
 		}
 		#endregion G22: Finalize Payment and Create Check
+
+		#region G23: payment entry
+		[TestMethod]
+		public void MakeSuppClaimProcs_TheReceivedRows_AsTheProgramCopiesThem_KeyedByTheRowTheyFollow() {
+			List<B.ClaimProc> listClaimProcs=MakeClaimProcs();
+			listClaimProcs[0].PayPlanNum=33;
+			listClaimProcs[0].DedApplied=5;
+			listClaimProcs[0].Remarks="Paid";
+			listClaimProcs.Add(new B.ClaimProc { ClaimProcNum=703,ClaimNum=81,ProcNum=0,Status=B.ClaimProcStatus.Received,InsPayAmt=10 });
+			List<B.ClaimProc> listSupp=B.ClaimsPaymentRouted.MakeSuppClaimProcs(listClaimProcs,payPlanNum => payPlanNum==33);
+			Assert.AreEqual(1,listSupp.Count,"Received procedure rows only; not a total row or a row not received.");
+			B.ClaimProc claimProc=listSupp[0];
+			Assert.AreEqual(0L,claimProc.ClaimProcNum);
+			Assert.AreEqual(501L,claimProc.ProcNum);
+			Assert.AreEqual(B.ClaimProcStatus.Supplemental,claimProc.Status);
+			Assert.AreEqual(0d,claimProc.InsPayAmt+claimProc.DedApplied+claimProc.FeeBilled+claimProc.WriteOff);
+			Assert.AreEqual(0L,claimProc.ClaimPaymentNum);
+			Assert.AreEqual(0L,claimProc.PayPlanNum,"A closed payment plan is not carried, as the program's copy.");
+			Assert.AreEqual("",claimProc.Remarks);
+			Assert.AreEqual(DateTime.Today,claimProc.DateCP);
+			Assert.AreEqual("supp-701",B.ClaimsPaymentRouted.GetRowKey(claimProc));
+			Assert.AreEqual(60d,listClaimProcs[0].InsPayAmt,"The received row is left as it is.");
+		}
+
+		[TestMethod]
+		public void ReceiveClaimPayment_ByTotal_TheTotalRowByKey_TheClaimsETag_TheNextInsuranceQuestionAnswered() {
+			Fake.Answer("getClaim",call => FakeClaimsApi.Json(200,new Claim { ClaimNum=81 },"\"7\""));
+			Fake.AnswerProblem("receiveClaimPayment",409,ApiClaims.CodeQuestion,"Question",YesNoQuestion("insurance_payment_plan_none","Go on?"));
+			Fake.AnswerJson("receiveClaimPayment",new Claim { ClaimNum=81,ClaimStatus="R" });
+			B.ClaimProc claimProcTotal=B.ClaimsPaymentRouted.TagNewRow(new B.ClaimProc { ClaimNum=81,Status=B.ClaimProcStatus.Received,InsPayAmt=90,
+				DedApplied=10,PayPlanNum=33,Remarks="EOB 1" },"total",B.ClaimsPaymentRouted.NewRowTotal);
+			Assert.IsTrue(B.ClaimsPaymentRouted.ReceiveClaimPayment(81,B.ClaimsPaymentRouted.MakePaymentEntry(B.ClaimsPaymentRouted.ModeByTotal,
+				new List<B.ClaimProc> { claimProcTotal }),x => "Yes",out string errorText));
+			Assert.AreEqual("",errorText);
+			List<FakeClaimsApi.Call> listCalls=Fake.Calls.Where(x => x.OperationId=="receiveClaimPayment").ToList();
+			Assert.AreEqual(2,listCalls.Count,"Asked, then written.");
+			Assert.AreEqual("/claims/81/ReceivePayment",listCalls[1].Path);
+			StringAssert.Contains(listCalls[1].IfMatch,"7","The ETag of the claim read with getClaim.");
+			JsonNode body=listCalls[1].BodyJson!;
+			Assert.AreEqual("ByTotal",(string)body["Mode"]!);
+			Assert.AreEqual(90m,(decimal)body["InsPayAmt"]!);
+			Assert.AreEqual(10m,(decimal)body["DedApplied"]!);
+			Assert.AreEqual("Yes",(string)body["Answers"]!["insurance_payment_plan_none"]!);
+			JsonNode row=body["Procedures"]!.AsArray().Single()!;
+			Assert.AreEqual(0L,(long)row["ClaimProcNum"]!);
+			Assert.AreEqual("total",(string)row["RowKey"]!);
+			Assert.AreEqual("Total",(string)row["NewRow"]!);
+			Assert.AreEqual(33L,(long)row["PayPlanNum"]!);
+			Assert.AreEqual("EOB 1",(string)row["Remarks"]!);
+		}
+
+		[TestMethod]
+		public void ReceiveClaimPayment_Supplemental_TheNewRowsWithTheRowTheyFollow_ByProcedure_StoredRowsByNumber() {
+			Fake.AnswerJson("receiveClaimPayment",new Claim { ClaimNum=81 });
+			List<B.ClaimProc> listSupp=B.ClaimsPaymentRouted.MakeSuppClaimProcs(MakeClaimProcs(),payPlanNum => false);
+			listSupp[0].InsPayAmt=7.5;
+			Assert.IsTrue(B.ClaimsPaymentRouted.ReceiveClaimPayment(81,B.ClaimsPaymentRouted.MakePaymentEntry(B.ClaimsPaymentRouted.ModeSupplemental,
+				listSupp),x => null,out _));
+			JsonNode body=Fake.Calls.Last(x => x.OperationId=="receiveClaimPayment").BodyJson!;
+			Assert.AreEqual("Supplemental",(string)body["Mode"]!);
+			Assert.IsNull(body["InsPayAmt"],"The entry's amounts are By Total's.");
+			JsonNode row=body["Procedures"]!.AsArray().Single()!;
+			Assert.AreEqual("supp-701",(string)row["RowKey"]!);
+			Assert.AreEqual("Supplemental",(string)row["NewRow"]!);
+			Assert.AreEqual(701L,(long)row["FromClaimProcNum"]!);
+			Assert.AreEqual(7.5m,(decimal)row["InsPayAmt"]!);
+			List<B.ClaimProc> listClaimProcs=MakeClaimProcs();
+			listClaimProcs[1].InsPayAmt=40;
+			listClaimProcs[1].Status=B.ClaimProcStatus.Received;
+			Assert.IsTrue(B.ClaimsPaymentRouted.ReceiveClaimPayment(81,B.ClaimsPaymentRouted.MakePaymentEntry(B.ClaimsPaymentRouted.ModeByProcedure,
+				new List<B.ClaimProc> { listClaimProcs[1] }),x => null,out _));
+			row=Fake.Calls.Last(x => x.OperationId=="receiveClaimPayment").BodyJson!["Procedures"]!.AsArray().Single()!;
+			Assert.AreEqual(702L,(long)row["ClaimProcNum"]!);
+			Assert.IsNull(row["RowKey"]);
+			Assert.IsNull(row["NewRow"]);
+			Assert.AreEqual("Received",(string)row["Status"]!);
+		}
+
+		[TestMethod]
+		public void ReceiveClaimPayment_PreauthByProcedure_TheEstimatesAsPreauthRows() {
+			Fake.AnswerJson("receiveClaimPayment",new Claim { ClaimNum=81 });
+			B.ClaimProc claimProc=new B.ClaimProc { ClaimProcNum=702,ClaimNum=81,ProcNum=502,Status=B.ClaimProcStatus.Preauth,InsPayEst=55 };
+			Assert.IsTrue(B.ClaimsPaymentRouted.ReceiveClaimPayment(81,B.ClaimsPaymentRouted.MakePaymentEntry(B.ClaimsPaymentRouted.ModeByProcedure,
+				new List<B.ClaimProc> { claimProc }),x => null,out _));
+			JsonNode row=Fake.Calls.Last(x => x.OperationId=="receiveClaimPayment").BodyJson!["Procedures"]!.AsArray().Single()!;
+			Assert.AreEqual("Preauth",(string)row["Status"]!);
+			Assert.AreEqual(55m,(decimal)row["InsPayEst"]!);
+		}
+
+		[TestMethod]
+		public void ReceiveClaimPayment_InPlace_EachRowsSecDateTEdit_RowChangedRefusedInTheApisWords() {
+			Fake.AnswerProblem("receiveClaimPayment",409,"row_changed",
+				"Another user changed this claim's procedures since you started typing. The claim is reloaded; please enter the payment again.");
+			List<B.ClaimProc> listClaimProcs=MakeClaimProcs();
+			DateTime dateTimeTyped=new DateTime(2026,12,1,9,30,0);
+			Dictionary<long,DateTime> dictSecDateTEdit=new Dictionary<long,DateTime> { { 701,dateTimeTyped },{ 702,dateTimeTyped } };
+			Assert.IsFalse(B.ClaimsPaymentRouted.ReceiveClaimPayment(81,B.ClaimsPaymentRouted.MakePaymentEntry(B.ClaimsPaymentRouted.ModeInPlace,
+				listClaimProcs,dictSecDateTEdit),x => null,out string errorText));
+			StringAssert.StartsWith(errorText,"Another user changed this claim's procedures");
+			JsonNode body=Fake.Calls.Last(x => x.OperationId=="receiveClaimPayment").BodyJson!;
+			Assert.AreEqual("InPlace",(string)body["Mode"]!);
+			JsonArray jsonArrayRows=body["Procedures"]!.AsArray();
+			Assert.AreEqual(2,jsonArrayRows.Count);
+			Assert.AreEqual(new DateTimeOffset(DateTime.SpecifyKind(dateTimeTyped,DateTimeKind.Local)),
+				DateTimeOffset.Parse((string)jsonArrayRows[0]!["SecDateTEdit"]!,System.Globalization.CultureInfo.InvariantCulture));
+		}
+
+		[TestMethod]
+		public void ReceiveClaimPayment_NotAskedAgain_ACancelledQuestionWritesNothing() {
+			Fake.AnswerProblem("receiveClaimPayment",409,ApiClaims.CodeQuestion,"Question",YesNoQuestion("overpaid_procedures","Continue?"));
+			Assert.IsFalse(B.ClaimsPaymentRouted.ReceiveClaimPayment(81,B.ClaimsPaymentRouted.MakePaymentEntry(B.ClaimsPaymentRouted.ModeByProcedure,
+				MakeClaimProcs()),x => null,out string errorText));
+			Assert.AreEqual("",errorText,"Cancelled: nothing shown.");
+			Assert.AreEqual(1,Fake.Calls.Count(x => x.OperationId=="receiveClaimPayment"));
+		}
+		#endregion G23: payment entry
 	}
 }

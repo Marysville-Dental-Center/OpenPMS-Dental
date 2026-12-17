@@ -76,7 +76,33 @@ false the program's code runs unchanged.
 - **Tests:** `OpenPmsApiTests.ClaimsPaymentApiTests` (+3: This Claim Only's and Batch's body and the payment read back with its amount;
   Create Check with the row's clinic; a refusal in the API's words); `ClaimsAreaSwitchTests` (46).
 
-## Not done here (refused with the switch true, the gap's number in the message)
+## Follow-up: the payment entry (G23, OpenPMS-Dental-API 2bbb8e5)
 
-- Gap G23 (answered in 2bbb8e5): Edit Claim's By Total, By Procedure, Supplemental and Pay in Place through `receiveClaimPayment`.
+- **By Total, By Procedure (the preauthorization's estimates too), Supplemental and the payments typed into the grid** go through
+  `receiveClaimPayment` with the claim's ETag (`getClaim`): `Mode` `ByTotal`, `ByProcedure`, `Supplemental` or `InPlace`, and the
+  window's rows with their amounts, allowed amount, payment plan, pay tracking, remarks, status and estimate.
+- **The rows the program inserts before its window** are made in memory with `ClaimProcNum` 0 and a key (`PaymentEntryNewRow` in the row's
+  `TagOD`, kept by the windows' copies): By Total's total row (`NewRow` `Total`), Supplemental's rows (`ClaimsPaymentRouted.MakeSuppClaimProcs`,
+  `ClaimProcs.CreateSuppClaimProcs` without its insert; `NewRow` `Supplemental` with the received row it follows, `FromClaimProcNum`),
+  and Canada's labs' total row of Write Off Unpaid (`LabsTotal`). The Claim Procedure window edits them without its own save
+  (`doSaveToDb` false); its Delete of such a row only marks it. A Cancel deletes nothing, as nothing was inserted.
+- By Procedure's window and the preauthorization's write nothing themselves when served (`FormClaimPayTotal.IsServed`): their rows, the
+  side effects of their Save (`ClaimPayEntry.SaveSideEffects`), the preauthorization's estimate overrides and audit, and the supplemental
+  transfers' removal are the API's. An ortho auto row's zeroed payment goes through `saveClaimProc`, as before through `ClaimProcs.Update`.
+- **Pay in Place** sends the rows received and the corrections that changed a payment, each with the `SecDateTEdit` it was typed on; the
+  program's own check of the rows against the database stays before it.
+- The program's checks before each window, the payment plan's choice and the window's own checks run as before; the questions the API asks
+  (the insurance payment plan, the overpaid procedures, the allowed fees, the next insurance's claims with its print) go through
+  `ClaimsApiQuestionL.Ask`.
+- *Deviations:* the next insurance's question and recalculation come with the payment's write (the API's), not at Edit Claim's OK; Edit
+  Claim's OK still recalculates the next insurance's claims as before (the same result twice). A typed payment another user changed
+  between the program's own check and the write is refused in the API's words (`row_changed`), and the window keeps what was typed
+  instead of reloading the claim.
+- No operation is added to the switch (`receiveClaimPayment` was required already, 46).
+- **Tests:** `OpenPmsApiTests.ClaimsPaymentApiTests` (+6: the supplemental rows as the program copies them; By Total's total row by key,
+  the claim's ETag and a question answered; Supplemental's and By Procedure's rows; the preauthorization's estimates; Pay in Place's
+  `SecDateTEdit` and `row_changed`; a cancelled question writes nothing).
+
+## Not done here
+
 - Pieces 8 (the estimate preview and G13's arguments) and 9 (merges, maintenance, the other writers) are the next tracks' work.

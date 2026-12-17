@@ -456,9 +456,9 @@ namespace OpenPmsDental {
 			if(_dictPayStaged.Count==0) {
 				return true;
 			}
-			if(IsRefusedWhileServed("G23")) {//CLAIMS-MOVE-7: receiveClaimPayment does not take the typed rows yet; nothing is written
-				return false;
-			}
+			//CLAIMS-MOVE G23: with the claims area served, the rows received and the corrections are saved by receiveClaimPayment (InPlace, each
+			//stored row with the SecDateTEdit it was typed on), which writes the side effects and the audit entries as below.
+			bool isServed=IsClaimsAreaServedNow();
 			List<ClaimProc> listStaged=PayInPlace_GetStagedInOrder();
 			List<ClaimPayEntryRow> listRows=new List<ClaimPayEntryRow>();
 			for(int i=0;i<listStaged.Count;i++) {
@@ -491,12 +491,20 @@ namespace OpenPmsDental {
 				}
 			}
 			List<ClaimProc> listReceiving=listStaged.FindAll(x => _hashSetPayReceiving.Contains(x.ClaimProcNum));
-			if(listReceiving.Count>0) {
+			if(isServed) {
+				List<ClaimProc> listToSave=listStaged.FindAll(x => _hashSetPayReceiving.Contains(x.ClaimProcNum)
+					|| ClaimPayEntry.IsPaymentChanged(x,_dictPayStagedOld[x.ClaimProcNum]));
+				Dictionary<long,DateTime> dictSecDateTEdit=listToSave.ToDictionary(x => x.ClaimProcNum,x => _dictPayStagedOld[x.ClaimProcNum].SecDateTEdit);
+				if(listToSave.Count>0 && !ReceivePaymentRouted(ClaimsPaymentRouted.ModeInPlace,listToSave,dictSecDateTEdit)) {
+					return false;
+				}
+			}
+			if(!isServed && listReceiving.Count>0) {
 				List<ClaimProc> listReceivingOld=listReceiving.Select(x => _dictPayStagedOld[x.ClaimProcNum]).ToList();
 				ClaimPayEntry.SaveSideEffects(listReceiving,listReceivingOld,GetBlueBookEstimateData(),
 					listClaimProcs => FeeL.SaveAllowedFeesFromClaimPayment(listClaimProcs,_listInsPlans),isCalledFromClaimEdit:true,Security.CurUser.UserNum);
 			}
-			for(int i=0;i<listStaged.Count;i++) {
+			for(int i=0;i<listStaged.Count && !isServed;i++) {
 				ClaimProc claimProcOld=_dictPayStagedOld[listStaged[i].ClaimProcNum];
 				if(!_hashSetPayReceiving.Contains(listStaged[i].ClaimProcNum)) {
 					if(!ClaimPayEntry.IsPaymentChanged(listStaged[i],claimProcOld)) {
@@ -516,7 +524,9 @@ namespace OpenPmsDental {
 				if(textDateRec.Text=="") {
 					textDateRec.Text=DateTime.Today.ToShortDateString();
 				}
-				ClaimProcs.RemoveSupplementalTransfersForClaims(_claim.ClaimNum);
+				if(!isServed) {//CLAIMS-MOVE G23: receiveClaimPayment removed them
+					ClaimProcs.RemoveSupplementalTransfersForClaims(_claim.ClaimNum);
+				}
 				_listClaimProcs=ClaimProcs.Refresh(_patient.PatNum);
 				FillGrids();
 				if(!AreAllReceived()) {

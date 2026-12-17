@@ -3,8 +3,8 @@
 // claim as the program's Delete does, and removes its blue book rows and its snapshots as the program's close does.
 // CLAIMS-MOVE-7: the save (ClaimEdit.UpdateClaim with Mark All Received's rows, the claim procedures' clinic and the attachments' kinds),
 // Recalculate and the next insurance's recalculation (Recalculate true, G20), and the split's status go through saveClaimEdit; the split
-// through splitClaim. Finalize Payment (Batch, This Claim Only) through createClaimPaymentBatch (G22). The payment entry (By Total, By
-// Procedure, Supplemental, the typed payments) is refused while the area is served, until gap G23 is built.
+// through splitClaim. Finalize Payment (Batch, This Claim Only) through createClaimPaymentBatch (G22); the payment entry (By Total, By Procedure,
+// Supplemental, the typed payments) through receiveClaimPayment with the window's rows, new ones by key (G23).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System.Collections.Generic;
@@ -38,12 +38,17 @@ namespace OpenPmsDental {
 			return ApiClaims.IsClaimsAreaServed();
 		}
 
-		///<summary>CLAIMS-MOVE-7: true (with the reason shown) when the area is served and the action writes what no operation takes yet.</summary>
-		private bool IsRefusedWhileServed(string gap) {
-			if(!ApiClaims.IsClaimsAreaServed()) {
+		///<summary>CLAIMS-MOVE-7 follow-up (G23): a payment window's rows saved through receiveClaimPayment in the mode given (a row deleted in the
+		///Claim Procedure window is left out, as the program's update of it writes nothing); for InPlace each row's SecDateTEdit as typed on. The
+		///questions are asked first; a refusal is shown in the API's words. False when nothing was written.</summary>
+		private bool ReceivePaymentRouted(string mode,IEnumerable<ClaimProc> listClaimProcs,IReadOnlyDictionary<long,System.DateTime>? dictSecDateTEdit=null) {
+			ClaimPaymentEntry claimPaymentEntry=ClaimsPaymentRouted.MakePaymentEntry(mode,listClaimProcs.Where(x => !x.DoDelete),dictSecDateTEdit);
+			if(!ClaimsPaymentRouted.ReceiveClaimPayment(_claim.ClaimNum,claimPaymentEntry,ClaimsApiQuestionL.Ask,out string errorText)) {
+				if(errorText!="") {
+					MessageBox.Show(this,errorText);
+				}
 				return false;
 			}
-			MessageBox.Show(this,Lan.g(this,"While the OpenPMS API serves claims, this cannot be done here yet.")+" ("+gap+")");
 			return true;
 		}
 

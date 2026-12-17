@@ -32,6 +32,12 @@ namespace OpenPmsDental {
 		public ClaimProc[] ClaimProcArray;
 		///<summary>Is only set when called from FormClaimEdit and to signify the recieving of a claim.</summary>
 		public bool IsCalledFromClaimEdit=false;
+		///<summary>CLAIMS-MOVE G23: set with the claims area served: nothing is written here; the caller saves ClaimProcArray (and ListClaimProcsNew)
+		///through receiveClaimPayment, which writes the side effects of Save (ClaimPayEntry.SaveSideEffects) too.</summary>
+		public bool IsServed;
+		///<summary>CLAIMS-MOVE G23: with IsServed, Canada's labs' total row Write Off made (the program inserts it at once), keyed, not yet saved.
+		///</summary>
+		public List<ClaimProc> ListClaimProcsNew=new List<ClaimProc>();
 
 		///<summary></summary>
 		public FormClaimPayTotal(Patient patient,Family family,List <InsPlan> listInsPlans,List<PatPlan> listPatPlans,List<InsSub> listInsSubs
@@ -400,7 +406,13 @@ namespace OpenPmsDental {
 				Claim claim=Claims.GetClaim(ClaimProcArray[0].ClaimNum);//There should be at least one, since a claim can only be created with one or more procedures.
 				ClaimProc claimProcTotalLabs=ClaimPayEntry.GetLabsTotalPayment(ClaimProcArray,claim,listProceduresLabs,DateTime.Now);//FB-2a.4
 				if(claimProcTotalLabs!=null) {
-					ClaimProcs.Insert(claimProcTotalLabs);
+					if(IsServed) {//CLAIMS-MOVE G23: saved with the payment by receiveClaimPayment (NewRow LabsTotal)
+						ListClaimProcsNew.RemoveAll(x => ClaimsPaymentRouted.GetRowKey(x)=="labs");
+						ListClaimProcsNew.Add(ClaimsPaymentRouted.TagNewRow(claimProcTotalLabs,"labs",ClaimsPaymentRouted.NewRowLabsTotal));
+					}
+					else {
+						ClaimProcs.Insert(claimProcTotalLabs);
+					}
 				}
 			}
 			//fix later: does not take into account other payments.
@@ -417,8 +429,10 @@ namespace OpenPmsDental {
 				return;
 			}
 			//FB-2a.4: allowed fees (not with Blue Book), snapshot, claim tracking and audit entries, from ClaimPayEntry.
-			ClaimPayEntry.SaveSideEffects(ClaimProcArray,_listClaimProcsOld,_blueBookEstimateData,
-				listClaimProcs => FeeL.SaveAllowedFeesFromClaimPayment(listClaimProcs,_listInsPlans),IsCalledFromClaimEdit,Security.CurUser.UserNum);
+			if(!IsServed) {//CLAIMS-MOVE G23: served, receiveClaimPayment writes them with the rows
+				ClaimPayEntry.SaveSideEffects(ClaimProcArray,_listClaimProcsOld,_blueBookEstimateData,
+					listClaimProcs => FeeL.SaveAllowedFeesFromClaimPayment(listClaimProcs,_listInsPlans),IsCalledFromClaimEdit,Security.CurUser.UserNum);
+			}
 			DialogResult=DialogResult.OK;
 		}
 

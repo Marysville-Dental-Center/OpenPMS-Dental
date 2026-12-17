@@ -1678,9 +1678,6 @@ namespace OpenPmsDental{
 			if(!Security.IsAuthorized(EnumPermType.InsPayCreate)){//date not checked here, but it will be checked when actually creating the check
 				return;
 			}
-			if(IsRefusedWhileServed("G23")) {//CLAIMS-MOVE-7: receiveClaimPayment does not take the window's rows yet
-				return;
-			}
 			//preauths are only allowed "payment" entry by procedure since a total would be meaningless
 			if(_claim.ClaimType=="PreAuth"){
 				MessageBox.Show(Lan.g(this,"PreAuthorizations can only be entered by procedure."));
@@ -1778,17 +1775,28 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"There are no procedures to be paid on this claim.");
 				return false;
 			}
+			//CLAIMS-MOVE G23: with the claims area served, the amount split over the rows is saved by receiveClaimPayment (ByTotal, no total row).
+			bool isServed=IsClaimsAreaServedNow();
+			formClaimPayTotal.IsServed=isServed;
 			formClaimPayTotal.ShowDialog();
 			if(formClaimPayTotal.DialogResult!=DialogResult.OK){
 				SetListClaimProcsForClaim(listClaimProcs);
 				return false;
 			} 
+			else if(isServed) {
+				if(!ReceivePaymentRouted(ClaimsPaymentRouted.ModeByTotal,formClaimPayTotal.ClaimProcArray.Concat(formClaimPayTotal.ListClaimProcsNew))) {
+					SetListClaimProcsForClaim(listClaimProcs);
+					return false;
+				}
+			}
 			else {
 				for(int i=0;i<formClaimPayTotal.ClaimProcArray.Length;i++){
 					ClaimProcs.Update(formClaimPayTotal.ClaimProcArray[i]);
 				}
 			}
-			ClaimProcs.RemoveSupplementalTransfersForClaims(_claim.ClaimNum);
+			if(!isServed) {
+				ClaimProcs.RemoveSupplementalTransfersForClaims(_claim.ClaimNum);
+			}
 			return true;
 		}
 
@@ -1841,21 +1849,41 @@ namespace OpenPmsDental{
 					claimProc.PayPlanNum=formPayPlanSelect.PayPlanNumSelected;
 				}
 			}
-			ClaimProcs.Insert(claimProc);
+			//CLAIMS-MOVE G23: with the claims area served, the total row is made in memory (keyed, ClaimProcNum 0), edited in the Claim Procedure
+			//window without its own save, and saved with the receive of the procedures' rows by receiveClaimPayment (ByTotal, NewRow Total).
+			bool isServed=IsClaimsAreaServedNow();
+			if(isServed) {
+				ClaimsPaymentRouted.TagNewRow(claimProc,"total",ClaimsPaymentRouted.NewRowTotal);
+			}
+			else {
+				ClaimProcs.Insert(claimProc);
+			}
 			List<ClaimProcHist> listClaimProcHistsLoop=null;
-			using FormClaimProc formClaimProc=new FormClaimProc(claimProc,null,_family,_patient,_listInsPlans,null,ref listClaimProcHistsLoop,_listPatPlans,true,_listInsSubs);
+			using FormClaimProc formClaimProc=new FormClaimProc(claimProc,null,_family,_patient,_listInsPlans,null,ref listClaimProcHistsLoop,_listPatPlans,!isServed,_listInsSubs);
 			formClaimProc.IsInClaim=true;
 			formClaimProc.IsCalledFromClaimEdit=true;
 			formClaimProc.ShowDialog();
 			if(formClaimProc.DialogResult==DialogResult.Abort) {//Claim was deleted. Close claim edit window.
-				ClaimProcs.Delete(claimProc);
+				if(!isServed) {
+					ClaimProcs.Delete(claimProc);
+				}
 				DialogResult=DialogResult.Abort;
 				CloseIfBesideProgram();//FB-2d-1 part C: DialogResult alone closes only a blocking window
 				return false;
 			}
 			else if(formClaimProc.DialogResult!=DialogResult.OK){
-				ClaimProcs.Delete(claimProc);
+				if(!isServed) {
+					ClaimProcs.Delete(claimProc);
+				}
 				return false;
+			}
+			else if(isServed) {//The procedures' rows are received by the API, their deductible moved into the estimate, as below.
+				if(claimProc.DoDelete) {//Deleted in the Claim Procedure window before it was saved: nothing to receive.
+					return false;
+				}
+				if(!ReceivePaymentRouted(ClaimsPaymentRouted.ModeByTotal,new List<ClaimProc> { claimProc })) {
+					return false;
+				}
 			}
 			else{//Claim still exists, and user didn't click cancel
 				for(int i=0;i<_listClaimProcsForClaim.Count;i++){
@@ -1879,9 +1907,9 @@ namespace OpenPmsDental{
 			if(_claim.ClaimType!="PreAuth" && !Security.IsAuthorized(EnumPermType.InsPayCreate)){//date not checked here, but it will be checked when actually creating the check
 				return;
 			}
-			if(IsRefusedWhileServed("G23")) {//CLAIMS-MOVE-7
-				return;
-			}
+			//CLAIMS-MOVE G23: with the claims area served, the window's rows are saved by receiveClaimPayment (ByProcedure; a preauthorization's
+			//estimates as Preauth rows with their InsPayEst), which checks the mode's permission as Edit Claim does.
+			bool isServed=IsClaimsAreaServedNow();
 			if(_claim.ClaimStatus=="I") {
 				MsgBox.Show(this,"Cannot receive a claim with a status of 'Hold for In Process'.");
 				return;
@@ -1978,11 +2006,20 @@ namespace OpenPmsDental{
 						_listClaimProcsForClaim[listIntOrthoAutoGridRows[i]].Status=ClaimProcStatus.Received;
 						_listClaimProcsForClaim[listIntOrthoAutoGridRows[i]].DateEntry=DateTime.Now;//date is was set rec'd
 						_listClaimProcsForClaim[listIntOrthoAutoGridRows[i]].InsPayAmt=0;
-						ClaimProcs.Update(_listClaimProcsForClaim[listIntOrthoAutoGridRows[i]]);
+						if(isServed) {//CLAIMS-MOVE G23: saveClaimProc, which removes the supplemental transfers after the change
+							if(!ClaimsEditRouted.SaveClaimProc(_listClaimProcsForClaim[listIntOrthoAutoGridRows[i]],out string errorTextOrtho)) {
+								MessageBox.Show(this,errorTextOrtho);
+							}
+						}
+						else {
+							ClaimProcs.Update(_listClaimProcsForClaim[listIntOrthoAutoGridRows[i]]);
+						}
 						//Deselect any ortho auto claimprocs so that the regular "payment" code below doesn't act on ortho auto procs.
 						gridProc.SetSelected(listIntOrthoAutoGridRows[i],false);
 					}
-					ClaimProcs.RemoveSupplementalTransfersForClaims(_claim.ClaimNum);
+					if(!isServed) {
+						ClaimProcs.RemoveSupplementalTransfersForClaims(_claim.ClaimNum);
+					}
 					}
 			}
 			#endregion
@@ -2035,25 +2072,36 @@ namespace OpenPmsDental{
 					if(formClaimPayPreAuth.DialogResult!=DialogResult.OK) {
 						return;
 					}
-					//save changes now
-					for(int i=0;i<formClaimPayPreAuth.ListClaimProcs.Count;i++) {
-						ClaimProcs.Update(formClaimPayPreAuth.ListClaimProcs[i]);
-						ClaimProcs.SetInsEstTotalOverride(formClaimPayPreAuth.ListClaimProcs[i].ProcNum,formClaimPayPreAuth.ListClaimProcs[i].PlanNum,
-							formClaimPayPreAuth.ListClaimProcs[i].InsSubNum,formClaimPayPreAuth.ListClaimProcs[i].InsPayEst,_listClaimProcs);
+					if(isServed && !ReceivePaymentRouted(ClaimsPaymentRouted.ModeByProcedure,formClaimPayPreAuth.ListClaimProcs)) {
+						return;
 					}
-					ClaimProcs.CreateAuditTrailEntriesForOverrides(formClaimPayPreAuth.ListClaimProcs,listClaimProcsPreAuthOld);
+					if(!isServed) {
+						//save changes now
+						for(int i=0;i<formClaimPayPreAuth.ListClaimProcs.Count;i++) {
+							ClaimProcs.Update(formClaimPayPreAuth.ListClaimProcs[i]);
+							ClaimProcs.SetInsEstTotalOverride(formClaimPayPreAuth.ListClaimProcs[i].ProcNum,formClaimPayPreAuth.ListClaimProcs[i].PlanNum,
+								formClaimPayPreAuth.ListClaimProcs[i].InsSubNum,formClaimPayPreAuth.ListClaimProcs[i].InsPayEst,_listClaimProcs);
+						}
+						ClaimProcs.CreateAuditTrailEntriesForOverrides(formClaimPayPreAuth.ListClaimProcs,listClaimProcsPreAuthOld);
+					}
 				}
 				else {
 					using FormClaimPayTotal formClaimPayTotal=new FormClaimPayTotal(_patient,_family,_listInsPlans,_listPatPlans,_listInsSubs,GetBlueBookEstimateData());
 					formClaimPayTotal.IsCalledFromClaimEdit=true;
 					formClaimPayTotal.ClaimProcArray=listClaimProcs.ToArray();
+					formClaimPayTotal.IsServed=isServed;
 					formClaimPayTotal.ShowDialog();
 					if(formClaimPayTotal.DialogResult!=DialogResult.OK){
 						return;
 					}
-					//save changes now
-					for(int i=0;i<formClaimPayTotal.ClaimProcArray.Length;i++){
-						ClaimProcs.Update(formClaimPayTotal.ClaimProcArray[i]);
+					if(isServed && !ReceivePaymentRouted(ClaimsPaymentRouted.ModeByProcedure,formClaimPayTotal.ClaimProcArray.Concat(formClaimPayTotal.ListClaimProcsNew))) {
+						return;
+					}
+					if(!isServed) {
+						//save changes now
+						for(int i=0;i<formClaimPayTotal.ClaimProcArray.Length;i++){
+							ClaimProcs.Update(formClaimPayTotal.ClaimProcArray[i]);
+						}
 					}
 				}
 			}
@@ -2062,7 +2110,9 @@ namespace OpenPmsDental{
 			if(textDateRec.Text==""){
 				textDateRec.Text=DateTime.Today.ToShortDateString();
 			}
-			ClaimProcs.RemoveSupplementalTransfersForClaims(_claim.ClaimNum);
+			if(!isServed) {//CLAIMS-MOVE G23: receiveClaimPayment removed them
+				ClaimProcs.RemoveSupplementalTransfersForClaims(_claim.ClaimNum);
+			}
 			_listClaimProcs=ClaimProcs.Refresh(_patient.PatNum);
 			if(!AreAllReceived()) {
 				if(MsgBox.Show(MsgBoxButtons.YesNo,"Not all claim procedures on the claim are marked received. Would you like to mark them all as received?")) {
@@ -2115,9 +2165,6 @@ namespace OpenPmsDental{
 			if(!Security.IsAuthorized(EnumPermType.InsPayCreate)){//date not checked here, but it will be checked when actually creating the check
 				return;
 			}
-			if(IsRefusedWhileServed("G23")) {//CLAIMS-MOVE-7
-				return;
-			}
 			if(gridProc.SelectedIndices.Length==0){
 				MessageBox.Show(Lan.g(this,"This is only for additional payments on procedures already marked received.  Please highlight procedures first."));
 				return;
@@ -2142,23 +2189,41 @@ namespace OpenPmsDental{
 				return;
 			}
 			List<ClaimProc> listClaimProcsSelected=gridProc.SelectedIndices.Select(x => _listClaimProcsForClaim[x]).ToList();
-			List<ClaimProc> listClaimProcsSupplemental=ClaimProcs.CreateSuppClaimProcs(listClaimProcsSelected);
+			//CLAIMS-MOVE G23: with the claims area served, the supplemental rows are made in memory (keyed, ClaimProcNum 0) and saved with the
+			//payment by receiveClaimPayment (Supplemental); nothing is inserted before the window, so its Cancel deletes nothing.
+			bool isServed=IsClaimsAreaServedNow();
+			List<ClaimProc> listClaimProcsSupplemental;
+			if(isServed) {
+				listClaimProcsSupplemental=ClaimsPaymentRouted.MakeSuppClaimProcs(listClaimProcsSelected,PayPlans.IsClosed);
+			}
+			else {
+				listClaimProcsSupplemental=ClaimProcs.CreateSuppClaimProcs(listClaimProcsSelected);
+			}
 			using FormClaimPayTotal formClaimPayTotal=new FormClaimPayTotal(_patient,_family,_listInsPlans,_listPatPlans,_listInsSubs,GetBlueBookEstimateData());
 			formClaimPayTotal.ClaimProcArray=listClaimProcsSupplemental.ToArray();
+			formClaimPayTotal.IsServed=isServed;
 			formClaimPayTotal.ShowDialog();
 			if(formClaimPayTotal.DialogResult!=DialogResult.OK) {
-				//ClaimProcs were inserted already so we need to delete them if user clicks 'Cancel'.
-				ClaimProcs.DeleteMany(listClaimProcsSupplemental);
+				if(!isServed) {
+					//ClaimProcs were inserted already so we need to delete them if user clicks 'Cancel'.
+					ClaimProcs.DeleteMany(listClaimProcsSupplemental);
+				}
+				FillGrids();
+				return;
+			}
+			if(isServed && !ReceivePaymentRouted(ClaimsPaymentRouted.ModeSupplemental,formClaimPayTotal.ClaimProcArray.Concat(formClaimPayTotal.ListClaimProcsNew))) {
 				FillGrids();
 				return;
 			}
 			_isPaymentEntered=true;
-			//save changes now
-			for(int i=0;i<formClaimPayTotal.ClaimProcArray.Length;i++) {
-				ClaimProcs.Update(formClaimPayTotal.ClaimProcArray[i]);
-			}
+			if(!isServed) {
+				//save changes now
+				for(int i=0;i<formClaimPayTotal.ClaimProcArray.Length;i++) {
+					ClaimProcs.Update(formClaimPayTotal.ClaimProcArray[i]);
+				}
 //fix: need to debug the recalculation feature to take this status into account.
-			ClaimProcs.RemoveSupplementalTransfersForClaims(_claim.ClaimNum);
+				ClaimProcs.RemoveSupplementalTransfersForClaims(_claim.ClaimNum);
+			}
 			_listClaimProcs=ClaimProcs.Refresh(_patient.PatNum);
 			FillGrids();
 		}

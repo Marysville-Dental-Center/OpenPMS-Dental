@@ -35,7 +35,13 @@ namespace OpenPmsDentalBusiness {
 		///<summary>The key of a row a preview or a window made (ClaimProcNum 0), kept in its TagOD so the window's copies keep it; "" for a stored row.
 		///</summary>
 		public static string GetRowKey(ClaimProc claimProc) {
-			return claimProc.ClaimProcNum==0 && claimProc.TagOD is string rowKey ? rowKey : "";
+			if(claimProc.ClaimProcNum!=0) {
+				return "";
+			}
+			if(claimProc.TagOD is PaymentEntryNewRow paymentEntryNewRow) {//G23: a payment window's new row
+				return paymentEntryNewRow.RowKey;
+			}
+			return claimProc.TagOD is string rowKey ? rowKey : "";
 		}
 
 		///<summary>The row's status by the API's name; the statuses a payment entry row takes (Received, Supplemental, Preauth, CapClaim), else null
