@@ -123,6 +123,8 @@ namespace OpenPmsDentalBusiness{
 				listProcMultiVisits.Add(procMultiVisit);
 			}
 			bool isGroupInProcess=IsGroupInProcess(listProcMultiVisits);//Could be in process if grouped procs which are different statuses via menu.
+			//CLAIMS-MOVE-9 (G4): with the claims area served, the group's claims through updateMultiVisitClaims (Grouped) once its rows are written.
+			bool isClaimsAreaServed=ClaimsOutsideRouted.IsServedNow();
 			long groupProcMultiVisitNum=0;
 			for(int i=0;i<listProcMultiVisits.Count;i++) {
 				ProcMultiVisit procMultiVisit=listProcMultiVisits[i];
@@ -137,6 +139,9 @@ namespace OpenPmsDentalBusiness{
 					procMultiVisit.GroupProcMultiVisitNum=groupProcMultiVisitNum;
 					Insert(procMultiVisit);
 				}
+				if(isClaimsAreaServed) {
+					continue;
+				}
 				List<ClaimProc> listClaimProcs=ClaimProcs.GetForProcs(new List<long>{procMultiVisit.ProcNum});
 				List<Claim> listClaims=Claims.GetClaimsFromClaimNums(listClaimProcs.Select(x=>x.ClaimNum).ToList());
 				for(int j=0;j<listClaims.Count;j++) { 
@@ -146,6 +151,9 @@ namespace OpenPmsDentalBusiness{
 						Claims.Update(listClaims[j],claimOld);
 					}
 				}
+			}
+			if(isClaimsAreaServed) {
+				ClaimsOutsideRouted.UpdateMultiVisitClaims(Api.ApiClaims.MultiVisitGrouped,listProcMultiVisits.Select(x => x.ProcNum));
 			}
 			Signalods.SetInvalid(InvalidType.ProcMultiVisits);
 			RefreshCache();
@@ -200,6 +208,10 @@ namespace OpenPmsDentalBusiness{
 			//Always send a signal and refresh the cache in case someone else is going to edit the group soon.
 			Signalods.SetInvalid(InvalidType.ProcMultiVisits);
 			RefreshCache();
+			if(ClaimsOutsideRouted.IsServedNow()) {
+				//CLAIMS-MOVE-9 (G4): the claims of the group's procedures, as the list holds them after the change, through updateMultiVisitClaims (Changed).
+				return ClaimsOutsideRouted.UpdateMultiVisitClaims(Api.ApiClaims.MultiVisitChanged,listPmvs.Select(x => x.ProcNum));
+			}
 			//Use ProcNum to get associated ClaimProc (if any)
 			List<ClaimProc> listClaimProcsForProcMultiVisit=ClaimProcs.GetForProcs(listPmvs.Select(x=>x.ProcNum).ToList());
 			//Use claimProc.ClaimNum to determine if a claim is attached to the given In Process proc (ClaimNum!=0)

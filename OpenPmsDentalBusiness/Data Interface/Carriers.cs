@@ -529,12 +529,20 @@ namespace OpenPmsDentalBusiness{
 			//Update insbluebook.CarrierNum=================================================================================================
 			command=$"UPDATE insbluebook SET insbluebook.CarrierNum = {POut.Long(pickedCarrierNum)} WHERE insbluebook.CarrierNum IN({strCarrierNums})";
 			Db.NonQ(command);
-			//Update etrans.CarrierNum======================================================================================================
-			command=$"UPDATE etrans SET CarrierNum = {POut.Long(pickedCarrierNum)} WHERE CarrierNum IN({strCarrierNums})";
-			Db.NonQ(command);
-			//Update etrans.CarrierNum2=====================================================================================================
-			command=$"UPDATE etrans SET CarrierNum2 = {POut.Long(pickedCarrierNum)} WHERE CarrierNum2 IN({strCarrierNums})";
-			Db.NonQ(command);
+			if(ClaimsOutsideRouted.IsServedNow()) {
+				//CLAIMS-MOVE-9 (G8): etrans.CarrierNum and CarrierNum2 through reassignClaimReferences (Carrier), one call per carrier combined.
+				for(int i=0;i<listCarrierNumsToCombine.Count;i++) {
+					ClaimsOutsideRouted.ReassignReferences(Api.ApiClaims.ReferenceKindCarrier,listCarrierNumsToCombine[i],pickedCarrierNum);
+				}
+			}
+			else {
+				//Update etrans.CarrierNum======================================================================================================
+				command=$"UPDATE etrans SET CarrierNum = {POut.Long(pickedCarrierNum)} WHERE CarrierNum IN({strCarrierNums})";
+				Db.NonQ(command);
+				//Update etrans.CarrierNum2=====================================================================================================
+				command=$"UPDATE etrans SET CarrierNum2 = {POut.Long(pickedCarrierNum)} WHERE CarrierNum2 IN({strCarrierNums})";
+				Db.NonQ(command);
+			}
 			//Insert InsEditLogs============================================================================================================
 			InsEditLogs.InsertMany(listInsEditLogs);
 			//Delete Carriers===============================================================================================================

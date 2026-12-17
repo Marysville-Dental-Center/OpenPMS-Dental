@@ -415,16 +415,24 @@ namespace OpenPmsDentalBusiness {
 			if(patPlanList.Count==0) {//no current insurance, do not create a claim
 				return retVal;
 			}
-			//create the claimprocs
-			Procedures.ComputeEstimates(proc,proc.PatNum,new List<ClaimProc>(),true,insPlanList,patPlanList,benefitList,pat.Age,subList
-				,orthoProcLink,orthoCaseProcedureLinker.ActiveOrthoCase,orthoCaseProcedureLinker.OrthoSchedule
-				,orthoCaseProcedureLinker.ListOrthoProcLinks);
-			//get claimprocs for this proc, may be more than one
-			List<ClaimProc> claimProcList=ClaimProcs.GetForProc(ClaimProcs.Refresh(proc.PatNum),proc.ProcNum);
+			//CLAIMS-MOVE-9 (G5): with the claims area served, createClaimsFromProcedures (Source RepeatCharge) writes the estimates (with the ortho
+			//case), the claim, its totals and the secondary claim as below; the claims it made are read back.
+			bool isClaimsAreaServed=ClaimsOutsideRouted.IsServedNow();
+			if(!isClaimsAreaServed) {
+				//create the claimprocs
+				Procedures.ComputeEstimates(proc,proc.PatNum,new List<ClaimProc>(),true,insPlanList,patPlanList,benefitList,pat.Age,subList
+					,orthoProcLink,orthoCaseProcedureLinker.ActiveOrthoCase,orthoCaseProcedureLinker.OrthoSchedule
+					,orthoCaseProcedureLinker.ListOrthoProcLinks);
+			}
 			string claimType="P";
 			if(patPlanList.Count==1 && PatPlans.GetOrdinal(PriSecMed.Medical,patPlanList,insPlanList,subList)>0) {//if there's exactly one medical plan
 				claimType="Med";
 			}
+			if(isClaimsAreaServed) {
+				return ClaimsOutsideRouted.CreateRepeatChargeClaims(proc,claimType);
+			}
+			//get claimprocs for this proc, may be more than one
+			List<ClaimProc> claimProcList=ClaimProcs.GetForProc(ClaimProcs.Refresh(proc.PatNum),proc.ProcNum);
 			claimCur=Claims.CreateClaimForRepeatCharge(claimType,patPlanList,insPlanList,claimProcList,proc,subList,pat);
 			claimProcList=ClaimProcs.Refresh(proc.PatNum);
 			if(claimCur.ClaimNum==0) {

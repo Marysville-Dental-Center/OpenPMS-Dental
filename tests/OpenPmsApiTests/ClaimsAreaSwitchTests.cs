@@ -33,7 +33,12 @@ namespace OpenPmsApi.Tests {
 				"IsRouted never routes it: IsClaimsAreaServed decides.");
 			Assert.AreEqual("2026121651",ApiRouting.GetStepLevel(ApiArea.Claims));
 			Assert.AreEqual((ApiClaims.ResourcePath,ApiClaims.FeatureClaimsArea),ApiRouting.GetFeature(ApiArea.Claims));
-			Assert.AreEqual(49,ApiRouting.GetOperationIds(ApiArea.Claims).Count,"Every claims operation the routed writers call (CLAIMS-MOVE-4 on).");
+			Assert.AreEqual(57,ApiRouting.GetOperationIds(ApiArea.Claims).Count,"Every claims operation the routed writers call (CLAIMS-MOVE-4 on).");
+			foreach(string operationId in new[] { "reassignClaimReferences","deleteProcedureClaimProcs","saveInsuranceHistoryClaimProcs","updateMultiVisitClaims",
+				"transferClaimsPayAsTotal","transferInsuranceOverpayments","detachClaimProcsFromPayPlan","runClaimsMaintenanceCheck" })
+			{
+				CollectionAssert.Contains(ApiClaims.OperationIds,operationId,"CLAIMS-MOVE-9 calls it.");
+			}
 			CollectionAssert.Contains(ApiClaims.OperationIds,"previewClaimEstimates","The estimate computations that save nothing (CLAIMS-MOVE-8).");
 			CollectionAssert.Contains(ApiClaims.OperationIds,"createClaimAttach","A medical EOB file picked by the program (G26).");
 			CollectionAssert.Contains(ApiClaims.OperationIds,"finalizeClaimPaymentDates","CLAIMS-MOVE-6's Batch calls it (G17).");

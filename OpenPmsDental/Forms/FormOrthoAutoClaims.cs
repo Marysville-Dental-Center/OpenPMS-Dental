@@ -186,9 +186,17 @@ namespace OpenPmsDental {
 						break;
 				}
 				DateSpan dateSpanMonthsRem=new DateSpan(PIn.Date(row["DateBanding"].ToString()).AddMonths(PIn.Int(row["MonthsTreat"].ToString())),DateTime.Today);
-				Claims.CreateClaimForOrthoProc(claimType,patPlan,insPlan,insSub,
-					ClaimProcs.GetForProcWithOrdinal(procedure.ProcNum,patPlan.Ordinal),procedure,feeBilled,PIn.Date(row["DateBanding"].ToString()),
-					PIn.Int(row["MonthsTreat"].ToString()),((dateSpanMonthsRem.YearsDiff * 12) + dateSpanMonthsRem.MonthsDiff));
+				try {
+					Claims.CreateClaimForOrthoProc(claimType,patPlan,insPlan,insSub,
+						ClaimProcs.GetForProcWithOrdinal(procedure.ProcNum,patPlan.Ordinal),procedure,feeBilled,PIn.Date(row["DateBanding"].ToString()),
+						PIn.Int(row["MonthsTreat"].ToString()),((dateSpanMonthsRem.YearsDiff * 12) + dateSpanMonthsRem.MonthsDiff));
+				}
+				catch(ApplicationException ex) {
+					//CLAIMS-MOVE-9 (G5): the OpenPMS API refused the claim (it logged the reason); the row counts as failed and stays in the list.
+					ex.DoNothing();
+					rowsFailed++;
+					continue;
+				}
 				PatPlans.IncrementOrthoNextClaimDates(patPlan,insPlan,monthsTreat,patientNote);
 				listRowsSucceeded.Add(row);
 				SecurityLogs.MakeLogEntry(EnumPermType.ProcComplCreate,patient.PatNum

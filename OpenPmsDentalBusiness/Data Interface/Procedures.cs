@@ -2180,11 +2180,19 @@ namespace OpenPmsDentalBusiness {
 			else {
 				ValidateDelete(procNum);
 			}
+			//CLAIMS-MOVE-9 (G6): with the claims area served, the claimprocs through deleteProcedureClaimProcs, which checks ValidateDelete's claim
+			//checks again (none when forced). Before the adjustments, so a refusal or the API not answering leaves the procedure as it was.
+			bool isClaimsAreaServed=ClaimsOutsideRouted.IsServedNow();
+			if(isClaimsAreaServed) {
+				ClaimsOutsideRouted.DeleteProcedureClaimProcs(procNum,forceDelete);
+			}
 			//delete adjustments, audit logs added from Adjustments.DeleteForProcedure()
 			Adjustments.DeleteForProcedure(procNum);
 			//delete claimprocs
-			command="DELETE from claimproc WHERE ProcNum = '"+POut.Long(procNum)+"'";
-			Db.NonQ(command);
+			if(!isClaimsAreaServed) {
+				command="DELETE from claimproc WHERE ProcNum = '"+POut.Long(procNum)+"'";
+				Db.NonQ(command);
+			}
 			//detach procedure labs
 			command="UPDATE procedurelog SET ProcNumLab=0 WHERE ProcNumLab='"+POut.Long(procNum)+"'";
 			Db.NonQ(command);

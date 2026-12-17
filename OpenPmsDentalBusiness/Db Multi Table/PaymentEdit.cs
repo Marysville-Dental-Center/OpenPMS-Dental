@@ -2377,6 +2377,10 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Throws exceptions.</summary>
 		public static ClaimTransferResult TransferClaimsPayAsTotal(long patNum,List<long> listFamPatNums,string logText) {
+			if(ClaimsOutsideRouted.IsServedNow()) {
+				//CLAIMS-MOVE-9 (G11): transferClaimsPayAsTotal for the family (the ZZZFIX step, the transfer and the security log are the API's).
+				return ClaimsOutsideRouted.TransferClaimsPayAsTotal(patNum,logText);
+			}
 			bool didFix=ClaimProcs.FixClaimsNoProcedures(listFamPatNums);
 			if(didFix && !ProcedureCodes.GetContainsKey("ZZZFIX")) {
 				Cache.Refresh(InvalidType.ProcCodes);//Refresh local cache only because middle tier has already inserted the signal.
@@ -3809,6 +3813,11 @@ namespace OpenPmsDentalBusiness {
 		public static void InsertInsOverpayResult(InsOverpayResult insOverpayResult,string logText="") {
 			Meth.NoCheckMiddleTierRole();
 			if(insOverpayResult.ListClaimProcSupplementals.IsNullOrEmpty()) {
+				return;
+			}
+			if(ClaimsOutsideRouted.IsServedNow()) {
+				//CLAIMS-MOVE-9 (G11): transferInsuranceOverpayments inserts the supplementals, their insurance payments and the unearned payments.
+				ClaimsOutsideRouted.InsertInsOverpayResult(insOverpayResult,logText);
 				return;
 			}
 			//Insert the supplemental claimprocs. This InsertMany method invokes the Insert method for each claimproc instead of invoking the CRUD.InsertMany method.

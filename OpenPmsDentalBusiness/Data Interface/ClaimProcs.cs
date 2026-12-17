@@ -852,6 +852,10 @@ namespace OpenPmsDentalBusiness{
 			if(procedure==null) {
 				return;
 			}
+			if(ClaimsOutsideRouted.IsServedNow()) {//CLAIMS-MOVE-9 (G7): saveInsuranceHistoryClaimProcs (Inserted), the plan the subscriber's.
+				ClaimsOutsideRouted.InsertInsHist(procedure,insSubNum);
+				return;
+			}
 			ClaimProc claimProc=new ClaimProc();
 			claimProc.PatNum=procedure.PatNum;
 			claimProc.Status=ClaimProcStatus.InsHist;
@@ -871,6 +875,10 @@ namespace OpenPmsDentalBusiness{
 			if(listClaimProcs==null || listClaimProcs.Count==0) {
 				return;
 			}
+			if(ClaimsOutsideRouted.IsServedNow()) {//CLAIMS-MOVE-9 (G7): saveInsuranceHistoryClaimProcs (DateChanged), the rows in memory set as below.
+				ClaimsOutsideRouted.UpdateInsHist(listClaimProcs,date,insSubNum);
+				return;
+			}
 			for(int i=0;i<listClaimProcs.Count;i++) {
 				if(listClaimProcs[i].InsSubNum==insSubNum) {
 					listClaimProcs[i].Status=ClaimProcStatus.InsHist;//Only change claimproc to InsHist status if it's for the plan with the ins hist limitations
@@ -884,6 +892,10 @@ namespace OpenPmsDentalBusiness{
 		public static void UpdatePlanNumForInsHist(long patNum,long planNumOld,long planNumNew) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),patNum,planNumOld,planNumNew);
+				return;
+			}
+			if(ClaimsOutsideRouted.IsServedNow()) {//CLAIMS-MOVE-9 (G8): reassignClaimReferences (InsHistPlan).
+				ClaimsOutsideRouted.ReassignReferences(Api.ApiClaims.ReferenceKindInsHistPlan,planNumOld,planNumNew,patNum);
 				return;
 			}
 			string command="UPDATE claimproc SET PlanNum="+POut.Long(planNumNew)+" "

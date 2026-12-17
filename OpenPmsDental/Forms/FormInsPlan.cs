@@ -3617,7 +3617,11 @@ namespace OpenPmsDental {
 					InsPlans.Delete(_insPlanOld,canDeleteInsSub:false,doInsertInsEditLogs:false);//does dependency checking.
 					InsEditLogs.DeletePreInsertedLogsForPlanNum(_insPlanOld.PlanNum);
 					//Ok to delete these adjustments because we deleted the benefits in Benefits.DeleteForPlan().
-					ClaimProcs.DeleteMany(_arrayListAdj.ToArray().Cast<ClaimProc>().ToList());
+					//CLAIMS-MOVE-9 (G8): with the claims area served, the subscriber's delete above (reassignClaimReferences, SubscriberDeleted) deleted
+					//every claimproc row of the subscriber, these adjustments with them.
+					if(!ClaimsOutsideRouted.IsServedNow()) {
+						ClaimProcs.DeleteMany(_arrayListAdj.ToArray().Cast<ClaimProc>().ToList());
+					}
 				}
 				catch(ApplicationException ex) {
 					MessageBox.Show(ex.Message);

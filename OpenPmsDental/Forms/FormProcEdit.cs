@@ -1190,6 +1190,12 @@ namespace OpenPmsDental {
 			if(!Security.IsAuthorized(EnumPermType.InsWriteOffEdit,_procedure.DateEntryC)) {
 				return;
 			}
+			if(IsClaimsAreaServedNow()) {
+				//CLAIMS-MOVE-9: no operation of the OpenPMS API makes one estimate row for a chosen plan (gap G27); refused, nothing written.
+				MessageBox.Show(this,Lan.g(this,"Add Estimate cannot be used yet while the OpenPMS API keeps the claims (G27). "
+					+"The estimates are made when the procedure is saved."));
+				return;
+			}
 			using FormInsPlanSelectFam formInsPlanSelect=new FormInsPlanSelectFam(_patient.PatNum);
 			if(formInsPlanSelect.InsPlanSelected==null) {
 				formInsPlanSelect.ShowDialog();

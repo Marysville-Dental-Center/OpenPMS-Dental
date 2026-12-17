@@ -625,10 +625,15 @@ namespace OpenPmsDentalBusiness{
 						(Lans.g("PayPlans","You cannot delete a payment plan with insurance payments attached.  Unattach the payments first."));
 				}
 				//if there are any unreceived items, detach them here, then proceed deleting
-				List<ClaimProc> listClaimProcs=ClaimProcs.GetForPayPlans(new List<long> {plan.PayPlanNum});
-				foreach(ClaimProc claimProc in listClaimProcs) {
-					claimProc.PayPlanNum=0;
-					ClaimProcs.Update(claimProc);
+				if(ClaimsOutsideRouted.IsServedNow()) {//CLAIMS-MOVE-9 (G11): detachClaimProcsFromPayPlan, which checks the same again.
+					ClaimsOutsideRouted.DetachClaimProcsFromPayPlan(plan.PayPlanNum);
+				}
+				else {
+					List<ClaimProc> listClaimProcs=ClaimProcs.GetForPayPlans(new List<long> {plan.PayPlanNum});
+					foreach(ClaimProc claimProc in listClaimProcs) {
+						claimProc.PayPlanNum=0;
+						ClaimProcs.Update(claimProc);
+					}
 				}
 			}
 			command="DELETE FROM payplancharge WHERE PayPlanNum="+POut.Long(plan.PayPlanNum);

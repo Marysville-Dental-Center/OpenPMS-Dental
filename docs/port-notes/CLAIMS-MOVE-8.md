@@ -56,5 +56,6 @@ With the claims switch true:
 ## Not done here
 
 - Edit Procedure's **Add Estimate** (`ClaimProcs.CreateEst` inserts the row, a capitation row's update, the Cancel's delete, then the Claim
-  Procedure window) and Edit All Procedures' save (`InsertMany` of the rows its preview made, `UpdateMany`) still write the database with
-  the switch true. They are listed in the design, section 9.
+  Procedure window) and Edit All Procedures' save (`InsertMany` of the rows its preview made, `UpdateMany`) were left here; CLAIMS-MOVE-9
+  routes Edit All Procedures' save and refuses Add Estimate with the switch true until its operation exists (G27;
+  [port note CLAIMS-MOVE-9](CLAIMS-MOVE-9.md)).

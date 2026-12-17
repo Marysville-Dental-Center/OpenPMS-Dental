@@ -401,10 +401,15 @@ namespace OpenPmsDentalBusiness{
 				//Do not merge the same referral onto itself.
 				return false;
 			}
-			string command="UPDATE claim "
-				+"SET ReferringProv="+POut.Long(refNumInto)+" "
-				+"WHERE ReferringProv="+POut.Long(refNumFrom);
-			Db.NonQ(command);
+			string command;
+			//CLAIMS-MOVE-9 (G8): with the claims area served, claim.ReferringProv through reassignClaimReferences (Referral), after the rest.
+			bool isClaimsAreaServed=ClaimsOutsideRouted.IsServedNow();
+			if(!isClaimsAreaServed) {
+				command="UPDATE claim "
+					+"SET ReferringProv="+POut.Long(refNumInto)+" "
+					+"WHERE ReferringProv="+POut.Long(refNumFrom);
+				Db.NonQ(command);
+			}
 			command="UPDATE refattach "
 				+"SET ReferralNum="+POut.Long(refNumInto)+" "
 				+"WHERE ReferralNum="+POut.Long(refNumFrom);
@@ -413,6 +418,9 @@ namespace OpenPmsDentalBusiness{
 				+"WHERE ReferralNum="+POut.Long(refNumFrom);
 			Db.NonQ(command);
 			Crud.ReferralCrud.Delete(refNumFrom);
+			if(isClaimsAreaServed) {
+				ClaimsOutsideRouted.ReassignReferences(Api.ApiClaims.ReferenceKindReferral,refNumFrom,refNumInto);
+			}
 			return true;
 		}
 

@@ -237,8 +237,13 @@ namespace OpenPmsDentalBusiness{
 				//benefits with this PatPlanNum are also deleted here
 				PatPlans.Delete(PIn.Long(table.Rows[i]["PatPlanNum"].ToString()));
 			}
-			command="DELETE FROM claimproc WHERE InsSubNum = "+POut.Long(insSubNum);//Will delete all estimates, but nothing else due to ValidateNoKeys()
-			Db.NonQ(command);
+			if(ClaimsOutsideRouted.IsServedNow()) {//CLAIMS-MOVE-9 (G8): reassignClaimReferences (SubscriberDeleted), which checks ValidateNoKeys again.
+				ClaimsOutsideRouted.DeleteSubscriberClaimProcs(insSubNum,Lans.g("FormInsPlan","Not allowed to delete: "));
+			}
+			else {
+				command="DELETE FROM claimproc WHERE InsSubNum = "+POut.Long(insSubNum);//Will delete all estimates, but nothing else due to ValidateNoKeys()
+				Db.NonQ(command);
+			}
 			Crud.InsSubCrud.Delete(insSubNum);
 		}
 
@@ -390,22 +395,30 @@ namespace OpenPmsDentalBusiness{
 				SET insbluebook.PlanNum={POut.Long(insSub.PlanNum)}
 				WHERE claim.InsSubNum={POut.Long(insSub.InsSubNum)} AND claim.PlanNum!={POut.Long(insSub.PlanNum)}";
 			Db.NonQ(command);
-			//claim.PlanNum
-			command="UPDATE claim SET claim.PlanNum="+POut.Long(insSub.PlanNum)+" "
-				+"WHERE claim.InsSubNum="+POut.Long(insSub.InsSubNum)+" AND claim.PlanNum!="+POut.Long(insSub.PlanNum);
-			Db.NonQ(command);
-			//claim.PlanNum2
-			command="UPDATE claim SET claim.PlanNum2="+POut.Long(insSub.PlanNum)+" "
-				+"WHERE claim.InsSubNum2="+POut.Long(insSub.InsSubNum)+" AND claim.PlanNum2!="+POut.Long(insSub.PlanNum);
-			Db.NonQ(command);
-			//claimproc.PlanNum
-			command="UPDATE claimproc SET claimproc.PlanNum="+POut.Long(insSub.PlanNum)+" "
-				+"WHERE claimproc.InsSubNum="+POut.Long(insSub.InsSubNum)+" AND claimproc.PlanNum!="+POut.Long(insSub.PlanNum);
-			Db.NonQ(command);
+			//CLAIMS-MOVE-9 (G8): with the claims area served, claim, claimproc and etrans move through reassignClaimReferences (SubscriberPlan) after the rest.
+			bool isClaimsAreaServed=ClaimsOutsideRouted.IsServedNow();
+			if(!isClaimsAreaServed) {
+				//claim.PlanNum
+				command="UPDATE claim SET claim.PlanNum="+POut.Long(insSub.PlanNum)+" "
+					+"WHERE claim.InsSubNum="+POut.Long(insSub.InsSubNum)+" AND claim.PlanNum!="+POut.Long(insSub.PlanNum);
+				Db.NonQ(command);
+				//claim.PlanNum2
+				command="UPDATE claim SET claim.PlanNum2="+POut.Long(insSub.PlanNum)+" "
+					+"WHERE claim.InsSubNum2="+POut.Long(insSub.InsSubNum)+" AND claim.PlanNum2!="+POut.Long(insSub.PlanNum);
+				Db.NonQ(command);
+				//claimproc.PlanNum
+				command="UPDATE claimproc SET claimproc.PlanNum="+POut.Long(insSub.PlanNum)+" "
+					+"WHERE claimproc.InsSubNum="+POut.Long(insSub.InsSubNum)+" AND claimproc.PlanNum!="+POut.Long(insSub.PlanNum);
+				Db.NonQ(command);
+			}
 			//payplan.PlanNum
 			command="UPDATE payplan SET payplan.PlanNum="+POut.Long(insSub.PlanNum)+" "
 				+"WHERE payplan.InsSubNum="+POut.Long(insSub.InsSubNum)+" AND payplan.PlanNum!="+POut.Long(insSub.PlanNum);
 			Db.NonQ(command);
+			if(isClaimsAreaServed) {
+				ClaimsOutsideRouted.ReassignReferences(Api.ApiClaims.ReferenceKindSubscriberPlan,insSub.InsSubNum,insSub.PlanNum);
+				return;
+			}
 			//etrans.PlanNum, only used if EtransType.BenefitInquiry270 and BenefitResponse271 and Eligibility_CA.
 			command="UPDATE etrans SET etrans.PlanNum="+POut.Long(insSub.PlanNum)+" "
 				+"WHERE etrans.InsSubNum!=0 AND etrans.InsSubNum="+POut.Long(insSub.InsSubNum)+" AND etrans.PlanNum!="+POut.Long(insSub.PlanNum);

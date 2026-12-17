@@ -44,6 +44,9 @@ namespace OpenPmsDentalBusiness.Api {
 			"createClaimAttach",
 			//CLAIMS-MOVE-8: the estimate computations that save nothing.
 			"previewClaimEstimates",
+			//CLAIMS-MOVE-9: the writers outside the claim windows (G4, G6, G7, G8, G11, G12).
+			"reassignClaimReferences","deleteProcedureClaimProcs","saveInsuranceHistoryClaimProcs","updateMultiVisitClaims","transferClaimsPayAsTotal",
+			"transferInsuranceOverpayments","detachClaimProcsFromPayPlan","runClaimsMaintenanceCheck",
 		};
 
 		///<summary>The operations of the setting's owner (getClaimsOwner, setClaimsOwner): Setup changes the setting through them once listed.</summary>

@@ -1412,6 +1412,11 @@ namespace OpenPmsDentalBusiness{
 		public static Claim CreateClaimForOrthoProc(string claimType,PatPlan patPlan,InsPlan insPlan,InsSub insSub,
 			ClaimProc claimProc,Procedure procedure, double feeBilled, DateTime dateBanding, int totalMonths, int monthsRem) {
 			Meth.NoCheckMiddleTierRole();
+			if(ClaimsOutsideRouted.IsServedNow()) {
+				//CLAIMS-MOVE-9 (G5): createClaimsFromProcedures (Source OrthoAuto): the fee billed, the ortho fields and the months remaining are worked
+				//out by the API from the coverage, the banding date and the months of treatment, as below. Throws ApplicationException when refused.
+				return ClaimsOutsideRouted.CreateOrthoClaim(claimType,patPlan,insPlan,insSub,procedure,dateBanding,totalMonths);
+			}
 			ClaimProc claimProc2=Procedures.GetClaimProcEstimate(procedure.ProcNum,new List<ClaimProc> { claimProc },insPlan,insSub.InsSubNum);
 			List<PatPlan> listPatPlansForPat = PatPlans.Refresh(patPlan.PatNum);
 			List<InsPlan> listInsPlansForPat = InsPlans.GetByInsSubs(listPatPlansForPat.Select(x => x.InsSubNum).ToList());

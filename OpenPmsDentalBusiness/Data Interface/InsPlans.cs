@@ -1375,14 +1375,18 @@ namespace OpenPmsDentalBusiness {
 			for(int i = 0;i<listBenefits.Count;i++) {
 				InsEditLogs.MakeLogEntry(null,listBenefits[i],InsEditLogType.Benefit,Security.CurUser.UserNum);
 			}
-			//claim.PlanNum/PlanNum2
-			command="UPDATE claim SET PlanNum="+POut.Long(planNumTo)+" WHERE PlanNum="+POut.Long(planNum);
-			Db.NonQ(command);
-			command="UPDATE claim SET PlanNum2="+POut.Long(planNumTo)+" WHERE PlanNum2="+POut.Long(planNum);
-			Db.NonQ(command);
-			//claimproc.PlanNum
-			command="UPDATE claimproc SET PlanNum="+POut.Long(planNumTo)+" WHERE PlanNum="+POut.Long(planNum);
-			Db.NonQ(command);
+			//CLAIMS-MOVE-9 (G8): with the claims area served, claim, claimproc and etrans move through reassignClaimReferences (Plan) after the rest.
+			bool isClaimsAreaServed=ClaimsOutsideRouted.IsServedNow();
+			if(!isClaimsAreaServed) {
+				//claim.PlanNum/PlanNum2
+				command="UPDATE claim SET PlanNum="+POut.Long(planNumTo)+" WHERE PlanNum="+POut.Long(planNum);
+				Db.NonQ(command);
+				command="UPDATE claim SET PlanNum2="+POut.Long(planNumTo)+" WHERE PlanNum2="+POut.Long(planNum);
+				Db.NonQ(command);
+				//claimproc.PlanNum
+				command="UPDATE claimproc SET PlanNum="+POut.Long(planNumTo)+" WHERE PlanNum="+POut.Long(planNum);
+				Db.NonQ(command);
+			}
 			//insbluebook.PlanNum
 			if(insPlanToMergeTo.PlanType=="" && insPlanToMergeTo.IsBlueBookEnabled) {
 				command=$@"
@@ -1397,13 +1401,18 @@ namespace OpenPmsDentalBusiness {
 			}
 			Db.NonQ(command);
 			//etrans.PlanNum
-			command="UPDATE etrans SET PlanNum="+POut.Long(planNumTo)+" WHERE PlanNum="+POut.Long(planNum);
-			Db.NonQ(command);
+			if(!isClaimsAreaServed) {
+				command="UPDATE etrans SET PlanNum="+POut.Long(planNumTo)+" WHERE PlanNum="+POut.Long(planNum);
+				Db.NonQ(command);
+			}
 			//inssub.PlanNum (PlanNum is a hashed inssub field, so the moved rows are rehashed)
 			InsSubs.ChangePlanNum(planNum,planNumTo);
 			//payplan.PlanNum
 			command="UPDATE payplan SET PlanNum="+POut.Long(planNumTo)+" WHERE PlanNum="+POut.Long(planNum);
 			Db.NonQ(command);
+			if(isClaimsAreaServed) {
+				ClaimsOutsideRouted.ReassignReferences(Api.ApiClaims.ReferenceKindPlan,planNum,planNumTo);
+			}
 			//the old plan should then be deleted.
 		}
 

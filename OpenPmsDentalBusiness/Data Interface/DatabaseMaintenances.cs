@@ -394,6 +394,9 @@ namespace OpenPmsDentalBusiness {
 			List<string> listErrors=new List<string>();
 			//for each of those columns
 			List<string> listDbCommands = new List<string>();
+			//CLAIMS-MOVE-9 (G12): with the claims area served, the area's tables are fixed by runClaimsMaintenanceCheck, the rest here.
+			bool isAreaFixServed=ClaimsMaintenanceRouted.IsFixServed(dbmMode);
+			bool hasAreaRows=false;
 			for (int i=0;i<table.Rows.Count;i++){
 				string tableName = PIn.String(table.Rows[i]["TABLE_NAME"].ToString());
 				string columnName = PIn.String(table.Rows[i]["COLUMN_NAME"].ToString());
@@ -415,7 +418,12 @@ namespace OpenPmsDentalBusiness {
 					if(tableInvalid.Rows.Count > 0) {
 						string priKeys = String.Join(",",tableInvalid.Rows.Cast<DataRow>().Select(x => x[0]).ToList());
 						listInvalidColNames.Add(tableName+"."+columnName+": Keys ("+priKeys+")");
-						listDbCommands.Add("UPDATE "+tableName+" SET "+columnName+" = DEFAULT WHERE "+priKeyCol+" IN ("+priKeys+")");
+						if(isAreaFixServed && ClaimsMaintenanceRouted.IsAreaTable(tableName)) {
+							hasAreaRows=true;
+						}
+						else {
+							listDbCommands.Add("UPDATE "+tableName+" SET "+columnName+" = DEFAULT WHERE "+priKeyCol+" IN ("+priKeys+")");
+						}
 					}
 				}
 				catch(Exception ex) {
@@ -447,7 +455,14 @@ namespace OpenPmsDentalBusiness {
 						for(int i=0;i<listDbCommands.Count;i++){
 							Db.NonQ(listDbCommands[i]);
 						}
-						log+=Lans.g("FormDatabaseMaintenance","Number of rows with invalid dates fixed:")+" "+countTotal+"\r\n";
+						string logArea="";
+						if(hasAreaRows) {
+							logArea=ClaimsMaintenanceRouted.RunFix(nameof(DatesNoZeros),false,0,out int numberFixedArea);
+							if(numberFixedArea>0) {
+								logArea="";//The program's one line below counts them.
+							}
+						}
+						log+=Lans.g("FormDatabaseMaintenance","Number of rows with invalid dates fixed:")+" "+countTotal+"\r\n"+logArea;
 					}
 					break;
 			}
@@ -792,6 +807,11 @@ namespace OpenPmsDentalBusiness {
 				") invalid WHERE CountInvalid > 0";
 			DataTable table=Db.GetTable(command);
 			string log="";
+			//CLAIMS-MOVE-9 (G12): with the claims area served, the area's tables (claim, claimpayment, claimproc) are fixed by runClaimsMaintenanceCheck.
+			bool isAreaFixServed=ClaimsMaintenanceRouted.IsFixServed(dbmMode);
+			List<string> listTablesFixedHere=listTablesToCheck.FindAll(x => !isAreaFixServed || !ClaimsMaintenanceRouted.IsAreaTable(x));
+			bool hasAreaRows=isAreaFixServed && table.Select().Any(x => ClaimsMaintenanceRouted.IsAreaTable(PIn.String(x["TableName"].ToString()))
+				&& PIn.Long(x["CountInvalid"].ToString())>0);
 			switch(dbmMode) {
 				case DbmMode.Check:
 					if(table.Rows.Count > 0 || verbose) {
@@ -801,8 +821,14 @@ namespace OpenPmsDentalBusiness {
 					break;
 				case DbmMode.Fix:
 					if(table.Rows.Count > 0) {
-						command=string.Join(";\r\n",listTablesToCheck.Select(x => $"UPDATE {x} SET ClinicNum=0 WHERE ClinicNum < 0"));
+						command=string.Join(";\r\n",listTablesFixedHere.Select(x => $"UPDATE {x} SET ClinicNum=0 WHERE ClinicNum < 0"));
 						Db.NonQ(command);
+					}
+					if(hasAreaRows) {
+						string logArea=ClaimsMaintenanceRouted.RunFix(nameof(TablesWithClinicNumNegative),false,0,out int numberFixedArea);
+						if(numberFixedArea==0) {
+							log+=logArea;//The API could not fix them: its words before the program's line.
+						}
 					}
 					int numberFixed=table.Rows.Count;
 					if(numberFixed!=0 || verbose) {
@@ -1930,6 +1956,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode,patNum);
 			}
+			if(ClaimsMaintenanceRouted.IsFixServed(dbmMode)) {//CLAIMS-MOVE-9 (G12): the fix through runClaimsMaintenanceCheck.
+				return ClaimsMaintenanceRouted.RunFix(nameof(ClaimDeleteWithNoClaimProcs),verbose,patNum);
+			}
 			string log="";
 			string command;
 			string patWhere="";
@@ -1988,6 +2017,9 @@ namespace OpenPmsDentalBusiness {
 		public static string ClaimWithInvalidInsSub(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
+			}
+			if(ClaimsMaintenanceRouted.IsFixServed(dbmMode)) {//CLAIMS-MOVE-9 (G12): the fix through runClaimsMaintenanceCheck.
+				return ClaimsMaintenanceRouted.RunFix(nameof(ClaimWithInvalidInsSub),verbose);
 			}
 			string log="";
 			string command;
@@ -2106,6 +2138,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(ClaimsMaintenanceRouted.IsFixServed(dbmMode)) {//CLAIMS-MOVE-9 (G12): the fix through runClaimsMaintenanceCheck.
+				return ClaimsMaintenanceRouted.RunFix(nameof(ClaimWithInvalidPatNum),verbose);
+			}
 			string command=@"SELECT claim.ClaimNum, procedurelog.PatNum patNumCorrect
 				FROM claim, claimproc, procedurelog
 				WHERE claim.PatNum NOT IN (SELECT PatNum FROM patient)
@@ -2151,6 +2186,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(ClaimsMaintenanceRouted.IsFixServed(dbmMode)) {//CLAIMS-MOVE-9 (G12): the fix through runClaimsMaintenanceCheck.
+				return ClaimsMaintenanceRouted.RunFix(nameof(ClaimWithInvalidProvTreat),verbose);
+			}
 			if(DataConnection.DBtype==DatabaseType.Oracle) {
 				return Lans.g("FormDatabaseMaintenance","Currently not Oracle compatible.  Please call support.");
 			}
@@ -2188,6 +2226,9 @@ namespace OpenPmsDentalBusiness {
 		public static string ClaimWriteoffSum(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
+			}
+			if(ClaimsMaintenanceRouted.IsFixServed(dbmMode)) {//CLAIMS-MOVE-9 (G12): the fix through runClaimsMaintenanceCheck.
+				return ClaimsMaintenanceRouted.RunFix(nameof(ClaimWriteoffSum),verbose);
 			}
 			if(DataConnection.DBtype==DatabaseType.Oracle) {
 				return Lans.g("FormDatabaseMaintenance","Currently not Oracle compatible.  Please call support.");
@@ -2345,6 +2386,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(ClaimsMaintenanceRouted.IsFixServed(dbmMode)) {//CLAIMS-MOVE-9 (G12): the fix through runClaimsMaintenanceCheck.
+				return ClaimsMaintenanceRouted.RunFix(nameof(ClaimPaymentCheckAmt),verbose);
+			}
 			if(DataConnection.DBtype==DatabaseType.Oracle) {
 				return Lans.g("FormDatabaseMaintenance","Currently not Oracle compatible.  Please call support.");
 			}
@@ -2441,6 +2485,9 @@ namespace OpenPmsDentalBusiness {
 		public static string ClaimPaymentDetachMissingDeposit(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
+			}
+			if(ClaimsMaintenanceRouted.IsFixServed(dbmMode)) {//CLAIMS-MOVE-9 (G12): the fix through runClaimsMaintenanceCheck.
+				return ClaimsMaintenanceRouted.RunFix(nameof(ClaimPaymentDetachMissingDeposit),verbose);
 			}
 			string log="";
 			string command="SELECT * FROM claimpayment "
@@ -2575,6 +2622,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(ClaimsMaintenanceRouted.IsFixServed(dbmMode)) {//CLAIMS-MOVE-9 (G12): the fix through runClaimsMaintenanceCheck.
+				return ClaimsMaintenanceRouted.RunFix(nameof(ClaimProcEstimateAttachedToGroupNote),verbose);
+			}
 			//It is impossible to attach a group note to a claim, because group notes always have status EC, but status C is required to attach to a claim, or status TP for a preauth.
 			//Since the group note cannot be attached to a claim, it also cannot be attached to a claim payment.
 			//Claimproc estimates attached to group notes cannot be viewed anywhere in the UI.
@@ -2619,6 +2669,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(ClaimsMaintenanceRouted.IsFixServed(dbmMode)) {//CLAIMS-MOVE-9 (G12): the fix through runClaimsMaintenanceCheck.
+				return ClaimsMaintenanceRouted.RunFix(nameof(ClaimProcDateNotMatchCapComplete),verbose);
+			}
 			string log="";
 			string command="SELECT * FROM claimproc WHERE Status=7 AND DateCP != ProcDate";
 			List<ClaimProc> listClaimProcs=Crud.ClaimProcCrud.SelectMany(command);
@@ -2653,6 +2706,9 @@ namespace OpenPmsDentalBusiness {
 		public static string ClaimProcDateNotMatchPayment(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
+			}
+			if(ClaimsMaintenanceRouted.IsFixServed(dbmMode)) {//CLAIMS-MOVE-9 (G12): the fix through runClaimsMaintenanceCheck.
+				return ClaimsMaintenanceRouted.RunFix(nameof(ClaimProcDateNotMatchPayment),verbose);
 			}
 			string log="";
 			string command;
@@ -2741,6 +2797,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(ClaimsMaintenanceRouted.IsFixServed(dbmMode)) {//CLAIMS-MOVE-9 (G12): the fix through runClaimsMaintenanceCheck.
+				return ClaimsMaintenanceRouted.RunFix(nameof(ClaimProcDeleteDroppedInsPlanEstimates),verbose);
+			}
 			//Get all of the ClaimProcNums for insurance estimates that are not associated to a claim and are associated to an insurance plan that has been dropped.
 			string command=$@"SELECT claimproc.ClaimProcNum 
 				FROM claimproc
@@ -2786,6 +2845,9 @@ namespace OpenPmsDentalBusiness {
 		public static string ClaimProcDeleteDuplicateEstimateForSameInsPlan(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
+			}
+			if(ClaimsMaintenanceRouted.IsFixServed(dbmMode)) {//CLAIMS-MOVE-9 (G12): the fix through runClaimsMaintenanceCheck.
+				return ClaimsMaintenanceRouted.RunFix(nameof(ClaimProcDeleteDuplicateEstimateForSameInsPlan),verbose);
 			}
 			string command="SELECT cp.ClaimProcNum FROM claimproc cp USE KEY(PRIMARY)"
 				+" INNER JOIN claimproc cp2 ON cp2.PatNum=cp.PatNum"
@@ -2833,6 +2895,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(ClaimsMaintenanceRouted.IsFixServed(dbmMode)) {//CLAIMS-MOVE-9 (G12): the fix through runClaimsMaintenanceCheck.
+				return ClaimsMaintenanceRouted.RunFix(nameof(ClaimProcDeleteInvalidAdjustments),verbose);
+			}
 			string log="";
 			string command="SELECT ClaimProcNum FROM claimproc WHERE claimproc.ClaimNum=0 "
 				+"AND NOT EXISTS(SELECT PlanNum FROM insplan WHERE insplan.PlanNum=claimproc.PlanNum) "
@@ -2870,6 +2935,9 @@ namespace OpenPmsDentalBusiness {
 		public static string ClaimProcDeleteWithInvalidClaimNum(bool verbose,DbmMode dbmMode,long patNum=0) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode,patNum);
+			}
+			if(ClaimsMaintenanceRouted.IsFixServed(dbmMode)) {//CLAIMS-MOVE-9 (G12): the fix through runClaimsMaintenanceCheck.
+				return ClaimsMaintenanceRouted.RunFix(nameof(ClaimProcDeleteWithInvalidClaimNum),verbose,patNum);
 			}
 			string log="";
 			string patWhere=(patNum>0 ? "AND claimproc.PatNum="+POut.Long(patNum)+" " : "");
@@ -2911,6 +2979,9 @@ namespace OpenPmsDentalBusiness {
 		public static string ClaimProcDeleteMismatchPatNum(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
+			}
+			if(ClaimsMaintenanceRouted.IsFixServed(dbmMode)) {//CLAIMS-MOVE-9 (G12): the fix through runClaimsMaintenanceCheck.
+				return ClaimsMaintenanceRouted.RunFix(nameof(ClaimProcDeleteMismatchPatNum),verbose);
 			}
 			string command="SELECT ClaimProcNum FROM claimproc "
 				+"INNER JOIN procedurelog ON procedurelog.ProcNum=claimproc.ProcNum "
@@ -2956,6 +3027,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(ClaimsMaintenanceRouted.IsFixServed(dbmMode)) {//CLAIMS-MOVE-9 (G12): the fix through runClaimsMaintenanceCheck.
+				return ClaimsMaintenanceRouted.RunFix(nameof(ClaimProcDeleteEstimateWithInvalidProcNum),verbose);
+			}
 			string log="";
 			string command="SELECT ClaimProcNum FROM claimproc WHERE ProcNum>0 "
 				+"AND Status="+POut.Int((int)ClaimProcStatus.Estimate)+" "
@@ -2996,6 +3070,9 @@ namespace OpenPmsDentalBusiness {
 		public static string ClaimProcDeleteCapEstimateWithProcComplete(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
+			}
+			if(ClaimsMaintenanceRouted.IsFixServed(dbmMode)) {//CLAIMS-MOVE-9 (G12): the fix through runClaimsMaintenanceCheck.
+				return ClaimsMaintenanceRouted.RunFix(nameof(ClaimProcDeleteCapEstimateWithProcComplete),verbose);
 			}
 			string log="";
 			string command="SELECT ClaimProcNum FROM claimproc WHERE ProcNum>0 "
@@ -3043,6 +3120,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(ClaimsMaintenanceRouted.IsFixServed(dbmMode)) {//CLAIMS-MOVE-9 (G12): the fix through runClaimsMaintenanceCheck.
+				return ClaimsMaintenanceRouted.RunFix(nameof(ClaimProcEstNoBillIns),verbose);
+			}
 			string log="";
 			string command="SELECT * FROM claimproc WHERE NoBillIns=1 AND IsOverpay=0 AND InsPayEst !=0";
 			List<ClaimProc> listClaimProcs=Crud.ClaimProcCrud.SelectMany(command);
@@ -3077,6 +3157,9 @@ namespace OpenPmsDentalBusiness {
 		public static string ClaimProcEstWithInsPaidAmt(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
+			}
+			if(ClaimsMaintenanceRouted.IsFixServed(dbmMode)) {//CLAIMS-MOVE-9 (G12): the fix through runClaimsMaintenanceCheck.
+				return ClaimsMaintenanceRouted.RunFix(nameof(ClaimProcEstWithInsPaidAmt),verbose);
 			}
 			string log="";
 			string command=@"SELECT * FROM claimproc WHERE InsPayAmt > 0 AND ClaimNum=0 AND Status=6";
@@ -3113,6 +3196,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(ClaimsMaintenanceRouted.IsFixServed(dbmMode)) {//CLAIMS-MOVE-9 (G12): the fix through runClaimsMaintenanceCheck.
+				return ClaimsMaintenanceRouted.RunFix(nameof(ClaimProcPatNumMissing),verbose);
+			}
 			string log="";
 			string command="SELECT ClaimProcNum FROM claimproc WHERE PatNum=0 AND InsPayAmt=0 AND WriteOff=0";
 			switch(dbmMode) {
@@ -3146,6 +3232,9 @@ namespace OpenPmsDentalBusiness {
 		public static string ClaimProcProvNumMissing(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
+			}
+			if(ClaimsMaintenanceRouted.IsFixServed(dbmMode)) {//CLAIMS-MOVE-9 (G12): the fix through runClaimsMaintenanceCheck.
+				return ClaimsMaintenanceRouted.RunFix(nameof(ClaimProcProvNumMissing),verbose);
 			}
 			string log="";
 			string command="SELECT ClaimProcNum FROM claimproc WHERE ProvNum=0 AND Status="+POut.Int((int)ClaimProcStatus.Estimate);
@@ -3282,6 +3371,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(ClaimsMaintenanceRouted.IsFixServed(dbmMode)) {//CLAIMS-MOVE-9 (G12): the fix through runClaimsMaintenanceCheck.
+				return ClaimsMaintenanceRouted.RunFix(nameof(ClaimProcTotalPaymentWithInvalidDate),verbose);
+			}
 			string command="SELECT claimproc.ClaimProcNum,claimproc.ProcDate,claim.DateService FROM claimproc,claim"
 				+" WHERE claimproc.ProcNum=0"//Total payments
 				+" AND claimproc.ProcDate < "+POut.Date(new DateTime(1880,1,1))//which have invalid dates
@@ -3328,6 +3420,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(ClaimsMaintenanceRouted.IsFixServed(dbmMode)) {//CLAIMS-MOVE-9 (G12): the fix through runClaimsMaintenanceCheck.
+				return ClaimsMaintenanceRouted.RunFix(nameof(ClaimProcUpdateStatusWithInvalidClaim),verbose);
+			}
 			string command=@$"SELECT * 
 				FROM claimproc 
 				WHERE Status={POut.Int((int)ClaimProcStatus.NotReceived)}
@@ -3373,6 +3468,9 @@ namespace OpenPmsDentalBusiness {
 		public static string ClaimProcWithInvalidClaimNum(bool verbose,DbmMode dbmMode,long patNum=0) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode,patNum);
+			}
+			if(ClaimsMaintenanceRouted.IsFixServed(dbmMode)) {//CLAIMS-MOVE-9 (G12): the fix through runClaimsMaintenanceCheck.
+				return ClaimsMaintenanceRouted.RunFix(nameof(ClaimProcWithInvalidClaimNum),verbose,patNum);
 			}
 			if(DataConnection.DBtype==DatabaseType.Oracle) {
 				return Lans.g("FormDatabaseMaintenance","Currently not Oracle compatible.  Please call support.");
@@ -3474,6 +3572,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode,patNum);
 			}
+			if(ClaimsMaintenanceRouted.IsFixServed(dbmMode)) {//CLAIMS-MOVE-9 (G12): the fix through runClaimsMaintenanceCheck.
+				return ClaimsMaintenanceRouted.RunFix(nameof(ClaimProcWithInvalidClaimPaymentNum),verbose,patNum);
+			}
 			string log="";
 			string patWhere="";
 			if(patNum>0){
@@ -3518,6 +3619,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(ClaimsMaintenanceRouted.IsFixServed(dbmMode)) {//CLAIMS-MOVE-9 (G12): the fix through runClaimsMaintenanceCheck.
+				return ClaimsMaintenanceRouted.RunFix(nameof(ClaimProcWithInvalidPayPlanNum),verbose);
+			}
 			string log="";
 			string command=@"SELECT * FROM claimproc WHERE PayPlanNum>0 AND PayPlanNum NOT IN(SELECT PayPlanNum FROM payplan)";
 			List<ClaimProc> listClaimProcs=Crud.ClaimProcCrud.SelectMany(command);
@@ -3553,6 +3657,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(ClaimsMaintenanceRouted.IsFixServed(dbmMode)) {//CLAIMS-MOVE-9 (G12): the fix through runClaimsMaintenanceCheck.
+				return ClaimsMaintenanceRouted.RunFix(nameof(ClaimProcWithInvalidProvNum),verbose);
+			}
 			string log="";
 			string command="SELECT * FROM claimproc WHERE ProvNum > 0 AND ProvNum NOT IN (SELECT ProvNum FROM provider)";
 			List<ClaimProc> listClaimProcs=Crud.ClaimProcCrud.SelectMany(command);
@@ -3587,6 +3694,9 @@ namespace OpenPmsDentalBusiness {
 		public static string ClaimProcWithInvalidSubNum(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
+			}
+			if(ClaimsMaintenanceRouted.IsFixServed(dbmMode)) {//CLAIMS-MOVE-9 (G12): the fix through runClaimsMaintenanceCheck.
+				return ClaimsMaintenanceRouted.RunFix(nameof(ClaimProcWithInvalidSubNum),verbose);
 			}
 			string log="";
 			string command="SELECT ClaimProcNum FROM claimproc WHERE claimproc.InsSubNum > 0 AND claimproc.Status="+POut.Int((int)ClaimProcStatus.Estimate)
@@ -3716,6 +3826,9 @@ namespace OpenPmsDentalBusiness {
 		public static string CanadaClaimProcForWrongPatient(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
+			}
+			if(ClaimsMaintenanceRouted.IsFixServed(dbmMode)) {//CLAIMS-MOVE-9 (G12): the fix through runClaimsMaintenanceCheck.
+				return ClaimsMaintenanceRouted.RunFix(nameof(CanadaClaimProcForWrongPatient),verbose);
 			}
 			if(!CultureInfo.CurrentCulture.Name.EndsWith("CA")) {
 				return Lans.g("FormDatabaseMaintenance","Skipped. Local computer region must be set to Canada to run.");
@@ -4392,6 +4505,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(ClaimsMaintenanceRouted.IsFixServed(dbmMode)) {//CLAIMS-MOVE-9 (G12): the fix through runClaimsMaintenanceCheck.
+				return ClaimsMaintenanceRouted.RunFix(nameof(Etrans835MultipleForEtrans),verbose);
+			}
 			string log="";
 			string command="SELECT * FROM etrans WHERE etrans.EtransNum IN ("
 				+"SELECT etrans835.EtransNum FROM etrans835 GROUP BY etrans835.EtransNum HAVING Count(*) > 1)";
@@ -4449,6 +4565,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(ClaimsMaintenanceRouted.IsFixServed(dbmMode)) {//CLAIMS-MOVE-9 (G12): the fix through runClaimsMaintenanceCheck.
+				return ClaimsMaintenanceRouted.RunFix(nameof(Etrans835AttachWithInvalidClaimNum),verbose);
+			}
 			string log="";
 			List<long> listEtrans835AttachNums=Db.GetListLong(
 				@"SELECT etrans835attach.Etrans835AttachNum
@@ -4478,6 +4597,9 @@ namespace OpenPmsDentalBusiness {
 		public static string EtransInvalidRotResponses(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
+			}
+			if(ClaimsMaintenanceRouted.IsFixServed(dbmMode)) {//CLAIMS-MOVE-9 (G12): the fix through runClaimsMaintenanceCheck.
+				return ClaimsMaintenanceRouted.RunFix(nameof(EtransInvalidRotResponses),verbose);
 			}
 			string log="";
 			//Identify the invalid ROT responses that gave back a copy of our request payload (or at least gave back a response transaction type message).
@@ -5012,6 +5134,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode,patNum);
 			}
+			if(ClaimsMaintenanceRouted.IsFixServed(dbmMode)) {//CLAIMS-MOVE-9 (G12): the fix through runClaimsMaintenanceCheck.
+				return ClaimsMaintenanceRouted.RunFix(nameof(InsPlanInvalidNum),verbose,patNum);
+			}
 			string log="";
 			bool isPatSpecific=false;
 			List<long> listPatPlanNums=new List<long>();
@@ -5503,6 +5628,9 @@ namespace OpenPmsDentalBusiness {
 		public static string InsSubNumMismatchPlanNum(bool verbose,DbmMode dbmMode,long patNumSpecific=0) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode,patNumSpecific);
+			}
+			if(ClaimsMaintenanceRouted.IsFixServed(dbmMode)) {//CLAIMS-MOVE-9 (G12): the fix through runClaimsMaintenanceCheck.
+				return ClaimsMaintenanceRouted.RunFix(nameof(InsSubNumMismatchPlanNum),verbose,patNumSpecific);
 			}
 			if(DataConnection.DBtype==DatabaseType.Oracle) {
 				return Lans.g("FormDatabaseMaintenance","Currently not Oracle compatible.  Please call support.");
