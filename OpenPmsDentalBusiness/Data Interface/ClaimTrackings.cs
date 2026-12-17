@@ -145,6 +145,10 @@ namespace OpenPmsDentalBusiness{
 		///Will update ClaimTracking if one has been inserted for a given claim that did not have one prior to calling this method.
 		///When called please ensure dictClaimTracking has entries.</summary>
 		public static List<ClaimTracking> Assign(List<ODTuple<long,long>>listTrackingNumsAndClaimNums,long assignUserNum) {
+			//CLAIMS-MOVE-3 (docs/specs/claims-move-program.md, section 4.7): with the claims area served by the OpenPMS API, assignClaimTrackings.
+			if(OpenPmsDentalBusiness.Api.ApiClaims.IsClaimsAreaServed()) {
+				return ClaimsAreaRouted.AssignClaimTrackings(listTrackingNumsAndClaimNums.Select(x => x.Item2).ToList(),assignUserNum);
+			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<ClaimTracking>>(MethodBase.GetCurrentMethod(),listTrackingNumsAndClaimNums,assignUserNum);
 			}

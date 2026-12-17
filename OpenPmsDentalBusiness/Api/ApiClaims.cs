@@ -11,7 +11,7 @@ namespace OpenPmsDentalBusiness.Api {
 	///<summary>The claims area through the signed-in user's session (ApiConnection). The business methods call these once IsClaimsAreaServed is
 	///true; with it false the program's own code runs unchanged (the legacy path, kept as the reference of the move's review). Throws ApiException.
 	///</summary>
-	public static class ApiClaims {
+	public static partial class ApiClaims {
 		public const string ResourcePath="/claims";
 		///<summary>The feature that says the API is the claims area's one writer (specification 6631242, decision 2026-12-16).</summary>
 		public const string FeatureClaimsArea="ClaimsArea";

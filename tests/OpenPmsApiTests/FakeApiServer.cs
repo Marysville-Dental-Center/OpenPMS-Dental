@@ -142,6 +142,8 @@ namespace OpenPmsApi.Tests {
 		public FakeStatementsApi? Statements { get; set; }
 		///<summary>CH-AUTO-3: the procedures' attachments (/procedurelogs/{ProcNum}/Attachments) this server serves, or null (none).</summary>
 		public FakeProcedureAttachmentsApi? ProcedureAttachments { get; set; }
+		///<summary>CLAIMS-MOVE: the claims area this server serves (listed with ClaimsArea), or null (none).</summary>
+		public FakeClaimsApi? Claims { get; set; }
 
 		public FakeApiServer(X509Certificate2 x509Certificate2Server,X509Certificate2 x509Certificate2Ca) {
 			_x509Certificate2Ca=x509Certificate2Ca;
@@ -345,6 +347,9 @@ namespace OpenPmsApi.Tests {
 					systemCapabilities.Parts.Add(FakeStatementsApi.MakePart());
 					systemCapabilities.Parts.Add(FakeStatementsApi.MakeMergePart());
 				}
+				if(Claims!=null) {
+					systemCapabilities.Parts.Add(FakeClaimsApi.MakePart());
+				}
 				return Json(200,systemCapabilities);
 			}
 			//API-SET-1: the settings catalog and the speech review assistants (FakeSettingsApi).
@@ -370,6 +375,11 @@ namespace OpenPmsApi.Tests {
 			//SP-STMT: the statements area and aging, when a test gave the server them (FakeStatementsApi), before the rest of /workflow/.
 			if(Statements!=null && FakeStatementsApi.IsPath(path)) {
 				return Statements.Answer(recordedRequest,method,path);
+			}
+			//CLAIMS-MOVE: the claims area, when a test gave the server it (FakeClaimsApi).
+			if(Claims!=null && FakeClaimsApi.IsPath(path)) {
+				FakeAnswer fakeAnswer=Claims.Answer(method,path,recordedRequest.Body,recordedRequest.GetHeader("If-Match"));
+				return (fakeAnswer.Status,fakeAnswer.Body,fakeAnswer.ETag,fakeAnswer.ContentType,false,false);
 			}
 			if(path.StartsWith("/workflow/",StringComparison.Ordinal)) {
 				string query=recordedRequest.PathAndQuery.Contains('?') ? recordedRequest.PathAndQuery.Substring(recordedRequest.PathAndQuery.IndexOf('?')) : "";

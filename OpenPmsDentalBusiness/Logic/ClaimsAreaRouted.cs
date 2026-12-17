@@ -1,0 +1,80 @@
+// CLAIMS-MOVE-3 (docs/specs/claims-move-program.md, sections 4.5 to 4.7): the batch writers of the claims area with the area served by the
+// OpenPMS API: each calls its operation for the whole selection and reads back what the window shows, so the window stays as it is; with the
+// area not served the program's own code runs, unchanged.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using OpenPmsDentalBusiness.Api;
+
+namespace OpenPmsDentalBusiness {
+	public static class ClaimsAreaRouted {
+		///<summary>Tests only: reads a claim's tracking entries of one type instead of the database (ClaimTrackings.RefreshForClaim).</summary>
+		public static Func<ClaimTrackingType,long,List<ClaimTracking>>? FuncReadTrackingsOverride { get; set; }
+
+		private static List<ClaimTracking> ReadTrackings(ClaimTrackingType claimTrackingType,long claimNum) {
+			return FuncReadTrackingsOverride!=null ? FuncReadTrackingsOverride(claimTrackingType,claimNum)
+				: ClaimTrackings.RefreshForClaim(claimTrackingType,claimNum);
+		}
+
+		///<summary>ClaimTrackings.Assign through assignClaimTrackings: the claims' ClaimUser entries as the database holds them after it, as Assign
+		///returns them.</summary>
+		public static List<ClaimTracking> AssignClaimTrackings(List<long> listClaimNums,long assignUserNum) {
+			ApiClaims.AssignClaimTrackings(listClaimNums,assignUserNum);
+			return listClaimNums.Distinct().SelectMany(x => ReadTrackings(ClaimTrackingType.ClaimUser,x)).ToList();
+		}
+
+		///<summary>The custom tracking window's new entries through updateClaimsCustomTracking: the claims' CustomTracking set in memory as the window
+		///sets it, and each claim's newest StatusHistory entry read back, in the claims' order (null where none).</summary>
+		public static List<ClaimTracking?> UpdateClaimsCustomTracking(List<Claim> listClaims,string note,long trackingDefNum,long trackingErrorDefNum) {
+			ApiClaims.UpdateClaimsCustomTracking(listClaims.Select(x => x.ClaimNum).ToList(),note,trackingDefNum,trackingErrorDefNum);
+			List<ClaimTracking?> listClaimTrackings=new List<ClaimTracking?>();
+			for(int i=0;i<listClaims.Count;i++) {
+				listClaims[i].CustomTracking=trackingDefNum;
+				listClaimTrackings.Add(ReadTrackings(ClaimTrackingType.StatusHistory,listClaims[i].ClaimNum).OrderByDescending(x => x.ClaimTrackingNum)
+					.FirstOrDefault());
+			}
+			return listClaimTrackings;
+		}
+
+		///<summary>Ins Pay Fix's list of the claims it leaves because they are dated after today (unless the preferences allow future payments), as the
+		///window words it: "\r\n{patNumLabel} {PatNum}, {DateService}" per claim, in the list's order; claims gone are skipped.</summary>
+		public static string GetInsPayFixFutureDatedText(List<ClaimPaySplit> listClaimPaySplits,DateTime dateNow,Func<long,Claim?> funcGetClaim,
+			bool isFutureAllowed,string patNumLabel)
+		{
+			if(isFutureAllowed) {
+				return "";
+			}
+			string text="";
+			for(int i=0;i<listClaimPaySplits.Count;i++) {
+				Claim? claim=funcGetClaim(listClaimPaySplits[i].ClaimNum);
+				if(claim==null || claim.DateReceived.Date<=dateNow) {
+					continue;
+				}
+				text+="\r\n"+patNumLabel+" "+claim.PatNum+", "+claim.DateService.ToShortDateString();
+			}
+			return text;
+		}
+
+		///<summary>The automatically processed ERAs' Acknowledge: the summaries not yet approved, approved through acknowledgeEras with the area served,
+		///else each saved by the program as before; set approved in memory either way. Returns whether any was not yet approved.</summary>
+		public static bool AcknowledgeEras(List<Etrans835> listEtrans835s) {
+			List<Etrans835> listEtrans835sToApprove=listEtrans835s.FindAll(x => !x.IsApproved);
+			if(listEtrans835sToApprove.Count==0) {
+				return false;
+			}
+			if(ApiClaims.IsClaimsAreaServed()) {
+				ApiClaims.AcknowledgeEras(listEtrans835sToApprove.Select(x => x.EtransNum).ToList());
+				listEtrans835sToApprove.ForEach(x => x.IsApproved=true);
+				return true;
+			}
+			for(int i=0;i<listEtrans835sToApprove.Count;i++) {
+				Etrans835 etrans835Old=listEtrans835sToApprove[i].Copy();
+				listEtrans835sToApprove[i].IsApproved=true;
+				Etrans835s.Update(listEtrans835sToApprove[i],etrans835Old);
+			}
+			return true;
+		}
+	}
+}

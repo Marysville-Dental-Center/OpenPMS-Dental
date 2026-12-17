@@ -114,6 +114,29 @@ namespace OpenPmsDental {
 				}
 			}
 			Def defErrorCode=comboErrorCode.GetSelected<Def>();
+			//CLAIMS-MOVE-3 (docs/specs/claims-move-program.md, section 4.3): new entries through the OpenPMS API's updateClaimsCustomTracking when it
+			//serves the claims area. An existing entry's edit waits for getClaimTracking (its ETag) in the client: refused until then, never written here.
+			bool isServed=OpenPmsDentalBusiness.Api.ApiClaims.IsClaimsAreaServed();
+			if(isServed && !ListClaimTrackingsNew.All(x => x==null)) {
+				MsgBox.Show(this,"While the OpenPMS API serves claims, a tracking entry cannot be edited here yet. Add a new entry instead.");
+				return;
+			}
+			if(isServed) {
+				try {
+					List<ClaimTracking> listClaimTrackings=ClaimsAreaRouted.UpdateClaimsCustomTracking(_listClaims,textNotes.Text,
+						comboCustomTracking.GetSelectedDefNum(),defErrorCode?.DefNum??0);
+					for(int i=0;i<listClaimTrackings.Count;i++) {
+						ListClaimTrackingsNew[i]=listClaimTrackings[i];
+					}
+				}
+				catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+					OpenPmsDentalBusiness.Api.ApiLog.Write("CLAIMS-MOVE: custom tracking failed: "+ex.ToLogLine());
+					MessageBox.Show(this,ex.Message);
+					return;
+				}
+				DialogResult=DialogResult.OK;
+				return;
+			}
 			for(int i=0;i<_listClaims.Count;i++) { //when not called from FormRpOutstandingIns, this should only have one claim.
 				Claim claimOld=_listClaims[i].Copy();
 				_listClaims[i].CustomTracking=comboCustomTracking.GetSelectedDefNum();

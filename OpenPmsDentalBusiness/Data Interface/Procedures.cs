@@ -3521,6 +3521,12 @@ namespace OpenPmsDentalBusiness {
 			List<long> listApptNums=null) 
 		{
 			Meth.NoCheckMiddleTierRole();
+			//CLAIMS-MOVE-2 (docs/specs/claims-move-program.md, section 7): with the claims area served by the OpenPMS API, a saving computation is the
+			//API's (recomputeClaimEstimates, after the caller's own save); the computation that saves nothing stays here until the estimate preview.
+			if(saveToDb && OpenPmsDentalBusiness.Api.ApiClaims.IsClaimsAreaServed()) {
+				ClaimEstimatesRouted.ComputeEstimates(proc,patNum,ref claimProcs,isInitialEntry,isClaimProcRemoveNeeded,useProcDateOnProc);
+				return;
+			}
 			if(PrefC.GetBool(PrefName.EnterpriseHygProcUsePriProvFee) && ProcedureCodes.GetProcCode(proc.CodeNum).IsHygiene) {
 				if(listApptNums==null) {
 					listApptNums=new List<long>();
@@ -4301,6 +4307,11 @@ namespace OpenPmsDentalBusiness {
 			List<SubstitutionLink> listSubstLinks=null,List<Fee> listFees=null,bool doSkipCanadaLabFees=true) 
 		{
 			Meth.NoCheckMiddleTierRole();
+			//CLAIMS-MOVE-2: with the claims area served by the OpenPMS API, one recomputeClaimEstimates for the procedures this loop computes.
+			if(OpenPmsDentalBusiness.Api.ApiClaims.IsClaimsAreaServed()) {
+				ClaimEstimatesRouted.ComputeEstimatesForAll(patNum,claimProcs,procs,isClaimProcRemoveNeeded,doSkipCanadaLabFees);
+				return;
+			}
 			//Get data for any OrthoCases that may be linked to procs in procs list
 			List<long> listApptNums=null;
 			if(PrefC.GetBool(PrefName.EnterpriseHygProcUsePriProvFee)) {

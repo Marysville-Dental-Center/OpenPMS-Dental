@@ -485,7 +485,14 @@ namespace OpenPmsDental {
 				long claimNum = outstandingInsClaim?.ClaimNum??0;
 				listTrackingNumsAndClaimNums.Add(new Tuple<long, long>(claimTrackingNum,claimNum));
 			}
-			_listNewClaimTrackings=ClaimTrackings.Assign(listTrackingNumsAndClaimNums,assignUserNum);
+			try {
+				_listNewClaimTrackings=ClaimTrackings.Assign(listTrackingNumsAndClaimNums,assignUserNum);
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {//CLAIMS-MOVE-3: assignClaimTrackings, with the OpenPMS API serving the claims area
+				OpenPmsDentalBusiness.Api.ApiLog.Write("CLAIMS-MOVE: assigning claims failed: "+ex.ToLogLine());
+				MessageBox.Show(this,ex.Message);
+				return;
+			}
 			_listOldClaimTrackings.Clear();//After sync, the old list is updated.
 			_listNewClaimTrackings.ForEach(x => _listOldClaimTrackings.Add(x.Copy()));
 			FillGrid();
@@ -807,7 +814,13 @@ namespace OpenPmsDental {
 			if(!MsgBox.Show(MsgBoxButtons.OKCancel,"This clears out the selected claims with zero dollar payments. Changes can only be reverted manually. Continue?")) {
 				return;
 			}
-			RpOutstandingIns.ZeroClaims(listClaims);
+			try {
+				RpOutstandingIns.ZeroClaims(listClaims);
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {//CLAIMS-MOVE-3: zeroOutClaims, with the OpenPMS API serving the claims area
+				OpenPmsDentalBusiness.Api.ApiLog.Write("CLAIMS-MOVE: zeroing out claims failed: "+ex.ToLogLine());
+				MessageBox.Show(this,ex.Message);
+			}
 			FillGrid();
 		}
 

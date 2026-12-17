@@ -264,20 +264,22 @@ namespace OpenPmsDental {
 				return;
 			}
 			Cursor=Cursors.WaitCursor;
+			//CLAIMS-MOVE-3: the summaries not yet approved are saved first, through the OpenPMS API's acknowledgeEras when it serves the claims area.
+			List<int> listIndicesToApprove=listIndicesSelected.FindAll(x => !((EraRowData)gridEras.ListGridRows[x].Tag).Etrans835ForRow.IsApproved);
+			bool wasUpdateMade;
+			try {
+				wasUpdateMade=ClaimsAreaRouted.AcknowledgeEras(listIndicesToApprove.Select(x => ((EraRowData)gridEras.ListGridRows[x].Tag).Etrans835ForRow).ToList());
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				Cursor=Cursors.Default;
+				OpenPmsDentalBusiness.Api.ApiLog.Write("CLAIMS-MOVE: acknowledging ERAs failed: "+ex.ToLogLine());
+				MessageBox.Show(this,ex.Message);
+				return;
+			}
 			gridEras.BeginUpdate();
-			bool wasUpdateMade=false;
-			for(int i=listIndicesSelected.Count-1;i>=0;i--) {
-				int index=listIndicesSelected[i];
-				EraRowData eraRowData=(EraRowData)gridEras.ListGridRows[index].Tag;
-				if(eraRowData.Etrans835ForRow.IsApproved) {
-					continue;//Already acknowledged and checkShowAcknowledged must be checked.
-				}
-				Etrans835 etrans835Old=eraRowData.Etrans835ForRow.Copy();
-				eraRowData.Etrans835ForRow.IsApproved=true;
-				Etrans835s.Update(eraRowData.Etrans835ForRow,etrans835Old);
-				wasUpdateMade=true;
+			for(int i=listIndicesToApprove.Count-1;i>=0;i--) {
 				if(!checkShowAcknowledged.Checked) {
-					gridEras.ListGridRows.RemoveAt(index);
+					gridEras.ListGridRows.RemoveAt(listIndicesToApprove[i]);
 				}
 			}
 			gridEras.EndUpdate();

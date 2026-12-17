@@ -124,6 +124,11 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Called from FormRpOutstandingIns. Calls RpOutstandingIns.ZeroClaim() on list of claims. 
 		///Also recalculates all related secondary claims' estimates if ClaimPrimaryReceivedRecalcSecondary pref is on.</summary>
 		public static void ZeroClaims(List<Claim> listClaims) {
+			//CLAIMS-MOVE-3 (docs/specs/claims-move-program.md, section 4.7): with the claims area served by the OpenPMS API, zeroOutClaims does all of it.
+			if(OpenPmsDentalBusiness.Api.ApiClaims.IsClaimsAreaServed()) {
+				OpenPmsDentalBusiness.Api.ApiClaims.ZeroOutClaims(listClaims.FindAll(x => x!=null).Select(x => x.ClaimNum).ToList());
+				return;
+			}
 			for(int i=0;i<listClaims.Count;i++) {
 				ZeroClaim(listClaims[i]);
 			}

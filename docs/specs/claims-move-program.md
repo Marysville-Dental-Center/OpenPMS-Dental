@@ -92,10 +92,11 @@ the client does not generate yet (the lead adds it to `tools/api-client/operatio
 
 | Writer | Operation |
 |---|---|
-| `Procedures.ComputeEstimates` (the full overload, `saveToDb` true: claimproc insert 3691, update 3787, delete 3612, the ortho case 3711, `ComputeForOrdinal` 4079) | **recomputeClaimEstimates** for the procedure (`ProcNums`, `IsInitialEntry`, `UseProcDateOnProc`), then the procedure's claimprocs read back into the caller's list. With `saveToDb` false (Treatment Plan's in-memory estimates) nothing changes: nothing is written |
-| `Procedures.ComputeEstimatesForAll` (and through it `InsPlans.ComputeEstimatesForPatNums`, `PatPlans.Delete`, `InsSubs.MoveSubscribers`, `Patients.SynchClonePatPlans`, `InsPendings.RecomputeForPatient`, database maintenance's `RecalcEstimates`) | **recomputeClaimEstimates** for the patient (no `ProcNums`), then the patient's claimprocs read back |
-| `ClaimProcs.CreateEst` (Edit Procedure's Add Estimate), `ComputeBaseEst`'s Canadian lab rows, `ClaimProcs.Synch` (Treatment Plan's `GetActiveTpPlanTpRows`), `ClaimFeeForSecondary.UpdateForProcFeeChange` | **recomputeClaimEstimates** for the procedure (the API makes the rows the program would) |
-| Edit Procedure's estimate edits (`butAddEstimate_Click`, `checkNoBillIns_Click`, `ClearClaimProcs`, `SaveAndClose`, `FormClosing`), Edit All Procedures (`InsertMany`, `UpdateMany`) | the estimate row's own edits: **saveClaimProc** for a claim row; an estimate row's override fields: `updateClaimProc` *(spec)*; then **recomputeClaimEstimates** |
+| `Procedures.ComputeEstimates` (the full overload, `saveToDb` true: claimproc insert 3691, update 3787, delete 3612, the ortho case 3711, `ComputeForOrdinal` 4079) | **recomputeClaimEstimates** for the procedure (`PatNum`, `ProcNums`, `IsInitialEntry`, `IsClaimProcRemoveNeeded`, `UseProcDateOnProc`), called after the procedure is saved, then the rows read back into the caller's list as the program leaves it (section 7); built (CLAIMS-MOVE-2) |
+| `Procedures.ComputeEstimatesForAll` (and through it `InsPlans.ComputeEstimatesForPatNums`, `PatPlans.Delete`, `InsSubs.MoveSubscribers`, `Patients.SynchClonePatPlans`, `InsPendings.RecomputeForPatient`, database maintenance's `RecalcEstimates`) | **recomputeClaimEstimates** once for the procedures (the Canadian labs left to their parents when the caller says so), then the rows read back; built (CLAIMS-MOVE-2) |
+| `Procedures.ComputeEstimates` with `saveToDb` false (a computation: Edit Procedure's fee check, Treatment Plan's lists, `Claims.CalculateAndUpdate`, `CheckFrequency`, `ShouldFeesChange`), `ClaimProcs.CreateEst` (Edit Procedure's Add Estimate), the Treatment Plan lists' `ClaimProcs.Synch` (`GetActiveTpPlanTpRows`), Edit All Procedures' `RecomputeEstimates` | waiting for the estimate preview (lead, 2026-12-16): a read-only batch operation the specification's session is adding, which takes the procedures in the request (saved or not), writes nothing and returns the claimproc values `ComputeEstimates` (`saveToDb` false) returns, so there is one estimate rule; the Treatment Plan lists send their procedures in one call. Unchanged until it is in the specification and the client |
+| `ComputeBaseEst`'s Canadian lab rows, `ClaimFeeForSecondary.UpdateForProcFeeChange` | **recomputeClaimEstimates** for the procedure (the API makes the rows the program would) |
+| Edit Procedure's estimate edits (`butAddEstimate_Click`, `checkNoBillIns_Click`, `ClearClaimProcs`, `SaveAndClose`, `FormClosing`), Edit All Procedures (`InsertMany`, `UpdateMany`) | the estimate row's own edits: **saveClaimProc** for a claim row; an estimate row's override fields: **updateClaimProc**; then **recomputeClaimEstimates** after the procedure is saved |
 | `Procedures.Delete`'s `DELETE FROM claimproc WHERE ProcNum` (and its 20 callers) | *(gap G6)* |
 | `InsHistCategories` and `Procedures.InsertOrUpdateInsHistProcedure` (insurance history rows), `InsVerifies.CreateInsuranceAdjustmentIfNeeded`, Edit Insurance Adjustment (`FormInsAdj`) | `adjustInsuranceBenefits` *(spec)* for adjustments; *(gap G7)* for insurance history rows |
 | `FormInsPlan`'s `UpdatePlanNumForInsHist`, its close's `DeleteMany`; `InsSubs.Delete`, `InsSubs.SynchPlanNumsForNewPlan`, `InsPlans.ChangeReferences` | *(gap G8)* |
@@ -122,7 +123,7 @@ the client does not generate yet (the lead adds it to `tools/api-client/operatio
 | Edit Claim's `FormClaimEdit_FormClosing` (`ClaimSnapshots.DeleteForClaimProcs`) | *(gap G9)* |
 | Claim Procedure (`FormClaimProc`: Save, `UpdatePertinentLabStatuses`, `RemoveSupplementalTransfersForClaims`; Delete, `DeleteAfterValidating`) | **saveClaimProc** (If-Match: `getClaimProc` *(spec)*); Delete: `deleteClaimProc` *(spec)* |
 | Overpayment (`FormClaimOverpay`: `DeleteMany`, `UpdateMany`, `InsertMany`; To Supplemental) | `setPendingSupplementalClaimProc`, `createSupplementalClaimProc` *(spec)* |
-| Custom tracking (`FormClaimCustomTrackingUpdate`: `Claims.Update`, `ClaimTrackings.Insert`, `Update`) | **updateClaimsCustomTracking**; an entry's edit: `updateClaimTracking` *(spec)* |
+| Custom tracking (`FormClaimCustomTrackingUpdate`: `Claims.Update`, `ClaimTrackings.Insert`, `Update`) | new entries: **updateClaimsCustomTracking** (built, CLAIMS-MOVE-3); an entry's edit: **updateClaimTracking**, which needs the entry's ETag: *(gap C4)*, refused with the switch true until then |
 | Multi-visit groups (`FormMultiVisitGroup.butUngroup`, `ProcMultiVisits.CreateGroup`, `UpdateGroupForProc`: a claim between `I` and `W`) | *(gap G4)* |
 | Edit Claim's Print (`SetClaimSentOrPrinted`), Claim Print's two prints | **markClaimsPrinted** |
 | ClaimConnect (DentalXChange) attachment windows (`FormClaimAttachment`, `FormClaimAttachPasteDXC`, `FormClaimAttachSnipDXC`, `FormImagePickerDXC`, `FormClaimAttachHistory`), `ClaimConnect.ValidateClaim` | not reached: ClaimConnect is not offered with the switch true (section 5) |
@@ -144,7 +145,7 @@ the client does not generate yet (the lead adds it to `tools/api-client/operatio
 | Batch Insurance Payment (`FormClaimPayBatch`: attach, detach, row order `SetPaymentRow`, delete, close's update) | **attachClaimsToClaimPayment**, **detachClaimsFromClaimPayment** (If-Match: `getClaimPayment` *(spec)*), `updateClaimPayment`, `deleteClaimPayment` *(spec)*; row order *(gap G10)* |
 | Insurance Payment (`FormClaimPayEdit`: insert, update, `SynchDateCP`; `FormClaimPayEditOld`: `SetForClaimOld`, delete) | `createClaimPayment`, `updateClaimPayment`, `deleteClaimPayment` *(spec)* |
 | Edit Deposit (`FormDepositEdit.SaveToDB`: `ClaimPayments.Update`; `Deposits.Delete`, `DetachFromDeposit`: `claimpayment.DepositNum`) | `updateClaimPayment` *(spec)* (`DepositNum`) |
-| Ins Pay Fix (`FormInsPayFix`) | **fixInsurancePayments** |
+| Ins Pay Fix (`FormInsPayFix`) | **fixInsurancePayments** (built, CLAIMS-MOVE-3; the window still names the future-dated claims it leaves, read as before) |
 | Unfinalized Insurance Payments (`FormRpUnfinalizedInsPay`: Create Check, Delete EOB) | `createClaimPaymentBatch` *(spec)*; `deleteClaimPayment` *(spec)* |
 | Income transfers and the family balancer (`PaymentEdit.TransferClaimsPayAsTotal`, `InsertInsOverpayResult`: claimprocs, a claim payment) | *(gap G11)* |
 | Payment plan delete (`PayPlans.Delete`: claimprocs' `PayPlanNum`) | *(gap G11)* |
@@ -158,7 +159,7 @@ the client does not generate yet (the lead adds it to `tools/api-client/operatio
 | ERA window's Batch (`EtransL.FinalizeBatchPayment`, `TryFinalizeBatchPayment`) | **finalizeEraPayment** (`Note`, `PayType`) |
 | ERA window's note and status on close (`Etranss.Update`: `Note`, `AckCode`; `Etrans835s.Upsert`) | *(gap G1)*; the status: **finalizeEraPayment** sets it when it finalizes |
 | ERA claim payment (`FormEtrans835ClaimPay`: `ImportEraClaimData`, `ReceiveEraPayment`, split, snapshot) | **receiveEraClaim**, the question loop |
-| Automatically processed ERAs' Acknowledge (`FormRpEraAutoProcessed`) | **acknowledgeEras** |
+| Automatically processed ERAs' Acknowledge (`FormRpEraAutoProcessed`) | **acknowledgeEras** (built, CLAIMS-MOVE-3: the summaries not yet approved, in one call) |
 | Delete an ERA (`EtransL.TryDeleteEra`: `Delete835`), `AddMissingEtrans835s` | *(gap G2)* |
 | Report import (`Clearinghouses.ImportReportFiles`, `RetrieveReportsAutomatic`, `ProcessIncomingReport`: acks, 277, `PayerClaimNumbers`, 835 with `TryAutoProcessEras`) | the API's report import and ERA posting (features `ReportImport`, `EraPosting`; CH-AUTO): the program imports none with the switch true |
 | Claim etrans's note (`FormEtransEdit`) | *(gap G1)* |
@@ -167,9 +168,9 @@ the client does not generate yet (the lead adds it to `tools/api-client/operatio
 
 | Writer | Operation |
 |---|---|
-| Zero out (`RpOutstandingIns.ZeroClaims`) | **zeroOutClaims** |
-| Assign user (`ClaimTrackings.Assign`) | **assignClaimTrackings** |
-| Custom tracking from the report | **updateClaimsCustomTracking** |
+| Zero out (`RpOutstandingIns.ZeroClaims`) | **zeroOutClaims** (built, CLAIMS-MOVE-3) |
+| Assign user (`ClaimTrackings.Assign`) | **assignClaimTrackings**, then the claims' `ClaimUser` entries read back as `Assign` returns them (built, CLAIMS-MOVE-3) |
+| Custom tracking from the report | **updateClaimsCustomTracking**, then each claim's newest status entry read back (built, CLAIMS-MOVE-3) |
 
 ### 4.8 Merges and database maintenance
 
@@ -210,6 +211,36 @@ then, since the API sends every claim (section 4.4).
 from 7 more. The routing is inside the two methods, so these keep their code; each is checked in the review for an unsaved in-memory list
 (a call that computes for a procedure or plan not yet saved, which the API cannot read).
 
+**The routed path (CLAIMS-MOVE-2).** With the switch true, the full overload with `saveToDb` true and `ComputeEstimatesForAll` call
+`recomputeClaimEstimates` instead of the program's estimate code (`ClaimEstimatesRouted`), then mirror what the program leaves in the
+caller's list: rows updated in place (the same objects, by `ClaimProcNum`); when a row was added, the patient's rows read again (the
+program's `ClaimProcs.Refresh`); deleted rows taken out only with `isClaimProcRemoveNeeded`; a treatment-planned procedure's `TaxAmt` set
+from the rows as the program sets it (not for the hygiene copy). The short overload always saves. `saveToDb` false is left unchanged
+(section 4.1: waiting for the estimate preview).
+
+**The audit of the saving calls (2026-12-16).** The API reads the database, so a saving call must come after the procedure (and its plan
+rows) are saved:
+
+- Saved before the call (the routed path gives the program's result): `CreateProcForPat`, `SetCompleteInApptInList` (but a Canadian lab
+  procedure's own `Update` is skipped, so its in-memory provider, clinic, place and date are not in the database), `ComputeBaseEstAsOf`
+  (also reached from computation-only paths for a Canadian lab's parent: it always saved), `AutoCodes.ApplyAutoCodeToProcedure` (from
+  Edit Procedure only `CodeNum` and `ProcFee` are saved before it), `BreakApptHelper`, `FillAppointmentForRecall`,
+  `TryAddPerVisitProcCodesToAppt`, `ApptTypeMissingProcHelper`, `QuickAddProcs`, `AddProcHelper`, `GlobalUpdateWriteoffs`, `ProcessPR1`,
+  `CanadianLabFeeHelper`, `MenuItemSetSelectedProcsStatus`, Edit Procedure's `FormClosing` (both), Ortho Auto Claims,
+  `RepeatCharges.AddClaimsHelper` (an ortho-linked procedure's fee and base units are set in memory only), and every
+  `ComputeEstimatesForAll` caller.
+- **Not saved before the call** (open, to be fixed in their windows' pieces, CLAIMS-MOVE-8; with the switch true the API computes from the
+  saved procedure): Edit Procedure's `textProcFee_Validating` (the typed fee), `butChange_Click` (the new code, fee and surfaces; the rows
+  deleted from the database first), its revert, `checkNoBillIns_Click` (other unsaved edits), `SaveAndClose`'s treatment-planned fee block
+  (other unsaved edits); Treatment Plan's `ToolBarMainUpdate_Click` (the fee is saved after the call); Edit Appointment's and Appointment
+  Procedures' `butAdd_Click` (the procedure is in the database as deleted, treatment-planned only in memory). Edit Procedure's calls become
+  previews (the estimate preview) with the save's recompute at close; the others save first.
+- **Arguments the operation does not take:** the routed path sends the procedure, the patient and the three flags. Callers that pass more
+  would get the API's own reading of the database: Ortho Auto Claims (one plan and `isForOrtho`), HL7's `ProcessPR1` (empty plan lists),
+  and the callers that pass `histList` and `loopList` (Edit Appointment's Add, `AddProcHelper`, `MenuItemSetSelectedProcsStatus`,
+  `SetCompleteInApptInList`, Edit Procedure's close, which also takes the procedure's own rows out of the history). The specification must
+  say the API's history and loop match these (gap G13), or take them.
+
 | File | Methods (calls) |
 |---|---|
 | Edit Appointment, Appointment Procedures (`FormApptEdit`, `FormApptProcs`) | `butAdd_Click` (1 each) |
@@ -230,12 +261,17 @@ from 7 more. The routing is inside the two methods, so these keep their code; ea
 
 Sent to the specification's session through the lead; each writer stays on the program's code until its shape exists, and with the
 switch true it is refused with the API's area message rather than written directly (no table of the area is ever written by two).
+C1 to C3 are resolved in the client (6e04c4d5f: the operations generated, `Answers` a dictionary of strings). G1 to G12 are with the
+specification's session (lead, 2026-12-16: `updateEtrans` with `Note` and If-Match; `createClaimsFromProcedures`' `Source` `OrthoAuto`
+and `RepeatCharge`; one `reassignClaimReferences`; database maintenance as one operation that runs a named check): their writers are
+pending until the lead passes its commit. C4 and G13 are new (2026-12-16).
 
 | # | Writer | The shape it needs |
 |---|---|---|
-| C1 | Every If-Match operation (saveClaimEdit, deleteClaimWithProcedures, resendClaim, receiveClaimPayment, saveClaimProc, attach and detach on a claim payment) | `getClaim`, `getClaimProc`, `getClaimPayment` in the generated client (they are in the specification) |
-| C2 | Claim payments, supplementals, tracking entries, plain claim procedure edits | `createClaimPayment`, `createClaimPaymentBatch`, `updateClaimPayment`, `deleteClaimPayment`, `createSupplementalClaimProc`, `setPendingSupplementalClaimProc`, `updateClaimProc`, `deleteClaimProc`, `createClaimTracking`, `updateClaimTracking`, `adjustInsuranceBenefits` in the generated client (in the specification) |
-| C3 | The question loop | `ClaimAnswers` is generated as an empty object: the program sends `Answers` as a JSON object by the question's code (the transport now reads the problem's `question`, `ApiException.Question`) |
+| C1 *(resolved)* | Every If-Match operation (saveClaimEdit, deleteClaimWithProcedures, resendClaim, receiveClaimPayment, saveClaimProc, attach and detach on a claim payment) | `getClaim`, `getClaimProc`, `getClaimPayment` in the generated client (they are in the specification) |
+| C2 *(resolved)* | Claim payments, supplementals, tracking entries, plain claim procedure edits | `createClaimPayment`, `createClaimPaymentBatch`, `updateClaimPayment`, `deleteClaimPayment`, `createSupplementalClaimProc`, `setPendingSupplementalClaimProc`, `updateClaimProc`, `deleteClaimProc`, `createClaimTracking`, `updateClaimTracking`, `adjustInsuranceBenefits` in the generated client (in the specification) |
+| C3 *(resolved)* | The question loop | `Answers` is a dictionary of strings by the question's code (the transport reads the problem's `question`, `ApiException.Question`) |
+| C4 | An existing claim tracking entry's edit (`FormClaimCustomTrackingUpdate` from Edit Claim) | `getClaimTracking` in the client (its ETag for `updateClaimTracking`), or the ETag in `ClaimTrackingList` |
 | G1 | The ERA window's note (`FormEtrans835Edit`, `etrans.Note`) and Edit Transaction's note (`FormEtransEdit`) | `updateEtrans` with `Note` only (If-Match), or a note on `finalizeEraPayment` and an `updateEtransNote` operation |
 | G2 | Delete an ERA (`EtransL.TryDeleteEra`); the ERA's missing summaries (`AddMissingEtrans835s`) | `deleteEra` (the program's refusals: a claim attached and received); the summaries written by the API's import |
 | G3 | Send Claims' Undo (`Etranss.Undo`: a sent claim back to `W`, its etrans kept) | `undoClaimSend` on the claim, or `updateClaim` with `ClaimStatus` `W` and the program's rule |
@@ -248,19 +284,21 @@ switch true it is refused with the API's area message rather than written direct
 | G10 | Batch Insurance Payment's row order (`SetPaymentRow`) | `PaymentRow` on `updateClaimProc`, or an order list on `attachClaimsToClaimPayment` |
 | G11 | Income transfers and the family balancer (`TransferClaimsPayAsTotal`, `InsertInsOverpayResult`), payment plan delete | `transferClaimsAsTotal` (patient), an overpayment result operation, `PayPlanNum` cleared by the payment plan's delete in the API |
 | G12 | Database maintenance's claim checks | the checks run as the API's database maintenance (the `Maintenance` area), or each check's fix as an operation |
+| G13 | The estimate callers' extra arguments (section 7: one plan and `isForOrtho`, empty plan lists, `histList` and `loopList`) | the specification's rule that the API's history and loop give the program's result for these callers, or the arguments on `recomputeClaimEstimates` |
 
 ## 9. Build plan and status
 
 | Piece | Content | Status |
 |---|---|---|
 | CLAIMS-MOVE-1 | The settings and their fork step, the switch, Clearinghouses (section 5), the transport's `question`; [port note](../port-notes/CLAIMS-MOVE-1.md) | built |
-| CLAIMS-MOVE-2 | Estimates (section 7) | next |
-| CLAIMS-MOVE-3 | Account's New Claim, Procedures Not Billed, Pre Auth | |
-| CLAIMS-MOVE-4 | Send Claims | |
-| CLAIMS-MOVE-5 | Outstanding Insurance | |
+| CLAIMS-MOVE-2 | Estimates, the saving paths (section 7); [port note](../port-notes/CLAIMS-MOVE-2.md) | built; the computation paths wait for the estimate preview; G13 open |
+| CLAIMS-MOVE-3 | The batch writers: Outstanding Insurance (zero out, assign, custom tracking), Ins Pay Fix, the ERAs' Acknowledge; [port note](../port-notes/CLAIMS-MOVE-3.md) | built; a tracking entry's edit waits for C4 |
+| CLAIMS-MOVE-4 | Account's New Claim, Procedures Not Billed, Pre Auth | |
+| CLAIMS-MOVE-5 | Send Claims | |
 | CLAIMS-MOVE-6 | ERA windows | |
-| CLAIMS-MOVE-7 | Edit Claim, Claim Procedure, payments (after C1 and C2) | |
-| CLAIMS-MOVE-8 | Merges and maintenance (after G8, G12) | |
+| CLAIMS-MOVE-7 | Edit Claim, Claim Procedure, payments | |
+| CLAIMS-MOVE-8 | Edit Procedure, Treatment Plan and the appointment windows' estimates (after the estimate preview) | |
+| CLAIMS-MOVE-9 | Merges and maintenance (after G8, G12) | |
 
 Before the release that ships the switch, the step-by-step review against the program's code (CLAUDE.md, "A move keeps the program's
 logic"), with the API's deviations recorded in the service's design.

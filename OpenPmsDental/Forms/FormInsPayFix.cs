@@ -27,6 +27,25 @@ namespace OpenPmsDental {
 			Cursor=Cursors.WaitCursor;
 			string invalidClaimDate="";
 			DateTime dateNow=MiscData.GetNowDateTime().Date;
+			//CLAIMS-MOVE-3 (docs/specs/claims-move-program.md, section 4.5): with the claims area served by the OpenPMS API, fixInsurancePayments makes
+			//the payments; the window still names the future-dated claims it leaves, read as before.
+			if(OpenPmsDentalBusiness.Api.ApiClaims.IsClaimsAreaServed()) {
+				int countCreated;
+				try {
+					countCreated=OpenPmsDentalBusiness.Api.ApiClaims.FixInsurancePayments();
+				}
+				catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+					Cursor=Cursors.Default;
+					OpenPmsDentalBusiness.Api.ApiLog.Write("CLAIMS-MOVE: Ins Pay Fix failed: "+ex.ToLogLine());
+					MessageBox.Show(this,ex.Message);
+					return;
+				}
+				invalidClaimDate=ClaimsAreaRouted.GetInsPayFixFutureDatedText(listClaimPaySplits,dateNow,x => Claims.GetClaim(x),
+					PrefC.GetBool(PrefName.AllowFutureInsPayments) || PrefC.GetBool(PrefName.FutureTransDatesAllowed),Lan.g(this,"PatNum"));
+				Cursor=Cursors.Default;
+				ShowCreated(countCreated,invalidClaimDate);
+				return;
+			}
 			for(int i=0;i<listClaimPaySplits.Count;i++) {
 				Claim claim=Claims.GetClaim(listClaimPaySplits[i].ClaimNum);
 				if(claim==null) {
@@ -54,10 +73,14 @@ namespace OpenPmsDental {
 				}
 			}
 			Cursor=Cursors.Default;
+			ShowCreated(listClaimPaySplits.Count,invalidClaimDate);
+		}
+
+		private void ShowCreated(int countCreated,string invalidClaimDate) {
 			if(invalidClaimDate!="") {
 				invalidClaimDate="\r\n"+Lan.g(this,"Cannot make future-dated insurance payments for these claims:")+invalidClaimDate;
 			}
-			using MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(Lan.g(this,"Insurance checks created:")+" "+listClaimPaySplits.Count+invalidClaimDate);
+			using MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(Lan.g(this,"Insurance checks created:")+" "+countCreated+invalidClaimDate);
 			msgBoxCopyPaste.ShowDialog();
 			DialogResult=DialogResult.OK;//Close the window because there is nothing else to do
 		}
