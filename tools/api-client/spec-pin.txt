@@ -48,9 +48,10 @@
 # claims move's two settings are the program's own rows in forksetting (a missing ClaimsLegacyProgram row means the program owns claims);
 # 45e710c gives the writers the program's claims design found their operations (docs/specs/claims-move-program.md, section 8) and one
 # estimate rule (previewClaimEstimates); bffdbba gives recomputeClaimEstimates the program callers' arguments (G13: PlanNums, IsForOrtho,
-# History, Cumulative, ExcludeOwnHistory); 7897e7e adds HistoryDate, IgnoreExistingClaimProcs and the response's TaxAmts (G14).
+# History, Cumulative, ExcludeOwnHistory); 7897e7e adds HistoryDate, IgnoreExistingClaimProcs and the response's TaxAmts (the rest of G13); 158811d answers the claims move's G14 to G19 (the lead claim alone, the receive as no payment,
+# the ERA window's writers: previewEraClaim, splitEraClaim, finalizeClaimPaymentDates).
 # Move the pin to the first tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
-commit=7897e7efc00a3efda58ce3dd711c7b23318ae7d3
+commit=158811d5d52bd959c29f38bbbbbfaab0b86d222f
 version=1.0.0-draft
-bundle-sha256=1f35b521c7a648f2e580316a208e5f848dd98a0d9b78b1d203d89b60001a0214
+bundle-sha256=d51a96b26928c0d6c64b5be1885723251c2ae1389a4188af2b252af338ffb076
