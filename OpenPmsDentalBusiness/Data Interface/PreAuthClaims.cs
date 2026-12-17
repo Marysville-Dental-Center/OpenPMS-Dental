@@ -121,6 +121,18 @@ namespace OpenPmsDentalBusiness {
 			if(preAuthClaimResult.Reason!="") {
 				return preAuthClaimResult;
 			}
+			bool isClaimsAreaServed;
+			try {
+				isClaimsAreaServed=Api.ApiClaims.IsClaimsAreaServed();
+			}
+			catch(Api.ApiException ex) {//The API owns the claims area and does not answer: nothing is made.
+				preAuthClaimResult.Reason=ex.Message;
+				preAuthClaimResult.ReasonCode=PredetReasons.OTHER;
+				return preAuthClaimResult;
+			}
+			if(isClaimsAreaServed) {
+				return CreateRouted(preAuthClaimResult,patient,listProcedures,insPlan,insSub,patPlan,funcConfirm);
+			}
 			if(claimZeroDollarProcBehavior==ClaimZeroDollarProcBehavior.Warn && listProcedures.Any(x => CompareDouble.IsZero(x.ProcFee))
 				&& !funcConfirm(Lans.g("ContrTreat","You are about to make a claim that will include a $0 procedure.  Continue?")))
 			{
@@ -219,6 +231,30 @@ namespace OpenPmsDentalBusiness {
 			}
 			Claims.CalculateAndUpdate(Procedures.Refresh(patient.PatNum),listInsPlans,claim,listPatPlans,listBenefits,patient,listInsSubs);
 			preAuthClaimResult.Claim=claim;
+			return preAuthClaimResult;
+		}
+
+		///<summary>CLAIMS-MOVE-4 (docs/specs/claims-move-program.md, section 4.2): with the claims area served by the OpenPMS API, the preauthorization
+		///is made by createClaimsFromProcedures (ClaimType PreAuth, the plan and subscriber, Source TreatPlan) after the program's own checks above; the
+		///$0 question comes back from the API and goes to funcConfirm. The claim is read back as the program's code returns it.</summary>
+		private static PreAuthClaimResult CreateRouted(PreAuthClaimResult preAuthClaimResult,Patient patient,List<Procedure> listProcedures,InsPlan insPlan,
+			InsSub insSub,PatPlan patPlan,Func<string,bool> funcConfirm)
+		{
+			Api.CreateClaimsFromProceduresRequest createClaimsFromProceduresRequest=Api.ApiClaims.MakeCreateRequest(patient.PatNum,
+				listProcedures.Select(x => x.ProcNum),"PreAuth",insPlan.PlanNum,insSub.InsSubNum,patPlan.Relationship.ToString(),Api.ApiClaims.SourceTreatPlan);
+			ClaimsRoutedCreate claimsRoutedCreate=ClaimsAreaRouted.CreateClaims(createClaimsFromProceduresRequest,Api.ApiClaims.MakeConfirmAsker(funcConfirm));
+			if(claimsRoutedCreate.IsCancelled) {
+				preAuthClaimResult.IsCancelled=true;
+				return preAuthClaimResult;
+			}
+			if(claimsRoutedCreate.ErrorText!="" || claimsRoutedCreate.ListClaims.Count==0) {
+				preAuthClaimResult.Reason=claimsRoutedCreate.ErrorText!="" ? claimsRoutedCreate.ErrorText
+					: Lans.g("PreAuthL","The OpenPMS API made no preauthorization.");
+				preAuthClaimResult.ReasonCode=PredetReasons.OTHER;
+				preAuthClaimResult.ListProcNumsLeft.Clear();
+				return preAuthClaimResult;
+			}
+			preAuthClaimResult.Claim=claimsRoutedCreate.ListClaims[0];
 			return preAuthClaimResult;
 		}
 	}

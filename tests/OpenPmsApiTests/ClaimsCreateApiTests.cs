@@ -1,0 +1,169 @@
+// CLAIMS-MOVE-4 (docs/specs/claims-move-program.md, sections 3, 4.2 and 6): making claims with the claims area served by the OpenPMS API: the
+// request createClaimsFromProcedures gets from the program's choices, the question loop (a 409 question asked, the same request sent again with the
+// answer; Cancel sends nothing more), the claims read back, the program's words of a claim not made shown while every other detail stays out,
+// and Edit Claim's Cancel of a new claim through cancelNewClaim with the ETag getClaim read. On the fake API (FakeClaimsApi); no database: the
+// read-back goes through ClaimsAreaRouted's test hook. Synthetic data only.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json.Nodes;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDentalBusiness.Api;
+using B=OpenPmsDentalBusiness;
+
+namespace OpenPmsApi.Tests {
+	[TestClass]
+	public class ClaimsCreateApiTests {
+		private FakeApiServer _server=null!;
+		private ApiTransport _transport=null!;
+		private ApiSession _session=null!;
+		private Dictionary<long,B.Claim> _dictClaimsDb=null!;
+		private FakeClaimsApi Fake => _server.Claims!;
+
+		[TestInitialize]
+		public void TestInitialize() {
+			_server=ApiTestKit.StartServer();
+			_server.Claims=new FakeClaimsApi();
+			_transport=ApiTestKit.CreateTransport(_server.Address,new List<string>());
+			_session=ApiSession.Open(_transport,TimeProvider.System,7,ApiAuthMethod.Password,"WORKSTATION-1",null);
+			ApiClaims.FuncGetSessionOverride=() => _session;
+			ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.Claims;
+			_dictClaimsDb=new Dictionary<long,B.Claim>();
+			B.ClaimsAreaRouted.FuncReadClaimOverride=claimNum => _dictClaimsDb.TryGetValue(claimNum,out B.Claim? claim) ? claim : null;
+		}
+
+		[TestCleanup]
+		public void TestCleanup() {
+			B.ClaimsAreaRouted.FuncReadClaimOverride=null;
+			ApiRouting.FuncIsRoutedOverride=null;
+			ApiClaims.FuncGetSessionOverride=null;
+			_transport.Dispose();
+			_server.Dispose();
+		}
+
+		private static ProblemQuestion ZeroFeeQuestion() {
+			return new ProblemQuestion { Code="zero_fee_procedure",Text="You are about to make a primary claim that will include a $0 procedure.  Continue?",
+				Choices=new List<ProblemQuestionChoicesItem> { new ProblemQuestionChoicesItem { Label="OK",Value="continue" },
+					new ProblemQuestionChoicesItem { Label="Cancel",Value="cancel" } } };
+		}
+
+		private static ClaimCreateResult Result(params long[] arrayClaimNums) {
+			return new ClaimCreateResult { Claims=arrayClaimNums.Select(x => new Claim { ClaimNum=x }).ToList() };
+		}
+
+		[TestMethod]
+		public void MakeCreateRequest_TheProgramsChoices_OtherWithItsPlan_TheRestWithout() {
+			CreateClaimsFromProceduresRequest createClaimsFromProceduresRequest=ApiClaims.MakeCreateRequest(7,new long[] { 31,0,32,31 },"Other",61,62,
+				"Spouse",ApiClaims.SourceAccount);
+			CollectionAssert.AreEqual(new long[] { 31,32 },createClaimsFromProceduresRequest.ProcNums);
+			Assert.AreEqual(61L,createClaimsFromProceduresRequest.PlanNum);
+			Assert.AreEqual(62L,createClaimsFromProceduresRequest.InsSubNum);
+			Assert.AreEqual("Spouse",createClaimsFromProceduresRequest.PatRelat);
+			createClaimsFromProceduresRequest=ApiClaims.MakeCreateRequest(7,new long[] { 31 },"P",0,0,null,ApiClaims.SourceProcNotBilled);
+			Assert.IsNull(createClaimsFromProceduresRequest.PlanNum);
+			Assert.IsNull(createClaimsFromProceduresRequest.InsSubNum);
+			Assert.IsNull(createClaimsFromProceduresRequest.PatRelat);
+			Assert.AreEqual("ProcNotBilled",createClaimsFromProceduresRequest.Source);
+		}
+
+		[TestMethod]
+		public void CreateClaims_Question_AskedThenTheSameRequestWithTheAnswer_ClaimsReadBack() {
+			Fake.AnswerProblem("createClaimsFromProcedures",409,ApiClaims.CodeQuestion,"A question.",ZeroFeeQuestion());
+			Fake.AnswerJson("createClaimsFromProcedures",new ClaimCreateResult { Claims=Result(81,82).Claims,Messages=new List<string> { "Excluded: D0120." } });
+			_dictClaimsDb[81]=new B.Claim { ClaimNum=81,ClaimStatus="W" };
+			_dictClaimsDb[82]=new B.Claim { ClaimNum=82,ClaimStatus="H" };
+			List<ApiQuestion> listAsked=new List<ApiQuestion>();
+			B.ClaimsRoutedCreate claimsRoutedCreate=B.ClaimsAreaRouted.CreateClaims(ApiClaims.MakeCreateRequest(7,new long[] { 31,32 },"P",0,0,null,
+				ApiClaims.SourceAccount),x => { listAsked.Add(x); return ApiClaims.GetChoiceValue(x,"OK"); });
+			Assert.AreEqual("zero_fee_procedure",listAsked.Single().Code);
+			List<FakeClaimsApi.Call> listCalls=Fake.Calls;
+			Assert.AreEqual(2,listCalls.Count);
+			JsonNode bodyFirst=listCalls[0].BodyJson!;
+			Assert.AreEqual(7L,(long)bodyFirst["PatNum"]!);
+			Assert.AreEqual("P",(string)bodyFirst["ClaimType"]!);
+			Assert.AreEqual("Account",(string)bodyFirst["Source"]!);
+			Assert.IsNull(bodyFirst["Answers"],"No answers before the first question.");
+			Assert.AreEqual("continue",(string)listCalls[1].BodyJson!["Answers"]!["zero_fee_procedure"]!);
+			Assert.AreEqual(bodyFirst["ProcNums"]!.ToJsonString(),listCalls[1].BodyJson!["ProcNums"]!.ToJsonString(),"The same request again.");
+			CollectionAssert.AreEqual(new long[] { 81,82 },claimsRoutedCreate.ListClaims.Select(x => x.ClaimNum).ToList(),"Read back, in the API's order.");
+			CollectionAssert.AreEqual(new[] { "Excluded: D0120." },claimsRoutedCreate.ListMessages);
+			Assert.IsFalse(claimsRoutedCreate.IsCancelled);
+			Assert.AreEqual("",claimsRoutedCreate.ErrorText);
+		}
+
+		[TestMethod]
+		public void CreateClaims_QuestionCancelled_NothingMoreSent() {
+			Fake.AnswerProblem("createClaimsFromProcedures",409,ApiClaims.CodeQuestion,"A question.",ZeroFeeQuestion());
+			B.ClaimsRoutedCreate claimsRoutedCreate=B.ClaimsAreaRouted.CreateClaims(ApiClaims.MakeCreateRequest(7,new long[] { 31 },"P",0,0,null,null),
+				x => ApiClaims.GetChoiceValue(x,"Cancel"));
+			Assert.IsTrue(claimsRoutedCreate.IsCancelled);
+			Assert.AreEqual(1,Fake.Calls.Count);
+			Assert.AreEqual(0,claimsRoutedCreate.ListClaims.Count);
+		}
+
+		[TestMethod]
+		public void CreateClaims_QuestionAskedAgainAfterItsAnswer_IsARefusalNotALoop() {
+			Fake.AnswerProblem("createClaimsFromProcedures",409,ApiClaims.CodeQuestion,"A question.",ZeroFeeQuestion());
+			B.ClaimsRoutedCreate claimsRoutedCreate=B.ClaimsAreaRouted.CreateClaims(ApiClaims.MakeCreateRequest(7,new long[] { 31 },"P",0,0,null,null),
+				x => ApiClaims.GetChoiceValue(x,"OK"));
+			Assert.AreEqual(2,Fake.Calls.Count);
+			Assert.AreEqual("A question.",claimsRoutedCreate.ErrorText);
+		}
+
+		[TestMethod]
+		public void CreateClaims_ClaimNotMade_ShowsTheProgramsWords_OtherDetailsNever() {
+			Fake.AnswerProblem("createClaimsFromProcedures",422,ApiClaims.CodeClaimNotMade,"The claim was not made.",null,
+				"No primary claim will be created due to all procedures being marked as NoBillIns.");
+			B.ClaimsRoutedCreate claimsRoutedCreate=B.ClaimsAreaRouted.CreateClaims(ApiClaims.MakeCreateRequest(7,new long[] { 31 },"P",0,0,null,null),
+				x => null);
+			Assert.AreEqual("The claim was not made.\r\nNo primary claim will be created due to all procedures being marked as NoBillIns.",
+				claimsRoutedCreate.ErrorText);
+			_server.Claims=new FakeClaimsApi();//The first answer would stay the fake's last.
+			Fake.AnswerProblem("createClaimsFromProcedures",422,"preauth","Not allowed.");
+			claimsRoutedCreate=B.ClaimsAreaRouted.CreateClaims(ApiClaims.MakeCreateRequest(7,new long[] { 31 },"P",0,0,null,null),x => null);
+			Assert.AreEqual("Not allowed.",claimsRoutedCreate.ErrorText,"Any other problem's detail never reaches the user.");
+		}
+
+		[TestMethod]
+		public void ConfirmAsker_YesIsTheFirstChoice_NoCancels() {
+			ApiQuestion apiQuestion=new ApiQuestion("zero_fee_procedure","Continue?",new List<(string,string)> { ("OK","continue"),("Cancel","cancel") });
+			List<string> listShown=new List<string>();
+			Assert.AreEqual("continue",ApiClaims.MakeConfirmAsker(x => { listShown.Add(x); return true; })(apiQuestion));
+			Assert.IsNull(ApiClaims.MakeConfirmAsker(x => false)(apiQuestion));
+			CollectionAssert.AreEqual(new[] { "Continue?" },listShown,"The program's confirmation shows the API's words.");
+		}
+
+		[TestMethod]
+		public void QuestionButtons_ByTheChoicesLabels() {
+			Assert.AreEqual(ApiQuestionButtons.OkCancel,ApiClaims.GetQuestionButtons(new ApiQuestion("a","t",new List<(string,string)> { ("OK","1"),("Cancel","2") })));
+			Assert.AreEqual(ApiQuestionButtons.YesNo,ApiClaims.GetQuestionButtons(new ApiQuestion("a","t",new List<(string,string)> { ("No","n"),("Yes","y") })));
+			Assert.AreEqual(ApiQuestionButtons.YesNoCancel,ApiClaims.GetQuestionButtons(new ApiQuestion("a","t",
+				new List<(string,string)> { ("Yes","y"),("No","n"),("Cancel","c") })));
+			ApiQuestion apiQuestionOther=new ApiQuestion("a","t",new List<(string,string)> { ("Primary","p"),("Secondary","s") });
+			Assert.AreEqual(ApiQuestionButtons.Other,ApiClaims.GetQuestionButtons(apiQuestionOther));
+			Assert.AreEqual("s",ApiClaims.GetChoiceValue(apiQuestionOther,"secondary"));
+			Assert.IsNull(ApiClaims.GetChoiceValue(apiQuestionOther,"Cancel"),"Cancel stops; nothing is sent.");
+		}
+
+		[TestMethod]
+		public void CancelNewClaim_GetClaimThenCancelNewWithItsETag() {
+			Fake.AnswerJson("getClaim",new Claim { ClaimNum=81 },"\"7\"");
+			Fake.AnswerJson("cancelNewClaim",new { });
+			ApiClaims.CancelNewClaim(81);
+			List<FakeClaimsApi.Call> listCalls=Fake.Calls;
+			CollectionAssert.AreEqual(new[] { "getClaim","cancelNewClaim" },listCalls.Select(x => x.OperationId).ToList());
+			Assert.AreEqual("/claims/81/CancelNew",listCalls[1].Path);
+			Assert.AreEqual("\"7\"",listCalls[1].IfMatch);
+		}
+
+		[TestMethod]
+		public void CancelNewClaim_PaymentEntered_ComesBackInTheApisWords() {
+			Fake.AnswerProblem("cancelNewClaim",409,"payment_entered","Not allowed to cancel because an insurance payment was entered.");
+			ApiException ex=Assert.ThrowsExactly<ApiException>(() => ApiClaims.CancelNewClaim(81));
+			Assert.AreEqual("payment_entered",ex.Code);
+			Assert.AreEqual("Not allowed to cancel because an insurance payment was entered.",B.ClaimsAreaRouted.GetUserText(ex));
+		}
+	}
+}

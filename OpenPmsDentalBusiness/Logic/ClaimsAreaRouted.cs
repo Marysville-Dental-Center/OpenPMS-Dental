@@ -9,7 +9,61 @@ using System.Linq;
 using OpenPmsDentalBusiness.Api;
 
 namespace OpenPmsDentalBusiness {
+	///<summary>CLAIMS-MOVE-4: what createClaimsFromProcedures made, read back from the database: the claims in the API's order, what the program
+	///would have shown afterwards without asking, whether staff cancelled a question, and the refusal's text for staff ("" when none).</summary>
+	public sealed class ClaimsRoutedCreate {
+		public List<Claim> ListClaims { get; }=new List<Claim>();
+		public List<string> ListMessages { get; }=new List<string>();
+		public bool IsCancelled { get; set; }
+		public string ErrorText { get; set; }="";
+	}
+
 	public static class ClaimsAreaRouted {
+		///<summary>Tests only: reads a claim instead of the database (Claims.GetClaim).</summary>
+		public static Func<long,Claim?>? FuncReadClaimOverride { get; set; }
+
+		public static Claim? ReadClaim(long claimNum) {
+			return FuncReadClaimOverride!=null ? FuncReadClaimOverride(claimNum) : Claims.GetClaim(claimNum);
+		}
+
+		///<summary>A refusal of the API in staff's words: its message, and the program's words of a claim not made (ApiException.UserDetail) when they
+		///say more.</summary>
+		public static string GetUserText(ApiException apiException) {
+			if(apiException.UserDetail=="" || apiException.UserDetail==apiException.Message) {
+				return apiException.Message;
+			}
+			return apiException.Message+"\r\n"+apiException.UserDetail;
+		}
+
+		///<summary>CLAIMS-MOVE-4: the program's claim creation through createClaimsFromProcedures, its questions asked through funcAsk; the claims it
+		///made read back. A refusal is logged with its code and given back in staff's words, never thrown.</summary>
+		public static ClaimsRoutedCreate CreateClaims(CreateClaimsFromProceduresRequest createClaimsFromProceduresRequest,Func<ApiQuestion,string?> funcAsk) {
+			ClaimsRoutedCreate claimsRoutedCreate=new ClaimsRoutedCreate();
+			ClaimCreateResult? claimCreateResult;
+			try {
+				claimCreateResult=ApiClaims.CreateClaimsFromProcedures(createClaimsFromProceduresRequest,funcAsk);
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("CLAIMS-MOVE: createClaimsFromProcedures ("+(createClaimsFromProceduresRequest.Source??ApiClaims.SourceAccount)+", "
+					+createClaimsFromProceduresRequest.ClaimType+") for patient "+createClaimsFromProceduresRequest.PatNum.ToString(System.Globalization.CultureInfo.InvariantCulture)
+					+" made no claim: "+ex.ToLogLine());
+				claimsRoutedCreate.ErrorText=GetUserText(ex);
+				return claimsRoutedCreate;
+			}
+			if(claimCreateResult==null) {
+				claimsRoutedCreate.IsCancelled=true;
+				return claimsRoutedCreate;
+			}
+			foreach(Api.Claim claimApi in claimCreateResult.Claims) {
+				Claim? claim=claimApi.ClaimNum>0 ? ReadClaim(claimApi.ClaimNum.Value) : null;
+				if(claim!=null) {
+					claimsRoutedCreate.ListClaims.Add(claim);
+				}
+			}
+			claimsRoutedCreate.ListMessages.AddRange((claimCreateResult.Messages??new List<string>()).Where(x => !string.IsNullOrWhiteSpace(x)));
+			return claimsRoutedCreate;
+		}
+
 		///<summary>Tests only: reads a claim's tracking entries of one type instead of the database (ClaimTrackings.RefreshForClaim).</summary>
 		public static Func<ClaimTrackingType,long,List<ClaimTracking>>? FuncReadTrackingsOverride { get; set; }
 

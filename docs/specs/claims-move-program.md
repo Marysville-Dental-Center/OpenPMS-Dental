@@ -105,10 +105,10 @@ without an operation, and the operation the specification gave it (section 8). W
 
 | Writer | Operation |
 |---|---|
-| `ClaimL.CreateClaimFromWrapper` / `CreateClaim` / `AccountModules.CreateClaim` (Account: New Claim, Primary, Secondary, Medical, Other; Procedures Not Billed's New Claims) | **createClaimsFromProcedures** (`Source` `ProcNotBilled` for the report), with the question loop (section 3) |
-| Treatment Plan's Pre Auth (`ControlTreat.ToolBarMainPreAuth_Click`), `PreAuthClaims.Create` (`PreAuthL`; `PredetPreAuths`, PREDET-2's automatic ones) | **createClaimsFromProcedures** (`ClaimType` `PreAuth`) |
+| `ClaimL.CreateClaimFromWrapper` / `CreateClaim` / `AccountModules.CreateClaim` (Account: New Claim, Primary, Secondary, Medical, Other; Procedures Not Billed's New Claims) | **createClaimsFromProcedures** (`Source` `ProcNotBilled` for the report), with the question loop (section 3); built (CLAIMS-MOVE-4), New Claim and Primary for a patient with a later dental plan refused until G14 |
+| Treatment Plan's Pre Auth (`ControlTreat.ToolBarMainPreAuth_Click`), `PreAuthClaims.Create` (`PreAuthL`; `PredetPreAuths`, PREDET-2's automatic ones) | **createClaimsFromProcedures** (`ClaimType` `PreAuth`); built (CLAIMS-MOVE-4) |
 | Ortho Auto Claims (`Claims.CreateClaimForOrthoProc`), repeat charges' claims (`RepeatCharges.AddClaimsHelper`, `Claims.CreateClaimForRepeatCharge`) | *(G5, section 8)* |
-| Edit Claim's Cancel of a new claim (`ClaimL.DeleteClaimHelper`) | **deleteClaimWithProcedures** (If-Match: `getClaim` *(spec)*) |
+| Edit Claim's Cancel of a new claim (`ClaimL.DeleteClaimHelper`) | **cancelNewClaim** (G9; If-Match: **getClaim**); built (CLAIMS-MOVE-4) |
 
 ### 4.3 Edit Claim and the Claim Procedure window
 
@@ -262,7 +262,8 @@ rows) are saved:
 The writers section 4 found with no operation were sent to the specification's session through the lead (G1 to G12); the
 specification answers them in OpenPMS-Dental-API 45e710c, generated in the client on `main` (bc5e25155). Each writer stays on the
 program's code until its piece is built, and with the switch true it is never written directly (no table of the area is ever written by
-two). C1 to C3 were the client's (6e04c4d5f). C4 and G13 are open (2026-12-16).
+two). C1 to C3 were the client's (6e04c4d5f); C4 is answered by the row operations (`getClaimTracking`, e1f815827), G13 by OpenPMS-Dental-API
+bffdbba (pinned in 2b4007899). G14 is open (2026-12-16).
 
 | # | Writer | Operation |
 |---|---|---|
@@ -282,7 +283,8 @@ two). C1 to C3 were the client's (6e04c4d5f). C4 and G13 are open (2026-12-16).
 | G10 | Batch Insurance Payment's row order (`SetPaymentRow`) | **setClaimPaymentRowOrder** |
 | G11 | Income transfers and the family balancer (`TransferClaimsPayAsTotal` with its `ZZZFIX` step, `InsertInsOverpayResult`), payment plan delete (`PayPlans.Delete`'s claimproc step) | **transferClaimsPayAsTotal**, **transferInsuranceOverpayments**, **detachClaimProcsFromPayPlan** |
 | G12 | Database maintenance's claim checks | **runClaimsMaintenanceCheck** (`Mode` `Check` or `Fix`, one of 36 `ClaimsMaintenanceCheckName`s; Fix writes `dbmlog` as the program does); the report-only checks stay the program's |
-| G13 *(open)* | The estimate callers' extra arguments (section 7: one plan and `isForOrtho`, empty plan lists, `histList` and `loopList`) | the specification's rule that **recomputeClaimEstimates**' history and loop give the program's result for these callers, or the arguments on it |
+| G13 | The estimate callers' extra arguments (section 7: one plan and `isForOrtho`, empty plan lists, `histList` and `loopList`) | **recomputeClaimEstimates**' optional `PlanNums` (null: the current plans; an empty list: none), `IsForOrtho`, `History`, `Cumulative` (the loop list, in `ProcNums` order) and `ExcludeOwnHistory` (Edit Procedure's close), each defaulting to the program's call without it (bffdbba) |
+| G14 *(open)* | The Account's New Claim (`CreateClaimFromWrapper`, verbose) makes the primary, opens Edit Claim on it, and makes the secondary (`H`) and tertiary (`U`) only after its OK, then asks the medical EOB and secondary questions when the primary was received there; a Cancel makes none of them. The Primary menu item makes the primary alone. **createClaimsFromProcedures** with `P` makes them all at once | a way to make the lead claim alone and the later ones after it, for example `Step`: `Lead` (the primary, or medical as the program picks it) or `Others` (the secondary and tertiary after the lead claim, with its questions), absent for all at once as now; refused with the switch true, for a patient with a later dental plan, until then |
 | Preview | The estimate computations (section 4.1) | **previewClaimEstimates** (saved or unsaved procedures, the window's unsaved estimate rows, `History`, `Cumulative` (the treatment plan's loop list), `EstimateDate`; writes nothing; new rows with `ClaimProcNum` 0); one call per treatment plan list |
 
 ## 9. Build plan and status
@@ -292,7 +294,7 @@ two). C1 to C3 were the client's (6e04c4d5f). C4 and G13 are open (2026-12-16).
 | CLAIMS-MOVE-1 | The settings and their fork step, the switch, Clearinghouses (section 5), the transport's `question`; [port note](../port-notes/CLAIMS-MOVE-1.md) | built |
 | CLAIMS-MOVE-2 | Estimates, the saving paths (section 7); [port note](../port-notes/CLAIMS-MOVE-2.md) | built; the computation paths wait for the estimate preview; G13 open |
 | CLAIMS-MOVE-3 | The batch writers: Outstanding Insurance (zero out, assign, custom tracking), Ins Pay Fix, the ERAs' Acknowledge; [port note](../port-notes/CLAIMS-MOVE-3.md) | built; a tracking entry's edit waits for C4 |
-| CLAIMS-MOVE-4 | Account's New Claim, Procedures Not Billed, Pre Auth | |
+| CLAIMS-MOVE-4 | Account's New Claim, Procedures Not Billed, Pre Auth, Edit Claim's Cancel of a new claim; [port note](../port-notes/CLAIMS-MOVE-4.md) | built; New Claim and Primary for a patient with a later dental plan wait for G14 |
 | CLAIMS-MOVE-5 | Send Claims | |
 | CLAIMS-MOVE-6 | ERA windows | |
 | CLAIMS-MOVE-7 | Edit Claim, Claim Procedure, payments | |

@@ -2612,6 +2612,20 @@ namespace OpenPmsDental{
 					return;
 				}
 			}
+			//CLAIMS-MOVE-4 (docs/specs/claims-move-program.md, section 4.2): with the claims area served by the OpenPMS API, the preauthorization is made
+			//by createClaimsFromProcedures after the checks above; the $0 question comes back from the API.
+			bool isClaimsAreaServed;
+			try {
+				isClaimsAreaServed=OpenPmsDentalBusiness.Api.ApiClaims.IsClaimsAreaServed();
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				MessageBox.Show(ex.Message);
+				return;
+			}
+			if(isClaimsAreaServed) {
+				ToolBarMainPreAuthRouted(listProceduresSelected,formInsPlanSelect.InsPlanSelected,formInsPlanSelect.InsSubSelected,formInsPlanSelect.Relat);
+				return;
+			}
 			switch(PIn.Enum<ClaimZeroDollarProcBehavior>(PrefC.GetInt(PrefName.ClaimZeroDollarProcBehavior))) {
 				case ClaimZeroDollarProcBehavior.Warn:
 					if(listProceduresSelected.FirstOrDefault(x => CompareDouble.IsZero(x.ProcFee))!=null
@@ -2711,6 +2725,34 @@ namespace OpenPmsDental{
 			using FormClaimEdit formClaimEdit=new FormClaimEdit(claim,PatientCur,_family);
 			//FormCE.CalculateEstimates(
 			formClaimEdit.IsNew=true;//this causes it to delete the claim if cancelling.
+			formClaimEdit.ShowDialog();
+			ModuleSelected(PatientCur.PatNum);
+		}
+
+		///<summary>CLAIMS-MOVE-4: the PreAuthorization button's claim through createClaimsFromProcedures (ClaimType PreAuth, the plan, subscriber and
+		///relationship chosen, Source TreatPlan), then Edit Claim on it as a new claim, as the program's code does.</summary>
+		private void ToolBarMainPreAuthRouted(List<Procedure> listProceduresSelected,InsPlan insPlan,InsSub insSub,Relat relat) {
+			OpenPmsDentalBusiness.Api.CreateClaimsFromProceduresRequest createClaimsFromProceduresRequest=OpenPmsDentalBusiness.Api.ApiClaims.MakeCreateRequest(
+				PatientCur.PatNum,listProceduresSelected.Select(x => x.ProcNum),"PreAuth",insPlan.PlanNum,insSub.InsSubNum,relat.ToString(),
+				OpenPmsDentalBusiness.Api.ApiClaims.SourceTreatPlan);
+			ClaimsRoutedCreate claimsRoutedCreate=ClaimsAreaRouted.CreateClaims(createClaimsFromProceduresRequest,ClaimsApiQuestionL.Ask);
+			if(claimsRoutedCreate.IsCancelled) {
+				return;
+			}
+			if(claimsRoutedCreate.ErrorText!="") {
+				MessageBox.Show(claimsRoutedCreate.ErrorText);
+				return;
+			}
+			for(int i=0;i<claimsRoutedCreate.ListMessages.Count;i++) {
+				MsgBox.Show(claimsRoutedCreate.ListMessages[i]);
+			}
+			Claim claim=claimsRoutedCreate.ListClaims.FirstOrDefault();
+			if(claim==null) {
+				return;
+			}
+			_listProcedures=Procedures.Refresh(PatientCur.PatNum);
+			using FormClaimEdit formClaimEdit=new FormClaimEdit(claim,PatientCur,_family);
+			formClaimEdit.IsNew=true;//this causes it to cancel the claim if cancelling.
 			formClaimEdit.ShowDialog();
 			ModuleSelected(PatientCur.PatNum);
 		}

@@ -61,8 +61,8 @@ namespace OpenPmsApi.Tests {
 			Answer(operationId,call => Json(200,value,eTag));
 		}
 
-		public void AnswerProblem(string operationId,int status,string code,string title,ProblemQuestion? problemQuestion=null) {
-			Answer(operationId,call => Problem(status,code,title,problemQuestion));
+		public void AnswerProblem(string operationId,int status,string code,string title,ProblemQuestion? problemQuestion=null,string? detail=null) {
+			Answer(operationId,call => Problem(status,code,title,problemQuestion,detail));
 		}
 
 		public static bool IsPath(string path) {
@@ -123,9 +123,9 @@ namespace OpenPmsApi.Tests {
 			return new FakeAnswer { Status=status,Body=JsonSerializer.Serialize(value,value.GetType(),ApiJson.Options),ETag=eTag };
 		}
 
-		public static FakeAnswer Problem(int status,string code,string title,ProblemQuestion? problemQuestion) {
+		public static FakeAnswer Problem(int status,string code,string title,ProblemQuestion? problemQuestion,string? detail=null) {
 			Problem problem=new Problem { Type="https://api.example.com/problems/"+code,Title=title,Status=status,Code=code,Instance="req-"+status,
-				Detail="Synthetic detail that must never reach the log.",Question=problemQuestion };
+				Detail=detail??"Synthetic detail that must never reach the log.",Question=problemQuestion };
 			return new FakeAnswer { Status=status,Body=JsonSerializer.Serialize(problem,ApiJson.Options),ContentType="application/problem+json" };
 		}
 	}

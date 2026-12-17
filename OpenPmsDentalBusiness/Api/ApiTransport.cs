@@ -631,11 +631,18 @@ namespace OpenPmsDentalBusiness.Api {
 			ApiException apiException=new ApiException(apiOperation.OperationId,status,code,requestId,message,retryAfterSeconds);
 			apiException.FieldErrors=GetFieldErrors(problem);
 			apiException.Question=GetQuestion(problem);
+			if(CodesWithUserDetail.Contains(code)) {
+				apiException.UserDetail=CleanText(problem?.Detail,1000);
+			}
 			if(status==401 && apiOperation.OperationId==ApiOperations.RefreshAuthSession.OperationId && problem!=null) {
 				apiException.EndedReason=GetEndedReason(arrayAnswer);
 			}
 			throw Fail(apiException);
 		}
+
+		///<summary>CLAIMS-MOVE-4: the problem codes whose detail is the program's words for staff (the specification: claim_not_made, "the program's
+		///words in the problem's detail"). Every other detail never reaches the user or the log.</summary>
+		internal static readonly HashSet<string> CodesWithUserDetail=new HashSet<string>(StringComparer.Ordinal) { "claim_not_made" };
 
 		///<summary>CLAIMS-MOVE (docs/specs/claims-move-program.md, section 3): the problem's question (409 question: a prompt of the program the API asks
 		///back), bounded: its code as a code, its text and at most ApiQuestion.ChoicesMax choices; null when it has none, or no code or choice.</summary>

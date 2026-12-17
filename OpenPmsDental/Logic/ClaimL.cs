@@ -263,6 +263,18 @@ namespace OpenPmsDental {
 				createClaimDataWrapper.ShouldRefresh=false;
 				return createClaimDataWrapper;
 			}
+			bool isClaimsAreaServed;
+			try {
+				isClaimsAreaServed=OpenPmsDentalBusiness.Api.ApiClaims.IsClaimsAreaServed();
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {//The API owns the claims area and does not answer: nothing is made.
+				LogClaimError(createClaimDataWrapper,ex.Message,isVerbose);
+				createClaimDataWrapper.ShouldRefresh=false;
+				return createClaimDataWrapper;
+			}
+			if(isClaimsAreaServed) {
+				return CreateClaimFromWrapperRouted(isVerbose,createClaimDataWrapper);
+			}
 			Claim claimLeadOrdinal=null;
 			if(!hasPrimaryClaim) {
 				string claimType="P";
@@ -482,6 +494,17 @@ namespace OpenPmsDental {
 			List<long> listSelectedProcNums=createClaimDataWrapper.ListCreateClaimItems
 				.Where(x => x.IsSelected)
 				.Select(x => x.ProcNum).ToList();
+			bool isClaimsAreaServed;
+			try {
+				isClaimsAreaServed=OpenPmsDentalBusiness.Api.ApiClaims.IsClaimsAreaServed();
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {//The API owns the claims area and does not answer: nothing is made.
+				LogClaimError(createClaimDataWrapper,ex.Message,isVerbose,msgBoxHeader);
+				return new Claim();
+			}
+			if(isClaimsAreaServed) {
+				return CreateClaimRouted(claimType,isVerbose,createClaimDataWrapper,msgBoxHeader,listSelectedProcNums,insPlan,insSub,relatOther);
+			}
 			List<Procedure> listProceduresSelected=createClaimDataWrapper.CreateClaimData_.ListProcs.FindAll(x => listSelectedProcNums.Contains(x.ProcNum));
 			List<Procedure> listProceduresBillIns=listProceduresSelected.FindAll(x => !Procedures.NoBillIns(x,createClaimDataWrapper.CreateClaimData_.ListClaimProcs,insPlan.PlanNum));
 			List<Procedure> listProceduresNoBillIns=listProceduresSelected.FindAll(x => !listProceduresBillIns.Select(y => y.ProcNum).Contains(x.ProcNum));
@@ -547,6 +570,107 @@ namespace OpenPmsDental {
 			createClaimDataWrapper.CountClaimsCreated++;
 			return claim;
 		}
+
+		#region CLAIMS-MOVE-4
+		///<summary>CLAIMS-MOVE-4 (docs/specs/claims-move-program.md, sections 4.2 and 6): whether the patient has a secondary or tertiary dental plan, as
+		///CreateClaimFromWrapper decides to make their claims after the lead one (never in Canada).</summary>
+		private static bool HasLaterOrdinalClaims(CreateClaimDataWrapper createClaimDataWrapper) {
+			if(CultureInfo.CurrentCulture.Name.EndsWith("CA")) {
+				return false;
+			}
+			AccountModules.CreateClaimData createClaimData=createClaimDataWrapper.CreateClaimData_;
+			return PatPlans.GetOrdinal(PriSecMed.Secondary,createClaimData.ListPatPlans,createClaimData.ListInsPlans,createClaimData.ListInsSubs)>0
+				|| PatPlans.GetOrdinal(PriSecMed.Tertiary,createClaimData.ListPatPlans,createClaimData.ListInsPlans,createClaimData.ListInsSubs)>0;
+		}
+
+		///<summary>The text of the refusal while the specification cannot make the lead claim alone (the program makes the secondary and tertiary
+		///only after Edit Claim's OK on the primary; gap G14 of the design).</summary>
+		private static string GetLeadAloneRefusal() {
+			return Lan.g("ClaimL","With the claims area in the OpenPMS API, this claim cannot be made here yet for a patient with a secondary or tertiary "
+				+"dental plan. Make the claims from Procedures Not Billed to Insurance, or ask the practice's administrator.");
+		}
+
+		///<summary>The claims the OpenPMS API made, as the program's own code leaves the wrapper: the patient's claim rows read again, the count, and
+		///what the program would have shown afterwards (shown as the program shows its NoBillIns message, even when not verbose).</summary>
+		private static void ReadBackCreated(CreateClaimDataWrapper createClaimDataWrapper,ClaimsRoutedCreate claimsRoutedCreate) {
+			for(int i=0;i<claimsRoutedCreate.ListMessages.Count;i++) {
+				MsgBox.Show(claimsRoutedCreate.ListMessages[i]);
+			}
+			createClaimDataWrapper.CountClaimsCreated+=claimsRoutedCreate.ListClaims.Count;
+			if(claimsRoutedCreate.ListClaims.Count>0) {
+				createClaimDataWrapper.CreateClaimData_.ListClaimProcs=ClaimProcs.Refresh(createClaimDataWrapper.Patient_.PatNum);
+			}
+		}
+
+		///<summary>CreateClaim with the claims area served by the OpenPMS API: the Account's Primary, Secondary, Medical and Other through
+		///createClaimsFromProcedures with the program's choices (the procedures selected; for Other the plan, subscriber and relationship chosen above).
+		///The API makes the claim, its rows, the claim identifier, codes sent, notes and the procedures' attachments, and asks the program's prompts back.
+		///Returns the claim read back, or a new Claim (ClaimNum 0) as the program's code does when nothing was made.</summary>
+		private static Claim CreateClaimRouted(string claimType,bool isVerbose,CreateClaimDataWrapper createClaimDataWrapper,string msgBoxHeader,
+			List<long> listSelectedProcNums,InsPlan insPlan,InsSub insSub,Relat relatOther)
+		{
+			if(claimType=="P" && HasLaterOrdinalClaims(createClaimDataWrapper)) {
+				//The API's P makes the secondary and tertiary after the primary; the Primary menu item makes the primary alone (gap G14).
+				LogClaimError(createClaimDataWrapper,GetLeadAloneRefusal(),isVerbose,msgBoxHeader);
+				return new Claim();
+			}
+			bool isOther=(claimType=="Other");
+			OpenPmsDentalBusiness.Api.CreateClaimsFromProceduresRequest createClaimsFromProceduresRequest=OpenPmsDentalBusiness.Api.ApiClaims.MakeCreateRequest(
+				createClaimDataWrapper.Patient_.PatNum,listSelectedProcNums,claimType,isOther ? insPlan.PlanNum : 0,isOther ? insSub.InsSubNum : 0,
+				isOther ? relatOther.ToString() : null,OpenPmsDentalBusiness.Api.ApiClaims.SourceAccount);
+			ClaimsRoutedCreate claimsRoutedCreate=ClaimsAreaRouted.CreateClaims(createClaimsFromProceduresRequest,ClaimsApiQuestionL.Ask);
+			if(claimsRoutedCreate.IsCancelled) {
+				return new Claim();//Nothing to log: the user hit Cancel.
+			}
+			if(claimsRoutedCreate.ErrorText!="") {
+				LogClaimError(createClaimDataWrapper,claimsRoutedCreate.ErrorText,isVerbose,msgBoxHeader);
+				return new Claim();
+			}
+			ReadBackCreated(createClaimDataWrapper,claimsRoutedCreate);
+			return claimsRoutedCreate.ListClaims.FirstOrDefault()??new Claim();
+		}
+
+		///<summary>CreateClaimFromWrapper with the claims area served by the OpenPMS API: one createClaimsFromProcedures (ClaimType P; the API picks
+		///Medical and makes the secondary and tertiary as the program does) for the procedures selected. Verbose (the Account's New Claim) opens Edit
+		///Claim on the lead claim as the program does; that needs the lead claim alone, so a patient with a later dental plan is refused until the
+		///specification can make it (gap G14). Not verbose (Procedures Not Billed's New Claims, Source ProcNotBilled) makes them all; the API writes
+		///the security log.</summary>
+		private static CreateClaimDataWrapper CreateClaimFromWrapperRouted(bool isVerbose,CreateClaimDataWrapper createClaimDataWrapper) {
+			if(isVerbose && HasLaterOrdinalClaims(createClaimDataWrapper)) {
+				LogClaimError(createClaimDataWrapper,GetLeadAloneRefusal(),isVerbose,Lan.g("ClaimL","Primary Claim Error"));
+				createClaimDataWrapper.ShouldRefresh=false;
+				return createClaimDataWrapper;
+			}
+			List<long> listSelectedProcNums=createClaimDataWrapper.ListCreateClaimItems.Where(x => x.IsSelected).Select(x => x.ProcNum).ToList();
+			OpenPmsDentalBusiness.Api.CreateClaimsFromProceduresRequest createClaimsFromProceduresRequest=OpenPmsDentalBusiness.Api.ApiClaims.MakeCreateRequest(
+				createClaimDataWrapper.Patient_.PatNum,listSelectedProcNums,"P",0,0,null,
+				isVerbose ? OpenPmsDentalBusiness.Api.ApiClaims.SourceAccount : OpenPmsDentalBusiness.Api.ApiClaims.SourceProcNotBilled);
+			ClaimsRoutedCreate claimsRoutedCreate=ClaimsAreaRouted.CreateClaims(createClaimsFromProceduresRequest,ClaimsApiQuestionL.Ask);
+			if(claimsRoutedCreate.IsCancelled) {
+				createClaimDataWrapper.ShouldRefresh=true;
+				return createClaimDataWrapper;
+			}
+			if(claimsRoutedCreate.ErrorText!="") {
+				LogClaimError(createClaimDataWrapper,claimsRoutedCreate.ErrorText,isVerbose,Lan.g("ClaimL","Claim Error"));
+				createClaimDataWrapper.ShouldRefresh=true;
+				return createClaimDataWrapper;
+			}
+			ReadBackCreated(createClaimDataWrapper,claimsRoutedCreate);
+			createClaimDataWrapper.ShouldRefresh=true;
+			Claim claimLeadOrdinal=claimsRoutedCreate.ListClaims.FirstOrDefault();
+			if(isVerbose && claimLeadOrdinal!=null) {
+				using FormClaimEdit formClaimEdit=new FormClaimEdit(claimLeadOrdinal,createClaimDataWrapper.Patient_,createClaimDataWrapper.Family_);
+				formClaimEdit.IsNew=true;//this causes it to cancel the claim (cancelNewClaim) if cancelling.
+				formClaimEdit.ShowDialog();
+				if(formClaimEdit.DialogResult!=DialogResult.OK) {
+					return createClaimDataWrapper;
+				}
+				double unearnedAmount=(double)PaySplits.GetTotalAmountOfUnearnedForPats(createClaimDataWrapper.Family_.GetPatNums());
+				AllocateUnearnedPayment(createClaimDataWrapper.Patient_,createClaimDataWrapper.Family_,unearnedAmount,claimLeadOrdinal);
+			}
+			return createClaimDataWrapper;
+		}
+		#endregion CLAIMS-MOVE-4
 
 		///<summary>This helper method does all of the work necessary to clean up after all of said entities and deletes the claim as well. If ClaimType is 'PreAuth' or 'Cap', claimprocs will be deleted. Otherwise, all pay-as-total and supplemental claimprocs are deleted, and all other claimprocs are returned to estimate status, their ClaimNum is set to zero, we run ClaimProcs.ComputeBaseEstimates() for them, and they are updated to the DB. Any claimprocs associated to dropped patplans are deleted. Canadian lab claimprocs have their status synced with parent claimprocs and are ommitted when running ClaimProcs.ComputeBaseEstimates() as their estimates are calculated when ClaimProcs.ComputeBaseEstimates() is called for thier parent claimprocs. It is okay to default list835Attaches to null if this is called when cancelling a new claim as none should exist.</summary>
 		public static void DeleteClaimHelper(Claim claim,List<long> list835Attaches=null) {

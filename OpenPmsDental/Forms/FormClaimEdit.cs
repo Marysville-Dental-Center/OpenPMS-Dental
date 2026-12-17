@@ -4380,6 +4380,9 @@ namespace OpenPmsDental{
 				return;
 			}
 			//This is a new claim where they clicked "Cancel".
+			if(CancelNewClaimRouted(e)) {
+				return;
+			}
 			SecurityLogs.MakeLogEntry(EnumPermType.ClaimEdit,_patient.PatNum,"New claim cancelled for "+_patient.LName+","+_patient.FName,
 				_claim.ClaimNum,dateTimeClaimSecEdit);
 			ClaimL.DeleteClaimHelper(_claim);
