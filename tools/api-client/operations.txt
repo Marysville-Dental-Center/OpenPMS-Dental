@@ -444,3 +444,5 @@ getEtrans
 finalizeClaimPaymentDates
 previewEraClaim
 splitEraClaim
+# CLAIMS-MOVE G25 (OpenPMS-Dental-API 66adf61): Process Secondary Claims of the automatically processed ERAs.
+applyNextInsuranceClaims
