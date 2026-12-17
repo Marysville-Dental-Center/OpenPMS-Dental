@@ -2924,6 +2924,8 @@ once at completion. Decided with the clearinghouse session the same day, as rout
 Clearinghouses with a line saying they are for the other clearinghouses (hidden only when the legacy claims setting is off), and the
 automatic retry's Sent marking (part E) is not built, since the claims move ships in the same release
 ([clearinghouse-automation-program.md](../specs/clearinghouse-automation-program.md); [port note CH-AUTO-1](../port-notes/CH-AUTO-1.md)).
+The owner approved gallery G-CH-AUTO (Edit Clearinghouse for the OpenPMS API connection and Clearinghouses' line, at 100% and 150%) the
+same day: "approve". The approved pictures are in [approved.tsv](../../tests/WindowChecksTests/UiApproved/approved.tsv).
 
 ## Common rule: ask the owner about what is theirs to decide (2026-12-13)
 

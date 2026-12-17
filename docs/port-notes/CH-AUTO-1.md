@@ -23,7 +23,7 @@ specification OpenPMS-Dental-API `f3cf0ed` (the feature `ReportImport` on `/work
 - **Tests:** `OpenPmsApiTests.ReportImportTests` (6: the list with each feature served or not, the 835s kept, the log line);
   `UiRefreshTests.ClearinghouseApiSetupTests` (3: hidden, read-only and shown controls for the connection and another one, a clinic's
   edit, the Clearinghouses line). Gallery G-CH-AUTO (Edit Clearinghouse and Clearinghouses, before and after, 100% and 150%;
-  `ChAutoGallery`).
+  `ChAutoGallery`), approved by the owner on 2026-12-16; its pictures are rows of `approved.tsv`.
 
 ## Not done here
 
