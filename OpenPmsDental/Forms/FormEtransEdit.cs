@@ -80,7 +80,12 @@ namespace OpenPmsDental{
 				return;
 			}
 			EtransCur.Note=Lan.g(this,"Printed")+textNote.Text;
-			Etranss.Update(EtransCur);
+			if(!SaveNoteRouted(EtransCur,null,out bool isSavedByApi)) {
+				Etranss.Update(EtransCur);
+			}
+			else if(!isSavedByApi) {
+				return;
+			}
 			DialogResult=DialogResult.OK;
 		}
 
@@ -134,9 +139,17 @@ namespace OpenPmsDental{
 		private void butSave_Click(object sender, System.EventArgs e) {
 			//EtransCur.AckCode=textAckCode.Text;
 			EtransCur.Note=textNote.Text;
-			Etranss.Update(EtransCur);
 			if(_etransAck!=null){
 				_etransAck.Note=textAckNote.Text;
+			}
+			if(SaveNoteRouted(EtransCur,_etransAck,out bool isSavedByApi)) {
+				if(isSavedByApi) {
+					DialogResult=DialogResult.OK;
+				}
+				return;
+			}
+			Etranss.Update(EtransCur);
+			if(_etransAck!=null){
 				Etranss.Update(_etransAck);
 			}
 			DialogResult=DialogResult.OK;

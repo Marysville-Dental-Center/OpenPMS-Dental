@@ -140,6 +140,9 @@ namespace OpenPmsDental {
 
 		///<summary>Inserts Etrans835s for etrans that don't have them between(inclusive) the dateFrom and dateTo passed in.</summary>
 		public static void AddMissingEtrans835s(DateTime dateFrom,DateTime dateTo) {
+			if(ClaimsEraRouted.AddMissingSummaries(dateFrom,dateTo)) {//CLAIMS-MOVE-6: the API makes them (addMissingEraSummaries).
+				return;
+			}
 			List<long> listEtransNumsMissingEtrans835s=Etranss.GetErasMissingEtrans835(dateFrom,dateTo);
 			List<Etrans> listEtransMissingEtrans835s=Etranss.GetMany(listEtransNumsMissingEtrans835s.ToArray());
 			//Running a set of queries/commands here for each ERA is fine because this will only happen once for each ERA and we have a progress bar.
@@ -195,6 +198,17 @@ namespace OpenPmsDental {
 				case X835Status.Finalized:
 					MsgBox.Show("X835","You cannot delete an ERA with received claims attached.  Manually change status of attached claims before trying again.");
 					return false;
+			}
+			try {
+				if(OpenPmsDentalBusiness.Api.ApiClaims.IsClaimsAreaServed()) {//CLAIMS-MOVE-6: through deleteEra, which checks the same again.
+					OpenPmsDentalBusiness.Api.ApiClaims.DeleteEra(x835.EtransSource.EtransNum);
+					return true;
+				}
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				OpenPmsDentalBusiness.Api.ApiLog.Write("CLAIMS-MOVE: deleteEra for etrans "+x835.EtransSource.EtransNum+" refused: "+ex.ToLogLine());
+				MessageBox.Show(ClaimsAreaRouted.GetUserText(ex));
+				return false;
 			}
 			Etranss.Delete835(x835.EtransSource);
 			return true;

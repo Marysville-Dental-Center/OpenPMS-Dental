@@ -168,6 +168,12 @@ namespace OpenPmsDentalBusiness{
 		}
 
 		public static void DetachEraClaim(Hx835_Claim claimPaid) {
+			if(Api.ApiClaims.IsClaimsAreaServed()) {//CLAIMS-MOVE-6: through detachEraClaim; the ERA's claim in memory as below.
+				Api.ApiClaims.DetachEraClaim(claimPaid.Era.EtransSource.EtransNum,claimPaid.ClpSegmentIndex);
+				claimPaid.IsAttachedToClaim=true;
+				claimPaid.ClaimNum=0;
+				return;
+			}
 			Etrans835Attaches.DeleteMany(claimPaid.ClpSegmentIndex,claimPaid.Era.EtransSource.EtransNum);
 			Etrans835Attach attach=new Etrans835Attach();
 			attach.EtransNum=claimPaid.Era.EtransSource.EtransNum;
@@ -191,6 +197,18 @@ namespace OpenPmsDentalBusiness{
 				&& x.ClpSegmentIndex==claimPaid.ClpSegmentIndex)
 				) {
 				//Not forcing a new attach and one already exists.
+				return;
+			}
+			if(Api.ApiClaims.IsClaimsAreaServed()) {
+				//CLAIMS-MOVE-6: through attachEraClaim; the lists in memory as below. The claimprocs' ERA link and the payer claim number below are
+				//the API's to keep (gap G16 of docs/specs/claims-move-program.md).
+				Api.ApiClaims.AttachEraClaim(x835.EtransSource.EtransNum,claimPaid.ClpSegmentIndex,claimNum);
+				claimPaid.ClaimNum=claimNum;
+				claimPaid.IsAttachedToClaim=true;
+				if(canModifyList) {
+					listAttaches.RemoveAll(x => x.EtransNum==x835.EtransSource.EtransNum && x.ClpSegmentIndex==claimPaid.ClpSegmentIndex);
+					listAttaches.AddRange(GetForEtrans(x835.EtransSource.EtransNum).FindAll(x => x.ClpSegmentIndex==claimPaid.ClpSegmentIndex));
+				}
 				return;
 			}
 			//M2-ERA (26.1): the claimprocs already entered from this ERA claim on this same claim keep their link when the row is made again below.

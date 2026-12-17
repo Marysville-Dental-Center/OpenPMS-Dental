@@ -615,6 +615,10 @@ namespace OpenPmsDental {
 			else {
 				EtransCur.AckCode="";
 			}
+			if(CloseRouted()) {
+				_formEtrans835Edit=null;
+				return;
+			}
 			Etranss.Update(EtransCur);
 			Etrans835 etrans835=Etrans835s.GetByEtransNums(EtransCur.EtransNum).FirstOrDefault();
 			if(etrans835==null) {

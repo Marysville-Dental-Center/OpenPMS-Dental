@@ -154,15 +154,15 @@ without an operation, and the operation the specification gave it (section 8). W
 
 | Writer | Operation |
 |---|---|
-| ERA window (`FormEtrans835Edit`): match a claim (`CreateForClaim`, `UpdateClaimIdentifier`), Detach, Find Claim Match | **attachEraClaim**, **detachEraClaim** |
-| ERA window's Auto Process (`TryAutoProcessEraEob`, `Etrans835s.Upsert`, `EraAutoSplit`) | **autoProcessEra** |
-| ERA window's Batch (`EtransL.FinalizeBatchPayment`, `TryFinalizeBatchPayment`) | **finalizeEraPayment** (`Note`, `PayType`) |
-| ERA window's note and status on close (`Etranss.Update`: `Note`, `AckCode`; `Etrans835s.Upsert`) | *(G1, section 8)*; the status: **finalizeEraPayment** sets it when it finalizes |
-| ERA claim payment (`FormEtrans835ClaimPay`: `ImportEraClaimData`, `ReceiveEraPayment`, split, snapshot) | **receiveEraClaim**, the question loop |
+| ERA window (`FormEtrans835Edit`): match a claim (`CreateForClaim`, `UpdateClaimIdentifier`), Detach, Find Claim Match | **attachEraClaim**, **detachEraClaim**; built (CLAIMS-MOVE-6) inside `Etrans835Attaches.CreateForClaim` and `DetachEraClaim`; the claim identifier, the claimprocs' ERA link and the payer claim number wait for G16 |
+| ERA window's Auto Process (`TryAutoProcessEraEob`, `Etrans835s.Upsert`, `EraAutoSplit`) | **autoProcessEra** (G19) |
+| ERA window's Batch (`EtransL.FinalizeBatchPayment`, `TryFinalizeBatchPayment`) | **finalizeEraPayment** (`Note`, `PayType`) (G17) |
+| ERA window's note and status on close (`Etranss.Update`: `Note`, `AckCode`; `Etrans835s.Upsert`) | **updateEtransNote** with `EraWindowClosed` (G1); built (CLAIMS-MOVE-6) |
+| ERA claim payment (`FormEtrans835ClaimPay`: `ImportEraClaimData`, `ReceiveEraPayment`, split, snapshot) | **receiveEraClaim**, the question loop (G18) |
 | Automatically processed ERAs' Acknowledge (`FormRpEraAutoProcessed`) | **acknowledgeEras** (built, CLAIMS-MOVE-3: the summaries not yet approved, in one call) |
-| Delete an ERA (`EtransL.TryDeleteEra`: `Delete835`), `AddMissingEtrans835s` | *(G2, section 8)* |
+| Delete an ERA (`EtransL.TryDeleteEra`: `Delete835`), `AddMissingEtrans835s` | **deleteEra** (If-Match: **getEtrans**), **addMissingEraSummaries** (G2); built (CLAIMS-MOVE-6) |
 | Report import (`Clearinghouses.ImportReportFiles`, `RetrieveReportsAutomatic`, `ProcessIncomingReport`: acks, 277, `PayerClaimNumbers`, 835 with `TryAutoProcessEras`) | the API's report import and ERA posting (features `ReportImport`, `EraPosting`; CH-AUTO): the program imports none with the switch true |
-| Claim etrans's note (`FormEtransEdit`) | *(G1, section 8)* |
+| Claim etrans's note (`FormEtransEdit`) | **updateEtransNote** (G1); built (CLAIMS-MOVE-6), the acknowledgement's note by its own call |
 
 ### 4.7 Outstanding Insurance
 
@@ -263,7 +263,7 @@ The writers section 4 found with no operation were sent to the specification's s
 specification answers them in OpenPMS-Dental-API 45e710c, generated in the client on `main` (bc5e25155). Each writer stays on the
 program's code until its piece is built, and with the switch true it is never written directly (no table of the area is ever written by
 two). C1 to C3 were the client's (6e04c4d5f); C4 is answered by the row operations (`getClaimTracking`, e1f815827), G13 by OpenPMS-Dental-API
-bffdbba (pinned in 2b4007899). G14 and G15 are open (2026-12-16).
+bffdbba (pinned in 2b4007899). G14 to G19 are open (2026-12-16).
 
 | # | Writer | Operation |
 |---|---|---|
@@ -286,6 +286,10 @@ bffdbba (pinned in 2b4007899). G14 and G15 are open (2026-12-16).
 | G13 | The estimate callers' extra arguments (section 7: one plan and `isForOrtho`, empty plan lists, `histList` and `loopList`) | **recomputeClaimEstimates**' optional `PlanNums` (null: the current plans; an empty list: none), `IsForOrtho`, `History`, `Cumulative` (the loop list, in `ProcNums` order) and `ExcludeOwnHistory` (Edit Procedure's close), each defaulting to the program's call without it (bffdbba) |
 | G14 *(open)* | The Account's New Claim (`CreateClaimFromWrapper`, verbose) makes the primary, opens Edit Claim on it, and makes the secondary (`H`) and tertiary (`U`) only after its OK, then asks the medical EOB and secondary questions when the primary was received there; a Cancel makes none of them. The Primary menu item makes the primary alone. **createClaimsFromProcedures** with `P` makes them all at once | a way to make the lead claim alone and the later ones after it, for example `Step`: `Lead` (the primary, or medical as the program picks it) or `Others` (the secondary and tertiary after the lead claim, with its questions), absent for all at once as now; refused with the switch true, for a patient with a later dental plan, until then |
 | G15 *(open)* | Receiving a sent or printed claim as no payment when the practice auto-receives claims without assignment (`InsAutoReceiveNoAssign`, `Claims.ReceiveAsNoPaymentIfNeeded`, after Send Claims' Send, Print and Preview, Edit Claim's Send and Print, the secondary prompt's send), and the secondary prompt after it (`ClaimL.PromptForPrimaryOrSecondaryClaim`) | **sendClaims** and **markClaimsPrinted** doing the receive as the program does, then asking the secondary prompt as a `409` `question` (with `Answers` on their requests); until then the program writes nothing and the claim stays sent |
+| G16 *(open)* | What the ERA window's match writes besides the match (`Etrans835Attaches.CreateForClaim`): the claimprocs already entered from that ERA claim keep their ERA link (`ClaimProcs.UpdateEtrans835AttachNum`), the claim's empty `OrigRefNum` takes the ERA claim's payer claim number (`PayerClaimNumbers.Take`, CLP07); and the claim identifier when the user picked the claim by hand (`FormEtrans835Edit.ClaimSelectionHelper`: `Claims.UpdateClaimIdentifier`; `ClaimUpdate` has no `ClaimIdentifier`) | **attachEraClaim** stating the first two, and an optional `ClaimIdentifier` on its request; until then the program writes no identifier with the switch true |
+| G17 *(open)* | The ERA window's Batch (`EtransL.FinalizeBatchPayment`): the program makes a partial payment (`IsPartial`, the claim rows attached), opens Edit Insurance Payment (`FormClaimPayEdit`, `IsFinalizePayment`) and the batch window (`FormClaimPayBatch`), deletes the payment when either is cancelled, then `ClaimProcs.DateInsFinalizedHelper` and the provider transfer window; **finalizeEraPayment** makes the automatic path's finished payment | `Partial: true` on **finalizeEraPayment** making the program's partial payment, the windows' saves and Cancel then by the claim payment operations (`updateClaimPayment`, `deleteClaimPayment`, CLAIMS-MOVE-7) |
+| G18 *(open)* | The ERA claim payment window (`EtransL.ImportEraClaimData`, `FormEtrans835ClaimPay`): before the window the program splits the claim and inserts the supplemental and total rows (`TryImportEraClaimData`, deleted again on Cancel); the window edits those rows, then saves allowed fees (`FeeL.SaveAllowedFeesFromClaimPayment`), the override and payment audit entries, the snapshot and the medical EOB prompt. **receiveEraClaim** takes one `ClaimPaymentEntry` whose rows need a `ClaimProcNum` | **previewEraClaim** (or `receiveEraClaim` with `Preview`) answering the rows the window shows, new ones with `ClaimProcNum` 0 and a key, and `ClaimPaymentEntry` rows naming those keys; the fee and audit writes stated |
+| G19 *(open)* | The ERA window's Auto Process: the program writes the ERA's note from the result (`EraAutomationResult.CreateEtransNote`: its status, the name mismatches, the automatic splits), the summary's `AutoProcessed` (`SemiAutoComplete` or `SemiAutoIncomplete`), the security log, and finalizes the payment when every claim posts; **autoProcessEra** answers `Posted` and `Left` only | **autoProcessEra** stating those writes and answering the ERA's status, the note it wrote and the payment it made |
 | Preview | The estimate computations (section 4.1) | **previewClaimEstimates** (saved or unsaved procedures, the window's unsaved estimate rows, `History`, `Cumulative` (the treatment plan's loop list), `EstimateDate`; writes nothing; new rows with `ClaimProcNum` 0); one call per treatment plan list |
 
 ## 9. Build plan and status
@@ -297,7 +301,7 @@ bffdbba (pinned in 2b4007899). G14 and G15 are open (2026-12-16).
 | CLAIMS-MOVE-3 | The batch writers: Outstanding Insurance (zero out, assign, custom tracking), Ins Pay Fix, the ERAs' Acknowledge; [port note](../port-notes/CLAIMS-MOVE-3.md) | built; a tracking entry's edit waits for C4 |
 | CLAIMS-MOVE-4 | Account's New Claim, Procedures Not Billed, Pre Auth, Edit Claim's Cancel of a new claim; [port note](../port-notes/CLAIMS-MOVE-4.md) | built; New Claim and Primary for a patient with a later dental plan wait for G14 |
 | CLAIMS-MOVE-5 | Send Claims: Send, Print, Preview, Validate, Undo, Delete; Edit Claim's Resend; Claims to Send's Retry; [port note](../port-notes/CLAIMS-MOVE-5.md) | built; the no-payment receive waits for G15 |
-| CLAIMS-MOVE-6 | ERA windows | |
+| CLAIMS-MOVE-6 | ERA windows: match, unmatch, Find Claim Match, the close and Edit Transaction's note, Delete, the missing summaries; [port note](../port-notes/CLAIMS-MOVE-6.md) | part built; Auto Process, Batch and the claim payment window wait for G17 to G19 (next track) |
 | CLAIMS-MOVE-7 | Edit Claim, Claim Procedure, payments | |
 | CLAIMS-MOVE-8 | Edit Procedure, Treatment Plan and the appointment windows' estimates (after the estimate preview) | |
 | CLAIMS-MOVE-9 | Merges and maintenance (after G8, G12) | |

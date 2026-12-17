@@ -1025,6 +1025,13 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),claimNum,claimIdentifier);
 				return;
 			}
+			if(Api.ApiClaims.IsClaimsAreaServed()) {
+				//CLAIMS-MOVE-6: the ERA window's claim picked by hand. No operation takes the identifier yet (gap G16 of
+				//docs/specs/claims-move-program.md: attachEraClaim to take it); the program writes nothing to the API's claims.
+				Api.ApiLog.Write("CLAIMS-MOVE: claim "+claimNum.ToString(System.Globalization.CultureInfo.InvariantCulture)
+					+": the identifier from the ERA is not saved (gap G16).");
+				return;
+			}
 			string command="UPDATE claim SET ClaimIdentifier='"+POut.String(claimIdentifier)+"' WHERE ClaimNum="+POut.Long(claimNum);
 			Db.NonQ(command);
 		}
