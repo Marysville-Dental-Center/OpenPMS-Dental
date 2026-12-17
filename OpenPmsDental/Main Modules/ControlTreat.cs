@@ -2209,6 +2209,9 @@ namespace OpenPmsDental{
 					orthoSchedule=listOrthoSchedules.Find(x=>x.OrthoScheduleNum==orthoCaseNum);
 					listOrthoProcLinksForOrthoCase=listOrthoProcLinksAll.FindAll(x=>x.OrthoCaseNum==orthoCaseNum);
 				}
+				if(procOld.ProcFee!=procedure.ProcFee && ClaimEstimatesRouted.SaveBeforeEstimates(procedure,procOld)) {
+					procOld=procedure.Copy();//CLAIMS-MOVE-8: the new fee saved before the API computes from it; the update below writes the rest
+				}
 				Procedures.ComputeEstimates(procedure,PatientCur.PatNum,listClaimProcs,false,_listInsPlans,_listPatPlans,_listBenefits,PatientCur.Age,_listInsSubs,
 					orthoProcLink,orthoCase,orthoSchedule,listOrthoProcLinksForOrthoCase,listFees,blueBookEstimateData);
 				procedure.DiscountPlanAmt=listDiscountPlanProcs.FirstOrDefault(x=>x.ProcNum==procedure.ProcNum)?.DiscountPlanAmt??0;

@@ -166,6 +166,9 @@ namespace OpenPmsDental {
 			ProcCur.ProcStatus= ProcStat.D;
 			Procedures.Insert(ProcCur);
 			ProcCur.ProcStatus=ProcStat.TP;
+			Procedure procInDb=ProcCur.Copy();
+			procInDb.ProcStatus=ProcStat.D;
+			ClaimEstimatesRouted.SaveBeforeEstimates(ProcCur,procInDb);//CLAIMS-MOVE-8: the API computes from the saved procedure
 			List <Benefit> benefitList=Benefits.Refresh(patPlanList,subList);
 			Procedures.ComputeEstimates(ProcCur,pat.PatNum,new List<ClaimProc>(),true,planList,patPlanList,benefitList,pat.Age,subList);
 			using FormProcEdit FormPE=new FormProcEdit(ProcCur,pat.Copy(),fam);

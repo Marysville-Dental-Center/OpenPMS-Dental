@@ -13,7 +13,7 @@ using System.Reflection;
 using OpenPmsDentalBusiness.Api;
 
 namespace OpenPmsDentalBusiness {
-	public static class ClaimEstimatesRouted {
+	public static partial class ClaimEstimatesRouted {
 		///<summary>Tests only: reads a set of procedures' claimprocs instead of the database (ClaimProcs.RefreshForProcs).</summary>
 		public static Func<List<long>,List<ClaimProc>>? FuncReadForProcsOverride { get; set; }
 		///<summary>Tests only: reads a patient's claimprocs instead of the database (ClaimProcs.Refresh).</summary>
@@ -21,13 +21,17 @@ namespace OpenPmsDentalBusiness {
 		private static readonly FieldInfo[] _arrayFieldInfos=typeof(ClaimProc).GetFields(BindingFlags.Public|BindingFlags.Instance);
 
 		///<summary>Procedures.ComputeEstimates with saveToDb true: the API recomputes and writes the procedure's estimates; claimProcs is then what the
-		///program's own code leaves the caller.</summary>
+		///program's own code leaves the caller. The caller's other arguments go as G13 gives them (CLAIMS-MOVE-8, MakeRecomputeRequestFor);
+		///dateHistory is the date the history list was read as of (SetCompleteInApptInList's appointment), null for today.</summary>
 		public static void ComputeEstimates(Procedure proc,long patNum,ref List<ClaimProc> claimProcs,bool isInitialEntry,bool isClaimProcRemoveNeeded,
-			bool useProcDateOnProc)
+			bool useProcDateOnProc,List<PatPlan>? patPlans=null,List<InsSub>? subList=null,List<ClaimProcHist>? histList=null,
+			List<ClaimProcHist>? loopList=null,bool isForOrtho=false,DateTime? dateHistory=null)
 		{
-			RecomputeClaimEstimatesResponse recomputeClaimEstimatesResponse=ApiClaims.RecomputeEstimates(
-				ApiClaims.MakeRecomputeRequest(patNum,new[] { proc.ProcNum },isInitialEntry,isClaimProcRemoveNeeded,useProcDateOnProc));
-			claimProcs=ReadBack(patNum,new List<long> { proc.ProcNum },claimProcs,recomputeClaimEstimatesResponse,isClaimProcRemoveNeeded);
+			RecomputeClaimEstimatesRequest recomputeClaimEstimatesRequest=MakeRecomputeRequestFor(proc,patNum,claimProcs,isInitialEntry,
+				isClaimProcRemoveNeeded,useProcDateOnProc,patPlans,subList,histList,loopList,isForOrtho,dateHistory);
+			RecomputeClaimEstimatesResponse recomputeClaimEstimatesResponse=ApiClaims.RecomputeEstimates(recomputeClaimEstimatesRequest);
+			claimProcs=ReadBack(patNum,recomputeClaimEstimatesRequest.ProcNums??new List<long> { proc.ProcNum },claimProcs,recomputeClaimEstimatesResponse,
+				isClaimProcRemoveNeeded);
 			if(SetTaxAmtsFromResponse(new List<Procedure> { proc },recomputeClaimEstimatesResponse)) {
 				return;
 			}
@@ -35,6 +39,46 @@ namespace OpenPmsDentalBusiness {
 				//As the program's code ends: the sales tax estimate of a treatment-planned procedure, from its write-offs (a computation, no write).
 				proc.TaxAmt=SalesTaxProcs.IsSalesTaxProc(proc) ? 0 : ClaimProcs.ComputeSalesTax(proc,claimProcs,true);
 			}
+		}
+
+		///<summary>CLAIMS-MOVE-8 (G13, OpenPMS-Dental-API bffdbba and 7897e7e): recomputeClaimEstimates' body for one program call, with what the
+		///caller passed beside the procedure: PlanNums empty when it passed no coverage (HL7's interface procedures; nothing is estimated or removed),
+		///the plans of its coverage for an ortho call (Ortho Auto Claims' one plan), else null (the patient's current plans, which every other caller
+		///passes); IsForOrtho; History when it passed a history list, ExcludeOwnHistory when that list holds none of the procedures' own rows (Edit
+		///Procedure's close takes them out; for a procedure with no history the two agree); Cumulative with the procedures of its loop list before
+		///this one in ProcNums, in their order (each is recomputed as the program's loop just computed it, so this one counts their pending
+		///benefits); HistoryDate; IgnoreExistingClaimProcs when the caller's list holds none of the procedure's rows (an empty list, as Edit
+		///Procedure's code change, Appointments' recall and per-visit fills and Ortho Auto Claims pass: the program then looks at no existing row).
+		///</summary>
+		public static RecomputeClaimEstimatesRequest MakeRecomputeRequestFor(Procedure proc,long patNum,List<ClaimProc> claimProcs,bool isInitialEntry,
+			bool isClaimProcRemoveNeeded,bool useProcDateOnProc,List<PatPlan>? patPlans,List<InsSub>? subList,List<ClaimProcHist>? histList,
+			List<ClaimProcHist>? loopList,bool isForOrtho,DateTime? dateHistory)
+		{
+			List<long> listProcNums=(loopList??new List<ClaimProcHist>()).Select(x => x.ProcNum).Where(x => x>0 && x!=proc.ProcNum).Distinct().ToList();
+			listProcNums.Add(proc.ProcNum);
+			RecomputeClaimEstimatesRequest recomputeClaimEstimatesRequest=ApiClaims.MakeRecomputeRequest(patNum,listProcNums,isInitialEntry,
+				isClaimProcRemoveNeeded,useProcDateOnProc);
+			if(patPlans!=null && patPlans.Count==0) {
+				recomputeClaimEstimatesRequest.PlanNums=new List<long>();
+			}
+			else if(isForOrtho && patPlans!=null) {
+				recomputeClaimEstimatesRequest.PlanNums=patPlans.Select(x => GetPlanNum(x,subList)).Where(x => x>0).Distinct().ToList();
+			}
+			recomputeClaimEstimatesRequest.IsForOrtho=isForOrtho ? (bool?)true : null;
+			if(histList!=null) {
+				recomputeClaimEstimatesRequest.History=true;
+				HashSet<long> hashSetProcNums=new HashSet<long>(listProcNums);
+				recomputeClaimEstimatesRequest.ExcludeOwnHistory=histList.Any(x => hashSetProcNums.Contains(x.ProcNum)) ? null : (bool?)true;
+			}
+			recomputeClaimEstimatesRequest.Cumulative=listProcNums.Count>1 ? (bool?)true : null;
+			recomputeClaimEstimatesRequest.HistoryDate=dateHistory.HasValue && dateHistory.Value.Year>1880 ? DateOnly.FromDateTime(dateHistory.Value) : (DateOnly?)null;
+			recomputeClaimEstimatesRequest.IgnoreExistingClaimProcs=claimProcs.Any(x => x.ProcNum==proc.ProcNum) ? null : (bool?)true;
+			return recomputeClaimEstimatesRequest;
+		}
+
+		private static long GetPlanNum(PatPlan patPlan,List<InsSub>? subList) {
+			InsSub? insSub=subList?.FirstOrDefault(x => x.InsSubNum==patPlan.InsSubNum);
+			return insSub?.PlanNum??0;
 		}
 
 		///<summary>Procedures.ComputeEstimatesForAll: one call for the procedures the program's loop computes (labs left to their parents when

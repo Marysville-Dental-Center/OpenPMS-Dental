@@ -94,9 +94,9 @@ without an operation, and the operation the specification gave it (section 8). W
 |---|---|
 | `Procedures.ComputeEstimates` (the full overload, `saveToDb` true: claimproc insert 3691, update 3787, delete 3612, the ortho case 3711, `ComputeForOrdinal` 4079) | **recomputeClaimEstimates** for the procedure (`PatNum`, `ProcNums`, `IsInitialEntry`, `IsClaimProcRemoveNeeded`, `UseProcDateOnProc`), called after the procedure is saved, then the rows read back into the caller's list as the program leaves it (section 7); built (CLAIMS-MOVE-2) |
 | `Procedures.ComputeEstimatesForAll` (and through it `InsPlans.ComputeEstimatesForPatNums`, `PatPlans.Delete`, `InsSubs.MoveSubscribers`, `Patients.SynchClonePatPlans`, `InsPendings.RecomputeForPatient`, database maintenance's `RecalcEstimates`) | **recomputeClaimEstimates** once for the procedures (the Canadian labs left to their parents when the caller says so), then the rows read back; built (CLAIMS-MOVE-2) |
-| `Procedures.ComputeEstimates` with `saveToDb` false (a computation: Edit Procedure's fee check, Treatment Plan's lists, `Claims.CalculateAndUpdate`, `CheckFrequency`, `ShouldFeesChange`), `ClaimProcs.CreateEst` (Edit Procedure's Add Estimate), the Treatment Plan lists' `ClaimProcs.Synch` (`GetActiveTpPlanTpRows`), Edit All Procedures' `RecomputeEstimates` | **previewClaimEstimates** (the estimate preview, lead 2026-12-16): it takes the procedures (saved or not) and the window's unsaved estimate rows, writes nothing and returns the claimproc values `ComputeEstimates` (`saveToDb` false) returns, so there is one estimate rule; each Treatment Plan list sends its procedures in one call. In the client since bc5e25155; routed in CLAIMS-MOVE-8, unchanged until then |
+| `Procedures.ComputeEstimates` with `saveToDb` false (a computation: Edit Procedure's fee check, Treatment Plan's lists, `Claims.CalculateAndUpdate`, `CheckFrequency`, `ShouldFeesChange`), `ClaimProcs.CreateEst` (Edit Procedure's Add Estimate), the Treatment Plan lists' `ClaimProcs.Synch` (`GetActiveTpPlanTpRows`), Edit All Procedures' `RecomputeEstimates` | **previewClaimEstimates** (the estimate preview, lead 2026-12-16): it takes the procedures (saved or not) and the window's unsaved estimate rows, writes nothing and returns the claimproc values `ComputeEstimates` (`saveToDb` false) returns, so there is one estimate rule. Built (CLAIMS-MOVE-8) inside `Procedures.ComputeEstimates` for `saveToDb` false, one call per procedure (a Treatment Plan list in one call is not built yet); Add Estimate (`CreateEst`) and Edit All Procedures' save still write the database (section 9) |
 | `ComputeBaseEst`'s Canadian lab rows, `ClaimFeeForSecondary.UpdateForProcFeeChange` | **recomputeClaimEstimates** for the procedure (the API makes the rows the program would) |
-| Edit Procedure's estimate edits (`butAddEstimate_Click`, `checkNoBillIns_Click`, `ClearClaimProcs`, `SaveAndClose`, `FormClosing`), Edit All Procedures (`InsertMany`, `UpdateMany`) | the estimate row's own edits: **saveClaimProc** for a claim row; an estimate row's override fields: **updateClaimProc**; then **recomputeClaimEstimates** after the procedure is saved |
+| Edit Procedure's estimate edits (`butAddEstimate_Click`, `checkNoBillIns_Click`, `ClearClaimProcs`, `SaveAndClose`, `FormClosing`), Edit All Procedures (`InsertMany`, `UpdateMany`) | the estimate row's own edits: **saveClaimProc** for a claim row; an estimate row's override fields: **updateClaimProc**; then **recomputeClaimEstimates** after the procedure is saved. Built (CLAIMS-MOVE-8): No Bill Ins and the save's date change through **saveClaimProc**, a cancelled new procedure's rows through **deleteClaimProc**, `ClearClaimProcs` deletes nothing (the close's recompute updates the rows); not yet: Add Estimate and Edit All Procedures |
 | `Procedures.Delete`'s `DELETE FROM claimproc WHERE ProcNum` (and its 20 callers) | *(G6, section 8)* |
 | `InsHistCategories` and `Procedures.InsertOrUpdateInsHistProcedure` (insurance history rows), `InsVerifies.CreateInsuranceAdjustmentIfNeeded`, Edit Insurance Adjustment (`FormInsAdj`) | `adjustInsuranceBenefits` *(spec)* for adjustments; *(G7, section 8)* for insurance history rows |
 | `FormInsPlan`'s `UpdatePlanNumForInsHist`, its close's `DeleteMany`; `InsSubs.Delete`, `InsSubs.SynchPlanNumsForNewPlan`, `InsPlans.ChangeReferences` | *(G8, section 8)* |
@@ -217,7 +217,7 @@ caller's list: rows updated in place (the same objects, by `ClaimProcNum`); when
 program's `ClaimProcs.Refresh`); deleted rows taken out only with `isClaimProcRemoveNeeded`; a treatment-planned procedure's `TaxAmt` set
 from the API's answer (`TaxAmts`; the deviation below), or from the rows as the program sets it when the answer has none (not for the
 hygiene copy). The short overload always saves. `saveToDb` false is left unchanged
-(section 4.1: **previewClaimEstimates**, CLAIMS-MOVE-8).
+(section 4.1: **previewClaimEstimates**, built in CLAIMS-MOVE-8: [port note](../port-notes/CLAIMS-MOVE-8.md)).
 
 **The audit of the saving calls (2026-12-16).** The API reads the database, so a saving call must come after the procedure (and its plan
 rows) are saved:
@@ -235,13 +235,15 @@ rows) are saved:
   deleted from the database first), its revert, `checkNoBillIns_Click` (other unsaved edits), `SaveAndClose`'s treatment-planned fee block
   (other unsaved edits); Treatment Plan's `ToolBarMainUpdate_Click` (the fee is saved after the call); Edit Appointment's and Appointment
   Procedures' `butAdd_Click` (the procedure is in the database as deleted, treatment-planned only in memory). Edit Procedure's calls become
-  previews (the estimate preview) with the save's recompute at close; the others save first.
+  previews (the estimate preview) with the save's recompute at close; the others save first. Built (CLAIMS-MOVE-8): Edit Procedure's four
+  calls preview (`IsEstimateSavedWhileOpen`), the three others save first (`ClaimEstimatesRouted.SaveBeforeEstimates`).
 - **Arguments the operation does not take:** the routed path sends the procedure, the patient and the three flags. Callers that pass more
   would get the API's own reading of the database: Ortho Auto Claims (one plan and `isForOrtho`), HL7's `ProcessPR1` (empty plan lists),
   and the callers that pass `histList` and `loopList` (Edit Appointment's Add, `AddProcHelper`, `MenuItemSetSelectedProcsStatus`,
   `SetCompleteInApptInList`, Edit Procedure's close, which also takes the procedure's own rows out of the history). The specification must
   say the API's history and loop match these (gap G13), or take them. Answered (bffdbba, 7897e7e): `PlanNums`, `IsForOrtho`, `History`,
-  `Cumulative`, `ExcludeOwnHistory`, `HistoryDate` and `IgnoreExistingClaimProcs` (section 8, G13); CLAIMS-MOVE-8 sends them from these callers.
+  `Cumulative`, `ExcludeOwnHistory`, `HistoryDate` and `IgnoreExistingClaimProcs` (section 8, G13); CLAIMS-MOVE-8 sends them from these callers,
+worked out from what each passes (`ClaimEstimatesRouted.MakeRecomputeRequestFor`; `HistoryDate` from `SetCompleteInApptInList`).
 
 **Deviation: the sales tax estimate (7897e7e).** The program computes a treatment-planned procedure's `TaxAmt` after the estimates and
 leaves it to the caller, which saves it with the procedure (or not). With the switch true the API saves it itself and answers it
@@ -321,7 +323,7 @@ refused with the switch true, with the gap's number in the message.
 | CLAIMS-MOVE-5 | Send Claims: Send, Print, Preview, Validate, Undo, Delete; Edit Claim's Resend; Claims to Send's Retry; [port note](../port-notes/CLAIMS-MOVE-5.md) | built; the no-payment receive and the next insurance question (G15) and Process Secondary Claims (G25) built in its follow-ups |
 | CLAIMS-MOVE-6 | ERA windows: match, unmatch, Find Claim Match, the close and Edit Transaction's note, Delete, the missing summaries; [port note](../port-notes/CLAIMS-MOVE-6.md) | built, with the match's identifier (G16), Batch (G17), Auto Process (G19), the ERA claim payment window (G18) and the medical EOB after it (G26, its flag and log open) in its follow-ups |
 | CLAIMS-MOVE-7 | Edit Claim, Claim Procedure, payments, a tracking entry's edit; [port note](../port-notes/CLAIMS-MOVE-7.md) | built, with G20, G21, G24, Finalize Payment and Create Check (G22) and the payment entry (G23) in its follow-ups |
-| CLAIMS-MOVE-8 | Edit Procedure, Treatment Plan and the appointment windows' estimates (after the estimate preview) | |
+| CLAIMS-MOVE-8 | Edit Procedure, Treatment Plan and the appointment windows' estimates (after the estimate preview); [port note](../port-notes/CLAIMS-MOVE-8.md) | built: the callers' arguments (G13), the preview for every computation, Edit Procedure's open-window calls, save first; open: Edit Procedure's Add Estimate (`CreateEst`), Edit All Procedures' save (`InsertMany`, `UpdateMany`), a Treatment Plan list's preview in one call |
 | CLAIMS-MOVE-9 | Merges and maintenance (after G8, G12) | |
 
 Before the release that ships the switch, the step-by-step review against the program's code (CLAUDE.md, "A move keeps the program's

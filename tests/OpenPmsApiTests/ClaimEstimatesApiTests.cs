@@ -75,8 +75,17 @@ namespace OpenPmsApi.Tests {
 		private static void ComputeEstimates(B.Procedure procedure,ref List<B.ClaimProc> listClaimProcs,bool isInitialEntry,bool isClaimProcRemoveNeeded,
 			bool useProcDateOnProc,bool saveToDb=true)
 		{
-			B.Procedures.ComputeEstimates(procedure,PAT_NUM,ref listClaimProcs,isInitialEntry,new List<B.InsPlan>(),new List<B.PatPlan>(),new List<B.Benefit>(),
-				null,null,saveToDb,40,new List<B.InsSub>(),isClaimProcRemoveNeeded:isClaimProcRemoveNeeded,useProcDateOnProc:useProcDateOnProc);
+			B.Procedures.ComputeEstimates(procedure,PAT_NUM,ref listClaimProcs,isInitialEntry,new List<B.InsPlan>(),MakePatPlans(),new List<B.Benefit>(),
+				null,null,saveToDb,40,MakeInsSubs(),isClaimProcRemoveNeeded:isClaimProcRemoveNeeded,useProcDateOnProc:useProcDateOnProc);
+		}
+
+		///<summary>The patient's current coverage as the callers pass it: one plan (3) through its subscriber (4).</summary>
+		private static List<B.PatPlan> MakePatPlans() {
+			return new List<B.PatPlan> { new B.PatPlan { PatPlanNum=5,PatNum=PAT_NUM,InsSubNum=4,Ordinal=1 } };
+		}
+
+		private static List<B.InsSub> MakeInsSubs() {
+			return new List<B.InsSub> { new B.InsSub { InsSubNum=4,PlanNum=3 } };
 		}
 
 		[TestMethod]
@@ -174,10 +183,139 @@ namespace OpenPmsApi.Tests {
 			RunsTheProgramsCode(() => ComputeEstimates(Proc(PROC_NUM),ref listClaimProcs,false,false,false));
 			RunsTheProgramsCode(() => B.Procedures.ComputeEstimatesForAll(PAT_NUM,new List<B.ClaimProc>(),new List<B.Procedure> { Proc(PROC_NUM) },
 				new List<B.InsPlan>(),new List<B.PatPlan>(),new List<B.Benefit>(),40,new List<B.InsSub>()));
-			ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.Claims;
-			RunsTheProgramsCode(() => ComputeEstimates(Proc(PROC_NUM),ref listClaimProcs,false,false,false,saveToDb:false));
 			Assert.AreEqual(0,Fake.Calls.Count,"The program's own code ran: the API was not called.");
 		}
+
+		#region CLAIMS-MOVE-8: the callers' arguments (G13) and the preview
+		[TestMethod]
+		public void Recompute_OrthoAutoClaims_OnePlan_IsForOrtho_IgnoreExisting() {
+			Fake.AnswerJson("recomputeClaimEstimates",new RecomputeClaimEstimatesResponse());
+			List<B.ClaimProc> listClaimProcs=new List<B.ClaimProc>();
+			B.Procedures.ComputeEstimates(Proc(PROC_NUM),PAT_NUM,ref listClaimProcs,true,new List<B.InsPlan>(),MakePatPlans(),new List<B.Benefit>(),
+				null,null,true,40,MakeInsSubs(),isForOrtho:true);
+			JsonObject body=Fake.Calls.Single().BodyJson!.AsObject();
+			CollectionAssert.AreEqual(new[] { 3L },body["PlanNums"]!.AsArray().Select(x => (long)x!).ToArray(),"The one plan Ortho Auto Claims passes.");
+			Assert.IsTrue((bool)body["IsForOrtho"]!);
+			Assert.IsTrue((bool)body["IgnoreExistingClaimProcs"]!,"An empty claim procedure list, as Ortho Auto Claims passes.");
+			Assert.IsFalse(body.ContainsKey("History"));
+			Assert.IsFalse(body.ContainsKey("Cumulative"));
+		}
+
+		[TestMethod]
+		public void Recompute_NoCoverage_EmptyPlanNums_CurrentPlans_Null() {
+			Fake.AnswerJson("recomputeClaimEstimates",new RecomputeClaimEstimatesResponse());
+			List<B.ClaimProc> listClaimProcs=new List<B.ClaimProc> { Row(11,PROC_NUM,10) };
+			B.Procedures.ComputeEstimates(Proc(PROC_NUM),PAT_NUM,ref listClaimProcs,false,new List<B.InsPlan>(),new List<B.PatPlan>(),new List<B.Benefit>(),
+				null,null,true,40,new List<B.InsSub>());
+			JsonObject body=Fake.Calls.Single().BodyJson!.AsObject();
+			Assert.AreEqual(0,body["PlanNums"]!.AsArray().Count,"An interface message's procedure passes empty plan lists: none.");
+			Assert.IsFalse(body.ContainsKey("IgnoreExistingClaimProcs"),"The caller's list holds the procedure's row.");
+			listClaimProcs=new List<B.ClaimProc> { Row(11,PROC_NUM,10) };
+			ComputeEstimates(Proc(PROC_NUM),ref listClaimProcs,false,false,false);
+			Assert.IsFalse(Fake.Calls.Last().BodyJson!.AsObject().ContainsKey("PlanNums"),"The patient's current plans: left out.");
+		}
+
+		[TestMethod]
+		public void Recompute_HistoryAndLoopList_CumulativeInTheLoopsOrder_HistoryDate_OwnHistoryExcluded() {
+			Fake.AnswerJson("recomputeClaimEstimates",new RecomputeClaimEstimatesResponse());
+			List<B.ClaimProc> listClaimProcs=new List<B.ClaimProc> { Row(11,PROC_NUM,10) };
+			List<B.ClaimProcHist> listHist=new List<B.ClaimProcHist> { new B.ClaimProcHist { ProcNum=90 } };
+			List<B.ClaimProcHist> listLoop=new List<B.ClaimProcHist> { new B.ClaimProcHist { ProcNum=98 },new B.ClaimProcHist { ProcNum=99 },
+				new B.ClaimProcHist { ProcNum=98 } };
+			B.ClaimEstimatesRouted.ComputeEstimates(Proc(PROC_NUM),PAT_NUM,ref listClaimProcs,false,false,false,MakePatPlans(),MakeInsSubs(),listHist,listLoop,
+				dateHistory:new DateTime(2026,11,20));
+			JsonObject body=Fake.Calls.Single().BodyJson!.AsObject();
+			CollectionAssert.AreEqual(new[] { 98L,99L,PROC_NUM },body["ProcNums"]!.AsArray().Select(x => (long)x!).ToArray(),
+				"The loop list's procedures before this one, in their order.");
+			Assert.IsTrue((bool)body["Cumulative"]!);
+			Assert.IsTrue((bool)body["History"]!);
+			Assert.IsTrue((bool)body["ExcludeOwnHistory"]!,"The caller's history holds none of their own rows.");
+			Assert.AreEqual("2026-11-20",(string)body["HistoryDate"]!);
+			CollectionAssert.AreEqual(new[] { 98L,99L,PROC_NUM },_listReadsForProcs.Single(),"Their rows read back too.");
+			listHist.Add(new B.ClaimProcHist { ProcNum=PROC_NUM });
+			B.ClaimEstimatesRouted.ComputeEstimates(Proc(PROC_NUM),PAT_NUM,ref listClaimProcs,false,false,false,MakePatPlans(),MakeInsSubs(),listHist,null);
+			JsonObject body2=Fake.Calls.Last().BodyJson!.AsObject();
+			Assert.IsTrue((bool)body2["History"]!);
+			Assert.IsFalse(body2.ContainsKey("ExcludeOwnHistory"),"The procedure's own rows are in the caller's history.");
+			Assert.IsFalse(body2.ContainsKey("Cumulative"));
+			Assert.IsFalse(body2.ContainsKey("HistoryDate"),"Today: left out.");
+		}
+
+		[TestMethod]
+		public void Preview_NotSaving_TheWindowsProcedureAndRows_TheAnswerAsTheProgramLeavesTheList() {
+			B.ClaimProc claimProcHeld=Row(11,PROC_NUM,10);
+			B.ClaimProc claimProcDropped=Row(12,PROC_NUM,20);
+			claimProcDropped.PlanNum=8;
+			B.ClaimProc claimProcOther=Row(13,PROC_NUM+1,30);
+			List<B.ClaimProc> listClaimProcs=new List<B.ClaimProc> { claimProcHeld,claimProcDropped,claimProcOther };
+			Fake.AnswerJson("previewClaimEstimates",new ClaimEstimatePreview { Items=new List<ClaimEstimatePreviewItemsItem> {
+				new ClaimEstimatePreviewItemsItem { ProcIndex=0,ProcNum=PROC_NUM,ClaimProcs=new List<ClaimProc> {
+					new ClaimProc { ClaimProcNum=11,ProcNum=PROC_NUM,PlanNum=3,InsSubNum=4,Status="Estimate",InsEstTotal=44.5m,EstimateNote="Synthetic note" },
+					new ClaimProc { ClaimProcNum=0,ProcNum=PROC_NUM,PlanNum=6,InsSubNum=7,Status="Estimate",InsEstTotal=12m } } } } });
+			B.Procedure procedure=Proc(PROC_NUM);
+			procedure.ProcFee=150;
+			B.Procedures.ComputeEstimates(procedure,PAT_NUM,ref listClaimProcs,false,new List<B.InsPlan>(),MakePatPlans(),new List<B.Benefit>(),
+				null,null,false,40,MakeInsSubs());
+			FakeClaimsApi.Call call=Fake.Calls.Single();
+			Assert.AreEqual("previewClaimEstimates",call.OperationId);
+			Assert.AreEqual("/claimprocs/Preview",call.Path);
+			JsonObject body=call.BodyJson!.AsObject();
+			JsonNode procedureItem=body["Procedures"]!.AsArray().Single()!;
+			Assert.AreEqual(PROC_NUM,(long)procedureItem["ProcNum"]!);
+			Assert.AreEqual(150m,(decimal)procedureItem["Procedure"]!["ProcFee"]!,"The window's fee, not the stored one.");
+			Assert.AreEqual("C",(string)procedureItem["Procedure"]!["ProcStatus"]!);
+			CollectionAssert.AreEqual(new[] { 11L,12L },body["ClaimProcs"]!.AsArray().Select(x => (long)x!["ClaimProcNum"]!).ToArray(),
+				"The window's rows of the procedure.");
+			Assert.AreEqual(0,(int)body["ClaimProcs"]![0]!["ProcIndex"]!);
+			Assert.IsFalse(body.ContainsKey("History"));
+			Assert.AreSame(claimProcHeld,listClaimProcs[0],"Updated in place.");
+			Assert.AreEqual(44.5,claimProcHeld.InsEstTotal);
+			Assert.AreEqual("Synthetic note",claimProcHeld.EstimateNote);
+			Assert.IsTrue(claimProcDropped.DoDelete,"A current estimate row the answer left out is marked, as saveToDb false marks it.");
+			Assert.IsFalse(claimProcOther.DoDelete,"Another procedure's row is left alone.");
+			B.ClaimProc claimProcNew=listClaimProcs.Single(x => x.ClaimProcNum==0);
+			Assert.AreEqual(6L,claimProcNew.PlanNum);
+			Assert.AreEqual(B.ClaimProcStatus.Estimate,claimProcNew.Status);
+			Assert.AreEqual(12d,claimProcNew.InsEstTotal);
+			Assert.AreEqual(PROC_NUM,claimProcNew.ProcNum);
+		}
+
+		[TestMethod]
+		public void Preview_LoopListAndHistory_Cumulative_AnUnsavedProcedure() {
+			Fake.AnswerJson("previewClaimEstimates",new ClaimEstimatePreview { Items=new List<ClaimEstimatePreviewItemsItem> {
+				new ClaimEstimatePreviewItemsItem { ProcIndex=0,ProcNum=98,ClaimProcs=new List<ClaimProc>() },
+				new ClaimEstimatePreviewItemsItem { ProcIndex=1,ProcNum=null,ClaimProcs=new List<ClaimProc> {
+					new ClaimProc { ClaimProcNum=0,PlanNum=3,InsSubNum=4,Status="Estimate",InsEstTotal=9m } } } } });
+			List<B.ClaimProc> listClaimProcs=new List<B.ClaimProc>();
+			B.ClaimEstimatesRouted.PreviewEstimates(Proc(0),PAT_NUM,listClaimProcs,true,false,false,MakePatPlans(),new List<B.ClaimProcHist>(),
+				new List<B.ClaimProcHist> { new B.ClaimProcHist { ProcNum=98 } });
+			JsonObject body=Fake.Calls.Single().BodyJson!.AsObject();
+			JsonArray jsonArrayProcs=body["Procedures"]!.AsArray();
+			Assert.AreEqual(98L,(long)jsonArrayProcs[0]!["ProcNum"]!);
+			Assert.IsNull(jsonArrayProcs[1]!["ProcNum"],"An unsaved procedure goes whole.");
+			Assert.IsTrue((bool)jsonArrayProcs[1]!["IsInitialEntry"]!);
+			Assert.IsTrue((bool)body["Cumulative"]!);
+			Assert.IsTrue((bool)body["History"]!);
+			Assert.AreEqual(9d,listClaimProcs.Single().InsEstTotal);
+		}
+
+		[TestMethod]
+		public void Preview_NoCoverage_NothingSent_EstimatesMarked() {
+			B.ClaimProc claimProc=Row(11,PROC_NUM,10);
+			List<B.ClaimProc> listClaimProcs=new List<B.ClaimProc> { claimProc };
+			B.Procedures.ComputeEstimates(Proc(PROC_NUM),PAT_NUM,ref listClaimProcs,false,new List<B.InsPlan>(),new List<B.PatPlan>(),new List<B.Benefit>(),
+				null,null,false,40,new List<B.InsSub>(),isClaimProcRemoveNeeded:true);
+			Assert.AreEqual(0,Fake.Calls.Count);
+			Assert.IsTrue(claimProc.DoDelete);
+			Assert.AreEqual(0,listClaimProcs.Count,"Taken out with isClaimProcRemoveNeeded.");
+		}
+
+		[TestMethod]
+		public void SaveBeforeEstimates_NotServed_NothingSaved() {
+			ApiRouting.FuncIsRoutedOverride=x => false;
+			Assert.IsFalse(B.ClaimEstimatesRouted.SaveBeforeEstimates(Proc(PROC_NUM),Proc(PROC_NUM)));
+		}
+		#endregion CLAIMS-MOVE-8: the callers' arguments (G13) and the preview
 
 		///<summary>The program's own code reads the preferences and the database, which this suite has none of: it may stop there; whatever it does, it
 		///never calls the API.</summary>

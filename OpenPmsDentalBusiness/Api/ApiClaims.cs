@@ -42,6 +42,8 @@ namespace OpenPmsDentalBusiness.Api {
 			"applyNextInsuranceClaims",
 			//CLAIMS-MOVE-6 follow-up: a medical EOB file the program's picker chose, and Edit Claim's medical EOB prompt (G26).
 			"createClaimAttach",
+			//CLAIMS-MOVE-8: the estimate computations that save nothing.
+			"previewClaimEstimates",
 		};
 
 		///<summary>The operations of the setting's owner (getClaimsOwner, setClaimsOwner): Setup changes the setting through them once listed.</summary>

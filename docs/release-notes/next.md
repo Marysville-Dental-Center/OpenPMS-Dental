@@ -61,7 +61,9 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   nothing saved until Save) and saves and splits through it, the medical EOB prompt after its save asked as before
   ([port note CLAIMS-MOVE-6](../port-notes/CLAIMS-MOVE-6.md)). Edit Claim saves the correction type, the claim identifier, the payer's
   claim number and the attachment counts through the API, and recalculates estimates only with Recalculate; Edit Deposit and a tracking
-  entry's status change go through it too ([port note CLAIMS-MOVE-7](../port-notes/CLAIMS-MOVE-7.md)).
+  entry's status change go through it too ([port note CLAIMS-MOVE-7](../port-notes/CLAIMS-MOVE-7.md)). The estimates the Treatment Plan,
+  Edit Procedure and the other windows show before anything is saved are the API's preview, and the saved ones take each window's plans,
+  history and the procedures before them, as before ([port note CLAIMS-MOVE-8](../port-notes/CLAIMS-MOVE-8.md)).
 - **Claims to Send says what kind of failure a claim had**: a failed claim's reason starts with its kind (the payer's site was down, the
   payer refused it, it may be with the payer, the site needs a person, the OpenPMS API could not work the site) and whether it goes again
   by itself, before the OpenPMS API's own reason; Retry's question says the same, and a held claim waiting for its attachments says so

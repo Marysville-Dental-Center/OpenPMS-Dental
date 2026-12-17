@@ -3521,10 +3521,16 @@ namespace OpenPmsDentalBusiness {
 			List<long> listApptNums=null) 
 		{
 			Meth.NoCheckMiddleTierRole();
-			//CLAIMS-MOVE-2 (docs/specs/claims-move-program.md, section 7): with the claims area served by the OpenPMS API, a saving computation is the
-			//API's (recomputeClaimEstimates, after the caller's own save); the computation that saves nothing stays here until the estimate preview.
-			if(saveToDb && OpenPmsDentalBusiness.Api.ApiClaims.IsClaimsAreaServed()) {
-				ClaimEstimatesRouted.ComputeEstimates(proc,patNum,ref claimProcs,isInitialEntry,isClaimProcRemoveNeeded,useProcDateOnProc);
+			//CLAIMS-MOVE-2 and -8 (docs/specs/claims-move-program.md, section 7): with the claims area served by the OpenPMS API, a saving computation is
+			//the API's (recomputeClaimEstimates, after the caller's own save, with the caller's plans, history and loop list: G13); the computation that
+			//saves nothing is its preview (previewClaimEstimates), which writes nothing.
+			if(OpenPmsDentalBusiness.Api.ApiClaims.IsClaimsAreaServed()) {
+				if(saveToDb) {
+					ClaimEstimatesRouted.ComputeEstimates(proc,patNum,ref claimProcs,isInitialEntry,isClaimProcRemoveNeeded,useProcDateOnProc,
+						patPlans,subList,histList,loopList,isForOrtho);
+					return;
+				}
+				ClaimEstimatesRouted.PreviewEstimates(proc,patNum,claimProcs,isInitialEntry,isClaimProcRemoveNeeded,useProcDateOnProc,patPlans,histList,loopList);
 				return;
 			}
 			if(PrefC.GetBool(PrefName.EnterpriseHygProcUsePriProvFee) && ProcedureCodes.GetProcCode(proc.CodeNum).IsHygiene) {
@@ -4379,6 +4385,7 @@ namespace OpenPmsDentalBusiness {
 			List<Benefit> benefitList=Benefits.Refresh(patPlans,subList);
 			List<ClaimProcHist> histList=ClaimProcs.GetHistList(apt.PatNum,benefitList,patPlans,planList,-1,apt.AptDateTime,subList);
 			List<ClaimProcHist> loopList=new List<ClaimProcHist>();
+			bool isClaimsAreaServed=OpenPmsDentalBusiness.Api.ApiClaims.IsClaimsAreaServed();//CLAIMS-MOVE-8: the estimates below (G13's HistoryDate)
 			//most recent note will be first in list.
 			string command="SELECT * FROM procnote "
 				+"WHERE ProcNum IN("+string.Join(",",listProcsForAppt.Select(x => x.ProcNum))+") "
@@ -4457,7 +4464,12 @@ namespace OpenPmsDentalBusiness {
 				if(procCur.ProcNumLab==0) {//skip because SetCanadianLabFeesCompleteForProc() called update already
 					Update(procCur,procOld,isProcLinkedToOrthoCase:isProcLinkedToOrthoCase);//Updates payplan charges for the procedure if it went from any status to complete.
 				}
-				if(isProcLinkedToOrthoCase) {//If proc was linked to orthoCase, Pass ortho case objects to ComputeEstimates.
+				if(isClaimsAreaServed) {
+					//CLAIMS-MOVE-8 (G13): the history as of the appointment's date, as GetHistList read it above (the ortho case is the API's to read).
+					ClaimEstimatesRouted.ComputeEstimates(procCur,apt.PatNum,ref claimProcList,false,false,false,patPlans,subList,histList,loopList,
+						isForOrtho:false,dateHistory:apt.AptDateTime);
+				}
+				else if(isProcLinkedToOrthoCase) {//If proc was linked to orthoCase, Pass ortho case objects to ComputeEstimates.
 					ComputeEstimates(procCur,apt.PatNum,ref claimProcList,false,planList,patPlans,benefitList,
 						histList,loopList,true,
 						patient.Age,subList,

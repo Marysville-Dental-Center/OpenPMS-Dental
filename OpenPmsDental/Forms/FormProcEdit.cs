@@ -1440,7 +1440,7 @@ namespace OpenPmsDental {
 			_procedure.ProcFee=procFee;
 			_isEstimateRecompute=true;
 			Procedures.ComputeEstimates(_procedure,_patient.PatNum,ref _listClaimProcs,false,_listInsPlans,_listPatPlans,_listBenefits,
-				null,null,true,
+				null,null,IsEstimateSavedWhileOpen(),//CLAIMS-MOVE-8: the preview while the procedure is not saved
 				_patient.Age,_listInsSubs,
 				null,false,false,_listSubstitutionLinks,false,
 				null,_lookupFees);
@@ -1524,7 +1524,9 @@ namespace OpenPmsDental {
 				if(listClaimProcs[i].ClaimPaymentNum!=0) {
 					continue;
 				}
-				ClaimProcs.Delete(listClaimProcs[i]);//that way, completely new ones will be added back, and NoBillIns will be accurate.
+				if(!IsClaimsAreaServedNow()) {//CLAIMS-MOVE-8: the rows stay until the close's recompute (the preview reads them)
+					ClaimProcs.Delete(listClaimProcs[i]);//that way, completely new ones will be added back, and NoBillIns will be accurate.
+				}
 				listClaimProcs.RemoveAt(i);
 			}
 		}
@@ -1564,7 +1566,7 @@ namespace OpenPmsDental {
 			ClearClaimProcs(_listClaimProcs);
 			_listClaimProcs=new List<ClaimProc>();
 			Procedures.ComputeEstimates(_procedure,_patient.PatNum,ref _listClaimProcs,true,_listInsPlans,_listPatPlans,_listBenefits,
-				null,null,true,
+				null,null,IsEstimateSavedWhileOpen(),//CLAIMS-MOVE-8: the preview while the procedure is not saved
 				_patient.Age,_listInsSubs,
 				null,false,false,_listSubstitutionLinks,false,
 				null,_lookupFees);
@@ -1884,7 +1886,12 @@ namespace OpenPmsDental {
 					continue;
 				}
 				_listClaimProcs[i].NoBillIns=(checkNoBillIns.CheckState==CheckState.Checked);
-				ClaimProcs.Update(_listClaimProcs[i]);
+				if(IsClaimsAreaServedNow()) {//CLAIMS-MOVE-8: saveClaimProc
+					SaveClaimProcRouted(_listClaimProcs[i]);
+				}
+				else {
+					ClaimProcs.Update(_listClaimProcs[i]);
+				}
 			}
 			//Open Dental 25.4: the decision is also kept on the procedure (saved now, like the claimprocs) and audited.
 			Procedures.SetNoBillInsFromUser(_procedure,checkNoBillIns.CheckState==CheckState.Checked,isNoBillInsOld);
@@ -1892,7 +1899,7 @@ namespace OpenPmsDental {
 			//next lines are needed to recalc BaseEst, etc, for claimprocs that are no longer NoBillIns
 			//also, if they are NoBillIns, then it clears out the other values.
 			Procedures.ComputeEstimates(_procedure,_patient.PatNum,ref _listClaimProcs,false,_listInsPlans,_listPatPlans,_listBenefits,
-				null,null,true,
+				null,null,IsEstimateSavedWhileOpen(),//CLAIMS-MOVE-8: the preview while the procedure is not saved
 				_patient.Age,_listInsSubs,
 				null,false,false,_listSubstitutionLinks,false,
 				null,_lookupFees
@@ -2419,7 +2426,7 @@ namespace OpenPmsDental {
 				_isTpFeeTyped=false;
 				_isEstimateRecompute=true;
 				Procedures.ComputeEstimates(_procedure,_patient.PatNum,ref _listClaimProcs,false,_listInsPlans,_listPatPlans,_listBenefits,
-					null,null,true,
+					null,null,IsEstimateSavedWhileOpen(),//CLAIMS-MOVE-8: the preview while the procedure is not saved
 					_patient.Age,_listInsSubs,
 					null,false,false,_listSubstitutionLinks,false,
 					null,_lookupFees);
@@ -2462,6 +2469,10 @@ namespace OpenPmsDental {
 				if(_listClaimProcs[i].DateCP!=procedureDate && procedureDate.Year>1880) {
 					ClaimProc claimProcOld=_listClaimProcs[i].Copy();
 					_listClaimProcs[i].ProcDate=procedureDate;
+					if(IsClaimsAreaServedNow()) {//CLAIMS-MOVE-8: saveClaimProc
+						SaveClaimProcRouted(_listClaimProcs[i]);
+						continue;
+					}
 					ClaimProcs.Update(_listClaimProcs[i],claimProcOld);
 				}
 			}
@@ -2799,6 +2810,10 @@ namespace OpenPmsDental {
 				//delete any newly created claimprocs
 				for(int i=0;i<_listClaimProcs.Count;i++) {
 					//if(ClaimProcsForProc[i].ProcNum==ProcCur.ProcNum) {
+					if(IsClaimsAreaServedNow()) {//CLAIMS-MOVE-8: deleteClaimProc
+						DeleteClaimProcRouted(_listClaimProcs[i]);
+						continue;
+					}
 					ClaimProcs.Delete(_listClaimProcs[i]);
 					//}
 				}

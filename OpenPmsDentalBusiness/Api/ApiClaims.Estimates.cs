@@ -25,6 +25,13 @@ namespace OpenPmsDentalBusiness.Api {
 			};
 		}
 
+		///<summary>previewClaimEstimates (CLAIMS-MOVE-8): the estimates the program's ComputeEstimates with saveToDb false would leave, for procedures
+		///saved or not and the window's unsaved estimate rows; writes nothing. Throws ApiException.</summary>
+		public static ClaimEstimatePreview PreviewEstimates(ClaimEstimatePreviewRequest claimEstimatePreviewRequest) {
+			return Send<ClaimEstimatePreview>(new ApiCall(ApiOperations.PreviewClaimEstimates) { Body=claimEstimatePreviewRequest }).Value
+				?? new ClaimEstimatePreview();
+		}
+
 		///<summary>recomputeClaimEstimates: the API recomputes and writes the estimates of the request's procedures; answers with the rows it changed
 		///and the ClaimProcNums it deleted. Throws ApiException.</summary>
 		public static RecomputeClaimEstimatesResponse RecomputeEstimates(RecomputeClaimEstimatesRequest recomputeClaimEstimatesRequest) {

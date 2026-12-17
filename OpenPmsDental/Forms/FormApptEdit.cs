@@ -967,6 +967,9 @@ namespace OpenPmsDental{
 			procedure.ProcStatus=ProcStat.D;
 			Procedures.Insert(procedure);
 			procedure.ProcStatus=ProcStat.TP;
+			Procedure procedureInDb=procedure.Copy();
+			procedureInDb.ProcStatus=ProcStat.D;
+			ClaimEstimatesRouted.SaveBeforeEstimates(procedure,procedureInDb);//CLAIMS-MOVE-8: the API computes from the saved procedure
 			List<ClaimProc> listClaimProcs=new List<ClaimProc>();
 			List<ClaimProcHist> listClaimProcHistsLoop=new List<ClaimProcHist>();
 			List<ClaimProc> listClaimProcsRefresh=ClaimProcs.RefreshForTP(_patient.PatNum);
