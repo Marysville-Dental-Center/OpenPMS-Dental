@@ -95,28 +95,33 @@ namespace OpenPmsDentalBusiness {
 			return new RecomputeClaimEstimatesRequestProcedureOptionsItem { ProcNum=procedure.ProcNum,ProcFeeOld=(decimal)Math.Round(procFeeOld,2) };
 		}
 
+		///<summary>The most procedures updateSecondaryClaimFees takes in one call (the specification's maxItems).</summary>
+		private const int MaxSecondaryClaimFeeProcedures=1000;
+
 		///<summary>E5 where the program calls ClaimFeeForSecondary.UpdateForProcFeeChange without a recompute just before it (the appointment's
-		///provider and fee update, Edit All Procedures for a procedure whose date did not change): recomputeClaimEstimates for the procedures whose
-		///fee changed, with their ProcFeeOld, after their save. The API recomputes their estimates first (the operation has no step without it: a
-		///deviation, design section 8) and then each unsent secondary claim of theirs as CalculateAndUpdateSecondaries does, with the ClaimEdit log,
-		///under ClaimUpdateFeeForSecondary. Nothing is sent when no fee changed. Returns the secondary claims the API recalculated. Throws
-		///ApiException.</summary>
+		///provider and fee update, Edit All Procedures for a procedure whose date did not change): updateSecondaryClaimFees (G31) for the
+		///procedures whose fee changed, with their ProcFeeOld, after their save. The API recalculates each unsent secondary claim of theirs as
+		///CalculateAndUpdateSecondaries does, with the ClaimEdit log, under ClaimUpdateFeeForSecondary, and recomputes no estimates, as the program.
+		///Nothing is sent when no fee changed; more than 1000 procedures go in calls of 1000. patNum names the patient in the log only. Returns the
+		///secondary claims the API recalculated. Throws ApiException.</summary>
 		public static List<long> UpdateSecondaryClaimsForFeeChange(long patNum,List<(Procedure procedure,double procFeeOld)> listProcedures) {
-			List<RecomputeClaimEstimatesRequestProcedureOptionsItem> listOptions=listProcedures
+			List<UpdateSecondaryClaimFeesRequestProceduresItem> listItems=listProcedures
 				.Select(x => MakeFeeChangeOptions(x.procedure,x.procFeeOld)).Where(x => x!=null).Select(x => x!)
-				.GroupBy(x => x.ProcNum).Select(x => x.First()).ToList();
-			if(listOptions.Count==0) {
-				return new List<long>();
+				.GroupBy(x => x.ProcNum).Select(x => x.First())
+				.Select(x => new UpdateSecondaryClaimFeesRequestProceduresItem { ProcNum=x.ProcNum,ProcFeeOld=x.ProcFeeOld??0 }).ToList();
+			List<long> listClaimNums=new List<long>();
+			for(int i=0;i<listItems.Count;i+=MaxSecondaryClaimFeeProcedures) {
+				UpdateSecondaryClaimFeesRequest updateSecondaryClaimFeesRequest=new UpdateSecondaryClaimFeesRequest {
+					Procedures=listItems.Skip(i).Take(MaxSecondaryClaimFeeProcedures).ToList()
+				};
+				UpdateSecondaryClaimFeesResponse updateSecondaryClaimFeesResponse=ApiClaims.UpdateSecondaryClaimFees(updateSecondaryClaimFeesRequest);
+				listClaimNums.AddRange(updateSecondaryClaimFeesResponse.SecondaryClaimNums??new List<long>());
 			}
-			RecomputeClaimEstimatesRequest recomputeClaimEstimatesRequest=ApiClaims.MakeRecomputeRequest(patNum,listOptions.Select(x => x.ProcNum),
-				false,false,false);
-			recomputeClaimEstimatesRequest.ProcedureOptions=listOptions;
-			RecomputeClaimEstimatesResponse recomputeClaimEstimatesResponse=ApiClaims.RecomputeEstimates(recomputeClaimEstimatesRequest);
-			LogSecondaryClaims(recomputeClaimEstimatesResponse);
-			return recomputeClaimEstimatesResponse.SecondaryClaimNums??new List<long>();
+			LogSecondaryClaims(patNum,listClaimNums);
+			return listClaimNums;
 		}
 
-		///<summary>The secondary claims the API recalculated for a fee change, logged by number (the program's ClaimEdit log is the API's).</summary>
+		///<summary>The secondary claims a recompute with ProcFeeOld recalculated, logged by number (the program's ClaimEdit log is the API's).</summary>
 		private static void LogSecondaryClaims(RecomputeClaimEstimatesResponse recomputeClaimEstimatesResponse) {
 			if((recomputeClaimEstimatesResponse.SecondaryClaimNums?.Count??0)==0) {
 				return;
@@ -124,6 +129,16 @@ namespace OpenPmsDentalBusiness {
 			ApiLog.Write("CLAIMS-MOVE: recomputeClaimEstimates recalculated the secondary claims "
 				+string.Join(",",recomputeClaimEstimatesResponse.SecondaryClaimNums!.Select(x => x.ToString(System.Globalization.CultureInfo.InvariantCulture)))
 				+" for a fee change.");
+		}
+
+		///<summary>The secondary claims updateSecondaryClaimFees recalculated, logged by number (the program's ClaimEdit log is the API's).</summary>
+		private static void LogSecondaryClaims(long patNum,List<long> listClaimNums) {
+			if(listClaimNums.Count==0) {
+				return;
+			}
+			ApiLog.Write("CLAIMS-MOVE: updateSecondaryClaimFees recalculated the secondary claims "
+				+string.Join(",",listClaimNums.Select(x => x.ToString(System.Globalization.CultureInfo.InvariantCulture)))
+				+" for a fee change (patient "+patNum.ToString(System.Globalization.CultureInfo.InvariantCulture)+").");
 		}
 
 		///<summary>E6: Set Complete's ClaimProcs.SetProvForProc with the claims area served: the API set the provider on the procedure's rows in the

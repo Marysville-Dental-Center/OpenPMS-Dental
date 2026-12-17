@@ -1942,7 +1942,7 @@ namespace OpenPmsDentalBusiness {
 				}
 			}
 			Sync(listProcNew,listProcOrig);
-			//CLAIMS-MOVE-11 (E5): with the claims area served, the secondary claims' fee update through recomputeClaimEstimates (ProcFeeOld).
+			//CLAIMS-MOVE-11 (E5, G31): with the claims area served, the secondary claims' fee update through updateSecondaryClaimFees.
 			bool isClaimsAreaServed=isUpdatingFees && ClaimsOutsideRouted.IsServedNow();
 			if(isClaimsAreaServed) {
 				ClaimEstimatesRouted.UpdateSecondaryClaimsForFeeChange(apt.PatNum,listProcNew.Select((x,i) => (x,listProcOrig[i].ProcFee)).ToList());
@@ -2103,7 +2103,7 @@ namespace OpenPmsDentalBusiness {
 							procCur,procFeeHelper.ListBenefitsPrimary,procFeeHelper.ListFees);
 					}
 					Update(procCur,procOld);//Update fields if needed.
-					//CLAIMS-MOVE-11 (E5): with the claims area served, the secondary claims' fee update through recomputeClaimEstimates (ProcFeeOld).
+					//CLAIMS-MOVE-11 (E5, G31): with the claims area served, the secondary claims' fee update through updateSecondaryClaimFees.
 					bool isFeeUpdateServed=doUpdateProcFees && ClaimsOutsideRouted.IsServedNow();
 					if(isFeeUpdateServed) {
 						ClaimEstimatesRouted.UpdateSecondaryClaimsForFeeChange(procCur.PatNum,

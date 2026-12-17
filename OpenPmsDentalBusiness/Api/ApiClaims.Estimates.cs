@@ -38,6 +38,13 @@ namespace OpenPmsDentalBusiness.Api {
 			return Send<RecomputeClaimEstimatesResponse>(new ApiCall(ApiOperations.RecomputeClaimEstimates) { Body=recomputeClaimEstimatesRequest }).Value
 				?? new RecomputeClaimEstimatesResponse();
 		}
+
+		///<summary>updateSecondaryClaimFees (G31): ClaimFeeForSecondary.UpdateForProcFeeChange alone, under ClaimUpdateFeeForSecondary, with no
+		///recompute; answers with the secondary claims the API recalculated. Throws ApiException.</summary>
+		public static UpdateSecondaryClaimFeesResponse UpdateSecondaryClaimFees(UpdateSecondaryClaimFeesRequest updateSecondaryClaimFeesRequest) {
+			return Send<UpdateSecondaryClaimFeesResponse>(new ApiCall(ApiOperations.UpdateSecondaryClaimFees) { Body=updateSecondaryClaimFeesRequest }).Value
+				?? new UpdateSecondaryClaimFeesResponse();
+		}
 		#endregion Estimates
 	}
 }

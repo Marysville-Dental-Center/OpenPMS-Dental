@@ -231,13 +231,27 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(0,B.ClaimEstimatesRouted.UpdateSecondaryClaimsForFeeChange(12,
 				new List<(B.Procedure procedure,double procFeeOld)> { (new B.Procedure { ProcNum=50,ProcFee=80 },80) }).Count);
 			Assert.AreEqual(0,Fake.Calls.Count);
-			Fake.AnswerJson("recomputeClaimEstimates",new RecomputeClaimEstimatesResponse { SecondaryClaimNums=new List<long> { 91 } });
+			Fake.AnswerJson("updateSecondaryClaimFees",new UpdateSecondaryClaimFeesResponse { SecondaryClaimNums=new List<long> { 91 } });
 			List<long> listClaimNums=B.ClaimEstimatesRouted.UpdateSecondaryClaimsForFeeChange(12,new List<(B.Procedure procedure,double procFeeOld)> {
 				(new B.Procedure { ProcNum=50,ProcFee=80 },80),(new B.Procedure { ProcNum=51,ProcFee=90 },70) });
 			CollectionAssert.AreEqual(new List<long> { 91 },listClaimNums);
-			JsonObject body=Fake.Calls.Single().BodyJson!.AsObject();
-			CollectionAssert.AreEqual(new[] { 51L },body["ProcNums"]!.AsArray().Select(x => (long)x!).ToArray());
-			Assert.AreEqual(70m,(decimal)body["ProcedureOptions"]![0]!["ProcFeeOld"]!);
+			Assert.AreEqual("updateSecondaryClaimFees",Fake.Calls.Single().OperationId,"G31: the fee update alone, no recompute.");
+			JsonArray arrayProcedures=Fake.Calls.Single().BodyJson!["Procedures"]!.AsArray();
+			Assert.AreEqual(1,arrayProcedures.Count,"Only the procedure whose fee changed.");
+			Assert.AreEqual(51L,(long)arrayProcedures[0]!["ProcNum"]!);
+			Assert.AreEqual(70m,(decimal)arrayProcedures[0]!["ProcFeeOld"]!);
+		}
+
+		[TestMethod]
+		public void UpdateSecondaryClaimsForFeeChange_MoreThanAThousand_InCallsOfAThousand() {
+			Fake.AnswerJson("updateSecondaryClaimFees",new UpdateSecondaryClaimFeesResponse { SecondaryClaimNums=new List<long> { 91 } });
+			List<(B.Procedure procedure,double procFeeOld)> listProcedures=Enumerable.Range(1,1001)
+				.Select(x => (new B.Procedure { ProcNum=x,ProcFee=90 },70.0)).ToList();
+			List<long> listClaimNums=B.ClaimEstimatesRouted.UpdateSecondaryClaimsForFeeChange(12,listProcedures);
+			Assert.AreEqual(2,Fake.Calls.Count);
+			Assert.AreEqual(1000,Fake.Calls[0].BodyJson!["Procedures"]!.AsArray().Count);
+			Assert.AreEqual(1,Fake.Calls[1].BodyJson!["Procedures"]!.AsArray().Count);
+			CollectionAssert.AreEqual(new List<long> { 91,91 },listClaimNums);
 		}
 
 		[TestMethod]

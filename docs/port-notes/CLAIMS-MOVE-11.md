@@ -60,19 +60,25 @@ With the claims switch true:
 
 - **Add Estimate** saves the row with the values `ComputeBaseEst` computes at once (the program kept them in memory until the Claim
   Procedure window's OK, and its Cancel deleted the row it had inserted); the window's loop list is not sent (the operation takes none).
-- **The secondary claims' fee update without a recompute** (the appointment's provider and fee update, Edit All Procedures for a procedure
-  whose date did not change) recomputes the procedures' estimates too: `ProcedureOptions` come only with a recompute (G31, asked).
+>>>END
+
 - **The ERA claim payment window's save** checks the grid's values before the overpaid procedures (the program the other way round), as
   Split Procs already did.
 - **A merge's Retry** is new: the program wrote the claims in the same database work and had nothing to retry; No leaves the claims with
   the old reference (logged).
 - The medical EOB file picked is attached after the write (as recorded in [CLAIMS-MOVE-6](CLAIMS-MOVE-6.md)).
 
-## Missing from the specification
+## Follow-up: the secondary claims' fee update alone (G31)
 
-- **G31:** a way to run only the secondary claims' fee update for a procedure whose fee changed, without recomputing its estimates, for
-  example `recomputeClaimEstimates` with an `OptionsOnly` flag, or an operation of its own (`ProcNum`, `ProcFeeOld`; answers
-  `SecondaryClaimNums`).
+OpenPMS-Dental-API 08f70f0 answers G31 with **updateSecondaryClaimFees** (`Procedures` `ProcNum`, `ProcFeeOld`; answers
+`SecondaryClaimNums`): `ClaimFeeForSecondary.UpdateForProcFeeChange` alone, under `ClaimUpdateFeeForSecondary`, with the ClaimEdit log
+and no recompute. Where the program runs that update without a recompute (the appointment's provider and fee update,
+`Procedures.SetProvidersInAppointment` and `UpdateProcsInApptHelper`; Edit All Procedures for a procedure whose date did not change),
+`ClaimEstimatesRouted.UpdateSecondaryClaimsForFeeChange` now calls it, for the procedures whose fee changed only, in calls of at most
+1000. The deviation "recomputes the procedures' estimates too" is gone. `ApiClaims.OperationIds` holds 64.
+
+Tests: `ClaimsLastGapsApiTests` (the call carries only the changed fees; more than 1000 procedures go in calls of 1000) and the switch
+test's count.
 
 ## Tests
 

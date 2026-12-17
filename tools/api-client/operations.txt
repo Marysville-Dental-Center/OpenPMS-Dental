@@ -451,3 +451,5 @@ createClaimProcEstimate
 createInsuranceAdjustment
 requestEligibility
 deleteEligibilityRequest
+# CLAIMS-MOVE G31 (OpenPMS-Dental-API 08f70f0): the secondary claims' fee update without a recompute.
+updateSecondaryClaimFees

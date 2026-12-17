@@ -312,7 +312,7 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>CLAIMS-MOVE-11 (E5): the secondary claims' fee update of the procedures whose fee this save changed and that the save did not
-		///recompute (listProcNumsDone: those it did, with their ProcFeeOld), through recomputeClaimEstimates; a refusal shown in the API's words.
+		///recompute (listProcNumsDone: those it did, with their ProcFeeOld), through updateSecondaryClaimFees (G31); a refusal shown in the API's words.
 		///</summary>
 		private void UpdateSecondaryClaimsRouted(List<long> listProcNumsDone) {
 			List<(Procedure procedure,double procFeeOld)> listProcedures=new List<(Procedure procedure,double procFeeOld)>();
@@ -329,7 +329,7 @@ namespace OpenPmsDental {
 				ClaimEstimatesRouted.UpdateSecondaryClaimsForFeeChange(listProcedures[0].procedure.PatNum,listProcedures);
 			}
 			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
-				OpenPmsDentalBusiness.Api.ApiLog.Write("CLAIMS-MOVE: recomputeClaimEstimates (fee change) refused: "+ex.ToLogLine());
+				OpenPmsDentalBusiness.Api.ApiLog.Write("CLAIMS-MOVE: updateSecondaryClaimFees refused: "+ex.ToLogLine());
 				MessageBox.Show(this,ClaimsAreaRouted.GetUserText(ex));
 			}
 		}
@@ -495,7 +495,7 @@ namespace OpenPmsDental {
 				ClaimProcs.UpdateMany(listClaimProcsAll);//Does not contain new claimProcs.
 			}
 			if(isClaimsAreaServed) {
-				//CLAIMS-MOVE-11 (E5): the procedures not recomputed above (their date did not change) through recomputeClaimEstimates with ProcFeeOld.
+				//CLAIMS-MOVE-11 (E5, G31): the procedures not recomputed above (their date did not change) through updateSecondaryClaimFees.
 				UpdateSecondaryClaimsRouted(listProcNumsFeeUpdatedServed);
 			}
 			if(!isClaimsAreaServed) {
