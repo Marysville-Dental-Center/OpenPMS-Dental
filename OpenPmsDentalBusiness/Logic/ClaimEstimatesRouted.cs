@@ -28,6 +28,9 @@ namespace OpenPmsDentalBusiness {
 			RecomputeClaimEstimatesResponse recomputeClaimEstimatesResponse=ApiClaims.RecomputeEstimates(
 				ApiClaims.MakeRecomputeRequest(patNum,new[] { proc.ProcNum },isInitialEntry,isClaimProcRemoveNeeded,useProcDateOnProc));
 			claimProcs=ReadBack(patNum,new List<long> { proc.ProcNum },claimProcs,recomputeClaimEstimatesResponse,isClaimProcRemoveNeeded);
+			if(SetTaxAmtsFromResponse(new List<Procedure> { proc },recomputeClaimEstimatesResponse)) {
+				return;
+			}
 			if(proc.ProcStatus==ProcStat.TP && !IsCopiedForHygieneFee(proc)) {
 				//As the program's code ends: the sales tax estimate of a treatment-planned procedure, from its write-offs (a computation, no write).
 				proc.TaxAmt=SalesTaxProcs.IsSalesTaxProc(proc) ? 0 : ClaimProcs.ComputeSalesTax(proc,claimProcs,true);
@@ -48,11 +51,30 @@ namespace OpenPmsDentalBusiness {
 			//The program's loop passes its own local copy of the list by ref: an added row replaces that copy, never the caller's list, so the
 			//caller's list is only ever updated in place.
 			ReadBack(patNum,listProcNums,claimProcs,recomputeClaimEstimatesResponse,isClaimProcRemoveNeeded);
+			if(SetTaxAmtsFromResponse(procs,recomputeClaimEstimatesResponse)) {
+				return;
+			}
 			for(int i=0;i<procs.Count;i++) {
 				if(procs[i].ProcStatus==ProcStat.TP && listProcNums.Contains(procs[i].ProcNum) && !IsCopiedForHygieneFee(procs[i])) {
 					procs[i].TaxAmt=SalesTaxProcs.IsSalesTaxProc(procs[i]) ? 0 : ClaimProcs.ComputeSalesTax(procs[i],claimProcs,true);
 				}
 			}
+		}
+
+		///<summary>G14 (OpenPMS-Dental-API 7897e7e): the API saves a treatment-planned procedure's sales tax estimate itself and answers it (TaxAmts);
+		///the caller's procedures named there take it in memory, so a caller's own later save writes the same value (design section 7, deviation).
+		///False when the API answered none (the program's computation in memory runs, as before).</summary>
+		public static bool SetTaxAmtsFromResponse(List<Procedure> listProcedures,RecomputeClaimEstimatesResponse recomputeClaimEstimatesResponse) {
+			if(recomputeClaimEstimatesResponse.TaxAmts==null) {
+				return false;
+			}
+			for(int i=0;i<listProcedures.Count;i++) {
+				RecomputeClaimEstimatesResponseTaxAmtsItem? taxAmtsItem=recomputeClaimEstimatesResponse.TaxAmts.FirstOrDefault(x => x.ProcNum==listProcedures[i].ProcNum);
+				if(taxAmtsItem!=null) {
+					listProcedures[i].TaxAmt=(double)taxAmtsItem.TaxAmt;
+				}
+			}
+			return true;
 		}
 
 		///<summary>The caller's list after the API's write, as the program's code leaves it: a row of these procedures the list does not hold (an

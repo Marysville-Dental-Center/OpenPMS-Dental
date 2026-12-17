@@ -12,7 +12,8 @@ the specification (OpenPMS-Dental-API), generated in the client (6e04c4d5f).
   `UseProcDateOnProc` (left out when false).
 - **What the caller's list holds after it,** as the program leaves it: rows updated in place (the same objects); the patient's rows read
   again when a row was added; deleted rows taken out only with `isClaimProcRemoveNeeded`; a treatment-planned procedure's `TaxAmt` set
-  from the rows (not for the hygiene fee's copy).
+  from the API's answer (`TaxAmts`, OpenPMS-Dental-API 7897e7e: the API saves it, a deviation of the design's section 7), or, when the
+  answer has none, from the rows (not for the hygiene fee's copy).
 - With the switch false, or `saveToDb` false, nothing changes.
 - **Tests:** `OpenPmsApiTests.ClaimEstimatesApiTests` (7: the body and the in-place update with the deleted row taken out; false flags
   left out and deleted rows kept; an added row reads the patient's rows; `ComputeEstimatesForAll` in one call with and without the labs; a

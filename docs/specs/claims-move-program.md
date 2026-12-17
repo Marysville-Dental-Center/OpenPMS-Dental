@@ -215,7 +215,8 @@ from 7 more. The routing is inside the two methods, so these keep their code; ea
 `recomputeClaimEstimates` instead of the program's estimate code (`ClaimEstimatesRouted`), then mirror what the program leaves in the
 caller's list: rows updated in place (the same objects, by `ClaimProcNum`); when a row was added, the patient's rows read again (the
 program's `ClaimProcs.Refresh`); deleted rows taken out only with `isClaimProcRemoveNeeded`; a treatment-planned procedure's `TaxAmt` set
-from the rows as the program sets it (not for the hygiene copy). The short overload always saves. `saveToDb` false is left unchanged
+from the API's answer (`TaxAmts`; the deviation below), or from the rows as the program sets it when the answer has none (not for the
+hygiene copy). The short overload always saves. `saveToDb` false is left unchanged
 (section 4.1: **previewClaimEstimates**, CLAIMS-MOVE-8).
 
 **The audit of the saving calls (2026-12-16).** The API reads the database, so a saving call must come after the procedure (and its plan
@@ -239,7 +240,14 @@ rows) are saved:
   would get the API's own reading of the database: Ortho Auto Claims (one plan and `isForOrtho`), HL7's `ProcessPR1` (empty plan lists),
   and the callers that pass `histList` and `loopList` (Edit Appointment's Add, `AddProcHelper`, `MenuItemSetSelectedProcsStatus`,
   `SetCompleteInApptInList`, Edit Procedure's close, which also takes the procedure's own rows out of the history). The specification must
-  say the API's history and loop match these (gap G13), or take them.
+  say the API's history and loop match these (gap G13), or take them. Answered (bffdbba, 7897e7e): `PlanNums`, `IsForOrtho`, `History`,
+  `Cumulative`, `ExcludeOwnHistory`, `HistoryDate` and `IgnoreExistingClaimProcs` (section 8, G13); CLAIMS-MOVE-8 sends them from these callers.
+
+**Deviation: the sales tax estimate (7897e7e).** The program computes a treatment-planned procedure's `TaxAmt` after the estimates and
+leaves it to the caller, which saves it with the procedure (or not). With the switch true the API saves it itself and answers it
+(`TaxAmts`); the routed path sets it on the caller's procedure in memory from the answer (`ClaimEstimatesRouted.SetTaxAmtsFromResponse`;
+an answer without `TaxAmts` keeps the program's computation in memory). A routed caller must not write `TaxAmt` again: one that saves the
+procedure afterwards writes the same value, and one that saved nothing now has the tax saved. The API's design records the same deviation.
 
 | File | Methods (calls) |
 |---|---|
@@ -263,7 +271,8 @@ The writers section 4 found with no operation were sent to the specification's s
 specification answers them in OpenPMS-Dental-API 45e710c, generated in the client on `main` (bc5e25155). Each writer stays on the
 program's code until its piece is built, and with the switch true it is never written directly (no table of the area is ever written by
 two). C1 to C3 were the client's (6e04c4d5f); C4 is answered by the row operations (`getClaimTracking`, e1f815827), G13 by OpenPMS-Dental-API
-bffdbba (pinned in 2b4007899). G14 to G19 are open (2026-12-16).
+bffdbba (pinned in 2b4007899) and 7897e7e (pinned in b70f4dd2d; the specification's commit calls it G14, not this table's G14). G14 to G19
+are open (2026-12-16).
 
 | # | Writer | Operation |
 |---|---|---|
@@ -283,7 +292,7 @@ bffdbba (pinned in 2b4007899). G14 to G19 are open (2026-12-16).
 | G10 | Batch Insurance Payment's row order (`SetPaymentRow`) | **setClaimPaymentRowOrder** |
 | G11 | Income transfers and the family balancer (`TransferClaimsPayAsTotal` with its `ZZZFIX` step, `InsertInsOverpayResult`), payment plan delete (`PayPlans.Delete`'s claimproc step) | **transferClaimsPayAsTotal**, **transferInsuranceOverpayments**, **detachClaimProcsFromPayPlan** |
 | G12 | Database maintenance's claim checks | **runClaimsMaintenanceCheck** (`Mode` `Check` or `Fix`, one of 36 `ClaimsMaintenanceCheckName`s; Fix writes `dbmlog` as the program does); the report-only checks stay the program's |
-| G13 | The estimate callers' extra arguments (section 7: one plan and `isForOrtho`, empty plan lists, `histList` and `loopList`) | **recomputeClaimEstimates**' optional `PlanNums` (null: the current plans; an empty list: none), `IsForOrtho`, `History`, `Cumulative` (the loop list, in `ProcNums` order) and `ExcludeOwnHistory` (Edit Procedure's close), each defaulting to the program's call without it (bffdbba) |
+| G13 | The estimate callers' extra arguments (section 7: one plan and `isForOrtho`, empty plan lists, `histList` and `loopList`) | **recomputeClaimEstimates**' optional `PlanNums` (null: the current plans; an empty list: none), `IsForOrtho`, `History`, `Cumulative` (the loop list, in `ProcNums` order) and `ExcludeOwnHistory` (Edit Procedure's close), each defaulting to the program's call without it (bffdbba); then `HistoryDate` (default today; `SetCompleteInApptInList` passes the appointment's date, as `Procedures.cs` does) and `IgnoreExistingClaimProcs` (the program's empty claim procedure list: Edit Procedure's `FormProcEdit.cs` 1564-1570, `Appointments.cs` 3194, 4127 and 4138, Ortho Auto Claims' `FormOrthoAutoClaims.cs` 174), and the answer's `TaxAmts` (7897e7e) |
 | G14 *(open)* | The Account's New Claim (`CreateClaimFromWrapper`, verbose) makes the primary, opens Edit Claim on it, and makes the secondary (`H`) and tertiary (`U`) only after its OK, then asks the medical EOB and secondary questions when the primary was received there; a Cancel makes none of them. The Primary menu item makes the primary alone. **createClaimsFromProcedures** with `P` makes them all at once | a way to make the lead claim alone and the later ones after it, for example `Step`: `Lead` (the primary, or medical as the program picks it) or `Others` (the secondary and tertiary after the lead claim, with its questions), absent for all at once as now; refused with the switch true, for a patient with a later dental plan, until then |
 | G15 *(open)* | Receiving a sent or printed claim as no payment when the practice auto-receives claims without assignment (`InsAutoReceiveNoAssign`, `Claims.ReceiveAsNoPaymentIfNeeded`, after Send Claims' Send, Print and Preview, Edit Claim's Send and Print, the secondary prompt's send), and the secondary prompt after it (`ClaimL.PromptForPrimaryOrSecondaryClaim`) | **sendClaims** and **markClaimsPrinted** doing the receive as the program does, then asking the secondary prompt as a `409` `question` (with `Answers` on their requests); until then the program writes nothing and the claim stays sent |
 | G16 *(open)* | What the ERA window's match writes besides the match (`Etrans835Attaches.CreateForClaim`): the claimprocs already entered from that ERA claim keep their ERA link (`ClaimProcs.UpdateEtrans835AttachNum`), the claim's empty `OrigRefNum` takes the ERA claim's payer claim number (`PayerClaimNumbers.Take`, CLP07); and the claim identifier when the user picked the claim by hand (`FormEtrans835Edit.ClaimSelectionHelper`: `Claims.UpdateClaimIdentifier`; `ClaimUpdate` has no `ClaimIdentifier`) | **attachEraClaim** stating the first two, and an optional `ClaimIdentifier` on its request; until then the program writes no identifier with the switch true |

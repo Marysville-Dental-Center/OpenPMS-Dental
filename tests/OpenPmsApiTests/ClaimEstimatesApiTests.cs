@@ -104,6 +104,18 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
+		public void ComputeEstimates_TaxAmtsAnswered_TheProceduresTaxInMemoryFromThem() {
+			//G14 (OpenPMS-Dental-API 7897e7e): the API saves a treatment-planned procedure's sales tax estimate and answers it.
+			List<B.ClaimProc> listClaimProcs=new List<B.ClaimProc>();
+			Fake.AnswerJson("recomputeClaimEstimates",new RecomputeClaimEstimatesResponse {
+				TaxAmts=new List<RecomputeClaimEstimatesResponseTaxAmtsItem> { new RecomputeClaimEstimatesResponseTaxAmtsItem { ProcNum=PROC_NUM,TaxAmt=4.25m } } });
+			B.Procedure procedure=Proc(PROC_NUM);
+			procedure.ProcStatus=B.ProcStat.TP;
+			ComputeEstimates(procedure,ref listClaimProcs,isInitialEntry:false,isClaimProcRemoveNeeded:false,useProcDateOnProc:false);
+			Assert.AreEqual(4.25,procedure.TaxAmt);
+		}
+
+		[TestMethod]
 		public void ComputeEstimates_FalseFlagsLeftOut_DeletedRowsKeptAsTheProgramKeepsThem() {
 			List<B.ClaimProc> listClaimProcs=new List<B.ClaimProc> { Row(12,PROC_NUM,20) };
 			Fake.AnswerJson("recomputeClaimEstimates",new RecomputeClaimEstimatesResponse { Deleted=new List<long> { 12 } });
