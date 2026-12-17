@@ -77,7 +77,14 @@ namespace OpenPmsDental {
 			if(MessageBox.Show(msgText,"",MessageBoxButtons.OKCancel)!=DialogResult.OK)	{
 				return;
 			}
-			long rowsChanged=Providers.Merge(PIn.Long(textProvNumFrom.Text),PIn.Long(textProvNumInto.Text));
+			long rowsChanged;
+			try {
+				rowsChanged=Providers.Merge(PIn.Long(textProvNumFrom.Text),PIn.Long(textProvNumInto.Text));
+			}
+			catch(ClaimsAreaFailedException ex) {//CLAIMS-MOVE-12 (F2): the OpenPMS API's part failed first; nothing was merged.
+				MessageBox.Show(ex.Message);
+				return;
+			}
 			string logText=Lan.g(this,"Providers merged")+": "+textAbbrFrom.Text+" "+Lan.g(this,"merged into")+" "+textAbbrInto.Text+".\r\n"
 			+Lan.g(this,"Rows changed")+": "+POut.Long(rowsChanged);
 			SecurityLogs.MakeLogEntry(EnumPermType.ProviderMerge,0,logText);

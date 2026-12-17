@@ -121,6 +121,21 @@ namespace OpenPmsDentalBusiness {
 			return listClaimNums;
 		}
 
+		///<summary>CLAIMS-MOVE-12 (F6): UpdateSecondaryClaimsForFeeChange where the program's own update could not fail (the appointment's provider
+		///and fee change, after the procedures are saved): a failure is logged with the IDs and shown in the API's words, and the caller goes on;
+		///the secondary claims keep their fees. Returns the secondary claims recalculated (none on a failure).</summary>
+		public static List<long> UpdateSecondaryClaimsForFeeChangeShown(long patNum,List<(Procedure procedure,double procFeeOld)> listProcedures) {
+			try {
+				return UpdateSecondaryClaimsForFeeChange(patNum,listProcedures);
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("CLAIMS-MOVE: updateSecondaryClaimFees for patient "+patNum.ToString(System.Globalization.CultureInfo.InvariantCulture)
+					+" failed: "+ex.ToLogLine()+"; the secondary claims keep their fees.");
+				ClaimsOutsideRouted.ShowFailure(ex);
+				return new List<long>();
+			}
+		}
+
 		///<summary>The secondary claims a recompute with ProcFeeOld recalculated, logged by number (the program's ClaimEdit log is the API's).</summary>
 		private static void LogSecondaryClaims(RecomputeClaimEstimatesResponse recomputeClaimEstimatesResponse) {
 			if((recomputeClaimEstimatesResponse.SecondaryClaimNums?.Count??0)==0) {

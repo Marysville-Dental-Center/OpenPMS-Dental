@@ -35,6 +35,37 @@ namespace OpenPmsDentalBusiness {
 			return ReadNewestEtrans(claimNum);
 		}
 
+		///<summary>CLAIMS-MOVE-12 (F11): Send Claims' Undo with the claims area served: every selected transaction in one undoClaimSends call (it takes a
+		///list), as the program's loop undoes each. False with errorText in the API's words when refused (nothing undone), logged with the IDs.</summary>
+		public static bool Undo(List<long> listEtransNums,out string errorText) {
+			errorText="";
+			try {
+				ApiClaims.UndoClaimSends(listEtransNums);
+				return true;
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("CLAIMS-MOVE: undoClaimSends for etrans "+string.Join(",",listEtransNums.Select(x => x.ToString(CultureInfo.InvariantCulture)))
+					+" refused: "+ex.ToLogLine());
+				errorText=ClaimsAreaRouted.GetUserText(ex);
+				return false;
+			}
+		}
+
+		///<summary>CLAIMS-MOVE-12 (F12): a print's Etranss.SetClaimSentOrPrinted (markClaimsPrinted with the claims area served), after the paper is out:
+		///a failure is logged with the claim's number and shown through actionShow in the API's words, and the caller goes on (the next claim).
+		///False when it failed.</summary>
+		public static bool SetClaimPrintedShown(Action actionMark,long claimNum,Action<string> actionShow) {
+			try {
+				actionMark();
+				return true;
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("CLAIMS-MOVE: markClaimsPrinted for claim "+claimNum.ToString(CultureInfo.InvariantCulture)+" refused: "+ex.ToLogLine());
+				actionShow(ClaimsAreaRouted.GetUserText(ex));
+				return false;
+			}
+		}
+
 		///<summary>Eclaims.SendBatch: sendClaims sends the batch (the 837, its number, transactions and the claims marked sent), receives the sent claims
 		///as no payment when needed and asks the next insurance question before anything is written (G15); the queue items are then marked sent in
 		///memory as the program's code marks them. A refusal goes to actionShow in the API's words and nothing is sent. True when sent.</summary>

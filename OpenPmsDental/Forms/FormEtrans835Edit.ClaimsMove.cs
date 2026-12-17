@@ -32,16 +32,37 @@ namespace OpenPmsDental {
 			return ClaimsEraRouted.GetClaimIdentifierPicked(hx835_Claim.ClaimTrackingNumber);
 		}
 
-		///<summary>Whether the claims area is served; an API that owns it and does not answer is shown and counts as served (nothing is written).
-		///</summary>
-		private bool IsClaimsAreaServedShown() {
+		///<summary>Whether the claims area is served. CLAIMS-MOVE-12 (F13): null when the API owns it and does not answer, which is shown here, so the
+		///caller stops (nothing is written, and nothing else is shown).</summary>
+		private bool? IsClaimsAreaServedShown() {
 			try {
 				return ApiClaims.IsClaimsAreaServed();
 			}
 			catch(ApiException ex) {
 				MessageBox.Show(this,ex.Message);
+				return null;
+			}
+		}
+
+		///<summary>CLAIMS-MOVE-12 (F10): one of the window's match or detach writes (Etrans835Attaches.CreateForClaim, DetachEraClaim, routed through
+		///attachEraClaim and detachEraClaim with the area served); a failure is logged and shown in the API's words. False when it failed.</summary>
+		private bool RunEraClaimWrite(System.Action action,Hx835_Claim hx835_Claim,string what) {
+			try {
+				action();
 				return true;
 			}
+			catch(ApiException ex) {
+				ApiLog.Write("CLAIMS-MOVE: "+what+" for etrans "+EtransCur.EtransNum+" ERA claim "+hx835_Claim.ClpSegmentIndex+" failed: "+ex.ToLogLine());
+				MessageBox.Show(this,ClaimsAreaRouted.GetUserText(ex));
+				return false;
+			}
+		}
+
+		///<summary>CLAIMS-MOVE-12 (F10): after a write stopped partway, the grid filled again from the database (the rows written before it are kept).
+		///</summary>
+		private void FillClaimDetailsFromDb() {
+			RefreshFromDb();
+			FillClaimDetails();
 		}
 
 		///<summary>CLAIMS-MOVE-6 follow-up (G19): Auto Process through autoProcessEra, after the program's permission checks: the window then shows

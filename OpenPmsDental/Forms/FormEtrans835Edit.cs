@@ -316,12 +316,23 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"A matching claim was found, but the patient name the carrier sent does not match the patient on the claim.");
 			}
 			bool isReadOnly=true;
-			Etrans835Attaches.CreateForClaim(_x835,hx835_Claim,claim.ClaimNum,isAttachNeeded,_listEtrans835Attaches,claimIdentifierPicked:claimIdentifierPicked);
+			//CLAIMS-MOVE-12 (F10): with the claims area served, a refused match is shown in the API's words and the window stays as it was.
+			if(!RunEraClaimWrite(() => Etrans835Attaches.CreateForClaim(_x835,hx835_Claim,claim.ClaimNum,isAttachNeeded,_listEtrans835Attaches,claimIdentifierPicked:claimIdentifierPicked),
+				hx835_Claim,"attachEraClaim"))
+			{
+				return;
+			}
 			if(hx835_Claim.IsSplitClaim) {
 				//Sync ClaimNum for all split claims in the same group, based on user selection.
 				List<Hx835_Claim> listHx835_ClaimsOtherNotDetachedSplit=hx835_Claim.GetOtherNotDetachedSplitClaims();
 				for(int i=0;i<listHx835_ClaimsOtherNotDetachedSplit.Count;i++) {
-					Etrans835Attaches.CreateForClaim(_x835,listHx835_ClaimsOtherNotDetachedSplit[i],claim.ClaimNum,isAttachNeeded,_listEtrans835Attaches);
+					Hx835_Claim hx835_ClaimSplit=listHx835_ClaimsOtherNotDetachedSplit[i];
+					if(!RunEraClaimWrite(() => Etrans835Attaches.CreateForClaim(_x835,hx835_ClaimSplit,claim.ClaimNum,isAttachNeeded,_listEtrans835Attaches),
+						hx835_ClaimSplit,"attachEraClaim"))
+					{
+						FillClaimDetailsFromDb();//CLAIMS-MOVE-12 (F10): stopped at the first refusal; the matches made before it are kept.
+						return;
+					}
 				}
 			}
 			if(hx835_Claim.IsProcessed(_listHx835_ShortClaimProcs,_listEtrans835Attaches)) {
@@ -415,7 +426,12 @@ namespace OpenPmsDental {
 				if(claim==null) {//Claim not found and user did not select one.
 					return;
 				}
-				Etrans835Attaches.CreateForClaim(_x835,hx835_Claim,claim.ClaimNum,isAttachNeeded,_listEtrans835Attaches,claimIdentifierPicked:claimIdentifierPicked);
+				//CLAIMS-MOVE-12 (F10): with the claims area served, a refused match is shown in the API's words and nothing more is done.
+				if(!RunEraClaimWrite(() => Etrans835Attaches.CreateForClaim(_x835,hx835_Claim,claim.ClaimNum,isAttachNeeded,_listEtrans835Attaches,claimIdentifierPicked:claimIdentifierPicked),
+					hx835_Claim,"attachEraClaim"))
+				{
+					return;
+				}
 				if(FormClaimEdit.AddClaimCustomTracking(claim,hx835_Claim.GetRemarks())) {//A tracking status was chosen and the tracking status contains an error code.
 					List<int> listIndices=new List<int>();
 					listIndices.Add(index);
@@ -457,7 +473,13 @@ namespace OpenPmsDental {
 			for(int i=0;i<listGridIndices.Count;i++) {
 				GridRow row=gridClaimDetails.ListGridRows[listGridIndices[i]];
 				Hx835_Claim hx835_Claim=(Hx835_Claim)row.Tag;
-				Etrans835Attaches.DetachEraClaim(hx835_Claim);
+				//CLAIMS-MOVE-12 (F10): with the claims area served, stop at the first refusal (shown in the API's words); the rows detached before it are
+				//kept, and the grid is filled again from the database.
+				if(!RunEraClaimWrite(() => Etrans835Attaches.DetachEraClaim(hx835_Claim),hx835_Claim,"detachEraClaim")) {
+					gridClaimDetails.EndUpdate();
+					FillClaimDetailsFromDb();
+					return;
+				}
 				List<GridRow> listRows=new List<GridRow>();
 				listRows.Add(row);
 				List<Hx835_Claim> listHx835_Claims=new List<Hx835_Claim>();
@@ -485,7 +507,16 @@ namespace OpenPmsDental {
 			if(listClaimNums!=null) {
 				_x835.SetClaimNumsForUnattached(listClaimNums,listHx835_ClaimsDetached);//List are 1:1 and in same order
 				for(int i=0;i<listHx835_ClaimsDetached.Count;i++) {
-					Etrans835Attaches.CreateForClaim(_x835,listHx835_ClaimsDetached[i],listClaimNums[i],isNewAttachNeeded:true,_listEtrans835Attaches);
+					Hx835_Claim hx835_ClaimDetached=listHx835_ClaimsDetached[i];
+					long claimNumMatched=listClaimNums[i];
+					//CLAIMS-MOVE-12 (F10): with the claims area served, stop at the first refusal (shown in the API's words); the matches made before it
+					//are kept, and the grid is filled again from the database.
+					if(!RunEraClaimWrite(() => Etrans835Attaches.CreateForClaim(_x835,hx835_ClaimDetached,claimNumMatched,isNewAttachNeeded:true,_listEtrans835Attaches),
+						hx835_ClaimDetached,"attachEraClaim"))
+					{
+						FillClaimDetailsFromDb();
+						return;
+					}
 				}
 				List<GridRow> listRows=gridClaimDetails.ListGridRows
 					.Where(x =>
@@ -532,7 +563,11 @@ namespace OpenPmsDental {
 			if(doAutoDeposit && !Security.IsAuthorized(EnumPermType.DepositSlips,MiscData.GetNowDateTime().Date)) {
 				return;//An auto deposit would be created and the user does not have permission to create deposits.
 			}
-			if(IsClaimsAreaServedShown()) {//CLAIMS-MOVE-6 follow-up (G19): the status check, the log and the posting are autoProcessEra's
+			bool? isServedShown=IsClaimsAreaServedShown();
+			if(isServedShown==null) {
+				return;//CLAIMS-MOVE-12 (F13): the API owns the claims area and did not answer, as shown; nothing is written.
+			}
+			if(isServedShown.Value) {//CLAIMS-MOVE-6 follow-up (G19): the status check, the log and the posting are autoProcessEra's
 				AutoProcessRouted();
 				return;
 			}
@@ -581,7 +616,12 @@ namespace OpenPmsDental {
 			}
 			Cursor=Cursors.WaitCursor;
 			//CLAIMS-MOVE-6 follow-up (G17): with the claims area served, finalizeEraPayment with Partial makes the payment the windows finish.
-			bool isFinalized=IsClaimsAreaServedShown() ? FinalizeBatchRouted() : EtransL.FinalizeBatchPayment(_x835);
+			bool? isServedShown=IsClaimsAreaServedShown();
+			if(isServedShown==null) {//CLAIMS-MOVE-12 (F13): the API owns the claims area and did not answer, as shown; one message, nothing written.
+				Cursor=Cursors.Default;
+				return;
+			}
+			bool isFinalized=isServedShown.Value ? FinalizeBatchRouted() : EtransL.FinalizeBatchPayment(_x835);
 			if(!isFinalized) {
 				Cursor=Cursors.Default;
 				return;

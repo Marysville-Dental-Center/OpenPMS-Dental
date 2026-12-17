@@ -531,8 +531,11 @@ namespace OpenPmsDentalBusiness{
 			Db.NonQ(command);
 			if(ClaimsOutsideRouted.IsServedNow()) {
 				//CLAIMS-MOVE-9 (G8): etrans.CarrierNum and CarrierNum2 through reassignClaimReferences (Carrier), one call per carrier combined.
-				for(int i=0;i<listCarrierNumsToCombine.Count;i++) {
-					ClaimsOutsideRouted.ReassignReferences(Api.ApiClaims.ReferenceKindCarrier,listCarrierNumsToCombine[i],pickedCarrierNum);
+				//CLAIMS-MOVE-12 (F2): a carrier whose etrans the API did not move (refused, or Retry answered No) is kept, not deleted below.
+				List<long> listCarrierNumsMoved=ClaimsOutsideRouted.ReassignCarriers(listCarrierNumsToCombine,pickedCarrierNum);
+				if(listCarrierNumsMoved.Count<listCarrierNumsToCombine.Count) {
+					listCarrierNumsToCombine=listCarrierNumsMoved;
+					strCarrierNums=string.Join(",",listCarrierNumsToCombine.Select(x => POut.Long(x)));
 				}
 			}
 			else {
@@ -545,6 +548,9 @@ namespace OpenPmsDentalBusiness{
 			}
 			//Insert InsEditLogs============================================================================================================
 			InsEditLogs.InsertMany(listInsEditLogs);
+			if(listCarrierNumsToCombine.Count==0) {
+				return;//CLAIMS-MOVE-12 (F2): the API moved no carrier's etrans, so every carrier is kept.
+			}
 			//Delete Carriers===============================================================================================================
 			//Get all of the related carrier objects from the cache before they are deleted.
 			List<Carrier> listCarriersToCombine=GetCarriers(listCarrierNumsToCombine);

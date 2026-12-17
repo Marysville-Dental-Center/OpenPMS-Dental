@@ -88,7 +88,7 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void SubscriberDeleted_409_TheProgramsWordsAfterItsPrefix() {
 			Fake.AnswerProblem("reassignClaimReferences",409,"conflict","Subscriber has existing claims and so the subscriber cannot be deleted.");
-			ApplicationException ex=Assert.ThrowsExactly<ApplicationException>(() => B.ClaimsOutsideRouted.DeleteSubscriberClaimProcs(41,"Not allowed to delete: "));
+			ApplicationException ex=Assert.ThrowsExactly<B.ClaimsAreaFailedException>(() => B.ClaimsOutsideRouted.DeleteSubscriberClaimProcs(41,"Not allowed to delete: "));
 			Assert.AreEqual("Not allowed to delete: Subscriber has existing claims and so the subscriber cannot be deleted.",ex.Message);
 			JsonNode body=Fake.Calls.Single().BodyJson!;
 			Assert.AreEqual("SubscriberDeleted",(string)body["Kind"]!);
@@ -191,7 +191,7 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void DetachFromPayPlan_409_TheProgramsWordsAsApplicationException() {
 			Fake.AnswerProblem("detachClaimProcsFromPayPlan",409,"conflict","You cannot delete a payment plan with insurance payments attached.  Unattach the payments first.");
-			ApplicationException ex=Assert.ThrowsExactly<ApplicationException>(() => B.ClaimsOutsideRouted.DetachClaimProcsFromPayPlan(21));
+			ApplicationException ex=Assert.ThrowsExactly<B.ClaimsAreaFailedException>(() => B.ClaimsOutsideRouted.DetachClaimProcsFromPayPlan(21));
 			Assert.AreEqual("You cannot delete a payment plan with insurance payments attached.  Unattach the payments first.",ex.Message);
 			Assert.AreEqual(21L,(long)Fake.Calls.Single().BodyJson!["PayPlanNum"]!);
 		}

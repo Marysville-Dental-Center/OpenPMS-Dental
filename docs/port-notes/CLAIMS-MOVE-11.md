@@ -49,11 +49,12 @@ With the claims switch true:
 - **The ERA claim payment window's save** leaves the overpaid procedures check, the total rows check and the EOB totals question to
   `receiveEraClaim` (`overpaid_procedures`, `era_eob_totals`, asked in the program's words), as Split Procs leaves its checks to
   `splitEraClaim`; each is asked once.
-- **A merge's Retry:** when `reassignClaimReferences` fails after the program wrote its own tables (combine carriers, merge plans,
-  providers and referrals, a plan's insurance history move, a subscriber's plan change or delete), the program asks "The OpenPMS API could
-  not update the claims for this change. Retry?" (`ClaimsOutsideRouted.RunWithRetry`, its asker set at start-up). Yes calls again (the
-  operation is safe to repeat); No leaves the claims with the old reference, logged with the IDs only; for a subscriber's delete No stops
-  the delete, as the failure did before. A refusal (`409`, `422`) is not offered again.
+- **A merge's Retry:** when `reassignClaimReferences` fails (combine carriers, merge plans, providers and referrals, a plan's insurance
+  history move, a subscriber's plan change or delete), the program asks "The OpenPMS API could not update the claims for this change.
+  Retry?" (`ClaimsOutsideRouted.RunWithRetry`, its asker set at start-up). Yes calls again (the operation is safe to repeat); No leaves the
+  claims with the old reference, logged with the IDs only; for a subscriber's delete No stops the delete, as the failure did before.
+  Corrected in [CLAIMS-MOVE-12](CLAIMS-MOVE-12.md): Retry is offered only when the API did not answer or answered 5xx, 408 or 429, and the
+  provider and referral merges and a subscriber's delete call the API before the program's own writes.
 - The switch requires the four new operations (63).
 
 ## Deviations
@@ -62,8 +63,13 @@ With the claims switch true:
   Procedure window's OK, and its Cancel deleted the row it had inserted); the window's loop list is not sent (the operation takes none).
 - **The ERA claim payment window's save** checks the grid's values before the overpaid procedures (the program the other way round), as
   Split Procs already did.
-- **A merge's Retry** is new: the program wrote the claims in the same database work and had nothing to retry; No leaves the claims with
-  the old reference (logged).
+- **A merge's Retry** is new: the program wrote the claims in the same database work and had nothing to retry. Retry is offered only when
+  the API did not answer or answered 5xx, 408 or 429; any other refusal is shown in the API's words. The provider and referral merges and a
+  subscriber's delete call the API before the program's own writes, so a failure leaves them as they were. After a plan merge, a carrier
+  combine, a plan's insurance history move or a subscriber's plan change, the program's part is already written: No leaves the claims
+  (and, for a carrier, their etrans) pointing at the old plan or carrier, which the program has already merged away, logged with the IDs
+  only; fix them with a later merge or Database Maintenance. A carrier whose etrans were not moved is kept, not deleted
+  ([CLAIMS-MOVE-12](CLAIMS-MOVE-12.md)).
 - The medical EOB file picked is attached after the write (as recorded in [CLAIMS-MOVE-6](CLAIMS-MOVE-6.md)).
 
 ## Follow-up: the secondary claims' fee update alone (G31)

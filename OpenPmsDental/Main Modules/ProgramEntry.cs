@@ -128,6 +128,15 @@ namespace OpenPmsDental {
 			OpenPmsDentalBusiness.ClaimsNextInsurance.ActionPrintProgram=ClaimL.PrintClaimsChosenByQuestion;
 			//CLAIMS-MOVE-11: who is asked to retry when the OpenPMS API could not update the claims for a merge or move.
 			OpenPmsDentalBusiness.ClaimsOutsideRouted.FuncAskRetryProgram=text => MessageBox.Show(text,"",MessageBoxButtons.YesNo)==DialogResult.Yes;
+			//CLAIMS-MOVE-12: who shows the OpenPMS API's words when the claims area's part of a writer outside the windows failed and the writer goes on;
+			//from another thread it is shown on the main window's thread, without waiting.
+			OpenPmsDentalBusiness.ClaimsOutsideRouted.ActionShowProgram=text => {
+				if(formOpenDental.IsHandleCreated && formOpenDental.InvokeRequired) {
+					formOpenDental.BeginInvoke(() => MessageBox.Show(text));
+					return;
+				}
+				MessageBox.Show(text);
+			};
 			Exception submittedException=null;
 			Action<Exception,string> actionUnhandled=new Action<Exception,string>((e,threadName) => {
 				//FB-1: the crash report first, before anything that could fail or wait for the user.

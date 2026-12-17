@@ -230,6 +230,13 @@ namespace OpenPmsDentalBusiness{
 			}
 			string command;
 			DataTable table;
+			//CLAIMS-MOVE-9 (G8): reassignClaimReferences (SubscriberDeleted), which checks ValidateNoKeys again. CLAIMS-MOVE-12 (F1): before the coverage
+			//is dropped, so a failure (thrown as ApplicationException in the API's words) leaves the patplans and the subscriber as they were; the
+			//recompute of PatPlans.Delete then makes no estimates for the dropped coverage, the same end state.
+			bool isClaimsAreaServed=ClaimsOutsideRouted.IsServedNow();
+			if(isClaimsAreaServed) {
+				ClaimsOutsideRouted.DeleteSubscriberClaimProcs(insSubNum,Lans.g("FormInsPlan","Not allowed to delete: "));
+			}
 			//Remove from the patplan table just in case it is still there.
 			command="SELECT PatPlanNum FROM patplan WHERE InsSubNum = "+POut.Long(insSubNum);
 			table=Db.GetTable(command);
@@ -237,10 +244,7 @@ namespace OpenPmsDentalBusiness{
 				//benefits with this PatPlanNum are also deleted here
 				PatPlans.Delete(PIn.Long(table.Rows[i]["PatPlanNum"].ToString()));
 			}
-			if(ClaimsOutsideRouted.IsServedNow()) {//CLAIMS-MOVE-9 (G8): reassignClaimReferences (SubscriberDeleted), which checks ValidateNoKeys again.
-				ClaimsOutsideRouted.DeleteSubscriberClaimProcs(insSubNum,Lans.g("FormInsPlan","Not allowed to delete: "));
-			}
-			else {
+			if(!isClaimsAreaServed) {
 				command="DELETE FROM claimproc WHERE InsSubNum = "+POut.Long(insSubNum);//Will delete all estimates, but nothing else due to ValidateNoKeys()
 				Db.NonQ(command);
 			}
@@ -384,9 +388,11 @@ namespace OpenPmsDentalBusiness{
 		}
 
 		///<summary>This will assign all PlanNums to new value when Create New Plan If Needed is selected and there are multiple subscribers to a plan and an inssub object has been updated to point at a new PlanNum.  The PlanNum values need to be reflected in the claim, claimproc, payplan, and etrans tables, since those all both store inssub.InsSubNum and insplan.PlanNum.</summary>
-		public static void SynchPlanNumsForNewPlan(InsSub insSub) {
+		///<param name="isPlanChanged">CLAIMS-MOVE-12: whether the save moved the subscriber to another plan; false only changes how a failure of the
+		///claims area's part is reported with the area served.</param>
+		public static void SynchPlanNumsForNewPlan(InsSub insSub,bool isPlanChanged=true) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),insSub);
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),insSub,isPlanChanged);
 				return;
 			}
 			//insbluebook.PlanNum (insbluebook.GroupNum and insbluebook.CarrierNum will be updated in FormInsPlan as needed)
@@ -416,7 +422,10 @@ namespace OpenPmsDentalBusiness{
 				+"WHERE payplan.InsSubNum="+POut.Long(insSub.InsSubNum)+" AND payplan.PlanNum!="+POut.Long(insSub.PlanNum);
 			Db.NonQ(command);
 			if(isClaimsAreaServed) {
-				ClaimsOutsideRouted.ReassignReferences(Api.ApiClaims.ReferenceKindSubscriberPlan,insSub.InsSubNum,insSub.PlanNum);
+				//CLAIMS-MOVE-12 (F4): a refusal is shown in the API's words and the save goes on (the program's UPDATEs could not fail); with the plan
+				//unchanged (the statements only repair drift) a failure a retry can change is logged only, with no question.
+				ClaimsOutsideRouted.TryReassignReferences(Api.ApiClaims.ReferenceKindSubscriberPlan,insSub.InsSubNum,insSub.PlanNum,null,out _,
+					isOutageQuiet:!isPlanChanged);
 				return;
 			}
 			//etrans.PlanNum, only used if EtransType.BenefitInquiry270 and BenefitResponse271 and Eligibility_CA.
@@ -568,6 +577,13 @@ namespace OpenPmsDentalBusiness{
 				//The inssub points to an invalid plan, attempt to delete sub
 				InsSubs.Delete(insSub.InsSubNum);
 				SecurityLogs.MakeLogEntry(EnumPermType.InsPlanEditSub,subscriberNum,"Deleted inssub with invalid insplan attached.");
+			}
+			catch(ClaimsAreaFailedException ex) {
+				//CLAIMS-MOVE-12 (F1): the OpenPMS API could not delete the subscriber's claim procedures, so nothing was dropped: the repair stops here
+				//(no blank plan), logged with the IDs only, and is tried again the next time the plans are read.
+				Api.ApiLog.Write("CLAIMS-MOVE: the repair of subscriber "+POut.Long(insSubNum)+" (invalid plan) stopped: "
+					+(ex.InnerException as Api.ApiException)?.ToLogLine());
+				return false;
 			}
 			catch(Exception ex) {
 				ex.DoNothing();

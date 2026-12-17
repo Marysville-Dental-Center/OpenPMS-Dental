@@ -356,7 +356,9 @@ namespace OpenPmsDentalBusiness {
 		///- An Existing Other procedure on another day: its date and its claimprocs' dates move (claimprocs of this plan become InsHist), or it gets an
 		///InsHist claimproc when it has none, then the recall is recalculated (INFERRED: 24.3 only did this for new procedures).
 		///A new procedure needs a valid HistProcCode; without one nothing is saved and InvalidCode is returned. doSynchRecalls false leaves the recall to
-		///the caller, which synchs it once after several dates (InsHistDates.ApplyActions).</summary>
+		///the caller, which synchs it once after several dates (InsHistDates.ApplyActions).
+		///CLAIMS-MOVE-12 (F7): with the claims area served, a failure of the OpenPMS API's part throws ClaimsAreaFailedException in its words: for a
+		///new procedure after deleting it again; for a moved one after the recall (its date is saved, its claimprocs keep theirs).</summary>
 		public static InsHistSaveResult InsertOrUpdateProcedure(Patient patient,InsHistCategory insHistCategory,DateTime date,long planNum,long insSubNum,
 			Procedure procedure,List<ClaimProc> listClaimProcsForProc,bool doSynchRecalls=true)
 		{
@@ -368,7 +370,10 @@ namespace OpenPmsDentalBusiness {
 				}
 				Procedure procedureNew=CreateProcedure(patient,date,insHistCategory);
 				Procedures.Insert(procedureNew);
-				ClaimProcs.InsertClaimProcForInsHist(procedureNew,planNum,insSubNum);
+				//CLAIMS-MOVE-12 (F7): with the claims area served, when the OpenPMS API cannot make the procedure's InsHist row the new procedure is
+				//deleted again (it would be hidden from the window and a second entry would duplicate it) and the API's words are thrown.
+				ClaimsOutsideRouted.SaveInsHistOrUndo(() => ClaimProcs.InsertClaimProcForInsHist(procedureNew,planNum,insSubNum),procedureNew.ProcNum,
+					WhatInsHistInserted,DeleteProcedureAfterFailure);
 				if(doSynchRecalls) {
 					Recalls.Synch(patient.PatNum);
 				}
@@ -380,16 +385,41 @@ namespace OpenPmsDentalBusiness {
 			Procedure procedureOld=procedure.Copy();
 			procedure.ProcDate=date;
 			Procedures.Update(procedure,procedureOld);
-			if(listClaimProcsForProc.Count>0) {
-				ClaimProcs.UpdateClaimProcForInsHist(listClaimProcsForProc.FindAll(x => x.ProcDate!=date || x.Status!=ClaimProcStatus.InsHist),date,insSubNum);
+			ClaimsAreaFailedException claimsAreaFailedException=null;
+			try {
+				ClaimsOutsideRouted.SaveInsHistOrUndo(() => {
+					if(listClaimProcsForProc.Count>0) {
+						ClaimProcs.UpdateClaimProcForInsHist(listClaimProcsForProc.FindAll(x => x.ProcDate!=date || x.Status!=ClaimProcStatus.InsHist),date,insSubNum);
+					}
+					else {
+						ClaimProcs.InsertClaimProcForInsHist(procedure,planNum,insSubNum);
+					}
+				},procedure.ProcNum,"date changed",null);
 			}
-			else {
-				ClaimProcs.InsertClaimProcForInsHist(procedure,planNum,insSubNum);
+			catch(ClaimsAreaFailedException ex) {
+				claimsAreaFailedException=ex;//CLAIMS-MOVE-12 (F7): the procedure's date is saved; its claim procedures keep the old date. Thrown below.
 			}
 			if(doSynchRecalls) {
 				Recalls.Synch(patient.PatNum);
 			}
+			if(claimsAreaFailedException!=null) {
+				throw claimsAreaFailedException;
+			}
 			return InsHistSaveResult.Updated;
+		}
+
+		private const string WhatInsHistInserted="inserted";
+
+		///<summary>CLAIMS-MOVE-12 (F7): the new Existing Other procedure whose InsHist row the OpenPMS API could not make, deleted again (forced: it has
+		///nothing attached). When the delete fails too (the API still not answering), it is logged with the procedure's number only.</summary>
+		private static void DeleteProcedureAfterFailure(long procNum) {
+			try {
+				Procedures.Delete(procNum,forceDelete:true);
+			}
+			catch(Exception ex) {
+				Api.ApiLog.Write("CLAIMS-MOVE: insurance history procedure "+POut.Long(procNum)+" could not be deleted after its InsHist row failed: "
+					+ex.GetType().Name);
+			}
 		}
 		#endregion Entering history
 

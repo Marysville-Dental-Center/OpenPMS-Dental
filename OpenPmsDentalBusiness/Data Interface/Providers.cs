@@ -995,8 +995,13 @@ namespace OpenPmsDentalBusiness{
 			};
 			string command="";
 			long retVal=0;
-			//CLAIMS-MOVE-9 (G8): with the claims area served, the claim and claimproc columns through reassignClaimReferences (Provider), after the rest.
+			//CLAIMS-MOVE-9 (G8): with the claims area served, the claim and claimproc columns through reassignClaimReferences (Provider).
+			//CLAIMS-MOVE-12 (F2): first (the Provider kind reads none of the rows below), so a failure (ApplicationException in the API's words) stops
+			//the merge with nothing written.
 			bool isClaimsAreaServed=ClaimsOutsideRouted.IsServedNow();
+			if(isClaimsAreaServed) {
+				retVal+=ClaimsOutsideRouted.ReassignReferencesFirst(Api.ApiClaims.ReferenceKindProvider,provNumFrom,provNumInto);
+			}
 			for(int i=0;i<provNumForeignKeys.Length;i++) { //actually change all of the FKs in the above tables.
 				string[] tableAndKeyName=provNumForeignKeys[i].Split(new char[] { '.' });
 				if(isClaimsAreaServed && ClaimsMaintenanceRouted.IsAreaTable(tableAndKeyName[0])) {
@@ -1023,9 +1028,6 @@ namespace OpenPmsDentalBusiness{
 			Db.NonQ(command);
 			command="UPDATE provider SET ProvStatus="+POut.Int((int)ProviderStatus.Deleted)+" WHERE ProvNum="+POut.Long(provNumFrom);
 			Db.NonQ(command);
-			if(isClaimsAreaServed) {
-				retVal+=ClaimsOutsideRouted.ReassignReferences(Api.ApiClaims.ReferenceKindProvider,provNumFrom,provNumInto);
-			}
 			return retVal;
 		}
 

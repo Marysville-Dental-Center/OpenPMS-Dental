@@ -638,7 +638,14 @@ namespace OpenPmsDental{
 				if(!formClaimPrint.PrintImmediate(Lan.g(this,"Multiple claims printed"),PrintSituation.Claim,0,(doUsePrinterSettingsForAll && !isFirstIteration))) {
 					return;
 				}
-				Etranss.SetClaimSentOrPrinted(claimSendQueueItem.ClaimNum,claimSendQueueItem.ClaimStatus,claimSendQueueItem.PatNum,0,EtransType.ClaimPrinted,0,Security.CurUser.UserNum);
+				//CLAIMS-MOVE-12 (F12): with the claims area served, a refused markClaimsPrinted is shown in the API's words (the paper is already out)
+				//and the loop goes on to the next claim.
+				if(!ClaimsSendRouted.SetClaimPrintedShown(() => Etranss.SetClaimSentOrPrinted(claimSendQueueItem.ClaimNum,claimSendQueueItem.ClaimStatus,claimSendQueueItem.PatNum,0,EtransType.ClaimPrinted,0,Security.CurUser.UserNum),
+					claimSendQueueItem.ClaimNum,text => MessageBox.Show(this,text)))
+				{
+					isFirstIteration=false;
+					continue;
+				}
 				if(Claims.ReceiveAsNoPaymentIfNeeded(claimSendQueueItem.ClaimNum)) {
 					listClaimNums.Add(claimSendQueueItem.ClaimNum);
 				}
@@ -1315,8 +1322,12 @@ namespace OpenPmsDental{
 			if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"Remove the selected claims from the history list, and change the claim status from 'Sent' back to 'Waiting to Send'?")){
 				return;
 			}
-			for(int i=0;i<gridHistory.SelectedIndices.Length;i++){
-				Etranss.Undo(PIn.Long(_tableHistory.Rows[gridHistory.SelectedIndices[i]]["EtransNum"].ToString()));
+			List<long> listEtransNumsUndo=gridHistory.SelectedIndices.Select(x => PIn.Long(_tableHistory.Rows[x]["EtransNum"].ToString())).ToList();
+			//CLAIMS-MOVE-12 (F11): with the claims area served, every selected transaction in one undoClaimSends call, a refusal shown in the API's words.
+			if(!UndoRouted(listEtransNumsUndo)) {
+				for(int i=0;i<gridHistory.SelectedIndices.Length;i++){
+					Etranss.Undo(PIn.Long(_tableHistory.Rows[gridHistory.SelectedIndices[i]]["EtransNum"].ToString()));
+				}
 			}
 			FillGrid();
 			FillHistory();

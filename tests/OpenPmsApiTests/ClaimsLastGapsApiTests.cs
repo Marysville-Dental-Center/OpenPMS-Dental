@@ -309,29 +309,45 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
-		public void Reassign_NoOneToAsk_Thrown() {
+		public void Reassign_NoOneToAsk_ShownNotThrown_NothingCounted() {
+			//CLAIMS-MOVE-12 (F2): the caller's own part is written; the failure is shown in the API's words and the caller goes on.
 			AnswerReassignFailureThenSuccess();
 			Func<string,bool>? funcAskProgram=B.ClaimsOutsideRouted.FuncAskRetryProgram;
+			Action<string>? actionShowProgram=B.ClaimsOutsideRouted.ActionShowProgram;
+			List<string> listShown=new List<string>();
 			B.ClaimsOutsideRouted.FuncAskRetryProgram=null;
+			B.ClaimsOutsideRouted.ActionShowProgram=listShown.Add;
 			try {
-				Assert.ThrowsExactly<ApiException>(() => B.ClaimsOutsideRouted.ReassignReferences(ApiClaims.ReferenceKindPlan,3,4));
+				Assert.AreEqual(0L,B.ClaimsOutsideRouted.ReassignReferences(ApiClaims.ReferenceKindPlan,3,4));
 			}
 			finally {
 				B.ClaimsOutsideRouted.FuncAskRetryProgram=funcAskProgram;
+				B.ClaimsOutsideRouted.ActionShowProgram=actionShowProgram;
 			}
+			CollectionAssert.AreEqual(new[] { "The server failed." },listShown);
 		}
 
 		[TestMethod]
-		public void Reassign_Refusal_ThrownWithoutAsking() {
+		public void Reassign_Refusal_ShownWithoutAsking() {
 			Fake.AnswerProblem("reassignClaimReferences",409,"refused","Not allowed.");
-			Assert.ThrowsExactly<ApiException>(() => B.ClaimsOutsideRouted.ReassignReferences(ApiClaims.ReferenceKindPlan,3,4,
-				funcAsk:text => throw new InvalidOperationException("A refusal is not offered to retry.")));
+			Action<string>? actionShowProgram=B.ClaimsOutsideRouted.ActionShowProgram;
+			List<string> listShown=new List<string>();
+			B.ClaimsOutsideRouted.ActionShowProgram=listShown.Add;
+			try {
+				Assert.AreEqual(0L,B.ClaimsOutsideRouted.ReassignReferences(ApiClaims.ReferenceKindPlan,3,4,
+					funcAsk:text => throw new InvalidOperationException("A refusal is not offered to retry.")));
+			}
+			finally {
+				B.ClaimsOutsideRouted.ActionShowProgram=actionShowProgram;
+			}
+			CollectionAssert.AreEqual(new[] { "Not allowed." },listShown);
 		}
 
 		[TestMethod]
 		public void DeleteSubscriberClaimProcs_FailedNotRetried_Thrown_SoTheSubscriberStays() {
 			AnswerReassignFailureThenSuccess();
-			Assert.ThrowsExactly<ApiException>(() => B.ClaimsOutsideRouted.DeleteSubscriberClaimProcs(6,"Not allowed to delete: ",funcAsk:text => false));
+			Assert.ThrowsExactly<B.ClaimsAreaFailedException>(() => B.ClaimsOutsideRouted.DeleteSubscriberClaimProcs(6,"Not allowed to delete: ",
+				funcAsk:text => false));
 			B.ClaimsOutsideRouted.DeleteSubscriberClaimProcs(6,"Not allowed to delete: ",funcAsk:text => true);
 			Assert.AreEqual(2,Fake.Calls.Count);
 		}

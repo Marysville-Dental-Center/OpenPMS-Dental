@@ -11,6 +11,14 @@ using System.Linq;
 using OpenPmsDentalBusiness.Api;
 
 namespace OpenPmsDentalBusiness {
+	///<summary>CLAIMS-MOVE-12: the claims area's part of a program writer failed (the OpenPMS API did not answer, or refused), in the API's words.
+	///An ApplicationException, as the program's own writers throw, so the windows that catch those show it; a caller that must tell it from the
+	///program's own refusals (the plan repair, InsSubs.ValidatePlanNum) catches this type.</summary>
+	public class ClaimsAreaFailedException:ApplicationException {
+		public ClaimsAreaFailedException(string message,Exception inner):base(message,inner) {
+		}
+	}
+
 	public static class ClaimsOutsideRouted {
 		///<summary>Whether the claims area is served now. The API owning the area and not answering counts as served: nothing of the area is written
 		///directly then, and the operation's call reports the API not answering.</summary>
@@ -27,7 +35,22 @@ namespace OpenPmsDentalBusiness {
 		///the API's words.</summary>
 		public static ApplicationException Refused(string operationId,string what,ApiException apiException,string prefix="") {
 			ApiLog.Write("CLAIMS-MOVE: "+operationId+" ("+what+") refused: "+apiException.ToLogLine());
-			return new ApplicationException(prefix+ClaimsAreaRouted.GetUserText(apiException),apiException);
+			return new ClaimsAreaFailedException(prefix+ClaimsAreaRouted.GetUserText(apiException),apiException);
+		}
+
+		///<summary>CLAIMS-MOVE-12: the program's way to show staff a message from a writer outside the windows (the API's words when the claims
+		///area's part failed and the program's own part goes on), set once at start-up as FuncAskRetryProgram is; null: logged only.</summary>
+		public static Action<string>? ActionShowProgram { get; set; }
+
+		///<summary>CLAIMS-MOVE-12: shows the API's words for a failure the writer goes on after (logged by the caller with the IDs).</summary>
+		public static void ShowFailure(ApiException apiException) {
+			ActionShowProgram?.Invoke(ClaimsAreaRouted.GetUserText(apiException));
+		}
+
+		///<summary>CLAIMS-MOVE-12 (F3): whether asking again can get another answer: the API did not answer, or answered 5xx, 408 or 429. Every other
+		///answer (400, 403, 404, 409, 412, 422) is a refusal a retry repeats.</summary>
+		public static bool IsRetryable(ApiException apiException) {
+			return apiException.Status==0 || apiException.Status>=500 || apiException.Status==408 || apiException.Status==429;
 		}
 
 		private static string Num(long num) {
@@ -42,17 +65,17 @@ namespace OpenPmsDentalBusiness {
 		///ClaimsNextInsurance.FuncAskProgram is; null where no one can be asked (the failure is then thrown, as before).</summary>
 		public static Func<string,bool>? FuncAskRetryProgram { get; set; }
 
-		///<summary>CLAIMS-MOVE-11: runs the claims area's part of a merge or move (reassignClaimReferences, safe to repeat), which comes after the
-		///program has written its own tables. When it fails (not answering, a server error; a refusal, 409 or 422, is thrown at once, as retrying
-		///gets the same answer) staff are asked funcAsk (null: FuncAskRetryProgram) whether to retry: Yes calls again; No leaves it, logged with
-		///the IDs only, and gives back null (or throws the failure when isThrowOnCancel, or when no one can be asked).</summary>
+		///<summary>CLAIMS-MOVE-11: runs the claims area's part of a merge or move (reassignClaimReferences, safe to repeat). When it fails in a way a
+		///retry can change (CLAIMS-MOVE-12, F3: no answer, 5xx, 408 or 429, IsRetryable; any other refusal is thrown at once, as retrying gets the same
+		///answer) staff are asked funcAsk (null: FuncAskRetryProgram) whether to retry: Yes calls again; No leaves it, logged with the IDs only, and
+		///gives back null (or throws the failure when isThrowOnCancel, or when no one can be asked).</summary>
 		public static T? RunWithRetry<T>(Func<T> funcCall,string what,bool isThrowOnCancel=false,Func<string,bool>? funcAsk=null) where T:class {
 			Func<string,bool>? funcAskUsed=funcAsk??FuncAskRetryProgram;
 			while(true) {
 				try {
 					return funcCall();
 				}
-				catch(ApiException ex) when(ex.Status!=409 && ex.Status!=422) {
+				catch(ApiException ex) when(IsRetryable(ex)) {
 					ApiLog.Write("CLAIMS-MOVE: reassignClaimReferences ("+what+") failed: "+ex.ToLogLine());
 					if(funcAskUsed==null) {
 						throw;
@@ -69,15 +92,13 @@ namespace OpenPmsDentalBusiness {
 			}
 		}
 
-		///<summary>The claims area's part of a merge or move (reassignClaimReferences), after the program's own part: the rows it changed in claim and
-		///claimproc together, as the program's own UPDATEs count them (etrans left out, as Providers.Merge counts none). A failure is offered to staff
-		///to retry (RunWithRetry); not retried, nothing is counted. Throws ApiException for a refusal.</summary>
-		public static long ReassignReferences(string kind,long fromNum,long? intoNum,long? patNum=null,Func<string,bool>? funcAsk=null) {
-			string what=kind+" "+Num(fromNum)+" into "+(intoNum.HasValue ? Num(intoNum.Value) : "none");
-			Dictionary<string,int>? dictRows=RunWithRetry(() => ApiClaims.ReassignClaimReferences(kind,fromNum,intoNum,patNum),what,funcAsk:funcAsk);
-			if(dictRows==null) {
-				return 0;
-			}
+		private static string What(string kind,long fromNum,long? intoNum) {
+			return kind+" "+Num(fromNum)+" into "+(intoNum.HasValue ? Num(intoNum.Value) : "none");
+		}
+
+		///<summary>The rows reassignClaimReferences changed in claim and claimproc together, as the program's own UPDATEs count them (etrans left out, as
+		///Providers.Merge counts none).</summary>
+		private static long CountRows(Dictionary<string,int> dictRows) {
 			long count=0;
 			foreach(KeyValuePair<string,int> pair in dictRows) {
 				if(pair.Key=="claim" || pair.Key=="claimproc") {
@@ -87,16 +108,84 @@ namespace OpenPmsDentalBusiness {
 			return count;
 		}
 
-		///<summary>InsSubs.Delete's claimproc rows (SubscriberDeleted): a refusal in the program's words, as InsSubs.Delete words its own
-		///("Not allowed to delete: ..."), as ApplicationException.
-		///CLAIMS-MOVE-11: a failure is offered to staff to retry; not retried, it is thrown as before, so the subscriber is not deleted.</summary>
+		///<summary>The claims area's part of a merge or move (reassignClaimReferences), after the program's own part: the rows it changed (CountRows).
+		///A failure a retry can change is offered to staff to retry (RunWithRetry); not retried, nothing is counted. CLAIMS-MOVE-12 (F2): a refusal
+		///(or a failure no one can be asked about) is logged with the IDs and shown in the API's words, and nothing is counted, so the caller writes
+		///its own log and signal as the program's code does; the claims keep the old reference.</summary>
+		public static long ReassignReferences(string kind,long fromNum,long? intoNum,long? patNum=null,Func<string,bool>? funcAsk=null) {
+			TryReassignReferences(kind,fromNum,intoNum,patNum,out long count,funcAsk);
+			return count;
+		}
+
+		///<summary>ReassignReferences, true when the API changed the claims (count the rows it changed); false when it refused, or failed and was not
+		///retried (logged with the IDs; a refusal shown in the API's words). isOutageQuiet (F4, a save that changed nothing the claims hold): a
+		///failure a retry can change is logged only, with no question and nothing shown.</summary>
+		public static bool TryReassignReferences(string kind,long fromNum,long? intoNum,long? patNum,out long count,Func<string,bool>? funcAsk=null,
+			bool isOutageQuiet=false)
+		{
+			count=0;
+			string what=What(kind,fromNum,intoNum);
+			Func<string,bool>? funcAskUsed=isOutageQuiet ? (text => false) : funcAsk;
+			Dictionary<string,int>? dictRows;
+			try {
+				dictRows=RunWithRetry(() => ApiClaims.ReassignClaimReferences(kind,fromNum,intoNum,patNum),what,funcAsk:funcAskUsed);
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("CLAIMS-MOVE: reassignClaimReferences ("+what+") refused: "+ex.ToLogLine()+"; the claims keep the old reference.");
+				ShowFailure(ex);
+				return false;
+			}
+			if(dictRows==null) {
+				return false;
+			}
+			count=CountRows(dictRows);
+			return true;
+		}
+
+		///<summary>CLAIMS-MOVE-12 (F2): the claims area's part of a provider or referral merge, called before the program's own writes (the API's Provider
+		///and Referral kinds read none of the program's rows): the rows it changed (CountRows). A failure a retry can change is offered to staff to
+		///retry; a refusal, or a failure not retried, throws ClaimsAreaFailedException in the API's words, so the merge stops with nothing written.
+		///</summary>
+		public static long ReassignReferencesFirst(string kind,long fromNum,long intoNum,Func<string,bool>? funcAsk=null) {
+			string what=What(kind,fromNum,intoNum);
+			Dictionary<string,int>? dictRows;
+			try {
+				dictRows=RunWithRetry(() => ApiClaims.ReassignClaimReferences(kind,fromNum,intoNum,null),what,isThrowOnCancel:true,funcAsk:funcAsk);
+			}
+			catch(ApiException ex) {
+				throw Refused("reassignClaimReferences",what,ex);
+			}
+			return dictRows==null ? 0 : CountRows(dictRows);
+		}
+
+		///<summary>CLAIMS-MOVE-12 (F2): Carriers.Combine's etrans through reassignClaimReferences (Carrier), one call per carrier combined, after the
+		///plans moved: the carriers whose etrans the API moved. A carrier it did not move (refused, or not retried) is left out, and the caller keeps
+		///it (deletes only the ones given back), so no etrans points at a carrier that is gone.</summary>
+		public static List<long> ReassignCarriers(List<long> listCarrierNumsFrom,long carrierNumInto,Func<string,bool>? funcAsk=null) {
+			List<long> listCarrierNumsMoved=new List<long>();
+			for(int i=0;i<listCarrierNumsFrom.Count;i++) {
+				if(TryReassignReferences(ApiClaims.ReferenceKindCarrier,listCarrierNumsFrom[i],carrierNumInto,null,out _,funcAsk)) {
+					listCarrierNumsMoved.Add(listCarrierNumsFrom[i]);
+					continue;
+				}
+				ApiLog.Write("CLAIMS-MOVE: carrier "+Num(listCarrierNumsFrom[i])+" kept: its etrans were not moved into carrier "+Num(carrierNumInto)+".");
+			}
+			return listCarrierNumsMoved;
+		}
+
+		///<summary>InsSubs.Delete's claimproc rows (SubscriberDeleted), called before the program drops the subscriber's coverage (CLAIMS-MOVE-12, F1),
+		///so a failure leaves everything as it was: a refusal (409, 422) in the program's words after its prefix, as InsSubs.Delete words its own
+		///("Not allowed to delete: ..."); any other failure in the API's words; both as ClaimsAreaFailedException (an ApplicationException).
+		///CLAIMS-MOVE-11: a failure a retry can change is offered to staff to retry; not retried, it is thrown, so the subscriber is not deleted.
+		///CLAIMS-MOVE-12: after S26 (a Context for the plan repair, InsSubs.ValidatePlanNum, which checks no permission).</summary>
 		public static void DeleteSubscriberClaimProcs(long insSubNum,string prefixNotAllowed,Func<string,bool>? funcAsk=null) {
 			try {
 				RunWithRetry(() => ApiClaims.ReassignClaimReferences(ApiClaims.ReferenceKindSubscriberDeleted,insSubNum,null),
 					"SubscriberDeleted "+Num(insSubNum),isThrowOnCancel:true,funcAsk:funcAsk);
 			}
-			catch(ApiException ex) when(ex.Status==409) {
-				throw Refused("reassignClaimReferences","subscriber "+Num(insSubNum)+" deleted",ex,prefixNotAllowed);
+			catch(ApiException ex) {
+				string prefix=ex.Status==409 || ex.Status==422 ? prefixNotAllowed : "";
+				throw Refused("reassignClaimReferences","subscriber "+Num(insSubNum)+" deleted",ex,prefix);
 			}
 		}
 		#endregion Merges and moves (G8)
@@ -134,6 +223,21 @@ namespace OpenPmsDentalBusiness {
 			}
 		}
 
+		///<summary>CLAIMS-MOVE-12 (F7): an insurance history save's claims part (actionSaveInsHist: ClaimProcs.InsertClaimProcForInsHist or
+		///UpdateClaimProcForInsHist, through saveInsuranceHistoryClaimProcs with the area served), after the procedure was written. When the API fails,
+		///actionUndo (a new procedure: deleting it again; null for a moved one, whose date stays saved) runs and ClaimsAreaFailedException is thrown in
+		///the API's words, for the caller to report as it reports its own failures. With the area not served the program's writes run, unchanged.
+		///</summary>
+		public static void SaveInsHistOrUndo(Action actionSaveInsHist,long procNum,string what,Action<long>? actionUndo) {
+			try {
+				actionSaveInsHist();
+			}
+			catch(ApiException ex) {
+				actionUndo?.Invoke(procNum);
+				throw Refused("saveInsuranceHistoryClaimProcs","procedure "+Num(procNum)+" "+what,ex);
+			}
+		}
+
 		///<summary>A multi-visit group's claims through updateMultiVisitClaims, after the program wrote its procmultivisit rows: the claims the API
 		///wrote (none sent for an empty group, which has no claims to change).</summary>
 		public static List<long> UpdateMultiVisitClaims(string kind,IEnumerable<long> listProcNums) {
@@ -141,7 +245,16 @@ namespace OpenPmsDentalBusiness {
 			if(listProcNumsSent.Count==0) {
 				return new List<long>();
 			}
-			return ApiClaims.UpdateMultiVisitClaims(kind,listProcNumsSent);
+			try {
+				return ApiClaims.UpdateMultiVisitClaims(kind,listProcNumsSent);
+			}
+			catch(ApiException ex) {
+				//CLAIMS-MOVE-12 (F5): the program's claim loop could not fail here; the procedures and the group rows are saved, the claims stay as they were.
+				ApiLog.Write("CLAIMS-MOVE: updateMultiVisitClaims ("+kind+") for procedures "+string.Join(",",listProcNumsSent.Select(Num))+" failed: "
+					+ex.ToLogLine()+"; the claims keep their status.");
+				ShowFailure(ex);
+				return new List<long>();
+			}
 		}
 		#endregion Procedures (G4, G6, G7)
 
@@ -167,7 +280,7 @@ namespace OpenPmsDentalBusiness {
 			try {
 				response=ApiClaims.TransferClaimsPayAsTotal(patNum,logText);
 			}
-			catch(ApiException ex) when(ex.Status>=400 && ex.Status<500) {
+			catch(ApiException ex) {//CLAIMS-MOVE-12 (F8): every failure, the API not answering included; nothing is written before the call.
 				throw Refused("transferClaimsPayAsTotal","patient "+Num(patNum),ex);
 			}
 			ClaimTransferResult claimTransferResult=new ClaimTransferResult();
@@ -214,7 +327,7 @@ namespace OpenPmsDentalBusiness {
 			try {
 				ApiClaims.DetachClaimProcsFromPayPlan(payPlanNum);
 			}
-			catch(ApiException ex) when(ex.Status==409 || ex.Status==422) {
+			catch(ApiException ex) {//CLAIMS-MOVE-12 (F8): every failure, the API not answering included; nothing is written before the call.
 				throw Refused("detachClaimProcsFromPayPlan","payment plan "+Num(payPlanNum),ex);
 			}
 		}

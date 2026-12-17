@@ -1945,7 +1945,8 @@ namespace OpenPmsDentalBusiness {
 			//CLAIMS-MOVE-11 (E5, G31): with the claims area served, the secondary claims' fee update through updateSecondaryClaimFees.
 			bool isClaimsAreaServed=isUpdatingFees && ClaimsOutsideRouted.IsServedNow();
 			if(isClaimsAreaServed) {
-				ClaimEstimatesRouted.UpdateSecondaryClaimsForFeeChange(apt.PatNum,listProcNew.Select((x,i) => (x,listProcOrig[i].ProcFee)).ToList());
+				//CLAIMS-MOVE-12 (F6): a failure is shown and the appointment's change completes.
+				ClaimEstimatesRouted.UpdateSecondaryClaimsForFeeChangeShown(apt.PatNum,listProcNew.Select((x,i) => (x,listProcOrig[i].ProcFee)).ToList());
 			}
 			if(isUpdatingFees && !isClaimsAreaServed) {
 				//ODOPTS (ClaimUpdateFeeForSecondary): a completed procedure on a primary claim can be re-priced here too. Nothing here saves claimprocs.
@@ -2106,7 +2107,7 @@ namespace OpenPmsDentalBusiness {
 					//CLAIMS-MOVE-11 (E5, G31): with the claims area served, the secondary claims' fee update through updateSecondaryClaimFees.
 					bool isFeeUpdateServed=doUpdateProcFees && ClaimsOutsideRouted.IsServedNow();
 					if(isFeeUpdateServed) {
-						ClaimEstimatesRouted.UpdateSecondaryClaimsForFeeChange(procCur.PatNum,
+						ClaimEstimatesRouted.UpdateSecondaryClaimsForFeeChangeShown(procCur.PatNum,//CLAIMS-MOVE-12 (F6): a failure shown, the loop goes on
 							new List<(Procedure procedure,double procFeeOld)> { (procCur,procOld.ProcFee) });
 					}
 					if(doUpdateProcFees && !isFeeUpdateServed) {

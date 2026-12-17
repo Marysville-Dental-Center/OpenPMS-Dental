@@ -44,5 +44,23 @@ namespace OpenPmsDental {
 			}
 			return true;
 		}
+
+		///<summary>CLAIMS-MOVE-12 (F11): Undo with the claims area served: every selected transaction in one undoClaimSends call (ClaimsSendRouted.Undo),
+		///a refusal (or the API not answering) shown in the API's words. False when not served (the program's own Undo runs).</summary>
+		private bool UndoRouted(List<long> listEtransNums) {
+			try {
+				if(!ApiClaims.IsClaimsAreaServed()) {
+					return false;
+				}
+			}
+			catch(ApiException ex) {
+				MessageBox.Show(this,ex.Message);
+				return true;
+			}
+			if(!ClaimsSendRouted.Undo(listEtransNums,out string errorText)) {
+				MessageBox.Show(this,errorText);
+			}
+			return true;
+		}
 	}
 }

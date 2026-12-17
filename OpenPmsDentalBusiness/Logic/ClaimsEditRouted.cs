@@ -294,9 +294,22 @@ namespace OpenPmsDentalBusiness {
 			}
 			long countAttached=ReadClaimProcs(claimNum).Count(x => x.ClaimPaymentNum==claimPaymentNum);
 			if(countAttached>0) {
-				ApiClaims.SetClaimPaymentRowOrder(claimPaymentNum,new List<(long,int)> { (claimNum,paymentRow) });
+				SetPaymentRowOrderLogged(claimPaymentNum,new List<(long,int)> { (claimNum,paymentRow) });
 			}
 			return countAttached;
+		}
+
+		///<summary>CLAIMS-MOVE-12 (F9): ClaimProcs.SetPaymentRow through setClaimPaymentRowOrder: the order is cosmetic (the batch window's rows), so a
+		///failure is logged with the IDs only and the window goes on, as the program's UPDATE could not fail.</summary>
+		public static void SetPaymentRowOrderLogged(long claimPaymentNum,List<(long claimNum,int paymentRow)> listRows) {
+			try {
+				ApiClaims.SetClaimPaymentRowOrder(claimPaymentNum,listRows);
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("CLAIMS-MOVE: setClaimPaymentRowOrder of payment "+claimPaymentNum.ToString(CultureInfo.InvariantCulture)+" for claims "
+					+string.Join(",",listRows.Select(x => x.claimNum.ToString(CultureInfo.InvariantCulture)))+" failed: "+ex.ToLogLine()
+					+"; the rows keep their order.");
+			}
 		}
 		#endregion Batch Insurance Payment
 

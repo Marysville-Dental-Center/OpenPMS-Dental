@@ -4848,7 +4848,9 @@ namespace OpenPmsDental{
 				formClaimPrint.ClaimNum=claim.ClaimNum;
 				formClaimPrint.ClaimFormCur=null;//so that it will pull from the individual claim or plan.
 				if(formClaimPrint.PrintImmediate(Lan.g(nameof(PrinterL),"CDA claim form printed"),PrintSituation.Claim,claim.PatNum)) {
-					Etranss.SetClaimSentOrPrinted(claim.ClaimNum,claim.ClaimStatus,claim.PatNum,0,EtransType.ClaimPrinted,0,Security.CurUser.UserNum);
+					//CLAIMS-MOVE-12 (F12): with the claims area served, a refused markClaimsPrinted is shown in the API's words (the paper is out).
+					ClaimsSendRouted.SetClaimPrintedShown(() => Etranss.SetClaimSentOrPrinted(claim.ClaimNum,claim.ClaimStatus,claim.PatNum,0,EtransType.ClaimPrinted,0,Security.CurUser.UserNum),
+						claim.ClaimNum,text => MessageBox.Show(text));
 				}
 			}
 			catch {
@@ -4978,8 +4980,10 @@ namespace OpenPmsDental{
 
 		private void butPrint_Click(object sender, System.EventArgs e){
 			if(PrintClaim()) {
-				Etranss.SetClaimSentOrPrinted(ClaimNum,_claim.ClaimStatus,_claim.PatNum,0,EtransType.ClaimPrinted,0,Security.CurUser.UserNum);
-				WasSent=true;
+				//CLAIMS-MOVE-12 (F12): with the claims area served, a refused markClaimsPrinted is shown in the API's words (the paper is out); the claim
+				//was then not marked sent.
+				WasSent=ClaimsSendRouted.SetClaimPrintedShown(() => Etranss.SetClaimSentOrPrinted(ClaimNum,_claim.ClaimStatus,_claim.PatNum,0,EtransType.ClaimPrinted,0,Security.CurUser.UserNum),
+					ClaimNum,text => MessageBox.Show(this,text));
 				//Claims.UpdateStatus(ThisClaimNum,"P");
 				SecurityLogs.MakeLogEntry(EnumPermType.ClaimSend,_claim.PatNum,Lan.g(this,"Claim printed from Claim Preview window."),
 					_claim.ClaimNum,_claim.SecDateTEdit);

@@ -121,8 +121,15 @@ namespace OpenPmsDentalBusiness {
 				InsHistAction insHistAction=listActions[i];
 				string category=insHistAction.InsHistCategory.Description;
 				if(insHistAction.ActionType==InsHistActionType.Insert) {
-					InsHistSaveResult insHistSaveResult=InsHistCategories.InsertOrUpdateProcedure(patient,insHistAction.InsHistCategory,insHistAction.DateNew,
-						insSub.PlanNum,insSub.InsSubNum,null,new List<ClaimProc>(),doSynchRecalls:false);
+					InsHistSaveResult insHistSaveResult;
+					try {
+						insHistSaveResult=InsHistCategories.InsertOrUpdateProcedure(patient,insHistAction.InsHistCategory,insHistAction.DateNew,
+							insSub.PlanNum,insSub.InsSubNum,null,new List<ClaimProc>(),doSynchRecalls:false);
+					}
+					catch(ClaimsAreaFailedException ex) {//CLAIMS-MOVE-12 (F7): the new procedure was deleted again; reported as "could not remove" is.
+						listMessages.Add(category+": "+Lans.g("InsHistDates","could not save")+" "+insHistAction.DateNew.ToShortDateString()+". "+ex.Message);
+						continue;
+					}
 					if(insHistSaveResult==InsHistSaveResult.InvalidCode) {
 						listMessages.Add(category+": "+Lans.g("InsHistDates","the code group of this row has no valid History Proc Code, so the date was not "
 							+"saved. Set it in Setup, Code Groups."));
@@ -139,8 +146,13 @@ namespace OpenPmsDentalBusiness {
 						continue;//Completed procedures are never edited here.
 					}
 					List<ClaimProc> listClaimProcsForProc=listClaimProcs.FindAll(x => x.ProcNum==procedure.ProcNum);
-					InsHistCategories.InsertOrUpdateProcedure(patient,insHistAction.InsHistCategory,insHistAction.DateNew,insSub.PlanNum,insSub.InsSubNum,
-						procedure,listClaimProcsForProc,doSynchRecalls:false);
+					try {
+						InsHistCategories.InsertOrUpdateProcedure(patient,insHistAction.InsHistCategory,insHistAction.DateNew,insSub.PlanNum,insSub.InsSubNum,
+							procedure,listClaimProcsForProc,doSynchRecalls:false);
+					}
+					catch(ClaimsAreaFailedException ex) {//CLAIMS-MOVE-12 (F7): the procedure's date is saved (logged below); its claim procedures are not.
+						listMessages.Add(category+": "+Lans.g("InsHistDates","the date was saved, but not on the insurance claim procedures")+". "+ex.Message);
+					}
 					SecurityLogs.MakeLogEntry(EnumPermType.ProcExistingEdit,patient.PatNum,Lans.g("InsHistDates","Insurance History")+", "+category+": "
 						+procCode+" "+Lans.g("InsHistDates","date changed from")+" "+dateOld.ToShortDateString()+" "+Lans.g("InsHistDates","to")+" "
 						+insHistAction.DateNew.ToShortDateString());

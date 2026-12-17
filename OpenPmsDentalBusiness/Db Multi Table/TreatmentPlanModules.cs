@@ -310,9 +310,10 @@ namespace OpenPmsDentalBusiness {
 				if(dateTimeTP==DateTime.Today && treatPlan.TPStatus==TreatPlanStatus.Active) {
 					//CLAIMS-MOVE-10 (E4): with the claims area served, the API recomputes and writes the plan's estimates (recomputeClaimEstimates).
 					//CLAIMS-MOVE-11 (G30): a scheduled procedure as of its appointment's date (TpEstimateDates), as computed above.
-					bool isServed=OpenPmsDentalBusiness.Api.ApiClaims.IsClaimsAreaServed();
+					//CLAIMS-MOVE-12 (F6): a failure is shown and the module goes on (IsServedNow: the API not answering counts as served).
+					bool isServed=ClaimsOutsideRouted.IsServedNow();
 					if(isServed) {
-						ClaimEstimatesRouted.SaveTreatPlanEstimates(PatientCur.PatNum,_listClaimProcs,listProceduresForTPs,
+						ClaimEstimatesRouted.SaveTreatPlanEstimatesShown(PatientCur.PatNum,_listClaimProcs,listProceduresForTPs,
 							x => tpEstimateDates.IsOnScheduledAppointment(x) ? tpEstimateDates.GetDateAsOf(x) : (DateTime?)null);
 					}
 					if(!isServed) {
@@ -356,9 +357,10 @@ namespace OpenPmsDentalBusiness {
 				if(dateTimeTP==DateTime.Today && treatPlan.TPStatus==TreatPlanStatus.Active) {
 					//CLAIMS-MOVE-10 (E4): with the claims area served, the API recomputes and writes the plan's estimates (recomputeClaimEstimates).
 					//CLAIMS-MOVE-11 (G30): a scheduled procedure as of its appointment's date (TpEstimateDates), as computed above.
-					bool isServed=OpenPmsDentalBusiness.Api.ApiClaims.IsClaimsAreaServed();
+					//CLAIMS-MOVE-12 (F6): a failure is shown and the module goes on (IsServedNow: the API not answering counts as served).
+					bool isServed=ClaimsOutsideRouted.IsServedNow();
 					if(isServed) {
-						ClaimEstimatesRouted.SaveTreatPlanEstimates(PatientCur.PatNum,_listClaimProcs,listProceduresForTPs,
+						ClaimEstimatesRouted.SaveTreatPlanEstimatesShown(PatientCur.PatNum,_listClaimProcs,listProceduresForTPs,
 							x => tpEstimateDates.IsOnScheduledAppointment(x) ? tpEstimateDates.GetDateAsOf(x) : (DateTime?)null);
 					}
 					if(!isServed) {

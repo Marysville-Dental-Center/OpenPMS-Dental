@@ -3471,7 +3471,8 @@ namespace OpenPmsDental {
 							+Lan.g(this,"to")+" "+dictPatNames[_insSub.Subscriber]+" #"+_insSub.Subscriber);
 					}
 					//Udate all claims, claimprocs, payplans, and etrans that are pointing at the inssub.InsSubNum since it may now be pointing at a new insplan.PlanNum.
-					InsSubs.SynchPlanNumsForNewPlan(_insSub);
+					//CLAIMS-MOVE-12 (F4): with the claims area served, a refusal of its part is shown in the API's words and the save goes on.
+					InsSubs.SynchPlanNumsForNewPlan(_insSub,isPlanChanged:_insSub.PlanNum!=_insSubOld.PlanNum);
 					InsPlans.ComputeEstimatesForSubscriber(_insSub.Subscriber);
 					listPatNumsEstimated=InsPlans.GetPatNumsForSubscriber(_insSub.Subscriber);
 					InsEditPatLogs.MakeLogEntry(_insSub,_insSubOld,InsEditPatLogType.Subscriber);

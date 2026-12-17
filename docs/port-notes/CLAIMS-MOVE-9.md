@@ -50,8 +50,10 @@ With the claims switch true (`ApiClaims.IsClaimsAreaServed`; false: the program'
 
 ## Deviations
 
-- **Order on failure:** `Procedures.Delete` calls the API before it deletes the adjustments, so a refusal leaves the procedure as it was;
-  the merges call it after their own tables, so a refusal there leaves the program's part done.
+- **Order on failure:** `Procedures.Delete`, a subscriber's delete, and the provider and referral merges call the API before their own
+  writes, so a refusal leaves them as they were; the plan merge, carrier combine, insurance history move and a subscriber's plan change call
+  it after their own tables, so a refusal there leaves the program's part done (see the merge's Retry, [CLAIMS-MOVE-11](CLAIMS-MOVE-11.md);
+  corrected in [CLAIMS-MOVE-12](CLAIMS-MOVE-12.md)).
 - **The family balancer's overpayments** are worked out again by the API from the database; the numbers it answers are taken by position.
 - **Ortho Auto Claims** computes the estimates twice with the switch true (the window's own recompute, then `createClaimsFromProcedures`);
   a row whose claim type the window leaves empty is refused by the API and counted as failed.

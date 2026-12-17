@@ -3244,8 +3244,8 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary>For moving rows up and down the batch insurance window.</summary>
 		public static void SetPaymentRow(long claimNum,long claimPaymentNum,int paymentRow) {
-			if(Api.ApiClaims.IsClaimsAreaServed()) {//CLAIMS-MOVE-7: setClaimPaymentRowOrder.
-				Api.ApiClaims.SetClaimPaymentRowOrder(claimPaymentNum,new List<(long,int)> { (claimNum,paymentRow) });
+			if(ClaimsOutsideRouted.IsServedNow()) {//CLAIMS-MOVE-7: setClaimPaymentRowOrder. CLAIMS-MOVE-12 (F9): a failure logged only.
+				ClaimsEditRouted.SetPaymentRowOrderLogged(claimPaymentNum,new List<(long,int)> { (claimNum,paymentRow) });
 				return;
 			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
@@ -3268,8 +3268,8 @@ namespace OpenPmsDentalBusiness{
 			if(listClaimNums==null || listClaimNums.Count==0 || listPaymentRows==null || listClaimNums.Count!=listPaymentRows.Count) {
 				return;
 			}
-			if(Api.ApiClaims.IsClaimsAreaServed()) {//CLAIMS-MOVE-7: setClaimPaymentRowOrder, every row in one call.
-				Api.ApiClaims.SetClaimPaymentRowOrder(claimPaymentNum,listClaimNums.Select((x,i) => (x,listPaymentRows[i])).ToList());
+			if(ClaimsOutsideRouted.IsServedNow()) {//CLAIMS-MOVE-7: setClaimPaymentRowOrder, every row in one call. CLAIMS-MOVE-12 (F9): a failure logged only.
+				ClaimsEditRouted.SetPaymentRowOrderLogged(claimPaymentNum,listClaimNums.Select((x,i) => (x,listPaymentRows[i])).ToList());
 				return;
 			}
 			string command="UPDATE claimproc SET PaymentRow=(CASE ClaimNum ";
