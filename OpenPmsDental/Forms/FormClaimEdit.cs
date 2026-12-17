@@ -1786,13 +1786,16 @@ namespace OpenPmsDental{
 			//CLAIMS-MOVE G23: with the claims area served, the amount split over the rows is saved by receiveClaimPayment (ByTotal, no total row).
 			bool isServed=IsClaimsAreaServedNow();
 			formClaimPayTotal.IsServed=isServed;
+			List<ClaimProc> listClaimProcsPayTotalOld=formClaimPayTotal.ClaimProcArray.Select(x => x.Copy()).ToList();//CLAIMS-MOVE-13 (S1)
 			formClaimPayTotal.ShowDialog();
 			if(formClaimPayTotal.DialogResult!=DialogResult.OK){
 				SetListClaimProcsForClaim(listClaimProcs);
 				return false;
 			} 
 			else if(isServed) {
-				if(!ReceivePaymentRouted(ClaimsPaymentRouted.ModeByTotal,formClaimPayTotal.ClaimProcArray.Concat(formClaimPayTotal.ListClaimProcsNew))) {
+				if(!ReceivePaymentRouted(ClaimsPaymentRouted.ModeByTotal,formClaimPayTotal.ClaimProcArray.Concat(formClaimPayTotal.ListClaimProcsNew),
+					listClaimProcsOld:listClaimProcsPayTotalOld))
+				{
 					SetListClaimProcsForClaim(listClaimProcs);
 					return false;
 				}
@@ -1870,6 +1873,8 @@ namespace OpenPmsDental{
 			using FormClaimProc formClaimProc=new FormClaimProc(claimProc,null,_family,_patient,_listInsPlans,null,ref listClaimProcHistsLoop,_listPatPlans,!isServed,_listInsSubs);
 			formClaimProc.IsInClaim=true;
 			formClaimProc.IsCalledFromClaimEdit=true;
+			formClaimProc.IsLogTheApis=isServed;//CLAIMS-MOVE-13 (S5): receiveClaimPayment writes the window's logs for the row
+			ClaimProc claimProcTotalOld=claimProc.Copy();//CLAIMS-MOVE-13 (S1)
 			formClaimProc.ShowDialog();
 			if(formClaimProc.DialogResult==DialogResult.Abort) {//Claim was deleted. Close claim edit window.
 				if(!isServed) {
@@ -1886,10 +1891,13 @@ namespace OpenPmsDental{
 				return false;
 			}
 			else if(isServed) {//The procedures' rows are received by the API, their deductible moved into the estimate, as below.
-				if(claimProc.DoDelete) {//Deleted in the Claim Procedure window before it was saved: nothing to receive.
-					return false;
+				if(claimProc.DoDelete) {//CLAIMS-MOVE-13 (S3): deleted in its window: the procedures received with no payment and no total row
+					if(!ReceivePaymentRouted(ClaimsPaymentRouted.MakeByTotalWithoutTotalRow())) {
+						return false;
+					}
+					return true;
 				}
-				if(!ReceivePaymentRouted(ClaimsPaymentRouted.ModeByTotal,new List<ClaimProc> { claimProc })) {
+				if(!ReceivePaymentRouted(ClaimsPaymentRouted.ModeByTotal,new List<ClaimProc> { claimProc },listClaimProcsOld:new List<ClaimProc> { claimProcTotalOld })) {
 					return false;
 				}
 			}
@@ -2014,9 +2022,11 @@ namespace OpenPmsDental{
 						_listClaimProcsForClaim[listIntOrthoAutoGridRows[i]].Status=ClaimProcStatus.Received;
 						_listClaimProcsForClaim[listIntOrthoAutoGridRows[i]].DateEntry=DateTime.Now;//date is was set rec'd
 						_listClaimProcsForClaim[listIntOrthoAutoGridRows[i]].InsPayAmt=0;
-						//CLAIMS-MOVE-12: after S11, updateClaimProc with Context OrthoAutoZero and Status, DateEntry and InsPayAmt alone (F19).
-						if(isServed) {//CLAIMS-MOVE G23: saveClaimProc, which removes the supplemental transfers after the change
-							if(!ClaimsEditRouted.SaveClaimProc(_listClaimProcsForClaim[listIntOrthoAutoGridRows[i]],out string errorTextOrtho)) {
+						if(isServed) {//CLAIMS-MOVE-13 (S11): updateClaimProc OrthoAutoZero (DateEntry now; the supplemental transfers removed), no log
+							if(!ClaimsEditRouted.UpdateClaimProcFields(_listClaimProcsForClaim[listIntOrthoAutoGridRows[i]].ClaimProcNum,
+								new OpenPmsDentalBusiness.Api.ClaimProcUpdate { Status=nameof(ClaimProcStatus.Received),InsPayAmt=0 },
+								OpenPmsDentalBusiness.Api.ApiClaims.ContextOrthoAutoZero,out string errorTextOrtho))
+							{
 								MessageBox.Show(this,errorTextOrtho);
 							}
 						}
@@ -2075,13 +2085,16 @@ namespace OpenPmsDental{
 					using FormClaimPayPreAuth formClaimPayPreAuth=new FormClaimPayPreAuth(_patient,_family,_listInsPlans,_listPatPlans,_listInsSubs);
 					List<ClaimProc> listClaimProcsPreAuthOld=listClaimProcs.Select(x => x.Copy()).ToList();//Open Dental 25.1: overrides are audited.
 					formClaimPayPreAuth.ListClaimProcs=listClaimProcs;
+					formClaimPayPreAuth.IsServed=isServed;//CLAIMS-MOVE-13 (S5)
 					formClaimPayPreAuth.ShowDialog();
 					//An EOB scanned in that window stays attached to the preauth even if its estimates are cancelled.
 					butViewEob.Enabled=EobAttaches.ExistsForPreAuth(_claim.ClaimNum);
 					if(formClaimPayPreAuth.DialogResult!=DialogResult.OK) {
 						return;
 					}
-					if(isServed && !ReceivePaymentRouted(ClaimsPaymentRouted.ModeByProcedure,formClaimPayPreAuth.ListClaimProcs)) {
+					if(isServed && !ReceivePaymentRouted(ClaimsPaymentRouted.ModeByProcedure,formClaimPayPreAuth.ListClaimProcs,
+						listClaimProcsOld:listClaimProcsPreAuthOld))
+					{
 						return;
 					}
 					if(!isServed) {
@@ -2099,11 +2112,14 @@ namespace OpenPmsDental{
 					formClaimPayTotal.IsCalledFromClaimEdit=true;
 					formClaimPayTotal.ClaimProcArray=listClaimProcs.ToArray();
 					formClaimPayTotal.IsServed=isServed;
+					List<ClaimProc> listClaimProcsByProcOld=listClaimProcs.Select(x => x.Copy()).ToList();//CLAIMS-MOVE-13 (S1)
 					formClaimPayTotal.ShowDialog();
 					if(formClaimPayTotal.DialogResult!=DialogResult.OK){
 						return;
 					}
-					if(isServed && !ReceivePaymentRouted(ClaimsPaymentRouted.ModeByProcedure,formClaimPayTotal.ClaimProcArray.Concat(formClaimPayTotal.ListClaimProcsNew))) {
+					if(isServed && !ReceivePaymentRouted(ClaimsPaymentRouted.ModeByProcedure,formClaimPayTotal.ClaimProcArray.Concat(formClaimPayTotal.ListClaimProcsNew),
+						listClaimProcsOld:listClaimProcsByProcOld))
+					{
 						return;
 					}
 					if(!isServed) {
@@ -2125,7 +2141,7 @@ namespace OpenPmsDental{
 			_listClaimProcs=ClaimProcs.Refresh(_patient.PatNum);
 			if(!AreAllReceived()) {
 				if(MsgBox.Show(MsgBoxButtons.YesNo,"Not all claim procedures on the claim are marked received. Would you like to mark them all as received?")) {
-					MarkAllReceived();
+					MarkAllReceived(isAtPayment:true);
 				}
 			}
 			FillGrids();
@@ -2211,6 +2227,7 @@ namespace OpenPmsDental{
 			using FormClaimPayTotal formClaimPayTotal=new FormClaimPayTotal(_patient,_family,_listInsPlans,_listPatPlans,_listInsSubs,GetBlueBookEstimateData());
 			formClaimPayTotal.ClaimProcArray=listClaimProcsSupplemental.ToArray();
 			formClaimPayTotal.IsServed=isServed;
+			List<ClaimProc> listClaimProcsSuppOld=listClaimProcsSupplemental.Select(x => x.Copy()).ToList();//CLAIMS-MOVE-13 (S1)
 			formClaimPayTotal.ShowDialog();
 			if(formClaimPayTotal.DialogResult!=DialogResult.OK) {
 				if(!isServed) {
@@ -2220,7 +2237,9 @@ namespace OpenPmsDental{
 				FillGrids();
 				return;
 			}
-			if(isServed && !ReceivePaymentRouted(ClaimsPaymentRouted.ModeSupplemental,formClaimPayTotal.ClaimProcArray.Concat(formClaimPayTotal.ListClaimProcsNew))) {
+			if(isServed && !ReceivePaymentRouted(ClaimsPaymentRouted.ModeSupplemental,formClaimPayTotal.ClaimProcArray.Concat(formClaimPayTotal.ListClaimProcsNew),
+				listClaimProcsOld:listClaimProcsSuppOld))
+			{
 				FillGrids();
 				return;
 			}
@@ -2308,10 +2327,9 @@ namespace OpenPmsDental{
 			if(!listClaimProcsToSplit.Exists(x => ProcMultiVisits.IsProcInProcess(x.ProcNum)) && claimSplit.ClaimStatus=="I") {
 				claimSplit.ClaimStatus="W";
 			}
-			if(isServed) {
-				SaveClaimRouted(claimSplit);//CLAIMS-MOVE-7: a refusal is shown; the split is made either way, as the program's
-			}
-			else {
+			//CLAIMS-MOVE-13 (S13): served, splitClaim sets the new claim I to W itself (as above), so there is no follow-up save; the original
+			//claim's I to W goes with the window's own save, as the program's does.
+			if(!isServed) {
 				Claims.Update(claimSplit);
 			}
 			ClaimStatus claimStatus=_listClaimStatuses.Where(x=>x.GetDescription(useShortVersionIfAvailable:true)==_claim.ClaimStatus).FirstOrDefault();
@@ -4228,10 +4246,12 @@ namespace OpenPmsDental{
 			return areAllReceived;
 		}
 
-		private void MarkAllReceived() {
-			//CLAIMS-MOVE-12: after S6, from By Procedure and Pay in Place the rows (and their labs) written at once with S6's operation, as the
-			//program writes them here; _listClaimProcsReceivedPending kept only for the OK's own call (F24).
+		///<summary>CLAIMS-MOVE-13 (S6, F24): isAtPayment for the question after By Procedure and Pay in Place; with the claims area served the rows
+		///(and their labs) are then written at once (updateClaimProc, Context MarkAllReceived), as the program writes them here. OK's own call keeps
+		///them for the save's saveClaimEdit.</summary>
+		private void MarkAllReceived(bool isAtPayment=false) {
 			bool isServed=IsClaimsAreaServedNow();//CLAIMS-MOVE-7: the rows go with the save's saveClaimEdit
+			List<ClaimProc> listClaimProcsMarked=new List<ClaimProc>();
 			for(int i = 0;i<_listClaimProcsForClaim.Count;i++) {
 				if(_listClaimProcsForClaim[i].IsOverpay) {
 					continue;
@@ -4246,7 +4266,7 @@ namespace OpenPmsDental{
 					_listClaimProcsForClaim[i].DateCP=DateTime.Today;
 					_listClaimProcsForClaim[i].DateEntry=DateTime.Now;//date it was set rec'd
 					if(isServed) {
-						_listClaimProcsReceivedPending.Add(_listClaimProcsForClaim[i]);
+						listClaimProcsMarked.Add(_listClaimProcsForClaim[i]);
 					}
 					else {
 						ClaimProcs.Update(_listClaimProcsForClaim[i]);
@@ -4262,12 +4282,18 @@ namespace OpenPmsDental{
 					listClaimProcsForLab[j].DateCP=DateTime.Today;
 					listClaimProcsForLab[j].DateEntry=DateTime.Now;//date it was set rec'd
 					if(isServed) {
-						_listClaimProcsReceivedPending.Add(listClaimProcsForLab[j]);
+						listClaimProcsMarked.Add(listClaimProcsForLab[j]);
 					}
 					else {
 						ClaimProcs.Update(listClaimProcsForLab[j]);
 					}
 				}
+			}
+			if(isServed && isAtPayment) {
+				MarkAllReceivedRouted(listClaimProcsMarked);
+			}
+			else if(isServed) {
+				_listClaimProcsReceivedPending.AddRange(listClaimProcsMarked);
 			}
 		}
 
@@ -4538,7 +4564,8 @@ namespace OpenPmsDental{
 							listClaims[i].Attachments=claimDb.Attachments;
 						}
 						if(IsClaimsAreaServedNow()) {//CLAIMS-MOVE-7: saveClaimEdit with Recalculate recomputes the estimates and totals (G20)
-							SaveClaimRouted(listClaims[i],isRecalculate:true);
+							//CLAIMS-MOVE-13 (S12): Context NextInsuranceRecalc (ClaimView, no ClaimSentEdit check, no log), as the program's recalculation.
+							SaveClaimRouted(listClaims[i],isRecalculate:true,context:OpenPmsDentalBusiness.Api.ApiClaims.ContextNextInsuranceRecalc);
 							continue;
 						}
 						Claims.CalculateAndUpdate(listProcedures,_listInsPlans,listClaims[i],_listPatPlans,listBenefits,_patient,_listInsSubs);

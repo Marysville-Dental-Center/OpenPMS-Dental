@@ -16,6 +16,9 @@ namespace OpenPmsDental
 	public partial class FormClaimPayPreAuth:FormODBase {
 		///<summary></summary>
 		public List<ClaimProc> ListClaimProcs;
+		///<summary>CLAIMS-MOVE-13 (S5): set with the claims area served: the caller saves ListClaimProcs through receiveClaimPayment, which writes the
+		///Claim Procedure window's security logs for the rows.</summary>
+		public bool IsServed;
 		private List<Procedure> _listProcedures;
 		private Patient _patient;
 		private Family _family;
@@ -138,6 +141,7 @@ namespace OpenPmsDental
 			List<ClaimProcHist> listClaimProcHistsLoop=null;
 			using FormClaimProc formClaimProc=new FormClaimProc(ListClaimProcs[e.Row],procedure:null,_family,_patient,_listInsPlans,listClaimProcHists,ref listClaimProcHistsLoop,_listPatPlans,doSaveToDb:false,_listInsSubs);
 			formClaimProc.IsInClaim=true;
+			formClaimProc.IsLogTheApis=IsServed;//CLAIMS-MOVE-13 (S5)
 			//no need to worry about permissions here
 			formClaimProc.ShowDialog();
 			if(formClaimProc.DialogResult!=DialogResult.OK){

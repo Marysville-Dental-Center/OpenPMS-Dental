@@ -50,12 +50,19 @@ namespace OpenPmsDentalBusiness.Api {
 				.Value?.ClaimNums ?? new List<long>();
 		}
 
-		///<summary>resendClaim with the claim's ETag read now (getClaim): Edit Claim's Resend, as a replacement or as the original again.</summary>
-		public static Claim? ResendClaim(long claimNum,bool isReplacement) {
+		///<summary>resendClaim with the claim's ETag read now (getClaim): Edit Claim's Resend, as a replacement or as the original again.
+		///CLAIMS-MOVE-13 (S14): the API then receives the claim as no payment when the practice does that, and asks the next insurance's question
+		///(409 question, before anything is written) through funcAsk, sent again with the Answers. Null when staff cancelled a question.</summary>
+		public static Claim? ResendClaim(long claimNum,bool isReplacement,Func<ApiQuestion,string?>? funcAsk=null) {
 			Dictionary<string,long> dictPath=PathClaim(claimNum);
 			ApiResponse<Claim> apiResponseRead=Send<Claim>(new ApiCall(ApiOperations.GetClaim) { PathValues=dictPath });
-			return Send<Claim>(new ApiCall(ApiOperations.ResendClaim) { PathValues=dictPath,IfMatch=apiResponseRead.ETag,
-				Body=new ResendClaimRequest { AsReplacement=isReplacement ? (bool?)true : null } }).Value;
+			Func<Dictionary<string,string>?,Claim> funcSend=dictAnswers => Send<Claim>(new ApiCall(ApiOperations.ResendClaim) { PathValues=dictPath,
+				IfMatch=apiResponseRead.ETag,Body=new ResendClaimRequest { AsReplacement=isReplacement ? (bool?)true : null,Answers=dictAnswers } }).Value
+				?? new Claim();
+			if(funcAsk==null) {
+				return funcSend(null);
+			}
+			return SendAnswering(funcSend,funcAsk);
 		}
 
 		///<summary>deleteClaimWithProcedures with the claim's ETag read now (getClaim): the program's claim delete (its procedures back to estimates or
@@ -71,10 +78,10 @@ namespace OpenPmsDentalBusiness.Api {
 
 		///<summary>retryClaim: the claim's failed delivery sent again (on channel when given) and the claim marked sent as a send marks it.
 		///idempotencyKey (CLAIMS-MOVE-12, F26): the retry's own key (Claims to Send's ClaimRetry.Key), so a repeat of the same retry is not sent
-		///twice; null for a new key.</summary>
-		public static Claim? RetryClaim(long claimNum,string? channel,string? idempotencyKey=null) {
+		///twice; null for a new key. deliveryNum (CLAIMS-MOVE-13, S15): the delivery the window showed; 0 for the claim's latest.</summary>
+		public static Claim? RetryClaim(long claimNum,string? channel,string? idempotencyKey=null,long deliveryNum=0) {
 			return Send<Claim>(new ApiCall(ApiOperations.RetryClaim) { PathValues=PathClaim(claimNum),
-				Body=new RetryClaimRequest { Channel=string.IsNullOrEmpty(channel) ? null : channel },
+				Body=new RetryClaimRequest { Channel=string.IsNullOrEmpty(channel) ? null : channel,DeliveryNum=deliveryNum>0 ? deliveryNum : (long?)null },
 				IdempotencyKey=string.IsNullOrEmpty(idempotencyKey) ? null : idempotencyKey }).Value;
 		}
 		#endregion Sending

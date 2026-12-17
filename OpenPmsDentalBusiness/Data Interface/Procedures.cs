@@ -2195,7 +2195,9 @@ namespace OpenPmsDentalBusiness {
 			//CLAIMS-MOVE-9 (G6): with the claims area served, the claimprocs through deleteProcedureClaimProcs, which checks ValidateDelete's claim
 			//checks again (none when forced). Before the adjustments, so a refusal or the API not answering leaves the procedure as it was.
 			bool isClaimsAreaServed=ClaimsOutsideRouted.IsServedNow();
-			if(isClaimsAreaServed) {
+			//CLAIMS-MOVE-13 (gap c): a forced delete of a procedure with no claimproc rows (the new insurance history procedure deleted again after the
+			//API could not make its row) needs no call: the program's DELETE removes nothing, so the undo works while the API is not answering.
+			if(isClaimsAreaServed && (!forceDelete || ClaimProcs.RefreshForProc(procNum).Count>0)) {
 				ClaimsOutsideRouted.DeleteProcedureClaimProcs(procNum,forceDelete);
 			}
 			//delete adjustments, audit logs added from Adjustments.DeleteForProcedure()

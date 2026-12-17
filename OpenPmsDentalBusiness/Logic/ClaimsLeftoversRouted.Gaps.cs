@@ -64,10 +64,11 @@ namespace OpenPmsDentalBusiness {
 		///<summary>G28: Edit Insurance Adjustment's save (FormInsAdj.butSave_Click), the window's values already in claimProc: a new row
 		///(ClaimProcs.Insert of the row CreateInsPlanAdjustment made) through createInsuranceAdjustment, its number then on claimProc as Insert sets
 		///it; an existing row (ClaimProcs.Update) through updateClaimProc with only ProcDate, InsPayAmt and DedApplied (its ETag from getClaimProc).
-		///No permission, as the window checks none. False with errorText when refused (nothing saved).</summary>
+		///No permission, as the window checks none. False with errorText when refused (nothing saved). CLAIMS-MOVE-13 (S22): a blank date is sent
+		///as 0001-01-01 ("no date"), so Add and an edit store no date, as the program's MinValue.</summary>
 		public static bool SaveInsAdjustment(ClaimProc claimProc,bool isNew,out string errorText) {
 			errorText="";
-			DateOnly? dateProc=claimProc.ProcDate.Year<1880 ? (DateOnly?)null : DateOnly.FromDateTime(claimProc.ProcDate);
+			DateOnly dateProc=claimProc.ProcDate.Year<1880 ? DateOnly.MinValue : DateOnly.FromDateTime(claimProc.ProcDate);
 			decimal insPayAmt=(decimal)Math.Round(claimProc.InsPayAmt,2);
 			decimal dedApplied=(decimal)Math.Round(claimProc.DedApplied,2);
 			if(isNew) {

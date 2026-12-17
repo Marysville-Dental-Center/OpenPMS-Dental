@@ -157,15 +157,18 @@ namespace OpenPmsDentalBusiness {
 			return jsonObject;
 		}
 
-		///<summary>The insurance payment's columns that ClaimPaymentCreate takes; for an update (isUpdate) also DepositNum, as ClaimPayments.Update
-		///writes the whole row (G21), and IsPartial when the window set it (isPartialSent: the batch window's close finishing the payment; otherwise
+		///<summary>The insurance payment's columns that ClaimPaymentCreate takes, DepositNum when set (CLAIMS-MOVE-13, S7: the automatic deposit);
+		///for an update (isUpdate) DepositNum always, as ClaimPayments.Update writes the whole row (G21), and IsPartial when the window set it (isPartialSent: the batch window's close finishing the payment; otherwise
 		///the API keeps it, partial when the amount no longer equals the attached rows').</summary>
 		public static JsonObject MakeClaimPaymentJson(ClaimPayment claimPayment,bool isUpdate=false,bool isPartialSent=false) {
 			ClaimPaymentUpdate claimPaymentUpdate=new ClaimPaymentUpdate { CheckDate=Date(claimPayment.CheckDate),CheckAmt=Money(claimPayment.CheckAmt),
 				CheckNum=claimPayment.CheckNum,BankBranch=claimPayment.BankBranch,Note=claimPayment.Note,ClinicNum=claimPayment.ClinicNum,
 				CarrierName=claimPayment.CarrierName,DateIssued=Date(claimPayment.DateIssued),PayType=claimPayment.PayType,PayGroup=claimPayment.PayGroup };
-			if(isUpdate) {
+			//CLAIMS-MOVE-13 (S7): createClaimPayment takes the deposit too (the automatic deposit Edit Insurance Payment's OK inserted first).
+			if(isUpdate || claimPayment.DepositNum!=0) {
 				claimPaymentUpdate.DepositNum=claimPayment.DepositNum;
+			}
+			if(isUpdate) {
 				if(isPartialSent) {
 					claimPaymentUpdate.IsPartial=claimPayment.IsPartial;
 				}
@@ -181,13 +184,14 @@ namespace OpenPmsDentalBusiness {
 		///dropped); OK's save and the others do not, as the program's UpdateClaim does not. False with errorText for staff when refused ("" when staff
 		///cancelled a question), nothing written. On success the attachments take the claim's number, as Claims.Update sets it.</summary>
 		public static bool SaveClaim(Claim claim,List<ClaimValCodeLog>? listClaimValCodeLogs,ClaimCondCodeLog? claimCondCodeLog,List<ClaimProc>? listClaimProcs,
-			IReadOnlyDictionary<string,ImageType>? dictImageTypes,Func<ApiQuestion,string?> funcAsk,out string errorText,bool isNew=false,bool isRecalculate=false)
+			IReadOnlyDictionary<string,ImageType>? dictImageTypes,Func<ApiQuestion,string?> funcAsk,out string errorText,bool isNew=false,bool isRecalculate=false,
+			string? context=null)
 		{
 			errorText="";
 			Api.Claim? claimApi;
 			try {
 				claimApi=ApiClaims.SaveClaimEdit(claim.ClaimNum,MakeClaimEditSaveJson(claim,listClaimValCodeLogs,claimCondCodeLog,listClaimProcs,dictImageTypes,
-					isNew,isRecalculate),funcAsk);
+					isNew,isRecalculate),funcAsk,context);
 			}
 			catch(ApiException ex) {
 				ApiLog.Write("CLAIMS-MOVE: saveClaimEdit for claim "+claim.ClaimNum.ToString(CultureInfo.InvariantCulture)+" refused: "+ex.ToLogLine());
@@ -240,12 +244,13 @@ namespace OpenPmsDentalBusiness {
 
 		#region Claim procedures
 		///<summary>The Claim Procedure window's save (ClaimProcs.Update and what follows it: the supplemental transfers, the Canadian labs' status, the
-		///security log) through saveClaimProc. False with errorText when refused.</summary>
-		public static bool SaveClaimProc(ClaimProc claimProc,out string errorText) {
+		///security log) through saveClaimProc. False with errorText when refused ("" when staff cancelled a question). CLAIMS-MOVE-13 (e404dcf):
+		///funcAsk asks the API's questions (the overpaid Warn, overpaid_procedures; null: none asked, a question is a refusal); context
+		///ApiClaims.ContextProcEdit for the window opened from Edit Procedure's insurance grid.</summary>
+		public static bool SaveClaimProc(ClaimProc claimProc,out string errorText,Func<ApiQuestion,string?>? funcAsk=null,string? context=null) {
 			errorText="";
 			try {
-				ApiClaims.SaveClaimProc(claimProc.ClaimProcNum,MakeClaimProcUpdateJson(claimProc));
-				return true;
+				return ApiClaims.SaveClaimProc(claimProc.ClaimProcNum,MakeClaimProcUpdateJson(claimProc),funcAsk,context)!=null;
 			}
 			catch(ApiException ex) {
 				ApiLog.Write("CLAIMS-MOVE: saveClaimProc for claim procedure "+claimProc.ClaimProcNum.ToString(CultureInfo.InvariantCulture)+" refused: "
@@ -257,11 +262,12 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>The Claim Procedure window's delete (ClaimProcs.DeleteAfterValidating, the supplemental transfers) through deleteClaimProc. False
 		///with errorText when refused (the program's own refusals are the API's). context: the caller's case (CLAIMS-MOVE-12: ClaimProcWindow,
-		///NewProcedureCancel), null for the delete as published.</summary>
-		public static bool DeleteClaimProc(ClaimProc claimProc,out string errorText,string? context=null) {
+		///NewProcedureCancel), null for the delete as published. opener (CLAIMS-MOVE-13): ApiClaims.ContextProcEdit with ClaimProcWindow when the
+		///window was opened from Edit Procedure's insurance grid.</summary>
+		public static bool DeleteClaimProc(ClaimProc claimProc,out string errorText,string? context=null,string? opener=null) {
 			errorText="";
 			try {
-				ApiClaims.DeleteClaimProc(claimProc.ClaimProcNum,context);
+				ApiClaims.DeleteClaimProc(claimProc.ClaimProcNum,context,opener);
 				return true;
 			}
 			catch(ApiException ex) {
@@ -270,6 +276,61 @@ namespace OpenPmsDentalBusiness {
 				errorText=ClaimsAreaRouted.GetUserText(ex);
 				return false;
 			}
+		}
+
+		///<summary>CLAIMS-MOVE-13 (S6, S11): one of the program's own row updates (ClaimProcs.Update with no check of its own and no security log)
+		///through updateClaimProc with its Context and only its fields (ApiClaims.ContextMarkAllReceived, ContextOrthoAutoZero,
+		///ContextProcEditNoBillIns, ContextProcFieldsToRows). False with errorText (the API's words) when refused or the API did not answer.</summary>
+		public static bool UpdateClaimProcFields(long claimProcNum,ClaimProcUpdate claimProcUpdate,string context,out string errorText) {
+			errorText="";
+			try {
+				ApiClaims.UpdateClaimProc(claimProcNum,claimProcUpdate,context);
+				return true;
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("CLAIMS-MOVE-13: updateClaimProc ("+context+") for claim procedure "+claimProcNum.ToString(CultureInfo.InvariantCulture)
+					+" refused: "+ex.ToLogLine());
+				errorText=ClaimsAreaRouted.GetUserText(ex);
+				return false;
+			}
+		}
+
+		///<summary>CLAIMS-MOVE-13 (S11): what ProcFieldsToRows carries for a row (its ProcDate, ProvNum and ClinicNum, each only when it differs from
+		///claimProcBefore, the row as it was stored); null when none differs, so nothing is sent.</summary>
+		public static ClaimProcUpdate? MakeProcFieldsToRowsUpdate(ClaimProc claimProc,ClaimProc claimProcBefore) {
+			ClaimProcUpdate claimProcUpdate=new ClaimProcUpdate();
+			bool isChanged=false;
+			if(claimProc.ProcDate.Date!=claimProcBefore.ProcDate.Date && claimProc.ProcDate.Year>1880) {
+				claimProcUpdate.ProcDate=DateOnly.FromDateTime(claimProc.ProcDate);
+				isChanged=true;
+			}
+			if(claimProc.ProvNum!=claimProcBefore.ProvNum) {
+				claimProcUpdate.ProvNum=claimProc.ProvNum;
+				isChanged=true;
+			}
+			if(claimProc.ClinicNum!=claimProcBefore.ClinicNum) {
+				claimProcUpdate.ClinicNum=claimProc.ClinicNum;
+				isChanged=true;
+			}
+			return isChanged ? claimProcUpdate : null;
+		}
+
+		///<summary>CLAIMS-MOVE-13 (S11): ProcFieldsToRows for a row whose date, provider or clinic differs from claimProcBefore; claimProcBefore then
+		///takes the values sent, so a later call for the same row sends only what changed after. True when nothing was to send or it was saved.
+		///</summary>
+		public static bool SendProcFieldsToRow(ClaimProc claimProc,ClaimProc claimProcBefore,out string errorText) {
+			errorText="";
+			ClaimProcUpdate? claimProcUpdate=MakeProcFieldsToRowsUpdate(claimProc,claimProcBefore);
+			if(claimProcUpdate==null || claimProc.ClaimProcNum==0) {
+				return true;
+			}
+			if(!UpdateClaimProcFields(claimProc.ClaimProcNum,claimProcUpdate,ApiClaims.ContextProcFieldsToRows,out errorText)) {
+				return false;
+			}
+			claimProcBefore.ProcDate=claimProc.ProcDate;
+			claimProcBefore.ProvNum=claimProc.ProvNum;
+			claimProcBefore.ClinicNum=claimProc.ClinicNum;
+			return true;
 		}
 		#endregion Claim procedures
 
@@ -333,14 +394,12 @@ namespace OpenPmsDentalBusiness {
 	///words, as the program's own methods throw theirs, so the windows show it as before.</summary>
 	public static class ClaimPaymentsRouted {
 		///<summary>ClaimPayments.Insert: the payment's number, and what the API set (IsPartial, the entering user, the entry date), on claimPayment.
-		///CLAIMS-MOVE-12 (F25): a payment the window put on its automatic deposit (DepositNum set before the insert, as ClaimPayments.Insert stores
-		///it) is put on it by updateClaimPayment after the create, as ClaimPaymentCreate takes no DepositNum; a failure of that update is logged and
-		///shown, the payment kept (made already: the window must not make it again) and the deposit kept, as the program would keep both.</summary>
+		///CLAIMS-MOVE-13 (S7): a payment the window put on its automatic deposit (DepositNum set before the insert, as ClaimPayments.Insert stores
+		///it) is made on it by createClaimPayment, which checks the deposit's amount as the update does.</summary>
 		public static long Insert(ClaimPayment claimPayment) {
 			if(!ApiClaims.IsClaimsAreaServed()) {
 				return ClaimPayments.Insert(claimPayment);
 			}
-			long depositNum=claimPayment.DepositNum;
 			Api.ClaimPayment claimPaymentApi;
 			try {
 				claimPaymentApi=ApiClaims.CreateClaimPayment(ClaimsEditRouted.MakeClaimPaymentJson(claimPayment));
@@ -350,29 +409,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			claimPayment.ClaimPaymentNum=claimPaymentApi.ClaimPaymentNum??0;
 			CopyApiColumns(claimPaymentApi,claimPayment);
-			if(depositNum!=0 && claimPayment.ClaimPaymentNum!=0) {
-				//CLAIMS-MOVE-12: after S7, DepositNum on createClaimPayment instead (and after S8 the update needs InsPayCreate, not InsPayEdit).
-				PutOnDeposit(claimPayment,depositNum);
-			}
 			return claimPayment.ClaimPaymentNum;
-		}
-
-		///<summary>CLAIMS-MOVE-12 (F25): the just-made payment put on its deposit (updateClaimPayment with DepositNum). The window's object keeps the
-		///deposit either way, so its next save sends it again.</summary>
-		private static void PutOnDeposit(ClaimPayment claimPayment,long depositNum) {
-			claimPayment.DepositNum=depositNum;
-			try {
-				Api.ClaimPayment? claimPaymentApi=ApiClaims.UpdateClaimPayment(claimPayment.ClaimPaymentNum,
-					ClaimsEditRouted.MakeClaimPaymentJson(claimPayment,isUpdate:true));
-				if(claimPaymentApi!=null) {
-					CopyApiColumns(claimPaymentApi,claimPayment);
-				}
-			}
-			catch(ApiException ex) {
-				ApiLog.Write("CLAIMS-MOVE-12: updateClaimPayment putting insurance payment "+claimPayment.ClaimPaymentNum.ToString(CultureInfo.InvariantCulture)
-					+" on deposit "+depositNum.ToString(CultureInfo.InvariantCulture)+" refused: "+ex.ToLogLine());
-				ClaimsOutsideRouted.ShowFailure(ex);
-			}
 		}
 
 		///<summary>ClaimPayments.Update: the payment's columns with its deposit (G21); IsPartial sent when isPartialSent (the batch window's close),
@@ -384,10 +421,24 @@ namespace OpenPmsDentalBusiness {
 				ClaimPayments.Update(claimPayment,isDepNew);
 				return;
 			}
+			UpdateServed(claimPayment,ClaimsEditRouted.MakeClaimPaymentJson(claimPayment,isUpdate:true,isPartialSent:isPartialSent),null);
+		}
+
+		///<summary>CLAIMS-MOVE-13 (S8): Edit Deposit's save of a payment it puts on its deposit (ClaimPayments.Update in FormDepositEdit): with the
+		///area served, updateClaimPayment with Context DepositEdit and DepositNum alone, which needs Deposit Slips only, as Edit Deposit checks it.
+		///isDepNew is the program's, as in Update.</summary>
+		public static void UpdateDeposit(ClaimPayment claimPayment,bool isDepNew=false) {
+			if(!ApiClaims.IsClaimsAreaServed()) {
+				ClaimPayments.Update(claimPayment,isDepNew);
+				return;
+			}
+			UpdateServed(claimPayment,new System.Text.Json.Nodes.JsonObject { ["DepositNum"]=claimPayment.DepositNum },ApiClaims.ContextDepositEdit);
+		}
+
+		private static void UpdateServed(ClaimPayment claimPayment,System.Text.Json.Nodes.JsonObject jsonObjectUpdate,string? context) {
 			Api.ClaimPayment? claimPaymentApi;
 			try {
-				claimPaymentApi=ApiClaims.UpdateClaimPayment(claimPayment.ClaimPaymentNum,ClaimsEditRouted.MakeClaimPaymentJson(claimPayment,isUpdate:true,
-					isPartialSent:isPartialSent));
+				claimPaymentApi=ApiClaims.UpdateClaimPayment(claimPayment.ClaimPaymentNum,jsonObjectUpdate,context);
 			}
 			catch(ApiException ex) {
 				throw Refused("updateClaimPayment",claimPayment.ClaimPaymentNum,ex);
@@ -398,8 +449,9 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>Deposits.DetachFromDeposit's and Deposits.Delete's claim payment part (UPDATE claimpayment SET DepositNum=0) through
-		///updateClaimPayment with DepositNum 0 (G21), each payment read from the database; one no longer on the deposit is skipped, as the program's
-		///WHERE skips it. Throws ApplicationException in the API's words.</summary>
+		///updateClaimPayment with DepositNum 0 (G21; CLAIMS-MOVE-13, S8: Context DepositEdit, Deposit Slips only, as Edit Deposit checks it), each
+		///payment read from the database; one no longer on the deposit is skipped, as the program's WHERE skips it. Throws ApplicationException in
+		///the API's words.</summary>
 		public static void DetachFromDeposit(long depositNum,IEnumerable<long> listClaimPaymentNums,Func<long,ClaimPayment?>? funcRead=null) {
 			funcRead??=ClaimPayments.GetOne;
 			foreach(long claimPaymentNum in listClaimPaymentNums.Distinct().ToList()) {
@@ -408,7 +460,7 @@ namespace OpenPmsDentalBusiness {
 					continue;
 				}
 				claimPayment.DepositNum=0;
-				Update(claimPayment);
+				UpdateDeposit(claimPayment);
 			}
 		}
 

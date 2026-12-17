@@ -316,7 +316,8 @@ namespace OpenPmsDentalBusiness{
 			//Instead of transferring to procedures, we will instead transfer this income to unearned.
 			Payment payment=new Payment();
 			payment.PatNum=payAsTotal.PatNum;
-			payment.ClinicNum=claimNum;
+			//CLAIMS-MOVE-13 (S24): the claim's clinic; the code set the claim's number here, a bug the claims move fixes on both paths.
+			payment.ClinicNum=Claims.GetClaim(claimNum)?.ClinicNum??0;
 			payment.PayDate=DateTime.Today;
 			payment.PayAmt=insPayAmtToAllocate;
 			payment.PayNote=Lans.g("FormIncomeTransferManager","Transfer from claim with no claim procedures");

@@ -30,15 +30,35 @@ namespace OpenPmsDental {
 			return !IsClaimsAreaServedNow();
 		}
 
-		///<summary>An estimate row the window changed, through saveClaimProc; a row the preview made (ClaimProcNum 0) is only in the window's list
-		///until the close's recompute. A refusal is shown in the API's words.</summary>
-		private void SaveClaimProcRouted(ClaimProc claimProc) {
+		///<summary>CLAIMS-MOVE-13 (S11, F19): Do Not Bill to Ins on a stored row through updateClaimProc with Context ProcEditNoBillIns and NoBillIns
+		///alone (InsWriteOffEdit at the procedure's DateEntryC, as the click checks it; no log); a row the preview made is only in the window's list.
+		///A refusal is shown in the API's words.</summary>
+		private void SaveNoBillInsRouted(ClaimProc claimProc) {
 			if(claimProc.ClaimProcNum==0) {
 				return;
 			}
-			if(!ClaimsEditRouted.SaveClaimProc(claimProc,out string errorText)) {
+			if(!ClaimsEditRouted.UpdateClaimProcFields(claimProc.ClaimProcNum,new OpenPmsDentalBusiness.Api.ClaimProcUpdate { NoBillIns=claimProc.NoBillIns },
+				OpenPmsDentalBusiness.Api.ApiClaims.ContextProcEditNoBillIns,out string errorText))
+			{
 				MessageBox.Show(this,errorText);
 			}
+		}
+
+		///<summary>CLAIMS-MOVE-13 (S11, F18): the procedure's date, provider and clinic carried to its stored rows through updateClaimProc with Context
+		///ProcFieldsToRows (no permission, no log), each row only with what differs from the row as it was stored (listClaimProcsStored, by
+		///ClaimProcNum, updated with what was sent). A refusal is shown once in the API's words; false then.</summary>
+		private bool SendProcFieldsToRowsRouted(IEnumerable<ClaimProc> listClaimProcs,List<ClaimProc> listClaimProcsStored) {
+			foreach(ClaimProc claimProc in listClaimProcs) {
+				ClaimProc? claimProcStored=listClaimProcsStored.Find(x => x.ClaimProcNum==claimProc.ClaimProcNum);
+				if(claimProc.ClaimProcNum==0 || claimProcStored==null) {
+					continue;
+				}
+				if(!ClaimsEditRouted.SendProcFieldsToRow(claimProc,claimProcStored,out string errorText)) {
+					MessageBox.Show(this,errorText);
+					return false;
+				}
+			}
+			return true;
 		}
 
 		///<summary>An estimate row deleted through deleteClaimProc (one the preview made is only taken from the list), with the Cancel's case

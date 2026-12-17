@@ -177,10 +177,11 @@ namespace OpenPmsDentalBusiness {
 		///so a failure leaves everything as it was: a refusal (409, 422) in the program's words after its prefix, as InsSubs.Delete words its own
 		///("Not allowed to delete: ..."); any other failure in the API's words; both as ClaimsAreaFailedException (an ApplicationException).
 		///CLAIMS-MOVE-11: a failure a retry can change is offered to staff to retry; not retried, it is thrown, so the subscriber is not deleted.
-		///CLAIMS-MOVE-12: after S26 (a Context for the plan repair, InsSubs.ValidatePlanNum, which checks no permission).</summary>
-		public static void DeleteSubscriberClaimProcs(long insSubNum,string prefixNotAllowed,Func<string,bool>? funcAsk=null) {
+		///CLAIMS-MOVE-13 (S26): isPlanRepair for the plan repair (InsSubs.ValidatePlanNum, which checks no permission): Context PlanRepair.</summary>
+		public static void DeleteSubscriberClaimProcs(long insSubNum,string prefixNotAllowed,Func<string,bool>? funcAsk=null,bool isPlanRepair=false) {
+			string? context=isPlanRepair ? ApiClaims.ContextPlanRepair : null;
 			try {
-				RunWithRetry(() => ApiClaims.ReassignClaimReferences(ApiClaims.ReferenceKindSubscriberDeleted,insSubNum,null),
+				RunWithRetry(() => ApiClaims.ReassignClaimReferences(ApiClaims.ReferenceKindSubscriberDeleted,insSubNum,null,context:context),
 					"SubscriberDeleted "+Num(insSubNum),isThrowOnCancel:true,funcAsk:funcAsk);
 			}
 			catch(ApiException ex) {
@@ -278,13 +279,17 @@ namespace OpenPmsDentalBusiness {
 		public static ClaimTransferResult TransferClaimsPayAsTotal(long patNum,string logText) {
 			TransferClaimsPayAsTotalResponse response;
 			try {
-				response=ApiClaims.TransferClaimsPayAsTotal(patNum,logText);
+				//CLAIMS-MOVE-13 (S24): the program's current clinic, for the unearned split of a claim with no procedure rows.
+				response=ApiClaims.TransferClaimsPayAsTotal(patNum,logText,Clinics.ClinicNum);
 			}
 			catch(ApiException ex) {//CLAIMS-MOVE-12 (F8): every failure, the API not answering included; nothing is written before the call.
 				throw Refused("transferClaimsPayAsTotal","patient "+Num(patNum),ex);
 			}
 			ClaimTransferResult claimTransferResult=new ClaimTransferResult();
 			claimTransferResult.ListClaimProcsInserted.AddRange(response.Inserted.Select(x => ReadClaimProc(x.ClaimProcNum??0)).Where(x => x!=null)
+				.Select(x => x!));
+			//CLAIMS-MOVE-13 (S24): the unearned splits the API made, read back as the program's result holds them (Family Balancer counts them).
+			claimTransferResult.ListPaySplitsInserted.AddRange((response.PaySplitNums??new List<long>()).Select(ReadPaySplit).Where(x => x!=null)
 				.Select(x => x!));
 			if((response.ProcNumsMade?.Count??0)>0 && FuncRefreshProcCodesOverride==null && !ProcedureCodes.GetContainsKey("ZZZFIX")) {
 				Cache.Refresh(InvalidType.ProcCodes);
@@ -334,6 +339,8 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Tests only: reads a claimproc instead of the database.</summary>
 		public static Func<long,ClaimProc?>? FuncReadClaimProcOverride { get; set; }
+		///<summary>Tests only: reads a split instead of the database.</summary>
+		public static Func<long,PaySplit?>? FuncReadPaySplitOverride { get; set; }
 		///<summary>Tests only: called instead of refreshing the procedure codes' cache.</summary>
 		public static Action? FuncRefreshProcCodesOverride { get; set; }
 
@@ -342,6 +349,13 @@ namespace OpenPmsDentalBusiness {
 				return null;
 			}
 			return FuncReadClaimProcOverride!=null ? FuncReadClaimProcOverride(claimProcNum) : ClaimProcs.GetOneClaimProc(claimProcNum);
+		}
+
+		private static PaySplit? ReadPaySplit(long splitNum) {
+			if(splitNum<=0) {
+				return null;
+			}
+			return FuncReadPaySplitOverride!=null ? FuncReadPaySplitOverride(splitNum) : PaySplits.GetOne(splitNum);
 		}
 		#endregion Account and payment plans (G11)
 

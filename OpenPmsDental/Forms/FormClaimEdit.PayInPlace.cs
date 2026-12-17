@@ -495,7 +495,10 @@ namespace OpenPmsDental {
 				List<ClaimProc> listToSave=listStaged.FindAll(x => _hashSetPayReceiving.Contains(x.ClaimProcNum)
 					|| ClaimPayEntry.IsPaymentChanged(x,_dictPayStagedOld[x.ClaimProcNum]));
 				Dictionary<long,DateTime> dictSecDateTEdit=listToSave.ToDictionary(x => x.ClaimProcNum,x => _dictPayStagedOld[x.ClaimProcNum].SecDateTEdit);
-				if(listToSave.Count>0 && !ReceivePaymentRouted(ClaimsPaymentRouted.ModeInPlace,listToSave,dictSecDateTEdit)) {
+				//CLAIMS-MOVE-13 (S1): each row's other columns typed on (the Deductible button's estimates) against the row as staged from the database.
+				if(listToSave.Count>0 && !ReceivePaymentRouted(ClaimsPaymentRouted.ModeInPlace,listToSave,dictSecDateTEdit,
+					listToSave.Select(x => _dictPayStagedOld[x.ClaimProcNum]).ToList()))
+				{
 					return false;
 				}
 			}
@@ -531,7 +534,7 @@ namespace OpenPmsDental {
 				FillGrids();
 				if(!AreAllReceived()) {
 					if(MsgBox.Show(MsgBoxButtons.YesNo,"Not all claim procedures on the claim are marked received. Would you like to mark them all as received?")) {
-						MarkAllReceived();
+						MarkAllReceived(isAtPayment:true);//CLAIMS-MOVE-13 (S6): served, written at once
 					}
 				}
 			}

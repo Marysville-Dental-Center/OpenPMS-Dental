@@ -273,7 +273,7 @@ namespace OpenPmsDental {
 				return createClaimDataWrapper;
 			}
 			if(isClaimsAreaServed) {
-				return CreateClaimFromWrapperRouted(isVerbose,createClaimDataWrapper);
+				return CreateClaimFromWrapperRouted(isVerbose,createClaimDataWrapper,hasPrimaryClaim,hasSecondaryClaim,hasTertiaryClaim);
 			}
 			Claim claimLeadOrdinal=null;
 			if(!hasPrimaryClaim) {
@@ -586,12 +586,23 @@ namespace OpenPmsDental {
 		///<summary>CLAIMS-MOVE-12 (F29): the heading of a refused Step Others, as the program's code heads the claim it could not make: the secondary
 		///is made first (the program stops at its refusal: "Secondary Claim Error"); with no secondary plan the refusal is the tertiary's ("Tertiary
 		///Claim Error").</summary>
-		private static string GetLaterOrdinalErrorHeading(CreateClaimDataWrapper createClaimDataWrapper) {
+		///CLAIMS-MOVE-13 (gap d): isSecondaryMade, a secondary claim for the procedures made by the refused call (the API made it, then refused the
+		///tertiary): the refusal is the tertiary's.
+		private static string GetLaterOrdinalErrorHeading(CreateClaimDataWrapper createClaimDataWrapper,bool isSecondaryMade=false) {
 			AccountModules.CreateClaimData createClaimData=createClaimDataWrapper.CreateClaimData_;
-			if(PatPlans.GetOrdinal(PriSecMed.Secondary,createClaimData.ListPatPlans,createClaimData.ListInsPlans,createClaimData.ListInsSubs)>0) {
+			if(!isSecondaryMade
+				&& PatPlans.GetOrdinal(PriSecMed.Secondary,createClaimData.ListPatPlans,createClaimData.ListInsPlans,createClaimData.ListInsSubs)>0)
+			{
 				return Lan.g("ClaimL","Secondary Claim Error");
 			}
 			return Lan.g("ClaimL","Tertiary Claim Error");
+		}
+
+		///<summary>CLAIMS-MOVE-13 (gap d): the secondary claims (ClaimType S) the procedures are on, read from the database; compared before and after
+		///Step Others, so a refusal after the secondary was made is headed as the tertiary's.</summary>
+		private static List<long> GetSecondaryClaimNums(long patNum,List<long> listProcNums) {
+			return ClaimProcs.Refresh(patNum).Where(x => x.ClaimNum!=0 && listProcNums.Contains(x.ProcNum)).Select(x => x.ClaimNum).Distinct()
+				.Where(x => Claims.GetClaim(x)?.ClaimType=="S").ToList();
 		}
 
 		///<summary>The claims the OpenPMS API made, as the program's own code leaves the wrapper: the patient's claim rows read again, the count, and
@@ -638,13 +649,16 @@ namespace OpenPmsDental {
 		///lead claim alone (Step Lead, G14), opens Edit Claim on it as the program does, and after its OK makes the secondary and tertiary (Step Others,
 		///with the medical EOB and next insurance questions) when the patient has those plans, as the program decides to make them. Not verbose
 		///(Procedures Not Billed's New Claims, Source ProcNotBilled) makes them all in one call; the API writes the security log.</summary>
-		private static CreateClaimDataWrapper CreateClaimFromWrapperRouted(bool isVerbose,CreateClaimDataWrapper createClaimDataWrapper) {
+		private static CreateClaimDataWrapper CreateClaimFromWrapperRouted(bool isVerbose,CreateClaimDataWrapper createClaimDataWrapper,
+			bool hasPrimaryClaim=false,bool hasSecondaryClaim=false,bool hasTertiaryClaim=false)
+		{
 			List<long> listSelectedProcNums=createClaimDataWrapper.ListCreateClaimItems.Where(x => x.IsSelected).Select(x => x.ProcNum).ToList();
-			//CLAIMS-MOVE-12: after S18, Procedures Not Billed's group with a primary (or secondary) claim already (HasPriClaim, HasSecClaim) sends the
-			//missing ordinal (S, then T) instead of P, as the program passes hasPrimaryClaim and hasSecondaryClaim (F20).
 			OpenPmsDentalBusiness.Api.CreateClaimsFromProceduresRequest createClaimsFromProceduresRequest=OpenPmsDentalBusiness.Api.ApiClaims.MakeCreateRequest(
 				createClaimDataWrapper.Patient_.PatNum,listSelectedProcNums,"P",0,0,null,
 				isVerbose ? OpenPmsDentalBusiness.Api.ApiClaims.SourceAccount : OpenPmsDentalBusiness.Api.ApiClaims.SourceProcNotBilled);
+			//CLAIMS-MOVE-13 (S18, F20): Procedures Not Billed's group with a claim already: that claim is not made, only the missing ones, as the
+			//program passes hasPrimaryClaim, hasSecondaryClaim and hasTertiaryClaim.
+			OpenPmsDentalBusiness.Api.ApiClaims.SetHasClaims(createClaimsFromProceduresRequest,hasPrimaryClaim,hasSecondaryClaim,hasTertiaryClaim);
 			if(isVerbose) {
 				OpenPmsDentalBusiness.Api.ApiClaims.SetStepLead(createClaimsFromProceduresRequest,isPrimaryMenu:false);
 			}
@@ -676,9 +690,19 @@ namespace OpenPmsDental {
 					//Its questions: the medical EOB (G26; a file picked attached after it) and the next insurance's claims (a Print answer's claims
 					//printed by the program after it, ClaimsNextInsurance).
 					MedicalEobAsking medicalEobAsking=MedicalEobL.MakeAsking(ClaimsApiQuestionL.Ask);
+					List<long> listSecondaryClaimNumsBefore=GetSecondaryClaimNums(createClaimDataWrapper.Patient_.PatNum,listSelectedProcNums);
 					ClaimsRoutedCreate claimsRoutedCreateOthers=ClaimsAreaRouted.CreateClaimsAsking(createClaimsFromProceduresRequest,medicalEobAsking.Ask);
 					if(claimsRoutedCreateOthers.ErrorText!="") {
-						LogClaimError(createClaimDataWrapper,claimsRoutedCreateOthers.ErrorText,isVerbose,GetLaterOrdinalErrorHeading(createClaimDataWrapper));
+						//CLAIMS-MOVE-13 (gap d, F29): a secondary the call made before its refusal: the tertiary was refused, and the secondary is counted
+						//and read back as the program leaves it.
+						bool isSecondaryMade=GetSecondaryClaimNums(createClaimDataWrapper.Patient_.PatNum,listSelectedProcNums)
+							.Except(listSecondaryClaimNumsBefore).Any();
+						if(isSecondaryMade) {
+							createClaimDataWrapper.CountClaimsCreated++;
+							createClaimDataWrapper.CreateClaimData_.ListClaimProcs=ClaimProcs.Refresh(createClaimDataWrapper.Patient_.PatNum);
+						}
+						LogClaimError(createClaimDataWrapper,claimsRoutedCreateOthers.ErrorText,isVerbose,
+							GetLaterOrdinalErrorHeading(createClaimDataWrapper,isSecondaryMade));
 						return createClaimDataWrapper;
 					}
 					if(!claimsRoutedCreateOthers.IsCancelled) {

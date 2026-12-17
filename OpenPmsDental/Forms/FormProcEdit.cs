@@ -1171,6 +1171,7 @@ namespace OpenPmsDental {
 			if(_procedure.IsLocked || !Procedures.IsProcComplEditAuthorized(_procedure)) {
 				formClaimProc.NoPermissionProc=true;
 			}
+			formClaimProc.IsOpenedFromProcEdit=true;//CLAIMS-MOVE-13 (e404dcf): served, Context and Opener ProcEdit
 			formClaimProc.ShowDialog();
 			if(!IsEstimateSavedWhileOpen()) {//CLAIMS-MOVE-12 (F15): served, the window's list keeps the preview's rows
 				if(claimProc.DoDelete) {
@@ -1922,9 +1923,8 @@ namespace OpenPmsDental {
 					continue;
 				}
 				_listClaimProcs[i].NoBillIns=(checkNoBillIns.CheckState==CheckState.Checked);
-				if(IsClaimsAreaServedNow()) {//CLAIMS-MOVE-8: saveClaimProc
-					//CLAIMS-MOVE-12: after S11, updateClaimProc with Context ProcEditNoBillIns and NoBillIns alone (F19).
-					SaveClaimProcRouted(_listClaimProcs[i]);
+				if(IsClaimsAreaServedNow()) {//CLAIMS-MOVE-13 (S11, F19): updateClaimProc, Context ProcEditNoBillIns, NoBillIns alone
+					SaveNoBillInsRouted(_listClaimProcs[i]);
 				}
 				else {
 					ClaimProcs.Update(_listClaimProcs[i]);
@@ -2482,6 +2482,9 @@ namespace OpenPmsDental {
 				textRevCode.Text,(EnumProcDrugUnit)comboDrugUnit.SelectedIndex,PIn.Float(textDrugQty.Text),(checkIsEmergency.Checked?ProcUrgency.Emergency:ProcUrgency.Normal),
 				comboProv.GetSelectedProvNum(),comboClinic.ClinicNumSelected
 			);
+			//CLAIMS-MOVE-13 (S11, F18): served, the rows as stored, so the date, provider and clinic carried to them send only what changed.
+			bool isServedRows=IsClaimsAreaServedNow();
+			List<ClaimProc> listClaimProcsStored=isServedRows ? ClaimProcs.RefreshForProc(_procedure.ProcNum) : new List<ClaimProc>();
 			ClaimProcs.TrySetProvFromProc(_procedure,_listClaimProcs);
 			#endregion Sync UI with object fields.
 			#region Verify security authorization for provider change and completed proc status change. Can also change a few procedure field values.
@@ -2507,9 +2510,12 @@ namespace OpenPmsDental {
 				if(_listClaimProcs[i].DateCP!=procedureDate && procedureDate.Year>1880) {
 					ClaimProc claimProcOld=_listClaimProcs[i].Copy();
 					_listClaimProcs[i].ProcDate=procedureDate;
-					if(IsClaimsAreaServedNow()) {//CLAIMS-MOVE-8: saveClaimProc
-						//CLAIMS-MOVE-12: after S11, updateClaimProc with Context ProcEditDate and ProcDate alone (F19).
-						SaveClaimProcRouted(_listClaimProcs[i]);
+					if(isServedRows) {//CLAIMS-MOVE-13 (S11, F19): updateClaimProc, Context ProcFieldsToRows, ProcDate alone (as UpdateComparison writes it)
+						SendProcFieldsToRowsRouted(new List<ClaimProc> { _listClaimProcs[i] },new List<ClaimProc> { claimProcOld });
+						ClaimProc claimProcStored=listClaimProcsStored.Find(x => x.ClaimProcNum==claimProcOld.ClaimProcNum);
+						if(claimProcStored!=null) {
+							claimProcStored.ProcDate=_listClaimProcs[i].ProcDate;//sent; the provider and clinic follow below
+						}
 						continue;
 					}
 					ClaimProcs.Update(_listClaimProcs[i],claimProcOld);
@@ -2604,8 +2610,11 @@ namespace OpenPmsDental {
 			for(int i=0;i<_listClaimProcs.Count;i++) {
 				_listClaimProcs[i].ClinicNum=comboClinic.ClinicNumSelected;//These changes save in Form_Closing ComputeEstimates depending on DialogResult
 			}
-			//CLAIMS-MOVE-12: after S11, served, the rows whose ProvNum (TrySetProvFromProc) or ClinicNum changed sent before the close's recompute
-			//(updateClaimProc, Context ProcEditDate with ProvNum and ClinicNum), as the program's close saves them on rows the recompute skips (F18).
+			//CLAIMS-MOVE-13 (S11, F18): served, the rows whose ProvNum (TrySetProvFromProc) or ClinicNum changed sent before the close's recompute
+			//(updateClaimProc, Context ProcFieldsToRows), as the program's close saves them on rows the recompute skips.
+			if(isServedRows) {
+				SendProcFieldsToRowsRouted(_listClaimProcs,listClaimProcsStored);
+			}
 			//Recall synch---------------------------------------------------------------------------------------------------------------------------------
 			Recalls.Synch(_procedure.PatNum);
 			//We don't want this to happen in QuickAdd mode because the estimate claimprocs we use to calculate tax info aren't present yet.

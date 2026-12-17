@@ -255,6 +255,7 @@ namespace OpenPmsDental {
 			List<ClaimProcHist> listClaimprocHistsLoop=null;
 			using FormClaimProc formClaimProc=new FormClaimProc(ClaimProcArray[e.Row],null,_family,_patient,_listInsPlans,listClaimProcHists,ref listClaimprocHistsLoop,_listPatPlans,false,_listInsSubs);
 			formClaimProc.IsInClaim=true;
+			formClaimProc.IsLogTheApis=IsServed;//CLAIMS-MOVE-13 (S5): receiveClaimPayment writes the window's logs for the rows
 			//no need to worry about permissions here
 			formClaimProc.ShowDialog();
 			if(formClaimProc.DialogResult!=DialogResult.OK){

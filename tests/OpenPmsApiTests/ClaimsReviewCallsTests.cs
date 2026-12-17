@@ -87,7 +87,7 @@ namespace OpenPmsApi.Tests {
 			AssertBefore(body,"_procedureOld.NoBillIns=_procedure.NoBillIns;","Procedures.ComputeEstimates(_procedure,");
 			AssertBefore(body,"Procedures.ComputeEstimates(_procedure,","RecomputeAfterNoBillInsRouted();");
 			AssertBefore(body,"RecomputeAfterNoBillInsRouted();","FillIns(IsEstimateSavedWhileOpen());");
-			StringAssert.Contains(body,"CLAIMS-MOVE-12: after S11");
+			AssertBefore(body,"SaveNoBillInsRouted(_listClaimProcs[i]);","ClaimProcs.Update(_listClaimProcs[i]);");//CLAIMS-MOVE-13 (S11)
 			string bodyRecompute=MethodBody(ReadSource("OpenPmsDental","Forms","FormProcEdit.ClaimsMove.cs"),"private void RecomputeAfterNoBillInsRouted(");
 			AssertBefore(bodyRecompute,"if(!IsClaimsAreaServedNow()) {","ClaimEstimatesRouted.ComputeEstimates(");
 			StringAssert.Contains(bodyRecompute,"_listClaimProcs.Where(x => x.ClaimProcNum!=0).Select(x => x.Copy())","The window's list keeps the preview.");
@@ -160,16 +160,14 @@ namespace OpenPmsApi.Tests {
 		}
 		#endregion F21
 
-		#region F25: a new insurance payment's automatic deposit
+		#region F25: a new insurance payment's automatic deposit (CLAIMS-MOVE-13, S7: on the create)
 		[TestMethod]
-		public void ClaimPaymentInsert_OnADeposit_TheCreateThenTheDeposit() {
-			Fake.AnswerJson("createClaimPayment",new ClaimPayment { ClaimPaymentNum=90 });
-			Fake.AnswerJson("getClaimPayment",new ClaimPayment { ClaimPaymentNum=90 },"\"6\"");
-			Fake.AnswerJson("updateClaimPayment",new ClaimPayment { ClaimPaymentNum=90 });
+		public void ClaimPaymentInsert_OnADeposit_OneCreateWithTheDeposit() {
+			Fake.AnswerJson("createClaimPayment",new ClaimPayment { ClaimPaymentNum=90,DepositNum=33 });
 			B.ClaimPayment claimPayment=new B.ClaimPayment { CheckDate=new DateTime(2026,12,17),CheckAmt=80,DepositNum=33 };
 			Assert.AreEqual(90L,B.ClaimPaymentsRouted.Insert(claimPayment));
-			CollectionAssert.AreEqual(new[] { "createClaimPayment","getClaimPayment","updateClaimPayment" },Fake.Calls.Select(x => x.OperationId).ToArray());
-			Assert.AreEqual(33L,(long)Fake.Calls.Last().BodyJson!["DepositNum"]!);
+			CollectionAssert.AreEqual(new[] { "createClaimPayment" },Fake.Calls.Select(x => x.OperationId).ToArray());
+			Assert.AreEqual(33L,(long)Fake.Calls.Single().BodyJson!["DepositNum"]!);
 			Assert.AreEqual(33L,claimPayment.DepositNum);
 			Assert.AreEqual(0,_listShown.Count);
 		}
@@ -182,14 +180,13 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
-		public void ClaimPaymentInsert_TheDepositRefused_ShownThePaymentKept() {
-			Fake.AnswerJson("createClaimPayment",new ClaimPayment { ClaimPaymentNum=91 });
-			Fake.AnswerJson("getClaimPayment",new ClaimPayment { ClaimPaymentNum=91 },"\"6\"");
-			Fake.AnswerProblem("updateClaimPayment",422,"unprocessable","The deposit's amount no longer matches.");
+		public void ClaimPaymentInsert_OnADeposit_Refused_NothingMade_TheProgramsException() {
+			Fake.AnswerProblem("createClaimPayment",422,"unprocessable","The deposit's amount no longer matches.");
 			B.ClaimPayment claimPayment=new B.ClaimPayment { CheckAmt=80,DepositNum=33 };
-			Assert.AreEqual(91L,B.ClaimPaymentsRouted.Insert(claimPayment),"Made: the window must not make it again.");
-			Assert.AreEqual(33L,claimPayment.DepositNum,"The window's next save sends it again.");
-			CollectionAssert.AreEqual(new[] { "The deposit's amount no longer matches." },_listShown);
+			ApplicationException ex=Assert.ThrowsExactly<ApplicationException>(() => B.ClaimPaymentsRouted.Insert(claimPayment));
+			Assert.AreEqual("The deposit's amount no longer matches.",ex.Message);
+			Assert.AreEqual(0L,claimPayment.ClaimPaymentNum);
+			Assert.AreEqual(1,Fake.Calls.Count,"No follow-up update.");
 		}
 		#endregion F25
 
@@ -203,7 +200,10 @@ namespace OpenPmsApi.Tests {
 			RecordedRequest recordedRequest=_server.GetRequests().Single(x => x.PathAndQuery.Contains("/Retry",StringComparison.Ordinal));
 			Assert.AreEqual("retry-81-501-1",recordedRequest.GetHeader("Idempotency-Key"));
 			string source=ReadSource("OpenPmsDentalBusiness","Eclaims","OpenPmsApiClaimsToSend.Retry.cs");
-			StringAssert.Contains(source,"ClaimsSendRouted.Retry(claimNum,claimRetry.ChannelSent,out message,claimRetry.Key);");
+			StringAssert.Contains(source,"ClaimsSendRouted.Retry(claimNum,claimRetry.ChannelSent,out message,claimRetry.Key,claimRetry.DeliveryNum);");
+			Assert.IsNull(Fake.Calls.Single().BodyJson!["DeliveryNum"],"No delivery named: the claim's latest.");
+			Assert.IsTrue(B.ClaimsSendRouted.Retry(81,null,out _,"retry-81-501-2",deliveryNum:501));
+			Assert.AreEqual(501L,(long)Fake.Calls.Last().BodyJson!["DeliveryNum"]!,"CLAIMS-MOVE-13 (S15): the delivery the window showed.");
 		}
 		#endregion F26
 
@@ -262,9 +262,12 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void LaterClaims_Refused_HeadedByTheClaimItNames() {
 			string source=ReadSource("OpenPmsDental","Logic","ClaimL.cs");
-			StringAssert.Contains(MethodBody(source,"private static CreateClaimDataWrapper CreateClaimFromWrapperRouted("),
-				"LogClaimError(createClaimDataWrapper,claimsRoutedCreateOthers.ErrorText,isVerbose,GetLaterOrdinalErrorHeading(createClaimDataWrapper));");
+			string bodyRouted=MethodBody(source,"private static CreateClaimDataWrapper CreateClaimFromWrapperRouted(");
+			//CLAIMS-MOVE-13 (gap d): a secondary the refused call made names the tertiary as the refused claim.
+			AssertBefore(bodyRouted,"List<long> listSecondaryClaimNumsBefore=GetSecondaryClaimNums(","ClaimsAreaRouted.CreateClaimsAsking(createClaimsFromProceduresRequest,");
+			AssertBefore(bodyRouted,".Except(listSecondaryClaimNumsBefore).Any();","GetLaterOrdinalErrorHeading(createClaimDataWrapper,isSecondaryMade));");
 			string bodyHeading=MethodBody(source,"private static string GetLaterOrdinalErrorHeading(");
+			AssertBefore(bodyHeading,"if(!isSecondaryMade","PatPlans.GetOrdinal(PriSecMed.Secondary,");
 			AssertBefore(bodyHeading,"PatPlans.GetOrdinal(PriSecMed.Secondary,","return Lan.g(\"ClaimL\",\"Secondary Claim Error\");");
 			AssertBefore(bodyHeading,"return Lan.g(\"ClaimL\",\"Secondary Claim Error\");","return Lan.g(\"ClaimL\",\"Tertiary Claim Error\");");
 		}

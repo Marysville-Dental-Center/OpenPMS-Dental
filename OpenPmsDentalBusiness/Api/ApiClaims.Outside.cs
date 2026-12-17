@@ -37,9 +37,10 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>reassignClaimReferences, after the program's own part of the merge or move: the rows changed in each table of the area (claim,
 		///claimproc, etrans). intoNum is null for SubscriberDeleted; patNum is InsHistPlan's patient. Throws ApiException (409 with the program's
 		///words when a subscriber cannot be deleted).</summary>
-		public static Dictionary<string,int> ReassignClaimReferences(string kind,long fromNum,long? intoNum,long? patNum=null) {
+		///context (CLAIMS-MOVE-13, S26): ContextPlanRepair for SubscriberDeleted from the plan repair (no permission); null otherwise.
+		public static Dictionary<string,int> ReassignClaimReferences(string kind,long fromNum,long? intoNum,long? patNum=null,string? context=null) {
 			ReassignClaimReferencesResponse? response=Send<ReassignClaimReferencesResponse>(new ApiCall(ApiOperations.ReassignClaimReferences) {
-				Body=new ReassignClaimReferencesRequest { Kind=kind,FromNum=fromNum,IntoNum=intoNum,PatNum=patNum } }).Value;
+				Body=new ReassignClaimReferencesRequest { Kind=kind,FromNum=fromNum,IntoNum=intoNum,PatNum=patNum,Context=context } }).Value;
 			Dictionary<string,int> dictRows=new Dictionary<string,int>(StringComparer.Ordinal);
 			if(response==null || response.RowsChanged.ValueKind!=JsonValueKind.Object) {
 				return dictRows;
@@ -78,10 +79,12 @@ namespace OpenPmsDentalBusiness.Api {
 
 		#region Account and payment plans (G11)
 		///<summary>transferClaimsPayAsTotal: the family's claim payments by total moved onto their procedures (ZZZFIX first), with the security log
-		///under logText when rows were made.</summary>
-		public static TransferClaimsPayAsTotalResponse TransferClaimsPayAsTotal(long patNum,string logText) {
+		///under logText when rows were made. clinicNum (CLAIMS-MOVE-13, S24): the clinic the caller works in, for the unearned split of a by-total
+		///payment whose claim has no procedure row (the program's current clinic).</summary>
+		public static TransferClaimsPayAsTotalResponse TransferClaimsPayAsTotal(long patNum,string logText,long clinicNum=0) {
 			return Send<TransferClaimsPayAsTotalResponse>(new ApiCall(ApiOperations.TransferClaimsPayAsTotal) {
-				Body=new TransferClaimsPayAsTotalRequest { PatNum=patNum,LogText=Bound(logText) } }).Value ?? new TransferClaimsPayAsTotalResponse();
+				Body=new TransferClaimsPayAsTotalRequest { PatNum=patNum,LogText=Bound(logText),ClinicNum=clinicNum } }).Value
+				?? new TransferClaimsPayAsTotalResponse();
 		}
 
 		///<summary>transferInsuranceOverpayments: the family's insurance overpayments into supplemental rows, their insurance payments and unearned

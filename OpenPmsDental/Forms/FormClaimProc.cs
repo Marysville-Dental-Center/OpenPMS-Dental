@@ -55,6 +55,12 @@ namespace OpenPmsDental {
 		//public bool IsSaved;
 		///<summary>Is only set when called from FormClaimEdit and to signify the recieving of a claim.</summary>
 		public bool IsCalledFromClaimEdit=false;
+		///<summary>CLAIMS-MOVE-13 (S5): set by a payment window whose rows receiveClaimPayment saves (the claims area served): the API writes this
+		///window's security logs and audit entries for the row, so the window writes none of its own.</summary>
+		public bool IsLogTheApis;
+		///<summary>CLAIMS-MOVE-13 (e404dcf): set when opened from Edit Procedure's insurance grid: with the claims area served, the save sends
+		///Context ProcEdit and the delete Opener ProcEdit, so the API checks the procedure as NoPermissionProc does.</summary>
+		public bool IsOpenedFromProcEdit;
 
 		private List<SubstitutionLink> GetListSubLinks() {
 			if(_listSubstitutionLinks==null) {
@@ -1167,6 +1173,18 @@ namespace OpenPmsDental {
 			}
 		}
 
+		///<summary>CLAIMS-MOVE-13: the claims switch, read without letting an outage escape the click: when the API cannot say, the area counts as
+		///served (as Edit Procedure reads it), so the call that follows fails with the API's words and nothing is written.</summary>
+		private static bool IsClaimsAreaServedNow() {
+			try {
+				return OpenPmsDentalBusiness.Api.ApiClaims.IsClaimsAreaServed();
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				OpenPmsDentalBusiness.Api.ApiLog.Write("CLAIMS-MOVE-13: Claim Procedure window could not read the claims switch: "+ex.ToLogLine());
+				return true;
+			}
+		}
+
 		///<summary>Claimprocs with various statuses can be deleted,
 		///except certain specific scenarios where the user does not have permission (multiple different permissions are considered).</summary>
 		private void butDelete_Click(object sender, System.EventArgs e) {
@@ -1198,11 +1216,13 @@ namespace OpenPmsDental {
 					return;
 				}
 			}
-			if(OpenPmsDentalBusiness.Api.ApiClaims.IsClaimsAreaServed()) {//CLAIMS-MOVE-7: deleteClaimProc (its checks and the transfers' removal)
+			if(IsClaimsAreaServedNow()) {//CLAIMS-MOVE-7: deleteClaimProc (its checks and the transfers' removal)
 				//CLAIMS-MOVE G18 and G23: a row a payment window made and has not saved yet (ClaimProcNum 0) is only taken out of the window's list.
 				//CLAIMS-MOVE-12 (G32): the window's case, ClaimProcWindow (the permissions checked above, DeleteAfterValidating's refusals).
+				//CLAIMS-MOVE-13: Opener ProcEdit when opened from Edit Procedure's insurance grid.
 				if(_claimProc.ClaimProcNum!=0
-					&& !ClaimsEditRouted.DeleteClaimProc(_claimProc,out string errorText,OpenPmsDentalBusiness.Api.ApiClaims.ContextClaimProcWindow))
+					&& !ClaimsEditRouted.DeleteClaimProc(_claimProc,out string errorText,OpenPmsDentalBusiness.Api.ApiClaims.ContextClaimProcWindow,
+						IsOpenedFromProcEdit ? OpenPmsDentalBusiness.Api.ApiClaims.ContextProcEdit : null))
 				{
 					MessageBox.Show(errorText);
 					return;
@@ -1293,7 +1313,11 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"The current write-off value will cause the procedure's total write-off to be negative.  Please change it to at least "+(_claimProc.WriteOff-(claimWriteoffTotal+_claimProc.WriteOff)).ToStringNetFx()+" to continue.");
 				return;
 			}
-			if(IsProc && ClaimL.AreCreditsGreaterThanProcFee(GetListClaimProcHypothetical())) {
+			//CLAIMS-MOVE-7: with the claims area served, the row (and what follows its update: the supplemental transfers, the Canadian labs' status,
+			//the window's security log) through saveClaimProc; the blue book log and the procedure stay the program's.
+			bool isServedSave=_doSaveToDb && IsClaimsAreaServedNow();
+			//CLAIMS-MOVE-13 (e404dcf): served, saveClaimProc makes the overpaid and write-off checks (422, or the overpaid_procedures question).
+			if(!isServedSave && IsProc && ClaimL.AreCreditsGreaterThanProcFee(GetListClaimProcHypothetical())) {
 				return;
 			}
 			if(_claimProc.Status.In(ClaimProcStatus.Received,ClaimProcStatus.Supplemental)
@@ -1335,9 +1359,6 @@ namespace OpenPmsDental {
 				}
 			}
 			_claimProc.ClaimPaymentTracking=comboPayTracker.SelectedIndex==0 ? 0 : _listDefsPayTracks[comboPayTracker.SelectedIndex-1].DefNum;
-			//CLAIMS-MOVE-7: with the claims area served, the row (and what follows its update: the supplemental transfers, the Canadian labs' status,
-			//the window's security log) through saveClaimProc; the blue book log and the procedure stay the program's.
-			bool isServedSave=_doSaveToDb && OpenPmsDentalBusiness.Api.ApiClaims.IsClaimsAreaServed();
 			if(_doSaveToDb) {
 				//Fix pre-auth statuses.
 				Claim claim=Claims.GetClaim(_claimProc.ClaimNum);
@@ -1345,8 +1366,12 @@ namespace OpenPmsDental {
 						_claimProc.Status=ClaimProcStatus.Preauth;//change the status to preauth.
 						MsgBox.Show(this,"Status of procedure was changed back to preauth to match status of claim.");
 				}
-				if(isServedSave && !ClaimsEditRouted.SaveClaimProc(_claimProc,out string errorText)) {
-					MessageBox.Show(errorText);
+				if(isServedSave && !ClaimsEditRouted.SaveClaimProc(_claimProc,out string errorText,ClaimsApiQuestionL.Ask,
+					IsOpenedFromProcEdit ? OpenPmsDentalBusiness.Api.ApiClaims.ContextProcEdit : null))
+				{
+					if(errorText!="") {//"" when staff answered No to the overpaid question: nothing was written
+						MessageBox.Show(errorText);
+					}
 					return;
 				}
 				InsBlueBookLog insBlueBookLog=BlueBookEstimateData_.CreateInsBlueBookLog(_claimProc);
@@ -1372,8 +1397,10 @@ namespace OpenPmsDental {
 					return;
 				}
 			}//otherwise, the change to db will be made by calling class
-			//CLAIMS-MOVE-12: after S5, served with _doSaveToDb false, the logs and audit entries below are skipped when receiveClaimPayment writes
-			//them for the rows (F23).
+			if(IsLogTheApis) {//CLAIMS-MOVE-13 (S5, F23): receiveClaimPayment writes the logs and audit entries below for the row
+				DialogResult=DialogResult.OK;
+				return;
+			}
 			//there is no functionality here for insert cur, because all claimprocs are
 			//created before editing.
 			if(_claimProc.ClaimPaymentNum>0){//attached to ins check

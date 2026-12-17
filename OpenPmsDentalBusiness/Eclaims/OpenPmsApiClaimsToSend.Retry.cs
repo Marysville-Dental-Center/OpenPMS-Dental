@@ -195,7 +195,8 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			if(ApiClaims.IsClaimsAreaServed()) {
 				//CLAIMS-MOVE-5: retryClaim sends the failed parts again and marks the claim sent, with its security log.
 				//CLAIMS-MOVE-12 (F26): under the retry's own key, as the program's Retry sends it.
-				return ClaimsSendRouted.Retry(claimNum,claimRetry.ChannelSent,out message,claimRetry.Key);
+				//CLAIMS-MOVE-13 (S15): the delivery the window showed.
+				return ClaimsSendRouted.Retry(claimNum,claimRetry.ChannelSent,out message,claimRetry.Key,claimRetry.DeliveryNum);
 			}
 			if(!Retry(clearinghouseApiClient,claimRetry,out message)) {
 				return false;

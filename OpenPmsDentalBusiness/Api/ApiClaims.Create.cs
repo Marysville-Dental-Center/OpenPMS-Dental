@@ -138,6 +138,17 @@ namespace OpenPmsDentalBusiness.Api {
 			return createClaimsFromProceduresRequest;
 		}
 
+		///<summary>CLAIMS-MOVE-13 (S18): Procedures Not Billed's group with a claim already (CreateClaimFromWrapper's hasPrimaryClaim,
+		///hasSecondaryClaim, hasTertiaryClaim): each flag sent only when set, so a request without them is as before.</summary>
+		public static CreateClaimsFromProceduresRequest SetHasClaims(CreateClaimsFromProceduresRequest createClaimsFromProceduresRequest,bool hasPrimaryClaim,
+			bool hasSecondaryClaim,bool hasTertiaryClaim)
+		{
+			createClaimsFromProceduresRequest.HasPriClaim=hasPrimaryClaim ? true : (bool?)null;
+			createClaimsFromProceduresRequest.HasSecClaim=hasSecondaryClaim ? true : (bool?)null;
+			createClaimsFromProceduresRequest.HasTertiaryClaim=hasTertiaryClaim ? true : (bool?)null;
+			return createClaimsFromProceduresRequest;
+		}
+
 		///<summary>cancelNewClaim with the claim's ETag read now (getClaim): Edit Claim's Cancel of a claim it made. Throws ApiException (409
 		///payment_entered, 412 or 404 when another computer changed or deleted it).</summary>
 		public static void CancelNewClaim(long claimNum) {

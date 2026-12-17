@@ -47,13 +47,40 @@ namespace OpenPmsDentalBusiness.Api {
 		public const string ContextEditClaim="EditClaim";
 		///<summary>createClaimPaymentBatch: Unfinalized Insurance Payments' Create Check, for its own nothing to attach words.</summary>
 		public const string SourceUnfinalizedInsPay="UnfinalizedInsPay";
+		///<summary>updateClaimProc (CLAIMS-MOVE-13, S6): Yes to Edit Claim's "mark them all as received?" after By Procedure or Pay in Place, each
+		///NotReceived row (or its lab's) set Received with today's DateCP and DateEntry now; ClaimView, no log.</summary>
+		public const string ContextMarkAllReceived="MarkAllReceived";
+		///<summary>updateClaimProc (CLAIMS-MOVE-13, S11): By Procedure on Edit Claim's ortho auto rows (Status Received, InsPayAmt 0, DateEntry now,
+		///the claim's supplemental transfers removed); InsPayCreate, no log.</summary>
+		public const string ContextOrthoAutoZero="OrthoAutoZero";
+		///<summary>updateClaimProc (CLAIMS-MOVE-13, S11): Edit Procedure's Do Not Bill to Ins (NoBillIns alone); InsWriteOffEdit at DateEntryC, no
+		///log.</summary>
+		public const string ContextProcEditNoBillIns="ProcEditNoBillIns";
+		///<summary>updateClaimProc (CLAIMS-MOVE-13, S11): Edit Procedure's save and Edit All Procedures carrying the procedure's date, provider and
+		///clinic to its rows (ProcDate, ProvNum, ClinicNum alone); no permission, no log.</summary>
+		public const string ContextProcFieldsToRows="ProcFieldsToRows";
+		///<summary>saveClaimEdit (CLAIMS-MOVE-13, S12): Edit Claim's OK recalculating the next insurance's claims (Recalculate alone); ClaimView, no
+		///ClaimSentEdit check, no log.</summary>
+		public const string ContextNextInsuranceRecalc="NextInsuranceRecalc";
+		///<summary>updateClaimPayment (CLAIMS-MOVE-13, S8): Edit Deposit's save, delete and detach (DepositNum alone); DepositSlips only.</summary>
+		public const string ContextDepositEdit="DepositEdit";
+		///<summary>saveClaimProc's Context and deleteClaimProc's Opener (CLAIMS-MOVE-13, e404dcf): the Claim Procedure window opened from Edit
+		///Procedure's insurance grid (its NoPermissionProc rule: 403 for a locked procedure or one the caller may not edit).</summary>
+		public const string ContextProcEdit="ProcEdit";
+		///<summary>reassignClaimReferences SubscriberDeleted (CLAIMS-MOVE-13, S26): the program's repair of a subscriber whose plan is missing
+		///(InsSubs.ValidatePlanNum); no permission.</summary>
+		public const string ContextPlanRepair="PlanRepair";
 
-		///<summary>The query of an operation's optional Context; null when there is none.</summary>
-		private static IReadOnlyList<KeyValuePair<string,string>>? QueryContext(string? context) {
-			if(string.IsNullOrEmpty(context)) {
-				return null;
+		///<summary>The query of an operation's optional Context (and deleteClaimProc's Opener); null when there is none.</summary>
+		private static IReadOnlyList<KeyValuePair<string,string>>? QueryContext(string? context,string? opener=null) {
+			List<KeyValuePair<string,string>> listQuery=new List<KeyValuePair<string,string>>();
+			if(!string.IsNullOrEmpty(context)) {
+				listQuery.Add(new KeyValuePair<string,string>("Context",context!));
 			}
-			return new[] { new KeyValuePair<string,string>("Context",context!) };
+			if(!string.IsNullOrEmpty(opener)) {
+				listQuery.Add(new KeyValuePair<string,string>("Opener",opener!));
+			}
+			return listQuery.Count==0 ? null : listQuery;
 		}
 		#endregion The callers' cases (CLAIMS-MOVE-11)
 

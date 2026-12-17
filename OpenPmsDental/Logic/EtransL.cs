@@ -333,7 +333,16 @@ namespace OpenPmsDental {
 				+"Would you like to automatically detach and ignore these preauths?")) {
 				return false;
 			}
-			List<Claim> listClaims=x835.GetClaimsForFinalization();
+			List<Claim> listClaims;
+			try {
+				listClaims=x835.GetClaimsForFinalization();
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {//CLAIMS-MOVE-13 (gap b): the preauths' detach through the API failed; nothing finalized
+				OpenPmsDentalBusiness.Api.ApiLog.Write("CLAIMS-MOVE-13: the ERA's skipped preauths could not be detached (ERA "
+					+x835.EtransSource.EtransNum.ToString(System.Globalization.CultureInfo.InvariantCulture)+"): "+ex.ToLogLine());
+				MessageBox.Show(ClaimsAreaRouted.GetUserText(ex));
+				return false;
+			}
 			if(listClaims.Count==0) {
 				MsgBox.Show("X835","All claims have been detached from this ERA or are preauths (there is no payment).  Click OK to close the ERA instead.");
 				return false;

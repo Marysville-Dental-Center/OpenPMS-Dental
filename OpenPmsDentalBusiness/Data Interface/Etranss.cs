@@ -1011,7 +1011,17 @@ namespace OpenPmsDentalBusiness{
 				}
 			}
 			if(automationResult.AreAllClaimsReceived()) {//Only attempt to finalize the payment if automation has processed all of the claims.
-				List<Claim> listClaimsForFinalization=x835.GetClaimsForFinalization(listMatchedClaims);
+				List<Claim> listClaimsForFinalization;
+				try {
+					listClaimsForFinalization=x835.GetClaimsForFinalization(listMatchedClaims);
+				}
+				catch(Api.ApiException ex) {//CLAIMS-MOVE-13 (gap b): the skipped preauths' detach through the API failed: not finalized, said why
+					Api.ApiLog.Write("CLAIMS-MOVE-13: ERA automation could not detach the skipped preauths (ERA "+POut.Long(x835.EtransSource.EtransNum)+"): "
+						+ex.ToLogLine());
+					automationResult.PaymentFinalizationError=ClaimsAreaRouted.GetUserText(ex);
+					automationResult.IsPaymentFinalized=false;
+					return automationResult;
+				}
 				List<long> listClaimNumsForFinalization=listClaimsForFinalization.Select(x => x.ClaimNum).ToList();
 				List<ClaimProc> listClaimProcsForFinalization=listClaimProcsAll.FindAll(x => listClaimNumsForFinalization.Contains(x.ClaimNum));
 				automationResult.IsPaymentFinalized=TryFinalizeBatchPayment(x835,listClaimsForFinalization,listClaimProcsForFinalization,

@@ -21,7 +21,9 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>saveClaimEdit with the claim's ETag read now: jsonObjectSave is a ClaimEditSave (as JSON, so a blank date is sent as null, which
 		///clears it); the API's questions are asked through funcAsk and the request sent again with the answers. Null when staff cancelled a question.
 		///Throws ApiException.</summary>
-		public static Claim? SaveClaimEdit(long claimNum,JsonObject jsonObjectSave,Func<ApiQuestion,string?> funcAsk) {
+		///context (CLAIMS-MOVE-13, S12): ContextNextInsuranceRecalc for Edit Claim's OK recalculating the next insurance's claims; null for the
+		///save as published.
+		public static Claim? SaveClaimEdit(long claimNum,JsonObject jsonObjectSave,Func<ApiQuestion,string?> funcAsk,string? context=null) {
 			string eTag=GetClaimETag(claimNum);
 			return SendAnswering(dictAnswers => {
 				JsonObject jsonObjectBody=(JsonObject)jsonObjectSave.DeepClone();
@@ -32,8 +34,8 @@ namespace OpenPmsDentalBusiness.Api {
 					}
 					jsonObjectBody["Answers"]=jsonObjectAnswers;
 				}
-				return Send<Claim>(new ApiCall(ApiOperations.SaveClaimEdit) { PathValues=PathClaim(claimNum),IfMatch=eTag,Body=jsonObjectBody }).Value
-					?? new Claim();
+				return Send<Claim>(new ApiCall(ApiOperations.SaveClaimEdit) { PathValues=PathClaim(claimNum),IfMatch=eTag,Body=jsonObjectBody,
+					Query=QueryContext(context) }).Value ?? new Claim();
 			},funcAsk);
 		}
 
@@ -51,20 +53,38 @@ namespace OpenPmsDentalBusiness.Api {
 		}
 
 		///<summary>saveClaimProc with the row's ETag read now (getClaimProc): jsonObjectUpdate is a ClaimProcUpdate (as JSON: a blank date is null).
-		///Throws ApiException.</summary>
-		public static ClaimProc? SaveClaimProc(long claimProcNum,JsonObject jsonObjectUpdate) {
+		///CLAIMS-MOVE-13 (e404dcf): the API's questions (the overpaid Warn, overpaid_procedures) asked through funcAsk and the request sent again with
+		///the Answers (null when staff cancelled a question); context ContextProcEdit for the window opened from Edit Procedure's insurance grid.
+		///Throws ApiException (422 for the overpaid Block, 403 for ProcEdit's NoPermissionProc).</summary>
+		public static ClaimProc? SaveClaimProc(long claimProcNum,JsonObject jsonObjectUpdate,Func<ApiQuestion,string?>? funcAsk=null,string? context=null) {
 			Dictionary<string,long> dictPath=PathClaimProc(claimProcNum);
 			string eTag=Send<ClaimProc>(new ApiCall(ApiOperations.GetClaimProc) { PathValues=dictPath }).ETag;
-			return Send<ClaimProc>(new ApiCall(ApiOperations.SaveClaimProc) { PathValues=dictPath,IfMatch=eTag,Body=jsonObjectUpdate }).Value;
+			Func<Dictionary<string,string>?,ClaimProc> funcSend=dictAnswers => {
+				JsonObject jsonObjectBody=(JsonObject)jsonObjectUpdate.DeepClone();
+				if(dictAnswers!=null) {
+					JsonObject jsonObjectAnswers=new JsonObject();
+					foreach(KeyValuePair<string,string> pair in dictAnswers) {
+						jsonObjectAnswers[pair.Key]=pair.Value;
+					}
+					jsonObjectBody["Answers"]=jsonObjectAnswers;
+				}
+				return Send<ClaimProc>(new ApiCall(ApiOperations.SaveClaimProc) { PathValues=dictPath,IfMatch=eTag,Body=jsonObjectBody,
+					Query=QueryContext(context) }).Value ?? new ClaimProc();
+			};
+			if(funcAsk==null) {
+				return funcSend(null);//No asker: a question is a refusal, thrown as it comes.
+			}
+			return SendAnswering(funcSend,funcAsk);
 		}
 
 		///<summary>deleteClaimProc with the row's ETag read now. context (CLAIMS-MOVE-11): the caller's case when the program checks other permissions
 		///in it (ContextAddEstimateCancel, ContextOverpaidUnderpaid, ContextNewClaimIncompleteProcedures, ContextInsuranceAdjustment); null for the
-		///delete as published. Throws ApiException (409 with the program's words when refused).</summary>
-		public static void DeleteClaimProc(long claimProcNum,string? context=null) {
+		///delete as published. opener (CLAIMS-MOVE-13): with ContextClaimProcWindow, ContextProcEdit for the window opened from Edit Procedure's
+		///insurance grid. Throws ApiException (409 with the program's words when refused).</summary>
+		public static void DeleteClaimProc(long claimProcNum,string? context=null,string? opener=null) {
 			Dictionary<string,long> dictPath=PathClaimProc(claimProcNum);
 			string eTag=Send<ClaimProc>(new ApiCall(ApiOperations.GetClaimProc) { PathValues=dictPath }).ETag;
-			Send<ApiEmpty>(new ApiCall(ApiOperations.DeleteClaimProc) { PathValues=dictPath,IfMatch=eTag,Query=QueryContext(context) });
+			Send<ApiEmpty>(new ApiCall(ApiOperations.DeleteClaimProc) { PathValues=dictPath,IfMatch=eTag,Query=QueryContext(context,opener) });
 		}
 		#endregion Claim procedures
 
@@ -83,10 +103,12 @@ namespace OpenPmsDentalBusiness.Api {
 			return Send<ClaimPayment>(new ApiCall(ApiOperations.CreateClaimPayment) { Body=jsonObjectCreate }).Value ?? new ClaimPayment();
 		}
 
-		///<summary>updateClaimPayment with the payment's ETag read now: jsonObjectUpdate is a ClaimPaymentUpdate. Throws ApiException.</summary>
-		public static ClaimPayment? UpdateClaimPayment(long claimPaymentNum,JsonObject jsonObjectUpdate) {
+		///<summary>updateClaimPayment with the payment's ETag read now: jsonObjectUpdate is a ClaimPaymentUpdate. context (CLAIMS-MOVE-13, S8):
+		///ContextDepositEdit for Edit Deposit's save, delete and detach (DepositNum alone, DepositSlips only); null for the update as published.
+		///Throws ApiException.</summary>
+		public static ClaimPayment? UpdateClaimPayment(long claimPaymentNum,JsonObject jsonObjectUpdate,string? context=null) {
 			return Send<ClaimPayment>(new ApiCall(ApiOperations.UpdateClaimPayment) { PathValues=PathClaimPayment(claimPaymentNum),
-				IfMatch=GetClaimPaymentETag(claimPaymentNum),Body=jsonObjectUpdate }).Value;
+				IfMatch=GetClaimPaymentETag(claimPaymentNum),Body=jsonObjectUpdate,Query=QueryContext(context) }).Value;
 		}
 
 		///<summary>deleteClaimPayment with the payment's ETag read now: the program's delete (its claim procedures detached, an automatic deposit

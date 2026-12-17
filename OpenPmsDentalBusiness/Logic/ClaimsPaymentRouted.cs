@@ -59,10 +59,10 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>A payment entry row from a claim procedure as the window holds it: the amounts, the allowed amount (null for the program's -1),
 		///the remarks, the pay tracking, the payment plan, the status, a preauthorization's estimate, and for a row the window or the preview made its
-		///key (ClaimProcNum 0).</summary>
-		//CLAIMS-MOVE-12: after S1 and S2, every column the window changed (compared with the row as loaded: InsPayEst for any status after the
-		//Deductible button, a provider changed in the Claim Procedure window) and the total row's DateCP as the entry's DateCP (F22).
-		public static ClaimPaymentEntryProceduresItem MakeEntryRow(ClaimProc claimProc) {
+		///key (ClaimProcNum 0). CLAIMS-MOVE-13 (S1, F22): with claimProcOld (the row as the window was opened on it), also each of the row's other
+		///columns the window changed (InsPayEst after the Deductible button, the Claim Procedure window's provider, dates, billed fields and estimate
+		///overrides), each left out when unchanged, as the specification takes them.</summary>
+		public static ClaimPaymentEntryProceduresItem MakeEntryRow(ClaimProc claimProc,ClaimProc? claimProcOld=null) {
 			ClaimPaymentEntryProceduresItem claimPaymentEntryProceduresItem=new ClaimPaymentEntryProceduresItem {
 				ClaimProcNum=claimProc.ClaimProcNum,
 				InsPayAmt=Money(claimProc.InsPayAmt),
@@ -77,11 +77,62 @@ namespace OpenPmsDentalBusiness {
 			if(claimProc.Status==ClaimProcStatus.Preauth) {
 				claimPaymentEntryProceduresItem.InsPayEst=Money(claimProc.InsPayEst);
 			}
+			if(claimProcOld!=null) {
+				SetChangedColumns(claimPaymentEntryProceduresItem,claimProc,claimProcOld);
+			}
 			string rowKey=GetRowKey(claimProc);
 			if(rowKey!="") {
 				claimPaymentEntryProceduresItem.RowKey=rowKey;
 			}
 			return claimPaymentEntryProceduresItem;
+		}
+
+		///<summary>CLAIMS-MOVE-13 (S1): the row's columns besides the amounts that the window changed, compared with claimProcOld; the program's
+		///ClaimProcs.Update writes the whole row, so each changed one is what the program would have written.</summary>
+		private static void SetChangedColumns(ClaimPaymentEntryProceduresItem claimPaymentEntryProceduresItem,ClaimProc claimProc,ClaimProc claimProcOld) {
+			if(claimProc.InsPayEst!=claimProcOld.InsPayEst) {
+				claimPaymentEntryProceduresItem.InsPayEst=Money(claimProc.InsPayEst);
+			}
+			if(claimProc.ProvNum!=claimProcOld.ProvNum) {
+				claimPaymentEntryProceduresItem.ProvNum=claimProc.ProvNum;
+			}
+			if(claimProc.ProcDate.Date!=claimProcOld.ProcDate.Date && claimProc.ProcDate.Year>1880) {
+				claimPaymentEntryProceduresItem.ProcDate=DateOnly.FromDateTime(claimProc.ProcDate);
+			}
+			if(claimProc.DateCP.Date!=claimProcOld.DateCP.Date && claimProc.DateCP.Year>1880) {
+				claimPaymentEntryProceduresItem.DateCP=DateOnly.FromDateTime(claimProc.DateCP);
+			}
+			if(!string.Equals(claimProc.CodeSent??"",claimProcOld.CodeSent??"",StringComparison.Ordinal)) {
+				claimPaymentEntryProceduresItem.CodeSent=claimProc.CodeSent??"";
+			}
+			if(claimProc.FeeBilled!=claimProcOld.FeeBilled) {
+				claimPaymentEntryProceduresItem.FeeBilled=Money(claimProc.FeeBilled);
+			}
+			if(claimProc.DedEstOverride!=claimProcOld.DedEstOverride) {
+				claimPaymentEntryProceduresItem.DedEstOverride=Money(claimProc.DedEstOverride);
+			}
+			if(claimProc.InsEstTotalOverride!=claimProcOld.InsEstTotalOverride) {
+				claimPaymentEntryProceduresItem.InsEstTotalOverride=Money(claimProc.InsEstTotalOverride);
+			}
+			if(claimProc.PaidOtherInsOverride!=claimProcOld.PaidOtherInsOverride) {
+				claimPaymentEntryProceduresItem.PaidOtherInsOverride=Money(claimProc.PaidOtherInsOverride);
+			}
+			if(claimProc.WriteOffEstOverride!=claimProcOld.WriteOffEstOverride) {
+				claimPaymentEntryProceduresItem.WriteOffEstOverride=Money(claimProc.WriteOffEstOverride);
+			}
+		}
+
+		///<summary>CLAIMS-MOVE-13 (S1): the row as the window was opened on it, from listClaimProcsOld: a stored row by its ClaimProcNum, a row the
+		///window or the preview made by its key; null when there is none.</summary>
+		public static ClaimProc? FindRowOld(ClaimProc claimProc,IEnumerable<ClaimProc>? listClaimProcsOld) {
+			if(listClaimProcsOld==null) {
+				return null;
+			}
+			if(claimProc.ClaimProcNum!=0) {
+				return listClaimProcsOld.FirstOrDefault(x => x.ClaimProcNum==claimProc.ClaimProcNum);
+			}
+			string rowKey=GetRowKey(claimProc);
+			return rowKey=="" ? null : listClaimProcsOld.FirstOrDefault(x => x.ClaimProcNum==0 && GetRowKey(x)==rowKey);
 		}
 
 		#region The ERA claim payment window (G18)
@@ -215,11 +266,23 @@ namespace OpenPmsDentalBusiness {
 			return claimProc;
 		}
 
-		///<summary>The window's rows as receiveEraClaim's and splitEraClaim's Payment: Supplemental for a supplemental payment, else ByProcedure.</summary>
-		public static ClaimPaymentEntry MakeEraPaymentEntry(EraClaimPayRouted eraClaimPayRouted,List<ClaimProc> listClaimProcs) {
+		///<summary>The window's rows as receiveEraClaim's and splitEraClaim's Payment: Supplemental for a supplemental payment, else ByProcedure.
+		///CLAIMS-MOVE-13: a row's Status and PayPlanNum are left out (the operations refuse them with 400: the preview sets the status and the
+		///request's InsPayPlanNum the plan); with listClaimProcsOld (the rows as the window loaded them) each row's other columns the Claim Procedure
+		///window changed are sent (S1).</summary>
+		public static ClaimPaymentEntry MakeEraPaymentEntry(EraClaimPayRouted eraClaimPayRouted,List<ClaimProc> listClaimProcs,
+			IEnumerable<ClaimProc>? listClaimProcsOld=null)
+		{
+			List<ClaimPaymentEntryProceduresItem> listRows=new List<ClaimPaymentEntryProceduresItem>();
+			foreach(ClaimProc claimProc in listClaimProcs) {
+				ClaimPaymentEntryProceduresItem claimPaymentEntryProceduresItem=MakeEntryRow(claimProc,FindRowOld(claimProc,listClaimProcsOld));
+				claimPaymentEntryProceduresItem.Status=null;
+				claimPaymentEntryProceduresItem.PayPlanNum=null;
+				listRows.Add(claimPaymentEntryProceduresItem);
+			}
 			return new ClaimPaymentEntry {
 				Mode=eraClaimPayRouted.IsSupplemental ? ModeSupplemental : ModeByProcedure,
-				Procedures=listClaimProcs.Select(MakeEntryRow).ToList(),
+				Procedures=listRows,
 			};
 		}
 
@@ -227,13 +290,13 @@ namespace OpenPmsDentalBusiness {
 		///audit entries, the next insurance's claims (a Print answer's claims printed by the program), the snapshot, all the API's. False with
 		///errorText "" when a question was cancelled, with the API's words when it refused: nothing was written either way.</summary>
 		public static bool ReceiveEraClaim(EraClaimPayRouted eraClaimPayRouted,List<ClaimProc> listClaimProcs,bool isIncludeWriteOffPercCoPay,
-			Func<ApiQuestion,string?> funcAsk,out string errorText)
+			Func<ApiQuestion,string?> funcAsk,out string errorText,IEnumerable<ClaimProc>? listClaimProcsOld=null)
 		{
 			errorText="";
 			ReceiveEraClaimRequest receiveEraClaimRequest=new ReceiveEraClaimRequest {
 				ClpSegmentIndex=eraClaimPayRouted.ClpSegmentIndex,
 				ClaimNum=eraClaimPayRouted.ClaimNum,
-				Payment=MakeEraPaymentEntry(eraClaimPayRouted,listClaimProcs),
+				Payment=MakeEraPaymentEntry(eraClaimPayRouted,listClaimProcs,listClaimProcsOld),
 				InsPayPlanNum=eraClaimPayRouted.InsPayPlanNum>0 ? eraClaimPayRouted.InsPayPlanNum : (long?)null,
 				IncludeWriteOffPercCoPay=isIncludeWriteOffPercCoPay,
 			};
@@ -255,7 +318,7 @@ namespace OpenPmsDentalBusiness {
 		///errorText ("" when a question was cancelled). isClaimProcsChanged: the API set the rows of a preauthorization back to Preauth (409
 		///claimprocs_changed) and split nothing; the caller sets them so in memory, as ClaimL.ClaimIsValid does.</summary>
 		public static long SplitEraClaim(EraClaimPayRouted eraClaimPayRouted,List<ClaimProc> listClaimProcsWindow,List<ClaimProc> listClaimProcsSplit,
-			Func<ApiQuestion,string?> funcAsk,out string errorText,out bool isClaimProcsChanged)
+			Func<ApiQuestion,string?> funcAsk,out string errorText,out bool isClaimProcsChanged,IEnumerable<ClaimProc>? listClaimProcsOld=null)
 		{
 			errorText="";
 			isClaimProcsChanged=false;
@@ -264,7 +327,7 @@ namespace OpenPmsDentalBusiness {
 				ClaimNum=eraClaimPayRouted.ClaimNum,
 				Split=listClaimProcsSplit.Select(x => new SplitEraClaimRequestSplitItem { ClaimProcNum=x.ClaimProcNum,
 					RowKey=GetRowKey(x)=="" ? null : GetRowKey(x) }).ToList(),
-				Payment=MakeEraPaymentEntry(eraClaimPayRouted,listClaimProcsWindow),
+				Payment=MakeEraPaymentEntry(eraClaimPayRouted,listClaimProcsWindow,listClaimProcsOld),
 			};
 			ClaimSplitResult? claimSplitResult;
 			try {

@@ -123,7 +123,7 @@ namespace OpenPmsApi.Tests {
 
 		[TestMethod]
 		public void SubscriberDelete_TheApiBeforeTheCoverageIsDropped_TheProgramsDeleteOnlyWhenNotServed() {
-			string body=MethodBody(ReadSource("OpenPmsDentalBusiness","Data Interface","InsSubs.cs"),"public static void Delete(long insSubNum)");
+			string body=MethodBody(ReadSource("OpenPmsDentalBusiness","Data Interface","InsSubs.cs"),"public static void Delete(long insSubNum,bool isPlanRepair=false)");
 			AssertBefore(body,"ValidateNoKeys(insSubNum,true);","ClaimsOutsideRouted.DeleteSubscriberClaimProcs(");
 			AssertBefore(body,"ClaimsOutsideRouted.DeleteSubscriberClaimProcs(","PatPlans.Delete(");
 			AssertBefore(body,"if(!isClaimsAreaServed) {","DELETE FROM claimproc WHERE InsSubNum");

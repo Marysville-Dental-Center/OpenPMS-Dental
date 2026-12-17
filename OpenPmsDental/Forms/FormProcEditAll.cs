@@ -334,13 +334,17 @@ namespace OpenPmsDental {
 			}
 		}
 
-		///<summary>CLAIMS-MOVE-9: the rows of a procedure this save changed in memory (provider, clinic), each through saveClaimProc with the window's
-		///values, as the program's UpdateMany writes them; a refusal shown in the API's words.</summary>
+		///<summary>CLAIMS-MOVE-9: the rows of a procedure this save changed in memory (provider, clinic), as the program's UpdateMany writes them;
+		///a refusal shown in the API's words. CLAIMS-MOVE-13 (S11, F19): through updateClaimProc with Context ProcFieldsToRows (no permission, no
+		///log) and only what changed against the row as read.</summary>
 		private void SaveClaimProcsChangedRouted(List<ClaimProc> listClaimProcsForProc,List<ClaimProc> listClaimProcsRead) {
-			//CLAIMS-MOVE-12: after S11, updateClaimProc with Context ProcEditAll and the changed provider and clinic alone (F19).
 			List<ClaimProc> listClaimProcsChanged=ClaimsOutsideRouted.GetChangedClaimProcs(listClaimProcsForProc,listClaimProcsRead);
 			for(int i=0;i<listClaimProcsChanged.Count;i++) {
-				if(!ClaimsEditRouted.SaveClaimProc(listClaimProcsChanged[i],out string errorText)) {
+				ClaimProc claimProcRead=listClaimProcsRead.Find(x => x.ClaimProcNum==listClaimProcsChanged[i].ClaimProcNum);
+				if(claimProcRead==null) {
+					continue;
+				}
+				if(!ClaimsEditRouted.SendProcFieldsToRow(listClaimProcsChanged[i],claimProcRead,out string errorText)) {
 					MessageBox.Show(this,errorText);
 				}
 			}

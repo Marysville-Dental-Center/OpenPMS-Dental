@@ -15,8 +15,9 @@ namespace OpenPmsDental {
 		private bool SaveRouted() {
 			Cursor=Cursors.WaitCursor;
 			MedicalEobAsking medicalEobAsking=MedicalEobL.MakeAsking(ClaimsApiQuestionL.Ask);
+			//CLAIMS-MOVE-13 (S1): each row's other columns the Claim Procedure window changed, against the rows as the window opened.
 			bool isReceived=ClaimsPaymentRouted.ReceiveEraClaim(EraClaimPayRouted!,ListClaimProcs,checkIncludeWOPercCoPay.Checked,medicalEobAsking.Ask,
-				out string errorText);
+				out string errorText,_listClaimProcsOld);
 			Cursor=Cursors.Default;
 			if(!isReceived && errorText!="") {
 				MessageBox.Show(this,errorText);
@@ -32,7 +33,7 @@ namespace OpenPmsDental {
 		///read back as Claims.InsertSplitClaim leaves them in memory.</summary>
 		private bool SplitProcsRouted(List<ClaimProc> listClaimProcsSelected) {
 			long claimNumNew=ClaimsPaymentRouted.SplitEraClaim(EraClaimPayRouted!,ListClaimProcs,listClaimProcsSelected,ClaimsApiQuestionL.Ask,
-				out string errorText,out bool isClaimProcsChanged);
+				out string errorText,out bool isClaimProcsChanged,_listClaimProcsOld);
 			if(claimNumNew==0) {
 				if(isClaimProcsChanged) {
 					listClaimProcsSelected.ForEach(x => x.Status=ClaimProcStatus.Preauth);

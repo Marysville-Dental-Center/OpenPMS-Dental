@@ -169,7 +169,7 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("supp-501",(string)jsonArrayRows[1]!["RowKey"]!);
 			Assert.AreEqual(15m,(decimal)jsonArrayRows[1]!["InsPayAmt"]!);
 			Assert.AreEqual(61L,(long)jsonArrayRows[1]!["ClaimPaymentTracking"]!);
-			Assert.AreEqual("Supplemental",(string)jsonArrayRows[1]!["Status"]!);
+			Assert.IsNull(jsonArrayRows[1]!["Status"],"CLAIMS-MOVE-13: receiveEraClaim refuses a row's Status (400); the preview set it.");
 			Assert.AreEqual(702L,(long)jsonArrayRows[2]!["ClaimProcNum"]!);
 			Assert.IsNull(jsonArrayRows[2]!["RowKey"]);
 			Assert.IsNull(jsonArrayRows[2]!["Status"],"NotReceived is left to the mode.");

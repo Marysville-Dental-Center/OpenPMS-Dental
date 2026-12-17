@@ -52,9 +52,17 @@ namespace OpenPmsDental {
 
 		///<summary>CLAIMS-MOVE-7 follow-up (G23): a payment window's rows saved through receiveClaimPayment in the mode given (a row deleted in the
 		///Claim Procedure window is left out, as the program's update of it writes nothing); for InPlace each row's SecDateTEdit as typed on. The
-		///questions are asked first; a refusal is shown in the API's words. False when nothing was written.</summary>
-		private bool ReceivePaymentRouted(string mode,IEnumerable<ClaimProc> listClaimProcs,IReadOnlyDictionary<long,System.DateTime>? dictSecDateTEdit=null) {
-			ClaimPaymentEntry claimPaymentEntry=ClaimsPaymentRouted.MakePaymentEntry(mode,listClaimProcs.Where(x => !x.DoDelete),dictSecDateTEdit);
+		///questions are asked first; a refusal is shown in the API's words. False when nothing was written. CLAIMS-MOVE-13 (S1): listClaimProcsOld,
+		///the rows as the window was opened on them, so the other columns the window changed are sent too.</summary>
+		private bool ReceivePaymentRouted(string mode,IEnumerable<ClaimProc> listClaimProcs,IReadOnlyDictionary<long,System.DateTime>? dictSecDateTEdit=null,
+			IEnumerable<ClaimProc>? listClaimProcsOld=null)
+		{
+			ClaimPaymentEntry claimPaymentEntry=ClaimsPaymentRouted.MakePaymentEntry(mode,listClaimProcs.Where(x => !x.DoDelete),dictSecDateTEdit,listClaimProcsOld);
+			return ReceivePaymentRouted(claimPaymentEntry);
+		}
+
+		///<summary>CLAIMS-MOVE-13: the entry through receiveClaimPayment, its questions asked; a refusal shown in the API's words.</summary>
+		private bool ReceivePaymentRouted(ClaimPaymentEntry claimPaymentEntry) {
 			if(!ClaimsPaymentRouted.ReceiveClaimPayment(_claim.ClaimNum,claimPaymentEntry,ClaimsApiQuestionL.Ask,out string errorText)) {
 				if(errorText!="") {
 					MessageBox.Show(this,errorText);
@@ -102,10 +110,11 @@ namespace OpenPmsDental {
 		///<summary>CLAIMS-MOVE-7: a whole-row write of a claim the window holds (Claims.Update, Claims.CalculateAndUpdate's) through saveClaimEdit, with
 		///the attachments' kinds when it is this window's claim; isRecalculate for Claims.CalculateAndUpdate (G20: Recalculate and the next
 		///insurance's claims; the API refuses a dropped plan in the program's words). False when refused (shown).</summary>
-		private bool SaveClaimRouted(Claim claim,bool isRecalculate=false) {
+		///CLAIMS-MOVE-13 (S12): context ContextNextInsuranceRecalc for OK's recalculation of the next insurance's claims (ClaimView, no log).
+		private bool SaveClaimRouted(Claim claim,bool isRecalculate=false,string? context=null) {
 			bool isThisClaim=claim.ClaimNum==_claim.ClaimNum;
 			if(!ClaimsEditRouted.SaveClaim(claim,null,null,null,isThisClaim ? _dictImageTypesPending : null,ClaimsApiQuestionL.Ask,out string errorText,
-				isRecalculate:isRecalculate))
+				isRecalculate:isRecalculate,context:context))
 			{
 				if(errorText!="") {
 					MessageBox.Show(this,errorText);
@@ -120,7 +129,8 @@ namespace OpenPmsDental {
 
 		///<summary>CLAIMS-MOVE-5: Resend's send with the claims area served: resendClaim (its ETag read with getClaim) sets the correction type or the
 		///dates resent and sends the claim as sendClaims does. False for a plain Send or the area not served (Eclaims.SendBatch runs, routed itself).
-		///A refusal is shown in the API's words.</summary>
+		///A refusal is shown in the API's words. CLAIMS-MOVE-13 (S14): the API then receives the claim as no payment when the practice does that, and
+		///asks the next insurance's question, asked here as Send Claims asks it (a Print answer's claims printed by the program).</summary>
 		private bool ResendClaimRouted() {
 			if(_isResendReplacement==null) {
 				return false;
@@ -129,13 +139,29 @@ namespace OpenPmsDental {
 				if(!ApiClaims.IsClaimsAreaServed()) {
 					return false;
 				}
-				ApiClaims.ResendClaim(_claim.ClaimNum,_isResendReplacement.Value);
+				bool isReplacement=_isResendReplacement.Value;
+				ClaimsNextInsurance.SendAsking(funcAskUsed => ApiClaims.ResendClaim(_claim.ClaimNum,isReplacement,funcAskUsed),ClaimsApiQuestionL.Ask);
 			}
 			catch(ApiException ex) {
 				ApiLog.Write("CLAIMS-MOVE: resendClaim for claim "+_claim.ClaimNum+" refused: "+ex.ToLogLine());
 				MessageBox.Show(this,ClaimsSendRouted.GetRefusalText(ex));
 			}
 			return true;
+		}
+
+		///<summary>CLAIMS-MOVE-13 (S6, F24): Mark All Received from By Procedure and Pay in Place, written at once as the program writes each row:
+		///updateClaimProc with Context MarkAllReceived (Status Received; the API sets today's DateCP and DateEntry now), for the row and its labs.
+		///A refusal is shown once in the API's words and the rest are left; the rows are read again so the window shows what was saved.</summary>
+		private void MarkAllReceivedRouted(List<ClaimProc> listClaimProcsToMark) {
+			foreach(ClaimProc claimProc in listClaimProcsToMark) {
+				if(!ClaimsEditRouted.UpdateClaimProcFields(claimProc.ClaimProcNum,new ClaimProcUpdate { Status=nameof(ClaimProcStatus.Received) },
+					ApiClaims.ContextMarkAllReceived,out string errorText))
+				{
+					MessageBox.Show(this,errorText);
+					break;
+				}
+			}
+			_listClaimProcs=ClaimProcs.Refresh(_patient.PatNum);
 		}
 
 		///<summary>CLAIMS-MOVE-10 (E1): Delete, after the window's checks, confirmations and a preauthorization's EOBs: deleteClaimWithProcedures (its

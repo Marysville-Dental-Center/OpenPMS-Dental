@@ -216,10 +216,11 @@ namespace OpenPmsDentalBusiness{
 			Db.NonQ(command);
 		}
 
-		///<summary>Throws exception if dependencies.  Also deletes PatPlans tied to the InsSub.</summary>
-		public static void Delete(long insSubNum) {
+		///<summary>Throws exception if dependencies.  Also deletes PatPlans tied to the InsSub. CLAIMS-MOVE-13 (S26): isPlanRepair for the repair of a
+		///subscriber whose plan is missing (ValidatePlanNum), which the OpenPMS API lets through without a permission (Context PlanRepair).</summary>
+		public static void Delete(long insSubNum,bool isPlanRepair=false) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),insSubNum);
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),insSubNum,isPlanRepair);
 				return;
 			}
 			try {
@@ -235,7 +236,7 @@ namespace OpenPmsDentalBusiness{
 			//recompute of PatPlans.Delete then makes no estimates for the dropped coverage, the same end state.
 			bool isClaimsAreaServed=ClaimsOutsideRouted.IsServedNow();
 			if(isClaimsAreaServed) {
-				ClaimsOutsideRouted.DeleteSubscriberClaimProcs(insSubNum,Lans.g("FormInsPlan","Not allowed to delete: "));
+				ClaimsOutsideRouted.DeleteSubscriberClaimProcs(insSubNum,Lans.g("FormInsPlan","Not allowed to delete: "),isPlanRepair:isPlanRepair);
 			}
 			//Remove from the patplan table just in case it is still there.
 			command="SELECT PatPlanNum FROM patplan WHERE InsSubNum = "+POut.Long(insSubNum);
@@ -575,7 +576,7 @@ namespace OpenPmsDentalBusiness{
 				//Clear out the invalid planNum from any existing appointments.
 				InsPlans.ResetAppointmentInsplanNum(insSub.PlanNum);
 				//The inssub points to an invalid plan, attempt to delete sub
-				InsSubs.Delete(insSub.InsSubNum);
+				InsSubs.Delete(insSub.InsSubNum,isPlanRepair:true);//CLAIMS-MOVE-13 (S26)
 				SecurityLogs.MakeLogEntry(EnumPermType.InsPlanEditSub,subscriberNum,"Deleted inssub with invalid insplan attached.");
 			}
 			catch(ClaimsAreaFailedException ex) {

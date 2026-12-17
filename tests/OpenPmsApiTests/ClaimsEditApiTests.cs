@@ -252,7 +252,7 @@ namespace OpenPmsApi.Tests {
 			JsonObject body=Fake.Calls.Single().BodyJson!.AsObject();
 			Assert.AreEqual(80m,(decimal)body["CheckAmt"]!);
 			Assert.AreEqual("2026-12-16",(string)body["CheckDate"]!);
-			Assert.IsFalse(body.ContainsKey("DepositNum"),"ClaimPaymentCreate takes no deposit.");
+			Assert.IsFalse(body.ContainsKey("DepositNum"),"No deposit: left out (CLAIMS-MOVE-13, S7: the create takes one when set).");
 			Assert.IsFalse(body.ContainsKey("IsPartial"));
 		}
 
@@ -281,6 +281,8 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(1,listUpdates.Count);
 			Assert.AreEqual("/claimpayments/90",listUpdates[0].Path);
 			Assert.AreEqual(0L,(long)listUpdates[0].BodyJson!["DepositNum"]!);
+			Assert.AreEqual("?Context=DepositEdit",listUpdates[0].Query,"CLAIMS-MOVE-13 (S8): Deposit Slips only, as Edit Deposit checks it.");
+			Assert.AreEqual(1,listUpdates[0].BodyJson!.AsObject().Count,"DepositNum alone.");
 		}
 
 		[TestMethod]

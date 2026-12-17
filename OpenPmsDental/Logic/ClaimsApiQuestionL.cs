@@ -12,6 +12,11 @@ using PayPlan=OpenPmsDentalBusiness.PayPlan;
 
 namespace OpenPmsDental {
 	public static class ClaimsApiQuestionL {
+		///<summary>CLAIMS-MOVE-13 (S16): sendClaims' question for a claim with ICD-9 codes (ClaimL's prompt; Yes or No).</summary>
+		public const string CodeIcd9Codes="icd9_codes";
+		///<summary>CLAIMS-MOVE-13 (e404dcf): the overpaid procedures' Warn (ClaimL.AreAllCreditsGreaterThanProcFees; Yes or No).</summary>
+		public const string CodeOverpaidProcedures="overpaid_procedures";
+
 		///<summary>Asks the question; returns the chosen choice's value, or null when staff cancel.</summary>
 		public static string? Ask(ApiQuestion apiQuestion) {
 			if(ClaimsNextInsurance.IsNextInsuranceQuestion(apiQuestion)) {
@@ -19,6 +24,17 @@ namespace OpenPmsDental {
 			}
 			if(apiQuestion.Code==ClaimsPaymentRouted.CodeInsurancePaymentPlan) {
 				return AskInsurancePaymentPlan(apiQuestion);
+			}
+			if(apiQuestion.Code==CodeIcd9Codes) {//CLAIMS-MOVE-13 (S16): in the program's words, as ClaimL asks it
+				string msgText=Lan.g("ContrAccount","There are ICD-9 codes attached to a procedure.  Would you like to send the claim without the ICD-9 codes? ");
+				return ApiClaims.GetChoiceValue(apiQuestion,MessageBox.Show(msgText,"",MessageBoxButtons.YesNo)==DialogResult.Yes ? "Yes" : "No");
+			}
+			if(apiQuestion.Code==CodeOverpaidProcedures) {//CLAIMS-MOVE-13: as ClaimL asks it, OK and Cancel under its title (the API's list of procedures);
+				//Cancel stops the save as the program's Cancel does: nothing is sent.
+				if(MessageBox.Show(apiQuestion.Text,Lan.g("FormClaimPayTotal","Overpaid Procedure Warning"),MessageBoxButtons.OKCancel)!=DialogResult.OK) {
+					return null;
+				}
+				return ApiClaims.GetChoiceValue(apiQuestion,"Yes");
 			}
 			switch(ApiClaims.GetQuestionButtons(apiQuestion)) {
 				case ApiQuestionButtons.OkCancel:
