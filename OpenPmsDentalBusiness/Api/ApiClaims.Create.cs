@@ -20,6 +20,10 @@ namespace OpenPmsDentalBusiness.Api {
 		public const string SourceAccount="Account";
 		public const string SourceTreatPlan="TreatPlan";
 		public const string SourceProcNotBilled="ProcNotBilled";
+		///<summary>G14 (OpenPMS-Dental-API 158811d): Step Lead makes the lead claim alone (the Account's New Claim before Edit Claim opens on it, the
+		///Primary menu item); Others, after Edit Claim's OK on it (LeadClaimNum), makes the secondary and tertiary with their questions.</summary>
+		public const string StepLead="Lead";
+		public const string StepOthers="Others";
 
 		#region The question loop
 		///<summary>Sends a request of the area until the API answers it: each 409 question is asked through funcAsk (the chosen choice's value, or null
@@ -114,6 +118,24 @@ namespace OpenPmsDentalBusiness.Api {
 				PatRelat=patRelat,
 				Source=source,
 			};
+		}
+
+		///<summary>G14: the request made the lead claim alone (Step Lead). isPrimaryMenu: the Primary menu item, which makes the dental primary only
+		///(PickMedicalClaim false); else the API picks the medical claim as New Claim does (left out: true).</summary>
+		public static CreateClaimsFromProceduresRequest SetStepLead(CreateClaimsFromProceduresRequest createClaimsFromProceduresRequest,bool isPrimaryMenu) {
+			createClaimsFromProceduresRequest.Step=StepLead;
+			createClaimsFromProceduresRequest.LeadClaimNum=null;
+			createClaimsFromProceduresRequest.PickMedicalClaim=isPrimaryMenu ? false : (bool?)null;
+			return createClaimsFromProceduresRequest;
+		}
+
+		///<summary>G14: the request for the later claims after Edit Claim's OK on the lead claim (Step Others, LeadClaimNum).</summary>
+		public static CreateClaimsFromProceduresRequest SetStepOthers(CreateClaimsFromProceduresRequest createClaimsFromProceduresRequest,long leadClaimNum) {
+			createClaimsFromProceduresRequest.Step=StepOthers;
+			createClaimsFromProceduresRequest.LeadClaimNum=leadClaimNum;
+			createClaimsFromProceduresRequest.PickMedicalClaim=null;
+			createClaimsFromProceduresRequest.Answers=null;
+			return createClaimsFromProceduresRequest;
 		}
 
 		///<summary>cancelNewClaim with the claim's ETag read now (getClaim): Edit Claim's Cancel of a claim it made. Throws ApiException (409

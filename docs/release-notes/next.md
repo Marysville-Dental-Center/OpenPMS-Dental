@@ -50,7 +50,9 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   OpenPMS API connection ([how-to](../how-to/send-claims-through-the-openpms-api.md#who-makes-the-claims-legacy-open-dental-claims);
   [design](../specs/claims-move-program.md); [port note CLAIMS-MOVE-1](../port-notes/CLAIMS-MOVE-1.md)). With the API serving claims, Edit
   Claim's save, Split, the Claim Procedure window and the insurance payment windows go through it; what it cannot take yet (typed
-  payments, Finalize Payment, Create Check) says so and writes nothing ([port note CLAIMS-MOVE-7](../port-notes/CLAIMS-MOVE-7.md)).
+  payments, Finalize Payment, Create Check) says so and writes nothing ([port note CLAIMS-MOVE-7](../port-notes/CLAIMS-MOVE-7.md)). New
+  Claim and the Primary menu item work for a patient with a secondary or tertiary plan too: the lead claim first, the later ones after Edit
+  Claim's OK, as before ([port note CLAIMS-MOVE-4](../port-notes/CLAIMS-MOVE-4.md)).
 - **Claims to Send says what kind of failure a claim had**: a failed claim's reason starts with its kind (the payer's site was down, the
   payer refused it, it may be with the payer, the site needs a person, the OpenPMS API could not work the site) and whether it goes again
   by itself, before the OpenPMS API's own reason; Retry's question says the same, and a held claim waiting for its attachments says so

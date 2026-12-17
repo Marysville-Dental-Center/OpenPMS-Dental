@@ -583,13 +583,6 @@ namespace OpenPmsDental {
 				|| PatPlans.GetOrdinal(PriSecMed.Tertiary,createClaimData.ListPatPlans,createClaimData.ListInsPlans,createClaimData.ListInsSubs)>0;
 		}
 
-		///<summary>The text of the refusal while the specification cannot make the lead claim alone (the program makes the secondary and tertiary
-		///only after Edit Claim's OK on the primary; gap G14 of the design).</summary>
-		private static string GetLeadAloneRefusal() {
-			return Lan.g("ClaimL","With the claims area in the OpenPMS API, this claim cannot be made here yet for a patient with a secondary or tertiary "
-				+"dental plan. Make the claims from Procedures Not Billed to Insurance, or ask the practice's administrator.");
-		}
-
 		///<summary>The claims the OpenPMS API made, as the program's own code leaves the wrapper: the patient's claim rows read again, the count, and
 		///what the program would have shown afterwards (shown as the program shows its NoBillIns message, even when not verbose).</summary>
 		private static void ReadBackCreated(CreateClaimDataWrapper createClaimDataWrapper,ClaimsRoutedCreate claimsRoutedCreate) {
@@ -605,19 +598,18 @@ namespace OpenPmsDental {
 		///<summary>CreateClaim with the claims area served by the OpenPMS API: the Account's Primary, Secondary, Medical and Other through
 		///createClaimsFromProcedures with the program's choices (the procedures selected; for Other the plan, subscriber and relationship chosen above).
 		///The API makes the claim, its rows, the claim identifier, codes sent, notes and the procedures' attachments, and asks the program's prompts back.
+		///The Primary menu item (P) makes the dental primary alone, as the program's CreateClaim does (Step Lead, PickMedicalClaim false; G14).
 		///Returns the claim read back, or a new Claim (ClaimNum 0) as the program's code does when nothing was made.</summary>
 		private static Claim CreateClaimRouted(string claimType,bool isVerbose,CreateClaimDataWrapper createClaimDataWrapper,string msgBoxHeader,
 			List<long> listSelectedProcNums,InsPlan insPlan,InsSub insSub,Relat relatOther)
 		{
-			if(claimType=="P" && HasLaterOrdinalClaims(createClaimDataWrapper)) {
-				//The API's P makes the secondary and tertiary after the primary; the Primary menu item makes the primary alone (gap G14).
-				LogClaimError(createClaimDataWrapper,GetLeadAloneRefusal(),isVerbose,msgBoxHeader);
-				return new Claim();
-			}
 			bool isOther=(claimType=="Other");
 			OpenPmsDentalBusiness.Api.CreateClaimsFromProceduresRequest createClaimsFromProceduresRequest=OpenPmsDentalBusiness.Api.ApiClaims.MakeCreateRequest(
 				createClaimDataWrapper.Patient_.PatNum,listSelectedProcNums,claimType,isOther ? insPlan.PlanNum : 0,isOther ? insSub.InsSubNum : 0,
 				isOther ? relatOther.ToString() : null,OpenPmsDentalBusiness.Api.ApiClaims.SourceAccount);
+			if(claimType=="P") {
+				OpenPmsDentalBusiness.Api.ApiClaims.SetStepLead(createClaimsFromProceduresRequest,isPrimaryMenu:true);
+			}
 			ClaimsRoutedCreate claimsRoutedCreate=ClaimsAreaRouted.CreateClaims(createClaimsFromProceduresRequest,ClaimsApiQuestionL.Ask);
 			if(claimsRoutedCreate.IsCancelled) {
 				return new Claim();//Nothing to log: the user hit Cancel.
@@ -630,21 +622,19 @@ namespace OpenPmsDental {
 			return claimsRoutedCreate.ListClaims.FirstOrDefault()??new Claim();
 		}
 
-		///<summary>CreateClaimFromWrapper with the claims area served by the OpenPMS API: one createClaimsFromProcedures (ClaimType P; the API picks
-		///Medical and makes the secondary and tertiary as the program does) for the procedures selected. Verbose (the Account's New Claim) opens Edit
-		///Claim on the lead claim as the program does; that needs the lead claim alone, so a patient with a later dental plan is refused until the
-		///specification can make it (gap G14). Not verbose (Procedures Not Billed's New Claims, Source ProcNotBilled) makes them all; the API writes
-		///the security log.</summary>
+		///<summary>CreateClaimFromWrapper with the claims area served by the OpenPMS API: createClaimsFromProcedures (ClaimType P; the API picks
+		///Medical and makes the secondary and tertiary as the program does) for the procedures selected. Verbose (the Account's New Claim) makes the
+		///lead claim alone (Step Lead, G14), opens Edit Claim on it as the program does, and after its OK makes the secondary and tertiary (Step Others,
+		///with the medical EOB and next insurance questions) when the patient has those plans, as the program decides to make them. Not verbose
+		///(Procedures Not Billed's New Claims, Source ProcNotBilled) makes them all in one call; the API writes the security log.</summary>
 		private static CreateClaimDataWrapper CreateClaimFromWrapperRouted(bool isVerbose,CreateClaimDataWrapper createClaimDataWrapper) {
-			if(isVerbose && HasLaterOrdinalClaims(createClaimDataWrapper)) {
-				LogClaimError(createClaimDataWrapper,GetLeadAloneRefusal(),isVerbose,Lan.g("ClaimL","Primary Claim Error"));
-				createClaimDataWrapper.ShouldRefresh=false;
-				return createClaimDataWrapper;
-			}
 			List<long> listSelectedProcNums=createClaimDataWrapper.ListCreateClaimItems.Where(x => x.IsSelected).Select(x => x.ProcNum).ToList();
 			OpenPmsDentalBusiness.Api.CreateClaimsFromProceduresRequest createClaimsFromProceduresRequest=OpenPmsDentalBusiness.Api.ApiClaims.MakeCreateRequest(
 				createClaimDataWrapper.Patient_.PatNum,listSelectedProcNums,"P",0,0,null,
 				isVerbose ? OpenPmsDentalBusiness.Api.ApiClaims.SourceAccount : OpenPmsDentalBusiness.Api.ApiClaims.SourceProcNotBilled);
+			if(isVerbose) {
+				OpenPmsDentalBusiness.Api.ApiClaims.SetStepLead(createClaimsFromProceduresRequest,isPrimaryMenu:false);
+			}
 			ClaimsRoutedCreate claimsRoutedCreate=ClaimsAreaRouted.CreateClaims(createClaimsFromProceduresRequest,ClaimsApiQuestionL.Ask);
 			if(claimsRoutedCreate.IsCancelled) {
 				createClaimDataWrapper.ShouldRefresh=true;
@@ -667,6 +657,18 @@ namespace OpenPmsDental {
 				}
 				double unearnedAmount=(double)PaySplits.GetTotalAmountOfUnearnedForPats(createClaimDataWrapper.Family_.GetPatNums());
 				AllocateUnearnedPayment(createClaimDataWrapper.Patient_,createClaimDataWrapper.Family_,unearnedAmount,claimLeadOrdinal);
+				if(HasLaterOrdinalClaims(createClaimDataWrapper)) {
+					//The program makes the secondary and tertiary only now, after Edit Claim's OK on the lead claim, then asks its questions (G14).
+					OpenPmsDentalBusiness.Api.ApiClaims.SetStepOthers(createClaimsFromProceduresRequest,claimLeadOrdinal.ClaimNum);
+					ClaimsRoutedCreate claimsRoutedCreateOthers=ClaimsAreaRouted.CreateClaims(createClaimsFromProceduresRequest,ClaimsApiQuestionL.Ask);
+					if(claimsRoutedCreateOthers.ErrorText!="") {
+						LogClaimError(createClaimDataWrapper,claimsRoutedCreateOthers.ErrorText,isVerbose,Lan.g("ClaimL","Secondary Claim Error"));
+						return createClaimDataWrapper;
+					}
+					if(!claimsRoutedCreateOthers.IsCancelled) {
+						ReadBackCreated(createClaimDataWrapper,claimsRoutedCreateOthers);
+					}
+				}
 			}
 			return createClaimDataWrapper;
 		}

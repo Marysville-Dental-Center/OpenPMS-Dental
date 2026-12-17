@@ -33,12 +33,21 @@ checks and selection (which only read), and opens or counts what the API made, r
   words of a claim not made shown, any other detail never; the confirmation asker; the message box buttons by the choices' labels;
   `cancelNewClaim` with `getClaim`'s ETag; its `payment_entered` in the API's words); `ClaimsAreaSwitchTests` (the 28 operations).
 
+## Follow-up: the lead claim alone (G14, OpenPMS-Dental-API 158811d)
+
+- **The Account's New Claim** sends `Step` `Lead` (`PickMedicalClaim` left out: the API picks the medical claim as the program does), opens
+  Edit Claim on the lead claim (its OK's `saveClaimEdit` carries `IsNew`, CLAIMS-MOVE-7), allocates the unearned income after the OK as the
+  program does, and then, when the patient has a secondary or tertiary dental plan (the program's own test, never in Canada), sends `Step`
+  `Others` with `LeadClaimNum` for the same procedures: the API makes the secondary `H` and tertiary `U` and asks the medical EOB and next
+  insurance questions when the lead claim was received in Edit Claim. The answers of the lead call are not carried to it (each claim asks its
+  own questions, as the program's `CreateClaim` does). A Cancel in Edit Claim makes nothing more.
+- **The Primary menu item** sends `Step` `Lead` with `PickMedicalClaim` false: the dental primary alone, as the program makes it. A `422`
+  `claim_not_made` is shown in the API's words with the program's.
+- The refusal for a patient with a later dental plan is gone.
+- **Tests:** `ClaimsCreateApiTests` (+3: Lead for New Claim and for the Primary menu item, then Others with the lead claim and the same
+  procedures; the lead call's answers not carried; the Primary menu item's `claim_not_made` in the program's words).
+
 ## Not done here
 
-- **The lead claim alone** (gap G14 of the design): the Account's New Claim makes the primary, opens Edit Claim on it, and makes the secondary
-  and tertiary only after its OK (then asks the medical EOB and secondary questions when the primary was received there); the Primary menu
-  item makes the primary alone. `createClaimsFromProcedures` with `P` makes all of them at once, so for a patient with a secondary or tertiary
-  dental plan both are refused with the switch true, with a message, until the specification can make the lead claim alone and the later ones
-  after it.
 - Edit Claim's other writes (Save, the new claim's incomplete procedures, payments): CLAIMS-MOVE-7. Send Claims: CLAIMS-MOVE-5. Ortho Auto
   Claims and repeat charges' claims (`Source` `OrthoAuto`, `RepeatCharge`): CLAIMS-MOVE-9.

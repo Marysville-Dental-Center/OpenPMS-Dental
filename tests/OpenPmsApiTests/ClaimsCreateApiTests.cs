@@ -148,6 +148,54 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
+		public void StepLead_NewClaimPicksMedical_PrimaryMenuTheDentalPrimary_ThenOthersWithTheLeadClaim() {
+			Fake.AnswerJson("createClaimsFromProcedures",Result(81));
+			Fake.AnswerJson("createClaimsFromProcedures",Result(82,83));
+			_dictClaimsDb[81]=new B.Claim { ClaimNum=81,ClaimStatus="W" };
+			_dictClaimsDb[82]=new B.Claim { ClaimNum=82,ClaimStatus="H" };
+			_dictClaimsDb[83]=new B.Claim { ClaimNum=83,ClaimStatus="U" };
+			CreateClaimsFromProceduresRequest createClaimsFromProceduresRequest=ApiClaims.SetStepLead(ApiClaims.MakeCreateRequest(7,new long[] { 31,32 },"P",
+				0,0,null,ApiClaims.SourceAccount),isPrimaryMenu:false);
+			B.ClaimsRoutedCreate claimsRoutedCreateLead=B.ClaimsAreaRouted.CreateClaims(createClaimsFromProceduresRequest,x => null);
+			CollectionAssert.AreEqual(new long[] { 81 },claimsRoutedCreateLead.ListClaims.Select(x => x.ClaimNum).ToList());
+			B.ClaimsRoutedCreate claimsRoutedCreateOthers=B.ClaimsAreaRouted.CreateClaims(ApiClaims.SetStepOthers(createClaimsFromProceduresRequest,81),x => null);
+			CollectionAssert.AreEqual(new long[] { 82,83 },claimsRoutedCreateOthers.ListClaims.Select(x => x.ClaimNum).ToList());
+			List<FakeClaimsApi.Call> listCalls=Fake.Calls;
+			Assert.AreEqual("Lead",(string)listCalls[0].BodyJson!["Step"]!);
+			Assert.IsNull(listCalls[0].BodyJson!["PickMedicalClaim"],"New Claim: the API picks the medical claim as the program does (its default).");
+			Assert.IsNull(listCalls[0].BodyJson!["LeadClaimNum"]);
+			Assert.AreEqual("Others",(string)listCalls[1].BodyJson!["Step"]!);
+			Assert.AreEqual(81L,(long)listCalls[1].BodyJson!["LeadClaimNum"]!);
+			Assert.AreEqual(listCalls[0].BodyJson!["ProcNums"]!.ToJsonString(),listCalls[1].BodyJson!["ProcNums"]!.ToJsonString(),"The same procedures.");
+			CreateClaimsFromProceduresRequest createClaimsFromProceduresRequestMenu=ApiClaims.SetStepLead(ApiClaims.MakeCreateRequest(7,new long[] { 31 },"P",
+				0,0,null,ApiClaims.SourceAccount),isPrimaryMenu:true);
+			Assert.AreEqual(false,createClaimsFromProceduresRequestMenu.PickMedicalClaim,"The Primary menu item makes the dental primary only.");
+			Assert.AreEqual("Lead",createClaimsFromProceduresRequestMenu.Step);
+		}
+
+		[TestMethod]
+		public void StepOthers_AnswersOfTheLeadCallAreNotCarried() {
+			Fake.AnswerProblem("createClaimsFromProcedures",409,ApiClaims.CodeQuestion,"A question.",ZeroFeeQuestion());
+			Fake.AnswerJson("createClaimsFromProcedures",Result(81));
+			_dictClaimsDb[81]=new B.Claim { ClaimNum=81,ClaimStatus="W" };
+			CreateClaimsFromProceduresRequest createClaimsFromProceduresRequest=ApiClaims.SetStepLead(ApiClaims.MakeCreateRequest(7,new long[] { 31 },"P",
+				0,0,null,ApiClaims.SourceAccount),isPrimaryMenu:false);
+			B.ClaimsAreaRouted.CreateClaims(createClaimsFromProceduresRequest,x => ApiClaims.GetChoiceValue(x,"OK"));
+			Assert.IsNotNull(createClaimsFromProceduresRequest.Answers);
+			Assert.IsNull(ApiClaims.SetStepOthers(createClaimsFromProceduresRequest,81).Answers,"Others asks its own questions.");
+		}
+
+		[TestMethod]
+		public void StepLead_PrimaryMenuWithoutADentalPlan_ClaimNotMadeInTheProgramsWords() {
+			Fake.AnswerProblem("createClaimsFromProcedures",422,ApiClaims.CodeClaimNotMade,"The claim was not made.",null,
+				"The patient does not have any dental insurance plans.");
+			B.ClaimsRoutedCreate claimsRoutedCreate=B.ClaimsAreaRouted.CreateClaims(ApiClaims.SetStepLead(ApiClaims.MakeCreateRequest(7,new long[] { 31 },
+				"P",0,0,null,ApiClaims.SourceAccount),isPrimaryMenu:true),x => null);
+			Assert.AreEqual("The claim was not made.\r\nThe patient does not have any dental insurance plans.",claimsRoutedCreate.ErrorText);
+			Assert.AreEqual(0,claimsRoutedCreate.ListClaims.Count);
+		}
+
+		[TestMethod]
 		public void CancelNewClaim_GetClaimThenCancelNewWithItsETag() {
 			Fake.AnswerJson("getClaim",new Claim { ClaimNum=81 },"\"7\"");
 			Fake.AnswerJson("cancelNewClaim",new { });
