@@ -75,6 +75,7 @@ namespace CodeBase {
 			_textBoxScroll=new TextBox();
 			_textBoxScroll.Multiline=true;
 			_textBoxScroll.ReadOnly=true;
+			_textBoxScroll.BackColor=UiTheme.GetColor(EnumUiColor.Surface);//the text on the window's colour, as the label (read-only would grey it)
 			_textBoxScroll.ScrollBars=ScrollBars.Vertical;
 			_textBoxScroll.WordWrap=true;
 			_textBoxScroll.Text=UiMessageBoxLayout.NormalizeLineBreaks(request.Text);
