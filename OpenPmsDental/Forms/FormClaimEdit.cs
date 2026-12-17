@@ -4186,8 +4186,11 @@ namespace OpenPmsDental{
 		private bool ReceiveAsNoPaymentIfNeeded() {
 			//Refresh because _claim and UI may not be updated.
 			Claim claim=Claims.GetClaim(_claim.ClaimNum);
+			//CLAIMS-MOVE-5 follow-up (G15): with the claims area served, the API's send or print in this window already received the claim as no
+			//payment (it is Received now, not Sent); Claims.ReceiveAsNoPaymentIfNeeded then says whether it did, and the window refreshes as below.
+			bool isReceivedByApi=claim!=null && claim.ClaimStatus=="R" && _claimOld.ClaimStatus!="R" && IsClaimsAreaServedNow();
 			//Kick out if status hasn't changed to "Sent" from some other status.
-			if(_claimOld.ClaimStatus=="S" || claim.ClaimStatus!="S") {
+			if(_claimOld.ClaimStatus=="S" || (claim.ClaimStatus!="S" && !isReceivedByApi)) {
 				return false;
 			}
 			bool isReceived=false;
@@ -4418,7 +4421,10 @@ namespace OpenPmsDental{
 					PaymentEdit.MakeIncomeTransferForClaimProcs(_patient.PatNum,_listClaimProcsForClaim);
 				}
 				//Open Dental 26.1: recalculate the next insurance's claims after a claim of any ordinal is received, not only after a primary claim.
-				if(ClaimReceiveRelated.IsRecalcNextInsuranceNeeded(_claim,receivedAsNoPay,PrefC.GetBool(PrefName.ClaimPrimaryReceivedRecalcSecondary))) {
+				//CLAIMS-MOVE-5 follow-up (G15): a receive as no payment by the API's send or print recalculated the next insurance's claims itself.
+				if(ClaimReceiveRelated.IsRecalcNextInsuranceNeeded(_claim,receivedAsNoPay,PrefC.GetBool(PrefName.ClaimPrimaryReceivedRecalcSecondary))
+					&& !(receivedAsNoPay && IsClaimsAreaServedNow()))
+				{
 					List<Claim> listClaims=Claims.GetNextOrdinalClaimsNotReceived(_listClaimProcsForClaim,includeHoldForInProcess:true);
 					List<Benefit> listBenefits=Benefits.GetAllForPatPlans(_listPatPlans,_listInsSubs);
 					for(int i=0;i<listClaims.Count;i++) {

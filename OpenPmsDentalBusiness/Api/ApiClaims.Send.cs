@@ -21,15 +21,27 @@ namespace OpenPmsDentalBusiness.Api {
 				.Value?.Items ?? new List<ClaimValidation>();
 		}
 
-		///<summary>sendClaims: the claims' 837 batch, all or nothing (422 claims_invalid, 409 attachments_incomplete). Throws ApiException.</summary>
-		public static ClaimSendResult SendClaims(List<long> listClaimNums) {
-			return Send<ClaimSendResult>(new ApiCall(ApiOperations.SendClaims) { Body=new SendClaimsRequest { ClaimNums=Distinct(listClaimNums) } }).Value
-				?? new ClaimSendResult();
+		///<summary>sendClaims: the claims' 837 batch, all or nothing (422 claims_invalid, 409 attachments_incomplete), each sent claim received as no
+		///payment when the practice auto-receives claims without assignment, the next insurance's question asked through funcAsk before anything is
+		///written (G15). Null when a question was cancelled: nothing was sent. Throws ApiException.</summary>
+		public static ClaimSendResult? SendClaims(List<long> listClaimNums,Func<ApiQuestion,string?> funcAsk) {
+			SendClaimsRequest sendClaimsRequest=new SendClaimsRequest { ClaimNums=Distinct(listClaimNums) };
+			return SendAnswering(dictAnswers => {
+				sendClaimsRequest.Answers=dictAnswers;
+				return Send<ClaimSendResult>(new ApiCall(ApiOperations.SendClaims) { Body=sendClaimsRequest }).Value ?? new ClaimSendResult();
+			},funcAsk);
 		}
 
-		///<summary>markClaimsPrinted: the claims' printed transactions and their status, as the program's print records them.</summary>
-		public static void MarkClaimsPrinted(List<long> listClaimNums) {
-			Send<ApiEmpty>(new ApiCall(ApiOperations.MarkClaimsPrinted) { Body=new MarkClaimsPrintedRequest { ClaimNums=Distinct(listClaimNums) } });
+		///<summary>markClaimsPrinted: the claims' printed transactions and their status, as the program's print records them, then the receive as no
+		///payment and, unless askNextInsurance is false (claims printed from that question), the next insurance's question through funcAsk (G15).
+		///False when a question was cancelled: nothing was marked. Throws ApiException.</summary>
+		public static bool MarkClaimsPrinted(List<long> listClaimNums,bool askNextInsurance,Func<ApiQuestion,string?> funcAsk) {
+			MarkClaimsPrintedRequest markClaimsPrintedRequest=new MarkClaimsPrintedRequest { ClaimNums=Distinct(listClaimNums),
+				AskNextInsurance=askNextInsurance ? (bool?)null : false };
+			return SendAnswering(dictAnswers => {
+				markClaimsPrintedRequest.Answers=dictAnswers;
+				return Send<ApiEmpty>(new ApiCall(ApiOperations.MarkClaimsPrinted) { Body=markClaimsPrintedRequest }).Value ?? new ApiEmpty();
+			},funcAsk)!=null;
 		}
 
 		///<summary>undoClaimSends: Send Claims' Undo for the transactions; answers with the claims put back to waiting to send.</summary>

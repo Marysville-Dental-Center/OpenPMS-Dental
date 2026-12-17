@@ -805,6 +805,17 @@ namespace OpenPmsDental {
 		/// claim prompts for the tertiary claims, and so on), with the generalized wording in ClaimReceiveRelated.
 		/// </summary>
 		public static void PromptForPrimaryOrSecondaryClaim(List<ClaimProc> listClaimProcsForClaim,bool isPromptForSecondaryClaim=true) {
+			try {
+				if(OpenPmsDentalBusiness.Api.ApiClaims.IsClaimsAreaServed()) {
+					//CLAIMS-MOVE-5 follow-up (G15): the API's send, print and receive asked this question (next_insurance_claims, primary_claims) before
+					//they wrote anything, and did what it chose (ClaimsNextInsurance); nothing is asked or written here.
+					return;
+				}
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {//The API owns the claims area and does not answer: nothing is written.
+				MsgBox.Show(ex.Message);
+				return;
+			}
 			List<Claim> listClaimsPromptingFor=Claims.GetPrimaryOrSecondaryClaimsNotReceived(listClaimProcsForClaim,isPromptForSecondaryClaim);
 			if(listClaimsPromptingFor.Count==0) {
 				return;//No primary/secondary claims for the procedures attached to the medical/primary.
@@ -910,6 +921,45 @@ namespace OpenPmsDental {
 			}
 		}
 		
+		///<summary>CLAIMS-MOVE-5 follow-up (G15): with the claims area served, the claims a next insurance question's Print answer named (set waiting
+		///to send by the API), printed as PromptForPrimaryOrSecondaryClaim prints them; each print recorded by markClaimsPrinted without asking again
+		///(the API receives it as no payment when needed, as the program's ReceiveAsNoPaymentIfNeeded after it). Registered at start-up
+		///(ClaimsNextInsurance.ActionPrintProgram).</summary>
+		public static void PrintClaimsChosenByQuestion(IReadOnlyList<long> listClaimNums) {
+			List<Claim> listClaimsPromptingFor=listClaimNums.Select(x => Claims.GetClaim(x)).Where(x => x!=null).ToList();
+			bool doUsePrinterSettingsForAll=false;
+			if(listClaimsPromptingFor.Count>1) {
+				string stringSameSettings=Lan.g("FormClaimPrint","Use the same printer settings for all ");
+				string stringClaims=Lan.g("FormClaimPrint"," claims?");
+				string stringMessage=stringSameSettings+listClaimsPromptingFor.Count.ToString()+stringClaims;
+				doUsePrinterSettingsForAll=MsgBox.Show(MsgBoxButtons.YesNo,stringMessage);
+			}
+			for(int i=0;i<listClaimsPromptingFor.Count;i++) {
+				Claim claim=listClaimsPromptingFor[i];
+				using FormClaimPrint formClaimPrint=new FormClaimPrint();
+				formClaimPrint.PatNum=claim.PatNum;
+				formClaimPrint.ClaimNum=claim.ClaimNum;
+				formClaimPrint.ClaimFormCur=null;//so it will pull from the individual claim or plan.
+				string stringAuditDescription=Lan.g("FormClaimPrint","Claim from ")+claim.DateService.ToShortDateString();
+				bool doUseLastPrinterSettingsIfAvailable=(doUsePrinterSettingsForAll && i>0);
+				if(!formClaimPrint.PrintImmediate(stringAuditDescription,PrintSituation.Claim,0,doUseLastPrinterSettingsIfAvailable)) {
+					if(MsgBox.Show(MsgBoxButtons.OKCancel,Lan.g("FormClaimPrint","Check the printer. Click OK to try printing again or Cancel to stop."))) {
+						i--;
+						continue;
+					}
+					break;
+				}
+				try {
+					ClaimsSendRouted.MarkPrinted(claim.ClaimNum,askNextInsurance:false);
+				}
+				catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+					OpenPmsDentalBusiness.Api.ApiLog.Write("CLAIMS-MOVE: markClaimsPrinted for claim "+claim.ClaimNum.ToString(CultureInfo.InvariantCulture)
+						+" refused: "+ex.ToLogLine());
+					MsgBox.Show(ClaimsSendRouted.GetRefusalText(ex));
+				}
+			}
+		}
+
 		///<summary>Validates and sends each of the ClaimSendQueueItems passed in. Returns a list of the ClaimSendQueueItem that were sent.</summary>
 		internal static List<ClaimSendQueueItem> SendClaimSendQueueItems(List<ClaimSendQueueItem> listClaimSendQueueItems,long hqClearinghouseNum) {
 			List<ClaimSendQueueItem> listClaimSendQueueItemsRetVal=new List<ClaimSendQueueItem>();//a list of queue items to send

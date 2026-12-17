@@ -49,14 +49,20 @@ namespace OpenPmsDentalBusiness.Api {
 	///the value sent back in Answers under the code. Immutable.</summary>
 	public sealed class ApiQuestion {
 		public const int ChoicesMax=10;
+		///<summary>The most claims a question may name (question.claimNums).</summary>
+		public const int ClaimNumsMax=500;
 		public string Code { get; }
 		public string Text { get; }
 		public IReadOnlyList<(string label,string value)> Choices { get; }
+		///<summary>G15 (OpenPMS-Dental-API 158811d): the claims the question is about (the next insurance's claims a Print answer leaves for the
+		///client to print); empty when it names none.</summary>
+		public IReadOnlyList<long> ClaimNums { get; }
 
-		public ApiQuestion(string code,string text,IReadOnlyList<(string label,string value)> choices) {
+		public ApiQuestion(string code,string text,IReadOnlyList<(string label,string value)> choices,IReadOnlyList<long>? claimNums=null) {
 			Code=code;
 			Text=text;
 			Choices=choices;
+			ClaimNums=claimNums??Array.Empty<long>();
 		}
 	}
 

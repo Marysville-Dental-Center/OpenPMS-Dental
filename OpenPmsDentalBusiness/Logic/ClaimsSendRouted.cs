@@ -22,18 +22,31 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>Etranss.SetClaimSentOrPrinted for a printed claim: markClaimsPrinted records it (the transaction and the status as the program sets
-		///them); the transaction is read back as the program's code returns it (null when none is found).</summary>
-		public static Etrans? MarkPrinted(long claimNum) {
-			ApiClaims.MarkClaimsPrinted(new List<long> { claimNum });
+		///them), receives it as no payment when needed and, unless askNextInsurance is false (a claim printed from that question), asks the next
+		///insurance question as the program's callers ask it after their print (G15); the transaction is read back as the program's code returns it
+		///(null when none is found, or a question was cancelled and nothing was marked).</summary>
+		public static Etrans? MarkPrinted(long claimNum,bool askNextInsurance=true,Func<ApiQuestion,string?>? funcAsk=null) {
+			bool isMarked=ClaimsNextInsurance.SendAsking(funcAskUsed => ApiClaims.MarkClaimsPrinted(new List<long> { claimNum },askNextInsurance,funcAskUsed)
+				? new ApiEmpty() : null,funcAsk)!=null;
+			if(!isMarked) {
+				ApiLog.Write("CLAIMS-MOVE: markClaimsPrinted for claim "+claimNum.ToString(CultureInfo.InvariantCulture)+" not sent: its question was cancelled.");
+				return null;
+			}
 			return ReadNewestEtrans(claimNum);
 		}
 
-		///<summary>Eclaims.SendBatch: sendClaims sends the batch (the 837, its number, transactions and the claims marked sent); the queue items are then
-		///marked sent in memory as the program's code marks them. A refusal goes to actionShow in the API's words and nothing is sent. True when sent.
-		///</summary>
-		public static bool SendBatch(List<ClaimSendQueueItem> listClaimSendQueueItems,Action<string> actionShow) {
+		///<summary>Eclaims.SendBatch: sendClaims sends the batch (the 837, its number, transactions and the claims marked sent), receives the sent claims
+		///as no payment when needed and asks the next insurance question before anything is written (G15); the queue items are then marked sent in
+		///memory as the program's code marks them. A refusal goes to actionShow in the API's words and nothing is sent. True when sent.</summary>
+		public static bool SendBatch(List<ClaimSendQueueItem> listClaimSendQueueItems,Action<string> actionShow,Func<ApiQuestion,string?>? funcAsk=null) {
 			try {
-				ApiClaims.SendClaims(listClaimSendQueueItems.Select(x => x.ClaimNum).ToList());
+				ClaimSendResult? claimSendResult=ClaimsNextInsurance.SendAsking(funcAskUsed => ApiClaims.SendClaims(
+					listClaimSendQueueItems.Select(x => x.ClaimNum).ToList(),funcAskUsed),funcAsk);
+				if(claimSendResult==null) {
+					ApiLog.Write("CLAIMS-MOVE: sendClaims for "+listClaimSendQueueItems.Count.ToString(CultureInfo.InvariantCulture)
+						+" claims not sent: its question was cancelled.");
+					return false;
+				}
 			}
 			catch(ApiException ex) {
 				ApiLog.Write("CLAIMS-MOVE: sendClaims for "+listClaimSendQueueItems.Count.ToString(CultureInfo.InvariantCulture)+" claims refused: "+ex.ToLogLine());
@@ -44,6 +57,23 @@ namespace OpenPmsDentalBusiness {
 				listClaimSendQueueItems[i].ClaimStatus="S";
 			}
 			return true;
+		}
+
+		///<summary>Tests only: reads a claim and its rows instead of the database (Claims.GetClaim, ClaimProcs.RefreshForClaims).</summary>
+		public static Func<long,(Claim? claim,List<ClaimProc> listClaimProcs)>? FuncReadClaimWithProcsOverride { get; set; }
+
+		///<summary>Claims.ReceiveAsNoPaymentIfNeeded with the claims area served (G15): the API's send or print already received the claim as the
+		///program would; true when the claim is received as that receive leaves it (received today, not a preauthorization, nothing paid, every row
+		///but a capitation or overpayment row received), so the callers refresh what they show as after the program's receive. The question the
+		///program asks afterwards was the API's (ClaimL.PromptForPrimaryOrSecondaryClaim writes nothing then).</summary>
+		public static bool IsReceivedAsNoPayment(long claimNum,DateTime dateToday) {
+			(Claim? claim,List<ClaimProc> listClaimProcs)=FuncReadClaimWithProcsOverride!=null ? FuncReadClaimWithProcsOverride(claimNum)
+				: (Claims.GetClaim(claimNum),ClaimProcs.RefreshForClaims(new List<long> { claimNum }));
+			if(claim==null || claim.ClaimType=="PreAuth" || claim.ClaimStatus!="R" || claim.DateReceived.Date!=dateToday.Date || claim.InsPayAmt!=0) {
+				return false;
+			}
+			return listClaimProcs.All(x => x.InsPayAmt==0
+				&& (x.Status==ClaimProcStatus.CapClaim || x.IsOverpay || (x.Status==ClaimProcStatus.Received && x.DateCP.Date==dateToday.Date)));
 		}
 
 		///<summary>A refusal of a send in staff's words: the API's message, and each claim's reason the problem's field errors give.</summary>

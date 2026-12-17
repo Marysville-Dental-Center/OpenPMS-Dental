@@ -540,6 +540,20 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"The selected claim must be received before claims of the next insurance can be sent.");
 				return;
 			}
+			bool isClaimsAreaServed;
+			try {
+				isClaimsAreaServed=OpenPmsDentalBusiness.Api.ApiClaims.IsClaimsAreaServed();
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {//The API owns the claims area and does not answer: nothing is written.
+				MessageBox.Show(this,ex.Message);
+				return;
+			}
+			if(isClaimsAreaServed) {
+				//CLAIMS-MOVE-5 follow-up: no operation asks the next insurance question by itself for a received claim (gap G25 of
+				//docs/specs/claims-move-program.md); the API asks it with its send, print and receive.
+				MessageBox.Show(this,Lan.g(this,"While the OpenPMS API serves claims, this cannot be done here yet.")+" (G25)");
+				return;
+			}
 			ClaimL.PromptForPrimaryOrSecondaryClaim(listClaimProcsForClaim);
 		}
 

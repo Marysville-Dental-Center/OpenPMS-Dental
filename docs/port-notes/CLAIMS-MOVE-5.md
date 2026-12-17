@@ -26,16 +26,39 @@ through it (`ClaimsSendRouted`):
 - **Send Claims' Delete Claim** for a claim with no procedures calls `deleteClaimWithProcedures` with the claim's ETag, after the window's
   checks and the preauthorization's EOBs; the API writes the security log.
 - **Receiving a claim as no payment** (`Claims.ReceiveAsNoPaymentIfNeeded`, the practice's auto-receive without assignment) writes nothing: it
-  is the API's send and print to do it (gap G15).
+  is the API's send and print to do it (gap G15, built in the follow-up below).
 - The switch adds `undoClaimSends` to the operations it requires (29).
 - **Tests:** `OpenPmsApiTests.ClaimsSendApiTests` (11: the send's body and the items marked sent; `claims_invalid` in the API's words with each
   claim's reason, nothing marked; a print's `markClaimsPrinted` and its transaction read back; Undo; no-payment receive writes nothing; the
   validation's findings on the items; Resend and Delete with `getClaim`'s ETag; Retry on its channel; Retry's `not_failed` in the API's
   words).
 
+## Follow-up: the receive as no payment and the next insurance question (G15, OpenPMS-Dental-API 158811d)
+
+- **`sendClaims` and `markClaimsPrinted`** receive a sent or printed claim as no payment when the practice auto-receives claims without
+  assignment, and ask the next insurance question (`next_insurance_claims`; `primary_claims` after a medical claim) as a `409` `question`
+  before anything is written; the program answers it in `Answers` and sends the same request again (`ClaimsNextInsurance.SendAsking`).
+- **The question is the program's prompt** (`ClaimsApiQuestionL.AskNextInsurance`): `PromptForPrimaryOrSecondaryClaim`'s title, words and radio
+  buttons, for the choices the API offers (`WaitingToSend`, `Send`, `Print`, and `DoNothing` unless the practice forces the status). Since the
+  send and print reach it from the business layer, the program registers its asker and its print at start-up (`ProgramEntry`, as
+  `CrashReport.FuncAppState`); where none is registered a question is cancelled and nothing is sent.
+- **Print** leaves the claims the question names (`question.claimNums`) waiting to send; the program then prints them as the prompt prints
+  them (`ClaimL.PrintClaimsChosenByQuestion`: the same printer question, the retry on a failed print) and marks each with
+  `markClaimsPrinted` and `AskNextInsurance` false, so it is received as no payment if needed and not asked about again.
+- **`Claims.ReceiveAsNoPaymentIfNeeded`** writes nothing with the switch true and answers whether the API's send or print received the claim
+  as no payment (received today, not a preauthorization, nothing paid, every row received but a capitation or overpayment row), so the
+  callers refresh what they show as before; **`PromptForPrimaryOrSecondaryClaim`** asks and writes nothing then (the API asked it). Edit Claim
+  takes a claim the API received on its send or print as received (`ReceiveAsNoPaymentIfNeeded` of the window), and leaves the next
+  insurance's recalculation to the API there.
+- **Deviations** (recorded in the design, section 8, G15): Cancel on the question with the force-status preference on answers
+  `WaitingToSend` (the program's Cancel leaves the claims as they are; with no Do nothing offered the API needs an answer); Send Claims'
+  Print of several claims asks the question with each claim's mark, where the program asks it once after the last print.
+- **Gap G25:** the automatically processed ERAs' Process Secondary Claims (`FormRpEraAutoProcessed`) asks the question for a received claim by
+  itself; no operation does that alone, so it is refused with the switch true, with the gap's number.
+- **Tests:** `ClaimsSendApiTests` (+4, one changed: the receive read back, the program writing nothing; the send's question asked and the same
+  request sent with the answer, the question's claims; no one to ask sends nothing; Print's claims printed after the mark, their marks not
+  asking again; Cancel's answer).
+
 ## Not done here
 
-- **Gap G15:** the specification does not say that `sendClaims` and `markClaimsPrinted` receive a claim as no payment when the practice
-  auto-receives claims without assignment (`InsAutoReceiveNoAssign`, `Claims.ReceiveAsNoPaymentIfNeeded`), nor that they then ask the
-  secondary prompt (`ClaimL.PromptForPrimaryOrSecondaryClaim`) as a question. Until they do, those claims stay sent with the switch true.
 - Edit Claim's Save before its Send and Resend (`UpdateClaim`) and its Delete: CLAIMS-MOVE-7.

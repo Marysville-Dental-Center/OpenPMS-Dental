@@ -123,6 +123,9 @@ namespace OpenPmsDental {
 			StartupWarmUp.Start();//PERF-FIX (performance-fixes.md, 3.2): the version checks' inputs, computed while the main window is made
 			FormOpenDental formOpenDental=new FormOpenDental(commandLineArgs);
 			CrashReport.FuncAppState=() => GetCrashAppState(formOpenDental);
+			//CLAIMS-MOVE-5 follow-up (G15): who answers the OpenPMS API's next insurance question during a send or print, and prints what it chose.
+			OpenPmsDentalBusiness.ClaimsNextInsurance.FuncAskProgram=ClaimsApiQuestionL.Ask;
+			OpenPmsDentalBusiness.ClaimsNextInsurance.ActionPrintProgram=ClaimL.PrintClaimsChosenByQuestion;
 			Exception submittedException=null;
 			Action<Exception,string> actionUnhandled=new Action<Exception,string>((e,threadName) => {
 				//FB-1: the crash report first, before anything that could fail or wait for the user.

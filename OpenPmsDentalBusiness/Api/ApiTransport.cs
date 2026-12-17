@@ -654,7 +654,8 @@ namespace OpenPmsDentalBusiness.Api {
 			string code=Clean(problemQuestion.Code,80,isCode:true);
 			List<(string label,string value)> listChoices=new List<(string,string)>();
 			foreach(ProblemQuestionChoicesItem problemQuestionChoicesItem in (problemQuestion.Choices??new List<ProblemQuestionChoicesItem>()).Take(ApiQuestion.ChoicesMax)) {
-				string value=Clean(problemQuestionChoicesItem?.Value,80,isCode:true);
+				//G15: the specification's choice values have capitals (WaitingToSend, Yes, No): letters, digits and _ - . : only, bounded.
+				string value=Clean(problemQuestionChoicesItem?.Value,80,isCode:false);
 				if(value=="") {
 					continue;
 				}
@@ -664,7 +665,9 @@ namespace OpenPmsDentalBusiness.Api {
 			if(code=="" || listChoices.Count==0) {
 				return null;
 			}
-			return new ApiQuestion(code,CleanText(problemQuestion.Text,1000),listChoices);
+			//G15: the claims it names, positive, each once, bounded.
+			List<long> listClaimNums=(problemQuestion.ClaimNums??new List<long>()).Where(x => x>0).Distinct().Take(ApiQuestion.ClaimNumsMax).ToList();
+			return new ApiQuestion(code,CleanText(problemQuestion.Text,1000),listChoices,listClaimNums);
 		}
 
 		///<summary>API-SESSION-END (3.14): the EndedReason of a refused refresh (AuthRefreshRefused), kept only when short and of safe characters
