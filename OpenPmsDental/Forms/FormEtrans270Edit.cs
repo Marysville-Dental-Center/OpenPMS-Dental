@@ -469,7 +469,17 @@ namespace OpenPmsDental {
 			}
 			//CLAIMS-MOVE-11 (G29): with the claims area served, the 271 and the 270 with their message texts through deleteEligibilityRequest; a
 			//refusal is shown in the API's words and the window stays open.
-			bool isServed=OpenPmsDentalBusiness.Api.ApiClaims.IsClaimsAreaServed();
+			//CLAIMS-MOVE-12 (F33): the API owning the area and not answering is shown as the save shows it; the window stays open, nothing deleted.
+			bool isServed;
+			try {
+				isServed=OpenPmsDentalBusiness.Api.ApiClaims.IsClaimsAreaServed();
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				OpenPmsDentalBusiness.Api.ApiLog.Write("CLAIMS-MOVE-12: the 270 window's Delete for etrans "
+					+EtransCur.EtransNum.ToString(System.Globalization.CultureInfo.InvariantCulture)+": "+ex.ToLogLine());
+				MessageBox.Show(this,ClaimsAreaRouted.GetUserText(ex));
+				return;
+			}
 			if(isServed && !ClaimsLeftoversRouted.DeleteEligibilityRequest(EtransCur.EtransNum,out string errorText)) {
 				MessageBox.Show(this,errorText);
 				return;

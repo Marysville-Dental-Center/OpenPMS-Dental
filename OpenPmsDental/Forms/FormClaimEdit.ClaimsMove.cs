@@ -39,6 +39,17 @@ namespace OpenPmsDental {
 			return ApiClaims.IsClaimsAreaServed();
 		}
 
+		///<summary>CLAIMS-MOVE-12 (F32): Canadian Reverse with the claims area served, or the API owning it and not answering: no operation sends the
+		///reversal and its claim write (CanadaTransRefNum cleared), so the button is disabled and its click refuses.</summary>
+		private static bool IsReverseRefusedServed() {
+			try {
+				return ApiClaims.IsClaimsAreaServed();
+			}
+			catch(ApiException) {
+				return true;
+			}
+		}
+
 		///<summary>CLAIMS-MOVE-7 follow-up (G23): a payment window's rows saved through receiveClaimPayment in the mode given (a row deleted in the
 		///Claim Procedure window is left out, as the program's update of it writes nothing); for InPlace each row's SecDateTEdit as typed on. The
 		///questions are asked first; a refusal is shown in the API's words. False when nothing was written.</summary>

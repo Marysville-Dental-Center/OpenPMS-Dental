@@ -199,7 +199,8 @@ namespace OpenPmsDental{
 				labelNote.Text=Lan.g(this,"Claim Note (will only show on printed claims)");
 				tabControlMain.SelectedTab=tabCanadian;
 				if(_claim.DateSent.Date==MiscData.GetNowDateTime().Date) { //Reversal can only happen on the same day that the claim was originally sent.
-					butReverse.Enabled=(_claim.CanadaTransRefNum!=null && _claim.CanadaTransRefNum.Trim()!="");
+					butReverse.Enabled=(_claim.CanadaTransRefNum!=null && _claim.CanadaTransRefNum.Trim()!="")
+						&& !IsReverseRefusedServed();//CLAIMS-MOVE-12 (F32): no operation sends a reversal while the API serves claims
 				}
 				butSend.Enabled=(_claim.CanadaTransRefNum==null || _claim.CanadaTransRefNum.Trim()=="");
 				butViewEra.Visible=false;
@@ -3408,6 +3409,10 @@ namespace OpenPmsDental{
 
 		///<summary>Canada only.</summary>
 		private void butReverse_Click(object sender,EventArgs e) {
+			if(IsReverseRefusedServed()) {//CLAIMS-MOVE-12 (F32): the switch turned on while the window was open; nothing is sent or written
+				MsgBox.Show(this,"While the OpenPMS API serves claims, a claim cannot be reversed here.");
+				return;
+			}
 			Cursor=Cursors.WaitCursor;
 			InsPlan insPlan=InsPlans.GetPlan(_claim.PlanNum,null);
 			InsSub insSub=InsSubs.GetOne(_claim.InsSubNum);

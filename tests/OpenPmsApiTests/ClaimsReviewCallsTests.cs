@@ -279,5 +279,30 @@ namespace OpenPmsApi.Tests {
 			AssertBefore(bodySave,"\"Claim saved for \"","Delivery_LogOnSave(dateTimeClaimSecEdit);");
 		}
 		#endregion F29 to F31
+
+		#region (c) Guards: F32 Canadian Reverse, F33 the 270 window's Delete
+		[TestMethod]
+		public void CanadianReverse_Served_Disabled_TheClickRefusesBeforeAnythingIsSent() {
+			string source=ReadSource("OpenPmsDental","Forms","FormClaimEdit.cs");
+			StringAssert.Contains(source,"butReverse.Enabled=(_claim.CanadaTransRefNum!=null && _claim.CanadaTransRefNum.Trim()!=\"\")\r\n"
+				+"\t\t\t\t\t\t&& !IsReverseRefusedServed();");
+			string body=MethodBody(source,"private void butReverse_Click(");
+			AssertBefore(body,"if(IsReverseRefusedServed()) {","CanadianOutput.SendClaimReversal(");
+			AssertBefore(body,"if(IsReverseRefusedServed()) {","Claims.Update(_claim);");
+			string bodyGuard=MethodBody(ReadSource("OpenPmsDental","Forms","FormClaimEdit.ClaimsMove.cs"),"private static bool IsReverseRefusedServed(");
+			AssertBefore(bodyGuard,"return ApiClaims.IsClaimsAreaServed();","catch(ApiException) {\r\n\t\t\t\treturn true;");
+		}
+
+		[TestMethod]
+		public void EligibilityDelete_Outage_ShownTheWindowOpen_NothingDeleted() {
+			string body=MethodBody(ReadSource("OpenPmsDental","Forms","FormEtrans270Edit.cs"),"private void butDelete_Click(");
+			AssertBefore(body,"try {\r\n\t\t\t\tisServed=OpenPmsDentalBusiness.Api.ApiClaims.IsClaimsAreaServed();","catch(OpenPmsDentalBusiness.Api.ApiException ex) {");
+			string catchOutage=body.Substring(body.IndexOf("catch(OpenPmsDentalBusiness.Api.ApiException ex) {",StringComparison.Ordinal));
+			catchOutage=catchOutage.Substring(0,catchOutage.IndexOf("if(isServed &&",StringComparison.Ordinal));
+			StringAssert.Contains(catchOutage,"MessageBox.Show(this,ClaimsAreaRouted.GetUserText(ex));\r\n\t\t\t\treturn;");
+			Assert.IsFalse(catchOutage.Contains("Etranss.Delete") || catchOutage.Contains("DialogResult"),"Nothing deleted; the window stays open.");
+			AssertBefore(body,"catch(OpenPmsDentalBusiness.Api.ApiException ex) {","Etranss.Delete(EtransCur.EtransNum);");
+		}
+		#endregion (c) Guards
 	}
 }

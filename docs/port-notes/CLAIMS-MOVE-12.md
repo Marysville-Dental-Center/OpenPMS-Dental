@@ -72,6 +72,14 @@ window's thread when called from another).
 - **A tracking entry's refusal** is shown with the program's detail (`GetUserText`); **Edit Claim's "Claim saved" log** is the API's
   (`saveClaimEdit` writes it), so the program no longer writes a second one.
 
+## (c) Guards
+
+- **Canadian Reverse** (Edit Claim, the day a claim was sent with a transaction reference) is disabled while the claims area is served or
+  the API owning it does not answer: no operation sends a reversal and its claim write. Its click refuses too ("While the OpenPMS API
+  serves claims, a claim cannot be reversed here."), in case the switch turned on while the window was open; nothing is sent or written.
+- **The 270 window's Delete:** the API owning the claims area and not answering is shown in its words, as the window's save shows it; the
+  window stays open and nothing is deleted.
+
 ## Deviations
 
 - **A merge's Retry** is new: the program wrote the claims in the same database work and had nothing to retry. Retry is offered only when
@@ -95,6 +103,7 @@ window's thread when called from another).
   program's own path stopped writing once cancelled.
 - **A new insurance payment's deposit** is a second call (`updateClaimPayment`) until the specification answers S7; until S8 it needs
   `InsPayEdit`, so a user with `InsPayCreate` alone sees its refusal and the payment is left off the deposit.
+- **Canadian Reverse** is not available with the switch true (no operation sends it).
 - **The security logs** are the API's except the Claim Procedure window's entries when it is opened from a payment entry, still written by
   the program until S5 is answered (so `InsPayCreate` is written twice there).
 
@@ -127,4 +136,5 @@ exception type. `OpenPmsApiTests.ClaimsReviewCallsTests` (new): Edit Procedure's
 (their source order; the stored estimates' recompute in one call); deleteClaimProc's two cases in the query and a refusal's words; the
 Treatment Plan's frequency branch dates; a new payment on a deposit, without one, and the deposit refused; Retry's key; Batch without the
 second detach; Request Benefits cancelled before and while waiting (no read-back) and not cancelled (read back); the later claims' heading;
-a tracking entry's refusal and Edit Claim's log. The switch false runs the program's code, covered by the database suites as before.
+a tracking entry's refusal and Edit Claim's log; Canadian Reverse disabled and refused, and the 270 window's Delete on an outage (their
+source order). The switch false runs the program's code, covered by the database suites as before.
