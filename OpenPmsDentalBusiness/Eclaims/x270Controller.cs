@@ -26,7 +26,8 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			//API's to write: requestEligibility builds, sends and records the 270 and its answer as the code below does, the only path then (neither
 			//this code nor the OpenPMS API connection's transport runs). The clinic is the one whose clearinghouse settings the caller applied.
 			if(OpenPmsDentalBusiness.Api.ApiClaims.IsClaimsAreaServed()) {
-				return ClaimsLeftoversRouted.RequestBenefits(patNum,plan,insSub,carrier,clearinghouseClin?.ClinicNum??0,out error);
+				//CLAIMS-MOVE-12 (F28): with the window's Cancel, as the OpenPMS API connection's transport below takes it.
+				return ClaimsLeftoversRouted.RequestBenefits(patNum,plan,insSub,carrier,clearinghouseClin?.ClinicNum??0,out error,cancellationToken);
 			}
 			Patient pat=Patients.GetPat(patNum);
 			Patient subsc=Patients.GetPat(insSub.Subscriber);

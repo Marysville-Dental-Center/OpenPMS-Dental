@@ -256,11 +256,12 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>The Claim Procedure window's delete (ClaimProcs.DeleteAfterValidating, the supplemental transfers) through deleteClaimProc. False
-		///with errorText when refused (the program's own refusals are the API's).</summary>
-		public static bool DeleteClaimProc(ClaimProc claimProc,out string errorText) {
+		///with errorText when refused (the program's own refusals are the API's). context: the caller's case (CLAIMS-MOVE-12: ClaimProcWindow,
+		///NewProcedureCancel), null for the delete as published.</summary>
+		public static bool DeleteClaimProc(ClaimProc claimProc,out string errorText,string? context=null) {
 			errorText="";
 			try {
-				ApiClaims.DeleteClaimProc(claimProc.ClaimProcNum);
+				ApiClaims.DeleteClaimProc(claimProc.ClaimProcNum,context);
 				return true;
 			}
 			catch(ApiException ex) {
@@ -332,11 +333,14 @@ namespace OpenPmsDentalBusiness {
 	///words, as the program's own methods throw theirs, so the windows show it as before.</summary>
 	public static class ClaimPaymentsRouted {
 		///<summary>ClaimPayments.Insert: the payment's number, and what the API set (IsPartial, the entering user, the entry date), on claimPayment.
-		///</summary>
+		///CLAIMS-MOVE-12 (F25): a payment the window put on its automatic deposit (DepositNum set before the insert, as ClaimPayments.Insert stores
+		///it) is put on it by updateClaimPayment after the create, as ClaimPaymentCreate takes no DepositNum; a failure of that update is logged and
+		///shown, the payment kept (made already: the window must not make it again) and the deposit kept, as the program would keep both.</summary>
 		public static long Insert(ClaimPayment claimPayment) {
 			if(!ApiClaims.IsClaimsAreaServed()) {
 				return ClaimPayments.Insert(claimPayment);
 			}
+			long depositNum=claimPayment.DepositNum;
 			Api.ClaimPayment claimPaymentApi;
 			try {
 				claimPaymentApi=ApiClaims.CreateClaimPayment(ClaimsEditRouted.MakeClaimPaymentJson(claimPayment));
@@ -346,7 +350,29 @@ namespace OpenPmsDentalBusiness {
 			}
 			claimPayment.ClaimPaymentNum=claimPaymentApi.ClaimPaymentNum??0;
 			CopyApiColumns(claimPaymentApi,claimPayment);
+			if(depositNum!=0 && claimPayment.ClaimPaymentNum!=0) {
+				//CLAIMS-MOVE-12: after S7, DepositNum on createClaimPayment instead (and after S8 the update needs InsPayCreate, not InsPayEdit).
+				PutOnDeposit(claimPayment,depositNum);
+			}
 			return claimPayment.ClaimPaymentNum;
+		}
+
+		///<summary>CLAIMS-MOVE-12 (F25): the just-made payment put on its deposit (updateClaimPayment with DepositNum). The window's object keeps the
+		///deposit either way, so its next save sends it again.</summary>
+		private static void PutOnDeposit(ClaimPayment claimPayment,long depositNum) {
+			claimPayment.DepositNum=depositNum;
+			try {
+				Api.ClaimPayment? claimPaymentApi=ApiClaims.UpdateClaimPayment(claimPayment.ClaimPaymentNum,
+					ClaimsEditRouted.MakeClaimPaymentJson(claimPayment,isUpdate:true));
+				if(claimPaymentApi!=null) {
+					CopyApiColumns(claimPaymentApi,claimPayment);
+				}
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("CLAIMS-MOVE-12: updateClaimPayment putting insurance payment "+claimPayment.ClaimPaymentNum.ToString(CultureInfo.InvariantCulture)
+					+" on deposit "+depositNum.ToString(CultureInfo.InvariantCulture)+" refused: "+ex.ToLogLine());
+				ClaimsOutsideRouted.ShowFailure(ex);
+			}
 		}
 
 		///<summary>ClaimPayments.Update: the payment's columns with its deposit (G21); IsPartial sent when isPartialSent (the batch window's close),

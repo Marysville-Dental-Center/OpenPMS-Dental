@@ -1200,7 +1200,10 @@ namespace OpenPmsDental {
 			}
 			if(OpenPmsDentalBusiness.Api.ApiClaims.IsClaimsAreaServed()) {//CLAIMS-MOVE-7: deleteClaimProc (its checks and the transfers' removal)
 				//CLAIMS-MOVE G18 and G23: a row a payment window made and has not saved yet (ClaimProcNum 0) is only taken out of the window's list.
-				if(_claimProc.ClaimProcNum!=0 && !ClaimsEditRouted.DeleteClaimProc(_claimProc,out string errorText)) {
+				//CLAIMS-MOVE-12 (G32): the window's case, ClaimProcWindow (the permissions checked above, DeleteAfterValidating's refusals).
+				if(_claimProc.ClaimProcNum!=0
+					&& !ClaimsEditRouted.DeleteClaimProc(_claimProc,out string errorText,OpenPmsDentalBusiness.Api.ApiClaims.ContextClaimProcWindow))
+				{
 					MessageBox.Show(errorText);
 					return;
 				}
@@ -1369,6 +1372,8 @@ namespace OpenPmsDental {
 					return;
 				}
 			}//otherwise, the change to db will be made by calling class
+			//CLAIMS-MOVE-12: after S5, served with _doSaveToDb false, the logs and audit entries below are skipped when receiveClaimPayment writes
+			//them for the rows (F23).
 			//there is no functionality here for insert cur, because all claimprocs are
 			//created before editing.
 			if(_claimProc.ClaimPaymentNum>0){//attached to ins check

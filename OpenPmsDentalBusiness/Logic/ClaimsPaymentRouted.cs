@@ -60,6 +60,8 @@ namespace OpenPmsDentalBusiness {
 		///<summary>A payment entry row from a claim procedure as the window holds it: the amounts, the allowed amount (null for the program's -1),
 		///the remarks, the pay tracking, the payment plan, the status, a preauthorization's estimate, and for a row the window or the preview made its
 		///key (ClaimProcNum 0).</summary>
+		//CLAIMS-MOVE-12: after S1 and S2, every column the window changed (compared with the row as loaded: InsPayEst for any status after the
+		//Deductible button, a provider changed in the Claim Procedure window) and the total row's DateCP as the entry's DateCP (F22).
 		public static ClaimPaymentEntryProceduresItem MakeEntryRow(ClaimProc claimProc) {
 			ClaimPaymentEntryProceduresItem claimPaymentEntryProceduresItem=new ClaimPaymentEntryProceduresItem {
 				ClaimProcNum=claimProc.ClaimProcNum,

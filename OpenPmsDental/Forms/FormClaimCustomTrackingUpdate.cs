@@ -146,7 +146,7 @@ namespace OpenPmsDental {
 				}
 				catch(OpenPmsDentalBusiness.Api.ApiException ex) {
 					OpenPmsDentalBusiness.Api.ApiLog.Write("CLAIMS-MOVE: custom tracking failed: "+ex.ToLogLine());
-					MessageBox.Show(this,ex.Message);
+					MessageBox.Show(this,ClaimsAreaRouted.GetUserText(ex));//CLAIMS-MOVE-12 (F30): the API's words, with the program's detail
 					return;
 				}
 				DialogResult=DialogResult.OK;

@@ -575,14 +575,16 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Returns a list of claims from the Db that are attached to the ERA. Will filter an existing list if one is passed in.
 		///Detaches preauths from the ERA that aren't attached to a claim. Does not include entries for Preauths or Detatched claims.
-		///Replaces any nulls in the list with a new claim that has ClaimNum 0.</summary>
-		public List<Claim> GetClaimsForFinalization(List<Claim> listClaimsFor835=null) {
+		///Replaces any nulls in the list with a new claim that has ClaimNum 0.
+		///CLAIMS-MOVE-12 (F27): isDetachingSkippedPreauths false finds the claims without the detach, for the ERA window's served Batch, where
+		///finalizeEraPayment has done it.</summary>
+		public List<Claim> GetClaimsForFinalization(List<Claim> listClaimsFor835=null,bool isDetachingSkippedPreauths=true) {
 			if(listClaimsFor835==null) {
 				listClaimsFor835=this.RefreshClaims();
 			}
 			List<Claim> listClaims=new List<Claim>();
 			List<Hx835_Claim> listSkippedPreauths=this.ListClaimsPaid.FindAll(x => x.IsPreauth && !x.IsAttachedToClaim);
-			for(int i=0;i<listSkippedPreauths.Count;i++) {
+			for(int i=0;i<listSkippedPreauths.Count && isDetachingSkippedPreauths;i++) {
 				Etrans835Attaches.DetachEraClaim(listSkippedPreauths[i]);
 			}
 			for(int i=0;i<this.ListClaimsPaid.Count;i++) {

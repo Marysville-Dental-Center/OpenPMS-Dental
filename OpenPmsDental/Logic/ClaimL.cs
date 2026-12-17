@@ -583,6 +583,17 @@ namespace OpenPmsDental {
 				|| PatPlans.GetOrdinal(PriSecMed.Tertiary,createClaimData.ListPatPlans,createClaimData.ListInsPlans,createClaimData.ListInsSubs)>0;
 		}
 
+		///<summary>CLAIMS-MOVE-12 (F29): the heading of a refused Step Others, as the program's code heads the claim it could not make: the secondary
+		///is made first (the program stops at its refusal: "Secondary Claim Error"); with no secondary plan the refusal is the tertiary's ("Tertiary
+		///Claim Error").</summary>
+		private static string GetLaterOrdinalErrorHeading(CreateClaimDataWrapper createClaimDataWrapper) {
+			AccountModules.CreateClaimData createClaimData=createClaimDataWrapper.CreateClaimData_;
+			if(PatPlans.GetOrdinal(PriSecMed.Secondary,createClaimData.ListPatPlans,createClaimData.ListInsPlans,createClaimData.ListInsSubs)>0) {
+				return Lan.g("ClaimL","Secondary Claim Error");
+			}
+			return Lan.g("ClaimL","Tertiary Claim Error");
+		}
+
 		///<summary>The claims the OpenPMS API made, as the program's own code leaves the wrapper: the patient's claim rows read again, the count, and
 		///what the program would have shown afterwards (shown as the program shows its NoBillIns message, even when not verbose).</summary>
 		private static void ReadBackCreated(CreateClaimDataWrapper createClaimDataWrapper,ClaimsRoutedCreate claimsRoutedCreate) {
@@ -629,6 +640,8 @@ namespace OpenPmsDental {
 		///(Procedures Not Billed's New Claims, Source ProcNotBilled) makes them all in one call; the API writes the security log.</summary>
 		private static CreateClaimDataWrapper CreateClaimFromWrapperRouted(bool isVerbose,CreateClaimDataWrapper createClaimDataWrapper) {
 			List<long> listSelectedProcNums=createClaimDataWrapper.ListCreateClaimItems.Where(x => x.IsSelected).Select(x => x.ProcNum).ToList();
+			//CLAIMS-MOVE-12: after S18, Procedures Not Billed's group with a primary (or secondary) claim already (HasPriClaim, HasSecClaim) sends the
+			//missing ordinal (S, then T) instead of P, as the program passes hasPrimaryClaim and hasSecondaryClaim (F20).
 			OpenPmsDentalBusiness.Api.CreateClaimsFromProceduresRequest createClaimsFromProceduresRequest=OpenPmsDentalBusiness.Api.ApiClaims.MakeCreateRequest(
 				createClaimDataWrapper.Patient_.PatNum,listSelectedProcNums,"P",0,0,null,
 				isVerbose ? OpenPmsDentalBusiness.Api.ApiClaims.SourceAccount : OpenPmsDentalBusiness.Api.ApiClaims.SourceProcNotBilled);
@@ -665,7 +678,7 @@ namespace OpenPmsDental {
 					MedicalEobAsking medicalEobAsking=MedicalEobL.MakeAsking(ClaimsApiQuestionL.Ask);
 					ClaimsRoutedCreate claimsRoutedCreateOthers=ClaimsAreaRouted.CreateClaimsAsking(createClaimsFromProceduresRequest,medicalEobAsking.Ask);
 					if(claimsRoutedCreateOthers.ErrorText!="") {
-						LogClaimError(createClaimDataWrapper,claimsRoutedCreateOthers.ErrorText,isVerbose,Lan.g("ClaimL","Secondary Claim Error"));
+						LogClaimError(createClaimDataWrapper,claimsRoutedCreateOthers.ErrorText,isVerbose,GetLaterOrdinalErrorHeading(createClaimDataWrapper));
 						return createClaimDataWrapper;
 					}
 					if(!claimsRoutedCreateOthers.IsCancelled) {

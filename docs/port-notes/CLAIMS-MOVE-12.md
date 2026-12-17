@@ -47,6 +47,31 @@ window's thread when called from another).
   grids are filled again. **Send Claims' Print and Claim Print:** a refused `markClaimsPrinted` is shown (the paper is already out) and
   the next claim is printed; Claim Print's preview then reports the claim not sent.
 
+## (b) Wrong calls and lost values
+
+- **Edit Procedure's estimates:** with the claims area served, the code change's revert after the overpaid warning (answered No) is a
+  preview as the change is (a saving recompute after the served `ClearClaimProcs` added new rows beside the stored ones). After a preview
+  (the typed fee, the code change, Do Not Bill to Ins, the fee put back at save) the grid shows the preview's rows instead of reading the
+  database again; the code change's overallocation check reads them too; the Claim Procedure window opened on a row the preview made edits
+  it in memory (the close's recompute saves it). **Do Not Bill to Ins** then recomputes and saves the procedure's stored estimates, as the
+  program's click saves them, so a Cancel leaves no row with the box set and its old estimate.
+- **deleteClaimProc's cases (G32, OpenPMS-Dental-API 3847b9b):** Edit Procedure's Cancel of a new procedure sends `NewProcedureCancel` for
+  each estimate row the window made (no refusal logged any more); the Claim Procedure window's Delete sends `ClaimProcWindow` after its own
+  permission check, and a refusal keeps the window open in the API's words.
+- **The Treatment Plan module's frequency branch** (`InsChecksFrequency`) sends every procedure's date (`EstimateDate`) and
+  `UseProcDateOnProc`, as the module computes them there.
+- **A new insurance payment on the practice's automatic deposit** is put on it by `updateClaimPayment` after `createClaimPayment` (which
+  takes no deposit), so the deposit is never left with no payment; a refusal is shown and the payment kept.
+- **Claims to Send's Retry** sends the row's own retry key as the Idempotency-Key, as the program's Retry does.
+- **The ERA window's Batch** finds the claim for Finalize Payment without detaching the skipped preauthorizations again
+  (`finalizeEraPayment` did it).
+- **Request Benefits' Cancel** stops the call's wait (`ApiCall.CancellationToken`, which the transport links with its time limit) and
+  nothing is read back after it: null with the pending note, as the OpenPMS API connection's transport.
+- **New Claim's later claims:** a refusal is headed "Tertiary Claim Error" when the patient has no secondary plan, "Secondary Claim Error"
+  otherwise (the secondary is made first), as the program heads the claim it could not make.
+- **A tracking entry's refusal** is shown with the program's detail (`GetUserText`); **Edit Claim's "Claim saved" log** is the API's
+  (`saveClaimEdit` writes it), so the program no longer writes a second one.
+
 ## Deviations
 
 - **A merge's Retry** is new: the program wrote the claims in the same database work and had nothing to retry. Retry is offered only when
@@ -58,10 +83,35 @@ window's thread when called from another).
 - **Every Edit Insurance Plan save reaches the API:** with the switch true, each Edit Insurance Plan save with a subscriber sends
   `reassignClaimReferences` `SubscriberPlan`, as the program ran its statements on every save (they also repair rows that drifted); a
   refusal is shown in the API's words and the save goes on.
+- **The next insurance's claim before the medical EOB:** with a payment entered in Edit Claim, the next insurance's claim is made (and,
+  when the answer is Send, sent) when the payment is entered, as `receiveClaimPayment` asks the question at its write; Edit Claim's OK asks
+  for the medical EOB afterwards, so the EOB is attached to the paid claim only. Attach it to the next insurance's claim by hand when the
+  payer needs it there.
+- **Send Claims' received-as-no-payment refresh** counts a claim received today with nothing paid as received by this send or print, even
+  when it was received by hand earlier today; this affects only which rows the window refreshes after the send.
+- **A tracking entry with no error code** (a bug fix): saving a new claim tracking entry with no error code chosen no longer fails (the
+  program's window threw a null reference); with the switch true the entry is saved with no error code.
+- **Request Benefits' Cancel:** the window stops showing the answer, but the API still records the 270 and the 271 it receives; the
+  program's own path stopped writing once cancelled.
+- **A new insurance payment's deposit** is a second call (`updateClaimPayment`) until the specification answers S7; until S8 it needs
+  `InsPayEdit`, so a user with `InsPayCreate` alone sees its refusal and the payment is left off the deposit.
+- **The security logs** are the API's except the Claim Procedure window's entries when it is opened from a payment entry, still written by
+  the program until S5 is answered (so `InsPayCreate` is written twice there).
 
 ## After the specification (S items)
 
+The code marks each with `// CLAIMS-MOVE-12: after S<n>`:
+
 - `ClaimsOutsideRouted.DeleteSubscriberClaimProcs`: after S26 (a `Context` for the plan repair, which checks no permission).
+- Edit Procedure: after S11, the provider and clinic of its claim procedure rows sent before the close's recompute (F18), and the four
+  internal row updates through `updateClaimProc` with their `Context` and fields only (F19: Do Not Bill to Ins, the date loop, Edit All
+  Procedures, Edit Claim's ortho zeroing).
+- Procedures Not Billed: after S18, a group with a claim already sends the missing ordinal (F20).
+- The payment entry: after S1 and S2, the columns the window changed (F22).
+- The Claim Procedure window from a payment entry: after S5, its logs left to `receiveClaimPayment` (F23).
+- Mark All Received: after S6, the rows written at once (F24).
+- A new insurance payment: after S7, `DepositNum` on `createClaimPayment` (F25).
+- Claims to Send's Retry: after S15, the delivery the window showed and the program's two log texts (F26).
 
 ## Tests
 
@@ -73,4 +123,8 @@ showing a refusal; multi-visit's three kinds on an outage and a 422; the fee upd
 insurance history's new procedure deleted again and a moved date reported; a payment plan's delete and pay-as-total on an outage; the row
 order after an attach; Undo in one call; a print loop going on after a refusal; the ERA window's stops and Batch's one message.
 `ClaimsLastGapsApiTests` and `ClaimsOutsideApiTests`: the merge's no-asker and refusal cases now shown, not thrown; the refusals'
-exception type. The switch false runs the program's code, covered by the database suites as before.
+exception type. `OpenPmsApiTests.ClaimsReviewCallsTests` (new): Edit Procedure's revert, refills, double-click and Do Not Bill to Ins
+(their source order; the stored estimates' recompute in one call); deleteClaimProc's two cases in the query and a refusal's words; the
+Treatment Plan's frequency branch dates; a new payment on a deposit, without one, and the deposit refused; Retry's key; Batch without the
+second detach; Request Benefits cancelled before and while waiting (no read-back) and not cancelled (read back); the later claims' heading;
+a tracking entry's refusal and Edit Claim's log. The switch false runs the program's code, covered by the database suites as before.

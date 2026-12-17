@@ -77,7 +77,9 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   ([port note CLAIMS-MOVE-11](../port-notes/CLAIMS-MOVE-11.md)). Checked step by step against Open PMS's own code: when the API does not
   answer or refuses, each window ends as Open PMS ends on its own failure, with the API's words, and nothing half-written; the provider and
   referral merges and a subscriber's delete ask the API first, Retry is offered only when asking again can help, and a carrier combine keeps
-  the carriers whose transactions were not moved ([port note CLAIMS-MOVE-12](../port-notes/CLAIMS-MOVE-12.md)).
+  the carriers whose transactions were not moved. Edit Procedure's estimates stay as shown after a change, Do Not Bill to Ins saves its
+  estimates at once, a new insurance payment stays on its automatic deposit, Claims to Send's Retry is never sent twice, and Request
+  Benefits' Cancel stops at once ([port note CLAIMS-MOVE-12](../port-notes/CLAIMS-MOVE-12.md)).
 - **Claims to Send says what kind of failure a claim had**: a failed claim's reason starts with its kind (the payer's site was down, the
   payer refused it, it may be with the payer, the site needs a person, the OpenPMS API could not work the site) and whether it goes again
   by itself, before the OpenPMS API's own reason; Retry's question says the same, and a held claim waiting for its attachments says so

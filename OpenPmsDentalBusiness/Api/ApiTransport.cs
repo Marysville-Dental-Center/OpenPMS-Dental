@@ -46,6 +46,9 @@ namespace OpenPmsDentalBusiness.Api {
 		public string? IdempotencyKey { get; set; }
 		///<summary>The call's time limit; null for ApiTransport.DefaultTimeout.</summary>
 		public TimeSpan? Timeout { get; set; }
+		///<summary>CLAIMS-MOVE-12 (F28): the caller's own cancellation (a window's Cancel): the call stops waiting and throws
+		///OperationCanceledException, never retried. None by default.</summary>
+		public CancellationToken CancellationToken { get; set; }
 		///<summary>Sent as Openpms-Background: true, so the API serves it without counting it as the session's activity: a request the program makes
 		///on its own, without the user's input (the event stream's reconnect after a drop), and the token refresh such a request needs (3.14; ApiSession
 		///marks it). Any operation may carry it (common.yaml Background).</summary>
@@ -474,10 +477,14 @@ namespace OpenPmsDentalBusiness.Api {
 				byteArrayContentX12.Headers.ContentType=new MediaTypeHeaderValue(MediaX12);
 				httpRequestMessage.Content=byteArrayContentX12;
 			}
-			using CancellationTokenSource cancellationTokenSource=new CancellationTokenSource(timeout);
+			using CancellationTokenSource cancellationTokenSource=CancellationTokenSource.CreateLinkedTokenSource(apiCall.CancellationToken);
+			cancellationTokenSource.CancelAfter(timeout);
 			HttpResponseMessage httpResponseMessage;
 			try {
 				httpResponseMessage=_httpClient.Send(httpRequestMessage,HttpCompletionOption.ResponseHeadersRead,cancellationTokenSource.Token);
+			}
+			catch(Exception ex) when(apiCall.CancellationToken.IsCancellationRequested && (ex is OperationCanceledException || ex is HttpRequestException)) {
+				throw new OperationCanceledException(apiOperation.OperationId+": cancelled by the caller.",ex,apiCall.CancellationToken);
 			}
 			catch(HttpRequestException ex) {
 				throw ConnectionFailed(apiOperation,ex);
@@ -493,6 +500,11 @@ namespace OpenPmsDentalBusiness.Api {
 					//A stalled answer ends with the call's time limit: disposing the answer unblocks the read.
 					using CancellationTokenRegistration cancellationTokenRegistration=cancellationTokenSource.Token.Register(() => httpResponseMessage.Dispose());
 					arrayAnswer=ReadBounded(httpResponseMessage,cancellationTokenSource.Token,apiCall.IsAnswerSecret);
+				}
+				catch(Exception ex) when(apiCall.CancellationToken.IsCancellationRequested && (ex is IOException || ex is ObjectDisposedException
+					|| ex is OperationCanceledException || ex is HttpRequestException))
+				{
+					throw new OperationCanceledException(apiOperation.OperationId+": cancelled by the caller.",ex,apiCall.CancellationToken);
 				}
 				catch(Exception ex) when(ex is IOException || ex is ObjectDisposedException || ex is OperationCanceledException || ex is HttpRequestException) {
 					throw new ApiConnectionFailedException("The OpenPMS API at "+Address+" stopped while answering.","",false,ex);

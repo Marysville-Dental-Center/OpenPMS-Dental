@@ -2013,6 +2013,7 @@ namespace OpenPmsDental{
 						_listClaimProcsForClaim[listIntOrthoAutoGridRows[i]].Status=ClaimProcStatus.Received;
 						_listClaimProcsForClaim[listIntOrthoAutoGridRows[i]].DateEntry=DateTime.Now;//date is was set rec'd
 						_listClaimProcsForClaim[listIntOrthoAutoGridRows[i]].InsPayAmt=0;
+						//CLAIMS-MOVE-12: after S11, updateClaimProc with Context OrthoAutoZero and Status, DateEntry and InsPayAmt alone (F19).
 						if(isServed) {//CLAIMS-MOVE G23: saveClaimProc, which removes the supplemental transfers after the change
 							if(!ClaimsEditRouted.SaveClaimProc(_listClaimProcsForClaim[listIntOrthoAutoGridRows[i]],out string errorTextOrtho)) {
 								MessageBox.Show(this,errorTextOrtho);
@@ -4223,6 +4224,8 @@ namespace OpenPmsDental{
 		}
 
 		private void MarkAllReceived() {
+			//CLAIMS-MOVE-12: after S6, from By Procedure and Pay in Place the rows (and their labs) written at once with S6's operation, as the
+			//program writes them here; _listClaimProcsReceivedPending kept only for the OK's own call (F24).
 			bool isServed=IsClaimsAreaServedNow();//CLAIMS-MOVE-7: the rows go with the save's saveClaimEdit
 			for(int i = 0;i<_listClaimProcsForClaim.Count;i++) {
 				if(_listClaimProcsForClaim[i].IsOverpay) {
@@ -4490,8 +4493,10 @@ namespace OpenPmsDental{
 				}
 			}
 			else {//save for all except Delete
-				SecurityLogs.MakeLogEntry(PermissionClaimEdit,_patient.PatNum,"Claim saved for "+_patient.LName+","+_patient.FName,
-					_claim.ClaimNum,dateTimeClaimSecEdit);
+				if(!IsClaimsAreaServedNow()) {//CLAIMS-MOVE-12 (F31): saveClaimEdit wrote it, as the program writes it
+					SecurityLogs.MakeLogEntry(PermissionClaimEdit,_patient.PatNum,"Claim saved for "+_patient.LName+","+_patient.FName,
+						_claim.ClaimNum,dateTimeClaimSecEdit);
+				}
 				Delivery_LogOnSave(dateTimeClaimSecEdit);//CH-DELIVERY: Send Again's line
 			}
 			bool receivedAsNoPay=ReceiveAsNoPaymentIfNeeded();

@@ -110,16 +110,28 @@ namespace OpenPmsDentalBusiness {
 		///the answer as AckEtrans with its MessageText, which the batch insurance verification reads), or null with error: the payer's answer not come
 		///yet (the 270's pending note) or an answer that is an error (997, 999, 277, 835 or the 271's processing error: the 270's note). Throws
 		///ApplicationException in the API's words when refused (missing information, no default clearinghouse, a connection failure or an answer that
-		///is not X12, the 270 then deleted by the API), as the program's RequestBenefits throws.</summary>
-		public static Etrans? RequestBenefits(long patNum,InsPlan insPlan,InsSub insSub,Carrier? carrier,long clinicNum,out string error) {
+		///is not X12, the 270 then deleted by the API), as the program's RequestBenefits throws. CLAIMS-MOVE-12 (F28): cancellationToken (the
+		///Insurance Plan window's Cancel) stops waiting for the answer; once cancelled nothing is read back (no database command starts on this
+		///thread after a Cancel, as with the program's own transport) and null comes back with the pending note (the answer comes later).</summary>
+		public static Etrans? RequestBenefits(long patNum,InsPlan insPlan,InsSub insSub,Carrier? carrier,long clinicNum,out string error,
+			System.Threading.CancellationToken cancellationToken=default)
+		{
 			error="";
 			RequestEligibilityResponse response;
 			try {
-				response=ApiClaims.RequestEligibility(MakeEligibilityRequest(patNum,insPlan,insSub,carrier,clinicNum));
+				response=ApiClaims.RequestEligibility(MakeEligibilityRequest(patNum,insPlan,insSub,carrier,clinicNum),cancellationToken);
+			}
+			catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested) {
+				error=Eclaims.OpenPmsApiClearinghouse.MessagePending;
+				return null;
 			}
 			catch(ApiException ex) {
 				ApiLog.Write("CLAIMS-MOVE: requestEligibility for plan "+Num(insPlan.PlanNum)+" refused: "+ex.ToLogLine());
 				throw new ApplicationException(ClaimsAreaRouted.GetUserText(ex),ex);
+			}
+			if(cancellationToken.IsCancellationRequested) {
+				error=Eclaims.OpenPmsApiClearinghouse.MessagePending;
+				return null;
 			}
 			return MakeEligibilityResult(patNum,insPlan,insSub,response,out error);
 		}

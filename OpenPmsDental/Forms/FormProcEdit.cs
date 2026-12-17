@@ -1165,11 +1165,20 @@ namespace OpenPmsDental {
 		}
 
 		private void gridIns_CellDoubleClick(object sender,ODGridClickEventArgs e) {
-			using FormClaimProc formClaimProc=new FormClaimProc(_listClaimProcs[e.Row],_procedure,_family,_patient,_listInsPlans,ListClaimProcHists,ref ListClaimProcHistsLoop,_listPatPlans,true,_listInsSubs);
+			ClaimProc claimProc=_listClaimProcs[e.Row];
+			//CLAIMS-MOVE-12 (F15): served, a row the preview made is edited in memory (it is saved by the close's recompute).
+			using FormClaimProc formClaimProc=new FormClaimProc(claimProc,_procedure,_family,_patient,_listInsPlans,ListClaimProcHists,ref ListClaimProcHistsLoop,_listPatPlans,IsClaimProcWindowSaved(claimProc),_listInsSubs);
 			if(_procedure.IsLocked || !Procedures.IsProcComplEditAuthorized(_procedure)) {
 				formClaimProc.NoPermissionProc=true;
 			}
 			formClaimProc.ShowDialog();
+			if(!IsEstimateSavedWhileOpen()) {//CLAIMS-MOVE-12 (F15): served, the window's list keeps the preview's rows
+				if(claimProc.DoDelete) {
+					_listClaimProcs.Remove(claimProc);
+				}
+				FillIns(false);
+				return;
+			}
 			FillIns();
 		}
 
@@ -1465,7 +1474,7 @@ namespace OpenPmsDental {
 				_patient.Age,_listInsSubs,
 				null,false,false,_listSubstitutionLinks,false,
 				null,_lookupFees);
-			FillIns();
+			FillIns(IsEstimateSavedWhileOpen());//CLAIMS-MOVE-12 (F15): a served preview is the window's list; the database has the rows before it
 		}
 
 		///<summary>Treatment Planned Procedure Edit Fee (25.2): for TP and TPi procedures, only users with ProcTPEditFee may type a fee. Others see the fee
@@ -1594,7 +1603,9 @@ namespace OpenPmsDental {
 			#region New Procedure Code Overallocated
 			if(_listPaySplits.Count>0 || _listAdjustments.Count>0) {
 				//Need to refresh from the database because this Procedures.ComputeEstimates() may have lost the reference to a new list.
-				_listClaimProcs=ClaimProcs.RefreshForProc(_procedure.ProcNum);
+				if(IsEstimateSavedWhileOpen()) {//CLAIMS-MOVE-12 (F15): served, the check reads the preview's rows (the database has the old code's)
+					_listClaimProcs=ClaimProcs.RefreshForProc(_procedure.ProcNum);
+				}
 				double procFeeOld=procedureOld.ProcFeeTotal;
 				double procFee=_procedure.ProcFeeTotal;
 				double sumWriteoff=ClaimProcs.ProcWriteoff(_listClaimProcs,_procedure.ProcNum);
@@ -1614,12 +1625,16 @@ namespace OpenPmsDental {
 					if(MessageBox.Show(this,strMsg,Lan.g(this,"Overpaid Procedure Warning"),MessageBoxButtons.YesNo)==DialogResult.No) {
 						_procedure=procedureOld;
 						ClearClaimProcs(_listClaimProcs);
+						//CLAIMS-MOVE-12 (F14): served, the old code's preview, as the change above; a saving recompute after the served ClearClaimProcs
+						//(which deletes nothing) would add new rows beside the stored ones.
 						Procedures.ComputeEstimates(_procedure,_patient.PatNum,ref _listClaimProcs,false,_listInsPlans,_listPatPlans,_listBenefits,
-							null,null,true,
+							null,null,IsEstimateSavedWhileOpen(),
 							_patient.Age,_listInsSubs,
 							null,false,false,_listSubstitutionLinks,false,
 							null,_lookupFees);
-						_listClaimProcs=ClaimProcs.RefreshForProc(_procedure.ProcNum);
+						if(IsEstimateSavedWhileOpen()) {
+							_listClaimProcs=ClaimProcs.RefreshForProc(_procedure.ProcNum);
+						}
 					}
 				}
 			}
@@ -1638,7 +1653,7 @@ namespace OpenPmsDental {
 					radioU.Checked=true;
 					break;
 			}
-			FillIns();
+			FillIns(IsEstimateSavedWhileOpen());//CLAIMS-MOVE-12 (F15): a served preview is the window's list
 			SetControlsUpperLeft();
 		}
 
@@ -1908,6 +1923,7 @@ namespace OpenPmsDental {
 				}
 				_listClaimProcs[i].NoBillIns=(checkNoBillIns.CheckState==CheckState.Checked);
 				if(IsClaimsAreaServedNow()) {//CLAIMS-MOVE-8: saveClaimProc
+					//CLAIMS-MOVE-12: after S11, updateClaimProc with Context ProcEditNoBillIns and NoBillIns alone (F19).
 					SaveClaimProcRouted(_listClaimProcs[i]);
 				}
 				else {
@@ -1925,7 +1941,8 @@ namespace OpenPmsDental {
 				null,false,false,_listSubstitutionLinks,false,
 				null,_lookupFees
 				);
-			FillIns();
+			RecomputeAfterNoBillInsRouted();//CLAIMS-MOVE-12 (F16): served, the stored estimates saved as the program's click saves them
+			FillIns(IsEstimateSavedWhileOpen());//CLAIMS-MOVE-12 (F15): a served preview is the window's list
 			Cursor=Cursors.Default;
 			//Open Dental 26.2: the Do Not Bill to Ins automation trigger, once the procedure has changed to not bill insurance.
 			if(AutomationDoNotBillIns.DoesFire(isNoBillInsOld,checkNoBillIns.CheckState==CheckState.Checked)) {
@@ -2451,7 +2468,7 @@ namespace OpenPmsDental {
 					_patient.Age,_listInsSubs,
 					null,false,false,_listSubstitutionLinks,false,
 					null,_lookupFees);
-				FillIns();
+				FillIns(IsEstimateSavedWhileOpen());//CLAIMS-MOVE-12 (F15): a served preview is the window's list
 				return;//Not saved. The user sees the restored fee and can save again.
 			}
 			#endregion Treatment Planned Procedure Edit Fee, checked against the status being saved, before anything is written.
@@ -2491,6 +2508,7 @@ namespace OpenPmsDental {
 					ClaimProc claimProcOld=_listClaimProcs[i].Copy();
 					_listClaimProcs[i].ProcDate=procedureDate;
 					if(IsClaimsAreaServedNow()) {//CLAIMS-MOVE-8: saveClaimProc
+						//CLAIMS-MOVE-12: after S11, updateClaimProc with Context ProcEditDate and ProcDate alone (F19).
 						SaveClaimProcRouted(_listClaimProcs[i]);
 						continue;
 					}
@@ -2586,6 +2604,8 @@ namespace OpenPmsDental {
 			for(int i=0;i<_listClaimProcs.Count;i++) {
 				_listClaimProcs[i].ClinicNum=comboClinic.ClinicNumSelected;//These changes save in Form_Closing ComputeEstimates depending on DialogResult
 			}
+			//CLAIMS-MOVE-12: after S11, served, the rows whose ProvNum (TrySetProvFromProc) or ClinicNum changed sent before the close's recompute
+			//(updateClaimProc, Context ProcEditDate with ProvNum and ClinicNum), as the program's close saves them on rows the recompute skips (F18).
 			//Recall synch---------------------------------------------------------------------------------------------------------------------------------
 			Recalls.Synch(_procedure.PatNum);
 			//We don't want this to happen in QuickAdd mode because the estimate claimprocs we use to calculate tax info aren't present yet.

@@ -69,10 +69,13 @@ namespace OpenPmsDentalBusiness.Api {
 				Query=QueryContext(context) });
 		}
 
-		///<summary>retryClaim: the claim's failed delivery sent again (on channel when given) and the claim marked sent as a send marks it.</summary>
-		public static Claim? RetryClaim(long claimNum,string? channel) {
+		///<summary>retryClaim: the claim's failed delivery sent again (on channel when given) and the claim marked sent as a send marks it.
+		///idempotencyKey (CLAIMS-MOVE-12, F26): the retry's own key (Claims to Send's ClaimRetry.Key), so a repeat of the same retry is not sent
+		///twice; null for a new key.</summary>
+		public static Claim? RetryClaim(long claimNum,string? channel,string? idempotencyKey=null) {
 			return Send<Claim>(new ApiCall(ApiOperations.RetryClaim) { PathValues=PathClaim(claimNum),
-				Body=new RetryClaimRequest { Channel=string.IsNullOrEmpty(channel) ? null : channel } }).Value;
+				Body=new RetryClaimRequest { Channel=string.IsNullOrEmpty(channel) ? null : channel },
+				IdempotencyKey=string.IsNullOrEmpty(idempotencyKey) ? null : idempotencyKey }).Value;
 		}
 		#endregion Sending
 	}

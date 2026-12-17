@@ -112,7 +112,8 @@ namespace OpenPmsDental {
 				}
 				return false;
 			}
-			List<Claim> listClaims=_x835.GetClaimsForFinalization();
+			//CLAIMS-MOVE-12 (F27): finalizeEraPayment detached the skipped preauthorizations; the claim is found without detaching them again.
+			List<Claim> listClaims=_x835.GetClaimsForFinalization(isDetachingSkippedPreauths:false);
 			Claim? claim=listClaims.FirstOrDefault(x => x.ClaimNum!=0);
 			if(claim==null) {
 				return false;

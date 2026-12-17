@@ -37,6 +37,12 @@ namespace OpenPmsDentalBusiness.Api {
 		public const string ContextInsuranceAdjustment="InsuranceAdjustment";
 		///<summary>deleteClaimProc: the Claim Procedure window's Cancel after Edit Procedure's Add Estimate; InsWriteOffEdit at DateEntryC.</summary>
 		public const string ContextAddEstimateCancel="AddEstimateCancel";
+		///<summary>deleteClaimProc (CLAIMS-MOVE-12, G32): the Claim Procedure window's Delete (FormClaimProc); InsWriteOffEdit at the procedure's
+		///DateEntryC, and ClaimSentEdit for a row on a sent or received claim; DeleteAfterValidating's refusals in the program's words.</summary>
+		public const string ContextClaimProcWindow="ClaimProcWindow";
+		///<summary>deleteClaimProc (CLAIMS-MOVE-12, G32): Edit Procedure's Cancel of a new procedure, each estimate row the window made (on no
+		///claim, of a procedure the user entered today); no permission, as the window checks none there.</summary>
+		public const string ContextNewProcedureCancel="NewProcedureCancel";
 		///<summary>deleteClaimWithProcedures: Edit Claim's Delete (a preauthorization's needs ClaimView only, as the window enables it).</summary>
 		public const string ContextEditClaim="EditClaim";
 		///<summary>createClaimPaymentBatch: Unfinalized Insurance Payments' Create Check, for its own nothing to attach words.</summary>
@@ -69,9 +75,11 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>requestEligibility (G29): x270Controller.RequestBenefits in the API: the batch number, the 270 built, sent and recorded, its answer
 		///recorded and the 270's note. Throws ApiException (422 with the program's words for missing information or no default clearinghouse; 503 and
 		///502 for a connection failure and an answer that is not X12, the 270 deleted then).</summary>
-		public static RequestEligibilityResponse RequestEligibility(RequestEligibilityRequest requestEligibilityRequest) {
-			return Send<RequestEligibilityResponse>(new ApiCall(ApiOperations.RequestEligibility) { Body=requestEligibilityRequest }).Value
-				?? new RequestEligibilityResponse();
+		public static RequestEligibilityResponse RequestEligibility(RequestEligibilityRequest requestEligibilityRequest,
+			System.Threading.CancellationToken cancellationToken=default)
+		{
+			return Send<RequestEligibilityResponse>(new ApiCall(ApiOperations.RequestEligibility) { Body=requestEligibilityRequest,
+				CancellationToken=cancellationToken }).Value ?? new RequestEligibilityResponse();
 		}
 
 		///<summary>deleteEligibilityRequest (G29) with the 270's ETag read now (getEtrans): the 270 window's Delete, the 271 and the 270 with their

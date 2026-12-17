@@ -311,10 +311,11 @@ namespace OpenPmsDentalBusiness {
 					//CLAIMS-MOVE-10 (E4): with the claims area served, the API recomputes and writes the plan's estimates (recomputeClaimEstimates).
 					//CLAIMS-MOVE-11 (G30): a scheduled procedure as of its appointment's date (TpEstimateDates), as computed above.
 					//CLAIMS-MOVE-12 (F6): a failure is shown and the module goes on (IsServedNow: the API not answering counts as served).
+					//CLAIMS-MOVE-12 (F21): this branch computes every procedure as of its date (ProcDate set above) with useProcDateOnProc.
 					bool isServed=ClaimsOutsideRouted.IsServedNow();
 					if(isServed) {
 						ClaimEstimatesRouted.SaveTreatPlanEstimatesShown(PatientCur.PatNum,_listClaimProcs,listProceduresForTPs,
-							x => tpEstimateDates.IsOnScheduledAppointment(x) ? tpEstimateDates.GetDateAsOf(x) : (DateTime?)null);
+							x => tpEstimateDates.GetDateAsOf(x),useProcDateOnProc:true);
 					}
 					if(!isServed) {
 						ClaimProcs.Synch(ref _listClaimProcs,listClaimProcsOld);

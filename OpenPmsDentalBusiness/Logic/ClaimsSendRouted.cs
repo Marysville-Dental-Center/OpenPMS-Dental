@@ -143,10 +143,11 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Claims to Send's retry: retryClaim sends the failed parts again and marks the claim sent as the send marks it, with its security log.
 		///False with the API's words when it did not take it.</summary>
-		public static bool Retry(long claimNum,string? channel,out string message) {
+		public static bool Retry(long claimNum,string? channel,out string message,string? idempotencyKey=null) {
 			message="";
 			try {
-				ApiClaims.RetryClaim(claimNum,channel);
+				//CLAIMS-MOVE-12: after S15, the delivery the window showed (DeliveryNum) and the program's two log texts (F26).
+				ApiClaims.RetryClaim(claimNum,channel,idempotencyKey);
 				ApiLog.Write("CLAIMS-MOVE: claim "+claimNum.ToString(CultureInfo.InvariantCulture)+" retried ("+(channel??"its channel")+").");
 				return true;
 			}

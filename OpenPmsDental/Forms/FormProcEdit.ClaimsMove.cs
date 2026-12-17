@@ -4,6 +4,9 @@
 // writes of estimate rows go through saveClaimProc and deleteClaimProc.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 
@@ -38,13 +41,41 @@ namespace OpenPmsDental {
 			}
 		}
 
-		///<summary>An estimate row deleted through deleteClaimProc (one the preview made is only taken from the list). A refusal is logged: the close
-		///of a new procedure goes on, as the program's does.</summary>
+		///<summary>An estimate row deleted through deleteClaimProc (one the preview made is only taken from the list), with the Cancel's case
+		///NewProcedureCancel (CLAIMS-MOVE-12, G32: the estimates the window made, no permission). A refusal is logged: the close of a new procedure
+		///goes on, as the program's does (a row outside the case, on a claim, goes with the callers' Procedures.Delete).</summary>
 		private static void DeleteClaimProcRouted(ClaimProc claimProc) {
 			if(claimProc.ClaimProcNum==0) {
 				return;
 			}
-			ClaimsEditRouted.DeleteClaimProc(claimProc,out _);
+			ClaimsEditRouted.DeleteClaimProc(claimProc,out _,OpenPmsDentalBusiness.Api.ApiClaims.ContextNewProcedureCancel);
+		}
+
+		///<summary>CLAIMS-MOVE-12 (F15): whether the Claim Procedure window saves the row it opens on. A row the preview made (ClaimProcNum 0) is
+		///only in the window's list until the close's recompute, so the window edits it in memory.</summary>
+		private static bool IsClaimProcWindowSaved(ClaimProc claimProc) {
+			return !IsClaimsAreaServedNow() || claimProc.ClaimProcNum!=0;
+		}
+
+		///<summary>CLAIMS-MOVE-12 (F16): Do Not Bill to Ins with the claims area served. The click saved the rows' NoBillIns (saveClaimProc) and the
+		///window shows the preview; as the program's click recomputes and saves the estimates at once, the procedure's stored estimates are
+		///recomputed now (recomputeClaimEstimates), so a Cancel leaves no row with NoBillIns and its old estimate. The window's list keeps the
+		///preview. A failure is shown in the API's words and logged with the IDs; the close's recompute saves them again.</summary>
+		private void RecomputeAfterNoBillInsRouted() {
+			if(!IsClaimsAreaServedNow()) {
+				return;
+			}
+			List<ClaimProc> listClaimProcsStored=_listClaimProcs.Where(x => x.ClaimProcNum!=0).Select(x => x.Copy()).ToList();
+			try {
+				//As the click's own computation: not an initial entry, no rows removed, today's date; the window's coverage.
+				ClaimEstimatesRouted.ComputeEstimates(_procedure.Copy(),_patient.PatNum,ref listClaimProcsStored,false,false,false,_listPatPlans,
+					_listInsSubs);
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				OpenPmsDentalBusiness.Api.ApiLog.Write("CLAIMS-MOVE-12: recomputeClaimEstimates after Do Not Bill to Ins for procedure "
+					+_procedure.ProcNum.ToString(CultureInfo.InvariantCulture)+" failed: "+ex.ToLogLine());
+				MessageBox.Show(this,ClaimsAreaRouted.GetUserText(ex));
+			}
 		}
 	}
 }

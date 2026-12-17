@@ -37,7 +37,9 @@ false the program's code runs unchanged.
 ## Deviations (recorded in the design)
 
 - An attached image's kind is written at the save, with the claim, not when it is attached.
-- The security logs of the claim's save, the payment windows and the claim procedure's save are the API's.
+- The security logs of the claim's save, the payment windows and the claim procedure's save are the API's, except the Claim Procedure
+  window's entries when it is opened from a payment entry, still written by the program until the specification answers S5 (so
+  `InsPayCreate` is written twice there); Edit Claim's "Claim saved" entry is the API's since [CLAIMS-MOVE-12](CLAIMS-MOVE-12.md).
 - `IsPartial` after the batch window's close was the API's (from the amounts) until the follow-up, which sends it (G21).
 
 ## Follow-up: the save's columns, Recalculate, the deposit and the tracking status (G20, G21, G24, OpenPMS-Dental-API 2bbb8e5)
