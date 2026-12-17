@@ -3,7 +3,7 @@
 **Status: designed 2026-12-16; the owner answered section 8 the same day. Parts A and B are built (CH-AUTO-1,
 [port note](../port-notes/CH-AUTO-1.md)); part C is built (CH-AUTO-2, [port note](../port-notes/CH-AUTO-2.md)), its attachment entries
 opening part D's window; part D is built (CH-AUTO-3, [port note](../port-notes/CH-AUTO-3.md)); part E is not built (the claims move ships in this release);
-part F is built (CH-AUTO-4, [port note](../port-notes/CH-AUTO-4.md)).**
+part F is built (CH-AUTO-4, [port note](../port-notes/CH-AUTO-4.md)); part G is built (CH-AUTO-5, [port note](../port-notes/CH-AUTO-5.md)).**
 
 The effort's design is the API's: OpenPMS-Dental-API-Service `docs/clearinghouse-automation.md` (e24d341), decided by the owner on
 2026-12-16, with `docs/report-import.md` and `docs/claims-move.md`. Its goal, in the owner's words: "Our high level goal is to be as
@@ -18,6 +18,7 @@ part 5, item 4): what changes in Open PMS - Dental, what the API must serve for 
 | D | The attachment prompt when a procedure is completed | built (CH-AUTO-3), on the API's `ProcedureAttachments` (specification `adece29`, OpenPMS-Dental-API-Service `1e672f8`) |
 | E | A delivery the API retried by itself and confirmed: the claim marked Sent by the program's Sent rule | not built: the claims move ships in this release (section E) |
 | F | The mailings marked mailed when every packet printed (the API's C5) | built (CH-AUTO-4), on `markClearinghouseMailingMailed` (CH-MAIL's) |
+| G | A failure's kind and what it waits for, in Claims to Send (the API's C2) | built (CH-AUTO-5), on the delivery part's `FailureClass` and `WaitingFor` (specification `f3cf0ed`) |
 
 The claims area's move to the API (`docs/claims-move.md` in the API's repository) is the next brief; section 6 has the program's notes on
 its setting.
@@ -220,6 +221,22 @@ with **Mark Mailed...**, a second step for the same act.
   recorded: for one, staff answer No and use Mark Mailed with it (it takes a waiting packet too).
 - The window looks the same (its buttons and its line under them are unchanged), so there is no gallery.
 
+## G. A failure's kind and what it waits for (the API's C2)
+
+The API decides what kind of failure an electronic part had from what it saw (`ClearinghouseFailureClass`: `SiteDown`, `WorkflowFault`,
+`WorkerFault`, `Undecided`, `NeedsPerson`, `PayerRefused`, `MayBeWithPayer`) and says what the part waits for before it goes again by itself
+(`WaitingFor`: `Site`, `WorkflowFix`, `WorkerRestart`, `RecentClaimsCheck`; for a held part `Attachments` or `Person`). Software retries only
+while the API owns the claims area; then `WaitingFor` says so, and staff need do nothing for that claim.
+
+- **Claims to Send's Reason** (Held and Failed) starts with the class in the program's words, then what the part waits for, then the API's
+  own reason as before (`OpenPmsApiClaimsToSend.GetReasonText`). The part is the first failed one, else a held one waiting for its
+  attachments. A class or wait this build does not know, `Person` (the Held state says it), and a failure recorded before the field
+  existed add nothing, so such a row reads as before.
+- **Retry's "Why it failed"** says the same.
+- The words are the program's, translated; the API's reason is not. Values are matched exactly against the known ones.
+- `FailureEvidence`, `WorkerVersion`, `AutoRetries` and `RecentClaimsCheck` are for the developer's alert and the API's own decisions; the
+  program does not show them.
+
 ## 6. The claims move's setting: the program's notes
 
 The claims move ([claims-move-program.md](claims-move-program.md), CLAIMS-MOVE) moves the claims area to the API whole, with one setting,
@@ -268,6 +285,9 @@ last 12 months (Recommended)", 4 "Both (Recommended)" ([owner-questions.md](../d
 - **Part A and B** (one package, CH-AUTO-1, built): the code above, its tests, the gallery G-CH-AUTO, the how-to's setup section and Get
   Reports, the release notes. A targeted run (`OpenPmsApiTests`, `UiRefreshTests`, `NoHqTests`).
 - **Part E**: not built (section E).
+- **Part G** (CH-AUTO-5, built): the code above, `FailureClassTests`, the gallery G-CH-AUTO-5 (Claims to Send's Failed at 100% and 150%,
+  the two Retry questions), the how-to's "Claims to send" and "Retry a failed claim" and its picture, the release notes. A targeted
+  run (`OpenPmsApiTests`, `UiRefreshTests`, `NoHqTests`).
 - **Part F** (CH-AUTO-4, built): the code above, its tests in `MailingsApiTests`, the how-to's "Print the claims to mail", the release
   notes. A targeted run (`OpenPmsApiTests`, `UiRefreshTests`, `NoHqTests`).
 - **Part C** (CH-AUTO-2, built): the code above, its tests (`WorkListTests`, `AlertsWorkListTests`), the gallery G-CH-AUTO-2, the how-to's

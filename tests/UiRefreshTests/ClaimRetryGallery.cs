@@ -4,7 +4,9 @@
 // window as main shows Failed (the send buttons disabled, main's line over the grid, no retry buttons) for the before picture.
 // Gallery_ClaimRetryQuestions draws the questions Retry asks, when the payer cannot have the claim and when it may (the warning, No by default),
 // as Windows' own message box shows them on this desktop (opt-in: OPMS_CHRETRY_QUESTIONS names the folder). Fictional names and numbers only;
-// no database.
+// no database. CH-AUTO-5 (gallery G-CH-AUTO-5): OPMS_CHRETRY_CLASS=1 gives the rows and the questions their failure class and what they wait
+// for (the payer refused one; one may be with the payer, looked for in the site's recent claims; a fourth row whose site is down); without it
+// the pictures are as CH-RETRY approved them (the before pictures).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -30,6 +32,8 @@ namespace UiRefreshTests {
 		///<summary>"1": the before picture, Failed as main shows it.</summary>
 		public const string VARIABLE_BEFORE="OPMS_CHRETRY_BEFORE";
 		public const string VARIABLE_QUESTIONS="OPMS_CHRETRY_QUESTIONS";
+		///<summary>"1": CH-AUTO-5's after pictures, the failure classes shown.</summary>
+		public const string VARIABLE_CLASS="OPMS_CHRETRY_CLASS";
 		///<summary>Claims to Send's Failed line on main (before CH-RETRY), for the before picture.</summary>
 		private const string TextFailedInfoMain="A failed claim may have reached the payer's site part way: look for it there first. If it is not there, open the "
 			+"claim (double-click) and press Send Again; it is then in Insurance Claims to send again or print. Sent again: the claim was sent again since.";
@@ -70,6 +74,15 @@ namespace UiRefreshTests {
 				new HeldClaimRow { DeliveryNum=36,ClaimNum=1036,PayerNum=1,DateCreated=dateTime.AddDays(-3),PatientName="Test, Riley",
 					CarrierName="Example Dental Plan",ClaimIdentifier="EX1036",How="Electronic, Mail",State="Failed",Reason=ReasonPartWay },
 			};
+			if(IsClass()) {
+				listRows[0].FailureClass=OpenPmsApiClaimsToSend.FailureClassPayerRefused;
+				listRows[2].FailureClass=OpenPmsApiClaimsToSend.FailureClassMayBeWithPayer;
+				listRows[2].WaitingFor=OpenPmsApiClaimsToSend.WaitingForRecentClaimsCheck;
+				listRows.Add(new HeldClaimRow { DeliveryNum=35,ClaimNum=1035,PayerNum=2,DateCreated=dateTime.AddDays(-3).AddHours(2),
+					PatientName="Sample, Avery",CarrierName="Example Benefit Co",ClaimIdentifier="EX1035",How="Electronic",State="Failed",
+					Reason="The site answered 503.",FailureClass=OpenPmsApiClaimsToSend.FailureClassSiteDown,
+					WaitingFor=OpenPmsApiClaimsToSend.WaitingForSite });
+			}
 			Call(form,"FillGrid",listRows);
 			((GridOD)Get(form,"gridMain")).SetSelected(0,true);
 			Call(form,"SetFaxButton");
@@ -92,6 +105,11 @@ namespace UiRefreshTests {
 				MayBeWithPayer=isMayBeWithPayer };
 			clearinghouseDelivery.Parts.Add(new ClearinghouseDeliveryPart { PartNum=1,Channel="Electronic",State="Failed",Contents=new List<string> { "Claim" },
 				Attempts=isMayBeWithPayer ? 2 : 1,FailReason=isMayBeWithPayer ? ReasonPartWay : ReasonRefused,MayBeWithPayer=isMayBeWithPayer });
+			if(IsClass()) {
+				clearinghouseDelivery.Parts[0].FailureClass=isMayBeWithPayer ? OpenPmsApiClaimsToSend.FailureClassMayBeWithPayer
+					: OpenPmsApiClaimsToSend.FailureClassPayerRefused;
+				clearinghouseDelivery.Parts[0].WaitingFor=isMayBeWithPayer ? OpenPmsApiClaimsToSend.WaitingForRecentClaimsCheck : null;
+			}
 			if(isMayBeWithPayer) {
 				clearinghouseDelivery.Parts.Add(new ClearinghouseDeliveryPart { PartNum=2,Channel="Mail",State="Held",Contents=new List<string> { "Images" } });
 			}
@@ -113,6 +131,10 @@ namespace UiRefreshTests {
 					claimRetry.IsWarning ? MessageBoxIcon.Warning : MessageBoxIcon.Question,
 					claimRetry.IsWarning ? MessageBoxDefaultButton.Button2 : MessageBoxDefaultButton.Button1);
 			}
+		}
+
+		private static bool IsClass() {
+			return Environment.GetEnvironmentVariable(VARIABLE_CLASS)=="1";
 		}
 
 		private static object Get(Form form,string name) {

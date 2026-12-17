@@ -115,7 +115,11 @@ Until the practice trusts how the API enters claims on a payer's website, each s
 2. Select a claim and click **Send** to send it the way the payer takes it, **Send by Mail** to have it printed with the day's
    mailings instead, or **Send by Fax** to fax it. Send by Fax is enabled when the payer has a claims fax number; it faxes once the
    OpenPMS API sends faxes for the practice (its own setting, `API_FAX=send`), and until then a click says so and sends nothing.
-3. **Show** > **Failed** lists the claims that could not be sent, with the reason. Retry them as below, or open the claim (double-click)
+3. **Show** > **Failed** lists the claims that could not be sent, with the reason: first, in Open PMS's words, what kind of failure it was
+   (the payer's site was down, the payer refused it, it may be with the payer, the site needs a person, the OpenPMS API could not work the
+   site or its sender failed) and whether it goes again by itself (when the site is back, once that is fixed, after a restart, or while it
+   is looked for in the site's recent claims), then the OpenPMS API's own reason. A held claim waiting for its procedures' attachments says
+   so too. One that goes again by itself needs nothing from you. Retry the others as below, or open the claim (double-click)
    and press **Send Again** (see [A claim's delivery](#a-claims-delivery)) to send it another way from Insurance Claims. A failed claim
    sent again since shows **Sent again** in the State column and is not retried.
 
@@ -126,8 +130,8 @@ Until the practice trusts how the API enters claims on a payer's website, each s
 1. In Claims to Send, **Show** > **Failed**, and select the claim.
 2. Click **Retry...** to send it again the way it went, **Retry by Mail...** to have it printed with the day's mailings instead, or
    **Retry by Fax...** to fax it. Retry by Fax is shown only when the payer's fax channel can take claims now.
-3. Open PMS reads the claim's delivery again and asks first, showing why it failed, in the OpenPMS API's words, and each part of the
-   delivery.
+3. Open PMS reads the claim's delivery again and asks first, showing why it failed (the kind of failure, as in the list, then the OpenPMS
+   API's words) and each part of the delivery.
    - When the API knows the payer does not have the claim (it never went, or the payer refused it), the question says so; **Yes** retries.
    - When the payer may already have it (for example, the payer's site stopped answering after the claim was entered), the question
      starts with a warning: "The payer may already have this claim. Sending it again could reach the payer twice. Check the payer's site

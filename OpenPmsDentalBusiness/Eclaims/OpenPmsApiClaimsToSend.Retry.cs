@@ -29,6 +29,9 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		public int Attempts;
 		///<summary>The first failed part's reason as the API wrote it, cleaned and bounded; "" when it gave none.</summary>
 		public string Reason="";
+		///<summary>CH-AUTO-5: the first failed part's FailureClass and WaitingFor as the API wrote them; null when it gave none.</summary>
+		public string? FailureClass;
+		public string? WaitingFor;
 		///<summary>True when the payer may already hold the claim: the delivery's or a failed part's MayBeWithPayer is true, or a failed part does
 		///not say. The question then warns first, its default answer No.</summary>
 		public bool IsWarning;
@@ -98,6 +101,8 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			claimRetry.ChannelSent=channel==null || channel==partFailed.Channel ? null : channel;
 			claimRetry.Attempts=Math.Max(0,partFailed.Attempts??0);
 			claimRetry.Reason=OpenPmsApiClaimDelivery.CleanText(partFailed.FailReason,OpenPmsApiClaimDelivery.MaxReasonLength);
+			claimRetry.FailureClass=partFailed.FailureClass;
+			claimRetry.WaitingFor=partFailed.WaitingFor;
 			claimRetry.IsWarning=IsMayBeWithPayer(clearinghouseDelivery);
 			claimRetry.ListParts=clearinghouseDelivery.Parts.OrderBy(x => x.PartNum).ToList();
 			claimRetry.Key=MakeRetryKey(claimRetry.DeliveryNum,claimRetry.ChannelSent??partFailed.Channel,claimRetry.Attempts);
@@ -124,7 +129,8 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			if(claimRetry.IsWarning) {
 				listParagraphs.Add(funcTranslate(MessageRetryWarning));
 			}
-			listParagraphs.Add(funcTranslate(MessageRetryWhy)+" "+(claimRetry.Reason=="" ? funcTranslate(MessageRetryNoReason) : claimRetry.Reason));
+			string why=GetReasonText(claimRetry.FailureClass,claimRetry.WaitingFor,claimRetry.Reason,funcTranslate);
+			listParagraphs.Add(funcTranslate(MessageRetryWhy)+" "+(why=="" ? funcTranslate(MessageRetryNoReason) : why));
 			listParagraphs.Add(funcTranslate(MessageRetryParts)+"\r\n"+string.Join("\r\n",claimRetry.ListParts.Select(x => MakePartLine(x,funcTranslate))));
 			if(!claimRetry.IsWarning) {
 				listParagraphs.Add(funcTranslate(MessageRetryNotWithPayer));

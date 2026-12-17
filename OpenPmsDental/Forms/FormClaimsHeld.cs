@@ -340,7 +340,8 @@ namespace OpenPmsDental {
 				gridRow.Cells.Add(heldClaimRow.ClaimIdentifier);
 				gridRow.Cells.Add(heldClaimRow.How);
 				gridRow.Cells.Add(heldClaimRow.State);
-				gridRow.Cells.Add(heldClaimRow.Reason);
+				gridRow.Cells.Add(OpenPmsApiClaimsToSend.GetReasonText(heldClaimRow.FailureClass,heldClaimRow.WaitingFor,heldClaimRow.Reason,
+					x => Lan.g(this,x)));//CH-AUTO-5: the failure's class and what it waits for, in the program's words, then the API's reason
 				gridRow.Tag=heldClaimRow;
 				gridMain.ListGridRows.Add(gridRow);
 			}

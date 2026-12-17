@@ -49,6 +49,10 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   changes. On, Open PMS keeps doing it with every clearinghouse, as before. With the API serving claims, Clearinghouses lists only the
   OpenPMS API connection ([how-to](../how-to/send-claims-through-the-openpms-api.md#who-makes-the-claims-legacy-open-dental-claims);
   [design](../specs/claims-move-program.md); [port note CLAIMS-MOVE-1](../port-notes/CLAIMS-MOVE-1.md)).
+- **Claims to Send says what kind of failure a claim had**: a failed claim's reason starts with its kind (the payer's site was down, the
+  payer refused it, it may be with the payer, the site needs a person, the OpenPMS API could not work the site) and whether it goes again
+  by itself, before the OpenPMS API's own reason; Retry's question says the same, and a held claim waiting for its attachments says so
+  ([how-to](../how-to/send-claims-through-the-openpms-api.md#retry-a-failed-claim); [port note CH-AUTO-5](../port-notes/CH-AUTO-5.md)).
 - **A printed mailing is marked mailed**: in Claims to Send's To mail, answering Yes to "Did every packet print?" now records the packets
   as mailed that day too, each claim printed in its history, so they need no Mark Mailed; Mark Mailed stays for another date or a tracking
   number ([how-to](../how-to/send-claims-through-the-openpms-api.md#print-the-claims-to-mail); [port note CH-AUTO-4](../port-notes/CH-AUTO-4.md)).
