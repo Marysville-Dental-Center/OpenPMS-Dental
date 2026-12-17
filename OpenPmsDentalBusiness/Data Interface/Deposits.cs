@@ -126,8 +126,17 @@ namespace OpenPmsDentalBusiness{
 			//ready to delete
 			command="UPDATE payment SET DepositNum=0 WHERE DepositNum="+POut.Long(deposit.DepositNum);
 			Db.NonQ(command);
-			command="UPDATE claimpayment SET DepositNum=0 WHERE DepositNum="+POut.Long(deposit.DepositNum);
-			Db.NonQ(command);
+			if(Api.ApiClaims.IsClaimsAreaServed()) {//CLAIMS-MOVE-7 follow-up (G21): the claims area's payments through updateClaimPayment
+				List<long> listClaimPaymentNums=new List<long>();
+				foreach(ClaimPayment claimPayment in ClaimPayments.GetForDeposit(deposit.DepositNum)) {
+					listClaimPaymentNums.Add(claimPayment.ClaimPaymentNum);
+				}
+				ClaimPaymentsRouted.DetachFromDeposit(deposit.DepositNum,listClaimPaymentNums);
+			}
+			else {
+				command="UPDATE claimpayment SET DepositNum=0 WHERE DepositNum="+POut.Long(deposit.DepositNum);
+				Db.NonQ(command);
+			}
 			Crud.DepositCrud.Delete(deposit.DepositNum);
 		}
 
@@ -143,7 +152,10 @@ namespace OpenPmsDentalBusiness{
 					+" AND PayNum IN("+string.Join(",",listPayNums)+")";
 				Db.NonQ(command);
 			}
-			if(listClaimPaymentNums.Count>0) {
+			if(listClaimPaymentNums.Count>0 && Api.ApiClaims.IsClaimsAreaServed()) {//CLAIMS-MOVE-7 follow-up (G21): through updateClaimPayment
+				ClaimPaymentsRouted.DetachFromDeposit(depositNum,listClaimPaymentNums);
+			}
+			else if(listClaimPaymentNums.Count>0) {
 				command="UPDATE claimpayment SET DepositNum=0 WHERE DepositNum="+POut.Long(depositNum)
 					+" AND ClaimPaymentNum IN("+string.Join(",",listClaimPaymentNums)+")";
 				Db.NonQ(command);

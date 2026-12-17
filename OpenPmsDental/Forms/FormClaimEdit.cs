@@ -1064,8 +1064,8 @@ namespace OpenPmsDental{
 				return;
 			}
 			List <Benefit> listBenefits=Benefits.Refresh(_listPatPlans,_listInsSubs);
-			if(IsClaimsAreaServedNow()) {//CLAIMS-MOVE-7: saveClaimEdit recomputes the estimates and totals (design section 4.3)
-				if(!SaveClaimRouted(_claim)) {
+			if(IsClaimsAreaServedNow()) {//CLAIMS-MOVE-7: saveClaimEdit with Recalculate recomputes the estimates and totals (design 4.3, G20)
+				if(!SaveClaimRouted(_claim,isRecalculate:true)) {
 					return;
 				}
 			}
@@ -4435,8 +4435,8 @@ namespace OpenPmsDental{
 						if(claimDb!=null) {
 							listClaims[i].Attachments=claimDb.Attachments;
 						}
-						if(IsClaimsAreaServedNow()) {//CLAIMS-MOVE-7: saveClaimEdit recomputes the estimates and totals
-							SaveClaimRouted(listClaims[i]);
+						if(IsClaimsAreaServedNow()) {//CLAIMS-MOVE-7: saveClaimEdit with Recalculate recomputes the estimates and totals (G20)
+							SaveClaimRouted(listClaims[i],isRecalculate:true);
 							continue;
 						}
 						Claims.CalculateAndUpdate(listProcedures,_listInsPlans,listClaims[i],_listPatPlans,listBenefits,_patient,_listInsSubs);

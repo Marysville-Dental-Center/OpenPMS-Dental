@@ -1,7 +1,7 @@
 // CLAIMS-MOVE-7 (docs/specs/claims-move-program.md, sections 4.3, 4.5 and 6): Edit Claim's, the Claim Procedure window's and the insurance
 // payment windows' writes with the claims area served by the OpenPMS API: the claim's whole row through saveClaimEdit (a blank date as null, the
-// attachments with their kinds, the codes, the claim procedures), refused before any call for a column the operation does not take (gap G20), the
-// question loop; splitClaim with the claims in memory as InsertSplitClaim leaves them; saveClaimProc and deleteClaimProc; the claim payments
+// attachments with their kinds, the codes, the claim procedures, the columns ClaimUpdate does not carry beside it, Recalculate only when asked:
+// G20), the question loop; splitClaim with the claims in memory as InsertSplitClaim leaves them; saveClaimProc and deleteClaimProc; the claim payments
 // (createClaimPayment, updateClaimPayment, deleteClaimPayment) in the program's exception contract; the batch window's attach, detach and row
 // order inside ClaimProcs; a tracking entry's edit. Each write on a row carries the ETag its get answered. On the fake API; no database (the
 // database suites run the program's own code with the switch false). Synthetic data only.
@@ -123,16 +123,31 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
-		public void SaveClaim_AColumnTheOperationDoesNotTake_Changed_RefusedBeforeAnyCall() {
+		public void SaveClaim_TheColumnsClaimUpdateDoesNotCarry_BesideIt_RecalculateOnlyWhenAsked() {
 			B.Claim claim=MakeClaim();
-			B.Claim claimDb=claim.Copy();
-			claimDb.CorrectionType=B.ClaimCorrectionType.Replacement;
-			claimDb.AttachedModels=2;
-			_dictClaimsDb[81]=claimDb;
-			Assert.IsFalse(B.ClaimsEditRouted.SaveClaim(claim,null,null,null,null,Ask,out string errorText));
-			StringAssert.Contains(errorText,"CorrectionType");
-			StringAssert.Contains(errorText,"AttachedModels");
-			Assert.AreEqual(0,Fake.Calls.Count);
+			claim.CorrectionType=B.ClaimCorrectionType.Replacement;
+			claim.OrigRefNum="PAYER-0001";
+			claim.AttachedModels=2;
+			_dictClaimsDb[81]=MakeClaim();//The database's row differs: sent all the same (G20), as Claims.Update writes the whole row.
+			Fake.AnswerJson("saveClaimEdit",new Claim { ClaimNum=81 });
+			Assert.IsTrue(B.ClaimsEditRouted.SaveClaim(claim,null,null,null,null,Ask,out string errorText),errorText);
+			JsonObject body=Fake.Calls.Last().BodyJson!.AsObject();
+			Assert.AreEqual("Replacement",(string)body["CorrectionType"]!);
+			Assert.AreEqual("12/81",(string)body["ClaimIdentifier"]!);
+			Assert.AreEqual("PAYER-0001",(string)body["OrigRefNum"]!);
+			Assert.AreEqual(1,(int)body["AttachedImages"]!);
+			Assert.AreEqual(2,(int)body["AttachedModels"]!);
+			Assert.IsFalse(body.ContainsKey("Recalculate"),"OK's save does not run Claims.CalculateAndUpdate, as ClaimEdit.UpdateClaim does not.");
+			Assert.IsTrue(B.ClaimsEditRouted.SaveClaim(claim,null,null,null,null,Ask,out _,isRecalculate:true));
+			Assert.IsTrue((bool)Fake.Calls.Last().BodyJson!["Recalculate"]!,"Recalculate and the next insurance's claims.");
+		}
+
+		[TestMethod]
+		public void SaveClaim_Recalculate_DroppedPlan_RefusedInTheProgramsWords() {
+			_dictClaimsDb[81]=MakeClaim();
+			Fake.AnswerProblem("saveClaimEdit",422,"plan_dropped","You cannot recalculate estimates for an insurance plan that has been dropped.");
+			Assert.IsFalse(B.ClaimsEditRouted.SaveClaim(MakeClaim(),null,null,null,null,Ask,out string errorText,isRecalculate:true));
+			Assert.AreEqual("You cannot recalculate estimates for an insurance plan that has been dropped.",errorText);
 		}
 
 		[TestMethod]
@@ -237,8 +252,35 @@ namespace OpenPmsApi.Tests {
 			JsonObject body=Fake.Calls.Single().BodyJson!.AsObject();
 			Assert.AreEqual(80m,(decimal)body["CheckAmt"]!);
 			Assert.AreEqual("2026-12-16",(string)body["CheckDate"]!);
-			Assert.IsFalse(body.ContainsKey("DepositNum"),"The deposit link is not in the request (gap G21).");
+			Assert.IsFalse(body.ContainsKey("DepositNum"),"ClaimPaymentCreate takes no deposit.");
 			Assert.IsFalse(body.ContainsKey("IsPartial"));
+		}
+
+		[TestMethod]
+		public void ClaimPaymentUpdate_TheDepositAlways_IsPartialOnlyWhenTheWindowSetsIt() {
+			Fake.AnswerJson("getClaimPayment",new ClaimPayment { ClaimPaymentNum=90 },"\"6\"");
+			Fake.AnswerJson("updateClaimPayment",new ClaimPayment { ClaimPaymentNum=90 });
+			B.ClaimPayment claimPayment=new B.ClaimPayment { ClaimPaymentNum=90,CheckDate=new DateTime(2026,12,16),CheckAmt=80,DepositNum=33,IsPartial=false };
+			B.ClaimPaymentsRouted.Update(claimPayment,isDepNew:true);
+			JsonObject body=Fake.Calls.Last().BodyJson!.AsObject();
+			Assert.AreEqual(33L,(long)body["DepositNum"]!,"Edit Deposit's save (G21).");
+			Assert.IsFalse(body.ContainsKey("IsPartial"),"Not set by this window: the API keeps it.");
+			B.ClaimPaymentsRouted.Update(claimPayment,isPartialSent:true);
+			Assert.IsFalse((bool)Fake.Calls.Last().BodyJson!["IsPartial"]!,"The batch window's close finishes the payment.");
+		}
+
+		[TestMethod]
+		public void DetachFromDeposit_Served_DepositNumZero_OnlyThePaymentsStillOnThatDeposit() {
+			Fake.AnswerJson("getClaimPayment",new ClaimPayment { ClaimPaymentNum=90 },"\"6\"");
+			Fake.AnswerJson("updateClaimPayment",new ClaimPayment { ClaimPaymentNum=90 });
+			Dictionary<long,B.ClaimPayment> dictDb=new Dictionary<long,B.ClaimPayment> {
+				{ 90,new B.ClaimPayment { ClaimPaymentNum=90,CheckAmt=80,DepositNum=33 } },
+				{ 91,new B.ClaimPayment { ClaimPaymentNum=91,CheckAmt=40,DepositNum=34 } } };
+			B.ClaimPaymentsRouted.DetachFromDeposit(33,new List<long> { 90,91,92,90 },x => dictDb.TryGetValue(x,out B.ClaimPayment? c) ? c : null);
+			List<FakeClaimsApi.Call> listUpdates=Fake.Calls.Where(x => x.OperationId=="updateClaimPayment").ToList();
+			Assert.AreEqual(1,listUpdates.Count);
+			Assert.AreEqual("/claimpayments/90",listUpdates[0].Path);
+			Assert.AreEqual(0L,(long)listUpdates[0].BodyJson!["DepositNum"]!);
 		}
 
 		[TestMethod]
@@ -336,6 +378,7 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("Synthetic follow-up",(string)call.BodyJson!["Note"]!);
 			Assert.AreEqual(31L,(long)call.BodyJson!["TrackingErrorDefNum"]!);
 			Assert.AreEqual(7L,(long)call.BodyJson!["UserNum"]!);
+			Assert.AreEqual(20L,(long)call.BodyJson!["TrackingDefNum"]!,"Always sent: the API sets the claim's custom tracking with it (G24).");
 			Assert.AreEqual("Synthetic follow-up",claimTracking.Note);
 			Assert.AreEqual(31L,claimTracking.TrackingErrorDefNum);
 		}

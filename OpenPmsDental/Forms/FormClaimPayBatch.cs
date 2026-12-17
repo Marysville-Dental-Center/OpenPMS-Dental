@@ -648,7 +648,7 @@ namespace OpenPmsDental{
 					}
 					_claimPayment.IsPartial=false;
 					try {
-						ClaimPaymentsRouted.Update(_claimPayment);//CLAIMS-MOVE-7: updateClaimPayment; IsPartial follows the amounts (gap G21)
+						ClaimPaymentsRouted.Update(_claimPayment,isPartialSent:true);//CLAIMS-MOVE-7 follow-up (G21): updateClaimPayment finishes it
 					}
 					catch(ApplicationException ex) {
 						MessageBox.Show(ex.Message);

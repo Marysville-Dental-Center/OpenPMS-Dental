@@ -14,10 +14,6 @@ using OpenPmsDentalBusiness.Api;
 
 namespace OpenPmsDentalBusiness {
 	public static class ClaimsEditRouted {
-		///<summary>Gap G20 (design section 8): the claim's columns Edit Claim saves that saveClaimEdit's ClaimUpdate does not take. A save that would
-		///change one of them is refused with the area served until the specification takes them; the others are sent.</summary>
-		public static string[] FieldsNotCarried { get; }=new[] { "CorrectionType","ClaimIdentifier","OrigRefNum","AttachedImages","AttachedModels" };
-
 		#region The rows as the API's update bodies
 		///<summary>The program's money as the API's (a decimal; a value no decimal holds is sent as 0, which the API refuses as the program would not
 		///have stored it).</summary>
@@ -45,7 +41,7 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>Every column of the claim that saveClaimEdit's ClaimUpdate takes, as the program's Claims.Update writes the whole row. The totals
-		///are the API's to compute; FieldsNotCarried are not in it.</summary>
+		///are the API's to compute; the columns ClaimUpdate does not carry go beside it (MakeClaimEditSaveJson, G20).</summary>
 		public static JsonObject MakeClaimUpdateJson(Claim claim) {
 			ClaimUpdate claimUpdate=new ClaimUpdate {
 				PatNum=claim.PatNum,DateService=Date(claim.DateService),DateSent=Date(claim.DateSent),ClaimStatus=claim.ClaimStatus,
@@ -107,11 +103,20 @@ namespace OpenPmsDentalBusiness {
 		///claim procedures the window changed. IsNew (G14) only at the OK of a window opened on a new claim: the API then logs "New claim created",
 		///as SaveCleanup does.</summary>
 		public static JsonObject MakeClaimEditSaveJson(Claim claim,List<ClaimValCodeLog>? listClaimValCodeLogs,ClaimCondCodeLog? claimCondCodeLog,
-			List<ClaimProc>? listClaimProcs,IReadOnlyDictionary<string,ImageType>? dictImageTypes,bool isNew=false)
+			List<ClaimProc>? listClaimProcs,IReadOnlyDictionary<string,ImageType>? dictImageTypes,bool isNew=false,bool isRecalculate=false)
 		{
 			JsonObject jsonObject=new JsonObject { ["Claim"]=MakeClaimUpdateJson(claim) };
 			if(isNew) {
 				jsonObject["IsNew"]=true;
+			}
+			//G20 (OpenPMS-Dental-API 2bbb8e5): the claim's columns Claims.Update writes that ClaimUpdate does not carry, beside it.
+			jsonObject["CorrectionType"]=claim.CorrectionType.ToString();
+			jsonObject["ClaimIdentifier"]=claim.ClaimIdentifier??"";
+			jsonObject["OrigRefNum"]=claim.OrigRefNum??"";
+			jsonObject["AttachedImages"]=Math.Max(0,claim.AttachedImages);
+			jsonObject["AttachedModels"]=Math.Max(0,claim.AttachedModels);
+			if(isRecalculate) {
+				jsonObject["Recalculate"]=true;//Claims.CalculateAndUpdate after the save (Recalculate, the next insurance's claims); the plain save does not
 			}
 			JsonArray jsonArrayAttachments=new JsonArray();
 			foreach(ClaimAttach claimAttach in claim.Attachments??new List<ClaimAttach>()) {
@@ -152,65 +157,37 @@ namespace OpenPmsDentalBusiness {
 			return jsonObject;
 		}
 
-		///<summary>The insurance payment's columns that ClaimPaymentCreate and ClaimPaymentUpdate take (both the same): not DepositNum or IsPartial, the
-		///API's (gap G21).</summary>
-		public static JsonObject MakeClaimPaymentJson(ClaimPayment claimPayment) {
+		///<summary>The insurance payment's columns that ClaimPaymentCreate takes; for an update (isUpdate) also DepositNum, as ClaimPayments.Update
+		///writes the whole row (G21), and IsPartial when the window set it (isPartialSent: the batch window's close finishing the payment; otherwise
+		///the API keeps it, partial when the amount no longer equals the attached rows').</summary>
+		public static JsonObject MakeClaimPaymentJson(ClaimPayment claimPayment,bool isUpdate=false,bool isPartialSent=false) {
 			ClaimPaymentUpdate claimPaymentUpdate=new ClaimPaymentUpdate { CheckDate=Date(claimPayment.CheckDate),CheckAmt=Money(claimPayment.CheckAmt),
 				CheckNum=claimPayment.CheckNum,BankBranch=claimPayment.BankBranch,Note=claimPayment.Note,ClinicNum=claimPayment.ClinicNum,
 				CarrierName=claimPayment.CarrierName,DateIssued=Date(claimPayment.DateIssued),PayType=claimPayment.PayType,PayGroup=claimPayment.PayGroup };
+			if(isUpdate) {
+				claimPaymentUpdate.DepositNum=claimPayment.DepositNum;
+				if(isPartialSent) {
+					claimPaymentUpdate.IsPartial=claimPayment.IsPartial;
+				}
+			}
 			return ToJson(claimPaymentUpdate,new[] { ("CheckDate",claimPayment.CheckDate),("DateIssued",claimPayment.DateIssued) });
 		}
 		#endregion The rows as the API's update bodies
 
 		#region Edit Claim
-		///<summary>Gap G20: the names of FieldsNotCarried whose value in claim differs from the database's row (claimDb); none when the claim is not in
-		///the database (the API then refuses the save itself).</summary>
-		public static List<string> GetFieldsNotCarried(Claim claim,Claim? claimDb) {
-			List<string> listNames=new List<string>();
-			if(claimDb==null) {
-				return listNames;
-			}
-			if(claim.CorrectionType!=claimDb.CorrectionType) {
-				listNames.Add("CorrectionType");
-			}
-			if(!string.Equals(claim.ClaimIdentifier??"",claimDb.ClaimIdentifier??"",StringComparison.Ordinal)) {
-				listNames.Add("ClaimIdentifier");
-			}
-			if(!string.Equals(claim.OrigRefNum??"",claimDb.OrigRefNum??"",StringComparison.Ordinal)) {
-				listNames.Add("OrigRefNum");
-			}
-			if(claim.AttachedImages!=claimDb.AttachedImages) {
-				listNames.Add("AttachedImages");
-			}
-			if(claim.AttachedModels!=claimDb.AttachedModels) {
-				listNames.Add("AttachedModels");
-			}
-			return listNames;
-		}
-
-		///<summary>Staff's words for a save refused for gap G20.</summary>
-		public static string GetFieldsNotCarriedText(List<string> listNames) {
-			return Lans.g("FormClaimEdit","While the OpenPMS API serves claims, this change cannot be saved yet:")+" "+string.Join(", ",listNames)
-				+". "+Lans.g("FormClaimEdit","Put these back as they were to save the rest.");
-		}
-
 		///<summary>ClaimEdit.UpdateClaim (and the window's other whole-row claim writes) through saveClaimEdit: the claim, its attachments, the value
-		///and condition codes when given, and the claim procedures given; the API's questions asked through funcAsk. False with errorText for staff
-		///when refused ("" when staff cancelled a question), nothing written. On success the attachments take the claim's number, as Claims.Update
-		///sets it.</summary>
+		///and condition codes when given, and the claim procedures given; the API's questions asked through funcAsk. With isRecalculate, the API then
+		///runs Claims.CalculateAndUpdate (Edit Claim's Recalculate, the next insurance's claims; refused in the program's words when the plan was
+		///dropped); OK's save and the others do not, as the program's UpdateClaim does not. False with errorText for staff when refused ("" when staff
+		///cancelled a question), nothing written. On success the attachments take the claim's number, as Claims.Update sets it.</summary>
 		public static bool SaveClaim(Claim claim,List<ClaimValCodeLog>? listClaimValCodeLogs,ClaimCondCodeLog? claimCondCodeLog,List<ClaimProc>? listClaimProcs,
-			IReadOnlyDictionary<string,ImageType>? dictImageTypes,Func<ApiQuestion,string?> funcAsk,out string errorText,bool isNew=false)
+			IReadOnlyDictionary<string,ImageType>? dictImageTypes,Func<ApiQuestion,string?> funcAsk,out string errorText,bool isNew=false,bool isRecalculate=false)
 		{
 			errorText="";
-			List<string> listNames=GetFieldsNotCarried(claim,ClaimsAreaRouted.ReadClaim(claim.ClaimNum));
-			if(listNames.Count>0) {
-				errorText=GetFieldsNotCarriedText(listNames);
-				return false;
-			}
 			Api.Claim? claimApi;
 			try {
 				claimApi=ApiClaims.SaveClaimEdit(claim.ClaimNum,MakeClaimEditSaveJson(claim,listClaimValCodeLogs,claimCondCodeLog,listClaimProcs,dictImageTypes,
-					isNew),funcAsk);
+					isNew,isRecalculate),funcAsk);
 			}
 			catch(ApiException ex) {
 				ApiLog.Write("CLAIMS-MOVE: saveClaimEdit for claim "+claim.ClaimNum.ToString(CultureInfo.InvariantCulture)+" refused: "+ex.ToLogLine());
@@ -359,22 +336,40 @@ namespace OpenPmsDentalBusiness {
 			return claimPayment.ClaimPaymentNum;
 		}
 
-		///<summary>ClaimPayments.Update: the payment's columns the API takes; IsPartial as the API answers it (it follows the amounts; gap G21).
-		///isDepNew is the program's (a new deposit's own check); the API checks the deposit's amount itself.</summary>
-		public static void Update(ClaimPayment claimPayment,bool isDepNew=false) {
+		///<summary>ClaimPayments.Update: the payment's columns with its deposit (G21); IsPartial sent when isPartialSent (the batch window's close),
+		///else as the API answers it. isDepNew is the program's (a new deposit's own check); the API works it out itself and checks the deposit's
+		///amount in the program's words. A CheckDate changed with claims attached moves their DateCP (SynchDateCP), and the security log is the
+		///window's (InsPayCreate on a just-made payment's first save, InsPayEdit otherwise), both the API's.</summary>
+		public static void Update(ClaimPayment claimPayment,bool isDepNew=false,bool isPartialSent=false) {
 			if(!ApiClaims.IsClaimsAreaServed()) {
 				ClaimPayments.Update(claimPayment,isDepNew);
 				return;
 			}
 			Api.ClaimPayment? claimPaymentApi;
 			try {
-				claimPaymentApi=ApiClaims.UpdateClaimPayment(claimPayment.ClaimPaymentNum,ClaimsEditRouted.MakeClaimPaymentJson(claimPayment));
+				claimPaymentApi=ApiClaims.UpdateClaimPayment(claimPayment.ClaimPaymentNum,ClaimsEditRouted.MakeClaimPaymentJson(claimPayment,isUpdate:true,
+					isPartialSent:isPartialSent));
 			}
 			catch(ApiException ex) {
 				throw Refused("updateClaimPayment",claimPayment.ClaimPaymentNum,ex);
 			}
 			if(claimPaymentApi!=null) {
 				CopyApiColumns(claimPaymentApi,claimPayment);
+			}
+		}
+
+		///<summary>Deposits.DetachFromDeposit's and Deposits.Delete's claim payment part (UPDATE claimpayment SET DepositNum=0) through
+		///updateClaimPayment with DepositNum 0 (G21), each payment read from the database; one no longer on the deposit is skipped, as the program's
+		///WHERE skips it. Throws ApplicationException in the API's words.</summary>
+		public static void DetachFromDeposit(long depositNum,IEnumerable<long> listClaimPaymentNums,Func<long,ClaimPayment?>? funcRead=null) {
+			funcRead??=ClaimPayments.GetOne;
+			foreach(long claimPaymentNum in listClaimPaymentNums.Distinct().ToList()) {
+				ClaimPayment? claimPayment=funcRead(claimPaymentNum);
+				if(claimPayment==null || claimPayment.DepositNum!=depositNum) {
+					continue;
+				}
+				claimPayment.DepositNum=0;
+				Update(claimPayment);
 			}
 		}
 

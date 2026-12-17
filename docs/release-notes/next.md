@@ -56,7 +56,9 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   the practice auto-receives claims without assignment, and the question about the next insurance's claims is asked as before
   ([port note CLAIMS-MOVE-5](../port-notes/CLAIMS-MOVE-5.md)). In the ERA window, Batch and Auto Process go through the API, and a claim
   picked by hand takes the ERA's claim identifier; the ERA claim payment window says it cannot be used yet
-  ([port note CLAIMS-MOVE-6](../port-notes/CLAIMS-MOVE-6.md)).
+  ([port note CLAIMS-MOVE-6](../port-notes/CLAIMS-MOVE-6.md)). Edit Claim saves the correction type, the claim identifier, the payer's
+  claim number and the attachment counts through the API, and recalculates estimates only with Recalculate; Edit Deposit and a tracking
+  entry's status change go through it too ([port note CLAIMS-MOVE-7](../port-notes/CLAIMS-MOVE-7.md)).
 - **Claims to Send says what kind of failure a claim had**: a failed claim's reason starts with its kind (the payer's site was down, the
   payer refused it, it may be with the payer, the site needs a person, the OpenPMS API could not work the site) and whether it goes again
   by itself, before the OpenPMS API's own reason; Retry's question says the same, and a held claim waiting for its attachments says so

@@ -684,8 +684,9 @@ namespace OpenPmsDental{
 			ClaimPaymentCur.BankBranch=textBankBranch.Text;
 			ClaimPaymentCur.CarrierName=textCarrierName.Text;
 			ClaimPaymentCur.Note=textNote.Text;
-			//CLAIMS-MOVE-7: with the claims area served, the payment through createClaimPayment or updateClaimPayment, which write its security log and
-			//keep its claim procedures' dates (gap G21); the window then writes neither.
+			//CLAIMS-MOVE-7: with the claims area served, the payment through createClaimPayment or updateClaimPayment, which write its security log
+			//(InsPayCreate on a just-made payment's first save, as IsCreateLogEntry) and move its claim procedures' dates with a changed CheckDate
+			//(SynchDateCP, G21); the window then writes neither.
 			bool isLogTheApis=ClaimPaymentsRouted.IsLogTheApis();
 			if(IsNew) {
 				try{

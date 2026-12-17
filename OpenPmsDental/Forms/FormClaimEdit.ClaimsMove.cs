@@ -2,7 +2,8 @@
 // CLAIMS-MOVE-4: Cancel of a claim the window made calls cancelNewClaim (its ETag read with getClaim), which writes the security log, deletes the
 // claim as the program's Delete does, and removes its blue book rows and its snapshots as the program's close does.
 // CLAIMS-MOVE-7: the save (ClaimEdit.UpdateClaim with Mark All Received's rows, the claim procedures' clinic and the attachments' kinds),
-// Recalculate, the next insurance's recalculation and the split's status go through saveClaimEdit; the split through splitClaim. The payment
+// Recalculate and the next insurance's recalculation (Recalculate true, G20), and the split's status go through saveClaimEdit; the split
+// through splitClaim. The payment
 // entry (By Total, By Procedure, Supplemental, the typed payments) and Finalize Payment are refused while the area is served, until gaps G22 and
 // G23 are answered.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
@@ -83,10 +84,13 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>CLAIMS-MOVE-7: a whole-row write of a claim the window holds (Claims.Update, Claims.CalculateAndUpdate's) through saveClaimEdit, with
-		///the attachments' kinds when it is this window's claim. False when refused (shown).</summary>
-		private bool SaveClaimRouted(Claim claim) {
+		///the attachments' kinds when it is this window's claim; isRecalculate for Claims.CalculateAndUpdate (G20: Recalculate and the next
+		///insurance's claims; the API refuses a dropped plan in the program's words). False when refused (shown).</summary>
+		private bool SaveClaimRouted(Claim claim,bool isRecalculate=false) {
 			bool isThisClaim=claim.ClaimNum==_claim.ClaimNum;
-			if(!ClaimsEditRouted.SaveClaim(claim,null,null,null,isThisClaim ? _dictImageTypesPending : null,ClaimsApiQuestionL.Ask,out string errorText)) {
+			if(!ClaimsEditRouted.SaveClaim(claim,null,null,null,isThisClaim ? _dictImageTypesPending : null,ClaimsApiQuestionL.Ask,out string errorText,
+				isRecalculate:isRecalculate))
+			{
 				if(errorText!="") {
 					MessageBox.Show(this,errorText);
 				}

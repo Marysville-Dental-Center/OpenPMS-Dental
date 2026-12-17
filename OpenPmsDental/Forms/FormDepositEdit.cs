@@ -672,7 +672,7 @@ namespace OpenPmsDental{
 				ClaimPayment claimPaymentSelected=_listClaimPayments[gridIns.SelectedIndices[i]];
 				claimPaymentSelected.DepositNum=_depositCur.DepositNum;
 				try {
-					ClaimPayments.Update(claimPaymentSelected,IsNew);//This could be enhanced with a multi row update.
+					ClaimPaymentsRouted.Update(claimPaymentSelected,IsNew);//This could be enhanced with a multi row update. CLAIMS-MOVE-7 follow-up (G21)
 				}
 				catch(ApplicationException ex) {
 					MessageBox.Show(ex.Message);
