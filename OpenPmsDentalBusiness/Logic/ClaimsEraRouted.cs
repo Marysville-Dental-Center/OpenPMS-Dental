@@ -91,8 +91,6 @@ namespace OpenPmsDentalBusiness {
 		///<summary>The problem code of a question answered No where No makes nothing (previewEraClaim, finalizeEraPayment's detach_era_preauths).</summary>
 		public const string CodeCancelled="cancelled";
 
-		///<summary>EtransL.AddMissingEtrans835s with the claims area served: addMissingEraSummaries makes them; true then (a refusal is logged: the
-		///list shows the ERAs without the summaries the API could not make). False when not served.</summary>
 		///<summary>CLAIMS-MOVE G25: the automatically processed ERAs report's Process Unsent Claims of the Next Insurance with the claims area
 		///served: applyNextInsuranceClaims for the claim matched to the ERA's claim; the question about the next insurance's claims asked through
 		///funcAsk (the program's asker by default) and a Print answer's claims printed (ClaimsNextInsurance.SendAsking). False with errorText "" when
@@ -113,6 +111,8 @@ namespace OpenPmsDentalBusiness {
 			}
 		}
 
+		///<summary>EtransL.AddMissingEtrans835s with the claims area served: addMissingEraSummaries makes them; true then (a refusal is logged: the
+		///list shows the ERAs without the summaries the API could not make). False when not served.</summary>
 		public static bool AddMissingSummaries(DateTime dateFrom,DateTime dateTo) {
 			try {
 				if(!ApiClaims.IsClaimsAreaServed()) {

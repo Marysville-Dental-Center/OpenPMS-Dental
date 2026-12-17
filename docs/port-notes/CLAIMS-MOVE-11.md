@@ -37,10 +37,12 @@ With the claims switch true:
   in one call after the save; the appointment's provider and fee update in a call of its own; the program's update does not run. Set
   Complete sends the procedure's provider (`ProvNum`), which the API sets on every row of the procedure after the recompute; the program's
   `SetProvForProc` sets the rows in memory only.
-- **Edit Claim's Split (E8):** `splitClaim` updates the multi-visit groups itself, so the program's group loop (and its
-  `updateMultiVisitClaims` calls) does not run.
+- **Edit Claim's Split (E8):** the program's group loop (and its `updateMultiVisitClaims` calls) does not run with the switch true.
+  Corrected in [CLAIMS-MOVE-12](CLAIMS-MOVE-12.md): the pinned specification does not yet say that `splitClaim` runs `UpdateGroupForProc`
+  (8d73825 changed `splitEraClaim`); asked (S13).
 - **Each caller's permission case (`Context`):** Edit Claim's Delete (`deleteClaimWithProcedures`, `EditClaim`: no `ClaimDelete` for a
-  preauthorization, as the window), a preauthorization's status repair (`updateClaimProc`, `PreauthClaimCheck`: none), Overpaid/Underpaid
+  preauthorization, as the window), a preauthorization's status repair (`updateClaimProc`, `PreauthClaimCheck`: `ClaimView`, the permission
+Edit Claim is opened with), Overpaid/Underpaid
   and To Supplemental (`deleteClaimProc` and `setPendingSupplementalClaimProc`, `OverpaidUnderpaid`: `ClaimView`, on any payment row,
   received or not), a new claim's incomplete procedures (`deleteClaimProc`, `NewClaimIncompleteProcedures`: `ClaimView`), an insurance
   adjustment's Delete (`InsuranceAdjustment`: none), Add Estimate's Cancel (`AddEstimateCancel`: `InsWriteOffEdit`).

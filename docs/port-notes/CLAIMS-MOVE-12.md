@@ -80,6 +80,17 @@ window's thread when called from another).
 - **The 270 window's Delete:** the API owning the claims area and not answering is shown in its words, as the window's save shows it; the
   window stays open and nothing is deleted.
 
+## (d) The docs
+
+- `PreauthClaimCheck` needs `ClaimView`, the permission Edit Claim is opened with ([CLAIMS-MOVE-10](CLAIMS-MOVE-10.md),
+  [CLAIMS-MOVE-11](CLAIMS-MOVE-11.md)).
+- The design's section 4.3: Canadian Reverse is disabled with the switch true.
+- E8 and Edit Claim's Split: the pinned specification does not yet say that `splitClaim` runs `UpdateGroupForProc` (8d73825 changed
+  `splitEraClaim`); asked (S13). The program's group loop stays skipped with the switch true until the answer is pinned.
+- G30: in the `InsChecksFrequency` branch every procedure as of its `TpEstimateDates` date.
+- The merges' order on failure and their Retry ([CLAIMS-MOVE-9](CLAIMS-MOVE-9.md), [CLAIMS-MOVE-11](CLAIMS-MOVE-11.md)) and the security
+  logs ([CLAIMS-MOVE-7](CLAIMS-MOVE-7.md)) corrected with (a) and (b).
+
 ## Deviations
 
 - **A merge's Retry** is new: the program wrote the claims in the same database work and had nothing to retry. Retry is offered only when
