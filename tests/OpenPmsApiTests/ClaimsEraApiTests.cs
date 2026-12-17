@@ -1,8 +1,9 @@
 // CLAIMS-MOVE-6 (docs/specs/claims-move-program.md, section 4.6): the ERA windows' writers with the claims area served by the OpenPMS API, at the
 // program's own write points: a claim of the ERA matched (Etrans835Attaches.CreateForClaim: attachEraClaim) or unmatched (DetachEraClaim:
-// detachEraClaim), the ERA claim in memory as the program leaves it; the claim picked by hand (Claims.UpdateClaimIdentifier: nothing written
-// until gap G16 is answered); a note and the ERA window's close (updateEtransNote with the transaction's ETag); an ERA deleted
-// (deleteEra); the missing summaries (addMissingEraSummaries). On the fake API; no database. Synthetic data only.
+// detachEraClaim), the ERA claim in memory as the program leaves it; the claim picked by hand (its identifier with attachEraClaim, G16); a note
+// and the ERA window's close (updateEtransNote with the transaction's ETag); an ERA deleted (deleteEra); the missing summaries
+// (addMissingEraSummaries); Auto Process (autoProcessEra, G19); Batch (finalizeEraPayment with Partial, finalizeClaimPaymentDates, G17). On the
+// fake API; no database. Synthetic data only.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -79,9 +80,101 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
-		public void UpdateClaimIdentifier_Served_WritesNothing_GapG16() {
+		public void UpdateClaimIdentifier_Served_WritesNothing_TheIdentifierGoesWithTheMatch() {
 			B.Claims.UpdateClaimIdentifier(81,"TRACK0001");//No database in this test: a write would throw.
 			Assert.AreEqual(0,Fake.Calls.Count);
+			Fake.AnswerJson("attachEraClaim",new { });
+			B.Hx835_Claim hx835_Claim=MakeEraClaim(7,0,false);
+			B.Etrans835Attaches.CreateForClaim(hx835_Claim.Era,hx835_Claim,81,true,new List<B.Etrans835Attach>(),
+				claimIdentifierPicked:B.ClaimsEraRouted.GetClaimIdentifierPicked("TRACK0001"));
+			Assert.AreEqual("TRACK0001",(string)Fake.Calls.Single().BodyJson!["ClaimIdentifier"]!);
+		}
+
+		[TestMethod]
+		public void ClaimIdentifierPicked_TheTrackingNumber_NotEmptyOrZero() {
+			Assert.AreEqual("TRACK0001",B.ClaimsEraRouted.GetClaimIdentifierPicked("TRACK0001"));
+			Assert.IsNull(B.ClaimsEraRouted.GetClaimIdentifierPicked("0"));
+			Assert.IsNull(B.ClaimsEraRouted.GetClaimIdentifierPicked(""));
+			Fake.AnswerJson("attachEraClaim",new { });
+			B.Hx835_Claim hx835_Claim=MakeEraClaim(7,0,false);
+			B.Etrans835Attaches.CreateForClaim(hx835_Claim.Era,hx835_Claim,81,true,new List<B.Etrans835Attach>());
+			Assert.IsNull(Fake.Calls.Single().BodyJson!["ClaimIdentifier"],"A match not picked by hand sends none.");
+		}
+
+		[TestMethod]
+		public void AutoProcess_UnsavedNoteFirst_ThenAutoProcessEra_TheAnswerAsTheProgramsResult() {
+			Fake.AnswerJson("getEtrans",new Etrans { EtransNum=41 },"\"6\"");
+			Fake.AnswerJson("updateEtransNote",new Etrans { EtransNum=41 });
+			Fake.AnswerJson("autoProcessEra",new AutoProcessEraResponse { Posted=new List<long> { 81,82 },Status="Partial",Note="Automatic processing attempted.",
+				Left=new List<AutoProcessEraResponseLeftItem> { new AutoProcessEraResponseLeftItem { ClpSegmentIndex=3,Reason="Claim 83: no match." } } });
+			AutoProcessEraResponse autoProcessEraResponse=B.ClaimsEraRouted.AutoProcess(41,"Typed in the window.","Stored.");
+			CollectionAssert.AreEqual(new[] { "getEtrans","updateEtransNote","autoProcessEra" },Fake.Calls.Select(x => x.OperationId).ToList());
+			Assert.AreEqual("Typed in the window.",(string)Fake.Calls[1].BodyJson!["Note"]!);
+			Assert.AreEqual("/etranss/41/AutoProcess",Fake.Calls[2].Path);
+			B.EraAutomationResult eraAutomationResult=B.ClaimsEraRouted.MakeAutomationResult(autoProcessEraResponse,null);
+			Assert.AreEqual(2,eraAutomationResult.CountClaimsProcessed);
+			Assert.IsFalse(eraAutomationResult.IsPaymentFinalized);
+			CollectionAssert.AreEqual(new[] { "Claim 83: no match." },eraAutomationResult.ListClaimErrors);
+			Assert.AreEqual(B.X835Status.Partial,B.ClaimsEraRouted.GetStatus(autoProcessEraResponse,eraAutomationResult));
+			_server.Claims=new FakeClaimsApi();
+			Fake.AnswerJson("autoProcessEra",new AutoProcessEraResponse { Posted=new List<long> { 81 },ClaimPaymentNum=91,Status="Finalized" });
+			autoProcessEraResponse=B.ClaimsEraRouted.AutoProcess(41,"Same.","Same.");
+			Assert.AreEqual(1,Fake.Calls.Count,"A note already saved is not sent again.");
+			eraAutomationResult=B.ClaimsEraRouted.MakeAutomationResult(autoProcessEraResponse,null);
+			Assert.IsTrue(eraAutomationResult.IsPaymentFinalized);
+			Assert.AreEqual(B.X835Status.Finalized,B.ClaimsEraRouted.GetStatus(autoProcessEraResponse,eraAutomationResult));
+		}
+
+		[TestMethod]
+		public void AutoProcess_Refused_InTheProgramsWords() {
+			Fake.AnswerProblem("autoProcessEra",409,"era_not_processable","Only ERAs with a status of Unprocessed, Partial, or NotFinalized can be processed automatically.");
+			ApiException ex=Assert.ThrowsExactly<ApiException>(() => B.ClaimsEraRouted.AutoProcess(41,"",""));
+			Assert.AreEqual("Only ERAs with a status of Unprocessed, Partial, or NotFinalized can be processed automatically.",B.ClaimsAreaRouted.GetUserText(ex));
+		}
+
+		private static ProblemQuestion DetachPreauthsQuestion() {
+			return new ProblemQuestion { Code="detach_era_preauths",Text="There are preauths that have not been attached to an internal claim or have not been "
+				+"detached from the ERA.  Would you like to automatically detach and ignore these preauths?",
+				Choices=new List<ProblemQuestionChoicesItem> { new ProblemQuestionChoicesItem { Label="Yes",Value="Yes" },
+					new ProblemQuestionChoicesItem { Label="No",Value="No" } } };
+		}
+
+		[TestMethod]
+		public void FinalizeBatchPartial_QuestionThenPartialPayment_ReadBack() {
+			Fake.AnswerProblem("finalizeEraPayment",409,ApiClaims.CodeQuestion,"A question.",DetachPreauthsQuestion());
+			Fake.AnswerJson("finalizeEraPayment",new FinalizeEraPaymentResponse { ClaimPaymentNum=91 });
+			List<string> listAsked=new List<string>();
+			B.ClaimPayment? claimPayment=B.ClaimsEraRouted.FinalizeBatchPartial(41,x => { listAsked.Add(x.Code); return ApiClaims.GetChoiceValue(x,"Yes"); },
+				claimPaymentNum => new B.ClaimPayment { ClaimPaymentNum=claimPaymentNum,IsPartial=true },out string errorText);
+			Assert.AreEqual(91L,claimPayment!.ClaimPaymentNum);
+			Assert.AreEqual("",errorText);
+			CollectionAssert.AreEqual(new[] { "detach_era_preauths" },listAsked);
+			List<FakeClaimsApi.Call> listCalls=Fake.Calls;
+			Assert.AreEqual("/etranss/41/Finalize",listCalls[0].Path);
+			Assert.IsTrue((bool)listCalls[0].BodyJson!["Partial"]!);
+			Assert.AreEqual("Yes",(string)listCalls[1].BodyJson!["Answers"]!["detach_era_preauths"]!);
+		}
+
+		[TestMethod]
+		public void FinalizeBatchPartial_NoIsCancelled_NothingShown_ARefusalInTheApisWords() {
+			Fake.AnswerProblem("finalizeEraPayment",409,B.ClaimsEraRouted.CodeCancelled,"Cancelled.");
+			Assert.IsNull(B.ClaimsEraRouted.FinalizeBatchPartial(41,x => "No",x => null,out string errorText));
+			Assert.AreEqual("",errorText);
+			_server.Claims=new FakeClaimsApi();
+			Fake.AnswerProblem("finalizeEraPayment",409,"era_claims_not_received","One or more claims are not received.");
+			Assert.IsNull(B.ClaimsEraRouted.FinalizeBatchPartial(41,x => null,x => null,out errorText));
+			Assert.AreEqual("One or more claims are not received.",errorText);
+		}
+
+		[TestMethod]
+		public void DateInsFinalizedHelper_Served_FinalizeClaimPaymentDates() {
+			Fake.AnswerJson("finalizeClaimPaymentDates",new { });
+			B.ClaimProcs.DateInsFinalizedHelper(91,DateTime.Today,81);
+			B.ClaimProcs.DateInsFinalizedHelper(92,DateTime.Today);
+			List<FakeClaimsApi.Call> listCalls=Fake.Calls;
+			Assert.AreEqual("/claimpayments/91/FinalizeDates",listCalls[0].Path);
+			Assert.AreEqual(81L,(long)listCalls[0].BodyJson!["OnlyClaimNum"]!);
+			Assert.IsNull(listCalls[1].BodyJson!["OnlyClaimNum"]);
 		}
 
 		[TestMethod]

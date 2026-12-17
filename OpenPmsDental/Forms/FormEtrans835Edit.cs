@@ -298,10 +298,12 @@ namespace OpenPmsDental {
 			Hx835_Claim hx835_Claim=(Hx835_Claim)gridClaimDetails.ListGridRows[e.Row].Tag;
 			Claim claim=hx835_Claim.GetClaimFromDb();
 			bool isAttachNeeded=(!hx835_Claim.IsAttachedToClaim);
+			string claimIdentifierPicked=null;//CLAIMS-MOVE-6 follow-up (G16): goes with the match when served
 			if(claim==null) {//Not found in db.
 				claim=ClaimSelectionHelper(hx835_Claim);
 				if(claim!=null) {//A claim was selected.
 					isAttachNeeded=true;//Hard attach selected claim to db claim, since user manually picked matching claim.
+					claimIdentifierPicked=GetClaimIdentifierPicked(hx835_Claim);
 				}
 			}
 			if(claim==null) {//Claim not found and user did not select one.
@@ -314,7 +316,7 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"A matching claim was found, but the patient name the carrier sent does not match the patient on the claim.");
 			}
 			bool isReadOnly=true;
-			Etrans835Attaches.CreateForClaim(_x835,hx835_Claim,claim.ClaimNum,isAttachNeeded,_listEtrans835Attaches);
+			Etrans835Attaches.CreateForClaim(_x835,hx835_Claim,claim.ClaimNum,isAttachNeeded,_listEtrans835Attaches,claimIdentifierPicked:claimIdentifierPicked);
 			if(hx835_Claim.IsSplitClaim) {
 				//Sync ClaimNum for all split claims in the same group, based on user selection.
 				List<Hx835_Claim> listHx835_ClaimsOtherNotDetachedSplit=hx835_Claim.GetOtherNotDetachedSplitClaims();
@@ -402,16 +404,18 @@ namespace OpenPmsDental {
 			else if(idxMenuItem==1) {				
 				Claim claim=hx835_Claim.GetClaimFromDb();
 				bool isAttachNeeded=(!hx835_Claim.IsAttachedToClaim);
+				string claimIdentifierPicked=null;//CLAIMS-MOVE-6 follow-up (G16)
 				if(claim==null) {//Not found in db.
 					claim=ClaimSelectionHelper(hx835_Claim);
 					if(claim!=null) {//A claim was selected.
 						isAttachNeeded=true;//Hard attach selected claim to db claim, since user manually picked matching claim.
+						claimIdentifierPicked=GetClaimIdentifierPicked(hx835_Claim);
 					}
 				}
 				if(claim==null) {//Claim not found and user did not select one.
 					return;
 				}
-				Etrans835Attaches.CreateForClaim(_x835,hx835_Claim,claim.ClaimNum,isAttachNeeded,_listEtrans835Attaches);
+				Etrans835Attaches.CreateForClaim(_x835,hx835_Claim,claim.ClaimNum,isAttachNeeded,_listEtrans835Attaches,claimIdentifierPicked:claimIdentifierPicked);
 				if(FormClaimEdit.AddClaimCustomTracking(claim,hx835_Claim.GetRemarks())) {//A tracking status was chosen and the tracking status contains an error code.
 					List<int> listIndices=new List<int>();
 					listIndices.Add(index);
@@ -528,6 +532,10 @@ namespace OpenPmsDental {
 			if(doAutoDeposit && !Security.IsAuthorized(EnumPermType.DepositSlips,MiscData.GetNowDateTime().Date)) {
 				return;//An auto deposit would be created and the user does not have permission to create deposits.
 			}
+			if(IsClaimsAreaServedShown()) {//CLAIMS-MOVE-6 follow-up (G19): the status check, the log and the posting are autoProcessEra's
+				AutoProcessRouted();
+				return;
+			}
 			List<Hx835_ShortClaim> listHx835_ShortClaims=_x835.RefreshClaims().Select(x => new Hx835_ShortClaim(x)).ToList();
 			X835Status x835Status=_x835.GetStatus(_x835.GetClaimDataList(listHx835_ShortClaims),_listHx835_ShortClaimProcs,_listEtrans835Attaches);
 			if(!x835Status.In(X835Status.Unprocessed,X835Status.Partial,X835Status.NotFinalized)) {
@@ -572,7 +580,9 @@ namespace OpenPmsDental {
 				return;
 			}
 			Cursor=Cursors.WaitCursor;
-			if(!EtransL.FinalizeBatchPayment(_x835)) {
+			//CLAIMS-MOVE-6 follow-up (G17): with the claims area served, finalizeEraPayment with Partial makes the payment the windows finish.
+			bool isFinalized=IsClaimsAreaServedShown() ? FinalizeBatchRouted() : EtransL.FinalizeBatchPayment(_x835);
+			if(!isFinalized) {
 				Cursor=Cursors.Default;
 				return;
 			}

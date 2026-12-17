@@ -21,10 +21,40 @@ namespace OpenPmsDentalBusiness.Api {
 			return Send<Etrans>(new ApiCall(ApiOperations.GetEtrans) { PathValues=PathEtrans(etransNum) }).ETag;
 		}
 
-		///<summary>attachEraClaim: the ERA's claim at clpSegmentIndex matched to claimNum, replacing an earlier match of it.</summary>
-		public static void AttachEraClaim(long etransNum,int clpSegmentIndex,long claimNum) {
+		///<summary>attachEraClaim: the ERA's claim at clpSegmentIndex matched to claimNum, replacing an earlier match of it; the claim procedures
+		///entered from it keep their ERA link and an empty OrigRefNum takes the ERA claim's payer claim number (G16). claimIdentifier (a claim the
+		///user picked by hand, the ERA claim's tracking number) becomes the claim's ClaimIdentifier; null or empty leaves it.</summary>
+		public static void AttachEraClaim(long etransNum,int clpSegmentIndex,long claimNum,string? claimIdentifier=null) {
 			Send<ApiEmpty>(new ApiCall(ApiOperations.AttachEraClaim) { PathValues=PathEtrans(etransNum),
-				Body=new AttachEraClaimRequest { ClpSegmentIndex=clpSegmentIndex,ClaimNum=claimNum } });
+				Body=new AttachEraClaimRequest { ClpSegmentIndex=clpSegmentIndex,ClaimNum=claimNum,
+					ClaimIdentifier=string.IsNullOrEmpty(claimIdentifier) ? null : claimIdentifier } });
+		}
+
+		///<summary>autoProcessEra: the ERA window's Auto Process (G19): the program's semi-automatic posting, the security log, the next insurance's
+		///claims, the payment finalized when every claim posts, the ERA's note and summary. Throws ApiException (409 with the program's words).</summary>
+		public static AutoProcessEraResponse AutoProcessEra(long etransNum) {
+			return Send<AutoProcessEraResponse>(new ApiCall(ApiOperations.AutoProcessEra) { PathValues=PathEtrans(etransNum) }).Value
+				?? new AutoProcessEraResponse();
+		}
+
+		///<summary>finalizeEraPayment with Partial: the ERA window's Batch before its windows (G17): the preauthorizations neither matched nor detached
+		///detached after the program's question (detach_era_preauths), the program's refusals in its words, then the partial insurance payment with
+		///the claim rows attached. Null when the question was answered No or cancelled: nothing was made. Throws ApiException.</summary>
+		public static FinalizeEraPaymentResponse? FinalizeEraPaymentPartial(long etransNum,Func<ApiQuestion,string?> funcAsk) {
+			FinalizeEraPaymentRequest finalizeEraPaymentRequest=new FinalizeEraPaymentRequest { Partial=true };
+			return SendAnswering(dictAnswers => {
+				finalizeEraPaymentRequest.Answers=dictAnswers;
+				return Send<FinalizeEraPaymentResponse>(new ApiCall(ApiOperations.FinalizeEraPayment) { PathValues=PathEtrans(etransNum),
+					Body=finalizeEraPaymentRequest }).Value ?? new FinalizeEraPaymentResponse();
+			},funcAsk);
+		}
+
+		///<summary>finalizeClaimPaymentDates: the date finalized of the payment's claim procedures, as ClaimProcs.DateInsFinalizedHelper sets it after
+		///the payment windows' OK; onlyClaimNum (0: all) for Edit Claim's insurance check (G17).</summary>
+		public static void FinalizeClaimPaymentDates(long claimPaymentNum,long onlyClaimNum) {
+			Send<ApiEmpty>(new ApiCall(ApiOperations.FinalizeClaimPaymentDates) {
+				PathValues=new Dictionary<string,long> { { "ClaimPaymentNum",claimPaymentNum } },
+				Body=new FinalizeClaimPaymentDatesRequest { OnlyClaimNum=onlyClaimNum>0 ? onlyClaimNum : (long?)null } });
 		}
 
 		///<summary>detachEraClaim: the ERA's claim at clpSegmentIndex no longer matched to a claim of the practice.</summary>

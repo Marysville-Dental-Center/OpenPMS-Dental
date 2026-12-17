@@ -189,7 +189,7 @@ namespace OpenPmsDentalBusiness{
 		///Sets claimPaid.ClaimNum and claimPaid.IsAttachedToClaim.
 		///Removes deleted attaches from list and adds a new one if it is created when canModifyList is true.</summary>
 		public static void CreateForClaim(X835 x835,Hx835_Claim claimPaid,
-			long claimNum,bool isNewAttachNeeded,List<Etrans835Attach> listAttaches,bool canModifyList=false) {
+			long claimNum,bool isNewAttachNeeded,List<Etrans835Attach> listAttaches,bool canModifyList=false,string claimIdentifierPicked=null) {
 			if(!isNewAttachNeeded
 				&& listAttaches.Exists(
 				x => x.ClaimNum==claimNum
@@ -201,8 +201,8 @@ namespace OpenPmsDentalBusiness{
 			}
 			if(Api.ApiClaims.IsClaimsAreaServed()) {
 				//CLAIMS-MOVE-6: through attachEraClaim; the lists in memory as below. The claimprocs' ERA link and the payer claim number below are
-				//the API's to keep (gap G16 of docs/specs/claims-move-program.md).
-				Api.ApiClaims.AttachEraClaim(x835.EtransSource.EtransNum,claimPaid.ClpSegmentIndex,claimNum);
+				//the API's to keep, and the identifier of a claim the user picked by hand goes with the match (G16 of docs/specs/claims-move-program.md).
+				Api.ApiClaims.AttachEraClaim(x835.EtransSource.EtransNum,claimPaid.ClpSegmentIndex,claimNum,claimIdentifierPicked);
 				claimPaid.ClaimNum=claimNum;
 				claimPaid.IsAttachedToClaim=true;
 				if(canModifyList) {

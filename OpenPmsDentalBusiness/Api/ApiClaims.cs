@@ -32,6 +32,8 @@ namespace OpenPmsDentalBusiness.Api {
 			//CLAIMS-MOVE-7: Edit Claim, the Claim Procedure window, the insurance payment windows and a tracking entry's edit.
 			"getClaimProc","deleteClaimProc","getClaimPayment","createClaimPayment","updateClaimPayment","deleteClaimPayment","setClaimPaymentRowOrder",
 			"getClaimTracking","updateClaimTracking",
+			//CLAIMS-MOVE-6 follow-up: the date finalized after the ERA window's Batch (G17).
+			"finalizeClaimPaymentDates",
 		};
 
 		///<summary>The operations of the setting's owner (getClaimsOwner, setClaimsOwner): Setup changes the setting through them once listed.</summary>

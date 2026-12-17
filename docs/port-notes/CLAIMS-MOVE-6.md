@@ -26,9 +26,32 @@ With the claims switch true, each writer is routed where the program's own code 
   unmatch; the identifier written nowhere; the close's and a note's `updateEtransNote` with the ETag; not served, no call; `deleteEra` with the
   ETag and its refusal; the summaries' date range and a refusal only logged).
 
+## Follow-up: the match, Batch and Auto Process (G16, G17, G19, OpenPMS-Dental-API 158811d)
+
+- **The match** (G16): `attachEraClaim` keeps the ERA links of the claim procedures entered from that ERA claim and fills an empty
+  `OrigRefNum` from its payer claim number, as the program's `CreateForClaim` does. A claim picked by hand (`ClaimSelectionHelper`) sends the
+  ERA claim's tracking number (not empty or `0`) as `ClaimIdentifier` with its match (`CreateForClaim`'s `claimIdentifierPicked`, from both
+  places the window picks a claim); `Claims.UpdateClaimIdentifier` writes nothing with the switch true.
+- **Batch** (G17): after the program's own row check, `finalizeEraPayment` with `Partial` (its question `detach_era_preauths` asked as the
+  program asks it, a No making nothing; its refusals shown in the API's words in the copy-paste box the program uses), then the program's
+  payment windows on the payment it made (`FormFinalizePaymentHelper`: their saves and Cancel are the claim payment operations of
+  CLAIMS-MOVE-7), then `finalizeClaimPaymentDates` for the date finalized (`ClaimProcs.DateInsFinalizedHelper`, also Edit Claim's insurance
+  check's once G22 is built).
+- **Auto Process** (G19): after the program's permission checks, the window's note is saved first when it was edited (`updateEtransNote`),
+  then `autoProcessEra`; the window reads the ERA again, shows the note the API wrote, and shows the program's result message made from the
+  answer (`Status`, the claims posted, the payment, `PaymentFinalizationError`, each claim left with its reason), closing when the ERA is
+  finalized, as the program does. *Deviations:* the message lists the claims the API could not match among the claims it could not post
+  (the program lists their names apart), and leaves out the automatic splits' lines, which are in the ERA's note.
+- The question loop's choice values keep their capitals (`Yes`, `No`, `WaitingToSend`; CLAIMS-MOVE-5 follow-up).
+- The switch adds `finalizeClaimPaymentDates` to the operations it requires (43).
+- **Tests:** `ClaimsEraApiTests` (+7, one changed: the identifier with the match, none when not picked by hand; Auto Process with the note
+  first and its answer as the program's result, a refusal in the program's words; Batch's question and partial payment read back, a No
+  making nothing, a refusal in the API's words; `finalizeClaimPaymentDates` with and without one claim); `ClaimsAreaSwitchTests` (43).
+
 ## Not done here (next track)
 
-- **Auto Process** (`autoProcessEra`, gap G19), **Batch** (`finalizeEraPayment`, gap G17) and **the ERA claim payment window**
-  (`receiveEraClaim`, gap G18) still run the program's own code; each needs its gap answered first (section 8 of the design gives the
-  suggested shapes).
-- Gap G16: the match's other writes (the claimprocs' ERA link, the payer claim number) and the claim identifier picked by hand.
+- **The ERA claim payment window** (G18, answered in 158811d): `previewEraClaim` for the rows before the window (`RowKey`; a No is `409`
+  `cancelled`), the window's save through `receiveEraClaim` (`InsPayPlanNum`, `IncludeWriteOffPercCoPay`, rows by `RowKey`), and Split Procs
+  through `splitEraClaim` (the overpaid check's Continue is the question `overpaid_procedures`). Until it is built the window is refused with
+  the switch true (`EtransL.ImportEraClaimData`, with the gap's number), so the program never writes the API's claims; before this follow-up
+  it ran the program's own code.

@@ -3,9 +3,14 @@
 // Matching, unmatching and deleting are routed where the program writes them (Etrans835Attaches, Claims.UpdateClaimIdentifier, EtransL.TryDeleteEra).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
+using System.Collections.Generic;
+using System.Linq;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
+using Claim=OpenPmsDentalBusiness.Claim;
+using ClaimPayment=OpenPmsDentalBusiness.ClaimPayment;
+using Etrans=OpenPmsDentalBusiness.Etrans;
 
 namespace OpenPmsDental {
 	public partial class FormEtrans835Edit {
@@ -20,6 +25,80 @@ namespace OpenPmsDental {
 				MessageBox.Show(ClaimsAreaRouted.GetUserText(ex));
 				return true;
 			}
+		}
+
+		///<summary>CLAIMS-MOVE-6 follow-up (G16): the identifier the claim picked by hand takes from the ERA claim (sent with the match).</summary>
+		private static string? GetClaimIdentifierPicked(Hx835_Claim hx835_Claim) {
+			return ClaimsEraRouted.GetClaimIdentifierPicked(hx835_Claim.ClaimTrackingNumber);
+		}
+
+		///<summary>Whether the claims area is served; an API that owns it and does not answer is shown and counts as served (nothing is written).
+		///</summary>
+		private bool IsClaimsAreaServedShown() {
+			try {
+				return ApiClaims.IsClaimsAreaServed();
+			}
+			catch(ApiException ex) {
+				MessageBox.Show(this,ex.Message);
+				return true;
+			}
+		}
+
+		///<summary>CLAIMS-MOVE-6 follow-up (G19): Auto Process through autoProcessEra, after the program's permission checks: the window then shows
+		///what the program's code shows (the ERA read again, the note the API wrote, the result's message) and closes when the ERA is finalized.
+		///</summary>
+		private void AutoProcessRouted() {
+			AutoProcessEraResponse autoProcessEraResponse;
+			Cursor=Cursors.WaitCursor;
+			try {
+				Etrans? etransDb=Etranss.GetEtrans(EtransCur.EtransNum);
+				autoProcessEraResponse=ClaimsEraRouted.AutoProcess(EtransCur.EtransNum,textNote.Text,etransDb?.Note??"");
+			}
+			catch(ApiException ex) {
+				Cursor=Cursors.Default;
+				ApiLog.Write("CLAIMS-MOVE: autoProcessEra for etrans "+EtransCur.EtransNum+" refused: "+ex.ToLogLine());
+				MessageBox.Show(this,ClaimsAreaRouted.GetUserText(ex));
+				return;
+			}
+			RefreshFromDb();
+			FillClaimDetails();
+			EraAutomationResult eraAutomationResult=ClaimsEraRouted.MakeAutomationResult(autoProcessEraResponse,_x835);
+			string automationResultMessage=EraAutomationResult.CreateMessage(new List<EraAutomationResult> { eraAutomationResult },isForSingleEra:true);
+			if(autoProcessEraResponse.Note!=null) {
+				textNote.Text=autoProcessEraResponse.Note;//The API wrote the ERA's note as the program's CreateEtransNote makes it.
+			}
+			EtransCur.Note=textNote.Text;
+			Cursor=Cursors.Default;
+			if(ClaimsEraRouted.GetStatus(autoProcessEraResponse,eraAutomationResult)==X835Status.Finalized) {
+				MessageBox.Show(automationResultMessage);
+				DialogResult=DialogResult.OK;
+				Close();//The close's note goes through updateEtransNote, as before
+				return;
+			}
+			MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(automationResultMessage);
+			msgBoxCopyPaste.Show();
+		}
+
+		///<summary>CLAIMS-MOVE-6 follow-up (G17): Batch through finalizeEraPayment with Partial (its question, its refusals in the API's words), then
+		///the program's payment windows on the payment it made (their saves and Cancel are the claim payment operations, CLAIMS-MOVE-7; the date
+		///finalized is finalizeClaimPaymentDates). True when the windows ran, as EtransL.FinalizeBatchPayment returns.</summary>
+		private bool FinalizeBatchRouted() {
+			ClaimPayment? claimPayment=ClaimsEraRouted.FinalizeBatchPartial(EtransCur.EtransNum,ClaimsApiQuestionL.Ask,ClaimPayments.GetOne,out string errorText);
+			if(claimPayment==null) {
+				if(errorText!="") {
+					using MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(errorText);
+					msgBoxCopyPaste.ShowDialog();
+				}
+				return false;
+			}
+			List<Claim> listClaims=_x835.GetClaimsForFinalization();
+			Claim? claim=listClaims.FirstOrDefault(x => x.ClaimNum!=0);
+			if(claim==null) {
+				return false;
+			}
+			Patient patient=Patients.GetPat(claim.PatNum);
+			FormClaimEdit.FormFinalizePaymentHelper(claimPayment,claim,patient,Patients.GetFamily(patient.PatNum));
+			return true;
 		}
 	}
 }

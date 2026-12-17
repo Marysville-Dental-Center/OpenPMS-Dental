@@ -218,6 +218,21 @@ namespace OpenPmsDental {
 		///Warns the user if a supplemental payment is going to be made. Prompts user to choose an insurance payment plan to associate the payment to
 		///if multiple plans are available.</summary>
 		public static void ImportEraClaimData(X835 x835,Hx835_Claim hx835_ClaimPaid,Claim claim,Patient patient,List<ClaimProc> listClaimProcsForClaim) {
+			bool isClaimsAreaServed;
+			try {
+				isClaimsAreaServed=OpenPmsDentalBusiness.Api.ApiClaims.IsClaimsAreaServed();
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {//The API owns the claims area and does not answer: nothing is written.
+				MessageBox.Show(ex.Message);
+				return;
+			}
+			if(isClaimsAreaServed) {
+				//CLAIMS-MOVE-6: the ERA claim payment window goes through previewEraClaim, receiveEraClaim and splitEraClaim (G18 of
+				//docs/specs/claims-move-program.md, answered, not built yet); until then it is refused with the switch true, so the program never writes
+				//the API's claims.
+				MessageBox.Show(Lan.g("FormEtrans835Edit","While the OpenPMS API serves claims, this cannot be done here yet.")+" (G18)");
+				return;
+			}
 			if(!ConfirmEraClaimNotEnteredYet(x835,hx835_ClaimPaid,listClaimProcsForClaim)) {//M2-ERA (26.1)
 				return;
 			}

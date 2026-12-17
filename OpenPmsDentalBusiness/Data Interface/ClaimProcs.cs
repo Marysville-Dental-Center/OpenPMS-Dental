@@ -3311,6 +3311,12 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),claimPaymentNum,dateClaimPayZero,onlyOneClaimNum);
 				return;
 			}
+			if(Api.ApiClaims.IsClaimsAreaServed()) {
+				//CLAIMS-MOVE-6 follow-up (G17 of docs/specs/claims-move-program.md): after the payment windows' OK, finalizeClaimPaymentDates sets the
+				//date finalized as below (the practice's ClaimPaymentNoShowZeroDate for one claim's zero rows, as dateClaimPayZero is read).
+				Api.ApiClaims.FinalizeClaimPaymentDates(claimPaymentNum,onlyOneClaimNum);
+				return;
+			}
 			//See job #7423.
 			//The claimproc.DateCP is essentially the same as the claim.DateReceived.
 			//We used to use the claimproc.ProcDate, which is essentially the same as the claim.DateService.

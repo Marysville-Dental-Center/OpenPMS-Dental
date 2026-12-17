@@ -4,6 +4,7 @@
 #nullable enable
 using System;
 using System.Globalization;
+using System.Linq;
 using OpenPmsDentalBusiness.Api;
 
 namespace OpenPmsDentalBusiness {
@@ -18,6 +19,77 @@ namespace OpenPmsDentalBusiness {
 			ApiClaims.UpdateEtransNote(etrans.EtransNum,etrans.Note,isEraWindowClosed);
 			return true;
 		}
+
+		///<summary>G16: the identifier a claim picked by hand takes from the ERA claim, as FormEtrans835Edit.ClaimSelectionHelper sets it (its
+		///tracking number, when not empty or 0); null otherwise.</summary>
+		public static string? GetClaimIdentifierPicked(string? claimTrackingNumber) {
+			if(string.IsNullOrEmpty(claimTrackingNumber) || claimTrackingNumber=="0") {
+				return null;
+			}
+			return claimTrackingNumber;
+		}
+
+		///<summary>G19: the ERA window's Auto Process through autoProcessEra. The window's note, when it differs from the stored one, is saved first
+		///(updateEtransNote), since the API builds the ERA's note from the stored one. Throws ApiException (409 with the program's words).</summary>
+		public static AutoProcessEraResponse AutoProcess(long etransNum,string noteInWindow,string noteStored) {
+			if((noteInWindow??"")!=(noteStored??"")) {
+				ApiClaims.UpdateEtransNote(etransNum,noteInWindow??"",isEraWindowClosed:false);
+			}
+			return ApiClaims.AutoProcessEra(etransNum);
+		}
+
+		///<summary>G19: autoProcessEra's answer as the program's EraAutomationResult, for its message (EraAutomationResult.CreateMessage): the claims
+		///posted, the payment finalized when the API made one, its error, and each claim left with the API's reason among the claim errors (a
+		///deviation: the program lists the names of claims it could not match apart from the claims it could not post).</summary>
+		public static EraAutomationResult MakeAutomationResult(AutoProcessEraResponse autoProcessEraResponse,X835? x835) {
+			EraAutomationResult eraAutomationResult=new EraAutomationResult();
+			eraAutomationResult.X835Cur=x835;
+			eraAutomationResult.CountClaimsProcessed=autoProcessEraResponse.Posted.Count;
+			eraAutomationResult.IsPaymentFinalized=(autoProcessEraResponse.ClaimPaymentNum??0)>0;
+			eraAutomationResult.PaymentFinalizationError=autoProcessEraResponse.PaymentFinalizationError??"";
+			eraAutomationResult.ListClaimErrors.AddRange(autoProcessEraResponse.Left.Select(x => x.Reason).Where(x => !string.IsNullOrWhiteSpace(x)));
+			return eraAutomationResult;
+		}
+
+		///<summary>G19: the ERA's status the API answered (X835Status by name), or what the result says when it answered none or another.</summary>
+		public static X835Status GetStatus(AutoProcessEraResponse autoProcessEraResponse,EraAutomationResult eraAutomationResult) {
+			if(Enum.TryParse(autoProcessEraResponse.Status,ignoreCase:false,out X835Status x835Status) && Enum.IsDefined(typeof(X835Status),x835Status)) {
+				return x835Status;
+			}
+			return eraAutomationResult.Status;
+		}
+
+		///<summary>G17: the ERA window's Batch through finalizeEraPayment with Partial (the program's EtransL.FinalizeBatchPayment before its windows):
+		///its question asked through funcAsk; the partial payment read back (null with errorText "" when the question was answered No or cancelled,
+		///or with the API's words when it refused).</summary>
+		public static ClaimPayment? FinalizeBatchPartial(long etransNum,Func<ApiQuestion,string?> funcAsk,Func<long,ClaimPayment?> funcReadClaimPayment,
+			out string errorText)
+		{
+			errorText="";
+			FinalizeEraPaymentResponse? finalizeEraPaymentResponse;
+			try {
+				finalizeEraPaymentResponse=ApiClaims.FinalizeEraPaymentPartial(etransNum,funcAsk);
+			}
+			catch(ApiException ex) when(ex.Status==409 && ex.Code==CodeCancelled) {
+				return null;//No to the question: nothing made, as the program.
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("CLAIMS-MOVE: finalizeEraPayment (Partial) for etrans "+etransNum.ToString(CultureInfo.InvariantCulture)+" refused: "+ex.ToLogLine());
+				errorText=ClaimsAreaRouted.GetUserText(ex);
+				return null;
+			}
+			if(finalizeEraPaymentResponse==null) {
+				return null;
+			}
+			ClaimPayment? claimPayment=funcReadClaimPayment(finalizeEraPaymentResponse.ClaimPaymentNum);
+			if(claimPayment==null) {
+				errorText=Lans.g("ClaimsEraRouted","The OpenPMS API made the insurance payment, but it could not be read.");
+			}
+			return claimPayment;
+		}
+
+		///<summary>The problem code of a question answered No where No makes nothing (previewEraClaim, finalizeEraPayment's detach_era_preauths).</summary>
+		public const string CodeCancelled="cancelled";
 
 		///<summary>EtransL.AddMissingEtrans835s with the claims area served: addMissingEraSummaries makes them; true then (a refusal is logged: the
 		///list shows the ERAs without the summaries the API could not make). False when not served.</summary>
