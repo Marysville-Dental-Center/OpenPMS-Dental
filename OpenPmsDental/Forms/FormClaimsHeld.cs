@@ -436,10 +436,12 @@ namespace OpenPmsDental {
 			}
 			bool isRetried=false;
 			ClaimRetry claimRetryAsked=claimRetry;
+			long userNum=Security.CurUser.UserNum;
 			ProgressWin progressWinRetry=new ProgressWin();
 			progressWinRetry.StartingMessage=Lan.g(this,"Sending the claim again through the OpenPMS API...");
 			progressWinRetry.ActionMain=() => {
-				isRetried=OpenPmsApiClaimsToSend.Retry(GetClient(),claimRetryAsked,out message);
+				//A retry is a send: once the API took it, the claim is marked Sent as the send path marks it (not by mail: its mailing's print records it).
+				isRetried=OpenPmsApiClaimsToSend.RetryAndMarkSent(GetClient(),claimRetryAsked,heldClaimRow.ClaimNum,userNum,out message);
 			};
 			progressWinRetry.ShowDialog();
 			if(isRetried) {

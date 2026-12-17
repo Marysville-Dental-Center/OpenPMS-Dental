@@ -309,9 +309,18 @@ owner scheduled it on 2026-12-12; the specification answered section 12's questi
   retried again while a dropped connection replays). `409` (nothing failed any more) and `422` (the channel not offered) in the API's
   words; then refresh. A read finding no failed part says so and refreshes.
 - **Permission:** Claim Send, the operation's `x-permission`, checked on the click as the send buttons do.
+- **The claim is marked Sent** (fix of 2026-12-16): a retry is a send, so once the API took a Retry or a Retry by Fax, the program marks
+  the delivery's claim as the send path marks a sent claim (`Etranss.SetClaimSentOrPrinted`): unless it is Received (`R`) or Hold for In
+  Process (`I`), status `S`, `DateSent` the server's date, `DateSentOrig` kept when set. A claim already Sent is dated again, as a resend
+  from Send Claims is. No etrans is made (the retry sends the same batch again; its ClaimSent etrans stays the one 999s and 277s match),
+  and one Claim Send security log is written per claim marked, under the signed-in user ("Claim sent again from Claims to Send (Retry)." or
+  "(Retry by Fax)."). A retry that goes by mail changes nothing here: its mailing's print records it. Claims stay on the database path, so
+  the program writes the status at the retry, with the user signed in; not the API, and not on a later Confirmed event, which would need a
+  workstation running. Before the fix, a claim saved Unsent in Edit Claim and then retried stayed Unsent after the API sent it.
 
 **Tests:** the bodies and keys, the question's text, `MayBeWithPayer` false, true and null, `409`, `422`, Retry by Fax shown only when
-the fax channel takes claims, not served. **Gallery:** Failed with the buttons and the questions (false and true), at 100% and 150%.
+the fax channel takes claims, not served; the claim marked Sent (from Unsent, Waiting to Send and Sent; by fax), Received and Hold for In
+Process left, by mail left, a retry the API did not take left. **Gallery:** Failed with the buttons and the questions (false and true), at 100% and 150%.
 **Docs:** the how-to; port note.
 
 ## 11. Questions for the owner

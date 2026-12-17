@@ -3,13 +3,15 @@
 // (MayBeWithPayer true, or not given on a failed part) the question warns first and its default answer is No. The retry
 // (retryClearinghouseDelivery) has the key opms-dlv{DeliveryNum}-retry-{Channel}-{Attempts}, the failed part's attempts, so a dropped connection
 // replays the first answer and a later failure can be retried again; 409 and 422 are shown in the API's words. Kept out of the window so it is
-// testable without one. The API sends numbers only; the log gets delivery numbers only.
+// testable without one. The API sends numbers only; the log gets claim and delivery numbers only. A retry the API took marks the claim Sent, as
+// the send path does (MarkRetriedClaimSent; not by mail, whose print records it).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using CodeBase;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Clearinghouse;
 
@@ -177,6 +179,52 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			}
 			ApiLog.Write("CH-RETRY: delivery "+deliveryNum+" not retried.");
 			return false;
+		}
+
+		///<summary>CH-RETRY: Claims to Send's retry (off the UI thread): Retry, then, when the API took it, MarkRetriedClaimSent for the delivery's
+		///claim under userNum. False with the API's words when it did not take it; the claim is then left as it is.</summary>
+		public static bool RetryAndMarkSent(ClearinghouseApiClient clearinghouseApiClient,ClaimRetry claimRetry,long claimNum,long userNum,
+			out string message)
+		{
+			if(!Retry(clearinghouseApiClient,claimRetry,out message)) {
+				return false;
+			}
+			MarkRetriedClaimSent(claimNum,claimRetry,userNum);
+			return true;
+		}
+
+		///<summary>The security log's words for a claim a Retry marked Sent.</summary>
+		public const string LogRetried="Claim sent again from Claims to Send (Retry).";
+		///<summary>The security log's words for a claim a Retry by Fax marked Sent.</summary>
+		public const string LogRetriedByFax="Claim sent again from Claims to Send (Retry by Fax).";
+
+		///<summary>CH-RETRY: once the API took a retry (Retry returned true), the delivery's claim is marked Sent, as the send path marks a sent claim
+		///(Etranss.SetClaimSentOrPrinted): unless it is Received or HoldForInProcess, Claims.SetClaimSent sets S, DateSent the server's date and
+		///DateSentOrig when it was not set. A claim already Sent is dated again, as a resend from Send Claims is: the retry day is the day it went out.
+		///No etrans is made: the retry sends the same batch again, and its ClaimSent etrans stays the one 999s and 277s match. One ClaimSend security
+		///log for the claim changed, under userNum, as the send window writes per sent claim. A retry that goes by mail (Retry by Mail, or Retry of a
+		///failed mail part) changes nothing here: its mailing's print records it (RecordClaimPrintedInDb). True when the claim was marked.</summary>
+		public static bool MarkRetriedClaimSent(long claimNum,ClaimRetry claimRetry,long userNum) {
+			string deliveryNum=claimRetry.DeliveryNum.ToString(CultureInfo.InvariantCulture);
+			string channelSent=claimRetry.ChannelSent??claimRetry.ChannelFailed;
+			if(claimNum<=0 || channelSent==ClearinghouseApiClient.ChannelMail) {
+				return false;
+			}
+			Claim? claim=Claims.GetClaim(claimNum);
+			if(claim==null) {
+				ApiLog.Write("CH-RETRY: claim "+claimNum.ToString(CultureInfo.InvariantCulture)+" of delivery "+deliveryNum+" not found; not marked Sent.");
+				return false;
+			}
+			string claimStatusReceived=ClaimStatus.Received.GetDescription(useShortVersionIfAvailable:true);
+			string claimStatusInProcess=ClaimStatus.HoldForInProcess.GetDescription(useShortVersionIfAvailable:true);
+			if(claim.ClaimStatus==claimStatusReceived || claim.ClaimStatus==claimStatusInProcess) {
+				return false;
+			}
+			Claims.SetClaimSent(claimNum);
+			SecurityLogs.MakeLogEntry(EnumPermType.ClaimSend,claim.PatNum,claimRetry.Channel==ClearinghouseApiClient.ChannelFax ? LogRetriedByFax : LogRetried,
+				claimNum,LogSources.None,claim.SecDateTEdit,userNum);
+			ApiLog.Write("CH-RETRY: claim "+claimNum.ToString(CultureInfo.InvariantCulture)+" of delivery "+deliveryNum+" marked Sent.");
+			return true;
 		}
 
 		///<summary>What Claims to Send says once the API took the retry.</summary>

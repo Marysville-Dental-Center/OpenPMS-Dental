@@ -26,6 +26,13 @@ Claims are on the database path; the delivery is the API's, read and retried thr
 - The how-to's [Retry a failed claim](../how-to/send-claims-through-the-openpms-api.md#retry-a-failed-claim), with its screenshot; the
   release notes; the design's status and build plan; the roadmap; [ui-organization.md](../specs/ui-organization.md) row 62 and
   `entry-points.tsv`; the decision "CH-RETRY scheduled (2026-12-12)".
+- **Fix (2026-12-16): a retried claim is marked Sent.** A claim saved Unsent in Edit Claim after its batch went, then retried from
+  Failed, stayed Unsent once the API sent it: Retry resent the delivery and never touched the claim. Now `RetryAndMarkSent` retries and,
+  when the API took it, `MarkRetriedClaimSent` marks the delivery's claim as the send path does (`Etranss.SetClaimSentOrPrinted`): unless
+  Received (`R`) or Hold for In Process (`I`), `Claims.SetClaimSent` (`S`, `DateSent` the server's date, `DateSentOrig` kept when set; a
+  claim already Sent is dated again). No etrans (the same batch is sent again), one Claim Send security log per claim marked, under the
+  signed-in user; a retry by mail (Retry by Mail, or Retry of a failed mail part) is left to its mailing's print. The log line carries the
+  claim and delivery numbers only. Design: section 10, "The claim is marked Sent". The API side needs no change.
 
 ## Where the build differs from the design
 
@@ -49,6 +56,10 @@ Claims are on the database path; the delivery is the API's, read and retried thr
   true) and the delivery's own value; Retry by Mail's body, key and a replay; the key per attempt (a later failure is retried again);
   409 and 422 in the API's words; Retry by Fax shown only when the fax channel takes claims, and its body; the refusals; not served; the
   window's words translated, not the API's.
+- `M2CLAIMFORMTests`, `ClaimRetrySentDbTests` (7 tests, synthetic claims on the scratch database): Unsent (sent before) and Waiting to
+  Send claims retried become Sent today with `DateSentOrig` kept or set; Retry by Fax likewise, its log saying so; a claim already Sent is
+  dated again; one Claim Send log under the user and no etrans each time; Received and Hold for In Process left; Retry by Mail and Retry of
+  a failed mail part left; a retry the API did not take leaves the claim.
 - `UiRefreshTests`: the layout snapshot has the four new controls (`Data/layout-snapshot/6.tsv`); GridRules and FinalSweep pass.
 
 ## Gallery

@@ -32,6 +32,9 @@ the program sends, and when, in the [privacy statement](../privacy.md).
 - **Choosing OpenPMS API in Edit Clearinghouse sets what it needs**: the receiver `ZZ` / `OPENPMSAPI`, ISA15 `P` and a 5010 format, over
   the values there, and the practice as the sender when none is set. It is first in the Comm Bridge list
   ([how-to](../how-to/send-claims-through-the-openpms-api.md#set-it-up)).
+- **A claim retried from Claims to Send is marked Sent** (fix): Retry and Retry by Fax now mark the claim Sent, dated the retry day, as
+  Send Claims does, with a Claim Send log; before, a claim set back to Unsent in Edit Claim stayed Unsent after the API sent it again
+  ([how-to](../how-to/send-claims-through-the-openpms-api.md#retry-a-failed-claim)).
 
 ### Printed claims
 

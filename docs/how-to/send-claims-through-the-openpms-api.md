@@ -90,7 +90,8 @@ Until the practice trusts how the API enters claims on a payer's website, each s
    - When the payer may already have it (for example, the payer's site stopped answering after the claim was entered), the question
      starts with a warning: "The payer may already have this claim. Sending it again could reach the payer twice. Check the payer's site
      first." Its default answer is **No**. Look for the claim on the payer's site, and retry only if it is not there.
-4. The claim leaves Failed. If someone retried it meanwhile, or the payer cannot take it that way, the window says so in the API's words.
+4. The claim leaves Failed and is marked Sent, dated today, as Send Claims marks it (a claim retried by mail is marked when its mailing is
+   printed). If someone retried it meanwhile, or the payer cannot take it that way, the window says so in the API's words.
 
 Retrying needs the Claim Send permission.
 
