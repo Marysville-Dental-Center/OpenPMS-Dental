@@ -9,15 +9,20 @@ using OpenPmsDentalBusiness;
 
 namespace OpenPmsDental {
 	public partial class FormEtrans835ClaimPay {
-		///<summary>Save through receiveEraClaim (its questions asked as the program asks them). False when refused (shown in the API's words) or a
-		///question was cancelled: nothing was written and the window stays open.</summary>
+		///<summary>Save through receiveEraClaim (its questions asked as the program asks them, the medical EOB's too: G26). False when refused (shown
+		///in the API's words) or a question was cancelled: nothing was written and the window stays open. After the save, a medical EOB file picked
+		///during the questions is attached (createClaimAttach).</summary>
 		private bool SaveRouted() {
 			Cursor=Cursors.WaitCursor;
-			bool isReceived=ClaimsPaymentRouted.ReceiveEraClaim(EraClaimPayRouted!,ListClaimProcs,checkIncludeWOPercCoPay.Checked,ClaimsApiQuestionL.Ask,
+			MedicalEobAsking medicalEobAsking=MedicalEobL.MakeAsking(ClaimsApiQuestionL.Ask);
+			bool isReceived=ClaimsPaymentRouted.ReceiveEraClaim(EraClaimPayRouted!,ListClaimProcs,checkIncludeWOPercCoPay.Checked,medicalEobAsking.Ask,
 				out string errorText);
 			Cursor=Cursors.Default;
 			if(!isReceived && errorText!="") {
 				MessageBox.Show(this,errorText);
+			}
+			if(isReceived) {
+				MedicalEobL.AttachPicked(medicalEobAsking);
 			}
 			return isReceived;
 		}

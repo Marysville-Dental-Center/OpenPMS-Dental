@@ -298,7 +298,8 @@ namespace OpenPmsDentalBusiness {
 
 		#region The insurance payment plan question
 		///<summary>The question of previewEraClaim and receiveClaimPayment when more than one insurance payment plan can take the payment
-		///(PayPlans.GetValidInsPayPlans); its choices are the plans' numbers and 0 for none.</summary>
+		///(PayPlans.GetValidInsPayPlans); its choices are the plans' numbers and 0 for none. Not asked when the total row (NewRow Total) carries a
+		///valid PayPlanNum; an invalid one is refused with 422 (the specification's session, 2026-12-17).</summary>
 		public const string CodeInsurancePaymentPlan="insurance_payment_plan";
 
 		///<summary>The plans the question offers, by number (0, none, left out), in its order.</summary>

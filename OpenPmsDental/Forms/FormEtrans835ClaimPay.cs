@@ -833,8 +833,8 @@ namespace OpenPmsDental {
 				return;
 			}
 			List<ClaimProc> listClaimProcs=gridPayments.GetTags<ClaimProc>();
-			//CLAIMS-MOVE G18: with the claims area served, receiveEraClaim writes all of the below in the program's order (the allowed fees and the
-			//next insurance's claims asked as its questions first); the medical EOB prompt is not offered (its attachment row is not routed yet).
+			//CLAIMS-MOVE G18: with the claims area served, receiveEraClaim writes all of the below in the program's order (the allowed fees, the
+			//medical EOB and the next insurance's claims asked as its questions first; a medical EOB file picked is attached after it, G26).
 			bool isServed=EraClaimPayRouted!=null;
 			if(isServed && !SaveRouted()) {
 				return;

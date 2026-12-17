@@ -64,6 +64,20 @@ namespace OpenPmsDentalBusiness {
 			return claimsRoutedCreate;
 		}
 
+		///<summary>CreateClaims for a request that may ask the next insurance question (createClaimsFromProcedures with Step Others): a Print
+		///answer's claims printed by the program once the claims are made (ClaimsNextInsurance.SendAsking), none when a question was cancelled or the
+		///request refused.</summary>
+		public static ClaimsRoutedCreate CreateClaimsAsking(CreateClaimsFromProceduresRequest createClaimsFromProceduresRequest,
+			Func<ApiQuestion,string?> funcAsk,Action<IReadOnlyList<long>>? actionPrint=null)
+		{
+			ClaimsRoutedCreate? claimsRoutedCreate=null;
+			ClaimsNextInsurance.SendAsking(funcAskUsed => {
+				claimsRoutedCreate=CreateClaims(createClaimsFromProceduresRequest,funcAskUsed);
+				return claimsRoutedCreate.IsCancelled || claimsRoutedCreate.ErrorText!="" ? null : claimsRoutedCreate;
+			},funcAsk,actionPrint);
+			return claimsRoutedCreate!;
+		}
+
 		///<summary>Tests only: reads a claim's tracking entries of one type instead of the database (ClaimTrackings.RefreshForClaim).</summary>
 		public static Func<ClaimTrackingType,long,List<ClaimTracking>>? FuncReadTrackingsOverride { get; set; }
 

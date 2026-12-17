@@ -660,13 +660,17 @@ namespace OpenPmsDental {
 				if(HasLaterOrdinalClaims(createClaimDataWrapper)) {
 					//The program makes the secondary and tertiary only now, after Edit Claim's OK on the lead claim, then asks its questions (G14).
 					OpenPmsDentalBusiness.Api.ApiClaims.SetStepOthers(createClaimsFromProceduresRequest,claimLeadOrdinal.ClaimNum);
-					ClaimsRoutedCreate claimsRoutedCreateOthers=ClaimsAreaRouted.CreateClaims(createClaimsFromProceduresRequest,ClaimsApiQuestionL.Ask);
+					//Its questions: the medical EOB (G26; a file picked attached after it) and the next insurance's claims (a Print answer's claims
+					//printed by the program after it, ClaimsNextInsurance).
+					MedicalEobAsking medicalEobAsking=MedicalEobL.MakeAsking(ClaimsApiQuestionL.Ask);
+					ClaimsRoutedCreate claimsRoutedCreateOthers=ClaimsAreaRouted.CreateClaimsAsking(createClaimsFromProceduresRequest,medicalEobAsking.Ask);
 					if(claimsRoutedCreateOthers.ErrorText!="") {
 						LogClaimError(createClaimDataWrapper,claimsRoutedCreateOthers.ErrorText,isVerbose,Lan.g("ClaimL","Secondary Claim Error"));
 						return createClaimDataWrapper;
 					}
 					if(!claimsRoutedCreateOthers.IsCancelled) {
 						ReadBackCreated(createClaimDataWrapper,claimsRoutedCreateOthers);
+						MedicalEobL.AttachPicked(medicalEobAsking);
 					}
 				}
 			}

@@ -40,6 +40,8 @@ namespace OpenPmsDentalBusiness.Api {
 			"createClaimPaymentBatch",
 			//CLAIMS-MOVE-5 follow-up: Process Unsent Claims of the Next Insurance of the automatically processed ERAs (G25).
 			"applyNextInsuranceClaims",
+			//CLAIMS-MOVE-6 follow-up: a medical EOB file the program's picker chose, and Edit Claim's medical EOB prompt (G26).
+			"createClaimAttach",
 		};
 
 		///<summary>The operations of the setting's owner (getClaimsOwner, setClaimsOwner): Setup changes the setting through them once listed.</summary>

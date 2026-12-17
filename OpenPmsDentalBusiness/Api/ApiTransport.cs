@@ -651,7 +651,7 @@ namespace OpenPmsDentalBusiness.Api {
 			if(problemQuestion==null) {
 				return null;
 			}
-			string code=Clean(problemQuestion.Code,80,isCode:true);
+			string code=CleanQuestionCode(problemQuestion.Code);
 			List<(string label,string value)> listChoices=new List<(string,string)>();
 			foreach(ProblemQuestionChoicesItem problemQuestionChoicesItem in (problemQuestion.Choices??new List<ProblemQuestionChoicesItem>()).Take(ApiQuestion.ChoicesMax)) {
 				//G15: the specification's choice values have capitals (WaitingToSend, Yes, No): letters, digits and _ - . : only, bounded.
@@ -668,6 +668,15 @@ namespace OpenPmsDentalBusiness.Api {
 			//G15: the claims it names, positive, each once, bounded.
 			List<long> listClaimNums=(problemQuestion.ClaimNums??new List<long>()).Where(x => x>0).Distinct().Take(ApiQuestion.ClaimNumsMax).ToList();
 			return new ApiQuestion(code,CleanText(problemQuestion.Text,1000),listChoices,listClaimNums);
+		}
+
+		///<summary>A question's code, kept only when short and of a code's characters (a to z, 0 to 9, _) and dots: G26's medical EOB questions are
+		///per claim (medical_eob.{ClaimNum}, medical_eob_files.{ClaimNum}). "" otherwise.</summary>
+		internal static string CleanQuestionCode(string? code) {
+			if(string.IsNullOrEmpty(code) || code.Length>80 || code[0]=='.' || code[code.Length-1]=='.') {
+				return "";
+			}
+			return Clean(code.Replace('.','_'),80,isCode:true)=="" ? "" : code;
 		}
 
 		///<summary>API-SESSION-END (3.14): the EndedReason of a refused refresh (AuthRefreshRefused), kept only when short and of safe characters
