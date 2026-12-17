@@ -2962,6 +2962,20 @@ The design's three questions (section 9), answered the same day, each "(Recommen
 - **Modality: "Every window waits (Recommended)".** Like the program's own dialogs: nothing else in Open PMS can be clicked until the box
   is answered.
 
+## Galleries G-THEMED-MSGBOX, G-CH-AUTO-2, G-CLAIMS-MOVE and G-CH-AUTO-3 approved (2026-12-17)
+
+The owner approved four galleries at once: "Approve all 4".
+
+- **G-THEMED-MSGBOX:** every message box in the program's theme (title band, Fluent icon, body font, Accent default button), at 100% and
+  150%, and over a progress window ([THEMED-MSGBOX](../port-notes/THEMED-MSGBOX.md)).
+- **G-CH-AUTO-2:** Alerts as the clearinghouse work list ([CH-AUTO-2](../port-notes/CH-AUTO-2.md)).
+- **G-CLAIMS-MOVE:** the setting Legacy Open Dental claims, in the Clearinghouses window's Claims group
+  ([CLAIMS-MOVE-1](../port-notes/CLAIMS-MOVE-1.md)).
+- **G-CH-AUTO-3:** the attachment prompt when a procedure is completed, for the assistant and the provider
+  ([CH-AUTO-3](../port-notes/CH-AUTO-3.md)).
+
+Their pictures are rows of [approved.tsv](../../tests/WindowChecksTests/UiApproved/approved.tsv).
+
 ## Common rule: ask the owner about what is theirs to decide (2026-12-13)
 
 A prompt audit of the CLAUDE.md files found that the common rule "Ask the owner rather than assume" covered every
