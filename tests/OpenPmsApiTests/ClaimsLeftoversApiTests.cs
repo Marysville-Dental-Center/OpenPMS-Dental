@@ -168,5 +168,24 @@ namespace OpenPmsApi.Tests {
 			Assert.IsTrue(Fake.Calls.All(x => (bool)x.BodyJson!["ToSupplemental"]! && x.BodyJson!.AsObject().Count==1));
 		}
 		#endregion Overpaid and underpaid (E2)
+
+		#region Insurance adjustments (E3)
+		[TestMethod]
+		public void DeleteInsAdjustment_DeleteClaimProcWithTheRowsETag() {
+			Fake.AnswerJson("getClaimProc",new ClaimProc { ClaimProcNum=31 },"\"2\"");
+			AnswerNoContent("deleteClaimProc");
+			Assert.IsTrue(B.ClaimsLeftoversRouted.DeleteInsAdjustment(new B.ClaimProc { ClaimProcNum=31,Status=B.ClaimProcStatus.InsHist },out string errorText),errorText);
+			Assert.AreEqual("/claimprocs/31",Fake.Calls.Last().Path);
+			Assert.AreEqual("\"2\"",Fake.Calls.Last().IfMatch);
+		}
+
+		[TestMethod]
+		public void GapRefusalText_NamesTheGap() {
+			string text=B.ClaimsLeftoversRouted.GetGapRefusalText(B.ClaimsLeftoversRouted.GapInsAdj,"Adding an insurance adjustment");
+			StringAssert.StartsWith(text,"Adding an insurance adjustment is not available");
+			StringAssert.Contains(text,"gap G28");
+			Assert.IsFalse(text.Contains("Open Dental"),"Open PMS words only.");
+		}
+		#endregion Insurance adjustments (E3)
 	}
 }

@@ -37,7 +37,15 @@ namespace OpenPmsDental{
 			if(!MsgBox.Show("All",MsgBoxButtons.OKCancel,"Delete?")) {
 				return;
 			}
-			ClaimProcs.Delete(_claimProcCur);
+			//CLAIMS-MOVE-10 (E3): with the claims area served, the row through deleteClaimProc; the insurance edit log stays the program's.
+			bool isServed=OpenPmsDentalBusiness.Api.ApiClaims.IsClaimsAreaServed();
+			if(isServed && !ClaimsLeftoversRouted.DeleteInsAdjustment(_claimProcCur,out string errorText)) {
+				MessageBox.Show(this,errorText);
+				return;
+			}
+			if(!isServed) {
+				ClaimProcs.Delete(_claimProcCur);
+			}
 			InsEditPatLogs.MakeLogEntry(null,_claimProcCur,InsEditPatLogType.Adjustment);
 			DialogResult=DialogResult.OK;
 		}
@@ -48,6 +56,12 @@ namespace OpenPmsDental{
 				|| !textDedUsed.IsValid())
 			{
 				MessageBox.Show(Lan.g("All","Please fix data entry errors first."));
+				return;
+			}
+			//CLAIMS-MOVE-10 (E3): with the claims area served, no operation writes the row as this window does yet (gap G28): refused, nothing saved.
+			if(OpenPmsDentalBusiness.Api.ApiClaims.IsClaimsAreaServed()) {
+				MessageBox.Show(this,ClaimsLeftoversRouted.GetGapRefusalText(ClaimsLeftoversRouted.GapInsAdj,
+					IsNew ? "Adding an insurance adjustment" : "Changing an insurance adjustment"));
 				return;
 			}
 			_claimProcCur.ProcDate=PIn.Date(textDate.Text);

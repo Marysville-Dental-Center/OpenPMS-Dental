@@ -162,5 +162,24 @@ namespace OpenPmsDentalBusiness {
 			return true;
 		}
 		#endregion Overpaid and underpaid
+
+		#region Insurance Plan's adjustments
+		///<summary>E3: the gap of the Insurance Plan window's adjustments (Add, and an edit's save). The specification's adjustInsuranceBenefits sets
+		///the benefit year's totals (it subtracts the practice's own claims and makes the year's adjustment rows one), and updateClaimProc refuses
+		///adjustment rows, so neither writes the row as Edit Insurance Adjustment does (design section 8).</summary>
+		public const string GapInsAdj="G28";
+
+		///<summary>E3: Edit Insurance Adjustment's Delete (ClaimProcs.Delete) through deleteClaimProc. False with errorText when refused.</summary>
+		public static bool DeleteInsAdjustment(ClaimProc claimProc,out string errorText) {
+			errorText="";
+			try {
+				ApiClaims.DeleteClaimProc(claimProc.ClaimProcNum);
+				return true;
+			}
+			catch(ApiException ex) {
+				return Refused("deleteClaimProc","claim procedure "+Num(claimProc.ClaimProcNum),ex,out errorText);
+			}
+		}
+		#endregion Insurance Plan's adjustments
 	}
 }
