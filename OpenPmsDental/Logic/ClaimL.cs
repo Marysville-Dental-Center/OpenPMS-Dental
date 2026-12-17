@@ -614,7 +614,8 @@ namespace OpenPmsDental {
 				MsgBox.Show(claimsRoutedCreate.ListMessages[i]);
 			}
 			if(claimsRoutedCreate.PartialErrorText!="") {
-				string title=claimsRoutedCreate.PartialErrorTitle!="" ? claimsRoutedCreate.PartialErrorTitle : Lan.g("ClaimL","Tertiary Claim Error");
+				//267e456: "Secondary Claim Error" or "Tertiary Claim Error", for every claim refused after another, on every path.
+				string title=claimsRoutedCreate.PartialErrorTitle!="" ? claimsRoutedCreate.PartialErrorTitle : Lan.g("ClaimL","Claim Error");
 				LogClaimError(createClaimDataWrapper,claimsRoutedCreate.PartialErrorText,isVerbose,title);
 			}
 			createClaimDataWrapper.CountClaimsCreated+=claimsRoutedCreate.ListClaims.Count;

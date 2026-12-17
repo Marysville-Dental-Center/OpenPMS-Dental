@@ -437,6 +437,8 @@ namespace OpenPmsDental {
 			ClaimProc claimProc=(ClaimProc)gridPayments.ListGridRows[e.Row].Tag;
 			using FormClaimProc formClaimProc=new FormClaimProc(claimProc,null,_family,_patient,_listInsPlans,listClaimProcHists,ref listClaimProcHistsLoop,_listPatPlans,false,_listInsSubs);
 			formClaimProc.IsInClaim=true;
+			//CLAIMS-MOVE-13 follow-up (D23, OpenPMS-Dental-API d4c17a0): served, receiveEraClaim writes the window's logs for the rows changed here.
+			formClaimProc.IsLogTheApis=EraClaimPayRouted!=null;
 			//no need to worry about permissions here
 			formClaimProc.ShowDialog();//Modal because this window can change information.
 			if(formClaimProc.DialogResult!=DialogResult.OK){

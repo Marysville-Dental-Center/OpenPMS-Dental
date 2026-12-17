@@ -280,8 +280,8 @@ namespace OpenPmsApi.Tests {
 			StringAssert.Contains(MethodBody(ReadSource("OpenPmsDental","Forms","FormClaimPayTotal.cs"),"private void gridMain_CellDoubleClick("),
 				"formClaimProc.IsLogTheApis=IsServed;");
 			StringAssert.Contains(ReadSource("OpenPmsDental","Forms","FormClaimPayPreAuth.cs"),"formClaimProc.IsLogTheApis=IsServed;");
-			Assert.IsFalse(ReadSource("OpenPmsDental","Forms","FormEtrans835ClaimPay.cs").Contains("IsLogTheApis"),
-				"receiveEraClaim does not state the window's logs: the ERA window keeps its own.");
+			StringAssert.Contains(ReadSource("OpenPmsDental","Forms","FormEtrans835ClaimPay.cs"),"formClaimProc.IsLogTheApis=EraClaimPayRouted!=null;",
+				"D23 (d4c17a0): served, receiveEraClaim writes the window's logs, so the ERA window writes none of its own.");
 			string bodyAsk=MethodBody(ReadSource("OpenPmsDental","Logic","ClaimsApiQuestionL.cs"),"public static string? Ask(");
 			StringAssert.Contains(bodyAsk,"There are ICD-9 codes attached to a procedure.  Would you like to send the claim without the ICD-9 codes? ");
 			AssertBefore(bodyAsk,"if(apiQuestion.Code==CodeOverpaidProcedures) {","return null;");
