@@ -456,6 +456,9 @@ namespace OpenPmsDental {
 			if(_dictPayStaged.Count==0) {
 				return true;
 			}
+			if(IsRefusedWhileServed("G23")) {//CLAIMS-MOVE-7: receiveClaimPayment does not take the typed rows yet; nothing is written
+				return false;
+			}
 			List<ClaimProc> listStaged=PayInPlace_GetStagedInOrder();
 			List<ClaimPayEntryRow> listRows=new List<ClaimPayEntryRow>();
 			for(int i=0;i<listStaged.Count;i++) {

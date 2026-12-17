@@ -48,7 +48,9 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   writes it, the API makes, sends and receives claims once it serves the claims area (a later release of the API); until then nothing
   changes. On, Open PMS keeps doing it with every clearinghouse, as before. With the API serving claims, Clearinghouses lists only the
   OpenPMS API connection ([how-to](../how-to/send-claims-through-the-openpms-api.md#who-makes-the-claims-legacy-open-dental-claims);
-  [design](../specs/claims-move-program.md); [port note CLAIMS-MOVE-1](../port-notes/CLAIMS-MOVE-1.md)).
+  [design](../specs/claims-move-program.md); [port note CLAIMS-MOVE-1](../port-notes/CLAIMS-MOVE-1.md)). With the API serving claims, Edit
+  Claim's save, Split, the Claim Procedure window and the insurance payment windows go through it; what it cannot take yet (typed
+  payments, Finalize Payment, Create Check) says so and writes nothing ([port note CLAIMS-MOVE-7](../port-notes/CLAIMS-MOVE-7.md)).
 - **Claims to Send says what kind of failure a claim had**: a failed claim's reason starts with its kind (the payer's site was down, the
   payer refused it, it may be with the payer, the site needs a person, the OpenPMS API could not work the site) and whether it goes again
   by itself, before the OpenPMS API's own reason; Retry's question says the same, and a held claim waiting for its attachments says so

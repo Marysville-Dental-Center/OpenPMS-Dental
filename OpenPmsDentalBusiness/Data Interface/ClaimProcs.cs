@@ -1734,6 +1734,9 @@ namespace OpenPmsDentalBusiness{
 		///<summary>Attaches claimprocs to the specified claimPayment. Updates all claimprocs on a claim with one query.
 		///It also updates their DateCP's to match the claimpayment date.  Returns the number of rows that were changed via the UPDATE query.</summary>
 		public static long AttachToPayment(long claimNum,long claimPaymentNum,DateTime date,int paymentRow) {
+			if(Api.ApiClaims.IsClaimsAreaServed()) {//CLAIMS-MOVE-7: attachClaimsToClaimPayment (the payment's date) and the claim's row.
+				return ClaimsEditRouted.AttachToPayment(claimNum,claimPaymentNum,paymentRow);
+			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetLong(MethodBase.GetCurrentMethod(),claimNum,claimPaymentNum,date,paymentRow);
 			}
@@ -1755,6 +1758,10 @@ namespace OpenPmsDentalBusiness{
 				return;
 			}
 			if(listClaimNums==null || listClaimNums.Count==0) {
+				return;
+			}
+			if(Api.ApiClaims.IsClaimsAreaServed()) {//CLAIMS-MOVE-7: detachClaimsFromClaimPayment, as the program detaches them (both updates below).
+				Api.ApiClaims.DetachClaimsFromClaimPayment(claimPaymentNum,listClaimNums);
 				return;
 			}
 			string command="UPDATE claimproc SET "
@@ -3225,6 +3232,10 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary>For moving rows up and down the batch insurance window.</summary>
 		public static void SetPaymentRow(long claimNum,long claimPaymentNum,int paymentRow) {
+			if(Api.ApiClaims.IsClaimsAreaServed()) {//CLAIMS-MOVE-7: setClaimPaymentRowOrder.
+				Api.ApiClaims.SetClaimPaymentRowOrder(claimPaymentNum,new List<(long,int)> { (claimNum,paymentRow) });
+				return;
+			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),claimNum,claimPaymentNum,paymentRow);
 				return;
@@ -3243,6 +3254,10 @@ namespace OpenPmsDentalBusiness{
 				return;
 			}
 			if(listClaimNums==null || listClaimNums.Count==0 || listPaymentRows==null || listClaimNums.Count!=listPaymentRows.Count) {
+				return;
+			}
+			if(Api.ApiClaims.IsClaimsAreaServed()) {//CLAIMS-MOVE-7: setClaimPaymentRowOrder, every row in one call.
+				Api.ApiClaims.SetClaimPaymentRowOrder(claimPaymentNum,listClaimNums.Select((x,i) => (x,listPaymentRows[i])).ToList());
 				return;
 			}
 			string command="UPDATE claimproc SET PaymentRow=(CASE ClaimNum ";

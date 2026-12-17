@@ -1,0 +1,133 @@
+// CLAIMS-MOVE-7 (docs/specs/claims-move-program.md, sections 4.3, 4.5 and 6): Edit Claim, the Claim Procedure window and the insurance payment
+// windows through the OpenPMS API: the claim saved (saveClaimEdit) or split (splitClaim), a claim procedure saved (saveClaimProc) or deleted
+// (deleteClaimProc), an insurance payment made, changed or deleted (createClaimPayment, updateClaimPayment, deleteClaimPayment), claims attached to
+// or detached from it and their order (attachClaimsToClaimPayment, detachClaimsFromClaimPayment, setClaimPaymentRowOrder), and a claim tracking
+// entry changed (updateClaimTracking). Each write on a row sends the row's ETag, read with its get operation just before.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json.Nodes;
+
+namespace OpenPmsDentalBusiness.Api {
+	public static partial class ApiClaims {
+		#region Edit Claim
+		///<summary>The claim's ETag, read now (getClaim).</summary>
+		private static string GetClaimETag(long claimNum) {
+			return Send<Claim>(new ApiCall(ApiOperations.GetClaim) { PathValues=PathClaim(claimNum) }).ETag;
+		}
+
+		///<summary>saveClaimEdit with the claim's ETag read now: jsonObjectSave is a ClaimEditSave (as JSON, so a blank date is sent as null, which
+		///clears it); the API's questions are asked through funcAsk and the request sent again with the answers. Null when staff cancelled a question.
+		///Throws ApiException.</summary>
+		public static Claim? SaveClaimEdit(long claimNum,JsonObject jsonObjectSave,Func<ApiQuestion,string?> funcAsk) {
+			string eTag=GetClaimETag(claimNum);
+			return SendAnswering(dictAnswers => {
+				JsonObject jsonObjectBody=(JsonObject)jsonObjectSave.DeepClone();
+				if(dictAnswers!=null) {
+					JsonObject jsonObjectAnswers=new JsonObject();
+					foreach(KeyValuePair<string,string> pair in dictAnswers) {
+						jsonObjectAnswers[pair.Key]=pair.Value;
+					}
+					jsonObjectBody["Answers"]=jsonObjectAnswers;
+				}
+				return Send<Claim>(new ApiCall(ApiOperations.SaveClaimEdit) { PathValues=PathClaim(claimNum),IfMatch=eTag,Body=jsonObjectBody }).Value
+					?? new Claim();
+			},funcAsk);
+		}
+
+		///<summary>splitClaim: the procedures leave the claim for a new claim, as the program's InsertSplitClaim makes it. Throws ApiException (409 when
+		///a procedure is not on the claim, has a payment, or would leave the claim empty).</summary>
+		public static ClaimSplitResult SplitClaim(long claimNum,List<long> listProcNums) {
+			return Send<ClaimSplitResult>(new ApiCall(ApiOperations.SplitClaim) { PathValues=PathClaim(claimNum),
+				Body=new SplitClaimRequest { ProcNums=Distinct(listProcNums) } }).Value ?? new ClaimSplitResult();
+		}
+		#endregion Edit Claim
+
+		#region Claim procedures
+		private static Dictionary<string,long> PathClaimProc(long claimProcNum) {
+			return new Dictionary<string,long> { { "ClaimProcNum",claimProcNum } };
+		}
+
+		///<summary>saveClaimProc with the row's ETag read now (getClaimProc): jsonObjectUpdate is a ClaimProcUpdate (as JSON: a blank date is null).
+		///Throws ApiException.</summary>
+		public static ClaimProc? SaveClaimProc(long claimProcNum,JsonObject jsonObjectUpdate) {
+			Dictionary<string,long> dictPath=PathClaimProc(claimProcNum);
+			string eTag=Send<ClaimProc>(new ApiCall(ApiOperations.GetClaimProc) { PathValues=dictPath }).ETag;
+			return Send<ClaimProc>(new ApiCall(ApiOperations.SaveClaimProc) { PathValues=dictPath,IfMatch=eTag,Body=jsonObjectUpdate }).Value;
+		}
+
+		///<summary>deleteClaimProc with the row's ETag read now. Throws ApiException (409 with the program's words when refused).</summary>
+		public static void DeleteClaimProc(long claimProcNum) {
+			Dictionary<string,long> dictPath=PathClaimProc(claimProcNum);
+			string eTag=Send<ClaimProc>(new ApiCall(ApiOperations.GetClaimProc) { PathValues=dictPath }).ETag;
+			Send<ApiEmpty>(new ApiCall(ApiOperations.DeleteClaimProc) { PathValues=dictPath,IfMatch=eTag });
+		}
+		#endregion Claim procedures
+
+		#region Insurance payments
+		private static Dictionary<string,long> PathClaimPayment(long claimPaymentNum) {
+			return new Dictionary<string,long> { { "ClaimPaymentNum",claimPaymentNum } };
+		}
+
+		private static string GetClaimPaymentETag(long claimPaymentNum) {
+			return Send<ClaimPayment>(new ApiCall(ApiOperations.GetClaimPayment) { PathValues=PathClaimPayment(claimPaymentNum) }).ETag;
+		}
+
+		///<summary>createClaimPayment: a payment with nothing attached (partial), as the program's insert. jsonObjectCreate is a ClaimPaymentCreate.
+		///Throws ApiException.</summary>
+		public static ClaimPayment CreateClaimPayment(JsonObject jsonObjectCreate) {
+			return Send<ClaimPayment>(new ApiCall(ApiOperations.CreateClaimPayment) { Body=jsonObjectCreate }).Value ?? new ClaimPayment();
+		}
+
+		///<summary>updateClaimPayment with the payment's ETag read now: jsonObjectUpdate is a ClaimPaymentUpdate. Throws ApiException.</summary>
+		public static ClaimPayment? UpdateClaimPayment(long claimPaymentNum,JsonObject jsonObjectUpdate) {
+			return Send<ClaimPayment>(new ApiCall(ApiOperations.UpdateClaimPayment) { PathValues=PathClaimPayment(claimPaymentNum),
+				IfMatch=GetClaimPaymentETag(claimPaymentNum),Body=jsonObjectUpdate }).Value;
+		}
+
+		///<summary>deleteClaimPayment with the payment's ETag read now: the program's delete (its claim procedures detached, an automatic deposit
+		///removed, the security log). Throws ApiException (409 while an EOB is attached or the payment is on a deposit).</summary>
+		public static void DeleteClaimPayment(long claimPaymentNum) {
+			Send<ApiEmpty>(new ApiCall(ApiOperations.DeleteClaimPayment) { PathValues=PathClaimPayment(claimPaymentNum),
+				IfMatch=GetClaimPaymentETag(claimPaymentNum) });
+		}
+
+		///<summary>attachClaimsToClaimPayment with the payment's ETag read now: the claims' received, unattached rows attached as the batch window
+		///attaches them. Throws ApiException.</summary>
+		public static ClaimPayment? AttachClaimsToClaimPayment(long claimPaymentNum,List<long> listClaimNums) {
+			return Send<ClaimPayment>(new ApiCall(ApiOperations.AttachClaimsToClaimPayment) { PathValues=PathClaimPayment(claimPaymentNum),
+				IfMatch=GetClaimPaymentETag(claimPaymentNum),Body=new AttachClaimsToClaimPaymentRequest { ClaimNums=Distinct(listClaimNums) } }).Value;
+		}
+
+		///<summary>detachClaimsFromClaimPayment with the payment's ETag read now: the claims' rows leave the payment as the program detaches them.
+		///Throws ApiException (409 while the payment is on a deposit).</summary>
+		public static ClaimPayment? DetachClaimsFromClaimPayment(long claimPaymentNum,List<long> listClaimNums) {
+			return Send<ClaimPayment>(new ApiCall(ApiOperations.DetachClaimsFromClaimPayment) { PathValues=PathClaimPayment(claimPaymentNum),
+				IfMatch=GetClaimPaymentETag(claimPaymentNum),Body=new DetachClaimsFromClaimPaymentRequest { ClaimNums=Distinct(listClaimNums) } }).Value;
+		}
+
+		///<summary>setClaimPaymentRowOrder: each listed claim's rows on the payment get its row (ClaimProcs.SetPaymentRow); claims not listed keep
+		///theirs. Nothing is sent for an empty list.</summary>
+		public static void SetClaimPaymentRowOrder(long claimPaymentNum,List<(long claimNum,int paymentRow)> listRows) {
+			List<SetClaimPaymentRowOrderRequestRowsItem> listItems=listRows.Where(x => x.claimNum>0)
+				.Select(x => new SetClaimPaymentRowOrderRequestRowsItem { ClaimNum=x.claimNum,PaymentRow=x.paymentRow }).ToList();
+			if(listItems.Count==0) {
+				return;
+			}
+			Send<ApiEmpty>(new ApiCall(ApiOperations.SetClaimPaymentRowOrder) { PathValues=PathClaimPayment(claimPaymentNum),
+				Body=new SetClaimPaymentRowOrderRequest { Rows=listItems } });
+		}
+		#endregion Insurance payments
+
+		#region Claim tracking
+		///<summary>updateClaimTracking with the entry's ETag read now (getClaimTracking). Throws ApiException.</summary>
+		public static ClaimTracking? UpdateClaimTracking(long claimTrackingNum,ClaimTrackingUpdate claimTrackingUpdate) {
+			Dictionary<string,long> dictPath=new Dictionary<string,long> { { "ClaimTrackingNum",claimTrackingNum } };
+			string eTag=Send<ClaimTracking>(new ApiCall(ApiOperations.GetClaimTracking) { PathValues=dictPath }).ETag;
+			return Send<ClaimTracking>(new ApiCall(ApiOperations.UpdateClaimTracking) { PathValues=dictPath,IfMatch=eTag,Body=claimTrackingUpdate }).Value;
+		}
+		#endregion Claim tracking
+	}
+}

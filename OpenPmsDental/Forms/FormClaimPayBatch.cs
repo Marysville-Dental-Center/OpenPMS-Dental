@@ -320,7 +320,14 @@ namespace OpenPmsDental{
 				return;
 			}
 			List<ClaimPaySplit> listClaimPaySplits=gridAttached.SelectedTags<ClaimPaySplit>();
-			ClaimProcs.DetachFromPayment(listClaimPaySplits.Select(x => x.ClaimNum).ToList(),_claimPayment.ClaimPaymentNum);
+			try {
+				ClaimProcs.DetachFromPayment(listClaimPaySplits.Select(x => x.ClaimNum).ToList(),_claimPayment.ClaimPaymentNum);
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {//CLAIMS-MOVE-7: detachClaimsFromClaimPayment refused (a payment on a deposit)
+				OpenPmsDentalBusiness.Api.ApiLog.Write("CLAIMS-MOVE: detachClaimsFromClaimPayment for payment "+_claimPayment.ClaimPaymentNum+": "+ex.ToLogLine());
+				MessageBox.Show(this,ClaimsAreaRouted.GetUserText(ex));
+				return;
+			}
 			_listDetachedClaims.AddRange(listClaimPaySplits);
 			FillGrids(false);
 			bool didReorder=false;
@@ -580,7 +587,7 @@ namespace OpenPmsDental{
 				//this delete button already disabled if no permission
 			}
 			try{
-				ClaimPayments.Delete(_claimPayment);
+				ClaimPaymentsRouted.Delete(_claimPayment);//CLAIMS-MOVE-7: deleteClaimPayment with the claims area served
 			}
 			catch(ApplicationException ex){
 				MessageBox.Show(ex.Message);
@@ -622,7 +629,9 @@ namespace OpenPmsDental{
 				return;
 			}
 			if(_isDeleting){//This is here because the delete button could also set this.
-				SecurityLogs.MakeLogEntry(EnumPermType.InsPayEdit,0,"Claim Payment Deleted: "+_claimPayment.ClaimPaymentNum);
+				if(!ClaimPaymentsRouted.IsLogTheApis()) {//CLAIMS-MOVE-7: deleteClaimPayment writes it
+					SecurityLogs.MakeLogEntry(EnumPermType.InsPayEdit,0,"Claim Payment Deleted: "+_claimPayment.ClaimPaymentNum);
+				}
 				return;
 			}
 			if(IsDisposed) {//This should only happen if interupted by an Auto-Logoff.
@@ -639,7 +648,7 @@ namespace OpenPmsDental{
 					}
 					_claimPayment.IsPartial=false;
 					try {
-						ClaimPayments.Update(_claimPayment);
+						ClaimPaymentsRouted.Update(_claimPayment);//CLAIMS-MOVE-7: updateClaimPayment; IsPartial follows the amounts (gap G21)
 					}
 					catch(ApplicationException ex) {
 						MessageBox.Show(ex.Message);

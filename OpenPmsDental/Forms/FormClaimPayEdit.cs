@@ -684,14 +684,18 @@ namespace OpenPmsDental{
 			ClaimPaymentCur.BankBranch=textBankBranch.Text;
 			ClaimPaymentCur.CarrierName=textCarrierName.Text;
 			ClaimPaymentCur.Note=textNote.Text;
+			//CLAIMS-MOVE-7: with the claims area served, the payment through createClaimPayment or updateClaimPayment, which write its security log and
+			//keep its claim procedures' dates (gap G21); the window then writes neither.
+			bool isLogTheApis=ClaimPaymentsRouted.IsLogTheApis();
 			if(IsNew) {
 				try{
-					ClaimPayments.Insert(ClaimPaymentCur);//error thrown if trying to change amount and already attached to a deposit.
+					ClaimPaymentsRouted.Insert(ClaimPaymentCur);//error thrown if trying to change amount and already attached to a deposit.
 				}
 				catch(ApplicationException ex){
 					MessageBox.Show(ex.Message);
 					return;
 				}
+				if(!isLogTheApis)
 				SecurityLogs.MakeLogEntry(EnumPermType.InsPayCreate,0,
 					Lan.g(this,"Carrier Name: ")+ClaimPaymentCur.CarrierName+", "
 					+Lan.g(this,"Total Amount: ")+ClaimPaymentCur.CheckAmt.ToStringNetFx("c")+", "
@@ -700,13 +704,16 @@ namespace OpenPmsDental{
 				}
 			else {
 				try {
-					ClaimPayments.Update(ClaimPaymentCur);//error thrown if trying to change amount and already attached to a deposit.
+					ClaimPaymentsRouted.Update(ClaimPaymentCur);//error thrown if trying to change amount and already attached to a deposit.
 				}
 				catch(ApplicationException ex) {
 					MessageBox.Show(ex.Message);
 					return;
 				}
-				if(IsCreateLogEntry) { //need a InsPayCreate Log entry because it just was pre-inserted.
+				if(isLogTheApis) {
+					//The API's update wrote it.
+				}
+				else if(IsCreateLogEntry) { //need a InsPayCreate Log entry because it just was pre-inserted.
 					SecurityLogs.MakeLogEntry(EnumPermType.InsPayCreate,0,
 						Lan.g(this,"Carrier Name: ")+ClaimPaymentCur.CarrierName+", "
 						+Lan.g(this,"Total Amount: ")+ClaimPaymentCur.CheckAmt.ToStringNetFx("c")+", "
@@ -722,7 +729,9 @@ namespace OpenPmsDental{
 						+"ClaimPaymentNum: "+ClaimPaymentCur.ClaimPaymentNum);//Column name, not translated.
 				}
 			}
-			ClaimProcs.SynchDateCP(ClaimPaymentCur.ClaimPaymentNum,ClaimPaymentCur.CheckDate);
+			if(!isLogTheApis) {
+				ClaimProcs.SynchDateCP(ClaimPaymentCur.ClaimPaymentNum,ClaimPaymentCur.CheckDate);
+			}
 			DialogResult=DialogResult.OK;
 		}
 

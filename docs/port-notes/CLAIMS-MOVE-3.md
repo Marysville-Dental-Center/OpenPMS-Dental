@@ -22,5 +22,5 @@ With the claims switch true, each writer sends one operation for the whole selec
 
 ## Not done here
 
-- **Editing an existing tracking entry** with the switch true is refused with a message until the client can read the entry's ETag
-  (gap C4).
+- **Editing an existing tracking entry** with the switch true: built in [CLAIMS-MOVE-7](CLAIMS-MOVE-7.md) (gap C4 answered); one that
+  changes the claim's status waits for gap G24.

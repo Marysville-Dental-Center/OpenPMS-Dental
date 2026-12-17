@@ -1198,6 +1198,15 @@ namespace OpenPmsDental {
 					return;
 				}
 			}
+			if(OpenPmsDentalBusiness.Api.ApiClaims.IsClaimsAreaServed()) {//CLAIMS-MOVE-7: deleteClaimProc (its checks and the transfers' removal)
+				if(!ClaimsEditRouted.DeleteClaimProc(_claimProc,out string errorText)) {
+					MessageBox.Show(errorText);
+					return;
+				}
+				_claimProc.DoDelete=true;
+				DialogResult=DialogResult.OK;
+				return;
+			}
 			try {
 				ClaimProcs.DeleteAfterValidating(_claimProc);
 			}
@@ -1322,6 +1331,9 @@ namespace OpenPmsDental {
 				}
 			}
 			_claimProc.ClaimPaymentTracking=comboPayTracker.SelectedIndex==0 ? 0 : _listDefsPayTracks[comboPayTracker.SelectedIndex-1].DefNum;
+			//CLAIMS-MOVE-7: with the claims area served, the row (and what follows its update: the supplemental transfers, the Canadian labs' status,
+			//the window's security log) through saveClaimProc; the blue book log and the procedure stay the program's.
+			bool isServedSave=_doSaveToDb && OpenPmsDentalBusiness.Api.ApiClaims.IsClaimsAreaServed();
 			if(_doSaveToDb) {
 				//Fix pre-auth statuses.
 				Claim claim=Claims.GetClaim(_claimProc.ClaimNum);
@@ -1329,22 +1341,32 @@ namespace OpenPmsDental {
 						_claimProc.Status=ClaimProcStatus.Preauth;//change the status to preauth.
 						MsgBox.Show(this,"Status of procedure was changed back to preauth to match status of claim.");
 				}
+				if(isServedSave && !ClaimsEditRouted.SaveClaimProc(_claimProc,out string errorText)) {
+					MessageBox.Show(errorText);
+					return;
+				}
 				InsBlueBookLog insBlueBookLog=BlueBookEstimateData_.CreateInsBlueBookLog(_claimProc);
 				if(insBlueBookLog!=null) {
 					InsBlueBookLogs.Insert(insBlueBookLog);
 				}
-				ClaimProcs.Update(_claimProc,_claimProcOld);
-				if(ClaimProcCrud.UpdateComparison(_claimProc,_claimProcOld)) {
-					ClaimProcs.RemoveSupplementalTransfersForClaims(_claimProc.ClaimNum);
-				}
-				if(_claimProc.Status!=_claimProcOld.Status && IsProc) {
-					//We must update the DB such that any associated Canadian labs have the same status as their parent claimproc.
-					//If we do not do this then ClaimProcs.CanadianLabBaseEstHelper(...) will fail to match and will not update any existing lab claimpros either.
-					//Instead it would insert an new lab claim proc with the parents new claim procs status.
-					ClaimProcs.UpdatePertinentLabStatuses(_claimProc,_insPlan);//Checks for Canada, simply returns if not.
+				if(!isServedSave) {//served: saveClaimProc wrote the row, the transfers' removal and the labs' status
+					ClaimProcs.Update(_claimProc,_claimProcOld);
+					if(ClaimProcCrud.UpdateComparison(_claimProc,_claimProcOld)) {
+						ClaimProcs.RemoveSupplementalTransfersForClaims(_claimProc.ClaimNum);
+					}
+					if(_claimProc.Status!=_claimProcOld.Status && IsProc) {
+						//We must update the DB such that any associated Canadian labs have the same status as their parent claimproc.
+						//If we do not do this then ClaimProcs.CanadianLabBaseEstHelper(...) will fail to match and will not update any existing lab claimpros either.
+						//Instead it would insert an new lab claim proc with the parents new claim procs status.
+						ClaimProcs.UpdatePertinentLabStatuses(_claimProc,_insPlan);//Checks for Canada, simply returns if not.
+					}
 				}
 				//Open Dental 25.4: billing this claimproc to insurance again clears the procedure's own Do Not Bill to Ins decision (audited).
 				Procedures.ClearNoBillInsForBilledClaimProc(_procedure,_claimProcOld,_claimProc);
+				if(isServedSave) {//the API wrote the window's logs and audit entries with the row
+					DialogResult=DialogResult.OK;
+					return;
+				}
 			}//otherwise, the change to db will be made by calling class
 			//there is no functionality here for insert cur, because all claimprocs are
 			//created before editing.

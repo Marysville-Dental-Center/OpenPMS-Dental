@@ -1,0 +1,422 @@
+// CLAIMS-MOVE-7 (docs/specs/claims-move-program.md, sections 4.3, 4.5 and 6): Edit Claim's, the Claim Procedure window's and the insurance payment
+// windows' writes with the claims area served by the OpenPMS API. Each sends the program's whole row as the program's own write does (a blank
+// date as null, which clears it), then leaves the caller's objects as the program's code leaves them, reading back from the database what the API
+// changed. With the area not served the program's own code runs, unchanged.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using OpenPmsDentalBusiness.Api;
+
+namespace OpenPmsDentalBusiness {
+	public static class ClaimsEditRouted {
+		///<summary>Gap G20 (design section 8): the claim's columns Edit Claim saves that saveClaimEdit's ClaimUpdate does not take. A save that would
+		///change one of them is refused with the area served until the specification takes them; the others are sent.</summary>
+		public static string[] FieldsNotCarried { get; }=new[] { "CorrectionType","ClaimIdentifier","OrigRefNum","AttachedImages","AttachedModels" };
+
+		#region The rows as the API's update bodies
+		///<summary>The program's money as the API's (a decimal; a value no decimal holds is sent as 0, which the API refuses as the program would not
+		///have stored it).</summary>
+		private static decimal Money(double value) {
+			if(double.IsNaN(value) || double.IsInfinity(value) || Math.Abs(value)>7.9e27) {
+				return 0;
+			}
+			return (decimal)value;
+		}
+
+		private static DateOnly? Date(DateTime date) {
+			return date.Year<1880 ? (DateOnly?)null : DateOnly.FromDateTime(date);
+		}
+
+		///<summary>The model as JSON, with each named date blank in the program (before 1880) written as null, so the API clears it as the program's
+		///whole-row write does.</summary>
+		private static JsonObject ToJson(object model,IEnumerable<(string name,DateTime date)> listDates) {
+			JsonObject jsonObject=(JsonObject)JsonSerializer.SerializeToNode(model,model.GetType(),ApiJson.Options)!;
+			foreach((string name,DateTime date) in listDates) {
+				if(date.Year<1880) {
+					jsonObject[name]=null;
+				}
+			}
+			return jsonObject;
+		}
+
+		///<summary>Every column of the claim that saveClaimEdit's ClaimUpdate takes, as the program's Claims.Update writes the whole row. The totals
+		///are the API's to compute; FieldsNotCarried are not in it.</summary>
+		public static JsonObject MakeClaimUpdateJson(Claim claim) {
+			ClaimUpdate claimUpdate=new ClaimUpdate {
+				PatNum=claim.PatNum,DateService=Date(claim.DateService),DateSent=Date(claim.DateSent),ClaimStatus=claim.ClaimStatus,
+				DateReceived=Date(claim.DateReceived),PlanNum=claim.PlanNum,ProvTreat=claim.ProvTreat,PreAuthString=claim.PreAuthString,
+				IsProsthesis=claim.IsProsthesis,PriorDate=Date(claim.PriorDate),ReasonUnderPaid=claim.ReasonUnderPaid,ClaimNote=claim.ClaimNote,
+				ClaimType=claim.ClaimType,ProvBill=claim.ProvBill,ReferringProv=claim.ReferringProv,RefNumString=claim.RefNumString,
+				PlaceService=claim.PlaceService.ToString(),AccidentRelated=claim.AccidentRelated,AccidentDate=Date(claim.AccidentDate),
+				AccidentST=claim.AccidentST,EmployRelated=claim.EmployRelated.ToString(),IsOrtho=claim.IsOrtho,OrthoRemainM=claim.OrthoRemainM,
+				OrthoDate=Date(claim.OrthoDate),PatRelat=claim.PatRelat.ToString(),PlanNum2=claim.PlanNum2,PatRelat2=claim.PatRelat2.ToString(),
+				Radiographs=claim.Radiographs,ClinicNum=claim.ClinicNum,ClaimForm=claim.ClaimForm,AttachedFlags=claim.AttachedFlags,
+				AttachmentID=claim.AttachmentID,CanadianMaterialsForwarded=claim.CanadianMaterialsForwarded,
+				CanadianReferralProviderNum=claim.CanadianReferralProviderNum,CanadianReferralReason=claim.CanadianReferralReason,
+				CanadianIsInitialLower=claim.CanadianIsInitialLower,CanadianDateInitialLower=Date(claim.CanadianDateInitialLower),
+				CanadianMandProsthMaterial=claim.CanadianMandProsthMaterial,CanadianIsInitialUpper=claim.CanadianIsInitialUpper,
+				CanadianDateInitialUpper=Date(claim.CanadianDateInitialUpper),CanadianMaxProsthMaterial=claim.CanadianMaxProsthMaterial,
+				InsSubNum=claim.InsSubNum,InsSubNum2=claim.InsSubNum2,CanadaTransRefNum=claim.CanadaTransRefNum,
+				CanadaEstTreatStartDate=Date(claim.CanadaEstTreatStartDate),CanadaInitialPayment=Money(claim.CanadaInitialPayment),
+				CanadaPaymentMode=claim.CanadaPaymentMode,CanadaTreatDuration=claim.CanadaTreatDuration,
+				CanadaNumAnticipatedPayments=claim.CanadaNumAnticipatedPayments,CanadaAnticipatedPayAmount=Money(claim.CanadaAnticipatedPayAmount),
+				PriorAuthorizationNumber=claim.PriorAuthorizationNumber,SpecialProgramCode=claim.SpecialProgramCode.ToString(),
+				UniformBillType=claim.UniformBillType,MedType=claim.MedType.ToString(),AdmissionTypeCode=claim.AdmissionTypeCode,
+				AdmissionSourceCode=claim.AdmissionSourceCode,PatientStatusCode=claim.PatientStatusCode,CustomTracking=claim.CustomTracking,
+				DateResent=Date(claim.DateResent),ProvOrderOverride=claim.ProvOrderOverride,OrthoTotalM=claim.OrthoTotalM,
+				ShareOfCost=Money(claim.ShareOfCost),OrderingReferralNum=claim.OrderingReferralNum,DateSentOrig=Date(claim.DateSentOrig),
+				DateIllnessInjuryPreg=Date(claim.DateIllnessInjuryPreg),DateIllnessInjuryPregQualifier=claim.DateIllnessInjuryPregQualifier.ToString(),
+				DateOther=Date(claim.DateOther),DateOtherQualifier=claim.DateOtherQualifier.ToString(),IsOutsideLab=claim.IsOutsideLab,
+				Narrative=claim.Narrative,
+			};
+			return ToJson(claimUpdate,new[] { ("DateService",claim.DateService),("DateSent",claim.DateSent),("DateReceived",claim.DateReceived),
+				("PriorDate",claim.PriorDate),("AccidentDate",claim.AccidentDate),("OrthoDate",claim.OrthoDate),
+				("CanadianDateInitialLower",claim.CanadianDateInitialLower),("CanadianDateInitialUpper",claim.CanadianDateInitialUpper),
+				("CanadaEstTreatStartDate",claim.CanadaEstTreatStartDate),("DateResent",claim.DateResent),("DateSentOrig",claim.DateSentOrig),
+				("DateIllnessInjuryPreg",claim.DateIllnessInjuryPreg),("DateOther",claim.DateOther) });
+		}
+
+		///<summary>Every column of the claim procedure that ClaimProcUpdate takes, as the program's ClaimProcs.Update writes the whole row (its keys,
+		///DateEntry and the security columns are the API's).</summary>
+		public static JsonObject MakeClaimProcUpdateJson(ClaimProc claimProc) {
+			ClaimProcUpdate claimProcUpdate=new ClaimProcUpdate {
+				ProvNum=claimProc.ProvNum,FeeBilled=Money(claimProc.FeeBilled),InsPayEst=Money(claimProc.InsPayEst),DedApplied=Money(claimProc.DedApplied),
+				Status=claimProc.Status.ToString(),InsPayAmt=Money(claimProc.InsPayAmt),Remarks=claimProc.Remarks,ClaimPaymentNum=claimProc.ClaimPaymentNum,
+				DateCP=Date(claimProc.DateCP),WriteOff=Money(claimProc.WriteOff),CodeSent=claimProc.CodeSent,AllowedOverride=Money(claimProc.AllowedOverride),
+				Percentage=claimProc.Percentage,PercentOverride=claimProc.PercentOverride,CopayAmt=Money(claimProc.CopayAmt),NoBillIns=claimProc.NoBillIns,
+				PaidOtherIns=Money(claimProc.PaidOtherIns),BaseEst=Money(claimProc.BaseEst),CopayOverride=Money(claimProc.CopayOverride),
+				ProcDate=Date(claimProc.ProcDate),LineNumber=claimProc.LineNumber,DedEst=Money(claimProc.DedEst),DedEstOverride=Money(claimProc.DedEstOverride),
+				InsEstTotal=Money(claimProc.InsEstTotal),InsEstTotalOverride=Money(claimProc.InsEstTotalOverride),
+				PaidOtherInsOverride=Money(claimProc.PaidOtherInsOverride),EstimateNote=claimProc.EstimateNote,WriteOffEst=Money(claimProc.WriteOffEst),
+				WriteOffEstOverride=Money(claimProc.WriteOffEstOverride),ClinicNum=claimProc.ClinicNum,PaymentRow=claimProc.PaymentRow,
+				PayPlanNum=claimProc.PayPlanNum,ClaimPaymentTracking=claimProc.ClaimPaymentTracking,DateSuppReceived=Date(claimProc.DateSuppReceived),
+				DateInsFinalized=Date(claimProc.DateInsFinalized),ClaimAdjReasonCodes=claimProc.ClaimAdjReasonCodes,IsOverpay=claimProc.IsOverpay,
+				Etrans835AttachNum=claimProc.Etrans835AttachNum,
+			};
+			return ToJson(claimProcUpdate,new[] { ("DateCP",claimProc.DateCP),("ProcDate",claimProc.ProcDate),
+				("DateSuppReceived",claimProc.DateSuppReceived),("DateInsFinalized",claimProc.DateInsFinalized) });
+		}
+
+		///<summary>What Edit Claim's save writes (ClaimEdit.UpdateClaim): the claim, its attached images (all of them, each with the kind recorded
+		///while the window was open, else left as recorded), the value codes and condition codes when the window has them (null leaves them), and the
+		///claim procedures the window changed. IsNew (G14) only at the OK of a window opened on a new claim: the API then logs "New claim created",
+		///as SaveCleanup does.</summary>
+		public static JsonObject MakeClaimEditSaveJson(Claim claim,List<ClaimValCodeLog>? listClaimValCodeLogs,ClaimCondCodeLog? claimCondCodeLog,
+			List<ClaimProc>? listClaimProcs,IReadOnlyDictionary<string,ImageType>? dictImageTypes,bool isNew=false)
+		{
+			JsonObject jsonObject=new JsonObject { ["Claim"]=MakeClaimUpdateJson(claim) };
+			if(isNew) {
+				jsonObject["IsNew"]=true;
+			}
+			JsonArray jsonArrayAttachments=new JsonArray();
+			foreach(ClaimAttach claimAttach in claim.Attachments??new List<ClaimAttach>()) {
+				JsonObject jsonObjectAttach=new JsonObject { ["ActualFileName"]=claimAttach.ActualFileName??"",
+					["DisplayedFileName"]=claimAttach.DisplayedFileName??"",["ImageReferenceId"]=claimAttach.ImageReferenceId };
+				if(dictImageTypes!=null && claimAttach.ActualFileName!=null && dictImageTypes.TryGetValue(claimAttach.ActualFileName,out ImageType imageType)) {
+					jsonObjectAttach["ImgType"]=imageType.ToString();
+				}
+				jsonArrayAttachments.Add(jsonObjectAttach);
+			}
+			jsonObject["Attachments"]=jsonArrayAttachments;
+			if(listClaimValCodeLogs!=null) {
+				JsonArray jsonArrayValCodes=new JsonArray();
+				foreach(ClaimValCodeLog claimValCodeLog in listClaimValCodeLogs) {
+					jsonArrayValCodes.Add(new JsonObject { ["ClaimField"]=claimValCodeLog.ClaimField??"",["ValCode"]=claimValCodeLog.ValCode??"",
+						["ValAmount"]=Money(claimValCodeLog.ValAmount),["Ordinal"]=claimValCodeLog.Ordinal });
+				}
+				jsonObject["ValueCodes"]=jsonArrayValCodes;
+			}
+			if(claimCondCodeLog!=null) {
+				string[] arrayCodes={ claimCondCodeLog.Code0,claimCondCodeLog.Code1,claimCondCodeLog.Code2,claimCondCodeLog.Code3,claimCondCodeLog.Code4,
+					claimCondCodeLog.Code5,claimCondCodeLog.Code6,claimCondCodeLog.Code7,claimCondCodeLog.Code8,claimCondCodeLog.Code9,claimCondCodeLog.Code10 };
+				JsonObject jsonObjectCodes=new JsonObject();
+				for(int i=0;i<arrayCodes.Length;i++) {
+					jsonObjectCodes["Code"+i.ToString(CultureInfo.InvariantCulture)]=arrayCodes[i]??"";
+				}
+				jsonObject["ConditionCodes"]=jsonObjectCodes;
+			}
+			if(listClaimProcs!=null && listClaimProcs.Count>0) {
+				JsonArray jsonArrayClaimProcs=new JsonArray();
+				foreach(ClaimProc claimProc in listClaimProcs) {
+					JsonObject jsonObjectClaimProc=MakeClaimProcUpdateJson(claimProc);
+					jsonObjectClaimProc["ClaimProcNum"]=claimProc.ClaimProcNum;
+					jsonArrayClaimProcs.Add(jsonObjectClaimProc);
+				}
+				jsonObject["ClaimProcs"]=jsonArrayClaimProcs;
+			}
+			return jsonObject;
+		}
+
+		///<summary>The insurance payment's columns that ClaimPaymentCreate and ClaimPaymentUpdate take (both the same): not DepositNum or IsPartial, the
+		///API's (gap G21).</summary>
+		public static JsonObject MakeClaimPaymentJson(ClaimPayment claimPayment) {
+			ClaimPaymentUpdate claimPaymentUpdate=new ClaimPaymentUpdate { CheckDate=Date(claimPayment.CheckDate),CheckAmt=Money(claimPayment.CheckAmt),
+				CheckNum=claimPayment.CheckNum,BankBranch=claimPayment.BankBranch,Note=claimPayment.Note,ClinicNum=claimPayment.ClinicNum,
+				CarrierName=claimPayment.CarrierName,DateIssued=Date(claimPayment.DateIssued),PayType=claimPayment.PayType,PayGroup=claimPayment.PayGroup };
+			return ToJson(claimPaymentUpdate,new[] { ("CheckDate",claimPayment.CheckDate),("DateIssued",claimPayment.DateIssued) });
+		}
+		#endregion The rows as the API's update bodies
+
+		#region Edit Claim
+		///<summary>Gap G20: the names of FieldsNotCarried whose value in claim differs from the database's row (claimDb); none when the claim is not in
+		///the database (the API then refuses the save itself).</summary>
+		public static List<string> GetFieldsNotCarried(Claim claim,Claim? claimDb) {
+			List<string> listNames=new List<string>();
+			if(claimDb==null) {
+				return listNames;
+			}
+			if(claim.CorrectionType!=claimDb.CorrectionType) {
+				listNames.Add("CorrectionType");
+			}
+			if(!string.Equals(claim.ClaimIdentifier??"",claimDb.ClaimIdentifier??"",StringComparison.Ordinal)) {
+				listNames.Add("ClaimIdentifier");
+			}
+			if(!string.Equals(claim.OrigRefNum??"",claimDb.OrigRefNum??"",StringComparison.Ordinal)) {
+				listNames.Add("OrigRefNum");
+			}
+			if(claim.AttachedImages!=claimDb.AttachedImages) {
+				listNames.Add("AttachedImages");
+			}
+			if(claim.AttachedModels!=claimDb.AttachedModels) {
+				listNames.Add("AttachedModels");
+			}
+			return listNames;
+		}
+
+		///<summary>Staff's words for a save refused for gap G20.</summary>
+		public static string GetFieldsNotCarriedText(List<string> listNames) {
+			return Lans.g("FormClaimEdit","While the OpenPMS API serves claims, this change cannot be saved yet:")+" "+string.Join(", ",listNames)
+				+". "+Lans.g("FormClaimEdit","Put these back as they were to save the rest.");
+		}
+
+		///<summary>ClaimEdit.UpdateClaim (and the window's other whole-row claim writes) through saveClaimEdit: the claim, its attachments, the value
+		///and condition codes when given, and the claim procedures given; the API's questions asked through funcAsk. False with errorText for staff
+		///when refused ("" when staff cancelled a question), nothing written. On success the attachments take the claim's number, as Claims.Update
+		///sets it.</summary>
+		public static bool SaveClaim(Claim claim,List<ClaimValCodeLog>? listClaimValCodeLogs,ClaimCondCodeLog? claimCondCodeLog,List<ClaimProc>? listClaimProcs,
+			IReadOnlyDictionary<string,ImageType>? dictImageTypes,Func<ApiQuestion,string?> funcAsk,out string errorText,bool isNew=false)
+		{
+			errorText="";
+			List<string> listNames=GetFieldsNotCarried(claim,ClaimsAreaRouted.ReadClaim(claim.ClaimNum));
+			if(listNames.Count>0) {
+				errorText=GetFieldsNotCarriedText(listNames);
+				return false;
+			}
+			Api.Claim? claimApi;
+			try {
+				claimApi=ApiClaims.SaveClaimEdit(claim.ClaimNum,MakeClaimEditSaveJson(claim,listClaimValCodeLogs,claimCondCodeLog,listClaimProcs,dictImageTypes,
+					isNew),funcAsk);
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("CLAIMS-MOVE: saveClaimEdit for claim "+claim.ClaimNum.ToString(CultureInfo.InvariantCulture)+" refused: "+ex.ToLogLine());
+				errorText=ClaimsAreaRouted.GetUserText(ex);
+				return false;
+			}
+			if(claimApi==null) {
+				return false;//A question cancelled: nothing saved.
+			}
+			foreach(ClaimAttach claimAttach in claim.Attachments??new List<ClaimAttach>()) {
+				claimAttach.ClaimNum=claim.ClaimNum;
+			}
+			return true;
+		}
+
+		///<summary>Claims.InsertSplitClaim through splitClaim: the new claim read back; the original claim's totals and the moved claim procedures (now
+		///on the new claim, off any payment plan) in memory as InsertSplitClaim leaves them. Null with errorText when refused.</summary>
+		public static Claim? SplitClaim(Claim claimOriginal,List<ClaimProc> listClaimProcsToSplit,out string errorText) {
+			errorText="";
+			ClaimSplitResult claimSplitResult;
+			try {
+				claimSplitResult=ApiClaims.SplitClaim(claimOriginal.ClaimNum,listClaimProcsToSplit.Select(x => x.ProcNum).ToList());
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("CLAIMS-MOVE: splitClaim for claim "+claimOriginal.ClaimNum.ToString(CultureInfo.InvariantCulture)+" refused: "+ex.ToLogLine());
+				errorText=ClaimsAreaRouted.GetUserText(ex);
+				return null;
+			}
+			long claimNumNew=claimSplitResult.NewClaim.ClaimNum??0;
+			Claim? claimNew=claimNumNew>0 ? ClaimsAreaRouted.ReadClaim(claimNumNew) : null;
+			if(claimNew==null) {
+				errorText=Lans.g("FormClaimEdit","The OpenPMS API split the claim, but the new claim could not be read.");
+				return null;
+			}
+			Claim? claimOriginalDb=ClaimsAreaRouted.ReadClaim(claimOriginal.ClaimNum);
+			if(claimOriginalDb!=null) {
+				claimOriginal.ClaimFee=claimOriginalDb.ClaimFee;
+				claimOriginal.DedApplied=claimOriginalDb.DedApplied;
+				claimOriginal.InsPayEst=claimOriginalDb.InsPayEst;
+				claimOriginal.InsPayAmt=claimOriginalDb.InsPayAmt;
+				claimOriginal.WriteOff=claimOriginalDb.WriteOff;
+			}
+			for(int i=0;i<listClaimProcsToSplit.Count;i++) {
+				listClaimProcsToSplit[i].ClaimNum=claimNew.ClaimNum;
+				listClaimProcsToSplit[i].PayPlanNum=0;
+			}
+			return claimNew;
+		}
+		#endregion Edit Claim
+
+		#region Claim procedures
+		///<summary>The Claim Procedure window's save (ClaimProcs.Update and what follows it: the supplemental transfers, the Canadian labs' status, the
+		///security log) through saveClaimProc. False with errorText when refused.</summary>
+		public static bool SaveClaimProc(ClaimProc claimProc,out string errorText) {
+			errorText="";
+			try {
+				ApiClaims.SaveClaimProc(claimProc.ClaimProcNum,MakeClaimProcUpdateJson(claimProc));
+				return true;
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("CLAIMS-MOVE: saveClaimProc for claim procedure "+claimProc.ClaimProcNum.ToString(CultureInfo.InvariantCulture)+" refused: "
+					+ex.ToLogLine());
+				errorText=ClaimsAreaRouted.GetUserText(ex);
+				return false;
+			}
+		}
+
+		///<summary>The Claim Procedure window's delete (ClaimProcs.DeleteAfterValidating, the supplemental transfers) through deleteClaimProc. False
+		///with errorText when refused (the program's own refusals are the API's).</summary>
+		public static bool DeleteClaimProc(ClaimProc claimProc,out string errorText) {
+			errorText="";
+			try {
+				ApiClaims.DeleteClaimProc(claimProc.ClaimProcNum);
+				return true;
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("CLAIMS-MOVE: deleteClaimProc for claim procedure "+claimProc.ClaimProcNum.ToString(CultureInfo.InvariantCulture)+" refused: "
+					+ex.ToLogLine());
+				errorText=ClaimsAreaRouted.GetUserText(ex);
+				return false;
+			}
+		}
+		#endregion Claim procedures
+
+		#region Batch Insurance Payment
+		///<summary>Tests only: reads a claim's procedures instead of the database (ClaimProcs.RefreshForClaim).</summary>
+		public static Func<long,List<ClaimProc>>? FuncReadClaimProcsOverride { get; set; }
+
+		private static List<ClaimProc> ReadClaimProcs(long claimNum) {
+			return FuncReadClaimProcsOverride!=null ? FuncReadClaimProcsOverride(claimNum) : ClaimProcs.RefreshForClaim(claimNum);
+		}
+
+		///<summary>ClaimProcs.AttachToPayment through attachClaimsToClaimPayment, then the claim's row (setClaimPaymentRowOrder), as the program's one
+		///UPDATE sets both: how many of the claim's rows are on the payment afterwards (0 when none was attached, or the API refused, which is logged).
+		///</summary>
+		public static long AttachToPayment(long claimNum,long claimPaymentNum,int paymentRow) {
+			try {
+				ApiClaims.AttachClaimsToClaimPayment(claimPaymentNum,new List<long> { claimNum });
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("CLAIMS-MOVE: attachClaimsToClaimPayment of claim "+claimNum.ToString(CultureInfo.InvariantCulture)+" to payment "
+					+claimPaymentNum.ToString(CultureInfo.InvariantCulture)+" refused: "+ex.ToLogLine());
+				return 0;
+			}
+			long countAttached=ReadClaimProcs(claimNum).Count(x => x.ClaimPaymentNum==claimPaymentNum);
+			if(countAttached>0) {
+				ApiClaims.SetClaimPaymentRowOrder(claimPaymentNum,new List<(long,int)> { (claimNum,paymentRow) });
+			}
+			return countAttached;
+		}
+		#endregion Batch Insurance Payment
+
+		#region Claim tracking
+		///<summary>The custom tracking window's edit of an existing entry (ClaimTrackings.Update) through updateClaimTracking: the note, the status, the
+		///error code and the user, set in memory on the entry as the window sets them. Throws ApiException.</summary>
+		public static void UpdateClaimTracking(ClaimTracking claimTracking,string note,long trackingDefNum,long trackingErrorDefNum,long userNum) {
+			ApiClaims.UpdateClaimTracking(claimTracking.ClaimTrackingNum,new ClaimTrackingUpdate { Note=note,TrackingDefNum=trackingDefNum,
+				TrackingErrorDefNum=trackingErrorDefNum,UserNum=userNum });
+			claimTracking.Note=note;
+			claimTracking.TrackingDefNum=trackingDefNum;
+			claimTracking.TrackingErrorDefNum=trackingErrorDefNum;
+			claimTracking.UserNum=userNum;
+		}
+		#endregion Claim tracking
+	}
+
+	///<summary>CLAIMS-MOVE-7: the insurance payment windows' writes of a claim payment: with the claims area served, through createClaimPayment,
+	///updateClaimPayment and deleteClaimPayment; otherwise ClaimPayments' own methods, unchanged. A refusal throws ApplicationException in the API's
+	///words, as the program's own methods throw theirs, so the windows show it as before.</summary>
+	public static class ClaimPaymentsRouted {
+		///<summary>ClaimPayments.Insert: the payment's number, and what the API set (IsPartial, the entering user, the entry date), on claimPayment.
+		///</summary>
+		public static long Insert(ClaimPayment claimPayment) {
+			if(!ApiClaims.IsClaimsAreaServed()) {
+				return ClaimPayments.Insert(claimPayment);
+			}
+			Api.ClaimPayment claimPaymentApi;
+			try {
+				claimPaymentApi=ApiClaims.CreateClaimPayment(ClaimsEditRouted.MakeClaimPaymentJson(claimPayment));
+			}
+			catch(ApiException ex) {
+				throw Refused("createClaimPayment",0,ex);
+			}
+			claimPayment.ClaimPaymentNum=claimPaymentApi.ClaimPaymentNum??0;
+			CopyApiColumns(claimPaymentApi,claimPayment);
+			return claimPayment.ClaimPaymentNum;
+		}
+
+		///<summary>ClaimPayments.Update: the payment's columns the API takes; IsPartial as the API answers it (it follows the amounts; gap G21).
+		///isDepNew is the program's (a new deposit's own check); the API checks the deposit's amount itself.</summary>
+		public static void Update(ClaimPayment claimPayment,bool isDepNew=false) {
+			if(!ApiClaims.IsClaimsAreaServed()) {
+				ClaimPayments.Update(claimPayment,isDepNew);
+				return;
+			}
+			Api.ClaimPayment? claimPaymentApi;
+			try {
+				claimPaymentApi=ApiClaims.UpdateClaimPayment(claimPayment.ClaimPaymentNum,ClaimsEditRouted.MakeClaimPaymentJson(claimPayment));
+			}
+			catch(ApiException ex) {
+				throw Refused("updateClaimPayment",claimPayment.ClaimPaymentNum,ex);
+			}
+			if(claimPaymentApi!=null) {
+				CopyApiColumns(claimPaymentApi,claimPayment);
+			}
+		}
+
+		///<summary>ClaimPayments.Delete: its claim procedures detached, an automatic deposit removed, the security log, all the API's.</summary>
+		public static void Delete(ClaimPayment claimPayment) {
+			if(!ApiClaims.IsClaimsAreaServed()) {
+				ClaimPayments.Delete(claimPayment);
+				return;
+			}
+			try {
+				ApiClaims.DeleteClaimPayment(claimPayment.ClaimPaymentNum);
+			}
+			catch(ApiException ex) when(ex.Status==404) {
+				//Gone already: the program's Delete returns quietly when the row is missing.
+			}
+			catch(ApiException ex) {
+				throw Refused("deleteClaimPayment",claimPayment.ClaimPaymentNum,ex);
+			}
+		}
+
+		///<summary>Whether the API writes the payment windows' security log (with the area served: the specification's create, update and delete
+		///write it as the program's window does); the windows then write none of their own.</summary>
+		public static bool IsLogTheApis() {
+			return ApiClaims.IsClaimsAreaServed();
+		}
+
+		private static void CopyApiColumns(Api.ClaimPayment claimPaymentApi,ClaimPayment claimPayment) {
+			if(claimPaymentApi.IsPartial!=null) {
+				claimPayment.IsPartial=claimPaymentApi.IsPartial.Value;
+			}
+			if(claimPaymentApi.SecUserNumEntry!=null) {
+				claimPayment.SecUserNumEntry=claimPaymentApi.SecUserNumEntry.Value;
+			}
+			if(claimPaymentApi.SecDateEntry!=null) {
+				claimPayment.SecDateEntry=claimPaymentApi.SecDateEntry.Value.ToDateTime(TimeOnly.MinValue);
+			}
+		}
+
+		private static ApplicationException Refused(string operationId,long claimPaymentNum,ApiException apiException) {
+			ApiLog.Write("CLAIMS-MOVE: "+operationId+" for insurance payment "+claimPaymentNum.ToString(CultureInfo.InvariantCulture)+" refused: "
+				+apiException.ToLogLine());
+			return new ApplicationException(ClaimsAreaRouted.GetUserText(apiException),apiException);
+		}
+	}
+}

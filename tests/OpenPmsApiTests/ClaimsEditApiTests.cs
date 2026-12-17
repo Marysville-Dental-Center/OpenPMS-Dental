@@ -1,0 +1,343 @@
+// CLAIMS-MOVE-7 (docs/specs/claims-move-program.md, sections 4.3, 4.5 and 6): Edit Claim's, the Claim Procedure window's and the insurance
+// payment windows' writes with the claims area served by the OpenPMS API: the claim's whole row through saveClaimEdit (a blank date as null, the
+// attachments with their kinds, the codes, the claim procedures), refused before any call for a column the operation does not take (gap G20), the
+// question loop; splitClaim with the claims in memory as InsertSplitClaim leaves them; saveClaimProc and deleteClaimProc; the claim payments
+// (createClaimPayment, updateClaimPayment, deleteClaimPayment) in the program's exception contract; the batch window's attach, detach and row
+// order inside ClaimProcs; a tracking entry's edit. Each write on a row carries the ETag its get answered. On the fake API; no database (the
+// database suites run the program's own code with the switch false). Synthetic data only.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json.Nodes;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDentalBusiness.Api;
+using B=OpenPmsDentalBusiness;
+
+namespace OpenPmsApi.Tests {
+	[TestClass]
+	public class ClaimsEditApiTests {
+		private FakeApiServer _server=null!;
+		private ApiTransport _transport=null!;
+		private ApiSession _session=null!;
+		private bool _isServed;
+		private readonly Dictionary<long,B.Claim> _dictClaimsDb=new Dictionary<long,B.Claim>();
+		private readonly List<B.ClaimProc> _listClaimProcsDb=new List<B.ClaimProc>();
+		private FakeClaimsApi Fake => _server.Claims!;
+
+		[TestInitialize]
+		public void TestInitialize() {
+			_server=ApiTestKit.StartServer();
+			_server.Claims=new FakeClaimsApi();
+			_transport=ApiTestKit.CreateTransport(_server.Address,new List<string>());
+			_session=ApiSession.Open(_transport,TimeProvider.System,7,ApiAuthMethod.Password,"WORKSTATION-1",null);
+			ApiClaims.FuncGetSessionOverride=() => _session;
+			_isServed=true;
+			ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.Claims && _isServed;
+			B.ClaimsAreaRouted.FuncReadClaimOverride=claimNum => _dictClaimsDb.TryGetValue(claimNum,out B.Claim? claim) ? claim : null;
+			B.ClaimsEditRouted.FuncReadClaimProcsOverride=claimNum => _listClaimProcsDb.FindAll(x => x.ClaimNum==claimNum);
+		}
+
+		[TestCleanup]
+		public void TestCleanup() {
+			B.ClaimsEditRouted.FuncReadClaimProcsOverride=null;
+			B.ClaimsAreaRouted.FuncReadClaimOverride=null;
+			ApiRouting.FuncIsRoutedOverride=null;
+			ApiClaims.FuncGetSessionOverride=null;
+			_transport.Dispose();
+			_server.Dispose();
+		}
+
+		private static B.Claim MakeClaim() {
+			B.Claim claim=new B.Claim { ClaimNum=81,PatNum=12,ClaimStatus="W",ClaimType="P",DateService=new DateTime(2026,11,2),DateReceived=DateTime.MinValue,
+				PlanNum=5,InsSubNum=6,ProvTreat=3,ProvBill=3,ClinicNum=2,PlaceService=B.PlaceOfService.Office,PatRelat=B.Relat.Self,EmployRelated=B.YN.No,
+				ClaimNote="Synthetic note",CorrectionType=B.ClaimCorrectionType.Original,ClaimIdentifier="12/81",OrigRefNum="",AttachedImages=1,ClaimFee=150 };
+			claim.Attachments=new List<B.ClaimAttach> { new B.ClaimAttach { ActualFileName="xray-01.jpg",DisplayedFileName="Synthetic xray" } };
+			return claim;
+		}
+
+		private static string? Ask(ApiQuestion apiQuestion) {
+			return apiQuestion.Choices[0].value;
+		}
+
+		private static ProblemQuestion SecondaryQuestion() {
+			return new ProblemQuestion { Code="send_secondary",Text="Send the secondary claim now?",
+				Choices=new List<ProblemQuestionChoicesItem> { new ProblemQuestionChoicesItem { Label="Yes",Value="yes" },
+					new ProblemQuestionChoicesItem { Label="No",Value="no" } } };
+		}
+
+		#region Edit Claim
+		[TestMethod]
+		public void SaveClaim_Served_SaveClaimEditWithTheETag_TheWholeRowAttachmentsCodesAndRows() {
+			B.Claim claim=MakeClaim();
+			_dictClaimsDb[81]=claim.Copy();
+			Fake.AnswerJson("getClaim",new Claim { ClaimNum=81 },"\"5\"");
+			Fake.AnswerJson("saveClaimEdit",new Claim { ClaimNum=81 });
+			List<B.ClaimValCodeLog> listValCodes=new List<B.ClaimValCodeLog> { new B.ClaimValCodeLog { ClaimNum=81,ValCode="A1",ValAmount=12.5 } };
+			B.ClaimCondCodeLog claimCondCodeLog=new B.ClaimCondCodeLog { ClaimNum=81,Code0="07" };
+			List<B.ClaimProc> listClaimProcs=new List<B.ClaimProc> { new B.ClaimProc { ClaimProcNum=7,ClaimNum=81,Status=B.ClaimProcStatus.Received,
+				DateCP=new DateTime(2026,12,16),InsPayAmt=80,ClinicNum=2 } };
+			Dictionary<string,B.ImageType> dictKinds=new Dictionary<string,B.ImageType> { { "xray-01.jpg",B.ImageType.Radiograph } };
+			Assert.IsTrue(B.ClaimsEditRouted.SaveClaim(claim,listValCodes,claimCondCodeLog,listClaimProcs,dictKinds,Ask,out string errorText),errorText);
+			FakeClaimsApi.Call call=Fake.Calls.Last();
+			Assert.AreEqual("saveClaimEdit",call.OperationId);
+			Assert.AreEqual("/claims/81/Save",call.Path);
+			Assert.AreEqual("\"5\"",call.IfMatch);
+			JsonObject jsonObjectClaim=call.BodyJson!["Claim"]!.AsObject();
+			Assert.AreEqual("W",(string)jsonObjectClaim["ClaimStatus"]!);
+			Assert.AreEqual("2026-11-02",(string)jsonObjectClaim["DateService"]!);
+			Assert.IsTrue(jsonObjectClaim.ContainsKey("DateReceived") && jsonObjectClaim["DateReceived"]==null,"A blank date is sent as null, which clears it.");
+			Assert.AreEqual("Office",(string)jsonObjectClaim["PlaceService"]!);
+			Assert.AreEqual("Self",(string)jsonObjectClaim["PatRelat"]!);
+			Assert.IsFalse(jsonObjectClaim.ContainsKey("ClaimFee"),"The totals are the API's.");
+			Assert.IsFalse(jsonObjectClaim.ContainsKey("CorrectionType"),"Not in ClaimUpdate (gap G20).");
+			JsonObject jsonObjectAttach=call.BodyJson!["Attachments"]![0]!.AsObject();
+			Assert.AreEqual("xray-01.jpg",(string)jsonObjectAttach["ActualFileName"]!);
+			Assert.AreEqual("Radiograph",(string)jsonObjectAttach["ImgType"]!);
+			Assert.AreEqual("A1",(string)call.BodyJson!["ValueCodes"]![0]!["ValCode"]!);
+			Assert.AreEqual("07",(string)call.BodyJson!["ConditionCodes"]!["Code0"]!);
+			Assert.AreEqual("",(string)call.BodyJson!["ConditionCodes"]!["Code10"]!);
+			JsonObject jsonObjectRow=call.BodyJson!["ClaimProcs"]![0]!.AsObject();
+			Assert.AreEqual(7L,(long)jsonObjectRow["ClaimProcNum"]!);
+			Assert.AreEqual("Received",(string)jsonObjectRow["Status"]!);
+			Assert.AreEqual("2026-12-16",(string)jsonObjectRow["DateCP"]!);
+			Assert.AreEqual(81L,claim.Attachments[0].ClaimNum,"The attachments take the claim's number, as Claims.Update sets it.");
+		}
+
+		[TestMethod]
+		public void SaveClaim_NoCodesGiven_LeftOut_AttachmentsAlwaysSent() {
+			B.Claim claim=MakeClaim();
+			claim.Attachments.Clear();
+			_dictClaimsDb[81]=claim.Copy();
+			Fake.AnswerJson("saveClaimEdit",new Claim { ClaimNum=81 });
+			Assert.IsTrue(B.ClaimsEditRouted.SaveClaim(claim,null,null,null,null,Ask,out _));
+			JsonNode body=Fake.Calls.Last().BodyJson!;
+			Assert.IsFalse(body.AsObject().ContainsKey("ValueCodes"));
+			Assert.IsFalse(body.AsObject().ContainsKey("ConditionCodes"));
+			Assert.IsFalse(body.AsObject().ContainsKey("ClaimProcs"));
+			Assert.AreEqual(0,body["Attachments"]!.AsArray().Count,"Every attachment is written again, so none means none (Claims.Update).");
+			Assert.IsFalse(body.AsObject().ContainsKey("IsNew"));
+			Assert.IsTrue(B.ClaimsEditRouted.SaveClaim(claim,null,null,null,null,Ask,out _,isNew:true));
+			Assert.IsTrue((bool)Fake.Calls.Last().BodyJson!["IsNew"]!,"OK on a new claim: the API logs New claim created (G14).");
+		}
+
+		[TestMethod]
+		public void SaveClaim_AColumnTheOperationDoesNotTake_Changed_RefusedBeforeAnyCall() {
+			B.Claim claim=MakeClaim();
+			B.Claim claimDb=claim.Copy();
+			claimDb.CorrectionType=B.ClaimCorrectionType.Replacement;
+			claimDb.AttachedModels=2;
+			_dictClaimsDb[81]=claimDb;
+			Assert.IsFalse(B.ClaimsEditRouted.SaveClaim(claim,null,null,null,null,Ask,out string errorText));
+			StringAssert.Contains(errorText,"CorrectionType");
+			StringAssert.Contains(errorText,"AttachedModels");
+			Assert.AreEqual(0,Fake.Calls.Count);
+		}
+
+		[TestMethod]
+		public void SaveClaim_AQuestion_AskedAndTheSameRequestSentAgainWithTheAnswer() {
+			B.Claim claim=MakeClaim();
+			_dictClaimsDb[81]=claim.Copy();
+			Fake.Answer("saveClaimEdit",call => FakeClaimsApi.Problem(409,ApiClaims.CodeQuestion,"A question.",SecondaryQuestion()));
+			Fake.Answer("saveClaimEdit",call => FakeClaimsApi.Json(200,new Claim { ClaimNum=81 }));
+			Assert.IsTrue(B.ClaimsEditRouted.SaveClaim(claim,null,null,null,null,Ask,out _));
+			List<FakeClaimsApi.Call> listSaves=Fake.Calls.FindAll(x => x.OperationId=="saveClaimEdit");
+			Assert.AreEqual(2,listSaves.Count);
+			Assert.IsNull(listSaves[0].BodyJson!["Answers"]);
+			Assert.AreEqual("yes",(string)listSaves[1].BodyJson!["Answers"]!["send_secondary"]!);
+			Assert.AreEqual(listSaves[0].BodyJson!["Claim"]!.ToJsonString(),listSaves[1].BodyJson!["Claim"]!.ToJsonString());
+		}
+
+		[TestMethod]
+		public void SaveClaim_QuestionCancelled_FalseWithoutText_AndRefusalInTheApisWords() {
+			B.Claim claim=MakeClaim();
+			_dictClaimsDb[81]=claim.Copy();
+			//The fake answers in the order set; the last one set answers every later request.
+			Fake.Answer("saveClaimEdit",call => FakeClaimsApi.Problem(409,ApiClaims.CodeQuestion,"A question.",SecondaryQuestion()));
+			Fake.Answer("saveClaimEdit",call => FakeClaimsApi.Problem(422,"unprocessable","You need Claim Sent Edit for this sent claim.",null));
+			Assert.IsFalse(B.ClaimsEditRouted.SaveClaim(claim,null,null,null,null,apiQuestion => null,out string errorText));
+			Assert.AreEqual("",errorText);
+			Assert.AreEqual(0,claim.Attachments[0].ClaimNum,"Nothing saved.");
+			Assert.IsFalse(B.ClaimsEditRouted.SaveClaim(claim,null,null,null,null,Ask,out errorText));
+			Assert.AreEqual("You need Claim Sent Edit for this sent claim.",errorText);
+		}
+
+		[TestMethod]
+		public void SplitClaim_Served_TheNewClaimReadBack_TheClaimsInMemoryAsInsertSplitClaimLeavesThem() {
+			B.Claim claim=MakeClaim();
+			B.Claim claimDb=claim.Copy();
+			claimDb.ClaimFee=100;
+			claimDb.InsPayEst=60;
+			_dictClaimsDb[81]=claimDb;
+			_dictClaimsDb[82]=new B.Claim { ClaimNum=82,PatNum=12,ClaimStatus="W",ClaimFee=50 };
+			Fake.AnswerJson("splitClaim",new ClaimSplitResult { Claim=new Claim { ClaimNum=81 },NewClaim=new Claim { ClaimNum=82 } });
+			List<B.ClaimProc> listClaimProcs=new List<B.ClaimProc> { new B.ClaimProc { ClaimProcNum=8,ProcNum=30,ClaimNum=81,PayPlanNum=4 },
+				new B.ClaimProc { ClaimProcNum=9,ProcNum=30,ClaimNum=81 } };
+			B.Claim? claimNew=B.ClaimsEditRouted.SplitClaim(claim,listClaimProcs,out string errorText);
+			Assert.IsNotNull(claimNew,errorText);
+			Assert.AreEqual(82L,claimNew.ClaimNum);
+			FakeClaimsApi.Call call=Fake.Calls.Single();
+			Assert.AreEqual("/claims/81/Split",call.Path);
+			Assert.AreEqual(1,call.BodyJson!["ProcNums"]!.AsArray().Count,"Each procedure once.");
+			Assert.AreEqual(100.0,claim.ClaimFee);
+			Assert.AreEqual(60.0,claim.InsPayEst);
+			Assert.IsTrue(listClaimProcs.All(x => x.ClaimNum==82 && x.PayPlanNum==0));
+		}
+
+		[TestMethod]
+		public void SplitClaim_Refused_NullInTheApisWords_NothingMoved() {
+			B.Claim claim=MakeClaim();
+			Fake.AnswerProblem("splitClaim",409,"conflict","A procedure with a payment cannot be split off.");
+			List<B.ClaimProc> listClaimProcs=new List<B.ClaimProc> { new B.ClaimProc { ClaimProcNum=8,ProcNum=30,ClaimNum=81 } };
+			Assert.IsNull(B.ClaimsEditRouted.SplitClaim(claim,listClaimProcs,out string errorText));
+			Assert.AreEqual("A procedure with a payment cannot be split off.",errorText);
+			Assert.AreEqual(81L,listClaimProcs[0].ClaimNum);
+		}
+		#endregion Edit Claim
+
+		#region Claim procedures
+		[TestMethod]
+		public void SaveClaimProc_WithTheETag_TheWholeRow_BlankDatesNull() {
+			Fake.AnswerJson("getClaimProc",new ClaimProc { ClaimProcNum=7 },"\"3\"");
+			Fake.AnswerJson("saveClaimProc",new ClaimProc { ClaimProcNum=7 });
+			B.ClaimProc claimProc=new B.ClaimProc { ClaimProcNum=7,ClaimNum=81,Status=B.ClaimProcStatus.NotReceived,ProvNum=3,FeeBilled=150,
+				Remarks="Synthetic remark",ProcDate=new DateTime(2026,11,2),DateCP=DateTime.MinValue,ClaimPaymentTracking=11 };
+			Assert.IsTrue(B.ClaimsEditRouted.SaveClaimProc(claimProc,out string errorText),errorText);
+			FakeClaimsApi.Call call=Fake.Calls.Last();
+			Assert.AreEqual("/claimprocs/7/Save",call.Path);
+			Assert.AreEqual("\"3\"",call.IfMatch);
+			Assert.AreEqual("NotReceived",(string)call.BodyJson!["Status"]!);
+			Assert.AreEqual(150m,(decimal)call.BodyJson!["FeeBilled"]!);
+			Assert.AreEqual(11L,(long)call.BodyJson!["ClaimPaymentTracking"]!);
+			Assert.IsTrue(call.BodyJson!.AsObject().ContainsKey("DateCP") && call.BodyJson!["DateCP"]==null);
+		}
+
+		[TestMethod]
+		public void DeleteClaimProc_WithTheETag_RefusalInTheApisWords() {
+			Fake.AnswerJson("getClaimProc",new ClaimProc { ClaimProcNum=7 },"\"4\"");
+			Fake.AnswerProblem("deleteClaimProc",409,"conflict","This claim procedure is attached to an insurance payment.");
+			Assert.IsFalse(B.ClaimsEditRouted.DeleteClaimProc(new B.ClaimProc { ClaimProcNum=7 },out string errorText));
+			Assert.AreEqual("This claim procedure is attached to an insurance payment.",errorText);
+			Assert.AreEqual("\"4\"",Fake.Calls.Last().IfMatch);
+			Assert.AreEqual("/claimprocs/7",Fake.Calls.Last().Path);
+		}
+		#endregion Claim procedures
+
+		#region Insurance payments
+		[TestMethod]
+		public void ClaimPaymentInsert_Served_CreateClaimPayment_TheNumberAndTheApisColumns() {
+			Fake.AnswerJson("createClaimPayment",new ClaimPayment { ClaimPaymentNum=90,IsPartial=true,SecUserNumEntry=7 });
+			B.ClaimPayment claimPayment=new B.ClaimPayment { CheckDate=new DateTime(2026,12,16),CheckAmt=80,CarrierName="Synthetic Dental Co",ClinicNum=2,
+				DateIssued=DateTime.MinValue,DepositNum=0 };
+			Assert.AreEqual(90L,B.ClaimPaymentsRouted.Insert(claimPayment));
+			Assert.AreEqual(90L,claimPayment.ClaimPaymentNum);
+			Assert.IsTrue(claimPayment.IsPartial);
+			Assert.AreEqual(7L,claimPayment.SecUserNumEntry);
+			JsonObject body=Fake.Calls.Single().BodyJson!.AsObject();
+			Assert.AreEqual(80m,(decimal)body["CheckAmt"]!);
+			Assert.AreEqual("2026-12-16",(string)body["CheckDate"]!);
+			Assert.IsFalse(body.ContainsKey("DepositNum"),"The deposit link is not in the request (gap G21).");
+			Assert.IsFalse(body.ContainsKey("IsPartial"));
+		}
+
+		[TestMethod]
+		public void ClaimPaymentUpdate_Served_WithTheETag_IsPartialAsTheApiAnswers_RefusalAsTheProgramsException() {
+			Fake.AnswerJson("getClaimPayment",new ClaimPayment { ClaimPaymentNum=90 },"\"6\"");
+			Fake.Answer("updateClaimPayment",call => FakeClaimsApi.Json(200,new ClaimPayment { ClaimPaymentNum=90,IsPartial=false }));
+			Fake.Answer("updateClaimPayment",call => FakeClaimsApi.Problem(422,"unprocessable","Not allowed to change the amount on checks attached to deposits.",null));
+			B.ClaimPayment claimPayment=new B.ClaimPayment { ClaimPaymentNum=90,CheckDate=new DateTime(2026,12,16),CheckAmt=80,IsPartial=true };
+			B.ClaimPaymentsRouted.Update(claimPayment);
+			Assert.AreEqual("\"6\"",Fake.Calls.Last().IfMatch);
+			Assert.AreEqual("/claimpayments/90",Fake.Calls.Last().Path);
+			Assert.IsFalse(claimPayment.IsPartial);
+			ApplicationException applicationException=Assert.ThrowsExactly<ApplicationException>(() => B.ClaimPaymentsRouted.Update(claimPayment));
+			Assert.AreEqual("Not allowed to change the amount on checks attached to deposits.",applicationException.Message);
+		}
+
+		[TestMethod]
+		public void ClaimPaymentDelete_Served_WithTheETag_GoneIsQuiet_RefusalAsTheProgramsException() {
+			Fake.AnswerJson("getClaimPayment",new ClaimPayment { ClaimPaymentNum=90 },"\"8\"");
+			Fake.Answer("deleteClaimPayment",call => FakeClaimsApi.Json(200,new { }));
+			Fake.Answer("deleteClaimPayment",call => FakeClaimsApi.Problem(404,"not_found","No such insurance payment.",null));
+			Fake.Answer("deleteClaimPayment",call => FakeClaimsApi.Problem(409,"conflict","Not allowed to delete this payment because EOBs are attached.",null));
+			B.ClaimPaymentsRouted.Delete(new B.ClaimPayment { ClaimPaymentNum=90 });
+			Assert.AreEqual("\"8\"",Fake.Calls.Last().IfMatch);
+			B.ClaimPaymentsRouted.Delete(new B.ClaimPayment { ClaimPaymentNum=90 });
+			ApplicationException applicationException=Assert.ThrowsExactly<ApplicationException>(() => B.ClaimPaymentsRouted.Delete(new B.ClaimPayment { ClaimPaymentNum=90 }));
+			Assert.AreEqual("Not allowed to delete this payment because EOBs are attached.",applicationException.Message);
+		}
+
+		[TestMethod]
+		public void PaymentWindowsLog_TheApisOnlyWhileServed() {
+			Assert.IsTrue(B.ClaimPaymentsRouted.IsLogTheApis());
+			_isServed=false;
+			Assert.IsFalse(B.ClaimPaymentsRouted.IsLogTheApis());
+			Assert.AreEqual(0,Fake.Calls.Count);
+		}
+
+		[TestMethod]
+		public void AttachToPayment_Served_AttachWithTheETag_ThenTheClaimsRow_TheCountOnThePayment() {
+			Fake.AnswerJson("getClaimPayment",new ClaimPayment { ClaimPaymentNum=90 },"\"2\"");
+			Fake.Answer("attachClaimsToClaimPayment",call => {
+				_listClaimProcsDb.Add(new B.ClaimProc { ClaimProcNum=7,ClaimNum=81,ClaimPaymentNum=90 });
+				_listClaimProcsDb.Add(new B.ClaimProc { ClaimProcNum=8,ClaimNum=81,ClaimPaymentNum=90 });
+				return FakeClaimsApi.Json(200,new ClaimPayment { ClaimPaymentNum=90 });
+			});
+			Fake.AnswerJson("setClaimPaymentRowOrder",new { });
+			Assert.AreEqual(2L,B.ClaimProcs.AttachToPayment(81,90,new DateTime(2026,12,16),3));
+			FakeClaimsApi.Call callAttach=Fake.Calls.Single(x => x.OperationId=="attachClaimsToClaimPayment");
+			Assert.AreEqual("/claimpayments/90/Attach",callAttach.Path);
+			Assert.AreEqual("\"2\"",callAttach.IfMatch);
+			Assert.AreEqual(81L,(long)callAttach.BodyJson!["ClaimNums"]![0]!);
+			JsonNode rows=Fake.Calls.Single(x => x.OperationId=="setClaimPaymentRowOrder").BodyJson!["Rows"]!;
+			Assert.AreEqual(81L,(long)rows[0]!["ClaimNum"]!);
+			Assert.AreEqual(3,(int)rows[0]!["PaymentRow"]!);
+		}
+
+		[TestMethod]
+		public void AttachToPayment_NothingAttachedOrRefused_ZeroAndNoRow() {
+			Fake.AnswerJson("attachClaimsToClaimPayment",new ClaimPayment { ClaimPaymentNum=90 });
+			Fake.AnswerProblem("attachClaimsToClaimPayment",409,"conflict","The claim has nothing received to attach.");
+			Assert.AreEqual(0L,B.ClaimProcs.AttachToPayment(81,90,new DateTime(2026,12,16),3));
+			Assert.AreEqual(0L,B.ClaimProcs.AttachToPayment(81,90,new DateTime(2026,12,16),3));
+			Assert.AreEqual(2,Fake.Calls.Count(x => x.OperationId=="attachClaimsToClaimPayment"));
+			Assert.IsFalse(Fake.Calls.Any(x => x.OperationId=="setClaimPaymentRowOrder"));
+		}
+
+		[TestMethod]
+		public void DetachAndRowOrder_Served_OneCallEach() {
+			Fake.AnswerJson("detachClaimsFromClaimPayment",new ClaimPayment { ClaimPaymentNum=90 });
+			Fake.AnswerJson("setClaimPaymentRowOrder",new { });
+			B.ClaimProcs.DetachFromPayment(new List<long> { 81,82 },90);
+			Assert.AreEqual("/claimpayments/90/Detach",Fake.Calls.Last().Path);
+			Assert.AreEqual(2,Fake.Calls.Last().BodyJson!["ClaimNums"]!.AsArray().Count);
+			B.ClaimProcs.SetPaymentRow(new List<long> { 81,82 },90,new List<int> { 2,1 });
+			JsonNode rows=Fake.Calls.Last().BodyJson!["Rows"]!;
+			Assert.AreEqual(2,rows.AsArray().Count);
+			Assert.AreEqual(82L,(long)rows[1]!["ClaimNum"]!);
+			Assert.AreEqual(1,(int)rows[1]!["PaymentRow"]!);
+			B.ClaimProcs.SetPaymentRow(83,90,4);
+			Assert.AreEqual(4,(int)Fake.Calls.Last().BodyJson!["Rows"]![0]!["PaymentRow"]!);
+			B.ClaimProcs.DetachFromPayment(new List<long>(),90);
+			Assert.AreEqual(4,Fake.Calls.Count,"An empty list sends nothing, as the program's returns early.");
+		}
+		#endregion Insurance payments
+
+		[TestMethod]
+		public void UpdateClaimTracking_WithTheETag_TheEntryInMemory() {
+			Fake.AnswerJson("getClaimTracking",new ClaimTracking { ClaimTrackingNum=55 },"\"9\"");
+			Fake.AnswerJson("updateClaimTracking",new ClaimTracking { ClaimTrackingNum=55 });
+			B.ClaimTracking claimTracking=new B.ClaimTracking { ClaimTrackingNum=55,ClaimNum=81,TrackingDefNum=20,Note="Old" };
+			B.ClaimsEditRouted.UpdateClaimTracking(claimTracking,"Synthetic follow-up",20,31,7);
+			FakeClaimsApi.Call call=Fake.Calls.Last();
+			Assert.AreEqual("/claimtrackings/55",call.Path);
+			Assert.AreEqual("\"9\"",call.IfMatch);
+			Assert.AreEqual("Synthetic follow-up",(string)call.BodyJson!["Note"]!);
+			Assert.AreEqual(31L,(long)call.BodyJson!["TrackingErrorDefNum"]!);
+			Assert.AreEqual(7L,(long)call.BodyJson!["UserNum"]!);
+			Assert.AreEqual("Synthetic follow-up",claimTracking.Note);
+			Assert.AreEqual(31L,claimTracking.TrackingErrorDefNum);
+		}
+	}
+}

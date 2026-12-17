@@ -1064,7 +1064,14 @@ namespace OpenPmsDental{
 				return;
 			}
 			List <Benefit> listBenefits=Benefits.Refresh(_listPatPlans,_listInsSubs);
-			Claims.CalculateAndUpdate(_listProcedures,_listInsPlans,_claim,_listPatPlans,listBenefits,_patient,_listInsSubs);
+			if(IsClaimsAreaServedNow()) {//CLAIMS-MOVE-7: saveClaimEdit recomputes the estimates and totals (design section 4.3)
+				if(!SaveClaimRouted(_claim)) {
+					return;
+				}
+			}
+			else {
+				Claims.CalculateAndUpdate(_listProcedures,_listInsPlans,_claim,_listPatPlans,listBenefits,_patient,_listInsSubs);
+			}
 			_listClaimProcs=ClaimProcs.Refresh(_patient.PatNum);
 			FillGrids();
 			if(!_recalcErrorProvider.GetError(this.butRecalc).Equals(String.Empty)) {//ClaimProcedures values have been modified.
@@ -1671,6 +1678,9 @@ namespace OpenPmsDental{
 			if(!Security.IsAuthorized(EnumPermType.InsPayCreate)){//date not checked here, but it will be checked when actually creating the check
 				return;
 			}
+			if(IsRefusedWhileServed("G23")) {//CLAIMS-MOVE-7: receiveClaimPayment does not take the window's rows yet
+				return;
+			}
 			//preauths are only allowed "payment" entry by procedure since a total would be meaningless
 			if(_claim.ClaimType=="PreAuth"){
 				MessageBox.Show(Lan.g(this,"PreAuthorizations can only be entered by procedure."));
@@ -1867,6 +1877,9 @@ namespace OpenPmsDental{
 
 		private void butPayProc_Click(object sender, System.EventArgs e) {
 			if(_claim.ClaimType!="PreAuth" && !Security.IsAuthorized(EnumPermType.InsPayCreate)){//date not checked here, but it will be checked when actually creating the check
+				return;
+			}
+			if(IsRefusedWhileServed("G23")) {//CLAIMS-MOVE-7
 				return;
 			}
 			if(_claim.ClaimStatus=="I") {
@@ -2102,6 +2115,9 @@ namespace OpenPmsDental{
 			if(!Security.IsAuthorized(EnumPermType.InsPayCreate)){//date not checked here, but it will be checked when actually creating the check
 				return;
 			}
+			if(IsRefusedWhileServed("G23")) {//CLAIMS-MOVE-7
+				return;
+			}
 			if(gridProc.SelectedIndices.Length==0){
 				MessageBox.Show(Lan.g(this,"This is only for additional payments on procedures already marked received.  Please highlight procedures first."));
 				return;
@@ -2152,6 +2168,9 @@ namespace OpenPmsDental{
 				return;
 			}
 			UpdateClaim();
+			if(_isClaimSaveRefused) {//CLAIMS-MOVE-7
+				return;
+			}
 			if(gridProc.SelectedIndices.Length==0){
 				MessageBox.Show(Lan.g(this,"Please highlight procedures first."));
 				return;
@@ -2183,7 +2202,18 @@ namespace OpenPmsDental{
 			}
 			//Selection validation logic ensures these are only procs that are eligible to split from this claim.
 			List<ClaimProc> listClaimProcsToSplit=gridProc.SelectedTags<ClaimProc>().ToList();
-			Claim claimSplit=Claims.InsertSplitClaim(_claim,listClaimProcsToSplit);
+			bool isServed=IsClaimsAreaServedNow();
+			Claim claimSplit;
+			if(isServed) {//CLAIMS-MOVE-7: splitClaim
+				claimSplit=ClaimsEditRouted.SplitClaim(_claim,listClaimProcsToSplit,out string errorText);
+				if(claimSplit==null) {
+					MessageBox.Show(this,errorText);
+					return;
+				}
+			}
+			else {
+				claimSplit=Claims.InsertSplitClaim(_claim,listClaimProcsToSplit);
+			}
 			_listClaimProcs=ClaimProcs.Refresh(_patient.PatNum);
 			List<ClaimProc> listClaimProcsOriginal=_listClaimProcs.Where(x => x.ClaimNum==_claim.ClaimNum).ToList();
 			//Update the multi-visit groups
@@ -2200,7 +2230,12 @@ namespace OpenPmsDental{
 			if(!listClaimProcsToSplit.Exists(x => ProcMultiVisits.IsProcInProcess(x.ProcNum)) && claimSplit.ClaimStatus=="I") {
 				claimSplit.ClaimStatus="W";
 			}
-			Claims.Update(claimSplit);
+			if(isServed) {
+				SaveClaimRouted(claimSplit);//CLAIMS-MOVE-7: a refusal is shown; the split is made either way, as the program's
+			}
+			else {
+				Claims.Update(claimSplit);
+			}
 			ClaimStatus claimStatus=_listClaimStatuses.Where(x=>x.GetDescription(useShortVersionIfAvailable:true)==_claim.ClaimStatus).FirstOrDefault();
 			comboClaimStatus.SelectedIndex=_listClaimStatuses.IndexOf(claimStatus);
 			FillGrids();
@@ -2333,7 +2368,13 @@ namespace OpenPmsDental{
 			if(!ClaimIsValid()) {
 				return;
 			}
+			if(IsRefusedWhileServed("G22")) {//CLAIMS-MOVE-7: createClaimPaymentBatch does not attach as Finalize Payment does yet
+				return;
+			}
 			UpdateClaim();
+			if(_isClaimSaveRefused) {//CLAIMS-MOVE-7: the save was refused (shown)
+				return;
+			}
 			if(!_listClaimProcsForClaim.Any(x => ClaimProcs.GetInsPaidStatuses().Contains(x.Status))) {
 				MessageBox.Show(Lan.g(this,"There are no valid received payments for this claim."));
 				return;
@@ -2742,7 +2783,12 @@ namespace OpenPmsDental{
 				}
 				_claim.Attachments.Add(attachedPicture.ClaimAttach);
 				//CLAIM-ENCLOSURES-2: the image's type, kept by the attachment's file name, so the claim to the OpenPMS API says radiographs (PWK01 RB).
-				ClaimAttachKinds.Upsert(attachedPicture.ClaimAttach.ActualFileName,attachedPicture.ImgType);
+				if(IsClaimsAreaServedNow()) {//CLAIMS-MOVE-7: recorded by saveClaimEdit with the attachments
+					_dictImageTypesPending[attachedPicture.ClaimAttach.ActualFileName??""]=attachedPicture.ImgType;
+				}
+				else {
+					ClaimAttachKinds.Upsert(attachedPicture.ClaimAttach.ActualFileName,attachedPicture.ImgType);
+				}
 				countAdded++;
 			}
 			FillAttachments();
@@ -2897,6 +2943,9 @@ namespace OpenPmsDental{
 			SecurityLogs.MakeLogEntry(PermissionClaimEdit,_patient.PatNum,"Claim Previewed for "+_patient.LName+","+_patient.FName,
 				_claim.ClaimNum,_claim.SecDateTEdit);
 			UpdateClaim();
+			if(_isClaimSaveRefused) {//CLAIMS-MOVE-7: the save was refused (shown)
+				return;
+			}
 			using FormClaimPrint formClaimPrint=new FormClaimPrint();
 			formClaimPrint.PatNum=_claim.PatNum;
 			formClaimPrint.ClaimNum=_claim.ClaimNum;
@@ -2927,6 +2976,9 @@ namespace OpenPmsDental{
 			}
 			DateTime dateTimeClaimCurSectDateTEdit=_claim.SecDateTEdit;//Preserve the date prior to any claim updates effecting it.
 			UpdateClaim();
+			if(_isClaimSaveRefused) {//CLAIMS-MOVE-7: the save was refused (shown)
+				return;
+			}
 			FormClaimPrint formClaimPrint=new FormClaimPrint();
 			formClaimPrint.PatNum=_claim.PatNum;
 			formClaimPrint.ClaimNum=_claim.ClaimNum;
@@ -2971,6 +3023,9 @@ namespace OpenPmsDental{
 			}
 			DateTime dateTimeClaimCurSectEdit=_claim.SecDateTEdit;//Preserve the date prior to any claim updates effecting it.
 			UpdateClaim();
+			if(_isClaimSaveRefused) {//CLAIMS-MOVE-7: the save was refused (shown)
+				return;
+			}
 			ClaimSendQueueItem[] claimSendQueueItemsArrayCA=Claims.GetQueueList(_claim.ClaimNum,_claim.ClinicNum,0);
 			long clinicNum=0;
 			if(PrefC.HasClinicsEnabled) {
@@ -3064,6 +3119,9 @@ namespace OpenPmsDental{
 			}
 			DateTime dateTimeClaimCurSectEdit=_claim.SecDateTEdit;//Preserve the date prior to any claim updates effecting it.
 			UpdateClaim();
+			if(_isClaimSaveRefused) {//CLAIMS-MOVE-7: the save was refused (shown)
+				return;
+			}
 			ClaimSendQueueItem[] claimSendQueueItemsArrayCA=Claims.GetQueueList(_claim.ClaimNum,_claim.ClinicNum,0);
 			if(claimSendQueueItemsArrayCA.IsNullOrEmpty()) {//Happens if the Claim has been deleted.
 				MsgBox.Show(this, "Unable to find claim data.  Exit claim window and try again.");
@@ -3327,6 +3385,9 @@ namespace OpenPmsDental{
 				}
 				//Determine if there is any missing data
 				ClaimEdit.UpdateData updateData=UpdateClaim();
+				if(_isClaimSaveRefused) {//CLAIMS-MOVE-7: the save was refused (shown)
+					return;
+				}
 				ClaimSendQueueItem[] claimSendQueueItemsArray=updateData.ListSendQueueItems;
 				//There is no benefit to the user by attaching and sending files to DXC if the carrier cannot send an electronic claim within Open Dental.
 				//If it is determined later that there is a desire to allow these carriers in, we can simply remove this block.
@@ -3652,6 +3713,7 @@ namespace OpenPmsDental{
 
 		///<summary>Updates this claim to the database.</summary>
 		private ClaimEdit.UpdateData UpdateClaim(){
+			_isClaimSaveRefused=false;
 			if(_isNotAuthorized){
 				return null;
 			}
@@ -3919,6 +3981,9 @@ namespace OpenPmsDental{
 					listProceduresToUpdatePlaceOfService.Add(procedure);
 				}
 			}
+			if(IsClaimsAreaServedNow()) {//CLAIMS-MOVE-7: saveClaimEdit (UpdateClaim's security log is the API's)
+				return UpdateClaimRouted(listProceduresToUpdatePlaceOfService);
+			}
 			ClaimEdit.UpdateData updateData=ClaimEdit.UpdateClaim(_claim,_listClaimValCodeLogs,_claimCondCodeLog,listProceduresToUpdatePlaceOfService,_patient,
 				wasSentOrReceived,PermissionClaimEdit);
 			for(int i=0;i<listProceduresToUpdatePlaceOfService.Count;i++) {
@@ -3955,6 +4020,9 @@ namespace OpenPmsDental{
 			}
 			DateTime dateTimeClaimCurSectEdit=_claim.SecDateTEdit;//Preserve the date prior to any claim updates effecting it.
 			UpdateClaim();
+			if(_isClaimSaveRefused) {//CLAIMS-MOVE-7: the save was refused (shown)
+				return;
+			}
 			bool isPaymentAttached=false;
 			bool isClaimInsPayAttached=false;
 			//Loops through each of the procedures and checks that there is no payment, or insurance amount attached
@@ -4063,6 +4131,7 @@ namespace OpenPmsDental{
 		}
 
 		private void MarkAllReceived() {
+			bool isServed=IsClaimsAreaServedNow();//CLAIMS-MOVE-7: the rows go with the save's saveClaimEdit
 			for(int i = 0;i<_listClaimProcsForClaim.Count;i++) {
 				if(_listClaimProcsForClaim[i].IsOverpay) {
 					continue;
@@ -4076,7 +4145,12 @@ namespace OpenPmsDental{
 					//If we did not update DateCP, then DateCP for a zero payment claim would still be the procedure treatment planned date as much as a year ago, so the claimproc writeoffs (if present) would be accidentally back dated.
 					_listClaimProcsForClaim[i].DateCP=DateTime.Today;
 					_listClaimProcsForClaim[i].DateEntry=DateTime.Now;//date it was set rec'd
-					ClaimProcs.Update(_listClaimProcsForClaim[i]);
+					if(isServed) {
+						_listClaimProcsReceivedPending.Add(_listClaimProcsForClaim[i]);
+					}
+					else {
+						ClaimProcs.Update(_listClaimProcsForClaim[i]);
+					}
 				}
 				//Get the lab procs associated to the current proc and mark as Received.
 				List<ClaimProc> listClaimProcsForLab=GetListClaimProcsForProcNumLabsParent(_listClaimProcsForClaim[i].ProcNum);
@@ -4087,7 +4161,12 @@ namespace OpenPmsDental{
 					listClaimProcsForLab[j].Status=ClaimProcStatus.Received;
 					listClaimProcsForLab[j].DateCP=DateTime.Today;
 					listClaimProcsForLab[j].DateEntry=DateTime.Now;//date it was set rec'd
-					ClaimProcs.Update(listClaimProcsForLab[j]);
+					if(isServed) {
+						_listClaimProcsReceivedPending.Add(listClaimProcsForLab[j]);
+					}
+					else {
+						ClaimProcs.Update(listClaimProcsForLab[j]);
+					}
 				}
 			}
 		}
@@ -4184,7 +4263,17 @@ namespace OpenPmsDental{
 			if(comboClaimStatus.SelectedIndex==_listClaimStatuses.IndexOf(ClaimStatus.Received) && textDateRec.Text==""){
 				textDateRec.Text=DateTime.Today.ToShortDateString();
 			}
-			ClaimEdit.UpdateData updateData=UpdateClaim();
+			_isOkSave=true;
+			ClaimEdit.UpdateData updateData;
+			try {
+				updateData=UpdateClaim();
+			}
+			finally {
+				_isOkSave=false;
+			}
+			if(_isClaimSaveRefused) {//CLAIMS-MOVE-7: the save was refused (shown); the window stays open
+				return;
+			}
 			if(comboClaimStatus.SelectedIndex==_listClaimStatuses.IndexOf(ClaimStatus.WaitingToSend)){//waiting to send
 				ClaimSendQueueItem[] claimSendQueueItemsArray=updateData.ListSendQueueItems;
 				if(claimSendQueueItemsArray.Length==0 || !claimSendQueueItemsArray[0].CanSendElect) {//listQueue can be empty if another workstation deleted the claim
@@ -4300,8 +4389,10 @@ namespace OpenPmsDental{
 			}
 			InsBlueBooks.SynchForClaimNums(_claim.ClaimNum);
 			if(IsNew) {
-				SecurityLogs.MakeLogEntry(PermissionClaimEdit,_patient.PatNum,"New claim created for "+_patient.LName+","+_patient.FName,
-					_claim.ClaimNum,dateTimeClaimSecEdit);
+				if(!IsClaimsAreaServedNow()) {//CLAIMS-MOVE-7: saveClaimEdit with IsNew wrote it (G14)
+					SecurityLogs.MakeLogEntry(PermissionClaimEdit,_patient.PatNum,"New claim created for "+_patient.LName+","+_patient.FName,
+						_claim.ClaimNum,dateTimeClaimSecEdit);
+				}
 			}
 			else {//save for all except Delete
 				SecurityLogs.MakeLogEntry(PermissionClaimEdit,_patient.PatNum,"Claim saved for "+_patient.LName+","+_patient.FName,
@@ -4337,6 +4428,10 @@ namespace OpenPmsDental{
 						Claim claimDb=Claims.GetClaim(listClaims[i].ClaimNum);
 						if(claimDb!=null) {
 							listClaims[i].Attachments=claimDb.Attachments;
+						}
+						if(IsClaimsAreaServedNow()) {//CLAIMS-MOVE-7: saveClaimEdit recomputes the estimates and totals
+							SaveClaimRouted(listClaims[i]);
+							continue;
 						}
 						Claims.CalculateAndUpdate(listProcedures,_listInsPlans,listClaims[i],_listPatPlans,listBenefits,_patient,_listInsSubs);
 					}

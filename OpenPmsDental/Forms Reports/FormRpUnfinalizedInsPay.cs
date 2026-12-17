@@ -175,6 +175,11 @@ namespace OpenPmsDental {
 				MessageBox.Show(Lan.g(this,"There are no valid received payments for this claim."));
 				return;
 			}
+			if(OpenPmsDentalBusiness.Api.ApiClaims.IsClaimsAreaServed()) {
+				//CLAIMS-MOVE-7: createClaimPaymentBatch does not attach as Create Check does yet (gap G22 of docs/specs/claims-move-program.md).
+				MessageBox.Show(this,Lan.g(this,"While the OpenPMS API serves claims, this cannot be done here yet.")+" (G22)");
+				return;
+			}
 			ClaimPayment claimPayment=new ClaimPayment();
 			claimPayment.CheckDate=MiscData.GetNowDateTime().Date;//Today's date for easier tracking by the office and to avoid backdating before accounting lock dates.
 			claimPayment.IsPartial=true;
@@ -278,8 +283,10 @@ namespace OpenPmsDental {
 				return;
 			}
 			try {
-				ClaimPayments.Delete(unfinalPay.ClaimPaymentCur);
-				SecurityLogs.MakeLogEntry(EnumPermType.InsPayEdit,0,"Claim Payment Deleted: "+unfinalPay.ClaimPaymentCur.ClaimPaymentNum);
+				ClaimPaymentsRouted.Delete(unfinalPay.ClaimPaymentCur);//CLAIMS-MOVE-7: deleteClaimPayment, which writes the log, with the area served
+				if(!ClaimPaymentsRouted.IsLogTheApis()) {
+					SecurityLogs.MakeLogEntry(EnumPermType.InsPayEdit,0,"Claim Payment Deleted: "+unfinalPay.ClaimPaymentCur.ClaimPaymentNum);
+				}
 			}
 			catch(ApplicationException ex) {
 				MessageBox.Show(ex.Message);
