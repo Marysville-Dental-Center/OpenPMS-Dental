@@ -5,6 +5,7 @@ using System.Net;
 using System.Collections.Generic;
 using OpenPmsDental.UI;
 using System.Globalization;
+using System.Threading.Tasks;
 
 namespace OpenPmsDental{
 	/// <summary>
@@ -13,6 +14,8 @@ namespace OpenPmsDental{
 	public partial class FormClearinghouses:FormODBase {
 		private bool _listHasChanged;
 		private List<Clearinghouse> _listClearinghousesHq;
+		///<summary>CH-AUTO: the line under the report computer's settings; null until first shown.</summary>
+		private Label _labelReportsByApi;
 		/// <summary>List of all clinic-level clearinghouses for the current clinic.</summary>
 		private List<Clearinghouse> _listClearinghousesClinics;
 		///<summary>List of all clinic-level clearinghouses.</summary>
@@ -37,6 +40,7 @@ namespace OpenPmsDental{
 			if(OpenPmsDentalBusiness.Eclaims.OpenPmsApiClaimsToSend.IsShown()) {
 				MakeButPayers();
 			}
+			StartReportsByApiCheck();
 			textReportComputerName.Text=PrefC.GetString(PrefName.ClaimReportComputerName);
 			int claimReportReceiveInterval=PrefC.GetInt(PrefName.ClaimReportReceiveInterval);
 			checkReceiveReportsService.Checked=PrefC.GetBool(PrefName.ClaimReportReceivedByService);
@@ -162,6 +166,48 @@ namespace OpenPmsDental{
 				formClearinghousePayers.ShowDialog();
 			};
 			LayoutManager.Add(butPayers,this);
+		}
+
+		///<summary>CH-AUTO (docs/specs/clearinghouse-automation-program.md, part A): with an OpenPMS API clearinghouse set up, asks the API off the UI
+		///thread whether it imports every report of it itself; if so, the line under the report computer's settings says they are for the other
+		///clearinghouses.</summary>
+		private void StartReportsByApiCheck() {
+			if(!Clearinghouses.GetDeepCopy(true).Exists(x => x.CommBridge==EclaimsCommBridge.OpenPmsApi)) {
+				return;
+			}
+			System.Threading.Tasks.Task.Run(() => OpenPmsDentalBusiness.Eclaims.OpenPmsApiClearinghouse.IsEveryReportImportedByApiOrFalse(
+				OpenPmsDentalBusiness.Eclaims.OpenPmsApiClearinghouse.CreateClient()))
+				.ContinueWith(task => {
+					if(task.Status!=TaskStatus.RanToCompletion || !task.Result || IsDisposed || !IsHandleCreated) {
+						return;
+					}
+					try {
+						BeginInvoke(() => ShowReportsByApi(true));
+					}
+					catch(InvalidOperationException ex) {//closed meanwhile
+						OpenPmsDentalBusiness.Api.ApiLog.Write("CH-AUTO: Clearinghouses closed before the API answered: "+ex.GetType().Name);
+					}
+				},TaskScheduler.Default);
+		}
+
+		///<summary>CH-AUTO: shows or hides the line under the report computer's settings (the gallery calls it too). Made the first time it is shown,
+		///in the group's free space left of the receive times.</summary>
+		private void ShowReportsByApi(bool isShown) {
+			if(IsDisposed) {
+				return;
+			}
+			if(_labelReportsByApi==null) {
+				if(!isShown) {
+					return;
+				}
+				_labelReportsByApi=new Label();
+				_labelReportsByApi.Name="labelReportsByApi";
+				_labelReportsByApi.Text=Lan.g(this,OpenPmsDentalBusiness.Eclaims.OpenPmsApiClearinghouse.MessageReportSettingsForOthers);
+				_labelReportsByApi.Bounds=new System.Drawing.Rectangle(labelReportComputerName.Left,radioInterval.Top,labelReportComputerName.Width,
+					textReportCheckTime.Bottom-radioInterval.Top);
+				LayoutManager.Add(_labelReportsByApi,groupRecieveSettings);
+			}
+			_labelReportsByApi.Visible=isShown;
 		}
 
 		private void butAdd_Click(object sender, System.EventArgs e) {

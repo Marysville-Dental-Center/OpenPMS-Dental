@@ -1,7 +1,8 @@
 # Clearinghouse automation, the program's part (CH-AUTO)
 
-**Status: designed 2026-12-16. Parts A, B and E are being built; parts C and D wait for the API's operations and for the owner's answers
-(section 8).**
+**Status: designed 2026-12-16; the owner answered section 8 the same day. Parts A and B are built (CH-AUTO-1,
+[port note](../port-notes/CH-AUTO-1.md)); part E is not built (the claims move ships in this release); parts C and D are next, on the
+specification's operations (OpenPMS-Dental-API `f3cf0ed`), once the API's implementation has them.**
 
 The effort's design is the API's: OpenPMS-Dental-API-Service `docs/clearinghouse-automation.md` (e24d341), decided by the owner on
 2026-12-16, with `docs/report-import.md` and `docs/claims-move.md`. Its goal, in the owner's words: "Our high level goal is to be as
@@ -10,11 +11,11 @@ part 5, item 4): what changes in Open PMS - Dental, what the API must serve for 
 
 | Part | What | Waits for |
 |---|---|---|
-| A | Reports the API imports itself: Get Reports, the report thread and the event stream leave them to it | the API's `ReportImport` feature (built there; nothing to wait for here: the program checks the feature) |
-| B | The Clearinghouses window for the OpenPMS API connection: only what it uses, its fixed values read-only | nothing |
-| C | One work list for everything that needs a person (the owner's decision 11) | the owner's choice of window (question 1); the API's work items as alerts (section 7) |
-| D | The attachment prompt when a procedure is completed | the API's attachment gate and its operations (section 7); the owner's answers (questions 2 to 4) |
-| E | A delivery the API retried by itself and confirmed: the claim marked Sent by the program's Sent rule | the delivery's new field (section 7) |
+| A | Reports the API imports itself: Get Reports, the report thread and the event stream leave them to it | built (CH-AUTO-1); the program checks the API's `ReportImport` feature |
+| B | The Clearinghouses window for the OpenPMS API connection: only what it uses, its fixed values read-only | built (CH-AUTO-1) |
+| C | One work list for everything that needs a person (the owner's decision 11): the Alerts window, grown | the API's implementation of the alerts' actions (specification `f3cf0ed`) |
+| D | The attachment prompt when a procedure is completed | the API's implementation of `ProcedureAttachments` (specification `f3cf0ed`) |
+| E | A delivery the API retried by itself and confirmed: the claim marked Sent by the program's Sent rule | not built: the claims move ships in this release (section E) |
 
 The claims area's move to the API (`docs/claims-move.md` in the API's repository) is the next brief; section 6 has the program's notes on
 its setting.
@@ -29,23 +30,24 @@ nobody. The program's part, as the API's design lists it:
   client, as `IsEraPostingServed` is.
 - **`OpenPmsApiClearinghouse.RetrieveReports`**: with it served, the list keeps no type the API imports (every type but `Remittance835`);
   with `EraPosting` also served, nothing is left, and no report is fetched. The log says how many reports were left to the API.
-- **The report thread and the event stream** (`FormOpenDentalThreads`, `FormOpenDentalEvents`) skip the OpenPMS API clearinghouse when the
-  API serves both features, so no report computer is needed for it. Other clearinghouses are unchanged, and the report computer still
-  retrieves theirs.
+- **The report thread and the event stream** (`FormOpenDentalThreads`, `FormOpenDentalEvents`) go through `RetrieveReports`, so they too
+  leave these reports to the API: with both features served they list the waiting reports and fetch none, so no report computer is needed
+  for this connection. Other clearinghouses are unchanged, and the report computer still retrieves theirs.
 - **Get Reports** (`FormClaimReports.butRetrieve_Click`) no longer requires a report folder for the OpenPMS API connection, which has none
   (the setup window blanks it). Before, the button said "Clearinghouse report path is invalid" for that connection, so its reports could not
   be picked up by hand (the API's defect D3). With both features served, the button says "The OpenPMS API imports this clearinghouse's
   reports itself." and fetches nothing.
 - **The report computer's settings** (Clearinghouses: the report computer, its interval or time, and "Receive Reports by Service"; Setup's
   Enterprise page: the same check box) are the practice's, not one connection's. They still serve the other clearinghouses, so they stay.
-  With both features served, Clearinghouses says under them: "The OpenPMS API imports the OpenPMS API clearinghouse's reports itself; these
-  settings are for the other clearinghouses." (the API's D4 asked to hide them for this connection; they belong to none, so the line takes
-  that place. With the claims setting of section 6 off, only the OpenPMS API connection is offered, and they are hidden then.)
+  With both features served, Clearinghouses says under them: "The OpenPMS API imports its own reports; these settings are for the other
+  clearinghouses." (the API's D4 asked to hide them for this connection; they belong to none, so the line takes that place, as the
+  clearinghouse session accepted on 2026-12-16. With the claims setting of section 6 off, only the OpenPMS API connection is offered, and
+  they are hidden then, in the claims move.) The window asks the API in the background when it opens, so it never waits for it.
 - **Ships with the API's job**: a program older than this release still imports what it lists, and the job and that program could both
   import a report listed between the program's list and its acknowledgement, so the two ship together, as `EraPosting` did.
 
-**Tests:** the list with each feature served or not; the thread's and the stream's skip; Get Reports without a folder for the connection,
-and its line with both features served. **Gallery:** Clearinghouses with the line, at 100% and 150%.
+**Tests:** the list with each feature served or not, and with neither (`ReportImportTests`); the Clearinghouses line
+(`ClearinghouseApiSetupTests`). **Gallery:** Clearinghouses with the line, at 100% and 150% (G-CH-AUTO).
 
 ## B. The Clearinghouses window for the OpenPMS API connection (the API's part 4 F)
 
@@ -60,9 +62,13 @@ API connection in their place (CH-API). Now:
 - **The clinics' overrides:** with clinics on, the connection is the practice's one row: a clinic's edit opens the headquarters row
   read-only, with the line "One OpenPMS API connection serves every clinic." The sender is the practice (the API's part 4 F, "Derived").
 - **Other clearinghouses are unchanged.**
+- **The layout stays:** the band ISA02 and ISA04 leave at the top of the X12 group stays blank, as the other areas this connection leaves
+  blank did in the approved CH-API gallery; moving the group's rows up for one connection and back for another is more layout code than a
+  blank band is worth.
 
-**Tests:** which controls are shown, hidden and read-only for the connection and for another one; the window on the layout grid at 100% and
-150% (`GridRulesTests`). **Gallery:** Edit Clearinghouse with the OpenPMS API connection, before and after, at 100% and 150%.
+**Tests:** which controls are shown, hidden and read-only for the connection and for another one, and a clinic's edit
+(`ClearinghouseApiSetupTests`). **Gallery:** Edit Clearinghouse with the OpenPMS API connection, before and after, at 100% and 150%
+(G-CH-AUTO).
 
 ## C. One work list for everything that needs a person (decision 11)
 
@@ -79,7 +85,14 @@ it, and leaves the list when its cause clears. What it gathers:
 holds the API's alerts beside the program's, each with **Open**, which goes to the window that settles it, and an API alert resolves itself
 when its cause clears. The rule "one window for one job" (ui-organization U12) argues against a third list beside it and Claims to Send.
 
-**Proposed (question 1):** the work list *is* the Alerts window, grown:
+**Decided (owner, 2026-12-16, question 1: "Grow Alerts (Recommended)"):** the work list *is* the Alerts window, grown. The specification
+(`f3cf0ed`) gives each `WorkflowAlert` an `Action` (`OpenDelivery`, `OpenMailing`, `OpenClaim`, `OpenEra`, `OpenTask`,
+`CompleteAttachments`, and the existing `OpenIntervention`, `OpenPayer`), its numbers in `ActionKeys` (`DeliveryNum`, `MailingNum`,
+`ClaimNum`, `EtransNum`, `TaskNum`, `ProcNum`, `PatNum`; the alert's own `TaskNum` means something else), and `For` (`ProvNum` and/or
+`UserNum`); `listWorkflowAlerts` filters by `ProvNum`. The new codes: `clearinghouse_delivery.<DeliveryNum>`,
+`clearinghouse_mailing.<MailingNum>`, `era_not_posted.<EtransNum>`, `unpaid_claim.<ClaimNum>`, `attachments_needed.<ProcNum>`,
+`report_waiting.<adapter>.<reason>`, `clearinghouse_worker_down`, `site_down.<adapter>` (kind `ProviderDown`),
+`report_import_failed.<ReportNum>` and `clearinghouse_unset`.
 
 - The API raises one alert, `NeedsPerson`, for each thing that needs a person, and resolves it when its cause clears. The held and
   failed deliveries, the mailings to print, the ERAs not posted, the unpaid claims to follow up and the claims waiting for attachments
@@ -93,8 +106,7 @@ when its cause clears. The rule "one window for one job" (ui-organization U12) a
 - **Claims to Send stays** as the place where Held, Failed and To mail are acted on, in bulk (several mailings printed at once, a payer's
   held claims sent together). The work list leads to it; it does not copy its buttons.
 
-The other way (question 1, B) is a new **Work List** window with its own feed, and the Alerts window left for the program's own alerts.
-It needs a new list operation, and a person then has two lists to watch. Not recommended.
+The other way (question 1, B), a new **Work List** window with its own feed, was not chosen.
 
 ## D. The attachment prompt when a procedure is completed
 
@@ -103,20 +115,30 @@ X-rays or a narrative by the payer's rules, with the suggested pre-op images of 
 skipped goes to the work list; and the claim cannot be sent until the provider completes them (the API refuses with `409
 attachments_incomplete`, for every send, with no "send anyway").
 
-**Proposed:**
+**Decided (owner, 2026-12-16):** question 2 "Provider only", question 3 "Newest, last 12 months (Recommended)", question 4 "Both
+(Recommended)". The specification (`f3cf0ed`) serves it as the feature `ProcedureAttachments` on `/procedurelogs`:
+`getProcedureAttachments`, `putProcedureAttachments` and `completeProcedureAttachments` under `/procedurelogs/{ProcNum}/Attachments`, the
+state `NotNeeded`, `Needed`, `Draft` or `Completed`, the event `procedureattachments.updated`; completing is refused with
+`403 not_procedure_provider` unless the user's provider is the procedure's; `retryClearinghouseDelivery` and `sendClearinghouseDelivery`
+refuse with `409 attachments_incomplete`, naming the procedures; a batch's waiting claim is accepted, its parts held, and goes by itself
+once completed; several narratives go into one claim in the claim's procedure order.
 
 - **When:** after a procedure is set complete in the Chart module (Set Complete, Edit Procedure's Complete, an appointment set complete),
-  for each completed procedure with insurance whose code the patient's primary payer needs attachments or a narrative for
-  (`getClearinghousePayerAttachmentRequirements`, CH-ATTACH; the API's B10 fills its rules). Nothing is asked when no code needs anything,
-  when the API cannot be reached (the claim then waits in the work list), or for a procedure without insurance.
+  **only when the user completing it is the procedure's treating provider** (`userod.ProvNum` = the procedure's `ProvNum`, each procedure
+  on its own), for each completed procedure with insurance whose code the patient's primary or secondary payer needs attachments or a
+  narrative for (`getClearinghousePayerAttachmentRequirements`, CH-ATTACH; the API's B10 fills its rules), both payers' needs asked once.
+  A procedure someone else completes goes straight to the work list, for its provider. Nothing is asked when no code needs anything, when
+  the API cannot be reached (the claim then waits in the work list), or for a procedure without insurance.
 - **The window: Attachments for the Claim** (one window, the procedures completed together in it):
   - each procedure needing something, with what its payer needs ("Radiographs", "Narrative", "Periodontal chart"...), in the API's words;
   - the patient's pictures as Attach Images shows them (FB-4c's `ThumbnailPicker` and `ClaimAttachPictures`: dated, with their tooth
-    numbers), those of the procedure's teeth taken before its date ticked as suggestions; the provider changes the choice;
+    numbers); ticked as suggestions, the newest of each kind (bitewing, periapical, panoramic) of the procedure's teeth, taken before its
+    date and within the last 12 months; the provider changes the choice;
   - the narrative box, empty: the provider writes it; nothing is generated, and nothing leaves the office;
   - **Complete**, **Save Draft** and **Later**.
-- **Who completes:** only the user linked to the procedure's treating provider (`userod.ProvNum` = the procedure's provider). Anyone else
-  sees **Save Draft** and **Later** only: an assistant may pick the images and type a draft, and the provider completes it.
+- **Who completes:** only the user linked to the procedure's treating provider, who is the only one asked. From the work list, anyone may
+  open the window and **Save Draft** (an assistant may pick the images and type a draft); **Complete** is the provider's (the API refuses
+  anyone else with `403 not_procedure_provider`).
 - **Kept by the API:** the choice, the narrative, who completed it and when (the claims area is the API's in this effort, and a procedure
   has no claim yet when it is completed). The claim made for the procedure carries them (its `claimattach` rows and narrative), and the
   security log gets the completion.
@@ -127,10 +149,14 @@ attachments_incomplete`, for every send, with no "send anyway").
 
 ## E. A delivery the API retried by itself (the API's C2)
 
+**Not built (decided by the clearinghouse session, 2026-12-16):** the claims move ships in this release. With the legacy claims setting
+(section 6) off, the API owns the claim and marks it Sent itself; with it on, the API does not retry a delivery by itself, so nothing is
+left for the program to mark. The proposal is kept below for the record.
+
 Since f86a7954f a Retry from Claims to Send marks the claim Sent, as the send path does ([clearinghouse-followups.md](clearinghouse-followups.md),
 section 10). With the API's C2, a failure that never reached the payer is retried by the API itself; the claim stays the program's to write.
 
-**Proposed:**
+**Proposed (not built):**
 
 - When the program reads a confirmed delivery the API retried by itself (its event `clearinghouse.delivery.updated`, and the catch-up on
   every connect), it marks the claim Sent by the same rule: unless Received or Hold for In Process, `S` and `DateSent` the day the API's
@@ -151,15 +177,17 @@ connections. Notes for that design, not built here:
 1. **It meets a standing rule.** "An area moved to the API switches with its release ... with no setting or switch" (owner, 2026-12-05;
    CLAUDE.md). The owner's words in the claims-move design ask for a setting, so the owner's decision supersedes that rule for the claims
    area; the claims-move brief records it in owner-questions.md and changes the rule's line in CLAUDE.md, in the same piece of work.
-2. **Part E is short-lived.** If the claims move ships in this effort's release, the API writes the claim itself (with the setting off),
-   and part E serves only a practice with the setting on, where the API's own claims jobs do nothing. Part E is worth building only if the
-   move ships later than this effort.
+2. **Part E is not needed.** The claims move ships in this effort's release: the API writes the claim itself with the setting off, and
+   does not retry by itself with it on (section E).
 3. **Switching while work is in flight**: the design refuses it (`409 claims_in_flight`). The program's Setup shows that refusal in the
    API's words and keeps the old value.
 4. **One owner per database, read on every request**: the program reads the preference from its cache, so a changed value reaches every
    computer through the preference's signal, as other preferences do; the API reads it from the database itself.
 
 ## 7. What the program needs from the API
+
+The specification has these since OpenPMS-Dental-API `f3cf0ed` (CH-AUTO; the claims move's stage 1 is `6631242`), with the shapes in
+sections C and D; the table is the request as it was made.
 
 | For | Shape (the specification decides the names) |
 |---|---|
@@ -169,6 +197,9 @@ connections. Notes for that design, not built here:
 | E | on a delivery part: whether the API retried it by itself (`RetriedBy: Api`) and when it went; `listClearinghouseDeliveries` filterable by `State=Confirmed`, `RetriedBy=Api` and `ConfirmedSince` for the catch-up |
 
 ## 8. Questions for the owner
+
+Answered by the owner on 2026-12-16 (relayed by the clearinghouse session): 1 "Grow Alerts (Recommended)", 2 "Provider only", 3 "Newest,
+last 12 months (Recommended)", 4 "Both (Recommended)" ([owner-questions.md](../decisions/owner-questions.md)). The questions as asked:
 
 1. **The work list: grow the Alerts window (A, recommended), or a new Work List window (B)?** Section C.
 2. **The attachment prompt: at every completion in the chart, or only when the user completing is the treating provider** (an assistant
@@ -181,7 +212,8 @@ connections. Notes for that design, not built here:
 
 ## Build plan
 
-- **Part A and B** (one package, CH-AUTO-1): the code above, its tests, the Edit Clearinghouse gallery, the how-to's setup section and
-  Get Reports, the release notes. A targeted run (`M2CLAIMFORMTests`, `OpenPmsApiTests`, the window checks).
-- **Part E** (CH-AUTO-2), once the delivery's field is in the specification, and only if the claims move ships later (section 6, note 2).
-- **Parts C and D** (CH-AUTO-3, CH-AUTO-4), after the owner's answers and the API's operations; each with its gallery and how-to.
+- **Part A and B** (one package, CH-AUTO-1, built): the code above, its tests, the gallery G-CH-AUTO, the how-to's setup section and Get
+  Reports, the release notes. A targeted run (`OpenPmsApiTests`, `UiRefreshTests`, `NoHqTests`).
+- **Part E**: not built (section E).
+- **Parts C and D** (CH-AUTO-2, CH-AUTO-3), on the specification's operations (`f3cf0ed`) once the API's implementation serves them; each
+  with its gallery and how-to.

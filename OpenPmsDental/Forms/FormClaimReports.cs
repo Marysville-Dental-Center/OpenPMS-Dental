@@ -66,7 +66,15 @@ namespace OpenPmsDental{
 			}
 			Clearinghouse clearhouseHq=_listClearinghousesHq[comboClearhouse.SelectedIndex];
 			Clearinghouse clearinghouseClin=Clearinghouses.OverrideFields(clearhouseHq,Clinics.ClinicNum);
-			if(!Directory.Exists(clearinghouseClin.ResponsePath)) {
+			if(clearhouseHq.CommBridge==EclaimsCommBridge.OpenPmsApi) {
+				//CH-AUTO (docs/specs/clearinghouse-automation-program.md, part A): the connection has no report folder (its reports come through the API),
+				//so the folder is not checked; when the API imports every report itself there is nothing to pick up.
+				if(IsEveryReportImportedByApi()) {
+					MsgBox.Show(this,OpenPmsDentalBusiness.Eclaims.OpenPmsApiClearinghouse.MessageReportsImportedByApi);
+					return;
+				}
+			}
+			else if(!Directory.Exists(clearinghouseClin.ResponsePath)) {
 				MsgBox.Show(this,"Clearinghouse report path is invalid. Go to Setup, Family/Insurance, Clearinghouses, and double-click the desired clearinghouse to update the path.");
 				return;
 			}
@@ -123,6 +131,20 @@ namespace OpenPmsDental{
 			if(progressExtended.IsCanceled) {//close
 				progressExtended.Close();
 			}
+		}
+
+		///<summary>CH-AUTO: whether the OpenPMS API imports every report of its clearinghouse itself, read in a progress window. False when the API
+		///cannot be asked: Get Reports then goes on, and says what failed.</summary>
+		private bool IsEveryReportImportedByApi() {
+			bool isEveryReport=false;
+			OpenPmsDental.UI.ProgressWin progressWin=new OpenPmsDental.UI.ProgressWin();
+			progressWin.StartingMessage=Lan.g(this,"Asking the OpenPMS API...");
+			progressWin.ActionMain=() => {
+				isEveryReport=OpenPmsDentalBusiness.Eclaims.OpenPmsApiClearinghouse.IsEveryReportImportedByApiOrFalse(
+					OpenPmsDentalBusiness.Eclaims.OpenPmsApiClearinghouse.CreateClient());
+			};
+			progressWin.ShowDialog();
+			return isEveryReport;
 		}
 
 		/*private void listMain_DoubleClick(object sender, System.EventArgs e) {

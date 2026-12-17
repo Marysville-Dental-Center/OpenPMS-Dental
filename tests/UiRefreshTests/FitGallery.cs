@@ -179,6 +179,7 @@ namespace UiRefreshTests {
 							CameraCategoryGallery.Prepare(root,window);//the camera photo category: the texts before, only when its gallery asks for them
 							Maint2Gallery.Prepare(root,window);//MAINT-2: the maintenance windows' states, only when its gallery asks for them
 							ChApiGallery.Prepare(root,window);//CH-API: the clearinghouse window with OpenPMS API chosen, only when its gallery asks for it
+							ChAutoGallery.Prepare(root,window);//CH-AUTO: Clearinghouses' line under the report settings, only when its gallery asks for it
 							HeldClaimsGallery.Prepare(root,window);//HELD-CLAIMS: the toolbar, Payers and the two new windows, only when its gallery asks for them
 							PayersOneGallery.Prepare(root,window);//PAYERS-ONE: Clearinghouse Payers as the one list and picker, Payer IDs' line, only when its gallery asks
 							PayerCarrierGallery.Prepare(root,window);//CH-PAYERCARRIER: Edit Carrier's Tax ID and payer line, only when its gallery asks

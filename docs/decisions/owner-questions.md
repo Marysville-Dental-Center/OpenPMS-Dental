@@ -2912,6 +2912,19 @@ OpenPMS-Dental-API `5aa80ae`, service design OpenPMS-Dental-API-Service `0891e04
 Assumed, as routine: the two days and the week stay fixed values, not settings, since no practice changes them
 ([signal-purge-api.md](../specs/signal-purge-api.md); [port note SIGNAL-PURGE](../port-notes/SIGNAL-PURGE.md)).
 
+## CH-AUTO: the work list, the attachment prompt, its images and payers (2026-12-16)
+
+The owner answered the four questions of the program's clearinghouse automation design on 2026-12-16 (relayed by the clearinghouse
+session, as chosen on the question cards): the work list, **"Grow Alerts (Recommended)"**: the Alerts window is the one work list, the
+API's new alerts each with one action and the provider or user it waits for; the attachment prompt, **"Provider only"**: asked at
+completion only when the user completing a procedure is its treating provider (each procedure's provider), anyone else's completion going
+straight to the work list for that provider; the suggested images, **"Newest, last 12 months (Recommended)"**: the newest of each kind
+for the procedure's teeth from the last 12 months; the payers, **"Both (Recommended)"**: the primary's and the secondary's rules, asked
+once at completion. Decided with the clearinghouse session the same day, as routine: the report computer's settings stay in
+Clearinghouses with a line saying they are for the other clearinghouses (hidden only when the legacy claims setting is off), and the
+automatic retry's Sent marking (part E) is not built, since the claims move ships in the same release
+([clearinghouse-automation-program.md](../specs/clearinghouse-automation-program.md); [port note CH-AUTO-1](../port-notes/CH-AUTO-1.md)).
+
 ## Common rule: ask the owner about what is theirs to decide (2026-12-13)
 
 A prompt audit of the CLAUDE.md files found that the common rule "Ask the owner rather than assume" covered every

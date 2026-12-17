@@ -102,6 +102,7 @@ namespace OpenPmsDentalBusiness.Api.Clearinghouse {
 		///<summary>F2b: whether the capabilities list FeatureCarrierValuesInUse; null until they are read.</summary>
 		private bool? _isCarrierValuesInUseServed;
 		private bool? _isEraPostingServed;
+		private bool? _isReportImportServed;
 
 		public ClearinghouseApiClient(Func<ApiSession> funcSession) {
 			_funcSession=funcSession;
@@ -240,6 +241,22 @@ namespace OpenPmsDentalBusiness.Api.Clearinghouse {
 				_isEraPostingServed=OpenPmsDentalBusiness.Api.Workflow.BillingChargesClient.IsEraPostingServed(systemCapabilities);
 			}
 			return _isEraPostingServed.Value;
+		}
+
+		///<summary>CH-AUTO (docs/specs/clearinghouse-automation-program.md, part A): whether the API imports this clearinghouse's reports but the ERAs
+		///itself (the feature ReportImport on /workflow/jobs): Get Reports then leaves them to it. Read with the capabilities, once per client.</summary>
+		public bool IsReportImportServed() {
+			if(_isReportImportServed==null) {
+				SystemCapabilities systemCapabilities=_funcSession().Send<SystemCapabilities>(new ApiCall(ApiOperations.GetCapabilities)).Value!;
+				_isReportImportServed=OpenPmsDentalBusiness.Api.Workflow.BillingChargesClient.IsReportImportServed(systemCapabilities);
+			}
+			return _isReportImportServed.Value;
+		}
+
+		///<summary>CH-AUTO: whether the API imports every report of its clearinghouse itself, the ERAs (EraPosting) and the rest (ReportImport): Get
+		///Reports then has nothing to pick up for it, and no report computer is needed for it.</summary>
+		public bool IsEveryReportImportedByApi() {
+			return IsReportImportServed() && IsEraPostingServed();
 		}
 
 		///<summary>HELD-CLAIMS: the deliveries whose overall state is state (StateHeld, StateFailed), newest first, page by page, at most MaxListItems.

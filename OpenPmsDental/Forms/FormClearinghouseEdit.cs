@@ -244,17 +244,31 @@ namespace OpenPmsDental{
 			LayoutManager.Add(_labelApiConnection,this);
 		}
 
-		///<summary>CH-API: shows or hides what the OpenPMS API has no use for, and the connection line (the gallery's API state calls it too).</summary>
+		///<summary>CH-API: shows or hides what the OpenPMS API has no use for, and the connection line (the gallery's API state calls it too). CH-AUTO
+		///(docs/specs/clearinghouse-automation-program.md, part B): also ISA02, ISA04, the delimiters with ISA16, Modem Port, Payors and the ERA list
+		///hidden, and the values the connection fixes (ISA07, ISA08, GS03, ISA15, the format) read-only; a clinic's edit of the connection is read-only
+		///as a whole, since one connection serves every clinic. Other clearinghouses as before.</summary>
 		private void ShowOpenPmsApi(bool isOpenPmsApi,string connectionText) {
 			List<Control> listControlsHidden=new List<Control>{labelLoginID,textLoginID,labelPassword,textPassword,labelExportPath,textExportPath,
-				labelReportPath,textResponsePath,labelClientProgram,textClientProgram,label2,textLocationID,checkIsClaimExportAllowed};
+				labelReportPath,textResponsePath,labelClientProgram,textClientProgram,label2,textLocationID,checkIsClaimExportAllowed,
+				label32,label31,textISA02,label28,label3,textISA04,groupBox3,label13,label14,textModemPort,label1,textPayors,textBox2,listBoxEraBehavior};
 			for(int i=0;i<listControlsHidden.Count;i++) {
 				listControlsHidden[i].Visible=!isOpenPmsApi;
 			}
+			bool isClinic=ClinicNum!=0;
+			List<TextBox> listTextBoxesFixed=new List<TextBox>{textISA07,textISA08,textGS03,textISA15};
+			for(int i=0;i<listTextBoxesFixed.Count;i++) {
+				listTextBoxesFixed[i].ReadOnly=isOpenPmsApi || isClinic;
+			}
+			comboFormat.Enabled=!isOpenPmsApi && !isClinic;
+			bool isClinicOfApi=isOpenPmsApi && isClinic;
+			groupBox2.Enabled=!isClinicOfApi;//the sender: the practice's, one for every clinic
+			butSave.Enabled=!isClinicOfApi;
 			label12.Visible=!isOpenPmsApi;
 			_labelApiConnection.Visible=isOpenPmsApi;
 			if(isOpenPmsApi) {
-				_labelApiConnection.Text=Lan.g(this,connectionText);
+				_labelApiConnection.Text=Lan.g(this,connectionText)
+					+(isClinicOfApi ? " "+Lan.g(this,OpenPmsApiClearinghouse.MessageOneConnectionForClinics) : "");
 			}
 		}
 

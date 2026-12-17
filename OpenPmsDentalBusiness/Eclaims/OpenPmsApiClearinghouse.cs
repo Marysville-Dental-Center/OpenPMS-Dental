@@ -86,6 +86,24 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			return electronicClaimFormat==ElectronicClaimFormat.x837D_5010_dental || electronicClaimFormat==ElectronicClaimFormat.x837_5010_med_inst;
 		}
 
+		///<summary>CH-AUTO: Edit Clearinghouse's line for a clinic's edit of the connection, read-only.</summary>
+		public const string MessageOneConnectionForClinics="One OpenPMS API connection serves every clinic.";
+		///<summary>CH-AUTO: what Get Reports says for the OpenPMS API connection when the API imports every report itself.</summary>
+		public const string MessageReportsImportedByApi="The OpenPMS API imports this clearinghouse's reports itself.";
+		///<summary>CH-AUTO: the line under the report computer's settings in Clearinghouses when the API imports every report of its clearinghouse.
+		///</summary>
+		public const string MessageReportSettingsForOthers="The OpenPMS API imports its own reports; these settings are for the other clearinghouses.";
+
+		///<summary>CH-AUTO: IsEveryReportImportedByApi, false when the API cannot be asked (logged by type only). Off the UI thread.</summary>
+		public static bool IsEveryReportImportedByApiOrFalse(ClearinghouseApiClient clearinghouseApiClient) {
+			try {
+				return clearinghouseApiClient.IsEveryReportImportedByApi();
+			}
+			catch(Exception ex) when(ex is ApiException || ex is ClearinghouseApiNotServedException) {
+				ApiLog.Write("CH-AUTO: could not ask the API whether it imports its reports: "+ex.GetType().Name);
+				return false;
+			}
+		}
 		public const string MessageFormat="The OpenPMS API takes 5010 claims only: choose the format x837D_5010_dental or x837_5010_med_inst.";
 
 		///<summary>The client on this computer's API connection, for the signed-in user.</summary>
@@ -166,6 +184,13 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					int countEras=listReports.Count(x => x.Type==ReportTypeRemittance835);
 					listReports=listReports.FindAll(x => x.Type!=ReportTypeRemittance835);
 					ApiLog.Write("CH-API: "+countEras.ToString(CultureInfo.InvariantCulture)+" ERA report(s) left to the API's ERA posting.");
+				}
+				//CH-AUTO (docs/specs/clearinghouse-automation-program.md, part A): with ReportImport listed the API imports the other types itself. Asked
+				//only when such a report waits, so an empty list costs no more calls.
+				if(listReports.Any(x => x.Type!=ReportTypeRemittance835) && clearinghouseApiClient.IsReportImportServed()) {
+					int countLeft=listReports.Count(x => x.Type!=ReportTypeRemittance835);
+					listReports=listReports.FindAll(x => x.Type==ReportTypeRemittance835);
+					ApiLog.Write("CH-AUTO: "+countLeft.ToString(CultureInfo.InvariantCulture)+" report(s) left to the API's report import.");
 				}
 			}
 			catch(Exception ex) when(ex is ApiException || ex is ClearinghouseApiNotServedException) {

@@ -37,6 +37,9 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		public const string FeatureRecurringCharges="RecurringCharges";
 		public const string FeatureFamilyBalancer="FamilyBalancer";
 		public const string FeatureEraPosting="EraPosting";
+		///<summary>CH-AUTO (docs/specs/clearinghouse-automation-program.md, part A): the API imports its clearinghouse's reports but the ERAs itself.
+		///</summary>
+		public const string FeatureReportImport="ReportImport";
 		public const string CodeRunInProgress="run_in_progress";
 		public const string CodeNotOpenDynamic="not_open_dynamic";
 		public const string CodeNotInDoubt="not_in_doubt";
@@ -105,6 +108,12 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		///picks up no 835 report of it.</summary>
 		public static bool IsEraPostingServed(SystemCapabilities? systemCapabilities) {
 			return systemCapabilities!=null && ApiRouting.IsFeatureServed(systemCapabilities,ResourcePath,FeatureEraPosting);
+		}
+
+		///<summary>CH-AUTO: whether the API imports the OpenPMS API clearinghouse's other reports itself (feature ReportImport on /workflow/jobs): the
+		///program then picks up none of them.</summary>
+		public static bool IsReportImportServed(SystemCapabilities? systemCapabilities) {
+			return systemCapabilities!=null && ApiRouting.IsFeatureServed(systemCapabilities,ResourcePath,FeatureReportImport);
 		}
 
 		///<summary>The capabilities of this sign-in's session: those read when it opened, else read now. Opens the session first.</summary>

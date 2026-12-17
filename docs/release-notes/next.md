@@ -32,6 +32,12 @@ the program sends, and when, in the [privacy statement](../privacy.md).
 - **Choosing OpenPMS API in Edit Clearinghouse sets what it needs**: the receiver `ZZ` / `OPENPMSAPI`, ISA15 `P` and a 5010 format, over
   the values there, and the practice as the sender when none is set. It is first in the Comm Bridge list
   ([how-to](../how-to/send-claims-through-the-openpms-api.md#set-it-up)).
+- **The OpenPMS API imports its clearinghouse's reports itself**: when the API serves its report import and ERA posting, no computer
+  retrieves this connection's reports; Get Reports says so, and Clearinghouses says the report computer's settings are for the other
+  clearinghouses. Get Reports no longer asks for a report folder for this connection, which has none.
+- **Edit Clearinghouse shows the OpenPMS API connection's own fields only**: ISA02, ISA04, the delimiters, Modem Port, Payors and the ERA
+  list are hidden for it; the receiver, GS03, ISA15 and the format, which the connection sets, are read-only; a clinic's edit of the
+  connection is read-only ([how-to](../how-to/send-claims-through-the-openpms-api.md#set-it-up)).
 - **A claim retried from Claims to Send is marked Sent** (fix): Retry and Retry by Fax now mark the claim Sent, dated the retry day, as
   Send Claims does, with a Claim Send log; before, a claim set back to Unsent in Edit Claim stayed Unsent after the API sent it again
   ([how-to](../how-to/send-claims-through-the-openpms-api.md#retry-a-failed-claim)).

@@ -17,8 +17,10 @@ The update to this version adds the **OpenPMS API** clearinghouse and makes it t
 it, or to set up another one:
 
 1. **Setup** > **Family / Insurance** > **Clearinghouses**, then double-click **OpenPMS API** (or **Add**).
-2. In **Comm Bridge**, **OpenPMS API** is first. Choosing it hides the login, password and folders and sets the receiver (`ZZ`,
-   `OPENPMSAPI`), ISA15 `P` and the format `x837D_5010_dental` (keep `x837_5010_med_inst` for medical claims).
+2. In **Comm Bridge**, **OpenPMS API** is first. Choosing it hides what the connection does not use (the login, password, folders, ISA02,
+   ISA04, the delimiters, Modem Port, Payors and the ERA list) and sets the receiver (`ZZ`, `OPENPMSAPI`), ISA15 `P` and the format
+   `x837D_5010_dental`, which then stay read-only. With clinics, the connection is the practice's one row: a clinic's edit of it is
+   read-only.
 3. Fill the sender fields as for any clearinghouse, or leave the practice as the sender, and keep them the same once claims are sent:
    unsolicited 835s go to the sender of the latest batch.
 4. Check the line under the X12 fields: it names this computer's API connection.
@@ -32,7 +34,9 @@ see [Claims to send](#claims-to-send).
 - **Send Claims** as before. The API's acknowledgement (999 or TA1) comes back at once and shows with the batch. If the API refuses the
   batch or cannot be reached, the claims stay unsent and the message says why.
 - **Get Reports** as before (or the automatic retrieval). Each report is imported as it comes; one that cannot be imported is tried again
-  next time. When the API offers its event stream, the computer that retrieves claim reports picks up each report as soon as the API has
+  next time. No report folder is needed for this connection. When the API imports the reports itself (its report import and ERA posting),
+  Get Reports says so and fetches nothing, and Clearinghouses says under **Automatic Report Settings** that those settings are for the other
+  clearinghouses; no computer has to retrieve this connection's reports. When the API offers its event stream, the computer that retrieves claim reports picks up each report as soon as the API has
   it, without waiting for the interval; Claims to Send and Payers show the API's changes while they are open. **Refresh** and **Get
   Reports** stay for when the stream is down.
 - **Eligibility** from the insurance plan (**Request** under **Request Electronic Benefits**): a window waits for the payer's answer, which usually takes
