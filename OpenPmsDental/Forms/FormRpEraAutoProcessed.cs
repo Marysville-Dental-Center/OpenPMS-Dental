@@ -549,9 +549,14 @@ namespace OpenPmsDental {
 				return;
 			}
 			if(isClaimsAreaServed) {
-				//CLAIMS-MOVE-5 follow-up: no operation asks the next insurance question by itself for a received claim (gap G25 of
-				//docs/specs/claims-move-program.md); the API asks it with its send, print and receive.
-				MessageBox.Show(this,Lan.g(this,"While the OpenPMS API serves claims, this cannot be done here yet.")+" (G25)");
+				//CLAIMS-MOVE G25: applyNextInsuranceClaims checks again in the program's order and words, always asks the next insurance's question
+				//(the program's asker; a Print answer's claims printed here) and applies it as sendClaims does.
+				Hx835_Claim hx835_Claim=claimRowDataSelected.Hx835_Claim_;
+				if(!ClaimsEraRouted.ApplyNextInsuranceClaims(hx835_Claim.Era.EtransSource.EtransNum,hx835_Claim.ClpSegmentIndex,hx835_ShortClaim.ClaimNum,
+					out string errorText) && errorText!="")
+				{
+					MessageBox.Show(this,errorText);
+				}
 				return;
 			}
 			ClaimL.PromptForPrimaryOrSecondaryClaim(listClaimProcsForClaim);

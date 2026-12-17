@@ -54,7 +54,8 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   ([port note CLAIMS-MOVE-7](../port-notes/CLAIMS-MOVE-7.md)). New
   Claim and the Primary menu item work for a patient with a secondary or tertiary plan too: the lead claim first, the later ones after Edit
   Claim's OK, as before ([port note CLAIMS-MOVE-4](../port-notes/CLAIMS-MOVE-4.md)). A claim sent or printed is received as no payment when
-  the practice auto-receives claims without assignment, and the question about the next insurance's claims is asked as before
+  the practice auto-receives claims without assignment, and the question about the next insurance's claims is asked as before, also by the
+  automatically processed ERAs report's Process Unsent Claims of the Next Insurance
   ([port note CLAIMS-MOVE-5](../port-notes/CLAIMS-MOVE-5.md)). In the ERA window, Batch and Auto Process go through the API, and a claim
   picked by hand takes the ERA's claim identifier; the ERA claim payment window opens on the rows the API previews (its questions first,
   nothing saved until Save) and saves and splits through it ([port note CLAIMS-MOVE-6](../port-notes/CLAIMS-MOVE-6.md)). Edit Claim saves the correction type, the claim identifier, the payer's

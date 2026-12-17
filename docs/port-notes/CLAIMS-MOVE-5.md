@@ -54,10 +54,22 @@ through it (`ClaimsSendRouted`):
   `WaitingToSend` (the program's Cancel leaves the claims as they are; with no Do nothing offered the API needs an answer); Send Claims'
   Print of several claims asks the question with each claim's mark, where the program asks it once after the last print.
 - **Gap G25:** the automatically processed ERAs' Process Secondary Claims (`FormRpEraAutoProcessed`) asks the question for a received claim by
-  itself; no operation does that alone, so it is refused with the switch true, with the gap's number.
+  itself; built in the follow-up below.
 - **Tests:** `ClaimsSendApiTests` (+4, one changed: the receive read back, the program writing nothing; the send's question asked and the same
   request sent with the answer, the question's claims; no one to ask sends nothing; Print's claims printed after the mark, their marks not
   asking again; Cancel's answer).
+
+## Follow-up: Process Unsent Claims of the Next Insurance (G25, OpenPMS-Dental-API 66adf61)
+
+- The automatically processed ERAs report's **Process Unsent Claims of the Next Insurance**
+  (`FormRpEraAutoProcessed.MenuItemProcessSecondaryClaims_Click`) goes through `applyNextInsuranceClaims` with the ERA, the ERA's claim
+  (`ClpSegmentIndex`) and the claim matched to it (`ClaimsEraRouted.ApplyNextInsuranceClaims`). The report's own checks run first as before;
+  the API checks again in the program's order and words (`422`, shown), then always asks `next_insurance_claims` (the program's question with
+  the default argument), answered through `ClaimsApiQuestionL.AskNextInsurance`, and applies the answer as `sendClaims` does; a Print
+  answer's claims (`question.claimNums`) are printed by the program after it (`ClaimsNextInsurance.SendAsking`). Cancel writes nothing.
+- The switch adds `applyNextInsuranceClaims` to the operations it requires (47).
+- **Tests:** `OpenPmsApiTests.ClaimsPaymentApiTests` (+3: always asked, the answer sent and a Print answer's claims printed; a refusal in
+  the program's words with nothing asked; a cancelled question writing and printing nothing); `ClaimsAreaSwitchTests` (47).
 
 ## Not done here
 

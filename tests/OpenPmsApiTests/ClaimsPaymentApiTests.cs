@@ -36,6 +36,7 @@ namespace OpenPmsApi.Tests {
 
 		[TestCleanup]
 		public void TestCleanup() {
+			B.ClaimsNextInsurance.ActionPrintProgram=null;
 			B.ClaimsAreaRouted.FuncReadClaimOverride=null;
 			ApiRouting.FuncIsRoutedOverride=null;
 			ApiClaims.FuncGetSessionOverride=null;
@@ -392,5 +393,51 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(1,Fake.Calls.Count(x => x.OperationId=="receiveClaimPayment"));
 		}
 		#endregion G23: payment entry
+
+		#region G25: Process Unsent Claims of the Next Insurance
+		private static ProblemQuestion NextInsuranceQuestion(params long[] arrayClaimNums) {
+			return new ProblemQuestion { Code="next_insurance_claims",Text="There is at least one unsent claim for the next insurance on the received procedures.",
+				Choices=new List<ProblemQuestionChoicesItem> {
+					new ProblemQuestionChoicesItem { Label="Change the claim status to 'Waiting to send'",Value="WaitingToSend" },
+					new ProblemQuestionChoicesItem { Label="Send",Value="Send" },new ProblemQuestionChoicesItem { Label="Print",Value="Print" },
+					new ProblemQuestionChoicesItem { Label="Do nothing",Value="DoNothing" } },
+				ClaimNums=arrayClaimNums.ToList() };
+		}
+
+		[TestMethod]
+		public void ApplyNextInsuranceClaims_AlwaysAsked_TheAnswerApplied_PrintedByTheProgram() {
+			Fake.AnswerProblem("applyNextInsuranceClaims",409,ApiClaims.CodeQuestion,"A question.",NextInsuranceQuestion(91,92));
+			Fake.AnswerJson("applyNextInsuranceClaims",new ApplyNextInsuranceClaimsResponse { ClaimNums=new List<long> { 91,92 } });
+			List<long> listPrinted=new List<long>();
+			B.ClaimsNextInsurance.ActionPrintProgram=x => listPrinted.AddRange(x);
+			Assert.IsTrue(B.ClaimsEraRouted.ApplyNextInsuranceClaims(41,7,81,out string errorText,x => "Print"));
+			Assert.AreEqual("",errorText);
+			CollectionAssert.AreEqual(new List<long> { 91,92 },listPrinted,"The question's claims, printed after the API set them waiting to send.");
+			List<FakeClaimsApi.Call> listCalls=Fake.Calls.Where(x => x.OperationId=="applyNextInsuranceClaims").ToList();
+			Assert.AreEqual(2,listCalls.Count);
+			Assert.AreEqual("/etranss/41/NextInsuranceClaims",listCalls[1].Path);
+			JsonNode body=listCalls[1].BodyJson!;
+			Assert.AreEqual(7,(int)body["ClpSegmentIndex"]!);
+			Assert.AreEqual(81L,(long)body["ClaimNum"]!);
+			Assert.AreEqual("Print",(string)body["Answers"]!["next_insurance_claims"]!);
+			Assert.AreEqual("",listCalls[1].IfMatch,"No ETag: the operation takes none.");
+		}
+
+		[TestMethod]
+		public void ApplyNextInsuranceClaims_Refused_TheProgramsWords_NothingAsked() {
+			Fake.AnswerProblem("applyNextInsuranceClaims",422,"unprocessable","The selected claim must be received before claims of the next insurance can be sent.");
+			Assert.IsFalse(B.ClaimsEraRouted.ApplyNextInsuranceClaims(41,7,81,out string errorText,x => { Assert.Fail("Nothing asked."); return null; }));
+			Assert.AreEqual("The selected claim must be received before claims of the next insurance can be sent.",errorText);
+		}
+
+		[TestMethod]
+		public void ApplyNextInsuranceClaims_Cancelled_NothingWritten_NothingPrinted() {
+			Fake.AnswerProblem("applyNextInsuranceClaims",409,ApiClaims.CodeQuestion,"A question.",NextInsuranceQuestion(91));
+			B.ClaimsNextInsurance.ActionPrintProgram=x => Assert.Fail("Nothing printed.");
+			Assert.IsFalse(B.ClaimsEraRouted.ApplyNextInsuranceClaims(41,7,81,out string errorText,x => null));
+			Assert.AreEqual("",errorText);
+			Assert.AreEqual(1,Fake.Calls.Count(x => x.OperationId=="applyNextInsuranceClaims"));
+		}
+		#endregion G25: Process Unsent Claims of the Next Insurance
 	}
 }

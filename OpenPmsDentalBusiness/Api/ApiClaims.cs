@@ -38,6 +38,8 @@ namespace OpenPmsDentalBusiness.Api {
 			"previewEraClaim","splitEraClaim",
 			//CLAIMS-MOVE-7 follow-up: Finalize Payment and Create Check (G22).
 			"createClaimPaymentBatch",
+			//CLAIMS-MOVE-5 follow-up: Process Unsent Claims of the Next Insurance of the automatically processed ERAs (G25).
+			"applyNextInsuranceClaims",
 		};
 
 		///<summary>The operations of the setting's owner (getClaimsOwner, setClaimsOwner): Setup changes the setting through them once listed.</summary>

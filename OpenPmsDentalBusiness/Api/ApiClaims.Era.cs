@@ -69,6 +69,18 @@ namespace OpenPmsDentalBusiness.Api {
 			},funcAsk);
 		}
 
+		///<summary>applyNextInsuranceClaims (G25): the next insurance's question by itself for the claim of an ERA's claim, as the automatically
+		///processed ERAs report's Process Secondary Claims asks it; asked through funcAsk (always next_insurance_claims) and applied as sendClaims
+		///does. Null when the question was cancelled: nothing was written. Throws ApiException (422 in the program's words and order).</summary>
+		public static ApplyNextInsuranceClaimsResponse? ApplyNextInsuranceClaims(long etransNum,int clpSegmentIndex,long claimNum,Func<ApiQuestion,string?> funcAsk) {
+			ApplyNextInsuranceClaimsRequest applyNextInsuranceClaimsRequest=new ApplyNextInsuranceClaimsRequest { ClpSegmentIndex=clpSegmentIndex,ClaimNum=claimNum };
+			return SendAnswering(dictAnswers => {
+				applyNextInsuranceClaimsRequest.Answers=dictAnswers;
+				return Send<ApplyNextInsuranceClaimsResponse>(new ApiCall(ApiOperations.ApplyNextInsuranceClaims) { PathValues=PathEtrans(etransNum),
+					Body=applyNextInsuranceClaimsRequest }).Value ?? new ApplyNextInsuranceClaimsResponse();
+			},funcAsk);
+		}
+
 		///<summary>receiveEraClaim: the ERA claim payment window's save (G18) with the window's rows (rows previewEraClaim made named by RowKey), its
 		///questions asked through funcAsk. False when a question was cancelled: nothing was written. Throws ApiException.</summary>
 		public static bool ReceiveEraClaim(long etransNum,ReceiveEraClaimRequest receiveEraClaimRequest,Func<ApiQuestion,string?> funcAsk) {

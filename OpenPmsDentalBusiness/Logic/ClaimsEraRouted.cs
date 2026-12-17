@@ -93,6 +93,26 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>EtransL.AddMissingEtrans835s with the claims area served: addMissingEraSummaries makes them; true then (a refusal is logged: the
 		///list shows the ERAs without the summaries the API could not make). False when not served.</summary>
+		///<summary>CLAIMS-MOVE G25: the automatically processed ERAs report's Process Unsent Claims of the Next Insurance with the claims area
+		///served: applyNextInsuranceClaims for the claim matched to the ERA's claim; the question about the next insurance's claims asked through
+		///funcAsk (the program's asker by default) and a Print answer's claims printed (ClaimsNextInsurance.SendAsking). False with errorText "" when
+		///the question was cancelled, with the API's words when refused: nothing written.</summary>
+		public static bool ApplyNextInsuranceClaims(long etransNum,int clpSegmentIndex,long claimNum,out string errorText,
+			Func<ApiQuestion,string?>? funcAsk=null)
+		{
+			errorText="";
+			try {
+				return ClaimsNextInsurance.SendAsking(funcAskUsed => ApiClaims.ApplyNextInsuranceClaims(etransNum,clpSegmentIndex,claimNum,funcAskUsed),
+					funcAsk)!=null;
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("CLAIMS-MOVE: applyNextInsuranceClaims for claim "+claimNum.ToString(CultureInfo.InvariantCulture)+" of ERA "
+					+etransNum.ToString(CultureInfo.InvariantCulture)+" refused: "+ex.ToLogLine());
+				errorText=ClaimsAreaRouted.GetUserText(ex);
+				return false;
+			}
+		}
+
 		public static bool AddMissingSummaries(DateTime dateFrom,DateTime dateTo) {
 			try {
 				if(!ApiClaims.IsClaimsAreaServed()) {
