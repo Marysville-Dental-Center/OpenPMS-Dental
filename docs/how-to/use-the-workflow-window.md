@@ -45,7 +45,10 @@ alert there, and it leaves the list by itself once its cause clears (the claim s
    - a held or failed claim: **Claims to Send** on that claim (in **Held** or **Failed**); send or retry it there;
    - a mailing to print: **Claims to Send** on **To mail**, the mailing selected; print it there, with the others if you like;
    - an unpaid claim: its follow-up task, or **Edit Claim**;
-   - an ERA not posted: the ERA's window.
+   - an ERA not posted: the ERA's window;
+   - a procedure waiting for its provider's attachments: **Attachments for the Claim**, where anyone may pick the images and type a
+     draft, and the procedure's provider clicks **Complete**
+     ([Attachments chosen when the procedure is completed](send-claims-through-the-openpms-api.md#attachments-chosen-when-the-procedure-is-completed)).
 4. Do the work in that window. The entry goes from the list at the next read (reopen the window to see it gone).
 
 **Claims to Send** stays the place for work on many claims at once (several mailings printed together, a payer's held claims sent one

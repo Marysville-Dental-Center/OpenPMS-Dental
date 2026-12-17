@@ -273,6 +273,9 @@ namespace OpenPmsDental {
 					case AlertOpenKind.Task://CH-AUTO-2: an unpaid claim's follow-up task, as Task Search opens it
 						OpenWorkflowAlertTask(alertOpenTarget.Num);
 						return;
+					case AlertOpenKind.Attachments://CH-AUTO-2: a procedure waiting for its provider's attachments, CH-AUTO-3's window
+						OpenWorkflowAlertAttachments(alertOpenTarget.Num,alertOpenTarget.PatNum);
+						return;
 				}
 			}
 			catch(Exception ex) when(ex is ApiException || ex is InvalidOperationException) {
@@ -312,6 +315,20 @@ namespace OpenPmsDental {
 			}
 			FormTaskEdit formTaskEdit=new FormTaskEdit(task);
 			formTaskEdit.Show();
+		}
+
+		///<summary>CH-AUTO-2: the procedure an alert names (CompleteAttachments), in Attachments for the Claim (CH-AUTO-3), where anyone may save a
+		///draft and its provider completes them. The patient is the alert's PatNum, or the procedure's when the alert gives none.</summary>
+		private void OpenWorkflowAlertAttachments(long procNum,long patNum) {
+			if(patNum<=0) {
+				patNum=Procedures.GetOneProc(procNum,false)?.PatNum??0;
+			}
+			if(patNum<=0) {
+				MsgBox.Show(this,"This procedure no longer exists.");
+				return;
+			}
+			FormProcedureAttachments.ShowForProcedures(this,patNum,new List<long> { procNum });
+			PollWorkflowAlertsSoon();
 		}
 
 		///<summary>OS-VENDOR: the payment an alert names, in the payment window, as CareCredit Transactions opens one.</summary>

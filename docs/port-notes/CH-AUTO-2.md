@@ -13,10 +13,13 @@ client is unchanged.
   first: `OpenDelivery` (`DeliveryNum`) opens Claims to Send on the delivery's row, looked for in Held and then in Failed
   (`FormClaimsHeld.DeliveryNumShown`); `OpenMailing` (`MailingNum`) opens Claims to Send's To mail on the mailing (`MailingNumShown`);
   `OpenClaim` (`ClaimNum`) opens Edit Claim; `OpenEra` (`EtransNum`) the ERA's window, as the ERA list opens it; `OpenTask`
-  (`ActionKeys.TaskNum`, not the alert's own `TaskNum`, the task filed for an alert left unacknowledged) the task, as Task Search opens it.
+  (`ActionKeys.TaskNum`, not the alert's own `TaskNum`, the task filed for an alert left unacknowledged) the task, as Task Search opens it;
+  `CompleteAttachments` (`ProcNum`, an `attachments_needed.<ProcNum>` entry, `For` the procedure's provider) Attachments for the Claim,
+  CH-AUTO-3's window (`FormProcedureAttachments.ShowForProcedures`), for the alert's `PatNum` or else the procedure's patient: anyone may
+  save a draft there, the procedure's provider completes them, and the count is read again after.
   `OpenIntervention` and `OpenPayer` go by `Resource`, as before. An action without its number, no action, or one this build does not know:
   today's Open. The line under Open names the window ("Claims to Send, the claim", "Claims to Send, To mail", "Edit Claim", "the ERA", "the
-  task"). When the delivery or mailing no longer waits in Claims to Send, the window says so ("This claim no longer waits in Claims to Send:
+  task", "Attachments for the Claim"). When the delivery or mailing no longer waits in Claims to Send, the window says so ("This claim no longer waits in Claims to Send:
   it was sent, confirmed or cancelled."); a deleted claim, ERA or task is said as the windows that open them say it.
 - **The For column** (`AlertList.GetForText`): the provider's abbreviation (`For.ProvNum`), the user's name (`For.UserNum`), both when both
   are set, blank when the alert names neither (anyone may act) and for the program's alerts; cleaned and bounded.
@@ -37,20 +40,16 @@ client is unchanged.
 - **A delivery is looked for in Held first**, then in Failed: the alert names the delivery, not its view, and the two reads stay what
   Claims to Send already does (no extra operation).
 
-## Not done here
-
-- **CompleteAttachments** (an `attachments_needed.<ProcNum>` entry, `For` the procedure's provider): Open goes to the attachment window
-  that CH-AUTO-3 builds (`FormProcedureAttachments.ShowForProcedures`). Until that window is on main, such an entry has no Open (the
-  line under Open stays empty); it is listed, with its For and in Mine.
+>>>END
 
 ## Tests
 
 `OpenPmsApiTests.WorkListTests` (6, new): Open for each action with its number (the alert's own TaskNum not used), today's Open for the
-rest (by Resource, unknown or missing), Open offered; the For text (provider, user, both, blank, without names, cleaned and bounded); Mine
+rest (by Resource, unknown or missing), CompleteAttachments with and without PatNum, Open offered; the For text (provider, user, both, blank, without names, cleaned and bounded); Mine
 (provider or user, both reads joined, another provider's left out, without the provider's read); the provider's read sending `ProvNum`
 against the fake API (`FakeWorkflowApi` filters on `For.ProvNum`) and its failure; Claims to Send's search (Held then Failed, the row's
 index). `UiRefreshTests.AlertsWorkListTests` (4, new; built, never shown, no database): the For column, Mine keeping only the user's
-entries and unticked showing all again, no Mine without an API address, and the Open line for an ERA and a delivery.
+entries and unticked showing all again, no Mine without an API address, and the Open line for an ERA, a delivery and a procedure's attachments.
 
 ## Gallery
 

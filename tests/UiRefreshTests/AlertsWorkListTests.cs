@@ -107,6 +107,12 @@ namespace UiRefreshTests {
 				gridMain.SetSelected(index,true);
 				Call(form,"UpdateButtons");
 				StringAssert.Contains(((Control)Get(form,"labelOpenForm")).Text,"Claims to Send, the claim");
+				index=listRows.FindIndex(x => x.WorkflowAlert?.Action==AlertList.ActionCompleteAttachments);
+				gridMain.SetAll(false);
+				gridMain.SetSelected(index,true);
+				Call(form,"UpdateButtons");
+				Assert.IsTrue(((Control)Get(form,"butOpenForm")).Enabled,"a procedure waiting for its attachments opens CH-AUTO-3's window");
+				StringAssert.Contains(((Control)Get(form,"labelOpenForm")).Text,"Attachments for the Claim");
 			});
 		}
 	}

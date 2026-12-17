@@ -1,9 +1,8 @@
 # Clearinghouse automation, the program's part (CH-AUTO)
 
 **Status: designed 2026-12-16; the owner answered section 8 the same day. Parts A and B are built (CH-AUTO-1,
-[port note](../port-notes/CH-AUTO-1.md)); part C is built (CH-AUTO-2, [port note](../port-notes/CH-AUTO-2.md)) but its attachment entries'
-Open, which waits for part D's window; part D is built (CH-AUTO-3, [port note](../port-notes/CH-AUTO-3.md)), its window
-`FormProcedureAttachments.ShowForProcedures` ready for that Open; part E is not built (the claims move ships in this release).**
+[port note](../port-notes/CH-AUTO-1.md)); part C is built (CH-AUTO-2, [port note](../port-notes/CH-AUTO-2.md)), its attachment entries
+opening part D's window; part D is built (CH-AUTO-3, [port note](../port-notes/CH-AUTO-3.md)); part E is not built (the claims move ships in this release).**
 
 The effort's design is the API's: OpenPMS-Dental-API-Service `docs/clearinghouse-automation.md` (e24d341), decided by the owner on
 2026-12-16, with `docs/report-import.md` and `docs/claims-move.md`. Its goal, in the owner's words: "Our high level goal is to be as
@@ -14,7 +13,7 @@ part 5, item 4): what changes in Open PMS - Dental, what the API must serve for 
 |---|---|---|
 | A | Reports the API imports itself: Get Reports, the report thread and the event stream leave them to it | built (CH-AUTO-1); the program checks the API's `ReportImport` feature |
 | B | The Clearinghouses window for the OpenPMS API connection: only what it uses, its fixed values read-only | built (CH-AUTO-1) |
-| C | One work list for everything that needs a person (the owner's decision 11): the Alerts window, grown | built (CH-AUTO-2); Open on an attachment entry waits for part D's window |
+| C | One work list for everything that needs a person (the owner's decision 11): the Alerts window, grown | built (CH-AUTO-2) |
 | D | The attachment prompt when a procedure is completed | built (CH-AUTO-3), on the API's `ProcedureAttachments` (specification `adece29`, OpenPMS-Dental-API-Service `1e672f8`) |
 | E | A delivery the API retried by itself and confirmed: the claim marked Sent by the program's Sent rule | not built: the claims move ships in this release (section E) |
 
@@ -115,8 +114,9 @@ The other way (question 1, B), a new **Work List** window with its own feed, was
   (looked for in Held, then in Failed), `OpenMailing` to To mail on the mailing, `OpenClaim` to Edit Claim, `OpenEra` to the ERA's window,
   `OpenTask` to the task (`ActionKeys.TaskNum`, not the alert's own `TaskNum`); `OpenIntervention` and `OpenPayer` by `Resource`, as
   before. An alert with no `Action`, one this build does not know, or one without its number keeps the Open it had. An entry that no
-  longer waits in Claims to Send is said so there. `CompleteAttachments` opens part D's window once it is built; until then the entry is
-  listed without Open.
+  longer waits in Claims to Send is said so there. `CompleteAttachments` (`ProcNum`, with `PatNum` or else the procedure's patient) opens
+  part D's window, Attachments for the Claim (`FormProcedureAttachments.ShowForProcedures`), where anyone may save a draft and the
+  procedure's provider completes them.
 - **For** is a column between From and Description: the provider's abbreviation, the user's name, or both; blank for anyone and for the
   program's alerts.
 - **Mine**, under Resolve, shown with an OpenPMS API address and unticked when the window opens: only the workflow alerts for the signed-in
@@ -251,7 +251,7 @@ last 12 months (Recommended)", 4 "Both (Recommended)" ([owner-questions.md](../d
   Reports, the release notes. A targeted run (`OpenPmsApiTests`, `UiRefreshTests`, `NoHqTests`).
 - **Part E**: not built (section E).
 - **Part C** (CH-AUTO-2, built): the code above, its tests (`WorkListTests`, `AlertsWorkListTests`), the gallery G-CH-AUTO-2, the how-to's
-  "Work through the work list", the release notes. Open on an attachment entry follows part D.
+  "Work through the work list", the release notes; Open on an attachment entry opens part D's window.
 - **Part D** (CH-AUTO-3, built): the window, the prompt, the claim's copy, their tests (`ProcedureAttachmentsTests`,
   `ProcedureAttachmentsWindowTests`, `ProcedureAttachmentsClaimDbTests`), the gallery G-CH-AUTO-3, the how-to's "Attachments chosen when
   the procedure is completed", the release notes. A targeted run (`OpenPmsApiTests`, `UiRefreshTests`, `BCLAIMTests`, `InventoryTests`,

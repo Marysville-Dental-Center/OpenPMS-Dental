@@ -41,7 +41,7 @@ the program sends, and when, in the [privacy statement](../privacy.md).
 - **The Alerts window is the one work list** (owner, 2026-12-16): what the OpenPMS API's claims and clearinghouse need from a person (a held
   or failed claim, a mailing to print, an ERA not posted, an unpaid claim to follow up, a procedure waiting for its provider's attachments)
   is listed there with the other alerts, and leaves the list by itself when its cause clears. **Open** goes to the one window that settles
-  it: Claims to Send on the claim or the mailing, Edit Claim, the ERA or the task. The **For** column names the provider or user an entry
+  it: Claims to Send on the claim or the mailing, Edit Claim, the ERA, the task or Attachments for the Claim. The **For** column names the provider or user an entry
   waits for, and **Mine** lists only yours ([how-to](../how-to/use-the-workflow-window.md#work-through-the-work-list)).
 - **Who makes the claims: Legacy Open Dental claims** (owner, 2026-12-16): Setup > Family / Insurance > Clearinghouses has a **Claims**
   group with the setting **Legacy Open Dental claims** and the time the OpenPMS API makes each day's claims (7:00 PM). Off, as the update

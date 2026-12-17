@@ -57,6 +57,16 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(AlertOpenKind.Task,alertOpenTarget.Kind);
 			Assert.AreEqual(70,alertOpenTarget.Num,"ActionKeys.TaskNum, not the alert's own TaskNum");
 			Assert.AreEqual("the task",alertOpenTarget.WindowName);
+			alertOpenTarget=AlertList.GetOpenTarget(Alert(6,AlertList.ActionCompleteAttachments,new WorkflowAlertActionKeys { ProcNum=88,PatNum=6 },provNum:3));
+			Assert.AreEqual(AlertOpenKind.Attachments,alertOpenTarget.Kind);
+			Assert.AreEqual(88,alertOpenTarget.Num,"the procedure");
+			Assert.AreEqual(6,alertOpenTarget.PatNum,"its patient");
+			Assert.AreEqual("Attachments for the Claim",alertOpenTarget.WindowName);
+			alertOpenTarget=AlertList.GetOpenTarget(Alert(7,AlertList.ActionCompleteAttachments,new WorkflowAlertActionKeys { ProcNum=89 }));
+			Assert.AreEqual(AlertOpenKind.Attachments,alertOpenTarget.Kind);
+			Assert.AreEqual(0,alertOpenTarget.PatNum,"no PatNum: the main window takes the procedure's");
+			Assert.AreEqual(AlertOpenKind.None,AlertList.GetOpenTarget(Alert(8,AlertList.ActionCompleteAttachments,new WorkflowAlertActionKeys { PatNum=6 })).Kind,
+				"no procedure, no Open");
 		}
 
 		[TestMethod]

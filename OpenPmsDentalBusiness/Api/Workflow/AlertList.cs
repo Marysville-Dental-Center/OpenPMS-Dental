@@ -77,6 +77,9 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		Era,
 		///<summary>CH-AUTO-2: OpenTask, an unpaid claim's follow-up task (ActionKeys.TaskNum, not the alert's own TaskNum): the task.</summary>
 		Task,
+		///<summary>CH-AUTO-2: CompleteAttachments, a procedure waiting for its provider's attachments (ActionKeys.ProcNum, with its PatNum): CH-AUTO-3's
+		///Attachments for the Claim.</summary>
+		Attachments,
 	}
 
 	///<summary>Where Open goes: the kind, the number it names (the intervention, the delivery or batch, the payer, the run, the job) and, for Runs,
@@ -133,6 +136,8 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 						return "the ERA";
 					case AlertOpenKind.Task:
 						return "the task";
+					case AlertOpenKind.Attachments:
+						return "Attachments for the Claim";
 				}
 				return "";
 			}
@@ -610,7 +615,7 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 
 		///<summary>CH-AUTO-2 (clearinghouse-automation-program.md, part C): where the alert's Action goes, with the number it needs from ActionKeys:
 		///OpenDelivery (DeliveryNum), OpenMailing (MailingNum), OpenClaim (ClaimNum), OpenEra (EtransNum), OpenTask (ActionKeys.TaskNum; the alert's own
-		///TaskNum is the task filed for an alert left unacknowledged). Null for any other Action (OpenIntervention and OpenPayer go by Resource, as
+		///TaskNum is the task filed for an alert left unacknowledged), CompleteAttachments (ProcNum, with PatNum when given). Null for any other Action (OpenIntervention and OpenPayer go by Resource, as
 		///before), no Action, or the number missing: the alert's Open is then today's.</summary>
 		private static AlertOpenTarget? GetOpenTargetByAction(WorkflowAlert workflowAlert) {
 			WorkflowAlertActionKeys? workflowAlertActionKeys=workflowAlert.ActionKeys;
@@ -629,6 +634,8 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 					return GetTarget(AlertOpenKind.Era,workflowAlertActionKeys.EtransNum,patNum);
 				case ActionOpenTask:
 					return GetTarget(AlertOpenKind.Task,workflowAlertActionKeys.TaskNum,patNum);
+				case ActionCompleteAttachments:
+					return GetTarget(AlertOpenKind.Attachments,workflowAlertActionKeys.ProcNum,patNum);
 			}
 			return null;
 		}
