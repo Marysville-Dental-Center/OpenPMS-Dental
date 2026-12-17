@@ -16,6 +16,10 @@ namespace OpenPmsDentalBusiness {
 		public List<string> ListMessages { get; }=new List<string>();
 		public bool IsCancelled { get; set; }
 		public string ErrorText { get; set; }="";
+		///<summary>CLAIMS-MOVE-13 follow-up (Q3, OpenPMS-Dental-API 15880a3): a refusal after claims were made (Step Others: the tertiary refused
+		///after the secondary), in the program's words, with its heading ("Tertiary Claim Error"); empty when nothing was refused.</summary>
+		public string PartialErrorText { get; set; }="";
+		public string PartialErrorTitle { get; set; }="";
 	}
 
 	public static class ClaimsAreaRouted {
@@ -61,6 +65,13 @@ namespace OpenPmsDentalBusiness {
 				}
 			}
 			claimsRoutedCreate.ListMessages.AddRange((claimCreateResult.Messages??new List<string>()).Where(x => !string.IsNullOrWhiteSpace(x)));
+			if(!string.IsNullOrWhiteSpace(claimCreateResult.ErrorText)) {
+				claimsRoutedCreate.PartialErrorText=claimCreateResult.ErrorText!;
+				claimsRoutedCreate.PartialErrorTitle=claimCreateResult.ErrorTitle??"";
+				ApiLog.Write("CLAIMS-MOVE: createClaimsFromProcedures for patient "
+					+createClaimsFromProceduresRequest.PatNum.ToString(System.Globalization.CultureInfo.InvariantCulture)+" made "
+					+claimsRoutedCreate.ListClaims.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)+" claim(s), then refused one.");
+			}
 			return claimsRoutedCreate;
 		}
 

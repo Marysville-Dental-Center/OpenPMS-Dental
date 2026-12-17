@@ -606,10 +606,16 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>The claims the OpenPMS API made, as the program's own code leaves the wrapper: the patient's claim rows read again, the count, and
-		///what the program would have shown afterwards (shown as the program shows its NoBillIns message, even when not verbose).</summary>
-		private static void ReadBackCreated(CreateClaimDataWrapper createClaimDataWrapper,ClaimsRoutedCreate claimsRoutedCreate) {
+		///what the program would have shown afterwards (shown as the program shows its NoBillIns message, even when not verbose).
+		///CLAIMS-MOVE-13 follow-up (Q3): a refusal after claims were made (the tertiary after the secondary) is logged as the program's CreateClaim
+		///logs it, with its heading, after the notices.</summary>
+		private static void ReadBackCreated(CreateClaimDataWrapper createClaimDataWrapper,ClaimsRoutedCreate claimsRoutedCreate,bool isVerbose) {
 			for(int i=0;i<claimsRoutedCreate.ListMessages.Count;i++) {
 				MsgBox.Show(claimsRoutedCreate.ListMessages[i]);
+			}
+			if(claimsRoutedCreate.PartialErrorText!="") {
+				string title=claimsRoutedCreate.PartialErrorTitle!="" ? claimsRoutedCreate.PartialErrorTitle : Lan.g("ClaimL","Tertiary Claim Error");
+				LogClaimError(createClaimDataWrapper,claimsRoutedCreate.PartialErrorText,isVerbose,title);
 			}
 			createClaimDataWrapper.CountClaimsCreated+=claimsRoutedCreate.ListClaims.Count;
 			if(claimsRoutedCreate.ListClaims.Count>0) {
@@ -640,7 +646,7 @@ namespace OpenPmsDental {
 				LogClaimError(createClaimDataWrapper,claimsRoutedCreate.ErrorText,isVerbose,msgBoxHeader);
 				return new Claim();
 			}
-			ReadBackCreated(createClaimDataWrapper,claimsRoutedCreate);
+			ReadBackCreated(createClaimDataWrapper,claimsRoutedCreate,isVerbose);
 			return claimsRoutedCreate.ListClaims.FirstOrDefault()??new Claim();
 		}
 
@@ -672,7 +678,7 @@ namespace OpenPmsDental {
 				createClaimDataWrapper.ShouldRefresh=true;
 				return createClaimDataWrapper;
 			}
-			ReadBackCreated(createClaimDataWrapper,claimsRoutedCreate);
+			ReadBackCreated(createClaimDataWrapper,claimsRoutedCreate,isVerbose);
 			createClaimDataWrapper.ShouldRefresh=true;
 			Claim claimLeadOrdinal=claimsRoutedCreate.ListClaims.FirstOrDefault();
 			if(isVerbose && claimLeadOrdinal!=null) {
@@ -706,7 +712,7 @@ namespace OpenPmsDental {
 						return createClaimDataWrapper;
 					}
 					if(!claimsRoutedCreateOthers.IsCancelled) {
-						ReadBackCreated(createClaimDataWrapper,claimsRoutedCreateOthers);
+						ReadBackCreated(createClaimDataWrapper,claimsRoutedCreateOthers,isVerbose);
 						MedicalEobL.AttachPicked(medicalEobAsking);
 					}
 				}

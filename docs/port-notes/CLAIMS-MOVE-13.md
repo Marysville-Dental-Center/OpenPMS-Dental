@@ -86,11 +86,25 @@ The design's section 4.3 (Split), section 8 (the answers' commits, E8, the bug f
 
 - **The pay-as-total unearned payment's clinic** (a bug fix, both paths, for the owner to accept): the claim's clinic, where the program
   put the claim's number.
-- **The ERA claim payment window's Claim Procedure window** writes its own security logs and audit entries, as the program does;
-  `receiveEraClaim` writes the ERA's own log and audit entries only (asked whether it should write the window's too).
+- **The ERA claim payment window's Claim Procedure window** writes its own security logs and audit entries, as the program does, until
+  the API's build of OpenPMS-Dental-API d4c17a0 lands: that commit states that `receiveEraClaim` writes them for the rows changed there,
+  and the window then stops writing its copies (`formClaimProc.IsLogTheApis`), which closes this item.
+- **The ICD-9 question is asked once for all the claims** (the API's answer, S16): `sendClaims` asks `icd9_codes` once for the claims of
+  the call, where the program asked "There are ICD-9 codes attached to a procedure..." for each claim.
 - The deviations of [CLAIMS-MOVE-12](CLAIMS-MOVE-12.md) that remain: a merge's Retry, every Edit Insurance Plan save reaching the API, the
   next insurance's claim before the medical EOB, Send Claims' received-as-no-payment refresh, a tracking entry with no error code, Request
   Benefits' Cancel, Canadian Reverse.
+
+## Follow-up: the tertiary refused after the secondary (Q3, OpenPMS-Dental-API 15880a3)
+
+OpenPMS-Dental-API d4c17a0 states what the program does when Step Others makes the secondary and the tertiary is refused: the secondary
+stays written with its log, and the answer is `200`. 15880a3 gives the refusal in `ClaimCreateResult`'s `ErrorText` and `ErrorTitle`
+("Tertiary Claim Error"), no longer among the `Messages`. `ClaimsAreaRouted.CreateClaims` keeps them (`PartialErrorText`,
+`PartialErrorTitle`), and `ClaimL.ReadBackCreated` shows the notices and then logs the refusal with `LogClaimError` under its heading, as
+the program's `CreateClaim` does (the wrapper's `HasError` and `ErrorMessage`; a message box when verbose). This covers the Account's New
+Claim and Procedures Not Billed. Gap (d)'s read-back stays for a refusal of the whole call. Tests:
+`ClaimsCreateApiTests.CreateClaims_TertiaryRefusedAfterTheSecondary_ClaimsReadBackAndTheRefusalApart` and
+`CreateClaims_NothingRefused_NoPartialError`.
 
 ## Tests
 

@@ -94,6 +94,31 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
+		public void CreateClaims_TertiaryRefusedAfterTheSecondary_ClaimsReadBackAndTheRefusalApart() {
+			//CLAIMS-MOVE-13 follow-up (Q3, 15880a3): a 200 with the claims made and the refusal in ErrorText and ErrorTitle, not in Messages.
+			Fake.AnswerJson("createClaimsFromProcedures",new ClaimCreateResult { Claims=Result(83).Claims,Messages=new List<string> { "Excluded: D0120." },
+				ErrorText="The tertiary plan does not cover these procedures.",ErrorTitle="Tertiary Claim Error" });
+			_dictClaimsDb[83]=new B.Claim { ClaimNum=83,ClaimStatus="H" };
+			B.ClaimsRoutedCreate claimsRoutedCreate=B.ClaimsAreaRouted.CreateClaims(ApiClaims.MakeCreateRequest(7,new long[] { 31 },"P",0,0,null,
+				ApiClaims.SourceAccount),x => null);
+			CollectionAssert.AreEqual(new long[] { 83 },claimsRoutedCreate.ListClaims.Select(x => x.ClaimNum).ToList(),"The secondary stays made.");
+			CollectionAssert.AreEqual(new[] { "Excluded: D0120." },claimsRoutedCreate.ListMessages,"The refusal is not a notice.");
+			Assert.AreEqual("",claimsRoutedCreate.ErrorText,"The call itself was not refused.");
+			Assert.AreEqual("The tertiary plan does not cover these procedures.",claimsRoutedCreate.PartialErrorText);
+			Assert.AreEqual("Tertiary Claim Error",claimsRoutedCreate.PartialErrorTitle);
+		}
+
+		[TestMethod]
+		public void CreateClaims_NothingRefused_NoPartialError() {
+			Fake.AnswerJson("createClaimsFromProcedures",new ClaimCreateResult { Claims=Result(84).Claims });
+			_dictClaimsDb[84]=new B.Claim { ClaimNum=84,ClaimStatus="W" };
+			B.ClaimsRoutedCreate claimsRoutedCreate=B.ClaimsAreaRouted.CreateClaims(ApiClaims.MakeCreateRequest(7,new long[] { 31 },"P",0,0,null,
+				ApiClaims.SourceAccount),x => null);
+			Assert.AreEqual("",claimsRoutedCreate.PartialErrorText);
+			Assert.AreEqual("",claimsRoutedCreate.PartialErrorTitle);
+		}
+
+		[TestMethod]
 		public void CreateClaims_QuestionCancelled_NothingMoreSent() {
 			Fake.AnswerProblem("createClaimsFromProcedures",409,ApiClaims.CodeQuestion,"A question.",ZeroFeeQuestion());
 			B.ClaimsRoutedCreate claimsRoutedCreate=B.ClaimsAreaRouted.CreateClaims(ApiClaims.MakeCreateRequest(7,new long[] { 31 },"P",0,0,null,null),

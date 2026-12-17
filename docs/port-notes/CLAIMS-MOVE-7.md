@@ -72,8 +72,8 @@ false the program's code runs unchanged.
 - **The windows after it**: Edit Insurance Payment's and the batch window's saves were routed already (CLAIMS-MOVE-7, G21); a Cancel of
   either now deletes the payment through `deleteClaimPayment` (`ClaimPaymentsRouted.Delete`; before, `FormFinalizePaymentHelper` called the
   program's `ClaimPayments.Delete`, also after the ERA window's Batch, G17); the date finalized is `finalizeClaimPaymentDates` (G17).
-- *Deviation:* Create Check's refusal for nothing to attach names the preference as the API words it (the program's two windows name it
-  differently).
+- Create Check's refusal for nothing to attach named the preference in the API's words; closed in [CLAIMS-MOVE-11](CLAIMS-MOVE-11.md)
+  (`Source` `UnfinalizedInsPay` names its own preference, as the program's two windows do).
 - The switch adds `createClaimPaymentBatch` to the operations it requires (46).
 - **Tests:** `OpenPmsApiTests.ClaimsPaymentApiTests` (+3: This Claim Only's and Batch's body and the payment read back with its amount;
   Create Check with the row's clinic; a refusal in the API's words); `ClaimsAreaSwitchTests` (46).

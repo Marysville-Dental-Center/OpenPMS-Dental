@@ -56,7 +56,7 @@ With the claims switch true:
 - **Permissions** (settled in [CLAIMS-MOVE-11](CLAIMS-MOVE-11.md)): each call now names its case (`Context`), and the API checks the
   permission the program checks there: none for an insurance adjustment's Delete; `ClaimView`, the permission Edit Claim is opened with,
   for the preauthorization's status repair, Overpaid/Underpaid and a new claim's incomplete procedures; Edit Claim's own rule for a
-  preauthorization's Delete (corrected in [CLAIMS-MOVE-12](CLAIMS-MOVE-12.md)).
+  preauthorization's Delete (`EditClaim`, no `ClaimDelete`; stated in [CLAIMS-MOVE-11](CLAIMS-MOVE-11.md)).
 - **Overpaid/Underpaid on a row not received** (settled in CLAIMS-MOVE-11): the case `OverpaidUnderpaid` allows a pending row on any
   payment row, received or not, as the program. The remarks ("Ins Overpaid", "Ins Underpaid") are the API's, as the program writes them.
 - **A new claim whose every procedure is incomplete** is taken back as Cancel takes it (`cancelNewClaim`: the claim deleted, its rows back

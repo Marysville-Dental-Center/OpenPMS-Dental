@@ -41,7 +41,7 @@ With the claims switch true (`ApiClaims.IsClaimsAreaServed`; false: the program'
 - **Edit All Procedures' save** (CLAIMS-MOVE-8's leftover). The rows whose provider, clinic or date the save changes go through
   `saveClaimProc` after their procedure is saved; a date change recomputes the estimates through `recomputeClaimEstimates`, which saves them
   and makes the missing ones (the program's `InsertMany` and `UpdateMany` are not called).
-- **Edit Procedure's Add Estimate** is refused with the switch true, naming G27 (below).
+- **Edit Procedure's Add Estimate** was refused with the switch true, naming G27 (below); built in [CLAIMS-MOVE-11](CLAIMS-MOVE-11.md).
 - The switch adds the eight operations to the ones it requires (57).
 - **Tests:** `OpenPmsApiTests.ClaimsOutsideApiTests` (+19: each kind's body and answer, the refusals in the program's words, insurance
   history in memory, multi-visit's empty group, Edit All Procedures' changed rows, the transfers' numbers, the maintenance fix and its
@@ -66,4 +66,5 @@ With the claims switch true (`ApiClaims.IsClaimsAreaServed`; false: the program'
 - **G27, Edit Procedure's Add Estimate:** no operation makes one estimate row for a chosen plan and subscriber as `ClaimProcs.CreateEst`
   does (the capitation values, `ComputeBaseEst` with the window's unsaved procedure), answering the row with its `ClaimProcNum` and ETag;
   for example `createClaimProcEstimate` (`ProcNum`, `PlanNum`, `InsSubNum`, optionally the window's procedure values), with the window's
-  Cancel then through `deleteClaimProc`. Until then it is refused with the switch true.
+  Cancel then through `deleteClaimProc`. It was refused with the switch true until then; answered by 8d73825 and built in
+  [CLAIMS-MOVE-11](CLAIMS-MOVE-11.md).

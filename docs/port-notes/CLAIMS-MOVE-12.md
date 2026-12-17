@@ -97,9 +97,9 @@ window's thread when called from another).
 
 - **A merge's Retry** is new: the program wrote the claims in the same database work and had nothing to retry. Retry is offered only when
   the API did not answer or answered 5xx, 408 or 429; any other refusal is shown in the API's words. The provider and referral merges and a
-  subscriber's delete call the API before the program's own writes, so a failure leaves them as they were. After a plan merge, a plan's
-  insurance history move or a subscriber's plan change, the program's part is already written: No leaves the claims pointing at the old
-  plan, which the program has already merged away, logged with the IDs only; fix them with a later merge or Database Maintenance. A carrier
+  subscriber's delete call the API before the program's own writes, so a failure leaves them as they were. After a plan merge, a carrier
+  combine, a plan's insurance history move or a subscriber's plan change, the program's part is already written: No leaves the claims
+  (and a carrier's etrans) pointing at the old plan or carrier, which the program has already merged away, logged with the IDs only; fix them with a later merge or Database Maintenance. A carrier
   combine keeps the carriers whose etrans were not moved.
 - **Every Edit Insurance Plan save reaches the API:** with the switch true, each Edit Insurance Plan save with a subscriber sends
   `reassignClaimReferences` `SubscriberPlan`, as the program ran its statements on every save (they also repair rows that drifted); a
