@@ -185,6 +185,42 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
+		public void MarkPrintedAndMailed_EveryPacketPrinted_PrintedThenMailedThatDay_NoTracking_ClaimsRecorded() {
+			using Rig rig=new Rig();
+			rig.Fake.ListMailings.Add(FakeClearinghouseApi.MakeMailing(3));
+			rig.Fake.ListMailings.Add(FakeClearinghouseApi.MakeMailing(5));
+			List<long> listClaimNumsRecorded=new List<long>();
+			List<MailingRow> listRows=OpenPmsApiClaimsToSend.GetMailingRows(new List<MailingRow> { MakeRow(5),MakeRow(3),MakeRow(9) },new List<long> { 3,5 });
+			CollectionAssert.AreEqual(new List<long> { 3,5 },listRows.Select(x => x.MailingNum).ToList(),"The printed ones, in the print's order.");
+			int count=OpenPmsApiClaimsToSend.MarkPrintedAndMailed(rig.Client,listRows,new DateTime(2026,12,16,17,5,0),listClaimNumsRecorded.Add,
+				out string message);
+			Assert.AreEqual(2,count,message);
+			Assert.AreEqual("",message);
+			Assert.AreEqual(1,rig.GetRequests("/clearinghouse/mailings/3/MarkPrinted").Count,"Recorded printed first.");
+			using JsonDocument jsonDocument=JsonDocument.Parse(rig.GetRequests("/clearinghouse/mailings/3/MarkMailed").Single().Body);
+			Assert.AreEqual("2026-12-16",jsonDocument.RootElement.GetProperty("DateMailed").GetString(),"Mailed the day the packets printed.");
+			Assert.IsFalse(jsonDocument.RootElement.TryGetProperty("TrackingNumber",out _),"No tracking number.");
+			CollectionAssert.AreEqual(new List<string> { "MarkPrinted","MarkPrinted","MarkMailed","MarkMailed" },
+				rig.Fake.ListMailActions.Select(x => x.action).ToList());
+			Assert.IsTrue(rig.Fake.ListMailings.All(x => x.State=="Mailed"));
+			CollectionAssert.AreEqual(new List<long> { 1003,1005 },listClaimNumsRecorded,"Each mailed claim is recorded printed in its history.");
+		}
+
+		[TestMethod]
+		public void MarkPrintedAndMailed_ACancelledOne_NotMailed_InTheApisWords_TheOthersMailed() {
+			using Rig rig=new Rig();
+			rig.Fake.ListMailings.Add(FakeClearinghouseApi.MakeMailing(3,"Cancelled"));
+			rig.Fake.ListMailings.Add(FakeClearinghouseApi.MakeMailing(5));
+			List<long> listClaimNumsRecorded=new List<long>();
+			int count=OpenPmsApiClaimsToSend.MarkPrintedAndMailed(rig.Client,new List<MailingRow> { MakeRow(3),MakeRow(5) },DateTime.Today,
+				listClaimNumsRecorded.Add,out string message);
+			Assert.AreEqual(1,count);
+			StringAssert.Contains(message,"This mailing was cancelled.");
+			Assert.AreEqual(0,rig.GetRequests("/clearinghouse/mailings/3/MarkMailed").Count,"A refused print is not mailed.");
+			CollectionAssert.AreEqual(new List<long> { 1005 },listClaimNumsRecorded);
+		}
+
+		[TestMethod]
 		public void MarkMailed_ACancelledOne_409_InTheApisWords_TheOthersStillMailed() {
 			using Rig rig=new Rig();
 			rig.Fake.ListMailings.Add(FakeClearinghouseApi.MakeMailing(3,"Cancelled"));

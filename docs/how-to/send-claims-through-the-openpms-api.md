@@ -146,9 +146,10 @@ A claim sent by mail (by the payer's choice, or with Send by Mail) waits in **To
 1. In Claims to Send, **Show** > **To mail**: each packet with what it holds and its pages, Waiting or Printed.
 2. Choose where the address labels go in **Labels** (**With each packet**, **On a label sheet** or **None**), then **Print**: the selected
    packets, or every waiting one when none is selected. The packets open in the print preview; **Print...** prints them.
-3. Close the preview. Answer **Yes** to "Did every packet print?" to record them as printed (**No** leaves them waiting).
-4. After mailing, select the packets and click **Mark Mailed...**: the date (today) and, if there is one, the tracking number. Each claim
-   is then recorded as printed in its history, as Print in Insurance Claims does.
+3. Close the preview. Answer **Yes** to "Did every packet print?" to record them as printed and mailed today; each claim is then recorded
+   as printed in its history, as Print in Insurance Claims does. **No** leaves them waiting.
+4. For a packet mailed another day, or with a tracking number: answer **No**, then select the packets and click **Mark Mailed...**: the
+   date (today) and, if there is one, the tracking number. Mark Mailed also records a packet left **Printed**.
 
 **View** shows one packet again, to reprint it. **Cancel Mailing...** drops a packet that will not be mailed (for example, it was sent
 another way), with the reason.

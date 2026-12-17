@@ -530,7 +530,8 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>CH-MAIL: prints the selected mailings (every waiting one when none is selected) in the PDF preview, then asks whether every packet
-		///printed; Yes records them as printed.</summary>
+		///printed; Yes records them as printed and, CH-AUTO C5, as mailed today, each claim printed in its history (Mark Mailed for another date or a
+		///tracking number).</summary>
 		private void butPrint_Click(object sender,EventArgs e) {
 			if(!Security.IsAuthorized(EnumPermType.ClaimSend)) {
 				return;
@@ -561,11 +562,12 @@ namespace OpenPmsDental {
 			if(!MsgBox.Show(this,MsgBoxButtons.YesNo,OpenPmsApiClaimsToSend.MessageAskPrinted)) {
 				return;
 			}
-			int countMarked=0;
+			List<MailingRow> listRowsPrinted=OpenPmsApiClaimsToSend.GetMailingRows(_listMailingRows,listMailingNums);
 			ProgressWin progressWinMark=new ProgressWin();
-			progressWinMark.StartingMessage=Lan.g(this,"Recording the packets as printed...");
+			progressWinMark.StartingMessage=Lan.g(this,"Recording the packets as printed and mailed...");
 			progressWinMark.ActionMain=() => {
-				countMarked=OpenPmsApiClaimsToSend.MarkPrinted(GetClient(),listMailingNums,out message);
+				OpenPmsApiClaimsToSend.MarkPrintedAndMailed(GetClient(),listRowsPrinted,DateTime.Today,OpenPmsApiClaimsToSend.RecordClaimPrintedInDb,
+					out message);
 			};
 			progressWinMark.ShowDialog();
 			if(message!="") {

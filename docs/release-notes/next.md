@@ -49,6 +49,9 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   changes. On, Open PMS keeps doing it with every clearinghouse, as before. With the API serving claims, Clearinghouses lists only the
   OpenPMS API connection ([how-to](../how-to/send-claims-through-the-openpms-api.md#who-makes-the-claims-legacy-open-dental-claims);
   [design](../specs/claims-move-program.md); [port note CLAIMS-MOVE-1](../port-notes/CLAIMS-MOVE-1.md)).
+- **A printed mailing is marked mailed**: in Claims to Send's To mail, answering Yes to "Did every packet print?" now records the packets
+  as mailed that day too, each claim printed in its history, so they need no Mark Mailed; Mark Mailed stays for another date or a tracking
+  number ([how-to](../how-to/send-claims-through-the-openpms-api.md#print-the-claims-to-mail); [port note CH-AUTO-4](../port-notes/CH-AUTO-4.md)).
 - **The provider is asked for a procedure's claim attachments when completing it**: when the OpenPMS API serves them and the user
   completing a procedure is its provider, **Attachments for the Claim** opens for the procedures billed to insurance whose payers need
   pictures or a narrative, with what each payer needs, the patient's pictures (the API's suggestions ticked: the newest bitewing,

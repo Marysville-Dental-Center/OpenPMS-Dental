@@ -167,6 +167,42 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			return count;
 		}
 
+		///<summary>The rows of listMailingNums, in their order (the mailings Print printed).</summary>
+		public static List<MailingRow> GetMailingRows(List<MailingRow> listRows,List<long> listMailingNums) {
+			List<MailingRow> listRowsFound=new List<MailingRow>();
+			foreach(long mailingNum in listMailingNums) {
+				MailingRow? mailingRow=listRows.FirstOrDefault(x => x.MailingNum==mailingNum);
+				if(mailingRow!=null) {
+					listRowsFound.Add(mailingRow);
+				}
+			}
+			return listRowsFound;
+		}
+
+		///<summary>CH-AUTO C5 (docs/specs/clearinghouse-automation-program.md, part F): after staff said every packet printed, records each mailing as
+		///printed, then as mailed on dateMailed (today) with no tracking number, and its claim as printed in the program's history, so no one marks
+		///them separately. A mailing whose print was refused is not mailed; Mark Mailed stays for one left Printed. Returns how many were mailed;
+		///message: the first refusal, in the API's words.</summary>
+		public static int MarkPrintedAndMailed(ClearinghouseApiClient clearinghouseApiClient,List<MailingRow> listRows,DateTime dateMailed,
+			Action<long> actionRecordClaimPrinted,out string message)
+		{
+			message="";
+			List<MailingRow> listRowsPrinted=new List<MailingRow>();
+			foreach(MailingRow mailingRow in listRows) {
+				long mailingNum=mailingRow.MailingNum;
+				if(TryAct(() => clearinghouseApiClient.MarkMailingPrinted(mailingNum,MakeMailingKey(mailingNum,ActionPrinted)),mailingNum,ActionPrinted,
+					ref message))
+				{
+					listRowsPrinted.Add(mailingRow);
+				}
+			}
+			int count=MarkMailed(clearinghouseApiClient,listRowsPrinted,dateMailed,"",actionRecordClaimPrinted,out string messageMailed);
+			if(message=="") {
+				message=messageMailed;
+			}
+			return count;
+		}
+
 		///<summary>Records each mailing as mailed on dateMailed with the tracking number (markClearinghouseMailingMailed), then its claim as printed in
 		///the program's history through actionRecordClaimPrinted (the ClaimNum; RecordClaimPrintedInDb in the program). Returns how many were recorded;
 		///message: the first refusal, in the API's words (a cancelled mailing: 409).</summary>

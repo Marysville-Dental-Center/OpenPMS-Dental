@@ -2,7 +2,8 @@
 
 **Status: designed 2026-12-16; the owner answered section 8 the same day. Parts A and B are built (CH-AUTO-1,
 [port note](../port-notes/CH-AUTO-1.md)); part C is built (CH-AUTO-2, [port note](../port-notes/CH-AUTO-2.md)), its attachment entries
-opening part D's window; part D is built (CH-AUTO-3, [port note](../port-notes/CH-AUTO-3.md)); part E is not built (the claims move ships in this release).**
+opening part D's window; part D is built (CH-AUTO-3, [port note](../port-notes/CH-AUTO-3.md)); part E is not built (the claims move ships in this release);
+part F is built (CH-AUTO-4, [port note](../port-notes/CH-AUTO-4.md)).**
 
 The effort's design is the API's: OpenPMS-Dental-API-Service `docs/clearinghouse-automation.md` (e24d341), decided by the owner on
 2026-12-16, with `docs/report-import.md` and `docs/claims-move.md`. Its goal, in the owner's words: "Our high level goal is to be as
@@ -16,6 +17,7 @@ part 5, item 4): what changes in Open PMS - Dental, what the API must serve for 
 | C | One work list for everything that needs a person (the owner's decision 11): the Alerts window, grown | built (CH-AUTO-2) |
 | D | The attachment prompt when a procedure is completed | built (CH-AUTO-3), on the API's `ProcedureAttachments` (specification `adece29`, OpenPMS-Dental-API-Service `1e672f8`) |
 | E | A delivery the API retried by itself and confirmed: the claim marked Sent by the program's Sent rule | not built: the claims move ships in this release (section E) |
+| F | The mailings marked mailed when every packet printed (the API's C5) | built (CH-AUTO-4), on `markClearinghouseMailingMailed` (CH-MAIL's) |
 
 The claims area's move to the API (`docs/claims-move.md` in the API's repository) is the next brief; section 6 has the program's notes on
 its setting.
@@ -202,6 +204,22 @@ section 10). With the API's C2, a failure that never reached the payer is retrie
   marked, so a retry confirmed while no computer was running is marked at the next start.
 - With the claims setting of section 6 off, the API writes the claim itself and this part is not used.
 
+## F. The mailings marked mailed when every packet printed (the API's C5)
+
+The API's design (C5) leaves printing and its answer to staff, and makes the mailing follow the answer: "Marking mailed follows the answer,
+dated that day, unless staff type another date." Before, staff answered "Did every packet print?" and then marked the same packets mailed
+with **Mark Mailed...**, a second step for the same act.
+
+- **Yes** to "Did every packet print?" records each printed packet as printed (`markClearinghouseMailingPrinted`), then as mailed that day
+  with no tracking number (`markClearinghouseMailingMailed`), and its claim as printed in its history, as Mark Mailed does
+  (`OpenPmsApiClaimsToSend.MarkPrintedAndMailed`). A packet whose print the API refused (a cancelled one) is not mailed; the API's words
+  are shown.
+- **No** records nothing, as before.
+- **Mark Mailed...** stays, unchanged, for a packet left Printed (printed before this release, or its mailing refused) and for another date
+  or a tracking number on such a one. A packet marked mailed leaves To mail, so a tracking number for a packet printed by Print is not
+  recorded: for one, staff answer No and use Mark Mailed with it (it takes a waiting packet too).
+- The window looks the same (its buttons and its line under them are unchanged), so there is no gallery.
+
 ## 6. The claims move's setting: the program's notes
 
 The claims move ([claims-move-program.md](claims-move-program.md), CLAIMS-MOVE) moves the claims area to the API whole, with one setting,
@@ -250,6 +268,8 @@ last 12 months (Recommended)", 4 "Both (Recommended)" ([owner-questions.md](../d
 - **Part A and B** (one package, CH-AUTO-1, built): the code above, its tests, the gallery G-CH-AUTO, the how-to's setup section and Get
   Reports, the release notes. A targeted run (`OpenPmsApiTests`, `UiRefreshTests`, `NoHqTests`).
 - **Part E**: not built (section E).
+- **Part F** (CH-AUTO-4, built): the code above, its tests in `MailingsApiTests`, the how-to's "Print the claims to mail", the release
+  notes. A targeted run (`OpenPmsApiTests`, `UiRefreshTests`, `NoHqTests`).
 - **Part C** (CH-AUTO-2, built): the code above, its tests (`WorkListTests`, `AlertsWorkListTests`), the gallery G-CH-AUTO-2, the how-to's
   "Work through the work list", the release notes; Open on an attachment entry opens part D's window.
 - **Part D** (CH-AUTO-3, built): the window, the prompt, the claim's copy, their tests (`ProcedureAttachmentsTests`,
