@@ -1,7 +1,7 @@
 # The X-ray in its slot while capturing, and the extras in view (IMG-SLOTPIC)
 
-Status (2026-12-18): approved (owner: "Build it"), built ([port note IMG-SLOTPIC](../port-notes/IMG-SLOTPIC.md)); its gallery awaits the
-owner's approval. Staff request (owner, 2026-12-17, quoted exactly): "In the Imaging module, when taking
+Status (2026-12-18): approved (owner: "Build it"), built ([port note IMG-SLOTPIC](../port-notes/IMG-SLOTPIC.md)); its gallery G-IMG-SLOTPIC approved
+(2026-12-18). Staff request (owner, 2026-12-17, quoted exactly): "In the Imaging module, when taking
 xrays, the mount currently shows Yellow, then turns Green when xray is taken in that space. I want to see the xray taken in that space, at the
 time of capture. Allow to take extra xrays. Even if the mount is full, can keep taking xrays"
 

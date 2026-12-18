@@ -39,5 +39,6 @@ taken in that space, at the time of capture. Allow to take extra xrays. Even if 
   End; more extras than fit show the newest; single images have no strip.
 - `CapturePreviewTests.Shrink_EachPixelTheAverageOfItsBox_SmallPicturesUnchanged`.
 - Gallery G-IMG-SLOTPIC (`CaptureSlotPicturesGallery`, opt-in `OPMS_SLOTPIC_GALLERY`): two of four slots taken, the four taken and the
-  sensor waiting for an extra, two extras, an eighteen-slot layout half taken, at 100% and 150%, before (the previous build) and after.
+  sensor waiting for an extra, two extras, an eighteen-slot layout half taken, at 100% and 150%, before (the previous build) and after;
+  approved by the owner on 2026-12-18 ("G-IMG-SLOTPIC looks good"), the after pictures in approved.tsv.
 - The how-to screenshot `howto-xray-session.png` is redrawn and `howto-xray-extras.png` added ([Take X-rays](../how-to/take-x-rays.md)).

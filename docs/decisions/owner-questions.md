@@ -2287,6 +2287,11 @@ keep taking xrays". Extras were already taken after a full mount (IMG-EXTRAS), b
 [capture-slot-pictures.md](../specs/capture-slot-pictures.md) (each slot shows its X-ray when taken; the extras in a strip under the slots
 with a next tile) or show mocks first: "Build it (Recommended)".
 
+## G-IMG-SLOTPIC approved (2026-12-18)
+
+The gallery of the X-ray in its slot while capturing ([port note IMG-SLOTPIC](../port-notes/IMG-SLOTPIC.md), 41263f168): "G-IMG-SLOTPIC
+looks good". Its eight after pictures are rows of approved.tsv.
+
 ## FB-4: the staff's third round (2026-12-15)
 
 The requests are quoted in [fb4-revisions.md](../specs/fb4-revisions.md). Asked whether to build the design as written or show mocks
