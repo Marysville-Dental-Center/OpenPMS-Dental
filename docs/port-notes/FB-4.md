@@ -42,6 +42,15 @@ How-to: [type notes in Progress Notes](../how-to/type-notes-in-progress-notes.md
   - **The employer suggestions** (`FormInsPlan`, `UI.ListBox.GetHeightForItems`): the lists were sized at Open Dental's 13 px a row, so
     with the program's taller rows one match showed half a row; they now take the list's own row height.
 
+## After the gallery: the Delete key in a group note
+
+Staff report (2026-12-17): Delete did nothing while typing in a group note (Backspace worked). Every grid of the main window got the window's
+keys while the mouse was over where it sits, shown or not, and Tx Plan's Procedures grid, hidden under Progress Notes, took the Delete for
+its own Delete and marked it handled, so the note box never had it. A grid without the focus now takes the window's keys only when it is
+shown and enabled, and while a text box has the focus only the Up and Down arrows (`GridOD.IsParentFormKeyForGrid`; `GridParentKeyTests`).
+The program check `FB4K` presses Delete in a group note (the character after the cursor removed) and in Tx Plan, the key and the button
+(the question asked); before the fix it found the hidden grid taking the key. In those checks Tx Plan's Delete works as built in FB-3.
+
 ## Not as designed
 
 - **Enhance:** the design had the filters worked on the picture's shown size while the slider moves. Applying every setting to every

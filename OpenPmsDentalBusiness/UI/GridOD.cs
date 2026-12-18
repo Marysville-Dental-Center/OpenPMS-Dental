@@ -3139,6 +3139,9 @@ using OpenPmsDental.UI;
 			if(this.Focused){
 				return;//avoid double call
 			}
+			if(!IsParentFormKeyForGrid(Visible,Enabled,e.KeyCode,IsTextInput(GetFocusedControl(ParentForm)))) {
+				return;
+			}
 			if(ClientRectangle.Contains(PointToClient(Cursor.Position))){
 				//the cursor is hovering over the grid, so it should respond to the up and down arrows
 				OnKeyDown(e);
@@ -3149,6 +3152,39 @@ using OpenPmsDental.UI;
 				OnKeyDown(e);
 				return;
 			}
+		}
+		///<summary>Staff report (2026-12-17; docs/port-notes/FB-4.md): the Delete typed in a Chart group note was taken by Tx Plan's Procedures grid,
+		///hidden under Progress Notes, because every grid of the window got the window's keys while the mouse was over where it sits. A key from the
+		///window reaches a grid without the focus only when the grid is shown and enabled, and, while a text box has the focus, only the Up and Down
+		///arrows (a list beside a search box, ArrowsWhenNoFocus): every other key belongs to the text being typed.</summary>
+		public static bool IsParentFormKeyForGrid(bool isVisible,bool isEnabled,Keys keyCode,bool isTextInputFocused) {
+			if(!isVisible || !isEnabled) {
+				return false;
+			}
+			if(isTextInputFocused && keyCode!=Keys.Up && keyCode!=Keys.Down) {
+				return false;
+			}
+			return true;
+		}
+
+		///<summary>The control with the focus in the window, down through its containers, or null.</summary>
+		private static Control GetFocusedControl(Form form) {
+			Control control=form?.ActiveControl;
+			while(control is ContainerControl containerControl && containerControl.ActiveControl!=null) {
+				control=containerControl.ActiveControl;
+			}
+			return control;
+		}
+
+		///<summary>True for a control that takes typed text: an editable text box, or a combo box with a text part.</summary>
+		private static bool IsTextInput(Control control) {
+			if(control is TextBoxBase textBoxBase) {
+				return !textBoxBase.ReadOnly;
+			}
+			if(control is ComboBox comboBox) {
+				return comboBox.DropDownStyle!=ComboBoxStyle.DropDownList;
+			}
+			return false;
 		}
 		#endregion Methods - Event Handlers - Key
 

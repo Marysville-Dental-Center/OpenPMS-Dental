@@ -2271,6 +2271,14 @@ Plan's Search IDs picks from it; Edit Payer's Medicaid payer box; Payer IDs' lin
 [PAYERS-ONE](../port-notes/PAYERS-ONE.md)): "G-PAYERS-ONE approve". The approved pictures are in
 [approved.tsv](../../tests/WindowChecksTests/UiApproved/approved.tsv).
 
+## The X-ray in its slot while capturing (2026-12-18)
+
+Staff request (2026-12-17): "In the Imaging module, when taking xrays, the mount currently shows Yellow, then turns Green when xray is taken
+in that space. I want to see the xray taken in that space, at the time of capture. Allow to take extra xrays. Even if the mount is full, can
+keep taking xrays". Extras were already taken after a full mount (IMG-EXTRAS), but the window did not show them. Asked whether to build
+[capture-slot-pictures.md](../specs/capture-slot-pictures.md) (each slot shows its X-ray when taken; the extras in a strip under the slots
+with a next tile) or show mocks first: "Build it (Recommended)".
+
 ## FB-4: the staff's third round (2026-12-15)
 
 The requests are quoted in [fb4-revisions.md](../specs/fb4-revisions.md). Asked whether to build the design as written or show mocks

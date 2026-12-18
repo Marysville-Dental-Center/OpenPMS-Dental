@@ -21,8 +21,8 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   dated with its tooth numbers, a mount's films one by one; select several and attach them at once. Each image folder's edit window says
   whether it shows there (none checked: every folder) ([how-to](../how-to/attach-images-to-a-claim.md)).
 - **Fixes:** the Account module no longer shows empty until a restart after a module moves, and a module chosen for the right side
-  shows there; Enhance no longer flashes the X-ray's unfiltered look; Edit Insurance Plan's employer suggestions show every match
-  ([port note FB-4](../port-notes/FB-4.md)).
+  shows there; Enhance no longer flashes the X-ray's unfiltered look; Edit Insurance Plan's employer suggestions show every match; the
+  Delete key works while typing in a group note (a hidden list took it) ([port note FB-4](../port-notes/FB-4.md)).
 
 ### Claims through the OpenPMS API
 

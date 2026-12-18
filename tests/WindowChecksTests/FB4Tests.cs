@@ -13,6 +13,7 @@ namespace WindowChecksTests {
 			CTests.RunInProcess(new[] {
 				new[] { "FB4A","Account after every way a module moves" },
 				new[] { "FB4R","Each module on the right side" },
+				new[] { "FB4K","The Delete key in a group note and in Tx Plan" },
 			});
 		}
 	}
