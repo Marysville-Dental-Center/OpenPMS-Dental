@@ -27,11 +27,13 @@ The details for each step: [the clinic setup runbook](../admin/intraoral-capture
 
 1. Select the patient, open **Imaging**, and select a category (not a mount).
 2. **Mount / Acquire**: pick the mount and the sensor, then **Create Mount and Acquire**. The capture session opens (above).
-3. Check the patient's name and the target slot in the green bar, then expose. The image appears in its slot and in **Last image**, and the
-   session moves to the next empty slot.
-4. To retake, click the slot (or **Retake slot N**); to skip one, **Skip**. Once every slot has an X-ray the sensor stays ready: further
-   X-rays go to the layout's unmounted bar as **Extra 1**, **Extra 2**, ... (a skipped slot is taken when you click it). Click **End** when
-   the series is done.
+3. Check the patient's name and the target slot (yellow) in the green bar, then expose. The X-ray shows in its slot at once, and in
+   **Last image**, and the session moves to the next empty slot.
+4. To retake, click the slot (or **Retake slot N**); to skip one, **Skip**. Once every slot has an X-ray the sensor stays ready: keep
+   exposing, and each further X-ray is added to the layout's unmounted bar as **Extra 1**, **Extra 2**, ..., shown in a strip under the
+   slots with the next one in yellow (a skipped slot is taken when you click it). Click **End** when the series is done.
+
+   ![Every slot taken, two extras in the strip under the slots, the sensor waiting for Extra 3](../screenshots/howto-xray-extras.png)
 
 A retake goes into the slot you tapped, and the old X-ray is kept in the unmounted bar. Expose again without tapping the slot and the new
 X-ray goes into the next empty slot, under the wrong teeth.

@@ -708,5 +708,103 @@ namespace ImagingCapture.Tests {
 			Assert.IsFalse(_viewModel.Execute(CaptureSessionAction.Skip));
 		}
 		#endregion Summary and closing
+
+		#region Slot pictures (IMG-SLOTPIC)
+		///<summary>The slot tiles with a 300 by 100 area: the slots, then the extras' strip when it shows.</summary>
+		private List<CaptureSlotTile> Tiles() {
+			return _viewModel.GetSlotTiles(300,100);
+		}
+
+		[TestMethod]
+		public void SlotPictures_ATakenSlotShowsItsXray_TheNextStaysTheTarget() {
+			ViewModel();
+			Started();
+			Assert.IsTrue(Tiles().All(x => x.Document==null && x.Picture==null),"Nothing taken yet.");
+			HowToCaptureScreenshots.ExposeTooth(_harness,0);//a 300 by 400 X-ray
+			List<CaptureSlotTile> listTiles=Tiles();
+			Assert.AreEqual(3,listTiles.Count,"No extras' strip while slots are left.");
+			Assert.AreEqual(CaptureSlotTileState.Filled,listTiles[0].State);
+			Assert.AreSame(_harness.Controller.LastSavedDocument,listTiles[0].Document);
+			Assert.IsNotNull(listTiles[0].Picture,"The X-ray shows in its slot the moment it is saved.");
+			Assert.AreEqual(CaptureSessionController.SlotPictureMaxSide,listTiles[0].Picture.Height,"Made smaller for the slot, its shape kept.");
+			Assert.AreEqual(120,listTiles[0].Picture.Width);
+			Assert.AreSame(_harness.Controller.LastSavedPicture,_viewModel.GetPreviewPixels(out string error),"Last image uses the same picture.");
+			Assert.AreEqual("",error);
+			Assert.AreEqual(CaptureSlotTileState.Target,listTiles[1].State);
+			Assert.IsNull(listTiles[1].Picture);
+			Assert.IsNull(listTiles[1].Document);
+		}
+
+		[TestMethod]
+		public void SlotPictures_ARetakeShowsTheNewXray() {
+			ViewModel();
+			Started();
+			_harness.Expose();
+			Document documentFirst=Tiles()[0].Document;
+			Assert.IsTrue(_harness.Execute(CaptureSessionAction.Retake));
+			Assert.IsNull(Tiles()[0].Document,"The slot is empty again: the old X-ray is in the unmounted bar.");
+			_harness.Expose();//slot 2, the enable that was running
+			_harness.Expose();//slot 1 again
+			CaptureSlotTile tile=Tiles()[0];
+			Assert.IsNotNull(tile.Document);
+			Assert.AreNotEqual(documentFirst.DocNum,tile.Document.DocNum);
+			Assert.IsNotNull(tile.Picture);
+		}
+
+		[TestMethod]
+		public void SlotPictures_FullMount_TheExtrasStripShowsTheNext_ThenEachExtraWithItsXray() {
+			ViewModel();
+			Started();
+			for(int i=0;i<3;i++) {
+				_harness.Expose();
+			}
+			List<CaptureSlotTile> listTiles=Tiles();
+			Assert.AreEqual(4,listTiles.Count,"Every slot is taken: the strip opens with the next extra's tile.");
+			CaptureSlotTile tileNext=listTiles[3];
+			Assert.IsTrue(tileNext.IsExtra);
+			Assert.AreEqual("Extra 1 (next)",tileNext.Number);
+			Assert.AreEqual(CaptureSlotTileState.Target,tileNext.State);
+			Assert.AreEqual(-1,tileNext.Idx);
+			Assert.IsFalse(tileNext.IsClickable);
+			Assert.IsTrue(tileNext.IsEnableTarget,"PerSlot enabled again, for the extra.");
+			Assert.IsTrue(listTiles.Take(3).All(x => x.State==CaptureSlotTileState.Filled && !x.IsEnableTarget));
+			double topStrip=tileNext.Top;
+			Assert.IsTrue(listTiles.Take(3).All(x => x.Top+x.Height<=topStrip),"The slots sit above the strip.");
+			Assert.IsTrue(tileNext.Top+tileNext.Height<=100.001,"The strip is inside the map.");
+			Assert.AreEqual(CaptureSessionText.MountFullExtras,_harness.Controller.NoticeText);
+			_harness.Expose();
+			_harness.Expose();
+			listTiles=Tiles();
+			List<CaptureSlotTile> listExtras=listTiles.Where(x => x.IsExtra).ToList();
+			CollectionAssert.AreEqual(new[] { "Extra 1","Extra 2","Extra 3 (next)" },listExtras.Select(x => x.Number).ToList());
+			Assert.IsTrue(listExtras.Take(2).All(x => x.State==CaptureSlotTileState.Filled && x.Picture!=null && x.Document!=null));
+			Assert.IsTrue(listExtras[0].Left<listExtras[1].Left && listExtras[1].Left<listExtras[2].Left,"In the order taken.");
+			//End: the extras stay in view, no next tile.
+			_harness.EndWhileEnabled();
+			CollectionAssert.AreEqual(new[] { "Extra 1","Extra 2" },Tiles().Where(x => x.IsExtra).Select(x => x.Number).ToList());
+		}
+
+		[TestMethod]
+		public void SlotPictures_MoreExtrasThanFit_TheNewestShow() {
+			ViewModel();
+			Started();
+			for(int i=0;i<3+6;i++) {
+				_harness.Expose();
+			}
+			List<CaptureSlotTile> listExtras=_viewModel.GetSlotTiles(200,100).Where(x => x.IsExtra).ToList();
+			Assert.IsTrue(listExtras.Count<7,"Not every extra fits in 200 units.");
+			Assert.AreEqual("Extra 7 (next)",listExtras.Last().Number,"The newest, ending with the next.");
+			Assert.IsTrue(listExtras.Last().Left+listExtras.Last().Width<=200);
+		}
+
+		[TestMethod]
+		public void SlotPictures_SingleImages_NoStrip() {
+			_harness=new CaptureControllerHarness(countSlots:0);
+			ViewModel();
+			Started();
+			_harness.Expose();
+			Assert.AreEqual(0,Tiles().Count);
+		}
+		#endregion Slot pictures (IMG-SLOTPIC)
 	}
 }

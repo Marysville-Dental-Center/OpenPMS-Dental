@@ -71,5 +71,41 @@ namespace ImagingCapture.UI {
 			}
 			return new CapturePreviewPixels { Width=image.Width,Height=image.Height,IsGray=true,Pixels=arrayPreview };
 		}
+
+		///<summary>IMG-SLOTPIC: pixels reduced so that the longer side is at most maxSide, each pixel the average of the box it covers (a slot's
+		///picture stays smooth, where the nearest pixel would alias an X-ray's fine detail); unchanged when already small enough, null for null.</summary>
+		public static CapturePreviewPixels Shrink(CapturePreviewPixels pixels,int maxSide) {
+			if(pixels==null || pixels.Pixels==null || maxSide<1 || (pixels.Width<=maxSide && pixels.Height<=maxSide)) {
+				return pixels;
+			}
+			double scale=(double)maxSide/Math.Max(pixels.Width,pixels.Height);
+			int width=Math.Max(1,(int)Math.Round(pixels.Width*scale));
+			int height=Math.Max(1,(int)Math.Round(pixels.Height*scale));
+			int channels=pixels.IsGray ? 1 : 3;
+			byte[] arrayPixels=new byte[width*height*channels];
+			int[] arraySums=new int[channels];
+			for(int y=0;y<height;y++) {
+				int yStart=(int)((long)y*pixels.Height/height);
+				int yEnd=Math.Max(yStart+1,(int)((long)(y+1)*pixels.Height/height));
+				for(int x=0;x<width;x++) {
+					int xStart=(int)((long)x*pixels.Width/width);
+					int xEnd=Math.Max(xStart+1,(int)((long)(x+1)*pixels.Width/width));
+					Array.Clear(arraySums,0,channels);
+					for(int ySource=yStart;ySource<yEnd;ySource++) {
+						int idxRow=ySource*pixels.Stride;
+						for(int xSource=xStart;xSource<xEnd;xSource++) {
+							for(int c=0;c<channels;c++) {
+								arraySums[c]+=pixels.Pixels[idxRow+xSource*channels+c];
+							}
+						}
+					}
+					int count=(yEnd-yStart)*(xEnd-xStart);
+					for(int c=0;c<channels;c++) {
+						arrayPixels[(y*width+x)*channels+c]=(byte)(arraySums[c]/count);
+					}
+				}
+			}
+			return new CapturePreviewPixels { Width=width,Height=height,IsGray=pixels.IsGray,Pixels=arrayPixels };
+		}
 	}
 }

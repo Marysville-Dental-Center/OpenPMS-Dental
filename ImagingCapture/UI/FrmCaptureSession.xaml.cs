@@ -51,6 +51,11 @@ namespace ImagingCapture.UI {
 		private bool _isFillingProviders;
 		private int _versionShown=-1;
 		private string _slotsShown;
+		///<summary>IMG-SLOTPIC: the slot pictures made so far, by DocNum: this session's images from their CapturePreviewPixels, and the stored
+		///thumbnails of images saved before the session; null for a stored thumbnail that could not be read (not tried again).</summary>
+		private readonly Dictionary<long,ImageSource> _dictSlotPictures=new Dictionary<long,ImageSource>();
+		///<summary>IMG-SLOTPIC: the stored thumbnails being read now.</summary>
+		private readonly HashSet<long> _hashSetPicturesLoading=new HashSet<long>();
 		private string _teethShown;
 		private AcquiredImage _imagePreviewShown;
 		private int _degreesPreviewShown;
@@ -743,8 +748,9 @@ namespace ImagingCapture.UI {
 			double width=borderSlots.Width-2;
 			double height=borderSlots.Height-2;
 			List<CaptureSlotTile> listTiles=_viewModel.GetSlotTiles(width,height);
-			string slots=string.Join(";",listTiles.Select(x => x.Idx+"|"+x.State+"|"+x.IsEnableTarget+"|"+x.IsClickable+"|"+x.IsRetakeSlot+"|"+x.Left.ToStringNetFx("0")
-				+"|"+x.Top.ToStringNetFx("0")));
+			string slots=string.Join(";",listTiles.Select(x => x.Idx+"|"+x.Number+"|"+x.State+"|"+x.IsEnableTarget+"|"+x.IsClickable+"|"+x.IsRetakeSlot
+				+"|"+x.Left.ToStringNetFx("0")+"|"+x.Top.ToStringNetFx("0")+"|"+x.Width.ToStringNetFx("0")+"|"+(x.Document?.DocNum??0)+"|"+x.Degrees.ToStringNetFx("0.##")+"|"+x.IsFlipped
+				+"|"+(GetSlotPicture(x)!=null)));
 			if(slots==_slotsShown) {
 				return;
 			}
@@ -755,7 +761,83 @@ namespace ImagingCapture.UI {
 			}
 		}
 
+		///<summary>IMG-SLOTPIC: the picture of a tile's image, or null while there is none (the tile keeps its colour): this session's picture,
+		///made once; else the stored thumbnail of an image saved before the session, read in the background once, the map then redrawn.</summary>
+		private ImageSource GetSlotPicture(CaptureSlotTile tile) {
+			if(tile.Document==null) {
+				return null;
+			}
+			long docNum=tile.Document.DocNum;
+			if(_dictSlotPictures.TryGetValue(docNum,out ImageSource imageSource)) {
+				return imageSource;
+			}
+			if(tile.Picture!=null) {
+				imageSource=CreateBitmapSource(tile.Picture);
+				_dictSlotPictures[docNum]=imageSource;
+				return imageSource;
+			}
+			LoadStoredPicture(tile.Document);
+			return null;
+		}
+
+		///<summary>Reads the stored thumbnail of an image saved before the session (Documents.GetThumbnail, as the image list shows it: cropped,
+		///turned and flipped already), off the UI thread, then redraws the map. A thumbnail that cannot be read leaves the slot coloured.</summary>
+		private async void LoadStoredPicture(Document document) {
+			long docNum=document.DocNum;
+			if(!_hashSetPicturesLoading.Add(docNum)) {
+				return;
+			}
+			ImageSource imageSource=null;
+			try {
+				Patient patient=_viewModel.Controller.Patient;
+				imageSource=await System.Threading.Tasks.Task.Run(() => {
+					string patFolder=ImageStore.GetPatientFolder(patient,ImageStore.GetPreferredAtoZpath());
+					using(System.Drawing.Bitmap bitmap=Documents.GetThumbnail(document,patFolder)) {
+						return bitmap==null ? null : (ImageSource)OpenPmsDental.Drawing.Graphics.ConvertBitmapToWpf(bitmap);//frozen
+					}
+				});
+			}
+			catch(Exception ex) {
+				_viewModel.Controller.LogFromWindow("The stored picture of DocNum "+docNum+" could not be read for its slot: "+ex.Message);
+			}
+			_hashSetPicturesLoading.Remove(docNum);
+			_dictSlotPictures[docNum]=imageSource;
+			if(imageSource!=null) {
+				_slotsShown=null;
+				RefreshSlots();
+			}
+		}
+
+		///<summary>IMG-SLOTPIC: a taken slot's (or an extra's) picture, fitted in the tile as the document shows it, with its number and teeth in a
+		///band at its foot.</summary>
+		private Grid CreateSlotPicture(CaptureSlotTile tile,ImageSource imageSource) {
+			Image image=new Image { Source=imageSource,Stretch=Stretch.Uniform };
+			if(tile.Picture!=null && (tile.Degrees!=0 || tile.IsFlipped)) {//this session's picture is the stored rows: turned as Last image turns it
+				TransformGroup transformGroup=new TransformGroup();
+				if(tile.IsFlipped) {
+					transformGroup.Children.Add(new ScaleTransform(-1,1));
+				}
+				transformGroup.Children.Add(new RotateTransform(tile.Degrees));
+				transformGroup.Freeze();
+				image.LayoutTransform=transformGroup;
+			}
+			RenderOptions.SetBitmapScalingMode(image,BitmapScalingMode.HighQuality);
+			string caption=tile.Number;
+			if(tile.TeethText!="" && tile.Height>=32) {
+				caption+="  "+tile.TeethText;
+			}
+			TextBlock textBlock=new TextBlock { Text=caption,FontSize=10,Foreground=new SolidColorBrush(_colorWhite),Margin=new Thickness(3,0,3,1),
+				TextTrimming=TextTrimming.CharacterEllipsis };
+			Border borderBand=new Border { Background=new SolidColorBrush(Color.FromArgb(170,0,0,0)),VerticalAlignment=VerticalAlignment.Bottom,
+				Child=textBlock };
+			Grid grid=new Grid { ClipToBounds=true };
+			grid.Children.Add(image);
+			grid.Children.Add(borderBand);
+			return grid;
+		}
+
 		private Border CreateSlotBorder(CaptureSlotTile tile) {
+			ImageSource imageSourcePicture=tile.State==CaptureSlotTileState.Filled ? GetSlotPicture(tile) : null;
 			Color colorBack;
 			Color colorText=_colorBlack;
 			Color colorBorder=Color.FromRgb(120,120,120);
@@ -787,10 +869,14 @@ namespace ImagingCapture.UI {
 			}
 			StackPanel stackPanel=new StackPanel { HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center };
 			stackPanel.Children.Add(new TextBlock { Text=tile.Number,FontWeight=FontWeights.Bold,Foreground=new SolidColorBrush(colorText),
-				HorizontalAlignment=HorizontalAlignment.Center });
+				HorizontalAlignment=HorizontalAlignment.Center,TextAlignment=TextAlignment.Center,TextWrapping=TextWrapping.Wrap,
+				MaxWidth=Math.Max(4,tile.Width-4) });//an extra's "Extra 3 (next)" wraps in its tile
 			if(tile.TeethText!="" && tile.Height>=32) {
 				stackPanel.Children.Add(new TextBlock { Text=tile.TeethText,FontSize=10,Foreground=new SolidColorBrush(colorText),
 					HorizontalAlignment=HorizontalAlignment.Center,TextTrimming=TextTrimming.CharacterEllipsis,MaxWidth=Math.Max(4,tile.Width-4) });
+			}
+			if(imageSourcePicture!=null) {
+				colorBack=_colorBlack;//an X-ray's own background
 			}
 			Border border=new Border {
 				Width=tile.Width,
@@ -798,7 +884,7 @@ namespace ImagingCapture.UI {
 				Background=new SolidColorBrush(colorBack),
 				BorderBrush=new SolidColorBrush(colorBorder),
 				BorderThickness=new Thickness(thickness),
-				Child=stackPanel,
+				Child=imageSourcePicture==null ? (UIElement)stackPanel : CreateSlotPicture(tile,imageSourcePicture),
 				Tag=tile.Idx,
 				ToolTip=tile.ToolTip==""? null : tile.ToolTip,
 				Cursor=tile.IsClickable ? Cursors.Hand : Cursors.Arrow,

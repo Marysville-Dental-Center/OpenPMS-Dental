@@ -58,6 +58,17 @@ namespace ImagingCapture.UI {
 		public bool IsClickable { get; set; }
 		///<summary>FB-1: the filled slot Retake takes again now (chosen with a tap, or the image saved last).</summary>
 		public bool IsRetakeSlot { get; set; }
+		///<summary>IMG-SLOTPIC: the image in the slot (or the extra), or null.</summary>
+		public Document Document { get; set; }
+		///<summary>IMG-SLOTPIC: the picture of an image this session saved (stored rows, unrotated: the window turns it by Degrees and IsFlipped);
+		///null for an image saved before the session, whose stored thumbnail (already turned) the window reads, or for none.</summary>
+		public CapturePreviewPixels Picture { get; set; }
+		///<summary>The document's DegreesRotated, for Picture.</summary>
+		public float Degrees { get; set; }
+		///<summary>The document's IsFlipped (mirrored first, then turned), for Picture.</summary>
+		public bool IsFlipped { get; set; }
+		///<summary>IMG-SLOTPIC: a tile of the extras' strip under the slots ("Extra 1", or the next extra as the Target): Idx -1, never clickable.</summary>
+		public bool IsExtra { get; set; }
 	}
 
 	///<summary>One tooth of the single-target tooth picker (Universal 1-32): row 0 is the maxillary arch 1 to 16, row 1 the mandibular arch 32 to
@@ -376,7 +387,12 @@ namespace ImagingCapture.UI {
 				_imagePreviewCached=image;
 				_isInvertedCached=isInverted;
 				_previewErrorCached="";
-				_previewPixelsCached=image==null ? null : CapturePreview.FromImage(image,isInverted,out _previewErrorCached);
+				if(image!=null && image==_controller.LastSavedImage && !_controller.HasRedeliveredPending && _controller.LastSavedPicture!=null) {
+					_previewPixelsCached=_controller.LastSavedPicture;//IMG-SLOTPIC: made once when it was saved, for its slot too
+				}
+				else {
+					_previewPixelsCached=image==null ? null : CapturePreview.FromImage(image,isInverted,out _previewErrorCached);
+				}
 			}
 			error=_previewErrorCached;
 			return _previewPixelsCached;
@@ -647,6 +663,10 @@ namespace ImagingCapture.UI {
 				}
 				string teeth=(view.MountItem.ToothNumbers??"").Trim();
 				listTiles.Add(new CaptureSlotTile {
+					Document=view.Document,
+					Picture=_controller.GetSlotPicture(view.Document),
+					Degrees=view.Document?.DegreesRotated??0,
+					IsFlipped=view.Document!=null && view.Document.IsFlipped,
 					Idx=view.Idx,
 					Number=view.MountItem.ItemOrder.ToString(CultureInfo.InvariantCulture),
 					TeethText=teeth=="" ? "" : "#"+teeth,
@@ -657,14 +677,83 @@ namespace ImagingCapture.UI {
 					IsRetakeSlot=!isFinished && view.Idx==idxRetake,
 				});
 			}
+			//IMG-SLOTPIC: once the mount is full (or an extra was taken), the extras' strip along the foot of the map, the slots above it.
+			List<CaptureSlotTile> listExtraTiles=GetExtraTiles(isFinished);
+			double heightSlots=heightArea;
+			double heightStrip=0;
+			if(listExtraTiles.Count>0) {
+				heightStrip=Math.Min(ExtrasStripMaxHeight,Math.Max(ExtrasStripMinHeight,heightArea*0.32));
+				heightSlots=Math.Max(1,heightArea-heightStrip-ExtrasStripGap);
+			}
 			List<MountItem> listMountItems=listViews.Select(x => x.MountItem).ToList();
 			if(HasMountLayout(listMountItems)) {
-				PlaceAsMounted(listTiles,listMountItems,widthArea,heightArea);
+				PlaceAsMounted(listTiles,listMountItems,widthArea,heightSlots);
 			}
 			else {
-				PlaceInGrid(listTiles,widthArea,heightArea);
+				PlaceInGrid(listTiles,widthArea,heightSlots);
+			}
+			listTiles.AddRange(PlaceExtras(listExtraTiles,widthArea,heightArea-heightStrip,heightStrip));
+			return listTiles;
+		}
+
+		///<summary>The extras' strip's height in the map's units (device-independent pixels): a third of the map, within these.</summary>
+		public const double ExtrasStripMinHeight=40;
+		public const double ExtrasStripMaxHeight=90;
+		///<summary>The space between the slots and the extras' strip.</summary>
+		public const double ExtrasStripGap=4;
+
+		///<summary>IMG-SLOTPIC: a tile for each extra the session took, then, while the next image is an extra, the next one's tile as the Target
+		///("Extra 3 (next)"). None in single-target mode or before the mount is full.</summary>
+		private List<CaptureSlotTile> GetExtraTiles(bool isFinished) {
+			List<CaptureSlotTile> listTiles=new List<CaptureSlotTile>();
+			List<Document> listDocuments=_controller.GetExtraDocuments();
+			for(int i=0;i<listDocuments.Count;i++) {
+				Document document=listDocuments[i];
+				string label=string.IsNullOrEmpty(document.Description) ? CaptureSessionText.GetExtraLabel(i+1) : document.Description;
+				listTiles.Add(new CaptureSlotTile {
+					Idx=-1,
+					Number=label,
+					ToolTip=label+" (unmounted bar)",
+					State=CaptureSlotTileState.Filled,
+					Document=document,
+					Picture=_controller.GetSlotPicture(document),
+					Degrees=document.DegreesRotated,
+					IsFlipped=document.IsFlipped,
+					IsExtra=true,
+				});
+			}
+			if(!isFinished && _controller.IsNextAnExtra) {
+				string label=CaptureSessionText.GetExtraLabel(listDocuments.Count+1);
+				listTiles.Add(new CaptureSlotTile {
+					Idx=-1,
+					Number=label+" (next)",
+					ToolTip=CaptureSessionText.GetExtraTargetText(listDocuments.Count+1),
+					State=CaptureSlotTileState.Target,
+					IsEnableTarget=_controller.IsEnabledForExtra,
+					IsExtra=true,
+				});
 			}
 			return listTiles;
+		}
+
+		///<summary>The extras' tiles in a row along the strip (top: its top edge), each as wide as one and a half times its height (an X-ray is
+		///wider than tall in most layouts' bitewing and periapical slots alike, once turned); when they do not all fit, the newest ones that do.</summary>
+		private static List<CaptureSlotTile> PlaceExtras(List<CaptureSlotTile> listTiles,double widthArea,double top,double heightStrip) {
+			if(listTiles.Count==0) {
+				return listTiles;
+			}
+			const double gap=2;
+			double height=Math.Max(4,heightStrip-2*gap);
+			double width=Math.Max(4,height*1.5);
+			int countFit=Math.Max(1,(int)Math.Floor((widthArea-gap)/(width+gap)));
+			List<CaptureSlotTile> listShown=listTiles.Skip(Math.Max(0,listTiles.Count-countFit)).ToList();
+			for(int i=0;i<listShown.Count;i++) {
+				listShown[i].Left=gap+i*(width+gap);
+				listShown[i].Top=top+gap;//the strip is the map's last heightStrip; ExtrasStripGap is above it
+				listShown[i].Width=width;
+				listShown[i].Height=height;
+			}
+			return listShown;
 		}
 
 		///<summary>Every slot has a size and no two slots overlap: the mini-map can look like the mount.</summary>

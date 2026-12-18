@@ -22,7 +22,9 @@ An extra X-ray today needs **Retake** first, which moves a slot's image out of t
 2. **Each further image goes to the mount's unmounted bar**: a new unmounted item (`MountPlacement.CreateUnmountedItem`, ItemOrder -1) in
    the same mount, the document saved as any captured image (section 7.8), labelled **Extra 1**, **Extra 2**, ... in the order taken. It is
    for the same patient, provider and mount, never unassigned captures.
-3. **The window** says *Every slot has an image. Further X-rays go to the unmounted bar; press End when done.* as a notice; the indicator
+3. **The window** says *Every slot has an image. Further X-rays go to the unmounted bar; press End when done.* as a notice (since IMG-SLOTPIC,
+   2026-12-18: *Every slot is taken. Keep exposing: each X-ray is added as an extra in the unmounted bar. Press End when done.*, and the
+   slot map shows each extra in a strip under the slots: [capture-slot-pictures.md](capture-slot-pictures.md)); the indicator
    and the Target line name the next extra, *Extra 3 (unmounted bar)*, in the waiting colour (not the error colour it used), and no slot is
    highlighted as the target.
 4. **Only skipped slots left:** the same. Further exposures go to the unmounted bar; tapping a skipped slot takes it (the next image goes

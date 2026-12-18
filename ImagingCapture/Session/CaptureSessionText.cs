@@ -112,10 +112,10 @@ namespace ImagingCapture.Session {
 
 		///<summary>The notice once every slot has an image: the sensor stays ready and further X-rays are extras in the unmounted bar (owner,
 		///2026-12-03, docs/specs/imaging-extra-xrays-in-layout.md).</summary>
-		public const string MountFullExtras="Every slot has an image. Further X-rays go to the unmounted bar; press End when done.";
+		public const string MountFullExtras="Every slot is taken. Keep exposing: each X-ray is added as an extra in the unmounted bar. Press End when done.";
 		///<summary>The notice once every slot that was not skipped has an image.</summary>
-		public const string OnlySkippedLeftExtras="Every slot that was not skipped has an image. Further X-rays go to the unmounted bar; tap a skipped "
-			+"slot to take it, or press End when done.";
+		public const string OnlySkippedLeftExtras="Every slot that was not skipped is taken. Keep exposing: each X-ray is added as an extra in the "
+			+"unmounted bar; tap a skipped slot to take it, or press End when done.";
 
 		///<summary>An extra X-ray's label and Document.Description: "Extra 1", "Extra 2", ... in the order taken.</summary>
 		public static string GetExtraLabel(int number) {

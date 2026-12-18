@@ -61,5 +61,19 @@ namespace ImagingCapture.Tests {
 			Assert.IsNull(CapturePreview.FromImage(image16,false,out error));
 			StringAssert.Contains(error,"fewer samples");
 		}
+
+		[TestMethod]
+		public void Shrink_EachPixelTheAverageOfItsBox_SmallPicturesUnchanged() {
+			CapturePreviewPixels pixels=new CapturePreviewPixels { Width=4,Height=2,IsGray=true,Pixels=new byte[] { 0,100,10,30,200,100,50,10 } };
+			Assert.AreSame(pixels,CapturePreview.Shrink(pixels,4));
+			CapturePreviewPixels shrunk=CapturePreview.Shrink(pixels,2);
+			Assert.AreEqual(2,shrunk.Width);
+			Assert.AreEqual(1,shrunk.Height);
+			CollectionAssert.AreEqual(new byte[] { 100,25 },shrunk.Pixels,"(0+100+200+100)/4 and (10+30+50+10)/4.");
+			CapturePreviewPixels colour=new CapturePreviewPixels { Width=2,Height=1,IsGray=false,Pixels=new byte[] { 10,20,30,30,40,50 } };
+			CapturePreviewPixels colourShrunk=CapturePreview.Shrink(colour,1);
+			CollectionAssert.AreEqual(new byte[] { 20,30,40 },colourShrunk.Pixels,"Each channel averaged.");
+			Assert.IsNull(CapturePreview.Shrink(null,10));
+		}
 	}
 }

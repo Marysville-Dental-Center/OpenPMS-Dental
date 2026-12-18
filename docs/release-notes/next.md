@@ -23,6 +23,10 @@ the program sends, and when, in the [privacy statement](../privacy.md).
 - **Fixes:** the Account module no longer shows empty until a restart after a module moves, and a module chosen for the right side
   shows there; Enhance no longer flashes the X-ray's unfiltered look; Edit Insurance Plan's employer suggestions show every match; the
   Delete key works while typing in a group note (a hidden list took it) ([port note FB-4](../port-notes/FB-4.md)).
+- **Each X-ray in its slot while capturing** (owner, 2026-12-18): the capture session's slot map shows each X-ray in its slot the moment
+  it is taken, instead of turning the slot green. Once every slot is taken, keep exposing: the extras (already saved to the unmounted bar
+  since 0.4) now show in a strip under the slots, with the next one in yellow ([how-to](../how-to/take-x-rays.md);
+  [port note IMG-SLOTPIC](../port-notes/IMG-SLOTPIC.md)).
 
 ### Claims through the OpenPMS API
 

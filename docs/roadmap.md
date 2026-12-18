@@ -307,6 +307,9 @@ Built after 0.4 (tagged on 2026-12-13); the release notes collect them in [relea
   folders Setup chooses ([how-to](how-to/attach-images-to-a-claim.md)); fixes for Account empty until a restart, a blank right side,
   Enhance's flash and the employer suggestions.
 
+- **Each X-ray in its slot while capturing** ([port note IMG-SLOTPIC](port-notes/IMG-SLOTPIC.md), owner, 2026-12-18): the capture
+  session's slots show their X-rays as they are taken, and the extras after a full mount show in a strip under the slots.
+
 - **The weekly signal purge runs in the OpenPMS API** (SIGNAL-PURGE; owner, 2026-12-16: "Moving the weekly signal purge to the OpenPMS
   API do this now"): the API's workflow job `SignalPurge` deletes old signals and acknowledged messages once a week, as the program did
   at the first start-up of the week; the program no longer does. The program's part is built

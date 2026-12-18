@@ -80,6 +80,13 @@ namespace ImagingCapture.Session {
 		private string _toothNumbersSingle="";
 		private readonly List<Document> _listDocumentsSingle=new List<Document>();
 		private readonly List<long> _listDocNums=new List<long>();
+		///<summary>IMG-SLOTPIC (docs/specs/capture-slot-pictures.md): the small picture of each image this session saved, by DocNum, for the slot
+		///map; images saved before the session are not here (the window reads their stored thumbnails).</summary>
+		private readonly Dictionary<long,CapturePreviewPixels> _dictSlotPictures=new Dictionary<long,CapturePreviewPixels>();
+		///<summary>IMG-SLOTPIC: the extras' documents in the order taken ("Extra 1", "Extra 2", ...).</summary>
+		private readonly List<Document> _listExtraDocuments=new List<Document>();
+		///<summary>The longer side of a slot's picture, in pixels: the slot map's tiles are smaller.</summary>
+		public const int SlotPictureMaxSide=160;
 		private readonly List<string> _listQuarantinePaths=new List<string>();
 		///<summary>Every image QuarantineImage was asked to move, whether the move succeeded or not (see CountQuarantineAttempts).</summary>
 		private int _countQuarantineAttempts;
@@ -227,6 +234,9 @@ namespace ImagingCapture.Session {
 		public int CountQuarantineAttempts => _countQuarantineAttempts;
 		///<summary>The image saved last, its document and its slot (null in single-target mode), for the window's brief preview.</summary>
 		public AcquiredImage LastSavedImage { get; private set; }
+		///<summary>IMG-SLOTPIC: the 8-bit picture of LastSavedImage (CapturePreview), made once when it was saved, for Last image and the slot's
+		///picture; null when it could not be made.</summary>
+		public CapturePreviewPixels LastSavedPicture { get; private set; }
 		public Document LastSavedDocument { get; private set; }
 		public MountItem LastSavedMountItem { get; private set; }
 		///<summary>The enable that runs, or null.</summary>
@@ -928,6 +938,39 @@ namespace ImagingCapture.Session {
 			}
 			return _mountSlots.IdxTarget==-1 || IsOnlySkippedLeft();
 		}
+
+		///<summary>IMG-SLOTPIC: a mount session that has not finished, whose next image is an extra: the slot map shows the next extra's tile.</summary>
+		public bool IsNextAnExtra => Phase!=CaptureSessionPhase.Finished && !IsSingleTarget && _mountSlots!=null && IsExtraTargetNow();
+
+		///<summary>IMG-SLOTPIC: the running enable's next image is an extra (the next extra's tile gets the "its image goes here" border).</summary>
+		public bool IsEnabledForExtra => _enableRunning!=null && !IsSingleTarget && _mountSlots!=null && GetNextImageIdx(_enableRunning)==-1;
+
+		///<summary>IMG-SLOTPIC: the extras this session took, in order.</summary>
+		public List<Document> GetExtraDocuments() {
+			return _listExtraDocuments.ToList();
+		}
+
+		///<summary>IMG-SLOTPIC: the small picture of an image this session saved, stored and unrotated (the window turns it as the document says);
+		///null for an image saved before the session or one whose picture could not be made.</summary>
+		public CapturePreviewPixels GetSlotPicture(Document document) {
+			if(document==null || !_dictSlotPictures.TryGetValue(document.DocNum,out CapturePreviewPixels pixels)) {
+				return null;
+			}
+			return pixels;
+		}
+
+		///<summary>IMG-SLOTPIC: the picture of a saved image, made once from the image as received (CapturePreview, as Last image shows it): kept
+		///whole as LastSavedPicture and, smaller, for its slot. A picture that cannot be made leaves the slot coloured; the reason is logged.</summary>
+		private void MakeSlotPicture(AcquiredImage image,Document document) {
+			bool isInverted=image.IsGray16 && _setup.Options!=null && _setup.Options.Polarity==TwainPolarity.Invert;
+			CapturePreviewPixels pixels=CapturePreview.FromImage(image,isInverted,out string error);
+			LastSavedPicture=pixels;
+			if(pixels==null) {
+				Log("The slot picture could not be made: "+(error==""? "no picture." : error));
+				return;
+			}
+			_dictSlotPictures[document.DocNum]=CapturePreview.Shrink(pixels,SlotPictureMaxSide);
+		}
 		#endregion Methods - targets
 
 		#region Methods - stop and finish
@@ -1390,12 +1433,14 @@ namespace ImagingCapture.Session {
 					? "rendering not reported" : result.DocumentPair.Rendering)+").");
 			}
 			LastSavedImage=image;
+			MakeSlotPicture(image,result.Document);
 			LastSavedDocument=result.Document;
 			LastSavedMountItem=isExtra ? result.MountItem : mountItemTarget;//an extra's unmounted item is not a slot: Retake does not apply to it
 			string savedSuffix=result.IsPair ? CaptureSessionText.SavedOriginalKept : "";
 			if(isExtra) {
 				CountExtras++;
 				_mountSlots.AddUnmounted(result.MountItem,result.Document);
+				_listExtraDocuments.Add(result.Document);
 				SetIndicator(CaptureIndicatorState.Saved,CaptureSessionText.GetSavedText(labelExtra)+savedSuffix);
 			}
 			else if(IsSingleTarget) {
