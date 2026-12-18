@@ -1,6 +1,7 @@
 # Take images out of a mount and group images into one
 
-Take one image, or every image, out of a mount as single images, and put single images you select into a new mount. Nothing is copied
+Take one image, or every image, out of a mount as single images, put single images you select into a new mount, or drag a single image
+into a mount you have. Nothing is copied
 and nothing is deleted: each image keeps its file, its adjustments, its teeth and its signature.
 
 ![Group into Mount with five bitewings: four by teeth and date, one to the unmounted area](../screenshots/howto-mount-group.png)
@@ -32,6 +33,21 @@ Taking images out needs **Image Edit**; grouping also needs **Image Create**. A 
 videos and other files cannot go into a mount. If someone changed one of the images on another computer, nothing is changed and the list
 refreshes. To undo, group the images again, or split the mount.
 
+## Drag a single image into a mount
+
+1. In **Imaging**, click the mount in the image list so it shows.
+2. Drag a single image from the image list onto a slot. The slot under the pointer is outlined; elsewhere the pointer says no.
+
+   ![A single image dragged over the empty third slot of a bitewing mount, the slot outlined](../screenshots/howto-mount-drop.png)
+
+3. Let go. An empty slot takes the image. On a filled slot, the image already there moves to the unmounted area under the mount; nothing
+   is deleted. Dropped on the unmounted area (shown when the mount has unmounted images), the image joins it.
+
+The image keeps its file, date, adjustments and signature, takes the mount's category, and the slot's teeth when it has none. The same
+permissions as grouping apply, and only the mount's own patient's images go in. To undo, take the image out again (**Save as Single
+Image**).
+
 ## More
 
-The design: [fb2-blockouts-and-mounts.md](../specs/fb2-blockouts-and-mounts.md), section 5.
+The designs: [fb2-blockouts-and-mounts.md](../specs/fb2-blockouts-and-mounts.md), section 5;
+[imaging-viewer-enhance-and-mount-drop.md](../specs/imaging-viewer-enhance-and-mount-drop.md), section 2.

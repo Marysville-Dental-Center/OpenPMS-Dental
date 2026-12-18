@@ -96,6 +96,8 @@ Here is the desired behavior:
 		private int _idxPoint;
 		///<summary>The index of the currently selected item within a mount. 0-indexed.  Frequently -1 to indicate no selection. No relation to mountItem.ItemOrder.</summary>
 		private int _idxSelectedInMount=-1;
+		///<summary>IMG-VIEW2: the slot outlined while a single image is dragged over it from the image list; -1 for none.</summary>
+		private int _idxDropHighlight=-1;
 		///<summary>Will normally be -1.</summary>
 		private int _idxTextMouseDown=-1;
 		private bool _isDraggingMount=false;
@@ -1450,6 +1452,50 @@ Here is the desired behavior:
 			_idxSelectedInMount=idx;
 			panelMain.Invalidate();
 		}
+
+		#region Methods - Public - Drop into a mount (IMG-VIEW2)
+		///<summary>The index of the mount's slot (not its text items or unmounted area) under a point on the screen, or -1: no mount, or not over a
+		///slot of it.</summary>
+		public int HitTestSlotAtScreen(Point pointScreen){
+			if(!IsMountShowing() || IsDisposed){
+				return -1;
+			}
+			Point pointClient=panelMain.PointToClient(pointScreen);
+			if(!panelMain.ClientRectangle.Contains(pointClient)){
+				return -1;
+			}
+			int idx=HitTestInMount(pointClient.X,pointClient.Y);
+			if(idx<0 || _listMountItems[idx].ItemOrder<1){
+				return -1;
+			}
+			return idx;
+		}
+
+		///<summary>The mount item at idx of the mount showing, or null.</summary>
+		public MountItem GetMountItemShowing(int idx){
+			if(!IsMountShowing() || _listMountItems==null || idx<0 || idx>_listMountItems.Count-1){
+				return null;
+			}
+			return _listMountItems[idx];
+		}
+
+		///<summary>The index of a mount item in the mount showing, or -1.</summary>
+		public int GetIdxOfMountItem(long mountItemNum){
+			if(!IsMountShowing() || _listMountItems==null){
+				return -1;
+			}
+			return _listMountItems.FindIndex(x => x.MountItemNum==mountItemNum);
+		}
+
+		///<summary>Outlines the slot at idx while an image is dragged over it (-1: none).</summary>
+		public void SetDropHighlight(int idx){
+			if(idx==_idxDropHighlight){
+				return;
+			}
+			_idxDropHighlight=idx;
+			panelMain.Invalidate();
+		}
+		#endregion Methods - Public - Drop into a mount (IMG-VIEW2)
 
 		#region Methods - Public - Image viewer window
 		///<summary>The image viewer window's background: the mount's background colour, or white behind a single image, as this display paints them.</summary>
@@ -5061,6 +5107,19 @@ Here is the desired behavior:
 			if(_idxSelectedInMount!=-1){
 				g.DrawRectangle(Pens.Yellow,_listMountItems[_idxSelectedInMount].Xpos,_listMountItems[_idxSelectedInMount].Ypos,
 					_listMountItems[_idxSelectedInMount].Width,_listMountItems[_idxSelectedInMount].Height);
+			}
+			//IMG-VIEW2: the slot a dragged image would go into: a faint accent fill and a thick two-tone outline (a fiftieth of the mount's shorter
+			//side), the light accent inside the strong one, so it reads on a black mount and on a white one
+			if(_idxDropHighlight>-1 && _idxDropHighlight<_listMountItems.Count && includeDrawings){
+				MountItem mountItemDrop=_listMountItems[_idxDropHighlight];
+				float widthPen=Math.Max(2,Math.Min(_mountShowing.Width,_mountShowing.Height)/50f);
+				using SolidBrush brushDrop=new SolidBrush(Color.FromArgb(60,UiTheme.AccentSubtle));
+				g.FillRectangle(brushDrop,mountItemDrop.Xpos,mountItemDrop.Ypos,mountItemDrop.Width,mountItemDrop.Height);
+				using Pen penDrop=new Pen(UiTheme.Accent,widthPen);
+				g.DrawRectangle(penDrop,mountItemDrop.Xpos+widthPen/2,mountItemDrop.Ypos+widthPen/2,mountItemDrop.Width-widthPen,mountItemDrop.Height-widthPen);
+				using Pen penDropInner=new Pen(UiTheme.AccentSubtle,widthPen/2);
+				g.DrawRectangle(penDropInner,mountItemDrop.Xpos+widthPen*1.25f,mountItemDrop.Ypos+widthPen*1.25f,mountItemDrop.Width-widthPen*2.5f,
+					mountItemDrop.Height-widthPen*2.5f);
 			}
 		}
 

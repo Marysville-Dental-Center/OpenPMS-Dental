@@ -53,5 +53,26 @@ namespace ImagingTests {
 			StringAssert.Contains(regroup,"ImageSignaturePermissions.IsAuthorizedToEdit(document)","ImageEdit, and SignedImageEdit for a signed image.");
 			StringAssert.Contains(regroup,"Security.IsAuthorized(EnumPermType.ImageCreate)","Group makes a mount.");
 		}
+
+		///<summary>IMG-VIEW2: while a mount shows, pressing a single image in the list waits (a click selects it on release, a drag keeps the mount
+		///showing); the module outlines the slot under the pointer and drops through MountRegroup.ApplyDrop after both images' permissions.</summary>
+		[TestMethod]
+		public void DropIntoMount_TheListWaits_TheSlotOutlined_PermissionsThenApplyDrop() {
+			string selector=Read("WpfControlsOD","UI","Controls","ImagingModule","ImageSelector.xaml.cs");
+			StringAssert.Contains(selector,"FuncCanDragImageIntoDisplay!=null && FuncCanDragImageIntoDisplay()");
+			StringAssert.Contains(selector,"SystemParameters.MinimumHorizontalDragDistance","A click is not a drag.");
+			int idxEnd=selector.IndexOf("private void EndDragOut(");
+			string bodyEnd=selector.Substring(idxEnd,selector.IndexOf("private DocumentDragEventArgs RaiseDragOut(")-idxEnd);
+			StringAssert.Contains(bodyEnd,"SelectionChangeCommitted?.Invoke(this,new EventArgs());","A click still selects the image.");
+			string drop=Read("OpenPmsDental","Main Modules","ControlImages.MountDrop.cs");
+			StringAssert.Contains(drop,"imageSelector.FuncCanDragImageIntoDisplay=() => IsMountShowing();");
+			StringAssert.Contains(drop,"controlImageDisplay.SetDropHighlight(idxSlot);");
+			Assert.IsTrue(drop.IndexOf("ImageSignaturePermissions.IsAuthorizedToEdit(documentInSlot)")<drop.IndexOf("MountRegroup.ApplyDrop(dropRequest)"),
+				"Both images' permissions before the write.");
+			StringAssert.Contains(drop,"MountRegroup.GetDropRefusal(document,mount.PatNum)");
+			string display=Read("OpenPmsDental","User Controls","ControlImageDisplay.cs");
+			StringAssert.Contains(display,"if(idx<0 || _listMountItems[idx].ItemOrder<1){","Slots only, never a text item.");
+			StringAssert.Contains(Read("OpenPmsDental","Main Modules","ControlImages.cs"),"InitMountDrop();");
+		}
 	}
 }

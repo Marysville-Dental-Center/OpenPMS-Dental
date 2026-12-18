@@ -29,8 +29,10 @@ namespace ImagingTests {
 			return Read("OpenPmsDental","Main Modules","ControlImages.cs");
 		}
 
+		///<summary>The Enhance controls (IMG-VIEW2 moved them from the Enhance window into ControlImageEnhance, which the window and the image
+		///viewer's side bar both use).</summary>
 		private static string Window() {
-			return Read("OpenPmsDental","Forms","FormImageEnhance.cs");
+			return Read("OpenPmsDental","User Controls","ControlImageEnhance.cs");
 		}
 
 		[TestMethod]
@@ -47,7 +49,7 @@ namespace ImagingTests {
 		public void AKey_InTheModuleAndTheViewer_AndTheViewerShowsASave() {
 			StringAssert.Contains(MethodBody(Display(),"protected override bool ProcessCmdKey("),"if(keyData==Keys.A && GetTeethIdx()>-1){");
 			string viewer=Read("OpenPmsDental","Forms","FormImageViewer.cs");
-			StringAssert.Contains(MethodBody(viewer,"protected override bool ProcessCmdKey("),"_controlImageDisplay.RequestEnhance(_idxShowing);");
+			StringAssert.Contains(MethodBody(viewer,"protected override bool ProcessCmdKey("),"controlImageEnhance.Focus();","IMG-VIEW2: the viewer's own bar.");
 			StringAssert.Contains(viewer,"_controlImageDisplay.EventAdjustSaved+=controlImageDisplay_EventAdjustSaved;");
 			StringAssert.Contains(viewer,"_controlImageDisplay.EventAdjustSaved-=controlImageDisplay_EventAdjustSaved;");
 		}
@@ -90,8 +92,11 @@ namespace ImagingTests {
 			string bodyTarget=MethodBody(window,"public void SetTarget(");
 			Assert.IsTrue(bodyTarget.IndexOf("bool isEditable=_controlImageDisplay.CanEditImage(_idx,suppressMessage:true);")<bodyTarget.IndexOf("FlushPending();"),
 				"The same image: the permission again (signed in place).");
-			StringAssert.Contains(MethodBody(window,"protected override void OnFormClosing("),"FlushPending();");
-			StringAssert.Contains(MethodBody(window,"private void FlushPending("),"Preview(doFilter:true);","Shown with its filters.");
+			StringAssert.Contains(MethodBody(Read("OpenPmsDental","Forms","FormImageEnhance.cs"),"protected override void OnFormClosing("),
+				"controlImageEnhance.FlushPending();");
+			StringAssert.Contains(MethodBody(Read("OpenPmsDental","Forms","FormImageViewer.cs"),"private void FormImageViewer_FormClosing("),
+				"controlImageEnhance.FlushPending();","IMG-VIEW2: the viewer's bar saves a change still waiting too.");
+			StringAssert.Contains(MethodBody(window,"public void FlushPending("),"Preview(doFilter:true);","Shown with its filters.");
 			StringAssert.Contains(MethodBody(window,"private void timerFilter_Tick("),"SaveIfChanged();","The wheel and keys have no MouseUp.");
 			string module=Module();
 			StringAssert.Contains(MethodBody(module,"private void windowingSlider_ScrollComplete("),"_formImageEnhance.SyncWindowFromImage();");

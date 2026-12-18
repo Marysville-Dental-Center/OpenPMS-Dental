@@ -184,6 +184,69 @@ namespace ImagingTests {
 			Assert.AreEqual(MountRegroup.TextChangedElsewhere,MountRegroup.ApplySingle(documentSeen,"slot 1",x => new Size(1,1)));
 		}
 
+		///<summary>IMG-VIEW2: a single image dropped on an empty slot, then another on the filled slot (the first moves to a new unmounted item with
+		///its AI drawing), then one on the unmounted area; every image keeps its row and file; audit entries; a stale drop is refused whole.</summary>
+		[TestMethod]
+		public void Drop_EmptySlot_ThenFilledSlot_OldToUnmounted_ThenUnmountedArea_StaleRefused() {
+			Patient patient=ImagingDb.CreatePatient("drop1");
+			MountDef mountDef=MakeFmx4();
+			Mount mount=Mounts.CreateMountFromDef(mountDef,patient.PatNum,0);
+			mount=Mounts.GetByNum(mount.MountNum);
+			MountItem mountItemSlot2=MountItems.GetItemsForMount(mount.MountNum).Single(x => x.ItemOrder==2);
+			Document document1=MakeImage(patient,"first.jpg","",1);
+			Document document2=MakeImage(patient,"second.jpg","",2);
+			Document document3=MakeImage(patient,"third.jpg","",3);
+			string before1=Snapshot(document1);
+			//An empty slot.
+			MountRegroup.DropResult dropResult=MountRegroup.ApplyDrop(new MountRegroup.DropRequest { DocumentSeen=document1,MountNum=mount.MountNum,
+				MountItemNumSlot=mountItemSlot2.MountItemNum,FuncSizeBitmap=x => new Size(200,200) });
+			Assert.AreEqual("",dropResult.Error);
+			Assert.AreEqual(mountItemSlot2.MountItemNum,dropResult.MountItemNum);
+			document1=Documents.GetByNum(document1.DocNum);
+			Assert.AreEqual(mountItemSlot2.MountItemNum,document1.MountItemNum);
+			Assert.AreEqual("4,5,28,29",document1.ToothNumbers,"The slot's teeth.");
+			Assert.AreEqual(mount.DocCategory,document1.DocCategory);
+			Assert.AreEqual(before1,Snapshot(document1),"Its row, file and adjustments as they were.");
+			//The image in the slot gets an AI drawing in the mount's coordinates, then another image is dropped on the slot.
+			ImageDraw imageDraw=new ImageDraw { DocNum=document1.DocNum,MountNum=mount.MountNum,DrawType=ImageDrawType.Line,
+				ImageAnnotVendor=EnumImageAnnotVendor.Pearl,ColorDraw=Color.Red,DrawText="" };
+			imageDraw.SetDrawingSegment(new List<PointF> { new PointF(150,50),new PointF(175,25) });//slot 2 at 100,0, 100 x 100, a 200 x 200 image
+			imageDraw.ImageDrawNum=ImageDraws.Insert(imageDraw);
+			dropResult=MountRegroup.ApplyDrop(new MountRegroup.DropRequest { DocumentSeen=document2,MountNum=mount.MountNum,
+				MountItemNumSlot=mountItemSlot2.MountItemNum,DocumentInSlotSeen=document1,FuncSizeBitmap=x => new Size(200,200) });
+			Assert.AreEqual("",dropResult.Error);
+			Assert.AreEqual(mountItemSlot2.MountItemNum,Documents.GetByNum(document2.DocNum).MountItemNum,"The dropped image takes the slot.");
+			List<MountItem> listMountItems=MountItems.GetItemsForMount(mount.MountNum);
+			MountItem mountItemUnmounted=listMountItems.Single(x => x.ItemOrder==-1);
+			Assert.AreEqual(mountItemUnmounted.MountItemNum,Documents.GetByNum(document1.DocNum).MountItemNum,"The slot's image to the unmounted area.");
+			Assert.AreEqual(100,mountItemUnmounted.Width);
+			Assert.AreEqual("50,50;75,25",ImageDraws.RefreshForDoc(document1.DocNum).Single(x => x.ImageDrawNum==imageDraw.ImageDrawNum).DrawingSegment,
+				"Its AI drawing follows it to the unmounted item at 0,0.");
+			Assert.AreEqual(1,ImagingDb.GetLogs(EnumPermType.ImageEdit,patient.PatNum).Count(x => x.FKey==document1.DocNum
+				&& x.LogText.Contains("to its unmounted area: another image was dropped on the slot")));
+			//The unmounted area.
+			dropResult=MountRegroup.ApplyDrop(new MountRegroup.DropRequest { DocumentSeen=document3,MountNum=mount.MountNum,MountItemNumSlot=0 });
+			Assert.AreEqual("",dropResult.Error);
+			Assert.AreEqual(2,MountItems.GetItemsForMount(mount.MountNum).Count(x => x.ItemOrder==-1));
+			Assert.AreEqual(dropResult.MountItemNum,Documents.GetByNum(document3.DocNum).MountItemNum);
+			Assert.AreEqual(1,ImagingDb.GetLogs(EnumPermType.ImageEdit,patient.PatNum).Count(x => x.FKey==document3.DocNum
+				&& x.LogText.EndsWith("its unmounted area")));
+			//Stale: the slot's image as the user saw it is gone from the slot; an image already in a mount; another patient's.
+			Document document4=MakeImage(patient,"fourth.jpg","",4);
+			dropResult=MountRegroup.ApplyDrop(new MountRegroup.DropRequest { DocumentSeen=document4,MountNum=mount.MountNum,
+				MountItemNumSlot=mountItemSlot2.MountItemNum,DocumentInSlotSeen=null });
+			Assert.AreEqual(MountRegroup.TextChangedElsewhere,dropResult.Error,"The user saw the slot empty; it is filled now.");
+			Assert.AreEqual(0,Documents.GetByNum(document4.DocNum).MountItemNum,"Nothing written.");
+			dropResult=MountRegroup.ApplyDrop(new MountRegroup.DropRequest { DocumentSeen=Documents.GetByNum(document3.DocNum),MountNum=mount.MountNum,
+				MountItemNumSlot=0 });
+			Assert.AreEqual("is already in a mount",dropResult.Error);
+			Patient patientOther=ImagingDb.CreatePatient("drop2");
+			Document documentOther=MakeImage(patientOther,"other.jpg","",5);
+			dropResult=MountRegroup.ApplyDrop(new MountRegroup.DropRequest { DocumentSeen=documentOther,MountNum=mount.MountNum,MountItemNumSlot=0 });
+			Assert.AreEqual("belongs to another patient",dropResult.Error);
+			Assert.AreEqual(0,Documents.GetByNum(documentOther.DocNum).MountItemNum);
+		}
+
 		[TestMethod]
 		public void Split_AMountWithANote_IsKeptEmpty() {
 			Patient patient=ImagingDb.CreatePatient("regroup4");

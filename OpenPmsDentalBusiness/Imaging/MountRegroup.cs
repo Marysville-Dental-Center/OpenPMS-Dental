@@ -550,6 +550,158 @@ namespace OpenPmsDentalBusiness {
 			return groupResult;
 		}
 
+		#region Drop into a mount (IMG-VIEW2)
+		///<summary>IMG-VIEW2 (docs/specs/imaging-viewer-enhance-and-mount-drop.md, section 2): why this image cannot be dropped into this patient's
+		///mount, or "" when it can: Group into Mount's rules (a single image file, not already in a mount), and the mount's own patient.</summary>
+		public static string GetDropRefusal(Document document,long patNumMount) {
+			if(document.PatNum!=patNumMount) {
+				return "belongs to another patient";
+			}
+			return GetGroupRefusal(document);
+		}
+
+		///<summary>What a drop writes, planned without the database: the image into the slot (or a new unmounted item when slot is null), and the
+		///slot's image, when there is one, to a new unmounted item of the mount; both unmounted items sized as the mount's first slot.</summary>
+		public class DropPlan {
+			///<summary>The dropped image as it will be: in its mount item, the mount's category, the slot's teeth when it has none.</summary>
+			public Document Document=new Document();
+			///<summary>The unmounted item to insert for the dropped image (a drop on the unmounted area), or null.</summary>
+			public MountItem? MountItemUnmountedForDropped;
+			///<summary>The slot's image moved out, or null.</summary>
+			public Document? DocumentMovedOut;
+			///<summary>The unmounted item to insert for the slot's image, or null.</summary>
+			public MountItem? MountItemUnmountedForMoved;
+		}
+
+		///<summary>A new unmounted item of the mount, the size of its first slot (as Group into Mount's overflow and the capture's extras).</summary>
+		public static MountItem CreateUnmountedItem(long mountNum,List<MountItem> listMountItems) {
+			MountItem? mountItemFirst=listMountItems.Where(x => x.ItemOrder>0).OrderBy(x => x.ItemOrder).FirstOrDefault();
+			return new MountItem {
+				MountNum=mountNum,
+				ItemOrder=-1,
+				Width=Math.Max(1,mountItemFirst?.Width??100),
+				Height=Math.Max(1,mountItemFirst?.Height??100),
+				ToothNumbers="",
+				TextShowing="",
+			};
+		}
+
+		///<summary>The drop's plan. mountItemSlot: the slot dropped on, or null for the mount's unmounted area; documentInSlot: the slot's image now,
+		///or null. Unmounted items get their MountItemNum when inserted; the documents point at them then.</summary>
+		public static DropPlan PlanDrop(Mount mount,List<MountItem> listMountItems,Document document,MountItem? mountItemSlot,Document? documentInSlot) {
+			DropPlan dropPlan=new DropPlan();
+			MountItem mountItemTarget;
+			if(mountItemSlot==null) {
+				dropPlan.MountItemUnmountedForDropped=CreateUnmountedItem(mount.MountNum,listMountItems);
+				mountItemTarget=dropPlan.MountItemUnmountedForDropped;
+			}
+			else {
+				mountItemTarget=mountItemSlot;
+				if(documentInSlot!=null) {
+					dropPlan.MountItemUnmountedForMoved=CreateUnmountedItem(mount.MountNum,listMountItems);
+					dropPlan.DocumentMovedOut=documentInSlot.Copy();
+				}
+			}
+			dropPlan.Document=PlanGroupDocument(document,mountItemTarget,mount.DocCategory);
+			return dropPlan;
+		}
+
+		///<summary>The drop, as the user saw it: the image (single, this patient's) and the mount, the slot dropped on (0: the unmounted area) and
+		///the image the slot showed (null for an empty slot or the unmounted area).</summary>
+		public class DropRequest {
+			public Document DocumentSeen=new Document();
+			public long MountNum;
+			public long MountItemNumSlot;
+			public Document? DocumentInSlotSeen;
+			///<summary>An image's pixel size after its rotation, asked only for an image with AI drawings (they move with it).</summary>
+			public Func<Document,Size> FuncSizeBitmap=x => Size.Empty;
+		}
+
+		///<summary>The result: "" on success, else why nothing was changed; the mount item the image went into.</summary>
+		public class DropResult {
+			public string Error="";
+			public long MountItemNum;
+		}
+
+		///<summary>Drops a single image into a mount: re-reads the image, the mount, the slot and the slot's image, and refuses as a whole when
+		///any changed since the user saw them; then moves the slot's image to a new unmounted item (first, so no slot ever holds two images), then
+		///puts the image in its place, each with its AI drawings, each with its audit entry. Nothing is copied or deleted.</summary>
+		public static DropResult ApplyDrop(DropRequest dropRequest) {
+			DropResult dropResult=new DropResult();
+			Document? documentNow=Documents.GetByNum(dropRequest.DocumentSeen.DocNum,doReturnNullIfNotFound:true);
+			Mount mount=Mounts.GetByNum(dropRequest.MountNum);
+			if(!IsUnchanged(documentNow,dropRequest.DocumentSeen) || mount==null || mount.MountNum==0) {
+				dropResult.Error=TextChangedElsewhere;
+				return dropResult;
+			}
+			string refusal=GetDropRefusal(documentNow!,mount.PatNum);
+			if(refusal!="") {
+				dropResult.Error=refusal;
+				return dropResult;
+			}
+			List<MountItem> listMountItems=MountItems.GetItemsForMount(mount.MountNum);
+			MountItem? mountItemSlot=null;
+			Document? documentInSlotNow=null;
+			if(dropRequest.MountItemNumSlot!=0) {
+				mountItemSlot=listMountItems.FirstOrDefault(x => x.MountItemNum==dropRequest.MountItemNumSlot && x.ItemOrder>0);
+				if(mountItemSlot==null) {
+					dropResult.Error=TextChangedElsewhere;
+					return dropResult;
+				}
+				documentInSlotNow=Documents.GetDocumentForMountItem(mountItemSlot.MountItemNum);
+				bool isSlotAsSeen=dropRequest.DocumentInSlotSeen==null ? documentInSlotNow==null
+					: documentInSlotNow!=null && documentInSlotNow.DocNum==dropRequest.DocumentInSlotSeen.DocNum && IsUnchanged(documentInSlotNow,dropRequest.DocumentInSlotSeen);
+				if(!isSlotAsSeen) {
+					dropResult.Error=TextChangedElsewhere;
+					return dropResult;
+				}
+			}
+			DropPlan dropPlan=PlanDrop(mount,listMountItems,documentNow!,mountItemSlot,documentInSlotNow);
+			string description=mount.Description+" (MountNum "+mount.MountNum.ToString(CultureInfo.InvariantCulture)+")";
+			if(dropPlan.DocumentMovedOut!=null && dropPlan.MountItemUnmountedForMoved!=null && documentInSlotNow!=null && mountItemSlot!=null) {
+				MountItem mountItemUnmounted=dropPlan.MountItemUnmountedForMoved;
+				mountItemUnmounted.MountItemNum=MountItems.Insert(mountItemUnmounted);
+				dropPlan.DocumentMovedOut.MountItemNum=mountItemUnmounted.MountItemNum;
+				Documents.Update(dropPlan.DocumentMovedOut,documentInSlotNow);
+				MoveAiDrawingsInMount(documentInSlotNow,mount.MountNum,mountItemSlot,mountItemUnmounted,dropRequest.FuncSizeBitmap);
+				SecurityLogs.MakeLogEntry(EnumPermType.ImageEdit,mount.PatNum,"Image moved from slot "+mountItemSlot.ItemOrder.ToString(CultureInfo.InvariantCulture)
+					+" of mount "+description+" to its unmounted area: another image was dropped on the slot",documentInSlotNow.DocNum,documentInSlotNow.DateTStamp);
+			}
+			MountItem mountItemTarget=mountItemSlot??dropPlan.MountItemUnmountedForDropped!;
+			if(dropPlan.MountItemUnmountedForDropped!=null) {
+				mountItemTarget.MountItemNum=MountItems.Insert(mountItemTarget);
+				dropPlan.Document.MountItemNum=mountItemTarget.MountItemNum;
+			}
+			Documents.Update(dropPlan.Document,documentNow!);
+			List<ImageDraw> listImageDraws=ImageDraws.RefreshForDoc(documentNow!.DocNum).Where(x => x.MountNum==0 && IsAiDrawing(x)).ToList();
+			if(listImageDraws.Count>0) {
+				Size sizeBitmap=dropRequest.FuncSizeBitmap(documentNow);
+				foreach(ImageDraw imageDraw in listImageDraws) {
+					TranslateDrawing(imageDraw,x => ImageToMount(x,mountItemTarget,sizeBitmap));
+					imageDraw.MountNum=mount.MountNum;
+					ImageDraws.Update(imageDraw);
+				}
+			}
+			string where=mountItemSlot==null ? "its unmounted area" : "slot "+mountItemSlot.ItemOrder.ToString(CultureInfo.InvariantCulture);
+			SecurityLogs.MakeLogEntry(EnumPermType.ImageEdit,mount.PatNum,"Image dropped into mount "+description+", "+where,documentNow.DocNum,documentNow.DateTStamp);
+			dropResult.MountItemNum=mountItemTarget.MountItemNum;
+			return dropResult;
+		}
+
+		///<summary>The AI drawings of an image in the mount's coordinates follow it from one mount item to another (the slot to the unmounted area).</summary>
+		private static void MoveAiDrawingsInMount(Document document,long mountNum,MountItem mountItemFrom,MountItem mountItemTo,Func<Document,Size> funcSizeBitmap) {
+			List<ImageDraw> listImageDraws=ImageDraws.RefreshForDoc(document.DocNum).Where(x => IsImageDrawInMount(x,document.DocNum,mountNum)).ToList();
+			if(listImageDraws.Count==0) {
+				return;
+			}
+			Size sizeBitmap=funcSizeBitmap(document);
+			foreach(ImageDraw imageDraw in listImageDraws) {
+				TranslateDrawing(imageDraw,x => ImageToMount(MountToImage(x,mountItemFrom,sizeBitmap),mountItemTo,sizeBitmap));
+				ImageDraws.Update(imageDraw);
+			}
+		}
+		#endregion Drop into a mount (IMG-VIEW2)
+
 		///<summary>An AI vendor's drawing (Pearl, Better Diagnostics), which follows the image into and out of a mount; a person's own drawings
 		///on a single image stay on the image.</summary>
 		public static bool IsAiDrawing(ImageDraw imageDraw) {

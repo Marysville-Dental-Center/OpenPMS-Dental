@@ -67,8 +67,10 @@ namespace ImagingTests {
 			StringAssert.Contains(body,"ODFileUtils.ShellOpen(filePath);","Other files still open in their own program.");
 		}
 
+		///<summary>IMG-VIEW2 (owner, 2026-12-18, replacing "never maximised" of 2026-11-22): the viewer opens maximised, an ordinary window (never
+		///borderless), on the monitor it was last on; its side bar has the zoom and the Enhance controls, which preview on the image it shows.</summary>
 		[TestMethod]
-		public void Viewer_OneReusedWindow_ClosedOnPatientChange_NeverMaximised() {
+		public void Viewer_OneReusedWindow_ClosedOnPatientChange_OpensMaximised_WithTheEnhanceBar() {
 			string module=Module();
 			StringAssert.Contains(module,"controlImageDisplay.EventViewerRequested+=");
 			string body=MethodBody(module,"private void ShowImageViewer(");
@@ -77,9 +79,18 @@ namespace ImagingTests {
 			StringAssert.Contains(body,"_formImageViewer.SetStartBounds(controlImageDisplay);");
 			StringAssert.Contains(MethodBody(module,"public void CloseFloaters("),"_formImageViewer.Close();","A patient change closes the viewer.");
 			string viewer=Viewer();
-			Assert.IsFalse(body.Contains("Maximized"),"The viewer never opens maximised (owner, 2026-11-22).");
-			Assert.IsFalse(viewer.Contains("FormWindowState.Maximized"),"The viewer never maximises itself.");
-			Assert.IsFalse(viewer.Contains("FormBorderStyle.None"),"No borderless full-screen window.");
+			StringAssert.Contains(MethodBody(viewer,"public void ShowMaximised("),"WindowState=FormWindowState.Maximized;","Opens maximised (owner, 2026-12-18).");
+			StringAssert.Contains(body,"_formImageViewer.ShowMaximised();","Shown first, then maximised: on its own monitor, not the primary one.");
+			StringAssert.Contains(MethodBody(viewer,"private void FormImageViewer_FormClosing("),"RestoreBounds","The next opens on the same monitor.");
+			Assert.IsFalse(viewer.Contains("FormBorderStyle.None"),"No borderless full-screen window: an ordinary window.");
+			StringAssert.Contains(viewer,"controlImageEnhance=new ControlImageEnhance");
+			StringAssert.Contains(viewer,"controlImageEnhance.EventPreviewed+=controlImageEnhance_EventPreviewed;");
+			string bodyShow=MethodBody(viewer,"private void ShowIdx(");
+			Assert.IsTrue(bodyShow.IndexOf("_controlImageDisplay.SelectFromViewer(idx);")<bodyShow.IndexOf("controlImageEnhance.SetTarget(_controlImageDisplay,idx);"),
+				"The module previews only its selected image: selected first.");
+			StringAssert.Contains(MethodBody(viewer,"private void controlImageEnhance_EventPreviewed("),"_controlImageDisplay.GetViewerBitmap(_idxShowing);");
+			StringAssert.Contains(MethodBody(viewer,"protected override bool ProcessCmdKey("),"panelBar.ContainsFocus && IsKeyForTheBar(keyData)",
+				"A focused slider keeps its arrows.");
 		}
 
 		[TestMethod]
@@ -99,7 +110,7 @@ namespace ImagingTests {
 		public void Viewer_ChangesNothing() {
 			string viewer=Viewer();
 			foreach(string text in new[] { "Documents.Update","MountItems.Update","SecurityLogs.","Security.IsAuthorized","ImageStore." }) {
-				Assert.IsFalse(viewer.Contains(text),"The viewer only shows the image; it does not use "+text);
+				Assert.IsFalse(viewer.Contains(text),"The viewer's own code saves nothing (its side bar saves through ControlImageEnhance); it does not use "+text);
 			}
 		}
 

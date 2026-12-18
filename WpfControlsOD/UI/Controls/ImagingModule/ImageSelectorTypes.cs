@@ -28,6 +28,18 @@ namespace OpenPmsDental.UI {
 		public long DefNumNew;
 	}
 
+	///<summary>IMG-VIEW2: a single image dragged from the image list over the shown mount (ControlImages finds the slot under PointScreen and
+	///says whether it takes the image), then dropped (IsDropped) or given up (IsCancelled).</summary>
+	public class DocumentDragEventArgs{
+		public long DocNum;
+		///<summary>The pointer, in screen pixels.</summary>
+		public System.Drawing.Point PointScreen;
+		public bool IsDropped;
+		public bool IsCancelled;
+		///<summary>Set by the handler: the pointer is over a place that takes the image (the list shows the drag pointer, else the no-drop one).</summary>
+		public bool IsOverTarget;
+	}
+
 	public class DragDropImportEventArgs{
 		///<summary>DefNum of the new Category.</summary>
 		public long DefNumNew;

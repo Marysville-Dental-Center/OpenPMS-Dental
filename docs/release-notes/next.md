@@ -27,6 +27,11 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   it is taken, instead of turning the slot green. Once every slot is taken, keep exposing: the extras (already saved to the unmounted bar
   since 0.4) now show in a strip under the slots, with the next one in yellow ([how-to](../how-to/take-x-rays.md);
   [port note IMG-SLOTPIC](../port-notes/IMG-SLOTPIC.md)).
+- **The image viewer maximised with an enhance bar; a single image dragged into a mount** (owner, 2026-12-18): a double-click on an image
+  in Imaging opens it maximised, with zoom and the Enhance controls in a bar on its right side, each change saved to the image as Enhance
+  saves it ([how-to](../how-to/show-images-on-a-second-monitor.md)). Drag a single image from the image list onto a slot of the mount
+  shown: an empty slot takes it; on a filled one the old image moves to the unmounted area
+  ([how-to](../how-to/take-images-out-of-and-into-mounts.md); [port note IMG-VIEW2](../port-notes/IMG-VIEW2.md)).
 
 ### Claims through the OpenPMS API
 

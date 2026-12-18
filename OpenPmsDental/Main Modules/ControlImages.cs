@@ -160,6 +160,7 @@ namespace OpenPmsDental{
 			unmountedBar.EventRemount+=unmountedBar_Remount;
 			unmountedBar.EventRetake+=unmountedBar_Retake;
 			InitRegroup();//FB-2b-2
+			InitMountDrop();//IMG-VIEW2
 			windowingSlider=new WpfControls.UI.WindowingSlider();
 			elementHostWindowingSlider.Child=windowingSlider;
 			windowingSlider.Width=154;
@@ -3396,7 +3397,7 @@ namespace OpenPmsDental{
 			return controlImageDisplay;
 		}
 
-		///<summary>Opens the image viewer window on the image at idx of controlImageDisplay, or shows that image in the window already open (one window is reused). It opens at normal size, never maximised (owner, 2026-11-22).</summary>
+		///<summary>Opens the image viewer window on the image at idx of controlImageDisplay, or shows that image in the window already open (one window is reused). It opens maximised, with its Enhance side bar (owner, 2026-12-18, IMG-VIEW2): on the monitor it was last on, else the module's.</summary>
 		private void ShowImageViewer(ControlImageDisplay controlImageDisplay,int idx){
 			if(controlImageDisplay==null || controlImageDisplay.IsDisposed || !controlImageDisplay.GetViewerIndexes().Contains(idx)){
 				return;
@@ -3408,12 +3409,12 @@ namespace OpenPmsDental{
 				if(_formImageViewer.IsDisposed){
 					return;//nothing to show after all
 				}
-				_formImageViewer.Show();
+				_formImageViewer.ShowMaximised();
 				return;
 			}
 			_formImageViewer.SetSource(controlImageDisplay,idx);
 			if(_formImageViewer.WindowState==FormWindowState.Minimized){
-				_formImageViewer.WindowState=FormWindowState.Normal;
+				_formImageViewer.WindowState=FormWindowState.Maximized;//as it opens
 			}
 			_formImageViewer.Activate();
 		}

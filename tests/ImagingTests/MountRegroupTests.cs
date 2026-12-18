@@ -177,5 +177,52 @@ namespace ImagingTests {
 			Assert.AreEqual(90,documentNew.DegreesRotated,"Rotate-on-acquire is for new X-rays.");
 			Assert.IsTrue(documentNew.IsFlipped);
 		}
+
+		///<summary>IMG-VIEW2: a drop takes a single image file of the mount's own patient, not already in a mount.</summary>
+		[TestMethod]
+		public void DropRefusal_AnotherPatient_AMountedImage_NotAnImage() {
+			Document document=new Document { PatNum=5,FileName="bw.jpg",ImgType=ImageType.Radiograph };
+			Assert.AreEqual("",MountRegroup.GetDropRefusal(document,5));
+			Assert.AreEqual("belongs to another patient",MountRegroup.GetDropRefusal(document,6));
+			document.MountItemNum=12;
+			Assert.AreEqual("is already in a mount",MountRegroup.GetDropRefusal(document,5));
+			Document documentPdf=new Document { PatNum=5,FileName="referral.pdf",ImgType=ImageType.Document };
+			StringAssert.StartsWith(MountRegroup.GetDropRefusal(documentPdf,5),"is not an image file");
+		}
+
+		///<summary>IMG-VIEW2: an empty slot takes the image; a filled one takes it and its image moves to a new unmounted item; the unmounted area
+		///takes it in a new unmounted item. Unmounted items are the size of the first slot.</summary>
+		[TestMethod]
+		public void PlanDrop_EmptySlot_FilledSlot_UnmountedArea() {
+			Mount mount=new Mount { MountNum=7,DocCategory=40 };
+			List<MountItem> listMountItems=new List<MountItem> {
+				new MountItem { MountItemNum=70,MountNum=7,ItemOrder=0,Width=50,Height=10 },//a text item
+				new MountItem { MountItemNum=72,MountNum=7,ItemOrder=2,Width=300,Height=400,ToothNumbers="4,5" },
+				new MountItem { MountItemNum=71,MountNum=7,ItemOrder=1,Width=200,Height=250,ToothNumbers="2,3" },
+			};
+			Document document=new Document { DocNum=900,PatNum=5,DocCategory=41,FileName="pa.jpg",ToothNumbers="",DegreesRotated=90 };
+			MountRegroup.DropPlan dropPlan=MountRegroup.PlanDrop(mount,listMountItems,document,listMountItems[2],documentInSlot:null);
+			Assert.AreEqual(71,dropPlan.Document.MountItemNum);
+			Assert.AreEqual(40,dropPlan.Document.DocCategory,"The mount's category.");
+			Assert.AreEqual("2,3",dropPlan.Document.ToothNumbers,"The slot's teeth when it has none.");
+			Assert.AreEqual(90,dropPlan.Document.DegreesRotated,"Its own rotation kept.");
+			Assert.IsNull(dropPlan.DocumentMovedOut);
+			Assert.IsNull(dropPlan.MountItemUnmountedForDropped);
+			Assert.AreEqual(0,document.MountItemNum,"The plan works on a copy.");
+			Document documentInSlot=new Document { DocNum=800,MountItemNum=71,ToothNumbers="2,3" };
+			dropPlan=MountRegroup.PlanDrop(mount,listMountItems,document,listMountItems[2],documentInSlot);
+			Assert.AreEqual(800,dropPlan.DocumentMovedOut.DocNum);
+			MountItem mountItemUnmounted=dropPlan.MountItemUnmountedForMoved;
+			Assert.AreEqual(-1,mountItemUnmounted.ItemOrder);
+			Assert.AreEqual(7,mountItemUnmounted.MountNum);
+			Assert.AreEqual(200,mountItemUnmounted.Width,"The first slot's size.");
+			Assert.AreEqual(250,mountItemUnmounted.Height);
+			Assert.AreEqual(71,dropPlan.Document.MountItemNum,"The dropped image takes the slot.");
+			dropPlan=MountRegroup.PlanDrop(mount,listMountItems,document,mountItemSlot:null,documentInSlot:null);
+			Assert.IsNotNull(dropPlan.MountItemUnmountedForDropped);
+			Assert.AreEqual(-1,dropPlan.MountItemUnmountedForDropped.ItemOrder);
+			Assert.AreEqual("",dropPlan.Document.ToothNumbers,"An unmounted item has no teeth to give.");
+			Assert.IsNull(dropPlan.DocumentMovedOut);
+		}
 	}
 }

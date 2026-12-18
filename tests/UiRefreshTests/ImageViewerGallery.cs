@@ -104,21 +104,22 @@ namespace UiRefreshTests {
 		{
 			try {
 				using FormImageEnhance formImageEnhance=new FormImageEnhance();
+				object controls=GetField(formImageEnhance,"controlImageEnhance");//IMG-VIEW2: the Enhance controls are ControlImageEnhance
 				if(document!=null) {
-					SetField(formImageEnhance,"_document",document);
-					SetField(formImageEnhance,"_documentOld",document.Copy());
-					SetField(formImageEnhance,"_settings",settings);
-					SetField(formImageEnhance,"_settingsOld",settings.Copy());
-					SetField(formImageEnhance,"_isEditable",isEditable);
-					((Label)GetField(formImageEnhance,"labelTarget")).Text=document.DateCreated.ToShortDateString()+": "+document.Description+", teeth 12-14";
-					((Label)GetField(formImageEnhance,"labelNote")).Text=note;
+					SetField(controls,"_document",document);
+					SetField(controls,"_documentOld",document.Copy());
+					SetField(controls,"_settings",settings);
+					SetField(controls,"_settingsOld",settings.Copy());
+					SetField(controls,"_isEditable",isEditable);
+					((Label)GetField(controls,"labelTarget")).Text=document.DateCreated.ToShortDateString()+": "+document.Description+", teeth 12-14";
+					((Label)GetField(controls,"labelNote")).Text=note;
 					int[] arrayHistogram=new int[256];
 					for(int v=0;v<256;v++) {
 						arrayHistogram[v]=(int)(1000*Math.Exp(-Math.Pow((v-90)/30.0,2))+400*Math.Exp(-Math.Pow((v-190)/20.0,2)));
 					}
-					SetField(formImageEnhance,"_arrayHistogram",arrayHistogram);
-					formImageEnhance.GetType().GetMethod("FillControls",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(formImageEnhance,null);
-					formImageEnhance.GetType().GetMethod("EnableControls",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(formImageEnhance,null);
+					SetField(controls,"_arrayHistogram",arrayHistogram);
+					controls.GetType().GetMethod("FillControls",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(controls,null);
+					controls.GetType().GetMethod("EnableControls",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(controls,null);
 				}
 				object layoutManager=typeof(FormODBase).GetField("LayoutManager",BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public).GetValue(formImageEnhance);
 				layoutManager.GetType().GetMethod("SetPanelClient").Invoke(layoutManager,new object[] { formImageEnhance });

@@ -1,6 +1,7 @@
 # The image viewer maximised with an enhance bar, and a single image dropped into a mount (IMG-VIEW2)
 
-Status (2026-12-18): approved (owner's answers below), being built. Staff request (owner, 2026-12-18, quoted exactly): "in the imaging module,
+Status (2026-12-18): approved (owner's answers below), built ([port note IMG-VIEW2](../port-notes/IMG-VIEW2.md)); gallery G-IMG-VIEW2 awaits
+the owner's approval. Staff request (owner, 2026-12-18, quoted exactly): "in the imaging module,
 allow to drag and drop a single image into an existing mount. In the imaging module, when double clicking an image in the mount, make it go
 full screww, and add enhance bar on the side, with the zoom, contract etc"
 
@@ -50,13 +51,14 @@ patient's image list goes into a mount only through **Group into Mount...**, whi
 
 ## 3. How
 
-- `FormImageViewer`: opens maximised; a right-hand panel made in code (as today's controls) with the zoom row and the shared enhance control;
-  renders with the document's settings as they change. New `ControlImageEnhanceRows` (the rows of `FormImageEnhance`, moved, not copied),
-  used by both windows; `ImageEnhance` unchanged.
-- The drop: the image list starts a drag of its document; `ControlImageDisplay` accepts it on a mount (beside the file drop it has) and
-  calls new pure rules (`MountDrop`: which slot, what moves to the unmounted area, refusals), tested without a window; the database work as
-  Group into Mount's (`MountRegroup`), in one step.
+- `FormImageViewer`: opens maximised (shown first, then maximised, so it opens on its own monitor); a right-hand panel made in code (as
+  today's controls) with the zoom row and the shared enhance control; renders with the document's settings as they change. New
+  `ControlImageEnhance` (the controls of `FormImageEnhance`, moved, not copied), used by both windows; `ImageEnhance` unchanged.
+- The drop: while a mount shows, the image list waits on a press of a single image (a click still selects it on release) and reports a
+  drag with its screen point (in-process, not an OLE drag); the module asks `ControlImageDisplay` for the slot under it and outlines it,
+  or takes the unmounted area's bar; the pure rules (`MountRegroup.GetDropRefusal`, `PlanDrop`) are tested without a window, and the
+  database work (`MountRegroup.ApplyDrop`) is Group into Mount's, in one step. The unmounted area takes a drop where its bar shows (a
+  mount that has unmounted images).
 - Tests: the drop rules (empty, filled, unmounted area, refusals: another patient, a mount, a PDF, a signed image without permission, a
   changed image); on a scratch database the document's mount item and the moved one; the viewer's bar saving as the Enhance window does.
-  A gallery at 100% and 150%: the viewer maximised with its bar, before and after; a drag over a slot; the mount after a drop on a filled
-  slot.
+  A gallery at 100% and 150%, before and after: the viewer with its bar, the Enhance window (unchanged), a drag over a slot.

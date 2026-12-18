@@ -8,7 +8,7 @@ using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 
 namespace OpenPmsDental {
-	///<summary>The image viewer window. A double-click on an image in the Imaging module (a filled mount slot, a single image, or an image in the tree) opens that one image here, in an ordinary window at normal size: never full screen and never opened maximised (owner, 2026-11-22). A double-click or Esc closes it, and the mount then selects the image last shown. Left and Right step through the mount's images, the wheel zooms at the pointer, a drag pans and Home fits the image again. The image shows as the module shows it (rotation, flip, crop, brightness/contrast, drawings); the window changes nothing. One window is reused for every double-click.</summary>
+	///<summary>The image viewer window. A double-click on an image in the Imaging module (a filled mount slot, a single image, or an image in the tree) opens that one image here. It opens maximised, an ordinary window that can be restored, moved to another monitor and closed (owner, 2026-12-18, IMG-VIEW2, replacing "never maximised" of 2026-11-22), with a side bar: the zoom, and the Enhance controls (ControlImageEnhance, as the Enhance window has them), which save to the image as the Enhance window saves. A double-click on the image or Esc closes it, and the mount then selects the image last shown. Left and Right step through the mount's images, the wheel zooms at the pointer, a drag pans and Home fits the image again. The image shows as the module shows it (rotation, flip, crop, brightness/contrast, drawings). One window is reused for every double-click.</summary>
 	public class FormImageViewer:FormODBase {
 		#region Fields - Private
 		///<summary>The image surface. The window's two controls are made in code (BuildControls), so the window has no designer file for the UI
@@ -16,6 +16,17 @@ namespace OpenPmsDental {
 		private ControlDoubleBuffered canvas;
 		///<summary>The line over the image: its place in the mount, when it was taken, its teeth, and the keys.</summary>
 		private Label labelInfo;
+		///<summary>IMG-VIEW2: the side bar on the right: the zoom rows, then the Enhance controls.</summary>
+		private Panel panelBar;
+		private ControlImageEnhance controlImageEnhance;
+		private TrackBar trackZoom;
+		private Label labelZoomValue;
+		private UI.Button butZoomFit;
+		private UI.Button butZoom100;
+		private UI.Button butZoomOut;
+		private UI.Button butZoomIn;
+		///<summary>True while the zoom slider is set in code, so its event does nothing.</summary>
+		private bool _isFillingZoom;
 		///<summary>Bounds of the last viewer window closed in its normal state, this run of the program. Empty until then.</summary>
 		private static Rectangle _rectangleLast=Rectangle.Empty;
 		private Bitmap _bitmap;
@@ -73,8 +84,10 @@ namespace OpenPmsDental {
 			canvas.MouseUp+=canvas_MouseUp;
 			canvas.MouseWheel+=canvas_MouseWheel;
 			canvas.Resize+=canvas_Resize;
-			ClientSize=new Size(800,550);
+			BuildBar();
+			ClientSize=new Size(800+panelBar.Width,Math.Max(550,labelInfo.Height+controlImageEnhance.Bottom));//the restore size holds the bar
 			Controls.Add(canvas);
+			Controls.Add(panelBar);
 			Controls.Add(labelInfo);
 			Name="FormImageViewer";
 			ShowIcon=false;
@@ -83,6 +96,50 @@ namespace OpenPmsDental {
 			FormClosing+=FormImageViewer_FormClosing;
 			FormClosed+=FormImageViewer_FormClosed;
 			ResumeLayout(false);
+		}
+
+		///<summary>IMG-VIEW2: the side bar, docked on the right, on the UI-12 grid: Zoom (its slider and the size it shows at), the Fit, 100%, - and +
+		///buttons, a section gap, then the Enhance controls.</summary>
+		private void BuildBar(){
+			panelBar=new Panel { Dock=DockStyle.Right,Name="panelBar",BackColor=UiTheme.SurfaceSubtle };
+			int x=UiGrid.PAD;
+			int y=UiGrid.PAD;
+			const int widthLabel=76;//the Enhance rows' label column, so the zoom slider lines up with theirs
+			const int widthValue=44;
+			Label labelZoom=new Label { Location=new Point(x,y),Size=new Size(widthLabel,UiGrid.FIELD_HEIGHT),Text="Zoom",TextAlign=ContentAlignment.MiddleRight,
+				Name="labelZoom" };
+			panelBar.Controls.Add(labelZoom);
+			trackZoom=new TrackBar { AutoSize=false,TickStyle=TickStyle.None,Name="trackZoom",SmallChange=1,LargeChange=2 };
+			trackZoom.Location=new Point(labelZoom.Right+UiGrid.LABEL_GAP,y);
+			trackZoom.Size=new Size(ControlImageEnhance.WIDTH_CONTENT-widthLabel-UiGrid.LABEL_GAP-UiGrid.ITEM_GAP-widthValue,UiGrid.FIELD_HEIGHT);
+			trackZoom.Minimum=GetZoomStep(ZOOM_MIN);
+			trackZoom.Maximum=GetZoomStep(ZOOM_MAX);
+			trackZoom.Value=0;
+			trackZoom.ValueChanged+=trackZoom_ValueChanged;
+			panelBar.Controls.Add(trackZoom);
+			labelZoomValue=new Label { Location=new Point(trackZoom.Right+UiGrid.ITEM_GAP,y),Size=new Size(widthValue,UiGrid.FIELD_HEIGHT),
+				TextAlign=ContentAlignment.MiddleRight,Name="labelZoomValue",ForeColor=UiTheme.TextSecondary };
+			panelBar.Controls.Add(labelZoomValue);
+			y+=UiGrid.PITCH;
+			int xButton=trackZoom.Left;
+			butZoomFit=AddBarButton("butZoomFit","Fit",ref xButton,y,(s,a) => ResetZoom());
+			butZoom100=AddBarButton("butZoom100","100%",ref xButton,y,(s,a) => ZoomToActualSize());
+			butZoomOut=AddBarButton("butZoomOut","-",ref xButton,y,(s,a) => ZoomAt(1/ZOOM_STEP,new Point(canvas.Width/2,canvas.Height/2)));
+			butZoomIn=AddBarButton("butZoomIn","+",ref xButton,y,(s,a) => ZoomAt(ZOOM_STEP,new Point(canvas.Width/2,canvas.Height/2)));
+			y+=26+UiGrid.SECTION_GAP;
+			controlImageEnhance=new ControlImageEnhance { Location=new Point(0,y),Name="controlImageEnhance" };
+			controlImageEnhance.EventPreviewed+=controlImageEnhance_EventPreviewed;
+			panelBar.Controls.Add(controlImageEnhance);
+			panelBar.Width=controlImageEnhance.Width;
+		}
+
+		private UI.Button AddBarButton(string name,string text,ref int x,int y,EventHandler eventHandlerClick){
+			int width=text.Length>2 ? 52 : 32;
+			UI.Button button=new UI.Button { Location=new Point(x,y),Size=new Size(width,26),Name=name,Text=text,TabStop=true };
+			button.Click+=eventHandlerClick;
+			panelBar.Controls.Add(button);
+			x+=width+UiGrid.ITEM_GAP;
+			return button;
 		}
 		#endregion Constructor
 
@@ -108,6 +165,7 @@ namespace OpenPmsDental {
 		///hidden category. The window owns bitmap from now on and disposes it; it has no source, so the module's keys (Enhance, teeth) do nothing.</summary>
 		public void SetImage(Bitmap bitmap,string text){
 			_isStandalone=true;
+			controlImageEnhance.SetTarget(null,-1);//nothing in the module to change
 			_bitmap?.Dispose();
 			_bitmap=bitmap;
 			_listIdxs=new List<int>();
@@ -116,7 +174,15 @@ namespace OpenPmsDental {
 			_pointFPan=PointF.Empty;
 			Text=Lan.g(this,"Image");
 			labelInfo.Text=text??"";
+			FillZoom();
 			canvas.Invalidate();
+		}
+
+		///<summary>IMG-VIEW2 (owner, 2026-12-18): shows the window, then maximises it, on the monitor of its start bounds (SetStartBounds). A form
+		///maximised before it is shown would open on the primary monitor (FormODBase's notes), not the one the program or the last viewer was on.</summary>
+		public void ShowMaximised(){
+			Show();
+			WindowState=FormWindowState.Maximized;
 		}
 
 		///<summary>Places a window that is not showing yet: the last bounds used this run if they are still on a screen, otherwise about two thirds of the screen the Imaging module is on, centred on it.</summary>
@@ -185,7 +251,27 @@ namespace OpenPmsDental {
 		}
 
 		private void canvas_Resize(object sender,EventArgs e) {
+			FillZoom();
 			canvas.Invalidate();
+		}
+
+		///<summary>IMG-VIEW2: a preview of the bar's Enhance controls (not saved yet) shows here at once; the module's display already has it.</summary>
+		private void controlImageEnhance_EventPreviewed(object sender,EventArgs e) {
+			if(!IsSourceValid() || _idxShowing<0){
+				return;
+			}
+			_bitmap?.Dispose();
+			_bitmap=_controlImageDisplay.GetViewerBitmap(_idxShowing);
+			canvas.Invalidate();
+			canvas.Update();//drawn inside the timed preview, so a slow image paces the slider (FB-4d)
+		}
+
+		private void trackZoom_ValueChanged(object sender,EventArgs e) {
+			if(_isFillingZoom){
+				return;
+			}
+			float zoomNew=Math.Max(ZOOM_MIN,Math.Min(ZOOM_MAX,(float)Math.Pow(ZOOM_STEP,trackZoom.Value)));
+			ZoomAt(zoomNew/_zoom,new Point(canvas.Width/2,canvas.Height/2));
 		}
 
 		private void controlImageDisplay_Disposed(object sender,EventArgs e) {
@@ -214,9 +300,9 @@ namespace OpenPmsDental {
 		}
 
 		private void FormImageViewer_FormClosing(object sender,FormClosingEventArgs e) {
-			if(WindowState==FormWindowState.Normal){
-				_rectangleLast=Bounds;
-			}
+			controlImageEnhance.FlushPending();//a change still waiting is saved
+			//The normal bounds, also when closed maximised: the next viewer opens maximised on the monitor this one was on.
+			_rectangleLast=WindowState==FormWindowState.Normal ? Bounds : RestoreBounds;
 			if(IsSourceValid()){
 				_controlImageDisplay.SelectFromViewer(_idxShowing);
 			}
@@ -269,6 +355,11 @@ namespace OpenPmsDental {
 				case Keys.Escape:
 					Close();
 					return true;
+			}
+			if(panelBar.ContainsFocus && IsKeyForTheBar(keyData)){
+				return base.ProcessCmdKey(ref msg,keyData);//IMG-VIEW2: a slider of the bar has the focus: the arrows and Home move it
+			}
+			switch(keyData){
 				case Keys.Left:
 					Step(-1);
 					return true;
@@ -279,19 +370,16 @@ namespace OpenPmsDental {
 					ResetZoom();
 					return true;
 				case Keys.A:
-					//Enhance (IMG-P3b): the module selects this image and opens the Enhance window on it; a save shows here (EventAdjustSaved).
+					//Enhance (IMG-P3b): IMG-VIEW2 has the Enhance controls in the side bar; A puts the focus on them (a save shows here: EventAdjustSaved).
 					if(IsSourceValid()){
-						_controlImageDisplay.SelectFromViewer(_idxShowing);
-						_controlImageDisplay.RequestEnhance(_idxShowing);
+						controlImageEnhance.Focus();
 					}
 					return true;
 				case Keys.Control|Keys.Z:
 				case Keys.Control|Keys.Y:
-					//IMG-P3c: the Enhance window's undo and redo
+					//IMG-P3c: the Enhance controls' undo and redo, on the image this window shows (the bar's)
 					if(IsSourceValid()){
-						//on the image this window shows: the module selects it (the Enhance window follows the selection)
-						_controlImageDisplay.SelectFromViewer(_idxShowing);
-						_controlImageDisplay.RequestUndo(keyData==(Keys.Control|Keys.Y));
+						controlImageEnhance.UndoRedo(keyData==(Keys.Control|Keys.Y));
 					}
 					return true;
 				case Keys.T:
@@ -316,6 +404,55 @@ namespace OpenPmsDental {
 		private void ResetZoom(){
 			_zoom=1;
 			_pointFPan=PointF.Empty;
+			FillZoom();
+			canvas.Invalidate();
+		}
+
+		///<summary>IMG-VIEW2: the keys a focused control of the side bar keeps (a slider's arrows, Home and End, a button's Space).</summary>
+		private static bool IsKeyForTheBar(Keys keyData){
+			switch(keyData){
+				case Keys.Left:
+				case Keys.Right:
+				case Keys.Up:
+				case Keys.Down:
+				case Keys.Home:
+				case Keys.End:
+				case Keys.PageUp:
+				case Keys.PageDown:
+					return true;
+			}
+			return false;
+		}
+
+		///<summary>IMG-VIEW2: the zoom slider's step for a zoom (1 is the image fitted; each step is ZOOM_STEP, as the wheel's).</summary>
+		private static int GetZoomStep(float zoom){
+			return (int)Math.Round(Math.Log(zoom)/Math.Log(ZOOM_STEP));
+		}
+
+		///<summary>IMG-VIEW2: the zoom slider and the size the image shows at (100% is one image pixel to one screen pixel).</summary>
+		private void FillZoom(){
+			if(trackZoom==null){
+				return;
+			}
+			_isFillingZoom=true;
+			trackZoom.Value=Math.Max(trackZoom.Minimum,Math.Min(trackZoom.Maximum,GetZoomStep(_zoom)));
+			_isFillingZoom=false;
+			labelZoomValue.Text=_bitmap==null ? "" : ((int)Math.Round(GetScaleFit()*_zoom*100)).ToString()+"%";
+			bool isImage=_bitmap!=null;
+			foreach(Control control in new Control[] { trackZoom,butZoomFit,butZoom100,butZoomOut,butZoomIn }){
+				control.Enabled=isImage;
+			}
+		}
+
+		///<summary>IMG-VIEW2: one image pixel to one screen pixel, centred.</summary>
+		private void ZoomToActualSize(){
+			float scaleFit=GetScaleFit();
+			if(_bitmap==null || scaleFit<=0){
+				return;
+			}
+			_zoom=Math.Max(ZOOM_MIN,Math.Min(ZOOM_MAX,1/scaleFit));
+			_pointFPan=PointF.Empty;
+			FillZoom();
 			canvas.Invalidate();
 		}
 
@@ -338,6 +475,9 @@ namespace OpenPmsDental {
 				_pointFPan=PointF.Empty;
 			}
 			_idxShowing=idx;
+			//IMG-VIEW2: the side bar's Enhance controls change this image; the module previews only its selected image, so it selects it first.
+			_controlImageDisplay.SelectFromViewer(idx);
+			controlImageEnhance.SetTarget(_controlImageDisplay,idx);
 			_bitmap?.Dispose();
 			_bitmap=_controlImageDisplay.GetViewerBitmap(idx);
 			canvas.BackColor=_controlImageDisplay.GetViewerBackColor();
@@ -355,9 +495,9 @@ namespace OpenPmsDental {
 			}
 			listParts.Add(Lan.g(this,"Wheel: zoom, Home: fit"));
 			listParts.Add(Lan.g(this,"T: teeth"));
-			listParts.Add(Lan.g(this,"A: enhance"));
 			listParts.Add(Lan.g(this,"Double-click or Esc: close"));
 			labelInfo.Text=string.Join("   |   ",listParts);
+			FillZoom();
 			canvas.Invalidate();
 		}
 
@@ -380,6 +520,7 @@ namespace OpenPmsDental {
 			PointF pointFFromCentre=new PointF(pointCanvas.X-canvas.Width/2f,pointCanvas.Y-canvas.Height/2f);
 			_pointFPan=new PointF(pointFFromCentre.X-(pointFFromCentre.X-_pointFPan.X)*ratio,pointFFromCentre.Y-(pointFFromCentre.Y-_pointFPan.Y)*ratio);
 			_zoom=zoomNew;
+			FillZoom();
 			canvas.Invalidate();
 		}
 		#endregion Methods - Private

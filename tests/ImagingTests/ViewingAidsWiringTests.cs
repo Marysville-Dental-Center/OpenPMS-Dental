@@ -60,7 +60,7 @@ namespace ImagingTests {
 			StringAssert.Contains(body,"SetShowingOriginal(!_isShowingOriginal);");
 			StringAssert.Contains(body,"EventUndoRequested?.Invoke(this,keyData==(Keys.Control|Keys.Y));");
 			StringAssert.Contains(MethodBody(Read("OpenPmsDental","Forms","FormImageViewer.cs"),"protected override bool ProcessCmdKey("),
-				"_controlImageDisplay.RequestUndo(keyData==(Keys.Control|Keys.Y));");
+				"controlImageEnhance.UndoRedo(keyData==(Keys.Control|Keys.Y));","IMG-VIEW2: the viewer's own Enhance bar.");
 		}
 
 		[TestMethod]
@@ -106,7 +106,7 @@ namespace ImagingTests {
 
 		[TestMethod]
 		public void UndoRedo_AndAllInMount_SaveThroughTheEnhanceSave() {
-			string window=Read("OpenPmsDental","Forms","FormImageEnhance.cs");
+			string window=Read("OpenPmsDental","User Controls","ControlImageEnhance.cs");//IMG-VIEW2: the Enhance controls, shared
 			string bodyUndo=MethodBody(window,"public void UndoRedo(");
 			StringAssert.Contains(bodyUndo,"FlushPending();");
 			StringAssert.Contains(bodyUndo,"SaveIfChanged();","An undo is saved like a change, and logged.");

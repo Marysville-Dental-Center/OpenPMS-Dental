@@ -49,6 +49,12 @@ Only used once in Imaging module.
 		private bool _isLeftMouseDownDragging;
 		///<summary>When we release capture mouse, it causes a mouse move event that messes up our logic. This allows us to ignore that event for that one line.</summary>
 		private bool _ignoreMouseMove;
+		///<summary>IMG-VIEW2: the single image pressed while a mount shows, not selected yet (a click selects it on mouse up; a drag takes it to the
+		///mount); null when none.</summary>
+		private NodeObjTag _nodeObjTagDragOut;
+		private Point _pointDragOutStart;
+		///<summary>IMG-VIEW2: the pointer moved past the system's drag distance: the press is a drag, not a click.</summary>
+		private bool _isDragOutMoving;
 		///<summary>This list is passed in.</summary>
 		private List<Def> _listDefsImageCats;
 		///<summary>This keeps track of which nodes should remain expanded as the user moves between patients, etc.  Sometimes, a node has no children, so it cannot expand, but that will not change the state of this list.  The only actions which affect this list are Collapse All, Expand All, clicking on the +/- buttons, and SetSelected (which expands so that the selected can be seen).  This list is set to all expanded upon startup.</summary>
@@ -142,6 +148,12 @@ Only used once in Imaging module.
 		///<summary>FB-2b-2: why the selected documents cannot be grouped into a mount, or "" when they can. Set by ControlImages, which knows the
 		///files; null leaves Group into Mount enabled for any single images.</summary>
 		public Func<List<long>,string> FuncGroupRefusal;
+		///<summary>IMG-VIEW2 (docs/specs/imaging-viewer-enhance-and-mount-drop.md, section 2): true while the module shows a mount that a single
+		///image can be dragged into. Then pressing on a single image that is not selected waits: a click selects it when the button comes up, as
+		///before; a drag leaves the mount showing and reports DocumentDragged. Null: no such drag.</summary>
+		public Func<bool> FuncCanDragImageIntoDisplay;
+		///<summary>IMG-VIEW2: a single image dragged out of the list (see FuncCanDragImageIntoDisplay): each move, then the drop or the cancel.</summary>
+		public event EventHandler<DocumentDragEventArgs> DocumentDragged;
 		#endregion Events
 
 		#region Enums
@@ -1182,6 +1194,16 @@ Only used once in Imaging module.
 				_dispatcherTimerTreeClick.IsEnabled=true;
 			}
 			else {//new node
+				if(_listNodeObjTags[idx].NodeType==EnumImageNodeType.Document && FuncCanDragImageIntoDisplay!=null && FuncCanDragImageIntoDisplay()
+					&& !CloudStorage.IsCloudStorage && Mouse.LeftButton==MouseButtonState.Pressed)
+				{
+					//IMG-VIEW2: the mount stays showing until it is clear whether this is a click (select on mouse up) or a drag into the mount.
+					_nodeObjTagDragOut=_listNodeObjTags[idx].Copy();
+					_pointDragOutStart=point;
+					_isDragOutMoving=false;
+					((IInputElement)sender).CaptureMouse();
+					return;
+				}
 				_nodeObjTagSelected=_listNodeObjTags[idx].Copy();
 				SetColors();
 				SelectionChangeCommitted?.Invoke(this,new EventArgs());
@@ -1213,6 +1235,10 @@ Only used once in Imaging module.
 			((IInputElement)sender).ReleaseMouseCapture();
 			_ignoreMouseMove=false;
 			Cursor=Cursors.Arrow;
+			if(_nodeObjTagDragOut!=null) {
+				EndDragOut(e.GetPosition(this));
+				return;
+			}
 			if(DraggedToCategory==null) {//Dragged to category event handler is not defined. Therefore, this event is intentionally unsupported, like in FormImagePickerPatient.
 				return;
 			}
@@ -1279,6 +1305,10 @@ Only used once in Imaging module.
 				_hoverIndex=hoverIndex;
 				SetColors();
 			}
+			if(_nodeObjTagDragOut!=null) {
+				MoveDragOut(point);
+				return;
+			}
 			if(!_isLeftMouseDownDragging){
 				return;
 			}
@@ -1322,6 +1352,54 @@ Only used once in Imaging module.
 			dataObject.SetData(DataFormats.FileDrop,stringArray);
 			FrameworkElement frameworkElement=sender as FrameworkElement;
 			DragDrop.DoDragDrop(frameworkElement,dataObject, DragDropEffects.Copy);
+		}
+
+		///<summary>IMG-VIEW2: the pressed single image moves with the pointer: past the drag distance it is a drag, reported at every move; the
+		///pointer shows whether the place under it takes the image. The button let go somewhere else (a dialog took the mouse up) gives up.</summary>
+		private void MoveDragOut(Point point){
+			if(Mouse.LeftButton!=MouseButtonState.Pressed){
+				RaiseDragOut(point,isDropped:false,isCancelled:true);
+				_nodeObjTagDragOut=null;
+				Cursor=Cursors.Arrow;
+				return;
+			}
+			if(!_isDragOutMoving){
+				Vector vector=point-_pointDragOutStart;
+				if(Math.Abs(vector.X)<SystemParameters.MinimumHorizontalDragDistance && Math.Abs(vector.Y)<SystemParameters.MinimumVerticalDragDistance){
+					return;
+				}
+				_isDragOutMoving=true;
+			}
+			DocumentDragEventArgs documentDragEventArgs=RaiseDragOut(point,isDropped:false,isCancelled:false);
+			Cursor=documentDragEventArgs.IsOverTarget ? _cursorDrag : Cursors.No;
+		}
+
+		///<summary>IMG-VIEW2: the button came up. Without a drag it was a click: the image is selected, as a click on it always did. After a drag,
+		///the drop goes to the module, which puts the image in the slot under the pointer, or does nothing elsewhere.</summary>
+		private void EndDragOut(Point point){
+			NodeObjTag nodeObjTag=_nodeObjTagDragOut;
+			bool isDrag=_isDragOutMoving;
+			_isLeftMouseDownDragging=false;
+			if(!isDrag){
+				_nodeObjTagDragOut=null;
+				_nodeObjTagSelected=nodeObjTag.Copy();
+				SetColors();
+				SelectionChangeCommitted?.Invoke(this,new EventArgs());
+				return;
+			}
+			RaiseDragOut(point,isDropped:true,isCancelled:false);
+			_nodeObjTagDragOut=null;
+		}
+
+		private DocumentDragEventArgs RaiseDragOut(Point point,bool isDropped,bool isCancelled){
+			Point pointScreen=PointToScreen(point);
+			DocumentDragEventArgs documentDragEventArgs=new DocumentDragEventArgs();
+			documentDragEventArgs.DocNum=_nodeObjTagDragOut.DocNum;
+			documentDragEventArgs.PointScreen=new System.Drawing.Point((int)Math.Round(pointScreen.X),(int)Math.Round(pointScreen.Y));
+			documentDragEventArgs.IsDropped=isDropped;
+			documentDragEventArgs.IsCancelled=isCancelled;
+			DocumentDragged?.Invoke(this,documentDragEventArgs);
+			return documentDragEventArgs;
 		}
 
 		private void Item_MouseRightButtonDown(object sender, MouseButtonEventArgs e){

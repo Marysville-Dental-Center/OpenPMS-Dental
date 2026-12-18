@@ -310,6 +310,10 @@ Built after 0.4 (tagged on 2026-12-13); the release notes collect them in [relea
 - **Each X-ray in its slot while capturing** ([port note IMG-SLOTPIC](port-notes/IMG-SLOTPIC.md), owner, 2026-12-18): the capture
   session's slots show their X-rays as they are taken, and the extras after a full mount show in a strip under the slots.
 
+- **The image viewer maximised with an enhance bar; a single image dragged into a mount** ([port note IMG-VIEW2](port-notes/IMG-VIEW2.md),
+  owner, 2026-12-18): the viewer opens maximised with zoom and the Enhance controls beside the image; an image from the list dropped on a
+  mount's slot goes in, the slot's old image to the unmounted area.
+
 - **The weekly signal purge runs in the OpenPMS API** (SIGNAL-PURGE; owner, 2026-12-16: "Moving the weekly signal purge to the OpenPMS
   API do this now"): the API's workflow job `SignalPurge` deletes old signals and acknowledged messages once a week, as the program did
   at the first start-up of the week; the program no longer does. The program's part is built
