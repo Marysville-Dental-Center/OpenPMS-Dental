@@ -2271,6 +2271,14 @@ Plan's Search IDs picks from it; Edit Payer's Medicaid payer box; Payer IDs' lin
 [PAYERS-ONE](../port-notes/PAYERS-ONE.md)): "G-PAYERS-ONE approve". The approved pictures are in
 [approved.tsv](../../tests/WindowChecksTests/UiApproved/approved.tsv).
 
+## The image viewer maximised with an enhance bar; an image dropped into a mount (2026-12-18)
+
+Staff request: "in the imaging module, allow to drag and drop a single image into an existing mount. In the imaging module, when double
+clicking an image in the mount, make it go full screww, and add enhance bar on the side, with the zoom, contract etc". Asked how (cards):
+full screen: "Open maximised (Recommended)" (an ordinary maximised window, replacing the rule of 2026-11-22 that the viewer never opens
+maximised); the bar's changes: "Saved, as Enhance (Recommended)"; a drop on a filled slot: "Old to unmounted area (Recommended)". Design:
+[imaging-viewer-enhance-and-mount-drop.md](../specs/imaging-viewer-enhance-and-mount-drop.md).
+
 ## The X-ray in its slot while capturing (2026-12-18)
 
 Staff request (2026-12-17): "In the Imaging module, when taking xrays, the mount currently shows Yellow, then turns Green when xray is taken

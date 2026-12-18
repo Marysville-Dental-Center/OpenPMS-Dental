@@ -30,7 +30,7 @@ Windows already does the rest: dragging, Win+Shift+Left/Right to move a window t
 | Visual | How it gets its own window | State before | Change |
 |---|---|---|---|
 | Imaging module: image or mount | The existing pop-out (`FormImageFloat`) | Already a standalone window with minimise and maximise | None |
-| Imaging module: one image | Double-click opens the image viewer (`FormImageViewer`) | Already standalone; opens at normal size (owner, 2026-11-22), maximise available | None |
+| Imaging module: one image | Double-click opens the image viewer (`FormImageViewer`) | Already standalone; opens maximised with an enhance bar (owner, 2026-12-18, replacing "normal size" of 2026-11-22; [IMG-VIEW2](imaging-viewer-enhance-and-mount-drop.md)) | None |
 | Intraoral camera session | The session's full-screen toggle (F11, button) | A borderless window covering the monitor, with no title bar; minimising or maximising put the session back into the module | An ordinary window (`ControlImages.controlCameraSession_EventFullScreenToggle`). It has the Windows title bar, is resizable and is in the taskbar, and it opens maximised on the module's monitor. Its X or Alt+F4 puts the session back into the module; End ends the session, as before. |
 | X-ray capture session | Double-click on the session's preview | The preview (260 x 230) existed only inside the session window, which is a fixed-size dialog | New `FrmCaptureImageWindow`: the preview's image, with the same rotation and flip, filling an ordinary window. It follows each new image and closes with the session. The session window keeps the keyboard, so the session keys still work. |
 | Tooth chart (Chart module) | The big tooth chart (`FormToothChartingBig`) | Already standalone (`Show`), opens maximised | None |
