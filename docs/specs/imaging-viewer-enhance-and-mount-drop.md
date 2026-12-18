@@ -1,7 +1,7 @@
 # The image viewer maximised with an enhance bar, and a single image dropped into a mount (IMG-VIEW2)
 
-Status (2026-12-18): approved (owner's answers below), built ([port note IMG-VIEW2](../port-notes/IMG-VIEW2.md)); gallery G-IMG-VIEW2 awaits
-the owner's approval. Staff request (owner, 2026-12-18, quoted exactly): "in the imaging module,
+Status (2026-12-18): approved (owner's answers below), built ([port note IMG-VIEW2](../port-notes/IMG-VIEW2.md)); gallery G-IMG-VIEW2 approved by the
+owner on 2026-12-18. Staff request (owner, 2026-12-18, quoted exactly): "in the imaging module,
 allow to drag and drop a single image into an existing mount. In the imaging module, when double clicking an image in the mount, make it go
 full screww, and add enhance bar on the side, with the zoom, contract etc"
 

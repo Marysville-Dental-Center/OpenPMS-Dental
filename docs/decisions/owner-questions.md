@@ -2287,6 +2287,11 @@ keep taking xrays". Extras were already taken after a full mount (IMG-EXTRAS), b
 [capture-slot-pictures.md](../specs/capture-slot-pictures.md) (each slot shows its X-ray when taken; the extras in a strip under the slots
 with a next tile) or show mocks first: "Build it (Recommended)".
 
+## G-IMG-VIEW2 approved (2026-12-18)
+
+The gallery of the image viewer with its enhance bar and an image dragged into a mount ([port note IMG-VIEW2](../port-notes/IMG-VIEW2.md),
+9f90637fe), asked on a card: "Approve". Its six after pictures are rows of approved.tsv.
+
 ## G-IMG-SLOTPIC approved (2026-12-18)
 
 The gallery of the X-ray in its slot while capturing ([port note IMG-SLOTPIC](../port-notes/IMG-SLOTPIC.md), 41263f168): "G-IMG-SLOTPIC

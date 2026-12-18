@@ -51,6 +51,7 @@ enhance bar on the side, with the zoom, contract etc".
   `ImageViewerWiringTests.Viewer_OneReusedWindow_ClosedOnPatientChange_OpensMaximised_WithTheEnhanceBar` (replacing "never maximised" of
   2026-11-22); `EnhanceWiringTests` and `ViewingAidsWiringTests` read the controls in `ControlImageEnhance`.
 - Gallery G-IMG-VIEW2 (`ImgView2Gallery`, opt-in `OPMS_IMGVIEW2_GALLERY`): the viewer with its bar, the Enhance window, a drag over a
-  slot, at 100% and 150%, before (the previous build) and after. `ImageViewerGallery` fills the Enhance controls in their new place.
+  slot, at 100% and 150%, before (the previous build) and after; approved by the owner on 2026-12-18, the after pictures in approved.tsv.
+  `ImageViewerGallery` fills the Enhance controls in their new place.
 - How-to screenshots: `howto-image-viewer-enhance.png` ([Show images on a second monitor](../how-to/show-images-on-a-second-monitor.md))
   and `howto-mount-drop.png` ([Take images out of a mount and group images into one](../how-to/take-images-out-of-and-into-mounts.md)).
