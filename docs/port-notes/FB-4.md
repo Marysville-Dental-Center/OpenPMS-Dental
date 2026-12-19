@@ -88,7 +88,7 @@ Tests: `FB2Tests` `ToothChartResizeTests` (the room first; the lowest part givin
 columns), `FB5G` (a group note opened; both items on its menu; Open Group Note... opens the Group Note window and the note is kept),
 `FB5C` (the error window's message box at least as high as its text; the picture needs a screen, WPF does not draw here). Gallery
 G-FB4E (`FB4eGallery.cs`, `OPMS_FB4E_GALLERY`): the tooth chart at its largest, the row menu and the open note's menu, before (0.5) and
-after, at 100% and 150%; awaiting the owner's approval.
+after, at 100% and 150%; approved by the owner on 2026-12-19, its six after pictures are in approved.tsv.
 
 ## Not as designed
 

@@ -3,7 +3,7 @@
 Package **FB-4**, the staff's third round of requests, after version 0.4. **Date:** 2026-12-15. **Status:** approved (owner, 2026-12-16: "Build
 it" for FB-4a and FB-4b; FB-4c as in section 4, with the owner's words there); built ([port note FB-4](../port-notes/FB-4.md)), its gallery
 G-FB4 approved by the owner on 2026-12-18. FB-4e ([section 8](#8-fb-4e-the-staffs-follow-up), the staff's report of 2026-12-19 after 0.5):
-fixes, built; its gallery G-FB4E awaits the owner's approval.
+fixes, built; its gallery G-FB4E approved by the owner on 2026-12-19.
 
 The requests (owner, 2026-12-15, quoted exactly):
 

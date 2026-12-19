@@ -2305,6 +2305,13 @@ Income's More Options); what "customized" means: "Any dates on every report". De
 Asked to build or see mocks first: "Mocks first"; the first day of the week: "Windows' setting (Recommended)". Shown the mocks
 ([rpt-period-mocks](../specs/rpt-period-mocks/README.md)): "Build it (Recommended)".
 
+## FB-4e: G-FB4E approved; no fix release (2026-12-19)
+
+The staff's report after 0.5 ([fb4-revisions.md](../specs/fb4-revisions.md#8-fb-4e-the-staffs-follow-up), a35cdc504). Asked on cards
+whether to make a fix release for the Treatment Plan crash: "Wait for the next version" (the fix ships with the next release). The gallery
+G-FB4E (the tooth chart at its largest, the group note menus, before and after at 100% and 150%): "Approve". Its six after pictures are
+rows of approved.tsv.
+
 ## G-RPT-PERIOD and G-FB4 approved (2026-12-18)
 
 Asked on a card what "ok, build it" meant after the links to both galleries: "Approve both galleries". G-RPT-PERIOD, any period on every
