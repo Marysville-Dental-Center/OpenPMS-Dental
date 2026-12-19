@@ -3016,7 +3016,18 @@ Asked on cards, the owner answered three questions.
   "Approve as it is", without a redraw. Its pictures were drawn at 639002cb7, before the themed message box, and are rows of
   [approved.tsv](../../tests/WindowChecksTests/UiApproved/approved.tsv) ([CH-AUTO-5](../port-notes/CH-AUTO-5.md)).
 - **Release 0.5 for the claims move's deploy:** not tonight. The owner: "There are a few other changes (FB4, maybe?) being worked on. I
-  want to combine them." The claims move waits on main for the release that combines them; the API deploy goes out with it.
+  want to combine them." The claims move waits on main for the release that combines them; the API deploy goes out with it. The hold
+  ended with [Release 0.5](#release-05-2026-12-18).
+
+## Release 0.5 (2026-12-18)
+
+Asked "it seems FB4 is done?", the owner was told that FB-4 and its gallery were done, with the imaging changes (IMG-SLOTPIC, IMG-VIEW2)
+and report periods (RPT-PERIOD) approved the same day, and asked whether to prepare and tag 0.5 from main. The owner said: "yes, prepare
+for release". Release 0.5 holds everything built since 0.4: the claims move (CLAIMS-MOVE-1 to -13, with the differences accepted on
+2026-12-17), the clearinghouse's automation (CH-AUTO-1 to -5), CLAIM-ENCLOSURES and -2, the CH-RETRY fix, THEMED-MSGBOX, SIGNAL-PURGE,
+the API session's end, the release key made over Remote Desktop, the portal invitation settings, staff feedback FB-4, IMG-SLOTPIC,
+IMG-VIEW2 and RPT-PERIOD. Three fork migration steps (level 2026121651); the program and the OpenPMS API (specification `649ba5c`,
+service `c3bd7aa`) deploy the same evening ([v0.5.md](../release-notes/v0.5.md)).
 
 ## Galleries G-THEMED-MSGBOX, G-CH-AUTO-2, G-CLAIMS-MOVE and G-CH-AUTO-3 approved (2026-12-17)
 

@@ -57,9 +57,10 @@
 # 3847b9b answers G32 (deleteClaimProc Context ClaimProcWindow and NewProcedureCancel); 4dd8770 and 700a2bf answer the step-by-step
 # review's S1 to S26; e404dcf follows them up (S24's clinic, receiveClaimPayment's status, saveClaimProc Context ProcEdit and its Answers,
 # deleteClaimProc ClaimProcWindow's other checks and Opener); 15880a3 adds ClaimCreateResult's ErrorText and ErrorTitle (a refusal after
-# claims were made, Q3); 267e456 widens them to every secondary or tertiary refused after a claim was made.
+# claims were made, Q3); 267e456 widens them to every secondary or tertiary refused after a claim was made; 649ba5c (descriptions only)
+# is the specification released with 0.5.
 # Move the pin to the first tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
-commit=267e456872a9d89a1352dc06a0fa52943b84fbf2
+commit=649ba5cb04c58293d86ba9af2be56ba44114a431
 version=1.0.0-draft
-bundle-sha256=678741f232e37f4802de1dc9c75061af5a476b2f39f5981e6253073cca795acd
+bundle-sha256=e98c2820ed39816ee3b900b85a18e01f596f8c95f406547318c74296315185c9

@@ -4,7 +4,7 @@ Planned work, as agreed with the owner. Each item is scoped with the owner and s
 [specs/](specs/) before any code (CLAUDE.md, "Design before code"). The owner's decisions are in
 [decisions/owner-questions.md](decisions/owner-questions.md).
 
-Status on 2026-12-13.
+Status on 2026-12-18.
 
 ## Planned
 
@@ -300,7 +300,27 @@ API keeps the releases and sends the messages; the program is where providers an
 
 ## Done in the next version
 
-Built after 0.4 (tagged on 2026-12-13); the release notes collect them in [release-notes/next.md](release-notes/next.md).
+Built after 0.5 (tagged on 2026-12-18); the release notes collect them in [release-notes/next.md](release-notes/next.md). Nothing yet.
+
+## Released in 0.5
+
+Released on 2026-12-18; what each one changes is in [release-notes/v0.5.md](release-notes/v0.5.md).
+
+- **The claims area through the OpenPMS API** (CLAIMS-MOVE-1 to -13, owner, 2026-12-16: "Can we keep these in the program, call it
+  legacy Open Dental? Have a setting to switch it on or off."): making, sending and receiving claims, Edit Claim, payments, ERAs,
+  estimates and the claim writers outside the claim windows go through the API once it serves the area; the setting Legacy Open Dental
+  claims (Setup > Family / Insurance > Clearinghouses) keeps them in the program with every clearinghouse. Checked step by step against
+  the program's code; the differences the owner accepted (2026-12-17) are in the design, section 8
+  ([design](specs/claims-move-program.md), [port note CLAIMS-MOVE-13](port-notes/CLAIMS-MOVE-13.md)).
+
+- **The clearinghouse's automation** (CH-AUTO-1 to -5): the API imports its clearinghouse's reports, the Alerts window is the one work
+  list, the provider is asked for a procedure's claim attachments when completing it, a printed mailing is marked mailed, and Claims to
+  Send says what kind of failure a claim had ([port note CH-AUTO-5](port-notes/CH-AUTO-5.md)).
+
+- **Printed claims' Enclosures and attached radiographs** (CLAIM-ENCLOSURES, -2; owner, 2026-12-16), and a claim retried from Claims to
+  Send marked Sent (CH-RETRY fix) ([port note CLAIM-ENCLOSURES-2](port-notes/CLAIM-ENCLOSURES-2.md)).
+
+- **Every message box in the program's theme** (THEMED-MSGBOX, owner, 2026-12-16; [port note](port-notes/THEMED-MSGBOX.md)).
 
 - **Staff feedback FB-4** ([port note FB-4](port-notes/FB-4.md), owner, 2026-12-16): group notes that look the same typed or not, with
   their procedures right above them; a larger tooth chart; claim attachments picked as dated pictures with their tooth numbers, from the
@@ -322,7 +342,7 @@ Built after 0.4 (tagged on 2026-12-13); the release notes collect them in [relea
   API do this now"): the API's workflow job `SignalPurge` deletes old signals and acknowledged messages once a week, as the program did
   at the first start-up of the week; the program no longer does. The program's part is built
   ([design](specs/signal-purge-api.md), [port note](port-notes/SIGNAL-PURGE.md)); the API service's part is built
-  (OpenPMS-Dental-API-Service `08cfb12`), and the release ships with it.
+  (OpenPMS-Dental-API-Service `08cfb12`, in `c3bd7aa`, which deploys with 0.5).
 
 ## Released in 0.4
 

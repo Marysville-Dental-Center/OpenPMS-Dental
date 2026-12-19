@@ -15,10 +15,10 @@ Nothing here talks to Open Dental's servers or reads Open Dental's update files.
 
 | Version | Value now | Where it lives | Used for |
 |---|---|---|---|
-| Release (product) version | `0.4` | `AssemblyInformationalVersion` in `SharedAssemblyInfo.cs` (repository root, linked into every shipped assembly) | About window (`Application.ProductVersion`), release manifests, the `ForkProgramVersion` marker. Our own scheme. It is never compared with Open Dental numbers. |
+| Release (product) version | `0.5` | `AssemblyInformationalVersion` in `SharedAssemblyInfo.cs` (repository root, linked into every shipped assembly) | About window (`Application.ProductVersion`), release manifests, the `ForkProgramVersion` marker. Our own scheme. It is never compared with Open Dental numbers. |
 | Compatibility version | `24.3.63.0` | `AssemblyVersion` (file version), `ForkVersions.CompatVersion` | The frozen legacy conversion chain, and `DataBaseVersion`/`ProgramVersion` on databases the fork markers don't govern yet. |
 
-Raise the release version by editing `AssemblyInformationalVersion` in `SharedAssemblyInfo.cs`, for example to `0.4` (two or three numbers: `0.4`, `0.3.1`; `ForkVersions.CompareReleaseVersions` orders them by number). Leave `AssemblyVersion` at `24.3.63.0`. Once the fork markers take over, the database checks no longer look at it.
+Raise the release version by editing `AssemblyInformationalVersion` in `SharedAssemblyInfo.cs`, for example to `0.5` (two or three numbers: `0.5`, `0.3.1`; `ForkVersions.CompareReleaseVersions` orders them by number). Leave `AssemblyVersion` at `24.3.63.0`. Once the fork markers take over, the database checks no longer look at it.
 
 A build is identified by its **build id**: a SHA-256 over the program's own assemblies (`ForkReleases.ListBuildIdFiles`: `OpenPmsDental.exe`, `OpenPmsDental.dll` (since stage 3b the `.exe` is the apphost and the program's code is in the `.dll`), `OpenPmsDentalBusiness.dll`, `CodeBase.dll` and the others). Every rebuild of a release (`0.1`) therefore counts as a different build, and third-party DLLs aren't hashed at every startup.
 
@@ -196,7 +196,7 @@ Dynamic mode, where Open Dental kept per-version program folders, isn't part of 
 
 ## Building the installer
 
-A release is `OpenPmsDental-<version>-Setup.exe`, made by `tools/Build-Release.ps1` with Inno Setup 6 (6.7.4 for 0.0, 0.1, 0.1.1, 0.2, 0.2.1, 0.3, 0.3.1 and 0.4):
+A release is `OpenPmsDental-<version>-Setup.exe`, made by `tools/Build-Release.ps1` with Inno Setup 6 (6.7.4 for 0.0, 0.1, 0.1.1, 0.2, 0.2.1, 0.3, 0.3.1, 0.4 and 0.5):
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\Build-Release.ps1 -BuildLane <path of odbuild.ps1> -CopyTo <release folder>
@@ -215,7 +215,7 @@ Without `-BuildLane` the script finds MSBuild with vswhere; `-SkipBuild` uses th
 
 **Publishing:** attach the setup, the source archive `OpenPmsDental-<version>-source.zip`, `SHA256SUMS.txt` and the release notes to the GitHub release of the tag. The source archive is the release's Corresponding Source (GNU GPL 3.0 and AGPL 3.0 section 6, LGPL 2.1 section 6, and LGPL 2.1 section 4 for the setup's `TWAINDSM.dll`, whose source it carries): the setup's information page, its License Agreement page, NOTICE and Help > About > View Licenses tell the user it is there.
 
-The release version comes from `SharedAssemblyInfo.cs` and must equal `#define AppVersion` in `installer\OpenPmsDental.iss` (and its `VersionInfoVersion`, the release version padded to four numbers: `0.4.0.0` for `0.4`, `0.3.1.0` for `0.3.1`); the script stops when they differ. A new third-party file goes on the allow-list and into `THIRD-PARTY-NOTICES.txt`; the script fails until it is in both.
+The release version comes from `SharedAssemblyInfo.cs` and must equal `#define AppVersion` in `installer\OpenPmsDental.iss` (and its `VersionInfoVersion`, the release version padded to four numbers: `0.5.0.0` for `0.5`, `0.3.1.0` for `0.3.1`); the script stops when they differ. A new third-party file goes on the allow-list and into `THIRD-PARTY-NOTICES.txt`; the script fails until it is in both.
 
 What the setup does, for the release channel:
 
@@ -274,6 +274,6 @@ vstest.console.exe tests/ReleaseFlowTests/bin/Debug/ReleaseFlowTests.dll /Platfo
 - The runtime part (S3b-7, `RuntimePartTests`, `RuntimePartDbTests`): a publish on an unchanged runtime writes no runtime row and its pull reads no runtime segment; a new runtime replaces the runtime part and its pull downloads and checks both parts; a runtime part that is not the release's is refused; a folder with a runtime file of another version gets no release manifest; the copier's temp folder holds its runtime and refuses another version; Build-Release's refusals (mixed, a different helper runtime, an older runtime); the layout, the one runtime version and the PE machines of the Release build.
 - The copier's command line (UPDATE-CHECK, `CopierCommandLineTests`, `CopierEndToEndTests`): the program's arguments reach the copier as they were (a folder ending in `\`, a UNC path, a drive root), split as Windows splits them; the line of 0.1 to 0.3.1 is repaired; anything else is refused; the real copier, started with the program's arguments on a hidden desktop, copies a synthetic release into a test folder, stops the process running from that folder and leaves one of the same name elsewhere running.
 - Help > Update and the notice (`UpdateCheckTests`): each state of the startup rules and its one action; the notice only for a build this computer would update to; `UpdateCheckMinutes` (default 30, 0 = never, at most 1440); the Alerts row of this computer's own; the log folder; the re-activation's pull.
-- Source checks: `OpenPmsDental.exe` reports the release version (`0.4`) and `24.3.63.0`; the legacy chain is frozen; the guard code has no Debug bypass; Open Dental's update file types are only ever deleted; no downgrade prompt; UpdateFileCopier checks the manifest before copying.
+- Source checks: `OpenPmsDental.exe` reports the release version (`0.5`) and `24.3.63.0`; the legacy chain is frozen; the guard code has no Debug bypass; Open Dental's update file types are only ever deleted; no downgrade prompt; UpdateFileCopier checks the manifest before copying.
 
 Database tests use `127.0.0.1:3306` (root, blank password). They are inconclusive if no server answers, or if `RELEASEFLOW_TEST_DB=skip` is set.
