@@ -59,8 +59,10 @@
 # deleteClaimProc ClaimProcWindow's other checks and Opener); 15880a3 adds ClaimCreateResult's ErrorText and ErrorTitle (a refusal after
 # claims were made, Q3); 267e456 widens them to every secondary or tertiary refused after a claim was made; 649ba5c (descriptions only)
 # is the specification released with 0.5.
+# NAMES to a88010b with RecordReference on WorkflowAlert, WorkflowRunItem and Problem (the words in a text that name a record by number;
+# docs/specs/record-names.md, section 8); it brings along ALERT-OPEN's ActionKeys (OpenSetup, OpenAppointment, OpenPatient), additive.
 # Move the pin to the first tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
-commit=649ba5cb04c58293d86ba9af2be56ba44114a431
+commit=a88010ba5f6580469c2522ab97e4111559a60e1a
 version=1.0.0-draft
-bundle-sha256=e98c2820ed39816ee3b900b85a18e01f596f8c95f406547318c74296315185c9
+bundle-sha256=123784b0f08f14e1e6024df480fe66b3d39c2318b0d924f220710cdf62e2046e

@@ -66,6 +66,7 @@ namespace OpenPmsDental {
 			gridLedger.Columns.Add(new GridColumn(Lan.g(this,"Reason"),170));
 			gridLedger.ListGridRows.Clear();
 			Dictionary<long,string> dictPatNames=Patients.GetPatientNames(listSupplyLedgers.Select(x => x.PatNum).Where(x => x!=0).Distinct().ToList());
+			Dictionary<long,string> dictOrderTexts=new Dictionary<long,string>();
 			foreach(SupplyLedger supplyLedger in listSupplyLedgers) {
 				GridRow row=new GridRow();
 				row.Cells.Add(supplyLedger.DateTimeEntry.Year<1880 ? "" : supplyLedger.DateTimeEntry.ToString("g"));//Opening rows of the migration have none.
@@ -76,7 +77,7 @@ namespace OpenPmsDental {
 					row.Cells.Add(dictPatNames.TryGetValue(supplyLedger.PatNum,out string name) ? name : supplyLedger.PatNum.ToString());
 				}
 				else if(supplyLedger.SupplyOrderItemNum!=0) {
-					row.Cells.Add(Lan.g(this,"Order item")+" "+supplyLedger.SupplyOrderItemNum);
+					row.Cells.Add(GetOrderText(supplyLedger.SupplyOrderItemNum,dictOrderTexts));//NAMES: the order by its date, not the item's number
 				}
 				else {
 					row.Cells.Add("");
@@ -87,6 +88,27 @@ namespace OpenPmsDental {
 			}
 			gridLedger.EndUpdate();
 			gridLedger.ScrollToEnd();
+		}
+
+		///<summary>NAMES (record-names.md, section 6): a ledger row's order as staff know it, by the order's date ("Order of 12/02/2026"), a pending
+		///order, or a deleted one; read once per order item.</summary>
+		private string GetOrderText(long supplyOrderItemNum,Dictionary<long,string> dictOrderTexts) {
+			if(dictOrderTexts.TryGetValue(supplyOrderItemNum,out string text)) {
+				return text;
+			}
+			SupplyOrderItem supplyOrderItem=SupplyOrderItems.SelectOne(supplyOrderItemNum);
+			SupplyOrder supplyOrder=supplyOrderItem==null ? null : SupplyOrders.GetOne(supplyOrderItem.SupplyOrderNum);
+			if(supplyOrder==null) {
+				text=Lan.g(this,"A deleted order");
+			}
+			else if(supplyOrder.IsPending()) {
+				text=Lan.g(this,"Pending order");
+			}
+			else {
+				text=Lan.g(this,"Order of")+" "+supplyOrder.DatePlaced.ToShortDateString();
+			}
+			dictOrderTexts[supplyOrderItemNum]=text;
+			return text;
 		}
 
 		private void checkShowEmptyLots_Click(object sender,EventArgs e) {

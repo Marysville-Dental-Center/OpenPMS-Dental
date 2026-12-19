@@ -35,6 +35,8 @@ namespace OpenPmsDental {
 		private string _sectionShown="";
 		private long _patNumHistory;
 		private int _offsetHistory;
+		///<summary>NAMES: the names of the records the history's rows are about; null when the window reads none.</summary>
+		private RecordNameBook? _recordNameBookHistory;
 		private HashSet<string> _hashSetKeysHistory=new HashSet<string>(StringComparer.Ordinal);
 		private bool _isHistoryMore;
 		private bool _isBusy;
@@ -290,7 +292,11 @@ namespace OpenPmsDental {
 							break;
 						}
 						long patNum=_patNumHistory;
-						await RunAsync(x => x.LoadHistory(patNum,0),x => ShowHistory(x,isAppend:false));
+						Func<IEnumerable<(RecordKind kind,long num)>,RecordNameBook>? funcReadNames=_workflowWindowContext.FuncReadNames;
+						await RunAsync(x => {
+							WorkflowListData<WorkflowRunItem> workflowListData=x.LoadHistory(patNum,0);
+							return Tuple.Create(workflowListData,funcReadNames==null ? null : WorkflowView.ReadItemNames(workflowListData.ListItems,funcReadNames));
+						},x => ShowHistory(x.Item1,isAppend:false,x.Item2));
 						break;
 				}
 			}
@@ -400,9 +406,12 @@ namespace OpenPmsDental {
 			butCurrentPatient.IsEnabled=_workflowWindowContext.PatNumCurrent!=0;
 		}
 
-		public void ShowHistory(WorkflowListData<WorkflowRunItem> workflowListData,bool isAppend) {
+		public void ShowHistory(WorkflowListData<WorkflowRunItem> workflowListData,bool isAppend,RecordNameBook? recordNameBook=null) {
+			//NAMES: the names read for every page shown, so a double-click on any row opens its record
+			_recordNameBookHistory=isAppend && _recordNameBookHistory!=null && recordNameBook!=null
+				? RecordNameBook.Merge(_recordNameBookHistory,recordNameBook) : recordNameBook;
 			WorkflowGridFill.Fill(gridHistory,WorkflowView.GetItems(workflowListData.ListItems,_workflowWindowContext.Time,_workflowWindowContext.FuncPatientName,
-				withJob:true),isAppend);
+				withJob:true,recordNameBook),isAppend);
 			_offsetHistory=workflowListData.OffsetNext;
 			_hashSetKeysHistory=workflowListData.HashSetKeys;
 			_isHistoryMore=workflowListData.IsMore;
@@ -1047,12 +1056,24 @@ namespace OpenPmsDental {
 			}
 			long runNum=workflowRun.RunNum;
 			WorkflowListData<WorkflowRunItem>? workflowListData=null;
-			if(!await RunAsync(x => x.LoadRunItems(runNum,0),x => workflowListData=x) || workflowListData==null) {
+			Func<IEnumerable<(RecordKind kind,long num)>,RecordNameBook>? funcReadNames=_workflowWindowContext.FuncReadNames;
+			RecordNameBook? recordNameBook=null;
+			if(!await RunAsync(x => {
+					WorkflowListData<WorkflowRunItem> workflowListDataRead=x.LoadRunItems(runNum,0);
+					return Tuple.Create(workflowListDataRead,funcReadNames==null ? null : WorkflowView.ReadItemNames(workflowListDataRead.ListItems,funcReadNames));
+				},x => {
+					workflowListData=x.Item1;
+					recordNameBook=x.Item2;
+				})
+				|| workflowListData==null)
+			{
 				return;
 			}
 			WorkflowTime workflowTime=_workflowWindowContext.Time;
 			Func<long?,string> funcPatientName=_workflowWindowContext.FuncPatientName;
-			FrmWorkflowGrid frmWorkflowGrid=new FrmWorkflowGrid("Run items",WorkflowView.GetItems(workflowListData.ListItems,workflowTime,funcPatientName,withJob:false));
+			FrmWorkflowGrid frmWorkflowGrid=new FrmWorkflowGrid("Run items",WorkflowView.GetItems(workflowListData.ListItems,workflowTime,funcPatientName,withJob:false,
+				recordNameBook));
+			frmWorkflowGrid.ActionOpenRow=x => OpenItemRecord(x as WorkflowRunItem,recordNameBook);//NAMES: a double-click opens the item's record
 			frmWorkflowGrid.TextTop=WorkflowView.Words(workflowRun.State)+": "+WorkflowView.GetCounts(workflowRun.Counts)+".";
 			int offset=workflowListData.OffsetNext;
 			HashSet<string> hashSetKeys=workflowListData.HashSetKeys;
@@ -1061,7 +1082,12 @@ namespace OpenPmsDental {
 			frmWorkflowGrid.FuncMore=() => {
 				WorkflowListData<WorkflowRunItem> workflowListDataMore=workflowLoader.LoadRunItems(runNum,offset,hashSetKeys);
 				offset=workflowListDataMore.OffsetNext;
-				return Tuple.Create(WorkflowView.GetItems(workflowListDataMore.ListItems,workflowTime,funcPatientName,withJob:false),workflowListDataMore.IsMore);
+				RecordNameBook? recordNameBookMore=funcReadNames==null ? null : WorkflowView.ReadItemNames(workflowListDataMore.ListItems,funcReadNames);
+				if(recordNameBook!=null && recordNameBookMore!=null) {
+					recordNameBook=RecordNameBook.Merge(recordNameBook,recordNameBookMore);
+				}
+				return Tuple.Create(WorkflowView.GetItems(workflowListDataMore.ListItems,workflowTime,funcPatientName,withJob:false,recordNameBookMore),
+					workflowListDataMore.IsMore);
 			};
 			frmWorkflowGrid.ShowDialog();
 		}
@@ -1126,7 +1152,27 @@ namespace OpenPmsDental {
 			long patNum=_patNumHistory;
 			int offset=_offsetHistory;
 			HashSet<string> hashSetKeys=_hashSetKeysHistory;
-			await RunAsync(x => x.LoadHistory(patNum,offset,hashSetKeys),x => ShowHistory(x,isAppend:true));
+			Func<IEnumerable<(RecordKind kind,long num)>,RecordNameBook>? funcReadNames=_workflowWindowContext.FuncReadNames;
+			await RunAsync(x => {
+				WorkflowListData<WorkflowRunItem> workflowListData=x.LoadHistory(patNum,offset,hashSetKeys);
+				return Tuple.Create(workflowListData,funcReadNames==null ? null : WorkflowView.ReadItemNames(workflowListData.ListItems,funcReadNames));
+			},x => ShowHistory(x.Item1,isAppend:true,x.Item2));
+		}
+
+		///<summary>NAMES: a double-click on a history row opens the record it is about (its claim, appointment or the like).</summary>
+		private void gridHistory_CellDoubleClick(object sender,GridClickEventArgs e) {
+			OpenItemRecord(gridHistory.SelectedTag<WorkflowRunItem>(),_recordNameBookHistory);
+		}
+
+		///<summary>NAMES: opens the record a run item is about, through the main window; nothing when it names none that opens.</summary>
+		private void OpenItemRecord(WorkflowRunItem? workflowRunItem,RecordNameBook? recordNameBook) {
+			if(workflowRunItem==null || recordNameBook==null || _workflowWindowContext.ActionOpenRecord==null) {
+				return;
+			}
+			RecordName? recordName=WorkflowView.GetItemRecord(workflowRunItem,recordNameBook);
+			if(recordName!=null) {
+				_workflowWindowContext.ActionOpenRecord(recordName);
+			}
 		}
 		#endregion History
 	}

@@ -68,11 +68,11 @@ namespace OpenPmsDentalBusiness {
 			return ArrayStatusesExempt.Contains(patientStatus);
 		}
 
-		///<summary>The rule's one message: who already has the address.</summary>
-		public static string GetMessage(string lName,string fName,long patNum) {
-			return Lans.g("Patients","This e-mail address is already on another patient's chart:")+" "+lName+", "+fName+" (PatNum "
-				+patNum.ToString(CultureInfo.InvariantCulture)+"). "+Lans.g("Patients","Each patient must have a different e-mail address, or none "
-				+"(Non-patient, Archived and Deleted charts are exempt).");
+		///<summary>The rule's one message: who already has the address, by name and birth date (NAMES: never the internal number).</summary>
+		public static string GetMessage(string lName,string fName,DateTime birthdate) {
+			string born=birthdate.Year>1880 ? ", "+Lans.g("Patients","born")+" "+birthdate.ToShortDateString() : "";
+			return Lans.g("Patients","This e-mail address is already on another patient's chart:")+" "+lName+", "+fName+born+". "
+				+Lans.g("Patients","Each patient must have a different e-mail address, or none (Non-patient, Archived and Deleted charts are exempt).");
 		}
 
 		///<summary>True for MariaDB's duplicate-entry error (1062) on the rule's key only.</summary>
@@ -146,7 +146,7 @@ namespace OpenPmsDentalBusiness {
 				return "";
 			}
 			Patient? patientOther=GetOtherWithEmail(email,patNum);
-			return patientOther==null ? "" : GetMessage(patientOther.LName,patientOther.FName,patientOther.PatNum);
+			return patientOther==null ? "" : GetMessage(patientOther.LName,patientOther.FName,patientOther.Birthdate);
 		}
 
 		///<summary>Two of these addresses that the key would count as the same (Add Family's members among themselves), as indexes, or null. The
@@ -182,7 +182,7 @@ namespace OpenPmsDentalBusiness {
 			string message=patientOther==null
 				? Lans.g("Patients","This e-mail address is already on another patient's chart. Each patient must have a different e-mail address, or none "
 					+"(Non-patient, Archived and Deleted charts are exempt).")
-				: GetMessage(patientOther.LName,patientOther.FName,patientOther.PatNum);
+				: GetMessage(patientOther.LName,patientOther.FName,patientOther.Birthdate);
 			return new ODException(message,inner);
 		}
 	}

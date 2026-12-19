@@ -134,8 +134,11 @@ namespace BERATests {
 			//The message and the note name both claims and the matching entry.
 			Assert.AreEqual(1,result.ListAutoSplitNotes.Count);
 			string note=result.ListAutoSplitNotes[0];
-			StringAssert.Contains(note,"#"+claimNumOriginal);
-			StringAssert.Contains(note,"#"+claimSplit.ClaimNum);
+			//NAMES: the claims named by their date and insurance, not their numbers
+			StringAssert.Contains(note,"the claim of "+Claims.GetClaim(claimNumOriginal).DateService.ToShortDateString());
+			StringAssert.Contains(note,"(primary): ");
+			StringAssert.Contains(note,"moved to a new unsent claim");
+			Assert.IsFalse(note.Contains("#"+claimNumOriginal) || note.Contains("#"+claimSplit.ClaimNum),note);
 			StringAssert.Contains(note,"CO-97 on procedure Z0220");
 			string message=EraAutomationResult.CreateMessage(new List<EraAutomationResult> { result },isForSingleEra:true);
 			StringAssert.Contains(message,"Claims Split Automatically: 1");
@@ -211,8 +214,8 @@ namespace BERATests {
 				"The secondary claim holds the denied procedure, whose primary claim is not even sent: it stays on hold.");
 			Assert.AreEqual(2,result.ListAutoSplitNotes.Count,string.Join("\r\n",result.ListAutoSplitNotes));
 			string note=result.ListAutoSplitNotes[1];
-			StringAssert.Contains(note,"#"+eraCase.ClaimSecondary.ClaimNum);
-			StringAssert.Contains(note,"#"+claimNumSplit);
+			StringAssert.Contains(note,"(secondary) of the next insurance");//NAMES: by its insurance, not its number
+			Assert.IsFalse(note.Contains("#"+eraCase.ClaimSecondary.ClaimNum) || note.Contains("#"+claimNumSplit),note);
 			StringAssert.Contains(note,"left on hold");
 			StringAssert.Contains(EraAutomationResult.CreateMessage(new List<EraAutomationResult> { result },isForSingleEra:true),note);
 			//Once the split claim is received, the next-insurance lookup offers the secondary claim as usual.

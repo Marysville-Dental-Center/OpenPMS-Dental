@@ -21,6 +21,8 @@ namespace OpenPmsDental {
 		public string TextTop { get; set; }="";
 		///<summary>The text of the selected row for the box under the grid; null hides the box.</summary>
 		public Func<object?,string>? FuncDetail { get; set; }
+		///<summary>NAMES: what a double-click on a row opens (its tag given), when the window is not a pick list; null opens nothing.</summary>
+		public Action<object?>? ActionOpenRow { get; set; }
 		///<summary>Loads the next page (on a background thread): its rows and whether there is more; null: no Show more.</summary>
 		public Func<Tuple<WorkflowGrid,bool>>? FuncMore { get; set; }
 		public bool IsMore { get; set; }
@@ -77,7 +79,9 @@ namespace OpenPmsDental {
 		private void gridMain_CellDoubleClick(object sender,GridClickEventArgs e) {
 			if(IsPick) {
 				butOK_Click(sender,EventArgs.Empty);
+				return;
 			}
+			ActionOpenRow?.Invoke(gridMain.SelectedTag<object>());
 		}
 
 		private async void butMore_Click(object? sender,EventArgs e) {

@@ -66,7 +66,7 @@ and the step stops; section 3 keeps that from happening. `db/init/new-database.s
 
 ## 4. Saves
 
-- **The message**, one text: "This e-mail address is already on another patient's chart: <LName, FName> (PatNum <n>). Each patient must
+- **The message**, one text: "This e-mail address is already on another patient's chart: <LName, FName>, born <birth date>. Each patient must
   have a different e-mail address, or none (Non-patient, Archived and Deleted charts are exempt)."
 - **Before saving**, `PatientEmailRule.GetSaveProblem(email,patNum,status)` (nothing for an exempt status), through `GetOtherWithEmail`
   (parameterized, covered charts only, comparing as the key compares): Edit Patient (OK), Add Family (also among its own new members, before the first insert), sheet and eForm import, the

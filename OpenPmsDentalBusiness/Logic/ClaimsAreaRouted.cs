@@ -33,10 +33,21 @@ namespace OpenPmsDentalBusiness {
 		///<summary>A refusal of the API in staff's words: its message, and the program's words of a claim not made (ApiException.UserDetail) when they
 		///say more.</summary>
 		public static string GetUserText(ApiException apiException) {
-			if(apiException.UserDetail=="" || apiException.UserDetail==apiException.Message) {
-				return apiException.Message;
+			return GetUserText(apiException,RecordNameReader.Read);
+		}
+
+		///<summary>GetUserText, with the names of the records it names read through funcReadNames (RecordNameReader.Read; a test's own).</summary>
+		public static string GetUserText(ApiException apiException,Func<IEnumerable<(RecordKind kind,long num)>,RecordNameBook> funcReadNames) {
+			string text=apiException.UserDetail=="" || apiException.UserDetail==apiException.Message
+				? apiException.Message
+				: apiException.Message+"\r\n"+apiException.UserDetail;
+			if(apiException.References.Count==0) {
+				return text;
 			}
-			return apiException.Message+"\r\n"+apiException.UserDetail;
+			//NAMES (record-names.md, section 6): the records it names by number, by their names; the numbers after, for support
+			RecordNameBook recordNameBook=funcReadNames(apiException.References.Select(x => (x.Kind,x.Num)).Distinct().ToList());
+			string numbers=RecordNameText.GetNumbersLine(apiException.References,recordNameBook);
+			return RecordNameText.Render(text,apiException.References,recordNameBook,isShort:false).Text+(numbers=="" ? "" : "\r\n"+numbers);
 		}
 
 		///<summary>CLAIMS-MOVE-4: the program's claim creation through createClaimsFromProcedures, its questions asked through funcAsk; the claims it

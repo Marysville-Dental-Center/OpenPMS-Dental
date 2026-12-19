@@ -39,7 +39,8 @@ The capture track was built in a separate imaging session on branches cut from t
   - `PlanAssign` refuses a Deleted patient.
   - It refuses a patient merged into another, and names the surviving PatNum and Reassign. The new member `ICaptureRecoveryStore.GetMergedIntoPatNum` follows later merges, through `PatientLinks.GetLinks` and `PatientLinks.WasPatientMerged`. No OpenDentBusiness change was needed.
   - An archived patient who was not merged is still filed, because offices archive inactive patients.
-  - `GetPatientLine` shows a status other than Patient ("(PatNum 42, Archived)").
+  - `GetPatientLine` shows the chart number and a status other than Patient ("(chart A100, Archived)"); since NAMES
+    ([record-names.md](../specs/record-names.md)) never the internal number.
   - A 16-bit capture of a merged patient stays in unassigned captures, as before, because Reassign is never offered for 16-bit.
 
   Tests: three new `CaptureRecoveryFilerTests`, and `CaptureRecoveryDbTests`, which do a real `Patients.MergeTwoPatients` (refused, then Reassign files it for the surviving patient), a merge chain, a deleted patient and an archived one.

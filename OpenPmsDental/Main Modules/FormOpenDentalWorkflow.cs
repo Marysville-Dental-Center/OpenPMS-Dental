@@ -157,6 +157,7 @@ namespace OpenPmsDental {
 				return AlertList.ReadWorkflowForProvider(() => new ApiWorkflow(ApiConnection.GetSession(),ApiConnection.ETags,systemCapabilitiesRead),provNum);
 			};
 			alertListWorkflow.FuncAct=(listWorkflowAlerts,isResolve) => ActOnWorkflowAlerts(workflowAlertMonitor,listWorkflowAlerts,isResolve);
+			alertListWorkflow.FuncReadNames=RecordNameReader.Read;//NAMES: the records the alerts name, by their names
 			return alertListWorkflow;
 		}
 
@@ -281,6 +282,68 @@ namespace OpenPmsDental {
 			}
 			catch(Exception ex) when(ex is ApiException || ex is InvalidOperationException) {
 				ApiLog.Write("Alerts: a workflow alert's window could not be opened: "+ex.GetType().Name);
+				MsgBox.Show(this,ex.Message);
+			}
+		}
+
+		///<summary>NAMES (record-names.md, section 6): a record whose name was double-clicked, opened where its own list opens it: a claim in Edit
+		///Claim, an ERA, a task, a payment, a delivery or a mailing as Open on their alert does; a patient in the Account module, a procedure in the
+		///patient's Chart, an appointment in the Appointments module on its day. Each says so when the record is gone.</summary>
+		private void OpenRecordName(RecordName recordName) {
+			try {
+				switch(recordName.Kind) {
+					case RecordKind.Claim:
+						OpenWorkflowAlertClaim(recordName.Num);
+						return;
+					case RecordKind.Era:
+						OpenWorkflowAlertEra(recordName.Num);
+						return;
+					case RecordKind.Task:
+						OpenWorkflowAlertTask(recordName.Num);
+						return;
+					case RecordKind.Payment:
+						OpenWorkflowAlertPayment(recordName.Num);
+						return;
+					case RecordKind.Delivery:
+						using(FormClaimsHeld formClaimsHeld=new FormClaimsHeld()) {
+							formClaimsHeld.DeliveryNumShown=recordName.Num;
+							formClaimsHeld.ShowDialog();
+						}
+						return;
+					case RecordKind.Mailing:
+						using(FormClaimsHeld formClaimsHeld=new FormClaimsHeld()) {
+							formClaimsHeld.ViewStart=OpenPmsDentalBusiness.Eclaims.ClaimsToSendView.ToMail;
+							formClaimsHeld.MailingNumShown=recordName.Num;
+							formClaimsHeld.ShowDialog();
+						}
+						return;
+					case RecordKind.Patient:
+						if(Patients.GetLim(recordName.Num)==null) {
+							MsgBox.Show(this,"This patient no longer exists.");
+							return;
+						}
+						GlobalFormOpenDental.GoToModule(EnumModuleType.Account,patNum:recordName.Num);
+						return;
+					case RecordKind.Procedure:
+						if(recordName.PatNum<=0) {
+							MsgBox.Show(this,"This procedure no longer exists.");
+							return;
+						}
+						GlobalFormOpenDental.GoToModule(EnumModuleType.Chart,patNum:recordName.PatNum);
+						return;
+					case RecordKind.Appointment:
+						Appointment? appointment=Appointments.GetOneApt(recordName.Num);
+						if(appointment==null) {
+							MsgBox.Show(this,"This appointment no longer exists.");
+							return;
+						}
+						GlobalFormOpenDental.GoToModule(EnumModuleType.Appointments,dateSelected:appointment.AptDateTime.Date,selectedAptNum:appointment.AptNum,
+							patNum:appointment.PatNum);
+						return;
+				}
+			}
+			catch(Exception ex) when(ex is ApiException || ex is InvalidOperationException) {
+				ApiLog.Write("Alerts: a named record's window could not be opened: "+ex.GetType().Name);
 				MsgBox.Show(this,ex.Message);
 			}
 		}
@@ -508,6 +571,8 @@ namespace OpenPmsDental {
 				}
 			};
 			workflowWindowContext.FuncChoices=GetWorkflowChoices;
+			workflowWindowContext.FuncReadNames=RecordNameReader.Read;//NAMES: the claims and appointments run items are about, named
+			workflowWindowContext.ActionOpenRecord=x => BeginInvoke(() => OpenRecordName(x));//NAMES: a double-click on a run item
 			workflowWindowContext.FuncSelectPatient=() => {
 				FrmPatientSelect frmPatientSelect=new FrmPatientSelect();
 				frmPatientSelect.ShowDialog();

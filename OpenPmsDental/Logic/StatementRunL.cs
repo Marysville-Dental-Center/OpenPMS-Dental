@@ -98,12 +98,20 @@ namespace OpenPmsDental {
 			text+=Lan.g("FormBilling","Printed:")+" "+printed+"\r\n"
 				+Lan.g("FormBilling","Emailed:")+" "+emailed+"\r\n"
 				+Lan.g("FormBilling","SentElect:")+" "+sentElectronically;
-			string skipped=StatementRunText.GetSkippedText(workflowStatementRun,patNum => Lan.g("FormBilling","PatNum:")+" "+patNum,funcGetMode);
+			//NAMES: a skipped patient by name, not by number
+			Dictionary<long,string> dictNames=new Dictionary<long,string>();
+			string skipped=StatementRunText.GetSkippedText(workflowStatementRun,patNum => {
+				if(!dictNames.TryGetValue(patNum,out string? name)) {
+					name=Patients.GetNameLF(patNum);
+					dictNames[patNum]=name;
+				}
+				return name=="" ? Lan.g("FormBilling","a deleted patient") : name;
+			},funcGetMode);
 			if(skipped=="") {
 				MessageBox.Show(owner,text);
 			}
 			else {
-				text+="\r\n\r\n"+Lan.g("FormBilling","Would you like to see skipped patnums?");
+				text+="\r\n\r\n"+Lan.g("FormBilling","Would you like to see the skipped patients?");
 				if(MessageBox.Show(owner,text,"",MessageBoxButtons.YesNo)==DialogResult.Yes) {
 					using MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(skipped);
 					msgBoxCopyPaste.ShowDialog(owner);

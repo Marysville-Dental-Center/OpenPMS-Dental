@@ -58,6 +58,7 @@ reference when you need more. The screenshots show fictional data only.
 | [Release a planned appointment for scheduling](release-a-planned-appointment.md) | A planned visit booked online by the patient within the provider's options, or scheduled by staff with an urgency, and the releases followed in the tracker |
 | [Call a number from any window](call-a-number-from-any-window.md) | A click on a phone number anywhere in the program places the call through the softphone |
 | [Run billing charges through the OpenPMS API](run-billing-charges-through-the-openpms-api.md) | Repeating and recurring charges, the Family Balancer and dynamic payment plan charges run by the OpenPMS API, a card in doubt settled by a person |
+| [See which claim or patient an alert is about](see-which-record-an-alert-is-about.md) | Alerts and the Workflow window naming each claim by its patient, date, carrier, amount and status, and a double-click on a name opening it |
 | [Run a report for any period](run-a-report-for-any-period.md) | A report run for a day, a week, a month, a quarter, a year or any dates, and Reports > Standard giving one period to every report it opens |
 | [Send statements and age accounts](send-statements-and-age-accounts.md) | Statements made, e-mailed, sent and printed from print batches by the OpenPMS API from the Billing List, accounts aged, e-statement sign-ins kept by the API |
 

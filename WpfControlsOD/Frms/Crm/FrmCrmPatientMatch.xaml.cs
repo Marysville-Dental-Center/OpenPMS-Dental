@@ -138,7 +138,7 @@ namespace OpenPmsDental {
 			gridMatches.ListGridRows.Clear();
 			foreach(CommPatientCandidate commPatientCandidate in listCandidates) {
 				GridRow gridRow=new GridRow();
-				gridRow.Cells.Add(CommFormat.Clean(commPatientCandidate.Name,200)+" #"+commPatientCandidate.PatNum.ToString(CultureInfo.InvariantCulture));
+				gridRow.Cells.Add(CommFormat.Clean(commPatientCandidate.Name,200));//NAMES: the name; birth date and status tell same names apart
 				gridRow.Cells.Add(commPatientCandidate.Birthdate==null ? "" : commPatientCandidate.Birthdate.Value.ToString("d",CultureInfo.CurrentCulture));
 				gridRow.Cells.Add(commPatientCandidate.PatStatus??"");
 				gridRow.Cells.Add(string.Join(", ",commPatientCandidate.MatchedOn));

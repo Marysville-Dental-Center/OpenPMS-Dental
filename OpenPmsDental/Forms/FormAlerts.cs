@@ -34,6 +34,8 @@ namespace OpenPmsDental {
 		public string UpdateNotice="";
 		///<summary>UPDATE-CHECK: true when Open on the notice closed the window (ActionTypeCur OpenForm): the caller opens Help > Update.</summary>
 		public bool IsUpdateNoticeOpened;
+		///<summary>NAMES: the record whose name was double-clicked in the details (ActionTypeCur OpenForm): the caller opens it.</summary>
+		public RecordName RecordNameOpened;
 		#endregion Fields Public
 
 		#region Fields Private
@@ -51,6 +53,12 @@ namespace OpenPmsDental {
 		private List<WorkflowAlert> _listWorkflowAlertsProvider;
 		///<summary>CH-AUTO-2: Mine, made in Load when the window lists the API's alerts (under Resolve).</summary>
 		private OpenPmsDental.UI.CheckBox _checkMine;
+		///<summary>NAMES: the names of the records the workflow alerts name, read with them; empty until then (the texts keep their numbers).</summary>
+		private RecordNameBook _recordNameBook=RecordNameBook.Empty;
+		///<summary>NAMES: the names read so far; none before they are read (a window built without its initializers, as the galleries build it).</summary>
+		private RecordNameBook RecordNameBookShown => _recordNameBook??RecordNameBook.Empty;
+		///<summary>NAMES: the details shown, with where each name is in the box (the box's own character positions).</summary>
+		private List<RecordNameSpan> _listSpansDetail=new List<RecordNameSpan>();
 		#endregion Fields Private
 
 		#region Constructor
@@ -86,6 +94,7 @@ namespace OpenPmsDental {
 				MakeCheckMine();
 				SetWorkflowLine(AlertListWorkflow?.LineFirst??"");
 				FillGrid();
+				await ReadProgramNamesAsync();
 				await ReadWorkflowAlertsAsync();
 			}
 			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
@@ -97,6 +106,19 @@ namespace OpenPmsDental {
 		private void gridAlerts_CellClick(object sender,ODGridClickEventArgs e) {
 			_gridNum=e.Row;
 			UpdateButtons();
+		}
+
+		///<summary>NAMES: a double-click on a record's name in the details opens it (the claim in Edit Claim, the patient in Account, ...): the window
+		///closes and the main window opens it, as Open does.</summary>
+		private void textDetail_MouseDoubleClick(object sender,MouseEventArgs e) {
+			int index=textDetail.GetCharIndexFromPosition(e.Location);
+			RecordName recordName=_listSpansDetail.FirstOrDefault(x => index>=x.Start && index<x.Start+x.Length)?.RecordName;
+			if(recordName==null || !RecordNameOpen.CanOpen(recordName)) {
+				return;
+			}
+			RecordNameOpened=recordName;
+			ActionTypeCur=ActionType.OpenForm;
+			Close();
 		}
 
 		private async void butMarkAsRead_Click(object sender,EventArgs e) {
@@ -119,7 +141,7 @@ namespace OpenPmsDental {
 		private void butViewDetails_Click(object sender,EventArgs e) {
 			AlertListRow alertListRow=GetSelectedRow();
 			if(alertListRow?.Kind==AlertListKind.Workflow) {
-				MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(GetDetail(alertListRow));
+				MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(GetDetail(alertListRow).Text);
 				msgBoxCopyPaste.Show();
 				return;
 			}
@@ -196,10 +218,12 @@ namespace OpenPmsDental {
 			if(IsMineShown()) {
 				//CH-AUTO-2: Mine, the workflow alerts that wait for this user or the user's provider, nothing else
 				_listRows=AlertList.GetRows(new List<AlertItem>(),new List<AlertRead>(),
-					AlertList.GetMineAlerts(_listWorkflowAlerts,_listWorkflowAlertsProvider,AlertListWorkflow.Caller),x => x.Description,AlertListWorkflow.Caller);
+					AlertList.GetMineAlerts(_listWorkflowAlerts,_listWorkflowAlertsProvider,AlertListWorkflow.Caller),x => x.Description,AlertListWorkflow.Caller,
+					RecordNameBookShown);
 			}
 			else {
-				_listRows=AlertList.GetRows(ListAlertItems,ListAlertReads,_listWorkflowAlerts,x => AlertMenuItemHelper(x)+x.Description,AlertListWorkflow?.Caller);
+				_listRows=AlertList.GetRows(ListAlertItems,ListAlertReads,_listWorkflowAlerts,x => AlertMenuItemHelper(x)+x.Description,AlertListWorkflow?.Caller,
+					RecordNameBookShown);
 				if(!string.IsNullOrEmpty(UpdateNotice)) {
 					_listRows.Insert(0,AlertList.GetComputerRow(UpdateNotice));//UPDATE-CHECK: this computer's own notice, first
 				}
@@ -291,7 +315,7 @@ namespace OpenPmsDental {
 			butResolve.Enabled=false;
 			butAcknowledge.Enabled=true;
 			labelOpenForm.Text="";
-			textDetail.Text="";
+			SetDetail(new RecordNamedText("",new List<RecordNameSpan>()));
 			List<AlertListRow> listRowsSelected=gridMain.SelectedIndices.Where(x => x<_listRows.Count).Select(x => _listRows[x]).ToList();
 			label1.Text=Lan.g(this,AlertList.GetAcknowledgeNote(listRowsSelected));
 			if(listRowsSelected.Count!=1) {
@@ -314,14 +338,42 @@ namespace OpenPmsDental {
 					: AlertList.GetOpenTarget(alertListRow.WorkflowAlert).WindowName;
 				labelOpenForm.Text=Lan.g(this,"Window to open")+":\r\n"+Lan.g(this,window);//ALERTS-ONE: the window's name on its own line(s)
 			}
-			textDetail.Text=GetDetail(alertListRow);
+			SetDetail(GetDetail(alertListRow));
 		}
 
-		private string GetDetail(AlertListRow alertListRow) {
+		private RecordNamedText GetDetail(AlertListRow alertListRow) {
 			if(AlertListWorkflow==null) {
-				return AlertList.GetDetail(alertListRow,WorkflowTime.Utc,x => "");
+				return AlertList.GetNamedDetail(alertListRow,WorkflowTime.Utc,x => "",null,RecordNameBookShown);//the program's alerts' names too
 			}
-			return AlertList.GetDetail(alertListRow,AlertListWorkflow.Time,AlertListWorkflow.FuncUserName,AlertListWorkflow.Caller);
+			return AlertList.GetNamedDetail(alertListRow,AlertListWorkflow.Time,AlertListWorkflow.FuncUserName,AlertListWorkflow.Caller,RecordNameBookShown);
+		}
+
+		///<summary>NAMES: the details, each name of a record that opens underlined in the accent colour (a double-click opens it). The box keeps its
+		///lines with "\n" only, so the names' places are counted that way.</summary>
+		private void SetDetail(RecordNamedText recordNamedText) {
+			textDetail.Text=recordNamedText.Text.Replace("\r\n","\n");
+			_listSpansDetail=RecordNameOpen.ToSingleNewLines(recordNamedText);
+			foreach(RecordNameSpan recordNameSpan in _listSpansDetail.Where(x => RecordNameOpen.CanOpen(x.RecordName))) {
+				textDetail.Select(recordNameSpan.Start,recordNameSpan.Length);
+				using System.Drawing.Font fontUnderline=new System.Drawing.Font(textDetail.Font,textDetail.Font.Style|System.Drawing.FontStyle.Underline);
+				textDetail.SelectionFont=fontUnderline;
+				textDetail.SelectionColor=UiTheme.GetColor(EnumUiColor.Accent);
+			}
+			textDetail.Select(0,0);
+		}
+
+		///<summary>NAMES: the records the program's own alerts name by number ("PatNum: 2"), read off the UI thread and shown by their names.</summary>
+		private async System.Threading.Tasks.Task ReadProgramNamesAsync() {
+			List<(RecordKind kind,long num)> listRecords=AlertList.GetProgramRecords(ListAlertItems??new List<AlertItem>());
+			if(listRecords.Count==0) {
+				return;
+			}
+			RecordNameBook recordNameBook=await System.Threading.Tasks.Task.Run(() => RecordNameReader.Read(listRecords));
+			if(IsDisposed || recordNameBook.Count==0) {
+				return;
+			}
+			_recordNameBook=RecordNameBook.Merge(RecordNameBookShown,recordNameBook);
+			FillGrid();
 		}
 
 		///<summary>The line about the API's alerts under the detail ("" hides nothing: the line is empty); a failure in the danger colour.</summary>
@@ -350,11 +402,16 @@ namespace OpenPmsDental {
 				long provNum=IsMineShown() ? AlertListWorkflow.Caller?.ProvNum??0 : 0;
 				Func<long,AlertWorkflowRead> funcReadProvider=AlertListWorkflow.FuncReadProvider;
 				AlertWorkflowRead alertWorkflowReadProvider=null;
+				Func<IEnumerable<(RecordKind kind,long num)>,RecordNameBook> funcReadNames=AlertListWorkflow.FuncReadNames;
+				RecordNameBook recordNameBook=RecordNameBook.Empty;
 				AlertWorkflowRead alertWorkflowRead=await System.Threading.Tasks.Task.Run(() => {
 					AlertWorkflowRead alertWorkflowReadAll=funcRead();
 					if(provNum>0 && !alertWorkflowReadAll.IsEnded) {
 						alertWorkflowReadProvider=funcReadProvider(provNum);
 					}
+					//NAMES: the records the alerts name, read with them, off the UI thread
+					recordNameBook=AlertList.ReadNames(alertWorkflowReadAll.ListAlerts.Concat(alertWorkflowReadProvider?.ListAlerts??new List<WorkflowAlert>()),
+						funcReadNames);
 					return alertWorkflowReadAll;
 				});
 				if(IsDisposed) {
@@ -380,6 +437,9 @@ namespace OpenPmsDental {
 				}
 				if(alertWorkflowRead.Problem=="" || alertWorkflowRead.Problem==AlertList.LineMore) {
 					_listWorkflowAlerts=alertWorkflowRead.ListAlerts;
+				}
+				if(recordNameBook.Count>0) {
+					_recordNameBook=RecordNameBook.Merge(RecordNameBookShown,recordNameBook);
 				}
 				SetWorkflowLine(alertWorkflowRead.Problem!="" ? alertWorkflowRead.Problem : lineProvider);
 				FillGrid();

@@ -266,7 +266,7 @@ namespace ImagingCapture.Tests.Db {
 			string error;
 			CaptureAssignPlan plan=Filer().PlanAssign(entry,0,out error);
 			Assert.IsNotNull(plan,error);
-			StringAssert.EndsWith(CaptureRecoveryText.GetPatientLine(plan.Patient),"(PatNum "+_patientFrom.PatNum+", Archived)",
+			StringAssert.EndsWith(CaptureRecoveryText.GetPatientLine(plan.Patient),"Archived)",
 				"The confirmation does not look like the active chart's.");
 			CaptureFilingResult result=Filer().Assign(entry,0,0);
 			Assert.IsTrue(result.IsDone,result.Error);

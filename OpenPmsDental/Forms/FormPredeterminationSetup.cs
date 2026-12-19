@@ -75,7 +75,9 @@ namespace OpenPmsDental {
 				_listTaskListNums.Add(taskList.TaskListNum);
 			}
 			if(predetFollowUpSettings.TaskListNum>0 && !_listTaskListNums.Contains(predetFollowUpSettings.TaskListNum)) {
-				comboTaskList.Items.Add(Lan.g(this,"Task list")+" #"+predetFollowUpSettings.TaskListNum.ToString(CultureInfo.CurrentCulture));
+				//NAMES: a list not offered here, by its description; a deleted one says so
+				TaskList? taskListSaved=TaskLists.GetOne(predetFollowUpSettings.TaskListNum);
+				comboTaskList.Items.Add(taskListSaved==null ? Lan.g(this,"A deleted task list") : taskListSaved.Descript);
 				_listTaskListNums.Add(predetFollowUpSettings.TaskListNum);
 			}
 			comboTaskList.SelectedIndex=Math.Max(0,_listTaskListNums.IndexOf(predetFollowUpSettings.TaskListNum));

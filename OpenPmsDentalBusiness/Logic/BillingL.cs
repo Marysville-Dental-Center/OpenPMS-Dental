@@ -94,10 +94,12 @@ namespace OpenPmsDentalBusiness {
 			sendStatementsIO.LogWrite(message,LogLevel.Error);
 			if(sendStatementsIO.ListSkippedPatients.Count>0) {
 				//Modify original box to have yes/no buttons to see if they want to see who errored out
-				message+="\r\n\r\n"+Lans.g("FormBilling","Would you like to see skipped patnums?");
+				message+="\r\n\r\n"+Lans.g("FormBilling","Would you like to see the skipped patients?");
+				//NAMES (record-names.md, section 6): each skipped patient by name, not by number
+				Dictionary<long,string> dictNames=Patients.GetPatientNames(sendStatementsIO.ListSkippedPatients.Select(x => x.PatNum).Distinct().ToList());
 				string skippedPatNums=Lans.g("FormBilling","Skipped Patients...")+"\r\n"+string.Join("\r\n",sendStatementsIO.ListSkippedPatients
 					.OrderBy(x => (int)x.Reason)
-					.Select(x => $"{Lans.g("FormBilling","PatNum:")} {x.PatNum} ({x.Reason}) {x.Error}"));
+					.Select(x => $"{(dictNames.TryGetValue(x.PatNum,out string name) && name!="" ? name : Lans.g("FormBilling","a deleted patient"))} ({x.Reason}) {x.Error}"));
 				if(sendStatementsIO.FuncAskQuestion(message)) {
 					sendStatementsIO.ActionPrompt(skippedPatNums,true);
 				}

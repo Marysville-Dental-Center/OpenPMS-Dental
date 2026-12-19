@@ -230,7 +230,7 @@ namespace ImagingCapture.Tests {
 			Assert.IsTrue(model.BeginAssign());
 			Assert.AreEqual(CaptureRecoveryStep.ConfirmAssign,model.Step);
 			Assert.AreEqual("",model.ErrorText);
-			Assert.AreEqual("Patient: Jane Doe, born "+new DateTime(1980,1,2).ToShortDateString()+" (PatNum 42)",model.StepPatientText);
+			Assert.AreEqual("Patient: Jane Doe, born "+new DateTime(1980,1,2).ToShortDateString(),model.StepPatientText);//NAMES: no internal number
 			StringAssert.Contains(model.StepDetailsText,"It goes into Slot 3 (teeth 6) of the mount \"FMX\"");
 			Assert.AreEqual("Assign to Jane Doe",model.ConfirmText);
 			Assert.AreEqual(20,model.CategoryDefNum);
@@ -257,7 +257,7 @@ namespace ImagingCapture.Tests {
 			Assert.AreEqual("Find the patient to reassign it to first.",model.ErrorText);
 			Assert.AreEqual(0,_harness.RadiographStore.ListPatientsImported.Count);
 			Assert.IsTrue(model.SetReassignPatient(77));
-			Assert.AreEqual("Taken for: Patient unknown\r\nReassign to: John Roe, born "+new DateTime(1975,5,6).ToShortDateString()+" (PatNum 77)",
+			Assert.AreEqual("Taken for: Patient unknown\r\nReassign to: John Roe, born "+new DateTime(1975,5,6).ToShortDateString(),
 				model.StepPatientText);
 			Assert.AreEqual("Reassign to John Roe",model.ConfirmText);
 			Assert.IsFalse(model.Confirm("  "));
@@ -298,7 +298,7 @@ namespace ImagingCapture.Tests {
 			Assert.IsTrue(_harness.Store.ListAuthorizationChecks.All(x => x.Item2==_receivedAt));
 			_harness.Store.HashSetDenied.Clear();
 			Assert.IsTrue(model.BeginDiscard());
-			Assert.AreEqual("Bound patient: Doe, Jane (PatNum 42)",model.StepPatientText);
+			Assert.AreEqual("Bound patient: Doe, Jane",model.StepPatientText);//NAMES: the number in the details box only
 			Assert.IsTrue(model.Confirm(""));
 			Assert.AreEqual("Discarded.",model.ResultText);
 			Assert.AreEqual(0,_harness.Files.CountQuarantineFiles());

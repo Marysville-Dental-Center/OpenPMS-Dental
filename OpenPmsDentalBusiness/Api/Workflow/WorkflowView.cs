@@ -268,7 +268,78 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		}
 
 		///<summary>A run's items, or a patient's history (withJob: the job's name first).</summary>
-		public static WorkflowGrid GetItems(IEnumerable<WorkflowRunItem> enumerableItems,WorkflowTime workflowTime,Func<long?,string> funcPatientName,bool withJob) {
+		///<summary>NAMES (record-names.md, section 6): the records a run item is about, from its numbers (ClaimNum, AptNum, its Resource, PatNum), each
+		///with the words that name it in its detail ("claim 1234", "delivery 12") or none.</summary>
+		public static List<RecordReference> GetItemReferences(WorkflowRunItem workflowRunItem) {
+			List<(RecordKind kind,long num)> listKeys=new List<(RecordKind,long)>();
+			if((workflowRunItem.ClaimNum??0)>0) {
+				listKeys.Add((RecordKind.Claim,workflowRunItem.ClaimNum!.Value));
+			}
+			if((workflowRunItem.AptNum??0)>0) {
+				listKeys.Add((RecordKind.Appointment,workflowRunItem.AptNum!.Value));
+			}
+			(RecordKind kind,long num)? keyResource=AlertList.GetResourceKey(workflowRunItem.Resource);
+			if(keyResource!=null) {
+				listKeys.Add(keyResource.Value);
+			}
+			if((workflowRunItem.PatNum??0)>0) {
+				listKeys.Add((RecordKind.Patient,workflowRunItem.PatNum!.Value));
+			}
+			List<RecordReference> listReferencesApi=RecordNameText.FromApi(workflowRunItem.References?.Select(x => ((string?)x.Kind,x.Num,(string?)x.Text)),
+				workflowRunItem.ReasonDetail);
+			return RecordNameText.Combine(listReferencesApi,workflowRunItem.ReasonDetail,listKeys);
+		}
+
+		///<summary>NAMES: the names of the records the run items are about, read with funcRead (RecordNameReader.Read, off the UI thread); a delivery or
+		///a mailing named by its item's claim.</summary>
+		public static RecordNameBook ReadItemNames(IEnumerable<WorkflowRunItem> enumerableItems,Func<IEnumerable<(RecordKind kind,long num)>,RecordNameBook> funcRead) {
+			List<WorkflowRunItem> listItems=enumerableItems.ToList();
+			List<(RecordKind kind,long num)> listRecords=listItems.SelectMany(x => GetItemReferences(x)).Select(x => (x.Kind,x.Num)).Distinct().ToList();
+			if(listRecords.Count==0) {
+				return RecordNameBook.Empty;
+			}
+			RecordNameBook recordNameBook=funcRead(listRecords);
+			foreach(WorkflowRunItem workflowRunItem in listItems.Where(x => (x.ClaimNum??0)>0)) {
+				(RecordKind kind,long num)? keyResource=AlertList.GetResourceKey(workflowRunItem.Resource);
+				if(keyResource!=null && (keyResource.Value.kind==RecordKind.Delivery || keyResource.Value.kind==RecordKind.Mailing)) {
+					RecordNameReader.NameSendingByClaim(recordNameBook,keyResource.Value.kind,keyResource.Value.num,workflowRunItem.ClaimNum!.Value);
+				}
+			}
+			return recordNameBook;
+		}
+
+		///<summary>NAMES: the record a double-click on a run item opens: its claim, else its appointment, else the delivery or mailing, else its
+		///patient; null when none of them opens (or their names were not read).</summary>
+		public static RecordName? GetItemRecord(WorkflowRunItem workflowRunItem,RecordNameBook recordNameBook) {
+			List<RecordReference> listReferences=GetItemReferences(workflowRunItem);
+			foreach(RecordKind recordKind in new[] { RecordKind.Claim,RecordKind.Appointment,RecordKind.Procedure,RecordKind.Task,RecordKind.Payment,
+				RecordKind.Delivery,RecordKind.Mailing,RecordKind.Patient })
+			{
+				foreach(RecordReference recordReference in listReferences.Where(x => x.Kind==recordKind)) {
+					RecordName? recordName=recordNameBook.Get(recordReference.Kind,recordReference.Num);
+					if(RecordNameOpen.CanOpen(recordName)) {
+						return recordName;
+					}
+				}
+			}
+			return null;
+		}
+
+		///<summary>NAMES: the About cell: the record the item is about besides its patient (a claim, an appointment, a delivery), by its short name
+		///without its leading words; "" when there is none or it was not read.</summary>
+		public static string GetItemAbout(WorkflowRunItem workflowRunItem,RecordNameBook recordNameBook) {
+			foreach(RecordReference recordReference in GetItemReferences(workflowRunItem).Where(x => x.Kind!=RecordKind.Patient)) {
+				RecordName? recordName=recordNameBook.Get(recordReference.Kind,recordReference.Num);
+				if(recordName!=null) {
+					return recordName.Subject;
+				}
+			}
+			return "";
+		}
+
+		public static WorkflowGrid GetItems(IEnumerable<WorkflowRunItem> enumerableItems,WorkflowTime workflowTime,Func<long?,string> funcPatientName,bool withJob,
+			RecordNameBook? recordNameBook=null)
+		{
 			WorkflowGrid workflowGrid=new WorkflowGrid();
 			//A patient's history (withJob) names the job instead of the patient, who is the window's.
 			if(withJob) {
@@ -277,6 +348,9 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			workflowGrid.Column("When",130);
 			if(!withJob) {
 				workflowGrid.Column("Patient",150);
+			}
+			if(recordNameBook!=null) {
+				workflowGrid.Column("About",220);//NAMES: the claim or the appointment the item is about
 			}
 			workflowGrid.Column("Step",90).Column("Channel",70).Column("Sent to",140).Column("Outcome",80)
 				.Column("Reason",140).Column("Detail",200);
@@ -291,12 +365,19 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 				if(!withJob) {
 					listCells.Add(funcPatientName(workflowRunItem.PatNum));
 				}
+				if(recordNameBook!=null) {
+					listCells.Add(GetItemAbout(workflowRunItem,recordNameBook));
+				}
 				listCells.Add(ApiTransport.CleanText(workflowRunItem.Step,40));
 				listCells.Add(Words(workflowRunItem.Channel));
 				listCells.Add(ApiTransport.CleanText(workflowRunItem.Recipient,100));
 				listCells.Add(Words(workflowRunItem.Outcome));
 				listCells.Add(workflowRunItem.Reason=="None" ? "" : Words(workflowRunItem.Reason));
-				listCells.Add(ApiTransport.CleanText(workflowRunItem.ReasonDetail,500));
+				string detail=ApiTransport.CleanText(workflowRunItem.ReasonDetail,500);
+				if(recordNameBook!=null) {
+					detail=RecordNameText.Render(detail,GetItemReferences(workflowRunItem),recordNameBook,isShort:true).Text;
+				}
+				listCells.Add(detail);
 				WorkflowGridRow workflowGridRow=workflowGrid.Add(workflowRunItem,listCells.ToArray());
 				workflowGridRow.IsDanger=workflowRunItem.Outcome=="Failed";
 			}

@@ -1,0 +1,293 @@
+// NAMES (docs/specs/record-names.md): a record of the practice named the way staff know it (a claim by its patient, date of service, carrier
+// and which insurance, amount and status), never by its internal number. The names are made here, for the screen; texts that are stored or
+// logged keep the numbers.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using CodeBase;
+
+namespace OpenPmsDentalBusiness {
+	///<summary>NAMES: the kinds of record a text may name by number.</summary>
+	public enum RecordKind {
+		Claim,
+		Patient,
+		Procedure,
+		Appointment,
+		Task,
+		TaskList,
+		Delivery,
+		Mailing,
+		Era,
+		Payment,
+		InsPlan,
+		Carrier,
+		Provider,
+		User,
+		Clearinghouse,
+	}
+
+	///<summary>NAMES: a record a text names: its kind and number, and the exact words in the text that name it ("claim 1234", "claims 1240, 1241"
+	///is one reference per number, each with its own number's words). Text is "" for the record a text is about without naming it (an alert's
+	///key).</summary>
+	public sealed class RecordReference {
+		public RecordKind Kind { get; }
+		public long Num { get; }
+		public string Text { get; }
+
+		public RecordReference(RecordKind recordKind,long num,string text="") {
+			Kind=recordKind;
+			Num=num;
+			Text=text??"";
+		}
+	}
+
+	///<summary>NAMES: a record's names: Short for a list's row ("Sampleton, Alex, 06/10/2026, Example Dental Benefits"), Full for the details and
+	///messages. IsFound false: the record is gone and both say so by its kind.</summary>
+	public sealed class RecordName {
+		public RecordKind Kind { get; }
+		public long Num { get; }
+		public string Short { get; }
+		public string Full { get; }
+		public bool IsFound { get; }
+		///<summary>The patient the record belongs to, 0 when none: a double-click on a claim or an appointment opens it with its patient.</summary>
+		public long PatNum { get; }
+		///<summary>For a list's row after its title ("An unpaid claim needs a follow-up: Sampleton, Alex, 06/10/2026, Example Dental Benefits"): the
+		///short name without its leading words.</summary>
+		public string Subject { get; }
+
+		public RecordName(RecordKind recordKind,long num,string nameShort,string nameFull,bool isFound,long patNum=0,string? subject=null) {
+			Kind=recordKind;
+			Num=num;
+			Short=nameShort;
+			Full=nameFull;
+			IsFound=isFound;
+			PatNum=patNum;
+			Subject=subject??nameShort;
+		}
+	}
+
+	///<summary>NAMES: the names read for one screen, by kind and number.</summary>
+	public sealed class RecordNameBook {
+		private readonly Dictionary<(RecordKind,long),RecordName> _dictNames=new Dictionary<(RecordKind,long),RecordName>();
+
+		public static readonly RecordNameBook Empty=new RecordNameBook();
+
+		public void Add(RecordName recordName) {
+			_dictNames[(recordName.Kind,recordName.Num)]=recordName;
+		}
+
+		///<summary>The record's names; null when they were not read (the text then keeps its number).</summary>
+		public RecordName? Get(RecordKind recordKind,long num) {
+			return _dictNames.TryGetValue((recordKind,num),out RecordName? recordName) ? recordName : null;
+		}
+
+		public int Count => _dictNames.Count;
+
+		///<summary>A new book with both books' names (the second's win), for a list read in pages.</summary>
+		public static RecordNameBook Merge(RecordNameBook recordNameBookFirst,RecordNameBook recordNameBookSecond) {
+			RecordNameBook recordNameBook=new RecordNameBook();
+			foreach(RecordName recordName in recordNameBookFirst._dictNames.Values.Concat(recordNameBookSecond._dictNames.Values)) {
+				recordNameBook.Add(recordName);
+			}
+			return recordNameBook;
+		}
+	}
+
+	///<summary>NAMES: what a claim is named from, read from the practice database (RecordNameReader) or given by a test.</summary>
+	public sealed class ClaimNameFacts {
+		public long ClaimNum { get; set; }
+		public long PatNum { get; set; }
+		public string PatientName { get; set; }="";
+		public DateTime DateService { get; set; }
+		///<summary>The claim's ClaimType: P, S, PreAuth, Other, Cap.</summary>
+		public string ClaimType { get; set; }="";
+		public string CarrierName { get; set; }="";
+		public double ClaimFee { get; set; }
+		///<summary>The claim's ClaimStatus letter: U, H, W, P, S, R, I.</summary>
+		public string ClaimStatus { get; set; }="";
+		public DateTime DateSent { get; set; }
+		public DateTime DateReceived { get; set; }
+	}
+
+	public static class RecordNames {
+		///<summary>The word a text uses for the kind, singular ("claim"); a gone record is named "a deleted claim".</summary>
+		public static string GetKindWord(RecordKind recordKind) {
+			switch(recordKind) {
+				case RecordKind.TaskList: return "task list";
+				case RecordKind.Era: return "ERA";
+				case RecordKind.InsPlan: return "insurance plan";
+				default: return recordKind.ToString().ToLowerInvariant();
+			}
+		}
+
+		///<summary>The name of a record that is gone: "a deleted claim".</summary>
+		public static RecordName GetGone(RecordKind recordKind,long num) {
+			string name=Lans.g("RecordNames","a deleted")+" "+Lans.g("RecordNames",GetKindWord(recordKind));
+			return new RecordName(recordKind,num,name,name,isFound:false);
+		}
+
+		///<summary>A claim: "the claim of Sampleton, Alex, 06/10/2026, Example Dental Benefits (primary), $412.00, Sent 06/12/2026"; a
+		///preauthorization "the preauthorization of ..." and no date of service when it has none. Short, for a list: the patient, the date of service
+		///and the carrier.</summary>
+		public static RecordName GetClaimName(ClaimNameFacts claimNameFacts) {
+			bool isPreAuth=claimNameFacts.ClaimType=="PreAuth";
+			List<string> listShort=new List<string>();
+			if(claimNameFacts.PatientName!="") {
+				listShort.Add(claimNameFacts.PatientName);
+			}
+			if(claimNameFacts.DateService.Year>1880) {
+				listShort.Add(claimNameFacts.DateService.ToShortDateString());
+			}
+			string which=GetWhichInsurance(claimNameFacts.ClaimType);
+			string carrier=claimNameFacts.CarrierName.Trim();
+			if(carrier!="") {
+				listShort.Add(carrier);
+			}
+			List<string> listFull=new List<string>(listShort);
+			if(carrier!="" && which!="") {
+				listFull[listFull.Count-1]=carrier+" ("+which+")";
+			}
+			else if(which!="") {
+				listFull.Add(which);
+			}
+			listFull.Add(claimNameFacts.ClaimFee.ToString("c",CultureInfo.CurrentCulture));
+			string status=GetClaimStatusText(claimNameFacts);
+			if(status!="") {
+				listFull.Add(status);
+			}
+			string kind=Lans.g("RecordNames",isPreAuth ? "the preauthorization of" : "the claim of");
+			return new RecordName(RecordKind.Claim,claimNameFacts.ClaimNum,kind+" "+string.Join(", ",listShort),kind+" "+string.Join(", ",listFull),
+				isFound:true,claimNameFacts.PatNum,(isPreAuth ? Lans.g("RecordNames","preauthorization")+" " : "")+string.Join(", ",listShort));
+		}
+
+		///<summary>Which insurance a claim is to, as the Account module names it: primary, secondary, preauthorization's own, other, capitation.</summary>
+		public static string GetWhichInsurance(string claimType) {
+			switch(claimType) {
+				case "P": return Lans.g("RecordNames","primary");
+				case "S": return Lans.g("RecordNames","secondary");
+				case "Other": return Lans.g("RecordNames","other");
+				case "Cap": return Lans.g("RecordNames","capitation");
+				default: return "";
+			}
+		}
+
+		///<summary>A claim's status as the Account module shows it, with its date where it has one: "Sent 06/12/2026", "Received 07/01/2026",
+		///"Unsent", "Waiting to Send", "Hold Until Prior Received", "Hold for In Process", "Probably Sent".</summary>
+		public static string GetClaimStatusText(ClaimNameFacts claimNameFacts) {
+			switch(claimNameFacts.ClaimStatus) {
+				case "U": return Lans.g("RecordNames","Unsent");
+				case "W": return Lans.g("RecordNames","Waiting to Send");
+				case "H": return Lans.g("RecordNames",ClaimReceiveRelated.HOLD_UNTIL_PRIOR_RECEIVED);
+				case "I": return Lans.g("RecordNames","Hold for In Process");
+				case "P": return Lans.g("RecordNames","Probably Sent");
+				case "S":
+					return Lans.g("RecordNames","Sent")+(claimNameFacts.DateSent.Year>1880 ? " "+claimNameFacts.DateSent.ToShortDateString() : "");
+				case "R":
+					return Lans.g("RecordNames","Received")+(claimNameFacts.DateReceived.Year>1880 ? " "+claimNameFacts.DateReceived.ToShortDateString() : "");
+				default: return "";
+			}
+		}
+
+		///<summary>A procedure: "D2391 #30 O, 06/30/2026, Sampleton, Alex" (the tooth and surfaces when it has them; the date when it is set).</summary>
+		public static RecordName GetProcedureName(long procNum,string procCode,string tooth,string surfaces,DateTime dateProc,string patientName,long patNum) {
+			string what=procCode.Trim();
+			if(tooth.Trim()!="") {
+				what+=" #"+tooth.Trim();
+			}
+			if(surfaces.Trim()!="") {
+				what+=" "+surfaces.Trim();
+			}
+			List<string> listParts=new List<string> { what };
+			if(dateProc.Year>1880) {
+				listParts.Add(dateProc.ToShortDateString());
+			}
+			if(patientName!="") {
+				listParts.Add(patientName);
+			}
+			string name=Lans.g("RecordNames","the procedure")+" "+string.Join(", ",listParts.Where(x => x!=""));
+			return new RecordName(RecordKind.Procedure,procNum,name,name,isFound:true,patNum);
+		}
+
+		///<summary>An appointment: "the appointment of Sampleton, Alex, 12/21/2026 10:00 AM" (an unscheduled one without its time).</summary>
+		public static RecordName GetAppointmentName(long aptNum,string patientName,DateTime dateTimeApt,long patNum) {
+			List<string> listParts=new List<string>();
+			if(patientName!="") {
+				listParts.Add(patientName);
+			}
+			if(dateTimeApt.Year>1880) {
+				listParts.Add(dateTimeApt.ToShortDateString()+" "+dateTimeApt.ToShortTimeString());
+			}
+			string name=Lans.g("RecordNames","the appointment of")+" "+string.Join(", ",listParts);
+			return new RecordName(RecordKind.Appointment,aptNum,name,name,isFound:true,patNum,string.Join(", ",listParts));
+		}
+
+		///<summary>A task: its text's first line, up to 60 characters, in quotes: the task "Call the payer about the crown".</summary>
+		public static RecordName GetTaskName(long taskNum,string description,long patNum) {
+			string line=GetFirstLine(description,60);
+			string name=line=="" ? Lans.g("RecordNames","a task with no text") : Lans.g("RecordNames","the task")+" \""+line+"\"";
+			return new RecordName(RecordKind.Task,taskNum,name,name,isFound:true,patNum);
+		}
+
+		///<summary>An ERA: "the ERA from Example Dental Plan of 12/18/2026" (the payer as the ERA names it).</summary>
+		public static RecordName GetEraName(long etransNum,string payerName,DateTime dateTimeTrans) {
+			List<string> listParts=new List<string> { Lans.g("RecordNames","the ERA") };
+			if(payerName.Trim()!="") {
+				listParts.Add(Lans.g("RecordNames","from")+" "+payerName.Trim());
+			}
+			if(dateTimeTrans.Year>1880) {
+				listParts.Add(Lans.g("RecordNames","of")+" "+dateTimeTrans.ToShortDateString());
+			}
+			string name=string.Join(" ",listParts);
+			return new RecordName(RecordKind.Era,etransNum,name,name,isFound:true);
+		}
+
+		///<summary>A patient's payment: "the payment of Sampleton, Alex, $120.00, 12/01/2026".</summary>
+		public static RecordName GetPaymentName(long payNum,string patientName,double amount,DateTime datePay,long patNum) {
+			List<string> listParts=new List<string>();
+			if(patientName!="") {
+				listParts.Add(patientName);
+			}
+			listParts.Add(amount.ToString("c",CultureInfo.CurrentCulture));
+			if(datePay.Year>1880) {
+				listParts.Add(datePay.ToShortDateString());
+			}
+			string name=Lans.g("RecordNames","the payment of")+" "+string.Join(", ",listParts);
+			return new RecordName(RecordKind.Payment,payNum,name,name,isFound:true,patNum);
+		}
+
+		///<summary>A record named by its own name (a patient, a carrier, a provider, a user, a clearinghouse, a task list, an insurance plan).</summary>
+		public static RecordName GetPlainName(RecordKind recordKind,long num,string name,long patNum=0) {
+			string nameClean=name.Trim();
+			if(nameClean=="") {
+				nameClean=Lans.g("RecordNames","a")+" "+Lans.g("RecordNames",GetKindWord(recordKind))+" "+Lans.g("RecordNames","with no name");
+			}
+			return new RecordName(recordKind,num,nameClean,nameClean,isFound:true,patNum);
+		}
+
+		///<summary>A delivery or a mailing, named by the claim it sends when that is known ("the delivery of the claim of ..."), else by its kind.</summary>
+		public static RecordName GetSendingName(RecordKind recordKind,long num,RecordName? recordNameClaim) {
+			string kind=Lans.g("RecordNames",recordKind==RecordKind.Mailing ? "the mailing" : "the delivery");
+			if(recordNameClaim==null || !recordNameClaim.IsFound) {
+				return new RecordName(recordKind,num,kind,kind,isFound:true);
+			}
+			return new RecordName(recordKind,num,kind+" "+Lans.g("RecordNames","of")+" "+recordNameClaim.Short,
+				kind+" "+Lans.g("RecordNames","of")+" "+recordNameClaim.Full,isFound:true,recordNameClaim.PatNum,recordNameClaim.Subject);
+		}
+
+		///<summary>The first line of a text, cleaned of control characters, at most maxLength characters (an ellipsis when cut).</summary>
+		public static string GetFirstLine(string? text,int maxLength) {
+			if(string.IsNullOrEmpty(text)) {
+				return "";
+			}
+			string line=text!.Replace("\r\n","\n").Split('\n').Select(x => x.Trim()).FirstOrDefault(x => x!="")??"";
+			line=new string(line.Where(x => !char.IsControl(x)).ToArray());
+			if(line.Length>maxLength) {
+				line=line.Substring(0,maxLength-1).TrimEnd()+"…";
+			}
+			return line;
+		}
+	}
+}

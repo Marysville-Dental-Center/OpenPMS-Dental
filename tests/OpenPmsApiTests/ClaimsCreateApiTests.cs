@@ -238,5 +238,28 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("payment_entered",ex.Code);
 			Assert.AreEqual("Not allowed to cancel because an insurance payment was entered.",B.ClaimsAreaRouted.GetUserText(ex));
 		}
+
+		[TestMethod]
+		public void Refusal_WithReferences_NamesTheClaim_KeepsTheNumberForSupport() {
+			//NAMES (docs/specs/record-names.md, section 8): Problem.references, checked: an unknown kind and words not in the text are left out.
+			Fake.Answer("cancelNewClaim",call => {
+				FakeAnswer fakeAnswer=FakeClaimsApi.Problem(409,"payment_entered","Not allowed to cancel claim 81: an insurance payment was entered.",null);
+				JsonNode problem=JsonNode.Parse(fakeAnswer.Body)!;
+				problem["references"]=JsonNode.Parse("[{\"kind\":\"Claim\",\"num\":81,\"text\":\"claim 81\"},{\"kind\":\"Spaceship\",\"num\":3,\"text\":\"claim 81\"},"
+					+"{\"kind\":\"Claim\",\"num\":82,\"text\":\"claim 82\"}]");
+				fakeAnswer.Body=problem.ToJsonString();
+				return fakeAnswer;
+			});
+			ApiException ex=Assert.ThrowsExactly<ApiException>(() => ApiClaims.CancelNewClaim(81));
+			Assert.AreEqual(1,ex.References.Count);
+			StringAssert.Contains(ex.ToLogLine(),"payment_entered");
+			Assert.IsFalse(ex.ToLogLine().Contains("Sampleton"),"the log keeps numbers only");
+			B.RecordNameBook recordNameBook=new B.RecordNameBook();
+			recordNameBook.Add(B.RecordNames.GetClaimName(new B.ClaimNameFacts { ClaimNum=81,PatNum=7,PatientName="Sampleton, Alex",DateService=new DateTime(2026,6,10),
+				ClaimType="P",CarrierName="Example Dental Benefits",ClaimFee=412,ClaimStatus="S",DateSent=new DateTime(2026,6,12) }));
+			string text=B.ClaimsAreaRouted.GetUserText(ex,x => recordNameBook);
+			StringAssert.StartsWith(text,"Not allowed to cancel the claim of Sampleton, Alex, ");
+			StringAssert.EndsWith(text,"Numbers: claim 81.");
+		}
 	}
 }

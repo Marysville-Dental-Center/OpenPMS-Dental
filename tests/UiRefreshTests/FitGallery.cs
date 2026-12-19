@@ -757,7 +757,10 @@ namespace UiRefreshTests {
 				return root;
 			}
 			//CH-AUTO-2: the Alerts window as the work list (ChAuto2Gallery fills it after the font pass).
-			if(window==ChAuto2Gallery.WINDOW && (state==ChAuto2Gallery.STATE_ALL || state==ChAuto2Gallery.STATE_MINE)) {
+			//NAMES: the same window with the records' names (names) and its before (names-before)
+			if(window==ChAuto2Gallery.WINDOW && (state==ChAuto2Gallery.STATE_ALL || state==ChAuto2Gallery.STATE_MINE
+				|| state==ChAuto2Gallery.STATE_NAMES || state==ChAuto2Gallery.STATE_NAMES_BEFORE))
+			{
 				return root;
 			}
 			//CH-RETRY: Claims to Send's Failed with the retry buttons (ClaimRetryGallery fills it after the font pass).

@@ -27,6 +27,9 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>CLAIMS-MOVE-4: the problem's detail, kept only for the codes whose detail the specification says is the program's words for staff
 		///(ApiTransport.CodesWithUserDetail: claim_not_made), cleaned and bounded; for the message shown, never logged. "" otherwise.</summary>
 		public string UserDetail { get; internal set; }="";
+		///<summary>NAMES (record-names.md, section 8): the records the problem's texts name by number (Problem.references), checked; shown by their
+		///names where the refusal is shown to staff (ClaimsAreaRouted.GetUserText), never logged with names.</summary>
+		public IReadOnlyList<RecordReference> References { get; internal set; }=Array.Empty<RecordReference>();
 
 		public ApiException(string operationId,int status,string code,string requestId,string message,int? retryAfterSeconds=null,Exception? inner=null)
 			:base(message,inner)

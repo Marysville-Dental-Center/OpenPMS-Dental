@@ -110,7 +110,8 @@ namespace ForkMigrationTests {
 
 		[TestMethod]
 		public void Texts_SayWhatToDo() {
-			StringAssert.Contains(PatientEmailRule.GetMessage("Doe","Jane",42),"Doe, Jane (PatNum 42)");
+			StringAssert.Contains(PatientEmailRule.GetMessage("Doe","Jane",new DateTime(1980,1,2)),"Doe, Jane, born "+new DateTime(1980,1,2).ToShortDateString()+". ");
+			Assert.IsFalse(PatientEmailRule.GetMessage("Doe","Jane",DateTime.MinValue).Contains("born"),"NAMES: no birth date entered, the name alone");
 			string intro=PatientEmailSharedText.GetIntro(isUpgrade:true,2,5);
 			StringAssert.Contains(intro,"5 patients share 2 e-mail address(es).");
 			StringAssert.Contains(intro,"Nothing was changed.");

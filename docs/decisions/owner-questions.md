@@ -2305,6 +2305,14 @@ Income's More Options); what "customized" means: "Any dates on every report". De
 Asked to build or see mocks first: "Mocks first"; the first day of the week: "Windows' setting (Recommended)". Shown the mocks
 ([rpt-period-mocks](../specs/rpt-period-mocks/README.md)): "Build it (Recommended)".
 
+## Records named the way staff know them, not by their number (2026-12-19)
+
+The owner: "program refers to claim numbers, but it's hard for staff to figure out which claim it actual is. Fix this UX", then "in
+alerts", then "not limited to alerts, look broarder. Make it easier for staff to connect things. based on ID is not ideal". Asked on cards
+how a claim is named: "Patient name, Date of service, Carrier and which insurance, Claim amount and status"; whether the internal number
+still shows: "In the details only (Recommended)"; whether a named claim opens: "Yes, double-click opens"; mocks or build: "Build it".
+Design: [record-names.md](../specs/record-names.md).
+
 ## FB-4e: G-FB4E approved; no fix release (2026-12-19)
 
 The staff's report after 0.5 ([fb4-revisions.md](../specs/fb4-revisions.md#8-fb-4e-the-staffs-follow-up), a35cdc504). Asked on cards

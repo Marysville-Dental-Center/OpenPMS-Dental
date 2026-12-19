@@ -157,7 +157,7 @@ namespace ForkMigrationTests {
 		[TestMethod]
 		public void Patients_DuplicateEmail_IsTheRulesMessage_ExceptForTheExemptStatuses() {
 			Patient patient=NewPatient("kept.dup@example.test");
-			string expected=PatientEmailRule.GetMessage(patient.LName,patient.FName,patient.PatNum);
+			string expected=PatientEmailRule.GetMessage(patient.LName,patient.FName,patient.Birthdate);
 			//Insert: a second patient with the address, active or not, and in another case.
 			foreach(PatientStatus patientStatus in new[] { PatientStatus.Patient,PatientStatus.Inactive,PatientStatus.Prospective,PatientStatus.Deceased }) {
 				Patient patientSecond=new Patient { LName="Portalkeptdup",FName="Synthetic",Email="Kept.Dup@example.test",PatStatus=patientStatus };

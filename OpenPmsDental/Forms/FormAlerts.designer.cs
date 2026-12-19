@@ -32,7 +32,7 @@ namespace OpenPmsDental{
 			this.butAcknowledge = new OpenPmsDental.UI.Button();
 			this.label1 = new System.Windows.Forms.Label();
 			this.butResolve = new OpenPmsDental.UI.Button();
-			this.textDetail = new System.Windows.Forms.TextBox();
+			this.textDetail = new System.Windows.Forms.RichTextBox();
 			this.labelWorkflow = new System.Windows.Forms.Label();
 			this.SuspendLayout();
 			// 
@@ -144,10 +144,12 @@ namespace OpenPmsDental{
 			this.textDetail.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left) 
             | System.Windows.Forms.AnchorStyles.Right)));
 			this.textDetail.Location = new System.Drawing.Point(8, 457);
+			this.textDetail.DetectUrls = false;
 			this.textDetail.Multiline = true;
 			this.textDetail.Name = "textDetail";
 			this.textDetail.ReadOnly = true;
-			this.textDetail.ScrollBars = System.Windows.Forms.ScrollBars.Vertical;
+			this.textDetail.ScrollBars = System.Windows.Forms.RichTextBoxScrollBars.Vertical;
+			this.textDetail.MouseDoubleClick += new System.Windows.Forms.MouseEventHandler(this.textDetail_MouseDoubleClick);
 			this.textDetail.Size = new System.Drawing.Size(755, 96);
 			this.textDetail.TabIndex = 11;
 			// 
@@ -193,7 +195,7 @@ namespace OpenPmsDental{
 		private UI.Button butAcknowledge;
 		private System.Windows.Forms.Label label1;
 		private UI.Button butResolve;
-		private System.Windows.Forms.TextBox textDetail;
+		private System.Windows.Forms.RichTextBox textDetail;
 		private System.Windows.Forms.Label labelWorkflow;
 	}
 }

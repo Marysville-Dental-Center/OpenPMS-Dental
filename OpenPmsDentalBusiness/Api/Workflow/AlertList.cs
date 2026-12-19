@@ -191,6 +191,8 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		public bool IsDanger { get; set; }
 		public AlertItem? AlertItem { get; set; }
 		public WorkflowAlert? WorkflowAlert { get; set; }
+		///<summary>NAMES: a program alert's description as stored, with its numbers (Description has the names).</summary>
+		public string DescriptionStored { get; set; }="";
 	}
 
 	///<summary>What the Alerts menu shows: the text after "Alerts", whether it is red, and the line the Alerts window shows about the API's alerts
@@ -235,6 +237,8 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		public Func<long,AlertWorkflowRead> FuncReadProvider { get; set; }=x => new AlertWorkflowRead();
 		///<summary>Acknowledges (false) or resolves (true) the alerts with one optional note; on the UI thread. True when they were.</summary>
 		public Func<List<WorkflowAlert>,bool,bool> FuncAct { get; set; }=(x,y) => false;
+		///<summary>NAMES: reads the names of the records the alerts name (RecordNameReader.Read), called off the UI thread; none by default.</summary>
+		public Func<IEnumerable<(RecordKind kind,long num)>,RecordNameBook> FuncReadNames { get; set; }=x => RecordNameBook.Empty;
 		///<summary>The menu's line about the API's alerts when the window opens (the poll could not read them, or the session ended).</summary>
 		public string LineFirst { get; set; }="";
 		///<summary>OS-ALERTS: the signed-in user, for the alerts with a recipient (who sees them, who may acknowledge them). Null: only the alerts with
@@ -279,6 +283,9 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		private static readonly Regex _regexResource=new Regex(@"^(?:/api/v1)?/(clearinghouse/deliveries|clearinghouse/batches|clearinghouse/payers|workflow/runs"
 			+@"|workflow/jobs|maintitems|supplies|providers)/([1-9][0-9]{0,18})$",RegexOptions.CultureInvariant);
 		///<summary>OS-VENDOR: the program links' resources (a payment, a program link, CareCredit's rows with or without a row's number).</summary>
+		///<summary>NAMES: a Resource naming one record of the practice (/claims/{n}, /patients/{n}, ...).</summary>
+		private static readonly Regex _regexResourceRecord=new Regex(@"^(?:/api/v1)?/(claims|patients|appointments|procedures|tasks|payments|clearinghouse/deliveries|clearinghouse/mailings)/([1-9][0-9]{0,18})$",
+			RegexOptions.CultureInvariant,TimeSpan.FromSeconds(1));
 		private static readonly Regex _regexResourceVendor=new Regex(@"^(?:/api/v1)?/(?:(payments|programlinks)/([1-9][0-9]{0,18})"
 			+@"|(carecredit/responses)(?:/[1-9][0-9]{0,18})?)$",RegexOptions.CultureInvariant);
 
@@ -361,14 +368,17 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		///words it), then the workflow alerts not resolved that are for this user (IsForCaller; OS-ALERTS), open ones first (the API's order kept
 		///within each), as W and their number.</summary>
 		public static List<AlertListRow> GetRows(IList<AlertItem> listAlertItems,IList<AlertRead> listAlertReads,IEnumerable<WorkflowAlert>? enumerableWorkflowAlerts,
-			Func<AlertItem,string> funcProgramDescription,AlertRecipientCaller? alertRecipientCaller=null)
+			Func<AlertItem,string> funcProgramDescription,AlertRecipientCaller? alertRecipientCaller=null,RecordNameBook? recordNameBook=null)
 		{
 			List<AlertListRow> listRows=new List<AlertListRow>();
 			HashSet<long> hashSetRead=new HashSet<long>(listAlertReads.Select(x => x.AlertItemNum));
 			for(int i=0;i<listAlertItems.Count;i++) {
 				AlertItem alertItem=listAlertItems[i];
+				string description=funcProgramDescription(alertItem);
 				listRows.Add(new AlertListRow { Kind=AlertListKind.Program,Number=(i+1).ToString(CultureInfo.CurrentCulture),
-					Read=hashSetRead.Contains(alertItem.AlertItemNum) ? "X" : "",From=FromProgram,Description=funcProgramDescription(alertItem),AlertItem=alertItem });
+					Read=hashSetRead.Contains(alertItem.AlertItemNum) ? "X" : "",From=FromProgram,AlertItem=alertItem,DescriptionStored=description,
+					//NAMES: "PatNum: 2" named, when the names were read
+					Description=RecordNameText.Render(description,RecordNameText.FindLabelled(description),recordNameBook??RecordNameBook.Empty,isShort:true).Text });
 			}
 			if(enumerableWorkflowAlerts==null) {
 				return listRows;
@@ -378,7 +388,7 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			foreach(WorkflowAlert workflowAlert in listWorkflowAlerts.Where(x => x.State=="Open").Concat(listWorkflowAlerts.Where(x => x.State!="Open"))) {
 				listRows.Add(new AlertListRow { Kind=AlertListKind.Workflow,Number="W"+workflowAlert.AlertNum.ToString(CultureInfo.InvariantCulture),
 					Read=workflowAlert.State=="Acknowledged" ? ReadAcknowledged : "",From=FromWorkflow,For=GetForText(workflowAlert,alertRecipientCaller),
-					Description=GetWorkflowDescription(workflowAlert),
+					Description=GetWorkflowDescription(workflowAlert,recordNameBook??RecordNameBook.Empty),
 					IsDanger=workflowAlert.State=="Open" && workflowAlert.Severity=="Error",WorkflowAlert=workflowAlert });
 			}
 			return listRows;
@@ -436,9 +446,103 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			return new AlertListRow { Kind=AlertListKind.Computer,Number="",Read="",From=FromComputer,Description=notice };
 		}
 
+		///<summary>NAMES (record-names.md, section 5): the records a workflow alert is about, from its keys (ActionKeys, then its Resource), the claim
+		///first: each with the words that name it in the title or the detail ("claim 1234"), or none when the alert is about it without naming it.
+		///</summary>
+		public static List<RecordReference> GetReferences(WorkflowAlert workflowAlert) {
+			List<(RecordKind kind,long num)> listKeys=new List<(RecordKind,long)>();
+			WorkflowAlertActionKeys? workflowAlertActionKeys=workflowAlert.ActionKeys;
+			void Add(RecordKind recordKind,long? num) {
+				if(num!=null && num>0) {
+					listKeys.Add((recordKind,num.Value));
+				}
+			}
+			Add(RecordKind.Claim,workflowAlertActionKeys?.ClaimNum);
+			Add(RecordKind.Appointment,workflowAlertActionKeys?.AptNum);
+			(RecordKind kind,long num)? keyResource=GetResourceKey(workflowAlert.Resource);
+			if(keyResource!=null) {
+				Add(keyResource.Value.kind,keyResource.Value.num);
+			}
+			Add(RecordKind.Procedure,workflowAlertActionKeys?.ProcNum);
+			Add(RecordKind.Task,workflowAlertActionKeys?.TaskNum);
+			Add(RecordKind.Era,workflowAlertActionKeys?.EtransNum);
+			Add(RecordKind.Delivery,workflowAlertActionKeys?.DeliveryNum);
+			Add(RecordKind.Mailing,workflowAlertActionKeys?.MailingNum);
+			Add(RecordKind.Patient,workflowAlertActionKeys?.PatNum);
+			string text=(workflowAlert.Title??"")+"\n"+(workflowAlert.Detail??"");
+			//The API's references when it sends them (section 8), then the keys they do not cover
+			List<RecordReference> listReferencesApi=RecordNameText.FromApi(workflowAlert.References?.Select(x => ((string?)x.Kind,x.Num,(string?)x.Text)),text);
+			return RecordNameText.Combine(listReferencesApi,text,listKeys);
+		}
+
+		///<summary>NAMES: the record a Resource names (/claims/{n}, /patients/{n}, /appointments/{n}, /procedures/{n}, /tasks/{n}, /payments/{n},
+		////clearinghouse/deliveries/{n}, /clearinghouse/mailings/{n}); null for any other.</summary>
+		public static (RecordKind kind,long num)? GetResourceKey(string? resource) {
+			Match match=(resource??"").Length<=80 ? _regexResourceRecord.Match(resource??"") : Match.Empty;
+			if(!match.Success || !long.TryParse(match.Groups[2].Value,NumberStyles.None,CultureInfo.InvariantCulture,out long num)) {
+				return null;
+			}
+			switch(match.Groups[1].Value) {
+				case "claims": return (RecordKind.Claim,num);
+				case "appointments": return (RecordKind.Appointment,num);
+				case "procedures": return (RecordKind.Procedure,num);
+				case "tasks": return (RecordKind.Task,num);
+				case "payments": return (RecordKind.Payment,num);
+				case "clearinghouse/deliveries": return (RecordKind.Delivery,num);
+				case "clearinghouse/mailings": return (RecordKind.Mailing,num);
+				case "patients": return (RecordKind.Patient,num);
+				default: return null;
+			}
+		}
+
+		///<summary>NAMES: the records the program's own alerts name by a key's label ("PatNum: 2").</summary>
+		public static List<(RecordKind kind,long num)> GetProgramRecords(IEnumerable<AlertItem> enumerableAlertItems) {
+			return enumerableAlertItems.SelectMany(x => RecordNameText.FindLabelled(x.Description)).Select(x => (x.Kind,x.Num)).Distinct().ToList();
+		}
+
+		///<summary>NAMES: the names of the records the alerts are about, read with funcRead (RecordNameReader.Read, off the UI thread); a delivery or a
+		///mailing named by its alert's claim.</summary>
+		public static RecordNameBook ReadNames(IEnumerable<WorkflowAlert> enumerableWorkflowAlerts,Func<IEnumerable<(RecordKind kind,long num)>,RecordNameBook> funcRead) {
+			List<WorkflowAlert> listWorkflowAlerts=enumerableWorkflowAlerts.ToList();
+			List<(RecordKind kind,long num)> listRecords=listWorkflowAlerts.SelectMany(x => GetReferences(x)).Select(x => (x.Kind,x.Num)).Distinct().ToList();
+			if(listRecords.Count==0) {
+				return RecordNameBook.Empty;
+			}
+			RecordNameBook recordNameBook=funcRead(listRecords);
+			foreach(WorkflowAlert workflowAlert in listWorkflowAlerts) {
+				long claimNum=workflowAlert.ActionKeys?.ClaimNum??0;
+				if(claimNum<=0) {
+					continue;
+				}
+				RecordNameReader.NameSendingByClaim(recordNameBook,RecordKind.Delivery,workflowAlert.ActionKeys?.DeliveryNum??0,claimNum);
+				RecordNameReader.NameSendingByClaim(recordNameBook,RecordKind.Mailing,workflowAlert.ActionKeys?.MailingNum??0,claimNum);
+			}
+			return recordNameBook;
+		}
+
+		///<summary>NAMES: a workflow alert's Description with its records named: the title's numbers replaced by the records' short names and, when
+		///the title does not name the record the alert is about, that record after a colon ("An unpaid claim needs a follow-up: Sampleton, Alex,
+		///06/10/2026, Example Dental Benefits (Info)").</summary>
+		public static string GetWorkflowDescription(WorkflowAlert workflowAlert,RecordNameBook recordNameBook) {
+			if(recordNameBook.Count==0) {
+				return GetWorkflowDescription(workflowAlert);
+			}
+			List<RecordReference> listReferences=GetReferences(workflowAlert);
+			string title=RecordNameText.Render(WorkflowView.Clean(workflowAlert.Title,200),listReferences,recordNameBook,isShort:true).Text;
+			string subject=RecordNameText.GetSubject(listReferences,recordNameBook,title);
+			if(subject!="") {
+				title=title.TrimEnd('.',' ')+": "+subject;
+			}
+			return GetWorkflowDescription(workflowAlert,title);
+		}
+
 		///<summary>A workflow alert's Description: its title and, in brackets, its severity and how often it happened when more than once ("Claim delivery
 		///failed (Error, 3 times)").</summary>
 		public static string GetWorkflowDescription(WorkflowAlert workflowAlert) {
+			return GetWorkflowDescription(workflowAlert,WorkflowView.Clean(workflowAlert.Title,200));
+		}
+
+		private static string GetWorkflowDescription(WorkflowAlert workflowAlert,string title) {
 			List<string> listParts=new List<string>();
 			string severity=WorkflowView.Words(workflowAlert.Severity);
 			if(severity!="") {
@@ -447,7 +551,6 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			if(workflowAlert.Occurrences>1) {
 				listParts.Add(workflowAlert.Occurrences.ToString(CultureInfo.CurrentCulture)+" times");
 			}
-			string title=WorkflowView.Clean(workflowAlert.Title,200);
 			return listParts.Count==0 ? title : title+" ("+string.Join(", ",listParts)+")";
 		}
 
@@ -669,11 +772,48 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		public static string GetDetail(AlertListRow alertListRow,WorkflowTime workflowTime,Func<long?,string> funcUserName,
 			AlertRecipientCaller? alertRecipientCaller=null)
 		{
+			return GetNamedDetail(alertListRow,workflowTime,funcUserName,alertRecipientCaller,RecordNameBook.Empty).Text;
+		}
+
+		///<summary>NAMES: the selected row's detail (GetDetail) with the alert's records named in full, where each name is (a double-click on one
+		///opens it), and last the numbers of the records named, for support ("Numbers: claim 1234, patient 2.").</summary>
+		public static RecordNamedText GetNamedDetail(AlertListRow alertListRow,WorkflowTime workflowTime,Func<long?,string> funcUserName,
+			AlertRecipientCaller? alertRecipientCaller,RecordNameBook recordNameBook)
+		{
 			WorkflowAlert? workflowAlert=alertListRow.WorkflowAlert;
-			if(alertListRow.Kind==AlertListKind.Program || workflowAlert==null) {
-				return alertListRow.Description;
+			if(alertListRow.Kind==AlertListKind.Program) {
+				string descriptionStored=alertListRow.DescriptionStored=="" ? alertListRow.Description : alertListRow.DescriptionStored;
+				List<RecordReference> listReferencesProgram=RecordNameText.FindLabelled(descriptionStored);
+				RecordNamedText recordNamedTextProgram=RecordNameText.Render(descriptionStored,listReferencesProgram,recordNameBook,isShort:false);
+				string numbersProgram=RecordNameText.GetNumbersLine(listReferencesProgram,recordNameBook);
+				return numbersProgram=="" ? recordNamedTextProgram
+					: new RecordNamedText(recordNamedTextProgram.Text+Environment.NewLine+numbersProgram,recordNamedTextProgram.ListSpans);
 			}
-			List<string> listLines=new List<string> { WorkflowView.GetAlertDetail(workflowAlert,workflowTime,funcUserName) };
+			if(workflowAlert==null) {
+				return new RecordNamedText(alertListRow.Description,new List<RecordNameSpan>());
+			}
+			List<RecordReference> listReferences=GetReferences(workflowAlert);
+			RecordNamedText recordNamedText=RecordNameText.Render(WorkflowView.GetAlertDetail(workflowAlert,workflowTime,funcUserName),listReferences,
+				recordNameBook,isShort:false);
+			List<RecordNameSpan> listSpans=new List<RecordNameSpan>(recordNamedText.ListSpans);
+			List<string> listLines=new List<string> { recordNamedText.Text };
+			//The records the alert is about without naming them, one line each ("About: the claim of ..."); the patient only when no other record names
+			//them (a claim's name has its patient).
+			List<RecordName> listNamesShown=recordNamedText.ListSpans.Select(x => x.RecordName).ToList();
+			foreach(RecordReference recordReference in listReferences.Where(x => x.Text=="")) {
+				RecordName? recordName=recordNameBook.Get(recordReference.Kind,recordReference.Num);
+				if(recordName==null || !recordName.IsFound || listNamesShown.Any(x => x.Kind==recordName.Kind && x.Num==recordName.Num)) {
+					continue;
+				}
+				if(recordName.Kind==RecordKind.Patient && listNamesShown.Any(x => x.PatNum==recordName.Num)) {
+					continue;
+				}
+				string about=Lans.g("AlertList","About:")+" ";
+				int start=string.Join(Environment.NewLine,listLines).Length+Environment.NewLine.Length+about.Length;
+				listLines.Add(about+recordName.Full);
+				listSpans.Add(new RecordNameSpan(start,recordName.Full.Length,recordName));
+				listNamesShown.Add(recordName);
+			}
 			string recipient=GetRecipientText(workflowAlert,alertRecipientCaller,funcUserName);
 			if(recipient!="") {
 				listLines.Add(recipient);
@@ -688,7 +828,11 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 				line+=" From: "+source+".";
 			}
 			listLines.Add(line);
-			return string.Join(Environment.NewLine,listLines);
+			string numbers=RecordNameText.GetNumbersLine(listReferences,recordNameBook);
+			if(numbers!="") {
+				listLines.Add(numbers);
+			}
+			return new RecordNamedText(string.Join(Environment.NewLine,listLines),listSpans);
 		}
 
 		///<summary>Reads the open and acknowledged workflow alerts (listWorkflowAlerts, the API's default states, up to ApiWorkflow.MaxPages pages) on the

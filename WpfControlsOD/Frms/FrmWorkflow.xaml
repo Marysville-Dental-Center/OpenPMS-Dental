@@ -56,7 +56,7 @@
 					<ui:TextBox x:Name="textPatient" Width="260" Height="23" Margin="74,8,0,0" ReadOnly="True" />
 					<ui:Button x:Name="butSelectPatient" Width="100" Height="23" Margin="342,8,0,0" Text="_Select Patient" Click="butSelectPatient_Click" />
 					<ui:Button x:Name="butCurrentPatient" Width="100" Height="23" Margin="450,8,0,0" Text="C_urrent patient" Click="butCurrentPatient_Click" />
-					<ui:Grid x:Name="gridHistory" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="8,39,8,40" Title="What workflow did for this patient" TranslationName="TableWorkflowHistory" />
+					<ui:Grid x:Name="gridHistory" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="8,39,8,40" Title="What workflow did for this patient" TranslationName="TableWorkflowHistory" CellDoubleClick="gridHistory_CellDoubleClick" />
 					<ui:Button x:Name="butHistoryMore" Width="100" VerticalAlignment="Bottom" Height="24" Margin="8,0,0,8" Text="Show _more" Click="butHistoryMore_Click" />
 				</ui:Panel>
 			</ui:TabPage>

@@ -49,7 +49,9 @@ namespace OpenPmsDental{
 				InsPlanMismatch insPlanMismatch=_listInsPlanMismatches[i];
 				GridRow row=new GridRow();
 				if(!_dictPlanDescriptions.TryGetValue(insPlanMismatch.PlanNumOther,out string planDescription)) {
-					planDescription=Lan.g(this,"PlanNum")+" "+insPlanMismatch.PlanNumOther;
+					//NAMES: the plan by its carrier and group, not its number
+					planDescription=RecordNameReader.Read(new[] { (RecordKind.InsPlan,insPlanMismatch.PlanNumOther) })
+						.Get(RecordKind.InsPlan,insPlanMismatch.PlanNumOther)?.Full??Lan.g(this,"A deleted plan");
 				}
 				row.Cells.Add(planDescription);
 				row.Cells.Add(Lan.g(this,insPlanMismatch.Label));

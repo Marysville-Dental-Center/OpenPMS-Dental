@@ -327,8 +327,10 @@ namespace OpenPmsDentalBusiness {
 			//the attaches from the database.
 			string procCodes=string.Join(", ",plan.ListProcsToSplit.Select(x => x.ProcCodeBilled));
 			string matches=EraCarcRules.GetDescription(plan.ListMatches);
-			string note=Lans.g("X835","Auto split:")+" "+patient.GetNameFL()+", "+Lans.g("X835","claim")+" #"+claimNumOriginal+": "+procCodes+" "
-				+Lans.g("X835","moved to new unsent claim")+" #"+claimSplit.ClaimNum+" ("+matches+").";
+			//NAMES (record-names.md, section 6): the claims named by what staff see, not by their numbers (the split claim has the original's date
+			//and insurance).
+			string note=Lans.g("X835","Auto split:")+" "+patient.GetNameFL()+", "+GetClaimWords(claim)+": "+procCodes+" "
+				+Lans.g("X835","moved to a new unsent claim")+" ("+matches+").";
 			automationResult.ListAutoSplitNotes.Add(note);
 			string noteOld=x835.EtransSource.Note??"";
 			x835.EtransSource.Note=note+(noteOld.Trim()=="" ? "" : "\r\n"+noteOld);
@@ -337,6 +339,16 @@ namespace OpenPmsDentalBusiness {
 				+claimSplit.ClaimNum+" "+Lans.g("X835","(status Unsent) because of")+" "+matches+".",
 				claimNumOriginal,LogSources.None,DateTime.MinValue);
 			return claimPaidRemaining;
+		}
+
+		///<summary>NAMES: a claim in a note, as staff know it: "the claim of 06/10/2026, Example Dental Benefits (primary)"; the carrier left out when
+		///its plan is gone.</summary>
+		private static string GetClaimWords(Claim claim) {
+			InsPlan insPlan=InsPlans.GetPlan(claim.PlanNum,null);
+			string carrierName=insPlan==null ? "" : Carriers.GetName(insPlan.CarrierNum);
+			string which=RecordNames.GetWhichInsurance(claim.ClaimType);
+			return Lans.g("X835","the claim of")+" "+claim.DateService.ToShortDateString()
+				+(carrierName=="" ? "" : ", "+carrierName)+(which=="" ? "" : " ("+which+")");
 		}
 
 		///<summary>Combined review (2026-11-01). Hook for Etranss.TryAutoProcessEraEob, called with the claims of the next insurance that automatic
@@ -363,8 +375,10 @@ namespace OpenPmsDentalBusiness {
 				}
 				listClaimsHeld.Add(claim);
 				string patientName=listPatients?.FirstOrDefault(x => x.PatNum==claim.PatNum)?.GetNameFL()??"";
-				string note=Lans.g("X835","Auto split:")+" "+(patientName=="" ? "" : patientName+", ")+Lans.g("X835","claim")+" #"+claim.ClaimNum+" "
-					+Lans.g("X835","of the next insurance left on hold: procedures moved to claim")+" #"+string.Join(", #",listClaimNumsSplit)+".";
+				//NAMES: the held claim by what staff see; its procedures went to the prior insurance's new unsent claim(s) of the same date.
+				string note=Lans.g("X835","Auto split:")+" "+(patientName=="" ? "" : patientName+", ")+GetClaimWords(claim)+" "
+					+Lans.g("X835","of the next insurance left on hold: procedures moved to a new unsent claim of the insurance before it")
+					+(listClaimNumsSplit.Count>1 ? " ("+listClaimNumsSplit.Count+")" : "")+".";
 				automationResult.ListAutoSplitNotes.Add(note);
 				if(x835?.EtransSource!=null) {
 					string noteOld=x835.EtransSource.Note??"";

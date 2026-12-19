@@ -21,6 +21,16 @@ Fixes from the staff's report after 0.5 ([design](../specs/fb4-revisions.md#8-fb
   procedures attached); on the row's menu the first item is now named **Open Group Note...**.
 - **The error window** shows its whole message (the top line was cut).
 
+Records named the way staff know them ([design](../specs/record-names.md), [how-to](../how-to/see-which-record-an-alert-is-about.md)):
+
+- **Alerts name the claim, not its number:** "the claim of Sampleton, Alex, 12/09/2026, Example Dental Benefits (primary), $412.00, Waiting
+  to Send" in place of "claim 12", and the same for patients, appointments, procedures, tasks, payments, ERAs, deliveries and mailings. The
+  details end with the numbers, for support. Double-click a name in the details to open it.
+- **The Workflow window** shows what each run item is about (About column) and opens it on a double-click.
+- **The program's own messages and notes** name patients, claims, plans, task lists and supply orders instead of their numbers (the ERA
+  auto split's notes, skipped statements, the e-mail duplicate message, image recovery, Predetermination Setup, Supply Stock, the plan merge
+  warning, the camera bar, CRM's patient match).
+
 ## To do before the release
 
 - Re-render the how-to picture of **Setup** > **eForms**, **Patient App** tab (`howto-eforms-patient-app.png`, EFormsWindowGallery

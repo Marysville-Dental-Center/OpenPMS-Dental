@@ -1,6 +1,7 @@
 // This file is part of the open source dental practice management software derived from Open Dental.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 using ImagingCapture.Save;
@@ -42,18 +43,23 @@ namespace ImagingCapture.Recovery {
 			return "Born "+patient.Birthdate.ToShortDateString();
 		}
 
-		///<summary>"Jane Doe, born 1/2/1980 (PatNum 42)" for a confirmation, or "patient unknown". A status other than Patient follows the PatNum
-		///("(PatNum 42, Archived)"), so that an archived or inactive chart does not look like the active one of the same person.</summary>
+		///<summary>"Jane Doe, born 1/2/1980" for a confirmation, or "patient unknown". The chart number and a status other than Patient follow in
+		///parentheses ("(chart A100, Archived)"), so that an archived or inactive chart does not look like the active one of the same person; never
+		///the internal number (NAMES, record-names.md).</summary>
 		public static string GetPatientLine(Patient patient) {
 			if(patient==null) {
 				return "Patient unknown";
 			}
 			string birthdate=GetBirthdateText(patient);
-			string status="";
-			if(patient.PatStatus!=PatientStatus.Patient) {
-				status=", "+(patient.PatStatus==PatientStatus.NonPatient ? "Non-patient" : patient.PatStatus.ToString());
+			List<string> listParts=new List<string>();
+			if(!string.IsNullOrWhiteSpace(patient.ChartNumber)) {
+				listParts.Add("chart "+patient.ChartNumber.Trim());
 			}
-			return patient.GetNameFL()+", "+char.ToLowerInvariant(birthdate[0])+birthdate.Substring(1)+" (PatNum "+ToText(patient.PatNum)+status+")";
+			if(patient.PatStatus!=PatientStatus.Patient) {
+				listParts.Add(patient.PatStatus==PatientStatus.NonPatient ? "Non-patient" : patient.PatStatus.ToString());
+			}
+			return patient.GetNameFL()+", "+char.ToLowerInvariant(birthdate[0])+birthdate.Substring(1)
+				+(listParts.Count==0 ? "" : " ("+string.Join(", ",listParts)+")");
 		}
 
 		public const string SlotUnknown="Slot unknown";

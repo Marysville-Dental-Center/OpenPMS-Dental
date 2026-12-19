@@ -6564,6 +6564,10 @@ namespace OpenPmsDental{
 				menuItemUpdate_Click(this,EventArgs.Empty);
 				return;
 			}
+			if(_formAlerts.RecordNameOpened!=null) {//NAMES: a record's name double-clicked in the details
+				OpenRecordName(_formAlerts.RecordNameOpened);
+				return;
+			}
 			if(_formAlerts.WorkflowAlertCur!=null) {//ALERTS-ONE: Open on a workflow alert
 				OpenWorkflowAlert(_formAlerts.WorkflowAlertCur);
 				return;

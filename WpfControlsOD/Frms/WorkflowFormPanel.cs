@@ -27,6 +27,11 @@ namespace OpenPmsDental {
 		public Func<long?,string> FuncClinicName { get; set; }=x => x==null ? "" : "#"+x.Value.ToString(CultureInfo.InvariantCulture);
 		public Func<long?,string> FuncUserName { get; set; }=x => x==null ? "" : "#"+x.Value.ToString(CultureInfo.InvariantCulture);
 		public Func<long?,string> FuncPatientName { get; set; }=x => x==null ? "" : "#"+x.Value.ToString(CultureInfo.InvariantCulture);
+		///<summary>NAMES (record-names.md, section 6): reads the names of the records run items are about (RecordNameReader.Read), off the UI thread;
+		///none by default (the grids then have no About column).</summary>
+		public Func<IEnumerable<(RecordKind kind,long num)>,RecordNameBook>? FuncReadNames { get; set; }
+		///<summary>NAMES: opens a record a run item is about, on a double-click (the main window's OpenRecordName); null opens nothing.</summary>
+		public Action<RecordName>? ActionOpenRecord { get; set; }
 		///<summary>The choices of a Reference field (number, text), the program's records; the templates and jobs are set by the window.</summary>
 		public Func<WorkflowReferenceKind,List<KeyValuePair<long,string>>> FuncChoices { get; set; }=x => new List<KeyValuePair<long,string>>();
 		///<summary>Lets the user pick a patient (the program's Select Patient); 0 when cancelled.</summary>

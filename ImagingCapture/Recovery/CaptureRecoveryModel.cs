@@ -170,7 +170,9 @@ namespace ImagingCapture.Recovery {
 						return "Taken for: "+GetFromLine(entry)+"\r\nReassign to: "+(ReassignPatient==null ? "(find the patient)"
 							: CaptureRecoveryText.GetPatientLine(ReassignPatient));
 					case CaptureRecoveryStep.ConfirmDiscard:
-						return "Bound patient: "+(entry==null || entry.IsPatientUnknown ? CaptureRecoveryText.PatientUnknown : entry.PatientName+" (PatNum "+entry.PatNum+")");
+						//NAMES: the name; the number only when the sidecar has no name (the details box keeps it, for support)
+						return "Bound patient: "+(entry==null || entry.IsPatientUnknown ? CaptureRecoveryText.PatientUnknown
+							: entry.PatientName!="" ? entry.PatientName : "PatNum "+entry.PatNum.ToString(CultureInfo.InvariantCulture));
 					default:
 						return "";
 				}
