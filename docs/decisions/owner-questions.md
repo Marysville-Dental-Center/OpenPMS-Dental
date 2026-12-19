@@ -2287,6 +2287,12 @@ keep taking xrays". Extras were already taken after a full mount (IMG-EXTRAS), b
 [capture-slot-pictures.md](../specs/capture-slot-pictures.md) (each slot shows its X-ray when taken; the extras in a strip under the slots
 with a next tile) or show mocks first: "Build it (Recommended)".
 
+## Any period on every report (2026-12-18)
+
+Staff request: "In OPen PMS, in the reports, I want to be able to do daily or very customized reports. RIght now can only do weekly, monthy,
+not very felxibnle with reports." Asked (cards) where the limit was met: "Didn't know these existed" (the daily reports and Production and
+Income's More Options); what "customized" means: "Any dates on every report". Design: [report-periods.md](../specs/report-periods.md).
+
 ## G-IMG-VIEW2 approved (2026-12-18)
 
 The gallery of the image viewer with its enhance bar and an image dragged into a mount ([port note IMG-VIEW2](../port-notes/IMG-VIEW2.md),
