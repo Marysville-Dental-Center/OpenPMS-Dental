@@ -314,6 +314,10 @@ Built after 0.4 (tagged on 2026-12-13); the release notes collect them in [relea
   owner, 2026-12-18): the viewer opens maximised with zoom and the Enhance controls beside the image; an image from the list dropped on a
   mount's slot goes in, the slot's old image to the unmounted area.
 
+- **Any period on every report** ([port note RPT-PERIOD](port-notes/RPT-PERIOD.md), owner, 2026-12-18): every report with a date range
+  has the period row (Today, Yesterday, this or last week, month, quarter or year, or any dates), and Reports > Standard gives its period
+  to every report it opens.
+
 - **The weekly signal purge runs in the OpenPMS API** (SIGNAL-PURGE; owner, 2026-12-16: "Moving the weekly signal purge to the OpenPMS
   API do this now"): the API's workflow job `SignalPurge` deletes old signals and acknowledged messages once a week, as the program did
   at the first start-up of the week; the program no longer does. The program's part is built

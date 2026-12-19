@@ -37,6 +37,7 @@ namespace OpenPmsDental {
 		///<summary></summary>
 		public FormRpProcOverpaid() {
 			InitializeComponent();
+			ReportPeriodRows.AddBelowRangePicker(this,dateRangePicker);//RPT-PERIOD: the period row (docs/specs/report-periods.md)
 			InitializeLayoutManager();
  			Lan.F(this);
 		}

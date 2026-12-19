@@ -135,7 +135,8 @@ namespace UiRefreshTests {
 					listScaled.Add(Tuple.Create(child,child.Font));
 					continue;
 				}
-				if(child is System.Windows.Forms.GroupBox || child is OpenPmsDental.UI.GroupBox) {
+				//RPT-PERIOD: the period row has a font of its own (a UserControl's FontInitial); its box and buttons show it.
+				if(child is System.Windows.Forms.GroupBox || child is OpenPmsDental.UI.GroupBox || child is OpenPmsDental.UI.ControlReportPeriod) {
 					listScaled.Add(Tuple.Create(child,child.Font));
 				}
 				CollectFontsAsWindowsScales(child,listScaled);

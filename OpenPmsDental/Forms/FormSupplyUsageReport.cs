@@ -19,6 +19,7 @@ namespace OpenPmsDental {
 
 		public FormSupplyUsageReport() {
 			InitializeComponent();
+			ReportPeriodRows.AddBelowDates(this,textDateFrom,textDateTo);//RPT-PERIOD: the period row (docs/specs/report-periods.md)
 			InitializeLayoutManager();
 			Lan.F(this);
 		}

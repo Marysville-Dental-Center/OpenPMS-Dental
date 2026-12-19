@@ -10,11 +10,13 @@ using OpenPmsDentalBusiness;
 using CodeBase;
 using DataConnectionBase;
 using System.Text.RegularExpressions;
+using OpenPmsDental.UI;
 
 namespace OpenPmsDental {
 	public partial class FormRpArizonaPrimaryCareEncounter:FormODBase {
 		public FormRpArizonaPrimaryCareEncounter() {
 			InitializeComponent();
+			ReportPeriodRows.AddBelowDates(this,dateTimeFrom,dateTimeTo);//RPT-PERIOD: the period row (docs/specs/report-periods.md)
 			InitializeLayoutManager();
 			Lan.F(this);
 		}

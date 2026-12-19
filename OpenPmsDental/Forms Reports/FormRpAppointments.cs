@@ -6,6 +6,7 @@ using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
 using System.Data;
+using OpenPmsDental.UI;
 
 namespace OpenPmsDental
 {
@@ -24,6 +25,7 @@ namespace OpenPmsDental
 			// Required for Windows Form Designer support
 			//
 			InitializeComponent();
+			ReportPeriodRows.AddBelowDates(this,textDateFrom,textDateTo);//RPT-PERIOD: the period row (docs/specs/report-periods.md)
 			InitializeLayoutManager();
 			Lan.F(this);
 		}

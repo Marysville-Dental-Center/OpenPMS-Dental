@@ -1,6 +1,7 @@
 # Any period on every report (RPT-PERIOD)
 
-Status (2026-12-18): design, for the owner's review; the owner asked for mocks first ([rpt-period-mocks](rpt-period-mocks/README.md)). Staff request (owner, 2026-12-18, quoted exactly): "In OPen PMS, in the reports, I want
+Status (2026-12-18): approved after its mocks ([rpt-period-mocks](rpt-period-mocks/README.md); owner: "Build it"), built
+([port note RPT-PERIOD](../port-notes/RPT-PERIOD.md)); its gallery G-RPT-PERIOD awaits the owner's approval. Staff request (owner, 2026-12-18, quoted exactly): "In OPen PMS, in the reports, I want
 to be able to do daily or very customized reports. RIght now can only do weekly, monthy, not very felxibnle with reports."
 
 Owner's answers (cards, 2026-12-18): where the limit was met: "Didn't know these existed" (the daily reports and Production and Income's
@@ -35,8 +36,10 @@ nothing else in the window moves:
 [<] [This week      v] [>]
 ```
 
-- **Where:** in place of the month buttons (**[<] [This] [>]**) or the week buttons (**W**), or, in the two-calendar windows, above the
-  two calendars (the window grows by the row).
+- **Where:** in place of the month buttons (**[<] [This] [>]**); in the two-calendar windows, above the two calendars; under the From and
+  To boxes, Windows' date pickers or the date range picker (whose week buttons **W** give way to the row). Where there is no room, the
+  window grows by the row. As built: Provider Payroll's and Net Production Detail's arrows step by pay period, not month, so they stay and
+  the row goes under their From and To.
 
 - **Period:** Today, Yesterday, This week, Last week, This month, Last month, This quarter, Last quarter, This year, Last year, Custom.
   Choosing one fills From and To.
@@ -82,8 +85,8 @@ Sharing an E-mail Address takes no dates.
   `EventRangeChanged`; today from a `TimeProvider`.
 - Each listed report window gets the row in place of its month or week buttons (or above its calendars) and binds its From and To; the
   code that ran the report is unchanged. In Open Dental's date range picker, the row replaces the **W** buttons there.
-- `FormReportsMore`: the box with the row and typed From and To; each report it opens gets the range through the window's new
-  `SetReportRange(from,to)`.
-- Tests: `ReportPeriods`' cases; a wiring test that every listed window binds the row and has no month or week stepping buttons left. Grid and layout snapshots of the changed windows are updated with this design's approval.
+- `FormReportsMore`: the box with the row and typed From and To (as built: the window is an `IReportPeriodSource`; a report reads its
+  range when it is first shown, and a report that opens after the window closes is handed it by `ReportPeriodRows.HandOver`).
+- Tests: `ReportPeriods`' cases; a wiring test that every listed window binds the row both ways, inside its box and covering nothing. Grid and layout snapshots of the changed windows are updated with this design's approval.
   A gallery at 100% and 150%, before and after: the Reports window and every changed report window.
 - How-to: [docs/how-to/](../how-to/README.md) gets "Run a report for any period" (a day, a week, a custom range), with screenshots.

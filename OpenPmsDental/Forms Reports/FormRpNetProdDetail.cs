@@ -10,6 +10,7 @@ using OpenPmsDental.ReportingComplex;
 using System.Collections.Generic;
 using CodeBase;
 using System.Linq;
+using OpenPmsDental.UI;
 
 namespace OpenPmsDental{
 ///<summary></summary>
@@ -30,6 +31,7 @@ namespace OpenPmsDental{
 		///<summary></summary>
 		public FormRpNetProdDetail(bool isTransactionalDaily=false){
 			InitializeComponent();
+			ReportPeriodRows.AddBelowDates(this,dtPickerFrom,dtPickerTo);//RPT-PERIOD: the period row (docs/specs/report-periods.md), under From and To: the arrows above step by pay period and stay
 			InitializeLayoutManager();
  			Lan.F(this);
 			if(isTransactionalDaily) {

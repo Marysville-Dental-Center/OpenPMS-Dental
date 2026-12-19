@@ -7,6 +7,7 @@ using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 using OpenPmsDental.ReportingComplex;
 using CodeBase;
+using OpenPmsDental.UI;
 
 namespace OpenPmsDental{
 ///<summary></summary>
@@ -16,6 +17,7 @@ namespace OpenPmsDental{
 		///<summary></summary>
 		public FormRpNewPatients() {
 			InitializeComponent();
+			ReportPeriodRows.ReplaceMonthButtons(butLeft,butThis,butRight,textDateFrom,textDateTo);//RPT-PERIOD: the period row (docs/specs/report-periods.md)
 			InitializeLayoutManager();
 			Lan.F(this);
 		}

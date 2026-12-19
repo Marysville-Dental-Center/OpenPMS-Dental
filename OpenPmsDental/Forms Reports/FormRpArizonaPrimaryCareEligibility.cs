@@ -9,12 +9,14 @@ using OpenPmsDentalBusiness;
 using System.IO;
 using System.Text.RegularExpressions;
 using CodeBase;
+using OpenPmsDental.UI;
 
 namespace OpenPmsDental {
 	public partial class FormRpArizonaPrimaryCareEligibility:FormODBase {
 
 		public FormRpArizonaPrimaryCareEligibility() {
 			InitializeComponent();
+			ReportPeriodRows.AddBelowDates(this,dateTimeFrom,dateTimeTo);//RPT-PERIOD: the period row (docs/specs/report-periods.md)
 			InitializeLayoutManager();
 			Lan.F(this);
 		}

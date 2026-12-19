@@ -8,6 +8,7 @@ using OpenPmsDental.ReportingComplex;
 using OpenPmsDentalBusiness;
 using System.Linq;
 using CodeBase;
+using OpenPmsDental.UI;
 
 namespace OpenPmsDental {
 	public partial class FormRpPresentedTreatmentProduction:FormODBase {
@@ -15,6 +16,7 @@ namespace OpenPmsDental {
 		private List<Clinic> _listClinics;
 		public FormRpPresentedTreatmentProduction() {
 			InitializeComponent();
+			ReportPeriodRows.AddAboveCalendars(this,date1,date2);//RPT-PERIOD: the period row (docs/specs/report-periods.md)
 			InitializeLayoutManager();
 			Lan.F(this);
 		}

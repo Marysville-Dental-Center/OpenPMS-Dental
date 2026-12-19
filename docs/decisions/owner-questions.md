@@ -2292,6 +2292,8 @@ with a next tile) or show mocks first: "Build it (Recommended)".
 Staff request: "In OPen PMS, in the reports, I want to be able to do daily or very customized reports. RIght now can only do weekly, monthy,
 not very felxibnle with reports." Asked (cards) where the limit was met: "Didn't know these existed" (the daily reports and Production and
 Income's More Options); what "customized" means: "Any dates on every report". Design: [report-periods.md](../specs/report-periods.md).
+Asked to build or see mocks first: "Mocks first"; the first day of the week: "Windows' setting (Recommended)". Shown the mocks
+([rpt-period-mocks](../specs/rpt-period-mocks/README.md)): "Build it (Recommended)".
 
 ## G-IMG-VIEW2 approved (2026-12-18)
 

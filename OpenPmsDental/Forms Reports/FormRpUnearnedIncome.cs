@@ -7,6 +7,7 @@ using System.Data;
 using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
+using OpenPmsDental.UI;
 
 namespace OpenPmsDental {
 	public partial class FormRpUnearnedIncome:FormODBase {
@@ -14,6 +15,7 @@ namespace OpenPmsDental {
 
 		public FormRpUnearnedIncome() {
 			InitializeComponent();
+			ReportPeriodRows.AddAboveCalendars(this,dateLineItemFrom,dateLineItemTo);//RPT-PERIOD: the period row (docs/specs/report-periods.md)
 			InitializeLayoutManager();
 		}
 		

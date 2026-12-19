@@ -32,6 +32,10 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   saves it ([how-to](../how-to/show-images-on-a-second-monitor.md)). Drag a single image from the image list onto a slot of the mount
   shown: an empty slot takes it; on a filled one the old image moves to the unmounted area
   ([how-to](../how-to/take-images-out-of-and-into-mounts.md); [port note IMG-VIEW2](../port-notes/IMG-VIEW2.md)).
+- **Any period on every report** (owner, 2026-12-18): every report with a date range has one period row, **[&larr;] [period] [&rarr;]**:
+  Today, Yesterday, this or last week, month, quarter or year, or any From and To; the arrows step by the same length. Reports > Standard
+  has the box **Every report opens with this period**, and each report opened from it starts with that period
+  ([how-to](../how-to/run-a-report-for-any-period.md); [port note RPT-PERIOD](../port-notes/RPT-PERIOD.md)).
 
 ### Claims through the OpenPMS API
 

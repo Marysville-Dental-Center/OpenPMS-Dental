@@ -14,7 +14,7 @@ namespace OpenPmsDental {
 	/// <summary>
 	/// Summary description for FormBasicTemplate.
 	/// </summary>
-	public partial class FormReportsMore:FormODBase {
+	public partial class FormReportsMore:FormODBase,IReportPeriodSource {
 		///<summary>After this form closes, this value is checked to see if any non-modal dialog boxes are needed.</summary>
 		public ReportNonModalSelection ReportNonModalSelection_;
 		///<summary>The Date currently selected on the Appointment Module.</summary>
@@ -29,6 +29,11 @@ namespace OpenPmsDental {
 		private List<DisplayReport> _listDisplayReportsPublicHealth;
 		private List<DisplayReport> _listDisplayReportsArizonaPrimary;
 		private List<GroupPermission> _listGroupPermissions;
+		///<summary>RPT-PERIOD part 2: the box "Every report opens with this period" under the menu, made in code (BuildPeriodBox).</summary>
+		private UI.GroupBox groupPeriod;
+		private ControlReportPeriod controlReportPeriod;
+		private ValidDate textPeriodFrom;
+		private ValidDate textPeriodTo;
 
 		///<summary></summary>
 		public FormReportsMore() {
@@ -36,6 +41,7 @@ namespace OpenPmsDental {
 			// Required for Windows Form Designer support
 			//
 			InitializeComponent();
+			BuildPeriodBox();//RPT-PERIOD (docs/specs/report-periods.md, part 2)
 			InitializeLayoutManager();
 			Lan.F(this);
 		}
@@ -47,8 +53,68 @@ namespace OpenPmsDental {
 			//butPatList.Visible=PrefC.GetBool(PrefName.ShowFeatureEhr);
 			butPatExport.Visible=PrefC.GetBool(PrefName.ShowFeatureEhr);
 			LayoutMenu();
+			controlReportPeriod.SetPeriod(EnumReportPeriod.Today);
 			FillLists();
 			groupBusiness.Visible=Programs.IsEnabled(ProgramName.PracticeByNumbers);
+		}
+
+		///<summary>RPT-PERIOD part 2: the period every report opened from this window opens with; false when From or To is not a valid date.</summary>
+		public bool TryGetReportRange(out DateTime dateFrom,out DateTime dateTo) {
+			dateFrom=DateTime.MinValue;
+			dateTo=DateTime.MinValue;
+			DateTime? dateFromBox=ReportPeriodRows.GetDate(textPeriodFrom);
+			DateTime? dateToBox=ReportPeriodRows.GetDate(textPeriodTo);
+			if(dateFromBox==null || dateToBox==null) {
+				return false;
+			}
+			dateFrom=dateFromBox.Value;
+			dateTo=dateToBox.Value;
+			return true;
+		}
+
+		///<summary>RPT-PERIOD part 2: the box under the menu with the period row and typed From and To; everything under the menu moves down by
+		///it and the window grows (its lists keep their sizes). Before InitializeLayoutManager, so it is laid out and scaled with the window.</summary>
+		private void BuildPeriodBox() {
+			const int HEIGHT_GROUP=58;
+			int yTop=menuMain.Bottom+UiGrid.PAD;
+			int dy=HEIGHT_GROUP+UiGrid.PAD;
+			List<(Control Control,System.Drawing.Rectangle Bounds)> listMoves=Controls.Cast<Control>()
+				.Select(x => (x,x.Top>=menuMain.Bottom ? new System.Drawing.Rectangle(x.Left,x.Top+dy,x.Width,x.Height) : x.Bounds)).ToList();
+			ClientSize=new System.Drawing.Size(ClientSize.Width,ClientSize.Height+dy);
+			foreach((Control control,System.Drawing.Rectangle bounds) in listMoves) {
+				control.Bounds=bounds;
+			}
+			groupPeriod=new UI.GroupBox { Location=new System.Drawing.Point(UiGrid.PAD,yTop),Size=new System.Drawing.Size(ClientSize.Width-2*UiGrid.PAD,HEIGHT_GROUP),
+				Name="groupPeriod",Text="Every report opens with this period" };
+			int yRow=24;
+			controlReportPeriod=new ControlReportPeriod { Location=new System.Drawing.Point(UiGrid.PAD,yRow),Name="controlReportPeriod" };
+			System.Windows.Forms.Label labelFrom=new System.Windows.Forms.Label { Location=new System.Drawing.Point(controlReportPeriod.Right+UiGrid.SECTION_GAP,yRow),
+				Size=new System.Drawing.Size(40,UiGrid.FIELD_HEIGHT),Name="labelPeriodFrom",Text="From",TextAlign=System.Drawing.ContentAlignment.MiddleRight };
+			textPeriodFrom=new ValidDate { Location=new System.Drawing.Point(labelFrom.Right+UiGrid.LABEL_GAP,yRow),Size=new System.Drawing.Size(100,UiGrid.FIELD_HEIGHT),
+				Name="textPeriodFrom" };
+			System.Windows.Forms.Label labelTo=new System.Windows.Forms.Label { Location=new System.Drawing.Point(textPeriodFrom.Right+UiGrid.ITEM_GAP,yRow),
+				Size=new System.Drawing.Size(26,UiGrid.FIELD_HEIGHT),Name="labelPeriodTo",Text="To",TextAlign=System.Drawing.ContentAlignment.MiddleRight };
+			textPeriodTo=new ValidDate { Location=new System.Drawing.Point(labelTo.Right+UiGrid.LABEL_GAP,yRow),Size=new System.Drawing.Size(100,UiGrid.FIELD_HEIGHT),
+				Name="textPeriodTo" };
+			groupPeriod.Controls.Add(controlReportPeriod);
+			groupPeriod.Controls.Add(labelFrom);
+			groupPeriod.Controls.Add(textPeriodFrom);
+			groupPeriod.Controls.Add(labelTo);
+			groupPeriod.Controls.Add(textPeriodTo);
+			Controls.Add(groupPeriod);
+			controlReportPeriod.Bind(() => {
+				DateTime? dateFrom=ReportPeriodRows.GetDate(textPeriodFrom);
+				DateTime? dateTo=ReportPeriodRows.GetDate(textPeriodTo);
+				if(dateFrom==null || dateTo==null) {
+					return null;
+				}
+				return (dateFrom.Value,dateTo.Value);
+			},(dateFrom,dateTo) => {
+				textPeriodFrom.Text=dateFrom.ToShortDateString();
+				textPeriodTo.Text=dateTo.ToShortDateString();
+			});
+			textPeriodFrom.TextChanged+=(sender,e) => controlReportPeriod.SyncFromDates();
+			textPeriodTo.TextChanged+=(sender,e) => controlReportPeriod.SyncFromDates();
 		}
 
 		private void LayoutMenu() {
@@ -763,6 +829,11 @@ namespace OpenPmsDental {
 		///switch (FormOpenDental.NonModalReportSelectionHelper) does not need to know these reports: OpenReportHelper returns
 		///ReportNonModalSelection.Shown for them, which that switch ignores.</summary>
 		private static void ShowNonModalReport(Form form) {
+			//RPT-PERIOD part 2: the report opens after this window closes, so it is handed this window's period now.
+			FormReportsMore formReportsMore=Application.OpenForms.OfType<FormReportsMore>().FirstOrDefault();
+			if(formReportsMore!=null && formReportsMore.TryGetReportRange(out DateTime dateFrom,out DateTime dateTo)) {
+				ReportPeriodRows.HandOver(form,dateFrom,dateTo);
+			}
 			Form formMain=Application.OpenForms.OfType<FormOpenDental>().FirstOrDefault();
 			if(formMain==null || formMain.IsDisposed || !formMain.IsHandleCreated) {
 				form.Show();

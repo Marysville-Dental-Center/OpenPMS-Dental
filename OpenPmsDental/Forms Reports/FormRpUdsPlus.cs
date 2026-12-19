@@ -11,6 +11,7 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDental.ReportingComplex;
 using OpenPmsDentalBusiness;
+using OpenPmsDental.UI;
 
 namespace OpenPmsDental {
 	///<summary>UDS+ report (Standard Reports > Public Health). Counts visits and patients per UDS dental service line for a date range, and saves the
@@ -21,6 +22,7 @@ namespace OpenPmsDental {
 
 		public FormRpUdsPlus() {
 			InitializeComponent();
+			ReportPeriodRows.AddBelowRangePicker(this,dateRangePicker);//RPT-PERIOD: the period row (docs/specs/report-periods.md)
 			InitializeLayoutManager();
 			Lan.F(this);
 		}

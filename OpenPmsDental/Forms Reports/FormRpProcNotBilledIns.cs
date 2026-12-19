@@ -37,6 +37,7 @@ namespace OpenPmsDental{
 		///<summary></summary>
 		public FormRpProcNotBilledIns(Control controlParentForm){
 			InitializeComponent();
+			ReportPeriodRows.AddBelowRangePicker(this,dateRangePicker);//RPT-PERIOD: the period row (docs/specs/report-periods.md)
 			InitializeLayoutManager();
 			Lan.F(this);
 			_screenParent=System.Windows.Forms.Screen.FromHandle(controlParentForm.Handle);

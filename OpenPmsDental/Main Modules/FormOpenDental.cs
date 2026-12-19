@@ -5581,7 +5581,7 @@ namespace OpenPmsDental{
 			using FormReportsMore formReportsMore=new FormReportsMore();
 			formReportsMore.DateSelected=controlAppt.GetDateSelected();
 			formReportsMore.ShowDialog();
-			NonModalReportSelectionHelper(formReportsMore.ReportNonModalSelection_);
+			NonModalReportSelectionHelper(formReportsMore.ReportNonModalSelection_,formReportsMore);
 		}
 
 		private void menuItemReportsGraphic_Click(object sender,EventArgs e) {
@@ -5738,7 +5738,14 @@ namespace OpenPmsDental{
 			NonModalReportSelectionHelper(reportNonModalSelection);
 		}
 
-		private void NonModalReportSelectionHelper(ReportNonModalSelection reportNonModalSelection) {
+		///<summary>Opens the non-modal report chosen. A report opened from Reports > Standard is handed its period (RPT-PERIOD part 2): it opens after
+		///that window closed.</summary>
+		private void NonModalReportSelectionHelper(ReportNonModalSelection reportNonModalSelection,IReportPeriodSource reportPeriodSource=null) {
+			void HandOverPeriod(Form form) {
+				if(reportPeriodSource!=null && reportPeriodSource.TryGetReportRange(out DateTime dateFrom,out DateTime dateTo)) {
+					ReportPeriodRows.HandOver(form,dateFrom,dateTo);
+				}
+			}
 			switch(reportNonModalSelection) {
 				case ReportNonModalSelection.TreatmentFinder:
 					FormRpTreatmentFinder formRpTreatmentFinder=new FormRpTreatmentFinder();
@@ -5746,6 +5753,7 @@ namespace OpenPmsDental{
 					break;
 				case ReportNonModalSelection.OutstandingIns:
 					FormRpOutstandingIns formRpOutstandingIns=new FormRpOutstandingIns();
+					HandOverPeriod(formRpOutstandingIns);
 					formRpOutstandingIns.Show();
 					break;
 				case ReportNonModalSelection.UnfinalizedInsPay:
@@ -5754,6 +5762,7 @@ namespace OpenPmsDental{
 					break;
 				case ReportNonModalSelection.UnsentClaim:
 					FormRpClaimNotSent formRpClaimNotSent=new FormRpClaimNotSent();
+					HandOverPeriod(formRpClaimNotSent);
 					formRpClaimNotSent.Show();
 					break;
 				case ReportNonModalSelection.CustomAging:
@@ -5762,6 +5771,7 @@ namespace OpenPmsDental{
 					break;
 				case ReportNonModalSelection.IncompleteProcNotes:
 					FormRpProcNote formRpProcNote=new FormRpProcNote(this);
+					HandOverPeriod(formRpProcNote);
 					formRpProcNote.Show();
 					break;
 				case ReportNonModalSelection.ProcNotBilledIns:
@@ -5771,16 +5781,19 @@ namespace OpenPmsDental{
 					formRpProcNotBilledIns.OnPostClaimCreation+=() => controlManage.TryRefreshFormClaimSend();
 					formRpProcNotBilledIns.FormClosed+=(s,ea) => { ODEvent.Fired-=formProcNotBilled_GoToChanged; };
 					ODEvent.Fired+=formProcNotBilled_GoToChanged;
+					HandOverPeriod(formRpProcNotBilledIns);
 					formRpProcNotBilledIns.Show();//FormProcSend has a GoTo option and is shown as a non-modal window.
 					formRpProcNotBilledIns.BringToFront();
 					break;
 				case ReportNonModalSelection.ODProcsOverpaid:
 					FormRpProcOverpaid formRpProcOverpaid=new FormRpProcOverpaid();
+					HandOverPeriod(formRpProcOverpaid);
 					formRpProcOverpaid.Show();
 					break;
 				case ReportNonModalSelection.DPPOvercharged:
 					if(_formRpDPPOvercharged==null || _formRpDPPOvercharged.IsDisposed) {
 						_formRpDPPOvercharged=new FormRpDPPOvercharged();
+						HandOverPeriod(_formRpDPPOvercharged);
 					}
 					_formRpDPPOvercharged.Show();
 					if(_formRpDPPOvercharged.WindowState==FormWindowState.Minimized) {
@@ -5790,6 +5803,7 @@ namespace OpenPmsDental{
 					break;
 				case ReportNonModalSelection.PatPortionUncollected:
 					FormRpPatPortionUncollected formRpPatPortionUncollected = new FormRpPatPortionUncollected();
+					HandOverPeriod(formRpPatPortionUncollected);
 					formRpPatPortionUncollected.Show();
 					break;
 				case ReportNonModalSelection.EraAutoProcessed:

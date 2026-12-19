@@ -37,6 +37,7 @@ namespace OpenPmsDental {
 
 		public FormRpOutstandingIns() {
 			InitializeComponent();
+			ReportPeriodRows.AddBelowRangePicker(this,dateRangePicker);//RPT-PERIOD: the period row (docs/specs/report-periods.md)
 			InitializeLayoutManager();
 			//CRM-3c (docs/specs/click-to-call.md): the call button in the selected claim's carrier phone field; the grid's Phone column is marked.
 			ClickToCall.AddToField(textCarrierPhone,CallKind.Carrier);

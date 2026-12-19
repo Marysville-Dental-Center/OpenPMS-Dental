@@ -9,6 +9,7 @@ using OpenPmsDentalBusiness;
 using OpenPmsDental.ReportingComplex;
 using System.Collections.Generic;
 using CodeBase;
+using OpenPmsDental.UI;
 
 namespace OpenPmsDental{
 ///<summary></summary>
@@ -29,6 +30,7 @@ namespace OpenPmsDental{
 		///<summary></summary>
 		public FormRpProviderPayroll(bool isDetailed=false){
 			InitializeComponent();
+			ReportPeriodRows.AddBelowDates(this,dtPickerFrom,dtPickerTo);//RPT-PERIOD: the period row (docs/specs/report-periods.md), under From and To: the arrows above step by pay period and stay
 			InitializeLayoutManager();
  			Lan.F(this);
 			if(isDetailed) {

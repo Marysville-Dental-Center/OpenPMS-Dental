@@ -35,6 +35,7 @@ namespace OpenPmsDental
 			// Required for Windows Form Designer support
 			//
 			InitializeComponent();
+			ReportPeriodRows.AddBelowDates(this,dateStart,dateEnd);//RPT-PERIOD: the period row (docs/specs/report-periods.md)
 			InitializeLayoutManager();
 			Lan.F(this);
 		}

@@ -7,6 +7,7 @@
 using System;
 using System.Drawing;
 using System.Globalization;
+using System.Linq;
 using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDentalBusiness;
@@ -21,6 +22,9 @@ namespace OpenPmsDental.UI {
 		private Func<(DateTime DateFrom,DateTime DateTo)?>? _funcGetRange;
 		private Action<DateTime,DateTime>? _actionSetRange;
 		private bool _isFilling;
+		///<summary>The range a report opened outside the Reports window was handed (ReportPeriodRows.HandOver), applied when it is shown.</summary>
+		private (DateTime DateFrom,DateTime DateTo)? _rangeOnShown;
+		private Form? _formShownHooked;
 
 		///<summary>After the Period box or an arrow changed the report's From and To.</summary>
 		public event EventHandler? EventRangeChanged;
@@ -50,6 +54,38 @@ namespace OpenPmsDental.UI {
 		public void Bind(Func<(DateTime DateFrom,DateTime DateTo)?> funcGetRange,Action<DateTime,DateTime> actionSetRange) {
 			_funcGetRange=funcGetRange;
 			_actionSetRange=actionSetRange;
+			SyncFromDates();
+		}
+
+		///<summary>The range to fill From and To with when the window is first shown, after its own Load has set its defaults.</summary>
+		public void SetRangeOnShown(DateTime dateFrom,DateTime dateTo) {
+			_rangeOnShown=(dateFrom.Date,dateTo.Date);
+		}
+
+		///<summary>When the window is first shown (after its Load set its own dates): a range handed over, else the period of an open Reports
+		///window (a report opened from it, RPT-PERIOD part 2), else the box names the window's own dates.</summary>
+		protected override void OnHandleCreated(EventArgs e) {
+			base.OnHandleCreated(e);
+			Form? form=FindForm();
+			if(form==null || form==_formShownHooked) {
+				return;
+			}
+			_formShownHooked=form;
+			form.Shown+=form_Shown;
+		}
+
+		private void form_Shown(object? sender,EventArgs e) {
+			Form form=(Form)sender!;
+			form.Shown-=form_Shown;
+			if(_rangeOnShown!=null) {
+				SetRange(_rangeOnShown.Value.DateFrom,_rangeOnShown.Value.DateTo);
+				return;
+			}
+			IReportPeriodSource? reportPeriodSource=Application.OpenForms.OfType<IReportPeriodSource>().FirstOrDefault(x => x!=form);
+			if(reportPeriodSource!=null && reportPeriodSource.TryGetReportRange(out DateTime dateFrom,out DateTime dateTo)) {
+				SetRange(dateFrom,dateTo);
+				return;
+			}
 			SyncFromDates();
 		}
 
