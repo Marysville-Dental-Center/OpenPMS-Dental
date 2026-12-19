@@ -37,6 +37,8 @@ customized reports. RIght now can only do weekly, monthy, not very felxibnle wit
 - `RptPeriodWiringTests` (UiRefreshTests): each window's constructor adds the row before its layout manager; Reports > Standard and the
   main window hand the period over; on a scratch database each of the 40 windows has one row, set periods read back from the window's own
   dates, the row is inside its box and covers no control, and Reports > Standard hands over its From and To.
+- In the real program (WindowChecksTests, group `RPTPERIOD`, `InProcChecks.RPT.cs`): Reports > Standard opens with Today; Last month
+  picked; Payments (modal) and Claims Not Sent (opened after the window closes) each open with Last month in their From, To and period row.
 - Grid: `ControlReportPeriod` on the grid's list (UI-12-14); `GridWindows_FollowTheRules`, `GridWindows_NeverShrink` pass.
 - Gallery G-RPT-PERIOD (`RptPeriodGallery`, opt-in `OPMS_RPTPERIOD_GALLERY`): the 40 windows, plus the Date Range tab of Outstanding
   Insurance and the Line Item tab of Unearned Income, at 100% and 150%, before (the previous build) and after. The gallery scales the row's
