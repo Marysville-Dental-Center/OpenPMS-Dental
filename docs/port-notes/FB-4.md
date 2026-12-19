@@ -93,4 +93,5 @@ G-FB4 (`tests/UiRefreshTests/FB4Gallery.cs` and `FB4cGallery.cs`, `OPMS_FB4_GALL
 practice with synthetic films and photos: a group note closed, opened by a click (0 pixels differ from closed), selected by its bar, a
 new group note's window; the tooth chart at its largest; Attach Images with two pictures selected and with only the X-ray folders chosen;
 an image folder's edit window, its box unchecked and checked. Before: the approved FB-3 pictures (FB-4a, FB-4b) and the commit before
-FB-4c (d94e06235). FB-4d is checked in the running program instead of pictures.
+FB-4c (d94e06235). FB-4d is checked in the running program instead of pictures. Approved by the owner on 2026-12-18; the 16 after
+pictures are in approved.tsv.

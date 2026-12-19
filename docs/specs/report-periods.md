@@ -1,7 +1,7 @@
 # Any period on every report (RPT-PERIOD)
 
 Status (2026-12-18): approved after its mocks ([rpt-period-mocks](rpt-period-mocks/README.md); owner: "Build it"), built
-([port note RPT-PERIOD](../port-notes/RPT-PERIOD.md)); its gallery G-RPT-PERIOD awaits the owner's approval. Staff request (owner, 2026-12-18, quoted exactly): "In OPen PMS, in the reports, I want
+([port note RPT-PERIOD](../port-notes/RPT-PERIOD.md)); its gallery G-RPT-PERIOD approved by the owner on 2026-12-18. Staff request (owner, 2026-12-18, quoted exactly): "In OPen PMS, in the reports, I want
 to be able to do daily or very customized reports. RIght now can only do weekly, monthy, not very felxibnle with reports."
 
 Owner's answers (cards, 2026-12-18): where the limit was met: "Didn't know these existed" (the daily reports and Production and Income's

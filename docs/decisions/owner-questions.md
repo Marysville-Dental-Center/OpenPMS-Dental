@@ -2295,6 +2295,13 @@ Income's More Options); what "customized" means: "Any dates on every report". De
 Asked to build or see mocks first: "Mocks first"; the first day of the week: "Windows' setting (Recommended)". Shown the mocks
 ([rpt-period-mocks](../specs/rpt-period-mocks/README.md)): "Build it (Recommended)".
 
+## G-RPT-PERIOD and G-FB4 approved (2026-12-18)
+
+Asked on a card what "ok, build it" meant after the links to both galleries: "Approve both galleries". G-RPT-PERIOD, any period on every
+report ([port note RPT-PERIOD](../port-notes/RPT-PERIOD.md), 4bcc46772): its 84 after pictures are rows of approved.tsv. G-FB4, the
+staff's third round ([port note FB-4](../port-notes/FB-4.md); FB-4a and FB-4b 7174ea6ef, FB-4c abe1c16fd): its 16 after pictures are rows
+of approved.tsv.
+
 ## G-IMG-VIEW2 approved (2026-12-18)
 
 The gallery of the image viewer with its enhance bar and an image dragged into a mount ([port note IMG-VIEW2](../port-notes/IMG-VIEW2.md),

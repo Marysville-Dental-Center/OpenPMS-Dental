@@ -40,6 +40,7 @@ customized reports. RIght now can only do weekly, monthy, not very felxibnle wit
 - Grid: `ControlReportPeriod` on the grid's list (UI-12-14); `GridWindows_FollowTheRules`, `GridWindows_NeverShrink` pass.
 - Gallery G-RPT-PERIOD (`RptPeriodGallery`, opt-in `OPMS_RPTPERIOD_GALLERY`): the 40 windows, plus the Date Range tab of Outstanding
   Insurance and the Line Item tab of Unearned Income, at 100% and 150%, before (the previous build) and after. The gallery scales the row's
-  font as Windows does at 150% (`GridStyleGallery.ScaleFontsAsWindowsDoes`). Mocks: `RptPeriodMocks` ([rpt-period-mocks](../specs/rpt-period-mocks/README.md)).
+  font as Windows does at 150% (`GridStyleGallery.ScaleFontsAsWindowsDoes`). Approved by the owner on 2026-12-18; the 84 after pictures
+  are in approved.tsv. Mocks: `RptPeriodMocks` ([rpt-period-mocks](../specs/rpt-period-mocks/README.md)).
 - How-to screenshots: `howto-report-period-reports.png`, `howto-report-period-payments.png`
   ([Run a report for any period](../how-to/run-a-report-for-any-period.md)).
