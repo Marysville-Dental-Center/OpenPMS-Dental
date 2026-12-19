@@ -1,11 +1,12 @@
 # Any period on every report (RPT-PERIOD)
 
-Status (2026-12-18): design, for the owner's review. Staff request (owner, 2026-12-18, quoted exactly): "In OPen PMS, in the reports, I want
+Status (2026-12-18): design, for the owner's review; the owner asked for mocks first ([rpt-period-mocks](rpt-period-mocks/README.md)). Staff request (owner, 2026-12-18, quoted exactly): "In OPen PMS, in the reports, I want
 to be able to do daily or very customized reports. RIght now can only do weekly, monthy, not very felxibnle with reports."
 
 Owner's answers (cards, 2026-12-18): where the limit was met: "Didn't know these existed" (the daily reports and Production and Income's
 any-dates option); what "customized" means: "Any dates on every report" (every report takes Today, Yesterday, this or last week, month,
-quarter or year, or any From-To range, all the same way). Filters, a report builder and scheduled reports were not asked for.
+quarter or year, or any From-To range, all the same way). Filters, a report builder and scheduled reports were not asked for. Asked to build
+or see mocks first: "Mocks first"; the first day of the week: "Windows' setting (Recommended)".
 
 ## Today
 
@@ -27,15 +28,19 @@ So staff meet a month at a time on one window, a week at a time on another, and 
 
 ### 1. One period picker on every report with a date range
 
-Every window in the table above picks its dates with the same control, on its first row:
+Every window in the table above gets the same period row, and keeps its own From and To (boxes, calendars or the date range picker), so
+nothing else in the window moves:
 
 ```
-Period [This week      v]  From [12/14/2026]  To [12/20/2026]  [<] [>]
+[<] [This week      v] [>]
 ```
+
+- **Where:** in place of the month buttons (**[<] [This] [>]**) or the week buttons (**W**), or, in the two-calendar windows, above the
+  two calendars (the window grows by the row).
 
 - **Period:** Today, Yesterday, This week, Last week, This month, Last month, This quarter, Last quarter, This year, Last year, Custom.
   Choosing one fills From and To.
-- **From and To:** typed, or picked from a calendar that drops down from each box. Changing either makes the period **Custom**.
+- **From and To** stay the window's own: typed, or picked on its calendars. Changing either makes the period the one it is, or **Custom**.
 - **[<] [>]** step the range back or forward by its own length: a day for Today, a week for a week, a month for a month, a quarter, a year;
   a custom range by its number of days. The Period box then names the range when it is one (stepping back from Today gives Yesterday) and
   otherwise says Custom.
@@ -52,10 +57,11 @@ Period [This week      v]  From [12/14/2026]  To [12/20/2026]  [<] [>]
 **Reports > Standard** gets one row above its lists:
 
 ```
-Period [Today      v]  From [12/18/2026]  To [12/18/2026]  [<] [>]     Every report opens with this period.
+Every report opens with this period
+[<] [Today      v] [>]    From [12/18/2026]  To [12/18/2026]
 ```
 
-The same control as part 1, starting at **Today**. A report opened from the window (any group: Daily, Monthly, Lists with dates, Public
+The same row as part 1 with typed From and To, in a box under the menu, starting at **Today**. A report opened from the window (any group: Daily, Monthly, Lists with dates, Public
 Health) opens with this period instead of its own default; a report without a date range ignores it. Production and Income's rows (Today,
 Yesterday, This Month, ...) stay as they are: each still runs at once for its own dates. The window grows by the row; nothing moves inside
 its lists. It is Open Dental's window, changed by this design on the owner's request (ui-organization.md: a change to Open Dental's windows
@@ -71,13 +77,13 @@ Sharing an E-mail Address takes no dates.
 - `ReportPeriods` (OpenPmsDentalBusiness, pure): `GetRange(period, today, firstDayOfWeek)`, `Step(from, to, period, direction)` and
   `GetPeriod(from, to, today, firstDayOfWeek)` (the named period a range is, else Custom); tested for every period, the turn of a month,
   quarter and year, leap days and both first days of the week.
-- `ControlReportPeriod` (OpenPmsDental/UI, made in code on the UI-12 grid): the row above; `DateFrom`, `DateTo`, `Period`, `EventChanged`,
-  and `SetPeriod`/`SetRange` for the Reports window to hand on. Its calendars are Open Dental's date pickers (`ODDatePicker`).
-- Each listed report window replaces its date controls with it and reads its dates from it; the code that ran the report is unchanged.
-  The two-calendar windows become shorter by the calendars' height or keep their size (a window never shrinks): the rest of the window
-  moves up only where the grid rules allow.
-- `FormReportsMore`: the row; each report it opens gets the period through the window's new `SetReportPeriod(from,to,period)`.
-- Tests: `ReportPeriods`' cases; a wiring test that every listed window has the control and no month calendar or `ODDateRangePicker` left;
-  each window's run reads the control's dates. Grid and layout snapshots of the changed windows are updated with this design's approval.
+- `ControlReportPeriod` (OpenPmsDental/UI, made in code on the UI-12 grid): the row **[<] [Period] [>]**; `Bind(read, write)` takes the
+  window's own From and To, `SyncFromDates` (the window calls it when the user changes a date), `SetPeriod`, `SetRange`, `Period`,
+  `EventRangeChanged`; today from a `TimeProvider`.
+- Each listed report window gets the row in place of its month or week buttons (or above its calendars) and binds its From and To; the
+  code that ran the report is unchanged. In Open Dental's date range picker, the row replaces the **W** buttons there.
+- `FormReportsMore`: the box with the row and typed From and To; each report it opens gets the range through the window's new
+  `SetReportRange(from,to)`.
+- Tests: `ReportPeriods`' cases; a wiring test that every listed window binds the row and has no month or week stepping buttons left. Grid and layout snapshots of the changed windows are updated with this design's approval.
   A gallery at 100% and 150%, before and after: the Reports window and every changed report window.
 - How-to: [docs/how-to/](../how-to/README.md) gets "Run a report for any period" (a day, a week, a custom range), with screenshots.

@@ -77,6 +77,7 @@ OpenPmsDental/UI/Appt/ControlApptPanel*	keeps	appointment-book content (UQ-8); i
 OpenPmsDental/UI/SheetLayoutController	keeps	sheet content
 OpenPmsDental/UI/FolderBrowserDialog	keeps	the Windows look (section 1)
 OpenPmsDental/UI/ControlDoubleBuffered	no-drawing	a double-buffered base control
+OpenPmsDental/UI/ControlReportPeriod	no-drawing	the period row of the reports (RPT-PERIOD): the program's button and combo box, made in code
 OpenPmsDental/UI/ControlItalic	no-drawing	a control's own font in italic and back (Edit Claim's status box)
 OpenPmsDental/UI/FormLauncherHelper	no-drawing	opens windows
 OpenPmsDental/UI/ClinicSelector/ClinicPrefHelper	no-drawing	clinic preferences

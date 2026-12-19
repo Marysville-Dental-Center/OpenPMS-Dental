@@ -27,6 +27,7 @@ UpdateFileCopier.FormMain	14	tool	UI-12-14 the main program's and the separate p
 OpenPmsDental.FormCameraSettings	14	tool	UI-12-14 the main program's and the separate programs' windows laid out by code
 OpenPmsDental.FormImageEnhance	14	tool	UI-12-14 the main program's and the separate programs' windows laid out by code
 OpenPmsDental.ControlImageEnhance	14	tool	IMG-VIEW2 the Enhance window's controls, moved into a control the image viewer's bar also uses
+OpenPmsDental.UI.ControlReportPeriod	14	tool	RPT-PERIOD the period row of every report with a date range
 OpenPmsDental.FormQuery	14	tool	UI-12-14 the main program's and the separate programs' windows laid out by code
 OpenPmsDental.FormToothPicker	14	tool	UI-12-14 the main program's and the separate programs' windows laid out by code
 OpenPmsDental.FormSoftphone	14	tool	CRM-3a the softphone, laid out by code
