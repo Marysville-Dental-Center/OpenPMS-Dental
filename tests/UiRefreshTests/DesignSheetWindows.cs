@@ -412,11 +412,17 @@ namespace UiRefreshTests {
 		///only, like the insurance summaries), so a 150% picture shows the cells' text at the size Windows gives it. Off unless the UI-COLS
 		///gallery sets it, so the other galleries draw as before.</summary>
 		public static bool IsGridPaintedAtDpi;
+		///<summary>ALERT-OPEN mocks: UI.TabControl is painted at the screen's dpi too (its tab texts are GDI+ text in the body token's points, its
+		///widths LayoutManager's), so a 150% picture shows the tabs' text at the size Windows gives it. Off unless the mocks set it.</summary>
+		public static bool IsTabControlPaintedAtDpi;
 
 		///<summary>The controls painted at the screen's dpi at a scale other than 1 (see PaintDpiScale): their own OnPaint draws all of their
 		///text with GDI+ (Graphics.DrawString) in fonts made from LayoutManager's zoom only.</summary>
 		private static bool IsPaintedAtDpi(Control control) {
 			if(IsGridPaintedAtDpi && control is OpenPmsDental.UI.GridOD) {
+				return true;
+			}
+			if(IsTabControlPaintedAtDpi && control is OpenPmsDental.UI.TabControl) {
 				return true;
 			}
 			//CH-PAYERS: UI.ListBox draws its items in the body token's points (OnPaint), which a screen of the scale's dpi enlarges.

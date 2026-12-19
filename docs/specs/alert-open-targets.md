@@ -43,6 +43,8 @@ button opens:
 The mapping is one function in `AlertList` (the tab of each `AlertOpenKind` and of each `FormType` of Open Dental's alerts), tested for
 every value. The buttons, the details box and the line under Open stay as they are and act on the selected tab's rows.
 
+Mocks: [alert-open-mocks](alert-open-mocks/README.md) (today's window, the All tab and the Setup tab, at 100% and 150%).
+
 ### Line breaks in the details
 
 The owner, 2026-12-19: "Keep line breaks". An alert's Title and Detail keep their line breaks in the details box and in View Details (a
