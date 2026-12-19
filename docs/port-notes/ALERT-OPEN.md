@@ -26,7 +26,9 @@ answers of 2026-12-19 ("Build all 3", "Keep line breaks", tabs "By what to do").
   double-click). Edit Carrier opens read-only without CarrierEdit (the window's own check), as from the carrier list.
 - **Gallery** (`AlertOpenGallery`, FitGallery states `FormAlerts#alertopen-all`, `-setup`, `-claims`): the window before and after at
   100% and 150%, the list's and the tabs' text painted at the screen's dpi as in the mocks. The how-to's `howto-alerts-tabs.png` is the
-  Setup tab at 100%; `howto-alerts-window.png` was drawn again with the tabs.
+  Setup tab at 100%; `howto-alerts-window.png` was drawn again with the tabs. Approved by the owner as G-ALERT-OPEN on 2026-12-19
+  ([owner-questions.md](../decisions/owner-questions.md#g-alert-open-approved-a-secondarys-eob-not-warned-as-unprintable-2026-12-19));
+  its after pictures are rows of approved.tsv.
 
 ## Differences from the design
 

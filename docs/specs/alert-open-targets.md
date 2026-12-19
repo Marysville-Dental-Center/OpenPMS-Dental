@@ -1,6 +1,7 @@
 # Alerts that open a setup window, an appointment or a patient (ALERT-OPEN)
 
-Status (2026-12-19): built ([port note ALERT-OPEN](../port-notes/ALERT-OPEN.md)), for the release after 0.5, after the owner's go for
+Status (2026-12-19): built ([port note ALERT-OPEN](../port-notes/ALERT-OPEN.md)), its gallery G-ALERT-OPEN approved by the owner, for the
+release after 0.5, after the owner's go for
 the three actions, line breaks kept and tabs by what to do
 ([owner-questions.md](../decisions/owner-questions.md#alerts-that-open-a-setup-window-an-appointment-or-a-patient-the-alerts-windows-tabs-2026-12-19))
 and the [mocks](alert-open-mocks/README.md). The OpenPMS API's specification has the values since OpenPMS-Dental-API

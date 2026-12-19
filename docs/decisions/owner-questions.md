@@ -2281,6 +2281,15 @@ breaks: "Keep line breaks (Recommended)". Asked which split the tabs follow, the
 Patients and appointments, Setup, Jobs and system, each with its count, an alert on the tab of the window its Open button opens, Mine a
 check box over every tab. Mocks come first; the build is in the release after 0.5.
 
+## G-ALERT-OPEN approved; a secondary's EOB not warned as unprintable (2026-12-19)
+
+The owner approved gallery G-ALERT-OPEN (the Alerts window's tabs, the Open targets and the line breaks, f67cf6f41) as it is, the list
+ending 15 px short of the details box: "Yes approve build it. Pull first". Its six after pictures are rows of
+[approved.tsv](../../tests/WindowChecksTests/UiApproved/approved.tsv). The same answer goes ahead with the first of the three program
+changes the OpenPMS API's printing of a primary's EOB in a secondary's mail packet (specification `90f10ed`) leaves: Send Claims no longer
+warns that a secondary's attached EOB cannot be printed, since the API prints it in the packet. The other two (an "attach primary EOB"
+choice in Edit Claim, and "Did every packet print?" naming the EOB) were not asked for.
+
 ## The image viewer maximised with an enhance bar; an image dropped into a mount (2026-12-18)
 
 Staff request: "in the imaging module, allow to drag and drop a single image into an existing mount. In the imaging module, when double
