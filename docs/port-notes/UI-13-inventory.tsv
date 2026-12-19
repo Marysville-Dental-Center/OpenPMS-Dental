@@ -52,8 +52,8 @@ OpenPmsDental.UI.SignatureBox	own control	2	0	keeps		(outside coverage.tsv: it l
 OpenPmsDental.UI.SignatureBoxWrapper	own control	11	1	yes	SignatureBoxWrapper (UI-4c)	(outside coverage.tsv: it lists OpenPmsDental/UI, CodeBase/UI, WpfControlsOD/UI and WpfControlsOD/Themes)	border only; the signature is content
 OpenPmsDental.UI.SplitContainer	own control	19	0	yes	UI.SplitContainer (UI-4b)	OpenPmsDental/UI/Splitters/*	
 OpenPmsDental.UI.SplitterPanel	own control	38	0	yes	UI.SplitterPanel (UI-4b)	OpenPmsDental/UI/Splitters/*	
-OpenPmsDental.UI.TabControl	own control	51	2	yes	UI.TabControl (UI-4b)	OpenPmsDental/UI/TabControl/*	
-OpenPmsDental.UI.TabPage	own control	160	9	yes	UI.TabPage (UI-4b)	OpenPmsDental/UI/TabControl/*	
+OpenPmsDental.UI.TabControl	own control	52	2	yes	UI.TabControl (UI-4b)	OpenPmsDental/UI/TabControl/*	
+OpenPmsDental.UI.TabPage	own control	165	9	yes	UI.TabPage (UI-4b)	OpenPmsDental/UI/TabControl/*	
 OpenPmsDental.UI.ThumbnailPicker	own control	2	0	yes	ThumbnailPicker (FB-4c): UiTheme tokens and the grid fonts, drawn in pixels at the window's scale	OpenPmsDental/UI/ThumbnailPicker	Attach Images' and Attachments for the Claim's (CH-AUTO-3) owner-drawn pictures under their folders (Surface, SurfaceSubtle, AccentSubtle, Accent, Stroke, Text, TextSecondary; FontGrid, FontGridBold)
 OpenPmsDental.UI.ToggleDayWeek	own control	1	0	yes	ToggleDayWeek (UI-4c)	OpenPmsDental/UI/Appt/ToggleDayWeek	
 OpenPmsDental.UI.ToolBarOD	own control	27	0	yes	ToolBarOD (UI-6)	OpenPmsDental/UI/ToolBarOD	
@@ -129,7 +129,7 @@ part: GridOD header and title	owner-drawn part	563	1	yes	GridScreenLook (UI-5)	(
 part: GridOD rows, selection and lines	owner-drawn part	563	1	yes	GridScreenLook (UI-5)	(outside coverage.tsv: it lists OpenPmsDental/UI, CodeBase/UI, WpfControlsOD/UI and WpfControlsOD/Themes)	
 part: GridOD scroll bars	owner-drawn part	563	1	yes	UiScrollLook (UI-13); the corner square in the track colour	CodeBase/UI/UiScrollLook	owner rows 'Scrolling still using old style', 'Scrolling bar style is old'
 part: GridOD page bar (ODGridPageNav)	owner-drawn part	1	0	yes	ODGridPageNav (UI-12 pilot)	(outside coverage.tsv: it lists OpenPmsDental/UI, CodeBase/UI, WpfControlsOD/UI and WpfControlsOD/Themes)	
-part: tab strips	owner-drawn part	51	2	yes	UI.TabControl (UI-4b)	OpenPmsDental/UI/TabControl/*	
+part: tab strips	owner-drawn part	52	2	yes	UI.TabControl (UI-4b)	OpenPmsDental/UI/TabControl/*	
 part: menus and context menus	owner-drawn part	24	0	yes	MenuOD and UiToolStripRenderer (UI-6)	OpenPmsDental/UI/MenuOD	
 part: toolbars	owner-drawn part	27	0	yes	ToolBarOD (UI-6)	OpenPmsDental/UI/ToolBarOD	
 part: the module bar	owner-drawn part	0	0	yes	ModuleBar (UI-6)	OpenPmsDental/UI/ModuleBar	

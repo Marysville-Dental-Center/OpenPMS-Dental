@@ -186,7 +186,8 @@ namespace OpenPmsDental {
 
 		///<summary>ALERTS-ONE: the Alerts window's Open on a workflow alert (AlertList.GetOpenTarget; the API session's answer A4): Payer Site Needs a
 		///Person (Claim Send), Claims to Send on Failed, Edit Payer (Carrier Edit), the Workflow window on Runs, or the job in Workflow Setup; OS-ALERTS:
-		///the maintenance board on an item, Supply Inventory on a supply, the Radiology Order List.</summary>
+		///the maintenance board on an item, Supply Inventory on a supply, the Radiology Order List; ALERT-OPEN: OpenSetup's setup windows,
+		///OpenAppointment's Edit Appointment and OpenPatient's Account module (docs/specs/alert-open-targets.md).</summary>
 		private void OpenWorkflowAlert(WorkflowAlert workflowAlert) {
 			AlertOpenTarget alertOpenTarget=AlertList.GetOpenTarget(workflowAlert);
 			try {
@@ -278,6 +279,115 @@ namespace OpenPmsDental {
 					case AlertOpenKind.Attachments://CH-AUTO-2: a procedure waiting for its provider's attachments, CH-AUTO-3's window
 						OpenWorkflowAlertAttachments(alertOpenTarget.Num,alertOpenTarget.PatNum);
 						return;
+					//ALERT-OPEN (docs/specs/alert-open-targets.md): OpenSetup's windows, each as its menu opens it (its permission check included)
+					case AlertOpenKind.SetupClearinghouses:
+						menuItemClearinghouses_Click(this,EventArgs.Empty);//Setup
+						PollWorkflowAlertsSoon();
+						return;
+					case AlertOpenKind.SetupClearinghouse:
+						OpenWorkflowAlertClearinghouse(alertOpenTarget.Num);
+						return;
+					case AlertOpenKind.SetupClearinghousePayers:
+						menuItemPayerIDs_Click(this,EventArgs.Empty);//Setup; Payers, as PAYERS-ONE picks it
+						PollWorkflowAlertsSoon();
+						return;
+					case AlertOpenKind.SetupWorkflow://the API's permissions, as an alert with only a JobNum opens today
+						if(alertOpenTarget.Num>0) {
+							OpenWorkflow(WorkflowPart.Setup,WorkflowTab.Jobs,0,x => x.EditJobOnOpen(alertOpenTarget.Num));
+						}
+						else {
+							OpenWorkflow(WorkflowPart.Setup,WorkflowTab.Jobs,0);
+						}
+						return;
+					case AlertOpenKind.SetupElectronicBilling:
+						if(!Security.IsAuthorized(EnumPermType.Billing)) {
+							return;
+						}
+						using(FormEbillSetup formEbillSetup=new FormEbillSetup()) {
+							formEbillSetup.ShowDialog();
+						}
+						PollWorkflowAlertsSoon();
+						return;
+					case AlertOpenKind.SetupPreferencesAccount:
+						LaunchPrerencesWithMenuItem(3);//Setup; the tree's Account - General
+						PollWorkflowAlertsSoon();
+						return;
+					case AlertOpenKind.SetupPreferencesFamily:
+						LaunchPrerencesWithMenuItem(2);//Setup; the tree's Family - General
+						PollWorkflowAlertsSoon();
+						return;
+					case AlertOpenKind.SetupScheduledProcesses:
+						if(!Security.IsAuthorized(EnumPermType.Setup)) {//Setup > Advanced Setup
+							return;
+						}
+						MenuItemScheduledProcesses_Click(this,EventArgs.Empty);
+						PollWorkflowAlertsSoon();
+						return;
+					case AlertOpenKind.SetupPaymentTypes:
+						if(!Security.IsAuthorized(EnumPermType.DefEdit)) {
+							return;
+						}
+						using(FormDefinitions formDefinitions=new FormDefinitions(DefCat.PaymentTypes)) {
+							formDefinitions.ShowDialog();
+						}
+						RefreshCurrentModule(true);
+						SecurityLogs.MakeLogEntry(EnumPermType.DefEdit,0,"Definitions");
+						PollWorkflowAlertsSoon();
+						return;
+					case AlertOpenKind.SetupPracticeInfo:
+						menuItemPractice_Click(this,EventArgs.Empty);//Setup
+						PollWorkflowAlertsSoon();
+						return;
+					case AlertOpenKind.SetupProviders:
+						menuItemProviders_Click(this,EventArgs.Empty);//its own checks, no provider selected
+						PollWorkflowAlertsSoon();
+						return;
+					case AlertOpenKind.SetupCarrier:
+						OpenWorkflowAlertCarrier(alertOpenTarget.Num);
+						return;
+					case AlertOpenKind.SetupCommunicationSettings:
+						menuItemSetupCrm_Click(this,EventArgs.Empty);//Setup; opens whether or not the CRM is shown
+						PollWorkflowAlertsSoon();
+						return;
+					case AlertOpenKind.SetupHie:
+						menuItemHIE_Click(this,EventArgs.Empty);//Setup
+						PollWorkflowAlertsSoon();
+						return;
+					case AlertOpenKind.SetupFrontDeskDevices:
+						if(OpenPmsDentalBusiness.Api.ApiConnection.GetAddress()==null) {
+							MsgBox.Show(this,"Front Desk Devices needs this computer's OpenPMS API address.");
+							return;
+						}
+						if(!Security.IsAuthorized(EnumPermType.SecurityAdmin)) {
+							return;
+						}
+						FrmFrontDeskDevices frmFrontDeskDevices=new FrmFrontDeskDevices();
+						frmFrontDeskDevices.SelectTab(1);//PINs
+						frmFrontDeskDevices.ShowDialog();
+						PollWorkflowAlertsSoon();
+						return;
+					case AlertOpenKind.SetupEmailAddress:
+						OpenWorkflowAlertEmailAddress(alertOpenTarget.Num);
+						return;
+					case AlertOpenKind.SetupTimeSynchronization:
+						using(FormEhrTimeSynch formEhrTimeSynch=new FormEhrTimeSynch()) {//the window checks Setup to set the clock
+							formEhrTimeSynch.ShowDialog();
+						}
+						PollWorkflowAlertsSoon();
+						return;
+					case AlertOpenKind.Appointment://ALERT-OPEN: OpenAppointment, as a program alert's appointment opens
+						OpenWorkflowAlertAppointment(alertOpenTarget.Num);
+						return;
+					case AlertOpenKind.Patient://ALERT-OPEN: OpenPatient, the Account module on the patient
+						if(!Security.IsAuthorized(EnumPermType.AccountModule)) {
+							return;
+						}
+						if(Patients.GetLim(alertOpenTarget.Num)==null) {
+							MsgBox.Show(this,"The patient has been deleted.");
+							return;
+						}
+						GlobalFormOpenDental.GoToModule(EnumModuleType.Account,patNum:alertOpenTarget.Num);
+						return;
 				}
 			}
 			catch(Exception ex) when(ex is ApiException || ex is InvalidOperationException) {
@@ -346,6 +456,68 @@ namespace OpenPmsDental {
 				ApiLog.Write("Alerts: a named record's window could not be opened: "+ex.GetType().Name);
 				MsgBox.Show(this,ex.Message);
 			}
+		}
+
+		///<summary>ALERT-OPEN: OpenSetup Clearinghouse, Edit Clearinghouse on the practice's clearinghouse at the clinic selected now, with its
+		///clinics' rows, as Clearinghouses' double-click opens it (Setup, as its menu).</summary>
+		private void OpenWorkflowAlertClearinghouse(long clearinghouseNum) {
+			if(!Security.IsAuthorized(EnumPermType.Setup)) {
+				return;
+			}
+			if(!FormClearinghouses.ShowEditForHq(clearinghouseNum,Clinics.ClinicNum)) {
+				MsgBox.Show(this,"The clearinghouse has been deleted.");
+				return;
+			}
+			SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Clearinghouses");
+			PollWorkflowAlertsSoon();
+		}
+
+		///<summary>ALERT-OPEN: OpenSetup Carrier, Edit Carrier as the carrier list opens it (read-only without CarrierEdit, the window's own check).
+		///</summary>
+		private void OpenWorkflowAlertCarrier(long carrierNum) {
+			Carrier carrier=Carriers.GetCarrier(carrierNum);
+			if(carrier==null || carrier.CarrierNum==0) {
+				MsgBox.Show(this,"The carrier has been deleted.");
+				return;
+			}
+			using FormCarrierEdit formCarrierEdit=new FormCarrierEdit();
+			formCarrierEdit.CarrierCur=carrier.Copy();
+			formCarrierEdit.ShowDialog();
+			if(formCarrierEdit.DialogResult==System.Windows.Forms.DialogResult.OK) {
+				DataValid.SetInvalid(InvalidType.Carriers);
+			}
+			PollWorkflowAlertsSoon();
+		}
+
+		///<summary>ALERT-OPEN: OpenSetup EmailAddress, Edit Email Address as Setup > E-mail's list opens it (Setup, as its menu).</summary>
+		private void OpenWorkflowAlertEmailAddress(long emailAddressNum) {
+			if(!Security.IsAuthorized(EnumPermType.Setup)) {
+				return;
+			}
+			OpenPmsDentalBusiness.EmailAddress? emailAddress=EmailAddresses.GetOne(emailAddressNum);//the specification's EmailAddress is the Api one
+			if(emailAddress==null) {
+				MsgBox.Show(this,"The e-mail address has been deleted.");
+				return;
+			}
+			using FormEmailAddressEdit formEmailAddressEdit=new FormEmailAddressEdit(emailAddress,isOpenedFromEmailSetup:true);
+			formEmailAddressEdit.ShowDialog();
+			SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Email");
+			PollWorkflowAlertsSoon();
+		}
+
+		///<summary>ALERT-OPEN: OpenAppointment, Edit Appointment with its patient selected, as a program alert's appointment opens it; the window's own
+		///check (AppointmentEdit, or AppointmentCompleteEdit for a completed one).</summary>
+		private void OpenWorkflowAlertAppointment(long aptNum) {
+			Appointment? appointment=Appointments.GetOneApt(aptNum);
+			Patient? patient=appointment==null ? null : Patients.GetPat(appointment.PatNum);
+			if(appointment==null || patient==null) {
+				MsgBox.Show(this,"The appointment has been deleted.");
+				return;
+			}
+			GlobalFormOpenDental.PatientSelected(patient,false);
+			using FormApptEdit formApptEdit=new FormApptEdit(appointment.AptNum);
+			formApptEdit.ShowDialog();
+			PollWorkflowAlertsSoon();
 		}
 
 		///<summary>CH-AUTO-2: the claim an alert names (OpenClaim), in Edit Claim, as Claims to Send opens it.</summary>

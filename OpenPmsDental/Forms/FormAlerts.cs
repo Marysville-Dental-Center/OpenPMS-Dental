@@ -18,7 +18,11 @@ namespace OpenPmsDental {
 	///workflow alerts are read on a background thread when the window opens and again after an acknowledge or resolve; the line under the detail says
 	///when they cannot be read. The rules are in AlertList, without a window. CH-AUTO-2 (docs/specs/clearinghouse-automation-program.md, part C; owner,
 	///2026-12-16, "Grow Alerts (Recommended)"): the one work list: Open goes where the alert's Action says (the main window opens it), the For column
-	///says whom an entry waits for, and Mine (with an OpenPMS API address) lists only what waits for the signed-in user or the user's provider.</summary>
+	///says whom an entry waits for, and Mine (with an OpenPMS API address) lists only what waits for the signed-in user or the user's provider.
+	///ALERT-OPEN (docs/specs/alert-open-targets.md; owner, 2026-12-19, "By what to do"): tabs over the list (All, Claims, Patients and
+	///appointments, Setup, Jobs and system), each with its count of open alerts, All selected on open; an alert is on the tab of the window its
+	///Open opens (AlertList.GetTab). Mine filters every tab; the buttons, the line under Open and the details act on the selected tab's rows.
+	///The one grid moves onto the selected tab's page.</summary>
 	public partial class FormAlerts:FormODBase {
 		#region Fields Public
 		public AlertItem AlertItemCur;
@@ -41,8 +45,12 @@ namespace OpenPmsDental {
 		#region Fields Private
 		///<summary>Used to maintain selected griditem after button events.</summary>
 		private int _gridNum;
-		///<summary>The rows shown, in the grid's order.</summary>
+		///<summary>The rows shown, in the grid's order: ALERT-OPEN, the selected tab's.</summary>
 		private List<AlertListRow> _listRows=new List<AlertListRow>();
+		///<summary>ALERT-OPEN: every row (with Mine ticked, Mine's), All's; the tabs count them.</summary>
+		private List<AlertListRow> _listRowsAll=new List<AlertListRow>();
+		///<summary>ALERT-OPEN: Load has run (the lists are set): a tab's change and a new scale fill the grid from then on.</summary>
+		private bool _isLoaded;
 		///<summary>The workflow alerts as last read; null before the first read or when it failed.</summary>
 		private List<WorkflowAlert> _listWorkflowAlerts;
 		private bool _isReadingWorkflow;
@@ -66,6 +74,8 @@ namespace OpenPmsDental {
 			InitializeComponent();
 			InitializeLayoutManager();
 			Lan.F(this);
+			//ALERT-OPEN: at a new scale (the window moved to a screen of another dpi) the rows are measured again, at that scale.
+			LayoutManager.ZoomChanged+=LayoutManager_ZoomChanged;
 		}
 		#endregion Constructor
 
@@ -89,8 +99,10 @@ namespace OpenPmsDental {
 
 		private async void FormAlerts_Load(object sender,EventArgs e) {
 			try {
+				_isLoaded=true;
 				labelOpenForm.Text="";
 				label1.Text=Lan.g(this,AlertList.NoteAcknowledge);
+				tabAlerts.SelectedIndex=(int)AlertListTab.All;//ALERT-OPEN: All when the window opens
 				MakeCheckMine();
 				SetWorkflowLine(AlertListWorkflow?.LineFirst??"");
 				FillGrid();
@@ -106,6 +118,24 @@ namespace OpenPmsDental {
 		private void gridAlerts_CellClick(object sender,ODGridClickEventArgs e) {
 			_gridNum=e.Row;
 			UpdateButtons();
+		}
+
+		///<summary>ALERT-OPEN: another tab: the one grid moves onto its page and lists the tab's rows; the buttons, the line under Open and the details
+		///follow the tab's selection.</summary>
+		private void tabAlerts_SelectedIndexChanged(object sender,EventArgs e) {
+			MoveGridToSelectedTab();
+			if(!_isLoaded || IsDisposed) {
+				return;
+			}
+			FillGrid();
+		}
+
+		///<summary>ALERT-OPEN: the rows measured again at the window's new scale (the mocks found a 150% window kept the rows of 100%).</summary>
+		private void LayoutManager_ZoomChanged(object sender,EventArgs e) {
+			if(!_isLoaded || IsDisposed) {
+				return;
+			}
+			FillGrid();
 		}
 
 		///<summary>NAMES: a double-click on a record's name in the details opens it (the claim in Edit Claim, the patient in Account, ...): the window
@@ -217,17 +247,26 @@ namespace OpenPmsDental {
 			long alertNumSelected=GetSelectedRow()?.WorkflowAlert?.AlertNum??0;
 			if(IsMineShown()) {
 				//CH-AUTO-2: Mine, the workflow alerts that wait for this user or the user's provider, nothing else
-				_listRows=AlertList.GetRows(new List<AlertItem>(),new List<AlertRead>(),
+				_listRowsAll=AlertList.GetRows(new List<AlertItem>(),new List<AlertRead>(),
 					AlertList.GetMineAlerts(_listWorkflowAlerts,_listWorkflowAlertsProvider,AlertListWorkflow.Caller),x => x.Description,AlertListWorkflow.Caller,
 					RecordNameBookShown);
 			}
 			else {
-				_listRows=AlertList.GetRows(ListAlertItems,ListAlertReads,_listWorkflowAlerts,x => AlertMenuItemHelper(x)+x.Description,AlertListWorkflow?.Caller,
-					RecordNameBookShown);
+				_listRowsAll=AlertList.GetRows(ListAlertItems??new List<AlertItem>(),ListAlertReads??new List<AlertRead>(),_listWorkflowAlerts,
+					x => AlertMenuItemHelper(x)+x.Description,AlertListWorkflow?.Caller,RecordNameBookShown);
 				if(!string.IsNullOrEmpty(UpdateNotice)) {
-					_listRows.Insert(0,AlertList.GetComputerRow(UpdateNotice));//UPDATE-CHECK: this computer's own notice, first
+					_listRowsAll.Insert(0,AlertList.GetComputerRow(UpdateNotice));//UPDATE-CHECK: this computer's own notice, first
 				}
 			}
+			//ALERT-OPEN: each tab with its count of open alerts (Mine filters them all); the grid lists the selected tab's rows.
+			int[] arrayCounts=AlertList.GetTabCounts(_listRowsAll);
+			for(int i=0;i<tabAlerts.TabPages.Count && i<AlertList.ListTabNames.Count;i++) {
+				tabAlerts.TabPages[i].Text=AlertList.GetTabText(Lan.g(this,AlertList.ListTabNames[i]),arrayCounts[i]);
+			}
+			tabAlerts.LayoutTabs();
+			tabAlerts.Invalidate();
+			AlertListTab alertListTab=GetSelectedTab();
+			_listRows=_listRowsAll.Where(x => AlertList.IsOnTab(x,alertListTab)).ToList();
 			gridMain.BeginUpdate();
 			gridMain.Columns.Clear();
 			GridColumn col=new GridColumn(Lan.g("TableAlerts","Alert #"),46,HorizontalAlignment.Center);
@@ -287,6 +326,23 @@ namespace OpenPmsDental {
 			return _checkMine!=null && _checkMine.Checked && AlertListWorkflow!=null;
 		}
 
+		///<summary>ALERT-OPEN: the selected tab (All before one is selected).</summary>
+		private AlertListTab GetSelectedTab() {
+			int index=tabAlerts.SelectedIndex;
+			return index<0 || index>=AlertList.ListTabNames.Count ? AlertListTab.All : (AlertListTab)index;
+		}
+
+		///<summary>ALERT-OPEN: the one grid onto the selected tab's page (the pages are the same size, so it keeps its bounds), laid out there.</summary>
+		private void MoveGridToSelectedTab() {
+			OpenPmsDental.UI.TabPage tabPage=tabAlerts.SelectedTab;
+			if(tabPage==null || gridMain==null || gridMain.Parent==null || gridMain.Parent==tabPage) {
+				return;//during InitializeComponent the designer places it
+			}
+			gridMain.Parent.Controls.Remove(gridMain);
+			tabPage.Controls.Add(gridMain);
+			LayoutManager.LayoutControlBoundsAndFonts(tabPage);
+		}
+
 		private async void checkMine_Click(object sender,EventArgs e) {
 			try {
 				FillGrid();
@@ -336,7 +392,8 @@ namespace OpenPmsDental {
 				string window=alertListRow.Kind==AlertListKind.Program ? alertListRow.AlertItem.FormToOpen.GetDescription()
 					: alertListRow.Kind==AlertListKind.Computer ? "Update"//UPDATE-CHECK: Help > Update
 					: AlertList.GetOpenTarget(alertListRow.WorkflowAlert).WindowName;
-				labelOpenForm.Text=Lan.g(this,"Window to open")+":\r\n"+Lan.g(this,window);//ALERTS-ONE: the window's name on its own line(s)
+				//ALERTS-ONE: the window's name on its own line(s); ALERT-OPEN: a line after each comma, never inside a name
+				labelOpenForm.Text=Lan.g(this,"Window to open")+":\r\n"+AlertList.GetWindowLines(Lan.g(this,window));
 			}
 			SetDetail(GetDetail(alertListRow));
 		}

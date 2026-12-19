@@ -300,7 +300,10 @@ API keeps the releases and sends the messages; the program is where providers an
 
 ## Done in the next version
 
-Built after 0.5 (tagged on 2026-12-18); the release notes collect them in [release-notes/next.md](release-notes/next.md). Nothing yet.
+Built after 0.5 (tagged on 2026-12-18); the release notes collect them in [release-notes/next.md](release-notes/next.md).
+
+- **ALERT-OPEN** (done, [port note](port-notes/ALERT-OPEN.md)): the Alerts window's tabs by what to do, alerts that open a setup window,
+  an appointment or a patient, and the details' line breaks kept ([design](specs/alert-open-targets.md)).
 
 ## Released in 0.5
 

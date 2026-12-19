@@ -1,8 +1,9 @@
 # Alerts that open a setup window, an appointment or a patient (ALERT-OPEN)
 
-Status (2026-12-19): the owner's go for the three actions, line breaks kept and tabs by what to do
-([owner-questions.md](../decisions/owner-questions.md#alerts-that-open-a-setup-window-an-appointment-or-a-patient-the-alerts-windows-tabs-2026-12-19));
-mocks of the tabs next, then the build in the release after 0.5. The OpenPMS API's specification has the values since OpenPMS-Dental-API
+Status (2026-12-19): built ([port note ALERT-OPEN](../port-notes/ALERT-OPEN.md)), for the release after 0.5, after the owner's go for
+the three actions, line breaks kept and tabs by what to do
+([owner-questions.md](../decisions/owner-questions.md#alerts-that-open-a-setup-window-an-appointment-or-a-patient-the-alerts-windows-tabs-2026-12-19))
+and the [mocks](alert-open-mocks/README.md). The OpenPMS API's specification has the values since OpenPMS-Dental-API
 `7b3811e`, with the clearinghouse and Front Desk Devices answers in `b63bd9c` (additive within v1); the API sets them only once this
 program side is in a release.
 

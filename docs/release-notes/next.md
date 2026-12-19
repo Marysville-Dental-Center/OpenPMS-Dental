@@ -31,6 +31,14 @@ Records named the way staff know them ([design](../specs/record-names.md), [how-
   auto split's notes, skipped statements, the e-mail duplicate message, image recovery, Predetermination Setup, Supply Stock, the plan merge
   warning, the camera bar, CRM's patient match).
 
+Alerts that say what to do ([design](../specs/alert-open-targets.md), [how-to](../how-to/use-the-workflow-window.md#work-through-the-work-list)):
+
+- **Tabs in the Alerts window:** All, Claims, Patients and appointments, Setup, Jobs and system, each with its count of open alerts; Mine
+  filters every tab.
+- **Open goes to the setting or record to fix:** an alert can open a setup window (Preferences on Account - General, Edit Clearinghouse,
+  Edit Carrier, Front Desk Devices on PINs and others), an appointment or a patient's Account, each as its menu opens it.
+- **An alert's details keep their lines**; the list shows each alert on one line.
+
 ## To do before the release
 
 - Re-render the how-to picture of **Setup** > **eForms**, **Patient App** tab (`howto-eforms-patient-app.png`, EFormsWindowGallery

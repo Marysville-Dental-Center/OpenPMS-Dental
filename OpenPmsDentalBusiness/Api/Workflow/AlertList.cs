@@ -80,6 +80,55 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		///<summary>CH-AUTO-2: CompleteAttachments, a procedure waiting for its provider's attachments (ActionKeys.ProcNum, with its PatNum): CH-AUTO-3's
 		///Attachments for the Claim.</summary>
 		Attachments,
+		//ALERT-OPEN (docs/specs/alert-open-targets.md): OpenSetup's windows (ActionKeys.SetupWindow), OpenAppointment and OpenPatient.
+		///<summary>ALERT-OPEN: SetupWindow Clearinghouses, the Clearinghouses window.</summary>
+		SetupClearinghouses,
+		///<summary>ALERT-OPEN: SetupWindow Clearinghouse, Edit Clearinghouse on the practice's row ActionKeys.ClearinghouseNum.</summary>
+		SetupClearinghouse,
+		///<summary>ALERT-OPEN: SetupWindow ClearinghousePayers, Payers (as Setup > Family / Insurance > Payer IDs).</summary>
+		SetupClearinghousePayers,
+		///<summary>ALERT-OPEN: SetupWindow WorkflowSetup, Workflow Setup on Jobs, on the job ActionKeys.JobNum when it is given.</summary>
+		SetupWorkflow,
+		///<summary>ALERT-OPEN: SetupWindow ElectronicBilling, Electronic Billing (the statement service).</summary>
+		SetupElectronicBilling,
+		///<summary>ALERT-OPEN: SetupWindow PreferencesAccount, Preferences on Account - General.</summary>
+		SetupPreferencesAccount,
+		///<summary>ALERT-OPEN: SetupWindow PreferencesFamily, Preferences on Family - General.</summary>
+		SetupPreferencesFamily,
+		///<summary>ALERT-OPEN: SetupWindow ScheduledProcesses, Scheduled Processes.</summary>
+		SetupScheduledProcesses,
+		///<summary>ALERT-OPEN: SetupWindow PaymentTypes, Definitions on Payment Types.</summary>
+		SetupPaymentTypes,
+		///<summary>ALERT-OPEN: SetupWindow PracticeInfo, Practice.</summary>
+		SetupPracticeInfo,
+		///<summary>ALERT-OPEN: SetupWindow Providers, Providers with no provider selected.</summary>
+		SetupProviders,
+		///<summary>ALERT-OPEN: SetupWindow Carrier, Edit Carrier on ActionKeys.CarrierNum.</summary>
+		SetupCarrier,
+		///<summary>ALERT-OPEN: SetupWindow CommunicationSettings, Setup > CRM's settings.</summary>
+		SetupCommunicationSettings,
+		///<summary>ALERT-OPEN: SetupWindow HieSetup, HIE.</summary>
+		SetupHie,
+		///<summary>ALERT-OPEN: SetupWindow FrontDeskDevices, Front Desk Devices on its PINs tab.</summary>
+		SetupFrontDeskDevices,
+		///<summary>ALERT-OPEN: SetupWindow EmailAddress, Edit Email Address on ActionKeys.EmailAddressNum.</summary>
+		SetupEmailAddress,
+		///<summary>ALERT-OPEN: SetupWindow TimeSynchronization, Time Synchronization.</summary>
+		SetupTimeSynchronization,
+		///<summary>ALERT-OPEN: OpenAppointment (ActionKeys.AptNum), Edit Appointment with its patient selected.</summary>
+		Appointment,
+		///<summary>ALERT-OPEN: OpenPatient (ActionKeys.PatNum), the Account module on the patient.</summary>
+		Patient,
+	}
+
+	///<summary>ALERT-OPEN (docs/specs/alert-open-targets.md, "Tabs by what to do"; owner, 2026-12-19, "By what to do"): the Alerts window's tabs,
+	///in their order. An alert is on the tab of the window its Open opens; All lists every row.</summary>
+	public enum AlertListTab {
+		All,
+		Claims,
+		PatientsAppointments,
+		Setup,
+		JobsSystem,
 	}
 
 	///<summary>Where Open goes: the kind, the number it names (the intervention, the delivery or batch, the payer, the run, the job) and, for Runs,
@@ -138,6 +187,45 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 						return "the task";
 					case AlertOpenKind.Attachments:
 						return "Attachments for the Claim";
+					//ALERT-OPEN: a comma parts the window from its page, tab or record ("Window to open:" breaks the line after it)
+					case AlertOpenKind.SetupClearinghouses:
+						return "Clearinghouses";
+					case AlertOpenKind.SetupClearinghouse:
+						return "Edit Clearinghouse";
+					case AlertOpenKind.SetupClearinghousePayers:
+						return "Payers";
+					case AlertOpenKind.SetupWorkflow:
+						return "Workflow Setup, Jobs";//on the job when JobNum is given (the design's second column)
+					case AlertOpenKind.SetupElectronicBilling:
+						return "Electronic Billing";
+					case AlertOpenKind.SetupPreferencesAccount:
+						return "Preferences, Account - General";
+					case AlertOpenKind.SetupPreferencesFamily:
+						return "Preferences, Family - General";
+					case AlertOpenKind.SetupScheduledProcesses:
+						return "Scheduled Processes";
+					case AlertOpenKind.SetupPaymentTypes:
+						return "Definitions, Payment Types";
+					case AlertOpenKind.SetupPracticeInfo:
+						return "Practice";
+					case AlertOpenKind.SetupProviders:
+						return "Providers";
+					case AlertOpenKind.SetupCarrier:
+						return "Edit Carrier";
+					case AlertOpenKind.SetupCommunicationSettings:
+						return "CRM settings";
+					case AlertOpenKind.SetupHie:
+						return "HIE";
+					case AlertOpenKind.SetupFrontDeskDevices:
+						return "Front Desk Devices, PINs";
+					case AlertOpenKind.SetupEmailAddress:
+						return "Edit Email Address";
+					case AlertOpenKind.SetupTimeSynchronization:
+						return "Time Synchronization";
+					case AlertOpenKind.Appointment:
+						return "Edit Appointment";
+					case AlertOpenKind.Patient:
+						return "the patient's Account";
 				}
 				return "";
 			}
@@ -278,6 +366,32 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		public const string ActionOpenEra="OpenEra";
 		public const string ActionOpenTask="OpenTask";
 		public const string ActionCompleteAttachments="CompleteAttachments";
+		///<summary>ALERT-OPEN: the actions added 2026-12-19 within v1 (OpenPMS-Dental-API 7b3811e, b63bd9c).</summary>
+		public const string ActionOpenSetup="OpenSetup";
+		public const string ActionOpenAppointment="OpenAppointment";
+		public const string ActionOpenPatient="OpenPatient";
+		///<summary>ALERT-OPEN: ActionKeys.SetupWindow's values (the specification's enum) and the kind each opens; compared exactly.</summary>
+		public static readonly IReadOnlyDictionary<string,AlertOpenKind> DictSetupWindows=new Dictionary<string,AlertOpenKind>(StringComparer.Ordinal) {
+			{ "Clearinghouses",AlertOpenKind.SetupClearinghouses },
+			{ "Clearinghouse",AlertOpenKind.SetupClearinghouse },
+			{ "ClearinghousePayers",AlertOpenKind.SetupClearinghousePayers },
+			{ "WorkflowSetup",AlertOpenKind.SetupWorkflow },
+			{ "ElectronicBilling",AlertOpenKind.SetupElectronicBilling },
+			{ "PreferencesAccount",AlertOpenKind.SetupPreferencesAccount },
+			{ "PreferencesFamily",AlertOpenKind.SetupPreferencesFamily },
+			{ "ScheduledProcesses",AlertOpenKind.SetupScheduledProcesses },
+			{ "PaymentTypes",AlertOpenKind.SetupPaymentTypes },
+			{ "PracticeInfo",AlertOpenKind.SetupPracticeInfo },
+			{ "Providers",AlertOpenKind.SetupProviders },
+			{ "Carrier",AlertOpenKind.SetupCarrier },
+			{ "CommunicationSettings",AlertOpenKind.SetupCommunicationSettings },
+			{ "HieSetup",AlertOpenKind.SetupHie },
+			{ "FrontDeskDevices",AlertOpenKind.SetupFrontDeskDevices },
+			{ "EmailAddress",AlertOpenKind.SetupEmailAddress },
+			{ "TimeSynchronization",AlertOpenKind.SetupTimeSynchronization },
+		};
+		///<summary>ALERT-OPEN: the tabs' names, in AlertListTab's order.</summary>
+		public static readonly IReadOnlyList<string> ListTabNames=new[] { "All","Claims","Patients and appointments","Setup","Jobs and system" };
 		///<summary>CH-AUTO-2: Mine's line when the provider's own read failed (the list read for everyone is filtered instead).</summary>
 		public const string LineMineCouldNotRead="Your provider's workflow alerts could not be read on their own; Mine shows those read with the others: ";
 		private static readonly Regex _regexResource=new Regex(@"^(?:/api/v1)?/(clearinghouse/deliveries|clearinghouse/batches|clearinghouse/payers|workflow/runs"
@@ -528,7 +642,7 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 				return GetWorkflowDescription(workflowAlert);
 			}
 			List<RecordReference> listReferences=GetReferences(workflowAlert);
-			string title=RecordNameText.Render(WorkflowView.Clean(workflowAlert.Title,200),listReferences,recordNameBook,isShort:true).Text;
+			string title=RecordNameText.Render(WorkflowView.CleanOneLine(workflowAlert.Title,200),listReferences,recordNameBook,isShort:true).Text;
 			string subject=RecordNameText.GetSubject(listReferences,recordNameBook,title);
 			if(subject!="") {
 				title=title.TrimEnd('.',' ')+": "+subject;
@@ -539,7 +653,7 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		///<summary>A workflow alert's Description: its title and, in brackets, its severity and how often it happened when more than once ("Claim delivery
 		///failed (Error, 3 times)").</summary>
 		public static string GetWorkflowDescription(WorkflowAlert workflowAlert) {
-			return GetWorkflowDescription(workflowAlert,WorkflowView.Clean(workflowAlert.Title,200));
+			return GetWorkflowDescription(workflowAlert,WorkflowView.CleanOneLine(workflowAlert.Title,200));//ALERT-OPEN: a break is a space
 		}
 
 		private static string GetWorkflowDescription(WorkflowAlert workflowAlert,string title) {
@@ -739,8 +853,161 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 					return GetTarget(AlertOpenKind.Task,workflowAlertActionKeys.TaskNum,patNum);
 				case ActionCompleteAttachments:
 					return GetTarget(AlertOpenKind.Attachments,workflowAlertActionKeys.ProcNum,patNum);
+				case ActionOpenSetup:
+					return GetSetupTarget(workflowAlertActionKeys);
+				case ActionOpenAppointment:
+					return GetTarget(AlertOpenKind.Appointment,workflowAlertActionKeys.AptNum,patNum);
+				case ActionOpenPatient:
+					return GetTarget(AlertOpenKind.Patient,workflowAlertActionKeys.PatNum,patNum);
 			}
 			return null;
+		}
+
+		///<summary>ALERT-OPEN: OpenSetup's window (ActionKeys.SetupWindow), with the record it needs: the clearinghouse (ClearinghouseNum), the carrier
+		///(CarrierNum), the e-mail address (EmailAddressNum); Workflow Setup on the job when JobNum is given, else on Jobs. Null for a value this
+		///build does not know, none, or a record's number missing: the alert's Open is then today's (Resource, RunNum, JobNum).</summary>
+		private static AlertOpenTarget? GetSetupTarget(WorkflowAlertActionKeys workflowAlertActionKeys) {
+			if(!DictSetupWindows.TryGetValue(workflowAlertActionKeys.SetupWindow??"",out AlertOpenKind alertOpenKind)) {
+				return null;
+			}
+			switch(alertOpenKind) {
+				case AlertOpenKind.SetupClearinghouse:
+					return GetTarget(alertOpenKind,workflowAlertActionKeys.ClearinghouseNum,0);
+				case AlertOpenKind.SetupCarrier:
+					return GetTarget(alertOpenKind,workflowAlertActionKeys.CarrierNum,0);
+				case AlertOpenKind.SetupEmailAddress:
+					return GetTarget(alertOpenKind,workflowAlertActionKeys.EmailAddressNum,0);
+				case AlertOpenKind.SetupWorkflow: {
+					long jobNum=Math.Max(0,workflowAlertActionKeys.JobNum??0);
+					return new AlertOpenTarget(alertOpenKind,jobNum,jobNum);
+				}
+			}
+			return new AlertOpenTarget(alertOpenKind,0,0);
+		}
+
+		///<summary>ALERT-OPEN: the tab of the window a workflow alert's Open opens (the design's table); None (no Open button) is on Jobs and system.
+		///</summary>
+		public static AlertListTab GetTab(AlertOpenKind alertOpenKind) {
+			switch(alertOpenKind) {
+				case AlertOpenKind.Intervention:
+				case AlertOpenKind.ClaimsToSendFailed:
+				case AlertOpenKind.Payer:
+				case AlertOpenKind.Delivery:
+				case AlertOpenKind.Mailing:
+				case AlertOpenKind.Claim:
+				case AlertOpenKind.Era:
+				case AlertOpenKind.Attachments:
+					return AlertListTab.Claims;
+				case AlertOpenKind.Appointment:
+				case AlertOpenKind.Patient:
+				case AlertOpenKind.Payment:
+				case AlertOpenKind.CareCreditTransactions:
+				case AlertOpenKind.Provider://the radiology order list
+					return AlertListTab.PatientsAppointments;
+				case AlertOpenKind.ProgramLink:
+				case AlertOpenKind.SetupClearinghouses:
+				case AlertOpenKind.SetupClearinghouse:
+				case AlertOpenKind.SetupClearinghousePayers:
+				case AlertOpenKind.SetupWorkflow:
+				case AlertOpenKind.SetupElectronicBilling:
+				case AlertOpenKind.SetupPreferencesAccount:
+				case AlertOpenKind.SetupPreferencesFamily:
+				case AlertOpenKind.SetupScheduledProcesses:
+				case AlertOpenKind.SetupPaymentTypes:
+				case AlertOpenKind.SetupPracticeInfo:
+				case AlertOpenKind.SetupProviders:
+				case AlertOpenKind.SetupCarrier:
+				case AlertOpenKind.SetupCommunicationSettings:
+				case AlertOpenKind.SetupHie:
+				case AlertOpenKind.SetupFrontDeskDevices:
+				case AlertOpenKind.SetupEmailAddress:
+				case AlertOpenKind.SetupTimeSynchronization:
+					return AlertListTab.Setup;
+			}
+			return AlertListTab.JobsSystem;//a run or a job, maintenance, supplies, a task, nothing
+		}
+
+		///<summary>ALERT-OPEN: the tab of the window a program alert's Open opens (FormToOpen): a patient's or an appointment's window, a setup
+		///window, or the rest (the boards, a reserved window, none).</summary>
+		public static AlertListTab GetTab(FormType formType) {
+			switch(formType) {
+				case FormType.FormOnlinePayments:
+				case FormType.FormRadOrderList:
+				case FormType.FormApptEdit:
+				case FormType.FormPatientEdit:
+				case FormType.FormWebSchedAppts:
+				case FormType.FormEmailInbox:
+				case FormType.FormCareCreditTransactions:
+				case FormType.FormWebForms:
+					return AlertListTab.PatientsAppointments;
+				case FormType.FormEServicesWebSchedRecall:
+				case FormType.FormEServicesSignupPortal:
+				case FormType.FormEServicesWebSchedNewPat:
+				case FormType.FormEServicesEConnector:
+				case FormType.FormDoseSpotAssignUserId:
+				case FormType.FormDoseSpotAssignClinicId:
+				case FormType.FormEmailAddresses:
+				case FormType.FormCloudManagement:
+				case FormType.FormModuleSetup:
+				case FormType.FormEServicesAutoMsging:
+				case FormType.FrmStatementSendSetup:
+					return AlertListTab.Setup;
+			}
+			return AlertListTab.JobsSystem;//the maintenance board, Supply Inventory, the reserved windows, none
+		}
+
+		///<summary>ALERT-OPEN: a row's tab: a program alert by the window its Open opens (none: Jobs and system), a workflow alert by its Open's
+		///target, this computer's update notice on Jobs and system.</summary>
+		public static AlertListTab GetTab(AlertListRow alertListRow) {
+			switch(alertListRow.Kind) {
+				case AlertListKind.Program:
+					AlertItem? alertItem=alertListRow.AlertItem;
+					if(alertItem==null || !alertItem.Actions.HasFlag(ActionType.OpenForm)) {
+						return AlertListTab.JobsSystem;
+					}
+					return GetTab(alertItem.FormToOpen);
+				case AlertListKind.Workflow:
+					return alertListRow.WorkflowAlert==null ? AlertListTab.JobsSystem : GetTab(GetOpenTarget(alertListRow.WorkflowAlert).Kind);
+			}
+			return AlertListTab.JobsSystem;
+		}
+
+		///<summary>ALERT-OPEN: whether a row is listed on the tab (All lists every row).</summary>
+		public static bool IsOnTab(AlertListRow alertListRow,AlertListTab alertListTab) {
+			return alertListTab==AlertListTab.All || GetTab(alertListRow)==alertListTab;
+		}
+
+		///<summary>ALERT-OPEN: a row the tab's count counts, as Alerts (n) does: a program alert this user has not read, an open workflow alert, this
+		///computer's update notice. An acknowledged one is listed but not counted.</summary>
+		public static bool IsCounted(AlertListRow alertListRow) {
+			switch(alertListRow.Kind) {
+				case AlertListKind.Program:
+					return alertListRow.Read=="";
+				case AlertListKind.Workflow:
+					return alertListRow.WorkflowAlert?.State=="Open";
+			}
+			return true;
+		}
+
+		///<summary>ALERT-OPEN: each tab's count of the rows it counts (IsCounted), in AlertListTab's order; All counts them all.</summary>
+		public static int[] GetTabCounts(IEnumerable<AlertListRow> enumerableRows) {
+			int[] arrayCounts=new int[ListTabNames.Count];
+			foreach(AlertListRow alertListRow in enumerableRows.Where(IsCounted)) {
+				arrayCounts[(int)AlertListTab.All]++;
+				arrayCounts[(int)GetTab(alertListRow)]++;
+			}
+			return arrayCounts;
+		}
+
+		///<summary>ALERT-OPEN: a tab's text, its name and count ("Setup (3)"); the name already translated.</summary>
+		public static string GetTabText(string name,int count) {
+			return name+" ("+count.ToString(CultureInfo.CurrentCulture)+")";
+		}
+
+		///<summary>ALERT-OPEN: the window's name for the line under Open, each part after a comma on its own line ("Preferences," and "Account -
+		///General"), so a line never breaks inside a name.</summary>
+		public static string GetWindowLines(string windowName) {
+			return (windowName??"").Replace(", ",","+Environment.NewLine);
 		}
 
 		private static AlertOpenTarget? GetTarget(AlertOpenKind alertOpenKind,long? num,long patNum) {
@@ -906,7 +1173,7 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 
 		///<summary>The note form's title: the alert's title, or how many alerts.</summary>
 		public static string GetNoteTitle(IList<WorkflowAlert> listWorkflowAlerts,bool isResolve) {
-			string what=listWorkflowAlerts.Count==1 ? WorkflowView.Clean(listWorkflowAlerts[0].Title,100)
+			string what=listWorkflowAlerts.Count==1 ? WorkflowView.CleanOneLine(listWorkflowAlerts[0].Title,100)
 				: listWorkflowAlerts.Count.ToString(CultureInfo.CurrentCulture)+" workflow alerts";
 			return (isResolve ? "Resolve: " : "Acknowledge: ")+what;
 		}

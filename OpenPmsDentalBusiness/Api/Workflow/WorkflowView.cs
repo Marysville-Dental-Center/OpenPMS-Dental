@@ -127,6 +127,46 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			return ApiTransport.CleanText(text,maxLength);
 		}
 
+		///<summary>ALERT-OPEN (docs/specs/alert-open-targets.md, "Line breaks in the details"; owner, 2026-12-19, "Keep line breaks"): a text from the
+		///server that keeps its lines: each CR, LF or CRLF becomes Environment.NewLine, every other control character is removed and each line
+		///trimmed, a run of empty lines is one, none first or last; at most maxLength characters, the line breaks counted.</summary>
+		public static string CleanLines(string? text,int maxLength) {
+			if(string.IsNullOrEmpty(text) || maxLength<=0) {
+				return "";
+			}
+			string[] arrayLines=text!.Split(new[] { "\r\n","\r","\n" },StringSplitOptions.None);
+			List<string> listLines=new List<string>();
+			int length=0;
+			foreach(string line in arrayLines) {
+				string lineClean=ApiTransport.CleanText(line,maxLength);
+				if(lineClean=="" && (listLines.Count==0 || listLines[listLines.Count-1]=="")) {
+					continue;//no empty line first, and one for a run of them
+				}
+				listLines.Add(lineClean);
+				length+=lineClean.Length+Environment.NewLine.Length;
+				if(length>maxLength) {
+					break;
+				}
+			}
+			while(listLines.Count>0 && listLines[listLines.Count-1]=="") {
+				listLines.RemoveAt(listLines.Count-1);
+			}
+			string textClean=string.Join(Environment.NewLine,listLines);
+			if(textClean.Length>maxLength) {
+				textClean=textClean.Substring(0,maxLength).TrimEnd('\r','\n',' ');
+			}
+			return textClean;
+		}
+
+		///<summary>ALERT-OPEN: a text from the server on one line (a grid's cell, a title): each line break a space, every other control character
+		///removed, at most maxLength characters.</summary>
+		public static string CleanOneLine(string? text,int maxLength) {
+			if(string.IsNullOrEmpty(text)) {
+				return "";
+			}
+			return ApiTransport.CleanText(string.Join(" ",text!.Split(new[] { "\r\n","\r","\n" },StringSplitOptions.None).Select(x => x.Trim())),maxLength);
+		}
+
 		///<summary>"PartlySucceeded" as "Partly succeeded"; "" for none. For the API's enum values, which this build shows even when it does not know
 		///them.</summary>
 		public static string Words(string? value) {
@@ -405,8 +445,9 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		///grid (AlertList.GetDetail), with what the Workflow window's Alerts tab showed in its columns (raised, last, times, from).</summary>
 		public static string GetAlertDetail(WorkflowAlert workflowAlert,WorkflowTime workflowTime,Func<long?,string> funcUserName) {
 			List<string> listLines=new List<string>();
-			listLines.Add(ApiTransport.CleanText(workflowAlert.Title,200));
-			string detail=ApiTransport.CleanText(workflowAlert.Detail,2000);
+			//ALERT-OPEN: the title and the detail keep their line breaks (CleanLines); the grid's Description is on one line (AlertList)
+			listLines.Add(CleanLines(workflowAlert.Title,200));
+			string detail=CleanLines(workflowAlert.Detail,2000);
 			if(detail!="") {
 				listLines.Add(detail);
 			}

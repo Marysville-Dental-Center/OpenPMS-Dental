@@ -195,6 +195,7 @@ namespace UiRefreshTests {
 							ClaimRetryGallery.Prepare(root,window,state);//CH-RETRY: Claims to Send's Failed with the retry buttons (state retry)
 							UpdateCheckGallery.Prepare(root,window,state);//UPDATE-CHECK: Help > Update's states and the Alerts window's notice (states upd-*)
 							ChAuto2Gallery.Prepare(root,window,state);//CH-AUTO-2: the Alerts window as the work list (states chauto2, chauto2-mine)
+							AlertOpenGallery.Prepare(root,window,state);//ALERT-OPEN: the Alerts window's tabs and Open's windows (states alertopen-*)
 							OsAlertsGallery.Prepare(root,window);//OS-ALERTS: Time Synch's and Chart > General's texts before, only when its gallery asks for them
 							OsBillingGallery.Prepare(root,window,state);//OS-BILLING: the billing windows' runs in the OpenPMS API (states osbill*)
 							PayPlanProjGallery.Prepare(root,window,state);//PAYPLAN-PROJ: the dynamic payment plan window's note (state ppproj-unavailable)
@@ -266,6 +267,8 @@ namespace UiRefreshTests {
 			DesignSheetWindows.IsPrintingWithoutChildren=false;
 			DesignSheetWindows.PaintDpiScale=1f;
 			CodeBase.UiLooks.IsOffForGallery=false;
+			DesignSheetWindows.IsGridPaintedAtDpi=false;//ALERT-OPEN: AlertOpenGallery paints the list and the tabs at the dpi
+			DesignSheetWindows.IsTabControlPaintedAtDpi=false;
 			WindowBuilder.IsBuildingByConstructor=false;
 			File.WriteAllLines(Path.Combine(folder,"gallery-failed.txt"),listFailed);
 			Assert.IsTrue(countPictures>0,"No picture made: "+string.Join("; ",listFailed));
@@ -761,6 +764,10 @@ namespace UiRefreshTests {
 			if(window==ChAuto2Gallery.WINDOW && (state==ChAuto2Gallery.STATE_ALL || state==ChAuto2Gallery.STATE_MINE
 				|| state==ChAuto2Gallery.STATE_NAMES || state==ChAuto2Gallery.STATE_NAMES_BEFORE))
 			{
+				return root;
+			}
+			//ALERT-OPEN: the Alerts window's tabs and Open's windows (AlertOpenGallery fills it after the font pass).
+			if(AlertOpenGallery.IsState(window,state)) {
 				return root;
 			}
 			//CH-RETRY: Claims to Send's Failed with the retry buttons (ClaimRetryGallery fills it after the font pass).

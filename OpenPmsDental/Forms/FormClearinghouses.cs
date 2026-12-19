@@ -169,6 +169,34 @@ namespace OpenPmsDental{
 			FillGrid();
 		}
 
+		///<summary>ALERT-OPEN (docs/specs/alert-open-targets.md): Edit Clearinghouse on the practice's clearinghouse clearinghouseNum (its HQ row), at
+		///clinicNum with that clearinghouse's clinic rows, as the list's double-click opens it; the window saves its own changes, and on OK the
+		///clearinghouses are refreshed as this window does when it closes. False when it is not there (deleted, or not an HQ row): nothing opens.
+		///</summary>
+		public static bool ShowEditForHq(long clearinghouseNum,long clinicNum) {
+			Clearinghouse clearinghouse=Clearinghouses.GetClearinghouse(clearinghouseNum);
+			//The practice's row is ClinicNum 0, its HqClearinghouseNum its own number (the cache holds only those); a clinic's override row is not one
+			if(clearinghouse==null || clearinghouse.ClinicNum!=0) {
+				return false;
+			}
+			Clearinghouse clearinghouseHq=clearinghouse.Copy();
+			using FormClearinghouseEdit formClearinghouseEdit=new FormClearinghouseEdit();
+			formClearinghouseEdit.ClearinghouseHq=clearinghouseHq;
+			formClearinghouseEdit.ClearinghouseHqOld=clearinghouseHq.Copy();
+			formClearinghouseEdit.ClinicNum=clinicNum;
+			formClearinghouseEdit.ListClearinghousesClin=new List<Clearinghouse>();
+			formClearinghouseEdit.ListClearinghousesClinOld=new List<Clearinghouse>();
+			foreach(Clearinghouse clearinghouseClinic in Clearinghouses.GetAllNonHq().FindAll(x => x.HqClearinghouseNum==clearinghouseHq.ClearinghouseNum)) {
+				formClearinghouseEdit.ListClearinghousesClin.Add(clearinghouseClinic.Copy());
+				formClearinghouseEdit.ListClearinghousesClinOld.Add(clearinghouseClinic.Copy());
+			}
+			formClearinghouseEdit.ShowDialog();
+			if(formClearinghouseEdit.DialogResult==DialogResult.OK) {
+				DataValid.SetInvalid(InvalidType.ClearHouses);
+			}
+			return true;
+		}
+
 		///<summary>HELD-CLAIMS (docs/specs/held-claims.md, section 1): Payers, under Add and its note (Load: when this computer has an OpenPMS API address).
 		///</summary>
 		private void MakeButPayers() {
