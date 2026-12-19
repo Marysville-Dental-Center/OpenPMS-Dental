@@ -2271,6 +2271,16 @@ Plan's Search IDs picks from it; Edit Payer's Medicaid payer box; Payer IDs' lin
 [PAYERS-ONE](../port-notes/PAYERS-ONE.md)): "G-PAYERS-ONE approve". The approved pictures are in
 [approved.tsv](../../tests/WindowChecksTests/UiApproved/approved.tsv).
 
+## Alerts that open a setup window, an appointment or a patient; the Alerts window's tabs (2026-12-19)
+
+The owner asked the OpenPMS API's session to "Improve alert messaging so they are more actionable by staff"; that session proposed three
+new actions for the Alerts window (OpenSetup, OpenAppointment, OpenPatient; specification OpenPMS-Dental-API `7b3811e`, corrected in
+`b63bd9c`). Asked on cards in this repository's session whether to build them as [alert-open-targets.md](../specs/alert-open-targets.md)
+maps them, the owner answered: "Build all 3 can those be different tabs in the alert window?". Whether an alert's details keep their line
+breaks: "Keep line breaks (Recommended)". Asked which split the tabs follow, the owner chose "By what to do (Recommended)": All, Claims,
+Patients and appointments, Setup, Jobs and system, each with its count, an alert on the tab of the window its Open button opens, Mine a
+check box over every tab. Mocks come first; the build is in the release after 0.5.
+
 ## The image viewer maximised with an enhance bar; an image dropped into a mount (2026-12-18)
 
 Staff request: "in the imaging module, allow to drag and drop a single image into an existing mount. In the imaging module, when double

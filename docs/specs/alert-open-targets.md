@@ -1,7 +1,10 @@
 # Alerts that open a setup window, an appointment or a patient (ALERT-OPEN)
 
-Status (2026-12-19): design, for the owner's go; to be built in the release after 0.5. The OpenPMS API's specification has the values
-since OpenPMS-Dental-API `7b3811e` (additive within v1); the API sets them only once this program side is built.
+Status (2026-12-19): the owner's go for the three actions, line breaks kept and tabs by what to do
+([owner-questions.md](../decisions/owner-questions.md#alerts-that-open-a-setup-window-an-appointment-or-a-patient-the-alerts-windows-tabs-2026-12-19));
+mocks of the tabs next, then the build in the release after 0.5. The OpenPMS API's specification has the values since OpenPMS-Dental-API
+`7b3811e`, with the clearinghouse and Front Desk Devices answers in `b63bd9c` (additive within v1); the API sets them only once this
+program side is in a release.
 
 Why: the owner asked to "Improve alert messaging so they are more actionable by staff" (2026-12-19). The API's own session is rewriting
 the API's alert texts (the step to take in the first sentence, the record in `Resource` where one settles the alert) and proposed three
@@ -19,9 +22,32 @@ saying so when the record is gone.
 
 ## What changes
 
-Three more cases in the same switch, nothing else in the window: no new button, column or menu (the Open button is the element's home,
-[ui-organization.md](ui-organization.md)). An alert the program cannot open this way (an unknown value, a key missing or 0) keeps today's
-Open, by `Resource`, `RunNum` or `JobNum`, with no error.
+Three more cases in the same switch, no new button, column or menu for them (the Open button is the element's home,
+[ui-organization.md](ui-organization.md)); the list gets tabs (below) and the details keep their line breaks. An alert the program cannot
+open this way (an unknown value, a key missing or 0) keeps today's Open, by `Resource`, `RunNum` or `JobNum`, with no error.
+
+### Tabs by what to do
+
+The owner, 2026-12-19: "can those be different tabs in the alert window?", then "By what to do". The grid gets tabs over it: **All**,
+**Claims**, **Patients and appointments**, **Setup**, **Jobs and system**, each with its count of open alerts ("Setup (3)"); All is first
+and is selected when the window opens. **Mine** stays a check box and filters every tab. An alert is on the tab of the window its Open
+button opens:
+
+| Tab | The API's alerts that open | The program's own alerts |
+|---|---|---|
+| Claims | a delivery or batch, a mailing, a claim, an ERA, Attachments for the Claim, Payer Site Needs a Person, Edit Payer | those whose window is a claim window |
+| Patients and appointments | an appointment, a patient's account, a payment, CareCredit Transactions, the radiology order list | those whose window is a patient's or an appointment's |
+| Setup | OpenSetup's windows, a program link's setup | those whose window is a setup window |
+| Jobs and system | a run or a job, maintenance, supplies, a task, nothing (no Open button) | the rest, and this computer's update notice |
+
+The mapping is one function in `AlertList` (the tab of each `AlertOpenKind` and of each `FormType` of Open Dental's alerts), tested for
+every value. The buttons, the details box and the line under Open stay as they are and act on the selected tab's rows.
+
+### Line breaks in the details
+
+The owner, 2026-12-19: "Keep line breaks". An alert's Title and Detail keep their line breaks in the details box and in View Details (a
+CR, LF or CRLF becomes the box's new line); every other control character is still removed, and the lengths stay 200 and 2000. The grid's
+Description stays on one line (a break there becomes a space).
 
 ### OpenSetup (ActionKeys.SetupWindow)
 
@@ -61,7 +87,8 @@ and says so.
 
 ## Back to the specification
 
-Sent to the API's session before the API sets any of these:
+Sent to the API's session before the API sets any of these, and answered (2026-12-19): the first and fourth are in the specification since
+`b63bd9c`; the unsubscribe alert's Detail names Setup > CRM and "Email > Unsubscribe page"; the others stand as written.
 
 - **Clearinghouse:** `ClearinghouseNum` must be the program's `clearinghouse` row of the practice (`HqClearinghouseNum` 0), not a clinic's
   override row; the program opens Edit Clearinghouse on it with the clinic rows, as Clearinghouses does.
@@ -72,16 +99,16 @@ Sent to the API's session before the API sets any of these:
 - **FrontDeskDevices:** PIN failures open on the **PINs** tab; an alert for another tab would need its own value.
 - **Providers:** the list opens with no provider selected.
 
-## Questions for the owner
+## The owner's answers
 
-1. Build the three actions as above, in the release after 0.5?
-2. An alert's details lose their line breaks today (the program removes control characters, so two lines run together). Keep them as line
-   breaks in the details box, a small change in the same window?
+Build the three actions ("Build all 3"), keep the line breaks ("Keep line breaks (Recommended)"), and tabs "By what to do
+(Recommended)" (2026-12-19). Mocks of the tabs at 100% and 150% go to the owner before the build.
 
 ## Building it
 
 One package, ALERT-OPEN: the pin moved to the specification with these values; `AlertOpenKind` and its window names;
 `GetOpenTargetByAction` for the three actions; the cases in `OpenWorkflowAlert` with their permission checks and record lookups; unit
-tests of the mapping (every SetupWindow value, a missing key, an unknown value); wiring tests of the cases; the how-to's work list section
+tests of the mapping (every SetupWindow value, a missing key, an unknown value) and of the tabs; wiring tests of the cases; the line
+breaks in the details; the how-to's work list section
 ([use-the-workflow-window.md](../how-to/use-the-workflow-window.md#work-through-the-work-list)); and a gallery of the Alerts window with the
 new "Window to open" lines at 100% and 150%.
