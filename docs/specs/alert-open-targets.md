@@ -93,8 +93,10 @@ and says so.
 Sent to the API's session before the API sets any of these, and answered (2026-12-19): the first and fourth are in the specification since
 `b63bd9c`; the unsubscribe alert's Detail names Setup > CRM and "Email > Unsubscribe page"; the others stand as written.
 
-- **Clearinghouse:** `ClearinghouseNum` must be the program's `clearinghouse` row of the practice (`HqClearinghouseNum` 0), not a clinic's
-  override row; the program opens Edit Clearinghouse on it with the clinic rows, as Clearinghouses does.
+- **Clearinghouse:** `ClearinghouseNum` must be the program's `clearinghouse` row of the practice, not a clinic's override row; the program
+  opens Edit Clearinghouse on it with the clinic rows, as Clearinghouses does. The practice's row is the one with `ClinicNum` 0, whose
+  `HqClearinghouseNum` is its own number (found in the build, [port note ALERT-OPEN](../port-notes/ALERT-OPEN.md)); the specification
+  was told.
 - **CommunicationSettings:** the window opens on its list; it cannot select the unsubscribe row by itself. Setup > CRM shows only while the
   CRM is shown; the alert opens the window either way.
 - **TimeSynchronization:** the program's only time window is the EHR one (Setup > Chart > EHR > Time Synchronization); the alert opens it
