@@ -342,7 +342,7 @@ Released on 2026-12-18; what each one changes is in [release-notes/v0.5.md](rele
   API do this now"): the API's workflow job `SignalPurge` deletes old signals and acknowledged messages once a week, as the program did
   at the first start-up of the week; the program no longer does. The program's part is built
   ([design](specs/signal-purge-api.md), [port note](port-notes/SIGNAL-PURGE.md)); the API service's part is built
-  (OpenPMS-Dental-API-Service `08cfb12`, in `c3bd7aa`, which deploys with 0.5).
+  (OpenPMS-Dental-API-Service `08cfb12`, in `a913fb9`, which deploys with 0.5).
 
 ## Released in 0.4
 
