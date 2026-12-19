@@ -137,10 +137,38 @@ namespace OpenPmsDental {
 				}
 				MessageBox.Show(text);
 			};
+			//FB-4e: a failed estimate preview (the program goes on with the estimates last saved) shown once, after the module or window finished
+			//loading, however many procedures failed in it.
+			bool isPreviewFailureShowing=false;
+			OpenPmsDentalBusiness.ClaimEstimatesRouted.ActionShowPreviewFailure=text => {
+				if(isPreviewFailureShowing || !formOpenDental.IsHandleCreated) {
+					return;
+				}
+				isPreviewFailureShowing=true;
+				formOpenDental.BeginInvoke(() => {
+					MessageBox.Show(text);
+					isPreviewFailureShowing=false;
+				});
+			};
 			Exception submittedException=null;
 			Action<Exception,string> actionUnhandled=new Action<Exception,string>((e,threadName) => {
 				//FB-1: the crash report first, before anything that could fail or wait for the user.
 				string pathCrashReport=CrashReport.Write(e,"Unhandled exception"+(string.IsNullOrEmpty(threadName) ? "" : " on thread "+threadName),isTerminating:false);
+				//FB-4e (staff report, 2026-12-19: Treatment Plan closed the program): the OpenPMS API refusing a request or not answering is a failure at
+				//the API's boundary, not a broken state of this program, and ending the program would lose the user's other open work; so it is shown in
+				//the API's words and the program keeps running, with the crash report written for support. Any other unhandled exception still ends the
+				//program, as before.
+				string text=GetApiFailureText(e,pathCrashReport);
+				if(text!=null) {
+					Action actionShow=() => MessageBox.Show(text,Lans.g("ProgramEntry","OpenPMS API"));
+					if(formOpenDental.IsHandleCreated && formOpenDental.InvokeRequired) {
+						formOpenDental.BeginInvoke(actionShow);
+					}
+					else {
+						actionShow();
+					}
+					return;
+				}
 				//Try to automatically submit a bug report to HQ.
 				string displayMsg="";
 				try {
@@ -207,6 +235,33 @@ namespace OpenPmsDental {
 			AddCrashLine(listLines,() => "Active window: "+(Form.ActiveForm?.GetType().FullName??"(none)"));
 			AddCrashLine(listLines,() => "Windows open: "+string.Join(", ",Application.OpenForms.Cast<Form>().Select(x => x.GetType().Name)));
 			return listLines;
+		}
+
+		///<summary>FB-4e: the message for an unhandled exception that is the OpenPMS API's failure (an ApiException, or the claims area's failure
+		///wrapping one): the API's words, its field errors, that the program keeps running, and the crash report's path. Null for any other exception
+		///(the program ends, as before).</summary>
+		internal static string GetApiFailureText(Exception e,string pathCrashReport) {
+			OpenPmsDentalBusiness.Api.ApiException apiException=e as OpenPmsDentalBusiness.Api.ApiException
+				??(e is ClaimsAreaFailedException ? e.InnerException as OpenPmsDentalBusiness.Api.ApiException : null);
+			if(apiException==null) {
+				return null;
+			}
+			string text=Lans.g("ProgramEntry","Open PMS could not finish this: the OpenPMS API did not complete it.")+"\r\n"
+				+ClaimsAreaRouted.GetUserText(apiException)+GetFieldErrorLines(apiException)+"\r\n\r\n"
+				+Lans.g("ProgramEntry","Open PMS keeps running; what you were doing was not finished.");
+			if(!string.IsNullOrEmpty(pathCrashReport)) {
+				text+="\r\n"+Lans.g("ProgramEntry","A crash report was saved for support:")+" "+pathCrashReport;
+			}
+			return text;
+		}
+
+		///<summary>FB-4e: the API's field errors, one line each ("Procedures[0].Procedure.AptNum: a key, or null"): field names and the API's words,
+		///never a value (ApiException.FieldErrors); the first five. "" when there are none.</summary>
+		private static string GetFieldErrorLines(OpenPmsDentalBusiness.Api.ApiException apiException) {
+			if(apiException.FieldErrors.Count==0) {
+				return "";
+			}
+			return "\r\n"+string.Join("\r\n",apiException.FieldErrors.Take(5).Select(x => x.Field+": "+x.Message));
 		}
 
 		private static void AddCrashLine(List<string> listLines,Func<string> funcLine) {

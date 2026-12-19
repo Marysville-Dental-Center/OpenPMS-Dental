@@ -19,15 +19,16 @@ with its procedures.
 1. **Click** where you want to type in the group note's text: the cursor goes exactly there, and nothing moves; the note looks the same
    typed or not. A double-click does the same; with the row selected, **Enter** or **F2** puts the cursor at the end.
 2. Type. The note grows a line when needed. While you scroll the list, the cursor steps aside and comes back where it was when the
-   scrolling stops. Right-click the row for **Auto Note...** and, while the note
-   has `[[prompts]]`, **Edit Auto Note**.
+   scrolling stops. Right-click in the note you are typing for **Insert Auto Note...** (the auto note goes in at the cursor) and **Open
+   Group Note...** (the Group Note window: the procedures attached, **Auto Note**); the note is saved first. Right-click the note's top line
+   for the list's menu: **Open Group Note...**, **Auto Note...** and, while the note has `[[prompts]]`, **Edit Auto Note**.
 3. **Ctrl+Enter** saves, and so does clicking another row, another patient or another module, or closing. **Esc** puts the note back as it
    was. The Signed column says **Unsaved** until it is saved. Clicking the tooth chart, the toolbar or Enter Treatment keeps the note
    unsaved.
 
 A note you may not edit shows why when you point at its row. A locked group note opens read-only, with **Append...** on its right-click menu.
 Typing in a signed group note clears its signatures; the program asks first and alerts the signers. The date, provider, procedures and the
-second signature stay in the Group Note window: right-click the row and choose **Edit Procedure...**.
+second signature stay in the Group Note window: right-click the note and choose **Open Group Note...**.
 
 ## Procedures
 

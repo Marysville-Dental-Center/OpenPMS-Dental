@@ -3,7 +3,8 @@
 // the user's ratio: the parts right of the tooth chart move right by as much as it grew; the parts under it in its column move down and, when
 // they were as wide as it, grow as wide; a part fixed to the bottom keeps its bottom and gets shorter. The ratio is kept per user in a local
 // file beside the module window layouts (FB-2c 5.8), one line per user. FB-4b (docs/specs/fb4-revisions.md, section 3): a part on the right with
-// a least width keeps its right edge and gets narrower as the chart grows, down to that width, then moves right.
+// a least width moves right while the module has room at its right edge, then keeps its right edge and gets narrower, down to that width
+// (FB-4e, section 8: room first, so Progress Notes keeps its columns), then moves right again.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -32,8 +33,9 @@ namespace OpenPmsDental {
 		public bool IsAnchoredTop=true;
 		///<summary>The least height a part fixed to the bottom keeps; the tooth chart stops growing there.</summary>
 		public int HeightMinimum;
-		///<summary>FB-4b: the least width of a part right of the chart, the width its contents need. Such a part keeps its right edge and gets
-		///narrower as the chart grows, down to this width; 0 (or more than its width): it keeps its width and moves right.</summary>
+		///<summary>FB-4b: the least width of a part right of the chart, the width its contents need. Such a part moves right into the room at the
+		///module's right edge, then gets narrower as the chart grows, down to this width; 0 (or more than its width): it keeps its width and moves
+		///right.</summary>
 		public int WidthMinimum;
 	}
 
@@ -61,6 +63,24 @@ namespace OpenPmsDental {
 				return EnumToothChartPartPlace.Other;
 			}
 			return place;
+		}
+
+		///<summary>FB-4e (docs/specs/fb4-revisions.md, section 8): the lowest part under the chart (Patient Info in the standard layout) gives up
+		///height as the chart grows, down to its least height, as one fixed to the bottom does. The sheet layout leaves it fixed to the top and a few
+		///pixels short of the module's foot, so it was held at its height and the chart could grow by those few pixels only.</summary>
+		public static void SetLowestBelowGivesHeight(Rectangle rectangleChart,List<ToothChartPart> listParts) {
+			ToothChartPart? partLowest=null;
+			foreach(ToothChartPart part in listParts) {
+				if(GetPlace(rectangleChart,part)!=EnumToothChartPartPlace.Below) {
+					continue;
+				}
+				if(partLowest==null || part.Bounds.Bottom>partLowest.Bounds.Bottom) {
+					partLowest=part;
+				}
+			}
+			if(partLowest!=null && partLowest.Bounds.Height>partLowest.HeightMinimum) {
+				partLowest.IsAnchoredBottom=true;
+			}
 		}
 
 		///<summary>The tooth chart's size at a ratio of the layout's size, its proportions kept.</summary>
@@ -102,15 +122,16 @@ namespace OpenPmsDental {
 			return Math.Max(1,Math.Min(ratio,Math.Max(1,ratioMaximum)));
 		}
 
-		///<summary>Where a part goes when the chart is sizeChart instead of its layout's rectangle.</summary>
-		public static Rectangle GetPartBounds(Rectangle rectangleChart,ToothChartPart part,Size sizeChart) {
+		///<summary>Where a part goes when the chart is sizeChart instead of its layout's rectangle, in a module widthModule wide.</summary>
+		public static Rectangle GetPartBounds(Rectangle rectangleChart,ToothChartPart part,Size sizeChart,int widthModule) {
 			int dx=sizeChart.Width-rectangleChart.Width;
 			int dy=sizeChart.Height-rectangleChart.Height;
 			Rectangle rectangle=part.Bounds;
 			switch(GetPlace(rectangleChart,part)) {
 				case EnumToothChartPartPlace.Right:
-					//FB-4b: narrower first, down to its least width, then moved right
-					int widthGiven=Math.Min(Math.Max(0,dx),GetWidthGivable(part));
+					//FB-4e: moved right into the room at the module's right edge first; FB-4b: then narrower, down to its least width; then moved
+					int widthRoom=Math.Max(0,widthModule-part.Bounds.Right);
+					int widthGiven=Math.Min(Math.Max(0,dx-widthRoom),GetWidthGivable(part));
 					rectangle.X+=dx;
 					rectangle.Width-=widthGiven;
 					return rectangle;

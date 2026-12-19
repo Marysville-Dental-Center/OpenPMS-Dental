@@ -10,7 +10,16 @@ the program sends, and when, in the [privacy statement](../privacy.md).
 
 ## So far
 
-Nothing yet.
+Fixes from the staff's report after 0.5 ([design](../specs/fb4-revisions.md#8-fb-4e-the-staffs-follow-up)):
+
+- **Treatment Plan no longer closes the program.** Opening it sent the OpenPMS API "none" keys as 0, which the API refused, and the refusal
+  ended the program. They are now left out; if the API still refuses or does not answer, the estimates last saved are shown, with a message.
+- **A failed OpenPMS API request never closes the program.** It shows the API's reason, writes the crash report and keeps running.
+- **The tooth chart grows as far as the screen allows.** Patient Info under it gets shorter, the free room at the right is used first, and
+  Progress Notes keeps the width its columns need (no sideways scroll bar).
+- **Group notes:** right-click in a group note you are typing for **Insert Auto Note...** and **Open Group Note...** (the window with the
+  procedures attached); on the row's menu the first item is now named **Open Group Note...**.
+- **The error window** shows its whole message (the top line was cut).
 
 ## To do before the release
 

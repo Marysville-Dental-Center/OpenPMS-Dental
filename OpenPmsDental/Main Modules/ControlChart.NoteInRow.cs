@@ -9,6 +9,8 @@
 // and places (a second box, never shown, lays it out), the box has no border and the row's colours, and a click in its lines types there
 // without changing the selection. While the list scrolls the box steps aside and the list draws the unsaved text; it comes back where the
 // scrolling stops. A click on the group note's top line (its bar) selects it with its procedures, which are listed right above it.
+// FB-4e (docs/specs/fb4-revisions.md, section 8): the typing box's right-click menu adds Insert Auto Note... and Open Group Note... (the Group Note
+// window: its procedures and Auto Note), and the list's menu calls its item for a group note Open Group Note....
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
@@ -49,6 +51,9 @@ namespace OpenPmsDental {
 		private ToolStripMenuItem _menuItemNoteAppend;
 		private ToolStripMenuItem _menuItemNoteAddProc;
 		private ToolStripMenuItem _menuItemNoteSign;
+		///<summary>FB-4e: the typing box's own items, after the text box's (cut, copy, paste...).</summary>
+		private ToolStripMenuItem _menuItemBoxAutoNote;
+		private ToolStripMenuItem _menuItemBoxGroupNote;
 		///<summary>FB-4a: lays out group notes as the box does (the same class and settings), never shown; the list draws its lines.</summary>
 		private ODtextBox _textNoteMeasure;
 		///<summary>FB-4a: the lines of each note text at a width, so the list does not lay out a note again at every paint.</summary>
@@ -127,7 +132,8 @@ namespace OpenPmsDental {
 			bool isLocked=isOneGroupNote && gridProg.ListGridRows[arraySelected[0]].Tag is DataRow dataRowLocked
 				&& PIn.Bool(dataRowLocked["IsLocked"].ToString());
 			_menuItemNoteEditProc.Visible=isOneRow;
-			_menuItemNoteEditProc.Text=isOneProc ? Lan.g(this,"Edit Procedure...") : Lan.g(this,"Open...");
+			//FB-4e: a group note's row opens the Group Note window (its procedures, Auto Note), so the item says so
+			_menuItemNoteEditProc.Text=isOneGroupNote ? Lan.g(this,"Open Group Note...") : isOneProc ? Lan.g(this,"Edit Procedure...") : Lan.g(this,"Open...");
 			_menuItemNoteEditProc.Enabled=!(isOneProc && checkAudit.Checked);
 			_menuItemNoteAutoNote.Visible=isOneGroupNote && !isLocked;
 			_menuItemNoteAutoNote.Enabled=!checkAudit.Checked;
@@ -525,11 +531,47 @@ namespace OpenPmsDental {
 			_textNoteRow.KeyDown+=textNoteRow_KeyDown;
 			_textNoteRow.SelectionChanged+=(sender,e) => NoteRow_KeepCaretVisible();
 			_textNoteRow.MouseWheel+=NoteRow_MouseWheel;
+			NoteRow_AddBoxMenuItems();
 			_toolTipNoteHint=new ToolTip();
 			gridProg.Controls.Add(_textNoteRow);
 			gridProg.Resize+=(sender,e) => NoteRow_Layout();
 			gridProg.VertScrollChanged+=(sender,e) => NoteRow_Scrolled();
 			gridProg.HorizScrolled+=(sender,e) => NoteRow_Scrolled();//FB-4b: Progress Notes narrower than its columns scrolls sideways
+		}
+
+		///<summary>FB-4e: the typing box's right-click menu: after the text box's own items (kept in their places, which it finds by index), Insert
+		///Auto Note... (the composer, its text at the cursor) and Open Group Note... (the Group Note window, the note saved first).</summary>
+		private void NoteRow_AddBoxMenuItems() {
+			ContextMenuStrip contextMenuStrip=_textNoteRow.ContextMenuStrip;
+			if(contextMenuStrip==null || _menuItemBoxGroupNote!=null) {
+				return;
+			}
+			_menuItemBoxAutoNote=new ToolStripMenuItem(Lan.g(this,"Insert Auto Note..."),null,(sender,e) => NoteRow_InsertAutoNote());
+			_menuItemBoxGroupNote=new ToolStripMenuItem(Lan.g(this,"Open Group Note..."),null,menuItemBoxGroupNote_Click);
+			contextMenuStrip.Items.Add(new ToolStripSeparator());
+			contextMenuStrip.Items.Add(_menuItemBoxAutoNote);
+			contextMenuStrip.Items.Add(_menuItemBoxGroupNote);
+			contextMenuStrip.Opening+=(sender,e) => {
+				_menuItemBoxAutoNote.Enabled=_noteInRow!=null && _noteInRow.Check.CanEdit && !checkAudit.Checked;
+				_menuItemBoxGroupNote.Enabled=_noteInRow!=null && !checkAudit.Checked;
+			};
+		}
+
+		///<summary>FB-4e: Open Group Note... on the typing box: the note saved (as a click elsewhere saves it), then the Group Note window on it, as
+		///the list's item opens it.</summary>
+		private void menuItemBoxGroupNote_Click(object sender,EventArgs e) {
+			if(_noteInRow==null) {
+				return;
+			}
+			long procNum=_noteInRow.ProcNum;
+			if(!NoteRow_TryCommit()) {
+				return;
+			}
+			int rowIndex=NoteRow_FindRowIndex(procNum);
+			if(rowIndex<0) {
+				return;
+			}
+			OpenProgNotesRow(rowIndex);
 		}
 
 		///<summary>FB-4a: the typing box and the box that lays notes out for the list, set up alike so they wrap alike: no border (the note looks as

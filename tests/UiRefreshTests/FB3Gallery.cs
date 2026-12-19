@@ -250,7 +250,7 @@ namespace UiRefreshTests {
 		}
 
 		///<summary>The Chart with its right-click menu on the procedure's row, the menu drawn where it opens.</summary>
-		private static Bitmap DrawChartWithMenu(long patNum,float scale,long procNum) {
+		internal static Bitmap DrawChartWithMenu(long patNum,float scale,long procNum) {
 			Bitmap bitmapMenu=null;
 			Point pointMenu=Point.Empty;
 			Bitmap bitmapModule=DrawChart(patNum,scale,controlChart => {

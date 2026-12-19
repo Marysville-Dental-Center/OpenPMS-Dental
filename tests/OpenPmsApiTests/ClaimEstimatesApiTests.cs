@@ -316,6 +316,63 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(9d,listClaimProcs.Single().InsEstTotal);
 		}
 
+		///<summary>FB-4e (staff report, 2026-12-19: Treatment Plan stopped with "The request is not valid"): a procedure and an estimate row with
+		///empty keys (0: no appointment, clinic, priority, payment...) go with those keys left out, never as 0, which the API refuses ("a key, or
+		///null"); the keys that are set go as they are.</summary>
+		[TestMethod]
+		public void Preview_EmptyKeys_LeftOut_NeverZero() {
+			Fake.AnswerJson("previewClaimEstimates",new ClaimEstimatePreview { Items=new List<ClaimEstimatePreviewItemsItem>() });
+			B.Procedure procedure=Proc(PROC_NUM);
+			procedure.AptNum=0;
+			procedure.PlannedAptNum=0;
+			procedure.Priority=0;
+			procedure.Dx=0;
+			procedure.ClinicNum=0;
+			procedure.ProvNum=5;
+			B.ClaimProc claimProc=Row(11,PROC_NUM,10);
+			claimProc.ClaimPaymentNum=0;
+			claimProc.PayPlanNum=0;
+			B.ClaimEstimatesRouted.PreviewEstimates(procedure,PAT_NUM,new List<B.ClaimProc> { claimProc },false,false,false,MakePatPlans(),null,null);
+			JsonObject body=Fake.Calls.Single().BodyJson!.AsObject();
+			JsonObject jsonProcedure=body["Procedures"]![0]!["Procedure"]!.AsObject();
+			JsonObject jsonClaimProc=body["ClaimProcs"]![0]!.AsObject();
+			foreach(string name in new[] { "AptNum","PlannedAptNum","Priority","Dx","ClinicNum" }) {
+				Assert.IsFalse(jsonProcedure.ContainsKey(name),name+" is empty: left out.");
+			}
+			Assert.AreEqual(5L,(long)jsonProcedure["ProvNum"]!);
+			Assert.IsFalse(jsonClaimProc.ContainsKey("ClaimPaymentNum"));
+			Assert.IsFalse(jsonClaimProc.ContainsKey("PayPlanNum"));
+			foreach(JsonObject jsonObject in new[] { jsonProcedure,jsonClaimProc }) {
+				foreach(KeyValuePair<string,JsonNode?> pair in jsonObject) {
+					bool isZeroKey=(pair.Key.EndsWith("Num",StringComparison.Ordinal) || pair.Key=="Priority" || pair.Key=="Dx" || pair.Key=="Prognosis")
+						&& pair.Value is JsonValue jsonValue && jsonValue.TryGetValue(out long value) && value==0;
+					Assert.IsFalse(isZeroKey,pair.Key+" is sent as 0.");
+				}
+			}
+		}
+
+		///<summary>FB-4e: a refused preview (it saves nothing) leaves the caller's rows as they were, the estimates last saved, and the program goes
+		///on: one notice in the API's words, never an exception (Treatment Plan closed the program).</summary>
+		[TestMethod]
+		public void Preview_Refused_TheRowsAsSaved_ANotice_NoException() {
+			Fake.AnswerProblem("previewClaimEstimates",400,"validation_failed","The request is not valid");
+			List<string> listShown=new List<string>();
+			B.ClaimEstimatesRouted.ActionShowPreviewFailure=text => listShown.Add(text);
+			try {
+				B.ClaimProc claimProc=Row(11,PROC_NUM,10);
+				List<B.ClaimProc> listClaimProcs=new List<B.ClaimProc> { claimProc };
+				B.ClaimEstimatesRouted.PreviewEstimates(Proc(PROC_NUM),PAT_NUM,listClaimProcs,false,false,false,MakePatPlans(),null,null);
+				Assert.AreEqual(1,listClaimProcs.Count);
+				Assert.AreEqual(10d,claimProc.InsEstTotal,"The estimate as saved.");
+				Assert.IsFalse(claimProc.DoDelete);
+				Assert.AreEqual(1,listShown.Count);
+				StringAssert.Contains(listShown[0],"The request is not valid");
+			}
+			finally {
+				B.ClaimEstimatesRouted.ActionShowPreviewFailure=null;
+			}
+		}
+
 		[TestMethod]
 		public void Preview_NoCoverage_NothingSent_EstimatesMarked() {
 			B.ClaimProc claimProc=Row(11,PROC_NUM,10);

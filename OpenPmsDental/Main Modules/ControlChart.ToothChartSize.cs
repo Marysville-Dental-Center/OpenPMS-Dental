@@ -75,6 +75,7 @@ namespace OpenPmsDental {
 					_listToothChartParts.Add((control,part));
 				}
 			}
+			ToothChartResize.SetLowestBelowGivesHeight(_rectangleToothChartLayout,_listToothChartParts.ConvertAll(x => x.part));
 		}
 
 		///<summary>Whether the layout shows the control. Control.Visible is false for every control while the module itself is hidden (laid out
@@ -102,7 +103,7 @@ namespace OpenPmsDental {
 			Size sizeChart=ToothChartResize.GetChartSize(_rectangleToothChartLayout.Size,ratio);
 			LayoutManager.Move(toothChartWrapper,new Rectangle(_rectangleToothChartLayout.Location,sizeChart));
 			foreach((Control control,ToothChartPart part) in _listToothChartParts) {
-				Rectangle rectangle=ToothChartResize.GetPartBounds(_rectangleToothChartLayout,part,sizeChart);
+				Rectangle rectangle=ToothChartResize.GetPartBounds(_rectangleToothChartLayout,part,sizeChart,ClientSize.Width);
 				if(control.MinimumSize.Width>rectangle.Width) {
 					//FB-4b: the sheet layout's least size is the layout's own size (SheetUtil); the growing chart narrows the part below it
 					control.MinimumSize=new Size(rectangle.Width,control.MinimumSize.Height);
@@ -224,12 +225,15 @@ namespace OpenPmsDental {
 		private const int WIDTH_TREATMENT_ENTRY_96=524;
 
 		///<summary>FB-4b: the least width of treatment entry and Progress Notes right of the tooth chart: treatment entry's own width, wider when
-		///the quick buttons' widest row needs more than the designer's room for them; never under 480 at 100%.</summary>
+		///the quick buttons' widest row needs more than the designer's room for them; never under 480 at 100%. FB-4e (staff report, 2026-12-19:
+		///Progress Notes got smaller, with a sideways scroll bar): never narrower than Progress Notes' columns, so the chart stops growing there.
+		///</summary>
 		private int ToothChart_GetColumnWidthMinimum() {
 			int widthButtons=LayoutManager.Scale(168);
 			widthButtons=Math.Max(widthButtons,panelQuickButtons.GetContentWidth()+LayoutManager.Scale(6));//whichever list shows, never narrower than the quick buttons
 			int width=LayoutManager.Scale(WIDTH_TREATMENT_ENTRY_96-168)+widthButtons;
-			return Math.Max(LayoutManager.Scale(480),width);
+			int widthColumns=gridProg.Parent==panelGridProg ? gridProg.GetIdealWidth()+(panelGridProg.Width-gridProg.Width) : 0;
+			return Math.Max(Math.Max(LayoutManager.Scale(480),width),widthColumns);
 		}
 
 		///<summary>Treatment entry as wide as Progress Notes under it, when it is right above it at the same left edge (the standard layout); the Or

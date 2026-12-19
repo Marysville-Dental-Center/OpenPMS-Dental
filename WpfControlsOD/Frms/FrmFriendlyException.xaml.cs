@@ -27,6 +27,9 @@ namespace OpenPmsDental {
 		private int _idxCharsPrinted;
 		/// <summary>Stores combination of text from both textBoxes for printing.</summary>
 		private string _textToPrint;
+		///<summary>FB-4e: how much taller the message is than its label was made (a long message, the crash report's path); the window is that much
+		///taller.</summary>
+		private int _heightMessageExtra;
 
 		/// <summary>Don't use this.  Use FriendlyException.Show().  The 5 places where this is called directly for Chart eRx might need to be refactored.</summary>
 		public FrmFriendlyException(string friendlyMessage,Exception ex,bool isUnhandledException) {
@@ -43,13 +46,14 @@ namespace OpenPmsDental {
 			Lang.F(this);
 			_showDetails=true;
 			labelFriendlyMessage.Text=_friendlyMessage;
+			_heightMessageExtra=FitFriendlyMessage();
 			textStackTrace.Text=MiscUtils.GetExceptionText(_exception,isUnhandledException:_isUnhandledException);
 			_query="";
 			if((_exception as ODException)!=null) {
 				_query=(_exception as ODException).Query;
 			}
 			_widthWithoutTextQuery=630;
-			_defaultDetailsHeight=150;
+			_defaultDetailsHeight=150+_heightMessageExtra;
 			if(_isUnhandledException) {
 				FormFriendlyException_SetupUE();
 			} 
@@ -59,6 +63,29 @@ namespace OpenPmsDental {
 			//textDetails is visible by default so that it actually has height.
 			ResizeDetails();//Invoke the ResizeDetails method so that the details are hidden when the window initially loads for the user.
 			textQuery.Text=_query;
+		}
+
+		///<summary>FB-4e (staff report, 2026-12-19: the error's first line cut off at the top): the message's label was a fixed 49 high with the text
+		///centred, so a message of four lines (the error, the crash report's path) lost its top line. When the message needs more, the label grows
+		///to fit it, from its top, and everything under it moves down by as much. Returns that much, 0 when it fits.</summary>
+		private int FitFriendlyMessage() {
+			if(double.IsNaN(labelFriendlyMessage.Width) || double.IsNaN(labelFriendlyMessage.Height)) {
+				return 0;
+			}
+			System.Windows.Controls.TextBlock textBlock=labelFriendlyMessage.textBlock;
+			textBlock.Measure(new System.Windows.Size(labelFriendlyMessage.Width,double.PositiveInfinity));
+			int heightNeeded=(int)Math.Ceiling(textBlock.DesiredSize.Height)+4;
+			if(heightNeeded<=labelFriendlyMessage.Height) {
+				return 0;
+			}
+			int heightExtra=heightNeeded-(int)labelFriendlyMessage.Height;
+			labelFriendlyMessage.Height=heightNeeded;
+			labelFriendlyMessage.VAlign=VerticalAlignment.Top;
+			foreach(FrameworkElement frameworkElement in new FrameworkElement[] { labelStackTrace,labelQuery,textStackTrace,textQuery }) {
+				Thickness thickness=frameworkElement.Margin;
+				frameworkElement.Margin=new Thickness(thickness.Left,thickness.Top+heightExtra,thickness.Right,thickness.Bottom);
+			}
+			return heightExtra;
 		}
 
 		private void FormFriendlyException_SetupUE() {
@@ -96,11 +123,11 @@ namespace OpenPmsDental {
 				_showDetails=false;
 			}
 			else {
-				_formFrame.Size=new System.Drawing.Size(ScaleFormValue(_widthWithoutTextQuery),ScaleFormValue(769));//Without query box.
+				_formFrame.Size=new System.Drawing.Size(ScaleFormValue(_widthWithoutTextQuery),ScaleFormValue(769+_heightMessageExtra));//Without query box.
 				textStackTrace.Visible=true;
 				labelStackTrace.Visible=true;
 				if(!string.IsNullOrEmpty(_query)){
-					_formFrame.Size=new System.Drawing.Size(ScaleFormValue(1262),ScaleFormValue(769));//With query box.
+					_formFrame.Size=new System.Drawing.Size(ScaleFormValue(1262),ScaleFormValue(769+_heightMessageExtra));//With query box.
 					textQuery.Visible=true;
 					labelQuery.Visible=true;
 				}

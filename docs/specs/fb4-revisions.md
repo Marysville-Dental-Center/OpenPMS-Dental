@@ -2,7 +2,8 @@
 
 Package **FB-4**, the staff's third round of requests, after version 0.4. **Date:** 2026-12-15. **Status:** approved (owner, 2026-12-16: "Build
 it" for FB-4a and FB-4b; FB-4c as in section 4, with the owner's words there); built ([port note FB-4](../port-notes/FB-4.md)), its gallery
-G-FB4 approved by the owner on 2026-12-18.
+G-FB4 approved by the owner on 2026-12-18. FB-4e ([section 8](#8-fb-4e-the-staffs-follow-up), the staff's report of 2026-12-19 after 0.5):
+fixes, built; its gallery G-FB4E awaits the owner's approval.
 
 The requests (owner, 2026-12-15, quoted exactly):
 
@@ -135,3 +136,42 @@ row means every folder). Enhance: `FormImageEnhance` and
 A gallery at 100% and 150%, before and after: Progress Notes with a group note's procedures above it and its bar selected; the Group Note
 window after Group Note; the tooth chart at its largest; Attach Images and the image category's new box. Tests: the rows' order, the tooth
 chart's limits, the folders shown, the setting's step; the four fixes in the program checks.
+
+## 8. FB-4e: the staff's follow-up
+
+The report (owner, 2026-12-19, after 0.5, quoted exactly): "The tooth chart still does not expand, is still the same size as before. Also
+"Default view" in the chart got smaller, it now has a horizontal scrolling bar. When right clicking on the "group note" I can't get back to
+the window that show me what procedures are attached to this group note, and no way to add another auto note to existing group note. Error
+when entering tx plan, crashes." With it, the office's error report of the Treatment Plan crash and a picture of the error window with its
+message cut at the top. Each was reproduced in the real program on the synthetic dump (`WindowChecksTests` group `FB5`) before the fix.
+
+1. **The tooth chart does not grow.** Patient Info, under the chart, is anchored only at its top and ends a few pixels above the module's
+   bottom, so section 3's rule (a part that reaches the bottom gives up height) never counted it, and the chart stopped at 1.075 times its
+   usual size (410 to 441 pixels wide on a full-screen 1920 by 1080 screen). The lowest part under the chart now gives up height down to its
+   least height whether or not it is anchored at the bottom (`ToothChartResize.SetLowestBelowGivesHeight`).
+2. **Progress Notes narrower, with a sideways bar.** Section 3 took the chart's growth from Progress Notes' width even while the module had
+   room at its right edge, so Progress Notes became narrower than its columns. The room at the right edge is used first; Progress Notes then
+   gets narrower only down to the width its columns need (never a sideways bar) or treatment entry's least width, whichever is wider. The
+   chart stops growing there.
+3. **The Group Note window and Auto Note from a group note.** Once a group note is open for typing, a right-click reaches the note's own text
+   menu (Insert Date, Insert Quick Paste Note, Cut, Copy, Paste), which has neither. That menu gets **Insert Auto Note...** (the auto note goes
+   in at the cursor) and **Open Group Note...** (saves the note, then opens the Group Note window with its procedures and Auto Note). On the
+   row's menu, the first item says **Open Group Note...** for a group note (it said Edit Procedure..., which did open that window).
+4. **Treatment Plan crashes.** Opening Treatment Plan shows the estimates worked out without saving them; since the claims move, through the
+   OpenPMS API (`previewClaimEstimates`). The program copied its "none" keys, 0, into the request's key fields; the API takes a key or
+   nothing and refused the whole request, and the refusal reached the program's last-resort handler, which ends the program. Keys of 0 are
+   now left out (`ClaimEstimatesRouted.CopyByName`). A preview the API refuses or does not answer shows the estimates last saved, with one
+   message saying so in the API's words, and is logged by IDs only.
+5. **No API failure closes the program.** Any request to the OpenPMS API that fails and is not handled where it was made (an
+   `ApiException`, or the claims area's failure wrapping one) now shows the API's words and its field names, says the program keeps
+   running and what was being done was not finished, writes the crash report, and leaves the program running. A failure at the API's
+   boundary leaves nothing on this computer half done, and ending the program would lose the user's other open work. Every other unhandled
+   exception still ends the program, as before (FB-1).
+6. **The error window cut its message.** Its message box had a fixed height, centred, so a four-line message (with the crash report's path)
+   lost its top line. The box now grows to fit the message, the window with it.
+
+Pictures at 100% and 150%, before (0.5's code) and after: the tooth chart at its largest, the row menu of a group note, the open note's menu
+(G-FB4E, `tests/UiRefreshTests/FB4eGallery.cs`, `OPMS_FB4E_GALLERY`). The error window is WPF and cannot be drawn without a screen here;
+its check measures the message box against the text. Tests: `ToothChartResizeTests` (the room at the right edge first, the lowest part
+giving up height), `ApiFailureKeepsRunningTests`, `ClaimEstimatesApiTests` (keys left out; a refusal shows the saved rows), and the program
+checks `FB5T`, `FB5G`, `FB5C`.

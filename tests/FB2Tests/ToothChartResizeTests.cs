@@ -35,17 +35,17 @@ namespace FB2Tests {
 		public void Larger_MovesTheRightPartsRight_AndThePartsUnderItDown_AsWideAsIt() {
 			Size sizeChart=ToothChartResize.GetChartSize(_rectangleChart.Size,1.2);
 			Assert.AreEqual(new Size(492,368),sizeChart,"the proportions kept");
-			Assert.AreEqual(new Rectangle(494,1,674,259),ToothChartResize.GetPartBounds(_rectangleChart,_partTabs,sizeChart));
-			Assert.AreEqual(new Rectangle(494,263,674,636),ToothChartResize.GetPartBounds(_rectangleChart,_partNotes,sizeChart),"moved right, unchanged inside");
-			Assert.AreEqual(new Rectangle(0,371,492,27),ToothChartResize.GetPartBounds(_rectangleChart,_partSlider,sizeChart));
-			Assert.AreEqual(new Rectangle(0,400,492,69),ToothChartResize.GetPartBounds(_rectangleChart,_partTreatmentNotes,sizeChart));
-			Assert.AreEqual(new Rectangle(0,471,492,428),ToothChartResize.GetPartBounds(_rectangleChart,_partPatientInfo,sizeChart),"keeps its bottom");
+			Assert.AreEqual(new Rectangle(494,1,674,259),ToothChartResize.GetPartBounds(_rectangleChart,_partTabs,sizeChart,1700));
+			Assert.AreEqual(new Rectangle(494,263,674,636),ToothChartResize.GetPartBounds(_rectangleChart,_partNotes,sizeChart,1700),"moved right, unchanged inside");
+			Assert.AreEqual(new Rectangle(0,371,492,27),ToothChartResize.GetPartBounds(_rectangleChart,_partSlider,sizeChart,1700));
+			Assert.AreEqual(new Rectangle(0,400,492,69),ToothChartResize.GetPartBounds(_rectangleChart,_partTreatmentNotes,sizeChart,1700));
+			Assert.AreEqual(new Rectangle(0,471,492,428),ToothChartResize.GetPartBounds(_rectangleChart,_partPatientInfo,sizeChart,1700),"keeps its bottom");
 		}
 
 		[TestMethod]
 		public void TodaysSize_MovesNothing() {
 			foreach(ToothChartPart part in GetParts()) {
-				Assert.AreEqual(part.Bounds,ToothChartResize.GetPartBounds(_rectangleChart,part,_rectangleChart.Size));
+				Assert.AreEqual(part.Bounds,ToothChartResize.GetPartBounds(_rectangleChart,part,_rectangleChart.Size,1700));
 			}
 		}
 
@@ -69,7 +69,7 @@ namespace FB2Tests {
 			listParts.Add(partImageTabs);
 			Assert.AreEqual(1+389/307.0,ToothChartResize.GetRatioMaximum(_rectangleChart,listParts,new Size(1700,900)),1e-9,"the maximum as without it");
 			Size sizeChart=ToothChartResize.GetChartSize(_rectangleChart.Size,1.2);
-			Assert.AreEqual(partImageTabs.Bounds,ToothChartResize.GetPartBounds(_rectangleChart,partImageTabs,sizeChart));
+			Assert.AreEqual(partImageTabs.Bounds,ToothChartResize.GetPartBounds(_rectangleChart,partImageTabs,sizeChart,1700));
 		}
 
 		[TestMethod]
@@ -107,13 +107,39 @@ namespace FB2Tests {
 			ToothChartPart partTabs=new ToothChartPart { Bounds=_partTabs.Bounds,WidthMinimum=524 };
 			ToothChartPart partNotes=new ToothChartPart { Bounds=_partNotes.Bounds,IsAnchoredBottom=true,HeightMinimum=100,WidthMinimum=524 };
 			Size sizeChart=ToothChartResize.GetChartSize(_rectangleChart.Size,1.2);//82 px wider
-			Assert.AreEqual(new Rectangle(494,1,592,259),ToothChartResize.GetPartBounds(_rectangleChart,partTabs,sizeChart),"its right edge kept");
-			Assert.AreEqual(new Rectangle(494,263,592,636),ToothChartResize.GetPartBounds(_rectangleChart,partNotes,sizeChart));
+			Assert.AreEqual(new Rectangle(494,1,592,259),ToothChartResize.GetPartBounds(_rectangleChart,partTabs,sizeChart,1086),"no room at the module's edge: its right edge kept");
+			Assert.AreEqual(new Rectangle(494,263,592,636),ToothChartResize.GetPartBounds(_rectangleChart,partNotes,sizeChart,1086));
 			sizeChart=ToothChartResize.GetChartSize(_rectangleChart.Size,1.5);//205 px wider: 150 narrower, then 55 moved
-			Assert.AreEqual(new Rectangle(617,1,524,259),ToothChartResize.GetPartBounds(_rectangleChart,partTabs,sizeChart),"never under its least width");
+			Assert.AreEqual(new Rectangle(617,1,524,259),ToothChartResize.GetPartBounds(_rectangleChart,partTabs,sizeChart,1086),"never under its least width");
 			Assert.AreEqual(150,ToothChartResize.GetWidthGivable(partNotes));
 			Assert.AreEqual(0,ToothChartResize.GetWidthGivable(_partNotes),"no least width: keeps its width");
 			Assert.AreEqual(0,ToothChartResize.GetWidthGivable(new ToothChartPart { Bounds=new Rectangle(0,0,300,10),WidthMinimum=400 }),"never wider");
+		}
+
+		///<summary>FB-4e (docs/specs/fb4-revisions.md, section 8): with room at the module's right edge, the parts on the right move into it at their
+		///width first (Progress Notes keeps its columns), and get narrower only for the rest.</summary>
+		[TestMethod]
+		public void LeastWidth_TheRoomAtTheRightEdgeFirst_ThenNarrower() {
+			ToothChartPart partNotes=new ToothChartPart { Bounds=_partNotes.Bounds,IsAnchoredBottom=true,HeightMinimum=100,WidthMinimum=524 };
+			Size sizeChart=ToothChartResize.GetChartSize(_rectangleChart.Size,1.2);//82 px wider; a module 1200 wide has 114 px of room
+			Assert.AreEqual(new Rectangle(494,263,674,636),ToothChartResize.GetPartBounds(_rectangleChart,partNotes,sizeChart,1200),"moved, its width kept");
+			sizeChart=ToothChartResize.GetChartSize(_rectangleChart.Size,1.5);//205 px wider: 114 moved into the room, then 91 narrower
+			Assert.AreEqual(new Rectangle(617,263,583,636),ToothChartResize.GetPartBounds(_rectangleChart,partNotes,sizeChart,1200),"its right edge at the module's");
+			sizeChart=ToothChartResize.GetChartSize(_rectangleChart.Size,2);//410 px wider in a module 1900 wide: room for all of it
+			Assert.AreEqual(new Rectangle(822,263,674,636),ToothChartResize.GetPartBounds(_rectangleChart,partNotes,sizeChart,1900));
+		}
+
+		///<summary>FB-4e: Patient Info as the sheet layout leaves it in the program (fixed to the top, 23 px short of the module's foot) is the lowest
+		///part under the chart, so it gives up height; it was held, and the chart could grow by 7% only.</summary>
+		[TestMethod]
+		public void LowestPartUnderTheChart_GivesUpHeight() {
+			ToothChartPart partPatientInfo=new ToothChartPart { Bounds=new Rectangle(0,410,410,466),HeightMinimum=100 };
+			List<ToothChartPart> listParts=new List<ToothChartPart> { _partTabs,_partNotes,_partSlider,_partTreatmentNotes,partPatientInfo };
+			Assert.AreEqual(1+(900-876)/307.0,ToothChartResize.GetRatioMaximum(_rectangleChart,listParts,new Size(1700,900)),1e-9,"held: as in 0.5");
+			ToothChartResize.SetLowestBelowGivesHeight(_rectangleChart,listParts);
+			Assert.IsTrue(partPatientInfo.IsAnchoredBottom);
+			Assert.IsFalse(_partTreatmentNotes.IsAnchoredBottom,"the parts above it keep their height");
+			Assert.AreEqual(1+366/307.0,ToothChartResize.GetRatioMaximum(_rectangleChart,listParts,new Size(1700,900)),1e-9,"down to its least height");
 		}
 
 		[TestMethod]

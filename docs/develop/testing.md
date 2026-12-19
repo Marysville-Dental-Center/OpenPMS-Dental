@@ -35,7 +35,8 @@ Counts are `[TestMethod]`/`[DataTestMethod]` attributes in the repository on 202
 - **The program itself, started on a synthetic database.** `WindowChecksTests` starts the program (opt-in: `OPMS_WINDOW_CHECKS=1` and
   `OPMS_WINDOW_CHECKS_DUMP`, the synthetic dump) and checks windows and modules as a person sees them; `OPMS_WINDOW_CHECKS_GROUPS` picks
   groups, e.g. `FB4` (Account through every way a module moves, each module on the right side, the Delete key in a group note and in Tx Plan;
-  [port note FB-4](../port-notes/FB-4.md)), `RPTPERIOD` (reports opened from Reports > Standard start with its period;
+  [port note FB-4](../port-notes/FB-4.md)), `FB5` (the tooth chart dragged to the module's corner, a group note's menus and the Group Note
+  window, the error window's message; [port note FB-4](../port-notes/FB-4.md#fb-4e-the-staffs-follow-up-after-05)), `RPTPERIOD` (reports opened from Reports > Standard start with its period;
   [port note RPT-PERIOD](../port-notes/RPT-PERIOD.md)).
   `SampleDumpTool` (`UiRefreshTests`, opt-in `OPMS_SAMPLE_DUMP=<file>`) writes that dump on any machine from the screenshots' fictional
   practice.

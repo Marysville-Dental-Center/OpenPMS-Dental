@@ -14,6 +14,10 @@ using OpenPmsDentalBusiness.Api;
 
 namespace OpenPmsDentalBusiness {
 	public static partial class ClaimEstimatesRouted {
+		///<summary>FB-4e: how the program shows staff that a preview failed (set once at start-up, as ClaimsOutsideRouted.ActionShowProgram is); it
+		///shows one notice after the window or module finished, however many procedures failed. Null: logged only.</summary>
+		public static Action<string>? ActionShowPreviewFailure { get; set; }
+
 		///<summary>Procedures.ComputeEstimates with saveToDb false: previewClaimEstimates for the procedure as the caller holds it (saved or not, with
 		///its unsaved estimate rows), the procedures of its loop list before it (Cumulative) and its history (History); claimProcs is then what the
 		///program's code leaves: each row of the answer copied into the caller's row (by ClaimProcNum, or a new row's procedure, plan and
@@ -30,7 +34,19 @@ namespace OpenPmsDentalBusiness {
 			}
 			ClaimEstimatePreviewRequest claimEstimatePreviewRequest=MakePreviewRequest(proc,patNum,listClaimProcsProc,isInitialEntry,useProcDateOnProc,
 				histList,loopList,out int procIndex);
-			ClaimEstimatePreview claimEstimatePreview=ApiClaims.PreviewEstimates(claimEstimatePreviewRequest);
+			ClaimEstimatePreview claimEstimatePreview;
+			try {
+				claimEstimatePreview=ApiClaims.PreviewEstimates(claimEstimatePreviewRequest);
+			}
+			catch(ApiException ex) {
+				//FB-4e (staff report, 2026-12-19: Treatment Plan closed the program): the preview saves nothing, so a refusal or the API not answering
+				//leaves the caller's list as it is, the estimates last saved, and the module or window goes on, as SaveTreatPlanEstimatesShown does.
+				ApiLog.Write("CLAIMS-MOVE: previewClaimEstimates for patient "+patNum.ToString(CultureInfo.InvariantCulture)+", procedure "
+					+proc.ProcNum.ToString(CultureInfo.InvariantCulture)+" failed: "+ex.ToLogLine()+"; the estimates last saved are shown.");
+				ActionShowPreviewFailure?.Invoke(Lans.g("ClaimEstimatesRouted","The insurance estimates could not be updated through the OpenPMS API; "
+					+"the estimates shown are the ones last saved.")+"\r\n"+ClaimsAreaRouted.GetUserText(ex));
+				return;
+			}
 			List<Api.ClaimProc> listClaimProcsApi=claimEstimatePreview.Items.Where(x => x.ProcIndex==procIndex).SelectMany(x => x.ClaimProcs).ToList();
 			ApplyPreview(proc,claimProcs,listClaimProcsProc,listClaimProcsApi,isClaimProcRemoveNeeded);
 			if(proc.ProcStatus==ProcStat.TP && !IsCopiedForHygieneFee(proc)) {
@@ -130,7 +146,8 @@ namespace OpenPmsDentalBusiness {
 		#region Copy by name
 		///<summary>Copies each public field or property of objectFrom into the writable one of objectTo with the same name, converting between the
 		///program's types and the API's (double and decimal; DateTime and DateOnly or DateTimeOffset, a program date before 1880 as null; an enum and
-		///its name or number). A null value, or one that does not convert, is skipped: the target keeps its value.</summary>
+		///its name or number; a program key of 0, "none", as null). A null value, or one that does not convert, is skipped: the target keeps its
+		///value.</summary>
 		public static void CopyByName(object objectFrom,object objectTo) {
 			Dictionary<string,Func<object?>> dictGetters=new Dictionary<string,Func<object?>>(StringComparer.Ordinal);
 			foreach(FieldInfo fieldInfo in objectFrom.GetType().GetFields(BindingFlags.Public|BindingFlags.Instance)) {
@@ -163,6 +180,13 @@ namespace OpenPmsDentalBusiness {
 				return false;
 			}
 			Type type=Nullable.GetUnderlyingType(typeTo)??typeTo;
+			//A key the program holds as 0 (no appointment, clinic, priority...) is null in the API, which refuses 0 ("a key, or null"): every
+			//optional long of the API's models is a key. Left out, as every null is (ApiJson): for a saved procedure the API then reads the stored
+			//key, so a key the window cleared but has not saved yet is not seen (the program's code read the window's). Sending 0 had every estimate
+			//preview of a procedure with an empty key refused, and Treatment Plan stopped with "The request is not valid".
+			if(type==typeof(long) && typeTo!=type && valueFrom is long longValue && longValue==0) {
+				return false;
+			}
 			try {
 				if(type.IsInstanceOfType(valueFrom) && !type.IsEnum) {
 					value=valueFrom;

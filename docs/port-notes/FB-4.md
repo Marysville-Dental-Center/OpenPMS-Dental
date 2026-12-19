@@ -14,8 +14,9 @@ How-to: [type notes in Progress Notes](../how-to/type-notes-in-progress-notes.md
   the list draws the unsaved text; the cursor comes back where it was. Each group note's procedures are listed right above it (one on two
   notes above the newest). A new group note opens the Group Note window again (Auto Note, the procedures; Cancel removes it).
 - **FB-4b, the tooth chart** (`ToothChartResize`, `ControlChart.ToothChartSize.cs`): treatment entry and Progress Notes keep their right
-  edge and get narrower as the chart grows, down to the width their contents need (`ODButtonPanel` reports its widest row); Progress
-  Notes scrolls sideways when narrower than its columns. Treatment entry's date box shows the whole year.
+  edge and get narrower as the chart grows, down to the width their contents need (`ODButtonPanel` reports its widest row). Treatment
+  entry's date box shows the whole year. (FB-4e, below: the room at the module's right edge is used first, and Progress Notes never gets
+  narrower than its columns.)
 - **FB-4c, claim attachments as pictures:**
   - Edit Claim's **Add** opens **Attach Images** (`FormImageSelectClaimAttach`, rebuilt; one window for the job, `ui-organization.md`
     U12): the patient's pictures as thumbnails (new owner-drawn `UI.ThumbnailPicker`, 120 px at 100%) under their folders, newest first,
@@ -50,6 +51,44 @@ its own Delete and marked it handled, so the note box never had it. A grid witho
 shown and enabled, and while a text box has the focus only the Up and Down arrows (`GridOD.IsParentFormKeyForGrid`; `GridParentKeyTests`).
 The program check `FB4K` presses Delete in a group note (the character after the cursor removed) and in Tx Plan, the key and the button
 (the question asked); before the fix it found the hidden grid taking the key. In those checks Tx Plan's Delete works as built in FB-3.
+
+## FB-4e: the staff's follow-up after 0.5
+
+Design section 8 ([fb4-revisions.md](../specs/fb4-revisions.md#8-fb-4e-the-staffs-follow-up)), the staff's report of 2026-12-19. Each
+problem was reproduced first in the running program on the synthetic dump (window checks, group `FB5`, on 0.5's code: the chart 410 to
+441 px; the open note's menu without Auto Note or the Group Note window; the error window's message 77 px of text in a 49 px box).
+
+- **The tooth chart** (`ToothChartResize`, `ControlChart.ToothChartSize.cs`): the lowest part under the chart (Patient Info) gives up
+  height whether or not it is anchored at the module's bottom (`SetLowestBelowGivesHeight`); the room at the module's right edge is used
+  before Progress Notes gets narrower (`GetPartBounds` takes the module's width), and Progress Notes never gets narrower than its columns
+  (`ToothChart_GetColumnWidthMinimum`). Full screen at 1920 by 1080, the chart now reaches about 940 px, Progress Notes keeps its columns
+  and has no sideways bar.
+- **The group note's menus** (`ControlChart.NoteInRow.cs`): the open note's text menu ends with **Insert Auto Note...** and **Open Group
+  Note...** (appended after ODtextBox's own items, whose handlers go by position); the row menu's first item says Open Group Note... for a
+  group note.
+- **Treatment Plan** (`ClaimEstimatesRouted.Preview.cs`): `CopyByName` leaves a program key of 0 out of the API's request (the API refused
+  0 in a key field: "a key, or null"); this also covers `ClaimsLeftoversRouted` `AddEstimate`, which copies the same way. A preview the
+  API refuses or does not answer shows the estimates last saved, logs the failure by IDs (`ApiLog`) and shows one message
+  (`ActionShowPreviewFailure`, set in `ProgramEntry`, shown once after the module has loaded).
+- **No API failure ends the program** (`ProgramEntry.GetApiFailureText`): an unhandled `ApiException`, or `ClaimsAreaFailedException`
+  wrapping one, writes the crash report and shows the API's words, its field errors and that the program keeps running; the program is
+  not closed. Every other unhandled exception ends it as before. All three paths that reach this handler (Application.ThreadException,
+  the WPF dispatcher, `ODThread`) can carry on.
+- **The error window** (`FrmFriendlyException`): the message box grows to fit its text, top-aligned, and the details and the window move
+  down with it.
+
+Review of the work since 0.4 for paths that end the program: the claims move's calls to the API (now covered by the handler above, and
+the Treatment Plan preview handled where it is made); IMG-VIEW2's mount drop (guarded, a failure shown and the list refilled) and the
+viewer's Enhance save (the Enhance window's own path); RPT-PERIOD's period row (a date outside a picker's range is skipped); FB-4's
+group note menus (each action saves the note first, as a click on another row does). No other path was found.
+
+Tests: `FB2Tests` `ToothChartResizeTests` (the room first; the lowest part giving up height), `ApiFailureKeepsRunningTests`;
+`OpenPmsApiTests` `ClaimEstimatesApiTests` (`Preview_EmptyKeys_LeftOut_NeverZero`, `Preview_Refused_TheRowsAsSaved_ANotice_NoException`);
+`WindowChecksTests` `FB5Tests`: `FB5T` (the chart dragged to the module's corner grows at least 1.3 times, Progress Notes keeps its
+columns), `FB5G` (a group note opened; both items on its menu; Open Group Note... opens the Group Note window and the note is kept),
+`FB5C` (the error window's message box at least as high as its text; the picture needs a screen, WPF does not draw here). Gallery
+G-FB4E (`FB4eGallery.cs`, `OPMS_FB4E_GALLERY`): the tooth chart at its largest, the row menu and the open note's menu, before (0.5) and
+after, at 100% and 150%; awaiting the owner's approval.
 
 ## Not as designed
 
