@@ -4,7 +4,7 @@ Planned work, as agreed with the owner. Each item is scoped with the owner and s
 [specs/](specs/) before any code (CLAUDE.md, "Design before code"). The owner's decisions are in
 [decisions/owner-questions.md](decisions/owner-questions.md).
 
-Status on 2026-12-18.
+Status on 2026-12-19.
 
 ## Planned
 
@@ -304,7 +304,7 @@ Built after 0.5 (tagged on 2026-12-18); the release notes collect them in [relea
 
 ## Released in 0.5
 
-Released on 2026-12-18; what each one changes is in [release-notes/v0.5.md](release-notes/v0.5.md).
+Released on 2026-12-19 (tagged on 2026-12-18); what each one changes is in [release-notes/v0.5.md](release-notes/v0.5.md).
 
 - **The claims area through the OpenPMS API** (CLAIMS-MOVE-1 to -13, owner, 2026-12-16: "Can we keep these in the program, call it
   legacy Open Dental? Have a setting to switch it on or off."): making, sending and receiving claims, Edit Claim, payments, ERAs,

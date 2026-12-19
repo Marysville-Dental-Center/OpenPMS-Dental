@@ -3027,7 +3027,7 @@ for release". Release 0.5 holds everything built since 0.4: the claims move (CLA
 2026-12-17), the clearinghouse's automation (CH-AUTO-1 to -5), CLAIM-ENCLOSURES and -2, the CH-RETRY fix, THEMED-MSGBOX, SIGNAL-PURGE,
 the API session's end, the release key made over Remote Desktop, the portal invitation settings, staff feedback FB-4, IMG-SLOTPIC,
 IMG-VIEW2 and RPT-PERIOD. Three fork migration steps (level 2026121651); the program and the OpenPMS API (specification `649ba5c`,
-service `a913fb9`, its database steps pinned to the release commit `9a8a385d7`) deploy the same evening ([v0.5.md](../release-notes/v0.5.md)).
+service `a913fb9`, its database steps pinned to the release commit `9a8a385d7`) deploy the same evening ([v0.5.md](../release-notes/v0.5.md)). Tagged `v0.5` on 2026-12-18. Asked on 2026-12-19 whether to build it from the tag and publish it on GitHub as the latest release, the owner said: "Yes do it"; built by `release-build.yml` from the tag, unsigned, with its GitHub build attestation.
 
 ## Galleries G-THEMED-MSGBOX, G-CH-AUTO-2, G-CLAIMS-MOVE and G-CH-AUTO-3 approved (2026-12-17)
 

@@ -133,7 +133,7 @@ the release comes from `Required dlls` any more.
 ### 3.3 C3, maintained, released, documented: met
 
 - Maintained: thousands of commits since the fork, daily on `main`, a nightly build.
-- Released: nine releases on GitHub (0.0 on 2026-11-02 to 0.5 on 2026-12-18), each with the setup, the source archive,
+- Released: nine releases on GitHub (0.0 on 2026-11-02 to 0.5 on 2026-12-19), each with the setup, the source archive,
   `SHA256SUMS.txt` and release notes, the setup being the form that would be signed.
 - Documented: the release page carries the release notes; the project site and the README describe the program's functions.
 
@@ -230,7 +230,7 @@ invented users or practices.
 
 | # | Step | Check (the project is ready when every row passes) |
 |---|---|---|
-| P1 | Regular tagged releases with release notes | At least three more releases after 0.3.1, each tagged on `main`, built by `release-build.yml` from the tag, with notes on the release page, over at least three months (`gh release list`). So far two: 0.4 (2026-12-13) and 0.5 (2026-12-18) |
+| P1 | Regular tagged releases with release notes | At least three more releases after 0.3.1, each tagged on `main`, built by `release-build.yml` from the tag, with notes on the release page, over at least three months (`gh release list`). So far two: 0.4 (2026-12-13) and 0.5 (2026-12-19) |
 | P2 | Attested builds | Every release from the first after UPDATE-SVC's attestation step, 0.4 (2026-12-13), carries a GitHub build attestation that `gh attestation verify` accepts (update-service.md, section 7) |
 | P3 | The project site and documents | The site is current at each release (its status section, the release links); the how-to guides cover every user-facing feature; `check_doc_links.py` passes |
 | P4 | Issues and discussions | Issues and Discussions are open (they are); questions and problems from people outside the team are answered there, in public; the count is what it is |
