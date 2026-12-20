@@ -254,7 +254,7 @@ namespace OpenPmsDental {
 				return null;
 			}
 			string text=Lans.g("ProgramEntry","Open PMS could not finish this: the OpenPMS API did not complete it.")+"\r\n"
-				+ClaimsAreaRouted.GetUserText(apiException)+GetFieldErrorLines(apiException)+"\r\n\r\n"
+				+ClaimsAreaRouted.GetUserText(apiException)+"\r\n\r\n"
 				+Lans.g("ProgramEntry","Open PMS keeps running; what you were doing was not finished.");
 			if(!string.IsNullOrEmpty(pathCrashReport)) {
 				text+="\r\n"+Lans.g("ProgramEntry","A crash report was saved for support:")+" "+pathCrashReport;
@@ -298,15 +298,6 @@ namespace OpenPmsDental {
 				text+="\r\n"+Lans.g("ProgramEntry","A crash report was saved for support:")+" "+pathCrashReport;
 			}
 			return text;
-		}
-
-		///<summary>FB-4e: the API's field errors, one line each ("Procedures[0].Procedure.AptNum: a key, or null"): field names and the API's words,
-		///never a value (ApiException.FieldErrors); the first five. "" when there are none.</summary>
-		private static string GetFieldErrorLines(OpenPmsDentalBusiness.Api.ApiException apiException) {
-			if(apiException.FieldErrors.Count==0) {
-				return "";
-			}
-			return "\r\n"+string.Join("\r\n",apiException.FieldErrors.Take(5).Select(x => x.Field+": "+x.Message));
 		}
 
 		private static void AddCrashLine(List<string> listLines,Func<string> funcLine) {

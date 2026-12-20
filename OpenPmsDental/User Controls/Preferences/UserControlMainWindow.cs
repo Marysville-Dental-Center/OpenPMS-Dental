@@ -52,16 +52,33 @@ namespace OpenPmsDental {
 		#endregion Methods - Event Handlers
 
 		#region Methods - Private
+		///<summary>CHART-PATNUM: the list's row for the stored Show ID value: 0 None, 1 and 2 (ChartNumber, now the patient number) Patient number,
+		///3 Birthdate.</summary>
+		internal static int GetShowIdIndex(int value) {
+			if(value==1 || value==2) {
+				return 1;
+			}
+			return value==3 ? 2 : 0;
+		}
+
+		///<summary>CHART-PATNUM: the stored Show ID value for the list's row: 0 None, 1 Patient number, 3 Birthdate.</summary>
+		internal static int GetShowIdValue(int index) {
+			if(index==1) {
+				return 1;
+			}
+			return index==2 ? 3 : 0;
+		}
+
 		#endregion Methods - Private
 
 		#region Methods - Public
 		public void FillWindowMain() {
 			textMainWindowTitle.Text=PrefC.GetString(PrefName.MainWindowTitle);
+			//CHART-PATNUM (patient-number-shown.md): the chart number is no longer shown as the ID; a stored 2 (ChartNumber) reads as Patient number
 			comboShowID.Items.Add(Lan.g(this,"None"));
-			comboShowID.Items.Add(Lan.g(this,"PatNum"));
-			comboShowID.Items.Add(Lan.g(this,"ChartNumber"));
+			comboShowID.Items.Add(Lan.g(this,"Patient number"));
 			comboShowID.Items.Add(Lan.g(this,"Birthdate"));
-			comboShowID.SelectedIndex=PrefC.GetInt(PrefName.ShowIDinTitleBar);
+			comboShowID.SelectedIndex=GetShowIdIndex(PrefC.GetInt(PrefName.ShowIDinTitleBar));
 			checkTitleBarShowSpecialty.Checked=PrefC.GetBool(PrefName.TitleBarShowSpecialty);
 			checkTitleBarShowSite.Checked=PrefC.GetBool(PrefName.TitleBarShowSite);
 			checkUseClinicAbbr.Checked=PrefC.GetBool(PrefName.TitleBarClinicUseAbbr);
@@ -102,7 +119,7 @@ namespace OpenPmsDental {
 				return false;
 			}
 			Changed |=Prefs.UpdateString(PrefName.MainWindowTitle,textMainWindowTitle.Text);
-			Changed |=Prefs.UpdateLong(PrefName.ShowIDinTitleBar,comboShowID.SelectedIndex);
+			Changed |=Prefs.UpdateLong(PrefName.ShowIDinTitleBar,GetShowIdValue(comboShowID.SelectedIndex));
 			Changed |=Prefs.UpdateBool(PrefName.TitleBarShowSpecialty,checkTitleBarShowSpecialty.Checked);
 			Changed |=Prefs.UpdateBool(PrefName.TitleBarShowSite, checkTitleBarShowSite.Checked);
 			Changed |=Prefs.UpdateBool(PrefName.TitleBarClinicUseAbbr,checkUseClinicAbbr.Checked);

@@ -1585,9 +1585,7 @@ namespace OpenPmsDental {
 			if(_patient.Birthdate.Year>1880) {
 				text+="  |  "+Lan.g(this,"DOB")+" "+_patient.Birthdate.ToShortDateString();
 			}
-			if(_patient.ChartNumber!="") {//NAMES: the chart number staff use; never the internal number
-				text+="  |  "+Lan.g(this,"Chart")+" "+_patient.ChartNumber;
-			}
+			text+="  |  "+Lan.g(this,"Patient")+" "+_patient.PatNum.ToString();//CHART-PATNUM: the patient number staff use, never the chart number
 			text+="      "+(_mount==null ? Lan.g(this,"Quick photos") : _mount.Description)+"  |  "+DateTime.Today.ToShortDateString();
 			return text;
 		}

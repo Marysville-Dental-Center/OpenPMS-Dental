@@ -318,7 +318,7 @@ namespace ImagingCapture.Tests {
 			string error;
 			CaptureAssignPlan plan=_harness.Filer.PlanAssign(entry,0,out error);
 			Assert.IsNotNull(plan,error);
-			StringAssert.EndsWith(CaptureRecoveryText.GetPatientLine(plan.Patient),"(Archived)");
+			StringAssert.EndsWith(CaptureRecoveryText.GetPatientLine(plan.Patient),", Archived)");//CHART-PATNUM: after the patient number
 			CaptureFilingResult result=_harness.Filer.Assign(entry,0,0);
 			Assert.IsTrue(result.IsDone,result.Error);
 		}
@@ -1034,15 +1034,15 @@ namespace ImagingCapture.Tests {
 		public void Texts_PatientLinesAndLabels() {
 			Assert.AreEqual("Recovered: Slot 2 (teeth 4,5)",CaptureRecoveryText.GetRecoveredLabel(" Slot 2 (teeth 4,5) "));
 			Assert.AreEqual("Recovered: slot unknown",CaptureRecoveryText.GetRecoveredLabel(""));
-			Assert.AreEqual("Jane Doe, born "+new DateTime(1980,1,2).ToShortDateString(),
-				CaptureRecoveryText.GetPatientLine(_harness.PatientJane),"NAMES: never the internal number");
+			Assert.AreEqual("Jane Doe, born "+new DateTime(1980,1,2).ToShortDateString()+" (patient 42)",
+				CaptureRecoveryText.GetPatientLine(_harness.PatientJane),"CHART-PATNUM: the patient number staff use");
 			Assert.AreEqual("Patient unknown",CaptureRecoveryText.GetPatientLine(null));
 			Patient patientInactive=_harness.PatientJane.Copy();
 			patientInactive.PatStatus=PatientStatus.Inactive;
-			Assert.AreEqual("Jane Doe, born "+new DateTime(1980,1,2).ToShortDateString()+" (Inactive)",CaptureRecoveryText.GetPatientLine(patientInactive));
+			Assert.AreEqual("Jane Doe, born "+new DateTime(1980,1,2).ToShortDateString()+" (patient 42, Inactive)",CaptureRecoveryText.GetPatientLine(patientInactive));
 			patientInactive.PatStatus=PatientStatus.NonPatient;
 			patientInactive.ChartNumber="A100";
-			StringAssert.EndsWith(CaptureRecoveryText.GetPatientLine(patientInactive),"(chart A100, Non-patient)");
+			StringAssert.EndsWith(CaptureRecoveryText.GetPatientLine(patientInactive),"(patient 42, Non-patient)","CHART-PATNUM: never the chart number");
 			Assert.AreEqual("Date of birth not entered",CaptureRecoveryText.GetBirthdateText(new Patient { PatNum=1 }));
 			Assert.AreEqual("Doe, Jane (PatNum 42)",CaptureRecoveryText.GetPatientLogText(_harness.PatientJane));
 		}

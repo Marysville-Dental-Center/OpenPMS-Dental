@@ -1749,6 +1749,10 @@ namespace OpenPmsDentalBusiness {
 				else if(claimStatus=="I"){
 					dataRow["description"]+="\r\n"+Lans.g("ContrAccount","Hold for In Process");
 				}
+				if(PrefC.GetBool(PrefName.AccountShowPaymentNums)) {
+					//CHART-PATNUM (patient-number-shown.md; owner, 2026-12-19): the claim's number under it, as a payment's, with the same setting
+					dataRow["description"]+="\r\n"+Lans.g("AccountModule","Claim Number: ")+rawClaim.Rows[i]["ClaimNum"].ToString();
+				}
 				decimal claimLabFeeTotalAmt=0;
 				//For Canada, add lab fee amounts into total claim amount.
 				if(CultureInfo.CurrentCulture.Name.EndsWith("CA")) {

@@ -114,6 +114,34 @@ grip held at 1.6 times the usual size, before (laid out at that size) and after 
 module's toolbar over the top of the tooth chart, so its frame's top edge shows on the toolbar; in the program the frame is at the chart's
 top (FB5T's picture).
 
+## FB-4g: the Chart flickers
+
+Design section 10 ([fb4-revisions.md](../specs/fb4-revisions.md#10-fb-4g-the-chart-flickers)), the owner's report of 2026-12-19.
+
+- **Measured first** (`WindowChecksTests` `FB6F`, `InProcChecks.FB6.cs`): every control of the module watched during one action (resized,
+  moved, shown or hidden, asked to redraw, painted, and painted while the action still ran). One procedure button with the tooth chart at
+  1.6 times: 57 layouts of the module, the tooth chart at 656 by 491, 410 by 491, 410 by 307 and 656 by 491 again, treatment entry resized 18
+  times and painted 12 times before the button's work was done.
+- **The fix** (`ControlChart.Smooth.cs`): `Drawing_Pause` and `Drawing_Resume` around `ModuleSelected`'s screen refresh and layout,
+  `LayoutControls` and `FillProgNotes`: `WM_SETREDRAW` off on the module's window, and on again with one `RedrawWindow` (erase, frame,
+  invalidate, all children) when the outermost pause ends. A module that is not shown is not paused; one hidden during the pause is hidden
+  again (`WM_SETREDRAW` on shows a window).
+- **After:** the same procedure button paints nothing of the module while it works (0, from 12) and takes 167 ms (from 212). The checkbox
+  painted nothing while it worked before too (the list holds its drawing while filled). A treatment entry tab and back: 3 paints of the tab
+  control itself while it switches its pages, as before.
+
+## FB-4h: what is not valid
+
+Design section 11 ([fb4-revisions.md](../specs/fb4-revisions.md#11-fb-4h-what-is-not-valid)), the owner's report of 2026-12-19.
+
+- `ClaimsAreaRouted.GetUserText` ends with `GetFieldErrorLines`: "What was not valid:", the first five of the refusal's field errors, each
+  in words (`GetFieldWords`: `Procedures[0].Procedure.AptNum` reads "Procedure 1 > Procedure > Appointment number") with the API's reason,
+  and "and N more". Every claims window that shows a refusal (Edit Claim among them) gets it; the FB-4e handler's own copy is gone.
+- `ApiException.ToLogLine` adds `fields=` with the first ten field names, never their reasons.
+
+Tests: `OpenPmsApiTests` `ClaimsCreateApiTests.Refusal_NotValid_SaysWhatIsNotValid_InWords_TheLogNamesTheFieldsOnly`; `FB2Tests`
+`ApiFailureKeepsRunningTests` (the handler's message in words).
+
 ## Not as designed
 
 - **Enhance:** the design had the filters worked on the picture's shown size while the slider moves. Applying every setting to every

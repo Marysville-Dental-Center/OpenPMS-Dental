@@ -1094,12 +1094,13 @@ namespace OpenPmsDentalBusiness{
 				dataRow["AppointmentTypeNum"]=tableRaw.Rows[d]["AppointmentTypeNum"].ToString();
 				dataRow["billingType"]=Defs.GetName(DefCat.BillingTypes,PIn.Long(tableRaw.Rows[d]["patBillingType"].ToString()));
 				dataRow["Birthdate"]=birthdate.ToShortDateString();
-				dataRow["chartNumber"]=tableRaw.Rows[d]["patChartNumber"].ToString();
+				//CHART-PATNUM (patient-number-shown.md; owner, 2026-12-19): the view elements ChartNumber and ChartNumAndName show the patient number
+				dataRow["chartNumber"]=tableRaw.Rows[d]["apptPatNum"].ToString();
 				dataRow["chartNumAndName"]="";
 				if(tableRaw.Rows[d]["apptIsNewPatient"].ToString()=="1") {
 					dataRow["chartNumAndName"]="NP-";
 				}
-				dataRow["chartNumAndName"]+=tableRaw.Rows[d]["patChartNumber"].ToString()+" "
+				dataRow["chartNumAndName"]+=tableRaw.Rows[d]["apptPatNum"].ToString()+" "
 					+PatientLogic.GetNameLF(tableRaw.Rows[d]["patLName"].ToString(),tableRaw.Rows[d]["patFName"].ToString(),
 					tableRaw.Rows[d]["patPreferred"].ToString(),tableRaw.Rows[d]["patMiddleI"].ToString());
 				dataRow["ClinicNum"]=tableRaw.Rows[d]["ClinicNum"].ToString();

@@ -230,7 +230,7 @@ namespace ImagingCapture.Tests {
 			Assert.IsTrue(model.BeginAssign());
 			Assert.AreEqual(CaptureRecoveryStep.ConfirmAssign,model.Step);
 			Assert.AreEqual("",model.ErrorText);
-			Assert.AreEqual("Patient: Jane Doe, born "+new DateTime(1980,1,2).ToShortDateString(),model.StepPatientText);//NAMES: no internal number
+			Assert.AreEqual("Patient: Jane Doe, born "+new DateTime(1980,1,2).ToShortDateString()+" (patient 42)",model.StepPatientText);//CHART-PATNUM
 			StringAssert.Contains(model.StepDetailsText,"It goes into Slot 3 (teeth 6) of the mount \"FMX\"");
 			Assert.AreEqual("Assign to Jane Doe",model.ConfirmText);
 			Assert.AreEqual(20,model.CategoryDefNum);
@@ -257,8 +257,8 @@ namespace ImagingCapture.Tests {
 			Assert.AreEqual("Find the patient to reassign it to first.",model.ErrorText);
 			Assert.AreEqual(0,_harness.RadiographStore.ListPatientsImported.Count);
 			Assert.IsTrue(model.SetReassignPatient(77));
-			Assert.AreEqual("Taken for: Patient unknown\r\nReassign to: John Roe, born "+new DateTime(1975,5,6).ToShortDateString(),
-				model.StepPatientText);
+			Assert.AreEqual("Taken for: Patient unknown\r\nReassign to: John Roe, born "+new DateTime(1975,5,6).ToShortDateString()+" (patient 77)",
+				model.StepPatientText);//CHART-PATNUM: the patient number
 			Assert.AreEqual("Reassign to John Roe",model.ConfirmText);
 			Assert.IsFalse(model.Confirm("  "));
 			Assert.AreEqual("Type the reason for the reassignment.",model.ErrorText);

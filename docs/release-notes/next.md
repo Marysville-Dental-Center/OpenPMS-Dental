@@ -15,6 +15,17 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   shows a message and the program keeps running, with a crash report for support.
 - **Dragging the tooth chart is smooth:** a frame shows the new size while you drag, and the module is laid out once when you let go
   (it was laid out at every step of the mouse, which lagged).
+- **Chart no longer flickers** when treatment is added (procedure buttons, quick buttons, single click) or Progress Notes is refilled (its
+  checkboxes, its pages): the module is drawn once, when it is ready, instead of at each step (the tooth chart was shown at its usual size
+  and back).
+- **The patient number in place of the chart number:** the title bar, Print Progress Notes, appointment boxes, Family's Patient Info,
+  printed statements, image capture and the camera bar show the patient number where they showed the chart number; the Label menu's
+  "Name, ChartNumber" is gone (Name, PatNum prints the patient number). The chart number stays a field of the patient, searched and sent to
+  integrations as before.
+- **A claim's number in Account:** with Setup > Preferences > Account > **Show payment and claim numbers** on, a claim's row shows "Claim
+  Number:" under it, as a payment shows its payment number.
+- **A refused claims request says what was not valid:** when the OpenPMS API refuses a request as not valid (Edit Claim's "The request is
+  not valid", and every other claims window), the message lists each field it refused, in words, and why. The log names the fields too.
 
 ## To do before the release
 

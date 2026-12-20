@@ -201,13 +201,9 @@ namespace OpenPmsDental{
 			font=MigraDocHelper.CreateFont(10);
 			par.AddLineBreak();
 			par.AddFormattedText(text,font);
-			text=Lan.g(this,"Account Number")+" ";
-			if(PrefC.GetBool(PrefName.StatementAccountsUseChartNumber)) {
-				text+=PatGuar.ChartNumber;
-			}
-			else {
-				text+=PatGuar.PatNum;
-			}
+			//CHART-PATNUM (patient-number-shown.md; owner, 2026-12-19): a printed statement's account number is the patient number; Account Numbers
+			//use is for the electronic statement services
+			text=Lan.g(this,"Account Number")+" "+PatGuar.PatNum;
 			par.AddLineBreak();
 			par.AddFormattedText(text,font);
 			TextFrame frame;

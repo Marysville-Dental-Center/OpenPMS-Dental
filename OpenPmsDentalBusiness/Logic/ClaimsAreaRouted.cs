@@ -5,7 +5,10 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
 using OpenPmsDentalBusiness.Api;
 
 namespace OpenPmsDentalBusiness {
@@ -51,14 +54,86 @@ namespace OpenPmsDentalBusiness {
 		///<summary>GetUserText, with the names the OpenPMS API gave (Problem.references[].name) and the rest read through funcReadNames
 		///(RecordNameReader.ReadAsSeen; a test's own).</summary>
 		public static string GetUserText(ApiException apiException,Func<IEnumerable<(RecordKind kind,long num)>,RecordNameBook> funcReadNames) {
+			return GetUserText(apiException,funcReadNames,isFieldErrorsListed:true);
+		}
+
+		///<summary>GetUserText without "What was not valid:", for a caller that lists the field errors' reasons in its own words (a batch send's
+		///reason for each claim, ClaimsSendRouted.GetRefusalText), so that no reason shows twice.</summary>
+		internal static string GetUserTextFieldErrorsApart(ApiException apiException) {
+			return GetUserText(apiException,RecordNameReader.ReadAsSeen,isFieldErrorsListed:false);
+		}
+
+		private static string GetUserText(ApiException apiException,Func<IEnumerable<(RecordKind kind,long num)>,RecordNameBook> funcReadNames,
+			bool isFieldErrorsListed)
+		{
 			string text=GetPlainText(apiException);
+			string fieldLines=isFieldErrorsListed ? GetFieldErrorLines(apiException) : "";//FB-4h: what the API found not valid
 			if(apiException.References.Count==0) {
-				return text;
+				return text+fieldLines;
 			}
 			//NAMES (record-names.md, sections 6 and 8): the records it names by number, by their names; the numbers after, for support
 			RecordNameBook recordNameBook=RecordNameText.ReadNames(apiException.References,funcReadNames);
 			string numbers=RecordNameText.GetNumbersLine(apiException.References,recordNameBook);
-			return RecordNameText.Render(text,apiException.References,recordNameBook,isShort:false).Text+(numbers=="" ? "" : "\r\n"+numbers);
+			return RecordNameText.Render(text,apiException.References,recordNameBook,isShort:false).Text+fieldLines+(numbers=="" ? "" : "\r\n"+numbers);
+		}
+
+		///<summary>FB-4h (fb4-revisions.md, section 11; owner, 2026-12-19: Edit Claim's "The request is not valid" needs more): the API's field errors
+		///for staff, after "What was not valid:", one line each: the field in words (GetFieldWords) and the API's reason; the first five, then how
+		///many more. "" when there are none.</summary>
+		public static string GetFieldErrorLines(ApiException apiException) {
+			const int countShown=5;
+			if(apiException.FieldErrors.Count==0) {
+				return "";
+			}
+			StringBuilder stringBuilder=new StringBuilder();
+			stringBuilder.Append("\r\n").Append(Lans.g("ClaimsAreaRouted","What was not valid:"));
+			foreach(ApiFieldError apiFieldError in apiException.FieldErrors.Take(countShown)) {
+				stringBuilder.Append("\r\n- ").Append(GetFieldWords(apiFieldError.Field));
+				if(apiFieldError.Message!="") {
+					stringBuilder.Append(": ").Append(apiFieldError.Message);
+				}
+			}
+			if(apiException.FieldErrors.Count>countShown) {
+				stringBuilder.Append("\r\n").Append(Lans.g("ClaimsAreaRouted","and")+" "+(apiException.FieldErrors.Count-countShown).ToString(CultureInfo.InvariantCulture)
+					+" "+Lans.g("ClaimsAreaRouted","more"));
+			}
+			return stringBuilder.ToString();
+		}
+
+		///<summary>FB-4h: an API field path in words: its parts joined by " > ", a row index counted from 1 ("Procedures[0]": "Procedure 1"), a part
+		///ending in Num read as "... number" ("AptNum": "Appointment number"; "Apt" and "Proc" spelled out), a capitalised name split into words
+		///("DateService": "Date service").</summary>
+		public static string GetFieldWords(string field) {
+			List<string> listParts=new List<string>();
+			foreach(string part in (field??"").Split(new[] { '.' },StringSplitOptions.RemoveEmptyEntries)) {
+				Match match=Regex.Match(part,@"^([A-Za-z_][A-Za-z0-9_]*)\[(\d{1,6})\]$");
+				if(match.Success) {
+					string name=match.Groups[1].Value;
+					if(name.Length>3 && name.EndsWith("s",StringComparison.Ordinal)) {
+						name=name.Substring(0,name.Length-1);//a list's row: Procedures[0] is "Procedure 1"
+					}
+					listParts.Add(GetNameWords(name)+" "+(int.Parse(match.Groups[2].Value,CultureInfo.InvariantCulture)+1).ToString(CultureInfo.InvariantCulture));
+					continue;
+				}
+				listParts.Add(GetNameWords(part));
+			}
+			return listParts.Count==0 ? field??"" : string.Join(" > ",listParts);
+		}
+
+		private static string GetNameWords(string name) {
+			bool isNum=name.Length>3 && name.EndsWith("Num",StringComparison.Ordinal);
+			string stem=isNum ? name.Substring(0,name.Length-3) : name;
+			if(stem=="Apt") {
+				stem="Appointment";
+			}
+			else if(stem=="Proc") {
+				stem="Procedure";
+			}
+			string words=Regex.Replace(stem,"(?<=[a-z0-9])(?=[A-Z])"," ").Replace("_"," ").Trim();
+			if(words.Length>1) {
+				words=words.Substring(0,1)+words.Substring(1).ToLowerInvariant();
+			}
+			return isNum ? words+" number" : words;
 		}
 
 		///<summary>CLAIMS-MOVE-4: the program's claim creation through createClaimsFromProcedures, its questions asked through funcAsk; the claims it

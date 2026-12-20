@@ -3,6 +3,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace OpenPmsDentalBusiness.Api {
 	///<summary>A call to the OpenPMS API that failed. Message is for the user: the problem's title (RFC 9457 problem details, which never carry patient
@@ -41,10 +42,13 @@ namespace OpenPmsDentalBusiness.Api {
 			RetryAfterSeconds=retryAfterSeconds;
 		}
 
-		///<summary>The line for the log: operation, status, code and request ID; never a token, a body, a detail or a path.</summary>
+		///<summary>The line for the log: operation, status, code and request ID, and the names of the fields refused (FB-4h, the first ten; never
+		///their messages, which could quote a value); never a token, a body, a detail or a path.</summary>
 		public string ToLogLine() {
 			return OperationId+": status="+Status+" code="+(Code==""?"-":Code)+(EndedReason==""?"":" reason="+EndedReason)
-				+" request="+(RequestId==""?"-":RequestId)+" ("+GetType().Name+")";
+				+" request="+(RequestId==""?"-":RequestId)
+				+(FieldErrors.Count==0 ? "" : " fields="+string.Join(",",FieldErrors.Take(10).Select(x => x.Field))+(FieldErrors.Count>10 ? ",..." : ""))
+				+" ("+GetType().Name+")";
 		}
 	}
 

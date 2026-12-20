@@ -1656,10 +1656,7 @@ namespace OpenPmsDental {
 			text=DateTime.Today.ToShortDateString();//date
 			g.DrawString(text,fontSubHeading,Brushes.Black,rectangleBounds.Right-g.MeasureString(text,fontSubHeading).Width,yPos);
 			yPos+=(int)g.MeasureString(text,fontHeading).Height;
-			text=Pd.Patient.GetNameFL();//name
-			if(!Pd.Patient.ChartNumber.IsNullOrEmpty()) {
-				text+=" - "+Pd.Patient.ChartNumber.ToString();
-			}
+			text=Pd.Patient.GetNameFL()+" - "+Pd.Patient.PatNum.ToString();//name; CHART-PATNUM: the patient number, never the chart number
 			if(g.MeasureString(text,fontSubHeading).Width>700) {
 				//extremely long name
 				text=Pd.Patient.GetNameFirst()[0]+". "+Pd.Patient.LName;//example: J. Sparks
@@ -3605,11 +3602,18 @@ namespace OpenPmsDental {
 		public void FillProgNotes(bool retainToothSelection=false,bool isRefreshData=true,bool isSearch=false,bool isForceFirstPage=false,
 			bool hasPageNav=true)
 		{
-			NoteRow_BeforeFill();//FB-2a: an open note closes with its draft kept
-			_isFillingProgNotes=true;
-			FillProgNotesInternal(retainToothSelection,isRefreshData,isSearch,isForceFirstPage,hasPageNav);
-			_isFillingProgNotes=false;
-			NoteRow_AfterFill();//FB-2a: and opens again on its row
+			//FB-4g: the open note closed, the list filled and the note opened again, drawn once
+			Drawing_Pause();
+			try {
+				NoteRow_BeforeFill();//FB-2a: an open note closes with its draft kept
+				_isFillingProgNotes=true;
+				FillProgNotesInternal(retainToothSelection,isRefreshData,isSearch,isForceFirstPage,hasPageNav);
+				_isFillingProgNotes=false;
+				NoteRow_AfterFill();//FB-2a: and opens again on its row
+			}
+			finally {
+				Drawing_Resume();
+			}
 		}
 
 		///<summary>Do not call this method. Call FillProgNotes instead.</summary>
@@ -4823,10 +4827,17 @@ namespace OpenPmsDental {
 				}
 				TreatPlans.AuditPlans(patNum,treatPlanType);
 			}
-			Logger.LogAction("RefreshModuleScreen",LogPath.ChartModule,() => RefreshModuleScreen(isClinicRefresh));//Update UI to reflect any changed dynamic SheetDefs.
-			LayoutControls();
-			if(patNumPrevious!=patNum && gridProg.VScrollVisible) {
-				gridProg.ScrollToEnd();
+			//FB-4g: the refresh and the layout drawn once, at the end, instead of each passing state (the tooth chart at its usual size and back)
+			Drawing_Pause();
+			try {
+				Logger.LogAction("RefreshModuleScreen",LogPath.ChartModule,() => RefreshModuleScreen(isClinicRefresh));//Update UI to reflect any changed dynamic SheetDefs.
+				LayoutControls();
+				if(patNumPrevious!=patNum && gridProg.VScrollVisible) {
+					gridProg.ScrollToEnd();
+				}
+			}
+			finally {
+				Drawing_Resume();
 			}
 			ChartLetters_CheckOrphanedEdits();
 			Plugins.HookAddCode(this,"ContrChart.ModuleSelected_end",patNum);
@@ -8411,16 +8422,24 @@ namespace OpenPmsDental {
 
 		///<summary>Does a fresh layout of the controls, based on the Sheet, the ChartView, and TP mode.</summary>
 		public void LayoutControls() {
-			SheetFieldLayoutMode sheetFieldLayoutMode=LayoutSheet_GetMode();
-			Dictionary<string,Control> dictionaryStringControl=LayoutSheet_GetControlDict();
-			_sheetLayoutController.ReloadSheetLayout(sheetFieldLayoutMode,dictionaryStringControl);
-			for(int i=0;i<dictionaryStringControl.Count;i++){
-				LayoutManager.Synch(dictionaryStringControl.Values.ElementAt(i));//The controls were just moved around programmatically by the sheetLayoutController.
-				//This will also pick up any change in anchor and move that over to the LayoutManager
+			//FB-4g: the sheet layout puts every part back at its sheet place (the tooth chart at its usual size) before the user's size is applied;
+			//drawn once, at the end
+			Drawing_Pause();
+			try {
+				SheetFieldLayoutMode sheetFieldLayoutMode=LayoutSheet_GetMode();
+				Dictionary<string,Control> dictionaryStringControl=LayoutSheet_GetControlDict();
+				_sheetLayoutController.ReloadSheetLayout(sheetFieldLayoutMode,dictionaryStringControl);
+				for(int i=0;i<dictionaryStringControl.Count;i++){
+					LayoutManager.Synch(dictionaryStringControl.Values.ElementAt(i));//The controls were just moved around programmatically by the sheetLayoutController.
+					//This will also pick up any change in anchor and move that over to the LayoutManager
+				}
+				LayoutTreatmentEntryWidth();//FB-3b: treatment entry as wide as Progress Notes
+				ToothChart_CaptureLayout(dictionaryStringControl);//FB-3b
+				LayoutAfterSheet(sheetFieldLayoutMode,dictionaryStringControl);
 			}
-			LayoutTreatmentEntryWidth();//FB-3b: treatment entry as wide as Progress Notes
-			ToothChart_CaptureLayout(dictionaryStringControl);//FB-3b
-			LayoutAfterSheet(sheetFieldLayoutMode,dictionaryStringControl);
+			finally {
+				Drawing_Resume();
+			}
 		}
 
 		///<summary>What LayoutControls does after the sheet layout placed the controls; also while the tooth chart's grip is dragged (FB-3b).</summary>

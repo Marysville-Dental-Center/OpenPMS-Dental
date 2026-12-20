@@ -106,7 +106,11 @@ namespace OpenPmsDentalBusiness {
 		ASAP_A,
 		AssistantAbbr,
 		Birthdate,
+		///<summary>CHART-PATNUM: the patient number and the name (the element keeps its name in the database).</summary>
+		[Description("Patient number and name")]
 		ChartNumAndName,
+		///<summary>CHART-PATNUM: the patient number (the element keeps its name in the database).</summary>
+		[Description("Patient number")]
 		ChartNumber,
 		ConfirmedColor,
 		CreditType,

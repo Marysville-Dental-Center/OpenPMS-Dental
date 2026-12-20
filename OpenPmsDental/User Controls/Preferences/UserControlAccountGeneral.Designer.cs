@@ -103,7 +103,7 @@ namespace OpenPmsDental {
 			this.checkAccountShowPaymentNums.Name = "checkAccountShowPaymentNums";
 			this.checkAccountShowPaymentNums.Size = new System.Drawing.Size(262, 20);
 			this.checkAccountShowPaymentNums.TabIndex = 14;
-			this.checkAccountShowPaymentNums.Text = "Show payment numbers in Account Module";
+			this.checkAccountShowPaymentNums.Text = "Show payment and claim numbers";
 			// 
 			// checkStatementInvoiceGridShowWriteoffs
 			// 

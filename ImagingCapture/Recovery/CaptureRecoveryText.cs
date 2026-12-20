@@ -43,17 +43,17 @@ namespace ImagingCapture.Recovery {
 			return "Born "+patient.Birthdate.ToShortDateString();
 		}
 
-		///<summary>"Jane Doe, born 1/2/1980" for a confirmation, or "patient unknown". The chart number and a status other than Patient follow in
-		///parentheses ("(chart A100, Archived)"), so that an archived or inactive chart does not look like the active one of the same person; never
-		///the internal number (NAMES, record-names.md).</summary>
+		///<summary>"Jane Doe, born 1/2/1980" for a confirmation, or "patient unknown". The patient number and a status other than Patient follow in
+		///parentheses ("(patient 7, Archived)"), so that an archived or inactive chart does not look like the active one of the same person
+		///(CHART-PATNUM, patient-number-shown.md: the patient number staff use in place of the chart number).</summary>
 		public static string GetPatientLine(Patient patient) {
 			if(patient==null) {
 				return "Patient unknown";
 			}
 			string birthdate=GetBirthdateText(patient);
 			List<string> listParts=new List<string>();
-			if(!string.IsNullOrWhiteSpace(patient.ChartNumber)) {
-				listParts.Add("chart "+patient.ChartNumber.Trim());
+			if(patient.PatNum>0) {
+				listParts.Add("patient "+patient.PatNum.ToString(System.Globalization.CultureInfo.InvariantCulture));
 			}
 			if(patient.PatStatus!=PatientStatus.Patient) {
 				listParts.Add(patient.PatStatus==PatientStatus.NonPatient ? "Non-patient" : patient.PatStatus.ToString());

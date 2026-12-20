@@ -149,7 +149,7 @@ namespace OpenPmsDental {
 			this.label10.Name = "label10";
 			this.label10.Size = new System.Drawing.Size(218, 23);
 			this.label10.TabIndex = 208;
-			this.label10.Text = "Account Numbers use";
+			this.label10.Text = "E-statement account numbers";
 			this.label10.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
 			// 
 			// label18

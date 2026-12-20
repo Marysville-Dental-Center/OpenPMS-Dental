@@ -4,7 +4,8 @@ Package **FB-4**, the staff's third round of requests, after version 0.4. **Date
 it" for FB-4a and FB-4b; FB-4c as in section 4, with the owner's words there); built ([port note FB-4](../port-notes/FB-4.md)), its gallery
 G-FB4 approved by the owner on 2026-12-18. FB-4e ([section 8](#8-fb-4e-the-staffs-follow-up), the staff's report of 2026-12-19 after 0.5):
 fixes, built; its gallery G-FB4E approved by the owner on 2026-12-19. FB-4f ([section 9](#9-fb-4f-a-print-crash-and-the-drag)): a crash
-when printing Progress Notes and the tooth chart's drag, the owner's choices of 2026-12-19.
+when printing Progress Notes and the tooth chart's drag, the owner's choices of 2026-12-19. FB-4g ([section 10](#10-fb-4g-the-chart-flickers)):
+the Chart's flicker. FB-4h ([section 11](#11-fb-4h-what-is-not-valid)): what a refused claims request found not valid.
 
 The requests (owner, 2026-12-15, quoted exactly):
 
@@ -209,3 +210,49 @@ be bigger or smaller, it lags, why?" With it, a picture of the error window: `Sy
 Tests: `ApiFailureKeepsRunningTests` (a printer's failure keeps the program running; a fault of the page drawing still ends it);
 `ToothChartResizeTests` unchanged (the limits); the program check `FB5T` (the drag shows the frame and lays out only at the end). Gallery
 G-FB4F: the tooth chart while its grip is dragged, before (laid out live) and after (the frame), at 100% and 150%.
+
+## 10. FB-4g: the Chart flickers
+
+The report (owner, 2026-12-19, quoted exactly): "Whenever I add treatmetn via the quick buttons or procedure buttons or single click, the
+chart flickers. Find out why, nad make everything smooth, no flickering of the chart when going between pages, or selecting checkmarks or
+clicking buttons."
+
+**Measured first** (`WindowChecksTests` `FB6F`, the real program on the synthetic dump, the tooth chart enlarged to 1.6 times as staff keep
+it): one procedure button (a periodic exam) took 208 ms, in which the module was laid out 57 times and the tooth chart took four sizes, 656 by
+491, 410 by 491, 410 by 307 and 656 by 491 again; treatment entry was resized 18 times and hidden or shown 13 times, Patient Info resized 5
+times and moved 4, and parts of the module were painted while they stood at those passing sizes. Why: a procedure button, like most actions
+in Chart, ends with a full refresh of the module (`ModuleSelected`: the data, every list, the toolbar, then `LayoutControls`), and
+`LayoutControls` first puts every part back where the sheet layout has it, the tooth chart at its usual size, before FB-3b's size grows it
+again. Each of those steps is shown as it happens.
+
+**The fix.** While the module is refreshed or laid out, it does not draw: the module's window is told to stop drawing (Windows'
+`WM_SETREDRAW`), and when the refresh and the layout are done it draws once, with everything at its final place and size. Nested calls (a
+refresh that lays out) draw once at the end of the outermost. A module that is not shown is not paused. Nothing else changes: the same data,
+the same layout, the same sizes, only the passing states are not drawn. The same applies to filling Progress Notes (its checkboxes, its
+pages, a search).
+
+Check: `FB6F` measures each action the owner named (a procedure button, a Progress Notes checkbox off and on, a treatment entry tab and
+back) and expects no part of the module to be painted while the action is running, and the tooth chart at its size after it. Gallery: none,
+nothing looks different once drawn; the check's pictures show the Chart after each action.
+
+## 11. FB-4h: what is not valid
+
+The report (owner, 2026-12-19, quoted exactly): "In the Claim Edit window, when it says "The request is not valid", it need to provide more
+information about what's not valid."
+
+When the OpenPMS API refuses a request as not valid (`validation_failed`), its answer lists each field it refused and why (API-2's
+`Problem.errors`). The program kept that list on the refusal (`ApiException.FieldErrors`) but showed only the title in every claims window
+(`ClaimsAreaRouted.GetUserText`); only the last-resort handler (FB-4e) added the fields. The log line had neither, so support could not see
+them either.
+
+- **The message** of every claims window (Edit Claim and the others that show `GetUserText`) ends with "What was not valid:" and one line
+  per field: the field in words and the API's reason, for example "Procedure 1 > Procedure > Appointment number: a key, or null" for `Procedures[0].Procedure.AptNum`. A field path's row
+  index is counted from 1 and its parts are joined with ">"; a part that ends in `Num` reads as "... number", a name in capitals is split
+  into words (`DateService`: "Date service"). The first five fields, then how many more. The FB-4e handler uses the same lines.
+- **The log line** (`ApiException.ToLogLine`) adds the refused fields' names (never their reasons, which the API writes and could quote a
+  value): `fields=Procedures[0].Procedure.AptNum,...`, the first ten.
+- This shows what the API found; the request the program sent is fixed where a refusal shows it was the program's mistake, as FB-4e did for
+  Treatment Plan.
+
+Tests: `OpenPmsApiTests` `ClaimsCreateApiTests` (a refusal with field errors: the lines in words, the count past five, the log's field
+names without reasons); `FB2Tests` `ApiFailureKeepsRunningTests` (the handler's message, as before).

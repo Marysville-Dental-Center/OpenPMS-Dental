@@ -109,7 +109,7 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>A refusal of a send in staff's words: the API's message, and each claim's reason the problem's field errors give.</summary>
 		public static string GetRefusalText(ApiException apiException) {
-			string text=ClaimsAreaRouted.GetUserText(apiException);
+			string text=ClaimsAreaRouted.GetUserTextFieldErrorsApart(apiException);//FB-4h: each reason once, in the claim's own words below
 			foreach(ApiFieldError apiFieldError in apiException.FieldErrors) {
 				if(!string.IsNullOrWhiteSpace(apiFieldError.Message)) {
 					text+="\r\n"+apiFieldError.Message;

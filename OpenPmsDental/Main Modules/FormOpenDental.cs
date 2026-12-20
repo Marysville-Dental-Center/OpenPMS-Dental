@@ -2641,9 +2641,7 @@ namespace OpenPmsDental{
 				menuItem=new ToolStripMenuItem(Lan.g(this,"LName, FName, Address"),null,menuLabel_Click);
 				menuItem.Tag="PatientLFAddress";
 				menuLabel.Items.Add(menuItem);
-				menuItem=new ToolStripMenuItem(Lan.g(this,"Name, ChartNumber"),null,menuLabel_Click);
-				menuItem.Tag="PatientLFChartNumber";
-				menuLabel.Items.Add(menuItem);
+				//CHART-PATNUM: Name, ChartNumber is not offered; Name, PatNum prints the patient number
 				menuItem=new ToolStripMenuItem(Lan.g(this,"Name, PatNum"),null,menuLabel_Click);
 				menuItem.Tag="PatientLFPatNum";
 				menuLabel.Items.Add(menuItem);

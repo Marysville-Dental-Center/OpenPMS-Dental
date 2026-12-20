@@ -3023,13 +3023,9 @@ namespace OpenPmsDentalBusiness {
 				switch(field.FieldName) {
 					case "accountNumber":
 						#region Account Number
-						field.FieldValue=Lans.g("Statements","Account Number")+" ";
-						if(PrefC.GetBool(PrefName.StatementAccountsUseChartNumber)) {
-							field.FieldValue+=patGuar.ChartNumber;
-						}
-						else {
-							field.FieldValue+=patGuar.PatNum;
-						}
+						//CHART-PATNUM (patient-number-shown.md): a printed statement's account number is the patient number; Account Numbers use is for the
+						//electronic statement services
+						field.FieldValue=Lans.g("Statements","Account Number")+" "+patGuar.PatNum;
 						#endregion
 						break;
 					case "futureAppointments":

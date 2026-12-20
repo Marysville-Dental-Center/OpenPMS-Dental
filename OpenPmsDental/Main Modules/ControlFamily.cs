@@ -839,9 +839,15 @@ namespace OpenPmsDental{
 					else if(displayField.InternalName=="PatFields") {
 						//don't add a cell
 					}
+					else if(displayField.InternalName=="Chart Num") {
+						row.Cells.Add(Lan.g("TablePatient","Patient Num"));//CHART-PATNUM: the row shows the patient number
+					}
 					else {
 						row.Cells.Add(displayField.InternalName);
 					}
+				}
+				else if(displayField.InternalName=="Chart Num") {
+					row.Cells.Add(Lan.g("TablePatient","Patient Num"));//CHART-PATNUM: a description of the chart number would name the wrong number
 				}
 				else {
 					if(displayField.InternalName=="PatFields") {
@@ -923,7 +929,7 @@ namespace OpenPmsDental{
 					#endregion Birthdate
 					#region Chart Num
 					case "Chart Num":
-						row.Cells.Add(_patient.ChartNumber);
+						row.Cells.Add(_patient.PatNum.ToString());//CHART-PATNUM (patient-number-shown.md): the patient number in place of the chart number
 						break;
 					#endregion Chart Num
 					#region City

@@ -29,7 +29,7 @@ namespace FB2Tests {
 			string? text=GetText(apiException,"crash-20261219.txt");
 			Assert.IsNotNull(text);
 			StringAssert.Contains(text,"The request is not valid");
-			StringAssert.Contains(text,"Procedures[0].Procedure.AptNum: a key, or null");
+			StringAssert.Contains(text,"Procedure 1 > Procedure > Appointment number: a key, or null");//FB-4h: in words
 			StringAssert.Contains(text,"keeps running");
 			StringAssert.Contains(text,"crash-20261219.txt");
 		}

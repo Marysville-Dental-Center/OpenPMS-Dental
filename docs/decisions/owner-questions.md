@@ -2411,6 +2411,26 @@ still shows: "In the details only (Recommended)"; whether a named claim opens: "
 Design: [record-names.md](../specs/record-names.md). Built in a3aac03c5; the gallery G-NAMES (the Alerts window before and after, at 100%
 and 150%), asked on a card: "Approve".
 
+## FB-4h: what is not valid (2026-12-19)
+
+The owner: "In the Claim Edit window, when it says "The request is not valid", it need to provide more information about what's not
+valid." No card: the request says what to do ([fb4-revisions.md](../specs/fb4-revisions.md#11-fb-4h-what-is-not-valid)).
+
+## Patient number in place of the chart number; the claim number in Account (2026-12-19)
+
+The owner: "I want to use PatNum everywhere, instead of Chart number. Whenever it's showing chart number, switch it to patient number. For
+claims, each unique claim has a claim number, i want that claim number to be show in the acount module under the claim. Just like how
+Payment has payment number." Asked on cards: where, "Everything staff see (Recommended)" (the chart number stays a field; integrations
+keep what each one's setting sends); the claim number, "With payment numbers (Recommended)"; the design's list
+([patient-number-shown.md](../specs/patient-number-shown.md)), "Build it (Recommended)". This changes NAMES' "In the details only" for
+Account's claim rows and NAMES' chart number in image capture recovery and the camera bar.
+
+## FB-4g: the Chart flickers (2026-12-19)
+
+The owner: "Whenever I add treatmetn via the quick buttons or procedure buttons or single click, the chart flickers. Find out why, nad make
+everything smooth, no flickering of the chart when going between pages, or selecting checkmarks or clicking buttons." No card: the request
+says what to do. Measured, then fixed: [fb4-revisions.md](../specs/fb4-revisions.md#10-fb-4g-the-chart-flickers).
+
 ## FB-4f: a print crash and the tooth chart's drag (2026-12-19)
 
 The owner: "I was clicking around the chart, and openpms crashed. Also, when draggin the tooth chart to be bigger or smaller, it lags,

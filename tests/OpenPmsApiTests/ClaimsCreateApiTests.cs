@@ -263,6 +263,29 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
+		public void Refusal_NotValid_SaysWhatIsNotValid_InWords_TheLogNamesTheFieldsOnly() {
+			//FB-4h (docs/specs/fb4-revisions.md, section 11; owner, 2026-12-19: Edit Claim's "The request is not valid" needs more)
+			List<FieldError> listFieldErrors=new List<FieldError>();
+			listFieldErrors.Add(new FieldError { Field="Procedures[0].Procedure.AptNum",Message="a key, or null" });
+			listFieldErrors.Add(new FieldError { Field="Claim.DateService",Message="a date" });
+			for(int i=0;i<5;i++) {
+				listFieldErrors.Add(new FieldError { Field="ClaimProcs["+i+"].InsPayAmt",Message="Synthetic reason that may quote 12.50" });
+			}
+			Fake.Answer("cancelNewClaim",call => FakeClaimsApi.Problem(400,"validation_failed","The request is not valid",null,
+				listFieldErrors:listFieldErrors));
+			ApiException ex=Assert.ThrowsExactly<ApiException>(() => ApiClaims.CancelNewClaim(81));
+			string text=B.ClaimsAreaRouted.GetUserText(ex,x => new B.RecordNameBook());
+			StringAssert.StartsWith(text,"The request is not valid\r\nWhat was not valid:\r\n");
+			StringAssert.Contains(text,"- Procedure 1 > Procedure > Appointment number: a key, or null");
+			StringAssert.Contains(text,"- Claim > Date service: a date");
+			StringAssert.Contains(text,"- Claim proc 1 > Ins pay amt: ");
+			StringAssert.EndsWith(text,"and 2 more");
+			string logLine=ex.ToLogLine();
+			StringAssert.Contains(logLine,"fields=Procedures[0].Procedure.AptNum,Claim.DateService,ClaimProcs[0].InsPayAmt");
+			Assert.IsFalse(logLine.Contains("a key, or null") || logLine.Contains("12.50"),"the log names the fields, never the API's reasons");
+		}
+
+		[TestMethod]
 		public void Refusal_TheApisNames_InTheMessageBox_NeverInTheLogOrTheException() {
 			//NAMES-API (docs/specs/record-names.md, section 8): Problem.references[].name shown in place of the words, without reading the database;
 			//the log line, the plain text and an exception's message (a crash report writes it) keep numbers only.

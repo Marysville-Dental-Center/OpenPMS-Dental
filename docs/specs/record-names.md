@@ -195,9 +195,9 @@ record of clinic 0 is everyone's. With clinics off (`EasyNoClinics`, or no clini
 - **The program's own texts (section 2.4):** the ERA auto split's notes name the claims by date, carrier and which insurance ("the claim of
   06/10/2026, Example Dental Benefits (primary): D2740 moved to a new unsent claim"); the statement run's and Billing's skipped patients by
   name ("Would you like to see the skipped patients?"); the e-mail rule's other chart by name and birth date; the capture recovery's patient
-  line by birth date, chart number and status; Predetermination Setup's list not offered by its description; Supply Stock's ledger by the
-  order's date ("Order of 12/02/2026", "Pending order"); the plan merge warning's plan by carrier and group; the camera bar shows the chart
-  number only when there is one; CRM's patient match by name, birth date and status. Kept with a number: a recurring charge's patient
+  line by birth date, patient number and status (CHART-PATNUM: [patient-number-shown.md](patient-number-shown.md)); Predetermination Setup's list not offered by its description; Supply Stock's ledger by the
+  order's date ("Order of 12/02/2026", "Pending order"); the plan merge warning's plan by carrier and group; the camera bar shows the patient
+  number (CHART-PATNUM); CRM's patient match by name, birth date and status. Kept with a number: a recurring charge's patient
   that is not found (there is no name to show) and an e-mail recipient the caller gave no name (the caller's lists always give one).
 - **The API names the records (0.5.1, section 8):** the client is pinned to the specification 1751e4f, so a reference carries the API's
   `Name` (`ApiRecordReference.Name`, `ProblemReferencesItem.Name`), kept on the program's `RecordReference.Name` when it is at most 400

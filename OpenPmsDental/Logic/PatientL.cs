@@ -131,11 +131,9 @@ namespace OpenPmsDental{
 			if(PrefC.GetBool(PrefName.TitleBarShowSpecialty)) {
 				retVal+=string.IsNullOrWhiteSpace(patient.Specialty) ? "" : " ("+patient.Specialty+")";
 			}
-			if(PrefC.GetLong(PrefName.ShowIDinTitleBar)==1) {
+			//CHART-PATNUM (patient-number-shown.md; owner, 2026-12-19): the patient number where the chart number was shown (2, ChartNumber)
+			if(PrefC.GetLong(PrefName.ShowIDinTitleBar)==1 || PrefC.GetLong(PrefName.ShowIDinTitleBar)==2) {
 				retVal+=" - "+patient.PatNum.ToString();
-			}
-			else if(PrefC.GetLong(PrefName.ShowIDinTitleBar)==2) {
-				retVal+=" - "+patient.ChartNumber;
 			}
 			else if(PrefC.GetLong(PrefName.ShowIDinTitleBar)==3) {
 				if(patient.Birthdate.Year>1880) {
@@ -179,14 +177,9 @@ namespace OpenPmsDental{
 			if(PrefC.GetBool(PrefName.TitleBarShowSpecialty)) {
 				retVal+=string.IsNullOrWhiteSpace(_patientSelected.Specialty) ? "" : " ("+_patientSelected.Specialty+")";
 			}
-			if(PrefC.GetLong(PrefName.ShowIDinTitleBar)==1) {
+			//CHART-PATNUM: the patient number where the chart number was shown (2, ChartNumber)
+			if(PrefC.GetLong(PrefName.ShowIDinTitleBar)==1 || PrefC.GetLong(PrefName.ShowIDinTitleBar)==2) {
 				retVal+=" - "+_patientSelected.PatNum.ToString();
-			}
-			else if(PrefC.GetLong(PrefName.ShowIDinTitleBar)==2) {
-				retVal+=" - "+_patientSelected.ChartNumber;
-				object[] objectArray={ _patientSelected,retVal };
-				Plugins.HookAddCode(null,"PatientL.GetMainTitleSamePat_afterAddChartNum",objectArray);
-				retVal=(string)objectArray[1];
 			}
 			else if(PrefC.GetLong(PrefName.ShowIDinTitleBar)==3) {
 				if(_patientSelected.Birthdate.Year>1880) {
