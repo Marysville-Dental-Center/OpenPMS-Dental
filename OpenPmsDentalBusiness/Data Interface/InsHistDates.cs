@@ -127,7 +127,7 @@ namespace OpenPmsDentalBusiness {
 							insSub.PlanNum,insSub.InsSubNum,null,new List<ClaimProc>(),doSynchRecalls:false);
 					}
 					catch(ClaimsAreaFailedException ex) {//CLAIMS-MOVE-12 (F7): the new procedure was deleted again; reported as "could not remove" is.
-						listMessages.Add(category+": "+Lans.g("InsHistDates","could not save")+" "+insHistAction.DateNew.ToShortDateString()+". "+ex.Message);
+						listMessages.Add(category+": "+Lans.g("InsHistDates","could not save")+" "+insHistAction.DateNew.ToShortDateString()+". "+ex.GetUserText());
 						continue;
 					}
 					if(insHistSaveResult==InsHistSaveResult.InvalidCode) {
@@ -151,7 +151,7 @@ namespace OpenPmsDentalBusiness {
 							procedure,listClaimProcsForProc,doSynchRecalls:false);
 					}
 					catch(ClaimsAreaFailedException ex) {//CLAIMS-MOVE-12 (F7): the procedure's date is saved (logged below); its claim procedures are not.
-						listMessages.Add(category+": "+Lans.g("InsHistDates","the date was saved, but not on the insurance claim procedures")+". "+ex.Message);
+						listMessages.Add(category+": "+Lans.g("InsHistDates","the date was saved, but not on the insurance claim procedures")+". "+ex.GetUserText());
 					}
 					SecurityLogs.MakeLogEntry(EnumPermType.ProcExistingEdit,patient.PatNum,Lans.g("InsHistDates","Insurance History")+", "+category+": "
 						+procCode+" "+Lans.g("InsHistDates","date changed from")+" "+dateOld.ToShortDateString()+" "+Lans.g("InsHistDates","to")+" "

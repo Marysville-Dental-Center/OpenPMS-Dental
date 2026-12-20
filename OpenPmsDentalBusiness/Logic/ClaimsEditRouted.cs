@@ -502,7 +502,7 @@ namespace OpenPmsDentalBusiness {
 		private static ApplicationException Refused(string operationId,long claimPaymentNum,ApiException apiException) {
 			ApiLog.Write("CLAIMS-MOVE: "+operationId+" for insurance payment "+claimPaymentNum.ToString(CultureInfo.InvariantCulture)+" refused: "
 				+apiException.ToLogLine());
-			return new ApplicationException(ClaimsAreaRouted.GetUserText(apiException),apiException);
+			return new ApplicationException(ClaimsAreaRouted.GetPlainText(apiException),apiException);//NAMES-API: an exception's message is logged: numbers only
 		}
 	}
 }

@@ -1,8 +1,9 @@
 # Records named the way staff know them (NAMES)
 
 Package **NAMES**. **Date:** 2026-12-19. **Status:** built in the program (the owner's go, "Build it", 2026-12-19; port note
-[NAMES](../port-notes/NAMES.md); section 10 says how it was built); the OpenPMS API's part is in the specification (a88010b) and the
-implementation's design (OpenPMS-Dental-API-Service `docs/record-references.md`, 3723341), which that repository's session builds.
+[NAMES](../port-notes/NAMES.md); section 10 says how it was built); the OpenPMS API's part is in the specification (a88010b; the names,
+9411f13 and 59ea637; the program's client is pinned to 1751e4f since 0.5.1) and the implementation's design (OpenPMS-Dental-API-Service
+`docs/record-references.md`), which that repository's session builds.
 
 ## 1. Why
 
@@ -186,3 +187,19 @@ it, the program's own name (section 4), or the kind alone where the program's ru
   order's date ("Order of 12/02/2026", "Pending order"); the plan merge warning's plan by carrier and group; the camera bar shows the chart
   number only when there is one; CRM's patient match by name, birth date and status. Kept with a number: a recurring charge's patient
   that is not found (there is no name to show) and an e-mail recipient the caller gave no name (the caller's lists always give one).
+- **The API names the records (0.5.1, section 8):** the client is pinned to the specification 1751e4f, so a reference carries the API's
+  `Name` (`ApiRecordReference.Name`, `ProblemReferencesItem.Name`), kept on the program's `RecordReference.Name` when it is at most 400
+  characters with no control character (else the reference has none). `RecordNameText.ReadNames` puts each named record in the screen's
+  `RecordNameBook` as it is (`RecordNames.GetFromApi`: the same name in the list and the details, the subject without its leading words, "a
+  deleted ..." not opened) and reads only the others, so a list the API names reads nothing from the practice database. The others are read
+  by `RecordNameReader.ReadAsSeen`: the program's names, with a record the user may not see named by its kind alone ("the claim", not opened;
+  `RecordNames.GetPermissionToSee` and `HideUnseen`): a patient, a claim or a payment, the Account module; a procedure, the Chart; an
+  appointment, the Appointments module; a delivery or a mailing, ClaimSend; a clearinghouse, Setup. A double-click opens by `Kind` and
+  `Num` as before (a procedure the API named finds its patient when it opens).
+- **Never logged or stored:** the named texts are shown only. A refusal's message for staff (`ClaimsAreaRouted.GetUserText`) names the
+  records; an exception's message, which a crash report and the logs write, keeps the API's words with numbers
+  (`ClaimsAreaRouted.GetPlainText`: the claims area's writers' `ApplicationException`, `ClaimsAreaFailedException`, whose `GetUserText()`
+  names them for a message box, `ODException` and `Exception`; `ClaimsRoutedCreate.ErrorTextPlain`). As NAMES was first built (never
+  released), those messages were the named text, so an eligibility answer's skipped insurance history line (`EB271`, the InsHistory log)
+  could have logged a patient's name; it no longer can. `RecordNamesTests.NoNamedText_InAnExceptionMessage_OrALogLine` fails when a named text reaches an exception's message or a
+  log line.

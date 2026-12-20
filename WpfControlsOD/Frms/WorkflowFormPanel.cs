@@ -27,7 +27,7 @@ namespace OpenPmsDental {
 		public Func<long?,string> FuncClinicName { get; set; }=x => x==null ? "" : "#"+x.Value.ToString(CultureInfo.InvariantCulture);
 		public Func<long?,string> FuncUserName { get; set; }=x => x==null ? "" : "#"+x.Value.ToString(CultureInfo.InvariantCulture);
 		public Func<long?,string> FuncPatientName { get; set; }=x => x==null ? "" : "#"+x.Value.ToString(CultureInfo.InvariantCulture);
-		///<summary>NAMES (record-names.md, section 6): reads the names of the records run items are about (RecordNameReader.Read), off the UI thread;
+		///<summary>NAMES (record-names.md, section 6): reads the names of the records run items are about (RecordNameReader.ReadAsSeen), off the UI thread;
 		///none by default (the grids then have no About column).</summary>
 		public Func<IEnumerable<(RecordKind kind,long num)>,RecordNameBook>? FuncReadNames { get; set; }
 		///<summary>NAMES: opens a record a run item is about, on a double-click (the main window's OpenRecordName); null opens nothing.</summary>

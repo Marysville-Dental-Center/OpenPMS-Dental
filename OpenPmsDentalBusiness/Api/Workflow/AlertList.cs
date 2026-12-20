@@ -325,7 +325,7 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		public Func<long,AlertWorkflowRead> FuncReadProvider { get; set; }=x => new AlertWorkflowRead();
 		///<summary>Acknowledges (false) or resolves (true) the alerts with one optional note; on the UI thread. True when they were.</summary>
 		public Func<List<WorkflowAlert>,bool,bool> FuncAct { get; set; }=(x,y) => false;
-		///<summary>NAMES: reads the names of the records the alerts name (RecordNameReader.Read), called off the UI thread; none by default.</summary>
+		///<summary>NAMES: reads the names of the records the alerts name (RecordNameReader.ReadAsSeen), called off the UI thread; none by default.</summary>
 		public Func<IEnumerable<(RecordKind kind,long num)>,RecordNameBook> FuncReadNames { get; set; }=x => RecordNameBook.Empty;
 		///<summary>The menu's line about the API's alerts when the window opens (the poll could not read them, or the session ended).</summary>
 		public string LineFirst { get; set; }="";
@@ -585,7 +585,7 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			Add(RecordKind.Patient,workflowAlertActionKeys?.PatNum);
 			string text=(workflowAlert.Title??"")+"\n"+(workflowAlert.Detail??"");
 			//The API's references when it sends them (section 8), then the keys they do not cover
-			List<RecordReference> listReferencesApi=RecordNameText.FromApi(workflowAlert.References?.Select(x => ((string?)x.Kind,x.Num,(string?)x.Text)),text);
+			List<RecordReference> listReferencesApi=RecordNameText.FromApi(workflowAlert.References?.Select(x => ((string?)x.Kind,x.Num,(string?)x.Text,x.Name)),text);
 			return RecordNameText.Combine(listReferencesApi,text,listKeys);
 		}
 
@@ -614,15 +614,15 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			return enumerableAlertItems.SelectMany(x => RecordNameText.FindLabelled(x.Description)).Select(x => (x.Kind,x.Num)).Distinct().ToList();
 		}
 
-		///<summary>NAMES: the names of the records the alerts are about, read with funcRead (RecordNameReader.Read, off the UI thread); a delivery or a
-		///mailing named by its alert's claim.</summary>
+		///<summary>NAMES: the names of the records the alerts are about: the OpenPMS API's names (References' Name) as they are, the rest read with
+		///funcRead (RecordNameReader.ReadAsSeen, off the UI thread); a delivery or a mailing the API did not name named by its alert's claim.</summary>
 		public static RecordNameBook ReadNames(IEnumerable<WorkflowAlert> enumerableWorkflowAlerts,Func<IEnumerable<(RecordKind kind,long num)>,RecordNameBook> funcRead) {
 			List<WorkflowAlert> listWorkflowAlerts=enumerableWorkflowAlerts.ToList();
-			List<(RecordKind kind,long num)> listRecords=listWorkflowAlerts.SelectMany(x => GetReferences(x)).Select(x => (x.Kind,x.Num)).Distinct().ToList();
-			if(listRecords.Count==0) {
+			List<RecordReference> listReferences=listWorkflowAlerts.SelectMany(x => GetReferences(x)).ToList();
+			if(listReferences.Count==0) {
 				return RecordNameBook.Empty;
 			}
-			RecordNameBook recordNameBook=funcRead(listRecords);
+			RecordNameBook recordNameBook=RecordNameText.ReadNames(listReferences,funcRead);
 			foreach(WorkflowAlert workflowAlert in listWorkflowAlerts) {
 				long claimNum=workflowAlert.ActionKeys?.ClaimNum??0;
 				if(claimNum<=0) {

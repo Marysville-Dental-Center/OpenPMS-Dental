@@ -61,8 +61,9 @@
 # is the specification released with 0.5.
 # NAMES to a88010b with RecordReference on WorkflowAlert, WorkflowRunItem and Problem (the words in a text that name a record by number;
 # docs/specs/record-names.md, section 8); it brings along ALERT-OPEN's ActionKeys (OpenSetup, OpenAppointment, OpenPatient), additive.
+# NAMES-API to 1751e4f with RecordReference's Name and Problem.references[].name (9411f13, 59ea637: the API names the records; record-names.md, section 8).
 # Move the pin to the first tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
-commit=a88010ba5f6580469c2522ab97e4111559a60e1a
+commit=1751e4f75cfbf60175ad4a622f089a61c0a8ec6c
 version=1.0.0-draft
-bundle-sha256=123784b0f08f14e1e6024df480fe66b3d39c2318b0d924f220710cdf62e2046e
+bundle-sha256=ae7de0a45ffb1bc60839a69743f11eb8a99ad641d9fc8d08b4c070ed7685f2a9

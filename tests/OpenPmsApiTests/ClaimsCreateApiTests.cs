@@ -261,5 +261,33 @@ namespace OpenPmsApi.Tests {
 			StringAssert.StartsWith(text,"Not allowed to cancel the claim of Sampleton, Alex, ");
 			StringAssert.EndsWith(text,"Numbers: claim 81.");
 		}
+
+		[TestMethod]
+		public void Refusal_TheApisNames_InTheMessageBox_NeverInTheLogOrTheException() {
+			//NAMES-API (docs/specs/record-names.md, section 8): Problem.references[].name shown in place of the words, without reading the database;
+			//the log line, the plain text and an exception's message (a crash report writes it) keep numbers only.
+			const string nameClaim="the claim of Sampleton, Alex, 06/10/2026, Example Dental Benefits (primary), $412.00, Sent 06/12/2026";
+			Fake.Answer("cancelNewClaim",call => {
+				FakeAnswer fakeAnswer=FakeClaimsApi.Problem(409,"payment_entered","Not allowed to cancel claim 81: an insurance payment was entered.",null);
+				JsonNode problem=JsonNode.Parse(fakeAnswer.Body)!;
+				problem["references"]=JsonNode.Parse("[{\"kind\":\"Claim\",\"num\":81,\"text\":\"claim 81\",\"name\":\""+nameClaim+"\"}]");
+				fakeAnswer.Body=problem.ToJsonString();
+				return fakeAnswer;
+			});
+			ApiException ex=Assert.ThrowsExactly<ApiException>(() => ApiClaims.CancelNewClaim(81));
+			Assert.AreEqual(nameClaim,ex.References.Single().Name);
+			string text=B.ClaimsAreaRouted.GetUserText(ex,x => {
+				Assert.Fail("a record the API named is not read from the database");
+				return B.RecordNameBook.Empty;
+			});
+			Assert.AreEqual("Not allowed to cancel "+nameClaim+": an insurance payment was entered.\r\nNumbers: claim 81.",text);
+			Assert.AreEqual("Not allowed to cancel claim 81: an insurance payment was entered.",B.ClaimsAreaRouted.GetPlainText(ex));
+			Assert.IsFalse(ex.ToLogLine().Contains("Sampleton"),"the log line keeps numbers only");
+			Assert.IsFalse(ex.Message.Contains("Sampleton"));
+			ApplicationException exRefused=B.ClaimsOutsideRouted.Refused("cancelNewClaim","claim 81",ex,"Prefix: ");
+			Assert.AreEqual("Prefix: Not allowed to cancel claim 81: an insurance payment was entered.",exRefused.Message,"an exception's message: numbers only");
+			Assert.IsFalse(exRefused.ToString().Contains("Sampleton"),"nor anything a crash report writes of it");
+			Assert.AreEqual("Prefix: "+text,((B.ClaimsAreaFailedException)exRefused).GetUserText(),"the message box names the claim");
+		}
 	}
 }

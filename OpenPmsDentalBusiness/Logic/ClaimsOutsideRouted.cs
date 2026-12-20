@@ -13,9 +13,18 @@ using OpenPmsDentalBusiness.Api;
 namespace OpenPmsDentalBusiness {
 	///<summary>CLAIMS-MOVE-12: the claims area's part of a program writer failed (the OpenPMS API did not answer, or refused), in the API's words.
 	///An ApplicationException, as the program's own writers throw, so the windows that catch those show it; a caller that must tell it from the
-	///program's own refusals (the plan repair, InsSubs.ValidatePlanNum) catches this type.</summary>
+	///program's own refusals (the plan repair, InsSubs.ValidatePlanNum) catches this type.
+	///NAMES-API: its message keeps the records by number (a crash report and the logs write it); GetUserText names them, for a message box.</summary>
 	public class ClaimsAreaFailedException:ApplicationException {
-		public ClaimsAreaFailedException(string message,Exception inner):base(message,inner) {
+		private readonly string _prefix;
+
+		public ClaimsAreaFailedException(string message,Exception inner,string prefix=""):base(message,inner) {
+			_prefix=prefix;
+		}
+
+		///<summary>The message for staff, the records named (ClaimsAreaRouted.GetUserText); shown only, never logged.</summary>
+		public string GetUserText() {
+			return InnerException is ApiException apiException ? _prefix+ClaimsAreaRouted.GetUserText(apiException) : Message;
 		}
 	}
 
@@ -35,7 +44,7 @@ namespace OpenPmsDentalBusiness {
 		///the API's words.</summary>
 		public static ApplicationException Refused(string operationId,string what,ApiException apiException,string prefix="") {
 			ApiLog.Write("CLAIMS-MOVE: "+operationId+" ("+what+") refused: "+apiException.ToLogLine());
-			return new ClaimsAreaFailedException(prefix+ClaimsAreaRouted.GetUserText(apiException),apiException);
+			return new ClaimsAreaFailedException(prefix+ClaimsAreaRouted.GetPlainText(apiException),apiException,prefix);
 		}
 
 		///<summary>CLAIMS-MOVE-12: the program's way to show staff a message from a writer outside the windows (the API's words when the claims
@@ -200,7 +209,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			catch(ApiException ex) when(ex.Status==409 || ex.Status==422) {
 				ApiLog.Write("CLAIMS-MOVE: deleteProcedureClaimProcs for procedure "+Num(procNum)+" refused: "+ex.ToLogLine());
-				throw new Exception(ClaimsAreaRouted.GetUserText(ex),ex);
+				throw new Exception(ClaimsAreaRouted.GetPlainText(ex),ex);//NAMES-API: an exception's message is logged: numbers only
 			}
 		}
 
@@ -371,7 +380,7 @@ namespace OpenPmsDentalBusiness {
 				OrthoDateBanding=dateBanding.Year<1880 ? (DateOnly?)null : DateOnly.FromDateTime(dateBanding),OrthoMonthsTreat=Math.Max(0,Math.Min(255,totalMonths)) };
 			ClaimsRoutedCreate claimsRoutedCreate=ClaimsAreaRouted.CreateClaims(request,apiQuestion => null);
 			if(claimsRoutedCreate.ErrorText!="" || claimsRoutedCreate.IsCancelled || claimsRoutedCreate.ListClaims.Count==0) {
-				throw new ApplicationException(claimsRoutedCreate.ErrorText!="" ? claimsRoutedCreate.ErrorText
+				throw new ApplicationException(claimsRoutedCreate.ErrorText!="" ? claimsRoutedCreate.ErrorTextPlain
 					: "The OpenPMS API made no automatic ortho claim for procedure "+Num(procedure.ProcNum)+".");
 			}
 			return claimsRoutedCreate.ListClaims[0];

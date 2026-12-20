@@ -36,11 +36,16 @@ namespace OpenPmsDentalBusiness {
 		public RecordKind Kind { get; }
 		public long Num { get; }
 		public string Text { get; }
+		///<summary>NAMES-API (record-names.md, section 8): the record named by the OpenPMS API (RecordReference.Name, Problem.references[].name), shown
+		///in place of Text without reading the practice database; null when the API sent none (an older API, a record the user may not see, a
+		///reference of the program's own). Patient data: shown only, never logged or stored.</summary>
+		public string? Name { get; }
 
-		public RecordReference(RecordKind recordKind,long num,string text="") {
+		public RecordReference(RecordKind recordKind,long num,string text="",string? name=null) {
 			Kind=recordKind;
 			Num=num;
 			Text=text??"";
+			Name=string.IsNullOrEmpty(name) ? null : name;
 		}
 	}
 
@@ -57,8 +62,12 @@ namespace OpenPmsDentalBusiness {
 		///<summary>For a list's row after its title ("An unpaid claim needs a follow-up: Sampleton, Alex, 06/10/2026, Example Dental Benefits"): the
 		///short name without its leading words.</summary>
 		public string Subject { get; }
+		///<summary>NAMES-API: named by the OpenPMS API (RecordReference.Name), not read from the practice database; its PatNum is then 0.</summary>
+		public bool IsNamedByApi { get; }
 
-		public RecordName(RecordKind recordKind,long num,string nameShort,string nameFull,bool isFound,long patNum=0,string? subject=null) {
+		public RecordName(RecordKind recordKind,long num,string nameShort,string nameFull,bool isFound,long patNum=0,string? subject=null,
+			bool isNamedByApi=false)
+		{
 			Kind=recordKind;
 			Num=num;
 			Short=nameShort;
@@ -66,6 +75,7 @@ namespace OpenPmsDentalBusiness {
 			IsFound=isFound;
 			PatNum=patNum;
 			Subject=subject??nameShort;
+			IsNamedByApi=isNamedByApi;
 		}
 	}
 
@@ -85,6 +95,10 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		public int Count => _dictNames.Count;
+
+		public IEnumerable<RecordName> GetAll() {
+			return _dictNames.Values;
+		}
 
 		///<summary>A new book with both books' names (the second's win), for a list read in pages.</summary>
 		public static RecordNameBook Merge(RecordNameBook recordNameBookFirst,RecordNameBook recordNameBookSecond) {
@@ -127,6 +141,90 @@ namespace OpenPmsDentalBusiness {
 		public static RecordName GetGone(RecordKind recordKind,long num) {
 			string name=Lans.g("RecordNames","a deleted")+" "+Lans.g("RecordNames",GetKindWord(recordKind));
 			return new RecordName(recordKind,num,name,name,isFound:false);
+		}
+
+		///<summary>NAMES-API (record-names.md, section 8): the name the OpenPMS API gave a reference, as the program's own would be: the same words
+		///in the list and the details, the subject without its leading words ("the claim of"), a record the API names gone ("a deleted claim") not
+		///opened. Null when the reference has no name.</summary>
+		public static RecordName? GetFromApi(RecordReference recordReference) {
+			string? name=recordReference.Name;
+			if(string.IsNullOrEmpty(name)) {
+				return null;
+			}
+			bool isFound=!name.StartsWith("a deleted ",StringComparison.OrdinalIgnoreCase);
+			return new RecordName(recordReference.Kind,recordReference.Num,name,name,isFound,patNum:0,subject:GetApiSubject(name),isNamedByApi:true);
+		}
+
+		///<summary>An API name without its leading words, for a list's row after its title, as the program's own names have it: "the claim of
+		///Sampleton, Alex, ..." is "Sampleton, Alex, ..."; a delivery's or a mailing's that of its claim; a preauthorization keeps the word.</summary>
+		private static string GetApiSubject(string name) {
+			string subject=name;
+			foreach(string prefix in new[] { "the delivery of ","the mailing of " }) {
+				if(subject.StartsWith(prefix,StringComparison.OrdinalIgnoreCase)) {
+					subject=subject.Substring(prefix.Length);
+					break;
+				}
+			}
+			foreach(string prefix in new[] { "the claim of ","the appointment of ","the payment of ","the statement of " }) {
+				if(subject.StartsWith(prefix,StringComparison.OrdinalIgnoreCase) && subject.Length>prefix.Length) {
+					return subject.Substring(prefix.Length);
+				}
+			}
+			const string preauth="the preauthorization of ";
+			if(subject.StartsWith(preauth,StringComparison.OrdinalIgnoreCase) && subject.Length>preauth.Length) {
+				return "preauthorization "+subject.Substring(preauth.Length);
+			}
+			return subject;
+		}
+
+		///<summary>NAMES-API: a record the user may not see, by its kind alone ("the claim"): not opened, its number kept for the Numbers line.</summary>
+		public static RecordName GetKindOnly(RecordKind recordKind,long num) {
+			string name=Lans.g("RecordNames","the")+" "+Lans.g("RecordNames",GetKindWord(recordKind));
+			return new RecordName(recordKind,num,name,name,isFound:false);
+		}
+
+		///<summary>NAMES-API (record-names.md, sections 4 and 8): the permission the window that shows the record checks, which the user needs to see the
+		///record by its name, as the OpenPMS API leaves its Name out: a patient or an account record (a claim, a payment), the Account module; a
+		///procedure, the Chart; an appointment, the Appointments module; a claim's delivery or mailing, ClaimSend; a clearinghouse, Setup. Null for a
+		///kind any user may see by its name.</summary>
+		public static EnumPermType? GetPermissionToSee(RecordKind recordKind) {
+			switch(recordKind) {
+				case RecordKind.Patient:
+				case RecordKind.Claim:
+				case RecordKind.Payment:
+					return EnumPermType.AccountModule;
+				case RecordKind.Procedure:
+					return EnumPermType.ChartModule;
+				case RecordKind.Appointment:
+					return EnumPermType.AppointmentsModule;
+				case RecordKind.Delivery:
+				case RecordKind.Mailing:
+					return EnumPermType.ClaimSend;
+				case RecordKind.Clearinghouse:
+					return EnumPermType.Setup;
+				default:
+					return null;
+			}
+		}
+
+		///<summary>NAMES-API: the names the program read, with each record the user may not see (GetPermissionToSee, asked through funcIsAuthorized)
+		///named by its kind alone. A name the OpenPMS API gave is kept: the API has applied its own rule.</summary>
+		public static RecordNameBook HideUnseen(RecordNameBook recordNameBook,Func<EnumPermType,bool> funcIsAuthorized) {
+			RecordNameBook recordNameBookSeen=new RecordNameBook();
+			Dictionary<EnumPermType,bool> dictAuthorized=new Dictionary<EnumPermType,bool>();
+			foreach(RecordName recordName in recordNameBook.GetAll()) {
+				EnumPermType? enumPermType=GetPermissionToSee(recordName.Kind);
+				if(recordName.IsNamedByApi || enumPermType==null) {
+					recordNameBookSeen.Add(recordName);
+					continue;
+				}
+				if(!dictAuthorized.TryGetValue(enumPermType.Value,out bool isAuthorized)) {
+					isAuthorized=funcIsAuthorized(enumPermType.Value);
+					dictAuthorized[enumPermType.Value]=isAuthorized;
+				}
+				recordNameBookSeen.Add(isAuthorized ? recordName : GetKindOnly(recordName.Kind,recordName.Num));
+			}
+			return recordNameBookSeen;
 		}
 
 		///<summary>A claim: "the claim of Sampleton, Alex, 06/10/2026, Example Dental Benefits (primary), $412.00, Sent 06/12/2026"; a

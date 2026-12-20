@@ -156,7 +156,7 @@ namespace OpenPmsDentalBusiness {
 				catch(IOException exDelete) {
 					ApiLog.Write("CLAIMS-MOVE: the copied attachment "+actualFileName+" could not be removed: "+exDelete.Message);
 				}
-				throw new ODException(ClaimsAreaRouted.GetUserText(ex),ex);
+				throw new ODException(ClaimsAreaRouted.GetPlainText(ex),ex);//NAMES-API: an exception's message is logged: numbers only
 			}
 		}
 

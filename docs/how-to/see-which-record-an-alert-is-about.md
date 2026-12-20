@@ -22,6 +22,7 @@ On **Runs**, **Run items**, and a patient's **History**, the **About** column na
 an item to open that record.
 
 Names are read when the list is shown, so a renamed patient or a claim that changed status shows its current name. A record that was
-deleted shows as, for example, **a deleted claim**.
+deleted shows as, for example, **a deleted claim**; a record you may not open (a patient's account without the Account module, a claim's
+delivery without Send Claims) shows by its kind only, for example **the claim**.
 
 Reference: [the design](../specs/record-names.md).

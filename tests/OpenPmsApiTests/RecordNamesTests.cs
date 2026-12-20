@@ -180,5 +180,130 @@ namespace OpenPmsApi.Tests {
 			Assert.IsFalse(RecordNameOpen.CanOpen(RecordNames.GetGone(RecordKind.Claim,1)));
 			Assert.IsFalse(RecordNameOpen.CanOpen(RecordNames.GetPlainName(RecordKind.Carrier,1,"Example Dental Benefits")));
 		}
+		//NAMES-API (record-names.md, section 8): the OpenPMS API names the records (RecordReference.Name); the program reads only the rest.
+		private const string NameApiClaim="the claim of Sampleton, Alex, 06/10/2026, Example Dental Benefits (primary), $412.00, Sent 06/12/2026";
+
+		private static WorkflowAlert AlertNamedByApi(string? name) {
+			return new WorkflowAlert { AlertNum=303,Kind="NeedsPerson",Severity="Info",State="Open",Title="An unpaid claim needs a follow-up",
+				Detail="Click Open to follow up claim 1234 in Edit Claim: it is unpaid.",Action=AlertList.ActionOpenClaim,
+				ActionKeys=new WorkflowAlertActionKeys { ClaimNum=1234 },Resource="/claims/1234",Occurrences=1,
+				DateTimeRaised=new DateTimeOffset(2026,12,19,16,0,0,TimeSpan.Zero),
+				References=new List<ApiRecordReference> { new ApiRecordReference { Kind="Claim",Num=1234,Text="claim 1234",Name=name } } };
+		}
+
+		[TestMethod]
+		public void Alerts_TheApisName_ShownInPlaceOfTheWords_WithoutReadingTheDatabase() {
+			WorkflowAlert workflowAlert=AlertNamedByApi(NameApiClaim);
+			Assert.AreEqual(NameApiClaim,AlertList.GetReferences(workflowAlert).Single().Name);
+			RecordNameBook recordNameBook=AlertList.ReadNames(new[] { workflowAlert },x => {
+				Assert.Fail("a record the API named is not read: "+string.Join(", ",x));
+				return RecordNameBook.Empty;
+			});
+			Assert.IsTrue(recordNameBook.Get(RecordKind.Claim,1234)!.IsNamedByApi);
+			List<AlertListRow> listRows=AlertList.GetRows(new List<AlertItem>(),new List<AlertRead>(),new[] { workflowAlert },x => "",null,recordNameBook);
+			Assert.AreEqual("An unpaid claim needs a follow-up: Sampleton, Alex, 06/10/2026, Example Dental Benefits (primary), $412.00, Sent 06/12/2026 (Info)",
+				listRows[0].Description,"the subject without its leading words");
+			RecordNamedText recordNamedText=AlertList.GetNamedDetail(listRows[0],WorkflowTime.Utc,x => "",null,recordNameBook);
+			StringAssert.Contains(recordNamedText.Text,"Click Open to follow up "+NameApiClaim+" in Edit Claim: it is unpaid.");
+			StringAssert.EndsWith(recordNamedText.Text,"Numbers: claim 1234.");
+			RecordName recordNameSpan=recordNamedText.ListSpans.Single().RecordName;
+			Assert.AreEqual((RecordKind.Claim,1234L),(recordNameSpan.Kind,recordNameSpan.Num),"a double-click opens it by its kind and number, as before");
+			Assert.IsTrue(RecordNameOpen.CanOpen(recordNameSpan));
+		}
+
+		[TestMethod]
+		public void Alerts_NoName_TheProgramNamesIt_ABadNameIsNoName() {
+			foreach(string? name in new[] { null,"","   ",new string('x',RecordNameText.ApiNameMax+1),"Sampleton,\nAlex" }) {
+				WorkflowAlert workflowAlert=AlertNamedByApi(name);
+				Assert.IsNull(AlertList.GetReferences(workflowAlert).Single().Name,"no usable name: "+(name??"null").Length);
+				List<(RecordKind kind,long num)> listAsked=new List<(RecordKind,long)>();
+				RecordNameBook recordNameBook=AlertList.ReadNames(new[] { workflowAlert },x => {
+					listAsked.AddRange(x);
+					return Book();
+				});
+				CollectionAssert.AreEqual(new[] { (RecordKind.Claim,1234L) },listAsked,"the program reads the record the API did not name");
+				Assert.IsFalse(recordNameBook.Get(RecordKind.Claim,1234)!.IsNamedByApi);
+				List<AlertListRow> listRows=AlertList.GetRows(new List<AlertItem>(),new List<AlertRead>(),new[] { workflowAlert },x => "",null,recordNameBook);
+				StringAssert.Contains(AlertList.GetNamedDetail(listRows[0],WorkflowTime.Utc,x => "",null,recordNameBook).Text,
+					"the claim of Sampleton, Alex, 6/10/2026, Example Dental Benefits (primary), $412.00, Sent 6/12/2026 in Edit Claim");
+			}
+			Assert.AreEqual("Sampleton, Alex",RecordNameText.GetApiName("  Sampleton, Alex "));
+		}
+
+		[TestMethod]
+		public void HiddenRecord_NoApiName_ByItsKindAlone_NotOpened() {
+			Assert.AreEqual(EnumPermType.AccountModule,RecordNames.GetPermissionToSee(RecordKind.Claim));
+			Assert.AreEqual(EnumPermType.AccountModule,RecordNames.GetPermissionToSee(RecordKind.Patient));
+			Assert.AreEqual(EnumPermType.ClaimSend,RecordNames.GetPermissionToSee(RecordKind.Delivery));
+			Assert.IsNull(RecordNames.GetPermissionToSee(RecordKind.Task));
+			List<EnumPermType> listAsked=new List<EnumPermType>();
+			RecordNameBook recordNameBook=RecordNames.HideUnseen(Book(),x => {
+				listAsked.Add(x);
+				return x!=EnumPermType.AccountModule;
+			});
+			Assert.AreEqual(1,listAsked.Count,"each permission asked once");
+			RecordName recordNameClaim=recordNameBook.Get(RecordKind.Claim,1234)!;
+			Assert.AreEqual("the claim",recordNameClaim.Full);
+			Assert.AreEqual("the patient",recordNameBook.Get(RecordKind.Patient,2)!.Full);
+			Assert.IsFalse(RecordNameOpen.CanOpen(recordNameClaim),"a record the user may not see does not open");
+			Assert.AreEqual("The claim was held. Numbers: claim 1234.",
+				RecordNameText.Render("claim 1234 was held.",new[] { new RecordReference(RecordKind.Claim,1234,"claim 1234") },recordNameBook,isShort:false).Text
+				+" "+RecordNameText.GetNumbersLine(new[] { new RecordReference(RecordKind.Claim,1234) },recordNameBook));
+			RecordNameBook recordNameBookApi=new RecordNameBook();
+			recordNameBookApi.Add(RecordNames.GetFromApi(new RecordReference(RecordKind.Claim,1234,"claim 1234",NameApiClaim))!);
+			Assert.AreEqual(NameApiClaim,RecordNames.HideUnseen(recordNameBookApi,x => false).Get(RecordKind.Claim,1234)!.Full,
+				"the API's name is kept: the API applied its own rule");
+			Assert.IsFalse(RecordNames.GetFromApi(new RecordReference(RecordKind.Claim,5,"claim 5","a deleted claim"))!.IsFound,"gone, as the API names it");
+		}
+
+		[TestMethod]
+		public void WorkflowRunItem_TheApisName_InTheDetailAndAbout() {
+			WorkflowRunItem workflowRunItem=new WorkflowRunItem { ClaimNum=1234,ReasonDetail="claim 1234 was sent.",
+				References=new List<ApiRecordReference> { new ApiRecordReference { Kind="Claim",Num=1234,Text="claim 1234",Name=NameApiClaim } } };
+			RecordNameBook recordNameBook=WorkflowView.ReadItemNames(new[] { workflowRunItem },x => {
+				Assert.Fail("a record the API named is not read");
+				return RecordNameBook.Empty;
+			});
+			Assert.AreEqual("Sampleton, Alex, 06/10/2026, Example Dental Benefits (primary), $412.00, Sent 06/12/2026",
+				WorkflowView.GetItemAbout(workflowRunItem,recordNameBook));
+			Assert.AreEqual(1234,WorkflowView.GetItemRecord(workflowRunItem,recordNameBook)?.Num);
+			Assert.AreEqual(NameApiClaim[0].ToString().ToUpperInvariant()+NameApiClaim.Substring(1)+" was sent.",
+				RecordNameText.Render(workflowRunItem.ReasonDetail,WorkflowView.GetItemReferences(workflowRunItem),recordNameBook,isShort:true).Text);
+		}
+
+		[TestMethod]
+		public void NoNamedText_InAnExceptionMessage_OrALogLine() {
+			//NAMES-API (record-names.md, section 8): a named text may name a patient; an exception's message goes to the crash report and the logs, so
+			//it keeps numbers only (ClaimsAreaRouted.GetPlainText), and no log line is written from a named text.
+			System.IO.DirectoryInfo? directoryInfo=new System.IO.DirectoryInfo(AppContext.BaseDirectory);
+			while(directoryInfo!=null && !System.IO.File.Exists(System.IO.Path.Combine(directoryInfo.FullName,"OpenDental.Local.slnf"))) {
+				directoryInfo=directoryInfo.Parent;
+			}
+			Assert.IsNotNull(directoryInfo,"the repository root");
+			System.Text.RegularExpressions.Regex regexException=new System.Text.RegularExpressions.Regex(
+				@"new\s+\w*Exception\s*\([^;]*(GetUserText\(|GetRefusalText\(|GetNamedDetail\(|RecordNameText\.Render\()");
+			System.Text.RegularExpressions.Regex regexLog=new System.Text.RegularExpressions.Regex(
+				@"(Logger\.\w+|ApiLog\.Write|SecurityLogs\.MakeLogEntry\w*|LogVerbose)\s*\([^;]*(GetUserText\(|GetRefusalText\(|GetNamedDetail\(|RecordNameText\.Render\(|\.Name\b[^;]*Reference)");
+			List<string> listFound=new List<string>();
+			foreach(string project in new[] { "OpenPmsDentalBusiness","OpenPmsDental","WpfControlsOD" }) {
+				foreach(string path in System.IO.Directory.GetFiles(System.IO.Path.Combine(directoryInfo!.FullName,project),"*.cs",System.IO.SearchOption.AllDirectories)) {
+					if(path.Contains(System.IO.Path.DirectorySeparatorChar+"obj"+System.IO.Path.DirectorySeparatorChar)
+						|| path.Contains(System.IO.Path.DirectorySeparatorChar+"bin"+System.IO.Path.DirectorySeparatorChar))
+					{
+						continue;
+					}
+					string source=System.IO.File.ReadAllText(path);
+					if(!source.Contains("GetUserText(") && !source.Contains("GetRefusalText(") && !source.Contains("RecordName")) {
+						continue;
+					}
+					foreach(System.Text.RegularExpressions.Match match in regexException.Matches(source).Cast<System.Text.RegularExpressions.Match>()
+						.Concat(regexLog.Matches(source).Cast<System.Text.RegularExpressions.Match>()))
+					{
+						listFound.Add(System.IO.Path.GetFileName(path)+": "+match.Value.Substring(0,Math.Min(120,match.Value.Length)));
+					}
+				}
+			}
+			Assert.AreEqual(0,listFound.Count,"a named text in an exception's message or a log line:\r\n"+string.Join("\r\n",listFound));
+		}
 	}
 }

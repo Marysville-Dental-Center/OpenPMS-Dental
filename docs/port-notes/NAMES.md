@@ -53,8 +53,37 @@ run item's `ClaimNum`, `AptNum` and `PatNum`).
 - Gallery G-NAMES: the Alerts window before (`FormAlerts#names-before`) and after (`FormAlerts#names`), at 100% and 150%, drawn by
   FitGallery with `ChAuto2Gallery`.
 
+## The API names the records (0.5.1)
+
+The owner, 2026-12-19: "No patient names leave the API: this is unnecessary. We'll replace db with all API eventually."; refusals: "Confirm:
+names in refusals" (record-names.md, section 8).
+
+- **The repin:** `tools/api-client/spec-pin.txt` to OpenPMS-Dental-API 1751e4f (from a88010b): `RecordReference.Name` (9411f13) and
+  `Problem.references[].name` (59ea637), generated as `ApiRecordReference.Name`, `ProblemReferencesItem.Name` and
+  `AuthRefreshRefusedReferencesItem.Name`; nothing else in the generated client changed. The specification's other changes between the two
+  pins are additive and need nothing here now: a mailing's `Contents` value `Eob` (Claims to Send's packet text leaves out a value it does
+  not know), the COB rule alerts (`cob_rule_set`, `cob_rule_unknown`, `cob_rule_differs`) and the setting `Workflow.CobRule.SetFromPayer`
+  (shown as any alert and any catalog setting), a description of `ClearinghouseNum`, and the speech drafts (244d468: cached requests,
+  quote-checked items, `SpeechSettings.Fast`, `CodeNum` and `TreatArea` per code for TreatmentPlan and CompleteProcedure drafts; 1751e4f:
+  `Fast` a setting per kind through updateSpeechSettings, `DoneHere` and `DoneHereQuote` on a procedures item), which no operation of the
+  client reaches yet; they wait for SCRIBE-1 and SCRIBE-4.
+- **Shown in place of the words:** an alert's, a run item's and a refusal's reference with a name is shown by it, and the practice database
+  is not read for it (`RecordNameText.ReadNames`, `RecordNames.GetFromApi`). Without a name (an older API, a record the user may not see, no
+  name) the program names the record, and names a record the user may not see by its kind alone (`RecordNameReader.ReadAsSeen`,
+  `RecordNames.HideUnseen`). Double-click opens are unchanged.
+- **Logs:** an exception's message keeps numbers only (`ClaimsAreaRouted.GetPlainText`), so a crash report or a log never has a name; the
+  windows that show a `ClaimsAreaFailedException` (Merge Providers, Merge Referrals, Insurance History) name the records with its
+  `GetUserText()`.
+- **Tests:** `RecordNamesTests`: the API's name in the row and the details without a read, no name or a bad one read by the program, a
+  hidden record by its kind, a run item's API name, and the source check that no named text reaches an exception's message or a log line;
+  `ClaimsCreateApiTests.Refusal_TheApisNames_InTheMessageBox_NeverInTheLogOrTheException`.
+
 ## Known limits
 
 - The Workflow window is WPF; its About column and named Detail are covered by the tests without a window, not by a picture.
 - A recurring charge's patient that is not found keeps its number (there is no name), and so does an e-mail recipient its caller gave no
   name.
+- A refusal that comes as an `ApplicationException`, `ODException` or `Exception` of the claims area's writers (not a
+  `ClaimsAreaFailedException`) shows the API's words with numbers in the window that catches it, as before NAMES: its message is what the
+  logs write. The Workflow window's Patient column still reads the patient's name from the practice database, as before NAMES.
+- A question's text (`Problem.question.text`) is shown as the API words it; its references are not used yet.

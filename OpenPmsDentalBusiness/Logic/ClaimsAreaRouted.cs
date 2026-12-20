@@ -16,6 +16,9 @@ namespace OpenPmsDentalBusiness {
 		public List<string> ListMessages { get; }=new List<string>();
 		public bool IsCancelled { get; set; }
 		public string ErrorText { get; set; }="";
+		///<summary>NAMES-API: the refusal's words with its records by number (ClaimsAreaRouted.GetPlainText), for an exception or a log: ErrorText may
+		///name a patient.</summary>
+		public string ErrorTextPlain { get; set; }="";
 		///<summary>CLAIMS-MOVE-13 follow-up (Q3, OpenPMS-Dental-API 15880a3): a refusal after claims were made (Step Others: the tertiary refused
 		///after the secondary), in the program's words, with its heading ("Tertiary Claim Error"); empty when nothing was refused.</summary>
 		public string PartialErrorText { get; set; }="";
@@ -30,22 +33,30 @@ namespace OpenPmsDentalBusiness {
 			return FuncReadClaimOverride!=null ? FuncReadClaimOverride(claimNum) : Claims.GetClaim(claimNum);
 		}
 
-		///<summary>A refusal of the API in staff's words: its message, and the program's words of a claim not made (ApiException.UserDetail) when they
-		///say more.</summary>
+		///<summary>A refusal of the API in staff's words, for a message box: its message, and the program's words of a claim not made
+		///(ApiException.UserDetail) when they say more, with the records it names by their names. It may name a patient: shown only, never put in an
+		///exception's message, a log or a file (GetPlainText).</summary>
 		public static string GetUserText(ApiException apiException) {
-			return GetUserText(apiException,RecordNameReader.Read);
+			return GetUserText(apiException,RecordNameReader.ReadAsSeen);
 		}
 
-		///<summary>GetUserText, with the names of the records it names read through funcReadNames (RecordNameReader.Read; a test's own).</summary>
-		public static string GetUserText(ApiException apiException,Func<IEnumerable<(RecordKind kind,long num)>,RecordNameBook> funcReadNames) {
-			string text=apiException.UserDetail=="" || apiException.UserDetail==apiException.Message
+		///<summary>NAMES-API: the refusal's words as the API sent them, its records by number only (no patient data, the API's rule for its texts): for
+		///an exception's message, which a crash report and the logs write, and for any log.</summary>
+		public static string GetPlainText(ApiException apiException) {
+			return apiException.UserDetail=="" || apiException.UserDetail==apiException.Message
 				? apiException.Message
 				: apiException.Message+"\r\n"+apiException.UserDetail;
+		}
+
+		///<summary>GetUserText, with the names the OpenPMS API gave (Problem.references[].name) and the rest read through funcReadNames
+		///(RecordNameReader.ReadAsSeen; a test's own).</summary>
+		public static string GetUserText(ApiException apiException,Func<IEnumerable<(RecordKind kind,long num)>,RecordNameBook> funcReadNames) {
+			string text=GetPlainText(apiException);
 			if(apiException.References.Count==0) {
 				return text;
 			}
-			//NAMES (record-names.md, section 6): the records it names by number, by their names; the numbers after, for support
-			RecordNameBook recordNameBook=funcReadNames(apiException.References.Select(x => (x.Kind,x.Num)).Distinct().ToList());
+			//NAMES (record-names.md, sections 6 and 8): the records it names by number, by their names; the numbers after, for support
+			RecordNameBook recordNameBook=RecordNameText.ReadNames(apiException.References,funcReadNames);
 			string numbers=RecordNameText.GetNumbersLine(apiException.References,recordNameBook);
 			return RecordNameText.Render(text,apiException.References,recordNameBook,isShort:false).Text+(numbers=="" ? "" : "\r\n"+numbers);
 		}
@@ -63,6 +74,7 @@ namespace OpenPmsDentalBusiness {
 					+createClaimsFromProceduresRequest.ClaimType+") for patient "+createClaimsFromProceduresRequest.PatNum.ToString(System.Globalization.CultureInfo.InvariantCulture)
 					+" made no claim: "+ex.ToLogLine());
 				claimsRoutedCreate.ErrorText=GetUserText(ex);
+				claimsRoutedCreate.ErrorTextPlain=GetPlainText(ex);
 				return claimsRoutedCreate;
 			}
 			if(claimCreateResult==null) {

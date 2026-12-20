@@ -647,7 +647,7 @@ namespace OpenPmsDentalBusiness.Api {
 				apiException.UserDetail=CleanText(problem?.Detail,1000);
 			}
 			//NAMES: the records its shown texts name, checked against those texts
-			apiException.References=RecordNameText.FromApi(problem?.References?.Select(x => ((string?)x.Kind,x.Num,(string?)x.Text)),
+			apiException.References=RecordNameText.FromApi(problem?.References?.Select(x => ((string?)x.Kind,x.Num,(string?)x.Text,x.Name)),
 				message+"\n"+apiException.UserDetail);
 			if(status==401 && apiOperation.OperationId==ApiOperations.RefreshAuthSession.OperationId && problem!=null) {
 				apiException.EndedReason=GetEndedReason(arrayAnswer);

@@ -157,7 +157,7 @@ namespace OpenPmsDental {
 				return AlertList.ReadWorkflowForProvider(() => new ApiWorkflow(ApiConnection.GetSession(),ApiConnection.ETags,systemCapabilitiesRead),provNum);
 			};
 			alertListWorkflow.FuncAct=(listWorkflowAlerts,isResolve) => ActOnWorkflowAlerts(workflowAlertMonitor,listWorkflowAlerts,isResolve);
-			alertListWorkflow.FuncReadNames=RecordNameReader.Read;//NAMES: the records the alerts name, by their names
+			alertListWorkflow.FuncReadNames=RecordNameReader.ReadAsSeen;//NAMES: the records the alerts name the API did not name, by their names
 			return alertListWorkflow;
 		}
 
@@ -435,11 +435,12 @@ namespace OpenPmsDental {
 						GlobalFormOpenDental.GoToModule(EnumModuleType.Account,patNum:recordName.Num);
 						return;
 					case RecordKind.Procedure:
-						if(recordName.PatNum<=0) {
+						long patNumProc=recordName.PatNum>0 ? recordName.PatNum : Procedures.GetOneProc(recordName.Num,false)?.PatNum??0;//NAMES-API: no PatNum
+						if(patNumProc<=0) {
 							MsgBox.Show(this,"This procedure no longer exists.");
 							return;
 						}
-						GlobalFormOpenDental.GoToModule(EnumModuleType.Chart,patNum:recordName.PatNum);
+						GlobalFormOpenDental.GoToModule(EnumModuleType.Chart,patNum:patNumProc);
 						return;
 					case RecordKind.Appointment:
 						Appointment? appointment=Appointments.GetOneApt(recordName.Num);
@@ -743,7 +744,7 @@ namespace OpenPmsDental {
 				}
 			};
 			workflowWindowContext.FuncChoices=GetWorkflowChoices;
-			workflowWindowContext.FuncReadNames=RecordNameReader.Read;//NAMES: the claims and appointments run items are about, named
+			workflowWindowContext.FuncReadNames=RecordNameReader.ReadAsSeen;//NAMES: the claims and appointments run items are about, named
 			workflowWindowContext.ActionOpenRecord=x => BeginInvoke(() => OpenRecordName(x));//NAMES: a double-click on a run item
 			workflowWindowContext.FuncSelectPatient=() => {
 				FrmPatientSelect frmPatientSelect=new FrmPatientSelect();

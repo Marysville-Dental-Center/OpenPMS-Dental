@@ -425,7 +425,7 @@ namespace OpenPmsDental {
 			if(listRecords.Count==0) {
 				return;
 			}
-			RecordNameBook recordNameBook=await System.Threading.Tasks.Task.Run(() => RecordNameReader.Read(listRecords));
+			RecordNameBook recordNameBook=await System.Threading.Tasks.Task.Run(() => RecordNameReader.ReadAsSeen(listRecords));
 			if(IsDisposed || recordNameBook.Count==0) {
 				return;
 			}

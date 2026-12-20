@@ -110,23 +110,56 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>NAMES (record-names.md, section 8): the OpenPMS API's references for a text (RecordReference: the kind, the number, the exact words),
 		///as untrusted input: a known kind, a positive number, words of at most 200 characters that occur in the text; at most ApiReferencesMax.
-		///Any other is left out (its words stay as they are).</summary>
-		public static List<RecordReference> FromApi(IEnumerable<(string? kind,long num,string? text)>? enumerableApi,string? textSearched) {
+		///Any other is left out (its words stay as they are). NAMES-API: a reference's name (RecordReference.Name) is kept when it is at most
+		///ApiNameMax characters with no control character, else the reference has none (the program names it, GetApiName).</summary>
+		public static List<RecordReference> FromApi(IEnumerable<(string? kind,long num,string? text,string? name)>? enumerableApi,string? textSearched) {
 			List<RecordReference> listReferences=new List<RecordReference>();
 			if(enumerableApi==null) {
 				return listReferences;
 			}
 			string text=textSearched??"";
-			foreach((string? kind,long num,string? words) in enumerableApi.Take(ApiReferencesMax)) {
+			foreach((string? kind,long num,string? words,string? name) in enumerableApi.Take(ApiReferencesMax)) {
 				if(num<=0 || string.IsNullOrWhiteSpace(words) || words!.Length>200 || text.IndexOf(words,StringComparison.Ordinal)<0
 					|| string.IsNullOrEmpty(kind) || !Enum.TryParse(kind,ignoreCase:false,out RecordKind recordKind) || !Enum.IsDefined(typeof(RecordKind),recordKind)
 					|| kind!.Any(x => !char.IsLetter(x)))
 				{
 					continue;
 				}
-				listReferences.Add(new RecordReference(recordKind,num,words));
+				listReferences.Add(new RecordReference(recordKind,num,words,GetApiName(name)));
 			}
 			return listReferences;
+		}
+
+		///<summary>The most characters of a name the OpenPMS API gives a reference (the specification's maxLength).</summary>
+		public const int ApiNameMax=400;
+
+		///<summary>NAMES-API: the API's name of a reference, trimmed, as untrusted input: null when there is none, or when it is longer than ApiNameMax
+		///or holds a control character (a line break would break a list's row), refused whole; the program then names the record itself.</summary>
+		public static string? GetApiName(string? name) {
+			string nameTrimmed=(name??"").Trim();
+			if(nameTrimmed=="" || nameTrimmed.Length>ApiNameMax || nameTrimmed.Any(x => char.IsControl(x))) {
+				return null;
+			}
+			return nameTrimmed;
+		}
+
+		///<summary>NAMES-API (record-names.md, section 8): the names of the records the references name: the OpenPMS API's own names (Name) as they
+		///are, without reading the practice database; funcRead (RecordNameReader.ReadAsSeen) only for the records it did not name.</summary>
+		public static RecordNameBook ReadNames(IEnumerable<RecordReference> enumerableReferences,Func<IEnumerable<(RecordKind kind,long num)>,RecordNameBook> funcRead) {
+			List<RecordReference> listReferences=enumerableReferences.ToList();
+			RecordNameBook recordNameBookApi=new RecordNameBook();
+			foreach(RecordReference recordReference in listReferences) {
+				RecordName? recordName=RecordNames.GetFromApi(recordReference);
+				if(recordName!=null && recordNameBookApi.Get(recordName.Kind,recordName.Num)==null) {
+					recordNameBookApi.Add(recordName);
+				}
+			}
+			List<(RecordKind kind,long num)> listToRead=listReferences.Where(x => x.Num>0).Select(x => (x.Kind,x.Num)).Distinct()
+				.Where(x => recordNameBookApi.Get(x.Kind,x.Num)==null).ToList();
+			if(listToRead.Count==0) {
+				return recordNameBookApi;
+			}
+			return RecordNameBook.Merge(funcRead(listToRead),recordNameBookApi);
 		}
 
 		///<summary>NAMES: the API's references first; then each key they do not cover, found by its words (FindByKeys).</summary>

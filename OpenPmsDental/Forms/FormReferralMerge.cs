@@ -87,7 +87,7 @@ namespace OpenPmsDental {
 				isMerged=Referrals.MergeReferrals(_referralNumInto,_referralNumFrom);
 			}
 			catch(ClaimsAreaFailedException ex) {//CLAIMS-MOVE-12 (F2): the OpenPMS API's part failed first; nothing was merged.
-				MessageBox.Show(ex.Message);
+				MessageBox.Show(ex.GetUserText());//NAMES-API: the records named
 				return;
 			}
 			if(!isMerged) {

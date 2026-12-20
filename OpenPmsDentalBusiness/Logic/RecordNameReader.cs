@@ -97,10 +97,17 @@ namespace OpenPmsDentalBusiness {
 			return recordNameBook;
 		}
 
-		///<summary>A delivery's or a mailing's name with the claim it sends, when the screen knows the claim (an alert's ActionKeys.ClaimNum).</summary>
+		///<summary>NAMES-API (record-names.md, section 8): Read, with each record the signed-in user may not see by the permission its window checks
+		///named by its kind alone (RecordNames.HideUnseen), as the OpenPMS API leaves out the name of such a record. The screens' reader.</summary>
+		public static RecordNameBook ReadAsSeen(IEnumerable<(RecordKind kind,long num)> enumerableRecords) {
+			return RecordNames.HideUnseen(Read(enumerableRecords),x => Security.IsAuthorized(x,suppressMessage:true));
+		}
+
+		///<summary>A delivery's or a mailing's name with the claim it sends, when the screen knows the claim (an alert's ActionKeys.ClaimNum); not one
+		///the OpenPMS API named.</summary>
 		public static void NameSendingByClaim(RecordNameBook recordNameBook,RecordKind recordKind,long num,long claimNum) {
 			RecordName? recordNameClaim=recordNameBook.Get(RecordKind.Claim,claimNum);
-			if(num>0 && recordNameClaim!=null) {
+			if(num>0 && recordNameClaim!=null && recordNameBook.Get(recordKind,num)?.IsNamedByApi!=true) {
 				recordNameBook.Add(RecordNames.GetSendingName(recordKind,num,recordNameClaim));
 			}
 		}

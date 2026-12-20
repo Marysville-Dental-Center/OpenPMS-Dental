@@ -128,7 +128,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			catch(ApiException ex) {
 				ApiLog.Write("CLAIMS-MOVE: requestEligibility for plan "+Num(insPlan.PlanNum)+" refused: "+ex.ToLogLine());
-				throw new ApplicationException(ClaimsAreaRouted.GetUserText(ex),ex);
+				throw new ApplicationException(ClaimsAreaRouted.GetPlainText(ex),ex);//NAMES-API: an exception's message is logged: numbers only
 			}
 			if(cancellationToken.IsCancellationRequested) {
 				error=Eclaims.OpenPmsApiClearinghouse.MessagePending;

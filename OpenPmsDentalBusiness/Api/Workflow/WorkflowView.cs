@@ -325,20 +325,20 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			if((workflowRunItem.PatNum??0)>0) {
 				listKeys.Add((RecordKind.Patient,workflowRunItem.PatNum!.Value));
 			}
-			List<RecordReference> listReferencesApi=RecordNameText.FromApi(workflowRunItem.References?.Select(x => ((string?)x.Kind,x.Num,(string?)x.Text)),
+			List<RecordReference> listReferencesApi=RecordNameText.FromApi(workflowRunItem.References?.Select(x => ((string?)x.Kind,x.Num,(string?)x.Text,x.Name)),
 				workflowRunItem.ReasonDetail);
 			return RecordNameText.Combine(listReferencesApi,workflowRunItem.ReasonDetail,listKeys);
 		}
 
-		///<summary>NAMES: the names of the records the run items are about, read with funcRead (RecordNameReader.Read, off the UI thread); a delivery or
-		///a mailing named by its item's claim.</summary>
+		///<summary>NAMES: the names of the records the run items are about: the OpenPMS API's names (References' Name) as they are, the rest read with
+		///funcRead (RecordNameReader.ReadAsSeen, off the UI thread); a delivery or a mailing the API did not name named by its item's claim.</summary>
 		public static RecordNameBook ReadItemNames(IEnumerable<WorkflowRunItem> enumerableItems,Func<IEnumerable<(RecordKind kind,long num)>,RecordNameBook> funcRead) {
 			List<WorkflowRunItem> listItems=enumerableItems.ToList();
-			List<(RecordKind kind,long num)> listRecords=listItems.SelectMany(x => GetItemReferences(x)).Select(x => (x.Kind,x.Num)).Distinct().ToList();
-			if(listRecords.Count==0) {
+			List<RecordReference> listReferences=listItems.SelectMany(x => GetItemReferences(x)).ToList();
+			if(listReferences.Count==0) {
 				return RecordNameBook.Empty;
 			}
-			RecordNameBook recordNameBook=funcRead(listRecords);
+			RecordNameBook recordNameBook=RecordNameText.ReadNames(listReferences,funcRead);
 			foreach(WorkflowRunItem workflowRunItem in listItems.Where(x => (x.ClaimNum??0)>0)) {
 				(RecordKind kind,long num)? keyResource=AlertList.GetResourceKey(workflowRunItem.Resource);
 				if(keyResource!=null && (keyResource.Value.kind==RecordKind.Delivery || keyResource.Value.kind==RecordKind.Mailing)) {
