@@ -2288,7 +2288,18 @@ ending 15 px short of the details box: "Yes approve build it. Pull first". Its s
 [approved.tsv](../../tests/WindowChecksTests/UiApproved/approved.tsv). The same answer goes ahead with the first of the three program
 changes the OpenPMS API's printing of a primary's EOB in a secondary's mail packet (specification `90f10ed`) leaves: Send Claims no longer
 warns that a secondary's attached EOB cannot be printed, since the API prints it in the packet. The other two (an "attach primary EOB"
-choice in Edit Claim, and "Did every packet print?" naming the EOB) were not asked for.
+choice in Edit Claim, and "Did every packet print?" naming the EOB) were not asked for at first; the button was decided next (below).
+
+## A secondary claim's primary EOB: the API finds it; a button for a bulk check; the next release is 0.5.1 (2026-12-19)
+
+The API recognises a primary's EOB among a secondary claim's attachments by the shown file name (starting `PrimaryEOB_` or `MedicalEOB_`,
+or the word EOB), but Edit Claim's Attach Images always names a file by the patient and a number, so staff could not give one that name.
+The OpenPMS API therefore finds the EOB itself, for a secondary claim it sends: the primary's ERA, or else the EOB scan of the primary
+claim's insurance payment when that payment pays only this patient's claims; its work list asks staff only when neither gives one. A bulk
+check's scan shows other patients and is never sent by itself. Asked whether Edit Claim should get an "Attach primary EOB" button for
+that case, staff picking this patient's pages, the owner chose "Yes, add the button (Recommended)"; its design and mocks go to the owner
+before it is built, with the Send Claims warning above. Asked the next release's version (it ships ALERT-OPEN), the owner: "0.5.1, but
+don't release yet".
 
 ## The image viewer maximised with an enhance bar; an image dropped into a mount (2026-12-18)
 
