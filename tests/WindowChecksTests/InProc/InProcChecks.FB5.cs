@@ -72,6 +72,18 @@ namespace WindowChecksTests.InProc {
 				});
 				Thread.Sleep(30);
 			}
+			//FB-4f (2026-12-19: the drag lagged): while the grip is held, only a frame shows the new size; the module is laid out when it is let go
+			Thread.Sleep(300);
+			Size sizeChartDuring=ui.Invoke(() => toothChart.Size);
+			//The frame's four edges (top, bottom, left, right): its bounds are theirs together
+			Rectangle rectangleOutline=ui.Invoke(() => Ui.GetField(controlChart,"_arrayPanelsToothChartOutline") is Control[] arrayEdges
+				&& arrayEdges.All(x => x.Visible) ? Rectangle.Union(arrayEdges[0].Bounds,arrayEdges[1].Bounds) : Rectangle.Empty);
+			checkResult.Note("While dragged: tooth chart "+sizeChartDuring+", frame "+rectangleOutline);
+			checkResult.AddShot(ui.Shot(MainHwnd(ui),"FB5T-2a-dragging.png"),"The grip held at the module's corner: the frame shows the new size");
+			checkResult.Expect(sizeChartDuring==sizeChartBefore,"While the grip is dragged the module is not laid out",
+				sizeChartBefore+" and "+sizeChartDuring);
+			checkResult.Expect(rectangleOutline.Width>=sizeChartBefore.Width*1.3,"While the grip is dragged a frame shows the new size",
+				rectangleOutline.ToString());
 			ui.Invoke(() => {
 				Control grip=(Control)Ui.GetField(controlChart,"_panelToothChartGrip");
 				Ui.Call(controlChart,"panelToothChartGrip_MouseUp",grip,new MouseEventArgs(MouseButtons.Left,1,0,0,0));

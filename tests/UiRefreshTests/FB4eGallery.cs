@@ -1,6 +1,8 @@
 // The gallery of the FB-4 follow-up FB-4e (docs/specs/fb4-revisions.md, section 8), drawn at 100% and 150% on DocScreenshots' fictional practice in
 // a scratch database (DocScreenshotDb), with FB3Gallery's helpers: the tooth chart at its largest; the right-click menu of a group note's row
 // (Open Group Note...); a group note opened for typing with its own right-click menu (Insert Auto Note..., Open Group Note...).
+// FB-4f (section 9): the tooth chart's grip held while dragged to 1.6 times the usual size: before, the module laid out at that size at each step;
+// after, a frame shows the size and the module is laid out when the grip is let go.
 // Opt-in: OPMS_FB4E_GALLERY names the folder; skipped otherwise (the no-database rule of this project). Synthetic data only.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
@@ -63,6 +65,9 @@ namespace UiRefreshTests {
 								() => FB3Gallery.DrawChart(patNum,scale,controlChart => FB3Gallery.SetToothChartSize(controlChart,3,false)));
 							FB3Gallery.Save(folder,"fb4e-row-menu-group-note"+suffix,listSaved,listFailed,() => FB3Gallery.DrawChartWithMenu(patNum,scale,procNumGroup));
 							FB3Gallery.Save(folder,"fb4e-note-menu"+suffix,listSaved,listFailed,() => DrawNoteMenu(patNum,scale,procNumGroup));
+							FB3Gallery.Save(folder,"fb4f-dragging-before"+suffix,listSaved,listFailed,
+								() => FB3Gallery.DrawChart(patNum,scale,controlChart => FB3Gallery.SetToothChartSize(controlChart,RATIO_DRAGGED,false)));
+							FB3Gallery.Save(folder,"fb4f-dragging"+suffix,listSaved,listFailed,() => FB3Gallery.DrawChart(patNum,scale,DragGrip));
 						}
 					}
 					finally {
@@ -121,6 +126,22 @@ namespace UiRefreshTests {
 				g.DrawImage(bitmapMenu,pointMenu.X,pointMenu.Y,bitmapMenu.Width,bitmapMenu.Height);
 			}
 			return bitmapModule;
+		}
+
+		///<summary>FB-4f: how far the gallery drags the grip: 1.6 times the tooth chart's usual size.</summary>
+		private const double RATIO_DRAGGED=1.6;
+
+		///<summary>FB-4f: the grip pressed and moved to the corner of the tooth chart at RATIO_DRAGGED, as the mouse does, and held there.</summary>
+		private static void DragGrip(ControlChart controlChart) {
+			FB3Gallery.SetToothChartSize(controlChart,1,false);
+			Control grip=(Control)typeof(ControlChart).GetField("_panelToothChartGrip",FLAGS).GetValue(controlChart);
+			typeof(ControlChart).GetMethod("panelToothChartGrip_MouseDown",FLAGS).Invoke(controlChart,new object[] { grip,new MouseEventArgs(MouseButtons.Left,1,4,4,0) });
+			Rectangle rectangleLayout=(Rectangle)typeof(ControlChart).GetField("_rectangleToothChartLayout",FLAGS).GetValue(controlChart);
+			Size sizeDragged=ToothChartResize.GetChartSize(rectangleLayout.Size,RATIO_DRAGGED);
+			Point pointModule=new Point(rectangleLayout.Left+sizeDragged.Width,rectangleLayout.Top+sizeDragged.Height);
+			Point pointGrip=grip.PointToClient(controlChart.PointToScreen(pointModule));
+			typeof(ControlChart).GetMethod("panelToothChartGrip_MouseMove",FLAGS).Invoke(controlChart,new object[] { grip,new MouseEventArgs(MouseButtons.Left,0,pointGrip.X,pointGrip.Y,0) });
+			DocScreenshots.Settle();
 		}
 
 		private static int LayoutManagerScale(float scale,int value) {

@@ -2411,6 +2411,14 @@ still shows: "In the details only (Recommended)"; whether a named claim opens: "
 Design: [record-names.md](../specs/record-names.md). Built in a3aac03c5; the gallery G-NAMES (the Alerts window before and after, at 100%
 and 150%), asked on a card: "Approve".
 
+## FB-4f: a print crash and the tooth chart's drag (2026-12-19)
+
+The owner: "I was clicking around the chart, and openpms crashed. Also, when draggin the tooth chart to be bigger or smaller, it lags,
+why?", with a picture of the error window (Print Progress Notes, "Parameter is not valid" from the printer). Asked on cards: the print
+crash, "Fix it (Recommended)" (catch the printer's refusal, show a message, keep running); the drag, "Outline, then lay out
+(Recommended)" (a frame shows the new size while dragging; the module is laid out once when the grip is let go). Design:
+[fb4-revisions.md](../specs/fb4-revisions.md#9-fb-4f-a-print-crash-and-the-drag).
+
 ## FB-4e: G-FB4E approved; no fix release (2026-12-19)
 
 The staff's report after 0.5 ([fb4-revisions.md](../specs/fb4-revisions.md#8-fb-4e-the-staffs-follow-up), a35cdc504). Asked on cards

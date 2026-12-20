@@ -158,9 +158,16 @@ namespace OpenPmsDental {
 				//the API's boundary, not a broken state of this program, and ending the program would lose the user's other open work; so it is shown in
 				//the API's words and the program keeps running, with the crash report written for support. Any other unhandled exception still ends the
 				//program, as before.
+				//FB-4f (staff report, 2026-12-19: Print Progress Notes closed the program): a printer that refuses a page is likewise outside this
+				//program, and the print or preview is all that is lost.
 				string text=GetApiFailureText(e,pathCrashReport);
+				string title=Lans.g("ProgramEntry","OpenPMS API");
+				if(text==null) {
+					text=GetPrintFailureText(e,pathCrashReport);
+					title=Lans.g("ProgramEntry","Printing");
+				}
 				if(text!=null) {
-					Action actionShow=() => MessageBox.Show(text,Lans.g("ProgramEntry","OpenPMS API"));
+					Action actionShow=() => MessageBox.Show(text,title);
 					if(formOpenDental.IsHandleCreated && formOpenDental.InvokeRequired) {
 						formOpenDental.BeginInvoke(actionShow);
 					}
@@ -248,6 +255,44 @@ namespace OpenPmsDental {
 			}
 			string text=Lans.g("ProgramEntry","Open PMS could not finish this: the OpenPMS API did not complete it.")+"\r\n"
 				+ClaimsAreaRouted.GetUserText(apiException)+GetFieldErrorLines(apiException)+"\r\n\r\n"
+				+Lans.g("ProgramEntry","Open PMS keeps running; what you were doing was not finished.");
+			if(!string.IsNullOrEmpty(pathCrashReport)) {
+				text+="\r\n"+Lans.g("ProgramEntry","A crash report was saved for support:")+" "+pathCrashReport;
+			}
+			return text;
+		}
+
+		///<summary>FB-4f: true when the exception is a printer's failure: one a printer or GDI+ gives (ArgumentException itself, ExternalException
+		///and its Win32Exception, InvalidPrinterException), thrown inside .NET's drawing code (System.Drawing, or GDI+'s interop under Windows.Win32)
+		///while a document was printing or previewed (a frame of System.Drawing.Printing on its stack). A fault of the program's own page drawing
+		///(a NullReferenceException, an ArgumentNullException) is not.</summary>
+		internal static bool IsPrinterFailure(Exception e) {
+			if(e==null) {
+				return false;
+			}
+			bool isPrinterKind=e.GetType()==typeof(ArgumentException) || e is ExternalException || e is System.Drawing.Printing.InvalidPrinterException;
+			if(!isPrinterKind) {
+				return false;
+			}
+			StackFrame[] arrayFrames=new StackTrace(e,false).GetFrames();
+			if(arrayFrames==null || arrayFrames.Length==0) {
+				return false;
+			}
+			string namespaceThrown=arrayFrames[0].GetMethod()?.DeclaringType?.Namespace??"";
+			bool isThrownInDrawing=namespaceThrown.StartsWith("System.Drawing",StringComparison.Ordinal)
+				|| namespaceThrown.StartsWith("Windows.Win32",StringComparison.Ordinal);
+			bool isPrinting=arrayFrames.Any(x => string.Equals(x.GetMethod()?.DeclaringType?.Namespace,"System.Drawing.Printing",StringComparison.Ordinal));
+			return isThrownInDrawing && isPrinting;
+		}
+
+		///<summary>FB-4f: the message for an unhandled exception that is a printer's failure (IsPrinterFailure): what failed, what to check, that the
+		///program keeps running, and the crash report's path. Null for any other exception.</summary>
+		internal static string GetPrintFailureText(Exception e,string pathCrashReport) {
+			if(!IsPrinterFailure(e)) {
+				return null;
+			}
+			string text=Lans.g("ProgramEntry","Open PMS could not print or preview this: the printer did not take the page.")+" ("+e.Message+")\r\n"
+				+Lans.g("ProgramEntry","Check that the printer is on and can be reached, or choose another printer.")+"\r\n\r\n"
 				+Lans.g("ProgramEntry","Open PMS keeps running; what you were doing was not finished.");
 			if(!string.IsNullOrEmpty(pathCrashReport)) {
 				text+="\r\n"+Lans.g("ProgramEntry","A crash report was saved for support:")+" "+pathCrashReport;

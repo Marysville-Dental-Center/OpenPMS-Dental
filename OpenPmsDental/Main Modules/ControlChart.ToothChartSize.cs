@@ -2,6 +2,8 @@
 // Progress Notes under it. The Chart's layout (the sheet) places the parts as today; then the tooth chart takes the user's ratio of its layout
 // size and its neighbours move (ToothChartResize, tested without a window). The ratio is kept per user in ToothChartSize.txt beside the module
 // window layouts (FB-2c 5.8). While a second module is shown beside Chart (FB-2c 5.11) the tooth chart is its layout size and the grip hidden.
+// FB-4f (docs/specs/fb4-revisions.md, section 9; staff report, 2026-12-19: the drag lags): while the grip is dragged a frame shows the new size,
+// and the module is laid out once, when the drag ends.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
@@ -29,6 +31,13 @@ namespace OpenPmsDental {
 		///<summary>True while a second module is shown beside Chart: the tooth chart is its layout size and the grip is hidden.</summary>
 		private bool _isToothChartHeld;
 		private bool _isToothChartDragging;
+		///<summary>FB-4f: the frame that shows the tooth chart's new size while the grip is dragged, its four edges (top, bottom, left, right); made
+		///at the first drag, children of the module.</summary>
+		private Panel[] _arrayPanelsToothChartOutline;
+		///<summary>FB-4f: the ratio the frame shows while the grip is dragged, laid out when the drag ends.</summary>
+		private double _ratioToothChartDragged;
+		///<summary>FB-4f: true once the drag has moved the frame; a click without a move changes nothing.</summary>
+		private bool _isToothChartDragMoved;
 		#endregion Fields - tooth chart size
 
 		///<summary>Called by the main window when a second module is shown beside Chart or no longer is (FB-2c 5.11).</summary>
@@ -160,6 +169,7 @@ namespace OpenPmsDental {
 			_panelToothChartGrip.MouseDown+=panelToothChartGrip_MouseDown;
 			_panelToothChartGrip.MouseMove+=panelToothChartGrip_MouseMove;
 			_panelToothChartGrip.MouseUp+=panelToothChartGrip_MouseUp;
+			_panelToothChartGrip.MouseCaptureChanged+=panelToothChartGrip_MouseCaptureChanged;
 			_panelToothChartGrip.DoubleClick+=panelToothChartGrip_DoubleClick;
 			_toolTipToothChartGrip=new ToolTip();
 			_toolTipToothChartGrip.SetToolTip(_panelToothChartGrip,Lan.g(this,"Drag to resize the tooth chart. Double-click for its usual size."));
@@ -188,6 +198,12 @@ namespace OpenPmsDental {
 			//The module may have been resized since its last layout (its anchors moved the parts): lay out again so the drag starts from the
 			//places the layout gives now.
 			LayoutControls();
+			if(_rectangleToothChartLayout.IsEmpty || _isToothChartHeld) {
+				return;
+			}
+			List<ToothChartPart> listParts=_listToothChartParts.ConvertAll(x => x.part);
+			_ratioToothChartDragged=ToothChartResize.Clamp(_ratioToothChart,ToothChartResize.GetRatioMaximum(_rectangleToothChartLayout,listParts,ClientSize));
+			_isToothChartDragMoved=false;
 			_isToothChartDragging=true;
 		}
 
@@ -199,23 +215,83 @@ namespace OpenPmsDental {
 			List<ToothChartPart> listParts=_listToothChartParts.ConvertAll(x => x.part);
 			double ratioMaximum=ToothChartResize.GetRatioMaximum(_rectangleToothChartLayout,listParts,ClientSize);
 			double ratio=ToothChartResize.Clamp(ToothChartResize.GetRatioForCorner(_rectangleToothChartLayout,pointCorner),ratioMaximum);
-			if(Math.Abs(ratio-Math.Min(_ratioToothChart,ratioMaximum))<0.002) {
+			if(Math.Abs(ratio-_ratioToothChartDragged)<0.002) {
 				return;
 			}
-			_ratioToothChart=ratio;
-			LayoutAfterSheet(LayoutSheet_GetMode(),_dictLayoutControls);
+			//FB-4f: only the frame moves; laying out the module at each step of the mouse lagged behind the pointer
+			_ratioToothChartDragged=ratio;
+			_isToothChartDragMoved=true;
+			ToothChart_ShowOutline(ratio);
 		}
 
 		private void panelToothChartGrip_MouseUp(object sender,MouseEventArgs e) {
+			ToothChart_EndDrag();
+		}
+
+		///<summary>FB-4f: the grip lost the mouse before it was let go (another window took it): the drag ends as if let go there.</summary>
+		private void panelToothChartGrip_MouseCaptureChanged(object sender,EventArgs e) {
+			ToothChart_EndDrag();
+		}
+
+		///<summary>FB-4f: the frame hidden and, when it moved, the module laid out once at its size, which is kept for the user.</summary>
+		private void ToothChart_EndDrag() {
 			if(!_isToothChartDragging) {
 				return;
 			}
 			_isToothChartDragging=false;
+			ToothChart_HideOutline();
+			if(!_isToothChartDragMoved) {
+				ToothChart_PlaceGrip();
+				return;
+			}
+			_ratioToothChart=_ratioToothChartDragged;
+			LayoutAfterSheet(LayoutSheet_GetMode(),_dictLayoutControls);
 			ToothChart_WriteRatio();
+		}
+
+		private void ToothChart_HideOutline() {
+			if(_arrayPanelsToothChartOutline==null) {
+				return;
+			}
+			for(int i=0;i<_arrayPanelsToothChartOutline.Length;i++) {
+				_arrayPanelsToothChartOutline[i].Hide();
+			}
+		}
+
+		///<summary>FB-4f: the frame at the tooth chart's size for the ratio, over the module, and the grip at its corner.</summary>
+		private void ToothChart_ShowOutline(double ratio) {
+			Rectangle rectangle=new Rectangle(_rectangleToothChartLayout.Location,ToothChartResize.GetChartSize(_rectangleToothChartLayout.Size,ratio));
+			if(_arrayPanelsToothChartOutline==null) {
+				_arrayPanelsToothChartOutline=new Panel[4];
+				for(int i=0;i<4;i++) {
+					Panel panel=new Panel();
+					panel.Name="panelToothChartOutline"+i;
+					panel.BackColor=UiTheme.Accent;
+					panel.Visible=false;
+					_arrayPanelsToothChartOutline[i]=panel;
+					LayoutManager.Add(panel,this);
+				}
+			}
+			int thickness=Math.Max(2,LayoutManager.Scale(2));
+			Rectangle[] arrayEdges=new Rectangle[] {
+				new Rectangle(rectangle.Left,rectangle.Top,rectangle.Width,thickness),
+				new Rectangle(rectangle.Left,rectangle.Bottom-thickness,rectangle.Width,thickness),
+				new Rectangle(rectangle.Left,rectangle.Top,thickness,rectangle.Height),
+				new Rectangle(rectangle.Right-thickness,rectangle.Top,thickness,rectangle.Height),
+			};
+			for(int i=0;i<4;i++) {
+				LayoutManager.Move(_arrayPanelsToothChartOutline[i],arrayEdges[i]);
+				_arrayPanelsToothChartOutline[i].Visible=true;
+				_arrayPanelsToothChartOutline[i].BringToFront();
+			}
+			int size=LayoutManager.Scale(12);
+			LayoutManager.Move(_panelToothChartGrip,new Rectangle(rectangle.Right-size,rectangle.Bottom-size,size,size));
+			_panelToothChartGrip.BringToFront();
 		}
 
 		private void panelToothChartGrip_DoubleClick(object sender,EventArgs e) {
 			_isToothChartDragging=false;
+			ToothChart_HideOutline();
 			_ratioToothChart=1;
 			LayoutAfterSheet(LayoutSheet_GetMode(),_dictLayoutControls);
 			ToothChart_WriteRatio();

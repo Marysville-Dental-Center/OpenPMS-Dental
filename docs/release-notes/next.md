@@ -10,7 +10,11 @@ the program sends, and when, in the [privacy statement](../privacy.md).
 
 ## So far
 
-Nothing yet.
+- **Print Progress Notes no longer closes the program** when the printer refuses to start a page (offline, unreachable, removed, or a
+  driver that gives no page): Chart says which printer refused and what to check. Any other print or preview whose printer refuses a page
+  shows a message and the program keeps running, with a crash report for support.
+- **Dragging the tooth chart is smooth:** a frame shows the new size while you drag, and the module is laid out once when you let go
+  (it was laid out at every step of the mouse, which lagged).
 
 ## To do before the release
 

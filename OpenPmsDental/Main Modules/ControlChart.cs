@@ -8248,7 +8248,19 @@ namespace OpenPmsDental {
 			}
 			printoutCounting.PrintDoc.PrintController=new PreviewPrintController();//dummy to ignore actual printing commands
 			printoutCounting.PrintDoc.PrintPage+=(sender,e) => _countPages++;//second event handler that also fires
-			printoutCounting.PrintDoc.Print();
+			try {
+				printoutCounting.PrintDoc.Print();
+			}
+			catch(Exception ex) when(ProgramEntry.IsPrinterFailure(ex)) {
+				//FB-4f (staff report, 2026-12-19: this closed the program): the printer passed the check above but refused a page, so neither the
+				//count nor the preview can be drawn. The preview draws its pages through the same printer, so it is not opened.
+				string printerName=printoutCounting.PrintDoc.PrinterSettings.PrinterName;
+				Logger.WriteLine("Print Progress Notes: the printer could not start a page: "+ex.GetType().Name+": "+ex.Message,"Printing");
+				MsgBox.Show(Lan.g(this,"The printer could not start a page, so the progress notes cannot be previewed or printed.")+"\r\n"
+					+Lan.g(this,"Printer:")+" "+printerName+" ("+ex.Message+")\r\n"
+					+Lan.g(this,"Check that the printer is on and can be reached, or choose another printer."));
+				return;
+			}
 			//done counting pages, so reset
 			_countPagesPrinted=0;
 			_isHeadingPrinted=false;

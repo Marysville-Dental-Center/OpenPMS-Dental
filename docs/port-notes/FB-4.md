@@ -90,6 +90,30 @@ columns), `FB5G` (a group note opened; both items on its menu; Open Group Note..
 G-FB4E (`FB4eGallery.cs`, `OPMS_FB4E_GALLERY`): the tooth chart at its largest, the row menu and the open note's menu, before (0.5) and
 after, at 100% and 150%; approved by the owner on 2026-12-19, its six after pictures are in approved.tsv.
 
+## FB-4f: a print crash and the tooth chart's drag
+
+Design section 9 ([fb4-revisions.md](../specs/fb4-revisions.md#9-fb-4f-a-print-crash-and-the-drag)), the owner's report of 2026-12-19.
+
+- **Print Progress Notes** (`ControlChart.Tool_Print_Click`): the page count's `Print()` catches a printer's failure
+  (`ProgramEntry.IsPrinterFailure`), logs it (`Logger.WriteLine`, subfolder `Printing`: the exception's type and message), names the printer
+  and what to check, and opens no preview.
+- **Every other print or preview** (`ProgramEntry`): the last-resort handler shows `GetPrintFailureText` for a printer's failure and keeps
+  the program running, after the crash report, as it does for the OpenPMS API's failures (FB-4e). `IsPrinterFailure`: `ArgumentException`
+  itself, `ExternalException` (with `Win32Exception`) or `InvalidPrinterException`, thrown in `System.Drawing` or GDI+'s interop
+  (`Windows.Win32`), with a `System.Drawing.Printing` frame on the stack.
+- **The drag** (`ControlChart.ToothChartSize.cs`): MouseMove moves a frame (four panels in `UiTheme.Accent`, through the layout manager,
+  2 px at 100%) and the grip; `ToothChart_EndDrag` (MouseUp, or the grip losing the mouse) hides it and lays the module out once. A press
+  without a move keeps the user's ratio (one saved on a larger screen is not cut to this one's room). The frame is four panels, not one
+  panel with a cut-out region: a control's `DrawToBitmap` ignores its region, so the gallery drew a filled block.
+
+Tests: `FB2Tests` `ApiFailureKeepsRunningTests` (a failure of GDI+ while a document prints keeps running; a `NullReferenceException`, an
+`ArgumentNullException`, or a drawing failure outside printing does not); `WindowChecksTests` `FB5T` (held at the module's corner: the
+chart keeps its size, the frame is at least 1.3 times wider; let go, the chart grows to it). In the real program on the synthetic dump at
+1920 by 1080: the frame 942 by 705 while dragged, the chart 942 by 705 after. Gallery G-FB4F (`FB4eGallery.cs`, `fb4f-dragging*`): the
+grip held at 1.6 times the usual size, before (laid out at that size) and after (the frame), at 100% and 150%. The gallery draws the
+module's toolbar over the top of the tooth chart, so its frame's top edge shows on the toolbar; in the program the frame is at the chart's
+top (FB5T's picture).
+
 ## Not as designed
 
 - **Enhance:** the design had the filters worked on the picture's shown size while the slider moves. Applying every setting to every

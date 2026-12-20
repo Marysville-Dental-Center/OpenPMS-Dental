@@ -3,7 +3,8 @@
 Package **FB-4**, the staff's third round of requests, after version 0.4. **Date:** 2026-12-15. **Status:** approved (owner, 2026-12-16: "Build
 it" for FB-4a and FB-4b; FB-4c as in section 4, with the owner's words there); built ([port note FB-4](../port-notes/FB-4.md)), its gallery
 G-FB4 approved by the owner on 2026-12-18. FB-4e ([section 8](#8-fb-4e-the-staffs-follow-up), the staff's report of 2026-12-19 after 0.5):
-fixes, built; its gallery G-FB4E approved by the owner on 2026-12-19.
+fixes, built; its gallery G-FB4E approved by the owner on 2026-12-19. FB-4f ([section 9](#9-fb-4f-a-print-crash-and-the-drag)): a crash
+when printing Progress Notes and the tooth chart's drag, the owner's choices of 2026-12-19.
 
 The requests (owner, 2026-12-15, quoted exactly):
 
@@ -175,3 +176,36 @@ Pictures at 100% and 150%, before (0.5's code) and after: the tooth chart at its
 its check measures the message box against the text. Tests: `ToothChartResizeTests` (the room at the right edge first, the lowest part
 giving up height), `ApiFailureKeepsRunningTests`, `ClaimEstimatesApiTests` (keys left out; a refusal shows the saved rows), and the program
 checks `FB5T`, `FB5G`, `FB5C`.
+
+## 9. FB-4f: a print crash and the drag
+
+The report (owner, 2026-12-19, quoted exactly): "I was clicking around the chart, and openpms crashed. Also, when draggin the tooth chart to
+be bigger or smaller, it lags, why?" With it, a picture of the error window: `System.ArgumentException: Parameter is not valid` in
+`Metafile..ctor`, under `PreviewPrintController.OnStartPage`, from Chart's **Print Progress Notes** (`ControlChart.Tool_Print_Click`).
+
+1. **Print Progress Notes closed the program.** Before its preview, Chart counts the pages by drawing them once through a preview of the
+   default printer. Each page of a preview is drawn on a picture Windows makes from the printer's device; a printer that is installed and
+   passes the program's printer check can still refuse it (offline, unreachable, removed, or a driver that gives no page), and GDI+ then
+   throws. Nothing caught it, so the last-resort handler ended the program. The code is Open Dental's; every print preview of the program
+   draws its pages the same way.
+   - **Chart's page count** catches the refusal, says which printer refused and what to do (turn it on, check it can be reached, or choose
+     another printer), logs it with the exception's type and message only, and opens no preview.
+   - **Any other print or preview** whose printer refuses a page, unhandled where it was made, is handled as FB-4e handles the OpenPMS
+     API's failures: the crash report is written, a message says the printer could not print or preview it and that the program keeps
+     running, and the program is not closed. It counts as a printer's failure when the exception is one the printer or GDI+ gives
+     (`ArgumentException`, `ExternalException` and its `Win32Exception`, `InvalidPrinterException`), thrown inside .NET's drawing code
+     (`System.Drawing`, or GDI+'s interop) while a document was printing (a frame of `System.Drawing.Printing` on the stack). A fault of the
+     program's own page drawing (a `NullReferenceException`, say) still ends the program, as every other exception does.
+   - The owner's choice offered counting the pages without the printer. It is not done: the preview draws its pages through the same printer
+     device, so a printer that refuses the count refuses the preview too, and a count made on another device could disagree with the pages
+     printed.
+2. **The drag lags.** Each step of the drag (any change of a fifth of a percent) laid out the whole module: the tooth chart drawn at its new
+   size, Progress Notes at a new width (each note wrapped again), treatment entry, Patient Info and the date slider. When one layout takes
+   longer than the mouse's steps, the steps queue and the chart trails the pointer. The owner chose (2026-12-19) "Outline, then lay out":
+   while the grip is dragged, a frame in the theme's accent colour (2 pixels at 100%, scaled) shows the chart's new size, and the grip moves
+   with its corner; the module is laid out once, when the grip is let go (or the drag ends otherwise, for example another window takes the
+   mouse). The size's limits are the same; a click without a move changes nothing; a double-click still gives the usual size.
+
+Tests: `ApiFailureKeepsRunningTests` (a printer's failure keeps the program running; a fault of the page drawing still ends it);
+`ToothChartResizeTests` unchanged (the limits); the program check `FB5T` (the drag shows the frame and lays out only at the end). Gallery
+G-FB4F: the tooth chart while its grip is dragged, before (laid out live) and after (the frame), at 100% and 150%.
