@@ -186,7 +186,9 @@ shape.
   so transcription stays with Whisper on the transcription host.
 - **Quote-checked drafts** (owner, 2026-12-19, "Quote-checked drafts"): each item of a draft, and each section of an ambient note,
   carries the words of the transcript it rests on (`Quotes`, verbatim). The API checks them against the transcript and marks the item
-  `Verified` true or false; it never drops an item. The review panel shows an unverified item marked (section 8).
+  `Verified` true or false; it never drops an item. The review panel shows an unverified item marked (section 8). Each quote carries its
+  character offset in the transcript and, from the segments' times the transcription service posts with the text (Whisper.net's
+  `SpeechSegment` start and end), its start in seconds, where **Play** starts.
 - **Fast output for chairside kinds** (owner, 2026-12-19, "On for chairside kinds"): treatment plan and completing-procedure drafts, which a
   provider waits for in the chair, ask for Anthropic's fast mode (faster output at a higher price), a speech setting for each kind in
   **Setup > Dictation**, kept by the API (its catalog of kinds); the other kinds stay at standard speed. A setting, so the practice can turn
@@ -319,7 +321,7 @@ A **speech** part in the OpenPMS API specification (the API's own repository des
 | Package | What | Needs |
 |---|---|---|
 | SCRIBE-0 | Whisper.net, the speech layer and the benchmark (**done**, 13.1) | |
-| SCRIBE-1 | The transcription service (the queue only: claim, transcribe, post the text, delete closed jobs' audio) and its setup (model, runtimes, hash check), dictation jobs through the API, recording to the share, the dictation bar, the review panel, My dictations, Setup > Dictation; plain transcripts into the clinical and procedure notes. At its start: Whisper.net's newest package (1.9.1 bundles whisper.cpp 1.8.5; whisper.cpp is at 1.9.6), and the benchmark run again with real voices, staff reading the synthetic scripts (no patient data) | The API's speech part (section 11): built, 22 operations in its `speech.yaml` |
+| SCRIBE-1 | The transcription service (the queue only: claim, transcribe, post the text with Whisper's timed segments, delete closed jobs' audio) and its setup (model, runtimes, hash check), dictation jobs through the API, recording to the share, the dictation bar, the review panel, My dictations, Setup > Dictation; plain transcripts into the clinical and procedure notes. At its start: Whisper.net's newest package (1.9.1 bundles whisper.cpp 1.8.5; whisper.cpp is at 1.9.6), and the benchmark run again with real voices, staff reading the synthetic scripts (no patient data) | The API's speech part (section 11): built, 22 operations in its `speech.yaml` |
 | SCRIBE-2 | The dental prompt and normalising; the readers for existing conditions and endodontic measurements | SCRIBE-1 |
 | SCRIBE-3 | Summaries and note templates: drafts through the OpenPMS API's Claude call, off until turned on | SCRIBE-1; the API's drafts operation |
 | SCRIBE-4 | Treatment plans and completing procedures: structured drafts, Open PMS's checks, the per-item review | SCRIBE-3 |
