@@ -2305,6 +2305,20 @@ need a stopgap until 0.5.1 (they wait on the work list until then), the owner: "
 build follows its mocks without a separate review, and the owner approves the built gallery with release 0.5.1, which is deployed in one
 step.
 
+## Scribing: diagnoses and treatment by CDT and the provider's words (2026-12-19)
+
+The owner: "Make the design for scribing more concrete for the part for recording diagnosis and treatment. If there are standards, use
+standard". Asked, as cards, after the standards were set out (CDT for procedures; ICD-10-CM, public domain, on dental claims; SNOMED CT's
+General Dentistry Diagnostic set; SNODENT under the ADA's licence):
+
+- How the spoken findings are coded: "Use CDT code and human language" (no diagnosis code from dictation).
+- A finding with no treatment planned: "Both" (a condition on the tooth chart and a line in the clinical note).
+- Whether every planned procedure needs an ICD-10-CM diagnosis: "No, need CDT because that's what claims send".
+- "Completed" said with no matching planned procedure: "This is an observation. Record it as a state in the chart." (existing work, never
+  a billed procedure).
+
+The design is [scribing.md](../specs/scribing.md), section 7.1 (section 14, decisions 15 to 18).
+
 ## Scribing refined: quote-checked drafts, fast output, caching, the model (2026-12-19)
 
 The owner asked the specification session to "refine the scribe design and see if there are new Anthropic APIs we can leverage for voice.

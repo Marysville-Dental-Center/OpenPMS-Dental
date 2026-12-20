@@ -22,10 +22,10 @@ same code that saves it when typed, with the usual note history and security log
 | Visit and clinical notes | Dictation | A note, or a summary of the dictation, in the note field it was started from | SCRIBE-1, SCRIBE-3 |
 | The practice's note templates (auto notes with prompts) | Dictation | The template's blanks filled (anesthetic, carpules, shade, materials) | SCRIBE-3 |
 | Perio charting | Live dictation, phrase by phrase | Probing depths, bleeding, suppuration, recession, mobility, furcation, filled as they are spoken | SCRIBE-5 |
-| Existing conditions (new-patient exam) | Dictation | Missing teeth and existing work on the tooth chart | SCRIBE-2 |
+| Existing conditions (new-patient exam) | Dictation | Missing teeth and existing work on the tooth chart (section 7.1) | SCRIBE-2 |
 | Endodontic measurements | Dictation | Working lengths per canal and reference points | SCRIBE-2 |
-| Treatment plans | Dictation | Planned procedures: tooth, surfaces, procedure code, priority | SCRIBE-4 |
-| Completing procedures | Dictation | The planned procedure set complete, its note filled | SCRIBE-4 |
+| Treatment plans | Dictation | Planned procedures: tooth, surfaces, CDT code, priority, the finding in the provider's words; a finding with no treatment a condition on the chart (section 7.1) | SCRIBE-4 |
+| Completing procedures | Dictation | The planned procedure set complete, its note filled; with no planned procedure, existing work on the chart (section 7.1) | SCRIBE-4 |
 | Next steps | Dictation | An appointment request, a task for the front desk, a referral | SCRIBE-6 |
 | Lab slips | Dictation | A lab case: restoration, material, shade, due date | SCRIBE-6 |
 | Prescriptions | Dictation | A prescription draft (sending stays with the eRx service, off until the office turns it on) | SCRIBE-6 |
@@ -200,6 +200,77 @@ shape.
   upload, message threads, managed agents or beta feature carries a transcript.
 - **Off until the office turns it on,** and only once the office's agreement with Anthropic covers patient information (section 15).
   Without it, the readers of section 6 and plain transcripts still work.
+
+### 7.1 Diagnoses and treatment, concretely (SCRIBE-2 and SCRIBE-4)
+
+The owner (2026-12-19): "Make the design for scribing more concrete for the part for recording diagnosis and treatment. If there are
+standards, use standard". What a provider says at the chair becomes records the program already has, coded by the standards the program
+already uses on claims; nothing new is stored. The owner's answers of the same day (section 14, decisions 15 to 18) shape it: findings are
+coded by **CDT and the provider's own words**, not by a diagnosis code system, and a procedure needs its CDT code, which is what claims
+send.
+
+**The standards**
+
+| What | Standard | Where it is kept |
+|---|---|---|
+| Teeth | ADA Universal numbering (permanent 1 to 32, primary A to T), stored as today; spoken in the practice's numbering (Universal, ISO 3950 / FDI, Palmer or Haderup, the preference `UseInternationalToothNumbers`) and converted by `Tooth.Parse` | `procedurelog.ToothNum`, `ToothRange`; missing teeth in `toothinitial` |
+| Surfaces | The ADA's letters M, O, I, D, B, F, L (V in Canada), tidied by `Tooth.SurfTidyFromDisplayToDb` | `procedurelog.Surf` |
+| Areas | The procedure code's treatment area (`TreatmentArea`: surface, tooth, tooth range, quadrant UR UL LL LR, sextant, arch U L, mouth) | `Surf` holds the quadrant, sextant or arch, as the Chart enters them |
+| Procedures and findings | **CDT**, the ADA's codes, from the practice's own procedure code list (its licensed copy; only codes not hidden), with the practice's own codes for conditions and existing work where it has them | `procedurelog.CodeNum` and its status |
+| What the provider found | The provider's own words, as said | The procedure's note (`procnote`) and the visit's clinical note |
+| Priority and prognosis | The practice's Treatment Priority and Prognosis lists (definitions), when they are said | `procedurelog.Priority`, `Prognosis` |
+
+**No diagnosis code from dictation** (the owner: "Use CDT code and human language"). The draft sets no ICD-10-CM, SNOMED CT or SNODENT
+code. A procedure's diagnosis codes stay what the program sets for any new procedure today (the procedure code's own diagnostic codes,
+else the practice's default), and staff change them in Edit Procedure as before; a payer that asks for one gets what it gets today.
+
+**What the provider says, and what it becomes.** Each item of a draft is one of four kinds:
+
+| Kind | Said, e.g. | Becomes |
+|---|---|---|
+| **Planned treatment** | "Plan MO composite on three, priority one." "Crown on fourteen, porcelain." "Scaling and root planing, upper right, four or more teeth." | A planned procedure (status TP, `DateTP` today, the dictating provider): the CDT code, tooth or area, surfaces, units, the priority and prognosis said, and the code's default treatment-plan note with what was said about it, the finding in the provider's words included ("MO caries into dentin"). |
+| **Completed treatment** | "Completed MO composite on three, two carpules lidocaine with epi, shade A2." | The planned procedure it matches (the same code, tooth and surfaces among the patient's planned procedures) set complete through the Chart's own Set Complete (its fee, estimates, permissions and the attachment prompt of CH-AUTO-3), with what was said as its procedure note (a new `procnote` row, signed as the Chart signs). Several matches: a question. **No match:** the owner, "This is an observation. Record it as a state in the chart": it is recorded as existing work (below), never as a completed, billed procedure; treatment done without a plan is completed in the Chart as today. |
+| **Existing work** (SCRIBE-2, the rule-based reader) | "Existing crown on fourteen." "Nineteen missing." "Root canal on thirty, done elsewhere." | Existing work as the Chart records it: a procedure of status Existing Other (`EO`, the default: work found at the exam) or Existing Current Provider (`EC`, when "done here" is said) with its CDT code, and missing teeth as the tooth chart marks them (`toothinitial`). |
+| **Finding with no treatment planned** | "Watch nineteen, incipient caries on the occlusal." | Both (the owner: "Both"): a **condition** on the tooth chart, a procedure of status Condition (`Cn`) with the practice's code for it (a setting, "Condition code for a finding without treatment", empty by default) and the words said as its note; and a line in the visit's clinical note. With no condition code set, only the line. |
+
+A finding said with a plan ("three MO caries into dentin, plan MO composite") is the planned item's own words, not a separate record.
+
+**The draft** (the API's structured output; one item):
+
+```
+{ "Kind": "PlannedTreatment",
+  "ToothNum": "3", "Surfaces": "MO", "Area": "",
+  "CodeNum": 1234, "Units": 1,
+  "PriorityDefNum": 501, "PrognosisDefNum": 0,
+  "Words": "MO caries into dentin",
+  "Note": "",
+  "Question": "",
+  "Quotes": [ { "Text": "three MO caries into dentin", "Offset": 118, "Start": 7.4 } ],
+  "Verified": true }
+```
+
+The lists the API sends with the request are the practice's own: its procedure codes (number, code, description, treatment area), its
+priority and prognosis definitions, the condition code, and the tooth numbering. The model chooses a code from them by number; it never
+writes one. `Words` is the provider's finding in their words, never rephrased. Anything it is unsure of comes back in `Question`
+("porcelain or zirconia?"), with no choice made.
+
+**The program's checks**, before anything is shown (each failure marks the item with the reason; nothing is dropped):
+
+- the tooth is valid in the practice's numbering (`Tooth.IsValidEntry`) and, for a primary tooth, the code allows one;
+- the area fits the code's treatment area: surfaces for a surface code, a tooth for a tooth code, a quadrant, sextant or arch, a tooth range
+  where the code allows it (`AreaAlsoToothRange`);
+- the surfaces are valid letters for the tooth (an incisal surface only on an anterior tooth);
+- the tooth is not missing or extracted on the chart (unless the code is for a missing tooth: an implant, a bridge pontic);
+- the code is in the practice's list and not hidden; where the practice's AutoCodes give the code from the tooth and the surfaces
+  (`AutoCodeItems.GetCodeNum`, the Chart's own rule), the program's code is used and the model's is only compared with it, a difference
+  marked;
+- a planned item already planned (the same code, tooth and surfaces) is marked as a duplicate;
+- every item has its CDT code (the owner: "need CDT because that's what claims send"); one without is a question until a code is chosen.
+
+**The review** (section 8): each item a line with its kind, tooth, CDT code and description, surfaces, the provider's words, priority; the
+quotes it rests on; its marks. Correcting uses the program's own pickers (the procedure code list, the definitions). Only ticked items are
+saved, through the Chart's usual code and its permissions (`TreatPlanEdit` for planned treatment, `ProcComplCreate` for completing, the
+Chart's permission for existing work and conditions), with the usual security log entries.
 
 ## 8. The screens
 
@@ -474,6 +545,11 @@ Recorded in [owner-questions.md](../decisions/owner-questions.md), "The CRM and 
 13. **The model** (2026-12-19): "Opus 5.5 only" (section 7): no cheaper model is measured.
 14. **Cached instructions and lists; when** (2026-12-19): "Confirm; after 0.5.1 (Recommended)" (section 7; SCRIBE-1 starts after
     release 0.5.1).
+15. **How findings are coded** (2026-12-19): "Use CDT code and human language" (section 7.1: no diagnosis code from dictation).
+16. **A finding with no treatment planned** (2026-12-19): "Both" (a condition on the chart and a line in the clinical note).
+17. **A diagnosis code required?** (2026-12-19): "No, need CDT because that's what claims send" (every item has its CDT code).
+18. **"Completed" with no planned procedure** (2026-12-19): "This is an observation. Record it as a state in the chart." (existing work,
+    never billed).
 
 ## 15. Questions for the owner
 
