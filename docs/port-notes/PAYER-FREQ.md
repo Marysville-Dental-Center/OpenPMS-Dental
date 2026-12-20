@@ -33,8 +33,9 @@ Settings (1.4): nothing to add; `Workflow.PayerHistory.*` come from the API's se
   inside the line at 100% (`WindowToOpen_EveryWindowName_FitsAt100And150`); it opens the page under that node, Frequency Limitations,
   where Freq Limit is.
 - **The API's override** is recognised by an `InsEstTotalOverride` of 0 with its note, "Frequency limit ..." (the format agreed with the
-  API's session: "Frequency limit 2 per 3 years, last 03/04/2025, per the payer"), in the remark (`Remarks`), where the API writes it (its session,
-  2026-12-20: every recompute rewrites `EstimateNote`). The row also accepts the note in `EstimateNote` (the short form starts where
+  API's session: "Frequency limit 2 per 3 years, last 03/04/2025, per the payer"), in the remark (`Remarks`), where the API writes it as the first line,
+  before any remark already there (its session, 2026-12-20: every recompute rewrites `EstimateNote`); the row reads that line only, so
+  staff's own remarks stay out of the tooltip. The row also accepts the note in `EstimateNote` (the short form starts where
   "Frequency limit " starts, after any note of the program's), checked first; staff's own $0 with their own remark gets no reason.
   The program's limit needs the estimate's note "Frequency Limitation" and no override other than $0.
 - **One mark per appointment:** owing ("$") wins over a line to check ("?"). The mark is drawn after the view's upper right elements, so it

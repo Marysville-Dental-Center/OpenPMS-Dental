@@ -49,9 +49,12 @@ namespace OpenPmsDentalBusiness {
 				string textApi=estimateNote.Substring(indexStart).Trim();
 				return (GetShort(textApi),estimateNote.Trim());
 			}
-			string remarks=(claimProc.Remarks??"").Trim();
-			if(remarks.StartsWith(NoteApiStart,StringComparison.Ordinal)) {
-				return (GetShort(remarks),remarks);
+			//The API writes its reason as the first line of the remark, before any remark already there (DELTA-FREQ, 2026-12-20): only that line.
+			string remarks=(claimProc.Remarks??"").TrimStart();
+			int indexLineEnd=remarks.IndexOfAny(new[] { '\r','\n' });
+			string lineFirst=(indexLineEnd<0 ? remarks : remarks.Substring(0,indexLineEnd)).Trim();
+			if(lineFirst.StartsWith(NoteApiStart,StringComparison.Ordinal)) {
+				return (GetShort(lineFirst),lineFirst);
 			}
 			return null;
 		}

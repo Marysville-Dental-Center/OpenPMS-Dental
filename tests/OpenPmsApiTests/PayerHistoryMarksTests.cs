@@ -58,6 +58,15 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
+		public void Row_TheApisOverride_TheRemarksFirstLineOnly() {
+			TpFrequencyReason tpFrequencyReason=TpFrequencyReason.Get(Estimate(insEstTotalOverride:0,remarks:NoteYears+"\r\nPatient asked about the cost"),null);
+			Assert.AreEqual(" - Frequency limit 2 per 3 years",tpFrequencyReason.Suffix,"the API's line before staff's remark");
+			Assert.AreEqual("Primary: "+NoteYears,tpFrequencyReason.ToolTip,"staff's own remark stays out of the tooltip");
+			Assert.AreEqual("",TpFrequencyReason.Get(Estimate(insEstTotalOverride:0,remarks:"Patient asked about the cost\r\n"+NoteYears),null).Suffix,
+				"the API's reason is only ever the first line");
+		}
+
+		[TestMethod]
 		public void Row_ZeroForFrequency_WhateverShowMaxDed() {
 			Assert.IsTrue(TpFrequencyReason.IsZeroForFrequency(Estimate(insEstTotalOverride:0,remarks:NoteYears)),"the API's $0 in the remark");
 			Assert.IsTrue(TpFrequencyReason.IsZeroForFrequency(Estimate(NoteYears,insEstTotalOverride:0)),"the API's $0 in the estimate's note");

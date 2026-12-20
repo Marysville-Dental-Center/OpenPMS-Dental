@@ -97,6 +97,10 @@ picture, the code groups shown as their JSON, read only). WPF draws nothing on a
 before pictures from the tree before this package with this file added, and made into the gallery with `tools\New-UiGallery.ps1`
 before the owner sees it. Not approved yet; no rows of approved.tsv.
 
+Drawn on a connected desktop on 2026-12-20 (before: a clean tree at e3f811f3b with the gallery file added). The audit before the owner's
+review fixed the code groups grid: its Seat codes column, dynamic, came out a few pixels wide with one character a line; it now has a
+fixed 240 (the rest of the grid's 801 inside its scroll bar).
+
 ## Not done here
 
 - The how-to guide "A crown claim waiting for the seat" (section 8) covers the whole feature; it is written with SEAT-DATE-2's

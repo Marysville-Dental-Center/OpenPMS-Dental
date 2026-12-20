@@ -185,6 +185,16 @@ namespace OpenPmsApi.Tests {
 			CollectionAssert.AreEqual(new[] { (RecordKind.Claim,456L),(RecordKind.Patient,2L) },listReferences.Select(x => (x.Kind,x.Num)).ToArray());
 		}
 
+		[TestMethod]
+		public void DbmLog_NewClaimFromInvalidClaimNum_StoresThePatientsId() {
+			//A log stores ids, never a patient's name (owner, 2026-12-20); the maintenance window's own result lines keep the name.
+			string source=ClaimsReviewFailureTests.ReadSource("OpenPmsDentalBusiness","Data Interface","DatabaseMaintenances.cs");
+			StringAssert.Contains(source,
+				"\"Added new claim from ClaimProcWithInvalidClaimNum. \"+RecordReferenceText.Of(RecordKind.Patient,claim.PatNum)");
+			Assert.IsFalse(source.Contains("ClaimProcWithInvalidClaimNum. {patient.PatNum} - {patient.GetNameFL()}"),"no name in the log");
+			Assert.AreEqual("patient #2",RecordReferenceText.Of(RecordKind.Patient,2));
+		}
+
 		private sealed class FakeTime:TimeProvider {
 			private DateTimeOffset _dateTimeNow=new DateTimeOffset(2026,12,20,9,0,0,TimeSpan.Zero);
 

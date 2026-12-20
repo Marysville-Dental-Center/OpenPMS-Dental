@@ -54,6 +54,9 @@ Every text the program writes that names a record now carries its reference, wri
   recurring charges, payment plan guarantors, the superfamily disbanded, Rx from a procedure group, the capture recovery's assign, reassign
   and discard) write "patient #N". Old entries are never rewritten. Employee, referral and user names stay as they are.
 
+- **The Database Maintenance log** (dbmlog), a log: "Added new claim from ClaimProcWithInvalidClaimNum. patient #N", without the name
+  (Open Dental wrote "N - First Last"); the maintenance window's own result lines, which the administrator reads, keep the name.
+
 ## Deviations from Open Dental
 
 - The Audit Trail shows its entries as stored: the owner, 2026-12-20: "Things that staff see directly should have names, and IDs are too

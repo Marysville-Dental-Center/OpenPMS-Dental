@@ -19,6 +19,8 @@ namespace OpenPmsDental {
 	public partial class FrmProcedureCodeGroups:FrmODBase {
 		private const int WidthName=160;
 		private const int WidthPrepCodes=380;
+		///<summary>The rest of the grid's 801 inside its scroll bar. A fixed width: the dynamic one came out a few pixels wide in the window (G-SEAT-DATE-3).</summary>
+		private const int WidthSeatCodes=240;
 		private readonly string _title;
 		private readonly bool _isEditable;
 		private readonly Func<List<string>>? _funcPickCodes;
@@ -77,7 +79,7 @@ namespace OpenPmsDental {
 			gridGroups.Columns.Clear();
 			gridGroups.Columns.Add(new GridColumn("Name",WidthName) { IsEditable=_isEditable });
 			gridGroups.Columns.Add(new GridColumn("Preparation codes",WidthPrepCodes) { IsEditable=_isEditable });
-			gridGroups.Columns.Add(new GridColumn("Seat codes",120) { IsEditable=_isEditable,IsWidthDynamic=true });
+			gridGroups.Columns.Add(new GridColumn("Seat codes",WidthSeatCodes) { IsEditable=_isEditable });
 			gridGroups.ListGridRows.Clear();
 			HashSet<int> hashSetProblemRows=new HashSet<int>(_listProblems.Select(x => x.GroupIndex));
 			for(int i=0;i<_procedureCodeGroupsEditor.Rows.Count;i++) {

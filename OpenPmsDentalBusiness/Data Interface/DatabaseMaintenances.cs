@@ -3530,15 +3530,9 @@ namespace OpenPmsDentalBusiness {
 							//Security.CurUser.UserNum gets set on MT by the DtoProcessor so it matches the user from the client WS.
 							claim.SecUserNumEntry=Security.CurUser.UserNum;
 							Crud.ClaimCrud.Insert(claim,true);//Allows us to use a primary key that was "used".
-							Patient patient=listPatients.Find(x => x.PatNum==claim.PatNum);
-							if(patient is null){
-								patient=new Patient();
-								patient.PatNum=claim.PatNum;
-								patient.FName="";
-								patient.LName="";
-							}
+							//NAMES-2: a log stores ids, never a patient's name ("Names where staff look, IDs where Claude reads", owner, 2026-12-20).
 							listDbmLogs.Add(new DbmLog(Security.CurUser.UserNum,claim.ClaimNum,DbmLogFKeyType.Claim,DbmLogActionType.Insert,
-								methodName,$"Added new claim from ClaimProcWithInvalidClaimNum. {patient.PatNum} - {patient.GetNameFL()}"));
+								methodName,"Added new claim from ClaimProcWithInvalidClaimNum. "+RecordReferenceText.Of(RecordKind.Patient,claim.PatNum)));
 						}
 						Crud.DbmLogCrud.InsertMany(listDbmLogs);
 						if(listClaimProcs.Count>0 || verbose) {
