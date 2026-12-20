@@ -2416,6 +2416,13 @@ and 150%), asked on a card: "Approve".
 The owner: "In the Claim Edit window, when it says "The request is not valid", it need to provide more information about what's not
 valid." No card: the request says what to do ([fb4-revisions.md](../specs/fb4-revisions.md#11-fb-4h-what-is-not-valid)).
 
+## Gallery pictures without a desktop (2026-12-20)
+
+The owner: "For making galleries for review, why does some screenshot doesn't need desktop but some need? can you close this gap?" WPF
+pictures need a display, which a disconnected Remote Desktop session lacks; a route through XPS and Windows' XPS rasterizer draws them
+without one. Asked on a card whether to build it, the owner: "no, capture your invetigation". Recorded in
+[the report](../reports/2026-12-20-gallery-pictures-without-a-desktop.md); nothing built.
+
 ## G-PATNUM: the patient number first in Family (2026-12-20)
 
 On the gallery's approval card, the owner: "patinet number needs to be more obvious, should be the first one, then patient last name and so
