@@ -2545,6 +2545,8 @@ want to hang patient name everywhere for easy consumption. Why use patient numbe
 stored text holds the number (a name that changes reads right in old entries, the text is copied to exports, printouts and logs, and the
 screen shows a name only to a user who may see that patient): "Audit trail store ids". New entries store "patient #N"; old entries are
 never rewritten; employee, referral and user names stay. A deviation from Open Dental, recorded in the package's port note.
+Then: "You can change existing od behavior to store ids": every text inherited from Open Dental that stores a record's name (Audit Trail,
+tasks, notes) may be changed to store its id in the same form, each a deviation recorded in the port note.
 
 ## G-SEAT-DATE and G-IMG-CAMBUTTON approved (2026-12-20)
 
