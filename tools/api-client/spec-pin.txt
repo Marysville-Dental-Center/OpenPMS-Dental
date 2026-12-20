@@ -67,8 +67,11 @@
 # SeatHeldClaimNums, listClaimSeatHolds, releaseClaimSeatHold, waitClaimSeatHold, 409 claim_seat_held; docs/specs/seat-date-claims.md).
 # SEAT-DATE follow-up to a99cdec with listClaimSeatHolds' References (the hold's patient and claim, named; 909310e) and saveClaimEdit
 # keeping a waiting claim's stored status (U for the primary, H behind it); a99cdec adds only the payer's maximums' descriptions.
+# PAYER-FREQ to edad3af with the payer's history and frequency limits before a visit (feature PayerHistory on /workflow/jobs:
+# listWorkflowFrequencyChecks, readWorkflowFrequencyCheck, the event workflow.frequencycheck.updated, Action OpenTreatPlan and SetupWindow
+# PreferencesTreatPlan; c292bee, 29015f8; docs/specs/payer-history-frequencies.md); edad3af adds only the Workflow.Reminders.DirectionsLink setting.
 # Move the pin to the first tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
-commit=a99cdecda47c7ea80b6f8fb08d14fc8cc0f47871
+commit=edad3affb852d8e3cd987c3876b8a002746a737f
 version=1.0.0-draft
-bundle-sha256=577ed4e813d49b008f0cbf3e2ac0a6f3b335f18696e1361bdaa2afe98b1ecb24
+bundle-sha256=670ed7a3ca0d50381689e08674e202a1eae59efef3e500e0b601a59a9e9eace6

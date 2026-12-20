@@ -848,6 +848,9 @@ namespace OpenPmsDental.UI{
 			//this logic is a little different than mouse down for now because on the first click of a 
 			//double click, an appointment control is created under the mouse.
 			if(SelectedAptNum>0) {//on appt
+				if(TryPayerHistoryMarkDoubleClick()) {//PAYER-FREQ: a "$" mark opens the Treatment Plan module (ControlApptPanel.PayerHistory.cs)
+					return;
+				}
 				//on mousedown, we didn't check this
 				Appointment appt=Appointments.GetOneApt(SelectedAptNum);
 				if(appt==null) {
@@ -3661,6 +3664,7 @@ namespace OpenPmsDental.UI{
 				pointDraw=DrawElement(g,elementI,pointDraw,ApptViewCur.StackBehavUR,ApptViewAlignment.UR,dataRoww,ListApptViewItemRowElements,widthAppt,heightAppt);
 				elementI++;
 			}
+			pointDraw=DrawPayerHistoryMark(g,pointDraw,dataRoww,widthAppt,heightAppt);//PAYER-FREQ: "$" or "?", in ControlApptPanel.PayerHistory.cs
 			Plugins.HookAddCode(null,"OpenDentBusiness.UI.ApptSingleDrawing.DrawEntireAppt_UR",dataRoww,g,pointDraw);
 			#endregion
 			#region LR
@@ -5062,6 +5066,7 @@ namespace OpenPmsDental.UI{
 						continue;
 				}
 			}
+			y=DrawBubblePayerHistory(g,fontBubble,dataRow,x,y,_rectangleBubble.Width);//PAYER-FREQ: the payer history line, in ControlApptPanel.PayerHistory.cs
 			#endregion infoBubble Text
 			if(isNameWrapping) {
 				rectanglePict.Y=(int)imageOffset;//change the y position if the name wrapped

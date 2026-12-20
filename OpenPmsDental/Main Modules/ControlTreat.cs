@@ -94,6 +94,7 @@ namespace OpenPmsDental{
 			Logger.LogToPath("Ctor",LogPath.Startup,LogPhase.Start);
 			InitializeComponent();// This call is required by the Windows.Forms Form Designer.
 			PredetInitialize();//PREDET-2: the Predet column's events, in ControlTreat.Predet.cs
+			PayerFreqInitialize();//PAYER-FREQ: the description cell's frequency-limit note, in ControlTreat.PayerHistory.cs
 			ToolBarMain.SetImageListIcons(ArrayIconsImageList);//UI-9b-1: the list of icons (program links and plug-ins add to it)
 			Font=LayoutManagerForms.FontInitial;
 			Logger.LogToPath("Ctor",LogPath.Startup,LogPhase.End);
@@ -626,6 +627,7 @@ namespace OpenPmsDental{
 				return;
 			}
 			GridRow row;
+			PayerFreqClear();//PAYER-FREQ
 			for(int i=0;i<_listTpRowsMain.Count;i++){
 				row=new GridRow();
 				for(int j=0;j<listDisplayFields.Count;j++) {
@@ -688,6 +690,7 @@ namespace OpenPmsDental{
 								description+="\nTax Est: "+_listTpRowsMain[i].TaxEst.ToString("F");
 							}
 							row.Cells.Add(description);
+							PayerFreqAddToolTip(row,_listTpRowsMain[i].DescriptionToolTip);//PAYER-FREQ: each plan's whole frequency-limit note
 							break;
 						case "Fee":
 							if(checkShowFees.Checked) {

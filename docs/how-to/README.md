@@ -44,6 +44,7 @@ reference when you need more. The screenshots show fictional data only.
 | [Set visits on procedure buttons](set-visits-on-procedure-buttons.md) | A button's codes given visits, so plans made with several buttons come out in visit order |
 | [See which treatment options a patient declined](see-declined-treatment-options.md) | The saved plans a patient declined by signing another option, labelled in the Treatment Plan module |
 | [Find a patient by a claim number](find-a-patient-by-claim-number.md) | The payer's claim number, or the one Open PMS sent, typed in Select Patient's Claim Number |
+| [Know what the payer allows before a visit](know-what-the-payer-allows-before-a-visit.md) | Visits where the patient owes for a procedure over the payer's frequency limit marked in the Appointments module, the reason on the Treatment Plan row, and the payer's history read again from Edit Appointment |
 | [A crown claim waiting for the seat](send-a-crown-claim-dated-on-the-seat.md) | A crown, bridge or denture claim kept until the seat code is completed, then dated on the seat and sent; Keep Waiting, Send on Prep Date and Date on Seat |
 | [Choose Initial or Replacement on a claim](choose-initial-or-replacement-on-a-claim.md) | A crown, bridge or denture marked Initial or Replacement in Edit Claim, kept on its procedures for the paper and electronic claim |
 | [Enter an insurance payment in Edit Claim](enter-a-claim-payment.md) | What the insurance paid typed into the claim's procedure list, then saved |

@@ -548,6 +548,15 @@ namespace OpenPmsDentalBusiness {
 						row.Description+=" - "+Lans.g(_translationString,"Over Annual Max");
 					}
 				}
+				else {//PAYER-FREQ (payer-history-frequencies.md 1.5): why insurance is $0 for a frequency limit, as the discount plan's row says it
+					ClaimProc claimProcPriReason=_listPatPlans.Count>0
+						? ClaimProcs.GetEstimate(_listClaimProcs,listProceduresForTPs[i].ProcNum,insPlanPri.PlanNum,_listPatPlans[0].InsSubNum) : null;
+					ClaimProc claimProcSecReason=_listPatPlans.Count>1
+						? ClaimProcs.GetEstimate(_listClaimProcs,listProceduresForTPs[i].ProcNum,insPlanSec.PlanNum,_listPatPlans[1].InsSubNum) : null;
+					TpFrequencyReason tpFrequencyReason=TpFrequencyReason.Get(claimProcPriReason,claimProcSecReason,x => Lans.g(_translationString,x));
+					row.Description+=tpFrequencyReason.Suffix;
+					row.DescriptionToolTip=tpFrequencyReason.ToolTip;
+				}
 				row.Prognosis=Defs.GetName(DefCat.Prognosis,PIn.Long(listProceduresForTPs[i].Prognosis.ToString()));
 				row.Dx=Defs.GetValue(DefCat.Diagnosis,PIn.Long(listProceduresForTPs[i].Dx.ToString()));
 				row.Fee=fee;
@@ -723,6 +732,8 @@ namespace OpenPmsDentalBusiness {
 		public string Surf;
 		public string Code;
 		public string Description;
+		///<summary>PAYER-FREQ: the description cell's tooltip, each plan's whole frequency-limit note (TpFrequencyReason); empty for none.</summary>
+		public string DescriptionToolTip="";
 		public string Prognosis;
 		public string Dx;
 		public string ProcAbbr;

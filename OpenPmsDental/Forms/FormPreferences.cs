@@ -74,6 +74,8 @@ namespace OpenPmsDental {
 
 		#region Fields - Public
 		public int SelectedNode=0;
+		///<summary>PAYER-FREQ: a page under SelectedNode to show instead (its index among the node's pages), -1 for the node itself.</summary>
+		public int SelectedNodeChild=-1;
 		#endregion Fields - Public
 		
 		#region Constructor
@@ -130,6 +132,9 @@ namespace OpenPmsDental {
 			}
 			else {
 				treeMain.SelectedNode=treeMain.Nodes[SelectedNode];
+			}
+			if(SelectedNodeChild>=0 && SelectedNodeChild<treeMain.SelectedNode.Nodes.Count) {//PAYER-FREQ: a page under the node
+				treeMain.SelectedNode=treeMain.SelectedNode.Nodes[SelectedNodeChild];
 			}
 			if(ODBuild.IsDebug() && Environment.MachineName.ToLower().In("jordanhome","jordancryo")){
 				//_listPrefInfos=Prefs.GetAllPrefInfos();

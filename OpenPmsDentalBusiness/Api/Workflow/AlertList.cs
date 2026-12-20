@@ -119,6 +119,11 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		Appointment,
 		///<summary>ALERT-OPEN: OpenPatient (ActionKeys.PatNum), the Account module on the patient.</summary>
 		Patient,
+		///<summary>PAYER-FREQ (docs/specs/payer-history-frequencies.md, section 1.1): OpenTreatPlan (ActionKeys.PatNum; AptNum names the appointment
+		///it is about), the Treatment Plan module on the patient's active plan.</summary>
+		TreatPlan,
+		///<summary>PAYER-FREQ (section 1.2): SetupWindow PreferencesTreatPlan, Preferences on the Treatment Plan page where Freq Limit is.</summary>
+		SetupPreferencesTreatPlan,
 	}
 
 	///<summary>ALERT-OPEN (docs/specs/alert-open-targets.md, "Tabs by what to do"; owner, 2026-12-19, "By what to do"): the Alerts window's tabs,
@@ -226,6 +231,10 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 						return "Edit Appointment";
 					case AlertOpenKind.Patient:
 						return "the patient's Account";
+					case AlertOpenKind.TreatPlan:
+						return "Treatment Plan";
+					case AlertOpenKind.SetupPreferencesTreatPlan:
+						return "Preferences, Treat Plan - General";
 				}
 				return "";
 			}
@@ -370,6 +379,8 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		public const string ActionOpenSetup="OpenSetup";
 		public const string ActionOpenAppointment="OpenAppointment";
 		public const string ActionOpenPatient="OpenPatient";
+		///<summary>PAYER-FREQ: the action added 2026-12-19 within v1 (OpenPMS-Dental-API c292bee): the patient's treatment plan.</summary>
+		public const string ActionOpenTreatPlan="OpenTreatPlan";
 		///<summary>ALERT-OPEN: ActionKeys.SetupWindow's values (the specification's enum) and the kind each opens; compared exactly.</summary>
 		public static readonly IReadOnlyDictionary<string,AlertOpenKind> DictSetupWindows=new Dictionary<string,AlertOpenKind>(StringComparer.Ordinal) {
 			{ "Clearinghouses",AlertOpenKind.SetupClearinghouses },
@@ -389,6 +400,7 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			{ "FrontDeskDevices",AlertOpenKind.SetupFrontDeskDevices },
 			{ "EmailAddress",AlertOpenKind.SetupEmailAddress },
 			{ "TimeSynchronization",AlertOpenKind.SetupTimeSynchronization },
+			{ "PreferencesTreatPlan",AlertOpenKind.SetupPreferencesTreatPlan },//PAYER-FREQ (c292bee)
 		};
 		///<summary>ALERT-OPEN: the tabs' names, in AlertListTab's order.</summary>
 		public static readonly IReadOnlyList<string> ListTabNames=new[] { "All","Claims","Patients and appointments","Setup","Jobs and system" };
@@ -859,6 +871,8 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 					return GetTarget(AlertOpenKind.Appointment,workflowAlertActionKeys.AptNum,patNum);
 				case ActionOpenPatient:
 					return GetTarget(AlertOpenKind.Patient,workflowAlertActionKeys.PatNum,patNum);
+				case ActionOpenTreatPlan://PAYER-FREQ: without a PatNum, today's Open by Resource
+					return GetTarget(AlertOpenKind.TreatPlan,workflowAlertActionKeys.PatNum,patNum);
 			}
 			return null;
 		}
@@ -900,6 +914,7 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 					return AlertListTab.Claims;
 				case AlertOpenKind.Appointment:
 				case AlertOpenKind.Patient:
+				case AlertOpenKind.TreatPlan:
 				case AlertOpenKind.Payment:
 				case AlertOpenKind.CareCreditTransactions:
 				case AlertOpenKind.Provider://the radiology order list
@@ -922,6 +937,7 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 				case AlertOpenKind.SetupFrontDeskDevices:
 				case AlertOpenKind.SetupEmailAddress:
 				case AlertOpenKind.SetupTimeSynchronization:
+				case AlertOpenKind.SetupPreferencesTreatPlan:
 					return AlertListTab.Setup;
 			}
 			return AlertListTab.JobsSystem;//a run or a job, maintenance, supplies, a task, nothing

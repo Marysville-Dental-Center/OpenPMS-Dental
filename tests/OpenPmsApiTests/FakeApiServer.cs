@@ -129,6 +129,8 @@ namespace OpenPmsApi.Tests {
 		public FakeSchedulingRulesApi? SchedulingRules { get; set; }
 		///<summary>PREDET-2: the predeterminations this server serves, or null (none).</summary>
 		public FakePredeterminationsApi? Predeterminations { get; set; }
+		///<summary>PAYER-FREQ: the payer's history before a visit (FakePayerHistoryApi), served for /workflow/frequencychecks when a test gives it.</summary>
+		public FakePayerHistoryApi? PayerHistory { get; set; }
 		///<summary>OS-BILLING: the billing runs, the dynamic payment plans' charges and the card processors' credentials this server serves, or null
 		///(none).</summary>
 		public FakeBillingChargesApi? Billing { get; set; }
@@ -340,6 +342,7 @@ namespace OpenPmsApi.Tests {
 				FormsRules.AddToCapabilities(systemCapabilities);
 				SchedulingRules?.AddToCapabilities(systemCapabilities);
 				Predeterminations?.AddToCapabilities(systemCapabilities);
+				PayerHistory?.AddToCapabilities(systemCapabilities);
 				ProcedureAttachments?.AddToCapabilities(systemCapabilities);
 				Billing?.AddToCapabilities(systemCapabilities);
 				ProgramLinks?.AddToCapabilities(systemCapabilities);
@@ -363,6 +366,10 @@ namespace OpenPmsApi.Tests {
 			//CH-AUTO-3: the procedures' attachments, when a test gave the server them (FakeProcedureAttachmentsApi).
 			if(ProcedureAttachments!=null && path.StartsWith("/procedurelogs/",StringComparison.Ordinal)) {
 				return ProcedureAttachments.Answer(recordedRequest,method,path,GetUserNumOfSession(sessionNum));
+			}
+			//PAYER-FREQ: the payer's history, when a test gave the server it (FakePayerHistoryApi), before the rest of /workflow/.
+			if(PayerHistory!=null && path.StartsWith("/workflow/frequencychecks",StringComparison.Ordinal)) {
+				return PayerHistory.Answer(recordedRequest,method,path,GetUserNumOfSession(sessionNum));
 			}
 			//PREDET-2: the predeterminations, when a test gave the server them (FakePredeterminationsApi), before the rest of /workflow/.
 			if(Predeterminations!=null && path.StartsWith("/workflow/predeterminations",StringComparison.Ordinal)) {

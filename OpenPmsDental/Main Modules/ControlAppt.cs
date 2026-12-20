@@ -72,6 +72,7 @@ namespace OpenPmsDental {
 			Logger.LogToPath("Ctor",LogPath.Startup,LogPhase.Start);
 			InitializeComponent();
 			WireBlockoutDrag();//FB-2b-1
+			PayerHistoryInitialize();//PAYER-FREQ: the payer history marks, in ControlAppt.PayerHistory.cs
 			Font=LayoutManagerForms.FontInitial;
 			gridReminders.ContextMenuStrip=menuReminderEdit;
 			toolBarMain.SetImageListIcons(ArrayIconsImageList);//UI-9b-1: the list of icons (program links and plug-ins add to it)
@@ -3148,6 +3149,7 @@ namespace OpenPmsDental {
 			contrApptPanel.TableAppointments=table;
 			contrApptPanel.TableApptFields=Appointments.GetApptFields(contrApptPanel.TableAppointments);
 			contrApptPanel.TablePatFields=Appointments.GetPatFields(contrApptPanel.TableAppointments.Select().Select(x => PIn.Long(x["PatNum"].ToString())).ToList());
+			PayerHistoryRequestView(dateStart,dateEnd);//PAYER-FREQ: one read of the view's payer history (ControlAppt.PayerHistory.cs)
 		}
 
 		///<summary>Fills PatCur from the database. If a patient change occurs, any selected appointment will be cleared.</summary>

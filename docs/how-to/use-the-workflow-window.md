@@ -113,6 +113,10 @@ shows the job's last run beside them; **Create Adjustments** and **Change Ins Hi
 
 ![Scheduled Processes with the OpenPMS API running Ins Verify Batch and Recall Sync](../screenshots/howto-scheduled-processes-openpms-api.png)
 
+When the OpenPMS API also reads the payer's history and frequency limits, the insurance check does it before each visit: Edit
+Appointment has **Read Payer History** to ask again now, the Appointments module marks a visit where the patient owes ("$"), and the
+**Alerts** window lists it with **Open** to the Treatment Plan ([know what the payer allows before a visit](know-what-the-payer-allows-before-a-visit.md)).
+
 ### Recall Sync runs in the OpenPMS API
 
 The OpenPMS API keeps every patient's recalls: it adds and recalculates them after each completed procedure or appointment change, and its

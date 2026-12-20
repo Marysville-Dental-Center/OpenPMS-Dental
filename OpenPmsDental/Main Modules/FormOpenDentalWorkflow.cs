@@ -187,7 +187,8 @@ namespace OpenPmsDental {
 		///<summary>ALERTS-ONE: the Alerts window's Open on a workflow alert (AlertList.GetOpenTarget; the API session's answer A4): Payer Site Needs a
 		///Person (Claim Send), Claims to Send on Failed, Edit Payer (Carrier Edit), the Workflow window on Runs, or the job in Workflow Setup; OS-ALERTS:
 		///the maintenance board on an item, Supply Inventory on a supply, the Radiology Order List; ALERT-OPEN: OpenSetup's setup windows,
-		///OpenAppointment's Edit Appointment and OpenPatient's Account module (docs/specs/alert-open-targets.md).</summary>
+		///OpenAppointment's Edit Appointment and OpenPatient's Account module (docs/specs/alert-open-targets.md); PAYER-FREQ: OpenTreatPlan's Treatment
+		///Plan module and Preferences on Treat Plan's Frequency Limitations (docs/specs/payer-history-frequencies.md).</summary>
 		private void OpenWorkflowAlert(WorkflowAlert workflowAlert) {
 			AlertOpenTarget alertOpenTarget=AlertList.GetOpenTarget(workflowAlert);
 			try {
@@ -316,6 +317,10 @@ namespace OpenPmsDental {
 						LaunchPrerencesWithMenuItem(2);//Setup; the tree's Family - General
 						PollWorkflowAlertsSoon();
 						return;
+					case AlertOpenKind.SetupPreferencesTreatPlan://PAYER-FREQ: the tree's Treat Plan - General, its Frequency Limitations page (Freq Limit)
+						LaunchPrerencesWithMenuItem(4,0);//Setup
+						PollWorkflowAlertsSoon();
+						return;
 					case AlertOpenKind.SetupScheduledProcesses:
 						if(!Security.IsAuthorized(EnumPermType.Setup)) {//Setup > Advanced Setup
 							return;
@@ -387,6 +392,16 @@ namespace OpenPmsDental {
 							return;
 						}
 						GlobalFormOpenDental.GoToModule(EnumModuleType.Account,patNum:alertOpenTarget.Num);
+						return;
+					case AlertOpenKind.TreatPlan://PAYER-FREQ: OpenTreatPlan, the Treatment Plan module on the patient (its active plan)
+						if(!Security.IsAuthorized(EnumPermType.TPModule)) {
+							return;
+						}
+						if(Patients.GetLim(alertOpenTarget.Num)==null) {
+							MsgBox.Show(this,"This patient was not found. It may have been deleted or merged.");
+							return;
+						}
+						GlobalFormOpenDental.GoToModule(EnumModuleType.TreatPlan,patNum:alertOpenTarget.Num);
 						return;
 				}
 			}

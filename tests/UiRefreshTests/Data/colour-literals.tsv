@@ -147,6 +147,7 @@ OpenPmsDental/Forms/FormAdvertisingPostcardsSend.Designer.cs	labelDesignWarning	
 OpenPmsDental/Forms/FormAdvertisingPostcardsSend.Designer.cs	labelSandbox	ForeColor	Color.Red	1	a deliberate status colour: a warning, an error or a note in colour
 OpenPmsDental/Forms/FormAdvertisingPostcardsSetup.Designer.cs	labelSandbox	ForeColor	Color.Red	1	a deliberate status colour: a warning, an error or a note in colour
 OpenPmsDental/Forms/FormAllocationsSetup.Designer.cs	labelPermission	ForeColor	Color.DarkRed	1	a deliberate status colour: a warning, an error or a note in colour
+OpenPmsDental/Forms/FormApptEdit.PayerHistory.cs	(initializer)	BackColor	Color.Transparent	1	transparent: shows the colour behind it (its parent's token)
 OpenPmsDental/Forms/FormApptEdit.cs	butColor	BackColor	Color.FromArgb(0)	1	a colour swatch: the office's colour (content)
 OpenPmsDental/Forms/FormApptEdit.cs	checkASAP	ForeColor	Color.Red	1	a deliberate status colour: a warning, an error or a note in colour
 OpenPmsDental/Forms/FormApptEdit.cs	checkASAP	ForeColor	SystemColors.ControlText	1	a status colour's reset to the default text colour (Windows' ControlText, which every label and box draws in)

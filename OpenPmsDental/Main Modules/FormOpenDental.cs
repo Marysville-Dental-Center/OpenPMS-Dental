@@ -4940,12 +4940,13 @@ namespace OpenPmsDental{
 		}
 
 		///<summary>Checks setup permission, launches the PRefences window with the specified treeNode and then makes an audit entry.</summary>
-		private void LaunchPrerencesWithMenuItem(int selectedTreeNode) {
+		private void LaunchPrerencesWithMenuItem(int selectedTreeNode,int selectedTreeNodeChild=-1) {
 			if(!Security.IsAuthorized(EnumPermType.Setup)) {
 				return;
 			}
 			using FormPreferences formPreferences=new FormPreferences();
 			formPreferences.SelectedNode=selectedTreeNode;
+			formPreferences.SelectedNodeChild=selectedTreeNodeChild;//PAYER-FREQ: a page under the node (Treat Plan's Frequency Limitations)
 			if(formPreferences.ShowDialog()!=DialogResult.OK) {
 				return;
 			}

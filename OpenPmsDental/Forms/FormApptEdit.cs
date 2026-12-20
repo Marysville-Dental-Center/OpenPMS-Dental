@@ -462,6 +462,7 @@ namespace OpenPmsDental{
 			_isOnLoad=false;
 			Scheduling_Load();//SREL-1: a planned appointment's Scheduling tab, with an API address
 			Predet_Load();//PREDET-3: the note on the predeterminations of the appointment's procedures, with an API address
+			PayerHistory_Load();//PAYER-FREQ: Read Payer History and its line, when the OpenPMS API serves the payer's history
 			Plugins.HookAddCode(this,"FormApptEdit.Load_End",_patient,butText);
 			Plugins.HookAddCode(this,"FormApptEdit.Load_end2",_appointment);//Lower casing the code area (_end) is the newer pattern for this.
 			Plugins.HookAddCode(this,"FormApptEdit.Load_end3",_appointment,_patient);

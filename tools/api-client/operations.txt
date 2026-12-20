@@ -457,3 +457,6 @@ updateSecondaryClaimFees
 listClaimSeatHolds
 releaseClaimSeatHold
 waitClaimSeatHold
+# PAYER-FREQ (docs/specs/payer-history-frequencies.md; OpenPMS-Dental-API c292bee, 29015f8): the payer's history before a visit.
+listWorkflowFrequencyChecks
+readWorkflowFrequencyCheck

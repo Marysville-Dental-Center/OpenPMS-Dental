@@ -44,6 +44,12 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   status the claim has (Unsent, or Hold Until Prior Received for a secondary claim behind the primary); Claims to Send lists every such
   claim under **Waiting for Seat**, each patient named as the OpenPMS API names it; New Claim opens each claim it made in turn. See
   [A crown claim waiting for the seat](../how-to/send-a-crown-claim-dated-on-the-seat.md).
+- **Know what the payer allows before a visit** (with an OpenPMS API that reads the payer's history and frequency limits): the
+  Appointments module marks a visit where the patient owes for a procedure over its limit ("$", double-click for the Treatment Plan) or
+  one to check by hand ("?"), with a line in the bubble; a Treatment Plan row at $0 for a limit says why on its description (on printed,
+  e-mailed and signed plans too), each plan's note in its tooltip; Edit Appointment has **Read Payer History** with a line saying when it
+  was read and what the patient owes; the Alerts window's **Open** goes to the Treatment Plan or to Freq Limit's preferences page. See
+  [Know what the payer allows before a visit](../how-to/know-what-the-payer-allows-before-a-visit.md).
 
 ## To do before the release
 

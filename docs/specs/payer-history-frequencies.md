@@ -6,7 +6,7 @@ writes them into the program's own model: Insurance History records and the plan
 the estimates, so the treatment plan shows what the patient will owe: nothing when no limit is met, the fee (less a PPO
 write-off) for a line over its limit. This is the design of the program's part: what staff see and do.
 
-## Status: designed 2026-12-20, confirmed by the owner 2026-12-20, building for 0.5.2
+## Status: designed 2026-12-20, confirmed by the owner 2026-12-20, built 2026-12-20 for 0.5.2 ([port note](../port-notes/PAYER-FREQ.md))
 
 - **The API's part** is designed in OpenPMS-Dental-API-Service `docs/delta-history-frequencies.md` (section 16 is this
   document's brief, section 17 the owner's answers); the specification is OpenPMS-Dental-API c292bee and 29015f8:
