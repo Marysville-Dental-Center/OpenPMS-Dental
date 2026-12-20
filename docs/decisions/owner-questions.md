@@ -2427,6 +2427,23 @@ whether to make a fix release for the Treatment Plan crash: "Wait for the next v
 G-FB4E (the tooth chart at its largest, the group note menus, before and after at 100% and 150%): "Approve". Its six after pictures are
 rows of approved.tsv.
 
+## Prosthetic claims dated on the seat (SEAT-DATE) (2026-12-19)
+
+The owner, in the OpenPMS API's sessions (relayed, and confirmed here on a card the same day): the payer "pays for Crowns, Bridges, and
+dentures and such on the day of delivery, not on the day of preparation. So, for crowns and bridges, the CDT code I use as preparation
+(day 1), and a no fee code for Crown Seat (Day 2). Technically, The claim for these types of procedures, specifically that code, needs to
+be submitted on the 'seat date', not the 'preparation date'." Then: "What you should do, is use the no fee code date as the procedure date
+in these cases". On cards there: which date "Claim only" (the chart and ledger keep the preparation date); until the seat "Hold, then
+auto-send"; payers "[the payer] only"; when "Always"; the code groups, all four offered; never seated, "No seat booked, or missed"; past
+claims "Leave them". The design's seven questions, each "(Recommended)": a [the payer's] secondary behind another payer's primary "Wait for the
+seat"; two units seated on different days "Each when seated"; a seat code with no tooth "All of its group"; the code lists "Accept all";
+a held claim's status changed by hand "Refuse; use Send on Prep Date"; New Claim with a held part "Open both claims"; the rule turned off
+while claims wait "Keep waiting".
+
+Asked here whether to confirm the seven answers: "Confirm all seven (Recommended)". Asked when to do the program's part: "Design and
+coordinate with the clearinghouse session for building". Design: [seat-date-claims.md](../specs/seat-date-claims.md); the API's part is in
+OpenPMS-Dental-API-Service `docs/seat-date-claims.md` (specification OpenPMS-Dental-API 003f1f2, 29d54a2).
+
 ## G-RPT-PERIOD and G-FB4 approved (2026-12-18)
 
 Asked on a card what "ok, build it" meant after the links to both galleries: "Approve both galleries". G-RPT-PERIOD, any period on every
