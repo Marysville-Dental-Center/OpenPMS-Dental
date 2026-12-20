@@ -6,7 +6,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text;
 using OpenPmsDentalBusiness.Api;
 
 namespace OpenPmsDentalBusiness {
@@ -60,18 +59,6 @@ namespace OpenPmsDentalBusiness {
 			RecordNameBook recordNameBook=RecordNameText.ReadNames(apiException.References,funcReadNames);
 			string numbers=RecordNameText.GetNumbersLine(apiException.References,recordNameBook);
 			return RecordNameText.Render(text,apiException.References,recordNameBook,isShort:false).Text+(numbers=="" ? "" : "\r\n"+numbers);
-		}
-
-		///<summary>The problem's field errors under its title, one line each: "Claim.ClinicNum: a key, or null (invalid_key)", the field alone with its
-		///code when the API gave no message; "" when it had none (as Setup's settings windows show them, ApiSettingsEditor.GetSaveProblem): for Edit
-		///Claim's writes (ClaimsEditRouted), after GetUserText. The log names them by field and code only (ApiException.ToLogLine).</summary>
-		public static string GetFieldErrorLines(ApiException apiException) {
-			StringBuilder stringBuilder=new StringBuilder();
-			foreach(ApiFieldError apiFieldError in apiException.FieldErrors) {
-				stringBuilder.Append("\r\n"+apiFieldError.Field+(apiFieldError.Message=="" ? "" : ": "+apiFieldError.Message)
-					+(apiFieldError.Code=="" ? "" : " ("+apiFieldError.Code+")"));
-			}
-			return stringBuilder.ToString();
 		}
 
 		///<summary>CLAIMS-MOVE-4: the program's claim creation through createClaimsFromProcedures, its questions asked through funcAsk; the claims it

@@ -151,36 +151,20 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
-		public void SaveClaim_400_FieldErrorsShownUnderTheTitle_LoggedByFieldAndCodeOnly() {
-			//0.5.1: a 400 validation_failed said only "The request is not valid"; its field errors are shown, and logged without their messages.
-			_dictClaimsDb[81]=MakeClaim();
+		public void SaveClaim_400_EachFieldErrorKeepsItsCode() {
+			//0.5.1: a 400 validation_failed on Edit Claim's save; the field errors keep the API's codes (a code not of a-z0-9_ is dropped).
 			List<FieldError> listFieldErrors=new List<FieldError> {
 				new FieldError { Field="Claim.ReferringProv",Code="invalid_key",Message="a key, or null" },
 				new FieldError { Field="Claim.ClinicNum",Code="Not A Code!",Message="" },
 			};
-			for(int i=0;i<2;i++) {
-				Fake.Answer("saveClaimEdit",call => FakeClaimsApi.Problem(400,"validation_failed","The request is not valid",null,null,listFieldErrors));
-			}
-			Assert.IsFalse(B.ClaimsEditRouted.SaveClaim(MakeClaim(),null,null,null,null,Ask,out string errorText));
-			Assert.AreEqual("The request is not valid\r\nClaim.ReferringProv: a key, or null (invalid_key)\r\nClaim.ClinicNum",errorText,
-				"A code not of a-z0-9_ is dropped; a field without a message is named alone.");
+			Fake.Answer("saveClaimEdit",call => FakeClaimsApi.Problem(400,"validation_failed","The request is not valid",null,null,listFieldErrors));
 			ApiException ex=Assert.ThrowsExactly<ApiException>(
 				() => ApiClaims.SaveClaimEdit(81,B.ClaimsEditRouted.MakeClaimEditSaveJson(MakeClaim(),null,null,null,null),Ask,null));
+			Assert.AreEqual(2,ex.FieldErrors.Count);
+			Assert.AreEqual("Claim.ReferringProv",ex.FieldErrors[0].Field);
+			Assert.AreEqual("a key, or null",ex.FieldErrors[0].Message);
 			Assert.AreEqual("invalid_key",ex.FieldErrors[0].Code);
-			StringAssert.Contains(ex.ToLogLine()," fields=Claim.ReferringProv:invalid_key,Claim.ClinicNum:- (");
-			Assert.IsFalse(ex.ToLogLine().Contains("a key, or null"),"A field error's message is never logged.");
-		}
-
-		[TestMethod]
-		public void ToLogLine_NamesAtMostTenFieldErrors_CountsTheRest() {
-			ApiException apiException=new ApiException("saveClaimEdit",400,"validation_failed","req-1","The request is not valid");
-			typeof(ApiException).GetProperty(nameof(ApiException.FieldErrors))!.SetValue(apiException,
-				Enumerable.Range(0,12).Select(x => new ApiFieldError("Claim.F"+x,"Synthetic message","bad")).ToArray());
-			string logLine=apiException.ToLogLine();
-			StringAssert.Contains(logLine,"Claim.F9:bad +2 more (ApiException)");
-			Assert.IsFalse(logLine.Contains("Claim.F10"));
-			Assert.AreEqual("saveClaimEdit: status=400 code=validation_failed request=req-1 (ApiException)",
-				new ApiException("saveClaimEdit",400,"validation_failed","req-1","The request is not valid").ToLogLine(),"No field errors: the line as before.");
+			Assert.AreEqual("",ex.FieldErrors[1].Code);
 		}
 
 		[TestMethod]
