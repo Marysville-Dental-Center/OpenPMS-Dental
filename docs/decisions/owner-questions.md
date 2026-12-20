@@ -2490,9 +2490,13 @@ Inherited Open Dental texts that change are deviations, recorded in the package'
 
 Stored text: asked on a card about the API session's one-time database script that writes names into saved tasks, task history, notes
 and Audit Trail entries, which the common rule of 2026-12-19 (a record's name is never logged or stored with the text) and the Audit
-Trail's purpose argue against: "Rewrite all as planned". The script is the OpenPMS API session's work; this answer is an exception to that
-rule for this one rewrite. Text the program writes from now on keeps the record's number in a fixed form, and the Audit Trail, task and
-task-history windows name it when they show it, so old rows and new ones read the same.
+Trail's purpose argue against: "Rewrite all as planned". **Superseded the same day:** with both sessions' plans side by side in the
+OpenPMS API's session, the owner asked "What's a consistent plan then?" and chose "Yes, this plan (Recommended)"; confirmed here on a card
+that restated it: "Confirm this plan (Recommended)". The plan: new text is written with record references (the program: the record's
+number in a fixed form, never a name); every screen that shows stored text (Alerts, Workflow, Tasks, task history, Audit Trail) names the
+numbers when it shows them, so old rows read right too; the one-time rewrite (the OpenPMS API session's work) changes only working text
+that other screens and printouts show: tasks, the few notes, and the API's alerts and run items; the Audit Trail and task history stay
+exactly as written. The common rule holds; no exception.
 
 ## Standing rule: know as much as possible before the patient's visit (2026-12-20)
 
