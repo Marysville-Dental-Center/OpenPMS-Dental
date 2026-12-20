@@ -6,7 +6,7 @@ delivery day; the claim for the CDT code must carry the seat date. The OpenPMS A
 seat code is completed, dates it on the seat and sends it. This is the design of the program's part: what staff see and
 do in Edit Claim, Claims to Send, New Claim and Setup.
 
-## Status: designed 2026-12-19, not built
+## Status: designed 2026-12-19; settled with the API's session 2026-12-20 (section 9); not built
 
 - **The API's part** is designed in OpenPMS-Dental-API-Service `docs/seat-date-claims.md` (section 14 is this
   document's brief); the specification is OpenPMS-Dental-API 003f1f2, the owner's answers 29d54a2: feature
@@ -139,13 +139,17 @@ Each package has its port note and its gallery at 100% and 150% (Edit Claim wait
 view, the code groups window), audited before the owner sees it; a how-to guide, "A crown claim waiting for the seat",
 with screenshots, linked from the how-to index.
 
-## 9. To settle with the API's session before the build
+## 9. Settled with the API's session (2026-12-20)
 
-1. **Edit Claim's own lock:** the buttons call `releaseClaimSeatHold` from the window that holds the claim open; the
-   API's `claim_in_edit` must refuse only another user's open window, not the caller's own.
-2. **The seat procedures for Date on Seat:** read from the practice database here (the chart's procedures stay the
-   program's area); the API checks the one chosen (`seat_not_completed`).
-3. **The released line:** that `Claim.SeatHold` stays on a released claim's read with `Released[]` (date, `On`, the user
-   who released a `PrepDate` one), for section 2's line.
-4. **The order of the build:** SEAT-DATE-1 and 2 follow SD-2 and SD-4 (the operations exist on the fake API from the
-   specification); the joint release is SD-6 with the program's release.
+1. **Edit Claim's own lock:** `releaseClaimSeatHold` never refuses the caller's own open Edit Claim (the window that
+   calls it, after saving its changes with `saveClaimEdit`); only another user's open Edit Claim is `409`
+   `claim_in_edit`. `waitClaimSeatHold` does not check the lock. The order: save with the status Unsent, then the call
+   with the ETag the save answered (OpenPMS-Dental-API 3a34a92).
+2. **The seat procedures for Date on Seat** are read from the practice database here; the API checks the one chosen
+   (`409` `seat_not_completed`: not completed, or dated before the preparation).
+3. **The released line:** `Claim.SeatHold` stays on a released claim's read with `State` `Released`; each `Released[]`
+   entry has `ProcNums`, `On` (`Seat`, `PrepDate`, `ClaimGone`), `SeatProcNum`, `SeatDate`, `ClaimNums`,
+   `DateTimeReleased` and `UserNum` (the person, for `PrepDate`), so section 2's "released by {user}" names `UserNum`.
+4. **The pin:** OpenPMS-Dental-API 3a34a92 or later, where SD-2's operations are final (it also quotes the key `On`,
+   which YAML had read as the boolean `true`). SEAT-DATE-1 and 2 are built on it; the joint release is the API's SD-6
+   with the program's release.
