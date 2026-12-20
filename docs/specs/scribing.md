@@ -251,8 +251,16 @@ A finding said with a plan ("three MO caries into dentin, plan MO composite") is
 
 The lists the API sends with the request are the practice's own: its procedure codes (number, code, description, treatment area), its
 priority and prognosis definitions, the condition code, and the tooth numbering. The model chooses a code from them by number; it never
-writes one. `Words` is the provider's finding in their words, never rephrased. Anything it is unsure of comes back in `Question`
-("porcelain or zirconia?"), with no choice made.
+writes one, and the API refuses a number not in the lists. `Words` is the provider's finding in their words, never rephrased. Anything it
+is unsure of comes back in `Question` ("porcelain or zirconia?"), with no choice made; `CodeNum` 0 is a question until a code is chosen.
+`ToothNum` is the tooth as said, in the practice's numbering (the example is a practice on Universal numbering); the program converts it
+with `Tooth.Parse`. `DoneHere` (true only when "done here" was said and quoted) chooses Existing Current Provider over Existing Other.
+In the specification (`244d468`): no field is null (empty or 0 is "not said"); each quote is `{Text, Verified, Offset, Length, Start}`,
+`Offset` and `Length` in the stored transcript's characters (UTF-16, as C# indexes a string) and `Start` the second its Whisper segment
+starts; an item is `Verified` only when it has a quote, every quote is found (words of letters and digits in a row, case, spaces and
+punctuation ignored) and its `Words` are found. Free text (a summary, a procedure's note, an ambient note) comes as sentences or
+paragraphs, each with its own quotes. A "completed" item is passed through as said; the program matches it to the patient's planned
+procedures (above).
 
 **The program's checks**, before anything is shown (each failure marks the item with the reason; nothing is dropped):
 
@@ -298,7 +306,7 @@ into the wrong chart.
 | **Edit** | The transcript and each structured line (tooth, surfaces, code, values) can be corrected first. |
 | Tick per item | For plans and charting: only the ticked lines are saved; marked lines need a choice first. |
 | **Play** | Plays the recording, to check a doubtful word, until the job is closed. On an item the API could not verify, it starts where the item's words were expected. |
-| Unverified mark | An item (or an ambient note's section) whose quotes the API did not find in the transcript is marked "Not found in the dictation: check"; it is shown and can be ticked like the others once checked. |
+| Unverified mark | An item, sentence or paragraph (or an ambient note's section) whose quotes the API did not find in the transcript is marked "Not found in the dictation: check"; it is shown and can be ticked like the others once checked. Its quotes are shown, the found ones highlighted in the transcript. A template's blank left empty (never spoken, so without a quote) is not marked. Every section of an ambient note is confirmed by the reviewer. |
 | **Re-dictate** | Discards this result and records again. |
 | **Discard** | Throws the result away; the job is closed and the audio deleted. |
 
