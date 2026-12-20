@@ -2554,11 +2554,11 @@ OpenPmsDental/User Controls/Preferences/UserControlFamilyInsurance.Designer.cs	c
 OpenPmsDental/User Controls/Preferences/UserControlFamilyInsurance.Designer.cs	checkInsDefaultAssignmentOfBenefits	8,143	290,20	
 OpenPmsDental/User Controls/Preferences/UserControlFamilyInsurance.Designer.cs	checkOutOfNetworkBlankLikeZero	8,119	326,20	
 OpenPmsDental/User Controls/Preferences/UserControlFamilyInsurance.Designer.cs	.		494,660	
-OpenPmsDental/User Controls/Preferences/UserControlImagingGeneral.Designer.cs	groupBoxFunctionality	8,160	478,99	
+OpenPmsDental/User Controls/Preferences/UserControlImagingGeneral.Designer.cs	groupBoxFunctionality	8,214	478,99	
 OpenPmsDental/User Controls/Preferences/UserControlImagingGeneral.Designer.cs	checkImagingOrderDescending	8,47	197,20	
 OpenPmsDental/User Controls/Preferences/UserControlImagingGeneral.Designer.cs	checkPDFLaunchWindow	8,23	266,20	
 OpenPmsDental/User Controls/Preferences/UserControlImagingGeneral.Designer.cs	checkImagingAllowPdfJavascript	8,71	218,20	
-OpenPmsDental/User Controls/Preferences/UserControlImagingGeneral.Designer.cs	groupImport	8,8	478,144	
+OpenPmsDental/User Controls/Preferences/UserControlImagingGeneral.Designer.cs	groupImport	8,8	478,198	
 OpenPmsDental/User Controls/Preferences/UserControlImagingGeneral.Designer.cs	textAutoImportFolder	248,50	193,23	
 OpenPmsDental/User Controls/Preferences/UserControlImagingGeneral.Designer.cs	textDefaultImageImportFolder	248,23	193,23	
 OpenPmsDental/User Controls/Preferences/UserControlImagingGeneral.Designer.cs	textImageCategoryDefault	248,77	193,23	
@@ -2571,7 +2571,11 @@ OpenPmsDental/User Controls/Preferences/UserControlImagingGeneral.Designer.cs	bu
 OpenPmsDental/User Controls/Preferences/UserControlImagingGeneral.Designer.cs	label41	24,104	218,32	
 OpenPmsDental/User Controls/Preferences/UserControlImagingGeneral.Designer.cs	labelDefaultImageCategory	24,77	218,23	
 OpenPmsDental/User Controls/Preferences/UserControlImagingGeneral.Designer.cs	butBrowseImageCategoryDefault	447,77	23,23	
-OpenPmsDental/User Controls/Preferences/UserControlImagingGeneral.Designer.cs	groupBoxOD2	8,267	478,108	
+OpenPmsDental/User Controls/Preferences/UserControlImagingGeneral.Designer.cs	labelCameraButtonOpens	24,135	218,23	
+OpenPmsDental/User Controls/Preferences/UserControlImagingGeneral.Designer.cs	comboCameraButtonOpens	248,135	222,23	
+OpenPmsDental/User Controls/Preferences/UserControlImagingGeneral.Designer.cs	labelCameraButtonMountDef	24,162	218,23	
+OpenPmsDental/User Controls/Preferences/UserControlImagingGeneral.Designer.cs	comboCameraButtonMountDef	248,162	222,23	
+OpenPmsDental/User Controls/Preferences/UserControlImagingGeneral.Designer.cs	groupBoxOD2	8,321	478,108	
 OpenPmsDental/User Controls/Preferences/UserControlImagingGeneral.Designer.cs	textDecimals	248,77	48,20	
 OpenPmsDental/User Controls/Preferences/UserControlImagingGeneral.Designer.cs	textScale	248,50	48,20	
 OpenPmsDental/User Controls/Preferences/UserControlImagingGeneral.Designer.cs	textUnits	248,23	48,20	

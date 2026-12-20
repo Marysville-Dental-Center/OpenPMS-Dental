@@ -34,6 +34,9 @@ With nothing selected, "the selected category" is the first in the list, so phot
 
 Unchanged: X-ray capture, imports, scanning, and mounts made from Mount or Acquire keep their categories.
 
+What a plain Camera click starts (quick photos by default, the last session used, or a particular photo mount) is the setting beside this
+one: [imaging-camera-button.md](imaging-camera-button.md).
+
 ## Code and tests
 
 - `ImagingCapture/Photo/PhotoStore.cs`: `GetQuickPhotoCategory` and `GetMountCategory` replaced by one pure

@@ -2094,6 +2094,15 @@ Exclusions are defined using an Other Benefits Exclusions type, or by setting an
   <PrefInf>
     <PrefName />
     <Category>ImagingGeneral</Category>
+    <ControlName>labelCameraButtonOpens</ControlName>
+    <ControlText>Camera button opens</ControlText>
+    <Details>What a plain click on the Imaging module's Camera button (or Ctrl+Shift+P) starts, on every computer: Quick photos (the default), the last session used on that computer since the program started, or a new photo mount of the layout picked under it. A photo mount of today that is selected and has an empty slot is always continued. The arrow beside Camera still starts any of them.</Details>
+    <WidthWindow>0</WidthWindow>
+    <HeightWindow>0</HeightWindow>
+  </PrefInf>
+  <PrefInf>
+    <PrefName />
+    <Category>ImagingGeneral</Category>
     <ControlName>label61</ControlName>
     <ControlText>Default import folder</ControlText>
     <Details />

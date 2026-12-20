@@ -52,6 +52,24 @@ namespace ImagingTests {
 			StringAssert.Contains(MethodBody(Images(),"private void ToolBarCamera_Click("),"Security.IsAuthorized(EnumPermType.ImageCreate)");
 		}
 
+		///<summary>IMG-CAMBUTTON (docs/specs/imaging-camera-button.md): the button starts what the setting says, decided by CameraButtonDecision
+		///(its own tests in ImagingCaptureTests), the selected unfinished photo mount of today first; a gone layout is logged. Setup > Preferences
+		///> Imaging - General saves the setting through CameraButtonSetting (ForkSettings: Setup, the log entry, the signal).</summary>
+		[TestMethod]
+		public void CameraButton_StartsWhatTheSettingSays_SavedInPreferences() {
+			string click=MethodBody(Images(),"private void ToolBarCamera_Click(");
+			StringAssert.Contains(click,"ImagingCapture.Photo.CameraButtonSetting.Get()");
+			StringAssert.Contains(click,"ImagingCapture.Photo.CameraButtonDecision.Decide(cameraButtonChoice,");
+			StringAssert.Contains(click,"_mountDefNumCameraLast,listMountDefs.Select(x => x.MountDefNum).ToList(),photoMountStateSelected!=null)");
+			StringAssert.Contains(click,"photoMountState.Mount.DateCreated.Date==DateTime.Today && photoMountState.ListSlots.Any(x => !x.IsFilled)");
+			StringAssert.Contains(click,"if(cameraButtonStart.IsFallback){");
+			Assert.IsFalse(click.Contains("_mountDefNumCameraLast==0"),"The last session's rule lives in CameraButtonDecision.");
+			string page=Read("OpenPmsDental","User Controls","Preferences","UserControlImagingGeneral.cs");
+			StringAssert.Contains(MethodBody(page,"public void FillImagingGeneral("),"FillCameraButton();");
+			StringAssert.Contains(MethodBody(page,"public bool SaveImagingGeneral("),"CameraButtonSetting.Save(_cameraButtonChoiceOld,cameraButtonChoice,");
+			StringAssert.Contains(MethodBody(page,"private void FillCameraButton("),"new OdPhotoStore().GetPhotoMountDefs()");
+		}
+
 		[TestMethod]
 		public void Session_EndsOnAPatientChange_LeavingTheModule_AndCoversTheModule() {
 			string images=Images();

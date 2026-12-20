@@ -8,6 +8,7 @@ using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using CodeBase;
+using ImagingCapture.Photo;
 using OpenPmsDentalBusiness;
 
 namespace OpenPmsDental {
@@ -17,6 +18,9 @@ namespace OpenPmsDental {
 		///<summary>Helps store and set the default Image Category to import to in the Image Module.</summary>
 		private long _imageCategoryDefault;
 		private long _videoImageCategoryDefault;
+		///<summary>IMG-CAMBUTTON: the Camera button's setting as the page read it, and the photo mount layouts its second list shows.</summary>
+		private CameraButtonChoice _cameraButtonChoiceOld=CameraButtonChoice.Default;
+		private List<MountDef> _listPhotoMountDefs=new List<MountDef>();
 		#endregion Fields - Private
 
 		#region Fields - Public
@@ -82,9 +86,50 @@ namespace OpenPmsDental {
 			_videoImageCategoryDefault=defSelected.DefNum;
 			textVideoImageCategoryDefault.Text=defSelected.ItemName;
 		}
+		///<summary>IMG-CAMBUTTON: the photo mount layout list is used only for "A particular photo mount".</summary>
+		private void comboCameraButtonOpens_SelectedIndexChanged(object sender,EventArgs e) {
+			comboCameraButtonMountDef.Enabled=comboCameraButtonOpens.SelectedIndex==(int)CameraButtonOpens.PhotoMount;
+		}
 		#endregion Methods - Event Handlers
 
 		#region Methods - Private
+		///<summary>IMG-CAMBUTTON (docs/specs/imaging-camera-button.md): fills "Camera button opens" (the choices in CameraButtonOpens' order) and
+		///the photo mount layouts, and selects the stored choice. A stored layout that is not a photo layout now is shown as no layout picked.</summary>
+		private void FillCameraButton() {
+			_cameraButtonChoiceOld=CameraButtonSetting.Get();
+			_listPhotoMountDefs=new OdPhotoStore().GetPhotoMountDefs();
+			comboCameraButtonOpens.Items.Clear();
+			comboCameraButtonOpens.Items.Add(Lan.g(this,"Quick photos"));
+			comboCameraButtonOpens.Items.Add(Lan.g(this,"The last session used"));
+			comboCameraButtonOpens.Items.Add(Lan.g(this,"A particular photo mount"));
+			comboCameraButtonMountDef.Items.Clear();
+			foreach(MountDef mountDef in _listPhotoMountDefs) {
+				comboCameraButtonMountDef.Items.Add(mountDef.Description,mountDef);
+			}
+			comboCameraButtonMountDef.SelectedIndex=_listPhotoMountDefs.FindIndex(x => x.MountDefNum==_cameraButtonChoiceOld.MountDefNum
+				&& _cameraButtonChoiceOld.Opens==CameraButtonOpens.PhotoMount);
+			comboCameraButtonOpens.SelectedIndex=(int)_cameraButtonChoiceOld.Opens;
+			comboCameraButtonMountDef.Enabled=_cameraButtonChoiceOld.Opens==CameraButtonOpens.PhotoMount;
+		}
+
+		///<summary>IMG-CAMBUTTON: the choice on the page, or null (with a message) when "A particular photo mount" has no layout picked.</summary>
+		private CameraButtonChoice GetCameraButtonChoice() {
+			CameraButtonOpens cameraButtonOpens=(CameraButtonOpens)Math.Max(0,comboCameraButtonOpens.SelectedIndex);
+			if(cameraButtonOpens!=CameraButtonOpens.PhotoMount) {
+				return new CameraButtonChoice(cameraButtonOpens);
+			}
+			int index=comboCameraButtonMountDef.SelectedIndex;
+			if(index<0 || index>=_listPhotoMountDefs.Count) {
+				MsgBox.Show(this,"Pick the photo mount layout the Camera button opens.");
+				return null;
+			}
+			return new CameraButtonChoice(CameraButtonOpens.PhotoMount,_listPhotoMountDefs[index].MountDefNum);
+		}
+
+		///<summary>A photo mount layout's name for the security log, or null.</summary>
+		private string GetPhotoMountDefName(long mountDefNum) {
+			return _listPhotoMountDefs.FirstOrDefault(x => x.MountDefNum==mountDefNum)?.Description;
+		}
 		#endregion Methods - Private
 
 		#region Methods - Public
@@ -101,11 +146,16 @@ namespace OpenPmsDental {
 			textDecimals.Value=MountDefs.GetDecimals(PrefC.GetString(PrefName.ImagingDefaultScaleValue));
 			checkImagingOrderDescending.Checked=PrefC.GetBool(PrefName.ImagingOrderDescending);
 			checkImagingAllowPdfJavascript.Checked=PrefC.GetBool(PrefName.ImagingAllowPdfJavascript);
+			FillCameraButton();
 		}
 
 		public bool SaveImagingGeneral() {
 			if(!textScale.IsValid() || !textDecimals.IsValid()) {
 				MsgBox.Show(this,"Please fix data entry errors first.");
+				return false;
+			}
+			CameraButtonChoice cameraButtonChoice=GetCameraButtonChoice();
+			if(cameraButtonChoice==null) {
 				return false;
 			}
 			Changed|=Prefs.UpdateString(PrefName.DefaultImageImportFolder,textDefaultImageImportFolder.Text);
@@ -117,6 +167,16 @@ namespace OpenPmsDental {
 			Changed|=Prefs.UpdateString(PrefName.ImagingDefaultScaleValue,scaleValue);
 			Changed|=Prefs.UpdateBool(PrefName.ImagingOrderDescending,checkImagingOrderDescending.Checked);
 			Changed|=Prefs.UpdateBool(PrefName.ImagingAllowPdfJavascript,checkImagingAllowPdfJavascript.Checked);
+			//IMG-CAMBUTTON: the program's own setting (forksetting), saved and logged under Setup by ForkSettings, which also signals the change.
+			try {
+				if(CameraButtonSetting.Save(_cameraButtonChoiceOld,cameraButtonChoice,GetPhotoMountDefName)) {
+					_cameraButtonChoiceOld=cameraButtonChoice;
+				}
+			}
+			catch(ApplicationException ex) {
+				MessageBox.Show(Lan.g(this,"The Camera button setting was not saved:")+" "+ex.Message);
+				return false;
+			}
 			return true;
 		}
 		#endregion Methods - Public

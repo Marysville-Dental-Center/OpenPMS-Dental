@@ -177,6 +177,7 @@ namespace UiRefreshTests {
 							AuditTrailGallery.Prepare(root,window);//SECLOGHASH: the Audit Trail's entries, only when its gallery asks for them
 							ClaimLockGallery.Prepare(root,window);//FB-2d-1 part C: Edit Claim's read-only band, only when its gallery asks for it
 							CameraCategoryGallery.Prepare(root,window);//the camera photo category: the texts before, only when its gallery asks for them
+							CameraButtonGallery.Prepare(root,window,state);//IMG-CAMBUTTON: Camera button opens, filled (states cambutton-*)
 							Maint2Gallery.Prepare(root,window);//MAINT-2: the maintenance windows' states, only when its gallery asks for them
 							ChApiGallery.Prepare(root,window);//CH-API: the clearinghouse window with OpenPMS API chosen, only when its gallery asks for it
 							ChAutoGallery.Prepare(root,window);//CH-AUTO: Clearinghouses' line under the report settings, only when its gallery asks for it
@@ -780,6 +781,10 @@ namespace UiRefreshTests {
 			}
 			//OS-BILLING: the billing windows' runs in the OpenPMS API (OsBillingGallery fills them after the font pass).
 			if(state.StartsWith("osbill",StringComparison.Ordinal)) {
+				return root;
+			}
+			//IMG-CAMBUTTON: Camera button opens, filled (CameraButtonGallery fills it after the font pass).
+			if(window==CameraButtonGallery.WINDOW && state.StartsWith("cambutton-",StringComparison.Ordinal)) {
 				return root;
 			}
 			//PAYPLAN-PROJ: the dynamic payment plan window's note (PayPlanProjGallery fills it after the font pass).

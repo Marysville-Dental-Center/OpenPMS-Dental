@@ -41,6 +41,10 @@ namespace OpenPmsDental {
 			this.label41 = new System.Windows.Forms.Label();
 			this.labelDefaultImageCategory = new System.Windows.Forms.Label();
 			this.butBrowseImageCategoryDefault = new OpenPmsDental.UI.Button();
+			this.labelCameraButtonOpens = new System.Windows.Forms.Label();
+			this.comboCameraButtonOpens = new OpenPmsDental.UI.ComboBox();
+			this.labelCameraButtonMountDef = new System.Windows.Forms.Label();
+			this.comboCameraButtonMountDef = new OpenPmsDental.UI.ComboBox();
 			this.groupBoxOD2 = new OpenPmsDental.UI.GroupBox();
 			this.textDecimals = new OpenPmsDental.ValidNum();
 			this.textScale = new OpenPmsDental.ValidDouble();
@@ -58,7 +62,7 @@ namespace OpenPmsDental {
 			this.groupBoxFunctionality.Controls.Add(this.checkImagingOrderDescending);
 			this.groupBoxFunctionality.Controls.Add(this.checkPDFLaunchWindow);
 			this.groupBoxFunctionality.Controls.Add(this.checkImagingAllowPdfJavascript);
-			this.groupBoxFunctionality.Location = new System.Drawing.Point(8, 160);
+			this.groupBoxFunctionality.Location = new System.Drawing.Point(8, 214);
 			this.groupBoxFunctionality.Name = "groupBoxFunctionality";
 			this.groupBoxFunctionality.Size = new System.Drawing.Size(478, 99);
 			this.groupBoxFunctionality.TabIndex = 320;
@@ -105,9 +109,13 @@ namespace OpenPmsDental {
 			this.groupImport.Controls.Add(this.label41);
 			this.groupImport.Controls.Add(this.labelDefaultImageCategory);
 			this.groupImport.Controls.Add(this.butBrowseImageCategoryDefault);
+			this.groupImport.Controls.Add(this.labelCameraButtonOpens);
+			this.groupImport.Controls.Add(this.comboCameraButtonOpens);
+			this.groupImport.Controls.Add(this.labelCameraButtonMountDef);
+			this.groupImport.Controls.Add(this.comboCameraButtonMountDef);
 			this.groupImport.Location = new System.Drawing.Point(8, 8);
 			this.groupImport.Name = "groupImport";
-			this.groupImport.Size = new System.Drawing.Size(478, 144);
+			this.groupImport.Size = new System.Drawing.Size(478, 198);
 			this.groupImport.TabIndex = 319;
 			this.groupImport.Text = "Imports";
 			// 
@@ -219,6 +227,39 @@ namespace OpenPmsDental {
 			this.butBrowseImageCategoryDefault.UseVisualStyleBackColor = true;
 			this.butBrowseImageCategoryDefault.Click += new System.EventHandler(this.butBrowseImageCategoryDefault_Click);
 			// 
+			// labelCameraButtonOpens
+			// 
+			this.labelCameraButtonOpens.Location = new System.Drawing.Point(24, 135);
+			this.labelCameraButtonOpens.Name = "labelCameraButtonOpens";
+			this.labelCameraButtonOpens.Size = new System.Drawing.Size(218, 23);
+			this.labelCameraButtonOpens.TabIndex = 314;
+			this.labelCameraButtonOpens.Text = "Camera button opens";
+			this.labelCameraButtonOpens.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+			// 
+			// comboCameraButtonOpens
+			// 
+			this.comboCameraButtonOpens.Location = new System.Drawing.Point(248, 135);
+			this.comboCameraButtonOpens.Name = "comboCameraButtonOpens";
+			this.comboCameraButtonOpens.Size = new System.Drawing.Size(222, 23);
+			this.comboCameraButtonOpens.TabIndex = 315;
+			this.comboCameraButtonOpens.SelectedIndexChanged += new System.EventHandler(this.comboCameraButtonOpens_SelectedIndexChanged);
+			// 
+			// labelCameraButtonMountDef
+			// 
+			this.labelCameraButtonMountDef.Location = new System.Drawing.Point(24, 162);
+			this.labelCameraButtonMountDef.Name = "labelCameraButtonMountDef";
+			this.labelCameraButtonMountDef.Size = new System.Drawing.Size(218, 23);
+			this.labelCameraButtonMountDef.TabIndex = 316;
+			this.labelCameraButtonMountDef.Text = "Photo mount layout";
+			this.labelCameraButtonMountDef.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+			// 
+			// comboCameraButtonMountDef
+			// 
+			this.comboCameraButtonMountDef.Location = new System.Drawing.Point(248, 162);
+			this.comboCameraButtonMountDef.Name = "comboCameraButtonMountDef";
+			this.comboCameraButtonMountDef.Size = new System.Drawing.Size(222, 23);
+			this.comboCameraButtonMountDef.TabIndex = 317;
+			// 
 			// groupBoxOD2
 			// 
 			this.groupBoxOD2.Controls.Add(this.textDecimals);
@@ -227,7 +268,7 @@ namespace OpenPmsDental {
 			this.groupBoxOD2.Controls.Add(this.label34);
 			this.groupBoxOD2.Controls.Add(this.label35);
 			this.groupBoxOD2.Controls.Add(this.label36);
-			this.groupBoxOD2.Location = new System.Drawing.Point(8, 267);
+			this.groupBoxOD2.Location = new System.Drawing.Point(8, 321);
 			this.groupBoxOD2.Name = "groupBoxOD2";
 			this.groupBoxOD2.Size = new System.Drawing.Size(478, 108);
 			this.groupBoxOD2.TabIndex = 307;
@@ -333,5 +374,9 @@ namespace OpenPmsDental {
 		private UI.GroupBox groupBoxFunctionality;
 		private UI.CheckBox checkImagingOrderDescending;
 		private UI.CheckBox checkImagingAllowPdfJavascript;
+		private System.Windows.Forms.Label labelCameraButtonOpens;
+		private UI.ComboBox comboCameraButtonOpens;
+		private System.Windows.Forms.Label labelCameraButtonMountDef;
+		private UI.ComboBox comboCameraButtonMountDef;
 	}
 }

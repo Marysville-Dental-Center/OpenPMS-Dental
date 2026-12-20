@@ -2470,6 +2470,14 @@ Asked here whether to confirm the seven answers: "Confirm all seven (Recommended
 coordinate with the clearinghouse session for building". Design: [seat-date-claims.md](../specs/seat-date-claims.md); the API's part is in
 OpenPMS-Dental-API-Service `docs/seat-date-claims.md` (specification OpenPMS-Dental-API 003f1f2, 29d54a2).
 
+## The Camera button opens Quick photos (2026-12-20)
+
+The owner, in the OpenPMS API's session (relayed): "In the image module, when clicking directly at camera, I want the setting to be: open
+quick photos, can you change it for me". Confirmed here: a practice-wide setting, **Camera button opens**, with three choices: Quick
+photos; the last session used (the button's behaviour until now); a particular photo mount layout. Asked on a card which choice every
+practice starts with, also after an update: "Default to Quick photos". A selected photo mount of today with an empty photo slot is still
+continued by a plain Camera click. Design: [imaging-camera-button.md](../specs/imaging-camera-button.md).
+
 ## G-RPT-PERIOD and G-FB4 approved (2026-12-18)
 
 Asked on a card what "ok, build it" meant after the links to both galleries: "Approve both galleries". G-RPT-PERIOD, any period on every

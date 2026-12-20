@@ -33,6 +33,10 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   Codes**, and what is wrong (a name missing or used twice, a range whose ends differ in length, a preparation code in two groups) listed
   by group before anything is sent.
 
+- **The Camera button opens quick photos:** a plain click on **Camera** in Imaging (or Ctrl+Shift+P) now starts quick photos. Setup >
+  Preferences > Imaging - General, **Camera button opens**, chooses Quick photos, the last session used (as before) or a particular photo
+  mount layout, for the whole practice; a selected photo mount of today with an empty slot is still continued.
+
 ## To do before the release
 
 - Re-render the how-to picture of **Setup** > **eForms**, **Patient App** tab (`howto-eforms-patient-app.png`, EFormsWindowGallery

@@ -41,8 +41,9 @@ namespace OpenPmsDental{
 		private FormLauncher _formLauncherVideo;
 		///<summary>The camera session covering the module while it runs (IMG-P4b), or null.</summary>
 		private ControlCameraSession _controlCameraSession;
-		///<summary>The kind of camera session the Camera button starts: a photo mount definition's MountDefNum, 0 for quick photos, -1 when none
-		///was started yet in this run (then the first photo mount, else quick photos).</summary>
+		///<summary>The kind of camera session started last in this run: a photo mount definition's MountDefNum, 0 for quick photos, -1 when none
+		///was started yet. The Camera button starts it when Setup's "Camera button opens" is "The last session used" (IMG-CAMBUTTON; then -1
+		///starts the first photo mount, else quick photos).</summary>
 		private long _mountDefNumCameraLast=-1;
 		///<summary>The photo mount the running session made, 0 when it fills an existing one or takes quick photos. Removed again when the session
 		///ends without a photo.</summary>
@@ -299,7 +300,7 @@ namespace OpenPmsDental{
 			toolBarMain.Add("",ToolBarScanPhoto_Click,WpfControls.UI.EnumIcons.ScanPhoto,toolTipText:Lan.g(this,"Scan Photo"));
 			toolBarMain.AddSeparator();
 			toolBarMain.Add(Lan.g(this,"Mount / Acquire"),ToolBarMountAcquire_Click,WpfControls.UI.EnumIcons.Acquire,toolTipText:Lan.g(this,"Create Mount and/or Acquire from device"));
-			//IMG-P4b: Camera replaces Video. The button starts the last kind of session; its arrow lists the photo mounts, Quick photos and the
+			//IMG-P4b: Camera replaces Video. The button starts what Setup's "Camera button opens" says (IMG-CAMBUTTON); its arrow lists the photo mounts, Quick photos and the
 			//Video window (camera settings and Learn until IMG-P4e). The list is filled when it opens.
 			WpfControls.UI.ContextMenu contextMenuCamera=new WpfControls.UI.ContextMenu();
 			contextMenuCamera.Opened+=contextMenuCamera_Opened;
@@ -3155,30 +3156,44 @@ namespace OpenPmsDental{
 			ToolBarVideo_Click(sender,EventArgs.Empty);
 		}
 
-		///<summary>The Camera button (and Ctrl+Shift+C): a photo mount of today that is selected and has an empty photo slot is filled on;
-		///otherwise the last kind of session started, else the first photo mount, else quick photos.</summary>
+		///<summary>The Camera button (and Ctrl+Shift+P): a photo mount of today that is selected and has an empty photo slot is filled on;
+		///otherwise what Setup's "Camera button opens" says (IMG-CAMBUTTON, docs/specs/imaging-camera-button.md: quick photos by default, the last
+		///session used, or a particular photo mount layout; a layout that is gone starts quick photos and is logged). CameraButtonDecision decides.
+		///</summary>
 		private void ToolBarCamera_Click(object sender,EventArgs e){
 			if(_patient==null || _patient.PatNum==0){
 				return;
 			}
 			ImagingCapture.Photo.OdPhotoStore odPhotoStore=new ImagingCapture.Photo.OdPhotoStore();
+			ImagingCapture.Photo.PhotoMountState photoMountStateSelected=null;
 			ControlImageDisplay controlImageDisplay=GetControlImageDisplaySelected();
 			if(controlImageDisplay!=null && controlImageDisplay.GetNodeTypeAndKey().NodeType==EnumImageNodeType.Mount){
 				ImagingCapture.Photo.PhotoMountState photoMountState=odPhotoStore.GetMountState(controlImageDisplay.GetNodeTypeAndKey().PriKey);
 				if(photoMountState!=null && photoMountState.Mount.DateCreated.Date==DateTime.Today && photoMountState.ListSlots.Any(x => !x.IsFilled)){
-					if(Security.IsAuthorized(EnumPermType.ImageCreate)){
-						StartCameraSessionCore(photoMountState.Mount,photoMountState.Mount.DocCategory);
-					}
-					return;
+					photoMountStateSelected=photoMountState;
 				}
 			}
-			if(_mountDefNumCameraLast==0){
-				StartCameraSession(null);
-				return;
+			List<MountDef> listMountDefs=photoMountStateSelected==null ? odPhotoStore.GetPhotoMountDefs() : new List<MountDef>();
+			ImagingCapture.Photo.CameraButtonChoice cameraButtonChoice=ImagingCapture.Photo.CameraButtonSetting.Get();
+			ImagingCapture.Photo.CameraButtonStart cameraButtonStart=ImagingCapture.Photo.CameraButtonDecision.Decide(cameraButtonChoice,
+				_mountDefNumCameraLast,listMountDefs.Select(x => x.MountDefNum).ToList(),photoMountStateSelected!=null);
+			switch(cameraButtonStart.Kind){
+				case ImagingCapture.Photo.CameraButtonStartKind.ContinueSelected:
+					if(Security.IsAuthorized(EnumPermType.ImageCreate)){
+						StartCameraSessionCore(photoMountStateSelected.Mount,photoMountStateSelected.Mount.DocCategory);
+					}
+					return;
+				case ImagingCapture.Photo.CameraButtonStartKind.NewPhotoMount:
+					StartCameraSession(listMountDefs.First(x => x.MountDefNum==cameraButtonStart.MountDefNum));
+					return;
+				default:
+					if(cameraButtonStart.IsFallback){
+						Logger.WriteLine("IMG-CAMBUTTON: the photo mount layout MountDefNum "+cameraButtonChoice.MountDefNum
+							+" that Setup's Camera button opens is not a photo mount layout any more; quick photos started.","Imaging");
+					}
+					StartCameraSession(null);
+					return;
 			}
-			List<MountDef> listMountDefs=odPhotoStore.GetPhotoMountDefs();
-			MountDef mountDef=listMountDefs.FirstOrDefault(x => x.MountDefNum==_mountDefNumCameraLast)??listMountDefs.FirstOrDefault();
-			StartCameraSession(mountDef);
 		}
 
 		///<summary>Starts a camera session: a new photo mount of mountDef for today, or quick photos when mountDef is null. Needs ImageCreate.
