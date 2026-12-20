@@ -85,7 +85,7 @@ Rows of `tests\UiRefreshTests\Data\sweep-known.tsv`:
 |---|---|---|
 | Security, the users' page (`UserControlSecurityUserGroup`) | Add User | a column beside the users list, not a row: Copy User stands under it where the program offers copying (set in Load, after the bare sweep) |
 | `FrmTestCombos` | Get Values (two) | a developer's test window of the combo boxes that the program never opens |
-| Select Patient (`FrmPatientSelect`) | Keyboard | the on-screen keyboard's button at the top right of the Search by group, beside the group's title and over the fields' column: not a toolbar; Open Dental's window, left as it is unless the owner asks |
+| Select Patient (`FrmPatientSelect`) | Keyboard | the on-screen keyboard's button at the top right of the Search by group, beside the group's title and over the fields' column: not a toolbar; Open Dental's window, left as it is (owner, 2026-12-20: "Leave it") |
 
 ## 7. Not covered, and why
 

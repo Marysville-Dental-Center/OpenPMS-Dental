@@ -2592,7 +2592,12 @@ in the pictures dated on the seat, the sample claim's date of service is still t
 The owner: "Redo tool bars to avoid having a single button taking a whole row" and "Ex the refresh button taking a whole row in CRM". A
 button that would stand alone on a row of actions above a window's or module's content joins the nearest row where it belongs, and the
 row is freed; a dialog's bottom row and a column of buttons beside a list are not toolbar rows. Added to the layout rules
-([UI-12](../port-notes/UI-12.md), section 1). Design: [toolbar-rows.md](../specs/toolbar-rows.md); gallery G-TOOLBAR-ROWS waits for review.
+([UI-12](../port-notes/UI-12.md), section 1). Design: [toolbar-rows.md](../specs/toolbar-rows.md).
+
+**G-TOOLBAR-ROWS approved**, on cards after the gallery's link (11 windows shown, 128 pictures changed): "Approve (Recommended)"; its 128
+after pictures are rows of approved.tsv. On the same cards: Select Patient's Keyboard button, beside its group's title, "Leave it"; a
+button that ends a group or sits beside a group's title is not a toolbar row, "No, keep as is"; on a filtered contact tab, Filter, Clear,
+Open and Add a number on a third filter row, "Acceptable".
 
 ## G-RPT-PERIOD and G-FB4 approved (2026-12-18)
 
