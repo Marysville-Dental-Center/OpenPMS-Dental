@@ -2479,6 +2479,24 @@ photos; the last session used (the button's behaviour until now); a particular p
 practice starts with, also after an update: "Default to Quick photos". A selected photo mount of today with an empty photo slot is still
 continued by a plain Camera click. Design: [imaging-camera-button.md](../specs/imaging-camera-button.md).
 
+## Standing rule: know as much as possible before the patient's visit (2026-12-20)
+
+The owner: "Add standing rule: find out as much information as possible before the patient visits so the clinic can be
+transparent with parents and prevent write offs". Added to this repository's [CLAUDE.md](../../CLAUDE.md) (Product).
+
+## Why a procedure's insurance is $0, and the Appointments module's marks (PAYER-FREQ, 2026-12-20)
+
+Two additions to PAYER-FREQ for release 0.5.2, given by the owner in the OpenPMS API's session and confirmed here on cards.
+- "Any procedure over a limit shows $0 insurance: make sure program shows why so staff understands": confirmed "Confirm,
+  in 0.5.2"; where the reason goes on a Treatment Plan row: "In the description" (as Open Dental's discount-plan rows, so
+  it also prints). A deviation from Open Dental, which shows the reason only for discount plans.
+- "Also close the gap in the ux" and "We want that info available and ready to act on before patients visits to prevent
+  future write offs": a mark on each appointment the payer's limits affect, a line in its bubble, a double-click to where
+  staff act; confirmed "Confirm, in 0.5.2"; how the mark appears: "Always, in the corner".
+- "It should also be reflected in the estimates that we give to patients directly" (also relayed): covered by the answer
+  "In the description", whose card said the reason prints on the patient's treatment plan as the discount-plan text does.
+Design: [payer-history-frequencies.md](../specs/payer-history-frequencies.md) sections 1.5 and 1.6.
+
 ## PAYER-FREQ confirmed; release 0.5.2 carries SEAT-DATE and PAYER-FREQ (2026-12-20)
 
 The owner's answers for the program's part of the payer's history and frequency limits, given in the OpenPMS API's session

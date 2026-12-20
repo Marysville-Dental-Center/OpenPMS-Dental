@@ -11,6 +11,9 @@ Rules for every session in this repository. They override defaults. Owner decisi
   devices, what it uses or has tested); describe what the product does for any office. That material goes to OpenPMS-Dental-Office.
 - **Synthetic data only** in tests, screenshots and docs: fictional patients, 555-01xx phones, example.com addresses; scratch databases are dropped.
 - **Nothing phones home.** No calls to Open Dental's servers (`NoHqTests`); integrations stay off until the office turns them on.
+- **Know before the visit** (owner, 2026-12-20): the program and the OpenPMS API learn all they can before a patient's visit (coverage,
+  the payer's history and limits, what the patient will owe) and put it in front of staff ready to act on, so the practice can tell
+  patients and parents up front and prevent write-offs.
 - **Nothing is cut.** Every feature and test is kept and ported unless the owner deliberately removes it.
 - **Open all the way down.** Every shipped file has published source; nothing is decompiled.
 - **The fork's own code is AGPL-3.0-or-later** (owner, 2026-12-05): a new file's header says "Licensed under the GNU Affero General Public
