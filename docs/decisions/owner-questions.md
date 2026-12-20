@@ -2420,7 +2420,8 @@ valid." No card: the request says what to do ([fb4-revisions.md](../specs/fb4-re
 
 On the gallery's approval card, the owner: "patinet number needs to be more obvious, should be the first one, then patient last name and so
 on". Family's Patient Information starts with the patient number, in bold, for every practice
-([patient-number-shown.md](../specs/patient-number-shown.md)).
+([patient-number-shown.md](../specs/patient-number-shown.md)). The second round, on its card: "Approve (Recommended)"; its pictures are in
+the approved list (G-PATNUM).
 
 ## Patient number in place of the chart number; the claim number in Account (2026-12-19)
 
