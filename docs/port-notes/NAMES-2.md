@@ -80,8 +80,12 @@ Every text the program writes that names a record now carries its reference, wri
 after) draws Edit Task, Edit Task Note, the task history, the adjustment picker, Edit Etrans, Edit Task Attachment and the EHR measure
 events at 100% and 150% on the fictional practice; the same file builds on the tree before NAMES-2 for the before pictures. The audit
 fixed two findings before the owner: Edit Etrans' claim was cut in its box, and a copied task's history quoted the original's stored
-words. The Audit Trail has no pictures (it shows its entries as stored). Not drawn: the ERA windows (they need an 835) and the CRM
-contact window (WPF, which needs a connected desktop). Approved by the owner on 2026-12-20 ("Approve as drawn"): its 14 after pictures are rows of approved.tsv.
+words. The Audit Trail has no pictures (it shows its entries as stored). Not drawn: the ERA windows (they need an 835). Approved by the owner on 2026-12-20 ("Approve as drawn"): its 14 after pictures are rows of approved.tsv.
+
+**G-NAMES2-CRM**, the CRM contact window (WPF), drawn on a connected desktop by `CrmWindowGallery` (`OPMS_CRM1_STATE`
+contact-patient-new and contact-patient-matched, and with `OPMS_CRM1_CLICKTOCALL` off, ready and notregistered): 10 pictures, all
+changed ("chart #601" became "Casey Example, Patient #601"). Approved by the owner on 2026-12-20; its 10 after pictures are rows of
+approved.tsv.
 
 ## Tests
 

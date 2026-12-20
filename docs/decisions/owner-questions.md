@@ -2540,6 +2540,15 @@ Sampleton, Alex, 06/30/2026, Example Dental Benefits (primary), $168.00, Sent 07
 as drawn (Recommended)". G-NAMES2, names in place of numbers where staff look ([port note NAMES-2](../port-notes/NAMES-2.md), f2d26a7b8):
 its 14 after pictures are rows of approved.tsv. The CRM contact window (WPF) is drawn when the desktop session is connected.
 
+## G-SEAT-DATE-3 and G-NAMES2-CRM approved (2026-12-20)
+
+With a desktop connected ("You have desktop now"), the two WPF galleries were drawn and, after the links on two cards, both answered
+"Approve (Recommended)". G-SEAT-DATE-3 ([port note SEAT-DATE-3](../port-notes/SEAT-DATE-3.md), 810a9a2a5): the code groups editor, the
+carrier picker and its filter, the seat-date settings by name, and the Workflow settings' Edit... buttons drawn whole; its 18 after
+pictures are rows of approved.tsv. G-NAMES2-CRM ([port note NAMES-2](../port-notes/NAMES-2.md), b99aad888): the CRM contact window names a
+linked patient ("Casey Example, Patient #601"), also with click-to-call off, ready and not registered; its 10 after pictures are rows of
+approved.tsv.
+
 ## Standing rule: names where staff look, ids where Claude reads (2026-12-20)
 
 After the NAMES-2 answers: "Things that staff see directly should have names, and IDs are too opaque to understand for staff. But for

@@ -92,17 +92,16 @@ the generated client, its models and the pin are unchanged (SEAT-DATE-1 moves th
 `seat-date-settings-seat-date`, `seat-date-code-groups`, `seat-date-code-groups-problems`, `seat-date-code-groups-view`,
 `seat-date-carriers-edit` and `seat-date-carriers-filtered` at 100% and 150%. Edit Setting's filter box also changes eForms' approved
 `setting-referencelist` picture (`EFormsWindowGallery`), to be drawn again before and after. The file reaches the window by reflection, so it also builds on a tree without it: there it draws the Settings only (the before
-picture, the code groups shown as their JSON, read only). WPF draws nothing on a disconnected desktop, where the test is inconclusive:
-**the pictures were not made in the build session** (its desktop was disconnected); they are to be drawn on a connected desktop, the
-before pictures from the tree before this package with this file added, and made into the gallery with `tools\New-UiGallery.ps1`
-before the owner sees it. Not approved yet; no rows of approved.tsv.
+picture, the code groups shown as their JSON, read only). WPF draws nothing on a disconnected desktop, where the test is inconclusive.
 
 Drawn on a connected desktop on 2026-12-20 (before: a clean tree at e3f811f3b with the gallery file added). The audit before the owner's
 review fixed the code groups grid: its Seat codes column, dynamic, came out a few pixels wide with one character a line; it now has a
 fixed 240 (the rest of the grid's 801 inside its scroll bar). The settings rows with Edit... (a list of records, the code groups, and the
 older list of rows, as the sequence's Steps and the Quiet hours) were held in the program's Panel, whose 1-pixel border inside its size cut
 the button's right and bottom edges; they are held in a plain grid now. The gallery's record lists name the task priorities too: a category
-the lists do not name is shown read only, so "With the priority" was grey in the drawing only.
+the lists do not name is shown read only, so "With the priority" was grey in the drawing only. The gallery, G-SEAT-DATE-3, holds 18 pictures: these six states, eForms'
+`setting-referencelist`, and the Workflow `sequence-form` and `settings-quiet-hours` the Edit... fix changed. Approved by the owner on
+2026-12-20; its 18 after pictures are rows of approved.tsv.
 
 ## Not done here
 
