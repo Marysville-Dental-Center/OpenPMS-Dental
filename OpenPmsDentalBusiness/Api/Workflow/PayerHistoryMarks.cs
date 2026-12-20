@@ -146,9 +146,15 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			return countMore<=0 ? "" : ", "+string.Format(cultureInfo,translate(TextMore),countMore);
 		}
 
-		///<summary>"D1110 over limit: 2 per year, last 6/15/2026" (the limit or the last service left out when the payer gave none).</summary>
+		///<summary>"D1110: Frequency limit 2 per year, last 06/15/2026, per the payer", the API's Reason as it wrote it (the same words as the
+		///estimate's remark, the Treatment Plan row's reason and the patient-owes alert; spec b94ae07); from an API without it, "D1110 over
+		///limit: 2 per year, last 6/15/2026" (the limit or the last service left out when the payer gave none).</summary>
 		public static string GetOverText(WorkflowFrequencyLine workflowFrequencyLine,CultureInfo cultureInfo,Func<string,string>? translate=null) {
 			translate??=(x => x);
+			string reason=ApiTransport.CleanText(workflowFrequencyLine.Reason??"",200).Trim();
+			if(reason!="") {
+				return workflowFrequencyLine.ProcCode+": "+reason;
+			}
 			string text=workflowFrequencyLine.ProcCode+" "+translate("over limit");
 			string limit=GetLimitText(workflowFrequencyLine.Limit,cultureInfo,translate);
 			if(limit!="") {

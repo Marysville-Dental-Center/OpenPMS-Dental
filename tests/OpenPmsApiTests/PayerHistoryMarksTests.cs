@@ -189,6 +189,23 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
+		public void Bubble_TheApisReason_AsItWroteIt() {
+			WorkflowFrequencyLine workflowFrequencyLine=LineOver("D1110",2,"Years",1,"2026-06-15");
+			workflowFrequencyLine.Reason="Frequency limit 2 per year, last 06/15/2026, per the payer";
+			Assert.AreEqual("Payer history: patient owes $508.00 (D1110: Frequency limit 2 per year, last 06/15/2026, per the payer)",
+				PayerHistoryMarks.GetBubbleLine(Check(PayerHistoryClient.StateRead,508m,workflowFrequencyLine),_cultureUs));
+			workflowFrequencyLine.Reason="  ";
+			Assert.AreEqual("D1110 over limit: 2 per year, last 6/15/2026",PayerHistoryMarks.GetOverText(workflowFrequencyLine,_cultureUs),
+				"no reason: the program's own words");
+			WorkflowFrequencyLine workflowFrequencyLineCheck=LineCheck("D2740","NoTooth");
+			workflowFrequencyLineCheck.Reason="Check by hand: the payer shows a D2740 on a tooth it does not name";
+			workflowFrequencyLineCheck.CheckByHand=true;
+			Assert.AreEqual("Payer history: check by hand (D2740: the payer names no tooth)",
+				PayerHistoryMarks.GetBubbleLine(Check(PayerHistoryClient.StateRead,0m,workflowFrequencyLineCheck),_cultureUs),
+				"a line to check keeps the program's own words, which are translated");
+		}
+
+		[TestMethod]
 		public void Shown_OnlyWithTheCapabilityAndThePermissions() {
 			Assert.IsTrue(PayerHistoryMarks.IsShown(true,true,true));
 			Assert.IsFalse(PayerHistoryMarks.IsShown(false,true,true),"without the capability");

@@ -41,10 +41,12 @@ Settings (1.4): nothing to add; `Workflow.PayerHistory.*` come from the API's se
 - **One mark per appointment:** owing ("$") wins over a line to check ("?"). The mark is drawn after the view's upper right elements, so it
   stacks as they do (down, or to the left), white with a black box like Open Dental's lettered marks, the letter in the theme's warning
   colour. The bubble's line is drawn after the bubble's fields, in the warning colour.
-- **The bubble's dates** follow the computer's culture ("last 6/15/2026" in en-US; the design's example writes 06/15/2026).
-- **The bubble's limit words** are made from the line's `Limit` ("2 per year", "1 per 5 years per tooth", "2 per benefit year", "1 per
-  lifetime"); a line has no override note of its own in the specification, so the bubble shows the limit and the latest service for an
-  override too.
+- **The bubble's reason is the API's** (`WorkflowFrequencyLine.Reason`, specification b94ae07, pinned at a120e06 for 0.5.2): a line
+  over its limit shows its code and the reason as the API wrote it, "D1110: Frequency limit 2 per year, last 06/15/2026, per the payer",
+  the same words as the estimate's remark and the Treatment Plan row's reason. A line to check keeps the program's own words for its
+  `CheckReason` ("the payer names no tooth"), which are translated.
+- **From an API without `Reason`**, the bubble makes its words from the line's `Limit` ("2 per year", "1 per 5 years per tooth", "2 per
+  benefit year", "1 per lifetime") and the latest service, its date in the computer's culture ("last 6/15/2026" in en-US).
 - **"Logged once":** a failed read of the view logs its code once, and again only after a read that succeeds or with another code.
 
 ## Deviations from Open Dental
