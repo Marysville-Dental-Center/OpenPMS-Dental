@@ -41,18 +41,8 @@ tests for all of it. Open PMS - Dental is not affiliated with or endorsed by Ope
   a test capture has verified the device, intraoral camera and video capture, and an in-house DICOM reader
   ([imaging-capture-design.md](specs/imaging-capture-design.md), [CAP](port-notes/CAP.md), [IMG-TESTCAP](port-notes/IMG-TESTCAP.md),
   [intraoral-capture-setup.md](admin/intraoral-capture-setup.md), [dicom-reader.md](specs/dicom-reader.md)).
-- **The staff's own requests.** Changes asked for by the staff who use the program every day: notes and group notes typed in place in
-  Progress Notes, a tooth chart that is dragged larger, two modules side by side or a module in a window of its own beside the program,
-  blockouts dragged and resized, visits set on procedure buttons, any period on every report, each X-ray in its slot while capturing, the
-  image viewer with an enhance bar, a single image dropped into a mount, the Camera button opening quick photos, and a Chart that no
-  longer flickers ([fb2-chart-notes-and-claims.md](specs/fb2-chart-notes-and-claims.md), [fb3-revisions.md](specs/fb3-revisions.md),
-  [fb4-revisions.md](specs/fb4-revisions.md), [report-periods.md](specs/report-periods.md),
-  [capture-slot-pictures.md](specs/capture-slot-pictures.md), [imaging-camera-button.md](specs/imaging-camera-button.md)).
-- **Records named the way staff know them.** Alerts, the Workflow window, tasks and the program's messages name the patient, claim,
-  appointment or plan (the claim of a patient, its date, carrier, amount and status) in place of its number; the patient number takes the
-  chart number's place wherever staff saw it, first in Family's Patient Information; a claim shows its number in Account
-  ([record-names.md](specs/record-names.md), [record-names-2.md](specs/record-names-2.md),
-  [patient-number-shown.md](specs/patient-number-shown.md)).
+- **Two modules at once.** A second module beside the first in the main window, or a module in a window of its own beside the program
+  ([fb2-modules-side-by-side.md](specs/fb2-modules-side-by-side.md), [fb2d-windows-beside-the-program.md](specs/fb2d-windows-beside-the-program.md)).
 - **Inventory and routine maintenance tracking**, new in this project ([inventory-tracking.md](specs/inventory-tracking.md),
   [routine-maintenance.md](specs/routine-maintenance.md)).
 - **Calls and texts**, new in this project: a CRM for leads and callers with its follow-up inbox, voicemail and texts; a softphone at each
@@ -65,8 +55,9 @@ tests for all of it. Open PMS - Dental is not affiliated with or endorsed by Ope
   - **Claims** (0.5): the API is the practice's clearinghouse and makes each day's claims, sends them, imports the reports and posts the
     remittances. A setting, Legacy Open Dental claims, keeps the program's own claims code instead
     ([clearinghouse-openpms-api.md](specs/clearinghouse-openpms-api.md), [claims-move-program.md](specs/claims-move-program.md)).
-  - **One work list:** the Alerts window, in tabs, holds what the API and the program need from a person, and an alert opens the setting
-    or record to fix ([alert-open-targets.md](specs/alert-open-targets.md)); the Workflow window shows the practice's jobs and their runs.
+  - **One work list:** the Alerts window, in tabs, holds what the API and the program need from a person; each alert names the record it
+    is about and opens the setting or record to fix ([alert-open-targets.md](specs/alert-open-targets.md),
+    [record-names.md](specs/record-names.md)); the Workflow window shows the practice's jobs and their runs.
   - **The front desk devices** shared by staff, with their PINs, and **planned visits released** for online booking or for staff
     ([scheduling-releases.md](specs/scheduling-releases.md)).
 - **Know before the visit.** What can be known before a patient's visit is put in front of staff ready to act on, so the practice can tell
