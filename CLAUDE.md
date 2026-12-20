@@ -101,6 +101,8 @@ Rules for every session in this repository. They override defaults. Owner decisi
 - **Fonts and colours come from `UiTheme` and its tokens,** never literals (`element_inventory.py --check`, `colour_literals.py --check`).
 - **Every window is on the layout grid** ([docs/port-notes/UI-12.md](docs/port-notes/UI-12.md); `GridRulesTests`, `FinalSweepTests`): a
   window never shrinks, nothing is cut at 100% or 150%, grid columns hold their values (`GridColumnFit`).
+- **No button alone on a toolbar row** (owner, 2026-12-20): a button that would have a row of actions to itself joins the nearest row
+  it belongs with ([toolbar-rows.md](docs/specs/toolbar-rows.md); the sweep's `lone-toolbar-button`); dialogs' bottom rows are not toolbars.
 - **User-visible text says "Open PMS" / "Open PMS - Dental",** never OD or Open Dental, except the GPL attribution and vendor identifiers (`BrandTests`).
 - **A visual change ships with a before/after gallery at 100% and 150%,** audited and fixed before the owner sees it; owner approvals go to
   [tests/WindowChecksTests/UiApproved/approved.tsv](tests/WindowChecksTests/UiApproved/approved.tsv). A test that pins a size or picture
