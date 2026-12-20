@@ -5,7 +5,7 @@ the procedure on the preparation day and chart a no-fee seat code (N4118 to N412
 OpenPMS API serving claims, the claim for the preparation waits in Open PMS until the seat code is completed; then the OpenPMS API
 dates it on the seat and sends it by itself. Nothing is sent early, and nothing waits on you unless the patient does not come back.
 
-![Edit Claim on a bridge's claim waiting for its seat: the strip above the procedures, its three buttons, Claim Status locked at Unsent](../screenshots/howto-claim-seat-waiting.png)
+![Edit Claim on a bridge's claim waiting for its seat: the strip above the procedures, its three buttons, Claim Status locked](../screenshots/howto-claim-seat-waiting.png)
 
 ## Make the claim
 
@@ -16,8 +16,9 @@ dates it on the seat and sends it by itself. Nothing is sent early, and nothing 
 ## While it waits
 
 Edit Claim shows a strip above the procedures: what it waits for, the preparation date and whether a seat appointment is booked.
-**Claim Status** stays **Unsent** and cannot be changed. Usually you do nothing: complete the seat code in the Chart on the delivery
-day and the claim goes by itself.
+**Claim Status** keeps the status the claim has (**Unsent**, or **Hold Until Prior Received** for a secondary claim behind the
+primary) and cannot be changed. Usually you do nothing: complete the seat code in the Chart on the delivery day and the claim goes by
+itself.
 
 - **Keep Waiting:** the patient will come later; the "no seat booked" alert closes and comes back only if still no seat is booked.
 - **Send on Prep Date:** send it now, dated on the preparation day (for a patient who will not return). The payer may deny it until

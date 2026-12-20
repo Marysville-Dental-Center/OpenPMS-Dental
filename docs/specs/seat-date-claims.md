@@ -6,7 +6,7 @@ delivery day; the claim for the CDT code must carry the seat date. The OpenPMS A
 seat code is completed, dates it on the seat and sends it. This is the design of the program's part: what staff see and
 do in Edit Claim, Claims to Send, New Claim and Setup.
 
-## Status: designed 2026-12-19; settled with the API's session 2026-12-20 (section 9); SEAT-DATE-1 and 2 built 2026-12-20 ([port note](../port-notes/SEAT-DATE.md)), SEAT-DATE-3 built ([port note](../port-notes/SEAT-DATE-3.md))
+## Status: designed 2026-12-19; settled with the API's session 2026-12-20 (section 9); SEAT-DATE-1 and 2 built 2026-12-20 ([port note](../port-notes/SEAT-DATE.md)), their follow-up to the specification's 909310e (section 9, item 5), SEAT-DATE-3 built ([port note](../port-notes/SEAT-DATE-3.md))
 
 - **The API's part** is designed in OpenPMS-Dental-API-Service `docs/seat-date-claims.md` (section 14 is this
   document's brief); the specification is OpenPMS-Dental-API 003f1f2, the owner's answers 29d54a2: feature
@@ -26,8 +26,12 @@ do in Edit Claim, Claims to Send, New Claim and Setup.
 1. **Making a claim** (every path): when the claim's coverage follows the rule (setting `Workflow.SeatDate.Payers`:
    `Recognised`, the payers the API recognises plus those listed; `Listed`; `Off`), the procedures whose codes are a
    group's preparation codes go on a claim of their own, one per patient, coverage and preparation date; the rest go on
-   the claim made today. The prosthetic claim starts Unsent (`U`) and waits. A seat already completed dates it at once.
-2. **Waiting:** the claim is never sent; its status stays Unsent (the API refuses another, `409` `claim_seat_held`).
+   the claim made today. The prosthetic claim starts Unsent (`U`) and waits (a secondary or tertiary keeps its Hold `H` or
+   Unsent and follows the same hold). A seat already completed dates it at once. The claims of a plan whose claim of the
+   procedures was made before the hold and not held (another carrier's primary before a held secondary) do not follow it:
+   they keep the preparation date, go as any claim and carry no `SeatHold`, so Edit Claim shows them no strip.
+2. **Waiting:** the claim is never sent; its status stays as it is, Unsent for the primary, Hold Until Prior Received
+   (`H`) for a claim behind it (the API refuses any other `ClaimStatus` than the stored one, `409` `claim_seat_held`).
 3. **The seat:** once a seat code of the group is completed for the patient on overlapping teeth, on or after the
    preparation, the API's claim submission pass dates every row and the claim's date of service on the seat, sets it
    Waiting to Send (a secondary Hold), recomputes its estimates for the seat's benefit year, and sends it. The chart and
@@ -53,14 +57,17 @@ and on the strip's right, three buttons, enabled with the permission ClaimEdit (
 | **Send on Prep Date** | Asks "Send this claim dated on the preparation day? The payer may deny it until the work is delivered." (Yes/No), then `releaseClaimSeatHold` `On` `PrepDate`. The claim becomes Waiting to Send, dated as made; the API's next pass sends it. |
 | **Date on Seat...** | A list of the patient's completed procedures with one of the hold's seat codes (date, code, teeth, provider), newest first, from the practice database (the chart's procedures are the program's area); the chosen one goes as `releaseClaimSeatHold` `On` `Seat` with `SeatProcNum`. For a seat the API did not match: charted on another tooth, or an implant abutment under a bridge seated with the bridge's code. With none completed it says "No seat procedure of {codes} is completed for this patient. Complete the seat code in the Chart first." |
 
-- **The window's own changes first:** each button saves what the window changed (`saveClaimEdit`, as OK does, the
-  status left Unsent), then makes its call with the ETag that save answered; a refused save stops there with its message.
+- **The window's own changes first:** each button saves what the window changed (`saveClaimEdit`, as OK does, with
+  the claim's stored status), then makes its call with the ETag that save answered; a refused save stops there with its message.
   This is what Edit Claim's Send already does before it sends.
 - **After each call** the window reads the claim, its procedures and its hold again and redraws, as after Split; the
   window stays open. The API's refusals are shown in its words (`seat_not_completed`, `claim_not_held`, `claim_in_edit`,
   `412` as every claims write: "This claim was changed on another computer...").
-- **The status list** shows Unsent and is disabled while waiting, its tooltip "Waiting for the seat: use Send on Prep
-  Date to send it now." (the owner, question 5: "Refuse; use Send on Prep Date").
+- **The status list** shows the claim's stored status (Unsent, or Hold Until Prior Received for a claim behind the
+  primary; as `getClaim` answers it with the hold) and is disabled while waiting, its tooltip "Waiting for the seat: the
+  status stays as it is until the claim is released. Use Send on Prep Date to send it now." (the owner, question 5:
+  "Refuse; use Send on Prep Date"). Every save of the window while the claim waits, OK and the buttons alike, sends that
+  status, so the API's `409` `claim_seat_held` for another status never comes from the window.
 - **Released:** when the hold's `Released` names the claim, one line in the same place, no buttons: "Dated on the seat
   {seat date} (prepared {preparation date})." or, for a release on the preparation date, "Sent on the preparation date
   {date}, released by {user}." The line stays as long as the hold is kept (the claim's history; no strip once neither
@@ -75,7 +82,7 @@ A fourth view, **Waiting for Seat**, beside Held, To mail and Failed (`ClaimsToS
 
 | Column | From |
 |---|---|
-| Patient | the hold's `References` (record-names.md: the name the API gives, else the program's) |
+| Patient | the item's `References` (`patient <PatNum>`, record-names.md section 8): the name the API gives; a name it withheld as the record's kind alone ("the patient"), the program reading none; from an API that neither names nor withholds it (no `References`), the program's name from the practice database |
 | Prepared | `PrepDate` |
 | What | the group and teeth ("Bridges, 4-6") |
 | Seat booked | `SeatBooked`'s date, else "not booked" |
@@ -105,8 +112,8 @@ held prosthetic claim, the held ones named in `SeatHeldClaimNums` (the owner, qu
 
 `sendClaims`, `resendClaim`, `markClaimsPrinted` and `markClaimSent` refuse a waiting claim with `409`
 `claim_seat_held`, naming the claims: shown in the API's words with the claims by name (`ClaimsSendRouted.GetRefusalText`,
-`References`). A held claim is Unsent, so the Send Claims list does not show it in the first place; the refusal covers a
-claim sent from Edit Claim or a list read before it was held.
+`References`). A held claim is Unsent or Hold Until Prior Received, never Waiting to Send, so the Send Claims list does
+not show it in the first place; the refusal covers a claim sent from Edit Claim or a list read before it was held.
 
 ## 6. Setup: "Claims dated on the seat"
 
@@ -151,13 +158,19 @@ with screenshots, linked from the how-to index.
 
 1. **Edit Claim's own lock:** `releaseClaimSeatHold` never refuses the caller's own open Edit Claim (the window that
    calls it, after saving its changes with `saveClaimEdit`); only another user's open Edit Claim is `409`
-   `claim_in_edit`. `waitClaimSeatHold` does not check the lock. The order: save with the status Unsent, then the call
-   with the ETag the save answered (OpenPMS-Dental-API 3a34a92).
+   `claim_in_edit`. `waitClaimSeatHold` does not check the lock. The order: save with the claim's stored status (`U`
+   for the primary, `H` for a claim behind it; OpenPMS-Dental-API 909310e, which corrected 3a34a92's "stays `U`"), then
+   the call with the ETag the save answered.
 2. **The seat procedures for Date on Seat** are read from the practice database here; the API checks the one chosen
    (`409` `seat_not_completed`: not completed, or dated before the preparation).
 3. **The released line:** `Claim.SeatHold` stays on a released claim's read with `State` `Released`; each `Released[]`
    entry has `ProcNums`, `On` (`Seat`, `PrepDate`, `ClaimGone`), `SeatProcNum`, `SeatDate`, `ClaimNums`,
    `DateTimeReleased` and `UserNum` (the person, for `PrepDate`), so section 2's "released by {user}" names `UserNum`.
 4. **The pin:** OpenPMS-Dental-API 3a34a92 or later, where SD-2's operations are final (it also quotes the key `On`,
-   which YAML had read as the boolean `true`). SEAT-DATE-1 and 2 are built on it; the joint release is the API's SD-6
-   with the program's release.
+   which YAML had read as the boolean `true`). SEAT-DATE-1 and 2 were built on it; their follow-up moved the pin to
+   a99cdec (item 5); the joint release is the API's SD-6 with the program's release.
+5. **As built in the API** (OpenPMS-Dental-API 909310e, the API's SD-2 and SD-3): `listClaimSeatHolds`' items carry
+   `References`, the hold's patient (`patient <PatNum>`) and claim (`claim <ClaimNum>`), named for the caller as
+   alerts' references are (section 3's Patient column); `saveClaimEdit` refuses a `ClaimStatus` other than the stored
+   one on a waiting claim, whatever it is (section 2's status list); the claims of plans made before the hold and not
+   held do not follow it (section 1).

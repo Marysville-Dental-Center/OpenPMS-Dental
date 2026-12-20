@@ -2,8 +2,9 @@
 // The feature check (ClaimSeatDate on /claims, with its operations); the calls (listClaimSeatHolds' query, releaseClaimSeatHold's and
 // waitClaimSeatHold's bodies, each with the claim's ETag); Edit Claim's save answering its ETag for the call after it; the held claims of a creation;
 // New Claim's claims opened in turn (Cancel cancels one only, the first saved leads); the strip's lines, the released line, Date on Seat's list;
-// Claims to Send's Waiting for Seat rows; the refusals in the API's words (claim_seat_held with the claims by name, 412). On the fake API; no
-// database. Synthetic data only.
+// the status lock (a waiting claim saved with its stored status, a held secondary's H; the fake refusing another, 409 claim_seat_held);
+// Claims to Send's Waiting for Seat rows (the patient from the References, named, withheld or missing); the refusals in the API's words
+// (claim_seat_held with the claims by name, 412). On the fake API; no database. Synthetic data only.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -171,7 +172,7 @@ namespace OpenPmsApi.Tests {
 
 		[TestMethod]
 		public void SaveClaim_AnswersTheSavesETag_ForTheSeatCallAfterIt() {
-			//section 9: the window saves first (status Unsent), then calls with the ETag that save answered
+			//section 9: the window saves first (the stored status kept), then calls with the ETag that save answered
 			B.Claim claim=new B.Claim { ClaimNum=81,PatNum=12,ClaimStatus="U",ClaimType="P",DateService=new DateTime(2026,12,1),PlanNum=5,InsSubNum=6,
 				ProvTreat=3,ProvBill=3,ClaimIdentifier="12/81",OrigRefNum="" };
 			_dictClaimsDb[81]=claim.Copy();
@@ -238,6 +239,76 @@ namespace OpenPmsApi.Tests {
 			StringAssert.Contains(text,"81");
 		}
 		#endregion The calls
+
+		#region The status lock
+		[TestMethod]
+		public void StatusStored_TheApisRead_ElseTheWindows_AnUnknownLetterRefused() {
+			Assert.AreEqual("H",B.ClaimsSeatDate.GetStatusStored("H","U"),"getClaim's status with the hold wins.");
+			Assert.AreEqual("U",B.ClaimsSeatDate.GetStatusStored("","U"),"An answer without one: the window's read.");
+			Assert.AreEqual("H",B.ClaimsSeatDate.GetStatusStored("X\r\n","H"),"Not one of the program's statuses: untrusted input, refused.");
+			Assert.AreEqual("",B.ClaimsSeatDate.GetStatusStored(null,null));
+			Assert.AreEqual("W",B.ClaimsSeatDate.GetStatusToSave("W",null),"Not waiting: the window's own status.");
+			Assert.AreEqual("H",B.ClaimsSeatDate.GetStatusToSave("U","H"),"Waiting: the stored status, whatever the list shows.");
+		}
+
+		[TestMethod]
+		public void ReadHold_TheClaimsStoredStatusWithTheHold() {
+			Fake.AnswerJson("getClaim",new Claim { ClaimNum=82,ClaimStatus="H",SeatHold=Hold() },"\"5\"");
+			B.SeatHoldRead seatHoldRead=B.ClaimsSeatDate.ReadHold(82);
+			Assert.AreEqual(5,seatHoldRead.Hold?.HoldNum);
+			Assert.AreEqual("H",seatHoldRead.ClaimStatus);
+		}
+
+		[TestMethod]
+		public void HeldSecondary_EachButtonSavesH_TheApiNeverRefusesTheSave() {
+			//OpenPMS-Dental-API 909310e: a waiting claim keeps its stored status, H for a secondary behind the primary; any other is 409 claim_seat_held
+			string claimStatusLocked=B.ClaimsSeatDate.GetStatusStored("H","H");
+			Fake.AnswerSaveClaimEditWaiting(83,"H","\"6\"");
+			Fake.AnswerJson("waitClaimSeatHold",new Claim { ClaimNum=83 },"\"7\"");
+			Fake.AnswerJson("releaseClaimSeatHold",new ClaimSeatHoldReleaseResult { Claims=new List<Claim> { new Claim { ClaimNum=83 } } },"\"7\"");
+			List<Func<string,B.SeatHoldCallResult>> listButtons=new List<Func<string,B.SeatHoldCallResult>> {
+				eTag => B.ClaimsSeatDate.KeepWaiting(83,eTag),//Keep Waiting
+				eTag => B.ClaimsSeatDate.Release(83,eTag,ApiClaims.ReleaseOnPrepDate),//Send on Prep Date
+				eTag => B.ClaimsSeatDate.Release(83,eTag,ApiClaims.ReleaseOnSeat,55) };//Date on Seat...
+			foreach(Func<string,B.SeatHoldCallResult> funcButton in listButtons) {
+				//the list may show anything (an old lock's Unsent); the save sends the stored status, as UpdateClaim's Seat_KeepStoredStatus does
+				B.Claim claim=new B.Claim { ClaimNum=83,PatNum=12,ClaimStatus="U",ClaimType="S",DateService=new DateTime(2026,12,1),PlanNum=7,InsSubNum=8,
+					ProvTreat=3,ProvBill=3,ClaimIdentifier="12/83",OrigRefNum="" };
+				claim.ClaimStatus=B.ClaimsSeatDate.GetStatusToSave(claim.ClaimStatus,claimStatusLocked);
+				_dictClaimsDb[83]=claim.Copy();
+				Assert.IsTrue(B.ClaimsEditRouted.SaveClaim(claim,null,null,null,null,x => null,out string errorText,out string eTagSaved),errorText);
+				Assert.AreEqual("\"6\"",eTagSaved);
+				Assert.IsTrue(funcButton(eTagSaved).IsDone);
+			}
+			List<FakeClaimsApi.Call> listSaves=Fake.Calls.Where(x => x.OperationId=="saveClaimEdit").ToList();
+			Assert.AreEqual(3,listSaves.Count);
+			foreach(FakeClaimsApi.Call call in listSaves) {
+				Assert.AreEqual("H",(string?)call.BodyJson!["Claim"]!["ClaimStatus"],"Each button saves the held secondary as H.");
+			}
+			Assert.AreEqual(2,Fake.Calls.Count(x => x.OperationId=="releaseClaimSeatHold"));
+			Assert.AreEqual(1,Fake.Calls.Count(x => x.OperationId=="waitClaimSeatHold"));
+		}
+
+		[TestMethod]
+		public void WaitingClaim_AnotherStatus_RefusedAsTheApiDoes_409ClaimSeatHeld() {
+			//the fake refuses as the API does; the program never sends it (the test above), but a refusal is shown in the API's words.
+			//The fake answers in the order set: the held secondary's save first, then the primary's.
+			Fake.AnswerSaveClaimEditWaiting(83,"H","\"6\"");
+			Fake.AnswerSaveClaimEditWaiting(84,"U","\"6\"");
+			B.Claim claim=new B.Claim { ClaimNum=83,PatNum=12,ClaimStatus="U",ClaimType="S",DateService=new DateTime(2026,12,1),PlanNum=7,InsSubNum=8,
+				ProvTreat=3,ProvBill=3,ClaimIdentifier="12/83",OrigRefNum="" };
+			_dictClaimsDb[83]=claim.Copy();
+			Assert.IsFalse(B.ClaimsEditRouted.SaveClaim(claim,null,null,null,null,x => null,out string errorText,out string eTagSaved));
+			Assert.AreEqual("",eTagSaved,"Nothing saved: no call after it.");
+			StringAssert.Contains(errorText,"waits for its seat");
+			B.Claim claimPrimary=claim.Copy();
+			claimPrimary.ClaimNum=84;
+			claimPrimary.ClaimType="P";
+			claimPrimary.ClaimStatus=B.ClaimsSeatDate.GetStatusToSave("W",B.ClaimsSeatDate.GetStatusStored("U","U"));
+			_dictClaimsDb[84]=claimPrimary.Copy();
+			Assert.IsTrue(B.ClaimsEditRouted.SaveClaim(claimPrimary,null,null,null,null,x => null,out errorText,out _),"The primary keeps U.");
+		}
+		#endregion The status lock
 
 		#region New Claim
 		[TestMethod]
@@ -364,6 +435,33 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(5,listRows[1].DaysWaiting,"Today minus WaitFrom.");
 			Assert.AreEqual("",listRows[1].Alert);
 			Assert.AreEqual("Seat appointment missed",B.ClaimsSeatDate.GetAlertTitle(ApiClaims.SeatAlertSeatMissed,Same));
+		}
+
+		[TestMethod]
+		public void WaitingForSeat_PatientFromTheReferences_NamedWithheldOrMissing() {
+			//OpenPMS-Dental-API 909310e: each item names its patient and claim in References; the practice database only for an older API's items
+			static ApiRecordReference Patient(long patNum,string? name,bool? withheld=null) {
+				return new ApiRecordReference { Kind="Patient",Num=patNum,Text="patient "+patNum,Name=name,Withheld=withheld };
+			}
+			List<ClaimSeatHoldListItem> listItems=new List<ClaimSeatHoldListItem> {
+				new ClaimSeatHoldListItem { ClaimNum=1082,PatNum=2041,Hold=Hold(),References=new List<ApiRecordReference> { Patient(2041,"Sampleton, 'Al' Alex J"),
+					new ApiRecordReference { Kind="Claim",Num=1082,Text="claim 1082",Name="the claim of Sampleton, Alex, 12/1/2026" } } },
+				new ClaimSeatHoldListItem { ClaimNum=1084,PatNum=2042,Hold=Hold(),References=new List<ApiRecordReference> { Patient(2042,"Never, Shown",true) } },
+				new ClaimSeatHoldListItem { ClaimNum=1086,PatNum=2043,Hold=Hold() },
+				new ClaimSeatHoldListItem { ClaimNum=1088,PatNum=2044,Hold=Hold(),References=new List<ApiRecordReference> { Patient(2044,null) } },
+				new ClaimSeatHoldListItem { ClaimNum=1090,PatNum=2045,Hold=Hold(),References=new List<ApiRecordReference> { Patient(2045,"Example,\r\nBroken") } } };
+			List<long> listPatNumsRead=new List<long>();
+			List<B.SeatHoldRow> listRows=B.ClaimsSeatDate.GetRows(listItems,x => {
+					listPatNumsRead.AddRange(x);
+					return x.ToDictionary(y => y,y => "Program, Name "+y);
+				},x => Bridge(),new DateTime(2026,12,20),B.ToothNumberingNomenclature.Universal,Same);
+			Assert.AreEqual("Sampleton, 'Al' Alex J",listRows[0].PatientName,"The API's name, as it gives it.");
+			Assert.AreEqual("the patient",listRows[1].PatientName,"Withheld: the record by its kind alone, as a withheld reference elsewhere.");
+			Assert.AreEqual("Program, Name 2043",listRows[2].PatientName,"No References (an older API): the program's name.");
+			Assert.AreEqual("Program, Name 2044",listRows[3].PatientName,"Neither named nor withheld: the program names it.");
+			Assert.AreEqual("Program, Name 2045",listRows[4].PatientName,"A name with a line break is refused whole.");
+			CollectionAssert.AreEquivalent(new long[] { 2043,2044,2045 },listPatNumsRead,"The named and the withheld patients are not read.");
+			Assert.IsNull(B.ClaimsSeatDate.GetPatientNameFromApi(listItems[2]));
 		}
 
 		[TestMethod]

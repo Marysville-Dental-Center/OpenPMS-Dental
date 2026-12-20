@@ -1,6 +1,6 @@
 // SEAT-DATE-1 and SEAT-DATE-2 (docs/specs/seat-date-claims.md, sections 2 to 4 and 9): the program's part of a prosthetic claim dated on the seat,
 // kept out of the windows so it is tested without them. Edit Claim's strip (its two lines while the claim waits, the one line once it was released),
-// the status lock's words, Date on Seat's list of the patient's completed seat procedures, the calls of Keep Waiting, Send on Prep Date and Date on
+// the status lock (the claim's stored status, kept by every save while it waits) and its words, Date on Seat's list of the patient's completed seat procedures, the calls of Keep Waiting, Send on Prep Date and Date on
 // Seat (each with the ETag Edit Claim's save answered, or read now from a list) and their refusals in the API's words; Claims to Send's Waiting for
 // Seat rows; New Claim's claims opened in turn. Shown only when the API serves the feature ClaimSeatDate with the claims area (section 7).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
@@ -9,6 +9,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using CodeBase;
 using OpenPmsDentalBusiness.Api;
 
 namespace OpenPmsDentalBusiness {
@@ -16,7 +17,7 @@ namespace OpenPmsDentalBusiness {
 	public enum SeatHoldShown {
 		///<summary>No strip: the claim's procedures were never held, or the API sends no SeatHold.</summary>
 		None,
-		///<summary>The strip with its two lines and three buttons; the status locked at Unsent.</summary>
+		///<summary>The strip with its two lines and three buttons; the status locked at the claim's stored one (U, or H for a claim behind it).</summary>
 		Waiting,
 		///<summary>One line, no buttons: the claim was dated on the seat or sent on the preparation date.</summary>
 		Released,
@@ -61,6 +62,9 @@ namespace OpenPmsDentalBusiness {
 	///<summary>A claim's seat hold as getClaim read it (Hold null: never held, or an API without the feature).</summary>
 	public sealed class SeatHoldRead {
 		public ClaimSeatHold? Hold;
+		///<summary>The claim's status as getClaim read it with the hold (its stored status: what the lock shows and every save keeps while it
+		///waits); "" when the answer had none.</summary>
+		public string ClaimStatus="";
 	}
 
 	///<summary>The outcome of a seat button: done, or refused with the API's words ("" when staff stopped).</summary>
@@ -83,7 +87,7 @@ namespace OpenPmsDentalBusiness {
 		public const string TextSentOnPrepDate="Sent on the preparation date";
 		public const string TextReleasedBy="released by";
 		///<summary>The status list's tooltip while the claim waits (the owner, question 5: "Refuse; use Send on Prep Date").</summary>
-		public const string TextStatusLocked="Waiting for the seat: use Send on Prep Date to send it now.";
+		public const string TextStatusLocked="Waiting for the seat: the status stays as it is until the claim is released. Use Send on Prep Date to send it now.";
 		public const string TextAskPrepDate="Send this claim dated on the preparation day? The payer may deny it until the work is delivered.";
 		public const string TextNoSeatProcedure="No seat procedure of";
 		public const string TextNoSeatProcedureEnd="is completed for this patient. Complete the seat code in the Chart first.";
@@ -211,6 +215,31 @@ namespace OpenPmsDentalBusiness {
 		}
 		#endregion The strip
 
+		#region The status lock
+		///<summary>The status a waiting claim keeps (OpenPMS-Dental-API 909310e: saveClaimEdit refuses any ClaimStatus but the stored one, 409
+		///claim_seat_held, whatever it is: U for the primary, H for a claim behind it): the status getClaim answered with the hold, when it is one of
+		///the program's (untrusted input), else the status the window read from the practice database; "" when neither is.</summary>
+		public static string GetStatusStored(string? claimStatusApi,string? claimStatusWindow) {
+			foreach(string? claimStatus in new[] { claimStatusApi,claimStatusWindow }) {
+				if(IsClaimStatus(claimStatus)) {
+					return claimStatus!;
+				}
+			}
+			return "";
+		}
+
+		///<summary>The status Edit Claim's save sends: the locked status while the claim waits (null: not locked, the window's own).</summary>
+		public static string GetStatusToSave(string claimStatusWindow,string? claimStatusLocked) {
+			return string.IsNullOrEmpty(claimStatusLocked) ? claimStatusWindow : claimStatusLocked!;
+		}
+
+		///<summary>True for a claim status letter of the program's (U, H, W, P, S, R, I).</summary>
+		public static bool IsClaimStatus(string? claimStatus) {
+			return !string.IsNullOrEmpty(claimStatus)
+				&& Enum.GetValues(typeof(ClaimStatus)).Cast<ClaimStatus>().Any(x => x.GetDescription(true)==claimStatus);
+		}
+		#endregion The status lock
+
 		#region Date on Seat
 		///<summary>The patient's completed procedures with one of the seat codes, newest first (date, code, teeth, provider), from the procedures the
 		///window read from the practice database. funcProcCode gives a procedure's code, funcProvider its provider's abbreviation.</summary>
@@ -243,7 +272,8 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Edit Claim's read of the claim's hold (getClaim), off the UI thread. Throws ApiException (ApiEventRefresh logs it and keeps the window
 		///as it is).</summary>
 		public static SeatHoldRead ReadHold(long claimNum) {
-			return new SeatHoldRead { Hold=ApiClaims.GetClaimRead(claimNum).Value?.SeatHold };
+			Api.Claim? claimApi=ApiClaims.GetClaimRead(claimNum).Value;
+			return new SeatHoldRead { Hold=claimApi?.SeatHold,ClaimStatus=claimApi?.ClaimStatus??"" };
 		}
 
 		///<summary>Keep Waiting: waitClaimSeatHold with eTag. Refusals in the API's words (412 as every claims write); each logged with the claim's number.
@@ -308,15 +338,24 @@ namespace OpenPmsDentalBusiness {
 
 		#region Claims to Send
 		///<summary>Waiting for Seat's rows from listClaimSeatHolds' items (the holds waiting), oldest preparation first as the API lists them. The patients'
-		///names come from funcPatientNames (the program's: the list carries no references), the held procedures from funcReadProcedures (the practice
-		///database); dateToday counts the days waiting from WaitFrom (else the preparation).</summary>
+		///names come from the items' References (OpenPMS-Dental-API 909310e: the API's name, or the patient by its kind alone when it withheld the name,
+		///GetPatientNameFromApi); funcPatientNames (the practice database) names only the patients of the items whose References neither name nor
+		///withhold them (an older API). The held procedures come from funcReadProcedures (the practice database); dateToday counts the days waiting from
+		///WaitFrom (else the preparation). The names are shown only, never logged or stored.</summary>
 		public static List<SeatHoldRow> GetRows(IEnumerable<ClaimSeatHoldListItem> listItems,Func<List<long>,Dictionary<long,string>> funcPatientNames,
 			Func<List<long>,List<Procedure>> funcReadProcedures,DateTime dateToday,ToothNumberingNomenclature nomenclature,Func<string,string> funcTranslate)
 		{
 			List<ClaimSeatHoldListItem> listItemsWaiting=listItems.Where(x => x?.Hold!=null && x.ClaimNum>0
 				&& string.Equals(x.Hold.State,ApiClaims.SeatHoldWaiting,StringComparison.Ordinal)).ToList();
-			Dictionary<long,string> dictNames=listItemsWaiting.Count==0 ? new Dictionary<long,string>()
-				: funcPatientNames(listItemsWaiting.Select(x => x.PatNum).Distinct().ToList());
+			Dictionary<ClaimSeatHoldListItem,string> dictNamesApi=new Dictionary<ClaimSeatHoldListItem,string>();
+			foreach(ClaimSeatHoldListItem item in listItemsWaiting) {
+				string? nameApi=GetPatientNameFromApi(item);
+				if(nameApi!=null) {
+					dictNamesApi[item]=nameApi;
+				}
+			}
+			List<long> listPatNumsToRead=listItemsWaiting.Where(x => !dictNamesApi.ContainsKey(x)).Select(x => x.PatNum).Distinct().ToList();
+			Dictionary<long,string> dictNames=listPatNumsToRead.Count==0 ? new Dictionary<long,string>() : funcPatientNames(listPatNumsToRead);
 			List<long> listProcNums=listItemsWaiting.SelectMany(x => x.Hold.ProcNums??new List<long>()).Distinct().ToList();
 			List<Procedure> listProcedures=listProcNums.Count==0 ? new List<Procedure>() : funcReadProcedures(listProcNums);
 			List<SeatHoldRow> listRows=new List<SeatHoldRow>();
@@ -327,13 +366,29 @@ namespace OpenPmsDentalBusiness {
 				string what=string.IsNullOrWhiteSpace(hold.Group) ? teeth : hold.Group!.Trim()+(teeth=="" ? "" : ", "+teeth);
 				DateOnly dateFrom=hold.WaitFrom??hold.PrepDate;
 				listRows.Add(new SeatHoldRow { HoldNum=hold.HoldNum,ClaimNum=item.ClaimNum,PatNum=item.PatNum,
-					PatientName=dictNames.TryGetValue(item.PatNum,out string? name) ? name : "",
+					PatientName=dictNamesApi.TryGetValue(item,out string? nameApi) ? nameApi : (dictNames.TryGetValue(item.PatNum,out string? name) ? name : ""),
 					DatePrepared=hold.PrepDate.ToDateTime(TimeOnly.MinValue),What=what,
 					SeatBooked=hold.SeatBooked==null ? funcTranslate(TextNotBooked) : hold.SeatBooked.AptDateTime.LocalDateTime.ToShortDateString(),
 					DaysWaiting=Math.Max(0,(int)(dateToday.Date-dateFrom.ToDateTime(TimeOnly.MinValue)).TotalDays),
 					Alert=GetAlertTitle(item.Alert,funcTranslate) });
 			}
 			return listRows;
+		}
+
+		///<summary>The hold's patient as the item's References name it (OpenPMS-Dental-API 909310e: RecordReference Patient, Text "patient {PatNum}"),
+		///read as every reference of the API is (RecordNameText.FromApi: untrusted input) and named as an alert's reference is (RecordNames.GetFromApi):
+		///the API's Name, or the record by its kind alone ("the patient") when the API withheld it, the program then reading no name of its own. Null
+		///when the References neither name nor withhold the hold's patient (an older API, an implementation that does not name records).</summary>
+		public static string? GetPatientNameFromApi(ClaimSeatHoldListItem item) {
+			if(item.References==null || item.PatNum<=0) {
+				return null;
+			}
+			string text="patient "+item.PatNum.ToString(CultureInfo.InvariantCulture)+"\nclaim "+item.ClaimNum.ToString(CultureInfo.InvariantCulture);
+			List<RecordReference> listReferences=RecordNameText.FromApi(item.References.Select(x => ((string?)x.Kind,x.Num,(string?)x.Text,x.Name,x.Withheld)),
+				text);
+			RecordReference? recordReference=listReferences.FirstOrDefault(x => x.Kind==RecordKind.Patient && x.Num==item.PatNum && x.IsWithheld)
+				??listReferences.FirstOrDefault(x => x.Kind==RecordKind.Patient && x.Num==item.PatNum);
+			return recordReference==null ? null : RecordNames.GetFromApi(recordReference)?.Short;
 		}
 
 		///<summary>The open alert's title in the program's words: not booked, or the seat appointment missed; "" for none.</summary>

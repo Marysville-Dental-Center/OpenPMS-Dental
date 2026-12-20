@@ -1,8 +1,9 @@
 // SEAT-DATE-2 (docs/specs/seat-date-claims.md, sections 2 and 9; docs/port-notes/SEAT-DATE.md): Edit Claim's strip for a prosthetic claim the
 // OpenPMS API keeps until its seat. While the hold waits: two lines above the procedures grid, as wide as it, in the theme's notice colours, with Keep
-// Waiting, Send on Prep Date and Date on Seat on the right, and the status list locked at Unsent. Once released: one line, no buttons. Each button
-// saves the window's changes first (status Unsent), then calls with the ETag that save answered, then reads the claim and its hold again. Shown only
-// when the API serves the feature ClaimSeatDate with the claims area; the hold is read off the UI thread. The logic is in ClaimsSeatDate.
+// Waiting, Send on Prep Date and Date on Seat on the right, and the status list locked at the claim's stored status (U, or H for a claim behind it:
+// the API refuses any other, OpenPMS-Dental-API 909310e). Once released: one line, no buttons. Each button saves the window's changes first (the
+// stored status kept), then calls with the ETag that save answered, then reads the claim and its hold again. Shown only when the API serves the
+// feature ClaimSeatDate with the claims area; the hold is read off the UI thread. The logic is in ClaimsSeatDate.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -35,6 +36,11 @@ namespace OpenPmsDental {
 		private int? _heightGridMinBeforeSeat;
 		///<summary>The status list's Enabled before the strip locked it (null while it is not locked).</summary>
 		private bool? _isStatusEnabledBeforeSeat;
+		///<summary>The claim's stored status, as getClaim answered it with the hold (else as the window read it); "" before the hold is read.</summary>
+		private string _claimStatusSeatStored="";
+		///<summary>While the claim waits: the stored status the lock shows and every save sends (UpdateClaim, Seat_KeepStoredStatus); null otherwise.
+		///</summary>
+		private string? _claimStatusSeatLocked;
 		///<summary>The ETag of the window's last save through saveClaimEdit (UpdateClaimRouted); "" before one.</summary>
 		private string _eTagSaved="";
 		#endregion Fields - seat date
@@ -48,7 +54,8 @@ namespace OpenPmsDental {
 			if(!ApiClaims.IsSeatDateServedKept()) {
 				return;
 			}
-			_apiEventRefreshSeat=new ApiEventRefresh<long,SeatHoldRead>("Edit Claim's seat hold",ClaimsSeatDate.ReadHold,(claimNum,read) => Seat_Show(read.Hold),
+			_apiEventRefreshSeat=new ApiEventRefresh<long,SeatHoldRead>("Edit Claim's seat hold",ClaimsSeatDate.ReadHold,
+				(claimNum,read) => Seat_Show(read.Hold,read.ClaimStatus),
 				x => BeginInvoke(x));
 			_apiEventRefreshSeat.Request(_claim.ClaimNum);
 			FormClosed+=(sender,e) => {
@@ -59,12 +66,15 @@ namespace OpenPmsDental {
 			};
 		}
 
-		///<summary>On the UI thread: the strip for the hold (the gallery passes its fictional holds here).</summary>
-		private void Seat_Show(ClaimSeatHold? claimSeatHold) {
+		///<summary>On the UI thread: the strip for the hold, and the claim's stored status as getClaim answered it with the hold (claimStatusApi; else the
+		///window's own read).</summary>
+		private void Seat_Show(ClaimSeatHold? claimSeatHold,string claimStatusApi) {
 			if(IsDisposed) {
 				return;
 			}
 			_claimSeatHold=claimSeatHold;
+			//else the status read last from the practice database: after a call, the claim read again (Seat_After); before one, as the window opened
+			_claimStatusSeatStored=ClaimsSeatDate.GetStatusStored(claimStatusApi,_claimStatusSeatStored!="" ? _claimStatusSeatStored : _claimOld?.ClaimStatus);
 			List<long> listClaimProcNums=_listClaimProcsForClaim.Select(x => x.ProcNum).Where(x => x>0).ToList();
 			List<long> listProcNumsHeld=claimSeatHold?.ProcNums??new List<long>();
 			List<Procedure> listProceduresHeld=_listProcedures.Where(x => listProcNumsHeld.Contains(x.ProcNum)).ToList();
@@ -162,13 +172,15 @@ namespace OpenPmsDental {
 			}
 		}
 
-		///<summary>While waiting the status list shows Unsent and is disabled, with the tooltip saying how to send it now (the owner, question 5).</summary>
+		///<summary>While waiting the status list shows the claim's stored status (U, or H for a claim behind it) and is disabled, with the tooltip saying
+		///how to send it now (the owner, question 5); every save keeps that status (Seat_KeepStoredStatus).</summary>
 		private void Seat_LockStatus(bool isLocked) {
 			if(isLocked) {
 				_isStatusEnabledBeforeSeat??=comboClaimStatus.Enabled;
-				int indexUnsent=_listClaimStatuses?.IndexOf(ClaimStatus.Unsent)??-1;
-				if(indexUnsent>=0) {
-					comboClaimStatus.SelectedIndex=indexUnsent;
+				_claimStatusSeatLocked=_claimStatusSeatStored=="" ? null : _claimStatusSeatStored;
+				int indexStored=_listClaimStatuses?.FindIndex(x => x.GetDescription(true)==_claimStatusSeatLocked)??-1;
+				if(indexStored>=0) {
+					comboClaimStatus.SelectedIndex=indexStored;
 				}
 				comboClaimStatus.Enabled=false;
 				string tip=Lan.g(this,ClaimsSeatDate.TextStatusLocked);
@@ -176,12 +188,19 @@ namespace OpenPmsDental {
 				_toolTipSeat?.SetToolTip(label2,tip);
 				return;
 			}
+			_claimStatusSeatLocked=null;
 			if(_isStatusEnabledBeforeSeat!=null) {
 				comboClaimStatus.Enabled=_isStatusEnabledBeforeSeat.Value;
 				_isStatusEnabledBeforeSeat=null;
 			}
 			_toolTipSeat?.SetToolTip(comboClaimStatus,"");
 			_toolTipSeat?.SetToolTip(label2,"");
+		}
+
+		///<summary>In UpdateClaim, after the status is taken from the list: a waiting claim keeps its stored status whatever the list shows (the API
+		///refuses another, 409 claim_seat_held).</summary>
+		private void Seat_KeepStoredStatus() {
+			_claim.ClaimStatus=ClaimsSeatDate.GetStatusToSave(_claim.ClaimStatus,_claimStatusSeatLocked);
 		}
 
 		private void butSeatKeepWaiting_Click(object? sender,EventArgs e) {
@@ -239,8 +258,8 @@ namespace OpenPmsDental {
 			Seat_After(ClaimsSeatDate.Release(_claim.ClaimNum,eTag,ApiClaims.ReleaseOnSeat,seatProcNum));
 		}
 
-		///<summary>The window's own changes first, as OK saves them (status Unsent; a new claim saved as new), and the ETag that save answered. False when
-		///the save was refused (shown) or a question cancelled.</summary>
+		///<summary>The window's own changes first, as OK saves them (the stored status kept; a new claim saved as new), and the ETag that save answered.
+		///False when the save was refused (shown) or a question cancelled.</summary>
 		private bool Seat_SaveFirst(out string eTag) {
 			eTag="";
 			if(!ClaimIsValid()) {
@@ -278,6 +297,11 @@ namespace OpenPmsDental {
 				return;
 			}
 			_claim=claim;
+			//the status stored now (a release changed it): kept until the hold read after it locks or unlocks the list again
+			_claimStatusSeatStored=ClaimsSeatDate.GetStatusStored(claim.ClaimStatus,null);
+			if(_claimStatusSeatLocked!=null) {
+				_claimStatusSeatLocked=_claimStatusSeatStored=="" ? null : _claimStatusSeatStored;
+			}
 			_listClaimProcs=ClaimProcs.Refresh(_patient.PatNum);
 			_listProcedures=Procedures.Refresh(_patient.PatNum);
 			FillForm();

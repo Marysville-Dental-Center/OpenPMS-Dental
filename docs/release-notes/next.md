@@ -40,8 +40,9 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   Preferences > Imaging - General, **Camera button opens**, chooses Quick photos, the last session used (as before) or a particular photo
   mount layout, for the whole practice; a selected photo mount of today with an empty slot is still continued.
 - **A crown, bridge or denture claim can wait for its seat** (with the OpenPMS API serving claims, once it offers claims dated on the
-  seat): Edit Claim shows what the claim waits for, with **Keep Waiting**, **Send on Prep Date** and **Date on Seat...**, and keeps its
-  status Unsent; Claims to Send lists every such claim under **Waiting for Seat**; New Claim opens each claim it made in turn. See
+  seat): Edit Claim shows what the claim waits for, with **Keep Waiting**, **Send on Prep Date** and **Date on Seat...**, and keeps the
+  status the claim has (Unsent, or Hold Until Prior Received for a secondary claim behind the primary); Claims to Send lists every such
+  claim under **Waiting for Seat**, each patient named as the OpenPMS API names it; New Claim opens each claim it made in turn. See
   [A crown claim waiting for the seat](../how-to/send-a-crown-claim-dated-on-the-seat.md).
 
 ## To do before the release

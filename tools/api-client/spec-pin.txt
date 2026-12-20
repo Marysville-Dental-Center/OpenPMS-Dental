@@ -65,8 +65,10 @@
 # NAMES-WITHHELD to 78577c9 with RecordReference.Withheld and Problem.references[].withheld (a name left out on purpose; record-names.md, section 8).
 # SEAT-DATE-1 to 3a34a92 with the claims dated on the seat (feature ClaimSeatDate on /claims: Claim.SeatHold, ClaimCreateResult's
 # SeatHeldClaimNums, listClaimSeatHolds, releaseClaimSeatHold, waitClaimSeatHold, 409 claim_seat_held; docs/specs/seat-date-claims.md).
+# SEAT-DATE follow-up to a99cdec with listClaimSeatHolds' References (the hold's patient and claim, named; 909310e) and saveClaimEdit
+# keeping a waiting claim's stored status (U for the primary, H behind it); a99cdec adds only the payer's maximums' descriptions.
 # Move the pin to the first tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
-commit=3a34a925d5b3fc19a2166e9d91cd0d3d108e5da1
+commit=a99cdecda47c7ea80b6f8fb08d14fc8cc0f47871
 version=1.0.0-draft
-bundle-sha256=fbb39acb9ff9e7e553d8bbdd30edfcba5b52f0bfae4bcd0ed4bbbeb29fd98de6
+bundle-sha256=577ed4e813d49b008f0cbf3e2ac0a6f3b335f18696e1361bdaa2afe98b1ecb24

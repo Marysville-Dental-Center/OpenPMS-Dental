@@ -67,6 +67,19 @@ namespace OpenPmsApi.Tests {
 			Answer(operationId,call => Problem(status,code,title,problemQuestion,detail));
 		}
 
+		///<summary>SEAT-DATE (OpenPMS-Dental-API 909310e): saveClaimEdit on a claim waiting for its seat, as the API answers it: a ClaimStatus other than
+		///the stored one, whatever it is, refused with 409 claim_seat_held; the same status saved, answered with eTag.</summary>
+		public void AnswerSaveClaimEditWaiting(long claimNum,string claimStatusStored,string eTag) {
+			Answer("saveClaimEdit",call => {
+				string? claimStatus=(string?)call.BodyJson?["Claim"]?["ClaimStatus"];
+				if(claimStatus!=claimStatusStored) {
+					return Problem(409,ApiClaims.CodeClaimSeatHeld,"This claim waits for its seat: its status stays as it is until it is released.",null,
+						detail:"");
+				}
+				return Json(200,new Claim { ClaimNum=claimNum,ClaimStatus=claimStatusStored },eTag);
+			});
+		}
+
 		public static bool IsPath(string path) {
 			return path.StartsWith("/claim",StringComparison.Ordinal) || path.StartsWith("/etranss",StringComparison.Ordinal);
 		}

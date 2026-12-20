@@ -3875,6 +3875,7 @@ namespace OpenPmsDental{
 				_claim.DateSent=PIn.Date(textDateSent.Text);
 			}
 			_claim.ClaimStatus=_listClaimStatuses[comboClaimStatus.SelectedIndex].GetDescription(true);
+			Seat_KeepStoredStatus();//SEAT-DATE: a claim waiting for its seat keeps its stored status (U, or H for a claim behind it)
 			bool wasSentOrReceived= _claim.ClaimStatus.In(ClaimStatus.Sent.GetDescription(true),ClaimStatus.Received.GetDescription(true));
 			if(wasSentOrReceived && _claim.DateSentOrig.Year<1880) {
 				textDateSentOrig.Text=DateTime.Today.ToShortDateString();
