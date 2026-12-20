@@ -751,6 +751,16 @@ namespace OpenPmsDental {
 				frmPatientSelect.ShowDialog();
 				return frmPatientSelect.IsDialogOK ? frmPatientSelect.PatNumSelected : 0;
 			};
+			//SEAT-DATE-3: the code groups window's picker, Procedure Codes in selection mode with several codes at once.
+			workflowWindowContext.FuncPickProcCodes=() => {
+				using FormProcCodes formProcCodes=new FormProcCodes();
+				formProcCodes.IsSelectionMode=true;
+				formProcCodes.CanAllowMultipleSelections=true;
+				if(formProcCodes.ShowDialog()!=System.Windows.Forms.DialogResult.OK) {
+					return new List<string>();
+				}
+				return formProcCodes.ListProcedureCodesSelected.Select(x => x.ProcCode).ToList();
+			};
 			workflowWindowContext.PatNumCurrent=patNum!=0 ? patNum : PatNumCur;
 			workflowWindowContext.RefreshInterval=TimeSpan.FromSeconds(Math.Max(0,PrefC.GetInt(PrefName.AlertCheckFrequencySeconds)));
 			WorkflowAlertMonitor workflowAlertMonitor=_workflowAlertMonitor;

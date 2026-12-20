@@ -27,9 +27,16 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   Number:" under it, as a payment shows its payment number.
 - **A refused claims request says what was not valid:** when the OpenPMS API refuses a request as not valid (Edit Claim's "The request is
   not valid", and every other claims window), the message lists each field it refused, in words, and why. The log names the fields too.
+- **Code groups for claims dated on the seat:** with an OpenPMS API that dates prosthetic claims on the seat, **Setup** > **Manage** >
+  **Workflow**, **Settings**, shows which seat codes release which preparation codes as a line ("3 groups: Crowns, Bridges, Veneers")
+  with **Edit...**, which opens the groups in a window of their own: names and code lists typed in place, codes added from **Procedure
+  Codes**, and what is wrong (a name missing or used twice, a range whose ends differ in length, a preparation code in two groups) listed
+  by group before anything is sent.
 
 ## To do before the release
 
 - Re-render the how-to picture of **Setup** > **eForms**, **Patient App** tab (`howto-eforms-patient-app.png`, EFormsWindowGallery
   `HowToScreenshots_EForms`) on a connected desktop, so it shows the **Patient portal** rows (0.5's and 0.5.1's known limitation); the
   release renames this file without this section.
+- Draw the code groups gallery (`OPMS_SEATDATE3_GALLERY`, [port note SEAT-DATE-3](../port-notes/SEAT-DATE-3.md)) on a connected desktop,
+  before and after, for the owner's approval.

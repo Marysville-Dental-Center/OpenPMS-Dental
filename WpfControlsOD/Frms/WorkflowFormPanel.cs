@@ -7,6 +7,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Text.Json.Nodes;
 using System.Windows;
 using System.Windows.Media;
 using CodeBase;
@@ -36,6 +37,9 @@ namespace OpenPmsDental {
 		public Func<WorkflowReferenceKind,List<KeyValuePair<long,string>>> FuncChoices { get; set; }=x => new List<KeyValuePair<long,string>>();
 		///<summary>Lets the user pick a patient (the program's Select Patient); 0 when cancelled.</summary>
 		public Func<long> FuncSelectPatient { get; set; }=() => 0;
+		///<summary>SEAT-DATE-3: lets the user pick procedure codes (the program's Procedure Codes in selection mode, several at once), the ProcCodes
+		///picked, empty when cancelled; null where nothing can be picked (the code groups window then has no picker).</summary>
+		public Func<List<string>>? FuncPickProcCodes { get; set; }
 		///<summary>The patient selected in the program when the window opened, or 0.</summary>
 		public long PatNumCurrent { get; set; }
 		///<summary>False: the window loads nothing by itself (the gallery and the layout audit hand it what to show).</summary>
@@ -268,11 +272,13 @@ namespace OpenPmsDental {
 					comboBox.IsEnabled=isEditable;
 					return comboBox;
 				}
-				case WorkflowFieldKind.Rows: {
+				case WorkflowFieldKind.Rows:
+				case WorkflowFieldKind.ProcedureCodeGroups: {
 					Panel panelRows=new Panel();
 					panelRows.Width=widthField;
 					panelRows.Height=UiGrid.FIELD_HEIGHT;
-					Label labelSummary=NewLabel(GetRowsSummary(workflowField),0,0,widthField-75-UiGrid.LABEL_GAP,UiGrid.FIELD_HEIGHT,isBold:false);
+					Label labelSummary=NewLabel("",0,0,widthField-75-UiGrid.LABEL_GAP,UiGrid.FIELD_HEIGHT,isBold:false);
+					labelSummary.Text=GetRowsSummary(workflowField,labelSummary.Width);
 					panelRows.Items.Add(labelSummary);
 					_dictRowsLabels[workflowField]=labelSummary;
 					Button button=new Button();
@@ -282,7 +288,13 @@ namespace OpenPmsDental {
 					button.Margin=new Thickness(widthField-75,0,0,0);
 					button.HorizontalAlignment=HorizontalAlignment.Left;
 					button.VerticalAlignment=VerticalAlignment.Top;
-					button.Click+=(sender,e) => EditRows(workflowField,isEditable);
+					button.Click+=(sender,e) => {
+						if(workflowField.Kind==WorkflowFieldKind.ProcedureCodeGroups) {
+							EditCodeGroups(workflowField,isEditable);
+							return;
+						}
+						EditRows(workflowField,isEditable);
+					};
 					panelRows.Items.Add(button);
 					return panelRows;
 				}
@@ -358,9 +370,28 @@ namespace OpenPmsDental {
 			}
 		}
 
-		private static string GetRowsSummary(WorkflowField workflowField) {
+		///<summary>The count of rows; SEAT-DATE-3: code groups by their names, as many as fit the width ("5 groups: Crowns, Bridges, ...").</summary>
+		private static string GetRowsSummary(WorkflowField workflowField,double width) {
 			int count=workflowField.ListRows.Count;
+			if(workflowField.Kind==WorkflowFieldKind.ProcedureCodeGroups) {
+				return ProcedureCodeGroupsEditor.GetSummary(ProcedureCodeGroupsEditor.GetNames(new JsonArray(workflowField.ListRows.Select(x => (JsonNode?)x.DeepClone()).ToArray())),
+					x => MeasureText(x)<=width-4);
+			}
 			return count==0 ? "None" : count==1 ? "1 row" : count.ToString(CultureInfo.CurrentCulture)+" rows";
+		}
+
+		///<summary>SEAT-DATE-3: the code groups window on the field's groups; on OK the field takes them and is marked changed.</summary>
+		private void EditCodeGroups(WorkflowField workflowField,bool isEditable) {
+			JsonArray jsonArray=new JsonArray(workflowField.ListRows.Select(x => (JsonNode?)x.DeepClone()).ToArray());
+			FrmProcedureCodeGroups frmProcedureCodeGroups=new FrmProcedureCodeGroups(workflowField.Title,jsonArray,isEditable,
+				_workflowWindowContext.FuncPickProcCodes);
+			if(!frmProcedureCodeGroups.ShowDialog() || !isEditable || frmProcedureCodeGroups.Result==null) {
+				return;
+			}
+			workflowField.ListRows=frmProcedureCodeGroups.Result.Select(x => (JsonObject)x!.DeepClone()).ToList();
+			workflowField.IsChanged=true;
+			Label labelSummary=_dictRowsLabels[workflowField];
+			labelSummary.Text=GetRowsSummary(workflowField,labelSummary.Width);
 		}
 
 		private void EditRows(WorkflowField workflowField,bool isEditable) {
@@ -374,7 +405,7 @@ namespace OpenPmsDental {
 			}
 			workflowField.ListRows=frmWorkflowRows.ListRows;
 			workflowField.IsChanged=true;
-			_dictRowsLabels[workflowField].Text=GetRowsSummary(workflowField);
+			_dictRowsLabels[workflowField].Text=GetRowsSummary(workflowField,_dictRowsLabels[workflowField].Width);
 		}
 
 		private void ShowHint(WorkflowField workflowField,bool isFocused) {
@@ -413,7 +444,7 @@ namespace OpenPmsDental {
 		public void ReadInto() {
 			foreach(KeyValuePair<WorkflowField,FrameworkElement> keyValuePair in _dictControls) {
 				WorkflowField workflowField=keyValuePair.Key;
-				if(!IsEditable(workflowField) || workflowField.Kind==WorkflowFieldKind.Rows) {
+				if(!IsEditable(workflowField) || workflowField.Kind==WorkflowFieldKind.Rows || workflowField.Kind==WorkflowFieldKind.ProcedureCodeGroups) {
 					continue;
 				}
 				string state=GetState(workflowField);

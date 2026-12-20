@@ -44,6 +44,9 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		Group,
 		///<summary>An array of objects, edited in a window of its own; each row is a form of the item schema.</summary>
 		Rows,
+		///<summary>SEAT-DATE-3: a settings catalog entry of the type ProcedureCodeGroups (x-opms-setting-type): its groups (ListRows), shown as a
+		///summary and edited in the code groups window.</summary>
+		ProcedureCodeGroups,
 		///<summary>A number that names a record of the program (a clinic, a task list, a user...), picked from a list.</summary>
 		Reference,
 		///<summary>Shown as its JSON text and never changed: what this build cannot draw, or a value the schema does not name.</summary>
@@ -402,6 +405,16 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 				return;
 			}
 			string type=listTypes[0];
+			if(type=="array" && GetString(jsonObjectSchema[WorkflowSettingsCatalog.SettingTypeKeyword])==ProcedureCodeGroupsEditor.TypeName) {
+				//SEAT-DATE-3: the groups as they are, for the code groups window; a value of another shape is kept as it is.
+				if(!ProcedureCodeGroupsEditor.IsValue(jsonNodeShown??new JsonArray())) {
+					SetReadOnlyJson(workflowField,jsonNodeValue,"This setting is not what its description says; it is kept as it is.");
+					return;
+				}
+				workflowField.Kind=WorkflowFieldKind.ProcedureCodeGroups;
+				workflowField.ListRows=(jsonNodeShown as JsonArray??new JsonArray()).Select(x => (JsonObject)x!.DeepClone()).ToList();
+				return;
+			}
 			if(jsonObjectSchema["enum"] is JsonArray jsonArrayEnum && type=="string") {
 				workflowField.Kind=WorkflowFieldKind.Choice;
 				workflowField.ListChoices.AddRange(GetEnumStrings(jsonArrayEnum));
@@ -645,6 +658,9 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 				if(!workflowField.IsEditable) {
 					continue;
 				}
+				if(workflowField.Kind==WorkflowFieldKind.ProcedureCodeGroups && !workflowField.IsChanged) {
+					continue;//SEAT-DATE-3: the code groups not edited: kept exactly as they came
+				}
 				string problem=TryGetNode(workflowField,out JsonNode? jsonNode,out bool isEmpty);
 				if(problem!="") {
 					listProblems.Add(workflowField.Title+": "+problem);
@@ -719,6 +735,7 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 					jsonNode=jsonArrayChoices;
 					return "";
 				case WorkflowFieldKind.Rows:
+				case WorkflowFieldKind.ProcedureCodeGroups:
 					JsonArray jsonArrayRows=new JsonArray();
 					foreach(JsonObject jsonObjectRow in workflowField.ListRows) {
 						jsonArrayRows.Add(jsonObjectRow.DeepClone());

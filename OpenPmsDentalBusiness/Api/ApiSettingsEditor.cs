@@ -4,6 +4,8 @@
 // weekdays, one of the practice's records, or several), a type or record kind this build does not know is shown read only, and only the changed
 // keys are sent. The rows' texts (value, default, hint) are made here so the tests check them. No window, no database.
 // Replaces API-1's settings form built from the specification's compiled field tables (ApiSchemaFields), which the catalog made unnecessary.
+// SEAT-DATE-3 (docs/specs/seat-date-claims.md, section 6): the type ProcedureCodeGroups, shown as a summary of its groups and edited in the code
+// groups window (ProcedureCodeGroupsEditor).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -35,6 +37,9 @@ namespace OpenPmsDentalBusiness.Api {
 		Reference,
 		///<summary>ReferenceList: several of the practice's records of ReferenceKind.</summary>
 		ReferenceList,
+		///<summary>SEAT-DATE-3: ProcedureCodeGroups, groups of procedure codes (a name, the preparation codes, the seat codes), edited in a window of
+		///their own (ProcedureCodeGroupsEditor).</summary>
+		ProcedureCodeGroups,
 		///<summary>Shown only: a Derived entry, or a type or record kind this build does not know.</summary>
 		ReadOnly,
 	}
@@ -240,6 +245,8 @@ namespace OpenPmsDentalBusiness.Api {
 					return apiSettingReferences.IsKnown(referenceKind,definitionCategory) ? ApiSettingKind.Reference : ApiSettingKind.ReadOnly;
 				case "ReferenceList":
 					return apiSettingReferences.IsKnown(referenceKind,definitionCategory) ? ApiSettingKind.ReferenceList : ApiSettingKind.ReadOnly;
+				case ProcedureCodeGroupsEditor.TypeName:
+					return ApiSettingKind.ProcedureCodeGroups;
 			}
 			return ApiSettingKind.ReadOnly;
 		}
@@ -264,6 +271,8 @@ namespace OpenPmsDentalBusiness.Api {
 					return jsonNode is JsonArray jsonArrayText && jsonArrayText.All(x => x is JsonValue jsonValueItem && jsonValueItem.TryGetValue(out string? _));
 				case ApiSettingKind.ReferenceList:
 					return jsonNode is JsonArray jsonArrayNums && jsonArrayNums.All(x => x is JsonValue jsonValueNum && jsonValueNum.TryGetValue(out long _));
+				case ApiSettingKind.ProcedureCodeGroups:
+					return ProcedureCodeGroupsEditor.IsValue(jsonNode);
 			}
 			return true;
 		}
@@ -335,6 +344,12 @@ namespace OpenPmsDentalBusiness.Api {
 						List<long> listNums=GetNums(jsonNode);
 						return listNums.Count==0 ? "None" : ApiTransport.CleanText(string.Join(", ",listNums.Select(x => _apiSettingReferences.GetName(
 							apiSettingRow.ReferenceKind,apiSettingRow.DefinitionCategory,x))),MaxShownLength);
+					case ProcedureCodeGroupsEditor.TypeName:
+						//SEAT-DATE-3: "5 groups: Crowns, Bridges, ..."; a value of another shape as it came.
+						if(ProcedureCodeGroupsEditor.IsValue(jsonNode)) {
+							return ProcedureCodeGroupsEditor.GetSummary(ProcedureCodeGroupsEditor.GetNames(jsonNode));
+						}
+						break;
 				}
 			}
 			catch(Exception ex) when(ex is InvalidOperationException || ex is FormatException) {
@@ -403,18 +418,34 @@ namespace OpenPmsDentalBusiness.Api {
 			return apiSettingRow.Label+" is shown only. "+apiSettingRow.ReadOnlyReason;
 		}
 
-		///<summary>A refusal of the save in staff words: each field error by the row's label (the API names the keys), else the API's message.</summary>
+		///<summary>A refusal of the save in staff words: each field error by the row's label (the API names the keys), else the API's message.
+		///SEAT-DATE-3: the errors of a code groups row follow on lines of their own, under its label, each group's after the group's name
+		///(ProcedureCodeGroupsEditor.GetFieldErrors; a field "key[2].PrepCodes" names the third group of the value sent).</summary>
 		public string GetSaveProblem(ApiException apiException) {
 			if(apiException.FieldErrors.Count==0) {
 				return apiException.Message;
 			}
 			List<string> listLines=new List<string>();
+			List<ApiSettingRow> listRowsGroups=new List<ApiSettingRow>();
 			foreach(ApiFieldError apiFieldError in apiException.FieldErrors) {
 				string key=apiFieldError.Field.StartsWith("Values.",StringComparison.Ordinal) ? apiFieldError.Field.Substring("Values.".Length) : apiFieldError.Field;
-				ApiSettingRow? apiSettingRow=FindRow(key);
+				ApiSettingRow? apiSettingRow=FindRow(key)??_listRows.FirstOrDefault(x => x.Kind==ApiSettingKind.ProcedureCodeGroups
+					&& key.StartsWith(x.Key+"[",StringComparison.Ordinal));
+				if(apiSettingRow!=null && apiSettingRow.Kind==ApiSettingKind.ProcedureCodeGroups) {
+					if(!listRowsGroups.Contains(apiSettingRow)) {
+						listRowsGroups.Add(apiSettingRow);
+					}
+					continue;
+				}
 				listLines.Add((apiSettingRow==null ? key : apiSettingRow.Label)+": "+apiFieldError.Message);
 			}
-			return string.Join(" ",listLines);
+			string text=string.Join(" ",listLines);
+			foreach(ApiSettingRow apiSettingRow in listRowsGroups) {
+				List<ProcedureCodeGroupProblem> listProblems=ProcedureCodeGroupsEditor.GetFieldErrors(apiSettingRow.Key,
+					ProcedureCodeGroupsEditor.GetNames(apiSettingRow.Value),apiException.FieldErrors);
+				text+=(text=="" ? "" : Environment.NewLine)+apiSettingRow.Label+":"+Environment.NewLine+ProcedureCodeGroupsEditor.GetProblemText(listProblems);
+			}
+			return text;
 		}
 		#endregion Texts
 
@@ -543,6 +574,25 @@ namespace OpenPmsDentalBusiness.Api {
 					jsonNode=new JsonArray(listNums.Select(x => (JsonNode?)JsonValue.Create(x)).ToArray());
 					break;
 				}
+				case ApiSettingKind.ProcedureCodeGroups: {
+					//SEAT-DATE-3: the groups as the code groups window built them (JSON), checked again here.
+					JsonNode? jsonNodeGroups;
+					try {
+						jsonNodeGroups=JsonNode.Parse(text=="" ? "[]" : text,documentOptions:new JsonDocumentOptions { MaxDepth=16 });
+					}
+					catch(JsonException) {
+						return label+": not a list of code groups.";
+					}
+					if(!ProcedureCodeGroupsEditor.IsValue(jsonNodeGroups)) {
+						return label+": not a list of code groups.";
+					}
+					List<ProcedureCodeGroupProblem> listProblems=ProcedureCodeGroupsEditor.FromValue(jsonNodeGroups).Check();
+					if(listProblems.Count>0) {
+						return label+":"+Environment.NewLine+ProcedureCodeGroupsEditor.GetProblemText(listProblems);
+					}
+					jsonNode=jsonNodeGroups;
+					break;
+				}
 				default:
 					return GetReadOnlyMessage(apiSettingRow);
 			}
@@ -574,6 +624,8 @@ namespace OpenPmsDentalBusiness.Api {
 					case ApiSettingKind.Text:
 					case ApiSettingKind.Choice:
 						return jsonNode.GetValue<string>();
+					case ApiSettingKind.ProcedureCodeGroups:
+						return jsonNode.ToJsonString();
 				}
 			}
 			catch(Exception ex) when(ex is InvalidOperationException || ex is FormatException) {

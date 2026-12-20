@@ -3,6 +3,7 @@
 // sections (WorkflowForm): this class turns the catalog's rows into a JSON Schema for it (each group a titled object, each entry a field named by its
 // key's last word, the record it names in x-opms-reference), the values into the form's object, and what the user changed back into the keys to
 // send. An entry the user may not change (its permission) or this build cannot draw is read only; Derived entries say where they are set.
+// SEAT-DATE-3: a ProcedureCodeGroups entry is an array field marked x-opms-setting-type, drawn as its summary with the code groups window.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -16,6 +17,9 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		///<summary>The schema keyword naming the catalog's ReferenceKind of an integer field ("TaskList", "User", "Clinic", "Definition:TaskPriorities").
 		///</summary>
 		public const string ReferenceKeyword="x-opms-reference";
+		///<summary>SEAT-DATE-3: the schema keyword naming the catalog's Type of an array field the form draws as a kind of its own
+		///("ProcedureCodeGroups").</summary>
+		public const string SettingTypeKeyword="x-opms-setting-type";
 		private readonly ApiSettingsEditor _apiSettingsEditor;
 		private readonly Dictionary<string,string> _dictPathKeys=new Dictionary<string,string>(StringComparer.Ordinal);
 
@@ -147,6 +151,11 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 					if(GetReferenceKind(reference)==WorkflowReferenceKind.None) {
 						isReadOnly=true;
 					}
+					break;
+				case ProcedureCodeGroupsEditor.TypeName:
+					//SEAT-DATE-3: a field of its own kind (WorkflowFieldKind.ProcedureCodeGroups), its summary and Edit... opening the code groups window.
+					jsonObjectField["type"]="array";
+					jsonObjectField[SettingTypeKeyword]=ProcedureCodeGroupsEditor.TypeName;
 					break;
 				default:
 					//ReferenceList and types this build does not know: shown as they are, never changed here.

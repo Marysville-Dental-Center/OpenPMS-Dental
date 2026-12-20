@@ -1,7 +1,8 @@
 // API-SET-1: the fake API's settings catalog (docs/specs/api-practice-settings.md, section 3; the API's implementation design, docs/settings-catalog.md
 // of OpenPMS-Dental-API-Service): getSettingsCatalog by part, getSettingValues with one ETag per part, updateSettingValues with If-Match (412), only
 // Setting keys (422 unknown_setting, not_a_setting, invalid_setting_value, and the communication part's red_not_after_amber, each key in the
-// problem's Errors), each key's permission (403), and the speech review assistants' list. Served by FakeApiServer for /settings/ and
+// problem's Errors; SEAT-DATE-3: a code groups value's preparation code in two groups, by the group's index), each key's permission (403), and the
+// speech review assistants' list. Served by FakeApiServer for /settings/ and
 // /speech/reviewassistants; listed in the capabilities while IsServed. Synthetic values only.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
@@ -342,6 +343,9 @@ namespace OpenPmsApi.Tests {
 				if(problem!="") {
 					listFieldErrors.Add(new FieldError { Field=field,Code="invalid_setting_value",Message=problem });
 				}
+				else if(systemSetting.Type=="ProcedureCodeGroups") {
+					listFieldErrors.AddRange(CheckCodeGroups(field,keyValuePair.Value!.AsArray()));
+				}
 			}
 			if(listFieldErrors.Count>0) {
 				return Problem(422,listFieldErrors[0].Code,"The settings were not saved.",listFieldErrors);
@@ -397,6 +401,8 @@ namespace OpenPmsApi.Tests {
 					}
 					case "Reference":
 						return jsonNode.GetValue<long>()>0 ? "" : "No such record.";
+					case "ProcedureCodeGroups":
+						return ProcedureCodeGroupsEditor.IsValue(jsonNode) ? "" : "Not a list of code groups.";
 					case "TextList":
 					case "Weekdays":
 					case "ReferenceList": {
@@ -415,6 +421,26 @@ namespace OpenPmsApi.Tests {
 				return "Not of the setting's type.";
 			}
 			return "";
+		}
+
+		///<summary>SEAT-DATE-3: a preparation code written in two groups (the same text; the real API compares the ranges too), named by the later
+		///group's index as the specification names an item of a list ("Settings.Steps[1].TemplateNum").</summary>
+		private static List<FieldError> CheckCodeGroups(string field,JsonArray jsonArray) {
+			List<FieldError> listFieldErrors=new List<FieldError>();
+			Dictionary<string,string> dictCodeGroups=new Dictionary<string,string>(StringComparer.Ordinal);
+			for(int i=0;i<jsonArray.Count;i++) {
+				JsonObject jsonObject=jsonArray[i]!.AsObject();
+				string name=jsonObject["Name"]!.GetValue<string>();
+				foreach(string code in jsonObject["PrepCodes"]!.AsArray().Select(x => x!.GetValue<string>())) {
+					if(dictCodeGroups.TryGetValue(code,out string? nameOther) && nameOther!=name) {
+						listFieldErrors.Add(new FieldError { Field=field+"["+i.ToString(CultureInfo.InvariantCulture)+"].PrepCodes",Code="invalid_setting_value",
+							Message=code+" is also a preparation code of "+nameOther+"." });
+						continue;
+					}
+					dictCodeGroups[code]=name;
+				}
+			}
+			return listFieldErrors;
 		}
 
 		private JsonObject ReadValues(string part) {

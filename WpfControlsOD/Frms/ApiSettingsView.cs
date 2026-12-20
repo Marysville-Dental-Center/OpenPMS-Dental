@@ -2,7 +2,8 @@
 // from the API's settings catalog when the window opens (ApiSettingsEditor): a grid of the part's settings with a heading row per group when there
 // are several, each value as staff read it and its default; Edit opens the row in Edit Setting (FrmApiSettingEdit) or says where a derived value is
 // set; Save sends the changed keys after checking the permissions they need. Setup > CRM, Front Desk Devices' Settings tab and Setup > eForms'
-// Settings and Patient App tabs use it; the Workflow window draws its section as a form (WorkflowSettingsCatalog).
+// Settings and Patient App tabs use it; the Workflow window draws its section as a form (WorkflowSettingsCatalog). SEAT-DATE-3: a code groups
+// setting (ProcedureCodeGroups) is edited in the code groups window (FrmProcedureCodeGroups).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -102,8 +103,8 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>Edit: the selected setting in Edit Setting, or a message (no row, a heading, a derived or read-only value). Returns whether a value
-		///changed.</summary>
-		public static bool EditSelected(FrmODBase frmODBase,Grid grid,ApiSettingsEditor apiSettingsEditor) {
+		///changed. SEAT-DATE-3: code groups open the code groups window (funcPickCodes its picker, null for none).</summary>
+		public static bool EditSelected(FrmODBase frmODBase,Grid grid,ApiSettingsEditor apiSettingsEditor,Func<List<string>>? funcPickCodes=null) {
 			int index=grid.GetSelectedIndex();
 			if(index==-1 || !(grid.ListGridRows[index].Tag is ApiSettingRow apiSettingRow)) {
 				MsgBox.Show(frmODBase,"Select a setting first.");
@@ -112,6 +113,20 @@ namespace OpenPmsDental {
 			if(apiSettingRow.IsReadOnly) {
 				MsgBox.Show(frmODBase,apiSettingsEditor.GetReadOnlyMessage(apiSettingRow));
 				return false;
+			}
+			if(apiSettingRow.Kind==ApiSettingKind.ProcedureCodeGroups) {
+				string json=apiSettingsEditor.GetEditText(apiSettingRow);
+				FrmProcedureCodeGroups frmProcedureCodeGroups=new FrmProcedureCodeGroups(apiSettingRow.Label,JsonNode.Parse(json=="" ? "[]" : json),true,
+					funcPickCodes);
+				if(!frmProcedureCodeGroups.ShowDialog() || frmProcedureCodeGroups.Result==null) {
+					return false;
+				}
+				string problem=apiSettingsEditor.SetValue(apiSettingRow.Key,frmProcedureCodeGroups.Result.ToJsonString());
+				if(problem!="") {
+					MsgBox.Show(frmODBase,problem);
+					return false;
+				}
+				return true;
 			}
 			FrmApiSettingEdit frmApiSettingEdit=new FrmApiSettingEdit(apiSettingsEditor,apiSettingRow);
 			frmApiSettingEdit.ShowDialog();
