@@ -178,9 +178,12 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 			}
 		}
 
-		///<summary>The program's chart by number: "chart #1234" (never another program's name).</summary>
-		public static string ChartText(long patNum) {
-			return "chart #"+patNum.ToString(CultureInfo.InvariantCulture);
+		///<summary>The program's chart: the patient's name as the OpenPMS API gives it, with its number, "Sampleton, Alex, Patient #1234"
+		///(NAMES-2, record-names-2.md, section 6.1); "Patient #1234" when the API gives no name. Never another program's name.</summary>
+		public static string ChartText(long patNum,string? patientName) {
+			string patient="Patient #"+patNum.ToString(CultureInfo.InvariantCulture);
+			string name=Clean(patientName,200).Trim();
+			return name=="" ? patient : name+", "+patient;
 		}
 
 		public static string ResolutionText(string? resolution) {

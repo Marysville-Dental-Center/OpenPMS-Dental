@@ -279,7 +279,7 @@ namespace OpenPmsDental {
 			if(string.IsNullOrWhiteSpace(commContact.FName) && string.IsNullOrWhiteSpace(commContact.LName) && commContact.PatNum>0
 				&& !string.IsNullOrWhiteSpace(commContact.PatientName))
 			{
-				listFrom.Add("Name from "+CommFormat.ChartText(commContact.PatNum!.Value));
+				listFrom.Add("Name from Patient #"+commContact.PatNum!.Value.ToString(CultureInfo.InvariantCulture)+"'s chart");
 			}
 			if(!hasName && !string.IsNullOrWhiteSpace(commContact.CallerName)) {
 				listFrom.Add("Caller ID: "+CommFormat.Clean(commContact.CallerName,100).Trim());

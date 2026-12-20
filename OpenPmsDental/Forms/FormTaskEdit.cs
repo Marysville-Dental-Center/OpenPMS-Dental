@@ -19,6 +19,10 @@ namespace OpenPmsDental {
 	public partial class FormTaskEdit:FormODBase {
 		public Task TaskCur;
 		private Task _taskOld;
+		///<summary>NAMES-2 (record-names-2.md, section 5.5, choice A): the description box shows the records it names by name and saves their references.</summary>
+		private StoredTextBoxBinding _storedTextBoxBindingDescript;
+		///<summary>NAMES-2: the names of the records the description and the notes name, kept while the window is open.</summary>
+		private readonly StoredTextNamer _storedTextNamer=new StoredTextNamer();
 		///<summary></summary>
 		public bool IsNew;
 		///<summary>After closing, if this is not zero, then it will jump to the object specified in GotoKeyNum.</summary>
@@ -214,7 +218,9 @@ namespace OpenPmsDental {
 			else {
 				textDateTimeFinished.Text=TaskCur.DateTimeFinished.ToString();
 			}
-			textDescript.Text=TaskCur.Descript;
+			_storedTextBoxBindingDescript??=new StoredTextBoxBinding(textDescript);
+			_storedTextNamer.IsShowingPaymentNums=StoredTextNamer.GetIsShowingPaymentNums();
+			_storedTextBoxBindingDescript.SetStored(TaskCur.Descript,_storedTextNamer);
 			textDescriptOverride.Text=TaskCur.DescriptOverride;
 			if(!IsPopup) {//otherwise, TextUser is selected, and it cannot accept input.  This prevents a popup from accepting using input accidentally.
 				textDescript.Select();//Focus does not work for some reason.
@@ -448,12 +454,14 @@ namespace OpenPmsDental {
 			gridMain.Columns.Add(col);
 			gridMain.ListGridRows.Clear();
 			_listTaskNotes=TaskNotes.GetForTask(TaskCur.TaskNum);
+			//NAMES-2 (record-names-2.md, section 5.1): the records the notes name, by name.
+			List<string> listNotesShown=_storedTextNamer.Name(_listTaskNotes.Select(x => x.Note).ToList(),null,isShort:false);
 			//Only do weird logic when editing a task associated with the triage task list.
 			for(int i=0;i<_listTaskNotes.Count;i++) {
 				GridRow row=new GridRow();
 				row.Cells.Add(_listTaskNotes[i].DateTimeNote.ToShortDateString()+" "+_listTaskNotes[i].DateTimeNote.ToShortTimeString());
 				row.Cells.Add(Userods.GetName(_listTaskNotes[i].UserNum));
-				row.Cells.Add(_listTaskNotes[i].Note);
+				row.Cells.Add(listNotesShown[i]);
 				row.Tag=_listTaskNotes[i];
 				gridMain.ListGridRows.Add(row);
 			}
@@ -814,7 +822,7 @@ namespace OpenPmsDental {
 		}
 
 		private void textDescript_TextChanged(object sender,EventArgs e) {
-			if(_taskOld.TaskStatus==TaskStatusEnum.Done && textDescript.Text!=_taskOld.Descript) {
+			if(_taskOld.TaskStatus==TaskStatusEnum.Done && GetDescriptStored()!=_taskOld.Descript) {
 				checkDone.Checked=false;
 			}
 		}
@@ -924,7 +932,7 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Since no task list is selected, the Send To button must be used.");
 				return false;
 			}
-			if(textDescript.Text=="") {
+			if(GetDescriptStored()=="") {
 				MsgBox.Show(this,"Please enter a description.");
 				return false;
 			}
@@ -1046,7 +1054,7 @@ namespace OpenPmsDental {
 			else {
 				TaskCur.DateTimeFinished=PIn.DateT(textDateTimeFinished.Text);
 			}
-			TaskCur.Descript=textDescript.Text;
+			TaskCur.Descript=GetDescriptStored();
 			TaskCur.DescriptOverride=textDescriptOverride.Text;
 			TaskCur.DateTask=PIn.Date(textDateTask.Text);
 			TaskCur.DateType=(TaskDateType)comboDateType.SelectedIndex;
@@ -1128,7 +1136,7 @@ namespace OpenPmsDental {
 				DialogResult=DialogResult.OK;
 				return true;
 			}
-			if(IsNew || textDescript.Text!=TaskCur.Descript //notes or descript changed
+			if(IsNew || GetDescriptStored()!=TaskCur.Descript //notes or descript changed
 				|| (DidNotesChange && _taskOld.TaskStatus==TaskStatusEnum.Done) //Because the taskunread would not have been inserted when saving the note
 				|| (_taskOld.ReminderType==TaskReminderType.NoReminder && TaskCur.ReminderType!=TaskReminderType.NoReminder)) //Add taskunread for when "due"
 			{
@@ -1229,7 +1237,7 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"No inbox has been set up for this user yet.");
 				return;
 			}
-			if(!DidNotesChange && textDescript.Text==TaskCur.Descript) {//nothing changed
+			if(!DidNotesChange && GetDescriptStored()==TaskCur.Descript) {//nothing changed
 				_formTaskNoteEdit=new FormTaskNoteEdit();
 				_formTaskNoteEdit.TaskNoteCur=new TaskNote();
 				_formTaskNoteEdit.TaskNoteCur.TaskNum=TaskCur.TaskNum;
@@ -1536,16 +1544,21 @@ namespace OpenPmsDental {
 				return;
 			}
 			FrmAutoNoteCompose frmAutoNoteCompose=new FrmAutoNoteCompose();
-			frmAutoNoteCompose.StrMainTextNote=textDescript.Text;
+			frmAutoNoteCompose.StrMainTextNote=GetDescriptStored();
 			frmAutoNoteCompose.ShowDialog();
 			if(frmAutoNoteCompose.IsDialogOK) {
-				textDescript.Text=frmAutoNoteCompose.StrCompletedNote;
+				_storedTextBoxBindingDescript.SetStored(frmAutoNoteCompose.StrCompletedNote,_storedTextNamer);
 				butEditAutoNote.Visible=GetHasAutoNotePrompt();
 			}
 		}
 
+		///<summary>NAMES-2: the description as it is saved, each name the box shows back as its record's reference.</summary>
+		private string GetDescriptStored() {
+			return _storedTextBoxBindingDescript==null ? textDescript.Text : _storedTextBoxBindingDescript.GetStored();
+		}
+
 		private bool GetHasAutoNotePrompt() {
-			return Regex.IsMatch(textDescript.Text,_autoNotePromptRegex);
+			return Regex.IsMatch(GetDescriptStored(),_autoNotePromptRegex);
 		}
 
 	}

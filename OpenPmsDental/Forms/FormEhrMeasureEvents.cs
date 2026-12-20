@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Data;
+using System.Linq;
 using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
@@ -43,16 +44,23 @@ namespace OpenPmsDental {
 			gridMain.Columns.Add(col);
 			col=new GridColumn(Lan.g("TableProviders","Date"),80);
 			gridMain.Columns.Add(col);
+			col=new GridColumn(Lan.g("TableProviders","Patient"),150);//NAMES-2 (record-names-2.md, section 6.1): the patient by name
+			gridMain.Columns.Add(col);
 			col=new GridColumn(Lan.g("TableProviders","PatNum"),60);
 			gridMain.Columns.Add(col);
 			col=new GridColumn(Lan.g("TableProviders","More Info"),160);
 			gridMain.Columns.Add(col);
 			gridMain.ListGridRows.Clear();
 			GridRow row;
+			Dictionary<long,string> dictPatientNames=new Dictionary<long,string>();
+			foreach(Patient patient in Patients.GetLimForPats(_listEhrMeasureEvents.Select(x => x.PatNum).Where(x => x>0).Distinct().ToList())) {
+				dictPatientNames[patient.PatNum]=patient.GetNameLF();
+			}
 			for(int i=0;i<_listEhrMeasureEvents.Count;i++) {
 				row=new GridRow();
 				row.Cells.Add(_typeNames[(int)_listEhrMeasureEvents[i].EventType]);
 				row.Cells.Add(_listEhrMeasureEvents[i].DateTEvent.ToShortDateString());
+				row.Cells.Add(dictPatientNames.TryGetValue(_listEhrMeasureEvents[i].PatNum,out string patientName) ? patientName : "");
 				row.Cells.Add(_listEhrMeasureEvents[i].PatNum.ToString());
 				row.Cells.Add(_listEhrMeasureEvents[i].MoreInfo);
 				gridMain.ListGridRows.Add(row);

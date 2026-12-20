@@ -204,7 +204,28 @@ namespace OpenPmsDentalBusiness{
 		private static string GetDuplicateMessage(Fee fee) {
 			string date=(fee.DateEffective.Year<1880 ? Lans.g("Fees","no start date") : fee.DateEffective.ToString("yyyy-MM-dd"));
 			return Lans.g("Fees","A fee with the same fee schedule, procedure code, clinic, provider and effective date already exists.")
-				+" (FeeSched "+fee.FeeSched+", CodeNum "+fee.CodeNum+", ClinicNum "+fee.ClinicNum+", ProvNum "+fee.ProvNum+", "+date+")";
+				+" ("+GetDuplicateWhat(fee)+", "+date+")";
+		}
+
+		///<summary>NAMES-2 (record-names-2.md, section 6.1): the fee's schedule, code, clinic and provider by their names ("fee schedule Standard,
+		///code D0120, clinic ABC, provider DOC1"), the numbers where a name cannot be read.</summary>
+		private static string GetDuplicateWhat(Fee fee) {
+			List<string> listParts=new List<string>();
+			try {
+				listParts.Add(Lans.g("Fees","fee schedule")+" "+FeeScheds.GetDescription(fee.FeeSched));
+				listParts.Add(Lans.g("Fees","code")+" "+ProcedureCodes.GetStringProcCode(fee.CodeNum,doThrowIfMissing:false));
+				if(fee.ClinicNum>0) {
+					listParts.Add(Lans.g("Fees","clinic")+" "+Clinics.GetAbbr(fee.ClinicNum));
+				}
+				if(fee.ProvNum>0) {
+					listParts.Add(Lans.g("Fees","provider")+" "+Providers.GetAbbr(fee.ProvNum));
+				}
+			}
+			catch(Exception ex) when(!(ex is OutOfMemoryException)) {//the caches are not loaded (a service): the numbers
+				Logger.WriteLine("NAMES-2: a duplicate fee's names could not be read: "+ex.GetType().Name,"RecordNames");
+				return "FeeSched "+fee.FeeSched+", CodeNum "+fee.CodeNum+", ClinicNum "+fee.ClinicNum+", ProvNum "+fee.ProvNum;
+			}
+			return string.Join(", ",listParts);
 		}
 
 		///<summary>Key of a fee row without its date.</summary>

@@ -30,9 +30,14 @@ namespace OpenPmsDentalBusiness {
 				??new List<Procedure>();
 			List<Task> listTasks=Try(RecordKind.Task,() => Tasks.GetMany(Nums(listRecords,RecordKind.Task)))??new List<Task>();
 			List<Payment> listPayments=Try(RecordKind.Payment,() => Payments.GetPayments(Nums(listRecords,RecordKind.Payment)))??new List<Payment>();
+			//NAMES-2 (record-names-2.md, section 3): the program's own kinds; those named by their patient are read before the patients.
+			List<Adjustment>? listAdjustments=ReadList(listRecords,RecordKind.Adjustment,x => Adjustments.GetMany(x));
+			List<Statement>? listStatements=ReadList(listRecords,RecordKind.Statement,x => Statements.GetStatements(x));
+			List<PayPlan>? listPayPlans=ReadList(listRecords,RecordKind.PayPlan,x => x.Select(y => PayPlans.GetOne(y)).Where(y => y!=null).ToList());
 			List<long> listPatNums=Nums(listRecords,RecordKind.Patient)
 				.Concat(listClaims.Select(x => x.PatNum)).Concat(listAppointments.Select(x => x.PatNum)).Concat(listProcedures.Select(x => x.PatNum))
-				.Concat(listPayments.Select(x => x.PatNum)).Where(x => x>0).Distinct().ToList();
+				.Concat(listPayments.Select(x => x.PatNum)).Concat((listAdjustments??new List<Adjustment>()).Select(x => x.PatNum))
+				.Concat((listStatements??new List<Statement>()).Select(x => x.PatNum)).Concat((listPayPlans??new List<PayPlan>()).Select(x => x.PatNum)).Where(x => x>0).Distinct().ToList();
 			List<Patient>? listPatients=Try(RecordKind.Patient,() => Patients.GetLimForPats(listPatNums,doIncludeClinicNum:true));
 			if(listPatients!=null) {
 				dictPatients=listPatients.GroupBy(x => x.PatNum).ToDictionary(x => x.Key,x => x.First());
@@ -81,6 +86,7 @@ namespace OpenPmsDentalBusiness {
 			foreach((RecordKind kind,long num) in listRecords.Where(x => x.kind==RecordKind.Delivery || x.kind==RecordKind.Mailing)) {
 				recordNameBook.Add(RecordNames.GetSendingName(kind,num,null));
 			}
+			ReadProgramKinds(recordNameBook,listRecords,listAdjustments,listStatements,listPayPlans,GetPatientName);
 			AddPlain(recordNameBook,listRecords,RecordKind.TaskList,x => TaskLists.GetOne(x)?.Descript);
 			AddPlain(recordNameBook,listRecords,RecordKind.Carrier,x => Carriers.GetCarrier(x)?.CarrierName);
 			AddPlain(recordNameBook,listRecords,RecordKind.Provider,x => Providers.GetProv(x)?.Abbr);
@@ -105,6 +111,28 @@ namespace OpenPmsDentalBusiness {
 			return RecordNames.HideUnseen(Read(enumerableRecords),x => Security.IsAuthorized(x,suppressMessage:true),GetClinicNumsSeen(Security.CurUser));
 		}
 
+		///<summary>NAMES-2 (record-names-2.md, section 6.1): procedures by what they are and their date ("D2391 #30 O, 06/30/2026"), for a window that
+		///shows one claim's procedures (an ERA); a procedure that is gone, "a deleted procedure"; none when they cannot be read (the window shows the
+		///number).</summary>
+		public static Dictionary<long,string>? ReadProcedureTexts(IEnumerable<long> enumerableProcNums) {
+			List<long> listProcNums=enumerableProcNums.Where(x => x>0).Distinct().Take(MaxRecords).ToList();
+			Dictionary<long,string> dictTexts=new Dictionary<long,string>();
+			if(listProcNums.Count==0) {
+				return dictTexts;
+			}
+			List<Procedure>? listProcedures=Try(RecordKind.Procedure,() => Procedures.GetManyProc(listProcNums,false));
+			if(listProcedures==null) {
+				return null;
+			}
+			foreach(long procNum in listProcNums) {
+				Procedure? procedure=listProcedures.FirstOrDefault(x => x.ProcNum==procNum);
+				dictTexts[procNum]=procedure==null ? Lans.g("RecordNames","a deleted procedure")
+					: RecordNames.GetProcedureWhat(ProcedureCodes.GetStringProcCode(procedure.CodeNum,doThrowIfMissing:false),Tooth.Display(procedure.ToothNum),
+						Tooth.SurfTidyForDisplay(procedure.Surf,procedure.ToothNum),procedure.ProcDate);
+			}
+			return dictTexts;
+		}
+
 		///<summary>NAMES-WITHHELD: the clinics whose records the user sees by name (RecordNames.GetClinicNumsSeen); null, no restriction (clinics off,
 		///a user not restricted, or no user signed in, whom the permission check already refuses).</summary>
 		public static List<long>? GetClinicNumsSeen(Userod? userod) {
@@ -122,6 +150,53 @@ namespace OpenPmsDentalBusiness {
 			if(num>0 && recordNameClaim!=null && recordNameBook.Get(recordKind,num)?.IsNamedByApi!=true) {
 				recordNameBook.Add(RecordNames.GetSendingName(recordKind,num,recordNameClaim));
 			}
+		}
+
+		///<summary>NAMES-2 (record-names-2.md, section 3): the names of the program's own kinds: images, mounts, sheets and eForms by their description
+		///and date; payment plans, adjustments and statements by their patient; insurance payments by carrier, check, amount and date; clinics by
+		///their abbreviation.</summary>
+		private static void ReadProgramKinds(RecordNameBook recordNameBook,List<(RecordKind kind,long num)> listRecords,List<Adjustment>? listAdjustments,
+			List<Statement>? listStatements,List<PayPlan>? listPayPlans,Func<long,string> funcPatientName)
+		{
+			if(Nums(listRecords,RecordKind.Image).Count>0) {
+				AddEach(recordNameBook,Nums(listRecords,RecordKind.Image),RecordKind.Image,Try(RecordKind.Image,() => Documents.GetByNums(Nums(listRecords,RecordKind.Image))),
+					x => x.DocNum,x => RecordNames.GetDescribedName(RecordKind.Image,x.DocNum,x.Description,x.DateCreated,x.PatNum));
+			}
+			AddEach(recordNameBook,Nums(listRecords,RecordKind.Mount),RecordKind.Mount,
+				ReadList(listRecords,RecordKind.Mount,x => x.Select(y => Mounts.GetByNum(y)).Where(y => y!=null).ToList()),
+				x => x.MountNum,x => RecordNames.GetDescribedName(RecordKind.Mount,x.MountNum,x.Description,x.DateCreated,x.PatNum));
+			AddEach(recordNameBook,Nums(listRecords,RecordKind.Sheet),RecordKind.Sheet,ReadList(listRecords,RecordKind.Sheet,x => Sheets.GetSheets(x)),
+				x => x.SheetNum,x => RecordNames.GetDescribedName(RecordKind.Sheet,x.SheetNum,x.Description,x.DateTimeSheet,x.PatNum).WithClinic(x.ClinicNum));
+			AddEach(recordNameBook,Nums(listRecords,RecordKind.EForm),RecordKind.EForm,
+				ReadList(listRecords,RecordKind.EForm,x => x.Select(y => EForms.GetEForm(y)).Where(y => y!=null).ToList()),
+				x => x.EFormNum,x => RecordNames.GetDescribedName(RecordKind.EForm,x.EFormNum,x.Description,x.DateTimeShown,x.PatNum));
+			AddEach(recordNameBook,Nums(listRecords,RecordKind.InsPayment),RecordKind.InsPayment,
+				ReadList(listRecords,RecordKind.InsPayment,x => ClaimPayments.GetByClaimPaymentNums(x)),
+				x => x.ClaimPaymentNum,x => RecordNames.GetInsPaymentName(x.ClaimPaymentNum,x.CarrierName,x.CheckNum,x.CheckAmt,x.CheckDate).WithClinic(x.ClinicNum));
+			if(Nums(listRecords,RecordKind.Adjustment).Count>0) {
+				AddEach(recordNameBook,Nums(listRecords,RecordKind.Adjustment),RecordKind.Adjustment,listAdjustments,x => x.AdjNum,
+					x => RecordNames.GetAccountName(RecordKind.Adjustment,x.AdjNum,Defs.GetName(DefCat.AdjTypes,x.AdjType),x.AdjAmt,x.AdjDate,funcPatientName(x.PatNum),x.PatNum)
+						.WithClinic(x.ClinicNum));
+			}
+			if(Nums(listRecords,RecordKind.Statement).Count>0) {
+				AddEach(recordNameBook,Nums(listRecords,RecordKind.Statement),RecordKind.Statement,listStatements,x => x.StatementNum,
+					x => RecordNames.GetAccountName(RecordKind.Statement,x.StatementNum,"",null,x.DateSent,funcPatientName(x.PatNum),x.PatNum));
+			}
+			if(Nums(listRecords,RecordKind.PayPlan).Count>0) {
+				AddEach(recordNameBook,Nums(listRecords,RecordKind.PayPlan),RecordKind.PayPlan,listPayPlans,x => x.PayPlanNum,
+					x => RecordNames.GetAccountName(RecordKind.PayPlan,x.PayPlanNum,"",null,x.PayPlanDate,funcPatientName(x.PatNum),x.PatNum));
+			}
+			AddPlain(recordNameBook,listRecords,RecordKind.Clinic,x => Clinics.GetClinic(x)?.Abbr);
+		}
+
+		///<summary>NAMES-2: the rows of one kind, read only when the screen names one (an empty list when it names none); null when the read fails,
+		///so the kind's texts keep their numbers (AddEach leaves them out of the book).</summary>
+		private static List<T>? ReadList<T>(List<(RecordKind kind,long num)> listRecords,RecordKind recordKind,Func<List<long>,List<T>> funcRead) {
+			List<long> listNums=Nums(listRecords,recordKind);
+			if(listNums.Count==0) {
+				return new List<T>();
+			}
+			return Try(recordKind,() => funcRead(listNums));
 		}
 
 		private static List<long> Nums(List<(RecordKind kind,long num)> listRecords,RecordKind recordKind) {

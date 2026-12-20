@@ -1340,7 +1340,8 @@ namespace OpenPmsDentalBusiness {
 					continue;//The procedure itself was overpaid but the procedure + explicitly linked entries caused insurance to not 'overpay'.
 				}
 				//Warn the user that insurance overpayment has been detected and provide as much detail as possible so that they can go investigate and manually fix the problem.
-				accountEntryInsProc.WarningMsg.AppendLine($"ProcNum #{accountEntryInsProc.ProcNum} for PatNum #{accountEntryInsProc.PatNum} has ignored insurance overpayment:");
+				//NAMES-2 (record-names-2.md, section 6.1): the reference form, named in the message box that shows the warning.
+				accountEntryInsProc.WarningMsg.AppendLine(RecordReferenceText.Of(RecordKind.Procedure,accountEntryInsProc.ProcNum)+" for "+RecordReferenceText.Of(RecordKind.Patient,accountEntryInsProc.PatNum)+" has ignored insurance overpayment:");
 				accountEntryInsProc.WarningMsg.AppendLine($"  ^{accountEntryInsProc.DescriptionForGrid} on {accountEntryInsProc.Date.ToShortDateString()}");
 				accountEntryInsProc.WarningMsg.AppendLine($"  ^ProcFeeTotal: {((Procedure)accountEntryInsProc.Tag).ProcFeeTotal.AsNetFx():C}");
 				accountEntryInsProc.WarningMsg.AppendLine($"  ^AdjustedAmt: {accountEntryInsProc.AdjustedAmt:C}");

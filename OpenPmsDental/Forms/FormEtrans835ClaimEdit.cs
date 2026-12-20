@@ -113,7 +113,7 @@ namespace OpenPmsDental {
 			}
 			gridProcedureBreakdown.BeginUpdate();
 			gridProcedureBreakdown.Columns.Clear();
-			gridProcedureBreakdown.Columns.Add(new GridColumn("ProcNum",80,HorizontalAlignment.Left));
+			gridProcedureBreakdown.Columns.Add(new GridColumn("Procedure",80,HorizontalAlignment.Left));
 			gridProcedureBreakdown.Columns.Add(new GridColumn("ProcCode",80,HorizontalAlignment.Center));
 			GridColumn col=new GridColumn("ProcDescript",80,HorizontalAlignment.Left);
 			col.IsWidthDynamic=true;
@@ -125,6 +125,8 @@ namespace OpenPmsDental {
 			gridProcedureBreakdown.Columns.Add(new GridColumn("Writeoff",70,HorizontalAlignment.Right));
 			gridProcedureBreakdown.ListGridRows.Clear();
 			_sumProcAdjAmt=0;
+			//NAMES-2 (record-names-2.md, section 6.1): each procedure by what it is and its date, not its number.
+			Dictionary<long,string> dictProcTexts=RecordNameReader.ReadProcedureTexts(_hx835_Claim.ListProcs.Select(x => x.ProcNum))??new Dictionary<long,string>();
 			for(int i=0;i<_hx835_Claim.ListProcs.Count;i++) {
 				//Logic mimics SheetUtil.getTable_EraClaimsPaid(...)
 				Hx835_Proc hx835_Proc=_hx835_Claim.ListProcs[i];
@@ -134,7 +136,8 @@ namespace OpenPmsDental {
 					row.Cells.Add(new GridCell(""));//ProcNum
 				}
 				else {
-					row.Cells.Add(new GridCell(hx835_Proc.ProcNum.ToString()));//ProcNum
+					row.Cells.Add(new GridCell(dictProcTexts.TryGetValue(hx835_Proc.ProcNum,out string procText) ? procText
+						: RecordReferenceText.Of(RecordKind.Procedure,hx835_Proc.ProcNum)));//Procedure
 				}
 				row.Cells.Add(new GridCell(hx835_Proc.ProcCodeAdjudicated));//ProcCode
 				string procDescript="";

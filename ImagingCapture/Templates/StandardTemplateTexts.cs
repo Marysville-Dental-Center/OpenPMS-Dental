@@ -23,7 +23,7 @@ namespace ImagingCapture.Templates {
 			List<string> listParagraphs=new List<string>();
 			foreach(StandardTemplatePlanItem item in plan.ListItems) {
 				string status=item.IsAdded ? "Will be added."
-					: "Already exists (mount "+item.MountDefExisting.MountDefNum.ToString(CultureInfo.InvariantCulture)+", \""+(item.MountDefExisting.Description??"").Trim()
+					: "Already exists (\""+(item.MountDefExisting.Description??"").Trim()//NAMES-2: the description names it
 						+"\"): left alone.";
 				listParagraphs.Add(GetTemplateText(item.Template)+"\r\n  "+status);
 			}
@@ -50,7 +50,7 @@ namespace ImagingCapture.Templates {
 			}
 			List<string> listLines=new List<string>();
 			if(result.ListAdded.Count>0) {
-				listLines.Add("Added: "+string.Join(", ",result.ListAdded.Select(x => x.Description+" (mount "+x.MountDefNum.ToString(CultureInfo.InvariantCulture)+")"))+".");
+				listLines.Add("Added: "+string.Join(", ",result.ListAdded.Select(x => x.Description))+".");//NAMES-2: by description
 			}
 			List<StandardTemplatePlanItem> listLeftAlone=result.Plan?.ListLeftAlone??new List<StandardTemplatePlanItem>();
 			if(listLeftAlone.Count>0) {

@@ -588,7 +588,7 @@ namespace OpenPmsDental {
 				//Display any warning messages to the user.
 				if(incomeTransferData.StringBuilderWarnings.Length > 0) {
 					MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste("The following warnings happened during the income transfer process."
-						+"\r\n"+incomeTransferData.StringBuilderWarnings.ToString());
+						+"\r\n"+StoredTextNamer.ForMessage(incomeTransferData.StringBuilderWarnings.ToString()));//NAMES-2
 					msgBoxCopyPaste.Show();
 				}
 				return;

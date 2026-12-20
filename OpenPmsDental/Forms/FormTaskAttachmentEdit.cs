@@ -41,12 +41,17 @@ namespace OpenPmsDental {
 			FillFields();
 		}
 
+		///<summary>NAMES-2 (record-names-2.md, section 6.1): the image by its date (its description is in the Description box), not its number.</summary>
+		private static string GetImageText(Document document) {
+			return document==null ? "" : document.DateCreated.ToShortDateString();
+		}
+
 		private void FillFields() {
 			if(!TaskAttachmentCur.IsNew) {
 				if(TaskAttachmentCur.DocNum>0) {
 					_document=Documents.GetByNum(TaskAttachmentCur.DocNum);
 					if(_document!=null) { 
-						textDocNum.Text=_document.DocNum.ToString();
+						textDocNum.Text=GetImageText(_document);
 					}
 					else {
 						MsgBox.Show(this,"Document could not be found.");
@@ -81,7 +86,7 @@ namespace OpenPmsDental {
 			}
 			_document=Documents.GetByNum(formImagePickerPatient.DocNumSelected);
 			TaskAttachmentCur.DocNum=_document.DocNum;
-			textDocNum.Text=TaskAttachmentCur.DocNum.ToString();
+			textDocNum.Text=GetImageText(_document);
 			textDescription.Text=_document.Description;
 			butViewDoc.Enabled=true;
 		}
@@ -100,7 +105,7 @@ namespace OpenPmsDental {
 			if(!TryImportDoc(importFilePath)) {
 				return;
 			}
-			textDocNum.Text=TaskAttachmentCur.DocNum.ToString();
+			textDocNum.Text=GetImageText(_document);
 			butViewDoc.Enabled=true;
 			MsgBox.Show(this,"Done");
 		}

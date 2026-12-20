@@ -381,7 +381,7 @@ namespace OpenPmsDentalBusiness {
 			ClaimsRoutedCreate claimsRoutedCreate=ClaimsAreaRouted.CreateClaims(request,apiQuestion => null);
 			if(claimsRoutedCreate.ErrorText!="" || claimsRoutedCreate.IsCancelled || claimsRoutedCreate.ListClaims.Count==0) {
 				throw new ApplicationException(claimsRoutedCreate.ErrorText!="" ? claimsRoutedCreate.ErrorTextPlain
-					: "The OpenPMS API made no automatic ortho claim for procedure "+Num(procedure.ProcNum)+".");
+					: "The OpenPMS API made no automatic ortho claim for "+RecordReferenceText.Of(RecordKind.Procedure,procedure.ProcNum)+".");//NAMES-2: named where shown
 			}
 			return claimsRoutedCreate.ListClaims[0];
 		}

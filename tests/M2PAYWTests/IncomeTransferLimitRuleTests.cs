@@ -152,7 +152,7 @@ namespace M2PAYWTests {
 			List<IncomeTransferLimitViolation> listViolations=IncomeTransferLimits.GetViolations(
 				List(Split(-10,unearnedType:UNEARNED_PREPAY),Split(-10,adjNum:ADJ),Split(-10,procNum:PROC_B),Split(-10,procNum:PROC_A),Split(40,payPlanNum:PAYPLAN)),
 				new List<PaySplit>(),new List<PaySplit>());
-			CollectionAssert.AreEqual(new[] { "Procedure #100","Procedure #101","Adjustment #200","Unearned, PatNum #10" },
+			CollectionAssert.AreEqual(new[] { "Procedure #100","Procedure #101","Adjustment #200","Unearned, patient #10" },
 				listViolations.Select(x => x.Source.ToString()).ToArray());
 		}
 

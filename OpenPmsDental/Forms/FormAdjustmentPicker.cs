@@ -47,6 +47,20 @@ namespace OpenPmsDental {
 			FillGrid();
 		}
 
+		///<summary>NAMES-2: the family members' first names (their preferred name when they have one), read once.</summary>
+		private Dictionary<long,string> _dictPatientFirstNames;
+
+		private string GetPatientFirstName(long patNum) {
+			if(_dictPatientFirstNames==null) {
+				_dictPatientFirstNames=new Dictionary<long,string>();
+				List<long> listPatNums=_listAdjustments.Select(x => x.PatNum).Distinct().ToList();
+				foreach(Patient patient in Patients.GetLimForPats(listPatNums)) {
+					_dictPatientFirstNames[patient.PatNum]=string.IsNullOrWhiteSpace(patient.Preferred) ? patient.FName : patient.Preferred;
+				}
+			}
+			return _dictPatientFirstNames.TryGetValue(patNum,out string name) ? name : RecordReferenceText.Of(RecordKind.Patient,patNum);
+		}
+
 		private void FillGrid(){
 			_listAdjustmentsFiltered=_listAdjustments;
 			if(checkUnattached.Checked) {
@@ -56,7 +70,7 @@ namespace OpenPmsDental {
 			gridMain.Columns.Clear();
 			GridColumn col=new GridColumn(Lan.g(this,"Date"),75);
 			gridMain.Columns.Add(col);
-			col=new GridColumn(Lan.g(this,"PatNum"),65);
+			col=new GridColumn(Lan.g(this,"Patient"),65);
 			gridMain.Columns.Add(col);
 			col=new GridColumn(Lan.g(this,"Provider"),75);
 			gridMain.Columns.Add(col);
@@ -77,7 +91,8 @@ namespace OpenPmsDental {
 			for(int i=0;i<_listAdjustmentsFiltered.Count;i++) {
 				row=new GridRow();
 				row.Cells.Add(_listAdjustmentsFiltered[i].AdjDate.ToShortDateString());
-				row.Cells.Add(_listAdjustmentsFiltered[i].PatNum.ToString());
+				//NAMES-2 (record-names-2.md, section 6.1): the family member by first name, not the number.
+				row.Cells.Add(GetPatientFirstName(_listAdjustmentsFiltered[i].PatNum));
 				row.Cells.Add(Providers.GetAbbr(_listAdjustmentsFiltered[i].ProvNum));
 				if(PrefC.HasClinicsEnabled) {
 					row.Cells.Add(Clinics.GetAbbr(_listAdjustmentsFiltered[i].ClinicNum));

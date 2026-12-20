@@ -292,9 +292,9 @@ namespace OpenPmsDentalBusiness {
 		public override string ToString() {
 			switch(Kind) {
 				case EnumTransferSourceKind.Unearned:
-					return "Unearned, PatNum #"+PatNum;
+					return "Unearned, "+RecordReferenceText.Of(RecordKind.Patient,PatNum);//NAMES-2: the reference form, named where shown
 				case EnumTransferSourceKind.Unallocated:
-					return "Unallocated, PatNum #"+PatNum;
+					return "Unallocated, "+RecordReferenceText.Of(RecordKind.Patient,PatNum);
 				default:
 					return Kind+" #"+FKey;
 			}

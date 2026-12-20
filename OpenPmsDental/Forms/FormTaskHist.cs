@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Data;
 using System.Drawing;
 using System.Text;
+using System.Linq;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 using OpenPmsDental.UI;
@@ -57,6 +58,7 @@ namespace OpenPmsDental {
 			}
 			//Compare the current task with the last hist entry (Add the "current revision" of the task if necessary.)
 			if(_listTaskHistsAudit.Count<=0) {
+				NameChanges();
 				gridTaskHist.EndUpdate();
 				return;
 			}
@@ -80,7 +82,21 @@ namespace OpenPmsDental {
 				row.Cells.Add(TaskHists.GetChangesDescription(taskHistLast,taskHistNext));
 				gridTaskHist.ListGridRows.Add(row);
 			}
+			NameChanges();
 			gridTaskHist.EndUpdate();
+		}
+
+		///<summary>NAMES-2 (record-names-2.md, section 5.1): the Changes column with the records it names named ("This task was copied from task 88",
+		///a description's references), read at once; the history is never rewritten.</summary>
+		private void NameChanges() {
+			int indexChanges=3;
+			List<string> listChanges=gridTaskHist.ListGridRows.Select(x => x.Cells[indexChanges].Text).ToList();
+			StoredTextNamer storedTextNamer=new StoredTextNamer();
+			storedTextNamer.IsShowingPaymentNums=StoredTextNamer.GetIsShowingPaymentNums();
+			List<string> listShown=storedTextNamer.Name(listChanges,listChanges.Select(x => StoredTextSource.TaskHistory()).ToList(),isShort:false);
+			for(int i=0;i<gridTaskHist.ListGridRows.Count;i++) {
+				gridTaskHist.ListGridRows[i].Cells[indexChanges].Text=listShown[i];
+			}
 		}
 
 	}

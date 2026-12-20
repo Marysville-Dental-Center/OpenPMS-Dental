@@ -10,6 +10,8 @@ using OpenPmsDentalBusiness;
 namespace OpenPmsDental {
 	public partial class FormTaskNoteEdit:FormODBase {
 		public TaskNote TaskNoteCur;
+		///<summary>NAMES-2 (record-names-2.md, section 5.5, choice A): the note box shows the records it names by name and saves their references.</summary>
+		private StoredTextBoxBinding _storedTextBoxBindingNote;
 
 		public FormTaskNoteEdit() {
 			InitializeComponent();
@@ -20,8 +22,12 @@ namespace OpenPmsDental {
 		private void FormTaskNoteEdit_Load(object sender,EventArgs e) {
 			textDateTime.Text=TaskNoteCur.DateTimeNote.ToString();
 			textUser.Text=Userods.GetName(TaskNoteCur.UserNum);
-			textNote.Text=TaskNoteCur.Note;
-			textNote.Select(TaskNoteCur.Note.Length,0);
+			//NAMES-2 (record-names-2.md, section 5.5, choice A): the note shows the records it names by name and saves their references.
+			_storedTextBoxBindingNote??=new StoredTextBoxBinding(textNote);
+			StoredTextNamer storedTextNamer=new StoredTextNamer();
+			storedTextNamer.IsShowingPaymentNums=StoredTextNamer.GetIsShowingPaymentNums();
+			_storedTextBoxBindingNote.SetStored(TaskNoteCur.Note,storedTextNamer);
+			textNote.Select(textNote.TextLength,0);
 			this.Top+=150;
 			if(TaskNoteCur.IsNew) {
 				textDateTime.ReadOnly=true;
@@ -54,13 +60,20 @@ namespace OpenPmsDental {
 			FrmAutoNoteCompose frmAutoNoteCompose=new FrmAutoNoteCompose();
 			frmAutoNoteCompose.ShowDialog();
 			if(frmAutoNoteCompose.IsDialogOK){
-				textNote.Text+=frmAutoNoteCompose.StrCompletedNote;
+				StoredTextNamer storedTextNamer=new StoredTextNamer();
+				storedTextNamer.IsShowingPaymentNums=StoredTextNamer.GetIsShowingPaymentNums();
+				_storedTextBoxBindingNote.SetStored(GetNoteStored()+frmAutoNoteCompose.StrCompletedNote,storedTextNamer);
 			}
+		}
+
+		///<summary>NAMES-2: the note as it is saved, each name the box shows back as its record's reference.</summary>
+		private string GetNoteStored() {
+			return _storedTextBoxBindingNote==null ? textNote.Text : _storedTextBoxBindingNote.GetStored();
 		}
 
 
 		private void butSave_Click(object sender,EventArgs e) {
-			if(textNote.Text=="") {
+			if(GetNoteStored()=="") {
 				MsgBox.Show(this,"Please enter a note, or delete this entry.");
 				return;
 			}
@@ -78,15 +91,15 @@ namespace OpenPmsDental {
 				return;
 			}
 			if(TaskNoteCur.IsNew) {
-				TaskNoteCur.Note=textNote.Text;
+				TaskNoteCur.Note=GetNoteStored();
 				TaskNotes.Insert(TaskNoteCur);
 				Tasks.TaskEditCreateLog(EnumPermType.TaskNoteEdit,Lan.g(this,"Added task note"),Tasks.GetOne(TaskNoteCur.TaskNum));
 				DialogResult=DialogResult.OK;
 				Close();//Needed because the window is called as a non-modal window.
 				return;
 			}
-			if(TaskNoteCur.Note!=textNote.Text || dateTimeNoteOld!=TaskNoteCur.DateTimeNote) {
-				TaskNoteCur.Note=textNote.Text;
+			if(TaskNoteCur.Note!=GetNoteStored() || dateTimeNoteOld!=TaskNoteCur.DateTimeNote) {
+				TaskNoteCur.Note=GetNoteStored();
 				TaskNotes.Update(TaskNoteCur);
 				Tasks.TaskEditCreateLog(EnumPermType.TaskNoteEdit,Lan.g(this,"Task note changed"),Tasks.GetOne(TaskNoteCur.TaskNum));
 				DialogResult=DialogResult.OK;

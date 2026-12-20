@@ -63,7 +63,7 @@ namespace OpenPmsDental{
 			this.labelDocNum.Name = "labelDocNum";
 			this.labelDocNum.Size = new System.Drawing.Size(60, 23);
 			this.labelDocNum.TabIndex = 17;
-			this.labelDocNum.Text = "DocNum";
+			this.labelDocNum.Text = "Image";
 			this.labelDocNum.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
 			// 
 			// labelDescription

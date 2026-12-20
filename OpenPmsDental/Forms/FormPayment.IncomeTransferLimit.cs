@@ -27,7 +27,7 @@ namespace OpenPmsDental {
 			if(listViolations.Count==0) {
 				return true;
 			}
-			using MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(IncomeTransferLimits.GetMessage(listViolations));
+			using MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(StoredTextNamer.ForMessage(IncomeTransferLimits.GetMessage(listViolations)));//NAMES-2
 			msgBoxCopyPaste.ShowDialog();
 			return false;
 		}

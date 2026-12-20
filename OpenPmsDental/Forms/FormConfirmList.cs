@@ -867,8 +867,10 @@ namespace OpenPmsDental{
 				}
 				catch (Exception ex){
 					listPatNumsFailed.Add(emailMessage.PatNum);
-					if(!errors.Contains("Message send fail for Patnum:"+emailMessage.PatNum+":  "+ex.Message)) {//unique messages only.
-						errors+=("Message send fail for Patnum:"+emailMessage.PatNum+":  "+ex.Message+"\r\n");
+					//NAMES-2 (record-names-2.md, section 6.1): the patient's reference, named in the message box.
+					string errorLine="Message not sent to "+RecordReferenceText.Of(RecordKind.Patient,emailMessage.PatNum)+":  "+ex.Message;
+					if(!errors.Contains(errorLine)) {//unique messages only.
+						errors+=(errorLine+"\r\n");
 					}
 					continue;
 				}
@@ -888,7 +890,7 @@ namespace OpenPmsDental{
 				if(DialogResult.Yes != MessageBox.Show(Lan.g(this,"All emails failed. Possibly due to invalid email addresses, a loss of connectivity, or a firewall blocking communication.  Would you like to see additional details?"),"",MessageBoxButtons.YesNo)){
 					return;
 				}
-				using MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(errors);
+				using MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(StoredTextNamer.ForMessage(errors));//NAMES-2
 				msgBoxCopyPaste.ShowDialog();
 				return;
 			}
@@ -904,7 +906,7 @@ namespace OpenPmsDental{
 				if(DialogResult.Yes != MessageBox.Show(Lan.g(this,"Some emails failed to send.  All failed email confirmations have been selected in the confirmation list.  Would you like to see additional details?"),"",MessageBoxButtons.YesNo)) {
 					return;
 				}
-				using MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(errors);
+				using MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(StoredTextNamer.ForMessage(errors));//NAMES-2
 				msgBoxCopyPaste.ShowDialog();
 				SecurityLogs.MakeLogEntry(EnumPermType.EmailSend,0,"Confirmation Emails Sent: "+(listPatNumsSelected.Count-listPatNumsFailed.Count));
 				return;

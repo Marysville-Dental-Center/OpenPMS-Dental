@@ -212,9 +212,10 @@ namespace OpenPmsDentalBusiness.Api {
 			return statementDeleteResult;
 		}
 
-		///<summary>The reasons statements were not deleted, one line each ("Statement 12: reason"), or "" when all were.</summary>
+		///<summary>The reasons statements were not deleted, one line each ("statement #12: reason", the reference form a message box names, NAMES-2
+		///record-names-2.md, section 5.4), or "" when all were.</summary>
 		public static string GetNotDeletedText(StatementDeleteResult statementDeleteResult) {
-			return string.Join("\r\n",statementDeleteResult.NotDeleted.Select(x => "Statement "+x.StatementNum.ToString(CultureInfo.InvariantCulture)+": "
+			return string.Join("\r\n",statementDeleteResult.NotDeleted.Select(x => RecordReferenceText.Of(RecordKind.Statement,x.StatementNum)+": "
 				+x.Reason));
 		}
 

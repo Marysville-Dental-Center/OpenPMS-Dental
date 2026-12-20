@@ -34,7 +34,8 @@ namespace OpenPmsDental{
 			_msgText=EtransMessageTexts.GetMessageText(EtransCur.EtransMessageTextNum);
 			textMessageText.Text=_msgText;
 			textDateTimeTrans.Text=EtransCur.DateTimeTrans.ToString();
-			textClaimNum.Text=EtransCur.ClaimNum.ToString();
+			//NAMES-2 (record-names-2.md, section 6.1): the claim by name, its number kept.
+			textClaimNum.Text=EtransCur.ClaimNum==0 ? "" : new StoredTextNamer().GetShownOne(RecordKind.Claim,EtransCur.ClaimNum,isShort:true);
 			textBatchNumber.Text=EtransCur.BatchNumber.ToString();
 			textTransSetNum.Text=EtransCur.TransSetNum.ToString();
 			textAckCode.Text=EtransCur.AckCode;

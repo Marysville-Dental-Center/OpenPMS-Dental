@@ -1,6 +1,7 @@
 # Names in place of numbers, everywhere staff look (NAMES-2)
 
-Package **NAMES-2**, release 0.5.2. **Date:** 2026-12-20. **Status:** design, for review before it is built. It extends
+Package **NAMES-2**, release 0.5.2. **Date:** 2026-12-20. **Status:** the display part built ([port note NAMES-2](../port-notes/NAMES-2.md)); the stored-text writers in progress. The
+Audit Trail is not named at display (section 10, item 5). It extends
 [record-names.md](record-names.md) (NAMES: `RecordNames`, `RecordNameText`, the Alerts window) and keeps
 [patient-number-shown.md](patient-number-shown.md) (CHART-PATNUM: the patient number and the claim number shown).
 
@@ -336,3 +337,16 @@ fixed before the owner sees it; its approvals go to the approved list by the own
    call: it changes what about 50 inherited entries store.
 4. **The API's old Audit Trail rows** (section 5.2, step 3): whether the API marks the entries it writes, so its "<kind> <digits>" words
    can be read for its rows only; without a mark they stay as written.
+
+The answers, 2026-12-20 (the lead records them in [owner-questions.md](../decisions/owner-questions.md)):
+
+1. The stored form `<kind> #<number>` is accepted (the OpenPMS API adopted it).
+2. Edit Task's boxes: A, "Names, saved as numbers".
+3. "Audit trail store ids": the inherited Audit Trail texts that stored a patient's name write "patient #N"; old entries are never
+   rewritten; employee, referral and user names stay. Then "You can change existing od behavior to store ids": every inherited text
+   that stores a record's name may store its reference instead (each a deviation); what section 6.5 keeps stays.
+4. The API's rows carry LogSource 23 (API).
+5. A new rule: "Things that staff see directly should have names, and IDs are too opaque to understand for staff. But for things like
+   audit trail, mostly is consumed by you, Claude. Those can be IDs." The Audit Trail and its printout, an item's audit
+   (`FrmAuditOneType`) and the ortho chart's audit (`FormAuditOrtho`) show their entries as stored, in the reference form: section 5.1's
+   first two rows, the Audit Trail's old phrases of section 5.2 and its pictures in G-NAMES2 are dropped. Logs stay ids.

@@ -102,7 +102,7 @@ namespace OpenPmsDental {
 			this.label2.Name = "label2";
 			this.label2.Size = new System.Drawing.Size(96, 23);
 			this.label2.TabIndex = 5;
-			this.label2.Text = "ClaimNum";
+			this.label2.Text = "Claim";
 			this.label2.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
 			// 
 			// label3

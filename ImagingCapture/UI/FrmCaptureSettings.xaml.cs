@@ -222,7 +222,7 @@ namespace ImagingCapture.UI {
 		private void RefreshView(bool isEditorKept=false) {
 			_isFilling=true;
 			try {
-				labelDevice.Text=Lang.g(this,"Device")+": "+_model.Device.Description+" (ImagingDeviceNum "+_model.Device.ImagingDeviceNum+"), "
+				labelDevice.Text=Lang.g(this,"Device")+": "+_model.Device.Description+", "//NAMES-2: by its description, not its number
 					+Lang.g(this,"TWAIN source")+" \""+_model.Device.TwainName+"\". "+Lang.g(this,"This computer")+": "+_model.ComputerName+".";
 				labelFile.Text=_model.FileText;
 				labelCheck.Text=_model.SettingsCheck==null ? "" : _model.SettingsCheck.Text;

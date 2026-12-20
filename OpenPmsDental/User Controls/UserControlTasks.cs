@@ -43,6 +43,8 @@ namespace OpenPmsDental {
 		public long KeyNumGoTo;
 		///<summary>All notes for the showing tasks, ordered by date time.</summary>
 		private List<TaskNote> _listTaskNotes=new List<TaskNote>();
+		///<summary>NAMES-2: the names of the records the tasks name, kept while the control is open (StoredTextNamer.MaxAge).</summary>
+		private readonly StoredTextNamer _storedTextNamer=new StoredTextNamer();
 		///<summary>A friendly string that could be used as the title of any window that has this control on it.
 		///It will contain the description of the currently selected task list and a count of all new tasks within that list.</summary>
 		public string TitleControlParent;
@@ -1087,7 +1089,11 @@ namespace OpenPmsDental {
 			}
 			List<long> listAptNums=_listTasks.Where(x => x.ObjectType==TaskObjectType.Appointment).Select(y => y.KeyNum).ToList();
 			SerializableDictionary<long,string> dictApptObjDescripts=Tasks.GetApptObjDescripts(listAptNums);
+			//NAMES-2 (record-names-2.md, section 5.1): the records the descriptions and notes name, read at once (nothing is read when none names one).
+			_storedTextNamer.IsShowingPaymentNums=StoredTextNamer.GetIsShowingPaymentNums();
+			(Dictionary<long,string> dictDescriptsShown,Dictionary<long,string> dictNotesShown)=TaskTextNames.Name(_listTasks,_listTaskNotes,_storedTextNamer);
 			for(int i=0;i<_listTasks.Count;i++) {
+				string descriptShown=TaskTextNames.Get(dictDescriptsShown,_listTasks[i].TaskNum,_listTasks[i].Descript);
 				dateStr="";
 				jobNumString="";
 				string stateString="";
@@ -1152,7 +1158,7 @@ namespace OpenPmsDental {
 							+"=="+Userods.GetName(taskNoteLast.UserNum)+" - "
 							+taskNoteLast.DateTimeNote.ToShortDateString()+" "
 							+taskNoteLast.DateTimeNote.ToShortTimeString()
-							+" - "+taskNoteLast.Note;
+							+" - "+TaskTextNames.Get(dictNotesShown,taskNoteLast.TaskNoteNum,taskNoteLast.Note);
 				}
 				else { //Expanded
 					foreach(TaskNote note in listTaskNotes) {
@@ -1160,7 +1166,7 @@ namespace OpenPmsDental {
 							+"=="+Userods.GetName(note.UserNum)+" - "
 							+note.DateTimeNote.ToShortDateString()+" "
 							+note.DateTimeNote.ToShortTimeString()
-							+" - "+note.Note;
+							+" - "+TaskTextNames.Get(dictNotesShown,note.TaskNoteNum,note.Note);
 					}
 				}
 				gridRow=new GridRow();
@@ -1217,7 +1223,7 @@ namespace OpenPmsDental {
 					if(isCategoryShown) {
 						gridRow.Cells.Add(gridCellCategory);
 					}
-					gridRow.Cells.Add(dateStr+objDesc+_listTasks[i].Descript+notes);
+					gridRow.Cells.Add(dateStr+objDesc+descriptShown+notes);
 				}
 				else {//not expanded
 					//Conditions for giving collapse option: Descript is long, there is more than one note, or there is one note and it's long.
@@ -1229,11 +1235,11 @@ namespace OpenPmsDental {
 							gridRow.Cells.Add(gridCellCategory);
 						}
 						string stringRow=dateStr+objDesc;
-						if(_listTasks[i].Descript.Length>250) {
-							stringRow+=_listTasks[i].Descript.Substring(0,250)+"(...)";//546,300 tasks have average Descript length of 142.1 characters.
+						if(descriptShown.Length>250) {
+							stringRow+=descriptShown.Substring(0,250)+"(...)";//546,300 tasks have average Descript length of 142.1 characters.
 						}
 						else {
-							stringRow+=_listTasks[i].Descript;
+							stringRow+=descriptShown;
 						}
 						if(notes.Length>250) {
 							stringRow+=notes.Substring(0,250)+"(...)";
@@ -1250,7 +1256,7 @@ namespace OpenPmsDental {
 						if(isCategoryShown) {
 							gridRow.Cells.Add(gridCellCategory);
 						}
-						gridRow.Cells.Add(dateStr+objDesc+_listTasks[i].Descript+notes);
+						gridRow.Cells.Add(dateStr+objDesc+descriptShown+notes);
 					}
 				}
 				//HQ's triage list should not have color coded row as that task list is treated differently

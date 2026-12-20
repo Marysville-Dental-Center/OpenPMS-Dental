@@ -329,7 +329,7 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 		///<summary>The patient line (12.5.1, item 4): what kind of patient, and the chart; "" for any other status.</summary>
 		public static string PatientLine(CommContact commContact) {
 			bool isAuto=commContact.LinkedHow=="AutoMatched" || commContact.LinkedHow=="AutoBooked";
-			string chart=commContact.PatNum>0 ? CommFormat.ChartText(commContact.PatNum!.Value) : "";
+			string chart=commContact.PatNum>0 ? CommFormat.ChartText(commContact.PatNum!.Value,commContact.PatientName) : "";
 			if(commContact.Stage=="NewPatient") {
 				if(chart=="") {
 					return "New patient (no chart linked yet).";
@@ -364,12 +364,13 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 			return new CrmStatusPress(crmCorrection.Stage,null,true);
 		}
 
-		///<summary>The chart row's link (12.5.1, item 6): "Chart #N, created from the CRM" and how it was linked; "" with none.</summary>
+		///<summary>The chart row's link (12.5.1, item 6): the patient ("Sampleton, Alex, Patient #N", NAMES-2), "created from the CRM" and how it
+		///was linked; "" with none.</summary>
 		public static string ChartLine(CommContact commContact) {
 			if(!(commContact.PatNum>0)) {
 				return "";
 			}
-			string chart="Chart #"+commContact.PatNum!.Value.ToString(CultureInfo.InvariantCulture);
+			string chart=CommFormat.ChartText(commContact.PatNum!.Value,commContact.PatientName);
 			switch(commContact.LinkedHow) {
 				case "Created": return chart+", created from the CRM";
 				case "Linked": return chart+", linked by staff";

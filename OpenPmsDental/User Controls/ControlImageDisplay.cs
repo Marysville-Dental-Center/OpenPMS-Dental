@@ -361,7 +361,7 @@ Here is the desired behavior:
 				}
 				TaskAttachment taskAttachment=TaskAttachments.GetOneByDocNum(documentPartner.DocNum);
 				if(taskAttachment!=null) {
-					MessageBox.Show(what+" "+Lan.g(this,"is attached to task")+" "+taskAttachment.TaskNum+". "+Lan.g(this,"Detach it first; neither image was deleted."));
+					MessageBox.Show(what+" "+Lan.g(this,"is attached to")+" "+new StoredTextNamer().GetShownOne(RecordKind.Task,taskAttachment.TaskNum,isShort:false)+". "+Lan.g(this,"Detach it first; neither image was deleted."));//NAMES-2: the task by name
 					return null;
 				}
 				if(EhrLabImages.GetFirstLabForDocNum(documentPartner.DocNum)!=null) {
@@ -399,7 +399,7 @@ Here is the desired behavior:
 			}
 			TaskAttachment taskAttachment=TaskAttachments.GetOneByDocNum(document.DocNum);
 			if(taskAttachment!=null) {
-				MessageBox.Show(Lan.g(this,"This document is attached to task ")+taskAttachment.TaskNum+". "+Lan.g(this,"Detach document from this task before deleting the document."));
+				MessageBox.Show(Lan.g(this,"This document is attached to")+" "+new StoredTextNamer().GetShownOne(RecordKind.Task,taskAttachment.TaskNum,isShort:false)+". "+Lan.g(this,"Detach document from this task before deleting the document."));//NAMES-2: the task by name
 				return;
 			}
 			EhrLab ehrLab=EhrLabImages.GetFirstLabForDocNum(document.DocNum);

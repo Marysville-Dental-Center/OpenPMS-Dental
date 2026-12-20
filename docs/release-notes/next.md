@@ -50,6 +50,11 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   e-mailed and signed plans too), each plan's note in its tooltip; Edit Appointment has **Read Payer History** with a line saying when it
   was read and what the patient owes; the Alerts window's **Open** goes to the Treatment Plan or to Freq Limit's preferences page. See
   [Know what the payer allows before a visit](../how-to/know-what-the-payer-allows-before-a-visit.md).
+- **Names in place of numbers in tasks and messages:** a task's description and notes, Edit Task, Edit Task Note and the task's history show
+  the records they mention by name ("Sampleton, Alex, Patient #2", "the claim of ..."); typing in Edit Task keeps each name as one unit, and
+  the task is saved with the record's number ("patient #2"), so it is named again when the record changes. The ERA windows, Edit Etrans,
+  the adjustment picker, EHR measure events, the CRM's chart line, task attachments and several messages name the record in place of its
+  number. The Audit Trail keeps numbers.
 
 ## To do before the release
 

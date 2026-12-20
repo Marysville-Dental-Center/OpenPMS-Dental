@@ -1547,7 +1547,7 @@ namespace OpenPmsDental {
 				Statements.DeleteStatements(new List<Statement> { statement },from:OpenPmsDentalBusiness.Api.ApiStatements.FromAccountModule);
 			}
 			catch(Exception ex) when(ex is OpenPmsDentalBusiness.Api.ApiException || ex is ApplicationException) {
-				MessageBox.Show(this,ex.Message);
+				MessageBox.Show(this,StoredTextNamer.ForMessage(ex.Message));//NAMES-2: the statement by name
 			}
 		}
 
@@ -4678,7 +4678,7 @@ namespace OpenPmsDental {
 					Statements.DeleteStatements(new List<Statement> { statement },forceImageDelete:true,from:OpenPmsDentalBusiness.Api.ApiStatements.FromAccountModule);
 				}
 				catch(Exception ex) when(ex is OpenPmsDentalBusiness.Api.ApiException || ex is ApplicationException) {
-					MessageBox.Show(this,ex.Message);
+					MessageBox.Show(this,StoredTextNamer.ForMessage(ex.Message));//NAMES-2: the statement by name
 				}
 			}
 		}

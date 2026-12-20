@@ -309,12 +309,12 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void StatusRow_PatientLineAndCorrections_EachLinkedKind() {
 			Assert.AreEqual("",CrmStatusRow.PatientLine(Contact("Lead")));
-			Assert.AreEqual("New patient: booked on chart #1234 (found automatically).",CrmStatusRow.PatientLine(Contact("NewPatient","AutoBooked",1234)));
-			Assert.AreEqual("New patient: on chart #1234.",CrmStatusRow.PatientLine(Contact("NewPatient","Created",1234)));
+			Assert.AreEqual("New patient: booked on Patient #1234 (found automatically).",CrmStatusRow.PatientLine(Contact("NewPatient","AutoBooked",1234)));
+			Assert.AreEqual("New patient: on Patient #1234.",CrmStatusRow.PatientLine(Contact("NewPatient","Created",1234)));
 			Assert.AreEqual("New patient (no chart linked yet).",CrmStatusRow.PatientLine(Contact("NewPatient")));
-			Assert.AreEqual("Already a patient: this number is on chart #77 (found automatically).",
+			Assert.AreEqual("Already a patient: this number is on Patient #77 (found automatically).",
 				CrmStatusRow.PatientLine(Contact("ExistingPatient","AutoMatched",77)));
-			Assert.AreEqual("Already a patient: chart #77.",CrmStatusRow.PatientLine(Contact("ExistingPatient","Linked",77)));
+			Assert.AreEqual("Already a patient: Patient #77.",CrmStatusRow.PatientLine(Contact("ExistingPatient","Linked",77)));
 			Assert.AreEqual("Already a patient.",CrmStatusRow.PatientLine(Contact("ExistingPatient")));
 			List<CrmCorrection> listCorrections=CrmStatusRow.Corrections(Contact("NewPatient","Created",1234));
 			Assert.AreEqual("It was already a patient",listCorrections.Single().Text);
@@ -326,8 +326,13 @@ namespace OpenPmsApi.Tests {
 			CrmStatusPress crmStatusPress=CrmStatusRow.Correct(listCorrections[0]);
 			Assert.IsTrue(crmStatusPress.IsCorrection,"A correction is classified with IsCorrection.");
 			Assert.AreEqual("NewPatient",crmStatusPress.Stage);
-			Assert.AreEqual("Chart #1234, created from the CRM",CrmStatusRow.ChartLine(Contact("NewPatient","Created",1234)));
-			Assert.AreEqual("Chart #77, found by the number",CrmStatusRow.ChartLine(Contact("ExistingPatient","AutoMatched",77)));
+			Assert.AreEqual("Patient #1234, created from the CRM",CrmStatusRow.ChartLine(Contact("NewPatient","Created",1234)));
+			Assert.AreEqual("Patient #77, found by the number",CrmStatusRow.ChartLine(Contact("ExistingPatient","AutoMatched",77)));
+			//NAMES-2: the patient's name as the OpenPMS API gives it, its number kept.
+			CommContact commContactNamed=Contact("ExistingPatient","Linked",77);
+			commContactNamed.PatientName="Sampleton, Alex";
+			Assert.AreEqual("Sampleton, Alex, Patient #77, linked by staff",CrmStatusRow.ChartLine(commContactNamed));
+			Assert.AreEqual("Already a patient: Sampleton, Alex, Patient #77.",CrmStatusRow.PatientLine(commContactNamed));
 			Assert.AreEqual("",CrmStatusRow.ChartLine(Contact("Lead")));
 		}
 

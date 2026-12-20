@@ -239,7 +239,7 @@ namespace ImagingCapture.Tests {
 			Assert.AreEqual(3,plan.ListLeftAlone.Single().MountDefExisting.MountDefNum);
 			CollectionAssert.AreEqual(new[] { "FMX vertical BW","4BW horizontal","4BW vertical" },plan.ListToAdd.Select(x => x.Template.Description).ToList());
 			string text=StandardTemplateTexts.GetPlanText(plan);
-			StringAssert.Contains(text,"Already exists (mount 3, \"fmx HORIZONTAL bw\"): left alone.");
+			StringAssert.Contains(text,"Already exists (\"fmx HORIZONTAL bw\"): left alone.");
 			StringAssert.Contains(text,"4BW vertical: 4 slots; sensor: size 2 for slots 1-4 (no change).");
 			StringAssert.Contains(text,"FMX vertical BW: 18 slots; sensor: size 2 for slots 1-12, then size 1 for slots 13-18 (1 change).");
 			Assert.AreEqual(4,StandardTemplatePlanner.Plan(null,20).ListToAdd.Count);
@@ -305,7 +305,7 @@ namespace ImagingCapture.Tests {
 			StringAssert.Contains(store.ListLogs[3].LogText,"ScaleValue=(none)");
 			StringAssert.Contains(store.ListLogs[0].LogText,"SlotList=1:2/3/30/31:0|2:4/5/28/29:0|3:14/15/18/19:180");
 			Assert.AreEqual(1,store.CountSignals);
-			StringAssert.Contains(StandardTemplateTexts.GetResultText(result),"Added: FMX horizontal BW (mount 101)");
+			StringAssert.Contains(StandardTemplateTexts.GetResultText(result),"Added: FMX horizontal BW");
 			//Again: nothing is added, nothing logged.
 			result=installer.Install(20,"X-rays");
 			Assert.IsTrue(result.IsDone);

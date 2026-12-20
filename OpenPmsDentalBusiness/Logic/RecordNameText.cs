@@ -169,11 +169,17 @@ namespace OpenPmsDentalBusiness {
 			return RecordNameBook.Merge(funcRead(listToRead),recordNameBookApi);
 		}
 
-		///<summary>NAMES: the API's references first; then each key they do not cover, found by its words (FindByKeys).</summary>
+		///<summary>NAMES: the API's references first; then each key they do not cover, found by its words (FindByKeys). NAMES-2 (record-names-2.md,
+		///section 5.1): then each record the text names in the stored reference form ("claim #456") that neither covers.</summary>
 		public static List<RecordReference> Combine(List<RecordReference> listReferencesApi,string? text,IEnumerable<(RecordKind kind,long num)> enumerableKeys) {
 			List<RecordReference> listReferences=new List<RecordReference>(listReferencesApi);
 			List<(RecordKind kind,long num)> listKeysLeft=enumerableKeys.Where(x => !listReferencesApi.Any(y => y.Kind==x.kind && y.Num==x.num)).ToList();
 			listReferences.AddRange(FindByKeys(text,listKeysLeft));
+			foreach(RecordReference recordReference in StoredTextNames.FindReferenceForm(text)) {
+				if(!listReferences.Any(x => x.Kind==recordReference.Kind && x.Num==recordReference.Num && x.Text!="")) {
+					listReferences.Add(recordReference);
+				}
+			}
 			return listReferences;
 		}
 
@@ -191,33 +197,11 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>The records a text names by a database key's own label ("PatNum: 2", "ClaimNum 1234", "AptNum: 301"): a label says which key the
-		///number is, so it is never another number. The program's own stored texts (a program alert) use these.</summary>
+		///number is, so it is never another number. The program's own stored texts (a program alert) use these. NAMES-2 (record-names-2.md, section
+		///5.2): also the stored reference form ("patient #2") and the other labels the program wrote (DocNum, MountNum, PayPlanNum, ...).</summary>
 		public static List<RecordReference> FindLabelled(string? text) {
-			List<RecordReference> listReferences=new List<RecordReference>();
-			if(string.IsNullOrEmpty(text)) {
-				return listReferences;
-			}
-			foreach(Match match in _regexLabelled.Matches(text!)) {
-				if(!long.TryParse(match.Groups[2].Value,NumberStyles.None,CultureInfo.InvariantCulture,out long num) || num<=0) {
-					continue;
-				}
-				RecordKind recordKind;
-				switch(match.Groups[1].Value) {
-					case "PatNum": recordKind=RecordKind.Patient; break;
-					case "ClaimNum": recordKind=RecordKind.Claim; break;
-					case "AptNum": recordKind=RecordKind.Appointment; break;
-					case "ProcNum": recordKind=RecordKind.Procedure; break;
-					case "TaskNum": recordKind=RecordKind.Task; break;
-					case "PayNum": recordKind=RecordKind.Payment; break;
-					default: recordKind=RecordKind.InsPlan; break;
-				}
-				listReferences.Add(new RecordReference(recordKind,num,match.Value));
-			}
-			return listReferences;
+			return StoredTextNames.FindReferenceForm(text);
 		}
-
-		private static readonly Regex _regexLabelled=new Regex(@"(?<![\w])(PatNum|ClaimNum|AptNum|ProcNum|TaskNum|PayNum|PlanNum)\s*[:#]?\s*([1-9][0-9]{0,18})(?![\w])",
-			RegexOptions.CultureInvariant,TimeSpan.FromSeconds(1));
 
 		///<summary>The first words in the text that name the record ("claim 1234", "Claim #1234", "PatNum: 2"), "" when there are none.</summary>
 		public static string FindWords(string text,RecordKind recordKind,long num) {

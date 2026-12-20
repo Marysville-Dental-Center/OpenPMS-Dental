@@ -106,7 +106,7 @@ namespace OpenPmsDental{
 			this.label5.Name = "label5";
 			this.label5.Size = new System.Drawing.Size(76, 23);
 			this.label5.TabIndex = 191;
-			this.label5.Text = "ProcNum";
+			this.label5.Text = "Procedure";
 			this.label5.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
 			// 
 			// textProcFee

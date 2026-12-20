@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Printing;
 using System.Windows.Forms;
@@ -64,7 +65,8 @@ namespace OpenPmsDental {
 				textProcNum.Text="";
 			}
 			else {
-				textProcNum.Text=_hx835_Proc.ProcNum.ToString();
+				//NAMES-2 (record-names-2.md, section 6.1): the procedure by what it is and its date, not its number.
+				textProcNum.Text=GetProcedureText();
 			}
 			textProcFee.Text=_hx835_Proc.ProcFee.ToString("f2");			
 			textInsPaidCalc.Text=(_hx835_Proc.ProcFee-_sumPatResponsibility-_sumContractualObligation-_sumPayorInitiatedReduction-_sumOtherAdjustments).ToString("f2");
@@ -183,10 +185,19 @@ namespace OpenPmsDental {
 			msgBoxCopyPaste.Show(this);//This window is just used to display information.
 		}
 
+		///<summary>NAMES-2: the ERA's procedure by what it is and its date ("D2391 #30 O, 06/30/2026"); its reference when it cannot be read.</summary>
+		private string GetProcedureText() {
+			Dictionary<long,string> dictProcTexts=RecordNameReader.ReadProcedureTexts(new[] { _hx835_Proc.ProcNum });
+			if(dictProcTexts!=null && dictProcTexts.TryGetValue(_hx835_Proc.ProcNum,out string procText)) {
+				return procText;
+			}
+			return RecordReferenceText.Of(RecordKind.Procedure,_hx835_Proc.ProcNum);
+		}
+
 		private void butPrint_Click(object sender,EventArgs e) {
 			_pageNumber=0;
 			_eraProcPrintingProgress=EraProcPrintingProgress.DocumentHeader;
-			PrinterL.TryPrintOrDebugRpPreview(pd_PrintPage,Lan.g(this,"Printed 835 Procedure")+((_hx835_Proc.ProcNum==0)?"":(" "+_hx835_Proc.ProcNum)),
+			PrinterL.TryPrintOrDebugRpPreview(pd_PrintPage,Lan.g(this,"Printed 835 Procedure")+((_hx835_Proc.ProcNum==0)?"":(" "+GetProcedureText())),
 				printoutOrientation:PrintoutOrientation.Landscape);
 		}
 
@@ -200,7 +211,7 @@ namespace OpenPmsDental {
 				string text;
 				using Font fontLarge=new Font("Arial",13,FontStyle.Bold);
 				_yPos=0;
-				text=Lan.g(this,"835 Procedure:")+((_hx835_Proc.ProcNum==0) ? "" : " "+_hx835_Proc.ProcNum);
+				text=Lan.g(this,"835 Procedure:")+((_hx835_Proc.ProcNum==0) ? "" : " "+GetProcedureText());
 				g.DrawString(text,fontLarge,Brushes.Black,midX-g.MeasureString(text,fontLarge).Width/2,yPos);
 				yPos+=25;
 				text=Lan.g(this,"Patient:")+" "+_hx835_Proc.ClaimPaid.PatientName;

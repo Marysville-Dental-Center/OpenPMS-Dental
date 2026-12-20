@@ -290,7 +290,7 @@ namespace OpenPmsDental {
 			//Display any warning messages to the user.
 			if(results.StringBuilderWarnings.Length > 0) {
 				MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste("The following warnings happened during the income transfer process."
-					+"\r\n"+results.StringBuilderWarnings.ToString());
+					+"\r\n"+StoredTextNamer.ForMessage(results.StringBuilderWarnings.ToString()));//NAMES-2
 				msgBoxCopyPaste.Show();
 			}
 		}
@@ -305,7 +305,7 @@ namespace OpenPmsDental {
 				//Display any warning messages to the user.
 				if(incomeTransferData.StringBuilderWarnings.Length > 0) {
 					MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste("The following warnings happened during the income transfer process."
-						+"\r\n"+incomeTransferData.StringBuilderWarnings.ToString());
+						+"\r\n"+StoredTextNamer.ForMessage(incomeTransferData.StringBuilderWarnings.ToString()));//NAMES-2
 					msgBoxCopyPaste.Show();
 				}
 			}

@@ -27,6 +27,19 @@ namespace OpenPmsDentalBusiness {
 		Provider,
 		User,
 		Clearinghouse,
+		//NAMES-2 (record-names-2.md, section 3): the program's own kinds, named in stored texts; not kinds of the OpenPMS API's RecordReference.
+		///<summary>An image (document).</summary>
+		Image,
+		Mount,
+		///<summary>A payment plan (payplan).</summary>
+		PayPlan,
+		///<summary>An insurance payment (claimpayment).</summary>
+		InsPayment,
+		Adjustment,
+		Statement,
+		Sheet,
+		EForm,
+		Clinic,
 	}
 
 	///<summary>NAMES: a record a text names: its kind and number, and the exact words in the text that name it ("claim 1234", "claims 1240, 1241"
@@ -73,9 +86,12 @@ namespace OpenPmsDentalBusiness {
 		///delivery's or a mailing's that of its claim), for the clinic rule (RecordNames.HideUnseen); null for a kind without one or a name the API
 		///gave. 0 is everyone's.</summary>
 		public long? ClinicNum { get; }
+		///<summary>NAMES-2: the record is named by its kind alone because the user may not see it (GetKindOnly), not because it is gone; a stored
+		///text keeps its words for it (StoredTextNames.Render).</summary>
+		public bool IsHidden { get; }
 
 		public RecordName(RecordKind recordKind,long num,string nameShort,string nameFull,bool isFound,long patNum=0,string? subject=null,
-			bool isNamedByApi=false,long? clinicNum=null)
+			bool isNamedByApi=false,long? clinicNum=null,bool isHidden=false)
 		{
 			Kind=recordKind;
 			Num=num;
@@ -86,11 +102,12 @@ namespace OpenPmsDentalBusiness {
 			Subject=subject??nameShort;
 			IsNamedByApi=isNamedByApi;
 			ClinicNum=clinicNum;
+			IsHidden=isHidden;
 		}
 
 		///<summary>NAMES-WITHHELD: the same name with the clinic of the record it was read from.</summary>
 		public RecordName WithClinic(long clinicNum) {
-			return new RecordName(Kind,Num,Short,Full,IsFound,PatNum,Subject,IsNamedByApi,clinicNum);
+			return new RecordName(Kind,Num,Short,Full,IsFound,PatNum,Subject,IsNamedByApi,clinicNum,IsHidden);
 		}
 	}
 
@@ -148,6 +165,9 @@ namespace OpenPmsDentalBusiness {
 				case RecordKind.TaskList: return "task list";
 				case RecordKind.Era: return "ERA";
 				case RecordKind.InsPlan: return "insurance plan";
+				case RecordKind.PayPlan: return "payment plan";
+				case RecordKind.InsPayment: return "insurance payment";
+				case RecordKind.EForm: return "eForm";
 				default: return recordKind.ToString().ToLowerInvariant();
 			}
 		}
@@ -200,7 +220,7 @@ namespace OpenPmsDentalBusiness {
 		///isNamedByApi: the OpenPMS API withheld its name (NAMES-WITHHELD).</summary>
 		public static RecordName GetKindOnly(RecordKind recordKind,long num,bool isNamedByApi=false) {
 			string name=Lans.g("RecordNames","the")+" "+Lans.g("RecordNames",GetKindWord(recordKind));
-			return new RecordName(recordKind,num,name,name,isFound:false,isNamedByApi:isNamedByApi);
+			return new RecordName(recordKind,num,name,name,isFound:false,isNamedByApi:isNamedByApi,isHidden:true);
 		}
 
 		///<summary>NAMES-API (record-names.md, sections 4 and 8): the permissions, any one of which lets the user see the record by its name, the same
@@ -228,6 +248,19 @@ namespace OpenPmsDentalBusiness {
 					return new[] { EnumPermType.FamilyModule,EnumPermType.ClaimView,EnumPermType.TPModule };
 				case RecordKind.Carrier:
 					return new[] { EnumPermType.FamilyModule,EnumPermType.ClaimView };
+				//NAMES-2 (record-names-2.md, section 3): the program's own kinds.
+				case RecordKind.Image:
+				case RecordKind.Mount:
+					return new[] { EnumPermType.ImagingModule };
+				case RecordKind.PayPlan:
+				case RecordKind.Adjustment:
+				case RecordKind.Statement:
+					return new[] { EnumPermType.AccountModule };
+				case RecordKind.InsPayment:
+					return new[] { EnumPermType.ClaimView,EnumPermType.InsPayEdit };
+				case RecordKind.Sheet:
+				case RecordKind.EForm:
+					return new[] { EnumPermType.FamilyModule };
 				default:
 					return new EnumPermType[0];
 			}
@@ -341,6 +374,17 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>A procedure: "D2391 #30 O, 06/30/2026, Sampleton, Alex" (the tooth and surfaces when it has them; the date when it is set).</summary>
 		public static RecordName GetProcedureName(long procNum,string procCode,string tooth,string surfaces,DateTime dateProc,string patientName,long patNum) {
+			List<string> listParts=new List<string> { GetProcedureWhat(procCode,tooth,surfaces,dateProc) };
+			if(patientName!="") {
+				listParts.Add(patientName);
+			}
+			string name=Lans.g("RecordNames","the procedure")+" "+string.Join(", ",listParts.Where(x => x!=""));
+			return new RecordName(RecordKind.Procedure,procNum,name,name,isFound:true,patNum);
+		}
+
+		///<summary>NAMES-2: a procedure by what it is and its date, without its patient ("D2391 #30 O, 06/30/2026"), for a window that shows one
+		///patient's procedures (an ERA's claim).</summary>
+		public static string GetProcedureWhat(string procCode,string tooth,string surfaces,DateTime dateProc) {
 			string what=procCode.Trim();
 			if(tooth.Trim()!="") {
 				what+=" #"+tooth.Trim();
@@ -352,11 +396,7 @@ namespace OpenPmsDentalBusiness {
 			if(dateProc.Year>1880) {
 				listParts.Add(dateProc.ToShortDateString());
 			}
-			if(patientName!="") {
-				listParts.Add(patientName);
-			}
-			string name=Lans.g("RecordNames","the procedure")+" "+string.Join(", ",listParts.Where(x => x!=""));
-			return new RecordName(RecordKind.Procedure,procNum,name,name,isFound:true,patNum);
+			return string.Join(", ",listParts.Where(x => x!=""));
 		}
 
 		///<summary>An appointment: "the appointment of Sampleton, Alex, 12/21/2026 10:00 AM" (an unscheduled one without its time).</summary>
@@ -413,6 +453,79 @@ namespace OpenPmsDentalBusiness {
 				nameClean=Lans.g("RecordNames","a")+" "+Lans.g("RecordNames",GetKindWord(recordKind))+" "+Lans.g("RecordNames","with no name");
 			}
 			return new RecordName(recordKind,num,nameClean,nameClean,isFound:true,patNum);
+		}
+
+		///<summary>NAMES-2: a record named by its description and date: an image "the image Bitewing, 12/01/2026", a mount, a sheet, an eForm ("the
+		///image" alone when it has neither).</summary>
+		public static RecordName GetDescribedName(RecordKind recordKind,long num,string description,DateTime date,long patNum) {
+			List<string> listParts=new List<string>();
+			if(description.Trim()!="") {
+				listParts.Add(description.Trim());
+			}
+			if(date.Year>1880) {
+				listParts.Add(date.ToShortDateString());
+			}
+			string kind=Lans.g("RecordNames","the")+" "+Lans.g("RecordNames",GetKindWord(recordKind));
+			string name=listParts.Count==0 ? kind : kind+" "+string.Join(", ",listParts);
+			return new RecordName(recordKind,num,name,name,isFound:true,patNum,listParts.Count==0 ? kind : string.Join(", ",listParts));
+		}
+
+		///<summary>NAMES-2: a payment plan "the payment plan of Sampleton, Alex, 12/01/2026", an adjustment "the adjustment Courtesy, -$20.00,
+		///12/01/2026, Sampleton, Alex", a statement "the statement of Sampleton, Alex, 12/01/2026".</summary>
+		public static RecordName GetAccountName(RecordKind recordKind,long num,string what,double? amount,DateTime date,string patientName,long patNum) {
+			List<string> listParts=new List<string>();
+			if(what.Trim()!="") {
+				listParts.Add(what.Trim());
+			}
+			if(amount!=null) {
+				listParts.Add(amount.Value.ToStringNetFx("c",CultureInfo.CurrentCulture));
+			}
+			if(date.Year>1880) {
+				listParts.Add(date.ToShortDateString());
+			}
+			if(patientName!="") {
+				listParts.Add(patientName);
+			}
+			string kind;
+			switch(recordKind) {
+				case RecordKind.Adjustment:
+					kind=Lans.g("RecordNames","the adjustment");
+					break;
+				case RecordKind.Statement:
+					kind=Lans.g("RecordNames","the statement of");
+					//the patient first: "the statement of Sampleton, Alex, 12/01/2026"
+					if(patientName!="") {
+						listParts.Remove(patientName);
+						listParts.Insert(0,patientName);
+					}
+					break;
+				default:
+					kind=Lans.g("RecordNames","the payment plan of");
+					if(patientName!="") {
+						listParts.Remove(patientName);
+						listParts.Insert(0,patientName);
+					}
+					break;
+			}
+			string name=kind+" "+string.Join(", ",listParts);
+			return new RecordName(recordKind,num,name,name,isFound:true,patNum,string.Join(", ",listParts));
+		}
+
+		///<summary>NAMES-2: an insurance payment "the insurance payment from Example Dental Benefits, check 10442, $412.00, 12/18/2026".</summary>
+		public static RecordName GetInsPaymentName(long claimPaymentNum,string carrierName,string checkNum,double checkAmt,DateTime checkDate) {
+			List<string> listParts=new List<string>();
+			if(carrierName.Trim()!="") {
+				listParts.Add(Lans.g("RecordNames","from")+" "+carrierName.Trim());
+			}
+			if(checkNum.Trim()!="") {
+				listParts.Add(Lans.g("RecordNames","check")+" "+checkNum.Trim());
+			}
+			listParts.Add(checkAmt.ToStringNetFx("c",CultureInfo.CurrentCulture));
+			if(checkDate.Year>1880) {
+				listParts.Add(checkDate.ToShortDateString());
+			}
+			string name=Lans.g("RecordNames","the insurance payment")+" "+string.Join(", ",listParts);
+			return new RecordName(RecordKind.InsPayment,claimPaymentNum,name,name,isFound:true);
 		}
 
 		///<summary>A delivery or a mailing, named by the claim it sends when that is known ("the delivery of the claim of ..."), else by its kind; by

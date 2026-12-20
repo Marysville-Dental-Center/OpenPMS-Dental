@@ -261,7 +261,7 @@ namespace OpenPmsDentalBusiness {
 			if(!string.IsNullOrWhiteSpace(employer)) {
 				listParts.Add(employer);
 			}
-			return string.Join(", ",listParts.Where(x => !string.IsNullOrWhiteSpace(x)))+" (PlanNum "+insPlan.PlanNum+")";
+			return string.Join(", ",listParts.Where(x => !string.IsNullOrWhiteSpace(x)))+" ("+RecordReferenceText.Of(RecordKind.InsPlan,insPlan.PlanNum)+")";//NAMES-2: the Ins Plan ID in the program's one form
 		}
 
 		#region Formats

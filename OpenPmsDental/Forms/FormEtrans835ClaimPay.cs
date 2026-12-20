@@ -183,7 +183,7 @@ namespace OpenPmsDental {
 			}
 			gridProcedureBreakdown.BeginUpdate();
 			gridProcedureBreakdown.Columns.Clear();
-			gridProcedureBreakdown.Columns.Add(new GridColumn("ProcNum",116,HorizontalAlignment.Left));
+			gridProcedureBreakdown.Columns.Add(new GridColumn("Procedure",116,HorizontalAlignment.Left));
 			gridProcedureBreakdown.Columns.Add(new GridColumn("Code",50,HorizontalAlignment.Center));
 			gridProcedureBreakdown.Columns.Add(new GridColumn("",25,HorizontalAlignment.Center));
 			gridProcedureBreakdown.Columns.Add(new GridColumn("Description",130,HorizontalAlignment.Left));
@@ -200,6 +200,8 @@ namespace OpenPmsDental {
 			gridProcedureBreakdown.Columns.Add(col);
 			gridProcedureBreakdown.ListGridRows.Clear();
 			List<Hx835_Proc> listHx835_Procs=_listHx835_ClaimsAll.SelectMany(x => x.ListProcs).ToList();
+			//NAMES-2 (record-names-2.md, section 6.1): each procedure by what it is and its date, not its number.
+			Dictionary<long,string> dictProcTexts=RecordNameReader.ReadProcedureTexts(listHx835_Procs.Select(x => x.ProcNum))??new Dictionary<long,string>();
 			for(int i=0;i<listHx835_Procs.Count;i++) {
 				GridRow row=new GridRow();
 				row.Tag=listHx835_Procs[i];
@@ -207,7 +209,8 @@ namespace OpenPmsDental {
 					row.Cells.Add(new GridCell(""));//ProcNum
 				}
 				else {
-					row.Cells.Add(new GridCell(listHx835_Procs[i].ProcNum.ToString()));//ProcNum
+					row.Cells.Add(new GridCell(dictProcTexts.TryGetValue(listHx835_Procs[i].ProcNum,out string procText) ? procText
+						: RecordReferenceText.Of(RecordKind.Procedure,listHx835_Procs[i].ProcNum)));//Procedure
 				}
 				row.Cells.Add(new GridCell(listHx835_Procs[i].ProcCodeAdjudicated));//Code
 				row.Cells.Add(new GridCell(""));//Blank
