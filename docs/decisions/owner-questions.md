@@ -2587,6 +2587,13 @@ approved.tsv. G-IMG-CAMBUTTON, Setup > Preferences > Imaging - General's Camera 
 IMG-CAMBUTTON](../port-notes/IMG-CAMBUTTON.md), 80d30be3d): its 4 after pictures are rows of approved.tsv. The links named one point:
 in the pictures dated on the seat, the sample claim's date of service is still the preparation day.
 
+## No button alone on a toolbar row (TOOLBAR-ROWS, 2026-12-20)
+
+The owner: "Redo tool bars to avoid having a single button taking a whole row" and "Ex the refresh button taking a whole row in CRM". A
+button that would stand alone on a row of actions above a window's or module's content joins the nearest row where it belongs, and the
+row is freed; a dialog's bottom row and a column of buttons beside a list are not toolbar rows. Added to the layout rules
+([UI-12](../port-notes/UI-12.md), section 1). Design: [toolbar-rows.md](../specs/toolbar-rows.md); gallery G-TOOLBAR-ROWS waits for review.
+
 ## G-RPT-PERIOD and G-FB4 approved (2026-12-18)
 
 Asked on a card what "ok, build it" meant after the links to both galleries: "Approve both galleries". G-RPT-PERIOD, any period on every

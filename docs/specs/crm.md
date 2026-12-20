@@ -863,7 +863,8 @@ waits in the inbox and shows under All, as on the website. Choosing a tab shows 
   **Booked** (Booked or not, Not booked, Booked, First visit done).
 - Row 2: **How they heard of us** (Any way they heard of us, each source, Not known), **Follow-up due** (a check box), **Sort by** (Last heard
   from (newest first), Name (A-Z), Newest added, Follow-up date, Status, How they heard of us), **Filter**, **Clear** (while filtered), and at
-  the right edge **Add a number**.
+  the right edge **Open** and **Add a number** (TOOLBAR-ROWS, [toolbar-rows.md](toolbar-rows.md): Open is on this row, not alone on a row of
+  its own; the filters wrap before the two buttons).
 - Enter in Search is Filter. Reached, Booked, the source filter and the source sort are shown only when the server serves them (11.8, 12.9).
 
 **The list**, columns in this order:
@@ -881,7 +882,7 @@ waits in the inbox and shows under All, as on the website. Choosing a tab shows 
 | Last heard from | Their latest call or text in, never the practice's own; a dash when never |
 | In the inbox | CRM-1's Open items: the open reasons (the website has no such column; last, so the website's order stands) |
 
-Above the list, under the filters: **Open** (CRM-1c, 12.16). Under the list: **Previous** and **Next** (12.15, answer 3). Enter or a
+Above the list, at the right end of the last filter row: **Open** (CRM-1c, 12.16; TOOLBAR-ROWS). Under the list: **Previous** and **Next** (12.15, answer 3). Enter or a
 double-click opens the contact.
 
 **Empty:** All with no filter: "No contacts yet." and "Calls and texts from new numbers will show up here."; a status tab with no filter:
@@ -932,7 +933,8 @@ card on the left and the timeline on the right; CRM-1b swaps them. **Close** sta
    `ETag`), not with the details: the website saves them apart. For the contact for callers with no caller ID this row is the line "Calls
    that hid their number are collected here, from many people. There is no number to call back: add notes to the calls themselves."
 6. **The chart:** a linked chart shows "Chart #N, created from the CRM" (or linked by staff, found when they booked, found by the number) as a
-   link that opens it (CRM-1's Open chart), and **Unlink** (Patient Edit; CRM-1). A contact with none has **Add to Open PMS...** (12.6),
+   link that opens it (CRM-1's Open chart), and **Unlink** (Patient Edit; CRM-1). A contact with none has **Add to Open PMS...** (12.6; at
+   the right end of the Assigned to row where it fits, else on a row of its own: TOOLBAR-ROWS),
    enabled for New and Lead only, as on the website; for any other status it is disabled with the tool tip "Only new numbers and leads are
    added. Mark this number as a Lead first."
 
@@ -942,8 +944,8 @@ card on the left and the timeline on the right; CRM-1b swaps them. **Close** sta
 2. **The call bar**, only when it applies: "On a call with the office now, 2:31. Write what they say in the note below as you talk." (a live
    call of this contact, `listCommLiveCalls`, read at each refresh while the window is active), or "No note yet for the call answered at
    10:42 AM. Write one below: saving it clears it from the inbox." (an open `CallNote` reason).
-3. **Add a note:** a box of three lines (5000 characters), **Save note** and **Put in inbox** (the same note with `PutInInbox`; not for spam or
-   the contact for callers with no caller ID). This replaces CRM-1's Add note dialog for a general note and its Put in inbox... dialog.
+3. **Add a note:** a box of three lines (5000 characters), **Save note** and **Put in inbox** beside it at the right (TOOLBAR-ROWS; the same
+   note with `PutInInbox`; not for spam or the contact for callers with no caller ID). This replaces CRM-1's Add note dialog for a general note and its Put in inbox... dialog.
 4. **The entries** (`listCommContactTimeline`, newest first; CRM-1's grid with its keyed refresh and paging, 11.5), columns **What** (Call in,
    Call out, Voicemail, Text in, Text out, Note, or empty for a change), the **line** (a call's outcome and length, its Caller ID, "answered by
    <user>" or the extension, and "No note yet" for an answered call waiting for one; a change worded as 11.2) and **When**, last, as on the
@@ -990,7 +992,7 @@ Permissions as 11.2 (link and Other patient: Patient Edit; create: Patient Creat
 | Place | CRM-1 | CRM-1b |
 |---|---|---|
 | Module tabs | Contacts, Inbox, Calls, Voicemail | Inbox (count), Lead, Patient, Not going ahead, Spam, Business, All, Calls, Voicemail, Sync |
-| Module toolbar | Add contact, Refresh, the banner | Refresh and the banner (with Sync status) above the tabs; Add a number moves to the contact tabs' filter row |
+| Module toolbar | Add contact, Refresh, the banner | The banner (with Sync status) above the tabs while it says something; Refresh at the right end of the tab strip, or under the message while the CRM is not there (TOOLBAR-ROWS, 2026-12-20); Add a number moves to the contact tabs' filter row |
 | Contacts | One list, a Stage filter | A list per status tab; Status filter on All only; Reached, Booked and source filters; the website's column order and sort words |
 | Inbox | Open or Closed combo; Handled... and Not a fit... dialogs; Reopen of the contact's latest item | On a call now; Needs attention and Recently closed; the order as two choices; the four sort buttons, Open, Mark handled, Not a fit in a strip; boxes in place; Recently closed per item with How and By |
 | Contact window | Card left, timeline right; one Save for everything; Sort as and Correction; Make patient, Link to patient; dialogs for notes and Put in inbox | Header, History left, Details right; Status buttons that sort at once, with the patient line's corrections; Assigned and Follow up saved on their own; Add to Open PMS; notes and Put in inbox in place |

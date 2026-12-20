@@ -141,7 +141,91 @@ namespace UiRefreshTests {
 					listFindings.Add(RULE_SCROLL+"\t"+key);
 				}
 			}
+			listFindings.AddRange(CheckToolbarRows(root));
 			return listFindings.Distinct().ToList();
+		}
+
+		///<summary>Control.STATE_VISIBLE: the control's own visible flag (Control.Visible also needs every parent shown, and the sweep shows nothing).</summary>
+		private const int STATE_VISIBLE=0x2;
+		private static readonly System.Reflection.MethodInfo _methodGetState=typeof(Control).GetMethods(System.Reflection.BindingFlags.Instance
+			|System.Reflection.BindingFlags.NonPublic).Single(x => x.Name=="GetState" && x.GetParameters().Length==1
+			&& (x.GetParameters()[0].ParameterType==typeof(int) || x.GetParameters()[0].ParameterType.IsEnum));
+
+		private static bool IsVisibleSet(Control control) {
+			Type typeParameter=_methodGetState.GetParameters()[0].ParameterType;
+			object flag=typeParameter.IsEnum ? Enum.ToObject(typeParameter,STATE_VISIBLE) : STATE_VISIBLE;
+			return (bool)_methodGetState.Invoke(control,new[] { flag });
+		}
+
+		///<summary>Shown as built: its own visible flag and every ancestor's up to the root.</summary>
+		private static bool IsShownAsBuilt(Control control,Control root) {
+			for(Control c=control;c!=null;c=c.Parent) {
+				if(!IsVisibleSet(c)) {
+					return false;
+				}
+				if(c==root) {
+					return true;
+				}
+			}
+			return true;
+		}
+
+		///<summary>A button: the stock one and the program's (UI.Button is a Button), not a check box or radio button.</summary>
+		private static bool IsButton(Control control) {
+			return control is ButtonBase && !(control is CheckBox) && !(control is RadioButton);
+		}
+
+		///<summary>A layout container whose children are the window's own controls: the window, a panel (a tab page and a split container's panel are
+		///panels), a group box (the stock one, the program's), the program's tab page, the root UserControl.</summary>
+		private static bool IsLayoutContainer(Control control,Control root) {
+			return control==root || control is Form || control is Panel || control is GroupBox || control is OpenPmsDental.UI.GroupBox;
+		}
+
+		///<summary>TOOLBAR-ROWS (docs/specs/toolbar-rows.md): the buttons that stand alone on a row above content (ToolbarRows\ToolbarRowRule.cs), in every
+		///layout container of the built window, with what is shown as built (a control the window's code shows or hides at run time is as its designer has it).
+		///A panel that holds only one shown button is that button in its own container's rows. A label with no text shows nothing.</summary>
+		public static List<string> CheckToolbarRows(Control root) {
+			List<UiRefreshTests.ToolbarRows.RowContainer> listContainers=new List<UiRefreshTests.ToolbarRows.RowContainer>();
+			foreach(Control container in Walk(root)) {
+				if(container.Controls.Count==0 || !IsLayoutContainer(container,root) || !IsShownAsBuilt(container,root)) {
+					continue;
+				}
+				UiRefreshTests.ToolbarRows.RowContainer rowContainer=new UiRefreshTests.ToolbarRows.RowContainer { Bounds=GetBoundsInRoot(container,root,""),
+					IsBordered=container is GroupBox || container is OpenPmsDental.UI.GroupBox || container is TabPage || container is OpenPmsDental.UI.TabPage
+					|| (container is Panel panel && panel.BorderStyle!=BorderStyle.None) };
+				foreach(Control child in container.Controls) {
+					if(!IsVisibleSet(child) || child.Width<=0 || child.Height<=0) {
+						continue;
+					}
+					if(child is Label label && string.IsNullOrEmpty(label.Text)) {
+						continue;
+					}
+					Control controlItem=child;
+					if(child is Panel && !(child is TabPage)) {
+						List<Control> listShown=child.Controls.Cast<Control>().Where(x => IsVisibleSet(x) && x.Width>0 && x.Height>0).ToList();
+						if(listShown.Count==1 && IsButton(listShown[0])) {
+							controlItem=listShown[0];
+						}
+					}
+					UiRefreshTests.ToolbarRows.RowItem rowItem=GetBoundsInRoot(child,root,GetKey(controlItem,root));
+					rowItem.IsButton=IsButton(controlItem);
+					rowItem.IsLabel=controlItem is Label;
+					rowContainer.ListItems.Add(rowItem);
+				}
+				listContainers.Add(rowContainer);
+			}
+			return UiRefreshTests.ToolbarRows.ToolbarRowRule.FindLone(listContainers).Select(x => UiRefreshTests.ToolbarRows.ToolbarRowRule.RULE+"\t"+x).ToList();
+		}
+
+		///<summary>The control's bounds in the root's coordinates (its location and its parents' added up: nothing is shown, so no handle is asked).</summary>
+		private static UiRefreshTests.ToolbarRows.RowItem GetBoundsInRoot(Control control,Control root,string name) {
+			int left=0;
+			int top=0;
+			for(Control c=control;c!=null && c!=root;c=c.Parent) {
+				left+=c.Left;
+				top+=c.Top;
+			}
+			return new UiRefreshTests.ToolbarRows.RowItem { Name=name,Left=left,Top=top,Width=control.Width,Height=control.Height };
 		}
 
 		///<summary>Data\sweep-known.tsv: "window\trule\tkey" of each finding that stays, with its reason.</summary>
@@ -253,7 +337,9 @@ namespace UiRefreshTests {
 			Assert.AreEqual(0,listFailedOther.Count,"Windows the sweep could not check: "+string.Join("; ",listFailedOther.Take(20)));
 			List<string> listNew=listFindings.Where(x => !hashSetKnown.Contains(x)).ToList();
 			HashSet<string> hashSetFound=new HashSet<string>(listFindings,StringComparer.Ordinal);
-			List<string> listGone=hashSetKnown.Where(x => x.Split('\t')[1]!=FinalSweep.RULE_GRID && !hashSetFound.Contains(x)).ToList();
+			//TOOLBAR-ROWS: the list holds the WPF windows' rows too (ToolbarRowsWpfSweepTests), which this sweep does not build.
+			List<string> listGone=hashSetKnown.Where(x => x.Split('\t')[1]!=FinalSweep.RULE_GRID && !hashSetFound.Contains(x)
+				&& !x.Split('\t')[0].StartsWith(ToolbarRowsWpfSweepTests.WPF_PREFIX,StringComparison.Ordinal)).ToList();
 			Assert.AreEqual(0,listNew.Count+listGone.Count,"Classic look left (not in sweep-known.tsv):"+Environment.NewLine+string.Join(Environment.NewLine,listNew)
 				+Environment.NewLine+"Rows of sweep-known.tsv no longer found:"+Environment.NewLine+string.Join(Environment.NewLine,listGone));
 		}

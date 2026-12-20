@@ -569,8 +569,10 @@ namespace OpenPmsDental {
 			labelNoCallerIdFollowUp.Visible=isNoCallerId;
 			butClearFollowUp.Visible=isFollowUpRow && _commContact.FollowUpAt!=null;
 			labelDue.Visible=isFollowUpRow && _commContact.FollowUpAt!=null && _commContact.FollowUpAt.Value<=_crmUi.FuncNow();
+			double xRowEnd=Pad;
 			if(isNoCallerId) {
 				Place(labelNoCallerIdFollowUp,Pad,y,width-Pad*2,FieldHeight);
+				xRowEnd=width;
 			}
 			else {
 				x=Pad;
@@ -586,12 +588,20 @@ namespace OpenPmsDental {
 					}
 					Place(frameworkElement,x,isButton ? y-0.5 : y,frameworkElement.Width,isButton ? ButtonHeight : FieldHeight);
 					x+=frameworkElement.Width+(frameworkElement is WpfControls.UI.Label ? 6 : Pad);
+					xRowEnd=x;
 				}
+			}
+			linkChart.Visible=linkChart.Text!="";
+			//TOOLBAR-ROWS (docs/specs/toolbar-rows.md; owner, 2026-12-20: no button alone on a row): without a chart, Add to Open PMS stands at the right
+			//end of this row, under the labels at the right of the rows above, where it fits; its own row only where it does not.
+			double xAddToOpms=width-Pad-butAddToOpms.Width;
+			bool isAddToOpmsInRow=!linkChart.Visible && butAddToOpms.Visible && xAddToOpms>=xRowEnd+Pad*2;
+			if(isAddToOpmsInRow) {
+				Place(butAddToOpms,xAddToOpms,y-0.5,butAddToOpms.Width,ButtonHeight);
 			}
 			y+=Pitch;
 			//Row 7: the chart.
-			bool isChartRow=linkChart.Text!="" || butAddToOpms.Visible;
-			linkChart.Visible=linkChart.Text!="";
+			bool isChartRow=linkChart.Visible || (butAddToOpms.Visible && !isAddToOpmsInRow);
 			if(isChartRow) {
 				if(linkChart.Visible) {
 					double widthChart=Math.Ceiling(MeasureTextLink(linkChart.Text))+12;
@@ -1242,11 +1252,13 @@ namespace OpenPmsDental {
 				y+=40+Pad;
 			}
 			else {
-				Place(textNote,Pad,y,widthInner,57);
-				y+=57+6;
-				Place(butSaveNote,Pad,y,butSaveNote.Width,ButtonHeight);
-				Place(butPutInInbox,Pad+butSaveNote.Width+Pad,y,butPutInInbox.Width,ButtonHeight);
-				y+=ButtonHeight+Pad;
+				//TOOLBAR-ROWS: Save note and Put in inbox beside the note, as with the band, not on a row of their own under it.
+				double widthButtons=butSaveNote.Width+(butPutInInbox.Visible ? Pad+butPutInInbox.Width : 0);
+				Place(textNote,Pad,y,Math.Max(80,widthInner-widthButtons-Pad),57);
+				double xButton=width-Pad-widthButtons;
+				Place(butSaveNote,xButton,y,butSaveNote.Width,ButtonHeight);
+				Place(butPutInInbox,xButton+butSaveNote.Width+Pad,y,butPutInInbox.Width,ButtonHeight);
+				y+=57+Pad;
 			}
 			//CRM-2 review: the entries are History's fill row and the strip sits at the column's foot, one grid gap above Close. The box in place
 			//opens between the entries and the strip, taking its height from the entries, so the strip's buttons never move under the pointer.

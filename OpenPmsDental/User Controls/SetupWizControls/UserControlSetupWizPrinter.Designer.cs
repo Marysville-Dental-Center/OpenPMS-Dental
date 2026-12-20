@@ -523,9 +523,9 @@
 			// 
 			// butSetScanner
 			// 
-			this.butSetScanner.Location = new System.Drawing.Point(8, 22);
+			this.butSetScanner.Location = new System.Drawing.Point(272, 22);
 			this.butSetScanner.Name = "butSetScanner";
-			this.butSetScanner.Size = new System.Drawing.Size(112, 24);
+			this.butSetScanner.Size = new System.Drawing.Size(112, 23);
 			this.butSetScanner.TabIndex = 49;
 			this.butSetScanner.Text = "Set Default Scanner";
 			this.butSetScanner.Click += new System.EventHandler(this.butSetScanner_Click);
@@ -573,7 +573,7 @@
 			// radioScanDocUseOptionsBelow
 			// 
 			this.radioScanDocUseOptionsBelow.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.radioScanDocUseOptionsBelow.Location = new System.Drawing.Point(8, 129);
+			this.radioScanDocUseOptionsBelow.Location = new System.Drawing.Point(8, 100);
 			this.radioScanDocUseOptionsBelow.Name = "radioScanDocUseOptionsBelow";
 			this.radioScanDocUseOptionsBelow.Size = new System.Drawing.Size(144, 20);
 			this.radioScanDocUseOptionsBelow.TabIndex = 26;
@@ -585,7 +585,7 @@
 			// radioScanDocShowOptions
 			// 
 			this.radioScanDocShowOptions.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.radioScanDocShowOptions.Location = new System.Drawing.Point(8, 105);
+			this.radioScanDocShowOptions.Location = new System.Drawing.Point(8, 76);
 			this.radioScanDocShowOptions.Name = "radioScanDocShowOptions";
 			this.radioScanDocShowOptions.Size = new System.Drawing.Size(191, 20);
 			this.radioScanDocShowOptions.TabIndex = 25;
@@ -603,7 +603,7 @@
 			this.groupScanningOptions.Controls.Add(this.label18);
 			this.groupScanningOptions.Controls.Add(this.textScanDocResolution);
 			this.groupScanningOptions.Controls.Add(this.checkScanDocGrayscale);
-			this.groupScanningOptions.Location = new System.Drawing.Point(8, 153);
+			this.groupScanningOptions.Location = new System.Drawing.Point(8, 124);
 			this.groupScanningOptions.Name = "groupScanningOptions";
 			this.groupScanningOptions.Size = new System.Drawing.Size(376, 97);
 			this.groupScanningOptions.TabIndex = 24;
@@ -671,7 +671,7 @@
 			// checkScanDocSelectSource
 			// 
 			this.checkScanDocSelectSource.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkScanDocSelectSource.Location = new System.Drawing.Point(8, 54);
+			this.checkScanDocSelectSource.Location = new System.Drawing.Point(8, 24);
 			this.checkScanDocSelectSource.Name = "checkScanDocSelectSource";
 			this.checkScanDocSelectSource.Size = new System.Drawing.Size(183, 20);
 			this.checkScanDocSelectSource.TabIndex = 23;
@@ -679,7 +679,7 @@
 			// 
 			// textScanDocQuality
 			// 
-			this.textScanDocQuality.Location = new System.Drawing.Point(270, 78);
+			this.textScanDocQuality.Location = new System.Drawing.Point(270, 49);
 			this.textScanDocQuality.MaxVal = 100;
 			this.textScanDocQuality.MinVal = 0;
 			this.textScanDocQuality.Name = "textScanDocQuality";
@@ -688,7 +688,7 @@
 			// 
 			// label21
 			// 
-			this.label21.Location = new System.Drawing.Point(24, 78);
+			this.label21.Location = new System.Drawing.Point(24, 49);
 			this.label21.Name = "label21";
 			this.label21.Size = new System.Drawing.Size(240, 23);
 			this.label21.TabIndex = 14;
@@ -698,7 +698,7 @@
 			// labelInfoCompression
 			// 
 			this.labelInfoCompression.ImageIndex = 0;
-			this.labelInfoCompression.Location = new System.Drawing.Point(320, 79);
+			this.labelInfoCompression.Location = new System.Drawing.Point(320, 50);
 			this.labelInfoCompression.Name = "labelInfoCompression";
 			this.labelInfoCompression.Size = new System.Drawing.Size(20, 20);
 			this.labelInfoCompression.TabIndex = 91;

@@ -39,7 +39,7 @@ practice's OpenPMS API, not in the program's database.
 1. Click **Lead**, **Patient**, **Not going ahead**, **Spam**, **Business** or **All** (All has a **Status** filter).
 2. Search by name or at least three digits of the number; narrow by **Assigned**, **Reached**, **Booked**, **How they heard of us** or
    **Follow-up due**; choose **Sort by**; press **Filter** (or Enter). **Clear** shows the whole tab again.
-3. Select a row and click **Open** above the list (or Enter, or a double-click). **Previous** and **Next** under the list page through it.
+3. Select a row and click **Open** at the right of the filters, above the list (or Enter, or a double-click). **Previous** and **Next** under the list page through it.
    Nothing found on a tab: **Search all contacts**; a whole number: **Add** it.
 4. A new number: **Add a number** (the name is optional). A number that already has a contact opens it.
 
@@ -117,8 +117,8 @@ These were in Setup > OpenPMS API > Practice settings in 0.2.
 ## When the CRM is not there
 
 On a computer set up for the OpenPMS API the **CRM** module, the toolbar's **Inbox**, **Communication** and **Setup** > **CRM** are always
-there. If the API is not answering, or its server does not offer the CRM, the module says why and what to do; click **Refresh** once it is
-fixed (the CRM also asks again at every refresh). Without the Communication Contacts permission, a click says the permission is needed.
+there. If the API is not answering, or its server does not offer the CRM, the module says why and what to do; click **Refresh** under the
+message once it is fixed (the CRM also asks again at every refresh). Without the Communication Contacts permission, a click says the permission is needed.
 
 If the banner says **"The connection to the OpenPMS API timed out; it reconnects when you use the program."**, the API session ran out
 (after 12 hours, or after the practice's log-off-after-inactivity while nobody used the computer). Just keep working: the program opens a

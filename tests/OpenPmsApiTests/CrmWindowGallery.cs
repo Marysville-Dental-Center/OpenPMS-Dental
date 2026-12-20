@@ -662,7 +662,13 @@ namespace OpenPmsApi.Tests {
 						for(int j=i+1;j<listNames.Count;j++) {
 							System.Windows.Rect rectIntersect=System.Windows.Rect.Intersect(dictRects[listNames[i]],dictRects[listNames[j]]);
 							if(!rectIntersect.IsEmpty && rectIntersect.Width>0.5 && rectIntersect.Height>0.5) {
-								listProblems.Add(listNames[i]+" overlaps "+listNames[j]+".");
+								string? onStrip=GetOnTabStrip(frameworkElement,panel,listNames[i],listNames[j]);
+								if(onStrip==null) {
+									listProblems.Add(listNames[i]+" overlaps "+listNames[j]+".");
+								}
+								else if(onStrip!="") {
+									listProblems.Add(onStrip);
+								}
 							}
 						}
 					}
@@ -670,12 +676,53 @@ namespace OpenPmsApi.Tests {
 						listProblems.AddRange(CheckText(element));
 					}
 				}
+				listProblems.AddRange(WpfGalleryKit.LoneToolbarButtons(frameworkElement));//TOOLBAR-ROWS: no button alone on a row above content
 			}
 			finally {
 				hwndSource.RootVisual=null;
 				hwndSource.Dispose();
 			}
 			return listProblems;
+		}
+
+		///<summary>TOOLBAR-ROWS (docs/specs/toolbar-rows.md): the module's Refresh is drawn on the tab strip, at its right end. For a pair of which one is
+		///a tab control and the other lies on its strip (above its page): "" when the tab headers keep clear of the control, the problem when they run
+		///under it. null for any other pair (an overlap).</summary>
+		private static string? GetOnTabStrip(System.Windows.FrameworkElement root,System.Windows.Controls.Panel panel,string name1,string name2) {
+			System.Windows.Controls.TabControl? tabControl=root.FindName(name1) as System.Windows.Controls.TabControl;
+			string nameOther=name2;
+			if(tabControl==null) {
+				tabControl=root.FindName(name2) as System.Windows.Controls.TabControl;
+				nameOther=name1;
+			}
+			if(tabControl==null || !(root.FindName(nameOther) is System.Windows.FrameworkElement elementOther)) {
+				return null;
+			}
+			if(!(tabControl.Template.FindName("contentPanel",tabControl) is System.Windows.FrameworkElement contentPanel)
+				|| !(tabControl.Template.FindName("headerPanel",tabControl) is System.Windows.FrameworkElement headerPanel))
+			{
+				return null;
+			}
+			System.Windows.Rect rectOther=new System.Windows.Rect(elementOther.TranslatePoint(new System.Windows.Point(0,0),panel),
+				new System.Windows.Size(elementOther.ActualWidth,elementOther.ActualHeight));
+			double yContent=contentPanel.TranslatePoint(new System.Windows.Point(0,0),panel).Y;
+			if(rectOther.Bottom>yContent+0.5) {
+				return null;//on the page: an overlap
+			}
+			foreach(System.Windows.Controls.TabItem tabItem in tabControl.Items.OfType<System.Windows.Controls.TabItem>().Where(x => x.IsVisible && x.ActualWidth>0)) {
+				System.Windows.Rect rectHeader=new System.Windows.Rect(tabItem.TranslatePoint(new System.Windows.Point(0,0),panel),
+					new System.Windows.Size(tabItem.ActualWidth,tabItem.ActualHeight));
+				System.Windows.Rect rectIntersect=System.Windows.Rect.Intersect(rectHeader,rectOther);
+				if(!rectIntersect.IsEmpty && rectIntersect.Width>0.5 && rectIntersect.Height>0.5) {
+					return "The tab header "+tabItem.Header+" runs under "+nameOther+".";
+				}
+			}
+			System.Windows.Rect rectStrip=new System.Windows.Rect(headerPanel.TranslatePoint(new System.Windows.Point(0,0),panel),
+				new System.Windows.Size(headerPanel.ActualWidth,headerPanel.ActualHeight));
+			if(rectStrip.Right>rectOther.Left+0.5) {
+				return "The tab headers' panel ("+rectStrip+") reaches under "+nameOther+" ("+rectOther+").";
+			}
+			return "";
 		}
 
 		private static IEnumerable<string> CheckText(System.Windows.FrameworkElement element) {

@@ -39,6 +39,10 @@ namespace OpenPmsDental {
 		private const double ButtonHeight=24;
 		///<summary>A strip's toolbar height (the program's ToolBar), and the narrowest note of Not a fit's box.</summary>
 		private const double StripHeight=25;
+		///<summary>The tab strip's height with one row of headers (the stock header: 2 px above, the text and its padding), until it is measured.</summary>
+		private const double StripHeightTabsDefault=22;
+		///<summary>Refresh's gap from the tab control's right edge, inside the strip.</summary>
+		private const double RefreshInsetRight=4;
 		private const double WidthNoteLeast=80;
 		private CrmUi? _crmUi;
 		private CommSoundPlayer? _commSoundPlayer;
@@ -344,6 +348,39 @@ namespace OpenPmsDental {
 		public void ShowBanner(string text,bool isSyncProblem=false) {
 			labelBanner.Text=text;
 			linkSyncStatus.Visible=text!="" && isSyncProblem && _crmUi!=null && _crmUi.Session.Permissions.CanSeeStatus;
+			LayOutTop();
+		}
+
+		///<summary>TOOLBAR-ROWS (docs/specs/toolbar-rows.md; owner, 2026-12-20: no button alone on a row): the banner takes a row above the tabs only while
+		///it says something; otherwise the tab strip is the first row. Refresh stands at the strip's right end, as tall as the strip lets it be, and the
+		///tab headers keep clear of it (they wrap before it, as the strip wraps at its edge). While the module shows why the CRM is not there, Refresh is
+		///under that text instead (butUnavailableRefresh).</summary>
+		private void LayOutTop() {
+			bool isUnavailable=IsUnavailableShown;
+			bool isBanner=labelBanner.Text!="" && !isUnavailable;
+			labelBanner.Visible=isBanner;
+			double yTabs=isBanner ? Pad+ButtonHeight+Pad : Pad;
+			tabControl.Margin=new Thickness(Pad,yTabs,Pad,Pad);
+			butRefresh.Visible=!isUnavailable;
+			tabControl.ApplyTemplate();
+			FrameworkElement? headerPanel=tabControl.Template?.FindName("headerPanel",tabControl) as FrameworkElement;
+			double heightStrip=StripHeightTabsDefault;
+			if(headerPanel!=null) {
+				//The headers end before Refresh: the strip's own 2 px, Refresh, and a gap before it.
+				headerPanel.Margin=new Thickness(2,2,2+butRefresh.Width+RefreshInsetRight+Pad,0);
+				if(headerPanel.ActualHeight>0) {
+					heightStrip=headerPanel.ActualHeight+headerPanel.Margin.Top+headerPanel.Margin.Bottom;
+				}
+			}
+			//On the first row of headers (the strip's top row when the headers wrap), 1 px inside the strip at the top and bottom.
+			double heightRow=heightStrip>StripHeightTabsDefault*1.5 ? StripHeightTabsDefault : heightStrip;
+			double heightButton=Math.Min(ButtonHeight,Math.Max(18,heightRow-2));
+			butRefresh.Height=heightButton;
+			butRefresh.Margin=new Thickness(0,yTabs+Math.Floor((heightRow-heightButton)/2),Pad+RefreshInsetRight,0);
+		}
+
+		private void tabControl_SizeChanged(object sender,SizeChangedEventArgs e) {
+			LayOutTop();
 		}
 
 		///<summary>The Inbox tab's count, "Inbox (3)" (the toolbar's badge, 12.2).</summary>
@@ -1077,6 +1114,21 @@ namespace OpenPmsDental {
 			return Math.Ceiling(textBlock.DesiredSize.Width+thicknessMargin.Left+thicknessMargin.Right+thicknessPadding.Left+thicknessPadding.Right)+LabelGap*2;
 		}
 
+		///<summary>The height a wrapping label's text needs at the width, in the label's own font.</summary>
+		private static double WrappedHeight(WpfControls.UI.Label label,double width) {
+			System.Windows.Controls.TextBlock textBlock=new System.Windows.Controls.TextBlock {
+				Text=label.Text,
+				FontFamily=label.textBlock.FontFamily,
+				FontSize=label.textBlock.FontSize,
+				FontWeight=label.textBlock.FontWeight,
+				TextWrapping=TextWrapping.Wrap,
+			};
+			Thickness thicknessMargin=label.textBlock.Margin;
+			Thickness thicknessPadding=label.textBlock.Padding;
+			textBlock.Measure(new Size(Math.Max(1,width-thicknessMargin.Left-thicknessMargin.Right-thicknessPadding.Left-thicknessPadding.Right),double.PositiveInfinity));
+			return textBlock.DesiredSize.Height+thicknessMargin.Top+thicknessMargin.Bottom+thicknessPadding.Top+thicknessPadding.Bottom;
+		}
+
 		///<summary>The toolbar's width for its buttons shown.</summary>
 		private static double ToolBarWidth(WpfControls.UI.ToolBar toolBar) {
 			double width=0;
@@ -1165,17 +1217,24 @@ namespace OpenPmsDental {
 				new FrameworkElement[] { butFilter,butClear },
 			};
 			double widthAddNumber=butAddNumber.Visible ? butAddNumber.Width+Pad : 0;
-			double y=LayOutFlow(listGroups,width-widthAddNumber,Pad);
-			//Add a number at the right edge of the last filter row.
-			Place(butAddNumber,width-Pad-butAddNumber.Width,y-Pitch-0.5,butAddNumber.Width,ButtonHeight);
+			//TOOLBAR-ROWS (owner, 2026-12-20: no button alone on a row): Open is in the last filter row, the row directly above the list (owner,
+			//2026-12-02; 12.16), at its right end before Add a number; the filters end before them.
+			double y=LayOutFlow(listGroups,width-widthAddNumber-butOpen.Width-Pad,Pad);
+			double xRight=width-Pad-butAddNumber.Width;
+			Place(butAddNumber,xRight,y-Pitch-0.5,butAddNumber.Width,ButtonHeight);
+			if(butAddNumber.Visible) {
+				xRight-=Pad;
+			}
+			else {
+				xRight=width-Pad;
+			}
+			Place(butOpen,xRight-butOpen.Width,y-Pitch-0.5,butOpen.Width,ButtonHeight);
 			foreach(FrameworkElement frameworkElement in new FrameworkElement[] { butFilter,butClear }) {
 				frameworkElement.Height=ButtonHeight;
 				frameworkElement.Margin=new Thickness(frameworkElement.Margin.Left,frameworkElement.Margin.Top-0.5,0,0);
 			}
 			y+=Pad-(Pitch-FieldHeight);
-			//The strip (Open) directly above the list, under the filters (owner, 2026-12-02; 12.16); the paging stays under the list (12.15, answer 3).
-			Place(butOpen,Pad,y,butOpen.Width,ButtonHeight);
-			y+=ButtonHeight+Pad;
+			//The paging stays under the list (12.15, answer 3).
 			double yBottom=height-Pad-ButtonHeight;
 			Place(gridContacts,Pad,y,width-Pad*2,Math.Max(FieldHeight*3,yBottom-Pad-y));
 			Place(labelContactsEmpty,Pad,y,width-Pad*2,FieldHeight);
@@ -1472,14 +1531,20 @@ namespace OpenPmsDental {
 			tabControl.Visibility=isUnavailable ? Visibility.Collapsed : Visibility.Visible;
 			gridUnavailable.Visibility=isUnavailable ? Visibility.Visible : Visibility.Collapsed;
 			if(!isUnavailable) {
+				LayOutTop();
 				return;
 			}
 			labelBanner.Text="";
 			linkSyncStatus.Visible=false;
+			LayOutTop();
 			labelUnavailableTitle.Text=CrmEntry.Title;
 			labelUnavailableTitle.IsBold=true;
 			labelUnavailable.Text=text;
 			labelUnavailable.IsWrap=true;
+			//TOOLBAR-ROWS: Refresh right under the text, which says to click it.
+			labelUnavailable.Height=Math.Max(FieldHeight,Math.Ceiling(WrappedHeight(labelUnavailable,gridUnavailable.Width))+4);
+			butUnavailableRefresh.Margin=new Thickness(0,labelUnavailable.Margin.Top+labelUnavailable.Height+Pad,0,0);
+			gridUnavailable.Height=butUnavailableRefresh.Margin.Top+ButtonHeight;
 		}
 
 		private void butAddNumber_Click(object? sender,EventArgs e) {
@@ -1959,6 +2024,7 @@ namespace OpenPmsDental {
 			gridVoicemail.ListGridRows.Clear();
 			gridSync.ListGridRows.Clear();
 			labelBanner.Text="";
+			LayOutTop();
 			tabInbox.Header="Inbox";
 		}
 		#endregion Buttons

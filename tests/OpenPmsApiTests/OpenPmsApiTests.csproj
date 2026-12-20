@@ -20,4 +20,11 @@
     <ProjectReference Include="..\..\OpenPmsDentalBusiness\OpenPmsDentalBusiness.csproj" />
     <ProjectReference Include="..\..\WpfControlsOD\WpfControlsOD.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- TOOLBAR-ROWS (docs/specs/toolbar-rows.md): the rule of no button alone on a toolbar row, the UI refresh tests' own file, so the WPF galleries'
+         layout audits check it in every state they draw. -->
+    <Compile Include="..\UiRefreshTests\ToolbarRows\ToolbarRowRule.cs">
+      <Link>Shared\ToolbarRowRule.cs</Link>
+    </Compile>
+  </ItemGroup>
 </Project>

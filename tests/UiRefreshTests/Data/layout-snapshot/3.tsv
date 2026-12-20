@@ -660,7 +660,7 @@ OpenPmsDental/Forms/FormEtrans835ClaimPay.designer.cs	butSplitProcs	869,311	97,2
 OpenPmsDental/Forms/FormEtrans835ClaimPay.designer.cs	.			974,696
 OpenPmsDental/Forms/FormEtransEdit.designer.cs	textMessageText	8,50	433,360	
 OpenPmsDental/Forms/FormEtransEdit.designer.cs	label1	8,31	433,17	
-OpenPmsDental/Forms/FormEtransEdit.designer.cs	textClaimNum	110,441	100,23	
+OpenPmsDental/Forms/FormEtransEdit.designer.cs	textClaimNum	110,441	331,23	
 OpenPmsDental/Forms/FormEtransEdit.designer.cs	label2	8,441	96,23	
 OpenPmsDental/Forms/FormEtransEdit.designer.cs	label3	8,468	96,23	
 OpenPmsDental/Forms/FormEtransEdit.designer.cs	textBatchNumber	110,468	100,23	

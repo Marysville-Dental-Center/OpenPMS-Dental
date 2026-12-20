@@ -144,7 +144,13 @@ namespace OpenPmsApi.Tests {
 					}
 				}
 			}
+			listProblems.AddRange(LoneToolbarButtons(frm));
 			return listProblems;
+		}
+
+		///<summary>TOOLBAR-ROWS (docs/specs/toolbar-rows.md): every button shown alone on a row above content, as a problem.</summary>
+		public static IEnumerable<string> LoneToolbarButtons(System.Windows.FrameworkElement frameworkElement) {
+			return UiRefreshTests.ToolbarRows.ToolbarRowWpf.Check(frameworkElement).Select(x => x.Split('\t')[1]+" is a button alone on a toolbar row.");
 		}
 
 		///<summary>"" when the control lies inside every element it is drawn in, up to the window; else the first one it runs past, named (or its type)

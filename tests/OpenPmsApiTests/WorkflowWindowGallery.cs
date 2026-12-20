@@ -393,6 +393,7 @@ namespace OpenPmsApi.Tests {
 					}
 				}
 			}
+			listProblems.AddRange(WpfGalleryKit.LoneToolbarButtons(frm));//TOOLBAR-ROWS
 			return listProblems;
 		}
 

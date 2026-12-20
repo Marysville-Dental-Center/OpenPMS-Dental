@@ -8,10 +8,11 @@
              mc:Ignorable="d"
              d:DesignWidth="1100" d:DesignHeight="640">
 	<Grid x:Name="gridRoot">
-		<ui:Button x:Name="butRefresh" Width="75" Height="24" Margin="8,8,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="_Refresh" Click="butRefresh_Click" />
-		<ui:Label x:Name="labelBanner" HorizontalAlignment="Stretch" Height="24" Margin="91,8,116,0" VerticalAlignment="Top" Text="" VAlign="Center" />
+		<!--TOOLBAR-ROWS (docs/specs/toolbar-rows.md): the banner has a row only while it says something; the tabs start at the top otherwise. Refresh is
+		at the right end of the tab strip (after the tab control, so it is drawn over the strip), placed by LayOutTop.-->
+		<ui:Label x:Name="labelBanner" HorizontalAlignment="Stretch" Height="24" Margin="8,8,116,0" VerticalAlignment="Top" Text="" VAlign="Center" />
 		<ui:LinkLabel x:Name="linkSyncStatus" Width="100" Height="24" Margin="0,8,8,0" HorizontalAlignment="Right" VerticalAlignment="Top" Text="Sync status" LinkStart="0" LinkLength="11" VAlign="Center" LinkClicked="linkSyncStatus_LinkClicked" />
-		<ui:TabControl x:Name="tabControl" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="8,40,8,8" SelectionChanged="tabControl_SelectionChanged">
+		<ui:TabControl x:Name="tabControl" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="8,8,8,8" SelectionChanged="tabControl_SelectionChanged" SizeChanged="tabControl_SizeChanged">
 			<ui:TabPage x:Name="tabInbox" Header="Inbox">
 				<Grid x:Name="gridInboxPanel" SizeChanged="gridInboxPanel_SizeChanged">
 					<ui:Grid x:Name="gridLive" HorizontalAlignment="Left" VerticalAlignment="Top" Width="600" Height="96" Margin="8,8,0,0" Title="On a call now" />
@@ -122,9 +123,12 @@
 				</Grid>
 			</ui:TabPage>
 		</ui:TabControl>
-		<Grid x:Name="gridUnavailable" Width="560" Height="100" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="8,40,8,8" Visibility="Collapsed">
+		<ui:Button x:Name="butRefresh" Width="75" Height="20" Margin="0,9,12,0" HorizontalAlignment="Right" VerticalAlignment="Top" Text="_Refresh" Click="butRefresh_Click" />
+		<!--The empty state (UI-ORG-1): why the CRM is not there, and Refresh under it to look again.-->
+		<Grid x:Name="gridUnavailable" Width="560" Height="132" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="8,8,8,8" Visibility="Collapsed">
 			<ui:Label x:Name="labelUnavailableTitle" HorizontalAlignment="Stretch" VerticalAlignment="Top" Height="23" Margin="0,0,0,0" Text="" HAlign="Center" VAlign="Center" />
 			<ui:Label x:Name="labelUnavailable" HorizontalAlignment="Stretch" VerticalAlignment="Top" Height="69" Margin="0,31,0,0" Text="" HAlign="Center" />
+			<ui:Button x:Name="butUnavailableRefresh" Width="75" Height="24" Margin="0,108,0,0" HorizontalAlignment="Center" VerticalAlignment="Top" Text="_Refresh" Click="butRefresh_Click" />
 		</Grid>
 	</Grid>
 </UserControl>

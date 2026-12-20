@@ -87,7 +87,7 @@ namespace OpenPmsDental {
 			tabForms.Content=gridForms;
 			gridMain.Width=double.NaN;
 			gridMain.HorizontalAlignment=HorizontalAlignment.Stretch;
-			gridMain.Margin=new Thickness(12,80,12,56);
+			gridMain.Margin=new Thickness(12,59,12,56);//TOOLBAR-ROWS: the description at the top, Setup beside it
 			tabControl.Visibility=Visibility.Visible;
 			Width=Math.Max(Width,WIDTH_WITH_TABS);
 			Height=Math.Max(Height,HEIGHT_WITH_TABS);
