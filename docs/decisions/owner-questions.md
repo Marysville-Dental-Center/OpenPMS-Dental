@@ -2305,6 +2305,16 @@ need a stopgap until 0.5.1 (they wait on the work list until then), the owner: "
 build follows its mocks without a separate review, and the owner approves the built gallery with release 0.5.1, which is deployed in one
 step.
 
+## The OpenPMS API names the records in its alerts, run items and refusals (2026-12-19)
+
+Relayed from the specification session, where the owner said, of NAMES' rule that no patient names leave the API: "No patient names leave
+the API: this is unnecessary. We'll replace db with all API eventually." and, of the API's refusals, "Names in refusals too." Confirmed in
+this session, as cards: asked which permission keeps a user from seeing a name ("What permission doesn't allow user to see names?"), the
+answer was the permission each record's window checks (a patient's: the Account module); then "Yes, with the permission rule
+(Recommended)", "In 0.5.1 (Recommended)" and "Confirm: names in refusals". The API sends each reference's name, absent for a user without
+that permission; the program shows it, and builds its own only where none is sent; no name is logged or stored. The design is
+[record-names.md](../specs/record-names.md), sections 3 and 8.
+
 ## Scribing: diagnoses and treatment by CDT and the provider's words (2026-12-19)
 
 The owner: "Make the design for scribing more concrete for the part for recording diagnosis and treatment. If there are standards, use

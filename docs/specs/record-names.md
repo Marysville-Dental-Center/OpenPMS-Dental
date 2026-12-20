@@ -46,9 +46,12 @@ Not in scope: database maintenance's logs and the support-facing columns of the 
 ## 3. The rule
 
 Wherever the program shows staff a record of the practice, it names it the way staff know it (section 4). The internal number is shown only
-in the details of an alert and in View Details, after the text, for support ("Numbers: claim 1234, patient 2"). The program puts the names
-together when it shows the text, from the practice database; texts that are stored or logged (the API's alerts, its refusals, the logs)
-keep numbers only, so no patient's name is written where the rules keep patient data out.
+in the details of an alert and in View Details, after the text, for support ("Numbers: claim 1234, patient 2"). **The OpenPMS API names
+them** (owner, 2026-12-19, section 8): each reference of an alert, a run item or a refusal carries its `Name`, and the program shows it
+without reading the practice database; the program puts a name together itself (from the practice database, `RecordNames`) only where the
+API sends none: an older API, a user the API does not show the record to, a reference without a name. Texts that are stored or logged (the
+API's alerts, its refusals, the logs) keep numbers only, and a reference's name is never logged or stored with them (the common rule on
+patient data), so no patient's name is written where the rules keep patient data out.
 
 ## 4. How each record is named
 
@@ -133,6 +136,16 @@ The texts stay as they are (numbers only, no patient data); a client that does n
 implementation adds the reference wherever it puts a record's number into one of these texts, and a test fails when a text holds
 "<kind> <digits>" without a reference for it. The implementation's own session builds it; until it is deployed the program uses the keys
 (section 5.2).
+
+**The API names the records** (owner, 2026-12-19: "No patient names leave the API: this is unnecessary. We'll replace db with all API
+eventually."; confirmed in this repository's session with "Yes, with the permission rule (Recommended)"; refusals: "Confirm: names in
+refusals"). Specification `9411f13` and `59ea637`: `RecordReference` gains an optional `Name` (`Problem.references[].name` in the
+problem's style), the record named as section 4's table names it, put together by the API when the alert, run item or refusal is read,
+from the record as it is then, in US formats. It is absent when the user may not see the record under the permission its window checks
+(a patient or an account: the Account module; a claim's delivery: ClaimSend; a setup window's record: Setup or that window's own
+permission), and a record that is gone is named by its kind ("a deleted claim"). The program shows `Name` in place of `Text`; without
+it, the program's own name (section 4), or the kind alone where the program's rules hide the record. Double-click opens are unchanged
+(by `Kind` and `Num`). The program never logs or stores a reference's name. With release 0.5.1.
 
 ## 9. Tests and gallery
 
