@@ -42,8 +42,18 @@ For release 0.5.1. No schema change; the generated API client is unchanged (the 
   `PrivateAssets="all"`, so it does not flow into the projects that reference the program. Its `runtimes\win-x64\native\pdfium.dll`
   (x64, no C runtime import) is copied to the top of the output by the program's win-x64 restore. `tools\Build-Release.ps1` lists it as a
   package file (byte for byte the package's), a native x64 file and a required file with its reason; the setup installs the staged folder
-  whole, so `installer\OpenPmsDental.iss` is unchanged. THIRD-PARTY-NOTICES.txt names PDFium (BSD 3-Clause), the pdfium-binaries release
-  `chromium/8206` that built the file and the PDFium commit (`9469fd74d12d2ed03cbbf600962d95cb032bf7b9`).
+  whole, so `installer\OpenPmsDental.iss` is unchanged. THIRD-PARTY-NOTICES.txt names PDFium (BSD 3-Clause and Apache 2.0), the
+  pdfium-binaries release `chromium/8206` that built the file, its build arguments and the PDFium commit
+  (`9469fd74d12d2ed03cbbf600962d95cb032bf7b9`).
+- **The libraries in pdfium.dll (done):** the notices first only pointed to the licence texts in PDFium's `third_party` folder, while
+  BSD, IJG, FreeType, HarfBuzz, Anti-Grain Geometry and Unicode licences ask a binary to carry them. PDFium's entry now lists, under `Parts`, each
+  library compiled into the file (FreeType, libjpeg-turbo, OpenJPEG, Little CMS, zlib, ICU, Abseil, HarfBuzz, Highway, libyuv, Brotli,
+  fast_float, Dragonbox, Anti-Grain Geometry, libc++) with its revision (the one PDFium's DEPS pins, or PDFium's own copy), copyright
+  and licence, and the file carries every licence text in full (new: BSD 2-Clause, FreeType, IJG, zlib, Unicode V3, ICU 1.8.1-57.1,
+  HarfBuzz, Anti-Grain Geometry, the LLVM Exceptions), with the FreeType and IJG credit lines (also in NOTICE). The list comes from
+  PDFium's build files for this build's arguments, each library checked in the file by its strings or tables; libpng, libtiff, bigint
+  and simdutf, which pdfium-binaries' licence folder or PDFium's tree also name, are not in it. `ReleaseIdentityTests` checks the
+  licence texts and the libraries.
 - **Docs:** the how-tos [Attach images to a claim](../how-to/attach-images-to-a-claim.md#attach-the-primary-insurances-eob-to-a-secondary-claim)
   (with `howto-primary-eob.png`) and [Send claims through the OpenPMS API](../how-to/send-claims-through-the-openpms-api.md#attachments),
   the release notes, the roadmap, [ui-organization.md](../specs/ui-organization.md) row 71, [building.md](../develop/building.md).

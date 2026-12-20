@@ -47,7 +47,9 @@ A secondary claim's primary EOB ([design](../specs/primary-eob-attach.md), [how-
   API sends as the claim's EOB, and the EoB box is checked.
 - **No wrong warning for the EOB:** Send Claims no longer warns that a secondary claim's attached EOB (a PDF) cannot be printed; it warns
   only about an EOB the API cannot send, such as a TIFF.
-- **PDFium** (BSD 3-Clause, `pdfium.dll`, x64) now ships with the program, to draw a PDF's pages; its notice is in THIRD-PARTY-NOTICES.txt.
+- **PDFium** (BSD 3-Clause, `pdfium.dll`, x64) now ships with the program, to draw a PDF's pages; its notice is in THIRD-PARTY-NOTICES.txt,
+  with the libraries compiled into the file (FreeType, libjpeg-turbo, OpenJPEG, Little CMS, zlib, ICU, HarfBuzz and others) and each one's
+  license text.
 
 ## To do before the release
 

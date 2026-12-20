@@ -255,8 +255,23 @@ namespace AttributionTests {
 				Assert.IsTrue(source.Contains("https://") || source.Contains("this repository") || source=="not applicable",
 					noticeSection.Title+": "+source);
 			}
-			CollectionAssert.AreEquivalent(new[] { "MIT License","BSD 3-Clause License","Apache License 2.0" },
+			//PDFium's pdfium.dll holds libraries under their own licenses, each text in full (PRIMARY-EOB): BSD 2-Clause (OpenJPEG) to the
+			//LLVM Exceptions (libc++ and Dragonbox). Apache License 2.0 stays the last text: CdaResourceTests reads it to the end of the file.
+			CollectionAssert.AreEquivalent(new[] { "MIT License","BSD 3-Clause License","BSD 2-Clause License","FreeType License",
+				"Independent JPEG Group License","zlib License","Unicode License V3","ICU License (ICU 1.8.1 to ICU 57.1)","HarfBuzz License",
+				"Anti-Grain Geometry License","LLVM Exceptions to the Apache License 2.0","Apache License 2.0" },
 				listNoticeSections.FindAll(x => !x.IsComponent).Select(x => x.Title).ToArray());
+			Assert.AreEqual("Apache License 2.0",listNoticeSections.Last().Title);
+			//Each library compiled into pdfium.dll is named in PDFium's entry, with the credit lines its license asks a binary to carry.
+			NoticeSection noticeSectionPdfium=listNoticeSections.Single(x => x.IsComponent && x.Title=="PDFium");
+			string parts=noticeSectionPdfium.GetField("Parts");
+			foreach(string library in new[] { "FreeType 2.15.0","libjpeg-turbo 3.1.0","OpenJPEG 2.5.4","Little CMS 2.19.1","zlib 1.4","ICU 78.2",
+				"Abseil","HarfBuzz 15.1.0","Highway 1.4.0","libyuv","Brotli","fast_float 8.3.2","Dragonbox","Anti-Grain Geometry 2.3","libc++" })
+			{
+				StringAssert.Contains(parts,"- "+library,library);
+			}
+			StringAssert.Contains(parts,"Portions of this software are copyright (C) 2026 The FreeType Project (https://freetype.org).");
+			StringAssert.Contains(parts,"This software is based in part on the work of the Independent JPEG Group.");
 		}
 
 		[TestMethod]
