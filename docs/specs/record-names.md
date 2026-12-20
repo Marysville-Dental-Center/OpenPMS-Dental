@@ -5,6 +5,9 @@ Package **NAMES**. **Date:** 2026-12-19. **Status:** built in the program (the o
 9411f13 and 59ea637; a name withheld on purpose, 78577c9; the program's client is pinned to 78577c9 since 0.5.1) and the implementation's design (OpenPMS-Dental-API-Service
 `docs/record-references.md`), which that repository's session builds.
 
+NAMES-2 ([record-names-2.md](record-names-2.md), design) carries this to every window, message box and stored text: the Audit Trail,
+tasks and task history name the references the program stores (`<kind> #<number>`) when they show them.
+
 ## 1. Why
 
 The owner, 2026-12-19: "program refers to claim numbers, but it's hard for staff to figure out which claim it actual is. Fix this UX",
