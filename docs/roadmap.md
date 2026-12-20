@@ -301,7 +301,20 @@ API keeps the releases and sends the messages; the program is where providers an
 
 ## Done in the next version
 
-Built after 0.5.1 (tagged on 2026-12-19); the release notes collect them in [release-notes/next.md](release-notes/next.md). Nothing yet.
+Built after 0.5.1 (tagged on 2026-12-19); the release notes collect them in [release-notes/next.md](release-notes/next.md).
+
+- **FB-4f to FB-4h, the staff's reports of 2026-12-19** (done, [port note FB-4](port-notes/FB-4.md)): Print Progress Notes no longer
+  closes the program when the printer refuses a page; dragging the tooth chart shows a frame and lays out once; the Chart no longer
+  flickers when treatment is added or Progress Notes is refilled; a claims request the OpenPMS API refuses as not valid lists what was not
+  valid, in words.
+- **The patient number in place of the chart number; the claim number in Account** (done, [port note CHART-PATNUM](port-notes/CHART-PATNUM.md),
+  owner, 2026-12-19): wherever staff saw the chart number, the patient number, first in Family's Patient Information; "Claim Number:"
+  under a claim in Account with the payment numbers' setting.
+- **Prosthetic claims dated on the seat, the program's part** ([port note SEAT-DATE](port-notes/SEAT-DATE.md),
+  [SEAT-DATE-3](port-notes/SEAT-DATE-3.md)): a claim waiting for its seat in Edit Claim and Claims to Send, the code groups and carriers
+  in Workflow Setup.
+- **What Imaging's Camera button opens** (done, [port note IMG-CAMBUTTON](port-notes/IMG-CAMBUTTON.md)): quick photos, the last session
+  or a photo mount layout, a setting for the practice.
 
 ## Released in 0.5.1
 
