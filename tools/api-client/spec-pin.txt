@@ -70,7 +70,7 @@
 # PAYER-FREQ to edad3af with the payer's history and frequency limits before a visit (feature PayerHistory on /workflow/jobs:
 # listWorkflowFrequencyChecks, readWorkflowFrequencyCheck, the event workflow.frequencycheck.updated, Action OpenTreatPlan and SetupWindow
 # PreferencesTreatPlan; c292bee, 29015f8; docs/specs/payer-history-frequencies.md); edad3af adds only the Workflow.Reminders.DirectionsLink setting.
-# The 0.5.2 release to a120e06, the API release 758764e pins: DELTA-FREQ (WorkflowFrequencyLine.Reason, b94ae07), NAMES complete at
+# The 0.5.2 release to a120e06, the API release 758764e pins: the frequency checks' reason (WorkflowFrequencyLine.Reason, b94ae07), NAMES complete at
 # a786849, and ATTEND's attendance policy (a120e06; the program needs no change for it).
 # Move the pin to the first tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
