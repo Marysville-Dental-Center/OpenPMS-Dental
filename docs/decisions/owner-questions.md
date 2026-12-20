@@ -2478,6 +2478,14 @@ photos; the last session used (the button's behaviour until now); a particular p
 practice starts with, also after an update: "Default to Quick photos". A selected photo mount of today with an empty photo slot is still
 continued by a plain Camera click. Design: [imaging-camera-button.md](../specs/imaging-camera-button.md).
 
+## G-SEAT-DATE and G-IMG-CAMBUTTON approved (2026-12-20)
+
+After the links to both galleries: "Approve both". G-SEAT-DATE, Edit Claim's strip for a claim waiting for its seat, its released line
+and Claims to Send's Waiting for Seat ([port note SEAT-DATE](../port-notes/SEAT-DATE.md), 668ed9f90): its 8 after pictures are rows of
+approved.tsv. G-IMG-CAMBUTTON, Setup > Preferences > Imaging - General's Camera button opens ([port note
+IMG-CAMBUTTON](../port-notes/IMG-CAMBUTTON.md), 80d30be3d): its 4 after pictures are rows of approved.tsv. The links named one point:
+in the pictures dated on the seat, the sample claim's date of service is still the preparation day.
+
 ## G-RPT-PERIOD and G-FB4 approved (2026-12-18)
 
 Asked on a card what "ok, build it" meant after the links to both galleries: "Approve both galleries". G-RPT-PERIOD, any period on every

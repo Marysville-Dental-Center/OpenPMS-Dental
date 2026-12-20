@@ -42,4 +42,4 @@ Design: [imaging-camera-button.md](../specs/imaging-camera-button.md); owner dec
 FitGallery draws Setup > Preferences > Imaging - General at 100% and 150%: before, and after in the two states of `CameraButtonGallery`
 (`cambutton-quick`: the default, the layout list greyed; `cambutton-mount`: a layout picked; made-up layout names). Audited: the two new
 labels fit on one line at both scales, the lists show their choices in full, the rows keep the group's 4 px row gap, nothing is cut.
-Waiting for the owner.
+Approved by the owner (2026-12-20): its four after pictures are rows of approved.tsv.

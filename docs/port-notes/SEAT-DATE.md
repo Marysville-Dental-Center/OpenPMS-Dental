@@ -73,4 +73,6 @@ editor) is its own package ([SEAT-DATE-3](SEAT-DATE-3.md)).
 
 G-SEAT-DATE (`SeatDateGallery`; FitGallery states `FormClaimEdit#seat-waiting`, `#seat-released`, `#seat-prepdate` and
 `FormClaimsHeld#seat`; `OPMS_SEATDATE_BEFORE=1` for the windows as main shows them): Edit Claim waiting, dated on the seat and sent on
-the preparation date, and Claims to Send's Waiting for Seat, at 100% and 150%. Waiting for the owner's approval.
+the preparation date, and Claims to Send's Waiting for Seat, at 100% and 150%. Approved by the owner (2026-12-20): its eight after
+pictures are rows of approved.tsv. In the two pictures dated on the seat, the gallery's sample claim keeps its date of service on the
+preparation day, where the API dates it on the seat (design section 1); the program shows what the API answers.
