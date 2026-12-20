@@ -1,6 +1,7 @@
 # A secondary claim's primary EOB: Attach Images' EOB pages and the Send Claims warning (PRIMARY-EOB)
 
-Status (2026-12-19): **design, for the owner's review with its mocks**; nothing is built. For release 0.5.1. Owner decisions:
+Status (2026-12-19): **design, mocks drawn; being built** for release 0.5.1. The owner approves the built gallery with that release ("No,
+just get all done then deploy at once"), not the mocks on their own. Owner decisions:
 [owner-questions.md](../decisions/owner-questions.md#a-secondary-claims-primary-eob-the-api-finds-it-a-button-for-a-bulk-check-the-next-release-is-051-2026-12-19).
 
 ## Why
@@ -32,13 +33,17 @@ window. Edit Claim gets one button to open it on that folder.
   payment's EOB window (Batch Insurance, EOB), or let the OpenPMS API find the primary's ERA." **Add** shows the same folder too, at the
   top.
 - **The folder:** one folder for each insurance payment of the secondary's primary claims that has EOB scans. Its title is "Primary EOB:
-  <carrier>, check <number>, <date>, <amount>". For a bulk check it adds "(also pays <n> other patients: pick this patient's pages)". Its
-  tiles are the scans' pages, in the order they were scanned:
+  <carrier>, check <number>, <date>, <amount>". For a bulk check a second line of the folder's header says "(also pays <n> other
+  patients: pick this patient's pages)": the title does not fit on one line at 100% or 150% (found in the mocks). The tile picker
+  (`ThumbnailPicker`) gets a group note, drawn on a second header line that only a group with a note has, and a tile that cannot be
+  picked (by a click, Shift, Ctrl, Ctrl+A or the arrow keys). Its tiles are the scans' pages, in the order they were scanned:
   - a picture file (JPEG, PNG, BMP, GIF) is one page;
   - a PDF is one tile for each page, drawn by PDFium;
-  - a TIFF or any other file is one tile saying "This file cannot be sent as the EOB (.tif)", which cannot be picked.
+  - a TIFF or any other file is one tile saying "This file cannot be sent as the EOB (.tif)", which cannot be picked and has no line
+    under it.
 
-  The tile's line under the picture is "Page <n> of <total>". The preview shows the page large.
+  A page's line under the picture is "Page <n> of <total>". The preview shows the page large. Attach Images scrolls when its folders
+  do not fit, as it does today.
 - **The primary claims:** the claims of type `P` of the same patient that have a claim procedure on one of the secondary's procedures,
   whatever their status. Their insurance payments are the distinct `ClaimPaymentNum` of those claim procedures, and their scans the
   payments' `eobattach` rows (`EobAttaches.Refresh`, `GetPath` for local, in-database and cloud storage). A payment is a bulk check when
