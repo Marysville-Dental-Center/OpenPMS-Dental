@@ -22,20 +22,25 @@ The program's own windows, with fictional patients and data only ([how they are 
 
 ## How it differs from Open Dental
 
-Derived from Open Dental, heavily extended. In the program itself (`OpenPmsDental`, `OpenPmsDentalBusiness`, `WpfControlsOD`) about 80% of the lines are still Open Dental's and about 158,000 are new or rewritten; the tests, tools and native imaging, about 360,000 lines, are almost entirely new. The full list, the numbers and how to measure them again are in [docs/differences.md](docs/differences.md).
+Derived from Open Dental, heavily extended. In the program itself (`OpenPmsDental`, `OpenPmsDentalBusiness`, `WpfControlsOD`) about 73% of the lines are still Open Dental's and about 246,000 are new or rewritten; the tests, tools and native imaging, about 438,000 lines, are almost entirely new (measured on 2026-12-20). The full list, the numbers and how to measure them again are in [docs/differences.md](docs/differences.md).
 
 - **No Open Dental HQ dependencies:** no eServices, registration keys, update servers or help browser, checked by `NoHqTests` on every run.
 - **No limits and no licence fees:** no cap on the number of providers, users, clinics or workstations, and nothing to pay per provider; there are no registration keys.
 - **Open code for Open Dental's closed parts:** the EHR features of Open Dental's closed `EHR.dll` rebuilt from public specifications (quality measures on CMS's 2027 catalog), `ODCrypt` rebuilt, the `Bridges.dll` vendor links and the `Sparks3D` and `ImagingDeviceManager` engines replaced by source in this repository; nothing decompiled ([details](docs/differences.md)).
 - **Open Dental features through 26.2, re-implemented** from Open Dental's public documents, on the Open Dental 26.2.0 schema (all of 24.4 to 26.1, and the 26.2 changes chosen for the office).
 - **.NET 10, 64-bit, self-contained**, in place of .NET Framework 4.8, 32-bit.
-- **A new look:** Segoe UI, Fluent icons, colour tokens, every window on one spacing grid, new calendars, a progress ring.
+- **A new look:** Segoe UI, Fluent icons, colour tokens, every window on one spacing grid, new calendars, a progress ring, every message box in the program's theme.
 - **A new 3D tooth chart** in WPF, in place of the DirectX and OpenGL engines.
 - **Native imaging capture:** 64-bit TWAIN, sensor capture with 16-bit X-rays after a test capture verifies the device, camera and video capture.
+- **The staff's own requests:** notes typed in place in Progress Notes, a tooth chart dragged larger, two modules side by side or in windows of their own, any period on every report, each X-ray in its slot while capturing, an image viewer with an enhance bar, a Chart that no longer flickers.
+- **Records named the way staff know them:** alerts, the Workflow window, tasks and messages name the patient, claim or appointment, not its number; the patient number in place of the chart number.
 - **Inventory and routine maintenance tracking**, new in this project.
-- **Calls, texts and the OpenPMS API**, new in this project: a CRM for leads and callers with its follow-up inbox, voicemail and texts; a softphone at each workstation, with click to call from every window and the caller's chart on an incoming call; and, through the practice's own OpenPMS API server, the practice's workflow with its alerts and the shared front desk devices.
+- **Calls and texts**, new in this project: a CRM for leads and callers with its follow-up inbox, voicemail and texts; a softphone at each workstation, with click to call from every window and the caller's chart on an incoming call.
+- **The practice's own OpenPMS API server**, new in this project: scheduled work (statements and aging, billing charges, recalls, e-mail, vendor jobs) runs there, not on a workstation; the API is the practice's clearinghouse and makes, sends and follows up its claims (or the setting Legacy Open Dental claims keeps the program's own); the Alerts window is one work list; the shared front desk devices.
+- **Know before the visit:** the payer's history and frequency limits read before a visit, the appointment marked where the patient will owe and the reason on a $0 Treatment Plan row; predeterminations the provider decides; crown, bridge and denture claims that wait for the seat.
+- **Updates the practice controls:** Help > Update installs a release from the practice's own update server without an administrator, signed with the practice's release key; every setup carries GitHub's build attestation.
 - **Client-side security:** encrypted database connections verified against the office's own CA.
-- **Tests:** about 13,000 test methods (Open Dental's public source had about 2,000), 132 new test projects, about 269,000 lines; see [docs/develop/testing.md](docs/develop/testing.md).
+- **Tests:** about 13,700 test methods (Open Dental's public source had about 2,000), 134 new test projects, about 339,000 lines; see [docs/develop/testing.md](docs/develop/testing.md).
 
 ## Philosophy
 
@@ -58,10 +63,10 @@ Derived from Open Dental, heavily extended. In the program itself (`OpenPmsDenta
 - **Clinical:** a 3D tooth chart (rebuilt in WPF), the perio chart, procedures and progress notes, treatment plans, prescriptions.
 - **Imaging:** the Imaging module with open-source TWAIN scanning, native sensor capture and an in-house DICOM reader.
 - **Billing:** accounts, payments, payment plans, adjustments and statements.
-- **Insurance:** plans and benefits, estimates, printed and electronic claims (X12), electronic remittances.
+- **Insurance:** plans and benefits, estimates, printed and electronic claims (X12), electronic remittances; claims through the practice's OpenPMS API, and the payer's history and frequency limits before a visit.
 - **Reports:** standard reports, custom RDL reports and dashboards.
 - **Running the practice:** multiple clinics, users and permissions with an audit trail, task lists, a wiki, email, HL7 interfaces, a Middle Tier server.
-- **New in this fork:** inventory tracking and routine maintenance tracking; a CRM for leads and callers with calls and texts, a softphone with click to call, and the shared front desk devices and workflow through the OpenPMS API.
+- **New in this fork:** inventory tracking and routine maintenance tracking; a CRM for leads and callers with calls and texts, a softphone with click to call; through the OpenPMS API, the practice's scheduled work, claims, workflow and alerts, and the shared front desk devices; updates from the practice's own update server.
 - **Under the hood:** .NET 10, 64-bit and self-contained (the program carries its own runtime); MariaDB; encrypted database connections with the office's own CA; the database password kept with Windows DPAPI.
 
 ## Status and roadmap
@@ -76,7 +81,7 @@ December 2026, on `main`:
   [privacy statement](docs/privacy.md); how to report a security problem: the [security policy](SECURITY.md).
 - **The UI refresh is done** ([docs/specs/ui-refresh-plan.md](docs/specs/ui-refresh-plan.md)), approved by the owner on 2026-11-24: new colours, controls, window frame, Fluent icons, Segoe UI 9 pt, every window laid out on one spacing grid, calendars in the new style and a progress ring.
 
-Next: scribing with a local speech-to-text model, and more of the program's data through the OpenPMS API; what `main` gains after 0.5.1 is collected in the [release notes so far](docs/release-notes/next.md). The full roadmap with the owner's decisions is [docs/roadmap.md](docs/roadmap.md).
+Next: version 0.5.2, with the payer's history before a visit, crown, bridge and denture claims dated on the seat, the patient number in place of the chart number and names in place of numbers in tasks and messages (collected in the [release notes so far](docs/release-notes/next.md)); then scribing with a local speech-to-text model, and more of the program's data through the OpenPMS API. The full roadmap with the owner's decisions is [docs/roadmap.md](docs/roadmap.md).
 
 ## Building
 
@@ -116,7 +121,7 @@ The full reference, with the solution layout, version numbers and every option, 
 ## More
 
 - [All documentation](docs/README.md): every document, by who reads it.
-- [How-to guides](docs/how-to/README.md): setting up a new database, moving from Open Dental, X-rays, photos, inventory, maintenance, the OpenPMS API, the CRM, the softphone.
+- [How-to guides](docs/how-to/README.md): setting up a new database, moving from Open Dental, X-rays, photos, inventory, maintenance, the OpenPMS API, claims, the payer's history before a visit, the CRM, the softphone.
 - [Installing in an office](docs/admin/installing.md): the database server, the workstations and updates.
 - [How Open PMS - Dental differs from Open Dental](docs/differences.md): the changes, what stayed, what was removed, and the numbers.
 - [Code signing policy](docs/code-signing-policy.md) and [privacy statement](docs/privacy.md): how to check a download, and what the

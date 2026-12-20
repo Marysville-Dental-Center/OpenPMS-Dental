@@ -32,22 +32,54 @@ tests for all of it. Open PMS - Dental is not affiliated with or endorsed by Ope
 - **A new look.** Segoe UI 9 pt everywhere, Fluent icons for every button picture, colour tokens, the program's own window frame, every
   window laid out again on one spacing grid, calendars in the new style, a vector progress ring and keyboard focus without flicker
   ([ui-refresh-plan.md](specs/ui-refresh-plan.md); [UI-CAL](port-notes/UI-CAL.md), [UI-LOAD](port-notes/UI-LOAD.md),
-  [UI-FOCUS](port-notes/UI-FOCUS.md)).
+  [UI-FOCUS](port-notes/UI-FOCUS.md)). Since 0.5 every message box of the program and its tools is in the same look
+  ([themed-message-box.md](specs/themed-message-box.md)), and no toolbar row holds a single button
+  ([toolbar-rows.md](specs/toolbar-rows.md)).
 - **A new 3D tooth chart.** The tooth chart is drawn in WPF with Helix Toolkit, in place of the DirectX 9 and OpenGL engines, with free
   text and orthodontic hardware ([wpf-tooth-chart-plan.md](specs/wpf-tooth-chart-plan.md)).
 - **Native imaging capture.** Open-source TWAIN scanning with the 64-bit data source manager, native sensor capture with 16-bit X-rays once
   a test capture has verified the device, intraoral camera and video capture, and an in-house DICOM reader
   ([imaging-capture-design.md](specs/imaging-capture-design.md), [CAP](port-notes/CAP.md), [IMG-TESTCAP](port-notes/IMG-TESTCAP.md),
   [intraoral-capture-setup.md](admin/intraoral-capture-setup.md), [dicom-reader.md](specs/dicom-reader.md)).
+- **The staff's own requests.** Changes asked for by the staff who use the program every day: notes and group notes typed in place in
+  Progress Notes, a tooth chart that is dragged larger, two modules side by side or a module in a window of its own beside the program,
+  blockouts dragged and resized, visits set on procedure buttons, any period on every report, each X-ray in its slot while capturing, the
+  image viewer with an enhance bar, a single image dropped into a mount, the Camera button opening quick photos, and a Chart that no
+  longer flickers ([fb2-chart-notes-and-claims.md](specs/fb2-chart-notes-and-claims.md), [fb3-revisions.md](specs/fb3-revisions.md),
+  [fb4-revisions.md](specs/fb4-revisions.md), [report-periods.md](specs/report-periods.md),
+  [capture-slot-pictures.md](specs/capture-slot-pictures.md), [imaging-camera-button.md](specs/imaging-camera-button.md)).
+- **Records named the way staff know them.** Alerts, the Workflow window, tasks and the program's messages name the patient, claim,
+  appointment or plan (the claim of a patient, its date, carrier, amount and status) in place of its number; the patient number takes the
+  chart number's place wherever staff saw it, first in Family's Patient Information; a claim shows its number in Account
+  ([record-names.md](specs/record-names.md), [record-names-2.md](specs/record-names-2.md),
+  [patient-number-shown.md](specs/patient-number-shown.md)).
 - **Inventory and routine maintenance tracking**, new in this project ([inventory-tracking.md](specs/inventory-tracking.md),
   [routine-maintenance.md](specs/routine-maintenance.md)).
-- **Calls, texts and the OpenPMS API**, new in this project: a CRM for leads and callers with its follow-up inbox, voicemail and texts; a
-  softphone at each workstation, with click to call from every window and the caller's chart on an incoming call; and, through the
-  practice's own OpenPMS API server, the practice's workflow and its alerts, the shared front desk devices; and, since 0.4, the API as the practice's
-  clearinghouse (claims, reports and eligibility, claims held for staff, claims to mail), predeterminations the provider decides, and
-  planned visits released for online booking or for staff ([crm.md](specs/crm.md), [click-to-call.md](specs/click-to-call.md),
-  [openpms-api-mode.md](specs/openpms-api-mode.md), [clearinghouse-openpms-api.md](specs/clearinghouse-openpms-api.md),
-  [predetermination-decision.md](specs/predetermination-decision.md), [scheduling-releases.md](specs/scheduling-releases.md)).
+- **Calls and texts**, new in this project: a CRM for leads and callers with its follow-up inbox, voicemail and texts; a softphone at each
+  workstation, with click to call from every window and the caller's chart on an incoming call ([crm.md](specs/crm.md),
+  [click-to-call.md](specs/click-to-call.md)).
+- **The practice's own OpenPMS API server**, new in this project. The program is a client of an API server on the practice's own network
+  ([openpms-api-mode.md](specs/openpms-api-mode.md)):
+  - **Scheduled work runs there, not on a workstation** (0.4): statements and aging, billing charges, recalls, e-mail, claim snapshots,
+    the HIE export and the outside vendors' jobs ([scheduled-processes-api.md](specs/scheduled-processes-api.md)).
+  - **Claims** (0.5): the API is the practice's clearinghouse and makes each day's claims, sends them, imports the reports and posts the
+    remittances. A setting, Legacy Open Dental claims, keeps the program's own claims code instead
+    ([clearinghouse-openpms-api.md](specs/clearinghouse-openpms-api.md), [claims-move-program.md](specs/claims-move-program.md)).
+  - **One work list:** the Alerts window, in tabs, holds what the API and the program need from a person, and an alert opens the setting
+    or record to fix ([alert-open-targets.md](specs/alert-open-targets.md)); the Workflow window shows the practice's jobs and their runs.
+  - **The front desk devices** shared by staff, with their PINs, and **planned visits released** for online booking or for staff
+    ([scheduling-releases.md](specs/scheduling-releases.md)).
+- **Know before the visit.** What can be known before a patient's visit is put in front of staff ready to act on, so the practice can tell
+  the patient up front and prevent write-offs: the payer's history and frequency limits read before the visit, a mark on the appointment
+  where the patient will owe, and the reason on a Treatment Plan row at $0 ([payer-history-frequencies.md](specs/payer-history-frequencies.md));
+  predeterminations the provider decides ([predetermination-decision.md](specs/predetermination-decision.md)); a crown, bridge or denture
+  claim that waits for its seat ([seat-date-claims.md](specs/seat-date-claims.md)); a secondary claim's primary EOB and the provider's
+  pictures and narrative for each tooth ([primary-eob-attach.md](specs/primary-eob-attach.md),
+  [procedure-attachments-flow.md](specs/procedure-attachments-flow.md)).
+- **Updates the practice controls.** Help > Update installs a newer release from the practice's own update server, through a service, so
+  no administrator is needed at each computer; each release is signed with the practice's release key, and from 0.4 every setup carries
+  GitHub's build attestation ([update-check.md](specs/update-check.md), [update-service.md](specs/update-service.md),
+  [code-signing-policy.md](code-signing-policy.md#the-build-attestation)).
 - **Security on the client side.** Database connections over the network are encrypted and verified against the office's own certificate
   authority, with the program's own database account and its password kept with Windows DPAPI
   ([db-connection-security.md](specs/db-connection-security.md), [server-side guide](admin/db-connection-security.md)); updated libraries,
@@ -55,9 +87,9 @@ tests for all of it. Open PMS - Dental is not affiliated with or endorsed by Ope
 - **Open all the way down.** Every file the setup installs has published source: PDFsharp/MigraDoc and the spell checker are built from
   their source, closed libraries are rebuilt in the open or removed ([third-party-source-builds.md](develop/third-party-source-builds.md),
   [third-party-binaries-audit.md](reports/third-party-binaries-audit.md)).
-- **Tests.** 132 test projects under `tests/`, about 269,000 lines (counted on 2026-11-24), all new, run on scratch databases with synthetic data; next to Open
+- **Tests.** 134 test projects under `tests/`, about 339,000 lines, all new, run on scratch databases with synthetic data; next to Open
   Dental's own `UnitTests` and `UnitTestsCore` (about 2,000 test methods at the fork point), which are kept and run on every full check.
-  Together about 13,000 test methods, counted on 2026-12-12 ([testing.md](develop/testing.md)).
+  Together about 13,700 test methods (all counted on 2026-12-20; [testing.md](develop/testing.md)).
 
 ## What stayed
 
@@ -73,7 +105,7 @@ tests for all of it. Open PMS - Dental is not affiliated with or endorsed by Ope
 
 ## What was removed
 
-1,206 of Open Dental's code files have no counterpart any more (about 180,000 hand-written lines). Most of them are Open Dental
+1,240 of Open Dental's code files have no counterpart any more (about 184,000 hand-written lines). Most of them are Open Dental
 Software's own services and internal tools: the eServices and web service clients (Web Sched, mass e-mail, e-mail hosting, the mobile web),
 registration keys and resellers, the update servers, bug submission, the job manager and the company's internal tools. A file rewritten
 so far that less than half of it is left also counts here, with its new version counted as new.
@@ -85,23 +117,25 @@ rows (the table stays, with its rows) and the Audit Trail shows no entry in red 
 
 ## The numbers
 
-Measured at commit `1616a3683` (November 24, 2026) against the fork point `d804c1954` (Open Dental 24.3.63.0) with
+Measured at commit `980c33f9f` (December 20, 2026) against the fork point `d804c1954` (Open Dental 24.3.63.0) with
 [tools/ForkMeasure/measure_fork.py](../tools/ForkMeasure/measure_fork.py):
 
 | Part | Lines | Unchanged from Open Dental | Strict (lines of 25+ characters) | New or rewritten lines |
 |---|---:|---:|---:|---:|
-| Hand-written code, all projects | 1,407,829 | 60.7% | 56.7% | 552,670 |
-| The program (`OpenPmsDental`, `OpenPmsDentalBusiness`, `WpfControlsOD`) | 822,434 | 80.8% | 78.4% | 157,904 |
-| Tests (`tests/`) | 269,283 | 0.8% | 0.7% | 267,245 |
-| Tools (`tools/`) | 55,747 | 0% | 0% | 55,747 |
-| Native imaging (`ImagingCapture`, `ImagingDeviceManager`, `OpenPmsDentalHelper32`) | 35,836 | 0% | 0% | 35,836 |
-| Generated files (designer files, `Crud/`, the init SQL, `AssemblyInfo.cs`) | 369,562 | 76.7% | 73.6% | 86,193 |
+| Hand-written code, all projects | 1,571,973 | 53.9% | 49.5% | 725,421 |
+| The program (`OpenPmsDental`, `OpenPmsDentalBusiness`, `WpfControlsOD`) | 902,508 | 72.7% | 69.6% | 246,093 |
+| Tests (`tests/`) | 338,654 | 0.6% | 0.6% | 336,609 |
+| Tools (`tools/`) | 59,523 | 0% | 0% | 59,523 |
+| Native imaging (`ImagingCapture`, `ImagingDeviceManager`, `OpenPmsDentalHelper32`) | 41,950 | 0% | 0% | 41,950 |
+| Generated files (designer files, `Crud/`, the init SQL, `AssemblyInfo.cs`) | 357,667 | 79.0% | 76.4% | 75,266 |
 
-- **New files:** 3,242 hand-written code files (3,497 counting generated ones). **Removed:** 1,206 Open Dental code files, 241,162 lines
-  (179,741 hand-written).
+- **New files:** 4,112 hand-written code files (4,393 counting generated ones). **Removed:** 1,240 Open Dental code files, 246,485 lines
+  (184,091 hand-written).
 - **For comparison:** Open Dental at the fork point has 6,187 code files and 1,449,417 lines (1,071,221 hand-written).
-- **In short:** about 80% of the program itself is Open Dental's code, unchanged apart from the product name; about 158,000 lines of the
-  program are new or rewritten; the tests, tools and native imaging (about 360,000 lines) are almost entirely new.
+- **In short:** about 73% of the program itself is Open Dental's code, unchanged apart from the product name; about 246,000 lines of the
+  program are new or rewritten; the tests, tools and native imaging (about 438,000 lines) are almost entirely new.
+- **Over time:** on November 24, 2026 (commit `1616a3683`, before 0.1) the program was 80.8% Open Dental's, with about 158,000 lines new
+  or rewritten, and the tests, tools and native imaging about 360,000 lines.
 
 **How it is measured.** Code files only (`.cs .xaml .sql .ps1 .psm1 .py .js .cpp .h .vb .cshtml .css .html`). A line counts when it has a
 letter or a digit; whitespace is removed and the product rename is folded (`OpenPmsDental*` and `OpenDent*` names become one token), so a
@@ -113,7 +147,7 @@ reported apart. The measure is line based: a moved line counts as unchanged, a l
 **Run it again** from the repository root (Python 3 and git, about a minute):
 
 ```
-python tools/ForkMeasure/measure_fork.py d804c1954 1616a3683
+python tools/ForkMeasure/measure_fork.py d804c1954 980c33f9f
 python tools/ForkMeasure/measure_fork.py d804c1954 HEAD
 ```
 

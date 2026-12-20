@@ -35,7 +35,6 @@ the program sends, and when, in the [privacy statement](../privacy.md).
 - **The carriers listed for claims dated on the seat** are picked in **Workflow** Setup's **Settings** too: the row shows their names with
   **Edit...**, which opens **Edit Setting** as in the other Setup windows. **Edit Setting**'s list of records has a **Filter** box above it
   (a carrier list can be long); what is checked stays checked while the filter hides it.
-
 - **The Camera button opens quick photos:** a plain click on **Camera** in Imaging (or Ctrl+Shift+P) now starts quick photos. Setup >
   Preferences > Imaging - General, **Camera button opens**, chooses Quick photos, the last session used (as before) or a particular photo
   mount layout, for the whole practice; a selected photo mount of today with an empty slot is still continued.
@@ -56,11 +55,14 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   the adjustment picker, EHR measure events, the CRM's chart line, task attachments and several messages name the record in place of its
   number. The Audit Trail shows its entries as stored: new entries record a patient, a plan or another record as "patient #2",
   "plan #9" in place of a name or a bare number; earlier entries are unchanged.
+- **No button alone on a toolbar row:** the CRM module's **Refresh** sits at the right end of its tab strip (and under the message while
+  the CRM is not there), **Open** on the contact tabs' filter row; in a CRM contact, **Add to Open PMS...** on the Assigned to row and
+  **Save note** and **Put in inbox** beside the note box; eForm Defs' **Setup** beside the description; the Setup Wizard's printer page's
+  **Set Default Scanner** beside Show Select Scanner Window.
 
 ## To do before the release
 
 - Re-render the how-to picture of **Setup** > **eForms**, **Patient App** tab (`howto-eforms-patient-app.png`, EFormsWindowGallery
   `HowToScreenshots_EForms`) on a connected desktop, so it shows the **Patient portal** rows (0.5's and 0.5.1's known limitation); the
   release renames this file without this section.
-- Draw the code groups gallery (`OPMS_SEATDATE3_GALLERY`, [port note SEAT-DATE-3](../port-notes/SEAT-DATE-3.md)) on a connected desktop,
-  before and after, for the owner's approval, with Edit Setting's filter box (the carriers, and eForms' `setting-referencelist`).
+- The owner's review of gallery G-TOOLBAR-ROWS ([port note TOOLBAR-ROWS](../port-notes/TOOLBAR-ROWS.md)).

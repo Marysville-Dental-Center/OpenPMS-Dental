@@ -4,7 +4,7 @@ Planned work, as agreed with the owner. Each item is scoped with the owner and s
 [specs/](specs/) before any code (CLAUDE.md, "Design before code"). The owner's decisions are in
 [decisions/owner-questions.md](decisions/owner-questions.md).
 
-Status on 2026-12-19.
+Status on 2026-12-20.
 
 ## Planned
 
@@ -301,7 +301,7 @@ API keeps the releases and sends the messages; the program is where providers an
 
 ## Done in the next version
 
-Built after 0.5.1 (tagged on 2026-12-19); the release notes collect them in [release-notes/next.md](release-notes/next.md).
+Built after 0.5.1 (tagged on 2026-12-19), for 0.5.2 (owner, 2026-12-20); the release notes collect them in [release-notes/next.md](release-notes/next.md).
 
 - **FB-4f to FB-4h, the staff's reports of 2026-12-19** (done, [port note FB-4](port-notes/FB-4.md)): Print Progress Notes no longer
   closes the program when the printer refuses a page; dragging the tooth chart shows a frame and lays out once; the Chart no longer
@@ -315,6 +315,15 @@ Built after 0.5.1 (tagged on 2026-12-19); the release notes collect them in [rel
   in Workflow Setup.
 - **What Imaging's Camera button opens** (done, [port note IMG-CAMBUTTON](port-notes/IMG-CAMBUTTON.md)): quick photos, the last session
   or a photo mount layout, a setting for the practice.
+- **The payer's history and frequency limits before a visit, the program's part** (done, [port note PAYER-FREQ](port-notes/PAYER-FREQ.md),
+  owner, 2026-12-20): the Appointments module's "$" and "?" marks, the reason on a Treatment Plan row at $0, Read Payer History in Edit
+  Appointment, alerts that open the Treatment Plan; the standing rule "Know before the visit".
+- **Names in place of numbers in tasks and messages** (done, [port note NAMES-2](port-notes/NAMES-2.md), owner, 2026-12-20): tasks, the ERA
+  and Etrans windows, the CRM's chart line and the program's messages name the records they mention; stored text keeps the record's
+  number and is named when shown; the Audit Trail stores ids.
+- **No button alone on a toolbar row** (built, [port note TOOLBAR-ROWS](port-notes/TOOLBAR-ROWS.md), owner, 2026-12-20): the CRM module's
+  Refresh on its tab strip, the CRM contact window, eForm Defs and the Setup Wizard's printer page; a check in the layout sweeps. Its
+  gallery G-TOOLBAR-ROWS waits for the owner's review.
 
 ## Released in 0.5.1
 
