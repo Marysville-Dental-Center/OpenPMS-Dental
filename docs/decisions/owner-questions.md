@@ -2479,6 +2479,21 @@ photos; the last session used (the button's behaviour until now); a particular p
 practice starts with, also after an update: "Default to Quick photos". A selected photo mount of today with an empty photo slot is still
 continued by a plain Camera click. Design: [imaging-camera-button.md](../specs/imaging-camera-button.md).
 
+## Names in place of numbers, everywhere staff look (NAMES-2, 2026-12-20)
+
+The owner, in the OpenPMS API's session: "The idea is to make things more actionable for staff. If IDs are being referred, staff don't
+know how to associate that information. Look across the board ... don't look just in alerts. Look at everything", in release 0.5.2.
+Confirmed here on a card that said what it means for the program (every place staff see an internal number shows what they recognise:
+patient, date, code, tooth, carrier, amount; the patient number and the claim number stay, with the name beside them, by the decision
+"Patient number in place of the chart number" of 2026-12-19; the CRM window's "Chart #" becomes "Patient #"): "Confirm, in 0.5.2".
+Inherited Open Dental texts that change are deviations, recorded in the package's port note.
+
+Stored text: asked on a card about the API session's one-time database script that writes names into saved tasks, task history, notes
+and Audit Trail entries, which the common rule of 2026-12-19 (a record's name is never logged or stored with the text) and the Audit
+Trail's purpose argue against: "Rewrite all as planned". The script is the OpenPMS API session's work; this answer is an exception to that
+rule for this one rewrite. Text the program writes from now on keeps the record's number in a fixed form, and the Audit Trail, task and
+task-history windows name it when they show it, so old rows and new ones read the same.
+
 ## Standing rule: know as much as possible before the patient's visit (2026-12-20)
 
 The owner: "Add standing rule: find out as much information as possible before the patient visits so the clinic can be
