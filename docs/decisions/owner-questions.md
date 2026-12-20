@@ -2479,6 +2479,16 @@ photos; the last session used (the button's behaviour until now); a particular p
 practice starts with, also after an update: "Default to Quick photos". A selected photo mount of today with an empty photo slot is still
 continued by a plain Camera click. Design: [imaging-camera-button.md](../specs/imaging-camera-button.md).
 
+## PAYER-FREQ confirmed; release 0.5.2 carries SEAT-DATE and PAYER-FREQ (2026-12-20)
+
+The owner's answers for the program's part of the payer's history and frequency limits, given in the OpenPMS API's session
+(2026-12-19, "Leave (a), button now"), confirmed here on a card that said what they mean: the Treatment Plan's estimate and its Show
+Max/Ded stay as they are; Edit Appointment gets a "Read Payer History" button now; the API's new alerts open the Treatment Plan or Setup
+> Preferences > Treatment Plan: "Confirm". Design: [payer-history-frequencies.md](../specs/payer-history-frequencies.md). The owner, in
+the API's session: "I want those 3 features to be in before the release" (the API's seat-date claims, a plan's amounts from the payer
+and the payer's history); asked here whether program 0.5.2 waits for PAYER-FREQ too, so it ships with SEAT-DATE: "Both in 0.5.2".
+0.5.2 is released after both are built, their galleries approved and one full test run, with the API release that has all three.
+
 ## G-SEAT-DATE and G-IMG-CAMBUTTON approved (2026-12-20)
 
 After the links to both galleries: "Approve both". G-SEAT-DATE, Edit Claim's strip for a claim waiting for its seat, its released line

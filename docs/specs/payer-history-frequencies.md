@@ -6,7 +6,7 @@ writes them into the program's own model: Insurance History records and the plan
 the estimates, so the treatment plan shows what the patient will owe: nothing when no limit is met, the fee (less a PPO
 write-off) for a line over its limit. This is the design of the program's part: what staff see and do.
 
-## Status: designed 2026-12-20, not built
+## Status: designed 2026-12-20, confirmed by the owner 2026-12-20, building for 0.5.2
 
 - **The API's part** is designed in OpenPMS-Dental-API-Service `docs/delta-history-frequencies.md` (section 16 is this
   document's brief, section 17 the owner's answers); the specification is OpenPMS-Dental-API c292bee and 29015f8:
@@ -16,9 +16,8 @@ write-off) for a line over its limit. This is the design of the program's part: 
   `PreferencesTreatPlan`, the settings `Workflow.PayerHistory.*`. The API builds it in packages DF-1 to DF-4, after
   SEAT-DATE ([seat-date-claims.md](seat-date-claims.md)).
 - **The owner's answers for the program's part** were given in the API's session (2026-12-19): asked what the two
-  options for the program meant, and given an explanation, "Leave (a), button now". **Not yet confirmed here**: they
-  are recorded in [owner-questions.md](../decisions/owner-questions.md) once the owner confirms them, and nothing is
-  built before that.
+  options for the program meant, and given an explanation, "Leave (a), button now". Confirmed here on 2026-12-20 and recorded in
+  [owner-questions.md](../decisions/owner-questions.md); the package ships in release 0.5.2 with SEAT-DATE.
 - **Labels name "the payer"**, never a payer's name: the program is public and practice-neutral, and the alerts' words
   are the API's.
 
@@ -91,7 +90,8 @@ API, the program is as today.
 ## 3. Package and tests
 
 One package, PAYER-FREQ, built against the specification on the fake API once the owner has confirmed section "Status"
-and the API's session says DF-1 to DF-4's operations are final.
+and the API's session says DF-1 to DF-4's operations are final (it did, 2026-12-20: build against the specification
+edad3af or later).
 
 - **Tests** (`OpenPmsApiTests` on the fake API; `WindowChecksTests` for Edit Appointment on the grid at 100% and 150%):
   `OpenTreatPlan` opens the module on the patient, refuses without `TPModule`, a missing patient, an unknown action;
