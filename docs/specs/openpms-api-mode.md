@@ -342,7 +342,9 @@ send an explicit `null` (clearing a job's acting user, its clinic, the alert tas
 written, 3.11); the second keeps what this build does not know (a newer server's fields) for the workflow settings, the calendar and the
 sending switch (a job's `Settings` is already a `JsonElement` in the generated `WorkflowJob`, so jobs are read typed). (3) `ApiException`
 carries the problem's field errors (`Problem.errors`: at most 50, each field name of at most 200 characters of `A-Za-z0-9_.[]`, its message
-cleaned and cut to 300), for the message shown; they are never logged. Typed classes stay the rule for everything else. One fix in
+cleaned and cut to 300, its code when of `a-z0-9_`), for the message shown; the log names them by field and code only, never their
+messages (`ApiException.ToLogLine`: `fields=Claim.ClinicNum:invalid_key`, at most 10; added after release 0.5.1, when a `400` on Edit Claim's
+save logged no field). Edit Claim's writes show them under the refusal's title (`ClaimsAreaRouted.GetFieldErrorLines`). Typed classes stay the rule for everything else. One fix in
 `ApiConnection.GetSession`: the session is opened outside the connection's lock (opening is network I/O, up to the time-out against a server
 that is down, and log off takes the same lock on the UI thread), with a sign-in generation number, so an open that started before a log off
 cannot leave a session for the next user.

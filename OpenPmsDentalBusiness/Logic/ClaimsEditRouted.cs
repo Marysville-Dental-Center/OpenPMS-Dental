@@ -195,7 +195,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			catch(ApiException ex) {
 				ApiLog.Write("CLAIMS-MOVE: saveClaimEdit for claim "+claim.ClaimNum.ToString(CultureInfo.InvariantCulture)+" refused: "+ex.ToLogLine());
-				errorText=ClaimsAreaRouted.GetUserText(ex);
+				errorText=ClaimsAreaRouted.GetUserText(ex)+ClaimsAreaRouted.GetFieldErrorLines(ex);
 				return false;
 			}
 			if(claimApi==null) {
@@ -217,7 +217,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			catch(ApiException ex) {
 				ApiLog.Write("CLAIMS-MOVE: splitClaim for claim "+claimOriginal.ClaimNum.ToString(CultureInfo.InvariantCulture)+" refused: "+ex.ToLogLine());
-				errorText=ClaimsAreaRouted.GetUserText(ex);
+				errorText=ClaimsAreaRouted.GetUserText(ex)+ClaimsAreaRouted.GetFieldErrorLines(ex);
 				return null;
 			}
 			long claimNumNew=claimSplitResult.NewClaim.ClaimNum??0;
@@ -255,7 +255,7 @@ namespace OpenPmsDentalBusiness {
 			catch(ApiException ex) {
 				ApiLog.Write("CLAIMS-MOVE: saveClaimProc for claim procedure "+claimProc.ClaimProcNum.ToString(CultureInfo.InvariantCulture)+" refused: "
 					+ex.ToLogLine());
-				errorText=ClaimsAreaRouted.GetUserText(ex);
+				errorText=ClaimsAreaRouted.GetUserText(ex)+ClaimsAreaRouted.GetFieldErrorLines(ex);
 				return false;
 			}
 		}
@@ -273,7 +273,7 @@ namespace OpenPmsDentalBusiness {
 			catch(ApiException ex) {
 				ApiLog.Write("CLAIMS-MOVE: deleteClaimProc for claim procedure "+claimProc.ClaimProcNum.ToString(CultureInfo.InvariantCulture)+" refused: "
 					+ex.ToLogLine());
-				errorText=ClaimsAreaRouted.GetUserText(ex);
+				errorText=ClaimsAreaRouted.GetUserText(ex)+ClaimsAreaRouted.GetFieldErrorLines(ex);
 				return false;
 			}
 		}
@@ -290,7 +290,7 @@ namespace OpenPmsDentalBusiness {
 			catch(ApiException ex) {
 				ApiLog.Write("CLAIMS-MOVE-13: updateClaimProc ("+context+") for claim procedure "+claimProcNum.ToString(CultureInfo.InvariantCulture)
 					+" refused: "+ex.ToLogLine());
-				errorText=ClaimsAreaRouted.GetUserText(ex);
+				errorText=ClaimsAreaRouted.GetUserText(ex)+ClaimsAreaRouted.GetFieldErrorLines(ex);
 				return false;
 			}
 		}

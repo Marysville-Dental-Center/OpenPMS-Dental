@@ -15,7 +15,7 @@ namespace OpenPmsDentalBusiness.Api {
 		public string RequestId { get; }
 		///<summary>Seconds the server asked to wait (Retry-After), or null.</summary>
 		public int? RetryAfterSeconds { get; }
-		///<summary>The problem's field errors (API-2, 3.7.1): at most ApiFieldError.MaxCount, cleaned; for the message shown, never logged.</summary>
+		///<summary>The problem's field errors (API-2, 3.7.1): at most ApiFieldError.MaxCount, cleaned; shown with their messages, logged by field and code only (ToLogLine).</summary>
 		public IReadOnlyList<ApiFieldError> FieldErrors { get; internal set; }=Array.Empty<ApiFieldError>();
 		///<summary>API-SESSION-END (docs/specs/openpms-api-mode.md, 3.14): how the session ended, as a refused refreshAuthSession says it with code
 		///session_ended (AuthRefreshRefused.EndedReason: Idle, Expired, SignedOut, Revoked, RefreshReused, ClientRevoked), kept only when short and
@@ -41,10 +41,28 @@ namespace OpenPmsDentalBusiness.Api {
 			RetryAfterSeconds=retryAfterSeconds;
 		}
 
-		///<summary>The line for the log: operation, status, code and request ID; never a token, a body, a detail or a path.</summary>
+		///<summary>The most field errors ToLogLine names; the rest are counted.</summary>
+		public const int LogFieldErrorsMax=10;
+
+		///<summary>The line for the log: operation, status, code and request ID, then the field errors by field and code ("fields=Claim.ClinicNum:invalid_key");
+		///never a token, a body, a detail, a field error's message or a path.</summary>
 		public string ToLogLine() {
 			return OperationId+": status="+Status+" code="+(Code==""?"-":Code)+(EndedReason==""?"":" reason="+EndedReason)
-				+" request="+(RequestId==""?"-":RequestId)+" ("+GetType().Name+")";
+				+" request="+(RequestId==""?"-":RequestId)+GetFieldErrorsLogText()+" ("+GetType().Name+")";
+		}
+
+		///<summary>" fields=Field:code,..." (at most LogFieldErrorsMax, then "+n more"), "" when the problem had none. A field name is already of
+		///A-Za-z0-9_.[] and a code of a-z0-9_ (ApiTransport.GetFieldErrors), so neither can carry patient data; "-" for a field error without a code.</summary>
+		private string GetFieldErrorsLogText() {
+			if(FieldErrors.Count==0) {
+				return "";
+			}
+			List<string> listParts=new List<string>();
+			for(int i=0;i<FieldErrors.Count && i<LogFieldErrorsMax;i++) {
+				listParts.Add(FieldErrors[i].Field+":"+(FieldErrors[i].Code==""?"-":FieldErrors[i].Code));
+			}
+			int countMore=FieldErrors.Count-listParts.Count;
+			return " fields="+string.Join(",",listParts)+(countMore>0 ? " +"+countMore.ToString(System.Globalization.CultureInfo.InvariantCulture)+" more" : "");
 		}
 	}
 
@@ -69,15 +87,18 @@ namespace OpenPmsDentalBusiness.Api {
 		}
 	}
 
-	///<summary>One field error of a problem (Problem.errors): the field as the API names it ("Settings.Steps[1].TemplateNum") and its message.</summary>
+	///<summary>One field error of a problem (Problem.errors): the field as the API names it ("Settings.Steps[1].TemplateNum"), its message, and its
+	///code ("invalid_key"; "" when the API's code was missing or not of a-z0-9_).</summary>
 	public sealed class ApiFieldError {
 		public const int MaxCount=50;
 		public string Field { get; }
 		public string Message { get; }
+		public string Code { get; }
 
-		public ApiFieldError(string field,string message) {
+		public ApiFieldError(string field,string message,string code="") {
 			Field=field;
 			Message=message;
+			Code=code;
 		}
 	}
 

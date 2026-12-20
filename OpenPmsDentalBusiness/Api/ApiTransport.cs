@@ -708,7 +708,8 @@ namespace OpenPmsDentalBusiness.Api {
 		}
 
 		///<summary>The problem's field errors, bounded (API-2, 3.7.1): at most ApiFieldError.MaxCount, a field name of at most 200 characters of
-		///A-Za-z0-9_.[] (others dropped), its message cleaned and cut to 300 characters.</summary>
+		///A-Za-z0-9_.[] (others dropped), its message cleaned and cut to 300 characters, its code kept when of at most 40 characters of a-z0-9_
+		///(else "").</summary>
 		internal static IReadOnlyList<ApiFieldError> GetFieldErrors(Problem? problem) {
 			List<ApiFieldError> listFieldErrors=new List<ApiFieldError>();
 			foreach(FieldError fieldError in problem?.Errors??new List<FieldError>()) {
@@ -719,7 +720,7 @@ namespace OpenPmsDentalBusiness.Api {
 				if(field=="" || field.Length>200 || !field.All(x => (x>='A' && x<='Z') || (x>='a' && x<='z') || (x>='0' && x<='9') || x=='_' || x=='.' || x=='[' || x==']')) {
 					continue;
 				}
-				listFieldErrors.Add(new ApiFieldError(field,CleanText(fieldError!.Message,300)));
+				listFieldErrors.Add(new ApiFieldError(field,CleanText(fieldError!.Message,300),Clean(fieldError.Code,40,isCode:true)));
 			}
 			return listFieldErrors;
 		}
