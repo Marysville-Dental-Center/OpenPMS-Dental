@@ -188,7 +188,7 @@ namespace UiRefreshTests {
 		}
 
 		///<summary>A film: dark, with two or three teeth, a lighter crown and a filling on some; portrait for a periapical, landscape-ish for a bitewing.</summary>
-		private static Bitmap DrawFilm(int seed,bool isPeriapical) {
+		internal static Bitmap DrawFilm(int seed,bool isPeriapical) {
 			int width=isPeriapical ? 300 : 260;
 			int height=isPeriapical ? 400 : 440;
 			Bitmap bitmap=new Bitmap(width,height);

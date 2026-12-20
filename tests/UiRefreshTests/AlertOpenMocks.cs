@@ -283,7 +283,7 @@ namespace UiRefreshTests {
 
 		#region Drawing
 		///<summary>The window's picture with the rectangles outlined and numbered, and the band under it, at the scale.</summary>
-		private static Bitmap DrawWithBand(Bitmap bitmapWindow,List<Rectangle> listRectangles,float scale,string[] arrayLines) {
+		internal static Bitmap DrawWithBand(Bitmap bitmapWindow,List<Rectangle> listRectangles,float scale,string[] arrayLines) {
 			using Font fontBand=new Font("Segoe UI",9.5f*scale);
 			using Font fontTitle=new Font("Segoe UI",10f*scale,FontStyle.Bold);
 			using Font fontNumber=new Font("Segoe UI",9f*scale,FontStyle.Bold);

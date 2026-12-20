@@ -128,3 +128,6 @@ Edit Claim and pick this patient's pages.
 
 Before the build: Edit Claim's Attachments tab before and after, and Attach Images with a bulk check's EOB folder, at 100% and 150%,
 with fictional patients, payers and pages.
+
+Mocks: [primary-eob-mocks](primary-eob-mocks/README.md) (Edit Claim's Attachments tab before and with the Primary EOB button; Attach Images
+before and with a bulk check's EOB folder, at 100% and 150%).
