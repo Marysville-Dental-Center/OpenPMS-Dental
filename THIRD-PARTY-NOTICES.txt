@@ -40,7 +40,8 @@ the release checks each one against the package that the program's lock file
 (OpenPmsDental/packages.lock.json) names. Files in the repository's "Required
 dlls" folder that are not listed here are not part of the release (see
 docs/reports/third-party-binaries-audit.md). The MariaDB server, the Visual C++
-runtime and the WebView2 runtime are installed separately and are not shipped.
+runtime and the WebView2 runtime are installed separately and are not shipped
+(pdfium.dll alone carries Microsoft's C runtime linked into it: "PDFium" below).
 The .NET runtime ships with the program, which is self-contained (".NET
 libraries" below), and the setup installs the 64-bit TWAIN data source manager
 into the Windows system folder ("TWAIN" below). DICOM images are read and
@@ -434,6 +435,12 @@ Note:      The PDF renderer that draws the pages of a primary insurance's EOB in
            them: libpng, libtiff and bigint (only with XFA), simdutf (test tools), Skia, V8 and PartitionAlloc
            (turned off). Apache License 2.0 and the FreeType License are compatible with GNU GPL version 3 but not
            with version 2; the program as distributed is conveyed under version 3 (see the top of this file).
+           pdfium.dll also carries Microsoft's C and C++ runtime (the Universal CRT and vcruntime), linked into
+           it statically by the build, as Chromium's Windows builds are: the file imports only KERNEL32, ADVAPI32,
+           GDI32 and USER32. That runtime is part of the compiler that built the file, a System Library in the
+           sense of GNU GPL version 3, section 1, and Microsoft allows programs to distribute it; its source is
+           not open, and it is the one part of a shipped file without published source (owner, 2026-12-19,
+           docs/decisions/owner-questions.md).
 
 --- Component: TWAIN
 Files:     TWAINDSM.dll (x64 and x86), the TWAIN Working Group's data source manager, which the setup installs

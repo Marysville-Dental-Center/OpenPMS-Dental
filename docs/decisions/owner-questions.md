@@ -2305,6 +2305,14 @@ need a stopgap until 0.5.1 (they wait on the work list until then), the owner: "
 build follows its mocks without a separate review, and the owner approves the built gallery with release 0.5.1, which is deployed in one
 step.
 
+## pdfium.dll carries Microsoft's C runtime linked in (2026-12-19)
+
+The licence texts of the libraries compiled into pdfium.dll were added to THIRD-PARTY-NOTICES.txt; the file was then found to carry
+Microsoft's C runtime linked in statically (it imports only KERNEL32, ADVAPI32, GDI32 and USER32), unlike the program's own native library,
+which loads it from Windows. Asked, as a card, whether to accept it (the compiler's runtime, a System Library under GPL v3; Microsoft allows
+programs to ship it; its source is not open), build PDFium ourselves, or drop the PDF page pictures, the owner chose "Accept, state it
+(Recommended)". THIRD-PARTY-NOTICES.txt says so in its opening paragraph and the PDFium entry.
+
 ## The OpenPMS API names the records in its alerts, run items and refusals (2026-12-19)
 
 Relayed from the specification session, where the owner said, of NAMES' rule that no patient names leave the API: "No patient names leave
