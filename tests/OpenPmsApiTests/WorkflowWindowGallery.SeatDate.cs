@@ -138,11 +138,13 @@ namespace OpenPmsApi.Tests {
 				Default=JsonDocument.Parse("14").RootElement.Clone() },JsonValue.Create(14L));
 		}
 
-		///<summary>Fictional carriers, in the program's order (by name); one hidden.</summary>
+		///<summary>Fictional carriers, in the program's order (by name); one hidden. The task priorities too: the program reads every category
+		///from the database, and one the lists do not name is shown read only.</summary>
 		private static ApiSettingReferences SeatDateCarriers() {
 			return ApiSettingReferences.FromLists(new Dictionary<string,List<ApiSettingChoice>> {
 				["Carrier"]=new List<ApiSettingChoice> { new ApiSettingChoice(5,"Contoso Dental"),new ApiSettingChoice(7,"Fabrikam Benefits"),
 					new ApiSettingChoice(9,"Northwind Dental Plan",isHidden:true),new ApiSettingChoice(12,"Tailspin Mutual") },
+				["Definition:TaskPriorities"]=new List<ApiSettingChoice> { new ApiSettingChoice(21,"High"),new ApiSettingChoice(22,"Normal") },
 			});
 		}
 

@@ -99,7 +99,10 @@ before the owner sees it. Not approved yet; no rows of approved.tsv.
 
 Drawn on a connected desktop on 2026-12-20 (before: a clean tree at e3f811f3b with the gallery file added). The audit before the owner's
 review fixed the code groups grid: its Seat codes column, dynamic, came out a few pixels wide with one character a line; it now has a
-fixed 240 (the rest of the grid's 801 inside its scroll bar).
+fixed 240 (the rest of the grid's 801 inside its scroll bar). The settings rows with Edit... (a list of records, the code groups, and the
+older list of rows, as the sequence's Steps and the Quiet hours) were held in the program's Panel, whose 1-pixel border inside its size cut
+the button's right and bottom edges; they are held in a plain grid now. The gallery's record lists name the task priorities too: a category
+the lists do not name is shown read only, so "With the priority" was grey in the drawing only.
 
 ## Not done here
 

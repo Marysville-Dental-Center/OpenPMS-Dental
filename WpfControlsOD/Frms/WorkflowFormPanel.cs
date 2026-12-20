@@ -284,12 +284,13 @@ namespace OpenPmsDental {
 				}
 				case WorkflowFieldKind.ReferenceList: {
 					//SEAT-DATE-3: the records' names, as many as fit, every name in the tool tip; Edit... opens Edit Setting.
-					Panel panelRecords=new Panel();
+					//A plain grid: the program's Panel draws a 1-pixel border inside its size, which cut the button's right and bottom edges.
+					System.Windows.Controls.Grid panelRecords=new System.Windows.Controls.Grid();
 					panelRecords.Width=widthField;
 					panelRecords.Height=UiGrid.FIELD_HEIGHT;
 					Label labelSummary=NewLabel("",0,0,widthField-75-UiGrid.LABEL_GAP,UiGrid.FIELD_HEIGHT,isBold:false);
 					SetRecordsSummary(workflowField,labelSummary);
-					panelRecords.Items.Add(labelSummary);
+					panelRecords.Children.Add(labelSummary);
 					_dictRowsLabels[workflowField]=labelSummary;
 					Button button=new Button();
 					button.Text="Edit...";
@@ -300,17 +301,18 @@ namespace OpenPmsDental {
 					button.VerticalAlignment=VerticalAlignment.Top;
 					button.IsEnabled=isEditable;
 					button.Click+=(sender,e) => EditReferenceList(workflowField);
-					panelRecords.Items.Add(button);
+					panelRecords.Children.Add(button);
 					return panelRecords;
 				}
 				case WorkflowFieldKind.Rows:
 				case WorkflowFieldKind.ProcedureCodeGroups: {
-					Panel panelRows=new Panel();
+					//A plain grid: the program's Panel draws a 1-pixel border inside its size, which cut the button's right and bottom edges.
+					System.Windows.Controls.Grid panelRows=new System.Windows.Controls.Grid();
 					panelRows.Width=widthField;
 					panelRows.Height=UiGrid.FIELD_HEIGHT;
 					Label labelSummary=NewLabel("",0,0,widthField-75-UiGrid.LABEL_GAP,UiGrid.FIELD_HEIGHT,isBold:false);
 					labelSummary.Text=GetRowsSummary(workflowField,labelSummary.Width);
-					panelRows.Items.Add(labelSummary);
+					panelRows.Children.Add(labelSummary);
 					_dictRowsLabels[workflowField]=labelSummary;
 					Button button=new Button();
 					button.Text=isEditable ? "Edit..." : "View...";
@@ -326,7 +328,7 @@ namespace OpenPmsDental {
 						}
 						EditRows(workflowField,isEditable);
 					};
-					panelRows.Items.Add(button);
+					panelRows.Children.Add(button);
 					return panelRows;
 				}
 			}
