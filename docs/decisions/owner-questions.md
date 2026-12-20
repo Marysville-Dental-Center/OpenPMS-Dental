@@ -2320,7 +2320,8 @@ The owner: "program refers to claim numbers, but it's hard for staff to figure o
 alerts", then "not limited to alerts, look broarder. Make it easier for staff to connect things. based on ID is not ideal". Asked on cards
 how a claim is named: "Patient name, Date of service, Carrier and which insurance, Claim amount and status"; whether the internal number
 still shows: "In the details only (Recommended)"; whether a named claim opens: "Yes, double-click opens"; mocks or build: "Build it".
-Design: [record-names.md](../specs/record-names.md).
+Design: [record-names.md](../specs/record-names.md). Built in a3aac03c5; the gallery G-NAMES (the Alerts window before and after, at 100%
+and 150%), asked on a card: "Approve".
 
 ## FB-4e: G-FB4E approved; no fix release (2026-12-19)
 
