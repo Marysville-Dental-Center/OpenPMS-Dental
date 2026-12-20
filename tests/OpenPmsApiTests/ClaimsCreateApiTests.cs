@@ -289,5 +289,26 @@ namespace OpenPmsApi.Tests {
 			Assert.IsFalse(exRefused.ToString().Contains("Sampleton"),"nor anything a crash report writes of it");
 			Assert.AreEqual("Prefix: "+text,((B.ClaimsAreaFailedException)exRefused).GetUserText(),"the message box names the claim");
 		}
+
+		[TestMethod]
+		public void Refusal_AWithheldName_TheClaimByItsKindAlone_NeverReadFromTheDatabase() {
+			//NAMES-WITHHELD (docs/specs/record-names.md, section 8): Problem.references[].withheld, the name left out on purpose (a clinic the user is
+			//restricted from, a permission): the message box shows the record by its kind, and the program reads no name of its own.
+			Fake.Answer("cancelNewClaim",call => {
+				FakeAnswer fakeAnswer=FakeClaimsApi.Problem(409,"payment_entered","Not allowed to cancel claim 81: an insurance payment was entered.",null);
+				JsonNode problem=JsonNode.Parse(fakeAnswer.Body)!;
+				problem["references"]=JsonNode.Parse("[{\"kind\":\"Claim\",\"num\":81,\"text\":\"claim 81\",\"withheld\":true}]");
+				fakeAnswer.Body=problem.ToJsonString();
+				return fakeAnswer;
+			});
+			ApiException ex=Assert.ThrowsExactly<ApiException>(() => ApiClaims.CancelNewClaim(81));
+			Assert.IsTrue(ex.References.Single().IsWithheld);
+			string text=B.ClaimsAreaRouted.GetUserText(ex,x => {
+				Assert.Fail("a withheld record is not read from the database");
+				return B.RecordNameBook.Empty;
+			});
+			Assert.AreEqual("Not allowed to cancel the claim: an insurance payment was entered.\r\nNumbers: claim 81.",text);
+			Assert.AreEqual("Not allowed to cancel claim 81: an insurance payment was entered.",B.ClaimsAreaRouted.GetPlainText(ex));
+		}
 	}
 }

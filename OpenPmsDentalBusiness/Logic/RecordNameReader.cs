@@ -33,7 +33,7 @@ namespace OpenPmsDentalBusiness {
 			List<long> listPatNums=Nums(listRecords,RecordKind.Patient)
 				.Concat(listClaims.Select(x => x.PatNum)).Concat(listAppointments.Select(x => x.PatNum)).Concat(listProcedures.Select(x => x.PatNum))
 				.Concat(listPayments.Select(x => x.PatNum)).Where(x => x>0).Distinct().ToList();
-			List<Patient>? listPatients=Try(RecordKind.Patient,() => Patients.GetLimForPats(listPatNums));
+			List<Patient>? listPatients=Try(RecordKind.Patient,() => Patients.GetLimForPats(listPatNums,doIncludeClinicNum:true));
 			if(listPatients!=null) {
 				dictPatients=listPatients.GroupBy(x => x.PatNum).ToDictionary(x => x.Key,x => x.First());
 			}
@@ -52,7 +52,7 @@ namespace OpenPmsDentalBusiness {
 					string carrierName=insPlan==null ? "" : Try(RecordKind.Carrier,() => Carriers.GetName(insPlan.CarrierNum))??"";
 					recordNameBook.Add(RecordNames.GetClaimName(new ClaimNameFacts { ClaimNum=claim.ClaimNum,PatNum=claim.PatNum,
 						PatientName=GetPatientName(claim.PatNum),DateService=claim.DateService,ClaimType=claim.ClaimType??"",CarrierName=carrierName,
-						ClaimFee=claim.ClaimFee,ClaimStatus=claim.ClaimStatus??"",DateSent=claim.DateSent,DateReceived=claim.DateReceived }));
+						ClaimFee=claim.ClaimFee,ClaimStatus=claim.ClaimStatus??"",DateSent=claim.DateSent,DateReceived=claim.DateReceived }).WithClinic(claim.ClinicNum));
 				}
 			}
 			foreach(long patNum in Nums(listRecords,RecordKind.Patient)) {
@@ -60,17 +60,18 @@ namespace OpenPmsDentalBusiness {
 					break;
 				}
 				recordNameBook.Add(dictPatients.ContainsKey(patNum)
-					? RecordNames.GetPlainName(RecordKind.Patient,patNum,GetPatientName(patNum),patNum) : RecordNames.GetGone(RecordKind.Patient,patNum));
+					? RecordNames.GetPlainName(RecordKind.Patient,patNum,GetPatientName(patNum),patNum).WithClinic(dictPatients[patNum].ClinicNum)
+					: RecordNames.GetGone(RecordKind.Patient,patNum));
 			}
 			AddEach(recordNameBook,Nums(listRecords,RecordKind.Appointment),RecordKind.Appointment,listAppointments,x => x.AptNum,
-				x => RecordNames.GetAppointmentName(x.AptNum,GetPatientName(x.PatNum),x.AptDateTime,x.PatNum));
+				x => RecordNames.GetAppointmentName(x.AptNum,GetPatientName(x.PatNum),x.AptDateTime,x.PatNum).WithClinic(x.ClinicNum));
 			AddEach(recordNameBook,Nums(listRecords,RecordKind.Procedure),RecordKind.Procedure,listProcedures,x => x.ProcNum,
 				x => RecordNames.GetProcedureName(x.ProcNum,ProcedureCodes.GetStringProcCode(x.CodeNum,doThrowIfMissing:false),Tooth.Display(x.ToothNum),
-					Tooth.SurfTidyForDisplay(x.Surf,x.ToothNum),x.ProcDate,GetPatientName(x.PatNum),x.PatNum));
+					Tooth.SurfTidyForDisplay(x.Surf,x.ToothNum),x.ProcDate,GetPatientName(x.PatNum),x.PatNum).WithClinic(x.ClinicNum));
 			AddEach(recordNameBook,Nums(listRecords,RecordKind.Task),RecordKind.Task,listTasks,x => x.TaskNum,
 				x => RecordNames.GetTaskName(x.TaskNum,x.Descript,x.ObjectType==TaskObjectType.Patient ? x.KeyNum : 0));
 			AddEach(recordNameBook,Nums(listRecords,RecordKind.Payment),RecordKind.Payment,listPayments,x => x.PayNum,
-				x => RecordNames.GetPaymentName(x.PayNum,GetPatientName(x.PatNum),x.PayAmt,x.PayDate,x.PatNum));
+				x => RecordNames.GetPaymentName(x.PayNum,GetPatientName(x.PatNum),x.PayAmt,x.PayDate,x.PatNum).WithClinic(x.ClinicNum));
 			List<long> listEtransNums=Nums(listRecords,RecordKind.Era);
 			if(listEtransNums.Count>0) {
 				List<Etrans>? listEtrans=Try(RecordKind.Era,() => Etranss.GetMany(listEtransNums.ToArray()));
@@ -97,10 +98,21 @@ namespace OpenPmsDentalBusiness {
 			return recordNameBook;
 		}
 
-		///<summary>NAMES-API (record-names.md, section 8): Read, with each record the signed-in user may not see by the permission its window checks
-		///named by its kind alone (RecordNames.HideUnseen), as the OpenPMS API leaves out the name of such a record. The screens' reader.</summary>
+		///<summary>NAMES-API (record-names.md, section 8): Read, with each record the signed-in user may not see by the permission its window checks,
+		///or (NAMES-WITHHELD) in a clinic the user is restricted from, named by its kind alone (RecordNames.HideUnseen), as the OpenPMS API
+		///withholds the name of such a record. The screens' reader.</summary>
 		public static RecordNameBook ReadAsSeen(IEnumerable<(RecordKind kind,long num)> enumerableRecords) {
-			return RecordNames.HideUnseen(Read(enumerableRecords),x => Security.IsAuthorized(x,suppressMessage:true));
+			return RecordNames.HideUnseen(Read(enumerableRecords),x => Security.IsAuthorized(x,suppressMessage:true),GetClinicNumsSeen(Security.CurUser));
+		}
+
+		///<summary>NAMES-WITHHELD: the clinics whose records the user sees by name (RecordNames.GetClinicNumsSeen); null, no restriction (clinics off,
+		///a user not restricted, or no user signed in, whom the permission check already refuses).</summary>
+		public static List<long>? GetClinicNumsSeen(Userod? userod) {
+			if(userod==null || !PrefC.HasClinicsEnabled || !userod.ClinicIsRestricted || userod.ClinicNum==0) {
+				return null;
+			}
+			return RecordNames.GetClinicNumsSeen(hasClinicsEnabled:true,isClinicRestricted:true,userod.ClinicNum,
+				Clinics.GetForUserod(userod).Select(x => x.ClinicNum));
 		}
 
 		///<summary>A delivery's or a mailing's name with the claim it sends, when the screen knows the claim (an alert's ActionKeys.ClaimNum); not one

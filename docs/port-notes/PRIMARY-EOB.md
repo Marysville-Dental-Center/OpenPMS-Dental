@@ -53,7 +53,11 @@ For release 0.5.1. No schema change; the generated API client is unchanged (the 
   HarfBuzz, Anti-Grain Geometry, the LLVM Exceptions), with the FreeType and IJG credit lines (also in NOTICE). The list comes from
   PDFium's build files for this build's arguments, each library checked in the file by its strings or tables; libpng, libtiff, bigint
   and simdutf, which pdfium-binaries' licence folder or PDFium's tree also name, are not in it. `ReleaseIdentityTests` checks the
-  licence texts and the libraries.
+  licence texts and the libraries. pdfium.dll also carries Microsoft's C runtime linked in, which the notices state (the owner's
+  decision of 2026-12-19).
+- **The EOB in a mailing's packet (done):** a secondary claim's mailing whose contents include the primary EOB (`Eob`, specification
+  `90f10ed`) names it in Claims to Send's Packet column ("Claim form, EOB; 2 pages"; `OpenPmsApiClaimsToSend.GetPacketText`,
+  `MailingsApiTests`).
 - **Docs:** the how-tos [Attach images to a claim](../how-to/attach-images-to-a-claim.md#attach-the-primary-insurances-eob-to-a-secondary-claim)
   (with `howto-primary-eob.png`) and [Send claims through the OpenPMS API](../how-to/send-claims-through-the-openpms-api.md#attachments),
   the release notes, the roadmap, [ui-organization.md](../specs/ui-organization.md) row 71, [building.md](../develop/building.md).

@@ -28,8 +28,8 @@ Records named the way staff know them ([design](../specs/record-names.md), [how-
   details end with the numbers, for support. Double-click a name in the details to open it.
 - **The Workflow window** shows what each run item is about (About column) and opens it on a double-click.
 - **The OpenPMS API names the records** in its alerts, run items and refusals, so the program shows them without reading the practice
-  database; with an older API it names them itself. A record you may not open shows by its kind ("the claim"). Names are never written to
-  a log or a crash report.
+  database; with an older API it names them itself. A record you may not open, or of a clinic you are restricted from, shows by its kind
+  ("the claim"). Names are never written to a log or a crash report.
 - **The program's own messages and notes** name patients, claims, plans, task lists and supply orders instead of their numbers (the ERA
   auto split's notes, skipped statements, the e-mail duplicate message, image recovery, Predetermination Setup, Supply Stock, the plan merge
   warning, the camera bar, CRM's patient match).

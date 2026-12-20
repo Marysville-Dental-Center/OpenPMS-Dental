@@ -68,15 +68,27 @@ names in refusals" (record-names.md, section 8).
   `Fast` a setting per kind through updateSpeechSettings, `DoneHere` and `DoneHereQuote` on a procedures item), which no operation of the
   client reaches yet; they wait for SCRIBE-1 and SCRIBE-4.
 - **Shown in place of the words:** an alert's, a run item's and a refusal's reference with a name is shown by it, and the practice database
-  is not read for it (`RecordNameText.ReadNames`, `RecordNames.GetFromApi`). Without a name (an older API, a record the user may not see, no
-  name) the program names the record, and names a record the user may not see by its kind alone (`RecordNameReader.ReadAsSeen`,
-  `RecordNames.HideUnseen`). Double-click opens are unchanged.
+  is not read for it (`RecordNameText.ReadNames`, `RecordNames.GetFromApi`). A name the API withheld (below) shows the record by its kind
+  and is not read either. Without either (an older API, no name) the program names the record, and names a record the user may not see by
+  its kind alone (`RecordNameReader.ReadAsSeen`, `RecordNames.HideUnseen`). Double-click opens are unchanged.
 - **Logs:** an exception's message keeps numbers only (`ClaimsAreaRouted.GetPlainText`), so a crash report or a log never has a name; the
   windows that show a `ClaimsAreaFailedException` (Merge Providers, Merge Referrals, Insurance History) name the records with its
   `GetUserText()`.
 - **Tests:** `RecordNamesTests`: the API's name in the row and the details without a read, no name or a bad one read by the program, a
   hidden record by its kind, a run item's API name, and the source check that no named text reaches an exception's message or a log line;
   `ClaimsCreateApiTests.Refusal_TheApisNames_InTheMessageBox_NeverInTheLogOrTheException`.
+- **A withheld name (0.5.1):** the pin to OpenPMS-Dental-API 78577c9 (from 1751e4f): `RecordReference.Withheld` and
+  `Problem.references[].withheld` (78577c9), generated as `ApiRecordReference.Withheld`, `ProblemReferencesItem.Withheld` and
+  `AuthRefreshRefusedReferencesItem.Withheld`; nothing else in the generated client changed. The specification's other changes between the
+  two pins: `RecordReference.Name`'s description names a patient as Open Dental's lists do (2cf6966, descriptions only), and
+  `SpeechDraftQuote`'s required list names `Start`, the property it defines, in place of `Time`, which it never defined (f08e96b; a
+  correction, not additive in form, and no operation of the client reaches it yet). A withheld name is shown by the record's kind alone and
+  never read from the practice database (`RecordNames.GetFromApi`, `RecordNameText.FromApi`, `RecordReference.IsWithheld`).
+- **The clinic rule:** the program's own names also hide by clinic as the API does (`RecordName.ClinicNum`, `RecordNames.HideUnseen` with
+  the clinics seen, `RecordNames.GetClinicNumsSeen`, `RecordNameReader.GetClinicNumsSeen`; record-names.md, section 8).
+- **Tests:** `RecordNamesTests.Alerts_AWithheldName_ByItsKindAlone_NeverReadFromTheDatabase_NotOpened`,
+  `ClinicRestricted_TheProgramsName_HiddenForAnotherClinic_ClinicZeroIsEveryones`, `ClinicNumsSeen_ClinicsOff_NotRestricted_OrNoClinic_NoRestriction`;
+  `ClaimsCreateApiTests.Refusal_AWithheldName_TheClaimByItsKindAlone_NeverReadFromTheDatabase`.
 
 ## Known limits
 

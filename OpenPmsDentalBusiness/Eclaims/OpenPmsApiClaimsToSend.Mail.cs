@@ -62,6 +62,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					"Images" => "images",
 					"Narrative" => "narrative",
 					"CoverLetter" => "cover letter",
+					"Eob" => "EOB",
 					"Label" => "label",
 					_ => "",
 				};

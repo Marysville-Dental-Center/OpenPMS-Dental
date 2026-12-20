@@ -325,7 +325,7 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			if((workflowRunItem.PatNum??0)>0) {
 				listKeys.Add((RecordKind.Patient,workflowRunItem.PatNum!.Value));
 			}
-			List<RecordReference> listReferencesApi=RecordNameText.FromApi(workflowRunItem.References?.Select(x => ((string?)x.Kind,x.Num,(string?)x.Text,x.Name)),
+			List<RecordReference> listReferencesApi=RecordNameText.FromApi(workflowRunItem.References?.Select(x => ((string?)x.Kind,x.Num,(string?)x.Text,x.Name,x.Withheld)),
 				workflowRunItem.ReasonDetail);
 			return RecordNameText.Combine(listReferencesApi,workflowRunItem.ReasonDetail,listKeys);
 		}

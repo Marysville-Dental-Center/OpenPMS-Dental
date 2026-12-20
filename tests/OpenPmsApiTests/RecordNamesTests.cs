@@ -257,6 +257,82 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
+		public void Alerts_AWithheldName_ByItsKindAlone_NeverReadFromTheDatabase_NotOpened() {
+			//NAMES-WITHHELD (record-names.md, section 8): RecordReference.Withheld, the API left the name out on purpose; a name beside it is ignored.
+			foreach(string text in new[] { "claim 1234","claim 9999" }) {//the second's words are not in the text: kept without words, the key not read
+				WorkflowAlert workflowAlert=AlertNamedByApi(NameApiClaim);
+				workflowAlert.References![0].Text=text;
+				workflowAlert.References[0].Withheld=true;
+				RecordReference recordReference=AlertList.GetReferences(workflowAlert).Single();
+				Assert.IsTrue(recordReference.IsWithheld);
+				Assert.IsNull(recordReference.Name,"a withheld name is never shown");
+				Assert.AreEqual(text=="claim 1234" ? text : "",recordReference.Text);
+				RecordNameBook recordNameBook=AlertList.ReadNames(new[] { workflowAlert },x => {
+					Assert.Fail("a withheld record is not read: "+string.Join(", ",x));
+					return RecordNameBook.Empty;
+				});
+				RecordName recordName=recordNameBook.Get(RecordKind.Claim,1234)!;
+				Assert.AreEqual("the claim",recordName.Full);
+				Assert.IsFalse(RecordNameOpen.CanOpen(recordName),"not opened as a name");
+				Assert.AreEqual("the claim",RecordNames.HideUnseen(recordNameBook,x => true).Get(RecordKind.Claim,1234)!.Full,"kept as the API withheld it");
+				List<AlertListRow> listRows=AlertList.GetRows(new List<AlertItem>(),new List<AlertRead>(),new[] { workflowAlert },x => "",null,recordNameBook);
+				RecordNamedText recordNamedText=AlertList.GetNamedDetail(listRows[0],WorkflowTime.Utc,x => "",null,recordNameBook);
+				Assert.IsFalse(recordNamedText.Text.Contains("Sampleton"));
+				if(text=="claim 1234") {
+					StringAssert.Contains(recordNamedText.Text,"Click Open to follow up the claim in Edit Claim: it is unpaid.");
+				}
+				StringAssert.EndsWith(recordNamedText.Text,"Numbers: claim 1234.");
+				Assert.IsFalse(recordNamedText.ListSpans.Any(x => RecordNameOpen.CanOpen(x.RecordName)));
+			}
+		}
+
+		private static RecordNameBook BookWithClinics() {
+			RecordNameBook recordNameBook=new RecordNameBook();
+			RecordName recordNameClaim=RecordNames.GetClaimName(Facts()).WithClinic(3);
+			recordNameBook.Add(recordNameClaim);
+			recordNameBook.Add(RecordNames.GetPlainName(RecordKind.Patient,2,"Sampleton, Alex",2).WithClinic(0));
+			recordNameBook.Add(RecordNames.GetProcedureName(55,"D2391","30","O",new DateTime(2026,6,30),"Sampleton, Alex",2).WithClinic(4));
+			recordNameBook.Add(RecordNames.GetAppointmentName(301,"Sampleton, Alex",new DateTime(2026,12,21,10,0,0),2).WithClinic(3));
+			recordNameBook.Add(RecordNames.GetPaymentName(40,"Sampleton, Alex",120,new DateTime(2026,12,1),2).WithClinic(5));
+			recordNameBook.Add(RecordNames.GetSendingName(RecordKind.Delivery,12,recordNameClaim));
+			recordNameBook.Add(RecordNames.GetTaskName(88,"Call the payer about the crown",2));
+			return recordNameBook;
+		}
+
+		[TestMethod]
+		public void ClinicRestricted_TheProgramsName_HiddenForAnotherClinic_ClinicZeroIsEveryones() {
+			//NAMES-WITHHELD (record-names.md, section 8): the fallback hides by clinic as the API withholds by it.
+			RecordNameBook recordNameBook=RecordNames.HideUnseen(BookWithClinics(),x => true,new long[] { 4 });
+			Assert.AreEqual("the claim",recordNameBook.Get(RecordKind.Claim,1234)!.Full,"clinic 3: another clinic");
+			Assert.IsFalse(RecordNameOpen.CanOpen(recordNameBook.Get(RecordKind.Claim,1234)));
+			Assert.AreEqual("the appointment",recordNameBook.Get(RecordKind.Appointment,301)!.Full);
+			Assert.AreEqual("the payment",recordNameBook.Get(RecordKind.Payment,40)!.Full);
+			Assert.AreEqual("the delivery",recordNameBook.Get(RecordKind.Delivery,12)!.Full,"a delivery by its claim's clinic");
+			Assert.AreEqual("Sampleton, Alex",recordNameBook.Get(RecordKind.Patient,2)!.Full,"clinic 0 is everyone's");
+			StringAssert.StartsWith(recordNameBook.Get(RecordKind.Procedure,55)!.Full,"the procedure D2391","the user's own clinic");
+			StringAssert.StartsWith(recordNameBook.Get(RecordKind.Task,88)!.Full,"the task","a kind without a clinic");
+			RecordNameBook recordNameBookAll=RecordNames.HideUnseen(BookWithClinics(),x => true,null);
+			Assert.IsTrue(recordNameBookAll.GetAll().All(x => x.IsFound),"no restriction: every name shown");
+			StringAssert.StartsWith(RecordNames.HideUnseen(BookWithClinics(),x => true,new long[] { 3 }).Get(RecordKind.Delivery,12)!.Full,
+				"the delivery of the claim of Sampleton, Alex");
+			Assert.AreEqual("the procedure",RecordNames.HideUnseen(BookWithClinics(),x => x!=EnumPermType.ChartModule,new long[] { 4 })
+				.Get(RecordKind.Procedure,55)!.Full,"the permission still applies in the user's clinic");
+			RecordNameBook recordNameBookApi=new RecordNameBook();
+			recordNameBookApi.Add(RecordNames.GetFromApi(new RecordReference(RecordKind.Claim,1234,"claim 1234",NameApiClaim))!);
+			Assert.AreEqual(NameApiClaim,RecordNames.HideUnseen(recordNameBookApi,x => true,new long[] { 4 }).Get(RecordKind.Claim,1234)!.Full,
+				"the API's name is kept: the API applied its own clinic rule");
+		}
+
+		[TestMethod]
+		public void ClinicNumsSeen_ClinicsOff_NotRestricted_OrNoClinic_NoRestriction() {
+			Assert.IsNull(RecordNames.GetClinicNumsSeen(hasClinicsEnabled:false,isClinicRestricted:true,2,new long[] { 2,4 }),"clinics off (EasyNoClinics)");
+			Assert.IsNull(RecordNames.GetClinicNumsSeen(hasClinicsEnabled:true,isClinicRestricted:false,2,new long[] { 2,4 }),"not restricted");
+			Assert.IsNull(RecordNames.GetClinicNumsSeen(hasClinicsEnabled:true,isClinicRestricted:true,0,new long[] { 4 }),"no clinic of their own");
+			CollectionAssert.AreEquivalent(new long[] { 2,4,6 },RecordNames.GetClinicNumsSeen(hasClinicsEnabled:true,isClinicRestricted:true,2,new long[] { 4,6,2 }),
+				"their clinic and their userclinic rows");
+		}
+
+		[TestMethod]
 		public void WorkflowRunItem_TheApisName_InTheDetailAndAbout() {
 			WorkflowRunItem workflowRunItem=new WorkflowRunItem { ClaimNum=1234,ReasonDetail="claim 1234 was sent.",
 				References=new List<ApiRecordReference> { new ApiRecordReference { Kind="Claim",Num=1234,Text="claim 1234",Name=NameApiClaim } } };

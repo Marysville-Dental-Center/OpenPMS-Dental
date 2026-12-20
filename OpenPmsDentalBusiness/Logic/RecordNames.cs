@@ -40,12 +40,17 @@ namespace OpenPmsDentalBusiness {
 		///in place of Text without reading the practice database; null when the API sent none (an older API, a record the user may not see, a
 		///reference of the program's own). Patient data: shown only, never logged or stored.</summary>
 		public string? Name { get; }
+		///<summary>NAMES-WITHHELD (record-names.md, section 8): the OpenPMS API left the name out on purpose (RecordReference.Withheld: a record the
+		///user may not see by permission or clinic, a patient's token, a shared device); the record is shown by its kind alone and the program reads
+		///no name of its own. Name is then null.</summary>
+		public bool IsWithheld { get; }
 
-		public RecordReference(RecordKind recordKind,long num,string text="",string? name=null) {
+		public RecordReference(RecordKind recordKind,long num,string text="",string? name=null,bool isWithheld=false) {
 			Kind=recordKind;
 			Num=num;
 			Text=text??"";
-			Name=string.IsNullOrEmpty(name) ? null : name;
+			IsWithheld=isWithheld;
+			Name=isWithheld || string.IsNullOrEmpty(name) ? null : name;
 		}
 	}
 
@@ -64,9 +69,13 @@ namespace OpenPmsDentalBusiness {
 		public string Subject { get; }
 		///<summary>NAMES-API: named by the OpenPMS API (RecordReference.Name), not read from the practice database; its PatNum is then 0.</summary>
 		public bool IsNamedByApi { get; }
+		///<summary>NAMES-WITHHELD: the clinic of the record the program read (a claim's, a patient's, a procedure's, an appointment's, a payment's; a
+		///delivery's or a mailing's that of its claim), for the clinic rule (RecordNames.HideUnseen); null for a kind without one or a name the API
+		///gave. 0 is everyone's.</summary>
+		public long? ClinicNum { get; }
 
 		public RecordName(RecordKind recordKind,long num,string nameShort,string nameFull,bool isFound,long patNum=0,string? subject=null,
-			bool isNamedByApi=false)
+			bool isNamedByApi=false,long? clinicNum=null)
 		{
 			Kind=recordKind;
 			Num=num;
@@ -76,6 +85,12 @@ namespace OpenPmsDentalBusiness {
 			PatNum=patNum;
 			Subject=subject??nameShort;
 			IsNamedByApi=isNamedByApi;
+			ClinicNum=clinicNum;
+		}
+
+		///<summary>NAMES-WITHHELD: the same name with the clinic of the record it was read from.</summary>
+		public RecordName WithClinic(long clinicNum) {
+			return new RecordName(Kind,Num,Short,Full,IsFound,PatNum,Subject,IsNamedByApi,clinicNum);
 		}
 	}
 
@@ -145,8 +160,12 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>NAMES-API (record-names.md, section 8): the name the OpenPMS API gave a reference, as the program's own would be: the same words
 		///in the list and the details, the subject without its leading words ("the claim of"), a record the API names gone ("a deleted claim") not
-		///opened. Null when the reference has no name.</summary>
+		///opened. NAMES-WITHHELD: a name the API withheld (RecordReference.IsWithheld), the record by its kind alone ("the claim"), not opened, as
+		///the API's own: the program reads no name for it. Null when the reference has no name and none was withheld.</summary>
 		public static RecordName? GetFromApi(RecordReference recordReference) {
+			if(recordReference.IsWithheld) {
+				return GetKindOnly(recordReference.Kind,recordReference.Num,isNamedByApi:true);
+			}
 			string? name=recordReference.Name;
 			if(string.IsNullOrEmpty(name)) {
 				return null;
@@ -177,10 +196,11 @@ namespace OpenPmsDentalBusiness {
 			return subject;
 		}
 
-		///<summary>NAMES-API: a record the user may not see, by its kind alone ("the claim"): not opened, its number kept for the Numbers line.</summary>
-		public static RecordName GetKindOnly(RecordKind recordKind,long num) {
+		///<summary>NAMES-API: a record the user may not see, by its kind alone ("the claim"): not opened, its number kept for the Numbers line.
+		///isNamedByApi: the OpenPMS API withheld its name (NAMES-WITHHELD).</summary>
+		public static RecordName GetKindOnly(RecordKind recordKind,long num,bool isNamedByApi=false) {
 			string name=Lans.g("RecordNames","the")+" "+Lans.g("RecordNames",GetKindWord(recordKind));
-			return new RecordName(recordKind,num,name,name,isFound:false);
+			return new RecordName(recordKind,num,name,name,isFound:false,isNamedByApi:isNamedByApi);
 		}
 
 		///<summary>NAMES-API (record-names.md, sections 4 and 8): the permission the window that shows the record checks, which the user needs to see the
@@ -208,23 +228,47 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>NAMES-API: the names the program read, with each record the user may not see (GetPermissionToSee, asked through funcIsAuthorized)
-		///named by its kind alone. A name the OpenPMS API gave is kept: the API has applied its own rule.</summary>
-		public static RecordNameBook HideUnseen(RecordNameBook recordNameBook,Func<EnumPermType,bool> funcIsAuthorized) {
+		///named by its kind alone. NAMES-WITHHELD: also each record of a clinic the user is restricted from (its ClinicNum not 0 and not in
+		///enumerableClinicNumsSeen; null, no clinic restriction: GetClinicNumsSeen), as the OpenPMS API withholds it. A name the OpenPMS API gave
+		///is kept: the API has applied its own rule.</summary>
+		public static RecordNameBook HideUnseen(RecordNameBook recordNameBook,Func<EnumPermType,bool> funcIsAuthorized,
+			IEnumerable<long>? enumerableClinicNumsSeen=null)
+		{
 			RecordNameBook recordNameBookSeen=new RecordNameBook();
 			Dictionary<EnumPermType,bool> dictAuthorized=new Dictionary<EnumPermType,bool>();
+			HashSet<long>? hashSetClinicNumsSeen=enumerableClinicNumsSeen==null ? null : new HashSet<long>(enumerableClinicNumsSeen);
 			foreach(RecordName recordName in recordNameBook.GetAll()) {
-				EnumPermType? enumPermType=GetPermissionToSee(recordName.Kind);
-				if(recordName.IsNamedByApi || enumPermType==null) {
+				if(recordName.IsNamedByApi) {
 					recordNameBookSeen.Add(recordName);
 					continue;
 				}
-				if(!dictAuthorized.TryGetValue(enumPermType.Value,out bool isAuthorized)) {
-					isAuthorized=funcIsAuthorized(enumPermType.Value);
-					dictAuthorized[enumPermType.Value]=isAuthorized;
+				bool isSeen=true;
+				EnumPermType? enumPermType=GetPermissionToSee(recordName.Kind);
+				if(enumPermType!=null) {
+					if(!dictAuthorized.TryGetValue(enumPermType.Value,out isSeen)) {
+						isSeen=funcIsAuthorized(enumPermType.Value);
+						dictAuthorized[enumPermType.Value]=isSeen;
+					}
 				}
-				recordNameBookSeen.Add(isAuthorized ? recordName : GetKindOnly(recordName.Kind,recordName.Num));
+				if(isSeen && hashSetClinicNumsSeen!=null && recordName.ClinicNum!=null && recordName.ClinicNum.Value!=0
+					&& !hashSetClinicNumsSeen.Contains(recordName.ClinicNum.Value))
+				{
+					isSeen=false;
+				}
+				recordNameBookSeen.Add(isSeen ? recordName : GetKindOnly(recordName.Kind,recordName.Num));
 			}
 			return recordNameBookSeen;
+		}
+
+		///<summary>NAMES-WITHHELD (record-names.md, section 8): the clinics whose records a user sees by name, as Clinics.GetForUserod restricts them:
+		///null (no restriction) when clinics are off (PrefC.HasClinicsEnabled false, EasyNoClinics) or the user is not restricted
+		///(ClinicIsRestricted false, or no clinic of their own); else the user's clinic and their userclinic rows. Clinic 0 is everyone's
+		///(HideUnseen). Pure: the caller reads the user and the preference.</summary>
+		public static List<long>? GetClinicNumsSeen(bool hasClinicsEnabled,bool isClinicRestricted,long clinicNumUser,IEnumerable<long> enumerableClinicNumsUser) {
+			if(!hasClinicsEnabled || !isClinicRestricted || clinicNumUser==0) {
+				return null;
+			}
+			return new[] { clinicNumUser }.Concat(enumerableClinicNumsUser).Distinct().ToList();
 		}
 
 		///<summary>A claim: "the claim of Sampleton, Alex, 06/10/2026, Example Dental Benefits (primary), $412.00, Sent 06/12/2026"; a
@@ -365,14 +409,16 @@ namespace OpenPmsDentalBusiness {
 			return new RecordName(recordKind,num,nameClean,nameClean,isFound:true,patNum);
 		}
 
-		///<summary>A delivery or a mailing, named by the claim it sends when that is known ("the delivery of the claim of ..."), else by its kind.</summary>
+		///<summary>A delivery or a mailing, named by the claim it sends when that is known ("the delivery of the claim of ..."), else by its kind; by
+		///its claim's clinic (NAMES-WITHHELD).</summary>
 		public static RecordName GetSendingName(RecordKind recordKind,long num,RecordName? recordNameClaim) {
 			string kind=Lans.g("RecordNames",recordKind==RecordKind.Mailing ? "the mailing" : "the delivery");
 			if(recordNameClaim==null || !recordNameClaim.IsFound) {
 				return new RecordName(recordKind,num,kind,kind,isFound:true);
 			}
 			return new RecordName(recordKind,num,kind+" "+Lans.g("RecordNames","of")+" "+recordNameClaim.Short,
-				kind+" "+Lans.g("RecordNames","of")+" "+recordNameClaim.Full,isFound:true,recordNameClaim.PatNum,recordNameClaim.Subject);
+				kind+" "+Lans.g("RecordNames","of")+" "+recordNameClaim.Full,isFound:true,recordNameClaim.PatNum,recordNameClaim.Subject,
+				clinicNum:recordNameClaim.ClinicNum);
 		}
 
 		///<summary>The first line of a text, cleaned of control characters, at most maxLength characters (an ellipsis when cut).</summary>

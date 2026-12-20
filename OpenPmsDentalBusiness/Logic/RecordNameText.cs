@@ -111,21 +111,27 @@ namespace OpenPmsDentalBusiness {
 		///<summary>NAMES (record-names.md, section 8): the OpenPMS API's references for a text (RecordReference: the kind, the number, the exact words),
 		///as untrusted input: a known kind, a positive number, words of at most 200 characters that occur in the text; at most ApiReferencesMax.
 		///Any other is left out (its words stay as they are). NAMES-API: a reference's name (RecordReference.Name) is kept when it is at most
-		///ApiNameMax characters with no control character, else the reference has none (the program names it, GetApiName).</summary>
-		public static List<RecordReference> FromApi(IEnumerable<(string? kind,long num,string? text,string? name)>? enumerableApi,string? textSearched) {
+		///ApiNameMax characters with no control character, else the reference has none (the program names it, GetApiName). NAMES-WITHHELD: a
+		///reference whose name the API withheld (withheld true) has no name, whatever name says; its words are checked as any, and when they fail it
+		///is kept without words (the record the text is about), so the record's key never brings the program's own name back.</summary>
+		public static List<RecordReference> FromApi(IEnumerable<(string? kind,long num,string? text,string? name,bool? withheld)>? enumerableApi,string? textSearched) {
 			List<RecordReference> listReferences=new List<RecordReference>();
 			if(enumerableApi==null) {
 				return listReferences;
 			}
 			string text=textSearched??"";
-			foreach((string? kind,long num,string? words,string? name) in enumerableApi.Take(ApiReferencesMax)) {
-				if(num<=0 || string.IsNullOrWhiteSpace(words) || words!.Length>200 || text.IndexOf(words,StringComparison.Ordinal)<0
-					|| string.IsNullOrEmpty(kind) || !Enum.TryParse(kind,ignoreCase:false,out RecordKind recordKind) || !Enum.IsDefined(typeof(RecordKind),recordKind)
+			foreach((string? kind,long num,string? words,string? name,bool? withheld) in enumerableApi.Take(ApiReferencesMax)) {
+				if(num<=0 || string.IsNullOrEmpty(kind) || !Enum.TryParse(kind,ignoreCase:false,out RecordKind recordKind) || !Enum.IsDefined(typeof(RecordKind),recordKind)
 					|| kind!.Any(x => !char.IsLetter(x)))
 				{
 					continue;
 				}
-				listReferences.Add(new RecordReference(recordKind,num,words,GetApiName(name)));
+				bool isWithheld=withheld==true;
+				bool areWordsValid=!string.IsNullOrWhiteSpace(words) && words!.Length<=200 && text.IndexOf(words,StringComparison.Ordinal)>=0;
+				if(!areWordsValid && !isWithheld) {
+					continue;
+				}
+				listReferences.Add(new RecordReference(recordKind,num,areWordsValid ? words! : "",isWithheld ? null : GetApiName(name),isWithheld));
 			}
 			return listReferences;
 		}
@@ -144,13 +150,14 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>NAMES-API (record-names.md, section 8): the names of the records the references name: the OpenPMS API's own names (Name) as they
-		///are, without reading the practice database; funcRead (RecordNameReader.ReadAsSeen) only for the records it did not name.</summary>
+		///are, without reading the practice database, and a withheld name by the record's kind alone; funcRead (RecordNameReader.ReadAsSeen) only for
+		///the records it neither named nor withheld.</summary>
 		public static RecordNameBook ReadNames(IEnumerable<RecordReference> enumerableReferences,Func<IEnumerable<(RecordKind kind,long num)>,RecordNameBook> funcRead) {
 			List<RecordReference> listReferences=enumerableReferences.ToList();
 			RecordNameBook recordNameBookApi=new RecordNameBook();
 			foreach(RecordReference recordReference in listReferences) {
 				RecordName? recordName=RecordNames.GetFromApi(recordReference);
-				if(recordName!=null && recordNameBookApi.Get(recordName.Kind,recordName.Num)==null) {
+				if(recordName!=null && (recordNameBookApi.Get(recordName.Kind,recordName.Num)==null || recordReference.IsWithheld)) {//withheld wins
 					recordNameBookApi.Add(recordName);
 				}
 			}

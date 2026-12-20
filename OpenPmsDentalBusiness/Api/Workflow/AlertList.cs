@@ -585,7 +585,7 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			Add(RecordKind.Patient,workflowAlertActionKeys?.PatNum);
 			string text=(workflowAlert.Title??"")+"\n"+(workflowAlert.Detail??"");
 			//The API's references when it sends them (section 8), then the keys they do not cover
-			List<RecordReference> listReferencesApi=RecordNameText.FromApi(workflowAlert.References?.Select(x => ((string?)x.Kind,x.Num,(string?)x.Text,x.Name)),text);
+			List<RecordReference> listReferencesApi=RecordNameText.FromApi(workflowAlert.References?.Select(x => ((string?)x.Kind,x.Num,(string?)x.Text,x.Name,x.Withheld)),text);
 			return RecordNameText.Combine(listReferencesApi,text,listKeys);
 		}
 

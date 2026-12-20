@@ -2,7 +2,7 @@
 
 Package **NAMES**. **Date:** 2026-12-19. **Status:** built in the program (the owner's go, "Build it", 2026-12-19; port note
 [NAMES](../port-notes/NAMES.md); section 10 says how it was built); the OpenPMS API's part is in the specification (a88010b; the names,
-9411f13 and 59ea637; the program's client is pinned to 1751e4f since 0.5.1) and the implementation's design (OpenPMS-Dental-API-Service
+9411f13 and 59ea637; a name withheld on purpose, 78577c9; the program's client is pinned to 78577c9 since 0.5.1) and the implementation's design (OpenPMS-Dental-API-Service
 `docs/record-references.md`), which that repository's session builds.
 
 ## 1. Why
@@ -50,38 +50,38 @@ Wherever the program shows staff a record of the practice, it names it the way s
 in the details of an alert and in View Details, after the text, for support ("Numbers: claim 1234, patient 2"). **The OpenPMS API names
 them** (owner, 2026-12-19, section 8): each reference of an alert, a run item or a refusal carries its `Name`, and the program shows it
 without reading the practice database; the program puts a name together itself (from the practice database, `RecordNames`) only where the
-API sends none: an older API, a user the API does not show the record to, a reference without a name. Texts that are stored or logged (the
-API's alerts, its refusals, the logs) keep numbers only, and a reference's name is never logged or stored with them (the common rule on
+API sends neither a name nor `Withheld`: an older API, a reference without a name; a name the API withheld on purpose shows the record by
+its kind alone, and the program reads none of its own. Texts that are stored or logged (the API's alerts, its refusals, the logs) keep numbers only, and a reference's name is never logged or stored with them (the common rule on
 patient data), so no patient's name is written where the rules keep patient data out.
 
 ## 4. How each record is named
 
-One function per kind (`RecordNames` in OpenPmsDentalBusiness, tested without a window; its reads in one class):
+One function per kind (`RecordNames` in OpenPmsDentalBusiness, tested without a window; its reads in one class, `RecordNameReader`), as
+built (the kinds of `RecordKind`):
 
 | Kind | Named as | Example |
 |---|---|---|
-| Claim | the patient, the date of service, the carrier and which insurance, the amount, the status (and its date) | the claim of Sampleton, Alex, 06/10/2026, Example Dental Benefits (primary), $412.00, Sent 06/12/2026 |
-| Preauthorization | as a claim, "the preauthorization of" | the preauthorization of Sampleton, Alex, 12/01/2026, Example Dental Benefits (primary), $1,260.00, Sent 12/02/2026 |
-| Patient | last, first (preferred), as Open Dental's lists | Sampleton, Alex |
-| Procedure | its code, tooth and surfaces, date, patient | D2391 #30 O, 06/30/2026, Sampleton, Alex |
-| Appointment | the patient, the date and time | the appointment of Sampleton, Alex, 12/21/2026 10:00 AM |
-| Task | its text's first line, up to 60 characters | the task "Call the payer about the crown" |
-| Task list | its description | the task list Insurance follow-up |
-| Delivery | what it sends: a claim's delivery names the claim; a batch its count and date | the delivery of the claim of Sampleton, Alex, ... ; the batch of 12 claims of 12/18/2026 |
-| Mailing | the claim it mails | the mailing of the claim of Sampleton, Alex, ... |
+| Claim | the patient, the date of service, the carrier and which insurance, the amount, the status (and its date); in a list's row the patient, the date of service and the carrier | the claim of Sampleton, 'Al' Alex J, 06/10/2026, Example Dental Benefits (primary), $412.00, Sent 06/12/2026 |
+| Preauthorization (a claim of type PreAuth) | as a claim, "the preauthorization of", without which insurance (and without a date of service when it has none) | the preauthorization of Sampleton, 'Al' Alex J, 12/01/2026, Example Dental Benefits, $1,260.00, Sent 12/02/2026 |
+| Patient | as Open Dental's lists name one (`Patient.GetNameLF`): last, 'preferred' first, middle initial | Sampleton, 'Al' Alex J |
+| Procedure | its code, tooth and surfaces, date, patient | the procedure D2391 #30 O, 06/30/2026, Sampleton, 'Al' Alex J |
+| Appointment | the patient, the date and time (an appointment without a date, the patient alone) | the appointment of Sampleton, 'Al' Alex J, 12/21/2026 10:00 AM |
+| Task | its text's first line, up to 60 characters ("a task with no text" without one) | the task "Call the payer about the crown" |
+| Task list | its description | Insurance follow-up |
+| Delivery | the claim it sends, when the alert or run item gives the claim; else its kind | the delivery of the claim of Sampleton, 'Al' Alex J, ...; the delivery |
+| Mailing | the claim it mails, when the alert or run item gives the claim; else its kind | the mailing of the claim of Sampleton, 'Al' Alex J, ...; the mailing |
 | ERA (electronic transaction) | the payer and the date it came (the check number and amount are inside the 835, not read for a name) | the ERA from Example Dental Plan of 12/18/2026 |
-| Insurance payment | the carrier, the check number, the amount, the date | the insurance check 55012 from Example Dental Benefits, $1,234.00, 12/18/2026 |
-| Payment | the patient, the amount, the date | the payment of Sampleton, Alex, $120.00, 12/01/2026 |
-| Insurance plan | the carrier and the group | the plan Example Dental Benefits, group Example Co (EX100) |
-| Carrier, clearinghouse, provider, user, clinic | their name (the provider and the clinic by their abbreviation) | Example Dental Benefits; DDEV |
-| Statement | the patient and the date | the statement of Sampleton, Alex, 12/01/2026 |
-| Image | its description and date, the patient | the image "BWs" of 06/10/2026, Sampleton, Alex |
-| Supply order item | the supply and the order's date | Composite A2 on the order of 12/02/2026 |
-| Job, run | the job's name; a run, the job and its time | the run of Claims check of 12/19/2026 6:00 PM |
-| Payer site's answer (transaction) | the payer and the date | the payer site's answer of 12/18/2026 from Example Dental Plan |
+| Payment | the patient, the amount, the date | the payment of Sampleton, 'Al' Alex J, $120.00, 12/01/2026 |
+| Insurance plan | the carrier and the group: the group's name with its number in brackets, or its number alone | Example Dental Benefits, group Example Co (EX100) |
+| Carrier, clearinghouse, provider, user | their name: the carrier's name, the clearinghouse's description, the provider's abbreviation, the user's name ("a carrier with no name" when it is empty) | Example Dental Benefits; DDEV |
 
-A record that is gone is named by its kind ("a deleted claim"); a record the user may not see by the window's rules is named by its kind
-only. Dates and amounts are formatted for the person reading (the current culture).
+A record that is gone is named by its kind ("a deleted claim"); a record the user may not see (section 8: the permission its window checks,
+or a clinic the user is restricted from) is named by its kind only ("the claim"), and so is one whose name the OpenPMS API withheld. Dates
+and amounts are formatted for the person reading (the current culture).
+
+The design also named an insurance payment, a clinic, a statement, an image, a supply order item, a job and its run, and a payer site's
+answer; they are not kinds of `RecordKind`, so a text keeps their words. Where the program's own texts named them by number (Supply Stock's
+order, section 2.4), the text itself now names them (section 10).
 
 ## 5. Naming the numbers in a text
 
@@ -148,6 +148,18 @@ permission), and a record that is gone is named by its kind ("a deleted claim").
 it, the program's own name (section 4), or the kind alone where the program's rules hide the record. Double-click opens are unchanged
 (by `Kind` and `Num`). The program never logs or stores a reference's name. With release 0.5.1.
 
+**A name withheld on purpose** (specification `78577c9`, with 0.5.1): `RecordReference.Withheld` (`Problem.references[].withheld`),
+boolean, default false, true when the implementation leaves `Name` out for this caller on purpose: the caller may not see the record under
+the permission its window checks, the record is in a clinic the caller is restricted from, or the caller is a patient's token or a shared
+device. The program then shows the record by its kind alone ("the claim"), reads no name of its own for it and does not open it from its
+name; a double-click by `Kind` and `Num` elsewhere is unchanged (the opening checks its own permission). A reference with neither `Name`
+nor `Withheld` comes from an older API, and the program names it by its own rules.
+
+**The clinic rule** of the program's own names, mirroring the API's: a user restricted to clinics (`ClinicIsRestricted`, with a clinic of
+their own) sees by name only the records of their clinic and their userclinic rows (`Clinics.GetForUserod`); a claim, a patient, a
+procedure, an appointment or a payment of another clinic is named by its kind, and a delivery or a mailing by its claim's clinic. A
+record of clinic 0 is everyone's. With clinics off (`EasyNoClinics`, or no clinic) or a user not restricted, nothing is hidden by clinic.
+
 ## 9. Tests and gallery
 
 - `RecordNames` for each kind on the synthetic data, a gone record, a culture's dates and amounts.
@@ -196,6 +208,16 @@ it, the program's own name (section 4), or the kind alone where the program's ru
   `RecordNames.GetPermissionToSee` and `HideUnseen`): a patient, a claim or a payment, the Account module; a procedure, the Chart; an
   appointment, the Appointments module; a delivery or a mailing, ClaimSend; a clearinghouse, Setup. A double-click opens by `Kind` and
   `Num` as before (a procedure the API named finds its patient when it opens).
+- **A withheld name and the clinic rule (0.5.1, section 8):** the client is pinned to the specification 78577c9, so a reference carries
+  `Withheld` (`ApiRecordReference.Withheld`, `ProblemReferencesItem.Withheld`), kept as `RecordReference.IsWithheld`, which drops any name
+  beside it. `RecordNames.GetFromApi` names a withheld record by its kind (`GetKindOnly`, counted as the API's, so it is not read, not hidden
+  again and not opened from its name); `RecordNameText.FromApi` keeps a withheld reference whose words are not in the text without words, so
+  the record's key (an alert's `ActionKeys`, a run item's `ClaimNum`) never brings the program's own name back, and in `ReadNames` a withheld
+  reference wins over another reference to the same record. The program's own names carry their record's clinic (`RecordName.ClinicNum`:
+  the claim's, patient's, procedure's, appointment's and payment's `ClinicNum`; a delivery's or a mailing's its claim's), and
+  `RecordNames.HideUnseen` takes the clinics the user sees (`RecordNames.GetClinicNumsSeen`, pure; `RecordNameReader.GetClinicNumsSeen` reads
+  the signed-in user, `PrefC.HasClinicsEnabled` and `Clinics.GetForUserod`), naming a record of another clinic by its kind; clinic 0 is
+  everyone's, and null (clinics off, a user not restricted) hides nothing by clinic.
 - **Never logged or stored:** the named texts are shown only. A refusal's message for staff (`ClaimsAreaRouted.GetUserText`) names the
   records; an exception's message, which a crash report and the logs write, keeps the API's words with numbers
   (`ClaimsAreaRouted.GetPlainText`: the claims area's writers' `ApplicationException`, `ClaimsAreaFailedException`, whose `GetUserText()`

@@ -82,6 +82,9 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("Claim form, images, label; 4 pages",mailingRow.Packet,"Unknown contents left out, each word once.");
 			Assert.AreEqual("1 page",OpenPmsApiClaimsToSend.GetPacketText(new List<string>(),1));
 			Assert.AreEqual("Cover letter",OpenPmsApiClaimsToSend.GetPacketText(new List<string> { "CoverLetter" },null));
+			Assert.AreEqual("Claim form, EOB; 2 pages",OpenPmsApiClaimsToSend.GetPacketText(new List<string> { "ClaimForm","Eob" },2),
+				"A secondary claim's mailing carries the primary EOB (specification 90f10ed).");
+			Assert.AreEqual("EOB",OpenPmsApiClaimsToSend.GetPacketText(new List<string> { "Eob" },null));
 		}
 
 		[TestMethod]
