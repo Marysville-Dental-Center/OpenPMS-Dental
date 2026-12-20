@@ -424,7 +424,7 @@ namespace OpenPmsApi.Tests {
 		}
 
 		///<summary>SEAT-DATE-3: a preparation code written in two groups (the same text; the real API compares the ranges too), named by the later
-		///group's index as the specification names an item of a list ("Settings.Steps[1].TemplateNum").</summary>
+		///group's index from 0, "<key>[i].PrepCodes", as the specification says (OpenPMS-Dental-API 24eb89d).</summary>
 		private static List<FieldError> CheckCodeGroups(string field,JsonArray jsonArray) {
 			List<FieldError> listFieldErrors=new List<FieldError>();
 			Dictionary<string,string> dictCodeGroups=new Dictionary<string,string>(StringComparer.Ordinal);

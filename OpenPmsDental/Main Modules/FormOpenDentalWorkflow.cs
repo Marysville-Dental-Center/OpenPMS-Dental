@@ -761,6 +761,8 @@ namespace OpenPmsDental {
 				}
 				return formProcCodes.ListProcedureCodesSelected.Select(x => x.ProcCode).ToList();
 			};
+			//SEAT-DATE-3: the records the Settings tab's ReferenceList entries name (the carriers of the claims dated on the seat), from the caches.
+			workflowWindowContext.References=ApiSettingReferences.ForThisDatabase();
 			workflowWindowContext.PatNumCurrent=patNum!=0 ? patNum : PatNumCur;
 			workflowWindowContext.RefreshInterval=TimeSpan.FromSeconds(Math.Max(0,PrefC.GetInt(PrefName.AlertCheckFrequencySeconds)));
 			WorkflowAlertMonitor workflowAlertMonitor=_workflowAlertMonitor;

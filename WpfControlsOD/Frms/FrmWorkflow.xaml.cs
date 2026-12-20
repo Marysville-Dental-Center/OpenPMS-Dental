@@ -470,7 +470,7 @@ namespace OpenPmsDental {
 					problem=_workflowSettingsData.ProblemSettings;
 					canEdit=false;
 					if(_workflowSettingsData.Settings!=null) {
-						ApiSettingsEditor apiSettingsEditor=ApiSettingsEditor.FromSection(_workflowSettingsData.Settings,ApiSettingReferences.None);
+						ApiSettingsEditor apiSettingsEditor=ApiSettingsEditor.FromSection(_workflowSettingsData.Settings,_workflowWindowContext.References);
 						_workflowSettingsCatalog=new WorkflowSettingsCatalog(apiSettingsEditor,_workflowSettingsData.Settings.DateTimeModified,
 							workflowAccess.IsAllowedByName);
 						jsonObjectValue=_workflowSettingsCatalog.Value;
@@ -491,7 +491,8 @@ namespace OpenPmsDental {
 			}
 			WorkflowForm workflowForm=new WorkflowForm(jsonObjectSchema,jsonObjectValue,_workflowWindowContext.Time);
 			double width=Math.Max(400,(panelSettings.ActualWidth>0 ? panelSettings.ActualWidth : 852));
-			_workflowFormPanelSettings=new WorkflowFormPanel(workflowForm,_workflowWindowContext,panelSettings,width,labelSettingsHint,!canEdit);
+			_workflowFormPanelSettings=new WorkflowFormPanel(workflowForm,_workflowWindowContext,panelSettings,width,labelSettingsHint,!canEdit,
+				_workflowSettingsCatalog);
 			butSettingsSave.IsEnabled=canEdit;
 			labelSettingsNote.Text=canEdit ? "" : _workflowSettingsCatalog!=null ? "Changing these needs the permission each one names." : "Changing these needs Workflow Setup.";
 		}

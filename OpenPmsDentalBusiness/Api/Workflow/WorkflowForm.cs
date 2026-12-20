@@ -2,6 +2,8 @@
 // sending switch (docs/specs/openpms-api-mode.md, section 3.7.1, "Settings generated from a schema"). Logic only: the window draws the fields
 // this builds. The schema of a job type comes from the server, so it is untrusted: bounded in depth and size, patterns run with a time limit,
 // and what this build cannot draw is shown read-only and sent back unchanged.
+// SEAT-DATE-3: a settings catalog entry of the type ReferenceList (x-opms-setting-type, its kind in x-opms-reference) is a field of its own: the record
+// numbers, edited in Edit Setting's list of the practice's records.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -47,6 +49,9 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		///<summary>SEAT-DATE-3: a settings catalog entry of the type ProcedureCodeGroups (x-opms-setting-type): its groups (ListRows), shown as a
 		///summary and edited in the code groups window.</summary>
 		ProcedureCodeGroups,
+		///<summary>SEAT-DATE-3: a settings catalog entry of the type ReferenceList: several of the practice's records (ListNums) of the kind Reference
+		///names, shown by their names and edited in Edit Setting.</summary>
+		ReferenceList,
 		///<summary>A number that names a record of the program (a clinic, a task list, a user...), picked from a list.</summary>
 		Reference,
 		///<summary>Shown as its JSON text and never changed: what this build cannot draw, or a value the schema does not name.</summary>
@@ -92,11 +97,15 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		public JsonObject? ItemSchema { get; internal set; }
 		///<summary>For a read-only field: why it cannot be edited ("" for one the schema marks read-only).</summary>
 		public string ReadOnlyReason { get; internal set; }="";
+		///<summary>For ReferenceList: the catalog's record kind ("Carrier", "Definition:TaskPriorities").</summary>
+		public string Reference { get; internal set; }="";
 
 		public string Text { get; set; }="";
 		public bool IsChecked { get; set; }
 		public List<string> ListSelected { get; set; }=new List<string>();
 		public List<JsonObject> ListRows { get; set; }=new List<JsonObject>();
+		///<summary>For ReferenceList: the records' numbers, as listed.</summary>
+		public List<long> ListNums { get; set; }=new List<long>();
 		public bool IsChanged { get; set; }
 
 		///<summary>Whether the user can change it.</summary>
@@ -405,6 +414,18 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 				return;
 			}
 			string type=listTypes[0];
+			if(type=="array" && GetString(jsonObjectSchema[WorkflowSettingsCatalog.SettingTypeKeyword])==WorkflowSettingsCatalog.SettingTypeReferenceList) {
+				//SEAT-DATE-3: the records' numbers, for Edit Setting; a value that is not a list of whole numbers is kept as it is.
+				JsonNode jsonNodeNums=jsonNodeShown??new JsonArray();
+				if(!(jsonNodeNums is JsonArray jsonArrayNums) || jsonArrayNums.Any(x => !(x is JsonValue jsonValueNum && jsonValueNum.TryGetValue(out long _)))) {
+					SetReadOnlyJson(workflowField,jsonNodeValue,"This setting is not what its description says; it is kept as it is.");
+					return;
+				}
+				workflowField.Kind=WorkflowFieldKind.ReferenceList;
+				workflowField.Reference=ApiTransport.CleanText(GetString(jsonObjectSchema[WorkflowSettingsCatalog.ReferenceKeyword]),100);
+				workflowField.ListNums=jsonArrayNums.Select(x => x!.GetValue<long>()).ToList();
+				return;
+			}
 			if(type=="array" && GetString(jsonObjectSchema[WorkflowSettingsCatalog.SettingTypeKeyword])==ProcedureCodeGroupsEditor.TypeName) {
 				//SEAT-DATE-3: the groups as they are, for the code groups window; a value of another shape is kept as it is.
 				if(!ProcedureCodeGroupsEditor.IsValue(jsonNodeShown??new JsonArray())) {
@@ -658,8 +679,8 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 				if(!workflowField.IsEditable) {
 					continue;
 				}
-				if(workflowField.Kind==WorkflowFieldKind.ProcedureCodeGroups && !workflowField.IsChanged) {
-					continue;//SEAT-DATE-3: the code groups not edited: kept exactly as they came
+				if((workflowField.Kind==WorkflowFieldKind.ProcedureCodeGroups || workflowField.Kind==WorkflowFieldKind.ReferenceList) && !workflowField.IsChanged) {
+					continue;//SEAT-DATE-3: the code groups or records not edited: kept exactly as they came
 				}
 				string problem=TryGetNode(workflowField,out JsonNode? jsonNode,out bool isEmpty);
 				if(problem!="") {
@@ -741,6 +762,9 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 						jsonArrayRows.Add(jsonObjectRow.DeepClone());
 					}
 					jsonNode=jsonArrayRows;
+					return "";
+				case WorkflowFieldKind.ReferenceList:
+					jsonNode=new JsonArray(workflowField.ListNums.Select(x => (JsonNode?)JsonValue.Create(x)).ToArray());
 					return "";
 				case WorkflowFieldKind.TextList:
 					return TryGetList(workflowField,out jsonNode);

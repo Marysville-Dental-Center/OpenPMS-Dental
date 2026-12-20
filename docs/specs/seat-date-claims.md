@@ -110,15 +110,23 @@ claim sent from Edit Claim or a list read before it was held.
 
 ## 6. Setup: "Claims dated on the seat"
 
-The five entries come in the Workflow window's Settings from the API's catalog, under their group; four need nothing new:
-`Payers` (a `Choice`), `Carriers` (a `ReferenceList` of `Carrier`, already a known kind), `RecognisedCarriers` (`Derived`,
-shown read only with where it comes from), `NotBookedDays` (an `Integer`, 1 to 365).
+The five entries come in the Workflow window's Settings from the API's catalog, under their group; three need nothing new:
+`Payers` (a `Choice`), `RecognisedCarriers` (`Derived`, shown read only with where it comes from), `NotBookedDays` (an
+`Integer`, 1 to 365).
+
+`Carriers` (a `ReferenceList` of `Carrier`, a kind the program knows) needed one thing in Workflow Setup: its form drew a
+`ReferenceList` read only, as JSON, though the other Setup settings windows edit one in Edit Setting. Workflow Setup now
+shows the records' names with **Edit...**, which opens Edit Setting on the entry, as those windows do; Edit Setting's list
+of records has a filter box above it, for a list as long as the carriers. A `Derived` `ReferenceList` of a known kind
+(`RecognisedCarriers`) is shown by its names, read only; one of a kind this build does not know stays read only as before.
 
 New: an editor for the setting type **`ProcedureCodeGroups`**. Its Edit opens a window with a grid of the groups (Name,
 Preparation codes, Seat codes; a code list written as the API takes it, codes and ranges such as "D2700-D2794, D6058"),
 Add, Delete, and a code picker beside each code column (Procedure Codes in selection mode, the chosen codes added to the
 cell). The program checks what it can before sending (a range's two ends of one length, a name given, a code in one
-group only) and shows the API's field errors under their group otherwise (`422` `invalid_setting_value`). A program
+group only) and shows the API's field errors under their group otherwise (`422` `invalid_setting_value`; the specification,
+OpenPMS-Dental-API `24eb89d`, names a group's member `<key>[i].Name`, `.PrepCodes` or `.SeatCodes`, `i` from 0, a code in
+two groups under the later group, and the key alone for the value as a whole). A program
 without this editor shows the entry read only, as the catalog does for any type a build does not know.
 
 ## 7. Only with the feature

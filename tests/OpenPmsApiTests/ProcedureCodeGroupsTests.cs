@@ -223,7 +223,7 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
-		public void Save_Refused422_FieldErrorsByGroup_InTheSavesProblem() {
+		public void Save_Refused422_PrepCodeInTwoGroups_TheLaterGroupNamed_InTheSavesProblem() {
 			using ApiTestKitRig rig=new ApiTestKitRig();
 			rig.Server.Settings.AddEntry(MakeEntry(),JsonNode.Parse(ValueJson));
 			ApiSettingsSection apiSettingsSection=rig.Read("Workflow");
@@ -236,8 +236,11 @@ namespace OpenPmsApi.Tests {
 			ApiException apiException=Assert.ThrowsExactly<ApiException>(() => rig.Client.SaveValues("Workflow",apiSettingsEditor.GetChanges(),
 				apiSettingsSection.ETag,apiSettingsSection.Entries));
 			Assert.AreEqual(422,apiException.Status);
+			Assert.AreEqual(1,apiException.FieldErrors.Count);
+			Assert.AreEqual("Values."+Key+"[2].PrepCodes",apiException.FieldErrors[0].Field,
+				"A code in two groups names the later group, counted from 0 (OpenPMS-Dental-API 24eb89d).");
 			Assert.AreEqual(apiSettingsEditor.GetRow(Key).Label+":"+Environment.NewLine+"Bridges: Preparation codes: N4122 is also a preparation code of Crowns.",
-				apiSettingsEditor.GetSaveProblem(apiException));
+				apiSettingsEditor.GetSaveProblem(apiException),"Under the later group (Bridges), not the earlier one (Crowns).");
 		}
 
 		[TestMethod]

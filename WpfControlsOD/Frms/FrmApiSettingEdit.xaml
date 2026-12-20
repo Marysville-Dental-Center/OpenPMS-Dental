@@ -14,6 +14,8 @@
 		<ui:CheckBox x:Name="checkValue" Width="120" Height="18" Margin="234,10,0,0" Text="On" CheckAlign="MiddleLeft" />
 		<ui:TextBox x:Name="textList" Width="288" Height="150" Margin="234,8,0,0" IsMultiline="True" MaxLength="20000" />
 		<ui:ComboBox x:Name="comboValue" Width="288" Height="23" Margin="234,8,0,0" />
+		<ui:Label x:Name="labelFilter" Width="40" Height="23" Margin="234,8,0,0" Text="Filter" VAlign="Center" />
+		<ui:TextBox x:Name="textFilter" Width="242" Height="23" Margin="280,8,0,0" MaxLength="100" />
 		<ui:ListBox x:Name="listValues" Width="288" Height="150" Margin="234,8,0,0" SelectionMode="CheckBoxes" />
 		<ui:Label x:Name="labelHint" Width="288" Height="18" Margin="234,37,0,0" Text="" IsWrap="True" />
 		<ui:Label x:Name="labelDescription" Width="514" Height="18" Margin="8,61,0,0" Text="" IsWrap="True" />

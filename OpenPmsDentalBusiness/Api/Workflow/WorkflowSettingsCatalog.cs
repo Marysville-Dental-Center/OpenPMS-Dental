@@ -3,7 +3,9 @@
 // sections (WorkflowForm): this class turns the catalog's rows into a JSON Schema for it (each group a titled object, each entry a field named by its
 // key's last word, the record it names in x-opms-reference), the values into the form's object, and what the user changed back into the keys to
 // send. An entry the user may not change (its permission) or this build cannot draw is read only; Derived entries say where they are set.
-// SEAT-DATE-3: a ProcedureCodeGroups entry is an array field marked x-opms-setting-type, drawn as its summary with the code groups window.
+// SEAT-DATE-3: a ProcedureCodeGroups entry is an array field marked x-opms-setting-type, drawn as its summary with the code groups window; a
+// ReferenceList entry of a kind this build picks (Carrier, for the claims dated on the seat) is an array field marked the same way, its kind in
+// x-opms-reference, drawn as the records' names and edited in Edit Setting (EditReferenceList); one of a kind this build does not know stays read only.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -20,6 +22,8 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		///<summary>SEAT-DATE-3: the schema keyword naming the catalog's Type of an array field the form draws as a kind of its own
 		///("ProcedureCodeGroups").</summary>
 		public const string SettingTypeKeyword="x-opms-setting-type";
+		///<summary>SEAT-DATE-3: the value of SettingTypeKeyword for a ReferenceList entry.</summary>
+		public const string SettingTypeReferenceList="ReferenceList";
 		private readonly ApiSettingsEditor _apiSettingsEditor;
 		private readonly Dictionary<string,string> _dictPathKeys=new Dictionary<string,string>(StringComparer.Ordinal);
 
@@ -63,7 +67,7 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 						name=apiSettingRow.Key.Replace('.','_');
 					}
 					bool isAllowed=apiSettingRow.Permission=="" || funcIsAllowed(apiSettingRow.Permission);
-					JsonObject jsonObjectField=MakeField(apiSettingRow,isAllowed);
+					JsonObject jsonObjectField=MakeField(apiSettingRow,isAllowed,apiSettingsEditor.References);
 					if(!(jsonObjectField["readOnly"] is JsonValue jsonValueReadOnly && jsonValueReadOnly.TryGetValue(out bool isReadOnly) && isReadOnly)) {
 						canEdit=true;
 					}
@@ -100,7 +104,7 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			return WorkflowReferenceKind.None;
 		}
 
-		private static JsonObject MakeField(ApiSettingRow apiSettingRow,bool isAllowed) {
+		private static JsonObject MakeField(ApiSettingRow apiSettingRow,bool isAllowed,ApiSettingReferences apiSettingReferences) {
 			JsonObject jsonObjectField=new JsonObject { ["title"]=apiSettingRow.Label };
 			string description=apiSettingRow.Description;
 			bool isReadOnly=apiSettingRow.IsReadOnly || !isAllowed;
@@ -157,8 +161,23 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 					jsonObjectField["type"]="array";
 					jsonObjectField[SettingTypeKeyword]=ProcedureCodeGroupsEditor.TypeName;
 					break;
+				case "ReferenceList":
+					//SEAT-DATE-3: the records' numbers (WorkflowFieldKind.ReferenceList), edited in Edit Setting; a Derived one of a kind this build
+					//knows is shown by its names, read only; a kind this build does not know (the row is then ReadOnly) is shown as it is.
+					bool isKnownList=apiSettingRow.Kind==ApiSettingKind.ReferenceList
+						|| (apiSettingRow.IsDerived && apiSettingReferences.IsKnown(apiSettingRow.ReferenceKind,apiSettingRow.DefinitionCategory));
+					if(!isKnownList) {
+						isReadOnly=true;
+						break;
+					}
+					jsonObjectField["type"]="array";
+					jsonObjectField["items"]=new JsonObject { ["type"]="integer" };
+					jsonObjectField[SettingTypeKeyword]=SettingTypeReferenceList;
+					jsonObjectField[ReferenceKeyword]=apiSettingRow.ReferenceKind=="Definition" ? "Definition:"+apiSettingRow.DefinitionCategory
+						: apiSettingRow.ReferenceKind;
+					break;
 				default:
-					//ReferenceList and types this build does not know: shown as they are, never changed here.
+					//Types this build does not know: shown as they are, never changed here.
 					isReadOnly=true;
 					break;
 			}
@@ -178,6 +197,42 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 				jsonObjectField["readOnly"]=true;
 			}
 			return jsonObjectField;
+		}
+
+		///<summary>The catalog row a field of the form shows (by its path), or null for a field the catalog did not make (DateTimeModified).</summary>
+		public ApiSettingRow? GetRow(WorkflowField workflowField) {
+			return _dictPathKeys.TryGetValue(workflowField.Path,out string? key) ? _apiSettingsEditor.FindRow(key) : null;
+		}
+
+		///<summary>SEAT-DATE-3: a ReferenceList field's records by their names, as listed ("Carrier 12" for one this computer does not have).</summary>
+		public List<string> GetNames(WorkflowField workflowField) {
+			ApiSettingRow? apiSettingRow=GetRow(workflowField);
+			if(apiSettingRow==null) {
+				return workflowField.ListNums.Select(x => ApiSettingReferences.GetKindText(null)+" "+x.ToString(System.Globalization.CultureInfo.CurrentCulture))
+					.ToList();
+			}
+			return workflowField.ListNums.Select(x => _apiSettingsEditor.References.GetName(apiSettingRow.ReferenceKind,apiSettingRow.DefinitionCategory,x))
+				.ToList();
+		}
+
+		///<summary>SEAT-DATE-3: edits a ReferenceList field in Edit Setting: the field's records are put in its row, funcShowEdit(editor, row) shows the
+		///window (true on OK, the row then holds what was checked), and the field takes the row's records and is marked changed. False when nothing
+		///changed: cancelled, or a field that is not an editable ReferenceList of the catalog.</summary>
+		public bool EditReferenceList(WorkflowField workflowField,Func<ApiSettingsEditor,ApiSettingRow,bool> funcShowEdit) {
+			ApiSettingRow? apiSettingRow=GetRow(workflowField);
+			if(apiSettingRow==null || apiSettingRow.Kind!=ApiSettingKind.ReferenceList || workflowField.Kind!=WorkflowFieldKind.ReferenceList
+				|| !workflowField.IsEditable)
+			{
+				return false;
+			}
+			//What the field holds now (an earlier edit in this window): a list over the limit stays as the row had it.
+			_apiSettingsEditor.SetValue(apiSettingRow.Key,string.Join(",",workflowField.ListNums.Select(x => x.ToString(System.Globalization.CultureInfo.InvariantCulture))));
+			if(!funcShowEdit(_apiSettingsEditor,apiSettingRow)) {
+				return false;
+			}
+			workflowField.ListNums=_apiSettingsEditor.GetSelectedNums(apiSettingRow.Key);
+			workflowField.IsChanged=true;
+			return true;
 		}
 
 		private static string GetPermissionText(string name) {

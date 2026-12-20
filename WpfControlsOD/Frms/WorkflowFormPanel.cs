@@ -1,6 +1,8 @@
 // API-2: draws a WorkflowForm (docs/specs/openpms-api-mode.md, section 3.7.1) as rows of labels and fields on the layout grid (UI-12) in a
 // scrolling panel, and reads what the user typed back into the form's fields. Used by the form windows and the Settings tab. Logic stays in
 // OpenPmsDentalBusiness.Api.Workflow; this only draws and reads.
+// SEAT-DATE-3: a ReferenceList setting of the settings catalog is the records' names with Edit..., which opens Edit Setting (as the other Setup windows
+// edit such a setting) through the catalog (WorkflowSettingsCatalog.EditReferenceList).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -40,6 +42,9 @@ namespace OpenPmsDental {
 		///<summary>SEAT-DATE-3: lets the user pick procedure codes (the program's Procedure Codes in selection mode, several at once), the ProcCodes
 		///picked, empty when cancelled; null where nothing can be picked (the code groups window then has no picker).</summary>
 		public Func<List<string>>? FuncPickProcCodes { get; set; }
+		///<summary>SEAT-DATE-3: the practice's records the Settings tab's catalog entries name (a ReferenceList's names and Edit Setting's list); none
+		///by default (the gallery gives fictional ones).</summary>
+		public ApiSettingReferences References { get; set; }=ApiSettingReferences.None;
 		///<summary>The patient selected in the program when the window opened, or 0.</summary>
 		public long PatNumCurrent { get; set; }
 		///<summary>False: the window loads nothing by itself (the gallery and the layout audit hand it what to show).</summary>
@@ -111,6 +116,7 @@ namespace OpenPmsDental {
 		private readonly Dictionary<WorkflowField,string> _dictInitial=new Dictionary<WorkflowField,string>();
 		private readonly Label? _labelHint;
 		private readonly bool _isReadOnly;
+		private readonly WorkflowSettingsCatalog? _workflowSettingsCatalog;
 
 		public WorkflowForm Form { get { return _workflowForm; } }
 		///<summary>The height the fields take (the panel scrolls beyond it).</summary>
@@ -121,8 +127,9 @@ namespace OpenPmsDental {
 		///<summary>Draws the form into panel, whose width is widthContent (the fields end there). isReadOnly: nothing can be changed (the user may not).
 		///</summary>
 		public WorkflowFormPanel(WorkflowForm workflowForm,WorkflowWindowContext workflowWindowContext,PanelAutoScroll panel,double widthContent,
-			Label? labelHint,bool isReadOnly)
+			Label? labelHint,bool isReadOnly,WorkflowSettingsCatalog? workflowSettingsCatalog=null)
 		{
+			_workflowSettingsCatalog=workflowSettingsCatalog;
 			_workflowForm=workflowForm;
 			_workflowWindowContext=workflowWindowContext;
 			_labelHint=labelHint;
@@ -230,6 +237,9 @@ namespace OpenPmsDental {
 		}
 
 		private bool IsEditable(WorkflowField workflowField) {
+			if(workflowField.Kind==WorkflowFieldKind.ReferenceList && _workflowSettingsCatalog==null) {
+				return false;//SEAT-DATE-3: only the settings catalog's form edits a list of records
+			}
 			return !_isReadOnly && workflowField.IsEditable;
 		}
 
@@ -271,6 +281,27 @@ namespace OpenPmsDental {
 					FillCombo(comboBox,workflowField);
 					comboBox.IsEnabled=isEditable;
 					return comboBox;
+				}
+				case WorkflowFieldKind.ReferenceList: {
+					//SEAT-DATE-3: the records' names, as many as fit, every name in the tool tip; Edit... opens Edit Setting.
+					Panel panelRecords=new Panel();
+					panelRecords.Width=widthField;
+					panelRecords.Height=UiGrid.FIELD_HEIGHT;
+					Label labelSummary=NewLabel("",0,0,widthField-75-UiGrid.LABEL_GAP,UiGrid.FIELD_HEIGHT,isBold:false);
+					SetRecordsSummary(workflowField,labelSummary);
+					panelRecords.Items.Add(labelSummary);
+					_dictRowsLabels[workflowField]=labelSummary;
+					Button button=new Button();
+					button.Text="Edit...";
+					button.Width=75;
+					button.Height=UiGrid.FIELD_HEIGHT;
+					button.Margin=new Thickness(widthField-75,0,0,0);
+					button.HorizontalAlignment=HorizontalAlignment.Left;
+					button.VerticalAlignment=VerticalAlignment.Top;
+					button.IsEnabled=isEditable;
+					button.Click+=(sender,e) => EditReferenceList(workflowField);
+					panelRecords.Items.Add(button);
+					return panelRecords;
 				}
 				case WorkflowFieldKind.Rows:
 				case WorkflowFieldKind.ProcedureCodeGroups: {
@@ -394,6 +425,32 @@ namespace OpenPmsDental {
 			labelSummary.Text=GetRowsSummary(workflowField,labelSummary.Width);
 		}
 
+		///<summary>SEAT-DATE-3: a ReferenceList field's records by their names, as many as fit the label ("A, B and 3 more"), all of them in its tool
+		///tip.</summary>
+		private void SetRecordsSummary(WorkflowField workflowField,Label labelSummary) {
+			List<string> listNames=_workflowSettingsCatalog?.GetNames(workflowField)
+				??workflowField.ListNums.Select(x => x.ToString(CultureInfo.CurrentCulture)).ToList();
+			double width=labelSummary.Width;
+			labelSummary.Text=ApiSettingOptionFilter.GetSummary(listNames,x => MeasureText(x)<=width-4);
+			string all=string.Join(", ",listNames);
+			labelSummary.ToolTip=listNames.Count==0 ? null : all.Length>2000 ? all.Substring(0,2000)+"..." : all;
+		}
+
+		///<summary>SEAT-DATE-3: Edit Setting on a ReferenceList field's row; on OK the field takes the records checked and is marked changed.</summary>
+		private void EditReferenceList(WorkflowField workflowField) {
+			if(_workflowSettingsCatalog==null || !IsEditable(workflowField)) {
+				return;
+			}
+			bool isChanged=_workflowSettingsCatalog.EditReferenceList(workflowField,(apiSettingsEditor,apiSettingRow) => {
+				FrmApiSettingEdit frmApiSettingEdit=new FrmApiSettingEdit(apiSettingsEditor,apiSettingRow);
+				frmApiSettingEdit.ShowDialog();
+				return frmApiSettingEdit.IsDialogOK;
+			});
+			if(isChanged) {
+				SetRecordsSummary(workflowField,_dictRowsLabels[workflowField]);
+			}
+		}
+
 		private void EditRows(WorkflowField workflowField,bool isEditable) {
 			if(workflowField.ItemSchema==null) {
 				return;
@@ -444,7 +501,9 @@ namespace OpenPmsDental {
 		public void ReadInto() {
 			foreach(KeyValuePair<WorkflowField,FrameworkElement> keyValuePair in _dictControls) {
 				WorkflowField workflowField=keyValuePair.Key;
-				if(!IsEditable(workflowField) || workflowField.Kind==WorkflowFieldKind.Rows || workflowField.Kind==WorkflowFieldKind.ProcedureCodeGroups) {
+				if(!IsEditable(workflowField) || workflowField.Kind==WorkflowFieldKind.Rows || workflowField.Kind==WorkflowFieldKind.ProcedureCodeGroups
+					|| workflowField.Kind==WorkflowFieldKind.ReferenceList)
+				{
 					continue;
 				}
 				string state=GetState(workflowField);

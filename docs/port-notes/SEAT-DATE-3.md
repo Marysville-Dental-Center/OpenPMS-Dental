@@ -34,6 +34,19 @@ the generated client, its models and the pin are unchanged (SEAT-DATE-1 moves th
   (#6), where the other claims dated on the seat settings are (U12).
 - A settings grid window (`ApiSettingsGridView.EditSelected`, Setup > CRM and the others) opens the same window for the type, without
   the picker; no catalog sends it there today.
+- **A `ReferenceList` in Workflow Setup** (the carriers listed, `Workflow.SeatDate.Carriers`; Workflow Setup needed this, section 6):
+  `WorkflowSettingsCatalog` makes a `ReferenceList` entry of a kind this build knows an array field marked `x-opms-setting-type`
+  `ReferenceList`, its kind in `x-opms-reference`; `WorkflowForm` makes it a field of its own kind (`WorkflowFieldKind.ReferenceList`,
+  the numbers in `ListNums`), sent only when changed; `WorkflowFormPanel` draws the records' names (as many as fit, "A, B and 3
+  more", all of them in the tool tip) and **Edit...**, which opens **Edit Setting** (`FrmApiSettingEdit`, as the other Setup settings
+  windows edit such a row) through `WorkflowSettingsCatalog.EditReferenceList`. The window's records are the program's
+  (`WorkflowWindowContext.References`, `ApiSettingReferences.ForThisDatabase`; before, `None`). A `Derived` one of a known kind
+  (`RecognisedCarriers`) is drawn by its names, read only; a kind this build does not know, or a value that is not a list of numbers,
+  stays read only, shown as it came, never sent.
+- **Edit Setting's list of records has a filter box** (`Filter`, above the list, only for a `ReferenceList`): the records whose name
+  holds what is typed (case ignored); what is checked stays checked while the filter hides it (`ApiSettingOptionFilter`, in
+  OpenPmsDentalBusiness). This is for every Setup window that opens Edit Setting on a list of records (Setup > eForms' Patient App,
+  for one); the window is 29 px taller there.
 
 ## Differences from the design
 
@@ -43,13 +56,12 @@ the generated client, its models and the pin are unchanged (SEAT-DATE-1 moves th
 
 ## Gaps in the specification and the design (for the lead)
 
-- **How a field error names a group.** The specification says only that `422` `invalid_setting_value` names each key; the API's
-  implementation today names the key alone (`routes/settings.rs`). The program reads a field `<key>[i]...` (with or without `Values.`,
-  as the specification writes an item elsewhere: `Settings.Steps[1].TemplateNum`) as the group of index i and the key alone as the
-  setting as a whole. Naming the group's index is a point for the API's session (SD-1, the settings entries).
-- **`Workflow.SeatDate.Carriers` in Workflow Setup.** Section 6 says it needs nothing new, being a `ReferenceList`; but Workflow Setup's
-  form draws a `ReferenceList` read only (`WorkflowSettingsCatalog.MakeField`, and the window's references are
-  `ApiSettingReferences.None`), so the carriers cannot be picked there yet. Not changed here (outside this package).
+- **How a field error names a group: settled** in the specification, OpenPMS-Dental-API `24eb89d`: a `422` `invalid_setting_value`
+  inside the value names `<key>[i].Name`, `<key>[i].PrepCodes` or `<key>[i].SeatCodes`, `i` counted from 0; a preparation code in two
+  groups names the later group; the key alone is an error about the whole value. The program's reading already fits (a field with or
+  without `Values.`); the pin is not moved here (SEAT-DATE-1's track moves it).
+- **`Workflow.SeatDate.Carriers` in Workflow Setup:** found here (section 6 said it needed nothing new, but Workflow Setup drew a
+  `ReferenceList` read only) and built in this package's follow-up (above); section 6 now says so.
 
 ## Tests
 
@@ -59,17 +71,27 @@ the generated client, its models and the pin are unchanged (SEAT-DATE-1 moves th
   and taken, the changes and their permission); a value of another shape read only; the field errors by group and the key alone; a save
   refused by the fake API (`422`, a preparation code in two groups, named by the group's index) in the save's message under the group;
   Workflow Setup's field (its kind, nothing sent unless changed, the new groups sent, read only without the permission or with a value of
-  another shape). The fake API (`FakeSettingsApi`) checks the type's shape and a preparation code written in two groups.
+  another shape). The fake API (`FakeSettingsApi`) checks the type's shape and a preparation code written in two groups, named by the
+  later group (`24eb89d`; the test checks the field `Values.<key>[2].PrepCodes` and the message under the later group).
+- **OpenPmsApiTests** `WorkflowReferenceListTests` (6): Edit Setting's filter (what holds the text, case ignored; a check kept while
+  hidden; the value in the list's order); the row's summary; a known kind's field (its numbers and names, a carrier this computer does
+  not have by its number, nothing sent unless changed, cancelled changes nothing, the carriers checked through the filter sent and saved
+  by the fake API, a second edit starting from the first); without the permission, by name and not opened; a `Derived` one by name, read
+  only; a kind this build does not know (`Payer`, a `Definition` without its category) or a value of another shape, read only, shown as
+  it came, never sent.
 - **OpenPmsApiTests** `WorkflowWindowGallery.LayoutAudit_SeatDateCodeGroups_...`: Workflow Setup's Settings with the five entries of
-  the claims dated on the seat, the window with groups, with problems and shown only: every control inside its container, none
-  overlapping, no text cut; the summary and Edit..., the grid's rows and cells, the problems' lines by group.
+  the claims dated on the seat, the window with groups, with problems and shown only, and Edit Setting on the carriers listed, with and
+  without "dental" in its filter: every control inside its container, none overlapping, no text cut (in device-independent units, as
+  the Workflow window's other audits); the summary and Edit..., the carriers by name, the grid's rows and cells, the problems' lines by
+  group, the filter box and the carriers it leaves.
 - Synthetic data only: the program's own no-fee codes.
 
 ## Gallery
 
 `WorkflowWindowGallery.Gallery_SeatDateCodeGroups_At100And150` (OpenPmsApiTests; `OPMS_SEATDATE3_GALLERY` names the folder) draws
-`seat-date-settings-seat-date`, `seat-date-code-groups`, `seat-date-code-groups-problems` and `seat-date-code-groups-view` at 100% and
-150%. The file reaches the window by reflection, so it also builds on a tree without it: there it draws the Settings only (the before
+`seat-date-settings-seat-date`, `seat-date-code-groups`, `seat-date-code-groups-problems`, `seat-date-code-groups-view`,
+`seat-date-carriers-edit` and `seat-date-carriers-filtered` at 100% and 150%. Edit Setting's filter box also changes eForms' approved
+`setting-referencelist` picture (`EFormsWindowGallery`), to be drawn again before and after. The file reaches the window by reflection, so it also builds on a tree without it: there it draws the Settings only (the before
 picture, the code groups shown as their JSON, read only). WPF draws nothing on a disconnected desktop, where the test is inconclusive:
 **the pictures were not made in the build session** (its desktop was disconnected); they are to be drawn on a connected desktop, the
 before pictures from the tree before this package with this file added, and made into the gallery with `tools\New-UiGallery.ps1`

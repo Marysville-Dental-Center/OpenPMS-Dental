@@ -32,6 +32,9 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   with **Edit...**, which opens the groups in a window of their own: names and code lists typed in place, codes added from **Procedure
   Codes**, and what is wrong (a name missing or used twice, a range whose ends differ in length, a preparation code in two groups) listed
   by group before anything is sent.
+- **The carriers listed for claims dated on the seat** are picked in **Workflow** Setup's **Settings** too: the row shows their names with
+  **Edit...**, which opens **Edit Setting** as in the other Setup windows. **Edit Setting**'s list of records has a **Filter** box above it
+  (a carrier list can be long); what is checked stays checked while the filter hides it.
 
 - **The Camera button opens quick photos:** a plain click on **Camera** in Imaging (or Ctrl+Shift+P) now starts quick photos. Setup >
   Preferences > Imaging - General, **Camera button opens**, chooses Quick photos, the last session used (as before) or a particular photo
@@ -47,4 +50,4 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   `HowToScreenshots_EForms`) on a connected desktop, so it shows the **Patient portal** rows (0.5's and 0.5.1's known limitation); the
   release renames this file without this section.
 - Draw the code groups gallery (`OPMS_SEATDATE3_GALLERY`, [port note SEAT-DATE-3](../port-notes/SEAT-DATE-3.md)) on a connected desktop,
-  before and after, for the owner's approval.
+  before and after, for the owner's approval, with Edit Setting's filter box (the carriers, and eForms' `setting-referencelist`).

@@ -3,6 +3,8 @@
 // what is wrong listed under the grid by group. The layout audit runs everywhere; the gallery at 100% and 150% (OPMS_SEATDATE3_GALLERY) is opt-in
 // and needs a connected desktop. The window is reached by reflection, so this file also builds on a tree without it (the before pictures: the
 // Settings only). Fictional data only: the program's own no-fee codes.
+// The carriers listed (a ReferenceList of Carrier): the row shows their names with Edit..., which opens Edit Setting with its filter box over the
+// carriers (carriers-edit, and carriers-filtered with "dental" typed); on a tree without the filter, Edit Setting as it was. Fictional carriers.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -21,7 +23,8 @@ using OpenPmsDentalBusiness.Api.Workflow;
 
 namespace OpenPmsApi.Tests {
 	public partial class WorkflowWindowGallery {
-		private static readonly string[] _arraySeatDateStates={ "settings-seat-date","code-groups","code-groups-problems","code-groups-view" };
+		private static readonly string[] _arraySeatDateStates={ "settings-seat-date","code-groups","code-groups-problems","code-groups-view","carriers-edit",
+			"carriers-filtered" };
 		private const string SeatDateGroupsJson="[{\"Name\":\"Crowns\",\"PrepCodes\":[\"N4122-N4126\"],\"SeatCodes\":[\"N4118\",\"N4119\",\"N4136\"]},"
 			+"{\"Name\":\"Bridges\",\"PrepCodes\":[\"N4120\",\"N4121\"],\"SeatCodes\":[\"N4127\"]},"
 			+"{\"Name\":\"Veneers\",\"PrepCodes\":[\"N4106\"],\"SeatCodes\":[\"N4108\"]}]";
@@ -50,6 +53,19 @@ namespace OpenPmsApi.Tests {
 							WpfControls.UI.Label labelSummary=listElements.OfType<WpfControls.UI.Label>().Single(x => x.Text.StartsWith("3 groups:",StringComparison.Ordinal));
 							Assert.AreEqual("3 groups: Crowns, Bridges, Veneers",labelSummary.Text);
 							Assert.IsTrue(listElements.OfType<WpfControls.UI.Button>().Any(x => x.Text=="Edit..." && x.Visibility==Visibility.Visible),"Edit... beside it.");
+							//The carriers listed by their names, Edit... beside them; the carriers recognised (Derived) by name, read only.
+							Assert.IsTrue(listElements.OfType<WpfControls.UI.Label>().Any(x => x.Text=="Tailspin Mutual, Contoso Dental"),"The carriers by name.");
+							Assert.IsTrue(listElements.OfType<WpfControls.UI.Label>().Any(x => x.Text=="Tailspin Mutual"),"The carriers recognised by name.");
+							Assert.AreEqual(2,listElements.OfType<WpfControls.UI.Button>().Count(x => x.Text=="Edit..." && x.IsEnabled),
+								"Edit... for the carriers and the code groups; the carriers recognised are not changed here.");
+							break;
+						case "carriers-edit":
+						case "carriers-filtered":
+							WpfControls.UI.ListBox listBox=listElements.OfType<WpfControls.UI.ListBox>().Single(x => x.Name=="listValues");
+							WpfControls.UI.TextBox textFilter=listElements.OfType<WpfControls.UI.TextBox>().Single(x => x.Name=="textFilter");
+							Assert.AreEqual(Visibility.Visible,textFilter.Visibility);
+							Assert.AreEqual(state=="carriers-edit" ? 3 : 1,listBox.Items.Count,"The visible carriers (the hidden one is not named), filtered.");
+							Assert.AreEqual(state=="carriers-edit" ? 2 : 1,listBox.SelectedIndices.Count);
 							break;
 						case "code-groups":
 						case "code-groups-view":
@@ -110,7 +126,7 @@ namespace OpenPmsApi.Tests {
 				JsonValue.Create("Recognised"));
 			fakeSettingsApi.AddEntry(new SystemSetting { Part="Workflow",Group=group,Key="Workflow.SeatDate.Carriers",Label="Carriers listed",
 				Type="ReferenceList",ReferenceKind="Carrier",Kind="Setting",Permission="WorkflowSetup",Order=2,Default=JsonDocument.Parse("[]").RootElement.Clone() },
-				new JsonArray());
+				JsonNode.Parse("[12,5]"));
 			fakeSettingsApi.AddEntry(new SystemSetting { Part="Workflow",Group=group,Key="Workflow.SeatDate.RecognisedCarriers",Label="Carriers recognised",
 				Type="ReferenceList",ReferenceKind="Carrier",Kind="Derived",Order=3,Value=JsonDocument.Parse("[12]").RootElement.Clone() });
 			fakeSettingsApi.AddEntry(new SystemSetting { Part="Workflow",Group=group,Key="Workflow.SeatDate.CodeGroups",Label="Code groups",
@@ -122,9 +138,35 @@ namespace OpenPmsApi.Tests {
 				Default=JsonDocument.Parse("14").RootElement.Clone() },JsonValue.Create(14L));
 		}
 
+		///<summary>Fictional carriers, in the program's order (by name); one hidden.</summary>
+		private static ApiSettingReferences SeatDateCarriers() {
+			return ApiSettingReferences.FromLists(new Dictionary<string,List<ApiSettingChoice>> {
+				["Carrier"]=new List<ApiSettingChoice> { new ApiSettingChoice(5,"Contoso Dental"),new ApiSettingChoice(7,"Fabrikam Benefits"),
+					new ApiSettingChoice(9,"Northwind Dental Plan",isHidden:true),new ApiSettingChoice(12,"Tailspin Mutual") },
+			});
+		}
+
 		private static FrameworkElement? CreateSeatDateWindow(string state,WorkflowHarness workflowHarness) {
 			WorkflowWindowContext workflowWindowContext=CreateContext(workflowHarness,isSetup:true);
 			workflowWindowContext.Part=WorkflowPart.Setup;
+			//The records the catalog's entries name (a tree before SEAT-DATE-3's ReferenceList has no such property).
+			typeof(WorkflowWindowContext).GetProperty("References")?.SetValue(workflowWindowContext,SeatDateCarriers());
+			if(state=="carriers-edit" || state=="carriers-filtered") {
+				FakeSettingsApi fakeSettingsApi=workflowHarness.Server.Settings;
+				ApiSettingsEditor apiSettingsEditor=new ApiSettingsEditor(fakeSettingsApi.GetCatalog("Workflow"),fakeSettingsApi.GetValues("Workflow"),SeatDateCarriers());
+				FrmApiSettingEdit frmApiSettingEdit=new FrmApiSettingEdit(apiSettingsEditor,apiSettingsEditor.GetRow("Workflow.SeatDate.Carriers"));
+				WorkflowGalleryKit.RaiseLoad(frmApiSettingEdit);
+				if(state=="carriers-filtered") {
+					//The window's own field (its visual tree is not built until it is laid out).
+					WpfControls.UI.TextBox? textFilter=typeof(FrmApiSettingEdit).GetField("textFilter",BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public)
+						?.GetValue(frmApiSettingEdit) as WpfControls.UI.TextBox;
+					if(textFilter==null) {
+						return null;//the before tree: no filter
+					}
+					textFilter.Text="dental";
+				}
+				return frmApiSettingEdit;
+			}
 			if(state=="settings-seat-date") {
 				WorkflowLoader workflowLoader=workflowWindowContext.FuncCreateLoader();
 				FrmWorkflow frmWorkflow=new FrmWorkflow(workflowWindowContext);

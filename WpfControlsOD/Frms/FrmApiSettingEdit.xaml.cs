@@ -3,6 +3,8 @@
 // limits, on or off, a text, a list of texts one per line, one of the entry's choices, one of the practice's records (the visible ones, and the one it
 // names), or several (the weekdays, or records, each checked). The entry's description is shown under the hint. The value is checked by
 // ApiSettingsEditor; this window only collects it.
+// SEAT-DATE-3 (docs/specs/seat-date-claims.md, section 6): a list of records has a filter box above it (a carrier list can be long); what is checked
+// stays checked while the filter hides it (ApiSettingOptionFilter). Workflow Setup opens this window for its ReferenceList settings too.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -21,6 +23,8 @@ namespace OpenPmsDental {
 		private const double GAP=6;
 		private readonly ApiSettingsEditor _apiSettingsEditor;
 		private readonly ApiSettingRow _apiSettingRow;
+		private ApiSettingOptionFilter? _apiSettingOptionFilter;
+		private List<ApiSettingOption> _listOptionsShown=new List<ApiSettingOption>();
 
 		public FrmApiSettingEdit(ApiSettingsEditor apiSettingsEditor,ApiSettingRow apiSettingRow) {
 			_apiSettingsEditor=apiSettingsEditor;
@@ -42,6 +46,8 @@ namespace OpenPmsDental {
 			listValues.Visible=apiSettingKind==ApiSettingKind.Weekdays || apiSettingKind==ApiSettingKind.ReferenceList;
 			//CRM-1b: a list (the practice's lead sources, the users left out of the CRM), one item per line.
 			textList.Visible=apiSettingKind==ApiSettingKind.TextList;
+			labelFilter.Visible=apiSettingKind==ApiSettingKind.ReferenceList;
+			textFilter.Visible=apiSettingKind==ApiSettingKind.ReferenceList;
 			if(textValue.Visible) {
 				textValue.Text=_apiSettingsEditor.GetEditText(_apiSettingRow);
 				if(apiSettingKind==ApiSettingKind.Text) {
@@ -62,14 +68,44 @@ namespace OpenPmsDental {
 				}
 			}
 			if(listValues.Visible) {
-				for(int i=0;i<listOptions.Count;i++) {
-					listValues.Items.Add(listOptions[i].Text,listOptions[i]);
-					listValues.SetSelected(i,listOptions[i].IsSelected);
-				}
+				_apiSettingOptionFilter=new ApiSettingOptionFilter(listOptions);
+				FillList();
+			}
+			if(textFilter.Visible) {
+				textFilter.TextChanged+=textFilter_TextChanged;
 			}
 			labelHint.Text=_apiSettingsEditor.GetHint(_apiSettingRow);
 			labelDescription.Text=_apiSettingRow.Description;
 			LayOut();
+		}
+
+		///<summary>The options whose text holds the filter, each checked as the user left it.</summary>
+		private void FillList() {
+			if(_apiSettingOptionFilter==null) {
+				return;
+			}
+			_listOptionsShown=_apiSettingOptionFilter.GetShown(textFilter.Visible ? textFilter.Text : "");
+			listValues.Items.Clear();
+			for(int i=0;i<_listOptionsShown.Count;i++) {
+				listValues.Items.Add(_listOptionsShown[i].Text,_listOptionsShown[i]);
+				listValues.SetSelected(i,_listOptionsShown[i].IsSelected);
+			}
+		}
+
+		///<summary>Keeps the checks of the options shown before the list is filled again.</summary>
+		private void ReadChecks() {
+			if(_apiSettingOptionFilter==null) {
+				return;
+			}
+			List<int> listSelected=listValues.SelectedIndices.ToList();//a copy: the list's own is cleared when it is filled again
+			for(int i=0;i<_listOptionsShown.Count && i<listValues.Items.Count;i++) {
+				_apiSettingOptionFilter.SetSelected(_listOptionsShown[i].Value,listSelected.Contains(i));
+			}
+		}
+
+		private void textFilter_TextChanged(object? sender,EventArgs e) {
+			ReadChecks();
+			FillList();
 		}
 
 		///<summary>The setting's label beside the input (a long one wraps), the hint under the taller of the two, the description under the hint (each
@@ -81,6 +117,11 @@ namespace OpenPmsDental {
 			}
 			else if(listValues.Visible) {
 				heightInput=listValues.Height;
+				if(textFilter.Visible) {
+					//The filter box above the list.
+					listValues.Margin=new Thickness(listValues.Margin.Left,8+textFilter.Height+GAP,0,0);
+					heightInput+=textFilter.Height+GAP;
+				}
 			}
 			double heightLabel=GetTextHeight(labelSetting,23);
 			labelSetting.Height=heightLabel;
@@ -136,7 +177,8 @@ namespace OpenPmsDental {
 					break;
 				case ApiSettingKind.Weekdays:
 				case ApiSettingKind.ReferenceList:
-					text=string.Join(",",listValues.GetListSelected<ApiSettingOption>().Select(x => x.Value));
+					ReadChecks();
+					text=_apiSettingOptionFilter?.GetValueText()??"";
 					break;
 				case ApiSettingKind.TextList:
 					text=textList.Text.Replace("\r\n","\n");
