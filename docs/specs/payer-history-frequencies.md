@@ -94,9 +94,9 @@ its limit shows $0 with no reason.
   the reason on its description, as the discount-plan row does (the owner chose "In the description"):
   - the program's own limit (the estimate's note holds "Frequency Limitation"): " - Frequency Limitation";
   - the OpenPMS API's own $0 for a limit the program's model can't hold (its override, whose note says what and when,
-    for example "Frequency limit: 2 per 3 years, last 03/04/2025, per the payer"): " - " and the note's short form, the
-    text before its first comma ("Frequency limit: 2 per 3 years"); the API's session sends the exact formats with its
-    final commit, and the program then follows them.
+    for example "Frequency limit 2 per 3 years, last 03/04/2025, per the payer"): " - " and the note's short form, the
+    text before its first comma ("Frequency limit 2 per 3 years"; agreed with the API's session, which also writes "Frequency
+    limit 1 per lifetime, ..." and "Frequency limit 2 per benefit year, ..."), confirmed with its final commit.
   - One reason per row: the first plan's (primary, then secondary) that has one.
 - **The tooltip** of the row's description cell holds each plan's full note ("Primary: ...", "Secondary: ...").
 - Shown whatever **Show Max/Ded** is set to.
