@@ -2316,7 +2316,7 @@ release". The galleries' rows are in approved.tsv (G-PRIMARY-EOB at 2aa7fba88, G
 
 Release 0.5.1 holds everything built since 0.5: the staff's follow-up FB-4e, NAMES (with NAMES-API and NAMES-WITHHELD), ALERT-OPEN,
 PRIMARY-EOB with PDFium, and PROC-ATTACH-UX. No fork migration step (the level stays 2026121651); the program and the OpenPMS API
-(specification `78577c9`, service `e7af1a5`) deploy the same evening ([v0.5.1.md](../release-notes/v0.5.1.md)).
+(specification `78577c9`, service `302ca0f`, its database steps pinned to the release commit fab9340f0) deploy the same evening ([v0.5.1.md](../release-notes/v0.5.1.md)).
 
 ## pdfium.dll carries Microsoft's C runtime linked in (2026-12-19)
 

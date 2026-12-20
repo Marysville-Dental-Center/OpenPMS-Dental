@@ -305,7 +305,7 @@ Built after 0.5.1 (tagged on 2026-12-19); the release notes collect them in [rel
 
 ## Released in 0.5.1
 
-Released on 2026-12-19, with the OpenPMS API service OpenPMS-Dental-API-Service `e7af1a5` (specification `78577c9`); what each one
+Released on 2026-12-19, with the OpenPMS API service OpenPMS-Dental-API-Service `302ca0f` (specification `78577c9`); what each one
 changes is in [release-notes/v0.5.1.md](release-notes/v0.5.1.md).
 
 - **FB-4e, the staff's follow-up after 0.5** (done, [port note FB-4](port-notes/FB-4.md#fb-4e-the-staffs-follow-up-after-05)): Treatment
