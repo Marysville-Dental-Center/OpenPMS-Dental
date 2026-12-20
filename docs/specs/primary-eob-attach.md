@@ -1,7 +1,7 @@
 # A secondary claim's primary EOB: Attach Images' EOB pages and the Send Claims warning (PRIMARY-EOB)
 
-Status (2026-12-19): **built** for release 0.5.1 ([port note PRIMARY-EOB](../port-notes/PRIMARY-EOB.md)). The owner approves the built gallery with that release ("No,
-just get all done then deploy at once"), not the mocks on their own. Owner decisions:
+Status (2026-12-19): **built** for release 0.5.1 ([port note PRIMARY-EOB](../port-notes/PRIMARY-EOB.md)); the built gallery approved with
+that release (G-PRIMARY-EOB, "Approve and release", 2026-12-19). Owner decisions:
 [owner-questions.md](../decisions/owner-questions.md#a-secondary-claims-primary-eob-the-api-finds-it-a-button-for-a-bulk-check-the-next-release-is-051-2026-12-19).
 
 ## Why

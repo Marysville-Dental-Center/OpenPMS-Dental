@@ -2305,6 +2305,14 @@ need a stopgap until 0.5.1 (they wait on the work list until then), the owner: "
 build follows its mocks without a separate review, and the owner approves the built gallery with release 0.5.1, which is deployed in one
 step.
 
+## G-PRIMARY-EOB and G-PROC-ATTACH-UX approved; release 0.5.1 (2026-12-19)
+
+The full run over main passed after one fix (b00dd6273), and the OpenPMS API's side was finished (API-Service e7af1a5, its full test run
+green). Shown both galleries on one page, before and after at 100% and 150%, with the two points to judge (Attachments for the Claim's grid
+does not highlight the row the lower half shows; the grid's text is small at 150%, as before), and asked, as a card, to approve both and
+release 0.5.1 (the version, the tag and build, the commit to the API session, both installed together), the owner chose "Approve and
+release". The galleries' rows are in approved.tsv (G-PRIMARY-EOB at 2aa7fba88, G-PROC-ATTACH-UX at 26224aeac).
+
 ## pdfium.dll carries Microsoft's C runtime linked in (2026-12-19)
 
 The licence texts of the libraries compiled into pdfium.dll were added to THIRD-PARTY-NOTICES.txt; the file was then found to carry

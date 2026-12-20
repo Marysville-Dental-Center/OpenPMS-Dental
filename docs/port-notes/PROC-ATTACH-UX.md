@@ -44,7 +44,8 @@ are unchanged.
 - **Gallery G-PROC-ATTACH-UX** (`ProcedureAttachmentsGallery`, FitGallery): `pa-provider` (a crown and its build-up on tooth 3 sharing a
   row, a periapical previewed), `pa-split` (the row split, the build-up with its own choice and narrative), `pa-noxray` (a crown on tooth
   19 with no X-ray from the last 12 months), `pa-assistant` (someone else), before and after, at 100% and 150%, fictional patients and
-  drawn films. The owner approves it with release 0.5.1; its pictures are not rows of approved.tsv yet.
+  drawn films. Approved by the owner with release 0.5.1 (G-PROC-ATTACH-UX, 2026-12-19, "Approve and release"; rows of approved.tsv at
+  26224aeac, replacing G-CH-AUTO-3's pa-provider and pa-assistant rows).
 - **Docs:** the how-to [Send claims through the OpenPMS API](../how-to/send-claims-through-the-openpms-api.md#attachments-chosen-when-the-procedure-is-completed)
   and its picture `howto-procedure-attachments.png`, [ui-organization.md](../specs/ui-organization.md) row 69,
   [clearinghouse-automation-program.md](../specs/clearinghouse-automation-program.md) part D, the release notes, the roadmap; the layout

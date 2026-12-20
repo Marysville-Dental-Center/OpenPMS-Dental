@@ -104,4 +104,5 @@ For release 0.5.1. No schema change; the generated API client is unchanged (the 
 - **Gallery** (`PrimaryEobGallery`, UiRefreshTests, `OPMS_PRIMARYEOB_GALLERY` names the folder): Edit Claim's Attachments tab before (a
   primary claim, as it was) and after (a secondary: Primary EOB), and Attach Images before (the FMXs) and after (a bulk check's folder from
   a synthetic three-page PDF drawn by PDFium and a TIFF, page 2 previewed), at 100% and 150%; it checks the button on Add's row and its
-  text fitting, the folder's header lines fitting and no scrolling. For the owner's approval with release 0.5.1.
+  text fitting, the folder's header lines fitting and no scrolling. Approved by the owner with release 0.5.1 (G-PRIMARY-EOB, 2026-12-19,
+  "Approve and release"; rows of approved.tsv at 2aa7fba88).
