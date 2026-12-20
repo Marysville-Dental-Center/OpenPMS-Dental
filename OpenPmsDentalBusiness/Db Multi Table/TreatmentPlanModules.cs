@@ -437,7 +437,8 @@ namespace OpenPmsDentalBusiness {
 							}
 						}
 						else {
-							priIns=(decimal)claimProc.BaseEst;
+							//The payer's frequency limit set the estimate to $0: $0 whether or not Ins Max and Deduct are used (owner, 2026-12-20).
+							priIns=TpFrequencyReason.IsZeroForFrequency(claimProc) ? 0 : (decimal)claimProc.BaseEst;
 						}
 					}
 					bool noBillIns=InsPlanPreferences.NoBillIns(procedureCode,listInsPlanPreferences)
@@ -467,7 +468,7 @@ namespace OpenPmsDentalBusiness {
 							}
 						}
 						else {
-							secIns=(decimal)claimProc.BaseEst;
+							secIns=TpFrequencyReason.IsZeroForFrequency(claimProc) ? 0 : (decimal)claimProc.BaseEst;
 						}
 					}
 				} //secondary

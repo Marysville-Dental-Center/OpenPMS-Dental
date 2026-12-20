@@ -64,6 +64,12 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>The row's reason from its primary and secondary estimates (either null when the patient has no such plan). translate: the
 		///program's words in the user's language (Lans.g), the API's as it wrote them.</summary>
+		///<summary>True when a frequency limit set this estimate to $0 (an override of 0 with the program's or the API's note). The Treatment
+		///Plan shows $0 for it whether or not Ins Max and Deduct are used (owner, 2026-12-20).</summary>
+		public static bool IsZeroForFrequency(ClaimProc? claimProc) {
+			return claimProc!=null && claimProc.InsEstTotalOverride==0 && GetPlanReason(claimProc)!=null;
+		}
+
 		public static TpFrequencyReason Get(ClaimProc? claimProcPri,ClaimProc? claimProcSec,Func<string,string>? translate=null) {
 			translate??=(x => x);
 			(string Short,string Note)? reasonPri=GetPlanReason(claimProcPri);

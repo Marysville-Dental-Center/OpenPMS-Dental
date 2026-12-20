@@ -2526,6 +2526,19 @@ the API's session: "I want those 3 features to be in before the release" (the AP
 and the payer's history); asked here whether program 0.5.2 waits for PAYER-FREQ too, so it ships with SEAT-DATE: "Both in 0.5.2".
 0.5.2 is released after both are built, their galleries approved and one full test run, with the API release that has all three.
 
+## G-PAYER-FREQ approved; a frequency limit's $0 shows in both modes; task boxes show names (2026-12-20)
+
+After the link to the gallery, on cards: "Approve (Recommended)". G-PAYER-FREQ, the payer's history before a visit in Edit Appointment,
+the Alerts window, the Treatment Plan rows and the Appointments module ([port note PAYER-FREQ](../port-notes/PAYER-FREQ.md), cbcf6b340):
+its 26 after pictures are rows of approved.tsv.
+
+Asked whether the Treatment Plan, with "Use Ins Max and Deduct" unchecked, should show the API's $0 override for a payer's frequency limit
+as $0 (it showed the plan's base estimate; the program's own "Frequency Limitation" already showed $0 in both modes): "$0 in both modes
+(Recommended)". Primary and secondary both show $0 for an override of 0 with a frequency limit's note, whatever the checkbox says.
+
+NAMES-2, asked how the Edit Task and Edit Task Note boxes, where staff type, show the record numbers that new task text stores: "Names,
+saved as numbers (Recommended)": the box shows each record's name as one protected unit, and saving writes it back as its number.
+
 ## G-SEAT-DATE and G-IMG-CAMBUTTON approved (2026-12-20)
 
 After the links to both galleries: "Approve both". G-SEAT-DATE, Edit Claim's strip for a claim waiting for its seat, its released line

@@ -55,9 +55,10 @@ Settings (1.4): nothing to add; `Workflow.PayerHistory.*` come from the API's se
 
 ## Known limits
 
-- With **Show Max/Ded** off, the row's Pri Ins is the estimate's base estimate (Open Dental's behaviour), which does not apply an
-  override: a row the API set to $0 shows its reason but not $0 there. Show Max/Ded on shows $0. Recorded for the owner; the module's
-  estimates were not changed (design: "Computes nothing new").
+- **A frequency limit's $0 in both modes** (owner, 2026-12-20, "$0 in both modes"): with "Use Ins Max and Deduct" off, Pri Ins and
+  Sec Ins are the base estimate (Open Dental's behaviour), which ignores an override; an override of 0 with a frequency limit's note
+  (`TpFrequencyReason.IsZeroForFrequency`) now shows $0 there too, as the program's own "Frequency Limitation" already did for the
+  primary. A deviation from Open Dental for the secondary and for the API's note; staff's own $0 is shown as before.
 
 ## Tests
 
@@ -71,3 +72,4 @@ Settings (1.4): nothing to add; `Workflow.PayerHistory.*` come from the API's se
 - Gallery G-PAYER-FREQ (`PayerFreqGallery`): Edit Appointment's button with each line and disabled, the Alerts window's two lines under
   Open, the Treatment Plan rows with their reasons (FitGallery states `payerfreq-*`, before with `OPMS_PAYERFREQ_BEFORE=1`); the
   appointment's marks and bubble lines and the row's tooltip (`Gallery_PayerFreqPictures`, `OPMS_PAYERFREQ_GALLERY`), at 100% and 150%.
+  Approved by the owner on 2026-12-20: its 26 after pictures are rows of approved.tsv.

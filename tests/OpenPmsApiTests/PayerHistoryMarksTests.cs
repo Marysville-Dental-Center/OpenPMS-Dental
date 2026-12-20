@@ -58,6 +58,22 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
+		public void Row_ZeroForFrequency_WhateverShowMaxDed() {
+			Assert.IsTrue(TpFrequencyReason.IsZeroForFrequency(Estimate(insEstTotalOverride:0,remarks:NoteYears)),"the API's $0 in the remark");
+			Assert.IsTrue(TpFrequencyReason.IsZeroForFrequency(Estimate(NoteYears,insEstTotalOverride:0)),"the API's $0 in the estimate's note");
+			Assert.IsTrue(TpFrequencyReason.IsZeroForFrequency(Estimate("Frequency Limitation",insEstTotalOverride:0)),"the program's $0");
+			Assert.IsFalse(TpFrequencyReason.IsZeroForFrequency(Estimate(insEstTotalOverride:-1,remarks:NoteYears)),"no override: the estimate as computed");
+			Assert.IsFalse(TpFrequencyReason.IsZeroForFrequency(Estimate(insEstTotalOverride:0,remarks:"Courtesy, approved by the office")),
+				"staff's own $0: as Open Dental shows it");
+			Assert.IsFalse(TpFrequencyReason.IsZeroForFrequency(null));
+			string source=ClaimsReviewFailureTests.ReadSource("OpenPmsDentalBusiness","Db Multi Table","TreatmentPlanModules.cs");
+			StringAssert.Contains(source,"priIns=TpFrequencyReason.IsZeroForFrequency(claimProc) ? 0 : (decimal)claimProc.BaseEst;",
+				"Ins Max and Deduct off: the primary's $0");
+			StringAssert.Contains(source,"secIns=TpFrequencyReason.IsZeroForFrequency(claimProc) ? 0 : (decimal)claimProc.BaseEst;",
+				"Ins Max and Deduct off: the secondary's $0");
+		}
+
+		[TestMethod]
 		public void Row_TheApisOverride_InTheEstimatesNote() {
 			TpFrequencyReason tpFrequencyReason=TpFrequencyReason.Get(Estimate(NoteYears,insEstTotalOverride:0),null);
 			Assert.AreEqual(" - Frequency limit 2 per 3 years",tpFrequencyReason.Suffix,"the API's note in EstimateNote");
