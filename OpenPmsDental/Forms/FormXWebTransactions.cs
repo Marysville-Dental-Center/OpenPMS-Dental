@@ -320,7 +320,7 @@ namespace OpenPmsDental {
 					formXWeb.XWebResponse_.PaymentNum=paymentReturn.PayNum;
 					XWebResponses.Update(formXWeb.XWebResponse_);
 					SecurityLogs.MakeLogEntry(EnumPermType.PaymentCreate,paymentReturn.PatNum,
-						Patients.GetLim(paymentReturn.PatNum).GetNameLF() + ", " + paymentReturn.PayAmt.ToStringNetFx("c"));
+						RecordReferenceText.Of(RecordKind.Patient,paymentReturn.PatNum) + ", " + paymentReturn.PayAmt.ToStringNetFx("c"));
 					FillGrid();
 				}
 				return;

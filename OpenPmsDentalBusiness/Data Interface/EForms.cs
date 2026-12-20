@@ -116,7 +116,7 @@ namespace OpenPmsDentalBusiness{
 		public static string GetDeleteLogText(EForm eForm) {
 			Meth.NoCheckMiddleTierRole();
 			string text="eForm "+eForm.Description+" dated "+eForm.DateTimeShown.ToShortDateString()+" "+eForm.DateTimeShown.ToShortTimeString()
-				+" (ID "+eForm.EFormNum+") deleted";
+				+" ("+RecordReferenceText.Of(RecordKind.EForm,eForm.EFormNum)+") deleted";
 			if(eForm.DateTimeSubmitted.Year>1880) {
 				text+=", submitted "+eForm.DateTimeSubmitted.ToShortDateString()+" "+eForm.DateTimeSubmitted.ToShortTimeString();
 			}

@@ -183,18 +183,18 @@ namespace ImagingCapture.Recovery {
 			}
 			Patient patient=Store.GetPatient(entry.PatNum);
 			if(patient==null) {
-				error="The originating patient (PatNum "+entry.PatNum+") no longer exists. Use Reassign.";
+				error="The originating patient (patient #"+entry.PatNum+") no longer exists. Use Reassign.";
 				return null;
 			}
 			//A chart that is gone in all but its row: the image would be filed where nobody looks for it. An archived patient is not refused (offices
 			//archive inactive patients, and a session can be bound to one), unless the patient was archived by a merge.
 			if(patient.PatStatus==PatientStatus.Deleted) {
-				error="The originating patient (PatNum "+entry.PatNum+") was deleted. Use Reassign.";
+				error="The originating patient (patient #"+entry.PatNum+") was deleted. Use Reassign.";
 				return null;
 			}
 			long patNumMergedInto=Store.GetMergedIntoPatNum(patient.PatNum);
 			if(patNumMergedInto>0) {
-				error="The originating patient (PatNum "+entry.PatNum+") was merged into PatNum "+patNumMergedInto
+				error="The originating patient (patient #"+entry.PatNum+") was merged into patient #"+patNumMergedInto
 					+". Use Reassign to file the image for that patient.";
 				return null;
 			}
@@ -212,7 +212,7 @@ namespace ImagingCapture.Recovery {
 				//The mount was deleted (or is not the patient's any more): the image keeps its slot's teeth on a single document.
 				plan.ToothNumbers=toothNumbers;
 				plan.Description=CaptureRecoveryText.GetRecoveredLabel(slotLabel);
-				plan.Note="The original mount (MountNum "+entry.MountNum+") no longer exists."+(isSlotKnown ? "" : " "+SlotUnknownNote);
+				plan.Note="The original mount ("+RecordReferenceText.Of(RecordKind.Mount,entry.MountNum)+") no longer exists."+(isSlotKnown ? "" : " "+SlotUnknownNote);
 			}
 			else if(mount!=null && !isSlotKnown) {
 				plan.Mount=mount;
@@ -454,7 +454,7 @@ namespace ImagingCapture.Recovery {
 			if(entry.IsPatientUnknown || IsRedeliveredUnconfirmed(entry)) {
 				return "This capture has no originating patient, so it can only be reassigned to a patient you find.";
 			}
-			return "This journal copy belongs to another patient's session (PatNum "+entry.PatNum+"), so it can only be reassigned.";
+			return "This journal copy belongs to another patient's session (patient #"+entry.PatNum+"), so it can only be reassigned.";
 		}
 
 		///<summary>Design 10.6 "Duplicate capture": one document per TWAIN transfer. False with error when the patient already has a document of this
@@ -470,7 +470,7 @@ namespace ImagingCapture.Recovery {
 			if(document==null) {
 				return true;
 			}
-			error="The patient already has a document of this exposure (DocNum "+ToText(document.DocNum)+", matched by its "
+			error="The patient already has a document of this exposure (image #"+ToText(document.DocNum)+", matched by its "
 				+(how=="captureId" ? "capture ID" : "time")+"), so it is not filed again.";
 			return false;
 		}
@@ -493,7 +493,7 @@ namespace ImagingCapture.Recovery {
 					return false;
 				}
 				if(document!=null) {
-					error="This exposure is already DocNum "+ToText(document.DocNum)+" of "+patient.GetNameFL()+" (PatNum "+ToText(patient.PatNum)
+					error="This exposure is already image #"+ToText(document.DocNum)+" of "+patient.GetNameFL()+" (patient #"+ToText(patient.PatNum)
 						+", matched by its "+(how=="captureId" ? "capture ID" : "time")+"); move that document in the Imaging module instead.";
 					return false;
 				}
@@ -903,9 +903,9 @@ namespace ImagingCapture.Recovery {
 				}
 			}
 			if(!isResolved) {
-				result.ListWarnings.Add("The image was filed as DocNum "+result.Document?.DocNum+", but its file could not be marked as filed, so it may be "
+				result.ListWarnings.Add("The image was filed as image #"+result.Document?.DocNum+", but its file could not be marked as filed, so it may be "
 					+"listed again: "+error);
-				Log(disposition+" "+entry.ImagePath+" as DocNum "+result.Document?.DocNum+"; the file could not be marked: "+error);
+				Log(disposition+" "+entry.ImagePath+" as image #"+result.Document?.DocNum+"; the file could not be marked: "+error);
 				if(pathKept!=null) {
 					result.PathResolved=pathKept;
 				}
@@ -915,7 +915,7 @@ namespace ImagingCapture.Recovery {
 			if(error!="") {
 				result.ListWarnings.Add(error);
 			}
-			Log(disposition+" "+entry.ImagePath+" as DocNum "+result.Document?.DocNum+" for PatNum "+result.PatNum+".");
+			Log(disposition+" "+entry.ImagePath+" as image #"+result.Document?.DocNum+" for patient #"+result.PatNum+".");
 		}
 
 		private bool IsAuthorized(EnumPermType permType,DateTime date,out string message) {

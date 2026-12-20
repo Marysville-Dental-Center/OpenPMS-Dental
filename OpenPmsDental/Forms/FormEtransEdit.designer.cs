@@ -92,7 +92,7 @@ namespace OpenPmsDental {
 			this.textClaimNum.Location = new System.Drawing.Point(110, 441);
 			this.textClaimNum.Name = "textClaimNum";
 			this.textClaimNum.ReadOnly = true;
-			this.textClaimNum.Size = new System.Drawing.Size(100, 23);
+			this.textClaimNum.Size = new System.Drawing.Size(331, 23);
 			this.textClaimNum.TabIndex = 4;
 			// 
 			// label2

@@ -308,7 +308,7 @@ namespace OpenPmsDental {
 				}
 				else if(claimLeadOrdinal.ClaimNum!=0) {//isVerbose is false, still need to log.
 					Patient patient=createClaimDataWrapper.Patient_;
-					SecurityLogs.MakeLogEntry(EnumPermType.ClaimEdit,patient.PatNum,"New claim created for "+patient.LName+","+patient.FName,
+					SecurityLogs.MakeLogEntry(EnumPermType.ClaimEdit,patient.PatNum,"New claim created for "+RecordReferenceText.Of(RecordKind.Patient,patient.PatNum),
 						claimLeadOrdinal.ClaimNum,claimLeadOrdinal.SecDateTEdit);
 				}
 			}
@@ -328,7 +328,7 @@ namespace OpenPmsDental {
 					return createClaimDataWrapper;
 				}
 				Patient patient=createClaimDataWrapper.Patient_;
-				SecurityLogs.MakeLogEntry(EnumPermType.ClaimEdit,patient.PatNum,"New claim created for "+patient.LName+","+patient.FName,
+				SecurityLogs.MakeLogEntry(EnumPermType.ClaimEdit,patient.PatNum,"New claim created for "+RecordReferenceText.Of(RecordKind.Patient,patient.PatNum),
 					claimNextOrdinal.ClaimNum,claimNextOrdinal.SecDateTEdit);
 			}
 			bool doCreateTertiaryClaim=!hasTertiaryClaim && PatPlans.GetOrdinal(PriSecMed.Tertiary,createClaimDataWrapper.CreateClaimData_.ListPatPlans,
@@ -346,7 +346,7 @@ namespace OpenPmsDental {
 					return createClaimDataWrapper;
 				}
 				Patient patient=createClaimDataWrapper.Patient_;
-				SecurityLogs.MakeLogEntry(EnumPermType.ClaimEdit,patient.PatNum,"New tertiary claim created for "+patient.LName+","+patient.FName,
+				SecurityLogs.MakeLogEntry(EnumPermType.ClaimEdit,patient.PatNum,"New tertiary claim created for "+RecordReferenceText.Of(RecordKind.Patient,patient.PatNum),
 					claimTertiary.ClaimNum,claimTertiary.SecDateTEdit);
 			}
 			if(claimLeadOrdinal!=null) {

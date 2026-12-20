@@ -44,7 +44,7 @@ namespace ImagingCapture.Tests {
 			_harness.Image(AcquiredImageKind.Drained,TwainCaptureStopReason.PatientChanged);
 			Assert.AreEqual(0,_harness.RadiographStore.ListDocumentsUpdated.Count);
 			FakeQuarantineCall call=_harness.Twain.ListQuarantined.Single();
-			Assert.AreEqual("The patient changed in the main window (to PatNum 77) during the capture session for Pat Test (PatNum 55).",call.Reason);
+			Assert.AreEqual("The patient changed in the main window (to patient #77) during the capture session for Pat Test (patient #55).",call.Reason);
 			Assert.IsFalse(call.IsPatientUnknown);
 			Assert.AreEqual(55,call.Context.PatNum);
 			_harness.Ended(TwainCaptureEndReason.Stopped,ended => {

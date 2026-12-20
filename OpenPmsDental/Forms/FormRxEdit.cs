@@ -280,8 +280,8 @@ namespace OpenPmsDental{
 			//pharmacy is set when using pick button.
 			if(IsNew){
 				_rxPat.RxNum=RxPats.Insert(_rxPat);
-				SecurityLogs.MakeLogEntry(EnumPermType.RxCreate,_rxPat.PatNum,"CREATED("+_rxPat.RxDate.ToShortDateString()+","+_rxPat.Drug+",ProvNum:"
-					+_rxPat.ProvNum+",Disp:"+_rxPat.Disp+",Refills:"+_rxPat.Refills+")",_rxPat.RxNum,DateTime.MinValue);//No date previous needed, new Rx Pat
+				SecurityLogs.MakeLogEntry(EnumPermType.RxCreate,_rxPat.PatNum,"CREATED("+_rxPat.RxDate.ToShortDateString()+","+_rxPat.Drug+","
+					+RecordReferenceText.Of(RecordKind.Provider,_rxPat.ProvNum)+",Disp:"+_rxPat.Disp+",Refills:"+_rxPat.Refills+")",_rxPat.RxNum,DateTime.MinValue);//No date previous needed, new Rx Pat
 				if(FormProcGroup.IsOpen){
 					FormProcGroup.RxNum=_rxPat.RxNum;
 				}
@@ -290,8 +290,8 @@ namespace OpenPmsDental{
 				if(RxPats.Update(_rxPat,_rxPatOld)) {
 					//The rx has changed, make an edit entry.
 					SecurityLogs.MakeLogEntry(EnumPermType.RxEdit,_rxPat.PatNum,"FROM("+_rxPatOld.RxDate.ToShortDateString()+","+_rxPatOld.Drug+","
-						+_rxPatOld.ProvNum+","+_rxPatOld.Disp+","+_rxPatOld.Refills+")"+"\r\nTO("+_rxPat.RxDate.ToShortDateString()+","+_rxPat.Drug+","
-						+_rxPat.ProvNum+","+_rxPat.Disp+","+_rxPat.Refills+")",_rxPat.RxNum,_rxPatOld.DateTStamp);
+						+RecordReferenceText.Of(RecordKind.Provider,_rxPatOld.ProvNum)+","+_rxPatOld.Disp+","+_rxPatOld.Refills+")"+"\r\nTO("+_rxPat.RxDate.ToShortDateString()+","+_rxPat.Drug+","
+						+RecordReferenceText.Of(RecordKind.Provider,_rxPat.ProvNum)+","+_rxPat.Disp+","+_rxPat.Refills+")",_rxPat.RxNum,_rxPatOld.DateTStamp);
 					if(_rxPat.SendStatus!=_rxPatOld.SendStatus) {//Make an additional log entry only if the send status changed
 						SecurityLogs.MakeLogEntry(EnumPermType.RxEdit,_rxPat.PatNum,"Send Status of Rx "+_rxPat.Drug+" changed from "+_rxPatOld.SendStatus+" to "+_rxPat.SendStatus,
 							_rxPat.RxNum,_rxPatOld.DateTStamp);
@@ -314,7 +314,7 @@ namespace OpenPmsDental{
 			if(MessageBox.Show(Lan.g(this,"Delete Prescription?"),"",MessageBoxButtons.OKCancel)!=DialogResult.OK) {
 				return;
 			}
-			SecurityLogs.MakeLogEntry(EnumPermType.RxEdit,_rxPat.PatNum,"FROM("+_rxPatOld.RxDate.ToShortDateString()+","+_rxPatOld.Drug+","+_rxPatOld.ProvNum+","+_rxPatOld.Disp+","+_rxPatOld.Refills+")"+"\r\nTO('deleted')",_rxPat.RxNum,_rxPatOld.DateTStamp);
+			SecurityLogs.MakeLogEntry(EnumPermType.RxEdit,_rxPat.PatNum,"FROM("+_rxPatOld.RxDate.ToShortDateString()+","+_rxPatOld.Drug+","+RecordReferenceText.Of(RecordKind.Provider,_rxPatOld.ProvNum)+","+_rxPatOld.Disp+","+_rxPatOld.Refills+")"+"\r\nTO('deleted')",_rxPat.RxNum,_rxPatOld.DateTStamp);
 			RxPats.Delete(_rxPat.RxNum);
 			DialogResult=DialogResult.OK;	
 		}
@@ -327,7 +327,7 @@ namespace OpenPmsDental{
 			if(!PrintRx(false)) {
 				return;
 			}
-			SecurityLogs.MakeLogEntry(EnumPermType.RxEdit,_rxPat.PatNum,"Printed as: "+_rxPat.RxDate.ToShortDateString()+","+_rxPat.Drug+",ProvNum:"+_rxPat.ProvNum+",Disp:"+_rxPat.Disp+",Refills:"+_rxPat.Refills,_rxPat.RxNum, _rxPat.DateTStamp);
+			SecurityLogs.MakeLogEntry(EnumPermType.RxEdit,_rxPat.PatNum,"Printed as: "+_rxPat.RxDate.ToShortDateString()+","+_rxPat.Drug+","+RecordReferenceText.Of(RecordKind.Provider,_rxPat.ProvNum)+",Disp:"+_rxPat.Disp+",Refills:"+_rxPat.Refills,_rxPat.RxNum, _rxPat.DateTStamp);
 			if(_rxPat.IsNew) {
 				AutomationL.Trigger(EnumAutomationTrigger.RxCreate,new List<string>(),_patient.PatNum,0,new List<RxPat>() { _rxPat });
 			}

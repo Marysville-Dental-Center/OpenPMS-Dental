@@ -172,7 +172,7 @@ namespace ImagingCapture.Recovery {
 					case CaptureRecoveryStep.ConfirmDiscard:
 						//NAMES: the name; the number only when the sidecar has no name (the details box keeps it, for support)
 						return "Bound patient: "+(entry==null || entry.IsPatientUnknown ? CaptureRecoveryText.PatientUnknown
-							: entry.PatientName!="" ? entry.PatientName : "PatNum "+entry.PatNum.ToString(CultureInfo.InvariantCulture));
+							: entry.PatientName!="" ? entry.PatientName : RecordReferenceText.Capitalize(RecordReferenceText.Of(RecordKind.Patient,entry.PatNum)));
 					default:
 						return "";
 				}
@@ -304,7 +304,7 @@ namespace ImagingCapture.Recovery {
 			string patient=patientName!="" ? patientName
 				: entry.IsPatientUnknown ? CaptureRecoveryText.PatientUnknown
 				: entry.Kind==CaptureFileKind.Quarantine && entry.PatientName!="" ? entry.PatientName
-				: "PatNum "+entry.PatNum.ToString(CultureInfo.InvariantCulture);
+				: RecordReferenceText.Capitalize(RecordReferenceText.Of(RecordKind.Patient,entry.PatNum));
 			string slotText=CaptureRecoveryText.GetSlotText(entry);
 			//A capture of more than 8 bits says so in the list (it is filed differently); the details give every capture's depth.
 			item.TitleText=patient+" | "+FormatTime(entry.ReceivedAt)+(slotText=="" ? "" : " | "+slotText)
@@ -528,9 +528,9 @@ namespace ImagingCapture.Recovery {
 		private static string GetDoneText(CaptureFilingResult result) {
 			switch(result.Action) {
 				case CaptureRecoveryAction.Assign:
-					return "Assigned: DocNum "+result.Document.DocNum+" in "+result.TargetText+CaptureRecoveryText.GetCopyDoneText(result)+".";
+					return "Assigned: image #"+result.Document.DocNum+" in "+result.TargetText+CaptureRecoveryText.GetCopyDoneText(result)+".";
 				case CaptureRecoveryAction.Reassign:
-					return "Reassigned to PatNum "+result.PatNum+": DocNum "+result.Document.DocNum+CaptureRecoveryText.GetCopyDoneText(result)+".";
+					return "Reassigned to patient #"+result.PatNum+": image #"+result.Document.DocNum+CaptureRecoveryText.GetCopyDoneText(result)+".";
 				default:
 					return "Discarded.";
 			}
@@ -653,10 +653,10 @@ namespace ImagingCapture.Recovery {
 				}
 			};
 			add("Patient",entry.IsPatientUnknown ? CaptureRecoveryText.PatientUnknown
-				: (entry.PatientName=="" ? "" : entry.PatientName+" ")+"(PatNum "+entry.PatNum.ToString(CultureInfo.InvariantCulture)+")");
+				: (entry.PatientName=="" ? "" : entry.PatientName+" ")+"(patient #"+entry.PatNum.ToString(CultureInfo.InvariantCulture)+")");
 			add("Session",entry.SessionGuid?.ToString("D"));
 			add("Slot",CaptureRecoveryText.GetSlotText(entry));
-			add("Mount",entry.MountNum>0 ? "MountNum "+entry.MountNum.ToString(CultureInfo.InvariantCulture) : "");
+			add("Mount",entry.MountNum>0 ? RecordReferenceText.Capitalize(RecordReferenceText.Of(RecordKind.Mount,entry.MountNum)) : "");
 			add("Received",FormatTime(entry.ReceivedAt));
 			add("Device or source",entry.Source);
 			add("Computer",entry.Computer);
@@ -680,7 +680,7 @@ namespace ImagingCapture.Recovery {
 			if(ReassignPatientFrom!=null) {
 				return CaptureRecoveryText.GetPatientLine(ReassignPatientFrom);
 			}
-			return (entry.PatientName=="" ? "" : entry.PatientName+" ")+"(PatNum "+entry.PatNum.ToString(CultureInfo.InvariantCulture)+", not found)";
+			return (entry.PatientName=="" ? "" : entry.PatientName+" ")+"(patient #"+entry.PatNum.ToString(CultureInfo.InvariantCulture)+", not found)";
 		}
 
 		private static string FormatTime(DateTime dateTime) {

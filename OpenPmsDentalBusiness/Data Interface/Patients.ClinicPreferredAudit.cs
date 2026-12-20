@@ -35,8 +35,8 @@ namespace OpenPmsDentalBusiness {
 			string clinicOld=GetClinicDescForLog(clinicNumOld);
 			string clinicNew=GetClinicDescForLog(clinicNumNew);
 			if(clinicOld==clinicNew) {
-				clinicOld+=" (ClinicNum "+clinicNumOld+")";
-				clinicNew+=" (ClinicNum "+clinicNumNew+")";
+				clinicOld+=" ("+RecordReferenceText.Of(RecordKind.Clinic,clinicNumOld)+")";
+				clinicNew+=" ("+RecordReferenceText.Of(RecordKind.Clinic,clinicNumNew)+")";
 			}
 			return "Patient clinic changed from '"+clinicOld+"' to '"+clinicNew+"'\r\n";
 		}
@@ -49,7 +49,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			string abbr=Clinics.GetAbbr(clinicNum);
 			if(string.IsNullOrWhiteSpace(abbr)) {
-				return "ClinicNum "+clinicNum;
+				return RecordReferenceText.Of(RecordKind.Clinic,clinicNum);
 			}
 			return abbr;
 		}

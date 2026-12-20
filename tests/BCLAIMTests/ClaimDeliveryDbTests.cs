@@ -54,7 +54,7 @@ namespace BCLAIMTests {
 			Assert.AreEqual("W",Claims.GetClaim(claim.ClaimNum).ClaimStatus);
 			List<SecurityLog> listLogs=BClaimDb.GetLogs(EnumPermType.ClaimSentEdit,claim.ClaimNum);
 			Assert.AreEqual(1,listLogs.Count);
-			Assert.AreEqual("Delivery 41 failed at the OpenPMS API; set to Waiting to Send to send again.",listLogs[0].LogText);
+			Assert.AreEqual("Delivery #41 failed at the OpenPMS API; set to Waiting to Send to send again.",listLogs[0].LogText);
 			Assert.AreEqual(claim.PatNum,listLogs[0].PatNum);
 			List<Etrans> listHistory=Etranss.GetHistoryOneClaim(claim.ClaimNum);
 			Assert.AreEqual(1,listHistory.Count,"The send stays in the claim's history.");

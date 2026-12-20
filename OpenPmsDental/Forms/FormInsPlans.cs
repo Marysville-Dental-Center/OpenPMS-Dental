@@ -272,7 +272,7 @@ namespace OpenPmsDental{
 			}
 			//merge complete
 			if(didMerge) {
-				string logText=Lan.g(this,"Merged the following PlanNum(s): ")+string.Join(", ",listMergedPlanNums)+" "+Lan.g(this,"into")+" "+insPlanToMergeTo.PlanNum;
+				string logText=Lan.g(this,"Merged")+" "+string.Join(", ",System.Linq.Enumerable.Select(listMergedPlanNums,x => RecordReferenceText.Of(RecordKind.InsPlan,x)))+" "+Lan.g(this,"into")+" "+RecordReferenceText.Of(RecordKind.InsPlan,insPlanToMergeTo.PlanNum);//NAMES-2
 				SecurityLogs.MakeLogEntry(EnumPermType.InsPlanMerge,0,logText);
 			}
 			FillGrid();

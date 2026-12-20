@@ -58,7 +58,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			if(doMakeSecLog) {
 				SecurityLogs.MakeLogEntry(permissionToLog,ClaimCur.PatNum,
-					pat.GetNameLF()+", Date of service: "+ClaimCur.DateService.ToShortDateString());
+					RecordReferenceText.Of(RecordKind.Patient,ClaimCur.PatNum)+", Date of service: "+ClaimCur.DateService.ToShortDateString());
 			}
 			data.ListSendQueueItems=Claims.GetQueueList(ClaimCur.ClaimNum,ClaimCur.ClinicNum,0);
 			return data;

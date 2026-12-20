@@ -86,7 +86,7 @@ namespace ImagingTests {
 			Assert.AreEqual(3,listMountItems.Count);
 			Document[] arrayInSlots=Documents.GetDocumentsForMountItems(listMountItems);
 			CollectionAssert.AreEqual(new[] { "pa-16bit.tif","bw-left.jpg","ceph.dcm" },arrayInSlots.Select(x => x.FileName).ToList(),"By date taken.");
-			Assert.AreEqual(3,ImagingDb.GetLogs(EnumPermType.ImageEdit,patient.PatNum).Count(x => x.LogText.StartsWith("Image placed in mount Images")));
+			Assert.AreEqual(3,ImagingDb.GetLogs(EnumPermType.ImageEdit,patient.PatNum).Count(x => x.LogText.StartsWith("Image placed in mount #")));
 			Assert.AreEqual(1,ImagingDb.GetLogs(EnumPermType.ImageCreate,patient.PatNum).Count(x => x.LogText.StartsWith("Mount created by Group into Mount")));
 			//Split.
 			MountRegroup.SplitResult splitResult=MountRegroup.ApplySplit(mount,arrayInSlots.ToList(),x => "slot "+x.ItemOrder,x => new Size(300,400));

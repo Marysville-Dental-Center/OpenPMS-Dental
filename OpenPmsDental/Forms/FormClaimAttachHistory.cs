@@ -60,7 +60,7 @@ namespace OpenPmsDental {
 			DateTime secDateTEdit=ClaimCur.SecDateTEdit;//Preserve the date prior to any claim updates affecting it.
 			Claims.Update(ClaimCur);
 			SecurityLogs.MakeLogEntry(EnumPermType.ClaimEdit,ClaimCur.PatNum
-				,$"Removed attachmentID {oldAttachmentID} for ClaimNum:{ClaimCur.ClaimNum}",ClaimCur.ClaimNum,secDateTEdit);
+				,$"Removed attachment {oldAttachmentID} from {RecordReferenceText.Of(RecordKind.Claim,ClaimCur.ClaimNum)}",ClaimCur.ClaimNum,secDateTEdit);
 		}
 
 		private bool ValidateClaimDXC() {

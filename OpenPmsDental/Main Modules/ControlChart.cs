@@ -8938,7 +8938,7 @@ namespace OpenPmsDental {
 				}
 				if(rxNum!=0) {
 					RxPat rxPat=RxPats.GetRx(rxNum);
-					SecurityLogs.MakeLogEntry(EnumPermType.RxEdit,Pd.PatNum,"FROM("+rxPat.RxDate.ToShortDateString()+","+rxPat.Drug+","+rxPat.ProvNum+","
+					SecurityLogs.MakeLogEntry(EnumPermType.RxEdit,Pd.PatNum,"FROM("+rxPat.RxDate.ToShortDateString()+","+rxPat.Drug+","+RecordReferenceText.Of(RecordKind.Provider,rxPat.ProvNum)+","
 						+rxPat.Disp+","+rxPat.Refills+")"+"\r\nTO('deleted')",rxPat.RxNum,rxPat.DateTStamp);
 					RxPats.Delete(rxNum);
 				}

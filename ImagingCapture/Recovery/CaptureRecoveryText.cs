@@ -27,12 +27,12 @@ namespace ImagingCapture.Recovery {
 			return RecoveredLabelPrefix+(string.IsNullOrWhiteSpace(slot) ? "slot unknown" : slot.Trim());
 		}
 
-		///<summary>"Doe, Jane (PatNum 42)", or "patient unknown".</summary>
+		///<summary>"patient #42" (NAMES-2: the Audit Trail stores the reference, never the name), or "patient unknown".</summary>
 		public static string GetPatientLogText(Patient patient) {
 			if(patient==null) {
 				return PatientUnknown;
 			}
-			return patient.GetNameLF()+" (PatNum "+ToText(patient.PatNum)+")";
+			return RecordReferenceText.Of(RecordKind.Patient,patient.PatNum);
 		}
 
 		///<summary>"Born 1/2/1980", or "Date of birth not entered", for the confirmations (design 7.12: name and date of birth).</summary>
@@ -205,21 +205,21 @@ namespace ImagingCapture.Recovery {
 		///GetCopyLogText when the document is the 8-bit copy of a 16-bit capture, else null.</summary>
 		public static string GetAssignLogText(CaptureFileEntry entry,Patient patient,string targetText,long docNum,string copyText=null) {
 			string prefix=entry?.Kind==CaptureFileKind.Journal ? RecoverLogPrefix : AssignLogPrefix;
-			return prefix+GetFileText(entry)+" filed for the patient the capture session was bound to, "+GetPatientLogText(patient)+", as DocNum "
+			return prefix+GetFileText(entry)+" filed for the patient the capture session was bound to, "+GetPatientLogText(patient)+", as image #"
 				+ToText(docNum)+(string.IsNullOrEmpty(copyText) ? "" : ", "+copyText+",")+" into "+Clean(targetText)+".";
 		}
 
 		///<summary>Design 10.7: Reassign (ImageEdit) names both patients and the reason. copyText: as for GetAssignLogText.</summary>
 		public static string GetReassignLogText(CaptureFileEntry entry,Patient patientFrom,Patient patientTo,string reason,long docNum,string copyText=null) {
 			return ReassignLogPrefix+GetFileText(entry)+" was for "+GetPatientLogText(patientFrom)+(patientFrom==null && entry!=null && entry.PatNum>0
-				? " (PatNum "+ToText(entry.PatNum)+", not found)" : "")+"; reassigned to "+GetPatientLogText(patientTo)+" as DocNum "+ToText(docNum)
+				? " ("+RecordReferenceText.Of(RecordKind.Patient,entry.PatNum)+", not found)" : "")+"; reassigned to "+GetPatientLogText(patientTo)+" as "+RecordReferenceText.Of(RecordKind.Image,docNum)
 				+(string.IsNullOrEmpty(copyText) ? "" : ", "+copyText)
 				+", an unmounted document with no tooth numbers. Reason: "+Clean(reason).TrimEnd('.').Trim()+".";
 		}
 
 		///<summary>Design 10.7: Discard (ImageDelete) names the session, the bound patient and the file, and where the file is kept.</summary>
 		public static string GetDiscardLogText(CaptureFileEntry entry,string folderKept) {
-			string patient=entry==null || entry.IsPatientUnknown ? PatientUnknown : Clean(entry.PatientName)+" (PatNum "+ToText(entry.PatNum)+")";
+			string patient=entry==null || entry.IsPatientUnknown ? PatientUnknown : RecordReferenceText.Of(RecordKind.Patient,entry.PatNum);
 			return DiscardLogPrefix+GetFileText(entry)+", bound patient: "+patient+". The image and its sidecar are kept in "+Clean(folderKept)+".";
 		}
 

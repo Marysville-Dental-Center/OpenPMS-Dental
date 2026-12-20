@@ -84,13 +84,13 @@ namespace BAUDITTests {
 
 		[TestMethod]
 		public void Clinic_MissingOrBlankAbbreviation_ShowsClinicNum() {
-			Assert.AreEqual("Patient clinic changed from 'ClinicNum 999' to 'SOUTH'\r\n",Patients.GetClinicChangeLogLine(CLINIC_MISSING,CLINIC_SOUTH));
-			Assert.AreEqual("Patient clinic changed from 'NORTH' to 'ClinicNum 904'\r\n",Patients.GetClinicChangeLogLine(CLINIC_NORTH,CLINIC_BLANK));
+			Assert.AreEqual("Patient clinic changed from 'clinic #999' to 'SOUTH'\r\n",Patients.GetClinicChangeLogLine(CLINIC_MISSING,CLINIC_SOUTH));
+			Assert.AreEqual("Patient clinic changed from 'NORTH' to 'clinic #904'\r\n",Patients.GetClinicChangeLogLine(CLINIC_NORTH,CLINIC_BLANK));
 		}
 
 		[TestMethod]
 		public void Clinic_SameAbbreviation_AddsClinicNums() {
-			Assert.AreEqual("Patient clinic changed from 'NORTH (ClinicNum 901)' to 'NORTH (ClinicNum 903)'\r\n",
+			Assert.AreEqual("Patient clinic changed from 'NORTH (clinic #901)' to 'NORTH (clinic #903)'\r\n",
 				Patients.GetClinicChangeLogLine(CLINIC_NORTH,CLINIC_TWIN));
 		}
 

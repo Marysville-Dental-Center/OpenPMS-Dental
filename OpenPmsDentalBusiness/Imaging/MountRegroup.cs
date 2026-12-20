@@ -146,7 +146,7 @@ namespace OpenPmsDentalBusiness {
 				singlePlan.ListImageDraws.Add(imageDrawNew);
 			}
 			string where=mountItem.ItemOrder<0 ? "its unmounted area" : "slot "+mountItem.ItemOrder.ToString(CultureInfo.InvariantCulture);
-			singlePlan.AuditText="Image taken out of mount "+mount.Description+" (MountNum "+mount.MountNum.ToString(CultureInfo.InvariantCulture)+"), "
+			singlePlan.AuditText="Image taken out of "+RecordReferenceText.Of(RecordKind.Mount,mount.MountNum)+", "
 				+where+", saved as a single image";
 			return singlePlan;
 		}
@@ -491,8 +491,8 @@ namespace OpenPmsDentalBusiness {
 					mountItem.MountItemNum=MountItems.Insert(mountItem);
 				}
 			}
-			SecurityLogs.MakeLogEntry(EnumPermType.ImageCreate,groupRequest.PatNum,"Mount created by Group into Mount: "+mount.Description
-				+" (MountNum "+mount.MountNum.ToString(CultureInfo.InvariantCulture)+")",mount.MountNum,DateTime.MinValue);
+			SecurityLogs.MakeLogEntry(EnumPermType.ImageCreate,groupRequest.PatNum,"Mount created by Group into Mount: "
+				+RecordReferenceText.Of(RecordKind.Mount,mount.MountNum),mount.MountNum,DateTime.MinValue);
 			List<(MountItem mountItem,Document document)> listPairs=new List<(MountItem,Document)>();
 			List<Document> listOverflow=new List<Document>(groupRequest.ListDocumentsOverflow);
 			for(int i=0;i<groupRequest.ListDocumentsBySlot.Count;i++) {
@@ -536,8 +536,8 @@ namespace OpenPmsDentalBusiness {
 						}
 					}
 					string where=mountItem.ItemOrder<0 ? "its unmounted area" : "slot "+mountItem.ItemOrder.ToString(CultureInfo.InvariantCulture);
-					SecurityLogs.MakeLogEntry(EnumPermType.ImageEdit,groupRequest.PatNum,"Image placed in mount "+mount.Description+" (MountNum "
-						+mount.MountNum.ToString(CultureInfo.InvariantCulture)+"), "+where,documentNow.DocNum,documentNow.DateTStamp);
+					SecurityLogs.MakeLogEntry(EnumPermType.ImageEdit,groupRequest.PatNum,"Image placed in "
+						+RecordReferenceText.Of(RecordKind.Mount,mount.MountNum)+", "+where,documentNow.DocNum,documentNow.DateTStamp);
 				}
 			}
 			catch(Exception) {

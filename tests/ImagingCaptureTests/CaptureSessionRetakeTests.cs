@@ -51,7 +51,7 @@ namespace ImagingCapture.Tests {
 			Assert.IsNull(DocumentInSlot(1),"The slot is empty again.");
 			Assert.AreSame(documentRetaken,Controller.MountSlots.ListDocuments.Last(),"Recorded as an unmounted item of the mount.");
 			//Its ImageEdit entry, FKey=DocNum, under the bound patient.
-			Assert.AreEqual("55|1000|Retake: image DocNum 1000 moved from Slot 1 (teeth 1,2,3) of mount 7 to an unmounted item, labelled "
+			Assert.AreEqual("55|1000|Retake: image #1000 moved from Slot 1 (teeth 1,2,3) of mount #7 to an unmounted item, labelled "
 				+"\"Retake: Slot 1 (teeth 1,2,3)\". The slot is taken again. Session: "+SessionGuidText+".",_harness.Store.GetLogs(EnumPermType.ImageEdit).Single());
 			//Without safe disable nothing is disabled: the change waits, and the indicator says so.
 			Assert.AreEqual(0,_harness.Twain.ListDisables.Count);
@@ -183,7 +183,7 @@ namespace ImagingCapture.Tests {
 			Assert.AreEqual(1000,document.DocNum);
 			Assert.AreEqual(90f,document.DegreesRotated,"Saved as DegreesRotated, as Rotate Right in the Imaging module.");
 			Assert.AreEqual("Rotated to 90 degrees.",Controller.NoticeText);
-			Assert.AreEqual("55|1000|Rotate: image DocNum 1000 ("+document.FileName+") in Slot 1 (teeth 1,2,3) rotated right 90 degrees: DegreesRotated "
+			Assert.AreEqual("55|1000|Rotate: image #1000 ("+document.FileName+") in Slot 1 (teeth 1,2,3) rotated right 90 degrees: DegreesRotated "
 				+"0 -> 90. Session: 11111111-2222-3333-4444-555555555555.",_harness.Store.GetLogs(EnumPermType.ImageEdit).Single(),
 				"Logged under ImageEdit as the Imaging module's Rotate Right is.");
 			//A key press rotates once per press.

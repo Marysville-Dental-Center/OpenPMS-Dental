@@ -2099,7 +2099,7 @@ namespace OpenPmsDental{
 				SecurityLogs.MakeLogEntry(
 					EnumPermType.PatientEdit,
 					_patient.PatNum,
-					Lan.g(this,"Patient added to superfamily. Previous superfamily guarantor PatNum:0, and current superfamily guarantor PatNum:") +_patient.SuperFamily + "."
+					Lan.g(this,"Patient added to superfamily. Previous superfamily guarantor: none, and current superfamily guarantor:")+" "+RecordReferenceText.Of(RecordKind.Patient,_patient.SuperFamily)+"."
 					
 					);
 				ModuleSelected(_patient.PatNum);
@@ -2159,7 +2159,7 @@ namespace OpenPmsDental{
 					SecurityLogs.MakeLogEntry(
 						EnumPermType.PatientEdit,
 						listPatientNumsInSuperFam[i],
-						Lan.g(this,"Patient removed from superfamily. Previous superfamily guarantor PatNum:")+superFamilyGuarantorNumPrevious+
+						Lan.g(this,"Patient removed from superfamily. Previous superfamily guarantor:")+" "+RecordReferenceText.Of(RecordKind.Patient,superFamilyGuarantorNumPrevious)+
 						Lan.g(this,". Superfamily Disbanded.")
 					);
 				}
@@ -2169,8 +2169,8 @@ namespace OpenPmsDental{
 			SecurityLogs.MakeLogEntry(
 				EnumPermType.PatientEdit,
 				patientSelected.PatNum,
-				Lan.g(this,"Patient added to superfamily. Previous superfamily guarantor PatNum:")+superFamilyGuarantorNumPrevious+
-				Lan.g(this, " and current superfamily guarantor PatNum:") +_patient.SuperFamily + "."
+				Lan.g(this,"Patient added to superfamily. Previous superfamily guarantor:")+" "+RecordReferenceText.Of(RecordKind.Patient,superFamilyGuarantorNumPrevious)+
+				Lan.g(this,", and current superfamily guarantor:")+" "+RecordReferenceText.Of(RecordKind.Patient,_patient.SuperFamily)+"."
 				);
 			if(PrefC.GetBool(PrefName.SuperFamNewPatAddIns)) {
 				AddSuperGuarPriInsToFam(patientSelected.Guarantor);
@@ -2195,12 +2195,12 @@ namespace OpenPmsDental{
 				SecurityLogs.MakeLogEntry(
 					EnumPermType.PatientEdit,
 					listPatientNumsInSuperFam[i],
-					Lan.g(this,"Patient removed from superfamily. Previous superfamily guarantor PatNum:")+_patient.SuperFamily+
+					Lan.g(this,"Patient removed from superfamily. Previous superfamily guarantor:")+" "+RecordReferenceText.Of(RecordKind.Patient,_patient.SuperFamily)+
 					Lan.g(this,". Superfamily Disbanded.")
 					);
 			}
 			Patients.DisbandSuperFamily(patientSuperHead.PatNum);
-			SecurityLogs.MakeLogEntry(EnumPermType.SuperFamilyDisband,_patient.PatNum,Lan.g(this,"The super family for")+" "+_patient.GetNameFL()+" "+Lan.g(this,"was disbanded."));
+			SecurityLogs.MakeLogEntry(EnumPermType.SuperFamilyDisband,_patient.PatNum,Lan.g(this,"The super family for")+" "+RecordReferenceText.Of(RecordKind.Patient,_patient.PatNum)+" "+Lan.g(this,"was disbanded."));
 			ModuleSelected(_patient.PatNum);
 		}
 
@@ -2221,7 +2221,7 @@ namespace OpenPmsDental{
 				SecurityLogs.MakeLogEntry(
 					EnumPermType.PatientEdit,
 					patientTemp.PatNum,
-					Lan.g(this,"Patient removed from superfamily. Previous superfamily guarantor PatNum:")+superFamilyGuarantorNumPrevious+"."
+					Lan.g(this,"Patient removed from superfamily. Previous superfamily guarantor:")+" "+RecordReferenceText.Of(RecordKind.Patient,superFamilyGuarantorNumPrevious)+"."
 					);
 			}
 			ModuleSelected(_patient.PatNum);
@@ -2944,7 +2944,7 @@ namespace OpenPmsDental{
 			formInsPlan.IsNewPlan=isNewPlan;
 			formInsPlan.IsNewPatPlan=true;
 			if(formInsPlan.ShowDialog()!=DialogResult.Cancel) {
-				SecurityLogs.MakeLogEntry(EnumPermType.PatPlanCreate,_patient.PatNum,"Inserted new PatPlan for patient. InsPlanNum: "+formInsPlan.GetPlanCurNum());
+				SecurityLogs.MakeLogEntry(EnumPermType.PatPlanCreate,_patient.PatNum,"Inserted new PatPlan for patient: "+RecordReferenceText.Of(RecordKind.InsPlan,formInsPlan.GetPlanCurNum()));//NAMES-2
 				//Update users treatment plans to tie in to insurance
 				TreatPlans.UpdateTreatmentPlanType(_patient);
 			}//this updates estimates also.

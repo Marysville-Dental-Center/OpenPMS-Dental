@@ -748,7 +748,7 @@ namespace OpenPmsDental {
 			DateTime claimSecDateTEdit=_claim.SecDateTEdit;//Preserve the date prior to any claim updates effecting it.
 			Claims.Update(_claim);
 			SecurityLogs.MakeLogEntry(EnumPermType.ClaimEdit,_claim.PatNum
-				,$"Removed attachmentID {oldAttachmentID} for ClaimNum:{_claim.ClaimNum}",_claim.ClaimNum,claimSecDateTEdit);
+				,$"Removed attachment {oldAttachmentID} from {RecordReferenceText.Of(RecordKind.Claim,_claim.ClaimNum)}",_claim.ClaimNum,claimSecDateTEdit);
 		}
 
 		///<summary>Saves all images in the grid to the patient on the claim's directory in the images module. Also creates

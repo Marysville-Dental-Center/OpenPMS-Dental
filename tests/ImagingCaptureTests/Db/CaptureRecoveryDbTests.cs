@@ -164,7 +164,7 @@ namespace ImagingCapture.Tests.Db {
 			List<SecurityLog> listSecurityLogs=CaptureDb.GetLogsForPatient(EnumPermType.ImageCreate,_patientFrom.PatNum).Where(x => x.FKey==document.DocNum).ToList();
 			SecurityLog securityLogAssign=listSecurityLogs.Single(x => x.LogText.StartsWith(CaptureRecoveryText.AssignLogPrefix));
 			StringAssert.Contains(securityLogAssign.LogText,RecoveryFiles.SessionGuid.ToString("D"));
-			StringAssert.Contains(securityLogAssign.LogText,"as DocNum "+document.DocNum);
+			StringAssert.Contains(securityLogAssign.LogText,"as image #"+document.DocNum);
 			Assert.AreEqual(Security.CurUser.UserNum,securityLogAssign.UserNum);
 			Assert.IsTrue(listSecurityLogs.Any(x => x.LogText.StartsWith("Radiograph Created: ")),"ImageStore's own entry.");
 			//The file: out of the quarantine, with its disposition.
@@ -214,7 +214,7 @@ namespace ImagingCapture.Tests.Db {
 			Assert.AreEqual(0,_store.GetMergedIntoPatNum(_patientOther.PatNum),"The surviving patient was not merged.");
 			string error;
 			Assert.IsNull(Filer().PlanAssign(entry,0,out error),"Without the check: an unmounted document in the archived chart.");
-			string errorExpected="The originating patient (PatNum "+_patientFrom.PatNum+") was merged into PatNum "+_patientOther.PatNum
+			string errorExpected="The originating patient (patient #"+_patientFrom.PatNum+") was merged into patient #"+_patientOther.PatNum
 				+". Use Reassign to file the image for that patient.";
 			Assert.AreEqual(errorExpected,error);
 			CaptureFilingResult result=Filer().Assign(entry,0,0);
@@ -250,7 +250,7 @@ namespace ImagingCapture.Tests.Db {
 			Patients.Update(patientDeleted,patientOld);
 			CaptureFilingResult result=Filer().Assign(entry,0,0);
 			Assert.IsFalse(result.IsDone);
-			Assert.AreEqual("The originating patient (PatNum "+_patientFrom.PatNum+") was deleted. Use Reassign.",result.Error);
+			Assert.AreEqual("The originating patient (patient #"+_patientFrom.PatNum+") was deleted. Use Reassign.",result.Error);
 			Assert.AreEqual(0,CaptureDb.GetDocuments(_patientFrom.PatNum).Count);
 			Assert.AreEqual(1,_files.CountQuarantineFiles());
 		}
@@ -285,7 +285,7 @@ namespace ImagingCapture.Tests.Db {
 			CaptureFileEntry entryCopy=_files.Quarantine(Fields(1,captureId),_receivedAt.AddMinutes(5));
 			CaptureFilingResult resultCopy=Filer().Assign(entryCopy,0,0);
 			Assert.IsFalse(resultCopy.IsDone);
-			StringAssert.Contains(resultCopy.Error,"already has a document of this exposure (DocNum "+result.Document.DocNum+", matched by its capture ID)");
+			StringAssert.Contains(resultCopy.Error,"already has a document of this exposure (image #"+result.Document.DocNum+", matched by its capture ID)");
 			Assert.AreEqual(1,CaptureDb.GetDocuments(_patientFrom.PatNum).Count);
 			Assert.AreEqual(1,_files.CountQuarantineFiles(),"The copy stays where it is.");
 		}
@@ -312,7 +312,7 @@ namespace ImagingCapture.Tests.Db {
 			Assert.AreEqual("",entry.CaptureId);
 			CaptureFilingResult result=Filer().Assign(entry,0,0);
 			Assert.IsFalse(result.IsDone);
-			StringAssert.Contains(result.Error,"(DocNum "+resultSave.Document.DocNum+", matched by its time)");
+			StringAssert.Contains(result.Error,"(image #"+resultSave.Document.DocNum+", matched by its time)");
 			//Two seconds later is another exposure: it is filed (slot 1 is taken, so as a recovered unmounted item).
 			CaptureFileEntry entryLater=_files.Quarantine(dictFields,receivedAt.AddSeconds(2));
 			CaptureFilingResult resultLater=Filer().Assign(entryLater,0,0);
@@ -433,7 +433,7 @@ namespace ImagingCapture.Tests.Db {
 			Assert.IsTrue(CaptureRecoveryFiler.IsAssignOffered(entrySaved,_patientFrom.PatNum));
 			CaptureFilingResult result=Filer().Assign(entrySaved,0,_patientFrom.PatNum);
 			Assert.IsFalse(result.IsDone);
-			StringAssert.Contains(result.Error,"(DocNum "+resultSave.Document.DocNum+", matched by its capture ID)",
+			StringAssert.Contains(result.Error,"(image #"+resultSave.Document.DocNum+", matched by its capture ID)",
 				"Found through the ImageCreate entry the saver wrote in the database.");
 			//The only copy of an exposure that never reached the patient's record.
 			CaptureFileEntry entryOnly=_files.Journal(Fields(3,"capdb-only-"+CaptureDb.NewSuffix()),_receivedAt.AddSeconds(30),delivered:"None");
@@ -445,7 +445,7 @@ namespace ImagingCapture.Tests.Db {
 			Assert.AreEqual(_listSlots.Single(x => x.ItemOrder==3).MountItemNum,document.MountItemNum);
 			SecurityLog securityLog=CaptureDb.GetLogsForPatient(EnumPermType.ImageCreate,_patientFrom.PatNum)
 				.Single(x => x.FKey==document.DocNum && x.LogText.StartsWith(CaptureRecoveryText.RecoverLogPrefix));
-			StringAssert.Contains(securityLog.LogText,"as DocNum "+document.DocNum);
+			StringAssert.Contains(securityLog.LogText,"as image #"+document.DocNum);
 			Assert.IsFalse(File.Exists(entryOnly.ImagePath),"The only copy gets its plain name back, so rotation removes it.");
 			Assert.IsTrue(File.Exists(result.PathResolved));
 			Assert.AreEqual(2,CaptureDb.GetDocuments(_patientFrom.PatNum).Count);
@@ -482,8 +482,8 @@ namespace ImagingCapture.Tests.Db {
 			SecurityLog securityLogTo=CaptureDb.GetLogsForPatient(EnumPermType.ImageEdit,_patientOther.PatNum).Single();
 			StringAssert.StartsWith(securityLogTo.LogText,CaptureRecoveryText.ReassignLogPrefix);
 			Assert.AreEqual(document.DocNum,securityLogTo.FKey);
-			StringAssert.Contains(securityLogTo.LogText,"PatNum "+_patientFrom.PatNum);
-			StringAssert.Contains(securityLogTo.LogText,"PatNum "+_patientOther.PatNum);
+			StringAssert.Contains(securityLogTo.LogText,"patient #"+_patientFrom.PatNum);
+			StringAssert.Contains(securityLogTo.LogText,"patient #"+_patientOther.PatNum);
 			StringAssert.Contains(securityLogTo.LogText,"Reason: The wrong patient was selected in the main window.");
 			SecurityLog securityLogFrom=CaptureDb.GetLogsForPatient(EnumPermType.ImageEdit,_patientFrom.PatNum).Single();
 			Assert.AreEqual(securityLogTo.LogText,securityLogFrom.LogText,"The originating patient's audit shows where the image went.");
@@ -514,8 +514,8 @@ namespace ImagingCapture.Tests.Db {
 			SecurityLog securityLog=CaptureDb.GetLogsForPatient(EnumPermType.ImageDelete,_patientFrom.PatNum).Single();
 			Assert.AreEqual(0,securityLog.FKey);
 			Assert.AreEqual(Security.CurUser.UserNum,securityLog.UserNum);
-			Assert.AreEqual(CaptureRecoveryText.DiscardLogPrefix+CaptureRecoveryText.GetFileText(entry)+", bound patient: "+_patientFrom.GetNameLF()
-				+" (PatNum "+_patientFrom.PatNum+"). The image and its sidecar are kept in Capture\\quarantine-resolved\\"+RecoveryFiles.SessionGuid.ToString("D")+".",
+			Assert.AreEqual(CaptureRecoveryText.DiscardLogPrefix+CaptureRecoveryText.GetFileText(entry)+", bound patient: "
+				+"patient #"+_patientFrom.PatNum+". The image and its sidecar are kept in Capture\\quarantine-resolved\\"+RecoveryFiles.SessionGuid.ToString("D")+".",
 				securityLog.LogText);
 			Assert.AreEqual(0,CaptureDb.GetDocuments(_patientFrom.PatNum).Count,"Nothing is filed.");
 			Assert.AreEqual(0,_files.CountQuarantineFiles());

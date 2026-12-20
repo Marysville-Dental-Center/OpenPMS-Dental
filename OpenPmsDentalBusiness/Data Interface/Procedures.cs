@@ -4684,7 +4684,7 @@ namespace OpenPmsDentalBusiness {
 				else if(isDetachedStart && isAttaching && isAptPlanned) {//Attaching to this planned appointment.
 					if(proc.PlannedAptNum!=0 && proc.PlannedAptNum != AptCur.AptNum) {//Currently attached to another planned appointment.
 						Appointment apptOldPlanned=listAppointments.FirstOrDefault(x => x.AptNum==proc.PlannedAptNum && x.AptStatus==ApptStatus.Planned);
-						string apptOldPlannedDateStr=(apptOldPlanned==null ? "[INVALID #"+proc.PlannedAptNum+"]" : apptOldPlanned.AptDateTime.ToShortDateString());
+						string apptOldPlannedDateStr=(apptOldPlanned==null ? RecordReferenceText.Of(RecordKind.Appointment,proc.PlannedAptNum) : apptOldPlanned.AptDateTime.ToShortDateString());
 						//Add securityLog to planned appointment.
 						SecurityLogs.MakeLogEntry(EnumPermType.AppointmentEdit,AptCur.PatNum,Lans.g("AppointmentEdit","Procedure")+" "
 							+ProcedureCodes.GetProcCode(proc.CodeNum).AbbrDesc+" "+Lans.g("AppointmentEdit","moved from planned appointment created on")+" "
@@ -4702,7 +4702,7 @@ namespace OpenPmsDentalBusiness {
 				else if(isDetachedStart && isAttaching && !isAptPlanned) {//Attaching to this appointment.
 					if(proc.AptNum!=0 && proc.AptNum != AptCur.AptNum) {//Currently attached to another appointment.
 						Appointment apptOld=listAppointments.FirstOrDefault(x => x.AptNum==proc.AptNum);
-						string apptOldDateStr=(apptOld==null ? "[INVALID #"+proc.AptNum+"]" : apptOld.AptDateTime.ToShortDateString());
+						string apptOldDateStr=(apptOld==null ? RecordReferenceText.Of(RecordKind.Appointment,proc.AptNum) : apptOld.AptDateTime.ToShortDateString());
 						//Add securityLog to appointment.
 						SecurityLogs.MakeLogEntry(EnumPermType.AppointmentEdit,AptCur.PatNum,Lans.g("AppointmentEdit","Procedure")+" "
 							+ProcedureCodes.GetProcCode(proc.CodeNum).AbbrDesc+" "+Lans.g("AppointmentEdit","moved from appointment on")+" "+apptOldDateStr

@@ -3794,7 +3794,7 @@ namespace OpenPmsDental{
 						FormTaskEdit formTaskEdit=new FormTaskEdit(taskPopup);
 						formTaskEdit.IsPopup=true;
 						if(taskPopup.ReminderType!=TaskReminderType.NoReminder) {//If a reminder task, make an audit trail entry
-							Tasks.TaskEditCreateLog(EnumPermType.TaskReminderPopup,$"Reminder task {taskPopup.TaskNum} shown to user",taskPopup);
+							Tasks.TaskEditCreateLog(EnumPermType.TaskReminderPopup,$"Reminder of {RecordReferenceText.Of(RecordKind.Task,taskPopup.TaskNum)} shown to the user",taskPopup);
 						}
 						formTaskEdit.Show();//non-modal
 						formTaskEdit.BringToFront();//Bring these tasks in front of the main window, so they don't disappear when one is closed.

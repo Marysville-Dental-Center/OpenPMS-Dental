@@ -3467,8 +3467,8 @@ namespace OpenPmsDental {
 						//PatPlanCur will be null if editing insurance plans from Lists > Insurance Plans.
 						//However, the Change button is invisible from List > Insurance Plans, so we can count on PatPlanCur not null.
 						SecurityLogs.MakeLogEntry(EnumPermType.InsPlanChangeSubsc,_patPlan.PatNum,
-							Lan.g(this,"Subscriber Changed from")+" "+dictPatNames[_insSubOld.Subscriber]+" #"+_insSubOld.Subscriber+" "
-							+Lan.g(this,"to")+" "+dictPatNames[_insSub.Subscriber]+" #"+_insSub.Subscriber);
+							Lan.g(this,"Subscriber changed from")+" "+RecordReferenceText.Of(RecordKind.Patient,_insSubOld.Subscriber)+" "
+							+Lan.g(this,"to")+" "+RecordReferenceText.Of(RecordKind.Patient,_insSub.Subscriber));//NAMES-2: references, not names
 					}
 					//Udate all claims, claimprocs, payplans, and etrans that are pointing at the inssub.InsSubNum since it may now be pointing at a new insplan.PlanNum.
 					//CLAIMS-MOVE-12 (F4): with the claims area served, a refusal of its part is shown in the API's words and the save goes on.
@@ -3513,12 +3513,12 @@ namespace OpenPmsDental {
 				if(_insPlanOriginal.FeeSched!=0 && _insPlanOriginal.FeeSched!=_insPlan.FeeSched) {
 					string feeSchedOld=FeeScheds.GetDescription(_insPlanOriginal.FeeSched);
 					string feeSchedNew=FeeScheds.GetDescription(_insPlan.FeeSched);
-					string logText=Lan.g(this,"The fee schedule associated with insurance plan number")+" "+_insPlan.PlanNum.ToString()+" "+Lan.g(this,"for the carrier")+" "+carrierCur.CarrierName+" "+Lan.g(this,"was changed from")+" "+feeSchedOld+" "+Lan.g(this,"to")+" "+feeSchedNew;
+					string logText=Lan.g(this,"The fee schedule associated with")+" "+RecordReferenceText.Of(RecordKind.InsPlan,_insPlan.PlanNum)+" "+Lan.g(this,"for the carrier")+" "+carrierCur.CarrierName+" "+Lan.g(this,"was changed from")+" "+feeSchedOld+" "+Lan.g(this,"to")+" "+feeSchedNew;
 					SecurityLogs.MakeLogEntry(EnumPermType.InsPlanEdit,_patPlan?.PatNum??0,logText,_insPlan?.PlanNum??0,
 						_insPlanOriginal.SecDateTEdit);
 				}
 				if(InsPlanCrud.UpdateComparison(_insPlanOriginal,_insPlan)) {
-					string logText=Lan.g(this,"Insurance plan")+" "+_insPlan.PlanNum.ToString()+" "+Lan.g(this,"for the carrier")+" "+carrierCur.CarrierName+" "+Lan.g(this,"has changed.");
+					string logText=RecordReferenceText.Capitalize(RecordReferenceText.Of(RecordKind.InsPlan,_insPlan.PlanNum))+" "+Lan.g(this,"for the carrier")+" "+carrierCur.CarrierName+" "+Lan.g(this,"has changed.");
 					SecurityLogs.MakeLogEntry(EnumPermType.InsPlanEdit,_patPlan?.PatNum??0,logText,_insPlan?.PlanNum??0,
 						_insPlanOriginal.SecDateTEdit);
 				}

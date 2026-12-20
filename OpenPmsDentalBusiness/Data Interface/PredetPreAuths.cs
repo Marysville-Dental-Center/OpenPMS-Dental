@@ -274,7 +274,7 @@ namespace OpenPmsDentalBusiness {
 			if(dateSent!=null) {
 				text+=" (sent "+dateSent.Value.ToString("d",CultureInfo.CurrentCulture)+")";
 			}
-			text+=", then delete preauthorization "+claimNum.ToString(CultureInfo.InvariantCulture)+" in the patient's Account (the provider asked to "
+			text+=", then delete preauthorization #"+claimNum.ToString(CultureInfo.InvariantCulture)+" in the patient's Account (the provider asked to "
 				+"withdraw it in the Treatment Plan module).";
 			return text;
 		}

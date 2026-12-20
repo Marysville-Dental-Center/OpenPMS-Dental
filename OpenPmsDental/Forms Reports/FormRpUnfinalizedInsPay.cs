@@ -295,7 +295,7 @@ namespace OpenPmsDental {
 			try {
 				ClaimPaymentsRouted.Delete(unfinalPay.ClaimPaymentCur);//CLAIMS-MOVE-7: deleteClaimPayment, which writes the log, with the area served
 				if(!ClaimPaymentsRouted.IsLogTheApis()) {
-					SecurityLogs.MakeLogEntry(EnumPermType.InsPayEdit,0,"Claim Payment Deleted: "+unfinalPay.ClaimPaymentCur.ClaimPaymentNum);
+					SecurityLogs.MakeLogEntry(EnumPermType.InsPayEdit,0,RecordReferenceText.Capitalize(RecordReferenceText.Of(RecordKind.InsPayment,unfinalPay.ClaimPaymentCur.ClaimPaymentNum))+" deleted");//NAMES-2
 				}
 			}
 			catch(ApplicationException ex) {

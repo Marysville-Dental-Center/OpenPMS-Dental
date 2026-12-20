@@ -18,13 +18,13 @@ namespace BPAYTests {
 
 		[TestMethod]
 		public void Text_StartsWithDownPaymentChangedAndGivesAmountsAndPlan() {
-			Assert.AreEqual("Down Payment Changed from 200.00 to 150.00, PayPlanNum 12.",PayPlanAudits.GetDownPaymentChangeText(200,150,12));
+			Assert.AreEqual("Down Payment Changed from 200.00 to 150.00, payment plan #12.",PayPlanAudits.GetDownPaymentChangeText(200,150,12));
 		}
 
 		[TestMethod]
 		public void Removal_IsMarked() {
-			Assert.AreEqual("Down Payment Changed from 200.00 to 0.00 (removed), PayPlanNum 12.",PayPlanAudits.GetDownPaymentChangeText(200,0,12));
-			Assert.AreEqual("Down Payment Changed from 200.00 to 0.00 (down payment charges, removed), PayPlanNum 3.",
+			Assert.AreEqual("Down Payment Changed from 200.00 to 0.00 (removed), payment plan #12.",PayPlanAudits.GetDownPaymentChangeText(200,0,12));
+			Assert.AreEqual("Down Payment Changed from 200.00 to 0.00 (down payment charges, removed), payment plan #3.",
 				PayPlanAudits.GetDownPaymentChangeText(200,0,3,"down payment charges"));
 		}
 
@@ -37,12 +37,12 @@ namespace BPAYTests {
 		[TestMethod]
 		public void TermsChange_WinsOverTheChargesItReplaced() {
 			//A new schedule for a new down payment replaces the down payment charges too; that is one change, logged once from the terms.
-			Assert.AreEqual("Down Payment Changed from 100.00 to 120.00, PayPlanNum 5.",PayPlanAudits.GetDownPaymentLogText(100,120,100,120,5));
+			Assert.AreEqual("Down Payment Changed from 100.00 to 120.00, payment plan #5.",PayPlanAudits.GetDownPaymentLogText(100,120,100,120,5));
 		}
 
 		[TestMethod]
 		public void ChargesChange_IsLoggedWhenTheTermsDidNotChange() {
-			Assert.AreEqual("Down Payment Changed from 100.00 to 80.00 (down payment charges), PayPlanNum 5.",
+			Assert.AreEqual("Down Payment Changed from 100.00 to 80.00 (down payment charges), payment plan #5.",
 				PayPlanAudits.GetDownPaymentLogText(100,100,100,80,5));
 		}
 
@@ -88,7 +88,7 @@ namespace BPAYTests {
 			PayPlanL.MakeSecLogEntries(payPlan,payPlanOld,false,false,true,false,downPaymentChargesOld:200,downPaymentChargesNew:150);
 			List<string> listLogs=BPayDb.GetPayPlanEditLogTexts(payPlan.PayPlanNum);
 			Assert.AreEqual(1,listLogs.Count);
-			Assert.AreEqual("Down Payment Changed from 200.00 to 150.00, PayPlanNum "+payPlan.PayPlanNum+".",listLogs[0]);
+			Assert.AreEqual("Down Payment Changed from 200.00 to 150.00, payment plan #"+payPlan.PayPlanNum+".",listLogs[0]);
 			Assert.AreEqual(payPlan.PatNum.ToString(),DataCore.GetScalar("SELECT PatNum FROM securitylog WHERE PermType="
 				+POut.Int((int)EnumPermType.PayPlanEdit)+" AND FKey="+POut.Long(payPlan.PayPlanNum)));
 		}

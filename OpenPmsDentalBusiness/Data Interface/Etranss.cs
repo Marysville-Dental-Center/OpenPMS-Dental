@@ -1563,7 +1563,7 @@ namespace OpenPmsDentalBusiness{
 				+Lans.g("FormClaimPayEdit","Carrier Name: ")+claimPay.CarrierName+", "
 				+Lans.g("FormClaimPayEdit","Total Amount: ")+claimPay.CheckAmt.ToStringNetFx("c")+", "
 				+Lans.g("FormClaimPayEdit","Check Date: ")+claimPay.CheckDate.ToShortDateString()+", "//Date the check is entered in the system (i.e. today)
-				+"ClaimPaymentNum: "+claimPay.ClaimPaymentNum);//Column name, not translated.
+				+RecordReferenceText.Of(RecordKind.InsPayment,claimPay.ClaimPaymentNum));//NAMES-2: the reference form
 			//Update the ClaimPaymentNum and DateCP for ClaimProcs
 			//Only update claimprocs that are not already associated to another claim payment.
 			//This will happen when this ERA contains claim reversals or corrections, both are entered as supplemental payments.

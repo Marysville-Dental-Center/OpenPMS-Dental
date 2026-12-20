@@ -630,7 +630,7 @@ namespace OpenPmsDental{
 			}
 			if(_isDeleting){//This is here because the delete button could also set this.
 				if(!ClaimPaymentsRouted.IsLogTheApis()) {//CLAIMS-MOVE-7: deleteClaimPayment writes it
-					SecurityLogs.MakeLogEntry(EnumPermType.InsPayEdit,0,"Claim Payment Deleted: "+_claimPayment.ClaimPaymentNum);
+					SecurityLogs.MakeLogEntry(EnumPermType.InsPayEdit,0,RecordReferenceText.Capitalize(RecordReferenceText.Of(RecordKind.InsPayment,_claimPayment.ClaimPaymentNum))+" deleted");//NAMES-2
 				}
 				return;
 			}
@@ -670,10 +670,10 @@ namespace OpenPmsDental{
 				RunAgingForClaims();
 			}
 			if(IsNew) {
-				SecurityLogs.MakeLogEntry(EnumPermType.InsPayCreate,0,"Claim Payment: "+_claimPayment.ClaimPaymentNum);
+				SecurityLogs.MakeLogEntry(EnumPermType.InsPayCreate,0,RecordReferenceText.Capitalize(RecordReferenceText.Of(RecordKind.InsPayment,_claimPayment.ClaimPaymentNum)));//NAMES-2
 			}
 			else {
-				SecurityLogs.MakeLogEntry(EnumPermType.InsPayEdit,0,"Claim Payment: "+_claimPayment.ClaimPaymentNum);
+				SecurityLogs.MakeLogEntry(EnumPermType.InsPayEdit,0,RecordReferenceText.Capitalize(RecordReferenceText.Of(RecordKind.InsPayment,_claimPayment.ClaimPaymentNum)));//NAMES-2
 			}
 		}
 	}

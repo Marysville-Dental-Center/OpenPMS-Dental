@@ -458,7 +458,7 @@ namespace OpenPmsDental {
 					return;
 				}
 				SecurityLogs.MakeLogEntry(EnumPermType.AdjustmentCreate,_adjustment.PatNum,
-					_patient.GetNameLF()+", "
+					RecordReferenceText.Of(RecordKind.Patient,_adjustment.PatNum)+", "
 					+_adjustment.AdjAmt.ToStringNetFx("c")+GetPercentOfFeeLogNote());
 				TsiTransLogs.CheckAndInsertLogsIfAdjTypeExcluded(_adjustment,_isTsiAdj);
 			}
@@ -470,7 +470,7 @@ namespace OpenPmsDental {
 					MessageBox.Show(ex.Message);
 					return;
 				}
-				SecurityLogs.MakeLogEntry(EnumPermType.AdjustmentEdit,_adjustment.PatNum,_patient.GetNameLF()+", "+_adjustment.AdjAmt.ToStringNetFx("c")+GetPercentOfFeeLogNote(),0,datePreviousChange);
+				SecurityLogs.MakeLogEntry(EnumPermType.AdjustmentEdit,_adjustment.PatNum,RecordReferenceText.Of(RecordKind.Patient,_adjustment.PatNum)+", "+_adjustment.AdjAmt.ToStringNetFx("c")+GetPercentOfFeeLogNote(),0,datePreviousChange);
 			}
 			if(changeAdjSplit) {
 				PaySplits.UpdateProvForAdjust(_adjustment,listPaySplitsForAdjust);
@@ -499,7 +499,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			SecurityLogs.MakeLogEntry(EnumPermType.AdjustmentEdit,_adjustment.PatNum
-				,"Delete for patient: "+_patient.GetNameLF()+", "+_adjustment.AdjAmt.ToStringNetFx("c"),0,_adjustment.SecDateTEdit);
+				,"Delete for "+RecordReferenceText.Of(RecordKind.Patient,_adjustment.PatNum)+", "+_adjustment.AdjAmt.ToStringNetFx("c"),0,_adjustment.SecDateTEdit);
 			Adjustments.Delete(_adjustment);
 			Signalods.SetInvalid(InvalidType.BillingList);
 			DialogResult=DialogResult.OK;

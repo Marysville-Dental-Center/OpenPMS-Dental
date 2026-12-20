@@ -186,7 +186,7 @@ namespace ImagingCapture.Tests {
 					Assert.IsTrue(model.Confirm(""),refusal+": "+model.ErrorText);
 					CaptureFilingResult result=model.ListResults.Single();
 					Assert.IsTrue(result.IsCopy8BitOf16Bit,refusal.Name);
-					StringAssert.StartsWith(model.ResultText,"Assigned: DocNum "+result.Document.DocNum+" in "+slotLabel+" of the mount \"FMX\"",refusal.Name);
+					StringAssert.StartsWith(model.ResultText,"Assigned: image #"+result.Document.DocNum+" in "+slotLabel+" of the mount \"FMX\"",refusal.Name);
 					StringAssert.Contains(model.ResultText," as an 8-bit copy of a 16-bit capture; the 16-bit original is kept in Capture\\quarantine-resolved\\"
 						+RecoveryFiles.SessionGuid.ToString("D")+".",refusal.Name);
 					Assert.AreEqual(".png",harness.RadiographStore.ListExtensions.Single(),refusal.Name);
@@ -239,7 +239,7 @@ namespace ImagingCapture.Tests {
 			Assert.AreEqual(CaptureRecoveryStep.None,model.Step);
 			Assert.IsTrue(model.Items[0].IsDone);
 			Assert.IsFalse(model.IsAssignEnabled);
-			StringAssert.StartsWith(model.ResultText,"Assigned: DocNum 1000 in Slot 3 (teeth 6)");
+			StringAssert.StartsWith(model.ResultText,"Assigned: image #1000 in Slot 3 (teeth 6)");
 			Assert.AreEqual(42,model.ListResults.Single().PatNum);
 		}
 
@@ -376,7 +376,7 @@ namespace ImagingCapture.Tests {
 			Assert.IsFalse(model.IsOthersOptionVisible);
 			Assert.AreEqual(2,model.Items.Count);
 			Assert.IsTrue(model.Items.All(x => !x.IsAssignOffered && x.IsReassignOffered && !x.IsDiscardOffered));
-			Assert.AreEqual("PatNum 42 | 2026-10-31 10:00:05 | Slot 3 (teeth 6)",model.Items[1].TitleText);
+			Assert.AreEqual("Patient #42 | 2026-10-31 10:00:05 | Slot 3 (teeth 6)",model.Items[1].TitleText);
 		}
 
 		[TestMethod]

@@ -3781,7 +3781,7 @@ namespace OpenPmsDentalBusiness {
 						PayDate=payDate,
 						PaymentStatus=PaymentStatus.None,
 						PayType=defNumPayType,
-						PayNote=$"Created via Family Balancer Tool in order to convert insurance overpayment from ClaimNum {listClaimGroups[i].ClaimNum} into patient payment."
+						PayNote=$"Created via Family Balancer Tool in order to convert insurance overpayment from {RecordReferenceText.Of(RecordKind.Claim,listClaimGroups[i].ClaimNum)} into patient payment."
 					};
 					//Do not copy this pattern of manually making a payment split. You should be invoking CreatePaySplitHelper() instead.
 					//However, this payment split is unique in that it is not counteracting a specific account entry and is instead a standalone unearned payment.

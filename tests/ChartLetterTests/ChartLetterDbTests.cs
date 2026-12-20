@@ -503,7 +503,7 @@ namespace ChartLetterTests {
 				"The other user's version is not hidden.");
 			Assert.AreEqual(2,ChartLetters.GetForPatient(patient.PatNum,false).Count);
 			Assert.AreEqual("1",DataCore.GetScalar("SELECT COUNT(*) FROM securitylog WHERE FKey="+documentRecovered.DocNum+" AND PermType="
-				+(int)EnumPermType.ImageEdit+" AND LogText LIKE '%recovered as a separate letter because version "+document.DocNum+" %'"));
+				+(int)EnumPermType.ImageEdit+" AND LogText LIKE '%recovered as a separate letter because version image #"+document.DocNum+" %'"));
 		}
 
 		[TestMethod]

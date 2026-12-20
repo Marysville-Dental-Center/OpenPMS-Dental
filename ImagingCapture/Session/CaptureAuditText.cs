@@ -1,6 +1,7 @@
 // This file is part of the open source dental practice management software derived from Open Dental.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
+using OpenPmsDentalBusiness;
 using System.Globalization;
 using ImagingCapture.UI;
 using ImagingDeviceManager.Capture;
@@ -109,7 +110,7 @@ namespace ImagingCapture.Session {
 		///<summary>Design 7.11, 10.7: the ImageEdit entry of a Retake, FKey=DocNum, under the bound patient.</summary>
 		public static string GetRetakeText(long docNum,string slotLabel,long mountNum,Guid sessionGuid) {
 			string label=(slotLabel??"").Trim();
-			return "Retake: image DocNum "+ToText(docNum)+" moved from "+label+" of mount "+ToText(mountNum)+" to an unmounted item, labelled \""
+			return "Retake: "+RecordReferenceText.Of(RecordKind.Image,docNum)+" moved from "+label+" of "+RecordReferenceText.Of(RecordKind.Mount,mountNum)+" to an unmounted item, labelled \""
 				+CaptureSessionText.GetRetakeLabel(label)+"\". The slot is taken again. Session: "+sessionGuid+".";
 		}
 
@@ -131,7 +132,7 @@ namespace ImagingCapture.Session {
 		///the target and the old and new DegreesRotated, a display transform (the stored pixels do not change).</summary>
 		public static string GetRotateText(long docNum,string fileName,string targetLabel,int degreesOld,int degreesNew,Guid sessionGuid) {
 			string file=(fileName??"").Trim();
-			return "Rotate: image DocNum "+ToText(docNum)+(file=="" ? "" : " ("+file+")")+" in "+(targetLabel??"").Trim()+" rotated right 90 degrees: "
+			return "Rotate: "+RecordReferenceText.Of(RecordKind.Image,docNum)+(file=="" ? "" : " ("+file+")")+" in "+(targetLabel??"").Trim()+" rotated right 90 degrees: "
 				+"DegreesRotated "+ToText(degreesOld)+" -> "+ToText(degreesNew)+". Session: "+sessionGuid+".";
 		}
 		#endregion Retake and rotation

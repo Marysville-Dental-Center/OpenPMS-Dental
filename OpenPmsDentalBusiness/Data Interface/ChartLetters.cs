@@ -233,8 +233,8 @@ namespace OpenPmsDentalBusiness {
 			Document documentOld=documentDb.Copy();
 			documentDb.ChartLetterStatus=(byte)EnumChartLetterStatus.Superseded;
 			Documents.Update(documentDb,documentOld);
-			MakeLog(EnumPermType.ImageEdit,documentNew,Lans.g("ChartLetters","Chart letter edited, new version")+" "+documentNew.DocNum+" "
-				+Lans.g("ChartLetters","replaces")+" "+documentDb.DocNum,userNum);
+			MakeLog(EnumPermType.ImageEdit,documentNew,Lans.g("ChartLetters","Chart letter edited, new version")+" "+RecordReferenceText.Of(RecordKind.Image,documentNew.DocNum)+" "
+				+Lans.g("ChartLetters","replaces")+" "+RecordReferenceText.Of(RecordKind.Image,documentDb.DocNum),userNum);
 			return documentNew;
 		}
 
@@ -346,7 +346,7 @@ namespace OpenPmsDentalBusiness {
 				Document documentNew=SaveNewVersion(documentBase,patient,fileBytes,userNum,patFolder);
 				if(documentNew!=null) {
 					MakeLog(EnumPermType.ImageEdit,documentNew,Lans.g("ChartLetters","Chart letter edit saved after the program stopped tracking it, "
-						+"recovered as version")+" "+documentNew.DocNum,userNum);
+						+"recovered as version")+" "+RecordReferenceText.Of(RecordKind.Image,documentNew.DocNum),userNum);
 				}
 				return documentNew;
 			}
@@ -375,7 +375,7 @@ namespace OpenPmsDentalBusiness {
 			Document documentRecovered=CreateLetter(patient,fileBytes,Path.GetExtension(chartLetterOrphanedEdit.WorkingFilePath),description,provNum,
 				userNum,dateCreated,patFolder);
 			MakeLog(EnumPermType.ImageEdit,documentRecovered,Lans.g("ChartLetters","Chart letter edit saved after the program stopped tracking it, "
-				+"recovered as a separate letter because version")+" "+chartLetterOrphanedEdit.BaseDocNum+" "
+				+"recovered as a separate letter because version")+" "+RecordReferenceText.Of(RecordKind.Image,chartLetterOrphanedEdit.BaseDocNum)+" "
 				+Lans.g("ChartLetters","is no longer the current version"),userNum);
 			return documentRecovered;
 		}

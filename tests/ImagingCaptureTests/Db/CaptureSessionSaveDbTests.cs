@@ -198,7 +198,7 @@ namespace ImagingCapture.Tests.Db {
 			List<SecurityLog> listImageEdit=CaptureDb.GetLogsForPatient(EnumPermType.ImageEdit,_kit.Patient.PatNum);
 			Assert.AreEqual(2,listImageEdit.Count);
 			Assert.IsTrue(listImageEdit.All(x => x.FKey==docNumRetaken));
-			StringAssert.StartsWith(listImageEdit[0].LogText,"Rotate: image DocNum "+docNumRetaken);
+			StringAssert.StartsWith(listImageEdit[0].LogText,"Rotate: image #"+docNumRetaken);
 			StringAssert.Contains(listImageEdit[0].LogText,"DegreesRotated 0 -> 90");
 			Assert.AreEqual(CaptureAuditText.GetRetakeText(docNumRetaken,"Slot 1 (teeth 2,3,30,31)",mount.MountNum,outcome.Result.Summary.SessionGuid),
 				listImageEdit[1].LogText);

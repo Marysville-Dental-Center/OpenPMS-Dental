@@ -2172,7 +2172,7 @@ namespace OpenPmsDental {
 					listTaskNotes=TaskNotes.GetForTask(taskNew.TaskNum);
 					taskNew.TaskNum=Tasks.Insert(taskNew);//Creates a new PK for newT  Copy, no need to signal source.
 					listSignalNums.Add(Signalods.SetInvalid(InvalidType.Task,KeyType.Task,taskNew.TaskNum));//Signal for new task.
-					descriptHist="This task was copied from task "+_taskClip.TaskNum+" in task list "+TaskLists.GetFullPath(_taskClip.TaskListNum);
+					descriptHist="This task was copied from "+RecordReferenceText.Of(RecordKind.Task,_taskClip.TaskNum)+" in task list "+TaskLists.GetFullPath(_taskClip.TaskListNum);
 					for(int t=0;t<listTaskNotes.Count;t++) {
 						listTaskNotes[t].TaskNum=taskNew.TaskNum;
 						TaskNotes.Insert(listTaskNotes[t]);//Creates the new note with the current datetime stamp.
@@ -2547,7 +2547,7 @@ namespace OpenPmsDental {
 				taskHist.IsNoteChange=false;
 				taskHist.UserNum=Security.CurUser.UserNum;
 				TaskHists.Insert(taskHist);
-				SecurityLogs.MakeLogEntry(EnumPermType.TaskDelete,0,"Task "+POut.Long(task.TaskNum)+" deleted",0);
+				SecurityLogs.MakeLogEntry(EnumPermType.TaskDelete,0,RecordReferenceText.Capitalize(RecordReferenceText.Of(RecordKind.Task,task.TaskNum))+" deleted",0);
 			}
 			else {
 				MsgBox.Show(this, "Please select a valid task or task list.");

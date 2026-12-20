@@ -233,7 +233,7 @@ namespace ImagingCapture.Tests {
 			_harness.ChangePatient(77);
 			_harness.Image();
 			Assert.AreEqual("55|0|Capture event: an image was moved to unassigned captures on this computer. Reason: The patient changed in the main "
-				+"window (to PatNum 77) during the capture session for Pat Test (PatNum 55). File: "+QuarantinePath(1)+"."+Tail,CaptureEvents.Single());
+				+"window (to patient #77) during the capture session for Pat Test (patient #55). File: "+QuarantinePath(1)+"."+Tail,CaptureEvents.Single());
 		}
 
 		[TestMethod]

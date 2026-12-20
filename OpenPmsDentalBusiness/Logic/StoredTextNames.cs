@@ -20,6 +20,19 @@ namespace OpenPmsDentalBusiness {
 			return GetWord(recordKind)+" #"+num.ToString(CultureInfo.InvariantCulture);
 		}
 
+		///<summary>The reference, or "none" for no record (0): a change from no payment plan to one.</summary>
+		public static string OfOrNone(RecordKind recordKind,long num) {
+			return num<=0 ? "none" : Of(recordKind,num);
+		}
+
+		///<summary>A reference at a sentence's start: "Task #88 deleted", "Insurance payment #612".</summary>
+		public static string Capitalize(string reference) {
+			if(string.IsNullOrEmpty(reference) || !char.IsLower(reference[0])) {
+				return reference??"";
+			}
+			return char.ToUpperInvariant(reference[0])+reference.Substring(1);
+		}
+
 		///<summary>The word a reference uses for the kind (record-names-2.md, section 4): "plan" for an insurance plan, "image" for a document.</summary>
 		public static string GetWord(RecordKind recordKind) {
 			switch(recordKind) {

@@ -68,7 +68,7 @@ namespace OpenPmsDental {
 			if(_hasPrintPreviewOnLoad) {
 				//This way the form will fully load visually before showing the print preview.
 				EtransL.PrintPreview835(_x835,_preLoadedPrintPreviewClaimNum);
-				SecurityLogs.MakeLogEntry(EnumPermType.InsPayCreate,0,"ERA EOB window opened for eTrans number: "+EtransCur.EtransNum+", Carrier: "+_x835.PayerName+", Amount: "+_x835.InsPaid+", Date: "+EtransCur.DateTimeTrans+".");
+				SecurityLogs.MakeLogEntry(EnumPermType.InsPayCreate,0,"ERA EOB window opened for "+RecordReferenceText.Of(RecordKind.Era,EtransCur.EtransNum)+", Carrier: "+_x835.PayerName+", Amount: "+_x835.InsPaid+", Date: "+EtransCur.DateTimeTrans+".");
 			}
 		}
 
@@ -677,7 +677,7 @@ namespace OpenPmsDental {
 			}
 			Etrans835s.Upsert(etrans835,_x835);
 			_formEtrans835Edit=null;
-			SecurityLogs.MakeLogEntry(EnumPermType.InsPayCreate,0,"ERA edit window closed for eTrans number: "+EtransCur.EtransNum+", Carrier: "+_x835.PayerName+", Amount: "+_x835.InsPaid+", Date: "+EtransCur.DateTimeTrans+".");
+			SecurityLogs.MakeLogEntry(EnumPermType.InsPayCreate,0,"ERA edit window closed for "+RecordReferenceText.Of(RecordKind.Era,EtransCur.EtransNum)+", Carrier: "+_x835.PayerName+", Amount: "+_x835.InsPaid+", Date: "+EtransCur.DateTimeTrans+".");
 		}
 		
 	}

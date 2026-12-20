@@ -306,7 +306,7 @@ namespace M2EFTests {
 			List<SecurityLog> listLogs=GetLogs(patient.PatNum,EnumPermType.EFormDelete);
 			Assert.AreEqual(1,listLogs.Count);
 			StringAssert.StartsWith(listLogs[0].LogText,"eForm Consent to delete dated ");
-			StringAssert.Contains(listLogs[0].LogText,"(ID "+eForm.EFormNum+") deleted, submitted 10/22/2026 9:00 AM");
+			StringAssert.Contains(listLogs[0].LogText,"(eForm #"+eForm.EFormNum+") deleted, submitted 10/22/2026 9:00 AM");
 			//a new form that was never saved, and a form with no patient, are not logged
 			EForm eFormNew=NewForm(patient.PatNum);
 			EForms.MakeDeleteLogEntry(eFormNew);

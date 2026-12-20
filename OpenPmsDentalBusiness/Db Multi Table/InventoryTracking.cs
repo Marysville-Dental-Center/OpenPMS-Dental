@@ -141,7 +141,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			if(listUserGroupNums.Count>0) {
 				SecurityLogs.MakeLogEntry(EnumPermType.SecurityAdmin,0,"Inventory tracking turned on: Inventory Adjust granted to the "+listUserGroupNums.Count
-					+" user group(s) with Supplier Edit (UserGroupNum "+string.Join(", ",listUserGroupNums)+").");
+					+" user group(s) with Supplier Edit ("+string.Join(", ",listUserGroupNums.Select(x => UserGroups.GetGroup(x)?.Description??("user group #"+x)))+").");
 			}
 			return listUserGroupNums.Count;
 		}
@@ -1053,7 +1053,7 @@ namespace OpenPmsDentalBusiness {
 			RunAfterStockWritten(() => SecurityLogs.MakeLogEntry(EnumPermType.InventoryAdjust,0,"Stock count resumed after a post that did not finish (begun by "
 				+Userods.GetName(supplyCount.UserNumClosed)+" on "+supplyCount.DateTimeClosed.ToShortDateString()+" "+supplyCount.DateTimeClosed.ToShortTimeString()
 				+"): the lines it adjusted show no difference any more, the others keep the program's quantity of when they were counted "
-				+"(SupplyCountNum "+supplyCountNum+")."));
+				+"(supply count #"+supplyCountNum+")."));
 			return SupplyCounts.GetOne(supplyCountNum);
 		}
 
@@ -1075,7 +1075,7 @@ namespace OpenPmsDentalBusiness {
 			//The count is closed: the audit entry never makes this call report a failure (the window would offer to discard it again).
 			RunAfterStockWritten(() => SecurityLogs.MakeLogEntry(EnumPermType.InventoryAdjust,0,"Stock count discarded: started by "+Userods.GetName(supplyCount.UserNum)
 				+" on "+supplyCount.DateTimeEntry.ToShortDateString()+" "+supplyCount.DateTimeEntry.ToShortTimeString()+", "+countLines
-				+" line(s) counted; stock not changed (SupplyCountNum "+supplyCountNum+")."));
+				+" line(s) counted; stock not changed (supply count #"+supplyCountNum+")."));
 		}
 		#endregion Saved stock counts
 	}

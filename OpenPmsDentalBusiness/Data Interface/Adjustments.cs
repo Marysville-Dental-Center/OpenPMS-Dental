@@ -548,8 +548,8 @@ namespace OpenPmsDentalBusiness{
 			for(int i=0;i<listAdjustments.Count;i++) { //loops through the rows
 				listAdjNums.Add(listAdjustments[i].AdjNum);
 				SecurityLogs.MakeLogEntry(EnumPermType.AdjustmentEdit,listAdjustments[i].PatNum, //and creates audit trail entry for every row to be deleted
-				"Delete adjustment for patient: "
-				+Patients.GetLim(listAdjustments[i].PatNum).GetNameLF()+", "
+				"Delete adjustment for "
+				+RecordReferenceText.Of(RecordKind.Patient,listAdjustments[i].PatNum)+", "
 				+(listAdjustments[i].AdjAmt).ToStringNetFx("c"),0,listAdjustments[i].SecDateTEdit);
 			}
 			//Delete each adjustment for the procedure.
@@ -698,7 +698,7 @@ namespace OpenPmsDentalBusiness{
 				Action actionCreateAuditTrailEntry=()=>{
 					SecurityLogs.MakeLogEntry(EnumPermType.AdjustmentEdit,PIn.Long(rowCur["PatNum"].ToString()),
 						"Delete adjustment for patient, undo "+adjTypeStr.ToLower()+" charges: "
-						+Patients.GetNameLF(rowCur["LName"].ToString(),rowCur["FName"].ToString(),rowCur["Preferred"].ToString(),rowCur["MiddleI"].ToString())
+						+RecordReferenceText.Of(RecordKind.Patient,PIn.Long(rowCur["PatNum"].ToString()))
 						+", "+PIn.Double(rowCur["AdjAmt"].ToString()).ToStringNetFx("c"),0,PIn.DateT(rowCur["SecDateTEdit"].ToString()));
 					if(++loopCount%5==0) {//Have to use loopCount instead of i because we must increment within the action.
 						ODEvent.Fire(ODEventType.ProgressBar,Lans.g("FinanceCharge","Creating log entries for "+adjTypeStr.ToLower()+" charges ")

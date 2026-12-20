@@ -269,7 +269,7 @@ namespace ImagingCapture.Tests {
 			RadiographSaveResult result=_radiographImport.Save(Request(Image8(),new RadiographTarget { Mount=Mount(),MountItem=Slot() }));
 			Assert.IsFalse(result.IsSaved);
 			Assert.IsFalse(result.IsRowDeleted);
-			StringAssert.Contains(result.Error,"DocNum "+_store.DocumentImported.DocNum);
+			StringAssert.Contains(result.Error,"image #"+_store.DocumentImported.DocNum);
 		}
 
 		[TestMethod]
@@ -669,7 +669,7 @@ namespace ImagingCapture.Tests {
 			Assert.AreEqual("c-16",_store.PairInserted.CaptureId);
 			Assert.AreEqual("vendor8-hd",_store.PairInserted.Rendering);
 			Assert.AreEqual(12,_store.PairInserted.ImagingDeviceNum);
-			StringAssert.Contains(_store.ListLogTexts.Single(),"display image of the 16-bit original DocNum "+original.DocNum);
+			StringAssert.Contains(_store.ListLogTexts.Single(),"display image of the 16-bit original image #"+original.DocNum);
 			Assert.AreEqual(working.DocNum,_store.LogFKey);
 		}
 

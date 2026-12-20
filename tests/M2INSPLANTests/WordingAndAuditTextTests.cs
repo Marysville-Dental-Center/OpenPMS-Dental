@@ -63,9 +63,9 @@ namespace M2INSPLANTests {
 
 		[TestMethod]
 		public void DropLogText_NamesThePlanNum() {
-			Assert.AreEqual("The insurance plan for the carrier Example Dental (PlanNum 123) was dropped.",
+			Assert.AreEqual("The insurance plan for the carrier Example Dental (plan #123) was dropped.",
 				PatPlans.GetDropLogText("Example Dental",123));
-			Assert.AreEqual("(PlanNum 9876543210)",PatPlans.GetPlanNumLogText(9876543210));
+			Assert.AreEqual("(plan #9876543210)",PatPlans.GetPlanNumLogText(9876543210));
 		}
 
 		[TestMethod]
@@ -77,8 +77,8 @@ namespace M2INSPLANTests {
 		public void DeleteLogTexts_NameThePlanNum() {
 			//Edit Insurance Plan's Delete drops the patient too (InsPlans.Delete and InsSubs.Delete end in PatPlans.Delete): same PlanNum text, the
 			//rest of the 24.3 sentence unchanged.
-			Assert.AreEqual("The insurance plan for the carrier Example Dental (PlanNum 123) was deleted.",PatPlans.GetDeletePlanLogText("Example Dental",123));
-			Assert.AreEqual("The subscriber Jane Synthetic with the Subscriber ID S-1 (PlanNum 45) was deleted.",
+			Assert.AreEqual("The insurance plan for the carrier Example Dental (plan #123) was deleted.",PatPlans.GetDeletePlanLogText("Example Dental",123));
+			Assert.AreEqual("The subscriber Jane Synthetic with the Subscriber ID S-1 (plan #45) was deleted.",
 				PatPlans.GetDeleteSubscriberLogText("Jane Synthetic","S-1",45));
 		}
 	}

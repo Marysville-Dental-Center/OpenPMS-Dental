@@ -215,7 +215,7 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("The payer's site refused the subscriber ID.\r\n\r\n"+OpenPmsApiClaimDelivery.QuestionSendAgain,question);
 			string questionNoReason=OpenPmsApiClaimDelivery.GetSendAgainQuestion(OpenPmsApiClaimDelivery.GetState(MakeDelivery(42,1042,"Failed")),x => x);
 			StringAssert.StartsWith(questionNoReason,OpenPmsApiClaimDelivery.MessageNoReason);
-			Assert.AreEqual("Delivery 41 failed at the OpenPMS API; set to Waiting to Send to send again.",
+			Assert.AreEqual("Delivery #41 failed at the OpenPMS API; set to Waiting to Send to send again.",
 				OpenPmsApiClaimDelivery.MakeSendAgainLogText(claimDeliveryState.DeliveryNum));
 			Assert.AreEqual("[Failed]: The payer's site refused the subscriber ID",OpenPmsApiClaimDelivery.GetText(claimDeliveryState,x => "["+x+"]"),
 				"The constant part is translated; the API's words are not.");

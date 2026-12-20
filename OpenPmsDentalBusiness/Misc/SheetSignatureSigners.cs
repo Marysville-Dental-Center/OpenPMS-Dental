@@ -71,7 +71,7 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>SheetEdit security log text for a box signed through a change of user. Names the signer and the sheet.</summary>
 		public static string GetSignedLogText(Sheet sheet,SheetField sheetField,Userod userodSigner,bool isDomainAuthenticated) {
-			string text=Lans.g("SheetSignatureSigners","Sheet with ID")+" "+sheet.SheetNum+" ("+sheet.Description+"): "
+			string text=RecordReferenceText.Capitalize(RecordReferenceText.Of(RecordKind.Sheet,sheet.SheetNum))+" ("+sheet.Description+"): "
 				+Lans.g("SheetSignatureSigners","signature box")+" "+(string.IsNullOrEmpty(sheetField.FieldName) ? sheetField.FieldType.ToString() : sheetField.FieldName)
 				+" "+Lans.g("SheetSignatureSigners","signed by")+" "+userodSigner.UserName+" "+Lans.g("SheetSignatureSigners","after a change of user");
 			if(isDomainAuthenticated) {

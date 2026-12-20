@@ -351,7 +351,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 
 		///<summary>The security log line of a claim set to Waiting to Send by Send Again.</summary>
 		public static string MakeSendAgainLogText(long deliveryNum) {
-			return "Delivery "+deliveryNum.ToString(CultureInfo.InvariantCulture)+" failed at the OpenPMS API; set to Waiting to Send to send again.";
+			return RecordReferenceText.Capitalize(RecordReferenceText.Of(RecordKind.Delivery,deliveryNum))+" failed at the OpenPMS API; set to Waiting to Send to send again.";
 		}
 
 		///<summary>Writes Send Again's security log line for the saved claim (the program's write; the claim row is the program's).</summary>

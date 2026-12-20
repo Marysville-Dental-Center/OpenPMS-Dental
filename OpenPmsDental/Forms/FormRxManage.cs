@@ -127,13 +127,13 @@ namespace OpenPmsDental {
 					listRxPats[0].SendStatus=RxSendStatus.Printed;
 					RxPats.Update(listRxPats[0]);
 				}
-				SecurityLogs.MakeLogEntry(EnumPermType.RxEdit,listRxPats[0].PatNum,"Printed as: "+listRxPats[0].RxDate.ToShortDateString()+","+listRxPats[0].Drug+",ProvNum:"+listRxPats[0].ProvNum+",Disp:"+listRxPats[0].Disp+",Refills:"+listRxPats[0].Refills,listRxPats[0].RxNum,listRxPats[0].DateTStamp);
+				SecurityLogs.MakeLogEntry(EnumPermType.RxEdit,listRxPats[0].PatNum,"Printed as: "+listRxPats[0].RxDate.ToShortDateString()+","+listRxPats[0].Drug+","+RecordReferenceText.Of(RecordKind.Provider,listRxPats[0].ProvNum)+",Disp:"+listRxPats[0].Disp+",Refills:"+listRxPats[0].Refills,listRxPats[0].RxNum,listRxPats[0].DateTStamp);
 			}
 			else { //multiple rx selected
 				//Print batch list of rx
 				SheetPrinting.PrintMultiRx(listRxPats);
 				for(int i=0;i<listRxPats.Count;i++) {
-					SecurityLogs.MakeLogEntry(EnumPermType.RxEdit,listRxPats[i].PatNum,"Printed as: "+listRxPats[i].RxDate.ToShortDateString()+","+listRxPats[i].Drug+",ProvNum:"+listRxPats[i].ProvNum+",Disp:"+listRxPats[i].Disp+",Refills:"+listRxPats[i].Refills,listRxPats[i].RxNum,listRxPats[i].DateTStamp);
+					SecurityLogs.MakeLogEntry(EnumPermType.RxEdit,listRxPats[i].PatNum,"Printed as: "+listRxPats[i].RxDate.ToShortDateString()+","+listRxPats[i].Drug+","+RecordReferenceText.Of(RecordKind.Provider,listRxPats[i].ProvNum)+",Disp:"+listRxPats[i].Disp+",Refills:"+listRxPats[i].Refills,listRxPats[i].RxNum,listRxPats[i].DateTStamp);
 					if(listRxPats[i].SendStatus==RxSendStatus.InElectQueue || listRxPats[i].SendStatus==RxSendStatus.SentElect) {
 						continue;
 					}

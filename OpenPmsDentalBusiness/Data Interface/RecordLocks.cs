@@ -291,7 +291,7 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>The security-log text of a release by hand.</summary>
 		public static string GetLogTextReleased(long claimNum,string userNameHolder,string computerName) {
-			return "Edit Claim lock released by hand: claim "+claimNum+", held by "+userNameHolder+" on "+computerName+".";
+			return "Edit Claim lock released by hand: "+RecordReferenceText.Of(RecordKind.Claim,claimNum)+", held by "+userNameHolder+" on "+computerName+".";
 		}
 	}
 }

@@ -459,7 +459,7 @@ namespace M2CARRIERTests {
 		public void TaskText_NumbersAndCodes() {
 			string text=PredetPreAuths.GetWithdrawTaskText("D2740","3",new DateOnly(2026,12,6),501);
 			StringAssert.StartsWith(text,"Withdraw the predetermination of D2740 #3 with the payer");
-			StringAssert.Contains(text,"preauthorization 501");
+			StringAssert.Contains(text,"preauthorization #501");
 		}
 
 		[TestMethod]

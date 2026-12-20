@@ -163,7 +163,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			}
 			Signalods.SetInvalid(InvalidType.ElectIDs);
 			ElectIDs.RefreshCache();
-			SecurityLogs.MakeLogEntry(EnumPermType.CarrierEdit,0,"Clearinghouse payer "+payerNum.ToString(CultureInfo.InvariantCulture)+": payer IDs "
+			SecurityLogs.MakeLogEntry(EnumPermType.CarrierEdit,0,"Clearinghouse payer #"+payerNum.ToString(CultureInfo.InvariantCulture)+": payer IDs "
 				+string.Join(", ",listPayerIds)+(isMedicaid ? " marked Medicaid." : " no longer marked Medicaid."));
 		}
 		#endregion

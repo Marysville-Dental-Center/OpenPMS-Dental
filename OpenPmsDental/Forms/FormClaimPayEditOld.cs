@@ -151,8 +151,8 @@ namespace OpenPmsDental{
 			for(int i=0;i<splits.Count;i++){
 				if(splits[i].ClaimPaymentNum==ClaimPaymentCur.ClaimPaymentNum){
 					SecurityLogs.MakeLogEntry(EnumPermType.InsPayEdit,splits[i].PatNum,
-						"Delete for patient: "
-						+Patients.GetLim(splits[i].PatNum).GetNameLF()+", "
+						"Delete for "
+						+RecordReferenceText.Of(RecordKind.Patient,splits[i].PatNum)+", "
 						+Lan.g(this,"Total Amt: ")+ClaimPaymentCur.CheckAmt.ToStringNetFx("c")+", "
 						+Lan.g(this,"Claim Split: ")+splits[i].InsPayAmt.ToStringNetFx("c"));
 				}
@@ -227,13 +227,13 @@ namespace OpenPmsDental{
 					//But since this will cover the vast majority if situations.
 					if(IsNew){
 						SecurityLogs.MakeLogEntry(EnumPermType.InsPayCreate,splits[i].PatNum,
-							Patients.GetLim(splits[i].PatNum).GetNameLF()+", "
+							RecordReferenceText.Of(RecordKind.Patient,splits[i].PatNum)+", "
 							+Lan.g(this,"Total Amt: ")+ClaimPaymentCur.CheckAmt.ToStringNetFx("c")+", "
 							+Lan.g(this,"Claim Split: ")+splits[i].InsPayAmt.ToStringNetFx("c"));
 					}
 					else{
 						SecurityLogs.MakeLogEntry(EnumPermType.InsPayEdit,splits[i].PatNum,
-							Patients.GetLim(splits[i].PatNum).GetNameLF()+", "
+							RecordReferenceText.Of(RecordKind.Patient,splits[i].PatNum)+", "
 							+Lan.g(this,"Total Amt: ")+ClaimPaymentCur.CheckAmt.ToStringNetFx("c")+", "
 							+Lan.g(this,"Claim Split: ")+splits[i].InsPayAmt.ToStringNetFx("c"));
 					}

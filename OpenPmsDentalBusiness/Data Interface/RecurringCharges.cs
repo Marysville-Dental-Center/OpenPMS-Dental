@@ -1323,7 +1323,7 @@ namespace OpenPmsDentalBusiness {
 				paymentCur.PaymentStatus=paymentStatus;
 			}
 			Payments.Insert(paymentCur);
-			SecurityLogs.MakeLogEntry(EnumPermType.PaymentCreate,paymentCur.PatNum,patCur.GetNameLF()+", "
+			SecurityLogs.MakeLogEntry(EnumPermType.PaymentCreate,paymentCur.PatNum,RecordReferenceText.Of(RecordKind.Patient,paymentCur.PatNum)+", "
 				+paymentCur.PayAmt.ToStringNetFx("c")+", "+Lans.g(_lanThis,"created from the Recurring Charges List"));
 			recCharge.RecurringCharge.PayNum=paymentCur.PayNum;
 			if(xWebResponseNum>0) {

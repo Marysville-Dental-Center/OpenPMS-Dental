@@ -1218,7 +1218,7 @@ namespace OpenPmsDental {
 			taskHist.IsNoteChange=DidNotesChange;
 			taskHist.UserNum=Security.CurUser.UserNum;
 			TaskHists.Insert(taskHist);
-			SecurityLogs.MakeLogEntry(EnumPermType.TaskDelete,0,"Task "+POut.Long(TaskCur.TaskNum)+" deleted",0);
+			SecurityLogs.MakeLogEntry(EnumPermType.TaskDelete,0,RecordReferenceText.Capitalize(RecordReferenceText.Of(RecordKind.Task,TaskCur.TaskNum))+" deleted",0);
 			DialogResult=DialogResult.OK;
 			Close();
 		}
@@ -1498,7 +1498,7 @@ namespace OpenPmsDental {
 			}
 			if(IsNew) {
 				Tasks.Delete(TaskCur.TaskNum);//Shouldn't be displayed in UserControlTasks yet, so no refill needed.
-				SecurityLogs.MakeLogEntry(EnumPermType.TaskDelete,0,"Task "+POut.Long(TaskCur.TaskNum)+" deleted",0);
+				SecurityLogs.MakeLogEntry(EnumPermType.TaskDelete,0,RecordReferenceText.Capitalize(RecordReferenceText.Of(RecordKind.Task,TaskCur.TaskNum))+" deleted",0);
 			}
 			else if(DidNotesChange) {//Note changed and dialogue result was not OK
 				//This should only ever be hit if the user clicked cancel or X.  Everything else will have dialogue result OK and exit above.

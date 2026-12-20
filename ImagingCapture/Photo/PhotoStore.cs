@@ -184,8 +184,8 @@ namespace ImagingCapture.Photo {
 				throw;
 			}
 			try {
-				SecurityLogs.MakeLogEntry(EnumPermType.ImageEdit,patNum,"Camera session retake: DocNum "+document.DocNum+" moved from "+slotLabel
-					+" to an unmounted item of mount "+mountNum,document.DocNum,DateTime.MinValue);
+				SecurityLogs.MakeLogEntry(EnumPermType.ImageEdit,patNum,"Camera session retake: "+RecordReferenceText.Of(RecordKind.Image,document.DocNum)+" moved from "+slotLabel
+					+" to an unmounted item of "+RecordReferenceText.Of(RecordKind.Mount,mountNum),document.DocNum,DateTime.MinValue);
 			}
 			catch(Exception ex) {
 				ex.DoNothing();//the photo has moved; a missing log entry must not report the retake as failed

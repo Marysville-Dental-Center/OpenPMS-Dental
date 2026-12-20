@@ -98,7 +98,7 @@ namespace OpenPmsDental {
 			}
 			Cursor=Cursors.Default;
 			MessageBox.Show(Lan.g(this,"Count of Subscribers Moved")+": "+countInsSubModified);
-			SecurityLogs.MakeLogEntry(EnumPermType.InsPlanChangeSubsc,0,Lan.g(this,"Subscribers Moved from")+" "+_insPlanFrom.PlanNum+" "+Lan.g(this,"to")+" "+_insPlanInto.PlanNum);
+			SecurityLogs.MakeLogEntry(EnumPermType.InsPlanChangeSubsc,0,Lan.g(this,"Subscribers moved from")+" "+RecordReferenceText.Of(RecordKind.InsPlan,_insPlanFrom.PlanNum)+" "+Lan.g(this,"to")+" "+RecordReferenceText.Of(RecordKind.InsPlan,_insPlanInto.PlanNum));//NAMES-2
 			DialogResult=DialogResult.OK;//Closes the form.
 		}
 

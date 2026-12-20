@@ -82,7 +82,7 @@ namespace ImagingCapture.Tests {
 			Assert.IsTrue(CaptureRecoveryFiler.IsAssignOffered(entry,0),"Offered; the plan checks the documents.");
 			string error;
 			Assert.IsNull(_harness.Filer.PlanAssign(entry,0,out error));
-			StringAssert.Contains(error,"already has a document of this exposure (DocNum 900, matched by its capture ID)");
+			StringAssert.Contains(error,"already has a document of this exposure (image #900, matched by its capture ID)");
 			CaptureFilingResult result=_harness.Filer.Assign(entry,0,0);
 			Assert.IsFalse(result.IsDone);
 			Assert.AreEqual(0,RadiographStore.ListPatientsImported.Count);
@@ -290,7 +290,7 @@ namespace ImagingCapture.Tests {
 			CaptureFileEntry entry=_harness.Files.Quarantine(RecoveryFiles.SessionFields(),_receivedAt);
 			string error;
 			Assert.IsNull(_harness.Filer.PlanAssign(entry,0,out error));
-			Assert.AreEqual("The originating patient (PatNum 42) was merged into PatNum 43. Use Reassign to file the image for that patient.",error);
+			Assert.AreEqual("The originating patient (patient #42) was merged into patient #43. Use Reassign to file the image for that patient.",error);
 			CaptureFilingResult result=_harness.Filer.Assign(entry,0,0);
 			Assert.IsFalse(result.IsDone);
 			Assert.AreEqual(error,result.Error);
@@ -305,7 +305,7 @@ namespace ImagingCapture.Tests {
 			CaptureFileEntry entry=_harness.Files.Quarantine(RecoveryFiles.SessionFields(),_receivedAt);
 			CaptureFilingResult result=_harness.Filer.Assign(entry,0,0);
 			Assert.IsFalse(result.IsDone);
-			Assert.AreEqual("The originating patient (PatNum 42) was deleted. Use Reassign.",result.Error);
+			Assert.AreEqual("The originating patient (patient #42) was deleted. Use Reassign.",result.Error);
 			Assert.AreEqual(0,RadiographStore.ListPatientsImported.Count);
 			Assert.AreEqual(1,_harness.Files.CountQuarantineFiles());
 		}
@@ -422,8 +422,8 @@ namespace ImagingCapture.Tests {
 			Assert.AreEqual(77,securityLogTarget.PatNum);
 			Assert.AreEqual(document.DocNum,securityLogTarget.FKey);
 			string expected=CaptureRecoveryText.ReassignLogPrefix+"file "+entry.FileName+" (unassigned captures, session "+RecoveryFiles.SessionGuid.ToString("D")
-				+", received 2026-10-31 10:00:05, source \"Example Sensor DS\", captureId \"cap-7\", sequence 3, slot Slot 3 (teeth 6)) was for Doe, Jane "
-				+"(PatNum 42); reassigned to Roe, John (PatNum 77) as DocNum "+document.DocNum+", an unmounted document with no tooth numbers. Reason: "
+				+", received 2026-10-31 10:00:05, source \"Example Sensor DS\", captureId \"cap-7\", sequence 3, slot Slot 3 (teeth 6)) was for "
+				+"patient #42; reassigned to patient #77 as image #"+document.DocNum+", an unmounted document with no tooth numbers. Reason: "
 				+"Wrong patient selected at the chair.";
 			Assert.AreEqual(expected,securityLogTarget.LogText);
 			Assert.AreEqual(42,Store.ListLogEntries[1].PatNum,"The originating patient's audit shows it too.");
@@ -442,7 +442,7 @@ namespace ImagingCapture.Tests {
 			CaptureFilingResult result=_harness.Filer.Reassign(entry,_harness.PatientJane,"Declined redelivery, checked the image.",20);
 			Assert.IsTrue(result.IsDone,result.Error);
 			Assert.AreEqual(1,Store.ListLogEntries.Count,"No originating patient to log under.");
-			StringAssert.Contains(Store.ListLogEntries[0].LogText," was for patient unknown; reassigned to Doe, Jane (PatNum 42)");
+			StringAssert.Contains(Store.ListLogEntries[0].LogText," was for patient unknown; reassigned to patient #42");
 		}
 
 		[TestMethod]
@@ -484,7 +484,7 @@ namespace ImagingCapture.Tests {
 				LogText="Capture: captureId "+CaptureJournalMatch.QuoteLikeTheSaver("cap-7")+", sequence 3." });
 			CaptureFilingResult result=_harness.Filer.Reassign(entry,_harness.PatientJohn,"Taken for John.",20);
 			Assert.IsFalse(result.IsDone,"The exposure would be in both charts.");
-			StringAssert.Contains(result.Error,"This exposure is already DocNum 900 of Jane Doe (PatNum 42");
+			StringAssert.Contains(result.Error,"This exposure is already image #900 of Jane Doe (patient #42");
 			StringAssert.Contains(result.Error,"move that document in the Imaging module instead");
 			CaptureFilingResult resultOwn=_harness.Filer.Reassign(entry,_harness.PatientJane,"Again.",20);
 			Assert.IsFalse(resultOwn.IsDone,"A second, unmounted document of the same exposure.");
@@ -503,7 +503,7 @@ namespace ImagingCapture.Tests {
 				LogText="Capture: captureId "+CaptureJournalMatch.QuoteLikeTheSaver("cap-7")+", sequence 3." });
 			CaptureFilingResult result=_harness.Filer.Reassign(entry,_harness.PatientJane,"It is Jane's.",20);
 			Assert.IsFalse(result.IsDone);
-			StringAssert.Contains(result.Error,"already DocNum 901 of Jane Doe");
+			StringAssert.Contains(result.Error,"already image #901 of Jane Doe");
 			Assert.AreEqual(0,RadiographStore.ListPatientsImported.Count);
 		}
 
@@ -521,7 +521,7 @@ namespace ImagingCapture.Tests {
 				LogText="Capture: captureId "+CaptureJournalMatch.QuoteLikeTheSaver("cap-7")+", sequence 3." });
 			CaptureFilingResult result=_harness.Filer.Reassign(entry,_harness.PatientJohn,"It is John's.",20);
 			Assert.IsFalse(result.IsDone,"The exposure of Jane would also become a document of John.");
-			StringAssert.Contains(result.Error,"This exposure is already DocNum 901 of Jane Doe (PatNum 42");
+			StringAssert.Contains(result.Error,"This exposure is already image #901 of Jane Doe (patient #42");
 			CaptureFilingResult resultOwn=_harness.Filer.Reassign(entry,_harness.PatientJane,"Again.",20);
 			Assert.IsFalse(resultOwn.IsDone);
 			StringAssert.Contains(resultOwn.Error,"originating patient");
@@ -603,7 +603,7 @@ namespace ImagingCapture.Tests {
 			Assert.AreEqual(255,GrayOfCopy(5,3),"The 99.5 % end is white.");
 			SecurityLog securityLog=Store.ListLogEntries.Single(x => x.PermType==EnumPermType.ImageCreate);
 			StringAssert.StartsWith(securityLog.LogText,CaptureRecoveryText.AssignLogPrefix);
-			StringAssert.Contains(securityLog.LogText,"as DocNum "+document.DocNum+", an 8-bit copy of a 16-bit capture (made through the window 1000 "
+			StringAssert.Contains(securityLog.LogText,"as image #"+document.DocNum+", an 8-bit copy of a 16-bit capture (made through the window 1000 "
 				+"to 3231 of its values;");
 			StringAssert.Contains(RadiographStore.ListLogTexts.Single(),RadiographSavePlanner.Copy8BitText,"The capture details entry says so too.");
 			AssertOriginalResolved(entry,document.DocNum,1000,3231);
@@ -734,7 +734,7 @@ namespace ImagingCapture.Tests {
 					Assert.AreEqual("",document.Description,refusal.Name);
 					SecurityLog securityLog=harness.Store.ListLogEntries.Single(x => x.PermType==EnumPermType.ImageCreate);
 					StringAssert.StartsWith(securityLog.LogText,CaptureRecoveryText.AssignLogPrefix,refusal.Name);
-					StringAssert.Contains(securityLog.LogText,"as DocNum "+document.DocNum+", an 8-bit copy of a 16-bit capture (made through the window 1000 to "
+					StringAssert.Contains(securityLog.LogText,"as image #"+document.DocNum+", an 8-bit copy of a 16-bit capture (made through the window 1000 to "
 						+"3231 of its values; the 16-bit original "+entry.FileName+" and its sidecar are kept), into "+slotLabel+" of the mount",refusal.Name);
 					Assert.IsFalse(securityLog.LogText.Contains("quarantine-resolved"),refusal+": names no folder.");
 					StringAssert.Contains(harness.RadiographStore.ListLogTexts.Single(),RadiographSavePlanner.Copy8BitText,refusal.Name);
@@ -991,7 +991,7 @@ namespace ImagingCapture.Tests {
 			Assert.AreEqual(42,securityLog.PatNum,"Under the bound patient.");
 			Assert.AreEqual(CaptureRecoveryText.DiscardLogPrefix+"file "+entry.FileName+" (unassigned captures, session "+RecoveryFiles.SessionGuid.ToString("D")
 				+", received 2026-10-31 10:00:05, source \"Example Sensor DS\", captureId \"cap-7\", sequence 3, slot Slot 3 (teeth 6)), bound patient: "
-				+"Doe, Jane (PatNum 42). The image and its sidecar are kept in Capture\\quarantine-resolved\\"+RecoveryFiles.SessionGuid.ToString("D")+".",
+				+"patient #42. The image and its sidecar are kept in Capture\\quarantine-resolved\\"+RecoveryFiles.SessionGuid.ToString("D")+".",
 				securityLog.LogText);
 			Assert.AreEqual(0,_harness.Files.CountQuarantineFiles());
 			Assert.IsTrue(File.Exists(result.PathResolved));
@@ -1044,7 +1044,7 @@ namespace ImagingCapture.Tests {
 			patientInactive.ChartNumber="A100";
 			StringAssert.EndsWith(CaptureRecoveryText.GetPatientLine(patientInactive),"(patient 42, Non-patient)","CHART-PATNUM: never the chart number");
 			Assert.AreEqual("Date of birth not entered",CaptureRecoveryText.GetBirthdateText(new Patient { PatNum=1 }));
-			Assert.AreEqual("Doe, Jane (PatNum 42)",CaptureRecoveryText.GetPatientLogText(_harness.PatientJane));
+			Assert.AreEqual("patient #42",CaptureRecoveryText.GetPatientLogText(_harness.PatientJane));
 		}
 		#endregion Texts
 

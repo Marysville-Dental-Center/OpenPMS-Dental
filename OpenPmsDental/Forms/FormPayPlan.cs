@@ -1251,7 +1251,7 @@ namespace OpenPmsDental{
 				for(int i=0;i<_listAdjustments.Count;i++) {
 					Adjustments.Insert(_listAdjustments[i]);
 					TsiTransLogs.CheckAndInsertLogsIfAdjTypeExcluded(_listAdjustments[i]);
-					SecurityLogs.MakeLogEntry(EnumPermType.AdjustmentCreate,_patient.PatNum,Lan.g(this,"Adjustment created from payment plan for ")+_patient.GetNameFL()+", "+_listAdjustments[i].AdjAmt.ToStringNetFx("c"));
+					SecurityLogs.MakeLogEntry(EnumPermType.AdjustmentCreate,_patient.PatNum,Lan.g(this,"Adjustment created from payment plan for ")+RecordReferenceText.Of(RecordKind.Patient,_patient.PatNum)+", "+_listAdjustments[i].AdjAmt.ToStringNetFx("c"));
 				}
 			}
 			Signalods.SetInvalid(InvalidType.BillingList);

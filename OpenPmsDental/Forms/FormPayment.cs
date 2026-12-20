@@ -2362,7 +2362,7 @@ namespace OpenPmsDental {
 			if(_doPrintReceipt && receipt!="") {
 				PrintReceipt(receipt,Lan.g(this,creditCardSource==CreditCardSource.EdgeExpressRCM ? "Global Payments V1 receipt printed" : "X-Charge receipt printed"));
 			}
-			SecurityLogs.MakeLogEntry(EnumPermType.PaymentCreate,paymentVoid.PatNum,Patients.GetLim(paymentVoid.PatNum).GetNameLF()+", "
+			SecurityLogs.MakeLogEntry(EnumPermType.PaymentCreate,paymentVoid.PatNum,RecordReferenceText.Of(RecordKind.Patient,paymentVoid.PatNum)+", "
 				+paymentVoid.PayAmt.ToStringNetFx("c"));
 		}
 
@@ -3388,7 +3388,7 @@ namespace OpenPmsDental {
 				+Lan.g(this,"Ref Number")+": "+payConnectResponse.RefNumber;
 			Payment paymentVoid=Payments.InsertVoidPayment(_payment,_listPaySplits,receiptStr,payNote,CreditCardSource.PayConnect,payAmt:amountCharged);
 			SecurityLogs.MakeLogEntry(EnumPermType.PaymentCreate,paymentVoid.PatNum,
-				Patients.GetLim(paymentVoid.PatNum).GetNameLF()+", "+paymentVoid.PayAmt.ToStringNetFx("c"));
+				RecordReferenceText.Of(RecordKind.Patient,paymentVoid.PatNum)+", "+paymentVoid.PayAmt.ToStringNetFx("c"));
 		}
 
 		private void VoidPaySimpleTransaction(string refNum,string originalReceipt) {
@@ -3442,7 +3442,7 @@ namespace OpenPmsDental {
 			Cursor=Cursors.Default;
 			Payment paymentVoid=Payments.InsertVoidPayment(_payment,_listPaySplits,receiptStr,apiResponse.ToNoteString(),CreditCardSource.PaySimple);
 			SecurityLogs.MakeLogEntry(EnumPermType.PaymentCreate,paymentVoid.PatNum,
-				Patients.GetLim(paymentVoid.PatNum).GetNameLF()+", "+paymentVoid.PayAmt.ToStringNetFx("c"));
+				RecordReferenceText.Of(RecordKind.Patient,paymentVoid.PatNum)+", "+paymentVoid.PayAmt.ToStringNetFx("c"));
 		}
 
 		///<summary>Only used to void a transaction that has just been completed when the user hits Cancel. Uses the same Print Receipt settings as the 
@@ -3579,7 +3579,7 @@ namespace OpenPmsDental {
 			formXWeb.XWebResponse_.PaymentNum=paymentReturn.PayNum;
 			XWebResponses.Update(formXWeb.XWebResponse_);
 			SecurityLogs.MakeLogEntry(EnumPermType.PaymentCreate,paymentReturn.PatNum,
-				Patients.GetLim(paymentReturn.PatNum).GetNameLF() + ", " + paymentReturn.PayAmt.ToStringNetFx("c"));
+				RecordReferenceText.Of(RecordKind.Patient,paymentReturn.PatNum) + ", " + paymentReturn.PayAmt.ToStringNetFx("c"));
 			butVoid.Visible=true;
 			LayoutManager.MoveHeight(groupXWeb,85);
 			MsgBox.Show(this,"Return successful.");
@@ -4494,7 +4494,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			if(!IsNew) {
-				SecurityLogs.MakeLogEntry(EnumPermType.PaymentEdit,_payment.PatNum,"Delete for: "+Patients.GetLim(_payment.PatNum).GetNameLF()+", "
+				SecurityLogs.MakeLogEntry(EnumPermType.PaymentEdit,_payment.PatNum,"Delete for: "+RecordReferenceText.Of(RecordKind.Patient,_payment.PatNum)+", "
 					+_paymentOld.PayAmt.ToStringNetFx("c")+", with payment type '"+Payments.GetPaymentTypeDesc(_paymentOld,_listDefsPaymentType)+"'",
 					0,_paymentOld.SecDateTEdit);
 			}
@@ -4536,7 +4536,7 @@ namespace OpenPmsDental {
 				changesMade+=SecurityLogEntryHelper(Providers.GetAbbr(paySplit.ProvNum),Providers.GetAbbr(_listPaySplits[i].ProvNum),"Provider");
 				changesMade+=SecurityLogEntryHelper(Clinics.GetAbbr(paySplit.ClinicNum),Clinics.GetAbbr(_listPaySplits[i].ClinicNum),"Clinic");
 				changesMade+=SecurityLogEntryHelper(paySplit.SplitAmt.ToStringNetFx("F"),_listPaySplits[i].SplitAmt.ToStringNetFx("F"),"Amount");
-				changesMade+=SecurityLogEntryHelper(paySplit.PatNum.ToString(),_listPaySplits[i].PatNum.ToString(),"Patient number");
+				changesMade+=SecurityLogEntryHelper(RecordReferenceText.Of(RecordKind.Patient,paySplit.PatNum),RecordReferenceText.Of(RecordKind.Patient,_listPaySplits[i].PatNum),"Patient");//NAMES-2
 				if(changesMade!="") {
 					SecurityLogs.MakeLogEntry(EnumPermType.PaymentEdit,_listPaySplits[i].PatNum,secLogText+changesMade,0,paySplit.SecDateTEdit);
 				}

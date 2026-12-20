@@ -138,8 +138,8 @@ namespace OpenPmsDental {
 			FrmPatientSelect frmPatientSelect=new FrmPatientSelect();
 			frmPatientSelect.ShowDialog();
 			if(frmPatientSelect.IsDialogOK) {
-				SecurityLogs.MakeLogEntry(EnumPermType.SheetEdit,SheetCur.PatNum,Lan.g(this,"Sheet with ID")+" "+SheetCur.SheetNum+" "+Lan.g(this,"moved to PatNum")+" "+frmPatientSelect.PatNumSelected);
-				SecurityLogs.MakeLogEntry(EnumPermType.SheetEdit,frmPatientSelect.PatNumSelected,Lan.g(this,"Sheet with ID")+" "+SheetCur.SheetNum+" "+Lan.g(this,"moved from PatNum")+" "+SheetCur.PatNum);
+				SecurityLogs.MakeLogEntry(EnumPermType.SheetEdit,SheetCur.PatNum,RecordReferenceText.Capitalize(RecordReferenceText.Of(RecordKind.Sheet,SheetCur.SheetNum))+" "+Lan.g(this,"moved to")+" "+RecordReferenceText.Of(RecordKind.Patient,frmPatientSelect.PatNumSelected));
+				SecurityLogs.MakeLogEntry(EnumPermType.SheetEdit,frmPatientSelect.PatNumSelected,RecordReferenceText.Capitalize(RecordReferenceText.Of(RecordKind.Sheet,SheetCur.SheetNum))+" "+Lan.g(this,"moved from")+" "+RecordReferenceText.Of(RecordKind.Patient,SheetCur.PatNum));
 				SheetCur.PatNum=frmPatientSelect.PatNumSelected;
 			}
 		}

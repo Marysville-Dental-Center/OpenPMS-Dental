@@ -15,6 +15,11 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Reads the names of the records (a record not found is named gone, "a deleted claim"). A kind whose read fails is left out, so its
 		///texts keep their numbers; the failure is logged by kind only. Never throws.</summary>
 		public static RecordNameBook Read(IEnumerable<(RecordKind kind,long num)> enumerableRecords) {
+			return ReadCore(enumerableRecords,null);
+		}
+
+		///<summary>Read; funcHide, when given, hides what the user may not see in the names of the records a task's text mentions (ReadAsSeen).</summary>
+		private static RecordNameBook ReadCore(IEnumerable<(RecordKind kind,long num)> enumerableRecords,Func<RecordNameBook,RecordNameBook>? funcHide) {
 			RecordNameBook recordNameBook=new RecordNameBook();
 			List<(RecordKind kind,long num)> listRecords=enumerableRecords.Where(x => x.num>0).Distinct().Take(MaxRecords).ToList();
 			if(listRecords.Count==0) {
@@ -73,8 +78,10 @@ namespace OpenPmsDentalBusiness {
 			AddEach(recordNameBook,Nums(listRecords,RecordKind.Procedure),RecordKind.Procedure,listProcedures,x => x.ProcNum,
 				x => RecordNames.GetProcedureName(x.ProcNum,ProcedureCodes.GetStringProcCode(x.CodeNum,doThrowIfMissing:false),Tooth.Display(x.ToothNum),
 					Tooth.SurfTidyForDisplay(x.Surf,x.ToothNum),x.ProcDate,GetPatientName(x.PatNum),x.PatNum).WithClinic(x.ClinicNum));
+			Dictionary<long,string> dictTaskTexts=NameTaskTexts(listTasks,funcHide);
 			AddEach(recordNameBook,Nums(listRecords,RecordKind.Task),RecordKind.Task,listTasks,x => x.TaskNum,
-				x => RecordNames.GetTaskName(x.TaskNum,x.Descript,x.ObjectType==TaskObjectType.Patient ? x.KeyNum : 0));
+				x => RecordNames.GetTaskName(x.TaskNum,dictTaskTexts.TryGetValue(x.TaskNum,out string? text) ? text : x.Descript,
+					x.ObjectType==TaskObjectType.Patient ? x.KeyNum : 0));
 			AddEach(recordNameBook,Nums(listRecords,RecordKind.Payment),RecordKind.Payment,listPayments,x => x.PayNum,
 				x => RecordNames.GetPaymentName(x.PayNum,GetPatientName(x.PatNum),x.PayAmt,x.PayDate,x.PatNum).WithClinic(x.ClinicNum));
 			List<long> listEtransNums=Nums(listRecords,RecordKind.Era);
@@ -108,7 +115,38 @@ namespace OpenPmsDentalBusiness {
 		///or (NAMES-WITHHELD) in a clinic the user is restricted from, named by its kind alone (RecordNames.HideUnseen), as the OpenPMS API
 		///withholds the name of such a record. The screens' reader.</summary>
 		public static RecordNameBook ReadAsSeen(IEnumerable<(RecordKind kind,long num)> enumerableRecords) {
-			return RecordNames.HideUnseen(Read(enumerableRecords),x => Security.IsAuthorized(x,suppressMessage:true),GetClinicNumsSeen(Security.CurUser));
+			List<long>? listClinicNumsSeen=GetClinicNumsSeen(Security.CurUser);
+			RecordNameBook Hide(RecordNameBook recordNameBook) {
+				return RecordNames.HideUnseen(recordNameBook,x => Security.IsAuthorized(x,suppressMessage:true),listClinicNumsSeen);
+			}
+			return Hide(ReadCore(enumerableRecords,Hide));
+		}
+
+		///<summary>NAMES-2: a task is named by its text's first line, and the records that line mentions in the stored form ("Call patient #2 about
+		///claim #456") by their names, one level deep (a task it mentions keeps its words); a record the user may not see keeps its words. Only the
+		///tasks whose first line mentions one; a failed read leaves the words.</summary>
+		private static Dictionary<long,string> NameTaskTexts(List<Task> listTasks,Func<RecordNameBook,RecordNameBook>? funcHide) {
+			Dictionary<long,string> dictTexts=new Dictionary<long,string>();
+			List<(long taskNum,string line,List<StoredReference> listReferences)> listLines=new List<(long,string,List<StoredReference>)>();
+			foreach(Task task in listTasks) {
+				string line=RecordNames.GetFirstLine(task.Descript,int.MaxValue);
+				List<StoredReference> listReferences=StoredTextNames.Find(line).Where(x => x.Kind!=RecordKind.Task).ToList();
+				if(listReferences.Count>0) {
+					listLines.Add((task.TaskNum,line,listReferences));
+				}
+			}
+			if(listLines.Count==0) {
+				return dictTexts;
+			}
+			RecordNameBook recordNameBook=ReadCore(StoredTextNames.GetRecords(listLines.SelectMany(x => x.listReferences)),null);
+			if(funcHide!=null) {
+				recordNameBook=funcHide(recordNameBook);
+			}
+			bool isShowingPaymentNums=StoredTextNamer.GetIsShowingPaymentNums();
+			foreach((long taskNum,string line,List<StoredReference> listReferences) in listLines) {
+				dictTexts[taskNum]=StoredTextNames.Render(line,listReferences,recordNameBook,isShort:true,isShowingPaymentNums).Text;
+			}
+			return dictTexts;
 		}
 
 		///<summary>NAMES-2 (record-names-2.md, section 6.1): procedures by what they are and their date ("D2391 #30 O, 06/30/2026"), for a window that
@@ -131,6 +169,35 @@ namespace OpenPmsDentalBusiness {
 						Tooth.SurfTidyForDisplay(procedure.Surf,procedure.ToothNum),procedure.ProcDate);
 			}
 			return dictTexts;
+		}
+
+		///<summary>NAMES-2 (record-names-2.md, section 6.1): a claim by its date of service and carrier, its number kept, for a window that shows the
+		///claim's patient already (Edit Etrans): "06/30/2026, Example Dental Benefits (claim #456)"; a claim that is gone, "a deleted claim (claim
+		///#456)"; null when it cannot be read (the window shows the number).</summary>
+		public static string? ReadClaimWhat(long claimNum) {
+			if(claimNum<=0) {
+				return null;
+			}
+			List<Claim>? listClaims=Try(RecordKind.Claim,() => Claims.GetClaimsFromClaimNums(new List<long> { claimNum }));
+			if(listClaims==null) {
+				return null;
+			}
+			string reference=RecordReferenceText.Of(RecordKind.Claim,claimNum);
+			Claim? claim=listClaims.FirstOrDefault(x => x.ClaimNum==claimNum);
+			if(claim==null) {
+				return RecordNames.GetGone(RecordKind.Claim,claimNum).Full+" ("+reference+")";
+			}
+			List<string> listParts=new List<string>();
+			if(claim.DateService.Year>1880) {
+				listParts.Add(claim.DateService.ToShortDateString());
+			}
+			List<InsPlan> listInsPlans=Try(RecordKind.InsPlan,() => InsPlans.GetPlans(new List<long> { claim.PlanNum }))??new List<InsPlan>();
+			InsPlan? insPlan=listInsPlans.FirstOrDefault(x => x.PlanNum==claim.PlanNum);
+			string carrierName=insPlan==null ? "" : (Try(RecordKind.Carrier,() => Carriers.GetName(insPlan.CarrierNum))??"").Trim();
+			if(carrierName!="") {
+				listParts.Add(carrierName);
+			}
+			return listParts.Count==0 ? reference : string.Join(", ",listParts)+" ("+reference+")";
 		}
 
 		///<summary>NAMES-WITHHELD: the clinics whose records the user sees by name (RecordNames.GetClinicNumsSeen); null, no restriction (clinics off,

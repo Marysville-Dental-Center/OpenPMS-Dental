@@ -313,7 +313,7 @@ namespace OpenPmsDental{
 				ClaimProcs.DeleteMany(listClaimProcs);
 				List<long> listEtrans835AttachNums=Etrans835Attaches.GetForClaimNums(claim.ClaimNum).Select(x => x.Etrans835AttachNum).ToList();
 				Claims.Delete(claim,listEtrans835AttachNums);
-				SecurityLogs.MakeLogEntry(EnumPermType.ClaimDelete,claim.PatNum,gridMain.SelectedTag<ClaimSendQueueItem>().PatName
+				SecurityLogs.MakeLogEntry(EnumPermType.ClaimDelete,claim.PatNum,RecordReferenceText.Of(RecordKind.Patient,claim.PatNum)
 					+", "+Lan.g(this,"Date Entry")+": "+claim.SecDateEntry.ToShortDateString()
 					+", "+Lan.g(this,"Date of Service")+": "+claim.DateService.ToShortDateString(),
 					claimSendQueueItem.ClaimNum,claim.SecDateTEdit);

@@ -488,7 +488,7 @@ namespace InventoryTests {
 			Assert.AreEqual(0,supplyCount.UserNumClosed);
 			AssertShelfLinesPosted(shelf,supplyCountNum);
 			Assert.AreEqual(1,InvData.CountLogs(EnumPermType.InventoryAdjust,"Stock count resumed after a post that did not finish (begun by "));
-			Assert.AreEqual(1,InvData.CountLogs(EnumPermType.InventoryAdjust,"the others keep the program's quantity of when they were counted (SupplyCountNum "
+			Assert.AreEqual(1,InvData.CountLogs(EnumPermType.InventoryAdjust,"the others keep the program's quantity of when they were counted (supply count #"
 				+supplyCountNum+")."));
 			Assert.AreEqual(0,InventoryTracking.PostOpenCount(supplyCountNum,"Quarterly count"));
 			Assert.AreEqual(resultOnce,shelf.Result(),"The same as an uninterrupted count.");
@@ -597,7 +597,7 @@ namespace InventoryTests {
 			Assert.AreEqual(2,SupplyCountLines.GetForCount(supplyCountNum).Count,"The lines stay with the closed count.");
 			Assert.AreEqual(1,InvData.CountLogs(EnumPermType.InventoryAdjust,"Stock count discarded: started by "+Userods.GetName(supplyCountOpen.UserNum)+" on "
 				+supplyCountOpen.DateTimeEntry.ToShortDateString()+" "+supplyCountOpen.DateTimeEntry.ToShortTimeString()+", 2 line(s) counted; stock not changed "
-				+"(SupplyCountNum "+supplyCountNum+")."));
+				+"(supply count #"+supplyCountNum+")."));
 			InvData.Throws<ApplicationException>(() => InventoryTracking.DiscardOpenCount(supplyCountNum));
 			InvData.Throws<ApplicationException>(() => InventoryTracking.PostOpenCount(supplyCountNum,"Count"));
 			//A line saved from a window that still shows the discarded count is refused, never moved into a new count without a word.

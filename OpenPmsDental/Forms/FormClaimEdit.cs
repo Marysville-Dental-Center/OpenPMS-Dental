@@ -3085,7 +3085,7 @@ namespace OpenPmsDental{
 			if(!ClaimIsValid()) {
 				return;
 			}			
-			SecurityLogs.MakeLogEntry(PermissionClaimEdit,_patient.PatNum,"Claim Previewed for "+_patient.LName+","+_patient.FName,
+			SecurityLogs.MakeLogEntry(PermissionClaimEdit,_patient.PatNum,"Claim Previewed for "+RecordReferenceText.Of(RecordKind.Patient,_patient.PatNum),
 				_claim.ClaimNum,_claim.SecDateTEdit);
 			UpdateClaim();
 			if(_isClaimSaveRefused) {//CLAIMS-MOVE-7: the save was refused (shown)
@@ -4266,7 +4266,7 @@ namespace OpenPmsDental{
 			}
 			if(!isServed) {
 				ClaimL.DeleteClaimHelper(_claim,listETrans835Attaches);
-				SecurityLogs.MakeLogEntry(EnumPermType.ClaimDelete,_claim.PatNum,_patient.GetNameLF()
+				SecurityLogs.MakeLogEntry(EnumPermType.ClaimDelete,_claim.PatNum,RecordReferenceText.Of(RecordKind.Patient,_claim.PatNum)
 					+", "+Lan.g(this,"Date Entry")+": "+_claim.SecDateEntry.ToShortDateString()
 					+", "+Lan.g(this,"Date of Service")+": "+_claim.DateService.ToShortDateString(),
 					_claim.ClaimNum,dateTimeClaimCurSectEdit);
@@ -4559,13 +4559,13 @@ namespace OpenPmsDental{
 			InsBlueBooks.SynchForClaimNums(_claim.ClaimNum);
 			if(IsNew) {
 				if(!IsClaimsAreaServedNow()) {//CLAIMS-MOVE-7: saveClaimEdit with IsNew wrote it (G14)
-					SecurityLogs.MakeLogEntry(PermissionClaimEdit,_patient.PatNum,"New claim created for "+_patient.LName+","+_patient.FName,
+					SecurityLogs.MakeLogEntry(PermissionClaimEdit,_patient.PatNum,"New claim created for "+RecordReferenceText.Of(RecordKind.Patient,_patient.PatNum),
 						_claim.ClaimNum,dateTimeClaimSecEdit);
 				}
 			}
 			else {//save for all except Delete
 				if(!IsClaimsAreaServedNow()) {//CLAIMS-MOVE-12 (F31): saveClaimEdit wrote it, as the program writes it
-					SecurityLogs.MakeLogEntry(PermissionClaimEdit,_patient.PatNum,"Claim saved for "+_patient.LName+","+_patient.FName,
+					SecurityLogs.MakeLogEntry(PermissionClaimEdit,_patient.PatNum,"Claim saved for "+RecordReferenceText.Of(RecordKind.Patient,_patient.PatNum),
 						_claim.ClaimNum,dateTimeClaimSecEdit);
 				}
 				Delivery_LogOnSave(dateTimeClaimSecEdit);//CH-DELIVERY: Send Again's line
@@ -4657,7 +4657,7 @@ namespace OpenPmsDental{
 			if(CancelNewClaimRouted(e)) {
 				return;
 			}
-			SecurityLogs.MakeLogEntry(EnumPermType.ClaimEdit,_patient.PatNum,"New claim cancelled for "+_patient.LName+","+_patient.FName,
+			SecurityLogs.MakeLogEntry(EnumPermType.ClaimEdit,_patient.PatNum,"New claim cancelled for "+RecordReferenceText.Of(RecordKind.Patient,_patient.PatNum),
 				_claim.ClaimNum,dateTimeClaimSecEdit);
 			ClaimL.DeleteClaimHelper(_claim);
 			InsBlueBooks.DeleteByClaimNums(_claim.ClaimNum);

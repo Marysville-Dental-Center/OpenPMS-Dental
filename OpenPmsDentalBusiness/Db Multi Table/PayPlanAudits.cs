@@ -65,7 +65,7 @@ namespace OpenPmsDentalBusiness {
 			if(listDetails.Count>0) {
 				text+=" ("+string.Join(", ",listDetails)+")";
 			}
-			return text+", PayPlanNum "+payPlanNum+".";
+			return text+", "+RecordReferenceText.Of(RecordKind.PayPlan,payPlanNum)+".";
 		}
 
 		///<summary>The one down payment entry for a save of a payment plan, or "". A change of the down payment in the plan terms wins; otherwise a

@@ -252,7 +252,7 @@ namespace OpenPmsDental {
 			if(payPlanOld.Guarantor != payPlan.Guarantor) {
 				SecurityLogs.MakeLogEntry(EnumPermType.PayPlanEdit,payPlan.PatNum,
 							(payPlan.PlanNum == 0 ? planType : "Insurance ") + "Payment Plan guarantor changed from "
-							+Patients.GetNameLF(payPlanOld.Guarantor)+" to "+Patients.GetNameLF(payPlan.Guarantor)+".",payPlanOld.PayPlanNum,DateTime.MinValue);
+							+RecordReferenceText.Of(RecordKind.Patient,payPlanOld.Guarantor)+" to "+RecordReferenceText.Of(RecordKind.Patient,payPlan.Guarantor)+".",payPlanOld.PayPlanNum,DateTime.MinValue);
 			}
 			//Completed Amt Changed. 25.1: the entry gives the old and new amounts. Dynamic plans are logged where the amount is recalculated
 			//(PayPlanEdit.SaveDynamicPaymentPlanAndTerms), so they are not logged twice.

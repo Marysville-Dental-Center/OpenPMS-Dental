@@ -1367,7 +1367,7 @@ namespace OpenPmsDentalBusiness{
 				return;
 			}
 			if(task.TaskListNum!=taskOld.TaskListNum) {
-				TaskList taskListOld = TaskLists.GetOne(taskOld.TaskListNum)??new TaskList() { Descript="<TaskListNum:"+taskOld.TaskListNum+">" };
+				TaskList taskListOld = TaskLists.GetOne(taskOld.TaskListNum)??new TaskList() { Descript=RecordReferenceText.Of(RecordKind.TaskList,taskOld.TaskListNum) };//NAMES-2
 				TaskEditCreateLog(Lans.g("Tasks","Task moved from")+" "+taskListOld.Descript,task);
 			}
 		}

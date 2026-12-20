@@ -701,7 +701,7 @@ namespace OpenPmsDental{
 					Lan.g(this,"Carrier Name: ")+ClaimPaymentCur.CarrierName+", "
 					+Lan.g(this,"Total Amount: ")+ClaimPaymentCur.CheckAmt.ToStringNetFx("c")+", "
 					+Lan.g(this,"Check Date: ")+ClaimPaymentCur.CheckDate.ToShortDateString()+", "//Date the check is entered in the system (i.e. today)
-					+"ClaimPaymentNum: "+ClaimPaymentCur.ClaimPaymentNum);//Column name, not translated.
+					+RecordReferenceText.Of(RecordKind.InsPayment,ClaimPaymentCur.ClaimPaymentNum));//NAMES-2: the reference form
 				}
 			else {
 				try {
@@ -719,7 +719,7 @@ namespace OpenPmsDental{
 						Lan.g(this,"Carrier Name: ")+ClaimPaymentCur.CarrierName+", "
 						+Lan.g(this,"Total Amount: ")+ClaimPaymentCur.CheckAmt.ToStringNetFx("c")+", "
 						+Lan.g(this,"Check Date: ")+ClaimPaymentCur.CheckDate.ToShortDateString()+", "//Date the check is entered in the system (i.e. today)
-						+"ClaimPaymentNum: "+ClaimPaymentCur.ClaimPaymentNum);//Column name, not translated.
+						+RecordReferenceText.Of(RecordKind.InsPayment,ClaimPaymentCur.ClaimPaymentNum));//NAMES-2: the reference form
 				}
 				else {
 					SecurityLogs.MakeLogEntry(EnumPermType.InsPayEdit,0,
@@ -727,7 +727,7 @@ namespace OpenPmsDental{
 						+Lan.g(this,"Previous Amount: ")+_claimPaymentOld.CheckAmt.ToStringNetFx("c")+", "
 						+Lan.g(this,"New Amount: ")+ClaimPaymentCur.CheckAmt.ToStringNetFx("c")+", "
 						+Lan.g(this,"Check Date: ")+ClaimPaymentCur.CheckDate.ToShortDateString()+", "//Date the check is entered in the system
-						+"ClaimPaymentNum: "+ClaimPaymentCur.ClaimPaymentNum);//Column name, not translated.
+						+RecordReferenceText.Of(RecordKind.InsPayment,ClaimPaymentCur.ClaimPaymentNum));//NAMES-2: the reference form
 				}
 			}
 			if(!isLogTheApis) {

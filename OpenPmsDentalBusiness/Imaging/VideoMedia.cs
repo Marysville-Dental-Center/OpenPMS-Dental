@@ -85,7 +85,7 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>The description of a frame saved as a photo (design: "From video #30 at 0:17").</summary>
 		public static string GetFrameDescription(long docNumVideo,int positionMs) {
-			return "From video #"+docNumVideo.ToString(CultureInfo.InvariantCulture)+" at "+FormatTime(positionMs);
+			return "From "+RecordReferenceText.Of(RecordKind.Image,docNumVideo)+" at "+FormatTime(positionMs);
 		}
 
 		///<summary>The tree's picture of a video: the frame fitted into 100 by 100 on black, a play mark, and the length (when known) at the bottom.

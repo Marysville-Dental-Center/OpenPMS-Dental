@@ -506,8 +506,8 @@ namespace OpenPmsDental {
 			CreditCards.Update(creditCard);
 			FillGrid();
 			MsgBox.Show(this,"Credit card moved successfully");
-			SecurityLogs.MakeLogEntry(EnumPermType.CreditCardMove,patNum,$"Credit card moved to PatNum: {frmPatientSelect.PatNumSelected}");
-			SecurityLogs.MakeLogEntry(EnumPermType.CreditCardMove,frmPatientSelect.PatNumSelected,$"Credit card moved from PatNum: {patNum}");
+			SecurityLogs.MakeLogEntry(EnumPermType.CreditCardMove,patNum,$"Credit card moved to {RecordReferenceText.Of(RecordKind.Patient,frmPatientSelect.PatNumSelected)}");
+			SecurityLogs.MakeLogEntry(EnumPermType.CreditCardMove,frmPatientSelect.PatNumSelected,$"Credit card moved from {RecordReferenceText.Of(RecordKind.Patient,patNum)}");
 		}
 
 		private void butUp_Click(object sender,EventArgs e) {

@@ -108,8 +108,8 @@ namespace ImagingCapture.Session {
 				return;
 			}
 			long patNumTo=Interlocked.Read(ref _patNumChangedTo);
-			StopPlacement("The patient changed in the main window (to PatNum "+patNumTo+") during the capture session for "+PatientName
-				+" (PatNum "+PatNum+").");
+			StopPlacement("The patient changed in the main window (to patient #"+patNumTo+") during the capture session for "+PatientName
+				+" (patient #"+PatNum+").");
 			PatientChangedText=CaptureSessionText.GetPatientChangedText(PatientName);
 			PlaySound(CaptureSound.Error);
 			DeclineAllRedelivered("not placed: the patient changed in the main window");

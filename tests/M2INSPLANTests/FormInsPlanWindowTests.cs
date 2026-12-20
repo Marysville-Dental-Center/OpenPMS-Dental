@@ -462,7 +462,7 @@ namespace M2INSPLANTests {
 			Assert.IsNull(PatPlans.GetByPatPlanNum(fixture.PatPlan.PatPlanNum));
 			DataTable table=GetSecurityLogs(EnumPermType.InsPlanEdit,fixture.InsPlan.PlanNum);
 			Assert.AreEqual(1,table.Rows.Count);
-			Assert.AreEqual("The insurance plan for the carrier Same Name Dental (PlanNum "+fixture.InsPlan.PlanNum+") was dropped.",
+			Assert.AreEqual("The insurance plan for the carrier Same Name Dental (plan #"+fixture.InsPlan.PlanNum+") was dropped.",
 				table.Rows[0]["LogText"].ToString());
 			Assert.AreNotEqual(fixture.InsPlan.PlanNum,fixtureOther.InsPlan.PlanNum);
 			Assert.IsNotNull(PatPlans.GetByPatPlanNum(fixtureOther.PatPlan.PatPlanNum),"The other plan was dropped too.");
@@ -478,7 +478,7 @@ namespace M2INSPLANTests {
 			DataTable table=GetSecurityLogs(EnumPermType.InsPlanDropPat,fixture.InsPlan.PlanNum);
 			Assert.AreEqual(1,table.Rows.Count);
 			string logText=table.Rows[0]["LogText"].ToString();
-			StringAssert.Contains(logText,"carrier 'Import Dental' (PlanNum "+fixture.InsPlan.PlanNum+")");
+			StringAssert.Contains(logText,"carrier 'Import Dental' (plan #"+fixture.InsPlan.PlanNum+")");
 			StringAssert.Contains(logText,"from Import Ins Plans 834.");
 		}
 	}

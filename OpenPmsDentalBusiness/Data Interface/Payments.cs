@@ -363,7 +363,7 @@ namespace OpenPmsDentalBusiness{
 			if((CreditCards.GetCreditCardSourcesForOnlinePayments().Contains(ccSource))) {
 				logSource=LogSources.PaymentPortal;
 			}
-			SecurityLogs.MakeLogEntry(EnumPermType.PaymentCreate,patNum,ccSourceString+" "+Lans.g("Payments.InsertFromXWeb","payment by")+" "+Patients.GetLim(patNum).GetNameLF()+", "+amount.ToStringNetFx("c"),logSource);
+			SecurityLogs.MakeLogEntry(EnumPermType.PaymentCreate,patNum,ccSourceString+" "+Lans.g("Payments.InsertFromXWeb","payment by")+" "+RecordReferenceText.Of(RecordKind.Patient,patNum)+", "+amount.ToStringNetFx("c"),logSource);
 			return retVal;
 		}
 
@@ -394,7 +394,7 @@ namespace OpenPmsDentalBusiness{
 				logSource=LogSources.PaymentPortal;
 			}
 			SecurityLogs.MakeLogEntry(EnumPermType.PaymentCreate,patNum,Lans.g("Payments.InsertFromPayConnect","PayConnect payment by")+" "
-				+Patients.GetLim(patNum).GetNameLF()+", "+amount.ToStringNetFx("c"),logSource);
+				+RecordReferenceText.Of(RecordKind.Patient,patNum)+", "+amount.ToStringNetFx("c"),logSource);
 			return ret;
 		}
 
@@ -419,7 +419,7 @@ namespace OpenPmsDentalBusiness{
 			Patient patient=Patients.GetPat(patNum);
 			long payNum=ProcessPaymentForWeb(payment,patient,amount);
 			SecurityLogs.MakeLogEntry(EnumPermType.PaymentCreate,patNum,Lans.g("Payments.InsertFromCareCredit","CareCredit payment by")+" "
-				+patient.GetNameLF()+", "+amount.ToStringNetFx("c"),LogSources.CareCredit);
+				+RecordReferenceText.Of(RecordKind.Patient,patNum)+", "+amount.ToStringNetFx("c"),LogSources.CareCredit);
 			return payNum;
 		}
 
@@ -453,7 +453,7 @@ namespace OpenPmsDentalBusiness{
 				logSource=LogSources.PaymentPortal;
 			}
 			SecurityLogs.MakeLogEntry(EnumPermType.PaymentCreate,patNum,Lans.g("Payments.InsertFromPaySimple","PaySimple payment by") + " "
-				+ Patients.GetLim(patNum).GetNameLF() + ", " + amount.ToStringNetFx("c"),logSource);
+				+ RecordReferenceText.Of(RecordKind.Patient,patNum) + ", " + amount.ToStringNetFx("c"),logSource);
 			return payNum;
 		}
 

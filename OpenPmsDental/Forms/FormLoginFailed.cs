@@ -79,7 +79,7 @@ namespace OpenPmsDental {
 					return;
 				}
 			}
-			SecurityLogs.MakeLogEntry(EnumPermType.UserLogOnOff,0,"User: "+Security.CurUser.UserNum+" has logged on.");
+			SecurityLogs.MakeLogEntry(EnumPermType.UserLogOnOff,0,RecordReferenceText.Capitalize(RecordReferenceText.Of(RecordKind.User,Security.CurUser.UserNum))+" has logged on.");
 			DialogResult=DialogResult.OK;
 		}
 

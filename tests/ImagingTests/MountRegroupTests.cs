@@ -144,7 +144,7 @@ namespace ImagingTests {
 			Assert.AreEqual(new PointF(100,100),singlePlan.ListImageDraws[0].GetPoints()[0],"The slot's centre is the image's centre.");
 			Assert.AreEqual("150,50",imageDrawAi.DrawingSegment,"The plan works on copies.");
 			Assert.AreEqual(401,document.MountItemNum);
-			StringAssert.Contains(singlePlan.AuditText,"MountNum 40), slot 4, saved as a single image");
+			StringAssert.Contains(singlePlan.AuditText,"mount #40, slot 4, saved as a single image");
 			//A description it has is kept; an unmounted item goes.
 			document.Description="Bitewing left";
 			document.ToothNumbers="12";

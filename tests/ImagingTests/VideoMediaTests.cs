@@ -59,7 +59,7 @@ namespace ImagingTests {
 			Assert.AreEqual("0:17",VideoMedia.FormatTime(17400));
 			Assert.AreEqual("2:00",VideoMedia.FormatTime(120000));
 			Assert.AreEqual("1:02:05",VideoMedia.FormatTime(3725000));
-			Assert.AreEqual("From video #30 at 0:17",VideoMedia.GetFrameDescription(30,17000));
+			Assert.AreEqual("From image #30 at 0:17",VideoMedia.GetFrameDescription(30,17000));
 		}
 
 		[TestMethod]

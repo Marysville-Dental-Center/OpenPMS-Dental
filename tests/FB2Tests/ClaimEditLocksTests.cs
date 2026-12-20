@@ -131,7 +131,7 @@ namespace FB2Tests {
 			StringAssert.StartsWith(held,"Being edited by Dana Devlin on FRONT-2 since ");
 			StringAssert.EndsWith(held,". You can look; editing waits until it is closed.");
 			Assert.AreEqual("Dana Devlin closed the claim.",ClaimEditLocks.GetTextFreed("Dana Devlin"));
-			StringAssert.Contains(ClaimEditLocks.GetLogTextReleased(42,"Dana Devlin","FRONT-2"),"claim 42, held by Dana Devlin on FRONT-2");
+			StringAssert.Contains(ClaimEditLocks.GetLogTextReleased(42,"Dana Devlin","FRONT-2"),"claim #42, held by Dana Devlin on FRONT-2");
 		}
 
 		[TestMethod]

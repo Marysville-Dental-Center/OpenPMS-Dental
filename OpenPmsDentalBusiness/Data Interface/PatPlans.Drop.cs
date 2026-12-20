@@ -8,7 +8,7 @@ namespace OpenPmsDentalBusiness {
 		///<summary>"(PlanNum 123)". Shared by every audit entry that records a dropped plan.</summary>
 		public static string GetPlanNumLogText(long planNum) {
 			Meth.NoCheckMiddleTierRole();
-			return "(PlanNum "+POut.Long(planNum)+")";
+			return "("+RecordReferenceText.Of(RecordKind.InsPlan,planNum)+")";
 		}
 
 		///<summary>The InsPlanEdit audit text for dropping a plan from a patient in Edit Insurance Plan: "The insurance plan for the carrier

@@ -335,8 +335,8 @@ namespace OpenPmsDentalBusiness {
 			string noteOld=x835.EtransSource.Note??"";
 			x835.EtransSource.Note=note+(noteOld.Trim()=="" ? "" : "\r\n"+noteOld);
 			SecurityLogs.MakeLogEntry(EnumPermType.ClaimEdit,claim.PatNum,
-				Lans.g("X835","Claim split automatically during ERA processing. Procedures")+" "+procCodes+" "+Lans.g("X835","moved to new claim")+" "
-				+claimSplit.ClaimNum+" "+Lans.g("X835","(status Unsent) because of")+" "+matches+".",
+				Lans.g("X835","Claim split automatically during ERA processing. Procedures")+" "+procCodes+" "+Lans.g("X835","moved to new")+" "
+				+RecordReferenceText.Of(RecordKind.Claim,claimSplit.ClaimNum)+" "+Lans.g("X835","(status Unsent) because of")+" "+matches+".",
 				claimNumOriginal,LogSources.None,DateTime.MinValue);
 			return claimPaidRemaining;
 		}

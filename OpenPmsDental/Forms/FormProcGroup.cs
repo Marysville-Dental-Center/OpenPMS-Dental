@@ -470,7 +470,7 @@ namespace OpenPmsDental{
 			if(formRxSelect.DialogResult!=DialogResult.OK) {
 				return;
 			}
-			SecurityLogs.MakeLogEntry(EnumPermType.RxCreate,_patient.PatNum,_patient.GetNameLF());
+			SecurityLogs.MakeLogEntry(EnumPermType.RxCreate,_patient.PatNum,RecordReferenceText.Of(RecordKind.Patient,_patient.PatNum));
 			RxPat rxPat=RxPats.GetRx(RxNum);
 			if(textNotes.Text!=""){
 				textNotes.Text+="\r\n";

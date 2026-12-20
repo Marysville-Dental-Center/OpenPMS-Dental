@@ -151,8 +151,8 @@ namespace OpenPmsDental {
 			if(frmPatientSelect.IsDialogCancel) {
 				return;
 			}
-			SecurityLogs.MakeLogEntry(EnumPermType.EFormEdit,EFormCur.PatNum,Lang.g(this,"eForm with ID")+" "+EFormCur.EFormNum+" "+Lang.g(this,"moved to PatNum")+" "+frmPatientSelect.PatNumSelected);
-			SecurityLogs.MakeLogEntry(EnumPermType.EFormEdit,frmPatientSelect.PatNumSelected,Lang.g(this,"eForm with ID")+" "+EFormCur.EFormNum+" "+Lang.g(this,"moved from PatNum")+" "+EFormCur.PatNum);
+			SecurityLogs.MakeLogEntry(EnumPermType.EFormEdit,EFormCur.PatNum,RecordReferenceText.Of(RecordKind.EForm,EFormCur.EFormNum)+" "+Lang.g(this,"moved to")+" "+RecordReferenceText.Of(RecordKind.Patient,frmPatientSelect.PatNumSelected));
+			SecurityLogs.MakeLogEntry(EnumPermType.EFormEdit,frmPatientSelect.PatNumSelected,RecordReferenceText.Of(RecordKind.EForm,EFormCur.EFormNum)+" "+Lang.g(this,"moved from")+" "+RecordReferenceText.Of(RecordKind.Patient,EFormCur.PatNum));
 			EFormCur.PatNum=frmPatientSelect.PatNumSelected;
 			ctrlEFormFill.PatNum=EFormCur.PatNum;
 			ResolvePatientMinor(isPatientChanged:true);//API-SET-2: the new patient may be a minor or not

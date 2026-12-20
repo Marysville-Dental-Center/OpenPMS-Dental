@@ -1,6 +1,6 @@
 # Names in place of numbers, everywhere staff look (NAMES-2)
 
-Package **NAMES-2**, release 0.5.2. **Date:** 2026-12-20. **Status:** the display part built ([port note NAMES-2](../port-notes/NAMES-2.md)); the stored-text writers in progress. The
+Package **NAMES-2**, release 0.5.2. **Date:** 2026-12-20. **Status:** the display part built ([port note NAMES-2](../port-notes/NAMES-2.md)); the stored-text writers built (the same port note). The
 Audit Trail is not named at display (section 10, item 5). It extends
 [record-names.md](record-names.md) (NAMES: `RecordNames`, `RecordNameText`, the Alerts window) and keeps
 [patient-number-shown.md](patient-number-shown.md) (CHART-PATNUM: the patient number and the claim number shown).

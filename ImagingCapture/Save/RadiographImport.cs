@@ -95,12 +95,12 @@ namespace ImagingCapture.Save {
 			//Design 10.6: every save uses the session's PatNum, and an image is never filed to another patient, also not through a stale mount.
 			Mount mountTarget=request.Target.Mount;
 			if(mountTarget!=null && mountTarget.PatNum!=request.Patient.PatNum) {
-				result.Error="The target mount belongs to another patient (PatNum "+mountTarget.PatNum+", not "+request.Patient.PatNum
+				result.Error="The target mount belongs to another patient (patient #"+mountTarget.PatNum+", not "+request.Patient.PatNum
 					+"), so the image was not saved.";
 				return result;
 			}
 			if(mountTarget!=null && request.Target.MountItem!=null && request.Target.MountItem.MountNum!=mountTarget.MountNum) {
-				result.Error="The target slot belongs to another mount (MountNum "+request.Target.MountItem.MountNum+", not "+mountTarget.MountNum
+				result.Error="The target slot belongs to another mount (mount #"+request.Target.MountItem.MountNum+", not "+mountTarget.MountNum
 					+"), so the image was not saved.";
 				return result;
 			}
@@ -344,7 +344,7 @@ namespace ImagingCapture.Save {
 			//(5) The capture entry of the working image (as for an 8-bit capture), naming the original; the DICOM keeps its own in its header.
 			try {
 				_radiographStore.MakeLogEntry(EnumPermType.ImageCreate,request.Patient.PatNum,plan.DisplayCaptureLogText.TrimEnd('.')+", "
-					+RadiographSavePlanner.DisplayImageText+" DocNum "+documentOriginal.DocNum+".",document.DocNum);
+					+RadiographSavePlanner.DisplayImageText+" "+RecordReferenceText.Of(RecordKind.Image,documentOriginal.DocNum)+".",document.DocNum);
 			}
 			catch(Exception ex) {
 				result.ListWarnings.Add("The capture details could not be written to the security log: "+ex.Message);
@@ -424,7 +424,7 @@ namespace ImagingCapture.Save {
 			}
 			result.IsRowDeleted=listLeft.Count==0;
 			if(listLeft.Count>0) {
-				result.Error+=" The new documents could not all be deleted again; delete DocNum "+string.Join(" and ",listLeft)+" by hand.";
+				result.Error+=" The new documents could not all be deleted again; delete image #"+string.Join(" and ",listLeft)+" by hand.";
 			}
 		}
 
@@ -436,7 +436,7 @@ namespace ImagingCapture.Save {
 				result.IsRowDeleted=true;
 			}
 			catch(Exception ex) {
-				result.Error+=" The new document could not be deleted again ("+ex.Message+"); delete DocNum "+document.DocNum+" by hand.";
+				result.Error+=" The new document could not be deleted again ("+ex.Message+"); delete image #"+document.DocNum+" by hand.";
 				return;//the item still holds the document
 			}
 			if(mountItemCreated==null) {

@@ -132,9 +132,9 @@ namespace M2EFTests {
 		[TestMethod]
 		public void DeleteLogText_NamesFormDateIdAndSubmitted() {
 			EForm eForm=new EForm() { EFormNum=42,PatNum=7,Description="Consent",DateTimeShown=_dateTimeEarlier };
-			Assert.AreEqual("eForm Consent dated 10/20/2026 2:05 PM (ID 42) deleted",EForms.GetDeleteLogText(eForm));
+			Assert.AreEqual("eForm Consent dated 10/20/2026 2:05 PM (eForm #42) deleted",EForms.GetDeleteLogText(eForm));
 			eForm.DateTimeSubmitted=new DateTime(2026,10,20,14,30,0);
-			Assert.AreEqual("eForm Consent dated 10/20/2026 2:05 PM (ID 42) deleted, submitted 10/20/2026 2:30 PM",EForms.GetDeleteLogText(eForm));
+			Assert.AreEqual("eForm Consent dated 10/20/2026 2:05 PM (eForm #42) deleted, submitted 10/20/2026 2:30 PM",EForms.GetDeleteLogText(eForm));
 		}
 	}
 }

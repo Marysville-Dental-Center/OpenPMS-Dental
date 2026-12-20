@@ -295,7 +295,7 @@ namespace OpenPmsDentalBusiness {
 		private static void MakeLog(long programNum,long clinicNum,string text) {
 			string progName=Programs.GetProgram(programNum)?.ProgName??"";
 			SecurityLogs.MakeLogEntry(EnumPermType.ManageHighSecurityProgProperties,0,
-				progName+(clinicNum==0 ? "" : " (ClinicNum "+POut.Long(clinicNum)+")")+": "+text,programNum,DateTime.Now);
+				progName+(clinicNum==0 ? "" : " ("+RecordReferenceText.Of(RecordKind.Clinic,clinicNum)+")")+": "+text,programNum,DateTime.Now);
 		}
 		#endregion Storage
 	}

@@ -787,8 +787,9 @@ namespace OpenPmsDental {
 			secLogText+=SecurityLogEntryHelper(Providers.GetAbbr(_paySplitCopy.ProvNum),Providers.GetAbbr(PaySplitCur.ProvNum),"provider");
 			secLogText+=SecurityLogEntryHelper(Clinics.GetAbbr(_paySplitCopy.ClinicNum),Clinics.GetAbbr(PaySplitCur.ClinicNum),"clinic");
 			secLogText+=SecurityLogEntryHelper(_paySplitCopy.SplitAmt.ToStringNetFx("F"),PaySplitCur.SplitAmt.ToStringNetFx("F"),"amount");
-			secLogText+=SecurityLogEntryHelper(_paySplitCopy.PatNum.ToString(),PaySplitCur.PatNum.ToString(),"patient number");
-			secLogText+=SecurityLogEntryHelper(_paySplitCopy.PayPlanNum.ToString(),PaySplitCur.PayPlanNum.ToString(),"payment plan number");//25.3
+			//NAMES-2 (record-names-2.md, section 6.2): the records' references, not bare numbers.
+			secLogText+=SecurityLogEntryHelper(RecordReferenceText.Of(RecordKind.Patient,_paySplitCopy.PatNum),RecordReferenceText.Of(RecordKind.Patient,PaySplitCur.PatNum),"patient");
+			secLogText+=SecurityLogEntryHelper(RecordReferenceText.OfOrNone(RecordKind.PayPlan,_paySplitCopy.PayPlanNum),RecordReferenceText.OfOrNone(RecordKind.PayPlan,PaySplitCur.PayPlanNum),"payment plan");//25.3
 			SecurityLogs.MakeLogEntry(EnumPermType.PaymentEdit,PaySplitCur.PatNum,secLogText,0,_paySplitCopy.SecDateTEdit);
 			DialogResult=DialogResult.OK;
 		}

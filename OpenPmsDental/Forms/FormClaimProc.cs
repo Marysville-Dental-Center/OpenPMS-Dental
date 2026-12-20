@@ -1406,7 +1406,7 @@ namespace OpenPmsDental {
 			if(_claimProc.ClaimPaymentNum>0){//attached to ins check
 				//note: the amount and the date will not have been changed.
 				SecurityLogs.MakeLogEntry(EnumPermType.InsPayEdit,_claimProc.PatNum,
-					Patients.GetLim(_claimProc.PatNum).GetNameLF()+", "
+					RecordReferenceText.Of(RecordKind.Patient,_claimProc.PatNum)+", "
 					+Lan.g(this,"Date and amount not changed."));//I'm really not sure what they would have changed.
 			}
 			if(_claimProc.Status.In(ClaimProcStatus.Received,ClaimProcStatus.NotReceived,ClaimProcStatus.CapClaim)
