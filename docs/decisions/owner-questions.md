@@ -2299,7 +2299,11 @@ claim's insurance payment when that payment pays only this patient's claims; its
 check's scan shows other patients and is never sent by itself. Asked whether Edit Claim should get an "Attach primary EOB" button for
 that case, staff picking this patient's pages, the owner chose "Yes, add the button (Recommended)"; its design and mocks go to the owner
 before it is built, with the Send Claims warning above. Asked the next release's version (it ships ALERT-OPEN), the owner: "0.5.1, but
-don't release yet".
+don't release yet". The owner chose pictures of the pages ("Click page pictures"), drawn by the PDFium library ("PDFium library
+(Recommended)"); the design is [primary-eob-attach.md](../specs/primary-eob-attach.md). Asked whether a bulk check's secondary claims
+need a stopgap until 0.5.1 (they wait on the work list until then), the owner: "No, just get all done then deploy at once". So the
+build follows its mocks without a separate review, and the owner approves the built gallery with release 0.5.1, which is deployed in one
+step.
 
 ## The image viewer maximised with an enhance bar; an image dropped into a mount (2026-12-18)
 
