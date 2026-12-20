@@ -42,4 +42,8 @@
     <ProjectReference Include="..\..\OpenPmsDentalGraph\OpenPmsDentalGraph.csproj" />
     <ProjectReference Include="..\..\WpfControlsOD\WpfControlsOD.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- PRIMARY-EOB: PDFium's pdfium.dll (x64) beside the tests: the gallery draws Attach Images' EOB pages with PdfPagePictures. -->
+    <PackageReference Include="bblanchon.PDFium.Win32" />
+  </ItemGroup>
 </Project>

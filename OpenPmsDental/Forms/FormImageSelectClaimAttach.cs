@@ -10,12 +10,16 @@ using System.Threading;
 using System.Windows.Forms;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Eclaims;
 using CodeBase;
 
 namespace OpenPmsDental{
 	/// <summary>Only used from Claim Edit to "attach" an image. These are not the kind that get sent with claims.
 	/// FB-4c (docs/specs/fb4-revisions.md, section 4): Attach Images. The patient's pictures as thumbnails under their folders, each on its own (also
-	/// one in a mount), newest first, dated, with their tooth numbers; several may be attached at once; a preview of the one selected.</summary>
+	/// one in a mount), newest first, dated, with their tooth numbers; several may be attached at once; a preview of the one selected.
+	/// PRIMARY-EOB (docs/specs/primary-eob-attach.md, section 1): for a secondary claim through the OpenPMS API, the primary claims' insurance
+	/// payments with EOB scans are the first folders (PrimaryEobTiles); the picked pages of a payment become one attachment, shown as
+	/// PrimaryEOB_&lt;date&gt;_&lt;pages&gt;p (PrimaryEobs.MakeFile).</summary>
 	public partial class FormImageSelectClaimAttach:FormODBase {
 		public long PatNum;
 		private Patient _patient;
@@ -43,6 +47,13 @@ namespace OpenPmsDental{
 		///<summary> Keeps track of how long we've been trying to kill all running Snip Tool processes </summary>
 		private Stopwatch _stopwatchKillSnipToolProcesses=new Stopwatch();
 		private string _titleOriginal;
+		///<summary>PRIMARY-EOB: set by Edit Claim for a secondary claim through the OpenPMS API: its primary claims' insurance payments with EOB scans
+		///(PrimaryEobs.GetPayments), shown first, one folder each. Empty for every other claim.</summary>
+		public List<PrimaryEobPayment> ListPrimaryEobPayments=new List<PrimaryEobPayment>();
+		///<summary>PRIMARY-EOB: the claim already has an attachment the OpenPMS API takes as its EOB; the EOB folders say so.</summary>
+		public bool HasPrimaryEobAttached;
+		///<summary>PRIMARY-EOB: the EOB scans read for the folders, kept for the preview and the attachment (their bytes).</summary>
+		private List<PrimaryEobScan> _listPrimaryEobScans=new List<PrimaryEobScan>();
 
 		///<summary></summary>
 		public FormImageSelectClaimAttach()
@@ -69,11 +80,77 @@ namespace OpenPmsDental{
 					Logger.WriteLine("FB-4c: the images folder of patient "+PatNum+" was not found: "+ex.GetType().Name,"ClaimAttach");
 				}
 			}
+			if(ListPrimaryEobPayments.Count>0) {
+				_=FillPicturesWithEobAsync();//its own catch
+				return;
+			}
 			FillPictures();
 		}
 
 		///<summary>The pictures under their folders (ClaimAttachPictures), their thumbnails loaded in the background.</summary>
 		private void FillPictures() {
+			thumbnailPicker.SetGroups(BuildPictureGroups());
+			LoadDocumentThumbnails();
+		}
+
+		///<summary>The thumbnails of the tiles of the patient's pictures (not the EOB pages), loaded in the background.</summary>
+		private void LoadDocumentThumbnails() {
+			List<UI.ThumbnailPicker.Tile> listTiles=thumbnailPicker.ListTiles.Where(x => x.Tag is Document).ToList();
+			_=LoadThumbnailsAsync(listTiles,thumbnailPicker.SizePicture);//its own catch
+		}
+
+		///<summary>PRIMARY-EOB: the EOB scans of the primary's payments read and their pages drawn off the UI thread (PrimaryEobTiles.LoadScan, PDFium
+		///for a PDF), then the EOB folders first and the patient's pictures under them.</summary>
+		private async System.Threading.Tasks.Task FillPicturesWithEobAsync() {
+			string textEmpty=thumbnailPicker.TextEmpty;
+			thumbnailPicker.TextEmpty=Lan.g(this,"Loading the primary insurance's EOB pages...");
+			thumbnailPicker.Invalidate();
+			try {
+				CancellationToken cancellationToken=_cancellationTokenSource.Token;
+				int sizePicture=thumbnailPicker.SizePicture;
+				Color colorBack=UiTheme.SurfaceSubtle;
+				List<PrimaryEobPayment> listPayments=ListPrimaryEobPayments.ToList();
+				List<(PrimaryEobPayment payment,List<PrimaryEobScan> listScans)> listLoaded=await System.Threading.Tasks.Task.Run(() => {
+					List<(PrimaryEobPayment payment,List<PrimaryEobScan> listScans)> listResult=new List<(PrimaryEobPayment payment,List<PrimaryEobScan> listScans)>();
+					foreach(PrimaryEobPayment payment in listPayments) {
+						List<PrimaryEobScan> listScans=new List<PrimaryEobScan>();
+						foreach(EobAttach eobAttach in payment.ListEobAttaches) {
+							if(cancellationToken.IsCancellationRequested) {
+								break;
+							}
+							listScans.Add(PrimaryEobTiles.LoadScan(eobAttach,x => (PrimaryEobs.ReadScanBytes(x,out string refusal),refusal),sizePicture,colorBack));
+						}
+						listResult.Add((payment,listScans));
+					}
+					return listResult;
+				},cancellationToken);
+				_listPrimaryEobScans=listLoaded.SelectMany(x => x.listScans).ToList();
+				if(cancellationToken.IsCancellationRequested || IsDisposed) {
+					DisposeEobScans();
+					return;
+				}
+				List<UI.ThumbnailPicker.Group> listGroups=PrimaryEobTiles.BuildGroups(listLoaded,HasPrimaryEobAttached);
+				listGroups.AddRange(BuildPictureGroups());
+				thumbnailPicker.TextEmpty=textEmpty;
+				thumbnailPicker.SetGroups(listGroups);
+				LoadDocumentThumbnails();
+			}
+			catch(OperationCanceledException) {
+				//the window closed
+			}
+			catch(ObjectDisposedException ex) {
+				Logger.WriteLine("PRIMARY-EOB: the EOB pages of patient "+PatNum+" stopped, the window closed: "+ex.GetType().Name,"ClaimAttach");
+			}
+		}
+
+		private void DisposeEobScans() {
+			foreach(PrimaryEobScan scan in _listPrimaryEobScans) {
+				scan.Dispose();
+			}
+		}
+
+		///<summary>The patient's pictures under their folders (ClaimAttachPictures), as tiles without their thumbnails.</summary>
+		private List<UI.ThumbnailPicker.Group> BuildPictureGroups() {
 			List<Document> listDocuments=Documents.GetAllWithPat(PatNum).ToList();
 			//The mount positions of pictures in mounts, for their tooth numbers: the patient's mounts' items (read only when a picture is in one).
 			Dictionary<long,MountItem> dictMountItems=new Dictionary<long,MountItem>();
@@ -99,8 +176,7 @@ namespace OpenPmsDental{
 				}
 				listPickerGroups.Add(group);
 			}
-			thumbnailPicker.SetGroups(listPickerGroups);
-			_=LoadThumbnailsAsync(thumbnailPicker.ListTiles.ToList(),thumbnailPicker.SizePicture);//its own catch
+			return listPickerGroups;
 		}
 
 		///<summary>Whether this window may attach the file: an image (also DICOM), or a text, Word or PDF file where Edit Claim allows them.</summary>
@@ -164,8 +240,8 @@ namespace OpenPmsDental{
 			}
 		}
 
-		///<summary>The picture scaled to fit a square of size, centred, its proportions kept.</summary>
-		private static Bitmap FitInSquare(Image image,int size,Color colorBack) {
+		///<summary>The picture scaled to fit a square of size, centred, its proportions kept. Also the EOB pages' (PrimaryEobTiles).</summary>
+		internal static Bitmap FitInSquare(Image image,int size,Color colorBack) {
 			Bitmap bitmap=new Bitmap(size,size);
 			using Graphics g=Graphics.FromImage(bitmap);
 			using SolidBrush solidBrush=new SolidBrush(colorBack);
@@ -182,7 +258,35 @@ namespace OpenPmsDental{
 
 		private void thumbnailPicker_SelectionChanged(object sender,EventArgs e) {
 			UI.ThumbnailPicker.Tile tile=thumbnailPicker.GetTileCurrent();
+			if(tile?.Tag is PrimaryEobTag primaryEobTag) {
+				_=ShowEobPreviewAsync(primaryEobTag);//its own catch
+				return;
+			}
 			_=ShowPreviewAsync(tile?.Tag as Document);//its own catch
+		}
+
+		///<summary>PRIMARY-EOB: the EOB page large, drawn off the UI thread (a PDF's page by PDFium at the preview's size); only the newest one asked
+		///for is shown.</summary>
+		private async System.Threading.Tasks.Task ShowEobPreviewAsync(PrimaryEobTag primaryEobTag) {
+			int countPreview=++_countPreviews;
+			SetPreview(null);
+			try {
+				CancellationToken cancellationToken=_cancellationTokenSource.Token;
+				int sizeLongSide=Math.Max(pictureBoxPreview.ClientSize.Width,pictureBoxPreview.ClientSize.Height);
+				Bitmap bitmap=await System.Threading.Tasks.Task.Run(() => PrimaryEobTiles.DrawPreview(primaryEobTag,sizeLongSide),cancellationToken);
+				if(countPreview!=_countPreviews || IsDisposed || cancellationToken.IsCancellationRequested) {
+					bitmap?.Dispose();
+					return;
+				}
+				SetPreview(bitmap);
+			}
+			catch(OperationCanceledException) {
+				//the window closed
+			}
+			catch(ObjectDisposedException ex) {
+				Logger.WriteLine("PRIMARY-EOB: no preview for eobattach "+primaryEobTag.Scan.EobAttach.EobAttachNum+", the window closed: "+ex.GetType().Name,
+					"ClaimAttach");
+			}
 		}
 
 		private void thumbnailPicker_TilesActivated(object sender,EventArgs e) {
@@ -254,10 +358,16 @@ namespace OpenPmsDental{
 		///<summary>Attaches the selected pictures in the order shown; closes with OK when at least one was attached. One that cannot be attached shows
 		///its message (SaveAttachment) and the rest are still attached.</summary>
 		private void AttachSelected() {
-			List<Document> listDocuments=thumbnailPicker.GetSelected().Select(x => (Document)x.Tag).ToList();
-			if(listDocuments.Count==0) {
+			List<UI.ThumbnailPicker.Tile> listTilesSelected=thumbnailPicker.GetSelected();
+			List<Document> listDocuments=listTilesSelected.Select(x => x.Tag).OfType<Document>().ToList();
+			List<PrimaryEobTag> listPrimaryEobTags=listTilesSelected.Select(x => x.Tag).OfType<PrimaryEobTag>().ToList();
+			if(listDocuments.Count==0 && listPrimaryEobTags.Count==0) {
 				MsgBox.Show(this,"Please select an image first.");
 				return;
+			}
+			//PRIMARY-EOB: the picked pages of each payment become one attachment, before the pictures (the EOB folders come first).
+			foreach((PrimaryEobPayment payment,List<PrimaryEobTag> listTags) in PrimaryEobTiles.GroupByPayment(listPrimaryEobTags)) {
+				SaveEobAttachment(payment,listTags);
 			}
 			foreach(Document document in listDocuments) {
 				SaveAttachment(document);
@@ -270,6 +380,7 @@ namespace OpenPmsDental{
 		private void FormImageSelectClaimAttach_FormClosing(object sender,FormClosingEventArgs e) {
 			_cancellationTokenSource.Cancel();
 			SetPreview(null);
+			DisposeEobScans();//the thumbnails the picker does not own
 		}
 
 		///<summary>Returns an image from the clipboard. If no image is found or there was an error, then returns with a popup message.</summary>
@@ -463,6 +574,65 @@ namespace OpenPmsDental{
 			ClaimAttachNew.DisplayedFileName=document.FileName;
 			ClaimAttachNew.ActualFileName=newName;
 			ListAttached.Add(new AttachedPicture { ClaimAttach=ClaimAttachNew,ImgType=ImgTypeAttached });
+		}
+
+		///<summary>PRIMARY-EOB: one payment's picked pages joined into one attachment (PrimaryEobs.MakeFile: a single picture page as it is, else one
+		///PDF), saved in the claim attachments folder (or cloud storage) under a new name and shown as PrimaryEOB_&lt;date&gt;_&lt;pages&gt;p, which names no
+		///patient; added to ListAttached as a primary EOB. A failure shows a message and nothing of that payment is attached.</summary>
+		private void SaveEobAttachment(PrimaryEobPayment payment,List<PrimaryEobTag> listTags) {
+			if(PrefC.AtoZfolderUsed==DataStorageType.InDatabase) {
+				MsgBox.Show(this,"Error. Not using AtoZ images folder.");
+				return;
+			}
+			Dictionary<long,byte[]> dictBytes=new Dictionary<long,byte[]>();
+			foreach(PrimaryEobTag tag in listTags) {
+				dictBytes[tag.Scan.EobAttach.EobAttachNum]=tag.Scan.FileBytes;
+			}
+			PrimaryEobFile primaryEobFile;
+			try {
+				primaryEobFile=PrimaryEobs.MakeFile(listTags.Select(x => x.Page).ToList(),payment.ClaimPayment.CheckDate,x => dictBytes[x]);
+			}
+			catch(Exception ex) when(ex is InvalidOperationException || ex is ArgumentException || ex is IOException || ex is OutOfMemoryException
+				|| ex is System.Runtime.InteropServices.ExternalException || ex is KeyNotFoundException)
+			{
+				Logger.WriteLine("PRIMARY-EOB: the EOB pages of claim payment "+payment.ClaimPayment.ClaimPaymentNum+" were not joined: "+ex.GetType().Name,
+					"ClaimAttach");
+				MessageBox.Show(this,Lan.g(this,"The EOB pages could not be joined, so they were not attached.")+"\r\n"+ex.Message);
+				return;
+			}
+			Random random=new Random();
+			string newName=DateTime.Now.ToString("yyyyMMdd",System.Globalization.CultureInfo.InvariantCulture)+"_"
+				+DateTime.Now.TimeOfDay.Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture)
+				+random.Next(1000).ToString(System.Globalization.CultureInfo.InvariantCulture)+primaryEobFile.Extension;
+			string attachPath=EmailAttaches.GetAttachPath();
+			if(CloudStorage.IsCloudStorage) {
+				UI.ProgressWin progressWinUpload=new UI.ProgressWin();
+				progressWinUpload.StartingMessage="Uploading Image for Claim Attach...";
+				progressWinUpload.ActionMain=() => CloudStorage.Upload(attachPath,newName,primaryEobFile.FileBytes);
+				try {
+					progressWinUpload.ShowDialog();
+				}
+				catch(Exception ex) {
+					MessageBox.Show(this,ex.Message);
+					return;
+				}
+				if(progressWinUpload.IsCancelled) {
+					return;
+				}
+			}
+			else {
+				try {
+					File.WriteAllBytes(ODFileUtils.CombinePaths(attachPath,newName),primaryEobFile.FileBytes);
+				}
+				catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
+					MessageBox.Show(this,ex.Message);
+					return;
+				}
+			}
+			ClaimAttach claimAttach=new ClaimAttach();
+			claimAttach.DisplayedFileName=primaryEobFile.DisplayedFileName;
+			claimAttach.ActualFileName=newName;
+			ListAttached.Add(new AttachedPicture { ClaimAttach=claimAttach,ImgType=ImageType.Document,IsPrimaryEob=true });
 		}
 
 		///<summary>CLAIM-DCM: attaches a DICOM document as an 8-bit JPEG copy (ClaimAttachDicom.BuildClaimAttachFile: the stored window, crop,
@@ -763,6 +933,9 @@ namespace OpenPmsDental{
 		public class AttachedPicture {
 			public ClaimAttach ClaimAttach;
 			public ImageType ImgType;
+			///<summary>PRIMARY-EOB: the attachment is a secondary claim's primary EOB, made from picked pages: Edit Claim ticks the EoB box and does not
+			///count it as a radiograph.</summary>
+			public bool IsPrimaryEob;
 		}
 	}
 }

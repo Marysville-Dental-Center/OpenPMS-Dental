@@ -3,6 +3,9 @@
 // adds or removes one, Shift+click selects the run from the last click; the arrow keys move, Shift with them extends, Ctrl+A selects all;
 // double-click or Enter activates. Painted by itself with the theme's tokens, with no child controls (the layout manager lays out only the
 // controls it knows), scrolled by the control's own scroll bar (AutoScroll). The layout is a pure function (GetLayout), tested without a window.
+// PRIMARY-EOB (docs/specs/primary-eob-attach.md, section 1): a folder may have a note, drawn on lines of its own under the title in a header made
+// higher for it (only a folder with a note has them); a tile may be one that cannot be picked (a click, Shift, Ctrl, Ctrl+A and the arrow keys
+// skip it), as a scan that cannot be sent as an EOB.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -32,11 +35,15 @@ namespace OpenPmsDental.UI {
 			public Bitmap? Bitmap;
 			///<summary>Shown instead of a picture when none could be made ("" while loading).</summary>
 			public string TextNoPicture="";
+			///<summary>PRIMARY-EOB: false for a tile that cannot be picked (a click, Shift, Ctrl, Ctrl+A and the arrow keys skip it).</summary>
+			public bool IsPickable=true;
 		}
 
 		public class Group {
 			public string Title="";
 			public List<Tile> ListTiles=new List<Tile>();
+			///<summary>PRIMARY-EOB: the folder's note, one header line each under the title; none for most folders, whose header keeps one line.</summary>
+			public List<string> ListNoteLines=new List<string>();
 		}
 
 		///<summary>Where the headers and tiles go at a width (all in pixels).</summary>
@@ -87,7 +94,7 @@ namespace OpenPmsDental.UI {
 			_listTilesFlat=listGroups.SelectMany(x => x.ListTiles).ToList();
 			_hashSetSelected.Clear();
 			_tileAnchor=null;
-			_tileFocus=_listTilesFlat.FirstOrDefault();
+			_tileFocus=_listTilesFlat.FirstOrDefault(x => x.IsPickable);
 			AutoScrollPosition=Point.Empty;
 			LayOut();
 			SelectionChanged?.Invoke(this,EventArgs.Empty);
@@ -118,7 +125,7 @@ namespace OpenPmsDental.UI {
 
 		public void SetSelected(IEnumerable<Tile> tiles) {
 			_hashSetSelected.Clear();
-			foreach(Tile tile in tiles) {
+			foreach(Tile tile in tiles.Where(x => x.IsPickable)) {
 				_hashSetSelected.Add(tile);
 				_tileFocus=tile;
 				_tileAnchor??=tile;
@@ -131,11 +138,20 @@ namespace OpenPmsDental.UI {
 		#region Layout
 		///<summary>Headers full width, tiles in rows of as many as fit, PAD_AREA from the edges (lengths in pixels).</summary>
 		public static Layout GetLayout(IReadOnlyList<int> listTileCounts,int widthClient,int widthTile,int heightTile,int gap,int heightHeader,int pad) {
+			return GetLayout(listTileCounts,listTileCounts.Select(x => heightHeader).ToList(),widthClient,widthTile,heightTile,gap,pad);
+		}
+
+		///<summary>PRIMARY-EOB: as GetLayout, each folder's header with its own height (a header with a note is higher).</summary>
+		public static Layout GetLayout(IReadOnlyList<int> listTileCounts,IReadOnlyList<int> listHeaderHeights,int widthClient,int widthTile,int heightTile,
+			int gap,int pad)
+		{
 			Layout layout=new Layout();
 			int widthUsable=Math.Max(widthTile,widthClient-2*pad);
 			layout.Columns=Math.Max(1,(widthUsable+gap)/(widthTile+gap));
 			int y=pad;
-			foreach(int count in listTileCounts) {
+			for(int idxGroup=0;idxGroup<listTileCounts.Count;idxGroup++) {
+				int count=listTileCounts[idxGroup];
+				int heightHeader=listHeaderHeights[idxGroup];
 				layout.ListHeaders.Add(new Rectangle(pad,y,widthUsable,heightHeader));
 				y+=heightHeader+gap;
 				for(int i=0;i<count;i++) {
@@ -159,11 +175,17 @@ namespace OpenPmsDental.UI {
 
 		private Size SizeTile => new Size(SizePicture+2*FuncScale(PAD_TILE_96),SizePicture+2*FuncScale(PAD_TILE_96)+2*HeightLine+FuncScale(2));
 
+		///<summary>PRIMARY-EOB: a folder's header: one line's room (HEIGHT_HEADER_96), and a text line more for each line of its note.</summary>
+		private int GetHeightHeader(Group group,int heightLine) {
+			return FuncScale(HEIGHT_HEADER_96)+group.ListNoteLines.Count*heightLine;
+		}
+
 		private void LayOut() {
 			Size sizeTile=SizeTile;
 			int widthClient=ClientSize.Width;
-			_layout=GetLayout(_listGroups.Select(x => x.ListTiles.Count).ToList(),widthClient,sizeTile.Width,sizeTile.Height,FuncScale(GAP_TILE_96),
-				FuncScale(HEIGHT_HEADER_96),FuncScale(PAD_AREA_96));
+			int heightLine=HeightLine;
+			_layout=GetLayout(_listGroups.Select(x => x.ListTiles.Count).ToList(),_listGroups.Select(x => GetHeightHeader(x,heightLine)).ToList(),widthClient,
+				sizeTile.Width,sizeTile.Height,FuncScale(GAP_TILE_96),FuncScale(PAD_AREA_96));
 			Size sizeScroll=new Size(0,_layout.HeightTotal);
 			if(AutoScrollMinSize!=sizeScroll) {
 				AutoScrollMinSize=sizeScroll;
@@ -206,6 +228,21 @@ namespace OpenPmsDental.UI {
 					g.FillRectangle(solidBrush,rectangleHeader);
 				}
 				Rectangle rectangleHeaderText=Rectangle.Inflate(rectangleHeader,-FuncScale(PAD_TILE_96),0);
+				List<string> listNoteLines=_listGroups[i].ListNoteLines;
+				if(listNoteLines.Count>0) {
+					//PRIMARY-EOB: the title in the top line's room, the note's lines under it, the title's padding above and below the lines
+					int heightLine=TextRenderer.MeasureText("Ag",font).Height;
+					int heightRoom=FuncScale(HEIGHT_HEADER_96);
+					rectangleHeaderText.Height=heightRoom-(heightRoom-heightLine)/2;
+					for(int idxLine=0;idxLine<listNoteLines.Count;idxLine++) {
+						Rectangle rectangleNote=new Rectangle(rectangleHeaderText.X,rectangleHeader.Y+heightRoom-(heightRoom-heightLine)/2+idxLine*heightLine,
+							rectangleHeaderText.Width,heightLine);
+						TextRenderer.DrawText(g,listNoteLines[idxLine],font,rectangleNote,UiTheme.Text,
+							TextFormatFlags.Left|TextFormatFlags.Top|TextFormatFlags.EndEllipsis|TextFormatFlags.NoPrefix|TextFormatFlags.SingleLine);
+					}
+					rectangleHeaderText.Y=rectangleHeader.Y+(heightRoom-heightLine)/2;
+					rectangleHeaderText.Height=heightLine;
+				}
 				TextRenderer.DrawText(g,_listGroups[i].Title+"  ("+_listGroups[i].ListTiles.Count+")",fontBold,rectangleHeaderText,UiTheme.Text,
 					TextFormatFlags.Left|TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis|TextFormatFlags.NoPrefix);
 				foreach(Tile tile in _listGroups[i].ListTiles) {
@@ -221,7 +258,7 @@ namespace OpenPmsDental.UI {
 		}
 
 		private void DrawTile(Graphics g,Tile tile,Rectangle rectangleTile,Font font) {
-			bool isSelected=_hashSetSelected.Contains(tile);
+			bool isSelected=tile.IsPickable && _hashSetSelected.Contains(tile);
 			int pad=FuncScale(PAD_TILE_96);
 			if(isSelected) {
 				using SolidBrush solidBrush=new SolidBrush(UiTheme.AccentSubtle);
@@ -248,7 +285,7 @@ namespace OpenPmsDental.UI {
 				|TextFormatFlags.SingleLine;
 			TextRenderer.DrawText(g,tile.Line1,font,rectangleLine1,UiTheme.Text,textFormatFlags);
 			TextRenderer.DrawText(g,tile.Line2,font,rectangleLine2,UiTheme.Text,textFormatFlags);
-			if(Focused && tile==_tileFocus && ShowFocusCues) {
+			if(Focused && tile==_tileFocus && tile.IsPickable && ShowFocusCues) {
 				ControlPaint.DrawFocusRectangle(g,Rectangle.Inflate(rectangleTile,-FuncScale(1),-FuncScale(1)));
 			}
 		}
@@ -283,7 +320,7 @@ namespace OpenPmsDental.UI {
 				return;
 			}
 			Tile? tile=GetTileAt(e.Location);
-			if(tile==null) {
+			if(tile==null || !tile.IsPickable) {
 				return;
 			}
 			Select(tile,ModifierKeys.HasFlag(Keys.Control) || IsClickToggling,ModifierKeys.HasFlag(Keys.Shift));
@@ -291,13 +328,17 @@ namespace OpenPmsDental.UI {
 
 		protected override void OnMouseDoubleClick(MouseEventArgs e) {
 			base.OnMouseDoubleClick(e);
-			if(e.Button==MouseButtons.Left && GetTileAt(e.Location)!=null) {
+			if(e.Button==MouseButtons.Left && GetTileAt(e.Location) is Tile tile && tile.IsPickable) {
 				TilesActivated?.Invoke(this,EventArgs.Empty);
 			}
 		}
 
-		///<summary>As a click with Ctrl or Shift held, or neither.</summary>
+		///<summary>As a click with Ctrl or Shift held, or neither. A tile that cannot be picked changes nothing, and a Shift run leaves such tiles out.
+		///</summary>
 		public void Select(Tile tile,bool isControl,bool isShift) {
+			if(!tile.IsPickable) {
+				return;
+			}
 			if(isShift && _tileAnchor!=null) {
 				int idxAnchor=_listTilesFlat.IndexOf(_tileAnchor);
 				int idxTile=_listTilesFlat.IndexOf(tile);
@@ -305,7 +346,9 @@ namespace OpenPmsDental.UI {
 					_hashSetSelected.Clear();
 				}
 				for(int i=Math.Min(idxAnchor,idxTile);i<=Math.Max(idxAnchor,idxTile);i++) {
-					_hashSetSelected.Add(_listTilesFlat[i]);
+					if(_listTilesFlat[i].IsPickable) {
+						_hashSetSelected.Add(_listTilesFlat[i]);
+					}
 				}
 			}
 			else if(isControl) {
@@ -354,7 +397,7 @@ namespace OpenPmsDental.UI {
 				return;
 			}
 			if(e.KeyCode==Keys.A && e.Control) {
-				SetSelected(_listTilesFlat);
+				SetSelected(_listTilesFlat);//SetSelected leaves out the tiles that cannot be picked
 				e.Handled=true;
 				return;
 			}
@@ -365,7 +408,7 @@ namespace OpenPmsDental.UI {
 				e.Handled=true;
 				return;
 			}
-			if(e.KeyCode==Keys.Space && _tileFocus!=null) {
+			if(e.KeyCode==Keys.Space && _tileFocus!=null && _tileFocus.IsPickable) {
 				Select(_tileFocus,isControl:true,isShift:false);
 				e.Handled=true;
 				return;
@@ -386,23 +429,30 @@ namespace OpenPmsDental.UI {
 			e.Handled=true;
 		}
 
-		///<summary>The tile index an arrow, Home or End moves to: up and down by a row of the tile's own folder.</summary>
+		///<summary>The tile index an arrow, Home or End moves to: up and down by a row of the tile's own folder. PRIMARY-EOB: tiles that cannot be
+		///picked are skipped (the index stays when there is no other).</summary>
 		private int GetIndexAfterKey(int idx,Keys keyCode) {
-			int last=_listTilesFlat.Count-1;
+			List<int> listPickable=Enumerable.Range(0,_listTilesFlat.Count).Where(i => _listTilesFlat[i].IsPickable).ToList();
+			if(listPickable.Count==0) {
+				return idx;
+			}
 			if(idx<0) {
-				return 0;
+				return listPickable[0];
 			}
 			switch(keyCode) {
-				case Keys.Left: return Math.Max(0,idx-1);
-				case Keys.Right: return Math.Min(last,idx+1);
-				case Keys.Home: return 0;
-				case Keys.End: return last;
+				case Keys.Left: return listPickable.Where(i => i<idx).DefaultIfEmpty(idx).Max();
+				case Keys.Right: return listPickable.Where(i => i>idx).DefaultIfEmpty(idx).Min();
+				case Keys.Home: return listPickable[0];
+				case Keys.End: return listPickable[listPickable.Count-1];
 				case Keys.Up:
 				case Keys.Down:
 					//the tile in the same column of the row above or below, by position
+					if(idx>=_layout.ListTiles.Count) {
+						return idx;
+					}
 					Rectangle rectangle=_layout.ListTiles[idx];
 					int x=rectangle.Left;
-					IEnumerable<int> indices=Enumerable.Range(0,_layout.ListTiles.Count);
+					IEnumerable<int> indices=listPickable.Where(i => i<_layout.ListTiles.Count);
 					int? idxRow=keyCode==Keys.Up
 						? indices.Where(i => _layout.ListTiles[i].Top<rectangle.Top).OrderByDescending(i => _layout.ListTiles[i].Top)
 							.ThenBy(i => Math.Abs(_layout.ListTiles[i].Left-x)).Cast<int?>().FirstOrDefault()

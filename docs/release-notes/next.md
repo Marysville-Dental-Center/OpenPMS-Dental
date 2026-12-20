@@ -39,6 +39,16 @@ Alerts that say what to do ([design](../specs/alert-open-targets.md), [how-to](.
   Edit Carrier, Front Desk Devices on PINs and others), an appointment or a patient's Account, each as its menu opens it.
 - **An alert's details keep their lines**; the list shows each alert on one line.
 
+A secondary claim's primary EOB ([design](../specs/primary-eob-attach.md), [how-to](../how-to/attach-images-to-a-claim.md#attach-the-primary-insurances-eob-to-a-secondary-claim)):
+
+- **Primary EOB in Edit Claim:** on a secondary claim through the OpenPMS API, the Attachments tab's **Primary EOB** opens Attach Images
+  with a folder for each of the primary claims' insurance payments with an EOB scanned, each page of a scanned PDF a tile of its own. A
+  bulk check says how many other patients it pays, so only this patient's pages are picked. The picked pages are attached as one file the
+  API sends as the claim's EOB, and the EoB box is checked.
+- **No wrong warning for the EOB:** Send Claims no longer warns that a secondary claim's attached EOB (a PDF) cannot be printed; it warns
+  only about an EOB the API cannot send, such as a TIFF.
+- **PDFium** (BSD 3-Clause, `pdfium.dll`, x64) now ships with the program, to draw a PDF's pages; its notice is in THIRD-PARTY-NOTICES.txt.
+
 ## To do before the release
 
 - Re-render the how-to picture of **Setup** > **eForms**, **Patient App** tab (`howto-eforms-patient-app.png`, EFormsWindowGallery

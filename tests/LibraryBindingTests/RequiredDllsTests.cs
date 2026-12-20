@@ -132,8 +132,8 @@ namespace LibraryBindingTests {
 			//Framework files: the 30 of S2-1, S2-2 and S2-3 that S2-4 took out of Required dlls and the 8 of Helix Toolkit's closure, TC-4), and
 			//since S3b-FMT 38: Roslyn's C# compiler for tools\FormatSweep and FormatParityTests.
 			//41 since CRM-1: NAudio.Core, NAudio.Wasapi and System.Numerics.Tensors; 43 since SCRIBE-0: Whisper.net and its
-			//Microsoft.Extensions.AI.Abstractions.
-			Assert.AreEqual(43,listPackageFiles.Count,"The files the packages supply: "+string.Join(", ",listPackageFiles));
+			//Microsoft.Extensions.AI.Abstractions; 44 since PRIMARY-EOB: PDFium's pdfium.dll.
+			Assert.AreEqual(44,listPackageFiles.Count,"The files the packages supply: "+string.Join(", ",listPackageFiles));
 			foreach(string fileName in listPackageFiles.Concat(_arrayDeletedWithoutPackage)) {
 				Assert.IsFalse(File.Exists(Path.Combine(RepoPaths.RequiredDlls,fileName)),"Required dlls\\"+fileName+" is back.");
 			}
@@ -263,7 +263,10 @@ namespace LibraryBindingTests {
 				foreach(string asset in pair.Value.Where(x => !hashSetCopied.Contains(x))) {
 					listProblems.Add(pair.Key+": the build copies no "+asset+" (its runtime and native assets: "+string.Join(", ",hashSetCopied.OrderBy(x => x))+").");
 				}
-				foreach(string asset in hashSetCopied.Where(x => !pair.Value.Contains(x,StringComparer.OrdinalIgnoreCase)).OrderBy(x => x)) {
+				//A placeholder (_._) copies nothing: PDFium's package names lib/netstandard2.0/_._ beside its native file (PRIMARY-EOB).
+				foreach(string asset in hashSetCopied.Where(x => !pair.Value.Contains(x,StringComparer.OrdinalIgnoreCase) && !x.EndsWith("/_._",StringComparison.Ordinal))
+					.OrderBy(x => x))
+				{
 					listProblems.Add(pair.Key+": the build copies "+asset+", which PackageFiles does not map.");
 				}
 				countFiles+=pair.Value.Length;
@@ -299,7 +302,7 @@ namespace LibraryBindingTests {
 				"Renci.SshNet.dll","System.DirectoryServices.AccountManagement.dll","System.DirectoryServices.Protocols.dll","System.IO.Ports.dll",
 				"System.Management.dll","System.ServiceProcess.ServiceController.dll","System.Speech.dll","WebView2Loader.dll",
 				"WinForms.DataVisualization.dll","WinForms.DataVisualization.Utilities.dll",
-				"Whisper.net.dll","Microsoft.Extensions.AI.Abstractions.dll" },
+				"Whisper.net.dll","Microsoft.Extensions.AI.Abstractions.dll","pdfium.dll" },
 				listFromPackages.ToArray(),string.Join(", ",listFromPackages));
 			CollectionAssert.AreEquivalent(new string[0],listThird.Where(x => RequiredDlls.Files.ContainsKey(x)).ToArray(),
 				"No shipped file comes from Required dlls (CODESIGN-0).");

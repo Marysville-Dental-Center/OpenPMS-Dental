@@ -108,6 +108,7 @@
 			this.groupAttachedImages = new OpenPmsDental.UI.GroupBox();
 			this.butExport = new OpenPmsDental.UI.Button();
 			this.butAttachAdd = new OpenPmsDental.UI.Button();
+			this.butAttachPrimaryEob = new OpenPmsDental.UI.Button();
 			this.butAttachPerio = new OpenPmsDental.UI.Button();
 			this.labelAttachedImagesWillNotBeSent = new System.Windows.Forms.Label();
 			this.listAttachments = new OpenPmsDental.UI.ListBox();
@@ -1200,6 +1201,7 @@
 			// 
 			this.groupAttachedImages.Controls.Add(this.butExport);
 			this.groupAttachedImages.Controls.Add(this.butAttachAdd);
+			this.groupAttachedImages.Controls.Add(this.butAttachPrimaryEob);
 			this.groupAttachedImages.Controls.Add(this.butAttachPerio);
 			this.groupAttachedImages.Controls.Add(this.labelAttachedImagesWillNotBeSent);
 			this.groupAttachedImages.Controls.Add(this.listAttachments);
@@ -1230,6 +1232,18 @@
 			this.butAttachAdd.TabIndex = 147;
 			this.butAttachAdd.Text = "Add";
 			this.butAttachAdd.Click += new System.EventHandler(this.butAttachAdd_Click);
+			// 
+			// butAttachPrimaryEob
+			// 
+			this.butAttachPrimaryEob.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
+			this.butAttachPrimaryEob.ImeMode = System.Windows.Forms.ImeMode.NoControl;
+			this.butAttachPrimaryEob.Location = new System.Drawing.Point(142, 57);
+			this.butAttachPrimaryEob.Name = "butAttachPrimaryEob";
+			this.butAttachPrimaryEob.Size = new System.Drawing.Size(86, 24);
+			this.butAttachPrimaryEob.TabIndex = 148;
+			this.butAttachPrimaryEob.Text = "Primary EOB";
+			this.butAttachPrimaryEob.Visible = false;
+			this.butAttachPrimaryEob.Click += new System.EventHandler(this.butAttachPrimaryEob_Click);
 			// 
 			// butAttachPerio
 			// 
@@ -4086,6 +4100,7 @@
 		private OpenPmsDental.ValidDate textDateService;
 		private UI.Button butExport;
 		private UI.Button butAttachAdd;
+		private UI.Button butAttachPrimaryEob;
 		private UI.Button butAttachPerio;
 		private OpenPmsDental.UI.Button butPaySupp;
 		private OpenPmsDental.UI.Button butPayTotal;

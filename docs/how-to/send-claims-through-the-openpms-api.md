@@ -71,7 +71,9 @@ The images attached to a claim go to the payer with it.
 
 1. Open the claim, then the **Attachments** tab. Its **NEA/Manual** page is the one used; **DentalXChange** and **EDS** are greyed out.
 2. Under **Attached Images**, click **Add** and choose the images in **Attach Images** ([how-to](attach-images-to-a-claim.md)): JPEG, PNG,
-   BMP or GIF. A PDF or TIFF is refused with the reason: the API prints the images, and it cannot print those.
+   BMP or GIF. A PDF or TIFF is refused with the reason: the API prints the images, and it cannot print those. On a secondary claim,
+   **Primary EOB** attaches the primary insurance's EOB pages ([how-to](attach-images-to-a-claim.md#attach-the-primary-insurances-eob-to-a-secondary-claim)),
+   as a PDF or a picture: the API sends it as the claim's EOB, and finds the EOB itself when none is attached.
 3. Leave **Electronically** chosen. The **Attachment ID Number** is filled in by Open PMS (`OPMS` and the claim number); there is
    nothing to type.
 4. **Save** and send the claim as usual. A faxed claim's images go by mail.
@@ -81,7 +83,8 @@ If a claim's attachments are set to **By Mail** but its payer takes them electro
 send them by mail anyway: choose **No**, open each claim, choose **Electronically** and send again.
 
 Counts and boxes (radiographs, EoB, narrative, perio chart) are still sent separately, as the page says. **Send Claims** warns about a
-claim with a file attached that the API cannot print, and, in its **Warnings** column, about what the payer requires for the claim's
+claim with a file attached that the API cannot print (a secondary claim's EOB, a file named `PrimaryEOB_` or with the word EOB in its
+name, only when the API cannot send it, such as a TIFF), and, in its **Warnings** column, about what the payer requires for the claim's
 procedures that the claim does not show, e.g. "Payer requires radiographs for D2740". Add what is missing (the images, a count, a box or
 the narrative) and validate again, or send it as it is: a warning never stops the send. The requirements are the ones the practice keeps
 for its payers in the OpenPMS API; a payer with none gives no warning.

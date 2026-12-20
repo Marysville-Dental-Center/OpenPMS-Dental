@@ -42,4 +42,8 @@
     <!-- The fresh process of the licence and network tests (TestProbeHost, S3a-8 of the .NET 10 move: .NET has no new AppDomain). -->
     <ProjectReference Include="..\TestProbeHost\TestProbeHost.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- PRIMARY-EOB: PDFium's pdfium.dll (x64) beside the tests, for PdfPagePictures (the program's reference does not bring it). -->
+    <PackageReference Include="bblanchon.PDFium.Win32" />
+  </ItemGroup>
 </Project>

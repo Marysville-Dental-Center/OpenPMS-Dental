@@ -3122,7 +3122,8 @@ namespace OpenPmsDentalBusiness
 				if(claim.Attachments!=null && claim.Attachments.Count>0) {
 					pwkNeeded=true;
 				}
-				string warningApi=OpenPmsApiClaimAttachments.GetWarning(claim.Attachments);
+				//PRIMARY-EOB: nothing about a secondary's primary EOB the API sends; an EOB it cannot send (a TIFF) is named.
+				string warningApi=OpenPmsApiClaimAttachments.GetWarning(claim.ClaimType,claim.Attachments);
 				if(warningApi!="") {
 					if(warning!="")
 						warning+=",";

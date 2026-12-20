@@ -168,5 +168,11 @@
     <PackageVersion Include="Whisper.net" Version="1.9.1" />
     <PackageVersion Include="Whisper.net.Runtime" Version="1.9.1" />
     <PackageVersion Include="Whisper.net.Runtime.Vulkan" Version="1.9.1" />
+    <!-- PRIMARY-EOB (docs/specs/primary-eob-attach.md, "PDFium"; docs/port-notes/PRIMARY-EOB.md): PDFium, Google's PDF engine (BSD 3-Clause),
+         built by the pdfium-binaries project (release chromium/8206, PDFium commit 9469fd74d12d), whose package has only the native pdfium.dll
+         of each Windows platform and no assembly. The program draws an EOB scan's pages with it (OpenPmsDental\Misc\PdfPagePictures.cs); its
+         win-x64 pdfium.dll ships beside the program. The newest stable version on nuget.org on 2026-12-19, fetched under the standing rule
+         (od-tools/downloads/primary-eob-pdfium-20261219). -->
+    <PackageVersion Include="bblanchon.PDFium.Win32" Version="161.0.8206" />
   </ItemGroup>
 </Project>

@@ -305,6 +305,9 @@ Built after 0.5 (tagged on 2026-12-18); the release notes collect them in [relea
 
 - **ALERT-OPEN** (done, [port note](port-notes/ALERT-OPEN.md)): the Alerts window's tabs by what to do, alerts that open a setup window,
   an appointment or a patient, and the details' line breaks kept ([design](specs/alert-open-targets.md)).
+- **PRIMARY-EOB** (done, [port note](port-notes/PRIMARY-EOB.md)): a secondary claim's primary EOB pages picked in Attach Images from
+  Edit Claim's **Primary EOB**, a bulk check's pages one by one, and Send Claims' warning only for an EOB the OpenPMS API cannot send
+  ([design](specs/primary-eob-attach.md)).
 
 ## Released in 0.5
 

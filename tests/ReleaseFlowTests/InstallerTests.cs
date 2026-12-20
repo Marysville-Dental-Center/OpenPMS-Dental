@@ -168,7 +168,7 @@ namespace ReleaseFlowTests {
 			List<string> listPaths=listFiles.Select(x => x.Value).ToList();
 			//Each .NET 10 exe is its apphost, its assembly, its .runtimeconfig.json and .deps.json, and an app.config becomes <name>.dll.config
 			//(S3b-4, S3b-7); no *.exe.config is staged (section 7 of docs/specs/net10-plan.md, "Config file name").
-			foreach(string name in new[] { "WebView2Loader.dll","WeCantSpell.Hunspell.dll","ODR.dll","OpenPmsDental.exe","OpenPmsDental.dll","OpenPmsDental.dll.config",
+			foreach(string name in new[] { "WebView2Loader.dll","pdfium.dll","WeCantSpell.Hunspell.dll","ODR.dll","OpenPmsDental.exe","OpenPmsDental.dll","OpenPmsDental.dll.config",
 				"OpenPmsDental.runtimeconfig.json","OpenPmsDental.deps.json","UpdateFileCopier.exe","UpdateFileCopier.dll","UpdateFileCopier.runtimeconfig.json",
 				"UpdateFileCopier.deps.json","ImagingDeviceManager.dll","ImagingCapture.dll","RdlEngine.dll","RdlViewer.dll","Direct2dWrapper.dll",
 				ProgramNames.DbSettingsExeFileName,"OpenPmsDentalDbSettings.dll.config","Microsoft.CodeAnalysis.dll","Microsoft.CodeAnalysis.VisualBasic.dll" })
@@ -291,12 +291,12 @@ namespace ReleaseFlowTests {
 		public void CheckFolder_FailsWhenTheRuntimeFilesOrTheDocumentsAreMissing() {
 			string folder=NewFakeStaging("missing");
 			try {
-				foreach(string path in new[] { "WebView2Loader.dll","WeCantSpell.Hunspell.dll","ODR.dll","LICENSE",LGPL_FILE,@"db\init\new-database.sql" }) {
+				foreach(string path in new[] { "WebView2Loader.dll","pdfium.dll","WeCantSpell.Hunspell.dll","ODR.dll","LICENSE",LGPL_FILE,@"db\init\new-database.sql" }) {
 					File.Delete(Path.Combine(folder,path));
 				}
 				ScriptResult scriptResult=CheckFolder(folder);
 				Assert.AreEqual(1,scriptResult.ExitCode,scriptResult.Output);
-				foreach(string name in new[] { "WebView2Loader.dll","WeCantSpell.Hunspell.dll","ODR.dll",LGPL_FILE,"LICENSE" }) {
+				foreach(string name in new[] { "WebView2Loader.dll","pdfium.dll","WeCantSpell.Hunspell.dll","ODR.dll",LGPL_FILE,"LICENSE" }) {
 					Assert.IsTrue(scriptResult.Lines.Any(x => x.StartsWith("Missing: "+name+" (")),"No reason for "+name+"\r\n"+scriptResult.Output);
 				}
 				CollectionAssert.Contains(scriptResult.Lines,@"Missing: db\init\new-database.sql");

@@ -115,7 +115,12 @@ texts, under Help > About > View Licenses. The components that ship under the
 GNU Lesser General Public License, version 2.1 (the RDL Project's report
 engine and viewer, the WeCantSpell.Hunspell spell checker, and the en_US word
 list) come with its full text, LICENSE-LGPL-2.1.txt; PDFsharp and MigraDoc
-come with the GNU AGPL's, LICENSE. CDT codes are copyrighted by
+come with the GNU AGPL's, LICENSE. PDFium (pdfium.dll, The PDFium Authors,
+BSD 3-Clause License; source https://pdfium.googlesource.com/pdfium) is the
+binary that the pdfium-binaries project's release builds
+(https://github.com/bblanchon/pdfium-binaries), from the NuGet package
+bblanchon.PDFium.Win32; THIRD-PARTY-NOTICES.txt names the release and the
+PDFium commit. CDT codes are copyrighted by
 the American Dental Association; by this project's ground rules, no CDT code
 text or ADA claim-form artwork is included.
 

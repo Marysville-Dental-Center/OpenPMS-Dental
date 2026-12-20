@@ -843,6 +843,7 @@ namespace OpenPmsDental{
 			}
 			if(OpenPmsApiClaimAttachments.IsApiConnection(_clearinghouse)) {//CH-ATTACH: the images go with the claim through the OpenPMS API.
 				Attach_ShowOpenPmsApi(_claim.ClaimNum,stringArrayFlags.Any(x => x=="Mail" || x=="Elect"));
+				Attach_ShowPrimaryEob(_claim.ClaimType);
 			}
 			FillDxcAttachmentState();
 			labelEdsValidationState.Text=EdsValidationL.GetEdsTabText(_claim,_clearinghouse);//Open Dental 26.1: the claim's last EDS validation
@@ -2732,6 +2733,12 @@ namespace OpenPmsDental{
 			}
 		}
 
+		///<summary>PRIMARY-EOB (docs/specs/primary-eob-attach.md, section 1): the Primary EOB button, for a secondary claim (ClaimType S) whose
+		///clearinghouse is the OpenPMS API (the caller's condition), on the row of Add, Perio and Export, to their left.</summary>
+		private void Attach_ShowPrimaryEob(string claimType) {
+			butAttachPrimaryEob.Visible=claimType=="S";
+		}
+
 		private void FillAttachments(){
 			if(CultureInfo.CurrentCulture.Name.EndsWith("CA")) {
 				listCanadianAttachments.Items.Clear();
@@ -2870,8 +2877,33 @@ namespace OpenPmsDental{
 		}
 
 		private void butAttachAdd_Click(object sender,EventArgs e) {
+			//PRIMARY-EOB: for a secondary claim through the OpenPMS API, Attach Images shows the primary's EOB pages too, at the top.
+			List<PrimaryEobPayment> listPrimaryEobPayments=new List<PrimaryEobPayment>();
+			if(OpenPmsApiClaimAttachments.IsApiConnection(_clearinghouse) && _claim.ClaimType=="S") {
+				listPrimaryEobPayments=PrimaryEobs.GetPayments(_claim);
+			}
+			AttachImages(listPrimaryEobPayments);
+		}
+
+		///<summary>PRIMARY-EOB (docs/specs/primary-eob-attach.md, section 1): Attach Images opened at the primary claims' insurance payments with EOB
+		///scans, the first folders; a message instead when there is none.</summary>
+		private void butAttachPrimaryEob_Click(object sender,EventArgs e) {
+			List<PrimaryEobPayment> listPrimaryEobPayments=PrimaryEobs.GetPayments(_claim);
+			if(listPrimaryEobPayments.Count==0) {
+				MsgBox.Show(this,"The primary claim has no insurance payment with an EOB scanned. Scan it in the payment's EOB window (Batch Insurance, EOB), "
+					+"or let the OpenPMS API find the primary's ERA.");
+				return;
+			}
+			AttachImages(listPrimaryEobPayments);
+		}
+
+		///<summary>Attach Images for the claim's patient, with the primary's EOB folders when given (PRIMARY-EOB); what it attaches is added to the
+		///claim's list, saved at OK.</summary>
+		private void AttachImages(List<PrimaryEobPayment> listPrimaryEobPayments) {
 			using FormImageSelectClaimAttach formImageSelectClaimAttach=new FormImageSelectClaimAttach();
 			formImageSelectClaimAttach.PatNum=_claim.PatNum;
+			formImageSelectClaimAttach.ListPrimaryEobPayments=listPrimaryEobPayments;
+			formImageSelectClaimAttach.HasPrimaryEobAttached=OpenPmsApiClaimAttachments.HasEobAttached(_claim.ClaimType,_claim.Attachments);
 			formImageSelectClaimAttach.ShowDialog();
 			if(formImageSelectClaimAttach.DialogResult!=DialogResult.OK){
 				return;
@@ -2881,13 +2913,19 @@ namespace OpenPmsDental{
 			foreach(FormImageSelectClaimAttach.AttachedPicture attachedPicture in formImageSelectClaimAttach.ListAttached) {
 				if(OpenPmsApiClaimAttachments.IsApiConnection(_clearinghouse)) {
 					//CH-ATTACH: the OpenPMS API prints the images with the claim; a file it cannot print (a PDF or TIFF) would fail the claim.
-					string refusal=OpenPmsApiClaimAttachments.GetRefusal(attachedPicture.ClaimAttach.ActualFileName);
+					//PRIMARY-EOB: a secondary's primary EOB it may send (a PDF too) is let through.
+					string refusal=OpenPmsApiClaimAttachments.GetRefusal(_claim.ClaimType,attachedPicture.ClaimAttach);
 					if(refusal!="") {
 						MessageBox.Show(this,refusal);
 						continue;
 					}
 				}
 				_claim.Attachments.Add(attachedPicture.ClaimAttach);
+				if(attachedPicture.IsPrimaryEob) {
+					//PRIMARY-EOB: the EoB box is ticked; an EOB is no radiograph, and the API takes it by its name, so no image type is recorded.
+					checkAttachEoB.Checked=true;
+					continue;
+				}
 				//CLAIM-ENCLOSURES-2: the image's type, kept by the attachment's file name, so the claim to the OpenPMS API says radiographs (PWK01 RB).
 				if(IsClaimsAreaServedNow()) {//CLAIMS-MOVE-7: recorded by saveClaimEdit with the attachments
 					_dictImageTypesPending[attachedPicture.ClaimAttach.ActualFileName??""]=attachedPicture.ImgType;

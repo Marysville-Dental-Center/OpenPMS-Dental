@@ -75,6 +75,10 @@
          Microsoft.Web.WebView2.Core.dll loads for every WebView2 window (CodeBase/Controls/ODWebView2.cs); Directory.Build.targets and the
          runtime identifier put it at the top of the output folder, next to the exe (S3b-0 item 5). -->
     <PackageReference Include="Microsoft.Web.WebView2" />
+    <!-- PRIMARY-EOB: PDFium's native pdfium.dll (bblanchon.PDFium.Win32, no assembly), which Misc\PdfPagePictures.cs calls to draw an EOB scan's
+         pages; the runtime identifier puts its win-x64 file at the top of the output folder, beside the exe. It does not flow to the projects
+         that reference the program (PrivateAssets): the test projects that draw PDF pages name it themselves. -->
+    <PackageReference Include="bblanchon.PDFium.Win32" PrivateAssets="all" />
     <PackageReference Include="MySqlConnector" />
     <!-- NAudio.Wasapi (CRM-1, docs/specs/crm.md 11.4; MIT): the CRM plays recordings and voicemail from memory through Media Foundation and
          WASAPI (Main Modules\Crm\NAudioSoundOutput.cs). It brings NAudio.Core and System.Numerics.Tensors. -->

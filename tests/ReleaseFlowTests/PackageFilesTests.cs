@@ -60,6 +60,8 @@ namespace ReleaseFlowTests {
 			//SCRIBE-0: Whisper.net for dictation, and the Microsoft.Extensions.AI.Abstractions it depends on.
 			{ "Whisper.net","Whisper.net" },
 			{ "Microsoft.Extensions.AI.Abstractions",".NET libraries" },
+			//PRIMARY-EOB: PDFium, the PDF renderer of Attach Images' EOB pages.
+			{ "bblanchon.PDFium.Win32","PDFium" },
 		};
 
 		///<summary>Packages of the program's lock file that ship no file, with why.</summary>
@@ -209,7 +211,7 @@ namespace ReleaseFlowTests {
 			string folder=TestPaths.NewTempFolder("packages");
 			try {
 				List<string> listPackageNames=FillStaging(folder,dictPackageFiles);
-				Assert.AreEqual(40,listPackageNames.Count,"The third-party files of packages (since S3b-7: 28, the 4 Helix Toolkit and 3 Community Toolkit files of Helix Toolkit's closure, TC-4, the 3 WebView2 files the package's build files copy, and CRM-1's NAudio.Core, NAudio.Wasapi and System.Numerics.Tensors, and since SCRIBE-0 Whisper.net.dll and Microsoft.Extensions.AI.Abstractions.dll): "+string.Join(", ",listPackageNames));
+				Assert.AreEqual(41,listPackageNames.Count,"The third-party files of packages (since S3b-7: 28, the 4 Helix Toolkit and 3 Community Toolkit files of Helix Toolkit's closure, TC-4, the 3 WebView2 files the package's build files copy, and CRM-1's NAudio.Core, NAudio.Wasapi and System.Numerics.Tensors, since SCRIBE-0 Whisper.net.dll and Microsoft.Extensions.AI.Abstractions.dll, and since PRIMARY-EOB pdfium.dll): "+string.Join(", ",listPackageNames));
 				KeyValuePair<int,List<string>> pairResult=RunBuildRelease("-CheckFolder \""+folder+"\" -Full");
 				Assert.AreEqual(1,pairResult.Key,"Synthetic files fail the other checks.");
 				List<string> listPackageLines=pairResult.Value.Where(x => IsPackageProblem(x)).ToList();
@@ -281,8 +283,8 @@ namespace ReleaseFlowTests {
 			}
 			Assert.AreEqual(0,listProblems.Count,string.Join("\r\n",listProblems));
 			//35 since CRM-1: NAudio.Core, NAudio.Wasapi and System.Numerics.Tensors; 37 since SCRIBE-0: Whisper.net and
-			//Microsoft.Extensions.AI.Abstractions.
-			Assert.AreEqual(37,dictPackageFiles.Count,string.Join(", ",dictPackageFiles.Keys));
+			//Microsoft.Extensions.AI.Abstractions; 38 since PRIMARY-EOB: PDFium's pdfium.dll.
+			Assert.AreEqual(38,dictPackageFiles.Count,string.Join(", ",dictPackageFiles.Keys));
 		}
 
 		///<summary>THIRD-PARTY-NOTICES.txt names, for each package of OpenPmsDental's lock file whose files ship, the version the lock file names: in

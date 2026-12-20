@@ -135,5 +135,32 @@ namespace GoldenOutputTests {
 			Assert.IsFalse(Validate(isApi:true).MissingData.Contains("Attachment type missing"));
 			StringAssert.Contains(Validate(isApi:false).MissingData,"Attachment type missing");
 		}
+
+		///<summary>PRIMARY-EOB (docs/specs/primary-eob-attach.md, section 2): on a secondary claim the API sends the primary's EOB, so Send Claims says
+		///nothing about a PDF EOB; a TIFF EOB is named as one the API cannot send; a PDF that is not the EOB, and any PDF on a primary claim, are
+		///still named as files it cannot print.</summary>
+		[TestMethod]
+		public void Validate_Api_SecondarysEob_NotWarned_TiffEobNamed_PrimaryUnchanged() {
+			SetClaim("Elect","",0,"PrimaryEOB_2026-12-10_2p.pdf");
+			SetClaimType("S");
+			Assert.IsFalse(Validate(isApi:true).Warnings.Contains("OpenPMS API cannot"),"a secondary's PDF EOB is sent by the API");
+			SetClaim("Elect","",0,"PrimaryEOB_2026-12-10_1p.tif");
+			SetClaimType("S");
+			StringAssert.Contains(Validate(isApi:true).Warnings,"Attached EOB the OpenPMS API cannot send (.tif)");
+			SetClaim("Elect","",0,"PrimaryEOB_2026-12-10_2p.pdf","Goldtest narrative.pdf");
+			SetClaimType("S");
+			string warnings=Validate(isApi:true).Warnings;
+			StringAssert.Contains(warnings,"Attached file the OpenPMS API cannot print (.pdf)");
+			Assert.IsFalse(warnings.Contains("EOB"),"the EOB is not named: "+warnings);
+			SetClaim("Elect","",0,"PrimaryEOB_2026-12-10_2p.pdf");
+			SetClaimType("P");
+			StringAssert.Contains(Validate(isApi:true).Warnings,"Attached file the OpenPMS API cannot print (.pdf)");
+		}
+
+		private static void SetClaimType(string claimType) {
+			Claim claim=Claims.GetClaim(GoldenData.ClaimNum);
+			claim.ClaimType=claimType;
+			Claims.Update(claim);
+		}
 	}
 }

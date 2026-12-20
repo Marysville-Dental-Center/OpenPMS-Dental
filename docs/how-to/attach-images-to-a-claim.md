@@ -17,6 +17,27 @@ Attach a patient's X-rays and photos to a claim by picking them from thumbnails:
 **Import**, **Snipping Tool** and **Paste Image** still add a picture from a file, a snip or the clipboard; it is saved in the claim
 attachments folder and attached at once.
 
+## Attach the primary insurance's EOB to a secondary claim
+
+A secondary claim sent through the OpenPMS API goes with the primary insurance's explanation of benefits (EOB). The API finds it itself
+(the primary's ERA, or the EOB scanned for a payment that pays only this patient); attach it yourself when the primary's payment is a bulk
+check that pays other patients too, or to send a page you choose.
+
+1. In **Edit Claim** of the secondary claim, on the **Attachments** tab, click **Primary EOB** (left of **Add**; it shows for a secondary
+   claim through the OpenPMS API). **Add** shows the same folders.
+2. **Attach Images** lists a **Primary EOB** folder above the picture folders for each insurance payment of the primary claims that has
+   an EOB scanned in Batch Insurance: its carrier, check number, date and amount. A bulk check's second line says how many other patients
+   it pays: pick this patient's pages only. Each page of a scanned PDF is a tile of its own; a scan the API cannot send (a TIFF) is shown
+   but cannot be picked.
+3. Click a page to see it large, **Ctrl**+click or **Shift**+click for more, and click **Attach**. The pages become one attachment named
+   `PrimaryEOB_` with the date (a PDF when there is more than one page), the **EoB** box is checked, and the radiograph count is not
+   raised. The API sends it as the claim's EOB.
+
+If no payment has an EOB scanned, **Primary EOB** says so: scan it in the payment's EOB window (Batch Insurance, **EOB**), or leave it to
+the API, which finds the primary's ERA.
+
+![Attach Images for a fictional secondary claim: a bulk check's Primary EOB folder with three PDF pages and a TIFF that cannot be sent, above the FMXs; page 2 selected and previewed](../screenshots/howto-primary-eob.png)
+
 ## Choose the folders it shows
 
 By default every folder shows. To show only some (for example BWs, FMXs, Panos, Tooth Charts and Photos):
@@ -31,4 +52,5 @@ Once one folder is checked, only the checked folders show. Uncheck them all to s
 ## See also
 
 - Sending the attached images with the claim: [Send claims through the OpenPMS API](send-claims-through-the-openpms-api.md#attachments).
-- Reference: [the design, section 4](../specs/fb4-revisions.md#4-fb-4c-claim-attachments-as-pictures), [port note FB-4](../port-notes/FB-4.md).
+- Reference: [the design, section 4](../specs/fb4-revisions.md#4-fb-4c-claim-attachments-as-pictures), [port note FB-4](../port-notes/FB-4.md);
+  the primary's EOB: [design](../specs/primary-eob-attach.md), [port note PRIMARY-EOB](../port-notes/PRIMARY-EOB.md).

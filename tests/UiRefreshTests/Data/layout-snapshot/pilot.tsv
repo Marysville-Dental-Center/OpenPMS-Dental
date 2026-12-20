@@ -245,6 +245,7 @@ OpenPmsDental/Forms/FormClaimEdit.designer.cs	textRadiographs	158,43	40,23
 OpenPmsDental/Forms/FormClaimEdit.designer.cs	groupAttachedImages	456,8	440,227	
 OpenPmsDental/Forms/FormClaimEdit.designer.cs	butExport	370,57	62,24	
 OpenPmsDental/Forms/FormClaimEdit.designer.cs	butAttachAdd	234,57	62,24	
+OpenPmsDental/Forms/FormClaimEdit.designer.cs	butAttachPrimaryEob	142,57	86,24	
 OpenPmsDental/Forms/FormClaimEdit.designer.cs	butAttachPerio	302,57	62,24	
 OpenPmsDental/Forms/FormClaimEdit.designer.cs	labelAttachedImagesWillNotBeSent	8,23	424,32	
 OpenPmsDental/Forms/FormClaimEdit.designer.cs	listAttachments	8,85	416,69	

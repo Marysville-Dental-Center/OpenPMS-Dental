@@ -3,6 +3,9 @@
 // claim whose 837 has a PWK (PWK02 EL), prints them in a mailed claim's packet or a faxed claim's own mailing, and fails a claim with a file it
 // cannot print (a PDF or TIFF). The program makes the attachment ID itself (OPMS and the claim number) and writes the PWK whenever the claim has an
 // image or an attachment box ticked; it refuses, and warns about, files the API cannot print. Other connections are unchanged. No data kept.
+// PRIMARY-EOB (docs/specs/primary-eob-attach.md, section 2): the API's rule for a secondary claim's primary EOB among its attachments (its
+// is_eob_name, eob_for_claim and images_of): such an EOB may be a PDF or a JPEG, PNG, BMP, GIF or WebP picture, which the API sends; the warning
+// and the refusal let it through, and name an EOB the API cannot send (a TIFF).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -24,6 +27,13 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		///<summary>The image files the API prints with a claim (the service prints images; a PDF or TIFF fails the claim). Only these are attached
 		///for the API connection.</summary>
 		private static readonly string[] _arrayPrintableExtensions={ ".jpg",".jpeg",".png",".bmp",".gif" };
+		///<summary>PRIMARY-EOB: what a secondary claim's primary EOB may be, which the API prints or sends (a PDF, or a JPEG, PNG, BMP, GIF or WebP
+		///picture); a TIFF fails its delivery.</summary>
+		private static readonly string[] _arraySendableEobExtensions={ ".pdf",".jpg",".jpeg",".png",".bmp",".gif",".webp" };
+		///<summary>PRIMARY-EOB: the shown names' starts the API takes as a primary EOB, as written (case counts).</summary>
+		private static readonly string[] _arrayEobPrefixes={ "PrimaryEOB_","MedicalEOB_" };
+		///<summary>PRIMARY-EOB: the word the API takes in any case as a whole word.</summary>
+		private const string EOB_WORD="EOB";
 
 		///<summary>True when the clearinghouse is the OpenPMS API connection.</summary>
 		public static bool IsApiConnection(Clearinghouse? clearinghouse) {
@@ -91,6 +101,91 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			}
 		}
 
+		///<summary>PRIMARY-EOB: true when the API takes a file of this shown name as a primary EOB (its is_eob_name): the name starts with PrimaryEOB_
+		///or MedicalEOB_ as written, or has EOB in any case as a whole word, where the characters before and after it, when there are any, are not
+		///letters (char.IsLetter); digits, _, -, . and spaces are boundaries.</summary>
+		public static bool IsEobName(string? displayedFileName) {
+			if(string.IsNullOrEmpty(displayedFileName)) {
+				return false;
+			}
+			if(_arrayEobPrefixes.Any(x => displayedFileName.StartsWith(x,StringComparison.Ordinal))) {
+				return true;
+			}
+			int idx=displayedFileName.IndexOf(EOB_WORD,StringComparison.OrdinalIgnoreCase);
+			while(idx>=0) {
+				int idxAfter=idx+EOB_WORD.Length;
+				bool isBoundaryBefore=idx==0 || !char.IsLetter(displayedFileName[idx-1]);
+				bool isBoundaryAfter=idxAfter>=displayedFileName.Length || !char.IsLetter(displayedFileName[idxAfter]);
+				if(isBoundaryBefore && isBoundaryAfter) {
+					return true;
+				}
+				idx=displayedFileName.IndexOf(EOB_WORD,idx+1,StringComparison.OrdinalIgnoreCase);
+			}
+			return false;
+		}
+
+		///<summary>PRIMARY-EOB: true when the attachment is the claim's primary EOB by the API's rule (its eob_for_claim): the claim is a secondary
+		///(ClaimType S) and the attachment's shown name is an EOB's (IsEobName). A tertiary claim is not covered.</summary>
+		public static bool IsEob(string? claimType,ClaimAttach? claimAttach) {
+			return claimType=="S" && claimAttach!=null && IsEobName(claimAttach.DisplayedFileName);
+		}
+
+		///<summary>PRIMARY-EOB: true when the API can send the file as a secondary claim's primary EOB: a PDF, or a JPEG, PNG, BMP, GIF or WebP
+		///picture, by its name's extension.</summary>
+		public static bool IsSendableEob(string? fileName) {
+			return _arraySendableEobExtensions.Contains(GetExtension(fileName),StringComparer.Ordinal);
+		}
+
+		///<summary>PRIMARY-EOB: true when the claim already has an attachment the API takes as its primary EOB (and may send).</summary>
+		public static bool HasEobAttached(string? claimType,IEnumerable<ClaimAttach>? listClaimAttaches) {
+			return listClaimAttaches!=null && listClaimAttaches.Any(x => IsEob(claimType,x) && IsSendableEob(x.ActualFileName));
+		}
+
+		///<summary>PRIMARY-EOB: why the attachment cannot be attached to the claim for the API connection, or "" when it can: a secondary's primary EOB
+		///the API may send (IsEob, IsSendableEob) is let through; everything else is refused as GetRefusal(fileName) refuses it.</summary>
+		public static string GetRefusal(string? claimType,ClaimAttach claimAttach) {
+			if(IsEob(claimType,claimAttach) && IsSendableEob(claimAttach.ActualFileName)) {
+				return "";
+			}
+			return GetRefusal(claimAttach.ActualFileName);
+		}
+
+		///<summary>PRIMARY-EOB: the Warnings column's text for the claim's attachments: nothing about a secondary's primary EOB the API may send;
+		///"Attached EOB the OpenPMS API cannot send (.tif)" for one it cannot; the files it cannot print as GetWarning(list) names them (every file on
+		///a primary claim, every file that is not the EOB). The two parts are joined by a comma, as the column joins its warnings. File names are not
+		///shown.</summary>
+		public static string GetWarning(string? claimType,IEnumerable<ClaimAttach>? listClaimAttaches) {
+			if(listClaimAttaches==null) {
+				return "";
+			}
+			List<ClaimAttach> listEobsUnsendable=new List<ClaimAttach>();
+			List<ClaimAttach> listOthers=new List<ClaimAttach>();
+			foreach(ClaimAttach claimAttach in listClaimAttaches) {
+				if(!IsEob(claimType,claimAttach)) {
+					listOthers.Add(claimAttach);
+				}
+				else if(!IsSendableEob(claimAttach.ActualFileName)) {
+					listEobsUnsendable.Add(claimAttach);
+				}
+			}
+			List<string> listParts=new List<string>();
+			if(listEobsUnsendable.Count>0) {
+				string extensions=DescribeExtensions(listEobsUnsendable);
+				listParts.Add(listEobsUnsendable.Count==1 ? "Attached EOB the OpenPMS API cannot send ("+extensions+")"
+					: listEobsUnsendable.Count.ToString(CultureInfo.InvariantCulture)+" attached EOBs the OpenPMS API cannot send ("+extensions+")");
+			}
+			string warningOthers=GetWarning(listOthers);
+			if(warningOthers!="") {
+				listParts.Add(warningOthers);
+			}
+			return string.Join(",",listParts);
+		}
+
+		///<summary>The attachments' distinct extensions, "?" for none, comma separated.</summary>
+		private static string DescribeExtensions(IEnumerable<ClaimAttach> listClaimAttaches) {
+			return string.Join(", ",listClaimAttaches.Select(x => GetExtension(x.ActualFileName)).Select(x => x=="" ? "?" : x).Distinct());
+		}
+
 		///<summary>The Warnings column's text for the claim's attachments the API cannot print, or "": "Attached file the OpenPMS API cannot print
 		///(.pdf)", or the count and the extensions when there are several. File names are not shown (they may name the patient).</summary>
 		public static string GetWarning(IEnumerable<ClaimAttach>? listClaimAttaches) {
@@ -101,7 +196,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			if(listUnprintable.Count==0) {
 				return "";
 			}
-			string extensions=string.Join(", ",listUnprintable.Select(x => GetExtension(x.ActualFileName)).Select(x => x=="" ? "?" : x).Distinct());
+			string extensions=DescribeExtensions(listUnprintable);
 			if(listUnprintable.Count==1) {
 				return "Attached file the OpenPMS API cannot print ("+extensions+")";
 			}

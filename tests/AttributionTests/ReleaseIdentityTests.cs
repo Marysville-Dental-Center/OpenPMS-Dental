@@ -19,7 +19,7 @@ namespace AttributionTests {
 			"MySqlConnector","NAudio","Whisper.net",".NET libraries","Newtonsoft.Json","MimeKit","MailKit","MSAL.NET","SSH.NET","Bouncy Castle Cryptography","PDFsharp",
 			"MigraDoc","Helix Toolkit",".NET Community Toolkit","Direct Project","WeCantSpell.Hunspell","Hunspell en_US dictionary",
 			"Fluent UI System Icons",
-			"RDL Project","Google APIs Client Library for .NET","Microsoft Edge WebView2 SDK","TWAIN","PJSIP","Pearl API notice",
+			"RDL Project","Google APIs Client Library for .NET","Microsoft Edge WebView2 SDK","PDFium","TWAIN","PJSIP","Pearl API notice",
 			"HL7 CDA-core-xsl","AAFP CCR stylesheet","LOINC",
 		};
 
@@ -37,6 +37,8 @@ namespace AttributionTests {
 			"Health.Direct.Common.dll","Health.Direct.ResolverPlugins.dll","WeCantSpell.Hunspell.dll","RdlEngine.dll","RdlViewer.dll",
 			"Google.Apis.dll","Google.Apis.Auth.dll","Google.Apis.Core.dll","Google.Apis.Gmail.v1.dll",
 			"Microsoft.Web.WebView2.Core.dll","Microsoft.Web.WebView2.WinForms.dll","Microsoft.Web.WebView2.Wpf.dll","WebView2Loader.dll",
+			//PRIMARY-EOB: PDFium, the PDF renderer of Attach Images' EOB pages (bblanchon.PDFium.Win32).
+			"pdfium.dll",
 			//The WPF tooth chart's 3D helpers (TC-4): Helix Toolkit 3.1.2, the .NET Community Toolkit and System.ComponentModel.Annotations.
 			"HelixToolkit.dll","HelixToolkit.Geometry.dll","HelixToolkit.Maths.dll","HelixToolkit.Wpf.dll","CommunityToolkit.Common.dll",
 			"CommunityToolkit.Diagnostics.dll","CommunityToolkit.Mvvm.dll","System.ComponentModel.Annotations.dll",

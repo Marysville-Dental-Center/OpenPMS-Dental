@@ -372,6 +372,8 @@ namespace LibraryBindingTests {
 			//SCRIBE-0: Whisper.net for dictation (the business library's speech layer) and its Microsoft.Extensions.AI.Abstractions.
 			{ "Whisper.net",new[] { "lib/net10.0/Whisper.net.dll" } },
 			{ "Microsoft.Extensions.AI.Abstractions",new[] { "lib/net10.0/Microsoft.Extensions.AI.Abstractions.dll" } },
+			//PRIMARY-EOB: PDFium, the native x64 PDF renderer of Attach Images' EOB pages (runtimes/win-x64/native, copied flat by the win-x64 restore).
+			{ "bblanchon.PDFium.Win32",new[] { "runtimes/win-x64/native/pdfium.dll" } },
 		};
 
 		///<summary>Packages of the lock files that bring no library file, each with its reason. An entry here exempts the package from the binding

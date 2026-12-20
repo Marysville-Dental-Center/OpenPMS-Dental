@@ -276,6 +276,9 @@ $ThirdPartyFiles=[ordered]@{
 	#layer uses, and the Microsoft.Extensions.AI.Abstractions it depends on. Both MIT. Its native runtimes do not ship yet ($NotShippedFolders).
 	'Whisper.net.dll'='package:Whisper.net'
 	'Microsoft.Extensions.AI.Abstractions.dll'='package:Microsoft.Extensions.AI.Abstractions'
+	#PRIMARY-EOB (docs/specs/primary-eob-attach.md): PDFium, the PDF renderer that draws a primary EOB's PDF pages in Attach Images
+	#(OpenPmsDental/Misc/PdfPagePictures.cs). BSD-3-Clause; the package's runtimes\win-x64\native asset, built by pdfium-binaries' published CI.
+	'pdfium.dll'='package:bblanchon.PDFium.Win32'
 	#Packages of .NET's own libraries that are not part of the shared runtime, so a .NET 10 program carries them (S3b-3, S3b-4): their
 	#runtimes\win\lib\net10.0 files, the Windows implementations.
 	'System.DirectoryServices.AccountManagement.dll'='package:System.DirectoryServices.AccountManagement'
@@ -343,6 +346,7 @@ $RequiredReasons=[ordered]@{
 	'LICENSE-GPL-3.0.txt'='Open Dental''s code in the program is conveyed under the GNU GPL 3.0, whose section 4 asks for its text with every copy'
 	'LICENSE-GPL-2.0.txt'='Open Dental''s source files grant the GNU GPL "version 2 or later" and refer to its text'
 	'PdfSharp-gdi.dll'='every PDF the program makes or reads goes through it; it holds the AGPL licence check that PdfSharpSetup.Init satisfies'
+	'pdfium.dll'='Attach Images draws the pages of a primary EOB''s PDF with it (OpenPmsDental/Misc/PdfPagePictures.cs)'
 }
 
 #The source archive's name and top folder ({0}: the release version). It holds the repository at the release commit and every submodule
@@ -360,9 +364,9 @@ $SubmoduleArchivePaths=@{
 
 #Native files of the program folder: every apphost and native DLL is x64 (PE machine 0x8664, decision 19) and must not need the debug C
 #runtime, which may not be redistributed. WebView2Loader.dll is the WebView2 package's runtimes\win-x64\native asset: an x86 or arm64 loader
-#of the same package fails here.
+#of the same package fails here, and so does pdfium.dll, the PDFium package's runtimes\win-x64\native asset.
 $NativeFiles=@('OpenPmsDental.exe','ServiceManager.exe','UpdateFileCopier.exe','OpenPmsDentalDbSettings.exe','OpenPmsDentalUpdater.exe',
-	'OpenPmsDentalReleaseSigner.exe','Direct2dWrapper.dll','opms_sip.dll','WebView2Loader.dll')
+	'OpenPmsDentalReleaseSigner.exe','Direct2dWrapper.dll','opms_sip.dll','WebView2Loader.dll','pdfium.dll')
 #Files that are x86 whatever the program is (S3a-13): the 32-bit helper program loads vendor code that exists only as 32-bit code, so it stays
 #x86 when the program and everything else is x64. PE machine 0x14C, and for a managed file the CLR header's 32BITREQUIRED flag (an AnyCPU file
 #has machine 0x14C too, and would run as a 64-bit process on 64-bit Windows); the helper's .exe is a native x86 apphost (no CLR header), its

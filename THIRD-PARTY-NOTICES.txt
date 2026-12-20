@@ -322,6 +322,25 @@ Source:    https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.4314.35, th
            come from as it holds them (its .NET build of the managed files, and runtimes/win-x64/native for
            WebView2Loader.dll)
 
+--- Component: PDFium
+Files:     pdfium.dll (x64)
+Version:   PDFium of branch chromium/8206 (commit 9469fd74d12d2ed03cbbf600962d95cb032bf7b9), as built by the
+           pdfium-binaries project's release chromium/8206 (its commit eef255536b8752cbf8f71ea48e038a9e6d9e36f7);
+           NuGet package bblanchon.PDFium.Win32 161.0.8206
+Copyright: The PDFium Authors; the packaging: Benoit Blanchon
+License:   BSD 3-Clause License (PDFium); the pdfium-binaries build scripts and package: Apache License 2.0
+Source:    https://pdfium.googlesource.com/pdfium (branch chromium/8206, the commit above);
+           https://github.com/bblanchon/pdfium-binaries (release chromium/8206, the build that made the file);
+           https://www.nuget.org/packages/bblanchon.PDFium.Win32/161.0.8206, the NuGet package the file comes
+           from as it holds it (runtimes/win-x64/native/pdfium.dll)
+Note:      The PDF renderer that draws the pages of a primary insurance's EOB in Attach Images (PRIMARY-EOB,
+           docs/specs/primary-eob-attach.md). pdfium.dll also holds the libraries PDFium compiles in from its
+           third_party folder (among them FreeType, libjpeg-turbo, OpenJPEG, Little CMS, zlib, libpng, Abseil and
+           ICU), each under its own permissive license, whose texts are in that folder at the commit above.
+           Portions of this software are copyright (c) The FreeType Project (www.freetype.org). All rights
+           reserved. Apache License 2.0 is compatible with GNU GPL version 3 but not with version 2; the program
+           as distributed is conveyed under version 3 (see the top of this file).
+
 --- Component: TWAIN
 Files:     TWAINDSM.dll (x64 and x86), the TWAIN Working Group's data source manager, which the setup installs
            as a shared file into the 64-bit Windows system folder (x64) and the 32-bit one, SysWOW64 (x86, for

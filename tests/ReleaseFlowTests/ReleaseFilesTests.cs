@@ -199,6 +199,38 @@ namespace ReleaseFlowTests {
 			StringAssert.Contains(TestPaths.ReadSource("native","softphone","CMakeLists.txt"),"SharedAssemblyInfo.cs");
 		}
 
+		///<summary>PRIMARY-EOB (docs/specs/primary-eob-attach.md): pdfium.dll, the PDF renderer of Attach Images, is the x64 native asset of the
+		///PDFium package (bblanchon.PDFium.Win32, the version of Directory.Packages.props) that the program's win-x64 restore names, copied to the top
+		///of the output as it is; the program names the package with PrivateAssets all, so it does not flow into the projects that reference the
+		///program; tools\Build-Release.ps1 ships it from the package, x64, with its reason.</summary>
+		[TestMethod]
+		public void OutputFolder_HasPdfium_ThePackagesX64NativeAsset() {
+			string pathProject=Path.Combine(TestPaths.RepoRoot,"OpenPmsDental","OpenPmsDental.csproj");
+			ProjectFile projectFile=ProjectFile.Load(pathProject,"Debug","x64");
+			ProjectItem projectItemPackage=projectFile.GetPackageReference("bblanchon.PDFium.Win32");
+			Assert.IsNotNull(projectItemPackage,"OpenPmsDental names the PDFium package.");
+			Assert.AreEqual("all",projectItemPackage.GetMetadata("PrivateAssets"),"PDFium stays the program's own.");
+			Assert.AreEqual("161.0.8206",projectFile.GetPackageVersion("bblanchon.PDFium.Win32"));
+			string script=TestPaths.ReadSource("tools","Build-Release.ps1");
+			StringAssert.Contains(script,"'pdfium.dll'='package:bblanchon.PDFium.Win32'");
+			StringAssert.Contains(script,"'WebView2Loader.dll','pdfium.dll')");
+			StringAssert.Contains(TestPaths.ReadSource("THIRD-PARTY-NOTICES.txt"),"Files:     pdfium.dll (x64)");
+			string folder=Path.Combine(TestPaths.RepoRoot,"OpenPmsDental","bin","Debug");
+			if(!File.Exists(Path.Combine(folder,"OpenPmsDental.exe"))) {
+				BuildOutput.NotBuilt(@"OpenPmsDental\bin\Debug is not built. Build OpenPmsDental (Debug|x64) first.");
+			}
+			Dictionary<string,PackageFile> dictPackageFiles=NuGetFiles.ReadCopiedFiles(TestPaths.RepoRoot,Path.Combine(TestPaths.RepoRoot,"OpenPmsDental"));
+			Assert.IsNotNull(dictPackageFiles,"OpenPmsDental is built, so it is restored.");
+			Assert.IsTrue(dictPackageFiles.TryGetValue("pdfium.dll",out PackageFile packageFile),"pdfium.dll is a file of a package of the program.");
+			Assert.AreEqual("bblanchon.PDFium.Win32 161.0.8206 runtimes/win-x64/native/pdfium.dll",packageFile.Id+" "+packageFile.Version+" "+packageFile.Asset);
+			string pathOutput=Path.Combine(folder,"pdfium.dll");
+			Assert.IsTrue(File.Exists(pathOutput),"The output folder has pdfium.dll at its top.");
+			Assert.IsNotNull(packageFile.Path,packageFile+" is neither in the offline folder nor in the restore's global packages folder.");
+			CollectionAssert.AreEqual(File.ReadAllBytes(packageFile.Path),File.ReadAllBytes(pathOutput),"pdfium.dll is the file of "+packageFile+".");
+			Assert.AreEqual(0x8664,GetPeMachine(pathOutput),"pdfium.dll is x64, like OpenPmsDental.exe.");
+			Assert.IsFalse(Directory.Exists(Path.Combine(folder,"runtimes","win-x86")),"No x86 PDFium beside the program.");
+		}
+
 		[TestMethod]
 		public void OutputFolder_HasTheNativeRuntimeDlls() {
 			string folder=Path.Combine(TestPaths.RepoRoot,"OpenPmsDental","bin","Debug");
