@@ -8,6 +8,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using CodeBase;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.Globalization;
@@ -147,7 +148,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			if(claimPayment.CheckDate.Year>1880) {
 				listParts.Add(claimPayment.CheckDate.ToShortDateString());
 			}
-			listParts.Add(claimPayment.CheckAmt.ToString("c"));
+			listParts.Add(claimPayment.CheckAmt.ToStringNetFx("c"));
 			return Lans.g("PrimaryEobs","Primary EOB")+": "+string.Join(", ",listParts);
 		}
 

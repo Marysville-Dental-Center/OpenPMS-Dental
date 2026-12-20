@@ -203,31 +203,37 @@ namespace OpenPmsDentalBusiness {
 			return new RecordName(recordKind,num,name,name,isFound:false,isNamedByApi:isNamedByApi);
 		}
 
-		///<summary>NAMES-API (record-names.md, sections 4 and 8): the permission the window that shows the record checks, which the user needs to see the
-		///record by its name, as the OpenPMS API leaves its Name out: a patient or an account record (a claim, a payment), the Account module; a
-		///procedure, the Chart; an appointment, the Appointments module; a claim's delivery or mailing, ClaimSend; a clearinghouse, Setup. Null for a
-		///kind any user may see by its name.</summary>
-		public static EnumPermType? GetPermissionToSee(RecordKind recordKind) {
+		///<summary>NAMES-API (record-names.md, sections 4 and 8): the permissions, any one of which lets the user see the record by its name, the same
+		///as the OpenPMS API's (its record_names, API-Service e7af1a5): a claim or an ERA, ClaimView; a patient or a payment, the Account module; a
+		///procedure, the Chart, Treatment Plan or Account module; an appointment, the Appointments module; a delivery, ClaimSend or ClaimView; a
+		///mailing, ClaimSend; an insurance plan, the Family module, ClaimView or the Treatment Plan module; a carrier, the Family module or
+		///ClaimView. Empty for a kind any user may see by its name (a task, a task list, a provider, a user, a clearinghouse).</summary>
+		public static EnumPermType[] GetPermissionsToSee(RecordKind recordKind) {
 			switch(recordKind) {
-				case RecordKind.Patient:
 				case RecordKind.Claim:
+				case RecordKind.Era:
+					return new[] { EnumPermType.ClaimView };
+				case RecordKind.Patient:
 				case RecordKind.Payment:
-					return EnumPermType.AccountModule;
+					return new[] { EnumPermType.AccountModule };
 				case RecordKind.Procedure:
-					return EnumPermType.ChartModule;
+					return new[] { EnumPermType.ChartModule,EnumPermType.TPModule,EnumPermType.AccountModule };
 				case RecordKind.Appointment:
-					return EnumPermType.AppointmentsModule;
+					return new[] { EnumPermType.AppointmentsModule };
 				case RecordKind.Delivery:
+					return new[] { EnumPermType.ClaimSend,EnumPermType.ClaimView };
 				case RecordKind.Mailing:
-					return EnumPermType.ClaimSend;
-				case RecordKind.Clearinghouse:
-					return EnumPermType.Setup;
+					return new[] { EnumPermType.ClaimSend };
+				case RecordKind.InsPlan:
+					return new[] { EnumPermType.FamilyModule,EnumPermType.ClaimView,EnumPermType.TPModule };
+				case RecordKind.Carrier:
+					return new[] { EnumPermType.FamilyModule,EnumPermType.ClaimView };
 				default:
-					return null;
+					return new EnumPermType[0];
 			}
 		}
 
-		///<summary>NAMES-API: the names the program read, with each record the user may not see (GetPermissionToSee, asked through funcIsAuthorized)
+		///<summary>NAMES-API: the names the program read, with each record the user may not see (GetPermissionsToSee, any one asked through funcIsAuthorized)
 		///named by its kind alone. NAMES-WITHHELD: also each record of a clinic the user is restricted from (its ClinicNum not 0 and not in
 		///enumerableClinicNumsSeen; null, no clinic restriction: GetClinicNumsSeen), as the OpenPMS API withholds it. A name the OpenPMS API gave
 		///is kept: the API has applied its own rule.</summary>
@@ -242,14 +248,14 @@ namespace OpenPmsDentalBusiness {
 					recordNameBookSeen.Add(recordName);
 					continue;
 				}
-				bool isSeen=true;
-				EnumPermType? enumPermType=GetPermissionToSee(recordName.Kind);
-				if(enumPermType!=null) {
-					if(!dictAuthorized.TryGetValue(enumPermType.Value,out isSeen)) {
-						isSeen=funcIsAuthorized(enumPermType.Value);
-						dictAuthorized[enumPermType.Value]=isSeen;
+				EnumPermType[] arrayPermTypes=GetPermissionsToSee(recordName.Kind);
+				bool isSeen=arrayPermTypes.Length==0 || arrayPermTypes.Any(x => {//any one of them is enough, as the API's rule
+					if(!dictAuthorized.TryGetValue(x,out bool isAuthorized)) {
+						isAuthorized=funcIsAuthorized(x);
+						dictAuthorized[x]=isAuthorized;
 					}
-				}
+					return isAuthorized;
+				});
 				if(isSeen && hashSetClinicNumsSeen!=null && recordName.ClinicNum!=null && recordName.ClinicNum.Value!=0
 					&& !hashSetClinicNumsSeen.Contains(recordName.ClinicNum.Value))
 				{
@@ -295,7 +301,7 @@ namespace OpenPmsDentalBusiness {
 			else if(which!="") {
 				listFull.Add(which);
 			}
-			listFull.Add(claimNameFacts.ClaimFee.ToString("c",CultureInfo.CurrentCulture));
+			listFull.Add(claimNameFacts.ClaimFee.ToStringNetFx("c",CultureInfo.CurrentCulture));
 			string status=GetClaimStatusText(claimNameFacts);
 			if(status!="") {
 				listFull.Add(status);
@@ -392,7 +398,7 @@ namespace OpenPmsDentalBusiness {
 			if(patientName!="") {
 				listParts.Add(patientName);
 			}
-			listParts.Add(amount.ToString("c",CultureInfo.CurrentCulture));
+			listParts.Add(amount.ToStringNetFx("c",CultureInfo.CurrentCulture));
 			if(datePay.Year>1880) {
 				listParts.Add(datePay.ToShortDateString());
 			}

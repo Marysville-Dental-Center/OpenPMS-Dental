@@ -205,8 +205,11 @@ record of clinic 0 is everyone's. With clinics off (`EasyNoClinics`, or no clini
   `RecordNameBook` as it is (`RecordNames.GetFromApi`: the same name in the list and the details, the subject without its leading words, "a
   deleted ..." not opened) and reads only the others, so a list the API names reads nothing from the practice database. The others are read
   by `RecordNameReader.ReadAsSeen`: the program's names, with a record the user may not see named by its kind alone ("the claim", not opened;
-  `RecordNames.GetPermissionToSee` and `HideUnseen`): a patient, a claim or a payment, the Account module; a procedure, the Chart; an
-  appointment, the Appointments module; a delivery or a mailing, ClaimSend; a clearinghouse, Setup. A double-click opens by `Kind` and
+  `RecordNames.GetPermissionsToSee` and `HideUnseen`), with the OpenPMS API's permissions, any one of which is enough (its `record_names`,
+  API-Service e7af1a5): a claim or an ERA, ClaimView; a patient or a payment, the Account module; a procedure, the Chart, Treatment Plan or
+  Account module; an appointment, the Appointments module; a delivery, ClaimSend or ClaimView; a mailing, ClaimSend; an insurance plan, the
+  Family module, ClaimView or the Treatment Plan module; a carrier, the Family module or ClaimView; a task, a task list, a provider, a user or
+  a clearinghouse, any user. A double-click opens by `Kind` and
   `Num` as before (a procedure the API named finds its patient when it opens).
 - **A withheld name and the clinic rule (0.5.1, section 8):** the client is pinned to the specification 78577c9, so a reference carries
   `Withheld` (`ApiRecordReference.Withheld`, `ProblemReferencesItem.Withheld`), kept as `RecordReference.IsWithheld`, which drops any name

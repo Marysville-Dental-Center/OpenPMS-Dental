@@ -232,16 +232,24 @@ namespace OpenPmsApi.Tests {
 
 		[TestMethod]
 		public void HiddenRecord_NoApiName_ByItsKindAlone_NotOpened() {
-			Assert.AreEqual(EnumPermType.AccountModule,RecordNames.GetPermissionToSee(RecordKind.Claim));
-			Assert.AreEqual(EnumPermType.AccountModule,RecordNames.GetPermissionToSee(RecordKind.Patient));
-			Assert.AreEqual(EnumPermType.ClaimSend,RecordNames.GetPermissionToSee(RecordKind.Delivery));
-			Assert.IsNull(RecordNames.GetPermissionToSee(RecordKind.Task));
+			//The OpenPMS API's record_names permissions (API-Service e7af1a5): any one of them is enough.
+			CollectionAssert.AreEqual(new[] { EnumPermType.ClaimView },RecordNames.GetPermissionsToSee(RecordKind.Claim));
+			CollectionAssert.AreEqual(new[] { EnumPermType.AccountModule },RecordNames.GetPermissionsToSee(RecordKind.Patient));
+			CollectionAssert.AreEqual(new[] { EnumPermType.ChartModule,EnumPermType.TPModule,EnumPermType.AccountModule },
+				RecordNames.GetPermissionsToSee(RecordKind.Procedure));
+			CollectionAssert.AreEqual(new[] { EnumPermType.ClaimSend,EnumPermType.ClaimView },RecordNames.GetPermissionsToSee(RecordKind.Delivery));
+			CollectionAssert.AreEqual(new[] { EnumPermType.FamilyModule,EnumPermType.ClaimView,EnumPermType.TPModule },
+				RecordNames.GetPermissionsToSee(RecordKind.InsPlan));
+			Assert.AreEqual(0,RecordNames.GetPermissionsToSee(RecordKind.Task).Length);
+			Assert.AreEqual(0,RecordNames.GetPermissionsToSee(RecordKind.Clearinghouse).Length);
 			List<EnumPermType> listAsked=new List<EnumPermType>();
 			RecordNameBook recordNameBook=RecordNames.HideUnseen(Book(),x => {
 				listAsked.Add(x);
-				return x!=EnumPermType.AccountModule;
+				return x!=EnumPermType.AccountModule && x!=EnumPermType.ClaimView;
 			});
-			Assert.AreEqual(1,listAsked.Count,"each permission asked once");
+			CollectionAssert.AreEquivalent(new[] { EnumPermType.ClaimView,EnumPermType.AccountModule },listAsked,"each permission asked once");
+			Assert.IsTrue(RecordNames.HideUnseen(Book(),x => x==EnumPermType.ClaimView).Get(RecordKind.Claim,1234)!.IsFound,
+				"a claim needs ClaimView, not the Account module");
 			RecordName recordNameClaim=recordNameBook.Get(RecordKind.Claim,1234)!;
 			Assert.AreEqual("the claim",recordNameClaim.Full);
 			Assert.AreEqual("the patient",recordNameBook.Get(RecordKind.Patient,2)!.Full);
@@ -315,8 +323,11 @@ namespace OpenPmsApi.Tests {
 			Assert.IsTrue(recordNameBookAll.GetAll().All(x => x.IsFound),"no restriction: every name shown");
 			StringAssert.StartsWith(RecordNames.HideUnseen(BookWithClinics(),x => true,new long[] { 3 }).Get(RecordKind.Delivery,12)!.Full,
 				"the delivery of the claim of Sampleton, Alex");
-			Assert.AreEqual("the procedure",RecordNames.HideUnseen(BookWithClinics(),x => x!=EnumPermType.ChartModule,new long[] { 4 })
+			Func<EnumPermType,bool> funcNoProcedureWindow=x => x!=EnumPermType.ChartModule && x!=EnumPermType.TPModule && x!=EnumPermType.AccountModule;
+			Assert.AreEqual("the procedure",RecordNames.HideUnseen(BookWithClinics(),funcNoProcedureWindow,new long[] { 4 })
 				.Get(RecordKind.Procedure,55)!.Full,"the permission still applies in the user's clinic");
+			StringAssert.StartsWith(RecordNames.HideUnseen(BookWithClinics(),x => x!=EnumPermType.ChartModule,new long[] { 4 })
+				.Get(RecordKind.Procedure,55)!.Full,"the procedure D2391","any one of the procedure's permissions is enough");
 			RecordNameBook recordNameBookApi=new RecordNameBook();
 			recordNameBookApi.Add(RecordNames.GetFromApi(new RecordReference(RecordKind.Claim,1234,"claim 1234",NameApiClaim))!);
 			Assert.AreEqual(NameApiClaim,RecordNames.HideUnseen(recordNameBookApi,x => true,new long[] { 4 }).Get(RecordKind.Claim,1234)!.Full,
