@@ -43,11 +43,12 @@ namespace OpenPmsDentalBusiness.Api {
 		}
 
 		///<summary>The line for the log: operation, status, code and request ID, and the names of the fields refused (FB-4h, the first ten; never
-		///their messages, which could quote a value); never a token, a body, a detail or a path.</summary>
+		///their messages, which could quote a value), each with the API's code when it gave one ("Claim.ClinicNum:invalid_key"; a code is of a-z0-9_,
+		///ApiTransport.GetFieldErrors); never a token, a body, a detail or a path.</summary>
 		public string ToLogLine() {
 			return OperationId+": status="+Status+" code="+(Code==""?"-":Code)+(EndedReason==""?"":" reason="+EndedReason)
 				+" request="+(RequestId==""?"-":RequestId)
-				+(FieldErrors.Count==0 ? "" : " fields="+string.Join(",",FieldErrors.Take(10).Select(x => x.Field))+(FieldErrors.Count>10 ? ",..." : ""))
+				+(FieldErrors.Count==0 ? "" : " fields="+string.Join(",",FieldErrors.Take(10).Select(x => x.Code=="" ? x.Field : x.Field+":"+x.Code))+(FieldErrors.Count>10 ? ",..." : ""))
 				+" ("+GetType().Name+")";
 		}
 	}

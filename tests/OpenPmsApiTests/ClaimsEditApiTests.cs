@@ -165,6 +165,8 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("a key, or null",ex.FieldErrors[0].Message);
 			Assert.AreEqual("invalid_key",ex.FieldErrors[0].Code);
 			Assert.AreEqual("",ex.FieldErrors[1].Code);
+			StringAssert.Contains(ex.ToLogLine()," fields=Claim.ReferringProv:invalid_key,Claim.ClinicNum (","The log names each field with its code when it has one.");
+			Assert.IsFalse(ex.ToLogLine().Contains("a key, or null"),"Never a field error's message.");
 		}
 
 		[TestMethod]

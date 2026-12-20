@@ -250,7 +250,8 @@ them either.
   index is counted from 1 and its parts are joined with ">"; a part that ends in `Num` reads as "... number", a name in capitals is split
   into words (`DateService`: "Date service"). The first five fields, then how many more. The FB-4e handler uses the same lines.
 - **The log line** (`ApiException.ToLogLine`) adds the refused fields' names (never their reasons, which the API writes and could quote a
-  value): `fields=Procedures[0].Procedure.AptNum,...`, the first ten.
+  value): `fields=Procedures[0].Procedure.AptNum,...`, the first ten, each with the API's code when it gave one
+  (`Claim.ClinicNum:invalid_key`, asked for by the OpenPMS API's session).
 - This shows what the API found; the request the program sent is fixed where a refusal shows it was the program's mistake, as FB-4e did for
   Treatment Plan.
 

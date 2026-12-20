@@ -343,7 +343,7 @@ written, 3.11); the second keeps what this build does not know (a newer server's
 sending switch (a job's `Settings` is already a `JsonElement` in the generated `WorkflowJob`, so jobs are read typed). (3) `ApiException`
 carries the problem's field errors (`Problem.errors`: at most 50, each field name of at most 200 characters of `A-Za-z0-9_.[]`, its message
 cleaned and cut to 300, and its code when of at most 40 characters of `a-z0-9_`), for the message shown;
-they are never logged. Typed classes stay the rule for everything else. One fix in
+the log names the fields and codes only, never their messages (`ApiException.ToLogLine`, FB-4h). Typed classes stay the rule for everything else. One fix in
 `ApiConnection.GetSession`: the session is opened outside the connection's lock (opening is network I/O, up to the time-out against a server
 that is down, and log off takes the same lock on the UI thread), with a sign-in generation number, so an open that started before a log off
 cannot leave a session for the next user.
