@@ -2303,7 +2303,8 @@ don't release yet". The owner chose pictures of the pages ("Click page pictures"
 (Recommended)"); the design is [primary-eob-attach.md](../specs/primary-eob-attach.md). Asked whether a bulk check's secondary claims
 need a stopgap until 0.5.1 (they wait on the work list until then), the owner: "No, just get all done then deploy at once". So the
 build follows its mocks without a separate review, and the owner approves the built gallery with release 0.5.1, which is deployed in one
-step.
+step. The release was approved with the galleries
+([G-PRIMARY-EOB and G-PROC-ATTACH-UX approved; release 0.5.1](#g-primary-eob-and-g-proc-attach-ux-approved-release-051-2026-12-19)).
 
 ## G-PRIMARY-EOB and G-PROC-ATTACH-UX approved; release 0.5.1 (2026-12-19)
 
@@ -2312,6 +2313,10 @@ green). Shown both galleries on one page, before and after at 100% and 150%, wit
 does not highlight the row the lower half shows; the grid's text is small at 150%, as before), and asked, as a card, to approve both and
 release 0.5.1 (the version, the tag and build, the commit to the API session, both installed together), the owner chose "Approve and
 release". The galleries' rows are in approved.tsv (G-PRIMARY-EOB at 2aa7fba88, G-PROC-ATTACH-UX at 26224aeac).
+
+Release 0.5.1 holds everything built since 0.5: the staff's follow-up FB-4e, NAMES (with NAMES-API and NAMES-WITHHELD), ALERT-OPEN,
+PRIMARY-EOB with PDFium, and PROC-ATTACH-UX. No fork migration step (the level stays 2026121651); the program and the OpenPMS API
+(specification `78577c9`, service `e7af1a5`) deploy the same evening ([v0.5.1.md](../release-notes/v0.5.1.md)).
 
 ## pdfium.dll carries Microsoft's C runtime linked in (2026-12-19)
 

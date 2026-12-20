@@ -10,7 +10,7 @@ Every document of Open PMS - Dental, by who reads it. Start with the [how-to gui
 | [specs/](#specs-designs-and-plans) | Contributors | What each feature does and why, and the plans of the big moves |
 | [decisions/](#decisions-the-owners-answers) | Everyone | The owner's decisions, with dates and the owner's words |
 | [reports/](reports/README.md) | Everyone | Audits, validation runs and dated reviews, as they were |
-| [release-notes/](release-notes/) | Everyone | What each release changed: the current release, [v0.5.md](release-notes/v0.5.md); what `main` has since, [next.md](release-notes/next.md) |
+| [release-notes/](release-notes/) | Everyone | What each release changed: the current release, [v0.5.1.md](release-notes/v0.5.1.md); what `main` has since, [next.md](release-notes/next.md) |
 | [port-notes/](port-notes/) | Contributors | One note per package: what changed, the tests, the review |
 | [screenshots/](screenshots/README.md) | Contributors | The pictures in these documents and how they are made |
 

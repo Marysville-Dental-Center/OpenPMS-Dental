@@ -301,8 +301,19 @@ API keeps the releases and sends the messages; the program is where providers an
 
 ## Done in the next version
 
-Built after 0.5 (tagged on 2026-12-18); the release notes collect them in [release-notes/next.md](release-notes/next.md).
+Built after 0.5.1 (tagged on 2026-12-19); the release notes collect them in [release-notes/next.md](release-notes/next.md). Nothing yet.
 
+## Released in 0.5.1
+
+Released on 2026-12-19, with the OpenPMS API service OpenPMS-Dental-API-Service `e7af1a5` (specification `78577c9`); what each one
+changes is in [release-notes/v0.5.1.md](release-notes/v0.5.1.md).
+
+- **FB-4e, the staff's follow-up after 0.5** (done, [port note FB-4](port-notes/FB-4.md#fb-4e-the-staffs-follow-up-after-05)): Treatment
+  Plan no longer closes the program, no failed OpenPMS API request does, the tooth chart grows as far as the screen allows, and group
+  notes' menus ([design](specs/fb4-revisions.md#8-fb-4e-the-staffs-follow-up)).
+- **NAMES** (done, [port note](port-notes/NAMES.md)): records named the way staff know them in alerts, the Workflow window and the
+  program's messages, the OpenPMS API naming them in its alerts, run items and refusals, and a name withheld shown by its kind
+  ([design](specs/record-names.md)).
 - **ALERT-OPEN** (done, [port note](port-notes/ALERT-OPEN.md)): the Alerts window's tabs by what to do, alerts that open a setup window,
   an appointment or a patient, and the details' line breaks kept ([design](specs/alert-open-targets.md)).
 - **PRIMARY-EOB** (done, [port note](port-notes/PRIMARY-EOB.md)): a secondary claim's primary EOB pages picked in Attach Images from
