@@ -2526,6 +2526,13 @@ the API's session: "I want those 3 features to be in before the release" (the AP
 and the payer's history); asked here whether program 0.5.2 waits for PAYER-FREQ too, so it ships with SEAT-DATE: "Both in 0.5.2".
 0.5.2 is released after both are built, their galleries approved and one full test run, with the API release that has all three.
 
+## G-NAMES2 approved (2026-12-20)
+
+After the link to the gallery, on a card that quoted a task's text named in full ("Call Sampleton, Alex, Patient #1 about the claim of
+Sampleton, Alex, 06/30/2026, Example Dental Benefits (primary), $168.00, Sent 07/01/2026 (claim #1)") and offered a shorter form: "Approve
+as drawn (Recommended)". G-NAMES2, names in place of numbers where staff look ([port note NAMES-2](../port-notes/NAMES-2.md), f2d26a7b8):
+its 14 after pictures are rows of approved.tsv. The CRM contact window (WPF) is drawn when the desktop session is connected.
+
 ## Standing rule: names where staff look, ids where Claude reads (2026-12-20)
 
 After the NAMES-2 answers: "Things that staff see directly should have names, and IDs are too opaque to understand for staff. But for

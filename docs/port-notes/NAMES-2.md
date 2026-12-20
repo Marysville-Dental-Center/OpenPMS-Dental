@@ -78,7 +78,7 @@ after) draws Edit Task, Edit Task Note, the task history, the adjustment picker,
 events at 100% and 150% on the fictional practice; the same file builds on the tree before NAMES-2 for the before pictures. The audit
 fixed two findings before the owner: Edit Etrans' claim was cut in its box, and a copied task's history quoted the original's stored
 words. The Audit Trail has no pictures (it shows its entries as stored). Not drawn: the ERA windows (they need an 835) and the CRM
-contact window (WPF, which needs a connected desktop). Not approved yet; no rows of approved.tsv.
+contact window (WPF, which needs a connected desktop). Approved by the owner on 2026-12-20 ("Approve as drawn"): its 14 after pictures are rows of approved.tsv.
 
 ## Tests
 
