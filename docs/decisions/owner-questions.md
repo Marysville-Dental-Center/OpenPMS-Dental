@@ -2526,6 +2526,14 @@ the API's session: "I want those 3 features to be in before the release" (the AP
 and the payer's history); asked here whether program 0.5.2 waits for PAYER-FREQ too, so it ships with SEAT-DATE: "Both in 0.5.2".
 0.5.2 is released after both are built, their galleries approved and one full test run, with the API release that has all three.
 
+## Standing rule: names where staff look, ids where Claude reads (2026-12-20)
+
+After the NAMES-2 answers: "Things that staff see directly should have names, and IDs are too opaque to understand for staff. But for
+things like audit trail, mostly is consumed by you, Claude. Those can be IDs. Keep this as a rule." It refines the common rule "Staff see
+records by what they recognise, not internal numbers" of the same day: text staff see directly (screens, tasks, alerts, Workflow,
+messages, printouts for staff) names the record; records read mostly by Claude or by tools (the Audit Trail, logs) store and may show ids,
+and need not be named on display.
+
 ## G-PAYER-FREQ approved; a frequency limit's $0 shows in both modes; task boxes show names (2026-12-20)
 
 After the link to the gallery, on cards: "Approve (Recommended)". G-PAYER-FREQ, the payer's history before a visit in Edit Appointment,
