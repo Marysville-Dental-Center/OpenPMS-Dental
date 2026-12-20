@@ -112,11 +112,17 @@ refusal follow it:
 
 ## 5. To settle with the API's specification
 
-Asked of the OpenPMS API's specification session on 2026-12-19; the answers go here before the build:
+Asked of the OpenPMS API's specification session on 2026-12-19, and answered the same day (API-Service `92a3811`):
 
-1. Several `PrimaryEOB_` attachments on one secondary (two payments) are all sent, in the order attached?
-2. A PDF made from picked pages is taken as it is?
-3. With an EOB attached, the API does not also add its own (the ERA or a scan), so the payer does not get it twice?
+1. Several `PrimaryEOB_` attachments on one secondary (two payments) are all sent, in the order they were attached (`ClaimAttachNum`),
+   merged into one PDF.
+2. A PDF made from picked pages is sent as it is; any PDF with at least one page is.
+3. Once any attachment matches the rule, the API uses only what is attached (no ERA or scan of its own), so nothing is sent twice. The
+   attachment's `claimattach.created` event starts a run that sends the waiting secondary and closes its work-list item.
+
+The work-list item (`claim_primary_eob.{n}`, "Attach the primary insurance's EOB to a secondary claim") says which case it is: with no ERA
+and no scan, to scan the EOB into the primary claim's insurance payment; for a bulk check, to click **Open** and then **Primary EOB** in
+Edit Claim and pick this patient's pages.
 
 ## Mocks
 
