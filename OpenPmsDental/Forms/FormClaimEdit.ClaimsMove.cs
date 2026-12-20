@@ -87,7 +87,7 @@ namespace OpenPmsDental {
 				dictClaimProcs[claimProc.ClaimProcNum].ClinicNum=_claim.ClinicNum;//ClaimProcs.UpdateClinicNumForClaim
 			}
 			if(!ClaimsEditRouted.SaveClaim(_claim,_listClaimValCodeLogs,_claimCondCodeLog,dictClaimProcs.Values.ToList(),_dictImageTypesPending,
-				ClaimsApiQuestionL.Ask,out string errorText,isNew:IsNew && _isOkSave))
+				ClaimsApiQuestionL.Ask,out string errorText,out _eTagSaved,isNew:IsNew && _isOkSave))
 			{
 				if(errorText!="") {
 					MessageBox.Show(this,errorText);

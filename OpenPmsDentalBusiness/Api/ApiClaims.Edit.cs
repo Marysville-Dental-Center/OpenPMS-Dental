@@ -24,6 +24,13 @@ namespace OpenPmsDentalBusiness.Api {
 		///context (CLAIMS-MOVE-13, S12): ContextNextInsuranceRecalc for Edit Claim's OK recalculating the next insurance's claims; null for the
 		///save as published.
 		public static Claim? SaveClaimEdit(long claimNum,JsonObject jsonObjectSave,Func<ApiQuestion,string?> funcAsk,string? context=null) {
+			ApiResponse<Claim>? apiResponse=SaveClaimEditAnswered(claimNum,jsonObjectSave,funcAsk,context);
+			return apiResponse==null ? null : (apiResponse.Value ?? new Claim());
+		}
+
+		///<summary>SaveClaimEdit with the whole answer, its ETag among it (SEAT-DATE-2: Edit Claim's seat buttons make their call with the ETag the
+		///save answered, section 9). Null when staff cancelled a question. Throws ApiException.</summary>
+		public static ApiResponse<Claim>? SaveClaimEditAnswered(long claimNum,JsonObject jsonObjectSave,Func<ApiQuestion,string?> funcAsk,string? context=null) {
 			string eTag=GetClaimETag(claimNum);
 			return SendAnswering(dictAnswers => {
 				JsonObject jsonObjectBody=(JsonObject)jsonObjectSave.DeepClone();
@@ -35,7 +42,7 @@ namespace OpenPmsDentalBusiness.Api {
 					jsonObjectBody["Answers"]=jsonObjectAnswers;
 				}
 				return Send<Claim>(new ApiCall(ApiOperations.SaveClaimEdit) { PathValues=PathClaim(claimNum),IfMatch=eTag,Body=jsonObjectBody,
-					Query=QueryContext(context) }).Value ?? new Claim();
+					Query=QueryContext(context) });
 			},funcAsk);
 		}
 

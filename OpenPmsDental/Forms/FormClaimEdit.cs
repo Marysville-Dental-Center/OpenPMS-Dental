@@ -417,6 +417,7 @@ namespace OpenPmsDental{
 			}
 			Lock_Init(isReadOnlyAlready:_isNotAuthorized || _isClinicHidden);//FB-2d-1 part C: one person at a time
 			Delivery_Init();//CH-DELIVERY: the Delivery row of a claim sent through the OpenPMS API, read off the UI thread
+			Seat_Init();//SEAT-DATE-2: the strip of a claim waiting for its seat, read off the UI thread
 		}
 
 		private void SetBounds(){

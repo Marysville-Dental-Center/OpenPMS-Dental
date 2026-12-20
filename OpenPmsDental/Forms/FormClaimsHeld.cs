@@ -8,7 +8,9 @@
 // (docs/specs/clearinghouse-followups.md, section 10): Failed has Retry, Retry by Mail and Retry by Fax (shown when the payer's fax channel takes
 // claims), each asking first with the delivery read again (OpenPmsApiClaimsToSend.Retry.cs). CH-AUTO-2 (docs/specs/clearinghouse-automation-program.md,
 // part C): the Alerts window's Open on a work-list entry opens the window on the delivery's row (Held or Failed, DeliveryNumShown) or the mailing's
-// (To mail, MailingNumShown), or says the entry no longer waits here (OpenPmsApiClaimsToSend.WorkList.cs).
+// (To mail, MailingNumShown), or says the entry no longer waits here (OpenPmsApiClaimsToSend.WorkList.cs). SEAT-DATE-2 (docs/specs/seat-date-claims.md,
+// section 3): Waiting for Seat, the claims the OpenPMS API keeps until their procedures' seat (listClaimSeatHolds), with Open, Keep Waiting and Send
+// on Prep Date; in the Show box only when the API serves the feature ClaimSeatDate with the claims area (ClaimsSeatDate).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -29,9 +31,11 @@ namespace OpenPmsDental {
 		private const int INDEX_HELD=0;
 		private const int INDEX_MAIL=1;
 		private const int INDEX_FAILED=2;
+		private const int INDEX_SEAT=3;
 		private ClearinghouseApiClient? _clearinghouseApiClient;
 		private List<HeldClaimRow> _listRows=new List<HeldClaimRow>();
 		private List<MailingRow> _listMailingRows=new List<MailingRow>();
+		private List<SeatHoldRow> _listSeatRows=new List<SeatHoldRow>();
 		///<summary>API-EVENTS: the read again on an event while the window is open; null when the stream does not run.</summary>
 		private ApiEventRefresh<int,ClaimsToSendRead>? _apiEventRefresh;
 		private readonly List<ApiEventSubscription> _listApiEventSubscriptions=new List<ApiEventSubscription>();
@@ -60,6 +64,9 @@ namespace OpenPmsDental {
 			comboShow.Items.Add(Lan.g(this,"Held"));
 			comboShow.Items.Add(Lan.g(this,"To mail"));
 			comboShow.Items.Add(Lan.g(this,"Failed"));
+			if(ApiClaims.IsSeatDateServedKept()) {//SEAT-DATE-2, section 7
+				comboShow.Items.Add(Lan.g(this,"Waiting for Seat"));
+			}
 			comboShow.SelectedIndex=INDEX_HELD;
 			comboLabels.Items.Add(Lan.g(this,"With each packet"));
 			comboLabels.Items.Add(Lan.g(this,"On a label sheet"));
@@ -69,7 +76,7 @@ namespace OpenPmsDental {
 		}
 
 		private void FormClaimsHeld_Load(object sender,EventArgs e) {
-			if(ViewStart!=ClaimsToSendView.Held) {
+			if(ViewStart!=ClaimsToSendView.Held && (int)ViewStart<comboShow.Items.Count) {
 				comboShow.SelectedIndex=(int)ViewStart;//ClaimsToSendView is in the order of the Show box
 				FillInfo();
 			}
@@ -144,7 +151,7 @@ namespace OpenPmsDental {
 		///<summary>On the UI thread: a read again of what is shown, when the event is about it (deliveries for Held and Failed, mailings for To mail).
 		///</summary>
 		private void RequestEventRead(bool isMailEvent) {
-			if(IsDisposed || IsMailShown()!=isMailEvent) {
+			if(IsDisposed || IsMailShown()!=isMailEvent || IsSeatShown()) {
 				return;
 			}
 			_apiEventRefresh?.Request(comboShow.SelectedIndex);
@@ -207,6 +214,10 @@ namespace OpenPmsDental {
 			return comboShow.SelectedIndex==INDEX_MAIL;
 		}
 
+		private bool IsSeatShown() {
+			return comboShow.SelectedIndex==INDEX_SEAT;
+		}
+
 		private ClearinghouseApiClient GetClient() {
 			_clearinghouseApiClient??=OpenPmsApiClaimsToSend.CreateClient();
 			return _clearinghouseApiClient;
@@ -217,13 +228,18 @@ namespace OpenPmsDental {
 		private void FillInfo() {
 			bool isFailed=IsFailedShown();
 			bool isMail=IsMailShown();
+			bool isSeat=IsSeatShown();
 			if(isMail) {
 				labelInfo.Text=Lan.g(this,OpenPmsApiClaimsToSend.MessageMailInfo);
+			}
+			else if(isSeat) {
+				labelInfo.Text=Lan.g(this,ClaimsSeatDate.TextViewInfo);
 			}
 			else {
 				labelInfo.Text=Lan.g(this,isFailed ? OpenPmsApiClaimsToSend.MessageFailedInfo : OpenPmsApiClaimsToSend.MessageHeldInfo);
 			}
-			panelSend.Visible=!isMail && !isFailed;
+			panelSend.Visible=!isMail && !isFailed && !isSeat;
+			panelSeat.Visible=isSeat;
 			panelRetry.Visible=isFailed;
 			panelMail.Visible=isMail;
 			gridMain.SelectionMode=isMail ? GridSelectionMode.MultiExtended : GridSelectionMode.OneRow;
@@ -244,6 +260,10 @@ namespace OpenPmsDental {
 			_isReadOk=false;
 			if(IsMailShown()) {
 				RefreshMailingRows();
+				return;
+			}
+			if(IsSeatShown()) {
+				RefreshSeatRows();
 				return;
 			}
 			string state=IsFailedShown() ? ClearinghouseApiClient.StateFailed : ClearinghouseApiClient.StateHeld;
@@ -316,6 +336,113 @@ namespace OpenPmsDental {
 			_isReadOk=error=="";
 			FillMailingGrid(OpenPmsApiClaimsToSend.GetMailingRows(listMailings,OpenPmsApiClaimsToSend.GetPatientNamesFromDb,
 				OpenPmsApiClaimsToSend.GetCarrierNamesFromDb));
+		}
+
+		///<summary>SEAT-DATE-2: reads the claims waiting for their seat (the clinic's, when one is shown) and fills the grid; a failure is shown and
+		///leaves the grid empty.</summary>
+		private void RefreshSeatRows() {
+			List<ClaimSeatHoldListItem> listItems=new List<ClaimSeatHoldListItem>();
+			string error="";
+			long? clinicNum=ClinicNum;
+			ProgressWin progressWin=new ProgressWin();
+			progressWin.StartingMessage=Lan.g(this,"Reading the claims from the OpenPMS API...");
+			progressWin.ActionMain=() => {
+				try {
+					listItems=ApiClaims.ListClaimSeatHolds(ApiClaims.SeatHoldWaiting,clinicNum);
+				}
+				catch(ApiException ex) {
+					ApiLog.Write("SEAT-DATE: listClaimSeatHolds failed: "+ex.ToLogLine());
+					error=ClaimsSeatDate.GetRefusalText(ex);
+				}
+			};
+			progressWin.ShowDialog();
+			if(progressWin.IsCancelled) {
+				return;
+			}
+			if(error!="") {
+				MessageBox.Show(this,error);
+			}
+			_isReadOk=error=="";
+			FillSeatGrid(ClaimsSeatDate.GetRows(listItems,OpenPmsApiClaimsToSend.GetPatientNamesFromDb,x => Procedures.GetManyProc(x,false),DateTime.Today,
+				(ToothNumberingNomenclature)PrefC.GetInt(PrefName.UseInternationalToothNumbers),x => Lan.g(this,x)));
+		}
+
+		///<summary>SEAT-DATE-2: fills the grid with the claims waiting for their seat (the gallery passes its fictional rows here).</summary>
+		private void FillSeatGrid(List<SeatHoldRow> listRows) {
+			_listSeatRows=listRows;
+			gridMain.BeginUpdate();
+			gridMain.Title=Lan.g(this,"Claims Waiting for Seat");
+			gridMain.Columns.Clear();
+			gridMain.Columns.Add(new GridColumn(Lan.g(gridMain.TranslationName,"Patient"),150));
+			gridMain.Columns.Add(new GridColumn(Lan.g(gridMain.TranslationName,"Prepared"),80,HorizontalAlignment.Center));
+			gridMain.Columns.Add(new GridColumn(Lan.g(gridMain.TranslationName,"What"),180){ IsWidthDynamic=true });
+			gridMain.Columns.Add(new GridColumn(Lan.g(gridMain.TranslationName,"Seat booked"),90,HorizontalAlignment.Center));
+			gridMain.Columns.Add(new GridColumn(Lan.g(gridMain.TranslationName,"Days waiting"),90,HorizontalAlignment.Right));
+			gridMain.Columns.Add(new GridColumn(Lan.g(gridMain.TranslationName,"Alert"),150));
+			gridMain.ListGridRows.Clear();
+			foreach(SeatHoldRow seatHoldRow in _listSeatRows) {
+				GridRow gridRow=new GridRow();
+				gridRow.Cells.Add(seatHoldRow.PatientName);
+				gridRow.Cells.Add(seatHoldRow.DatePrepared.ToShortDateString());
+				gridRow.Cells.Add(seatHoldRow.What);
+				gridRow.Cells.Add(seatHoldRow.SeatBooked);
+				gridRow.Cells.Add(seatHoldRow.DaysWaiting.ToString());
+				gridRow.Cells.Add(seatHoldRow.Alert);
+				gridRow.Tag=seatHoldRow;
+				gridMain.ListGridRows.Add(gridRow);
+			}
+			gridMain.EndUpdate();
+		}
+
+		private SeatHoldRow? GetSelectedSeatRow() {
+			int index=gridMain.GetSelectedIndex();
+			return index<0 || index>=gridMain.ListGridRows.Count ? null : gridMain.ListGridRows[index].Tag as SeatHoldRow;
+		}
+
+		private void butSeatOpen_Click(object sender,EventArgs e) {
+			SeatHoldRow? seatHoldRow=GetSelectedSeatRow();
+			if(seatHoldRow==null) {
+				MsgBox.Show(this,ClaimsSeatDate.TextSelectHold);
+				return;
+			}
+			OpenClaim(seatHoldRow.ClaimNum);
+		}
+
+		private void butSeatKeepWaiting_Click(object sender,EventArgs e) {
+			SeatCallSelected(null);
+		}
+
+		private void butSeatPrepDate_Click(object sender,EventArgs e) {
+			SeatCallSelected(ApiClaims.ReleaseOnPrepDate);
+		}
+
+		///<summary>Keep Waiting (on null) or Send on Prep Date for the selected row, the same calls and question as Edit Claim's, then the list read
+		///again.</summary>
+		private void SeatCallSelected(string? on) {
+			SeatHoldRow? seatHoldRow=GetSelectedSeatRow();
+			if(seatHoldRow==null) {
+				MsgBox.Show(this,ClaimsSeatDate.TextSelectHold);
+				return;
+			}
+			if(!Security.IsAuthorized(EnumPermType.ClaimEdit)) {
+				return;
+			}
+			if(on==ApiClaims.ReleaseOnPrepDate && !MsgBox.Show(this,MsgBoxButtons.YesNo,ClaimsSeatDate.TextAskPrepDate)) {
+				return;
+			}
+			long claimNum=seatHoldRow.ClaimNum;
+			SeatHoldCallResult seatHoldCallResult=new SeatHoldCallResult();
+			ProgressWin progressWin=new ProgressWin();
+			progressWin.StartingMessage=Lan.g(this,"Sending to the OpenPMS API...");
+			progressWin.ActionMain=() => seatHoldCallResult=ClaimsSeatDate.CallFromList(claimNum,on);
+			progressWin.ShowDialog();
+			if(progressWin.IsCancelled) {
+				return;
+			}
+			if(!seatHoldCallResult.IsDone && seatHoldCallResult.ErrorText!="") {
+				MessageBox.Show(this,seatHoldCallResult.ErrorText);
+			}
+			RefreshRows();
 		}
 
 		///<summary>Fills the grid with held or failed claims (the gallery passes its fictional rows here).</summary>
@@ -715,14 +842,28 @@ namespace OpenPmsDental {
 				return;
 			}
 			object tag=gridMain.ListGridRows[e.Row].Tag;
-			long claimNum=tag is MailingRow mailingRow ? mailingRow.ClaimNum : ((HeldClaimRow)tag).ClaimNum;
+			long claimNum=tag switch {
+				MailingRow mailingRow => mailingRow.ClaimNum,
+				SeatHoldRow seatHoldRow => seatHoldRow.ClaimNum,//SEAT-DATE-2
+				HeldClaimRow heldClaimRow => heldClaimRow.ClaimNum,
+				_ => 0
+			};
+			OpenClaim(claimNum);
+		}
+
+		///<summary>Edit Claim on the claim; Waiting for Seat is read again after it (its buttons may have released the claim).</summary>
+		private void OpenClaim(long claimNum) {
 			Claim? claim=claimNum==0 ? null : Claims.GetClaim(claimNum);
 			if(claim==null) {
 				MsgBox.Show(this,"The claim has been deleted.");
 				return;
 			}
-			using FormClaimEdit formClaimEdit=new FormClaimEdit(claim,Patients.GetPat(claim.PatNum),Patients.GetFamily(claim.PatNum));
-			formClaimEdit.ShowDialog();
+			using(FormClaimEdit formClaimEdit=new FormClaimEdit(claim,Patients.GetPat(claim.PatNum),Patients.GetFamily(claim.PatNum))) {
+				formClaimEdit.ShowDialog();
+			}
+			if(IsSeatShown()) {
+				RefreshRows();
+			}
 		}
 
 		private void butRefresh_Click(object sender,EventArgs e) {

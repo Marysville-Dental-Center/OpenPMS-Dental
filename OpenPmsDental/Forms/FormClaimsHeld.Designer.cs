@@ -42,11 +42,16 @@
 			this.butRetry = new OpenPmsDental.UI.Button();
 			this.butRetryMail = new OpenPmsDental.UI.Button();
 			this.butRetryFax = new OpenPmsDental.UI.Button();
+			this.panelSeat = new System.Windows.Forms.Panel();
+			this.butSeatOpen = new OpenPmsDental.UI.Button();
+			this.butSeatKeepWaiting = new OpenPmsDental.UI.Button();
+			this.butSeatPrepDate = new OpenPmsDental.UI.Button();
 			this.butRefresh = new OpenPmsDental.UI.Button();
 			this.butClose = new OpenPmsDental.UI.Button();
 			this.panelSend.SuspendLayout();
 			this.panelMail.SuspendLayout();
 			this.panelRetry.SuspendLayout();
+			this.panelSeat.SuspendLayout();
 			this.SuspendLayout();
 			//
 			// labelShow
@@ -234,6 +239,45 @@
 			this.butRetryFax.Visible = false;
 			this.butRetryFax.Click += new System.EventHandler(this.butRetryFax_Click);
 			//
+			// panelSeat
+			//
+			this.panelSeat.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
+			this.panelSeat.Controls.Add(this.butSeatPrepDate);
+			this.panelSeat.Controls.Add(this.butSeatKeepWaiting);
+			this.panelSeat.Controls.Add(this.butSeatOpen);
+			this.panelSeat.Location = new System.Drawing.Point(8, 488);
+			this.panelSeat.Name = "panelSeat";
+			this.panelSeat.Size = new System.Drawing.Size(566, 24);
+			this.panelSeat.TabIndex = 9;
+			this.panelSeat.Visible = false;
+			//
+			// butSeatOpen
+			//
+			this.butSeatOpen.Location = new System.Drawing.Point(0, 0);
+			this.butSeatOpen.Name = "butSeatOpen";
+			this.butSeatOpen.Size = new System.Drawing.Size(75, 24);
+			this.butSeatOpen.TabIndex = 0;
+			this.butSeatOpen.Text = "&Open";
+			this.butSeatOpen.Click += new System.EventHandler(this.butSeatOpen_Click);
+			//
+			// butSeatKeepWaiting
+			//
+			this.butSeatKeepWaiting.Location = new System.Drawing.Point(81, 0);
+			this.butSeatKeepWaiting.Name = "butSeatKeepWaiting";
+			this.butSeatKeepWaiting.Size = new System.Drawing.Size(100, 24);
+			this.butSeatKeepWaiting.TabIndex = 1;
+			this.butSeatKeepWaiting.Text = "&Keep Waiting";
+			this.butSeatKeepWaiting.Click += new System.EventHandler(this.butSeatKeepWaiting_Click);
+			//
+			// butSeatPrepDate
+			//
+			this.butSeatPrepDate.Location = new System.Drawing.Point(187, 0);
+			this.butSeatPrepDate.Name = "butSeatPrepDate";
+			this.butSeatPrepDate.Size = new System.Drawing.Size(120, 24);
+			this.butSeatPrepDate.TabIndex = 2;
+			this.butSeatPrepDate.Text = "Send on &Prep Date";
+			this.butSeatPrepDate.Click += new System.EventHandler(this.butSeatPrepDate_Click);
+			//
 			// butRefresh
 			//
 			this.butRefresh.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right)));
@@ -259,6 +303,7 @@
 			this.ClientSize = new System.Drawing.Size(860, 520);
 			this.Controls.Add(this.butClose);
 			this.Controls.Add(this.butRefresh);
+			this.Controls.Add(this.panelSeat);
 			this.Controls.Add(this.panelRetry);
 			this.Controls.Add(this.panelMail);
 			this.Controls.Add(this.panelSend);
@@ -272,6 +317,7 @@
 			this.panelSend.ResumeLayout(false);
 			this.panelMail.ResumeLayout(false);
 			this.panelRetry.ResumeLayout(false);
+			this.panelSeat.ResumeLayout(false);
 			this.ResumeLayout(false);
 
 		}
@@ -297,6 +343,10 @@
 		private OpenPmsDental.UI.Button butRetry;
 		private OpenPmsDental.UI.Button butRetryMail;
 		private OpenPmsDental.UI.Button butRetryFax;
+		private System.Windows.Forms.Panel panelSeat;
+		private OpenPmsDental.UI.Button butSeatOpen;
+		private OpenPmsDental.UI.Button butSeatKeepWaiting;
+		private OpenPmsDental.UI.Button butSeatPrepDate;
 		private OpenPmsDental.UI.Button butRefresh;
 		private OpenPmsDental.UI.Button butClose;
 	}

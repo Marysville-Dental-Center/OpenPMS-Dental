@@ -6,7 +6,7 @@ delivery day; the claim for the CDT code must carry the seat date. The OpenPMS A
 seat code is completed, dates it on the seat and sends it. This is the design of the program's part: what staff see and
 do in Edit Claim, Claims to Send, New Claim and Setup.
 
-## Status: designed 2026-12-19; settled with the API's session 2026-12-20 (section 9); SEAT-DATE-3 built ([port note](../port-notes/SEAT-DATE-3.md))
+## Status: designed 2026-12-19; settled with the API's session 2026-12-20 (section 9); SEAT-DATE-1 and 2 built 2026-12-20 ([port note](../port-notes/SEAT-DATE.md)), SEAT-DATE-3 built ([port note](../port-notes/SEAT-DATE-3.md))
 
 - **The API's part** is designed in OpenPMS-Dental-API-Service `docs/seat-date-claims.md` (section 14 is this
   document's brief); the specification is OpenPMS-Dental-API 003f1f2, the owner's answers 29d54a2: feature

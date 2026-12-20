@@ -186,6 +186,10 @@ OpenPmsDental/Forms/FormClaimsHeld.Designer.cs	panelRetry	8,488	566,24
 OpenPmsDental/Forms/FormClaimsHeld.Designer.cs	butRetry	0,0	75,24	
 OpenPmsDental/Forms/FormClaimsHeld.Designer.cs	butRetryMail	81,0	110,24	
 OpenPmsDental/Forms/FormClaimsHeld.Designer.cs	butRetryFax	197,0	110,24	
+OpenPmsDental/Forms/FormClaimsHeld.Designer.cs	panelSeat	8,488	566,24	
+OpenPmsDental/Forms/FormClaimsHeld.Designer.cs	butSeatOpen	0,0	75,24	
+OpenPmsDental/Forms/FormClaimsHeld.Designer.cs	butSeatKeepWaiting	81,0	100,24	
+OpenPmsDental/Forms/FormClaimsHeld.Designer.cs	butSeatPrepDate	187,0	120,24	
 OpenPmsDental/Forms/FormClaimsHeld.Designer.cs	butRefresh	696,488	75,24	
 OpenPmsDental/Forms/FormClaimsHeld.Designer.cs	butClose	777,488	75,24	
 OpenPmsDental/Forms/FormClaimsHeld.Designer.cs	.			860,520

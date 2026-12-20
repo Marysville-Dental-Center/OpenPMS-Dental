@@ -1017,13 +1017,9 @@ namespace OpenPmsDental {
 				ModuleSelected(_patient.PatNum);
 				return;
 			}
-			//still have not saved some changes to the claim at this point
-			using FormClaimEdit formClaimEdit=new FormClaimEdit(claim,_patient,_family);
-			formClaimEdit.IsNew=true;//this causes it to delete the claim if cancelling.
-			//If there's unallocated amounts, we want to redistribute the money to other procedures.
-			if(formClaimEdit.ShowDialog()==DialogResult.OK) {
-				ClaimL.AllocateUnearnedPayment(_patient,_family,PIn.Double(labelUnearnedAmt.Text),claim);
-			}
+			//still have not saved some changes to the claim at this point. SEAT-DATE-1: Edit Claim opens on it, as new (Cancel deletes it), and on each
+			//further claim the OpenPMS API made with it (a claim held for its seat); the unallocated amount goes to the first one saved.
+			ClaimL.EditNewClaims(claim,createClaimDataWrapper,PIn.Double(labelUnearnedAmt.Text));
 			ModuleSelected(_patient.PatNum);
 		}
 
@@ -1040,12 +1036,9 @@ namespace OpenPmsDental {
 				ModuleSelected(_patient.PatNum);
 				return;
 			}
-			//still have not saved some changes to the claim at this point
-			using FormClaimEdit formClaimEdit=new FormClaimEdit(claim,_patient,_family);
-			formClaimEdit.IsNew=true;//this causes it to delete the claim if cancelling.
-			if(formClaimEdit.ShowDialog()==DialogResult.OK) {
-				ClaimL.AllocateUnearnedPayment(_patient,_family,PIn.Double(labelUnearnedAmt.Text),claim);
-			}
+			//still have not saved some changes to the claim at this point. SEAT-DATE-1: Edit Claim opens on it, as new (Cancel deletes it), and on each
+			//further claim the OpenPMS API made with it (a claim held for its seat); the unallocated amount goes to the first one saved.
+			ClaimL.EditNewClaims(claim,createClaimDataWrapper,PIn.Double(labelUnearnedAmt.Text));
 			ModuleSelected(_patient.PatNum);
 		}
 
@@ -1070,13 +1063,9 @@ namespace OpenPmsDental {
 				ModuleSelected(_patient.PatNum);
 				return;
 			}
-			//still have not saved some changes to the claim at this point
-			using FormClaimEdit formClaimEdit=new FormClaimEdit(claim,_patient,_family);
-			formClaimEdit.IsNew=true;//this causes it to delete the claim if cancelling.
-			//If there's unallocated amounts, we want to redistribute the money to other procedures.
-			if(formClaimEdit.ShowDialog()==DialogResult.OK) {
-				ClaimL.AllocateUnearnedPayment(_patient,_family,PIn.Double(labelUnearnedAmt.Text),claim);
-			}
+			//still have not saved some changes to the claim at this point. SEAT-DATE-1: Edit Claim opens on it, as new (Cancel deletes it), and on each
+			//further claim the OpenPMS API made with it (a claim held for its seat); the unallocated amount goes to the first one saved.
+			ClaimL.EditNewClaims(claim,createClaimDataWrapper,PIn.Double(labelUnearnedAmt.Text));
 			ModuleSelected(_patient.PatNum);
 		}
 
@@ -1105,12 +1094,9 @@ namespace OpenPmsDental {
 				ModuleSelected(_patient.PatNum);
 				return;
 			}
-			using FormClaimEdit formClaimEdit=new FormClaimEdit(claim,_patient,_family);
-			formClaimEdit.IsNew=true;//this causes it to delete the claim if cancelling.
-			//If there's unallocated amounts, we want to redistribute the money to other procedures.
-			if(formClaimEdit.ShowDialog()==DialogResult.OK) {
-				ClaimL.AllocateUnearnedPayment(_patient,_family,PIn.Double(labelUnearnedAmt.Text),claim);
-			}
+			//still have not saved some changes to the claim at this point. SEAT-DATE-1: Edit Claim opens on it, as new (Cancel deletes it), and on each
+			//further claim the OpenPMS API made with it (a claim held for its seat); the unallocated amount goes to the first one saved.
+			ClaimL.EditNewClaims(claim,createClaimDataWrapper,PIn.Double(labelUnearnedAmt.Text));
 			ModuleSelected(_patient.PatNum);
 		}
 

@@ -187,11 +187,23 @@ namespace OpenPmsDentalBusiness {
 			IReadOnlyDictionary<string,ImageType>? dictImageTypes,Func<ApiQuestion,string?> funcAsk,out string errorText,bool isNew=false,bool isRecalculate=false,
 			string? context=null)
 		{
+			return SaveClaim(claim,listClaimValCodeLogs,claimCondCodeLog,listClaimProcs,dictImageTypes,funcAsk,out errorText,out _,isNew,isRecalculate,context);
+		}
+
+		///<summary>SaveClaim, with the claim's ETag the save answered in eTagSaved ("" when nothing was saved): SEAT-DATE-2, Edit Claim's seat buttons
+		///make their call with it (docs/specs/seat-date-claims.md, section 9).</summary>
+		public static bool SaveClaim(Claim claim,List<ClaimValCodeLog>? listClaimValCodeLogs,ClaimCondCodeLog? claimCondCodeLog,List<ClaimProc>? listClaimProcs,
+			IReadOnlyDictionary<string,ImageType>? dictImageTypes,Func<ApiQuestion,string?> funcAsk,out string errorText,out string eTagSaved,bool isNew=false,
+			bool isRecalculate=false,string? context=null)
+		{
 			errorText="";
+			eTagSaved="";
 			Api.Claim? claimApi;
 			try {
-				claimApi=ApiClaims.SaveClaimEdit(claim.ClaimNum,MakeClaimEditSaveJson(claim,listClaimValCodeLogs,claimCondCodeLog,listClaimProcs,dictImageTypes,
-					isNew,isRecalculate),funcAsk,context);
+				ApiResponse<Api.Claim>? apiResponse=ApiClaims.SaveClaimEditAnswered(claim.ClaimNum,MakeClaimEditSaveJson(claim,listClaimValCodeLogs,
+					claimCondCodeLog,listClaimProcs,dictImageTypes,isNew,isRecalculate),funcAsk,context);
+				claimApi=apiResponse==null ? null : (apiResponse.Value ?? new Api.Claim());
+				eTagSaved=apiResponse?.ETag??"";
 			}
 			catch(ApiException ex) {
 				ApiLog.Write("CLAIMS-MOVE: saveClaimEdit for claim "+claim.ClaimNum.ToString(CultureInfo.InvariantCulture)+" refused: "+ex.ToLogLine());

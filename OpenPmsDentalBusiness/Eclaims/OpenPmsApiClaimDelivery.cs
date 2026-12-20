@@ -42,6 +42,9 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		Held=0,
 		ToMail=1,
 		Failed=2,
+		///<summary>SEAT-DATE-2 (docs/specs/seat-date-claims.md, section 3): the claims the OpenPMS API keeps until their procedures' seat; in the
+		///Show box only when the API serves the feature ClaimSeatDate.</summary>
+		WaitingForSeat=3,
 	}
 
 	///<summary>A claim's delivery state: the kind, the row's text and what the buttons act on.</summary>

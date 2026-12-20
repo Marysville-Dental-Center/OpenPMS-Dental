@@ -202,6 +202,7 @@ namespace UiRefreshTests {
 							PayPlanProjGallery.Prepare(root,window,state);//PAYPLAN-PROJ: the dynamic payment plan window's note (state ppproj-unavailable)
 							OsVendorGallery.Prepare(root,window);//OS-VENDOR: the program link setups and HL7 Defs filled with fictional values, only when its gallery asks
 							ProcedureAttachmentsGallery.Prepare(root,window,state);//CH-AUTO-3: Attachments for the Claim with fictional procedures and pictures (states pa-*)
+							SeatDateGallery.Prepare(root,window,state);//SEAT-DATE-2: Edit Claim's seat strip and Claims to Send's Waiting for Seat (states seat*)
 							List<string[]> listOwnerHere=controlPicture==root ? listOwner.Where(x => x[1]==window).ToList() : new List<string[]>();
 							//UI-PLAIN-2: a plain window with the program's frame is drawn whole, its title bar on top, in every picture of it (its
 							//content is below the band); the before pictures (the looks off: no frame) keep the window's printing, unless "frame" asks
@@ -785,6 +786,10 @@ namespace UiRefreshTests {
 			}
 			//IMG-CAMBUTTON: Camera button opens, filled (CameraButtonGallery fills it after the font pass).
 			if(window==CameraButtonGallery.WINDOW && state.StartsWith("cambutton-",StringComparison.Ordinal)) {
+				return root;
+			}
+			//SEAT-DATE-2: Edit Claim's seat strip and Claims to Send's Waiting for Seat (SeatDateGallery fills them after the font pass).
+			if((window==SeatDateGallery.WINDOW_CLAIM || window==SeatDateGallery.WINDOW_HELD) && state.StartsWith("seat",StringComparison.Ordinal)) {
 				return root;
 			}
 			//PAYPLAN-PROJ: the dynamic payment plan window's note (PayPlanProjGallery fills it after the font pass).

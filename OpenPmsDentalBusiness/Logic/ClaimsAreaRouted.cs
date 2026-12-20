@@ -26,6 +26,9 @@ namespace OpenPmsDentalBusiness {
 		///after the secondary), in the program's words, with its heading ("Tertiary Claim Error"); empty when nothing was refused.</summary>
 		public string PartialErrorText { get; set; }="";
 		public string PartialErrorTitle { get; set; }="";
+		///<summary>SEAT-DATE-1 (docs/specs/seat-date-claims.md, section 4; ClaimCreateResult.SeatHeldClaimNums): the claims of ListClaims made held
+		///until their procedures' seat; empty when none was.</summary>
+		public List<long> ListSeatHeldClaimNums { get; }=new List<long>();
 	}
 
 	public static class ClaimsAreaRouted {
@@ -162,6 +165,9 @@ namespace OpenPmsDentalBusiness {
 					claimsRoutedCreate.ListClaims.Add(claim);
 				}
 			}
+			//SEAT-DATE-1: the held ones among them, in the answer's order
+			claimsRoutedCreate.ListSeatHeldClaimNums.AddRange((claimCreateResult.SeatHeldClaimNums??new List<long>()).Where(x => x>0
+				&& claimsRoutedCreate.ListClaims.Any(y => y.ClaimNum==x)).Distinct());
 			claimsRoutedCreate.ListMessages.AddRange((claimCreateResult.Messages??new List<string>()).Where(x => !string.IsNullOrWhiteSpace(x)));
 			if(!string.IsNullOrWhiteSpace(claimCreateResult.ErrorText)) {
 				claimsRoutedCreate.PartialErrorText=claimCreateResult.ErrorText!;

@@ -453,3 +453,7 @@ requestEligibility
 deleteEligibilityRequest
 # CLAIMS-MOVE G31 (OpenPMS-Dental-API 08f70f0): the secondary claims' fee update without a recompute.
 updateSecondaryClaimFees
+# SEAT-DATE-1 (docs/specs/seat-date-claims.md; OpenPMS-Dental-API 3a34a92): the claims waiting for their seat.
+listClaimSeatHolds
+releaseClaimSeatHold
+waitClaimSeatHold

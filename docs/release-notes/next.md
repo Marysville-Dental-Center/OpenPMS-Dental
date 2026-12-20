@@ -36,6 +36,10 @@ the program sends, and when, in the [privacy statement](../privacy.md).
 - **The Camera button opens quick photos:** a plain click on **Camera** in Imaging (or Ctrl+Shift+P) now starts quick photos. Setup >
   Preferences > Imaging - General, **Camera button opens**, chooses Quick photos, the last session used (as before) or a particular photo
   mount layout, for the whole practice; a selected photo mount of today with an empty slot is still continued.
+- **A crown, bridge or denture claim can wait for its seat** (with the OpenPMS API serving claims, once it offers claims dated on the
+  seat): Edit Claim shows what the claim waits for, with **Keep Waiting**, **Send on Prep Date** and **Date on Seat...**, and keeps its
+  status Unsent; Claims to Send lists every such claim under **Waiting for Seat**; New Claim opens each claim it made in turn. See
+  [A crown claim waiting for the seat](../how-to/send-a-crown-claim-dated-on-the-seat.md).
 
 ## To do before the release
 

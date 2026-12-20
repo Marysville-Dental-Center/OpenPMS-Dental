@@ -648,7 +648,34 @@ namespace OpenPmsDental {
 				return new Claim();
 			}
 			ReadBackCreated(createClaimDataWrapper,claimsRoutedCreate,isVerbose);
+			//SEAT-DATE-1 (docs/specs/seat-date-claims.md, section 4): the answer may make more than one claim (the other procedures' first, then each
+			//claim held for its seat); the caller opens the first, EditNewClaims the rest after it.
+			createClaimDataWrapper.ListClaimsMoreRouted=claimsRoutedCreate.ListClaims.Skip(1).ToList();
 			return claimsRoutedCreate.ListClaims.FirstOrDefault()??new Claim();
+		}
+
+		///<summary>SEAT-DATE-1 (docs/specs/seat-date-claims.md, section 4): the Account's Primary, Secondary, Medical and Other open Edit Claim on the new
+		///claim, and, with the claims area served, on each further claim the same answer made (a claim held for its seat), in turn, each as new
+		///(Cancel cancels that claim only); the unearned payment's allocation goes to the first claim saved, as it goes to the claim today. Returns
+		///the first claim saved, or null when none was.</summary>
+		public static Claim EditNewClaims(Claim claim,CreateClaimDataWrapper createClaimDataWrapper,double unearnedAmt) {
+			List<Claim> listClaims=new List<Claim> { claim };
+			listClaims.AddRange(createClaimDataWrapper.ListClaimsMoreRouted);
+			createClaimDataWrapper.ListClaimsMoreRouted=new List<Claim>();
+			Claim claimFirstSaved=ClaimsSeatDate.EditInTurn(listClaims,
+				x => ShowNewClaim(x,createClaimDataWrapper.Patient_,createClaimDataWrapper.Family_));
+			if(claimFirstSaved!=null) {
+				AllocateUnearnedPayment(createClaimDataWrapper.Patient_,createClaimDataWrapper.Family_,unearnedAmt,claimFirstSaved);
+			}
+			return claimFirstSaved;
+		}
+
+		///<summary>Edit Claim on a claim just made, as new (Cancel takes it back). True for OK.</summary>
+		private static bool ShowNewClaim(Claim claim,Patient patient,Family family) {
+			using FormClaimEdit formClaimEdit=new FormClaimEdit(claim,patient,family);
+			formClaimEdit.IsNew=true;//this causes it to delete the claim (cancelNewClaim when served) if cancelling.
+			//SEAT-DATE-2: a seat button saved it (it is no longer new), so it counts as saved even when the window is then cancelled
+			return formClaimEdit.ShowDialog()==DialogResult.OK || formClaimEdit.IsSavedNewBySeat;
 		}
 
 		///<summary>CreateClaimFromWrapper with the claims area served by the OpenPMS API: createClaimsFromProcedures (ClaimType P; the API picks
@@ -681,12 +708,13 @@ namespace OpenPmsDental {
 			}
 			ReadBackCreated(createClaimDataWrapper,claimsRoutedCreate,isVerbose);
 			createClaimDataWrapper.ShouldRefresh=true;
-			Claim claimLeadOrdinal=claimsRoutedCreate.ListClaims.FirstOrDefault();
-			if(isVerbose && claimLeadOrdinal!=null) {
-				using FormClaimEdit formClaimEdit=new FormClaimEdit(claimLeadOrdinal,createClaimDataWrapper.Patient_,createClaimDataWrapper.Family_);
-				formClaimEdit.IsNew=true;//this causes it to cancel the claim (cancelNewClaim) if cancelling.
-				formClaimEdit.ShowDialog();
-				if(formClaimEdit.DialogResult!=DialogResult.OK) {
+			if(isVerbose && claimsRoutedCreate.ListClaims.Count>0) {
+				//SEAT-DATE-1 (docs/specs/seat-date-claims.md, section 4): Step Lead may make more than one claim (the other procedures' first, then each
+				//claim held for its seat): Edit Claim opens on each in the answer's order, each as new, and Cancel cancels that one only. The first claim
+				//saved takes the unearned payment and is the lead claim of Step Others; none saved, nothing more.
+				Claim claimLeadOrdinal=ClaimsSeatDate.EditInTurn(claimsRoutedCreate.ListClaims,
+					x => ShowNewClaim(x,createClaimDataWrapper.Patient_,createClaimDataWrapper.Family_));
+				if(claimLeadOrdinal==null) {
 					return createClaimDataWrapper;
 				}
 				double unearnedAmount=(double)PaySplits.GetTotalAmountOfUnearnedForPats(createClaimDataWrapper.Family_.GetPatNums());
@@ -1463,6 +1491,9 @@ namespace OpenPmsDental {
 		///However, it can still be empty even when an error occurred so HasError should be the indicator that an error occurred.
 		///This variable is handled by helper methods and should not be set manually.</summary>
 		public string ErrorMessage;
+		///<summary>SEAT-DATE-1: the claims a routed CreateClaim made after the one it returns (a claim held for its seat), opened in turn by
+		///ClaimL.EditNewClaims; empty otherwise.</summary>
+		public List<Claim> ListClaimsMoreRouted=new List<Claim>();
 	}
 
 	///<summary>Represents a selected item (or all items) from a grid. Typically an item from the account grid in the Account module.

@@ -63,8 +63,10 @@
 # docs/specs/record-names.md, section 8); it brings along ALERT-OPEN's ActionKeys (OpenSetup, OpenAppointment, OpenPatient), additive.
 # NAMES-API to 1751e4f with RecordReference's Name and Problem.references[].name (9411f13, 59ea637: the API names the records; record-names.md, section 8).
 # NAMES-WITHHELD to 78577c9 with RecordReference.Withheld and Problem.references[].withheld (a name left out on purpose; record-names.md, section 8).
+# SEAT-DATE-1 to 3a34a92 with the claims dated on the seat (feature ClaimSeatDate on /claims: Claim.SeatHold, ClaimCreateResult's
+# SeatHeldClaimNums, listClaimSeatHolds, releaseClaimSeatHold, waitClaimSeatHold, 409 claim_seat_held; docs/specs/seat-date-claims.md).
 # Move the pin to the first tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
-commit=78577c94b7bde01da0b95f1eb31692c9e14e2883
+commit=3a34a925d5b3fc19a2166e9d91cd0d3d108e5da1
 version=1.0.0-draft
-bundle-sha256=e0ca69cc41db832e4c763f86a247d7a0285faaa851408341735155ab6b9f8184
+bundle-sha256=fbb39acb9ff9e7e553d8bbdd30edfcba5b52f0bfae4bcd0ed4bbbeb29fd98de6
