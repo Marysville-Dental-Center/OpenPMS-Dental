@@ -2305,6 +2305,18 @@ need a stopgap until 0.5.1 (they wait on the work list until then), the owner: "
 build follows its mocks without a separate review, and the owner approves the built gallery with release 0.5.1, which is deployed in one
 step.
 
+## The provider's pictures and narrative for the claim (2026-12-19)
+
+The owner: "While you are on this, revisit the experience of provider picking X-ray as attachments and write narrative for the claim. Make
+sure the flow is intuitive." Asked, after a review of Attachments for the Claim (CH-AUTO-3):
+
+- Procedures on the same tooth completed together sharing one choice of X-rays and one narrative: "Share, can separate (Recommended)".
+- Two buttons in place of Complete, Save Draft and Later with the question on closing: "Keep all three".
+- The provider's own saved phrases (Quick Paste) and spell check in the narrative: "Yes, Quick Paste (Recommended)".
+- In release 0.5.1 with PRIMARY-EOB, or after it: "In 0.5.1 (Recommended)".
+
+The design is [procedure-attachments-flow.md](../specs/procedure-attachments-flow.md) (PROC-ATTACH-UX).
+
 ## The image viewer maximised with an enhance bar; an image dropped into a mount (2026-12-18)
 
 Staff request: "in the imaging module, allow to drag and drop a single image into an existing mount. In the imaging module, when double
