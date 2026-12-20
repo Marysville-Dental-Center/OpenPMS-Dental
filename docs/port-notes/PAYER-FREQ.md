@@ -32,8 +32,11 @@ Settings (1.4): nothing to add; `Workflow.PayerHistory.*` come from the API's se
   the page, each on its line under Open) and the tree's own name, not the design's "Setup > Preferences > Treatment Plan", which breaks
   inside the line at 100% (`WindowToOpen_EveryWindowName_FitsAt100And150`); it opens the page under that node, Frequency Limitations,
   where Freq Limit is.
-- **The API's override** is recognised by an `InsEstTotalOverride` of 0 with a remark that starts "Frequency limit " (the format agreed with
-  the API's session: "Frequency limit 2 per 3 years, last 03/04/2025, per the payer"); staff's own $0 with their own remark gets no reason.
+- **The API's override** is recognised by an `InsEstTotalOverride` of 0 with its note, "Frequency limit ..." (the format agreed with the
+  API's session: "Frequency limit 2 per 3 years, last 03/04/2025, per the payer"), in the estimate's note (`EstimateNote`, as the API's
+  session described it; the short form starts where "Frequency limit " starts, after any note of the program's) or else in the remark
+  (`Remarks`); staff's own $0 with their own remark gets no reason. Which of the two fields the API writes is to be confirmed with its
+  final commit.
   The program's limit needs the estimate's note "Frequency Limitation" and no override other than $0.
 - **One mark per appointment:** owing ("$") wins over a line to check ("?"). The mark is drawn after the view's upper right elements, so it
   stacks as they do (down, or to the left), white with a black box like Open Dental's lettered marks, the letter in the theme's warning

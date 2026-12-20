@@ -58,6 +58,20 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
+		public void Row_TheApisOverride_InTheEstimatesNote() {
+			TpFrequencyReason tpFrequencyReason=TpFrequencyReason.Get(Estimate(NoteYears,insEstTotalOverride:0),null);
+			Assert.AreEqual(" - Frequency limit 2 per 3 years",tpFrequencyReason.Suffix,"the API's note in EstimateNote");
+			Assert.AreEqual("Primary: "+NoteYears,tpFrequencyReason.ToolTip);
+			Assert.AreEqual(" - Frequency limit 1 per lifetime",
+				TpFrequencyReason.Get(Estimate("Over annual max, "+NoteLifetime,insEstTotalOverride:0),null).Suffix,"after another note of the program's");
+			Assert.AreEqual("Primary: Over annual max, "+NoteLifetime,
+				TpFrequencyReason.Get(Estimate("Over annual max, "+NoteLifetime,insEstTotalOverride:0),null).ToolTip,"the whole note in the tooltip");
+			Assert.AreEqual(" - Frequency limit 2 per benefit year",
+				TpFrequencyReason.Get(Estimate(NoteBenefitYear,insEstTotalOverride:0,remarks:NoteYears),null).Suffix,"the estimate's note before the remark");
+			Assert.AreEqual("",TpFrequencyReason.Get(Estimate(NoteYears,insEstTotalOverride:-1),null).Suffix,"no $0 override: not the API's $0");
+		}
+
+		[TestMethod]
 		public void Row_PrimaryThenSecondary_EachPlansNoteInTheTooltip() {
 			TpFrequencyReason tpFrequencyReasonSec=TpFrequencyReason.Get(Estimate(),Estimate(insEstTotalOverride:0,remarks:NoteLifetime));
 			Assert.AreEqual(" - Frequency limit 1 per lifetime",tpFrequencyReasonSec.Suffix,"the secondary's when the primary has none");

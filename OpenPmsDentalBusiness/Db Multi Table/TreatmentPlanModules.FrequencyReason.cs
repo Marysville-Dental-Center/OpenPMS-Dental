@@ -39,13 +39,27 @@ namespace OpenPmsDentalBusiness {
 			if(estimateNote.Contains(NoteProgram) && isOverrideNoneOrZero) {
 				return (NoteProgram,estimateNote.Trim());
 			}
+			if(claimProc.InsEstTotalOverride!=0) {
+				return null;
+			}
+			//The API's note may be in the estimate's note (as the API's session described it, beside the program's own notes) or in the remark;
+			//the estimate's note first. Within it, the API's text starts at "Frequency limit "; the short form ends at the next comma.
+			int indexStart=estimateNote.IndexOf(NoteApiStart,StringComparison.Ordinal);
+			if(indexStart>=0) {
+				string textApi=estimateNote.Substring(indexStart).Trim();
+				return (GetShort(textApi),estimateNote.Trim());
+			}
 			string remarks=(claimProc.Remarks??"").Trim();
-			if(claimProc.InsEstTotalOverride==0 && remarks.StartsWith(NoteApiStart,StringComparison.Ordinal)) {
-				int indexComma=remarks.IndexOf(',');
-				string textShort=(indexComma<0 ? remarks : remarks.Substring(0,indexComma)).Trim();
-				return (textShort,remarks);
+			if(remarks.StartsWith(NoteApiStart,StringComparison.Ordinal)) {
+				return (GetShort(remarks),remarks);
 			}
 			return null;
+		}
+
+		///<summary>The text before the first comma, or all of it.</summary>
+		private static string GetShort(string text) {
+			int indexComma=text.IndexOf(',');
+			return (indexComma<0 ? text : text.Substring(0,indexComma)).Trim();
 		}
 
 		///<summary>The row's reason from its primary and secondary estimates (either null when the patient has no such plan). translate: the
