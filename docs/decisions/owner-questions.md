@@ -2417,7 +2417,8 @@ The owner: "I was clicking around the chart, and openpms crashed. Also, when dra
 why?", with a picture of the error window (Print Progress Notes, "Parameter is not valid" from the printer). Asked on cards: the print
 crash, "Fix it (Recommended)" (catch the printer's refusal, show a message, keep running); the drag, "Outline, then lay out
 (Recommended)" (a frame shows the new size while dragging; the module is laid out once when the grip is let go). Design:
-[fb4-revisions.md](../specs/fb4-revisions.md#9-fb-4f-a-print-crash-and-the-drag).
+[fb4-revisions.md](../specs/fb4-revisions.md#9-fb-4f-a-print-crash-and-the-drag). Built in 2907d5c69; the gallery G-FB4F (the grip held,
+before and after at 100% and 150%, and the real program), asked on a card: "Approve".
 
 ## FB-4e: G-FB4E approved; no fix release (2026-12-19)
 
