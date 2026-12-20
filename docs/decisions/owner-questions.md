@@ -2416,6 +2416,12 @@ and 150%), asked on a card: "Approve".
 The owner: "In the Claim Edit window, when it says "The request is not valid", it need to provide more information about what's not
 valid." No card: the request says what to do ([fb4-revisions.md](../specs/fb4-revisions.md#11-fb-4h-what-is-not-valid)).
 
+## G-PATNUM: the patient number first in Family (2026-12-20)
+
+On the gallery's approval card, the owner: "patinet number needs to be more obvious, should be the first one, then patient last name and so
+on". Family's Patient Information starts with the patient number, in bold, for every practice
+([patient-number-shown.md](../specs/patient-number-shown.md)).
+
 ## Patient number in place of the chart number; the claim number in Account (2026-12-19)
 
 The owner: "I want to use PatNum everywhere, instead of Chart number. Whenever it's showing chart number, switch it to patient number. For

@@ -798,8 +798,18 @@ namespace OpenPmsDental{
 			if(listDisplayFields.Exists(x=>x.InternalName=="DischargeDate")) {
 				ehrPatient=EhrPatients.Refresh(_patient.PatNum);
 			}
+			//CHART-PATNUM (patient-number-shown.md; owner, 2026-12-20: "patinet number needs to be more obvious, should be the first one, then patient
+			//last name and so on"): the patient number is always the first row, in bold, whatever the practice's display fields
+			row=new GridRow();
+			row.Cells.Add(Lan.g("TablePatient","Patient Num"));
+			row.Cells.Add(_patient.PatNum.ToString());
+			row.Bold=true;
+			gridPat.ListGridRows.Add(row);
 			for(int f=0;f<listDisplayFields.Count;f++) {
 				displayField=listDisplayFields[f];
+				if(displayField.InternalName=="Chart Num") {
+					continue;//CHART-PATNUM: the row above shows the patient number; the field would show it a second time
+				}
 				row=new GridRow();
 				#region Description Column
 				if(displayField.Description=="") {
@@ -839,15 +849,9 @@ namespace OpenPmsDental{
 					else if(displayField.InternalName=="PatFields") {
 						//don't add a cell
 					}
-					else if(displayField.InternalName=="Chart Num") {
-						row.Cells.Add(Lan.g("TablePatient","Patient Num"));//CHART-PATNUM: the row shows the patient number
-					}
 					else {
 						row.Cells.Add(displayField.InternalName);
 					}
-				}
-				else if(displayField.InternalName=="Chart Num") {
-					row.Cells.Add(Lan.g("TablePatient","Patient Num"));//CHART-PATNUM: a description of the chart number would name the wrong number
 				}
 				else {
 					if(displayField.InternalName=="PatFields") {
@@ -929,7 +933,7 @@ namespace OpenPmsDental{
 					#endregion Birthdate
 					#region Chart Num
 					case "Chart Num":
-						row.Cells.Add(_patient.PatNum.ToString());//CHART-PATNUM (patient-number-shown.md): the patient number in place of the chart number
+						row.Cells.Add(_patient.ChartNumber);//CHART-PATNUM: not reached; the first row shows the patient number in its place
 						break;
 					#endregion Chart Num
 					#region City

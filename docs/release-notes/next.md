@@ -19,7 +19,8 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   checkboxes, its pages): the module is drawn once, when it is ready, instead of at each step (the tooth chart was shown at its usual size
   and back).
 - **The patient number in place of the chart number:** the title bar, Print Progress Notes, appointment boxes, Family's Patient Info,
-  printed statements, image capture and the camera bar show the patient number where they showed the chart number; the Label menu's
+  printed statements, image capture and the camera bar show the patient number where they showed the chart number; Family's Patient
+  Information starts with it, in bold; the Label menu's
   "Name, ChartNumber" is gone (Name, PatNum prints the patient number). The chart number stays a field of the patient, searched and sent to
   integrations as before.
 - **A claim's number in Account:** with Setup > Preferences > Account > **Show payment and claim numbers** on, a claim's row shows "Claim

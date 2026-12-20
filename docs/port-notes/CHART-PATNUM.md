@@ -15,7 +15,9 @@ claim number with the payment numbers' setting; "Build it" (decision record: [ow
   Appointment Views names them "Patient number" and "Patient number and name" (`EnumApptViewElement`'s descriptions).
 - **Label menu** (`FormOpenDental.menuLabel_Popup`, without custom label sheets): "Name, ChartNumber" is not offered; "Name, PatNum" prints
   the patient number. `LabelSingle.PrintPatientLFChartNumber` and its internal sheet stay for a practice's own use.
-- **Family, Patient Info** (`ControlFamily`): the Chart Num row reads "Patient Num" with the patient number.
+- **Family, Patient Info** (`ControlFamily`): "Patient Num", the patient number, is always the first row, in bold (the owner on the gallery,
+  2026-12-20: "patinet number needs to be more obvious, should be the first one, then patient last name and so on"); the Chart Num display
+  field no longer adds a row.
 - **Printed statements** (`FormRpStatement`, `SheetFiller`'s accountNumber): the patient number always. Account Numbers use stays for the
   electronic statement services (ClaimX, EDS, POS), labelled "E-statement account numbers".
 - **Imaging**: capture recovery's patient line "(patient 7, Archived)" (`CaptureRecoveryText.GetPatientLine`); the camera bar "Patient 7".

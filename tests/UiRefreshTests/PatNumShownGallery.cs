@@ -1,7 +1,7 @@
 // CHART-PATNUM (docs/specs/patient-number-shown.md, its gallery; owner, 2026-12-19): the patient number shown where the chart number was, and
 // a claim's number under it in the Account module.
 // - family: the Family module's Patient Information with the Chart Num row added (a practice adds it in its display fields). Before: "Chart
-//   Num" and the chart number; after: "Patient Num" and the patient number.
+//   Num" and the chart number where the practice put it; after: "Patient Num" and the patient number, the first row, in bold.
 // - account: the Account module, a sent claim, Show payment numbers on. After: "Claim Number:" under the claim, as under a payment.
 // - preferences-account-general, preferences-billing-statements: Setup > Preferences, the two labels that changed.
 // The same file runs on the tree before CHART-PATNUM for the before pictures. Opt-in: OPMS_PATNUM_GALLERY names the folder, OPMS_PATNUM_SIDE

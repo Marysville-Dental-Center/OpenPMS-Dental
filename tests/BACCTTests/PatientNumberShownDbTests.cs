@@ -96,9 +96,11 @@ namespace BACCTTests {
 			StringAssert.Contains(printHeading,"text=Pd.Patient.GetNameFL()+\" - \"+Pd.Patient.PatNum.ToString();");
 			string labels=ReadSource("OpenPmsDental","Main Modules","FormOpenDental.cs");
 			Assert.IsFalse(labels.Contains("\"Name, ChartNumber\""),"The label menu offers Name, PatNum, not the chart number.");
-			string family=ReadSource("OpenPmsDental","Main Modules","ControlFamily.cs");
-			StringAssert.Contains(family,"row.Cells.Add(_patient.PatNum.ToString());//CHART-PATNUM");
-			StringAssert.Contains(family,"Lan.g(\"TablePatient\",\"Patient Num\")");
+			string family=ReadSource("OpenPmsDental","Main Modules","ControlFamily.cs").Replace("\r\n","\n");
+			int indexFirstRow=family.IndexOf("row.Cells.Add(Lan.g(\"TablePatient\",\"Patient Num\"));\n\t\t\trow.Cells.Add(_patient.PatNum.ToString());\n\t\t\trow.Bold=true;");
+			int indexLoop=family.IndexOf("for(int f=0;f<listDisplayFields.Count;f++) {",Math.Max(0,indexFirstRow));
+			Assert.IsTrue(indexFirstRow>0 && indexLoop>indexFirstRow,"Family's Patient Information: the patient number first, in bold, before the display fields.");
+			StringAssert.Contains(family,"if(displayField.InternalName==\"Chart Num\") {\n\t\t\t\t\tcontinue;","Never a second time.");
 			foreach(string[] arrayParts in new[] { new[] { "OpenPmsDental","Forms Reports","FormRpStatement.cs" },
 				new[] { "OpenPmsDentalBusiness","SheetFramework","SheetFiller.cs" } })
 			{
