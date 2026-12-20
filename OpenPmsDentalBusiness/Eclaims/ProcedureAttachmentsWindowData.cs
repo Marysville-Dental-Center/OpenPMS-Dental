@@ -119,6 +119,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					ProcNum=procedure.ProcNum,ProvNum=procedure.ProvNum,ProcDate=procedure.ProcDate,ProcCode=procedureCode.ProcCode,
 					Descript=procedureCode.Descript,ToothText=funcToothText(procedure),
 				};
+				entry.PlaceKind=ProcedureAttachmentsRows.GetPlace(procedure.ToothNum,procedure.ToothRange,procedure.Surf,out entry.PlaceKey);
 				try {
 					ProcedureAttachmentsRead procedureAttachmentsRead=procedureAttachmentsClient.Get(procedure.ProcNum);
 					entry.Attachments=procedureAttachmentsRead.Value;
@@ -140,7 +141,15 @@ namespace OpenPmsDentalBusiness.Eclaims {
 
 		///<summary>The patient's pictures, mount positions, folders and images folder, and each entry's choice to start with.</summary>
 		private void ReadPictures() {
+			ReadPicturesAgain();
+			SetInitialChoices();
+		}
+
+		///<summary>PROC-ATTACH-UX: Refresh (off the UI thread): the patient's pictures, mount positions, folders and images folder read again (a picture
+		///taken since in Imaging is shown); the choices are left as they are (ProcedureAttachmentsRows.Refresh).</summary>
+		public void ReadPicturesAgain() {
 			ListDocuments=Documents.GetAllWithPat(PatNum).ToList();
+			DictMountItems=new Dictionary<long,MountItem>();
 			if(ListDocuments.Any(x => x.MountItemNum>0)) {
 				foreach(Mount mount in Mounts.GetPatientData(PatNum)) {
 					foreach(MountItem mountItem in MountItems.GetItemsForMount(mount.MountNum)) {
@@ -150,6 +159,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			}
 			ListDefsFolders=Defs.GetDefsForCategory(DefCat.ImageCats);
 			ListFolderNumsChosen=ClaimAttachImageCats.GetDefNums();
+			PatFolder="";
 			if(PrefC.AtoZfolderUsed!=DataStorageType.InDatabase) {
 				try {
 					PatFolder=ImageStore.GetPatientFolder(Patients.GetPat(PatNum),ImageStore.GetPreferredAtoZpath());
@@ -158,7 +168,6 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					Logger.WriteLine("CH-AUTO-3: the images folder of patient "+PatNum+" was not found: "+ex.GetType().Name,"ClaimAttach");
 				}
 			}
-			SetInitialChoices();
 		}
 
 		///<summary>Each read entry starts with what the API keeps, or the API's suggestions while nothing is chosen.</summary>

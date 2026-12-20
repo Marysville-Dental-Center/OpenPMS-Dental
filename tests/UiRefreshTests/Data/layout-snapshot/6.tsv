@@ -812,16 +812,22 @@ OpenPmsDental/Forms/FormProcEditAll.designer.cs	label2	45,60	56,23
 OpenPmsDental/Forms/FormProcEditAll.designer.cs	comboClinic	107,87	132,23	
 OpenPmsDental/Forms/FormProcEditAll.designer.cs	label3	8,8	516,23	
 OpenPmsDental/Forms/FormProcEditAll.designer.cs	.			540,220
-OpenPmsDental/Forms/FormProcedureAttachments.Designer.cs	gridProcs	8,8	992,132	
-OpenPmsDental/Forms/FormProcedureAttachments.Designer.cs	labelNeeds	8,148	992,68	
-OpenPmsDental/Forms/FormProcedureAttachments.Designer.cs	thumbnailPicker	8,224	640,364	
-OpenPmsDental/Forms/FormProcedureAttachments.Designer.cs	labelNarrative	656,224	344,18	
-OpenPmsDental/Forms/FormProcedureAttachments.Designer.cs	textNarrative	656,244	344,344	
-OpenPmsDental/Forms/FormProcedureAttachments.Designer.cs	labelHint	8,600	680,32	
-OpenPmsDental/Forms/FormProcedureAttachments.Designer.cs	butComplete	696,604	96,26	
-OpenPmsDental/Forms/FormProcedureAttachments.Designer.cs	butSaveDraft	800,604	96,26	
-OpenPmsDental/Forms/FormProcedureAttachments.Designer.cs	butLater	904,604	96,26	
-OpenPmsDental/Forms/FormProcedureAttachments.Designer.cs	.			1008,640
+OpenPmsDental/Forms/FormProcedureAttachments.Designer.cs	gridProcs	8,8	1216,132	
+OpenPmsDental/Forms/FormProcedureAttachments.Designer.cs	checkSeparately	8,148	260,18	
+OpenPmsDental/Forms/FormProcedureAttachments.Designer.cs	labelNeeds	8,174	1216,84	
+OpenPmsDental/Forms/FormProcedureAttachments.Designer.cs	labelPictures	8,266	536,36	
+OpenPmsDental/Forms/FormProcedureAttachments.Designer.cs	butRefresh	552,271	96,26	
+OpenPmsDental/Forms/FormProcedureAttachments.Designer.cs	thumbnailPicker	8,310	640,374	
+OpenPmsDental/Forms/FormProcedureAttachments.Designer.cs	labelPreview	656,266	568,18	
+OpenPmsDental/Forms/FormProcedureAttachments.Designer.cs	pictureBoxPreview	656,288	568,228	
+OpenPmsDental/Forms/FormProcedureAttachments.Designer.cs	labelNarrative	656,528	464,18	
+OpenPmsDental/Forms/FormProcedureAttachments.Designer.cs	butQuickPaste	1128,524	96,26	
+OpenPmsDental/Forms/FormProcedureAttachments.Designer.cs	textNarrative	656,558	568,126	
+OpenPmsDental/Forms/FormProcedureAttachments.Designer.cs	labelHint	8,696	904,32	
+OpenPmsDental/Forms/FormProcedureAttachments.Designer.cs	butComplete	920,700	96,26	
+OpenPmsDental/Forms/FormProcedureAttachments.Designer.cs	butSaveDraft	1024,700	96,26	
+OpenPmsDental/Forms/FormProcedureAttachments.Designer.cs	butLater	1128,700	96,26	
+OpenPmsDental/Forms/FormProcedureAttachments.Designer.cs	.			1232,736
 OpenPmsDental/Forms/FormProgramLinks.designer.cs	butAdd	8,635	75,26	
 OpenPmsDental/Forms/FormProgramLinks.designer.cs	label2	8,8	406,17	
 OpenPmsDental/Forms/FormProgramLinks.designer.cs	label1	89,633	253,29	

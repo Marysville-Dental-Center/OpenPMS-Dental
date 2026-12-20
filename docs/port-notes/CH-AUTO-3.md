@@ -5,6 +5,9 @@ The design: [clearinghouse-automation-program.md](../specs/clearinghouse-automat
 (2 "Provider only", 3 "Newest, last 12 months (Recommended)", 4 "Both (Recommended)"). The API's part: the specification
 OpenPMS-Dental-API `adece29` (the feature `ProcedureAttachments` on `/procedurelogs`), built by OpenPMS-Dental-API-Service `1e672f8`.
 
+The window was changed since by PROC-ATTACH-UX ([port note](PROC-ATTACH-UX.md)): one row for the procedures on one tooth, a preview,
+ticks, what is chosen on screen, Refresh, the narrative with spell check and Quick Paste. What follows is the window as CH-AUTO-3 built it.
+
 ## Done
 
 - **Attachments for the Claim** (`FormProcedureAttachments`, a new window on the layout grid, themed): the procedures (date, code, tooth,

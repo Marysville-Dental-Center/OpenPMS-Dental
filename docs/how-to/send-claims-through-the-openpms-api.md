@@ -99,16 +99,26 @@ claim made later carries them.
 1. The provider sets the procedure complete (Chart's **Set Complete**, **Edit Procedure**, or the appointment's **Set Complete**). If a
    payer of the patient needs pictures or a narrative for its code, **Attachments for the Claim** opens. It opens only for the user linked
    to the procedure's provider, and only for procedures billed to insurance; anyone else is asked nothing.
-2. Each procedure shows what the primary and secondary payers need. The pictures ticked are the API's suggestions: the newest bitewing,
-   periapical and panoramic of the tooth from the last 12 months. Click a picture to tick it or clear it.
-3. Write the narrative in your own words if a payer needs one; nothing is written for you.
-4. Click **Complete**. **Save Draft** keeps the choice for later, and anyone may save one for the provider; **Later** closes the window.
-   A procedure not completed waits for its provider.
+2. Procedures on the same tooth (or area) done the same day share one row, such as a crown and its build-up on tooth 3: one choice of
+   pictures and one narrative for both. To choose for each one, tick **Separately for each procedure** under the list; clear it to share
+   again. Procedures that need nothing are not listed.
+3. The line under the list says what the primary and secondary payers need, and what you have chosen ("Radiographs: 3 pictures ticked;
+   Narrative: not written yet"). The pictures ticked (a tick in their corner) are the API's suggestions: the newest bitewing, periapical and
+   panoramic of the tooth from the last 12 months. Click a picture to tick it or clear it; the picture under the mouse, or the one last
+   clicked, shows large on the right. If there is no X-ray of the tooth from the last 12 months, the window says so: take one in Imaging,
+   then click **Refresh**, which ticks the new X-ray where no picture was chosen.
+4. Write the narrative in your own words if a payer needs one (its header says which); nothing is written for you. **Quick Paste**, or
+   the box's right-click menu, inserts your saved phrases (the Claim category, as in Edit Claim's note); with spell check on, misspelled words are underlined.
+5. Click **Complete**: every procedure of the row is completed. **Save Draft** keeps the choice for later, and anyone may save one for the
+   provider; **Later** closes the window. A procedure not completed waits for its provider. If the OpenPMS API refuses one of the row, the
+   window says which and why, and the row splits to show each one's state.
 
 A claim made afterwards for these procedures gets the completed pictures as its attachments and the narratives as its narrative, once, as it
-is made. A preauthorization gets nothing. Change them in Edit Claim as usual.
+is made (a narrative shared by a row is on the claim once). A preauthorization gets nothing. Change them in Edit Claim as usual.
 
-![Attachments for the Claim for a fictional patient: a crown and its build-up waiting for the provider, the suggested bitewing, periapical and panoramic ticked](../screenshots/howto-procedure-attachments.png)
+![Attachments for the Claim for a fictional patient: a crown and its build-up on tooth 3 sharing one row, the suggested bitewing, periapical and panoramic ticked, a periapical previewed](../screenshots/howto-procedure-attachments.png)
+
+The design is [procedure-attachments-flow.md](../specs/procedure-attachments-flow.md).
 
 ## Claims to send
 

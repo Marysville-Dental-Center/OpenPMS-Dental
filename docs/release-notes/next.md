@@ -51,6 +51,21 @@ A secondary claim's primary EOB ([design](../specs/primary-eob-attach.md), [how-
   with the libraries compiled into the file (FreeType, libjpeg-turbo, OpenJPEG, Little CMS, zlib, ICU, HarfBuzz and others) and each one's
   license text.
 
+The provider's pictures and narrative for the claim ([design](../specs/procedure-attachments-flow.md), [how-to](../how-to/send-claims-through-the-openpms-api.md#attachments-chosen-when-the-procedure-is-completed)):
+
+- **One row for one tooth:** in Attachments for the Claim, procedures on the same tooth (or area) done the same day, such as a crown and
+  its build-up, share one choice of pictures and one narrative, and **Complete** completes them all. **Separately for each procedure**
+  splits them; a refusal of one says which and why. Procedures that need nothing are not listed, and the title line says how many need
+  pictures or a narrative.
+- **See the picture:** the picture under the mouse, or the one last clicked, shows large beside the pictures; a ticked picture has a tick
+  in its corner, and the header says how many are ticked.
+- **What is still needed, now:** the line under the list says what is chosen on screen ("Radiographs: 3 pictures ticked; Narrative: not
+  written yet"); the payers' check runs when the draft is saved or completed.
+- **No X-ray yet:** when no X-ray of the tooth from the last 12 months is there, the window says so; take one in Imaging and click
+  **Refresh**.
+- **The narrative** has spell check and your Quick Paste phrases (the **Quick Paste** button or the right-click menu); its header says which
+  payer needs it.
+
 ## To do before the release
 
 - Re-render the how-to picture of **Setup** > **eForms**, **Patient App** tab (`howto-eforms-patient-app.png`, EFormsWindowGallery

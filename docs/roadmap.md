@@ -308,6 +308,10 @@ Built after 0.5 (tagged on 2026-12-18); the release notes collect them in [relea
 - **PRIMARY-EOB** (done, [port note](port-notes/PRIMARY-EOB.md)): a secondary claim's primary EOB pages picked in Attach Images from
   Edit Claim's **Primary EOB**, a bulk check's pages one by one, and Send Claims' warning only for an EOB the OpenPMS API cannot send
   ([design](specs/primary-eob-attach.md)).
+- **PROC-ATTACH-UX** (done, [port note](port-notes/PROC-ATTACH-UX.md)): Attachments for the Claim with one row for the procedures on one
+  tooth done together (one choice and one narrative, separable), a preview of the picture, ticks that show, what the payers need with the
+  choice on screen, a line and Refresh when no X-ray is suggested, and the narrative with spell check and Quick Paste
+  ([design](specs/procedure-attachments-flow.md)).
 
 ## Released in 0.5
 

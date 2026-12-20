@@ -158,6 +158,11 @@ once completed; several narratives go into one claim in the claim's procedure or
     picture itself;
   - the narrative box, empty: the provider writes it; nothing is generated, and nothing leaves the office;
   - **Complete**, **Save Draft** and **Later**.
+  - Changed by PROC-ATTACH-UX ([procedure-attachments-flow.md](procedure-attachments-flow.md), built): the procedures on one tooth (or
+    area) with one date and provider that wait for the provider share one row, one choice and one narrative (separable); the procedures
+    that need nothing are not listed; a preview of the picture, ticks, what the payers need with the choice on screen, the line and
+    **Refresh** when no X-ray is suggested, the narrative with spell check and Quick Paste. The API's suggestions are of the last 12 months
+    up to now (today included), whatever the procedure's date (the specification's answer of 2026-12-19).
 - **Who completes:** only the user linked to the procedure's treating provider, who is the only one asked. From the work list, anyone may
   open the window and **Save Draft** (an assistant may pick the images and type a draft); **Complete** is the provider's (the API refuses
   anyone else with `403 not_procedure_provider`).

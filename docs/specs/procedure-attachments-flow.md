@@ -1,6 +1,7 @@
 # The provider's pictures and narrative for the claim: one choice per tooth, a preview, help with the narrative (PROC-ATTACH-UX)
 
-Status (2026-12-19): **design**, for release 0.5.1. The owner approves the built gallery with that release. Owner decisions:
+Status (2026-12-19): **built** ([port note PROC-ATTACH-UX](../port-notes/PROC-ATTACH-UX.md)), for release 0.5.1. The owner approves the
+built gallery with that release. Owner decisions:
 [owner-questions.md](../decisions/owner-questions.md#the-providers-pictures-and-narrative-for-the-claim-2026-12-19). It changes the
 window **Attachments for the Claim** (CH-AUTO-3, [clearinghouse-automation-program.md](clearinghouse-automation-program.md) part D,
 [port note CH-AUTO-3](../port-notes/CH-AUTO-3.md)); what the window is for, when it opens, who completes and what the API keeps stay as

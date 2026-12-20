@@ -72,6 +72,30 @@ namespace BCLAIMTests {
 			Assert.AreEqual(1,ClaimAttachKinds.GetRadiographFileNames(new List<string> { claimAttach.ActualFileName }).Count,"Recorded as a radiograph.");
 		}
 
+		///<summary>PROC-ATTACH-UX: a crown and its build-up completed with one shared choice: the shared picture and the shared narrative are on the claim
+		///once (each narrative trimmed, an exact duplicate dropped, as the API makes its claims).</summary>
+		[TestMethod]
+		public void ApplyToClaim_ASharedChoice_IsOnTheClaimOnce() {
+			BClaimDb.SetStorage(DataStorageType.LocalAtoZ);
+			ClaimScenario scenario=ClaimScenario.Create("Z9785");
+			Procedure procedureBuildUp=ProcedureT.CreateProcedure(scenario.Patient_,"Z9786",ProcStat.C,"3",90,scenario.Procedure_.ProcDate);
+			Claim claim=BClaimDb.CreateClaim(scenario.Patient_,scenario.PlanDental,scenario.InsSubNumDental,"P",EnumClaimMedType.Dental,"W",
+				scenario.Procedure_.ProcDate);
+			Document document=CreatePicture(scenario.Patient_);
+			Dictionary<long,ProcedureAttachments> dictRead=new Dictionary<long,ProcedureAttachments> {
+				[scenario.Procedure_.ProcNum]=new ProcedureAttachments { State=ProcedureAttachmentsClient.StateCompleted,
+					DocNums=new List<long> { document.DocNum },Narrative="Synthetic shared narrative.\r\nIts second line." },
+				[procedureBuildUp.ProcNum]=new ProcedureAttachments { State=ProcedureAttachmentsClient.StateCompleted,
+					DocNums=new List<long> { document.DocNum },Narrative=" Synthetic shared narrative.\r\nIts second line.\r\n" },
+			};
+			string message=ProcedureAttachmentsClaim.ApplyToClaim(claim,new List<long> { scenario.Procedure_.ProcNum,procedureBuildUp.ProcNum },
+				x => dictRead.TryGetValue(x,out ProcedureAttachments? value) ? value : null,ProcedureAttachmentsClaim.MakeClaimFile);
+			Assert.AreEqual("",message);
+			Claim claimSaved=Claims.GetClaim(claim.ClaimNum);
+			Assert.AreEqual(1,claimSaved.Attachments.Count,"The shared picture once.");
+			Assert.AreEqual("Synthetic shared narrative.\r\nIts second line.",claimSaved.Narrative,"The shared narrative once.");
+		}
+
 		[TestMethod]
 		public void ApplyToClaim_NothingCompleted_LeavesTheClaimAsMade() {
 			ClaimScenario scenario=ClaimScenario.Create("Z9784");

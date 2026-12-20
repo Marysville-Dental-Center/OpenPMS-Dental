@@ -6,6 +6,8 @@
 // PRIMARY-EOB (docs/specs/primary-eob-attach.md, section 1): a folder may have a note, drawn on lines of its own under the title in a header made
 // higher for it (only a folder with a note has them); a tile may be one that cannot be picked (a click, Shift, Ctrl, Ctrl+A and the arrow keys
 // skip it), as a scan that cannot be sent as an EOB.
+// PROC-ATTACH-UX (docs/specs/procedure-attachments-flow.md): a ticked picture (ticks: IsClickToggling) has a tick mark in its corner as well as
+// its frame.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -24,6 +26,8 @@ namespace OpenPmsDental.UI {
 		public const int GAP_TILE_96=8;
 		public const int HEIGHT_HEADER_96=24;
 		public const int PAD_AREA_96=8;
+		///<summary>PROC-ATTACH-UX: the tick's disc on a ticked picture.</summary>
+		public const int SIZE_TICK_96=22;
 		#endregion Sizes at 96 dpi
 
 		public class Tile {
@@ -278,6 +282,9 @@ namespace OpenPmsDental.UI {
 				TextRenderer.DrawText(g,tile.TextNoPicture,font,rectanglePicture,UiTheme.TextSecondary,
 					TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter|TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix);
 			}
+			if(isSelected && IsClickToggling) {
+				DrawTick(g,rectanglePicture);
+			}
 			int heightLine=TextRenderer.MeasureText("Ag",font).Height;
 			Rectangle rectangleLine1=new Rectangle(rectangleTile.X+FuncScale(2),rectanglePicture.Bottom+FuncScale(2),rectangleTile.Width-2*FuncScale(2),heightLine);
 			Rectangle rectangleLine2=new Rectangle(rectangleLine1.X,rectangleLine1.Bottom,rectangleLine1.Width,heightLine);
@@ -288,6 +295,32 @@ namespace OpenPmsDental.UI {
 			if(Focused && tile==_tileFocus && tile.IsPickable && ShowFocusCues) {
 				ControlPaint.DrawFocusRectangle(g,Rectangle.Inflate(rectangleTile,-FuncScale(1),-FuncScale(1)));
 			}
+		}
+
+		///<summary>PROC-ATTACH-UX: the tick of a ticked picture (ticks, IsClickToggling): a check mark in a disc of the accent colour in the picture's
+		///top right corner, as well as the tile's frame.</summary>
+		private void DrawTick(Graphics g,Rectangle rectanglePicture) {
+			int sizeDisc=FuncScale(SIZE_TICK_96);
+			int inset=FuncScale(PAD_TILE_96)/2;
+			Rectangle rectangleDisc=new Rectangle(rectanglePicture.Right-sizeDisc-inset,rectanglePicture.Top+inset,sizeDisc,sizeDisc);
+			SmoothingMode smoothingModeBefore=g.SmoothingMode;
+			g.SmoothingMode=SmoothingMode.AntiAlias;
+			using(SolidBrush solidBrush=new SolidBrush(UiTheme.Accent)) {
+				g.FillEllipse(solidBrush,rectangleDisc);
+			}
+			using(Pen penRing=new Pen(UiTheme.TextOnAccent,Math.Max(1f,FuncScaleF(1f)))) {
+				g.DrawEllipse(penRing,rectangleDisc);
+			}
+			using(Pen pen=new Pen(UiTheme.TextOnAccent,Math.Max(1.5f,FuncScaleF(2f)))) {
+				pen.StartCap=LineCap.Round;
+				pen.EndCap=LineCap.Round;
+				pen.LineJoin=LineJoin.Round;
+				float x=rectangleDisc.X;
+				float y=rectangleDisc.Y;
+				float s=sizeDisc;
+				g.DrawLines(pen,new[] { new PointF(x+s*0.27f,y+s*0.52f),new PointF(x+s*0.44f,y+s*0.69f),new PointF(x+s*0.74f,y+s*0.34f) });
+			}
+			g.SmoothingMode=smoothingModeBefore;
 		}
 
 		protected override void OnGotFocus(EventArgs e) {

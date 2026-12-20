@@ -30,6 +30,10 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		public string ProcCode="";
 		public string ToothText="";
 		public string Descript="";
+		///<summary>PROC-ATTACH-UX: what the procedure is on (a tooth, teeth, an area such as a quadrant, or none), and its key as stored ("tooth:3",
+		///"teeth:2,3,4", "area:UR"; "" for none): procedures with the same key, date and provider that wait for the provider share a row.</summary>
+		public ProcedurePlaceKind PlaceKind;
+		public string PlaceKey="";
 		///<summary>The API's read; null when it failed (ReadError says why).</summary>
 		public ProcedureAttachments? Attachments;
 		public string ETag="";
@@ -46,7 +50,18 @@ namespace OpenPmsDentalBusiness.Eclaims {
 
 		///<summary>The user changed the choice since the window showed it (closing then asks whether to keep it as a draft).</summary>
 		public bool IsEdited => Attachments!=null && (!new HashSet<long>(ListDocNumsStart).SetEquals(ListDocNumsChosen)
-			|| (Attachments.Narrative??"").Trim()!=Narrative.Trim());
+			|| ProcedureAttachmentsLogic.NormalizeNarrative(Attachments.Narrative)!=ProcedureAttachmentsLogic.NormalizeNarrative(Narrative));
+	}
+
+	///<summary>PROC-ATTACH-UX: what a procedure is on, as Attachments for the Claim groups and names it.</summary>
+	public enum ProcedurePlaceKind {
+		///<summary>The whole mouth, or nothing recorded.</summary>
+		None,
+		Tooth,
+		///<summary>A range of teeth (a bridge, a partial denture).</summary>
+		Teeth,
+		///<summary>A quadrant, an arch or a sextant (the procedure's surface field holds it).</summary>
+		Area,
 	}
 
 	public static class ProcedureAttachmentsLogic {
@@ -101,7 +116,17 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		///<summary>Whether the choice differs from what the API keeps (the images as a set, the narrative trimmed).</summary>
 		public static bool IsChanged(ProcedureAttachments procedureAttachments,IEnumerable<long> listDocNumsChosen,string narrative) {
 			HashSet<long> hashSetKept=new HashSet<long>(procedureAttachments.DocNums);
-			return !hashSetKept.SetEquals(listDocNumsChosen) || (procedureAttachments.Narrative??"").Trim()!=(narrative??"").Trim();
+			return !hashSetKept.SetEquals(listDocNumsChosen) || NormalizeNarrative(procedureAttachments.Narrative)!=NormalizeNarrative(narrative);
+		}
+
+		///<summary>PROC-ATTACH-UX: a narrative as compared: trimmed, its line breaks as "\r\n" (the program's text box gives "\n").</summary>
+		public static string NormalizeNarrative(string? narrative) {
+			return NormalizeLineBreaks(narrative).Trim();
+		}
+
+		///<summary>PROC-ATTACH-UX: the line breaks as "\r\n", the text otherwise as typed (what is sent).</summary>
+		public static string NormalizeLineBreaks(string? text) {
+			return (text??"").Replace("\r\n","\n").Replace("\r","\n").Replace("\n","\r\n");
 		}
 		#endregion Suggestions
 
@@ -109,15 +134,24 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		///<summary>What each payer needs for the code, in the specification's words (OpenPmsApiAttachmentRequirements.GetTypeName), one line per payer:
 		///"Primary payer: radiographs, a narrative (recommended: photographs)". "Nothing" when no payer needs anything.</summary>
 		public static string GetNeedsText(ProcedureAttachments procedureAttachments) {
+			return GetNeedsText(new[] { procedureAttachments });
+		}
+
+		///<summary>PROC-ATTACH-UX: what each payer needs for the procedures of a row together (each payer's types of every procedure, once each).
+		///</summary>
+		public static string GetNeedsText(IEnumerable<ProcedureAttachments> listAttachments) {
 			List<string> listLines=new List<string>();
-			foreach(ProcedureAttachmentsRequirementsItem item in procedureAttachments.Requirements.OrderBy(x => x.Ordinal)) {
-				List<string> listRequired=item.Required.Select(x => OpenPmsApiAttachmentRequirements.GetTypeName(x)).Distinct().ToList();
-				List<string> listRecommended=(item.Recommended??new List<string>()).Where(x => !item.Required.Contains(x,StringComparer.OrdinalIgnoreCase))
+			List<ProcedureAttachmentsRequirementsItem> listItems=listAttachments.SelectMany(x => x.Requirements).ToList();
+			foreach(int ordinal in listItems.Select(x => x.Ordinal).Distinct().OrderBy(x => x)) {
+				List<string> listRequiredTypes=listItems.Where(x => x.Ordinal==ordinal).SelectMany(x => x.Required).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+				List<string> listRequired=listRequiredTypes.Select(x => OpenPmsApiAttachmentRequirements.GetTypeName(x)).Distinct().ToList();
+				List<string> listRecommended=listItems.Where(x => x.Ordinal==ordinal).SelectMany(x => x.Recommended??new List<string>())
+					.Where(x => !listRequiredTypes.Contains(x,StringComparer.OrdinalIgnoreCase))
 					.Select(x => OpenPmsApiAttachmentRequirements.GetTypeName(x)).Distinct().ToList();
 				if(listRequired.Count==0 && listRecommended.Count==0) {
 					continue;
 				}
-				string line=GetPayerName(item.Ordinal)+": "+(listRequired.Count==0 ? "nothing required" : string.Join(", ",listRequired));
+				string line=GetPayerName(ordinal)+": "+(listRequired.Count==0 ? "nothing required" : string.Join(", ",listRequired));
 				if(listRecommended.Count>0) {
 					line+=" (recommended: "+string.Join(", ",listRecommended)+")";
 				}
@@ -128,8 +162,13 @@ namespace OpenPmsDentalBusiness.Eclaims {
 
 		///<summary>The short form for the grid: the required types of every payer, once each ("radiographs, a narrative").</summary>
 		public static string GetNeedsShort(ProcedureAttachments procedureAttachments) {
-			List<string> listTypes=procedureAttachments.Requirements.SelectMany(x => x.Required).Select(x => OpenPmsApiAttachmentRequirements.GetTypeName(x))
-				.Distinct().ToList();
+			return GetNeedsShort(new[] { procedureAttachments });
+		}
+
+		///<summary>PROC-ATTACH-UX: the short form for a row's procedures together.</summary>
+		public static string GetNeedsShort(IEnumerable<ProcedureAttachments> listAttachments) {
+			List<string> listTypes=listAttachments.SelectMany(x => x.Requirements).SelectMany(x => x.Required)
+				.Select(x => OpenPmsApiAttachmentRequirements.GetTypeName(x)).Distinct().ToList();
 			return string.Join(", ",listTypes);
 		}
 

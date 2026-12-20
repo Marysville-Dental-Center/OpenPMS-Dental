@@ -1121,7 +1121,9 @@ namespace OpenPmsDental {
 			return;
 		}
 
-		private void ShowQuickPaste() {
+		///<summary>The Quick Paste window in selection mode for this box's QuickPasteType; the note picked is inserted at the caret. PROC-ATTACH-UX:
+		///public, for a Quick Paste button beside the box (Attachments for the Claim's narrative).</summary>
+		public void ShowQuickPaste() {
 			FrmQuickPaste frmQuickPaste=new FrmQuickPaste();
 			frmQuickPaste.IsSelectionMode= true;
 			frmQuickPaste.ActionInsertVal=InsertValue;

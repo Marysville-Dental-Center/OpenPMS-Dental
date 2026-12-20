@@ -325,8 +325,9 @@ namespace OpenPmsDental{
 			imageOld?.Dispose();
 		}
 
-		///<summary>The picture's bytes as attached (local images folder or cloud storage), as a bitmap; null when it cannot be read or is not a picture.</summary>
-		private static Bitmap MakePreview(Document document,string patFolder) {
+		///<summary>The picture's bytes as attached (local images folder or cloud storage), as a bitmap; null when it cannot be read or is not a picture.
+		///Also Attachments for the Claim's preview (PROC-ATTACH-UX).</summary>
+		internal static Bitmap MakePreview(Document document,string patFolder) {
 			try {
 				byte[] arrayBytes;
 				if(ClaimAttachDicom.IsDicomFileName(document.FileName)) {
