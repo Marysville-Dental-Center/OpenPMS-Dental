@@ -2539,6 +2539,13 @@ as $0 (it showed the plan's base estimate; the program's own "Frequency Limitati
 NAMES-2, asked how the Edit Task and Edit Task Note boxes, where staff type, show the record numbers that new task text stores: "Names,
 saved as numbers (Recommended)": the box shows each record's name as one protected unit, and saving writes it back as its number.
 
+NAMES-2, asked whether the about 50 Audit Trail texts inherited from Open Dental that store a patient's name in the entry (for example
+"Delete for patient: <name>, $120") should write "patient #N" instead, the Audit Trail naming it when shown, the owner asked "I think we
+want to hang patient name everywhere for easy consumption. Why use patient number?". Told that every screen shows the name and only the
+stored text holds the number (a name that changes reads right in old entries, the text is copied to exports, printouts and logs, and the
+screen shows a name only to a user who may see that patient): "Audit trail store ids". New entries store "patient #N"; old entries are
+never rewritten; employee, referral and user names stay. A deviation from Open Dental, recorded in the package's port note.
+
 ## G-SEAT-DATE and G-IMG-CAMBUTTON approved (2026-12-20)
 
 After the links to both galleries: "Approve both". G-SEAT-DATE, Edit Claim's strip for a claim waiting for its seat, its released line
