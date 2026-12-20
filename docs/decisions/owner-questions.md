@@ -2305,6 +2305,22 @@ need a stopgap until 0.5.1 (they wait on the work list until then), the owner: "
 build follows its mocks without a separate review, and the owner approves the built gallery with release 0.5.1, which is deployed in one
 step.
 
+## Scribing refined: quote-checked drafts, fast output, caching, the model (2026-12-19)
+
+The owner asked the specification session to "refine the scribe design and see if there are new Anthropic APIs we can leverage for voice.
+We are going to work on it next." Its findings (Anthropic's Messages API still takes no audio; which features may carry patient
+information) and the choices made there were confirmed in this session, as cards:
+
+- Each draft item carrying the transcript words it rests on, checked by the API and marked verified or not, never dropped, the review
+  marking an unverified item and Play jumping to it: "Confirm".
+- Fast output for the treatment plan and completing-procedure drafts, a setting for each kind: "Confirm".
+- The model: "Opus 5.5 only" (relayed as "Opus 5.5, measure cheaper"; changed here: no cheaper model is measured).
+- The drafting instructions and the practice's lists cached, the transcript last, and when the scribe work starts: "Confirm; after 0.5.1
+  (Recommended)".
+
+Not chosen there: refusing other models in the model setting, and keeping inference in one country. The design is
+[scribing.md](../specs/scribing.md) (section 7; section 14, decisions 11 to 14).
+
 ## The provider's pictures and narrative for the claim (2026-12-19)
 
 The owner: "While you are on this, revisit the experience of provider picking X-ray as attachments and write narrative for the claim. Make

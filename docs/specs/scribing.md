@@ -7,6 +7,10 @@ section 14).
 > **Status (2026-11-30): redesigned; the owner answered its questions the same day** (section 15). SCRIBE-0 is done: the packages, the
 > program's speech layer and the benchmark ([port note](../port-notes/SCRIBE-0.md), [report](../reports/2026-11-29-scribe-benchmark.md)),
 > with large-v3 q5_0 as the recommended model (section 5). Nothing is user-visible yet. Packages in section 13.
+> **Refined on 2026-12-19** (owner: "refine the scribe design and see if there are new Anthropic APIs we can leverage for voice"; section 14,
+> decisions 11 to 14): drafts carry their quotes and are checked against the transcript, chairside kinds ask for fast output, the drafting
+> instructions and lists are cached, and the model is Claude Opus 5.5 for every kind. The OpenPMS API's speech part is built, so SCRIBE-1
+> waits for nothing; it starts after release 0.5.1.
 
 ## 1. What it does
 
@@ -176,8 +180,22 @@ shape.
   a prescription draft names the drug, strength, directions and quantity from the practice's list, with any unclear field marked.
 - **What is sent:** the transcript and the lists, never the patient's name, birth date or chart number; the API returns the draft on the job,
   which already names the patient. Clinical speech can still identify a patient, so it is treated as patient information (section 10).
-- **The model:** Claude Opus 5.5 by default, with adaptive thinking and the effort set per use (lower for summaries, higher for treatment
-  plans), measured in SCRIBE-3 and SCRIBE-4; the Anthropic key in the API's own key store (section 10).
+- **The model:** Claude Opus 5.5 for every kind (owner, 2026-12-19: "Opus 5.5 only"; no cheaper model is measured or offered), with
+  adaptive thinking and the effort set per use (lower for summaries, higher for treatment plans), the effort measured in SCRIBE-3 and
+  SCRIBE-4; the Anthropic key in the API's own key store (section 10). Anthropic's Messages API still takes no audio (checked 2026-12-19),
+  so transcription stays with Whisper on the transcription host.
+- **Quote-checked drafts** (owner, 2026-12-19, "Quote-checked drafts"): each item of a draft, and each section of an ambient note,
+  carries the words of the transcript it rests on (`Quotes`, verbatim). The API checks them against the transcript and marks the item
+  `Verified` true or false; it never drops an item. The review panel shows an unverified item marked (section 8).
+- **Fast output for chairside kinds** (owner, 2026-12-19, "On for chairside kinds"): treatment plan and completing-procedure drafts, which a
+  provider waits for in the chair, ask for Anthropic's fast mode (faster output at a higher price), a speech setting for each kind in
+  **Setup > Dictation**, kept by the API (its catalog of kinds); the other kinds stay at standard speed. A setting, so the practice can turn
+  it off.
+- **Cached instructions and lists** (owner, 2026-12-19, "Cache instructions + lists"): the API's drafts request puts the instructions and
+  the practice's lists first, cached (prompt caching), and the transcript last; the program changes nothing for it.
+- **What may carry patient information** (the API's design, from Anthropic's documents of 2026-12-19): only the features the office's
+  agreement with Anthropic covers are used for drafts (the Messages API, structured outputs, prompt caching, fast mode); no batch, file
+  upload, message threads, managed agents or beta feature carries a transcript.
 - **Off until the office turns it on,** and only once the office's agreement with Anthropic covers patient information (section 15).
   Without it, the readers of section 6 and plain transcripts still work.
 
@@ -206,7 +224,8 @@ into the wrong chart.
 | **Accept** | Saves the draft through the usual code: the note, or the ticked items. |
 | **Edit** | The transcript and each structured line (tooth, surfaces, code, values) can be corrected first. |
 | Tick per item | For plans and charting: only the ticked lines are saved; marked lines need a choice first. |
-| **Play** | Plays the recording, to check a doubtful word, until the job is closed. |
+| **Play** | Plays the recording, to check a doubtful word, until the job is closed. On an item the API could not verify, it starts where the item's words were expected. |
+| Unverified mark | An item (or an ambient note's section) whose quotes the API did not find in the transcript is marked "Not found in the dictation: check"; it is shown and can be ticked like the others once checked. |
 | **Re-dictate** | Discards this result and records again. |
 | **Discard** | Throws the result away; the job is closed and the audio deleted. |
 
@@ -300,7 +319,7 @@ A **speech** part in the OpenPMS API specification (the API's own repository des
 | Package | What | Needs |
 |---|---|---|
 | SCRIBE-0 | Whisper.net, the speech layer and the benchmark (**done**, 13.1) | |
-| SCRIBE-1 | The transcription service (the queue only: claim, transcribe, post the text, delete closed jobs' audio) and its setup (model, runtimes, hash check), dictation jobs through the API, recording to the share, the dictation bar, the review panel, My dictations, Setup > Dictation; plain transcripts into the clinical and procedure notes | The API's speech part (section 11) |
+| SCRIBE-1 | The transcription service (the queue only: claim, transcribe, post the text, delete closed jobs' audio) and its setup (model, runtimes, hash check), dictation jobs through the API, recording to the share, the dictation bar, the review panel, My dictations, Setup > Dictation; plain transcripts into the clinical and procedure notes. At its start: Whisper.net's newest package (1.9.1 bundles whisper.cpp 1.8.5; whisper.cpp is at 1.9.6), and the benchmark run again with real voices, staff reading the synthetic scripts (no patient data) | The API's speech part (section 11): built, 22 operations in its `speech.yaml` |
 | SCRIBE-2 | The dental prompt and normalising; the readers for existing conditions and endodontic measurements | SCRIBE-1 |
 | SCRIBE-3 | Summaries and note templates: drafts through the OpenPMS API's Claude call, off until turned on | SCRIBE-1; the API's drafts operation |
 | SCRIBE-4 | Treatment plans and completing procedures: structured drafts, Open PMS's checks, the per-item review | SCRIBE-3 |
@@ -448,6 +467,11 @@ Recorded in [owner-questions.md](../decisions/owner-questions.md), "The CRM and 
 9. **Voice perio charting** (2026-11-29): "Move to Whisper later" (SCRIBE-5).
 10. **The transcription host does one thing** (2026-11-30): "Keep the program in this computer simple, all it does is process the speech to
     text queue". The readers run in Open PMS on the workstation; Claude's drafts are made by the OpenPMS API (sections 2, 6, 7 and 10).
+11. **Quote-checked drafts** (2026-12-19): "Confirm" (section 7; the review's mark, section 8).
+12. **Fast output for the chairside kinds** (2026-12-19): "Confirm" (section 7).
+13. **The model** (2026-12-19): "Opus 5.5 only" (section 7): no cheaper model is measured.
+14. **Cached instructions and lists; when** (2026-12-19): "Confirm; after 0.5.1 (Recommended)" (section 7; SCRIBE-1 starts after
+    release 0.5.1).
 
 ## 15. Questions for the owner
 
@@ -466,8 +490,8 @@ microphones) are in its private records; for the product they mean:
 7. **The API's speech part is requested now** (section 11), so the API side designs it in parallel with this review.
 
 Settled in the office's own records (2026-11-30): its consent wording for ambient recording (a setting the office writes; its draft
-awaits legal review) and the server that holds its dictation folder. Nothing in this design is open; SCRIBE-1 waits for the API's
-speech part (section 11).
+awaits legal review) and the server that holds its dictation folder. Nothing in this design is open. The API's speech part (section 11)
+is built; SCRIBE-1 starts after release 0.5.1 (decision 14).
 
 ## 16. Sources
 
