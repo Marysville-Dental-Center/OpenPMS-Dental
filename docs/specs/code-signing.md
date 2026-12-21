@@ -133,7 +133,7 @@ the release comes from `Required dlls` any more.
 ### 3.3 C3, maintained, released, documented: met
 
 - Maintained: thousands of commits since the fork, daily on `main`, a nightly build.
-- Released: ten releases on GitHub (0.0 on 2026-11-02 to 0.5.1 on 2026-12-19), each with the setup, the source archive,
+- Released: eleven releases on GitHub (0.0 on 2026-11-02 to 0.5.2 on 2026-12-20), each with the setup, the source archive,
   `SHA256SUMS.txt` and release notes, the setup being the form that would be signed.
 - Documented: the release page carries the release notes; the project site and the README describe the program's functions.
 
@@ -162,9 +162,9 @@ project's certificate (C7, C11).
 
 ### 3.6 C11, metadata: met after work
 
-Measured on a local build of `main` on 2026-12-13 (the release version raised to 0.5.1 on 2026-12-19) (the attributes come from the source, so a Release build has the same). Every shipped
+Measured on a local build of `main` on 2026-12-13 (the release version raised to 0.5.2 on 2026-12-20) (the attributes come from the source, so a Release build has the same). Every shipped
 .NET project links [SharedAssemblyInfo.cs](../../SharedAssemblyInfo.cs) (`AssemblyProduct("Open PMS - Dental")`,
-`AssemblyCompany("Open PMS - Dental contributors")`, `AssemblyInformationalVersion("0.5.1")`, the release version since 2026-12-19), which
+`AssemblyCompany("Open PMS - Dental contributors")`, `AssemblyInformationalVersion("0.5.2")`, the release version since 2026-12-20), which
 becomes the Win32 product name and product version; `installer/OpenPmsDental.iss` and `Direct2dWrapper`'s resource script carry the same
 by hand. The two rows in bold were fixed by CODESIGN-0 (2026-12-13, Q7).
 
@@ -174,7 +174,7 @@ by hand. The two rows in bold were fixed by CODESIGN-0 (2026-12-13, Q7).
 | `OpenPmsDentalGraph.dll` (16.1.1.0), `SparksToothChart.dll` (4.7.1.0), `ODR.dll` (4.6.1.0), `ServiceManager.exe`/`.dll` (15.4.1.0), `UpdateFileCopier.exe`/`.dll` (13.1.0.0), `OpenPmsDentalStorage.dll`, `PasswordVaultWrapper.dll`, `WpfControlsOD.dll`, `Helper32\OpenPmsDentalHelper32.exe`/`.dll` (1.0.0.0) | Open PMS - Dental | 0.5.1 | as shown | none: SignPath restricts the product name and product version, not the file version |
 | `opms_sip.dll` | Open PMS - Dental | was **1.0.0.0** | 1.0.0.0 | done: **the release version**, from `SharedAssemblyInfo.cs` when CMake configures the shim (`native/softphone/CMakeLists.txt`) |
 | `OpenPmsDental.XmlSerializers.dll`, `OpenPmsDentalBusiness.XmlSerializers.dll` | was **(none)** | was **24.3.63.0** | 24.3.63.0 | done: **product name, company, copyright and release version**, the attributes of `SharedAssemblyInfo.cs` added to the generator's `SgenAssemblyInfo.cs` (`Directory.Build.targets`, `ODSerializerProductInfo`) |
-| `OpenPmsDental-<version>-Setup.exe` | Open PMS - Dental | 0.5.1 (text), 0.5.1.0 (binary) | 0.5.1.0 | none, if SignPath reads the text version; else the binary one becomes the restriction's value (checked with the test certificate, CODESIGN-3) |
+| `OpenPmsDental-<version>-Setup.exe` | Open PMS - Dental | 0.5.2 (text), 0.5.2.0 (binary) | 0.5.2.0 | none, if SignPath reads the text version; else the binary one becomes the restriction's value (checked with the test certificate, CODESIGN-3) |
 | `RdlEngine.dll`, `RdlViewer.dll` | RDL Project | 2.9.3.0 | 2.9.3.0 | none: upstream, not signed (Q6) |
 
 Pinned since CODESIGN-0: `ReleaseFilesTests.BuiltOwnFiles_NameTheProductAndTheReleaseVersion` checks that every own `.exe` and `.dll` of

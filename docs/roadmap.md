@@ -25,7 +25,7 @@ Owner, 2026-11-26: "add some scribing features with OSS voice-to-text local mode
   3 to 5 seconds, a Claude draft in about 10 to 30; a live perio phrase in 1 to 2.
 - Design: [specs/scribing.md](specs/scribing.md) (redesigned 2026-11-30; the owner's answers in its section 15; refined 2026-12-19:
   quote-checked drafts, fast output for chairside kinds, cached instructions, Claude Opus 5.5 for every kind), packages SCRIBE-1 to
-  SCRIBE-8. The OpenPMS API's speech part is built; SCRIBE-1 starts after release 0.5.1.
+  SCRIBE-8. The OpenPMS API's speech part is built; SCRIBE-1 starts after release 0.5.1 (owner, 2026-12-19).
 - **SCRIBE-0 done (2026-11-29):** Whisper.net with its Vulkan and CPU runtimes, the program's speech layer and the benchmark
   ([report](reports/2026-11-29-scribe-benchmark.md)): large-v3 q5_0 recommended as the default.
 
@@ -301,7 +301,12 @@ API keeps the releases and sends the messages; the program is where providers an
 
 ## Done in the next version
 
-Built after 0.5.1 (tagged on 2026-12-19), for 0.5.2 (owner, 2026-12-20); the release notes collect them in [release-notes/next.md](release-notes/next.md).
+Built after 0.5.2 (tagged on 2026-12-20); the release notes collect them in [release-notes/next.md](release-notes/next.md). Nothing yet.
+
+## Released in 0.5.2
+
+Released on 2026-12-20, with the OpenPMS API service release after OpenPMS-Dental-API-Service `758764e` (specification `a120e06`); what
+each one changes is in [release-notes/v0.5.2.md](release-notes/v0.5.2.md).
 
 - **FB-4f to FB-4h, the staff's reports of 2026-12-19** (done, [port note FB-4](port-notes/FB-4.md)): Print Progress Notes no longer
   closes the program when the printer refuses a page; dragging the tooth chart shows a frame and lays out once; the Chart no longer
@@ -321,9 +326,9 @@ Built after 0.5.1 (tagged on 2026-12-19), for 0.5.2 (owner, 2026-12-20); the rel
 - **Names in place of numbers in tasks and messages** (done, [port note NAMES-2](port-notes/NAMES-2.md), owner, 2026-12-20): tasks, the ERA
   and Etrans windows, the CRM's chart line and the program's messages name the records they mention; stored text keeps the record's
   number and is named when shown; the Audit Trail stores ids.
-- **No button alone on a toolbar row** (built, [port note TOOLBAR-ROWS](port-notes/TOOLBAR-ROWS.md), owner, 2026-12-20): the CRM module's
-  Refresh on its tab strip, the CRM contact window, eForm Defs and the Setup Wizard's printer page; a check in the layout sweeps. Its
-  gallery G-TOOLBAR-ROWS waits for the owner's review.
+- **No button alone on a toolbar row** (done, [port note TOOLBAR-ROWS](port-notes/TOOLBAR-ROWS.md), owner, 2026-12-20): the CRM module's
+  Refresh on its tab strip, the CRM contact window, eForm Defs and the Setup Wizard's printer page; a check in the layout sweeps; a
+  standing rule.
 
 ## Released in 0.5.1
 
