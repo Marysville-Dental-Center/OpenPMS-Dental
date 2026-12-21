@@ -22,7 +22,7 @@ using PdfSharp.Pdf;
 namespace OpenPmsDental.UI {
 	///<summary>This is the GridOD as it existed before 21.3.  We can switch back to this in a single spot for debugging, if necessary.</summary>
 	[DefaultEvent("CellDoubleClick")]
-	public class GridOld:System.Windows.Forms.UserControl {
+	public partial class GridOld:System.Windows.Forms.UserControl {
 		#region Fields - Public
 		///<summary>This grid was created solely to draw to a sheet.</summary>
 		public bool IsForSheets;
@@ -768,7 +768,7 @@ namespace OpenPmsDental.UI {
 		[DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
 		public int HScrollValue {
 			get {
-				if(_hScrollVisible && hScroll.Enabled) {
+				if(IsHScrollShown && hScroll.Enabled) {//GRID-RESIZE-2: also when staff-sized columns scroll
 					return hScroll.Value;
 				}
 				return 0;
@@ -1408,6 +1408,9 @@ namespace OpenPmsDental.UI {
 		///<summary>The purpose of this is to allow dragging to select multiple rows.  Only makes sense if selectionMode==MultiExtended.  Doesn't matter whether ctrl is down, because that only affects the mouse down event.</summary>
 		protected override void OnMouseMove(MouseEventArgs e) {
 			base.OnMouseMove(e);
+			if(ResizeMouseMoveTo(e.X,e.Y,e.Button==MouseButtons.Left)) {
+				return;//GRID-RESIZE-2: the drag of a column's edge
+			}
 			if(!_isMouseDown) {
 				return;
 			}
@@ -1640,6 +1643,12 @@ namespace OpenPmsDental.UI {
 				_isMouseDown=false;//FB-4a: a click in a group note's lines types there; the selection stays as it is
 				return;
 			}
+			if(e.Button==MouseButtons.Left && ResizeMouseDownAt(e.X,e.Y,e.Clicks)) {
+				_mouseDownRow=-1;//GRID-RESIZE-2: a press on a column's edge resizes; it neither sorts, clicks the heading nor selects
+				_mouseDownCol=-1;
+				_isMouseDown=false;
+				return;
+			}
 			_mouseButtonLastPressed=e.Button;//used in the click event.
 			_mouseClickLocation=e.Location;//stored for later use during context menu display
 			_mouseDownRow=PointToRow(e.Y);
@@ -1781,6 +1790,9 @@ namespace OpenPmsDental.UI {
 		///<summary></summary>
 		protected override void OnMouseUp(MouseEventArgs e) {
 			base.OnMouseUp(e);
+			if(ResizeMouseUp()) {
+				return;//GRID-RESIZE-2: the release of a resize
+			}
 			//if(e.Button==MouseButtons.Right){
 			//	return;
 			//}		
@@ -2852,7 +2864,7 @@ namespace OpenPmsDental.UI {
 			vScroll.Width=ScaleI(17);//scroll width is 17 at 96dpi
 			hScroll.Height=ScaleI(17);
 			vScroll.Location=new Point(this.Width-vScroll.Width-1,OriginY()+1);
-			if(this._hScrollVisible) {
+			if(IsHScrollShown) {//GRID-RESIZE-2: also when staff-sized columns are wider than the list
 				hScroll.Visible=true;
 				vScroll.Height=this.Height-OriginY()-hScroll.Height-2;
 				hScroll.Location=new Point(1,this.Height-hScroll.Height-1);
@@ -2877,6 +2889,9 @@ namespace OpenPmsDental.UI {
 			else {
 				hScroll.Visible=false;
 				vScroll.Height=this.Height-OriginY()-2;
+				if(hScroll.Value!=0) {
+					hScroll.Value=0;//GRID-RESIZE-2: the columns fit again after staff scrolled them; show them from the left
+				}
 			}
 			if(vScroll.Height<=0) {
 				return;
@@ -2956,7 +2971,7 @@ namespace OpenPmsDental.UI {
 
 		private void hScroll_Scroll(object sender,System.Windows.Forms.ScrollEventArgs e) {
 			//if(UpDownKey) return;
-			if(_hScrollVisible && e.OldValue!=e.NewValue) {
+			if(IsHScrollShown && e.OldValue!=e.NewValue) {
 				OnHorizScrolled(e);
 			}
 			Invalidate();
@@ -4080,7 +4095,10 @@ namespace OpenPmsDental.UI {
 		#region Methods - Private
 		///<summary>Computes the position of each column and the overall width.  Called from endUpdate and also from OnPaint.</summary>
 		private void ComputeColumns() {
-			if(!_hScrollVisible) {
+			if(ComputeColumnWidthsSized()) {
+				//GRID-RESIZE-2: a column staff sized (GridOld.ColumnResize.cs); none sized, or a sheet or a printout: as always, below
+			}
+			else if(!_hScrollVisible) {
 				float sumDynamic=0;//sum of the weights of the dynamic columns, typically about 1 or 2.
 				int widthFixedSum=0;
 				for(int i=0;i<Columns.Count;i++){

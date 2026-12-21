@@ -10,6 +10,7 @@ the program sends, and when, in the [privacy statement](../privacy.md).
 
 ## So far
 
-- **Resizable columns in the CRM:** in every list of the CRM module and of its windows, drag a column's right edge in the header to make it
-  wider or narrower, or double-click the edge to fit the column to what it holds, as in a table in Windows. A column keeps the width you
-  gave it while the module or window is open; when the columns are wider than the list, it scrolls sideways.
+- **Resizable columns in every list:** in every list of the program (the CRM's, the modules', every window's), drag a column's right edge in
+  the header to make it wider or narrower, or double-click the edge to fit the column to what it holds, as in a table in Windows. A column
+  keeps the width you gave it while the module or window is open; when the columns are wider than the list, it scrolls sideways.
+  Printouts and sheets keep their usual widths ([Resize a list's columns](../how-to/resize-list-columns.md)).

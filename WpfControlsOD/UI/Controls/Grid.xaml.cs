@@ -2647,8 +2647,8 @@ using WpfControls.UI;
 					Columns[i].State.Width=Columns[i].State.WidthUser ?? Columns[i].ColWidth;
 				}
 			}
-			else if(_columnsResizable) {
-				ComputeColumnWidthsResizable();//GRID-RESIZE
+			else if(_columnsResizable && IsAnyColumnSized()) {
+				ComputeColumnWidthsResizable();//GRID-RESIZE: a column staff sized; none sized: as always, below
 			}
 			else {
 				float sumDynamic=0;//sum of the weights of the dynamic columns, typically about 1 or 2.

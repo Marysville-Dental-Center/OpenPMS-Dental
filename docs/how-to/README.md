@@ -39,6 +39,7 @@ reference when you need more. The screenshots show fictional data only.
 |---|---|
 | [Attach images to a claim](attach-images-to-a-claim.md) | X-rays and photos picked from dated thumbnails with their tooth numbers, several at once, from the folders the practice chooses |
 | [Type notes in Progress Notes](type-notes-in-progress-notes.md) | A visit's group note typed in its row of the Chart, and several notes signed at once |
+| [Resize a list's columns](resize-list-columns.md) | A column of any list dragged wider or narrower, or fitted to what it holds |
 | [Resize the tooth chart](resize-the-tooth-chart.md) | The Chart's tooth chart dragged larger from its corner, the rest of the module making room, kept per user |
 | [Delete procedures from the treatment plan](delete-procedures-from-the-treatment-plan.md) | Selected planned procedures deleted in the Treatment Plan module with one Yes |
 | [Set visits on procedure buttons](set-visits-on-procedure-buttons.md) | A button's codes given visits, so plans made with several buttons come out in visit order |

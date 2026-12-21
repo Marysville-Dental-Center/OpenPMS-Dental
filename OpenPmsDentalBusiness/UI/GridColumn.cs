@@ -164,6 +164,9 @@ namespace OpenPmsDental.UI{
 			public int Width=0;
 			///<summary>The right edge.  Same as the left edge of the next cell.</summary>
 			public int Right=0;
+			///<summary>GRID-RESIZE-2: the width staff gave the column by dragging or double-clicking its edge, at 96 DPI, kept while the window is
+			///open; null until then (docs/specs/grid-column-resize.md, section 6).</summary>
+			public int? WidthUser96=null;
 
 			public override string ToString(){
 				return "Pos "+XPos.ToString()+", Width: "+Width.ToString();

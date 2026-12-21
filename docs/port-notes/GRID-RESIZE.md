@@ -21,12 +21,12 @@ resizable. double click should auto-resize the column. Follow standard UI for ta
 
 ## Not done
 
-- The program's other lists (WPF and WinForms `GridOD`) are unchanged; each can turn the WPF grid's setting on.
+- The program's other lists (WPF and WinForms): since [GRID-RESIZE-2](GRID-RESIZE-2.md) every list has resizable columns.
 - Widths are not stored: the lists start at their usual widths when the program starts again.
 
 ## Gallery
 
 G-GRID-RESIZE: Recently closed with Contact dragged wider and Note fitted, and the All tab with every column fitted and Contact dragged
-wider than the list (the horizontal scroll bar), each before (the list as it opens) and after, at 100% and 150%: 4 pictures. Approved
-by the owner on 2026-12-20; its 4 after pictures are rows of approved.tsv. Next, every list (the owner, 2026-12-20: "Every list"):
+wider than the list (the horizontal scroll bar), each before (the list as it opens) and after, at 100% and 150%: 4 pictures. Approved
+by the owner on 2026-12-20; its 4 after pictures are rows of approved.tsv. Next, every list (the owner, 2026-12-20: "Every list"):
 GRID-RESIZE-2.

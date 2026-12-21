@@ -53,7 +53,7 @@ using OpenPmsDental.UI;
 */
 	///<summary>A custom grid/table control used extensively in OD. </summary>
 	[DefaultEvent("CellDoubleClick")]
-	public class GridOD:System.Windows.Forms.UserControl {
+	public partial class GridOD:System.Windows.Forms.UserControl {
 		#region Fields - Public
 		///<summary>A func that defines how to create a gridrow row from a datarow. This allows JIT conversion of each row.</summary>
 		public Func<DataRow,GridRow> FuncConstructGridRow;
@@ -800,7 +800,7 @@ using OpenPmsDental.UI;
 		[DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
 		public int HScrollValue {
 			get {
-				if(_hScrollVisible && hScroll.Enabled) {
+				if(IsHScrollShown && hScroll.Enabled) {//GRID-RESIZE-2: also when staff-sized columns scroll
 					return hScroll.Value;
 				}
 				return 0;
@@ -2398,6 +2398,12 @@ using OpenPmsDental.UI;
 		protected override void OnMouseDown(MouseEventArgs e) {
 			base.OnMouseDown(e);
 			Focus();
+			if(e.Button==MouseButtons.Left && ResizeMouseDownAt(e.X,e.Y,e.Clicks)) {
+				_mouseDownRow=-1;//the click that follows is not a row's or a column's
+				_mouseDownCol=-1;
+				_isMouseDown=false;
+				return;//GRID-RESIZE-2: a press on a column's edge resizes; it neither sorts, clicks the heading nor selects
+			}
 			_mouseButtonLastPressed=e.Button;//used in the click event.
 			_mouseClickLocation=e.Location;//stored for later use during context menu display
 			if(e.Button==MouseButtons.Left) {
@@ -2564,6 +2570,9 @@ using OpenPmsDental.UI;
 
 		protected override void OnMouseLeave(EventArgs e) {
 			base.OnMouseLeave(e);
+			if(_gridColumnResize.ColDragged<0) {
+				SetResizeCursor(false);//GRID-RESIZE-2
+			}
 			_hoverRow=-1;
 			if(_pointActionHover.X!=-1 || _pointToolTipCell.X!=-1) {
 				_pointActionHover=new Point(-1,-1);
@@ -2638,6 +2647,9 @@ using OpenPmsDental.UI;
 		///<summary>The purpose of this is to allow dragging to select multiple rows.  Only makes sense if selectionMode==MultiExtended.  Doesn't matter whether ctrl is down, because that only affects the mouse down event.</summary>
 		protected override void OnMouseMove(MouseEventArgs e) {
 			base.OnMouseMove(e);
+			if(ResizeMouseMoveTo(e.X,e.Y,e.Button==MouseButtons.Left)) {
+				return;//GRID-RESIZE-2: the drag of a column's edge
+			}
 			if(!_isMouseDown) {
 				_hoverRow=PointToRow(e.Y);
 				UpdateCellActionHover(e.Location);
@@ -2700,6 +2712,9 @@ using OpenPmsDental.UI;
 		///<summary></summary>
 		protected override void OnMouseUp(MouseEventArgs e) {
 			base.OnMouseUp(e);
+			if(ResizeMouseUp()) {
+				return;//GRID-RESIZE-2: the release of a resize
+			}
 			if(_pointActionPressed.X!=-1) {
 				Point pointPressed=_pointActionPressed;
 				_pointActionPressed=new Point(-1,-1);
@@ -3963,7 +3978,7 @@ using OpenPmsDental.UI;
 			vScroll.Width=ScaleI(17);//scroll width is 17 at 96dpi
 			hScroll.Height=ScaleI(17);
 			vScroll.Location=new Point(this.Width-vScroll.Width-1,OriginY()+1);
-			if(this._hScrollVisible) {
+			if(IsHScrollShown) {//GRID-RESIZE-2: also when staff-sized columns are wider than the list
 				hScroll.Visible=true;
 				vScroll.Height=this.Height-OriginY()-hScroll.Height-2;
 				if(vScroll.Height<0){
@@ -3991,6 +4006,9 @@ using OpenPmsDental.UI;
 			else {
 				hScroll.Visible=false;
 				vScroll.Height=this.Height-OriginY()-2;
+				if(hScroll.Value!=0) {
+					hScroll.Value=0;//GRID-RESIZE-2: the columns fit again after staff scrolled them; show them from the left
+				}
 			}
 			if(vScroll.Height<=0) {
 				return;
@@ -4086,7 +4104,7 @@ using OpenPmsDental.UI;
 
 		private void hScroll_Scroll(object sender,System.Windows.Forms.ScrollEventArgs e) {
 			//if(UpDownKey) return;
-			if(_hScrollVisible && e.OldValue!=e.NewValue) {
+			if(IsHScrollShown && e.OldValue!=e.NewValue) {
 				HorizScrolled?.Invoke(this,e);
 			}
 			Invalidate();
@@ -4448,7 +4466,10 @@ using OpenPmsDental.UI;
 		#region Methods - Private
 		///<summary>Computes the position of each column and the overall width.  Called from EndUpdate, when adding columns, when Size changes, or scale changes.</summary>
 		private void ComputeColumns() {
-			if(_hScrollVisible) {
+			if(ComputeColumnWidthsSized()) {
+				//GRID-RESIZE-2: a column staff sized (GridOD.ColumnResize.cs); none sized, or a sheet or a printout: as always, below
+			}
+			else if(_hScrollVisible) {
 				for(int i=0;i<Columns.Count;i++){
 					Columns[i].State.Width=ScaleI(Columns[i].ColWidth);
 				}

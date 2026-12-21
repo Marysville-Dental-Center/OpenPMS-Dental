@@ -306,6 +306,9 @@ Built after 0.5.2 (tagged on 2026-12-20); the release notes collect them in [rel
 - **Resizable columns in the CRM's lists** (built, [port note GRID-RESIZE](port-notes/GRID-RESIZE.md), owner, 2026-12-20): drag a column's
   edge to size it, double-click it to fit; the program's WPF grid gains the setting. Its gallery G-GRID-RESIZE approved; every list next
   (owner, 2026-12-20).
+- **Resizable columns in every list** (built, [port note GRID-RESIZE-2](port-notes/GRID-RESIZE-2.md), owner, 2026-12-20: "Every list"):
+  the same drag and double-click in every WPF list and in the WinForms grids (GridOD, and GridOld of the Chart's progress notes);
+  printouts and sheets keep their widths. Its gallery G-GRID-RESIZE-2 waits for the owner's review.
 
 ## Released in 0.5.2
 

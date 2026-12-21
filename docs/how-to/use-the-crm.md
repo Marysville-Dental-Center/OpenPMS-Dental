@@ -43,7 +43,8 @@ practice's OpenPMS API, not in the program's database.
    Nothing found on a tab: **Search all contacts**; a whole number: **Add** it.
 4. A new number: **Add a number** (the name is optional). A number that already has a contact opens it.
 5. A column too narrow or too wide: drag its right edge in the header, or double-click the edge to fit what it holds. This works in every
-   list of the CRM; the widths stay while the module is open.
+   list of the CRM, as in every list of the program ([Resize a list's columns](resize-list-columns.md)); the widths stay while the module
+   is open.
 
 ## Work a contact
 
