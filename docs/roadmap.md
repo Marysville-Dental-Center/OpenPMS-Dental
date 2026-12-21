@@ -304,7 +304,8 @@ API keeps the releases and sends the messages; the program is where providers an
 Built after 0.5.2 (tagged on 2026-12-20); the release notes collect them in [release-notes/next.md](release-notes/next.md).
 
 - **Resizable columns in the CRM's lists** (built, [port note GRID-RESIZE](port-notes/GRID-RESIZE.md), owner, 2026-12-20): drag a column's
-  edge to size it, double-click it to fit; the program's WPF grid gains the setting. Its gallery G-GRID-RESIZE waits for the owner's review.
+  edge to size it, double-click it to fit; the program's WPF grid gains the setting. Its gallery G-GRID-RESIZE approved; every list next
+  (owner, 2026-12-20).
 
 ## Released in 0.5.2
 

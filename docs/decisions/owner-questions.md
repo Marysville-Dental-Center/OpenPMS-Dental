@@ -3372,3 +3372,11 @@ fix it?"** Asked whether the update should only add the clearinghouse and remind
 eligibility default (the medical default and each clinic's own defaults stay); Edit Clearinghouse lists OpenPMS API first and, when it is
 chosen, sets the receiver, ISA15, a 5010 format and the practice as the sender over the values there
 ([clearinghouse-openpms-api.md](../specs/clearinghouse-openpms-api.md) section 6).
+
+## Resizable columns: the CRM, then every list (GRID-RESIZE, 2026-12-20)
+
+The owner: "in crm, the columns are not resizable. double click should auto-resize the column. Follow standard UI for tables". Built as
+GRID-RESIZE ([grid-column-resize.md](../specs/grid-column-resize.md), [port note GRID-RESIZE](../port-notes/GRID-RESIZE.md), 06d0d762f):
+drag a column's edge, double-click it to fit, in every list of the CRM. After the link to its gallery, on a card: G-GRID-RESIZE "Approve
+(Recommended)"; its 4 after pictures are rows of approved.tsv. Asked whether every other list (WPF and WinForms) gets the same: "Every
+list" (the card's other choice was the CRM only for now). That is GRID-RESIZE-2, with its own design and gallery.

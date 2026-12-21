@@ -27,4 +27,6 @@ resizable. double click should auto-resize the column. Follow standard UI for ta
 ## Gallery
 
 G-GRID-RESIZE: Recently closed with Contact dragged wider and Note fitted, and the All tab with every column fitted and Contact dragged
-wider than the list (the horizontal scroll bar), each before (the list as it opens) and after, at 100% and 150%: 4 pictures.
+wider than the list (the horizontal scroll bar), each before (the list as it opens) and after, at 100% and 150%: 4 pictures. Approved
+by the owner on 2026-12-20; its 4 after pictures are rows of approved.tsv. Next, every list (the owner, 2026-12-20: "Every list"):
+GRID-RESIZE-2.
