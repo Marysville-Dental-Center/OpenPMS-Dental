@@ -2,7 +2,9 @@
 // in the real program on the synthetic dump, with the tooth chart enlarged as staff use it, each action the owner named (a procedure button,
 // a Progress Notes checkbox, a treatment entry tab and back) is done once while every control of the Chart module is watched: how many times
 // each part of the module is resized, moved, hidden or shown, asked to redraw and painted, and every size the tooth chart took. A part that
-// changes size or place and goes back within one action is what a person sees as a flicker. Synthetic data only.
+// changes size or place and goes back within one action is what a person sees as a flicker. FB-4i (staff report, 2026-12-20: after a tab at
+// the top, the Chart's parts are out of place): tabs clicked as the mouse does (Movements, Draw, back to Enter Treatment, and Enter
+// Treatment collapsed and expanded), and every part's place compared with the place it had before. Synthetic data only.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -153,6 +155,41 @@ namespace WindowChecksTests.InProc {
 					chartWatch.CountPaintsMidAction+" paints while it ran");
 			}
 			checkResult.Note("A tab: its pages are hidden and shown by the tab control itself ("+chartWatchTab.CountPaintsMidAction+" paints while it ran)");
+			//FB-4i: tabs clicked as the mouse does (the tab control's Selecting): every part of the module where it was, the tooth chart at its size
+			Func<Dictionary<string,Rectangle>> funcPlaces=() => ui.Invoke(() => controlChart.Controls.Cast<Control>().Where(x => x.Visible && x.Name!="")
+				.GroupBy(x => x.Name).ToDictionary(x => x.Key,x => x.First().Bounds));
+			Dictionary<string,Rectangle> dictPlacesBefore=funcPlaces();
+			Func<Dictionary<string,Rectangle>,string> funcMoved=dictPlaces => string.Join("; ",dictPlacesBefore.Keys.Union(dictPlaces.Keys)
+				.Where(x => !dictPlacesBefore.TryGetValue(x,out Rectangle a) || !dictPlaces.TryGetValue(x,out Rectangle b) || a!=b)
+				.Select(x => x+" "+(dictPlacesBefore.TryGetValue(x,out Rectangle a) ? a.ToString() : "hidden")+" > "
+				+(dictPlaces.TryGetValue(x,out Rectangle b) ? b.ToString() : "hidden")));
+			foreach((int index,string name,string shot) in new[] { (2,"Movements","FB6F-2-tab-movements.png"),(5,"Draw","FB6F-3-tab-draw.png"),
+				(0,"Enter Treatment","FB6F-4-tab-enter-treatment.png") })
+			{
+				ui.Invoke(() => Ui.Call(controlChart,"tabControlProc_Selecting",tabControlProc,index));
+				Thread.Sleep(500);
+				Dictionary<string,Rectangle> dictPlaces=funcPlaces();
+				checkResult.AddShot(ui.Shot(MainHwnd(ui),shot),"The Chart after a click on the tab "+name);
+				//The tab control itself changes no place; Ortho's own grids show only with the Ortho tab
+				string moved=funcMoved(dictPlaces);
+				checkResult.Expect(moved=="","After a click on the tab "+name+" every part of the Chart is where it was",moved);
+			}
+			Size sizeChartTabs=ui.Invoke(() => toothChart.Size);
+			checkResult.Expect(sizeChartTabs==sizeChart,"The tooth chart is its size after the tabs",sizeChart+" and "+sizeChartTabs);
+			//Enter Treatment clicked again collapses treatment entry; once more expands it, and every part is back where it was
+			int heightTabExpanded=ui.Invoke(() => tabControlProc.Height);
+			ui.Invoke(() => Ui.Call(controlChart,"tabControlProc_Selecting",tabControlProc,0));
+			Thread.Sleep(500);
+			int heightTabCollapsed=ui.Invoke(() => tabControlProc.Height);
+			checkResult.AddShot(ui.Shot(MainHwnd(ui),"FB6F-5-treatment-entry-collapsed.png"),"Treatment entry collapsed (Enter Treatment clicked again)");
+			checkResult.Expect(heightTabCollapsed<heightTabExpanded,"A click on the open tab collapses treatment entry",
+				heightTabExpanded+" and "+heightTabCollapsed);
+			checkResult.Expect(ui.Invoke(() => toothChart.Size)==sizeChart,"The tooth chart keeps its size with treatment entry collapsed",
+				ui.Invoke(() => toothChart.Size).ToString());
+			ui.Invoke(() => Ui.Call(controlChart,"tabControlProc_Selecting",tabControlProc,0));
+			Thread.Sleep(500);
+			string movedExpanded=funcMoved(funcPlaces());
+			checkResult.Expect(movedExpanded=="","Expanded again, every part of the Chart is where it was",movedExpanded);
 		}
 	}
 }

@@ -157,7 +157,9 @@ namespace ToothChartImageTests {
 			StringAssert.Contains(SourceText.GetMethod(code,"private void SetTextBelowVisible() {"),
 				"textTextBelow.Visible=_isTextBelowSliderPlaced && textTextBelow.HasText;");
 			StringAssert.Contains(SourceText.GetMethod(code,"private void FillTextBelow(List<DataRow> listDataRows) {"),"SetTextBelowVisible();");
-			string layoutControls=SourceText.GetMethod(code,"public void LayoutControls() {");
+			//FB-4i: LayoutControls() is LayoutControls(0); the overload keeps treatment entry collapsed after a click on its tab
+			StringAssert.Contains(SourceText.GetMethod(code,"public void LayoutControls() {"),"LayoutControls(0);");
+			string layoutControls=SourceText.GetMethod(code,"private void LayoutControls(int heightTabProcKept) {");
 			//FB-3b: the part after the sheet layout is LayoutAfterSheet (also run while the tooth chart's grip is dragged), which places the strip after
 			//the tooth chart's size has moved the slider.
 			SourceText.AssertInOrder(layoutControls,"LayoutControls","_sheetLayoutController.ReloadSheetLayout(","LayoutAfterSheet(");

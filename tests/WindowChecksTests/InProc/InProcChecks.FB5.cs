@@ -3,7 +3,8 @@
 // grip in the real program on the synthetic dump, as the mouse does (the grip's own MouseDown, MouseMove and MouseUp, the pointer stepping to
 // the module's lower right corner), and records the tooth chart's size, each part beside it and what limits the chart. FB5G opens a group note
 // by a click in its lines and opens the note's right-click menu there. FB5C opens the crash window with a message as long as the one staff saw
-// (the error, the API's reason and the crash report's path), to see its first line whole. Synthetic data only.
+// (the error, the API's reason and the crash report's path), to see its first line whole. FB-4i (staff report, 2026-12-20: the frame lags
+// and many of its lines show at once): FB5T also counts what of the module draws while the grip is dragged. Synthetic data only.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -61,6 +62,10 @@ namespace WindowChecksTests.InProc {
 				Control grip=(Control)Ui.GetField(controlChart,"_panelToothChartGrip");
 				Ui.Call(controlChart,"panelToothChartGrip_MouseDown",grip,new MouseEventArgs(MouseButtons.Left,1,4,4,0));
 			});
+			//FB-4i: what of the module moves or draws while the grip is dragged (the mouse-down's layout is done before the watch starts)
+			Thread.Sleep(500);
+			ChartWatch chartWatchDrag=new ChartWatch(controlChart,toothChart);
+			ui.Invoke(() => chartWatchDrag.Start());
 			Point pointStart=ui.Invoke(() => new Point(toothChart.Right,toothChart.Bottom));
 			Point pointEnd=ui.Invoke(() => new Point(controlChart.ClientSize.Width-2,controlChart.ClientSize.Height-2));
 			for(int step=1;step<=20;step++) {
@@ -75,15 +80,26 @@ namespace WindowChecksTests.InProc {
 			//FB-4f (2026-12-19: the drag lagged): while the grip is held, only a frame shows the new size; the module is laid out when it is let go
 			Thread.Sleep(300);
 			Size sizeChartDuring=ui.Invoke(() => toothChart.Size);
-			//The frame's four edges (top, bottom, left, right): its bounds are theirs together
-			Rectangle rectangleOutline=ui.Invoke(() => Ui.GetField(controlChart,"_arrayPanelsToothChartOutline") is Control[] arrayEdges
-				&& arrayEdges.All(x => x.Visible) ? Rectangle.Union(arrayEdges[0].Bounds,arrayEdges[1].Bounds) : Rectangle.Empty);
+			ui.Invoke(() => chartWatchDrag.Stop());
+			checkResult.Note("While dragged: "+chartWatchDrag.Describe());
+			//FB-4i: the frame is a window of its own over the module, in screen pixels
+			Rectangle rectangleOutline=ui.Invoke(() => Ui.GetField(controlChart,"_toothChartDragFrame") is NativeWindow nativeWindow
+				&& nativeWindow.Handle!=IntPtr.Zero ? controlChart.RectangleToClient((Rectangle)nativeWindow.GetType().GetProperty("BoundsScreen")!
+				.GetValue(nativeWindow)!) : Rectangle.Empty);
 			checkResult.Note("While dragged: tooth chart "+sizeChartDuring+", frame "+rectangleOutline);
 			checkResult.AddShot(ui.Shot(MainHwnd(ui),"FB5T-2a-dragging.png"),"The grip held at the module's corner: the frame shows the new size");
 			checkResult.Expect(sizeChartDuring==sizeChartBefore,"While the grip is dragged the module is not laid out",
 				sizeChartBefore+" and "+sizeChartDuring);
 			checkResult.Expect(rectangleOutline.Width>=sizeChartBefore.Width*1.3,"While the grip is dragged a frame shows the new size",
 				rectangleOutline.ToString());
+			//FB-4i: nothing in the module moves, is resized or is asked to draw while the frame moves (the tooth chart drew again under the old
+			//frame's edges at each step)
+			int countChanges=chartWatchDrag.DictCounts.Values.Sum(x => x[0]+x[1]+x[2]+x[3]);
+			int countToothChartPaints=chartWatchDrag.DictCounts.TryGetValue(toothChart.Name,out int[]? arrayCountsChart) ? arrayCountsChart[4] : 0;
+			checkResult.Expect(countChanges==0,"While the grip is dragged nothing of the module moves, is resized or is asked to draw",
+				countChanges+" changes");
+			checkResult.Expect(countToothChartPaints==0,"While the grip is dragged the tooth chart is not drawn again",
+				countToothChartPaints+" paints");
 			ui.Invoke(() => {
 				Control grip=(Control)Ui.GetField(controlChart,"_panelToothChartGrip");
 				Ui.Call(controlChart,"panelToothChartGrip_MouseUp",grip,new MouseEventArgs(MouseButtons.Left,1,0,0,0));

@@ -5,7 +5,8 @@ it" for FB-4a and FB-4b; FB-4c as in section 4, with the owner's words there); b
 G-FB4 approved by the owner on 2026-12-18. FB-4e ([section 8](#8-fb-4e-the-staffs-follow-up), the staff's report of 2026-12-19 after 0.5):
 fixes, built; its gallery G-FB4E approved by the owner on 2026-12-19. FB-4f ([section 9](#9-fb-4f-a-print-crash-and-the-drag)): a crash
 when printing Progress Notes and the tooth chart's drag, the owner's choices of 2026-12-19. FB-4g ([section 10](#10-fb-4g-the-chart-flickers)):
-the Chart's flicker. FB-4h ([section 11](#11-fb-4h-what-is-not-valid)): what a refused claims request found not valid.
+the Chart's flicker. FB-4h ([section 11](#11-fb-4h-what-is-not-valid)): what a refused claims request found not valid. FB-4i
+([section 12](#12-fb-4i-the-frame-and-the-tabs)): the drag's frame lagging, and the Chart's parts out of place after a tab.
 
 The requests (owner, 2026-12-15, quoted exactly):
 
@@ -257,3 +258,31 @@ them either.
 
 Tests: `OpenPmsApiTests` `ClaimsCreateApiTests` (a refusal with field errors: the lines in words, the count past five, the log's field
 names without reasons); `FB2Tests` `ApiFailureKeepsRunningTests` (the handler's message, as before).
+
+## 12. FB-4i: the frame and the tabs
+
+The report (owner, 2026-12-20, quoted exactly): "in the cahrt module, when increasing the tooth chart, the blue line that shows how big the
+tooth chart will be is not smooth, it lags and many lines appear at once. Also when switching between tabs on the top where Movemen, Draw,
+Enter treatment is, the chart compoents are all out of whack." With it, a picture of the Chart after the Movements tab: the tooth chart at
+the user's size, Patient Info and Progress Notes at their places for its usual size, over the chart.
+
+1. **The frame lags.** FB-4f's frame was four thin panels inside the module, moved at each step of the mouse, with the grip. The tooth
+   chart is drawn by DirectX: each move uncovered a strip of the chart, which the chart drew again (the whole chart, to show that strip),
+   four or five times a step. The steps outran it, and the edges' old places stayed on the chart until it caught up: many lines at once.
+   - **Now** the frame is a window of its own over the module (borderless, owned by the program's window, shaped to its four edges and a
+     grip at its lower right corner, so the chart shows through its middle; it takes no focus and no mouse). Windows composes it over the
+     program, so moving it makes nothing of the module draw. The module's own grip stays where it was until the grip is let go; the frame's
+     corner shows the grip meanwhile. The same colour, width and limits; a click without a move, a double-click and the end of the drag are
+     as in section 9.
+2. **The tabs put the parts out of place.** A click on a treatment entry tab (Enter Treatment, Missing/Primary, Movements and the others)
+   ran Open Dental's partial refresh of the sheet layout, which collapses or expands treatment entry and moves the lists under it. That
+   refresh puts those lists (Progress Notes, Patient Info) back where the sheet has them for the tooth chart's usual size, and the user's
+   tooth chart size (FB-3b) was not applied after it. The chart stayed large; the lists came back over it.
+   - **Now** a tab click lays the module out whole, as every other layout does: the sheet layout, then the user's tooth chart size and its
+     neighbours. Treatment entry keeps the state the click gave it: collapsed when its open tab was clicked again, the lists under it
+     following it up, as in Open Dental; expanded, the sheet's height.
+
+Check: `FB5T` (while the grip is dragged nothing of the module moves, is resized or is asked to draw, and the tooth chart is not drawn
+again; the frame is at the new size); `FB6F` (with the tooth chart at 1.6 times: a click on Movements, Draw and Enter Treatment leaves every
+part of the module where it was; Enter Treatment clicked again collapses treatment entry with the chart at its size; once more, every part
+is back). Gallery: none; nothing is drawn differently from the approved FB-4f frame and Chart, only without the passing states.

@@ -1885,15 +1885,11 @@ namespace OpenPmsDental {
 					}
 				}
 			}
-			//Now that tabProc has collapsed or expanded, we need to refresh the layout to account for Chart Module sheet growth behavior of other controls
-			SheetFieldLayoutMode sheetFieldLayoutMode=LayoutSheet_GetMode();
-			Dictionary<string,Control> dictionaryStringControl=LayoutSheet_GetControlDict();
-			List<SheetFieldDef> listSheetFieldDefs=_sheetLayoutController.GetPertinentSheetFieldDefs(sheetFieldLayoutMode);
-			_sheetLayoutController.RefreshGridVerticalSpace(sheetFieldLayoutMode,dictionaryStringControl,listSheetFieldDefs);
-			for(int i=0;i<dictionaryStringControl.Count;i++){
-				LayoutManager.Synch(dictionaryStringControl.Values.ElementAt(i));//The controls were just moved around programmatically by the sheetLayoutController.
-				//This will also pick up any change in anchor and move that over to the LayoutManager
-			}
+			//Now that tabProc has collapsed or expanded, we need to refresh the layout to account for Chart Module sheet growth behavior of other controls.
+			//FB-4i (staff report, 2026-12-20: after a tab, the Chart's parts are out of place): the grids' refresh alone put Patient Info and Progress
+			//Notes back at their places for the tooth chart's usual size, under the chart at the user's size. The whole layout now, treatment entry
+			//kept collapsed when it is (expanded, it has the sheet's height); the user's tooth chart size is applied after it, as on every layout.
+			LayoutControls(tabControlProc.Height<=tabEnterTx.Top ? tabControlProc.Height : 0);
 			//If enabled, the Ortho tab may also need to be adjusted, this will follow the space used by panelGrid to grow and shrink if necessary.
 			if(!checkShowOrtho.Checked || tabControlProc.SelectedTab!=tabOrtho){
 				return;
@@ -8422,6 +8418,12 @@ namespace OpenPmsDental {
 
 		///<summary>Does a fresh layout of the controls, based on the Sheet, the ChartView, and TP mode.</summary>
 		public void LayoutControls() {
+			LayoutControls(0);
+		}
+
+		///<summary>LayoutControls; heightTabProcKept: when not 0, treatment entry (tabControlProc) keeps that height (collapsed by a click on its
+		///tab), and the grids below it follow it, as the sheet layout's grids do (FB-4i).</summary>
+		private void LayoutControls(int heightTabProcKept) {
 			//FB-4g: the sheet layout puts every part back at its sheet place (the tooth chart at its usual size) before the user's size is applied;
 			//drawn once, at the end
 			Drawing_Pause();
@@ -8432,6 +8434,15 @@ namespace OpenPmsDental {
 				for(int i=0;i<dictionaryStringControl.Count;i++){
 					LayoutManager.Synch(dictionaryStringControl.Values.ElementAt(i));//The controls were just moved around programmatically by the sheetLayoutController.
 					//This will also pick up any change in anchor and move that over to the LayoutManager
+				}
+				if(heightTabProcKept>0 && tabControlProc.Height!=heightTabProcKept) {
+					//FB-4i: the sheet gave treatment entry its own height; the height the click set, and the grids' room again (Open Dental's refresh)
+					LayoutManager.MoveHeight(tabControlProc,heightTabProcKept);
+					List<SheetFieldDef> listSheetFieldDefs=_sheetLayoutController.GetPertinentSheetFieldDefs(sheetFieldLayoutMode);
+					_sheetLayoutController.RefreshGridVerticalSpace(sheetFieldLayoutMode,dictionaryStringControl,listSheetFieldDefs);
+					for(int i=0;i<dictionaryStringControl.Count;i++){
+						LayoutManager.Synch(dictionaryStringControl.Values.ElementAt(i));
+					}
 				}
 				LayoutTreatmentEntryWidth();//FB-3b: treatment entry as wide as Progress Notes
 				ToothChart_CaptureLayout(dictionaryStringControl);//FB-3b

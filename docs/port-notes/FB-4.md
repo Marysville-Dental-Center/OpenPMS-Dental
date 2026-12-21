@@ -130,6 +130,26 @@ Design section 10 ([fb4-revisions.md](../specs/fb4-revisions.md#10-fb-4g-the-cha
   painted nothing while it worked before too (the list holds its drawing while filled). A treatment entry tab and back: 3 paints of the tab
   control itself while it switches its pages, as before.
 
+## FB-4i: the frame and the tabs
+
+Design section 12 ([fb4-revisions.md](../specs/fb4-revisions.md#12-fb-4i-the-frame-and-the-tabs)), the owner's report of 2026-12-20.
+
+- **The frame** (`ToothChartDragFrame.cs`): a `NativeWindow` pop-up (`WS_POPUP`; `WS_EX_TRANSPARENT`, `WS_EX_TOOLWINDOW`,
+  `WS_EX_NOACTIVATE`; hit-test transparent, never activated) owned by the Chart's window, its window region the four edges and the 12 px
+  grip square (scaled), set before it is shown and again when its size changes. Not a `Form`: it is a drawn mark, not a window staff work
+  in, so the window sweeps (theme, grid, pictures) do not list it. `ToothChart_ShowOutline` moves it in screen pixels; `ToothChart_HideOutline` closes it. The
+  four panels of FB-4f and the grip's move during the drag are gone (FB-4f chose panels because `DrawToBitmap` ignores a control's region;
+  a window of its own is not drawn by `DrawToBitmap` at all, so G-FB4F's `fb4f-dragging` picture can no longer show the frame).
+- **The tabs** (`ControlChart.tabControlProc_Selecting`): Open Dental's `RefreshGridVerticalSpace` alone is replaced by
+  `LayoutControls(heightTabProcKept)`: the whole layout, with treatment entry kept at its collapsed height when it is collapsed (the grids'
+  vertical refresh run again after it, as Open Dental's refresh did), then `LayoutAfterSheet` (the user's tooth chart size).
+  `LayoutControls()` is `LayoutControls(0)`.
+
+Tests: `WindowChecksTests` `FB5T` and `FB6F` (in the real program on the synthetic dump, 1920 by 1080): while dragged, 0 moves, resizes,
+redraw requests and paints in the module (the frame 942 by 705); Movements, Draw and Enter Treatment clicked with the chart at 1.6 times,
+then Enter Treatment collapsed and expanded: every part of the module where it was. `ToothChartImageTests` `TextBelowStripTests` (the
+layout's order, read in the overload).
+
 ## FB-4h: what is not valid
 
 Design section 11 ([fb4-revisions.md](../specs/fb4-revisions.md#11-fb-4h-what-is-not-valid)), the owner's report of 2026-12-19.

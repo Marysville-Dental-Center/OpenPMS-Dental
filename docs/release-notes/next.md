@@ -10,6 +10,10 @@ the program sends, and when, in the [privacy statement](../privacy.md).
 
 ## So far
 
+- **The tooth chart's resize frame is smooth, and the Chart's tabs keep its layout:** while you drag the tooth chart's corner, the blue
+  frame follows the mouse without lag or leftover lines; clicking a tab above treatment entry (Movements, Draw, Enter Treatment and the
+  others) with the tooth chart enlarged no longer moves Patient Info and Progress Notes over the chart
+  ([FB-4i](../specs/fb4-revisions.md#12-fb-4i-the-frame-and-the-tabs)).
 - **Resizable columns in every list:** in every list of the program (the CRM's, the modules', every window's), drag a column's right edge in
   the header to make it wider or narrower, or double-click the edge to fit the column to what it holds, as in a table in Windows. A column
   keeps the width you gave it while the module or window is open; when the columns are wider than the list, it scrolls sideways.
