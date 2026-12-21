@@ -3406,3 +3406,7 @@ GRID-RESIZE ([grid-column-resize.md](../specs/grid-column-resize.md), [port note
 drag a column's edge, double-click it to fit, in every list of the CRM. After the link to its gallery, on a card: G-GRID-RESIZE "Approve
 (Recommended)"; its 4 after pictures are rows of approved.tsv. Asked whether every other list (WPF and WinForms) gets the same: "Every
 list" (the card's other choice was the CRM only for now). That is GRID-RESIZE-2, with its own design and gallery.
+
+GRID-RESIZE-2 ([port note GRID-RESIZE-2](../port-notes/GRID-RESIZE-2.md), 81a581973): the same drag and double-click in
+every WPF list and in the WinForms grids. After the link to its gallery G-GRID-RESIZE-2, the owner (2026-12-21): "approve"; its 8 after
+pictures are rows of approved.tsv.

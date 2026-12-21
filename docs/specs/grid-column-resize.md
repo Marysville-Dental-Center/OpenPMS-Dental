@@ -1,7 +1,7 @@
 # Resizable columns: the CRM's lists, then every list (GRID-RESIZE)
 
 Status (2026-12-20): the CRM's lists **built** and their gallery approved ([port note GRID-RESIZE](../port-notes/GRID-RESIZE.md)); every
-list (section 6, GRID-RESIZE-2) **built** ([port note GRID-RESIZE-2](../port-notes/GRID-RESIZE-2.md)). The owner: "in crm, the columns
+list (section 6, GRID-RESIZE-2) **built** and its gallery approved ([port note GRID-RESIZE-2](../port-notes/GRID-RESIZE-2.md)). The owner: "in crm, the columns
 are not resizable. double click should auto-resize the column. Follow standard UI for tables"; asked whether every other list gets the
 same: "Every list" (2026-12-20).
 

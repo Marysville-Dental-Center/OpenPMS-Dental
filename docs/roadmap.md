@@ -308,7 +308,7 @@ Built after 0.5.2 (tagged on 2026-12-20); the release notes collect them in [rel
   (owner, 2026-12-20).
 - **Resizable columns in every list** (built, [port note GRID-RESIZE-2](port-notes/GRID-RESIZE-2.md), owner, 2026-12-20: "Every list"):
   the same drag and double-click in every WPF list and in the WinForms grids (GridOD, and GridOld of the Chart's progress notes);
-  printouts and sheets keep their widths. Its gallery G-GRID-RESIZE-2 waits for the owner's review.
+  printouts and sheets keep their widths. Its gallery G-GRID-RESIZE-2 is approved (2026-12-21).
 
 ## Released in 0.5.2
 

@@ -39,4 +39,5 @@ G-GRID-RESIZE-2: the Account module's grid (GridOD) with Description fitted and 
 Description dragged wider than the list (the horizontal scroll bar); Select Patient (WPF) with Last Name fitted and Hm Phone dragged
 wider, and with Wk Phone dragged wider than the list; each before (the list as it opens) and after, at 100% and 150%: 8 pictures
 (`GridResizeGallery`, `GridResizeWpfGallery`; opt-in `OPMS_GRIDRESIZE2_GALLERY`). Audited: the first 150% draw showed every row two lines
-tall after a fit (the fit measured at 96 DPI), fixed by `MeasureScreen`. Waits for the owner's review.
+tall after a fit (the fit measured at 96 DPI), fixed by `MeasureScreen`. Approved by the owner
+(2026-12-21); its 8 after pictures are rows of `approved.tsv`.
