@@ -2534,7 +2534,7 @@ and the payer's history); asked here whether program 0.5.2 waits for PAYER-FREQ 
 0.5.2 is released after both are built, their galleries approved and one full test run, with the API release that has all three.
 Release 0.5.2 (2026-12-20) holds everything built since 0.5.1: FB-4f to FB-4h, CHART-PATNUM, SEAT-DATE with SEAT-DATE-3, IMG-CAMBUTTON,
 PAYER-FREQ, NAMES-2 and TOOLBAR-ROWS, each gallery approved, after one full test run over `main`. No fork migration step (the level stays
-2026121651); the OpenPMS API (specification `a120e06`, the service `e352892`) deploys first, the same evening
+2026121651); the OpenPMS API (specification `a120e06`, the service `39f55b5`) deploys first, the same evening
 ([v0.5.2.md](../release-notes/v0.5.2.md)).
 
 ## G-NAMES2 approved (2026-12-20)
