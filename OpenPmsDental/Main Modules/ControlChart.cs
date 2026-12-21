@@ -8253,6 +8253,11 @@ namespace OpenPmsDental {
 			if(!PrinterL.HasValidSettings()) {
 				return;
 			}
+			//FB-4j: counted on a printer Windows can draw pages for, as the preview is (PrinterL.PreviewClassic)
+			if(!PrinterL.TryUsePrinterThatDraws(printoutCounting.PrintDoc,out _,out string problemPrinter)) {
+				MessageBox.Show(PrinterL.GetNoPrinterDrawsText(printoutCounting.PrintDoc.PrinterSettings.PrinterName,problemPrinter));
+				return;
+			}
 			printoutCounting.PrintDoc.PrintController=new PreviewPrintController();//dummy to ignore actual printing commands
 			printoutCounting.PrintDoc.PrintPage+=(sender,e) => _countPages++;//second event handler that also fires
 			try {

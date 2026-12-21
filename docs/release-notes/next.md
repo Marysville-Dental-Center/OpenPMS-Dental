@@ -10,6 +10,10 @@ the program sends, and when, in the [privacy statement](../privacy.md).
 
 ## So far
 
+- **Previews work when the printer cannot be drawn for:** an ERA's preview (and Print Progress Notes) no longer closes the program when
+  Windows cannot use the chosen printer with the printout's settings. The preview uses the printer's own paper of the same size, or another
+  installed printer that works, and says so in its title; Print in the preview still lets you choose the printer. If no printer works, a
+  message says which printer failed and what to check ([FB-4j](../specs/fb4-revisions.md#13-fb-4j-a-printer-windows-cannot-draw-for)).
 - **The tooth chart's resize frame is smooth, and the Chart's tabs keep its layout:** while you drag the tooth chart's corner, the blue
   frame follows the mouse without lag or leftover lines; clicking a tab above treatment entry (Movements, Draw, Enter Treatment and the
   others) with the tooth chart enlarged no longer moves Patient Info and Progress Notes over the chart

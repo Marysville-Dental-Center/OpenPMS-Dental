@@ -6,7 +6,8 @@ G-FB4 approved by the owner on 2026-12-18. FB-4e ([section 8](#8-fb-4e-the-staff
 fixes, built; its gallery G-FB4E approved by the owner on 2026-12-19. FB-4f ([section 9](#9-fb-4f-a-print-crash-and-the-drag)): a crash
 when printing Progress Notes and the tooth chart's drag, the owner's choices of 2026-12-19. FB-4g ([section 10](#10-fb-4g-the-chart-flickers)):
 the Chart's flicker. FB-4h ([section 11](#11-fb-4h-what-is-not-valid)): what a refused claims request found not valid. FB-4i
-([section 12](#12-fb-4i-the-frame-and-the-tabs)): the drag's frame lagging, and the Chart's parts out of place after a tab.
+([section 12](#12-fb-4i-the-frame-and-the-tabs)): the drag's frame lagging, and the Chart's parts out of place after a tab. FB-4j
+([section 13](#13-fb-4j-a-printer-windows-cannot-draw-for)): previews with a printer Windows cannot draw pages for.
 
 The requests (owner, 2026-12-15, quoted exactly):
 
@@ -286,3 +287,35 @@ Check: `FB5T` (while the grip is dragged nothing of the module moves, is resized
 again; the frame is at the new size); `FB6F` (with the tooth chart at 1.6 times: a click on Movements, Draw and Enter Treatment leaves every
 part of the module where it was; Enter Treatment clicked again collapses treatment entry with the chart at its size; once more, every part
 is back). Gallery: none; nothing is drawn differently from the approved FB-4f frame and Chart, only without the passing states.
+
+## 13. FB-4j: a printer Windows cannot draw for
+
+The report (owner, 2026-12-20, quoted exactly): "Printer error still exists, fix it". With it, the crash window of an ERA's preview (Edit
+Claim, View ERA): `System.DivideByZeroException` in `PageSettings.get_HardMarginX`, under `PrinterL.MakeMarginsFitWithinHardMargins` and
+`PrinterL.PreviewClassic`, from `EtransL.PrintPreview835`.
+
+**Why.** The printer passes the program's printer check, which reads its printable area through Windows' information context with the
+printer's own settings, before the printout sets its paper size and orientation. Printing, and .NET's `HardMarginX`, make the printer's
+device with the printout's settings; when Windows does not make it, .NET divides by its resolution, 0. FB-4f's crash (the preview's page
+picture refused) is the same printer state seen one step later. The office's printer is not known here; a driver that refuses a custom
+paper size (the printouts that ask for one ask for 8.5 by 11 inches as "default") and a device Windows cannot open give it alike.
+
+**The fix.** Before every preview (`PrinterL`'s two previews, and Chart's page count for Print Progress Notes) the program checks that
+Windows can draw pages for the chosen printer with the printout's settings: the device and the information context are made, each has a
+resolution, and a page picture is made, as the preview does. When it cannot:
+
+1. the same printer with its own paper of the same size, when the printout asked for a custom size (the printer keeps printing);
+2. otherwise Windows' default printer, then each other installed printer, the first that can; the page settings are kept and the preview's
+   title adds "previewed with" the printer used and that the chosen one "could not be used". Print in the preview opens Print Options, where
+   the printer is chosen, as before;
+3. when none can, a message names the printer, what failed and what to check (Microsoft Print to PDF draws on any computer), and no preview.
+
+Each step is logged without the printout's content. The hard margins are read safely: when .NET cannot read them, the margins stay as set.
+A `DivideByZeroException` thrown in .NET's printing code also counts as a printer's failure for the last-resort handler (FB-4f), so a
+printout outside the previews keeps the program running with FB-4f's message. A division by zero in the program's own page drawing still
+ends it.
+
+Tests: `FB2Tests` `ApiFailureKeepsRunningTests`: a printer that is not installed cannot draw pages and says why, and the preview takes an
+installed printer that can, keeping the paper size and orientation; a division by zero in the page drawing is not a printer's failure. The
+staff's printer division itself needs a printer whose device Windows cannot make, which a computer with working printers does not have.
+Gallery: none; nothing is drawn differently.

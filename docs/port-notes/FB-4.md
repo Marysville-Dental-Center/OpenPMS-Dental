@@ -150,6 +150,23 @@ redraw requests and paints in the module (the frame 942 by 705); Movements, Draw
 then Enter Treatment collapsed and expanded: every part of the module where it was. `ToothChartImageTests` `TextBelowStripTests` (the
 layout's order, read in the overload).
 
+## FB-4j: a printer Windows cannot draw for
+
+Design section 13 ([fb4-revisions.md](../specs/fb4-revisions.md#13-fb-4j-a-printer-windows-cannot-draw-for)), the owner's report of
+2026-12-20.
+
+- `PrinterL.DeviceCheck.cs`: `CanDrawPages` (`GetHdevmode` with the page settings; `CreateDCW` and `CreateICW` on it, `LOGPIXELSX` and
+  `LOGPIXELSY` above 0, an `EmfPlusOnly` metafile on the information context as `PreviewPrintController` makes each page);
+  `TryUsePrinterThatDraws` (the printer's own `PaperSize` within 2 hundredths of an inch of a custom one, then Windows' default printer and
+  the installed printers, the note for the title); `GetNoPrinterDrawsText`.
+- `PrinterL.PreviewClassic` and `RpPreview` call it before the preview window; `ControlChart.Tool_Print_Click` before its page count.
+  `MakeMarginsFitWithinHardMargins` catches `DivideByZeroException`, `Win32Exception` and `InvalidPrinterException` and keeps the margins.
+- `ProgramEntry.IsPrinterFailure`: `DivideByZeroException` among the printer's kinds (still only when thrown in `System.Drawing` under
+  `System.Drawing.Printing`).
+
+Tests: `FB2Tests` `ApiFailureKeepsRunningTests.PrinterThatCannotDraw_ThePreviewUsesOneThatCan`,
+`DivisionByZero_InTheProgramsOwnPageDrawing_EndsTheProgramAsBefore`.
+
 ## FB-4h: what is not valid
 
 Design section 11 ([fb4-revisions.md](../specs/fb4-revisions.md#11-fb-4h-what-is-not-valid)), the owner's report of 2026-12-19.

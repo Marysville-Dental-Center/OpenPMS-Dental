@@ -1,7 +1,9 @@
 // FB-4e (docs/specs/fb4-revisions.md, section 8; staff report, 2026-12-19: Treatment Plan closed the program): an unhandled exception that is the
 // OpenPMS API's failure is shown in the API's words and the program keeps running; any other ends it, as before. ProgramEntry.GetApiFailureText
 // decides, without a window or a database. FB-4f (section 9; 2026-12-19: Print Progress Notes closed the program): a printer's failure keeps it
-// running too (GetPrintFailureText); a fault of the program's page drawing still ends it. Synthetic data only.
+// running too (GetPrintFailureText); a fault of the program's page drawing still ends it. FB-4j (section 13; 2026-12-20: an ERA's preview
+// closed the program, DivideByZeroException in PageSettings.HardMarginX): that kind too; and before a preview, PrinterL.CanDrawPages and
+// TryUsePrinterThatDraws find a printer Windows can draw pages for. Synthetic data only.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -104,6 +106,54 @@ namespace FB2Tests {
 			}
 			Assert.IsNull(GetPrintText(exceptionNotPrinting),"A drawing failure outside printing is not a printer's");
 			Assert.IsNull(GetText(GetDrawingFailureWhilePrinting(),"crash.txt"),"A printer's failure is not the API's");
+		}
+
+		///<summary>FB-4j: .NET's division by a printer's resolution, thrown in System.Drawing.Printing, is a printer's failure; a division by zero in
+		///the program's own page drawing is not.</summary>
+		///<summary>FB-4j: .NET's division by a printer's resolution (PageSettings.HardMarginX on a printer whose device Windows does not make) counts
+		///as a printer's failure; a division by zero in the program's own page drawing does not. The printer's division needs a printer whose device
+		///Windows cannot make (a printer that is not installed gives InvalidPrinterException first), so only the program's own is made here.</summary>
+		[TestMethod]
+		public void DivisionByZero_InTheProgramsOwnPageDrawing_EndsTheProgramAsBefore() {
+			using PrintDocument printDocument=new PrintDocument();
+			printDocument.PrintController=new PicturePrintController();
+			int zero=0;
+			printDocument.PrintPage+=(sender,e) => e.Graphics!.DrawLine(Pens.Black,0,0,100/zero,0);
+			try {
+				printDocument.Print();
+				throw new AssertFailedException("The page was drawn; no exception to test.");
+			}
+			catch(DivideByZeroException ex) {
+				Assert.IsNull(GetPrintText(ex),"The program's own page drawing divided by zero: not a printer's failure");
+			}
+		}
+
+		///<summary>FB-4j: a printer that is not installed cannot draw pages, and says why; the preview then uses an installed printer that can, keeping
+		///the page settings. Inconclusive on a computer where no installed printer can draw pages.</summary>
+		[TestMethod]
+		public void PrinterThatCannotDraw_ThePreviewUsesOneThatCan() {
+			Type type=typeof(OpenPmsDental.FormOpenDental).Assembly.GetType("OpenPmsDental.PrinterL",throwOnError:true)!;
+			MethodInfo methodCan=type.GetMethod("CanDrawPages",BindingFlags.Static|BindingFlags.NonPublic)!;
+			MethodInfo methodTry=type.GetMethod("TryUsePrinterThatDraws",BindingFlags.Static|BindingFlags.NonPublic)!;
+			using PrintDocument printDocument=new PrintDocument();
+			printDocument.PrinterSettings.PrinterName="FB-4j printer that is not installed";
+			printDocument.DefaultPageSettings.PaperSize=new PaperSize("default",850,1100);
+			printDocument.DefaultPageSettings.Landscape=true;
+			object?[] argsCan=new object?[] { printDocument.PrinterSettings,printDocument.DefaultPageSettings,null };
+			Assert.IsFalse((bool)methodCan.Invoke(null,argsCan)!,"A printer that is not installed cannot draw pages");
+			Assert.IsFalse(string.IsNullOrEmpty((string?)argsCan[2]),"It says why");
+			object?[] argsTry=new object?[] { printDocument,null,null };
+			bool isFound=(bool)methodTry.Invoke(null,argsTry)!;
+			if(!isFound) {
+				Assert.AreEqual("FB-4j printer that is not installed",printDocument.PrinterSettings.PrinterName,"None found: the chosen printer is kept");
+				Assert.Inconclusive("No installed printer on this computer can draw pages");
+			}
+			Assert.AreNotEqual("FB-4j printer that is not installed",printDocument.PrinterSettings.PrinterName);
+			StringAssert.Contains((string)argsTry[1]!,"could not be used","The preview's title says another printer is used");
+			Assert.IsTrue(printDocument.DefaultPageSettings.Landscape,"The page settings are kept");
+			Assert.AreEqual(850,printDocument.DefaultPageSettings.PaperSize.Width);
+			object?[] argsCanNow=new object?[] { printDocument.PrinterSettings,printDocument.DefaultPageSettings,null };
+			Assert.IsTrue((bool)methodCan.Invoke(null,argsCanNow)!,(string?)argsCanNow[2]);
 		}
 
 		[TestMethod]

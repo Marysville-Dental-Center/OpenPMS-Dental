@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.ComponentModel;
 using System.Data;
 using System.Drawing;
 using System.Drawing.Printing;
@@ -362,7 +363,14 @@ namespace OpenPmsDental {
 				MsgBox.Show(printout.SettingsErrorCode.GetDescription());
 				return false;
 			}
+			if(!TryUsePrinterThatDraws(printout.PrintDoc,out string notePrinter,out string problem)) {//FB-4j
+				MessageBox.Show(GetNoPrinterDrawsText(printout.PrintDoc.PrinterSettings.PrinterName,problem));
+				return false;
+			}
 			FormRpPrintPreview formRpPrintPreview=new FormRpPrintPreview(printout);
+			if(notePrinter!="") {
+				formRpPrintPreview.Text+=" - "+notePrinter;
+			}
 			formRpPrintPreview.ShowDialog();
 			formRpPrintPreview.BringToFront();
 			return (formRpPrintPreview.DialogResult==DialogResult.OK);
@@ -377,8 +385,17 @@ namespace OpenPmsDental {
 			if(PrintPreviewControlOverride!=null) {
 				return IsControlPreviewOverrideValid(printout);
 			}
+			//FB-4j (staff report, 2026-12-20: an ERA's preview closed the program, DivideByZeroException in HardMarginX): a printer Windows cannot
+			//draw pages for, with these page settings, is replaced for the preview by one that can; the title says so
+			if(!TryUsePrinterThatDraws(printout.PrintDoc,out string notePrinter,out string problem)) {
+				MessageBox.Show(GetNoPrinterDrawsText(printout.PrintDoc.PrinterSettings.PrinterName,problem));
+				return false;
+			}
 			MakeMarginsFitWithinHardMargins(printout.PrintDoc);
 			using FormPrintPreview formPrintPreview=new FormPrintPreview(printout);//This form is self validating.
+			if(notePrinter!="") {
+				formPrintPreview.Text+=" - "+notePrinter;
+			}
 			formPrintPreview.ShowDialog();
 			formPrintPreview.BringToFront();
 			return (formPrintPreview.DialogResult==DialogResult.OK);
@@ -388,8 +405,17 @@ namespace OpenPmsDental {
 		///The hard margin represents the physical margin set by the printer.</summary>
 		private static void MakeMarginsFitWithinHardMargins(PrintDocument printDocument) {
 			Margins marginsDefault = printDocument.DefaultPageSettings.Margins;
-			int hardMarginX = (int)printDocument.DefaultPageSettings.HardMarginX;
-			int hardMarginY = (int)printDocument.DefaultPageSettings.HardMarginY;
+			int hardMarginX;
+			int hardMarginY;
+			try {
+				hardMarginX = (int)printDocument.DefaultPageSettings.HardMarginX;
+				hardMarginY = (int)printDocument.DefaultPageSettings.HardMarginY;
+			}
+			catch(Exception ex) when(ex is DivideByZeroException || ex is Win32Exception || ex is InvalidPrinterException) {
+				//FB-4j: .NET divides by the printer's resolution, 0 when Windows does not make its device; the margins are kept as set
+				Logger.WriteLine("FB-4j: the printer's hard margins could not be read: "+ex.GetType().Name,"Printing");
+				return;
+			}
 			Margins marginsHard=new Margins(hardMarginX,hardMarginX,hardMarginY,hardMarginY);
 			if(marginsDefault.Bottom < marginsHard.Bottom) {
 				marginsDefault.Bottom=marginsHard.Bottom;

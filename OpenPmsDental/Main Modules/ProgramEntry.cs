@@ -265,12 +265,14 @@ namespace OpenPmsDental {
 		///<summary>FB-4f: true when the exception is a printer's failure: one a printer or GDI+ gives (ArgumentException itself, ExternalException
 		///and its Win32Exception, InvalidPrinterException), thrown inside .NET's drawing code (System.Drawing, or GDI+'s interop under Windows.Win32)
 		///while a document was printing or previewed (a frame of System.Drawing.Printing on its stack). A fault of the program's own page drawing
-		///(a NullReferenceException, an ArgumentNullException) is not.</summary>
+		///(a NullReferenceException, an ArgumentNullException) is not. FB-4j: a DivideByZeroException thrown there too.</summary>
 		internal static bool IsPrinterFailure(Exception e) {
 			if(e==null) {
 				return false;
 			}
-			bool isPrinterKind=e.GetType()==typeof(ArgumentException) || e is ExternalException || e is System.Drawing.Printing.InvalidPrinterException;
+			//FB-4j: DivideByZeroException too: .NET divides by the printer's resolution (HardMarginX and others), 0 when Windows makes no device
+			bool isPrinterKind=e.GetType()==typeof(ArgumentException) || e is ExternalException || e is System.Drawing.Printing.InvalidPrinterException
+				|| e is DivideByZeroException;
 			if(!isPrinterKind) {
 				return false;
 			}
