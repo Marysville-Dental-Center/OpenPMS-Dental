@@ -158,21 +158,28 @@ namespace CLAIMDCMTests {
 
 		[TestMethod]
 		public void EditClaim_AlwaysWritesTheFileWhereTheAttachmentPoints() {
-			//The window itself is not opened in tests: source checks of SaveAttachment, the path of every image that is not DICOM.
+			//The window itself is not opened in tests: source checks of SaveAttachment, the path of every image that is not DICOM, and of
+			//WriteAttachment, which writes each of its files (CLAIM-FILES: a PDF or TIFF as one picture a page).
 			string source=TestSupport.ReadSource("OpenPmsDental","Forms","FormImageSelectClaimAttach.cs").Replace("\r\n","\n");
 			int idxStart=source.IndexOf("private void SaveAttachment(Document document){",StringComparison.Ordinal);
-			int idxEnd=source.IndexOf("private void SaveAttachmentDicom(",StringComparison.Ordinal);
-			Assert.IsTrue(idxStart>=0 && idxEnd>idxStart);
-			string save=source.Substring(idxStart,idxEnd-idxStart);
+			int idxWrite=source.IndexOf("private bool WriteAttachment(byte[] arrayBytesAttach,string extensionAttach,string displayedFileName) {",
+				StringComparison.Ordinal);
+			int idxEnd=source.IndexOf("private void SaveEobAttachment(",StringComparison.Ordinal);
+			Assert.IsTrue(idxStart>=0 && idxWrite>idxStart && idxEnd>idxWrite);
+			string save=source.Substring(idxStart,idxWrite-idxStart);
+			string write=source.Substring(idxWrite,idxEnd-idxWrite);
 			StringAssert.Contains(save,"arrayBytesAttach=ClaimAttachImage.BuildFileBytes(document,arrayBytesFile);");
-			StringAssert.Contains(save,"+ClaimAttachImage.GetAttachExtension(document);");
-			StringAssert.Contains(save,"CloudStorage.Upload(attachPath,newName,arrayBytesAttach)");
-			StringAssert.Contains(save,"File.WriteAllBytes(ODFileUtils.CombinePaths(attachPath,newName),arrayBytesAttach)");
+			StringAssert.Contains(save,"string extensionAttach=ClaimAttachImage.GetAttachExtension(document);");
+			StringAssert.Contains(save,"WriteAttachment(arrayBytesAttach,extensionAttach,displayedFileName);");
+			Assert.IsFalse(save.Contains("ClaimAttachNew="),"SaveAttachment makes no attachment row of its own: WriteAttachment does, after the file.");
+			StringAssert.Contains(write,"+extensionAttach;");
+			StringAssert.Contains(write,"CloudStorage.Upload(attachPath,newName,arrayBytesAttach)");
+			StringAssert.Contains(write,"File.WriteAllBytes(ODFileUtils.CombinePaths(attachPath,newName),arrayBytesAttach)");
 			//One attachment row, made only after the file was written (local or cloud), never on a path that wrote nothing.
-			Assert.AreEqual(1,Regex.Matches(save,@"ClaimAttachNew=new ClaimAttach\(\);").Count);
-			int idxRow=save.IndexOf("ClaimAttachNew=new ClaimAttach();",StringComparison.Ordinal);
-			Assert.IsTrue(save.IndexOf("CloudStorage.Upload(attachPath,newName,arrayBytesAttach)",StringComparison.Ordinal)<idxRow);
-			Assert.IsTrue(save.IndexOf("File.WriteAllBytes(ODFileUtils.CombinePaths(attachPath,newName),arrayBytesAttach)",StringComparison.Ordinal)<idxRow);
+			Assert.AreEqual(1,Regex.Matches(write,@"ClaimAttachNew=new ClaimAttach\(\);").Count);
+			int idxRow=write.IndexOf("ClaimAttachNew=new ClaimAttach();",StringComparison.Ordinal);
+			Assert.IsTrue(write.IndexOf("CloudStorage.Upload(attachPath,newName,arrayBytesAttach)",StringComparison.Ordinal)<idxRow);
+			Assert.IsTrue(write.IndexOf("File.WriteAllBytes(ODFileUtils.CombinePaths(attachPath,newName),arrayBytesAttach)",StringComparison.Ordinal)<idxRow);
 			Assert.IsFalse(save.Contains("Bitmap.FromFile("),"The file is read as bytes, from the folder or from cloud storage.");
 			Assert.IsFalse(save.Contains("AtoZfolderUsed!=DataStorageType.LocalAtoZ"),"No branch by storage type decides whether the edit is applied.");
 		}

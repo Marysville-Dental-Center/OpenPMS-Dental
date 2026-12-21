@@ -43,7 +43,9 @@ namespace CLAIMDCMTests {
 			Assert.IsFalse(saveDicom.Contains("File.Copy("),"The DICOM file is never copied as the attachment.");
 			Assert.IsFalse(saveDicom.Contains("Documents.Update"),"The DICOM document is never changed.");
 			string import=MethodBody(source,"private void butImport_Click(object sender,EventArgs e) {");
-			AssertBefore(import,"ClaimAttachDicomL.CanReadFile(this,selectedFilePath)","ImportDocument(selectedFilePath);",
+			StringAssert.Contains(import,"ImportFile(selectedFilePath);","Import hands the chosen (or converted, CLAIM-FILES) file to ImportFile.");
+			string importFile=MethodBody(source,"private void ImportFile(string selectedFilePath) {");
+			AssertBefore(importFile,"ClaimAttachDicomL.CanReadFile(this,selectedFilePath)","ImportDocument(selectedFilePath);",
 				"An unreadable .dcm is neither imported nor attached.");
 			string clipboard=MethodBody(source,"private Bitmap GetImageFromClipboard(");
 			AssertBefore(clipboard,"ClaimAttachDicomL.GetBitmapForFile(this,_patient,fileName)","new Bitmap(fileName)","A pasted .dcm file is its copy.");
