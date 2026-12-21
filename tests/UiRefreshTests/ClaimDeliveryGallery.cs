@@ -6,7 +6,7 @@
 // database, so the state is made here: a sent claim (Claim Status Sent, a date sent) and its delivery as the OpenPMS API would give it, shown
 // through Edit Claim's own Delivery_Show, by name, when the build has it (the before pictures, drawn from main, have no such method and show the
 // window unchanged); the outstanding claims' grid with fictional rows, and the Delivery column when the build has the field (_dictDeliveryCells).
-// Gallery_ClaimDeliveryQuestions draws the questions Edit Claim asks (Send Again, and before a held, mailed or sending claim is sent again) as the
+// Gallery_ClaimDeliveryQuestions draws the questions Edit Claim asks (Send Later and Send Now, Send Again before CH-SENDNOW, and before a held, mailed or sending claim is sent again) as the
 // program's message box shows them on this desktop (opt-in: OPMS_CHDELIVERY_QUESTIONS names the folder). Fictional names and numbers only;
 // no database.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
@@ -221,8 +221,10 @@ namespace UiRefreshTests {
 			Directory.CreateDirectory(folder!);
 			Func<string,string> funcSame=x => x;
 			ClaimDeliveryState claimDeliveryStateFailed=MakeState("failed");
-			Show(folder!,"question-sendagain","Send Again",OpenPmsApiClaimDelivery.GetSendAgainQuestion(claimDeliveryStateFailed,funcSame),
+			Show(folder!,"question-sendagain","Send Later",OpenPmsApiClaimDelivery.GetSendAgainQuestion(claimDeliveryStateFailed,funcSame),
 				MessageBoxButtons.YesNo,IDNO);
+			Show(folder!,"question-sendnow","Send Now",OpenPmsApiClaimDelivery.GetSendNowQuestion(claimDeliveryStateFailed,funcSame),
+				MessageBoxButtons.YesNo,IDNO);//CH-SENDNOW
 			foreach(string state in new[] { "held","tomail","sending","unknown" }) {
 				ClaimResendQuestion? claimResendQuestion=OpenPmsApiClaimDelivery.GetResendQuestion(MakeState(state));
 				Assert.IsNotNull(claimResendQuestion,state);

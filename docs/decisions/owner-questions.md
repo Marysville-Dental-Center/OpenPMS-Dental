@@ -2416,6 +2416,16 @@ and 150%), asked on a card: "Approve".
 The owner: "In the Claim Edit window, when it says "The request is not valid", it need to provide more information about what's not
 valid." No card: the request says what to do ([fb4-revisions.md](../specs/fb4-revisions.md#11-fb-4h-what-is-not-valid)).
 
+## CH-SENDNOW: Send Later and Send Now (2026-12-21)
+
+The owner asked: "In Edit Claim, when i click "Send Again" why is it trying to send the old iteration of the claim, instead of the new saved
+claim?", then "Whats the point of having that "send again" button?" Send Again only put the claim back to Waiting to Send (the owner's
+choice of 2026-12-11, consistency-fixes question 1); Claims to Send's Retry sends the failed claim file again as it was. Asked on a card
+how Send Again should work, the owner answered: "Can you rename the button to what it actually does, and add another buttons to trigger
+immediate send". Send Again is renamed **Send Later**, doing the same; **Send Now** beside it saves the claim with the window's changes and
+sends it at once, as Send does; Claims to Send's Failed line says Retry sends the claim as it was sent
+([consistency-fixes.md](../specs/consistency-fixes.md#ch-sendnow-send-later-and-send-now-2026-12-21)).
+
 ## CLAIM-FILES: PDF, Word and other files attached to a claim (2026-12-20)
 
 The owner, with a picture of Attach Images refusing a file ("The file does not have a valid format"): "Unsupported attachement file in Edit

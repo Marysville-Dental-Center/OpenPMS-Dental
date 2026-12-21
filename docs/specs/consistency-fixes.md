@@ -47,7 +47,8 @@ Send again on a failed claim."
   ```
   Claim Status  [Sent              v]
   Date Sent     [12/07/2026] [Resend]
-  Delivery      Failed: the payer's site refused the subscriber ID     [Send Again] [Claims to Send]
+  Delivery      Failed: the payer's site refused the subscriber ID
+                [Claims to Send] [Send Later] [Send Now]
   ```
 
   The text, from the claim's newest delivery: **Held: waiting in Claims to Send**; **Failed:** and the first failed part's reason as the
@@ -59,7 +60,8 @@ Send again on a failed claim."
   payer's site already, do not send it again: the payer would get it twice. Put the claim back to Waiting to Send?" **Yes** sets the
   window's Claim Status to Waiting to Send; OK saves it as any status change is saved (the program's write, database path), with a security
   log line "Delivery <DeliveryNum> failed at the OpenPMS API; set to Waiting to Send to send again." The claim is then in Insurance Claims,
-  to send again or print. Send Again does not send by itself: staff choose how (question 1).
+  to send again or print. Send Again does not send by itself: staff choose how (question 1). Renamed **Send Later**, with **Send Now** beside
+  it (2026-12-21; [CH-SENDNOW below](#ch-sendnow-send-later-and-send-now-2026-12-21)).
 - **A held or queued claim is not resent by accident.** Changing Claim Status from Sent to Waiting to Send, **Resend** and **Send** ask first
   when the newest delivery is Held, To mail or Sending:
   - Held: "This claim waits in Claims to Send. Send it from there: sending it again here gives the payer two copies when the held one is
@@ -75,7 +77,7 @@ Send again on a failed claim."
   practice's; no step adds one). Sorting by the column brings the claims waiting on a person together.
 - **Claims to Send**, Failed: its line changes from "send it another way (a printed claim from Insurance Claims)" to "open the claim
   (double-click) and press Send Again; it is then in Insurance Claims to send again or print". A failed delivery whose claim was sent again
-  since shows **Sent again** in its State column (the claim's newest delivery is not this one).
+  since shows **Sent again** in its State column (the claim's newest delivery is not this one). (CH-SENDNOW changes the line again.)
 
 **The data.** The one record of "where the claim is" is the API's delivery (the API is the clearinghouse); the claim row stays the program's
 (Claim Status, Date Sent, the etrans history), written only by the program. Nothing is stored; nothing changes in the schema.
@@ -103,6 +105,29 @@ Failed. A filter for each claim's newest delivery would make that one call (ques
 - The how-to's Failed line, its "Claims to send" section, the release notes.
 
 **Built** (2026-12-11): [port note CH-DELIVERY](../port-notes/CH-DELIVERY.md), with where the build differs from this section.
+
+### CH-SENDNOW: Send Later and Send Now (2026-12-21)
+
+The owner asked why Send Again sent "the old iteration of the claim, instead of the new saved claim". It does not: it only puts the claim
+back to Waiting to Send, and the claim goes, as saved, with the next claims sent from Insurance Claims. Claims to Send's **Retry** is what
+sends the failed claim file again as it was (CH-RETRY). Asked what Send Again should do, the owner answered: "Can you rename the button to
+what it actually does, and add another buttons to trigger immediate send"
+([owner-questions.md](../decisions/owner-questions.md#ch-sendnow-send-later-and-send-now-2026-12-21)).
+
+- **Send Later** is Send Again renamed, doing the same. Its question now ends: "Put the claim back to Waiting to Send? Nothing is sent now:
+  the claim, as you save it, goes with the next claims sent from Insurance Claims."
+- **Send Now** (new, beside it, shown and enabled as Send Later; ClaimSend) asks, quoting the reason: "If the claim is on the payer's site
+  already, do not send it again: the payer would get it twice. Save your changes and send the claim now?" **Yes** sets Claim Status to
+  Waiting to Send as Send Later does, then sends as the window's **Send** sends: the claim is checked and saved with the window's changes
+  (Send Later's log line written after that save), then sent as a new claim file built from what was saved, never the failed batch, and the
+  window closes. A check that stops the send (a missing value, a carrier that takes no e-claims) leaves the window open with Claim Status
+  Waiting to Send, for Save or Cancel.
+- **Claims to Send**, Failed: the line says Retry sends the claim "again as it was sent", and that a claim changed since is opened and sent
+  with Send Now, or Send Later to send it from Insurance Claims.
+- No new place: the two buttons are in the Delivery row ([ui-organization.md](ui-organization.md), row 53), on one row with Claims to Send.
+- Tests: `tests/OpenPmsApiTests` `ClaimDeliveryApiTests` (both questions quote the reason and warn of a second copy; Send Later's says
+  nothing is sent now; Claims to Send's line). Gallery G-CH-SENDNOW: Edit Claim's Delivery row, the two questions and Claims to Send's
+  Failed line, before and after, at 100% and 150%. Port note [CH-SENDNOW](../port-notes/CH-SENDNOW.md).
 
 **Tests.** `tests/OpenPmsApiTests` (`HeldClaimsApiTests`, `FakeClearinghouseApi.Held.cs`): each state's text, a failed part's reason
 bounded, the newest delivery by `ClaimNum`, the guard's question per state, Cancel Mailing's body and key, the outstanding cells from the

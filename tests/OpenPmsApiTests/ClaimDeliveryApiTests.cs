@@ -221,6 +221,25 @@ namespace OpenPmsApi.Tests {
 				"The constant part is translated; the API's words are not.");
 		}
 
+		///<summary>CH-SENDNOW: Send Later's question says nothing is sent now; Send Now's asks to save and send now; both quote the reason and warn
+		///that the payer may get it twice.</summary>
+		[TestMethod]
+		public void SendLaterAndSendNow_QuoteTheReason_SayWhenItGoes() {
+			ClaimDeliveryState claimDeliveryState=OpenPmsApiClaimDelivery.GetState(MakeDelivery(41,1041,"Failed","The payer's site refused the subscriber ID"));
+			string questionLater=OpenPmsApiClaimDelivery.GetSendAgainQuestion(claimDeliveryState,x => x);
+			string questionNow=OpenPmsApiClaimDelivery.GetSendNowQuestion(claimDeliveryState,x => x);
+			Assert.AreEqual("The payer's site refused the subscriber ID.\r\n\r\n"+OpenPmsApiClaimDelivery.QuestionSendNow,questionNow);
+			StringAssert.Contains(questionLater,"Nothing is sent now");
+			StringAssert.Contains(questionLater,"Insurance Claims");
+			StringAssert.Contains(questionNow,"send the claim now");
+			foreach(string question in new[] { questionLater,questionNow }) {
+				StringAssert.Contains(question,"the payer would get it twice");
+			}
+			StringAssert.StartsWith(OpenPmsApiClaimDelivery.GetSendNowQuestion(OpenPmsApiClaimDelivery.GetState(MakeDelivery(42,1042,"Failed")),x => x),
+				OpenPmsApiClaimDelivery.MessageNoReason);
+			StringAssert.Contains(OpenPmsApiClaimDelivery.MessageNeedsClaimSend,"Send Later and Send Now");
+		}
+
 		[TestMethod]
 		public void CancelMailingForResend_CancelsWithItsKeyAndReason() {
 			using Rig rig=new Rig();
@@ -290,7 +309,9 @@ namespace OpenPmsApi.Tests {
 			OpenPmsApiClaimDelivery.ReadSentAgain(rig.Client,listRows);
 			Assert.AreEqual(OpenPmsApiClaimDelivery.StateSentAgain,listRows[0].State);
 			Assert.AreEqual(ClearinghouseApiClient.StateFailed,listRows[1].State,"Still its newest: still Failed.");
-			StringAssert.Contains(OpenPmsApiClaimsToSend.MessageFailedInfo,"Send Again");
+			StringAssert.Contains(OpenPmsApiClaimsToSend.MessageFailedInfo,"Send Now");//CH-SENDNOW: Send Again renamed Send Later, Send Now added
+			StringAssert.Contains(OpenPmsApiClaimsToSend.MessageFailedInfo,"Send Later");
+			StringAssert.Contains(OpenPmsApiClaimsToSend.MessageFailedInfo,"as it was sent");
 			StringAssert.Contains(OpenPmsApiClaimsToSend.MessageFailedInfo,"Sent again");
 		}
 	}

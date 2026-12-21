@@ -1,7 +1,8 @@
 // CH-DELIVERY (docs/specs/consistency-fixes.md, section 1; docs/port-notes/CH-DELIVERY.md): Edit Claim's Delivery row for a claim sent through the
 // OpenPMS API: its newest delivery's state (Held, Failed with the reason, To mail, Sending, Delivered, Cancelled), read off the UI thread after the
 // window loads and again on the event stream's clearinghouse.delivery.* and clearinghouse.mailing.* while it is open; Claims to Send (opened on the
-// view holding the claim) and Send Again (a failed claim back to Waiting to Send, saved and logged as any status change). Before a claim that is held,
+// view holding the claim) and Send Later (Send Again before CH-SENDNOW: a failed claim back to Waiting to Send, saved and logged as any status
+// change) and Send Now (CH-SENDNOW, owner 2026-12-21: the same, then saved and sent at once as Send does). Before a claim that is held,
 // waiting to be mailed or being sent is sent again (Claim Status from Sent to Waiting to Send, Resend, Send) the window asks first. The logic is in
 // OpenPmsApiClaimDelivery.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
@@ -21,7 +22,7 @@ namespace OpenPmsDental {
 		#region Fields - delivery
 		///<summary>What the Delivery row shows; null until the first read, or when this computer has no OpenPMS API address.</summary>
 		private ClaimDeliveryState? _claimDeliveryState;
-		///<summary>Send Again's delivery, logged when the claim is saved as Waiting to Send; 0 when Send Again was not pressed.</summary>
+		///<summary>Send Later's or Send Now's delivery, logged when the claim is saved as Waiting to Send; 0 when neither was pressed.</summary>
 		private long _deliveryNumSendAgain;
 		private ClearinghouseApiClient? _clearinghouseApiClientDelivery;
 		private ApiEventRefresh<long,ClaimDeliveryState>? _apiEventRefreshDelivery;
@@ -89,8 +90,11 @@ namespace OpenPmsDental {
 			labelDeliveryState.Visible=isShown;
 			labelDeliveryState.Text=OpenPmsApiClaimDelivery.GetText(claimDeliveryState,x => Lan.g(this,x));
 			butClaimsToSend.Visible=isShown && claimDeliveryState.IsClaimsToSendShown;
-			butSendAgain.Visible=isShown && claimDeliveryState.IsSendAgainShown;
+			bool isSendAgainShown=isShown && claimDeliveryState.IsSendAgainShown;
+			butSendAgain.Visible=isSendAgainShown;
 			butSendAgain.Enabled=comboClaimStatus.Enabled;//a read-only window (not authorized, clinic hidden, someone else has the claim) changes no status
+			butSendNow.Visible=isSendAgainShown;//CH-SENDNOW (Visible reads false while the window is not shown, so the value itself)
+			butSendNow.Enabled=comboClaimStatus.Enabled;
 		}
 
 		private void butClaimsToSend_Click(object? sender,EventArgs e) {
@@ -105,8 +109,8 @@ namespace OpenPmsDental {
 			Delivery_RequestRead();
 		}
 
-		///<summary>Send Again (a failed claim): asks first, quoting the reason; Yes sets Claim Status to Waiting to Send, which Save writes as any status
-		///change, with its log line. Nothing is sent: staff send or print it from Insurance Claims.</summary>
+		///<summary>Send Later (Send Again before CH-SENDNOW; a failed claim): asks first, quoting the reason; Yes sets Claim Status to Waiting to Send,
+		///which Save writes as any status change, with its log line. Nothing is sent: staff send or print it from Insurance Claims.</summary>
 		private void butSendAgain_Click(object? sender,EventArgs e) {
 			if(_claimDeliveryState==null || !_claimDeliveryState.IsSendAgainShown) {
 				return;
@@ -115,16 +119,43 @@ namespace OpenPmsDental {
 				return;
 			}
 			string question=OpenPmsApiClaimDelivery.GetSendAgainQuestion(_claimDeliveryState,x => Lan.g(this,x));
-			if(MessageBox.Show(this,question,Lan.g(this,"Send Again"),MessageBoxButtons.YesNo)!=DialogResult.Yes) {
+			if(MessageBox.Show(this,question,Lan.g(this,"Send Later"),MessageBoxButtons.YesNo)!=DialogResult.Yes) {
 				return;
 			}
+			Delivery_SetWaitingToSend();
+		}
+
+		///<summary>CH-SENDNOW (owner, 2026-12-21: "add another buttons to trigger immediate send"): a failed claim set to Waiting to Send as Send Later
+		///sets it, then saved with the window's changes and sent at once, as Send sends it (SendClaim: the claim as saved now, never the failed
+		///batch; its log line after the save). A send that stops (a check fails) leaves the window open with Claim Status Waiting to Send.</summary>
+		private void butSendNow_Click(object? sender,EventArgs e) {
+			if(_claimDeliveryState==null || !_claimDeliveryState.IsSendAgainShown) {
+				return;
+			}
+			if(!Security.IsAuthorized(EnumPermType.ClaimSend)) {
+				return;
+			}
+			string question=OpenPmsApiClaimDelivery.GetSendNowQuestion(_claimDeliveryState,x => Lan.g(this,x));
+			if(MessageBox.Show(this,question,Lan.g(this,"Send Now"),MessageBoxButtons.YesNo)!=DialogResult.Yes) {
+				return;
+			}
+			if(!Delivery_SetWaitingToSend()) {
+				return;
+			}
+			SendClaim();
+		}
+
+		///<summary>Claim Status to Waiting to Send and the failed delivery kept for the log line; false, after saying so, when the claim cannot have that
+		///status.</summary>
+		private bool Delivery_SetWaitingToSend() {
 			int index=_listClaimStatuses.IndexOf(ClaimStatus.WaitingToSend);
 			if(index<0) {
 				MsgBox.Show(this,"Waiting to Send is not a status this claim can have.");
-				return;
+				return false;
 			}
 			comboClaimStatus.SelectedIndex=index;
-			_deliveryNumSendAgain=_claimDeliveryState.DeliveryNum;
+			_deliveryNumSendAgain=_claimDeliveryState?.DeliveryNum??0;
+			return true;
 		}
 
 		///<summary>Before the claim is sent or set to send again: reads its newest delivery now and, when it is held, waiting to be mailed, being sent
@@ -198,12 +229,13 @@ namespace OpenPmsDental {
 			}
 		}
 
-		///<summary>On save: Send Again's log line when the claim is saved as Waiting to Send.</summary>
+		///<summary>On save (and on Send Now's save before it sends): Send Later's line when the claim is saved as Waiting to Send. Written once.</summary>
 		private void Delivery_LogOnSave(DateTime dateTimeClaimPrevious) {
 			if(_deliveryNumSendAgain<=0 || _claim.ClaimStatus!=ClaimStatus.WaitingToSend.GetDescription(true)) {
 				return;
 			}
 			OpenPmsApiClaimDelivery.LogSendAgain(PermissionClaimEdit,_claim,_deliveryNumSendAgain,dateTimeClaimPrevious);
+			_deliveryNumSendAgain=0;
 		}
 	}
 }

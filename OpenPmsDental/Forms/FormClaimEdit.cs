@@ -3276,6 +3276,7 @@ namespace OpenPmsDental{
 			if(_isClaimSaveRefused) {//CLAIMS-MOVE-7: the save was refused (shown)
 				return;
 			}
+			Delivery_LogOnSave(dateTimeClaimCurSectEdit);//CH-SENDNOW: Send Now's line, the claim saved as Waiting to Send
 			ClaimSendQueueItem[] claimSendQueueItemsArrayCA=Claims.GetQueueList(_claim.ClaimNum,_claim.ClinicNum,0);
 			if(claimSendQueueItemsArrayCA.IsNullOrEmpty()) {//Happens if the Claim has been deleted.
 				MsgBox.Show(this, "Unable to find claim data.  Exit claim window and try again.");
@@ -4577,7 +4578,7 @@ namespace OpenPmsDental{
 					SecurityLogs.MakeLogEntry(PermissionClaimEdit,_patient.PatNum,"Claim saved for "+RecordReferenceText.Of(RecordKind.Patient,_patient.PatNum),
 						_claim.ClaimNum,dateTimeClaimSecEdit);
 				}
-				Delivery_LogOnSave(dateTimeClaimSecEdit);//CH-DELIVERY: Send Again's line
+				Delivery_LogOnSave(dateTimeClaimSecEdit);//CH-DELIVERY: Send Later's line (Send Again before CH-SENDNOW)
 			}
 			bool receivedAsNoPay=ReceiveAsNoPaymentIfNeeded();
 			//Claim is flagged as Received and the user entered payment information while the window was open.

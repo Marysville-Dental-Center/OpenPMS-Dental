@@ -133,8 +133,9 @@ Until the practice trusts how the API enters claims on a payer's website, each s
    (the payer's site was down, the payer refused it, it may be with the payer, the site needs a person, the OpenPMS API could not work the
    site or its sender failed) and whether it goes again by itself (when the site is back, once that is fixed, after a restart, or while it
    is looked for in the site's recent claims), then the OpenPMS API's own reason. A held claim waiting for its procedures' attachments says
-   so too. One that goes again by itself needs nothing from you. Retry the others as below, or open the claim (double-click)
-   and press **Send Again** (see [A claim's delivery](#a-claims-delivery)) to send it another way from Insurance Claims. A failed claim
+   so too. One that goes again by itself needs nothing from you. Retry the others as below: Retry sends the claim again **as it was
+   sent**. If you changed the claim since, open it (double-click) and press **Send Now**, or **Send Later** to send it from Insurance
+   Claims (see [A claim's delivery](#a-claims-delivery)). A failed claim
    sent again since shows **Sent again** in the State column and is not retried.
 
 ![Claims to Send showing Held: three fictional claims waiting for staff to send them](../screenshots/howto-held-claims.png)
@@ -182,9 +183,13 @@ it for mail, or fails it. **Edit Claim** shows where it is in its **Delivery** r
 Claim Send or Claim View permission.
 
 - **Claims to Send** (for a held, failed or to-mail claim) opens that window on the list holding the claim.
-- **Send Again** (on a failed claim; Claim Send permission) quotes the reason and asks first: if the claim is on the payer's site already,
-  do not send it again. **Yes** sets Claim Status to Waiting to Send; click **Save**, then send or print the claim from Insurance Claims as
-  usual. The security log records which delivery failed.
+- **Send Now** and **Send Later** (on a failed claim; Claim Send permission) quote the reason and ask first: if the claim is on the
+  payer's site already, do not send it again. Both send the claim as you have it in the window now, with your changes, never the failed
+  copy.
+  - **Send Now** saves the claim and sends it at once, as **Send** does.
+  - **Send Later** sets Claim Status to Waiting to Send; click **Save**, then send or print the claim from Insurance Claims as usual.
+
+  The security log records which delivery failed.
 - Changing Claim Status from Sent to Waiting to Send, **Resend** and **Send** ask first while the claim is held, waiting to be mailed or
   being sent, so the payer does not get two copies: for a held claim **Yes** opens Claims to Send and **No** changes it anyway; for a claim
   to mail **Yes** cancels the mailing and goes on.
@@ -193,7 +198,7 @@ Claim Send or Claim View permission.
 API did not answer (hover over the cell for why); blank otherwise. A practice that chose its own columns adds it in **Setup** >
 **Display Fields** > **Outstanding Ins Report**.
 
-![Edit Claim of a fictional claim whose delivery failed: the Delivery row with the reason, Claims to Send and Send Again](../screenshots/howto-claim-delivery-failed.png)
+![Edit Claim of a fictional claim whose delivery failed: the Delivery row with the reason, Claims to Send, Send Later and Send Now](../screenshots/howto-claim-delivery-failed.png)
 
 ## Payers
 

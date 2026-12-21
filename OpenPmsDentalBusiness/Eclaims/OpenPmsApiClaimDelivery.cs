@@ -1,6 +1,6 @@
 // CH-DELIVERY (docs/specs/consistency-fixes.md, section 1; docs/port-notes/CH-DELIVERY.md): where a claim sent through the OpenPMS API is, as Edit
 // Claim's Delivery row and the Outstanding Insurance Claims' Delivery field show it: the claim's newest delivery at the API (Held, Failed with its
-// reason, To mail, Sending, Delivered, Cancelled), Send Again on a failed claim (back to Waiting to Send, the program's own write), and the question
+// reason, To mail, Sending, Delivered, Cancelled), Send Later and Send Now on a failed claim (CH-SENDNOW; back to Waiting to Send, the program's own write; Send Now then sends it), and the question
 // asked before a claim that is held, waiting to be mailed or being sent is sent or set to send again. The claim row stays the program's; the API's
 // delivery is read only. Kept out of the windows so it is testable without one. The API sends numbers only; the log gets claim and delivery
 // numbers only.
@@ -59,7 +59,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		///state as the API wrote it.</summary>
 		public string Reason="";
 
-		///<summary>Send Again is shown on a failed claim only.</summary>
+		///<summary>Send Later and Send Now (Send Again before CH-SENDNOW) are shown on a failed claim only.</summary>
 		public bool IsSendAgainShown => Kind==ClaimDeliveryKind.Failed;
 
 		///<summary>Claims to Send (the in-context shortcut) is shown for the claims waiting there: Held, To mail and Failed.</summary>
@@ -133,11 +133,15 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		public const string ChoicesHeld="Yes opens Claims to Send, No changes it anyway, Cancel goes back.";
 		public const string ChoiceCancelMailing="Cancel the mailing and continue?";
 		public const string ChoiceChangeAnyway="Change it anyway?";
+		///<summary>Send Later's question (CH-SENDNOW, owner 2026-12-21: Send Again renamed for what it does).</summary>
 		public const string QuestionSendAgain="If the claim is on the payer's site already, do not send it again: the payer would get it twice. Put the claim back "
-			+"to Waiting to Send?";
+			+"to Waiting to Send? Nothing is sent now: the claim, as you save it, goes with the next claims sent from Insurance Claims.";
+		///<summary>CH-SENDNOW: Send Now's question.</summary>
+		public const string QuestionSendNow="If the claim is on the payer's site already, do not send it again: the payer would get it twice. Save your changes "
+			+"and send the claim now?";
 		public const string MessageNoReason="The OpenPMS API could not deliver this claim.";
 		public const string TextPayerReference="the payer's reference";
-		public const string MessageNeedsClaimSend="Send Again needs the Claim Send permission.";
+		public const string MessageNeedsClaimSend="Send Later and Send Now need the Claim Send permission.";
 		///<summary>The reason a mailing is cancelled with when the claim is sent again from Edit Claim.</summary>
 		public const string ReasonCancelMailing="Sent again from Edit Claim";
 
@@ -323,10 +327,18 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			return text+"\r\n\r\n"+funcTranslate(ChoiceChangeAnyway);
 		}
 
-		///<summary>Send Again's question, quoting the failed part's reason (the API's words, not translated).</summary>
+		///<summary>Send Later's question (Send Again before CH-SENDNOW), quoting the failed part's reason (the API's words, not translated).</summary>
 		public static string GetSendAgainQuestion(ClaimDeliveryState claimDeliveryState,Func<string,string> funcTranslate) {
-			string reason=claimDeliveryState.Reason=="" ? funcTranslate(MessageNoReason) : claimDeliveryState.Reason.TrimEnd('.')+".";
-			return reason+"\r\n\r\n"+funcTranslate(QuestionSendAgain);
+			return GetFailedReason(claimDeliveryState,funcTranslate)+"\r\n\r\n"+funcTranslate(QuestionSendAgain);
+		}
+
+		///<summary>CH-SENDNOW: Send Now's question, quoting the failed part's reason as Send Later's does.</summary>
+		public static string GetSendNowQuestion(ClaimDeliveryState claimDeliveryState,Func<string,string> funcTranslate) {
+			return GetFailedReason(claimDeliveryState,funcTranslate)+"\r\n\r\n"+funcTranslate(QuestionSendNow);
+		}
+
+		private static string GetFailedReason(ClaimDeliveryState claimDeliveryState,Func<string,string> funcTranslate) {
+			return claimDeliveryState.Reason=="" ? funcTranslate(MessageNoReason) : claimDeliveryState.Reason.TrimEnd('.')+".";
 		}
 
 		///<summary>The Delivery row's text: the state's constant (translated by funcTranslate) and the API's words after it (a failed part's reason,
@@ -349,12 +361,12 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			}
 		}
 
-		///<summary>The security log line of a claim set to Waiting to Send by Send Again.</summary>
+		///<summary>The security log line of a claim set to Waiting to Send by Send Later or Send Now.</summary>
 		public static string MakeSendAgainLogText(long deliveryNum) {
 			return RecordReferenceText.Capitalize(RecordReferenceText.Of(RecordKind.Delivery,deliveryNum))+" failed at the OpenPMS API; set to Waiting to Send to send again.";
 		}
 
-		///<summary>Writes Send Again's security log line for the saved claim (the program's write; the claim row is the program's).</summary>
+		///<summary>Writes Send Later's and Send Now's security log line for the saved claim (the program's write; the claim row is the program's).</summary>
 		public static void LogSendAgain(EnumPermType enumPermType,Claim claim,long deliveryNum,DateTime dateTimeClaimPrevious) {
 			SecurityLogs.MakeLogEntry(enumPermType,claim.PatNum,MakeSendAgainLogText(deliveryNum),claim.ClaimNum,dateTimeClaimPrevious);
 		}

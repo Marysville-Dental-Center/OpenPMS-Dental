@@ -303,6 +303,7 @@
 			this.labelDeliveryState = new System.Windows.Forms.Label();
 			this.butClaimsToSend = new OpenPmsDental.UI.Button();
 			this.butSendAgain = new OpenPmsDental.UI.Button();
+			this.butSendNow = new OpenPmsDental.UI.Button();
 			this.textDateSent = new OpenPmsDental.ValidDate();
 			this.labelDateSent = new System.Windows.Forms.Label();
 			this.comboClaimForm = new OpenPmsDental.UI.ComboBox();
@@ -3168,9 +3169,19 @@
 			this.butSendAgain.Name = "butSendAgain";
 			this.butSendAgain.Size = new System.Drawing.Size(88, 23);
 			this.butSendAgain.TabIndex = 172;
-			this.butSendAgain.Text = "Send Again";
+			this.butSendAgain.Text = "Send Later";
 			this.butSendAgain.Visible = false;
 			this.butSendAgain.Click += new System.EventHandler(this.butSendAgain_Click);
+			// 
+			// butSendNow
+			// 
+			this.butSendNow.Location = new System.Drawing.Point(324, 197);
+			this.butSendNow.Name = "butSendNow";
+			this.butSendNow.Size = new System.Drawing.Size(88, 23);
+			this.butSendNow.TabIndex = 173;
+			this.butSendNow.Text = "Send Now";
+			this.butSendNow.Visible = false;
+			this.butSendNow.Click += new System.EventHandler(this.butSendNow_Click);
 			// 
 			// textDateSent
 			// 
@@ -3833,6 +3844,7 @@
 			this.Controls.Add(this.labelDeliveryState);
 			this.Controls.Add(this.butClaimsToSend);
 			this.Controls.Add(this.butSendAgain);
+			this.Controls.Add(this.butSendNow);
 			this.Controls.Add(this.textDateSent);
 			this.Controls.Add(this.labelDateSent);
 			this.Controls.Add(this.comboClaimForm);
@@ -4122,6 +4134,7 @@
 		private System.Windows.Forms.Label labelDeliveryState;
 		private UI.Button butClaimsToSend;
 		private UI.Button butSendAgain;
+		private UI.Button butSendNow;
 		private UI.Button butPickProvBill;
 		private UI.Button butPickProvTreat;
 		private UI.Button butPickOrderProvReferral;

@@ -64,8 +64,9 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		public const string MessageAlreadySent="This claim was already sent.";
 		public const string MessagePayerChanged="Someone changed this payer meanwhile. It was reloaded; set it again if you still want to.";
 		///<summary>Failed's line over the grid; CH-RETRY added Retry to it.</summary>
-		public const string MessageFailedInfo="Retry sends a failed claim again, or by mail or fax; it first shows why it failed and warns when the payer may "
-			+"already have it. To send it another way, open the claim (double-click) and press Send Again. Sent again: the claim was sent again since.";
+		public const string MessageFailedInfo="Retry sends a failed claim again as it was sent, or by mail or fax; it first shows why it failed and warns when "
+			+"the payer may already have it. A claim changed since: open it (double-click) and press Send Now, or Send Later to send it from Insurance "
+			+"Claims. Sent again: the claim was sent again since.";
 		public const string MessageSettingLine="Send claims automatically: otherwise each claim to the payer waits in Claims to Send until someone sends it. "
 			+"Click a payer's cell to change it. The setting applies only to payers whose claims are entered on their website.";
 		public const string MessageHeldInfo="Each claim here waits for someone to send it. Send sends it the way the payer takes it; Send by Mail prints it "

@@ -10,6 +10,10 @@ the program sends, and when, in the [privacy statement](../privacy.md).
 
 ## So far
 
+- **Send Later and Send Now on a failed claim:** Edit Claim's **Send Again** did not send anything; it is now named **Send Later**: it puts
+  the claim back to Waiting to Send, and the claim, as you save it, goes with the next claims sent from Insurance Claims. **Send Now**
+  beside it saves your changes and sends the claim at once. Both send the claim as it is now, never the copy that failed; Claims to Send's
+  **Retry** is what sends the failed copy again as it was ([A claim's delivery](../how-to/send-claims-through-the-openpms-api.md#a-claims-delivery)).
 - **PDF, Word and other files attached to a claim:** Edit Claim's **Attached Images** is now **Attached Files**, and **Attach Files**
   takes PDF, Word (DOC, DOCX) and text files for every claim, besides pictures; a phone's HEIC or WebP photo is attached as a JPEG and a
   text file as a PDF. For a claim the OpenPMS API mails or faxes, a PDF or TIFF goes as its pages, one picture a page, and a Word document
