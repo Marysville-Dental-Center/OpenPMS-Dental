@@ -305,7 +305,7 @@ Built after 0.5.2 (tagged on 2026-12-20); the release notes collect them in [rel
 
 ## Released in 0.5.2
 
-Released on 2026-12-20, with the OpenPMS API service OpenPMS-Dental-API-Service `39f55b5` (specification `a120e06`); what
+Released on 2026-12-20, with the OpenPMS API service OpenPMS-Dental-API-Service `0b923e9` (specification `a120e06`); what
 each one changes is in [release-notes/v0.5.2.md](release-notes/v0.5.2.md).
 
 - **FB-4f to FB-4h, the staff's reports of 2026-12-19** (done, [port note FB-4](port-notes/FB-4.md)): Print Progress Notes no longer
