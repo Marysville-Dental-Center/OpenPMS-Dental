@@ -78,4 +78,4 @@ Other connections (DentalXChange, EDS, NEA/Manual) get the file as it is, as Can
 ## Gallery
 
 G-CLAIM-FILES: Edit Claim's Attachments tab for the OpenPMS API and for another connection, and Attach Files, before and after, at 100% and
-150% ([port note](../port-notes/CLAIM-FILES.md#gallery)).
+150% ([port note](../port-notes/CLAIM-FILES.md#gallery)); approved by the owner on 2026-12-21.

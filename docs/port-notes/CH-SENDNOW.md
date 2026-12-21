@@ -28,4 +28,5 @@ Send Now, Send Later and "as it was sent". `tests/UiRefreshTests/ClaimDeliveryGa
 
 G-CH-SENDNOW: Edit Claim's Delivery row on a failed claim (`FormClaimEdit#delivery-failed`), Claims to Send's Failed
 (`FormClaimsHeld#delivery-failed`) and the two questions (`OPMS_CHDELIVERY_QUESTIONS`), before (main at the commit before this one) and
-after, at 100% and 150%. The how-to's picture is the after picture at 100%, cropped to the status column as before.
+after, at 100% and 150%. The how-to's picture is the after picture at 100%, cropped to the status column as before. Approved by the owner on
+2026-12-21 (`approved.tsv`, after at 170504dd8).

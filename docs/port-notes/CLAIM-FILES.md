@@ -39,7 +39,7 @@ Nothing in the database changes; no fork step.
 G-CLAIM-FILES: Edit Claim's Attachments tab on its NEA/Manual page for the OpenPMS API and for another connection
 (`FormClaimEdit#attach`, `OPMS_UI_CHATTACH_GALLERY_STATE=api` and `other`, FitGallery), and Attach Files (FB4cGallery,
 `OPMS_FB4_GALLERY`), before and after, at 100% and 150%. Attach Files' before pictures are the approved G-FB4 ones byte for byte; nothing
-is cut or moved, only texts change.
+is cut or moved, only texts change. Approved by the owner on 2026-12-21 (`approved.tsv`, after at b08eb492c).
 
 ## Not done here
 
