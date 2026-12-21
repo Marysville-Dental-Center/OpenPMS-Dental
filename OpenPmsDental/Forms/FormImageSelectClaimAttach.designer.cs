@@ -89,7 +89,7 @@ namespace OpenPmsDental {
 			this.labelHint.Name = "labelHint";
 			this.labelHint.Size = new System.Drawing.Size(592, 26);
 			this.labelHint.TabIndex = 22;
-			this.labelHint.Text = "Click a picture to select it, Ctrl or Shift for several. Double-click or Attach to attach.";
+			this.labelHint.Text = "Click a file to select it, Ctrl or Shift for several. Double-click or Attach to attach.";
 			this.labelHint.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
 			// 
 			// labelPasteImage
@@ -157,7 +157,7 @@ namespace OpenPmsDental {
 			this.Controls.Add(this.thumbnailPicker);
 			this.Name = "FormImageSelectClaimAttach";
 			this.ShowInTaskbar = false;
-			this.Text = "Attach Images";
+			this.Text = "Attach Files";
 			this.FormClosing += new System.Windows.Forms.FormClosingEventHandler(this.FormImageSelectClaimAttach_FormClosing);
 			this.Load += new System.EventHandler(this.FormImageSelect_Load);
 			((System.ComponentModel.ISupportInitialize)(this.pictureBoxPreview)).EndInit();

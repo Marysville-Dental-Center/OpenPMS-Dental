@@ -1,6 +1,7 @@
 // CH-ATTACH (docs/specs/clearinghouse-followups.md, section 9; docs/port-notes/CH-ATTACH.md): the rules of claim attachments for the OpenPMS API
 // connection, without a window or a database: which connection they hold for, the attachment ID the program makes, the files the API can print,
-// the refusal and the Send Claims warning (no file names in it), and when a claim has something attached. Fictional file names only.
+// the refusal and the Send Claims warning (no file names in it), and when a claim has something attached; CLAIM-FILES
+// (docs/specs/claim-attach-files.md): a PDF's and TIFF's pages once the API prints them, a Word document refused. Fictional file names only.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System.Collections.Generic;
@@ -13,6 +14,48 @@ using OpenPmsDentalBusiness.Eclaims;
 namespace OpenPmsApi.Tests {
 	[TestClass]
 	public class ClaimAttachmentsTests {
+		[TestCleanup]
+		public void Cleanup() {
+			OpenPmsApiClaimAttachments.FuncIsAttachmentPagesServedOverride=null;
+		}
+
+		///<summary>CLAIM-FILES: a PDF's and a TIFF's pages are printable once the API lists AttachmentPages on /clearinghouse/mailings; a Word
+		///document never is.</summary>
+		[TestMethod]
+		public void IsPrintable_PdfAndTiff_OnlyWhenTheApiPrintsTheirPages() {
+			OpenPmsApiClaimAttachments.FuncIsAttachmentPagesServedOverride=() => false;
+			Assert.IsFalse(OpenPmsApiClaimAttachments.IsPrintable("narrative.pdf"));
+			Assert.IsFalse(OpenPmsApiClaimAttachments.IsPrintable("perio.tiff"));
+			OpenPmsApiClaimAttachments.FuncIsAttachmentPagesServedOverride=() => true;
+			foreach(string fileName in new[] { "narrative.pdf","perio.TIF","perio.tiff" }) {
+				Assert.IsTrue(OpenPmsApiClaimAttachments.IsPrintable(fileName),fileName);
+				Assert.AreEqual("",OpenPmsApiClaimAttachments.GetRefusal(fileName),fileName);
+			}
+			foreach(string fileName in new[] { "letter.doc","letter.docx","notes.txt","chart.emf" }) {
+				Assert.IsFalse(OpenPmsApiClaimAttachments.IsPrintable(fileName),fileName);
+			}
+		}
+
+		///<summary>CLAIM-FILES: no session, so no capabilities: the API is not taken to print pages.</summary>
+		[TestMethod]
+		public void IsAttachmentPagesServed_FalseWithoutASession() {
+			Assert.IsFalse(OpenPmsApiClaimAttachments.IsAttachmentPagesServed());
+			Assert.AreEqual("AttachmentPages",OpenPmsApiClaimAttachments.FeatureAttachmentPages);
+			Assert.AreEqual("/clearinghouse/mailings",OpenPmsApiClaimAttachments.ResourcePathMailings);
+		}
+
+		///<summary>CLAIM-FILES: a Word document is refused with how to save it as a PDF, whether or not the API prints pages.</summary>
+		[TestMethod]
+		public void GetRefusal_Word_SaysSaveItAsAPdf() {
+			foreach(bool isServed in new[] { false,true }) {
+				OpenPmsApiClaimAttachments.FuncIsAttachmentPagesServedOverride=() => isServed;
+				foreach(string fileName in new[] { "letter.doc","letter.DOCX" }) {
+					string refusal=OpenPmsApiClaimAttachments.GetRefusal(fileName);
+					StringAssert.Contains(refusal,"Word document",fileName);
+					StringAssert.Contains(refusal,"save it as a PDF",fileName);
+				}
+			}
+		}
 		[TestMethod]
 		public void IsApiConnection_OnlyTheOpenPmsApi() {
 			Assert.IsTrue(OpenPmsApiClaimAttachments.IsApiConnection(new Clearinghouse { CommBridge=EclaimsCommBridge.OpenPmsApi }));
@@ -39,6 +82,7 @@ namespace OpenPmsApi.Tests {
 
 		[TestMethod]
 		public void IsPrintable_ImagesOnly_ByExtension_AnyCase() {
+			OpenPmsApiClaimAttachments.FuncIsAttachmentPagesServedOverride=() => false;//CLAIM-FILES: the API prints no PDF pages
 			foreach(string fileName in new[] { "bitewing-right.jpg","pa-30.JPEG","pano.png","ceph.bmp","intraoral.Gif"," photo.jpg " }) {
 				Assert.IsTrue(OpenPmsApiClaimAttachments.IsPrintable(fileName),fileName);
 			}
@@ -49,6 +93,7 @@ namespace OpenPmsApi.Tests {
 
 		[TestMethod]
 		public void GetRefusal_EmptyForAnImage_ReasonOtherwise() {
+			OpenPmsApiClaimAttachments.FuncIsAttachmentPagesServedOverride=() => false;//CLAIM-FILES: the API prints no PDF pages
 			Assert.AreEqual("",OpenPmsApiClaimAttachments.GetRefusal("bitewing-right.jpg"));
 			StringAssert.Contains(OpenPmsApiClaimAttachments.GetRefusal("narrative.pdf"),"a PDF");
 			StringAssert.Contains(OpenPmsApiClaimAttachments.GetRefusal("xray.tiff"),"a TIFF image");
@@ -61,6 +106,7 @@ namespace OpenPmsApi.Tests {
 		///<summary>The warning names the kinds of file, never the files (a file name may name the patient).</summary>
 		[TestMethod]
 		public void GetWarning_ExtensionsOnly_NoFileNames() {
+			OpenPmsApiClaimAttachments.FuncIsAttachmentPagesServedOverride=() => false;//CLAIM-FILES: the API prints no PDF pages
 			Assert.AreEqual("",OpenPmsApiClaimAttachments.GetWarning(null));
 			Assert.AreEqual("",OpenPmsApiClaimAttachments.GetWarning(new List<ClaimAttach>()));
 			Assert.AreEqual("",OpenPmsApiClaimAttachments.GetWarning(new List<ClaimAttach> {

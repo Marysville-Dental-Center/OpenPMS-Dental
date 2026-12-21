@@ -1209,7 +1209,7 @@
 			this.groupAttachedImages.Name = "groupAttachedImages";
 			this.groupAttachedImages.Size = new System.Drawing.Size(440, 227);
 			this.groupAttachedImages.TabIndex = 150;
-			this.groupAttachedImages.Text = "Attached Images";
+			this.groupAttachedImages.Text = "Attached Files";
 			// 
 			// butExport
 			// 
@@ -1263,7 +1263,7 @@
 			this.labelAttachedImagesWillNotBeSent.Name = "labelAttachedImagesWillNotBeSent";
 			this.labelAttachedImagesWillNotBeSent.Size = new System.Drawing.Size(424, 32);
 			this.labelAttachedImagesWillNotBeSent.TabIndex = 151;
-			this.labelAttachedImagesWillNotBeSent.Text = "These images will NOT be automatically sent with an electronic claim.";
+			this.labelAttachedImagesWillNotBeSent.Text = "These files will NOT be automatically sent with an electronic claim.";
 			// 
 			// listAttachments
 			// 
@@ -1362,7 +1362,7 @@
 			this.groupCanadianAttachedImages.Name = "groupCanadianAttachedImages";
 			this.groupCanadianAttachedImages.Size = new System.Drawing.Size(328, 154);
 			this.groupCanadianAttachedImages.TabIndex = 270;
-			this.groupCanadianAttachedImages.Text = "Attached Images";
+			this.groupCanadianAttachedImages.Text = "Attached Files";
 			// 
 			// butCanadianExport
 			// 

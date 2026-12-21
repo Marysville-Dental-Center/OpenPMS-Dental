@@ -2904,6 +2904,14 @@ namespace OpenPmsDental{
 			using FormImageSelectClaimAttach formImageSelectClaimAttach=new FormImageSelectClaimAttach();
 			formImageSelectClaimAttach.PatNum=_claim.PatNum;
 			formImageSelectClaimAttach.ListPrimaryEobPayments=listPrimaryEobPayments;
+			//CLAIM-FILES (owner, 2026-12-20): PDF, Word and text files for every claim, as Canadian attachments allowed; text as a PDF
+			formImageSelectClaimAttach.CanAttachTxt=true;
+			formImageSelectClaimAttach.CanAttachDoc=true;
+			formImageSelectClaimAttach.CanAttachPdf=true;
+			formImageSelectClaimAttach.IsTextAsPdf=true;
+			//CLAIM-FILES: while the OpenPMS API prints pictures only, a PDF's or TIFF's pages go as pictures
+			formImageSelectClaimAttach.IsPagesAsPictures=OpenPmsApiClaimAttachments.IsApiConnection(_clearinghouse)
+				&& !OpenPmsApiClaimAttachments.IsAttachmentPagesServed();
 			formImageSelectClaimAttach.HasPrimaryEobAttached=OpenPmsApiClaimAttachments.HasEobAttached(_claim.ClaimType,_claim.Attachments);
 			formImageSelectClaimAttach.ShowDialog();
 			if(formImageSelectClaimAttach.DialogResult!=DialogResult.OK){
@@ -2913,7 +2921,8 @@ namespace OpenPmsDental{
 			int countAdded=0;
 			foreach(FormImageSelectClaimAttach.AttachedPicture attachedPicture in formImageSelectClaimAttach.ListAttached) {
 				if(OpenPmsApiClaimAttachments.IsApiConnection(_clearinghouse)) {
-					//CH-ATTACH: the OpenPMS API prints the images with the claim; a file it cannot print (a PDF or TIFF) would fail the claim.
+					//CH-ATTACH: the OpenPMS API prints the images with the claim; a file it cannot print (a Word document; CLAIM-FILES: a PDF or TIFF
+					//until it prints their pages, which Attach Files then attaches as pictures) would fail the claim.
 					//PRIMARY-EOB: a secondary's primary EOB it may send (a PDF too) is let through.
 					string refusal=OpenPmsApiClaimAttachments.GetRefusal(_claim.ClaimType,attachedPicture.ClaimAttach);
 					if(refusal!="") {

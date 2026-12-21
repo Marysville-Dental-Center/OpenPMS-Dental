@@ -2416,6 +2416,22 @@ and 150%), asked on a card: "Approve".
 The owner: "In the Claim Edit window, when it says "The request is not valid", it need to provide more information about what's not
 valid." No card: the request says what to do ([fb4-revisions.md](../specs/fb4-revisions.md#11-fb-4h-what-is-not-valid)).
 
+## CLAIM-FILES: PDF, Word and other files attached to a claim (2026-12-20)
+
+The owner, with a picture of Attach Images refusing a file ("The file does not have a valid format"): "Unsupported attachement file in Edit
+Claim. Make sure PDF, JPG, PNG, Word doc, all the most common types are supported." Asked on a card how PDFs and Word documents reach the
+payer when the OpenPMS API mails or faxes the claim (it printed images only), the owner chose "API adds PDF pages (Recommended)": Attach
+Images takes PDF, Word, text and the common images for every claim; the OpenPMS API adds a PDF's or TIFF's pages to the packet (its
+specification and a design for its implementation written from here); a text file becomes a PDF when attached; a Word file goes as it is
+where the connection sends files, and on the OpenPMS API route the program asks to save it as a PDF first
+([claim-attach-files.md](../specs/claim-attach-files.md)).
+
+Asked next on a card whether, until the API adds a PDF's pages, the program should attach a PDF's pages as pictures itself, the owner
+answered: "Why don't you rename it to "Attached files", and allow not just images but also PDF, TIFF, etc to eb attached?" So Edit Claim's
+**Attached Images** box is now **Attached Files** and **Attach Images** is **Attach Files**; a PDF or TIFF is accepted on every connection and
+never refused: on the OpenPMS API route, until the API lists the feature, the program attaches its pages as pictures, and once it does, the
+file as it is.
+
 ## Gallery pictures without a desktop (2026-12-20)
 
 The owner: "For making galleries for review, why does some screenshot doesn't need desktop but some need? can you close this gap?" WPF

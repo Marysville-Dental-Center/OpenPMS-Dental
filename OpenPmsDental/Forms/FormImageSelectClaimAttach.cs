@@ -43,6 +43,12 @@ namespace OpenPmsDental{
 		public bool CanAttachDoc=false;
 		/// <summary>Set to true to allow PDF files.</summary>
 		public bool CanAttachPdf=false;
+		///<summary>CLAIM-FILES (docs/specs/claim-attach-files.md): set by Edit Claim's Attach Images: a text file is attached as a PDF made from it, so
+		///every connection can carry it (Canadian attachments keep the text file).</summary>
+		public bool IsTextAsPdf=false;
+		///<summary>CLAIM-FILES: set by Edit Claim for a claim through the OpenPMS API while the API does not print a PDF's or TIFF's pages: a PDF or
+		///TIFF is attached as its pages, one PNG each (ClaimAttachPages).</summary>
+		public bool IsPagesAsPictures=false;
 		private static readonly string _snipSketchURI="ms-screensketch";
 		///<summary> Keeps track of how long we've been trying to kill all running Snip Tool processes </summary>
 		private Stopwatch _stopwatchKillSnipToolProcesses=new Stopwatch();
@@ -543,9 +549,46 @@ namespace OpenPmsDental{
 				MessageBox.Show(this,Lan.g(this,"The image could not be prepared for the claim, so it was not attached.")+"\r\n"+ex.Message);
 				return;
 			}
+			string extensionAttach=ClaimAttachImage.GetAttachExtension(document);
+			string displayedFileName=document.FileName;
+			if(IsTextAsPdf && ClaimAttachFiles.IsText(document.FileName)) {
+				//CLAIM-FILES: a text file in the patient's images is attached as a PDF made from it
+				try {
+					arrayBytesAttach=ClaimAttachFiles.MakePdfFromText(arrayBytesAttach);
+				}
+				catch(InvalidOperationException ex) {
+					MessageBox.Show(this,Lan.g(this,"The text file could not be attached.")+"\r\n"+ex.Message);
+					return;
+				}
+				extensionAttach=".pdf";
+				displayedFileName=Path.ChangeExtension(document.FileName,".pdf");
+			}
+			if(IsPagesAsPictures && ClaimAttachPages.IsPaged(document.FileName)) {
+				//CLAIM-FILES: the API prints pictures only, so each page goes as a picture of its own
+				List<byte[]> listPages;
+				try {
+					listPages=ClaimAttachPages.GetPagePictures(document.FileName,arrayBytesAttach,"DocNum "+document.DocNum);
+				}
+				catch(InvalidOperationException ex) {
+					MessageBox.Show(this,Lan.g(this,"The file could not be attached.")+"\r\n"+ex.Message);
+					return;
+				}
+				for(int i=0;i<listPages.Count;i++) {
+					if(!WriteAttachment(listPages[i],".png",ClaimAttachPages.GetPageDisplayName(displayedFileName,i,listPages.Count))) {
+						return;
+					}
+				}
+				return;
+			}
+			WriteAttachment(arrayBytesAttach,extensionAttach,displayedFileName);
+		}
+
+		///<summary>Writes the attachment's bytes under a new name in the claim attachments folder (or cloud storage), sets ClaimAttachNew and adds
+		///it to ListAttached. False, after saying why, when it could not be written.</summary>
+		private bool WriteAttachment(byte[] arrayBytesAttach,string extensionAttach,string displayedFileName) {
 			Random random=new Random();
 			string newName=DateTime.Now.ToString("yyyyMMdd")+"_"+DateTime.Now.TimeOfDay.Ticks.ToString()+random.Next(1000).ToString()
-				+ClaimAttachImage.GetAttachExtension(document);
+				+extensionAttach;
 			string attachPath=EmailAttaches.GetAttachPath();
 			if(CloudStorage.IsCloudStorage) {
 				UI.ProgressWin progressWinUpload=new UI.ProgressWin();
@@ -556,10 +599,10 @@ namespace OpenPmsDental{
 				}
 				catch(Exception ex) {
 					MessageBox.Show(this,ex.Message);
-					return;
+					return false;
 				}
 				if(progressWinUpload.IsCancelled) {
-					return;
+					return false;
 				}
 			}
 			else {
@@ -568,13 +611,14 @@ namespace OpenPmsDental{
 				}
 				catch(Exception ex) {
 					MessageBox.Show(ex.Message);
-					return;
+					return false;
 				}
 			}
 			ClaimAttachNew=new ClaimAttach();
-			ClaimAttachNew.DisplayedFileName=document.FileName;
+			ClaimAttachNew.DisplayedFileName=displayedFileName;
 			ClaimAttachNew.ActualFileName=newName;
 			ListAttached.Add(new AttachedPicture { ClaimAttach=ClaimAttachNew,ImgType=ImgTypeAttached });
+			return true;
 		}
 
 		///<summary>PRIMARY-EOB: one payment's picked pages joined into one attachment (PrimaryEobs.MakeFile: a single picture page as it is, else one
@@ -868,11 +912,72 @@ namespace OpenPmsDental{
 			string importFilePath;
 			using OpenFileDialog openFileDialog=new OpenFileDialog();
 			openFileDialog.Multiselect=false;
+			openFileDialog.Filter=Lan.g(this,ClaimAttachFiles.GetImportFilter());//CLAIM-FILES: every kind a claim takes, then each
 			if(openFileDialog.ShowDialog()!=DialogResult.OK) {
 				return;
 			}
 			importFilePath=openFileDialog.FileName;
-			string selectedFilePath=importFilePath;
+			//CLAIM-FILES: a WebP or HEIC photo is imported as a JPEG made from it; with IsTextAsPdf a text file as a PDF made from it. Both are made in a
+			//folder of their own under the temporary folder, with the file's own name, and removed once imported.
+			string folderConverted="";
+			try {
+				string selectedFilePath=importFilePath;
+				if(ClaimAttachFiles.IsConvertedImage(importFilePath) || (IsTextAsPdf && ClaimAttachFiles.IsText(importFilePath))) {
+					if(!TryConvertImport(importFilePath,out selectedFilePath,out folderConverted)) {
+						return;
+					}
+				}
+				ImportFile(selectedFilePath);
+			}
+			finally {
+				if(folderConverted!="") {
+					try {
+						Directory.Delete(folderConverted,recursive:true);
+					}
+					catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
+						Logger.WriteLine("CLAIM-FILES: a converted file's folder was not removed: "+ex.GetType().Name,"ClaimAttach");
+					}
+				}
+			}
+		}
+
+		///<summary>CLAIM-FILES: the photo as a JPEG, or the text as a PDF, written with the file's own name under a new folder of the temporary folder.
+		///False, after saying why, when it cannot be read or made.</summary>
+		private bool TryConvertImport(string importFilePath,out string pathConverted,out string folderConverted) {
+			pathConverted="";
+			folderConverted="";
+			bool isImage=ClaimAttachFiles.IsConvertedImage(importFilePath);
+			byte[] arrayBytes;
+			try {
+				FileInfo fileInfo=new FileInfo(importFilePath);
+				int bytesMax=isImage ? ClaimAttachFiles.IMAGE_BYTES_MAX : ClaimAttachFiles.TEXT_BYTES_MAX;
+				if(fileInfo.Length>bytesMax) {
+					MessageBox.Show(this,Lan.g(this,"The file is too large to attach:")+" "+(bytesMax/1_000_000)+" MB "+Lan.g(this,"at most."));
+					return false;
+				}
+				arrayBytes=File.ReadAllBytes(importFilePath);
+				arrayBytes=isImage ? ClaimAttachFiles.ConvertImageToJpeg(arrayBytes) : ClaimAttachFiles.MakePdfFromText(arrayBytes);
+			}
+			catch(NotSupportedException ex) {
+				Logger.WriteLine("CLAIM-FILES: a photo was not read: "+ex.Message,"ClaimAttach");
+				MessageBox.Show(this,Lan.g(this,"Windows could not read this photo, so it was not attached. Open it in Photos, save it as a JPEG or PNG, "
+					+"and attach that."));
+				return false;
+			}
+			catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException || ex is InvalidOperationException) {
+				Logger.WriteLine("CLAIM-FILES: a file was not converted: "+ex.GetType().Name,"ClaimAttach");
+				MessageBox.Show(this,Lan.g(this,"The file could not be read, so it was not attached.")+"\r\n"+ex.Message);
+				return false;
+			}
+			folderConverted=Path.Combine(Path.GetTempPath(),"OpenPMS-ClaimAttach-"+Guid.NewGuid().ToString("N"));
+			Directory.CreateDirectory(folderConverted);
+			pathConverted=Path.Combine(folderConverted,Path.GetFileNameWithoutExtension(importFilePath)+(isImage ? ".jpg" : ".pdf"));
+			File.WriteAllBytes(pathConverted,arrayBytes);
+			return true;
+		}
+
+		///<summary>Imports the chosen (or converted) file into the patient's images and attaches it, when it is a kind this window attaches.</summary>
+		private void ImportFile(string selectedFilePath) {
 			if(ClaimAttachDicom.IsDicomFileName(selectedFilePath)) {
 				//CLAIM-DCM: imported into the patient's images as the DICOM it is, then attached as an 8-bit copy (SaveAttachmentDicom). A file
 				//that cannot be read is neither imported nor attached.
@@ -905,7 +1010,9 @@ namespace OpenPmsDental{
 				else if(CanAttachPdf && extension.ToLower()==".pdf") {
 				}
 				else {
-					MsgBox.Show(Lan.g(this,"The file does not have a valid format. Please try again or call support."));
+					//CLAIM-FILES: says which kinds a claim takes
+					MessageBox.Show(this,Lan.g(this,"This kind of file cannot be attached to a claim")+" ("+extension+"). "
+						+Lan.g(this,"A claim takes")+" "+Lan.g(this,ClaimAttachFiles.DescribeKinds())+".");
 					return;
 				}
 				ImportDocument(selectedFilePath);

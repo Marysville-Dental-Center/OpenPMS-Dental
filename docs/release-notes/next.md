@@ -10,6 +10,10 @@ the program sends, and when, in the [privacy statement](../privacy.md).
 
 ## So far
 
+- **PDF, Word and other files attached to a claim:** Edit Claim's **Attached Images** is now **Attached Files**, and **Attach Files**
+  takes PDF, Word (DOC, DOCX) and text files for every claim, besides pictures; a phone's HEIC or WebP photo is attached as a JPEG and a
+  text file as a PDF. For a claim the OpenPMS API mails or faxes, a PDF or TIFF goes as its pages, one picture a page, and a Word document
+  is to be saved as a PDF first ([Attach images and files to a claim](../how-to/attach-images-to-a-claim.md#attach-a-pdf-word-document-or-other-file)).
 - **Previews work when the printer cannot be drawn for:** an ERA's preview (and Print Progress Notes) no longer closes the program when
   Windows cannot use the chosen printer with the printout's settings. The preview uses the printer's own paper of the same size, or another
   installed printer that works, and says so in its title; Print in the preview still lets you choose the printer. If no printer works, a

@@ -67,11 +67,12 @@ imports every report. The design: [claims-move-program.md](../specs/claims-move-
 
 ## Attachments
 
-The images attached to a claim go to the payer with it.
+The files attached to a claim go to the payer with it.
 
 1. Open the claim, then the **Attachments** tab. Its **NEA/Manual** page is the one used; **DentalXChange** and **EDS** are greyed out.
-2. Under **Attached Images**, click **Add** and choose the images in **Attach Images** ([how-to](attach-images-to-a-claim.md)): JPEG, PNG,
-   BMP or GIF. A PDF or TIFF is refused with the reason: the API prints the images, and it cannot print those. On a secondary claim,
+2. Under **Attached Files**, click **Add** and choose the images or files in **Attach Files** ([how-to](attach-images-to-a-claim.md)):
+   JPEG, PNG, BMP or GIF pictures go as they are; a PDF or TIFF goes as its pages, one picture a page, until the API prints PDF pages
+   itself; a Word document is refused (save it as a PDF in Word). On a secondary claim,
    **Primary EOB** attaches the primary insurance's EOB pages ([how-to](attach-images-to-a-claim.md#attach-the-primary-insurances-eob-to-a-secondary-claim)),
    as a PDF or a picture: the API sends it as the claim's EOB, and finds the EOB itself when none is attached.
 3. Leave **Electronically** chosen. The **Attachment ID Number** is filled in by Open PMS (`OPMS` and the claim number); there is

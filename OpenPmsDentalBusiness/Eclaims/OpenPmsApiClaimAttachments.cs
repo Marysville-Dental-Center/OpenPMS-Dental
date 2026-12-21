@@ -6,6 +6,8 @@
 // PRIMARY-EOB (docs/specs/primary-eob-attach.md, section 2): the API's rule for a secondary claim's primary EOB among its attachments (its
 // is_eob_name, eob_for_claim and images_of): such an EOB may be a PDF or a JPEG, PNG, BMP, GIF or WebP picture, which the API sends; the warning
 // and the refusal let it through, and name an EOB the API cannot send (a TIFF).
+// CLAIM-FILES (docs/specs/claim-attach-files.md, owner 2026-12-20): a PDF's and a TIFF's pages are printed too once the API lists the feature
+// AttachmentPages on /clearinghouse/mailings; a Word document is refused with how to save it as a PDF.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -13,20 +15,29 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using OpenPmsDentalBusiness.Api;
 
 namespace OpenPmsDentalBusiness.Eclaims {
 	///<summary>The rules of claim attachments for the OpenPMS API connection, kept out of the windows.</summary>
 	public static class OpenPmsApiClaimAttachments {
 		///<summary>The start of the attachment ID the program makes (PWK06): OPMS and the claim number.</summary>
 		public const string AttachmentIdPrefix="OPMS";
-		///<summary>The line in Edit Claim's Attached Images group for the API connection, in place of "These images will NOT be automatically sent
+		///<summary>The line in Edit Claim's Attached Files group (CLAIM-FILES: Attached Images before) for the API connection, in place of "These files will NOT be automatically sent
 		///with an electronic claim." (the design's text).</summary>
-		public const string TextImagesGo="Images in this list go to the payer with the claim through the OpenPMS API (by mail when the claim is faxed).";
+		public const string TextImagesGo="Files in this list go to the payer with the claim through the OpenPMS API (by mail when the claim is faxed).";
 		///<summary>The label of the attachment ID for the API connection, in place of Open Dental's "(example: NEA#1234567)".</summary>
 		public const string TextAttachmentIdLabel="Attachment ID Number\r\n(made by Open PMS)";
 		///<summary>The image files the API prints with a claim (the service prints images; a PDF or TIFF fails the claim). Only these are attached
 		///for the API connection.</summary>
 		private static readonly string[] _arrayPrintableExtensions={ ".jpg",".jpeg",".png",".bmp",".gif" };
+		///<summary>CLAIM-FILES: the files whose pages the API prints once it lists FeatureAttachmentPages.</summary>
+		private static readonly string[] _arrayPagedExtensions={ ".pdf",".tif",".tiff" };
+		///<summary>CLAIM-FILES: the feature on ResourcePathMailings that says the API prints a PDF's and a TIFF's pages with a claim (OpenPMS-Dental-API,
+		///decision 2026-12-20).</summary>
+		public const string FeatureAttachmentPages="AttachmentPages";
+		public const string ResourcePathMailings="/clearinghouse/mailings";
+		///<summary>Tests only: decides IsAttachmentPagesServed instead of the capabilities.</summary>
+		public static Func<bool>? FuncIsAttachmentPagesServedOverride { get; set; }
 		///<summary>PRIMARY-EOB: what a secondary claim's primary EOB may be, which the API prints or sends (a PDF, or a JPEG, PNG, BMP, GIF or WebP
 		///picture); a TIFF fails its delivery.</summary>
 		private static readonly string[] _arraySendableEobExtensions={ ".pdf",".jpg",".jpeg",".png",".bmp",".gif",".webp" };
@@ -71,9 +82,24 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			}
 		}
 
-		///<summary>True when the API can print the file with the claim: a JPEG, PNG, BMP or GIF image, by its name's extension.</summary>
+		///<summary>True when the API can print the file with the claim: a JPEG, PNG, BMP or GIF image, by its name's extension; CLAIM-FILES: a PDF or
+		///TIFF too once the API prints their pages (IsAttachmentPagesServed).</summary>
 		public static bool IsPrintable(string? fileName) {
-			return _arrayPrintableExtensions.Contains(GetExtension(fileName),StringComparer.Ordinal);
+			string extension=GetExtension(fileName);
+			if(_arrayPrintableExtensions.Contains(extension,StringComparer.Ordinal)) {
+				return true;
+			}
+			return _arrayPagedExtensions.Contains(extension,StringComparer.Ordinal) && IsAttachmentPagesServed();
+		}
+
+		///<summary>CLAIM-FILES: whether the capabilities this sign-in's session read list FeatureAttachmentPages on ResourcePathMailings. False when they
+		///could not be read or no session is open. Sends nothing, never throws.</summary>
+		public static bool IsAttachmentPagesServed() {
+			if(FuncIsAttachmentPagesServedOverride!=null) {
+				return FuncIsAttachmentPagesServedOverride();
+			}
+			SystemCapabilities? systemCapabilities=ApiConnection.GetCapabilities();
+			return systemCapabilities!=null && ApiRouting.IsFeatureServed(systemCapabilities,ResourcePathMailings,FeatureAttachmentPages);
 		}
 
 		///<summary>Why a file cannot be attached for the API connection, or "" when it can. fileName is the attachment's file name (its extension is
@@ -81,6 +107,11 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		public static string GetRefusal(string? fileName) {
 			if(IsPrintable(fileName)) {
 				return "";
+			}
+			string extension=GetExtension(fileName);
+			if(extension==".doc" || extension==".docx") {//CLAIM-FILES: printing a Word document needs Word
+				return Lans.g("OpenPmsApiClaimAttachments","The OpenPMS API cannot print a Word document with the claim, so it was not attached. In Word, "
+					+"save it as a PDF (File, Save As, PDF), then attach the PDF.");
 			}
 			return Lans.g("OpenPmsApiClaimAttachments","The OpenPMS API cannot print")+" "+DescribeKind(GetExtension(fileName))+" "
 				+Lans.g("OpenPmsApiClaimAttachments","with the claim, so it was not attached. Attach an image instead (JPEG, PNG, BMP or GIF).");

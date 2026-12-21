@@ -1,12 +1,13 @@
-# Attach images to a claim
+# Attach images and files to a claim
 
 Attach a patient's X-rays and photos to a claim by picking them from thumbnails: each picture on its own, dated, with its tooth numbers.
+Attach a PDF, a Word document or a text file from **Import**.
 
-![Attach Images for a fictional patient: bitewings, FMX films and photos under their folders, two films selected and the second one previewed](../screenshots/howto-attach-images.png)
+![Attach Files for a fictional patient: bitewings, FMX films and photos under their folders, two films selected and the second one previewed](../screenshots/howto-attach-images.png)
 
 ## Attach pictures
 
-1. Open the claim in **Edit Claim**, then the **Attachments** tab, and click **Add** under **Attached Images**. **Attach Images** opens.
+1. Open the claim in **Edit Claim**, then the **Attachments** tab, and click **Add** under **Attached Files**. **Attach Files** opens.
 2. The patient's pictures are under their folders, newest first. Under each picture are its date and its tooth numbers (its description
    when it has no teeth). A picture in a mount, such as one film of a bitewing series, is shown and attached on its own.
 3. Click a picture to see it large on the right, as the claim will get it. **Ctrl**+click adds or removes one, **Shift**+click selects a
@@ -17,6 +18,16 @@ Attach a patient's X-rays and photos to a claim by picking them from thumbnails:
 **Import**, **Snipping Tool** and **Paste Image** still add a picture from a file, a snip or the clipboard; it is saved in the claim
 attachments folder and attached at once.
 
+## Attach a PDF, Word document or other file
+
+Click **Import** in **Attach Files** and pick the file. A claim takes pictures (JPEG, PNG, GIF, BMP, TIFF), phone photos (HEIC, WebP: attached
+as a JPEG), PDF, Word (DOC, DOCX) and text files (attached as a PDF).
+
+When the claim goes through the OpenPMS API, which prints the attachments when it mails or faxes the claim:
+
+- a PDF or TIFF is attached as its pages, one picture a page ("narrative page 1 of 2.png"), until the API prints PDF pages itself;
+- a Word document is refused: in Word, **File** > **Save As** > **PDF**, then attach the PDF.
+
 ## Attach the primary insurance's EOB to a secondary claim
 
 A secondary claim sent through the OpenPMS API goes with the primary insurance's explanation of benefits (EOB). The API finds it itself
@@ -25,7 +36,7 @@ check that pays other patients too, or to send a page you choose.
 
 1. In **Edit Claim** of the secondary claim, on the **Attachments** tab, click **Primary EOB** (left of **Add**; it shows for a secondary
    claim through the OpenPMS API). **Add** shows the same folders.
-2. **Attach Images** lists a **Primary EOB** folder above the picture folders for each insurance payment of the primary claims that has
+2. **Attach Files** lists a **Primary EOB** folder above the picture folders for each insurance payment of the primary claims that has
    an EOB scanned in Batch Insurance: its carrier, check number, date and amount. A bulk check's second line says how many other patients
    it pays: pick this patient's pages only. Each page of a scanned PDF is a tile of its own; a scan the API cannot send (a TIFF) is shown
    but cannot be picked.
@@ -36,7 +47,7 @@ check that pays other patients too, or to send a page you choose.
 If no payment has an EOB scanned, **Primary EOB** says so: scan it in the payment's EOB window (Batch Insurance, **EOB**), or leave it to
 the API, which finds the primary's ERA.
 
-![Attach Images for a fictional secondary claim: a bulk check's Primary EOB folder with three PDF pages and a TIFF that cannot be sent, above the FMXs; page 2 selected and previewed](../screenshots/howto-primary-eob.png)
+![Attach Files for a fictional secondary claim: a bulk check's Primary EOB folder with three PDF pages and a TIFF that cannot be sent, above the FMXs; page 2 selected and previewed](../screenshots/howto-primary-eob.png)
 
 ## Choose the folders it shows
 
@@ -53,4 +64,5 @@ Once one folder is checked, only the checked folders show. Uncheck them all to s
 
 - Sending the attached images with the claim: [Send claims through the OpenPMS API](send-claims-through-the-openpms-api.md#attachments).
 - Reference: [the design, section 4](../specs/fb4-revisions.md#4-fb-4c-claim-attachments-as-pictures), [port note FB-4](../port-notes/FB-4.md);
+  PDF, Word and other files: [design](../specs/claim-attach-files.md), [port note CLAIM-FILES](../port-notes/CLAIM-FILES.md);
   the primary's EOB: [design](../specs/primary-eob-attach.md), [port note PRIMARY-EOB](../port-notes/PRIMARY-EOB.md).
