@@ -149,7 +149,7 @@ part: grid titles drawn as ActiveCaption labels (FormQuery's)	owner-drawn part	0
 part: the input frame's corners printed through WM_PRINT	owner-drawn part	0	0	yes	UiInputFrame (UI-12; UI-13 clears Windows' corner pixel)	CodeBase/UI/UiInputFrame	the dark pixel the Windows border left in each outer corner
 WPF ScrollBar	wpf	4	0	yes	UiLookScroll (UI-13)	WpfControlsOD/UI/Controls/UiLookScroll	the Fluent scroll bar in the WPF grid, lists, tree, rich text and pickers
 WPF ScrollViewer	wpf	15	0	yes	UiLookScroll (UI-13)	WpfControlsOD/UI/Controls/UiLookScroll	its scroll bars in the Fluent look
-WPF ui:Button	wpf	616	0	yes	WpfControlsOD's Button (UI-4a)	WpfControlsOD/UI/Controls/Button	
+WPF ui:Button	wpf	617	0	yes	WpfControlsOD's Button (UI-4a)	WpfControlsOD/UI/Controls/Button	
 WPF ui:CheckBox	wpf	219	0	yes	WpfControlsOD's CheckBox (UI-4a)	WpfControlsOD/UI/Controls/CheckBox	
 WPF ui:ComboBox	wpf	116	0	yes	WpfControlsOD's ComboBox (UI-4b)	WpfControlsOD/UI/Controls/ComboBox	
 WPF ui:ComboClinic	wpf	10	0	yes	WpfControlsOD's ComboClinic (UI-4b)	WpfControlsOD/UI/Controls/ComboClinic	

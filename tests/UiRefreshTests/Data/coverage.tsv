@@ -128,6 +128,7 @@ WpfControlsOD/UI/Progress/*	UI-4c	the progress windows
 WpfControlsOD/UI/Dialogs/FrmColorDialog	UI-4c	the colour dialog
 WpfControlsOD/UI/ToothChart/ToothChartTextBelowStrip	UI-4c	the strip under the tooth chart (UQ-6)
 WpfControlsOD/UI/Controls/Grid	UI-5	the grid
+WpfControlsOD/UI/Controls/Grid.ColumnResize	UI-5	the grid's resizable columns (GRID-RESIZE), drawn in the grid's look
 WpfControlsOD/UI/Controls/Supplemental/Grid*	UI-5	the grid's rows, columns and cells
 WpfControlsOD/Themes/DataGridDict	UI-5	the data grid's shared dictionary
 WpfControlsOD/UI/Controls/ToolBar	UI-6	the toolbar

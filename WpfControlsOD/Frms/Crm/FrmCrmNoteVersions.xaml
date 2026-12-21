@@ -10,7 +10,7 @@
              Text="Earlier Versions" MinMaxBoxes="False">
 	<Grid>
 		<ui:Label x:Name="labelAbout" Width="570" Height="23" Margin="8,8,0,0" Text="A note is never deleted: each change keeps the text it replaced." VAlign="Center" />
-		<ui:Grid x:Name="gridHistory" Width="570" Height="225" Margin="8,35,0,0" Title="Earlier versions" />
+		<ui:Grid ColumnsResizable="True" x:Name="gridHistory" Width="570" Height="225" Margin="8,35,0,0" Title="Earlier versions" />
 		<ui:Button x:Name="butClose" HorizontalAlignment="Right" Width="75" VerticalAlignment="Bottom" Height="24" Margin="0,0,8,8" Text="_Close" Click="butClose_Click" />
 	</Grid>
 </local:FrmODBase>

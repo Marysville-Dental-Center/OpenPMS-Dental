@@ -14,7 +14,7 @@
 		<ui:Label x:Name="labelActive" Width="240" Height="23" Margin="8,35,0,0" Text="Only while used in the last (minutes)" HAlign="Right" VAlign="Center" />
 		<ui:TextBox x:Name="textActive" Width="60" Height="23" Margin="254,35,0,0" />
 		<ui:Label x:Name="labelHint" HorizontalAlignment="Stretch" Height="36" Margin="8,66,8,0" Text="(set on load)" />
-		<ui:Grid x:Name="gridSettings" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="8,110,164,66" Title="Communication settings, kept by the OpenPMS API" />
+		<ui:Grid ColumnsResizable="True" x:Name="gridSettings" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="8,110,164,66" Title="Communication settings, kept by the OpenPMS API" />
 		<ui:Label x:Name="labelMessage" HorizontalAlignment="Stretch" VerticalAlignment="Top" Height="54" Margin="8,110,164,0" Text="" IsWrap="True" />
 		<ui:Button x:Name="butEditSetting" HorizontalAlignment="Right" VerticalAlignment="Top" Width="148" Height="24" Margin="0,110,8,0" Text="_Edit..." Click="butEditSetting_Click" />
 		<ui:Button x:Name="butReloadSettings" HorizontalAlignment="Right" VerticalAlignment="Top" Width="148" Height="24" Margin="0,142,8,0" Text="Re_load" Click="butReloadSettings_Click" />

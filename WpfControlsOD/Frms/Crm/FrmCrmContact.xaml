@@ -46,7 +46,7 @@
 			<ui:TextBox x:Name="textNote" Width="580" Height="57" Margin="8,54,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" IsMultiline="True" MaxLength="5000" />
 			<ui:Button x:Name="butSaveNote" Width="80" Height="24" Margin="8,117,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="_Save note" Click="butSaveNote_Click" />
 			<ui:Button x:Name="butPutInInbox" Width="90" Height="24" Margin="96,117,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="_Put in inbox" Click="butPutInInbox_Click" />
-			<ui:Grid x:Name="gridEntries" Width="580" Height="150" Margin="8,149,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Title="Calls, texts and notes" />
+			<ui:Grid ColumnsResizable="True" x:Name="gridEntries" Width="580" Height="150" Margin="8,149,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Title="Calls, texts and notes" />
 			<ui:Label x:Name="labelHistoryEmpty" Width="580" Height="23" Margin="8,149,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="" VAlign="Center" />
 			<ui:Button x:Name="butAddCallNote" Width="70" Height="24" Margin="8,307,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="Add note" Click="butAddCallNote_Click" />
 			<ui:Button x:Name="butEdit" Width="60" Height="24" Margin="86,307,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="_Edit" Click="butEdit_Click" />

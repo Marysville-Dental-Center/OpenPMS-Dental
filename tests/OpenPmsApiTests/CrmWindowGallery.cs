@@ -39,7 +39,9 @@ namespace OpenPmsApi.Tests {
 			"text-ready","text-typing","text-unicode","text-long","text-toolong","text-picture","text-picture-preparing","text-from","text-quiet","text-stop",
 			"text-noconsent","text-nottextable","text-stopped","text-testmode","text-limit","text-refused","text-sending","text-noanswer","text-sent",
 			"text-optout-box","text-api-down","text-noview","text-nosend","text-templates","texts-thread","texts-pending","text-picture-window",
-			"patient-comm-texts","patient-comm-nocontact-text","patient-comm-entry" };
+			"patient-comm-texts","patient-comm-nocontact-text","patient-comm-entry",
+			//GRID-RESIZE (grid-column-resize.md): columns staff resized; with every column fitted, the horizontal scroll bar.
+			"inbox-closed-resized","tab-all-resized" };
 
 		[TestMethod]
 		public void LayoutAudit_EveryState_ControlsInside_NoOverlap_NoTextCut() {
@@ -284,6 +286,9 @@ namespace OpenPmsApi.Tests {
 		}
 
 		private static System.Windows.FrameworkElement Create(string state) {
+			if(state.EndsWith(SuffixResized,StringComparison.Ordinal)) {
+				return CreateResized(state);//GRID-RESIZE: CrmWindowGallery.Resize.cs
+			}
 			if(IsTextState(state)) {
 				return CreateTextState(state);//CRM-2: CrmWindowGallery.Texts.cs
 			}

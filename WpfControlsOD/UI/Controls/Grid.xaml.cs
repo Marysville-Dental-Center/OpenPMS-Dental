@@ -136,6 +136,10 @@ using WpfControls.UI;
 		public Grid() {
 			InitializeComponent();
 			UiLookScroll.AddTo(this);//UI-13: the scroll bars in the Fluent look
+			//GRID-RESIZE: a column's edge in the header resizes it, when ColumnsResizable (Grid.ColumnResize.cs)
+			canvasHeaders.MouseMove+=canvasHeaders_MouseMoveResize;
+			canvasHeaders.MouseLeftButtonUp+=canvasHeaders_MouseLeftButtonUpResize;
+			canvasHeaders.LostMouseCapture+=(sender,e) => _resizeCol=-1;
 			//Width=300;
 			//Height=300;
 			Columns=new GridColumnCollection(this);
@@ -481,7 +485,7 @@ using WpfControls.UI;
 		[DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
 		public int HScrollValue {
 			get {
-				if(_hScrollVisible && scrollH.IsEnabled) {
+				if(IsHScrollShown && scrollH.IsEnabled) {
 					return (int)scrollH.Value;
 				}
 				return 0;
@@ -1603,6 +1607,9 @@ using WpfControls.UI;
 
 		#region Methods - Event Handlers - Mouse
 		private void canvasHeaders_MouseLeftButtonDown(object sender,MouseButtonEventArgs e) {
+			if(HandleResizeMouseDown(e)) {
+				return;//GRID-RESIZE: a press on a column's edge resizes; it neither sorts nor clicks the heading
+			}
 			Point point=e.GetPosition(canvasHeaders);
 			_mouseDownCol=CanvasPointToCol(point.X);
 			if(_mouseDownCol!=-1 && Columns[_mouseDownCol].HeaderClick!=null) {
@@ -2311,7 +2318,7 @@ using WpfControls.UI;
 				}
 			}*/
 			canvasMain.UpdateLayout();//For updated height measurements
-			if(_hScrollVisible) {
+			if(IsHScrollShown) {//GRID-RESIZE: also when staff-sized columns are wider than the list
 				//We can't be resetting the scrollH without a reason.
 				//scrollH.Value=0;
 				//Canvas.SetLeft(canvasMain,0);
@@ -2343,6 +2350,11 @@ using WpfControls.UI;
 			else {
 				scrollH.Visibility=Visibility.Collapsed;
 				//vScroll.Height=this.Height-OriginY()-2;
+				if(scrollH.Value!=0) {//GRID-RESIZE: the columns fit again after staff scrolled them; show them from the left
+					scrollH.Value=0;
+					Canvas.SetLeft(canvasMain,0);
+					Canvas.SetLeft(canvasHeaders,0);
+				}
 			}
 			//We measure height of canvasView because the height of scrollV is zero if it's not visible, and that messes up the math
 			if(canvasView.ActualHeight<=0) {
@@ -2632,8 +2644,11 @@ using WpfControls.UI;
 		private void ComputeColumns() {
 			if(_hScrollVisible) {
 				for(int i = 0;i<Columns.Count;i++) {
-					Columns[i].State.Width=Columns[i].ColWidth;
+					Columns[i].State.Width=Columns[i].State.WidthUser ?? Columns[i].ColWidth;
 				}
+			}
+			else if(_columnsResizable) {
+				ComputeColumnWidthsResizable();//GRID-RESIZE
 			}
 			else {
 				float sumDynamic=0;//sum of the weights of the dynamic columns, typically about 1 or 2.

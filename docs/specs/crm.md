@@ -1204,6 +1204,10 @@ that has one; the same buttons in the same order:
 - **Paging stays under the list,** as the owner's answer put it (12.15, answer 3: Previous and Next under the list, as the website
   does): the website pages under its rows, and the last row read is where staff look for the next page. Beside the strip at the top it
   would also sit far from the rows it moves through.
+- **Columns staff resize** (GRID-RESIZE, [grid-column-resize.md](grid-column-resize.md); the owner, 2026-12-20): in every list of the
+  module and of the CRM's windows, as in a table in Windows, a drag on a column's right edge in the header sizes it and a double-click
+  fits it to its heading and its rows' full texts. A sized column keeps its width while the module or window is open; the fill column
+  takes the room left, never less than its heading; columns wider than the list scroll sideways. A cut text follows its column's width.
 - **The boxes in place** (Mark handled, Add note for a call, Not a fit) open in the strip's own row, in its place: the strip is replaced by
   the box (its label, its field or fields, **Done** or **Save**, and **Cancel**), the same height, so nothing below moves (12.11), and the
   keyboard goes into its field. Done that succeeds, Cancel or Esc brings the strip back. A refusal's message stays in the box's row after

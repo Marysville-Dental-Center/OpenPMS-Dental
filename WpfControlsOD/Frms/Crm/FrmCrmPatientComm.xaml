@@ -14,7 +14,7 @@
 		<ui:Button x:Name="butOpenContact" Width="104" Height="23" Margin="442,8,0,0" Text="_Open contact" Click="butOpenContact_Click" />
 		<ui:Label x:Name="labelNote" HorizontalAlignment="Stretch" Height="23" Margin="8,35,8,0" VerticalAlignment="Top" Text="(set on load)" VAlign="Center" />
 		<local:CtrlCrmTextBox x:Name="ctrlTextBox" Width="820" Height="137" Margin="0,62,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" />
-		<ui:Grid x:Name="gridTimeline" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="8,203,8,40" Title="Timeline" />
+		<ui:Grid ColumnsResizable="True" x:Name="gridTimeline" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="8,203,8,40" Title="Timeline" />
 		<ui:Button x:Name="butTextPicture" HorizontalAlignment="Left" Width="70" VerticalAlignment="Bottom" Height="24" Margin="8,0,0,8" Text="Picture" Click="butTextPicture_Click" />
 		<ui:Button x:Name="butClose" HorizontalAlignment="Right" Width="75" VerticalAlignment="Bottom" Height="24" Margin="0,0,8,8" Text="_Close" Click="butClose_Click" />
 	</Grid>

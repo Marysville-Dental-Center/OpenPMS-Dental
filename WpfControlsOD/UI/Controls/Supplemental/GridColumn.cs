@@ -123,6 +123,9 @@ namespace WpfControls.UI {
 			public int Width=0;
 			///<summary>The right edge.  Same as the left edge of the next cell.</summary>
 			public int Right=0;
+			///<summary>GRID-RESIZE: the width staff gave the column by dragging or double-clicking its edge, kept while the list is open; null
+			///until then (docs/specs/grid-column-resize.md).</summary>
+			public int? WidthUser=null;
 
 			public override string ToString(){
 				return "Pos "+XPos.ToString()+", Width: "+Width.ToString();
