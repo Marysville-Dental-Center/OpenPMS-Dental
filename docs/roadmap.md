@@ -301,12 +301,23 @@ API keeps the releases and sends the messages; the program is where providers an
 
 ## Done in the next version
 
-Built after 0.5.2 (tagged on 2026-12-20); the release notes collect them in [release-notes/next.md](release-notes/next.md).
+Built after 0.5.3 (tagged on 2026-12-21); the release notes collect them in [release-notes/next.md](release-notes/next.md). Nothing yet.
 
-- **Resizable columns in the CRM's lists** (built, [port note GRID-RESIZE](port-notes/GRID-RESIZE.md), owner, 2026-12-20): drag a column's
+## Released in 0.5.3
+
+Released on 2026-12-21, with the OpenPMS API as 0.5.2 (OpenPMS-Dental-API-Service `0b923e9`, specification `a120e06`); what each one
+changes is in [release-notes/v0.5.3.md](release-notes/v0.5.3.md).
+
+- **Send Later and Send Now on a failed claim** (done, [port note CH-SENDNOW](port-notes/CH-SENDNOW.md)): Edit Claim's Send Again is
+  Send Later; Send Now saves the changes and sends the claim at once. Its gallery approved.
+- **PDF, Word and text files attached to a claim** (done, [port note CLAIM-FILES](port-notes/CLAIM-FILES.md)): Attached Files and Attach
+  Files in Edit Claim; a HEIC or WebP photo as a JPEG. Its gallery approved.
+- **FB-4i and FB-4j** (done, [port note FB-4](port-notes/FB-4.md)): the tooth chart's resize frame without lag, the Chart's tabs keep its
+  layout; previews use a printer Windows can draw pages for.
+- **Resizable columns in the CRM's lists** (done, [port note GRID-RESIZE](port-notes/GRID-RESIZE.md), owner, 2026-12-20): drag a column's
   edge to size it, double-click it to fit; the program's WPF grid gains the setting. Its gallery G-GRID-RESIZE approved; every list next
   (owner, 2026-12-20).
-- **Resizable columns in every list** (built, [port note GRID-RESIZE-2](port-notes/GRID-RESIZE-2.md), owner, 2026-12-20: "Every list"):
+- **Resizable columns in every list** (done, [port note GRID-RESIZE-2](port-notes/GRID-RESIZE-2.md), owner, 2026-12-20: "Every list"):
   the same drag and double-click in every WPF list and in the WinForms grids (GridOD, and GridOld of the Chart's progress notes);
   printouts and sheets keep their widths. Its gallery G-GRID-RESIZE-2 is approved (2026-12-21).
 

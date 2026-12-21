@@ -73,7 +73,7 @@ BEGIN
             VALUE "LegalCopyright", "Copyright (C) 2026 and later years, Open PMS - Dental contributors. Portions copyright (C) 2003 and later years, Jordan Sparks, D.M.D., Open Dental Software, Inc. and contributors. GNU AGPL v3 or later; the portions: GNU GPL v2 or later."
             VALUE "OriginalFilename", "xDirect2.dll"
             VALUE "ProductName", "Open PMS - Dental"
-            VALUE "ProductVersion", "0.5.2"
+            VALUE "ProductVersion", "0.5.3"
         END
     END
     BLOCK "VarFileInfo"

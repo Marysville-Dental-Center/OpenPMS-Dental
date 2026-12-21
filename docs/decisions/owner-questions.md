@@ -3410,3 +3410,10 @@ list" (the card's other choice was the CRM only for now). That is GRID-RESIZE-2,
 GRID-RESIZE-2 ([port note GRID-RESIZE-2](../port-notes/GRID-RESIZE-2.md), 81a581973): the same drag and double-click in
 every WPF list and in the WinForms grids. After the link to its gallery G-GRID-RESIZE-2, the owner (2026-12-21): "approve"; its 8 after
 pictures are rows of approved.tsv.
+
+## Release 0.5.3 (2026-12-21)
+
+Asked what is next, with five changes on `main` since 0.5.2 (CH-SENDNOW, CLAIM-FILES, FB-4i, FB-4j and GRID-RESIZE with GRID-RESIZE-2,
+each gallery approved) and the recommendation to release them before SCRIBE-1, the owner: "run the full test pass and release 0.5.3
+now". 0.5.3 has no fork migration step and no change in the OpenPMS API: it runs with the API service of 0.5.2
+([v0.5.3.md](../release-notes/v0.5.3.md)).
