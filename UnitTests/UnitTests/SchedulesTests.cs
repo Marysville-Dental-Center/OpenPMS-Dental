@@ -1298,7 +1298,7 @@ namespace UnitTests.Schedules_Tests {
 		}
 
 		///<summary>This test copies blockouts for a single day and repeats them for 10 days starting on the day after. We are not replacing the
-		///existing blockouts and an overlap exists. Should insert blockouts up to the blockout that is found to be overlapping.</summary>
+		///existing blockouts and an overlap exists. Nothing is inserted (BUGS-APPTS, bug 12: it left the blockouts before the overlap).</summary>
 		[TestMethod]
 		public void Schedules_CopyBlockouts_SingleDayRepeat10DaysOverlapExists() {
 			//Create Operatory
@@ -1318,9 +1318,9 @@ namespace UnitTests.Schedules_Tests {
 			//Get all blockouts for the time frame that was copied to. Get three weeks of data to ensure all are gotten.
 			List<Schedule> listBlockouts=Schedules.RefreshPeriodBlockouts(dateCopyFrom,dateCopyTo.AddDays(21),new List<long> { op.OperatoryNum });
 			Assert.AreNotEqual("",errors);
-			//5 will be within the list as the first four will be inserted fine. After that, the error will occur and the process will stop. 
-			//The overlapping blockout will remain.
-			Assert.AreEqual(5,listBlockouts.Count);
+			//Only the overlapping blockout, which was there. None of the repeats is inserted.
+			Assert.AreEqual(1,listBlockouts.Count);
+			Assert.AreEqual(new DateTime(2018,11,3),listBlockouts[0].SchedDate);
 		}
 
 		///<summary>This test copies blockouts for a single day and repeats them for 10 days starting on the day after. This includes weekends.</summary>
@@ -1468,7 +1468,9 @@ namespace UnitTests.Schedules_Tests {
 			//Get all blockouts for the time frame that was copied to.
 			List<Schedule> listBlockouts=Schedules.RefreshPeriodBlockouts(dateCopyFrom,dateCopyTo.AddDays(21),new List<long> { op.OperatoryNum });
 			Assert.AreNotEqual("",errors);
-			Assert.AreEqual(5,listBlockouts.Count);//Count of 5 as the last week wasn't copied. Overlapping blockout remains.
+			//Only the overlapping blockout, which was there: no week is copied when one of them overlaps (BUGS-APPTS, bug 12).
+			Assert.AreEqual(1,listBlockouts.Count);
+			Assert.AreEqual(new DateTime(2018,11,19),listBlockouts[0].SchedDate);
 			Assert.IsTrue(!listBlockouts.Any(x => x.SchedDate.DayOfWeek.In(DayOfWeek.Saturday,DayOfWeek.Sunday)));//No weekends.
 		}
 
