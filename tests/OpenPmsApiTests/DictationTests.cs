@@ -220,15 +220,43 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
-		public void ClosedWhileOpening_TheRecorderNeverStarts() {
+		public void ClosedWhileTheMicrophoneOpens_NothingIsRecorded() {
 			using DictationRig rig=new DictationRig { IsHeld=true };
 			DictationJobFlow flow=rig.MakeFlow();
 			flow.Start("");
-			Assert.AreEqual(DictationFlowState.Opening,flow.State);
+			Assert.AreEqual(DictationTexts.Starting,flow.StatusText);
+			Assert.AreEqual(DictationActions.Close,flow.Actions);
 			flow.Close();
 			rig.RunBackground();
-			Assert.AreEqual(0,rig.ListRecorders.Count);
+			Assert.AreEqual(DictationFlowEnd.Nothing,flow.End);
+			Assert.IsFalse(rig.Recorder.IsRecording);
+			Assert.IsTrue(rig.Recorder.IsDisposed);
 			Assert.AreEqual(0,rig.GetOutboxFiles().Length);
+		}
+
+		[TestMethod]
+		public void TheMicrophoneIsGoneAsSoonAsItOpens_Asks() {
+			using DictationRig rig=new DictationRig { IsLostAtOnce=true };
+			DictationJobFlow flow=rig.MakeFlow();
+			flow.Start("");
+			Assert.AreEqual(DictationFlowState.Interrupted,flow.State);
+			Assert.IsTrue(rig.Recorder.IsDisposed);
+			flow.StopAndSend();
+			Assert.AreEqual(DictationFlowState.Waiting,flow.State);
+		}
+
+		[TestMethod]
+		public void StoppingIsSlow_TheWindowSaysSaving() {
+			using DictationRig rig=new DictationRig();
+			DictationJobFlow flow=rig.MakeFlow();
+			flow.Start("");
+			rig.IsHeld=true;
+			flow.StopAndSend();
+			Assert.AreEqual(DictationTexts.Saving,flow.StatusText);
+			Assert.IsTrue(rig.Recorder.IsRecording,"Not stopped on the UI thread.");
+			flow.Tick();
+			rig.RunBackground();
+			Assert.AreEqual(DictationFlowState.Waiting,flow.State);
 		}
 
 		[TestMethod]

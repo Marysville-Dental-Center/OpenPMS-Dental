@@ -1,7 +1,8 @@
 # SCRIBE-1: dictation into notes, and the worn microphone
 
 Design: [scribe-1-dictation.md](../specs/scribe-1-dictation.md) (the detailed design of [scribing.md](../specs/scribing.md), sections 8.1 to 8.3
-and 8.8). Specification: OpenPMS-Dental-API 4078a5a. Built in parts; this note has a section for each.
+and 8.8). Specification: OpenPMS-Dental-API 4078a5a. Built in parts: the part without a window below, the microphone and buttons in
+[SCRIBE-1b](SCRIBE-1b.md).
 
 ## SCRIBE-1a: the part that needs no window
 
@@ -19,7 +20,6 @@ and 8.8). Specification: OpenPMS-Dental-API 4078a5a. Built in parts; this note h
 | The prompt and its terms | `SpeechPrompt`, `ProcedureCodes.GetAbbrsMostUsed` |
 | The rules of the worn microphone and its buttons, and of Setup's list of devices | `DictationButtons`, `DictationDevices` |
 | My dictations: count, rows, Show list | `MyDictationsLogic` |
-| What the recorder and the buttons must do (implemented in SCRIBE-1b) | `DictationHardware.cs` |
 
 All of it but the first two rows is in `OpenPmsDentalBusiness/Api/Speech/`. Nothing in the program opens it yet, so nothing is user-visible but
 the permission in Security.
@@ -27,7 +27,9 @@ the permission in Security.
 ### Choices where the design leaves room
 
 - **Two more states than section 2's table.** *Interrupted*: the microphone was disconnected and the window asks (Send, Throw Away). *Opening*:
-  the recording's files are being made before the microphone starts, or a job is being read. Neither takes noticeable time but the question.
+  "Starting the microphone" (a second or more for a Bluetooth one), or a job is being read; closing then records nothing.
+- **The recorder is started, stopped and disposed in the background** ([port note SCRIBE-1b](SCRIBE-1b.md)); the window says "Saving the
+  recording" from the press of Stop and Send.
 - **Stopped at 29:58, not 30:00.** The API refuses a recording of more than 30 minutes, and the window's clock looks ten times a second.
 - **Dictate Again** starts the microphone first and throws the old result away only once it runs. When the microphone does not start, the old
   text is still there; when the API does not answer the discard, the old result stays in My dictations.
@@ -36,8 +38,8 @@ the permission in Security.
 - **"The text was taken out of the note again":** a job is accepted when at least half its words are still in the saved note beside those the
   note had before. Corrected text is accepted; undone or deleted text is not. In doubt the job stays, since accepting deletes it.
 - **A recording not sent belongs to a user and an API.** A computer that is pointed at another practice database never sends it there.
-- **What a crash leaves while recording** has no lengths in its header; the outbox sets them from the file's size, for the header of section 3
-  only (44 bytes, PCM, 16 kHz, 16-bit, mono), so what was said is not lost.
+- **What a crash leaves while recording** has no lengths in its header; the outbox makes it whole with `PcmWavFile.Repair` before it is offered
+  or sent, so what was said is not lost.
 - **One job, whatever happens.** Each step is noted before the next. After a copy is whole a job may exist, so the copy is deleted only when
   the API says no job has it; a name already taken finds the job an earlier attempt made.
 - **Waiting keeps no session alive.** Every read the flow makes on its own is marked as background, so the API still ends an idle session.
@@ -66,5 +68,4 @@ the prompt's query. `RegistryTests`: the permission.
 
 ### Not in this part
 
-The windows and the Dictate buttons, the recorder and the button listener, the WAV writer and its byte tests, the tones, the how-to guide, and
-the removal of SCRIBE-0's layer.
+The windows and the Dictate buttons, the how-to guide, and the removal of SCRIBE-0's layer.

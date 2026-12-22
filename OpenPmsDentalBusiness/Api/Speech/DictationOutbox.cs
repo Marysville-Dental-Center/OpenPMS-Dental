@@ -3,7 +3,7 @@
 // (one file per job, its number only). Every file is named by a random ID or a job number. No file here holds a name, a transcript or the prompt.
 // DictationSender does section 3's steps for one recording, each noted before the next starts, so that after a failure or a crash Retry does the rest
 // and nothing is sent twice:
-//   Recording  the recorder is writing the file. A crash leaves a file whose lengths are not written; they are set from its size.
+//   Recording  the recorder is writing the file. A crash leaves a file whose lengths are not written (PcmWavFile.Repair).
 //   Recorded   the file is closed.
 //   Copying    the name in the dictation folder is chosen; no job can exist yet, so on a retry the copy is deleted and made again.
 //   Copied     the copy is whole and hashed; from here a job may exist, so the copy is never deleted before the API said there is none.
@@ -185,7 +185,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 
 		private bool HasSound(DictationClaim dictationClaim) {
 			try {
-				return DictationWavRepair.FixLengths(dictationClaim.PathWav,out _);
+				return GetSound(dictationClaim.PathWav)!=TimeSpan.Zero;
 			}
 			catch(FileNotFoundException) {
 				return false;
@@ -194,6 +194,13 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 				_actionLog("Dictation: a recording in the outbox could not be read: "+ex.GetType().Name);
 				return true;//it may be readable later: never deleted on a doubt
 			}
+		}
+
+		///<summary>The length of a recording's sound, its header made right when a crash left it open (PcmWavFile.Repair). Zero: nothing was recorded.
+		///Null: it is not a file the recorder wrote, so it is left as it is and the transcription service judges it.</summary>
+		internal static TimeSpan? GetSound(string pathWav) {
+			TimeSpan? timeSpan=PcmWavFile.Repair(pathWav,out _);
+			return timeSpan==null && new FileInfo(pathWav).Length<=PcmWavFile.HeaderBytes ? TimeSpan.Zero : timeSpan;
 		}
 
 		private DictationClaim? TryLock(DictationUnsent dictationUnsent) {
@@ -332,52 +339,6 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		}
 	}
 
-	///<summary>The lengths of a recording a crash left open. Only the header this program writes is touched (44 bytes: PCM, 16 kHz, 16-bit, mono).
-	///</summary>
-	internal static class DictationWavRepair {
-		private const int _headerBytes=44;
-		private const int _bytesPerSecond=32000;
-
-		///<summary>Sets the RIFF and data lengths from the file's size when they are wrong. seconds: the sound's length. False when there is none. A file
-		///with another header is left as it is and counts as sound: the transcription service judges it.</summary>
-		public static bool FixLengths(string path,out double seconds) {
-			seconds=0;
-			using FileStream fileStream=new FileStream(path,FileMode.Open,FileAccess.ReadWrite,FileShare.None);
-			if(fileStream.Length<=_headerBytes) {
-				return false;
-			}
-			byte[] arrayHeader=new byte[_headerBytes];
-			fileStream.ReadExactly(arrayHeader);
-			long lengthData=(fileStream.Length-_headerBytes)/2*2;
-			if(lengthData==0) {
-				return false;
-			}
-			seconds=(double)lengthData/_bytesPerSecond;
-			bool isOwnHeader=IsText(arrayHeader,0,"RIFF") && IsText(arrayHeader,8,"WAVEfmt ") && BitConverter.ToInt32(arrayHeader,16)==16
-				&& BitConverter.ToInt16(arrayHeader,20)==1 && BitConverter.ToInt16(arrayHeader,22)==1 && BitConverter.ToInt32(arrayHeader,24)==16000
-				&& BitConverter.ToInt16(arrayHeader,34)==16 && IsText(arrayHeader,36,"data");
-			if(!isOwnHeader || lengthData>int.MaxValue-_headerBytes) {
-				return true;
-			}
-			if(BitConverter.ToInt32(arrayHeader,40)==lengthData && BitConverter.ToInt32(arrayHeader,4)==lengthData+_headerBytes-8
-				&& fileStream.Length==lengthData+_headerBytes)
-			{
-				return true;
-			}
-			fileStream.SetLength(lengthData+_headerBytes);
-			fileStream.Position=4;
-			fileStream.Write(BitConverter.GetBytes((int)lengthData+_headerBytes-8));
-			fileStream.Position=40;
-			fileStream.Write(BitConverter.GetBytes((int)lengthData));
-			fileStream.Flush(flushToDisk:true);
-			return true;
-		}
-
-		private static bool IsText(byte[] arrayBytes,int offset,string text) {
-			return text.Select((c,i) => arrayBytes[offset+i]==(byte)c).All(x => x);
-		}
-	}
-
 	///<summary>What sending a recording came to: the job, or why there is none, in staff words.</summary>
 	public sealed class DictationSendResult {
 		public SpeechJob? Job { get; private set; }
@@ -465,11 +426,12 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			if(!File.Exists(dictationClaim.PathWav)) {
 				return DictationTexts.LocalGone;
 			}
-			if(!DictationWavRepair.FixLengths(dictationClaim.PathWav,out double seconds)) {
+			TimeSpan? timeSpanSound=DictationOutbox.GetSound(dictationClaim.PathWav);
+			if(timeSpanSound==TimeSpan.Zero) {
 				return DictationTexts.NothingRecorded;
 			}
-			if(dictationUnsent.GetStep()==DictationStep.Recording || dictationUnsent.Seconds<=0) {
-				dictationUnsent.Seconds=seconds;
+			if(timeSpanSound!=null) {
+				dictationUnsent.Seconds=timeSpanSound.Value.TotalSeconds;
 			}
 			if(dictationUnsent.GetStep()==DictationStep.Copying && DictationFolder.IsName(dictationUnsent.AudioFileName)) {
 				_dictationFolder.TryDelete(dictationUnsent.AudioFileName);//half a copy, which no job names

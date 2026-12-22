@@ -28,8 +28,13 @@ namespace OpenPmsApi.Tests {
 		///<summary>What Start answers; "" starts.</summary>
 		public string StartProblem { get; set; }="";
 		public DictationRecorderEnd EndOfStop { get; set; }=DictationRecorderEnd.Stopped;
+		///<summary>Whether the call comes from work in the background: opening and stopping a microphone can take seconds (port note SCRIBE-1b).</summary>
+		public Func<bool> FuncIsBackground { get; set; }=() => true;
+		///<summary>The microphone is gone as soon as it was opened.</summary>
+		public bool IsLostAtOnce { get; set; }
 
 		public string Start(string deviceId,string filePath) {
+			Assert.IsTrue(FuncIsBackground(),"Start on the UI thread.");
 			if(StartProblem!="") {
 				return StartProblem;
 			}
@@ -38,6 +43,9 @@ namespace OpenPmsApi.Tests {
 			IsRecording=true;
 			Elapsed=TimeSpan.FromSeconds(2);
 			File.WriteAllBytes(_path,MakeWav(2,isFinished:false));//the lengths are written at the end, as a crash would leave it
+			if(IsLostAtOnce) {
+				EndEarly(DictationRecorderEnd.DeviceLost);
+			}
 			return "";
 		}
 
@@ -86,6 +94,7 @@ namespace OpenPmsApi.Tests {
 		}
 
 		public DictationRecording Stop() {
+			Assert.IsTrue(FuncIsBackground(),"Stop on the UI thread.");
 			IsRecording=false;
 			if(EndOfStop==DictationRecorderEnd.Stopped) {
 				File.WriteAllBytes(_path,MakeWav(2));
@@ -94,8 +103,11 @@ namespace OpenPmsApi.Tests {
 		}
 
 		public void Cancel() {
+			Assert.IsTrue(FuncIsBackground(),"Cancel on the UI thread.");
 			IsRecording=false;
-			File.Delete(_path);
+			if(_path!="") {
+				File.Delete(_path);
+			}
 		}
 
 		public void Dispose() {
@@ -161,6 +173,8 @@ namespace OpenPmsApi.Tests {
 		public FakeDictationEvents Events { get; }=new FakeDictationEvents();
 		public List<FakeDictationRecorder> ListRecorders { get; }=new List<FakeDictationRecorder>();
 		public string StartProblem { get; set; }="";
+		public bool IsLostAtOnce { get; set; }
+		private int _countBackground;
 		public string Prompt { get; set; }="Dr. Example. Crown, SRP.";
 		///<summary>The transport's lines and the flow's.</summary>
 		public List<string> ListLog { get; }=new List<string>();
@@ -203,17 +217,37 @@ namespace OpenPmsApi.Tests {
 			return new DictationJobFlow(new DictationFlowOptions(
 				dictationTarget??new DictationTarget(DictationPlaceKind.ProcedureNote,PatNum,ProcNum,words:"Procedure note, #3 D2392, 12/21/2026"),
 				speechSetup??SpeechSetup.ForTests(MakeFolder()),Client,MakeOutbox(),() => {
-					FakeDictationRecorder fakeDictationRecorder=new FakeDictationRecorder { StartProblem=StartProblem };
+					FakeDictationRecorder fakeDictationRecorder=new FakeDictationRecorder { StartProblem=StartProblem,IsLostAtOnce=IsLostAtOnce,
+						FuncIsBackground=() => _countBackground>0 };
 					ListRecorders.Add(fakeDictationRecorder);
 					return fakeDictationRecorder;
 				},UserNum) {
 				FuncPrompt=() => Prompt,Events=Events,TimeProvider=Clock,ActionLog=ListLog.Add,
 				ActionBackground=x => {
+					Action action=() => {
+						_countBackground++;
+						try {
+							x();
+						}
+						finally {
+							_countBackground--;
+						}
+					};
 					if(IsHeld) {
-						QueueHeld.Enqueue(x);
+						QueueHeld.Enqueue(action);
 					}
 					else {
+						action();
+					}
+				},
+				ActionInvoke=x => {//what runs on the UI thread is not in the background, whoever asked for it
+					int countBackground=_countBackground;
+					_countBackground=0;
+					try {
 						x();
+					}
+					finally {
+						_countBackground=countBackground;
 					}
 				},
 			});
