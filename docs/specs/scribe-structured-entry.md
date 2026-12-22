@@ -10,11 +10,12 @@ transcription states it uses.
   4.0 seconds, where it cuts at the quietest moment of the last second. 200 ms before and after are kept. A phrase is at most 131,072 bytes.
   The quiet is measured against the room (a running floor), since suction and handpieces are never silent. The figures are settings of the
   computer, tuned with real voices.
-- **Sending:** `transcribeSpeechPhrase`, each with the prompt of its mode, at most two on their way; the answers are applied in the order
-  spoken, whatever order they come in.
-- **No answer:** `503 transcriber_offline` ends the mode at once with its reason. `phrase_timeout`, or no answer in 8 seconds, puts "Did not
-  catch that" in the place of that phrase, and the mode goes on; three in a row end it. Nothing is guessed for a lost phrase, and what comes
-  after it is applied only when it names its tooth (section 3).
+- **Sending:** `transcribeSpeechPhrase`, each with the prompt of its mode, **one at a time from a room**: the service transcribes one phrase
+  at a time (1.2 to 1.5 seconds in its own trial), so a second in flight would only wait there. What is said meanwhile waits on the
+  workstation, in order; phrases that wait are joined up to the 4 seconds a phrase may be.
+- **No answer:** `503 transcriber_offline` or `transcriber_paused` ends the mode at once with its reason. `phrase_timeout` puts "Did not
+  catch that" in the place of that phrase, and the mode goes on; three in a row end it. Nothing is guessed for a lost phrase, and what
+  comes after it is applied only when it names its tooth (section 3).
 - **The mode's own state** is read before it starts: with the host paused or off, it does not start, and says so.
 - **Two rooms at once** share one GPU. The delay is shown when it passes 3 seconds: "Slow: 4 s behind".
 

@@ -38,7 +38,9 @@ The same window serves every place that takes dictation, now and later.
 - **Accept fails** (the API is down at that moment): the note is saved all the same; the accept is tried again while the program runs and at
   the next start by the same user on that computer (a file in the user's local application data holds job numbers only).
 - **Play** plays the file from the dictation folder, which lets only the person who made it read it ([scribing.md](scribing.md), section 10): for
-  anyone else reviewing it the button is greyed and says so. The program checks its SHA-256 against the job's first. A click in the text starts from
+  anyone else reviewing it the button is greyed and says so. The program checks its SHA-256 against the job's first, opens it so that it can
+  be deleted meanwhile (`FileShare.Delete`), and closes it
+  before the job is accepted or discarded: the service cannot delete a file held open. A click in the text starts from
   that passage, when the API gives the passages' times to the program (section 9, "Not in this package").
 - One Dictation window at a time on a computer. **Dictate** pressed elsewhere while one records asks to finish it first.
 
@@ -100,9 +102,10 @@ The failures as in [scribing.md](scribing.md), 8.2. While waiting, and before re
 | State | Said |
 |---|---|
 | Ready | (nothing) |
-| Loading | The transcription computer is starting. |
+| Loading | The transcription computer is getting ready. (At its start, and for a few seconds after another program used its GPU.) |
 | PausedForOtherProgram | The transcription computer is busy with another program. Your recording will be transcribed when it is free. |
 | Offline | The transcription computer is off. Your recording is kept and will be transcribed when it is back. |
+| Ready or any other, with Problem `FolderUnreachable` | The transcription computer cannot reach the dictation folder. Tell whoever looks after the network. Recordings wait or fail until it can; live phrases still work. |
 | Not served by this API | (nothing until a job has waited 15 seconds: "Waiting for the transcription computer.") |
 
 Dictating a note is never refused for these: the recording waits. A state never ends or fails a job on the screen.
@@ -132,7 +135,8 @@ Dictating a note is never refused for these: the recording waits. A state never 
 
 One window with tabs **This Computer** (microphone, Test, shortcut key, tones), **Providers' Devices** (the devices with provider and
 buttons; **Add**: "Press the button" and "Say something"), **Practice** (the settings catalog's Speech part, drawn as the other parts are,
-and who may review for whom) and **Transcription Computer** (the state, what it runs on, its model and version, jobs waiting, the oldest).
+and who may review for whom) and **Transcription Computer** (the state, what it runs on, with a warning when that is the CPU ("Working
+without the graphics card: much slower"), its model and version, jobs waiting, the oldest).
 
 - The microphone, shortcut and tones are kept on the computer; press-or-hold in the user's preferences.
 - Practice and Providers' Devices need Security Admin, as the API asks.
@@ -150,7 +154,7 @@ upgrade grant.
 | `MicrophoneRecorder` behind `IDictationRecorder`, `RawInputButtons` behind `IDictationButtonSource` | `OpenPmsDental/Dictation/` |
 | The Dictation window, My dictations, Setup > Dictation (WPF), the Dictate button and `DictationHost` (one per main window, as `CrmHost`) | `OpenPmsDental/Dictation/` |
 
-- **The specification pin** moves to `692de98` with the operations: `listSpeechJobs`, `createSpeechJob`, `getSpeechJob`, `retrySpeechJob`,
+- **The specification pin** moves to `4078a5a` with the operations: `listSpeechJobs`, `createSpeechJob`, `getSpeechJob`, `retrySpeechJob`,
   `acceptSpeechJob`, `discardSpeechJob`, `getSpeechQueue`, `getSpeechTranscriber`, `listSpeechDevices`, `setSpeechDevices`.
 - **An older API:** dictation needs the six job operations and the two settings. The transcriber, the devices and `SpeakingProvider` are
   used when the capabilities list them; without them the window says less, devices are not offered, and the job is the signed-in user's.

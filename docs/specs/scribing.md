@@ -480,7 +480,7 @@ A **speech** part in the OpenPMS API specification (the API's own repository des
 - **Permissions:** who may dictate, who may review whose jobs, and the Service client's right to claim and post jobs.
 - **The consent record** for ambient recording, per patient.
 
-**Added on 2026-12-21** (specification `692de98`; to be built in the API's implementation and the transcription service):
+**Added on 2026-12-21** (specification `692de98` and `4078a5a`; to be built in the API's implementation and the transcription service):
 
 - **The provider speaking** on a job (`SpeechJobCreate.ProvNum`, Feature `SpeakingProvider`): an assistant is often the one signed in.
 - **The transcription host's state** (`postSpeechTranscriberState` by the service, `getSpeechTranscriber` by the screens): ready, loading,
