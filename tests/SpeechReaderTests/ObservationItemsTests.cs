@@ -320,7 +320,7 @@ namespace SpeechReaderTests {
 			observationItems.SetTicked(5,true);
 			Assert.AreEqual("+19 401 ToothNotMissing; +3 OD 102; 14 201; +28 502; +29 501 ToothNotMissing; +30 502",Describe(observationItems));
 			observationItems.SetTooth(3,"15");
-			Assert.AreEqual("+15 201",Describe(observationItems).Split(';')[2].Trim(),"Changed by hand, it is checked anew.");
+			Assert.AreEqual("15 201",Describe(observationItems).Split(';')[2].Trim(),"It is checked anew, and stays unticked: a person unticked it.");
 			observationItems.SetWork(3,"Veneer");
 			observationItems.SetDoneHere(1,true);
 			Assert.AreEqual(ProcStat.EC,observationItems.ListItems[0].GetProcStatus());
@@ -379,6 +379,49 @@ namespace SpeechReaderTests {
 			Assert.IsTrue(observationItems.ListItems[0].IsTicked);
 			observationItems.SetChartFacts(Chart(null,new Procedure { CodeNum=401,ToothNum="19",ProcStatus=ProcStat.EO }));
 			Assert.AreEqual("19 401 AlreadyOnChart, ToothNotMissing",Describe(observationItems));
+		}
+
+		///<summary>Whatever changes afterwards: the chart, the line itself, what is said, an "undo" that takes it out and gives it back.</summary>
+		[TestMethod]
+		public void WhatAPersonUnticked_NeverTicksItself() {
+			ConditionsReader reader=new ConditionsReader(ToothNumberingNomenclature.Universal);
+			ObservationItems observationItems=Dictate("nineteen is missing|crown on 14|watch 8|implant at 30",Chart(null,new Procedure { CodeNum=201,ToothNum="14",ProcStatus=ProcStat.EO }),
+				reader:reader);
+			foreach(ObservationItem item in observationItems.ListItems.ToList()) {
+				observationItems.SetTicked(item.Id,false);
+			}
+			void AssertNone(string when) {
+				Assert.AreEqual("",string.Join(" ",observationItems.ListItems.Where(x => x.IsTicked).Select(x => x.ToothNum)),when);
+			}
+			observationItems.SetChartFacts(Chart(new[] { new ToothInitial { ToothNum="30",InitialType=ToothInitialType.Missing } }));
+			Assert.IsTrue(observationItems.ListItems.All(x => x.Marks==ObservationMark.None),"The marks are gone.");
+			AssertNone("The chart changed.");
+			Say(observationItems,reader,"crown on 5");
+			observationItems.Remove(observationItems.ListItems.Last().Id);
+			AssertNone("Another line came and went.");
+			observationItems.SetTooth(observationItems.ListItems.Single(x => x.ToothNum=="14").Id,"15");
+			AssertNone("Changed by hand.");
+			Assert.IsTrue(observationItems.SetTicked(observationItems.ListItems[0].Id,true));
+			observationItems.SetChartFacts(Chart(new[] { new ToothInitial { ToothNum="30",InitialType=ToothInitialType.Missing } }));
+			Assert.IsTrue(observationItems.ListItems[0].IsTicked,"Ticked by hand it is as any other.");
+			//Corrected by voice, and the correction taken back
+			reader=new ConditionsReader(ToothNumberingNomenclature.Universal);
+			observationItems=Dictate("crown on 14",reader:reader);
+			observationItems.SetTicked(observationItems.ListItems[0].Id,false);
+			Say(observationItems,reader,"no, 15");
+			Assert.AreEqual("15 201",Describe(observationItems));
+			Say(observationItems,reader,"undo");
+			Assert.AreEqual("14 201",Describe(observationItems));
+			int id=observationItems.ListItems[0].Id;
+			SpokenCondition spokenCondition=observationItems.ListItems[0].Spoken;
+			ConditionReading conditionReadingOut=new ConditionReading();
+			((List<int>)conditionReadingOut.Removed).Add(id);
+			observationItems.Apply(conditionReadingOut);
+			Assert.AreEqual("",Describe(observationItems));
+			ConditionReading conditionReadingBack=new ConditionReading();
+			((List<SpokenCondition>)conditionReadingBack.Added).Add(spokenCondition);
+			observationItems.Apply(conditionReadingBack);
+			Assert.AreEqual("14 201",Describe(observationItems),"Given back by an undo.");
 		}
 
 		[TestMethod]

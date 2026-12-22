@@ -15,7 +15,7 @@ using System.Linq;
 
 namespace OpenPmsDentalBusiness.Speech.Readers {
 	///<summary>Reads one exam. Not thread safe: use it from the window's thread. It starts not knowing the position: call PositionSet when the mode starts with a
-	///cell selected, and each time the operator moves the selection or edits by hand.</summary>
+	///cell selected, and each time the operator moves the selection; ValueTyped when what they typed moved it; OptionChanged when they did something else.</summary>
 	public sealed class PerioReader {
 		private const int MAX_PARSES=200;
 		private const int MAX_HISTORY=500;
@@ -61,6 +61,26 @@ namespace OpenPmsDentalBusiness.Speech.Readers {
 			_state.IsSideOpen=false;
 			_isExpectedKnown=false;
 			_sampleMoved=atSample;
+			return listPerioSitesToCheck;
+		}
+
+		///<summary>The operator typed a value, and the chart went on by itself. As PositionSet: readings go on there. But "undo" may mean what was typed, which it cannot take back.
+		///And when the chart is on another side now (isOnAnotherSide), a row, a flag, a side or "next tooth" may be about the tooth just typed or the one the chart is
+		///at, so none is read until one is named.</summary>
+		public IReadOnlyList<PerioSite> ValueTyped(long atSample,bool isOnAnotherSide) {
+			IReadOnlyList<PerioSite> listPerioSitesToCheck=PositionSet(atSample);
+			_listEntries.Clear();
+			_state.IsSubjectUnclear=isOnAnotherSide;
+			_state.IsToothDoubted=isOnAnotherSide && IsSkipConfirmationWanted;//the chart went there, and not the operator, who may believe that tooth is skipped
+			return listPerioSitesToCheck;
+		}
+
+		///<summary>The operator changed how the chart takes what is said (an option, the advance order, the direction), marked teeth, or the exam was loaded again. A moment,
+		///and not a position: a phrase begun before it is not entered, as with PositionSet, and what comes after it must name its tooth and side, because
+		///nothing says that they looked at the cell selected. The tooth just read is not it.</summary>
+		public IReadOnlyList<PerioSite> OptionChanged(long atSample) {
+			IReadOnlyList<PerioSite> listPerioSitesToCheck=PositionSet(atSample);
+			DropTrust(isSkipPossible:false);
 			return listPerioSitesToCheck;
 		}
 
@@ -281,6 +301,11 @@ namespace OpenPmsDentalBusiness.Speech.Readers {
 			}
 		}
 
+		///<summary>Whether what was said, null for a lost phrase, may have been "skip" or the "undo" of one.</summary>
+		internal static bool IsSkipPossible(string? words) {
+			return words==null || SpokenDental.IsSilence(words) || PerioGrammar.IsSkipPossible(SpokenDental.Tokenize(words));
+		}
+
 		private void DoubtSkips() {
 			if(!_options.IsSkipDoubtedAfterLoss) {
 				return;
@@ -369,7 +394,7 @@ namespace OpenPmsDentalBusiness.Speech.Readers {
 			///<summary>What rows other than the one of the position (recession, furcation) got since ListLast changed. A second time there may mean the next tooth.
 			///</summary>
 			public HashSet<PerioSite> HashSetRowSites=new HashSet<PerioSite>();
-			///<summary>A tooth was skipped right after readings: what is said next may be about either.</summary>
+			///<summary>A tooth was skipped right after readings, or a value was typed and the chart went on to another side: what is said next may be about either.</summary>
 			public bool IsSubjectUnclear;
 			///<summary>The row in force has only facial sites, and was asked for from a lingual.</summary>
 			public bool IsSideChangedByRow;

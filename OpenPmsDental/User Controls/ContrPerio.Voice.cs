@@ -1,7 +1,7 @@
 // SCRIBE-5b (docs/specs/scribe-structured-entry.md, section 3; docs/port-notes/SCRIBE-5b.md): the Perio Chart's grid as voice charting uses it. VoiceChart
 // answers the reader's questions (IPerioPath) from the grid's own advance code, in both sequences, past skipped teeth, and enters what it answered with the
-// grid's own methods, each value in the one cell its site names, whatever cell is selected, scrolled to or shown. OperatorMoved says that the operator clicked,
-// typed or changed the direction. The marks of voice charting are drawn on the screen only, never on a printout or a saved picture.
+// grid's own methods, each value in the one cell its site names, whatever cell is selected, scrolled to or shown. OperatorMoved, OperatorTyped and OptionChosen say
+// what the operator did with the mouse and the keys. The marks of voice charting are drawn on the screen only, never on a printout or a saved picture.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -21,9 +21,73 @@ namespace OpenPmsDental {
 		private List<ColRow> _listColRowsVoiceLast=new List<ColRow>();
 		private List<ColRow> _listColRowsVoiceCheck=new List<ColRow>();
 
-		///<summary>After the operator clicked, pressed a key or a button, or chose a direction: the selection and the values may be others now. Not for what voice
-		///charting does itself.</summary>
+		private bool _isOperatorActing;
+		private OperatorAct _operatorAct;
+
+		///<summary>The operator clicked a cell, or a key or a button of the window moved the cell or took a value out: the cell selected is where they are. Not for a key that did
+		///neither (Ctrl alone, a flag on the reading before), and not for what voice charting does itself.</summary>
 		public event EventHandler? OperatorMoved;
+		///<summary>A value was typed, and the grid went on by itself: true when that was to another tooth or side.</summary>
+		public event Action<bool>? OperatorTyped;
+		///<summary>The operator chose a direction, marked teeth skipped, clicked where there is no cell to enter in, or put a flag that made the grid go on (with Triplets, or at the
+		///first cell): something changed, and no cell was chosen.</summary>
+		public event EventHandler? OptionChosen;
+
+		private enum OperatorAct {
+			///<summary>The arrow keys, the letters of the rows, and what takes a value out.</summary>
+			Move,
+			Value,
+			Flag,
+		}
+
+		#region What the operator does
+		///<summary>Does what a key or a button asks for, and raises one of the events above, or none, by what came of it.</summary>
+		private void DoForOperator(Action action,OperatorAct operatorAct) {
+			_operatorAct=operatorAct;//of a key that presses a button, the button's
+			if(_isOperatorActing || (OperatorMoved==null && OperatorTyped==null && OptionChosen==null)) {
+				action();//a key that presses a button, or a grid without voice charting
+				return;
+			}
+			_isOperatorActing=true;
+			List<ColRow> listColRowsBefore=(ListColRowsSelected??new List<ColRow>()).ToList();
+			PerioSite? perioSiteBefore=GetSiteSelected();
+			List<string> listTextsBefore=GetCellTexts();
+			try {
+				action();
+			}
+			finally {
+				_isOperatorActing=false;
+			}
+			if(IsSame(listColRowsBefore,ListColRowsSelected??new List<ColRow>()) && listTextsBefore.SequenceEqual(GetCellTexts(),StringComparer.Ordinal)) {
+				return;
+			}
+			PerioSite? perioSite=GetSiteSelected();
+			if(_operatorAct==OperatorAct.Flag) {
+				OptionChosen?.Invoke(this,EventArgs.Empty);
+				return;
+			}
+			if(_operatorAct==OperatorAct.Value && perioSite!=null && perioSiteBefore!=null) {
+				OperatorTyped?.Invoke(!perioSite.Value.IsSameSide(perioSiteBefore.Value));
+				return;
+			}
+			RaiseOperatorMoved();
+		}
+
+		///<summary>After the operator chose cells: OptionChosen when it is not one cell that takes a value.</summary>
+		private void RaiseOperatorMoved() {
+			(GetSiteSelected()==null ? OptionChosen : OperatorMoved)?.Invoke(this,EventArgs.Empty);
+		}
+
+		///<summary>The site of the one cell selected; null when it is none, several, or one that takes no value.</summary>
+		private PerioSite? GetSiteSelected() {
+			return _perioCellArray!=null && _idxExamSelected!=-1 && ListColRowsSelected!=null && ListColRowsSelected.Count==1 && IsEditableCell(ListColRowsSelected[0])
+				? GetSiteOfColRow(ListColRowsSelected[0]) : (PerioSite?)null;
+		}
+
+		private List<string> GetCellTexts() {
+			return _perioCellArray==null ? new List<string>() : _perioCellArray.Cast<PerioCell>().Select(x => x.Text??"").ToList();
+		}
+		#endregion What the operator does
 
 		#region Marks
 		///<summary>Marks the cells the last phrase changed, and those the operator is to look at.</summary>
@@ -125,8 +189,8 @@ namespace OpenPmsDental {
 
 		///<summary>The grid for one window's voice charting. The questions change nothing, and raise nothing.</summary>
 		public sealed class VoiceChart:IPerioVoiceChart {
-			public const string TextGingMargPlus="Ging Marg + is ticked: say \"plus\" with the numbers, or untick it.";
-			public const string TextReversed="The chart's direction is Reverse. Say the tooth and side, or choose the other direction.";
+			public const string TextGingMargPlus="Ging Marg + is ticked. Untick it, or say \"plus\" before each number.";
+			public const string TextReversed="The chart's direction is Reverse. Say the tooth and side.";
 			private readonly ContrPerio _contrPerio;
 
 			///<summary>Saves the exam's skipped teeth, as SkipTeeth does.</summary>
@@ -142,9 +206,7 @@ namespace OpenPmsDental {
 			#region IPerioPath
 			public PerioSite? Current {
 				get {
-					List<ColRow> listColRows=_contrPerio.ListColRowsSelected;
-					return ExamNum!=0 && listColRows!=null && listColRows.Count==1 && _contrPerio.IsEditableCell(listColRows[0])
-						? _contrPerio.GetSiteOfColRow(listColRows[0]) : (PerioSite?)null;
+					return ExamNum==0 ? (PerioSite?)null : _contrPerio.GetSiteSelected();
 				}
 			}
 
@@ -328,11 +390,12 @@ namespace OpenPmsDental {
 				if(tooth<1 || tooth>32) {
 					return false;
 				}
-				_contrPerio._listSkippedTeeth.RemoveAll(x => x==tooth);
+				List<int> listTeeth=_contrPerio._listSkippedTeeth.FindAll(x => x!=tooth);
 				if(isSkipped) {
-					_contrPerio._listSkippedTeeth.Add(tooth);
+					listTeeth.Add(tooth);
 				}
-				ActionSaveSkipped(ExamNum,_contrPerio._listSkippedTeeth.ToList());
+				ActionSaveSkipped(ExamNum,listTeeth.ToList());//first: when it fails, the chart shows what the database has
+				_contrPerio._listSkippedTeeth=listTeeth;
 				_contrPerio.Invalidate();
 				return true;
 			}

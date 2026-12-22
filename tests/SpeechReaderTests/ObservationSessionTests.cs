@@ -314,6 +314,42 @@ namespace SpeechReaderTests {
 			Assert.AreEqual(nameof(ObservationItem),rig.Session.Exam!.Items.ListItems[0].ToString());
 		}
 
+		///<summary>Behind a phrase, a button pressed now, words that waited for quiet, and the end: it ends with its reason, and nothing is thrown out of a click or the timer. What
+		///made it fail fails again as it ends.</summary>
+		[TestMethod]
+		[DataRow("phrase")]
+		[DataRow("button")]
+		[DataRow("quiet")]
+		[DataRow("end")]
+		public void AListThatFails_EndsIt_AndNothingIsThrown(string when) {
+			using ObservationRig rig=new ObservationRig();
+			rig.Start().Say("crown on fourteen","crown on fifteen");
+			if(when=="quiet" || when=="end") {
+				rig.Say("existing crown on");
+				Assert.AreNotEqual("",rig.Session.Exam!.WordsHeld);
+			}
+			rig.Session.Exam!.Items.ConditionCodes.PracticeCodes.ListProcedureCodes.Insert(0,null!);
+			switch(when) {
+				case "phrase":
+					rig.Say("crown on five");
+					break;
+				case "button":
+					rig.Session.Undo();
+					break;
+				case "quiet":
+					rig.Wait(5);
+					break;
+				case "end":
+					rig.Session.Stop();
+					rig.Pump(() => !rig.Session.IsOn);
+					break;
+			}
+			Assert.IsFalse(rig.Session.IsOn);
+			StringAssert.StartsWith(rig.Session.EndText,ObservationTexts.Failed);
+			Assert.AreEqual(1,rig.CountEnded);
+			Assert.IsTrue(rig.ListLog.Count>0 && rig.ListLog.All(x => x.EndsWith("NullReferenceException",StringComparison.Ordinal)),string.Join("|",rig.ListLog));
+		}
+
 		///<summary>A recognizer given noise may answer with the words it was helped with: they are no entry.</summary>
 		[TestMethod]
 		public void ThePromptHeardBack_GivesNoLine() {

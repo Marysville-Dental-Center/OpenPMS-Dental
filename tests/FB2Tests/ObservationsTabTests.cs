@@ -10,6 +10,7 @@ using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDental;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Speech;
 using OpenPmsDentalBusiness.Speech.Charting;
 using UiRefreshTests;
 using UnitTestsCore;
@@ -237,6 +238,142 @@ namespace FB2Tests {
 			});
 			Assert.AreEqual("2",Fb2Db.Scalar("SELECT COUNT(*) FROM procedurelog WHERE PatNum="+patNum+" AND ProvNum="+provNumPicked));
 		}
+
+		#region Only what was ticked when Add to Chart was pressed
+		private static Procedure InsertCrown(long patNum,long provNum,string toothNum) {
+			Procedure procedure=new Procedure { PatNum=patNum,ProvNum=provNum,CodeNum=ProcedureCodes.GetCodeNum(DictatedExamDbTests.CODE_CROWN),ToothNum=toothNum,ProcStatus=ProcStat.EO,
+				DateTP=DateTime.Today };
+			Procedures.Insert(procedure);
+			return procedure;
+		}
+
+		///<summary>A line is unticked because the chart has it already; another computer deletes that, and the line ticks itself as Add to Chart reads the chart again.</summary>
+		[TestMethod]
+		public void ALineThatTicksItselfUnderTheButton_WaitsForTheNextPress() {
+			long provNum=ProviderT.CreateProvider("SCTF");
+			long patNum=DictatedExamDbTests.NewPatient(provNum);
+			Procedure procedure=InsertCrown(patNum,provNum,"14");
+			Run(patNum,stage => {
+				stage.Start();
+				stage.Say("crown on fourteen","crown on fifteen");
+				stage.Stop();
+				Assert.IsFalse(stage.Line("14").IsTicked);
+				Fb2Db.Execute("UPDATE procedurelog SET ProcStatus="+(int)ProcStat.D+" WHERE ProcNum="+procedure.ProcNum);
+				stage.Click("butAdd");
+				Assert.AreEqual("",string.Join("/",stage.ListMessages));
+				Assert.AreEqual("15",Fb2Db.Scalar("SELECT GROUP_CONCAT(ToothNum) FROM procedurelog WHERE ProcStatus<>6 AND PatNum="+patNum));
+				Assert.AreEqual("14",stage.Lines.Single().PlaceText);
+				Assert.IsTrue(stage.Lines.Single().IsTicked,"It is seen ticked, and the next press is about it.");
+				stage.Click("butAdd");
+				Assert.AreEqual(0,stage.Lines.Count);
+			});
+			Assert.AreEqual("14,15",Fb2Db.Scalar("SELECT GROUP_CONCAT(ToothNum ORDER BY ToothNum) FROM procedurelog WHERE ProcStatus<>6 AND PatNum="+patNum));
+		}
+
+		///<summary>By a refresh of the module, a choice of the line, a correction by voice, or the mark that goes.</summary>
+		[TestMethod]
+		public void ALineUntickedByHand_IsNeverAdded_UntilAPersonTicksIt() {
+			long provNum=ProviderT.CreateProvider("SCTG");
+			long patNum=DictatedExamDbTests.NewPatient(provNum);
+			InsertCrown(patNum,provNum,"5");
+			Run(patNum,stage => {
+				stage.Start();
+				stage.Say("implant at nineteen","crown on five","crown on fourteen");
+				stage.Tick("5");//seen, ticked, and unticked again
+				stage.Tick("5");
+				stage.Tick("14");
+				stage.Tick("19");
+				stage.Tick("19");
+				stage.Say("no, fifteen");
+				stage.Stop();
+				stage.Select("19");
+				stage.Choose("Also mark #19 missing");
+				//A mark that comes and goes again: another computer charts the crown, and takes it out.
+				InsertCrown(patNum,provNum,"15");
+				stage.Chart.ModuleSelected(patNum);
+				Assert.IsTrue(stage.Line("15").ListMarks.Count>0);
+				Fb2Db.Execute("UPDATE procedurelog SET ProcStatus="+(int)ProcStat.D+" WHERE PatNum="+patNum);
+				stage.Chart.ModuleSelected(patNum);
+				Assert.IsTrue(stage.Lines.All(x => x.CanTick && x.ListMarks.Count==0 && !x.IsTicked),string.Join("/",stage.Lines.Select(x => x.PlaceText+x.IsTicked+string.Join(",",x.ListMarks))));
+				stage.Click("butAdd");
+				Assert.AreEqual(3,stage.Lines.Count);
+				Assert.AreEqual("0",Fb2Db.Scalar("SELECT COUNT(*) FROM procedurelog WHERE ProcStatus<>6 AND PatNum="+patNum));
+				stage.Tick("15");
+				stage.Click("butAdd");
+			});
+			Assert.AreEqual("15",Fb2Db.Scalar("SELECT GROUP_CONCAT(ToothNum) FROM procedurelog WHERE ProcStatus<>6 AND PatNum="+patNum));
+		}
+
+		///<summary>Added while the dentist goes on speaking: a correction or "undo" then said is of what is on the chart. It is told at once, and never shown as done.</summary>
+		[TestMethod]
+		[DataRow("no, fifteen")]
+		[DataRow("undo")]
+		public void ACorrectionAfterAdding_IsToldAtOnce_AndTheChartIsAsItWas(string text) {
+			long provNum=ProviderT.CreateProvider(text=="undo" ? "SCTH" : "SCTI");
+			long patNum=DictatedExamDbTests.NewPatient(provNum);
+			Run(patNum,stage => {
+				stage.Start();
+				stage.Say("crown on fourteen");
+				stage.Click("butAdd");
+				Assert.AreEqual("1 0",CountRows(patNum));
+				Assert.IsTrue(stage.Session.IsOn);
+				stage.Say(text);
+				Assert.IsFalse(stage.Session.IsLastUndone);
+				ObservationView observationView=ObservationView.Create(stage.Session,false,"");
+				Assert.AreEqual(ObservationTexts.OnChartAlready,observationView.Large);
+				Assert.IsTrue(observationView.IsAlarm);
+				stage.Say("crown on five");
+				Assert.AreEqual("5 Crown",ObservationView.Create(stage.Session,false,"").Large);
+				Assert.AreEqual(1,stage.Lines.Count);
+			});
+			Assert.AreEqual("14",Fb2Db.Scalar("SELECT GROUP_CONCAT(ToothNum) FROM procedurelog WHERE PatNum="+patNum));
+		}
+
+		///<summary>The database goes away as the button is pressed: a message, and the lines stay. It fails for one line: the others are saved, and that is told.</summary>
+		[TestMethod]
+		public void AddToChart_WhenTheDatabaseFails_KeepsWhatWasNotSaved() {
+			long provNum=ProviderT.CreateProvider("SCTJ");
+			long patNum=DictatedExamDbTests.NewPatient(provNum);
+			Run(patNum,stage => {
+				stage.Start();
+				stage.Say("crown on fourteen","crown on fifteen");
+				stage.Stop();
+				DataCore.NonQ("CREATE TRIGGER chart_refuse BEFORE INSERT ON procedurelog FOR EACH ROW IF NEW.ToothNum='14' THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='refused'; END IF");
+				try {
+					stage.Click("butAdd");
+				}
+				finally {
+					DataCore.NonQ("DROP TRIGGER chart_refuse");
+				}
+				Assert.AreEqual("15",Fb2Db.Scalar("SELECT GROUP_CONCAT(ToothNum) FROM procedurelog WHERE PatNum="+patNum));
+				Assert.AreEqual("14",stage.Lines.Single().PlaceText);
+				Assert.IsTrue(stage.Lines.Single().ListMarks.Any(x => x.Contains("could not be saved",StringComparison.Ordinal)));
+				stage.Tick("14");
+				DataCore.NonQ("RENAME TABLE toothinitial TO toothinitial_away");
+				try {
+					DictatedExamDbTests.Call(stage.Chart,"Observations_Save",patNum);
+				}
+				finally {
+					DataCore.NonQ("RENAME TABLE toothinitial_away TO toothinitial");
+				}
+				Assert.AreEqual(ObservationTexts.NotSaved,stage.ListMessages.Single());
+				Assert.IsTrue(stage.Lines.Single().IsTicked);
+				stage.Click("butAdd");
+			});
+			Assert.AreEqual("2 0",CountRows(patNum));
+		}
+
+		///<summary>The findings are on the chart, and their note cannot be written: the lines are given to be copied, whatever fails.</summary>
+		[TestMethod]
+		public void TheNoteThatFails_GivesTheLinesToCopy() {
+			long provNum=ProviderT.CreateProvider("SCTK");
+			long patNum=DictatedExamDbTests.NewPatient(provNum);
+			MakeGroupNote(patNum,provNum,"Patient seen.");
+			LogIn();
+			Assert.AreEqual(DictationVisitNoteWriter.TextNotSaved,
+				new DictationVisitNoteWriter(new DictationRecords()).Append(patNum,new[] { "#19 O: watch" },x => throw new InvalidOperationException()));
+		}
+		#endregion Only what was ticked when Add to Chart was pressed
 
 		#region Findings and the visit's note
 		[TestMethod]

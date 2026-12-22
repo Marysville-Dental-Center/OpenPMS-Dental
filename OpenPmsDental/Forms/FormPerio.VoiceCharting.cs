@@ -14,6 +14,7 @@ using CodeBase;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Speech;
+using OpenPmsDentalBusiness.Speech.Readers;
 
 namespace OpenPmsDental {
 	public partial class FormPerio:IPerioVoicePlace {
@@ -65,7 +66,9 @@ namespace OpenPmsDental {
 				_perioVoiceSession.Tick();
 				_perioVoicePanel.ShowLevel(_perioVoiceSession.Level);
 			};
-			contrPerio.OperatorMoved+=(sender,e) => VoiceOperatorMoved();
+			contrPerio.OperatorMoved+=(sender,e) => TellVoice(x => x.PositionSet());
+			contrPerio.OperatorTyped+=isOnAnotherSide => TellVoice(x => x.ValueTyped(isOnAnotherSide));
+			contrPerio.OptionChosen+=(sender,e) => VoiceOptionChosen();
 			_dictationHost.AddPerio(this);
 			_perioVoiceSession.Changed+=ShowVoice;
 			_perioVoiceSession.Ended+=VoiceEnded;
@@ -327,18 +330,29 @@ namespace OpenPmsDental {
 			}
 		}
 
-		///<summary>The mouse, the keys, the number pad or a setting of the chart: what is said from now on is for where the chart is now.</summary>
-		private void VoiceOperatorMoved() {
+		///<summary>An option of the chart, its direction or its advance order: the tooth and side are to be said again, since nobody chose a cell.</summary>
+		private void VoiceOptionChosen() {
+			TellVoice(x => x.OptionChanged());
+		}
+
+		private void TellVoice(Action<PerioVoiceSession> action) {
 			if(_perioVoiceSession==null) {
 				return;
 			}
 			_voiceNotice="";
-			_perioVoiceSession.PositionSet();
+			action(_perioVoiceSession);
+		}
+
+		///<summary>Before the chart is loaded: the site the cell is at, when it is the same exam once more and voice charting is on. The loading goes to the first tooth.</summary>
+		private PerioSite? GetVoiceSiteToKeep() {
+			int idxExam=gridODExam.GetSelectedIndex();
+			return _perioVoiceSession?.IsOn==true && _voiceChart!=null && idxExam>=0 && idxExam<contrPerio.ListPerioExams.Count
+				&& contrPerio.ListPerioExams[idxExam].PerioExamNum==_perioExamNumShown ? _voiceChart.Current : (PerioSite?)null;
 		}
 
 		///<summary>After the chart was loaded, with the same exam or another. An exam of another day that was only selected to be looked at takes no readings.
-		///</summary>
-		private void VoiceExamShown() {
+		///perioSiteToKeep: GetVoiceSiteToKeep's.</summary>
+		private void VoiceExamShown(PerioSite? perioSiteToKeep) {
 			long perioExamNumNew=_perioExamNumNew;
 			_perioExamNumNew=0;
 			if(_perioVoiceSession==null || _voiceChart==null) {
@@ -346,7 +360,11 @@ namespace OpenPmsDental {
 			}
 			long perioExamNum=_voiceChart.ExamNum;
 			if(perioExamNum==_perioExamNumShown) {
-				ShowVoice();//where the selection went the reader sees by itself
+				if(perioSiteToKeep!=null) {
+					_voiceChart.Select(perioSiteToKeep.Value);
+				}
+				TellVoice(x => x.OptionChanged());//the cell is not one anybody chose, and the exam may hold what another computer entered
+				ShowVoice();
 				return;
 			}
 			_perioExamNumShown=perioExamNum;

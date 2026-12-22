@@ -4,6 +4,7 @@
 // The rule everything here follows: a wrong reading on a patient's chart is far worse than one not read. So
 // - a phrase begun before the operator moved, or another exam was selected, is not entered; one that went on after it ends the trust in the position too,
 //   because nobody can tell which of its words were for which place;
+// - only a named tooth and side, a click on a cell, or a key that moved the cell or changed a value says where the readings go; an option changed does not;
 // - words that will never be answered (the end, a lost microphone, a window over the chart) end that trust as a lost phrase does;
 // - when the chart does not show what was entered, nothing more is entered, and that is said;
 // - a button is done in its order with what was said before it.
@@ -29,6 +30,10 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		private bool _isFresh=true;
 		///<summary>Phrases begun before this sample were said for another exam.</summary>
 		private long _sampleExam;
+		///<summary>The exams that were left, and those of them whose skipped teeth may not be as the operator believes: a "skip" said there was lost. It is asked when they are
+		///back.</summary>
+		private readonly HashSet<long> _hashSetExamsLeft=new HashSet<long>();
+		private readonly HashSet<long> _hashSetExamsSkipDoubted=new HashSet<long>();
 		///<summary>The last time the operator moved: the samples taken then, and what the reader was told.</summary>
 		private long _sampleTakenAtMove;
 		private long _sampleMoved;
@@ -159,13 +164,32 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		#endregion Start, pause, end
 
 		#region The operator
-		///<summary>The operator clicked a cell, moved with the keys, typed, or changed how the chart advances: readings go on from there. What was said before is not
-		///entered any more.</summary>
+		///<summary>The operator clicked a cell or moved with the keys: readings go on from there. What was said before is not entered any more.</summary>
 		public void PositionSet() {
+			TakeMoment(_perioReader.PositionSet);
+		}
+
+		///<summary>The operator typed a value, and the chart went on by itself. Readings go on there. isOnAnotherSide: to another tooth or side; what else is said may then be about
+		///the tooth just typed, so it must be named.</summary>
+		public void ValueTyped(bool isOnAnotherSide) {
+			TakeMoment(x => _perioReader.ValueTyped(x,isOnAnotherSide));
+		}
+
+		///<summary>The operator changed an option of the chart, the advance order or the direction, marked teeth, or the exam was loaded again. What was said before is not
+		///entered any more, and the tooth and side must be said: this is no position, and it ends no request for one. Before anything was said or clicked in the exam
+		///it changes nothing: readings begin where the window begins.</summary>
+		public void OptionChanged() {
+			if(_isFresh) {
+				return;
+			}
+			TakeMoment(_perioReader.OptionChanged);
+		}
+
+		private void TakeMoment(Func<long,IReadOnlyList<PerioSite>> funcTell) {
 			_isFresh=false;
 			IsAtEnd=false;
 			_listSitesLast.Clear();
-			AddChecks(_perioReader.PositionSet(MarkMoment()));
+			AddChecks(funcTell(MarkMoment()));
 			NoteEntered();
 			NoticeText="";
 			DropButtons();
@@ -175,8 +199,15 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		///<summary>Another exam is selected, or the one selected can be changed no more. isNew: it was made just now, so readings begin at its first cell.
 		///</summary>
 		public void ExamChanged(bool isNew) {
+			_hashSetExamsLeft.Add(_examNum);
+			if(_perioReader.IsSkipConfirmationWanted) {
+				_hashSetExamsSkipDoubted.Add(_examNum);
+			}
 			_examNum=_chart.ExamNum;
 			_perioReader.Reset();
+			if(_hashSetExamsSkipDoubted.Remove(_examNum)) {
+				_perioReader.DropPosition(isSkipPossible:true);
+			}
 			IsAtEnd=false;
 			_listMarks.Clear();
 			_listSitesLast.Clear();
@@ -214,12 +245,13 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		}
 
 		///<summary>Undo, Back, Repeat or Next Tooth, of the panel (isOnScreen) or of the worn microphone. It waits for what was said before it, as the same word
-		///would. On the screen, with nothing on its way, Next Tooth goes on from the cell that is seen there.</summary>
+		///would. On the screen, with nothing on its way, Next Tooth goes on from the cell that is seen there; not while the tooth and side are asked for, which it does not
+		///answer.</summary>
 		public void Press(PerioVoiceButton button,bool isOnScreen) {
 			if(State!=PerioVoiceState.Listening && (State!=PerioVoiceState.Paused || IsPausedByVoice)) {
 				return;
 			}
-			DoInOrder(() => Do(button),() => button==PerioVoiceButton.NextTooth && isOnScreen && TryNextTooth());
+			DoInOrder(() => Do(button),() => button==PerioVoiceButton.NextTooth && isOnScreen && Trust==PerioTrust.Known && TryNextTooth());
 		}
 
 		///<summary>From the cell on the screen to the first of the next side, as a click there would.</summary>
@@ -298,6 +330,12 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			if(phraseHeard.Phrase.SpeechStart<_sampleExam) {
 				if(isAcross) {
 					_perioReader.DropPosition(isSkipPossible:true);
+				}
+				if(PerioReader.IsSkipPossible(phraseHeard.IsLost ? null : phraseHeard.Text)) {
+					_hashSetExamsSkipDoubted.UnionWith(_hashSetExamsLeft);
+					if(_hashSetExamsSkipDoubted.Remove(_examNum)) {
+						_perioReader.DropPosition(isSkipPossible:true);//it is shown again already
+					}
 				}
 				NotEntered(phraseHeard.Text??"",PerioVoiceTexts.OtherExam);
 				return;

@@ -25,8 +25,9 @@ the answers only, never in a log or an exception):
 **How the window uses it:** `PhraseCutter.Add` gives phrases to `PhraseQueue.Add`; the queue's `PhraseHeard` goes to `PerioReader.Read`
 with the chart as an `IPerioPath`; the window does the actions in order, each at the site it names, then selects `Position`.
 `RecordingStarted` at each new recording. `PositionSet(PhraseCutter.SamplesTaken)` with `PhraseQueue.Separate` whenever the operator clicks,
-moves with the keys or types: a phrase begun before that is not entered at the new place. A chart that is not where the reader left it,
-without `PositionSet`, is not trusted. `ContrPerio.VoiceChart` answers `IPerioPath` from the grid. `DropPosition` (SCRIBE-5b) is for the window's own
+or moves with the keys: a phrase begun before that is not entered at the new place. `ValueTyped` when they typed a value and the chart went on by itself, and `OptionChanged` when
+they did something that says nothing of where the readings go ([SCRIBE-5b](SCRIBE-5b.md), "How a reading stays where it belongs"). A chart that is not where the reader left it,
+without one of these, is not trusted. `ContrPerio.VoiceChart` answers `IPerioPath` from the grid. `DropPosition` (SCRIBE-5b) is for the window's own
 reasons not to trust the position any more.
 
 ## The grammar as built
@@ -95,7 +96,7 @@ numbers are not read, a side after readings neither, and "undo" does not take ba
   read), after "skip" or "next tooth", a number from 10 on or "32" alone at the start of a side (the tooth), and in a joined phrase after a tooth
   that two phrases can make ("tooth twenty", "one").
 - **A side, or "next tooth", said alone after readings** is not read: the chart has already gone on, so it may mean the tooth just read or
-  the one after.
+  the one after. "Next tooth" said after readings and a "skip" neither.
 - **A row named again** while working along a row, or for the site it was just entered at, is not read: a correction, or the next tooth?
 - **A tooth named with readings while another row is in force** needs the row ("tooth 14 facial probing 323").
 - **A tooth the chart skips** cannot be named; one with readings cannot be skipped by voice. An implant is the chart's own setting.

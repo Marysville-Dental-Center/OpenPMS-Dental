@@ -112,6 +112,7 @@ namespace OpenPmsDental{
 
 		///<summary>Usually set the selected index first</summary>
 		private void FillGrid(bool selectCell=true) {
+			OpenPmsDentalBusiness.Speech.Readers.PerioSite? perioSiteVoice=GetVoiceSiteToKeep();//SCRIBE-5b
 			if(gridODExam.GetSelectedIndex()!=-1){
 				contrPerio.AllowPerioEdit=true;
 				if(!Security.IsAuthorized(EnumPermType.PerioEdit,contrPerio.ListPerioExams[gridODExam.GetSelectedIndex()].ExamDate,suppressMessage:true)) {
@@ -122,7 +123,7 @@ namespace OpenPmsDental{
 			contrPerio.IdxExamSelected=gridODExam.GetSelectedIndex();
 			contrPerio.SetShowPrevious(checkShowPreviousExams.Checked,checkShowPreviousProbing.Checked);
 			contrPerio.LoadData(selectCell);
-			VoiceExamShown();//SCRIBE-5b
+			VoiceExamShown(perioSiteVoice);//SCRIBE-5b
 			FillIndexes();
 			FillCounts();
 			contrPerio.Invalidate();
@@ -1456,7 +1457,7 @@ namespace OpenPmsDental{
 		#region Methods - Event Handlers checkboxes
 		private void checkGingMarg_CheckedChanged(object sender,EventArgs e) {
 			contrPerio.GingMargPlus=checkGingMarg.Checked;
-			VoiceOperatorMoved();//SCRIBE-5b
+			VoiceOptionChosen();//SCRIBE-5b
 			contrPerio.Focus();
 		}
 
@@ -1482,7 +1483,7 @@ namespace OpenPmsDental{
 
 		private void checkThree_Click(object sender, System.EventArgs e) {
 			contrPerio.ThreeAtATime=checkThree.Checked;
-			VoiceOperatorMoved();//SCRIBE-5b
+			VoiceOptionChosen();//SCRIBE-5b
 		}
 		#endregion Methods - Event Handlers checkboxes
 
@@ -1556,14 +1557,14 @@ namespace OpenPmsDental{
 		private void radioFacialsFirst_Click(object sender,EventArgs e) {
 			contrPerio.EnumAdvanceSequence_=EnumAdvanceSequence.FacialsFirst;
 			SetLabelFwdReverse();
-			VoiceOperatorMoved();//SCRIBE-5b
+			VoiceOptionChosen();//SCRIBE-5b
 			contrPerio.Focus();
 		}
 
 		private void radioMaxFirst_Click(object sender,EventArgs e) {
 			contrPerio.EnumAdvanceSequence_=EnumAdvanceSequence.MaxFirst;
 			SetLabelFwdReverse();
-			VoiceOperatorMoved();//SCRIBE-5b
+			VoiceOptionChosen();//SCRIBE-5b
 			contrPerio.Focus();
 		}
 		#endregion Methods - Event Handlers radio buttons

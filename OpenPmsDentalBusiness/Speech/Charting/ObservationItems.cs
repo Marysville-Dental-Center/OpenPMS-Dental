@@ -129,7 +129,8 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 			}
 		}
 
-		///<summary>The status it is added with: EO, EC when it was done here, Cn for a finding; TP for treatment planned, C when a planned procedure is set complete.</summary>
+		///<summary>The status it is added with: EO, EC when it was done here, Cn for a finding; TP for treatment planned, C when a planned procedure is set complete. Treatment
+		///said to be completed that no planned procedure matches is EC: the speaker did it (IsDoneHere is set with that kind).</summary>
 		public ProcStat GetProcStatus() {
 			if(Kind==ConditionKind.PlannedTreatment) {
 				return ProcStat.TP;
@@ -142,6 +143,12 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 
 		internal ObservationItem Copy() {
 			return (ObservationItem)MemberwiseClone();
+		}
+
+		///<summary>All that is saved of it. A line is saved only as it was when the user pressed Add to Chart. Never shown or logged.</summary>
+		internal string GetSaveKey() {
+			return string.Join("|",new object[] { Kind,ToothNum,string.Join(",",ListTeeth),Area,Surfaces,CodeNum,IsNoteOnly,IsDoneHere,Units,PriorityDefNum,PrognosisDefNum,
+				ProcNumPlanned,IsMarkMissingToo,string.Join(",",Spoken.ListTeethReplaced),Spoken.Words });
 		}
 
 		public override string ToString() {
@@ -196,6 +203,10 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 		private readonly List<WordsNotRead> _listNotRead=new List<WordsNotRead>();
 		private readonly List<SpokenCondition> _listChangedAfterSaving=new List<SpokenCondition>();
 		private readonly HashSet<int> _hashSetIdsSaved=new HashSet<int>();
+		///<summary>What was said of them, as it was saved.</summary>
+		private readonly Dictionary<int,SpokenCondition> _dictSpokenSaved=new Dictionary<int,SpokenCondition>();
+		///<summary>Unticked by hand: also an item that an "undo" takes out and another gives back stays so.</summary>
+		private readonly HashSet<int> _hashSetIdsUnticked=new HashSet<int>();
 		private ChartFacts _chartFacts;
 
 		public long PatNum { get; }
@@ -271,7 +282,7 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 				item.Spoken=spokenCondition;
 			}
 			foreach(SpokenCondition spokenCondition in reading.Added) {
-				ObservationItem item=new ObservationItem { Id=spokenCondition.Id };
+				ObservationItem item=new ObservationItem { Id=spokenCondition.Id,IsUntickedByHand=_hashSetIdsUnticked.Contains(spokenCondition.Id) };
 				Take(item,spokenCondition);
 				_listItems.Add(item);
 			}
@@ -284,6 +295,9 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 		private void AddChangedAfterSaving(int id,SpokenCondition? spokenCondition) {
 			if(!_hashSetIdsSaved.Contains(id)) {
 				return;//thrown away by hand
+			}
+			if(spokenCondition!=null && _dictSpokenSaved.TryGetValue(id,out SpokenCondition? spokenConditionSaved) && spokenConditionSaved.IsSameAs(spokenCondition)) {
+				return;//a doubt that came later, and no correction
 			}
 			_listChangedAfterSaving.Add(spokenCondition??new SpokenCondition { Id=id });
 		}
@@ -311,7 +325,8 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 		#endregion What was said
 
 		#region By hand
-		///<summary>Ticks or unticks a line. False, and nothing changes, when it cannot be added as it is. A mark that appears later unticks it again.</summary>
+		///<summary>Ticks or unticks a line. False, and nothing changes, when it cannot be added as it is. A mark that appears later unticks it again; one that was unticked here is
+		///never ticked again but here.</summary>
 		public bool SetTicked(int id,bool isTicked) {
 			ObservationItem item=Get(id);
 			if(isTicked && !item.CanSave) {
@@ -319,6 +334,12 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 			}
 			item.MarksSeen=item.Marks;
 			item.IsUntickedByHand=!isTicked;
+			if(isTicked) {
+				_hashSetIdsUnticked.Remove(id);
+			}
+			else {
+				_hashSetIdsUnticked.Add(id);
+			}
 			item.ProcNumSeen=item.ProcNumPlanned;
 			item.IsTicked=isTicked;
 			return true;
@@ -431,6 +452,7 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 			_listItems.Clear();
 			_listNotRead.Clear();
 			_listChangedAfterSaving.Clear();
+			_hashSetIdsUnticked.Clear();
 			ClearDrafts();
 		}
 
@@ -457,14 +479,20 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 		#endregion By hand
 
 		#region Saving
-		internal void SetSaved(int id) {
-			_hashSetIdsSaved.Add(id);
-			SetDraftSaved(Find(id));
-			_listItems.RemoveAll(x => x.Id==id);
+		///<summary>item is as it was saved: the list may not have it any more, when it was removed under a prompt of its own saving.</summary>
+		internal void SetSaved(ObservationItem item) {
+			_hashSetIdsSaved.Add(item.Id);
+			_dictSpokenSaved[item.Id]=item.Spoken.Copy();
+			SetDraftSaved(item);
+			_listItems.RemoveAll(x => x.Id==item.Id);
 		}
 
+		///<summary>Nothing to say of a line that was removed meanwhile.</summary>
 		internal void SetSaveError(int id,string error) {
-			ObservationItem item=Get(id);
+			ObservationItem? item=Find(id);
+			if(item==null) {
+				return;
+			}
 			item.SaveError=error;
 			item.Marks|=ObservationMark.SaveFailed;
 			item.MarksSeen=null;
@@ -513,7 +541,7 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 				if(item.MarksSeen==null) {
 					item.IsTicked=marks==ObservationMark.None;
 				}
-				item.IsTicked&=item.CanSave && !IsChargeToBeSeen(item);
+				item.IsTicked&=item.CanSave && !item.IsUntickedByHand && !IsChargeToBeSeen(item);
 			}
 		}
 

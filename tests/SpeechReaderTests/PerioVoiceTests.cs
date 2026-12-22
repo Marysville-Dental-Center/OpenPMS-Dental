@@ -326,12 +326,15 @@ namespace SpeechReaderTests {
 			rig.Speak("3 2 3");
 			rig.BeQuiet();
 			rig.Grid.EnumAdvanceSequence_=EnumAdvanceSequence.FacialsFirst;
-			rig.Session.PositionSet();//as the window does for the button
+			rig.Session.OptionChanged();//as the window does for the button (PerioVoiceWindowTests presses it)
 			rig.BeQuiet(200);
 			rig.Answer();
 			rig.Settle();
 			AreSame("",rig);
-			rig.Do("3 2 3","4 3 4");
+			rig.Say("3 2 3");
+			AreSame("",rig);
+			Assert.AreEqual(PerioTrust.None,rig.Session.Trust,"Another order is no position.");
+			rig.Do("tooth 16 facial 3 2 3","4 3 4");
 			AreSame("16F 3-2-3; 17F 4-3-4",rig);//after 16 facial it is 17 facial now, not 16 lingual
 			Assert.IsTrue(rig.Position.StartsWith("18 ",StringComparison.Ordinal),rig.Position);
 		}
@@ -401,6 +404,67 @@ namespace SpeechReaderTests {
 			Assert.AreEqual("Voice charting failed: InvalidOperationException",string.Join("|",rig.ListLog));
 		}
 
+		///<summary>The database refuses, for one: behind a button pressed now, one that waited for the words before it, and one that the end of the charting does.</summary>
+		[TestMethod]
+		[DataRow("now")]
+		[DataRow("waited")]
+		[DataRow("timer")]
+		[DataRow("end")]
+		public void AChartThatFailsBehindAButton_EndsIt_AndNothingIsThrown(string when) {
+			ChartOver? chartOver=null;
+			using PerioVoiceRig rig=new PerioVoiceRig(_drivenGrid!,funcChart:x => chartOver=new ChartOver(x));
+			rig.Start().Do("323","skip");
+			Func<PerioAction,bool> funcDo=x => x.Kind==PerioActionKind.Skip ? throw new InvalidOperationException("tooth two") : rig.Chart.Do(x);
+			switch(when) {
+				case "now":
+					chartOver!.FuncDo=funcDo;
+					rig.Session.Press(PerioVoiceButton.Undo,isOnScreen:true);
+					break;
+				case "waited":
+					rig.Hold();
+					rig.Speak("repeat");
+					rig.BeQuiet();
+					rig.Session.Press(PerioVoiceButton.Undo,isOnScreen:false);
+					chartOver!.FuncDo=funcDo;
+					rig.Answer();
+					rig.Pump(() => !rig.Session.IsOn);
+					break;
+				case "timer":
+					rig.Speak("okay",40);//too short for a phrase: the button waits for it, and the timer finds that nothing came
+					rig.Session.Press(PerioVoiceButton.Undo,isOnScreen:false);
+					Assert.IsTrue(rig.Session.IsButtonWaiting);
+					chartOver!.FuncDo=funcDo;
+					rig.BeQuiet();
+					rig.Wait(0.1);
+					break;
+				case "end":
+					rig.Speak("okay",40);
+					rig.Session.Press(PerioVoiceButton.Undo,isOnScreen:false);
+					Assert.IsTrue(rig.Session.IsButtonWaiting);
+					chartOver!.FuncDo=funcDo;
+					rig.Session.Stop();
+					rig.Pump(() => !rig.Session.IsOn);
+					break;
+			}
+			Assert.IsFalse(rig.Session.IsOn);
+			StringAssert.StartsWith(rig.Session.EndText,PerioVoiceTexts.Failed);
+			Assert.AreEqual(1,rig.CountEnded);
+			Assert.AreEqual(PerioTrust.None,rig.Session.Trust);
+			Assert.AreEqual("Voice charting failed: InvalidOperationException",string.Join("|",rig.ListLog));
+		}
+
+		///<summary>What the chart shows of the skipped teeth is what was saved.</summary>
+		[TestMethod]
+		public void ASkipThatIsNotSaved_IsNotShown() {
+			using PerioVoiceRig rig=Rig(1);
+			rig.Start().Do("323");
+			rig.Chart.ActionSaveSkipped=(x,y) => throw new InvalidOperationException();
+			rig.Say("skip");
+			Assert.AreEqual(PerioVoiceTexts.Failed,rig.Session.EndText);
+			Assert.IsTrue(rig.Chart.IsSkipped(1));
+			Assert.IsFalse(rig.Chart.IsSkipped(3));
+		}
+
 		[TestMethod]
 		public void ASelectionThatMovedUnannounced_TakesNoReadings() {
 			using PerioVoiceRig rig=Rig();
@@ -441,10 +505,147 @@ namespace SpeechReaderTests {
 			rig.Grid.SetDirectionManual(EnumCurrentDirection.Right);
 			rig.BeQuiet(200);
 			rig.Say("4 3 4");
+			Assert.AreEqual("Not entered: the tooth is not known.",rig.Session.NoticeText,"The direction is no position.");
+			rig.Grid.KeyPressed(new System.Windows.Forms.KeyEventArgs(System.Windows.Forms.Keys.Right));
+			rig.Grid.KeyPressed(new System.Windows.Forms.KeyEventArgs(System.Windows.Forms.Keys.Left));
+			Assert.AreEqual("5 DB Probing",rig.Position);
+			rig.BeQuiet(200);
+			rig.Say("4 3 4");
 			Assert.AreEqual(ContrPerio.VoiceChart.TextReversed,rig.Session.NoticeText);
 			rig.Do("tooth 5 facial 4 3 4");
 			AreSame("1F 3-2-3; 5F 4-3-4; GingMargin 1F 102-102-101",rig);
 			Assert.AreEqual(EnumCurrentDirection.Left,rig.Grid.EnumCurrentDirection_);
+		}
+
+		///<summary>Once something was read, an option is a moment and drops the position; before that readings begin where the window begins.</summary>
+		[TestMethod]
+		public void AnOptionChanged_DropsThePosition_ButNotWhereAnExamBegins() {
+			using(PerioVoiceRig rig=Rig(1)) {
+				rig.Session.OptionChanged();
+				rig.Start();
+				rig.Do("323");
+				rig.Session.OptionChanged();
+				rig.BeQuiet(200);
+				foreach(string text in new[] { "recession 2 2 1","bleeding","lingual","4 3 4","undo","next tooth" }) {
+					rig.Say(text);
+					Assert.IsFalse(rig.Session.IsLastEntered,text);
+				}
+				AreSame("2F 3-2-3",rig);
+				rig.Do("tooth 2 facial recession 2 2 1","tooth 3 facial 434");
+				AreSame("2F 3-2-3; 3F 4-3-4; GingMargin 2F 2-2-1",rig);
+				rig.Session.Stop();
+				rig.Pump(() => !rig.Session.IsOn);
+				rig.Session.OptionChanged();//while it is off
+				rig.Start().Say("recession 1 1 1","555");
+				AreSame("2F 3-2-3; 3F 4-3-4; GingMargin 2F 2-2-1",rig);
+			}
+			using(PerioVoiceRig rig=Rig()) {//said before, across and after the moment
+				rig.Start().Do("323");
+				rig.Hold();
+				rig.Speak("4 3 4");
+				rig.BeQuiet();
+				rig.Session.OptionChanged();
+				rig.BeQuiet(200);
+				rig.Speak("tooth 9 facial 5 4 5");
+				rig.BeQuiet();
+				rig.Answer();
+				rig.Settle();
+				AreSame("1F 3-2-3; 9F 5-4-5",rig);
+				rig.Speak("6 5");
+				rig.Session.OptionChanged();
+				rig.Speak("6");
+				rig.BeQuiet();
+				rig.Settle();
+				rig.Say("4 4 4");
+				AreSame("1F 3-2-3; 9F 5-4-5",rig);
+				Assert.AreEqual(PerioTrust.None,rig.Session.Trust);
+			}
+		}
+
+		///<summary>After a lost phrase only what says where the readings go ends the request for it.</summary>
+		[TestMethod]
+		public void WhatIsNoPosition_LeavesTheRequestForOne() {
+			using PerioVoiceRig rig=Rig();
+			rig.Start().Do("323").Say(PerioVoiceRig.Lost);
+			void Press(System.Windows.Forms.Keys keys) {
+				rig.Grid.KeyPressed(new System.Windows.Forms.KeyEventArgs(keys));
+				rig.BeQuiet(200);
+			}
+			foreach(System.Windows.Forms.Keys keys in new[] { System.Windows.Forms.Keys.Control|System.Windows.Forms.Keys.ControlKey,System.Windows.Forms.Keys.ShiftKey,
+				System.Windows.Forms.Keys.Menu,System.Windows.Forms.Keys.F5,System.Windows.Forms.Keys.B })//B marks the last reading, and the cell stays
+			{
+				Press(keys);
+				Assert.AreEqual(PerioTrust.None,rig.Session.Trust,keys.ToString());
+			}
+			rig.Grid.SetDirectionManual(EnumCurrentDirection.Left);
+			rig.Grid.ButtonPressedLetter("p");
+			rig.Session.Press(PerioVoiceButton.NextTooth,isOnScreen:true);
+			Assert.AreEqual("2 DB Probing",rig.Position);
+			Assert.AreEqual(PerioTrust.None,rig.Session.Trust);
+			rig.Say("434");
+			AreSame("1F 3-2-3bp",rig);
+			Press(System.Windows.Forms.Keys.Right);
+			Assert.AreEqual(PerioTrust.Known,rig.Session.Trust);
+			rig.Say(PerioVoiceRig.Lost);
+			rig.Grid.ButtonPressedNumber(6);
+			Assert.AreEqual(PerioTrust.Known,rig.Session.Trust);
+			rig.Say("what was that");
+			rig.Click(9,PerioSurf.MB);
+			Assert.AreEqual(PerioTrust.Known,rig.Session.Trust);
+			//A flag that makes the chart go on: at its first cell, and with Triplets
+			rig.Click(1,PerioSurf.DB);
+			Press(System.Windows.Forms.Keys.Delete);
+			rig.Say("what was that");
+			rig.Grid.ButtonPressedLetter("s");
+			Assert.AreEqual("1 B Probing",rig.Position);
+			Assert.AreEqual(PerioTrust.None,rig.Session.Trust);
+			rig.Click(5,PerioSurf.DB);
+			rig.Grid.ThreeAtATime=true;
+			rig.Grid.ButtonPressedLetter("s");
+			Assert.AreEqual("6 DB Probing",rig.Position);
+			Assert.AreEqual(PerioTrust.None,rig.Session.Trust);
+		}
+
+		///<summary>A side typed with the keys, and the chart goes on to the next by itself: "recession" said then is of the tooth just typed, and the cell is on another.</summary>
+		[TestMethod]
+		public void AfterTypedValues_WhatIsNotAReading_NeedsItsTooth() {
+			foreach(string text in new[] { "recession 2 2 1","bleeding","lingual","mobility one","next tooth" }) {
+				using PerioVoiceRig rig=Rig();
+				rig.Start();
+				foreach(int value in new[] { 3,2,3 }) {
+					rig.Grid.ButtonPressedNumber(value);
+				}
+				rig.BeQuiet(200);
+				rig.Say(text);
+				Assert.IsFalse(rig.Session.IsLastEntered,text);
+				AreSame("1F 3-2-3",rig);
+				Assert.AreEqual("2 DB Probing",rig.Position,text);
+			}
+			using(PerioVoiceRig rig=Rig()) {
+				rig.Start();
+				rig.Grid.KeyPressed(new System.Windows.Forms.KeyEventArgs(System.Windows.Forms.Keys.D3));//the keys go through the same buttons
+				rig.Grid.ButtonPressedNumber(2);
+				rig.BeQuiet(200);
+				rig.Do("3","4 3 4");//the side goes on
+				AreSame("1F 3-2-3; 2F 4-3-4",rig);
+				rig.Grid.ButtonPressedNumber(6);
+				rig.BeQuiet(200);
+				rig.Say("undo");
+				AreSame("1F 3-2-3; 2F 4-3-4; 3F 6-x-x",rig);//what was typed is meant, and not the phrase before it
+				rig.Click(3,PerioSurf.DB);
+				foreach(int value in new[] { 5,4,5 }) {
+					rig.Grid.ButtonPressedNumber(value);
+				}
+				Assert.AreEqual(PerioTrust.ToothDoubted,rig.Session.Trust,"The undo may have been of a skip: the chart went to the next tooth, and not the operator.");
+				rig.Session.SkippedTeethConfirmed();
+				rig.Click(3,PerioSurf.DB);
+				foreach(int value in new[] { 5,4,5 }) {
+					rig.Grid.ButtonPressedNumber(value);
+				}
+				rig.BeQuiet(200);
+				rig.Do("6 5 6");
+				AreSame("1F 3-2-3; 2F 4-3-4; 3F 5-4-5; 4F 6-5-6",rig);
+			}
 		}
 
 		[TestMethod]
@@ -452,9 +653,12 @@ namespace SpeechReaderTests {
 			using PerioVoiceRig rig=Rig(1,16,17,32);
 			int countEvents=0;
 			EventHandler eventHandler=(sender,e) => countEvents++;
+			Action<bool> actionTyped=x => countEvents++;
 			rig.Grid.DirectionChangedLeft+=eventHandler;
 			rig.Grid.DirectionChangedRight+=eventHandler;
 			rig.Grid.OperatorMoved+=eventHandler;
+			rig.Grid.OperatorTyped+=actionTyped;
+			rig.Grid.OptionChosen+=eventHandler;
 			try {
 				EnumCurrentDirection enumCurrentDirection=rig.Grid.EnumCurrentDirection_;
 				string position=rig.Position;
@@ -472,6 +676,8 @@ namespace SpeechReaderTests {
 				rig.Grid.DirectionChangedLeft-=eventHandler;
 				rig.Grid.DirectionChangedRight-=eventHandler;
 				rig.Grid.OperatorMoved-=eventHandler;
+				rig.Grid.OperatorTyped-=actionTyped;
+				rig.Grid.OptionChosen-=eventHandler;
 			}
 		}
 		#endregion The chart and the reader

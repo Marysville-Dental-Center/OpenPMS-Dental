@@ -167,10 +167,20 @@ namespace SpeechReaderTests {
 			Session.Ended+=() => CountEnded++;
 			Session.MicrophoneOpened+=() => CountOpened++;
 			Grid.OperatorMoved+=Grid_OperatorMoved;
+			Grid.OperatorTyped+=Grid_OperatorTyped;
+			Grid.OptionChosen+=Grid_OptionChosen;
 		}
 
 		private void Grid_OperatorMoved(object? sender,EventArgs e) {
 			Session.PositionSet();
+		}
+
+		private void Grid_OperatorTyped(bool isOnAnotherSide) {
+			Session.ValueTyped(isOnAnotherSide);
+		}
+
+		private void Grid_OptionChosen(object? sender,EventArgs e) {
+			Session.OptionChanged();
 		}
 
 		private IDictationRecorder MakeRecorder() {
@@ -343,6 +353,8 @@ namespace SpeechReaderTests {
 
 		public void Dispose() {
 			Grid.OperatorMoved-=Grid_OperatorMoved;
+			Grid.OperatorTyped-=Grid_OperatorTyped;
+			Grid.OptionChosen-=Grid_OptionChosen;
 			Answer();
 			Session.Dispose();
 			_manualResetEventAnswers.Dispose();

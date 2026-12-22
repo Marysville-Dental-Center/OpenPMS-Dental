@@ -151,7 +151,7 @@ namespace SpeechReaderTests {
 			Assert.AreEqual("+TP 1 401; +TP 1 402",Describe(Make(Chart("1"),Planned("1",codeNum:401),Planned("1",codeNum:402))),"The crown of an implant is on a missing tooth.");
 			Assert.AreEqual("+TP 3 502; +TP 4 501; +TP 5 502",Describe(Make(Chart("4"),Planned("3",codeNum:502),Planned("4",codeNum:501),Planned("5",codeNum:502))));
 			Assert.AreEqual("+TP 14 201; TP 14 201 Repeat",Describe(Make(null,Planned("14",codeNum:201),Planned("14",codeNum:201))));
-			Assert.AreEqual("+TP 14 201; EO 14 201 NotPlanned",Describe(Make(null,Planned("14",codeNum:201),Completed("14",codeNum:201))),"Planned and done are two things.");
+			Assert.AreEqual("+TP 14 201; EC 14 201 NotPlanned",Describe(Make(null,Planned("14",codeNum:201),Completed("14",codeNum:201))),"Planned and done are two things.");
 		}
 
 		[TestMethod]
@@ -196,7 +196,7 @@ namespace SpeechReaderTests {
 			JsonObject jsonObjectCode=Planned("14",codeNum:4711);
 			JsonObject jsonObjectTooth=Completed("99",codeNum:201);
 			ObservationItems observationItems=Make(Chart("",Proc(11,201,"14")),jsonObjectKind,jsonObjectCode,jsonObjectTooth);
-			Assert.AreEqual("Cn 14 901 DraftNotValid; TP 14 NoCode, DraftNotValid; EO 201 CodeDoesNotFit, DraftNotValid, OtherPlanned",Describe(observationItems));
+			Assert.AreEqual("Cn 14 901 DraftNotValid; TP 14 NoCode, DraftNotValid; EC 201 CodeDoesNotFit, DraftNotValid, OtherPlanned",Describe(observationItems));
 			Assert.IsFalse(observationItems.ListItems.Any(x => x.CanSave || observationItems.SetTicked(x.Id,true)));
 			CollectionAssert.AreEqual(new[] { "Planned, completed, existing or a finding?" },observationItems.GetMarkTexts(observationItems.ListItems[0],UNIVERSAL));
 			//Settled by hand
@@ -220,20 +220,20 @@ namespace SpeechReaderTests {
 		//The Auto Codes' code is matched, and the difference is still to be seen
 		[DataRow("3","MO",111,"","C(12) 3 MO 112 CodeByAutoCodes")]
 		//Another code or other surfaces of the same kind of work: a question
-		[DataRow("3","MOD",113,"","EO 3 MOD 113 AutoCodesGiveNone, OtherPlanned")]
-		[DataRow("3","O",111,"","EO 3 O 111 OtherPlanned")]
-		[DataRow("3","DO",112,"","EO 3 OD 112 OtherPlanned")]
-		[DataRow("3","",112,"","EO 3 112 SurfacesNotSaid, OtherPlanned")]
-		[DataRow("18,19","",703,"","EO 18,19 703 OtherPlanned")]
-		[DataRow("","",802,"","EO 802 CodeDoesNotFit, OtherPlanned")]
-		[DataRow("14","",0,"","EO 14 NoCode, OtherPlanned")]
-		[DataRow("21","",201,"","EO 21 201 OtherPlanned")]
-		//Nothing: existing work, never billed
-		[DataRow("14","",203,"","EO 14 203 NotPlanned")]
-		[DataRow("15","",201,"","EO 15 201 NotPlanned")]
-		[DataRow("","",802,"UL","EO UL 802 NotPlanned")]
-		[DataRow("30","",201,"","EO 30 201 AlreadyOnChart, NotPlanned")]
-		[DataRow("31","",201,"","EO 31 201 NotPlanned")]
+		[DataRow("3","MOD",113,"","EC 3 MOD 113 AutoCodesGiveNone, OtherPlanned")]
+		[DataRow("3","O",111,"","EC 3 O 111 OtherPlanned")]
+		[DataRow("3","DO",112,"","EC 3 OD 112 OtherPlanned")]
+		[DataRow("3","",112,"","EC 3 112 SurfacesNotSaid, OtherPlanned")]
+		[DataRow("18,19","",703,"","EC 18,19 703 OtherPlanned")]
+		[DataRow("","",802,"","EC 802 CodeDoesNotFit, OtherPlanned")]
+		[DataRow("14","",0,"","EC 14 NoCode, OtherPlanned")]
+		[DataRow("21","",201,"","EC 21 201 OtherPlanned")]
+		//Nothing: existing work of the one speaking, never billed
+		[DataRow("14","",203,"","EC 14 203 NotPlanned")]
+		[DataRow("15","",201,"","EC 15 201 NotPlanned")]
+		[DataRow("","",802,"UL","EC UL 802 NotPlanned")]
+		[DataRow("30","",201,"","EC 30 201 AlreadyOnChart, NotPlanned")]
+		[DataRow("31","",201,"","EC 31 201 NotPlanned")]
 		public void CompletedTreatment(string teeth,string surfaces,int codeNum,string area,string expected) {
 			ChartFacts chartFacts=Chart("",Proc(11,201,"14"),Proc(12,112,"3","MO"),Proc(13,802,surf:"UR"),Proc(14,703,toothRange:"20,19,18"),Proc(15,801),
 				Proc(16,803,surf:"UR",toothRange:"2,3,4"),Proc(17,201,"21",procStat:ProcStat.TPi),Proc(18,201,"30",procStat:ProcStat.C),Proc(19,201,"31",procStat:ProcStat.R));
@@ -252,7 +252,7 @@ namespace SpeechReaderTests {
 			ChartFacts chartFacts=Chart("",Proc(11,201,"14"),Proc(12,201,"14"),Proc(13,201,"15"));
 			ObservationItems observationItems=Make(chartFacts,Completed("14",codeNum:201));
 			ObservationItem item=observationItems.ListItems.Single();
-			Assert.AreEqual("EO 14 201 SeveralPlanned",Describe(observationItems));
+			Assert.AreEqual("EC 14 201 SeveralPlanned",Describe(observationItems));
 			CollectionAssert.AreEqual(new long[] { 11,12 },item.ListCandidates.Select(x => x.ProcNum).ToArray());
 			Assert.IsFalse(observationItems.SetTicked(item.Id,true));
 			Assert.AreEqual("Which planned procedure was completed? Z201, #14, planned 12/1/2026; Z201, #14, planned 12/1/2026",
@@ -260,14 +260,30 @@ namespace SpeechReaderTests {
 			observationItems.SetPlanned(item.Id,12);
 			Assert.AreEqual("+C(12) 14 201",Describe(observationItems));
 			observationItems.SetNotPlanned(item.Id);
-			Assert.AreEqual("+EO 14 201",Describe(observationItems));
+			Assert.AreEqual("+EC 14 201",Describe(observationItems));
 			//Dictated from one of them: that one
 			Assert.AreEqual("+C(12) 14 201",Describe(Make(chartFacts,12,Completed("14",codeNum:201))));
 			Assert.AreEqual("+C(13) 15 201",Describe(Make(chartFacts,12,Completed("15",codeNum:201))),"What was said decides, not where it was started.");
 			observationItems=Make(chartFacts,12,Completed(""));
-			Assert.AreEqual("EO NoCode, OtherPlanned",Describe(observationItems),"Nothing of it was named: it is asked about.");
+			Assert.AreEqual("EC NoCode, OtherPlanned",Describe(observationItems),"Nothing of it was named: it is asked about.");
 			Assert.AreEqual(12L,observationItems.ListItems[0].ListCandidates.Single().ProcNum);
-			Assert.AreEqual("EO NoCode, NotPlanned",Describe(Make(chartFacts,Completed(""))));
+			Assert.AreEqual("EC NoCode, NotPlanned",Describe(Make(chartFacts,Completed(""))));
+		}
+
+		///<summary>Owner-questions.md, 2026-12-22: the speaker did the work. Existing work is of another office until "done here" is said.</summary>
+		[TestMethod]
+		public void CompletedWithoutAPlannedOne_IsOfTheCurrentProvider() {
+			ObservationItems observationItems=Make(null,Completed("14",codeNum:201),Existing("15",codeNum:201),Planned("13",codeNum:201));
+			Assert.AreEqual("EC 14 201 NotPlanned; +EO 15 201; +TP 13 201",Describe(observationItems));
+			int id=observationItems.ListItems[0].Id;
+			observationItems.SetDoneHere(id,false);
+			Assert.AreEqual(ProcStat.EO,observationItems.ListItems[0].GetProcStatus(),"A person can still say otherwise.");
+			observationItems.SetKind(id,ConditionKind.ExistingWork);
+			Assert.AreEqual(ProcStat.EO,observationItems.ListItems[0].GetProcStatus(),"Existing, and nobody said done here.");
+			observationItems.SetKind(id,ConditionKind.CompletedTreatment);
+			Assert.AreEqual(ProcStat.EC,observationItems.ListItems[0].GetProcStatus());
+			observationItems.SetKind(observationItems.ListItems[2].Id,ConditionKind.CompletedTreatment);
+			Assert.AreEqual(ProcStat.EC,observationItems.ListItems[2].GetProcStatus());
 		}
 
 		///<summary>One planned as another code is completed as it is planned, and only when a person has seen that.</summary>
@@ -285,9 +301,9 @@ namespace SpeechReaderTests {
 		[TestMethod]
 		public void APlannedProcedureIsDoneOnce() {
 			ObservationItems observationItems=Make(Chart("",Proc(11,201,"14")),Completed("14",codeNum:201),Completed("14",codeNum:201));
-			Assert.AreEqual("+C(11) 14 201; EO 14 201 Repeat, NotPlanned",Describe(observationItems));
+			Assert.AreEqual("+C(11) 14 201; EC 14 201 Repeat, NotPlanned",Describe(observationItems));
 			observationItems.SetPlanned(observationItems.ListItems[1].Id,11);
-			Assert.AreEqual("EO 14 201 NotPlanned; C(11) 14 201 Repeat",Describe(observationItems),"The later line was given it by hand.");
+			Assert.AreEqual("EC 14 201 NotPlanned; C(11) 14 201 Repeat",Describe(observationItems),"The later line was given it by hand.");
 		}
 
 		[TestMethod]
@@ -312,12 +328,12 @@ namespace SpeechReaderTests {
 			ObservationItems observationItems=Make(Chart("",Proc(11,201,"14"),Proc(12,201,"15")),Completed("14",codeNum:201));
 			Assert.AreEqual("+C(11) 14 201",Describe(observationItems));
 			observationItems.SetChartFacts(Chart("",Proc(11,201,"14",procStat:ProcStat.C)));
-			Assert.AreEqual("EO 14 201 AlreadyOnChart, NotPlanned",Describe(observationItems));
+			Assert.AreEqual("EC 14 201 AlreadyOnChart, NotPlanned",Describe(observationItems));
 			observationItems=Make(Chart("",Proc(11,201,"14"),Proc(12,201,"14")),Completed("14",codeNum:201));
 			observationItems.SetPlanned(observationItems.ListItems[0].Id,12);
 			observationItems.SetTicked(observationItems.ListItems[0].Id,true);
 			observationItems.SetChartFacts(Chart());
-			Assert.AreEqual("EO 14 201 NotPlanned",Describe(observationItems));
+			Assert.AreEqual("EC 14 201 NotPlanned",Describe(observationItems));
 		}
 
 		///<summary>What a person ticked is that planned procedure; what they unticked is not ticked again by itself.</summary>
@@ -344,7 +360,7 @@ namespace SpeechReaderTests {
 			observationItems.SetPlanned(id,11);
 			Assert.AreEqual("+C(11) 14 201",Describe(observationItems));
 			observationItems.SetChartFacts(Chart("",procedureTwo));
-			Assert.AreEqual("EO 14 201 SeveralPlanned",Describe(observationItems));
+			Assert.AreEqual("EC 14 201 SeveralPlanned",Describe(observationItems));
 			observationItems.SetPlanned(id,12);
 			Assert.AreEqual("+C(12) 14 201",Describe(observationItems));
 		}

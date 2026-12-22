@@ -397,7 +397,7 @@ namespace FB2Tests {
 			Assert.AreEqual("Filling placed.",Fb2Db.Scalar("SELECT Note FROM procnote WHERE PatNum="+patNum),"Its default note is in the visit's group note.");
 		}
 
-		///<summary>Said to be done, and nothing planned matches: existing work. Never a charge.</summary>
+		///<summary>Said to be done, and nothing planned matches: existing work of the one speaking. Never a charge.</summary>
 		[TestMethod]
 		public void WithoutAPlannedProcedure_ItIsExistingWork() {
 			long provNum=NewProvider();
@@ -412,7 +412,7 @@ namespace FB2Tests {
 			Assert.IsTrue(observationItems.SetTicked(observationItems.ListItems[0].Id,true));
 			ObservationSaveResult result=Save(observationItems,provNum,fakeUi);
 			Assert.AreEqual(1,result.CountSaved);
-			Assert.AreEqual(CROWN+" EO",Statuses(patNum));
+			Assert.AreEqual(CROWN+" EC",Statuses(patNum));
 			Assert.AreEqual("0",Fb2Db.Scalar("SELECT ProcFee FROM procedurelog WHERE PatNum="+patNum));
 			Assert.AreEqual(0,fakeUi.ListCompleted.Count);
 			CollectionAssert.AreEqual(new[] { "#14 "+CROWN+", existing: shade A2" },result.ListNoteLines.ToArray());
@@ -535,6 +535,115 @@ namespace FB2Tests {
 			Assert.AreEqual("The chart has changed. Look at this line again.",observationItems.ListItems[0].SaveError);
 			Assert.AreEqual("0",Fb2Db.Scalar("SELECT COUNT(*) FROM procedurelog WHERE ProcStatus=2 AND PatNum="+patNum));
 		}
+
+		#region Only what was ticked when the button was pressed
+		///<summary>Add to Chart reads the chart again, and another computer's change takes away the only mark of three lines, which then tick themselves: a planned crown, a completed
+		///one, which would be a charge, and existing work. Nobody ticked them.</summary>
+		[TestMethod]
+		public void ALineThatTicksItselfUnderTheButton_IsNotSaved() {
+			long provNum=NewProvider();
+			long patNum=NewPatient(provNum);
+			ObservationItems observationItems=Dictate(patNum,Planned(CROWN,"14"),Planned(CROWN,"14"),Planned(CROWN,"3"),Item("ExistingWork",CROWN,"5"));
+			foreach(ObservationItem item in observationItems.ListItems) {
+				observationItems.SetTicked(item.Id,true);
+			}
+			Assert.AreEqual(4,Save(observationItems,provNum).CountSaved);
+			observationItems=Dictate(patNum,Completed(CROWN,"14"),Planned(CROWN,"3"),Item("ExistingWork",CROWN,"5"),Planned(MOUTH));
+			Assert.AreEqual("SeveralPlanned/AlreadyPlanned/AlreadyOnChart/None",string.Join("/",observationItems.ListItems.Select(x => x.Marks)));
+			Assert.AreEqual(MOUTH,ProcedureCodes.GetStringProcCode(observationItems.ListItems.Single(x => x.IsTicked).CodeNum));
+			List<Procedure> listProcedures=Procedures.Refresh(patNum).OrderBy(x => x.ProcNum).ToList();
+			foreach(Procedure procedure in new[] { listProcedures.First(x => x.ToothNum=="14"),listProcedures.Single(x => x.ToothNum=="3"),listProcedures.Single(x => x.ToothNum=="5") }) {
+				Fb2Db.Execute("UPDATE procedurelog SET ProcStatus="+POut.Int((int)ProcStat.D)+" WHERE ProcNum="+procedure.ProcNum);
+			}
+			FakeUi fakeUi=new FakeUi();
+			ObservationSaveResult result=Save(observationItems,provNum,fakeUi);
+			Assert.AreEqual(1,result.CountSaved);
+			Assert.AreEqual(0,result.CountFailed);
+			Assert.AreEqual(0,fakeUi.ListCompleted.Count);
+			Assert.AreEqual("0",Fb2Db.Scalar("SELECT COUNT(*) FROM procedurelog WHERE ProcStatus=2 AND PatNum="+patNum),"No charge that nobody ticked");
+			Assert.AreEqual(CROWN+" TP; "+MOUTH+" TP",Statuses(patNum));
+			Assert.AreEqual(3,observationItems.ListItems.Count,"They wait, to be seen.");
+			SaveAll(observationItems,provNum,fakeUi);
+			CollectionAssert.AreEqual(new[] { CROWN },fakeUi.ListCompleted,"The next press is about them.");
+		}
+
+		///<summary>The first procedure is complete, its automation shows a window, and the user goes on in the list meanwhile.</summary>
+		[TestMethod]
+		public void LinesRemovedUntickedOrChangedUnderAPrompt_AreNotSaved() {
+			long provNum=NewProvider();
+			long patNum=NewPatient(provNum);
+			SaveAll(Dictate(patNum,Planned(CROWN,"14"),Planned(CROWN,"15"),Planned(CROWN,"13"),Planned(FILLING_TWO,"3","MO"),Planned(MOUTH)),provNum);
+			ObservationItems observationItems=Dictate(patNum,Completed(CROWN,"14",note:"shade A2"),Completed(CROWN,"15"),Completed(CROWN,"13"),Completed(FILLING_TWO,"3","MO"),Completed(MOUTH));
+			List<int> listIds=observationItems.ListItems.Select(x => x.Id).ToList();
+			FakeUi fakeUi=new FakeUi();
+			fakeUi.ActionCompleted=() => {
+				fakeUi.ActionCompleted=null;
+				observationItems.Remove(listIds[1]);
+				observationItems.SetTicked(listIds[2],false);
+				observationItems.SetTooth(listIds[3],"4");
+			};
+			ObservationSaveResult result=Save(observationItems,provNum,fakeUi);
+			CollectionAssert.AreEqual(new[] { CROWN,MOUTH },fakeUi.ListCompleted);
+			Assert.AreEqual(2,result.CountSaved);
+			Assert.AreEqual(2,result.ListProcNumsCompleted.Count);
+			Assert.AreEqual(1,result.CountFailed,"The changed one, which is to be looked at");
+			CollectionAssert.AreEqual(new[] { "#14 "+CROWN+", completed: shade A2" },result.ListNoteLines.ToArray());
+			CollectionAssert.AreEqual(new[] { listIds[2],listIds[3] },observationItems.ListItems.Select(x => x.Id).ToArray());
+			Assert.AreEqual("",observationItems.ListItems[0].SaveError);
+			Assert.AreEqual("This line was changed while others were added. Look at it again.",observationItems.ListItems[1].SaveError);
+			Assert.AreEqual("2",Fb2Db.Scalar("SELECT COUNT(*) FROM procedurelog WHERE ProcStatus=2 AND PatNum="+patNum));
+		}
+
+		///<summary>All of the list thrown away under a prompt of the first line, or the chart read again: what is on the chart is told, and the dictation is not taken in again.</summary>
+		[TestMethod]
+		[DataRow(true)]
+		[DataRow(false)]
+		public void WhatIsSaved_IsTold_WhateverHappensToTheList(bool isThrownAway) {
+			long provNum=NewProvider();
+			long patNum=NewPatient(provNum);
+			SaveAll(Dictate(patNum,Planned(CROWN,"14"),Planned(CROWN,"15")),provNum);
+			ObservationItems observationItems=Dictate(patNum,Completed(CROWN,"14",note:"shade A2"),Completed(CROWN,"15"));
+			long jobNum=observationItems.ListItems[0].JobNum;
+			FakeUi fakeUi=new FakeUi();
+			fakeUi.ActionCompleted=() => {
+				fakeUi.ActionCompleted=null;
+				if(isThrownAway) {
+					observationItems.Clear();
+				}
+				else {
+					observationItems.SetChartFacts(ChartFacts.Load(patNum));
+				}
+				throw new InvalidOperationException("after");
+			};
+			ObservationSaveResult result=Save(observationItems,provNum,fakeUi);
+			Assert.AreEqual(isThrownAway ? 1 : 2,result.CountSaved);
+			Assert.AreEqual(result.CountSaved,result.ListProcNumsCompleted.Count);
+			CollectionAssert.AreEqual(new[] { "#14 "+CROWN+", completed: shade A2" },result.ListNoteLines.ToArray());
+			Assert.AreEqual("#14: set complete, but what follows it was not finished. Open the procedure and save it.",result.ListWarnings.Single());
+			Assert.IsFalse(observationItems.HasPending);
+			Assert.IsFalse(observationItems.AddDraft(new TreatmentDraft(Array.Empty<TreatmentDraftItem>(),null,Array.Empty<string>(),UNIVERSAL),jobNum),"Some of it is on the chart.");
+			Assert.AreEqual(result.CountSaved.ToString(CultureInfo.InvariantCulture),Fb2Db.Scalar("SELECT COUNT(*) FROM procedurelog WHERE ProcStatus=2 AND PatNum="+patNum));
+		}
+
+		///<summary>Under a prompt that comes before anything is changed (a plugin's), its own line is removed.</summary>
+		[TestMethod]
+		public void ALineRemovedBeforeItsOwnChange_IsNotDone() {
+			long provNum=NewProvider();
+			long patNum=NewPatient(provNum);
+			SaveAll(Dictate(patNum,Planned(CROWN,"14"),Planned(CROWN,"15")),provNum);
+			ObservationItems observationItems=Dictate(patNum,Completed(CROWN,"14"),Completed(CROWN,"15"));
+			FakeUi fakeUi=new FakeUi();
+			fakeUi.ActionChanging=x => {
+				if(x.ToothNum=="14") {
+					observationItems.Remove(observationItems.ListItems.Single(y => y.ToothNum=="14").Id);
+				}
+			};
+			ObservationSaveResult result=Save(observationItems,provNum,fakeUi);
+			Assert.AreEqual("1 0",result.CountSaved+" "+result.CountFailed);
+			Assert.AreEqual(CROWN+" TP; "+CROWN+" C",Statuses(patNum));
+			Assert.IsFalse(observationItems.HasPending);
+		}
+		#endregion Only what was ticked when the button was pressed
 
 		[TestMethod]
 		public void TwoPresses_OneCharge() {

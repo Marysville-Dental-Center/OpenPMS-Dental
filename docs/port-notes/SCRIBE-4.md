@@ -85,13 +85,13 @@ the code alone.
 | Exactly one in the active plan (TP) | Completes it; ticked when nothing else is marked |
 | Several | `SeveralPlanned`: a question with the candidates. The one the dictation was started from decides |
 | None, but the same tooth with a code of the same AutoCode group, other surfaces or teeth, a plan that is not active, or a code that was not said | `OtherPlanned`: a question naming it |
-| None | `NotPlanned`: existing work, EO, or EC when "done here" was said. It is said on the line, with what is planned for the tooth, and is not ticked |
+| None | `NotPlanned`: existing work of the one speaking, Existing Current Provider (EC), since they did it; never billed. It is said on the line, with what is planned for the tooth, and is not ticked. `SetDoneHere` makes it Existing Other |
 
 - **One picked of another code or surfaces is completed as it is planned,** and stays marked, with that said, until it is ticked. To bill what was done, the planned procedure is
   corrected in Edit Procedure first.
 - A planned procedure is one line's only. A procedure completed before is never matched; the same work already complete is marked `AlreadyOnChart`.
 - **A tick is for the planned procedure it was given for.** When another one matches meanwhile, or the one picked is no longer planned, the line is unticked and asks; one a person unticked is not
-  ticked again by itself. "Completed", with nothing of it named, dictated from a planned procedure, asks whether it was that one.
+  ticked again by itself, as any line. "Completed", with nothing of it named, dictated from a planned procedure, asks whether it was that one.
 - **On an appointment of another day** (`OtherDate`), Set Complete gives the procedure that day's date, as the Chart does. The line says so first.
 - Multi-visit groups need nothing of their own: one of them is set complete, and the group goes on as it does from the Chart. The program has no field for canals.
 
@@ -104,6 +104,9 @@ Missing teeth, existing work, findings, planned treatment, completed treatment; 
 - **Set Complete** is `ProcStatusChange.CanChange` and `Change`, for one procedure at a time, after it was read again: completed, changed or deleted meanwhile, it is not done.
 - **The provider** is the one speaking, also of a procedure planned with another: `Change` has a parameter for it. The estimates follow; the fee stays as planned.
 - **Refusals** (permission, lock date, future appointment, a locked procedure, the preference) are the Chart's words on the line, not a box for each.
+- **Only what was ticked when the button was pressed,** and is still in the list, ticked and as it was when its turn comes. The prompts of a completed procedure (automation) let the user
+  go on in the list: a line removed or unticked meanwhile is not saved, and one that was changed stays with that as its reason. What is on the chart already is told in the result
+  whatever happens to the list or fails afterwards.
 - **Never twice:** a line leaves the list when it is saved; a press while one is at work does nothing; a failure after the procedure is complete counts as done, with a warning; a planned procedure
   that is not the one the user saw on the line is not completed in its place.
 - **The security log:** the Chart's own entries, and one line each under Edit Procedure ("#14, code, TP, entered from dictation."), never what was said.
@@ -133,7 +136,7 @@ those. It is so in Open Dental's 24.3.1.
 - `tests/SpeechReaderTests`: `TreatmentDraftTests` (the lists, their bounds and privacy; every kind, every invalid field, refusals, the four numberings) and `TreatmentItemsTests` (every check and tick,
   the AutoCodes, every way a planned procedure matches or does not, changes by hand).
 - `tests/FB2Tests/DictatedTreatmentDbTests` (scratch database, a patient with insurance): the same treatment by the Chart's buttons and its Set Complete, and dictated, every column of
-  the tables above compared; the provider speaking; every refusal with the Chart's words and nothing changed; completed, deleted or changed elsewhere, before and during the saving; two presses; failures
+  the tables above compared; the provider speaking; every refusal with the Chart's words and nothing changed; completed, deleted or changed elsewhere, before and during the saving; lines that tick themselves under the button, or are removed, unticked or changed under a prompt; two presses; failures
   before and after the change; the order; the log without words.
 
 ## To try with a real language model

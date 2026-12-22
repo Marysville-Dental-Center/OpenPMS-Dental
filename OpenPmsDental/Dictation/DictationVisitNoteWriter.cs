@@ -24,14 +24,14 @@ namespace OpenPmsDental {
 		///<summary>"" when the lines are in the note, else why not, in staff words. funcPrepare: saves what is typed in the note's row of Progress Notes first
 		///(ControlChart.PrepareNoteWindow); "" when the note may be written.</summary>
 		public string Append(long patNum,IReadOnlyList<string> listLines,Func<long,string> funcPrepare) {
-			DictationTarget? dictationTarget=_dictationRecords.GetVisitNote(patNum);
-			if(dictationTarget==null) {
-				return TextNone;
-			}
-			if(funcPrepare(dictationTarget.ProcNum)!="") {
-				return TextNotSaved;
-			}
 			try {
+				DictationTarget? dictationTarget=_dictationRecords.GetVisitNote(patNum);
+				if(dictationTarget==null) {
+					return TextNone;
+				}
+				if(funcPrepare(dictationTarget.ProcNum)!="") {
+					return TextNotSaved;
+				}
 				for(int i=0;i<2;i++) {//once more when another user saved the note in between
 					ProcNote? procNoteAtLoad=ProcNotes.GetNewestForProc(dictationTarget.ProcNum);
 					Procedure? procedure=ProcNoteEditing.LoadProcedure(dictationTarget.ProcNum);

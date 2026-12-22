@@ -64,6 +64,8 @@ while dictation is off for the practice.
   operator clicks a cell. If the lost phrase may have been "skip", the window shows the teeth marked skipped, and one click or "skipped teeth
   are right" confirms them (owner, 2026-12-21) until another such miss; until then a tooth not yet read must be named. This is the rule that
   keeps readings off the wrong tooth.
+- **A setting is no position:** after Triplets, Ging Marg +, the direction or the advance order is changed, or the same exam is loaded again, the tooth and side are named too. Only a cell
+  clicked, or a key that moves the cell or changes a value, takes the place of saying them.
 - A reading over 9 is highlighted and asked about; over 19 it is not entered. (It was to be said back too; the microphone would hear that as a
   reading, and closing it meanwhile would miss the next tooth.)
 - **An exam that is not of today** is asked about before it starts, and another exam selected meanwhile takes nothing said before.
@@ -120,7 +122,7 @@ while dictation is off for the practice.
   chart shows the permanent one.
 - **Add to Chart** is one action of the Chart's own code per line, under its permissions (the Chart asks for none to enter existing work, a condition or a
   missing tooth), with a line in the security log; a line that fails stays in the list with its reason, and the others are saved. A line the chart got a new mark for
-  meanwhile stays too.
+  meanwhile stays too, and one that ticks itself only then waits for the next press. A line a person unticked never ticks itself again.
 - **Dictate the Exam** makes a `Conditions` job as SCRIBE-1 does; the same reader reads its transcript into the same list.
 - **Endodontic measurements** are read the same way from a phrase naming tooth, canal, length and reference point, into a line for the root
   canal's procedure note.
@@ -157,11 +159,11 @@ Built: [port note SCRIBE-3](../port-notes/SCRIBE-3.md).
 - **What is shown per line, how it is ticked and what is asked** is scribing.md 7.1 and 8.6. The program's code, where the practice's
   AutoCodes decide it with all their conditions met, wins over the draft's; the difference is shown.
 - **Matching a completed item:** the same code, tooth and surfaces among the patient's TP procedures: one, it is that; several, a question;
-  none, but the same tooth and a code of the same AutoCode group, a question naming it; none at all, existing work, which the line says and which is not ticked by itself.
+  none, but the same tooth and a code of the same AutoCode group, a question naming it; none at all, existing work of the one speaking (Existing Current Provider; owner-questions.md, 2026-12-22), which the line says and which is not ticked by itself.
   Codes of a quadrant, an arch or a range of teeth are compared by those. One picked with another code or surfaces than were said is completed as it is planned, and says so.
 - **On an appointment of another day** the planned procedure is completed with that day's date, as the Chart does it: the line is marked with it.
 - **Saving, in this order:** existing work, findings, planned, completed; Set Complete last, through the Chart's own, one at a time, so its
-  prompts come as today.
+  prompts come as today. A line removed, unticked or changed under such a prompt is not saved.
 - The provider on every item is the one speaking, also on a procedure planned with another.
 - **The words** become lines for the visit's note: the program keeps notes in the visit's group note and shows a procedure's own read only.
 

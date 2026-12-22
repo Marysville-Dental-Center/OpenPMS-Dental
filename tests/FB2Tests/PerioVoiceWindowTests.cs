@@ -14,6 +14,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDental;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api.Speech;
+using OpenPmsDentalBusiness.Speech.Readers;
 using UiRefreshTests;
 using UnitTestsCore;
 
@@ -23,14 +24,14 @@ namespace FB2Tests {
 		private const BindingFlags FLAGS=BindingFlags.Instance|BindingFlags.NonPublic;
 
 		///<summary>One patient with an exam of last year, and one of today when asked.</summary>
-		private sealed class Room:IDisposable {
+		internal sealed class Room:IDisposable {
 			public readonly PerioVoiceStage Stage=new PerioVoiceStage();
 			public readonly FormPerio FormPerio;
 			public readonly long PatNum;
 			public readonly long ExamNumBefore;
 			public readonly long ExamNumToday;
 
-			public Room(bool hasExamToday=true,bool hasExamBefore=true) {
+			public Room(bool hasExamToday=true,bool hasExamBefore=true,bool hasTwoToday=false) {
 				Patient patient=PatientT.CreatePatient(lName:"Sampleton",fName:"Perio");
 				PatNum=patient.PatNum;
 				if(hasExamBefore) {
@@ -40,6 +41,9 @@ namespace FB2Tests {
 				if(hasExamToday) {
 					ExamNumToday=PerioExams.Insert(new PerioExam { PatNum=PatNum,ExamDate=DateTime.Today,DateTMeasureEdit=DateTime.Today });
 					PerioMeasures.SetSkipped(ExamNumToday,new List<int> { 1 });
+				}
+				if(hasTwoToday) {
+					PerioMeasures.SetSkipped(PerioExams.Insert(new PerioExam { PatNum=PatNum,ExamDate=DateTime.Today,DateTMeasureEdit=DateTime.Today }),new List<int> { 1 });
 				}
 				FormOpenDental.PatNumCur=PatNum;
 				FormPerio=new FormPerio(patient,new List<Procedure>()) { FuncDictationHost=() => Stage.Host,StartPosition=FormStartPosition.Manual,ShowInTaskbar=false,
@@ -52,6 +56,82 @@ namespace FB2Tests {
 
 			public T Get<T>(string name) {
 				return (T)typeof(FormPerio).GetField(name,FLAGS)!.GetValue(FormPerio)!;
+			}
+
+			public ContrPerio Grid => Get<ContrPerio>("contrPerio");
+
+			public ContrPerio.VoiceChart Chart => Get<ContrPerio.VoiceChart>("_voiceChart");
+
+			#region The mouse and the keys, through the controls themselves
+			private static void Raise(Control control,string nameMethod,EventArgs e) {
+				for(Type? type=control.GetType();type!=null;type=type.BaseType) {
+					MethodInfo? methodInfo=type.GetMethod(nameMethod,FLAGS|BindingFlags.DeclaredOnly);
+					if(methodInfo!=null) {
+						methodInfo.Invoke(control,new object[] { e });
+						return;
+					}
+				}
+				throw new MissingMethodException(nameMethod);
+			}
+
+			///<summary>A click on a check box or a radio button of the window: the control changes and raises its events, as for a user.</summary>
+			public void ClickOn(string name) {
+				Control control=Get<Control>(name);
+				if(control is RadioButton radioButton) {
+					radioButton.PerformClick();
+					return;
+				}
+				Raise(control,"OnMouseDown",new MouseEventArgs(MouseButtons.Left,1,3,3,0));//the program's check box clicks as the mouse goes down
+				Raise(control,"OnMouseUp",new MouseEventArgs(MouseButtons.Left,1,3,3,0));
+			}
+
+			///<summary>A key in the window, whose hidden text box has the focus.</summary>
+			public void PressKey(Keys keys) {
+				Raise(Get<Control>("textInputBox"),"OnKeyDown",new KeyEventArgs(keys));
+			}
+
+			public void Type(string text) {
+				Get<TextBox>("textInputBox").Text=text;
+			}
+
+			public void ClickCell(PerioSite perioSite) {
+				WpfControls.UI.ColRow colRow=(WpfControls.UI.ColRow)typeof(ContrPerio).GetMethod("GetColRowOfSite",FLAGS)!.Invoke(Grid,new object[] { perioSite })!;
+				System.Drawing.RectangleF rectangleF=(System.Drawing.RectangleF)typeof(ContrPerio).GetMethod("GetBounds",FLAGS)!.Invoke(Grid,new object[] { colRow.Col,colRow.Row })!;
+				ClickGrid((int)(rectangleF.X+rectangleF.Width/2),(int)(rectangleF.Y+rectangleF.Height/2));
+			}
+
+			public void ClickGrid(int x,int y) {
+				MouseEventArgs mouseEventArgs=new MouseEventArgs(MouseButtons.Left,1,x,y,0);
+				Raise(Grid,"OnMouseDown",mouseEventArgs);
+				Raise(Grid,"OnMouseUp",mouseEventArgs);
+			}
+
+			///<summary>A double-click on the exam selected, whose window is closed again without a change.</summary>
+			public void DoubleClickExam() {
+				using System.Windows.Forms.Timer timer=new System.Windows.Forms.Timer { Interval=20 };
+				timer.Tick+=(sender,e) => Application.OpenForms.OfType<FormPerioEdit>().FirstOrDefault()?.Close();
+				timer.Start();
+				typeof(FormPerio).GetMethod("gridODExam_CellDoubleClick",FLAGS)!.Invoke(FormPerio,new object?[] { null,null });
+			}
+			#endregion The mouse and the keys, through the controls themselves
+
+			///<summary>Every value on the chart: "2F 3-2-3; GingMargin 2F 2-2-1", in the order of the path.</summary>
+			public string Values {
+				get {
+					List<string> listSides=new List<string>();
+					foreach(PerioSequenceType row in new[] { PerioSequenceType.Probing,PerioSequenceType.GingMargin,PerioSequenceType.MGJ,PerioSequenceType.Furcation }) {
+						foreach(int tooth in Enumerable.Range(1,32)) {
+							foreach(bool isFacial in new[] { true,false }) {
+								List<string> listValues=(isFacial ? new[] { PerioSurf.DB,PerioSurf.B,PerioSurf.MB } : new[] { PerioSurf.DL,PerioSurf.L,PerioSurf.ML })
+									.Select(x => Chart.GetReading(new PerioSite(tooth,x,row))?.ToString()??"x").ToList();
+								if(listValues.Any(x => x!="x")) {
+									listSides.Add((row==PerioSequenceType.Probing ? "" : row+" ")+tooth+(isFacial ? "F " : "L ")+string.Join("-",listValues));
+								}
+							}
+						}
+					}
+					return string.Join("; ",listSides);
+				}
 			}
 
 			public void SelectExam(int idx) {
@@ -87,7 +167,7 @@ namespace FB2Tests {
 			}
 		}
 
-		private static void Run(Action action) {
+		internal static void Run(Action action) {
 			StaRunner.Run(() => {
 				Fb2Db.Begin();
 				Fb2Db.LogInWith(EnumPermType.PerioEdit,EnumPermType.PerioEditCopy);
@@ -438,6 +518,227 @@ namespace FB2Tests {
 				Assert.IsTrue(panelVoice.ClientRectangle.Contains(control.Bounds),state+": "+control.Name+" "+control.Bounds);
 			}
 		}
+
+		#region Options, keys and the exam loaded again
+		///<summary>What the review found: "recession" is refused while Ging Marg + is ticked, the panel says to untick it, and what is said again after that must not go on the
+		///next tooth, where the chart has gone on to.</summary>
+		[TestMethod]
+		public void GingMargPlusUnticked_AsThePanelSays_AsksForTheTooth() {
+			Run(() => {
+				using Room room=new Room();
+				room.ClickOn("checkGingMarg");
+				room.Stage.Start(room.FormPerio);
+				room.Stage.Say(room.FormPerio,"3 2 3","recession 2 2 1");
+				Assert.AreEqual(ContrPerio.VoiceChart.TextGingMargPlus,room.Session.NoticeText);
+				AssertFits(room,"Ging Marg +");
+				room.ClickOn("checkGingMarg");
+				Assert.IsFalse(room.Grid.GingMargPlus);
+				room.Stage.Say(room.FormPerio,"recession 2 2 1");
+				Assert.AreEqual("2F 3-2-3",room.Values);
+				CollectionAssert.Contains(room.Texts,PerioVoiceTexts.SayToothAndSide);
+				room.Stage.Say(room.FormPerio,"tooth 2 facial recession 2 2 1","tooth 3 facial 4 3 4");
+				Assert.AreEqual("2F 3-2-3; 3F 4-3-4; GingMargin 2F 2-2-1",room.Values);
+			});
+		}
+
+		///<summary>Each option of the chart: nothing said before it is entered after it, and nothing after it without its tooth and side.</summary>
+		[TestMethod]
+		[DataRow("checkGingMarg")]
+		[DataRow("checkThree")]
+		[DataRow("radioFacialsFirst")]
+		[DataRow("radioMaxFirst")]
+		[DataRow("radioLeft")]
+		[DataRow("radioRight")]
+		public void AnOption_IsNoPosition(string name) {
+			Run(() => {
+				using Room room=new Room();
+				room.Stage.Start(room.FormPerio);
+				room.Stage.Say(room.FormPerio,"3 2 3");
+				room.ClickOn(name);
+				CollectionAssert.Contains(room.Texts,PerioVoiceTexts.SayToothAndSide);
+				string readings=room.Grid.ThreeAtATime ? "4" : "4 3 4";
+				room.Stage.Say(room.FormPerio,room.Grid.ThreeAtATime ? "recession 2" : "recession 2 2 1","bleeding","lingual "+readings,readings);
+				Assert.AreEqual("2F 3-2-3",room.Values);
+				room.Stage.Say(room.FormPerio,"tooth 3 facial "+readings);
+				Assert.AreEqual(room.Grid.ThreeAtATime ? "2F 3-2-3; 3F 4-4-4" : "2F 3-2-3; 3F 4-3-4",room.Values);
+				//On its way, and in the middle of it
+				room.Stage.SayAndHold(readings);
+				room.ClickOn(name);
+				room.Stage.Answer();
+				room.Stage.Pump(() => !room.Session.HasUnanswered());
+				room.Stage.SayAcross(room.FormPerio,"tooth 5 facial 5 5 5",() => room.ClickOn(name));
+				room.Stage.Say(room.FormPerio,room.Grid.ThreeAtATime ? "6" : "6 6 6");
+				StringAssert.EndsWith(room.Values,room.Values.Contains("4-4-4",StringComparison.Ordinal) ? "; 3F 4-4-4" : "; 3F 4-3-4");
+			});
+		}
+
+		///<summary>A click beside the cells, or on a tooth's number to mark it skipped, chooses no cell either.</summary>
+		[TestMethod]
+		public void AClickBesideTheCells_IsNoPosition() {
+			Run(() => {
+				using Room room=new Room();
+				room.Stage.Start(room.FormPerio);
+				room.Stage.Say(room.FormPerio,"3 2 3");
+				room.ClickGrid(5,room.Grid.Height/4);//the dates and names of the rows
+				room.Stage.Say(room.FormPerio,"recession 2 2 1","4 3 4");
+				Assert.AreEqual("2F 3-2-3",room.Values);
+				CollectionAssert.Contains(room.Texts,PerioVoiceTexts.SayToothAndSide);
+				room.ClickCell(new PerioSite(9,PerioSurf.MB));
+				room.Stage.Say(room.FormPerio,"4 3 5");
+				Assert.AreEqual("2F 3-2-3; 9F 5-3-4",room.Values,"A cell does.");
+			});
+		}
+
+		[TestMethod]
+		public void AfterALoss_OnlyAPositionEndsTheRequest() {
+			Run(() => {
+				using Room room=new Room();
+				room.Stage.Start(room.FormPerio);
+				room.Stage.Say(room.FormPerio,"3 2 3");
+				Action[] arrayNoPositions={ () => room.PressKey(Keys.Control|Keys.ControlKey),() => room.PressKey(Keys.Control|Keys.Q),() => room.PressKey(Keys.ShiftKey),
+					() => room.Type("b"),() => PerioVoiceStage.Press(room.FormPerio,"butPlaque"),() => room.ClickOn("checkGingMarg"),() => room.ClickOn("checkGingMarg"),
+					() => room.ClickOn("radioLeft"),() => room.ClickOn("checkShowPreviousExams"),() => {
+						room.Get<Control>("textExamNotes").Focus();
+						room.Get<Control>("textInputBox").Focus();
+					} };
+				for(int i=0;i<arrayNoPositions.Length;i++) {
+					room.Stage.Say(room.FormPerio,i%2==0 ? "(lost)" : "what was that");
+					arrayNoPositions[i]();
+					CollectionAssert.Contains(room.Texts,PerioVoiceTexts.SayToothAndSide,"After "+i);
+					room.Stage.Say(room.FormPerio,"4 3 4");
+					Assert.AreEqual("2F 3-2-3",room.Values,"After "+i);
+				}
+				foreach(Action action in new Action[] { () => room.PressKey(Keys.Right),() => room.PressKey(Keys.Left),() => room.Type("6"),() => room.PressKey(Keys.Back),
+					() => room.ClickCell(new PerioSite(3,PerioSurf.DB)) })
+				{
+					room.Stage.Say(room.FormPerio,"what was that");
+					CollectionAssert.Contains(room.Texts,PerioVoiceTexts.SayToothAndSide);
+					action();
+					CollectionAssert.DoesNotContain(room.Texts,PerioVoiceTexts.SayToothAndSide);
+				}
+				room.Stage.Say(room.FormPerio,"4 3 4");
+				Assert.AreEqual("2F 3-2-3; 3F 4-3-4",room.Values);
+			});
+		}
+
+		///<summary>The same exam loaded again goes to its first tooth: the next readings must not go over it. The cell stays where it was.</summary>
+		[TestMethod]
+		[DataRow("checkShowPreviousExams")]
+		[DataRow("checkShowPreviousProbing")]
+		[DataRow("exam")]
+		[DataRow("picture")]
+		public void TheSameExamLoadedAgain_KeepsTheCell_AndAsksForTheTooth(string how) {
+			Run(() => {
+				using Room room=new Room();
+				void Reload() {
+					switch(how) {
+						case "exam":
+							room.DoubleClickExam();
+							break;
+						case "picture"://what Graphical and Save to Images do before they draw
+							room.Grid.SaveCurExam(room.Get<PerioExam>("_perioExam"));
+							room.Grid.ListPerioExams=PerioExams.Refresh(room.PatNum);
+							room.Grid.ListPerioMeasures=PerioMeasures.GetForPatient(room.PatNum);
+							typeof(FormPerio).GetMethod("FillGrid",FLAGS)!.Invoke(room.FormPerio,new object[] { true });
+							break;
+						default:
+							room.ClickOn(how);
+							break;
+					}
+				}
+				room.Stage.Start(room.FormPerio);
+				room.Stage.Say(room.FormPerio,"3 2 3","4 3 4");
+				Reload();
+				Assert.IsTrue(room.Session.IsOn);
+				Assert.AreEqual("4 DB Probing",room.Session.Position.ToString());
+				CollectionAssert.Contains(room.Texts,PerioVoiceTexts.SayToothAndSide);
+				room.Stage.Say(room.FormPerio,"5 5 5","recession 2 2 1");
+				Assert.AreEqual("2F 3-2-3; 3F 4-3-4",room.Values);
+				room.Stage.Say(room.FormPerio,"tooth 17 lingual 5 4 6");
+				Reload();
+				Assert.AreEqual("18 DL Probing",room.Session.Position.ToString());
+				room.Stage.Say(room.FormPerio,"tooth 18 lingual 6 5 6");
+				Assert.AreEqual("2F 3-2-3; 3F 4-3-4; 17L 5-4-6; 18L 6-5-6",room.Values);
+				//While it is off, the cell goes to the first tooth as it always did, and nothing is read there.
+				room.Stage.Host.StopPerio(room.FormPerio);
+				room.Stage.Pump(() => !room.Session.IsOn);
+				room.ClickCell(new PerioSite(5,PerioSurf.DB));
+				Reload();
+				Assert.AreEqual("2 DB Probing",room.Session.Position.ToString());
+				room.Stage.Start(room.FormPerio);
+				room.Stage.Say(room.FormPerio,"1 1 1");
+				Assert.AreEqual("2F 3-2-3; 3F 4-3-4; 17L 5-4-6; 18L 6-5-6",room.Values);
+			});
+		}
+
+		///<summary>Before anything was read, a setting or the exam loaded again takes nothing away: it starts at the first tooth.</summary>
+		[TestMethod]
+		public void OptionsBeforeTheStart_ItStartsAtTheFirstTooth() {
+			Run(() => {
+				using Room room=new Room();
+				room.ClickOn("checkShowPreviousExams");
+				room.ClickOn("radioFacialsFirst");
+				room.Stage.Start(room.FormPerio);
+				room.Stage.Say(room.FormPerio,"3 2 3");
+				Assert.AreEqual("2F 3-2-3",room.Values);
+			});
+		}
+		#endregion Options, keys and the exam loaded again
+
+		#region The database refuses
+		///<summary>Undo of a skipped tooth writes to the database, behind a click.</summary>
+		[TestMethod]
+		public void ADatabaseErrorBehindAButton_EndsTheCharting_AndTheSkippedTeethStay() {
+			Run(() => {
+				using Room room=new Room();
+				room.Stage.Start(room.FormPerio);
+				room.Stage.Say(room.FormPerio,"skip","3 2 3","undo");
+				DataCore.NonQ("RENAME TABLE periomeasure TO periomeasure_away");
+				try {
+					PerioVoiceStage.Press(room.FormPerio,"butVoiceUndo");
+				}
+				finally {
+					DataCore.NonQ("RENAME TABLE periomeasure_away TO periomeasure");
+				}
+				Assert.IsFalse(room.Session.IsOn);
+				Assert.IsTrue(room.Texts.Any(x => x.StartsWith(PerioVoiceTexts.Failed,StringComparison.Ordinal)),string.Join("; ",room.Texts));
+				CollectionAssert.AreEquivalent(new[] { 1,2 },PerioMeasures.GetSkipped(room.ExamNumToday));
+				Assert.IsTrue(room.Chart.IsSkipped(2),"As the database has it.");
+			});
+		}
+
+		///<summary>The table has no transactions: a failure in the middle must not take every skipped tooth of the exam with it.</summary>
+		[TestMethod]
+		public void SetSkipped_WhenAWriteFails_LosesNoTooth() {
+			Fb2Db.Begin();
+			long perioExamNum=PerioExams.Insert(new PerioExam { PatNum=1,ExamDate=DateTime.Today,DateTMeasureEdit=DateTime.Today });
+			PerioMeasures.SetSkipped(perioExamNum,new List<int> { 1,16,17,32 });
+			string keysBefore=Fb2Db.Scalar("SELECT GROUP_CONCAT(PerioMeasureNum ORDER BY PerioMeasureNum) FROM periomeasure WHERE IntTooth<>16 AND PerioExamNum="+perioExamNum);
+			foreach(string what in new[] { "INSERT","DELETE" }) {
+				DataCore.NonQ("CREATE TRIGGER perio_refuse BEFORE "+what+" ON periomeasure FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='refused'");
+				try {
+					Assert.Throws<Exception>(() => PerioMeasures.SetSkipped(perioExamNum,new List<int> { 1,17,32,5 }));
+				}
+				finally {
+					DataCore.NonQ("DROP TRIGGER perio_refuse");
+				}
+				CollectionAssert.IsSubsetOf(new[] { 1,16,17,32 },PerioMeasures.GetSkipped(perioExamNum),what);
+			}
+			PerioMeasures.SetSkipped(perioExamNum,new List<int> { 17,1,32,5,5 });
+			CollectionAssert.AreEquivalent(new[] { 1,5,17,32 },PerioMeasures.GetSkipped(perioExamNum));
+			Assert.AreEqual("4",Fb2Db.Scalar("SELECT COUNT(*) FROM periomeasure WHERE PerioExamNum="+perioExamNum));
+			StringAssert.StartsWith(Fb2Db.Scalar("SELECT GROUP_CONCAT(PerioMeasureNum ORDER BY PerioMeasureNum) FROM periomeasure WHERE PerioExamNum="+perioExamNum),keysBefore,
+				"The rows that are right are not written again.");
+			//Rows as an old fault left them: a tooth twice, and one that is not skipped
+			DataCore.NonQ("INSERT INTO periomeasure (PerioExamNum,SequenceType,IntTooth,ToothValue,MBvalue,Bvalue,DBvalue,MLvalue,Lvalue,DLvalue) SELECT PerioExamNum,SequenceType,"
+				+"IntTooth,ToothValue,-1,-1,-1,-1,-1,-1 FROM periomeasure WHERE IntTooth=1 AND PerioExamNum="+perioExamNum);
+			DataCore.NonQ("UPDATE periomeasure SET ToothValue=0 WHERE IntTooth=5 AND PerioExamNum="+perioExamNum);
+			PerioMeasures.SetSkipped(perioExamNum,new List<int> { 1,5 });
+			Assert.AreEqual("1:1,5:1",Fb2Db.Scalar("SELECT GROUP_CONCAT(CONCAT(IntTooth,':',ToothValue) ORDER BY IntTooth) FROM periomeasure WHERE PerioExamNum="+perioExamNum));
+			PerioMeasures.SetSkipped(perioExamNum,new List<int>());
+			Assert.AreEqual(0,PerioMeasures.GetSkipped(perioExamNum).Count);
+		}
+		#endregion The database refuses
 
 		[TestMethod]
 		public void AWindowOverTheChart_IsSeen() {

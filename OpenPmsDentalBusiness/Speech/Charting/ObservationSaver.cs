@@ -76,8 +76,10 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 			_listTreatPlanNums=listTreatPlanNums??Array.Empty<long>();
 		}
 
-		///<summary>Adds the ticked items: missing teeth first, then existing work, then findings, as they depend on each other, then planned treatment, and completed treatment last.
-		///The chart is read again before: an item with a mark that was not there when the user saw it is not added. A press while one is at work adds nothing.</summary>
+		///<summary>Adds the items that are ticked now: missing teeth first, then existing work, then findings, as they depend on each other, then planned treatment, and completed
+		///treatment last. The chart is read again before: an item with a mark that was not there when the user saw it is not added, and neither is one that ticks itself only
+		///then. The same holds under the prompts of a completed procedure: each is added only while it is still in the list, ticked, and as it was. A press while one is at work
+		///adds nothing.</summary>
 		public ObservationSaveResult Save(ObservationItems observationItems) {
 			Meth.NoCheckMiddleTierRole();
 			if(observationItems.IsSaving) {//a prompt of a completed procedure is open, and the button was pressed again
@@ -110,27 +112,32 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 				result.Error=Lans.g("Dictation","Patient not found.");
 				return result;
 			}
-			//With the planned procedure each completes: another one that matches as well is not what the user saw.
-			Dictionary<int,long> dictTicked=observationItems.ListItems.Where(x => x.IsTicked).ToDictionary(x => x.Id,x => x.ProcNumPlanned);
+			//As they are now, with the planned procedure each completes: another code or another planned procedure is not what the user saw.
+			Dictionary<int,string> dictTicked=observationItems.ListItems.Where(x => x.IsTicked).ToDictionary(x => x.Id,x => x.GetSaveKey());
 			observationItems.SetChartFacts(ChartFacts.FromPatientData(patientData));
-			foreach(ObservationItem item in observationItems.ListItems.Where(x => dictTicked.TryGetValue(x.Id,out long procNum) && (!x.IsTicked || x.ProcNumPlanned!=procNum)).ToList()) {
+			foreach(ObservationItem item in observationItems.ListItems.Where(x => dictTicked.TryGetValue(x.Id,out string? key) && (!x.IsTicked || x.GetSaveKey()!=key)).ToList()) {
 				observationItems.SetSaveError(item.Id,Lans.g("Dictation","The chart has changed. Look at this line again."));
 				result.CountFailed++;
 			}
-			List<ObservationItem> listItems=observationItems.ListItems.Where(x => x.IsTicked).OrderBy(x => x.SaveStep).ThenBy(x => x.Id).ToList();
+			//Copies: a prompt lets the user change the list, and what is saved and told of it afterwards is the line as it was.
+			List<ObservationItem> listItems=observationItems.ListItems.Where(x => x.IsTicked && dictTicked.ContainsKey(x.Id)).OrderBy(x => x.SaveStep).ThenBy(x => x.Id)
+				.Select(x => x.Copy()).ToList();
 			ProcedureEntry? procedureEntry=null;
 			foreach(ObservationItem item in listItems) {
+				if(!IsStillWanted(observationItems,item)) {
+					SetNotWanted(observationItems,item,result);
+					continue;
+				}
 				Procedure? procedure=null;
 				if(item.IsSetComplete) {
-					if(!SetComplete(item,patientData,result,out string error)) {
-						observationItems.SetSaveError(item.Id,error);
-						result.CountFailed++;
+					if(!SetComplete(item,patientData,result,() => IsStillWanted(observationItems,item),out string error)) {
+						if(observationItems.ListItems.Any(x => x.Id==item.Id)) {//else it was removed meanwhile, which is no failure
+							observationItems.SetSaveError(item.Id,error);
+							result.CountFailed++;
+						}
 						continue;
 					}
-					AddNoteLine(result,item,item.ProcNumPlanned);
-					ODException.SwallowAnyException(() => SecurityLogs.MakeLogEntry(EnumPermType.ProcEdit,observationItems.PatNum,GetLogText(item)));
-					observationItems.SetSaved(item.Id);
-					result.CountSaved++;
+					TakeSaved(observationItems,item,item.ProcNumPlanned,result);
 					continue;
 				}
 				try {
@@ -164,16 +171,13 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 					}
 					result.ListWarningTexts.Add(GetPlace(item)+": "+Lans.g("Dictation","added, but what follows an entry was not finished. Open the procedure and save it."));
 				}
-				AddNoteLine(result,item,procedure?.ProcNum??0);
-				ODException.SwallowAnyException(() => SecurityLogs.MakeLogEntry(EnumPermType.ProcEdit,observationItems.PatNum,GetLogText(item)));
+				TakeSaved(observationItems,item,procedure?.ProcNum??0,result);
 				if(item.IsMarkMissingToo) {
 					MarkMissingToo(item,observationItems.PatNum,result);
 				}
-				observationItems.SetSaved(item.Id);
-				result.CountSaved++;
 			}
 			if(result.ListProcNumsAdded.Count>0 || result.ListProcNumsSetComplete.Count>0) {
-				Signalods.SetInvalid(InvalidType.BillingList);
+				ODException.SwallowAnyException(() => Signalods.SetInvalid(InvalidType.BillingList));//what was saved is still to be told
 			}
 			return result;
 		}
@@ -191,6 +195,43 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 			}
 			ODException.SwallowAnyException(() => SecurityLogs.MakeLogEntry(EnumPermType.ProcEdit,patNum,GetPlace(item)+", "+Lans.g("Dictation","marked missing")+", "
 				+Lans.g("Dictation","entered from dictation.")));
+		}
+
+		///<summary>Under a prompt of a completed procedure the user can remove a line, untick it or change it, and what is said meanwhile can correct it.</summary>
+		private static bool IsStillWanted(ObservationItems observationItems,ObservationItem item) {
+			ObservationItem? itemNow=observationItems.ListItems.FirstOrDefault(x => x.Id==item.Id);
+			return itemNow!=null && itemNow.IsTicked && itemNow.GetSaveKey()==item.GetSaveKey();
+		}
+
+		///<summary>One that was removed or unticked is what the user wants; one that changed otherwise is to be looked at.</summary>
+		private static void SetNotWanted(ObservationItems observationItems,ObservationItem item,ObservationSaveResult result) {
+			ObservationItem? itemNow=observationItems.ListItems.FirstOrDefault(x => x.Id==item.Id);
+			if(itemNow==null || itemNow.IsUntickedByHand) {
+				return;
+			}
+			observationItems.SetSaveError(item.Id,TextChangedMeanwhile);
+			result.CountFailed++;
+		}
+
+		private static string TextChangedMeanwhile {
+			get {
+				return Lans.g("Dictation","This line was changed while others were added. Look at it again.");
+			}
+		}
+
+		///<summary>It is on the chart: out of the list before anything else, so that nothing that fails here can have it added twice, or lose what was saved.</summary>
+		private void TakeSaved(ObservationItems observationItems,ObservationItem item,long procNum,ObservationSaveResult result) {
+			observationItems.SetSaved(item);
+			result.CountSaved++;
+			try {
+				AddNoteLine(result,item,procNum);
+			}
+			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
+				string place="";
+				ODException.SwallowAnyException(() => place=GetPlace(item)+": ");
+				result.ListWarningTexts.Add(place+Lans.g("Dictation","added, but its line for the visit's note could not be made."));
+			}
+			ODException.SwallowAnyException(() => SecurityLogs.MakeLogEntry(EnumPermType.ProcEdit,observationItems.PatNum,GetLogText(item)));
 		}
 
 		///<summary>The line of the visit's note for a finding: "#19 O: watch nineteen, incipient caries on the occlusal". Of dictated treatment, what was said of it, or "".</summary>

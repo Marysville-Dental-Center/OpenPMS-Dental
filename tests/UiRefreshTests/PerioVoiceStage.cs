@@ -113,6 +113,20 @@ namespace UiRefreshTests {
 			GetSession(formPerio).Tick();
 		}
 
+		///<summary>Said, and its answer waits for Answer.</summary>
+		public void SayAndHold(string text) {
+			_manualResetEventAnswers.Reset();
+			_queueTexts.Enqueue(text);
+			_stageRecorder!.Speak();
+		}
+
+		///<summary>Said, with something done in the middle of it.</summary>
+		public void SayAcross(FormPerio formPerio,string text,Action action) {
+			_queueTexts.Enqueue(text);
+			_stageRecorder!.SpeakAcross(action);
+			Pump(() => !GetSession(formPerio).HasUnanswered());
+		}
+
 		public void Answer() {
 			_manualResetEventAnswers.Set();
 		}
@@ -174,6 +188,14 @@ namespace UiRefreshTests {
 				LevelChanged?.Invoke(0.35f);
 				SamplesRecorded?.Invoke(new short[PhraseCutter.SAMPLE_RATE/5]);
 				SamplesRecorded?.Invoke(Enumerable.Range(0,PhraseCutter.SAMPLE_RATE/3).Select(x => (short)(x%2==0 ? 9000 : -9000)).ToArray());
+				SamplesRecorded?.Invoke(new short[PhraseCutter.SAMPLE_RATE]);
+			}
+			public void SpeakAcross(Action action) {
+				short[] samples=Enumerable.Range(0,PhraseCutter.SAMPLE_RATE/3).Select(x => (short)(x%2==0 ? 9000 : -9000)).ToArray();
+				SamplesRecorded?.Invoke(new short[PhraseCutter.SAMPLE_RATE/5]);
+				SamplesRecorded?.Invoke(samples);
+				action();
+				SamplesRecorded?.Invoke(samples);
 				SamplesRecorded?.Invoke(new short[PhraseCutter.SAMPLE_RATE]);
 			}
 			public void Pause() => IsPaused=true;

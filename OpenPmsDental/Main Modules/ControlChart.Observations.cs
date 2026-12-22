@@ -13,6 +13,7 @@ using System.Linq;
 using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Speech;
 using OpenPmsDentalBusiness.Speech.Charting;
 using SparksToothChart;
@@ -536,7 +537,12 @@ namespace OpenPmsDental {
 		private void Observations_Undo() {
 			_observationNotice="";
 			if(!_dictationHost!.IsObserving) {
-				Observations_FindExam()?.Undo();
+				DictatedExam? dictatedExam=Observations_FindExam();
+				dictatedExam?.Undo();
+				if(dictatedExam!=null && dictatedExam.Items.ListChangedAfterSaving.Count>0) {
+					_observationNotice=ObservationTexts.ChangedAfterSaving;
+					dictatedExam.Items.ClearChangedAfterSaving();
+				}
 				Observations_Show();
 				return;
 			}
@@ -669,8 +675,17 @@ namespace OpenPmsDental {
 			Cursor cursorBefore=Cursor;
 			Cursor=Cursors.WaitCursor;
 			try {
-				foreach(IChartLineSource chartLineSource in _listChartLineSources.Where(x => x.PatNum==patNum)) {
-					ChartLinesSaved chartLinesSaved=chartLineSource.Save(_provNumDictated,date);
+				foreach(IChartLineSource chartLineSource in _listChartLineSources.Where(x => x.PatNum==patNum).ToList()) {//a prompt can change the sources
+					ChartLinesSaved chartLinesSaved;
+					try {
+						chartLinesSaved=chartLineSource.Save(_provNumDictated,date);
+					}
+					catch(Exception ex) when(!(ex is OutOfMemoryException)) {
+						//The chart could not be read, so nothing of this source was saved. What another one saved is still told, and its lines go into the note.
+						ApiLog.Write("Dictation: lines were not added to the chart: "+ex.GetType().Name);//a database message can quote what was said
+						listMessages.Add(ObservationTexts.NotSaved);
+						continue;
+					}
 					if(chartLinesSaved.Error!="") {
 						listMessages.Add(chartLinesSaved.Error);
 					}

@@ -68,6 +68,7 @@ Treatment is not charted here: "three MO caries, plan composite" stays in the li
 | **Go on: Waiting for the rest** | You stopped in the middle ("existing crown on"). Say the rest |
 | A line **Not read**, with your words | Enter it by hand if it belongs on the chart. The line above it may be yellow: what was not understood could have changed it |
 | No code for a kind of work | Pick it with **Code**, or have it set once in [Setup > Dictation, Words](set-up-dictation.md#7-check-the-words-for-kinds-of-work) |
+| **On the chart already: correct it there** | You corrected, or took back, a line that was added before. The chart was not changed: correct it in Progress Notes or on the tooth chart |
 | Already on the chart | The same work is on that tooth. Tick it only if it is there twice |
 | **Slow** | The text comes later than you speak; nothing is lost |
 | The transcription computer is off, or busy with another program | The last words were not entered. The lines stay; start again later, or enter the rest by hand |

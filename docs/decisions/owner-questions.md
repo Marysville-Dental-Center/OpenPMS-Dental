@@ -3548,6 +3548,11 @@ builds them and listed here; the owner has not been asked, and may change any of
 - Treatment by voice (SCRIBE-4): "completed" with no planned procedure is recorded as Existing Current Provider, since the speaker did the work, and stays unbilled, marked
   and unticked; a planned procedure whose code or surfaces differ from what was said is completed only as planned, and only when someone ticks that; the
   fee stays the planned one, as the Chart's Set Complete leaves it.
+- Voice perio (SCRIBE-5b), after a review: changing an option of the chart (Ging Marg +, Triplets, the advance order, the direction), marking teeth skipped and loading the same exam
+  again are not positions: the tooth and side must be said after them. A value typed, a row or flag said right after it needs its tooth when the chart has gone on to
+  another side.
+- Observations and treatment (SCRIBE-2, SCRIBE-4), after a review: **Add to Chart** saves only the lines that were ticked when it was pressed and still are, unchanged; a line a person
+  unticked never ticks itself again.
 - Recorded visits (SCRIBE-8): drafts on and an announcement written are needed besides the consent text; "Did everyone agree?" waits 2 minutes, then
   the recording is deleted (a setting); another patient opened pauses the recording after 1 minute without an answer (a setting); after the Yes, a
   lost microphone or a full disk keeps and sends what was recorded; a "No" from the room is not recorded as the patient's decline; speech in

@@ -421,11 +421,13 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 				return;
 			}
 			if(phraseQueueEnd==PhraseQueueEnd.Finished) {
-				RunHeld(long.MaxValue);
-				OnFinished();
-				if(ReferenceEquals(recording,_recording)) {
-					End(recording.EndText);
-				}
+				Guard(() => {
+					RunHeld(long.MaxValue);
+					OnFinished();
+					if(ReferenceEquals(recording,_recording)) {
+						End(recording.EndText);
+					}
+				});
 				return;
 			}
 			recording.IsCutShort=true;//the phrase that ended it was not entered
@@ -449,14 +451,14 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		private protected void End(string endText) {
 			Recording? recording=_recording;
 			if(recording!=null && (recording.IsCutShort || HasUnanswered())) {
-				OnWordsLost();
+				Finally(OnWordsLost);
 				endText=(endText+" "+PerioVoiceTexts.LastWordsLost).Trim();
 			}
 			_recording=null;
 			_listHeld.Clear();
 			_dateTimeFlush=null;
 			_dateTimeResume=null;
-			OnEnded();
+			Finally(OnEnded);
 			State=PerioVoiceState.Off;
 			EndText=endText;
 			if(recording!=null) {
@@ -619,8 +621,12 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			if(isWaiting || _listHeld.Count>0) {
 				_listHeld.Add(new Held(action,sample));
 			}
-			else if(funcNow==null || !funcNow()) {
-				action();
+			else {
+				Guard(() => {
+					if(funcNow==null || !funcNow()) {
+						action();
+					}
+				});
 			}
 			RaiseChanged();
 		}
@@ -651,7 +657,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 				isWaiting=recording.IsPhraseAtPress || recording.ListUnanswered.Count>0;
 			}
 			if(!isWaiting) {
-				RunHeld(long.MaxValue);
+				Guard(() => RunHeld(long.MaxValue));
 				RaiseChanged();
 			}
 		}
@@ -662,7 +668,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			if(!ReferenceEquals(recording,_recording)) {
 				return;//it ended meanwhile
 			}
-			try {
+			Guard(() => {
 				long end=TakeAnswered(recording,phraseHeard.Phrase);
 				BeforeHeard();
 				RunHeld(phraseHeard.Phrase.SpeechStart);
@@ -672,14 +678,32 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 				ReadPhrase(phraseHeard,end);
 				RunHeldIfFree();
 				RaiseChanged();
+			});
+		}
+
+		///<summary>Everything that enters goes through here, whether a phrase, a button, the timer or the end asked for it: a chart that fails (the database, for one, as a tooth
+		///is skipped) ends the charting with its reason, and never throws out of a click or the window's timer.</summary>
+		private void Guard(Action action) {
+			try {
+				action();
 			}
 			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
 				//A part of a phrase may have been entered: nothing more may come, and the operator is told.
 				Log("Voice charting failed: "+ex.GetType().Name);
-				OnWordsLost();
+				Finally(OnWordsLost);
 				if(_recording!=null) {
 					End(TextFailed);
 				}
+			}
+		}
+
+		///<summary>What the session does as it ends must not keep it from ending: what made it fail can fail again.</summary>
+		private void Finally(Action action) {
+			try {
+				action();
+			}
+			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
+				Log("Voice charting failed as it ended: "+ex.GetType().Name);
 			}
 		}
 
@@ -716,10 +740,16 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 				MicrophoneOpened?.Invoke();
 			}
 			RunHeldIfFree();
+			if(_recording==null) {
+				return;//a button that waited ended it
+			}
 			if(HasUnanswered()) {
 				recording.DateTimeQuiet=dateTimeNow;
 			}
-			OnTick(dateTimeNow-recording.DateTimeQuiet);
+			Guard(() => OnTick(dateTimeNow-recording.DateTimeQuiet));
+			if(_recording==null) {
+				return;
+			}
 			if(_timeSpanIdle>TimeSpan.Zero && IsIdleCounted && dateTimeNow-_dateTimeEntered>=_timeSpanIdle) {
 				OnIdle();
 				State=PerioVoiceState.Listening;

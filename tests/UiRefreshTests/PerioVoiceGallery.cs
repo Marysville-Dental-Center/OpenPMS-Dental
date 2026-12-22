@@ -102,7 +102,23 @@ namespace UiRefreshTests {
 				stage.StartWorn(form);
 				DeleteExam(form);
 			}),
+			("18-ging-marg-plus",(stage,form) => {
+				PressGingMargPlus(form);
+				stage.Start(form);
+				stage.Say(form,"tooth 14 facial 3 2 3","recession 2 2 1");
+			}),
+			("19-option-changed",(stage,form) => {
+				stage.Start(form);
+				stage.Say(form,"tooth 14 facial 3 2 3");
+				PressGingMargPlus(form);
+			}),
 		};
+
+		private static void PressGingMargPlus(FormPerio formPerio) {
+			OpenPmsDental.UI.CheckBox checkGingMarg=(OpenPmsDental.UI.CheckBox)typeof(FormPerio).GetField("checkGingMarg",BindingFlags.Instance|BindingFlags.NonPublic)!.GetValue(formPerio)!;
+			checkGingMarg.Checked=true;
+			typeof(FormPerio).GetMethod("checkGingMarg_CheckedChanged",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(formPerio,new object?[] { null,EventArgs.Empty });
+		}
 
 		///<summary>The next picture is of the exams as they were.</summary>
 		private static void DeleteExam(FormPerio formPerio) {

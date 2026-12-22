@@ -77,6 +77,12 @@ namespace UiRefreshTests {
 				x.Start();
 				x.Say("crown on fourteen","crown on fifteen","undo");
 			}),
+			("tab-corrected-after-adding",x => {
+				x.Start();
+				x.Say("crown on fourteen");
+				typeof(ObservationItems).GetMethod("SetSaved",FLAGS)!.Invoke(x.Session.Exam!.Items,new object[] { x.Session.Exam.Items.ListItems[0] });//as Add to Chart leaves the list
+				x.Say("crown on five","undo","undo");
+			}),
 			("tab-paused",x => {
 				x.Start();
 				x.Say("crown on fourteen");

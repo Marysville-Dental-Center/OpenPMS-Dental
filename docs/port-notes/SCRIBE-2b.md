@@ -38,6 +38,10 @@ The sound of a phrase is in memory only. What is said is on the screen only: nev
 - **A log off that cannot ask** forgets the lines. The same user is told what they were at the next log on, once, while the program runs; nothing is on a disk.
 - **A recording of the exam** goes into the list of its own patient only, in its Chart, after **Add to List**. Its job is closed once every line of the list is added or removed;
   thrown away, it stays in Dictations.
+- **Add to Chart** saves the lines that were ticked when it was pressed and still are, as they were ([SCRIBE-2](SCRIBE-2.md)). A line that ticks itself as the chart is read again
+  waits for the next press, and one a person unticked is never ticked again but by a person. When the chart cannot be read a message says so and the lines stay; what was saved,
+  and the lines for the note, are told whatever fails after it.
+- **A correction or "undo" said of a line that is on the chart by then** changes nothing there. The panel says so at once ("On the chart already: correct it there"), and not "Taken back".
 
 ## What waits, on the tooth chart
 
@@ -102,9 +106,10 @@ BondedRetainer, ScalingRootPlaning.
 ## Tests
 
 - `tests/SpeechReaderTests`: `ObservationSessionTests` (late answers, another patient in the middle of a phrase, lost phrases, words that wait, pause, the computer off, the prompt heard back),
-  `ConditionLossTests.BridgesByMaterial_NothingWrong`, `WorkCodeTableTests` (the matcher and the page on a made-up practice).
+  a list that fails behind a phrase, a button, the timer and the end, `ConditionLossTests.BridgesByMaterial_NothingWrong`, `WorkCodeTableTests` (the matcher and the page on a made-up practice).
 - `tests/OpenPmsApiTests`: `ObservationHostTests` (the worn buttons, one recorder at a time with a note and with perio, the exam's job and its list, the log off), `DictationSetupGallery` (Words).
-- `tests/FB2Tests/ObservationsTabTests` (scratch database): the real Chart with the tab; the rows compared with those of its own buttons; leaving, refreshing, the note, and what waits in no picture.
+- `tests/FB2Tests/ObservationsTabTests` (scratch database): the real Chart with the tab; the rows compared with those of its own buttons; leaving, refreshing, the note, and what waits in no picture;
+  lines that tick themselves, are unticked by hand or corrected after they were added; a database that refuses.
 - `tests/ToothChartImageTests/PendingTests`: half strength on the screen of both engines, and nothing in a picture.
 - `tests/UiRefreshTests/ObservationsGallery` (opt-in, `OPMS_OBSERVATIONS_GALLERY`): every state at 100% and 150% and in a small window, with a check that nothing is cut or covered. In a session without a
   display WPF draws no 3D, and the pictures show the Simple 2D tooth chart.

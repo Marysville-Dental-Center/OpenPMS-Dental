@@ -51,10 +51,12 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 		///<summary>Keeps what the change would show as the line's reason, and passes the rest on to the Chart.</summary>
 		private sealed class ReasonUi:IProcStatusChangeUi {
 			private readonly IProcStatusChangeUi _iProcStatusChangeUi;
+			private readonly Func<bool> _funcIsStillWanted;
 			public readonly List<string> ListReasons=new List<string>();
 
-			public ReasonUi(IProcStatusChangeUi iProcStatusChangeUi) {
+			public ReasonUi(IProcStatusChangeUi iProcStatusChangeUi,Func<bool> funcIsStillWanted) {
 				_iProcStatusChangeUi=iProcStatusChangeUi;
+				_funcIsStillWanted=funcIsStillWanted;
 			}
 
 			public void Show(string text) {
@@ -67,6 +69,9 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 
 			public void Changing(Procedure procedureNew,Procedure procedureOld) {
 				_iProcStatusChangeUi.Changing(procedureNew,procedureOld);
+				if(!_funcIsStillWanted()) {
+					throw new ODException(TextChangedMeanwhile);//right before it is saved
+				}
 			}
 
 			public void Completed(List<string> listProcCodes,long patNum) {
@@ -75,10 +80,11 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 		}
 
 		///<summary>Sets the planned procedure of the item complete, as the Chart does for one selected procedure. False, and nothing is changed, with the reason. True with a warning
-		///when it is complete and something after it failed: tried again it would be done twice.</summary>
-		private bool SetComplete(ObservationItem item,PatientData patientData,ObservationSaveResult result,out string error) {
+		///when it is complete and something after it failed: tried again it would be done twice. funcIsStillWanted: the line is as it was, asked again after every prompt before the
+		///change.</summary>
+		private bool SetComplete(ObservationItem item,PatientData patientData,ObservationSaveResult result,Func<bool> funcIsStillWanted,out string error) {
 			error="";
-			ReasonUi reasonUi=new ReasonUi(_iProcStatusChangeUi!);
+			ReasonUi reasonUi=new ReasonUi(_iProcStatusChangeUi!,funcIsStillWanted);
 			Procedure procedureMatched=item.ProcedurePlanned!;
 			string procCode=ProcedureCodes.GetStringProcCode(procedureMatched.CodeNum,doThrowIfMissing:false);
 			try {

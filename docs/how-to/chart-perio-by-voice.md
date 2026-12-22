@@ -26,6 +26,9 @@ button again to stop. An exam added by mistake stays until you delete it, as any
 
 You can click, type and use the number pad while it listens. What you say goes on from the cell you clicked.
 
+After you change **Triplets**, **Ging Marg +**, the direction, the advance order or **Show previous exams**, say the tooth and side again: "tooth five facial three two three".
+The chart may be at another tooth than the one you read last.
+
 ## When it did not catch something
 
 Nothing more is entered until you say where you are. That way no reading lands on the wrong tooth.
@@ -73,6 +76,8 @@ No sound tells you that something was not entered, because the microphone would 
 | No sound from the microphone | Turn the microphone on, or choose it in **Setup > Dictation** |
 | The microphone was disconnected | Connect it and start again; look at the last readings |
 | Not entered: a window was open over the chart | Close that window, then say the tooth, its side and the readings |
+| Ging Marg + is ticked | Untick it, then say the tooth, its side and "recession two two one"; or say "plus" before each number |
+| Voice charting stopped: Open PMS could not enter what was heard | Look at the last readings and the skipped teeth, correct them by hand, and start again |
 | The chart does not show what was heard | Look at the framed places, correct them by hand, and start again |
 | Paused: nothing was charted for 5 minutes | **Resume**. The minutes are set for each computer in **Setup > Dictation**, [This Computer](set-up-dictation.md#4-choose-and-test-this-computers-microphone) |
 

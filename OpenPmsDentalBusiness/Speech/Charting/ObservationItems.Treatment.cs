@@ -195,12 +195,13 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 				item.SetDraftPlace(draftItem.ListTeeth,draftItem.Area);
 				item.Faults=draftItem.Faults;
 				item.IsOfRange=draftItem.IsRange;
+				item.IsDoneHere|=kind==ConditionKind.CompletedTreatment;//the speaker did the work (owner-questions.md, 2026-12-22)
 				if(kind==ConditionKind.MissingTooth || kind==ConditionKind.Finding) {
 					item.CodeNum=0;//a finding's is the practice's own code for one (ConditionCodes.GetForFinding)
 					item.CodeSource=WorkCodeSource.None;
 				}
 				item.Spoken=new SpokenCondition { Id=item.Id,StatementNum=statementNum,Kind=kind,ToothNum=item.ToothNum,Area=item.Area,Surfaces=item.Surfaces,
-					IsDoneHere=item.IsDoneHere,Doubts=doubts,Words=draftItem.Words!="" || kind!=ConditionKind.Finding ? draftItem.Words : draftItem.WordsQuoted };
+					IsDoneHere=draftItem.IsDoneHere,Doubts=doubts,Words=draftItem.Words!="" || kind!=ConditionKind.Finding ? draftItem.Words : draftItem.WordsQuoted };
 				_listItems.Add(item);
 				SplitTeeth(item);
 			}
@@ -268,8 +269,8 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 			_listDraftNotes.Clear();
 		}
 
-		private void SetDraftSaved(ObservationItem? item) {
-			if(item?.Draft!=null) {
+		private void SetDraftSaved(ObservationItem item) {
+			if(item.Draft!=null) {
 				_hashSetJobNumsSaved.Add(item.JobNum);
 			}
 		}
@@ -296,6 +297,9 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 		///<summary>Treatment planned, treatment done, existing work, a finding or a missing tooth.</summary>
 		public void SetKind(int id,ConditionKind conditionKind) {
 			ObservationItem item=EditDraft(id);
+			if((item.Kind==ConditionKind.CompletedTreatment)!=(conditionKind==ConditionKind.CompletedTreatment)) {
+				item.IsDoneHere=conditionKind==ConditionKind.CompletedTreatment || item.Draft!.IsDoneHere;
+			}
 			item.Kind=conditionKind;
 			item.Faults&=~TreatmentDraftFault.Kind;
 			item.ClearChoice();
@@ -647,9 +651,9 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 			return ObservationMark.NotPlanned;
 		}
 
-		///<summary>A charge is not ticked again by itself: not after a person unticked it, and not when the planned procedure is another than the one they ticked.</summary>
+		///<summary>A charge is not ticked any more when the planned procedure is another than the one it was ticked for.</summary>
 		private static bool IsChargeToBeSeen(ObservationItem item) {
-			return item.IsSetComplete && (item.IsUntickedByHand || (item.MarksSeen!=null && item.ProcNumPlanned!=item.ProcNumSeen));
+			return item.IsSetComplete && item.MarksSeen!=null && item.ProcNumPlanned!=item.ProcNumSeen;
 		}
 
 		private static void TakePlanned(ObservationItem item,Procedure procedure) {

@@ -21,8 +21,12 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public const string OtherPatient="Lines dictated for another patient wait. Go back to that patient first.";
 		public const string NothingRead="Nothing in this dictation could be put on the tooth chart.";
 		public const string LineGone="This line is not in the list any more.";
+		public const string NotSaved="The lines could not be added to the chart. They are still in the list: try again.";
 		public const string NoProvider="Choose who dictated the exam.";
 		public const string ChangedAfterSaving="A correction was said of a line that is on the chart already. It was not changed there: correct it in Progress Notes or on the tooth chart.";
+
+		///<summary>The same while it listens, to be read across the room.</summary>
+		public const string OnChartAlready="On the chart already: correct it there";
 
 		///<summary>Why a phrase gave no line, in a few words; the list has the words themselves.</summary>
 		public static string GetNotRead(ConditionNotReadReason reason) {

@@ -273,8 +273,7 @@ namespace OpenPmsDental
 		#region Methods - public
 		///<summary>Accepts button clicks from window rather than the usual keyboard entry.  All validation MUST be done before the value is sent here.  Only valid values are b,s,p,c,j,g,f,m,or period (.). Numbers entered using overload.</summary>
 		public void ButtonPressedLetter(string letter){
-			EnterLetterPressed(letter);
-			OperatorMoved?.Invoke(this,EventArgs.Empty);//SCRIBE-5b
+			DoForOperator(() => EnterLetterPressed(letter),GetBleedingFlagForLetter(letter)==BleedingFlags.None ? OperatorAct.Move : OperatorAct.Flag);//SCRIBE-5b
 		}
 
 		private void EnterLetterPressed(string letter){
@@ -298,8 +297,7 @@ namespace OpenPmsDental
 
 		///<summary>Accepts button clicks from window rather than the usual keyboard entry.  All validation MUST be done before the value is sent here.  Only valid values are numbers 0 through 19, and 101 to 109.</summary>
 		public void ButtonPressedNumber(int number){
-			EnterNumberPressed(number);
-			OperatorMoved?.Invoke(this,EventArgs.Empty);//SCRIBE-5b
+			DoForOperator(() => EnterNumberPressed(number),OperatorAct.Value);//SCRIBE-5b
 		}
 
 		private void EnterNumberPressed(int number){
@@ -939,7 +937,7 @@ namespace OpenPmsDental
 			PerioMeasures.SetSkipped(perioExamNum,_listSkippedTeeth);
 			selectedTeeth=new ArrayList();
 			Invalidate();
-			OperatorMoved?.Invoke(this,EventArgs.Empty);//SCRIBE-5b
+			OptionChosen?.Invoke(this,EventArgs.Empty);//SCRIBE-5b: no cell was chosen
 		}
 		#endregion Methods - public
 
@@ -1830,8 +1828,7 @@ namespace OpenPmsDental
 			if(!AllowPerioEdit) {
 				return;
 			}
-			EnterKeyDown(e);
-			OperatorMoved?.Invoke(this,EventArgs.Empty);//SCRIBE-5b
+			DoForOperator(() => EnterKeyDown(e),OperatorAct.Move);//SCRIBE-5b
 		}
 
 		private void EnterKeyDown(KeyEventArgs e)
@@ -2061,7 +2058,7 @@ namespace OpenPmsDental
 			}
 			base.OnMouseUp(e);
 			SelectOnMouseUp(e);
-			OperatorMoved?.Invoke(this,EventArgs.Empty);//SCRIBE-5b
+			RaiseOperatorMoved();//SCRIBE-5b
 		}
 
 		private void SelectOnMouseUp(MouseEventArgs e) {

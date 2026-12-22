@@ -343,7 +343,7 @@ namespace OpenPmsDentalBusiness.Speech.Readers {
 			if(reason!=PerioNotReadReason.None) {
 				return reason;
 			}
-			if(_state.ListLast.Count>0) {
+			if(_state.ListLast.Count>0 || _state.IsSubjectUnclear) {
 				return PerioNotReadReason.WhichTooth;//the chart is already there: one tooth on, or two?
 			}
 			PerioSite? perioSite=_state.IsAtEnd ? null : GetNextSide(Position!.Value);

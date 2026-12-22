@@ -125,6 +125,15 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			NoticeText=isRead || examAnswer.IsUndone ? ""
 				: examAnswer.IsLost ? ObservationTexts.NotCaughtOnce
 				: examAnswer.ListNotRead.Count>0 ? ObservationTexts.GetNotRead(examAnswer.ListNotRead[examAnswer.ListNotRead.Count-1].Reason) : "";
+			if(Exam!.Items.ListChangedAfterSaving.Count>0) {
+				//"No, fifteen", or "undo", of a line that was added meanwhile: the chart is as it was, and that must be seen now.
+				Exam.Items.ClearChangedAfterSaving();
+				_listIdsLast.Clear();
+				IsLastUndone=false;
+				IsLastEntered=false;
+				NoticeText=ObservationTexts.OnChartAlready;
+				NoteEntered();
+			}
 		}
 
 		private protected override void OnTick(TimeSpan timeSpanQuiet) {

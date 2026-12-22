@@ -82,6 +82,9 @@ treatment; work on the tooth of a finding in the same sentence; a teeth list and
   chart is not changed.
 - **B and F are one surface:** it is stored as the program does, B for a posterior and F for an anterior tooth. An O of an anterior tooth or an I of a posterior one is marked.
 
+**Ticks.** A line without a mark ticks itself; a new mark takes the tick away. A line a person unticked is never ticked again but by a person, whatever changes afterwards: the
+chart, the line itself, a correction by voice, an "undo" that takes it out and gives it back.
+
 **Codes.** In this order: the practice's saved choice; what its AutoCodes, procedure buttons and quick buttons *of that very name* decide, when all of them decide the
 same; none ("No code for 'Veneer'").
 
@@ -96,7 +99,8 @@ same; none ("No code for 'Veneer'").
 
 **Saving.** Missing teeth, then existing work, then findings, one after another, through `ToothInitials.SetValue` and `ChartModules.AddProcHelper` with
 `AddProcSetCompleteHelper`, the methods the Chart's buttons use. The chart is read again first: an item with a mark the user has not seen stays. One that fails stays with
-its reason (never a database message, which can quote values) and the others are saved. One that was inserted before something after it failed counts as added, with a
+its reason (never a database message, which can quote values) and the others are saved. Only a line that was ticked when **Add to Chart** was pressed is saved, and only while it
+is still ticked and as it was: one whose mark goes as the chart is read again ticks itself, and waits for the next press. One that was inserted before something after it failed counts as added, with a
 warning, so that it is not added twice.
 
 - **Permissions** are the Chart's: it asks for none to enter Existing Other, Existing Current Provider, a condition or a missing tooth.

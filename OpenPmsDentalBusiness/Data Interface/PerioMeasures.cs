@@ -84,29 +84,33 @@ namespace OpenPmsDentalBusiness{
 			return Crud.PerioMeasureCrud.Sync(listPerioMeasuresNew,listPerioMeasuresOld);
 		}
 
-		///<summary>For the current exam, clears existing skipped teeth and resets them to the specified skipped teeth. The ArrayList valid values are 1-32 int.</summary>
+		///<summary>Makes the specified teeth (1-32) the skipped teeth of the exam. Only what differs is written: the teeth to add in one statement, then the rows to take out in
+		///one. Deleting them all first, as this did, lost every skipped tooth of the exam when the inserts after it failed (the table has no transactions). Between two
+		///statements that do not both succeed, a tooth is skipped too many, never all of them too few.</summary>
 		public static void SetSkipped(long perioExamNum,List<int> listSkippedTeeth) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),perioExamNum,listSkippedTeeth);
 				return;
 			}
-			//for(int i=0;i<skippedTeeth.Count;i++){
-			//MessageBox.Show(skippedTeeth[i].ToString());
-			//}
-			//first, delete all skipped teeth for this exam
-			string command = "DELETE from periomeasure WHERE "
-				+"PerioExamNum = "+perioExamNum.ToString()+" "
-				+"AND SequenceType = '"+POut.Long((int)PerioSequenceType.SkipTooth)+"'";
-			Db.NonQ(command);
-			//then add the new ones in one at a time.
-			PerioMeasure perioMeasure;
+			string command="SELECT * FROM periomeasure WHERE PerioExamNum = "+POut.Long(perioExamNum)
+				+" AND SequenceType = "+POut.Long((int)PerioSequenceType.SkipTooth)
+				+" ORDER BY PerioMeasureNum";
+			List<PerioMeasure> listPerioMeasuresOld=Crud.PerioMeasureCrud.SelectMany(command);
 			//There should only be one periomeasure entry per skipped tooth.
-			List<int> listDistinctTeeth=listSkippedTeeth.Distinct().ToList();
-			for(int i=0;i<listDistinctTeeth.Count;i++) {
-				perioMeasure=new PerioMeasure();
+			List<int> listTeethToAdd=listSkippedTeeth.Distinct().ToList();
+			List<PerioMeasure> listPerioMeasuresToDelete=new List<PerioMeasure>();
+			for(int i=0;i<listPerioMeasuresOld.Count;i++) {
+				bool isRight=listPerioMeasuresOld[i].ToothValue==1 && listTeethToAdd.Remove(listPerioMeasuresOld[i].IntTooth);
+				if(!isRight) {
+					listPerioMeasuresToDelete.Add(listPerioMeasuresOld[i]);
+				}
+			}
+			List<PerioMeasure> listPerioMeasuresNew=new List<PerioMeasure>();
+			for(int i=0;i<listTeethToAdd.Count;i++) {
+				PerioMeasure perioMeasure=new PerioMeasure();
 				perioMeasure.PerioExamNum=perioExamNum;
 				perioMeasure.SequenceType=PerioSequenceType.SkipTooth;
-				perioMeasure.IntTooth=listDistinctTeeth[i];
+				perioMeasure.IntTooth=listTeethToAdd[i];
 				perioMeasure.ToothValue=1;
 				perioMeasure.MBvalue=-1;
 				perioMeasure.Bvalue=-1;
@@ -114,8 +118,14 @@ namespace OpenPmsDentalBusiness{
 				perioMeasure.MLvalue=-1;
 				perioMeasure.Lvalue=-1;
 				perioMeasure.DLvalue=-1;
-				Insert(perioMeasure);
+				listPerioMeasuresNew.Add(perioMeasure);
 			}
+			InsertMany(listPerioMeasuresNew);
+			if(listPerioMeasuresToDelete.Count==0) {
+				return;
+			}
+			command="DELETE FROM periomeasure WHERE PerioMeasureNum IN ("+string.Join(",",listPerioMeasuresToDelete.Select(x => POut.Long(x.PerioMeasureNum)))+")";
+			Db.NonQ(command);
 		}
 
 		///<summary>Used in FormPerio.Add_Click. For the specified exam, gets a list of all skipped teeth. The ArrayList valid values are 1-32 int.</summary>
