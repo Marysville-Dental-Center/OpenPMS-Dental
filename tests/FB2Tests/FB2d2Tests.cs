@@ -84,8 +84,9 @@ namespace FB2Tests {
 			string save=GetMethod(source,"private void butSave_Click(");
 			int indexCheck=save.IndexOf("BesideProgram_IsPlanUnchangedElsewhere()",StringComparison.Ordinal);
 			Assert.IsTrue(indexCheck>0,"the check is in Save");
-			Assert.IsTrue(indexCheck<save.IndexOf("InsPlans.Update(",StringComparison.Ordinal),"before anything is written");
-			Assert.AreEqual(2,Count(source,"BesideProgram_KeepPlanStamp();"),"at Load and when a plan is picked from the list");
+			//BUGS-INSURANCE: the plan is written by InsPlanEditSave, which Save calls; once written, its own new stamp is kept.
+			Assert.IsTrue(indexCheck<save.IndexOf("insPlanEditSave.Save()",StringComparison.Ordinal),"before anything is written");
+			Assert.AreEqual(3,Count(source,"BesideProgram_KeepPlanStamp();"),"at Load, when a plan is picked from the list and after the plan is saved");
 		}
 
 		private static int Count(string source,string text) {

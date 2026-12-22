@@ -285,7 +285,7 @@ namespace OpenPmsDental{
 					g.DrawString(text,fontSubHeading,Brushes.Black,center-g.MeasureString(text,fontSubHeading).Width/2,yPos);
 				}
 				if(!string.IsNullOrEmpty(textCarrierNot.Text)) {
-					text="Carrier Not Like: "+textCarrier.Text;
+					text="Carrier Not Like: "+textCarrierNot.Text;
 					yPos+=(int)g.MeasureString(text,fontHeading).Height;
 					g.DrawString(text,fontSubHeading,Brushes.Black,center-g.MeasureString(text,fontSubHeading).Width/2,yPos);
 				}

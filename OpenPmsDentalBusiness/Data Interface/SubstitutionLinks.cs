@@ -124,17 +124,23 @@ namespace OpenPmsDentalBusiness{
 			return false;
 		}
 
-		///<summary>Inserts a copy of all of the planNumOld SubstitutionLinks with the planNumNew. This should be done every time a new insplan gets created
-		///and you want to maintain the SubstitutionLink of the old insplan.</summary>
-		public static void CopyLinksToNewPlan(long planNumNew,long planNumOld) {
+		///<summary>Inserts a copy of each of the SubstitutionLinks for planNumNew, a plan just created from the plan they belong to, whose own rows are
+		///left as they are.</summary>
+		public static void InsertForNewPlan(long planNumNew,List<SubstitutionLink> listSubstitutionLinks) {
 			Meth.NoCheckMiddleTierRole();
-			//Get a list of the sub links of the old insplan. After the foreach loop below, this list will no longer contain the sub links for the old insplan.
-			List<SubstitutionLink> listSubstitutionLinksOfOldPlan=SubstitutionLinks.GetAllForPlans(planNumOld);
-			for(int i=0;i<listSubstitutionLinksOfOldPlan.Count;i++) {
-				//Only change the old planNum with the new planNum. Insert will "create" a new SubstitutionLink with a new primary key. 
-				listSubstitutionLinksOfOldPlan[i].PlanNum=planNumNew;
+			if(listSubstitutionLinks.Count==0) {
+				return;
 			}
-			InsertMany(listSubstitutionLinksOfOldPlan);
+			List<SubstitutionLink> listSubstitutionLinksNew=new List<SubstitutionLink>();
+			for(int i=0;i<listSubstitutionLinks.Count;i++) {
+				SubstitutionLink substitutionLink=new SubstitutionLink();
+				substitutionLink.PlanNum=planNumNew;
+				substitutionLink.CodeNum=listSubstitutionLinks[i].CodeNum;
+				substitutionLink.SubstitutionCode=listSubstitutionLinks[i].SubstitutionCode;
+				substitutionLink.SubstOnlyIf=listSubstitutionLinks[i].SubstOnlyIf;
+				listSubstitutionLinksNew.Add(substitutionLink);
+			}
+			InsertMany(listSubstitutionLinksNew);
 		}
 
 		///<summary></summary>

@@ -210,7 +210,11 @@ namespace OpenPmsDentalBusiness {
 				&& insPlanA.InsPlansZeroWriteOffsOnFreqOrAgingOverride==insPlanB.InsPlansZeroWriteOffsOnFreqOrAgingOverride
 				&& insPlanA.InsPlansZeroWriteOffsOnAnnualMaxOverride==insPlanB.InsPlansZeroWriteOffsOnAnnualMaxOverride
 				&& insPlanA.PerVisitPatAmount==insPlanB.PerVisitPatAmount
-				&& insPlanA.PerVisitInsAmount==insPlanB.PerVisitInsAmount)
+				&& insPlanA.PerVisitInsAmount==insPlanB.PerVisitInsAmount
+				&& (insPlanA.RxBIN??"")==(insPlanB.RxBIN??"")//null in a plan object not read from the database
+				&& (insPlanA.CanadianDiagnosticCode??"")==(insPlanB.CanadianDiagnosticCode??"")
+				&& (insPlanA.CanadianInstitutionCode??"")==(insPlanB.CanadianInstitutionCode??"")
+				&& (insPlanA.SopCode??"")==(insPlanB.SopCode??""))
 				//When adding a field here, send a task to Web Enhancements so they can update Insurance Plan Information Fields with changes that trigger
 				//a new plan.
 			{
@@ -888,6 +892,11 @@ namespace OpenPmsDentalBusiness {
 					0,
 					listInsPlans[i].GroupNum+" - "+listInsPlans[i].GroupName);
 			}
+			if(newInsPlanType!="" || !enableBlueBook) {
+				//Only category percentage plans that use the blue book have blue book rows. Rows left behind are other plans' estimates too: the blue book
+				//looks them up by carrier and carrier group.
+				InsBlueBooks.DeleteByPlanNums(listInsPlanNums.ToArray());
+			}
 			return Db.NonQ(command);
 		}
 
@@ -1352,6 +1361,59 @@ namespace OpenPmsDentalBusiness {
 			InsVerifies.DeleteByFKey(insPlan.PlanNum,VerifyTypes.InsuranceBenefit);
 		}
 
+		///<summary>Delete, then brings the plans of the appointments of every patient the plan covered up to date. They are found first: once the
+		///coverage is deleted nothing says whom it covered. Throws as Delete does.</summary>
+		public static void DeleteAndUpdateAppts(InsPlan insPlan) {
+			Meth.NoCheckMiddleTierRole();
+			List<InsSub> listInsSubs=InsSubs.GetListForPlanNum(insPlan.PlanNum);
+			List<PatPlan> listPatPlans=PatPlans.GetListByInsSubNums(listInsSubs.Select(x => x.InsSubNum).ToList());
+			Delete(insPlan);
+			Appointments.UpdateInsPlansForPats(listPatPlans.Select(x => x.PatNum).ToList());
+		}
+
+		///<summary>Merges each of the plans into insPlanInto, one after the other, and logs what was merged. While it runs, the preference
+		///InsPlanMergeInProgress names this computer, so that no other one merges; however it ends, the preference is cleared. A failure stops it: the
+		///plans merged until then stay merged and the result has the exception.</summary>
+		public static InsPlanMergeResult Merge(List<InsPlan> listInsPlans,InsPlan insPlanInto) {
+			Meth.NoCheckMiddleTierRole();
+			InsPlanMergeResult insPlanMergeResult=new InsPlanMergeResult();
+			try {
+				Prefs.UpdateStringNoCache(PrefName.InsPlanMergeInProgress,ODEnvironment.MachineName);
+				for(int i=0;i<listInsPlans.Count;i++) {
+					if(listInsPlans[i].PlanNum==insPlanInto.PlanNum) {
+						continue;//already correct
+					}
+					ChangeReferences(listInsPlans[i].PlanNum,insPlanInto);
+					Benefits.DeleteForPlan(listInsPlans[i].PlanNum);
+					try {
+						Delete(listInsPlans[i],canDeleteInsSub:false);
+					}
+					catch(ApplicationException ex) {
+						insPlanMergeResult.ListErrors.Add(ex.Message);
+						SecurityLogs.MakeLogEntry(EnumPermType.InsPlanEdit,0,
+							Lans.g("FormInsPlans","InsPlan Combine delete validation failed.  Plan was not deleted."),
+							listInsPlans[i].PlanNum,listInsPlans[i].SecDateTEdit);
+						//Since we already deleted/changed all of the other dependencies, 
+						//we should continue in making the Securitylog entry and cleaning up. 
+					}
+					insPlanMergeResult.ListPlanNumsMerged.Add(listInsPlans[i].PlanNum);
+				}
+			}
+			catch(Exception ex) {
+				insPlanMergeResult.ExceptionStopped=ex;
+			}
+			finally {
+				Prefs.UpdateStringNoCache(PrefName.InsPlanMergeInProgress,"");
+			}
+			if(insPlanMergeResult.ListPlanNumsMerged.Count>0) {
+				string logText=Lans.g("FormInsPlans","Merged")+" "
+					+string.Join(", ",insPlanMergeResult.ListPlanNumsMerged.Select(x => RecordReferenceText.Of(RecordKind.InsPlan,x)))+" "
+					+Lans.g("FormInsPlans","into")+" "+RecordReferenceText.Of(RecordKind.InsPlan,insPlanInto.PlanNum);//NAMES-2
+				SecurityLogs.MakeLogEntry(EnumPermType.InsPlanMerge,0,logText);
+			}
+			return insPlanMergeResult;
+		}
+
 		/// <summary>This changes PlanNum in every place in database where it's used.  It also deletes benefits for the old planNum.</summary>
 		public static void ChangeReferences(long planNum,InsPlan insPlanToMergeTo) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
@@ -1375,6 +1437,8 @@ namespace OpenPmsDentalBusiness {
 			for(int i = 0;i<listBenefits.Count;i++) {
 				InsEditLogs.MakeLogEntry(null,listBenefits[i],InsEditLogType.Benefit,Security.CurUser.UserNum);
 			}
+			//insplanpreference.PlanNum, the overrides the kept plan has none of its own for
+			InsPlanPreferences.MoveToMergedPlan(planNum,planNumTo);
 			//CLAIMS-MOVE-9 (G8): with the claims area served, claim, claimproc and etrans move through reassignClaimReferences (Plan) after the rest.
 			bool isClaimsAreaServed=ClaimsOutsideRouted.IsServedNow();
 			if(!isClaimsAreaServed) {

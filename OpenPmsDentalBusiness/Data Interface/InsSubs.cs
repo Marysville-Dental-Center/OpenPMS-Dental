@@ -252,6 +252,15 @@ namespace OpenPmsDentalBusiness{
 			Crud.InsSubCrud.Delete(insSubNum);
 		}
 
+		///<summary>Delete, then brings the plans of the appointments of every patient the subscription covered up to date. They are found first: once it is
+		///deleted nothing says whom it covered. Throws as Delete does.</summary>
+		public static void DeleteAndUpdateAppts(long insSubNum) {
+			Meth.NoCheckMiddleTierRole();
+			List<PatPlan> listPatPlans=PatPlans.GetListByInsSubNums(new List<long> { insSubNum });
+			Delete(insSubNum);
+			Appointments.UpdateInsPlansForPats(listPatPlans.Select(x => x.PatNum).ToList());
+		}
+
 		///<summary>Returns true if any PatPlans exist for this InsSub.</summary>
 		public static bool ExistPatPlans(long insSubNum){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
@@ -333,19 +342,16 @@ namespace OpenPmsDentalBusiness{
 			return Crud.InsSubCrud.SelectMany(command);
 		}
 
-		///<summary>Only used once.  Gets a count of subscribers from the database that have the specified plan. Used to display in the insplan window.  The returned count never includes the inssub that we're viewing.</summary>
-		public static int GetSubscriberCountForPlan(long planNum,bool isExcludedSub) {
+		///<summary>Gets a count of subscribers from the database that have the specified plan. Used to display in the insplan window and to decide whether others share the plan.  The returned count never includes insSubNumExclude, the inssub that we're viewing, whether it is on this plan or, when the plan was picked from the list, still on another one.</summary>
+		public static int GetSubscriberCountForPlan(long planNum,long insSubNumExclude) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetInt(MethodBase.GetCurrentMethod(),planNum,isExcludedSub);
+				return Meth.GetInt(MethodBase.GetCurrentMethod(),planNum,insSubNumExclude);
 			}
 			string command="SELECT COUNT(inssub.InsSubNum) "
 				+"FROM inssub "
-				+"WHERE inssub.PlanNum="+POut.Long(planNum)+" ";
-			int retVal=PIn.Int(Db.GetCount(command));
-			if(isExcludedSub) {
-				retVal=Math.Max(retVal-1,0);
-			}
-			return retVal;
+				+"WHERE inssub.PlanNum="+POut.Long(planNum)+" "
+				+"AND inssub.InsSubNum !="+POut.Long(insSubNumExclude);
+			return PIn.Int(Db.GetCount(command));
 		}
 
 		///<summary>Only used when there are more than 10,000 subscribers.  Gets a list of subscriber names from the database that have the specified plan. Used to display in the insplan window.  The returned list never includes the inssub that we're viewing.</summary>

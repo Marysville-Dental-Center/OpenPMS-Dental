@@ -12321,6 +12321,9 @@ HAVING cnt>1";
 			}
 			string command="";
 			if(planType=="Percentage") {
+				//Only category percentage plans have blue book rows, and no plan is one after this.
+				command="DELETE insbluebook FROM insbluebook INNER JOIN insplan ON insplan.PlanNum=insbluebook.PlanNum WHERE insplan.PlanType=''";
+				Db.NonQ(command);
 				command="UPDATE insplan SET PlanType='p' WHERE PlanType=''";
 			}
 			else{//"Category"

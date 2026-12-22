@@ -1853,6 +1853,25 @@ namespace OpenPmsDentalBusiness {
 			return Tooth.DisplayToothList(benefit.ToothRange);
 		}
 
+		///<summary>True when the benefit as edited differs from the one that was read.</summary>
+		public static bool IsChanged(Benefit benefitNew,Benefit benefitOld) {
+			Meth.NoCheckMiddleTierRole();
+			return benefitNew.PlanNum != benefitOld.PlanNum
+				|| benefitNew.PatPlanNum != benefitOld.PatPlanNum
+				|| benefitNew.CovCatNum != benefitOld.CovCatNum
+				|| benefitNew.BenefitType != benefitOld.BenefitType
+				|| benefitNew.Percent != benefitOld.Percent
+				|| benefitNew.MonetaryAmt != benefitOld.MonetaryAmt
+				|| benefitNew.TimePeriod != benefitOld.TimePeriod
+				|| benefitNew.QuantityQualifier != benefitOld.QuantityQualifier
+				|| benefitNew.Quantity != benefitOld.Quantity
+				|| benefitNew.CodeNum != benefitOld.CodeNum
+				|| benefitNew.CoverageLevel != benefitOld.CoverageLevel
+				|| benefitNew.CodeGroupNum != benefitOld.CodeGroupNum
+				|| benefitNew.TreatArea != benefitOld.TreatArea
+				|| (benefitNew.ToothRange??"") != (benefitOld.ToothRange??"");
+		}
+
 		///<summary>Used in FormInsPlan to sych database with changes user made to the benefit list for a plan.  
 		///Must supply an old list for comparison.  Only the differences are saved.</summary>
 		public static void UpdateList(List<Benefit> listBenefitsOld,List<Benefit> listBenefitsNew){
@@ -1875,21 +1894,7 @@ namespace OpenPmsDentalBusiness {
 					continue;
 				}
 				//benefit was found with matching benefitNum, so check for changes
-				if(benefitNew.PlanNum != listBenefitsOld[i].PlanNum
-					|| benefitNew.PatPlanNum != listBenefitsOld[i].PatPlanNum
-					|| benefitNew.CovCatNum != listBenefitsOld[i].CovCatNum
-					|| benefitNew.BenefitType != listBenefitsOld[i].BenefitType
-					|| benefitNew.Percent != listBenefitsOld[i].Percent
-					|| benefitNew.MonetaryAmt != listBenefitsOld[i].MonetaryAmt
-					|| benefitNew.TimePeriod != listBenefitsOld[i].TimePeriod
-					|| benefitNew.QuantityQualifier != listBenefitsOld[i].QuantityQualifier
-					|| benefitNew.Quantity != listBenefitsOld[i].Quantity
-					|| benefitNew.CodeNum != listBenefitsOld[i].CodeNum
-					|| benefitNew.CoverageLevel != listBenefitsOld[i].CoverageLevel
-					|| benefitNew.CodeGroupNum != listBenefitsOld[i].CodeGroupNum
-					|| benefitNew.TreatArea != listBenefitsOld[i].TreatArea
-					|| (benefitNew.ToothRange??"") != (listBenefitsOld[i].ToothRange??""))
-				{
+				if(IsChanged(benefitNew,listBenefitsOld[i])) {
 					Benefits.Update(benefitNew,listBenefitsOld[i]); //logging taken care of in update
 				}
 			}
@@ -1973,7 +1978,7 @@ namespace OpenPmsDentalBusiness {
 			command ="DELETE FROM benefit WHERE PlanNum="+POut.Long(planNum);
 			Db.NonQ(command);
 			//Security.CurUser.UserNum gets set on MT by the DtoProcessor so it matches the user from the client WS.
-			for(int i=0;0<listBenefits.Count;i++){
+			for(int i=0;i<listBenefits.Count;i++){
 				InsEditLogs.MakeLogEntry(null,listBenefits[i],InsEditLogType.Benefit,Security.CurUser.UserNum);
 			}
 		}

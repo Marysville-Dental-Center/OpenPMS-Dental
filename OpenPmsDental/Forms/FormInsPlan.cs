@@ -40,7 +40,11 @@ namespace OpenPmsDental {
 		private ArrayList _arrayListAdj;
 		///<summary>This is the current benefit list that displays on the form.  It does not get saved to the database until this form closes.</summary>
 		private List<Benefit> _listBenefits;
+		///<summary>The benefits of the plan shown and the patient's own ones as they are in the database, to compare _listBenefits with.</summary>
 		private List<Benefit> _listBenefitsOld;
+		///<summary>The substitution codes of the plan shown as edited in this window; null until they are. Saved with the plan.</summary>
+		private List<SubstitutionLink> _listSubstitutionLinks;
+		private List<SubstitutionLink> _listSubstitutionLinksOld;
 		//<summary>Set to true if called from the list of insurance plans.  In this case, the planNum will be 0.  There will be no subscriber.  Benefits will be 'typical' rather than from one specific plan.  Upon saving, all similar plans will be set to be exactly the same as PlanCur.</summary>
 		//public bool IsForAll;//Instead, just pass in a null subscriber.
 		///<summary>Set to true from FormInsPlansMerge.  In this case, the insplan is read only, because it's much more complicated to allow user to change.</summary>
@@ -675,7 +679,7 @@ namespace OpenPmsDental {
 				excludeSub=_insSub.InsSubNum;
 			}
 			//Even though this sub hasn't been updated to the database, this still works because SubCur.InsSubNum is valid and won't change.
-			int countSubs=InsSubs.GetSubscriberCountForPlan(_insPlan.PlanNum,excludeSub!=-1);
+			int countSubs=InsSubs.GetSubscriberCountForPlan(_insPlan.PlanNum,excludeSub);
 			textLinkedNum.Text=countSubs.ToString();
 			if(countSubs>10000) {//10,000 per Nathan.
 				comboLinked.Visible=false;
@@ -982,6 +986,7 @@ namespace OpenPmsDental {
 			if(frmInsPlanSelect.InsPlanSelected.PlanNum==0) {//user clicked Blank
 				_insPlan=new InsPlan();
 				_insPlan.PlanNum=_insPlanOld.PlanNum;
+				textInsPlanNum.Text=_insPlan.PlanNum.ToString();
 			}
 			else {//user selected an existing plan
 				_insPlan=frmInsPlanSelect.InsPlanSelected;
@@ -1000,17 +1005,11 @@ namespace OpenPmsDental {
 				_listBenefits=Benefits.GetForPlanOrPatPlan(_insPlan.PlanNum,patPlanNum);
 			}
 			FillBenefits();
-			if(IsNewPlan || frmInsPlanSelect.InsPlanSelected.PlanNum==0) {//New plan or user clicked blank.
-				//Leave benefitListOld alone so that it will trigger deletion of the orphaned benefits later.
-			}
-			else{
-				//Replace benefitListOld so that we only cause changes to be save that are made after this point.
-				_listBenefitsOld=new List<Benefit>();
-				for(int i=0;i<_listBenefits.Count;i++) {
-					_listBenefitsOld.Add(_listBenefits[i].Copy());
-				}
-			}
-			//benefitListOld=new List<Benefit>(benefitList);//this was not the proper way to make a shallow copy.
+			//_listBenefitsOld is always what the database has for the plan now shown, so that only changes made after this point are saved. After Blank that
+			//is the plan the window opened on, whose benefits are then deleted; it must not be a plan picked before Blank.
+			_listBenefitsOld=Benefits.GetForPlanOrPatPlan(_insPlan.PlanNum,patPlanNum);
+			_listSubstitutionLinks=null;//those of the plan shown before
+			_listSubstitutionLinksOld=null;
 			_insPlanOriginal=_insPlan.Copy();
 			BesideProgram_KeepPlanStamp();//FB-2d-2: the picked plan's stamp
 			FillOtherSubscribers();
@@ -1616,7 +1615,8 @@ namespace OpenPmsDental {
 			}
 			//1. Delete Subscriber---------------------------------------------------------------------------------------------------
 			//Can only do this if there are other subscribers present.  If this is the last subscriber, then it attempts to delete the plan itself, down below.
-			if(textLinkedNum.Text!="0") {//Other subscribers are present.  
+			//Counted now, not when the window opened: Delete Plan, below, would take another person's subscription with it.
+			if(InsSubs.GetSubscriberCountForPlan(_insPlan.PlanNum,_insSub?.InsSubNum??-1)>0) {//Other subscribers are present.  
 				if(_insSub==null) {//viewing from big list
 					MsgBox.Show(this,"Subscribers must be removed individually before deleting plan.");//by dropping, then using this same delete button.
 					return;
@@ -1633,7 +1633,7 @@ namespace OpenPmsDental {
 
 					//detach subscriber.
 					try {
-						InsSubs.Delete(_insSub.InsSubNum);//Checks dependencies first;  If none, deletes the inssub, claimprocs, patplans, and recomputes all estimates.
+						InsSubs.DeleteAndUpdateAppts(_insSub.InsSubNum);//Checks dependencies first;  If none, deletes the inssub, claimprocs, patplans, and recomputes all estimates.
 					}
 					catch(ApplicationException ex) {
 						MessageBox.Show(ex.Message);
@@ -1657,7 +1657,7 @@ namespace OpenPmsDental {
 			}
 			DateTime dateTimePrevious=_insPlan.SecDateTEdit;
 			try {
-				InsPlans.Delete(_insPlan);//Checks dependencies first;  If none, deletes insplan, inssub, benefits, claimprocs, patplans, and recomputes all estimates.
+				InsPlans.DeleteAndUpdateAppts(_insPlan);//Checks dependencies first;  If none, deletes insplan, inssub, benefits, claimprocs, patplans, and recomputes all estimates.
 			}
 			catch(ApplicationException ex) {
 				MessageBox.Show(ex.Message);
@@ -2629,8 +2629,10 @@ namespace OpenPmsDental {
 			return carrier;
 		}
 
-		///<summary>Used from butGetElectronic_Click and from butOK_Click.  Returns false if unable to complete.  Also fills SubCur if not null.</summary>
-		private bool FillPlanCurFromForm() {
+		///<summary>Used from butGetElectronic_Click and from butOK_Click.  Returns false if unable to complete.  Also fills SubCur if not null.
+		///isSaving: also asks about the received claims of a carrier whose name changes.  A new carrier, employer or fee schedule is made at the end,
+		///after every check and question, so that Cancel or No leaves nothing behind.</summary>
+		private bool FillPlanCurFromForm(bool isSaving=false) {
 			if(!textDateEffect.IsValid()
 				|| !textDateTerm.IsValid()
 				|| !textDateLastVerifiedBenefits.IsValid()
@@ -2707,90 +2709,10 @@ namespace OpenPmsDental {
 				_insSub.SubscNote=textSubscNote.Text;
 				//MonthRenew already handled inside benefit window.
 			}
-			GetEmployerNum();
 			_insPlan.GroupName=textGroupName.Text;
 			_insPlan.GroupNum=textGroupNum.Text;
 			_insPlan.RxBIN=textBIN.Text;
 			_insPlan.DivisionNo=textDivisionNo.Text;//only visible in Canada
-			//carrier-----------------------------------------------------------------------------------------------------
-			if(Security.IsAuthorized(EnumPermType.InsPlanEdit,true)) {//User has the ability to edit carrier information.  Check for matches, create new Carrier if applicable.
-				Carrier carrierForm=GetCarrierFromForm();
-				Carrier carrierOld=_carrier.Copy();
-				if(_carrier.CarrierNum==_carrierNumOrig && Carriers.Compare(carrierForm,_carrier) && _insPlan.PlanNum==_insPlanOld.PlanNum) {
-					//carrier is the same as it was originally, use what's in db if editing a patient's patplan.
-					if(_patPlan!=null) {
-						PatPlan patPlanDB=PatPlans.GetByPatPlanNum(_patPlan.PatPlanNum);
-						InsSub insSubDB=InsSubs.GetOne(patPlanDB.InsSubNum);
-						InsPlan insPlanDB=InsPlans.GetPlan(insSubDB.PlanNum,null);
-						_carrier=Carriers.GetCarrier(insPlanDB.CarrierNum);
-						_insPlanOriginal.CarrierNum=_carrier.CarrierNum;
-					}
-					else {
-						//Someone could have changed the insplan while the user was editing this window, do not overwrite the other users changes.
-						InsPlan insPlanDB=InsPlans.GetPlan(_insPlan.PlanNum,null);
-						if(insPlanDB.PlanNum==0) {
-							MsgBox.Show(this,"Insurance plan has been combined or deleted since the window was opened.  Please press Cancel to continue and refresh the list of insurance plans.");
-							return false;
-						}
-						_carrier=Carriers.GetCarrier(insPlanDB.CarrierNum);
-						_insPlanOriginal.CarrierNum=_carrier.CarrierNum;
-					}
-				}
-				else {
-					_carrier=carrierForm;
-					if(CultureInfo.CurrentCulture.Name.EndsWith("CA")) {//Canadian. en-CA or fr-CA
-						bool carrierFound=true;
-						try {
-							_carrier=Carriers.GetIdentical(_carrier);
-						}
-						catch {//match not found
-							carrierFound=false;
-						}
-						if(!carrierFound) {
-							if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Carrier not found.  Create new carrier?")) {
-								return false;
-							}
-							using FormCarrierEdit formCarrierEdit=new FormCarrierEdit();
-							formCarrierEdit.IsNew=true;
-							formCarrierEdit.CarrierCur=_carrier;
-							formCarrierEdit.ShowDialog();
-							if(formCarrierEdit.DialogResult!=DialogResult.OK) {
-								return false;
-							}
-						}
-					}
-					else {
-						_carrier=Carriers.GetIdentical(_carrier,carrierOld: carrierOld);
-					}
-				}
-				_insPlan.CarrierNum=_carrier.CarrierNum;
-			}
-			else {//User does not have permission to edit carrier information.  
-				//We don't care if carrier info is changed, only if it's removed.  
-				//If it's removed, have them choose another.  If it's simply changed, just use the same prikey.
-				if(Carriers.GetCarrier(_carrier.CarrierNum).CarrierName=="" && _insPlan.PlanNum!=_insPlanOld.PlanNum) {//Carrier not found, it must have been deleted or combined
-					MsgBox.Show(this,"Selected carrier has been combined or deleted.  Please choose another insurance plan.");
-					return false;
-				}
-				else if(_insPlan.PlanNum==_insPlanOld.PlanNum) {//Didn't switch insplan, they were only viewing.
-					long planNumDb=_insPlanOld.PlanNum;
-					if(_patPlan!=null) {
-						//Another user could have edited this patient's plan at the same time and could have changed something about the pat plan so we need
-						//to go to the database an make sure that we are "not changing anything" by saving potentially stale data to the db.
-						//If we don't do this, then we would end up overriding any changes that other users did while we were in this edit window.
-						PatPlan patPlanDB=PatPlans.GetByPatPlanNum(_patPlan.PatPlanNum);
-						InsSub insSubDB=InsSubs.GetOne(patPlanDB.InsSubNum);
-						planNumDb=insSubDB.PlanNum;
-					}
-					InsPlan insPlanDB=InsPlans.GetPlan(planNumDb,null);
-					_carrier=Carriers.GetCarrier(insPlanDB.CarrierNum);
-					_insPlanOriginal.CarrierNum=_carrier.CarrierNum;
-					_insPlan.CarrierNum=_carrier.CarrierNum;
-				}
-				else { 
-					_insPlan.CarrierNum=_carrier.CarrierNum;
-				}
-			}
 			//plantype already handled.
 			if(comboClaimForm.SelectedIndex!=-1) {
 				_insPlan.ClaimFormNum=comboClaimForm.GetSelected<ClaimForm>().ClaimFormNum;
@@ -2837,27 +2759,12 @@ namespace OpenPmsDental {
 			else{
 				_insPlan.CopayFeeSched=comboCopay.GetSelected<FeeSched>().FeeSchedNum;
 			}
+			bool isOutOfNetworkFeeSchedByName=false;
 			if(comboOutOfNetwork.SelectedIndex==0) {
-				if(IsNewPlan
+				_insPlan.AllowedFeeSched=0;
+				isOutOfNetworkFeeSchedByName=(IsNewPlan
 					&& _insPlan.PlanType==""//percentage
-					&& PrefC.GetEnum<AllowedFeeSchedsAutomate>(PrefName.AllowedFeeSchedsAutomate)==AllowedFeeSchedsAutomate.LegacyBlueBook) {
-					//add a fee schedule if needed
-					FeeSched feeSched=FeeScheds.GetByExactName(_carrier.CarrierName,FeeScheduleType.OutNetwork);
-					if(feeSched==null) {
-						feeSched=new FeeSched();
-						feeSched.Description=_carrier.CarrierName;
-						feeSched.FeeSchedType=FeeScheduleType.OutNetwork;
-						//sched.IsNew=true;
-						feeSched.IsGlobal=true;
-						feeSched.ItemOrder=FeeScheds.GetCount();
-						FeeScheds.Insert(feeSched);
-						DataValid.SetInvalid(InvalidType.FeeScheds);
-					}
-					_insPlan.AllowedFeeSched=feeSched.FeeSchedNum;
-				}
-				else{
-					_insPlan.AllowedFeeSched=0;
-				}
+					&& PrefC.GetEnum<AllowedFeeSchedsAutomate>(PrefName.AllowedFeeSchedsAutomate)==AllowedFeeSchedsAutomate.LegacyBlueBook);
 			}
 			else if(comboOutOfNetwork.SelectedIndex==-1) {//Hidden fee schedule selected in comboAllowedFeeSched
 				if(comboOutOfNetwork.Enabled 
@@ -2912,6 +2819,123 @@ namespace OpenPmsDental {
 			_insPlan.OrthoAutoFeeBilled=PIn.Double(textOrthoAutoFee.Text);
 			_insPlan.PerVisitPatAmount=PIn.Double(textPerVisitPatAmount.Text);
 			_insPlan.PerVisitInsAmount=PIn.Double(textPerVisitInsAmount.Text);
+			if(!FillCarrierOfPlan(isSaving)) {
+				return false;
+			}
+			GetEmployerNum();
+			if(isOutOfNetworkFeeSchedByName) {
+				//add a fee schedule if needed
+				FeeSched feeSched=FeeScheds.GetByExactName(_carrier.CarrierName,FeeScheduleType.OutNetwork);
+				if(feeSched==null) {
+					feeSched=new FeeSched();
+					feeSched.Description=_carrier.CarrierName;
+					feeSched.FeeSchedType=FeeScheduleType.OutNetwork;
+					//sched.IsNew=true;
+					feeSched.IsGlobal=true;
+					feeSched.ItemOrder=FeeScheds.GetCount();
+					FeeScheds.Insert(feeSched);
+					DataValid.SetInvalid(InvalidType.FeeScheds);
+				}
+				_insPlan.AllowedFeeSched=feeSched.FeeSchedNum;
+			}
+			return true;
+		}
+
+		///<summary>Sets the plan's carrier to the one of the form: the same one, one found, or a new one, made last.  Returns false if the user has to
+		///choose another carrier or cancels.</summary>
+		private bool FillCarrierOfPlan(bool isSaving) {
+			Carrier carrierNew=null;//set when the carrier of the form does not exist yet
+			Carrier carrierOld=_carrier.Copy();
+			if(Security.IsAuthorized(EnumPermType.InsPlanEdit,true)) {//User has the ability to edit carrier information.  Check for matches, create new Carrier if applicable.
+				Carrier carrierForm=GetCarrierFromForm();
+				if(_carrier.CarrierNum==_carrierNumOrig && Carriers.Compare(carrierForm,_carrier) && _insPlan.PlanNum==_insPlanOld.PlanNum) {
+					//carrier is the same as it was originally, use what's in db if editing a patient's patplan.
+					if(_patPlan!=null) {
+						PatPlan patPlanDB=PatPlans.GetByPatPlanNum(_patPlan.PatPlanNum);
+						InsSub insSubDB=InsSubs.GetOne(patPlanDB.InsSubNum);
+						InsPlan insPlanDB=InsPlans.GetPlan(insSubDB.PlanNum,null);
+						_carrier=Carriers.GetCarrier(insPlanDB.CarrierNum);
+						_insPlanOriginal.CarrierNum=_carrier.CarrierNum;
+					}
+					else {
+						//Someone could have changed the insplan while the user was editing this window, do not overwrite the other users changes.
+						InsPlan insPlanDB=InsPlans.GetPlan(_insPlan.PlanNum,null);
+						if(insPlanDB.PlanNum==0) {
+							MsgBox.Show(this,"Insurance plan has been combined or deleted since the window was opened.  Please press Cancel to continue and refresh the list of insurance plans.");
+							return false;
+						}
+						_carrier=Carriers.GetCarrier(insPlanDB.CarrierNum);
+						_insPlanOriginal.CarrierNum=_carrier.CarrierNum;
+					}
+				}
+				else {
+					long carrierNumFound=Carriers.GetIdenticalNum(carrierForm,carrierOld);
+					if(carrierNumFound==0) {
+						carrierNew=carrierForm;
+					}
+					else {
+						_carrier=carrierForm;
+						_carrier.CarrierNum=carrierNumFound;
+					}
+				}
+			}
+			else {//User does not have permission to edit carrier information.  
+				//We don't care if carrier info is changed, only if it's removed.  
+				//If it's removed, have them choose another.  If it's simply changed, just use the same prikey.
+				if(Carriers.GetCarrier(_carrier.CarrierNum).CarrierName=="" && _insPlan.PlanNum!=_insPlanOld.PlanNum) {//Carrier not found, it must have been deleted or combined
+					MsgBox.Show(this,"Selected carrier has been combined or deleted.  Please choose another insurance plan.");
+					return false;
+				}
+				else if(_insPlan.PlanNum==_insPlanOld.PlanNum) {//Didn't switch insplan, they were only viewing.
+					long planNumDb=_insPlanOld.PlanNum;
+					if(_patPlan!=null) {
+						//Another user could have edited this patient's plan at the same time and could have changed something about the pat plan so we need
+						//to go to the database an make sure that we are "not changing anything" by saving potentially stale data to the db.
+						//If we don't do this, then we would end up overriding any changes that other users did while we were in this edit window.
+						PatPlan patPlanDB=PatPlans.GetByPatPlanNum(_patPlan.PatPlanNum);
+						InsSub insSubDB=InsSubs.GetOne(patPlanDB.InsSubNum);
+						planNumDb=insSubDB.PlanNum;
+					}
+					InsPlan insPlanDB=InsPlans.GetPlan(planNumDb,null);
+					_carrier=Carriers.GetCarrier(insPlanDB.CarrierNum);
+					_insPlanOriginal.CarrierNum=_carrier.CarrierNum;
+				}
+			}
+			string carrierNameNew=carrierNew?.CarrierName;
+			if(carrierNew==null) {
+				_insPlan.CarrierNum=_carrier.CarrierNum;
+				if(_insPlan.CarrierNum!=_insPlanOriginal.CarrierNum) {
+					carrierNameNew=Carriers.GetCarrier(_insPlan.CarrierNum).CarrierName;
+				}
+			}
+			//The CarrierNum could change but the CarrierName might not.  Only warn if the name changes.
+			if(isSaving 
+				&& carrierNameNew!=null
+				&& carrierNameNew!=Carriers.GetCarrier(_insPlanOriginal.CarrierNum).CarrierName
+				&& !CheckForReceivedClaims())
+			{
+				return false;
+			}
+			if(carrierNew==null) {
+				return true;
+			}
+			if(CultureInfo.CurrentCulture.Name.EndsWith("CA")) {//Canadian. en-CA or fr-CA
+				if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Carrier not found.  Create new carrier?")) {
+					return false;
+				}
+				using FormCarrierEdit formCarrierEdit=new FormCarrierEdit();
+				formCarrierEdit.IsNew=true;
+				formCarrierEdit.CarrierCur=Carriers.GetForSplit(carrierNew,carrierOld);
+				formCarrierEdit.ShowDialog();
+				if(formCarrierEdit.DialogResult!=DialogResult.OK) {
+					return false;
+				}
+				_carrier=formCarrierEdit.CarrierCur;
+			}
+			else {
+				_carrier=Carriers.GetIdentical(carrierNew,carrierOld: carrierOld);
+			}
+			_insPlan.CarrierNum=_carrier.CarrierNum;
 			return true;
 		}
 
@@ -2980,8 +3004,13 @@ namespace OpenPmsDental {
 			InsPlan insPlanCurCopy=_insPlan.Copy();
 			insPlanCurCopy.CodeSubstNone=checkCodeSubst.Checked;
 			using FormInsPlanSubstitution formInsPlanSubstitution=new FormInsPlanSubstitution(insPlanCurCopy);
+			formInsPlanSubstitution.ListSubstitutionLinks=_listSubstitutionLinks;
 			if(formInsPlanSubstitution.ShowDialog()==DialogResult.OK) {
 				checkCodeSubst.Checked=insPlanCurCopy.CodeSubstNone;//Since the user can change this flag in the other window.
+				if(_listSubstitutionLinks==null) {
+					_listSubstitutionLinksOld=formInsPlanSubstitution.ListSubstitutionLinksOriginal;
+				}
+				_listSubstitutionLinks=formInsPlanSubstitution.ListSubstitutionLinks;//saved with the plan
 			}
 		}
 
@@ -3006,8 +3035,15 @@ namespace OpenPmsDental {
 				DialogResult=DialogResult.Cancel;
 				return;
 			}
-			GetEmployerNum();
-			using FormInsEditLogs formInsEditLogs = new FormInsEditLogs(_insPlan,_listBenefits);
+			//The log of the employer typed, when it exists. Looking at the log must not make one.
+			InsPlan insPlanForLogs=_insPlan.Copy();
+			if(textEmployer.Text!=_employerNameOrig) {
+				insPlanForLogs.EmployerNum=0;
+				if(textEmployer.Text!="") {
+					insPlanForLogs.EmployerNum=Employers.GetByName(textEmployer.Text)?.EmployerNum??0;
+				}
+			}
+			using FormInsEditLogs formInsEditLogs = new FormInsEditLogs(insPlanForLogs,_listBenefits);
 			formInsEditLogs.ShowDialog();
 		}
 
@@ -3046,15 +3082,12 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,System.EventArgs e) {
-			bool removeLogs=false;
 			#region Validation
 			if(IsPatPlanRemoved()) {
 				DialogResult=DialogResult.Cancel;
 				return;
 			}
-			if((radioChangeAll.Checked || (radioCreateNew.Checked && textLinkedNum.Text=="0")) //These are the two scenarios in which InsPlans.Update will be called instead of Insert.
-				&& (_insPlan==null || InsPlans.GetPlan(_insPlan.PlanNum,new List<InsPlan>())==null)) 
-			{
+			if(_insPlan==null || InsPlans.GetPlan(_insPlan.PlanNum,new List<InsPlan>())==null) {
 				MsgBox.Show(this,"The selected insurance plan was removed by another user and no longer exists.  Open insurance plan again to edit.");
 				DialogResult=DialogResult.Cancel;
 				return;
@@ -3087,17 +3120,13 @@ namespace OpenPmsDental {
 			#endregion Validation
 			#region 1 - Validate Carrier Received Claims
 			try {
-				if(!FillPlanCurFromForm()) {//also fills SubCur if not null
+				//We do not want to block users from creating new plans for subscribers if they do not have the InsPlanChangeAssign permission.
+				//Therefore, we will only check the permission if they are editing an old plan.
+				if(_insSubOld!=null && _insSubOld.AssignBen!=checkAssign.Checked && !Security.IsAuthorized(EnumPermType.InsPlanChangeAssign)) {
 					return;
 				}
-				if(_insPlan.CarrierNum!=_insPlanOriginal.CarrierNum) {
-					string carrierNameOrig=Carriers.GetCarrier(_insPlanOriginal.CarrierNum).CarrierName;
-					string carrierNameNew=Carriers.GetCarrier(_insPlan.CarrierNum).CarrierName;
-					if(carrierNameOrig!=carrierNameNew) {//The CarrierNum could have changed but the CarrierName might not have changed.  Only warn the name changed.
-						if(!CheckForReceivedClaims()) {
-							return;
-						}
-					}
+				if(!FillPlanCurFromForm(isSaving:true)) {//also fills SubCur if not null
+					return;
 				}
 			}
 			catch(Exception ex) {
@@ -3105,15 +3134,10 @@ namespace OpenPmsDental {
 				return;
 			}
 			#endregion 1 - Validate Carrier Received Claims
-			#region 2 - InsPlanChangeAssign Permission Check
+			#region 2 - InsPlanChangeAssign Log
 			try {
-				//We do not want to block users from creating new plans for subscribers if they do not have the InsPlanChangeAssign permission.
-				//Therefore, we will only check the permission if they are editing an old plan.
 				if(_insSubOld!=null) {//Editing an old plan for a subscriber.
 					if(_insSubOld.AssignBen!=checkAssign.Checked) {
-						if(!Security.IsAuthorized(EnumPermType.InsPlanChangeAssign)) {
-							return;
-						}
 						//It is very possible that the user changed the patient associated to the ins sub.
 						//We need to make a security log for the most recent patient (_subCur.Subscriber) instead of the original patient (_subOld.Subscriber) that was passed in.
 						SecurityLogs.MakeLogEntry(EnumPermType.InsPlanChangeAssign,_insSub.Subscriber,Lan.g(this,"Assignment of Benefits (pay dentist) changed from")
@@ -3128,7 +3152,7 @@ namespace OpenPmsDental {
 				MessageBox.Show(Lan.g(this,"Error Code 2")+".  "+Lan.g(this,"Please contact support")+"\r\n"+"\r\n"+ex.Message+"\r\n"+ex.StackTrace);
 				return;
 			}
-			#endregion 2 - InsPlanChangeAssign Permission Check
+			#endregion 2 - InsPlanChangeAssign Log
 			#region 3 - PatPlan
 			try {
 				//Validation is finished at this point.
@@ -3150,11 +3174,7 @@ namespace OpenPmsDental {
 					}
 					PatPlans.Update(_patPlan,_patPlanOld);
 					if(!PIn.Date(textDateLastVerifiedPatPlan.Text).Date.Equals(_dateTimePatPlanLastVerified.Date)) {
-						InsVerify insVerify=InsVerifies.GetOneByFKey(_patPlan.PatPlanNum,VerifyTypes.PatientEnrollment);
-						if(insVerify!=null) {
-							insVerify.DateLastVerified=PIn.Date(textDateLastVerifiedPatPlan.Text);
-							InsVerifyHists.InsertFromInsVerify(insVerify);
-						}
+						InsVerifies.SetDateLastVerified(_patPlan.PatPlanNum,VerifyTypes.PatientEnrollment,PIn.Date(textDateLastVerifiedPatPlan.Text));
 					}
 					if(!IsNewPatPlan) {//Updated
 						InsEditPatLogs.MakeLogEntry(_patPlan,_patPlanOld,InsEditPatLogType.PatPlan);
@@ -3172,294 +3192,55 @@ namespace OpenPmsDental {
 				_insSub.PlanNum=_insPlan.PlanNum;
 			}
 			#endregion 3 - PatPlan
-			//Sections 4 - 10 all deal with manipulating the insurance plan so make sure the user has permission to do so.
 			#region InsPlan Edit
-			if(Security.IsAuthorized(EnumPermType.InsPlanEdit,true)) {
-				if(_insSub==null) {//editing from big list.  No subscriber.  'pick from list' button not visible, making logic easier.
-					#region 4 - InsPlan Null Subscriber
-					try {
-						if(InsPlans.AreEqualValue(_insPlan,_insPlanOriginal)) {//If no changes
-							//pick button doesn't complicate things.  Simply nothing to do.  Also, no SubCur, so just close the form.
-							DialogResult=DialogResult.OK;
-						}
-						else {//changes were made
-							InsPlans.Update(_insPlan);
-							DialogResult=DialogResult.OK;
-						}
-					}
-					catch(Exception ex) {
-						MessageBox.Show(Lan.g(this,"Error Code 4")+".  "+Lan.g(this,"Please contact support")+"\r\n"+"\r\n"+ex.Message+"\r\n"+ex.StackTrace);
-						return;
-					}
-					#endregion 4 - InsPlan Null Subscriber
-				}//end if(_subCur==null)
-				else {//(subCur!=null) editing from within patient
-					//Be very careful here.  User could have clicked 'pick from list' button, which would have changed PlanNum.
-					//So we always compare with PlanNumOriginal.
-					if(IsNewPlan) {
-						if(InsPlans.AreEqualValue(_insPlan,_insPlanOriginal)) {//New plan, no changes
-							#region 5 - InsPlan Non-Null Subscriber, New Plan, No Changes Made
-							//If the logic in this region changes, then also change region 5a below.
-							try {
-								if(_insPlan.PlanNum != _insPlanOld.PlanNum) {//clicked 'pick from list' button
-									//No need to update PlanCur because no changes, delete original plan.
-									try {
-										if(_didAddInsHistCP) {
-											//Need to update InsHist with new PlanNum since user clicked 'pick from list' button
-											ClaimProcs.UpdatePlanNumForInsHist(_patPlan.PatNum,_insPlanOld.PlanNum,_insPlan.PlanNum);
-										}
-										//does dependency checking, throws if dependencies exist. the inssub should NOT be deleted as it is used below.
-										InsPlans.Delete(_insPlanOld,canDeleteInsSub:false,doInsertInsEditLogs:false);
-										_listBenefitsOld=new List<Benefit>();
-										removeLogs=true;
-									}
-									catch(ApplicationException ex) {
-										MessageBox.Show(ex.Message);
-										//do not need to update PlanCur because no changes were made.
-										SecurityLogs.MakeLogEntry(EnumPermType.InsPlanEdit,_patPlan?.PatNum??0
-											,Lan.g(this,"FormInsPlan region 5 delete validation failed.  Plan was not deleted."),_insPlanOld.PlanNum,
-											DateTime.MinValue); //new plan, no date needed.
-										Close();
-										return;
-									}
-									_insSub.PlanNum=_insPlan.PlanNum;
-								}
-								else {//new plan, no changes, not picked from list.
-									//do not need to update PlanCur because no changes were made.
-								}
-							}
-							catch(Exception ex) { //catch any other exceptions and display
-								MessageBox.Show(Lan.g(this,"Error Code 5")+".  "+Lan.g(this,"Please contact support")+"\r\n"+"\r\n"+ex.Message+"\r\n"+ex.StackTrace);
-								return;
-							}
-							#endregion 5 - InsPlan Non-Null Subscriber, New Plan, No Changes Made
-						}
-						else {//new plan, changes were made
-							#region 6 - InsPlan Non-Null Subscriber, New Plan, Changes Made
-							if(_insPlan.PlanNum != _insPlanOld.PlanNum) {//clicked 'pick from list' button, and then made changes
-								//If the logic in this region changes, then also change region 6a below.
-								try {
-									if(radioChangeAll.Checked) {
-										InsPlans.Update(_insPlan);//they might not realize that they would be changing an existing plan. Oh well.
-										try {
-											if(_didAddInsHistCP) {
-												//Need to update InsHist with new PlanNum since user clicked 'pick from list' button
-												ClaimProcs.UpdatePlanNumForInsHist(_patPlan.PatNum,_insPlanOld.PlanNum,_insPlan.PlanNum);
-											}
-											//does dependency checking, throws if dependencies exist. the inssub should NOT be deleted as it is used below.
-											InsPlans.Delete(_insPlanOld,canDeleteInsSub:false,doInsertInsEditLogs:false);
-											_listBenefitsOld=new List<Benefit>();
-											removeLogs=true;
-										}
-										catch(ApplicationException ex) {
-											MessageBox.Show(ex.Message);
-											SecurityLogs.MakeLogEntry(EnumPermType.InsPlanEdit,_patPlan?.PatNum??0
-												,Lan.g(this,"FormInsPlan region 6 delete validation failed.  Plan was not deleted."),_insPlanOld.PlanNum,
-												DateTime.MinValue); //new plan, no date needed.
-											Close();
-											return;
-										}
-										_insSub.PlanNum=_insPlan.PlanNum;
-									}
-									else {//option is checked for "create new plan if needed"
-										_insPlan.PlanNum=_insPlanOld.PlanNum;
-										InsPlans.Update(_insPlan);
-										_insSub.PlanNum=_insPlan.PlanNum;
-										//no need to update PatPlan.  Same old PlanNum.  When 'pick from list' button was pushed, benfitList was filled with benefits from
-										//the picked plan.  benefitListOld was not touched and still contains the old benefits.  So the original benefits will be
-										//automatically deleted.  We force copies to be made in the database, but with different PlanNums.  Any other changes will be preserved.
-										for(int i = 0;i<_listBenefits.Count;i++) {
-											if(_listBenefits[i].PlanNum>0) {
-												_listBenefits[i].PlanNum=_insPlan.PlanNum;
-												_listBenefits[i].BenefitNum=0;//triggers insert during synch.
-											}
-										}
-									}
-								}
-								catch(Exception ex) {
-									MessageBox.Show(Lan.g(this,"Error Code 6")+".  "+Lan.g(this,"Please contact support")+"\r\n"+"\r\n"+ex.Message+"\r\n"+ex.StackTrace);
-									return;
-								}
-							}
-							else {//new plan, changes made, not picked from list.
-								InsPlans.Update(_insPlan);
-							}
-							#endregion 6 - InsPlan Non-Null Subscriber, New Plan, Changes Made
-						}//end else of if(InsPlans.AreEqual...
-					}//end if(IsNewPlan)
-					else {//editing an existing plan from within patient
-						if(InsPlans.AreEqualValue(_insPlan,_insPlanOriginal)) {//If no changes
-							#region 7 - InsPlan Non-Null Subscriber, Not a New Plan, No Changes Made
-							try {
-								if(_insPlan.PlanNum != _insPlanOld.PlanNum) {//clicked 'pick from list' button, then made no changes
-									//do not need to update PlanCur because no changes were made.
-									if(_didAddInsHistCP) {
-										//Need to update InsHist with new PlanNum since user clicked 'pick from list' button
-										ClaimProcs.UpdatePlanNumForInsHist(_patPlan.PatNum,_insPlanOld.PlanNum,_insPlan.PlanNum);
-									}
-									_insSub.PlanNum=_insPlan.PlanNum;
-									//When 'pick from list' button was pushed, benefitListOld was filled with a shallow copy of the benefits from the picked list.
-									//So if any benefits were changed, the synch further down will trigger updates for the benefits on the picked plan.
-								}
-								else {//existing plan, no changes, not picked from list.
-									//do not need to update PlanCur because no changes were made.
-								}
-							}
-							catch(Exception ex) {
-								MessageBox.Show(Lan.g(this,"Error Code 7")+".  "+Lan.g(this,"Please contact support")+"\r\n"+"\r\n"+ex.Message+"\r\n"+ex.StackTrace);
-								return;
-							}
-							#endregion 7 - InsPlan Non-Null Subscriber, Not a New Plan, No Changes Made
-						}//end if(InsPlans.AreEqual...
-						else {//changes were made
-							if(_insPlan.PlanNum != _insPlanOld.PlanNum) {//clicked 'pick from list' button, and then made changes
-								if(radioChangeAll.Checked) {
-									#region 8 - InsPlan Non-Null Subscriber, Not a New Plan, Pick From List, Changes Made, Change All Checked
-									try {
-										//warn user here?
-										if(_didAddInsHistCP) {
-											//Need to update InsHist with new PlanNum since user clicked 'pick from list' button
-											ClaimProcs.UpdatePlanNumForInsHist(_patPlan.PatNum,_insPlanOld.PlanNum,_insPlan.PlanNum);
-										}
-										InsPlans.Update(_insPlan);
-										_insSub.PlanNum=_insPlan.PlanNum;
-										//When 'pick from list' button was pushed, benefitListOld was filled with a shallow copy of the benefits from the picked list.
-										//So if any benefits were changed, the synch further down will trigger updates for the benefits on the picked plan.
-									}
-									catch(Exception ex) {
-										MessageBox.Show(Lan.g(this,"Error Code 8")+".  "+Lan.g(this,"Please contact support")+"\r\n"+"\r\n"+ex.Message+"\r\n"+ex.StackTrace);
-										return;
-									}
-									#endregion 8 - InsPlan Non-Null Subscriber, Not a New Plan, Pick From List, Changes Made, Change All Checked
-								}
-								else {//option is checked for "create new plan if needed"
-									#region 9 - InsPlan Non-Null Subscriber, Not a New Plan, Pick From List, Changes Made, Create New Plan Checked
-									try {
-										if(textLinkedNum.Text=="0") {//if this is the only subscriber
-											InsPlans.Update(_insPlan);
-											_insSub.PlanNum=_insPlan.PlanNum;
-											//When 'pick from list' button was pushed, benefitListOld was filled with a shallow copy of the benefits from the picked list.
-											//So if any benefits were changed, the synch further down will trigger updates for the benefits on the picked plan.
-										}
-										else {//if there are other subscribers
-											InsPlans.Insert(_insPlan);//this gives it a new primary key.
-											_insSub.PlanNum=_insPlan.PlanNum;
-											//When 'pick from list' button was pushed, benefitListOld was filled with a shallow copy of the benefits from the picked list.
-											//We must clear the benefitListOld to prevent deletion of those benefits.
-											_listBenefitsOld=new List<Benefit>();
-											//Force copies to be made in the database, but with different PlanNum;
-											for(int i = 0;i<_listBenefits.Count;i++) {
-												if(_listBenefits[i].PlanNum>0) {
-													_listBenefits[i].PlanNum=_insPlan.PlanNum;
-													_listBenefits[i].BenefitNum=0;//triggers insert during synch.
-												}
-											}
-											//Insert new sub links for the new insurance plan created above. This will maintain the sub links of the old insplan. 
-											SubstitutionLinks.CopyLinksToNewPlan(_insPlan.PlanNum,_insPlanOld.PlanNum);
-										}
-									}
-									catch(Exception ex) {
-										MessageBox.Show(Lan.g(this,"Error Code 9")+".  "+Lan.g(this,"Please contact support")+"\r\n"+"\r\n"+ex.Message+"\r\n"+ex.StackTrace);
-										return;
-									}
-									#endregion 9 - InsPlan Non-Null Subscriber, Not a New Plan, Pick From List, Changes Made, Create New Plan Checked
-								}
-							}
-							else {//existing plan, changes made, not picked from list.
-								#region 10 - InsPlan Non-Null Subscriber, Not a New Plan, Not Picked From List, Changes Made
-								try {
-									if(radioChangeAll.Checked) {
-										InsPlans.Update(_insPlan);
-									}
-									else {//option is checked for "create new plan if needed"
-										if(textLinkedNum.Text=="0") {//if this is the only subscriber
-											InsPlans.Update(_insPlan);
-										}
-										else {//if there are other subscribers
-											InsPlans.Insert(_insPlan);//this gives it a new primary key.
-											_insSub.PlanNum=_insPlan.PlanNum;
-											//PatPlanCur.PlanNum=PlanCur.PlanNum;
-											//PatPlans.Update(PatPlanCur);
-											//make copies of all the benefits
-											_listBenefitsOld=new List<Benefit>();
-											for(int i = 0;i<_listBenefits.Count;i++) {
-												if(_listBenefits[i].PlanNum>0) {
-													_listBenefits[i].PlanNum=_insPlan.PlanNum;
-													_listBenefits[i].BenefitNum=0;//triggers insert.
-												}
-											}
-											//Insert new sub links for the new insurance plan created above. This will maintain the sub links of the old insplan. 
-											SubstitutionLinks.CopyLinksToNewPlan(_insPlan.PlanNum,_insPlanOld.PlanNum);
-										}
-									}
-								}
-								catch(Exception ex) {
-									MessageBox.Show(Lan.g(this,"Error Code 10")+".  "+Lan.g(this,"Please contact support")+"\r\n"+"\r\n"+ex.Message+"\r\n"+ex.StackTrace);
-									return;
-								}
-								#endregion 10 - InsPlan Non-Null Subscriber, Not a New Plan, Not Picked From List, Changes Made
-							}
-						}//end else of if(InsPlans.AreEqual...
-					}//end else of if(IsNewPlan)
-				}//end else of if(_subCur==null)
-			}//End InsPlanEdit permission check
-			else {//User does not have the InsPlanEdit permission.
-				if(_insSub!=null) {
-					if(IsNewPlan) {
-						#region 5a - User Without Permissions, InsPlan Non-Null Subscriber, New Plan
-						//If the logic in this region changes, then also change region 5 above.
-						try {
-							if(_insPlan.PlanNum != _insPlanOld.PlanNum) {//user clicked the "pick from list" button. 
-								//In a previous version, a user could still change some things about the plan even if they had no permissions to do so.
-								//This was causing empty insurance plans to get saved to the db.
-								//Even if they somehow managed to change something about the insurance plan they picked, we always just want to do the following:
-								//1. Update the inssub to be the current insplan. (which happens above)
-								//2. Delete the empty insurance plan (which happens here)
-								try {
-									if(_didAddInsHistCP) {
-										//Need to update InsHist with new PlanNum since user clicked 'pick from list' button
-										ClaimProcs.UpdatePlanNumForInsHist(_patPlan.PatNum,_insPlanOld.PlanNum,_insPlan.PlanNum);
-									}
-									//does dependency checking, throws if dependencies exist. the inssub should NOT be deleted as it is used below.
-									InsPlans.Delete(_insPlanOld,canDeleteInsSub:false,doInsertInsEditLogs:false);
-									_listBenefitsOld=new List<Benefit>();
-									removeLogs=true;
-								}
-								catch(ApplicationException ex) {
-									MessageBox.Show(ex.Message);
-									SecurityLogs.MakeLogEntry(EnumPermType.InsPlanEdit,_patPlan?.PatNum??0
-										,Lan.g(this,"FormInsPlan region 5a delete validation failed.  Plan was not deleted."),
-										_insPlanOld.PlanNum,DateTime.MinValue); //new plan, no date needed.
-									Close();
-									return;
-								}
-							}
-						}
-						catch(Exception ex) {
-							MessageBox.Show(Lan.g(this,"Error Code 5a")+".  "+Lan.g(this,"Please contact support")+"\r\n"+"\r\n"+ex.Message+"\r\n"+ex.StackTrace);
-							return;
-						}
-						#endregion 5a - User Without Permissions, InsPlan Non-Null Subscriber, New Plan
-					}
-				}
+			//Which plan is written, the one shown or one of this subscription's own, and what happens to its benefits: InsPlanEditSave decides.
+			InsPlanEditSave insPlanEditSave=new InsPlanEditSave();
+			insPlanEditSave.PlanOpened=_insPlanOld;
+			insPlanEditSave.PlanShown=_insPlan;
+			insPlanEditSave.PlanShownOriginal=_insPlanOriginal;
+			insPlanEditSave.Sub=_insSub;
+			insPlanEditSave.PatNum=_patPlan?.PatNum??0;
+			insPlanEditSave.ListBenefitsOriginal=_listBenefitsOld;
+			insPlanEditSave.ListBenefits=_listBenefits;
+			insPlanEditSave.ListSubstitutionLinksOriginal=_listSubstitutionLinksOld;
+			insPlanEditSave.ListSubstitutionLinks=_listSubstitutionLinks;
+			insPlanEditSave.IsNewPlan=IsNewPlan;
+			insPlanEditSave.IsForAll=radioChangeAll.Checked;
+			insPlanEditSave.CanEditPlan=Security.IsAuthorized(EnumPermType.InsPlanEdit,true);
+			insPlanEditSave.HasInsHist=_didAddInsHistCP;
+			try {
+				insPlanEditSave.Save();//also sets _insSub.PlanNum
 			}
+			catch(ApplicationException ex) when(insPlanEditSave.IsDeletingNewPlan) {
+				MessageBox.Show(ex.Message);
+				string region="5a";
+				if(insPlanEditSave.CanEditPlan) {
+					region=insPlanEditSave.IsPlanChanged?"6":"5";
+				}
+				SecurityLogs.MakeLogEntry(EnumPermType.InsPlanEdit,_patPlan?.PatNum??0
+					,Lan.g(this,"FormInsPlan region "+region+" delete validation failed.  Plan was not deleted."),_insPlanOld.PlanNum,
+					DateTime.MinValue); //new plan, no date needed.
+				Close();
+				return;
+			}
+			catch(Exception ex) {
+				MessageBox.Show(Lan.g(this,"Error Code 4")+".  "+Lan.g(this,"Please contact support")+"\r\n"+"\r\n"+ex.Message+"\r\n"+ex.StackTrace);
+				return;
+			}
+			//Saved: when something below fails and the user presses Save again, only what is changed from here on is saved.
+			_listBenefitsOld=_listBenefits.Select(x => x.Copy()).ToList();
+			_listSubstitutionLinks=null;
+			_listSubstitutionLinksOld=null;
+			BesideProgram_KeepPlanStamp();//the stamp of the plan as just saved
 			#endregion InsPlan Edit
-			#region InsSub and Benefit Sync
+			#region InsSub Sync
 			//The patients whose estimates were computed below, so the appointment estimates of the plan (end of this method) skip them.
 			List<long> listPatNumsEstimated=new List<long>();
 			try {
 				if(!PIn.Date(textDateLastVerifiedBenefits.Text).Date.Equals(_dateTimeInsPlanLastVerified.Date)) {
-					InsVerify insVerify=InsVerifies.GetOneByFKey(_insPlan.PlanNum,VerifyTypes.InsuranceBenefit);
-					insVerify.DateLastVerified=PIn.Date(textDateLastVerifiedBenefits.Text);
-					InsVerifyHists.InsertFromInsVerify(insVerify);
+					InsVerifies.SetDateLastVerified(_insPlan.PlanNum,VerifyTypes.InsuranceBenefit,PIn.Date(textDateLastVerifiedBenefits.Text));
 				}
 				//PatPlanCur.InsSubNum is already set before opening this window.  There is no possible way to change it from within this window.  Even if PlanNum changes, it's still the same inssub.  And even if inssub.Subscriber changes, it's still the same inssub.  So no change to PatPlanCur.InsSubNum is ever require from within this window.
-				if(_listBenefitsOld.Count>0 || _listBenefits.Count>0) {//Synch benefits
-					Benefits.UpdateList(_listBenefitsOld,_listBenefits);
-				}
-				if(removeLogs) {
-					InsEditLogs.DeletePreInsertedLogsForPlanNum(_insPlanOld.PlanNum);
-				}
 				if(_insSub!=null) {//Update SubCur if needed
 					InsSubs.Update(_insSub);//also saves the other fields besides PlanNum
 					if(_insSubOld.Subscriber!=_insSub.Subscriber) {//If the subscriber was changed, include an audit trail entry
@@ -3482,7 +3263,7 @@ namespace OpenPmsDental {
 				MessageBox.Show(Lan.g(this,"Error Code 11")+".  "+Lan.g(this,"Please contact support")+"\r\n"+"\r\n"+ex.Message+"\r\n"+ex.StackTrace);
 				return;
 			}
-			#endregion InsSub and Benefit Sync
+			#endregion InsSub Sync
 			#region Carrier
 			try {
 				//Check for changes in the carrier
@@ -3580,11 +3361,17 @@ namespace OpenPmsDental {
 
 		private void FormInsPlan_Closing(object sender, System.ComponentModel.CancelEventArgs e) {
 			if(DialogResult==DialogResult.OK) {
+				List<long> listPatNumsForAppts=new List<long>();
 				if(_patPlan!=null && (_hasDropped || _hasOrdinalChanged || _hasCarrierChanged || IsNewPatPlan || IsNewPlan || _hasDeleted || 
 					_insPlan.IsMedical!=_insPlanOld.IsMedical)) 
 				{
-					Appointments.UpdateInsPlansForPat(_patPlan.PatNum);
+					listPatNumsForAppts.Add(_patPlan.PatNum);
 				}
+				if(_insSub!=null && _insSubOld!=null && _insSub.PlanNum!=_insSubOld.PlanNum) {
+					//The subscription is on another plan now, picked or new: so are the appointments of everyone it covers.
+					listPatNumsForAppts.AddRange(PatPlans.GetListByInsSubNums(new List<long> { _insSub.InsSubNum }).Select(x => x.PatNum));
+				}
+				Appointments.UpdateInsPlansForPats(listPatNumsForAppts);
 				if(IsNewPatPlan//Only when assigning new insurance
 					&& _patPlan.Ordinal==1//Primary insurance.
 					&& _insPlan.BillingType!=0//Selection made.
@@ -3599,12 +3386,6 @@ namespace OpenPmsDental {
 						//This needs to be the last call due to automation possibily leaving the form in a closing limbo.
 						AutomationL.Trigger(EnumAutomationTrigger.BillingTypeSet,null,patNew.PatNum);
 						Patients.InsertBillTypeChangeSecurityLogEntry(patient,patNew);
-					}
-				}
-				if(_insSub!=null && _hasDeleted) {
-					List<PatPlan> listPatPlansForSub=PatPlans.GetListByInsSubNums(new List<long> { _insSub.InsSubNum });
-					for(int i=0;i<listPatPlansForSub.Count;i++) {
-						Appointments.UpdateInsPlansForPat(listPatPlansForSub[i].PatNum);
 					}
 				}
 				return;

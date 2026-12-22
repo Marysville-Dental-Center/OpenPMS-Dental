@@ -414,6 +414,68 @@ namespace OpenPmsDentalBusiness{
 				return Meth.GetObject<Carrier>(MethodBase.GetCurrentMethod(),carrier,carrierOld);
 			}
 			Carrier carrierRetVal=carrier.Copy();
+			carrierRetVal.CarrierNum=GetIdenticalNum(carrier,carrierOld);
+			if(carrierRetVal.CarrierNum!=0) {
+				//A matching carrier was found in the database, so we will use it.
+				return carrierRetVal;
+			}
+			//No match found.  Decide what to do.  Usually add carrier.--------------------------------------------------------------
+			//Canada:
+			if(CultureInfo.CurrentCulture.Name.EndsWith("CA")) {//Canadian. en-CA or fr-CA
+				throw new ApplicationException(Lans.g("Carriers","Carrier not found."));//gives user a chance to add manually.
+			}
+			Carrier carrierNew=GetForSplit(carrier,carrierOld);
+			//Security.CurUser.UserNum gets set on MT by the DtoProcessor so it matches the user from the client WS.
+			carrierNew.SecUserNumEntry=Security.CurUser.UserNum;
+			Insert(carrierNew,carrierOld); //insert function takes care of logging.
+			if(carrierOld!=null){
+				string message=GetSecurityLogMessage(carrierNew,carrierOld);
+				SecurityLogs.MakeLogEntry(EnumPermType.CarrierCreate,0,message);
+			}
+			return carrierNew.Copy();
+		}
+
+		///<summary>The new carrier that a changed name, address, phone or electronic ID in the plan window makes. carrier has only the fields that window
+		///shows; the rest (tax ID, preauthorization codes, ERA automation, group and so on) comes from the carrier that was changed. A carrier whose
+		///name and electronic ID are both other ones is another payer, so it takes nothing. It is never hidden: a plan uses it now.</summary>
+		public static Carrier GetForSplit(Carrier carrier,Carrier carrierOld) {
+			Meth.NoCheckMiddleTierRole();
+			Carrier carrierDb=null;
+			if(carrierOld!=null && carrierOld.CarrierNum!=0) {
+				carrierDb=GetCarrierDB(carrierOld.CarrierNum);//carrierOld can hold only the window's fields
+			}
+			if(carrierDb==null
+				|| (!IsSameText(carrier.CarrierName,carrierDb.CarrierName) && !IsSameText(carrier.ElectID,carrierDb.ElectID)))
+			{
+				return carrier.Copy();
+			}
+			carrierDb.CarrierNum=0;
+			carrierDb.CarrierName=carrier.CarrierName;
+			carrierDb.Address=carrier.Address;
+			carrierDb.Address2=carrier.Address2;
+			carrierDb.City=carrier.City;
+			carrierDb.State=carrier.State;
+			carrierDb.Zip=carrier.Zip;
+			carrierDb.Phone=carrier.Phone;
+			carrierDb.ElectID=carrier.ElectID;
+			carrierDb.NoSendElect=carrier.NoSendElect;
+			carrierDb.IsHidden=false;
+			return carrierDb;
+		}
+
+		private static bool IsSameText(string textOne,string textTwo) {
+			return string.Equals((textOne??"").Trim(),(textTwo??"").Trim(),StringComparison.OrdinalIgnoreCase);
+		}
+
+		///<summary>The number of the carrier in the database with the same name, address, phone, electronic ID and "send electronically", or 0. carrierOld,
+		///when it is one of them, comes first.</summary>
+		public static long GetIdenticalNum(Carrier carrier,Carrier carrierOld=null) {
+			if(carrier.CarrierName=="") {
+				return 0;
+			}
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetLong(MethodBase.GetCurrentMethod(),carrier,carrierOld);
+			}
 			string command="SELECT CarrierNum,Phone FROM carrier WHERE " 
 				+"CarrierName = '"    +POut.String(carrier.CarrierName)+"' "
 				+"AND Address = '"    +POut.String(carrier.Address)+"' "
@@ -437,25 +499,10 @@ namespace OpenPmsDentalBusiness{
 			for(int i=0;i<table.Rows.Count;i++) {
 				string phone=PIn.String(table.Rows[i]["Phone"].ToString());
 				if(StringTools.StripNonDigits(phone)==carrierPhoneStripped){
-					//A matching carrier was found in the database, so we will use it.
-					carrierRetVal.CarrierNum=PIn.Long(table.Rows[i][0].ToString());
-					return carrierRetVal;
+					return PIn.Long(table.Rows[i][0].ToString());
 				}
 			}
-			//No match found.  Decide what to do.  Usually add carrier.--------------------------------------------------------------
-			//Canada:
-			if(CultureInfo.CurrentCulture.Name.EndsWith("CA")) {//Canadian. en-CA or fr-CA
-				throw new ApplicationException(Lans.g("Carriers","Carrier not found."));//gives user a chance to add manually.
-			}
-			//Security.CurUser.UserNum gets set on MT by the DtoProcessor so it matches the user from the client WS.
-			carrier.SecUserNumEntry=Security.CurUser.UserNum;
-			Insert(carrier,carrierOld); //insert function takes care of logging.
-			if(carrierOld!=null){
-				string message=GetSecurityLogMessage(carrier,carrierOld);
-				SecurityLogs.MakeLogEntry(EnumPermType.CarrierCreate,0,message);
-			}
-			carrierRetVal.CarrierNum=carrier.CarrierNum;
-			return carrierRetVal;
+			return 0;
 		}
 
 		///<summary>Returns true if all fields for one carrier match all fields for another carrier.  

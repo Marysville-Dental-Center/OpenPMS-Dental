@@ -547,13 +547,15 @@ namespace OpenPmsDental {
 			}
 			if(planToVerifyEnum==PlanToVerify.Both || planToVerifyEnum==PlanToVerify.PatientEligibility) {
 				insVerifyGridObject.InsVerifyPat=InsVerifies.SetTimeAvailableForVerify(insVerifyGridObject.InsVerifyPat,PlanToVerify.PatientEligibility,
-					PIn.Int(appointmentScheduledDays),PIn.Int(patientEnrollmentDays),PIn.Int(insBenefitEligibilityDays));
+					appointmentScheduledDays:PIn.Int(appointmentScheduledDays),insBenefitEligibilityDays:PIn.Int(insBenefitEligibilityDays),
+					patientEnrollmentDays:PIn.Int(patientEnrollmentDays));
 				insVerifyGridObject.InsVerifyPat.DateLastVerified=DateTime.Today;
 				InsVerifyHists.InsertFromInsVerify(insVerifyGridObject.InsVerifyPat);
 			}
 			if(planToVerifyEnum==PlanToVerify.Both || planToVerifyEnum==PlanToVerify.InsuranceBenefits) {
 				insVerifyGridObject.InsVerifyPlan=InsVerifies.SetTimeAvailableForVerify(insVerifyGridObject.InsVerifyPlan,PlanToVerify.InsuranceBenefits,
-					PIn.Int(appointmentScheduledDays),PIn.Int(patientEnrollmentDays),PIn.Int(insBenefitEligibilityDays));
+					appointmentScheduledDays:PIn.Int(appointmentScheduledDays),insBenefitEligibilityDays:PIn.Int(insBenefitEligibilityDays),
+					patientEnrollmentDays:PIn.Int(patientEnrollmentDays));
 				insVerifyGridObject.InsVerifyPlan.DateLastVerified=DateTime.Today;
 				InsVerifyHists.InsertFromInsVerify(insVerifyGridObject.InsVerifyPlan);
 			}

@@ -169,6 +169,19 @@ namespace OpenPmsDentalBusiness{
 			return insVerify.InsVerifyNum;
 		}
 
+		///<summary>Records that the plan or coverage was verified on the date, as the Edit Insurance Plan window's two dates do: a history row with who had
+		///it assigned, then the row with the date and no assignment. A plan or coverage without a row gets one.</summary>
+		public static void SetDateLastVerified(long fKey,VerifyTypes verifyType,DateTime date) {
+			Meth.NoCheckMiddleTierRole();
+			InsVerify insVerify=GetOneByFKey(fKey,verifyType);
+			if(insVerify==null) {
+				Upsert(fKey,verifyType);
+				insVerify=GetOneByFKey(fKey,verifyType);
+			}
+			insVerify.DateLastVerified=date;
+			InsVerifyHists.InsertFromInsVerify(insVerify);
+		}
+
 		///<summary></summary>
 		public static void Update(InsVerify insVerify) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
@@ -781,7 +794,8 @@ namespace OpenPmsDentalBusiness{
 			Meth.NoCheckMiddleTierRole();
 			//Mimics the logic in FormInsVerificationList.OnVerify(...)
 			insVerifyGridObject.InsVerifyPat=SetTimeAvailableForVerify(insVerifyGridObject.InsVerifyPat,
-				PlanToVerify.PatientEligibility,apptSchedDays,patEnrollmentDays,insBenefitEligibilityDays);
+				PlanToVerify.PatientEligibility,appointmentScheduledDays:apptSchedDays,insBenefitEligibilityDays:insBenefitEligibilityDays,
+				patientEnrollmentDays:patEnrollmentDays);
 			insVerifyGridObject.InsVerifyPat.DateLastVerified=DateTime.Today;
 			InsVerifyHists.InsertFromInsVerify(insVerifyGridObject.InsVerifyPat);//This also updates the insVerifyObj.PatInsVerify InsVerify DB record.
 			//Eventually we might incoroprate ins plan verification

@@ -12,8 +12,12 @@ namespace OpenPmsDental {
 
 		private InsPlan _insPlan=null;
 		private List <ProcedureCode> _listProcedureCodes=null;
-		///<summary>Used to sync when saving changes.</summary>
-		private List <SubstitutionLink> _listSubstitutionLinks=null;
+		///<summary>The plan's substitution codes. In: the ones the Edit Insurance Plan window holds from an earlier edit, or null to read the plan's from the
+		///database. Out, after OK: the ones as edited. That window saves them with the plan, so that Cancel there leaves them, and codes changed
+		///with "Create new plan if needed" go to the new plan and not to the one others share.</summary>
+		public List<SubstitutionLink> ListSubstitutionLinks=null;
+		///<summary>Out, when ListSubstitutionLinks was null: the plan's substitution codes as they were read.</summary>
+		public List<SubstitutionLink> ListSubstitutionLinksOriginal=null;
 		///<summary>Used to fill the SubstitutionCondition DropDown.</summary>
 		private List<string> _listSubConditions;
 		///<summary>Holds the string value of the substitution code string before making changes to the cell.</summary>
@@ -32,8 +36,14 @@ namespace OpenPmsDental {
 
 		private void FormInsPlanSubstitution_Load(object sender,EventArgs e) {
 			_listProcedureCodes=ProcedureCodes.GetAllCodes();
-			List<SubstitutionLink> listSubstitutionLinks=SubstitutionLinks.GetAllForPlans(_insPlan.PlanNum);
-			_listSubstitutionLinks=ListTools.DeepCopy<SubstitutionLink,SubstitutionLink>(listSubstitutionLinks);
+			List<SubstitutionLink> listSubstitutionLinks;
+			if(ListSubstitutionLinks==null) {
+				listSubstitutionLinks=SubstitutionLinks.GetAllForPlans(_insPlan.PlanNum);
+				ListSubstitutionLinksOriginal=ListTools.DeepCopy<SubstitutionLink,SubstitutionLink>(listSubstitutionLinks);
+			}
+			else {
+				listSubstitutionLinks=ListTools.DeepCopy<SubstitutionLink,SubstitutionLink>(ListSubstitutionLinks);
+			}
 			_listInsPlanSubstitution=FillInsPlanSubList(_listProcedureCodes,listSubstitutionLinks);
 			_listSubConditions=new List<string>();
 			for(int i=0;i<Enum.GetNames(typeof(SubstitutionCondition)).Length;i++) {
@@ -150,7 +160,7 @@ namespace OpenPmsDental {
 			substitutionLink.PlanNum=_insPlan.PlanNum;
 			substitutionLink.SubstOnlyIf=SubstitutionCondition.Always;
 			substitutionLink.SubstitutionCode="";//Set to blank. The user will be able to add in the cell grid
-			//The substitution link will be synced on OK click.
+			//The substitution link is saved with the plan.
 			InsPlanSubstitution insPlanSubstitution=new InsPlanSubstitution(procSelected,substitutionLink);
 			_listInsPlanSubstitution.Add(insPlanSubstitution);
 			FillGridMain();
@@ -260,7 +270,8 @@ namespace OpenPmsDental {
 			FillGridMain();
 		}
 
-		///<summary>Syncs _listDbSubstLinks and _listDbSubstLinksOld. Does not modify any of the procedure level SubstitutionCodes.</summary>
+		///<summary>Hands the edited substitution codes to the Edit Insurance Plan window. Does not modify any of the procedure level
+		///SubstitutionCodes.</summary>
 		private void butSave_Click(object sender,EventArgs e) {
 			string msgText=Lan.g(this,"You have chosen to exclude all substitution codes.  "
 				+"The checkbox option named 'Don't Substitute Codes (e.g. posterior composites)' "
@@ -289,11 +300,8 @@ namespace OpenPmsDental {
 				MsgBox.Show(Lans.g(this,"You have made a duplicate substitutution code and need to fix this before continuing."));
 				return;
 			}
-			List<SubstitutionLink> listSubstitutionLinks=_listInsPlanSubstitution.Where(x=>x.SubLink!=null).Select(x=>x.SubLink).ToList();
-			//No need to make changes to the substitution codes at the procedure level.
-			//Only syncing insurance level substitution links.
-			//All we need to do now is sync the changes made with _listSubstLinksOld.
-			SubstitutionLinks.Sync(listSubstitutionLinks,_listSubstitutionLinks);
+			//No need to make changes to the substitution codes at the procedure level, only insurance level substitution links.
+			ListSubstitutionLinks=_listInsPlanSubstitution.Where(x=>x.SubLink!=null).Select(x=>x.SubLink).ToList();
 			DialogResult=DialogResult.OK;
 		}
 	

@@ -3407,6 +3407,15 @@ namespace OpenPmsDentalBusiness{
 			Appointments.UpdateInsPlansForPatHelper(patNum,insSub1.PlanNum,insSub2.PlanNum);
 		}
 
+		///<summary>UpdateInsPlansForPat for each patient once.</summary>
+		public static void UpdateInsPlansForPats(List<long> listPatNums) {
+			Meth.NoCheckMiddleTierRole();
+			listPatNums=listPatNums.Distinct().ToList();
+			for(int i=0;i<listPatNums.Count;i++) {
+				UpdateInsPlansForPat(listPatNums[i]);
+			}
+		}
+
 		///<summary>Updates InsPlan1 and InsPlan2 for every appointment that isn't completed, broken, or a patient note for the patient passed in. Do not
 		///call this method directly; use UpdateInsPlansForPat.</summary>
 		private static void UpdateInsPlansForPatHelper(long patNum,long planNum1,long planNum2) {

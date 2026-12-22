@@ -105,6 +105,38 @@ namespace OpenPmsDentalBusiness{
 			}
 		}
 
+		///<summary>Gives planNumNew, a plan just created from planNumOld, a copy of its overrides (such as "do not bill to insurance" of a procedure
+		///code). The overrides of planNumOld are left as they are.</summary>
+		public static void CopyToNewPlan(long planNumNew,long planNumOld) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),planNumNew,planNumOld);
+				return;
+			}
+			string command="INSERT INTO insplanpreference (PlanNum,FKey,FKeyType,ValueString) "
+				+"SELECT "+POut.Long(planNumNew)+",FKey,FKeyType,ValueString FROM insplanpreference WHERE PlanNum="+POut.Long(planNumOld);
+			Db.NonQ(command);
+		}
+
+		///<summary>For a merge of plans: gives planNumTo the overrides of planNumFrom that it has none of its own for. Where both plans have one,
+		///planNumTo's stays, as its benefits do, and planNumFrom's is deleted with the plan.</summary>
+		public static void MoveToMergedPlan(long planNumFrom,long planNumTo) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),planNumFrom,planNumTo);
+				return;
+			}
+			if(planNumFrom==planNumTo) {
+				return;
+			}
+			string command="UPDATE insplanpreference "
+				+"LEFT JOIN insplanpreference prefkept ON prefkept.PlanNum="+POut.Long(planNumTo)+" "
+					+"AND prefkept.FKey=insplanpreference.FKey AND prefkept.FKeyType=insplanpreference.FKeyType "
+				+"SET insplanpreference.PlanNum="+POut.Long(planNumTo)+" "
+				+"WHERE insplanpreference.PlanNum="+POut.Long(planNumFrom)+" AND prefkept.InsPlanPrefNum IS NULL";
+			Db.NonQ(command);
+			command="DELETE FROM insplanpreference WHERE PlanNum="+POut.Long(planNumFrom);
+			Db.NonQ(command);
+		}
+
 		///<summary>Deletes a single InsPlanPreference entry in the database using insPlanPrefNum</summary>
 		public static void Delete(long insPlanPrefNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {

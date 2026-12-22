@@ -234,46 +234,18 @@ namespace OpenPmsDental{
 			InsPlan insPlanToMergeTo=formInsPlansMerge.InsPlanToMergeTo.Copy();
 			//List<Benefit> benList=Benefits.RefreshForPlan(planToMergeTo,0);
 			Cursor=Cursors.WaitCursor;
-			bool didMerge=false;
-			StringBuilder stringBuilder=new StringBuilder();
-			Prefs.UpdateStringNoCache(PrefName.InsPlanMergeInProgress,ODEnvironment.MachineName);//merge in progress on this computer
-			List<long> listMergedPlanNums=new List<long>();
-			for(int i=0;i<insPlanSelectedArray.Length;i++){//loop through each selected plan
-				//skip the planToMergeTo, because it's already correct
-				if(insPlanToMergeTo.PlanNum==insPlanSelectedArray[i].PlanNum){
-					continue;
-				}
-				//==Michael - We are changing plans here, but not carriers, so this is not needed:
-				//SecurityLogs.MakeLogEntry(Permissions.InsPlanChangeCarrierName
-				InsPlans.ChangeReferences(insPlanSelectedArray[i].PlanNum,insPlanToMergeTo);
-				Benefits.DeleteForPlan(insPlanSelectedArray[i].PlanNum);
-				try {
-					InsPlans.Delete(insPlanSelectedArray[i],canDeleteInsSub:false);
-				}
-				catch (ApplicationException ex){
-					stringBuilder.AppendLine(ex.Message);
-					SecurityLogs.MakeLogEntry(EnumPermType.InsPlanEdit,0,
-						Lan.g(this,"InsPlan Combine delete validation failed.  Plan was not deleted."),
-						insPlanSelectedArray[i].PlanNum,insPlanSelectedArray[i].SecDateTEdit); //new plan, no date needed.
-					//Since we already deleted/changed all of the other dependencies, 
-					//we should continue in making the Securitylog entry and cleaning up. 
-				}
-				didMerge=true;
-				listMergedPlanNums.Add(insPlanSelectedArray[i].PlanNum);
-				//for(int j=0;j<planNums.Count;j++) {
-					//InsPlans.ComputeEstimatesForPlan(planNums[j]);
-					//Eliminated in 5.0 for speed.
-				//}
-			}
-			Prefs.UpdateStringNoCache(PrefName.InsPlanMergeInProgress,"");//merge complete
-			if(stringBuilder.Length>0) {
-				MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste("Encountered the following error(s) when merging insurance plans:\n"+stringBuilder.ToString());
+			//We are changing plans here, but not carriers, so no log entry of a changed carrier is needed. Estimates are not computed, for speed.
+			InsPlanMergeResult insPlanMergeResult=InsPlans.Merge(new List<InsPlan>(insPlanSelectedArray),insPlanToMergeTo);
+			if(insPlanMergeResult.ListErrors.Count>0) {
+				MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste("Encountered the following error(s) when merging insurance plans:\n"
+					+string.Join("\r\n",insPlanMergeResult.ListErrors)+"\r\n");
 				msgBoxCopyPaste.Show();
 			}
-			//merge complete
-			if(didMerge) {
-				string logText=Lan.g(this,"Merged")+" "+string.Join(", ",System.Linq.Enumerable.Select(listMergedPlanNums,x => RecordReferenceText.Of(RecordKind.InsPlan,x)))+" "+Lan.g(this,"into")+" "+RecordReferenceText.Of(RecordKind.InsPlan,insPlanToMergeTo.PlanNum);//NAMES-2
-				SecurityLogs.MakeLogEntry(EnumPermType.InsPlanMerge,0,logText);
+			if(insPlanMergeResult.ExceptionStopped!=null) {
+				Cursor=Cursors.Default;
+				FriendlyException.Show(Lan.g(this,"The merge stopped before all the plans were combined. Combine the plans still in the list again."),
+					insPlanMergeResult.ExceptionStopped);
+				Cursor=Cursors.WaitCursor;
 			}
 			FillGrid();
 			//highlight the merged plan
