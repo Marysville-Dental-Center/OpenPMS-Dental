@@ -81,7 +81,8 @@
     <PackageReference Include="bblanchon.PDFium.Win32" PrivateAssets="all" />
     <PackageReference Include="MySqlConnector" />
     <!-- NAudio.Wasapi (CRM-1, docs/specs/crm.md 11.4; MIT): the CRM plays recordings and voicemail from memory through Media Foundation and
-         WASAPI (Main Modules\Crm\NAudioSoundOutput.cs). It brings NAudio.Core and System.Numerics.Tensors. -->
+         WASAPI (Main Modules\Crm\NAudioSoundOutput.cs), and dictation records the microphone and plays its tones (Dictation\, SCRIBE-1b). It
+         brings NAudio.Core and System.Numerics.Tensors. -->
     <PackageReference Include="NAudio.Wasapi" />
     <!-- Newtonsoft.Json, the version of Directory.Packages.props. -->
     <PackageReference Include="Newtonsoft.Json" />

@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    DictationTests (SCRIBE-1, docs/specs/scribe-1-dictation.md section 10; docs/port-notes/SCRIBE-1b.md): dictation's hardware layer without
+    hardware: the WAV file, the converter, the recorder with a made-up microphone, the keys devices are known by, Raw Input's messages from
+    bytes, the tones. No microphone is opened, no real key is read, no sound is played, no database. Every .cs file under this folder is
+    compiled.
+  -->
+  <PropertyGroup>
+    <UseWindowsForms>true</UseWindowsForms>
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\CodeBase\xCodeBase.csproj" />
+    <ProjectReference Include="..\..\OpenPmsDentalBusiness\OpenPmsDentalBusiness.csproj" />
+    <!-- The recorder, the devices and the buttons (OpenPmsDental\Dictation). -->
+    <ProjectReference Include="..\..\OpenPmsDental\OpenPmsDental.csproj" />
+  </ItemGroup>
+</Project>
