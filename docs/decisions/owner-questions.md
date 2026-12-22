@@ -3598,3 +3598,17 @@ and the rest as each area moves, the owner: "fix all bugs as you find them"; the
 these bugs", and to fixing only the serious ones and those in the windows now: "avoid fixing bugs twice, but they do need to be fixed in the end". So: what loses data or money, and what sits in code that
 stays after the move, is fixed in the program now; a minor bug only in saving code that the API replaces is fixed in the API; none is dropped (CLAUDE.md, "Every change"). The API
 has a test for each bug that could exist on its side, and an area is not switched on before. The inventories' questions (their section 10) are choices, not bugs, and stay open.
+
+## PATSELECT-SORT: Select Patient sorted by a column header (2026-12-22)
+
+The owner: "In openPMS, when clicking Select Patient, allow to sort partient by clicking at the top columns. Sort by patnum, last anme, first
+name, age, status, phone number". Asked as cards ([design](../specs/patient-select-sort.md)):
+
+- **What is sorted** (Select Patient shows 40 patients a page): "All matching (Recommended)": a header click asks the database again in the
+  clicked order, and Next and Previous follow it; not only the page on screen.
+- **Which columns:** "Only the six named": PatNum, last name, first name, age, status and the phone columns (home, work and wireless, the
+  sixth); clicking another header does nothing.
+
+Taken without asking (routine, said in the answer): a second click reverses the order; the order stays while the window is open; age is
+sorted by birth date, youngest first, with no birth date last; status by its name as shown; no phone number last. Two bugs in the search's
+paging found on the way were fixed (CLAUDE.md, "Fix bugs as you find them").

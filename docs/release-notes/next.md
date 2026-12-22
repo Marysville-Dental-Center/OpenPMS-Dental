@@ -24,6 +24,12 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   their questions left for **Edit Auto Note**; the procedures are attached, so a Completed Procedures prompt fills at completion
   ([how-to](../how-to/type-notes-in-progress-notes.md#the-visits-group-note-when-the-patient-arrives);
   [AUTONOTE-ARRIVE](../specs/autonote-on-arrival.md)). A new table of the program's own, `autonoteproccode` (step 2026122101).
+- **Sort Select Patient by a column:** click the header of PatNum, LastName, First Name, Age, Status or a phone column to list the patients in
+  its order, again to reverse it. It sorts every patient the search matches, not only the page, and Next and Previous follow it
+  ([how-to](../how-to/sort-the-select-patient-list.md); [PATSELECT-SORT](../specs/patient-select-sort.md)).
+- **Select Patient's pages skip no one:** with phone numbers searched through the phone number table, each page after the first left out one
+  patient, and the pages came in no fixed order; and two patients of the same name at a page's edge could show twice or not at all. Both
+  were Open Dental's ([PATSELECT-SORT](../port-notes/PATSELECT-SORT.md)).
 - **Dictate a chart note** ([how-to](../how-to/dictate-a-note.md)): **Dictate** beside Auto Note in the Group Note and Append Note windows, and on the
   right-click menu of a group note typed in Progress Notes. In Edit Procedure it opens the visit's group note and records into it. Speak, press Stop and Send, check the text, add it to the note. Dictations not
   reviewed yet wait in **Dictations (n)** on the main toolbar. A provider's worn microphone and buttons start and stop it without touching the

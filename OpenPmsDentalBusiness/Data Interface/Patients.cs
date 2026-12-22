@@ -1952,10 +1952,20 @@ namespace OpenPmsDentalBusiness {
 				AND FALSE
 				OR patient.PatNum IN ({string.Join(",",ptSearchArgs.ListExplicitPatNums)})")
 				+$@"GROUP BY patient.PatNum";
-			if(!usePhonenumTable) {
+			//Open PMS (PATSELECT-SORT, docs/specs/patient-select-sort.md): a column chosen in Select Patient orders the whole matching list in the query,
+			//for both searches, instead of exact matches and name; the order is PatientSelectSorts' fixed text.
+			string orderBySort=PatientSelectSorts.GetOrderBy(ptSearchArgs.SortColumn,ptSearchArgs.SortDescending);
+			if(orderBySort!="") {
 				command+=$@"
+				ORDER BY {orderBySort}";
+			}
+			if(!usePhonenumTable) {
+				if(orderBySort=="") {
+					command+=$@"
 				ORDER BY {((ptSearchArgs.InitialPatNum==0 || !ptSearchArgs.DoLimit) ? "" : $@"patient.PatNum={ptSearchArgs.InitialPatNum} DESC,")}"
-				+$@"isExactMatch DESC,patient.LName,patient.FName";
+					+$@"isExactMatch DESC,patient.LName,patient.FName,patient.PatNum";//Open PMS (PATSELECT-SORT, bug fix): PatNum breaks ties, so
+					//two patients of the same name on a page's edge are neither shown twice nor skipped
+				}
 				if(ptSearchArgs.DoLimit) {
 					command=DbHelper.LimitOrderBy(command,40);
 					if(ptSearchArgs.PageNum>1){
@@ -1964,10 +1974,19 @@ namespace OpenPmsDentalBusiness {
 					}
 				}
 			}
-			else if(ptSearchArgs.DoLimit) {
-				command=DbHelper.LimitOrderBy(command,41);
-				if(ptSearchArgs.PageNum>1){
-					command+=$@" OFFSET {(ptSearchArgs.PageNum-1)*41}";
+			else {
+				//Open PMS (PATSELECT-SORT, bug fix): the phone number table's search had no ORDER BY, so its pages came in no fixed order, and page n
+				//started at row 41*(n-1)+1 while each page shows 40, so one patient between pages was never shown. Now its pages are in the plain
+				//search's order and follow each other; the 41st row only says there are more.
+				if(orderBySort=="") {
+					command+=$@"
+				ORDER BY isExactMatch DESC,patient.LName,patient.FName,patient.PatNum";
+				}
+				if(ptSearchArgs.DoLimit) {
+					command=DbHelper.LimitOrderBy(command,41);
+					if(ptSearchArgs.PageNum>1){
+						command+=$@" OFFSET {(ptSearchArgs.PageNum-1)*40}";
+					}
 				}
 			}
 			//Will run on the Read-Only server. if not set up, automatically runs on the current server.
@@ -1978,7 +1997,12 @@ namespace OpenPmsDentalBusiness {
 			}
 			DataRow[] arrayRows=table.Select();
 			if(usePhonenumTable) {
-				if((ptSearchArgs.InitialPatNum>0 && ptSearchArgs.DoLimit) || table.Rows.Count<41) {
+				if(orderBySort!="") {//Open PMS (PATSELECT-SORT): the query ordered it; only the page's 41st row (the "more" marker) is dropped
+					if(ptSearchArgs.DoLimit && arrayRows.Length>40) {
+						arrayRows=arrayRows.Take(40).ToArray();
+					}
+				}
+				else if((ptSearchArgs.InitialPatNum>0 && ptSearchArgs.DoLimit) || table.Rows.Count<41) {
 					arrayRows=table.Select().OrderByDescending(x => x["PatNum"].ToString()==ptSearchArgs.InitialPatNum.ToString())
 						.ThenByDescending(x => x["isExactMatch"].ToString()=="1")
 						.ThenBy(x => x["LName"].ToString())
@@ -5660,6 +5684,11 @@ namespace OpenPmsDentalBusiness {
 		public List<long> ListExplicitPatNums;
 		public bool IsFromMobile;
 		public int PageNum;
+		///<summary>Open PMS (PATSELECT-SORT, docs/specs/patient-select-sort.md): the column Select Patient's list is sorted by, None for the usual
+		///order (exact matches, then name). The order comes from PatientSelectSorts.GetOrderBy, never from typed text.</summary>
+		public PatientSelectSortColumn SortColumn;
+		///<summary>Open PMS (PATSELECT-SORT): true to sort SortColumn descending.</summary>
+		public bool SortDescending;
 		
 		///<summary></summary>
 		public PtTableSearchParams() { }
@@ -5751,7 +5780,9 @@ namespace OpenPmsDentalBusiness {
 				|| (ListExplicitPatNums==null)!=(pTSPOther.ListExplicitPatNums==null)
 				|| (ListExplicitPatNums!=null && pTSPOther.ListExplicitPatNums!=null
 					&& (ListExplicitPatNums.Except(pTSPOther.ListExplicitPatNums).Any() || pTSPOther.ListExplicitPatNums.Except(ListExplicitPatNums).Any()))
-				|| IsFromMobile!=pTSPOther.IsFromMobile)
+				|| IsFromMobile!=pTSPOther.IsFromMobile
+				|| SortColumn!=pTSPOther.SortColumn//Open PMS (PATSELECT-SORT)
+				|| SortDescending!=pTSPOther.SortDescending)
 			{
 				return false;
 			}

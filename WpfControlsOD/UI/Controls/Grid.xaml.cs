@@ -665,6 +665,9 @@ using WpfControls.UI;
 				label.IsWrap=false;
 				//label.ColorText=
 				canvasHeaders.Children.Add(label);
+				if(i==_sortedByColumnIdx) {
+					PlaceHeadingBesideArrow(label,Columns[i]);
+				}
 			}
 			for(int i=0;i<Columns.Count;i++) {
 				if(_sortedByColumnIdx!=i) {
@@ -672,19 +675,47 @@ using WpfControls.UI;
 				}
 				Polygon polygon=new Polygon();
 				polygon.Fill=GridLook.BrushText;
-				Point point=new Point(Columns[i].State.XPos+6,_heightHeader/2f);
+				//Open PMS (PATSELECT-SORT): 5 wide (was 8) at the column's left edge, so it fits beside a short heading in a narrow column
+				Point point=new Point(Columns[i].State.XPos+ARROW_SORT_LEFT+ARROW_SORT_HALF_WIDTH,_heightHeader/2f);
 				if(_isSortedAscending) {//pointing up
-					polygon.Points.Add(new Point(point.X-4,point.Y+2));//LL
-					polygon.Points.Add(new Point(point.X+4,point.Y+2));//LR
+					polygon.Points.Add(new Point(point.X-ARROW_SORT_HALF_WIDTH,point.Y+2));//LL
+					polygon.Points.Add(new Point(point.X+ARROW_SORT_HALF_WIDTH,point.Y+2));//LR
 					polygon.Points.Add(new Point(point.X,point.Y-2));//Top
 				}
 				else{//pointing down
-					polygon.Points.Add(new Point(point.X-4,point.Y-2));//UL
-					polygon.Points.Add(new Point(point.X+4,point.Y-2));//UR
+					polygon.Points.Add(new Point(point.X-ARROW_SORT_HALF_WIDTH,point.Y-2));//UL
+					polygon.Points.Add(new Point(point.X+ARROW_SORT_HALF_WIDTH,point.Y-2));//UR
 					polygon.Points.Add(new Point(point.X,point.Y+2));//Bottom
 				}
 				canvasHeaders.Children.Add(polygon);
 			}//for
+		}
+
+		///<summary>Open PMS (PATSELECT-SORT): half the sort arrow's width, in DIPs.</summary>
+		private const double ARROW_SORT_HALF_WIDTH=2.5;
+		///<summary>Open PMS (PATSELECT-SORT): the sort arrow's left edge from the column's left, in DIPs.</summary>
+		private const double ARROW_SORT_LEFT=0.5;
+
+		///<summary>Open PMS (PATSELECT-SORT, docs/specs/patient-select-sort.md): the sorted column's heading clear of the arrow at its left. It stays centred
+		///when that already clears the arrow; otherwise it is centred in the column's space right of the arrow, or, when that is narrower than the text,
+		///ends at the column's right edge. The label is in canvasHeaders already, so its text is measured in the header's font.</summary>
+		private void PlaceHeadingBesideArrow(Label label,GridColumn gridColumn) {
+			System.Windows.Controls.TextBlock textBlock=label.textBlock;
+			textBlock.Measure(new Size(double.PositiveInfinity,double.PositiveInfinity));
+			double widthText=Math.Max(0,textBlock.DesiredSize.Width-textBlock.Padding.Left-textBlock.Padding.Right);
+			double xArrowRight=gridColumn.State.XPos+ARROW_SORT_LEFT+2*ARROW_SORT_HALF_WIDTH;
+			double xTextCentred=gridColumn.State.XPos+(gridColumn.State.Width-widthText)/2;
+			if(xTextCentred>=xArrowRight+1) {
+				return;
+			}
+			double xRight=gridColumn.State.XPos+gridColumn.State.Width-GetPixelDip();//the next column's line
+			double xText=xArrowRight+1+Math.Max(0,(xRight-xArrowRight-1-widthText)/2);
+			if(xText+widthText>xRight) {
+				xText=Math.Max(xArrowRight,xRight-widthText);
+			}
+			label.HAlign=HorizontalAlignment.Left;
+			label.Width=widthText+textBlock.Padding.Left+textBlock.Padding.Right;
+			Canvas.SetLeft(label,xText-textBlock.Padding.Left);
 		}
 
 		///<summary>Draws the background, horizontal lines, and text for all rows that are visible (for now, it just draws all rows) For less than 500 rows, it draws all rows. Also recalulates each row height that draws.</summary>
@@ -2428,6 +2459,17 @@ using WpfControls.UI;
 			}
 			EndUpdate();
 			_sortedByColumnIdx=sortedByColumnIdx;//Must be set again since set to -1 in EndUpdate();
+		}
+
+		///<summary>Open PMS (PATSELECT-SORT, docs/specs/patient-select-sort.md): shows the sort arrow on a column (up for ascending) without sorting the
+		///rows, for rows that already come sorted (by the database). -1 for no arrow. Call it after EndUpdate, which clears the arrow.</summary>
+		public void SetSortArrow(int columnIdx,bool isAscending) {
+			if(columnIdx<-1 || columnIdx>=Columns.Count) {
+				columnIdx=-1;
+			}
+			_sortedByColumnIdx=columnIdx;
+			_isSortedAscending=isAscending;
+			DrawHeaders();
 		}
 
 		///<summary>Swaps two rows in the grid. Returns false if either of the indexes is greater than the number of rows in the grid.</summary>

@@ -52,6 +52,13 @@ namespace OpenPmsDental {
 		private bool _ignoreRefresh=false;
 		///<summary>Used for determining the accept button. False means that the search button will be the accept button, and true means the OK button will be the accept button.</summary>
 		private bool _isGridRefreshed=false;
+		///<summary>Open PMS (PATSELECT-SORT, docs/specs/patient-select-sort.md): the column clicked to sort the list, None for the usual order; kept
+		///for the window's life and put in every search.</summary>
+		private PatientSelectSortColumn _sortColumn=PatientSelectSortColumn.None;
+		///<summary>Open PMS (PATSELECT-SORT): true when _sortColumn is sorted descending (its header clicked twice).</summary>
+		private bool _isSortDescending;
+		///<summary>Open PMS (PATSELECT-SORT): whether the last search was one page (false after Get All), so a header click keeps showing all.</summary>
+		private bool _isLastSearchOnePage=true;
 
 		#region On Screen Keyboard Dll Imports
 		[System.Runtime.InteropServices.DllImport("kernel32.dll",SetLastError = true)]
@@ -265,6 +272,11 @@ namespace OpenPmsDental {
 				}
 				else{
 					col=new GridColumn(_listDisplayFields[i].Description,_listDisplayFields[i].ColumnWidth);
+				}
+				//Open PMS (PATSELECT-SORT): the sortable columns ask the database again in their order; the others do nothing when clicked.
+				PatientSelectSortColumn sortColumn=PatientSelectSorts.GetColumn(_listDisplayFields[i].InternalName);
+				if(sortColumn!=PatientSelectSortColumn.None) {
+					col.HeaderClick=(sender,e) => SortByColumn(sortColumn);
 				}
 				gridMain.Columns.Add(col);
 			}
@@ -536,6 +548,9 @@ namespace OpenPmsDental {
 				Country,RegKey,clinicNums,"",InvoiceNum,ListPatNumsExplicit,PatNumInitial,doShowMerged,
 				hasSpecialty,hasNextLastVisit,false,_filterControlsAndAction.PageNum);
 			ptTableSearchParams.SetClaimNumber(claimNumber);//Open PMS (CH-CLAIMSEARCH): the payer's claim number or the claim identifier
+			ptTableSearchParams.SortColumn=_sortColumn;//Open PMS (PATSELECT-SORT): the column clicked, the whole matching list in its order
+			ptTableSearchParams.SortDescending=_isSortDescending;
+			_isLastSearchOnePage=_doLimitOnePage;
 			tablePats=Patients.GetPtDataTable(ptTableSearchParams);
 			if(ListPatNumsExplicit != null && ListPatNumsExplicit.Count>0) {
 				ListPatNumsExplicit=new List<long>();//clear the list so the patient select window isn't stuck on these patients
@@ -551,7 +566,7 @@ namespace OpenPmsDental {
 			}
 			_tablePats=tablePats;
 			labelMatchingRecords.Text=$"{_tablePats.Rows.Count} Records Displayed{(_doLimitOnePage? " Out of Many" : "")}";
-			if(PatNumInitial!=0 && _doLimitOnePage) {
+			if(PatNumInitial!=0 && _doLimitOnePage && _sortColumn==PatientSelectSortColumn.None) {//Open PMS (PATSELECT-SORT): a chosen column keeps the query's order
 				//The InitialPatNum will be at the top, so resort the list alphabetically
 				DataView dataView=_tablePats.DefaultView;
 				dataView.Sort="LName,FName";
@@ -729,6 +744,7 @@ namespace OpenPmsDental {
 				gridMain.ListGridRows.Add(row);
 			}
 			gridMain.EndUpdate();
+			gridMain.SetSortArrow(GetSortColumnIdx(),!_isSortDescending);//Open PMS (PATSELECT-SORT): after EndUpdate, which clears the arrow
 			gridMain.SetSelected(0,true);
 			for(int i=0;i<_tablePats.Rows.Count;i++) {
 				if(PIn.Long(_tablePats.Rows[i][0].ToString())==PatNumInitial) {
@@ -976,6 +992,34 @@ namespace OpenPmsDental {
 			IsNewPatientAdded=true;
 			PatNumSelected=frmPatientAddAll.PatNumSelected;
 			IsDialogOK=true;
+		}
+
+		///<summary>Open PMS (PATSELECT-SORT): a sortable column's header clicked. The same column again reverses the order; another starts ascending. The
+		///same search is asked again from page 1, one page or all as the last search was.</summary>
+		private void SortByColumn(PatientSelectSortColumn sortColumn) {
+			if(_sortColumn==sortColumn) {
+				_isSortDescending=!_isSortDescending;
+			}
+			else {
+				_sortColumn=sortColumn;
+				_isSortDescending=false;
+			}
+			if(_tablePats==null) {//no search yet: the next one lists in this order
+				gridMain.SetSortArrow(GetSortColumnIdx(),!_isSortDescending);
+				return;
+			}
+			_doLimitOnePage=_isLastSearchOnePage;
+			_ignoreRefresh=true;
+			_filterControlsAndAction.PageNum=1;
+			FillGrid(RefreshFromDb());
+		}
+
+		///<summary>Open PMS (PATSELECT-SORT): the grid column of the chosen sort, -1 when none is chosen or the practice hid its column.</summary>
+		private int GetSortColumnIdx() {
+			if(_sortColumn==PatientSelectSortColumn.None || _listDisplayFields==null) {
+				return -1;
+			}
+			return _listDisplayFields.FindIndex(x => PatientSelectSorts.GetColumn(x.InternalName)==_sortColumn);
 		}
 
 		private void butPrevious_Click(object sender,EventArgs e) {

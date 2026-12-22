@@ -611,7 +611,7 @@ S served, N specified but not served, X missing. "Change" says what the specific
 | `listReferrals`, `getReferral`, `listRefAttachs`, `getRefAttach` | S | |
 | `createReferral` | S, short | log line `ReferralAdd`, signal `Referral`, `ClinicNums`, `CommlogNums`, phone rule, "same name" as 409 `duplicate_referral` with an override |
 | `createRefAttach` | S, short | custom type logs `Referred (custom) <...>`, not `Referred To` |
-| `searchPatientsSimple`, `getFamilyModule` | N | reads |
+| `searchPatientsSimple`, `getFamilyModule` | N | reads; Select Patient's search takes its sort column and direction ([patient-select-sort.md](patient-select-sort.md)) |
 | `deletePatient` | N | its checks: the 21 of 4.3, not six |
 | `setPatientGuarantor`, `movePatient` | N, short | 4.4, 4.5: super family, popups, notes, merged members, confirmation |
 | `setPatientNoteFamilyFinancial` | N | |
