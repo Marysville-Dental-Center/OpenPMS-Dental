@@ -1,0 +1,100 @@
+# Orders, documents and recorded visits (SCRIBE-6, SCRIBE-7, SCRIBE-8)
+
+Status (2026-12-21): **designed, not built.** The detailed design of the last three packages of [scribing.md](scribing.md) (sections 1, 7,
+8.7 and 9). The owner, 2026-12-21, asked whether to stop for a trial: "No. keep building and finish all milestones". They follow
+[SCRIBE-1](scribe-1-dictation.md) and [perio, observations, treatment](scribe-structured-entry.md), whose recorder, Dictation window,
+drafts, marks and Dictation tab they use.
+
+**One rule for all three: a draft fills a window the program already has, and that window's own Save saves it.** No draft writes to the
+database, sends anything or prints anything by itself. What the program needs and the draft does not have stays empty in that window and is
+asked about there.
+
+## 1. Orders: next steps, lab slips, medical history (SCRIBE-6)
+
+**Where.** On the Chart's Dictation tab, **Dictate...** is a drop-down: Next Steps, Lab Case, Medical History. The same kinds start from the
+window they fill: **Dictate** in Edit Lab Case and Medical.
+
+Each records whole (as treatment does), makes a job of its kind and asks for that kind's draft when the text arrives. The lines go into the
+Dictation tab's list with their quotes, marks and questions, and **Open** on a line opens its window filled in.
+
+| Kind | Opens | Filled in | Left to staff |
+|---|---|---|---|
+| Next step: an appointment | A new planned appointment for the patient (the Chart's own way), with the planned procedures whose codes the step names attached | The note, "when" in the words said ("in two weeks"), the provider | The time, the length, the operatory; the schedule |
+| Next step: a task | A new task | Its text with the patient attached | The list it goes to (the user's last one is offered) |
+| Next step: a referral | The patient's referrals, a new "referred to" | The note | Which referral source: chosen from the practice's list, offered when its name was said |
+| Lab case | Edit Lab Case, new, attached to the visit's appointment | Instructions, written from restoration, teeth, material and shade; the due date when it is a date or can be counted from today ("in ten days": shown with the date it makes) | The laboratory, when more than one could be meant |
+| Medical history | Medical, on the tab of the flag | Nothing: the flag's words are shown beside the list | Adding, changing or ending an allergy, medication or problem |
+
+- **Allergies, medications and problems are never entered by the program.** For a medical history flag the window opens beside the words,
+  and staff enter it.
+- **No prescriptions by voice** (owner, 2026-12-21: "No voice prescriptions"; until then a draft from the practice's own templates). A
+  prescription that is said is listed as said, with no **Open**: "Prescriptions are not dictated: use New Rx."
+- **Done** marks a line when its window was saved. The job is accepted when every line is done or taken away.
+
+## 2. Documents: claim narratives, referral letters, the visit's summary (SCRIBE-7)
+
+Nothing is recorded. The user chooses what the document is written from, the program puts those texts together, and the API writes the draft
+(a `Document` job).
+
+| Document | Started from | Written from (chosen, all ticked at first) | Goes to |
+|---|---|---|---|
+| **Claim narrative** | **Write Narrative...** beside the claim's note, in Edit Claim | The notes and findings of the claim's procedures, their teeth, surfaces and dates; perio readings of those teeth when the claim has perio codes | The claim's note, within the length a claim allows (shown as it is typed); or a narrative attached as a text file when it is longer |
+| **Referral letter** | **Write Letter...** in the patient's referrals, on a "referred to" | The visit's notes, the findings and planned treatment of the teeth referred | A letter opened in the program's own letter or sheet, to print, e-mail or file in Images as today |
+| **After-visit summary** | **Visit Summary...** on the Chart's toolbar menu and Edit Appointment | The visit's completed procedures and notes, what is planned next, the next appointment, aftercare for the completed procedures | A page in plain language to print, e-mail through the program's e-mail window or file in Images |
+
+- **Only when asked** (owner, 2026-12-21: "Draft only when asked"): no document is drafted by itself.
+- **The window** (one for the three): on the left what it is written from, on the right the draft, editable, each paragraph with its source
+  marked; a paragraph whose words are not found in the sources is marked "Not found in the notes: check". **Write Again**, with one line of
+  what to change.
+- **Names and identifiers** are put in by the program after the draft comes back: the draft has places for them ("[patient]", "[doctor]"),
+  and the API takes the patient's identifiers out of the sources before they are sent (scribing.md, section 7).
+- **Aftercare is drafted by the model** (owner, 2026-12-21: "Let the AI write it"; not only the practice's own text), for the procedures
+  completed at the visit. It does not come from the notes, so the API marks those paragraphs, and the window shows them apart under
+  "Aftercare: general advice, not from the visit's notes. Read it before it goes out." with a tick of its own: the summary cannot be
+  printed, sent or filed while it is there unticked. It names no drug, dose or prescription that is not in the visit's notes, says when to
+  call the practice, and can be taken out with one click. What the reviewer changes in it can be kept as the practice's text for those
+  procedures (**Use This Next Time**), which is then used word for word instead.
+- **Everything is a draft** until a person saves, prints or sends it, by the window's own buttons and permissions.
+
+## 3. Recorded visits (SCRIBE-8)
+
+[scribing.md](scribing.md), section 9, with these particulars:
+
+- **Off** until the practice turns it on and has written its consent text (`Speech.Ambient.*`). Setup says that recording laws differ by
+  state and that the text is the practice's own.
+- **Record Visit** on Edit Appointment and the Chart (its toolbar's menu), only for the appointment types chosen and today's appointment.
+- **Consent once, announced every time** (owner, 2026-12-21). The patient's last answer is read from the API. None, or given to an older
+  text: the window shows the text, **Agreed**, **Declined**, **Not Now**. Declined: no recording is offered for this patient until someone
+  with the permission records a new answer. The answer, who asked and when are shown in the patient's Medical window's consent line.
+- **Recording** starts at once with the announcement on screen to be read aloud, then "Did everyone agree?": **Yes** goes on; **No** stops
+  and deletes the recording on the spot, and it was never sent.
+- **While it records** a red bar runs across the top of every window of the program on that computer: "Recording this visit: Jane Sample,
+  12:41", **Pause**, **Stop**. It cannot be hidden. The program's other windows work as usual; the patient's name is that of the recording
+  whatever is selected.
+- **It stops by itself** when the appointment is set complete, when the time limit comes (60 minutes, warned 5 minutes before), when the
+  user logs off, and never goes on into another patient's visit: selecting another patient asks to stop.
+- **Dictation, voice perio and observations** use the microphone too: while a visit is recorded they pause it and resume it afterwards, with
+  the short line to say.
+- **One hour is about 115 MB:** it is recorded to the computer first, as a dictation is, and copied in the background; the window shows how
+  far. A computer with less than 1 GB free refuses to start.
+- **The review** is the Dictation window grown to the note's five sections. Each section is confirmed with its tick; unverified sentences
+  are marked; **Add to Note** is there when every section kept is ticked, and puts them under their headings into the visit's group note,
+  with the line "Written from a recorded conversation, reviewed by [user]".
+- **Codes, teeth and numbers** in it never become chart items.
+- **Accepting or throwing away deletes the recording,** as with every dictation; nobody can play it after that.
+
+## 4. What the API needs
+
+**Aftercare in a summary:** `SpeechDraftContext.Aftercare` (true for a `PatientSummary` that may have it) and `Aftercare` on a document's
+paragraph (true: general advice, with no quotes and never `Verified`). Feature `Aftercare` on `/speech/jobs`.
+
+**Play from a passage:** `SpeechJob` gains `Segments` (text, start, end), as the transcription service posts them, for the job's reviewers,
+removed when it is closed (a specification change). In the Dictation window a click in the text then plays from that passage. An API without
+it: Play starts at the beginning, as now.
+
+## 5. Order, tests
+
+SCRIBE-6 after SCRIBE-4 (the Dictation tab's list); SCRIBE-7 after SCRIBE-3; SCRIBE-8 last. Each with the fake API, tests that nothing is
+saved, printed or sent without the window's own button, privacy tests (no text in a log; the program sends no identifier it could leave
+out), a gallery at 100% and 150%, and a how-to guide. SCRIBE-8 also: every way a recording can end, and that no window can cover or outlive
+the bar.

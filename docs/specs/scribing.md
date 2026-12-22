@@ -31,7 +31,7 @@ same code that saves it when typed, with the usual note history and security log
 | Completing procedures | Dictation | The planned procedure set complete, its note filled; with no planned procedure, existing work on the chart (section 7.1) | SCRIBE-4 |
 | Next steps | Dictation | An appointment request, a task for the front desk, a referral | SCRIBE-6 |
 | Lab slips | Dictation | A lab case: restoration, material, shade, due date | SCRIBE-6 |
-| Prescriptions | Dictation | A prescription draft (sending stays with the eRx service, off until the office turns it on) | SCRIBE-6 |
+| Prescriptions | Not dictated (owner, 2026-12-21: "No voice prescriptions") | | |
 | Medical history said aloud | Dictation | A flag on the medical history and medication list, never an automatic change | SCRIBE-6 |
 | Claim narratives, referral letters, the after-visit summary for the patient | Written from the chart's accepted notes and procedures, however they were entered (typed, dictated or from an ambient recording) | A draft document; the patient's summary in plain language (what was done, what is next, aftercare) | SCRIBE-7 |
 | Consultations and new-patient exams | **Ambient recording**, opt-in (section 9) | A narrative note written from the conversation | SCRIBE-8 |
@@ -292,8 +292,8 @@ Chart's permission for existing work and conditions), with the usual security lo
 
 All are ordinary windows and panels (CLAUDE.md, "Native UI"), on the layout grid, in the theme's fonts and colours, with galleries at 100%
 and 150%. Two families: **notes** (8.1, 8.2), text put into a note, and **structured entry** (8.4 to 8.6), readings and chart items. The
-worn microphone's buttons (8.3) start either. In detail: [SCRIBE-1](scribe-1-dictation.md) and
-[perio, observations, treatment](scribe-structured-entry.md).
+worn microphone's buttons (8.3) start either. In detail: [SCRIBE-1](scribe-1-dictation.md),
+[perio, observations, treatment](scribe-structured-entry.md) and [orders, documents, recorded visits](scribe-orders-documents-visits.md).
 
 ### 8.1 Dictating a note (SCRIBE-1)
 
@@ -518,7 +518,7 @@ stay as they were.
 | SCRIBE-2 | Observations on the tooth chart, live (8.5): the Chart's Dictation tab, the conditions reader and the Observations button; endodontic measurements | SCRIBE-5 |
 | SCRIBE-3 | Summaries and note templates: drafts through the OpenPMS API's Claude call, off until turned on | SCRIBE-1; the API's drafts operation |
 | SCRIBE-4 | Treatment plans and completing procedures: structured drafts, Open PMS's checks, the per-item review and the Treatment button (8.6); the request's context sends each procedure code with its `CodeNum` and `TreatArea` (the API refuses these two kinds otherwise, specification `244d468`) | SCRIBE-2, SCRIBE-3 |
-| SCRIBE-6 | Next steps, lab slips, prescription drafts, medical history flags | SCRIBE-3 |
+| SCRIBE-6 | Next steps, lab slips, medical history flags ([design](scribe-orders-documents-visits.md)) | SCRIBE-3 |
 | SCRIBE-7 | Claim narratives, referral letters, the after-visit summary for the patient (from the chart, so it needs no recording) | SCRIBE-3 |
 | SCRIBE-8 | Ambient recording for consultations: consent, the indicator, the narrative note | SCRIBE-3; the API's consent record |
 

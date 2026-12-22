@@ -3482,3 +3482,13 @@ After the link to the gallery G-SCRIBE-1 (Dictate in the notes, the Dictation wi
 "Do you approve the pictures", the owner: "yes". The pictures shown are rows of approved.tsv; the states not shown there are not.
 
 Then seven more on the same page (Edit Procedure's Dictate, the toolbar's Inbox (n), five more states of the Dictation window): "approve".
+
+## Scribing: all milestones; aftercare, prescriptions, recordings, narratives (2026-12-21)
+
+Offered a trial on one computer once dictation into notes was built, the owner: "No. keep building and finish all milestones" (SCRIBE-5, 2, 3, 4, 6, 7 and 8 one
+after another). Asked as cards for the last three packages ([design](../specs/scribe-orders-documents-visits.md)):
+
+- **Aftercare in the patient's visit summary:** "Let the AI write it" (not only the practice's own text; a person checks it before it goes out).
+- **Prescriptions by voice:** "No voice prescriptions".
+- **Who may be recorded:** "Consent asked once, announced every time (Recommended)".
+- **Claim narratives:** "Draft only when asked (Recommended)".
