@@ -57,7 +57,9 @@ namespace OpenPmsDentalBusiness {
 		///Procedure's close takes them out; for a procedure with no history the two agree); Cumulative with the procedures of its loop list before
 		///this one in ProcNums, in their order (each is recomputed as the program's loop just computed it, so this one counts their pending
 		///benefits); HistoryDate; IgnoreExistingClaimProcs when the caller's list holds none of the procedure's rows (an empty list, as Edit
-		///Procedure's code change, Appointments' recall and per-visit fills and Ortho Auto Claims pass: the program then looks at no existing row).
+		///Procedure's code change, Appointments' recall and per-visit fills and Ortho Auto Claims pass: the program then looks at no existing row),
+		///and only when the procedure is alone in the call: the API applies it to every procedure of the call, and those of the loop list have
+		///estimates, so each of them would get a second one. The API finds none for a new procedure without being told.
 		///</summary>
 		public static RecomputeClaimEstimatesRequest MakeRecomputeRequestFor(Procedure proc,long patNum,List<ClaimProc> claimProcs,bool isInitialEntry,
 			bool isClaimProcRemoveNeeded,bool useProcDateOnProc,List<PatPlan>? patPlans,List<InsSub>? subList,List<ClaimProcHist>? histList,
@@ -81,7 +83,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			recomputeClaimEstimatesRequest.Cumulative=listProcNums.Count>1 ? (bool?)true : null;
 			recomputeClaimEstimatesRequest.HistoryDate=dateHistory.HasValue && dateHistory.Value.Year>1880 ? DateOnly.FromDateTime(dateHistory.Value) : (DateOnly?)null;
-			recomputeClaimEstimatesRequest.IgnoreExistingClaimProcs=claimProcs.Any(x => x.ProcNum==proc.ProcNum) ? null : (bool?)true;
+			recomputeClaimEstimatesRequest.IgnoreExistingClaimProcs=listProcNums.Count==1 && !claimProcs.Any(x => x.ProcNum==proc.ProcNum) ? (bool?)true : null;
 			return recomputeClaimEstimatesRequest;
 		}
 

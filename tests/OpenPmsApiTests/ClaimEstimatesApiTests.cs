@@ -258,6 +258,25 @@ namespace OpenPmsApi.Tests {
 			Assert.IsFalse(body2.ContainsKey("HistoryDate"),"Today: left out.");
 		}
 
+		///<summary>A procedure added in the Chart to a patient with planned ones: the caller's list is empty, as the new procedure has no estimate yet,
+		///but the ones before it in the call have theirs. IgnoreExistingClaimProcs goes for the whole call, so with it each of them got a second
+		///estimate, which then stopped their claim (2026-12-21).</summary>
+		[TestMethod]
+		public void Recompute_NewProcedureAfterPlannedOnes_TheirEstimatesAreNotIgnored() {
+			Fake.AnswerJson("recomputeClaimEstimates",new RecomputeClaimEstimatesResponse());
+			List<B.ClaimProc> listClaimProcs=new List<B.ClaimProc>();
+			List<B.ClaimProcHist> listLoop=new List<B.ClaimProcHist> { new B.ClaimProcHist { ProcNum=98 },new B.ClaimProcHist { ProcNum=99 } };
+			B.ClaimEstimatesRouted.ComputeEstimates(Proc(PROC_NUM),PAT_NUM,ref listClaimProcs,true,false,false,MakePatPlans(),MakeInsSubs(),
+				new List<B.ClaimProcHist>(),listLoop);
+			JsonObject body=Fake.Calls.Single().BodyJson!.AsObject();
+			CollectionAssert.AreEqual(new[] { 98L,99L,PROC_NUM },body["ProcNums"]!.AsArray().Select(x => (long)x!).ToArray());
+			Assert.IsFalse(body.ContainsKey("IgnoreExistingClaimProcs"),"The planned procedures have estimates: the API must look at them.");
+			listClaimProcs=new List<B.ClaimProc>();
+			B.ClaimEstimatesRouted.ComputeEstimates(Proc(PROC_NUM),PAT_NUM,ref listClaimProcs,true,false,false,MakePatPlans(),MakeInsSubs(),
+				new List<B.ClaimProcHist>(),new List<B.ClaimProcHist>());
+			Assert.IsTrue((bool)Fake.Calls.Last().BodyJson!["IgnoreExistingClaimProcs"]!,"Alone in the call: as the caller's empty list says.");
+		}
+
 		[TestMethod]
 		public void Preview_NotSaving_TheWindowsProcedureAndRows_TheAnswerAsTheProgramLeavesTheList() {
 			B.ClaimProc claimProcHeld=Row(11,PROC_NUM,10);

@@ -48,6 +48,9 @@ With the claims switch true:
   (the program's Change had already written the new estimates).
 - **A preview per procedure:** each computation is one call (the program's loop calls it once per procedure); the Treatment Plan's lists are
   not sent in one call per list yet.
+- **A new procedure after planned ones** (corrected 2026-12-22): `IgnoreExistingClaimProcs` is sent only when the procedure is alone in the call.
+  Sent with the procedures of the loop list, as adding a procedure in the Chart or in Edit Appointment did, it gave each of them a second estimate,
+  and their claim was refused ("Procedures with multiple claimprocs for the same insurance found").
 - **A caller's partial list:** `IgnoreExistingClaimProcs` is sent only when the caller's list holds none of the procedure's rows; a list
   holding some of them is read as holding all.
 - **Save first:** the added procedure is treatment-planned in the database while Edit Procedure is open on it (deleted again on Cancel, as

@@ -168,6 +168,12 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 - Orthodontic cases: estimates use the case's own schedule, and a debond on the schedule no longer changes the banding date.
 - Canada: a procedure that may not be deleted keeps its lab fees.
 
+### Claims
+
+([port note](../port-notes/CLAIMS-MOVE-8.md))
+
+- Adding a procedure for a patient who already has planned procedures no longer makes second insurance estimates for them, which stopped their claim.
+
 ### Insurance plans and fees
 
 ([port note](../port-notes/BUGS-INSURANCE.md))
