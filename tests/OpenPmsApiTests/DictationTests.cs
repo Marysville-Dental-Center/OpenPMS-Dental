@@ -128,6 +128,7 @@ namespace OpenPmsApi.Tests {
 			flow.Tick();
 			Assert.AreEqual(DictationTexts.LimitNear,flow.StatusText);
 			rig.Recorder.Elapsed=DictationJobFlow.LimitStop+TimeSpan.FromMilliseconds(400);//a tick comes late
+			rig.Recorder.SecondsWritten=1798;
 			flow.Tick();
 			Assert.AreEqual(DictationFlowState.Waiting,flow.State);
 			Assert.IsTrue(flow.IsStoppedAtLimit);
@@ -210,12 +211,166 @@ namespace OpenPmsApi.Tests {
 			DictationJobFlow flow=rig.MakeFlow();
 			flow.Start("");
 			rig.Recorder.Elapsed=TimeSpan.Zero;
+			rig.Recorder.SecondsWritten=0;
 			rig.Recorder.EndEarly(DictationRecorderEnd.WriteFailed);
-			Assert.AreEqual(DictationTexts.WriteFailed,flow.StatusText);
+			Assert.AreEqual(DictationTexts.NothingRecorded,flow.StatusText);
 			Assert.AreEqual(DictationActions.ThrowAway|DictationActions.DictateAgain,flow.Actions);
 			flow.Close();
 			Assert.AreEqual(0,rig.GetOutboxFiles().Length,"Nothing in it could be sent.");
 		}
+
+		///<summary>Review finding 4: a recorder that cannot say what it saved (a slow disk, a scanner that holds the file) says WriteFailed with no
+		///length. The recording is there all the same: it is never deleted on that word.</summary>
+		[TestMethod]
+		public void SlowDiskAtStop_KeepsTheRecording_AndRetrySendsIt() {
+			using DictationRig rig=new DictationRig();
+			rig.ActionRecorderMade=x => x.IsFileHeldAtEnd=true;
+			DictationJobFlow flow=rig.MakeFlow();
+			flow.Start("");
+			flow.StopAndSend();
+			Assert.AreEqual(DictationTexts.NotFinished,flow.StatusText);
+			Assert.AreEqual(DictationActions.ThrowAway|DictationActions.Retry,flow.Actions);
+			flow.Retry();
+			Assert.AreEqual(DictationTexts.NotFinished,flow.StatusText,"Still held.");
+			rig.Recorder.LetFileGo();
+			flow.Retry();
+			Assert.AreEqual(DictationFlowState.Waiting,flow.State,flow.StatusText);
+			Assert.AreEqual(1,rig.Fake.ListJobs.Count);
+			Assert.AreEqual(2m,rig.Fake.ListJobs[0].AudioSeconds);
+			Assert.AreEqual(0,rig.GetOutboxFiles().Length);
+		}
+
+		[TestMethod]
+		public void SlowDiskAtStop_WindowClosed_TheRecordingIsOfferedAgain() {
+			foreach(string how in new[] { "closed after","closed while it is saved","ended early","log off" }) {
+				using DictationRig rig=new DictationRig();
+				rig.ActionRecorderMade=x => x.IsFileHeldAtEnd=true;
+				DictationJobFlow flow=rig.MakeFlow();
+				flow.Start("");
+				switch(how) {
+					case "closed after":
+						flow.StopAndSend();
+						flow.Close();
+						Assert.AreEqual(DictationFlowEnd.KeptHere,flow.End);
+						break;
+					case "closed while it is saved":
+						rig.IsHeld=true;
+						flow.SendAndClose();
+						rig.IsHeld=false;
+						rig.RunBackground();
+						break;
+					case "ended early":
+						rig.Recorder.EndEarly(DictationRecorderEnd.WriteFailed);
+						Assert.AreEqual(DictationTexts.NotFinished,flow.StatusText);
+						flow.Close();
+						break;
+					default:
+						flow.Dispose();
+						break;
+				}
+				Assert.AreEqual(1,rig.MakeOutbox().GetUnsent().Count,how+": still held, and not deleted.");
+				rig.Recorder.LetFileGo();
+				DictationUnsent dictationUnsent=rig.MakeOutbox().GetUnsent().Single();
+				DictationJobFlow flowAgain=rig.MakeFlow();
+				flowAgain.OpenUnsent(dictationUnsent.Id);
+				flowAgain.Retry();
+				Assert.AreEqual(DictationFlowState.Waiting,flowAgain.State,how+": "+flowAgain.StatusText);
+				Assert.AreEqual(1,rig.Fake.ListJobs.Count,how);
+			}
+		}
+
+		///<summary>Dictate Again throws the dictation before away once the microphone runs: not when it is gone at once.</summary>
+		[TestMethod]
+		public void DictateAgain_WithAMicrophoneThatIsGoneAtOnce_KeepsTheDictationBefore() {
+			using DictationRig rig=new DictationRig();
+			using DictationJobFlow flow=rig.MakeReady("Composite placed.");
+			long jobNum=flow.Job!.JobNum;
+			rig.IsLostAtOnce=true;
+			flow.DictateAgain("");
+			Assert.AreEqual(DictationFlowState.Interrupted,flow.State);
+			Assert.AreEqual("Ready",rig.Fake.Get(jobNum).State);
+			flow.Cancel();
+			Assert.AreEqual("Ready",rig.Fake.Get(jobNum).State,"It waits in My dictations.");
+		}
+
+		[TestMethod]
+		public void FileWithLessThanWasSaid_IsSentOnlyWhenStaffSaySo() {
+			using DictationRig rig=new DictationRig();
+			rig.ActionRecorderMade=x => x.IsFileHeldAtEnd=true;
+			DictationJobFlow flow=rig.MakeFlow();
+			flow.Start("");
+			rig.Recorder.Elapsed=TimeSpan.FromSeconds(30);
+			flow.StopAndSend();
+			rig.Recorder.LetFileGo();
+			flow.Retry();
+			Assert.AreEqual(DictationTexts.CutShort,flow.StatusText,"2 of 30 seconds reached the disk.");
+			Assert.AreEqual(0,rig.Fake.ListJobs.Count);
+			flow.StopAndSend();
+			Assert.AreEqual(DictationFlowState.Waiting,flow.State);
+		}
+
+		#region Speaking is using the program (review finding 2)
+		[TestMethod]
+		public void Speaking_CountsAsActivity_EveryFewSeconds_SilenceAndAPauseDoNot() {
+			using DictationRig rig=new DictationRig();
+			int countActivity=0;
+			DictationJobFlow flow=rig.MakeFlow(actionActivity:() => countActivity++);
+			Action<float,int> speak=(level,seconds) => {
+				for(int i=0;i<seconds*10;i++) {
+					rig.Recorder.RaiseLevel(level);
+					rig.Clock.Advance(TimeSpan.FromMilliseconds(100));
+					flow.Tick();
+				}
+			};
+			flow.Start("");
+			speak(0.1f,30);
+			Assert.IsTrue(countActivity>=9 && countActivity<=11,"Each 3 seconds, not each tenth of one: "+countActivity);
+			countActivity=0;
+			speak(0.001f,60);
+			Assert.IsTrue(countActivity<=1,"A microphone that hears nothing does not hold the log off.");
+			countActivity=0;
+			flow.Pause();
+			speak(0.1f,60);
+			Assert.AreEqual(0,countActivity,"Nor does a paused one, whatever is said beside it.");
+			flow.Resume();
+			speak(0.1f,4);
+			Assert.IsTrue(countActivity>=1);
+			countActivity=0;
+			flow.StopAndSend();
+			rig.Clock.Advance(TimeSpan.FromMinutes(1));
+			flow.Tick();
+			Assert.AreEqual(0,countActivity);
+		}
+
+		///<summary>The API's session is idle past its time-out while a long dictation asks it nothing: speaking opens it again for the send, as typing a
+		///long note does; a recording that heard nothing does not.</summary>
+		[TestMethod]
+		public void LongDictation_IsSent_ThoughTheSessionWasIdle() {
+			foreach(bool isSpeaking in new[] { true,false }) {
+				using DictationRig rig=new DictationRig();
+				DateTimeOffset dateTimeActivity=rig.Clock.GetUtcNow();
+				rig.Server.SessionIdleTimeout="00:10:00";
+				using ApiTransport apiTransport=ApiTestKit.CreateTransport(rig.Server.Address,rig.ListLog,rig.Clock);
+				ApiSignInSession apiSignInSession=new ApiSignInSession(() => ApiSession.Open(apiTransport,rig.Clock,DictationRig.UserNum,ApiAuthMethod.Password,
+					"WS-EXAMPLE"),rig.Clock,() => dateTimeActivity,rig.ListLog.Add);
+				long generationSignIn=apiSignInSession.GetGenerationSignIn();
+				ApiSession apiSessionFirst=apiSignInSession.GetSession(generationSignIn);
+				using DictationJobFlow flow=rig.MakeFlow(actionActivity:() => dateTimeActivity=rig.Clock.GetUtcNow(),
+					speechClient:new SpeechClient(() => apiSignInSession.GetSession(generationSignIn)));
+				flow.Start("");
+				for(int i=0;i<25*6;i++) {
+					rig.Recorder.RaiseLevel(isSpeaking ? 0.1f : 0);
+					rig.Clock.Advance(TimeSpan.FromSeconds(10));
+					flow.Tick();
+				}
+				rig.Server.EndAllSessions("Idle");
+				flow.StopAndSend();
+				Assert.IsFalse(apiSessionFirst.IsOpen,"25 minutes without a call: it ended.");
+				Assert.AreEqual(isSpeaking ? DictationFlowState.Waiting : DictationFlowState.Failed,flow.State,flow.StatusText);
+				flow.Dispose();
+			}
+		}
+		#endregion Speaking is using the program (review finding 2)
 
 		[TestMethod]
 		public void Closing_WhileRecording_SendsInTheBackground() {

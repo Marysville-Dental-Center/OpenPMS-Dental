@@ -35,6 +35,8 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public const string FinishFirst="Another dictation is still recording on this computer. Finish it first.";
 		///<summary>Dictate pressed while the text of the dictation before was corrected and is not in its note yet.</summary>
 		public const string AddFirst="The last dictation's text was changed and is not in its note yet. Add it or throw it away first.";
+		///<summary>The same, for a dictation that was added or thrown away on another computer meanwhile: it can only be copied.</summary>
+		public const string CopyFirst="The last dictation's text was changed and is only in its window. Copy it, or close that window first.";
 		///<summary>The note's Save pressed while its dictation's text is there to check.</summary>
 		public const string NotInNote="This text is not in the note yet. Add it, or close this window to leave it in Dictations.";
 		///<summary>My dictations' state of a recording kept on this computer.</summary>
@@ -42,10 +44,22 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public const string AskThrowAwayUnsent="Throw this recording away? It was never sent and will be deleted. This cannot be undone.";
 		public const string NoRecord="This note can no longer be opened here. Copy the text and paste it where it belongs.";
 		public const string Copied="The text was copied. Paste it where it belongs, then throw this dictation away.";
+		public const string CopiedOnly="The text was copied. Paste it where it belongs.";
+		public const string AskChanges="Your changes to the text are not in the note. Close without them?";
+		public const string AskDictateAgain="Dictate it again? The text and your changes to it are thrown away.";
+		///<summary>After why the dictation is gone (GetClosed), when its text had been corrected here.</summary>
+		public const string ChangesHere="Your changes are only in this window: copy the text if you need it.";
+		///<summary>A note has an unsaved draft in its row of Progress Notes: the Group Note window would not know of it.</summary>
+		public const string NoteHasDraft="A note in the Chart's Progress Notes has changes that are not saved. Save them there first (Ctrl+Enter), or drop them (Esc).";
+		///<summary>A worn button's press was answered after the note it was meant for closed, or another window opened.</summary>
+		public const string PressAgain="The screen changed meanwhile. Press the button again.";
 		///<summary>The dictation could not be put into its note; its text is still here.</summary>
-		public const string NoteNotOpened="The note could not be opened, so nothing was added. The dictation still waits in Dictations, on the main toolbar.";
+		public const string StillWaits="The dictation still waits in Dictations, on the main toolbar.";
+		public const string NoteNotOpened="The note could not be opened, so nothing was added. "+StillWaits;
 		public const string NotSent="This recording was not sent.";
 		public const string WriteFailed="The recording could not be saved on this computer. Dictate it again.";
+		///<summary>The disk was too slow, or another program held the file: what was recorded may well be there.</summary>
+		public const string NotFinished="This computer has not finished saving the recording. Press Retry.";
 		///<summary>The disk filled up while recording: what was said until then is whole.</summary>
 		public const string CutShort="The rest could not be saved on this computer (its disk may be full). Send what was recorded so far, or dictate it again.";
 		public const string LocalGone="The recording is no longer on this computer. Dictate it again.";

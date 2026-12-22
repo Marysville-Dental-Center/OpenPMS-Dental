@@ -161,6 +161,15 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			dictationClaim.Dispose();
 		}
 
+		///<summary>Lets go of a recording that is not offered any more, and deletes it only when its file is seen to hold no sound: a file that cannot be
+		///read now is kept, and offered at the next start.</summary>
+		public void DeleteIfNothing(DictationClaim dictationClaim) {
+			if(!HasSound(dictationClaim)) {
+				DeleteFiles(dictationClaim.Unsent.Id);
+			}
+			dictationClaim.Dispose();
+		}
+
 		///<summary>Deletes what is older than daysKept, whoever's it is on this Windows account and whatever became of its other files; what a window holds
 		///is left. Returns how many files.</summary>
 		public int Purge(int daysKept) {
@@ -382,6 +391,10 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		///<summary>Does the steps that are left, then deletes the recording here. On a failure everything is kept for the next call. prompt: SpeechPrompt's.
 		///Never throws for the disk, the folder or the API.</summary>
 		public DictationSendResult Send(DictationClaim dictationClaim,string prompt) {
+			return Send(dictationClaim,prompt,isAgain:false);
+		}
+
+		private DictationSendResult Send(DictationClaim dictationClaim,string prompt,bool isAgain) {
 			DictationUnsent dictationUnsent=dictationClaim.Unsent;
 			try {
 				SpeechJob? speechJob=null;
@@ -411,6 +424,11 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 				return DictationSendResult.Of(speechJob);
 			}
 			catch(ApiException ex) {
+				if(ApiSession.IsTimedOutException(ex) && !isAgain) {
+					//The session was idle past its time-out during a long recording, which only a call finds out. Whoever pressed Stop uses the program: the
+					//next call opens a session for the same sign-in.
+					return Send(dictationClaim,prompt,isAgain:true);
+				}
 				if(ex.FieldErrors.Any(x => x.Field=="ProvNum")) {
 					return Fail(dictationUnsent,ex.ToLogLine(),DictationTexts.ProviderRefused);
 				}

@@ -105,6 +105,20 @@ namespace DictationTests {
 		}
 	}
 
+	///<summary>A file on a disk, or a network, that takes its time: it writes once it may.</summary>
+	internal sealed class SlowDiskStream:FileStream {
+		private readonly ManualResetEventSlim _manualResetEventSlim;
+
+		public SlowDiskStream(string path,ManualResetEventSlim manualResetEventSlim):base(path,FileMode.CreateNew,FileAccess.ReadWrite,FileShare.Read,0) {
+			_manualResetEventSlim=manualResetEventSlim;
+		}
+
+		public override void Write(byte[] buffer,int offset,int count) {
+			_manualResetEventSlim.Wait();
+			base.Write(buffer,offset,count);
+		}
+	}
+
 	[TestClass]
 	public class MicrophoneRecorderTests {
 		private readonly TempFolder _tempFolder=new TempFolder();
@@ -315,6 +329,41 @@ namespace DictationTests {
 			short[] samples=ReadFile();
 			Assert.AreEqual((20001-44)/2,samples.Length);
 			Assert.AreEqual(PcmWavFile.GetLength(samples.Length*2),_listEndedEarly[0].Length);
+		}
+
+		///<summary>A slow disk at the end: the recorder does not know what is on it, says so (WriteFailed, no length), and the file is whole once the disk
+		///has caught up. Whoever stopped it must not take it for lost (DictationJobFlow).</summary>
+		[TestMethod]
+		public void SlowDiskAtStop_SaysItDoesNotKnow_AndTheFileIsWholeLater() {
+			using ManualResetEventSlim manualResetEventSlim=new ManualResetEventSlim(true);
+			_microphoneRecorder=Create(deviceId => _fakeCapture,path => new PcmWavFile(new SlowDiskStream(path,manualResetEventSlim)));
+			Assert.AreEqual("",_microphoneRecorder.Start("",_path));
+			manualResetEventSlim.Reset();
+			_fakeCapture.Give(300);
+			DictationRecording dictationRecording=_microphoneRecorder.Stop();
+			manualResetEventSlim.Set();
+			Assert.AreEqual(DictationRecorderEnd.WriteFailed,dictationRecording.End);
+			Assert.AreEqual(TimeSpan.Zero,dictationRecording.Length,"Not known.");
+			Assert.IsTrue(SpinWait.SpinUntil(() => _fakeCapture.IsDisposed,TimeSpan.FromSeconds(20)));
+			Assert.AreEqual(4800,ReadFile().Length);
+		}
+
+		///<summary>A virus scanner holds the file as a full disk ends the recording: its lengths cannot be written, and what was said is there.</summary>
+		[TestMethod]
+		public void FullDisk_FileHeldByAnotherProgram_SaysItDoesNotKnow_AndTheFileStays() {
+			FileStream? fileStreamHeld=null;
+			_microphoneRecorder=Create(deviceId => _fakeCapture,path => new PcmWavFile(new FullDiskStream(path,20001)));
+			Assert.AreEqual("",_microphoneRecorder.Start("",_path));
+			try {
+				fileStreamHeld=new FileStream(_path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite);
+				_fakeCapture.Give(1000);
+				AssertEndedEarly(DictationRecorderEnd.WriteFailed);
+				Assert.AreEqual(TimeSpan.Zero,_listEndedEarly[0].Length,"Not known.");
+			}
+			finally {
+				fileStreamHeld?.Dispose();
+			}
+			Assert.AreEqual(PcmWavFile.GetLength(20000-44),PcmWavFile.Repair(_path,out string _));
 		}
 
 		[TestMethod]

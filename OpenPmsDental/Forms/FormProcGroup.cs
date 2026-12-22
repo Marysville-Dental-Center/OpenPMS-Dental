@@ -887,7 +887,7 @@ namespace OpenPmsDental{
 				SecurityLogs.MakeLogEntry(ProcNoteMerges.GetLogPermission(GroupNotes.IsTreatedAsComplete(_listProcStatsAtLoad)),ProcedureGroup.PatNum,
 					_listNoteMergeLogTexts[i],ProcedureGroup.ProcNum,DateTime.MinValue);
 			}
-			DictationNote?.Saved(textNotes.Text);//SCRIBE-1c
+			DictationNote?.Saved(ProcedureGroup.Note);//SCRIBE-1c: what was written, not what the box shows
 			DialogResult=DialogResult.OK;
 			IsOpen=false;
 		}

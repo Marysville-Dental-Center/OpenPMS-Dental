@@ -38,6 +38,10 @@ namespace OpenPmsDental {
 		void SetToolbar(string text);
 		void ShowMessage(string text);
 		void OpenPatientChart(long patNum);
+		///<summary>Before a note's window opens: saves the note typed in its row of Progress Notes, with its questions, as every other way to that window
+		///does. "" when dictationTarget's window may open now, else why not: the user went back to the row, or the note has a draft there the window would
+		///not know of.</summary>
+		string PrepareNote(DictationTarget dictationTarget);
 		///<summary>Opens a note's window, blocking as always, and calls actionShown with its note box once it is on the screen. False when it was not
 		///opened.</summary>
 		bool OpenNote(DictationTarget dictationTarget,DictationOpenAs dictationOpenAs,Action<IDictationNotePlace> actionShown);
@@ -54,13 +58,15 @@ namespace OpenPmsDental {
 
 	///<summary>What the host works with.</summary>
 	public sealed class DictationHostParts {
-		public SpeechClient Client { get; }
+		///<summary>Asked at each sign-in: what gives that sign-in's API session, and refuses once it has ended (ApiConnection.GetSession with its
+		///generation). Work still on its way at log off so never runs as the next user.</summary>
+		public Func<Func<ApiSession>> FuncSignInSession { get; }
 		public IDictationRecords Records { get; }
 		public IDictationMicrophones Microphones { get; }
 		public IDictationButtonSource ButtonSource { get; }
 		public Func<IDictationRecorder> FuncRecorder { get; }
-		///<summary>SpeechSetup.Read, with the last one known. In the background.</summary>
-		public Func<SpeechSetup?,SpeechSetup> FuncReadSetup { get; }
+		///<summary>SpeechSetup.Read, with the sign-in's session and the last one known. In the background.</summary>
+		public Func<Func<ApiSession>,SpeechSetup?,SpeechSetup> FuncReadSetup { get; }
 		///<summary>The signed-in user's outbox, made at each sign-in.</summary>
 		public Func<DictationOutbox> FuncOutbox { get; }
 		///<summary>The signed-in user and the provider they are, 0 for none.</summary>
@@ -69,8 +75,8 @@ namespace OpenPmsDental {
 		public Func<DictationComputerSettings> FuncReadComputer { get; set; }=() => new DictationComputerSettings();
 		///<summary>Whether the user holds Dictate while they speak, instead of pressing it twice. In the background.</summary>
 		public Func<long,bool> FuncReadHoldToTalk { get; set; }=x => false;
-		///<summary>Who may review for whom. In the background.</summary>
-		public Func<List<SpeechReviewAssistant>> FuncReadAssistants { get; set; }=() => new List<SpeechReviewAssistant>();
+		///<summary>Who may review for whom, with the sign-in's session. In the background.</summary>
+		public Func<Func<ApiSession>,List<SpeechReviewAssistant>> FuncReadAssistants { get; set; }=x => new List<SpeechReviewAssistant>();
 		///<summary>SpeechPrompt.ReadForPractice of a provider. In the background; kept for the sign-in.</summary>
 		public Func<long,string> FuncReadPrompt { get; set; }=x => "";
 		public IDictationEvents? Events { get; set; }
@@ -80,17 +86,20 @@ namespace OpenPmsDental {
 		public Action<DictationTone> ActionTone { get; set; }=x => { };
 		///<summary>False on an idle computer: nothing is asked then, so the user's session can end (as the CRM's refresh).</summary>
 		public Func<bool> FuncIsUserActive { get; set; }=() => true;
+		///<summary>The user speaks a dictation, or a worn button's press was taken: they use the program, as with a key or the mouse. On the UI thread.
+		///</summary>
+		public Action ActionActivity { get; set; }=() => { };
 		public TimeProvider TimeProvider { get; set; }=TimeProvider.System;
 		public Action<Action> ActionBackground { get; set; }=x => System.Threading.Tasks.Task.Run(x);
 		///<summary>Runs a result on the UI thread, later (Control.BeginInvoke).</summary>
 		public Action<Action> ActionInvoke { get; set; }=x => x();
 		public Action<string> ActionLog { get; set; }=ApiLog.Write;
 
-		public DictationHostParts(SpeechClient speechClient,IDictationRecords dictationRecords,IDictationMicrophones dictationMicrophones,
-			IDictationButtonSource dictationButtonSource,Func<IDictationRecorder> funcRecorder,Func<SpeechSetup?,SpeechSetup> funcReadSetup,
+		public DictationHostParts(Func<Func<ApiSession>> funcSignInSession,IDictationRecords dictationRecords,IDictationMicrophones dictationMicrophones,
+			IDictationButtonSource dictationButtonSource,Func<IDictationRecorder> funcRecorder,Func<Func<ApiSession>,SpeechSetup?,SpeechSetup> funcReadSetup,
 			Func<DictationOutbox> funcOutbox)
 		{
-			Client=speechClient;
+			FuncSignInSession=funcSignInSession;
 			Records=dictationRecords;
 			Microphones=dictationMicrophones;
 			ButtonSource=dictationButtonSource;

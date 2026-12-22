@@ -34,6 +34,19 @@ namespace OpenPmsApi.Tests {
 		public Func<bool> FuncIsBackground { get; set; }=() => true;
 		///<summary>The microphone is gone as soon as it was opened.</summary>
 		public bool IsLostAtOnce { get; set; }
+		///<summary>At its end the recorder cannot say what it saved: the disk is slow, or a scanner holds the file until LetFileGo.</summary>
+		public bool IsFileHeldAtEnd { get; set; }
+		private FileStream? _fileStreamHeld;
+
+		public void LetFileGo() {
+			_fileStreamHeld?.Dispose();
+			_fileStreamHeld=null;
+		}
+
+		private DictationRecording MakeHeld() {
+			_fileStreamHeld=new FileStream(_path,FileMode.Open,FileAccess.Read,FileShare.Read);
+			return new DictationRecording { FilePath=_path,End=DictationRecorderEnd.WriteFailed };
+		}
 
 		public string Start(string deviceId,string filePath) {
 			Assert.IsTrue(FuncIsBackground(),"Start on the UI thread.");
@@ -82,6 +95,10 @@ namespace OpenPmsApi.Tests {
 		public void EndEarly(DictationRecorderEnd dictationRecorderEnd) {
 			IsRecording=false;
 			File.WriteAllBytes(_path,MakeWav(SecondsWritten));//also on a full disk the recorder makes whole what did reach it
+			if(IsFileHeldAtEnd) {
+				EndedEarly?.Invoke(MakeHeld());
+				return;
+			}
 			EndedEarly?.Invoke(new DictationRecording { FilePath=_path,Length=Elapsed,End=dictationRecorderEnd });
 		}
 
@@ -97,6 +114,9 @@ namespace OpenPmsApi.Tests {
 			Assert.IsTrue(FuncIsBackground(),"Stop on the UI thread.");
 			IsRecording=false;
 			File.WriteAllBytes(_path,MakeWav(SecondsWritten));
+			if(IsFileHeldAtEnd) {
+				return MakeHeld();
+			}
 			return new DictationRecording { FilePath=_path,Length=Elapsed,End=EndOfStop,PeakLevel=0.5f };
 		}
 
@@ -172,6 +192,7 @@ namespace OpenPmsApi.Tests {
 		public List<FakeDictationRecorder> ListRecorders { get; }=new List<FakeDictationRecorder>();
 		public string StartProblem { get; set; }="";
 		public bool IsLostAtOnce { get; set; }
+		public Action<FakeDictationRecorder> ActionRecorderMade { get; set; }=x => { };
 		private int _countBackground;
 		public string Prompt { get; set; }="Dr. Example. Crown, SRP.";
 		///<summary>The transport's lines and the flow's.</summary>
@@ -212,11 +233,14 @@ namespace OpenPmsApi.Tests {
 			return DictationFolder.ForTests(FolderShare);
 		}
 
-		public DictationJobFlow MakeFlow(DictationTarget? dictationTarget=null,SpeechSetup? speechSetup=null) {
+		public DictationJobFlow MakeFlow(DictationTarget? dictationTarget=null,SpeechSetup? speechSetup=null,Action? actionActivity=null,
+			SpeechClient? speechClient=null)
+		{
 			return new DictationJobFlow(new DictationFlowOptions(
 				dictationTarget??new DictationTarget(DictationPlaceKind.ProcedureNote,PatNum,ProcNum,words:"Procedure note, #3 D2392, 12/21/2026"),
-				speechSetup??SpeechSetup.ForTests(MakeFolder()),Client,MakeOutbox(),MakeRecorder,UserNum) {
+				speechSetup??SpeechSetup.ForTests(MakeFolder()),speechClient??Client,MakeOutbox(),MakeRecorder,UserNum) {
 				FuncPrompt=() => Prompt,Events=Events,TimeProvider=Clock,ActionLog=ListLog.Add,ActionBackground=InBackground,ActionInvoke=OnUi,
+				ActionActivity=actionActivity??(() => { }),
 			});
 		}
 
@@ -224,6 +248,7 @@ namespace OpenPmsApi.Tests {
 			FakeDictationRecorder fakeDictationRecorder=new FakeDictationRecorder { StartProblem=StartProblem,IsLostAtOnce=IsLostAtOnce,
 				FuncIsBackground=() => _countBackground>0 };
 			ListRecorders.Add(fakeDictationRecorder);
+			ActionRecorderMade(fakeDictationRecorder);
 			return fakeDictationRecorder;
 		}
 

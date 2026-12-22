@@ -75,14 +75,13 @@ namespace OpenPmsDental {
 			Procedure? procedure=GetProcedure(dictationTarget);
 			//A procedure's own note is read-only (FB-3a: notes are typed in group notes), so its text can only be copied.
 			if(procedure==null || !ProcNoteEditing.IsGroupNote(procedure)) {
-				return dictationTarget.GetOpenAs(isRecordThere:false,isNoteClosed:false);
+				return dictationTarget.GetOpenAs(isRecordThere:false,isNoteLocked:false);
 			}
 			ProcNoteEditCheck procNoteEditCheck=ProcNoteEditing.CanEdit(procedure,isAuditMode:false);
-			bool isSigned=!string.IsNullOrEmpty(procedure.Signature) || !string.IsNullOrEmpty(procedure.Signature2);
-			//Append Note for a note signed since by this user, or locked, with the note's permissions. Another user's signed note is not appended to: that
-			//would clear their signature without the permission to.
-			return dictationTarget.GetOpenAs(isRecordThere:procNoteEditCheck.CanEdit || procNoteEditCheck.CanAppend,
-				isNoteClosed:!procNoteEditCheck.CanEdit || isSigned);
+			//Append Note for a locked note alone. A signed one opens in its own window, which asks before a signature is cleared, merges and alerts. Another
+			//user's signed note, without the permission to edit it, takes nothing: its text can be copied.
+			bool isLocked=procNoteEditCheck.State==ProcNoteEditState.Locked;
+			return dictationTarget.GetOpenAs(isRecordThere:procNoteEditCheck.CanEdit || (isLocked && procNoteEditCheck.CanAppend),isNoteLocked:isLocked);
 		}
 
 		public DictationTarget? GetVisitNote(long patNum) {

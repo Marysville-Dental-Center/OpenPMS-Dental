@@ -46,12 +46,24 @@ namespace OpenPmsDental {
 				if(_desk.PatNumSelected!=patNum || GetMode()!="") {
 					return;//the room went on meanwhile
 				}
+				if(!IsAsBefore(dictationNotePlace,dictationButtonContext.VisitNote,windowInTheWay)) {
+					Refuse(DictationTexts.PressAgain);
+					return;
+				}
 				List<DictationMicrophone> listMicrophones=tuple?.Item1??new List<DictationMicrophone>();
 				dictationButtonContext.Microphones=listMicrophones;
 				dictationButtonContext.DeviceIdComputer=_dictationComputerSettings.GetDeviceId(listMicrophones);
 				dictationButtonContext.VisitNote??=tuple?.Item2;
 				Apply(DictationButtons.Decide(dictationButtonPress,dictationButtonContext),dictationNotePlace,speechDevice.ProvNum);
 			});
+		}
+
+		///<summary>Whether the window in front, and the note box a press was meant for, are those of when it came: the note's window can have closed while
+		///the microphones were looked for.</summary>
+		private bool IsAsBefore(IDictationNotePlace? dictationNotePlace,DictationTarget? dictationTarget,string windowInTheWay) {
+			IDictationNotePlace? dictationNotePlaceNow=FindPlaceInFront(out string windowInTheWayNow);
+			return ReferenceEquals(dictationNotePlaceNow,dictationNotePlace) && dictationNotePlaceNow?.GetTarget()?.ProcNum==dictationTarget?.ProcNum
+				&& windowInTheWayNow==windowInTheWay;
 		}
 
 		///<summary>The mode under way: a note while its microphone is found or opened, while it records, and while the window asks about an interrupted
@@ -80,6 +92,9 @@ namespace OpenPmsDental {
 		}
 
 		private void Apply(DictationButtonDecision dictationButtonDecision,IDictationNotePlace? dictationNotePlace,long provNumPressed) {
+			if(dictationButtonDecision.Result!=DictationButtonResult.Ignored && dictationButtonDecision.Result!=DictationButtonResult.Refused) {
+				NoteActivity();//though no key or mouse says so
+			}
 			switch(dictationButtonDecision.Result) {
 				case DictationButtonResult.Start:
 				case DictationButtonResult.Switch:
@@ -120,6 +135,11 @@ namespace OpenPmsDental {
 				return;
 			}
 			DictationOpenAs dictationOpenAs=_parts.Records.GetOpenAs(dictationTarget);
+			string problemNote=dictationOpenAs==DictationOpenAs.ChartAndCopyText ? "" : _desk.PrepareNote(dictationTarget);
+			if(problemNote!="") {
+				Refuse(problemNote);
+				return;
+			}
 			if(dictationOpenAs==DictationOpenAs.ChartAndCopyText
 				|| !_desk.OpenNote(dictationTarget,dictationOpenAs,x => StartInto(x,x.GetTarget()??dictationTarget,provNumPressed)))
 			{

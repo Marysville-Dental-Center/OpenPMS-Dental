@@ -2640,7 +2640,7 @@ namespace OpenPmsDental {
 			}
 			Signalods.SetInvalid(InvalidType.BillingList);
 			NoteMerge_Saved();//25.4 Procedure Note Merge (M2-NOTES): alerts and audit entries for the merges this save resolved.
-			_dictationNoteBox?.Saved(textNotes.Text);//SCRIBE-1c
+			_dictationNoteBox?.Saved(_procedure.Note);//SCRIBE-1c: what was written, not what the box shows
 			DialogResult=DialogResult.OK;
 			//it is assumed that we will do an immediate refresh after closing this window.
 		}

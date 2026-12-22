@@ -158,10 +158,11 @@ namespace OpenPmsDental {
 			return _isEnded || _dictationHost==null || _dictationHost.CanClose(this,isSaving:true);
 		}
 
-		///<summary>The note was saved with this text: the dictations still in it are accepted. One taken out again stays in My dictations.</summary>
-		public void Saved(string noteTextSaved) {
+		///<summary>The note was written with this text (the record's, not the box's): the dictations in it are accepted. One taken out again stays in My
+		///dictations. noteTextOutside: what of it was never in this box (Append Note's note so far).</summary>
+		public void Saved(string noteTextSaved,string noteTextOutside="") {
 			if(_dictationNoteInserts.Count>0) {
-				_dictationHost?.NoteSaved(_dictationNoteInserts.TakeAccepted(noteTextSaved));
+				_dictationHost?.NoteSaved(_dictationNoteInserts.TakeAccepted(noteTextSaved,noteTextOutside));
 			}
 		}
 

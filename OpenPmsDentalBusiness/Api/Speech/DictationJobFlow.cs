@@ -127,6 +127,9 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		///</summary>
 		public Action<Action> ActionInvoke { get; set; }=x => x();
 		public Action<string> ActionLog { get; set; }=ApiLog.Write;
+		///<summary>The user is speaking: called on the UI thread, at most every DictationJobFlow.ActivityEvery while sound is heard and not while paused.
+		///Speaking is using the program, as a key or the mouse is, so an automatic log off does not end a dictation in the middle.</summary>
+		public Action ActionActivity { get; set; }=() => { };
 
 		public DictationFlowOptions(DictationTarget dictationTarget,SpeechSetup speechSetup,SpeechClient speechClient,DictationOutbox dictationOutbox,
 			Func<IDictationRecorder> funcRecorder,long userNum)
@@ -147,6 +150,9 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		///<summary>A recording is stopped and sent here: 2 seconds before the API's 30 minutes, which refuses a longer one.</summary>
 		public static readonly TimeSpan LimitStop=new TimeSpan(0,29,58);
 		public static readonly TimeSpan SilenceWarning=TimeSpan.FromSeconds(5);
+		public static readonly TimeSpan ActivityEvery=TimeSpan.FromSeconds(3);
+		///<summary>A file that holds this much less than was said is sent only when staff say so.</summary>
+		public static readonly TimeSpan LengthMissingAsked=TimeSpan.FromSeconds(1);
 		///<summary>A level (0 to 1) at or below this is no sound: a microphone that is muted or off gives none at all, a quiet room more than this.
 		///</summary>
 		public const float LevelFloor=0.002f;
@@ -160,6 +166,9 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		private IDisposable? _disposableEvents;
 		private float _level;
 		private DateTimeOffset _dateTimeLastSound;
+		///<summary>Sound came since the user's activity was last told.</summary>
+		private bool _isSoundHeard;
+		private DateTimeOffset _dateTimeActivityTold;
 		private DateTimeOffset _dateTimeWaiting;
 		private DateTimeOffset _dateTimeLastRead;
 		private bool _isReadingJob;
@@ -355,17 +364,21 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 				_dictationFailure=null;
 				lock(_lockLevel) {
 					_dateTimeLastSound=_options.TimeProvider.GetUtcNow();
+					_isSoundHeard=false;
 				}
 				SetState(DictationFlowState.Recording);
 				ReadTranscriber();
+				if(openedMicrophone.EndedEarly!=null) {
+					//It was gone before the window heard that it ran: nothing replaced the dictation before, which stays in My dictations.
+					dictationClaimReplaced?.Dispose();
+					EndEarly(openedMicrophone.Recorder!,openedMicrophone.EndedEarly);
+					return;
+				}
 				if(speechJobReplaced!=null) {
 					Forget(() => _options.Client.DiscardJob(speechJobReplaced.JobNum));//when it fails, it stays in My dictations
 				}
 				if(dictationClaimReplaced!=null) {
 					Forget(() => MakeSender()?.ThrowAway(dictationClaimReplaced));
-				}
-				if(openedMicrophone.EndedEarly!=null) {
-					EndEarly(openedMicrophone.Recorder!,openedMicrophone.EndedEarly);//it was gone before the window heard that it ran
 				}
 			},ex => FailToStart(stateBefore,DictationTexts.WriteFailed),Drop);
 		}
@@ -434,6 +447,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 				_level=level;
 				if(level>LevelFloor) {
 					_dateTimeLastSound=dateTimeNow;
+					_isSoundHeard=true;
 				}
 			}
 		}
@@ -486,14 +500,19 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			}
 			TakeRecorder();
 			Forget(dictationRecorder.Dispose);
+			DictationClaim dictationClaim=_dictationClaim!;
+			if(dictationRecording.End==DictationRecorderEnd.WriteFailed && dictationRecording.Length<=TimeSpan.Zero) {
+				//Nobody knows yet what the file holds: it is asked, and nothing is deleted before.
+				TimeSpan timeSpanSaid=dictationRecorder.Elapsed;
+				Length=timeSpanSaid;
+				SetState(DictationFlowState.Sending);
+				RunInBackground(() => LookAtFile(dictationClaim,timeSpanSaid)??DictationSendResult.CutShort(),ApplySent,
+					ex => ApplySent(DictationSendResult.Failed(DictationTexts.NotFinished,true)),x => LetGo(dictationClaim,x));
+				return;
+			}
 			Length=dictationRecording.Length;
-			_dictationClaim!.Unsent.Seconds=dictationRecording.Length.TotalSeconds;
+			dictationClaim.Unsent.Seconds=dictationRecording.Length.TotalSeconds;
 			if(dictationRecording.End==DictationRecorderEnd.WriteFailed) {
-				if(dictationRecording.Length<=TimeSpan.Zero) {
-					_dictationFailure=new DictationFailure(DictationTexts.WriteFailed,false,true);
-					SetState(DictationFlowState.Failed);
-					return;
-				}
 				_isCutShort=true;//the recorder closed the file whole, with what did reach the disk
 			}
 			SetState(DictationFlowState.Interrupted);//a crash before the answer finds the file as one while recording does
@@ -520,43 +539,52 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		private void Send(IDictationRecorder? dictationRecorder=null) {
 			DictationClaim dictationClaim=_dictationClaim!;
 			dictationClaim.Unsent.ProvNum=ProvNum;
+			TimeSpan timeSpanSaid=Length;
 			Problem="";
 			SetState(DictationFlowState.Sending);
 			RunInBackground(() => {
 				try {
-					return StopAndSend(dictationClaim,dictationRecorder);
+					return StopAndSend(dictationClaim,dictationRecorder,timeSpanSaid);
 				}
 				catch(Exception ex) when(!(ex is OutOfMemoryException)) {
 					LogUnexpected("a recording could not be sent",ex);
 					return DictationSendResult.Failed(DictationTexts.NotSent+" "+DictationTexts.KeptHere,true);
 				}
-			},ApplySent,ex => ApplySent(DictationSendResult.Failed(DictationTexts.NotSent+" "+DictationTexts.KeptHere,true)),dictationSendResult => {
-				//The window was closed meanwhile.
-				if(dictationSendResult.Job!=null) {
-					return;
-				}
-				if(dictationSendResult.CanRetry) {
-					dictationClaim.Dispose();//kept, and offered at the next start
-				}
-				else {
-					_options.Outbox.Delete(dictationClaim);
-				}
-				_options.ActionInvoke(() => FailedAfterClose?.Invoke(dictationSendResult.Problem));
-			});
+			},ApplySent,ex => ApplySent(DictationSendResult.Failed(DictationTexts.NotSent+" "+DictationTexts.KeptHere,true)),x => LetGo(dictationClaim,x));
 		}
 
-		///<summary>In the background: stopping waits for the microphone's last piece.</summary>
-		private DictationSendResult StopAndSend(DictationClaim dictationClaim,IDictationRecorder? dictationRecorder) {
+		///<summary>What came of a recording whose window was closed meanwhile: one not sent is kept, and offered at the next start.</summary>
+		private void LetGo(DictationClaim dictationClaim,DictationSendResult dictationSendResult) {
+			if(dictationSendResult.Job!=null) {
+				return;
+			}
+			if(dictationSendResult.CanRetry) {
+				dictationClaim.Dispose();
+			}
+			else {
+				_options.Outbox.DeleteIfNothing(dictationClaim);
+			}
+			_options.ActionInvoke(() => FailedAfterClose?.Invoke(dictationSendResult.Problem));
+		}
+
+		///<summary>In the background: stopping waits for the microphone's last piece. timeSpanSaid: how long was recorded, as the window showed it.</summary>
+		private DictationSendResult StopAndSend(DictationClaim dictationClaim,IDictationRecorder? dictationRecorder,TimeSpan timeSpanSaid) {
 			if(dictationRecorder!=null) {
 				DictationRecording dictationRecording=dictationRecorder.Stop();
 				dictationRecorder.Dispose();
-				dictationClaim.Unsent.Seconds=dictationRecording.Length.TotalSeconds;
-				if(dictationRecording.End==DictationRecorderEnd.WriteFailed) {
-					return dictationRecording.Length<=TimeSpan.Zero ? DictationSendResult.Failed(DictationTexts.WriteFailed,false)
-						: DictationSendResult.CutShort();
+				if(dictationRecording.Length>TimeSpan.Zero) {
+					timeSpanSaid=dictationRecording.Length;
+					dictationClaim.Unsent.Seconds=timeSpanSaid.TotalSeconds;
+				}
+				if(dictationRecording.End==DictationRecorderEnd.WriteFailed && dictationRecording.Length>TimeSpan.Zero) {
+					return DictationSendResult.CutShort();
 				}
 			}
 			if(dictationClaim.Unsent.GetStep()==DictationStep.Recording) {
+				DictationSendResult? dictationSendResult=LookAtFile(dictationClaim,timeSpanSaid);
+				if(dictationSendResult!=null) {
+					return dictationSendResult;
+				}
 				_options.Outbox.SaveStep(dictationClaim.Unsent,DictationStep.Recorded);
 			}
 			DictationSender? dictationSender=MakeSender();
@@ -571,6 +599,31 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 				LogUnexpected("the prompt could not be made; the recording is sent without it",ex);
 			}
 			return dictationSender.Send(dictationClaim,prompt);
+		}
+
+		///<summary>A recording just ended: what its file holds, whatever the recorder said. Null: what was said, whole, so it can be sent. A file that is
+		///still being written, or held by another program, is there to be sent with Retry; one that holds less than was said is only sent once staff say
+		///so. Only a file seen to be empty, or gone, is a recording lost.</summary>
+		private DictationSendResult? LookAtFile(DictationClaim dictationClaim,TimeSpan timeSpanSaid) {
+			TimeSpan? timeSpanSound;
+			try {
+				timeSpanSound=DictationOutbox.GetSound(dictationClaim.PathWav);
+			}
+			catch(System.IO.FileNotFoundException) {
+				return DictationSendResult.Failed(DictationTexts.LocalGone,false);
+			}
+			catch(Exception ex) when(ex is System.IO.IOException || ex is UnauthorizedAccessException) {
+				LogUnexpected("a recording's file cannot be read yet",ex);
+				return DictationSendResult.Failed(DictationTexts.NotFinished,true);
+			}
+			if(timeSpanSound==null) {
+				return null;//not a file this program can judge: the transcription service does
+			}
+			if(timeSpanSound==TimeSpan.Zero) {
+				return DictationSendResult.Failed(timeSpanSaid>TimeSpan.Zero ? DictationTexts.WriteFailed : DictationTexts.NothingRecorded,false);
+			}
+			dictationClaim.Unsent.Seconds=timeSpanSound.Value.TotalSeconds;
+			return timeSpanSound.Value+LengthMissingAsked<timeSpanSaid ? DictationSendResult.CutShort() : null;
 		}
 
 		private void ApplySent(DictationSendResult dictationSendResult) {
@@ -758,6 +811,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 					StopAndSend();
 					return;
 				}
+				TellActivity();
 			}
 			else if(State==DictationFlowState.Waiting) {
 				TimeSpan timeSpan=_options.TimeProvider.GetUtcNow()-_dateTimeLastRead;
@@ -771,6 +825,21 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			if(StatusText!=_statusDrawn) {
 				RaiseChanged();
 			}
+		}
+
+		private void TellActivity() {
+			DateTimeOffset dateTimeNow=_options.TimeProvider.GetUtcNow();
+			lock(_lockLevel) {
+				if(IsPaused) {
+					_isSoundHeard=false;//what came last before the pause
+				}
+				if(!_isSoundHeard || dateTimeNow-_dateTimeActivityTold<ActivityEvery) {
+					return;
+				}
+				_isSoundHeard=false;
+			}
+			_dateTimeActivityTold=dateTimeNow;
+			_options.ActionActivity();
 		}
 		#endregion Waiting and the result
 
@@ -892,7 +961,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 				DictationClaim dictationClaim=_dictationClaim;
 				_dictationClaim=null;
 				if(isLost) {
-					Forget(() => _options.Outbox.Delete(dictationClaim));//nothing in it can be sent
+					Forget(() => _options.Outbox.DeleteIfNothing(dictationClaim));
 				}
 				else {
 					dictationClaim.Dispose();

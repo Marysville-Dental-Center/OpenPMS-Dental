@@ -20,6 +20,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDental;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Speech;
 using UiRefreshTests.Scan;
 using UiRefreshTests.UiEntryPoints;
@@ -106,9 +107,9 @@ namespace UiRefreshTests {
 		private static DictationHost MakeHost(bool isAnswering) {
 			SpeechSetup speechSetup=SpeechSetup.ForTests(DictationFolder.ForTests(@"\\files.example.com\dictation"),hasTranscriber:false,hasDevices:false,
 				isAnswering:isAnswering);
-			SpeechClient speechClient=new SpeechClient(() => throw new InvalidOperationException("The gallery asks no API."));
-			DictationHost dictationHost=new DictationHost(new DictationHostParts(speechClient,new DictationRecords(),new Nothing(),new Nothing(),
-				() => throw new InvalidOperationException("The gallery records nothing."),x => speechSetup,
+			Func<ApiSession> funcSession=() => throw new InvalidOperationException("The gallery asks no API.");
+			DictationHost dictationHost=new DictationHost(new DictationHostParts(() => funcSession,new DictationRecords(),new Nothing(),new Nothing(),
+				() => throw new InvalidOperationException("The gallery records nothing."),(x,y) => speechSetup,
 				() => new DictationOutbox(Path.Combine(Path.GetTempPath(),"OpmsDictationGalleryNone"),"api.example.com",1,TimeProvider.System,x => { }))
 			{
 				FuncUser=() => (1,0),ActionBackground=x => x(),ActionLog=x => { },
@@ -175,6 +176,7 @@ namespace UiRefreshTests {
 			public void SetToolbar(string text) { }
 			public void ShowMessage(string text) { }
 			public void OpenPatientChart(long patNum) { }
+			public string PrepareNote(DictationTarget dictationTarget) => "";
 			public bool OpenNote(DictationTarget dictationTarget,DictationOpenAs dictationOpenAs,Action<IDictationNotePlace> actionShown) => false;
 			public void ShowMyDictations(MyDictationsUi myDictationsUi) { }
 			public void RefreshMyDictations() { }

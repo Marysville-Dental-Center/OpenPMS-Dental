@@ -32,6 +32,9 @@ namespace OpenPmsDental {
 		private long _userNum;
 		private long _provNumUser;
 		private DictationOutbox? _outbox;
+		///<summary>The sign-in's own session and client: work of a sign-in that ended fails, and never runs as the next user.</summary>
+		private Func<ApiSession>? _funcSession;
+		private SpeechClient? _speechClient;
 		private SpeechSetup? _speechSetup;
 		private DictationComputerSettings _dictationComputerSettings=new DictationComputerSettings();
 		private List<SpeechDevice> _listDevices=new List<SpeechDevice>();
@@ -52,6 +55,8 @@ namespace OpenPmsDental {
 		private bool _isJobsReadFailing;
 		private bool _isSendingAccepts;
 		private bool _isDisposed;
+		///<summary>A dictation was spoken, or a worn button taken, since the last minute's work.</summary>
+		private bool _isUsedSinceTick;
 		///<summary>Setup > Dictation is open: its Press the Button and its test are heard by every listener of the source, and start nothing.</summary>
 		private bool _isSetupOpen;
 
@@ -153,7 +158,7 @@ namespace OpenPmsDental {
 			}
 			if((isSaving && _current.Flow.State==DictationFlowState.Ready) || _current.Window.HasCorrectedText) {
 				_current.Window.BringForward();
-				_current.Window.Notice(DictationTexts.NotInNote);
+				_current.Window.Notice(_current.Flow.State==DictationFlowState.Ready ? DictationTexts.NotInNote : DictationTexts.ChangesHere);
 				return false;
 			}
 			return true;
@@ -175,8 +180,12 @@ namespace OpenPmsDental {
 				return;
 			}
 			_hashSetAccepted.UnionWith(listJobNums);
+			foreach(long jobNum in listJobNums) {
+				_dictCorrections.Remove((_userNum,jobNum));
+			}
 			ShowCount();
 			DictationOutbox dictationOutbox=_outbox;
+			SpeechClient speechClient=_speechClient!;
 			InBackground(() => {
 				foreach(long jobNum in listJobNums) {
 					try {
@@ -184,7 +193,7 @@ namespace OpenPmsDental {
 					}
 					catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
 						_parts.ActionLog("Speech job "+jobNum.ToString(CultureInfo.InvariantCulture)+": its accept could not be noted here: "+ex.GetType().Name);
-						AcceptNow(jobNum);
+						AcceptNow(speechClient,jobNum);
 					}
 				}
 				return dictationOutbox;
@@ -192,9 +201,9 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>With a full disk the accept is asked for without a note of it; were that to fail too, the job stays Ready, which loses nothing.</summary>
-		private void AcceptNow(long jobNum) {
+		private void AcceptNow(SpeechClient speechClient,long jobNum) {
 			try {
-				_parts.Client.AcceptJob(jobNum);
+				speechClient.AcceptJob(jobNum);
 			}
 			catch(ApiException ex) {
 				_parts.ActionLog("Speech job "+jobNum.ToString(CultureInfo.InvariantCulture)+" could not be accepted: "+ex.ToLogLine());
@@ -211,11 +220,13 @@ namespace OpenPmsDental {
 				return;
 			}
 			_outbox=_parts.FuncOutbox();
+			_funcSession=_parts.FuncSignInSession();
+			_speechClient=new SpeechClient(_funcSession);
 			ReadSetup();
 		}
 
-		///<summary>The program is about to close its windows without asking (an automatic log off): a recording under way is kept on this computer.
-		///</summary>
+		///<summary>The program is about to close its windows without asking (an automatic log off): a recording under way is kept on this computer, and
+		///its end is heard; a text corrected and not in its note yet is kept in memory for the same user (CloseCurrent).</summary>
 		public void KeepRecording() {
 			_queueOffered.Clear();
 			CloseCurrent();
@@ -232,6 +243,8 @@ namespace OpenPmsDental {
 			_desk.CloseMyDictations();
 			_speechSetup=null;
 			_outbox=null;
+			_funcSession=null;
+			_speechClient=null;
 			_userNum=0;
 			_provNumUser=0;
 			lock(_dictPrompts) {
@@ -252,6 +265,7 @@ namespace OpenPmsDental {
 			_isReadJobsQueued=false;
 			_isJobsReadFailing=false;
 			_isSendingAccepts=false;
+			_isUsedSinceTick=false;
 			_isPressRead=false;
 			KeyDictate=Keys.None;
 			IsHoldToTalk=false;
@@ -310,12 +324,23 @@ namespace OpenPmsDental {
 				return;
 			}
 			SendAccepts();
-			if(MyDictationsLogic.IsReadDue(_dateTimeJobsRead,dateTimeNow,_parts.Events?.IsConnected??false)) {
+			if(_isUsedSinceTick) {
+				//Asked as the user's own call, so the API's session does not end by idleness while they speak: nothing else is asked then.
+				_isUsedSinceTick=false;
+				ReadJobs(isUsersOwn:true);
+			}
+			else if(MyDictationsLogic.IsReadDue(_dateTimeJobsRead,dateTimeNow,_parts.Events?.IsConnected??false)) {
 				ReadJobs();
 			}
 			if(dateTimeNow-_dateTimePurged>=TimeSpan.FromDays(1)) {
 				Purge();
 			}
+		}
+
+		///<summary>The user speaks, or a worn button's press was taken: they use the program (DictationHostParts.ActionActivity).</summary>
+		private void NoteActivity() {
+			_isUsedSinceTick=true;
+			_parts.ActionActivity();
 		}
 
 		private bool IsSetupDue(DateTimeOffset dateTimeNow) {
@@ -348,15 +373,17 @@ namespace OpenPmsDental {
 			_isReadingSetup=true;
 			SpeechSetup? speechSetupKnown=_speechSetup;
 			long userNum=_userNum;
+			Func<ApiSession> funcSession=_funcSession!;
+			SpeechClient speechClient=_speechClient!;
 			InBackground(() => {
-				SetupRead setupRead=new SetupRead { Computer=_parts.FuncReadComputer(),Setup=_parts.FuncReadSetup(speechSetupKnown) };
+				SetupRead setupRead=new SetupRead { Computer=_parts.FuncReadComputer(),Setup=_parts.FuncReadSetup(funcSession,speechSetupKnown) };
 				if(SpeechEntry.IsShown(setupRead.Setup)) {
 					setupRead.IsHoldToTalk=_parts.FuncReadHoldToTalk(userNum);
 				}
 				if(SpeechEntry.IsShown(setupRead.Setup) && setupRead.Setup.IsAnswering) {
-					setupRead.Assistants=TryRead("the reviewers",_parts.FuncReadAssistants);
+					setupRead.Assistants=TryRead("the reviewers",() => _parts.FuncReadAssistants(funcSession));
 					setupRead.Devices=!setupRead.Setup.HasDevices ? new List<SpeechDevice>()
-						: TryRead("the providers' devices",() => _parts.Client.ListDevices(out _,isBackground:true));
+						: TryRead("the providers' devices",() => speechClient.ListDevices(out _,isBackground:true));
 				}
 				return setupRead;
 			},setupRead => {
@@ -438,6 +465,11 @@ namespace OpenPmsDental {
 		///<summary>The user's jobs, the recordings never sent and the accepts not made, read again; one read at a time, one more when asked meanwhile.
 		///</summary>
 		private void ReadJobs() {
+			ReadJobs(isUsersOwn:false);
+		}
+
+		///<summary>isUsersOwn: counted by the API as the user's activity.</summary>
+		private void ReadJobs(bool isUsersOwn) {
 			if(!_isShown || _outbox==null) {
 				return;
 			}
@@ -447,8 +479,9 @@ namespace OpenPmsDental {
 			}
 			_isReadingJobs=true;
 			DictationOutbox dictationOutbox=_outbox;
+			SpeechClient speechClient=_speechClient!;
 			_dateTimeJobsRead=_parts.TimeProvider.GetUtcNow();
-			InBackground(() => new JobsRead { Jobs=TryRead("the dictations",() => _parts.Client.ListJobs(isBackground:true)),Unsent=dictationOutbox.GetUnsent(),
+			InBackground(() => new JobsRead { Jobs=TryRead("the dictations",() => speechClient.ListJobs(isBackground:!isUsersOwn)),Unsent=dictationOutbox.GetUnsent(),
 				Accepts=dictationOutbox.GetAccepts() },jobsRead =>
 			{
 				_isReadingJobs=false;
@@ -499,9 +532,10 @@ namespace OpenPmsDental {
 			}
 			_isSendingAccepts=true;
 			DictationOutbox dictationOutbox=_outbox;
+			SpeechClient speechClient=_speechClient!;
 			InBackground(() => {
 				if(dictationOutbox.GetAccepts().Count>0) {
-					dictationOutbox.SendAccepts(_parts.Client);
+					dictationOutbox.SendAccepts(speechClient);
 				}
 				return dictationOutbox;
 			},x => _isSendingAccepts=false);

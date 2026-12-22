@@ -96,15 +96,17 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			return kind;
 		}
 
-		///<summary>What Open opens. isRecordThere: the procedure still exists and is this patient's; isNoteClosed: its note is signed or locked.</summary>
-		public DictationOpenAs GetOpenAs(bool isRecordThere,bool isNoteClosed) {
+		///<summary>What Open opens. isRecordThere: the procedure still exists, is this patient's, and the user may change its note; isNoteLocked: its note
+		///is locked, so it is only appended to. A note that is signed but not locked opens in its own window, which asks before a signature is
+		///cleared, merges and alerts.</summary>
+		public DictationOpenAs GetOpenAs(bool isRecordThere,bool isNoteLocked) {
 			if(Kind==DictationPlaceKind.Unknown || ProcNum==0 || !isRecordThere) {
 				return DictationOpenAs.ChartAndCopyText;
 			}
-			if(Kind==DictationPlaceKind.AppendNote || isNoteClosed) {
+			if(isNoteLocked) {
 				return DictationOpenAs.AppendNote;
 			}
-			return Kind==DictationPlaceKind.GroupNote ? DictationOpenAs.GroupNote : DictationOpenAs.EditProcedure;
+			return Kind==DictationPlaceKind.ProcedureNote ? DictationOpenAs.EditProcedure : DictationOpenAs.GroupNote;
 		}
 	}
 
@@ -171,13 +173,13 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 
 		///<summary>The jobs to accept now that the note was saved as noteTextSaved, then forgets them all: those with at least half their words still in
 		///the note, beside the words it had before. The rest were taken out again (Ctrl+Z, or deleted) and stay Ready in My dictations. In doubt a job
-		///stays, since accepting it deletes its text and recording.</summary>
-		public List<long> TakeAccepted(string noteTextSaved) {
+		///stays, since accepting it deletes its text and recording. noteTextOutside: a part of the saved note that was not in the note box.</summary>
+		public List<long> TakeAccepted(string noteTextSaved,string noteTextOutside="") {
 			Dictionary<string,int> dictCounts=new Dictionary<string,int>(StringComparer.OrdinalIgnoreCase);
 			foreach(string word in GetWords(noteTextSaved)) {
 				dictCounts[word]=dictCounts.GetValueOrDefault(word)+1;
 			}
-			foreach(string word in _listWordsBefore) {
+			foreach(string word in _listWordsBefore.Concat(GetWords(noteTextOutside))) {
 				Take(dictCounts,word);
 			}
 			List<long> listJobNums=new List<long>();

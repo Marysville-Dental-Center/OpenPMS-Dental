@@ -1053,7 +1053,7 @@ namespace OpenPmsDental {
 				switch(result.Status) {
 					case ProcNoteSaveStatus.Saved:
 					case ProcNoteSaveStatus.NothingToSave:
-						NoteRow_DictationsSaved(noteInRow.ProcNum,draft);
+						NoteRow_DictationsSaved(noteInRow.ProcNum,result.Procedure.Note);
 						NoteRow_AfterSave(noteInRow,result.Procedure,listLogTexts,listUserNumsToAlert);
 						return true;
 					case ProcNoteSaveStatus.Deleted:

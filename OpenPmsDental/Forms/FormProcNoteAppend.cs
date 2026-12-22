@@ -96,9 +96,9 @@ namespace OpenPmsDental {
 			}
 			Procedure procedure=ProcedureCur.Copy();
 			ProcedureCur.UserNum=Security.CurUser.UserNum;
-			ProcedureCur.Note=textNotes.Text+"\r\n"
-				+DateTime.Now.ToShortDateString()+" "+DateTime.Now.ToShortTimeString()+" "+Security.CurUser.UserName+":  "
-				+textAppended.Text;
+			string noteBefore=textNotes.Text+"\r\n"
+				+DateTime.Now.ToShortDateString()+" "+DateTime.Now.ToShortTimeString()+" "+Security.CurUser.UserName+":  ";
+			ProcedureCur.Note=noteBefore+textAppended.Text;
 			try {
 				SaveSignature();
 			}
@@ -138,7 +138,7 @@ namespace OpenPmsDental {
 				}
 			}
 			Procedures.Update(ProcedureCur,procedure);
-			DictationNote?.Saved(textAppended.Text);
+			DictationNote?.Saved(ProcedureCur.Note,noteBefore);//SCRIBE-1c: what was written; the words of the note before are not the dictation's
 			DialogResult=DialogResult.OK;
 		}
 

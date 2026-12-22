@@ -20,7 +20,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 	public enum DictationRecorderEnd { Stopped,Cancelled,DeviceLost,WriteFailed }
 
 	///<summary>What a recording came to: the file is closed and whole unless End is Cancelled (deleted). After WriteFailed (a full disk) it holds what was
-	///said until then.</summary>
+	///said until then; with no Length nobody knows yet what the file holds (the disk is slow, or another program holds the file).</summary>
 	public sealed class DictationRecording {
 		public string FilePath { get; set; }="";
 		public TimeSpan Length { get; set; }

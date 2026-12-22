@@ -86,6 +86,10 @@ namespace OpenPmsApi.Tests {
 				DateEntryC=DateTime.Today,ProvNum=_provNum,ToothNum=toothNum,Surf="",ToothRange="",Note=note,Signature=signature,UserNum=Security.CurUser.UserNum,
 				IsLocked=isLocked };
 			procedure.ProcNum=Procedures.Insert(procedure);
+			if(signature!="") {//Insert writes the note alone
+				ProcNotes.Insert(new ProcNote { PatNum=patNum,ProcNum=procedure.ProcNum,UserNum=procedure.UserNum,Note=note,Signature=signature });
+				Assert.AreEqual(signature,ProcNoteEditing.LoadProcedure(procedure.ProcNum)!.Signature);
+			}
 			return Procedures.GetOneProc(procedure.ProcNum,true);
 		}
 
@@ -209,6 +213,147 @@ namespace OpenPmsApi.Tests {
 				StringAssert.EndsWith(Procedures.GetOneProc(procedureGroup.ProcNum,true).Note,TextDictated);
 				Assert.AreEqual("Accepted",rig.Rig.Fake.Get(jobNum).State);
 			});
+		}
+
+		///<summary>Review finding 6: a note signed and not locked opens in its own window, which asks before a signature is cleared; another user's, without
+		///the permission to edit it, takes nothing.</summary>
+		[TestMethod]
+		public void SignedGroupNote_OpensInItsWindow_ForWhoMayEditIt() {
+			Run(() => {
+				Procedure procedureGroup=NewGroupNote("Patient seen.","not a real signature");
+				DictationTarget dictationTarget=new DictationTarget(DictationPlaceKind.GroupNote,procedureGroup.PatNum,procedureGroup.ProcNum);
+				Assert.AreEqual(DictationOpenAs.GroupNote,new DictationRecords().GetOpenAs(dictationTarget));
+				Assert.AreEqual(DictationOpenAs.GroupNote,new DictationRecords().GetOpenAs(new DictationTarget(DictationPlaceKind.AppendNote,procedureGroup.PatNum,
+					procedureGroup.ProcNum)),"Appended to while it was locked, unlocked since.");
+				Userod userodAdmin=Security.CurUser;
+				Procedure procedureLocked=NewGroupNote("Patient seen.","not a real signature",isLocked:true);
+				Assert.AreEqual(DictationOpenAs.AppendNote,new DictationRecords().GetOpenAs(new DictationTarget(DictationPlaceKind.GroupNote,procedureLocked.PatNum,
+					procedureLocked.ProcNum)),"Locked: Append Note alone.");
+				try {
+					Security.CurUser=new Userod { UserNum=userodAdmin.UserNum+500,UserName="NoRights" };
+					Assert.AreEqual(DictationOpenAs.ChartAndCopyText,new DictationRecords().GetOpenAs(dictationTarget));
+				}
+				finally {
+					Security.CurUser=userodAdmin;
+				}
+			});
+		}
+
+		///<summary>A note box that shows something else once the note is written.</summary>
+		private sealed class ChangingBox:ODtextBox {
+			public Func<bool> FuncIsWritten=() => false;
+
+			public override string Text {
+				get {
+					return FuncIsWritten!=null && FuncIsWritten() ? "Something else." : base.Text;
+				}
+				set {
+					base.Text=value;
+				}
+			}
+		}
+
+		///<summary>Puts a ChangingBox with the box's text where the window reads it.</summary>
+		private static void ChangeBox(Form form,string field,long procNum) {
+			ODtextBox textBox=Get<ODtextBox>(form,field);
+			ChangingBox changingBox=new ChangingBox { Text=textBox.Text,FuncIsWritten=() => Procedures.GetOneProc(procNum,true).Note.Contains(TextDictated) };
+			form.Disposed+=(sender,e) => changingBox.Dispose();
+			form.GetType().GetField(field,BindingFlags.Instance|BindingFlags.NonPublic)!.SetValue(form,changingBox);
+		}
+
+		///<summary>Review finding 8: a dictation is accepted, which deletes its text, for what was written, not for what the box shows then.</summary>
+		[TestMethod]
+		public void Accepted_ByTheNoteAsItWasWritten() {
+			Run(() => {
+				using DictationHostRig rig=new DictationHostRig(dictationRecords:new DictationRecords());
+				rig.Host.Start();
+				Procedure procedureGroup=NewGroupNote("Patient seen.");
+				using(FormProcGroup formProcGroup=MakeGroupNote(procedureGroup,rig)) {
+					long jobNum=DictateInto(formProcGroup.DictationNote,rig);
+					ChangeBox(formProcGroup,"textNotes",procedureGroup.ProcNum);
+					Click(formProcGroup,"butSave_Click");
+					StringAssert.Contains(Procedures.GetOneProc(procedureGroup.ProcNum,true).Note,TextDictated);
+					Assert.AreEqual("Accepted",rig.Rig.Fake.Get(jobNum).State,"The Group Note window.");
+				}
+				Procedure procedureLocked=NewGroupNote("Patient seen.",isLocked:true);
+				using(FormProcNoteAppend formProcNoteAppend=Load(new FormProcNoteAppend { ProcedureCur=procedureLocked,FuncDictationHost=() => rig.Host })) {
+					long jobNum=DictateInto(formProcNoteAppend.DictationNote,rig);
+					ChangeBox(formProcNoteAppend,"textAppended",procedureLocked.ProcNum);
+					Click(formProcNoteAppend,"butSave_Click");
+					StringAssert.Contains(Procedures.GetOneProc(procedureLocked.ProcNum,true).Note,TextDictated);
+					Assert.AreEqual("Accepted",rig.Rig.Fake.Get(jobNum).State,"Append Note.");
+				}
+				//The words of the note so far are not the dictation's: taken out again, it stays, though the note said the same before.
+				Procedure procedureSame=NewGroupNote(TextDictated,isLocked:true);
+				using(FormProcNoteAppend formProcNoteAppend=Load(new FormProcNoteAppend { ProcedureCur=procedureSame,FuncDictationHost=() => rig.Host })) {
+					long jobNum=DictateInto(formProcNoteAppend.DictationNote,rig);
+					Get<ODtextBox>(formProcNoteAppend,"textAppended").Text="Nothing to add.";
+					Click(formProcNoteAppend,"butSave_Click");
+					Assert.AreEqual("Ready",rig.Rig.Fake.Get(jobNum).State);
+				}
+			});
+		}
+
+		///<summary>Review finding 1: the note is being typed in its row when its dictation opens the Group Note window. The row is saved first, so the
+		///window has what was typed, and the row, opened again, has what was dictated; with a draft kept there the window does not open.</summary>
+		[TestMethod]
+		public void GroupNoteTypedInItsRow_IsSavedBeforeItsWindowOpens() {
+			Run(() => {
+				using DictationHostRig rig=new DictationHostRig(dictationRecords:new DictationRecords());
+				rig.Host.Start();
+				RunChart(rig,controlChart => {
+					Procedure procedureGroup=NewGroupNote("Patient seen.");
+					controlChart.ModuleSelected(procedureGroup.PatNum);
+					Assert.IsTrue((bool)Call(controlChart,"NoteRow_Open",Call(controlChart,"NoteRow_FindRowIndex",procedureGroup.ProcNum),null)!);
+					ODtextBox textNoteRow=(ODtextBox)typeof(ControlChart).GetField("_textNoteRow",BindingFlags.Instance|BindingFlags.NonPublic)!.GetValue(controlChart)!;
+					textNoteRow.Text="Patient seen. Typed in the row.";
+					Assert.AreEqual("",controlChart.PrepareNoteWindow(procedureGroup.ProcNum));
+					Assert.AreEqual("Patient seen. Typed in the row.",Procedures.GetOneProc(procedureGroup.ProcNum,true).Note);
+					using(FormProcGroup formProcGroup=MakeGroupNote(Procedures.GetOneProc(procedureGroup.ProcNum,true),rig)) {
+						DictateInto(formProcGroup.DictationNote,rig);
+						Click(formProcGroup,"butSave_Click");
+					}
+					controlChart.ModuleSelected(procedureGroup.PatNum);
+					Assert.IsTrue((bool)Call(controlChart,"NoteRow_Open",Call(controlChart,"NoteRow_FindRowIndex",procedureGroup.ProcNum),null)!);
+					Assert.AreEqual("Patient seen. Typed in the row. "+TextDictated,textNoteRow.Text);
+					Assert.IsTrue((bool)Call(controlChart,"NoteRow_TryCommit")!);
+					Assert.AreEqual("Patient seen. Typed in the row. "+TextDictated,Procedures.GetOneProc(procedureGroup.ProcNum,true).Note);
+					Dictionary<long,string> dictDrafts=(Dictionary<long,string>)typeof(ControlChart).GetField("_dictNoteDrafts",
+						BindingFlags.Instance|BindingFlags.NonPublic)!.GetValue(controlChart)!;
+					dictDrafts[procedureGroup.ProcNum]="A draft kept when its save was cancelled.";
+					Assert.AreEqual(DictationTexts.NoteHasDraft,controlChart.PrepareNoteWindow(procedureGroup.ProcNum));
+					Assert.AreEqual("",controlChart.PrepareNoteWindow(procedureGroup.ProcNum+99999),"Another note's draft is not in the way.");
+				});
+			});
+		}
+
+		///<summary>The Chart module in a window of the program, never shown.</summary>
+		private static void RunChart(DictationHostRig rig,Action<ControlChart> action) {
+			FormOpenDental formOpenDental=(FormOpenDental)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(FormOpenDental));
+			FieldInfo fieldInfoSingleton=typeof(FormOpenDental).GetField("_formOpenDentalSingleton",BindingFlags.Static|BindingFlags.NonPublic|BindingFlags.Public)!;
+			object? formOpenDentalBefore=fieldInfoSingleton.GetValue(null);
+			typeof(FormOpenDental).GetField("splitContainer",BindingFlags.Instance|BindingFlags.NonPublic)!.SetValue(formOpenDental,
+				new OpenPmsDental.UI.SplitContainer { Panel2Collapsed=true });
+			fieldInfoSingleton.SetValue(null,formOpenDental);//the Chart asks the main window for its layout
+			try {
+				using HostForm form=new HostForm();
+				LayoutManagerForms layoutManager=form.GetLayoutManager();
+				if(form.PanelClient==null || form.PanelBorders==null) {
+					layoutManager.SetPanelClient(form);
+				}
+				using ControlChart controlChart=new ControlChart { Bounds=new System.Drawing.Rectangle(0,0,1400,800),Pd=new PatientData() };
+				layoutManager.Add(controlChart,form.PanelClient);
+				Assert.AreNotEqual(IntPtr.Zero,form.Handle);
+				foreach(Control control in GetAll(form)) {
+					Assert.AreNotEqual(IntPtr.Zero,control.Handle);
+				}
+				controlChart.InitializeOnStartup();
+				controlChart.StartDictation(rig.Host);
+				action(controlChart);
+			}
+			finally {
+				fieldInfoSingleton.SetValue(null,formOpenDentalBefore);
+			}
 		}
 
 		///<summary>A group note typed in its row of Progress Notes: the Chart module filled as the program fills it, never shown.</summary>

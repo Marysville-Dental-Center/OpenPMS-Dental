@@ -336,7 +336,7 @@ deleted. When the window is cancelled, the job stays ready in My dictations.
 
 **My dictations:** a **Dictations (n)** count on the main toolbar (jobs ready or failed) opens the user's jobs: the patient, where the text
 goes ("Procedure note, #3 D2392, 12/21"), when, how long, and the state in words. **Open** opens the record with the review panel, or Append Note
-when the note has been signed since. Users who may review for a provider can show that provider's. A row says when its audio will be
+when the note has been locked since. Users who may review for a provider can show that provider's. A row says when its audio will be
 deleted unreviewed, from 2 days before.
 
 **Failures, in words:**

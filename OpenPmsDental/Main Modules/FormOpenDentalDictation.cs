@@ -22,6 +22,8 @@ namespace OpenPmsDental {
 		private Timer? _timerDictation;
 		///<summary>The toolbar's "Dictations (3)", "" while there is none.</summary>
 		private string _textDictations="";
+		///<summary>When the user last spoke a dictation or a worn button's press was taken, MinValue before any (CheckLogOff's warning).</summary>
+		private DateTime _dateTimeDictationActivity;
 
 		///<summary>For the note windows (DictationHost.Find) and Setup > Dictation (ButtonSource, ReadSetupAgain).</summary>
 		public DictationHost? DictationHost {
@@ -32,23 +34,23 @@ namespace OpenPmsDental {
 
 		///<summary>Makes the host; nothing is asked and no button listened to until a sign-in.</summary>
 		private void InitializeDictation() {
-			SpeechClient speechClient=new SpeechClient(ApiConnection.GetSession);
-			DictationHostParts dictationHostParts=new DictationHostParts(speechClient,new DictationRecords(),new Microphones(),new RawInputButtons(),
+			DictationHostParts dictationHostParts=new DictationHostParts(GetDictationSession,new DictationRecords(),new Microphones(),new RawInputButtons(),
 				() => new MicrophoneRecorder(),
-				speechSetupKnown => SpeechSetup.Read(ApiConnection.GetAddress()!=null,x => Security.IsAuthorized(x,true),ApiConnection.GetSession,
+				(funcSession,speechSetupKnown) => SpeechSetup.Read(ApiConnection.GetAddress()!=null,x => Security.IsAuthorized(x,true),funcSession,
 					ApiConnection.ETags,speechSetupKnown),
 				() => new DictationOutbox(DictationOutbox.GetDefaultFolder(),ApiConnection.GetAddressText(),Security.CurUser.UserNum,TimeProvider.System))
 			{
 				FuncUser=() => Security.CurUser==null ? (0,0) : (Security.CurUser.UserNum,Security.CurUser.ProvNum),
 				FuncReadComputer=DictationComputerSettings.Load,
 				FuncReadHoldToTalk=DictationComputerSettings.GetIsHoldToTalk,
-				FuncReadAssistants=() => new ApiSettingsClient(ApiConnection.GetSession,ApiConnection.ETags).ListReviewAssistants(out _),
+				FuncReadAssistants=x => new ApiSettingsClient(x,ApiConnection.ETags).ListReviewAssistants(out _),
 				FuncReadPrompt=SpeechPrompt.ReadForPractice,
 				Events=new DictationEvents(ApiConnection.GetEvents,DictationInvoke),
 				FuncSubscribeSettings=x => ApiConnection.GetEvents()?.Subscribe(SpeechClient.EventSettings,listEvents => x(),null,DictationInvoke),
 				FuncSoundOutput=() => new NAudioSoundOutput(),
 				ActionTone=DictationTones.Play,
 				FuncIsUserActive=IsDictationUserActive,
+				ActionActivity=NoteDictationActivity,
 				ActionInvoke=DictationInvoke,
 			};
 			_dictationHost=new DictationHost(dictationHostParts,new DictationDesk(this));
@@ -59,6 +61,19 @@ namespace OpenPmsDental {
 				_timerDictation.Dispose();
 				_dictationHost.Dispose();
 			};
+		}
+
+		///<summary>The session of the sign-in under way: once that has ended it refuses, and never gives the next user's.</summary>
+		private static Func<ApiSession> GetDictationSession() {
+			long generationSignIn=ApiConnection.GetGenerationSignIn();
+			return () => ApiConnection.GetSession(generationSignIn);
+		}
+
+		///<summary>Speaking a dictation, and a worn button, are using the program, as a key or the mouse is (ODGlobalUserActiveHandler): the automatic log
+		///off waits, and the API's session is kept, or opened again, by the same rule.</summary>
+		private void NoteDictationActivity() {
+			_dateTimeDictationActivity=DateTime.Now;
+			Security.DateTimeLastActivity=_dateTimeDictationActivity;
 		}
 
 		///<summary>After a sign-in: whether dictation is there is read off the UI thread; the sign-in never waits for the API.</summary>
@@ -167,6 +182,10 @@ namespace OpenPmsDental {
 				}
 				_formOpenDental.GotoModule_ModuleSelected(EnumModuleType.Chart,patNum:patNum);
 				_formOpenDental.Activate();
+			}
+
+			public string PrepareNote(DictationTarget dictationTarget) {
+				return _formOpenDental.controlChart.PrepareNoteWindow(dictationTarget.ProcNum);
 			}
 
 			public bool OpenNote(DictationTarget dictationTarget,DictationOpenAs dictationOpenAs,Action<IDictationNotePlace> actionShown) {

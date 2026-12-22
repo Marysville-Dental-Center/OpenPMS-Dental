@@ -492,9 +492,10 @@ namespace OpenPmsDental {
 			if(_isFormLogOnLastActive) {//Don't try to log off a user that is already logged off.
 				return;
 			}
+			DateTime dateTimeWarned=DateTime.Now;
 			FrmLogoffWarning frmLogOffWarning=new FrmLogoffWarning();
 			frmLogOffWarning.ShowDialog();
-			if(!frmLogOffWarning.IsDialogOK) {
+			if(!frmLogOffWarning.IsDialogOK || _dateTimeDictationActivity>dateTimeWarned) {//SCRIBE-1: or they speak a dictation, with no hand for Cancel
 				Security.DateTimeLastActivity=DateTime.Now;
 				return;//user hit cancel, so don't log off
 			}

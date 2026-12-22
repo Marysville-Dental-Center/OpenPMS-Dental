@@ -30,6 +30,19 @@ namespace OpenPmsApi.Tests {
 			public Action<DictationWindowOptions>? ActionOptions;
 		}
 
+		///<summary>The job of the state being built is closed on another computer, once the text in the window was corrected.</summary>
+		private static Action? _actionClosedElsewhere;
+
+		private static void Correct(FrmDictation frmDictation) {
+			((WpfControls.UI.TextBox)frmDictation.FindName("textTranscript")).Text=TextShort+" Shade A2.";
+		}
+
+		///<summary>Esc: the window's frame, which is not made here, would close.</summary>
+		private static void Close(FrmDictation frmDictation) {
+			typeof(FrmDictation).GetMethod("FrmDictation_FormClosing",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!
+				.Invoke(frmDictation,new object?[] { frmDictation,new System.ComponentModel.CancelEventArgs() });
+		}
+
 		private static List<WindowState> GetStates() {
 			Action<DictationRig,DictationJobFlow> record=(rig,flow) => {
 				flow.Start("");
@@ -98,9 +111,9 @@ namespace OpenPmsApi.Tests {
 					rig.Fake.Transcriber.Problem="FolderUnreachable";
 					flow.Start("");
 					rig.Recorder.Elapsed=DictationJobFlow.LimitStop;
+					rig.Recorder.SecondsWritten=(int)DictationJobFlow.LimitStop.TotalSeconds;
 					flow.Tick();
-					rig.Fake.Get(flow.Job!.JobNum).AudioSeconds=1798;//the recorder's file here is 2 seconds long
-					rig.Events.Send("speech.job.updated",flow.Job.JobNum);
+
 				} },
 				new WindowState { Name="14-ready",Buttons="Add to Note|Dictate Again|Play",ButtonLeft="Throw Away",ActionReach=(rig,flow) => ready(rig,flow,TextShort) },
 				new WindowState { Name="15-ready-long-text",Buttons="Add to Note|Dictate Again|Play",ButtonLeft="Throw Away",
@@ -118,6 +131,34 @@ namespace OpenPmsApi.Tests {
 					ActionOptions=x => x.CanAddToNote=false,ActionShown=x => x.Notice(DictationTexts.Copied) },
 				new WindowState { Name="25-ready-note-saved-without-it",Buttons="Add to Note|Dictate Again|Play",ButtonLeft="Throw Away",
 					ActionReach=(rig,flow) => ready(rig,flow,TextShort),ActionShown=x => x.Notice(DictationTexts.NotInNote) },
+				new WindowState { Name="26-ready-closing-with-changes",Buttons="Add to Note|Go Back",ButtonLeft="Close Without the Changes",
+					ActionReach=(rig,flow) => ready(rig,flow,TextShort),ActionShown=x => {
+						Correct(x);
+						Close(x);
+					} },
+				new WindowState { Name="27-ready-no-note-closing-with-changes",Buttons="Copy Text|Go Back",ButtonLeft="Close Without the Changes",
+					ActionReach=(rig,flow) => ready(rig,flow,TextShort),ActionOptions=x => x.CanAddToNote=false,ActionShown=x => {
+						Correct(x);
+						Close(x);
+					} },
+				new WindowState { Name="28-dictate-again-with-changes",Buttons="Go Back",ButtonLeft="Dictate Again",ActionReach=(rig,flow) => ready(rig,flow,TextShort),
+					ActionShown=x => {
+						Correct(x);
+						x.Press("Dictate Again");
+					} },
+				new WindowState { Name="29-closed-elsewhere-with-changes",Buttons="Copy Text|Close",ActionReach=(rig,flow) => {
+					ready(rig,flow,TextShort);
+					rig.Fake.SetState(flow.Job!.JobNum,"Expired");
+					_actionClosedElsewhere=() => rig.Events.Send("speech.job.expired",flow.Job.JobNum);
+				},ActionShown=x => {
+					Correct(x);
+					_actionClosedElsewhere!();
+				} },
+				new WindowState { Name="30-not-finished-saving",Buttons="Retry",ButtonLeft="Throw Away",ActionReach=(rig,flow) => {
+					rig.ActionRecorderMade=x => x.IsFileHeldAtEnd=true;
+					wait(rig,flow);
+					rig.Recorder.LetFileGo();
+				} },
 				new WindowState { Name="19-failed-nothing-heard",Buttons="Dictate Again",ButtonLeft="Throw Away",ActionReach=(rig,flow) => fail(rig,flow,"no_speech") },
 				new WindowState { Name="20-failed-computer",Buttons="Retry",ButtonLeft="Throw Away",ActionReach=(rig,flow) => fail(rig,flow,"engine_error") },
 				new WindowState { Name="21-not-sent",Buttons="Retry",ButtonLeft="Throw Away",ActionReach=(rig,flow) => {

@@ -21,6 +21,7 @@ namespace OpenPmsApi.Tests {
 		public DictationWindowOptions Options { get; }
 		public event Action? Ended;
 		public bool HasCorrectedText { get; set; }
+		public string CorrectedText { get; set; }="";
 		public bool IsClosed { get; private set; }
 		public int CountAsked { get; private set; }
 		public int CountForward { get; private set; }
@@ -106,6 +107,11 @@ namespace OpenPmsApi.Tests {
 		///<summary>The note box of a note the host opens; null: its window does not open.</summary>
 		public FakeNotePlace? PlaceOpened { get; set; }
 		public MyDictationsUi? MyDictations { get; private set; }
+		///<summary>What PrepareNote answers, and how often it was asked.</summary>
+		public string ProblemNote { get; set; }="";
+		public int CountPrepared { get; private set; }
+		///<summary>Thrown when a Dictation window is opened, as Windows does when its owner is gone.</summary>
+		public Exception? ExceptionOpening { get; set; }
 
 		public FakeDictationWindow Window {
 			get {
@@ -120,6 +126,9 @@ namespace OpenPmsApi.Tests {
 
 		public IDictationWindow OpenWindow(DictationWindowOptions dictationWindowOptions) {
 			Assert.IsTrue(ListWindows.All(x => x.IsClosed),"One Dictation window at a time.");
+			if(ExceptionOpening!=null) {
+				throw ExceptionOpening;
+			}
 			ListWindows.Add(new FakeDictationWindow(dictationWindowOptions));
 			return Window;
 		}
@@ -136,7 +145,13 @@ namespace OpenPmsApi.Tests {
 			ListOpened.Add("chart "+patNum);
 		}
 
+		public string PrepareNote(DictationTarget dictationTarget) {
+			CountPrepared++;
+			return ProblemNote;
+		}
+
 		public bool OpenNote(DictationTarget dictationTarget,DictationOpenAs dictationOpenAs,Action<IDictationNotePlace> actionShown) {
+			Assert.AreEqual("",ProblemNote,"A note's window never opens past a draft in its row.");
 			ListOpened.Add("note "+dictationOpenAs+" "+dictationTarget.ProcNum);
 			if(PlaceOpened==null) {
 				return false;
@@ -231,14 +246,39 @@ namespace OpenPmsApi.Tests {
 		public List<DictationMicrophone> ListMicrophones { get; }=new List<DictationMicrophone> {
 			new DictationMicrophone { DeviceId="{desk}",DeviceKey="usb:desk",Name="Desk microphone",IsDefault=true } };
 		public DictationHost Host { get; }
+		///<summary>How often the user was said to use the program, by speaking or a worn button.</summary>
+		public int CountActivity { get; private set; }
+		public long UserNum { get; set; }=DictationRig.UserNum;
+		///<summary>As ApiConnection's: the sign-in under way; EndSignIn ends it, and opens another user's session for the next.</summary>
+		private long _generationSignIn;
+		private ApiSession _apiSessionNow;
+
+		///<summary>Logs off; userNumNext signs in next (Host.Start).</summary>
+		public void EndSignIn(long userNumNext) {
+			Host.Stop();
+			_generationSignIn++;
+			UserNum=userNumNext;
+			_apiSessionNow=ApiSession.Open(Rig.Transport,TimeProvider.System,userNumNext,ApiAuthMethod.Password,"WS-EXAMPLE");
+		}
+
+		private Func<ApiSession> GetSignInSession() {
+			long generationSignIn=_generationSignIn;
+			return () => generationSignIn==_generationSignIn ? _apiSessionNow
+				: throw new ApiException(ApiOperations.CreateAuthSession.OperationId,0,"signed_out","","The sign-in ended.");
+		}
 
 		public DictationHostRig(IDictationDesk? dictationDesk=null,IDictationRecords? dictationRecords=null) {
 			Setup=SpeechSetup.ForTests(Rig.MakeFolder());
-			Host=new DictationHost(new DictationHostParts(Rig.Client,dictationRecords??Records,new Microphones(this),Buttons,Rig.MakeRecorder,x => {
+			_apiSessionNow=Rig.Session;
+			Host=new DictationHost(new DictationHostParts(GetSignInSession,dictationRecords??Records,new Microphones(this),Buttons,Rig.MakeRecorder,(funcSession,x) => {
 				Assert.IsTrue(Rig.IsInBackground,"The setup is read off the UI thread.");
 				return Setup;
-			},() => Rig.MakeOutbox()) {
-				FuncUser=() => (DictationRig.UserNum,3),
+			},() => Rig.MakeOutbox(UserNum)) {
+				FuncUser=() => (UserNum,3),
+				ActionActivity=() => {
+					Assert.IsFalse(Rig.IsInBackground,"Told on the UI thread.");
+					CountActivity++;
+				},
 				FuncReadComputer=() => Computer,
 				FuncReadHoldToTalk=x => {
 					Assert.IsTrue(Rig.IsInBackground,"The database is asked off the UI thread.");

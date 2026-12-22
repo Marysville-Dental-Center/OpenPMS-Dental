@@ -67,7 +67,8 @@ From 44.1 kHz the figures are the same within a few dB, except that `WdlResampli
   captured before the button counts as said before it. Each stretch between pauses has its exact length; the last and first 5 ms at the
   joint are faded so that it does not click.
 - **A microphone that gives nothing for 5 seconds** has gone, also when Windows does not say so: an open microphone gives silence too.
-- **A full disk:** `WriteFailed`, and the file is made whole with what did reach the disk.
+- **A full disk:** `WriteFailed`, and the file is made whole with what did reach the disk. `WriteFailed` without a length means that the recorder does not
+  know (a slow disk, or another program holds the file): the file is there, and is asked later ([SCRIBE-1c](SCRIBE-1c.md)).
 - **Device keys,** at most 100 characters: `bt:` and the address; `usb:` with vendor, product and serial number, lower case; `name:`, vendor
   and product, and the name (`IsKeyUnique` false). Windows' own made-up ID of a USB device (it has `&` in it, and changes
   with the socket) and the fillers some makers leave (all one digit, `0123456789ABCDEF`) are no serial number. The number Windows puts before the second device of a model

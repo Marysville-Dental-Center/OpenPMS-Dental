@@ -53,8 +53,16 @@ A dictation nobody reviews is deleted after the days the practice chose; its row
 | The recording could not be sent; it is kept on this computer | **Retry** once the OpenPMS API answers, or later from **Dictations** on the same computer |
 | The microphone was disconnected | **Send** what you said until then, or **Throw Away** |
 | This text is not in the note yet | You pressed Save before **Add to Note**. Add it, or close the Dictation window to leave it in Dictations |
+| Your changes to the text are not in the note. Close without them? | **Add to Note** keeps them. **Close Without the Changes** leaves the dictation in Dictations as it was transcribed |
+| Your changes are only in this window | The dictation was added or thrown away on another computer. **Copy Text** if you need your changes |
+| A note in the Chart's Progress Notes has changes that are not saved | Save that note there (Ctrl+Enter), or drop its changes (Esc). Then press **Add to Note**, or your button, again |
+| This computer has not finished saving the recording | **Retry** in a moment: the recording is there |
+| The screen changed meanwhile | The note closed as you pressed the button. Press it again |
 
 If the program or the computer stops while you record, the recording is offered to you the next time you sign in on that computer.
+
+Open PMS does not log you off while you speak. A paused recording, or one that hears nothing, does not keep you signed in: if the automatic log off
+ends it, you hear the falling tone, and the recording is offered to you when you sign in again on that computer.
 
 ## With a worn microphone and buttons
 

@@ -32,6 +32,9 @@ namespace OpenPmsDental {
 		///<summary>Puts the corrected text into the note; "" when it did, else why not.</summary>
 		public Func<string,string> FuncAddToNote { get; set; }=x => "";
 		public Action ActionDictateAgain { get; set; }=() => { };
+		///<summary>The user's own corrections of this dictation kept from a window that closed without them, "" for none; asked once, with the text.
+		///</summary>
+		public Func<string> FuncTakeCorrection { get; set; }=() => "";
 		///<summary>For Play; null when this computer plays nothing (tests).</summary>
 		public ICommSoundOutput? SoundOutput { get; set; }
 		///<summary>The key, with its Ctrl and Shift, that also stops and sends (Setup > Dictation, This Computer); None for none.</summary>
@@ -50,8 +53,10 @@ namespace OpenPmsDental {
 	public interface IDictationWindow {
 		///<summary>The window closed, however it did.</summary>
 		event Action? Ended;
-		///<summary>The text was corrected here and is not in the note yet.</summary>
+		///<summary>The text was corrected here and is nowhere else: not in the note yet, nor copied.</summary>
 		bool HasCorrectedText { get; }
+		///<summary>The text as it is in the window.</summary>
+		string CorrectedText { get; }
 		///<summary>Asks what to do with the recording under way: Send, Throw Away, or keep on.</summary>
 		void AskOnClose();
 		void BringForward();
@@ -82,6 +87,12 @@ namespace OpenPmsDental {
 		private bool _isClosing;
 		private bool _isAnswered;
 		private bool _isEnded;
+		///<summary>The text last copied: closing then loses nothing.</summary>
+		private string _textCopied="";
+		///<summary>The user said to close without their corrections.</summary>
+		private bool _areChangesDropped;
+		///<summary>The dictation was closed on another computer while its text was corrected here: the text stays, to be copied.</summary>
+		private bool _isTextKept;
 
 		public FrmDictation(DictationWindowOptions dictationWindowOptions) {
 			_options=dictationWindowOptions;
@@ -103,6 +114,8 @@ namespace OpenPmsDental {
 			public Action Action=() => { };
 			public bool IsEnabled=true;
 			public string ToolTip="";
+			///<summary>Of the button at the left alone: wide enough for a sentence.</summary>
+			public bool IsWide;
 		}
 
 		///<summary>A question asked in the window, over the state.</summary>
@@ -116,7 +129,14 @@ namespace OpenPmsDental {
 
 		public bool HasCorrectedText {
 			get {
-				return _flow.State==DictationFlowState.Ready && textTranscript.Text!=_textFlow;
+				return (_flow.State==DictationFlowState.Ready || _isTextKept) && !_areChangesDropped && textTranscript.Text!=_textFlow
+					&& textTranscript.Text!=_textCopied;
+			}
+		}
+
+		public string CorrectedText {
+			get {
+				return textTranscript.Text;
 			}
 		}
 
@@ -188,14 +208,11 @@ namespace OpenPmsDental {
 			if(_question!=null && _question.State!=_flow.State) {
 				_question=null;//the recording ended meanwhile
 			}
-			if(_flow.Text!=_textFlow) {
-				_textFlow=_flow.Text;
-				textTranscript.Text=_textFlow;
-			}
+			DrawText();
 			SetButtons();
 			bool isQuestion=_question!=null;
 			bool isRecording=_flow.State==DictationFlowState.Recording;
-			bool isReady=_flow.State==DictationFlowState.Ready && !isQuestion;
+			bool isReady=(_flow.State==DictationFlowState.Ready || _isTextKept) && !isQuestion;
 			ellipseRecording.Visibility=isRecording ? Visibility.Visible : Visibility.Collapsed;
 			ellipseRecording.Fill=UiTheme.GetBrushWpf(_flow.IsPaused ? EnumUiColor.TextDisabled : EnumUiColor.Danger);
 			labelTime.Visible=isRecording;
@@ -207,14 +224,33 @@ namespace OpenPmsDental {
 			labelStatus.Text=GetStatus();
 			bool isWarning=!isQuestion && isRecording && (_flow.StatusText==DictationTexts.NoSound || _flow.StatusText==DictationTexts.LimitNear);
 			labelStatus.ColorText=UiTheme.GetColorWpf(isWarning ? EnumUiColor.Danger : EnumUiColor.Text);
-			string problem=_notice!="" ? _notice : _flow.Problem;
+			string problem=_notice!="" ? _notice : _isTextKept ? _flow.StatusText+" "+DictationTexts.ChangesHere : _flow.Problem;
 			labelProblem.Text=problem;
-			labelProblem.ColorText=UiTheme.GetColorWpf(problem==DictationTexts.Copied ? EnumUiColor.Text : EnumUiColor.Danger);
+			bool isCopied=problem==DictationTexts.Copied || problem==DictationTexts.CopiedOnly;
+			labelProblem.ColorText=UiTheme.GetColorWpf(isCopied ? EnumUiColor.Text : EnumUiColor.Danger);
 			labelProblem.Visible=problem!="" && !isQuestion;
 			textTranscript.Margin=new Thickness(8,83,8,problem=="" ? 48 : 88);
 			DrawSpeaker();
 			labelLength.Visible=!isRecording && _flow.Length>TimeSpan.Zero;
 			labelLength.Text=GetLength();
+		}
+
+		///<summary>The dictation's text, once; then the user's corrections of it. When it was closed on another computer while they corrected it, theirs
+		///stay.</summary>
+		private void DrawText() {
+			if(_flow.Text==_textFlow || _isTextKept) {
+				return;
+			}
+			if(_flow.State==DictationFlowState.Failed && textTranscript.Text!=_textFlow) {
+				_isTextKept=true;
+				return;
+			}
+			_textFlow=_flow.Text;
+			textTranscript.Text=_textFlow;
+			string textCorrection=_textFlow=="" ? "" : _options.FuncTakeCorrection();
+			if(textCorrection!="") {
+				textTranscript.Text=textCorrection;
+			}
 		}
 
 		private void DrawTimeAndLevel() {
@@ -297,6 +333,7 @@ namespace OpenPmsDental {
 			SetButton(butSecond,_listButtons.ElementAtOrDefault(1));
 			SetButton(butThird,_listButtons.ElementAtOrDefault(2));
 			SetButton(butLeft,_buttonLeft);
+			butLeft.Width=_buttonLeft!=null && _buttonLeft.IsWide ? 176 : 104;
 		}
 
 		private static void SetButton(Button button,DictationWindowButton? dictationWindowButton) {
@@ -323,6 +360,11 @@ namespace OpenPmsDental {
 				_listButtons.Add(new DictationWindowButton { Text=_isPlaying ? "Stop" : "Play",Action=PlayOrStop,
 					IsEnabled=isOn && (actions & DictationActions.Play)!=0,ToolTip=_flow.PlayRefusal });
 				_buttonLeft=new DictationWindowButton { Text="Throw Away",Action=AskThrowAway,IsEnabled=isOn };
+				return;
+			}
+			if(_isTextKept) {
+				_listButtons.Add(new DictationWindowButton { Text="Copy Text",Action=CopyText });
+				_listButtons.Add(new DictationWindowButton { Text="Close",Action=Close });
 				return;
 			}
 			Add(actions,DictationActions.StopAndSend,"Stop and Send",_flow.StopAndSend);
@@ -390,7 +432,8 @@ namespace OpenPmsDental {
 		private void CopyText() {
 			try {
 				System.Windows.Clipboard.SetText(DictationInsertion.Clean(textTranscript.Text));
-				Notice(DictationTexts.Copied);
+				_textCopied=textTranscript.Text;
+				Notice(_isTextKept ? DictationTexts.CopiedOnly : DictationTexts.Copied);
 			}
 			catch(ExternalException) {//another program holds the clipboard
 				Notice("The text could not be copied. Try again.");
@@ -403,9 +446,21 @@ namespace OpenPmsDental {
 		}
 
 		private void DictateAgain() {
+			if(HasCorrectedText) {
+				Ask(DictationTexts.AskDictateAgain,new DictationWindowButton { Text="Dictate Again",Action=() => {
+					_question=null;
+					DictateAgainNow();
+				} },new DictationWindowButton { Text="Go Back",Action=EndQuestion });
+				return;
+			}
+			DictateAgainNow();
+		}
+
+		private void DictateAgainNow() {
 			StopPlaying();
 			_notice="";
 			_options.ActionDictateAgain();
+			Draw();
 		}
 
 		private void CancelRecording() {
@@ -431,6 +486,22 @@ namespace OpenPmsDental {
 			Ask(_flow.State==DictationFlowState.Recording ? DictationTexts.AskOnClose : _flow.StatusText,
 				new DictationWindowButton { Text="Throw Away",Action=_flow.Cancel },new DictationWindowButton { Text="Send",Action=_flow.SendAndClose },
 				new DictationWindowButton { Text=keep,Action=EndQuestion });
+		}
+
+		///<summary>Closing with a corrected text that is nowhere else: the note, the clipboard, or without the changes.</summary>
+		private void AskAboutChanges() {
+			bool canAdd=_options.CanAddToNote && !_isTextKept;
+			DictationWindowButton buttonKeep=canAdd ? new DictationWindowButton { Text="Add to Note",Action=() => {
+				_question=null;
+				AddToNote();
+			} } : new DictationWindowButton { Text="Copy Text",Action=() => {
+				_question=null;
+				CopyText();
+			} };
+			Ask(DictationTexts.AskChanges,new DictationWindowButton { Text="Close Without the Changes",IsWide=true,Action=() => {
+				_areChangesDropped=true;
+				Close();
+			} },buttonKeep,new DictationWindowButton { Text="Go Back",Action=EndQuestion });
 		}
 
 		private void Ask(string text,DictationWindowButton buttonLeft,params DictationWindowButton[] arrayButtons) {
@@ -567,6 +638,12 @@ namespace OpenPmsDental {
 			if(_flow.MustAskOnClose) {
 				e.Cancel=true;
 				AskOnClose();
+				return;
+			}
+			if(HasCorrectedText && !_flow.IsBusy) {//busy: it is being thrown away, which was asked
+				e.Cancel=true;
+				StopPlaying();
+				AskAboutChanges();
 				return;
 			}
 			_isClosing=true;

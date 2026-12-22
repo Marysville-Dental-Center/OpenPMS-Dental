@@ -55,9 +55,11 @@ namespace OpenPmsDental {
 				return null;
 			}
 			long userNum=Security.CurUser?.UserNum??0;
+			long generationSignIn=ApiConnection.GetGenerationSignIn();//a save still on its way at a log off is never made as the next user
 			DictationSetupWindowData dictationSetupWindowData=new DictationSetupWindowData();
 			dictationSetupWindowData.Settings=apiSettingsWindowData;
-			dictationSetupWindowData.Client=new DictationSetupClient(ApiConnection.GetSession,ApiConnection.ETags,apiSettingsWindowData.Address);
+			dictationSetupWindowData.Client=new DictationSetupClient(() => ApiConnection.GetSession(generationSignIn),ApiConnection.ETags,
+				apiSettingsWindowData.Address);
 			dictationSetupWindowData.ListProviders=Providers.GetDeepCopy().Select(x => new ApiSettingChoice(x.ProvNum,x.Abbr+" - "+x.LName+", "+x.FName,
 				x.IsHidden)).ToList();
 			dictationSetupWindowData.ListUsers=Userods.GetDeepCopy().OrderBy(x => x.UserName,StringComparer.CurrentCultureIgnoreCase)

@@ -83,6 +83,13 @@ namespace OpenPmsDental {
 			_dictDictationInserts.Remove(procNum);
 		}
 
+		///<summary>Before dictation opens the window of note procNum: the note open in its row is saved first, with its questions, as every other way to
+		///that window does (NoteRow_TryCommit). "" when the window may open; else why not: the user went back to the row, or note procNum has a draft
+		///kept here, which the window would not know of and which would overwrite, when saved later, what the window wrote.</summary>
+		public string PrepareNoteWindow(long procNum) {
+			return !NoteRow_TryCommit() || _dictNoteDrafts.ContainsKey(procNum) ? DictationTexts.NoteHasDraft : "";
+		}
+
 		///<summary>The typing box of Progress Notes as a place that takes dictation.</summary>
 		private sealed class DictationRowPlace:IDictationNotePlace {
 			private readonly ControlChart _controlChart;

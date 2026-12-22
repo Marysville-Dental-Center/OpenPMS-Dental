@@ -16,6 +16,9 @@ namespace OpenPmsDental {
 		///<summary>The names and places My dictations shows, read once each time it is opened: its list is drawn again at every event.</summary>
 		private readonly Dictionary<long,string> _dictNames=new Dictionary<long,string>();
 		private readonly Dictionary<(DictationPlaceKind kind,long procNum),string> _dictWheres=new Dictionary<(DictationPlaceKind,long),string>();
+		///<summary>Texts corrected in a window that was closed without its user (a log off), or whose note did not open: shown again when the same user
+		///opens the dictation while the program runs. In memory alone: a transcript is never written to this computer's disk.</summary>
+		private readonly Dictionary<(long userNum,long jobNum),string> _dictCorrections=new Dictionary<(long,long),string>();
 
 		///<summary>The dictation in the Dictation window.</summary>
 		private sealed class Current {
@@ -54,31 +57,72 @@ namespace OpenPmsDental {
 			if(GetMode()!="") {
 				return DictationTexts.FinishFirst;
 			}
-			return _current.Window?.HasCorrectedText==true ? DictationTexts.AddFirst : "";
+			if(_current.Window?.HasCorrectedText!=true) {
+				return "";
+			}
+			return _current.Flow.State==DictationFlowState.Ready ? DictationTexts.AddFirst : DictationTexts.CopyFirst;
 		}
 
-		///<summary>Ends what the window holds without a question and closes it.</summary>
+		///<summary>Ends what the window holds without a question and closes it. A recording this ends is kept on this computer, and the tone says that it
+		///ended; a corrected text is kept for its user.</summary>
 		private void CloseCurrent() {
 			Current? current=_current;
 			if(current==null) {
 				return;
 			}
+			if(current.Flow.State==DictationFlowState.Recording) {
+				PlayTone(DictationTone.Ended);
+			}
+			KeepCorrection(current);
 			_current=null;
 			current.Flow.Dispose();
 			current.Window?.CloseNow();
 			Changed?.Invoke();
 		}
 
+		///<summary>The text of a window that closes without its user's word, when they corrected it: kept until they open the dictation again.</summary>
+		private void KeepCorrection(Current current) {
+			if(current.Window?.HasCorrectedText==true && current.Flow.State==DictationFlowState.Ready && current.Flow.Job!=null) {
+				_dictCorrections[(_userNum,current.Flow.Job.JobNum)]=current.Window.CorrectedText;
+			}
+		}
+
+		///<summary>What was kept of dictation jobNum's corrections, "" for none; asked once its text is shown.</summary>
+		private string TakeCorrection(long jobNum) {
+			return _dictCorrections.Remove((_userNum,jobNum),out string? text) ? text : "";
+		}
+
+		///<summary>Opens the Dictation window. When that fails for whatever reason (its note's window went meanwhile), no dictation is under way after it:
+		///the next one starts.</summary>
 		private Current OpenWindow(DictationTarget dictationTarget,IDictationNotePlace? dictationNotePlace,bool canAddToNote) {
 			SpeechSetup speechSetup=_speechSetup!;
 			DictationJobFlow? dictationJobFlow=null;
-			dictationJobFlow=new DictationJobFlow(new DictationFlowOptions(dictationTarget,speechSetup,_parts.Client,_outbox!,_parts.FuncRecorder,_userNum) {
+			dictationJobFlow=new DictationJobFlow(new DictationFlowOptions(dictationTarget,speechSetup,_speechClient!,_outbox!,_parts.FuncRecorder,_userNum) {
 				FuncPrompt=() => GetPrompt(dictationJobFlow!.ProvNum),
 				Events=_parts.Events,TimeProvider=_parts.TimeProvider,ActionBackground=_parts.ActionBackground,ActionInvoke=_parts.ActionInvoke,
-				ActionLog=_parts.ActionLog,
+				ActionLog=_parts.ActionLog,ActionActivity=NoteActivity,
 			});
 			Current current=new Current(dictationJobFlow,dictationNotePlace);
 			_current=current;
+			try {
+				ShowWindow(current,speechSetup,canAddToNote);
+			}
+			catch(Exception ex) {
+				_parts.ActionLog("Dictation: its window could not be opened: "+ex.GetType().Name);
+				if(ReferenceEquals(_current,current)) {
+					_current=null;
+				}
+				dictationJobFlow.Dispose();
+				Changed?.Invoke();
+				throw;
+			}
+			return current;
+		}
+
+		private void ShowWindow(Current current,SpeechSetup speechSetup,bool canAddToNote) {
+			DictationJobFlow dictationJobFlow=current.Flow;
+			DictationTarget dictationTarget=dictationJobFlow.Target;
+			IDictationNotePlace? dictationNotePlace=current.Place;
 			dictationJobFlow.Changed+=() => HearState(current);
 			dictationJobFlow.FailedAfterClose+=x => ReadJobs();//it is a row of My dictations now, "Not sent yet"
 			string where=_parts.Records.GetWhere(dictationTarget,isShort:false);
@@ -89,6 +133,7 @@ namespace OpenPmsDental {
 				CanAddToNote=canAddToNote,
 				FuncAddToNote=x => AddToNote(current,x),
 				ActionDictateAgain=() => DictateAgain(current),
+				FuncTakeCorrection=() => dictationJobFlow.Job==null ? "" : TakeCorrection(dictationJobFlow.Job.JobNum),
 				SoundOutput=_parts.FuncSoundOutput(),
 				KeyDictate=KeyDictate,
 				FormOwner=dictationNotePlace?.Window,
@@ -97,13 +142,13 @@ namespace OpenPmsDental {
 			current.Window=_desk.OpenWindow(dictationWindowOptions);
 			current.Window.Ended+=() => WindowEnded(current);
 			ShowCount();
-			return current;
 		}
 
 		private void WindowEnded(Current current) {
 			if(!ReferenceEquals(_current,current)) {
 				return;//the host closed it itself
 			}
+			KeepCorrection(current);//its owner was closed by force; else the window asked its user
 			_current=null;
 			current.Flow.Dispose();
 			Changed?.Invoke();
@@ -213,13 +258,32 @@ namespace OpenPmsDental {
 			if(title!="") {
 				return "Finish "+title+" first.";
 			}
+			string problem=_desk.PrepareNote(dictationTarget);//before the dictation leaves its window: when it cannot, nothing has changed
+			if(problem!="") {
+				return problem;
+			}
 			long jobNumOpened=current.Flow.AddToNote(text);
 			if(jobNumOpened==0) {
 				return "";
 			}
+			int generation=_generation;
+			long userNum=_userNum;
+			_dictCorrections[(userNum,jobNumOpened)]=text;//its window is gone; until the note has the text, nothing else holds the corrections
 			_parts.ActionInvoke(() => {//after the Dictation window is gone
+				if(generation!=_generation) {
+					return;//logged off meanwhile: it waits in My dictations
+				}
 				_desk.OpenPatientChart(dictationTarget.PatNum);
-				if(!_desk.OpenNote(dictationTarget,dictationOpenAs,x => x.Insert(jobNumOpened,text))) {
+				string problemNow=_desk.PrepareNote(dictationTarget);//the Chart of another patient can have opened a draft in its row
+				if(problemNow!="") {
+					_desk.ShowMessage(problemNow+" "+DictationTexts.StillWaits);
+					return;
+				}
+				bool isOpened=_desk.OpenNote(dictationTarget,dictationOpenAs,x => {
+					x.Insert(jobNumOpened,text);
+					_dictCorrections.Remove((userNum,jobNumOpened));
+				});
+				if(!isOpened) {
 					_desk.ShowMessage(DictationTexts.NoteNotOpened);
 				}
 			});
@@ -312,6 +376,11 @@ namespace OpenPmsDental {
 				OpenWindow(dictationTarget,null,dictationOpenAs!=DictationOpenAs.ChartAndCopyText).Flow.OpenJob(myDictationRow.JobNum);
 				return;
 			}
+			string problem=_desk.PrepareNote(dictationTarget);
+			if(problem!="") {
+				_desk.ShowMessage(problem);
+				return;
+			}
 			bool isOpened=_desk.OpenNote(dictationTarget,dictationOpenAs,x => OpenWindow(x.GetTarget()??dictationTarget,x,canAddToNote:true)
 				.Flow.OpenJob(myDictationRow.JobNum));
 			if(!isOpened) {
@@ -321,7 +390,8 @@ namespace OpenPmsDental {
 
 		private void ReadText(MyDictationRow myDictationRow,Action<string,string> actionDone) {
 			string text="";
-			Ask(() => text=DictationInsertion.Clean(_parts.Client.GetJob(myDictationRow.JobNum).Transcript).Trim(),"The text could not be read",
+			SpeechClient speechClient=_speechClient!;
+			Ask(() => text=DictationInsertion.Clean(speechClient.GetJob(myDictationRow.JobNum).Transcript).Trim(),"The text could not be read",
 				x => actionDone(text,x));
 		}
 
@@ -331,9 +401,10 @@ namespace OpenPmsDental {
 				actionDone("");
 				return;
 			}
+			SpeechClient speechClient=_speechClient!;
 			Ask(() => {
 				try {
-					_parts.Client.RetryJob(myDictationRow.JobNum);
+					speechClient.RetryJob(myDictationRow.JobNum);
 				}
 				catch(ApiException ex) when(ex.Status==409) {
 					_parts.ActionLog("Speech job "+myDictationRow.JobNum.ToString(CultureInfo.InvariantCulture)+" was already retried: "+ex.ToLogLine());
@@ -348,9 +419,10 @@ namespace OpenPmsDental {
 			DictationOutbox? dictationOutbox=_outbox;
 			DictationFolder? dictationFolder=_speechSetup?.Folder;
 			string problemUnsent="";
+			SpeechClient speechClient=_speechClient!;
 			Ask(() => {
 				if(myDictationRow.UnsentId=="") {
-					_parts.Client.DiscardJob(myDictationRow.JobNum);
+					speechClient.DiscardJob(myDictationRow.JobNum);
 					return;
 				}
 				using DictationClaim? dictationClaim=dictationOutbox?.TryClaim(myDictationRow.UnsentId);
@@ -361,11 +433,12 @@ namespace OpenPmsDental {
 					dictationOutbox!.Delete(dictationClaim);
 				}
 				else {
-					new DictationSender(dictationOutbox!,dictationFolder,_parts.Client,false,_parts.ActionLog).ThrowAway(dictationClaim);
+					new DictationSender(dictationOutbox!,dictationFolder,speechClient,false,_parts.ActionLog).ThrowAway(dictationClaim);
 				}
 			},"The dictation could not be thrown away",x => {
 				string problem=x!="" ? x : problemUnsent;
 				if(problem=="") {
+					_dictCorrections.Remove((_userNum,myDictationRow.JobNum));
 					_listJobs.RemoveAll(y => myDictationRow.UnsentId=="" && y.JobNum==myDictationRow.JobNum);
 					_listUnsent.RemoveAll(y => y.Id==myDictationRow.UnsentId);
 					ShowCount();

@@ -34,6 +34,13 @@ The same window serves every place that takes dictation, now and later.
 
 - **Esc** does what closing does, never Cancel or Throw Away. Closing while recording asks: Send, Throw Away, Keep Recording. Throw Away asks, and
   so does Cancel once 10 seconds are recorded. Questions are asked in this window. Cancel and Throw Away stand alone at the left.
+- **A corrected text is not lost without a word.** Closing at Ready with corrections that are not in the note asks: Add to Note (or Copy Text),
+  Close Without the Changes, Go Back; Dictate Again asks too. When the dictation is added or thrown away on another computer meanwhile, the
+  corrected text stays on the screen with Copy Text.
+- **Speaking is using the program.** While it records, is not paused and hears sound above the floor, the automatic log-off waits, as for a key or
+  the mouse, and so does a worn button's press; each minute one call to the API is made as the user's own, so its session does not end by
+  idleness. A paused or silent recording holds nothing up. A log-off that does end a recording plays the "ended" tone; the recording is kept on
+  the computer, and a corrected text in memory (never on the disk), for the same user, until the program closes.
 - **The note's Save** waits while its dictation is recorded, and while a text is there that is not in the note yet: "This text is not in the note
   yet. Add it, or close this window to leave it in Dictations." Closing the note waits only for a recording or a corrected text.
 - **Add to Note** puts the text at the note box's cursor with a space or a line before it as the text there needs, moves the focus to the
@@ -62,6 +69,11 @@ The same window serves every place that takes dictation, now and later.
   checked; then `createSpeechJob`. The local file is deleted once the job exists.
 - **When a step fails** the local file is kept, the window says what failed, and **Retry** does the rest. A recording never sent is offered
   again at the next start by the same user on that computer. It is deleted when sent or thrown away, and after the days kept.
+- **Never deleted on a doubt.** When the recorder cannot say what it saved (a slow disk, a virus scanner that holds the file), the file itself is
+  asked: whole, it is sent; shorter than what was said, staff are asked; not readable yet, Retry. Only a file seen to be empty, or gone, is a
+  recording lost.
+- **Each sign-in's work stays its own.** A recording, an accept or a throw-away still on its way at log-off uses that sign-in's API session, which
+  refuses once the sign-in ended; it is done at that user's next sign-in on the computer, never as the next user.
 - **The local folder** is the user's own (no other user's account may read it). Its files are patient data: named by random ID, never logged
   by content.
 - **Limits:** the warning at 25 minutes, stop and send at 30. A device that disappears stops the recording and keeps what was said: "The
@@ -80,12 +92,17 @@ The same window serves every place that takes dictation, now and later.
 | Place | `Window` / `Field` | `Keys` | Opened from My dictations as |
 |---|---|---|---|
 | Edit Procedure, Notes (read-only since FB-3a, so Dictate does not show there now) | `FormProcEdit` / `Note` | `ProcNum` | The patient's Chart, with **Copy Text**, while that note is read-only |
-| Group Note, and a group note's row in Progress Notes | `FormProcGroup` / `Note` | `ProcNum` | Group Note, or Append Note as above |
-| Append Note | `FormProcNoteAppend` / `Note` | `ProcNum` | Append Note |
+| Group Note, and a group note's row in Progress Notes | `FormProcGroup` / `Note` | `ProcNum` | Group Note, signed or not; Append Note when it is locked |
+| Append Note | `FormProcNoteAppend` / `Note` | `ProcNum` | Append Note while it is locked, else Group Note |
 
 - **Dictate** is not shown where the note is read only, and a new procedure not yet saved has no `ProcNum`: then `Keys` is empty, and My
   dictations offers **Copy Text** and opens the patient's Chart instead of the record.
-- A record deleted since: the same. So is a note another user signed since: appending to it would clear their signature.
+- A record deleted since: the same. So is a note another user signed since that this user may not edit (Group Note Edit Signed).
+- **A signed note that is not locked opens in the Group Note window,** never as Append Note: that window asks before a signature is cleared,
+  merges a newer note and alerts the signer.
+- **A note being typed in its row** is saved, with its questions, before its window opens, as every other way to that window does. When the user
+  goes back to the row, or a draft of that note is kept there, the window does not open and the dictation stays where it is.
+- **The job is accepted for the note as it was written,** not for what the box shows.
 
 **The visit's note**, for the microphone's **Note** button: the note box of the window in front when it takes dictation; else today's group
 note of the selected patient, when there is exactly one that takes text; else it does not start, and says "Open today's group note first:
