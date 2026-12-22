@@ -1,6 +1,6 @@
 # Insurance setup and fees onto the OpenPMS API (API-MIGRATE, track M-F)
 
-Status (2026-12-22): inventory and design from the code, nothing built. The bugs of section 9 are being fixed in the program (owner, 2026-12-22: "fix all bugs as you find them"), and the API builds the fixed behaviour. The questions of section 10 are open.
+Status (2026-12-22): inventory and design from the code, nothing built. The bugs of section 9 are being fixed in the program (owner, 2026-12-22: "fix all bugs as you find them"), and the API builds the fixed behaviour. What each became is written after its entry. Question 1 of section 10 is answered; the others are open.
 
 Status: inventory and design, 2026-12-22, read from the program's source; nothing of it is built. Part of [the plan](api-migration.md). Short names: **BIZ**
 `OpenPmsDentalBusiness/Data Interface`, **FRM** `OpenPmsDental/Forms`, **FRW** `WpfControlsOD/Frms`, **MOD** `OpenPmsDental/Main Modules`. `plan #81` in a log text is the
@@ -11,7 +11,7 @@ program's stored reference (`RecordReferenceText.Of(RecordKind.InsPlan,81)`), ne
 - 29 tables, all in use. One has no live writer (`canadiannetwork`), one is the claims area's (`insbluebooklog`). About 150 writer methods in 30 classes, 24 of them with no
   caller (3.14); about a dozen places outside those classes also write the tables with SQL or build their rows (7.4).
 - 26 saves become one operation each (section 4). Of 124 operations specified for these tables the service serves 19 (14 reads, 4 creates, the coverage summary).
-- **Hard:** (1) Edit Insurance Plan's OK: ten regions, a shared plan "for all" against "create new", with estimates, claims, appointments, verification and four logs; (2) the fee
+- **Hard:** (1) Edit Insurance Plan's OK: eight cases, a shared plan "for all" against "create new", with estimates, claims, appointments, verification and four logs; (2) the fee
   tools, one row and two log entries per fee, thousands at a time, with progress and cancel; (3) merges and moves that reach claims, payment plans, appointments and the blue
   book.
 - **The specification checks permissions that cannot be granted one by one** (5.1): `InsPlanCreate`, `InsPlanCreateSub`, `InsPlanEditSub`, `InsPlanAddPat`, `InsPlanDropPat`,
@@ -122,7 +122,7 @@ edit log.
 
 Then: the one subscriber deleted when allowed (`InsSubs.Delete`; its refusals come through, 3.4); the plan's `benefit` rows deleted and logged; `securitylog.FKey` set to 0 where
 it is the plan and `PermType` is 65; the plan deleted and logged; its `insverify` benefit row deleted. `claim.PlanNum2` is not checked. Substitution links and preferences stay
-behind (bug 5).
+behind (bug 5, for the API). The window deletes through `DeleteAndUpdateAppts`, which finds the patients covered first (bug 25).
 
 **Bulk changes.** None has a date or lock limit, signals, or recomputes estimates.
 
@@ -191,9 +191,10 @@ logged**; its verification row; each later coverage's `Ordinal` less 1, logged; 
   content differs are updated (`PlanNum`, `PatPlanNum`, `CovCatNum`, `BenefitType`, `Percent`, `MonetaryAmt`, `TimePeriod`, `QuantityQualifier`, `Quantity`, `CodeNum`,
   `CoverageLevel`, `CodeGroupNum`, `TreatArea`, `ToothRange`), then rows with `BenefitNum` 0 are inserted. The list holds the plan's rows and this patient's own together. It
   checks no permission: Edit Benefits' Save (FRM/FormInsBenefits.cs:67) and Edit Benefit (FormBenefitEdit.cs:30) check InsPlanEdit.
-- `DeleteForPlan` (1966): merge only, bug 17. `CodeGroupResets.Reset` (CodeGroupResets.cs:218) moves `CodeGroupNum` to the new groups, no edit log: part of M-B's save.
-- `SubstitutionLinks.Sync` (62): Substitution Codes' OK (FormInsPlanSubstitution.cs:296) replaces the plan's links **at once**, whatever the plan window does later; no log,
-  signal or estimates. Refusal, spelled so: `You have made a duplicate substitutution code and need to fix this before continuing.` `CopyLinksToNewPlan` (129): the plan save.
+- `DeleteForPlan` (1966): merge only (bug 17, fixed). `CodeGroupResets.Reset` (CodeGroupResets.cs:218) moves `CodeGroupNum` to the new groups, no edit log: part of M-B's save.
+- `SubstitutionLinks.Sync` (62): the plan window's Save replaces the plan's links with the ones edited in Substitution Codes (FormInsPlanSubstitution.cs), which only
+  hands them back (bug 28); no log, signal or estimates. Refusal, in Substitution Codes, spelled so: `You have made a duplicate substitutution code and need to fix this before
+  continuing.` `InsertForNewPlan`: copies them to a plan of its own (S2).
 - **Defaults for a new plan**, the same code three times (ControlFamily.cs:2897, FormSheetImport.cs:3018, InsPendings.cs:437): a coinsurance row for each visible category whose
   `DefaultPercent` is not -1 (calendar year), and a 0 deductible (individual, calendar year, `Percent` -1) for the Diagnostic and the Routine Preventive category when they exist.
   Add Many Patients differs: `MonetaryAmt` -1 and `CoverageLevel` None on the coinsurance rows (FRW/FrmPatientAddAll.xaml.cs:3029).
@@ -222,7 +223,7 @@ logged**; its verification row; each later coverage's `Ordinal` less 1, logged; 
   (its number), is hidden, is trusted, is CDA, text back color, import benefit coinsurance inverted, preauth codes (FormCarrierEdit.cs:165-203). The plan window's version starts
   `Carrier changes:` and leaves out tax ID and preauth codes (FormInsPlan.cs:738).
 - **`GetIdentical`** matches `CarrierName`, `Address`, `Address2`, `City`, `State` (LIKE), `Zip`, `ElectID`, `NoSendElect` and the phone's digits, the old carrier first. A new
-  one holds **only those nine fields** (bug 21).
+  one takes every other field from the old carrier (`GetForSplit`; bug 21), unless both the name and the electronic ID changed: that is another payer. It is never hidden.
 - Also: `Patients.ReformatAllPhoneNumbers` (Patients.cs:3389: `Phone`, no log; its window signals), the hourly Canadian list (S16), maintenance (3.13).
 
 ### 3.8 Fees and fee schedules
@@ -305,7 +306,7 @@ menu's.
 - Checks, in order, lines 483-609 (`Description cannot be blank.`, the ISA and GS rules, `Sender TIN is required.`, `Sender Name is required.`,
   `Sender telephone must be 10 digits with no punctuation.`). The folder checks are the workstation's and stay in the window.
 - **Delete** (BIZ/Clearinghouses.cs:298): the row and its clinics' rows, no in-use check; the dental and medical default preferences set to 0 when they named it (not the
-  eligibility one, bug 19).
+  eligibility one since bug 19: `ClearDefaults`).
 - **`LastBatchNumber`** (109): +1; after 999 comes 1 (Canadian format: after 999999). With claims served only the API advances it, and an edit must never write it.
 - **Credentials.** `LoginID`, `LocationID` and `Password` are columns. The password is stored as `osd1$...` (`Secrets.ConcealClearinghouse`), whose key is fixed **in the source**
   (CodeBase/Crypto/SecretBox.cs): obscurity, already on the roadmap's list. The program opens it into its cache; a value it cannot open reads as blank. For the API: `Password` is
@@ -319,7 +320,7 @@ menu's.
   The row used is the latest `DateLastVerified`, then the highest number (130).
 - **Assign** (user, note, `DateLastAssigned` now), **Set Status** (`DefNum`; the note when the dialog's OK; `DateLastAssigned` now), **Assign to User** (keeps the note): one
   `Update` per row, both rows of a combined line (FRM/FormInsVerificationList.cs:722-1073).
-- **Verify** (512): hours worked out (`SetTimeAvailableForVerify`, bug 6), `DateLastVerified` today, then `InsVerifyHists.InsertFromInsVerify` (InsVerifyHists.cs:50): with
+- **Verify** (512): hours worked out (`SetTimeAvailableForVerify`; bug 6, fixed), `DateLastVerified` today, then `InsVerifyHists.InsertFromInsVerify` (InsVerifyHists.cs:50): with
   `InsVerifyFutureDateBenefitYear` (type 1) or `InsVerifyFutureDatePatEnrollmentYear` (type 2) and an appointment, the date is the appointment's; a history row with the values
   **as assigned** and `VerifyUserNum` the acting user; then user, status, note and assignment date blanked.
 - **On opening the list** (86; `CleanupInsVerifyRows` 523): assignments over 30 whole days old, without a scheduled or complete appointment in the window's days, are blanked. No
@@ -406,8 +407,8 @@ the Drop button instead.  Continue?`, counting the plan's claims for "all" and f
 claims does.
 
 **Found or made while validating:** the employer by name (`Employers.GetEmployerNum`, M-C); the carrier (`GetIdentical`); with Legacy Blue Book, a new category percentage plan's
-out-of-network schedule of the carrier's name (2841-2857). The program writes them **before** the last question, so No leaves them behind (bug 24); the API writes them after the
-last answer.
+out-of-network schedule of the carrier's name (2841-2857). The program makes them after the last question
+(bug 24, fixed): the carrier first, then the employer, then the schedule. The API does the same.
 
 **The writes, in order:**
 
@@ -415,8 +416,9 @@ last answer.
 2. The patient plan (3136): `SetOrdinal` when the position was changed, else the database's position kept; `IsPending`, `Relationship`, `PatID`; the "last verified" date, when
    changed, as a Verify with that date (3.12); patient log unless new.
 3. The plan, by region (table below), the picked plan's insurance history moved first when History was used (`UpdatePlanNumForInsHist`, `reassignClaimReferences` `InsHistPlan`).
-4. The benefits' "last verified" date, when changed, on the plan now used (3451).
-5. The benefits, `UpdateList(old, new)`; then a discarded new plan's edit logs deleted (3460).
+4. With the plan, in the same step: the benefits, `UpdateList(old, new)`, the substitution codes when edited, and for a plan of its own copies of the links and the
+   billing overrides (`insplanpreference`); a discarded new plan's edit logs are deleted.
+5. The benefits' "last verified" date, when changed, on the plan now used; a plan without a verification row gets one (bug 15).
 6. The subscription (3463-3478): `inssub`; another subscriber: InsPlanChangeSubsc on the patient `Subscriber changed from patient #A to patient #B`; `SynchPlanNumsForNewPlan`
    **always**, changed or not; estimates for the subscriber's patients; patient log.
 7. The carrier's number changed (3491): when its name did, InsPlanChangeCarrierName (FKey the plan) `Carrier name changed in Edit Insurance Plan window from A to B` (`blank` when
@@ -426,34 +428,35 @@ last answer.
 9. The blue book (3533): category percentage with `IsBlueBookEnabled`: `GroupNum` and `CarrierNum` of the plan's rows; else they are deleted.
 10. With InsPlanEdit: estimates for the plan's other patients with an appointment from today on; a failure is only shown:
     `The insurance plan was saved, but the estimates of the appointments of other patients on this plan could not be updated.`
-11. On close (3582): `Appointments.UpdateInsPlansForPat` when the position, carrier, plan's `IsMedical` or coverage changed or anything is new; new primary coverage with a
+11. On close (3582): `Appointments.UpdateInsPlansForPat` when the position, carrier, plan's `IsMedical` or coverage changed or anything is new, and for everyone the subscription covers when it moved to another plan (bug 29); new primary coverage with a
     `BillingType` on the plan, PatientBillingEdit and `PatInitBillingTypeFromPriInsPlan`: the patient's billing type, its log and the automation trigger (M-C, M-A).
 12. In the Family module (389, 3374): a coverage left with the same position as another is moved to the first free one. `SetOrdinal` never leaves one: part of step 2.
 
-**The plan's regions.** "Picked" is a plan chosen with Pick From List, so it is not the plan the window opened on. "Changed" is `InsPlans.AreEqualValue` false (InsPlans.cs:173:
-40 columns, `PlanNum` among them, no benefits; bugs 1 and 3).
+**The plan's regions**, as fixed (bugs 1 to 4, 26 to 28, 30 and 31): `InsPlanEditSave` (OpenPmsDentalBusiness/Logic/InsPlanEditSave.cs) decides and writes; `GetWrite` is the table below.
+"Picked" is a plan chosen with Pick From List, so it is not the plan the window opened on. "Changed" is a column of the plan that differs (`InsPlans.AreEqualValue`, 44 columns),
+**or** a benefit of the plan (`PatPlanNum` 0) or a substitution code added, changed or removed. The patient's own benefits do not count. "Others" are the subscriptions on the plan shown
+besides the one edited, counted when Save is pressed.
 
-| Region | New plan | Picked | Changed | For all / create new | Plan written |
+| New plan | Picked | Changed | For all / create new | Others | Written |
 |---|---|---|---|---|---|
-| 4 (from the list, no subscriber) | | | yes | | updated; the save ends with steps 4, 5, 7-10 |
-| 5, 5a (5a: without InsPlanEdit) | yes | yes | no | | none; the empty new plan deleted (`InsPlans.Delete`, no subscriber, no logs), its edit logs too; the subscription to the picked plan |
-| 6 | yes | yes | yes | for all | the **picked** plan updated; the empty one deleted |
-| 6 | yes | yes | yes | create new | the empty new plan takes the picked plan's values as changed; the picked plan's benefits copied to it (`BenefitNum` 0), the defaults deleted |
-| 6 | yes | no | yes | | the new plan updated |
-| 7 | no | yes or no | no | | none; the subscription to the picked plan; benefit changes go to the plan shown, whichever radio is set (bug 1) |
-| 8 | no | yes | yes | for all | the picked plan updated; the subscription to it |
-| 9 | no | yes | yes | create new | no other subscriber (bug 2): the picked plan updated; else a **new plan** inserted, every benefit of the list with a plan copied to it, substitution links copied (of the wrong plan, bug 4) |
-| 10 | no | no | yes | for all, or no other subscriber | the plan updated, for everyone on it |
-| 10 | no | no | yes | create new, other subscribers | a **new plan** inserted for this subscription, benefits and substitution links copied; the others keep theirs |
+| (from the list, no subscriber) | | yes | | | the plan updated, for everyone on it |
+| yes | no | yes | | | the new plan updated |
+| yes | yes | no, or yes with for all | either | any | the empty new plan deleted first (`InsPlans.Delete`, no subscriber, no logs), its edit logs too; the **picked** plan updated when changed; the subscription to it |
+| yes | yes | yes | create new | any | the empty new plan takes the picked plan's values as changed; copies of its benefits, substitution links and billing overrides; the default benefits deleted; the picked plan stays |
+| no | yes or no | no | either | any | none; the subscription to the plan shown |
+| no | yes or no | yes | for all | any | the plan shown updated, for everyone on it |
+| no | yes or no | yes | create new | 0 | the plan shown updated |
+| no | yes or no | yes | create new | 1 or more | a **new plan** inserted for this subscription, with copies of the benefits, substitution links and billing overrides of the plan **shown**; that plan and the others keep theirs |
 
-- `InsPlans.Delete` refused in 5, 5a, 6: its message, then InsPlanEdit `FormInsPlan region 5 delete validation failed.  Plan was not deleted.` (`5a`, `6`), and the window closes
-  with the patient plan saved. The API refuses before any write.
-- One patient's own benefits (`PatPlanNum`) are not copied and stay as they are in the database: when a new plan is inserted, changes to them in the same save are lost (bug 26). The new plan's `insplanpreference` rows are not copied by the program; the service copies them (accepted
-  there): copy them here too.
-- The radio "Create new plan if needed" is the default unless `InsurancePlansShared`. The count shown is the plan's subscriptions less one.
-- **What the service must reuse:** region 10's create is `plan_sync::split` with other changes; steps 6, 9, 10 are `sync_plan_nums`, `blue_book`, `compute_estimates_for`. One
+In every row changes of the patient's own benefits are saved too. Without InsPlanEdit only the pick is saved. "Blank Plan" empties the plan the window opened on: its benefits are deleted, never those of a
+plan picked before it (bug 27).
+
+- `InsPlans.Delete` refused for the empty new plan: its message, then InsPlanEdit `FormInsPlan region 5 delete validation failed.  Plan was not deleted.` (`6` when the plan was changed, `5a`
+  without InsPlanEdit), and the window closes with the patient plan saved and nothing of the plans written. The API refuses before any write.
+- The radio "Create new plan if needed" is the default unless `InsurancePlansShared`. The count shown is the plan's subscriptions but this one.
+- **What the service must reuse:** the insert of a plan of its own is `plan_sync::split` with other changes; steps 6, 9, 10 are `sync_plan_nums`, `blue_book`, `compute_estimates_for`. One
   function for the window and for the payer's answer.
-- **Failure half way.** Today each region shows `Error Code N.  Please contact support` with the rest unsaved. The API records the step reached, as `api_plan_split` does, and a
+- **Failure half way.** Today the plan's part shows `Error Code 4.  Please contact support` with the rest unsaved, the later parts their own number; Save can be pressed again. The API records the step reached, as `api_plan_split` does, and a
   repeat with the same Idempotency-Key goes on from it.
 
 Answer: the plan, subscription and patient plan as saved with a new ETag, `BenefitNum`s, the carrier, `PatNumsRecomputed`, and warnings (step 10).
@@ -474,12 +477,14 @@ patient log `DELETED`; the appointments' plans. The offers after a payer's answe
 
 Other subscriptions on the plan: this one deleted (`InsSubs.Delete`), InsPlanEdit `The subscriber N with the Subscriber ID X (plan #81) was deleted.` (N is the name: question 2).
 From the list with subscribers: `Subscribers must be removed individually before deleting plan.` The only one, or none: `InsPlans.Delete`,
-`The insurance plan for the carrier C (plan #81) was deleted.` Both: every patient of the subscription gets `UpdateInsPlansForPat`; the program refreshes the window's patient,
-then looks the others up **after** the delete and finds none (3583-3608): the API reads them first (bug 25).
+`The insurance plan for the carrier C (plan #81) was deleted.` Both: every patient of the subscription gets `UpdateInsPlansForPat`; the patients are
+read before the delete (bug 25). The other subscriptions are counted when Delete is pressed (bug 32).
 
-### S6. Substitution Codes, OK → `replaceInsPlanSubstitutionLinks`
+### S6. Substitution Codes → part of `saveInsPlanEdit`
 
-The plan's links replaced as a list with `If-Match`; the duplicate refusal of 3.6; InsPlanEdit. The answer to its question (exclude all) only sets the plan window's checkbox.
+The window hands the edited list back and the plan window saves it with the plan (bug 28), so Cancel there leaves the codes, and with "create new" they go to the new plan. `saveInsPlanEdit`
+takes the list; `replaceInsPlanSubstitutionLinks` (the plan's links as a list with `If-Match`; the duplicate refusal of 3.6; InsPlanEdit) is for other clients. The answer to its question (exclude all) only sets
+the plan window's checkbox.
 
 ### S7. Edit Carrier → `createCarrier`, `updateCarrier`, `deleteCarrier` with 3.7's logs, checks and signal.
 
@@ -491,11 +496,13 @@ replaces it, bug 16); at least two; the differences between the plans shown; the
 each plan but the kept one:
 
 1. `appointment.InsPlan1`, `InsPlan2`; the plan's benefits deleted, each logged; `insbluebook` to the kept plan with its carrier and group when it is eligible, else deleted;
-   `inssub.PlanNum`; `payplan.PlanNum`; then the claims area's `Plan` reassignment.
+   `inssub.PlanNum`; `payplan.PlanNum`; `insplanpreference`: the overrides the kept plan has none of its own for move to it,
+   the others are deleted; then the claims area's `Plan` reassignment.
 2. `InsPlans.Delete` without its subscriber (its checks can refuse only on what changed meanwhile: the message is collected, InsPlanEdit
    `InsPlan Combine delete validation failed. Plan was not deleted.`).
 
-Then InsPlanMerge, once: `Merged plan #5, plan #9 into plan #81`. No estimates ("Eliminated in 5.0 for speed"), no signal. The API makes the checks for every plan before the
+An unexpected failure stops it: the plans merged until then stay merged and are logged, the preference is cleared (bug 16), and the window says to combine the rest again. The code is
+`InsPlans.Merge`. Then InsPlanMerge, once: `Merged plan #5, plan #9 into plan #81`. No estimates ("Eliminated in 5.0 for speed"), no signal. The API makes the checks for every plan before the
 first write.
 
 ### S9. Move Subscribers (FRM/FormSubscriberMove .cs:68) → `moveInsPlanSubscribers` (InsPlanChangeSubsc)
@@ -540,8 +547,9 @@ only loses its row, with the note `N: already had this insurance; pending row re
 
 ### S14. X12 834 import (OpenPmsDental/Logic/EtransL.cs:535-927) → `importInsPlanMember`, one call per member and coverage
 
-The program reads the file, matches the patient and shows the preview; no permission is checked. Per coverage: the carrier by name and tax ID, or made (CarrierCreate
-`Carrier 'C' created from Import Ins Plans 834.`); the plan whose 39 compared columns equal the imported ones, else a new one (all other columns empty, the default claim form);
+The program reads the file, matches the patient and shows the preview; no permission is checked. (Which plan is meant: bugs 8, 35, 36 and 38.) Per coverage: the carrier by name and tax ID, or made (CarrierCreate
+`Carrier 'C' created from Import Ins Plans 834.`); the plan the subscription is on, when its group number, filing code and employer do not contradict the
+file (0 contradicts nothing), else a plan whose compared columns equal the imported ones, else one that only lacks the filing code or employer, else a new one (all other columns empty, the default claim form);
 the subscription by ID and carrier name in the family; the patient plan. Maintenance code 002 drops it, and "drop existing" the patient's coverages not in the file. Changed plan:
 edit log and `UpdateByInsPlan`; changed subscription: `DateEffective`, `DateTerm`, `ReleaseInfo` only, no patient log. Logs, source `InsPlanImport834`, FKey the plan:
 InsPlanCreate, InsPlanEdit, InsPlanCreateSub, InsPlanEditSub, InsPlanAddPat, InsPlanDropPat, in the words of lines 744-924. Only a drop recomputes estimates.
@@ -602,8 +610,8 @@ inserted; DiscountPlanAddDrop on the patient `The discount plan changed to D.` o
 ### S20. Drop a discount plan → `dropDiscountPlanSub`
 
 From the window (79), the Family module's menu (ControlFamily.cs:430: `The discount plan D was dropped.`) and **automatically** when the module shows a patient with both (3187:
-every discount subscription deleted, `The discount plan D was automatically dropped due to patient having an insuarance plan.` (sic), and a message). The amounts set to 0 first
-(not in the automatic case, bug 22); the subscriber's note offered for the commlog (`Subscriber note from dropped discount plan, saved copy: ` + note, M-I). The automatic drop
+every discount subscription deleted, `The discount plan D was automatically dropped due to patient having an insurance plan.`, and a message; `DropForInsurance`). The amounts set to 0 first
+(in the automatic case too since bug 22); the subscriber's note offered for the commlog (`Subscriber note from dropped discount plan, saved copy: ` + note, M-I). The automatic drop
 becomes the last step of the operations that add coverage, not a write while reading.
 
 ### S21. Edit Discount Plan (FRM/FormDiscountPlanEdit.cs:174) → `createDiscountPlan`, `updateDiscountPlan`
@@ -745,7 +753,7 @@ One adapter, `InsuranceSetupRouted`, called at the top of the business methods. 
 
 | Window | Change |
 |---|---|
-| Edit Insurance Plan | `butSave_Click` collects and makes one call; the regions stay as the direct path. `BesideProgram_KeepPlanStamp` keeps the ETag of `getInsPlanEdit` as well, and reads it again after a child window saved something on the plan (adjustments, history, substitution codes) |
+| Edit Insurance Plan | `butSave_Click` collects and makes one call; `InsPlanEditSave` stays as the direct path. `BesideProgram_KeepPlanStamp` keeps the ETag of `getInsPlanEdit` as well, and reads it again after a child window saved something on the plan (adjustments, history) |
 | Family module | Add Insurance, super family, the two drops, the position repair; the automatic discount drop leaves `RefreshModuleData` |
 | Import from sheets, Add Many Patients | the questions first, then `coverPatients` |
 | Insurance Plans, Carriers, Move Subscribers | one call, no loop in the window, no preference as a lock |
@@ -795,7 +803,7 @@ until every area has moved the API also writes the signal, **including** where t
 | Writer | Tables | Rule to keep |
 |---|---|---|
 | `plan_sync::set_general` (payer's deductibles and maximums) | `benefit`, `insplan.PlanNote`, logs | the list save's rule, a row changed only as read. It does **not** always change `insplan`, so an open plan window misses it today; `getInsPlanEdit`'s ETag closes that |
-| `plan_sync::split` | `insplan`, `benefit`, `substitutionlink`, `insplanpreference`, `inssub`, `insverify`, blue book, `payplan` | becomes the function of S2's region 10 |
+| `plan_sync::split` | `insplan`, `benefit`, `substitutionlink`, `insplanpreference`, `inssub`, `insverify`, blue book, `payplan` | becomes the function of S2's insert of a plan of its own |
 | `payer_history::write_limits` | `benefit`, `insplan.PlanNote`, logs | same edit log helper |
 | `insplans::set_cob_rule` | `insplan` | changes a shared plan or splits, as its settings say; the edit log writes the new rule by **name**, the program's bulk change by number: name for both |
 | insurance check: `insverify::verified`, `problem`, `set_plan_dates` | `insverify`, `insverifyhist`, `inssub` | one Verify and one Set Status function, the hours as the service has them (bug 6). `set_plan_dates` writes no patient log, as the program's batch did not; use the helper from now on |
@@ -806,59 +814,124 @@ until every area has moved the API also writes the signal, **including** where t
 
 ## 9. Bugs found
 
-Candidates for a recorded fix; the move fixes those marked F unless the owner says otherwise, and keeps the rest as they are.
+Each bug is fixed once (owner, 2026-12-22): in the program now, **Fixed**, where it lost or misdirected data or money, stopped staff, or is in code that stays (windows, imports, printing,
+computed values); **Fixed in the API**, not in the program, where it is minor and only in saving code that the API's operation replaces: that line is what the API builds and
+tests. Line numbers are those of the code before the fixes. The program's part is in [the port note](../port-notes/BUGS-INSURANCE.md).
 
 1. **"Create new plan if needed" with only benefits changed changes the shared plan for everyone.** `AreEqualValue` compares no benefit, so region 7 runs
    (FormInsPlan.cs:3291-3312) and `UpdateList` writes the shared plan's rows (3457). Question 1.
+    **Fixed**: this subscription gets a plan of its own, with the changed benefits, and the shared plan and its benefits stay (S2's table). Substitution codes count as well as benefits; the patient's own benefits do not.
 2. **A picked plan with exactly one other subscription counts as "the only subscriber".** `GetSubscriberCountForPlan` takes one off although this subscription is not on that plan
    (InsSubs.cs:345, FormInsPlan.cs:676-679), so "create new" changes the other person's plan (3338). F
+    **Fixed**: the count leaves out this subscription by its number, and Save counts again.
 3. `AreEqualValue` leaves out `RxBIN`, `CanadianDiagnosticCode`, `CanadianInstitutionCode` and `SopCode` (InsPlans.cs:173-213): a change of only the first three, which the window
    edits (2713, 2887; `RxBIN` only with the EHR feature on), is not saved, but is logged as changed (3520). F
+    **Fixed**, `SopCode` too; an empty code equals none. The 834 import leaves these four out of its comparison, as before.
 4. The new plan of region 9 gets the substitution links of the plan the patient had, not of the picked one (3358); region 6's "create new" copies none (3264-3276). F
+    **Fixed**: both take the links, and the billing overrides (30), of the plan shown.
 5. A deleted or merged plan's `substitutionlink` and `insplanpreference` rows stay (InsPlans.cs:1333-1352, 1356-1417). F: delete them.
+    **Fixed in the API**, not in the program: `deleteInsPlan`, the delete of the empty new plan and `mergeInsPlans` delete the deleted plan's `substitutionlink` and `insplanpreference` rows in the same transaction (a merge moves the overrides first: bug 23 of [setup lists part 1](api-setup-lists-1.md), fixed in the program, S8). No log.
 6. The hours available for verification use the two day settings swapped: `SetTimeAvailableForVerify` takes benefit days then enrollment days (InsVerifies.cs:19), its callers
    pass enrollment then benefit (783; FormInsVerificationList.cs:549, 555). The service has it right. F
+    **Fixed**: both callers name the days they pass.
 7. **Pending insurance can be converted only by a group made with Set All**: the window needs PatPlanCreate, and InsPlanCreate for a new plan (InsPendings.cs:273-287,
    FrmInsPendingReview.xaml.cs:311), which the security window cannot grant one by one. F: InsPlanEdit, with CarrierCreate for a new carrier.
+    **Fixed** before this list was worked through (f6ffbc0be): InsPlanEdit, with CarrierCreate for a new carrier (`InsPendings.GetPermissionsForConvert`).
 8. 834 import: a new plan's `FilingCode` is set, then overwritten with 0 (EtransL.cs:811, 831). F
+    **Fixed**: the plan keeps the filing code. A plan imported before, without one, is still found and gets it.
 9. 834 import: a drop whose plan matches no plan exactly drops the coverage, then fails on the null plan while writing the log (EtransL.cs:657, 743-747). F
+    **Fixed**: the log names the plan of the subscription dropped, also when another plan matches the file.
 10. 834 import: the relationship change is logged from the new value to the new value (896-898). F
+    **Fixed**.
 11. Clear logs the clinic the user is working in, not the one cleared (FormFeeSchedTools.cs:270-274). F
+    **Fixed in the API**, not in the program: `startFeeToolRun` `Clear` writes, for each clinic cleared, `Procedures for Fee Schedule S at clinic A were all cleared.` with A the abbreviation of **that** clinic (`at Headquarters` for clinic 0; neither part with clinics off), not the clinic the user is working in.
 12. Check Insurance Plan Fees logs field `FeeSchedNum`, which no column has, with the old `FeeSched` whatever the type (InsPlans.cs:855-862). F: the column changed and its old
     value.
+    **Fixed in the API**, not in the program: `ChangeFeeScheds`' edit log has `FieldName` the column written (`FeeSched`, `AllowedFeeSched`, `CopayFeeSched` or `ManualFeeSchedNum`), `OldValue` that column's old value and `NewValue` the new one, one entry per plan whose value changed, and a second one, `IsBlueBookEnabled` (`0`, `1`), when that changes too.
 13. Changing plan types in bulk to one not eligible leaves the plans' blue book rows (InsPlans.cs:868), which Edit Insurance Plan deletes; the maintenance tool also logs nothing
     (DatabaseMaintenances.cs:12314). F for the rows.
+    **Fixed** for the rows, which other plans' estimates of the same carrier and carrier group read: both tools delete them when the plan stops being category percentage or stops using the Blue Book. The maintenance tool's missing edit log: **Fixed in the API**, not in the program: one entry per plan changed, `PlanType`, old and new value.
 14. Procedure Codes: when the fees cannot be saved, the security log entries of the unsaved fees are written anyway and the typed fees are lost (FormProcCodes2.cs:393-404,
     453-455); a new fee's LogFeeEdit entry has `FKey` 0 (1014). F
+    **Fixed**: only the fees that are in the database twice are left out, and the message names each with its amount; every other typed fee is saved, and no log entry is written for a fee that was not. The `FKey`: **Fixed in the API**, not in the program: the LogFeeEdit entry of an inserted fee has the new fee's `FeeNum`.
 15. A plan without a verification row: a changed "last verified" date stops the save at `Error Code 11` with the plan saved and the benefits and subscriber not (3452-3453; the
     patient plan's twin checks for null). F
+    **Fixed**: a plan, or a coverage, without a verification row gets one with the date; before, the coverage's date was dropped silently.
 16. An unexpected failure during a merge leaves `InsPlanMergeInProgress` set, so every other computer is refused until someone goes on from the same one
     (FormInsPlans.cs:239-268). F by the lock.
+    **Fixed**: the preference is cleared however the merge ends; what was merged is logged, and the window says to combine the rest again. A program that is killed during a merge still leaves it, until someone merges at the same computer: the API's lock ends that.
 17. `Benefits.DeleteForPlan` loops on `0<Count` (Benefits.cs:1976) and would fail on any plan with benefits; hidden because the merge deletes them just before.
+    **Fixed**.
 18. Sheet import writes the subscription before its questions: Cancel leaves it, No adds a second (FormSheetImport.cs:2922-2930, 2943, 3010). F
+    **Fixed**: the subscription is written after the last answer, once; the employer too (34).
 19. Deleting the clearinghouse that is the eligibility default leaves `ClearinghouseDefaultEligibility` pointing at it (FormClearinghouseEdit.cs:725-732). F
+    **Fixed**: until then every benefits request answered that no clearinghouse is the default, and choosing another dental default did not help.
 20. No refresh signal after: editing an Electronic ID (FormElectIDEdit.cs:95), copying an internal claim form (FormClaimForms.cs:102), resetting the categories
     (FormInsCatsSetup.cs:235), sorting fee schedules (FormFeeScheds.cs:274), a carrier made by the plan window (FormInsPlan.cs:2763). F
+    **Fixed in the API**, not in the program: the operation writes the signal with the change: ElectID for an Electronic ID, ClaimForms for the copied form, InsCats for the reset, FeeScheds for the sort, and Carriers when `saveInsPlanEdit` makes a carrier. No signal when nothing changed.
 21. A carrier "split" by editing its name, address, phone or ID in the plan window keeps only nine fields: tax ID, preauthorization codes, ERA automation, group and the rest are
     lost on the new carrier (FormInsPlan.cs:2618-2630, 2740). F: copy the old carrier's other fields.
+    **Fixed**: every field but `IsHidden`, which is off because a plan uses the carrier now. When both the name and the electronic ID are other ones the carrier is another payer and takes nothing.
 22. The automatic drop of a discount plan leaves the discount amounts on the treatment planned procedures (ControlFamily.cs:3188; the other two drops clear them). F
+    **Fixed**.
 23. The discount plan log says `perio frequency limit,isNew` (FormDiscountPlanEdit.cs:155). F
+    **Fixed in the API**, not in the program: the line reads `Discount plan perio frequency limit changed from 'a' to 'b'`, or `perio frequency limit initialized with value 'a'` for a new plan.
 24. Edit Insurance Plan makes the employer, carrier and fee schedule before its last question (3090-3099): answering Cancel leaves them. F by S2's order.
+    **Fixed**: the carrier, the employer and the schedule are made after the last question, and InsPlanChangeAssign is checked before them.
 25. After deleting a subscription, the appointments of the **other** patients it covered keep the deleted plan: they are looked up after the delete, when no coverage row is left
     (3604-3608). F
+    **Fixed**, for the delete of a plan too.
 26. When "create new" inserts a plan (regions 9 and 10), the old benefit list is emptied so that the shared plan keeps its rows (3349, 3384); `UpdateList` then only inserts rows without a number, so a change or
     delete of one of this **patient's own** benefits (`PlanNum` 0) in the same save is silently dropped. F
+    **Fixed**: they are saved whichever plan is written.
+
+Found while fixing these:
+
+27. **"Blank Plan" after picking another plan deleted that plan's benefits, for everyone on it**, and left the ones of the plan blanked: the list to compare with was still the picked plan's
+    (FormInsPlan.cs:1003).
+    **Fixed**: the list is always what the database has for the plan shown.
+28. **Substitution Codes wrote to the shared plan at once**, also with "create new" chosen, and Cancel in the plan window did not take it back (FormInsPlanSubstitution.cs:296).
+    **Fixed**: saved with the plan, by S2's table.
+29. **A subscription that moves to another plan, picked or new, left its patients' appointments on the old plan** (3583 looks only at the coverage, the position and the carrier).
+    **Fixed**: the appointments of everyone the subscription covers get the plan.
+30. **A plan of its own lost the billing overrides** (`insplanpreference`: bill, or do not bill, a code to insurance) of the plan it was made from.
+    **Fixed**: copied, as the service does.
+31. **New insurance with a picked plan: changed benefits were dropped or misplaced.** With "for all", changes and deletes of the picked plan's benefits were lost (the old list was emptied); with "create new" and only
+    benefits changed, new rows went to the picked plan.
+    **Fixed**, by S2's table.
+32. **Delete could delete another person's subscription.** With bug 2's count, Delete on a picked plan with one other subscriber deleted that plan with its only subscription; the count was also the one of when the
+    window opened.
+    **Fixed**: counted when Delete is pressed.
+33. **Opening the plan's audit trail made an employer** of the name typed (3009).
+    **Fixed**: it looks the name up only.
+34. **Sheet import made the employer before its questions**, so Cancel, or keeping the picked plan's employer, left it.
+    **Fixed**: made only with a new plan. An employer that does not exist yet still counts as a difference to ask about.
+35. **834 import with "create employers" never found its own plan again**: the comparison had no employer, the plan had one, so every import made another plan.
+    **Fixed**.
+36. **834 import made another plan, that nobody was on, at every import of a patient whose plan was edited in the program** (a fee schedule, a note): no plan equalled the file's.
+    **Fixed**: the plan the subscription is on is the one meant when its group number, filing code and employer do not contradict the file. A contradiction: question 5.
+37. Check Insurance Plan Fees, Print: "Carrier Not Like" shows the text of "Carrier Like" (FormFeesForIns.cs:291).
+    **Fixed**.
+38. **834 import made a filing code for every Medicare member** when the practice had none for Medicare: the new one was not put in the program's cache (InsFilingCodes.cs:96), so each member's plan got another code
+    and so was another plan.
+    **Fixed**: the cache and the other computers get it at once.
 
 ## 10. Questions for the owner
 
 1. **"Create new plan if needed" with only the benefits changed** on a plan others share (bug 1): should it give this patient's coverage its own copy, as the button says?
-   Recommended: yes. The API already does so when a payer's site shows other amounts.
+   **Answered yes** (2026-12-22): the owner was shown exactly this case in the list of bugs to fix. Built in the program, S2.
 2. **Names in the two logs**: the coverage log stores the old and new subscriber's names, and the deleted subscriber's name is in the security log. Recommended: store the
    patient's number and name it when read, as the rest of the audit trail does since NAMES-2.
 3. **The typed passwords** of Check Insurance Plan Fees and the plan type tool are fixed words in the source. Recommended: a plain confirmation; the permission (Insurance Plan
    Edit; Setup for the tool) is what protects.
 4. **Who may** drop a patient's coverage, hide unused plans or import an 834 file: today anyone. Recommended: keep dropping coverage open, as the Family module's
    daily work, and ask Insurance Plan Edit for the other two.
+
+5. **An 834 file with another group number, filing code or employer than the patient's plan** (bug 36): today the import finds or makes a plan with the file's values but leaves the patient on the old one, so
+   the change never reaches the patient and the plan made has nobody on it. Should the patient move to it (its benefits are then empty), or should the import say so for staff to decide?
+   Recommended: say so, and make no plan.
+6. **The note of a discount plan that is dropped automatically** because the patient got insurance (S20) is lost; dropping it by hand offers to keep it as a commlog. Recommended: always keep a note that is not
+   blank as a commlog.
 
 Decided here: estimates stay as they are after bulk plan changes, merges and fee changes (as today; Update Write-offs is the tool for it); no lock date is added; the program's
 extra `SopCode` stays unedited; credentials as in 3.11.

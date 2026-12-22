@@ -900,7 +900,8 @@ bug**. Port note of the fixes: [BUGS-SETUP.md](../port-notes/BUGS-SETUP.md).
     **Fixed.** The tree's nodes are compared (`FormAutoNotes.IsSameOrInside`): only the category itself and what is under it are refused.
 23. **An insurance plan's billing overrides are lost when plans are merged and left behind when one is deleted:** `InsPlans.ChangeReferences` and `Delete` (BI/InsPlans.cs:1356,
     1288) do not touch `insplanpreference`.
-    Track INSURANCE; see [api-insurance-setup.md](api-insurance-setup.md).
+    **Fixed** for the merge: the overrides the kept plan has none of its own for move to it, the others are deleted with the plan. The rows left at a delete: **Fixed in the API**, not in the program: `deleteInsPlan`
+    deletes them (bug 5 of [insurance setup](api-insurance-setup.md)).
 24. **The Hide button leaves `TpUnearnedType` on the hidden type:** Edit Definition moves the preference (3.1.3, step 5), Hide in the list did not, so prepayments on treatment plans
     went on to a hidden type. **Fixed**: both move it (`DefL.MoveTpUnearnedType`). The API: `updateDefinition` does it for either.
 25. **Renaming a county saved without a name gives the new name to every patient without a county** (`UPDATE patient ... WHERE County=''`), **and after a refused rename and Cancel,
