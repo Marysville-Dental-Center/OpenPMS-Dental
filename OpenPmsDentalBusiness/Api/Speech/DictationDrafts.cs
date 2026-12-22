@@ -1,7 +1,7 @@
 // SCRIBE-3 (docs/specs/scribe-structured-entry.md, section 5; docs/port-notes/SCRIBE-3.md): what the Dictation window shows of a text to check when the
-// practice has drafts on, without a window: As Dictated, Summary or Filled Template. A draft is asked for when it is first shown, never by itself; one
-// the job already has is used again. While it is made, and when it fails, the dictated text is there to be used. Each of the three keeps the user's
-// corrections while another is shown. An answer that comes after the template was changed, the dictation closed or Dictate Again is dropped. The program
+// practice has drafts on, without a window: As Dictated, Summary or Filled Template. A draft is asked for when it is first shown: one the user chose to see
+// first (Show first) as soon as the text is there. One the job already has is used again. While it is made, and when it fails, the dictated text is there
+// to be used. Each of the three keeps the user's corrections while another is shown. An answer that comes after the template was changed, the dictation closed or Dictate Again is dropped. The program
 // never calls the language model's provider: the practice's API does (createSpeechDraft). Every public member is called on the UI thread, and Changed
 // comes on it. Nothing here logs a transcript or a draft.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
@@ -44,14 +44,14 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		}
 	}
 
-	///<summary>What a window that closes without its user leaves of the drafts: the view, the template and the texts they corrected (null: not). In memory
-	///alone; the drafts themselves are on the job.</summary>
+	///<summary>What a window that closes without its user leaves of the drafts: the view, the template and the texts they corrected with their marks (null:
+	///not). In memory alone; the drafts themselves are on the job.</summary>
 	public sealed class DictationDraftsKept {
 		public DictationDraftChoice Choice { get; }
-		public string? TextSummary { get; }
-		public string? TextTemplate { get; }
+		public DictationDraftTextKept? TextSummary { get; }
+		public DictationDraftTextKept? TextTemplate { get; }
 
-		public DictationDraftsKept(DictationDraftChoice dictationDraftChoice,string? textSummary,string? textTemplate) {
+		public DictationDraftsKept(DictationDraftChoice dictationDraftChoice,DictationDraftTextKept? textSummary,DictationDraftTextKept? textTemplate) {
 			Choice=dictationDraftChoice;
 			TextSummary=textSummary;
 			TextTemplate=textTemplate;
@@ -109,8 +109,8 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			public DictationDraftState State;
 			public DictationDraftText? Draft;
 			public DictationDraftProblem? Problem;
-			///<summary>The user's text of an earlier window, put over the draft once it is there.</summary>
-			public string? TextKept;
+			///<summary>The user's text of an earlier window with its marks, put over the draft once it is there.</summary>
+			public DictationDraftTextKept? TextKept;
 			///<summary>The question about its marks was asked.</summary>
 			public bool IsAsked;
 			///<summary>The request under way; an answer to another is dropped.</summary>
@@ -331,7 +331,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		///<summary>For the next window of this dictation, when this one closes without its user.</summary>
 		public DictationDraftsKept GetKept() {
 			return new DictationDraftsKept(new DictationDraftChoice(View,Choice.AutoNoteNum,Choice.AutoNoteName),
-				IsCorrected(_slotSummary) ? _slotSummary.Draft!.Text : null,IsCorrected(_slotTemplate) ? _slotTemplate.Draft!.Text : null);
+				IsCorrected(_slotSummary) ? _slotSummary.Draft!.GetKept() : null,IsCorrected(_slotTemplate) ? _slotTemplate.Draft!.GetKept() : null);
 		}
 		#endregion What the user does
 
@@ -412,7 +412,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 					slot.Problem=made.Problem;
 					slot.State=made.Draft==null ? DictationDraftState.Failed : DictationDraftState.Made;
 					if(made.Draft!=null && slot.TextKept!=null) {
-						made.Draft.Edit(slot.TextKept);
+						made.Draft.Restore(slot.TextKept);
 						slot.TextKept=null;
 					}
 					Changed?.Invoke();

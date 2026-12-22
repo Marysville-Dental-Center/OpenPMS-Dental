@@ -80,6 +80,11 @@ namespace UiRefreshTests {
 								DrawReferrals(patNum,isAfter,scale,Path.Combine(folder,side,"referrals"+suffix+".png"));
 								FB3Gallery.Save(folder,side+"/chart"+suffix,listSaved,listFailed,() => DrawChart(patNum,scale,documentStage.Windows));
 							}
+							using(DocumentStage documentStage=new DocumentStage(formMain,hasAftercare:false)) {//an OpenPMS API that cannot write a summary safely
+								FB3Gallery.Save(folder,"after/edit-appointment-older-api"+suffix,listSaved,listFailed,() => FB3Gallery.DrawDialogAt(
+									new FormApptEdit(docSampleData.AptNumSelected) { FuncDocumentWindows=() => documentStage.Windows },scale));
+								FB3Gallery.Save(folder,"after/chart-older-api"+suffix,listSaved,listFailed,() => DrawChart(patNum,scale,documentStage.Windows));
+							}
 							FB3Gallery.Save(folder,"after/letter"+suffix,listSaved,listFailed,() => FB3Gallery.DrawDialogAt(new FormSheetFillEdit {
 								SheetCur=DocumentWindows.MakeLetter(refAttach,"Thank you for seeing "+patient.GetNameFL()+" about tooth 30.\r\n\r\nThe tooth aches at night and to cold, "
 									+"lingering for about a minute, and is tender to percussion. The X-ray shows deep distal decay close to the pulp.\r\n\r\nOnce the root canal treatment is done, "
@@ -99,7 +104,7 @@ namespace UiRefreshTests {
 				DocScreenshotDb.RestoreNoDatabaseGuard();
 			}
 			Assert.AreEqual(0,listFailed.Count,string.Join("; ",listFailed));
-			Assert.AreEqual(14,listSaved.Count);
+			Assert.AreEqual(18,listSaved.Count);
 		}
 
 		///<summary>The main window as Referrals finds it.</summary>

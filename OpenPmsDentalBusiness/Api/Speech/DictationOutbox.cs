@@ -1,6 +1,6 @@
 // SCRIBE-1 (docs/specs/scribe-1-dictation.md, sections 2 and 3): what is not finished yet, kept in the user's own local application data so nothing said
 // is lost: recordings not sent (a WAV file and a small file of IDs beside it), and jobs whose note was saved while the API did not take the accept
-// (one file per job, its number and the kind of draft the note was made from, if any). Every file is named by a random ID or a job number. No file here holds a name, a transcript or the prompt.
+// (one file per job, its number and the kind of draft the note was made from, if any), and documents whose creation got no answer (a random number each). Every file is named by a random ID or a job number. No file here holds a name, a transcript or the prompt.
 // DictationSender does section 3's steps for one recording, each noted before the next starts, so that after a failure or a crash Retry does the rest
 // and nothing is sent twice:
 //   Recording  the recorder is writing the file. A crash leaves a file whose lengths are not written (PcmWavFile.Repair).
@@ -85,6 +85,9 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 	public sealed class DictationOutbox {
 		private const int _maxFileBytes=64*1024;
 		private const string _prefixAccept="accept-";
+		private const string _prefixDocument="document-";
+		///<summary>So long after a document's creation got no answer the API may still be making its job.</summary>
+		public static readonly TimeSpan DocumentLookedFor=TimeSpan.FromMinutes(15);
 		///<summary>In an accept's place for a draft's kind: the job is thrown away.</summary>
 		private const string _discard="Discard";
 		private readonly string _folder;
@@ -288,6 +291,81 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			QueueAccept(jobNum,_discard);
 		}
 
+		///<summary>SCRIBE-7: no answer came to a new document's creation, so the API may have its job, with the text in it: it is looked for by documentId
+		///(SpeechClient.KeyDocumentId) and thrown away with the accepts. Throws IOException or UnauthorizedAccessException.</summary>
+		public void QueueUnanswered(long documentId) {
+			Directory.CreateDirectory(_folder);
+			WriteFile(GetDocumentPath(documentId),JsonSerializer.SerializeToUtf8Bytes(new[] { _api,_timeProvider.GetUtcNow().ToString("O",CultureInfo.InvariantCulture) }));
+		}
+
+		///<summary>Something is left for SendAccepts.</summary>
+		public bool HasToSend {
+			get {
+				return ReadAccepts().Count>0 || ReadUnanswered().Count>0;
+			}
+		}
+
+		///<summary>Each document looked for, with when its creation got no answer.</summary>
+		private Dictionary<long,DateTimeOffset> ReadUnanswered() {
+			Dictionary<long,DateTimeOffset> dictUnanswered=new Dictionary<long,DateTimeOffset>();
+			string prefix=_prefixDocument+_userNum.ToString(CultureInfo.InvariantCulture)+"-";
+			foreach(string path in ListFiles(prefix+"*.json")) {
+				if(!long.TryParse(Path.GetFileNameWithoutExtension(path).Substring(prefix.Length),NumberStyles.None,CultureInfo.InvariantCulture,out long documentId)) {
+					continue;
+				}
+				try {
+					byte[]? arrayBytes=ReadFile(path);
+					string[]? arrayParts=arrayBytes==null ? null : JsonSerializer.Deserialize<string[]>(arrayBytes);
+					if(arrayParts?.Length==2 && arrayParts[0]==_api
+						&& DateTimeOffset.TryParse(arrayParts[1],CultureInfo.InvariantCulture,DateTimeStyles.RoundtripKind,out DateTimeOffset dateTimeOffset))
+					{
+						dictUnanswered[documentId]=dateTimeOffset;
+					}
+				}
+				catch(JsonException) {
+					_actionLog("Dictation: a document kept in the outbox could not be read.");
+				}
+			}
+			return dictUnanswered;
+		}
+
+		///<summary>Throws away the jobs of ReadUnanswered that the API has. One it does not have is looked for again until DocumentLookedFor is over. Returns
+		///how many are left.</summary>
+		private int SendUnanswered(SpeechClient speechClient) {
+			Dictionary<long,DateTimeOffset> dictUnanswered=ReadUnanswered();
+			if(dictUnanswered.Count==0) {
+				return 0;
+			}
+			int countLeft=dictUnanswered.Count;
+			try {
+				List<SpeechJob> listJobs=speechClient.ListJobs(isBackground:true);
+				foreach((long documentId,DateTimeOffset dateTimeOffset) in dictUnanswered) {
+					SpeechJob? speechJob=listJobs.FirstOrDefault(x => SpeechClient.GetDocumentId(x)==documentId);
+					if(speechJob!=null) {
+						speechClient.DiscardJob(speechJob.JobNum);
+					}
+					else if(_timeProvider.GetUtcNow()-dateTimeOffset<DocumentLookedFor) {
+						continue;
+					}
+					try {
+						File.Delete(GetDocumentPath(documentId));
+						countLeft--;
+					}
+					catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
+						_actionLog("Dictation: a document looked for could not be taken out of the outbox: "+ex.GetType().Name);
+					}
+				}
+			}
+			catch(ApiException ex) {
+				_actionLog("Document: a job whose creation got no answer is looked for again later: "+ex.ToLogLine());
+			}
+			return countLeft;
+		}
+
+		private string GetDocumentPath(long documentId) {
+			return Path.Combine(_folder,_prefixDocument+_userNum.ToString(CultureInfo.InvariantCulture)+"-"+documentId.ToString(CultureInfo.InvariantCulture)+".json");
+		}
+
 		///<summary>This user's jobs still to accept. They are left out of My dictations: their text is in a note.</summary>
 		public HashSet<long> GetAccepts() {
 			return ReadAccepts().Keys.ToHashSet();
@@ -320,7 +398,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			return dictAccepts;
 		}
 
-		///<summary>Accepts every job of GetAccepts. Stops at the first failure and keeps the rest for the next call (each minute while the program runs, and
+		///<summary>Accepts every job of GetAccepts, and throws away the documents of QueueUnanswered. Stops at the first failure and keeps the rest for the next call (each minute while the program runs, and
 		///the next start). Returns how many are left. Never throws an ApiException.</summary>
 		public int SendAccepts(SpeechClient speechClient) {
 			Dictionary<long,string> dictAccepts=ReadAccepts();
@@ -336,7 +414,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 				}
 				catch(ApiException ex) {
 					_actionLog("Speech job "+listJobNums[i].ToString(CultureInfo.InvariantCulture)+": its accept is tried again later: "+ex.ToLogLine());
-					return listJobNums.Count-i;
+					return listJobNums.Count-i+ReadUnanswered().Count;
 				}
 				try {
 					File.Delete(GetAcceptPath(listJobNums[i]));
@@ -345,7 +423,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 					_actionLog("Dictation: an accept made could not be taken out of the outbox: "+ex.GetType().Name);//made again next time, harmlessly
 				}
 			}
-			return 0;
+			return SendUnanswered(speechClient);
 		}
 
 		private string GetAcceptPath(long jobNum) {

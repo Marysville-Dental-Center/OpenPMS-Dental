@@ -326,6 +326,25 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(0,visitRig.GetFiles().Length);
 		}
 
+		///<summary>The job was made while staff said Stop and Delete, and the API does not take the discard: it is asked again until it does.</summary>
+		[TestMethod]
+		public void StopAndDelete_WhileItIsSent_WithTheApiGoneAfter_ItsJobGoesLater() {
+			using VisitRig visitRig=new VisitRig();
+			VisitRecordingFlow flow=visitRig.MakeRecording();
+			visitRig.Rig.Fake.HashSetDown.Add("discard");
+			visitRig.Rig.IsHeld=true;
+			flow.Stop();
+			visitRig.Rig.Fake.ActionJobMade=() => visitRig.Rig.OnUi(flow.ThrowAway);
+			visitRig.Rig.RunBackground();
+			Assert.AreEqual(VisitFlowEnd.ThrownAway,flow.End);
+			Assert.AreEqual("Waiting",visitRig.Rig.Fake.ListJobs.Single().State,"The API did not take it yet.");
+			visitRig.MakeOutbox().Tidy(visitRig.Rig.MakeFolder(),visitRig.Rig.Client);
+			visitRig.Rig.Fake.HashSetDown.Clear();
+			Assert.AreEqual(0,visitRig.MakeOutbox().Tidy(visitRig.Rig.MakeFolder(),visitRig.Rig.Client),"After a restart too.");
+			Assert.AreEqual("Discarded",visitRig.Rig.Fake.ListJobs.Single().State);
+			Assert.AreEqual(0,visitRig.GetFiles().Length);
+		}
+
 		[TestMethod]
 		public void LogOff_WhileItIsSent_ItStaysHere_AndIsSentOnceLater() {
 			using VisitRig visitRig=new VisitRig();
@@ -453,15 +472,35 @@ namespace OpenPmsApi.Tests {
 			StringAssert.Contains(flow.Indicator.Text,VisitRig.PatientName);
 			flow.AnswerOtherPatient(isStop:false);
 			Assert.IsFalse(flow.IsOtherPatientAsked || flow.IsPaused);
-			//The same one again is not asked about; yet another is.
-			flow.SelectPatient(VisitRig.PatNum);
-			flow.SelectPatient(VisitRig.PatNumOther);
-			Assert.IsFalse(flow.IsOtherPatientAsked);
+			//Yet another one is asked about.
 			flow.SelectPatient(14);
 			Assert.IsTrue(flow.IsOtherPatientAsked);
 			flow.AnswerOtherPatient(isStop:true);
 			Assert.AreEqual(VisitFlowEnd.Sent,flow.End);
 			Assert.AreEqual(VisitRig.PatNum,visitRig.Rig.Fake.Get(flow.JobNum).PatNum);
+		}
+
+		///<summary>Keep Recording was said of a look at B's chart, not of B's own visit later.</summary>
+		[TestMethod]
+		public void KeepRecording_HoldsUntilItsOwnPatientIsBack_AndFiveMinutesAtMost() {
+			foreach(long patNumBetween in new[] { VisitRig.PatNum,0L }) {
+				using VisitRig visitRig=new VisitRig();
+				VisitRecordingFlow flow=visitRig.MakeRecording();
+				flow.SelectPatient(VisitRig.PatNumOther);
+				flow.AnswerOtherPatient(isStop:false);
+				flow.SelectPatient(patNumBetween);
+				Assert.IsFalse(flow.IsOtherPatientAsked);
+				flow.SelectPatient(VisitRig.PatNumOther);
+				Assert.IsTrue(flow.IsOtherPatientAsked,"Asked again.");
+				flow.AnswerOtherPatient(isStop:false);
+				visitRig.Pass(flow,TimeSpan.FromMinutes(5)-TimeSpan.FromSeconds(5));
+				Assert.IsFalse(flow.IsOtherPatientAsked);
+				visitRig.Pass(flow,TimeSpan.FromSeconds(5));
+				Assert.IsTrue(flow.IsOtherPatientAsked,"Still open after 5 minutes.");
+				visitRig.Pass(flow,TimeSpan.FromMinutes(1));
+				Assert.IsTrue(flow.IsPaused,"And nobody answers.");
+				flow.Dispose();
+			}
 		}
 
 		[TestMethod]

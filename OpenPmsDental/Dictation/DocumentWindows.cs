@@ -1,5 +1,5 @@
 // SCRIBE-7 (docs/specs/scribe-orders-documents-visits.md, section 2; docs/port-notes/SCRIBE-7.md): opens the window of a claim narrative, a referral letter
-// or a visit summary, one for each claim, referral or patient, and does what its buttons ask: a letter opens as the practice's own letter
+// or a visit summary, one for each claim, referral or visit, and does what its buttons ask: a letter opens as the practice's own letter
 // (FormSheetFillEdit, which prints, e-mails and saves it), a summary is printed, put into the program's e-mail window unsent, or filed in Images. Each
 // asks the permission that action has anywhere in the program. Reading clinical notes takes the Chart's own permission. It is found from the windows a
 // document starts in through the main window (Find). A PDF is made in memory: no text goes into a temporary file.
@@ -66,6 +66,13 @@ namespace OpenPmsDental {
 			}
 		}
 
+		///<summary>What stands where Visit Summary would be, "" when it can be written.</summary>
+		public string VisitSummaryProblem {
+			get {
+				return _dictationHost.VisitSummaryProblem;
+			}
+		}
+
 		///<summary>The main window's, found among the open windows; null before it has loaded, and in the tests of one window.</summary>
 		public static DocumentWindows? Find() {
 			return Application.OpenForms.OfType<IDocumentWindowsHost>().Select(x => x.DocumentWindows).FirstOrDefault(x => x!=null);
@@ -114,8 +121,18 @@ namespace OpenPmsDental {
 
 		///<summary>dateVisit: the day of the visit, default for the last one with something completed.</summary>
 		public void WriteVisitSummary(long patNum,DateTime dateVisit=default,long aptNum=0) {
+			if(VisitSummaryProblem!="") {
+				MsgBox.Show(_formMain,VisitSummaryProblem);
+				return;
+			}
+			FrmDocumentDraft? frmDocumentDraft=_dictationHost.FindVisitSummary(patNum,dateVisit.Date);
+			if(frmDocumentDraft!=null) {
+				frmDocumentDraft.BringForward();
+				return;
+			}
 			DocumentDraft? documentDraft=null;
-			Open("visit "+patNum.ToString(CultureInfo.InvariantCulture),DocumentKind.VisitSummary,patNum,documentDraftOptions => {
+			//A key of its own for each window: the day a window is about can be changed in it, and FindVisitSummary looks at that.
+			Open("visit "+patNum.ToString(CultureInfo.InvariantCulture)+" "+Guid.NewGuid().ToString("N"),DocumentKind.VisitSummary,patNum,documentDraftOptions => {
 				documentDraftOptions.AptNum=aptNum;
 				documentDraftOptions.DateVisit=dateVisit.Date;
 				documentDraftOptions.Place=MakePlace("VisitSummary","Text","PatNum",patNum);

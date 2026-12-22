@@ -129,8 +129,9 @@ while dictation is off for the practice.
 
 Built: [port note SCRIBE-3](../port-notes/SCRIBE-3.md).
 
-- **Show: As Dictated, Summary, Filled Template** in the Dictation window at Ready, for every note. The draft is asked for when first shown,
-  never on its own. What is shown first is the user's own choice (Setup > Dictation, **Show first**), As Dictated by default.
+- **Show: As Dictated, Summary, Filled Template** in the Dictation window at Ready, for every note. The draft is asked for when first shown.
+  What is shown first is the user's own choice (Setup > Dictation, **Show first**), As Dictated by default; with one of the others each dictation's text is sent by
+  itself as soon as it is ready, which is said beside the choice and asked once.
 - **Filled Template** fills one of the practice's auto notes, picked with **Choose Template** and remembered for the user. Its prompts are the blanks
   sent, with those of auto notes its responses bring in; Open PMS puts the answers in as composing the auto note does. An answer that is not one of the
   practice's responses is not used: it is shown as a question. A blank nobody spoke about stays, for Edit Auto Note. Open PMS fills Completed Procedures
@@ -144,7 +145,7 @@ Built: [port note SCRIBE-3](../port-notes/SCRIBE-3.md).
   with marks left asks once.
 - Corrections stay when another text is shown. Accept names the kind (`DraftKind`).
 - **Turning drafts on** says in the setting's own window what then leaves the practice, and that it needs an agreement with the provider that covers patient
-  information; saving it asks once.
+  information, and what Show first sends by itself; saving it asks once.
 
 ## 6. Treatment (SCRIBE-4)
 

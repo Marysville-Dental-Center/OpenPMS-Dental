@@ -147,11 +147,29 @@ namespace OpenPmsApi.Tests {
 					x.Tick("checkAftercare",true);
 					x.Click("butKeep");
 				} },
-				new WindowState { Name="21-summary-marked-asked",Buttons="Go Back|Use It",ButtonLeft="",ActionDraft=x => x.HasAftercare=false,ActionReach=x => {
-					x.Rig.Fake.FuncDraft=(y,z) => DocumentKit.Document(new[] { "Was the socket packed?" },DraftKit.Sentence(z,"[patient], we took out tooth 17.","Extracted under local anesthetic"),
+				new WindowState { Name="20b-summary-not-kept-with-a-medicine",ActionShown=x => {
+					x.Find<TextBox>("textAftercare").Text+=" Take acetaminophen 500 mg every 6 hours for 3 days, if you may.";
+					x.Tick("checkAftercare",true);
+					x.Click("butKeep");
+				} },
+				new WindowState { Name="20c-summary-medicines-not-confirmed",ActionShown=x => {
+					x.Find<TextBox>("textAftercare").Text+=" Take acetaminophen 500 mg every 6 hours for 3 days, if you may.";
+					x.Tick("checkAftercare",true);
+					x.Press("Print");
+				} },
+				new WindowState { Name="21-summary-marked-asked",Buttons="Go Back|Use It",ButtonLeft="",ActionSources=x => x.Codes=x.Codes.Where(y => y.IsDiagnostic).ToList(),ActionReach=x => {
+					x.Rig.Fake.FuncDraft=(y,z) => DocumentKit.Document(new[] { "Was the socket packed?" },DraftKit.Sentence(z,"[patient name], we took out tooth 17.","Extracted under local anesthetic"),
 						DraftKit.Sentence(z,"You will not need the tooth beside it either."));
 					x.Press("Write");
 				},ActionShown=x => x.Press("E-mail") },
+				new WindowState { Name="21b-letter-name-taken-out",Kind=DocumentKind.ReferralLetter,Buttons="Open Letter|Save to Images",ActionReach=x => {
+					x.Rig.Fake.FuncDraft=(y,z) => DocumentKit.Document(Array.Empty<string>(),DraftKit.Sentence(z,"Thank you for seeing [patient name] about tooth 30. Lisa [patient], who brought the patient, "
+						+"says that it hurts since [date].","evaluate #30 for root canal treatment"),DraftKit.Sentence(z,"The tooth was hit in a fall. It has been loose since then."));
+					x.Press("Write");
+				},ActionShown=x => {
+					x.Press("Open Letter");
+					x.SelectCheck("The tooth was hit");
+				} },
 				new WindowState { Name="22-close-with-changes",Buttons="Go Back",ButtonLeft="Close",Kind=DocumentKind.ReferralLetter,ActionShown=x => {
 					x.Find<TextBox>("textDraft").Text+=" Thank you.";
 					x.Close();
@@ -333,6 +351,20 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 
+		///<summary>Edit Claim asks HasUnusedText before it saves: a text that was copied, or put somewhere else, does not hold the claim up.</summary>
+		[TestMethod]
+		public void ATextThatWasUsed_IsUnusedAgainOnlyOnceItDiffers() {
+			Run("08-narrative-shorter",stage => {
+				Assert.IsTrue(stage.Frm.HasUnusedText);
+				stage.Press("Attach as File");//as Copy Text: the window stays
+				Assert.IsFalse(stage.Frm.HasUnusedText);
+				stage.Find<TextBox>("textDraft").Text+=" The bite was checked.";
+				Assert.IsTrue(stage.Frm.HasUnusedText);
+				stage.Press("Attach as File");
+				Assert.IsFalse(stage.Frm.HasUnusedText);
+			});
+		}
+
 		[TestMethod]
 		public void ALetterCancelled_StaysInTheWindow_AndClosingWithChangesAsks() {
 			Run("10-letter",stage => {
@@ -361,6 +393,27 @@ namespace OpenPmsApi.Tests {
 				stage.Press("Print");
 				Assert.AreEqual(2,stage.ListDone.Count);
 			});
+		}
+
+		///<summary>A blank is refused, a sentence not found is confirmed one by one; the title names the visit.</summary>
+		[TestMethod]
+		public void ABlank_IsRefused_AndASentenceIsConfirmed() {
+			Run("21b-letter-name-taken-out",stage => {
+				Assert.AreEqual(DocumentDraftTexts.GetBlankLeft("[patient]"),stage.Message);
+				Assert.AreEqual(0,stage.ListDone.Count);
+				Assert.IsTrue(stage.Find<Button>("butConfirm").IsEnabled);
+				stage.Click("butConfirm");
+				Assert.IsFalse(stage.Draft.GetChecks().Any(x => x.What.StartsWith("The tooth was hit",StringComparison.Ordinal)));
+				stage.SelectCheck("[patient]");
+				Assert.IsFalse(stage.Find<Button>("butConfirm").IsEnabled,"a blank is written in or taken out");
+				TextBox textBox=stage.Find<TextBox>("textDraft");
+				textBox.Text=textBox.Text.Replace("Lisa [patient], who","The mother, who",StringComparison.Ordinal).Replace(" since [date]","",StringComparison.Ordinal);
+				stage.Press("Open Letter");
+				Assert.AreEqual(DocumentDraftTexts.GetAskOnUse(1),stage.Message);
+				stage.Press("Use It");
+				StringAssert.Contains(stage.ListDone.Single(),"seeing Jane Sample about tooth 30. The mother, who brought");
+			});
+			Run("13-summary",stage => Assert.AreEqual("Visit Summary, "+DocumentKit.DateVisit.ToString("d",System.Globalization.CultureInfo.CurrentCulture)+" - Jane Sample",stage.Frm.Text));
 		}
 
 		[TestMethod]

@@ -94,7 +94,7 @@ namespace OpenPmsDental {
 		#region Opening and closing
 		private void FrmDictationSetup_Load(object? sender,EventArgs e) {
 			Lang.F(this);
-			foreach(Label label in new[] { labelMicrophoneNote,labelShowFirstNote,labelComputerNote,labelDevicesMessage,labelDevicesNote,labelAssistantsMessage,labelAssistantsNote,
+			foreach(Label label in new[] { labelMicrophoneNote,labelShowFirstNote,labelShowFirstSends,labelComputerNote,labelDevicesMessage,labelDevicesNote,labelAssistantsMessage,labelAssistantsNote,
 				labelComputerMessage,labelComputerFoot })
 			{
 				label.ColorText=UiTheme.GetColorWpf(EnumUiColor.TextSecondary);
@@ -229,6 +229,7 @@ namespace OpenPmsDental {
 		private void ShowDraftsOn() {
 			bool areOn=DictationSetupTexts.AreDraftsOn(_apiSettingsTab.Editor);
 			comboShowFirst.IsEnabled=areOn;
+			labelShowFirstSends.Text=areOn ? DictationDraftTexts.ShowFirstSends : "";
 			labelShowFirstNote.Text=areOn ? "What you see first when a dictation is ready to check. You can show the others there too."
 				: "Used when the practice turns drafts on (the Practice tab). Until then a dictation is shown as dictated.";
 		}
@@ -290,6 +291,11 @@ namespace OpenPmsDental {
 				DictationView dictationViewFirst=(DictationView)comboShowFirst.SelectedIndex;
 				bool isShowFirstChanged=dictationViewFirst!=_dictationViewFirst;
 				DictationSetupWindowData dictationSetupWindowData=_dictationSetupWindowData;
+				if(isShowFirstChanged && _dictationViewFirst==DictationView.AsDictated && !dictationSetupWindowData.FuncConfirm(this,DictationDraftTexts.AskShowFirst)) {
+					comboShowFirst.SelectedIndex=(int)_dictationViewFirst;//nothing is saved; the other changes are still there to save
+					ShowComputerNote();
+					return;
+				}
 				SetBusy(true);
 				try {
 					await System.Threading.Tasks.Task.Run(() => {

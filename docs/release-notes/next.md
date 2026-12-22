@@ -44,14 +44,15 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   ([how-to](../how-to/set-up-dictation.md#7-check-the-words-for-kinds-of-work)) has your procedure code for every kind of work, filled in beforehand from your Auto Codes, buttons and code
   list for you to check. It needs an OpenPMS API that serves live phrases ([SCRIBE-2b](../port-notes/SCRIBE-2b.md)).
 - **A summary of a dictation, or an auto note filled from it** ([how-to](../how-to/dictate-a-note.md#a-summary-or-an-auto-note-filled-in)): the Dictation window's new
-  list **Show** has As Dictated, Summary and Filled Template. A draft is made by the practice's OpenPMS API with a language model when the user asks for it; what was
-  not found in the dictation is marked, and nothing goes into the note before it is read and added. Off until the practice turns it on in Setup > Dictation, which says what then
+  list **Show** has As Dictated, Summary and Filled Template. A draft is made by the practice's OpenPMS API with a language model when the user asks for it, or by itself as soon as the text is
+  ready for a user who chose to see one of the two first (**Show first**, asked once); what was not found in the dictation is marked, and nothing goes into the note before it is read and added. Off until the practice turns it on in Setup > Dictation, which says what then
   leaves the practice ([SCRIBE-3](../port-notes/SCRIBE-3.md)).
 - **Claim narratives, referral letters and visit summaries written from the chart:** with drafts on, **Write Narrative...** in Edit Claim ([how-to](../how-to/write-a-claim-narrative.md)),
   **Write Letter...** in the patient's Referrals ([how-to](../how-to/write-a-referral-letter.md)) and **Visit Summary** in the Chart's Print menu and Edit Appointment
-  ([how-to](../how-to/write-a-visit-summary.md)) draft a text from the notes, findings and procedures you tick. Each paragraph shows the words it rests on, and what is not in the notes is marked.
-  Nothing is saved, printed, sent or filed without your button. A summary's aftercare is read and ticked before it goes out, a drug or dose that is not in the notes is confirmed or taken
-  out, and the practice can keep its own aftercare text for its procedures. It needs an OpenPMS API that makes drafts ([SCRIBE-7](../port-notes/SCRIBE-7.md)).
+  ([how-to](../how-to/write-a-visit-summary.md)) draft a text from the notes, findings and procedures you tick. Each sentence shows the words it rests on, and what is not in the notes is marked until it is confirmed or written anew. A text with a blank in brackets left is not used.
+  Nothing is saved, printed, sent or filed without your button. A summary's aftercare is read and ticked before it goes out, every medicine, dose and time in it is confirmed or taken
+  out, and the practice can keep its own aftercare text for its procedures, without medicines. It needs an OpenPMS API that makes drafts, and for visit summaries one that marks general
+  aftercare; an older one is named where the button is ([SCRIBE-7](../port-notes/SCRIBE-7.md)).
 - **Inbox (n)** on the main toolbar shows how many contacts wait in the CRM's follow-up inbox; the number was never drawn before.
 - **The setup no longer carries an unused library:** `Whisper.net.dll` and `Microsoft.Extensions.AI.Abstractions.dll` are gone, and running the setup
   over an earlier version deletes them ([SCRIBE-0](../port-notes/SCRIBE-0.md)).

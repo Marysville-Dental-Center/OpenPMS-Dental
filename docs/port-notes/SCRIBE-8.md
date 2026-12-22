@@ -48,17 +48,19 @@ the assembly.
   no note could be written, so nobody is recorded for nothing).
 - **Nothing is asked when the microphone is lost or the disk is full after the Yes.** A dictation asks whether to send what there is; a
   conversation cannot be said again, so what was recorded is sent and staff are told at what minute it ended.
-- **Another patient opened, and nobody answers for a minute: it is paused.** Back at its own patient, Resume goes on. **Keep Recording** stands
-  until yet another patient is opened.
+- **Another patient opened, and nobody answers for a minute: it is paused.** Back at its own patient, Resume goes on. **Keep Recording** holds
+  while that patient stays selected, 5 minutes at most (`VisitFlowOptions.OtherPatientKept`); opened again later, it may be their own visit, so it is asked again.
 - **Recordings not sent are in a folder of their own** (`%LOCALAPPDATA%\OpenPMS-Dental\Visits`), so that no list of dictations offers one, that of an
   earlier version of the program included. The days kept are dictation's.
 - **The copy starts when the recording is over.** It goes through one buffer of 1 MB, is put on the folder's disk every 16 MB and noted, and goes on
   from there after a failure; a copy that went on is read back whole and compared before it counts. One that is not the recording's
   beginning is made anew. What could not be sent is tried again each minute.
 - **A provider hidden since the visit began** is left out of the job instead of asked about.
-- **Stop and delete** at any time after the Yes. While the API does not answer, the recording is deleted now and its job later (`Tidy`).
+- **Stop and delete** at any time after the Yes. While the API does not answer, the recording is deleted now and its job later (`Tidy`),
+  also a job it became just as it was thrown away (`VisitOutbox.DiscardJob`, noted before the API is asked).
 - **The note's sections** are ticked one by one, or together where nothing in them is marked; one with a sentence not found in the conversation
-  asks when it is ticked. Changing a section takes its tick away. A section with no words is not in the note. Questions hold nothing up.
+  asks when it is ticked. Changing a section takes its tick away, and the marks of the sentences changed; the others are there in the next window too when this one closes
+  without its user. A section with no words is not in the note. Questions hold nothing up.
 - **A sentence that would read as an auto note's prompt** in the group note is left out, with a line that says so.
 - **The job is accepted by the note as it was saved,** as a dictation is (`DictationNoteInserts`, `DictationOutbox.QueueAccept` with the kind `AmbientNote`).
 
@@ -70,6 +72,7 @@ the assembly.
 - At each sign-in and each minute `VisitOutbox.Tidy`, off the UI thread; at sign-in then `Purge` and `GetUnsent`, to offer (`OpenUnsent`).
 - Dictation, voice charting and observations ask `BeginOther` before they open the microphone and call `EndOther` when they are done; `FuncOtherRecording`
   says when one of them is under way.
+- Leave `VisitOutbox.GetDiscards` out of the list of dictations: jobs thrown away that the API did not take yet.
 - A visit's job is in the list of dictations too: `VisitNoteReview.IsVisit` says which, and its **Open** belongs to the review.
 - **Play** is not there for a visit: `DictationFolder.ReadForPlayback` reads at most 30 minutes, whole, into memory.
 - Medical's consent line: `VisitConsents.Read` and `Record`, `VisitConsent.GetLine`.

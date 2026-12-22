@@ -35,6 +35,8 @@ namespace OpenPmsApi.Tests {
 		public HashSet<string> HashSetDown { get; }=new HashSet<string>(StringComparer.Ordinal);
 		///<summary>So many createSpeechJob requests are carried out, and their answers lost on the wire.</summary>
 		public int CountCreateAnswersLost { get; set; }
+		///<summary>Called once a job was made, before its answer goes back: what staff do meanwhile.</summary>
+		public Action ActionJobMade { get; set; }=() => { };
 		///<summary>A provider createSpeechJob refuses (422, hidden).</summary>
 		public long ProvNumRefused { get; set; }
 		///<summary>SCRIBE-1d: the practice's providers, a hidden one included: setSpeechDevices refuses any other (422 no_such_provider). Empty: not
@@ -379,6 +381,7 @@ namespace OpenPmsApi.Tests {
 				x.Prompt=speechJobCreate.Prompt;
 			});
 			_dictKeys[key]=(recordedRequest.Body,speechJob.JobNum);
+			ActionJobMade();
 			return Lose(FakeApiServer.Json(201,speechJob));
 		}
 

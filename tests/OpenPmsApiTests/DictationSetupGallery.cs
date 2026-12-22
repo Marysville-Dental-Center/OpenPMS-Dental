@@ -223,13 +223,31 @@ namespace OpenPmsApi.Tests {
 				Assert.IsFalse(apiSettingsTab.HasChanges);
 				Assert.IsTrue(comboShowFirst.IsEnabled);
 				StringAssert.EndsWith(Field<WpfControls.UI.Label>(frmDictationSetup,"labelSettingsNote").Text,DictationDraftTexts.SettingsNote);
-				comboShowFirst.SelectedIndex=(int)DictationView.FilledTemplate;
-				typeof(FrmDictationSetup).GetMethod("butSaveComputer_Click",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(frmDictationSetup,
-					new object?[] { frmDictationSetup,EventArgs.Empty });
+				Assert.AreEqual(DictationDraftTexts.ShowFirstSends,Field<WpfControls.UI.Label>(frmDictationSetup,"labelShowFirstSends").Text);
+				void SaveShowFirst(DictationView dictationView) {
+					comboShowFirst.SelectedIndex=(int)dictationView;
+					Field<WpfControls.UI.Label>(frmDictationSetup,"labelComputerNote").Text="";
+					typeof(FrmDictationSetup).GetMethod("butSaveComputer_Click",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(frmDictationSetup,
+						new object?[] { frmDictationSetup,EventArgs.Empty });
+				}
+				//Each dictation's text is then sent by itself: asked once, and No leaves it as it was.
+				isYes=false;
+				SaveShowFirst(DictationView.Summary);
+				Assert.AreEqual(DictationDraftTexts.AskShowFirst,listAsked.Last());
+				StringAssert.Contains(listAsked.Last(),"sent by itself as soon as it is ready");
+				Assert.AreEqual((int)DictationView.AsDictated,comboShowFirst.SelectedIndex);
+				Assert.AreEqual(0,listSaved.Count);
+				isYes=true;
+				SaveShowFirst(DictationView.FilledTemplate);
 				PumpUntil(() => Field<WpfControls.UI.Label>(frmDictationSetup,"labelComputerNote").Text=="Saved.");
 				CollectionAssert.AreEqual(new[] { DictationView.FilledTemplate },listSaved);
+				Assert.AreEqual(4,listAsked.Count);
+				SaveShowFirst(DictationView.Summary);
+				PumpUntil(() => Field<WpfControls.UI.Label>(frmDictationSetup,"labelComputerNote").Text=="Saved.");
+				Assert.AreEqual(4,listAsked.Count,"Another draft first is nothing new.");
 				Save("false");
-				Assert.AreEqual(2,listAsked.Count,"Turning them off asks nothing.");
+				Assert.AreEqual(4,listAsked.Count,"Turning them off asks nothing.");
+				Assert.AreEqual("",Field<WpfControls.UI.Label>(frmDictationSetup,"labelShowFirstSends").Text);
 				Assert.IsFalse(comboShowFirst.IsEnabled);
 				Raise(frmDictationSetup,"FormClosed");
 			});

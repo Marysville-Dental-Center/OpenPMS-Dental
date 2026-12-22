@@ -72,7 +72,8 @@ On each computer staff dictate at:
 4. Choose whether you press **Dictate** to start and again to stop, or hold it down while you speak. This is your own choice and follows you
    to every computer; the rest belongs to the computer.
 5. **Show first** is what you see when a dictation is ready to check: As Dictated, Summary or Filled Template. It can be chosen once the practice
-   has drafts on (step 6), and is your own too.
+   has drafts on (step 6), and is your own too. **With Summary or Filled Template, the text of each of your dictations is sent to the language model provider by itself
+   as soon as it is ready**; Open PMS asks once. With As Dictated a text is sent only when you choose a summary or a template for it.
 6. Click **Save**.
 
 ## 5. Add what each provider wears
@@ -107,7 +108,8 @@ With drafts on, a user can ask for a summary of a dictation, or have an auto not
 and have a [claim narrative](write-a-claim-narrative.md), a [referral letter](write-a-referral-letter.md) or the patient's [visit summary](write-a-visit-summary.md) written from the chart.
 They are off until you turn them on, because **the text of those dictations, and the chart's notes a document is written from, then leave the practice**:
 
-- The practice's OpenPMS API sends it to its language model provider, when a user asks for a draft and not before. The recording is never sent.
+- The practice's OpenPMS API sends it to its language model provider: a document when a user presses **Write**, a dictation when a user asks for a summary or a template,
+  or by itself as soon as it is ready for a user whose **Show first** (step 4) is one of those. The recording is never sent.
 - The patient's name, birth date, numbers and address are taken out first. What was said or noted can still identify a patient, so **the practice needs an
   agreement with the provider that covers patient information**.
 - The provider's key is kept on the OpenPMS API's server. No computer of the practice talks to the provider itself.

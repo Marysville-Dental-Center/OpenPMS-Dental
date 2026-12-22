@@ -258,6 +258,27 @@ namespace OpenPmsApi.Tests {
 			visitNoteReviewOther.Ask();
 			Assert.IsFalse(visitNoteReviewOther.HasCorrections);
 		}
+
+		///<summary>Two sentences corrected, one between them not: its mark is there in the next window too.</summary>
+		[TestMethod]
+		public void TheMarks_AreKeptForTheNextWindow() {
+			using VisitRig visitRig=new VisitRig();
+			VisitNoteReview visitNoteReview=MakeReview(visitRig);
+			visitNoteReview.Ask();
+			VisitNoteSection visitNoteSection=visitNoteReview.Sections.First(x => x.GetMarked().Count>0);
+			List<string> listMarked=visitNoteSection.GetMarked().Select(x => x.What).ToList();
+			visitNoteReview.SetText(visitNoteSection.Kind,"Said first. "+visitNoteSection.Text);
+			visitNoteReview.SetText(visitNoteSection.Kind,visitNoteSection.Text+" Said last.");
+			VisitNoteKept visitNoteKept=visitNoteReview.GetKept();
+			string text=visitNoteSection.Text;
+			visitNoteReview.Dispose();
+			VisitNoteReview visitNoteReviewNext=MakeReview(visitRig,visitNoteKept:visitNoteKept,speechJob:visitRig.Rig.Fake.ListJobs.Single());
+			visitNoteReviewNext.Ask();
+			Assert.AreEqual(text,Get(visitNoteReviewNext,visitNoteSection.Kind).Text);
+			CollectionAssert.AreEqual(listMarked,Get(visitNoteReviewNext,visitNoteSection.Kind).GetMarked().Select(x => x.What).ToList());
+			visitNoteReviewNext.ConfirmUnmarked();
+			Assert.AreEqual(VisitSectionState.Open,Get(visitNoteReviewNext,visitNoteSection.Kind).State,"It is looked at by itself.");
+		}
 		#endregion The review
 
 		#region Into the note

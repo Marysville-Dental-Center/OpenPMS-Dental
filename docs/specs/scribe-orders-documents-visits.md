@@ -44,17 +44,19 @@ Nothing is recorded. The user chooses what the document is written from, the pro
 | **After-visit summary** | **Visit Summary...** on the Chart's toolbar menu and Edit Appointment | The visit's completed procedures and notes, what is planned next, the next appointment, aftercare for the completed procedures | A page in plain language to print, e-mail through the program's e-mail window or file in Images |
 
 - **Only when asked** (owner, 2026-12-21: "Draft only when asked"): no document is drafted by itself.
-- **The window** (one for the three): on the left what it is written from, on the right the draft, editable, each paragraph with its source
-  marked; a paragraph whose words are not found in the sources is marked "Not found in the notes: check". **Write Again**, with one line of
-  what to change.
-- **Names and identifiers** are put in by the program after the draft comes back: the draft has places for them ("[patient]", "[doctor]"),
-  and the API takes the patient's identifiers out of the sources before they are sent (scribing.md, section 7).
+- **The window** (one for the three; one for each claim, referral and visit): on the left what it is written from, on the right the draft, editable, each
+  paragraph with its source; the sentences of a paragraph whose words are not found in the sources are marked "Not found in the notes: check" until each is
+  confirmed, taken out or written anew. **Write Again**, with one line of what to change.
+- **Names** are put in by the program after the draft comes back: the draft has places for them ("[patient name]", "[doctor]", "[practice]", "[practice phone]"),
+  and the API takes the patient's identifiers out of the sources before they are sent (scribing.md, section 7). What it writes in their place ("[patient]") is
+  never filled in by the program, since it can stand for anyone of that name or for a number: a document with anything left in brackets is not used.
 - **Aftercare is drafted by the model** (owner, 2026-12-21: "Let the AI write it"; not only the practice's own text), for the procedures
   completed at the visit. It does not come from the notes, so the API marks those paragraphs, and the window shows them apart under
   "Aftercare: general advice, not from the visit's notes. Read it before it goes out." with a tick of its own: the summary cannot be
   printed, sent or filed while it is there unticked. It names no drug, dose or prescription that is not in the visit's notes, says when to
-  call the practice, and can be taken out with one click. What the reviewer changes in it can be kept as the practice's text for those
-  procedures (**Use This Next Time**), which is then used word for word instead.
+  call the practice, and can be taken out with one click. The program lists every medicine, dose and time in it, to be confirmed one by one. What the reviewer
+  changes in it can be kept as the practice's text for those procedures (**Use This Next Time**), which is then used word for word instead; not while it names a
+  medicine, a dose or how long to take one. An API that does not mark general advice (Feature `Aftercare`, section 4) writes no visit summary.
 - **Everything is a draft** until a person saves, prints or sends it, by the window's own buttons and permissions.
 
 ## 3. Recorded visits (SCRIBE-8)
@@ -78,7 +80,7 @@ Built without its windows: [port note SCRIBE-8](../port-notes/SCRIBE-8.md).
   whatever is selected.
 - **It stops by itself** when the appointment is set complete, when the time limit comes (60 minutes, warned 5 minutes before), when the
   user logs off, and never goes on into another patient's visit: selecting another patient asks to stop, and pauses it when nobody answers
-  for a minute. What was recorded is sent, also when the microphone is disconnected or the disk is full; at log off it stays on the computer
+  for a minute; Keep Recording holds while that patient stays selected, 5 minutes at most. What was recorded is sent, also when the microphone is disconnected or the disk is full; at log off it stays on the computer
   and is offered at the next start.
 - **Stop and delete** is there as long as it records or is not sent, and a decline recorded at another computer does the same.
 - **Dictation, voice perio and observations** use the microphone too: while a visit is recorded they pause it and resume it afterwards, with
@@ -95,7 +97,11 @@ Built without its windows: [port note SCRIBE-8](../port-notes/SCRIBE-8.md).
 ## 4. What the API needs
 
 **Aftercare in a summary:** `SpeechDraftContext.Aftercare` (true for a `PatientSummary` that may have it) and `Aftercare` on a document's
-paragraph (true: general advice, with no quotes and never `Verified`). Feature `Aftercare` on `/speech/jobs`. Specified (`64ebad2`); the program asks for it once the capabilities list it.
+paragraph (true: general advice, with no quotes and never `Verified`). Feature `Aftercare` on `/speech/jobs`. Specified (`64ebad2`); the program offers Visit Summary once the capabilities list it, and says before that that it needs a newer OpenPMS API.
+
+**The program's own words in brackets** ("[patient name]", "[doctor]", "[practice]", "[practice phone]") are left as they are by the API's redaction, spelled exactly so; it tells the
+model to use them where it names the patient, the provider or the practice. A document's `Place` has a `DocumentId`, a random number by which a job whose creation got no answer is
+found and thrown away.
 
 **Play from a passage:** `SpeechJob` gains `Segments` (text, start, end), as the transcription service posts them, for the job's reviewers,
 removed when it is closed (a specification change). In the Dictation window a click in the text then plays from that passage. An API without

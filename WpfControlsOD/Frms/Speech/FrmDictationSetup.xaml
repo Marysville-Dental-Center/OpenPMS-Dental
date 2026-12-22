@@ -34,12 +34,13 @@
 						<ui:TextVInt x:Name="textVIntPerioPause" Width="50" Height="20" Margin="272,113,0,0" MinVal="0" MaxVal="60" />
 						<ui:Label x:Name="labelPerioPauseUnit" Width="370" Height="20" Margin="326,113,0,0" Text="minutes without a reading (1 to 60, or 0 for never)" VAlign="Center" />
 					</ui:GroupBox>
-					<ui:GroupBox x:Name="groupUser" Width="720" Height="122" Margin="8,312,0,0" Text="How you dictate on the screen (your own choice, on every computer)">
+					<ui:GroupBox x:Name="groupUser" Width="720" Height="130" Margin="8,312,0,0" Text="How you dictate on the screen (your own choice, on every computer)">
 						<ui:RadioButton x:Name="radioPress" Width="590" Height="18" Margin="112,22,0,0" Text="Press Dictate to start, and again to stop" CheckAlign="MiddleLeft" Click="radioHold_Click" />
 						<ui:RadioButton x:Name="radioHold" Width="590" Height="18" Margin="112,46,0,0" Text="Hold Dictate down while you speak" CheckAlign="MiddleLeft" Click="radioHold_Click" />
-						<ui:Label x:Name="labelShowFirst" Width="100" Height="23" Margin="6,70,0,0" Text="Show first" HAlign="Right" VAlign="Center" />
-						<ui:ComboBox x:Name="comboShowFirst" Width="160" Height="23" Margin="112,70,0,0" />
-						<ui:Label x:Name="labelShowFirstNote" Width="590" Height="18" Margin="112,97,0,0" Text="" />
+						<ui:Label x:Name="labelShowFirst" Width="100" Height="23" Margin="6,72,0,0" Text="Show first" HAlign="Right" VAlign="Center" />
+						<ui:ComboBox x:Name="comboShowFirst" Width="160" Height="23" Margin="112,72,0,0" />
+						<ui:Label x:Name="labelShowFirstSends" Width="422" Height="34" Margin="280,67,0,0" Text="" IsWrap="True" VAlign="Center" />
+						<ui:Label x:Name="labelShowFirstNote" Width="590" Height="18" Margin="112,104,0,0" Text="" />
 					</ui:GroupBox>
 					<ui:Label x:Name="labelComputerNote" HorizontalAlignment="Stretch" VerticalAlignment="Bottom" Height="24" Margin="8,0,164,8" Text="" VAlign="Center" />
 					<ui:Button x:Name="butSaveComputer" HorizontalAlignment="Right" VerticalAlignment="Bottom" Width="148" Height="24" Margin="0,0,8,8" Text="_Save" Click="butSaveComputer_Click" />

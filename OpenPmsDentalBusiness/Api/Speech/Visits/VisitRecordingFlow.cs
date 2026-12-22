@@ -53,8 +53,9 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		private string _deviceId="";
 		private Pauses _pauses;
 		private long _patNumSelected;
-		///<summary>The other patient the user went on recording beside.</summary>
+		///<summary>The other patient the user went on recording beside, until any other patient, or none, is selected.</summary>
 		private long _patNumKept;
+		private DateTimeOffset _dateTimeKept;
 		private DateTimeOffset _dateTimeOtherPatientAsked;
 		private DateTimeOffset _dateTimeAnswerBy;
 		private DateTimeOffset _dateTimeLineUntil;
@@ -561,22 +562,31 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 				return;
 			}
 			_patNumSelected=patNum;
+			if(patNum!=_patNumKept) {
+				_patNumKept=0;//that chart was looked at and left; opened again, it may be that patient's own visit
+			}
 			if(State!=VisitFlowState.Announcing && State!=VisitFlowState.Recording) {
 				return;
 			}
-			bool isAsked=IsOtherPatientSelected() && patNum!=_patNumKept;
+			AskOtherPatient();
+			RaiseChanged();
+		}
+
+		private void AskOtherPatient() {
+			DateTimeOffset dateTimeNow=_options.TimeProvider.GetUtcNow();
+			bool isAsked=IsOtherPatientSelected() && (_patNumSelected!=_patNumKept || dateTimeNow-_dateTimeKept>=_options.OtherPatientKept);
 			if(isAsked && !IsOtherPatientAsked) {
-				_dateTimeOtherPatientAsked=_options.TimeProvider.GetUtcNow();
+				_dateTimeOtherPatientAsked=dateTimeNow;
 			}
 			IsOtherPatientAsked=isAsked;
-			RaiseChanged();
 		}
 
 		private bool IsOtherPatientSelected() {
 			return _patNumSelected!=0 && _patNumSelected!=PatNum;
 		}
 
-		///<summary>"Another patient is open now. Stop this recording?" isStop false: Keep Recording, until yet another patient is opened.</summary>
+		///<summary>"Another patient is open now. Stop this recording?" isStop false: Keep Recording, for this patient as long as they
+		///stay selected (their own visit can come later), and VisitFlowOptions.OtherPatientKept at most.</summary>
 		public void AnswerOtherPatient(bool isStop) {
 			if((Actions & VisitActions.AnswerOtherPatient)==0) {
 				return;
@@ -586,6 +596,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 				return;
 			}
 			_patNumKept=_patNumSelected;
+			_dateTimeKept=_options.TimeProvider.GetUtcNow();
 			IsOtherPatientAsked=false;
 			SetPauses(_pauses & ~Pauses.OtherPatient);
 		}
@@ -616,6 +627,12 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 
 		private void TickRecording(DateTimeOffset dateTimeNow) {
 			TellActivity(dateTimeNow);
+			if(!IsOtherPatientAsked && IsOtherPatientSelected()) {
+				AskOtherPatient();
+				if(IsOtherPatientAsked) {
+					RaiseChanged();
+				}
+			}
 			if(State==VisitFlowState.Recording && IsOtherPatientAsked && (_pauses & Pauses.OtherPatient)==0
 				&& dateTimeNow-_dateTimeOtherPatientAsked>=_options.OtherPatientWithin)
 			{
@@ -949,7 +966,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		///<summary>Throws away what sending made of a recording nobody wants any more.</summary>
 		private void Undo(DictationClaim dictationClaim,VisitSendResult visitSendResult) {
 			if(visitSendResult.Job!=null) {
-				_options.Client.DiscardJob(visitSendResult.Job.JobNum);//when it fails, the job stays in the user's dictations, to throw away there
+				_options.Outbox.DiscardJob(visitSendResult.Job.JobNum,_options.Client);
 			}
 			else if(!visitSendResult.IsDeleted) {
 				_options.Outbox.Erase(dictationClaim,_options.Setup.Folder,_options.Client);

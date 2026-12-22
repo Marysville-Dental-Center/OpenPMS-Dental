@@ -154,8 +154,7 @@ namespace OpenPmsDental {
 		#region Opening
 		private void FrmDocumentDraft_Load(object? sender,EventArgs e) {
 			Lang.F(this);
-			string title=DocumentDraftTexts.GetTitle(_draft.Kind);
-			Text=_options.PatientName=="" ? title : title+" - "+_options.PatientName;
+			DrawTitle();
 			labelPatient.Text=_options.PatientName;
 			labelPatient.FontSize=UiTheme.FONT_SIZE_WPF_TITLE;
 			labelWhere.Text=_options.Where;
@@ -200,6 +199,7 @@ namespace OpenPmsDental {
 			}
 			bool isWriting=_draft.State==DocumentDraftState.Writing;
 			bool hasDraft=_draft.Main!=null;
+			DrawTitle();
 			DrawVisit();
 			FillSources();
 			SetText(textSources,_draft.Sources.Count==0 ? "" : _draft.TextSources);
@@ -228,6 +228,18 @@ namespace OpenPmsDental {
 			butWriteAgain.Visible=hasDraft;
 			butWriteAgain.IsEnabled=!isWriting && _question==null;
 			DrawButtons();
+		}
+
+		///<summary>"Visit Summary, 12/8/2026 - Jane Sample": two visits of a patient can be open side by side.</summary>
+		private void DrawTitle() {
+			string title=DocumentDraftTexts.GetTitle(_draft.Kind);
+			if(_draft.Kind==DocumentKind.VisitSummary && _draft.DateVisit!=default) {
+				title+=", "+_draft.DateVisit.ToString("d",CultureInfo.CurrentCulture);
+			}
+			title=_options.PatientName=="" ? title : title+" - "+_options.PatientName;
+			if(Text!=title) {
+				Text=title;
+			}
 		}
 
 		///<summary>Load has made the columns and layers; a size change before it draws nothing.</summary>
@@ -383,19 +395,22 @@ namespace OpenPmsDental {
 			SetMarks(_markLayerAftercare,listChecks,true);
 			bool isSame=listChecks.Select(x => (x.What,x.Why,x.IsInAftercare)).SequenceEqual(_listChecks.Select(x => (x.What,x.Why,x.IsInAftercare)));
 			_listChecks=listChecks;
-			bool hasDrugs=listChecks.Any(x => x.IsDrug);
+			bool canConfirm=listChecks.Any(x => x.CanConfirm);
 			gridChecks.Visible=listChecks.Count>0;
-			butConfirm.Visible=hasDrugs;
-			gridChecks.Margin=new Thickness(0,6,hasDrugs ? 82 : 0,0);
+			butConfirm.Visible=canConfirm;
+			gridChecks.Margin=new Thickness(0,6,canConfirm ? 82 : 0,0);
 			rowChecks.Height=new GridLength(listChecks.Count>0 ? 3 : 0,GridUnitType.Star);
 			if(!isSame || gridChecks.ListGridRows.Count!=listChecks.Count) {
 				FillChecks();
 			}
-			butConfirm.IsEnabled=_question==null && _draft.State==DocumentDraftState.Written && GetCheckSelected()?.IsDrug==true;
+			butConfirm.IsEnabled=_question==null && _draft.State==DocumentDraftState.Written && GetCheckSelected()?.CanConfirm==true;
 		}
 
 		private static void SetMarks(DictationMarkLayer dictationMarkLayer,List<DocumentCheck> listChecks,bool isInAftercare) {
-			dictationMarkLayer.SetMarks(listChecks.Where(x => x.Length>0 && x.IsInAftercare==isInAftercare).Select(x => (x.Start,x.Length)).ToList());
+			List<DocumentCheck> listHere=listChecks.Where(x => x.Length>0 && x.IsInAftercare==isInAftercare).ToList();
+			//A blank or a dose in a sentence that is marked itself is not tinted twice.
+			dictationMarkLayer.SetMarks(listHere.Where(x => x.Kind==DocumentCheckKind.NotFound || !listHere.Any(y => y.Kind==DocumentCheckKind.NotFound && x.Start>=y.Start
+				&& x.Start+x.Length<=y.Start+y.Length)).Select(x => (x.Start,x.Length)).ToList());
 		}
 
 		private void FillChecks() {
@@ -515,7 +530,7 @@ namespace OpenPmsDental {
 			Draw();
 		}
 
-		///<summary>Whether the text may go out: says why not, and asks once about paragraphs still marked (actionAgain then goes on).</summary>
+		///<summary>Whether the text may go out: says why not, and asks once about sentences still marked (actionAgain then goes on).</summary>
 		private bool MayUse(Action actionAgain) {
 			string problem=_draft.GetUseProblem();
 			if(problem!="") {
@@ -654,7 +669,7 @@ namespace OpenPmsDental {
 			}
 		}
 
-		///<summary>The cursor went to another paragraph: the words it rests on are shown in what it was written from.</summary>
+		///<summary>The cursor went to another sentence: the words its paragraph rests on are shown in what it was written from.</summary>
 		private void textDraft_SelectionChanged(object sender,RoutedEventArgs e) {
 			if(_isSettingText || _isClosing || textDraft.SelectionLength>0) {
 				return;
@@ -668,7 +683,7 @@ namespace OpenPmsDental {
 		///<summary>A line of the list: its words in the text; pressed again, the next words they rest on.</summary>
 		private void ShowCheck() {
 			DocumentCheck? documentCheck=GetCheckSelected();
-			butConfirm.IsEnabled=_question==null && documentCheck?.IsDrug==true && _draft.State==DocumentDraftState.Written;
+			butConfirm.IsEnabled=_question==null && documentCheck?.CanConfirm==true && _draft.State==DocumentDraftState.Written;
 			if(documentCheck==null || documentCheck.Length==0) {
 				return;
 			}
@@ -681,7 +696,7 @@ namespace OpenPmsDental {
 				_isSettingText=false;
 			}
 			_markLayerAftercare.SetNow(documentCheck.IsInAftercare ? documentCheck.Start : 0,documentCheck.IsInAftercare ? documentCheck.Length : 0);
-			if(documentCheck.IsDrug && !documentCheck.IsInAftercare) {
+			if(documentCheck.Kind!=DocumentCheckKind.NotFound && !documentCheck.IsInAftercare) {
 				_spanShown=null;
 				_markLayerDraft.SetNow(documentCheck.Start,documentCheck.Length);
 				return;
@@ -717,9 +732,9 @@ namespace OpenPmsDental {
 
 		private void butConfirm_Click(object? sender,EventArgs e) {
 			DocumentCheck? documentCheck=GetCheckSelected();
-			if(documentCheck?.IsDrug==true) {
+			if(documentCheck?.CanConfirm==true) {
 				_notice="";
-				_draft.ConfirmDrug(documentCheck);
+				_draft.Confirm(documentCheck);
 			}
 		}
 
@@ -768,10 +783,10 @@ namespace OpenPmsDental {
 		#endregion What the user does
 
 		#region Closing
-		///<summary>A text that went nowhere yet is in the window, or is being written.</summary>
+		///<summary>A text that went nowhere as it stands now is in the window, or is being written.</summary>
 		public bool HasUnusedText {
 			get {
-				return _draft.State==DocumentDraftState.Writing || _draft.State==DocumentDraftState.Written;
+				return _draft.HasUnusedText;
 			}
 		}
 

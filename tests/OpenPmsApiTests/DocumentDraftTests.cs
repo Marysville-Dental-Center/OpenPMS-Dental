@@ -42,7 +42,7 @@ namespace OpenPmsApi.Tests {
 			DocumentSources documentSources=DocumentKit.GetSources(DocumentKind.VisitSummary);
 			string text=DocumentRequestText.Build(DocumentKind.VisitSummary,documentSources.Items.Reverse()).Text;
 			int indexBefore=-1;
-			foreach(string heading in new[] { "Patient: [patient]","Completed at the visit","Notes","Planned treatment","Next appointment" }) {
+			foreach(string heading in new[] { "Patient: [patient name]","Completed at the visit","Notes","Planned treatment","Next appointment" }) {
 				int index=text.IndexOf(heading,StringComparison.Ordinal);
 				Assert.IsTrue(index>indexBefore,heading);
 				indexBefore=index;
@@ -64,7 +64,7 @@ namespace OpenPmsApi.Tests {
 			documentDraft.Write("shorter,\r\n for Jane");
 			string source=rig.Fake.Get(rig.Fake.ListJobs[1].JobNum).Transcript!;
 			StringAssert.Contains(source,"not from the chart)\r\nshorter, for [patient]\r\n");
-			StringAssert.Contains(source,"[patient] came in");
+			StringAssert.Contains(source,"[patient name] came in");
 			StringAssert.Contains(source,"Mrs. [patient] agreed.");
 			AssertNoNames(source);
 			StringAssert.StartsWith(documentDraft.Main.Text,"Jane Sample's tooth 14");
@@ -113,9 +113,6 @@ namespace OpenPmsApi.Tests {
 			}
 			Assert.AreEqual(true,Run().asked);
 			Assert.IsNotNull(Run().draft.Aftercare);
-			(bool? asked,DocumentDraft draft)=Run(x => x.HasAftercare=false);
-			Assert.IsNull(asked,"an API without the feature would refuse the field");
-			Assert.IsNull(draft.Aftercare);
 			DocumentSources documentSources=DocumentKit.GetSources(DocumentKind.VisitSummary);
 			documentSources.Codes=documentSources.Codes.Where(x => x.IsDiagnostic).ToList();
 			Assert.IsNull(Run(null,documentSources).asked,"an exam needs none");
@@ -165,7 +162,7 @@ namespace OpenPmsApi.Tests {
 			DocumentSources documentSources=DocumentKit.GetSources(DocumentKind.ReferralLetter);
 			documentSources.Names.PracticePhone="";
 			documentDraft=DocumentKit.Write(rig,DocumentKind.ReferralLetter,null,documentSources);
-			Assert.AreEqual(DocumentDraftTexts.GetPlaceholderLeft("[practice phone]"),documentDraft.GetUseProblem());
+			Assert.AreEqual(DocumentDraftTexts.GetBlankLeft("[practice phone]"),documentDraft.GetUseProblem());
 			Assert.AreEqual(DocumentDraftTexts.Blank,documentDraft.GetChecks().Single(x => x.Length>0).Why);
 			documentDraft.SetMain(documentDraft.Main!.Text.Replace("[practice phone]","555-0142",StringComparison.Ordinal));
 			Assert.AreEqual("",documentDraft.GetUseProblem());
@@ -173,14 +170,14 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
-		public void AParagraph_ShowsTheWordsItRestsOn_AndOneOfNoneIsMarked() {
+		public void ASentence_ShowsTheWordsItsParagraphRestsOn_AndOneOfNoneIsMarked() {
 			DocumentDraftTextParts parts=Read(DocumentKind.ClaimNarrative,x => DocumentKit.Answer(new SpeechDraftRequest { Kind="Document",
 				Context=new SpeechDraftContext { DocumentType="ClaimNarrative" } },x),false);
 			string source=Request(DocumentKind.ClaimNarrative).Text;
 			DictationDraftSpan dictationDraftSpan=parts.Main.FindAt(3)!;
 			CollectionAssert.AreEqual(new[] { "painful on biting for 2 weeks","mesiolingual cusp broke off to the gum line","recurrent decay under it" },
 				dictationDraftSpan.Quotes.Select(x => source.Substring(x.Start,x.Length)).ToList());
-			CollectionAssert.AreEqual(new[] { DictationMark.None,DictationMark.None,DictationMark.NotFound },parts.Main.Spans.Select(x => x.Mark).ToList());
+			CollectionAssert.AreEqual(new[] { DictationMark.None,DictationMark.None,DictationMark.None,DictationMark.NotFound },parts.Main.Spans.Select(x => x.Mark).ToList());
 			Assert.AreEqual("When was the old filling placed?",parts.Main.Questions.Single());
 		}
 
@@ -202,7 +199,8 @@ namespace OpenPmsApi.Tests {
 				return DocumentKit.Document(new[] { "a\u0007\r\nb" },jsonObject);
 			});
 			Assert.AreEqual("<b>All</b> [nameF] is well.\r\nHe said \"yes\".",parts.Main.Text,"markup and fields are text");
-			Assert.AreEqual(DictationMark.TakenOut,parts.Main.Spans[0].Mark);
+			Assert.IsTrue(parts.Main.Spans.All(x => x.Mark==DictationMark.NotFound));
+			Assert.AreEqual((11,"[nameF]"),DocumentNames.GetBlanks(parts.Main.Text).Single());
 			Assert.AreEqual("a b",parts.Main.Questions[0]);
 			//Aftercare nobody asked for, or in another document, never stands in the text.
 			foreach((DocumentKind documentKind,bool isAsked) in new[] { (DocumentKind.VisitSummary,false),(DocumentKind.ReferralLetter,true) }) {
@@ -233,22 +231,22 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
-		public void DrugsAndDosesNotInTheNotes_AreTakenOutOrConfirmed_OneByOne() {
+		public void MedicinesDosesAndTimes_AreTakenOutOrConfirmed_OneByOne() {
 			using DictationRig rig=new DictationRig();
 			DocumentDraft documentDraft=DocumentKit.Write(rig,DocumentKind.VisitSummary);
 			documentDraft.TickAftercare(true);
-			Assert.AreEqual(0,documentDraft.GetChecks().Count(x => x.IsDrug),"ibuprofen 400 mg is in the notes");
+			Assert.AreEqual(0,documentDraft.GetChecks().Count(x => x.IsDrug),"ibuprofen 400 mg is in the notes, and nothing of a medicine in the aftercare");
 			documentDraft.SetAftercare(documentDraft.Aftercare!.Text+" Take Ibuprofen 800 mg and acetaminophen. Zorvolex is for later, or two tablets of moxicillin.");
-			CollectionAssert.AreEqual(new[] { "800 mg","acetaminophen","Zorvolex","two tablets","moxicillin" },documentDraft.GetChecks().Select(x => x.What).ToList());
-			Assert.AreEqual(DocumentDraftTexts.GetDrugsLeft(5),documentDraft.GetUseProblem());
+			CollectionAssert.AreEqual(new[] { "Ibuprofen","800 mg","acetaminophen","Zorvolex","two tablets","moxicillin" },documentDraft.GetChecks().Select(x => x.What).ToList());
+			Assert.AreEqual(DocumentDraftTexts.GetDrugsLeft(6),documentDraft.GetUseProblem());
 			foreach(DocumentCheck documentCheck in documentDraft.GetChecks()) {
-				Assert.IsTrue(documentCheck.IsInAftercare && documentCheck.Why==DocumentDraftTexts.Drug);
+				Assert.IsTrue(documentCheck.IsInAftercare && documentCheck.Why==DocumentDraftTexts.MedicineInAftercare);
 				Assert.AreEqual(documentCheck.What,documentDraft.Aftercare.Text.Substring(documentCheck.Start,documentCheck.Length));
 			}
-			documentDraft.ConfirmDrug(documentDraft.GetChecks()[0]);
-			Assert.AreEqual(4,documentDraft.GetChecks().Count);
-			documentDraft.SetAftercare(documentDraft.Aftercare.Text+" Then 800 mg again.");
-			Assert.AreEqual(5,documentDraft.GetChecks().Count,"another place is another question");
+			documentDraft.Confirm(documentDraft.GetChecks()[1]);
+			Assert.AreEqual(5,documentDraft.GetChecks().Count);
+			documentDraft.SetAftercare(documentDraft.Aftercare.Text+" Then ibuprofen 800 mg again.");
+			Assert.AreEqual(7,documentDraft.GetChecks().Count,"another place is another question");
 			documentDraft.SetAftercare("Rest.");
 			Assert.AreEqual("",documentDraft.GetUseProblem());
 			documentDraft.SetMain(documentDraft.Main!.Text+" Your amoxicillin is at the pharmacy.");
@@ -257,14 +255,31 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
-		public void AftercareCheck_KnowsDoses_AndLeavesTheRestAlone() {
+		public void AftercareCheck_KnowsDosesAndTimes_AndLeavesTheRestAlone() {
 			AftercareCheck aftercareCheck=new AftercareCheck(Array.Empty<string>());
-			List<string> Find(string text) {
-				return aftercareCheck.Find(text,"",Array.Empty<string>()).Select(x => x.Text).ToList();
+			void Find(string text,string expected) {
+				Assert.AreEqual(expected,string.Join("|",aftercareCheck.FindAll(text).Select(x => x.Text)),text);
 			}
-			CollectionAssert.AreEqual(new[] { "0.12%","chlorhexidine","15 ml","one to two pills","500mg" },Find("Rinse with 0.12% chlorhexidine, 15 ml. Take one to two pills of 500mg."));
-			CollectionAssert.AreEqual(Array.Empty<string>(),Find("Bite on gauze for 30 to 45 minutes. Rinse 3 times a day with warm salt water, brush for 2 minutes, wear the guard at night. "
-				+"Call 555-0142. Tooth 14, grade 2. Medicine your physician gave you: go on as before."));
+			Find("Rinse with 0.12% chlorhexidine, 15 ml. Take one to two pills of 500mg.","0.12%|chlorhexidine|15 ml|one to two pills|500mg");
+			Find("Take eight hundred milligrams of ibuprofen three times a day.","eight hundred milligrams|ibuprofen|three times a day");
+			Find("Take one (1) tablet q6h for 3 days, or ibuprofen 800.","one (1) tablet|q6h|3 days|ibuprofen|800");
+			Find("Take half a tablet twice a day. Every 8 hours at most.","half a tablet|twice a day|Every 8 hours");
+			Find("Take the antibiotic until it is gone. Use .5 mg at bedtime.","antibiotic|until it is gone|.5 mg|at bedtime");
+			Find("Amoxicillin 500 mg t.i.d. \u00D7 7 days.","Amoxicillin|500 mg|t.i.d|7 days");
+			Find("Bite on gauze for 30 to 45 minutes. Rinse 3 times a day with warm salt water, brush for 2 minutes, wear the guard at night. "
+				+"Call 555-0142. Tooth 14, grade 2. Medicine your physician gave you: go on as before.","");
+			Find("Take it easy for 2 days. It can take 2 weeks to heal. The stitches are taken out in 7 days. Take small bites for a week.","");
+		}
+
+		[TestMethod]
+		public void AHostileText_IsCheckedInATime() {
+			AftercareCheck aftercareCheck=new AftercareCheck(Array.Empty<string>());
+			foreach(string word in new[] { "1 ","one ","a ","take ","ibuprofen ","1 to ","every ","(1) ","until x ","1-" }) {
+				string text=string.Concat(Enumerable.Repeat(word,DictationDraftReader.MaxText/word.Length));
+				System.Diagnostics.Stopwatch stopwatch=System.Diagnostics.Stopwatch.StartNew();
+				aftercareCheck.FindNew(text,text);
+				Assert.IsTrue(stopwatch.Elapsed<TimeSpan.FromSeconds(5),word+": "+stopwatch.Elapsed);
+			}
 		}
 
 		[TestMethod]
@@ -276,9 +291,11 @@ namespace OpenPmsApi.Tests {
 			Assert.IsNull((bool?)JsonNode.Parse(rig.Fake.ListDraftBodies.Single())!["Context"]!["Aftercare"],"the model's is not asked for");
 			Assert.IsTrue(documentDraft.IsAftercareOwn);
 			Assert.AreEqual("Keep the gauze in for 45 minutes. Take paracetamol 500 mg if you need it.",documentDraft.Aftercare!.Text);
-			Assert.AreEqual(DocumentDraftTexts.AftercareUnticked,documentDraft.GetUseProblem(),"still read and ticked; its drug was confirmed when it was kept");
-			documentDraft.SetAftercare(documentDraft.Aftercare.Text+" Or 1000 mg.");
-			Assert.AreEqual("1000 mg",documentDraft.GetChecks().Single(x => x.IsDrug).What);
+			CollectionAssert.AreEqual(new[] { "paracetamol","500 mg" },documentDraft.GetChecks().Select(x => x.What).ToList(),"one kept before medicines were refused is asked about like any other");
+			foreach(DocumentCheck documentCheck in documentDraft.GetChecks()) {
+				documentDraft.Confirm(documentCheck);
+			}
+			Assert.AreEqual(DocumentDraftTexts.AftercareUnticked,documentDraft.GetUseProblem(),"still read and ticked");
 			documentDraft.SetOwnAftercareWanted(false);
 			documentDraft.Write();
 			Assert.IsFalse(documentDraft.IsAftercareOwn);
@@ -322,6 +339,7 @@ namespace OpenPmsApi.Tests {
 			CollectionAssert.AreEqual(new[] { extraction,filling },AftercareTexts.Choose(new[] { filling,extraction },new[] { 12L,13L }));
 			Assert.AreEqual(0,AftercareTexts.Choose(new[] { both },new[] { 12L }).Count);
 			StringAssert.Contains(AftercareTexts.GetProblem(new AftercareText(new[] { 12L },new string('a',ForkSettings.VALUE_LENGTH_MAX))),"too long to keep");
+			StringAssert.Contains(AftercareTexts.GetProblem(new AftercareText(new[] { 12L },"Take ibuprofen 400 mg.")),"\"ibuprofen\", \"400 mg\"");
 			Assert.IsTrue(AftercareTexts.IsKey("VisitAftercare12"));
 			Assert.IsFalse(AftercareTexts.IsKey("VisitAftercareSetup"));
 			ForkSettingChange forkSettingChange=new ForkSettingChange("VisitAftercare12",null,"Rest today.");
@@ -419,6 +437,7 @@ namespace OpenPmsApi.Tests {
 				hostRig.Rig.Fake.Add(DictationRig.UserNum,"Ready",x => x.Kind="Document");
 				hostRig.Host.Start();
 				Assert.IsTrue(hostRig.Host.AreDocumentsShown);
+				Assert.AreEqual("",hostRig.Host.VisitSummaryProblem);
 				Assert.AreEqual("Dictations",hostRig.Desk.Toolbar,"no dictation waits");
 				DocumentDraftOptions documentDraftOptions=hostRig.Host.MakeDocumentOptions(DocumentKind.VisitSummary,DictationRig.PatNum)!;
 				Assert.IsTrue(documentDraftOptions.HasAftercare);
@@ -428,6 +447,12 @@ namespace OpenPmsApi.Tests {
 				hostRig.Host.Stop();
 				Assert.IsFalse(hostRig.Host.AreDocumentsShown);
 				Assert.IsNull(hostRig.Host.MakeDocumentOptions(DocumentKind.VisitSummary,DictationRig.PatNum),"nobody is signed in");
+			}
+			using(DictationHostRig hostRig=new DictationHostRig()) {
+				hostRig.Setup=SpeechSetup.ForTests(hostRig.Rig.MakeFolder(),areDraftsOn:true,hasAftercare:false);
+				hostRig.Host.Start();
+				Assert.IsTrue(hostRig.Host.AreDocumentsShown,"the narrative and the letter");
+				Assert.AreEqual(DocumentDraftTexts.SummaryNeedsNewerApi,hostRig.Host.VisitSummaryProblem);
 			}
 		}
 

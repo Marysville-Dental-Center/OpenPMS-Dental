@@ -89,6 +89,14 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		internal void Edit(string text) {
 			_dictationDraftText.Edit(text);
 		}
+
+		internal DictationDraftTextKept GetKept() {
+			return _dictationDraftText.GetKept();
+		}
+
+		internal void Restore(DictationDraftTextKept dictationDraftTextKept) {
+			_dictationDraftText.Restore(dictationDraftTextKept);
+		}
 	}
 
 	///<summary>What goes into the visit's group note: words, and which job they are from. Immutable.</summary>
@@ -108,12 +116,12 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		}
 	}
 
-	///<summary>The reviewer's changes, for the next window of the same recording when this one closes without its user. In memory alone. The ticks are not
-	///kept: each section is looked at again.</summary>
+	///<summary>The reviewer's changes with the marks of what they did not change, for the next window of the same recording when this one closes without its
+	///user. In memory alone. The ticks are not kept: each section is looked at again.</summary>
 	public sealed class VisitNoteKept {
 		internal long JobNum;
-		internal readonly Dictionary<VisitSectionKind,(string textMade,string text,bool isLeftOut)> DictSections=
-			new Dictionary<VisitSectionKind,(string textMade,string text,bool isLeftOut)>();
+		internal readonly Dictionary<VisitSectionKind,(string textMade,DictationDraftTextKept text,bool isLeftOut)> DictSections=
+			new Dictionary<VisitSectionKind,(string textMade,DictationDraftTextKept text,bool isLeftOut)>();
 	}
 
 	public sealed class VisitNoteOptions {
@@ -300,7 +308,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public VisitNoteKept GetKept() {
 			VisitNoteKept visitNoteKept=new VisitNoteKept { JobNum=_speechJob.JobNum };
 			foreach(VisitNoteSection visitNoteSection in _listSections) {
-				visitNoteKept.DictSections[visitNoteSection.Kind]=(visitNoteSection.TextMade,visitNoteSection.Text,visitNoteSection.State==VisitSectionState.LeftOut);
+				visitNoteKept.DictSections[visitNoteSection.Kind]=(visitNoteSection.TextMade,visitNoteSection.GetKept(),visitNoteSection.State==VisitSectionState.LeftOut);
 			}
 			return visitNoteKept;
 		}
@@ -339,12 +347,12 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		///<summary>The changes of an earlier window, where the note is still the one they were made in.</summary>
 		private void PutKept() {
 			foreach(VisitNoteSection visitNoteSection in _listSections) {
-				if(_visitNoteKept==null || !_visitNoteKept.DictSections.TryGetValue(visitNoteSection.Kind,out (string textMade,string text,bool isLeftOut) kept)
+				if(_visitNoteKept==null || !_visitNoteKept.DictSections.TryGetValue(visitNoteSection.Kind,out (string textMade,DictationDraftTextKept text,bool isLeftOut) kept)
 					|| kept.textMade!=visitNoteSection.TextMade)
 				{
 					continue;
 				}
-				visitNoteSection.Edit(kept.text);
+				visitNoteSection.Restore(kept.text);
 				visitNoteSection.State=kept.isLeftOut ? VisitSectionState.LeftOut : VisitSectionState.Open;
 			}
 		}

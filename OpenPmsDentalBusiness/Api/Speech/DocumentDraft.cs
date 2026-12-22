@@ -2,8 +2,9 @@
 // what it is written from (read off the UI thread, ticked by the user), the draft of the practice's OpenPMS API (a job of kind Document and its draft),
 // the user's corrections, what is still to check, and whether it may go out. Nothing here saves, prints or sends anything. Each Write is a job of its
 // own; the one before is closed when the new draft is there, so a draft that fails leaves the text before it. A job is closed whatever happens: used
-// (accepted), or thrown away, also when its answer comes after nobody waits for it. Aftercare stands apart, with its tick; a drug or dose that is not in
-// the sources is found again after every change. Every public member is called on the UI thread, and Changed comes on it. Nothing here logs a text.
+// (accepted), or thrown away, also when its answer comes after nobody waits for it, or does not come at all. Aftercare stands apart, with its tick; what
+// is to check (sentences not found, anything in brackets, medicines with their doses and times) is found again after every change. Every public member is
+// called on the UI thread, and Changed comes on it. Nothing here logs a text.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -24,25 +25,51 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		Written,
 	}
 
+	public enum DocumentCheckKind {
+		///<summary>A sentence whose paragraph is not found in what the document was written from: right as it stands (Confirm), written anew, or taken out.</summary>
+		NotFound,
+		///<summary>Something in brackets: written in or taken out before the text goes anywhere.</summary>
+		Blank,
+		///<summary>A medicine, a dose, or how often or how long: confirmed or taken out before a summary goes anywhere.</summary>
+		Medicine,
+		///<summary>What the draft asks; it is about no place.</summary>
+		Question,
+	}
+
 	///<summary>A line of what to check.</summary>
 	public sealed class DocumentCheck {
+		public DocumentCheckKind Kind { get; }
 		public string What { get; }
 		public string Why { get; }
 		///<summary>In the aftercare; else in the document's own text.</summary>
 		public bool IsInAftercare { get; }
 		public int Start { get; }
-		///<summary>0 for a question, which is about no place.</summary>
+		///<summary>0 for a question.</summary>
 		public int Length { get; }
-		///<summary>A drug or dose, which is taken out or confirmed before the text goes out.</summary>
-		public bool IsDrug { get; }
+		///<summary>Of a medicine: what a confirmation is for (AftercareFinding.Key).</summary>
+		internal string Key { get; }
 
-		public DocumentCheck(string what,string why,bool isInAftercare,int start,int length,bool isDrug) {
+		public DocumentCheck(DocumentCheckKind documentCheckKind,string what,string why,bool isInAftercare=false,int start=0,int length=0,string key="") {
+			Kind=documentCheckKind;
 			What=what;
 			Why=why;
 			IsInAftercare=isInAftercare;
 			Start=start;
 			Length=length;
-			IsDrug=isDrug;
+			Key=key;
+		}
+
+		public bool IsDrug {
+			get {
+				return Kind==DocumentCheckKind.Medicine;
+			}
+		}
+
+		///<summary>A person can say that it is right as it stands.</summary>
+		public bool CanConfirm {
+			get {
+				return Kind==DocumentCheckKind.NotFound || Kind==DocumentCheckKind.Medicine;
+			}
 		}
 	}
 
@@ -61,10 +88,14 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public Action<IReadOnlyCollection<long>> ActionForgetAftercare { get; set; }=x => { };
 		///<summary>Of a visit summary: its day, default for the last one.</summary>
 		public DateTime DateVisit { get; set; }
-		///<summary>The API marks general aftercare (Feature Aftercare).</summary>
+		///<summary>The API marks general aftercare (Feature Aftercare). An older one writes it into the text like the rest, so no visit summary is written with it.
+		///</summary>
 		public bool HasAftercare { get; set; }
 		///<summary>Closes a job, as used (true) or thrown away, now or when the API answers again; never throws. On any thread.</summary>
 		public Action<long,bool> ActionCloseJob { get; set; }=(x,y) => { };
+		///<summary>No answer came to a new job, which the API may have all the same, with the text in it: finds it by this number (SpeechClient.KeyDocumentId of
+		///its place) and throws it away, now or later; never throws. In the background.</summary>
+		public Action<long> ActionCloseUnanswered { get; set; }=x => { };
 		public Action<Action> ActionBackground { get; set; }=x => System.Threading.Tasks.Task.Run(x);
 		public Action<Action> ActionInvoke { get; set; }=x => x();
 		public Action<string> ActionLog { get; set; }=ApiLog.Write;
@@ -80,13 +111,15 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		private readonly DocumentDraftOptions _options;
 		private DocumentSources _documentSources=new DocumentSources();
 		private AftercareCheck _aftercareCheck=new AftercareCheck(Array.Empty<string>());
-		private readonly List<string> _listDrugsConfirmed=new List<string>();
+		///<summary>The medicines, doses and times the user confirmed: where, and which (AftercareFinding.Key). Each lets one such place pass.</summary>
+		private readonly List<(bool isInAftercare,string key)> _listDrugsConfirmed=new List<(bool isInAftercare,string key)>();
 		///<summary>What the text on the screen was written from; null before the first draft.</summary>
 		private DocumentRequestText? _requestWritten;
 		///<summary>The request under way; an answer to another is dropped.</summary>
 		private CancellationTokenSource? _cancellationTokenSource;
 		private long _jobNum;
 		private string _textUsed="";
+		private DateTime _dateVisitOpened;
 		private bool _isAskedOnUse;
 		private bool _isClosed;
 
@@ -103,6 +136,17 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			get {
 				return _options.Kind;
 			}
+		}
+
+		public long PatNum {
+			get {
+				return _options.PatNum;
+			}
+		}
+
+		///<summary>Of a visit summary: whether it is this day's, default for the patient's last visit (which one is not known while the chart is read).</summary>
+		public bool IsOfVisit(DateTime dateVisit) {
+			return dateVisit!=default ? DateVisit==dateVisit.Date : DateVisit==default || DateVisit==Visits.FirstOrDefault();
 		}
 
 		public DocumentDraftState State { get; private set; }=DocumentDraftState.Reading;
@@ -146,6 +190,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			},(isRead,read) => {
 				Visits=isRead ? read.Item1 : new List<DateTime>();
 				DateVisit=dateVisit;
+				_dateVisitOpened=dateVisit;
 				Show(isRead,read.Item2);
 			});
 		}
@@ -235,6 +280,9 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			if(State==DocumentDraftState.ReadFailed) {
 				return DocumentDraftTexts.ReadFailed;
 			}
+			if(Kind==DocumentKind.VisitSummary && !_options.HasAftercare) {
+				return DocumentDraftTexts.SummaryNeedsNewerApi;
+			}
 			if(Kind==DocumentKind.VisitSummary && Codes.Count==0) {
 				return DocumentDraftTexts.NothingCompleted;
 			}
@@ -269,7 +317,9 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			if(documentRequestText.Text.Length>DocumentRequestText.MaxLength) {//the draft before does not fit any more: the line alone
 				documentRequestText=Build(Names.TakeOut(change));
 			}
-			bool isAftercareAsked=Kind==DocumentKind.VisitSummary && _options.HasAftercare && !IsOwnAftercareWanted && Codes.Any(x => !x.IsDiagnostic);
+			bool isAftercareAsked=Kind==DocumentKind.VisitSummary && !IsOwnAftercareWanted && Codes.Any(x => !x.IsDiagnostic);
+			//Another day chosen in the window: the appointment it was opened from is not this visit's.
+			long aptNum=Kind==DocumentKind.VisitSummary && DateVisit!=_dateVisitOpened ? 0 : _options.AptNum;
 			string textAftercareOwn=IsOwnAftercareWanted ? string.Join(DocumentDraftReader.BetweenParagraphs,_documentSources.AftercareTexts.Select(x => x.Text)) : "";
 			State=DocumentDraftState.Writing;
 			Problem="";
@@ -277,7 +327,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			_cancellationTokenSource=cancellationTokenSource;
 			Changed?.Invoke();
 			_options.ActionBackground(() => {
-				Made made=Make(documentRequestText,isAftercareAsked,cancellationTokenSource.Token);
+				Made made=Make(documentRequestText,aptNum,isAftercareAsked,cancellationTokenSource.Token);
 				_options.ActionInvoke(() => {
 					if(!ReferenceEquals(_cancellationTokenSource,cancellationTokenSource)) {
 						CloseJob(made.JobNum,isUsed:false);//nobody waits for it any more
@@ -307,13 +357,26 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		}
 
 		///<summary>In the background: the job, its draft, and the draft's text. A job whose draft came to nothing is thrown away at once.</summary>
-		private Made Make(DocumentRequestText documentRequestText,bool isAftercareAsked,CancellationToken cancellationToken) {
+		private Made Make(DocumentRequestText documentRequestText,long aptNum,bool isAftercareAsked,CancellationToken cancellationToken) {
 			long jobNum=0;
+			long documentId=SpeechClient.MakeDocumentId();
+			bool isRefused=false;
 			string problem;
 			try {
-				SpeechJob speechJob=_options.Client.CreateJob(new SpeechJobCreate { Kind=SpeechClient.KindDocument,PatNum=_options.PatNum,
-					AptNum=_options.AptNum==0 ? (long?)null : _options.AptNum,Place=_options.Place,SourceText=documentRequestText.Text },Guid.NewGuid().ToString("N"));
-				jobNum=speechJob.JobNum;
+				try {
+					SpeechJob speechJob=_options.Client.CreateJob(new SpeechJobCreate { Kind=SpeechClient.KindDocument,PatNum=_options.PatNum,
+						AptNum=aptNum==0 ? (long?)null : aptNum,Place=SpeechClient.WithDocumentId(_options.Place,documentId),SourceText=documentRequestText.Text },Guid.NewGuid().ToString("N"));
+					jobNum=speechJob.JobNum;
+				}
+				catch(ApiException ex) when(ex.Status>=400 && ex.Status<500) {
+					isRefused=true;//no job was made
+					throw;
+				}
+				finally {
+					if(jobNum==0 && !isRefused) {
+						_options.ActionCloseUnanswered(documentId);
+					}
+				}
 				cancellationToken.ThrowIfCancellationRequested();
 				SpeechDraft speechDraft=_options.Client.CreateDraft(jobNum,DocumentDraftReader.KindDocument,new SpeechDraftContext {
 					ToothNumbering=DictationDraftRequest.GetNumbering(_documentSources.ToothNumbering),DocumentType=GetDocumentType(Kind),
@@ -425,7 +488,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			Changed?.Invoke();
 		}
 
-		///<summary>What to check in the text's order: its marks, then drugs and doses, then the aftercare's, then the questions.</summary>
+		///<summary>What to check in the text's order: sentences not found, then blanks, then medicines; then the aftercare's; then the questions.</summary>
 		public List<DocumentCheck> GetChecks() {
 			List<DocumentCheck> listChecks=new List<DocumentCheck>();
 			if(Main==null) {
@@ -433,45 +496,51 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			}
 			listChecks.AddRange(GetMarks(Main,false));
 			if(Kind==DocumentKind.VisitSummary) {
-				List<string> listConfirmed=_listDrugsConfirmed.ToList();
-				listChecks.AddRange(GetDrugs(Main,false,listConfirmed));
+				listChecks.AddRange(GetMedicines(Main,false));
 				if(Aftercare!=null) {
 					listChecks.AddRange(GetMarks(Aftercare,true));
-					listChecks.AddRange(GetDrugs(Aftercare,true,listConfirmed));
+					listChecks.AddRange(GetMedicines(Aftercare,true));
 				}
 			}
-			listChecks.AddRange(Main.Questions.Select(x => new DocumentCheck(x,DocumentDraftTexts.Question,false,0,0,false)));
+			listChecks.AddRange(Main.Questions.Select(x => new DocumentCheck(DocumentCheckKind.Question,x,DocumentDraftTexts.Question)));
 			return listChecks;
 		}
 
 		private static IEnumerable<DocumentCheck> GetMarks(DictationDraftText dictationDraftText,bool isInAftercare) {
-			return dictationDraftText.GetMarked().Where(x => x.Length>0).Select(x => new DocumentCheck(x.What,DocumentDraftTexts.GetWhy(x.Mark),isInAftercare,x.Start,
-				x.Length,false));
+			return dictationDraftText.GetMarked().Where(x => x.Length>0)
+				.Select(x => new DocumentCheck(DocumentCheckKind.NotFound,x.What,DocumentDraftTexts.NotFound,isInAftercare,x.Start,x.Length))
+				.Concat(DocumentNames.GetBlanks(dictationDraftText.Text).Select(x => new DocumentCheck(DocumentCheckKind.Blank,x.text,DocumentDraftTexts.GetWhyBlank(x.text),
+					isInAftercare,x.start,x.text.Length)));
 		}
 
-		///<summary>listConfirmed: what the texts before did not use up.</summary>
-		private List<DocumentCheck> GetDrugs(DictationDraftText dictationDraftText,bool isInAftercare,List<string> listConfirmed) {
-			string textSources=(_requestWritten??Build()).TextChart;
-			if(isInAftercare && IsAftercareOwn) {
-				textSources+="\r\n"+dictationDraftText.TextMade;//what the practice keeps as its own was confirmed when it was kept
-			}
-			List<AftercareFinding> listAll=_aftercareCheck.Find(dictationDraftText.Text,textSources,Array.Empty<string>());
-			List<AftercareFinding> listLeft=_aftercareCheck.Find(dictationDraftText.Text,textSources,listConfirmed);
-			foreach(AftercareFinding aftercareFinding in listAll.Where(x => !listLeft.Any(y => y.Start==x.Start))) {
-				listConfirmed.Remove(aftercareFinding.Text);
-			}
-			return listLeft.Select(x => new DocumentCheck(x.Text,DocumentDraftTexts.Drug,isInAftercare,x.Start,x.Length,true)).ToList();
+		///<summary>In aftercare every one, the practice's own text's too; in the summary those whose phrase is not in what it was written from.</summary>
+		private IEnumerable<DocumentCheck> GetMedicines(DictationDraftText dictationDraftText,bool isInAftercare) {
+			List<AftercareFinding> listFindings=isInAftercare ? _aftercareCheck.FindAll(dictationDraftText.Text)
+				: _aftercareCheck.FindNew(dictationDraftText.Text,(_requestWritten??Build()).TextChart);
+			List<(bool isInAftercare,string key)> listConfirmed=_listDrugsConfirmed.ToList();
+			return listFindings.Where(x => !listConfirmed.Remove((isInAftercare,x.Key))).Select(x => new DocumentCheck(DocumentCheckKind.Medicine,x.Text,
+				isInAftercare ? DocumentDraftTexts.MedicineInAftercare : DocumentDraftTexts.Medicine,isInAftercare,x.Start,x.Length,x.Key)).ToList();
 		}
 
-		///<summary>The user says this drug or dose is right.</summary>
-		public void ConfirmDrug(DocumentCheck documentCheck) {
-			if(documentCheck.IsDrug && State==DocumentDraftState.Written) {
-				_listDrugsConfirmed.Add(documentCheck.What);
-				Changed?.Invoke();
+		///<summary>The user says that this is right as it stands: a medicine, a dose or a time, or a sentence that was not found.</summary>
+		public void Confirm(DocumentCheck documentCheck) {
+			if(!documentCheck.CanConfirm || State!=DocumentDraftState.Written) {
+				return;
 			}
+			if(documentCheck.IsDrug) {
+				_listDrugsConfirmed.Add((documentCheck.IsInAftercare,documentCheck.Key));
+			}
+			else {
+				DictationDraftText? dictationDraftText=documentCheck.IsInAftercare ? Aftercare : Main;
+				DictationDraftSpan? dictationDraftSpan=dictationDraftText?.GetMarked().FirstOrDefault(x => x.Start==documentCheck.Start && x.Length==documentCheck.Length);
+				if(dictationDraftSpan!=null) {
+					dictationDraftText!.Confirm(dictationDraftSpan);
+				}
+			}
+			Changed?.Invoke();
 		}
 
-		///<summary>The words a paragraph rests on, for the place the cursor is at; null where there is none.</summary>
+		///<summary>The words a sentence's paragraph rests on, for the place the cursor is at; null where there is none.</summary>
 		public DictationDraftSpan? FindAt(int index) {
 			return Main?.FindAt(index);
 		}
@@ -492,10 +561,9 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			if(State!=DocumentDraftState.Written || text=="") {
 				return DocumentDraftTexts.NoText;
 			}
-			string? placeholder=new[] { DocumentNames.Patient,DocumentNames.Doctor,DocumentNames.Practice,DocumentNames.Phone,"[provider]","[phone]" }
-				.FirstOrDefault(x => text.Contains(x,StringComparison.OrdinalIgnoreCase));
-			if(placeholder!=null) {
-				return DocumentDraftTexts.GetPlaceholderLeft(placeholder);
+			List<(int start,string text)> listBlanks=DocumentNames.GetBlanks(text);
+			if(listBlanks.Count>0) {
+				return DocumentDraftTexts.GetBlankLeft(listBlanks[0].text);
 			}
 			int countDrugs=GetChecks().Count(x => x.IsDrug);
 			if(countDrugs>0) {
@@ -504,9 +572,9 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			return Aftercare!=null && !IsAftercareTicked ? DocumentDraftTexts.AftercareUnticked : "";
 		}
 
-		///<summary>Using it with paragraphs still marked: what to ask, once for each draft; "" to go on.</summary>
+		///<summary>Using it with sentences still marked: what to ask, once for each draft; "" to go on.</summary>
 		public string TakeAskOnUse() {
-			int count=_isAskedOnUse ? 0 : GetChecks().Count(x => !x.IsDrug && x.Length>0);
+			int count=_isAskedOnUse ? 0 : GetChecks().Count(x => x.Kind==DocumentCheckKind.NotFound);
 			if(count==0) {
 				return "";
 			}
@@ -518,6 +586,14 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public bool IsCorrected {
 			get {
 				return Main!=null && (Main.Text!=Main.TextMade || (Aftercare!=null && Aftercare.Text!=Aftercare.TextMade));
+			}
+		}
+
+		///<summary>There is a text, or one is being written, that went nowhere as it stands now: Edit Claim is not saved under it. One that was copied or attached
+		///holds nothing up until it is changed.</summary>
+		public bool HasUnusedText {
+			get {
+				return State==DocumentDraftState.Writing || (State==DocumentDraftState.Written && GetText()!="" && GetText()!=_textUsed);
 			}
 		}
 
@@ -539,9 +615,9 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 				return DocumentDraftTexts.AftercareUnticked;
 			}
 			string text=DictationInsertion.Clean(Aftercare.Text).Trim();
-			int countDrugs=GetChecks().Count(x => x.IsDrug && x.IsInAftercare);
-			if(countDrugs>0) {
-				return DocumentDraftTexts.GetDrugsLeft(countDrugs);
+			List<AftercareFinding> listFindings=_aftercareCheck.FindAll(text);
+			if(listFindings.Count>0) {//one patient's medicine is no advice for the next, whoever confirmed it for this one
+				return DocumentDraftTexts.GetKeepNamesMedicine(listFindings.Select(x => x.Text));
 			}
 			if(DocumentNames.HasBlank(text)) {
 				return DocumentDraftTexts.Blank+".";

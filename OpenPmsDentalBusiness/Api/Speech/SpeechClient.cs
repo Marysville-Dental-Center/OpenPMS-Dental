@@ -12,6 +12,9 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Threading;
 using OpenPmsDentalBusiness.Speech.Readers;
 
@@ -55,6 +58,9 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public const string KindTemplate="Template";
 		///<summary>A document written from the chart's texts (SCRIBE-7): a job with no recording, Ready at once.</summary>
 		public const string KindDocument="Document";
+		///<summary>Of a document's place: a random number by which its job is found again when the answer to its creation was lost. It says nothing by itself.
+		///</summary>
+		public const string KeyDocumentId="DocumentId";
 		///<summary>General aftercare in a patient's visit summary, on ResourceJobs.</summary>
 		public const string FeatureAftercare="Aftercare";
 		///<summary>SCRIBE-2b: an exam in one recording, read by the program into the tooth chart's list.</summary>
@@ -112,6 +118,24 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		///<summary>Sends a recording already in the dictation folder, or a document's texts. idempotencyKey: one per recording, so a retry replays the first answer.</summary>
 		public SpeechJob CreateJob(SpeechJobCreate speechJobCreate,string idempotencyKey) {
 			return _funcSession().Send<SpeechJob>(new ApiCall(ApiOperations.CreateSpeechJob) { Body=speechJobCreate,IdempotencyKey=idempotencyKey }).Value!;
+		}
+
+		public static long MakeDocumentId() {
+			return (long)(BitConverter.ToUInt64(RandomNumberGenerator.GetBytes(8))>>1)|1;//never 0, and positive
+		}
+
+		///<summary>A document's place with its number.</summary>
+		public static SpeechPlace WithDocumentId(SpeechPlace speechPlace,long documentId) {
+			JsonObject jsonObjectKeys=speechPlace.Keys?.ValueKind==JsonValueKind.Object ? JsonObject.Create(speechPlace.Keys.Value)! : new JsonObject();
+			jsonObjectKeys[KeyDocumentId]=documentId;
+			return new SpeechPlace { Window=speechPlace.Window,Field=speechPlace.Field,Keys=JsonSerializer.SerializeToElement(jsonObjectKeys) };
+		}
+
+		///<summary>0 for a job that is no document's, or of an earlier version of the program.</summary>
+		public static long GetDocumentId(SpeechJob speechJob) {
+			return speechJob.Kind==KindDocument && speechJob.Place?.Keys?.ValueKind==JsonValueKind.Object
+				&& speechJob.Place.Keys.Value.TryGetProperty(KeyDocumentId,out JsonElement jsonElement) && jsonElement.ValueKind==JsonValueKind.Number
+				&& jsonElement.TryGetInt64(out long documentId) ? documentId : 0;
 		}
 
 		///<summary>Sends a Failed job for transcription again.</summary>

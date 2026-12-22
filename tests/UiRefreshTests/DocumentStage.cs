@@ -18,9 +18,10 @@ namespace UiRefreshTests {
 		private readonly DictationHost _dictationHost;
 		public DocumentWindows Windows { get; }
 
-		public DocumentStage(Form formMain,bool areDraftsOn=true) {
+		///<summary>hasAftercare false: an OpenPMS API of before Feature Aftercare.</summary>
+		public DocumentStage(Form formMain,bool areDraftsOn=true,bool hasAftercare=true) {
 			SpeechSetup speechSetup=SpeechSetup.ForTests(DictationFolder.ForTests(@"\\files.example.com\dictation"),hasTranscriber:false,hasDevices:false,
-				areDraftsOn:areDraftsOn,hasAftercare:true);
+				areDraftsOn:areDraftsOn,hasAftercare:hasAftercare);
 			Func<ApiSession> funcSession=() => throw new InvalidOperationException("There is no API here.");
 			_dictationHost=new DictationHost(new DictationHostParts(() => funcSession,new DictationRecords(),_perioVoiceStage,_perioVoiceStage,
 				() => throw new InvalidOperationException("Nothing is recorded here."),(x,y) => speechSetup,
@@ -30,6 +31,11 @@ namespace UiRefreshTests {
 			},_perioVoiceStage);
 			Windows=new DocumentWindows(_dictationHost,formMain);
 			_dictationHost.Start();
+		}
+
+		///<summary>The open summary of a visit, null for none.</summary>
+		public FrmDocumentDraft? FindVisitSummary(long patNum,DateTime dateVisit) {
+			return _dictationHost.FindVisitSummary(patNum,dateVisit);
 		}
 
 		///<summary>The document's window as if this draft had come back.</summary>

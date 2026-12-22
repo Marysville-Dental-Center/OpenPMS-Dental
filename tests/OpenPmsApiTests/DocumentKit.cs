@@ -74,24 +74,24 @@ namespace OpenPmsApi.Tests {
 			switch(speechDraftRequest.Context!.DocumentType) {
 				case "ClaimNarrative":
 					if(source.Contains("What to change",StringComparison.Ordinal)) {
-						return Document(Array.Empty<string>(),DraftKit.Sentence(source,"[patient]'s tooth 14 lost its mesiolingual cusp to the gum line, with recurrent decay under an old large amalgam. "
+						return Document(Array.Empty<string>(),DraftKit.Sentence(source,"[patient name]'s tooth 14 lost its mesiolingual cusp to the gum line, with recurrent decay under an old large amalgam. "
 							+"A buildup and a ceramic crown were needed.","mesiolingual cusp broke off to the gum line","recurrent decay under it"));
 					}
 					return Document(new[] { "When was the old filling placed?" },
-						DraftKit.Sentence(source,"[patient] came in with pain on biting on tooth 14 for 2 weeks. The mesiolingual cusp had broken off to the gum line, and there was recurrent decay under an old large amalgam.",
+						DraftKit.Sentence(source,"[patient name] came in with pain on biting on tooth 14 for 2 weeks. The mesiolingual cusp had broken off to the gum line, and there was recurrent decay under an old large amalgam.",
 							"painful on biting for 2 weeks","mesiolingual cusp broke off to the gum line","recurrent decay under it"),
 						DraftKit.Sentence(source,"Less than half of the crown was left after the decay was removed, so a buildup was needed to hold the ceramic crown.","Less than half of the crown was left after the decay was removed"),
 						DraftKit.Sentence(source,"The X-ray shows no other problem with the root."));
 				case "ReferralLetter":
 					return Document(Array.Empty<string>(),DraftKit.Sentence(source,"Dear Doctor,"),
-						DraftKit.Sentence(source,"Thank you for seeing [patient] about tooth 30.","evaluate #30 for root canal treatment"),
+						DraftKit.Sentence(source,"Thank you for seeing [patient name] about tooth 30.","evaluate #30 for root canal treatment"),
 						DraftKit.Sentence(source,"The tooth aches at night and to cold, lingering for about a minute, and is tender to percussion. The X-ray shows deep distal decay close to the pulp.",
 							"aches at night and to cold, lingering about 1 minute","Percussion positive","Deep distal decay close to the pulp"),
 						DraftKit.Sentence(source,"Once the root canal treatment is done, we plan a ceramic crown on it here. Please call us at [practice phone] with any question.","D2740 Crown, ceramic, tooth 30"),
 						DraftKit.Sentence(source,"Sincerely,"),DraftKit.Sentence(source,"[doctor]"));
 			}
 			List<JsonObject> listParagraphs=new List<JsonObject> {
-				DraftKit.Sentence(source,"[patient], today we took out tooth 17. It could not be saved.","Tooth 17 not restorable","Extracted under local anesthetic"),
+				DraftKit.Sentence(source,"[patient name], today we took out tooth 17. It could not be saved.","Tooth 17 not restorable","Extracted under local anesthetic"),
 				DraftKit.Sentence(source,"If it hurts, take ibuprofen 400 mg as we told you.","take ibuprofen 400 mg if it hurts"),
 				DraftKit.Sentence(source,"Next we will put a white filling in tooth 19. Your appointment is on Tuesday, January 12, 2027, at 10:00 AM.","Tuesday, January 12, 2027, 10:00 AM"),
 			};

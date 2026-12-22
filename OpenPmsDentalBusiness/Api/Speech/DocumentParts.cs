@@ -1,7 +1,9 @@
 // SCRIBE-7 (docs/specs/scribe-orders-documents-visits.md, section 2; docs/port-notes/SCRIBE-7.md): what a document written from the chart is made of,
 // without a window or a database: the three kinds, the texts it is written from, each ticked and with where it came from, the names the program puts in
-// after the draft comes back, and the text sent (DocumentRequestText). The program never writes the patient's name or a number of theirs into it: the
-// patient is "[patient]". Same texts, same order, same words each time.
+// after the draft comes back, and the text sent (DocumentRequestText). The program never writes the patient's name or a number of theirs into it: it has
+// four words of its own in brackets, [patient name], [doctor], [practice] and [practice phone], which the API leaves as they are and which alone are filled in
+// afterwards. The API's own [patient] stands for whatever it took out (a name, also of the patient's mother or of a doctor of the same name, a birth date, a
+// number), so it is never filled: like any other word in brackets it stays to be written in or taken out. Same texts, same order, same words each time.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -87,13 +89,21 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public ToothNumberingNomenclature ToothNumbering { get; set; }=ToothNumberingNomenclature.Universal;
 	}
 
-	///<summary>What the program writes in place of a draft's placeholders, after it came back.</summary>
+	///<summary>What the program writes in place of its own words in brackets, after the draft came back.</summary>
 	public sealed class DocumentNames {
-		public const string Patient="[patient]";
+		public const string Patient="[patient name]";
 		public const string Doctor="[doctor]";
 		public const string Practice="[practice]";
 		public const string Phone="[practice phone]";
-		private static readonly Regex _regexBlank=new Regex(@"\[[^\[\]\r\n]{1,40}\]",RegexOptions.CultureInvariant);
+		///<summary>What the API leaves as it is, spelled so and not otherwise (its redaction has the same list). The program writes no other word in brackets into
+		///a text it sends.</summary>
+		public static IReadOnlyList<string> Tokens { get; }=Array.AsReadOnly(new[] { Patient,Doctor,Practice,Phone });
+		///<summary>What the API writes for what it took out: one word for all, or by kind (Feature PlaceholderKinds).</summary>
+		private static readonly string[] _arrayTakenOut={ DictationDraftReader.Placeholder,"[birth date]","[phone]","[email]","[address]","[number]" };
+		private static readonly Regex _regexTokens=new Regex("("+string.Join("|",Tokens.Concat(_arrayTakenOut).Select(Regex.Escape))+")",
+			RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+		///<summary>A bracket without its other half is what is left of one.</summary>
+		private static readonly Regex _regexBlank=new Regex(@"\[[^\[\]]{0,200}\]|[\[\]]",RegexOptions.CultureInvariant);
 
 		///<summary>As the document names the patient: first and last name, or for the patient's own summary the name they go by.</summary>
 		public string PatientName { get; set; }="";
@@ -103,42 +113,73 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public string PracticeName { get; set; }="";
 		public string PracticePhone { get; set; }="";
 
-		private IEnumerable<(string placeholder,string name)> GetAll() {
+		private IEnumerable<(string token,string name)> GetAll() {
 			yield return (Patient,PatientName);
 			yield return (Doctor,DoctorName);
-			yield return ("[provider]",DoctorName);
 			yield return (Practice,PracticeName);
 			yield return (Phone,PracticePhone);
-			yield return ("[phone]",PracticePhone);
 		}
 
-		///<summary>The placeholders filled. One the program has no name for stays, and is found by HasBlank.</summary>
+		///<summary>The program's own words filled in. One the program has no name for stays, and is found by GetBlanks.</summary>
 		public string Fill(string text) {
-			foreach((string placeholder,string name) in GetAll()) {
+			foreach((string token,string name) in GetAll()) {
 				if(name!="") {
-					text=text.Replace(placeholder,name,StringComparison.OrdinalIgnoreCase);
+					text=text.Replace(token,name,StringComparison.Ordinal);
 				}
 			}
 			return text;
 		}
 
-		///<summary>Whether something in brackets is left for staff to write in.</summary>
+		///<summary>Everything in brackets, for staff to write in or take out.</summary>
+		public static List<(int start,string text)> GetBlanks(string text) {
+			return _regexBlank.Matches(text).Select(x => (x.Index,x.Value)).ToList();
+		}
+
 		public static bool HasBlank(string text) {
 			return _regexBlank.IsMatch(text);
 		}
 
-		///<summary>The other way round, for a text that is sent again: every name of the patient is the placeholder.</summary>
-		public string TakeOut(string text) {
-			foreach(string name in PatientNames.Append(PatientName).Select(x => x.Trim()).Where(x => x.Length>1).Distinct(StringComparer.OrdinalIgnoreCase)
-				.OrderByDescending(x => x.Length))
-			{
-				text=Regex.Replace(text,@"(?<![\p{L}\p{N}])"+Regex.Escape(name)+@"(?![\p{L}\p{N}])",Patient,RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+		///<summary>Whether a blank stands for something the API took out, and not for something the draft did not know.</summary>
+		public static bool IsTakenOut(string blank) {
+			return _arrayTakenOut.Contains(blank,StringComparer.OrdinalIgnoreCase);
+		}
+
+		///<summary>A text of the chart that has one of the program's own words in brackets (a note's own blank) says it without them: it would be filled in.</summary>
+		public static string WithoutTokens(string text) {
+			foreach(string token in Tokens) {
+				text=text.Replace(token,"("+token.Trim('[',']')+")",StringComparison.OrdinalIgnoreCase);
 			}
 			return text;
 		}
 
+		///<summary>The other way round, for a text that is sent again: what the program filled in is its own word again, and any other name of the patient is
+		///what the API makes of it.</summary>
+		public string TakeOut(string text) {
+			foreach((string token,string name) in GetAll().Where(x => x.token!=Patient && x.name.Trim().Length>1).OrderByDescending(x => x.name.Length)) {
+				text=Replace(text,name.Trim(),token,RegexOptions.None);//as it was filled in, letter for letter
+			}
+			return TakeOutPatient(text);
+		}
+
+		private string TakeOutPatient(string text) {
+			foreach(string name in PatientNames.Append(PatientName).Select(x => x.Trim()).Where(x => x.Length>1).Distinct(StringComparer.OrdinalIgnoreCase)
+				.OrderByDescending(x => x.Length))
+			{
+				//A name alone can be someone else's ("Lisa Smith", the mother): only what was filled in, or the whole name, is the patient.
+				bool isWhole=name.Any(char.IsWhiteSpace) || string.Equals(name,PatientName.Trim(),StringComparison.OrdinalIgnoreCase);
+				text=Replace(text,name,isWhole ? Patient : DictationDraftReader.Placeholder,RegexOptions.IgnoreCase);
+			}
+			return text;
+		}
+
+		private static string Replace(string text,string name,string token,RegexOptions regexOptions) {
+			//What is a word in brackets already is left ("[patient name]", for a patient named Name).
+			return string.Concat(_regexTokens.Split(text).Select(x => _regexTokens.IsMatch(x) ? x
+				: Regex.Replace(x,@"(?<![\p{L}\p{N}])"+Regex.Escape(name)+@"(?![\p{L}\p{N}])",y => token,regexOptions|RegexOptions.CultureInvariant)));
+		}
+
 		public bool IsPatientNamed(string text) {
-			return TakeOut(text)!=text;
+			return TakeOutPatient(text)!=text;
 		}
 	}
 
@@ -179,7 +220,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 					heading=documentSource.Heading;
 					stringBuilder.Append("\r\n"+heading+"\r\n");
 				}
-				stringBuilder.Append("- "+documentSource.Text+"\r\n");
+				stringBuilder.Append("- "+DocumentNames.WithoutTokens(documentSource.Text)+"\r\n");
 			}
 			int lengthChart=stringBuilder.Length;
 			if(change!="") {

@@ -296,6 +296,7 @@ namespace OpenPmsDental {
 			_isShown=false;
 			_isPerioShown=false;
 			AreDocumentsShown=false;
+			VisitSummaryProblem="";
 			Listen(isForced:true);
 			if(wasShown) {
 				_desk.SetToolbar("");
@@ -449,6 +450,7 @@ namespace OpenPmsDental {
 			_isShown=_isShown || SpeechEntry.IsShown(_speechSetup);
 			_isPerioShown=_isPerioShown || (_speechSetup?.HasPhrases??false);
 			AreDocumentsShown=AreDocumentsShown || (_isShown && (_speechSetup?.AreDraftsOn??false));
+			VisitSummaryProblem=!AreDocumentsShown || (_speechSetup?.HasAftercare??false) ? "" : DocumentDraftTexts.SummaryNeedsNewerApi;
 			Listen(isForced:false);
 			if(_isShown && !wasShown) {
 				_disposableEvents=_parts.Events?.Subscribe(listEvents => {
@@ -565,7 +567,7 @@ namespace OpenPmsDental {
 			DictationOutbox dictationOutbox=_outbox;
 			SpeechClient speechClient=_speechClient!;
 			InBackground(() => {
-				if(dictationOutbox.GetAccepts().Count>0) {
+				if(dictationOutbox.HasToSend) {
 					dictationOutbox.SendAccepts(speechClient);
 				}
 				return dictationOutbox;

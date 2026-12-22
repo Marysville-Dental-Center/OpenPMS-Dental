@@ -2,13 +2,15 @@
 // files, steps and days they share, DictationOutbox): so no list of dictations offers one, also not that of an earlier version of the program. The file of
 // IDs says whether "Did everyone agree?" was answered Yes. It is written, with no answer, before the microphone opens, so whatever ends the program before
 // the Yes was noted leaves a recording that is deleted at the next start and never offered. Tidy does that, whoever is signed in, and also finishes what
-// could not be deleted at once; the program calls it at each sign-in and each minute. In doubt a recording nobody is known to have agreed to is deleted; only
+// could not be deleted at once; the program calls it at each sign-in and each minute. A job made
+// of a recording that nobody wants any more is thrown away by it too, until the API took that. In doubt a recording nobody is known to have agreed to is deleted; only
 // a file of IDs that cannot be read just now is left for the next time.
 // Call every member on a background thread.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
@@ -128,6 +130,9 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			if(dictationUnsent.Api!=_api) {
 				return false;//another practice's folder and API: Purge's, unless its own sign-in comes first
 			}
+			if(dictationUnsent.GetStep()==DictationStep.Sent && dictationUnsent.JobNum>0) {//staff threw it away while it became a job
+				return speechClient!=null && dictationUnsent.UserNum==_userNum && DiscardJob(dictationUnsent.JobNum,speechClient);
+			}
 			if(dictationUnsent.GetStep()==DictationStep.Copied) {//a job may exist
 				if(speechClient==null || dictationUnsent.UserNum!=_userNum) {
 					return false;
@@ -147,10 +152,35 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			return dictationFolder!=null && dictationFolder.TryDelete(dictationUnsent.AudioFileName);
 		}
 
-		///<summary>Deletes every recording on this Windows account that nobody is known to have agreed to and no window holds, whoever's it is. Returns how
-		///many are left to delete.</summary>
+		///<summary>Throws away the job a recording became that nobody wants any more, with the recording the API has. It is noted here first, so what the API does
+		///not take now is asked again by Tidy, also after the next start. False when the API did not take it yet. Never throws for the disk or the API.</summary>
+		public bool DiscardJob(long jobNum,SpeechClient speechClient) {
+			try {
+				Files.QueueDiscard(jobNum);
+				return Files.SendAccepts(speechClient)==0;
+			}
+			catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
+				_actionLog("Speech job "+jobNum.ToString(CultureInfo.InvariantCulture)+": that it is to be thrown away could not be noted here: "+ex.GetType().Name);
+			}
+			try {
+				speechClient.DiscardJob(jobNum);
+				return true;
+			}
+			catch(ApiException ex) {//it stays in the user's dictations, to throw away there
+				_actionLog("Speech job "+jobNum.ToString(CultureInfo.InvariantCulture)+" could not be thrown away: "+ex.ToLogLine());
+				return false;
+			}
+		}
+
+		///<summary>The jobs still to throw away: left out of the list of dictations.</summary>
+		public HashSet<long> GetDiscards() {
+			return Files.GetAccepts();
+		}
+
+		///<summary>Deletes every recording on this Windows account that nobody is known to have agreed to and no window holds, whoever's it is, and throws away
+		///this user's jobs that DiscardJob could not. Returns how many are left.</summary>
 		public int Tidy(DictationFolder? dictationFolder,SpeechClient? speechClient) {
-			int countLeft=0;
+			int countLeft=speechClient==null ? GetDiscards().Count : Files.SendAccepts(speechClient);
 			foreach(string id in ListIds()) {
 				DictationClaim? dictationClaim=Files.TryLock(new DictationUnsent { Id=id,IsAgreed=false });
 				if(dictationClaim==null) {

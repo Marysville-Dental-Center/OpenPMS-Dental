@@ -18,11 +18,18 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public const string Writing="Writing the draft. This can take a minute or two; you can go on working in other windows.";
 		public const string ReadFirst="This is a draft: read it before you use it.";
 		public const string SourceTitle="The text it is written from. The patient's name, birth date and numbers are taken out before it leaves the practice.";
-		public const string SourceTitleWritten="What it was written from. Click a paragraph to see what it rests on.";
+		public const string SourceTitleWritten="What it was written from. Click a sentence to see what it rests on.";
 		public const string SourceChanged="What is ticked has changed: Write Again uses it.";
 		public const string NotFound="Not found in the notes: check";
 		public const string Blank="A blank: fill it in, or take it out";
-		public const string Drug="A drug or dose that is not in the notes: take it out, or confirm it";
+		///<summary>A blank that stands for what the API took out: the patient's name or number, or a name or word that is the same.</summary>
+		public const string BlankTakenOut="A name or number was taken out before sending: write in who or what it is, or take it out";
+		///<summary>Of a medicine, a dose, or how often or how long, in the summary itself.</summary>
+		public const string Medicine="Not said so in the notes: confirm or take out";
+		public const string MedicineInAftercare="Right for this patient? Confirm or take out";
+		///<summary>Where Visit Summary would be, for an OpenPMS API without Feature Aftercare.</summary>
+		public const string SummaryNeedsNewerApi="A visit summary needs a newer OpenPMS API: this one does not say which part of it is general aftercare.";
+		public const string SummaryNeedsNewerApiShort="Needs a newer OpenPMS API";
 		public const string Question="Question";
 		public const string AftercareTitle="Aftercare: general advice, not from the visit's notes. Read it before it goes out.";
 		public const string AftercareOwnTitle="Aftercare: the practice's own text. Read it before it goes out.";
@@ -80,8 +87,8 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 
 		public const string Unusable="No usable draft came back. Try again.";
 
-		public static string GetWhy(DictationMark dictationMark) {
-			return dictationMark==DictationMark.TakenOut ? Blank : NotFound;
+		public static string GetWhyBlank(string blank) {
+			return DocumentNames.IsTakenOut(blank) ? BlankTakenOut : Blank;
 		}
 
 		///<summary>Over a draft: to read it, and how much there is to check.</summary>
@@ -91,17 +98,26 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		}
 
 		public static string GetDrugsLeft(int count) {
-			return count==1 ? "1 drug or dose is not in the notes. Take it out, or select it in the list and press Confirm."
-				: count.ToString(CultureInfo.CurrentCulture)+" drugs or doses are not in the notes. Take each out, or select it in the list and press Confirm.";
+			return count==1 ? "1 medicine, dose or time is to be confirmed. Select it in the list and press Confirm, or take it out."
+				: count.ToString(CultureInfo.CurrentCulture)+" medicines, doses or times are to be confirmed. Select each in the list and press Confirm, or take it out.";
 		}
 
-		public static string GetPlaceholderLeft(string placeholder) {
-			return "The text still has "+placeholder+" in it. Write the name in, or take it out.";
+		public static string GetBlankLeft(string blank) {
+			return "The text still has "+blank+" in it. Write in what belongs there, or take it out.";
+		}
+
+		private const int _maxWordsNamed=4;
+
+		///<summary>Why a text is not kept for other patients.</summary>
+		public static string GetKeepNamesMedicine(IEnumerable<string> listWords) {
+			List<string> listDistinct=listWords.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+			return "The aftercare says "+string.Join(", ",listDistinct.Take(_maxWordsNamed).Select(x => "\""+x+"\""))+(listDistinct.Count>_maxWordsNamed ? " and more" : "")
+				+". A medicine, a dose or how long to take one is not kept for other patients: take it out first.";
 		}
 
 		///<summary>Asked once for each draft when it is used with marks left.</summary>
 		public static string GetAskOnUse(int countMarked) {
-			return (countMarked==1 ? "1 paragraph is" : countMarked.ToString(CultureInfo.CurrentCulture)+" paragraphs are")+" still marked to check. Use the text all the same?";
+			return (countMarked==1 ? "1 sentence is" : countMarked.ToString(CultureInfo.CurrentCulture)+" sentences are")+" still marked to check. Use the text all the same?";
 		}
 
 		private const int _maxCodesNamed=3;

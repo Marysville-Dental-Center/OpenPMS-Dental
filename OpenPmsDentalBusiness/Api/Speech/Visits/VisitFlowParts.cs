@@ -153,6 +153,8 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public TimeSpan AnswerWithin { get; set; }=TimeSpan.FromMinutes(2);
 		///<summary>How long "Another patient is open now" waits; then the recording is paused.</summary>
 		public TimeSpan OtherPatientWithin { get; set; }=TimeSpan.FromMinutes(1);
+		///<summary>How long Keep Recording holds while the other patient stays open; then it is asked again.</summary>
+		public TimeSpan OtherPatientKept { get; set; }=TimeSpan.FromMinutes(5);
 
 		public VisitFlowOptions(long patNum,long aptNum,SpeechSetup speechSetup,SpeechClient speechClient,VisitOutbox visitOutbox,Func<IDictationRecorder> funcRecorder,
 			Func<VisitSettings> funcReadSettings,Func<long,VisitAppointment?> funcReadAppointment)

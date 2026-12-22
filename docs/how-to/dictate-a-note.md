@@ -42,7 +42,8 @@ When the practice has drafts on ([Set up dictation](set-up-dictation.md#6-turn-o
 - **Filled Template**: one of the practice's auto notes, its prompts filled from what you said. **Choose Template** picks the auto note
   (double-click it); it is offered again the next time.
 
-A draft is made when you choose it, not before, and takes up to two minutes. Meanwhile, and when it cannot be made, the text as dictated is
+A draft is made when you choose it, and takes up to two minutes. If you chose Summary or Filled Template as **Show first**, it is made for every dictation, and its text sent,
+as soon as the text is ready. Meanwhile, and when it cannot be made, the text as dictated is
 below, and **Add as Dictated** adds it.
 
 ![The Dictation window with a summary: one sentence marked, the list of what to check, and the dictation below](../screenshots/howto-dictate-summary.png)
@@ -59,7 +60,8 @@ filled by Open PMS. An answer that is not one of the prompt's own responses is n
 
 **[patient]** in a draft stands for the patient's name or number, taken out before the text left the practice. Write it in, or take it out.
 
-What you see first is your choice: **Setup** > **Dictation**, **This Computer**, **Show first**.
+What you see first is your choice: **Setup** > **Dictation**, **This Computer**, **Show first**. With Summary or Filled Template, each dictation's text is then sent to the language
+model provider by itself.
 
 ## Play, start over, throw away
 

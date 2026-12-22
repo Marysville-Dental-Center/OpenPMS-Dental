@@ -2,7 +2,7 @@
 // with Use This Next Time for the procedure codes they were read for, and then used word for word in place of the language model's. Each code has a row
 // of the program's own settings table (forksetting, key VisitAftercare and the CodeNum), which holds the text and every code it is for, so a visit's
 // texts are read by its codes; a text is used only at a visit that had all of its codes. Saved with the Setup permission and logged by code, never by
-// its words. A text names no patient.
+// its words. A text names no patient, and no medicine, dose or time of one: what was right for one patient is no advice for the next.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -87,6 +87,10 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public static string GetProblem(AftercareText aftercareText) {
 			if(string.IsNullOrWhiteSpace(aftercareText.Text)) {
 				return "There is no aftercare to keep.";
+			}
+			List<AftercareFinding> listFindings=new AftercareCheck(Array.Empty<string>()).FindAll(aftercareText.Text);
+			if(listFindings.Count>0) {//the window knows the practice's own drug names besides (DocumentDraft.GetKeepProblem)
+				return DocumentDraftTexts.GetKeepNamesMedicine(listFindings.Select(x => x.Text));
 			}
 			if(aftercareText.CodeNums.Count==0) {
 				return "Tick at least one procedure the text is for.";

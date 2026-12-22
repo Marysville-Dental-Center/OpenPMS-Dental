@@ -45,7 +45,10 @@ practice's OpenPMS API does (`NoHqTests`).
   Show, As Dictated.
 - **Drafts are written from the dictation as transcribed.** The API has no operation that takes the user's corrections; the window says so when
   there are some.
-- **Marks:** a mark is cleared by changing its words. Questions (the draft's own, and answers that are not the practice's) are in the list and are
+- **Show first sends by itself** what the user chose to see first: with Summary or Filled Template each dictation's text goes to the provider as soon as it is ready. The preference says so
+  beside itself, choosing it asks once, and so do the setting that turns drafts on and its question.
+- **Marks:** a mark is cleared by changing its words, and only of what was changed: a text put in whole is compared with the one before sentence by sentence, then word by word
+  (`TextChanges`). A window that closes without its user leaves the marks with the text for the next one (`DictationDraftTextKept`, in memory alone). Questions (the draft's own, and answers that are not the practice's) are in the list and are
   not asked about on Add to Note.
 - **A draft on the job is used again** when the dictation is opened again: nothing is sent twice. A template's only for the same blanks.
 - **The window is larger while a draft is shown** (640 x 600 at 100%), and stays so. With drafts off it is as it was.
@@ -65,7 +68,7 @@ practice's OpenPMS API does (`NoHqTests`).
 `OpenPmsApiTests`: `DictationDraftTests` (what is sent, privacy, every refusal, late and cancelled answers, marks, hostile answers, every type of
 prompt, notes in notes, corrections, the host), `DictationDraftWindowGallery` (every state's layout and buttons, clicks and typing),
 `DictationSetupGallery` (turning drafts on, Show first). `FB2Tests`: the visit's procedures in a filled template, never sent. `FORKSETTests`: the
-user's rows.
+user's rows. `DocumentReviewTests`: marks that outlive their window.
 
 ## Gallery
 

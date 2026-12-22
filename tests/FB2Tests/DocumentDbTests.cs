@@ -93,8 +93,11 @@ namespace FB2Tests {
 		}
 
 		private void AssertNamesNobody(string text) {
-			AssertNotIn(text,"Namewell","Quillon",_patient.PatNum.ToString());
-			Assert.IsTrue(text.Contains("[patient]",StringComparison.Ordinal));
+			AssertNotIn(text,"Namewell","Quillon");
+			if(_patient.PatNum>999) {//in a new scratch database it can be a tooth's number too
+				AssertNotIn(text,_patient.PatNum.ToString());
+			}
+			Assert.IsTrue(text.Contains("Patient: [patient name]",StringComparison.Ordinal));
 		}
 
 		private static string Describe(string code) {
@@ -319,6 +322,58 @@ namespace FB2Tests {
 		}
 		#endregion What the buttons do
 
+		#region Visit summaries
+		[TestMethod]
+		public void TwoVisitsOfAPatient_AreTwoWindows_EachNamedByItsDay() {
+			StaRunner.Run(() => {
+				using Form formMain=new Form();
+				using DocumentStage documentStage=new DocumentStage(formMain);
+				DateTime dateBefore=_dateVisit.AddMonths(-6);
+				NewProcedure("D7140",ProcStat.C,"17");
+				NewProcedure("D1110",ProcStat.C,date:dateBefore);
+				documentStage.Windows.WriteVisitSummary(_patient.PatNum);//from the Chart: the last visit
+				FrmDocumentDraft frmLast=documentStage.FindVisitSummary(_patient.PatNum,_dateVisit)!;
+				Assert.IsNull(documentStage.FindVisitSummary(_patient.PatNum,dateBefore));
+				documentStage.Windows.WriteVisitSummary(_patient.PatNum,dateBefore.AddHours(9),77);//from that day's Edit Appointment
+				FrmDocumentDraft frmBefore=documentStage.FindVisitSummary(_patient.PatNum,dateBefore)!;
+				Assert.AreNotSame(frmLast,frmBefore);
+				StringAssert.StartsWith(frmBefore.Text,"Visit Summary, "+dateBefore.ToString("d")+" - Quillon");
+				StringAssert.StartsWith(frmLast.Text,"Visit Summary, "+_dateVisit.ToString("d")+" - Quillon");
+				documentStage.Windows.WriteVisitSummary(_patient.PatNum,_dateVisit.AddHours(9));
+				Assert.AreSame(frmLast,documentStage.FindVisitSummary(_patient.PatNum,_dateVisit),"the same visit's comes forward");
+				Assert.AreSame(frmLast,documentStage.FindVisitSummary(_patient.PatNum,default));
+				//Another day chosen in a window: it is that day's then.
+				frmLast.CloseNow();
+				frmBefore.Draft.SetVisit(_dateVisit);
+				Assert.AreSame(frmBefore,documentStage.FindVisitSummary(_patient.PatNum,_dateVisit));
+				StringAssert.StartsWith(frmBefore.Text,"Visit Summary, "+_dateVisit.ToString("d"));
+				Assert.IsNull(documentStage.FindVisitSummary(PatientT.CreatePatient().PatNum,_dateVisit));
+			});
+		}
+
+		[TestMethod]
+		public void EditAppointment_SaysThatASummaryNeedsANewerApi_ToThoseWhoMayReadTheChart() {
+			StaRunner.Run(() => {
+				using Form formMain=new Form();
+				using DocumentStage documentStage=new DocumentStage(formMain,hasAftercare:false);
+				Appointment appointment=AppointmentT.CreateAppointment(_patient.PatNum,_dateVisit.AddHours(10),0,_provNum);
+				void Check(bool isThere,DocumentStage documentStageUsed,bool isWritable) {
+					FormApptEdit formApptEdit=new FormApptEdit(appointment.AptNum) { FuncDocumentWindows=() => documentStageUsed.Windows };
+					typeof(FormApptEdit).GetMethod("VisitSummary_Load",FLAGS)!.Invoke(formApptEdit,null);//all of Load needs the practice's whole setup, and Dispose needs Load
+					Assert.AreEqual(isThere,FindControl(formApptEdit,"butVisitSummary")!=null);
+					Assert.AreEqual(isWritable,FindControl(formApptEdit,"butVisitSummary")?.Enabled??false);
+					Assert.AreEqual(isThere && !isWritable ? DocumentDraftTexts.SummaryNeedsNewerApiShort : "",FindControl(formApptEdit,"labelVisitSummary")?.Text??"");
+				}
+				Check(isThere:true,documentStage,isWritable:false);
+				Fb2Db.LogInWith(EnumPermType.AppointmentEdit);
+				Check(isThere:false,documentStage,isWritable:false);
+				Fb2Db.LogInWith(EnumPermType.AppointmentEdit,EnumPermType.ChartModule);
+				using DocumentStage documentStageNewer=new DocumentStage(formMain);
+				Check(isThere:true,documentStageNewer,isWritable:true);
+			});
+		}
+		#endregion Visit summaries
+
 		#region Edit Claim
 		private FormClaimEdit OpenClaim(Claim claim,DocumentStage documentStage) {
 			FormOpenDental.PatNumCur=_patient.PatNum;
@@ -365,6 +420,16 @@ namespace FB2Tests {
 					Assert.AreEqual("The cusp broke off.",FindControl(formClaimEdit,"textNote")!.Text);
 					Assert.AreEqual("",Claims.GetClaim(claim.ClaimNum).ClaimNote,"the claim's own Save saves it");
 					Assert.IsTrue(Call<bool>(formClaimEdit,"Narrative_CanClose"));
+					//One that was copied for another window holds nothing up, until it is changed.
+					Call<object>(formClaimEdit,"butNarrative_Click",new object?[] { null,EventArgs.Empty }!);
+					frmDocumentDraft=documentStage.Windows.FindNarrative(claim.ClaimNum)!;
+					DocumentStage.SetWritten(frmDocumentDraft.Draft,"The cusp broke off.");
+					frmDocumentDraft.Draft.MarkUsed();
+					frmDocumentDraft.Draft.SetMain("The whole cusp broke off.");
+					Assert.IsFalse(Call<bool>(formClaimEdit,"Narrative_CanClose"));
+					frmDocumentDraft.Draft.MarkUsed();
+					Assert.IsTrue(Call<bool>(formClaimEdit,"Narrative_CanClose"));
+					Assert.IsNull(documentStage.Windows.FindNarrative(claim.ClaimNum),"it goes with the claim");
 					//An open one with no text goes with the claim.
 					Call<object>(formClaimEdit,"butNarrative_Click",new object?[] { null,EventArgs.Empty }!);
 					Assert.IsNotNull(documentStage.Windows.FindNarrative(claim.ClaimNum));

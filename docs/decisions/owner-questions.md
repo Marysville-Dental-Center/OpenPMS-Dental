@@ -3542,6 +3542,9 @@ builds them and listed here; the owner has not been asked, and may change any of
 - Visit summaries: the visit's prescriptions are not among the sources.
 - Aftercare: where the practice's own text covers some of the visit's procedures, only that text is used, and the window names the procedures it
   does not cover.
+- Documents and drafts after their review: the program fills in only its own words in brackets, and nothing goes out with a word in brackets left; no visit summary with an OpenPMS API that does
+  not mark general aftercare; every medicine, dose and time in the aftercare is confirmed one by one, also in the practice's own text, and none can be kept for the next visits; "Not found"
+  stays on a sentence until it is confirmed or written anew; Show first may send each dictation's text by itself, and says so and asks once; Keep Recording holds 5 minutes at most.
 - Treatment by voice (SCRIBE-4): "completed" with no planned procedure is recorded as Existing Current Provider, since the speaker did the work, and stays unbilled, marked
   and unticked; a planned procedure whose code or surfaces differ from what was said is completed only as planned, and only when someone ticks that; the
   fee stays the planned one, as the Chart's Set Complete leaves it.

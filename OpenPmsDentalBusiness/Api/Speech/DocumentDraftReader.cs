@@ -1,7 +1,7 @@
 // SCRIBE-7 (docs/specs/scribe-orders-documents-visits.md, sections 2 and 4): reads a document's draft, as DictationDraftReader reads a summary's and with its
-// bounds and checks: untrusted text, refused as a whole when it is of another shape or too long. Each paragraph is a span with its words in the text it
-// was written from; words found only in what was typed for the request, not in the chart's texts, do not count. The names are put in here, after the
-// draft came back. General aftercare stands apart from the rest, and is left out when it was not asked for. The practice's letter prints its own
+// bounds and checks: untrusted text, refused as a whole when it is of another shape or too long. Each sentence is a span with the words its paragraph
+// rests on in the text it was written from, marked while the paragraph is not found there; words found only in what was typed for the request, not in the
+// chart's texts, do not count. The names are put in here, after the draft came back. General aftercare stands apart from the rest, and is left out when it was not asked for. The practice's letter prints its own
 // greeting and signature, so a letter's are taken off. No message holds a word of a draft.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
@@ -30,10 +30,14 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public const string KindDocument="Document";
 		public const string BetweenParagraphs="\r\n\r\n";
 		private const int _maxGreeting=80;
+		private const int _maxGreetingWords=6;
 		private const int _maxSignature=160;
-		private static readonly Regex _regexGreeting=new Regex(@"^(?:dear|hello|hi)\b[^.\r\n]*[,:]?$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
-		private static readonly Regex _regexSignature=new Regex(@"^(?:sincerely|(?:kind|best|warm)?\s*regards|respectfully|yours (?:sincerely|truly|faithfully)|thank you,)[\s,]",
-			RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+		private static readonly Regex _regexGreeting=new Regex(@"^(?:dear|hello|hi)\b(?:[^.\r\n]|(?<=\b(?:dr|mr|mrs|ms|prof|[a-z]))\.)*[,:]$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+		///<summary>What closes a letter, before the comma or the line's end; a sentence that goes on after it is the letter's ("Thank you, and please ...").</summary>
+		private static readonly Regex _regexClosing=new Regex(@"^(?:(?:very\s+)?sincerely(?:\s+yours)?|(?:(?:with\s+)?(?:kind|best|warm|warmest)\s+)?regards|respectfully(?:\s+yours)?|yours\s+(?:sincerely|truly|faithfully)"
+			+@"|(?:many\s+)?thanks|thank\s+you)\s*(?:[,\r\n]|$)",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+		private static readonly Regex _regexSignatureWord=new Regex(@"^(?:\p{Lu}[\p{L}\p{N}'\u2019.-]*|de|der|den|van|von|la|di|del|da|the|and|at|of|your|doctor|dentist|provider|hygienist|practice|office|team|staff|&)$",
+			RegexOptions.CultureInvariant);
 
 		///<summary>documentRequestText: what the draft was written from. isAftercareAsked: general aftercare may be in it. Throws InvalidDataException for one
 		///that is no document or has nothing in it.</summary>
@@ -77,7 +81,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 				}
 			}
 			if(documentKind==DocumentKind.ReferralLetter) {
-				TakeOffGreeting(listMain);
+				TakeOffGreeting(listMain,documentNames);
 			}
 			if(listMain.Count==0) {
 				throw new InvalidDataException("nothing in it");
@@ -88,16 +92,42 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			return new DocumentDraftTextParts(Join(listMain,listQuestions),listAftercare.Count==0 ? null : Join(listAftercare,Array.Empty<string>()));
 		}
 
-		private static void TakeOffGreeting(List<(string text,List<DictationQuote> quotes,bool isVerified)> listParagraphs) {
-			if(listParagraphs.Count>1 && listParagraphs[0].text.Length<=_maxGreeting && _regexGreeting.IsMatch(listParagraphs[0].text)) {
+		private static void TakeOffGreeting(List<(string text,List<DictationQuote> quotes,bool isVerified)> listParagraphs,DocumentNames documentNames) {
+			if(listParagraphs.Count>1 && listParagraphs[0].text.Length<=_maxGreeting && _regexGreeting.IsMatch(listParagraphs[0].text+(IsDearSomeone(listParagraphs[0].text) ? "," : ""))
+				&& CountWords(listParagraphs[0].text)<=_maxGreetingWords)
+			{
 				listParagraphs.RemoveAt(0);
 			}
-			for(int i=listParagraphs.Count-1;i>=Math.Max(1,listParagraphs.Count-3);i--) {//the name may be a paragraph of its own after it
-				if(listParagraphs.Skip(i).Sum(x => x.text.Length)<=_maxSignature && _regexSignature.IsMatch(listParagraphs[i].text+"\n")) {
+			for(int i=listParagraphs.Count-1;i>=Math.Max(1,listParagraphs.Count-4);i--) {//the name may be a paragraph of its own after it
+				if(IsSignature(string.Join("\n",listParagraphs.Skip(i).Select(x => x.text)),documentNames)) {
 					listParagraphs.RemoveRange(i,listParagraphs.Count-i);
 					return;
 				}
 			}
+		}
+
+		///<summary>"Dear Doctor", its comma forgotten.</summary>
+		private static bool IsDearSomeone(string text) {
+			return text.StartsWith("Dear ",StringComparison.OrdinalIgnoreCase) && !text.EndsWith(',') && !text.EndsWith(':');
+		}
+
+		private static int CountWords(string text) {
+			return text.Split((char[]?)null,StringSplitOptions.RemoveEmptyEntries).Length;
+		}
+
+		///<summary>A closing with nothing after it but a name or a title.</summary>
+		private static bool IsSignature(string text,DocumentNames documentNames) {
+			Match match=_regexClosing.Match(text);
+			if(text.Length>_maxSignature || !match.Success) {
+				return false;
+			}
+			string after=text.Substring(match.Length);
+			foreach(string name in DocumentNames.Tokens.Concat(new[] { documentNames.DoctorName,documentNames.PracticeName,documentNames.PracticePhone,DictationDraftReader.Placeholder })
+				.Where(x => x!="").OrderByDescending(x => x.Length))
+			{
+				after=after.Replace(name," ",StringComparison.OrdinalIgnoreCase);
+			}
+			return after.Split(new[] { ' ',',','\r','\n','\t' },StringSplitOptions.RemoveEmptyEntries).All(x => x=="." || _regexSignatureWord.IsMatch(x));
 		}
 
 		private static DictationDraftText Join(List<(string text,List<DictationQuote> quotes,bool isVerified)> listParagraphs,IReadOnlyList<string> listQuestions) {
@@ -107,17 +137,18 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 				if(stringBuilder.Length>0) {
 					stringBuilder.Append(BetweenParagraphs);
 				}
-				listSpans.Add(new DictationDraftSpan(stringBuilder.Length,text.Length,text,listQuotes,DocumentNames.HasBlank(text) ? DictationMark.TakenOut
-					: isVerified ? DictationMark.None : DictationMark.NotFound));
+				foreach((int start,int length) in TextSentences.Split(text)) {
+					listSpans.Add(new DictationDraftSpan(stringBuilder.Length+start,length,text.Substring(start,length),listQuotes,isVerified ? DictationMark.None : DictationMark.NotFound));
+				}
 				stringBuilder.Append(text);
 			}
-			return new DictationDraftText(stringBuilder.ToString(),listSpans,listQuestions);
+			return new DictationDraftText(stringBuilder.ToString(),listSpans,listQuestions,isUntilConfirmed:true);
 		}
 
 		///<summary>A text of the practice's own, as a draft with nothing to check.</summary>
 		public static DictationDraftText FromText(string text) {
-			return new DictationDraftText(text,new List<DictationDraftSpan> { new DictationDraftSpan(0,text.Length,text,Array.Empty<DictationQuote>(),
-				DocumentNames.HasBlank(text) ? DictationMark.TakenOut : DictationMark.None) },Array.Empty<string>());
+			return new DictationDraftText(text,new List<DictationDraftSpan> { new DictationDraftSpan(0,text.Length,text,Array.Empty<DictationQuote>(),DictationMark.None) },
+				Array.Empty<string>(),isUntilConfirmed:true);
 		}
 	}
 }
