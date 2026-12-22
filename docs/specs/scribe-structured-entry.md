@@ -1,6 +1,7 @@
 # Speaking into the chart: perio, observations, treatment (SCRIBE-5, SCRIBE-2, SCRIBE-3, SCRIBE-4)
 
-Status (2026-12-21): **designed, not built.** The detailed design of [scribing.md](scribing.md)'s sections 8.4 to 8.6, in the order the
+Status (2026-12-21): **designed**; of it, the perio speech reader (sections 1 to 3, without the window) is **built**
+([port note SCRIBE-5](../port-notes/SCRIBE-5.md)). The detailed design of [scribing.md](scribing.md)'s sections 8.4 to 8.6, in the order the
 owner chose: perio, observations, treatment. It follows [SCRIBE-1](scribe-1-dictation.md), whose microphone, buttons, settings and
 transcription states it uses.
 
@@ -42,7 +43,7 @@ the transcription computer cannot be used.
 | "three two three", "323" | The next three readings, in the exam's auto-advance path (`ContrPerio`'s own) |
 | "tooth fourteen", "fourteen facial", "lingual" | Goes there |
 | "bleeding", "bleeding mesial", "suppuration", "plaque", "calculus" | On the last three readings, or the named place |
-| "recession two two one", "mobility one", "furcation two buccal", "attached gingiva" | That row, then back to probing |
+| "recession two two one", "mobility one", "furcation two buccal", "MGJ seven six seven" | That row, then back to probing (attached gingiva is calculated by the chart, from MGJ) |
 | "skip", "missing" | Skips the tooth (missing is only skipped in the exam; the tooth chart is not changed here) |
 | "back", "undo", "repeat", "next tooth", "stop" | The command; "repeat" says the last readings aloud |
 

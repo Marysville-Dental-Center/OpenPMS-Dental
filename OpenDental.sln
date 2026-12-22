@@ -377,6 +377,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SoftphoneTests", "tests\Sof
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ScribeBench", "tools\ScribeBench\ScribeBench.csproj", "{7B2F4C1E-3A5D-4E8B-9C61-2D7F0A4B9E31}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SpeechReaderTests", "tests\SpeechReaderTests\SpeechReaderTests.csproj", "{C3A7E5D2-91B4-4F6A-8D3E-5B0C7A2F4E19}"
+EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SpeechTests", "tests\SpeechTests\SpeechTests.csproj", "{4E9A1D7C-6B2F-4C3E-8A05-9F1B7D2C6E48}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DictationTests", "tests\DictationTests\DictationTests.csproj", "{5D2C7A64-1E8B-4F39-A6D0-83B94C17F52E}"
@@ -2602,6 +2604,18 @@ Global
 		{7B2F4C1E-3A5D-4E8B-9C61-2D7F0A4B9E31}.Release|x64.Build.0 = Release|x64
 		{7B2F4C1E-3A5D-4E8B-9C61-2D7F0A4B9E31}.Release|x86.ActiveCfg = Release|x86
 		{7B2F4C1E-3A5D-4E8B-9C61-2D7F0A4B9E31}.Release|x86.Build.0 = Release|x86
+		{C3A7E5D2-91B4-4F6A-8D3E-5B0C7A2F4E19}.Debug|Any CPU.ActiveCfg = Debug|x86
+		{C3A7E5D2-91B4-4F6A-8D3E-5B0C7A2F4E19}.Debug|Any CPU.Build.0 = Debug|x86
+		{C3A7E5D2-91B4-4F6A-8D3E-5B0C7A2F4E19}.Debug|x64.ActiveCfg = Debug|x64
+		{C3A7E5D2-91B4-4F6A-8D3E-5B0C7A2F4E19}.Debug|x64.Build.0 = Debug|x64
+		{C3A7E5D2-91B4-4F6A-8D3E-5B0C7A2F4E19}.Debug|x86.ActiveCfg = Debug|x86
+		{C3A7E5D2-91B4-4F6A-8D3E-5B0C7A2F4E19}.Debug|x86.Build.0 = Debug|x86
+		{C3A7E5D2-91B4-4F6A-8D3E-5B0C7A2F4E19}.Release|Any CPU.ActiveCfg = Release|x86
+		{C3A7E5D2-91B4-4F6A-8D3E-5B0C7A2F4E19}.Release|Any CPU.Build.0 = Release|x86
+		{C3A7E5D2-91B4-4F6A-8D3E-5B0C7A2F4E19}.Release|x64.ActiveCfg = Release|x64
+		{C3A7E5D2-91B4-4F6A-8D3E-5B0C7A2F4E19}.Release|x64.Build.0 = Release|x64
+		{C3A7E5D2-91B4-4F6A-8D3E-5B0C7A2F4E19}.Release|x86.ActiveCfg = Release|x86
+		{C3A7E5D2-91B4-4F6A-8D3E-5B0C7A2F4E19}.Release|x86.Build.0 = Release|x86
 		{4E9A1D7C-6B2F-4C3E-8A05-9F1B7D2C6E48}.Debug|Any CPU.ActiveCfg = Debug|x86
 		{4E9A1D7C-6B2F-4C3E-8A05-9F1B7D2C6E48}.Debug|Any CPU.Build.0 = Debug|x86
 		{4E9A1D7C-6B2F-4C3E-8A05-9F1B7D2C6E48}.Debug|x64.ActiveCfg = Debug|x64

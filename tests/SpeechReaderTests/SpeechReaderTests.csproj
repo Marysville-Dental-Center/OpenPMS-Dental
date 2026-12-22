@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Tests of the readers that turn live speech into chart entries (SCRIBE-5, docs/specs/scribe-structured-entry.md; docs/port-notes/SCRIBE-5.md):
+       the normaliser in each tooth numbering, the perio reader's grammar and state on a model of a mouth, whole exams with a phrase lost at every
+       point, every voice command of the program (read from its own list), the phrase cutter on synthetic signals and the phrase queue on a clock of
+       its own. The model of a mouth is compared with the program's own Perio Chart grid. PerioTranscriptTests measures transcripts and runs only when
+       OPMS_CHARTING_TRANSCRIPTS names their folder. No database, no network, no microphone; the desktop client is never launched. Every .cs file
+       under this folder is compiled. -->
+  <PropertyGroup>
+    <UseWindowsForms>true</UseWindowsForms>
+    <UseWPF>true</UseWPF>
+    <!-- Its own [AssemblyInitialize] (AssemblySetup.cs) registers the code pages (tests\Shared\TestCodePages.cs). -->
+    <ODOwnAssemblyInitialize>true</ODOwnAssemblyInitialize>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\CodeBase\xCodeBase.csproj" />
+    <ProjectReference Include="..\..\DataConnectionBase\xDataConnectionBase.csproj" />
+    <ProjectReference Include="..\..\OpenPmsDentalBusiness\OpenPmsDentalBusiness.csproj" />
+    <!-- The voice commands (VoiceCommandList) and the Perio Chart grid (ContrPerio) are in OpenPmsDental.exe; its cell positions in WpfControlsOD. -->
+    <ProjectReference Include="..\..\OpenPmsDental\OpenPmsDental.csproj" />
+    <ProjectReference Include="..\..\WpfControlsOD\WpfControlsOD.csproj" />
+  </ItemGroup>
+</Project>

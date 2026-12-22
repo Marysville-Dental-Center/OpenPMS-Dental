@@ -146,6 +146,7 @@
       "tests\\SheetTests\\SheetTests.csproj",
       "tests\\SignatureTests\\SignatureTests.csproj",
       "tests\\SoftphoneTests\\SoftphoneTests.csproj",
+      "tests\\SpeechReaderTests\\SpeechReaderTests.csproj",
       "tests\\SpeechTests\\SpeechTests.csproj",
       "tests\\SshHostKeyTests\\SshHostKeyTests.csproj",
       "tests\\StatementTests\\StatementTests.csproj",
