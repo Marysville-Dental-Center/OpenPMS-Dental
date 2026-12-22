@@ -1,6 +1,6 @@
 # M-B, Procedures: the inventory of its writers and the operations they need
 
-Status (2026-12-22): inventory and design from the code, nothing built. The bugs of section 9 are read, not reproduced; each fix is a deviation the owner accepts first. The questions of section 10 are open.
+Status (2026-12-22): inventory and design from the code, nothing built. The bugs of section 9 are being fixed in the program (owner, 2026-12-22: "fix all bugs as you find them"), and the API builds the fixed behaviour. The questions of section 10 are open.
 
 Source: the program at `bb3c95a45`. Paths are relative to the program's repository; short names: **BLL** = `OpenPmsDentalBusiness/Data Interface/`, **MULTI** =
 `OpenPmsDentalBusiness/Db Multi Table/`, **FRM** = `OpenPmsDental/Forms/`, **MOD** = `OpenPmsDental/Main Modules/`, **LOG** = `OpenPmsDental/Logic/`. A line number without a file

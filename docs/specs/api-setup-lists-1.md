@@ -1,6 +1,6 @@
 # Setup lists, part 1, onto the OpenPMS API (API-MIGRATE, track M-A, part A1)
 
-Status (2026-12-22): inventory and design from the code, nothing built. The bugs of section 9 are read, not reproduced; each fix is a deviation the owner accepts first. The questions of section 10 are open.
+Status (2026-12-22): inventory and design from the code, nothing built. The bugs of section 9 are being fixed in the program (owner, 2026-12-22: "fix all bugs as you find them"), and the API builds the fixed behaviour. The questions of section 10 are open.
 
 Inventory and design, from the program's code of 2026-12-22 (`bb3c95a45`). The service reproduces the program's behaviour from this file. Nothing here is built.
 

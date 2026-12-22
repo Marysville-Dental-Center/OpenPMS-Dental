@@ -1,6 +1,6 @@
 # Patients and family onto the OpenPMS API (M-C): inventory and design
 
-Status (2026-12-22): inventory and design from the code, nothing built. The bugs of section 9 are read, not reproduced; each fix is a deviation the owner accepts first. The questions of section 10 are open.
+Status (2026-12-22): inventory and design from the code, nothing built. The bugs of section 9 are being fixed in the program (owner, 2026-12-22: "fix all bugs as you find them"), and the API builds the fixed behaviour. The questions of section 10 are open.
 
 Read against the program at `bb3c95a45`, the specification's `tools/catalog` and the service's `crates/api/src/routes/core/patients.rs`, `setup.rs`, `commoptouts.rs`. Paths:
 `DI/` is `OpenPmsDentalBusiness/Data Interface/`, `F/` is `OpenPmsDental/Forms/`, `MM/` is `OpenPmsDental/Main Modules/`, `Frm/` is `WpfControlsOD/Frms/`, `B/` is

@@ -3590,3 +3590,9 @@ api-service-impl session. parallelize work as much as you can". Taken as: every 
 [api-migration.md](../specs/api-migration.md). It takes the billing writes along, which the decision of 2026-11-28 kept in the client until the API had a billing engine.
 Its order (setup lists, procedures and patients first; the ledger and security last) was agreed between the two sessions, and the
 owner may change it. Building only: nothing is deployed or released by it.
+
+## Bugs are fixed as they are found (2026-12-22)
+
+The inventories for the move to the OpenPMS API listed 151 bugs in the program's code, most of them Open Dental's own. Asked whether to fix ten that lose data or money now
+and the rest as each area moves, the owner: "fix all bugs as you find them". So all of them are fixed in the program now, not at the move, and it is a standing rule
+(CLAUDE.md, "Every change"). The API builds the fixed behaviour. The inventories' questions (their section 10) are choices, not bugs, and stay open.

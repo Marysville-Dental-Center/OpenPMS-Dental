@@ -1,6 +1,6 @@
 # Setup lists, part 2: inventory and design for the move to the OpenPMS API (track M-A, A2)
 
-Status (2026-12-22): inventory and design from the code, nothing built. The bugs of section 9 are read, not reproduced; each fix is a deviation the owner accepts first. The questions of section 10 are open.
+Status (2026-12-22): inventory and design from the code, nothing built. The bugs of section 9 are being fixed in the program (owner, 2026-12-22: "fix all bugs as you find them"), and the API builds the fixed behaviour. The questions of section 10 are open.
 
 Program links, HL7 setup, auto codes, procedure buttons, prescription templates, questionnaire, mount layouts, imaging devices, patient and appointment
 field definitions, message buttons, saved queries, scheduled processes, the wiki and the program's own settings (`forksetting`).

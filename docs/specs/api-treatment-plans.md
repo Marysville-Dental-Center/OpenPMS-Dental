@@ -1,6 +1,6 @@
 # Treatment plans onto the OpenPMS API: inventory and design (API-MIGRATE, track M-E)
 
-Status (2026-12-22): inventory and design from the code, nothing built. The bugs of section 9 are read, not reproduced; each fix is a deviation the owner accepts first. The questions of section 10 are open.
+Status (2026-12-22): inventory and design from the code, nothing built. The bugs of section 9 are being fixed in the program (owner, 2026-12-22: "fix all bugs as you find them"), and the API builds the fixed behaviour. The questions of section 10 are open.
 
 Status (2026-12-22): inventory and proposed design; nothing built. Read from the program's code at `45d630055`, the specification and the service as checked out that day.
 Paths: `Business/` is `OpenPmsDentalBusiness/`, `DI/` is `OpenPmsDentalBusiness/Data Interface/`, `Forms/` is `OpenPmsDental/Forms/`, `Modules/` is `OpenPmsDental/Main Modules/`.

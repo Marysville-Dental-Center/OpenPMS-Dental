@@ -1,6 +1,6 @@
 # M-D: appointments and schedule through the OpenPMS API (inventory and design)
 
-Status (2026-12-22): inventory and design from the code, nothing built. The bugs of section 9 are read, not reproduced; each fix is a deviation the owner accepts first. The questions of section 10 are open.
+Status (2026-12-22): inventory and design from the code, nothing built. The bugs of section 9 are being fixed in the program (owner, 2026-12-22: "fix all bugs as you find them"), and the API builds the fixed behaviour. The questions of section 10 are open.
 
 Read on 2026-12-22 from the program's source on `main`, the specification `fdd89c4` and the service `f506c03`. Track of
 [api-migration.md](api-migration.md). Everything below was read in the code; what was not is marked "not verified".
