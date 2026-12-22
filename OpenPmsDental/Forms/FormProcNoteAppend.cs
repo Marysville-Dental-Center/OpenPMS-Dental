@@ -22,6 +22,7 @@ namespace OpenPmsDental {
 			signatureBoxWrapper.SetAllowDigitalSig(true);
 			textUser.Text=Security.CurUser.UserName;
 			textNotes.Text=ProcedureCur.Note;
+			textAppended.FuncGetAutoNoteProcedures=() => AutoNoteProcedures.GetProceduresForNote(ProcedureCur.ProcNum);//AUTONOTE-PROCS
 			if(!Userods.CanUserSignNote()) {
 				signatureBoxWrapper.Enabled=false;
 				labelPermAlert.Visible=true;
@@ -34,6 +35,7 @@ namespace OpenPmsDental {
 
 		private void buttonUseAutoNote_Click(object sender,EventArgs e) {
 			FrmAutoNoteCompose frmAutoNoteCompose=new FrmAutoNoteCompose();
+			frmAutoNoteCompose.ListProceduresNote=AutoNoteProcedures.GetProceduresForNote(ProcedureCur.ProcNum);//AUTONOTE-PROCS
 			frmAutoNoteCompose.ShowDialog();
 			if(frmAutoNoteCompose.IsDialogOK) {
 				textAppended.AppendText(frmAutoNoteCompose.StrCompletedNote);

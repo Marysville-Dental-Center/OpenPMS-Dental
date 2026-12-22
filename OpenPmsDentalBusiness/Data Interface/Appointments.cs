@@ -2280,6 +2280,43 @@ namespace OpenPmsDentalBusiness{
 			return table;
 		}
 
+		///<summary>One procedure as an appointment's procedure text shows it: "#12-MOD-" and the code's abbreviation for a surface, "#12-" for a
+		///tooth, the quadrant, sextant or arch, or the abbreviation alone. AUTONOTE-PROCS: taken out of SetProcDescript, which calls it.</summary>
+		public static string GetProcDescriptOne(Procedure proc,ProcedureCode procedureCode) {
+			string procDescOne="";
+			string displaySurf;
+			if(procedureCode.TreatArea==TreatmentArea.Sextant) {
+				displaySurf=Tooth.GetSextant(proc.Surf,(ToothNumberingNomenclature)PrefC.GetInt(PrefName.UseInternationalToothNumbers));
+			}
+			else {
+				displaySurf=Tooth.SurfTidyFromDbToDisplay(proc.Surf,proc.ToothNum);//Fixes surface display for Canadian users
+			}
+			switch(procedureCode.TreatArea) {
+				case TreatmentArea.Surf:
+					procDescOne+="#"+Tooth.Display(proc.ToothNum)+"-"+displaySurf+"-";//""#12-MOD-"
+					break;
+				case TreatmentArea.Tooth:
+					procDescOne+="#"+Tooth.Display(proc.ToothNum)+"-";//"#12-"
+					break;
+				default://area 3 or 0 (mouth)
+					break;
+				case TreatmentArea.Quad:
+					procDescOne+=displaySurf+"-";//"UL-"
+					break;
+				case TreatmentArea.Sextant:
+					procDescOne+="S"+displaySurf+"-";//"S2-"
+					break;
+				case TreatmentArea.Arch:
+					procDescOne+=displaySurf+"-";//"U-"
+					break;
+				case TreatmentArea.ToothRange:
+					//strLine+=table.Rows[j][13].ToString()+" ";//don't show range
+					break;
+			}
+			procDescOne+=procedureCode.AbbrDesc;
+			return procDescOne;
+		}
+
 		///<summary>Manipulates ProcDescript and ProcsColored on the appointment passed in.  Does not update the database.
 		///Pass in the list of procs attached to the appointment to avoid a db call to the procedurelog table.</summary>
 		public static void SetProcDescript(Appointment appointment,List<Procedure> listProcedures = null) {
@@ -2296,41 +2333,11 @@ namespace OpenPmsDentalBusiness{
 				if(appointment.AptStatus != ApptStatus.Planned && appointment.AptNum != proc.AptNum) {
 					continue;
 				}
-				string procDescOne = "";
 				ProcedureCode procedureCode=ProcedureCodes.GetProcCode(proc.CodeNum);
 				if(!string.IsNullOrEmpty(appointment.ProcDescript)) {
 					appointment.ProcDescript+=", ";
 				}
-				string displaySurf;
-				if(ProcedureCodes.GetProcCode(proc.CodeNum).TreatArea==TreatmentArea.Sextant) {
-					displaySurf=Tooth.GetSextant(proc.Surf,(ToothNumberingNomenclature)PrefC.GetInt(PrefName.UseInternationalToothNumbers));
-				}
-				else {
-					displaySurf=Tooth.SurfTidyFromDbToDisplay(proc.Surf,proc.ToothNum);//Fixes surface display for Canadian users
-				}
-				switch(procedureCode.TreatArea) {
-					case TreatmentArea.Surf:
-						procDescOne+="#"+Tooth.Display(proc.ToothNum)+"-"+displaySurf+"-";//""#12-MOD-"
-						break;
-					case TreatmentArea.Tooth:
-						procDescOne+="#"+Tooth.Display(proc.ToothNum)+"-";//"#12-"
-						break;
-					default://area 3 or 0 (mouth)
-						break;
-					case TreatmentArea.Quad:
-						procDescOne+=displaySurf+"-";//"UL-"
-						break;
-					case TreatmentArea.Sextant:
-						procDescOne+="S"+displaySurf+"-";//"S2-"
-						break;
-					case TreatmentArea.Arch:
-						procDescOne+=displaySurf+"-";//"U-"
-						break;
-					case TreatmentArea.ToothRange:
-						//strLine+=table.Rows[j][13].ToString()+" ";//don't show range
-						break;
-				}
-				procDescOne+=procedureCode.AbbrDesc;
+				string procDescOne=GetProcDescriptOne(proc,procedureCode);
 				appointment.ProcDescript+=procDescOne;
 				//Color and previous date are determined by ProcApptColor object
 				ProcApptColor procApptColor = ProcApptColors.GetMatch(procedureCode.ProcCode);

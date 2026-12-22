@@ -686,6 +686,7 @@ namespace OpenPmsDental {
 				int matchloc=textNotes.Text.IndexOf(listMatches[i].Value,location);
 				FrmAutoNoteCompose frmAutoNoteCompose=new FrmAutoNoteCompose();
 				frmAutoNoteCompose.StrMainTextNote=note;
+				frmAutoNoteCompose.ListProceduresNote=new List<Procedure> { _procedure };//AUTONOTE-PROCS: the procedure's own note
 				frmAutoNoteCompose.ShowDialog();
 				if(!frmAutoNoteCompose.IsDialogOK) {
 					location=matchloc+listMatches[i].Value.Length;
@@ -2001,6 +2002,7 @@ namespace OpenPmsDental {
 
 		private void buttonUseAutoNote_Click(object sender,EventArgs e) {
 			FrmAutoNoteCompose frmAutoNoteCompose=new FrmAutoNoteCompose();
+			frmAutoNoteCompose.ListProceduresNote=new List<Procedure> { _procedure };//AUTONOTE-PROCS
 			frmAutoNoteCompose.ShowDialog();
 			if(frmAutoNoteCompose.IsDialogOK) {
 				textNotes.AppendText(frmAutoNoteCompose.StrCompletedNote);
@@ -2013,6 +2015,7 @@ namespace OpenPmsDental {
 			if(Regex.IsMatch(textNotes.Text,Procedures.AutoNotePromptRegex)) {
 				FrmAutoNoteCompose frmAutoNoteCompose=new FrmAutoNoteCompose();
 				frmAutoNoteCompose.StrMainTextNote=textNotes.Text;
+				frmAutoNoteCompose.ListProceduresNote=new List<Procedure> { _procedure };//AUTONOTE-PROCS
 				frmAutoNoteCompose.ShowDialog();
 				if(frmAutoNoteCompose.IsDialogOK) {
 					textNotes.Text=frmAutoNoteCompose.StrCompletedNote;

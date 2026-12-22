@@ -110,6 +110,11 @@ namespace OpenPmsDental {
 		[Category("OD"), Description("Set to true to enable context menu option to insert auto notes.")]
 		[DefaultValue(false)]
 		public bool HasAutoNotes { get; set; }
+		///<summary>AUTONOTE-PROCS: the procedures attached to the note this box writes, for the built-in Completed Procedures prompt of its Insert
+		///and Edit Auto Note. Null (the default) for a note that is not a procedure's: the prompt is removed.</summary>
+		[Browsable(false)]
+		[DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+		public Func<List<Procedure>> FuncGetAutoNoteProcedures { get; set; }
 
 		///<summary>Set to true to enable context menu option to insert auto notes.</summary>
 		[Category("OD"), Description("Set to true to enable context menu option to insert auto notes.")]
@@ -601,6 +606,7 @@ namespace OpenPmsDental {
 		private void EditAutoNote() {
 			FrmAutoNoteCompose frmAutoNoteCompose=new FrmAutoNoteCompose();
 			frmAutoNoteCompose.StrMainTextNote=SelectedText!=""?SelectedText:Text;
+			frmAutoNoteCompose.ListProceduresNote=FuncGetAutoNoteProcedures?.Invoke();//AUTONOTE-PROCS
 			IsDlgOpen=true;
 			frmAutoNoteCompose.ShowDialog();
 			IsDlgOpen=false;
@@ -618,6 +624,7 @@ namespace OpenPmsDental {
 		///<summary>Add an auto note</summary>
 		private void AddAutoNote() {
 			FrmAutoNoteCompose frmAutoNoteCompose=new FrmAutoNoteCompose();
+			frmAutoNoteCompose.ListProceduresNote=FuncGetAutoNoteProcedures?.Invoke();//AUTONOTE-PROCS
 			IsDlgOpen=true;
 			frmAutoNoteCompose.ShowDialog();
 			IsDlgOpen=false;

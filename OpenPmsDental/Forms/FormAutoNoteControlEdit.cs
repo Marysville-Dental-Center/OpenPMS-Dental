@@ -212,6 +212,13 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"The description can only contain letters, numbers, underscore, and space.");
 				return;
 			}
+			//AUTONOTE-PROCS: the built-in prompt's name is not taken by a new prompt (a prompt the practice already has by that name keeps it)
+			if(string.Equals(textBoxControlDescript.Text,AutoNoteProcedures.PROMPT_NAME,StringComparison.OrdinalIgnoreCase)
+				&& (IsNew || !string.Equals(AutoNoteControlCur.Descript,textBoxControlDescript.Text,StringComparison.OrdinalIgnoreCase)))
+			{
+				MsgBox.Show(this,"Completed Procedures is a built-in prompt.");
+				return;
+			}
 			AutoNoteControlCur.Descript=textBoxControlDescript.Text.ToString();
 			AutoNoteControlCur.ControlLabel=textBoxControlLabel.Text.ToString();
 			AutoNoteControlCur.ControlType=comboType.GetSelected<string>();

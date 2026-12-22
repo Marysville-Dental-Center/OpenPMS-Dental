@@ -16,6 +16,9 @@ namespace OpenPmsDental {
 	public partial class FrmAutoNoteCompose:FrmODBase {
 		public string StrCompletedNote;
 		public string StrMainTextNote;
+		///<summary>AUTONOTE-PROCS: the procedures attached to the note being written (a group note's, or the procedure itself), for the built-in
+		///Completed Procedures prompt. Null for a note that is not a procedure's: the prompt is removed.</summary>
+		public List<Procedure> ListProceduresNote;
 		///<summary>On load, the UserOdPref that contains the comma delimited list of expanded category DefNums is retrieved from the database.  On close
 		///the UserOdPref is updated with the current expanded DefNums.</summary>
 		private UserOdPref _userOdPref;
@@ -156,7 +159,9 @@ namespace OpenPmsDental {
 		///<summary>Returns the length prompt responses added to textMain.Text.</summary>
 		private int PromptForAutoNotes(string noteToParse,List<AutoNoteListItem> listAutoNoteItems) {
 			//AutoNote.MainText which should have all text and the prompts.
-			string strNote=noteToParse;
+			//AUTONOTE-PROCS: the Completed Procedures prompt is filled before the others are asked (it asks nothing); it stays while no attached
+			//procedure is complete, and is not a prompt of the database, so the loop below passes it by.
+			string strNote=AutoNoteProcedures.FillForProcedures(noteToParse,ListProceduresNote);
 			#region Insert Auto Note Text
 			//Logic for determining where the note should go based on the users cursor location.
 			int selectionStart=textRichMain.SelectionStart;

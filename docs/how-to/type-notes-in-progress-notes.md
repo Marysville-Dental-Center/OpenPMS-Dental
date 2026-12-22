@@ -44,6 +44,26 @@ group note is never changed: the texts go into a new one beside it.
 
 ![A visit's two procedures set complete: no notes under them, their codes' default notes in the visit's group note](../screenshots/howto-default-notes-in-group-note.png)
 
+## List the visit's procedures with an auto note
+
+An auto note can list the procedures its note is for, one per line, as the appointment shows them (`#4-MO-Comp2`: tooth, surfaces and the
+code's abbreviation).
+
+1. **Setup** > **Auto Notes**, open the auto note (or **Add** one). In **Available Prompts**, select **Completed Procedures** (always first)
+   and click **Insert**: `[Prompt:"Completed Procedures"]` goes in at the cursor. **Save**.
+2. Use the auto note in a group note (**Auto Note...**, or the Group Note window's **Auto Note**). The prompt asks nothing: it is replaced
+   by the group note's completed procedures.
+3. Written before the procedures are complete (a group note on the appointment's planned procedures), the prompt stays in the note and
+   fills itself in when they are set complete. A code's default note can carry it too.
+
+Once filled, the lines are ordinary text you can edit; a procedure completed later is not added. A signed note is never changed.
+
+![Auto Note Edit: Completed Procedures first in Available Prompts, inserted in a fictional Fillings auto note](../screenshots/howto-autonote-prompts.png)
+
+![A visit's group note written while its two fillings were planned: once they are set complete, it lists them, one per line](../screenshots/howto-autonote-completed-procedures.png)
+
+Details: [the Completed Procedures prompt](../specs/autonote-completed-procedures.md).
+
 ## Sign notes
 
 1. Select the rows to sign (Ctrl+click or Shift+click), right-click and choose **Sign Note...**.

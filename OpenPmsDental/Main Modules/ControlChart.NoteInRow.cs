@@ -925,6 +925,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			FrmAutoNoteCompose frmAutoNoteCompose=new FrmAutoNoteCompose();
+			frmAutoNoteCompose.ListProceduresNote=AutoNoteProcedures.GetProceduresForNote(_noteInRow.ProcNum);//AUTONOTE-PROCS
 			frmAutoNoteCompose.ShowDialog();
 			if(!frmAutoNoteCompose.IsDialogOK || _noteInRow==null) {
 				return;
@@ -940,6 +941,7 @@ namespace OpenPmsDental {
 			}
 			FrmAutoNoteCompose frmAutoNoteCompose=new FrmAutoNoteCompose();
 			frmAutoNoteCompose.StrMainTextNote=_textNoteRow.Text;
+			frmAutoNoteCompose.ListProceduresNote=AutoNoteProcedures.GetProceduresForNote(_noteInRow.ProcNum);//AUTONOTE-PROCS
 			frmAutoNoteCompose.ShowDialog();
 			if(frmAutoNoteCompose.IsDialogOK && _noteInRow!=null) {
 				_textNoteRow.Text=frmAutoNoteCompose.StrCompletedNote;
@@ -961,6 +963,9 @@ namespace OpenPmsDental {
 				}
 				FrmAutoNoteCompose frmAutoNoteCompose=new FrmAutoNoteCompose();
 				frmAutoNoteCompose.StrMainTextNote=note;
+				if(_noteInRow!=null) {
+					frmAutoNoteCompose.ListProceduresNote=AutoNoteProcedures.GetProceduresForNote(_noteInRow.ProcNum);//AUTONOTE-PROCS
+				}
 				frmAutoNoteCompose.ShowDialog();
 				if(!frmAutoNoteCompose.IsDialogOK || _noteInRow==null) {
 					location=matchLocation+listMatches[i].Value.Length;
@@ -1013,6 +1018,13 @@ namespace OpenPmsDental {
 			}
 			NoteInRowState noteInRow=_noteInRow;
 			string draft=_textNoteRow.Text;
+			if(noteInRow.Check.CanEdit && AutoNoteProcedures.HasPrompt(draft)
+				&& string.IsNullOrEmpty(noteInRow.SignatureLoaded) && string.IsNullOrEmpty(noteInRow.Signature2Loaded))
+			{
+				//AUTONOTE-PROCS: a Completed Procedures prompt still in the note is filled when an attached procedure is complete by now (never in a
+				//signed note: the program does not change one)
+				draft=AutoNoteProcedures.FillForProcedures(draft,AutoNoteProcedures.GetProceduresForNote(noteInRow.ProcNum));
+			}
 			if(!noteInRow.Check.CanEdit || !ProcNoteEditing.IsSaveNeeded(noteInRow.NoteSaved,draft)) {
 				_dictNoteDrafts.Remove(noteInRow.ProcNum);
 				NoteRow_ShowNote(noteInRow.ProcNum,noteInRow.NoteSaved);

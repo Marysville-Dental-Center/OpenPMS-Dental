@@ -50,17 +50,31 @@ namespace OpenPmsDental {
 			gridMain.Columns.Add(col);
 			gridMain.ListGridRows.Clear();
 			GridRow row;
+			//AUTONOTE-PROCS: the built-in Completed Procedures prompt first, unless the practice has a prompt of its own by that name
+			if(!_listAutoNoteControls.Exists(x => x.Descript==AutoNoteProcedures.PROMPT_NAME)) {
+				row=new GridRow();
+				row.Cells.Add(AutoNoteProcedures.PROMPT_NAME);
+				row.Tag=null;
+				gridMain.ListGridRows.Add(row);
+			}
 			for(int i=0;i<_listAutoNoteControls.Count;i++) {
 				row=new GridRow();
 				row.Cells.Add(_listAutoNoteControls[i].Descript);  
+				row.Tag=_listAutoNoteControls[i];
 				gridMain.ListGridRows.Add(row);
 			}
 			gridMain.EndUpdate();
 		}
 
 		private void gridMain_CellDoubleClick(object sender,ODGridClickEventArgs e) {
+			if(!(gridMain.ListGridRows[e.Row].Tag is AutoNoteControl autoNoteControl)) {
+				//AUTONOTE-PROCS: the built-in prompt has nothing to edit
+				MsgBox.Show(this,"Completed Procedures is built in. It lists the completed procedures attached to the note, one per line, as an "
+					+"appointment shows them (#4-MO-CompP2). While none is complete, it stays in the note and fills in when they are set complete.");
+				return;
+			}
 			using FormAutoNoteControlEdit formAutoNoteControlEdit=new FormAutoNoteControlEdit();
-			formAutoNoteControlEdit.AutoNoteControlCur=_listAutoNoteControls[e.Row];
+			formAutoNoteControlEdit.AutoNoteControlCur=autoNoteControl;
 			formAutoNoteControlEdit.ShowDialog();
 			if(formAutoNoteControlEdit.DialogResult!=DialogResult.OK) {
 				return;
@@ -86,7 +100,10 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please select a prompt first.");
 				return;
 			}
-			string fieldStr=_listAutoNoteControls[gridMain.GetSelectedIndex()].Descript;
+			string fieldStr=AutoNoteProcedures.PROMPT_NAME;//AUTONOTE-PROCS: the built-in prompt's row has no AutoNoteControl
+			if(gridMain.ListGridRows[gridMain.GetSelectedIndex()].Tag is AutoNoteControl autoNoteControl) {
+				fieldStr=autoNoteControl.Descript;
+			}
 			if(_textSelectionStartNum < textMain.Text.Length-1) {
 				textMain.Text=textMain.Text.Substring(0,_textSelectionStartNum)
 					+"[Prompt:\""+fieldStr+"\"]"

@@ -13,3 +13,8 @@ the program sends, and when, in the [privacy statement](../privacy.md).
 - **Notes across the whole row in Progress Notes:** a procedure's or group note's text wrapped under the Amount column, leaving the rest
   of the row empty. It now runs to the last column, open or closed, and on the printouts of Progress Notes and of an appointment's
   procedures ([FB-4k](../specs/fb4-revisions.md#14-fb-4k-a-note-across-the-whole-row)).
+- **An auto note that lists the visit's procedures:** Setup > Auto Notes has a built-in prompt, **Completed Procedures**, first in Available
+  Prompts. In a group note it is replaced by the note's completed procedures, one per line, as the appointment shows them (`#4-MO-Comp2`).
+  Written while they are still planned, it fills itself in when they are set complete
+  ([how-to](../how-to/type-notes-in-progress-notes.md#list-the-visits-procedures-with-an-auto-note);
+  [AUTONOTE-PROCS](../specs/autonote-completed-procedures.md)).

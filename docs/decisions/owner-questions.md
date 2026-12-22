@@ -3456,3 +3456,16 @@ Asked as cards once the perio speech reader was built ([port note SCRIBE-5](../p
   click or "skipped teeth are right" confirms the skipped teeth. It covers what was missed up to then; a later miss that may have been "skip" asks again.
 - **The one case a missed number still crosses to another tooth** (a side read in parts, a number missed, then one reading alone for the next
   tooth; found by the loss tests): "Allow it, highlight the spot (Recommended)", not all three readings required.
+
+## AUTONOTE-PROCS: the Completed Procedures prompt (2026-12-21)
+
+The request: "I want you to add another feature into "Available Prompts" in the Auto Note setup. I want one Prompt that is linked to the
+completed procedures attached to the notes. When I insert that prompt into the Autonote, that prompt will automaticcaly fill in Completed
+procedures into the autonote. for example, on the appoitnment it shows tooth number, surface and code abbreviation. Once completed, those
+will be put into the note. Each on it's own line." Asked as cards; design: [autonote-completed-procedures.md](../specs/autonote-completed-procedures.md).
+
+- **How the prompt appears:** "Built in (Recommended)": **Completed Procedures** always at the top of Available Prompts, with no setup;
+  it asks nothing when filled; a practice prompt already named that keeps its own behaviour (not a new prompt type the practice sets up).
+- **When it is filled:** "When complete (Recommended)": when the auto note is composed, with the attached procedures already complete;
+  when none is complete yet, the prompt stays in the note and fills itself when they are set complete; a code's default note can carry it
+  too (not only when composed).

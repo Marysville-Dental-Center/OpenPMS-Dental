@@ -65,6 +65,13 @@ namespace OpenPmsDentalBusiness {
 		///complete.</summary>
 		public static void AddForCompleted(List<Procedure> listProcedures,long userNum) {
 			Meth.NoCheckMiddleTierRole();
+			AddDefaultNotes(listProcedures,userNum);
+			//AUTONOTE-PROCS: the Completed Procedures prompt waiting in the group notes these procedures are attached to (a default note may just
+			//have brought it, and attached them) is filled now.
+			AutoNoteProcedures.FillForCompleted(listProcedures.FindAll(x => x.ProcStatus==ProcStat.C),userNum);
+		}
+
+		private static void AddDefaultNotes(List<Procedure> listProcedures,long userNum) {
 			List<(Procedure procedure,string text)> listTexts=listProcedures
 				.Where(x => x.ProcStatus==ProcStat.C)
 				.Select(x => (procedure:x,text:GetText(x)))

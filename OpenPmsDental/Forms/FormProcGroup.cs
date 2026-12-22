@@ -123,6 +123,7 @@ namespace OpenPmsDental{
 			textDateEntry.Text=ProcedureGroup.DateEntryC.ToShortDateString();
 			textUser.Text=Userods.GetName(ProcedureGroup.UserNum);//might be blank. Will change automatically if user changes note or alters sig.
 			textNotes.Text=ProcedureGroup.Note;
+			textNotes.FuncGetAutoNoteProcedures=() => ListProcedures;//AUTONOTE-PROCS: the box's own Insert and Edit Auto Note
 			if(ProcedureGroup.ProcStatus==ProcStat.EC && PrefC.GetBool(PrefName.ProcLockingIsAllowed) && !ProcedureGroup.IsLocked) {
 				butLock.Visible=true;
 			}
@@ -484,6 +485,7 @@ namespace OpenPmsDental{
 
 		private void buttonUseAutoNote_Click(object sender,EventArgs e) {
 			FrmAutoNoteCompose frmAutoNoteCompose=new FrmAutoNoteCompose();
+			frmAutoNoteCompose.ListProceduresNote=ListProcedures;//AUTONOTE-PROCS: the procedures attached in this window
 			frmAutoNoteCompose.ShowDialog();
 			if(frmAutoNoteCompose.IsDialogOK) {
 				textNotes.AppendText(frmAutoNoteCompose.StrCompletedNote);
@@ -495,6 +497,7 @@ namespace OpenPmsDental{
 			if(HasAutoNotePrompt()) {
 				FrmAutoNoteCompose frmAutoNoteCompose=new FrmAutoNoteCompose();
 				frmAutoNoteCompose.StrMainTextNote=textNotes.Text;
+				frmAutoNoteCompose.ListProceduresNote=ListProcedures;//AUTONOTE-PROCS
 				frmAutoNoteCompose.ShowDialog();
 				if(frmAutoNoteCompose.IsDialogOK) {
 					textNotes.Text=frmAutoNoteCompose.StrCompletedNote;
@@ -713,6 +716,7 @@ namespace OpenPmsDental{
 
 		///<summary>This button is only visible if 1. Pref ProcLockingIsAllowed is true, 2. Proc isn't already locked, 3. Proc status is C.</summary>
 		private void butLock_Click(object sender,EventArgs e) {
+			FillCompletedProceduresPrompt();
 			if(!EntriesAreValid()) {
 				return;
 			}
@@ -898,7 +902,19 @@ namespace OpenPmsDental{
 			IsOpen=false;
 		}		
 
+		///<summary>AUTONOTE-PROCS: a Completed Procedures prompt still in the note is filled at Save or Lock when a procedure attached here is
+		///complete by then. Never in a note that was signed or locked when the window opened: the program does not change one.</summary>
+		private void FillCompletedProceduresPrompt() {
+			if(!AutoNoteProcedures.HasPrompt(textNotes.Text) || _procedureGroupOld.IsLocked
+				|| !string.IsNullOrEmpty(_procedureGroupOld.Signature) || !string.IsNullOrEmpty(_procedureGroupOld.Signature2))
+			{
+				return;
+			}
+			textNotes.Text=AutoNoteProcedures.FillForProcedures(textNotes.Text,ListProcedures);
+		}
+
 		private void butSave_Click(object sender,System.EventArgs e) {
+			FillCompletedProceduresPrompt();
 			if(!EntriesAreValid()){
 				return;
 			}
