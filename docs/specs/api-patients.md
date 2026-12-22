@@ -578,7 +578,7 @@ S served, N specified but not served, X missing. "Change" says what the specific
 
 | # | The service (`routes/core/patients.rs`) | The program | Change |
 |---|---|---|---|
-| 1 | `FAMILY_GROUPS` (465-471): copies are inferred when all members had the same values | the boxes' state, as staff left them; the defaults come from the same comparison | `updatePatient` copies nothing. Copies only by `SameForFamily` in `savePatientEdit` |
+| 1 | `FAMILY_GROUPS` (465-471): copies are inferred when all members had the same values | the boxes' state, as staff left them; the defaults come from the same comparison | `updatePatient` keeps copying, as served: its published description promises it, and the website changes a patient's address and phones through it. Edit Patient saves through `savePatientEdit`, never `updatePatient`: it copies only what `SameForFamily` names. The program's other saves (section 7) need an optional `SameForFamily` on `updatePatient` too: left out, as today; an empty list, nothing is copied |
 | 2 | the phone group holds `Email` and lacks `TxtMsgOk` | never the e-mail; `TxtMsgOk` with the phones | **a fault today**: a family without addresses (all empty, so "the same") gets one on a member: the copy to the next covered member hits the unique key, that member's whole update fails (address and phones sent with it too), and only a warning is logged |
 | 3 | only changed columns copied | every column of the group | as the program |
 | 4 | the billing copy needs only `PatPriProvEdit` for `PriProv` | the same, and only when a member's differs (same result) | none |
@@ -675,7 +675,7 @@ send `patient.updated` (or the table's own event with the patient) for every one
 - **Area**: `ApiArea.Patients`, outside `AreasInThisBuild` until every operation the program calls is served.
 - **Routing in the business classes** (as `docs/specs/api-rows.md` section 4): `PatFields`, `PatRestrictions`, `EhrPatients`, `Employers`, `PayorTypes`, `Questions`, `FormPats`,
   `Reactivations`, `RefAttaches` (with `ApiRows`); `Referrals`, `Popups`, `PatientNotes`, `PatientLinks` (typed). `Patients.Update(new, old)` routes to `updatePatient` with the
-  columns that differ, as it already compares: that alone moves some thirty callers (3.1). It must refuse, in the routed case, a change of `Guarantor`, `SuperFamily`, `HasIns` or
+  columns that differ, as it already compares, and an empty `SameForFamily` (5.2, row 1), as the program's update copies nothing: that alone moves some thirty callers (3.1). It must refuse, in the routed case, a change of `Guarantor`, `SuperFamily`, `HasIns` or
   an aging column, so a forgotten caller shows in a test. `Patients.Insert`, `Delete` throw when routed (as `CommOptOuts.Upsert` does): their callers get operations of their own.
 - **`PatientNotes.Update(note, old, guarantor)` can be routed as it is**: it knows which fields changed (bug 1).
 - **Reads that write** must stop doing so: `PatientNotes.Refresh`, `GetUserNumOrthoLocked`, `EhrPatients.Refresh`, `AccountModules.GetPatientTable` (`EstBalance`),
