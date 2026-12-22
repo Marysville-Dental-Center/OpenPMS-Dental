@@ -3417,3 +3417,28 @@ Asked what is next, with five changes on `main` since 0.5.2 (CH-SENDNOW, CLAIM-F
 each gallery approved) and the recommendation to release them before SCRIBE-1, the owner: "run the full test pass and release 0.5.3
 now". 0.5.3 has no fork migration step and no change in the OpenPMS API: it runs with the API service of 0.5.2
 ([v0.5.3.md](../release-notes/v0.5.3.md)).
+
+## The scribing screens, the worn microphone and the order (2026-12-21)
+
+The owner: "Work on the program side of the SCRIBE feature. The local GPU voice service is being worked in the "scribe-speech-to-text repo"
+session, coordinate with it. Don't build anything yet. tell me about the UX you have designed on the program side". On the structured
+part (the perio chart, observations an assistant records on the tooth chart, the doctor's treatment and its code): "How is 1 handled?" Then:
+"We should also think about an experience, which the doctor wears a mic and mic has buttons. depending on which button the doctor presses,
+it triggers voice perio chart or voice charting or voice treatment". Answered as cards:
+
+- **A mode button:** "Press on, press off (Recommended)".
+- **On a press, on screen:** "Open the right place (Recommended)" (for the patient open on that computer; with none, nothing is recorded).
+- **Observations:** "Live, recording optional (Recommended)". This supersedes one recording read afterwards.
+- **The order after dictation into notes:** "Perio, observations, treatment (Recommended)".
+- **Which provider the procedures belong to:** "Each doctor has their assigned mic and bottons".
+- **The transcription computer's status through the API:** "Yes (Recommended)".
+- **The windows with Dictate first:** Edit Procedure, Group Note and Append Note (not Commlog).
+- **The recordings' folder:** "each workstate writes directly to the domain file share for audio files. Meta data on OpenPMS API". The
+  folder's path is taken to be one practice setting in the API, with the other dictation settings.
+- **How a room is known:** "Connect in each room (Recommended)".
+- **A button for notes too:** "We'll likely have the mic and bluetooth buttons be 2 separate devices. The devices can have many buttons".
+  Taken as: a Note button is offered, and Setup > Dictation says what each button does.
+- **SCRIBE-0's speech layer:** "Remove and move the tool to the new scribe-speech-to-text repo".
+- **Staff's recordings of fictional dictations:** "Testing and tuning" (staff are asked first, tuning on a rented cloud GPU included).
+
+The design is [scribing.md](../specs/scribing.md) (section 8; section 14, decisions 19 to 30). Nothing is built.

@@ -20,12 +20,14 @@ Owner, 2026-11-26: "add some scribing features with OSS voice-to-text local mode
   history flags; claim narratives, referral letters and visit summaries written from the notes; ambient recording for consultations,
   opt-in with the patient's consent (hybrid, owner, 2026-11-30). Nothing is filed without the speaker's acceptance.
 - **One transcription computer.** Workstations record to the practice's file share and create a job in the OpenPMS API; a service on
-  the practice's GPU computer transcribes with Whisper (local), reads fixed-shape speech with rule-based readers (local), and writes
-  summaries and structured drafts through Anthropic's API when the office turns that on. A one-minute dictation is a transcript in about
+  the practice's GPU computer transcribes with Whisper (local). Open PMS reads fixed-shape speech with rule-based readers (local), and the
+  OpenPMS API makes summaries and structured drafts through Anthropic's API when the office turns that on. A one-minute dictation is a transcript in about
   3 to 5 seconds, a Claude draft in about 10 to 30; a live perio phrase in 1 to 2.
 - Design: [specs/scribing.md](specs/scribing.md) (redesigned 2026-11-30; the owner's answers in its section 15; refined 2026-12-19:
-  quote-checked drafts, fast output for chairside kinds, cached instructions, Claude Opus 5.5 for every kind), packages SCRIBE-1 to
-  SCRIBE-8. The OpenPMS API's speech part is built; SCRIBE-1 starts after release 0.5.1 (owner, 2026-12-19).
+  quote-checked drafts, fast output for chairside kinds, cached instructions, Claude Opus 5.5 for every kind; refined 2026-12-21: the
+  screens, a worn microphone whose buttons start perio, observations or treatment, observations live on the tooth chart), packages
+  SCRIBE-1 to SCRIBE-8, in the order notes, perio, observations, treatment, the rest. The OpenPMS API's speech part is built, and so is the
+  transcription service, in its own repository; SCRIBE-1 is next, not started.
 - **SCRIBE-0 done (2026-11-29):** Whisper.net with its Vulkan and CPU runtimes, the program's speech layer and the benchmark
   ([report](reports/2026-11-29-scribe-benchmark.md)): large-v3 q5_0 recommended as the default.
 

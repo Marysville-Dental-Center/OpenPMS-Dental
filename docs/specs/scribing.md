@@ -9,8 +9,11 @@ section 14).
 > with large-v3 q5_0 as the recommended model (section 5). Nothing is user-visible yet. Packages in section 13.
 > **Refined on 2026-12-19** (owner: "refine the scribe design and see if there are new Anthropic APIs we can leverage for voice"; section 14,
 > decisions 11 to 14): drafts carry their quotes and are checked against the transcript, chairside kinds ask for fast output, the drafting
-> instructions and lists are cached, and the model is Claude Opus 5.5 for every kind. The OpenPMS API's speech part is built, so SCRIBE-1
-> waits for nothing; it starts after release 0.5.1.
+> instructions and lists are cached, and the model is Claude Opus 5.5 for every kind. The OpenPMS API's speech part is built.
+> **Refined on 2026-12-21** (section 14, decisions 19 to 30): the program's screens (section 8), the worn microphone whose buttons start
+> perio, observations or treatment (8.3), observations live on the tooth chart (8.5), and the order of the packages (section 13). The
+> transcription service is a Rust program in a repository of its own, `scribe-speech-to-text` (sections 2 and 4). On the program's side
+> nothing after SCRIBE-0 is built.
 
 ## 1. What it does
 
@@ -22,7 +25,7 @@ same code that saves it when typed, with the usual note history and security log
 | Visit and clinical notes | Dictation | A note, or a summary of the dictation, in the note field it was started from | SCRIBE-1, SCRIBE-3 |
 | The practice's note templates (auto notes with prompts) | Dictation | The template's blanks filled (anesthetic, carpules, shade, materials) | SCRIBE-3 |
 | Perio charting | Live dictation, phrase by phrase | Probing depths, bleeding, suppuration, recession, mobility, furcation, filled as they are spoken | SCRIBE-5 |
-| Existing conditions (new-patient exam) | Dictation | Missing teeth and existing work on the tooth chart (section 7.1) | SCRIBE-2 |
+| Observations (an exam called out) | Live, phrase by phrase; or one recording | Missing teeth, existing work and findings on the tooth chart (sections 7.1 and 8.5) | SCRIBE-2 |
 | Endodontic measurements | Dictation | Working lengths per canal and reference points | SCRIBE-2 |
 | Treatment plans | Dictation | Planned procedures: tooth, surfaces, CDT code, priority, the finding in the provider's words; a finding with no treatment a condition on the chart (section 7.1) | SCRIBE-4 |
 | Completing procedures | Dictation | The planned procedure set complete, its note filled; with no planned procedure, existing work on the chart (section 7.1) | SCRIBE-4 |
@@ -46,8 +49,10 @@ A practice needs one computer with a capable GPU (owner, 2026-11-30, section 14)
 **transcription host**, turns recordings into text, and **that is all it does** (owner, 2026-11-30: "Keep the program in this computer
 simple, all it does is process the speech to text queue"; one function per component, common rules). The drafts are made elsewhere:
 
-1. **A workstation records** the dictation and writes it as a WAV file (16 kHz, 16-bit, mono; about 1.9 MB a minute) to the practice's
-   file share, in the dictation folder (section 10), named by a random job ID only.
+1. **A workstation records** the dictation and writes it as a WAV file (16 kHz, 16-bit, mono; about 1.9 MB a minute) directly to the
+   practice's file share, in the dictation folder (section 10), named by a random ID only. The service takes plain PCM only (format tag 1,
+   never `WAVE_FORMAT_EXTENSIBLE`, which Windows' capture often gives) whose RIFF length is the file's: the workstation converts, closes
+   the file, hashes it, and creates the job only once the file is whole on the share.
 2. **It creates a job in the OpenPMS API** (section 11): the job's kind (note, perio, treatment plan, ...), the patient, the place it
    came from (the window and the record it fills), the author, the file's name and its SHA-256. The API is the job's one home; the share
    holds only the audio.
@@ -68,23 +73,26 @@ simple, all it does is process the speech to text queue"; one function per compo
 6. **The author accepts, edits or discards.** Open PMS saves the accepted draft through its usual code and closes the job; the service,
    tidying its own queue, deletes the audio of every closed or expired job (section 10).
 
-**Live perio** (SCRIBE-5) uses a short path instead of the share: the workstation cuts the audio at each pause and sends the phrase (a
-few seconds, about 100 KB) to the API's live speech operation, the API hands it to the host over its event stream, the host's text comes
-back the same way, and the workstation's perio reader fills the chart, about 1 to 2 seconds after the speaker stops (section 3). Nothing is written to the share, and nothing
-leaves the practice.
+**Live phrases** (perio, SCRIBE-5; observations, SCRIBE-2) use a short path instead of the share: the workstation cuts the audio at each
+pause and sends the phrase (at most 128 KiB, about 4 seconds) to the API's live speech operation, the API hands it to the host over its
+event stream, the host's text comes back the same way, and the workstation's reader fills the chart, about 1 to 2 seconds after the
+speaker stops (section 3). Nothing is written to the share, and nothing leaves the practice.
 
 **Why this shape:** one GPU serves every workstation; no workstation needs a GPU, the model or its runtimes, so the setup package does not
 grow by the model's 1 GB (this supersedes the owner's answer of 2026-11-29 that the model be part of the setup, section 14); the CPU and
 onboard-graphics questions of the per-workstation design no longer arise; and the API, the practice's one home for its data, knows every
 job and its state.
 
-**The service** is a program of this repository: `OpenPmsTranscription.exe`, a .NET 10 Windows service on the transcription host, using
-the speech layer SCRIBE-0 built (`OpenPmsDentalBusiness/Speech/`). Its whole job: claim the next job or live phrase, read and check the
-audio, transcribe it, post the text, and delete the audio of closed jobs. It holds no Anthropic key, no reader, and no knowledge of what
-the text becomes. It is an OpenPMS API client registered as a **Service** client with its
-own certificate (the API's client registry; Architecture `docs/auth-model.md`); it never connects to the database. It is installed by its
-own small setup, with the model, the Whisper runtimes and the model's SHA-256 check (section 5), and it is off until the office turns
-dictation on.
+**The service** is a program of its own repository, `scribe-speech-to-text` (owner, 2026-12-21): a Rust Windows service over whisper.cpp.
+Its whole job: claim the next job or live phrase, read and check the audio, transcribe it, post the text, and delete the audio of closed
+jobs. It holds no Anthropic key, no reader, and no knowledge of what the text becomes. It is an OpenPMS API client registered as a
+**Service** client with its own certificate (the API's client registry; Architecture `docs/auth-model.md`); it never connects to the
+database. It has its own setup, with the model and its SHA-256 check (section 5). This supersedes the .NET service of this repository the
+design had until then.
+
+**Another program may come first on the host's GPU** (a setting of the service that names the programs). While one runs, the service
+claims nothing, a job under way stays Transcribing, possibly for many minutes, and phrases wait. A service that stops in the middle of a
+job gives it back when its lease lapses (15 minutes by default). The screens say this (8.1) and never time a job out.
 
 ## 3. How long it takes
 
@@ -99,30 +107,24 @@ From the end of speaking until the draft is on screen, on the benchmark's GPU (N
 | Claude writes the summary or structured draft | several seconds to about 20 s, by model and length (measured in SCRIBE-3) |
 | The workstation hears the job is ready | at once through the event stream |
 | **A one-minute dictation, total** | **about 3 to 5 s for a transcript or a reader's draft; about 10 to 30 s with Claude** |
-| **A live perio phrase** | **about 1 to 2 s** |
+| **A live phrase** | **about 1 to 2 s** (the service's benchmark, synthetic speech, with a recording under way: 1.3 s median, 2.8 s at the 90th percentile, 4.5 s at the slowest) |
 
-- **One GPU, one queue:** jobs run one at a time, live perio phrases first. A handful arriving together finish within about half a minute.
+- **One GPU, one queue:** jobs run one at a time, live phrases first. A handful arriving together finish within about half a minute.
 - **The host's other work** (when it also runs other heavy programs) slows transcription; the service runs at normal priority and
   records each job's wait and run time, so the practice can see it.
 - **When the host is off,** jobs wait in the API and run when it is back; the workstation says "waiting for the transcription computer".
-  Live perio says so at once and offers the existing voice perio charting (Windows speech recognition, section 6) until SCRIBE-5 replaces it.
+  Live phrases say so at once and perio offers the existing voice perio charting (Windows speech recognition, section 6) until SCRIBE-5 replaces it.
 
 ## 4. The engine
 
 - **whisper.cpp** (MIT licence), the C/C++ implementation of OpenAI's Whisper models (whose code and weights are MIT-licensed too). Native
   64-bit, on the GPU through Vulkan (any vendor), with the CPU as the fallback.
-- **Through Whisper.net, a .NET package from NuGet** (owner, 2026-11-29: "If we are redoing the work of whisper.net. Maybe we should
-  consider just use it"; .NET packages via NuGet). Whisper.net (MIT) is the maintained .NET binding of whisper.cpp. The packages:
-  **Whisper.net** and its native runtimes **Whisper.net.Runtime.Vulkan** and **Whisper.net.Runtime** (the CPU build), pinned in
-  `Directory.Packages.props`, locked by version and content hash, restored from the offline package folder. Their native libraries are built
-  in the project's own published CI from whisper.cpp's source at a pinned commit, so every shipped file has published source (CLAUDE.md,
-  "Open all the way down").
-- **What it costs:** the stable package trails whisper.cpp's releases by months (1.9.1, of 2026-06-01, bundles whisper.cpp v1.8.5), and the
-  project rests mostly on one maintainer; dictation needs no newest feature. The fallback is whisper.cpp itself as a GitHub dependency at a
-  pinned commit with a short C file of the program's own exposing flat functions.
-- **The program's own layer** (`OpenPmsDentalBusiness/Speech/`, built in SCRIBE-0, section 13.1) wraps Whisper.net behind a small interface:
-  load a model, transcribe with a prompt, stream segments, cancel. Only the service loads it now; workstations do not.
-- **CUDA is not used:** Whisper.net's CUDA runtime needs NVIDIA's CUDA runtime and cuBLAS, which have no published source.
+- **In the service, through whisper-rs** (owner, 2026-12-21: "Rust + whisper-rs"; crates.io), the Rust binding of whisper.cpp. Its design
+  document has the decoding, the windows a recording is cut into and the measurements.
+- **The program loads no engine.** SCRIBE-0's C# layer (`OpenPmsDentalBusiness/Speech/`, over Whisper.net from NuGet) and its packages are
+  used by nothing but `tools\ScribeBench` and its tests. They are to be removed, and ScribeBench moves to `scribe-speech-to-text` (owner,
+  2026-12-21: "Remove and move the tool to the new scribe-speech-to-text repo"), in SCRIBE-1. Until then they stay as section 13.1 says.
+- **CUDA is not used:** its runtime needs NVIDIA's CUDA runtime and cuBLAS, which have no published source.
 
 ## 5. The model
 
@@ -150,6 +152,9 @@ NVIDIA RTX A1000 through Vulkan):
 - **A prompt** given to Whisper with each job: the office's own terms, built from what the program already has (the procedure code
   abbreviations the office uses, provider names, the tooth numbering system in use, surface letters), under the 224 tokens whisper.cpp
   keeps. No CDT descriptor text in the program (the project's copyright rule); the office's own procedure codes come from its database.
+  **About 400 characters, written like a chart note, the most important terms last:** past the first 30 seconds the service adds up to 400
+  characters of the text so far after it, within the same 224 tokens. On the service's synthetic charting dictations a prompt written as a
+  note had half the dental terms wrong that a list of terms had (2.8% against 5.6%); real voices will show less.
 - **Normalising** after recognition, in tested code without a window: tooth numbers ("tooth number fourteen" to "#14"), surfaces ("mesial
   occlusal distal" to "MOD"), quadrants and sextants, numbers as digits, millimetres, the office's tooth numbering (Universal, FDI, Haderup,
   Palmer).
@@ -187,8 +192,8 @@ shape.
 - **Quote-checked drafts** (owner, 2026-12-19, "Quote-checked drafts"): each item of a draft, and each section of an ambient note,
   carries the words of the transcript it rests on (`Quotes`, verbatim). The API checks them against the transcript and marks the item
   `Verified` true or false; it never drops an item. The review panel shows an unverified item marked (section 8). Each quote carries its
-  character offset in the transcript and, from the segments' times the transcription service posts with the text (Whisper.net's
-  `SpeechSegment` start and end), its start in seconds, where **Play** starts.
+  character offset in the transcript and, from the segments' times the transcription service posts with the text (each a phrase
+  or a sentence, not a word), its start in seconds, where **Play** starts.
 - **Fast output for chairside kinds** (owner, 2026-12-19, "On for chairside kinds"): treatment plan and completing-procedure drafts, which a
   provider waits for in the chair, ask for Anthropic's fast mode (faster output at a higher price), a speech setting for each kind in
   **Setup > Dictation**, kept by the API (its catalog of kinds); the other kinds stay at standard speed. A setting, so the practice can turn
@@ -228,10 +233,13 @@ else the practice's default), and staff change them in Edit Procedure as before;
 
 | Kind | Said, e.g. | Becomes |
 |---|---|---|
-| **Planned treatment** | "Plan MO composite on three, priority one." "Crown on fourteen, porcelain." "Scaling and root planing, upper right, four or more teeth." | A planned procedure (status TP, `DateTP` today, the dictating provider): the CDT code, tooth or area, surfaces, units, the priority and prognosis said, and the code's default treatment-plan note with what was said about it, the finding in the provider's words included ("MO caries into dentin"). |
+| **Planned treatment** | "Plan MO composite on three, priority one." "Crown on fourteen, porcelain." "Scaling and root planing, upper right, four or more teeth." | A planned procedure (status TP, `DateTP` today, the provider speaking): the CDT code, tooth or area, surfaces, units, the priority and prognosis said, and the code's default treatment-plan note with what was said about it, the finding in the provider's words included ("MO caries into dentin"). |
 | **Completed treatment** | "Completed MO composite on three, two carpules lidocaine with epi, shade A2." | The planned procedure it matches (the same code, tooth and surfaces among the patient's planned procedures) set complete through the Chart's own Set Complete (its fee, estimates, permissions and the attachment prompt of CH-AUTO-3), with what was said as its procedure note (a new `procnote` row, signed as the Chart signs). Several matches: a question. **No match:** the owner, "This is an observation. Record it as a state in the chart": it is recorded as existing work (below), never as a completed, billed procedure; treatment done without a plan is completed in the Chart as today. |
-| **Existing work** (SCRIBE-2, the rule-based reader) | "Existing crown on fourteen." "Nineteen missing." "Root canal on thirty, done elsewhere." | Existing work as the Chart records it: a procedure of status Existing Other (`EO`, the default: work found at the exam) or Existing Current Provider (`EC`, when "done here" is said) with its CDT code, and missing teeth as the tooth chart marks them (`toothinitial`). |
-| **Finding with no treatment planned** | "Watch nineteen, incipient caries on the occlusal." | Both (the owner: "Both"): a **condition** on the tooth chart, a procedure of status Condition (`Cn`) with the practice's code for it (a setting, "Condition code for a finding without treatment", empty by default) and the words said as its note; and a line in the visit's clinical note. With no condition code set, only the line. |
+| **Existing work** (SCRIBE-2, live, the rule-based reader; 8.5) | "Existing crown on fourteen." "Nineteen missing." "Root canal on thirty, done elsewhere." | Existing work as the Chart records it: a procedure of status Existing Other (`EO`, the default: work found at the exam) or Existing Current Provider (`EC`, when "done here" is said) with its CDT code, and missing teeth as the tooth chart marks them (`toothinitial`). |
+| **Finding with no treatment planned** (SCRIBE-2, live, for the forms the reader knows; SCRIBE-4 in a treatment statement) | "Watch nineteen, incipient caries on the occlusal." | Both (the owner: "Both"): a **condition** on the tooth chart, a procedure of status Condition (`Cn`) with the practice's code for it (a setting, "Condition code for a finding without treatment", empty by default) and the words said as its note; and a line in the visit's clinical note. With no condition code set, only the line. |
+
+**The provider of every item** is the one speaking: the provider the microphone is assigned to (8.3; owner, 2026-12-21), not the user
+signed in.
 
 A finding said with a plan ("three MO caries into dentin, plan MO composite") is the planned item's own words, not a separate record.
 
@@ -275,7 +283,7 @@ procedures (above).
 - a planned item already planned (the same code, tooth and surfaces) is marked as a duplicate;
 - every item has its CDT code (the owner: "need CDT because that's what claims send"); one without is a question until a code is chosen.
 
-**The review** (section 8): each item a line with its kind, tooth, CDT code and description, surfaces, the provider's words, priority; the
+**The review** (sections 8.5 and 8.6): each item a line with its kind, tooth, CDT code and description, surfaces, the provider's words, priority; the
 quotes it rests on; its marks. Correcting uses the program's own pickers (the procedure code list, the definitions). Only ticked items are
 saved, through the Chart's usual code and its permissions (`TreatPlanEdit` for planned treatment, `ProcComplCreate` for completing, the
 Chart's permission for existing work and conditions), with the usual security log entries.
@@ -283,45 +291,135 @@ Chart's permission for existing work and conditions), with the usual security lo
 ## 8. The screens
 
 All are ordinary windows and panels (CLAUDE.md, "Native UI"), on the layout grid, in the theme's fonts and colours, with galleries at 100%
-and 150%.
+and 150%. Two families: **notes** (8.1, 8.2), text put into a note, and **structured entry** (8.4 to 8.6), readings and chart items. The
+worn microphone's buttons (8.3) start either.
 
-**While dictating** (a small bar at the bottom of the window dictation was started from):
+### 8.1 Dictating a note (SCRIBE-1)
 
-| Control | What it does |
-|---|---|
-| **Dictate** (a microphone button beside each field or window that takes dictation) | Starts dictation into that place. Hold to talk, or press to start and again to stop (a setting per user). |
-| Shortcut key and foot pedal | The same as Dictate, hands free; a dictation microphone's record and stop buttons can be mapped to them. |
-| **Pause / Resume** | For an interruption. |
-| **Stop** | Ends the recording and sends it. |
-| **Cancel** | Throws the recording away; nothing is sent or saved. |
+**Dictate** is a microphone button at the top right corner of the note box, in **Edit Procedure** (Notes), **Group Note** and **Append Note**
+(owner, 2026-12-21). It shows when dictation is on for the practice and the user may dictate (`SpeechDictate`); while the OpenPMS API
+cannot be reached it is greyed and its tooltip says why. It starts with a click, the shortcut key (or a foot pedal set to send it), or a
+button of the worn or handheld microphone; on screen each user chooses press to start and stop, or hold to talk.
 
-The bar shows a red dot, the time, the microphone's level, and **the patient's name and where the result will go**, so nothing is dictated
-into the wrong chart.
-
-**Reviewing** (a panel in the window, or the **Review dictation** window from My dictations):
+**The dictation bar**, at the bottom of that window while recording:
 
 | Control | What it does |
 |---|---|
-| **Accept** | Saves the draft through the usual code: the note, or the ticked items. |
-| **Edit** | The transcript and each structured line (tooth, surfaces, code, values) can be corrected first. |
-| Tick per item | For plans and charting: only the ticked lines are saved; marked lines need a choice first. |
-| **Play** | Plays the recording, to check a doubtful word, until the job is closed. On an item the API could not verify, it starts where the item's words were expected. |
-| Unverified mark | An item, sentence or paragraph (or an ambient note's section) whose quotes the API did not find in the transcript is marked "Not found in the dictation: check"; it is shown and can be ticked like the others once checked. Its quotes are shown, the found ones highlighted in the transcript. A template's blank left empty (never spoken, so without a quote) is not marked. Every section of an ambient note is confirmed by the reviewer. |
-| **Re-dictate** | Discards this result and records again. |
-| **Discard** | Throws the result away; the job is closed and the audio deleted. |
+| The line | A red dot, the time, the microphone's level, **the patient's name, where the result will go, and who is speaking**, so nothing is dictated into the wrong chart |
+| **Pause / Resume** | For an interruption |
+| **Stop and Send** | Ends the recording and sends it |
+| **Cancel** | Throws the recording away; nothing is sent or saved |
 
-**My dictations:** each of the user's jobs as *recording*, *waiting*, *transcribing*, *ready* or *failed*, with a count on the main
-toolbar, so a provider can dictate between patients and review later. A failed job says why and offers Retry or Discard.
+- The recording belongs to its window and record: selecting another patient does not move it. Closing the window asks whether to send it
+  or throw it away. One recording at a time on a computer.
+- It warns 5 minutes before the 30-minute limit, then stops and sends. A microphone that gives no sound for a few seconds is said in the bar.
+- **Waiting:** the bar says "Transcribing"; typing goes on, and nothing typed is overwritten. A job may stay Transcribing for many minutes
+  while the transcription host's GPU serves another program (section 2), so **no screen times out on it**. With the host busy or off, the
+  bar says which, that the recording is kept, and that the window can be closed.
 
-**Live perio** (SCRIBE-5): **Start voice charting** and **Stop**; the current tooth highlighted; each reading filled as it is heard; **Back**
-and **Repeat** as buttons and spoken commands.
+### 8.2 Reviewing a note, and My dictations (SCRIBE-1)
 
-**Ambient** (SCRIBE-8): **Record visit**, **Pause** and **Stop** on the appointment and the Chart, a recording indicator visible in every
-window while it runs, and the patient's consent (section 9).
+The review panel opens under the note box when the text arrives (from My dictations: with the record's own window):
 
-**Setup > Dictation:** the microphone and its test, hold or toggle, the shortcut and pedal, whether summaries and structured drafts are on
-(Claude), whether ambient recording is offered (off by default), and the status of the transcription host (reachable, GPU or CPU, model,
-queue). The host's own settings (the GPU by name, the share's folder, the API key's entry in the key store) are in the service's settings.
+| Control | What it does |
+|---|---|
+| The transcript | Can be corrected first |
+| **Add to Note** | Puts the text at the cursor; never replaces what is there |
+| **Play** | Plays the recording until the job is closed. A click in the text plays from that passage: the service times phrases or sentences, not words |
+| **Dictate Again** | Discards this result and records again |
+| **Throw Away** | Discards the job; the audio is deleted |
+
+The window's own OK saves the note, with its note history, signature and security log, and only then is the job accepted and its audio
+deleted. When the window is cancelled, the job stays ready in My dictations.
+
+**My dictations:** a **Dictations (n)** count on the main toolbar (jobs ready or failed) opens the user's jobs: the patient, where the text
+goes ("Procedure note, #3 D2392, 12/21"), when, how long, and the state in words. **Open** opens the record with the review panel, or Append Note
+when the note has been signed since. Users who may review for a provider can show that provider's. A row says when its audio will be
+deleted unreviewed, from 2 days before.
+
+**Failures, in words:**
+
+| Reason | Staff see | Offered |
+|---|---|---|
+| `no_speech` | Nothing was heard in the recording. | Dictate Again, Throw Away |
+| `missing_file` | The recording could not be reached. (The share may have been away for a moment.) | Retry, Throw Away |
+| `wrong_hash`, `bad_format`, `bad_name`, `outside_folder` | The recording could not be read. Dictate it again. | Dictate Again, Throw Away |
+| `engine_error`, `lease_lapsed` | The transcription computer could not finish it. | Retry, Throw Away |
+| `too_long` | Stopped before it is sent (the limit above) | |
+
+### 8.3 The worn microphone and its buttons
+
+Owner, 2026-12-21: "the doctor wears a mic and mic has buttons. depending on which button the doctor presses, it triggers voice perio chart
+or voice charting or voice treatment"; "We'll likely have the mic and bluetooth buttons be 2 separate devices. The devices can have many
+buttons"; "Each doctor has their assigned mic and [buttons]".
+
+- **Two devices, one provider.** A microphone and a button device are assigned to a provider in Setup > Dictation. The provider wearing
+  them is **who is speaking**: the bar names them, and the procedures get them, whoever is signed in. The two must be assigned to the
+  same provider; otherwise nothing starts, and the bar says so. A microphone assigned to nobody (one at a desk) speaks for the
+  appointment's provider, which can be changed on the bar.
+- **Connected in each room.** The provider connects both devices to the computer of the room they are in, and that computer's selected
+  patient is the one spoken for. The bar shows both devices, connected or not. What connecting takes depends on the devices, and is tried with them first (below).
+- **Press on, press off.** A button starts its mode, and the same button ends it. Another mode's button ends the current mode and starts its own.
+- **It opens the right place** for the selected patient: the Perio Chart, or the Chart's Dictation tab. A tone and the bar confirm the mode
+  and the patient; a different tone says it did not start, and the bar says why: no patient selected, a window open that must be finished
+  first, no permission, or the host busy or off.
+- **What a button can do** (a list in Setup > Dictation; "Press the button" learns which is which): **Perio**, **Observations**, **Treatment**, **Note** (dictation into the
+  visit's note), **Pause**, **Undo**, **Back** and **Next Tooth**. **Add to Chart** is not in the list: saving needs eyes on the screen.
+- **The button device** is one Windows sees as a keyboard or a media remote. The program listens to the assigned device only, not to the same key on
+  another keyboard. Its buttons should send keys nothing else uses (F13 to F24), since Windows also passes them to the window in front.
+
+**To prove with real devices before one is recommended** (at SCRIBE-1's start): the sound a wireless microphone really gives (Bluetooth's
+call audio can be as low as 8 kHz, which would cost accuracy) and its error rate on the benchmark; how long the buttons take to answer
+after they have gone to sleep; what reconnecting in another room takes; how each device is recognised as the same one on every computer;
+and whether both can be disinfected.
+
+### 8.4 Perio, live (SCRIBE-5)
+
+In the Perio Chart, **Start Voice Charting** and **Stop**, or the Perio button. The workstation cuts the speech at each pause and sends the phrase (section 2); the
+perio reader fills the cells in charting order, the current tooth highlighted. What it cannot read is shown ("Did not catch: ...") and not
+entered. **Back**, **Repeat**, **Undo** and **Next Tooth** are buttons on screen and spoken commands. The grid is the review: each reading is seen as it is entered, and the exam is saved
+as the Perio Chart saves today. With the host busy or off it says so at once and offers the Windows speech recognition it has now.
+
+### 8.5 Observations on the tooth chart, live (SCRIBE-2)
+
+A **Dictation** tab in the Chart, beside Enter Treatment and Missing/Primary: one place for what is spoken onto the chart.
+
+- **Voice Charting** (or the Observations button) listens while the doctor calls out the exam. The conditions reader (section 6) turns each phrase into a
+  line of the tab's list a second or two later, and the tooth chart draws it **pending**, apart from what is saved, so the assistant sees it on
+  its tooth while the doctor is still there. A phrase the reader cannot read is listed as said, to be entered by hand.
+- The assistant corrects a line with the program's own pickers, and **Add to Chart** saves the ticked ones (section 7.1, "Existing work" and
+  "Finding with no treatment planned").
+- **Recorded instead:** the exam can be dictated as one recording and read afterwards into the same list.
+- The pending list is kept on that computer until it is added or thrown away; leaving the patient with lines pending asks.
+
+### 8.6 Treatment, recorded (SCRIBE-4)
+
+**Dictate Treatment** on the same tab (or the Treatment button) records the statement whole, because the draft needs all of it. The draft
+(section 7.1) fills the same list, each line with its kind, tooth or area, surfaces, CDT code and the practice's description, priority and the provider's words.
+
+- **Ticks:** a line that passes every check starts ticked. One with a mark or a question starts unticked until someone settles it. Only
+  ticked lines are saved, by **Add to Chart**.
+- **Marks:** an item, sentence or paragraph (or an ambient note's section) whose quotes the API did not find in the transcript is marked
+  "Not found in the dictation: check"; its quotes are shown, the found ones highlighted in the transcript, and **Play** starts where its
+  words were expected. A template's blank left empty (never spoken, so without a quote) is not marked.
+- **Questions** ("porcelain or zirconia?") are answered with the procedure code list.
+
+### 8.7 Ambient recording (SCRIBE-8)
+
+**Record Visit**, **Pause** and **Stop** on the appointment and the Chart, a recording indicator visible in every window while it runs, and
+the patient's consent (section 9). Every section of its note is confirmed by the reviewer.
+
+### 8.8 Setup > Dictation
+
+| Part | What | Kept |
+|---|---|---|
+| This computer | The microphone and its test (record, play back, level), the shortcut key | On the computer |
+| Each user | Press to start and stop, or hold to talk (on screen) | With the user's settings |
+| Providers' devices | Each provider's microphone and button device, and what each button does | For the practice, so every room knows them |
+| The practice | Dictation on or off, the dictation folder's path, days kept (7), who may review for which provider; drafts (Claude) and fast output for each kind (SCRIBE-3); ambient recording (SCRIBE-8) | The API's settings (section 11) |
+| The transcription host | Its status: ready, loading, busy with another program, or off; GPU or CPU; the model | Read from the API |
+
+The host's own settings (the GPU by name, the folder as it sees it, its certificate) are in the service's settings file.
 
 ## 9. Ambient recording (consultations)
 
@@ -379,14 +477,25 @@ A **speech** part in the OpenPMS API specification (the API's own repository des
 - **Permissions:** who may dictate, who may review whose jobs, and the Service client's right to claim and post jobs.
 - **The consent record** for ambient recording, per patient.
 
+**To add** (owner, 2026-12-21; a specification change, written from here):
+
+- **The provider speaking** on a job (`ProvNum` when it is created). Today the API takes the signed-in user's provider, which is wrong when
+  an assistant is signed in while the doctor speaks. It is also whose reviewers may see the job.
+- **The transcription host's status:** posted by the service at an interval, read by the screens: ready, loading or paused for another
+  program; GPU or CPU and its name; the model; the service's version; running since. The API says "off" when the last one is too old.
+- **The dictation folder's path** and **dictation on or off** in the practice's settings. The API still never touches the audio: workstations
+  write to the share themselves.
+- **Providers' devices** (8.3): where the practice keeps them (these settings or the program's) is settled in SCRIBE-1's design section.
+
 ## 12. Tests
 
 - **The pipeline with a fake engine and a fake API:** a job created, claimed, transcribed, posted and accepted; cancel and discard at each
   step; the host off (jobs wait); a lease that expires (another claim takes it); the audio deleted at each end; the UI thread never blocked.
 - **The readers:** tables of spoken forms to written results for perio, existing conditions and measurements, in each tooth numbering, with
   the benchmark's error forms ("two" for "tooth", "445", "ammo", "buckle") read correctly and the unreadable marked.
-- **The service does one thing:** a test reads the service's project and fails if it references Anthropic's SDK, a reader, or any
-  business code beyond the speech layer and the API client.
+- **The service's own tests** are in its repository.
+- **Buttons and devices:** a fake button device and microphone: each mode started, ended and switched; the same key from another keyboard
+  ignored; devices of two providers refused; no patient selected; a window in the way; the host busy or off.
 - **Structured drafts:** a fake API's drafts operation answering the schemas; Open PMS's checks refusing an invalid tooth, missing surfaces, an extracted
   tooth, a code not in the list; a code computed from the facts compared with the model's.
 - **Untrusted input:** a wrong hash, a wrong format, too long, a name that is not a job ID, a path outside the folder: each refused with its
@@ -397,14 +506,17 @@ A **speech** part in the OpenPMS API specification (the API's own repository des
 
 ## 13. Packages
 
+**The order** (owner, 2026-12-21, "Perio, observations, treatment"): SCRIBE-1, SCRIBE-5, SCRIBE-2, SCRIBE-3, SCRIBE-4, then the rest. The numbers
+stay as they were.
+
 | Package | What | Needs |
 |---|---|---|
 | SCRIBE-0 | Whisper.net, the speech layer and the benchmark (**done**, 13.1) | |
-| SCRIBE-1 | The transcription service (the queue only: claim, transcribe, post the text with Whisper's timed segments, delete closed jobs' audio) and its setup (model, runtimes, hash check), dictation jobs through the API, recording to the share, the dictation bar, the review panel, My dictations, Setup > Dictation; plain transcripts into the clinical and procedure notes. At its start: Whisper.net's newest package (1.9.1 bundles whisper.cpp 1.8.5; whisper.cpp is at 1.9.6), and the benchmark run again with real voices, staff reading the synthetic scripts (no patient data) | The API's speech part (section 11): built, 22 operations in its `speech.yaml` |
-| SCRIBE-2 | The dental prompt and normalising; the readers for existing conditions and endodontic measurements | SCRIBE-1 |
+| SCRIBE-1 | Recording to the share, dictation jobs through the API, the Dictate button and bar, the review panel, My dictations, Setup > Dictation; plain transcripts into the notes of Edit Procedure, Group Note and Append Note; the providers' microphones and button devices, with the Note button (8.1 to 8.3, 8.8). First: the devices tried (8.3). With it: SCRIBE-0's layer removed and ScribeBench moved (section 4), and the benchmark run with real voices | The transcription service (built in its repository); section 11's additions |
+| SCRIBE-5 | Live perio (8.4): the dental prompt and normalising, the perio reader, the commands and the Perio button, replacing Windows speech recognition once it has every command that has | SCRIBE-1; the API's live phrases (built) |
+| SCRIBE-2 | Observations on the tooth chart, live (8.5): the Chart's Dictation tab, the conditions reader and the Observations button; endodontic measurements | SCRIBE-5 |
 | SCRIBE-3 | Summaries and note templates: drafts through the OpenPMS API's Claude call, off until turned on | SCRIBE-1; the API's drafts operation |
-| SCRIBE-4 | Treatment plans and completing procedures: structured drafts, Open PMS's checks, the per-item review; the request's context sends each procedure code with its `CodeNum` and `TreatArea` (the API refuses these two kinds otherwise, specification `244d468`) | SCRIBE-3 |
-| SCRIBE-5 | Live perio (the live path through the API and the host, the perio reader in Open PMS, the commands), replacing Windows speech recognition | SCRIBE-2; the API's live phrases |
+| SCRIBE-4 | Treatment plans and completing procedures: structured drafts, Open PMS's checks, the per-item review and the Treatment button (8.6); the request's context sends each procedure code with its `CodeNum` and `TreatArea` (the API refuses these two kinds otherwise, specification `244d468`) | SCRIBE-2, SCRIBE-3 |
 | SCRIBE-6 | Next steps, lab slips, prescription drafts, medical history flags | SCRIBE-3 |
 | SCRIBE-7 | Claim narratives, referral letters, the after-visit summary for the patient (from the chart, so it needs no recording) | SCRIBE-3 |
 | SCRIBE-8 | Ambient recording for consultations: consent, the indicator, the narrative note | SCRIBE-3; the API's consent record |
@@ -414,7 +526,8 @@ Each gets its own design section before code, its tests, a how-to guide with scr
 ### 13.1 SCRIBE-0: the packages, the program's layer and the benchmark (built)
 
 As built on 2026-11-29; its references to sections and to SCRIBE-1 to SCRIBE-4 are those of the design of that day (the engine is now
-section 4, the model section 5). The runtimes it leaves out of the program's release now ship with the transcription service (SCRIBE-1).
+section 4, the model section 5). The runtimes it leaves out of the program's release were to ship with the transcription service; since 2026-12-21 that is
+a Rust program of its own and this layer is to be removed (section 4). What follows records what was built.
 
 Nothing user-visible: no window, no setting, no how-to guide (SCRIBE-1 adds them). Port note: [SCRIBE-0](../port-notes/SCRIBE-0.md).
 
@@ -559,6 +672,23 @@ Recorded in [owner-questions.md](../decisions/owner-questions.md), "The CRM and 
 18. **"Completed" with no planned procedure** (2026-12-19): "This is an observation. Record it as a state in the chart." (existing work,
     never billed).
 
+Of 2026-12-21, as cards after the screens were described ([owner-questions.md](../decisions/owner-questions.md), "The scribing screens"):
+
+19. **The transcription service** is Rust, in its own repository (sections 2 and 4; its own decision record).
+20. **The worn microphone's buttons** start perio, observations or treatment; the microphone and the buttons are likely two devices (8.3).
+21. **A mode button:** "Press on, press off".
+22. **On a press:** "Open the right place", for the selected patient.
+23. **Which provider:** each doctor has their own assigned microphone and buttons (8.3).
+24. **Which room:** "Connect in each room".
+25. **Observations:** "Live, recording optional" (8.5); superseded: one recording read afterwards.
+26. **The order:** "Perio, observations, treatment" (section 13).
+27. **The host's status:** "Yes" (section 11).
+28. **Dictate's first windows:** Edit Procedure, Group Note and Append Note.
+29. **The audio** goes from each workstation directly to the domain's file share; what describes it is in the API (section 2).
+30. **SCRIBE-0's layer** is removed and its tool moved to `scribe-speech-to-text` (section 4). **Staff's recordings** of the synthetic
+    scripts are for "Testing and tuning": they are asked for that agreement, including that tuning may run on a rented cloud GPU, before
+    recording; the recordings hold no patient data, are labelled by number and are in no repository.
+
 ## 15. Questions for the owner
 
 **Answered (owner, 2026-11-30, as cards).** The office's own answers (its agreement with Anthropic, its transcription computer, its
@@ -567,7 +697,8 @@ microphones) are in its private records; for the product they mean:
 1. **The default model is large-v3 q5_0** (section 5).
 2. **Unreviewed audio is deleted after 7 days** by default (a setting; section 10).
 3. **The Claude packages are built in order** (SCRIBE-3 on), still off until the office turns them on (section 7).
-4. **SCRIBE-1 supports handheld dictation microphones** with record and stop buttons first; headsets and foot pedals map to the same
+4. **SCRIBE-1 supports handheld dictation microphones** with record and stop buttons first (since 2026-12-21 also worn ones with buttons,
+   8.3); headsets and foot pedals map to the same
    actions through the shortcut and are tested in a later package.
 5. **Ambient recording is offered by default on** consultations, new-patient exams and emergency or limited exams, when the office turns
    it on (a setting; section 9).
@@ -576,8 +707,8 @@ microphones) are in its private records; for the product they mean:
 7. **The API's speech part is requested now** (section 11), so the API side designs it in parallel with this review.
 
 Settled in the office's own records (2026-11-30): its consent wording for ambient recording (a setting the office writes; its draft
-awaits legal review) and the server that holds its dictation folder. Nothing in this design is open. The API's speech part (section 11)
-is built; SCRIBE-1 starts after release 0.5.1 (decision 14).
+awaits legal review) and the server that holds its dictation folder. No question for the owner is open. Which microphone and button
+devices to recommend waits for trying them (8.3).
 
 ## 16. Sources
 

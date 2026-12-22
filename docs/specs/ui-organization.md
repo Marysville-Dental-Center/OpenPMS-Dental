@@ -309,7 +309,8 @@ feature designs. **Fits** means it follows section 3 as it is; otherwise the las
 | 75 | Why a Treatment Plan row's insurance is $0 (PAYER-FREQ 1.5: " - Frequency Limitation" or the OpenPMS API's note in short on the description, each plan's whole note in its tooltip) and the Appointments module's **$** and **?** marks with the bubble's payer history line (1.6; a double-click on **$** opens the Treatment Plan module) | The row's own description, as the discount plan's reason (Open Dental's place for it); the appointment's upper right corner after the view's corner marks, and the bubble's last line; the marks only when the OpenPMS API serves PayerHistory and the user has TPModule and AppointmentsModule | Yes (U12: the reason where the estimate is shown, no column or window of its own; U11: added to Open Dental's row and corner, nothing moved; owner 2026-12-20, "In the description", "Always, in the corner"; [payer-history-frequencies.md](payer-history-frequencies.md) sections 1.5 and 1.6) | - |
 
 **Designed, not built** (the rules apply when each is built): [scribing](scribing.md)'s Dictate buttons beside the fields (actions on a
-value), My dictations' count on the main toolbar (the third program count, U4), Setup > Dictation (flat list). (The API's area switches under Setup > OpenPMS API (#3) were built as Areas by MAINT-API-1 and removed
+value), My dictations' count on the main toolbar (the third program count, U4), the Chart's Dictation tab beside Enter Treatment (U12: one
+place for what is spoken onto the chart), Setup > Dictation (flat list). (The API's area switches under Setup > OpenPMS API (#3) were built as Areas by MAINT-API-1 and removed
 by MAINT-API-2: an area routes with its release, owner, 2026-12-05.)
 
 ### 4.9 UI-ORG-1, the follow-up package
