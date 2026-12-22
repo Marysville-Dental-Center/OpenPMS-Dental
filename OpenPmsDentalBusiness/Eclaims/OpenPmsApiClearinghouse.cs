@@ -63,8 +63,10 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			}
 			return listCommBridges;
 		}
-		public const string MessagePending="The payer has not answered yet. Its answer comes with Get Reports and is kept with this request in the "
-			+"plan's eligibility history.";
+		///<summary>At most 255 characters: it is also the request's note (etrans.Note). A slow payer's site can keep a check waiting for hours
+		///(OpenPMS-Dental-API-Service, 2026-12-22: up to 12 by default).</summary>
+		public const string MessagePending="The payer has not answered yet; it can take some hours. There is no need to ask again: the answer comes with "
+			+"Get Reports and is kept with this request in the plan's eligibility history.";
 		public const string ReportTypeEligibility271="Eligibility271";
 		///<summary>OS-BILLING: the ERA's type. With EraPosting listed the API imports and posts these itself; Get Reports leaves them.</summary>
 		public const string ReportTypeRemittance835="Remittance835";

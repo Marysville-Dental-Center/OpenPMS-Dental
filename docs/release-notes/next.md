@@ -58,3 +58,5 @@ the program sends, and when, in the [privacy statement](../privacy.md).
 - **Why a claim is still Waiting to Send:** Edit Claim's Delivery line says when the claim waits for its earlier delivery, which the OpenPMS API is still
   working on, and when an earlier delivery was cancelled because the claim goes out new. It goes with the API's change that never sends a claim
   twice by itself.
+- **A benefits request the payer has not answered** says that it can take some hours and need not be asked again: the OpenPMS API keeps asking a slow payer's
+  site for up to half a day.
