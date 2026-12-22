@@ -22,7 +22,7 @@ TPi 8.
   → notes and group notes → Edit All, multi-visit, orthodontic cases → fee tools and database maintenance.
 - The service already serves `updateProcedure` (appointment and priority only) and `deleteProcedure` (planned, not in a multi-visit group): both are subsets and refuse in other
   words than the program (section 5.6).
-- 21 bugs found (section 9); 5 owner questions (section 10).
+- 24 bugs found (section 9), 22 of them fixed in the program, 2 left to the API; 5 owner questions (section 10).
 
 ## 2. Tables
 
@@ -92,7 +92,7 @@ Returns whether a column changed. No log, signal, recall, appointment descriptio
 
 ### 3.3 `Procedures.Delete` (2173): **DEL**(procNum, `forceDelete`, `hideGraphics`)
 
-1. Canada: each lab fee of it (`ProcNumLab` = it, not D) is deleted first by DEL, unforced (2270; bug 21).
+1. Canada: each lab fee of it (`ProcNumLab` = it, not D) is deleted first by DEL, unforced (2270), after step 2's checks of the procedure and of every lab fee.
 2. Forced: `refattach` rows deleted, `paysplit.ProcNum` set to 0. Not forced: `ValidateDelete` (2369), first that applies:
 
 | Check | Message |
@@ -112,7 +112,8 @@ Returns whether a column changed. No log, signal, recall, appointment descriptio
 9. INV− (deleted). 10. `Appointments.SetProcDescript` and `Update` of the appointment and of the planned appointment it was on (each update sends the appointment's signal and
    history row).
 
-No log and no recall sync: the callers'. `procgroupitem` rows of the procedure and of a deleted group note stay (bug 13).
+No log and no recall sync: the callers'. `procgroupitem` rows of the procedure and of a deleted group note stay, as a record; those of a deleted
+note count nowhere.
 
 ### 3.4 The shared steps
 
@@ -139,7 +140,8 @@ one of the three lists; the case's banding, if any, is C or is this procedure; a
 linked banding: `orthocase.BandingDate` = `ProcDate`; a visit: a link row; a debond: a link row, `DebondDate`, and case, schedule and schedule link inactive. The procedure's fee:
 the schedule's banding or debond amount; a visit's `VisitAmount`, the planned last visit the rest of (fee − banding − debond), more visits than planned 0; `BaseUnits` 0,
 `UnitQty` 1. If the case has an open, unlocked patient payment plan and the procedure is on none: a `payplanlink`. `CreateOrUpdateOrthoProcLink` (35), used by Edit Procedure: the
-same when it became C; else the existing link, and when the date changed `OrthoCases.UpdateDatesByLinkedProc` (banding or debond date; bug 11).
+same when it became C; else the existing link, and when the date changed `OrthoCases.UpdateDatesByLinkedProc` (the banding date by a banding that is C, or TP on
+an appointment; the debond date by a debond).
 
 **ORTHO complete**, `SetOrthoProcComplete` (4578): code in `OrthoDebondCodes` and `OrthoDebondProcCompletedSetsMonthsTreat`: `patientnote.OrthoMonthsTreatOverride` = the months
 from the first placement (its override, else the earliest C procedure of the placement codes, else this date), a started month counting from 15 days; done. Else, code in
@@ -209,7 +211,7 @@ Perm: the permission and the date it is checked at. "L" columns give the log. Si
 | W24 | Treatment Plan: Discount | FRM/FormTreatPlanDiscount.cs:28 | procedures of an orthodontic case are skipped with `Procedures attached to ortho cases cannot have discounts. Procedures skipped: <n>`; `Discount` = fee × percent; UPD. Log `TreatPlanDiscountEdit`: `Discount created or changed from Treat Plan module for procedure: <code>  Dated: <date>  With a Fee of: <c>.  Attributed a <n> percent discount, changing the discount value from <c> to <c>`. The permission is not checked |
 | W25 | Treatment Plan: Delete procedures | BLL/TreatPlanProcDelete.cs:118 | 3.5.5 |
 | W26 | Treatment plan made active, edited, audited | BLL/TreatPlans.cs:336, 526 | M-E: UPD (status TP or TPi, priority, `DiscountPlanAmt`), SQL 2063 and 2071, MV. **Runs every time the Chart or Treatment Plan module opens a patient** |
-| W27 | Auto code suggestion accepted (Chart entry, Edit Procedure, Treatment Plan) | BLL/AutoCodes.cs:159 | the new code and (C, TP, TPi, Cn) its fee, UPD, EST, RC; EO or EC: log `ProcExistingEdit`: `<code> (<status>), [Teeth: , ]Fee: <F>, <description>`; C: no log (bug 8) |
+| W27 | Auto code suggestion accepted (Chart entry, Edit Procedure, Treatment Plan) | BLL/AutoCodes.cs:159 | the new code and (C, TP, TPi, Cn) its fee, UPD, EST, RC; EO or EC: log `ProcExistingEdit`: `<code> (<status>), [Teeth: , ]Fee: <F>, <description>`; C: no log (section 9, 8: the API logs it) |
 | W28 | Account module: quick procedure | MOD/ControlAccount.cs:4271 | INS as D (date now, fee looked up, no dx), ORTHO complete and link with UPD, then Edit Procedure silently (`isQuickAdd`: no permission checks, no automation or tax inside); failed: DEL; then automation and sales tax by the caller. `AccountProcsQuickAdd` is checked, and logged once per click (MOD/ControlAccount.cs:1831, 1857, 2257, 2888): `The following procedures were added via the Quick Charge button from the Account module: <codes>` |
 | W29 | Account module: sales tax procedure | MOD/ControlAccount.SalesTax.cs:40 | W28 with the tax as fee, no orthodontic link; `ProcComplCreate` today; log `AccountProcsQuickAdd` (`SalesTaxProcs.GetAuditNote`); BL |
 | W30 | Repeating charge: Manual | FRM/FormRepeatChargeEdit.cs:226 → BLL/RepeatCharges.cs:538 | `ProcComplCreate` today with code and fee; DFV 1; INS as C (no estimate, no L1, no GN, no tax); unearned allocated; RC; BL |
@@ -218,7 +220,7 @@ Perm: the permission and the date it is checked at. "L" columns give the log. Si
 | W33 | Income Transfer Manager's dummy procedure | BLL/ClaimProcs.cs:604 | code `ClaimPayAsTotalFix` made if missing (log `Setup`: `Income Transfer Manager automatically added Procedure Code: <code>`), INS as C with fee 0, L1-like log. Claims area, served |
 | W34 | Edit Claim: place of service; prosthesis | MULTI/ClaimEdit.cs:54, FormClaimEdit.ClaimsMove.cs:100; FormClaimEdit.cs:2652 | UPD per procedure of `PlaceService`; of `Prosthesis` and `DateOriginalProsth` with log `ClaimEdit`: `Edit Claim set the procedure's Prosthesis Replacement (<code>): <value> <date>` |
 | W35 | Invoice made (Account) | MOD/ControlAccount.cs:1440, 1472 | `StatementNum`; statements area, served |
-| W36 | Screening | BLL/Screens.cs:215, 341, 350 | `CreateProcForPatNum` (2434): C or TP with fee, INS, EST; an existing TP sealant completed by UPD alone; logs `ProcEdit` and `ProcComplCreate` (bug 15) |
+| W36 | Screening | BLL/Screens.cs:215, 341, 350 | `CreateProcForPatNum` (2434): C or TP with fee, INS, EST; an existing TP sealant completed by UPD, ENC, EST, GN and sales tax; logs `ProcEdit` (planned) and `ProcComplCreate` (completed) |
 | W37 | HL7 inbound DFT/ORM (`PR1`) | OpenPmsDentalBusiness/HL7/MessageParser.cs:1837 | DFV 1, INS, C: ENC, ORTHO complete, `ProcComplCreate` (source HL7); EXT; EST with empty plans; `oidexternal`. No GN, RC, L1 or appointment |
 | W38 | Radiology orders approved | FRM/FormRadOrderList.cs:126, 134 | `IsCpoe` = 1 (SQL). Window needs `FamilyModule` / `ChartModule` only for its other buttons; no log |
 | W39 | Procedure Lock Tool | FRM/FormProcLockTool.cs:43 | section 3.8 |
@@ -261,8 +263,8 @@ group note: `Only procedures, single appointments, or single tasks may be set co
 `Cannot change the status of completed procedures that are linked to an ortho cases. Detach the procedure from the ortho case first.`; to C: `ProcComplCreate` at the
 appointment's date (else the entry date) with code and fee, and `Completed procedures cannot be set for future dates.`
 
-`Change`, per procedure not already in the status: to C: `DateEntryC` now, empty diagnosis filled with `IcdVersion` = `DxIcdVersion`, DFV 2 (**inverted**, bug 1); on an
-appointment: its clinic, `ProcDate` and place, else the entry date and the patient's clinic's place; date before 1880: now; `SiteNum`; to EC or EO: `DiagnosticCode` emptied;
+`Change`, per procedure not already in the status: to C: `DateEntryC` now, empty diagnosis filled with `IcdVersion` = `DxIcdVersion`, on an
+appointment that exists: its clinic, `ProcDate` and place, else the entry date and the patient's clinic's place; date before 1880: now; to C: DFV 2 by that date (not D9986, D9987); `SiteNum`; to EC or EO: `DiagnosticCode` emptied;
 CPOE; the dictating provider; ORTHO link; **FPEU**; EST (history, the TP procedures before it as the loop). After all: RC; to C: GN, client automation, sales tax.
 
 #### 3.5.4 `ConstructProcedureForAppt` (4800)
@@ -388,7 +390,8 @@ was signed: `Locked <Procedure or Group> Note Changed for PatNum: ...`; no log.
 `Some of the selected items are not procedures.\r\nSelect only procedures and try again.`; `Cannot create a multiple visit group with a group note.`;
 `At least two procedures must be selected to create a multiple visit group.`;
 `Some of the selected items belong to existing multiple visit groups.\r\nSelect only procedures which are not part of a multiple visit group and try again.\r\nConsider ungrouping an existing group before adding new procedures to the group if needed.`
-Writes the first row, then sets its own number as its head, then the others; claims (`updateMultiVisitClaims`, `Grouped`); signal `ProcMultiVisits`. No permission, no log.
+Writes the first row, then sets its own number as its head, then the others; claims (`updateMultiVisitClaims`, `Grouped`); signal `ProcMultiVisits`. The claims only when the group is in process, never a
+preauthorization. No permission, no log.
 **Ungroup** (FRM/FormMultiVisitGroup.cs:60): the selected rows deleted (all of them when one would be left), `IsInProcess` of the rest when changed, signal, claims (`Ungrouped`,
 every procedure shown). When the head is taken out its number stays the others' head: harmless, it only names the group.
 
@@ -413,7 +416,7 @@ signature's part appended → merge logs. Lock (`ProcLockingIsAllowed`) = Save w
 workstation's culture, `UserNum`, the note, then **every `ProcGroupItemNum` in `ProcNum` order**. Key 2 adds the second user (`GroupNoteSignatures.GetSignatureKey2`).
 
 Delete (895): `Delete this group note?`; DEL; its links deleted; log `ProcCompleteStatusEdit` (complete) or `ProcDelete`: `:~GRP~ (EC), <date>`. Invalidate (752): `ProcDelete` at
-`DateEntryC` and `GroupNoteEditSigned`; DEL (links stay, bug 13); log `ProcDelete`: `Invalidated: ~GRP~, <date>`.
+`DateEntryC` and `GroupNoteEditSigned`; DEL (its links stay and count nowhere); log `ProcDelete`: `Invalidated: ~GRP~, <date>`.
 
 **On arrival** (`ArrivalGroupNotes.MakeIfArrived`, BLL/ArrivalGroupNotes.cs:63), when an appointment's `DateTimeArrived` gets a time and it is Scheduled or Complete
 (BLL/Appointments.cs:3345 a confirmation change, 3703 Edit Appointment; **the service's `arriveAppointment` and `confirmAppointment` do not do it yet**): the auto notes whose
@@ -478,7 +481,7 @@ where named.
 | `ProcedurelogAttachedToApptWithProcStatusDeleted` 8376, `ProcedurelogAttachedToWrongApptDate` 8453, `ProcedurelogWithInvalidAptNum` 9332 | appointments detached; the last moves a wrong `PlannedAptNum` to an empty `AptNum` |
 | `ProcedurelogBaseUnitsZero` 8499, `ProcedurelogUnitQtyZero` 9261 | `BaseUnits` 0 where the code's is 0; `UnitQty` 0 → 1 |
 | `ProcedurelogCodeNumInvalid` 8557 | code `~BAD~`, made if missing (also run for one patient) |
-| `ProcedurelogFixInvalidToothranges` 8760, `ProcedurelogToothNums` 9000 | known bad values translated; lower case raised, else tooth 1 (bug 16) |
+| `ProcedurelogFixInvalidToothranges` 8760, `ProcedurelogToothNums` 9000 | known bad values translated; lower case raised, else tooth 1 |
 | `ProcedurelogLabAttachedToDeletedProc` 8857 | Canada: `ProcNumLab` 0 |
 | `ProcedurelogWithInvalidProvNum` 9297, `ProcedurelogWithInvalidClinicNum` 9391 | the practice's provider; 0 |
 | `SpecialCharactersInNotes` 503, and the character check of `DatabaseMaintenances.InvalidCharsGdi.cs` | `procnote.Note` among others |
@@ -490,9 +493,8 @@ Each becomes the operation named. "A" numbers are the order of writes inside it;
 ### 4.1 Edit Procedure: `saveProcedure`
 
 **Written while the window is open today**, not undone by Cancel: Do Not Bill to Ins (rows, `NoBillIns`, log, estimates; then the `DoNotBillInsuranceCheck` automation), Add
-Estimate and the Claim Procedure window (claims area), referrals, adjustments (M-J), the auto code accepted (W27), and `patient.DateFirstVisit` and a missing tooth when the
-status is only *picked* as complete (bug 4). Of these, Do Not Bill to Ins, `DateFirstVisit` and the tooth go into the save; the others are windows of their own and stay
-operations of their own.
+Estimate and the Claim Procedure window (claims area), referrals, adjustments (M-J), and the auto code accepted (W27). Of these, Do Not Bill to Ins goes into the
+save; the others are windows of their own and stay operations of their own. The first visit date and an extraction's missing tooth are written by the save.
 
 **The close is a second save today**: the estimates are recomputed in `FormClosing`, after the window's OK. That recompute goes into `saveProcedure`.
 
@@ -648,7 +650,7 @@ with the arguments each path passes. Omitted = the operation's default.
 | W30 repeating, manual | none | | | |
 | W31 Ortho Auto Claims | the one | true | none | `PlanNums` one, `IsForOrtho` |
 | W32 insurance history | none: `saveInsuranceHistoryClaimProcs`' row | | | |
-| W36 screening | each made; none for a TP completed (bug 15) | true | none | |
+| W36 screening | each made; also for a TP completed | true | none | |
 | W37 HL7 | the one | true | none | `PlanNums` empty: no row |
 | W40 lab attached, detached | the parent | false | none | not when on a claim |
 | W24, W25, W34, W35, W38, W39 | none | | | |
@@ -813,51 +815,91 @@ release, or write those routes; the inventory of M-D and M-E should confirm it.
 
 ## 9. Bugs found
 
-Each read in the code, none run. "Fix": the proposed deviation.
+Found by reading. "Fix" is what was proposed; the line in bold is what was decided and what the program does now (BUGS-PROCS, 2026-12-22,
+[port note](../port-notes/BUGS-PROCS.md)). The line numbers are those before the fixes. "**Fixed in the API**, not in the program": the program keeps the fault until the area moves, and the
+API is built and tested from that line (owner, 2026-12-22: "avoid fixing bugs twice, but they do need to be fixed in the end").
 
 1. MULTI/ProcStatusChange.cs:228: the test is inverted: `if(code.In("D9986","D9987")) SetDateFirstVisit(...)` under a comment that says broken appointment codes must not. A first
    visit completed from the Chart's menu sets no first visit date; a broken appointment does. Fix: not those codes.
+   **Fixed**: every code but those two, and by the date the procedure is completed on (its appointment's, else the entry date): the old line, before the date was set, would have
+   used the date it was planned on.
 2. Procedures.cs:2930 (`ShouldFeesChange`, prompt setting 2): asking whether fees would change calls `CreateOrUpdateOrthoProcLink`, which **writes**: the case's banding or debond
    date, and for a procedure being completed the link, the closed case and the payment plan link. In Edit Procedure the fee it sets goes to a copy, and the save then finds the
    link and never sets the case's fee. Fix: read only.
+   **Fixed**: it reads the procedure's existing link only. A procedure being completed gets its link and the case's fee from the save, as before.
 3. FormProcEdit.cs:2521 to 2612: the claim procedures' dates, the splits' and adjustments' providers and Canada's lab fees are saved before the tooth range check (2546), the
    signature failure (2560) and the auto code refusal (2610), each of which returns to the open window. Cancel then leaves them changed and the procedure not. Fix: one operation,
    checks first.
+   **Fixed**: nothing is written before the last check that can leave the window open (3.5.6's fee question and the auto code included). Then, in this order: the claim procedures'
+   dates, the splits' and adjustments' providers, Canada's lab fees, the first visit date, the orthodontic link, the procedure.
 4. FormProcEdit.cs:1773, 1847, 1852: picking Complete, or Set Complete before its checks (1860), saves the patient's first visit date and, for an extraction, the tooth as
    missing. Cancel leaves both. Fix: with the save.
+   **Fixed**: the first visit date is written by the save, when the status becomes C (not D9986, D9987). The missing tooth needs no write of its own: the save already marks it
+   (`SetToothInitialForCompExtraction`).
 5. An appointment deleted by someone else ends in a null reference: FormProcEdit.cs:1756, Procedures.cs:4958, ProcStatusChange.cs:237, FormProcEditAll.cs:223. Set Complete (1817)
    shows how it should be handled. Fix: treat as no appointment.
+   **Fixed** in all four, and in `Procedures.Delete` (the description of an appointment that is gone): the procedure's `AptNum` becomes 0 and it is dated as one without an
+   appointment. Edit All asks nothing for it.
 6. Appointments.cs:5321 and 5322: when per visit procedures were added, `TryAddPerVisitProcCodesToAppt` has already completed everything; the second pass takes them all again and
    logs `Completed procedure <code> edited by setting appointment complete.` for each, though nobody edited them. Fix: one pass.
+   **Fixed in the API**, not in the program: `completeAppointment` makes the per visit procedures and completes them in the one pass over the appointment's procedures. `Completed
+   procedure <code> edited by setting appointment complete.` is logged only for a procedure that was complete before the operation began.
 7. ControlAppt.cs:1075 and 1076: the procedures are read again because "The procedures were never updated", and then the old list is passed to the sales tax: the adjustment gets
    the planned procedure's clinic and date. Fix: the rows as stored.
+   **Fixed**: the procedures as stored after the completion, those that are C and still on the appointment (`Procedures.AfterApptSetComplete`).
 8. AutoCodes.cs:194 to 197: an accepted auto code on a **completed** procedure changes its code and fee with no audit line (only EO and EC get one). In Edit Procedure the later
    log compares with the old copy; from the Chart nothing is logged. Fix: `ProcCompleteEdit`, same text.
+   **Fixed in the API**, not in the program: an accepted auto code on a procedure whose stored status is C logs `ProcCompleteEdit` with the text EO and EC have: `<old code> (C),
+   [Teeth: <teeth>, ]Fee: <new fee, two decimals>, <old code's description>`. Not when the change is part of `saveProcedure`, whose own line names the change of code.
 9. ControlTreat.cs:2208: the loop runs over `_listProceduresTP` but looks up the orthodontic link with `_listProcedures[i]`, another list: a procedure can be estimated with
    another's orthodontic case. Fix: `procedure.ProcNum`.
+   **Fixed**: by the procedure's own `ProcNum`, here and in the Treatment Plan module's estimates (api-treatment-plans.md, 16).
 10. MessageParser.cs:1816 to 1822 (HL7 `PR1`, tooth range codes): a primary tooth logs "not added" and the procedure is added all the same; the range is stored in `ToothNum` (one
     tooth) instead of `ToothRange`. Fix: return; store the range.
+   **Fixed**: an invalid or primary tooth refuses the procedure, with the reason in the event log; the range is stored in `ToothRange`, and the `ProcComplCreate` line names it.
 11. OrthoCases.cs:170: `A && B || (C)` without brackets: a linked procedure of **any** type that is TP and on an appointment sets the banding date. Links other than the banding
     are normally completed procedures, so it is rare. Fix: brackets.
+   **Fixed**: brackets. Banding: when it is C, or TP on an appointment. Debond: always. Visit: never.
 12. Procedures.cs:4380, FormProcEditAll.cs:479, ControlTreat.cs:2212: the orthodontic schedule is searched with `OrthoScheduleNum==orthoCaseNum`. Usually it is found again later
     by its link; where another schedule of the patient happens to have that number, that one is used. Fix: by the case's link.
+   **Fixed** at every place it occurred (`Procedures.cs` twice, `Claims.cs`, `TreatmentPlanModules.cs` twice, `FormProcEditAll.cs`, `ControlTreat.cs`): by the case's
+   `OrthoSchedule` link (`OrthoSchedules.GetForOrthoCase`).
 13. FormProcGroup.cs:761 (Invalidate): unlike Delete, the links stay. The procedures then count as "in a group note": a later completion does not attach them
     (`GetProcNumsToAttach`), and arrival makes no note for the visit (`ArrivalGroupNotes`, "once per visit"). Fix: links of deleted group notes do not count, or go.
+   **Fixed**: the links of a deleted note stay as a record and do not count (`ProcGroupItems.Refresh` leaves them out). So notes invalidated earlier are right too.
 14. AppointmentL.cs:192 and 238 to 263: Cancel in the Broken Procedure window deletes the procedure, and the sales tax is still added to it. With non-refundable prepayments the
     rest moved to unearned is worked out from the **sum of all splits** for every split, so with several splits too much is moved. Fix: skip when deleted; the split's own rest.
+   **Fixed**, the first half: no sales tax for a procedure deleted by Cancel. The transfer of the prepayments is fixed with the appointments (api-appointments.md).
 15. Screens.cs:217 and 352 to 358: a procedure made **complete** by a screening is logged as `treatment planned during screening.` under `ProcEdit`; a planned sealant completed
     by one gets no estimate, default note, encounter or recall. Fix: `ProcComplCreate` with its text; the common completion.
+   **Fixed**: `ProcComplCreate`, `<code> set complete during screening.`; a planned sealant also gets its estimate, the default notes in the visit's group note, the encounter, the
+   appointments' descriptions and the sales tax. The recall was already brought up to date. Its date stays today, also when it is on an appointment.
 16. DatabaseMaintenances.cs:9049 to 9055 (`ProcedurelogToothNums`): in Check mode it writes `dbmlog` rows saying the numbers were fixed. Fix: only in Fix.
+   **Fixed**: no rows in Check mode.
 17. Appointments.cs:3435 (`UpdateProcDescriptionForAppt`): a procedure on both a scheduled and a planned appointment refreshes only the scheduled one's description. Fix: both.
+   **Fixed**: every appointment the procedure is on or was on, scheduled and planned.
 18. OrthoCases.cs:239 to 241: the case is deleted first; when its schedule or schedule link is missing the next line fails with a null reference and the rest stays. Fix: null
     checks, case last.
+   **Fixed**: schedule, links, then the case; a missing schedule or link is no obstacle.
 19. FormApptEdit.cs:887 to 910: the emptied planned appointments are deleted **before** the procedure, which can then be refused: the procedure stays and its planned appointment
     is gone. Fix: after.
+   **Fixed**: after the deletes, and only the planned appointments that then hold no procedure (`Appointments.DeletePlannedApptsLeftEmpty`).
 20. ProcMultiVisits.cs:145 to 152 (`CreateGroup`): every unsent claim of the grouped procedures is set to `I` (in process) even when the group is not in process (all planned, or
     all complete), preauthorizations included; nothing sets it back until a procedure of the group changes. The service has it too (`crates/core/src/claims/create/multivisit.rs`,
     `grouped`). Fix: in both, only when in process and never a preauthorization.
+   **Fixed** in the program: only a group in process, and never a preauthorization (`ClaimType` `PreAuth`). While the API serves claims the program no longer calls
+   `updateMultiVisitClaims` (`Grouped`) for a group that is not in process. **The API must still** do both in `multivisit.rs`: change nothing for `Grouped` when the group has no TP
+   or TPi procedure or no C one, and never a claim of type `PreAuth`.
 21. Procedures.cs:2179 to 2194 (Canada): a delete removes the lab fees **before** it checks whether the procedure itself may go: a refused delete leaves the procedure without its
     labs. Fix: check first.
+   **Fixed**: the procedure and every lab fee of it are checked before the first is deleted.
+22. FormApptEdit.cs:897: when one of the selected procedures' planned appointments would be left empty, **all** of theirs were deleted, also those that still held other
+   procedures.
+   **Fixed** with 19.
+23. MessageParser.cs:1782 (HL7 `PR1`, surface codes): an invalid tooth number logs "not added" and the procedure is added all the same.
+   **Fixed**: it is not added.
+24. FormApptEdit.cs:2715: an appointment completed in Edit Appointment has the fault of 7: the sales tax takes copies of the procedures made before the save.
+   **Fixed** as 7.
 
 ## 10. Questions for the owner
 
@@ -872,7 +914,7 @@ Each read in the code, none run. "Fix": the proposed deviation.
 5. **The code imports from a file** (CDT, CDA, other codes, XML) are kept today; the later rule says a practice's reference data is not imported from files. Recommended: do not
    build an API operation for them; load codes as reviewed SQL and remove the four tools when the area is switched on, if the owner says so. Until then they stay direct.
 
-The 21 bug fixes are proposed as accepted deviations together (section 9); each is a separate yes.
+The bug fixes are not questions any more (owner, 2026-12-22): section 9 says for each what the program does now, or what the API must do.
 
 ## 11. Tests
 

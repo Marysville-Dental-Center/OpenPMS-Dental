@@ -1786,6 +1786,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 					if(!Tooth.IsValidEntry(strToothNum)) {
 						EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"A procedure was not added for patient "+pat.GetNameFLnoPref()+".  The treatment area for the code "
 							+procCode.ProcCode+" is surface but the tooth number of "+strToothNum+" is invalid.",EventLogEntryType.Information);
+						return;
 					}
 					procCur.ToothNum=Tooth.Parse(strToothNum);
 					string strSurfTidy=Tooth.SurfTidyFromDisplayToDb(strSurf,procCur.ToothNum);
@@ -1805,21 +1806,13 @@ namespace OpenPmsDentalBusiness.HL7 {
 					procCur.ToothNum=Tooth.Parse(strToothNum);
 					break;
 				case TreatmentArea.ToothRange:
-					//break up the list of tooth numbers supplied and validate and convert them into universal tooth numbers for inserting into the db
-					string[] listToothNums=strToothNum.Split(new char[] { ',' },StringSplitOptions.RemoveEmptyEntries);
-					for(int i=0;i<listToothNums.Length;i++) {
-						if(!Tooth.IsValidEntry(listToothNums[i])) {
-							EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"A procedure was not added for patient "+pat.GetNameFLnoPref()+".  The treatment area for the code "
-								+procCode.ProcCode+" is tooth range but the tooth number of "+listToothNums[i]+" is invalid.",EventLogEntryType.Information);
-							return;
-						}
-						if(Tooth.IsPrimary(Tooth.Parse(listToothNums[i]))) {
-							EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"A procedure was not added for patient "+pat.GetNameFLnoPref()+".  The treatment area for the code "+procCode.ProcCode
-								+" is tooth range but the tooth number of "+listToothNums[i]+" is a primary tooth number and therefore not allowed.",EventLogEntryType.Information);
-						}
-						listToothNums[i]=Tooth.Parse(listToothNums[i]);
+					string problem=TryParseToothRange(strToothNum,out string toothRange);
+					if(problem!="") {
+						EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"A procedure was not added for patient "+pat.GetNameFLnoPref()+".  The treatment area for the code "
+							+procCode.ProcCode+" is tooth range but the tooth number of "+problem+".",EventLogEntryType.Information);
+						return;
 					}
-					procCur.ToothNum=string.Join(",",listToothNums);
+					procCur.ToothRange=toothRange;
 					break;
 				//We won't validate or use the tooth number or surface fields if the treatment are of the proccode is mouth or none
 				case TreatmentArea.None:
@@ -1871,8 +1864,9 @@ namespace OpenPmsDentalBusiness.HL7 {
 				//OrthoProcedures ---------------------------------------------------------------------------------------------------------------------------
 				Procedures.SetOrthoProcComplete(procCur,procCode);
 				string logText=procCode.ProcCode+", ";
-				if(!string.IsNullOrWhiteSpace(procCur.ToothNum)) {
-					logText+=Lans.g("Procedures","Teeth")+": "+procCur.ToothNum+", ";
+				string toothNumsLog=string.IsNullOrWhiteSpace(procCur.ToothNum) ? procCur.ToothRange : procCur.ToothNum;
+				if(!string.IsNullOrWhiteSpace(toothNumsLog)) {
+					logText+=Lans.g("Procedures","Teeth")+": "+toothNumsLog+", ";
 				}
 				logText+=Lans.g("Procedures","Fee")+": "+procCur.ProcFee.ToStringNetFx("F")+", "+procCode.Descript;
 				SecurityLogs.MakeLogEntry(EnumPermType.ProcComplCreate,procCur.PatNum,logText,LogSources.HL7);
@@ -1894,6 +1888,24 @@ namespace OpenPmsDentalBusiness.HL7 {
 				}
 			}
 			return;
+		}
+
+		///<summary>Breaks up a list of tooth numbers and converts them into universal tooth numbers as procedurelog.ToothRange stores them. Returns "", or the
+		///tooth number that is refused and why, and then no range.</summary>
+		public static string TryParseToothRange(string toothNums,out string toothRange) {
+			toothRange="";
+			string[] arrayToothNums=toothNums.Split(new char[] { ',' },StringSplitOptions.RemoveEmptyEntries);
+			for(int i=0;i<arrayToothNums.Length;i++) {
+				if(!Tooth.IsValidEntry(arrayToothNums[i])) {
+					return arrayToothNums[i]+" is invalid";
+				}
+				if(Tooth.IsPrimary(Tooth.Parse(arrayToothNums[i]))) {
+					return arrayToothNums[i]+" is a primary tooth number and therefore not allowed";
+				}
+				arrayToothNums[i]=Tooth.Parse(arrayToothNums[i]);
+			}
+			toothRange=string.Join(",",arrayToothNums);
+			return "";
 		}
 
 		public static void ProcessPRB(Patient pat,HL7DefSegment segDef,SegmentHL7 seg,MessageHL7 msg) {

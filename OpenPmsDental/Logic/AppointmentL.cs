@@ -191,7 +191,9 @@ namespace OpenPmsDental{
 				formProcBroken.ShowDialog();
 				amtBrokenProc=formProcBroken.GetAmountTotal();
 				wasBrokenProcDeleted=formProcBroken.IsProcDeleted;
-				Procedures.AfterProcsSetComplete(ListTools.FromSingle(procedureBroken));
+				if(!wasBrokenProcDeleted) {
+					Procedures.AfterProcsSetComplete(ListTools.FromSingle(procedureBroken));
+				}
 			}
 			#endregion
 			#region BrokenApptAdjustment

@@ -220,6 +220,9 @@ namespace OpenPmsDental {
 						continue;
 					}
 					appointment=Appointments.GetOneApt(ListProcedures[i].AptNum);
+					if(appointment==null) {//deleted by another user
+						continue;
+					}
 					if(ListProcedures[i].ProcDate.Date!=appointment.AptDateTime.Date) {
 						string error=Lan.g(this,"Date does not match appointment date for a procedure dated:")+" "+ListProcedures[i].ProcDate.ToShortDateString()
 							+"\r\n"+Lan.g(this,"Continue anyway?");
@@ -373,9 +376,10 @@ namespace OpenPmsDental {
 			List<long> listProcNums=ListProcedures.Select(x=>x.ProcNum).ToList();
 			List<OrthoProcLink> listOrthoProcLinks=listOrthoProcLinksAllForPat.FindAll(x=>listProcNums.Contains(x.ProcNum));
 			List<OrthoSchedule> listOrthoSchedules=new List<OrthoSchedule>();
+			List<OrthoPlanLink> listOrthoPlanLinksSchedule=new List<OrthoPlanLink>();
 			if(listOrthoProcLinks.Count>0) {
-				List<long> listSchedulePlanLinksFKey=OrthoPlanLinks.GetAllForOrthoCasesByType(listOrthoCases.Select(x=>x.OrthoCaseNum).ToList(),OrthoPlanLinkType.OrthoSchedule).Select(x=>x.FKey).ToList();
-				listOrthoSchedules=OrthoSchedules.GetMany(listSchedulePlanLinksFKey);
+				listOrthoPlanLinksSchedule=OrthoPlanLinks.GetAllForOrthoCasesByType(listOrthoCases.Select(x=>x.OrthoCaseNum).ToList(),OrthoPlanLinkType.OrthoSchedule);
+				listOrthoSchedules=OrthoSchedules.GetMany(listOrthoPlanLinksSchedule.Select(x=>x.FKey).ToList());
 			}
 			bool changeFees=false;
 			bool isTpFeeChangeAllowed=true;
@@ -476,7 +480,7 @@ namespace OpenPmsDental {
 							OrthoCases.UpdateDatesByLinkedProc(orthoProcLink,ListProcedures[i]);
 							long orthoCaseNum=orthoProcLink.OrthoCaseNum;
 							orthoCase=listOrthoCases.Find(x=>x.OrthoCaseNum==orthoCaseNum);
-							orthoSchedule=listOrthoSchedules.Find(x=>x.OrthoScheduleNum==orthoCaseNum);
+							orthoSchedule=OrthoSchedules.GetForOrthoCase(orthoCaseNum,listOrthoPlanLinksSchedule,listOrthoSchedules);
 							//if either is null, no problem
 							listOrthoProcLinksForOrthoCase=listOrthoProcLinksAllForPat.FindAll(x=>x.OrthoCaseNum==orthoCaseNum);
 						}

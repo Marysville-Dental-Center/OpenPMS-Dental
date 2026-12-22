@@ -139,20 +139,20 @@ namespace OpenPmsDentalBusiness{
 					procMultiVisit.GroupProcMultiVisitNum=groupProcMultiVisitNum;
 					Insert(procMultiVisit);
 				}
-				if(isClaimsAreaServed) {
+				if(isClaimsAreaServed || !isGroupInProcess) {//claims wait only for a group with a visit still to come (UpdateGroupForProc)
 					continue;
 				}
 				List<ClaimProc> listClaimProcs=ClaimProcs.GetForProcs(new List<long>{procMultiVisit.ProcNum});
 				List<Claim> listClaims=Claims.GetClaimsFromClaimNums(listClaimProcs.Select(x=>x.ClaimNum).ToList());
 				for(int j=0;j<listClaims.Count;j++) { 
-					if(listClaims[j].ClaimStatus.In("U","W","H")) {
+					if(listClaims[j].ClaimType!="PreAuth" && listClaims[j].ClaimStatus.In("U","W","H")) {
 						Claim claimOld=listClaims[j].Copy();
 						listClaims[j].ClaimStatus="I";
 						Claims.Update(listClaims[j],claimOld);
 					}
 				}
 			}
-			if(isClaimsAreaServed) {
+			if(isClaimsAreaServed && isGroupInProcess) {
 				ClaimsOutsideRouted.UpdateMultiVisitClaims(Api.ApiClaims.MultiVisitGrouped,listProcMultiVisits.Select(x => x.ProcNum));
 			}
 			Signalods.SetInvalid(InvalidType.ProcMultiVisits);

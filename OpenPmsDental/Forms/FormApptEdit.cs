@@ -2701,7 +2701,7 @@ namespace OpenPmsDental{
 					.Select(x => ProcedureCodes.GetStringProcCode(x.CodeNum)).ToList(),_appointment.PatNum);
 			}
 			if(_appointment.AptStatus==ApptStatus.Complete) {
-				Procedures.AfterProcsSetComplete(listProceduresGridSelected);
+				Procedures.AfterApptSetComplete(_appointment.AptNum);//listProceduresGridSelected are copies from before the save
 				if(_appointmentOld.AptStatus!=ApptStatus.Complete) {
 					AutomationL.Trigger(EnumAutomationTrigger.ApptComplete,null,_appointment.PatNum);
 				}

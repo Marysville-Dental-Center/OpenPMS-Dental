@@ -167,7 +167,7 @@ namespace OpenPmsDentalBusiness{
 			OrthoCase orthoCase=GetOne(procLink.OrthoCaseNum);
 			OrthoCase oldOrthoCase=orthoCase.Copy();
 			//Update banding date only if banding proc is complete or it is treatment planned and attached to an appointment.
-			if(procLink.ProcLinkType==OrthoProcType.Banding && proc.ProcStatus==ProcStat.C || (proc.ProcStatus==ProcStat.TP && proc.AptNum!=0)) {
+			if(procLink.ProcLinkType==OrthoProcType.Banding && (proc.ProcStatus==ProcStat.C || (proc.ProcStatus==ProcStat.TP && proc.AptNum!=0))) {
 				orthoCase.BandingDate=proc.ProcDate;
 			}
 			else if(procLink.ProcLinkType==OrthoProcType.Debond) {
@@ -235,14 +235,18 @@ namespace OpenPmsDentalBusiness{
 				throw new ApplicationException(Lans.g(
 					"Orthocases",$"{errorText} an ortho plan link for a patient payment plan that does not belong to the ortho case."));
 			}
-			//Delete objects
-			Crud.OrthoCaseCrud.Delete(orthoCaseNum);
-			Crud.OrthoScheduleCrud.Delete(orthoSchedule.OrthoScheduleNum);
-			Crud.OrthoPlanLinkCrud.Delete(schedulePlanLink.OrthoPlanLinkNum);
+			//Delete objects, the case last. Its schedule or the link to it can be missing.
+			if(orthoSchedule!=null) {
+				Crud.OrthoScheduleCrud.Delete(orthoSchedule.OrthoScheduleNum);
+			}
+			if(schedulePlanLink!=null) {
+				Crud.OrthoPlanLinkCrud.Delete(schedulePlanLink.OrthoPlanLinkNum);
+			}
 			OrthoProcLinks.DeleteMany(listProcLinks.Select(x => x.OrthoProcLinkNum).ToList());
 			if(orthoPlanLinkPatPayPlan!=null) {
 				Crud.OrthoPlanLinkCrud.Delete(orthoPlanLinkPatPayPlan.OrthoPlanLinkNum);
 			}
+			Crud.OrthoCaseCrud.Delete(orthoCaseNum);
 		}
 		#endregion Delete
 

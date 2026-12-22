@@ -1751,8 +1751,14 @@ namespace OpenPmsDental {
 					}
 					return;
 				}
+				Appointment appointment=null;
 				if(_procedure.AptNum!=0) {//if attached to an appointment
-					Appointment appointment=Appointments.GetOneApt(_procedure.AptNum);
+					appointment=Appointments.GetOneApt(_procedure.AptNum);
+					if(appointment==null) {//deleted by another user
+						_procedure.AptNum=0;
+					}
+				}
+				if(appointment!=null) {
 					if(appointment.AptDateTime.Date > MiscData.GetNowDateTime().Date) {//if appointment is in the future
 						MessageBox.Show(Lan.g(this,"Not allowed because procedure is attached to a future appointment with a date of ")
 							+appointment.AptDateTime.ToShortDateString());
@@ -1768,11 +1774,7 @@ namespace OpenPmsDental {
 				else {
 					textDate.Text=MiscData.GetNowDateTime().ToShortDateString();
 				}
-				//broken appointment procedure codes shouldn't trigger DateFirstVisit update.
-				if(ProcedureCodes.GetStringProcCode(_procedure.CodeNum)!="D9986" && ProcedureCodes.GetStringProcCode(_procedure.CodeNum)!="D9987") {
-					Procedures.SetDateFirstVisit(DateTime.Today,2,_patient);
-				}
-				_procedure.ProcStatus=ProcStat.C;
+				_procedure.ProcStatus=ProcStat.C;//the patient's first visit date is set when it is saved (SaveAndClose)
 				//Setting a procedure to complete from the dropdown menu should only change the procedure status, not the procedure dates or copy default 
 				//procedure notes, per the manual (https://opendental.com/manual/procedureedit.html). It is desireable to not add the note from the combobox
 				//as this allows a way for the user to change Complete to TP (to update fees) and back without adding duplicate notes.
@@ -1842,15 +1844,8 @@ namespace OpenPmsDental {
 			if(!Security.IsAuthorized(EnumPermType.ProcComplCreate,dateTimeProc,_procedure.CodeNum,PIn.Double(textProcFee.Text))) {
 				return;
 			}
-			//broken appointment procedure codes shouldn't trigger DateFirstVisit update.
-			if(ProcedureCodes.GetStringProcCode(_procedure.CodeNum)!="D9986" && ProcedureCodes.GetStringProcCode(_procedure.CodeNum)!="D9987") {
-				Procedures.SetDateFirstVisit(DateTime.Today,2,_patient);
-			}
+			//The patient's first visit date, and an extraction's missing tooth (Procedures.FormProcEditUpdate), are saved with the procedure in SaveAndClose.
 			textDate.Text=dateTimeProc.ToShortDateString();
-			if(_procedureCode.PaintType==ToothPaintingType.Extraction){//if an extraction, then mark previous procs hidden
-				//Procedures.SetHideGraphical(ProcCur);//might not matter anymore
-				ToothInitials.SetValue(_procedure.PatNum,_procedure.ToothNum,ToothInitialType.Missing);
-			}
 			_procedure.ProcStatus=ProcStat.C;
 			_procedure.SiteNum=_patient.SiteNum;
 			//FB-3g: the code's default notes go into the visit's group note when the procedure is saved (SaveAndClose), not into its note.
@@ -2517,6 +2512,66 @@ namespace OpenPmsDental {
 			#region Additional UI syncing (_procedure dates and fee).
 			Procedures.SetMiscDateAndTimeEditFields(_procedure,textDateTP.Text,PIn.Date(textDate.Text),textTimeStart.Text,textTimeEnd.Text);
 			DateTime procedureDate=DateTime.Parse(textDate.Text);
+			_procedure.ProcFee=PIn.Double(textProcFee.Text);
+			#endregion Additional UI syncing (_procedure dates and fee).
+			#region Tooth UI cleanup and validation, set various tooth fields for _procedure.
+			ClearAdultToothSelections();
+			if(!Procedures.SetAndValidateToothData(_procedureCode,_procedure,textTooth.Text,textSurfaces.Text,
+				listBoxTeeth.SelectedIndices.Cast<int>().ToList(),listBoxTeeth2.SelectedIndices.Cast<int>().ToList(),_listPriTeeths,translationSource,actionMsgBox))
+			{
+				return;
+			}
+			#endregion Tooth UI cleanup and validation, set various tooth fields for _procedure.
+			#region Try save signature, doesn't do anything if _signatureChanged false.
+			try {
+				SaveSignature();
+			}
+			catch(Helper32Exception ex) {
+				//S3a-14f: the Topaz signature the patient signed was lost with the 32-bit helper (it ended after the check at the top of this method).
+				//The procedure is not saved without it: the window stays open, so the user can clear the box and sign again.
+				actionMsgBox.Invoke(ex.Message);
+				return;
+			}
+			catch(Exception ex) {
+				actionMsgBox.Invoke(Lans.g(translationSource,"Error saving signature.")+"\r\n"+ex.Message);
+				//and continue with the rest of this method
+			}
+			#endregion Try save signature, doesn't do anything if _signatureChanged false.
+			#region Additional UI syncing (_procedure fields).
+			Procedures.SetNote(_procedure,_procedureOld,textNotes.Text);
+			_procedure.HideGraphics=checkHideGraphics.Checked;
+			if(comboDx.SelectedIndex!=-1) {
+				_procedure.Dx=_listDefsDiagnosis[comboDx.SelectedIndex].DefNum;
+			}
+			_procedure.Prognosis=comboPrognosis.SelectedIndex==0 ? 0 : _listDefsPrognosis[comboPrognosis.SelectedIndex - 1].DefNum;
+			_procedure.Priority=comboPriority.SelectedIndex==0 ? 0 : _listDefsTxPriority[comboPriority.SelectedIndex-1].DefNum;
+			_procedure.PlaceService=(PlaceOfService)comboPlaceService.SelectedIndex;
+			_procedure.BillingTypeOne=comboBillingTypeOne.SelectedIndex==0 ? 0 : _listDefsBillingType[comboBillingTypeOne.SelectedIndex-1].DefNum;
+			_procedure.BillingTypeTwo=comboBillingTypeTwo.SelectedIndex==0 ? 0 : _listDefsBillingType[comboBillingTypeTwo.SelectedIndex-1].DefNum;
+			_procedure.BillingNote=textBillingNote.Text;
+			//ProcCur.HideGraphical=checkHideGraphical.Checked;
+			if(CultureInfo.CurrentCulture.Name.EndsWith("CA")) {//Canadian. en-CA or fr-CA
+				Procedures.SetCanadianEditFields(_procedure,checkTypeCodeA.Checked,checkTypeCodeB.Checked,
+					checkTypeCodeC.Checked,checkTypeCodeE.Checked,checkTypeCodeL.Checked,checkTypeCodeS.Checked,checkTypeCodeX.Checked
+				);
+			}
+			else {
+				//Sets various prosth based _procedure fields.
+				Procedures.SetProsthEditFields(_procedureCode,_procedure,listProsth.SelectedIndex,PIn.Date(textDateOriginalProsth.Text),checkIsDateProsthEst.Checked);
+			}
+			_procedure.ClaimNote=textClaimNote.Text;
+			#endregion Additional UI syncing (_procedure fields).
+			FillFees();//Refresh _listFees for any potential clinic change.
+			//Last chance to run this code before Proc gets updated.
+			Procedures.TryValidateProcFee(_procedure,_procedureOld,_patient,_listFees,_listPatPlans,_listInsSubs,_listInsPlans,_listBenefits,funcYesNoPrompt);
+			bool doClose=Procedures.TryAutoCodesPrompt(ref _procedure,_procedureOld,_procedureCode,(listBoxTeeth.SelectedIndices.Count < 1),_patient,ref _listClaimProcs,funcPromptFormACLI);
+			if(!doClose) {
+				//Preference is on to require use of suggested auto codes, but user didn't accept suggested code.
+				//Keep them on this window so they can select a treatment area appropriate for their current code.
+				return;
+			}
+			//Point of no return: every check above can leave the window open and Cancel must then find everything as it was, so nothing is written before here.
+			#region Update DB, claimproc dates, paysplits, adjustments, Canadian lab fees and the patient's first visit date
 			List<ProcMultiVisit> listPmvs=ProcMultiVisits.GetGroupsForProcsFromDb(_listClaimProcs.Select(x => x.ProcNum).ToArray());
 			for(int i=0;i<_listClaimProcs.Count;i++) {//if the proc date has changed update the ClaimProcs
 				ProcMultiVisit pmv=listPmvs.FirstOrDefault(x => x.ProcNum==_listClaimProcs[i].ProcNum);
@@ -2538,33 +2593,6 @@ namespace OpenPmsDental {
 					ClaimProcs.Update(_listClaimProcs[i],claimProcOld);
 				}
 			}
-			_procedure.ProcFee=PIn.Double(textProcFee.Text);
-			#endregion Additional UI syncing (_procedure dates and fee).
-			#region Tooth UI cleanup and validation, set various tooth fields for _procedure.
-			ClearAdultToothSelections();
-			if(!Procedures.SetAndValidateToothData(_procedureCode,_procedure,textTooth.Text,textSurfaces.Text,
-				listBoxTeeth.SelectedIndices.Cast<int>().ToList(),listBoxTeeth2.SelectedIndices.Cast<int>().ToList(),_listPriTeeths,translationSource,actionMsgBox))
-			{
-				return;
-			}
-			#endregion Tooth UI cleanup and validation, set various tooth fields for _procedure.
-			//Point of no return.
-			#region Try save signature, doesn't do anything if _signatureChanged false.
-			try {
-				SaveSignature();
-			}
-			catch(Helper32Exception ex) {
-				//S3a-14f: the Topaz signature the patient signed was lost with the 32-bit helper (it ended after the check at the top of this method).
-				//The procedure is not saved without it: the window stays open, so the user can clear the box and sign again.
-				actionMsgBox.Invoke(ex.Message);
-				return;
-			}
-			catch(Exception ex) {
-				actionMsgBox.Invoke(Lans.g(translationSource,"Error saving signature.")+"\r\n"+ex.Message);
-				//and continue with the rest of this method
-			}
-			#endregion Try save signature, doesn't do anything if _signatureChanged false.
-			#region Update DB, paysplits and adjustments
 			if(hasSplitProvChanged) {
 				PaySplits.UpdateAttachedPaySplits(_procedure);//update the attached paysplits.
 			}
@@ -2574,41 +2602,15 @@ namespace OpenPmsDental {
 					Adjustments.Update(_listAdjustments[i]);
 				}
 			}
-			#endregion Update DB, paysplits and adjustments
-			#region Additional UI syncing (_procedure fields). In Canada, Procedures.CanadianLabHelper(...) can also create and/or update rows in the DB.
-			Procedures.SetNote(_procedure,_procedureOld,textNotes.Text);
-			_procedure.HideGraphics=checkHideGraphics.Checked;
-			if(comboDx.SelectedIndex!=-1) {
-				_procedure.Dx=_listDefsDiagnosis[comboDx.SelectedIndex].DefNum;
-			}
-			_procedure.Prognosis=comboPrognosis.SelectedIndex==0 ? 0 : _listDefsPrognosis[comboPrognosis.SelectedIndex - 1].DefNum;
-			_procedure.Priority=comboPriority.SelectedIndex==0 ? 0 : _listDefsTxPriority[comboPriority.SelectedIndex-1].DefNum;
-			_procedure.PlaceService=(PlaceOfService)comboPlaceService.SelectedIndex;
-			_procedure.BillingTypeOne=comboBillingTypeOne.SelectedIndex==0 ? 0 : _listDefsBillingType[comboBillingTypeOne.SelectedIndex-1].DefNum;
-			_procedure.BillingTypeTwo=comboBillingTypeTwo.SelectedIndex==0 ? 0 : _listDefsBillingType[comboBillingTypeTwo.SelectedIndex-1].DefNum;
-			_procedure.BillingNote=textBillingNote.Text;
-			//ProcCur.HideGraphical=checkHideGraphical.Checked;
 			if(CultureInfo.CurrentCulture.Name.EndsWith("CA")) {//Canadian. en-CA or fr-CA
-				Procedures.SetCanadianEditFields(_procedure,checkTypeCodeA.Checked,checkTypeCodeB.Checked,
-					checkTypeCodeC.Checked,checkTypeCodeE.Checked,checkTypeCodeL.Checked,checkTypeCodeS.Checked,checkTypeCodeX.Checked
-				);
 				Procedures.CanadianLabHelper(textCanadaLabFee1.Text,_procedureCode.IsCanadianLab,listProcedures,_procedure,textCanadaLabFee2.Text);
 			}
-			else {
-				//Sets various prosth based _procedure fields.
-				Procedures.SetProsthEditFields(_procedureCode,_procedure,listProsth.SelectedIndex,PIn.Date(textDateOriginalProsth.Text),checkIsDateProsthEst.Checked);
+			if(_procedureOld.ProcStatus!=ProcStat.C && _procedure.ProcStatus==ProcStat.C
+				&& !ProcedureCodes.GetStringProcCode(_procedure.CodeNum).In("D9986","D9987"))//broken appointment procedure codes shouldn't trigger DateFirstVisit update.
+			{
+				Procedures.SetDateFirstVisit(DateTime.Today,2,_patient);//before the update below: it only sets the date while no procedure is complete
 			}
-			_procedure.ClaimNote=textClaimNote.Text;
-			#endregion Additional UI syncing (_procedure fields). In Canada, Procedures.SetCanadianEditFields(...) can also create and/or update rows in the DB.
-			FillFees();//Refresh _listFees for any potential clinic change.
-			//Last chance to run this code before Proc gets updated.
-			Procedures.TryValidateProcFee(_procedure,_procedureOld,_patient,_listFees,_listPatPlans,_listInsSubs,_listInsPlans,_listBenefits,funcYesNoPrompt);
-			bool doClose=Procedures.TryAutoCodesPrompt(ref _procedure,_procedureOld,_procedureCode,(listBoxTeeth.SelectedIndices.Count < 1),_patient,ref _listClaimProcs,funcPromptFormACLI);
-			if(!doClose) {
-				//Preference is on to require use of suggested auto codes, but user didn't accept suggested code.
-				//Keep them on this window so they can select a treatment area appropriate for their current code.
-				return;
-			}
+			#endregion Update DB, claimproc dates, paysplits, adjustments, Canadian lab fees and the patient's first visit date
 			_orthoProcLink=OrthoCaseProcedureLinker.CreateOrUpdateOrthoProcLink(_procedureOld,_procedure);
 			bool isProcLinkedToOrthoCase=(_orthoProcLink!=null);
 			//The actual update----------------------------------------------------------------------------------------------------------------------------------

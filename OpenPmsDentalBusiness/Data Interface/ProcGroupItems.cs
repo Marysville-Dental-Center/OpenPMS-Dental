@@ -24,13 +24,15 @@ namespace OpenPmsDentalBusiness{
 
 		#endregion
 
-		///<summary></summary>
+		///<summary>The procedures attached to the patient's group notes. Not those of deleted notes: an invalidated note keeps its links as a record, but its
+		///procedures count as in no group note.</summary>
 		public static List<ProcGroupItem> Refresh(long patNum){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<ProcGroupItem>>(MethodBase.GetCurrentMethod(),patNum);
 			}
 			string command="SELECT procgroupitem.* FROM procgroupitem "
-					+"INNER JOIN procedurelog ON procedurelog.ProcNum=procgroupitem.GroupNum AND procedurelog.PatNum="+POut.Long(patNum);
+					+"INNER JOIN procedurelog ON procedurelog.ProcNum=procgroupitem.GroupNum AND procedurelog.PatNum="+POut.Long(patNum)
+					+" AND procedurelog.ProcStatus!="+POut.Int((int)ProcStat.D);
 			return Crud.ProcGroupItemCrud.SelectMany(command);
 		}
 

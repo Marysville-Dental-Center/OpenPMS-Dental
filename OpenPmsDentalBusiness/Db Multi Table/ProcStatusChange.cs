@@ -224,16 +224,19 @@ namespace OpenPmsDentalBusiness {
 						Procedures.SetDiagnosticCodesToDefault(procedureNew,procedureCodeNew);
 						procedureNew.IcdVersion=PrefC.GetByte(PrefName.DxIcdVersion);
 					}
-					//broken appointment procedure codes shouldn't trigger DateFirstVisit update.
-					if(ProcedureCodes.GetStringProcCode(procedureNew.CodeNum).In("D9986","D9987")) {
-						Procedures.SetDateFirstVisit(procedureNew.ProcDate,2,patientData.Patient);
-					}
+
 					listProcCodes.Add(ProcedureCodes.GetStringProcCode(procedureNew.CodeNum));
 					listProceduresSetComplete.Add(procedureNew);
 					#endregion
 				}
+				Appointment appointment=null;
 				if(procedureNew.AptNum!=0) {//if attached to an appointment
-					Appointment appointment=Appointments.GetOneApt(procedureNew.AptNum);
+					appointment=Appointments.GetOneApt(procedureNew.AptNum);
+					if(appointment==null) {//deleted by another user
+						procedureNew.AptNum=0;
+					}
+				}
+				if(appointment!=null) {
 					procedureNew.ClinicNum=appointment.ClinicNum;
 					procedureNew.ProcDate=appointment.AptDateTime;
 					procedureNew.PlaceService=Clinics.GetPlaceService(appointment.ClinicNum);
@@ -244,6 +247,10 @@ namespace OpenPmsDentalBusiness {
 				}
 				if(procedureNew.ProcDate.Year<1880) {
 					procedureNew.ProcDate=MiscData.GetNowDateTime();
+				}
+				//broken appointment procedure codes shouldn't trigger DateFirstVisit update.
+				if(procedureNew.ProcStatus==ProcStat.C && !ProcedureCodes.GetStringProcCode(procedureNew.CodeNum).In("D9986","D9987")) {
+					Procedures.SetDateFirstVisit(procedureNew.ProcDate,2,patientData.Patient);//by the date it is completed on, set just above
 				}
 				procedureNew.SiteNum=patientData.Patient.SiteNum;
 				if(procedureNew.ProcStatus.In(ProcStat.EC,ProcStat.EO)) {

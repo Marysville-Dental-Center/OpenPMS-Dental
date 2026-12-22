@@ -9047,6 +9047,9 @@ namespace OpenPmsDentalBusiness {
 				numberFixed++;
 			}
 			for(int i=0;i<table.Rows.Count;i++){
+				if(dbmMode==DbmMode.Check) {
+					break;//nothing was fixed
+				}
 				DbmLog dbmLog=new DbmLog(Security.CurUser.UserNum,PIn.Long(table.Rows[i]["ProcNum"].ToString()),DbmLogFKeyType.Procedure,
 					DbmLogActionType.Update,methodName,"Fixed invalid tooth number from ProcedurelogToothNums.");
 				listDbmLogs.Add(dbmLog);

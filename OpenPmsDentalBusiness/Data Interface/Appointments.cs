@@ -3433,22 +3433,13 @@ namespace OpenPmsDentalBusiness{
 		}
 
 		public static void UpdateProcDescriptionForAppt(Procedure procedureNew,Procedure procedureOld) {
-			if(procedureNew.AptNum==0 && procedureNew.PlannedAptNum==0 && procedureOld.AptNum==0 && procedureOld.PlannedAptNum==0) {
+			//A procedure can be on a scheduled and a planned appointment at once, and can just have left one of them.
+			List<long> listAptNums=new List<long> { procedureNew.AptNum,procedureNew.PlannedAptNum,procedureOld.AptNum,procedureOld.PlannedAptNum }
+				.FindAll(x => x>0).Distinct().ToList();
+			if(listAptNums.Count==0) {
 				return;//Nothing to update.
 			}
-			long aptNum=procedureNew.AptNum>0 ? procedureNew.AptNum : procedureNew.PlannedAptNum;
-			Appointment appointment;
-			if(procedureNew.AptNum==0 && procedureOld.AptNum>0) {
-				aptNum=procedureOld.AptNum;
-			}
-			else if(procedureNew.PlannedAptNum==0 && procedureOld.PlannedAptNum>0) {
-				aptNum=procedureOld.PlannedAptNum;
-			}
-			appointment=GetOneApt(aptNum);
-			if(appointment==null) {
-				return;//Apt not found in db, most likely deleted.
-			}
-			UpdateProcDescriptForAppts(new List<Appointment>() { appointment });
+			UpdateProcDescriptForAppts(GetMultApts(listAptNums));//one that another user deleted is not in the list
 		}
 
 		///<summary>Updates the ProcDesript and ProcsColored to be current for every appointment passed in.

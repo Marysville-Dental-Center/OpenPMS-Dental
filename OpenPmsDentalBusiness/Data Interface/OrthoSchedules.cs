@@ -64,6 +64,16 @@ namespace OpenPmsDentalBusiness{
 		#endregion Delete
 
 		#region Misc Methods
+		///<summary>The schedule of an ortho case, found by the case's OrthoSchedule link, or null. The key of a schedule is not the case's.</summary>
+		public static OrthoSchedule GetForOrthoCase(long orthoCaseNum,List<OrthoPlanLink> listOrthoPlanLinks,List<OrthoSchedule> listOrthoSchedules) {
+			Meth.NoCheckMiddleTierRole();
+			OrthoPlanLink orthoPlanLink=listOrthoPlanLinks.Find(x => x.OrthoCaseNum==orthoCaseNum && x.LinkType==OrthoPlanLinkType.OrthoSchedule);
+			if(orthoPlanLink==null) {
+				return null;
+			}
+			return listOrthoSchedules.Find(x => x.OrthoScheduleNum==orthoPlanLink.FKey);
+		}
+
 		public static int CalculatePlannedVisitsCount(double bandingAmount,double debondAmount,double visitAmount,double totalFee) {
 			Meth.NoCheckMiddleTierRole();
 			if(CompareDouble.IsZero(visitAmount)) {

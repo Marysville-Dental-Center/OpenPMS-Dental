@@ -2177,6 +2177,9 @@ namespace OpenPmsDentalBusiness {
 				return;
 			}
 			if(CultureInfo.CurrentCulture.Name.EndsWith("CA")) {
+				if(!forceDelete) {
+					ValidateDelete(procNum);//first: a refused delete must leave the procedure its lab fees
+				}
 				DeleteCanadianLabFeesForProcCode(procNum);//Deletes lab fees attached to current procedures.
 			}
 			string command;
@@ -2237,15 +2240,19 @@ namespace OpenPmsDentalBusiness {
 			//resynch appointment description-------------------------------------------------------------------------------------
 			if(aptNum != 0) {
 				Appointment apt = Appointments.GetOneApt(aptNum);
-				Appointment aptOld = apt.Copy();
-				Appointments.SetProcDescript(apt);
-				Appointments.Update(apt,aptOld);
+				if(apt != null) {//deleted by another user
+					Appointment aptOld = apt.Copy();
+					Appointments.SetProcDescript(apt);
+					Appointments.Update(apt,aptOld);
+				}
 			}
 			if(plannedAptNum != 0) {
 				Appointment plannedApt = Appointments.GetOneApt(plannedAptNum);
-				Appointment plannedAptOld = plannedApt.Copy();
-				Appointments.SetProcDescript(plannedApt);
-				Appointments.Update(plannedApt,plannedAptOld);
+				if(plannedApt != null) {//deleted by another user
+					Appointment plannedAptOld = plannedApt.Copy();
+					Appointments.SetProcDescript(plannedApt);
+					Appointments.Update(plannedApt,plannedAptOld);
+				}
 			}
 		}
 
@@ -2274,6 +2281,9 @@ namespace OpenPmsDentalBusiness {
 			}
 			string command="SELECT * FROM procedurelog WHERE ProcNumLab="+procNum+" AND ProcStatus!="+POut.Int((int)ProcStat.D);
 			List<Procedure> labFeeProcs=Crud.ProcedureCrud.SelectMany(command);
+			for(int i=0;i<labFeeProcs.Count;i++) {
+				ValidateDelete(labFeeProcs[i].ProcNum);//all of them before the first is deleted
+			}
 			for(int i=0;i<labFeeProcs.Count;i++) {
 				Delete(labFeeProcs[i].ProcNum);
 			}
@@ -2927,7 +2937,7 @@ namespace OpenPmsDentalBusiness {
 						procFeeHelper.FillData();
 						proc.ProcFee=GetProcFee(procFeeHelper.Pat,procFeeHelper.ListPatPlans,procFeeHelper.ListInsSubs,procFeeHelper.ListInsPlans,proc,procFeeHelper.ListBenefitsPrimary,procFeeHelper.ListFees);
 						decimal procOldPatPortion=ClaimProcs.GetPatPortion(procOld,listClaimProcs,listAdjustments);
-						OrthoProcLink orthoProcLink=OrthoCaseProcedureLinker.CreateOrUpdateOrthoProcLink(procOld,proc);
+						OrthoProcLink orthoProcLink=OrthoProcLinks.GetByProcNum(proc.ProcNum);//read only: the save itself links the procedure and dates its ortho case
 						ComputeEstimates(proc,procFeeHelper.Pat.PatNum,ref listClaimProcs,isInitialEntry:false,procFeeHelper.ListInsPlans,
 							procFeeHelper.ListPatPlans,procFeeHelper.ListBenefitsPrimary,histList:null,loopList:null,saveToDb:false,procFeeHelper.Pat.Age,
 							procFeeHelper.ListInsSubs,listClaimProcsAll:null,isClaimProcRemoveNeeded:false,useProcDateOnProc:false,listSubstLinks:null,
@@ -3438,9 +3448,10 @@ namespace OpenPmsDentalBusiness {
 			List<long> listProcNums=procListNew.Select(x=>x.ProcNum).ToList();
 			List<OrthoProcLink> listOrthoProcLinks=listOrthoProcLinksAll.FindAll(x=>listProcNums.Contains(x.ProcNum));
 			List<OrthoSchedule> listOrthoSchedules=new List<OrthoSchedule>();
+			List<OrthoPlanLink> listOrthoPlanLinksSchedule=new List<OrthoPlanLink>();
 			if(listOrthoProcLinks.Count>0) {
-				List<long> listSchedulePlanLinksFKey=OrthoPlanLinks.GetAllForOrthoCasesByType(listOrthoCases.Select(x=>x.OrthoCaseNum).ToList(),OrthoPlanLinkType.OrthoSchedule).Select(x=>x.FKey).ToList();
-				listOrthoSchedules=OrthoSchedules.GetMany(listSchedulePlanLinksFKey);
+				listOrthoPlanLinksSchedule=OrthoPlanLinks.GetAllForOrthoCasesByType(listOrthoCases.Select(x=>x.OrthoCaseNum).ToList(),OrthoPlanLinkType.OrthoSchedule);
+				listOrthoSchedules=OrthoSchedules.GetMany(listOrthoPlanLinksSchedule.Select(x=>x.FKey).ToList());
 			}
 			List<SubstitutionLink> listSubstLinks=SubstitutionLinks.GetAllForPlans(listInsPlans);
 			BlueBookEstimateData blueBookEstimateData=new BlueBookEstimateData(listInsPlans,listInsSubs,listPatPlans,procListNew,listSubstLinks);
@@ -3452,7 +3463,7 @@ namespace OpenPmsDentalBusiness {
 				if(orthoProcLink!=null) {
 					long orthoCaseNum=orthoProcLink.OrthoCaseNum;
 					orthoCase=listOrthoCases.Find(x=>x.OrthoCaseNum==orthoCaseNum);
-					orthoSchedule=listOrthoSchedules.Find(x=>x.OrthoScheduleNum==orthoCaseNum);
+					orthoSchedule=OrthoSchedules.GetForOrthoCase(orthoCaseNum,listOrthoPlanLinksSchedule,listOrthoSchedules);
 					listOrthoProcLinksForOrthoCase=listOrthoProcLinksAll.FindAll(x=>x.OrthoCaseNum==orthoCaseNum);
 				}
 				ComputeEstimates(procListNew[i],pat.PatNum,ref listClaimProcsForProcs,false,listInsPlans,listPatPlans,listBenefits,listClaimProcsHist,null,false,pat.Age
@@ -4359,9 +4370,10 @@ namespace OpenPmsDentalBusiness {
 			List<long> listProcNums=procs.Select(x=>x.ProcNum).ToList();
 			List<OrthoProcLink> listOrthoProcLinks=listOrthoProcLinksAllForPat.FindAll(x=>listProcNums.Contains(x.ProcNum));
 			List<OrthoSchedule> listOrthoSchedules=new List<OrthoSchedule>();
+			List<OrthoPlanLink> listOrthoPlanLinksSchedule=new List<OrthoPlanLink>();
 			if(listOrthoProcLinks.Count>0) {
-				List<long> listSchedulePlanLinksFKey=OrthoPlanLinks.GetAllForOrthoCasesByType(listOrthoCases.Select(x=>x.OrthoCaseNum).ToList(),OrthoPlanLinkType.OrthoSchedule).Select(x=>x.FKey).ToList();
-				listOrthoSchedules=OrthoSchedules.GetMany(listSchedulePlanLinksFKey);
+				listOrthoPlanLinksSchedule=OrthoPlanLinks.GetAllForOrthoCasesByType(listOrthoCases.Select(x=>x.OrthoCaseNum).ToList(),OrthoPlanLinkType.OrthoSchedule);
+				listOrthoSchedules=OrthoSchedules.GetMany(listOrthoPlanLinksSchedule.Select(x=>x.FKey).ToList());
 			}
 			BlueBookEstimateData blueBookEstimateData=new BlueBookEstimateData(planList,subList,patPlans,procs,listSubstLinks);
 			for(int i=0;i<procs.Count;i++) {
@@ -4377,7 +4389,7 @@ namespace OpenPmsDentalBusiness {
 				if(orthoProcLink!=null) {
 					long orthoCaseNum=orthoProcLink.OrthoCaseNum;
 					orthoCase=listOrthoCases.Find(x=>x.OrthoCaseNum==orthoCaseNum);
-					orthoSchedule=listOrthoSchedules.Find(x=>x.OrthoScheduleNum==orthoCaseNum);
+					orthoSchedule=OrthoSchedules.GetForOrthoCase(orthoCaseNum,listOrthoPlanLinksSchedule,listOrthoSchedules);
 					listOrthoProcLinksForOrthoCase=listOrthoProcLinksAllForPat.FindAll(x=>x.OrthoCaseNum==orthoCaseNum);
 				}
 
@@ -4957,6 +4969,10 @@ namespace OpenPmsDentalBusiness {
 			if(procedureOld.ProcStatus!=ProcStat.C && procedure.ProcStatus==ProcStat.C){//if status was changed to complete
 				if(procedure.AptNum!=0) {//if attached to an appointment
 					Appointment apt=Appointments.GetOneApt(procedure.AptNum);
+					if(apt==null) {//deleted by another user
+						apt=new Appointment();
+						procedure.AptNum=0;
+					}
 					if(apt.AptDateTime.Date > MiscData.GetNowDateTime().Date) {//if appointment is in the future
 						actionOnFailure.Invoke(Lans.g(translationSource,"Not allowed because procedure is attached to a future appointment with a date of ")
 							+apt.AptDateTime.ToShortDateString());
@@ -5720,8 +5736,16 @@ namespace OpenPmsDentalBusiness {
 			}
 		}
 
+		///<summary>AfterProcsSetComplete for an appointment just set complete, with its procedures as they are stored now: the sales tax takes their date,
+		///clinic and provider, which completing the appointment changed.</summary>
+		public static void AfterApptSetComplete(long aptNum) {
+			Meth.NoCheckMiddleTierRole();
+			AfterProcsSetComplete(GetProcsForSingle(aptNum,false).FindAll(x => x.ProcStatus==ProcStat.C));
+		}
+
 		///<summary>Should be run after procedures are set complete, automates logic such as adding sales tax.</summary>
 		public static void AfterProcsSetComplete(List<Procedure> listProcedures) {
+			Meth.NoCheckMiddleTierRole();
 			if(PrefC.GetBool(PrefName.SalesTaxDoAutomate)) {
 				for(int i=0; i<listProcedures.Count; i++) {
 					Adjustments.AddSalesTaxIfNoneExists(listProcedures[i]);

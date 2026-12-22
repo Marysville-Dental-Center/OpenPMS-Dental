@@ -1072,8 +1072,7 @@ namespace OpenPmsDental {
 			if(appointment.AptStatus!=ApptStatus.PtNote) {
 				AutomationL.Trigger(EnumAutomationTrigger.ProcedureComplete,listProcedures.Select(x => ProcedureCodes.GetStringProcCode(x.CodeNum)).ToList(),appointment.PatNum);
 			}
-			List<Procedure> listProceduresForAppt=Procedures.GetProcsForSingle(appointment.AptNum,false); //The procedures were never updated, fetch from db.
-			Procedures.AfterProcsSetComplete(listProcedures);
+			Procedures.AfterApptSetComplete(appointment.AptNum);//listProcedures were never updated: fetched from db
 			//Make sure dashboard still has latest info
 			StatementRunL.UpdateAging(this,new List<long> { patient.Guarantor });//SP-STMT: updateAccountAging through the OpenPMS API.
 			ModuleSelected(appointment.PatNum);

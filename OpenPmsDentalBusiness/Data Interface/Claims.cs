@@ -1145,9 +1145,10 @@ namespace OpenPmsDentalBusiness{
 			List<long> listProcNums=listProcedures.Select(x=>x.ProcNum).ToList();
 			List<OrthoProcLink> listOrthoProcLinks=listOrthoProcLinksAll.FindAll(x=>listProcNums.Contains(x.ProcNum));
 			List<OrthoSchedule> listOrthoSchedules=new List<OrthoSchedule>();
+			List<OrthoPlanLink> listOrthoPlanLinksSchedule=new List<OrthoPlanLink>();
 			if(listOrthoProcLinks.Count>0) {
-				List<long> listSchedulePlanLinksFKey=OrthoPlanLinks.GetAllForOrthoCasesByType(listOrthoCases.Select(x=>x.OrthoCaseNum).ToList(),OrthoPlanLinkType.OrthoSchedule).Select(x=>x.FKey).ToList();
-				listOrthoSchedules=OrthoSchedules.GetMany(listSchedulePlanLinksFKey);
+				listOrthoPlanLinksSchedule=OrthoPlanLinks.GetAllForOrthoCasesByType(listOrthoCases.Select(x=>x.OrthoCaseNum).ToList(),OrthoPlanLinkType.OrthoSchedule);
+				listOrthoSchedules=OrthoSchedules.GetMany(listOrthoPlanLinksSchedule.Select(x=>x.FKey).ToList());
 			}
 			for(int i=0;i<listClaimProcsForClaim.Count;i++) {//loop through each proc
 				procedure=Procedures.GetProcFromList(listProcedures,listClaimProcsForClaim[i].ProcNum);
@@ -1179,7 +1180,7 @@ namespace OpenPmsDentalBusiness{
 				if(orthoProcLink!=null) {
 					long orthoCaseNum=orthoProcLink.OrthoCaseNum;
 					orthoCase=listOrthoCases.Find(x=>x.OrthoCaseNum==orthoCaseNum);
-					orthoSchedule=listOrthoSchedules.Find(x=>x.OrthoScheduleNum==orthoCaseNum);
+					orthoSchedule=OrthoSchedules.GetForOrthoCase(orthoCaseNum,listOrthoPlanLinksSchedule,listOrthoSchedules);
 					listOrthoProcLinksForOrthoCase=listOrthoProcLinksAll.FindAll(x=>x.OrthoCaseNum==orthoCaseNum);
 				}
 				Procedures.ComputeEstimates(procedure,claim.PatNum,ref listClaimProcsAll,false,listInsPlans,listPatPlans,listBenefits,listClaimProcHists,listClaimProcHistsLoop,false,patient.Age

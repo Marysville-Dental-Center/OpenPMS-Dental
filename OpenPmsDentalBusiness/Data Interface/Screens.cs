@@ -214,7 +214,7 @@ namespace OpenPmsDentalBusiness{
 				}
 				Procedure proc=Procedures.CreateProcForPatNum(sheet.PatNum,ProcedureCodes.GetCodeNum(strProcCode),"","",ProcStat.C,provNum);
 				if(proc!=null) {
-					SecurityLogs.MakeLogEntry(EnumPermType.ProcEdit,sheet.PatNum,strProcCode+" "+Lans.g("Screens","treatment planned during screening."));
+					SecurityLogs.MakeLogEntry(EnumPermType.ProcComplCreate,sheet.PatNum,strProcCode+" "+Lans.g("Screens","set complete during screening."));
 				}
 			}
 		}
@@ -355,7 +355,7 @@ namespace OpenPmsDentalBusiness{
 						procedure.DateEntryC=DateTime.Now;
 						procedure.ProcDate=DateTime.Now;
 						procedure.ProvNum=provNum;
-						Procedures.Update(procedure,procOld);
+						CompletePlannedProc(procedure,procOld);
 					}
 					if(procedure!=null) {
 						SecurityLogs.MakeLogEntry(EnumPermType.ProcComplCreate,patNum,"D1351 "+Lans.g("Screens","set complete during screening with tooth")
@@ -366,6 +366,24 @@ namespace OpenPmsDentalBusiness{
 			if(screenChartType==ScreenChartType.C) {
 				Recalls.Synch(patNum);
 			}
+		}
+
+		///<summary>Saves a planned procedure a screening completes, with what every completion does: the appointments' descriptions, the encounter, the
+		///estimates, the visit's group note and the sales tax. Not ProcStatusChange.Change, which would date it as its appointment.</summary>
+		private static void CompletePlannedProc(Procedure procedure,Procedure procedureOld) {
+			Meth.NoCheckMiddleTierRole();
+			Procedures.Update(procedure,procedureOld);
+			Appointments.UpdateProcDescriptionForAppt(procedure,procedureOld);
+			Encounters.InsertDefaultEncounter(procedure.PatNum,procedure.ProvNum,procedure.ProcDate);
+			Family family=Patients.GetFamily(procedure.PatNum);
+			List<InsSub> listInsSubs=InsSubs.RefreshForFam(family);
+			List<InsPlan> listInsPlans=InsPlans.RefreshForSubList(listInsSubs);
+			List<PatPlan> listPatPlans=PatPlans.Refresh(procedure.PatNum);
+			List<Benefit> listBenefits=Benefits.Refresh(listPatPlans,listInsSubs);
+			Procedures.ComputeEstimates(procedure,procedure.PatNum,ClaimProcs.RefreshForProc(procedure.ProcNum),false,listInsPlans,listPatPlans,listBenefits,
+				family.GetPatient(procedure.PatNum).Age,listInsSubs);
+			GroupNoteDefaultNotes.AddForCompleted(new List<Procedure> { procedure },Security.CurUser.UserNum);
+			Procedures.AfterProcsSetComplete(new List<Procedure> { procedure });
 		}
 
 		///<summary>Gets all screens associated to the screen group passed in.</summary>
