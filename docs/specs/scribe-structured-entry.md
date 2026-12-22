@@ -1,7 +1,7 @@
 # Speaking into the chart: perio, observations, treatment (SCRIBE-5, SCRIBE-2, SCRIBE-3, SCRIBE-4)
 
 Status (2026-12-21): sections 1 to 3 (perio) are **built**: the reader ([port note SCRIBE-5](../port-notes/SCRIBE-5.md)) and voice charting in the
-Perio Chart ([port note SCRIBE-5b](../port-notes/SCRIBE-5b.md); its gallery waits for the owner's approval; not yet tried with a real voice, microphone or
+Perio Chart ([port note SCRIBE-5b](../port-notes/SCRIBE-5b.md); gallery approved by the owner on 2026-12-21; not yet tried with a real voice, microphone or
 transcription computer). Section 5 (drafts) is **built** ([port note SCRIBE-3](../port-notes/SCRIBE-3.md);
 not yet tried with a real language model). Sections 4 and 6 are **designed**. The detailed design of [scribing.md](scribing.md)'s sections 8.4 to 8.6, in the order the
 owner chose: perio, observations, treatment. It follows [SCRIBE-1](scribe-1-dictation.md), whose microphone, buttons, settings and

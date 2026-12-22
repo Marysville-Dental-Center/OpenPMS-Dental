@@ -3462,6 +3462,7 @@ Asked as cards once the perio speech reader was built ([port note SCRIBE-5](../p
   click or "skipped teeth are right" confirms the skipped teeth. It covers what was missed up to then; a later miss that may have been "skip" asks again.
 - **The one case a missed number still crosses to another tooth** (a side read in parts, a number missed, then one reading alone for the next
   tooth; found by the loss tests): "Allow it, highlight the spot (Recommended)", not all three readings required.
+- **The pictures of voice charting in the Perio Chart** (G-SCRIBE-5B): "approve". The pictures shown are rows of approved.tsv.
 
 ## AUTONOTE-PROCS: the Completed Procedures prompt (2026-12-21)
 
@@ -3509,3 +3510,5 @@ after another). Asked as cards for the last three packages ([design](../specs/sc
 - **Prescriptions by voice:** "No voice prescriptions".
 - **Who may be recorded:** "Consent asked once, announced every time (Recommended)".
 - **Claim narratives:** "Draft only when asked (Recommended)".
+
+The pictures of summaries and filled auto notes (G-SCRIBE-3), after the link to the page: "approve".
