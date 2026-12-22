@@ -49,7 +49,7 @@ notice colours (`UiTheme`), two lines:
   booked}." (teeth from the held procedures, read as the claim's grid shows them; "all teeth" for a procedure with none)
 - "It is sent by itself once the seat code is completed."
 
-and on the strip's right, three buttons, enabled with the permission ClaimEdit (each refused by the API without it):
+and on the strip's right, three buttons, enabled with the permission Send Claims (ClaimSend; ClaimEdit until 2026-12-22, which is only for the audit trail and which no group can be given):
 
 | Button | What it does |
 |---|---|

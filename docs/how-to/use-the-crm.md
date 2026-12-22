@@ -10,7 +10,7 @@ practice's OpenPMS API, not in the program's database.
 
 - The computer has the OpenPMS API set up ([set up the OpenPMS API](set-up-the-openpms-api.md)) and the server serves the communication
   part. Without an OpenPMS API address the CRM is not shown at all; with one it is, and says why when it cannot work (below).
-- You have the **Communication Contacts, Notes and Inbox** permission. **Patient Create** is needed to create a chart from a contact,
+- You have the **Communication Contacts, Notes and Inbox** permission. **Patient Edit** is needed to create a chart from a contact,
   **Patient Edit** to link or unlink one, **Listen to Call Recordings** to play a call's recording, and **Commlog Edit** to change another
   user's note. Voicemail needs no permission of its own.
 

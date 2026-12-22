@@ -81,7 +81,7 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 		public bool CanLinkPatient => Can(ApiOperations.ListCommContactPatientMatches) && Can(ApiOperations.LinkCommContactPatient,EnumPermType.PatientEdit);
 		public bool CanUnlinkPatient => Can(ApiOperations.UnlinkCommContactPatient,EnumPermType.PatientEdit);
 		public bool CanCreatePatient => Can(ApiOperations.ListCommContactPatientMatches)
-			&& Can(ApiOperations.CreateCommContactPatient,EnumPermType.PatientCreate);
+			&& Can(ApiOperations.CreateCommContactPatient,EnumPermType.PatientEdit);
 		public bool CanSeeNoteHistory => Can(ApiOperations.ListCommNoteRevisions);
 		public bool CanSeeCalls => Can(ApiOperations.ListCommCalls);
 		///<summary>A call's recording plays for Listen to Call Recordings only.</summary>

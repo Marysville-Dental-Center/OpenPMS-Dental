@@ -80,5 +80,9 @@ the program sends, and when, in the [privacy statement](../privacy.md).
 - **Why a claim is still Waiting to Send:** Edit Claim's Delivery line says when the claim waits for its earlier delivery, which the OpenPMS API is still
   working on, and when an earlier delivery was cancelled because the claim goes out new. It goes with the API's change that never sends a claim
   twice by itself.
+- **Permissions nobody could be given:** seven checks asked for a permission that is only for the audit trail, so everybody was refused but the groups that once had
+  Set All. Now: releasing a claim held for its seat, or keeping it waiting, needs **Send Claims**; adding a family member from a form and making a chart from a CRM
+  contact need **Patient Edit**; converting pending insurance needs **Insurance Plan Edit** (and Carrier Create for a new carrier); a card terminal and saving the card
+  in Global Payments need nothing beyond the payment itself. The claims and the CRM ones also need the OpenPMS API's matching change.
 - **A benefits request the payer has not answered** says that it can take some hours and need not be asked again: the OpenPMS API keeps asking a slow payer's
   site for up to half a day.

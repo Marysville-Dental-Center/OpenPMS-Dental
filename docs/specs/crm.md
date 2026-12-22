@@ -37,7 +37,7 @@ From `comm.yaml` (operation and permission), so the program needs no new API res
 |---|---|---|
 | Contacts and leads: list, create, edit, classify (prospect, patient, vendor, spam...), status, assignee, follow-up date, merge | `comm/contacts`, `.../Classify`, `.../Merge` | Communication Contacts |
 | Who is calling | `comm/contacts/Match` (a phone number to its contact and patient) | Communication Contacts |
-| A lead becomes a patient, keeping its history | `.../PatientMatches`, `.../LinkPatient`, `.../CreatePatient` | Patient Edit / Patient Create |
+| A lead becomes a patient, keeping its history | `.../PatientMatches`, `.../LinkPatient`, `.../CreatePatient` | Patient Edit (creating a chart named Patient Create until 2026-12-22, which no group can be given) |
 | The timeline: calls, texts, voicemail, notes, changes in order | `comm/contacts/{ContactNum}/timeline` | Communication Contacts |
 | Notes with revisions, never hard-deleted | `comm/notes`, `.../revisions` | Communication Contacts (editing also Commlog Edit) |
 | Calls, live calls, recordings | `comm/calls`, `comm/calls/Live`, `.../recording` | Communication Contacts; recordings: Listen to Call Recordings |
@@ -548,7 +548,7 @@ caller ID)".
   (`listCommContactPatientMatches`: name, birth date, status, guarantor, matched on phone, name or email). **Link** links the selected
   chart (`linkCommContactPatient`, `SetGuarantor` true); **Other patient...** links a chart chosen in the program's patient select window;
   **Make new patient** creates the chart from the contact (`createCommContactPatient` with the `PatNum`s shown as `ShownPatNums`) and then
-  opens it. Link and Other patient need Patient Edit; Make new patient needs Patient Create; each button is hidden without its permission
+  opens it. Link and Other patient need Patient Edit; Make new patient too; each button is hidden without its permission
   and the window is not offered when both are missing. A `409` `duplicates_changed` says "A chart that may be this person was added since
   the list was shown. Look at the list again." and the list is read again.
 - **The patient's Communication window** (`FrmCrmPatientComm`): a **Communication** button on the Family and Chart modules' toolbars
@@ -681,7 +681,7 @@ In `OpenPmsDentalBusiness/Api/Comm/` (`#nullable enable`, C# 8), no window code:
   main window owns one per sign-in (`CrmHost`, in the program: the timer, the background calls, the module bar and toolbar updates) and
   passes it to the module, the Family and Chart modules and the windows.
 - **Permissions:** hidden in the UI (`Security.IsAuthorized(..., suppressMessage:true)`), enforced by the API. The module needs
-  Communication Contacts; Make new patient Patient Create; Link, Other patient and Unlink Patient Edit; Play a recording Listen to Call
+  Communication Contacts; Make new patient, Link, Other patient and Unlink Patient Edit; Play a recording Listen to Call
   Recordings; editing another user's note Commlog Edit; Setup > CRM Setup; voicemail none.
 - **The security log:** the API writes its entries under the real user (API mode 3.6); the program writes none for the CRM's actions.
 
@@ -984,7 +984,7 @@ A modal window from the chart row (`FrmCrmPatientMatch`, reworked), top to botto
    for the selected row; "No chart has this number, name or email." with none. **Other patient...** (CRM-1: the program's patient select).
 3. At the bottom right **Create a new chart** (`createCommContactPatient` with the `ShownPatNums`) and **Cancel**.
 
-Permissions as 11.2 (link and Other patient: Patient Edit; create: Patient Create); a missing one hides its button and says so in a line
+Permissions as 11.2 (link, Other patient and create: Patient Edit); a missing one hides its button and says so in a line
 ("Linking a chart needs the permission Patient Edit."). After a link or a create, as 11.3: the contact is read again and the chart opens.
 
 ### 12.7 What changes from CRM-1 and what stays

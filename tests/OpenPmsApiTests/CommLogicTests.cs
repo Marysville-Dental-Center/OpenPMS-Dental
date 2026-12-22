@@ -123,7 +123,7 @@ namespace OpenPmsApi.Tests {
 			Assert.IsTrue(crmPermissions.CanEditNote(7,7),"One's own note.");
 			Assert.IsFalse(crmPermissions.CanEditNote(9,7),"Another user's note needs Commlog Edit.");
 			Assert.IsFalse(crmPermissions.CanEditSettings,"Setup.");
-			hashSetGranted.UnionWith(new[] { EnumPermType.PatientCreate,EnumPermType.PatientEdit,EnumPermType.CallRecordingListen,EnumPermType.CommlogEdit });
+			hashSetGranted.UnionWith(new[] { EnumPermType.PatientEdit,EnumPermType.CallRecordingListen,EnumPermType.CommlogEdit });
 			Assert.IsTrue(crmPermissions.CanCreatePatient && crmPermissions.CanLinkPatient && crmPermissions.CanPlayRecording && crmPermissions.CanEditNote(9,7));
 			hashSetAll.Remove("mergeCommContacts");
 			Assert.IsFalse(new CrmPermissions(hashSetAll,x => true).CanMerge,"Not served: hidden.");

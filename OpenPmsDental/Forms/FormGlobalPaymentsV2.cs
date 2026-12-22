@@ -184,9 +184,6 @@ namespace OpenPmsDental {
 					MsgBox.Show(this,"Choose a terminal.");
 					return;
 				}
-				if(!Security.IsAuthorized(EnumPermType.CreditCardTerminal)) {
-					return;
-				}
 			}
 			else if(transType!=GpV2TransType.Void && !GlobalPaymentsV2.IsGlobalPaymentsV2Card(_creditCardSaved)) {
 				MsgBox.Show(this,"Choose a card.");

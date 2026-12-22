@@ -268,21 +268,15 @@ namespace OpenPmsDentalBusiness {
 			return Crud.InsPlanCrud.SelectMany(command);
 		}
 
-		///<summary>The permissions a conversion needs: CarrierCreate when a carrier is created (as in the plan and carrier windows), InsPlanCreate when a
-		///carrier or plan is created, InsPlanEdit when attaching to an existing plan, and PatPlanCreate for the new patplan rows.</summary>
+		///<summary>The permissions a conversion needs: CarrierCreate when a carrier is created (as in the plan and carrier windows), and InsPlanEdit
+		///for the plan and the patient's coverage. InsPlanCreate and PatPlanCreate are only for the audit trail: no group can be given them.</summary>
 		public static List<EnumPermType> GetPermissionsForConvert(long carrierNum,long planNum) {
 			Meth.NoCheckMiddleTierRole();
 			List<EnumPermType> listPerms=new List<EnumPermType>();
 			if(carrierNum==0) {
 				listPerms.Add(EnumPermType.CarrierCreate);
 			}
-			if(carrierNum==0 || planNum==0) {
-				listPerms.Add(EnumPermType.InsPlanCreate);
-			}
-			if(planNum!=0) {
-				listPerms.Add(EnumPermType.InsPlanEdit);
-			}
-			listPerms.Add(EnumPermType.PatPlanCreate);
+			listPerms.Add(EnumPermType.InsPlanEdit);
 			return listPerms;
 		}
 

@@ -10,7 +10,7 @@ namespace OpenPmsDental {
 	///<summary>Review of one pending insurance row (inspending, Open Dental 25.2), opened from the Family module. Staff can fix the details, delete the row
 	///(needs InsPlanEdit, our choice), or convert it to real insurance in one window: pick or create the carrier, pick or create the plan, reuse or
 	///create the subscription, choose the ordinal, and optionally convert the same insurance for other family members. Conversion needs CarrierCreate
-	///when a carrier is created, InsPlanCreate when a carrier or plan is created, InsPlanEdit to attach to an existing plan, and PatPlanCreate.</summary>
+	///when a carrier is created, and InsPlanEdit (InsPendings.GetPermissionsForConvert).</summary>
 	public partial class FrmInsPendingReview:FrmODBase {
 		private long _insPendingNum;
 		private InsPending _insPending;

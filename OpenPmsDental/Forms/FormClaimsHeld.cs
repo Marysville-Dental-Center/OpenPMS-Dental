@@ -424,7 +424,7 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,ClaimsSeatDate.TextSelectHold);
 				return;
 			}
-			if(!Security.IsAuthorized(EnumPermType.ClaimEdit)) {
+			if(!Security.IsAuthorized(EnumPermType.ClaimSend)) {//ClaimEdit is only for the audit trail: no group can be given it.
 				return;
 			}
 			if(on==ApiClaims.ReleaseOnPrepDate && !MsgBox.Show(this,MsgBoxButtons.YesNo,ClaimsSeatDate.TextAskPrepDate)) {

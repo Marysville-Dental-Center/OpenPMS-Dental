@@ -41,7 +41,7 @@ namespace OpenPmsDental {
 				MsgBox.Show(error);
 				return;
 			}
-			if(!Security.IsAuthorized(EnumPermType.PatientCreate)) {
+			if(!Security.IsAuthorized(EnumPermType.PatientEdit)) {
 				return;
 			}
 			Patient patient=EFormInsPick.AddFamilyMember(_patNumForm,textFName.Text,textLName.Text,birthdate,_eFormNum);

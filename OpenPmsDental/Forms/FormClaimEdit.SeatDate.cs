@@ -80,7 +80,7 @@ namespace OpenPmsDental {
 			List<Procedure> listProceduresHeld=_listProcedures.Where(x => listProcNumsHeld.Contains(x.ProcNum)).ToList();
 			_seatHoldStrip=ClaimsSeatDate.GetStrip(claimSeatHold,_claim.ClaimNum,listClaimProcNums,listProceduresHeld,
 				(ToothNumberingNomenclature)PrefC.GetInt(PrefName.UseInternationalToothNumbers),Userods.GetName,x => Lan.g(this,x));
-			bool isEditable=!_isNotAuthorized && !_isClinicHidden && !_isLockReadOnly && Security.IsAuthorized(EnumPermType.ClaimEdit,true);
+			bool isEditable=!_isNotAuthorized && !_isClinicHidden && !_isLockReadOnly && Security.IsAuthorized(EnumPermType.ClaimSend,true);
 			Seat_Apply(_seatHoldStrip,isEditable);
 		}
 

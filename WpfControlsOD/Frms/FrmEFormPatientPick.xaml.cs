@@ -7,7 +7,7 @@ using WpfControls.UI;
 
 namespace OpenPmsDental {
 	///<summary>The popup of an eForm Patient List field (Open Dental 25.2). Lists the form patient's family, read live, showing first and last name only
-	///because the patient may be filling at a kiosk. Add creates a family member; it is hidden when the logged-in user lacks PatientCreate.</summary>
+	///because the patient may be filling at a kiosk. Add creates a family member; it is hidden when the logged-in user lacks PatientEdit, as Family's Add needs.</summary>
 	public partial class FrmEFormPatientPick:FrmODBase {
 		private long _patNumForm;
 		private long _eFormNum;
@@ -26,7 +26,7 @@ namespace OpenPmsDental {
 
 		private void FrmEFormPatientPick_Load(object sender,EventArgs e) {
 			Lang.F(this);
-			if(!Security.IsAuthorized(EnumPermType.PatientCreate,suppressMessage:true)) {
+			if(!Security.IsAuthorized(EnumPermType.PatientEdit,suppressMessage:true)) {
 				butAdd.Visible=false;
 			}
 			FillList();
@@ -47,7 +47,7 @@ namespace OpenPmsDental {
 		}
 
 		private void butAdd_Click(object sender,EventArgs e) {
-			if(!Security.IsAuthorized(EnumPermType.PatientCreate)) {
+			if(!Security.IsAuthorized(EnumPermType.PatientEdit)) {
 				return;
 			}
 			if(_patNumForm==0) {

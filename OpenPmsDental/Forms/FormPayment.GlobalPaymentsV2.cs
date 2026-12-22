@@ -142,13 +142,10 @@ namespace OpenPmsDental {
 			DisablePaymentControls();
 		}
 
-		///<summary>Saves the card of an approved sale when Global Payments returned a reusable card reference and the user may edit cards.</summary>
+		///<summary>Saves the card of an approved sale when Global Payments returned a reusable card reference.</summary>
 		private void SaveGlobalPaymentsV2Card(GlobalPaymentsV2Result result) {
 			if(string.IsNullOrWhiteSpace(result.PaymentMethodId)) {
 				MsgBox.Show(this,"Global Payments didn't return a card reference, so the card couldn't be saved.");
-				return;
-			}
-			if(!Security.IsAuthorized(EnumPermType.CreditCardEdit)) {
 				return;
 			}
 			CreditCard creditCard=GlobalPaymentsV2.SaveCard(_patient.PatNum,_payment.ClinicNum,result);
