@@ -186,8 +186,10 @@ namespace OpenPmsApi.Tests {
 			}
 		}
 
-		///<summary>Whether WPF draws in this session (not on a disconnected or locked desktop).</summary>
+		///<summary>Whether WPF draws in this session. On a disconnected desktop it has no display device and draws nothing unless its own switch says to
+		///draw all the same (SCRIBE-1d); the switch is read once, before the process draws first, so run a gallery alone.</summary>
 		public static bool RendersWpf() {
+			AppContext.SetSwitch("Switch.System.Windows.Media.ShouldRenderEvenWhenNoDisplayDevicesAreAvailable",true);
 			System.Windows.Media.DrawingVisual drawingVisual=new System.Windows.Media.DrawingVisual();
 			using(System.Windows.Media.DrawingContext drawingContext=drawingVisual.RenderOpen()) {
 				drawingContext.DrawRectangle(System.Windows.Media.Brushes.Black,null,new System.Windows.Rect(2,2,12,12));

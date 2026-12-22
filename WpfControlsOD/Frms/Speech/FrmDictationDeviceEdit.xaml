@@ -1,0 +1,28 @@
+<local:FrmODBase x:Class="OpenPmsDental.FrmDictationDeviceEdit"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:local="clr-namespace:OpenPmsDental"
+             xmlns:ui="clr-namespace:WpfControls.UI"
+             mc:Ignorable="d"
+             Width="560" Height="453"
+             Text="Provider's Device" MinMaxBoxes="False">
+	<Grid>
+		<ui:Label x:Name="labelMicrophone" Width="110" Height="23" Margin="8,8,0,0" Text="Microphone" HAlign="Right" VAlign="Center" />
+		<ui:ComboBox x:Name="comboMicrophone" Width="428" Height="23" Margin="124,8,0,0" />
+		<ui:Label x:Name="labelName" Width="110" Height="23" Margin="8,35,0,0" Text="Name" HAlign="Right" VAlign="Center" />
+		<ui:TextBox x:Name="textName" Width="428" Height="23" Margin="124,35,0,0" MaxLength="100" />
+		<ui:Label x:Name="labelProvider" Width="110" Height="23" Margin="8,62,0,0" Text="Provider" HAlign="Right" VAlign="Center" />
+		<ui:ComboBox x:Name="comboProvider" Width="428" Height="23" Margin="124,62,0,0" />
+		<ui:Label x:Name="labelAdvice" Width="428" Height="54" Margin="124,89,0,0" Text="" IsWrap="True" />
+		<ui:Grid x:Name="gridButtons" Width="428" Height="186" Margin="124,147,0,0" Title="What each button does" />
+		<ui:Button x:Name="butPress" Width="110" Height="36" Margin="8,147,0,0" Text="_Press the Button..." Click="butPress_Click" />
+		<ui:Button x:Name="butRemove" Width="110" Height="24" Margin="8,187,0,0" Text="_Remove" Click="butRemove_Click" />
+		<ui:Label x:Name="labelAction" Width="110" Height="23" Margin="8,337,0,0" Text="It does" HAlign="Right" VAlign="Center" />
+		<ui:ComboBox x:Name="comboAction" Width="428" Height="23" Margin="124,337,0,0" />
+		<ui:Label x:Name="labelButtonAdvice" Width="428" Height="36" Margin="124,366,0,0" Text="" IsWrap="True" />
+		<ui:Button x:Name="butSave" HorizontalAlignment="Right" Width="75" VerticalAlignment="Bottom" Height="24" Margin="0,0,91,8" Text="_Save" IsPrimary="True" Click="butSave_Click" />
+		<ui:Button x:Name="butCancel" HorizontalAlignment="Right" Width="75" VerticalAlignment="Bottom" Height="24" Margin="0,0,8,8" Text="_Cancel" Click="butCancel_Click" />
+	</Grid>
+</local:FrmODBase>

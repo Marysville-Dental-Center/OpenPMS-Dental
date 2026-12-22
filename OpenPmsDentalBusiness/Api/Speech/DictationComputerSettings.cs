@@ -140,8 +140,8 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			}
 		}
 
-		///<summary>Keeps it for the user on every computer. No permission and no log entry: it is the user's own, as the size of a window is. Throws what
-		///the database throws. Call it on a background thread.</summary>
+		///<summary>Keeps it for the user on every computer. No permission and no log entry: it is the user's own, as the size of a window is. Throws an
+		///ApplicationException in staff words. Call it on a background thread.</summary>
 		public static void SetIsHoldToTalk(long userNum,bool isHold) {
 			if(userNum<=0) {
 				throw new ArgumentException("No user is signed in.",nameof(userNum));
@@ -149,11 +149,17 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			string key=GetKeyHoldToTalk(userNum);
 			string valueNew=isHold ? "1" : "0";
 			//Twice: the same user can save on another computer between the read and the write.
-			for(int i=0;i<2;i++) {
-				string? valueOld=ForkSettings.GetValue(key);
-				if((valueOld??"0")==valueNew || ForkSettings.UpdateValueIfUnchanged(key,valueOld,valueNew)) {
-					return;
+			try {
+				for(int i=0;i<2;i++) {
+					string? valueOld=ForkSettings.GetValue(key);
+					if((valueOld??"0")==valueNew || ForkSettings.UpdateValueIfUnchanged(key,valueOld,valueNew)) {
+						return;
+					}
 				}
+			}
+			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
+				ApiLog.Write("Dictation: press or hold could not be saved: "+ex.GetType().Name);//a database message can quote values
+				throw new ApplicationException("The database did not take whether you press or hold Dictate. Try again.",ex);
 			}
 			throw new ApplicationException("The setting was changed on another computer at the same time. Save it again.");
 		}

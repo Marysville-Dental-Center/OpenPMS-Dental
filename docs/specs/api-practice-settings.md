@@ -83,7 +83,7 @@ permission that changes it today and its place in the program.
 | **Communication** (Setup > CRM; permission Setup) | the inbox's amber and red waits (15 and 60 minutes); the users communication never names as staff; the lead sources | how far back closed items list (4 days); how often texts are read when notifications are relayed |
 | **Front desk devices** (Front Desk Devices; Security Admin) | idle timeouts: staff (20 min), patient self check-in (5 min), chairside (15 min), employee (3 min); end an employee's session after a punch; revoke a device unused for (30 days); a health history is stale after (365 days); the user devices write as | the session maxima (staff 10 h, patient 1 h, employee 6 min); lockout (5 failures in 1 h, 15 min); the practice-wide PIN failure cap and alert (300, 20); the enrolment code's lifetime (10 min); the schedule days a device may read (31); the handoff window (1 day before, 7 after); new PINs per person per hour (5) |
 | **Workflow** (the Workflow window's Settings; Workflow Setup) | an unacknowledged alert's task: delay (1 h), task list, priority; the user alert tasks are filed under | - |
-| **Speech** (no window yet; Security Admin) | drafts by the language model on or off; the model; ambient recording on or off, its appointment types, consent text, announcement, resume line, longest recording (60 min); how long jobs are kept (7 days) | the effort per kind of draft; a claim's lease (15 min) and the claims that may lapse (3); how long a live phrase waits (5 s) |
+| **Speech** (Setup > Dictation, tab Practice; Security Admin) | drafts by the language model on or off; the model; ambient recording on or off, its appointment types, consent text, announcement, resume line, longest recording (60 min); how long jobs are kept (7 days) | the effort per kind of draft; a claim's lease (15 min) and the claims that may lapse (3); how long a live phrase waits (5 s) |
 | **Maintenance** (routine maintenance's work days; Maintenance Setup) | the weekdays maintenance falls on past the schedule (Monday to Friday) | - |
 
 Two values are records rather than values and get their own typed lists (section 3): the speech review assistants (which users may review
@@ -240,4 +240,4 @@ to the form"); section 4.
 ## Not in API-SET
 
 The closed dates and the open hours (schedule work), the patients' bookings, requests and waitlist (daily work, their own packages), the eForm
-designer itself (apart from 4.1), a speech settings window (speech has none yet), and the API's events.
+designer itself (apart from 4.1), and the API's events. The speech settings came with [Setup > Dictation](scribe-1-dictation.md) (section 8).

@@ -33,6 +33,9 @@ namespace OpenPmsApi.Tests {
 		public int CountCreateAnswersLost { get; set; }
 		///<summary>A provider createSpeechJob refuses (422, hidden).</summary>
 		public long ProvNumRefused { get; set; }
+		///<summary>SCRIBE-1d: the practice's providers, a hidden one included: setSpeechDevices refuses any other (422 no_such_provider). Empty: not
+		///checked.</summary>
+		public HashSet<long> HashSetProvNums { get; }=new HashSet<long>();
 		///<summary>"METHOD path" of every request.</summary>
 		public List<string> ListCalls { get; }=new List<string>();
 
@@ -113,7 +116,9 @@ namespace OpenPmsApi.Tests {
 					return AnswerDevices(recordedRequest,method);
 				}
 				if(path=="/speech/jobs/Queue" && IsNewer) {
-					return FakeApiServer.Json(200,new SpeechQueue { Waiting=ListJobs.Count(x => x.State=="Waiting"),ServerDateTime=DateTimeOffset.UtcNow });
+					return FakeApiServer.Json(200,new SpeechQueue { Waiting=ListJobs.Count(x => x.State=="Waiting"),
+						Transcribing=ListJobs.Count(x => x.State=="Transcribing"),ServerDateTime=DateTimeOffset.UtcNow,
+						OldestWaiting=ListJobs.Where(x => x.State=="Waiting").Select(x => (DateTimeOffset?)x.DateTimeCreated).Min() });
 				}
 				if(path=="/speech/jobs") {
 					string operation=method=="POST" ? "create" : "list";
@@ -234,13 +239,46 @@ namespace OpenPmsApi.Tests {
 				if(recordedRequest.GetHeader("If-Match")!=eTag) {
 					return Problem(412,"precondition_failed","The list changed.");
 				}
-				ListDevices=JsonSerializer.Deserialize<SpeechDevicesUpdate>(recordedRequest.Body,ApiJson.Options)!.Items;
+				List<SpeechDevice> listDevices=JsonSerializer.Deserialize<SpeechDevicesUpdate>(recordedRequest.Body,ApiJson.Options)!.Items;
+				(string code,string field)=CheckDevices(listDevices);
+				if(code!="") {
+					return Problem(422,code,"The list was not saved.",field);
+				}
+				ListDevices=listDevices;
 				_devicesVersion++;
 				eTag="\"dev-"+_devicesVersion.ToString(CultureInfo.InvariantCulture)+"\"";
 			}
 			(int,string,string,string,bool,bool) answer=WithNext(new SpeechDeviceList { Items=ListDevices,ServerDateTime=DateTimeOffset.UtcNow });
 			answer.Item3=eTag;
 			return answer;
+		}
+
+		///<summary>What the API refuses of the list (422), with the field named: a device or a button twice, and a provider the practice never had. One
+		///hidden since is accepted, so that the rest of the list can still be saved.</summary>
+		private (string code,string field) CheckDevices(List<SpeechDevice> listDevices) {
+			for(int i=0;i<listDevices.Count;i++) {
+				string item="Items["+i.ToString(CultureInfo.InvariantCulture)+"]";
+				if(listDevices.Take(i).Any(x => x.DeviceKey==listDevices[i].DeviceKey)) {
+					return ("duplicate_device",item+".DeviceKey");
+				}
+				if(HashSetProvNums.Count>0 && !HashSetProvNums.Contains(listDevices[i].ProvNum)) {
+					return ("no_such_provider",item+".ProvNum");
+				}
+				for(int j=0;j<listDevices[i].Buttons.Count;j++) {
+					if(listDevices[i].Buttons.Take(j).Any(x => x.Button==listDevices[i].Buttons[j].Button)) {
+						return ("duplicate_button",item+".Buttons["+j.ToString(CultureInfo.InvariantCulture)+"].Button");
+					}
+				}
+			}
+			return ("","");
+		}
+
+		///<summary>SCRIBE-1d: another computer saved the devices: the list's ETag moves.</summary>
+		public void ChangeDevicesElsewhere(List<SpeechDevice> listDevices) {
+			lock(_lock) {
+				ListDevices=listDevices;
+				_devicesVersion++;
+			}
 		}
 
 		///<summary>Next is required by the specification, null when there is no more.</summary>

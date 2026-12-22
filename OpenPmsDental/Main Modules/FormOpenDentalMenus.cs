@@ -35,6 +35,8 @@ namespace OpenPmsDental{
 		///<summary>API-1: Setup > Front Desk Devices, on a computer with an OpenPMS API address (RefreshMenuFrontDesk); the click needs Security Admin.
 		///</summary>
 		private MenuItemOD _menuItemFrontDeskDevices;
+		///<summary>SCRIBE-1d: Setup > Dictation.</summary>
+		private MenuItemOD _menuItemDictation;
 		///<summary>API-1: File > Get a new PIN for the shared devices, on a computer with an OpenPMS API address (RefreshMenuFrontDesk).</summary>
 		private MenuItemOD _menuItemFrontDeskPin;
 		///<summary>Only available if Billing/Finance Charges are enabled on the Show Features window.</summary>
@@ -203,6 +205,10 @@ namespace OpenPmsDental{
 			menuItemSetup.Add("Definitions",menuItemDefinitions_Click);
 			_menuItemDentalSchools=new MenuItemOD("Dental Schools",menuItemDentalSchools_Click);
 			menuItemSetup.Add(_menuItemDentalSchools);
+			//SCRIBE-1d: dictation's setup (docs/specs/scribe-1-dictation.md, section 8; ui-organization.md #76): shown whenever this computer has an
+			//OpenPMS API address (U8), set again at each sign-in (RefreshMenuFrontDesk).
+			_menuItemDictation=new MenuItemOD("Dictation",menuItemDictation_Click) { Available=false };
+			menuItemSetup.Add(_menuItemDictation);
 			menuItemSetup.Add("Display Fields",menuItemDisplayFields_Click);
 			_menuItemEForms=new MenuItemOD("eForms",menuItemEForms_Click);	
 			menuItemSetup.Add(_menuItemEForms);

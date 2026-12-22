@@ -5029,6 +5029,8 @@ namespace OpenPmsDental{
 			bool isSignedIn=Security.CurUser!=null;
 			_menuItemFrontDeskPin.Available=hasApi && isSignedIn;
 			_menuItemFrontDeskDevices.Available=hasApi && isSignedIn;
+			//SCRIBE-1d: Setup > Dictation, by the address alone (U8).
+			_menuItemDictation.Available=hasApi;
 			//API-SET-3: Setup > Appointments > Online Scheduling, by the address alone (U8); the click needs Setup.
 			_menuItemOnlineScheduling.Available=OpenPmsDentalBusiness.Api.Scheduling.SchedulingRuleLogic.IsMenuShown(hasApi);
 			//PREDET-2: Setup > Family/Insurance > Predeterminations, by the address alone; the click needs Setup.
@@ -5057,6 +5059,17 @@ namespace OpenPmsDental{
 			}
 			FrmFrontDeskDevices frmFrontDeskDevices=new FrmFrontDeskDevices();
 			frmFrontDeskDevices.ShowDialog();
+		}
+
+		///<summary>SCRIBE-1d: Setup > Dictation (docs/specs/scribe-1-dictation.md, section 8). No permission to open it: everyone may choose this computer's
+		///microphone and whether they press or hold Dictate. What the practice shares needs Security Admin, which the window says and the API checks.
+		///</summary>
+		private void menuItemDictation_Click(object sender,EventArgs e) {
+			if(OpenPmsDentalBusiness.Api.ApiConnection.GetAddress()==null) {
+				RefreshMenuFrontDesk();
+				return;
+			}
+			DictationSetupL.ShowSetup(null,null);
 		}
 
 		private void menuItemPractice_Click(object sender, System.EventArgs e) {

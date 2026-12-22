@@ -3,7 +3,8 @@
 // are several, each value as staff read it and its default; Edit opens the row in Edit Setting (FrmApiSettingEdit) or says where a derived value is
 // set; Save sends the changed keys after checking the permissions they need. Setup > CRM, Front Desk Devices' Settings tab and Setup > eForms'
 // Settings and Patient App tabs use it; the Workflow window draws its section as a form (WorkflowSettingsCatalog). SEAT-DATE-3: a code groups
-// setting (ProcedureCodeGroups) is edited in the code groups window (FrmProcedureCodeGroups).
+// setting (ProcedureCodeGroups) is edited in the code groups window (FrmProcedureCodeGroups). SCRIBE-1d: Setup > Dictation's Practice tab uses
+// ApiSettingsTab too, read only without the permission, with a line of its own and a check before the save.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -191,6 +192,13 @@ namespace OpenPmsDental {
 			}
 		}
 
+		///<summary>SCRIBE-1d: why the user may only look, "" when they may change the settings: Edit and Save are then disabled and the note says it. Set
+		///it before LoadAsync.</summary>
+		public string ReadOnlyNote { get; set; }="";
+		///<summary>SCRIBE-1d: the note line for the settings as they were read or saved, in place of the default one; null for the default.</summary>
+		public Func<ApiSettingsEditor,string>? FuncNote { get; set; }
+		///<summary>SCRIBE-1d: asked before the changed keys are sent, after the permission check; false keeps them unsaved. It says why itself.</summary>
+		public Func<JsonObject,System.Threading.Tasks.Task<bool>>? FuncConfirmSave { get; set; }
 		public ApiSettingsSection? Section { get; private set; }
 		public ApiSettingsEditor? Editor { get; private set; }
 
@@ -203,6 +211,22 @@ namespace OpenPmsDental {
 		public bool IsBusy {
 			get {
 				return _isBusy;
+			}
+		}
+
+		///<summary>SCRIBE-1d: the Alt keys of Edit, Save and Reload, for a window that passes its own on (Alt+E, Alt+S, Alt+L).</summary>
+		public void PressAltKey(System.Windows.Input.KeyEventArgs e) {
+			if(_butEdit.IsAltKey(System.Windows.Input.Key.E,e)) {
+				Edit();
+				e.Handled=true;
+			}
+			else if(_butSave.IsAltKey(System.Windows.Input.Key.S,e)) {
+				butSave_Click(this,EventArgs.Empty);
+				e.Handled=true;
+			}
+			else if(_butReload.IsAltKey(System.Windows.Input.Key.L,e)) {
+				butReload_Click(this,EventArgs.Empty);
+				e.Handled=true;
 			}
 		}
 
@@ -242,23 +266,29 @@ namespace OpenPmsDental {
 			_butSave.Visible=isServed;
 			_labelMessage.Visible=!isServed;
 			_labelMessage.Text=isServed ? "" : apiSettingsSection.NotServedMessage;
+			SetBusy(_isBusy);//ReadOnlyNote greys Edit and Save
 			Fill();
 		}
 
 		private void Fill() {
 			ApiSettingsGridView.Fill(_grid,Editor);
-			_labelNote.Text=Editor==null ? "" : HasChanges ? "Changed settings are in bold; Save sends them to the OpenPMS API." : _noteDefault;
+			_labelNote.Text=Editor==null ? "" : HasChanges ? "Changed settings are in bold; Save sends them to the OpenPMS API."
+				: ReadOnlyNote!="" ? ReadOnlyNote : FuncNote==null ? _noteDefault : FuncNote(Editor);
 		}
 
 		private void SetBusy(bool isBusy) {
 			_isBusy=isBusy;
 			foreach(Button button in new[] { _butEdit,_butSave,_butReload }) {
-				button.IsEnabled=!isBusy;
+				button.IsEnabled=!isBusy && (ReadOnlyNote=="" || button==_butReload);
 			}
 		}
 
 		private void Edit() {
 			if(_isBusy || Editor==null) {
+				return;
+			}
+			if(ReadOnlyNote!="") {
+				MsgBox.Show(_frmODBase,ReadOnlyNote);
 				return;
 			}
 			ApiSettingsGridView.EditSelected(_frmODBase,_grid,Editor);
@@ -280,7 +310,7 @@ namespace OpenPmsDental {
 		private async System.Threading.Tasks.Task SaveAsync() {
 			ApiSettingsEditor? apiSettingsEditor=Editor;
 			ApiSettingsSection? apiSettingsSection=Section;
-			if(_isBusy || apiSettingsEditor==null || apiSettingsSection==null) {
+			if(_isBusy || apiSettingsEditor==null || apiSettingsSection==null || ReadOnlyNote!="") {
 				return;
 			}
 			if(!apiSettingsEditor.HasChanges) {
@@ -297,11 +327,16 @@ namespace OpenPmsDental {
 			string part=_part;
 			SetBusy(true);
 			try {
+				if(FuncConfirmSave!=null && !await FuncConfirmSave(jsonObjectChanges)) {
+					Fill();
+					return;
+				}
 				ApiSettingsSection apiSettingsSectionSaved=await System.Threading.Tasks.Task.Run(() => apiSettingsWindowData.FuncSave(part,jsonObjectChanges,
 					apiSettingsSection.ETag,apiSettingsSection.Entries));
 				Show(apiSettingsSectionSaved);
 			}
 			catch(ApiException ex) {
+				Fill();
 				MsgBox.Show(_frmODBase,apiSettingsEditor.GetSaveProblem(ex));
 			}
 			finally {

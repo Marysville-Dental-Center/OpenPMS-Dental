@@ -134,15 +134,18 @@ Dictating a note is never refused for these: the recording waits. A state never 
 
 ## 8. Setup > Dictation
 
-One window with tabs **This Computer** (microphone, Test, shortcut key, tones), **Providers' Devices** (the devices with provider and
-buttons; **Add**: "Press the button" and "Say something"), **Practice** (the settings catalog's Speech part, drawn as the other parts are,
+Built: [port note SCRIBE-1d](../port-notes/SCRIBE-1d.md). One window with tabs **This Computer** (microphone, Test, shortcut key, tones, press or
+hold), **Providers' Devices** (the devices with provider and buttons; **Add Buttons**: "Press the button"; **Add Microphone**: one of those
+connected), **Practice** (the settings catalog's Speech part, drawn as the other parts are, with dictation on or off and its folder first,
 and who may review for whom) and **Transcription Computer** (the state, what it runs on, with a warning when that is the CPU ("Working
 without the graphics card: much slower"), its model and version, jobs waiting, the oldest).
 
-- The microphone, shortcut and tones are kept on the computer; press-or-hold in the user's preferences.
-- Practice and Providers' Devices need Security Admin, as the API asks.
+- The microphone, shortcut and tones are kept on the computer (`dictation.xml` in the Windows user's local application data); press-or-hold is
+  the user's own on every computer, a row for each user in the program's settings table.
+- Opening it needs no permission. Practice and Providers' Devices need Security Admin, as the API asks: without it they are read only.
 - **Test** records 5 seconds, shows the level and the device's own sample rate, and plays them back; nothing is sent.
-- **The dictation folder** is tested when saved, from this computer: a file can be made and deleted there.
+- **The dictation folder** is tested when saved, from this computer: a file can be made and deleted there. When it cannot, staff may save it
+  all the same.
 
 **Permission:** `SpeechDictate` (10204, the number the API's specification has), "Dictate", in Security's list with no date limit and no
 upgrade grant.

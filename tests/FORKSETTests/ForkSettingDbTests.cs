@@ -171,6 +171,28 @@ namespace FORKSETTests {
 			}
 		}
 
+		///<summary>SCRIBE-1d: whether a user holds Dictate down is a row of the user's own, written without a permission and without a log entry.
+		///</summary>
+		[TestMethod]
+		public void DictationHoldToTalk_ARowForEachUser_NoPermissionNoLog() {
+			long userNum=900000000+new Random().Next(1000000);
+			string key=OpenPmsDentalBusiness.Api.Speech.DictationComputerSettings.GetKeyHoldToTalk(userNum);
+			Assert.AreEqual("",ForkSettings.GetKeyProblem(key));
+			Assert.IsFalse(OpenPmsDentalBusiness.Api.Speech.DictationComputerSettings.GetIsHoldToTalk(userNum),"Press to start, until it is changed.");
+			string countLogs=ForksetDb.Scalar("SELECT COUNT(*) FROM securitylog");
+			OpenPmsDentalBusiness.Api.Speech.DictationComputerSettings.SetIsHoldToTalk(userNum,false);
+			Assert.IsNull(ForkSettings.GetValue(key),"The default needs no row.");
+			OpenPmsDentalBusiness.Api.Speech.DictationComputerSettings.SetIsHoldToTalk(userNum,true);
+			OpenPmsDentalBusiness.Api.Speech.DictationComputerSettings.SetIsHoldToTalk(userNum,true);
+			Assert.IsTrue(OpenPmsDentalBusiness.Api.Speech.DictationComputerSettings.GetIsHoldToTalk(userNum));
+			Assert.IsFalse(OpenPmsDentalBusiness.Api.Speech.DictationComputerSettings.GetIsHoldToTalk(userNum+1),"Another user's is their own.");
+			OpenPmsDentalBusiness.Api.Speech.DictationComputerSettings.SetIsHoldToTalk(userNum,false);
+			Assert.AreEqual("0",ForkSettings.GetValue(key));
+			Assert.AreEqual(countLogs,ForksetDb.Scalar("SELECT COUNT(*) FROM securitylog"));
+			Assert.IsFalse(OpenPmsDentalBusiness.Api.Speech.DictationComputerSettings.GetIsHoldToTalk(0),"Nobody signed in.");
+			ForksetDb.Execute("DELETE FROM forksetting WHERE SettingKey='"+key+"'");
+		}
+
 		[TestMethod]
 		public void Table_MatchesItsDeclaration_AndTheSchemaVerifierAcceptsIt() {
 			SchemaVerifyResult result=ForkTables.VerifyDatabase(ForksetDb.DbName);
