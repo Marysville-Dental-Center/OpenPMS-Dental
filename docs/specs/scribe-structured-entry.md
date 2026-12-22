@@ -4,7 +4,7 @@ Status (2026-12-21): sections 1 to 3 (perio) are **built**: the reader ([port no
 Perio Chart ([port note SCRIBE-5b](../port-notes/SCRIBE-5b.md); gallery approved by the owner on 2026-12-21; not yet tried with a real voice, microphone or
 transcription computer). Section 5 (drafts) is **built** ([port note SCRIBE-3](../port-notes/SCRIBE-3.md);
 not yet tried with a real language model). Of section 4 (observations), the reading, coding, checking and saving are **built**, without
-the tab ([port note SCRIBE-2](../port-notes/SCRIBE-2.md)). Section 6 and the tab are **designed**. The detailed design of [scribing.md](scribing.md)'s sections 8.4 to 8.6, in the order the
+the tab ([port note SCRIBE-2](../port-notes/SCRIBE-2.md)), and so are those of section 6 (treatment; [port note SCRIBE-4](../port-notes/SCRIBE-4.md)). The tab is **designed**. The detailed design of [scribing.md](scribing.md)'s sections 8.4 to 8.6, in the order the
 owner chose: perio, observations, treatment. It follows [SCRIBE-1](scribe-1-dictation.md), whose microphone, buttons, settings and
 transcription states it uses.
 
@@ -149,14 +149,18 @@ Built: [port note SCRIBE-3](../port-notes/SCRIBE-3.md).
 - **Dictate Treatment** (or the button) records whole and makes a job of kind `TreatmentPlan`, or `CompleteProcedure` when started from a
   planned procedure; then `createSpeechDraft` with the practice's lists, and the items of scribing.md 7.1 in the Dictation tab's list.
 - **The lists sent:** the practice's codes that are not hidden (number, code, description, area), its priorities and prognoses, the
-  condition code, the numbering. Built once per sign-in, in the same order each time, so the provider's cache serves them.
-- **What is shown per line, how it is ticked and what is asked** is scribing.md 7.1 and 8.6. The program's code (`AutoCodeItems.GetCodeNum`)
-  wins over the draft's; the difference is shown.
+  condition code, the numbering. Read from the program's caches when a draft is asked for, in the same order each time, so the provider's cache serves them. The API takes
+  3000 codes: with more, those on the practice's buttons and in its AutoCodes come first.
+- **What is shown per line, how it is ticked and what is asked** is scribing.md 7.1 and 8.6. The program's code, where the practice's
+  AutoCodes decide it with all their conditions met, wins over the draft's; the difference is shown.
 - **Matching a completed item:** the same code, tooth and surfaces among the patient's TP procedures: one, it is that; several, a question;
-  none, but the same tooth and a code of the same AutoCode group, a question naming it; none at all, existing work.
+  none, but the same tooth and a code of the same AutoCode group, a question naming it; none at all, existing work, which the line says and which is not ticked by itself.
+  Codes of a quadrant, an arch or a range of teeth are compared by those. One picked with another code or surfaces than were said is completed as it is planned, and says so.
+- **On an appointment of another day** the planned procedure is completed with that day's date, as the Chart does it: the line is marked with it.
 - **Saving, in this order:** existing work, findings, planned, completed; Set Complete last, through the Chart's own, one at a time, so its
   prompts come as today.
-- The provider on every item is the one speaking.
+- The provider on every item is the one speaking, also on a procedure planned with another.
+- **The words** become lines for the visit's note: the program keeps notes in the visit's group note and shows a procedure's own read only.
 
 ## 7. What is not decided by this design
 

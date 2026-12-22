@@ -14,7 +14,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 
 namespace OpenPmsDentalBusiness.Api.Speech {
-	public static class DictationDraftReader {
+	public static partial class DictationDraftReader {
 		///<summary>What the API writes in place of the patient's name, number, birth date or address before the text leaves the practice.</summary>
 		public const string Placeholder="[patient]";
 		public const int MaxItems=500;
@@ -30,8 +30,8 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public static DictationDraftText Read(SpeechDraft speechDraft,DictationDraftRequest dictationDraftRequest,string transcript,
 			List<Procedure>? listProcedures)
 		{
-			if(speechDraft.Kind!=dictationDraftRequest.Kind || speechDraft.Content.ValueKind!=JsonValueKind.Object) {
-				throw new InvalidDataException("not a draft of the kind asked for");
+			if(speechDraft.Kind!=dictationDraftRequest.Kind || speechDraft.Content.ValueKind!=JsonValueKind.Object || dictationDraftRequest.TreatmentLists!=null) {
+				throw new InvalidDataException("not a draft of the kind asked for");//a treatment's: ReadTreatment
 			}
 			Reading reading=new Reading(transcript);
 			return dictationDraftRequest.Template==null ? ReadSummary(speechDraft.Content,reading)
@@ -184,6 +184,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		///<summary>The text read so far, and the transcript the quotes are in.</summary>
 		internal sealed class Reading {
 			private readonly string _transcript;
+			private readonly string _textShown;
 			///<summary>For each character of the transcript, where it is in the text shown.</summary>
 			private readonly int[] _arrayPlaces;
 			private readonly int _lengthShown;
@@ -193,7 +194,8 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 				_transcript=transcript;
 				string textShown=DictationInsertion.Clean(transcript,out _arrayPlaces);
 				int countTrimmed=textShown.Length-textShown.TrimStart().Length;//as DictationJobFlow.Text
-				_lengthShown=textShown.Trim().Length;
+				_textShown=textShown.Trim();
+				_lengthShown=_textShown.Length;
 				for(int i=0;i<_arrayPlaces.Length;i++) {
 					_arrayPlaces[i]=Math.Max(0,Math.Min(_lengthShown,_arrayPlaces[i]-countTrimmed));
 				}
@@ -206,6 +208,36 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 					throw new InvalidDataException("a text is too long");
 				}
 				return DictationInsertion.Clean(text).Trim();
+			}
+
+			///<summary>As Take, but a text over max gives its beginning.</summary>
+			public string TakeBeginning(string text,int max,out bool isCut) {
+				isCut=text.Length>max;
+				_lengthRead+=text.Length;
+				if(_lengthRead>MaxTextInAll) {
+					throw new InvalidDataException("too much text");
+				}
+				return DictationInsertion.Clean(isCut ? DictationDraftRequest.Cut(text,max) : text).Trim();
+			}
+
+			///<summary>The words are in the transcript, as a quote's are looked for. What was taken out before sending stands for anything, so then only the rest is looked for.</summary>
+			public bool Contains(string words) {
+				string letters=GetLettersAndDigits(_transcript);
+				return words.Split(Placeholder,StringSplitOptions.RemoveEmptyEntries).All(x => letters.Contains(GetLettersAndDigits(x),StringComparison.Ordinal));
+			}
+
+			public string GetShown(DictationQuote dictationQuote) {
+				return _textShown.Substring(dictationQuote.Start,dictationQuote.Length);
+			}
+
+			public bool IsQuoteFound(JsonElement jsonElementQuote) {
+				try {
+					return GetBoolean(jsonElementQuote,"Verified")
+						&& Locate(GetText(jsonElementQuote,"Text"),GetInteger(jsonElementQuote,"Offset"),GetInteger(jsonElementQuote,"Length"))!=null;
+				}
+				catch(InvalidDataException) {
+					return false;
+				}
 			}
 
 			///<summary>The quotes found, in the text shown. isVerified: the API says so, there is one, and every one is where it says.</summary>

@@ -26,10 +26,14 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		}
 	}
 
-	///<summary>What createSpeechDraft is asked: a summary, or an auto note's blanks. Immutable.</summary>
+	///<summary>What createSpeechDraft is asked: a summary, an auto note's blanks, or a dictated treatment (SCRIBE-4). Immutable.</summary>
 	public sealed class DictationDraftRequest {
 		public const string KindSummary="Summary";
 		public const string KindTemplate="Template";
+		///<summary>Dictate Treatment. The job has the same kind.</summary>
+		public const string KindTreatmentPlan="TreatmentPlan";
+		///<summary>Dictated of a planned procedure being done. The job has the same kind.</summary>
+		public const string KindCompleteProcedure="CompleteProcedure";
 		///<summary>The API's bounds (SpeechDraftContext).</summary>
 		public const int MaxPrompts=100;
 		public const int MaxOptions=100;
@@ -43,19 +47,28 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		///<summary>Null for a summary.</summary>
 		public AutoNoteTemplate? Template { get; }
 		public IReadOnlyList<DictationDraftPrompt> Prompts { get; }
+		///<summary>What a treatment's draft chose from; null for the other kinds.</summary>
+		public TreatmentDraftLists? TreatmentLists { get; }
 
 		private DictationDraftRequest(string kind,SpeechDraftContext speechDraftContext,AutoNoteTemplate? autoNoteTemplate,
-			IReadOnlyList<DictationDraftPrompt> listPrompts)
+			IReadOnlyList<DictationDraftPrompt> listPrompts,TreatmentDraftLists? treatmentDraftLists=null)
 		{
 			Kind=kind;
 			Context=speechDraftContext;
 			Template=autoNoteTemplate;
 			Prompts=listPrompts;
+			TreatmentLists=treatmentDraftLists;
 		}
 
 		public static DictationDraftRequest ForSummary(ToothNumberingNomenclature toothNumbering) {
 			return new DictationDraftRequest(KindSummary,new SpeechDraftContext { ToothNumbering=GetNumbering(toothNumbering) },null,
 				Array.Empty<DictationDraftPrompt>());
+		}
+
+		///<summary>A dictated treatment: of KindCompleteProcedure when it was started from a planned procedure. Read with DictationDraftReader.ReadTreatment.</summary>
+		public static DictationDraftRequest ForTreatment(TreatmentDraftLists treatmentDraftLists,bool isCompleteProcedure=false) {
+			return new DictationDraftRequest(isCompleteProcedure ? KindCompleteProcedure : KindTreatmentPlan,treatmentDraftLists.Context,null,Array.Empty<DictationDraftPrompt>(),
+				treatmentDraftLists);
 		}
 
 		///<summary>A blank with more responses than the API takes, or one there is no room for, is not sent: it stays open in the note. The auto note's own
@@ -131,7 +144,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			}
 		}
 
-		private static string Cut(string text,int maxLength) {
+		internal static string Cut(string text,int maxLength) {
 			if(text.Length<=maxLength) {
 				return text;
 			}
@@ -140,7 +153,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		}
 
 		///<summary>One line of printable characters with single spaces.</summary>
-		private static string CleanLine(string text) {
+		internal static string CleanLine(string text) {
 			return string.Join(" ",new string(text.Select(x => char.IsControl(x) ? ' ' : x).ToArray()).Split(' ',StringSplitOptions.RemoveEmptyEntries));
 		}
 

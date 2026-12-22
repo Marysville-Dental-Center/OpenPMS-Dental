@@ -14,8 +14,8 @@ section 14).
 > perio, observations or treatment (8.3), observations live on the tooth chart (8.5), and the order of the packages (section 13). The
 > transcription service is a Rust program in a repository of its own, `scribe-speech-to-text` (sections 2 and 4). On the program's side
 > SCRIBE-1 (dictation into notes), SCRIBE-5 (perio by voice) and SCRIBE-3 (summaries and filled templates) are built ([SCRIBE-1](../port-notes/SCRIBE-1.md), [SCRIBE-5](../port-notes/SCRIBE-5.md) and
-> [SCRIBE-5b](../port-notes/SCRIBE-5b.md), [SCRIBE-3](../port-notes/SCRIBE-3.md)), and the logic of SCRIBE-2 (observations)
-> without its window ([SCRIBE-2](../port-notes/SCRIBE-2.md)); not yet tried with real voices.
+> [SCRIBE-5b](../port-notes/SCRIBE-5b.md), [SCRIBE-3](../port-notes/SCRIBE-3.md)), and the logic of SCRIBE-2 (observations) and SCRIBE-4
+> (treatment) without their window ([SCRIBE-2](../port-notes/SCRIBE-2.md), [SCRIBE-4](../port-notes/SCRIBE-4.md)); not yet tried with real voices.
 
 ## 1. What it does
 
@@ -236,8 +236,8 @@ else the practice's default), and staff change them in Edit Procedure as before;
 
 | Kind | Said, e.g. | Becomes |
 |---|---|---|
-| **Planned treatment** | "Plan MO composite on three, priority one." "Crown on fourteen, porcelain." "Scaling and root planing, upper right, four or more teeth." | A planned procedure (status TP, `DateTP` today, the provider speaking): the CDT code, tooth or area, surfaces, units, the priority and prognosis said, and the code's default treatment-plan note with what was said about it, the finding in the provider's words included ("MO caries into dentin"). |
-| **Completed treatment** | "Completed MO composite on three, two carpules lidocaine with epi, shade A2." | The planned procedure it matches (the same code, tooth and surfaces among the patient's planned procedures) set complete through the Chart's own Set Complete (its fee, estimates, permissions and the attachment prompt of CH-AUTO-3), with what was said as its procedure note (a new `procnote` row, signed as the Chart signs). Several matches: a question. **No match:** the owner, "This is an observation. Record it as a state in the chart": it is recorded as existing work (below), never as a completed, billed procedure; treatment done without a plan is completed in the Chart as today. |
+| **Planned treatment** | "Plan MO composite on three, priority one." "Crown on fourteen, porcelain." "Scaling and root planing, upper right, four or more teeth." | A planned procedure (status TP, `DateTP` today, the provider speaking): the CDT code, tooth or area, surfaces, units, the priority and prognosis said. What was said about it, the finding in the provider's words included ("MO caries into dentin"), is a line for the visit's note: the program writes no note into a planned procedure ([FB-3g](../port-notes/FB-3g.md)). |
+| **Completed treatment** | "Completed MO composite on three, two carpules lidocaine with epi, shade A2." | The planned procedure it matches (the same code, tooth and surfaces among the patient's planned procedures) set complete through the Chart's own Set Complete (its fee, estimates, permissions and the attachment prompt of CH-AUTO-3), the provider speaking as its provider, with what was said as a line for the visit's group note, where the program keeps notes ([FB-3](../port-notes/FB-3.md)). Several matches, or one planned as another code of the same kind or with other surfaces: a question. **No match:** the owner, "This is an observation. Record it as a state in the chart": it is recorded as existing work (below), never as a completed, billed procedure; treatment done without a plan is completed in the Chart as today. |
 | **Existing work** (SCRIBE-2, live, the rule-based reader; 8.5) | "Existing crown on fourteen." "Nineteen missing." "Root canal on thirty, done elsewhere." | Existing work as the Chart records it: a procedure of status Existing Other (`EO`, the default: work found at the exam) or Existing Current Provider (`EC`, when "done here" is said) with its CDT code, and missing teeth as the tooth chart marks them (`toothinitial`). |
 | **Finding with no treatment planned** (SCRIBE-2, live, for the forms the reader knows; SCRIBE-4 in a treatment statement) | "Watch nineteen, incipient caries on the occlusal." | Both (the owner: "Both"): a **condition** on the tooth chart, a procedure of status Condition (`Cn`) with the practice's code for it (a setting, "Condition code for a finding without treatment", empty by default) and the words said as its note; and a line in the visit's clinical note. With no condition code set, only the line. |
 
@@ -265,7 +265,7 @@ priority and prognosis definitions, the condition code, and the tooth numbering.
 writes one, and the API refuses a number not in the lists. `Words` is the provider's finding in their words, never rephrased. Anything it
 is unsure of comes back in `Question` ("porcelain or zirconia?"), with no choice made; `CodeNum` 0 is a question until a code is chosen.
 `ToothNum` is the tooth as said, in the practice's numbering (the example is a practice on Universal numbering); the program converts it
-with `Tooth.Parse`. `DoneHere` (true only when "done here" was said and quoted) chooses Existing Current Provider over Existing Other.
+with `Tooth.Parse`. A missing tooth has no field: it comes as existing work with `CodeNum` 0, and the program knows it by its own reader's reading of the quote. `DoneHere` (true only when "done here" was said and quoted) chooses Existing Current Provider over Existing Other.
 In the specification (`244d468`): no field is null (empty or 0 is "not said"); each quote is `{Text, Verified, Offset, Length, Start}`,
 `Offset` and `Length` in the stored transcript's characters (UTF-16, as C# indexes a string) and `Start` the second its Whisper segment
 starts; an item is `Verified` only when it has a quote, every quote is found (words of letters and digits in a row, case, spaces and
@@ -281,15 +281,17 @@ procedures (above).
 - the surfaces are valid letters for the tooth (an incisal surface only on an anterior tooth);
 - the tooth is not missing or extracted on the chart (unless the code is for a missing tooth: an implant, a bridge pontic);
 - the code is in the practice's list and not hidden; where the practice's AutoCodes give the code from the tooth and the surfaces
-  (`AutoCodeItems.GetCodeNum`, the Chart's own rule), the program's code is used and the model's is only compared with it, a difference
-  marked;
+  (the conditions of `AutoCodeItems`, all of them met: `GetCodeNum` itself gives an AutoCode's first code when none is), the program's code is used and the model's is only compared with it,
+  a difference marked;
 - a planned item already planned (the same code, tooth and surfaces) is marked as a duplicate;
 - every item has its CDT code (the owner: "need CDT because that's what claims send"); one without is a question until a code is chosen.
 
 **The review** (sections 8.5 and 8.6): each item a line with its kind, tooth, CDT code and description, surfaces, the provider's words, priority; the
 quotes it rests on; its marks. Correcting uses the program's own pickers (the procedure code list, the definitions). Only ticked items are
-saved, through the Chart's usual code and its permissions (`TreatPlanEdit` for planned treatment, `ProcComplCreate` for completing, the
-Chart's permission for existing work and conditions), with the usual security log entries.
+saved, through the Chart's usual code and its permissions (`ProcComplCreate` for completing; the Chart asks for none to enter planned treatment, existing work or
+conditions), with the usual security log entries.
+
+The logic of this section is built, without the window: [port note SCRIBE-4](../port-notes/SCRIBE-4.md).
 
 ## 8. The screens
 
@@ -520,7 +522,7 @@ stay as they were.
 | SCRIBE-5 | (**built**, [port note](../port-notes/SCRIBE-5b.md)) Live perio (8.4): the dental prompt and normalising, the perio reader, the commands and the Perio button, with Windows speech recognition kept as the second way | SCRIBE-1; the API's live phrases (built) |
 | SCRIBE-2 | Observations on the tooth chart, live (8.5): the Chart's Dictation tab, the conditions reader and the Observations button; endodontic measurements | SCRIBE-5 |
 | SCRIBE-3 | (**built**, [port note](../port-notes/SCRIBE-3.md)) Summaries and note templates: drafts through the OpenPMS API's Claude call, off until turned on | SCRIBE-1; the API's drafts operation |
-| SCRIBE-4 | Treatment plans and completing procedures: structured drafts, Open PMS's checks, the per-item review and the Treatment button (8.6); the request's context sends each procedure code with its `CodeNum` and `TreatArea` (the API refuses these two kinds otherwise, specification `244d468`) | SCRIBE-2, SCRIBE-3 |
+| SCRIBE-4 | (**the logic built**, [port note](../port-notes/SCRIBE-4.md)) Treatment plans and completing procedures: structured drafts, Open PMS's checks, the per-item review and the Treatment button (8.6); the request's context sends each procedure code with its `CodeNum` and `TreatArea` (the API refuses these two kinds otherwise, specification `244d468`) | SCRIBE-2, SCRIBE-3 |
 | SCRIBE-6 | Next steps, lab slips, medical history flags ([design](scribe-orders-documents-visits.md)) | SCRIBE-3 |
 | SCRIBE-7 | (**built**, [port note](../port-notes/SCRIBE-7.md)) Claim narratives, referral letters, the after-visit summary for the patient (from the chart, so it needs no recording) | SCRIBE-3 |
 | SCRIBE-8 | Ambient recording for consultations: consent, the indicator, the narrative note | SCRIBE-3; the API's consent record |

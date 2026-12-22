@@ -420,7 +420,7 @@ namespace SpeechReaderTests {
 			CollectionAssert.AreEqual(new[] { "Something said right before this was not understood" },
 				observationItems.GetMarkTexts(observationItems.ListItems.Last(),ToothNumberingNomenclature.Universal));
 			foreach(ObservationMark observationMark in ((ObservationMark[])Enum.GetValues(typeof(ObservationMark))).Where(x => x!=ObservationMark.None && x!=ObservationMark.HeardDoubtfully
-				&& x!=ObservationMark.SaveFailed))
+				&& x!=ObservationMark.SaveFailed && x<ObservationMark.NotFoundInDictation))//from there on, a draft's (TreatmentItemsTests)
 			{
 				typeof(ObservationItem).GetProperty(nameof(ObservationItem.Marks))!.SetValue(observationItems.ListItems[0],observationMark);
 				Assert.AreEqual(1,observationItems.GetMarkTexts(observationItems.ListItems[0],ToothNumberingNomenclature.Universal).Count,"Each has its words: "+observationMark);

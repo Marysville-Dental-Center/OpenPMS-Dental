@@ -13,6 +13,10 @@ namespace OpenPmsDentalBusiness.Speech.Readers {
 		ExistingWork,
 		///<summary>What the provider found, with no treatment planned for it.</summary>
 		Finding,
+		///<summary>Treatment planned. Only of a drafted treatment (SCRIBE-4): the readers never give it.</summary>
+		PlannedTreatment,
+		///<summary>Treatment said to be done. Only of a drafted treatment (SCRIBE-4): the readers never give it.</summary>
+		CompletedTreatment,
 	}
 
 	///<summary>A tooth's part in a bridge.</summary>

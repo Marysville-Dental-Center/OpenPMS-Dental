@@ -21,6 +21,8 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 		FindingCode,
 		///<summary>Picked for this item with the procedure code list.</summary>
 		Picked,
+		///<summary>The draft of a dictated treatment chose it from the practice's list (SCRIBE-4).</summary>
+		Draft,
 	}
 
 	public enum WorkCodeProblem {
@@ -90,7 +92,7 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 	}
 
 	///<summary>See the head of this file.</summary>
-	public sealed class ConditionCodes {
+	public sealed partial class ConditionCodes {
 		private readonly PracticeCodes _practiceCodes;
 		private readonly string _findingCode;
 

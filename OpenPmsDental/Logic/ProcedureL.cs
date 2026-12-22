@@ -144,16 +144,12 @@ namespace OpenPmsDental {
 
 		///<summary>Checks if proc is Complete and has ClaimProcs attached to a Claim, and if so, prompts the user that this is invalid.</summary>
 		public static bool IsProcCompleteAttachedToClaim(Procedure procedure,List<ClaimProc> listClaimProcs,bool isSilent=false) {
-			List<ClaimProc> listClaimProcsFiltered=listClaimProcs.FindAll(x => x.ProcNum==procedure.ProcNum);
-			if(procedure.ProcStatus==ProcStat.C && Procedures.IsAttachedToClaim(procedure,listClaimProcsFiltered,isPreauthIncluded:false)) {
-				//status cannot be changed for completed procedures attached to a claim, except we allow changing status for preauths.
+			Action<string> actionNotAllowed=(msg) => {
 				if(!isSilent) {
-					MsgBox.Show("Procedures","This is a completed procedure that is attached to a claim.  You must remove the procedure from the claim"+
-						" or delete the claim before editing the status.");
+					MsgBox.Show(msg);
 				}
-				return true;
-			}
-			return false;
+			};
+			return ProcStatusChange.IsProcCompleteAttachedToClaim(procedure,listClaimProcs,actionNotAllowed);
 		}
 
 		///<summary></summary>

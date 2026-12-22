@@ -1,6 +1,7 @@
 // Adds the ticked items of an exam to the patient's chart (SCRIBE-2; docs/specs/scribing.md, 7.1; docs/port-notes/SCRIBE-2.md): each as the Chart module's own buttons
 // enter it, through the same business methods (ToothInitials.SetValue for a missing tooth; ChartModules.AddProcHelper and AddProcSetCompleteHelper for a procedure of
-// status EO, EC or Cn), one after another. One that fails stays in the list with its reason, and the others are saved.
+// status EO, EC or Cn), one after another. One that fails stays in the list with its reason, and the others are saved. Dictated treatment (SCRIBE-4;
+// docs/port-notes/SCRIBE-4.md) goes the same way: planned as the Chart enters it, and completed last, through the Chart's own Set Complete (ProcStatusChange).
 // What was said is patient data: it goes into a finding's procedure note and into the lines for the visit's note, never into a log or an exception.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
@@ -12,11 +13,14 @@ using OpenPmsDentalBusiness.Speech.Readers;
 
 namespace OpenPmsDentalBusiness.Speech.Charting {
 	///<summary>What ObservationSaver.Save did.</summary>
-	public sealed class ObservationSaveResult {
+	public sealed partial class ObservationSaveResult {
 		internal readonly List<long> ListProcNumsAdded=new List<long>();
 		internal readonly List<string> ListTeethMissing=new List<string>();
 		internal readonly List<string> ListLines=new List<string>();
 		internal readonly List<string> ListWarningTexts=new List<string>();
+		internal readonly List<long> ListProcNumsTreatmentPlanned=new List<long>();
+		internal readonly List<long> ListProcNumsSetComplete=new List<long>();
+		internal readonly List<ObservationNoteLine> ListLinesOfVisits=new List<ObservationNoteLine>();
 
 		///<summary>Why nothing was tried, to be shown; "" otherwise.</summary>
 		public string Error { get; internal set; }="";
@@ -38,7 +42,7 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 			}
 		}
 
-		///<summary>A line for each finding, for the visit's note: the window appends them to it (the note is not touched here).</summary>
+		///<summary>A line for each finding, and for dictated treatment of which something was said, for the visit's note: the window appends them to it (the note is not touched here).</summary>
 		public IReadOnlyList<string> ListNoteLines {
 			get {
 				return ListLines;
@@ -54,23 +58,44 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 	}
 
 	///<summary>See the head of this file.</summary>
-	public sealed class ObservationSaver {
+	public sealed partial class ObservationSaver {
 		private readonly long _provNum;
 		private readonly DateTime _date;
 		private readonly ToothNumberingNomenclature _numbering;
+		private readonly IProcStatusChangeUi? _iProcStatusChangeUi;
+		private readonly IReadOnlyList<long> _listTreatPlanNums;
 
 		///<summary>provNum is the provider speaking (the microphone's), the provider of every item. date is the Chart's date for new entries, today when its box is
-		///empty.</summary>
-		public ObservationSaver(long provNum,DateTime date,ToothNumberingNomenclature numbering) {
+		///empty. iProcStatusChangeUi is the Chart's side of Set Complete (ChartProcStatusUi), needed for treatment said to be done. listTreatPlanNums: the treatment plans selected in the
+		///Chart while it charts into them (TP Charting), for planned treatment; the active one without them.</summary>
+		public ObservationSaver(long provNum,DateTime date,ToothNumberingNomenclature numbering,IProcStatusChangeUi? iProcStatusChangeUi=null,IReadOnlyList<long>? listTreatPlanNums=null) {
 			_provNum=provNum;
 			_date=date;
 			_numbering=numbering;
+			_iProcStatusChangeUi=iProcStatusChangeUi;
+			_listTreatPlanNums=listTreatPlanNums??Array.Empty<long>();
 		}
 
-		///<summary>Adds the ticked items: missing teeth first, then existing work, then findings, as they depend on each other. The chart is read again before: an item with a mark
-		///that was not there when the user saw it is not added.</summary>
+		///<summary>Adds the ticked items: missing teeth first, then existing work, then findings, as they depend on each other, then planned treatment, and completed treatment last.
+		///The chart is read again before: an item with a mark that was not there when the user saw it is not added. A press while one is at work adds nothing.</summary>
 		public ObservationSaveResult Save(ObservationItems observationItems) {
 			Meth.NoCheckMiddleTierRole();
+			if(observationItems.IsSaving) {//a prompt of a completed procedure is open, and the button was pressed again
+				return new ObservationSaveResult { Error=Lans.g("Dictation","They are being added already.") };
+			}
+			if(_iProcStatusChangeUi==null && observationItems.ListItems.Any(x => x.IsTicked && x.IsSetComplete)) {
+				throw new InvalidOperationException("Setting procedures complete needs the Chart's side of it.");
+			}
+			observationItems.IsSaving=true;
+			try {
+				return SaveTicked(observationItems);
+			}
+			finally {
+				observationItems.IsSaving=false;
+			}
+		}
+
+		private ObservationSaveResult SaveTicked(ObservationItems observationItems) {
 			ObservationSaveResult result=new ObservationSaveResult();
 			Provider? provider=Providers.GetFirstOrDefault(x => x.ProvNum==_provNum);
 			if(_provNum==0 || provider==null || provider.IsHidden) {
@@ -85,16 +110,29 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 				result.Error=Lans.g("Dictation","Patient not found.");
 				return result;
 			}
-			List<int> listIdsTicked=observationItems.ListItems.Where(x => x.IsTicked).Select(x => x.Id).ToList();
+			//With the planned procedure each completes: another one that matches as well is not what the user saw.
+			Dictionary<int,long> dictTicked=observationItems.ListItems.Where(x => x.IsTicked).ToDictionary(x => x.Id,x => x.ProcNumPlanned);
 			observationItems.SetChartFacts(ChartFacts.FromPatientData(patientData));
-			foreach(ObservationItem item in observationItems.ListItems.Where(x => listIdsTicked.Contains(x.Id) && !x.IsTicked).ToList()) {
+			foreach(ObservationItem item in observationItems.ListItems.Where(x => dictTicked.TryGetValue(x.Id,out long procNum) && (!x.IsTicked || x.ProcNumPlanned!=procNum)).ToList()) {
 				observationItems.SetSaveError(item.Id,Lans.g("Dictation","The chart has changed. Look at this line again."));
 				result.CountFailed++;
 			}
-			List<ObservationItem> listItems=observationItems.ListItems.Where(x => x.IsTicked).OrderBy(x => (int)x.Kind).ThenBy(x => x.Id).ToList();
+			List<ObservationItem> listItems=observationItems.ListItems.Where(x => x.IsTicked).OrderBy(x => x.SaveStep).ThenBy(x => x.Id).ToList();
 			ProcedureEntry? procedureEntry=null;
 			foreach(ObservationItem item in listItems) {
 				Procedure? procedure=null;
+				if(item.IsSetComplete) {
+					if(!SetComplete(item,patientData,result,out string error)) {
+						observationItems.SetSaveError(item.Id,error);
+						result.CountFailed++;
+						continue;
+					}
+					AddNoteLine(result,item,item.ProcNumPlanned);
+					ODException.SwallowAnyException(() => SecurityLogs.MakeLogEntry(EnumPermType.ProcEdit,observationItems.PatNum,GetLogText(item)));
+					observationItems.SetSaved(item.Id);
+					result.CountSaved++;
+					continue;
+				}
 				try {
 					if(item.Kind==ConditionKind.MissingTooth) {
 						ToothInitials.SetValue(observationItems.PatNum,item.ToothNum,ToothInitialType.Missing);
@@ -103,8 +141,12 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 					else if(!item.IsNoteOnly) {
 						procedureEntry??=new ProcedureEntry(patientData,listItems.Where(x => x.CodeNum!=0).Select(x => x.CodeNum),_provNum);
 						procedure=ObservationItems.CreateProcedure(item,ProcedureCodes.GetProcCode(item.CodeNum));
-						procedureEntry.Add(procedure,item.GetProcStatus(),_provNum,_date,item.Kind==ConditionKind.Finding ? item.Spoken.Words : "");
+						procedureEntry.Add(procedure,item.GetProcStatus(),_provNum,_date,item.Kind==ConditionKind.Finding ? item.Spoken.Words : "",
+							item.Kind==ConditionKind.PlannedTreatment ? item.PriorityDefNum : 0,item.Kind==ConditionKind.PlannedTreatment ? item.PrognosisDefNum : 0,_listTreatPlanNums);
 						result.ListProcNumsAdded.Add(procedure.ProcNum);
+						if(item.Kind==ConditionKind.PlannedTreatment) {
+							result.ListProcNumsTreatmentPlanned.Add(procedure.ProcNum);
+						}
 					}
 				}
 				catch(Exception ex) when(!(ex is OutOfMemoryException)) {
@@ -117,34 +159,45 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 					}
 					//It is on the chart: left in the list it would be added twice.
 					result.ListProcNumsAdded.Add(procedure.ProcNum);
+					if(item.Kind==ConditionKind.PlannedTreatment) {
+						result.ListProcNumsTreatmentPlanned.Add(procedure.ProcNum);
+					}
 					result.ListWarningTexts.Add(GetPlace(item)+": "+Lans.g("Dictation","added, but what follows an entry was not finished. Open the procedure and save it."));
 				}
-				if(item.Kind==ConditionKind.Finding) {
-					result.ListLines.Add(GetNoteLine(item,_numbering));
-				}
+				AddNoteLine(result,item,procedure?.ProcNum??0);
 				ODException.SwallowAnyException(() => SecurityLogs.MakeLogEntry(EnumPermType.ProcEdit,observationItems.PatNum,GetLogText(item)));
 				observationItems.SetSaved(item.Id);
 				result.CountSaved++;
 			}
-			if(result.ListProcNumsAdded.Count>0) {
+			if(result.ListProcNumsAdded.Count>0 || result.ListProcNumsSetComplete.Count>0) {
 				Signalods.SetInvalid(InvalidType.BillingList);
 			}
 			return result;
 		}
 
-		///<summary>The line of the visit's note for a finding: "#19 O: watch nineteen, incipient caries on the occlusal".</summary>
+		///<summary>The line of the visit's note for a finding: "#19 O: watch nineteen, incipient caries on the occlusal". Of dictated treatment, what was said of it, or "".</summary>
 		public static string GetNoteLine(ObservationItem item,ToothNumberingNomenclature numbering) {
+			if(item.IsDraftedTreatment) {
+				return GetTreatmentNoteLine(item,numbering);
+			}
 			string place=item.ToothNum=="" ? (item.Area=="" ? "" : item.Area+": ")
 				: "#"+Tooth.Display(item.ToothNum,numbering)+(item.Surfaces=="" ? "" : " "+Tooth.SurfTidyFromDbToDisplay(item.Surfaces,item.ToothNum))+": ";
 			return place+item.Spoken.Words;
 		}
 
 		private string GetPlace(ObservationItem item) {
+			if(item.IsDraftedTreatment) {
+				return GetTreatmentPlace(item,_numbering);
+			}
 			return item.ToothNum=="" ? (item.Area=="" ? Lans.g("Dictation","Mouth") : item.Area) : "#"+Tooth.Display(item.ToothNum,_numbering);
 		}
 
 		///<summary>Code, place and status; never what was said.</summary>
 		private string GetLogText(ObservationItem item) {
+			if(item.IsDraftedTreatment) {
+				return GetPlace(item)+", "+ProcedureCodes.GetStringProcCode(item.ProcedurePlanned?.CodeNum??item.CodeNum)+", "+item.GetProcStatus()+", "
+					+Lans.g("Dictation","entered from dictation.");
+			}
 			string what=item.Kind==ConditionKind.MissingTooth ? Lans.g("Dictation","marked missing")
 				: (item.CodeNum==0 ? Lans.g("Dictation","finding for the note") : ProcedureCodes.GetStringProcCode(item.CodeNum)+", "+item.GetProcStatus());
 			return GetPlace(item)+(item.Surfaces=="" || item.ToothNum=="" ? "" : " "+Tooth.SurfTidyFromDbToDisplay(item.Surfaces,item.ToothNum))+", "+what+", "
@@ -170,7 +223,7 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 				}
 			}
 
-			public void Add(Procedure procedure,ProcStat procStat,long provNum,DateTime date,string note) {
+			public void Add(Procedure procedure,ProcStat procStat,long provNum,DateTime date,string note,long priorityNum,long prognosisNum,IReadOnlyList<long> listTreatPlanNums) {
 				if(ProcedureCodes.AreAnyProcCodesHidden(procedure.CodeNum)) {
 					throw new ODException(Lans.g("Dictation","The code is in a hidden category."));
 				}
@@ -183,8 +236,8 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 				}
 				List<ClaimProc> listClaimProcs=new List<ClaimProc>();
 				List<ClaimProcHist> listClaimProcHistsLoop=new List<ClaimProcHist>();
-				if(!ChartModules.AddProcHelper(procedure,_listFees,_patientData,procStat,null,new List<TreatPlan>(),_listSubstitutionLinks,0,new List<long>(),ref listClaimProcs,
-					ref listClaimProcHistsLoop,diagnosisNum:0,prognosisNum:0,provNum:provNum,note:note))
+				if(!ChartModules.AddProcHelper(procedure,_listFees,_patientData,procStat,null,new List<TreatPlan>(),_listSubstitutionLinks,priorityNum,
+					listTreatPlanNums.ToList(),ref listClaimProcs,ref listClaimProcHistsLoop,diagnosisNum:0,prognosisNum:prognosisNum,provNum:provNum,note:note))
 				{
 					throw new ODException(Lans.g("Dictation","It could not be saved. Try again."));
 				}

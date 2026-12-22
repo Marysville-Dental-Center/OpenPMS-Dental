@@ -7,12 +7,13 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using OpenPmsDentalBusiness.Api.Speech;
 using OpenPmsDentalBusiness.Speech.Readers;
 
 namespace OpenPmsDentalBusiness.Speech.Charting {
 	///<summary>What is to be looked at before an item is added.</summary>
 	[Flags]
-	public enum ObservationMark {
+	public enum ObservationMark:long {
 		None=0,
 		///<summary>The reader doubts it (SpokenCondition.Doubts).</summary>
 		HeardDoubtfully=1,
@@ -42,10 +43,37 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 		CorrectedAfterEdit=8192,
 		///<summary>Adding it failed (ObservationItem.SaveError).</summary>
 		SaveFailed=16384,
+		//Of a drafted treatment only (SCRIBE-4; ObservationItems.Treatment.cs).
+		///<summary>The words it rests on are not in the dictation, or it gave none.</summary>
+		NotFoundInDictation=1L<<32,
+		///<summary>The draft asks something of it (ObservationItem.Question).</summary>
+		Question=1L<<33,
+		///<summary>Something in the draft was not valid and is not used (ObservationItem.Faults).</summary>
+		DraftNotValid=1L<<34,
+		///<summary>Teeth said as a range: a line for each.</summary>
+		TeethOfRange=1L<<35,
+		///<summary>The practice's AutoCodes decide the code, and it is not the draft's (ObservationItem.CodeNumDrafted).</summary>
+		CodeByAutoCodes=1L<<36,
+		///<summary>The code is of an Auto Code that has none for this tooth and these surfaces.</summary>
+		AutoCodesGiveNone=1L<<37,
+		///<summary>Said, and the code has no place for it: it is not saved.</summary>
+		PlaceNotKept=1L<<38,
+		///<summary>More than one unit, or not as many as are planned.</summary>
+		UnitsSaid=1L<<39,
+		///<summary>The same is planned already.</summary>
+		AlreadyPlanned=1L<<40,
+		///<summary>Said to be done, and several planned procedures match: which one?</summary>
+		SeveralPlanned=1L<<41,
+		///<summary>Said to be done, and what is planned there is another code or other surfaces.</summary>
+		OtherPlanned=1L<<42,
+		///<summary>Said to be done, and nothing planned matches: it is recorded as existing work.</summary>
+		NotPlanned=1L<<43,
+		///<summary>The planned procedure is on an appointment of another day, and that is the date it would be completed with.</summary>
+		OtherDate=1L<<44,
 	}
 
 	///<summary>One line of the list. Changed only through ObservationItems.</summary>
-	public sealed class ObservationItem {
+	public sealed partial class ObservationItem {
 		///<summary>SpokenCondition.Id.</summary>
 		public int Id { get; internal set; }
 		///<summary>As it was heard, with its words and their place in the text.</summary>
@@ -81,6 +109,9 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 		///<summary>False when it cannot be added as it is, whoever ticks it.</summary>
 		public bool CanSave {
 			get {
+				if(Draft!=null) {
+					return CanSaveDraft();
+				}
 				switch(Kind) {
 					case ConditionKind.MissingTooth:
 						return ToothNum!="";
@@ -92,9 +123,19 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 			}
 		}
 
-		///<summary>The status it is added with: EO, EC when it was done here, Cn for a finding.</summary>
+		///<summary>The status it is added with: EO, EC when it was done here, Cn for a finding; TP for treatment planned, C when a planned procedure is set complete.</summary>
 		public ProcStat GetProcStatus() {
+			if(Kind==ConditionKind.PlannedTreatment) {
+				return ProcStat.TP;
+			}
+			if(IsSetComplete) {
+				return ProcStat.C;
+			}
 			return Kind==ConditionKind.Finding ? ProcStat.Cn : (IsDoneHere ? ProcStat.EC : ProcStat.EO);
+		}
+
+		internal ObservationItem Copy() {
+			return (ObservationItem)MemberwiseClone();
 		}
 
 		public override string ToString() {
@@ -103,7 +144,7 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 	}
 
 	///<summary>What the checks need of the patient's chart, as it was when it was loaded.</summary>
-	public sealed class ChartFacts {
+	public sealed partial class ChartFacts {
 		///<summary>Missing or hidden (toothinitial), or extracted.</summary>
 		public HashSet<string> HashSetTeethMissing { get; }=new HashSet<string>(StringComparer.Ordinal);
 		///<summary>The permanent numbers in whose place the chart shows the primary tooth.</summary>
@@ -119,18 +160,21 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 			ListProcedures.AddRange((procedures??Enumerable.Empty<Procedure>())
 				.Where(x => x.ProcStatus==ProcStat.EO || x.ProcStatus==ProcStat.EC || x.ProcStatus==ProcStat.C || x.ProcStatus==ProcStat.Cn));
 			HashSetTeethMissing.UnionWith(ListProcedures.Where(x => x.ProcStatus!=ProcStat.Cn && !string.IsNullOrEmpty(x.ToothNum) && funcIsExtraction(x.CodeNum)).Select(x => x.ToothNum));
+			SetPlanned(procedures,funcIsExtraction);
 			Age=age;
 		}
 
 		///<summary>From the database.</summary>
 		public static ChartFacts Load(long patNum) {
 			Patient patient=Patients.GetPat(patNum);
-			return new ChartFacts(ToothInitials.GetPatientData(patNum),Procedures.Refresh(patNum),IsExtraction,patient==null ? 0 : patient.Age);
+			return new ChartFacts(ToothInitials.GetPatientData(patNum),Procedures.Refresh(patNum),IsExtraction,patient==null ? 0 : patient.Age) {
+				ListAppointments=Appointments.GetPatientData(patNum) };
 		}
 
 		///<summary>From the Chart's own data, already loaded.</summary>
 		public static ChartFacts FromPatientData(PatientData patientData) {
-			return new ChartFacts(patientData.ListToothInitials,patientData.ListProcedures,IsExtraction,patientData.Patient==null ? 0 : patientData.Patient.Age);
+			return new ChartFacts(patientData.ListToothInitials,patientData.ListProcedures,IsExtraction,patientData.Patient==null ? 0 : patientData.Patient.Age) {
+				ListAppointments=patientData.ListAppointments??new List<Appointment>() };
 		}
 
 		private static bool IsExtraction(long codeNum) {
@@ -139,7 +183,7 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 	}
 
 	///<summary>The list for one patient. Not thread safe: use it from the window's thread.</summary>
-	public sealed class ObservationItems {
+	public sealed partial class ObservationItems {
 		private const ObservationMark CODE_MARKS=ObservationMark.NoCode|ObservationMark.SeveralCodes|ObservationMark.CodeDoesNotFit|ObservationMark.OtherCodeSuggested;
 		private readonly ConditionCodes _conditionCodes;
 		private readonly List<ObservationItem> _listItems=new List<ObservationItem>();
@@ -267,6 +311,8 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 				return false;
 			}
 			item.MarksSeen=item.Marks;
+			item.IsUntickedByHand=!isTicked;
+			item.ProcNumSeen=item.ProcNumPlanned;
 			item.IsTicked=isTicked;
 			return true;
 		}
@@ -279,6 +325,7 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 			ObservationItem item=Edit(id);
 			item.ToothNum=toothNum;
 			item.Area="";
+			item.SetDraftPlace(new[] { toothNum },"");
 			Check();
 		}
 
@@ -286,6 +333,7 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 		public void SetSurfaces(int id,string surfaces) {
 			ObservationItem item=Edit(id);
 			item.Surfaces=(surfaces??"").ToUpperInvariant();
+			item.Faults&=~TreatmentDraftFault.Surfaces;
 			Check();
 		}
 
@@ -295,8 +343,9 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 			ObservationItem item=Edit(id);
 			item.CodeNum=codeNum;
 			item.CodeSource=WorkCodeSource.Picked;
+			SettleDraftCode(item);
 			Check();
-			if(!isRemembered || item.Kind!=ConditionKind.ExistingWork) {
+			if(!isRemembered || item.Kind!=ConditionKind.ExistingWork || item.WorkKey=="") {
 				return;
 			}
 			_conditionCodes.Remember(GetWorkFacts(item),codeNum);
@@ -307,6 +356,7 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 		public void SetDoneHere(int id,bool isDoneHere) {
 			ObservationItem item=Edit(id);
 			item.IsDoneHere=isDoneHere;
+			item.Faults&=~TreatmentDraftFault.DoneHere;
 			Check();
 		}
 
@@ -350,6 +400,7 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 			_listItems.Clear();
 			_listNotRead.Clear();
 			_listChangedAfterSaving.Clear();
+			ClearDrafts();
 		}
 
 		///<summary>The chart may have changed: another computer, or an entry by hand.</summary>
@@ -371,6 +422,7 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 		#region Saving
 		internal void SetSaved(int id) {
 			_hashSetIdsSaved.Add(id);
+			SetDraftSaved(Find(id));
 			_listItems.RemoveAll(x => x.Id==id);
 		}
 
@@ -391,12 +443,20 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 			for(int i=0;i<_listItems.Count;i++) {
 				ObservationItem item=_listItems[i];
 				ObservationMark marks=item.Marks&(ObservationMark.CorrectedAfterEdit|ObservationMark.SaveFailed);
+				if(item.Draft!=null) {
+					marks|=GetDraftMarks(item);
+				}
 				if(!item.IsEdited && item.Spoken.Doubts!=ConditionDoubt.None && item.Spoken.Doubts!=ConditionDoubt.PonticsNotSaid) {
 					marks|=ObservationMark.HeardDoubtfully;
 				}
-				marks|=CheckPlace(item,hashSetMissing);
-				if(item.Kind!=ConditionKind.MissingTooth) {
-					marks|=CheckCode(item,hashSetMissing.Contains(item.ToothNum));
+				if(item.IsDraftedTreatment) {
+					marks|=CheckTreatment(item,hashSetMissing,_listItems.Take(i));
+				}
+				else {
+					marks|=CheckPlace(item,hashSetMissing);
+					if(item.Kind!=ConditionKind.MissingTooth) {
+						marks|=CheckCode(item,hashSetMissing.Contains(item.ToothNum));
+					}
 				}
 				if(_listItems.Take(i).Any(x => IsSame(x,item))) {
 					marks|=ObservationMark.Repeat;
@@ -411,7 +471,7 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 				if(item.MarksSeen==null) {
 					item.IsTicked=marks==ObservationMark.None;
 				}
-				item.IsTicked&=item.CanSave;
+				item.IsTicked&=item.CanSave && !IsChargeToBeSeen(item);
 			}
 		}
 
@@ -511,6 +571,9 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 
 		///<summary>What the item is entered as: the code and the place, and nothing else yet. As the Chart does, only what the code's treatment area has a use for.</summary>
 		internal static Procedure CreateProcedure(ObservationItem item,ProcedureCode procedureCode) {
+			if(item.IsDraftedTreatment) {
+				return CreateTreatment(item,procedureCode);
+			}
 			Procedure procedure=new Procedure();
 			procedure.CodeNum=item.CodeNum;
 			procedure.ToothNum=item.ToothNum;
@@ -542,6 +605,9 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 
 		///<summary>The same thing of the same place. Two fillings of the same surfaces are the same place filled twice, whatever they are of.</summary>
 		private static bool IsSame(ObservationItem item,ObservationItem itemOther) {
+			if(item.IsDraftedTreatment || itemOther.IsDraftedTreatment) {
+				return IsSameTreatment(item,itemOther);
+			}
 			if(item.Kind!=itemOther.Kind || item.ToothNum!=itemOther.ToothNum || item.Area!=itemOther.Area || item.Surfaces!=itemOther.Surfaces) {
 				return false;
 			}
@@ -556,6 +622,9 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 			if(procedureCode==null) {
 				return false;
 			}
+			if(item.IsDraftedTreatment) {
+				return IsTreatmentOnChart(item,procedureCode,_chartFacts);
+			}
 			string surfaces=GetSurf(item,procedureCode);
 			return _chartFacts.ListProcedures.Exists(x => x.CodeNum==item.CodeNum && (x.ToothNum??"")==item.ToothNum && AreSameLetters(x.Surf??"",surfaces)
 				&& (x.ProcStatus==ProcStat.Cn)==(item.Kind==ConditionKind.Finding));
@@ -568,6 +637,13 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 
 		///<summary>What each mark of an item says, in the order to show them.</summary>
 		public List<string> GetMarkTexts(ObservationItem item,ToothNumberingNomenclature numbering) {
+			if(item.Draft!=null) {
+				return GetDraftMarkTexts(item,numbering);
+			}
+			return GetSpokenMarkTexts(item,numbering);
+		}
+
+		private List<string> GetSpokenMarkTexts(ObservationItem item,ToothNumberingNomenclature numbering) {
 			string tooth=Tooth.Display(item.ToothNum,numbering);
 			string work=WorkWords.Find(item.WorkKey)?.Name??"";
 			List<(ObservationMark Mark,string Text)> listTexts=new List<(ObservationMark,string)> {

@@ -110,11 +110,11 @@ namespace FB2Tests {
 			return control.Controls.Cast<Control>().SelectMany(x => GetAll(x).Prepend(x));
 		}
 
-		private static T GetField<T>(ControlChart controlChart,string name) {
+		internal static T GetField<T>(ControlChart controlChart,string name) {
 			return (T)typeof(ControlChart).GetField(name,BindingFlags.Instance|BindingFlags.NonPublic)!.GetValue(controlChart)!;
 		}
 
-		private static void Call(ControlChart controlChart,string method,params object?[] arrayArgs) {
+		internal static void Call(ControlChart controlChart,string method,params object?[] arrayArgs) {
 			try {
 				typeof(ControlChart).GetMethod(method,BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(controlChart,arrayArgs);
 			}
@@ -124,7 +124,7 @@ namespace FB2Tests {
 		}
 
 		///<summary>The Chart module of the patient, filled as the program fills it.</summary>
-		private static void RunChart(long patNum,Action<ControlChart> action) {
+		internal static void RunChart(long patNum,Action<ControlChart> action) {
 			FormOpenDental formOpenDental=(FormOpenDental)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(FormOpenDental));
 			FieldInfo fieldInfoSingleton=typeof(FormOpenDental).GetField("_formOpenDentalSingleton",BindingFlags.Static|BindingFlags.NonPublic|BindingFlags.Public)!;
 			object? formOpenDentalBefore=fieldInfoSingleton.GetValue(null);
@@ -153,7 +153,7 @@ namespace FB2Tests {
 		}
 
 		///<summary>Presses the quick button of the code with the status, the teeth and the surfaces chosen.</summary>
-		private static void Press(ControlChart controlChart,string procCode,ProcStat procStat,string surfaces,params string[] arrayTeeth) {
+		internal static void Press(ControlChart controlChart,string procCode,ProcStat procStat,string surfaces,params string[] arrayTeeth) {
 			typeof(ControlChart).GetField("_procStatNew",BindingFlags.Instance|BindingFlags.NonPublic)!.SetValue(controlChart,procStat);
 			Select(controlChart,arrayTeeth);
 			GetField<Control>(controlChart,"textSurf").Text=surfaces;
