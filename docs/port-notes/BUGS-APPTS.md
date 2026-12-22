@@ -65,7 +65,39 @@ None.
 ## Tests run
 
 Taken out again (from copies of the files), the fixes made 23 of the 88 tests of `M2APPTTests` fail: 9 of `BugsWiringTests` and 14 of `M2ApptDbTests.Bugs.cs`,
-which cover bugs 1 to 4, 7, 11 to 13, 16, 18 to 20 and 22 to 28. The gate's counts follow.
+which cover bugs 1 to 4, 7, 11 to 13, 16, 18 to 20 and 22 to 28. 
+
+The gate (full build with analyzers, then the suites), on this branch:
+
+| Suite | Passed | Skipped | Failed |
+|---|---|---|---|
+| M2APPTTests | 88 | 0 | 0 |
+| ApptTests | 76 | 0 | 0 |
+| BAPPTTests | 61 | 0 | 0 |
+| P262ApptTests | 16 | 0 | 0 |
+| FB2Tests | 348 | 2 | 0 |
+| BDBMTests | 30 | 0 | 0 |
+| MaintenanceTests | 127 | 0 | 0 |
+| M2MISCTests | 98 | 0 | 0 |
+| BSHELLTests | 91 | 0 | 0 |
+| InventoryTests | 87 | 0 | 0 |
+| S3aM1Tests | 68 | 0 | 0 |
+| OpenPmsApiTests | 1673 | 24 | 0 |
+| BPAYTests | 77 | 0 | 0 |
+| BPROCTests | 43 | 0 | 0 |
+| GroupNoteTests | 54 | 0 | 0 |
+| MiddleTierMockTests | 152 | 0 | 0 |
+| MiddleTierHostTests | 22 | 0 | 0 |
+| UiRefreshTests | 476 | 114 | 0 |
+| WindowChecksTests | 31 | 48 | 0 |
+| ProjectFileTests | 171 | 1 | 0 |
+| NoHqTests | 147 | 0 | 0 |
+| FormatParityTests | 21 | 0 | 0 |
+| UnitTests | 1719 | 3 | 2 |
+
+The two failures of `UnitTests` were `Schedules_CopyBlockouts_SingleDayRepeat10DaysOverlapExists` and `Schedules_CopyBlockouts_WeekRepeat3OverlapExists`: Open Dental's own tests, which expected the
+blockouts before the overlap to be left in place, the behaviour bug 12 removes. They now expect that only the blockout already there remains.
+Built and run again after that change: UnitTests 1721 passed, 3 skipped, 0 failed; M2APPTTests 88 passed; NoHqTests 147 passed.
 
 ## Proposed release notes
 
