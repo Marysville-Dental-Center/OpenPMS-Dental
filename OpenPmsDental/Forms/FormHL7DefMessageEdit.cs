@@ -98,6 +98,10 @@ namespace OpenPmsDental {
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete Message?")) {
 				return;
 			}
+			if(HL7DefMessageCur.IsNew) {//nothing was saved yet
+				DialogResult=DialogResult.Cancel;
+				return;
+			}
 			for(int s=0;s<HL7DefMessageCur.ListHL7DefSegments.Count;s++) {
 				for(int f=0;f<HL7DefMessageCur.ListHL7DefSegments[s].hl7DefFields.Count;f++) {
 					HL7DefFields.Delete(HL7DefMessageCur.ListHL7DefSegments[s].hl7DefFields[f].HL7DefFieldNum);
@@ -129,7 +133,7 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please fix data entry error first.");
 				return;
 			}
-			if(HL7DefMessageCur.ListHL7DefSegments[0].SegmentName!=SegmentNameHL7.MSH) {
+			if(!HL7DefMessages.IsFirstSegmentHeader(HL7DefMessageCur)) {
 				MsgBox.Show(this,"The first segment in any message must be the MSH - Message Header segment.");
 				return;
 			}

@@ -2372,7 +2372,7 @@ namespace OpenPmsDentalBusiness{
 			}
 			if(ProcedureCodes.IsValidCode("33132")) {
 				command="INSERT INTO autocodeitem (AutoCodeNum,CodeNum) VALUES ("+POut.Long(autoCodeNum)+","
-					+ProcedureCodes.GetCodeNum("33112")+")";
+					+ProcedureCodes.GetCodeNum("33132")+")";
 				autoCodeItemNum=Db.NonQ(command,true);
 				command="INSERT INTO autocodecond (AutoCodeItemNum,Cond) VALUES ("+POut.Long(autoCodeItemNum)+","
 					+POut.Long((int)AutoCondition.Molar)+")";

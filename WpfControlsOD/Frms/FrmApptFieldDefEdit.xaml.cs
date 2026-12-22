@@ -88,27 +88,40 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(string.IsNullOrWhiteSpace(textName.Text)) {
+				MsgBox.Show(this,"Please enter a field name.");
+				return;
+			}
 			if(_fieldNameOld!=textName.Text) {
 				if(ApptFieldDefs.GetExists(x => x.FieldName==textName.Text)) {
 					MsgBox.Show(this,"Field name currently being used.");
 					return;
 				}
 			}
-			ApptFieldDef.FieldName=textName.Text;
-			ApptFieldDef.FieldType=(ApptFieldType)comboFieldType.SelectedIndex;
-			if(ApptFieldDef.FieldType==ApptFieldType.PickList) {
+			//A copy: ApptFieldDef is the row in the list behind this window, and a refused name left in it would be taken for the stored one next time.
+			ApptFieldDef apptFieldDef=ApptFieldDef.Clone();
+			apptFieldDef.FieldName=textName.Text;
+			apptFieldDef.FieldType=(ApptFieldType)comboFieldType.SelectedIndex;
+			if(apptFieldDef.FieldType==ApptFieldType.PickList) {
 			  if(textPickList.Text=="") {
 			    MsgBox.Show(this,"List cannot be blank.");
 			    return;
 			  }
-			  ApptFieldDef.PickList=textPickList.Text;
+			  apptFieldDef.PickList=textPickList.Text;
 			}
-			if(IsNew) {
-			  ApptFieldDefs.Insert(ApptFieldDef);
+			try {
+				if(IsNew) {
+				  ApptFieldDefs.Insert(apptFieldDef);
+				}
+				else {
+				  ApptFieldDefs.Update(apptFieldDef,_fieldNameOld);
+				}
 			}
-			else {
-			  ApptFieldDefs.Update(ApptFieldDef,_fieldNameOld);
+			catch(ApplicationException ex) {//another field has the name in the database, where case makes no difference
+				MessageBox.Show(ex.Message);
+				return;
 			}
+			ApptFieldDef=apptFieldDef;
 			ApptFieldDefs.RefreshCache();
 			IsDialogOK=true;
 		}

@@ -465,6 +465,53 @@ namespace OpenPmsDentalBusiness {
 			return (programProperty==null ? "" : programProperty.PropertyValue);
 		}
 
+		///<summary>Whether the generic property window shows the value decrypted and stores it encrypted: every property named a password, and any other
+		///whose stored value is encrypted (a masked key or token), which would otherwise be shown as stored and saved back as plain text.</summary>
+		public static bool IsStoredEncrypted(ProgramProperty programProperty) {
+			Meth.NoCheckMiddleTierRole();
+			return programProperty.PropertyDesc.Contains("Password") || Secrets.IsEncrypted(programProperty.PropertyValue);
+		}
+
+		///<summary>X-Charge setup: puts the plain Auth Key of every clinic in the list the window works on. A plain one Open Dental stored is kept as it
+		///is, and so is one that cannot be decrypted.</summary>
+		public static void DecryptXChargeAuthKeys(List<ProgramProperty> listProgramProperties) {
+			Meth.NoCheckMiddleTierRole();
+			for(int i=0;i<listProgramProperties.Count;i++) {
+				if(listProgramProperties[i].PropertyDesc!=XCHARGE_AUTH_KEY) {
+					continue;
+				}
+				VendorDirect.SecretReadResult secretReadResult=VendorDirect.SecretValue.Read(listProgramProperties[i].PropertyValue,
+					VendorDirect.LegacyPolicy.AcceptPlaintext);
+				if(secretReadResult.Status==VendorDirect.SecretReadStatus.Ok) {
+					listProgramProperties[i].PropertyValue=secretReadResult.PlainText;
+				}
+			}
+		}
+
+		///<summary>X-Charge setup, before the list is saved: encrypts every Auth Key (osd1$, as GetXWebCreds reads it) and masks it. False when one cannot
+		///be encrypted: then nothing may be saved.</summary>
+		public static bool TryEncryptXChargeAuthKeys(List<ProgramProperty> listProgramProperties) {
+			Meth.NoCheckMiddleTierRole();
+			for(int i=0;i<listProgramProperties.Count;i++) {
+				if(listProgramProperties[i].PropertyDesc!=XCHARGE_AUTH_KEY) {
+					continue;
+				}
+				listProgramProperties[i].IsMasked=true;
+				if(VendorDirect.SecretValue.Read(listProgramProperties[i].PropertyValue,VendorDirect.LegacyPolicy.AcceptPlaintext).Status
+					!=VendorDirect.SecretReadStatus.Legacy)
+				{
+					continue;//blank, or already encrypted
+				}
+				if(!VendorDirect.SecretValue.Protect(listProgramProperties[i].PropertyValue,out string stored)) {
+					return false;
+				}
+				listProgramProperties[i].PropertyValue=stored;
+			}
+			return true;
+		}
+
+		private const string XCHARGE_AUTH_KEY="AuthKey";
+
 		///<summary>This will insert or update a local path override property for the specified programNum.</summary>
 		public static void InsertOrUpdateLocalOverridePath(long programNum,string newPath) {
 			Meth.NoCheckMiddleTierRole();

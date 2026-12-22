@@ -44,10 +44,7 @@ namespace OpenPmsDental {
 					comboClinic.Items.Add(listClinics[i].Abbr);
 					_listClinicNumsUser.Add(listClinics[i].ClinicNum);
 					if(Clinics.ClinicNum==listClinics[i].ClinicNum) {
-						comboClinic.SelectedIndex=i;
-						if(!Security.CurUser.ClinicIsRestricted) {
-							comboClinic.SelectedIndex++;//increment the SelectedIndex to account for 'Headquarters' in the list at position 0 if the user is not restricted.
-						}
+						comboClinic.SelectedIndex=i+1;//'Headquarters' is in the list at position 0, whether or not the user is restricted to clinics
 						_clinicNum=_listClinicNumsUser[comboClinic.SelectedIndex];
 					}
 				}
@@ -95,7 +92,9 @@ namespace OpenPmsDental {
 			}
 			checkEnabled.Checked=_program.Enabled;
 			textPath.Text=_program.Path;
-			textButtonText.Text=listToolButItems[0].ButtonText;
+			if(listToolButItems.Count>0) {//none when every tool bar was unticked
+				textButtonText.Text=listToolButItems[0].ButtonText;
+			}
 			pictureBox.Image=PIn.Bitmap(_program.ButtonImage);
 			ProgramProperty programProperty=_listProgramProperties.Find(x=>x.ClinicNum==_clinicNum && x.PropertyDesc==XDR.PropertyDescs.LocationID);
 			if(programProperty!=null) {

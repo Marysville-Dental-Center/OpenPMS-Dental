@@ -95,6 +95,26 @@ namespace OpenPmsDentalBusiness {
 			return Crud.PatFieldDefCrud.Insert(patFieldDef);
 		}
 
+		///<summary>Why a patient field cannot have this name, or "". patFieldDefNum is the field's own number. Names are compared without case, as the
+		///database does when it finds patients' values by field name: two fields that differ only in case would share their values.</summary>
+		public static string GetNameProblem(string fieldName,long patFieldDefNum) {
+			Meth.NoCheckMiddleTierRole();
+			if(string.IsNullOrWhiteSpace(fieldName)) {
+				return "Please enter a field name.";
+			}
+			if(GetExists(x => x.PatFieldDefNum!=patFieldDefNum && string.Equals(x.FieldName,fieldName,StringComparison.OrdinalIgnoreCase))) {
+				return "Field name currently being used.";
+			}
+			return "";
+		}
+
+		///<summary>True for the last field shown of one of the CareCredit types: CareCredit needs one of each, so it cannot be deleted.</summary>
+		public static bool IsLastOfCareCreditType(PatFieldDef patFieldDef) {
+			Meth.NoCheckMiddleTierRole();
+			return GetListPatFieldTypesCareCredit().Contains(patFieldDef.FieldType)
+				&& !GetDeepCopy(isShort:true).Exists(x => x.PatFieldDefNum!=patFieldDef.PatFieldDefNum && x.FieldType==patFieldDef.FieldType);
+		}
+
 		///<summary>Surround with try/catch, because it will throw an exception if any patient is using this def.</summary>
 		public static void Delete(PatFieldDef patFieldDef) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {

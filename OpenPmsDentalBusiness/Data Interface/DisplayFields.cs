@@ -82,6 +82,18 @@ namespace OpenPmsDentalBusiness {
 			Crud.DisplayFieldCrud.Update(displayField);
 		}
 
+		///<summary>A super family column shows a patient field by its name (Description, InternalName blank), so it follows the field's rename. True when
+		///there was such a column.</summary>
+		public static bool RenamePatField(string fieldNameNew,string fieldNameOld) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetBool(MethodBase.GetCurrentMethod(),fieldNameNew,fieldNameOld);
+			}
+			string command="UPDATE displayfield SET Description='"+POut.String(fieldNameNew)+"' "
+				+"WHERE Category="+POut.Int((int)DisplayFieldCategory.SuperFamilyGridCols)+" AND InternalName='' "
+				+"AND Description='"+POut.String(fieldNameOld)+"'";
+			return Db.NonQ(command)>0;
+		}
+
 		///<summary></summary>
 		public static void Delete(long displayFieldNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {

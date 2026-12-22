@@ -54,13 +54,13 @@ namespace OpenPmsDental{
 				}
 			}
 			if(needsUpdate) {
-				ApptFieldDefs.Sync(_listApptFieldDefs.ToList());//Some of the ItemOrders were incorrect. Creating shallow copy of list because Sync() reorders list on primary key.
+				ApptFieldDefs.UpdateItemOrders(_listApptFieldDefs);//Some of the ItemOrders were incorrect.
 			}
 		}
 
 		private void menuItemSetup_Click(object sender,EventArgs e) {
-			ApptFieldDefs.Sync(_listApptFieldDefs);//Must sync and refresh in case new fields were added
-			ApptFieldDefs.RefreshCache();
+			ApptFieldDefs.UpdateItemOrders(_listApptFieldDefs);
+			ApptFieldDefs.RefreshCache();//Must refresh in case new fields were added
 			using FormFieldDefLink formFieldDefLink=new FormFieldDefLink(FieldLocations.AppointmentEdit);
 			formFieldDefLink.ShowDialog();
 			FillListMain();
@@ -134,7 +134,7 @@ namespace OpenPmsDental{
 		}
 
 		private void FormApptFieldDefs_FormClosing_1(object sender,FormClosingEventArgs e) {
-			ApptFieldDefs.Sync(_listApptFieldDefs);
+			ApptFieldDefs.UpdateItemOrders(_listApptFieldDefs);
 			DataValid.SetInvalid(InvalidType.PatFields);
 			DataValid.SetInvalid(InvalidType.Views);
 		}

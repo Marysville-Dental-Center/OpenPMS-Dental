@@ -131,13 +131,19 @@ namespace OpenPmsDentalBusiness{
 			Db.NonQ(command);
 		}
 
-		public static bool Sync(List<ApptFieldDef> listApptFieldDefsNew) {
+		///<summary>Saves the order of the fields in the list, and nothing else: each field is added, changed and deleted by its own window, so a list read
+		///earlier never undoes what another computer did meanwhile. Returns true if any changed.</summary>
+		public static bool UpdateItemOrders(List<ApptFieldDef> listApptFieldDefs) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetBool(MethodBase.GetCurrentMethod(),listApptFieldDefsNew);
+				return Meth.GetBool(MethodBase.GetCurrentMethod(),listApptFieldDefs);
 			}
-			string command="SELECT * FROM apptfielddef";
-			List<ApptFieldDef> listApptFieldDefsDB=Crud.ApptFieldDefCrud.SelectMany(command);
-			return Crud.ApptFieldDefCrud.Sync(listApptFieldDefsNew,listApptFieldDefsDB);
+			bool isChanged=false;
+			for(int i=0;i<listApptFieldDefs.Count;i++) {
+				string command="UPDATE apptfielddef SET ItemOrder="+POut.Int(listApptFieldDefs[i].ItemOrder)
+					+" WHERE ApptFieldDefNum="+POut.Long(listApptFieldDefs[i].ApptFieldDefNum)+" AND ItemOrder!="+POut.Int(listApptFieldDefs[i].ItemOrder);
+				isChanged|=Db.NonQ(command)>0;
+			}
+			return isChanged;
 		}
 		
 		/*

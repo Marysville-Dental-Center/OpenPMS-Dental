@@ -58,6 +58,7 @@ namespace OpenPmsDental{
 			textPath.Text=_program.Path;
 			textOverride.Text=ProgramProperties.GetLocalPathOverrideForProgram(_program.ProgramNum);
 			_listProgramProperties=ProgramProperties.GetForProgram(_program.ProgramNum);
+			ProgramProperties.DecryptXChargeAuthKeys(_listProgramProperties);//plain while this window is open, so clinics can be compared with Headquarters
 			for(int i=0;i<_listProgramProperties.Count;i++) {
 				if(_listProgramProperties[i].IsHighSecurity) {
 					_listProgramProperties[i].TagOD=_listProgramProperties[i].PropertyValue;
@@ -83,9 +84,7 @@ namespace OpenPmsDental{
 				textPassword.UseSystemPasswordChar=true;
 			}
 			textPassword.Text=password;
-			//AuthKey had previously been stored as obfuscated text (prior to 16.2). 
-			//The XWeb feature was not publicly available for any of these versions so it safe to remove that restriction.
-			//It was determined that storing in plain-text is good enough as the obfuscation wasn't really making the key any more secure.
+			//Stored encrypted once saved here; a plain one Open Dental stored is still read. The list holds it plain while this window is open.
 			textAuthKey.Text=ProgramProperties.GetPropValFromList(_listProgramProperties,"AuthKey",clinicNum);
 			//PaymentType ComboBox
 			string payTypeDefNum=ProgramProperties.GetPropValFromList(_listProgramProperties,"PaymentType",clinicNum);
@@ -526,6 +525,12 @@ namespace OpenPmsDental{
 			#endregion Validate PaymentTypes For All Clinics
 			#endregion Validation and Update Local List
 			#region Save
+			//Said before the Auth Keys are encrypted below, so the same key encrypted for the first time is not logged as altered.
+			List<ProgramProperty> listProgramPropertiesAltered=_listProgramProperties.FindAll(x => x.IsHighSecurity && x.PropertyValue!=x.TagOD.ToString());
+			if(!ProgramProperties.TryEncryptXChargeAuthKeys(_listProgramProperties)) {
+				MsgBox.Show(this,"The Auth Key could not be encrypted, so nothing was saved. Try again.");
+				return;
+			}
 			if(_program.Enabled!=checkEnabled.Checked || _program.Path!=textPath.Text.Trim()) {//update the program if the IsEnabled flag or Path has changed
 				_program.Enabled=checkEnabled.Checked;
 				_program.Path=textPath.Text.Trim();
@@ -548,21 +553,19 @@ namespace OpenPmsDental{
 				}
 			}
 			#endregion Save
-			for(int i=0;i<_listProgramProperties.Count;i++) {
-				if(_listProgramProperties[i].IsHighSecurity && _listProgramProperties[i].PropertyValue!=_listProgramProperties[i].TagOD.ToString()){
-					StringBuilder stringBuilderLogText=new StringBuilder();
-					stringBuilderLogText.Append(_program.ProgDesc+"'s "+_listProgramProperties[i].PropertyDesc);
-					if(PrefC.HasClinicsEnabled) {
-						if(_listProgramProperties[i].ClinicNum==0) {
-							stringBuilderLogText.Append(" for Headquarters");
-						}
-						else {
-							stringBuilderLogText.Append(" for clinic "+_listProgramProperties[i].ClinicNum);
-						}					
+			for(int i=0;i<listProgramPropertiesAltered.Count;i++) {
+				StringBuilder stringBuilderLogText=new StringBuilder();
+				stringBuilderLogText.Append(_program.ProgDesc+"'s "+listProgramPropertiesAltered[i].PropertyDesc);
+				if(PrefC.HasClinicsEnabled) {
+					if(listProgramPropertiesAltered[i].ClinicNum==0) {
+						stringBuilderLogText.Append(" for Headquarters");
 					}
-					stringBuilderLogText.Append(" was altered.");
-					SecurityLogs.MakeLogEntry(EnumPermType.ManageHighSecurityProgProperties,0,stringBuilderLogText.ToString(),_program.ProgramNum,DateTime.Now);
+					else {
+						stringBuilderLogText.Append(" for clinic "+listProgramPropertiesAltered[i].ClinicNum);
+					}
 				}
+				stringBuilderLogText.Append(" was altered.");
+				SecurityLogs.MakeLogEntry(EnumPermType.ManageHighSecurityProgProperties,0,stringBuilderLogText.ToString(),_program.ProgramNum,DateTime.Now);
 			}
 			DataValid.SetInvalid(InvalidType.Programs);
 			//OS-BILLING: the program's copy is saved, for the charges at the desk; the OpenPMS API's copy, for the recurring charges (through X-Web),

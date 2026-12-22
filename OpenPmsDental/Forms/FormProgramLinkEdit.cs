@@ -44,7 +44,10 @@ namespace OpenPmsDental{
 				//user not allowed to delete program links that we include, only their own.
 				butDelete.Enabled=false;
 			}
-			_pathOverrideOld=ProgramProperties.GetLocalPathOverrideForProgram(ProgramCur.ProgramNum);
+			_pathOverrideOld="";
+			if(!IsNew) {
+				_pathOverrideOld=ProgramProperties.GetLocalPathOverrideForProgram(ProgramCur.ProgramNum);
+			}
 			textOverride.Text=_pathOverrideOld;
 			OpenPmsDentalBusiness.Pearl.PearlLog.EnsureLogLevelProperty(ProgramCur);//V-PEARL2: Pearl's "Log Level" row, inserted if missing. Other programs: no-op.
 			_isPdmp=PDMP.IsPdmpProgram(ProgramCur);
@@ -375,7 +378,7 @@ namespace OpenPmsDental{
 			if(!ProgramProperties.CanEditProperties(new List<ProgramProperty>() { programProperty },false)) {
 				return;
 			}
-			bool propIsPassword=programProperty.PropertyDesc.Contains("Password");//We encrypt all passwords now, so just check for "Password" keyword.
+			bool propIsPassword=ProgramProperties.IsStoredEncrypted(programProperty);
 			ProgramProperty programPropertyOld=programProperty.Copy();
 			if(_isPdmp && propIsPassword && SecretValue.Read(programProperty.PropertyValue,LegacyPolicy.RejectPlaintext).NeedsReentry) {
 				programProperty.PropertyValue="";//A value another program saved can't be shown or reused. The user types the password again.
@@ -476,10 +479,6 @@ namespace OpenPmsDental{
 				ProgramCur.Enabled=false;
 			}
 			ProgramCur.Path=textPath.Text;
-			if(_pathOverrideOld!=textOverride.Text) {
-				ProgramProperties.InsertOrUpdateLocalOverridePath(ProgramCur.ProgramNum,textOverride.Text);
-				ProgramProperties.RefreshCache();
-			}
 			ProgramCur.CommandLine=textCommandLine.Text;
 			ProgramCur.PluginDllName=textPluginDllName.Text;
 			ProgramCur.Note=textNote.Text;
@@ -489,6 +488,10 @@ namespace OpenPmsDental{
 			}
 			else{
 				Programs.Update(ProgramCur);
+			}
+			if(_pathOverrideOld!=textOverride.Text) {//after a new link is inserted: its path override needs its number
+				ProgramProperties.InsertOrUpdateLocalOverridePath(ProgramCur.ProgramNum,textOverride.Text);
+				ProgramProperties.RefreshCache();
 			}
 			ToolButItems.DeleteAllForProgram(ProgramCur.ProgramNum);
 			//then add one toolButItem for each highlighted row in listbox

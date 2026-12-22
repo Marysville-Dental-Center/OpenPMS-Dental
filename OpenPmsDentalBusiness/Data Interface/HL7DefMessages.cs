@@ -92,6 +92,13 @@ namespace OpenPmsDentalBusiness{
 				return listHL7DefMessages;
 		}
 
+		///<summary>Whether the message can be saved: its first segment is the message header (MSH). False for one without segments.</summary>
+		public static bool IsFirstSegmentHeader(HL7DefMessage hL7DefMessage) {
+			Meth.NoCheckMiddleTierRole();
+			return hL7DefMessage.ListHL7DefSegments!=null && hL7DefMessage.ListHL7DefSegments.Count>0
+				&& hL7DefMessage.ListHL7DefSegments[0].SegmentName==SegmentNameHL7.MSH;
+		}
+
 		///<summary></summary>
 		public static long Insert(HL7DefMessage hL7DefMessage) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {

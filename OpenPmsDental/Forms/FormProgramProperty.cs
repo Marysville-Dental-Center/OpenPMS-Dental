@@ -36,21 +36,27 @@ namespace OpenPmsDental{
 					textValue.Text=decryptedText;
 				}
 				checkIsHighSecurity.Visible=true;
-				checkIsHighSecurity.Checked=ProgramPopertyCur.IsHighSecurity;
 			}
 			else {
 				textValue.Text=ProgramPopertyCur.PropertyValue;
 			}
+			//Also when the box is not shown: Save writes it, and an unticked hidden box took the high security off the property.
+			checkIsHighSecurity.Checked=ProgramPopertyCur.IsHighSecurity;
 			ProgramPopertyCur.TagOD=textValue.Text;
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
 			string progName=Programs.GetProgram(ProgramPopertyCur.ProgramNum).ProgName;
-			ProgramPopertyCur.PropertyValue=textValue.Text;
 			if(_isPassword) {
 				string encryptedText;
-				Secrets.Encrypt(ProgramPopertyCur.PropertyValue,out encryptedText);
+				if(!Secrets.Encrypt(textValue.Text,out encryptedText)) {
+					MsgBox.Show(this,"The value could not be encrypted, so nothing was saved. Try again.");
+					return;
+				}
 				ProgramPopertyCur.PropertyValue=encryptedText;
+			}
+			else {
+				ProgramPopertyCur.PropertyValue=textValue.Text;
 			}
 			if(ProgramPopertyCur.IsHighSecurity!=checkIsHighSecurity.Checked) {
 				SecurityLogs.MakeLogEntry(EnumPermType.ManageHighSecurityProgProperties,0,$"Security level for {progName}'s {ProgramPopertyCur.PropertyDesc} was altered.",ProgramPopertyCur.ProgramNum,DateTime.Now);

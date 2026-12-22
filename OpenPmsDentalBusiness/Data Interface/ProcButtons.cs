@@ -805,7 +805,7 @@ namespace OpenPmsDentalBusiness{
 			string command;
 			//Restorative - Category 299
 			autoCodeNum=AutoCodes.GetNumFromDescript("Composite");
-			autoCodeNum2=AutoCodes.GetNumFromDescript("Amalgam- Non Bonded");
+			autoCodeNum2=AutoCodes.GetNumFromDescript("Amalgam Non-Bonded");//as AutoCodes.SetToDefault names it
 			if(autoCodeNum!=0 || autoCodeNum2!=0 || ProcedureCodes.IsValidCode("13409") || ProcedureCodes.IsValidCode("16511")) { 
 				command="INSERT INTO definition (Category,ItemOrder,ItemName,ItemValue,ItemColor,IsHidden) "
 					+"VALUES (26,3,'Restorative','',0,0)";
@@ -1447,7 +1447,7 @@ namespace OpenPmsDentalBusiness{
 						+POut.Long(category)+@",'')";
 					procButtonNum=Db.NonQ(command,true);
 					command="INSERT INTO procbuttonitem (ProcButtonNum,CodeNum,AutoCodeNum) VALUES ("+POut.Long(procButtonNum)
-							+","+ProcedureCodes.GetCodeNum("79601")+",0)";
+							+","+ProcedureCodes.GetCodeNum("79602")+",0)";
 					Db.NonQ(command);
 				}
 			}

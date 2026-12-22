@@ -92,6 +92,23 @@ namespace OpenPmsDentalBusiness{
 			return listHL7DefSegments;
 		}
 
+		///<summary>Why a message header segment (MSH at order 0) cannot be saved with its fields as they are, or "". A new segment has no fields yet.</summary>
+		public static string GetHeaderProblem(HL7DefSegment hL7DefSegment) {
+			Meth.NoCheckMiddleTierRole();
+			if(hL7DefSegment.ItemOrder!=0 || hL7DefSegment.SegmentName!=SegmentNameHL7.MSH || hL7DefSegment.hl7DefFields==null) {
+				return "";
+			}
+			for(int i=0;i<hL7DefSegment.hl7DefFields.Count;i++) {
+				if(hL7DefSegment.hl7DefFields[i].FieldName=="separators^~\\&" && hL7DefSegment.hl7DefFields[i].OrdinalPos!=1) {//we force the separators^~\\& to be in field 1 of the message header segment or we will not know how to split the messageType field (usually messageType^eventType, but the '^' is defined in the separator segment) to get the message type
+					return "The separators^~\\& field must be in position 1 of the message header segment.";
+				}
+				if(hL7DefSegment.hl7DefFields[i].FieldName=="messageType" && hL7DefSegment.hl7DefFields[i].OrdinalPos!=8) {//we force messageType to be in field 8 of the message header segment or we will not be able to retrieve a definition for this type of message when processing
+					return "The messageType field must be in position 8 of the message header segment.";
+				}
+			}
+			return "";
+		}
+
 		///<summary></summary>
 		public static long Insert(HL7DefSegment hL7DefSegment) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {

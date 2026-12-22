@@ -198,7 +198,7 @@ namespace OpenPmsDentalBusiness{
 			if(ProcedureCodes.IsValidCode("D2331")) {
 				InsertNewProcQuickButton("ML","D2331","ML",5,2,false);
 			}
-			if(ProcedureCodes.IsValidCode("D2150") || ProcedureCodes.IsValidCode("D2160") || ProcedureCodes.IsValidCode("D2140") || ProcedureCodes.IsValidCode("D21615")) {
+			if(ProcedureCodes.IsValidCode("D2150") || ProcedureCodes.IsValidCode("D2160") || ProcedureCodes.IsValidCode("D2140") || ProcedureCodes.IsValidCode("D2161")) {
 				InsertNewProcQuickButton("Amalgam","","",7,0,true);
 			}
 			if(ProcedureCodes.IsValidCode("D2150")) {

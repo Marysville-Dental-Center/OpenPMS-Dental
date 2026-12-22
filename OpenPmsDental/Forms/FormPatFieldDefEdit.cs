@@ -68,15 +68,8 @@ namespace OpenPmsDental {
 				DialogResult=DialogResult.Cancel;
 				return;
 			}
-			bool canDelete=true;
 			//if deleting CareCredit type and it will leave 0 of that CareCredit type, don't allow.
-			for(int i=0;i<_listPatFieldTypesCareCredit.Count;i++) {
-				if(PatFieldDefCur.FieldType==_listPatFieldTypesCareCredit[i] && PatFieldDefs.GetDeepCopy(isShort:true)
-					.Exists(x => x.PatFieldDefNum!=PatFieldDefCur.PatFieldDefNum && x.FieldType==_listPatFieldTypesCareCredit[i])) {
-					canDelete=false;
-				}
-			}
-			if(!canDelete) {
+			if(PatFieldDefs.IsLastOfCareCreditType(PatFieldDefCur)) {
 				string str=Lang.g(this,"Not allowed to delete because this is the last field def with the type")
 					+" "+PatFieldDefCur.FieldType.ToString()+".";
 				MsgBox.Show(str);
@@ -121,30 +114,29 @@ namespace OpenPmsDental {
 					textName.Text=_fieldNameOld;
 					return;
 				}
-				if(PatFieldDefs.GetExists(x => x.FieldName==textName.Text)) {
-					MsgBox.Show(this,"Field name currently being used.");
+			}
+			if(IsNew || _fieldNameOld!=textName.Text) {
+				string nameProblem=PatFieldDefs.GetNameProblem(textName.Text,PatFieldDefCur.PatFieldDefNum);
+				if(nameProblem!="") {
+					MsgBox.Show(this,nameProblem);
 					return;
 				}
+			}
+			//Before PatFieldDefCur changes: it is the row in the list behind this window, which Up and Down write.
+			if(comboFieldType.GetSelected<PatFieldType>()==PatFieldType.PickList && _listPatFieldPickItems.Count==0) {
+				MsgBox.Show(this,"List cannot be blank.");
+				return;
 			}
 			PatFieldDefCur.FieldName=textName.Text;
 			PatFieldDefCur.IsHidden=checkHidden.Checked;
 			PatFieldDefCur.FieldType=comboFieldType.GetSelected<PatFieldType>();
-			if(PatFieldDefCur.FieldType==PatFieldType.PickList && _listPatFieldPickItems.Count==0) {
-				MsgBox.Show(this,"List cannot be blank.");
-				return;
-			}
 			PatFieldDefs.Update(PatFieldDefCur);
 			HasChanged=true;
 			if(!IsNew && PatFieldDefCur.FieldName!=_fieldNameOld) {
 				PatFields.UpdateFieldName(PatFieldDefCur.FieldName,_fieldNameOld);
-			}
-			//sync display fields.
-			List<DisplayField> listDisplayFields=DisplayFields.GetForCategory(DisplayFieldCategory.SuperFamilyGridCols).Where(x=>x.InternalName=="" && x.Description==_fieldNameOld).ToList();
-			if(listDisplayFields.Count>0) {
-				for(int i=0;i<listDisplayFields.Count;i++) {
-					listDisplayFields[i].Description=PatFieldDefCur.FieldName;
+				if(DisplayFields.RenamePatField(PatFieldDefCur.FieldName,_fieldNameOld)) {
+					DataValid.SetInvalid(InvalidType.DisplayFields);
 				}
-				DataValid.SetInvalid(InvalidType.DisplayFields);
 			}
 			DialogResult=DialogResult.OK;
 		}
