@@ -53,6 +53,8 @@ namespace OpenPmsDental {
 		private string _textNotesLast;
 		///<summary>SCRIBE-1c: the note with its Dictate button; null before the load.</summary>
 		private DictationNoteBox _dictationNoteBox;
+		///<summary>The main window's dictation; a test gives its own.</summary>
+		public Func<DictationHost> FuncDictationHost=DictationHost.Find;
 		private List<Claim> _listClaims;
 		private bool _startedAttachedToClaim;
 		private List<InsSub> _listInsSubs;
@@ -352,9 +354,11 @@ namespace OpenPmsDental {
 			}
 			bool hasAutoNotePrompt=Regex.IsMatch(textNotes.Text,Procedures.AutoNotePromptRegex);
 			butEditAutoNote.Visible=hasAutoNotePrompt;
-			//SCRIBE-1c: Dictate follows the note: while it is read-only (MakeNoteReadOnly, FB-3a) there is none.
+			//SCRIBE-1c: Dictate goes into this note where it can be typed in; while it is read-only (MakeNoteReadOnly, FB-3a), into the visit's group note,
+			//which opens over this window (owner, 2026-12-21). Nothing here is saved or closed by it.
 			_dictationNoteBox=new DictationNoteBox(this,textNotes,butDictate,() => butSave.Enabled ? new DictationTarget(DictationPlaceKind.ProcedureNote,
-				_procedure.PatNum,_procedure.ProcNum,_procedure.AptNum) : null,_isQuickAdd ? null : DictationHost.Find());
+				_procedure.PatNum,_procedure.ProcNum,_procedure.AptNum) : null,_isQuickAdd ? null : FuncDictationHost(),
+				() => new DictationProcedure(_procedure.PatNum,_procedure.ProcNum,IsNew));
 			//string retVal=ProcCur.Note+ProcCur.UserNum.ToString();
 			//using MsgBoxCopyPaste msgb=new MsgBoxCopyPaste(retVal);
 			//msgb.ShowDialog();

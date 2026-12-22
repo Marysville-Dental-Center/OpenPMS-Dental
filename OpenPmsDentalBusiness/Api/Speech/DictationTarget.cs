@@ -224,8 +224,69 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		}
 	}
 
+	///<summary>A window's procedure whose own note takes no text (Edit Procedure): the group note of its visit takes it instead.</summary>
+	public sealed class DictationProcedure {
+		public long PatNum { get; }
+		public long ProcNum { get; }
+		///<summary>Added in the window that is open, and gone again when it is cancelled.</summary>
+		public bool IsNew { get; }
+
+		public DictationProcedure(long patNum,long procNum,bool isNew) {
+			PatNum=patNum;
+			ProcNum=procNum;
+			IsNew=isNew;
+		}
+	}
+
+	///<summary>Which group note takes the text for a procedure: Target, or one to be made (IsToMake), or Problem says why there is none.</summary>
+	public sealed class DictationNoteChoice {
+		public DictationTarget? Target { get; private set; }
+		public bool IsToMake { get; private set; }
+		public string Problem { get; private set; }="";
+
+		public static DictationNoteChoice Of(DictationTarget dictationTarget) {
+			return new DictationNoteChoice { Target=dictationTarget };
+		}
+
+		public static DictationNoteChoice Make() {
+			return new DictationNoteChoice { IsToMake=true };
+		}
+
+		public static DictationNoteChoice Refused(string problem) {
+			return new DictationNoteChoice { Problem=problem };
+		}
+	}
+
 	///<summary>The visit's note, where the worn microphone's Note button dictates (section 4).</summary>
 	public static class DictationVisitNote {
+		public const string TextSaveFirst="Save this procedure first. Then dictate into its visit's group note.";
+		public const string TextProcedureGone="This procedure is no longer there.";
+		public const string TextMoreThanOne="This visit has more than one group note that takes text. Open the right one in the Chart and dictate there.";
+		public const string TextNoneYet="There is no group note for this visit yet, and it cannot be made here: ";
+		public const string TextNoPermission="you need the note permission for this procedure's date.";
+		public const string TextNotOpened="The visit's group note could not be opened for typing.";
+
+		///<summary>The group note a dictation from a procedure goes into. listAttached: the group notes the procedure belongs to; listSameDate: the
+		///patient's others of its date, asked for only when it belongs to none. Each is a note and why it takes no text now, "" when it does. Never a
+		///guess between two. problemToMake: why none can be made, "" when one can.</summary>
+		public static DictationNoteChoice ChooseForProcedure(IReadOnlyList<KeyValuePair<DictationTarget,string>> listAttached,
+			Func<IReadOnlyList<KeyValuePair<DictationTarget,string>>> funcSameDate,Func<string> funcProblemToMake)
+		{
+			IReadOnlyList<KeyValuePair<DictationTarget,string>> listNotes=listAttached.Count>0 ? listAttached : funcSameDate();
+			List<DictationTarget> listTakeText=listNotes.Where(x => x.Value=="").Select(x => x.Key).ToList();
+			if(listTakeText.Count==1) {
+				return DictationNoteChoice.Of(listTakeText[0]);
+			}
+			if(listTakeText.Count>1) {
+				return DictationNoteChoice.Refused(TextMoreThanOne);
+			}
+			if(listNotes.Count>0) {
+				return DictationNoteChoice.Refused(listNotes[0].Value);
+			}
+			string problem=funcProblemToMake();
+			return problem=="" ? DictationNoteChoice.Make() : DictationNoteChoice.Refused(TextNoneYet+problem);
+		}
+
 		public const string TextNone="Open today's group note first: there is none yet that can be typed in, or more than one.";
 
 		///<summary>dictationTargetInFront: the note box of the window in front when it takes dictation, else null; then today's group note of the

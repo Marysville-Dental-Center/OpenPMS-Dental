@@ -1,6 +1,6 @@
 // SCRIBE-1c (docs/specs/scribe-1-dictation.md, sections 2 and 4; port note SCRIBE-1c): a note box of a WinForms window with its Dictate button: one
 // object a window makes at its load, so the three note windows add lines, not logic. It shows the button while dictation is there and the note can be
-// typed in, greys it with the reason while it cannot be used, puts the text at the cursor as if it were typed (a signature is cleared as typing clears
+// typed in (in Edit Procedure always: the visit's group note takes the text then), greys it with the reason while it cannot be used, puts the text at the cursor as if it were typed (a signature is cleared as typing clears
 // it, and Ctrl+Z takes the text out), and remembers the jobs until the window saves (Saved) or closes. Without the main window's host (the tests and
 // galleries of one window) the button stays hidden.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
@@ -19,6 +19,7 @@ namespace OpenPmsDental {
 		private readonly ODtextBox _textBox;
 		private readonly UI.Button _button;
 		private readonly Func<DictationTarget?> _funcTarget;
+		private readonly Func<DictationProcedure?>? _funcProcedure;
 		private readonly DictationHost? _dictationHost;
 		private readonly DictationNoteInserts _dictationNoteInserts=new DictationNoteInserts();
 		private readonly ToolTip _toolTip=new ToolTip();
@@ -26,12 +27,16 @@ namespace OpenPmsDental {
 		private bool _isEnded;
 
 		///<summary>funcTarget: where the text goes, null while the window cannot save the note. Call it once the note box is as it stays (its read-only
-		///state is followed after). dictationHost: the main window's.</summary>
-		public DictationNoteBox(Form form,ODtextBox textBox,UI.Button button,Func<DictationTarget?> funcTarget,DictationHost? dictationHost) {
+		///state is followed after). dictationHost: the main window's. funcProcedure: the window's procedure, whose visit's group note is dictated into while
+		///this box takes no text (Edit Procedure); null where Dictate is hidden then.</summary>
+		public DictationNoteBox(Form form,ODtextBox textBox,UI.Button button,Func<DictationTarget?> funcTarget,DictationHost? dictationHost,
+			Func<DictationProcedure?>? funcProcedure=null)
+		{
 			_form=form;
 			_textBox=textBox;
 			_button=button;
 			_funcTarget=funcTarget;
+			_funcProcedure=funcProcedure;
 			_dictationHost=dictationHost;
 			_button.Visible=false;
 			_form.FormClosed+=(sender,e) => End();
@@ -40,6 +45,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			_dictationHold=new DictationHold(_dictationHost,this);
+			_dictationHold.IgnoreKeyStillDown();
 			_button.MouseDown+=button_MouseDown;
 			_button.Click+=button_Click;
 			_form.KeyDown+=form_KeyDown;//wherever the keyboard is in the window (FormODBase previews its keys)
@@ -56,12 +62,14 @@ namespace OpenPmsDental {
 			if(_isEnded) {
 				return;
 			}
-			_button.Visible=_dictationHost!.IsShown && GetTarget()!=null;
+			bool isVisitNote=GetProcedure()!=null;
+			_button.Visible=_dictationHost!.IsShown && (GetTarget()!=null || isVisitNote);
 			string unavailable=_dictationHost.UnavailableText;
 			bool isRecording=_dictationHost.IsRecordingFor(this);
 			_button.Enabled=unavailable=="" || isRecording;
 			_button.Text=isRecording ? TextStop : TextDictate;
 			string toolTip=unavailable!="" ? unavailable : isRecording ? "Stop and send the recording"
+				: isVisitNote ? "Opens the visit's group note and starts recording into it"
 				: _dictationHost.IsHoldToTalk ? "Hold it while you speak the note; its text is shown to check first" : "Speak the note; its text is shown to check first";
 			if(_toolTip.GetToolTip(_button)!=toolTip) {
 				_toolTip.SetToolTip(_button,toolTip);
@@ -113,6 +121,10 @@ namespace OpenPmsDental {
 
 		public DictationTarget? GetTarget() {
 			return _isEnded || _textBox.ReadOnly || !_textBox.Enabled ? null : _funcTarget();
+		}
+
+		public DictationProcedure? GetProcedure() {
+			return _isEnded || GetTarget()!=null ? null : _funcProcedure?.Invoke();
 		}
 
 		public Rectangle GetNoteBounds() {

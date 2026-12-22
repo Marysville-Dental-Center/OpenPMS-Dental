@@ -18,6 +18,9 @@ namespace OpenPmsDental {
 		Form? Window { get; }
 		///<summary>Where its text goes now; null while the note cannot be typed in.</summary>
 		DictationTarget? GetTarget();
+		///<summary>While the note cannot be typed in: the window's procedure, whose visit's group note takes the text instead (Edit Procedure); null for
+		///any other window, and while GetTarget gives one.</summary>
+		DictationProcedure? GetProcedure();
 		///<summary>The note box on the screen.</summary>
 		Rectangle GetNoteBounds();
 		///<summary>Whether the note box takes text for this note now; it is opened again when it was closed meanwhile and still can be. False for a box
@@ -33,6 +36,8 @@ namespace OpenPmsDental {
 		long PatNumSelected { get; }
 		///<summary>The blocking window in front, null for none; title: its title, or words for a message that has none, "" when nothing blocks.</summary>
 		Form? GetBlockingWindow(out string title);
+		///<summary>The program's window that has the keyboard, null while another program has it.</summary>
+		Form? GetActiveWindow();
 		IDictationWindow OpenWindow(DictationWindowOptions dictationWindowOptions);
 		///<summary>The toolbar's button: "Dictations (3)", or "" for none.</summary>
 		void SetToolbar(string text);
@@ -42,9 +47,12 @@ namespace OpenPmsDental {
 		///does. "" when dictationTarget's window may open now, else why not: the user went back to the row, or the note has a draft there the window would
 		///not know of.</summary>
 		string PrepareNote(DictationTarget dictationTarget);
-		///<summary>Opens a note's window, blocking as always, and calls actionShown with its note box once it is on the screen. False when it was not
-		///opened.</summary>
-		bool OpenNote(DictationTarget dictationTarget,DictationOpenAs dictationOpenAs,Action<IDictationNotePlace> actionShown);
+		///<summary>Opens a note's window, blocking as always, over formOwner (null: the main window), and calls actionShown with its note box once it is on
+		///the screen. False when it was not opened.</summary>
+		bool OpenNote(DictationTarget dictationTarget,DictationOpenAs dictationOpenAs,Action<IDictationNotePlace> actionShown,Form? formOwner=null);
+		///<summary>The same for a group note made now for the visit of dictationProcedure, as the Chart's Group Note menu item makes one: cancelled, the
+		///note is gone again.</summary>
+		bool OpenNewNote(DictationProcedure dictationProcedure,Action<IDictationNotePlace> actionShown,Form? formOwner);
 		void ShowMyDictations(MyDictationsUi myDictationsUi);
 		///<summary>The jobs were read again: My dictations, when it is open.</summary>
 		void RefreshMyDictations();

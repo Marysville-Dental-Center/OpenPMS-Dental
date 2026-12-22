@@ -70,6 +70,8 @@ namespace OpenPmsApi.Tests {
 	public sealed class FakeNotePlace:IDictationNotePlace {
 		public Form? Window { get; set; }
 		public DictationTarget? Target { get; set; }
+		///<summary>Edit Procedure's, while its own note takes no text.</summary>
+		public DictationProcedure? Procedure { get; set; }
 		public string Note { get; private set; }="";
 		public List<long> ListInserted { get; }=new List<long>();
 
@@ -79,6 +81,10 @@ namespace OpenPmsApi.Tests {
 
 		public DictationTarget? GetTarget() {
 			return Target;
+		}
+
+		public DictationProcedure? GetProcedure() {
+			return Target==null ? Procedure : null;
 		}
 
 		public Rectangle GetNoteBounds() {
@@ -124,6 +130,26 @@ namespace OpenPmsApi.Tests {
 			return FormBlocking;
 		}
 
+		public Form? FormActive { get; set; }
+
+		public Form? GetActiveWindow() {
+			return FormActive;
+		}
+
+		///<summary>The window the last note opened over.</summary>
+		public Form? FormOwnerOfNote { get; private set; }
+
+		public bool OpenNewNote(DictationProcedure dictationProcedure,Action<IDictationNotePlace> actionShown,Form? formOwner) {
+			FormOwnerOfNote=formOwner;
+			ListOpened.Add("new note for "+dictationProcedure.ProcNum);
+			if(PlaceOpened==null) {
+				return false;
+			}
+			PlaceOpened.Target=DictationHostRig.GroupNote(888);
+			actionShown(PlaceOpened);
+			return true;
+		}
+
 		public IDictationWindow OpenWindow(DictationWindowOptions dictationWindowOptions) {
 			Assert.IsTrue(ListWindows.All(x => x.IsClosed),"One Dictation window at a time.");
 			if(ExceptionOpening!=null) {
@@ -150,8 +176,9 @@ namespace OpenPmsApi.Tests {
 			return ProblemNote;
 		}
 
-		public bool OpenNote(DictationTarget dictationTarget,DictationOpenAs dictationOpenAs,Action<IDictationNotePlace> actionShown) {
+		public bool OpenNote(DictationTarget dictationTarget,DictationOpenAs dictationOpenAs,Action<IDictationNotePlace> actionShown,Form? formOwner=null) {
 			Assert.AreEqual("",ProblemNote,"A note's window never opens past a draft in its row.");
+			FormOwnerOfNote=formOwner;
 			ListOpened.Add("note "+dictationOpenAs+" "+dictationTarget.ProcNum);
 			if(PlaceOpened==null) {
 				return false;
@@ -204,6 +231,14 @@ namespace OpenPmsApi.Tests {
 
 		public DictationTarget? GetVisitNote(long patNum) {
 			return VisitNote;
+		}
+
+		public DictationNoteChoice NoteOfProcedure { get; set; }=DictationNoteChoice.Refused("not asked for");
+		public int CountNoteOfProcedure { get; private set; }
+
+		public DictationNoteChoice GetNoteOfProcedure(long patNum,long procNum) {
+			CountNoteOfProcedure++;
+			return NoteOfProcedure;
 		}
 	}
 

@@ -267,8 +267,11 @@ namespace OpenPmsDental {
 		private void DrawSpeaker() {
 			long provNum=_flow.Job?.ProvNum??_flow.ProvNum;
 			int index=_options.ListSpeakers.FindIndex(x => x.Key==provNum);
-			bool canChoose=_options.ListSpeakers.Count>0 && _flow.Job==null && (_flow.State==DictationFlowState.New || _flow.State==DictationFlowState.Opening || _flow.State==DictationFlowState.Recording
-				|| _flow.State==DictationFlowState.Interrupted || _flow.State==DictationFlowState.Failed);
+			//A dictation that is gone, or a button that was refused, has nothing left to send for anyone.
+			bool canSend=_flow.State!=DictationFlowState.Failed || (_flow.Actions & (DictationActions.Retry | DictationActions.DictateAgain))!=0;
+			bool canChoose=_options.ListSpeakers.Count>0 && _flow.Job==null && canSend && (_flow.State==DictationFlowState.New || _flow.State==DictationFlowState.Opening
+				|| _flow.State==DictationFlowState.Recording || _flow.State==DictationFlowState.Interrupted || _flow.State==DictationFlowState.Failed);
+			index=canSend ? index : -1;
 			labelSpeaking.Visible=canChoose || index>=0;
 			comboSpeaking.Visible=canChoose;
 			labelLength.Width=canChoose ? 100 : 220;//beside the list only the length is said

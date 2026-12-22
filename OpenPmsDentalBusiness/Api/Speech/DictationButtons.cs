@@ -195,6 +195,8 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public string WindowInTheWay { get; set; }="";
 		///<summary>The visit's note (DictationVisitNote.Choose), null for none.</summary>
 		public DictationTarget? VisitNote { get; set; }
+		///<summary>What is said when there is none.</summary>
+		public string VisitNoteProblem { get; set; }=DictationVisitNote.TextNone;
 		///<summary>The modes this version has. SCRIBE-1 has Note.</summary>
 		public IReadOnlyCollection<string> ModesHere { get; set; }=new[] { SpeechButtonActions.Note };
 	}
@@ -247,7 +249,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 				return Refuse(action,"Finish "+context.WindowInTheWay+" first.");
 			}
 			if(action==SpeechButtonActions.Note && context.VisitNote==null) {
-				return Refuse(action,DictationVisitNote.TextNone);
+				return Refuse(action,context.VisitNoteProblem);
 			}
 			return new DictationButtonDecision {
 				Result=isUnderWay ? DictationButtonResult.Switch : DictationButtonResult.Start,

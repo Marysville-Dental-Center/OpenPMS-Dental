@@ -1174,16 +1174,8 @@ namespace OpenPmsDental {
 			formProcGroup.ListProcGroupItems=listProcGroupItems;
 			formProcGroup.ListProcedures=listProcedures;
 			formProcGroup.ShowDialog();
-			if(formProcGroup.DialogResult==DialogResult.OK && PrefC.GetBool(PrefName.ProcGroupNoteDoesAggregate)) {
-				List<long> listProcNumsAttached=ProcGroupItems.GetForGroup(procedureGroup.ProcNum).Select(x => x.ProcNum).ToList();
-				List<Procedure> listProceduresToUpdate=listProcedures.Where(x => !string.IsNullOrWhiteSpace(x.Note) && string.IsNullOrWhiteSpace(x.Signature)
-					&& listProcNumsAttached.Contains(x.ProcNum)).ToList();
-				for(int i=0;i<listProceduresToUpdate.Count;i++) {
-					Procedure procedureOld=listProceduresToUpdate[i].Copy();
-					Procedure procedureChanged=listProceduresToUpdate[i].Copy();
-					procedureChanged.Note="";
-					Procedures.Update(procedureChanged,procedureOld);
-				}
+			if(formProcGroup.DialogResult==DialogResult.OK) {
+				GroupNoteL.Kept(procedureGroup,listProcedures);
 			}
 			ModuleSelected(Pd.PatNum);
 		}

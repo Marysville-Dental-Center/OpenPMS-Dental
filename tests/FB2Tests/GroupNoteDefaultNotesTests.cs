@@ -38,7 +38,8 @@ namespace FB2Tests {
 		}
 
 		///<summary>No path writes a code's default note into a procedure: ProcCodeNotes.GetNote is read only by GroupNoteDefaultNotes, by the
-		///Chart's Group Note menu item (the ~GRP~ code's own note, for the group note) and by ProcCodeNotes itself.</summary>
+		///making of a group note (GroupNoteL, for the Chart's Group Note menu item and Dictate in Edit Procedure: the ~GRP~ code's own note, for the group
+		///note) and by ProcCodeNotes itself.</summary>
 		[TestMethod]
 		public void Source_DefaultNotesAreReadOnlyForGroupNotes() {
 			string root=Path.GetDirectoryName(Fb2Db.FindRepoFile("OpenPmsDentalBusiness/OpenPmsDentalBusiness.csproj"))!;
@@ -58,7 +59,7 @@ namespace FB2Tests {
 				}
 			}
 			listFound.Sort(StringComparer.Ordinal);
-			CollectionAssert.AreEqual(new[] { "ControlChart.cs:1","GroupNoteDefaultNotes.cs:3" },listFound.ToArray(),string.Join(", ",listFound));
+			CollectionAssert.AreEqual(new[] { "GroupNoteDefaultNotes.cs:3","GroupNoteL.cs:1" },listFound.ToArray(),string.Join(", ",listFound));
 		}
 	}
 

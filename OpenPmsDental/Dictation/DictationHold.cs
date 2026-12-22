@@ -29,10 +29,21 @@ namespace OpenPmsDental {
 			_timer.Tick+=(sender,e) => CheckReleased();
 		}
 
+		///<summary>As the note's window opens: Dictate's key can still be down from the window before (Edit Procedure), and Windows goes on repeating it to
+		///this one. That is no press here: the key counts again once it was let go.</summary>
+		public void IgnoreKeyStillDown() {
+			Keys keyCode=_dictationHost.KeyDictate & Keys.KeyCode;
+			if(keyCode!=Keys.None && _funcIsDown(keyCode)) {
+				_isKeyRepeated=true;
+				_keyPressed=keyCode;
+				_timer.Start();
+			}
+		}
+
 		///<summary>The button pressed with the mouse: starts now when the user holds to talk; else its click does.</summary>
 		public void MouseDown() {
 			_isClickOfHold=false;
-			if(_dictationHost.IsHoldToTalk && _keyHeld==Keys.None) {
+			if(_dictationHost.IsHeldFor(_dictationNotePlace) && _keyHeld==Keys.None) {
 				_isClickOfHold=true;
 				Hold(Keys.LButton);
 			}
@@ -49,13 +60,14 @@ namespace OpenPmsDental {
 
 		///<summary>Dictate's key went down; Windows repeats it while it is held.</summary>
 		public void KeyDown(Keys keyCode) {
-			if(!_dictationHost.IsHoldToTalk) {
-				if(!_isKeyRepeated) {
-					_isKeyRepeated=true;
-					_keyPressed=keyCode;
-					_timer.Start();
-					_dictationHost.Dictate(_dictationNotePlace);
-				}
+			if(_isKeyRepeated) {
+				return;
+			}
+			if(!_dictationHost.IsHeldFor(_dictationNotePlace)) {
+				_isKeyRepeated=true;
+				_keyPressed=keyCode;
+				_timer.Start();
+				_dictationHost.Dictate(_dictationNotePlace);
 				return;
 			}
 			if(_keyHeld==Keys.None) {

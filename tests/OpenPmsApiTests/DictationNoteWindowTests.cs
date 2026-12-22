@@ -425,6 +425,149 @@ namespace OpenPmsApi.Tests {
 			return typeof(ControlChart).GetMethod(method,BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(controlChart,arrayArgs);
 		}
 
+		#region Edit Procedure
+		private static long NewPatient() {
+			return OpenPmsDentalBusiness.Crud.PatientCrud.Insert(new Patient { LName="Sample",FName="Jane",PatStatus=PatientStatus.Patient,PriProv=_provNum,
+				Birthdate=new DateTime(1980,1,1) });
+		}
+
+		///<summary>Which group note Dictate in Edit Procedure opens: the procedure's own, else the one of its date; never a guess between two; one that takes
+		///no text says why; with none, one is made where the Chart could make it.</summary>
+		[TestMethod]
+		public void NoteOfProcedure_ItsOwn_ElseTheVisits_ElseOneToMake() {
+			Run(() => {
+				DictationRecords dictationRecords=new DictationRecords();
+				long patNum=NewPatient();
+				Procedure procedure=NewProcedure(patNum,_codeNumFilling,ProcStat.C,"3");
+				Func<DictationNoteChoice> choose=() => dictationRecords.GetNoteOfProcedure(patNum,procedure.ProcNum);
+				Assert.IsTrue(choose().IsToMake,"No group note yet.");
+				Assert.AreEqual(DictationVisitNote.TextProcedureGone,dictationRecords.GetNoteOfProcedure(patNum+1,procedure.ProcNum).Problem,"Another patient's.");
+				Procedure procedureOtherDay=NewProcedure(patNum,_codeNumGroup,ProcStat.EC,"");
+				Procedure procedureOtherDayChanged=procedureOtherDay.Copy();
+				procedureOtherDayChanged.ProcDate=DateTime.Today.AddDays(-7);
+				Procedures.Update(procedureOtherDayChanged,procedureOtherDay);
+				Assert.IsTrue(choose().IsToMake,"Another day's, though entered today.");
+				Procedure procedureVisit=NewProcedure(patNum,_codeNumGroup,ProcStat.EC,"","Patient seen.");
+				Assert.AreEqual(procedureVisit.ProcNum,choose().Target?.ProcNum,"The one of its date.");
+				Procedure procedureSecond=NewProcedure(patNum,_codeNumGroup,ProcStat.EC,"");
+				Assert.AreEqual(DictationVisitNote.TextMoreThanOne,choose().Problem);
+				ProcGroupItems.Insert(new ProcGroupItem { ProcNum=procedure.ProcNum,GroupNum=procedureSecond.ProcNum });
+				Assert.AreEqual(procedureSecond.ProcNum,choose().Target?.ProcNum,"The one it belongs to, whatever others there are.");
+				ProcGroupItems.Insert(new ProcGroupItem { ProcNum=procedure.ProcNum,GroupNum=procedureVisit.ProcNum });
+				Assert.AreEqual(DictationVisitNote.TextMoreThanOne,choose().Problem,"It belongs to two.");
+			});
+		}
+
+		[TestMethod]
+		public void NoteOfProcedure_SignedLockedOrWithoutPermission() {
+			Run(() => {
+				DictationRecords dictationRecords=new DictationRecords();
+				Procedure procedureSigned=NewGroupNote("Patient seen.","not a real signature");
+				long procNumSigned=ProcGroupItems.GetForGroup(procedureSigned.ProcNum).Single().ProcNum;
+				DictationTarget dictationTarget=dictationRecords.GetNoteOfProcedure(procedureSigned.PatNum,procNumSigned).Target!;
+				Assert.AreEqual(procedureSigned.ProcNum,dictationTarget.ProcNum);
+				Assert.AreEqual(DictationOpenAs.GroupNote,dictationRecords.GetOpenAs(dictationTarget));
+				Procedure procedureLocked=NewGroupNote("Patient seen.",isLocked:true);
+				dictationTarget=dictationRecords.GetNoteOfProcedure(procedureLocked.PatNum,ProcGroupItems.GetForGroup(procedureLocked.ProcNum).Single().ProcNum).Target!;
+				Assert.AreEqual(DictationOpenAs.AppendNote,dictationRecords.GetOpenAs(dictationTarget));
+				long patNum=NewPatient();
+				Procedure procedureAlone=NewProcedure(patNum,_codeNumFilling,ProcStat.C,"4");
+				Procedure procedureLockedAlone=NewProcedure(NewPatient(),_codeNumFilling,ProcStat.C,"5",isLocked:true);
+				Assert.AreEqual(DictationVisitNote.TextNoneYet+"Locked procedures cannot be attached to a group note.",
+					dictationRecords.GetNoteOfProcedure(procedureLockedAlone.PatNum,procedureLockedAlone.ProcNum).Problem);
+				Userod userodAdmin=Security.CurUser;
+				try {
+					Security.CurUser=new Userod { UserNum=userodAdmin.UserNum+500,UserName="NoRights" };
+					StringAssert.StartsWith(dictationRecords.GetNoteOfProcedure(procedureSigned.PatNum,procNumSigned).Problem,"The visit's group note takes no text now. You need ");
+					Assert.AreEqual(DictationVisitNote.TextNoneYet+DictationVisitNote.TextNoPermission,dictationRecords.GetNoteOfProcedure(patNum,procedureAlone.ProcNum).Problem,
+						"No note is made that could not be typed in.");
+				}
+				finally {
+					Security.CurUser=userodAdmin;
+				}
+			});
+		}
+
+		///<summary>A group note made for the visit, as the Chart makes one: its completed procedures attached; saved it stays, cancelled nothing of it is
+		///left, and its dictation waits.</summary>
+		[TestMethod]
+		public void GroupNoteMadeForTheVisit_CancelledLeavesNothing() {
+			Run(() => {
+				using DictationHostRig rig=new DictationHostRig(dictationRecords:new DictationRecords());
+				rig.Host.Start();
+				foreach(bool isSaved in new[] { false,true }) {
+					long patNum=NewPatient();
+					Procedure procedure=NewProcedure(patNum,_codeNumFilling,ProcStat.C,"3");
+					Procedure procedureOther=NewProcedure(patNum,_codeNumFilling,ProcStat.C,"14");
+					NewProcedure(patNum,_codeNumFilling,ProcStat.TP,"19");
+					List<Procedure> listProcedures=GroupNoteL.GetVisitProcedures(procedure);
+					CollectionAssert.AreEquivalent(new[] { procedure.ProcNum,procedureOther.ProcNum },listProcedures.Select(x => x.ProcNum).ToArray(),
+						"The visit's completed procedures; what is only planned is not of it.");
+					Procedure procedureGroup=GroupNoteL.Insert(patNum,listProcedures,out List<ProcGroupItem> listProcGroupItems);
+					using FormProcGroup formProcGroup=Load(new FormProcGroup { ProcedureGroup=procedureGroup,ListProcGroupItems=listProcGroupItems,
+						ListProcedures=listProcedures,FuncDictationHost=() => rig.Host });
+					long jobNum=DictateInto(formProcGroup.DictationNote,rig);
+					Assert.AreEqual(procedureGroup.ProcNum,DictationTarget.FromJob(rig.Rig.Fake.Get(jobNum)).ProcNum);
+					if(isSaved) {
+						Click(formProcGroup,"butSave_Click");
+						StringAssert.Contains(Procedures.GetOneProc(procedureGroup.ProcNum,true).Note,TextDictated);
+						Assert.AreEqual(2,ProcGroupItems.GetForGroup(procedureGroup.ProcNum).Count);
+						Assert.AreEqual("Accepted",rig.Rig.Fake.Get(jobNum).State);
+						Assert.AreEqual(procedureGroup.ProcNum,new DictationRecords().GetNoteOfProcedure(patNum,procedureOther.ProcNum).Target?.ProcNum);
+						continue;
+					}
+					Get<ODtextBox>(formProcGroup,"textNotes").Text=Get<Procedure>(formProcGroup,"_procedureGroupOld").Note;//else the window asks about the changed note
+					typeof(FormProcGroup).GetMethod("FormProcGroup_FormClosing",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(formProcGroup,
+						new object[] { formProcGroup,new FormClosingEventArgs(CloseReason.UserClosing,false) });
+					Assert.AreEqual(ProcStat.D,Procedures.GetOneProc(procedureGroup.ProcNum,false).ProcStatus,"No empty note is left behind.");
+					Assert.AreEqual(0,ProcGroupItems.GetForGroup(procedureGroup.ProcNum).Count);
+					Assert.IsTrue(new DictationRecords().GetNoteOfProcedure(patNum,procedure.ProcNum).IsToMake);
+					Assert.AreEqual("Ready",rig.Rig.Fake.Get(jobNum).State,"It waits in Dictations, with Copy Text.");
+					Assert.AreEqual(DictationOpenAs.ChartAndCopyText,new DictationRecords().GetOpenAs(DictationTarget.FromJob(rig.Rig.Fake.Get(jobNum))));
+				}
+			});
+		}
+
+		///<summary>The real Edit Procedure window: Dictate is there though its note is read only; what is typed in it stays, and it is neither saved nor
+		///closed.</summary>
+		[TestMethod]
+		public void EditProcedure_HasDictate_AndKeepsItsChanges() {
+			Run(() => {
+				using DictationHostRig rig=new DictationHostRig(dictationRecords:new DictationRecords());
+				rig.Host.Start();
+				rig.Desk.PlaceOpened=new FakeNotePlace(null);
+				Procedure procedureGroup=NewGroupNote("Patient seen.");
+				Procedure procedure=Procedures.GetOneProc(ProcGroupItems.GetForGroup(procedureGroup.ProcNum).Single().ProcNum,true);
+				foreach(bool isNew in new[] { false,true }) {
+					Patient patient=Patients.GetPat(procedure.PatNum);
+					using FormProcEdit formProcEdit=new FormProcEdit(procedure,patient,Patients.GetFamily(patient.PatNum)) { IsNew=isNew,FuncDictationHost=() => rig.Host };
+					Assert.AreNotEqual(IntPtr.Zero,formProcEdit.Handle);
+					Click(formProcEdit,"FormProcInfo_Load");
+					Assert.IsTrue(Get<ODtextBox>(formProcEdit,"textNotes").ReadOnly);
+					DictationNoteBox dictationNoteBox=Get<DictationNoteBox>(formProcEdit,"_dictationNoteBox");
+					Assert.IsNull(dictationNoteBox.GetTarget());
+					Assert.AreEqual(procedure.ProcNum,dictationNoteBox.GetProcedure()?.ProcNum);
+					ODtextBox textClaimNote=Get<ODtextBox>(formProcEdit,"textClaimNote");
+					textClaimNote.Text="Typed and not saved.";
+					rig.Desk.ListOpened.Clear();
+					rig.Host.Dictate(dictationNoteBox);
+					if(isNew) {
+						Assert.AreEqual(DictationVisitNote.TextSaveFirst,rig.Desk.ListMessages.Single());
+						Assert.AreEqual(0,rig.Desk.ListOpened.Count);
+						continue;
+					}
+					Assert.AreEqual("note GroupNote "+procedureGroup.ProcNum,rig.Desk.ListOpened.Single());
+					Assert.AreSame(formProcEdit,rig.Desk.FormOwnerOfNote);
+					Assert.AreEqual(DictationFlowState.Recording,rig.Desk.Window.Flow.State);
+					Assert.AreEqual("Typed and not saved.",textClaimNote.Text);
+					Assert.AreEqual(DialogResult.None,formProcEdit.DialogResult);
+					Assert.AreEqual("",Procedures.GetOneProc(procedure.ProcNum,true).ClaimNote);
+					rig.Desk.Window.Flow.Cancel();
+				}
+			});
+		}
+		#endregion Edit Procedure
+
 		[TestMethod]
 		public void WindowWithoutAHost_HasNoDictate() {
 			Run(() => {

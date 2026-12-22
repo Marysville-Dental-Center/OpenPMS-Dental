@@ -157,6 +157,10 @@ namespace OpenPmsDental {
 				return null;
 			}
 
+			public Form? GetActiveWindow() {
+				return Form.ActiveForm;
+			}
+
 			public IDictationWindow OpenWindow(DictationWindowOptions dictationWindowOptions) {
 				dictationWindowOptions.FormOwner??=_formOpenDental;
 				FrmDictation frmDictation=new FrmDictation(dictationWindowOptions);
@@ -188,7 +192,24 @@ namespace OpenPmsDental {
 				return _formOpenDental.controlChart.PrepareNoteWindow(dictationTarget.ProcNum);
 			}
 
-			public bool OpenNote(DictationTarget dictationTarget,DictationOpenAs dictationOpenAs,Action<IDictationNotePlace> actionShown) {
+			public bool OpenNewNote(DictationProcedure dictationProcedure,Action<IDictationNotePlace> actionShown,Form? formOwner) {
+				Procedure? procedure=Procedures.GetOneProc(dictationProcedure.ProcNum,true);
+				if(procedure==null || procedure.ProcNum==0 || procedure.PatNum!=dictationProcedure.PatNum) {
+					return false;
+				}
+				List<Procedure> listProcedures=GroupNoteL.GetVisitProcedures(procedure);
+				//With ProcGroupNoteDoesAggregate the notes move into the group note: not that of the procedure whose window is open, which holds its note.
+				listProcedures.Where(x => x.ProcNum==procedure.ProcNum).ToList().ForEach(x => x.Note="");
+				Procedure procedureGroup=GroupNoteL.Insert(procedure.PatNum,listProcedures,out List<ProcGroupItem> listProcGroupItems);
+				using FormProcGroup formProcGroup=new FormProcGroup();
+				formProcGroup.ProcedureGroup=procedureGroup;
+				formProcGroup.ListProcGroupItems=listProcGroupItems;
+				formProcGroup.ListProcedures=listProcedures;
+				return ShowNote(formProcGroup,() => formProcGroup.DictationNote,actionShown,procedure.PatNum,formOwner,
+					() => GroupNoteL.Kept(procedureGroup,listProcedures));
+			}
+
+			public bool OpenNote(DictationTarget dictationTarget,DictationOpenAs dictationOpenAs,Action<IDictationNotePlace> actionShown,Form? formOwner=null) {
 				Procedure? procedure=Procedures.GetOneProc(dictationTarget.ProcNum,true);
 				if(procedure==null || procedure.PatNum!=dictationTarget.PatNum) {
 					return false;
@@ -198,19 +219,21 @@ namespace OpenPmsDental {
 					formProcGroup.ProcedureGroup=procedure;
 					formProcGroup.ListProcGroupItems=ProcGroupItems.GetForGroup(procedure.ProcNum);
 					formProcGroup.ListProcedures=formProcGroup.ListProcGroupItems.Select(x => Procedures.GetOneProc(x.ProcNum,false)).ToList();
-					return ShowNote(formProcGroup,() => formProcGroup.DictationNote,actionShown,dictationTarget.PatNum);
+					return ShowNote(formProcGroup,() => formProcGroup.DictationNote,actionShown,dictationTarget.PatNum,formOwner);
 				}
 				if(dictationOpenAs==DictationOpenAs.AppendNote) {
 					using FormProcNoteAppend formProcNoteAppend=new FormProcNoteAppend();
 					formProcNoteAppend.ProcedureCur=procedure;
-					return ShowNote(formProcNoteAppend,() => formProcNoteAppend.DictationNote,actionShown,dictationTarget.PatNum);
+					return ShowNote(formProcNoteAppend,() => formProcNoteAppend.DictationNote,actionShown,dictationTarget.PatNum,formOwner);
 				}
 				return false;
 			}
 
 			///<summary>Shows the note window as the Chart does, blocking; the Dictation window opens above it once it is on the screen. False when its note
-			///cannot be typed in after all; the window then closes again.</summary>
-			private bool ShowNote(Form form,Func<IDictationNotePlace?> funcPlace,Action<IDictationNotePlace> actionShown,long patNum) {
+			///cannot be typed in after all; the window then closes again. actionSaved: once it was saved, before the Chart shows it.</summary>
+			private bool ShowNote(Form form,Func<IDictationNotePlace?> funcPlace,Action<IDictationNotePlace> actionShown,long patNum,Form? formOwner,
+				Action? actionSaved=null)
+			{
 				bool isTaken=false;
 				form.Shown+=(sender,e) => {
 					IDictationNotePlace? dictationNotePlace=funcPlace();
@@ -221,7 +244,10 @@ namespace OpenPmsDental {
 					isTaken=true;
 					actionShown(dictationNotePlace);
 				};
-				form.ShowDialog(_formOpenDental);
+				form.ShowDialog(formOwner==null || formOwner.IsDisposed ? _formOpenDental : formOwner);
+				if(form.DialogResult==DialogResult.OK) {
+					actionSaved?.Invoke();
+				}
 				if(form.DialogResult==DialogResult.OK && PatNumCur==patNum) {
 					_formOpenDental.RefreshCurrentModule();
 				}

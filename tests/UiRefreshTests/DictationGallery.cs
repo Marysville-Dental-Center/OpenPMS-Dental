@@ -77,7 +77,8 @@ namespace UiRefreshTests {
 								FB3Gallery.Save(folder,side+"/note-append-note"+suffix,listSaved,listFailed,() => FB3Gallery.DrawDialogAt(new FormProcNoteAppend {
 									ProcedureCur=Procedures.GetOneProc(procNumGroup,true),FuncDictationHost=() => dictationHost },scale));
 								FB3Gallery.Save(folder,side+"/note-edit-procedure"+suffix,listSaved,listFailed,
-									() => FB3Gallery.DrawDialogAt(new FormProcEdit(Procedures.GetOneProc(listVisit[0].ProcNum,true),patient.Copy(),family),scale));
+									() => FB3Gallery.DrawDialogAt(new FormProcEdit(Procedures.GetOneProc(listVisit[0].ProcNum,true),patient.Copy(),family) {
+										FuncDictationHost=() => dictationHost },scale));
 								FB3Gallery.Save(folder,side+"/note-progress-notes-menu"+suffix,listSaved,listFailed,() => DrawNoteMenu(patNum,scale,procNumGroup,dictationHost));
 								FB3Gallery.Save(folder,side+"/main-toolbar"+suffix,listSaved,listFailed,() => UiOrgGallery.DrawToolBar(
 									listToolBar.Where(x => isAfter || !x.EndsWith("AddDictationsButton",StringComparison.Ordinal)).ToList(),scale));
@@ -177,7 +178,9 @@ namespace UiRefreshTests {
 			public void ShowMessage(string text) { }
 			public void OpenPatientChart(long patNum) { }
 			public string PrepareNote(DictationTarget dictationTarget) => "";
-			public bool OpenNote(DictationTarget dictationTarget,DictationOpenAs dictationOpenAs,Action<IDictationNotePlace> actionShown) => false;
+			public Form? GetActiveWindow() => null;
+			public bool OpenNote(DictationTarget dictationTarget,DictationOpenAs dictationOpenAs,Action<IDictationNotePlace> actionShown,Form? formOwner=null) => false;
+			public bool OpenNewNote(DictationProcedure dictationProcedure,Action<IDictationNotePlace> actionShown,Form? formOwner) => false;
 			public void ShowMyDictations(MyDictationsUi myDictationsUi) { }
 			public void RefreshMyDictations() { }
 			public void CloseMyDictations() { }

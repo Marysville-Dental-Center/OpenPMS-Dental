@@ -23,10 +23,11 @@ Setup's; after it the practice's are listened to again.
 
 ## Choices, and where they differ from the design
 
-- **Edit Procedure shows no Dictate today.** Its note has been read-only since FB-3a (notes are typed in group notes only,
-  [fb3-revisions.md](../specs/fb3-revisions.md) 2.2), and Dictate is not shown for a read-only note. The button, its place (under Search) and
-  its save and closing are wired, so it shows the day that note can be typed in. For the same reason the worn Note button does not fall back
-  to a single completed procedure, and a job for a procedure's own note opens the Chart with Copy Text.
+- **Edit Procedure's Dictate goes into the visit's group note** (owner, 2026-12-21, "go with the recommendation"). Its own note has been read-only
+  since FB-3a (notes are typed in group notes only, [fb3-revisions.md](../specs/fb3-revisions.md) 2.2); where that note can be typed in, Dictate goes into
+  it. `IDictationNotePlace.GetProcedure` says it for the window; `DictationRecords.GetNoteOfProcedure` finds the note, `DictationVisitNote.ChooseForProcedure`
+  has the rule, `GroupNoteL` (moved out of `ControlChart`) makes one. A made note's own procedure keeps its note when `ProcGroupNoteDoesAggregate` moves the
+  others' into the group note, since its window is open with it. A job for a procedure's own note opens the Chart with Copy Text.
 - **Dictations, not My dictations:** the window, the toolbar's button and the texts use one name (U7).
 - **The count is in the button's text.** The toolbar draws a button's `NotificationText` for drop-down buttons only.
 - **Save is held while the text is there and not in the note** ("This text is not in the note yet..."), once the review is on the screen: a note
@@ -83,9 +84,10 @@ An independent review found eight faults; each is fixed with a test that failed 
 ## Tests
 
 `OpenPmsApiTests`: `DictationHostTests` (25, the host's rules over the fake API with fake windows, press or hold and privacy included), `DictationNoteWindowTests`
-(10, the real Group Note and Append Note windows and the Chart's row over a scratch database: saved, cancelled, taken out, signed, locked, typed in the
-row meanwhile),
-`DictationKeptTests` (what must never be lost or go to another user or note), `DictationWindowGallery` (every state's layout and buttons),
+(14, the real Group Note, Append Note and Edit Procedure windows and the Chart's row over a scratch database: saved, cancelled, taken out, signed, locked,
+typed in the row meanwhile, a group note made and cancelled),
+`DictationKeptTests` (what must never be lost or go to another user or note), `DictationProcedureTests` (Dictate in Edit Procedure), `DictationWindowGallery`
+(every state's layout and buttons),
 `DictationWindowRulesTests`. `UiRefreshTests`: `DictationGallery`, `UiEntryPointTests`.
 
 ## Gallery

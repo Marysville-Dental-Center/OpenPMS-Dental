@@ -178,6 +178,30 @@ namespace OpenPmsDental {
 			Changed?.Invoke();
 		}
 
+		///<summary>Dictate in a window whose own note takes no text (Edit Procedure): the group note of the procedure's visit opens over it, and the
+		///dictation starts there. The window stays as it is, with its unsaved changes; the user comes back to it. "" when the note was opened, else why
+		///nothing started.</summary>
+		private string StartIntoVisitNote(IDictationNotePlace dictationNotePlace,DictationProcedure dictationProcedure,long provNumPressed) {
+			DictationNoteChoice dictationNoteChoice=GetVisitNote(dictationProcedure);
+			if(dictationNoteChoice.Problem!="") {
+				return dictationNoteChoice.Problem;
+			}
+			DictationTarget dictationTarget=dictationNoteChoice.Target??new DictationTarget(DictationPlaceKind.GroupNote,dictationProcedure.PatNum,0);
+			string problem=_desk.PrepareNote(dictationTarget);
+			if(problem!="") {
+				return problem;
+			}
+			Action<IDictationNotePlace> actionShown=x => StartInto(x,x.GetTarget()??dictationTarget,provNumPressed);
+			bool isOpened=dictationNoteChoice.IsToMake ? _desk.OpenNewNote(dictationProcedure,actionShown,dictationNotePlace.Window)
+				: _desk.OpenNote(dictationTarget,_parts.Records.GetOpenAs(dictationTarget),actionShown,dictationNotePlace.Window);
+			return isOpened ? "" : DictationVisitNote.TextNotOpened;
+		}
+
+		private DictationNoteChoice GetVisitNote(DictationProcedure dictationProcedure) {
+			return dictationProcedure.IsNew ? DictationNoteChoice.Refused(DictationVisitNote.TextSaveFirst)
+				: _parts.Records.GetNoteOfProcedure(dictationProcedure.PatNum,dictationProcedure.ProcNum);
+		}
+
 		private void DictateAgain(Current current) {
 			long provNum=current.Flow.ProvNum;
 			Record(current,0,deviceId => {

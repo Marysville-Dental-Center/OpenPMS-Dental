@@ -19,7 +19,7 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   ([how-to](../how-to/type-notes-in-progress-notes.md#list-the-visits-procedures-with-an-auto-note);
   [AUTONOTE-PROCS](../specs/autonote-completed-procedures.md)).
 - **Dictate a chart note** ([how-to](../how-to/dictate-a-note.md)): **Dictate** beside Auto Note in the Group Note and Append Note windows, and on the
-  right-click menu of a group note typed in Progress Notes. Speak, press Stop and Send, check the text, add it to the note. Dictations not
+  right-click menu of a group note typed in Progress Notes. In Edit Procedure it opens the visit's group note and records into it. Speak, press Stop and Send, check the text, add it to the note. Dictations not
   reviewed yet wait in **Dictations (n)** on the main toolbar. A provider's worn microphone and buttons start and stop it without touching the
   screen. The text is made on the practice's own transcription computer; nothing leaves the practice. Off until the practice turns it on in
   Setup > Dictation, and each user needs the new **Dictate** permission (Security, Chart Module). It needs an OpenPMS API that serves its speech part.

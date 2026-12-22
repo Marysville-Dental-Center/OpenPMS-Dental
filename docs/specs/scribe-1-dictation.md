@@ -7,8 +7,8 @@ detailed design of [scribing.md](scribing.md)'s sections 8.1 to 8.3 and 8.8. The
 
 ## 1. What staff get
 
-- **Dictate**, a microphone button beside the note of Edit Procedure, Group Note and Append Note, and an item of the right-click menu where
-  a group note is typed in its row of the Chart's Progress Notes.
+- **Dictate**, a button beside the note of Group Note and Append Note, and an item of the right-click menu where a group note is typed in its row
+  of the Chart's Progress Notes. In Edit Procedure it opens the visit's group note and records into it (section 4).
 - One small window, **Dictation**, that records, waits and shows the text to check, and puts it into the note.
 - **My dictations**: the button **Dictations (n)** on the main toolbar and its window, called Dictations on the screen.
 - **Setup > Dictation**.
@@ -91,12 +91,12 @@ The same window serves every place that takes dictation, now and later.
 
 | Place | `Window` / `Field` | `Keys` | Opened from My dictations as |
 |---|---|---|---|
-| Edit Procedure, Notes (read-only since FB-3a, so Dictate does not show there now) | `FormProcEdit` / `Note` | `ProcNum` | The patient's Chart, with **Copy Text**, while that note is read-only |
+| Edit Procedure, Notes, where that note can be typed in (it is read-only since FB-3a; Dictate then goes into the visit's group note, below) | `FormProcEdit` / `Note` | `ProcNum` | The patient's Chart, with **Copy Text**, while that note is read-only |
 | Group Note, and a group note's row in Progress Notes | `FormProcGroup` / `Note` | `ProcNum` | Group Note, signed or not; Append Note when it is locked |
 | Append Note | `FormProcNoteAppend` / `Note` | `ProcNum` | Append Note while it is locked, else Group Note |
 
-- **Dictate** is not shown where the note is read only, and a new procedure not yet saved has no `ProcNum`: then `Keys` is empty, and My
-  dictations offers **Copy Text** and opens the patient's Chart instead of the record.
+- **Dictate** is not shown where the note is read only, but in Edit Procedure (below). A place without a `ProcNum` has empty `Keys`: My
+  dictations then offers **Copy Text** and opens the patient's Chart instead of the record.
 - A record deleted since: the same. So is a note another user signed since that this user may not edit (Group Note Edit Signed).
 - **A signed note that is not locked opens in the Group Note window,** never as Append Note: that window asks before a signature is cleared,
   merges a newer note and alerts the signer.
@@ -104,9 +104,23 @@ The same window serves every place that takes dictation, now and later.
   goes back to the row, or a draft of that note is kept there, the window does not open and the dictation stays where it is.
 - **The job is accepted for the note as it was written,** not for what the box shows.
 
-**The visit's note**, for the microphone's **Note** button: the note box of the window in front when it takes dictation; else today's group
+**The visit's note**, for the microphone's **Note** button: the note box of the window in front when it takes dictation; Edit Procedure in front
+does what its Dictate does (below; one beside the program counts while it has the keyboard); else today's group
 note of the selected patient, when there is exactly one that takes text; else it does not start, and says "Open today's group note first:
 there is none yet that can be typed in, or more than one." (A completed procedure's own note is read-only, so it is not a fallback.)
+
+**Dictate in Edit Procedure** (owner, 2026-12-21) opens the visit's group note over the window and starts recording into it. It shows whenever
+dictation is there for the user, though the note box is read only.
+
+- **Which note:** the group note the procedure belongs to; else the patient's group note of the procedure's date. A signed one opens in the Group
+  Note window, a locked one in Append Note. With two that take text it says so; it never guesses. One that takes none says why.
+- **With none for the visit one is made,** the Chart's way (`GroupNoteL`, the Group Note menu item's code): the visit's completed procedures of the same
+  date and clinic are attached, and this one. The window deletes it again when it is cancelled, so no empty note is left. It is not made
+  where the Chart would not attach the procedure, or without the note permission it needs.
+- **Edit Procedure stays as it is,** with its unsaved changes, neither saved nor closed; the user comes back to it. Its saved date and status count.
+- **A procedure not saved yet:** "Save this procedure first. Then dictate into its visit's group note."
+- **Press, not hold:** opening another window breaks a hold, so from here the button and the shortcut key start with a press and stop with the next, in
+  the note. A key still down as the note opens is no press there.
 
 ## 5. My dictations
 

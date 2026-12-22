@@ -1038,47 +1038,7 @@ namespace OpenPmsDental {
 			if(!CanAddGroupNote(doGetProcNote:true,isSilent:false,listProcedures,isCheckDb:true)) {
 				return;
 			}
-			//25.1: the procedures can have any status, date, provider or clinic, and there may be none. The group note gets its own defaults.
-			DateTime dateProc=GroupNotes.GetDefaultProcDate(listProcedures,DateTime.Today);
-			long clinicNum=GroupNotes.GetDefaultClinicNum(listProcedures,Clinics.ClinicNum,PrefC.HasClinicsEnabled);
-			long provNum=GroupNotes.GetDefaultProvNum(listProcedures,Security.CurUser.ProvNum,PrefC.GetLong(PrefName.PracticeDefaultProv));
-			Procedure procedureGroup=new Procedure();
-			procedureGroup.PatNum=Pd.PatNum;
-			procedureGroup.ProcStatus=ProcStat.EC;
-			procedureGroup.DateEntryC=DateTime.Now;
-			procedureGroup.ProcDate=dateProc;
-			procedureGroup.ProvNum=provNum;
-			procedureGroup.ClinicNum=clinicNum;//Will be 0 above if clinics disabled.
-			procedureGroup.CodeNum=ProcedureCodes.GetCodeNum(ProcedureCodes.GroupProcCode);
-			if(PrefC.GetBool(PrefName.ProcGroupNoteDoesAggregate)) {
-				List<string> listProcNotes=new List<string>();
-				for(int i=0;i<listProcedures.Count;i++) {
-					Procedure procedure=listProcedures[i];
-					if(!string.IsNullOrWhiteSpace(procedure.Note)) {
-						listProcNotes.Add(procedure.Note);
-					}
-				}
-				procedureGroup.Note=string.Join("\r\n",listProcNotes);
-			}
-			else {
-				//group notes are special; they have a status of EC but still get their procedure notes populated.
-				procedureGroup.Note=ProcCodeNotes.GetNote(procedureGroup.ProvNum,procedureGroup.CodeNum,procedureGroup.ProcStatus,true); 
-				if(!PrefC.GetBool(PrefName.ProcPromptForAutoNote)) {
-					//Users do not want to be prompted for auto notes, so remove them all from the procedure note.
-					procedureGroup.Note=Regex.Replace(procedureGroup.Note,@"\[\[.+?\]\]","");
-				}
-			}
-			procedureGroup.IsNew=true;
-			Procedures.Insert(procedureGroup);
-			List<ProcGroupItem> listProcGroupItems=new List<ProcGroupItem>();
-			ProcGroupItem procGroupItem;
-			for(int i=0;i<listProcedures.Count;i++){
-				procGroupItem=new ProcGroupItem();
-				procGroupItem.ProcNum=listProcedures[i].ProcNum;
-				procGroupItem.GroupNum=procedureGroup.ProcNum;
-				ProcGroupItems.Insert(procGroupItem);
-				listProcGroupItems.Add(procGroupItem);
-			}
+			Procedure procedureGroup=GroupNoteL.Insert(Pd.PatNum,listProcedures,out List<ProcGroupItem> listProcGroupItems);
 			//FB-4a 2.5 (docs/specs/fb4-revisions.md; owner, 2026-12-15): the new group note opens the Group Note window, with Auto Note and the
 			//procedures attached; it replaces FB-2a 3.6, where it opened for typing in its row.
 			NoteRow_OpenNewGroupNote(procedureGroup,listProcGroupItems,listProcedures);

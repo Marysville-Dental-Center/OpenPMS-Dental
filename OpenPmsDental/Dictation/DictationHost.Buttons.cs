@@ -38,9 +38,11 @@ namespace OpenPmsDental {
 			IDictationNotePlace? dictationNotePlace=FindPlaceInFront(out string windowInTheWay);
 			dictationButtonContext.WindowInTheWay=windowInTheWay;
 			dictationButtonContext.VisitNote=dictationNotePlace?.GetTarget();
+			DictationProcedure? dictationProcedure=dictationNotePlace?.GetProcedure();
 			_isPressRead=true;
 			InBackground(() => Tuple.Create(_parts.Microphones.GetMicrophones(),
-				dictationButtonContext.VisitNote==null && windowInTheWay=="" ? _parts.Records.GetVisitNote(patNum) : null),tuple =>
+				dictationButtonContext.VisitNote==null && dictationProcedure==null && windowInTheWay=="" ? _parts.Records.GetVisitNote(patNum) : null,
+				dictationProcedure==null ? null : GetVisitNote(dictationProcedure)),tuple =>
 			{
 				_isPressRead=false;
 				if(_desk.PatNumSelected!=patNum || GetMode()!="") {
@@ -54,6 +56,11 @@ namespace OpenPmsDental {
 				dictationButtonContext.Microphones=listMicrophones;
 				dictationButtonContext.DeviceIdComputer=_dictationComputerSettings.GetDeviceId(listMicrophones);
 				dictationButtonContext.VisitNote??=tuple?.Item2;
+				if(tuple?.Item3!=null) {//Edit Procedure in front: its visit's group note, or why there is none
+					dictationButtonContext.VisitNote=tuple.Item3.Target
+						??(tuple.Item3.IsToMake ? new DictationTarget(DictationPlaceKind.GroupNote,dictationProcedure!.PatNum,0) : null);
+					dictationButtonContext.VisitNoteProblem=tuple.Item3.Problem;
+				}
 				Apply(DictationButtons.Decide(dictationButtonPress,dictationButtonContext),dictationNotePlace,speechDevice.ProvNum);
 			});
 		}
@@ -63,7 +70,7 @@ namespace OpenPmsDental {
 		private bool IsAsBefore(IDictationNotePlace? dictationNotePlace,DictationTarget? dictationTarget,string windowInTheWay) {
 			IDictationNotePlace? dictationNotePlaceNow=FindPlaceInFront(out string windowInTheWayNow);
 			return ReferenceEquals(dictationNotePlaceNow,dictationNotePlace) && dictationNotePlaceNow?.GetTarget()?.ProcNum==dictationTarget?.ProcNum
-				&& windowInTheWayNow==windowInTheWay;
+				&& windowInTheWayNow==windowInTheWay;//a procedure stays its window's
 		}
 
 		///<summary>The mode under way: a note while its microphone is found or opened, while it records, and while the window asks about an interrupted
@@ -77,7 +84,9 @@ namespace OpenPmsDental {
 			return isUnderWay ? SpeechButtonActions.Note : "";
 		}
 
-		///<summary>The note box of the window in front when it takes dictation; windowInTheWay: the title of one that must be finished first.</summary>
+		///<summary>The note box of the window in front when it takes dictation, or Edit Procedure's, whose visit's group note does; windowInTheWay: the
+		///title of one that must be finished first. An Edit Procedure window beside the program counts while it has the keyboard: it can be of another
+		///patient, or another day, than the Chart the user has gone on to.</summary>
 		private IDictationNotePlace? FindPlaceInFront(out string windowInTheWay) {
 			Form? formBlocking=_desk.GetBlockingWindow(out windowInTheWay);
 			if(formBlocking==null && windowInTheWay!="") {
@@ -85,6 +94,10 @@ namespace OpenPmsDental {
 			}
 			IDictationNotePlace? dictationNotePlace=_listPlaces.LastOrDefault(x => (formBlocking==null || ReferenceEquals(x.Window,formBlocking))
 				&& x.GetTarget()!=null);
+			if(dictationNotePlace==null) {
+				Form? formInFront=formBlocking??_desk.GetActiveWindow();
+				dictationNotePlace=_listPlaces.LastOrDefault(x => formInFront!=null && ReferenceEquals(x.Window,formInFront) && x.GetProcedure()!=null);
+			}
 			if(dictationNotePlace!=null) {
 				windowInTheWay="";
 			}
@@ -130,6 +143,14 @@ namespace OpenPmsDental {
 				return;
 			}
 			CloseCurrent();
+			DictationProcedure? dictationProcedure=dictationNotePlace?.GetProcedure();
+			if(dictationProcedure!=null) {
+				string problemVisit=StartIntoVisitNote(dictationNotePlace!,dictationProcedure,provNumPressed);
+				if(problemVisit!="") {
+					Refuse(problemVisit);
+				}
+				return;
+			}
 			if(dictationNotePlace!=null) {
 				StartInto(dictationNotePlace,dictationTarget,provNumPressed);
 				return;
@@ -171,6 +192,10 @@ namespace OpenPmsDental {
 			}
 
 			public DictationTarget? GetTarget() {
+				return null;
+			}
+
+			public DictationProcedure? GetProcedure() {
 				return null;
 			}
 

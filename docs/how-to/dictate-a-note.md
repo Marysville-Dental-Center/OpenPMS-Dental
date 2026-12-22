@@ -13,13 +13,20 @@ Until then none of what follows is shown.
 
    ![The Group Note window's Dictate button beside Auto Note](../screenshots/howto-dictate-group-note.png)
 
+   From **Edit Procedure**, press **Dictate** beside the procedure's note: the visit's group note opens over the window and records. If the visit has no
+   group note yet, one is started for it; cancel it, and nothing of it stays. Save or cancel the note, and you are back in Edit Procedure with
+   your changes as you left them. Dictate says why when it cannot: the procedure is not saved yet, or the visit has two group notes.
+
+   ![Edit Procedure's Dictate button beside the procedure's note](../screenshots/howto-dictate-edit-procedure.png)
+
 2. The **Dictation** window opens beside the note and records. Check the patient's name and who is **Speaking**, and that the blue bar moves
    when you talk.
 
    ![The Dictation window while it records: the patient, the note, who speaks, the time and the level](../screenshots/howto-dictate-recording.png)
 
 3. Speak. **Pause** for an interruption. Then press **Stop and Send** (or Enter, or Dictate again, which says **Stop** meanwhile). If you chose
-   to hold Dictate in **Setup > Dictation**, keep it down while you speak and let go to send. The shortcut key set there works like Dictate.
+   to hold Dictate in **Setup > Dictation**, keep it down while you speak and let go to send (from Edit Procedure, press it once to start and once
+   more, in the note, to stop). The shortcut key set there works like Dictate.
 4. A few seconds later the text is there. Read it, correct it, and press **Add to Note**: it goes in where the cursor is.
 
    ![The Dictation window with the text to check](../screenshots/howto-dictate-ready.png)
@@ -67,7 +74,7 @@ ends it, you hear the falling tone, and the recording is offered to you when you
 ## With a worn microphone and buttons
 
 Connect your microphone and your buttons to the computer of the room you are in, and select the patient. Press the **Note** button: today's
-group note opens and records, with a rising tone. Press it again to stop and send, with a falling tone. **Pause** pauses and goes on.
+group note opens and records, with a rising tone (with Edit Procedure in front, the group note of that procedure's visit). Press it again to stop and send, with a falling tone. **Pause** pauses and goes on.
 
 Two low tones mean nothing started; the Dictation window says why, for example that there is no group note for today yet, or that another
 window has to be finished first.

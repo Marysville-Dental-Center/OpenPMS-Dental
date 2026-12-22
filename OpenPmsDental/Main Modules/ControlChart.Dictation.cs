@@ -113,6 +113,10 @@ namespace OpenPmsDental {
 				return new DictationTarget(DictationPlaceKind.GroupNote,noteInRow.PatNum,noteInRow.ProcNum);
 			}
 
+			public DictationProcedure? GetProcedure() {
+				return null;
+			}
+
 			public Rectangle GetNoteBounds() {
 				ODtextBox? textBox=_controlChart._textNoteRow;
 				if(textBox==null || !textBox.IsHandleCreated) {

@@ -31,11 +31,13 @@ namespace GroupNoteTests {
 
 		[TestMethod]
 		public void Chart_NewGroupNoteDefaultsAndEmptySelection() {
-			string source=ControlChart();
+			//Made in GroupNoteL since SCRIBE-1 (Dictate in Edit Procedure makes one the same way).
+			string source=Read("OpenPmsDental","Logic","GroupNoteL.cs");
 			StringAssert.Contains(source,"GroupNotes.GetDefaultProcDate(listProcedures,DateTime.Today)");
 			StringAssert.Contains(source,"GroupNotes.GetDefaultProvNum(listProcedures,Security.CurUser.ProvNum,PrefC.GetLong(PrefName.PracticeDefaultProv))");
 			StringAssert.Contains(source,"GroupNotes.GetDefaultClinicNum(listProcedures,Clinics.ClinicNum,PrefC.HasClinicsEnabled)");
-			StringAssert.Contains(source,"menuItemGroupSelected.Visible=!IsPatientNull()");
+			StringAssert.Contains(ControlChart(),"GroupNoteL.Insert(Pd.PatNum,listProcedures,");
+			StringAssert.Contains(ControlChart(),"menuItemGroupSelected.Visible=!IsPatientNull()");
 		}
 
 		[TestMethod]

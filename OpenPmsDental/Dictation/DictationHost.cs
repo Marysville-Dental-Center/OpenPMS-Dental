@@ -124,10 +124,24 @@ namespace OpenPmsDental {
 				return;
 			}
 			DictationTarget? dictationTarget=dictationNotePlace.GetTarget();
-			if(dictationTarget==null || !TryFree()) {
+			DictationProcedure? dictationProcedure=dictationNotePlace.GetProcedure();
+			if((dictationTarget==null && dictationProcedure==null) || !TryFree()) {
 				return;
 			}
-			StartInto(dictationNotePlace,dictationTarget,0);
+			if(dictationTarget!=null) {
+				StartInto(dictationNotePlace,dictationTarget,0);
+				return;
+			}
+			string problem=StartIntoVisitNote(dictationNotePlace,dictationProcedure!,0);
+			if(problem!="") {
+				_desk.ShowMessage(problem);
+			}
+		}
+
+		///<summary>Whether Dictate is held for this place. Not where it opens another window first: that breaks a hold, so there, and for the dictation it
+		///starts, Dictate is pressed to start and pressed again to stop.</summary>
+		public bool IsHeldFor(IDictationNotePlace dictationNotePlace) {
+			return IsHoldToTalk && dictationNotePlace.GetProcedure()==null;
 		}
 
 		///<summary>Hold to talk: Dictate or its key was let go. Stops and sends; a press so short that the microphone was not open yet records nothing.

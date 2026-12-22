@@ -259,6 +259,7 @@ namespace OpenPmsApi.Tests {
 		#region The Dictation window
 		private static FrmDictation Open(DictationRig rig,DictationJobFlow dictationJobFlow,Action<DictationWindowOptions>? actionOptions=null) {
 			DictationWindowOptions dictationWindowOptions=new DictationWindowOptions(dictationJobFlow) { PatientName="Jane Sample",Where="Group note, 12/21/2026" };
+			dictationWindowOptions.ListSpeakers.Add(new System.Collections.Generic.KeyValuePair<long,string>(3,"Alex Example, DDS"));
 			actionOptions?.Invoke(dictationWindowOptions);
 			FrmDictation frmDictation=new FrmDictation(dictationWindowOptions);
 			WpfGalleryKit.RaiseLoad(frmDictation);
@@ -364,6 +365,7 @@ namespace OpenPmsApi.Tests {
 					Assert.AreEqual(isCorrected,GetText(frmDictation).Visible);
 					Assert.AreEqual(isCorrected,frmDictation.HasCorrectedText);
 					Assert.IsFalse(frmDictation.Press("Add to Note"),"It is in a note already.");
+					Assert.IsFalse(((WpfControls.UI.ComboBox)frmDictation.FindName("comboSpeaking")).Visible,"Nothing is left to send for anyone.");
 					if(!isCorrected) {
 						Assert.AreEqual(DictationTexts.ClosedAccepted,GetLabel(frmDictation,"labelStatus"));
 						Assert.IsTrue(Close(frmDictation));

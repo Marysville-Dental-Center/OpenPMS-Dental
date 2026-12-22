@@ -3445,6 +3445,12 @@ The design is [scribing.md](../specs/scribing.md) (section 8; section 14, decisi
 additions into the specification: "yes, write up all designs and start working on the program side" ([scribe-1-dictation.md](../specs/scribe-1-dictation.md),
 [scribe-structured-entry.md](../specs/scribe-structured-entry.md); specification `692de98`).
 
+## Dictate in Edit Procedure (2026-12-21)
+
+Asked what **Dictate** should do in Edit Procedure, whose own note has been read-only since notes moved to group notes: "go with the recommendation",
+which was to open the visit's group note and start recording into it. The rules are in
+[scribe-1-dictation.md](../specs/scribe-1-dictation.md), section 4.
+
 ## Voice perio: flags, fewer than three readings, after a miss (2026-12-21)
 
 Asked as cards once the perio speech reader was built ([port note SCRIBE-5](../port-notes/SCRIBE-5.md)):
