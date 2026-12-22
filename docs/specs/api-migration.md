@@ -55,7 +55,7 @@ Every track depends on these, so they are built once:
 |---|---|---|
 | F0-1 | **The list of direct writers, held by a test.** Every table the program still writes itself, with its area; a new direct writer of a moved table fails, and the list only gets shorter. It shows the migration's progress. **Built** (`tests/ProjectFileTests/DirectWriterTests.cs`, `DirectWriters.tsv`: 409 tables) | program |
 | F0-2 | **Areas that land switched off**: the area known to the routing, its tests run against the stand-in API, the program unchanged. **Nothing to build:** `ApiRouting.IsRouted` answers false for an area outside `AreasInThisBuild`, as for claims | program |
-| F0-3 | **Generated adapters for plain rows.** The specification's core schemas come from the program's table classes, so the mapping between a row and its API type (dates, colours, enums, empty values), and list, create, update and delete, are generated for each table and tested by one round trip per field | program |
+| F0-3 | **Generated adapters for plain rows.** The specification's core schemas come from the program's table classes, so the mapping between a row and its API type (dates, colours, enums, empty values), and list, create, update and delete, are generated for each table and tested by one round trip per field: one table-driven adapter ([api-rows.md](api-rows.md)) | program |
 | F0-4 | **The same on the service:** plain resources served from the catalog by one layer (permission, If-Match, checks, security log, events, refresh signals), with a hook where a table has a rule | service, its own design (`docs/core-writes.md` there), whose section 4 is the contract with F0-3 |
 
 ## 5. The areas
