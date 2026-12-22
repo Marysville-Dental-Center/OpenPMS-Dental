@@ -37,6 +37,9 @@ namespace OpenPmsDental
 			this.gridMain = new OpenPmsDental.UI.GridOD();
 			this.butInsert = new OpenPmsDental.UI.Button();
 			this.butSave = new OpenPmsDental.UI.Button();
+			this.labelProcCodes = new System.Windows.Forms.Label();
+			this.textProcCodes = new System.Windows.Forms.TextBox();
+			this.labelProcCodesNote = new System.Windows.Forms.Label();
 			this.SuspendLayout();
 			// 
 			// textBoxAutoNoteName
@@ -55,23 +58,48 @@ namespace OpenPmsDental
 			this.labelName.Text = "Name";
 			this.labelName.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
 			// 
+			// labelProcCodes
+			// 
+			this.labelProcCodes.Location = new System.Drawing.Point(5, 35);
+			this.labelProcCodes.Name = "labelProcCodes";
+			this.labelProcCodes.Size = new System.Drawing.Size(96, 23);
+			this.labelProcCodes.TabIndex = 110;
+			this.labelProcCodes.Text = "Procedure codes";
+			this.labelProcCodes.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
+			// 
+			// textProcCodes
+			// 
+			this.textProcCodes.Location = new System.Drawing.Point(107, 35);
+			this.textProcCodes.Name = "textProcCodes";
+			this.textProcCodes.Size = new System.Drawing.Size(356, 20);
+			this.textProcCodes.TabIndex = 1;
+			// 
+			// labelProcCodesNote
+			// 
+			this.labelProcCodesNote.Location = new System.Drawing.Point(469, 35);
+			this.labelProcCodesNote.Name = "labelProcCodesNote";
+			this.labelProcCodesNote.Size = new System.Drawing.Size(128, 23);
+			this.labelProcCodesNote.TabIndex = 111;
+			this.labelProcCodesNote.Text = "added on arrival";
+			this.labelProcCodesNote.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+			// 
 			// textMain
 			// 
 			this.textMain.AcceptsReturn = true;
 			this.textMain.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom) 
             | System.Windows.Forms.AnchorStyles.Left)));
 			this.textMain.HideSelection = false;
-			this.textMain.Location = new System.Drawing.Point(8, 53);
+			this.textMain.Location = new System.Drawing.Point(8, 80);
 			this.textMain.Multiline = true;
 			this.textMain.Name = "textMain";
 			this.textMain.ScrollBars = System.Windows.Forms.ScrollBars.Vertical;
-			this.textMain.Size = new System.Drawing.Size(504, 552);
+			this.textMain.Size = new System.Drawing.Size(504, 525);
 			this.textMain.TabIndex = 108;
 			this.textMain.Leave += new System.EventHandler(this.textMain_Leave);
 			// 
 			// label1
 			// 
-			this.label1.Location = new System.Drawing.Point(8, 35);
+			this.label1.Location = new System.Drawing.Point(8, 62);
 			this.label1.Name = "label1";
 			this.label1.Size = new System.Drawing.Size(86, 16);
 			this.label1.TabIndex = 109;
@@ -147,6 +175,9 @@ namespace OpenPmsDental
 			this.Controls.Add(this.butDelete);
 			this.Controls.Add(this.gridMain);
 			this.Controls.Add(this.butInsert);
+			this.Controls.Add(this.labelProcCodesNote);
+			this.Controls.Add(this.textProcCodes);
+			this.Controls.Add(this.labelProcCodes);
 			this.Controls.Add(this.labelName);
 			this.Controls.Add(this.textBoxAutoNoteName);
 			this.Name = "FormAutoNoteEdit";
@@ -169,5 +200,8 @@ namespace OpenPmsDental
 				private System.Windows.Forms.TextBox textMain;
 				private System.Windows.Forms.Label label1;
 				private OpenPmsDental.UI.Button butAdd;
+				private System.Windows.Forms.Label labelProcCodes;
+				private System.Windows.Forms.TextBox textProcCodes;
+				private System.Windows.Forms.Label labelProcCodesNote;
     }
 }

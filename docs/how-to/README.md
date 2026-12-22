@@ -39,7 +39,7 @@ reference when you need more. The screenshots show fictional data only.
 | Guide | What you get |
 |---|---|
 | [Attach images and files to a claim](attach-images-to-a-claim.md) | X-rays and photos picked from dated thumbnails with their tooth numbers, several at once, from the folders the practice chooses; PDF, Word and text files from Import |
-| [Type notes in Progress Notes](type-notes-in-progress-notes.md) | A visit's group note typed in its row of the Chart, an auto note that lists the visit's completed procedures, and several notes signed at once |
+| [Type notes in Progress Notes](type-notes-in-progress-notes.md) | A visit's group note typed in its row of the Chart, an auto note that lists the visit's completed procedures, the visit's group note with its auto notes when the patient arrives, and several notes signed at once |
 | [Dictate a note](dictate-a-note.md) | A chart note spoken instead of typed, its text checked before it goes into the note, from the screen or with a worn microphone's button |
 | [Chart perio by voice](chart-perio-by-voice.md) | Probing depths, bleeding, recession and the rest called out and entered in the Perio Chart as they are spoken, with a list of what can be said |
 | [Resize a list's columns](resize-list-columns.md) | A column of any list dragged wider or narrower, or fitted to what it holds |

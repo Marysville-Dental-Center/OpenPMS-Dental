@@ -3340,6 +3340,10 @@ namespace OpenPmsDentalBusiness{
 			}
 			command+=" WHERE AptNum="+POut.Long(appointment.AptNum);
 			Db.NonQ(command);
+			if(PrefC.GetLong(PrefName.AppointmentTimeArrivedTrigger)==defNumApptConfirmed) {
+				//AUTONOTE-ARRIVE: the patient has arrived; the visit's group note gets its procedures' auto notes
+				ArrivalGroupNotes.MakeForArrived(appointment.AptNum,Security.CurUser?.UserNum??0);
+			}
 			if(defNumApptConfirmed!=PrefC.GetLong(PrefName.ApptEConfirmStatusDeclined)) {//now the status is not 'Callback'
 				AlertItems.DeleteFor(AlertType.CallbackRequested,new List<long> { appointment.AptNum });
 			}
@@ -3695,6 +3699,8 @@ namespace OpenPmsDentalBusiness{
 			if(isAptCreatedOrEdited && insertHL7 && HieClinics.IsEnabled()) {
 				HieQueues.Insert(new HieQueue(patient.PatNum));
 			}
+			//AUTONOTE-ARRIVE: Edit Appointment's save marks the patient arrived (the arrival status, or Time Arrived filled in)
+			ArrivalGroupNotes.MakeIfArrived(appointmentOld,appointment,Security.CurUser?.UserNum??0);
 			apptSaveHelperResult.ListProcsForAppt=listProceduresForAppt;
 			apptSaveHelperResult.AptCur=appointment;
 			apptSaveHelperResult.ListAppts=listAppointments;
@@ -5073,6 +5079,7 @@ namespace OpenPmsDentalBusiness{
 			Procedures.ProcsAptNumHelper(listProceduresForApptEdit,appointment,listAppointments,listIndicesSelectedProcs,listProcNumsAttachedStart,(appointment.AptStatus==ApptStatus.Planned),secLogSource);
 			Procedures.UpdateProcsInApptHelper(listProceduresForApptEdit,patient,appointment,appointmentOld,listInsPlans,listInsSubs,listIndicesSelectedProcs,true,false,secLogSource);
 			//No need to create an invalid appt signal, the call to either Insert or Update will have already done so.
+			ArrivalGroupNotes.MakeIfArrived(appointmentOld,appointment,Security.CurUser?.UserNum??0);//AUTONOTE-ARRIVE
 		}
 
 		///<summary>If this method doesn't throw, then the appointment is considered valid.</summary>

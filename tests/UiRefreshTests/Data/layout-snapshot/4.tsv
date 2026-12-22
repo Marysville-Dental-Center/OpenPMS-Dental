@@ -294,8 +294,11 @@ OpenPmsDental/Forms/FormAutoCodeEdit.designer.cs	gridMain	36,79	719,427
 OpenPmsDental/Forms/FormAutoCodeEdit.designer.cs	.			794,555
 OpenPmsDental/Forms/FormAutoNoteEdit.designer.cs	textBoxAutoNoteName	107,8	356,20	
 OpenPmsDental/Forms/FormAutoNoteEdit.designer.cs	labelName	57,8	44,23	
-OpenPmsDental/Forms/FormAutoNoteEdit.designer.cs	textMain	8,53	504,552	
-OpenPmsDental/Forms/FormAutoNoteEdit.designer.cs	label1	8,35	86,16	
+OpenPmsDental/Forms/FormAutoNoteEdit.designer.cs	labelProcCodes	5,35	96,23	
+OpenPmsDental/Forms/FormAutoNoteEdit.designer.cs	textProcCodes	107,35	356,20	
+OpenPmsDental/Forms/FormAutoNoteEdit.designer.cs	labelProcCodesNote	469,35	128,23	
+OpenPmsDental/Forms/FormAutoNoteEdit.designer.cs	textMain	8,80	504,525	
+OpenPmsDental/Forms/FormAutoNoteEdit.designer.cs	label1	8,62	86,16	
 OpenPmsDental/Forms/FormAutoNoteEdit.designer.cs	butAdd	766,8	79,24	
 OpenPmsDental/Forms/FormAutoNoteEdit.designer.cs	butDelete	6,624	79,24	
 OpenPmsDental/Forms/FormAutoNoteEdit.designer.cs	gridMain	605,36	242,573	

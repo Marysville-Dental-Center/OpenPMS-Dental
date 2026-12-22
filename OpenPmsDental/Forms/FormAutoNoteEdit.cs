@@ -12,6 +12,8 @@ namespace OpenPmsDental {
 		public AutoNote AutoNoteCur;
 		private int _textSelectionStartNum;
 		private List<AutoNoteControl> _listAutoNoteControls;
+		///<summary>AUTONOTE-ARRIVE: says how to type the procedure codes; disposed when the window closes.</summary>
+		private readonly ToolTip _toolTip=new ToolTip();
 
 		public FormAutoNoteEdit() {
 			//
@@ -20,6 +22,7 @@ namespace OpenPmsDental {
 			InitializeComponent();
 			InitializeLayoutManager();
 			Lan.F(this);
+			FormClosed+=(sender,e) => _toolTip.Dispose();
 		}
 
 		private void FormAutoNoteEdit_Load(object sender, EventArgs e) {
@@ -34,8 +37,16 @@ namespace OpenPmsDental {
 				textMain.BackColor=SystemColors.Window;
 				textBoxAutoNoteName.ReadOnly=true;
 				textBoxAutoNoteName.BackColor=SystemColors.Window;
+				textProcCodes.ReadOnly=true;
+				textProcCodes.BackColor=CodeBase.UiTheme.SurfaceRaised;//as the boxes above (SystemColors.Window, SurfaceRaised's partner)
 			}
 			textBoxAutoNoteName.Text=AutoNoteCur.AutoNoteName;
+			//AUTONOTE-ARRIVE: the procedure codes this auto note goes with; the visit's group note gets it when the patient arrives
+			if(!IsNew) {
+				textProcCodes.Text=AutoNoteProcCodes.GetForAutoNote(AutoNoteCur.AutoNoteNum);
+			}
+			_toolTip.SetToolTip(textProcCodes,Lan.g(this,"Codes and ranges separated by commas, like D2330-D2394, D2950. When a patient with one of "
+				+"these procedures is marked arrived, this auto note goes into the visit's group note, once."));
 			textMain.Text=AutoNoteCur.MainText;
 			FillGrid();
 		}
@@ -143,6 +154,12 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			string procCodes=AutoNoteProcCodes.Tidy(textProcCodes.Text,out string errorProcCodes);//AUTONOTE-ARRIVE
+			if(procCodes==null) {
+				MsgBox.Show(errorProcCodes);
+				textProcCodes.Focus();
+				return;
+			}
 			AutoNoteCur.AutoNoteName=textBoxAutoNoteName.Text;
 			AutoNoteCur.MainText=textMain.Text;
 			if(IsNew) {
@@ -151,6 +168,7 @@ namespace OpenPmsDental {
 			else {
 				AutoNotes.Update(AutoNoteCur);
 			}
+			AutoNoteProcCodes.Save(AutoNoteCur.AutoNoteNum,procCodes);//AUTONOTE-ARRIVE
 			DataValid.SetInvalid(InvalidType.AutoNotes);
 			DialogResult=DialogResult.OK;
 		}

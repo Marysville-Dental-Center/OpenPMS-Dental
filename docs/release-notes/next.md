@@ -19,6 +19,11 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   note the program makes for default notes now takes every procedure completed at the visit, so it lists them all
   ([how-to](../how-to/type-notes-in-progress-notes.md#list-the-visits-procedures-with-an-auto-note);
   [AUTONOTE-PROCS](../specs/autonote-completed-procedures.md)).
+- **The visit's group note made when the patient arrives:** Auto Note Edit has a **Procedure codes** box (codes and ranges, as in a code
+  group). When a patient is marked arrived, the visit's group note is made with the auto notes of the appointment's procedures, each once,
+  their questions left for **Edit Auto Note**; the procedures are attached, so a Completed Procedures prompt fills at completion
+  ([how-to](../how-to/type-notes-in-progress-notes.md#the-visits-group-note-when-the-patient-arrives);
+  [AUTONOTE-ARRIVE](../specs/autonote-on-arrival.md)). A new table of the program's own, `autonoteproccode` (step 2026122101).
 - **Dictate a chart note** ([how-to](../how-to/dictate-a-note.md)): **Dictate** beside Auto Note in the Group Note and Append Note windows, and on the
   right-click menu of a group note typed in Progress Notes. In Edit Procedure it opens the visit's group note and records into it. Speak, press Stop and Send, check the text, add it to the note. Dictations not
   reviewed yet wait in **Dictations (n)** on the main toolbar. A provider's worn microphone and buttons start and stop it without touching the

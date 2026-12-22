@@ -125,6 +125,7 @@ namespace OpenPmsDentalBusiness {
 			string command="DELETE FROM autonote "
 				+"WHERE AutoNoteNum = "+POut.Long(autoNoteNum);
 			Db.NonQ(command);
+			AutoNoteProcCodes.DeleteForAutoNote(autoNoteNum);//AUTONOTE-ARRIVE: its procedure codes go with it
 		}
 
 		public static string GetByTitle(string autoNoteTitle) {

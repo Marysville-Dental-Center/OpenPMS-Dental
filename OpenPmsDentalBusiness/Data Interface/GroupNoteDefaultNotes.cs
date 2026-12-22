@@ -105,6 +105,29 @@ namespace OpenPmsDentalBusiness {
 			}
 		}
 
+		///<summary>A new group note of the visit, not yet inserted, as the Group Note menu item starts one: the group note code's own default note
+		///in it (its Auto Note prompts removed when the practice is not prompted for them). Also used for the note made on arrival
+		///(ArrivalGroupNotes).</summary>
+		public static Procedure NewGroupNote(long patNum,DateTime dateVisit,long clinicNum,long provNum,long userNum,long codeNumGroup) {
+			Meth.NoCheckMiddleTierRole();
+			Procedure procedureGroup=new Procedure {
+				PatNum=patNum,
+				ProcStatus=ProcStat.EC,
+				DateEntryC=DateTime.Now,
+				ProcDate=dateVisit,
+				ProvNum=provNum,
+				ClinicNum=clinicNum,
+				CodeNum=codeNumGroup,
+				UserNum=userNum,
+			};
+			string noteGroupCode=ProcCodeNotes.GetNote(procedureGroup.ProvNum,codeNumGroup,ProcStat.EC,true);
+			if(!PrefC.GetBool(PrefName.ProcPromptForAutoNote)) {
+				noteGroupCode=Regex.Replace(noteGroupCode,@"\[\[.+?\]\]","");
+			}
+			procedureGroup.Note=noteGroupCode;
+			return procedureGroup;
+		}
+
 		private static void AddForVisit(long patNum,DateTime dateVisit,long clinicNum,List<(Procedure procedure,string text)> listTexts,
 			long codeNumGroup,long userNum)
 		{
@@ -119,22 +142,9 @@ namespace OpenPmsDentalBusiness {
 			string text=string.Join("\r\n",listTexts.Select(x => x.text));
 			if(procedureGroup==null) {
 				List<Procedure> listProceduresVisit=listTexts.Select(x => x.procedure).ToList();
-				procedureGroup=new Procedure {
-					PatNum=patNum,
-					ProcStatus=ProcStat.EC,
-					DateEntryC=DateTime.Now,
-					ProcDate=dateVisit,
-					ProvNum=GroupNotes.GetDefaultProvNum(listProceduresVisit,Userods.GetUser(userNum)?.ProvNum??0,PrefC.GetLong(PrefName.PracticeDefaultProv)),
-					ClinicNum=clinicNum,
-					CodeNum=codeNumGroup,
-					UserNum=userNum,
-				};
-				//The group note code's own default note first, as the Group Note menu item starts a group note.
-				string noteGroupCode=ProcCodeNotes.GetNote(procedureGroup.ProvNum,codeNumGroup,ProcStat.EC,true);
-				if(!PrefC.GetBool(PrefName.ProcPromptForAutoNote)) {
-					noteGroupCode=Regex.Replace(noteGroupCode,@"\[\[.+?\]\]","");
-				}
-				procedureGroup.Note=Append(noteGroupCode,text);
+				procedureGroup=NewGroupNote(patNum,dateVisit,clinicNum,
+					GroupNotes.GetDefaultProvNum(listProceduresVisit,Userods.GetUser(userNum)?.ProvNum??0,PrefC.GetLong(PrefName.PracticeDefaultProv)),userNum,codeNumGroup);
+				procedureGroup.Note=Append(procedureGroup.Note,text);
 				Procedures.Insert(procedureGroup);
 			}
 			else {

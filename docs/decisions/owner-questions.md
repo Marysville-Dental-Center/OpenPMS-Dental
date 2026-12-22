@@ -3479,6 +3479,20 @@ will be put into the note. Each on it's own line." Asked as cards; design: [auto
   completed procedure of the visit (as built it listed only those whose codes have a default note), the owner: "All of the visit
   (Recommended)": the visit's completed procedures in no group note are attached to it.
 
+## AUTONOTE-ARRIVE: the visit's group note made on arrival (2026-12-21)
+
+Asked whether the program should make a group note listing the completed procedures at every visit, the owner: "can you make the program
+create a group note for the visit right at the time of the appointment, with the autonotes already inserted into the group note?" Asked as
+cards ([design](../specs/autonote-on-arrival.md)):
+
+- **When:** "When patient arrives" (not when scheduled or when set complete).
+- **Which auto notes:** "By procedure, but only insert once. If the procedure is for 3 fillings, only 1 autonote needs to be insterted, not
+  2 times. Also some procedures like Builld-up and crown are together, just need one note". Then: "no, the program should create a group
+  note, and then insert relevant autonotes into the group note".
+- **How the program knows them:** shown an auto note picked on each procedure code: "I think that's too many procedure codes to go through,
+  is there a faster more efficient way?" Shown a **Procedure codes** box on each auto note, codes and ranges: "Yes, build it
+  (Recommended)".
+
 ## Dictation's windows approved (2026-12-21)
 
 After the link to the gallery G-SCRIBE-1 (Dictate in the notes, the Dictation window in its states, Dictations, Setup > Dictation), asked

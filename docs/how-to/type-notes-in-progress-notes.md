@@ -65,6 +65,29 @@ Once filled, the lines are ordinary text you can edit; a procedure completed lat
 
 Details: [the Completed Procedures prompt](../specs/autonote-completed-procedures.md).
 
+## The visit's group note when the patient arrives
+
+Give your auto notes the procedure codes they go with, once. When a patient is marked arrived, the program makes the visit's group note and
+puts in the auto notes of the appointment's procedures, each one once: three fillings bring the filling auto note once, a crown and its
+build-up one crown auto note.
+
+1. **Setup** > **Auto Notes**, open an auto note. In **Procedure codes**, type its codes and ranges separated by commas, as in a code
+   group: `D2330-D2394` for composites, `D2710-D2799, D2950` for a crown with its build-up. **Save**. Do this for each auto note that goes
+   with procedures.
+2. The patient arrives: set the appointment to your arrival status (the **Time Arrived trigger** in Setup > Appointments), or fill in
+   **Time Arrived** in Edit Appointment. The visit's group note appears in Progress Notes with the appointment's procedures attached.
+3. When you write the note, click it and use **Edit Auto Note** to answer the auto notes' questions. A **Completed Procedures** prompt in
+   an auto note fills itself in when the procedures are set complete.
+
+Marking the patient arrived again changes nothing, and a signed note is never changed. A procedure added to the appointment later brings no
+auto note: add it with **Auto Note...**.
+
+![Auto Note Edit: a fictional Composite filling auto note with its procedure codes, D2330-D2394](../screenshots/howto-autonote-arrival-codes.png)
+
+![A fictional patient marked arrived for three fillings, a crown and its build-up: one group note with each auto note once](../screenshots/howto-autonote-arrival-note.png)
+
+Details: [the visit's group note made on arrival](../specs/autonote-on-arrival.md).
+
 ## Sign notes
 
 1. Select the rows to sign (Ctrl+click or Shift+click), right-click and choose **Sign Note...**.
