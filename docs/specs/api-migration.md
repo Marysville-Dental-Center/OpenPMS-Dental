@@ -77,6 +77,8 @@ Each row is one track: one design, one area feature, one subagent in its own wor
 | 4 | M-K | **Security and practice** | users, groups, their permissions, providers, clinics, computers, the security log | late on purpose: a mistake here locks people out |
 | 4 | M-L | **Accounting, time clock and supplies** | accounts, transactions, reconciling, employees, clock events, pay periods, time cards, inventory | pay periods and rounding as today |
 
+Inventories and designs, as each is ready: [setup lists, part 2](api-setup-lists-2.md) (M-A), [appointments and schedule](api-appointments.md) (M-D), [treatment plans](api-treatment-plans.md) (M-E).
+
 `preference` is one table with many owners: each key moves with the area whose behaviour it sets, and what is left moves with M-K. The security log is written by the API for what the API does from the
 first area on.
 
