@@ -113,9 +113,10 @@ Dictating a note is never refused for these: the recording waits. A state never 
 ## 7. The worn microphone and its buttons
 
 - **Who:** `listSpeechDevices` gives each device's provider and its buttons' actions, for every computer. Setup > Dictation writes it.
-- **Recognising the microphone** (`SpeechDeviceKey`): the Bluetooth address when Windows gives it for the audio endpoint, a USB serial
-  number, else the endpoint's friendly name. A key that is only a name is marked so in Setup: two microphones of one model cannot then be
-  told apart, and Setup refuses to assign the second.
+- **Recognising a device** (`DictationDeviceKey`): the Bluetooth address when Windows gives it, a USB serial number, else its vendor and
+  product numbers and name. A key without address or serial number is marked so in Setup: two devices of one model cannot then be told
+  apart, and Setup refuses to assign the second. A microphone with its own receiver is known by the receiver, so a provider may have
+  several microphones assigned.
 - **Recognising the buttons:** Windows' Raw Input (`WM_INPUT`, keyboard and consumer-control pages), which says which device a key came
   from, also when another program is in front (`RIDEV_INPUTSINK`). Only a device assigned in Setup is listened to. A button counts on key
   down, repeats are ignored, and the same button within 300 ms counts once.
