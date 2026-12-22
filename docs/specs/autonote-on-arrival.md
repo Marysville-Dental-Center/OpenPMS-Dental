@@ -34,8 +34,8 @@ visit, from memory, and staff pick the same auto notes visit after visit.
 ## 2. When the patient arrives
 
 The appointment is marked arrived as Open Dental records it: its confirmation status is set to the one the practice chose as the arrival
-trigger (Setup > Appointments, **Time Arrived trigger**), on the Appointments module's right-click menu, in Edit Appointment or by any path
-that sets it; or Edit Appointment's **Time Arrived** is filled in. At that moment, when the appointment is a visit (scheduled, or complete when it is marked arrived
+trigger (Setup > Appointments, **Time Arrived trigger**), on the Appointments module's right-click menu, in the Confirmation List (since
+2026-12-22, [inventory-answers.md](inventory-answers.md), A5), in Edit Appointment or by any path that sets it; or Edit Appointment's **Time Arrived** is filled in. At that moment, when the appointment is a visit (scheduled, or complete when it is marked arrived
 and complete in one save; not broken, planned or on the unscheduled list) and at least one auto note's list takes one of its procedures'
 codes:
 

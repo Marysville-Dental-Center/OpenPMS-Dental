@@ -333,15 +333,8 @@ namespace OpenPmsDental{
 				}
 				Appointment appointmentOld=appointment.Copy();
 				int idxSelected=comboStatus.SelectedIndex;
-				appointment.Confirmed=_listDefsApptConfirmed[idxSelected].DefNum;
-				try{
-					Appointments.Update(appointment,appointmentOld);
-				}
-				catch(ApplicationException ex){
-					Cursor=Cursors.Default;
-					MessageBox.Show(ex.Message);
-					return;
-				}
+				Appointments.SetConfirmed(appointment,_listDefsApptConfirmed[idxSelected].DefNum);//as on the schedule: times and the group note on arrival
+				appointment.Confirmed=_listDefsApptConfirmed[idxSelected].DefNum;//over the Middle Tier the copy here is not changed
 				if(appointment.Confirmed!=appointmentOld.Confirmed) {
 					//Log confirmation status changes.
 					SecurityLogs.MakeLogEntry(EnumPermType.ApptConfirmStatusEdit,appointment.PatNum,Lans.g(this,"Appointment confirmation status changed from")+" "

@@ -1331,10 +1331,7 @@ namespace OpenPmsDental.UI{
 					MsgBox.Show(this,"You cannot have an appointment that starts and ends on different days.");
 					return;
 				}
-				//Prevent double-booking of certain procedures
-				if(IsDoubleBooked(appt)) {
-					return;
-				}
+				//Double booking is checked by ControlAppt.MoveAppointment, once the provider the appointment gets here is known.
 				//Operatory operatoryCur=_visOps[ApptDrawing.ConvertToOp(TempApptSingle.Location.X-ContrApptSheet2.Location.X)];
 				appt.Op=ListOpsVisible[opIdx].OperatoryNum;
 				OnApptMoved(appt,apptOld);
@@ -2289,28 +2286,6 @@ namespace OpenPmsDental.UI{
 		#endregion Methods - Public BeginEndUpdate
 
 		#region Methods - Public Dropping
-		public bool IsDoubleBooked(Appointment appt) {
-			if(AppointmentRules.GetCount() == 0) { //If no rules exist then don't bother checking.
-				return false;
-			}
-			List<long> listAptNums=new List<long>();
-			for(int i=0;i<TableAppointments.Rows.Count;i++){
-				listAptNums.Add(PIn.Long(TableAppointments.Rows[i]["AptNum"].ToString()));
-			}
-			List<Procedure> procsMultApts=Procedures.GetProcsMultApts(listAptNums);
-			List<Procedure> listProceduresForOne=Procedures.GetProcsOneApt(appt.AptNum,procsMultApts);
-			List<string> listProcCodesDoubleBooked=Appointments.GetDoubleBookedCodes(appt,TableAppointments.Copy(),procsMultApts,listProceduresForOne.ToArray());
-			if(listProcCodesDoubleBooked.Count==0) {
-				return false;
-			}
-			//if some codes would be double booked
-			if(AppointmentRules.IsBlocked(listProcCodesDoubleBooked)) {
-				MessageBox.Show(Lan.g(this,"Not allowed to double book: ")
-					+AppointmentRules.GetBlockedDescription(listProcCodesDoubleBooked));
-				return true;
-			}
-			return false;
-		}
 		///<summary>Used when dropping an appointment to a new location.  Converts x-coordinate to date and opIdx.  Used in both daily and weekly views.  It is very different from XPosToOpIdx, which doesn't round the same way. Pass in X in coords of this entire control.  Date will always be reasonable, but opIdx might be -1 if unable to resolve.</summary>
 
 		public void RoundToNearestDateAndOp(int xPos,out DateTime date,out int opIdx,float widthAppt) {

@@ -1491,11 +1491,6 @@ namespace OpenPmsDental {
 				pinBoard_ApptMovedFromPinboard_Cleanup();
 				return;
 			}
-			//Prevent double-booking
-			if(contrApptPanel.IsDoubleBooked(appointment)) {
-				pinBoard_ApptMovedFromPinboard_Cleanup();
-				return;
-			}
 			Operatory operatory=contrApptPanel.ListOpsVisible[opIdx];
 			appointment.Op=operatory.OperatoryNum;
 			if(!appointment.IsHygiene) {//If a non-hygiene appointment is moved, update the IsHygiene value to that of the new operatory.
@@ -1588,6 +1583,11 @@ namespace OpenPmsDental {
 				}
 				#endregion Provider Term Date Check
 				#endregion Update Appt's ProvNum, ProvHyg, IsHygiene, Pattern
+			}
+			//Prevent double-booking, of the provider and with the length the appointment has now
+			if(IsDoubleBooked(appointment)) {
+				pinBoard_ApptMovedFromPinboard_Cleanup();
+				return;
 			}
 			#region Prevent overlap
 			//Check for any blockout collisions when overlapping appointments are allowed.
@@ -4197,6 +4197,16 @@ namespace OpenPmsDental {
 				#endregion Provider Term Date Check
 				#endregion Update Appt's ProvNum, ProvHyg, IsHygiene, Pattern
 			}
+			if(!isOpUpdate) {
+				//Prevent double-booking, of the provider and with the length the appointment gets here
+				Appointment appointmentDropped=appointment.Copy();
+				if(isOpChanged && !appointmentDropped.IsHygiene) {//as it is saved below
+					appointmentDropped.IsHygiene=operatory.IsHygiene;
+				}
+				if(IsDoubleBooked(appointmentDropped)) {
+					return false;
+				}
+			}
 			#region Prevent overlap
 			//Check for any blockout collisions when overlapping appointments are allowed.
 			if(PrefC.GetBool(PrefName.ApptsAllowOverlap)) {
@@ -4332,6 +4342,15 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,e.Message);
 				return false;
 			}
+			return true;
+		}
+
+		///<summary>Whether an appointment rule refuses the appointment where it was dropped, with the message that says which.</summary>
+		private bool IsDoubleBooked(Appointment appointment) {
+			if(!Appointments.IsDoubleBookingBlocked(appointment,out string ruleDesc)) {
+				return false;
+			}
+			MessageBox.Show(Lan.g(this,"Not allowed to double book: ")+ruleDesc);
 			return true;
 		}
 

@@ -2807,12 +2807,13 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please select an item first");
 				return;
 			}
+			if(!Security.IsAuthorized(EnumPermType.AppointmentDelete)) {
+				return;
+			}
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete planned appointment(s)?")) {
 				return;
 			}
-			for(int i=0;i<gridPlanned.SelectedIndices.Length;i++) {			
-				Appointments.Delete(PIn.Long(_listDataRowsPlannedAppts[gridPlanned.SelectedIndices[i]]["AptNum"].ToString()),true);
-			}
+			Appointments.DeletePlanned(gridPlanned.SelectedIndices.Select(x => PIn.Long(_listDataRowsPlannedAppts[x]["AptNum"].ToString())).ToList());
 			ModuleSelected(Pd.PatNum);
 		}
 
@@ -2945,13 +2946,15 @@ namespace OpenPmsDental {
 			Patient patientOld=Pd.Patient.Copy();
 			if(checkDone.Checked) {
 				if(_tablePlannedAll.Rows.Count>0) {
+					if(!Security.IsAuthorized(EnumPermType.AppointmentDelete)) {
+						checkDone.Checked=false;
+						return;
+					}
 					if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"ALL planned appointment(s) will be deleted. Continue?")) {
 						checkDone.Checked=false;
 						return; 
 					}
-					for(int i=0;i<_tablePlannedAll.Rows.Count;i++) {
-						Appointments.Delete(PIn.Long(_tablePlannedAll.Rows[i]["AptNum"].ToString()),true);
-					}
+					Appointments.DeletePlanned(_tablePlannedAll.Select().Select(x => PIn.Long(x["AptNum"].ToString())).ToList());
 				}
 				Pd.Patient.PlannedIsDone=true;
 				Patients.Update(Pd.Patient,patientOld);

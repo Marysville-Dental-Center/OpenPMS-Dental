@@ -2989,7 +2989,8 @@ namespace OpenPmsDentalBusiness{
 				if(tableDay.Rows[i]["IsHygiene"].ToString()=="0" && tableDay.Rows[i]["ProvNum"].ToString()!=provNum.ToString()){
 					continue;
 				}
-				if(tableDay.Rows[i]["AptStatus"].ToString()==((int)ApptStatus.Broken).ToString()){//ignore broken appts
+				ApptStatus apptStatus=(ApptStatus)PIn.Int(tableDay.Rows[i]["AptStatus"].ToString());
+				if(apptStatus.In(ApptStatus.Broken,ApptStatus.UnschedList,ApptStatus.Planned)) {//ignore broken appts, and those that are not on the schedule
 					continue;
 				}
 				dateTimeApt=PIn.DateT(tableDay.Rows[i]["AptDateTime"].ToString());
@@ -3030,6 +3031,35 @@ namespace OpenPmsDentalBusiness{
 				}
 			}
 			return listProcCodes;
+		}
+
+		///<summary>RULES-A: true when an appointment rule does not allow the double booking that the appointment makes where it is about to be put: at its
+		///time, with the provider it gets there (the hygienist of a hygiene appointment, else the provider), against all of that provider's appointments of the
+		///day, in any operatory or clinic. ruleDesc is the rule's description. An appointment without that provider double books nobody. Reads the database: ask
+		///once, when the appointment is dropped.</summary>
+		public static bool IsDoubleBookingBlocked(Appointment appointment,out string ruleDesc) {
+			Meth.NoCheckMiddleTierRole();
+			ruleDesc="";
+			if(AppointmentRules.GetCount()==0) { //If no rules exist then don't bother checking.
+				return false;
+			}
+			long provNum=appointment.IsHygiene ? appointment.ProvHyg : appointment.ProvNum;
+			if(provNum==0) {
+				return false;
+			}
+			DataTable tableDay=GetPeriodApptsTableMini(appointment.AptDateTime,provNum);
+			List<long> listAptNums=tableDay.Select().Select(x => PIn.Long(x["AptNum"].ToString())).ToList();
+			listAptNums.Remove(appointment.AptNum);
+			if(listAptNums.Count==0) {
+				return false;
+			}
+			List<Procedure> listProcedures=Procedures.GetProcsForSingle(appointment.AptNum,appointment.AptStatus==ApptStatus.Planned);
+			List<string> listProcCodes=GetDoubleBookedCodes(appointment,tableDay,Procedures.GetProcsMultApts(listAptNums),listProcedures.ToArray());
+			if(!AppointmentRules.IsBlocked(listProcCodes)) {
+				return false;
+			}
+			ruleDesc=AppointmentRules.GetBlockedDescription(listProcCodes);
+			return true;
 		}
 
 		public static DataTable GetDataBatchCC(DateTime dateFrom,DateTime dateTo,List<long> listPatNumsToExclude) {
@@ -3321,25 +3351,41 @@ namespace OpenPmsDentalBusiness{
 			Db.NonQ(command);
 		}
 
-		///<summary>The defNumApptConfirmed will be a DefNum or 0.  Inserts an invalid appointment signalod.</summary>
+		///<summary>The defNumApptConfirmed will be a DefNum or 0.  Inserts an invalid appointment signalod. The one place where a status set from the schedule
+		///or the Confirmation List (its status box, e-mails and texts) stamps the arrival, seating or dismissal and makes the visit's group note (RULES-A).
+		///The status the appointment already has, set again, keeps the time it was stamped with and writes nothing, and the note is made once per visit.</summary>
 		public static void SetConfirmed(Appointment appointment,long defNumApptConfirmed) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),appointment,defNumApptConfirmed);
 				return;
 			}
+			Appointment appointmentDb=GetOneApt(appointment.AptNum);//The caller's copy may be older, or have the new status already.
+			bool isSetAgain=appointmentDb!=null && appointmentDb.Confirmed==defNumApptConfirmed;
+			bool isWritten=!isSetAgain;
 			appointment.Confirmed=defNumApptConfirmed;
 			string command="UPDATE appointment SET Confirmed="+POut.Long(defNumApptConfirmed);
 			if(PrefC.GetLong(PrefName.AppointmentTimeArrivedTrigger)==defNumApptConfirmed) {
-				command+=",DateTimeArrived="+POut.DateT(DateTime.Now);
+				if(!isSetAgain || !IsStamped(appointmentDb.DateTimeArrived,appointmentDb.AptDateTime)) {
+					isWritten=true;
+					command+=",DateTimeArrived="+POut.DateT(DateTime.Now);
+				}
 			}
 			else if(PrefC.GetLong(PrefName.AppointmentTimeSeatedTrigger)==defNumApptConfirmed){
-				command+=",DateTimeSeated="+POut.DateT(DateTime.Now);
+				if(!isSetAgain || !IsStamped(appointmentDb.DateTimeSeated,appointmentDb.AptDateTime)) {
+					isWritten=true;
+					command+=",DateTimeSeated="+POut.DateT(DateTime.Now);
+				}
 			}
 			else if(PrefC.GetLong(PrefName.AppointmentTimeDismissedTrigger)==defNumApptConfirmed){
-				command+=",DateTimeDismissed="+POut.DateT(DateTime.Now);
+				if(!isSetAgain || !IsStamped(appointmentDb.DateTimeDismissed,appointmentDb.AptDateTime)) {
+					isWritten=true;
+					command+=",DateTimeDismissed="+POut.DateT(DateTime.Now);
+				}
 			}
 			command+=" WHERE AptNum="+POut.Long(appointment.AptNum);
-			Db.NonQ(command);
+			if(isWritten) {
+				Db.NonQ(command);
+			}
 			if(PrefC.GetLong(PrefName.AppointmentTimeArrivedTrigger)==defNumApptConfirmed) {
 				//AUTONOTE-ARRIVE: the patient has arrived; the visit's group note gets its procedures' auto notes
 				ArrivalGroupNotes.MakeForArrived(appointment.AptNum,Security.CurUser?.UserNum??0);
@@ -3347,9 +3393,19 @@ namespace OpenPmsDentalBusiness{
 			if(defNumApptConfirmed!=PrefC.GetLong(PrefName.ApptEConfirmStatusDeclined)) {//now the status is not 'Callback'
 				AlertItems.DeleteFor(AlertType.CallbackRequested,new List<long> { appointment.AptNum });
 			}
-			Signalods.SetInvalidAppt(appointment);
+			if(isWritten) {
+				Signalods.SetInvalidAppt(appointment);
+			}
 			Plugins.HookAddCode(null,"Appointments.SetConfirmed_end", appointment.AptNum, defNumApptConfirmed); 
-			HistAppointments.CreateHistoryEntry(appointment.AptNum,HistAppointmentAction.Changed);
+			if(isWritten) {
+				HistAppointments.CreateHistoryEntry(appointment.AptNum,HistAppointmentAction.Changed);
+			}
+		}
+
+		///<summary>True when an arrival, seating or dismissal time is filled in for the day the appointment is on: without one the column has a date and no
+		///time of day, and an appointment moved to another day still has the time of the old one.</summary>
+		private static bool IsStamped(DateTime dateTimeStamp,DateTime aptDateTime) {
+			return dateTimeStamp.TimeOfDay!=TimeSpan.Zero && dateTimeStamp.Date==aptDateTime.Date;
 		}
 
 		///<summary>Sets the new pattern for an appointment.  This is how resizing is done.  Must contain only / and X, with each char representing 5 minutes.
@@ -3716,6 +3772,26 @@ namespace OpenPmsDentalBusiness{
 			public bool DoRunAutomation;
 		}
 		#endregion
+
+		///<summary>RULES-A: the Chart's deletes of planned appointments, which need Appointment Delete. Each has its Audit Trail line before it is deleted, as
+		///the schedule's has. False, with nothing deleted, without the permission.</summary>
+		public static bool DeletePlanned(List<long> listAptNums) {
+			Meth.NoCheckMiddleTierRole();
+			if(!Security.IsAuthorized(EnumPermType.AppointmentDelete,suppressMessage:true)) {
+				return false;
+			}
+			for(int i=0;i<listAptNums.Count;i++) {
+				Appointment appointment=GetOneApt(listAptNums[i]);
+				if(appointment==null) {
+					continue;//Deleted since the Chart was filled.
+				}
+				string procDescript=string.IsNullOrEmpty(appointment.ProcDescript) ? "" : appointment.ProcDescript+", ";
+				SecurityLogs.MakeLogEntry(EnumPermType.AppointmentDelete,appointment.PatNum,procDescript+"Planned appointment, Deleted",appointment.AptNum,
+					appointment.DateTStamp);
+				Delete(appointment.AptNum,true);
+			}
+			return true;
+		}
 
 		#region Delete Methods
 		///<summary>Deletes the apt and cleans up objects pointing to this apt.  If the patient is new, sets DateFirstVisit.

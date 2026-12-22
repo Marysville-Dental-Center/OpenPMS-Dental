@@ -46,7 +46,8 @@ namespace M2APPTTests {
 		public void Drag_RefusedOrCancelled_LeavesTheProceduresAlone() {
 			AssertInOrder(ControlAppt("contrApptPanel_ApptMoved"),"if(!MoveAppointment(","return;","Procedures.SetProvidersInAppointment(");
 			string method=ControlAppt("MoveAppointment");
-			AssertInOrder(method,"IsDialogOK","CheckApptProvidersTermDates(","ShowAppointmentBlockoutMessage(","TryAdjustAppointmentOp(","CheckFrequency(",
+			//RULES-A: double booking is checked once the provider the appointment gets is known.
+			AssertInOrder(method,"IsDialogOK","CheckApptProvidersTermDates(","if(IsDoubleBooked(appointmentDropped)) {","ShowAppointmentBlockoutMessage(","TryAdjustAppointmentOp(","CheckFrequency(",
 				"IsSpecialtyMismatchAllowed(","AppointmentL.BreakApptHelper(appointmentToBreak,","Patients.Update(","MoveValidatedAppointment(");
 			int indexFirstWrite=method.IndexOf("AppointmentL.BreakApptHelper(",StringComparison.Ordinal);
 			int indexMove=method.IndexOf("MoveValidatedAppointment(",StringComparison.Ordinal);
@@ -55,8 +56,25 @@ namespace M2APPTTests {
 
 		[TestMethod]
 		public void DropFromThePinboard_ChangesThePatientOnlyWhenNothingCanRefuseIt() {
-			AssertInOrder(ControlAppt("pinBoard_ApptMovedFromPinboard"),"IsDoubleBooked(","CheckApptProvidersTermDates(","TryAdjustAppointmentOp(","CheckFrequency(",
+			AssertInOrder(ControlAppt("pinBoard_ApptMovedFromPinboard"),"CheckApptProvidersTermDates(","IsDoubleBooked(","TryAdjustAppointmentOp(","CheckFrequency(",
 				"IsSpecialtyMismatchAllowed(","Patients.Update(","Appointments.SchedulePlannedApt(","Appointments.Update(","Procedures.SetDateFirstVisit(");
+		}
+
+		///<summary>RULES-A (docs/specs/inventory-answers.md, A2).</summary>
+		[TestMethod]
+		public void DeletePlannedInTheChart_ThePermissionComesBeforeTheQuestion() {
+			AssertInOrder(Method("Main Modules","ControlChart.cs","butClear_Click"),"Security.IsAuthorized(EnumPermType.AppointmentDelete)",
+				"\"Delete planned appointment(s)?\"","Appointments.DeletePlanned(");
+			AssertInOrder(Method("Main Modules","ControlChart.cs","checkDone_Click"),"Security.IsAuthorized(EnumPermType.AppointmentDelete)",
+				"\"ALL planned appointment(s) will be deleted. Continue?\"","Appointments.DeletePlanned(","PlannedIsDone=true");
+		}
+
+		///<summary>RULES-A (docs/specs/inventory-answers.md, A5).</summary>
+		[TestMethod]
+		public void ConfirmationList_AStatusSetInTheList_GoesThroughTheSchedulesMethod() {
+			string method=Method("Forms","FormConfirmList.cs","comboStatus_SelectionChangeCommitted");
+			AssertInOrder(method,"Appointments.SetConfirmed(","EnumPermType.ApptConfirmStatusEdit");
+			Assert.IsFalse(method.Contains("Appointments.Update("));
 		}
 
 		[TestMethod]

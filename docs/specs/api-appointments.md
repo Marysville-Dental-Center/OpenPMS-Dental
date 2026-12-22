@@ -110,7 +110,7 @@ planned, attached; estimates; log `ProcEdit` "<code> treatment planned via per v
 | `SetAptStatus` 3257 | `AptStatus`, and `Op`=0 for UnschedList | callback alert, signal (new only), history Changed unless suppressed |
 | `SetAptStatusComplete` 3284 | `AptStatus` Complete, `InsPlan1`, `InsPlan2` | the same |
 | `SetPriority` 3302, `SetPattern` 3357 | one column | signal, history Changed |
-| `SetConfirmed` 3325 | `Confirmed`; also now into `DateTimeArrived`, else `DateTimeSeated`, else `DateTimeDismissed` when the status is that trigger's (`AppointmentTimeArrivedTrigger`, ...Seated..., ...Dismissed...), **each time it is set, also to the status it already has** | group note on arrival (3.5), callback alert, signal, history |
+| `SetConfirmed` 3325 | `Confirmed`; also now into `DateTimeArrived`, else `DateTimeSeated`, else `DateTimeDismissed` when the status is that trigger's (`AppointmentTimeArrivedTrigger`, ...Seated..., ...Dismissed...), when the status changes, or that time is not filled in for the appointment's day; the status it already has, with its time, writes nothing (4.8) | group note on arrival (3.5), callback alert, signal, history |
 | `SetAptTimeLocked` 3314 | `TimeLocked`=1 on **every** row of the table | one signal Appointment, no key. No history, no log |
 | `UpdateInsPlansForPat` 3396 | `InsPlan1` and `InsPlan2` (the patient's primary and secondary dental plans now) on every appointment of the patient not Complete, Broken, PtNote or PtNoteCompleted | one plain Appointment signal, only when one of them is in the refresh range. No history |
 | `UpdateProcDescriptForAppts` 3456, `UpdateProcDescriptionForAppt` 3435 | `ProcDescript`, `ProcsColored` | through `Update` |
@@ -141,7 +141,7 @@ Dead, no caller outside tests: `UpsertApptFromWeb`, `ValidateApptForWeb`, `TryMo
 | Chart, Treatment Plan: new planned appointment | `ApptL.CreatePlannedAppt` (ApptL:419) | `AppointmentCreate` | Edit's | 4.2 |
 | Chart: planned Delete, Done, Up, Down (Chart:2785, 2924, 2899, 2799) | `Delete`, `Update` (`ItemOrderPlanned`) | **none** | **none** | 4.7 |
 | Chart, Progress Notes: Set Complete on an appointment (Chart:1273) | `SetAptStatusComplete` | 4.10 | 4.10 | 4.10 |
-| Confirmation List: status, e-mails, texts (FormConfirmList:330, 879, 1044) | `Update`; `SetConfirmed` | status: `ApptConfirmStatusEdit` | 4.8 | 4.8 |
+| Confirmation List: status, e-mails, texts (FormConfirmList:330, 879, 1044) | `SetConfirmed` | status: `ApptConfirmStatusEdit` | 4.8 | 4.8 |
 | ASAP List: Remove (FormASAP:268) | `SetPriority` Normal | `AppointmentEdit` | `AppointmentEdit` "Appointment priority set from ASAP to normal from ASAP list." | 4.9 |
 | Unscheduled List: Delete (FormUnsched:181) | `Delete(list)` | `AppointmentEdit` | after it, per row, `AppointmentEdit` "Appointment deleted from the Unscheduled list." | 4.6 |
 | Operatories: Combine; Update Provs on Future Appts | `Sync`; `MoveValidatedAppointment` | `Setup`; `Setup` and `AppointmentEdit` | 4.14 | 4.14 |
@@ -170,7 +170,7 @@ There is no in-use check. The caller writes the log **before** the delete, excep
 ### 3.5 Arrival and its group note (docs/specs/autonote-on-arrival.md; shared with M-B)
 
 `ArrivalGroupNotes.MakeForArrived(AptNum, UserNum)` (ArrivalGroupNotes.cs:77) runs after the appointment is written, at two kinds of place:
-- `SetConfirmed` with the arrival trigger's status: always (also when it already had it);
+- `SetConfirmed` with the arrival trigger's status, from the schedule and from the Confirmation List (its status box, e-mails and texts): always (also when it already had it);
 - `MakeIfArrived` at the end of `ApptSaveHelper`: when `DateTimeArrived` has a time of day now and had none before (or there was no appointment before).
 
 The rule, in order; each "stop" writes nothing: the appointment is not Scheduled or Complete, stop; no row in `autonoteproccode`, stop; its procedures (not deleted), none, stop; sort
@@ -185,9 +185,10 @@ calls `core::appointments::arrive`). Until M-B serves procedures and notes, the 
 
 ### 3.6 Conflict checks, with their words
 
-**Double booking** (`Panel.IsDoubleBooked` Panel:2292, `GetDoubleBookedCodes` Appts:2951): on a drag and on a drop from the pinboard only; Edit Appointment never checks it. Nothing when `appointmentrule` is
-empty. The provider tested is the hygienist when `IsHygiene`, else the provider, **as they were before the move**. The others: the appointments **on screen** of that provider, that day, not Broken, not
-this one (another appointment's provider by the same rule). Both patterns are read in steps of `AppointmentTimeIncrement`, and only their `X` (provider time) counts. When an `X` coincides, the codes are
+**Double booking** (`Appointments.IsDoubleBookingBlocked`, `GetDoubleBookedCodes`): on a drag and on a drop from the pinboard only, once, after the new provider question and the term dates; Edit Appointment
+never checks it. Nothing when `appointmentrule` is empty. The provider tested is the hygienist when `IsHygiene`, else the provider, **as the appointment gets them there** (with `IsHygiene` and the pattern it
+gets too); without that provider (0), nothing. The others: **all** the appointments of that provider, that day, in any operatory or clinic, read from the database; not Broken, UnschedList or Planned, not
+this one (another appointment's provider by the same rule; patient notes count, as they did). Since 2026-12-22 ([inventory-answers.md](inventory-answers.md), A4). Both patterns are read in steps of `AppointmentTimeIncrement`, and only their `X` (provider time) counts. When an `X` coincides, the codes are
 those of every appointment that overlaps, then this one's. Refused when an enabled rule's `CodeStart` to `CodeEnd` (`String.Compare`, both ends in) takes one of them: "Not allowed to double book: " + the
 `RuleDesc` of the first code's first such rule.
 
@@ -359,8 +360,8 @@ planned procedures attached ("Detach treatment planned procedures or click OK in
 ### 4.3 Drag on the schedule (Panel:1270 to 1340, `MoveAppointment` CAppt:4057, `TryMoveAppointment` Appts:4348): **moveAppointment**
 
 **Checks**: gone, "Selected appointment no longer exists."; `AppointmentMove`, Complete also `AppointmentCompleteEdit`; restriction; Q "Move Appointment?" (not for notes; the program's, before the
-call); Complete to another day, "Not allowed to move completed appointments to a different day."; two days; double booking; other day with `BrokenApptRequiredOnMove` and Scheduled: missed or
-cancelled (asked here, broken after the last refusal); term dates; blockout and overlap; frequency Q; specialty. A refusal or a No up to here changes nothing, not the procedures either.
+call); Complete to another day, "Not allowed to move completed appointments to a different day."; two days; other day with `BrokenApptRequiredOnMove` and Scheduled: missed or
+cancelled (asked here, broken after the last refusal); term dates; double booking; blockout and overlap; frequency Q; specialty. A refusal or a No up to here changes nothing, not the procedures either.
 Then Prospective Q in and out ("Patient's status will change from Prospective to Patient."), and Q "Reset Confirmation Status?" when the time changed, the status is not the first, and the new
 day is not today: these two choose, they do not stop the move.
 Questions before: arrive early, a message ("Ask patient to arrive n minutes early at t.") when the patient has `AskToArriveEarly`, else Q with the old difference; new provider Q by
@@ -408,27 +409,30 @@ sends their values; 6 and 7 follow as their areas' own saves until those have mo
 cannot be sent to the Unscheduled List."); recall Q (4.1, 11); Q "Send Appointment to Unscheduled List?"; `BrokenApptRequiredOnMove`: broken first. Writes: status and `Op`=0; `AppointmentMove`
 "<ProcDescript>, <AptDateTime>, Sent to Unscheduled List" + unschedule summary; SIU S15; HIE; recalls. **The procedures stay attached.**
 
-**Delete**, the four callers and their texts: **deleteAppointment** (`Source`) and **deleteAppointments** (several):
+**Delete**, the five callers and their texts: **deleteAppointment** (`Source`) and **deleteAppointments** (several):
 
 | Caller | Permission | Before | Log, then 3.4 |
 |---|---|---|---|
 | Module (CAppt:1085) | `AppointmentDelete`; Complete: `AppointmentCompleteDelete`; `ApptPreventChangesToCompleted` | Q "Delete Appointment?"; note Q "Save appointment note in CommLog?..." then commlog "Deleted Appointment & saved note: <ProcDescript>: <note>"; S17, HIE. `BrokenApptRequiredOnMove` is asked, and broken, right after the first Q, before the note, the log and S17 | same permission "<ProcDescript>, <AptDateTime>, Deleted"; a note: `AppointmentEdit` "..., NOTE Deleted", commlog "Deleted Patient NOTE from schedule, saved copy: " |
 | Edit Appointment (Edit:2190) | the same (buttons disabled) | the same, commlog "Deleted Appt. & saved note: "; S17 only when a message was sent for it | "Delete for date/time: <AptDateTime>" |
 | Unscheduled List (FormUnsched:181) | `AppointmentEdit` | Q several; note Q "One or more appointments have notes.  Save appointment notes in CommLogs?" | `AppointmentEdit` "Appointment deleted from the Unscheduled list." |
+| The Chart's planned appointments (4.7) | `AppointmentDelete` | its question | `AppointmentDelete` "<ProcDescript>, Planned appointment, Deleted" (without a description: "Planned appointment, Deleted") |
 | Pinboard clear, program closing | none | only a row still UnschedList with no date | closing: 3.3 |
 
 Recalls: `SynchScheduledApptFull` (module), `Synch` (Edit); the Unscheduled List and the pinboard run none. In the API every delete ends with the scheduled dates' sync (harmless there).
 
 ### 4.7 Planned appointments in the Chart
 
-Delete selected (Q "Delete planned appointment(s)?"): **deletePlannedAppointments** (`AptNums`). Done ticked (Q "ALL planned appointment(s) will be deleted. Continue?"): all of them, then
+Both deletes need `AppointmentDelete`, asked before the question, and log each appointment (4.6; `Appointments.DeletePlanned`; since 2026-12-22, [inventory-answers.md](inventory-answers.md), A2). Delete selected
+(Q "Delete planned appointment(s)?"): **deletePlannedAppointments** (`AptNums`). Done ticked (Q "ALL planned appointment(s) will be deleted. Continue?"): all of them, then
 `patient.PlannedIsDone`; unticked: only the flag: **setPlannedAppointmentsDone**. Up and Down: every `ItemOrderPlanned` of the patient: **reorderPlannedAppointments** (the whole list of keys).
 
 ### 4.8 Confirmation: **confirmAppointment**, **confirmAppointments**
 
 `ApptConfirmStatusEdit`; status unhidden in ApptConfirmed. Writes 3.2 `SetConfirmed`, then, when it changed, `ApptConfirmStatusEdit` "Appointment confirmation status [automatically ]changed from A to
 B <where>." with where: "from the appointment module" (list, text), "from the confirmation list" (status; "automatically" for texts). E-mails from the list set the status with **no**
-entry, and the list's own status change uses `Update`: no stamp, no group note (section 9, 9). In the API all go through one rule; `Source` picks the words. A message marks only the
+entry (section 9, 9). The list's own status change goes through `SetConfirmed` too, with its stamp and group note (since 2026-12-22, [inventory-answers.md](inventory-answers.md), A5). The status the appointment has already, set
+again, writes nothing when the time is filled in for the appointment's day: no new stamp, no history row, no signal; the group note is once per visit. In the API all go through one rule; `Source` picks the words. A message marks only the
 appointments it names, and none when it was not sent.
 
 ### 4.9 Small saves
@@ -717,10 +721,10 @@ replaces; the program keeps it until the area moves, and the entry says what the
 9. A status set from the Confirmation List does not stamp arrival, seating or dismissal and makes no group note (FormConfirmList:335 uses `Update`); its e-mails change the status with no
    log entry (:879). **Fixed in the API**, not in the program: `confirmAppointments` with `Source` the list's e-mail writes, for each appointment whose status changed, `ApptConfirmStatusEdit`
    "Appointment confirmation status automatically changed from A to B from the confirmation list." on the **appointment's** patient (the entry for texts uses the message's patient, the guarantor when
-   families are grouped: the API uses the appointment's there too). The stamps and the group note for a status set in the list: as question 3 of section 10 is answered.
+   families are grouped: the API uses the appointment's there too). The stamps and the group note for a status set in the list: **Fixed** with question 3 of section 10 (4.8).
 10. Double booking is tested against the provider **before** the move (Panel:1335, CAppt:1499 run before the new operatory's provider is taken), and only against appointments on screen.
-    **Fixed in the API**, not in the program: `moveAppointment` tests the provider the appointment gets, against that provider's whole day, once question 2 of section 10 is answered yes; until then
-    it tests what the program tests. The window's own test goes when the area moves.
+    **Fixed** with question 2 of section 10 ([inventory-answers.md](inventory-answers.md), A4): the provider the appointment gets, against that provider's whole day (3.6); `moveAppointment` tests the same. Before, the
+    procedures of an appointment dropped from another day were not counted either, so the rule's own code did not stop it.
 11. Combining operatories leaves completed patient notes (status 8) in the hidden operatory, where nothing shows them (Ops:339). **Fixed**: they move with the other appointments, and count for the
     overlap check as patient notes do.
 12. Copying blockouts stops at the first overlap with part of them inserted and no log entry (Scheds:223). **Fixed**: it inserts none, and the message ends with ". Nothing was pasted."
@@ -767,7 +771,8 @@ Found while fixing:
 
 ## 10. Questions for the owner
 
-**Answered (owner, 2026-12-22): as recommended**, all of them that were still open ([decision](../decisions/owner-questions.md#the-api-inventories-questions-2026-12-22)).
+**Answered (owner, 2026-12-22): as recommended**, all of them that were still open ([decision](../decisions/owner-questions.md#the-api-inventories-questions-2026-12-22)). Questions 1 to 3 are built in the
+program ([RULES-A](../port-notes/RULES-A.md)), except the kiosk's check-in: the program's kiosk takes forms only, a check-in is the API's. The text below is the question as it was asked.
 
 1. **Planned appointments can be deleted by anyone who can open the Chart, with no log entry** (Chart:2785, 2924). Recommended: require Appointment Delete and log each one, as other deletes.
 2. **Double booking rules** (bug 10): recommended: test the provider the appointment gets, against the provider's whole day, not only what the view shows. Some drops allowed today would
