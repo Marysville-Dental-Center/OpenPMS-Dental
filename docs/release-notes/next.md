@@ -25,3 +25,4 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   Setup > Dictation, and each user needs the new **Dictate** permission (Security, Chart Module). It needs an OpenPMS API that serves its speech part.
 - **Setup > Dictation** ([how-to](../how-to/set-up-dictation.md)): turn dictation on and name its folder, test a computer's microphone, choose a shortcut key and whether you press or hold
   Dictate, assign each provider's microphones and buttons, and see how the transcription computer is.
+- **Inbox (n)** on the main toolbar shows how many contacts wait in the CRM's follow-up inbox; the number was never drawn before.

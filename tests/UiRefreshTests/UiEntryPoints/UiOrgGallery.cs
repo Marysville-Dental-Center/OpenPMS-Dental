@@ -128,8 +128,9 @@ namespace UiRefreshTests.UiEntryPoints {
 
 		#region Main toolbar
 		///<summary>The main toolbar for a window 1366 wide: Open Dental's buttons as the code makes them, "Example Link" for the program links' buttons,
-		///and the program's counts where the code adds them ("Inbox" with a count of 3, "Workflow alerts (2)").</summary>
-		internal static Bitmap DrawToolBar(List<string> listToolBar,float scale) {
+		///and the program's counts where the code adds them ("Inbox (3)", "Workflow alerts (2)"). isInboxCountInText false: the Inbox as it was before
+		///its count was put in its text, in NotificationText, which the toolbar draws for drop-downs alone.</summary>
+		internal static Bitmap DrawToolBar(List<string> listToolBar,float scale,bool isInboxCountInText=true) {
 			ToolBarSource toolBarSource=ToolBarSources.ReadAll().First(x => x.Id=="main");
 			List<ToolBarButtonSource> listOd=toolBarSource.ListButtons.ToList();
 			ToolBarSource toolBarSourceDrawn=new ToolBarSource { Id="main",Title=toolBarSource.Title,File=toolBarSource.File,Method=toolBarSource.Method,
@@ -141,7 +142,7 @@ namespace UiRefreshTests.UiEntryPoints {
 						toolBarSourceDrawn.ListButtons.Add(new ToolBarButtonSource { Text="Example Link" });
 						break;
 					case "call:AddCrmInboxButton":
-						toolBarSourceDrawn.ListButtons.Add(new ToolBarButtonSource { Text="Inbox" });
+						toolBarSourceDrawn.ListButtons.Add(new ToolBarButtonSource { Text=isInboxCountInText ? FormOpenDental.MakeCrmInboxButton("3","").Text : "Inbox" });
 						break;
 					case "call:AddDictationsButton"://SCRIBE-1c
 						toolBarSourceDrawn.ListButtons.Add(new ToolBarButtonSource { Text="Dictations (2)" });
@@ -169,7 +170,6 @@ namespace UiRefreshTests.UiEntryPoints {
 				if(odToolBarButton.Text=="Inbox") {
 					odToolBarButton.NotificationText="3";
 				}
-
 				if(odToolBarButton.Text=="Workflow alerts (2)") {
 					odToolBarButton.IsRed=true;
 				}

@@ -124,7 +124,7 @@ namespace UiRefreshTests {
 
 		#region Main toolbar
 		///<summary>The main toolbar for a window 1366 wide, as UiOrgGallery draws it: Open Dental's buttons as the code makes them, "Example Link" for the
-		///program links' buttons and the program's counts where the code adds them ("Inbox" with a count of 3, "Workflow alerts (2)" while it is there).
+		///program links' buttons and the program's counts where the code adds them ("Inbox (3)", "Workflow alerts (2)" while it is there).
 		///</summary>
 		private static Bitmap DrawToolBar(List<string> listToolBar,float scale) {
 			ToolBarSource toolBarSource=ToolBarSources.ReadAll().First(x => x.Id=="main");
@@ -138,7 +138,7 @@ namespace UiRefreshTests {
 						toolBarSourceDrawn.ListButtons.Add(new ToolBarButtonSource { Text="Example Link" });
 						break;
 					case "call:AddCrmInboxButton":
-						toolBarSourceDrawn.ListButtons.Add(new ToolBarButtonSource { Text="Inbox" });
+						toolBarSourceDrawn.ListButtons.Add(new ToolBarButtonSource { Text=FormOpenDental.MakeCrmInboxButton("3","").Text });
 						break;
 					case "call:AddWorkflowToolBarButton":
 						toolBarSourceDrawn.ListButtons.Add(new ToolBarButtonSource { Text="Workflow alerts (2)" });
@@ -160,9 +160,7 @@ namespace UiRefreshTests {
 			toolBarOD.LayoutManager.SetScaleMS(scale);
 			toolBarOD.Size=new Size(width,height);
 			foreach(ODToolBarButton odToolBarButton in toolBarOD.Buttons) {
-				if(odToolBarButton.Text=="Inbox") {
-					odToolBarButton.NotificationText="3";
-				}
+
 				if(odToolBarButton.Text=="Workflow alerts (2)") {
 					odToolBarButton.IsRed=true;
 				}

@@ -18,8 +18,9 @@ connection. Design: [crm.md](../specs/crm.md), section 11; reviewed once by a re
   picker, and Setup > CRM (the two refresh settings, Setup permission). Every API call runs off the UI thread with the window disabled;
   writes are disabled while the API is not answering or the session ended; the contact for callers with no caller ID is read only.
 - **The main window** (`FormOpenDentalCrm.cs`, `CrmHost`): at each sign-in the check runs on a background thread; a sign-in generation drops
-  any result of an earlier sign-in; the host stops before the API session ends at log off and exit. The toolbar's **Inbox** shows the
-  count of contacts waiting and opens the module's Inbox tab. The refresh is behind one seam (`ICrmRefreshTrigger`, today
+  any result of an earlier sign-in; the host stops before the API session ends at log off and exit. The toolbar's **Inbox (n)** shows the
+  count of contacts waiting, in its text (until 2026-12-21 the count was in the button's `NotificationText`, which the toolbar draws for
+  drop-down buttons alone, so it was never seen), and opens the module's Inbox tab. The refresh is behind one seam (`ICrmRefreshTrigger`, today
   `PollingRefreshTrigger`): every 60 seconds by default (`CrmRefreshSeconds`), and only while the user was active in the last 10 minutes
   (`CrmPollActiveMinutes`), so an idle computer lets its API session end (owner, 2026-11-29). CRM-1 kept the two settings as the preference
   rows `ForkCrmRefreshSeconds` and `ForkCrmPollActiveMinutes`; since [FORKSET](FORKSET.md) they are rows of the program's own settings table

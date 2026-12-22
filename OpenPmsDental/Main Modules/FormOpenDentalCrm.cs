@@ -19,6 +19,10 @@ namespace OpenPmsDental {
 		private ControlCrm controlCrm;
 		private CrmHost _crmHost;
 		private ODToolBarButton _toolBarButtonCrmInbox;
+		///<summary>The contacts waiting, as the toolbar's Inbox shows them ("3", "99+"), "" for none; and its tool tip. Kept for when the toolbar is laid
+		///out again.</summary>
+		private string _textCrmInboxCount="";
+		private string _tipCrmInbox="";
 		private MenuItemOD _menuItemSetupCrm;
 		///<summary>UI-ORG-1: whether the CRM's entries are shown for this sign-in (this computer has an API address), set at sign-in.</summary>
 		private bool _isCrmShown;
@@ -91,17 +95,28 @@ namespace OpenPmsDental {
 
 		///<summary>The toolbar Inbox's count (the number of contacts in the follow-up inbox; nothing at 0) and its tool tip.</summary>
 		private void CrmSetBadge(string text,string tip) {
+			bool isChanged=_textCrmInboxCount!=text;
+			_textCrmInboxCount=text;
+			if(tip!="" || text=="") {
+				_tipCrmInbox=tip;//both empty: the CRM stopped (log off)
+			}
 			if(_toolBarButtonCrmInbox==null) {
 				return;
 			}
-			bool isChanged=_toolBarButtonCrmInbox.NotificationText!=text;
-			_toolBarButtonCrmInbox.NotificationText=text;
+			if(isChanged) {
+				LayoutToolBar();//the button's width follows its text
+				return;
+			}
 			if(tip!="") {
 				_toolBarButtonCrmInbox.ToolTipText=tip;
 			}
-			if(isChanged) {
-				ToolBarMain.Invalidate(_toolBarButtonCrmInbox.Bounds);
-			}
+		}
+
+		///<summary>"Inbox (3)", "Inbox" with none waiting. The count is in the button's text: the toolbar draws a button's NotificationText for drop-downs
+		///alone, so it was never seen there.</summary>
+		public static ODToolBarButton MakeCrmInboxButton(string textCount,string tip) {
+			string text=Lan.g(nameof(FormOpenDental),"Inbox")+(textCount=="" ? "" : " ("+textCount+")");
+			return new ODToolBarButton(text,-1,tip=="" ? Lan.g(nameof(FormOpenDental),"The CRM's follow-up inbox") : tip,"CrmInbox");
 		}
 
 		///<summary>Adds the toolbar's Inbox, with the program's other counts after the program links' buttons (U4; LayoutToolBar), from sign-in whenever
@@ -110,9 +125,7 @@ namespace OpenPmsDental {
 			if(_crmHost==null || !_isCrmShown) {
 				return;
 			}
-			string notificationText=_toolBarButtonCrmInbox?.NotificationText??"";
-			_toolBarButtonCrmInbox=new ODToolBarButton(Lan.g(this,"Inbox"),-1,Lan.g(this,"The CRM's follow-up inbox"),"CrmInbox");
-			_toolBarButtonCrmInbox.NotificationText=notificationText;
+			_toolBarButtonCrmInbox=MakeCrmInboxButton(_textCrmInboxCount,_tipCrmInbox);
 			ToolBarMain.Buttons.Add(_toolBarButtonCrmInbox);
 		}
 
