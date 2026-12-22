@@ -139,8 +139,9 @@ namespace OpenPmsDental {
 		}
 
 		private void listVacShareOk_MouseClick(object sender,MouseEventArgs e) {
+			EhrPatient ehrPatientOld=_ehrPatientCur.Clone();
 			_ehrPatientCur.VacShareOk=(YN)listVacShareOk.SelectedIndex;
-			EhrPatients.Update(_ehrPatientCur);
+			EhrPatients.Update(_ehrPatientCur,ehrPatientOld);
 		}
 
 	}

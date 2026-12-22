@@ -208,10 +208,7 @@ namespace OpenPmsDental {
 				throw new ApplicationException(Lang.g(this,"Please fix data entry errors first."));
 			}
 			RefAttachCur.RefType=(ReferralType)listRefType.SelectedIndex;
-			RefAttachCur.ProvNum=-1;
-			if(listRefType.SelectedIndex==0){//If the Referral Type is 'To', use the selected ProvNum
-				RefAttachCur.ProvNum=comboProvNum.GetSelectedProvNum();
-			}
+			RefAttachCur.ProvNum=RefAttaches.GetProvNumToStore(RefAttachCur.RefType,comboProvNum.GetSelectedProvNum());
 			//(Optional) Also Set ProvNum on RefType.Other??
 			RefAttachCur.RefDate=PIn.Date(textRefDate.Text);
 			//RefAttachCur.ItemOrder=PIn.Int(textOrder.Text);//no. It's read only

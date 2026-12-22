@@ -146,14 +146,21 @@ namespace OpenPmsDental {
 				return;//The user chose not to change the statuses.
 			}
 			StringBuilder stringBuilder=new StringBuilder();
-			List<long> listPatNums=new List<long>();
-			for(int i=0;i<gridMain.SelectedIndices.Length;i++) {
-				Patient patientOld=(Patient)gridMain.ListGridRows[gridMain.SelectedIndices[i]].Tag;
-				Patient patient=patientOld.Copy();
-				listPatNums.Add(patient.PatNum);
-				patient.PatStatus=_patientStatusTo;
-				Patients.Update(patient,patientOld);
-				Patients.UpdateRecalls(patient,patientOld,"Patient Status Tool");//SP-RECALL: after the save (the API reads the status)
+			List<Patient> listPatients=gridMain.SelectedIndices.Select(x => (Patient)gridMain.ListGridRows[x].Tag).ToList();
+			PatientStatusChangeResult patientStatusChangeResult=Patients.ChangeStatuses(listPatients,_patientStatusTo,"Patient Status Tool",
+				Lans.g(this,"Patient status changed from")+" "
+				+patientStatusFrom+" "
+				+Lans.g(this,"to")+" "+patientStatusTo
+				+Lans.g(this," by the Patient Status Setter tool."));
+			if(patientStatusChangeResult.ListRefused.Count>0) {
+				stringBuilder.AppendLine(Lans.g(this,"Not changed:"));
+				for(int i=0;i<patientStatusChangeResult.ListRefused.Count;i++) {
+					stringBuilder.AppendLine(patientStatusChangeResult.ListRefused[i].patient.GetNameLF()+": "+patientStatusChangeResult.ListRefused[i].reason);
+				}
+				stringBuilder.AppendLine();
+			}
+			for(int i=0;i<patientStatusChangeResult.ListPatientsChanged.Count;i++) {
+				Patient patient=patientStatusChangeResult.ListPatientsChanged[i];
 				stringBuilder.AppendLine(
 					Lans.g(this,"Patient")+" "+POut.Long(patient.PatNum)+": "+patient.GetNameLF()+" "
 					+Lans.g(this,"patient status changed from")+" "+patientStatusFrom+" "
@@ -163,10 +170,6 @@ namespace OpenPmsDental {
 			using MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(stringBuilder.ToString());
 			msgBoxCopyPaste.Text=Lans.g(this,"Done");
 			msgBoxCopyPaste.ShowDialog();
-			SecurityLogs.MakeLogEntry(EnumPermType.SecurityAdmin,listPatNums,Lans.g(this,"Patient status changed from")+" "
-				+patientStatusFrom+" "
-				+Lans.g(this,"to")+" "+patientStatusTo
-				+Lans.g(this," by the Patient Status Setter tool."));
 			FillGrid();
 		}
 

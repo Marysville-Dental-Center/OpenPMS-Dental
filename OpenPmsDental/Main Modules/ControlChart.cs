@@ -5190,8 +5190,9 @@ namespace OpenPmsDental {
 				return;
 			}
 			if(IsTreatmentNoteChanged) {
+				PatientNote patientNoteOld=Pd.PatientNote.Copy();
 				Pd.PatientNote.Treatment=textTreatmentNotes.Text;
-				PatientNotes.Update(Pd.PatientNote,Pd.Patient.Guarantor);
+				PatientNotes.Update(Pd.PatientNote,patientNoteOld,Pd.Patient.Guarantor);
 				IsTreatmentNoteChanged=false;
 			}
 		}

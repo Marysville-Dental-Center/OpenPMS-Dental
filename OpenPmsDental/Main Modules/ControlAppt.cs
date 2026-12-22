@@ -614,12 +614,9 @@ namespace OpenPmsDental {
 			if(_patient==null || _patient.PatNum!=e.PatNumNew){//patient changed
 				RefreshModuleDataPatient(e.PatNumNew);//this clears selected appt because pt changed.
 				contrApptPanel.SelectedAptNum=e.AptNumNew;//reselect appt
-				if(_patient.PatStatus==PatientStatus.Deleted) {
-					Patient patientOld=Patients.GetPat(e.PatNumNew);
+				if(_patient.PatStatus==PatientStatus.Deleted && Patients.ArchiveDeletedPatient(e.PatNumNew)) {
 					_patient.PatStatus=PatientStatus.Archived;
-					if(Patients.Update(_patient,patientOld)) {
-						MsgBox.Show("Patient has been set to archived because they were deleted by another user while making this appointment.");
-					}
+					MsgBox.Show("Patient has been set to archived because they were deleted by another user while making this appointment.");
 				}
 				GlobalFormOpenDental.PatientSelected(_patient,true,false);
 				Plugins.HookAddCode(this,"ContrAppt.contrApptPanel_SelectedApptChanged_patientchanged_end");

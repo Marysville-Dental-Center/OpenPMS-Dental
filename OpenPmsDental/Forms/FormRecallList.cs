@@ -1169,7 +1169,7 @@ namespace OpenPmsDental {
 					continue;
 				}
 				//REACTIVATION
-				Reactivations.UpdateStatus(listPatRowTagsSent[i].PriKeyNum,status);
+				Reactivations.SetStatus(listPatRowTagsSent[i].PatNum,listPatRowTagsSent[i].PriKeyNum,status);
 			}
 			if(countStatusNotSet>0) {
 				Cursor=Cursors.Default;
@@ -1654,15 +1654,7 @@ namespace OpenPmsDental {
 			}
 			List<PatRowTag> listPatRowTags=gridReactivations.SelectedTags<PatRowTag>();
 			for(int i=0;i<listPatRowTags.Count;i++) {
-				if(listPatRowTags[i].PriKeyNum==0) { //They don't have a reactivation so create one
-					Reactivations.Insert(new Reactivation() {
-						PatNum=listPatRowTags[i].PatNum,
-						ReactivationStatus=status
-					});
-				}
-				else { //update the reactivation status
-					Reactivations.UpdateStatus(listPatRowTags[i].PriKeyNum,status);
-				}
+				Reactivations.SetStatus(listPatRowTags[i].PatNum,listPatRowTags[i].PriKeyNum,status);
 			}
 			CommCreate(CommItemTypeAuto.REACT,doIncludeNote:true);
 		}

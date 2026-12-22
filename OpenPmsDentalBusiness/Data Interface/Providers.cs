@@ -912,6 +912,15 @@ namespace OpenPmsDentalBusiness{
 			return false;
 		}
 
+		///<summary>The provider picked in a list that starts with None: 0 for None, for nothing picked and for a position past the list.</summary>
+		public static long GetProvNumAfterNone(List<Provider> listProviders,int selectedIndex) {
+			Meth.NoCheckMiddleTierRole();
+			if(selectedIndex<1 || selectedIndex>listProviders.Count) {
+				return 0;
+			}
+			return listProviders[selectedIndex-1].ProvNum;
+		}
+
 		///<summary>Used to check if a specialty is in use when user is trying to hide it.</summary>
 		public static bool IsSpecialtyInUse(long defNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {

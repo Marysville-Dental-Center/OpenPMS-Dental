@@ -21,13 +21,14 @@ namespace OpenPmsDentalBusiness{
 			return Crud.EhrPatientCrud.SelectOne(command);
 		}
 
-		///<summary></summary>
-		public static void Update(EhrPatient ehrPatient) {
+		///<summary>Writes only the columns that differ from ehrPatientOld, the row as the caller read it: Edit Patient and the vaccines window share
+		///the row, so neither may put back what the other saved meanwhile.</summary>
+		public static void Update(EhrPatient ehrPatient,EhrPatient ehrPatientOld) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),ehrPatient);
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),ehrPatient,ehrPatientOld);
 				return;
 			}
-			Crud.EhrPatientCrud.Update(ehrPatient);
+			Crud.EhrPatientCrud.Update(ehrPatient,ehrPatientOld);
 		}
 
 		///<summary>Private method only called from Refresh.</summary>

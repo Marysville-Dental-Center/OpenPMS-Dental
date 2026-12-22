@@ -1713,6 +1713,9 @@ namespace OpenPmsDentalBusiness {
 			return "";
 		}
 
+		///<summary>True when the import left out the member's e-mail address because another patient's chart has it.</summary>
+		public bool IsEmailLeftOut;
+
 		///<summary>Copies the data from applicable member fields into the given patDb and updates patDb in the database.</summary>
 		public Patient MergePatientIntoDbPatient(Patient patDb) {
 			Patient patDbOld=patDb.Copy();
@@ -1787,6 +1790,8 @@ namespace OpenPmsDentalBusiness {
 			if(ListMemberSchools.Count > 0) {//The patient school is situational information.  Only overwrite if specified.
 				patDb.SchoolName=Pat.SchoolName;
 			}
+			//UNIQUE-EMAIL: a family's file often repeats one address. It stays on the chart that has it, and the rest of the member is imported.
+			IsEmailLeftOut=PatientEmailRule.KeepEmailIfTaken(patDb,patDbOld.Email);
 			if(Crud.PatientCrud.UpdateComparison(patDb,patDbOld)) {
 				Patients.Update(patDb,patDbOld);
 				SecurityLogs.MakeLogEntry(EnumPermType.PatientEdit,patDb.PatNum,"Demographics edited from Import Ins Plans 834.",LogSources.InsPlanImport834);

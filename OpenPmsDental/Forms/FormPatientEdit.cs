@@ -109,6 +109,10 @@ End of Checklist================================================================
 		private string _medicaidStateOriginal;//used in the medicaidState dropdown logic
 		///<summary>This is the object that is altered in this form, since it is an extension of the patient table.</summary>
 		private PatientNote _patientNote;
+		///<summary>The note as the window read it: the save writes only what differs, so a note saved elsewhere meanwhile is kept.</summary>
+		private PatientNote _patientNoteOld;
+		///<summary>As _patientNoteOld, for the ehrpatient row.</summary>
+		private EhrPatient _ehrPatientOld;
 		private Patient _patientOld;
 		private string _siteOriginal;
 		private string _stateOriginal;//used in the medicaidState dropdown logic
@@ -213,6 +217,7 @@ End of Checklist================================================================
 		private void FormPatientEdit_Load(object sender, System.EventArgs e) {
 			_isLoad=true;
 			_patientNote=PatientNotes.Refresh(Patient.PatNum,Patient.Guarantor);
+			_patientNoteOld=_patientNote.Copy();
 			_patientOld=Patient.Copy();
 			if(_listRequiredFields==null) {
 				_listRequiredFields=RequiredFields.GetRequiredFields();
@@ -259,6 +264,7 @@ End of Checklist================================================================
 			textIceName.Text=_patientNote.ICEName;
 			textIcePhone.Text=_patientNote.ICEPhone;
 			_ehrPatient=EhrPatients.Refresh(Patient.PatNum);
+			_ehrPatientOld=_ehrPatient.Clone();
 			if(PrefC.GetBool(PrefName.ShowFeatureEhr)) {//Show mother's maiden name UI if using EHR.
 				labelMotherMaidenFname.Visible=true;
 				textMotherMaidenFname.Visible=true;
@@ -2190,6 +2196,7 @@ End of Checklist================================================================
 			FrmGuardianEdit frmGuardianEdit=new FrmGuardianEdit(_listGuardians[listRelationships.SelectedIndex],Family);
 			frmGuardianEdit.ShowDialog();
 			if(frmGuardianEdit.IsDialogOK) {
+				_hasGuardiansChanged=true;//changed or deleted, written at once: Cancel puts it back
 				FillGuardians();
 			}
 		}
@@ -2545,6 +2552,7 @@ End of Checklist================================================================
 				_ehrPatient.MotherMaidenFname=textMotherMaidenFname.Text;
 				_ehrPatient.MotherMaidenLname=textMotherMaidenLname.Text;
 			}
+			List<long> listAptNumsToDelete=null;//deleted with the save, once it went through (Patients.SavePatientEdit)
 			Patient.PatStatus=_listPatientStatuses[listStatus.SelectedIndex];//1:1
 			if(Patient.PatStatus==PatientStatus.Deceased && _patientOld.PatStatus!=PatientStatus.Deceased) {
 				List<Appointment> listAppointmentsFuture=Appointments.GetFutureSchedApts(Patient.PatNum);
@@ -2557,9 +2565,7 @@ End of Checklist================================================================
 							+apptDates+"\r\n"
 							+Lan.g(this,"Would you like to delete them and set the patient to Deceased?"),Lan.g(this,"Delete future appointments?"),MessageBoxButtons.YesNo)==DialogResult.Yes) 
 					{
-						for(int i=0;i<listAppointmentsFuture.Count;i++) {
-							Appointments.Delete(listAppointmentsFuture[i].AptNum,true);
-						}
+						listAptNumsToDelete=listAppointmentsFuture.Select(x => x.AptNum).ToList();
 					}
 					else {
 						Patient.PatStatus=_patientOld.PatStatus;
@@ -2857,9 +2863,9 @@ End of Checklist================================================================
 				MsgBox.Show(Lan.g(this,"The communication opt-outs were not saved, so nothing was saved:")+" "+ex.Message);
 				return;
 			}
-			result=Patients.SavePatientEdit(Security.CurUser,Patient,_patientOld,_patientNote,_ehrPatient,Family,IsNew,checkRestrictSched.Checked,checkArriveEarlySame.Checked,
+			result=Patients.SavePatientEdit(Security.CurUser,Patient,_patientOld,_patientNote,_patientNoteOld,_ehrPatient,_ehrPatientOld,Family,IsNew,checkRestrictSched.Checked,checkArriveEarlySame.Checked,
 				checkAddressSame.Checked,checkAddressSameForSuperFam.Checked,checkBillProvSame.Checked,checkNotesSame.Checked,checkEmailPhoneSame.Checked,
-				_defLinkPatient,comboSpecialty.GetSelectedDefNum(),_listPatientRaces,commOptOutDirect);
+				_defLinkPatient,comboSpecialty.GetSelectedDefNum(),_listPatientRaces,commOptOutDirect,listAptNumsToDelete);
 			if(!string.IsNullOrWhiteSpace(result.Msg)) {
 				MsgBox.Show(this,result.Msg);
 			}
@@ -2895,9 +2901,12 @@ End of Checklist================================================================
 				for(int i=0;i<listRefAttaches.Count;i++) {
 					RefAttaches.Delete(listRefAttaches[i]);
 				}
-				if(Patient.SuperFamily!=0) {
+				if(_patientOld.SuperFamily!=0) {
+					//Only the super family: what was typed before the cancel is not saved.
+					Patient patientCanceled=_patientOld.Copy();
+					patientCanceled.SuperFamily=0;
+					Patients.Update(patientCanceled,_patientOld);
 					Patient.SuperFamily=0;
-					Patients.Update(Patient,_patientOld);
 				}
 				Patients.Delete(Patient);
 				SecurityLogs.MakeLogEntry(EnumPermType.PatientEdit,Patient.PatNum,Lan.g(this,"Canceled creating new patient. Deleting patient record."));

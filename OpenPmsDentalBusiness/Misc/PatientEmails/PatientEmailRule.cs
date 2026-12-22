@@ -149,6 +149,17 @@ namespace OpenPmsDentalBusiness {
 			return patientOther==null ? "" : GetMessage(patientOther.LName,patientOther.FName,patientOther.Birthdate);
 		}
 
+		///<summary>For imports of many patients or values, which nobody can answer a question for: when another patient has the address about to be saved,
+		///puts back the patient's own (emailOld), so the rest is imported. True when it did; the caller tells staff.</summary>
+		public static bool KeepEmailIfTaken(Patient patient,string? emailOld) {
+			Meth.NoCheckMiddleTierRole();
+			if(patient.Email==emailOld || GetSaveProblem(patient.Email,patient.PatNum,patient.PatStatus)=="") {
+				return false;
+			}
+			patient.Email=emailOld??"";
+			return true;
+		}
+
 		///<summary>Two of these addresses that the key would count as the same (Add Family's members among themselves), as indexes, or null. The
 		///key's collation ignores case, accents and trailing spaces; this compares the same way.</summary>
 		public static Tuple<int,int>? FindSameAmong(IReadOnlyList<string> listEmails) {

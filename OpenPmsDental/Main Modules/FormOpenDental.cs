@@ -2784,6 +2784,9 @@ namespace OpenPmsDental{
 				}
 				return false;
 			}
+			if(!Security.IsAuthorized(EnumPermType.TextMessageSend)) {//before the question, so nothing is changed for a text that cannot be sent
+				return false;
+			}
 			Patient patient=Patients.GetPat(patNum);
 			bool updateTextYN=false;
 			if(patient.TxtMsgOk==YN.No){
@@ -2807,13 +2810,13 @@ namespace OpenPmsDental{
 				}
 			}
 			if(updateTextYN) {
+				if(!Security.IsAuthorized(EnumPermType.PatientEdit)) {//as PatientL.CheckPatientTextingAllowed
+					return false;
+				}
 				Patient patientOld=patient.Copy();
 				patient.TxtMsgOk=YN.Yes;
 				Patients.Update(patient,patientOld);
 				Patients.InsertAddressChangeSecurityLogEntry(patientOld,patient);// track change in securitylog for TxtOK Field
-			}
-			if(!Security.IsAuthorized(EnumPermType.TextMessageSend)) {
-				return false;
 			}
 			using FormTxtMsgEdit formTxtMsgEdit2=new FormTxtMsgEdit();
 			formTxtMsgEdit2.Message=startingText;

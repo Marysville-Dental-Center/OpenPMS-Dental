@@ -311,6 +311,9 @@ namespace OpenPmsDental.Bridges{
 			if(txt!="") {
 				note+="Referral specialty: "+txt+"\r\n";
 			}
+			if(PatientEmailRule.KeepEmailIfTaken(pat,patOld.Email)) {//UNIQUE-EMAIL: the file is already deleted, so the rest must be saved
+				note+="Email (not imported, it is already on another patient's chart): "+GetVal("PAT_EMAIL")+"\r\n";
+			}
 			Patients.Update(pat,patOld);
 			if(File.Exists(dir+"\\"+importMedCsv)) {
 				lines=File.ReadAllLines(dir+"\\"+importMedCsv);

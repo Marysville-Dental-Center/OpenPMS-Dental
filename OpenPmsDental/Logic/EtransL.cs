@@ -546,6 +546,7 @@ namespace OpenPmsDental {
 					}
 					else if(hx834_Member.Pat.PatNum==0 && doCreatePatient) {
 						//The code here mimcs the behavior of FormPatientSelect.butAddPt_Click().
+						hx834_Member.IsEmailLeftOut=PatientEmailRule.KeepEmailIfTaken(hx834_Member.Pat,"");//UNIQUE-EMAIL, as MergePatientIntoDbPatient
 						Patients.Insert(hx834_Member.Pat,false);
 						Patient patientOldMember=hx834_Member.Pat.Copy();
 						hx834_Member.Pat.PatStatus=PatientStatus.Patient;
@@ -587,6 +588,9 @@ namespace OpenPmsDental {
 							isMemberImported=true;
 							importInsurancePlansReturnData.updatedPatsCount++;
 						}
+					}
+					if(isMemberImported && hx834_Member.IsEmailLeftOut) {
+						importInsurancePlansReturnData.emailsLeftOutCount++;
 					}
 					if(isMemberImported) {
 						//A list of pat plans that should be removed. Only after going through the list of health coverages do we actually drop the plans.
@@ -940,6 +944,8 @@ namespace OpenPmsDental {
 			public int droppedPatPlanCount;
 			public int updatedPatPlanCount;
 			public int createdEmployerCount;
+			///<summary>Members whose e-mail address was left out because another patient's chart has it.</summary>
+			public int emailsLeftOutCount;
 			public StringBuilder stringBuilderErrorMessages;
 		}
 	}

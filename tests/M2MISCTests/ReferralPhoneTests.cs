@@ -127,8 +127,9 @@ namespace M2MISCTests {
 			Referral referralDb=OpenPmsDentalBusiness.Crud.ReferralCrud.SelectOne(referralNum);
 			Assert.AreEqual(telephone,referralDb.Telephone,"referral.Telephone is varchar(30) since 25.4 (M2-01).");
 			string telephoneMax=new string('9',30);
+			Referral referralOld=referralDb.Copy();
 			referralDb.Telephone=telephoneMax;
-			Referrals.Update(referralDb);
+			Referrals.Update(referralDb,referralOld);
 			Assert.AreEqual(telephoneMax,OpenPmsDentalBusiness.Crud.ReferralCrud.SelectOne(referralNum).Telephone);
 		}
 	}

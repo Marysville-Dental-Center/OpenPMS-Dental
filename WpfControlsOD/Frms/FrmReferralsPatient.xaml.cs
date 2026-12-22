@@ -458,11 +458,12 @@ namespace OpenPmsDental {
 			}
 			RefAttach refAttachSource=((RefAttach)gridMain.ListGridRows[selectedIndex].Tag);
 			RefAttach refAttachDest=((RefAttach)gridMain.ListGridRows[selectedIndex-1].Tag);
-			int sourceIdx=refAttachSource.ItemOrder;
-			refAttachSource.ItemOrder=refAttachDest.ItemOrder;
-			RefAttaches.Update(refAttachSource);
-			refAttachDest.ItemOrder=sourceIdx;
-			RefAttaches.Update(refAttachDest);
+			RefAttach refAttachSourceOld=refAttachSource.Copy();
+			RefAttach refAttachDestOld=refAttachDest.Copy();
+			refAttachSource.ItemOrder=refAttachDestOld.ItemOrder;
+			RefAttaches.Update(refAttachSource,refAttachSourceOld);//the order only
+			refAttachDest.ItemOrder=refAttachSourceOld.ItemOrder;
+			RefAttaches.Update(refAttachDest,refAttachDestOld);
 			if(!gridMain.SwapRows(selectedIndex,selectedIndex-1)) {
 				MsgBox.Show(this,"Unable to change order.");
 				return;
@@ -481,11 +482,12 @@ namespace OpenPmsDental {
 			}
 			RefAttach refAttachSource=((RefAttach)gridMain.ListGridRows[selectedIndex].Tag);
 			RefAttach refAttachDest=((RefAttach)gridMain.ListGridRows[selectedIndex+1].Tag);
-			int sourceIdx=refAttachSource.ItemOrder;
-			refAttachSource.ItemOrder=refAttachDest.ItemOrder;
-			RefAttaches.Update(refAttachSource);
-			refAttachDest.ItemOrder=sourceIdx;
-			RefAttaches.Update(refAttachDest);
+			RefAttach refAttachSourceOld=refAttachSource.Copy();
+			RefAttach refAttachDestOld=refAttachDest.Copy();
+			refAttachSource.ItemOrder=refAttachDestOld.ItemOrder;
+			RefAttaches.Update(refAttachSource,refAttachSourceOld);//the order only
+			refAttachDest.ItemOrder=refAttachSourceOld.ItemOrder;
+			RefAttaches.Update(refAttachDest,refAttachDestOld);
 			if(!gridMain.SwapRows(selectedIndex,selectedIndex+1)) {
 				MsgBox.Show(this,"Unable to change order.");
 				return;

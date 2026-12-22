@@ -162,14 +162,16 @@ namespace OpenPmsDental {
 
 		private void butAutoOrthoDefaultMonthsTreat_Click(object sender,EventArgs e) {
 			//Setting OrthoMonthsTreatOverride locks this value into place just in case it the pref changes down the road.
+			PatientNote patientNoteOld=_patientNote.Copy();
 			_patientNote.OrthoMonthsTreatOverride=PrefC.GetByte(PrefName.OrthoDefaultMonthsTreat);
-			PatientNotes.Update(_patientNote,_patient.Guarantor);
+			PatientNotes.Update(_patientNote,patientNoteOld,_patient.Guarantor);
 			FillAutoOrtho();
 		}
 
 		private void butAutoOrthoDefaultPlacement_Click(object sender,EventArgs e) {
+			PatientNote patientNoteOld=_patientNote.Copy();
 			_patientNote.DateOrthoPlacementOverride=DateTime.MinValue;
-			PatientNotes.Update(_patientNote,_patient.Guarantor);
+			PatientNotes.Update(_patientNote,patientNoteOld,_patient.Guarantor);
 			FillAutoOrtho();
 		}
 
@@ -182,8 +184,9 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please enter a number between 0 and 255.");
 				return;
 			}
+			PatientNote patientNoteOld=_patientNote.Copy();
 			_patientNote.OrthoMonthsTreatOverride=txMonths;
-			PatientNotes.Update(_patientNote,_patient.Guarantor);
+			PatientNotes.Update(_patientNote,patientNoteOld,_patient.Guarantor);
 			FillAutoOrtho();
 		}
 
@@ -207,8 +210,9 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Invalid date.");
 				return;
 			}
+			PatientNote patientNoteOld=_patientNote.Copy();
 			_patientNote.DateOrthoPlacementOverride=dateOrthoPlacement;
-			PatientNotes.Update(_patientNote,_patient.Guarantor);
+			PatientNotes.Update(_patientNote,patientNoteOld,_patient.Guarantor);
 			FillAutoOrtho();
 		}
 
@@ -2705,8 +2709,9 @@ namespace OpenPmsDental {
 			}
 
 			if(IsFinNoteChanged) {
+				PatientNote patientNoteOld=_patientNote.Copy();
 				_patientNote.FamFinancial=textFinNote.Text;
-				PatientNotes.Update(_patientNote,_patient.Guarantor);
+				PatientNotes.Update(_patientNote,patientNoteOld,_patient.Guarantor);
 				IsFinNoteChanged=false;
 			}
 		}

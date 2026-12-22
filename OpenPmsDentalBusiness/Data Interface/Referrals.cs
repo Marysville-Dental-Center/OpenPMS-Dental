@@ -78,13 +78,14 @@ namespace OpenPmsDentalBusiness{
 		}
 		#endregion
 
-		///<summary></summary>
-		public static void Update(Referral refer) {
+		///<summary>Writes only the columns that differ from referOld, the row as the caller read it. The cached row can be older than the database's,
+		///so a whole row is never written.</summary>
+		public static void Update(Referral refer,Referral referOld) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),refer);
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),refer,referOld);
 				return;
 			}
-			Crud.ReferralCrud.Update(refer);
+			Crud.ReferralCrud.Update(refer,referOld);
 		}
 
 		///<summary></summary>
@@ -413,7 +414,19 @@ namespace OpenPmsDentalBusiness{
 					+"SET ReferringProv="+POut.Long(refNumInto)+" "
 					+"WHERE ReferringProv="+POut.Long(refNumFrom);
 				Db.NonQ(command);
+				command="UPDATE claim "
+					+"SET OrderingReferralNum="+POut.Long(refNumInto)+" "
+					+"WHERE OrderingReferralNum="+POut.Long(refNumFrom);
+				Db.NonQ(command);
 			}
+			command="UPDATE procedurelog "
+				+"SET OrderingReferralNum="+POut.Long(refNumInto)+" "
+				+"WHERE OrderingReferralNum="+POut.Long(refNumFrom);
+			Db.NonQ(command);
+			command="UPDATE commlog "
+				+"SET ReferralNum="+POut.Long(refNumInto)+" "
+				+"WHERE ReferralNum="+POut.Long(refNumFrom);
+			Db.NonQ(command);
 			command="UPDATE refattach "
 				+"SET ReferralNum="+POut.Long(refNumInto)+" "
 				+"WHERE ReferralNum="+POut.Long(refNumFrom);

@@ -23,6 +23,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<PatientNote>(MethodBase.GetCurrentMethod(),patNum,guarantor);
 			}
+			if(guarantor==0) {
+				guarantor=patNum;//A patient who has no guarantor yet is their own. Never a row for patient 0.
+			}
 			PatientNote patientNote=GetOne(patNum);
 			if(patientNote==null) {
 				InsertRow(patNum);
@@ -53,30 +56,40 @@ namespace OpenPmsDentalBusiness{
 			return patientNote;
 		}
 
-		///<summary></summary>
-		public static void Update(PatientNote Cur,long guarantor) {
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),Cur,guarantor);
-				return;
-			}
-			Crud.PatientNoteCrud.Update(Cur);//FamFinancial gets skipped
-			string command = "UPDATE patientnote SET "
-				+ "FamFinancial = '"+POut.String(Cur.FamFinancial)+"'"
-				+" WHERE patnum = '"+POut.Long   (guarantor)+"'";
-			Db.NonQ(command);
-		}
-
-		///<summary></summary>
+		///<summary>Writes only what differs from patientNoteOld, the row as the caller read it: the patient's own columns on the patient's row, and
+		///the family's financial note on the guarantor's row. What other windows and computers saved meanwhile (another note, the ortho chart's lock)
+		///is kept. Several windows share one row, so there is no update without the old row.</summary>
 		public static void Update(PatientNote patientNote,PatientNote patientNoteOld,long guarantor) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),patientNote,patientNoteOld,guarantor);
 				return;
 			}
-			Crud.PatientNoteCrud.Update(patientNote,patientNoteOld);//FamFinancial gets skipped
+			PatientNote patientNoteNew=patientNote.Copy();
+			patientNoteNew.Medical=KeepIfSameText(patientNoteOld.Medical,patientNote.Medical);
+			patientNoteNew.Service=KeepIfSameText(patientNoteOld.Service,patientNote.Service);
+			patientNoteNew.MedicalComp=KeepIfSameText(patientNoteOld.MedicalComp,patientNote.MedicalComp);
+			patientNoteNew.Treatment=KeepIfSameText(patientNoteOld.Treatment,patientNote.Treatment);
+			Crud.PatientNoteCrud.Update(patientNoteNew,patientNoteOld);//FamFinancial gets skipped
+			if(KeepIfSameText(patientNoteOld.FamFinancial,patientNote.FamFinancial)==patientNoteOld.FamFinancial) {
+				return;
+			}
+			if(guarantor==0) {
+				guarantor=patientNote.PatNum;
+			}
 			string command = "UPDATE patientnote SET "
 				+ "FamFinancial = '"+POut.String(patientNote.FamFinancial)+"'"
 				+" WHERE patnum = '"+POut.Long   (guarantor)+"'";
 			Db.NonQ(command);
+		}
+
+		///<summary>The old text when the new one differs only in its line ends (a text box gives back \n for the \r\n it was given) or in null against
+		///empty, else the new one: a note that nobody changed is not written again.</summary>
+		private static string KeepIfSameText(string textOld,string textNew) {
+			Meth.NoCheckMiddleTierRole();//Private static method.
+			if((textOld??"").Replace("\r\n","\n")==(textNew??"").Replace("\r\n","\n")) {
+				return textOld;
+			}
+			return textNew;
 		}
 
 		///<summary>Gets the PatientNote for the patient passed in.  The FamFinancial note could be incorrect.

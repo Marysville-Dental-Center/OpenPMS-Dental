@@ -2805,9 +2805,7 @@ namespace OpenPmsDental {
 						else {
 							patient.PriProv=_listProviders[comboPriProv1.SelectedIndex].ProvNum;
 						}
-						if(comboSecProv1.SelectedIndex>0) {
-							patient.SecProv=_listProviders[comboSecProv1.SelectedIndex-1].ProvNum;//comboSecProv# contains 'none' so selected index -1
-						}
+						patient.SecProv=Providers.GetProvNumAfterNone(_listProviders,comboSecProv1.SelectedIndex);//0 for none: one Patient object is used for all members
 						patient.SSN=Patients.SSNRemoveDashes(textSSN1.Text);
 						patient.Email=textEmail1.Text;
 						patient.WirelessPhone=textWirelessPhone1.Text;
@@ -2836,9 +2834,7 @@ namespace OpenPmsDental {
 						else {
 							patient.PriProv=_listProviders[comboPriProv2.SelectedIndex].ProvNum;
 						}
-						if(comboSecProv2.SelectedIndex>0) {
-							patient.SecProv=_listProviders[comboSecProv2.SelectedIndex-1].ProvNum;//comboSecProv# contains 'none' so selected index -1
-						}
+						patient.SecProv=Providers.GetProvNumAfterNone(_listProviders,comboSecProv2.SelectedIndex);//0 for none: one Patient object is used for all members
 						patient.SSN=Patients.SSNRemoveDashes(textSSN2.Text);
 						patient.Email=textEmail2.Text;
 						patient.WirelessPhone=textWirelessPhone2.Text;
@@ -2867,9 +2863,7 @@ namespace OpenPmsDental {
 						else {
 							patient.PriProv=_listProviders[comboPriProv3.SelectedIndex].ProvNum;
 						}
-						if(comboSecProv3.SelectedIndex>0) {
-							patient.SecProv=_listProviders[comboSecProv3.SelectedIndex-1].ProvNum;//comboSecProv# contains 'none' so selected index -1
-						}
+						patient.SecProv=Providers.GetProvNumAfterNone(_listProviders,comboSecProv3.SelectedIndex);//0 for none: one Patient object is used for all members
 						patient.SSN=Patients.SSNRemoveDashes(textSSN3.Text);
 						patient.Email=textEmail3.Text;
 						patient.WirelessPhone=textWirelessPhone3.Text;
@@ -2898,9 +2892,7 @@ namespace OpenPmsDental {
 						else {
 							patient.PriProv=_listProviders[comboPriProv4.SelectedIndex].ProvNum;
 						}
-						if(comboSecProv4.SelectedIndex>0) {
-							patient.SecProv=_listProviders[comboSecProv4.SelectedIndex-1].ProvNum;//comboSecProv# contains 'none' so selected index -1
-						}
+						patient.SecProv=Providers.GetProvNumAfterNone(_listProviders,comboSecProv4.SelectedIndex);//0 for none: one Patient object is used for all members
 						patient.SSN=Patients.SSNRemoveDashes(textSSN4.Text);
 						patient.Email=textEmail4.Text;
 						patient.WirelessPhone=textWirelessPhone4.Text;
@@ -2929,9 +2921,7 @@ namespace OpenPmsDental {
 						else {
 							patient.PriProv=_listProviders[comboPriProv5.SelectedIndex].ProvNum;
 						}
-						if(comboSecProv5.SelectedIndex>0) {
-							patient.SecProv=_listProviders[comboSecProv5.SelectedIndex-1].ProvNum;//comboSecProv# contains 'none' so selected index -1
-						}
+						patient.SecProv=Providers.GetProvNumAfterNone(_listProviders,comboSecProv5.SelectedIndex);//0 for none: one Patient object is used for all members
 						patient.SSN=Patients.SSNRemoveDashes(textSSN5.Text);
 						patient.Email=textEmail5.Text;
 						patient.WirelessPhone=textWirelessPhone5.Text;

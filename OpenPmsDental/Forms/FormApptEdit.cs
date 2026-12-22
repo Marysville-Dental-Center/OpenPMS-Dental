@@ -2796,13 +2796,10 @@ namespace OpenPmsDental{
 				return;
 			}
 			if(IsNew) {
-				//Refresh pat to check if PatStatus has changed.
-				Patient patOld=Patients.GetPat(_patient.PatNum);
-				if(patOld.PatStatus==PatientStatus.Deleted) {
+				//Checks if PatStatus has changed since the window opened, and writes only the status.
+				if(Patients.ArchiveDeletedPatient(_patient.PatNum)) {
 					_patient.PatStatus=PatientStatus.Archived;
-					if(Patients.Update(_patient,patOld)) {
-						MsgBox.Show("Patient has been set to archived because they were deleted by another user while making this appointment.");
-					}
+					MsgBox.Show("Patient has been set to archived because they were deleted by another user while making this appointment.");
 				}
 			}
 			Plugins.HookAddCode(this,"FormApptEdit.butOK_Click_end",_appointment,_appointmentOld,_patient);

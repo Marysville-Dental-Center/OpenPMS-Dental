@@ -3112,6 +3112,8 @@ namespace OpenPmsDental {
 			if(EFormCur!=null
 				|| (SheetCur!=null && SheetCur.SheetType==SheetTypeEnum.PatientForm)) 
 			{
+				//Import can be pressed again after it stopped for more information: start from the patient as read, or a row switched off since would stay in.
+				_patient=_patientOld.Copy();
 				bool isImportingPriIns=false;
 				bool isImportingSecIns=false;
 				List<RefAttach> listRefAttaches=new List<RefAttach>();
@@ -3211,6 +3213,38 @@ namespace OpenPmsDental {
 						#endregion
 					}
 				}
+				//UNIQUE-EMAIL: before anything is written. Patients.Update would refuse the address after the insurance and the patient fields were saved.
+				string emailProblem=PatientEmailRule.GetSaveProblem(_patient.Email,_patient.PatNum,_patient.PatStatus);
+				if(emailProblem!="") {
+					MsgBox.Show(emailProblem);
+					return;
+				}
+				//Before the insurance too: Cancel in the address check returns, and pressing Import again would import the insurance a second time.
+				//Every USPS lookup is billed and counts against the office's quota, so an address the import didn't change is not checked again.
+				bool isAddressChanged=_patient.Address!=_patientOld.Address
+					|| _patient.Address2!=_patientOld.Address2
+					|| _patient.City!=_patientOld.City
+					|| _patient.State!=_patientOld.State
+					|| _patient.Zip!=_patientOld.Zip;
+				if(isAddressChanged && PatientL.CanVerifyPatientAddressInteraction()) {
+					//If the feature is enabled, verify addresses with USPS.
+					//Here is a good place to do address verification and correction. Other validation has taken place and we havent saved addresses yet.
+					OpenPmsDentalBusiness.Address address = new OpenPmsDentalBusiness.Address();
+					address.Address1=_patient.Address;
+					address.Address2=_patient.Address2;
+					address.City=_patient.City;
+					address.State=_patient.State.ToUpper();
+					address.Zip= _patient.Zip;
+					Address addressVerified=PatientL.VerifyPatientAddressInteraction(address,this);
+					if(addressVerified==null) {
+						return;
+					}
+					_patient.Address=addressVerified.Address1;
+					_patient.Address2=addressVerified.Address2;
+					_patient.City=addressVerified.City;
+					_patient.State=addressVerified.State;
+					_patient.Zip=addressVerified.Zip;
+				}
 				//Insurance importing happens before updating the patient information because there is a possibility of returning for more information.
 				if(_hasRequiredInsFields) {//Do not attempt to import any insurance unless they have the required fields for importing.
 					#region Insurance importing
@@ -3247,31 +3281,6 @@ namespace OpenPmsDental {
 				ImportInsPickRows();
 				ImportPatFieldRows();//Open Dental 25.4: eForm fields linked to patient fields
 				ImportVitalSignRows();//Open Dental 26.2: eForm fields linked to vital signs
-				//Every USPS lookup is billed and counts against the office's quota, so an address the import didn't change is not checked again.
-				bool isAddressChanged=_patient.Address!=_patientOld.Address
-					|| _patient.Address2!=_patientOld.Address2
-					|| _patient.City!=_patientOld.City
-					|| _patient.State!=_patientOld.State
-					|| _patient.Zip!=_patientOld.Zip;
-				if(isAddressChanged && PatientL.CanVerifyPatientAddressInteraction()) {
-					//If the feature is enabled, verify addresses with USPS.
-					//Here is a good place to do address verification and correction. Other validation has taken place and we havent saved addresses yet.
-					OpenPmsDentalBusiness.Address address = new OpenPmsDentalBusiness.Address();
-					address.Address1=_patient.Address;
-					address.Address2=_patient.Address2;
-					address.City=_patient.City;
-					address.State=_patient.State.ToUpper();
-					address.Zip= _patient.Zip;
-					Address addressVerified=PatientL.VerifyPatientAddressInteraction(address,this);
-					if(addressVerified==null) {
-						return;
-					}
-					_patient.Address=addressVerified.Address1;
-					_patient.Address2=addressVerified.Address2;
-					_patient.City=addressVerified.City;
-					_patient.State=addressVerified.State;
-					_patient.Zip=addressVerified.Zip;
-				}
 				//Patient information updating---------------------------------------------------------------------------------------------------------
 				Patients.Update(_patient,_patientOld);
 				Patients.InsertPreferredAndClinicChangeSecurityLogEntry(_patientOld,_patient,EFormCur!=null ? "eForm import" : "sheet import");
@@ -3587,7 +3596,7 @@ namespace OpenPmsDental {
 							break;
 					}
 				}
-				PatientNotes.Update(_patientNote,_patient.Guarantor);
+				PatientNotes.Update(_patientNote,_patientNoteOld,_patient.Guarantor);
 			}
 			#endregion
 			string logText=SecurityLogHelper();

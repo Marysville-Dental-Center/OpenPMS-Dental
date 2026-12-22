@@ -52,13 +52,21 @@ namespace OpenPmsDentalBusiness {
 			return "Problem not imported (matches no problem in the list; "+PREF_PROBLEMS_AS_OTHER+" off): "+problemTyped;
 		}
 
+		///<summary>The line of an e-mail address that auto import left out because another patient's chart has it (UNIQUE-EMAIL). It goes in the Audit
+		///Trail too, so it names neither the address nor the other patient; Import on the form names them.</summary>
+		public static string GetEmailNotImportedText() {
+			return "E-mail address not imported (it is already on another patient's chart)";
+		}
+
 		///<summary>The text shown to the user who saved the form when auto import skipped typed entries. Blank when it skipped none.</summary>
 		public static string GetNotImportedMessage(List<string> listNotImported) {
 			if(listNotImported==null || listNotImported.Count==0) {
 				return "";
 			}
 			return Lans.g("EFormImport","Auto import did not add these entries to the chart:")+"\r\n"+string.Join("\r\n",listNotImported)+"\r\n\r\n"
-				+Lans.g("EFormImport","Use Import on the form to add them as Other, or add them by hand.");
+				+Lans.g("EFormImport",listNotImported.All(x => x==GetEmailNotImportedText())
+					? "Ask the patient for a different e-mail address, then enter it in Edit Patient."
+					: "Use Import on the form to add them as Other, or add them by hand.");
 		}
 		#endregion Unmatched allergies and problems (ODOPTS)
 
@@ -252,10 +260,16 @@ namespace OpenPmsDentalBusiness {
 			string strSource="eForm #"+eForm.EFormNum+" ("+eForm.Description+")";
 			Patient patient=patientOld.Copy();
 			PatientNote patientNote=PatientNotes.Refresh(patient.PatNum,patient.Guarantor);
+			PatientNote patientNoteOld=patientNote.Copy();
 			List<string> listChangesPatient=ApplyPatientFields(listEFormFields,patient,patientNote);
+			//UNIQUE-EMAIL: checked before anything is saved. An address on another patient's chart is left out and reported; the rest is imported.
+			if(PatientEmailRule.KeepEmailIfTaken(patient,patientOld.Email)) {
+				listChangesPatient.RemoveAll(x => x.StartsWith("Email changed from '",StringComparison.Ordinal));
+				listNotImported.Add(GetEmailNotImportedText());
+			}
 			if(listChangesPatient.Count>0) {
 				Patients.Update(patient,patientOld);
-				PatientNotes.Update(patientNote,patient.Guarantor);
+				PatientNotes.Update(patientNote,patientNoteOld,patient.Guarantor);
 				SecurityLogs.MakeLogEntry(EnumPermType.PatientEdit,patient.PatNum,"Auto import from "+strSource+":\r\n"+string.Join("\r\n",listChangesPatient));
 				listChangesAll.AddRange(listChangesPatient);
 			}

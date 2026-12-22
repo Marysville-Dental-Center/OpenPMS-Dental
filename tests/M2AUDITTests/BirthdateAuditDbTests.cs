@@ -102,7 +102,7 @@ namespace M2AUDITTests {
 			PatientNote patientNote=PatientNotes.Refresh(patient.PatNum,patient.Guarantor);
 			EhrPatient ehrPatient=EhrPatients.Refresh(patient.PatNum);
 			Family family=Patients.GetFamily(patient.PatNum);
-			Patients.SavePatientEdit(Security.CurUser,patient,patientOld,patientNote,ehrPatient,family,isNew,restrictSched:false,arriveEarlySame:false,
+			Patients.SavePatientEdit(Security.CurUser,patient,patientOld,patientNote,patientNote.Copy(),ehrPatient,ehrPatient.Clone(),family,isNew,restrictSched:false,arriveEarlySame:false,
 				addressSame:false,addressSameSuperFamily:false,billProvSame:false,notesSame:false,emailPhoneSame:false,defLink:null,specialtyDefNum:0,
 				listPatientRaces:new List<PatientRace>(),commOptOut:CommOptOuts.Refresh(patient.PatNum));
 		}

@@ -158,16 +158,7 @@ namespace OpenPmsDentalBusiness{
 		#endregion
 
 		#region Update
-		///<summary></summary>
-		public static void Update(RefAttach attach){
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),attach);
-				return;
-			}
-			Crud.RefAttachCrud.Update(attach);
-		}
-		
-		///<summary></summary>
+		///<summary>Writes only the columns that differ from attachOld.</summary>
 		public static void Update(RefAttach attach,RefAttach attachOld) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),attach,attachOld);
@@ -194,6 +185,16 @@ namespace OpenPmsDentalBusiness{
 		#endregion
 
 		#region Misc Methods
+		///<summary>The provider of a referral attachment: the one selected for Refer To, 0 for the other types (they have none) and when none is
+		///selected. Never -1.</summary>
+		public static long GetProvNumToStore(ReferralType referralType,long provNumSelected) {
+			Meth.NoCheckMiddleTierRole();
+			if(referralType!=ReferralType.RefTo || provNumSelected<0) {
+				return 0;
+			}
+			return provNumSelected;
+		}
+
 		///<summary></summary>
 		public static bool IsReferralAttached(long referralNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {

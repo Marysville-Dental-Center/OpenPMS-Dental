@@ -583,7 +583,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),referralNum);
 			}
-			string command="SELECT COUNT(*) FROM claim WHERE OrderingReferralNum="+POut.Long(referralNum);
+			string command="SELECT COUNT(*) FROM claim WHERE OrderingReferralNum="+POut.Long(referralNum)+" OR ReferringProv="+POut.Long(referralNum);
  			if(Db.GetCount(command)=="0") {
 				return false;
 			}

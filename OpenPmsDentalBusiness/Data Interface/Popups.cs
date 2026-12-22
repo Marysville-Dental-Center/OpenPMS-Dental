@@ -62,13 +62,14 @@ namespace OpenPmsDentalBusiness{
 				return Meth.GetObject<List<Popup>>(MethodBase.GetCurrentMethod(),pat);
 			}
 			string command="SELECT * FROM popup "
-				+"WHERE PatNum IN (SELECT PatNum FROM patient "
+				+"WHERE (PatNum IN (SELECT PatNum FROM patient "
 				+"WHERE Guarantor = "+POut.Long(pat.Guarantor)+") ";
 			if(pat.SuperFamily!=0) {//They are part of a super family.
 				command+="OR PatNum IN (SELECT PatNum FROM patient "
 					+"WHERE SuperFamily = "+POut.Long(pat.SuperFamily)+") ";
 			}
-			command+="AND PopupNumArchive = 0 "//The most recent pop up in the archives.
+			command+=") "
+				+"AND PopupNumArchive = 0 "//The most recent pop up in the archives.
 				+"ORDER BY PopupLevel DESC, PatNum";
 			return Crud.PopupCrud.SelectMany(command);
 		}
@@ -190,11 +191,56 @@ namespace OpenPmsDentalBusiness{
 			}
 		}
 
+		///<summary>When a whole family leaves a super family for none: each super family popup of the others is copied once, to the family's guarantor at
+		///Family level, so every member sees it once; each of the family's own super family popups is copied to the old head, and the original becomes
+		///Family level. Call before the family's SuperFamily is cleared.</summary>
+		public static void CopyForFamilyLeavingSuperFamily(long guarantor,long superFamilyOld) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),guarantor,superFamilyOld);
+				return;
+			}
+			if(superFamilyOld==0) {
+				return;
+			}
+			List<long> listPatNumsLeaving=Patients.GetAllFamilyPatNumsForGuars(new List<long>() { guarantor });
+			string command="SELECT * FROM popup "
+				+"WHERE PopupLevel = "+POut.Int((int)EnumPopupLevel.SuperFamily)+" "
+				+"AND PatNum IN (SELECT PatNum FROM patient WHERE SuperFamily = "+POut.Long(superFamilyOld)+") "
+				+"AND PopupNumArchive = 0 ";
+			List<Popup> listPopups=Crud.PopupCrud.SelectMany(command);
+			for(int i=0;i<listPopups.Count;i++) {
+				Popup popupCopy=listPopups[i].Copy();
+				if(listPatNumsLeaving.Contains(popupCopy.PatNum)) {
+					popupCopy.PatNum=superFamilyOld;
+					command="UPDATE popup "
+						+"SET PopupLevel = "+POut.Int((int)EnumPopupLevel.Family)+" "
+						+"WHERE PopupNum = "+POut.Long(listPopups[i].PopupNum);
+					Db.NonQ(command);
+				}
+				else {
+					popupCopy.PatNum=guarantor;
+					popupCopy.PopupLevel=EnumPopupLevel.Family;
+				}
+				long popupNumCopy=Popups.Insert(popupCopy);//changes the PK
+				EditPopupDate(listPopups[i].DateTimeEntry,popupNumCopy);
+				List<Popup> listPopupsArchived=GetArchivesForPopup(listPopups[i].PopupNum);
+				for(int j=0;j<listPopupsArchived.Count;j++) {
+					Popup popupArchive=listPopupsArchived[j].Copy();
+					popupArchive.PopupNumArchive=popupNumCopy;
+					long popupNumArchiveCopy=Popups.Insert(popupArchive);//changes the PK
+					EditPopupDate(listPopupsArchived[j].DateTimeEntry,popupNumArchiveCopy);
+				}
+			}
+		}
+
 		/// <summary>Moves all family and superfamily level popups for a patient being deleted so that those popups stay in the family/superfamily.</summary>
 		public static void MoveForDeletePat(Patient pat) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),pat);
 				return;
+			}
+			if(pat.PatNum==pat.Guarantor && pat.SuperFamily==0) {
+				return;//In no super family, so there is no head to move them to. Never to patient 0.
 			}
 			string command="UPDATE popup ";
 			if(pat.PatNum==pat.Guarantor) {//When deleting the guarantor, move all superfamily popups to the superfamily head

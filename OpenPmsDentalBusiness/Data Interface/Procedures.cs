@@ -4617,8 +4617,9 @@ namespace OpenPmsDentalBusiness {
 				//Only set the override if one has not already been set.
 				if(patNoteCur.OrthoMonthsTreatOverride==-1) {
 					//Set OrthoMonthsTreatOverride to PrefName.OrthoDefaultMonthsTreat, so we don't overwrite it if the practice default changes later.
+					PatientNote patNoteOld=patNoteCur.Copy();
 					patNoteCur.OrthoMonthsTreatOverride=defaultMonths;//Use current practice default.
-					PatientNotes.Update(patNoteCur,patCur.Guarantor);
+					PatientNotes.Update(patNoteCur,patNoteOld,patCur.Guarantor);
 				}
 			}
 		}
@@ -4633,8 +4634,9 @@ namespace OpenPmsDentalBusiness {
 			}
 			DateSpan dateSpan=new DateSpan(firstOrthoProcDate,procCur.ProcDate);
 			int totalMonthsDiff=(dateSpan.YearsDiff*12)+dateSpan.MonthsDiff+(dateSpan.DaysDiff<15?0:1);
+			PatientNote patNoteOld=patNoteCur.Copy();
 			patNoteCur.OrthoMonthsTreatOverride=totalMonthsDiff; //Setting the patient notes OrthoMonthsTreatOverride will set the Tx Total Months.
-			PatientNotes.Update(patNoteCur,patCur.Guarantor);
+			PatientNotes.Update(patNoteCur,patNoteOld,patCur.Guarantor);
 		}
 
 		///<summary>Decides the base description to send to insurance based off of the claimproc.

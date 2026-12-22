@@ -358,6 +358,23 @@ namespace OpenPmsDentalBusiness{
 			Db.NonQ(cmd);
 		}
 
+		///<summary>Sets the status of a patient's reactivation; makes the reactivation when the patient has none yet (reactivationNum 0, as in a row of
+		///the Reactivation list).</summary>
+		public static void SetStatus(long patNum,long reactivationNum,long statusDefNum) {
+			Meth.NoCheckMiddleTierRole();
+			if(reactivationNum==0) {
+				List<Reactivation> listReactivations=Refresh(patNum);//made since the list was filled
+				if(listReactivations.Count>0) {
+					reactivationNum=listReactivations[0].ReactivationNum;
+				}
+			}
+			if(reactivationNum==0) {
+				Insert(new Reactivation() { PatNum=patNum,ReactivationStatus=statusDefNum });
+				return;
+			}
+			UpdateStatus(reactivationNum,statusDefNum);
+		}
+
 		#endregion Update
 
 		#region Delete

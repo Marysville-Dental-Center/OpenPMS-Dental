@@ -1374,31 +1374,9 @@ namespace OpenPmsDental{
 			//At HQ, some resellers don't add clients through the reseller portal.
 			//Instead, they contact the conversions department and conversions creates a new account for them and adds them to the superfamily.
 			//These accounts are acceptable to add because HQ understands they are not accounts designed to be managed by the Reseller Portal.
-			Patient patientTemp=new Patient();
-			patientTemp.LName         =_patient.LName;
-			patientTemp.PatStatus     =PatientStatus.Deleted;
-			patientTemp.Gender        =PatientGender.Unknown;
-			patientTemp.Address       =_patient.Address;
-			patientTemp.Address2      =_patient.Address2;
-			patientTemp.City          =_patient.City;
-			patientTemp.State         =_patient.State;
-			patientTemp.Zip           =_patient.Zip;
-			patientTemp.HmPhone       =_patient.HmPhone;
-			patientTemp.WirelessPhone =_patient.WirelessPhone;
-			patientTemp.WkPhone       =_patient.WkPhone;
-			patientTemp.Email         =_patient.Email;
-			patientTemp.TxtMsgOk      =_patient.TxtMsgOk;
-			patientTemp.ShortCodeOptIn=_patient.ShortCodeOptIn;
-			patientTemp.CreditType    =_patient.CreditType;
-			if(!PrefC.GetBool(PrefName.PriProvDefaultToSelectProv)) {
-				patientTemp.PriProv     =_patient.PriProv;
-			}
-			patientTemp.SecProv       =_patient.SecProv;
-			patientTemp.FeeSched      =_patient.FeeSched;
-			patientTemp.BillingType   =_patient.BillingType;
-			patientTemp.AddrNote      =_patient.AddrNote;
-			patientTemp.ClinicNum     =_patient.ClinicNum;//this is probably better in case they don't have user.ClinicNums set.
-			//tempPat.ClinicNum  =Security.CurUser.ClinicNum;
+			//In the family from the start, but with the status Deleted until Edit Patient is saved: incomplete patients of a closed or crashed window do not
+			//show up, and the window knows the family (its boxes, relationships and HL7 message).
+			Patient patientTemp=Patients.GetNewFamilyMember(_patient,Patients.GetPat(_patient.Guarantor),PrefC.GetBool(PrefName.PriProvDefaultToSelectProv));
 			Patients.Insert(patientTemp,false);
 			SecurityLogs.MakeLogEntry(EnumPermType.PatientCreate,patientTemp.PatNum,"Created from Family Module Add button.");
 			CustReference custReference=new CustReference();
@@ -1419,14 +1397,6 @@ namespace OpenPmsDental{
 			formPatientEdit.IsNew=true;
 			formPatientEdit.ShowDialog();
 			if(formPatientEdit.DialogResult==DialogResult.OK) {
-				//Set guarantor and superfam when we've actually finished creating the patient AND have decided to keep it
-				//There were issues where non-complete patients were showing up because of a closure or crash while formPatientEdit was open
-				Patient patientOld=patientTemp.Copy();
-				patientTemp.Guarantor=_patient.Guarantor;
-				if(Patients.GetPat(patientTemp.Guarantor).SuperFamily!=0) {
-					patientTemp.SuperFamily=_patient.SuperFamily;
-				}
-				Patients.Update(patientTemp,patientOld);
 				GlobalFormOpenDental.PatientSelected(patientTemp,false);
 				ModuleSelected(patientTemp.PatNum);
 				return;
@@ -2163,6 +2133,7 @@ namespace OpenPmsDental{
 						Lan.g(this,". Superfamily Disbanded.")
 					);
 				}
+				Popups.RemoveForDisbandingSuperFamily(patientSelected);//as the Disband button does: the popups stay with their families
 				Patients.DisbandSuperFamily(patientSelected.SuperFamily);//adding to this super family will happen below
 			}
 			Patients.AssignToSuperfamily(patientSelected.Guarantor,_patient.SuperFamily);
@@ -2213,9 +2184,9 @@ namespace OpenPmsDental{
 			if(_patient.SuperFamily==0) {
 				return;
 			}
+			Popups.CopyForFamilyLeavingSuperFamily(_patient.Guarantor,superFamilyGuarantorNumPrevious);//once for the family, not once for each member
 			for(int i=0;i<_family.ListPats.Length;i++) {//remove whole family
 				Patient patientTemp=_family.ListPats[i].Copy();
-				Popups.CopyForMovingSuperFamily(patientTemp,0);
 				patientTemp.SuperFamily=0;
 				Patients.Update(patientTemp,_family.ListPats[i]);
 				SecurityLogs.MakeLogEntry(
@@ -3086,7 +3057,15 @@ namespace OpenPmsDental{
 			{
 				return;
 			}
-			string strDataUpdated=Patients.SynchClonesWithPatient(_patient,_family,_listInsPlans,_listInsSubs,_listBenefits,_listPatPlans);
+			string strDataUpdated;
+			try {
+				strDataUpdated=Patients.SynchClonesWithPatient(_patient,_family,_listInsPlans,_listInsSubs,_listBenefits,_listPatPlans);
+			}
+			catch(ODException ex) {//UNIQUE-EMAIL: a clone's own e-mail address is on another patient's chart, and the copied status brings the clone under the rule
+				ModuleSelected(_patient.PatNum);
+				MsgBox.Show(ex.Message);
+				return;
+			}
 			ModuleSelected(_patient.PatNum);
 			if(string.IsNullOrWhiteSpace(strDataUpdated)) {
 				strDataUpdated=Lan.g(this,"No changes were made, data already in sync.");
@@ -3136,7 +3115,7 @@ namespace OpenPmsDental{
 
 		private bool MovePats(Patient patientOld,Family family=null) {
 			//no need to check insurance.  It will follow.
-			if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"Moving the guarantor will cause two families to be combined.  The financial notes for both families will be combined and may need to be edited.  The address notes will also be combined and may need to be edited. Do you wish to continue?")) {
+			if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"Moving the guarantor will cause two families to be combined.  The financial notes for both families will be combined and may need to be edited.  Do you wish to continue?")) {
 				return false;
 			}
 			if(IsGuarantorTSI()) {

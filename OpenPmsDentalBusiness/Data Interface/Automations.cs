@@ -328,6 +328,13 @@ namespace OpenPmsDentalBusiness{
 							actionShowMsg?.Invoke(Lans.g(nameof(Automations),"Not allowed to change the status of a merged patient."));
 							continue;
 						}
+						//UNIQUE-EMAIL: before the question about the appointments, so nothing is asked or deleted for a change the database refuses.
+						string emailProblem=patOld.PatStatus==pat.PatStatus ? "" : PatientEmailRule.GetSaveProblem(pat.Email,pat.PatNum,pat.PatStatus);
+						if(emailProblem!="") {
+							actionShowMsg?.Invoke(emailProblem);
+							continue;
+						}
+						List<long> listAptNumsToDelete=null;
 						switch(pat.PatStatus) {
 							case PatientStatus.Deceased:
 								if(patOld.PatStatus==PatientStatus.Deceased) {
@@ -348,15 +355,14 @@ namespace OpenPmsDentalBusiness{
 								{
 									continue;
 								}
-								for(int j=0;j<listFutureAppts.Count;j++){
-									Appointments.Delete(listFutureAppts[j].AptNum,true);
-								}
+								listAptNumsToDelete=listFutureAppts.Select(x => x.AptNum).ToList();
 								break;
 						}
 						if(Patients.Update(pat,patOld)) {
 							SecurityLogs.MakeLogEntry(EnumPermType.PatientEdit,patNum,"Patient status changed from "+patOld.PatStatus.GetDescription()+
 								" to "+listAutomations[i].PatStatus.GetDescription()+" through ChangePatStatus automation.");
 						}
+						Patients.DeleteConfirmedFutureAppts(patNum,listAptNumsToDelete);//after the save, as Edit Patient does
 						//Re-activate or disable recalls depending on the the status that the patient is changing to. SP-RECALL: after the save, since the
 						//OpenPMS API reads the status.
 						Patients.UpdateRecalls(pat,patOld,"ChangePatStatus automation");

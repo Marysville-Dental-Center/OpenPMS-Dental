@@ -1020,12 +1020,14 @@ namespace OpenPmsDentalBusiness {
 				patientCloneDemoChanges.ListFieldsUpdated.Add(new PatientCloneField("Work Phone",patientSynch.WkPhone,patient.WkPhone));
 				patientSynch.WkPhone=patient.WkPhone;
 			}
-			if(patientSynch.Email!=patient.Email) {
-				if(patientSynch.Email!=""	&& patient.Email=="") {
-					patientCloneDemoChanges.ListFieldsCleared.Add("Email");
-				}
-				patientCloneDemoChanges.ListFieldsUpdated.Add(new PatientCloneField("Email",patientSynch.Email,patient.Email));
-				patientSynch.Email=patient.Email;
+			//UNIQUE-EMAIL: the e-mail address is never copied, each chart has its own or none. An archived chart may hold the same address as the patient;
+			//when the status copied above brings it under the rule, the copy of the address is cleared (the patient keeps it).
+			if(!string.IsNullOrEmpty(patientSynch.Email) && !PatientEmailRule.IsExempt(patientSynch.PatStatus)
+				&& !PatientEmailRule.IsExempt(patient.PatStatus) && PatientEmailRule.AreSame(patientSynch.Email,patient.Email??""))
+			{
+				patientCloneDemoChanges.ListFieldsCleared.Add("Email");
+				patientCloneDemoChanges.ListFieldsUpdated.Add(new PatientCloneField("Email",patientSynch.Email,""));
+				patientSynch.Email="";
 			}
 			if(patientSynch.TxtMsgOk!=patient.TxtMsgOk) {
 				patientCloneDemoChanges.ListFieldsUpdated.Add(new PatientCloneField("TxtMsgOk",patientSynch.TxtMsgOk.ToString(),patient.TxtMsgOk.ToString()));
@@ -2467,11 +2469,12 @@ namespace OpenPmsDentalBusiness {
 			}
 			string command="";
 			//concat cur notes with guarantor notes. Requires rehashing.
-			List<Patient> listPatients=GetAllPatientsForGuarantor(Pat.Guarantor);
-			for(int i=0;i<listPatients.Count;i++) {
-				Patient patientNew=listPatients[i].Copy();
-				patientNew.FamFinUrgNote=Fam.ListPats[0].FamFinUrgNote+Pat.FamFinUrgNote;
-				Update(patientNew,listPatients[i]);
+			//Only the guarantor holds the family's urgent note: a copy on another member would come back when that member gets a family of their own.
+			Patient patientGuarantorOld=GetPat(Pat.Guarantor);
+			if(patientGuarantorOld!=null) {
+				Patient patientGuarantor=patientGuarantorOld.Copy();
+				patientGuarantor.FamFinUrgNote=Fam.ListPats[0].FamFinUrgNote+Pat.FamFinUrgNote;
+				Update(patientGuarantor,patientGuarantorOld);
 			}
 			//delete cur notes. Requires rehashing.
 			Patient patientOld=Pat.Copy();
@@ -4974,13 +4977,18 @@ namespace OpenPmsDentalBusiness {
 			return result;
 		}
 
-		public static Result SavePatientEdit(Userod userod,Patient patient,Patient patientOld,PatientNote patientNote,EhrPatient ehrPatient,Family family,bool isNew,bool restrictSched,
+		///<summary>Edit Patient's save. patientOld, patientNoteOld and ehrPatientOld are the rows as the window read them: only what differs is written.
+		///listAptNumsToDelete are the future appointments staff agreed to delete with the patient set to Deceased; they are deleted once the patient is
+		///saved, so a refused save keeps them.</summary>
+		public static Result SavePatientEdit(Userod userod,Patient patient,Patient patientOld,PatientNote patientNote,PatientNote patientNoteOld,EhrPatient ehrPatient,
+			EhrPatient ehrPatientOld,Family family,bool isNew,bool restrictSched,
 			bool arriveEarlySame,bool addressSame,bool addressSameSuperFamily,bool billProvSame,bool notesSame,bool emailPhoneSame,DefLink defLink,long specialtyDefNum,List<PatientRace> listPatientRaces,
-			CommOptOut commOptOut) {
+			CommOptOut commOptOut,List<long> listAptNumsToDelete=null) {
 			Result result=new Result();
 			Update(patient,patientOld);
-			PatientNotes.Update(patientNote,patient.Guarantor);
-			EhrPatients.Update(ehrPatient);
+			DeleteConfirmedFutureAppts(patient.PatNum,listAptNumsToDelete);
+			PatientNotes.Update(patientNote,patientNoteOld,patient.Guarantor);
+			EhrPatients.Update(ehrPatient,ehrPatientOld);
 			PatientRaces.Reconcile(patient.PatNum,listPatientRaces);//Insert, Update, Delete if needed.
 			if(commOptOut!=null) {//OS-OPTOUT: null when Edit Patient saved the opt-outs through the OpenPMS API (CommOptOutEdit), or nothing changed.
 				CommOptOuts.Upsert(commOptOut);
@@ -5032,6 +5040,7 @@ namespace OpenPmsDentalBusiness {
 			//keep address info synched:
 			Referral referral=Referrals.GetFirstOrDefault(x => x.PatNum==patient.PatNum);
 			if(referral!=null) {
+				Referral referralOld=referral.Copy();
 				referral.LName=patient.LName;
 				referral.FName=patient.FName;
 				referral.MName=patient.MiddleI;
@@ -5043,7 +5052,7 @@ namespace OpenPmsDentalBusiness {
 				referral.Zip=patient.Zip;
 				referral.Telephone=ReferralPhones.FromPatientPhone(patient.HmPhone);//25.4: the same copy as Edit Referral (up to 30 characters)
 				referral.EMail=patient.Email;
-				Referrals.Update(referral);
+				Referrals.Update(referral,referralOld);
 				Referrals.RefreshCache();
 			}
 			//if patient is inactive, deceased, etc., then disable any recalls

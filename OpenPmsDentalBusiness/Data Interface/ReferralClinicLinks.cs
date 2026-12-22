@@ -36,9 +36,20 @@ namespace OpenPmsDentalBusiness{
 		#endregion Methods - Get
 
 		#region Methods - Modify
-		///<summary>Creates new referral links for the clinics passed in. Optionally delete all existing links for the referral passed in.</summary>
+		///<summary>The clinics to save for a referral edited with the clinic picker: those selected, and the referral's existing clinics that the picker
+		///does not offer this user (hidden, or not theirs), which the user could neither see nor clear. Clinic 0 (Unassigned) is no clinic.</summary>
+		public static List<long> GetClinicNumsToSave(List<long> listClinicNumsSelected,List<long> listClinicNumsOffered,List<long> listClinicNumsExisting) {
+			Meth.NoCheckMiddleTierRole();
+			return listClinicNumsSelected
+				.Union(listClinicNumsExisting.Where(x => !listClinicNumsOffered.Contains(x)))
+				.Where(x => x!=0).ToList();
+		}
+
+		///<summary>Creates new referral links for the clinics passed in. Optionally delete all existing links for the referral passed in; then an empty
+		///list leaves the referral with no clinic.</summary>
 		public static void InsertClinicLinksForReferral(long referralNum,List<long> listClinicNums,bool doDeleteOldLinks=false) {
-			if(listClinicNums.IsNullOrEmpty()) {
+			listClinicNums=listClinicNums??new List<long>();
+			if(listClinicNums.Count==0 && !doDeleteOldLinks) {
 				return;
 			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {

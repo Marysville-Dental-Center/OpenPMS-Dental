@@ -1362,10 +1362,11 @@ namespace OpenPmsDental {
 			_patient.Premed=checkPremed.Checked;
 			_patient.MedUrgNote=textMedUrgNote.Text;
 			Patients.Update(_patient,_patOld);
+			PatientNote patientNoteOld=_patientNote.Copy();
 			_patientNote.Medical=textMedical.Text;
 			_patientNote.Service=textService.Text;
 			_patientNote.MedicalComp=textMedicalComp.Text;
-			PatientNotes.Update(_patientNote, _patient.Guarantor);
+			PatientNotes.Update(_patientNote,patientNoteOld,_patient.Guarantor);
 			//Insert an ehrmeasureevent for CurrentMedsDocumented if user selected Yes and there isn't one with today's date
 			if(radioMedsDocumentedYes.Checked && _EhrMeasureEventNum==0) {
 				//The code of the document current meds procedure is CMS68's direct reference code from the office's import (EHR-7). Without it

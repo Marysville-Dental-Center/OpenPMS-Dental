@@ -127,7 +127,7 @@ namespace BAUDITTests {
 			EhrPatient ehrPatient=EhrPatients.Refresh(patient.PatNum);
 			List<PatientRace> listPatientRaces=PatientRaces.GetForPatient(patient.PatNum);
 			CommOptOut commOptOut=CommOptOuts.Refresh(patient.PatNum);
-			Patients.SavePatientEdit(Security.CurUser,patient,patientOld,patientNote,ehrPatient,family,false,false,false,addressSame,false,false,false,false,
+			Patients.SavePatientEdit(Security.CurUser,patient,patientOld,patientNote,patientNote.Copy(),ehrPatient,ehrPatient.Clone(),family,false,false,false,addressSame,false,false,false,false,
 				null,0,listPatientRaces,commOptOut);
 		}
 		#endregion Helpers
@@ -235,7 +235,7 @@ namespace BAUDITTests {
 			patient.ClinicNum=_clinicNumNorth;
 			Family family=Patients.GetFamily(patient.PatNum);
 			Patients.SavePatientEdit(Security.CurUser,patient,patientOld,PatientNotes.Refresh(patient.PatNum,patient.Guarantor),
-				EhrPatients.Refresh(patient.PatNum),family,true,false,false,false,false,false,false,false,null,0,PatientRaces.GetForPatient(patient.PatNum),
+				PatientNotes.Refresh(patient.PatNum,patient.Guarantor),EhrPatients.Refresh(patient.PatNum),EhrPatients.Refresh(patient.PatNum),family,true,false,false,false,false,false,false,false,null,0,PatientRaces.GetForPatient(patient.PatNum),
 				CommOptOuts.Refresh(patient.PatNum));
 			Assert.AreEqual(0,GetPatientEditLogs(patient.PatNum).Count,"A new patient's first save is logged as a creation, not as changes.");
 		}

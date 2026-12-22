@@ -70,7 +70,10 @@ and the step stops; section 3 keeps that from happening. `db/init/new-database.s
   have a different e-mail address, or none (Non-patient, Archived and Deleted charts are exempt)."
 - **Before saving**, `PatientEmailRule.GetSaveProblem(email,patNum,status)` (nothing for an exempt status), through `GetOtherWithEmail`
   (parameterized, covered charts only, comparing as the key compares): Edit Patient (OK), Add Family (also among its own new members, before the first insert), sheet and eForm import, the
-  Patient Status tool. Each shows the message and saves nothing.
+  Patient Status tool. Each shows the message and saves nothing; the Patient Status tool leaves only the patients concerned as they are.
+- **Nobody to ask, or many patients** (2026-12-22, [api-patients.md](api-patients.md), section 9): auto import of an eForm, the 834 import and the
+  Paperless Technology file watcher leave a taken address out (`PatientEmailRule.KeepEmailIfTaken`), import the rest and say so. **Clones** and a
+  family member added in the Family module never get the patient's address.
 - **Every other save** (HL7, X834, bridges, the API paths, the Middle Tier) goes through `Patients.Insert`/`Update`: a `MySqlException`
   1062 naming `portal_active_email_uniq` becomes an `ODException` with the message, on the server side of the Middle Tier (review finding
   5). No other duplicate-key error changes.

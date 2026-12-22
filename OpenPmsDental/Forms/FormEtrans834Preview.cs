@@ -298,6 +298,9 @@ namespace OpenPmsDental {
 				msg+="\r\n"+Lan.g(this,"Number of employers created:")+" "+importInsurancePlansReturnData.createdEmployerCount;
 				msg+=importInsurancePlansReturnData.stringBuilderErrorMessages.ToString();
 			}
+			if(importInsurancePlansReturnData.emailsLeftOutCount > 0) {
+				msg+="\r\n"+Lan.g(this,"Number of e-mail addresses left out (already on another patient's chart):")+" "+importInsurancePlansReturnData.emailsLeftOutCount;
+			}
 			#endregion summary output
 			using MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(msg);
 			msgBoxCopyPaste.ShowDialog();

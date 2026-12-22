@@ -24,6 +24,8 @@ namespace OpenPmsDental {
 		private bool _isPatient;
 		///<summary></summary>
 		public Referral ReferralCur;
+		///<summary>The referral as the window got it; the save writes only what differs.</summary>
+		private Referral _referralOld;
 		private List<SheetDef> _listSheetDefs;
 		///<summary>Tracks the list of clinics that the referral is associated with.</summary>
 		private List<ReferralClinicLink> _listReferralClinicLinks;
@@ -38,6 +40,7 @@ namespace OpenPmsDental {
 			ClickToCallWpf.AddToField(textPhone,CallKind.Referral,() => ReferralCur?.PatNum??0);
 			ClickToCallWpf.AddToField(textOtherPhone,CallKind.Referral,() => ReferralCur?.PatNum??0);
 			ReferralCur=referral;
+			_referralOld=referral.Copy();
 			if(referral.PatNum>0) {
 				_isPatient=true;
 			}
@@ -440,8 +443,12 @@ namespace OpenPmsDental {
 			else{
 				string secLogText="Referral '"+ReferralCur.LName+", "+ReferralCur.FName+"' edited";
 				SecurityLogs.MakeLogEntry(EnumPermType.ReferralEdit,ReferralCur.PatNum,secLogText);
-				Referrals.Update(ReferralCur);
-				ReferralClinicLinks.InsertClinicLinksForReferral(ReferralCur.ReferralNum,comboClinicPicker.ListClinicNumsSelected,true);
+				Referrals.Update(ReferralCur,_referralOld);
+				if(PrefC.HasClinicsEnabled) {//Without clinics the picker is not shown and gives back none: the links stay as they are.
+					ReferralClinicLinks.InsertClinicLinksForReferral(ReferralCur.ReferralNum,ReferralClinicLinks.GetClinicNumsToSave(
+						comboClinicPicker.ListClinicNumsSelected,comboClinicPicker.ListClinics.Select(x => x.ClinicNum).ToList(),
+						_listReferralClinicLinks.Select(x => x.ClinicNum).ToList()),true);
+				}
 			}
 			Referrals.RefreshCache();//We might want to enhance this to call DataValid.SetInvalid(InvalidType.Referral); eventually.
 			//MessageBox.Show(ReferralCur.ReferralNum.ToString());
