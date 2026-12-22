@@ -107,6 +107,7 @@ of the appointment's day now:
   windows all have one, opened before or while it records, on every screen at its scale. A window that opens is found by Windows' event, and all are looked at ten times a second.
 - **It covers nothing of its window.** A window with no room above it (maximised, snapped, dragged to the top) moves down by the bar's height and gives up as much of its own height
   as would leave the screen at the bottom; it is put back when the recording ends. One that cannot get smaller has the bar in its title bar, clear of Minimize, Maximize and Close.
+  A window that was maximised when the recording ended can come back about the bar's height lower when it is next restored; it can be moved as always.
 - **It cannot be closed, takes no keyboard and is never turned off** by a blocking window: Stop is one click away behind one too. It is a top-level control and no Form, so nothing
   that closes, counts or lists the program's open forms sees it.
 - **Another window of the program can lie over a bar only with a bar of its own above it.** When every window is minimised, or behind another program's, one bar stands on the screen
