@@ -6121,3 +6121,17 @@ scribe1d-transcription-cpu-100.png	960x560	182aec5c7244fb346512dc0d19960f6190ab7
 scribe1d-transcription-cpu-150.png	1440x840	ea85351cd2f7421569468fa71c0d7cfb7332c8bda4dfa7d9c55a992fda3df34b	G-SCRIBE-1	1f2350f66	2026-12-21
 scribe1d-transcription-ready-100.png	960x560	c9a0cd92918ad9106c52f69baaac97912dcddeecbf14fba70ebcd1f634280e10	G-SCRIBE-1	1f2350f66	2026-12-21
 scribe1d-transcription-ready-150.png	1440x840	e7151c960242b34edf03b21c85e5538b24838795b7a44ad90daaa9b051ae3823	G-SCRIBE-1	1f2350f66	2026-12-21
+scribe1c-dictation-26-ready-closing-with-changes-100.png	520x316	d802965ac278ef55dc398915cfda49147fff21ca73b22b792843460642a81a3c	G-SCRIBE-1	c3297ceee	2026-12-21
+scribe1c-dictation-26-ready-closing-with-changes-150.png	780x474	1f7ae7dbdefec725f0cf4f9f8af1098f3353894e308228fd7807109e8b8a2422	G-SCRIBE-1	c3297ceee	2026-12-21
+scribe1c-dictation-27-ready-no-note-closing-with-changes-100.png	520x316	955b07e7282ad893a972d61ab989a63cd93ab494fe419ea5c8a2b958580be12c	G-SCRIBE-1	c3297ceee	2026-12-21
+scribe1c-dictation-27-ready-no-note-closing-with-changes-150.png	780x474	a28048f7cc332f937af5ee1c8c515f1e9d225c21ded26326c6b4b3c7364d902b	G-SCRIBE-1	c3297ceee	2026-12-21
+scribe1c-dictation-28-dictate-again-with-changes-100.png	520x316	7555f4f41c90612f82b4ec3b8133ae203592b118d19c08c43b6eaa2360bb7339	G-SCRIBE-1	c3297ceee	2026-12-21
+scribe1c-dictation-28-dictate-again-with-changes-150.png	780x474	988e17a060a467e658f4ae3a65888da516ad867b130e7d7d58b964f310e19a00	G-SCRIBE-1	c3297ceee	2026-12-21
+scribe1c-dictation-29-closed-elsewhere-with-changes-100.png	520x316	b3bf3f17e542c3f5bb5376005931969bc64762ef6ddedeb1d5ac37a015d747fd	G-SCRIBE-1	c3297ceee	2026-12-21
+scribe1c-dictation-29-closed-elsewhere-with-changes-150.png	780x474	89002f040b31a4ccdf9893e487a36b026c6fe84f5c4d7de8fc158c9bfb3b9604	G-SCRIBE-1	c3297ceee	2026-12-21
+scribe1c-dictation-30-not-finished-saving-100.png	520x316	e82fb63097c05abe401b2ec7a889a9f9463afbf44b32a67a9425237b2a5dcce6	G-SCRIBE-1	c3297ceee	2026-12-21
+scribe1c-dictation-30-not-finished-saving-150.png	780x474	63bea2d7bd75eb80e9eeaadea192e6dda09918cfa6d302356fda3a70ce95ffe1	G-SCRIBE-1	c3297ceee	2026-12-21
+scribe1c-main-toolbar-inbox-100.png	1305x25	bc522e58b8c27016630aa14b16032652bb96f73152d12fa75354fd3e5600ca34	G-SCRIBE-1	a1a47d76f	2026-12-21
+scribe1c-main-toolbar-inbox-150.png	1958x38	736c1e014b8a72b560a42fd2b0b2cb64c75e122ebb5017e0b6a501f580d4bb15	G-SCRIBE-1	a1a47d76f	2026-12-21
+scribe1c-note-edit-procedure-100.png	984x874	9dc8ffdcfab0967017fe5602feab85343cc5a7d17b02a27e93aecedf70ec06df	G-SCRIBE-1	c30baa534	2026-12-21
+scribe1c-note-edit-procedure-150.png	1476x1311	38d4bd9f1fd7a41da9a6d327267a165c527500dd75a7c8f0a0ee99fd7ea258be	G-SCRIBE-1	c30baa534	2026-12-21

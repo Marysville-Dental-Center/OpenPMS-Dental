@@ -3480,3 +3480,5 @@ will be put into the note. Each on it's own line." Asked as cards; design: [auto
 
 After the link to the gallery G-SCRIBE-1 (Dictate in the notes, the Dictation window in its states, Dictations, Setup > Dictation), asked
 "Do you approve the pictures", the owner: "yes". The pictures shown are rows of approved.tsv; the states not shown there are not.
+
+Then seven more on the same page (Edit Procedure's Dictate, the toolbar's Inbox (n), five more states of the Dictation window): "approve".
