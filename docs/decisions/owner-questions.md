@@ -3542,3 +3542,6 @@ builds them and listed here; the owner has not been asked, and may change any of
 - Visit summaries: the visit's prescriptions are not among the sources.
 - Aftercare: where the practice's own text covers some of the visit's procedures, only that text is used, and the window names the procedures it
   does not cover.
+- Treatment by voice (SCRIBE-4): "completed" with no planned procedure is recorded as Existing Current Provider, since the speaker did the work, and stays unbilled, marked
+  and unticked; a planned procedure whose code or surfaces differ from what was said is completed only as planned, and only when someone ticks that; the
+  fee stays the planned one, as the Chart's Set Complete leaves it.
