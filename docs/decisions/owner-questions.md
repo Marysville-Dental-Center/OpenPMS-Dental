@@ -3531,3 +3531,14 @@ Observations, asked as cards once the reader was built ([port note SCRIBE-2](../
   also be applied as a data step.
 - **Bridges:** "Yes, by material (Recommended)" (PFM, ceramic, full metal, each with its codes for the crowns and the pontic).
 - **An implant or pontic on a tooth not marked missing:** "Offer to mark it missing too (Recommended)" (a tick box; never by itself).
+
+## Scribing: finished without questions (2026-12-22)
+
+The owner: "continue to work w/o needing me". From here on, small choices of the scribing packages are the recommended ones, made by the session that
+builds them and listed here; the owner has not been asked, and may change any of them.
+
+- Claim narratives (SCRIBE-7): a narrative longer than the printed claim form's box is a warning, not a refusal, since the electronic claim and the
+  attached file carry it whole.
+- Visit summaries: the visit's prescriptions are not among the sources.
+- Aftercare: where the practice's own text covers some of the visit's procedures, only that text is used, and the window names the procedures it
+  does not cover.
