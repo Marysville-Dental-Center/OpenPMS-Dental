@@ -43,6 +43,8 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 		CorrectedAfterEdit=8192,
 		///<summary>Adding it failed (ObservationItem.SaveError).</summary>
 		SaveFailed=16384,
+		///<summary>Of a bridge: PFM, ceramic or full metal?</summary>
+		MaterialNotSaid=32768,
 		//Of a drafted treatment only (SCRIBE-4; ObservationItems.Treatment.cs).
 		///<summary>The words it rests on are not in the dictation, or it gave none.</summary>
 		NotFoundInDictation=1L<<32,
@@ -100,6 +102,10 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 		public bool IsNoteOnly { get; internal set; }
 		///<summary>Why adding it failed, to be shown; "" when it did not.</summary>
 		public string SaveError { get; internal set; }="";
+		///<summary>An implant or a pontic where the tooth is not marked missing: it can be marked missing with it ("Also mark #19 missing").</summary>
+		public bool CanMarkMissingToo { get; internal set; }
+		///<summary>A person asked for that; never set by itself.</summary>
+		public bool IsMarkMissingToo { get; internal set; }
 
 		///<summary>Changed by hand; a later correction by voice does not go over it.</summary>
 		internal bool IsEdited;
@@ -185,7 +191,7 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 	///<summary>The list for one patient. Not thread safe: use it from the window's thread.</summary>
 	public sealed partial class ObservationItems {
 		private const ObservationMark CODE_MARKS=ObservationMark.NoCode|ObservationMark.SeveralCodes|ObservationMark.CodeDoesNotFit|ObservationMark.OtherCodeSuggested;
-		private readonly ConditionCodes _conditionCodes;
+		private ConditionCodes _conditionCodes;
 		private readonly List<ObservationItem> _listItems=new List<ObservationItem>();
 		private readonly List<WordsNotRead> _listNotRead=new List<WordsNotRead>();
 		private readonly List<SpokenCondition> _listChangedAfterSaving=new List<SpokenCondition>();
@@ -285,6 +291,7 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 		private static void Take(ObservationItem item,SpokenCondition spokenCondition) {
 			item.Spoken=spokenCondition;
 			item.Kind=spokenCondition.Kind;
+			item.IsMarkMissingToo&=item.ToothNum==spokenCondition.ToothNum;
 			item.ToothNum=spokenCondition.ToothNum;
 			item.Area=spokenCondition.Area;
 			item.Surfaces=spokenCondition.Surfaces;
@@ -324,6 +331,7 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 			}
 			ObservationItem item=Edit(id);
 			item.ToothNum=toothNum;
+			item.IsMarkMissingToo=false;//asked of the tooth it was on
 			item.Area="";
 			item.SetDraftPlace(new[] { toothNum },"");
 			Check();
@@ -363,9 +371,32 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 		///<summary>Of a bridge: this tooth is a pontic, or it carries a retainer.</summary>
 		public void SetPontic(int id,bool isPontic) {
 			ObservationItem item=Edit(id);
-			item.WorkKey=isPontic ? WorkWords.PONTIC : WorkWords.RETAINER;
+			item.WorkKey=WorkWords.GetBridgePart(WorkWords.Find(item.WorkKey)?.Material??BridgeMaterial.NotSaid,isPontic ? BridgeRole.Pontic : BridgeRole.Abutment).Key;
 			item.CodeNum=0;
 			item.CodeSource=WorkCodeSource.None;
+			Check();
+		}
+
+		///<summary>What the bridge is made of, for every tooth of it said in the same statement: a bridge is of one material.</summary>
+		public void SetMaterial(int id,BridgeMaterial bridgeMaterial) {
+			int statementNum=Get(id).Spoken.StatementNum;
+			foreach(int idOfBridge in _listItems.Where(x => x.Id==id || x.Spoken.StatementNum==statementNum).Where(x => IsOfBridge(x.WorkKey)).Select(x => x.Id).ToList()) {
+				ObservationItem item=Edit(idOfBridge);
+				item.WorkKey=WorkWords.GetBridgePart(bridgeMaterial,WorkWords.GetBridgeRole(item.WorkKey)).Key;
+				item.CodeNum=0;
+				item.CodeSource=WorkCodeSource.None;
+			}
+			Check();
+		}
+
+		private static bool IsOfBridge(string workKey) {
+			return WorkWords.IsBridge(workKey) || WorkWords.GetBridgeRole(workKey)!=BridgeRole.None;
+		}
+
+		///<summary>"Also mark #19 missing", ticked or unticked by a person.</summary>
+		public void SetMarkMissingToo(int id,bool isMarkMissingToo) {
+			ObservationItem item=Get(id);
+			item.IsMarkMissingToo=isMarkMissingToo && item.CanMarkMissingToo;
 			Check();
 		}
 
@@ -409,6 +440,12 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 			Check();
 		}
 
+		///<summary>The practice's codes for the words were changed in Setup.</summary>
+		public void SetConditionCodes(ConditionCodes conditionCodes) {
+			_conditionCodes=conditionCodes;
+			Check();
+		}
+
 		private ObservationItem Edit(int id) {
 			ObservationItem item=Get(id);
 			item.IsEdited=true;
@@ -440,6 +477,11 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 		private void Check() {
 			HashSet<string> hashSetMissing=new HashSet<string>(_listItems.Where(x => x.Kind==ConditionKind.MissingTooth).Select(x => x.ToothNum),StringComparer.Ordinal);
 			hashSetMissing.UnionWith(_chartFacts.HashSetTeethMissing);
+			foreach(ObservationItem item in _listItems) {
+				item.CanMarkMissingToo=item.Kind==ConditionKind.ExistingWork && item.ToothNum!="" && WorkWords.Find(item.WorkKey)?.IsForMissingTooth==true && !hashSetMissing.Contains(item.ToothNum);
+				item.IsMarkMissingToo&=item.CanMarkMissingToo;
+			}
+			hashSetMissing.UnionWith(_listItems.Where(x => x.IsMarkMissingToo).Select(x => x.ToothNum));
 			for(int i=0;i<_listItems.Count;i++) {
 				ObservationItem item=_listItems[i];
 				ObservationMark marks=item.Marks&(ObservationMark.CorrectedAfterEdit|ObservationMark.SaveFailed);
@@ -489,7 +531,7 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 			}
 			bool isForMissingTooth=WorkWords.Find(item.WorkKey)?.IsForMissingTooth==true;
 			bool isMissing=hashSetMissing.Contains(item.ToothNum);
-			if(isMissing && !isForMissingTooth && item.WorkKey!=WorkWords.BRIDGE) {
+			if(isMissing && !isForMissingTooth && !WorkWords.IsBridge(item.WorkKey)) {
 				marks|=ObservationMark.ToothMissing;
 			}
 			if(!isMissing && isForMissingTooth) {
@@ -515,7 +557,7 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 		}
 
 		private ObservationMark CheckCode(ObservationItem item,bool isMissing) {
-			if(item.WorkKey==WorkWords.BRIDGE) {
+			if(WorkWords.IsBridge(item.WorkKey)) {
 				item.CodeNum=0;
 				item.CodeSource=WorkCodeSource.None;
 				return ObservationMark.PonticsNotSaid;
@@ -535,6 +577,9 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 						break;
 					case WorkCodeProblem.SeveralCodes:
 						marks|=ObservationMark.SeveralCodes;
+						break;
+					case WorkCodeProblem.MaterialNotSaid:
+						marks|=ObservationMark.MaterialNotSaid;
 						break;
 					case WorkCodeProblem.SurfacesNotSaid:
 						marks|=isSurfacesFit || item.Surfaces=="" ? ObservationMark.SurfacesNotSaid : ObservationMark.None;
@@ -559,7 +604,8 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 				return marks|ObservationMark.CodeDoesNotFit;
 			}
 			if(item.Kind==ConditionKind.ExistingWork) {
-				bool willBeMissing=item.WorkKey==WorkWords.PONTIC || (item.WorkKey!=WorkWords.RETAINER && isMissing);
+				BridgeRole bridgeRole=WorkWords.GetBridgeRole(item.WorkKey);
+				bool willBeMissing=bridgeRole==BridgeRole.Pontic || (bridgeRole!=BridgeRole.Abutment && isMissing);
 				long codeNumRecommended=_conditionCodes.GetRecommended(item.CodeNum,item.ToothNum,arch,surfaces,willBeMissing,_chartFacts.Age);
 				if(codeNumRecommended!=item.CodeNum) {
 					item.CodeNumRecommended=codeNumRecommended;
@@ -649,6 +695,7 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 			List<(ObservationMark Mark,string Text)> listTexts=new List<(ObservationMark,string)> {
 				(ObservationMark.SaveFailed,item.SaveError),
 				(ObservationMark.CorrectedAfterEdit,Lans.g("Dictation","Corrected by voice after it was changed here: check")),
+				(ObservationMark.MaterialNotSaid,Lans.g("Dictation","The bridge's material was not said")),
 				(ObservationMark.NoCode,Lans.g("Dictation","No code for")+" '"+work+"'"),
 				(ObservationMark.SeveralCodes,Lans.g("Dictation","The practice's Auto Codes and buttons give several codes for")+" '"+work+"'"),
 				(ObservationMark.PonticsNotSaid,Lans.g("Dictation","Which teeth are the pontics?")),

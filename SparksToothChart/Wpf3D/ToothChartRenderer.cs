@@ -97,6 +97,20 @@ namespace SparksToothChart.Wpf3D {
 		///<summary>The managed thread ID of the render thread, for the thread tests.</summary>
 		public int ThreadIdRender;
 
+		///<summary>SCRIBE-2b: this picture and another of the same size, half and half: what is the same in both stays as it is, what only the other has is at
+		///half strength. This picture alone when the other could not be made.</summary>
+		internal ToothChartRenderResult MixWith(ToothChartRenderResult other) {
+			if(other?.PixelsBgra==null || other.Exception!=null || PixelsBgra==null || other.PixelsBgra.Length!=PixelsBgra.Length || other.Size!=Size) {
+				return this;
+			}
+			ToothChartRenderResult result=(ToothChartRenderResult)MemberwiseClone();
+			result.PixelsBgra=new byte[PixelsBgra.Length];
+			for(int i=0;i<PixelsBgra.Length;i++) {
+				result.PixelsBgra[i]=(byte)((PixelsBgra[i]+other.PixelsBgra[i]+1)/2);
+			}
+			return result;
+		}
+
 		///<summary>A new bitmap of the pixels in the format TC-0 recorded for the DirectX chart's GetBitmap: Format24bppRgb (every pixel opaque).
 		///Throws when the bitmap cannot be made or filled (GDI+ under memory or handle pressure); the bitmap made so far is then disposed.</summary>
 		public System.Drawing.Bitmap ToBitmap() {

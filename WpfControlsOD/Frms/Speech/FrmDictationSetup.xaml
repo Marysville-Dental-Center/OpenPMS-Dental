@@ -80,6 +80,22 @@
 					</Grid>
 				</ui:Panel>
 			</ui:TabPage>
+			<ui:TabPage x:Name="tabWords" Header="Words">
+				<ui:Panel HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+					<ui:Grid x:Name="gridWords" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="8,8,164,86" Title="The kinds of work said at an exam, and the codes they are charted with" />
+					<ui:Label x:Name="labelWordsMessage" HorizontalAlignment="Stretch" VerticalAlignment="Top" Height="54" Margin="8,8,164,0" Text="" IsWrap="True" />
+					<ui:Label x:Name="labelFindingCode" Width="246" Height="23" VerticalAlignment="Bottom" Margin="8,0,0,54" Text="Code for a finding with no treatment planned" HAlign="Right" VAlign="Center" />
+					<ui:TextBox x:Name="textFindingCode" Width="90" Height="23" VerticalAlignment="Bottom" Margin="260,0,0,54" ReadOnly="True" />
+					<ui:Button x:Name="butPickFinding" Width="60" Height="24" VerticalAlignment="Bottom" Margin="354,0,0,54" Text="_Pick" Click="butPickFinding_Click" />
+					<ui:Button x:Name="butNoFinding" Width="60" Height="24" VerticalAlignment="Bottom" Margin="418,0,0,54" Text="_None" Click="butNoFinding_Click" />
+					<ui:Label x:Name="labelFindingNote" HorizontalAlignment="Stretch" VerticalAlignment="Bottom" Height="23" Margin="486,0,164,54" Text="" VAlign="Center" />
+					<ui:Label x:Name="labelWordsNote" HorizontalAlignment="Stretch" VerticalAlignment="Bottom" Height="36" Margin="8,0,164,8" Text="" IsWrap="True" />
+					<ui:Button x:Name="butEditWord" HorizontalAlignment="Right" VerticalAlignment="Top" Width="148" Height="24" Margin="0,8,8,0" Text="_Edit..." Click="butEditWord_Click" />
+					<ui:Button x:Name="butClearWord" HorizontalAlignment="Right" VerticalAlignment="Top" Width="148" Height="24" Margin="0,36,8,0" Text="_Take Code Away" Click="butClearWord_Click" />
+					<ui:Button x:Name="butSaveWords" HorizontalAlignment="Right" VerticalAlignment="Top" Width="148" Height="24" Margin="0,68,8,0" Text="_Save" Click="butSaveWords_Click" />
+					<ui:Button x:Name="butReloadWords" HorizontalAlignment="Right" VerticalAlignment="Bottom" Width="148" Height="24" Margin="0,0,8,8" Text="Re_load" Click="butReloadWords_Click" />
+				</ui:Panel>
+			</ui:TabPage>
 			<ui:TabPage x:Name="tabComputer" Header="Transcription Computer">
 				<ui:Panel HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
 					<ui:Label x:Name="labelComputerMessage" HorizontalAlignment="Stretch" VerticalAlignment="Top" Height="54" Margin="8,8,164,0" Text="" IsWrap="True" />

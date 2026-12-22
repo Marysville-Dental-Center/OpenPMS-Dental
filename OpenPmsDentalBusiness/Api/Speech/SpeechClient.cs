@@ -57,6 +57,8 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public const string KindDocument="Document";
 		///<summary>General aftercare in a patient's visit summary, on ResourceJobs.</summary>
 		public const string FeatureAftercare="Aftercare";
+		///<summary>SCRIBE-2b: an exam in one recording, read by the program into the tooth chart's list.</summary>
+		public const string KindConditions="Conditions";
 		///<summary>SCRIBE-8: a recorded visit.</summary>
 		public const string KindAmbient="Ambient";
 		///<summary>The API lets the language model's provider take 2 minutes.</summary>

@@ -159,6 +159,23 @@ namespace SpeechReaderTests {
 		[DataRow("Bridge 18 to 21, pontics 19 and 20","18 BridgeRetainer, 19 Pontic, 20 Pontic, 21 BridgeRetainer")]
 		[DataRow("Bridge from 3 to 5","3 Bridge?, 4 Bridge?, 5 Bridge?")]
 		[DataRow("Pontic on 4","4 Pontic")]
+		//Bridges by material
+		[DataRow("PFM bridge from 3 to 5 with pontic on 4","3 BridgeRetainerPfm, 4 PonticPfm, 5 BridgeRetainerPfm")]
+		[DataRow("P.F.M. bridge 3 to 5, pontic 4","3 BridgeRetainerPfm, 4 PonticPfm, 5 BridgeRetainerPfm")]
+		[DataRow("Three-unit porcelain fused to metal bridge 3 to 5, 4 is the pontic","3 BridgeRetainerPfm, 4 PonticPfm, 5 BridgeRetainerPfm")]
+		[DataRow("PFM three unit bridge 3 to 5, 4 is the pontic","3 BridgeRetainerPfm, 4 PonticPfm, 5 BridgeRetainerPfm")]
+		[DataRow("Ceramic bridge 3 to 5, pontic on 4","3 BridgeRetainerCeramic, 4 PonticCeramic, 5 BridgeRetainerCeramic")]
+		[DataRow("There's an existing zirconia bridge 3 to 5, pontic on 4","3 BridgeRetainerCeramic, 4 PonticCeramic, 5 BridgeRetainerCeramic")]
+		[DataRow("3 to 5 is a zirconia bridge, 4 is the pontic","3 BridgeRetainerCeramic, 4 PonticCeramic, 5 BridgeRetainerCeramic")]
+		[DataRow("Full metal bridge with abutments 18 and 20 and pontic 19","18 BridgeRetainerMetal, 20 BridgeRetainerMetal, 19 PonticMetal")]
+		[DataRow("gold bridge 18 to 20, pontic 19, done here","18 BridgeRetainerMetal here, 19 PonticMetal here, 20 BridgeRetainerMetal here")]
+		[DataRow("fixed PFM bridge 3 to 5, pontic on 4","3 BridgeRetainerPfm, 4 PonticPfm, 5 BridgeRetainerPfm")]
+		[DataRow("PFM bridge 3 to 5","3 BridgePfm?, 4 BridgePfm?, 5 BridgePfm?")]
+		[DataRow("zirconia pontic on 4","4 PonticCeramic")]
+		[DataRow("gold bridge with abutments 28 and 30 and pontic 20","28 BridgeRetainerMetal?, 30 BridgeRetainerMetal?, 20 PonticMetal?")]
+		[DataRow("PFM retainer crown on 3","3 BridgeRetainerPfm")]
+		[DataRow("Crown on 14, PFM bridge 3 to 5, pontic on 4","14 Crown, 3 BridgeRetainerPfm, 4 PonticPfm, 5 BridgeRetainerPfm")]
+		[DataRow("PFM crown on 14, bridge 3 to 5, pontic on 4","14 CrownPfm, 3 BridgeRetainer, 4 Pontic, 5 BridgeRetainer")]
 		//Findings
 		[DataRow("Watch nineteen occlusal","19 finding O")]
 		[DataRow("Watch nineteen, incipient caries on the occlusal.","19 finding O")]
@@ -280,6 +297,9 @@ namespace SpeechReaderTests {
 		[DataRow("MO crown on 14",ConditionNotReadReason.Incomplete)]
 		[DataRow("caries on three mesial fracture on eight",ConditionNotReadReason.Ambiguous)]
 		[DataRow("crown on 2, 3, 4 MO amalgam",ConditionNotReadReason.Ambiguous)]
+		//Porcelain can be ceramic or PFM; a material is said once
+		[DataRow("porcelain bridge 3 to 5 pontic 4",ConditionNotReadReason.Incomplete)]
+		[DataRow("PFM zirconia bridge 3 to 5 pontic 4",ConditionNotReadReason.Incomplete)]
 		//The bridge's parts do not fit
 		[DataRow("bridge 3 to 5 pontic 12",ConditionNotReadReason.Incomplete)]
 		//Not a kind of work of the list, or one that is two things
@@ -413,6 +433,8 @@ namespace SpeechReaderTests {
 		[DataRow("crown on fourteen|done here","14 Crown here")]
 		[DataRow("root canal and crown on 30|done here","30 RootCanal here, 30 Crown here")]
 		[DataRow("bridge three to five|pontic on four","3 BridgeRetainer, 4 Pontic, 5 BridgeRetainer")]
+		[DataRow("zirconia bridge three to five|pontic on four","3 BridgeRetainerCeramic, 4 PonticCeramic, 5 BridgeRetainerCeramic")]
+		[DataRow("PFM|bridge three to five with pontic on four","3 BridgeRetainerPfm, 4 PonticPfm, 5 BridgeRetainerPfm")]
 		[DataRow("bridge three to five|with pontic on four","3 BridgeRetainer, 4 Pontic, 5 BridgeRetainer")]
 		[DataRow("amalgam on three|MO","3 Amalgam MO")]
 		[DataRow("watch nineteen|occlusal","19 finding O")]

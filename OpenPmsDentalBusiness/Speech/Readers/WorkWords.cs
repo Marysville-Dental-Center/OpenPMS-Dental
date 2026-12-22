@@ -40,6 +40,17 @@ namespace OpenPmsDentalBusiness.Speech.Readers {
 		Dentition=16,
 	}
 
+	///<summary>What a bridge is made of, which decides its codes (owner, 2026-12-22: "Yes, by material").</summary>
+	public enum BridgeMaterial {
+		///<summary>Not said: the code is asked.</summary>
+		NotSaid,
+		Pfm,
+		///<summary>Ceramic or zirconia.</summary>
+		Ceramic,
+		///<summary>Full metal.</summary>
+		Metal,
+	}
+
 	///<summary>One kind of work. Immutable.</summary>
 	public sealed class WorkWord {
 		///<summary>Letters only; saved with the practice's choices, so it never changes.</summary>
@@ -52,6 +63,17 @@ namespace OpenPmsDentalBusiness.Speech.Readers {
 		public bool IsForMissingTooth { get; }
 		///<summary>The ways it is said, in lower case, one space between words. A plural of the last word is understood too.</summary>
 		public IReadOnlyList<string> Spoken { get; }
+		///<summary>Of a bridge, a pontic or a bridge retainer.</summary>
+		public BridgeMaterial Material { get; internal set; }
+		///<summary>A tooth's part of a bridge: Pontic, or Abutment for a retainer. None for the bridge itself and for everything else.</summary>
+		public BridgeRole BridgeRole { get; internal set; }
+
+		///<summary>Its code is never looked up: a bridge has none of its own, and without the material said the code is asked.</summary>
+		public bool IsCodeAsked {
+			get {
+				return Area==WorkArea.Bridge || (BridgeRole!=BridgeRole.None && Material==BridgeMaterial.NotSaid);
+			}
+		}
 
 		internal WorkWord(string key,string name,WorkArea area,WorkCodeFacts codeFacts,bool isForMissingTooth,params string[] arraySpoken) {
 			Key=key;
@@ -84,6 +106,11 @@ namespace OpenPmsDentalBusiness.Speech.Readers {
 		public const string DENTURE="Denture";
 		public const string PARTIAL="PartialDenture";
 		private const WorkCodeFacts FILLING=WorkCodeFacts.SurfaceCount|WorkCodeFacts.Position|WorkCodeFacts.Dentition;
+		///<summary>"Porcelain" is not among them: of a bridge it can be said for ceramic and for PFM.</summary>
+		private static readonly string[] _arrayPfm={ "pfm","p f m","porcelain fused to metal" };
+		private static readonly string[] _arrayCeramic={ "ceramic","all ceramic","zirconia","emax","e max" };
+		private static readonly string[] _arrayMetal={ "full metal","all metal","metal","gold","full gold","full cast","cast metal","full cast metal" };
+		private static readonly string[] _arrayRetainers={ "bridge abutment","bridge retainer","retainer crown","abutment crown" };
 
 		///<summary>Every kind, in the order staff see them. Fixed data.</summary>
 		public static readonly IReadOnlyList<WorkWord> ListWords=new[] {
@@ -112,8 +139,17 @@ namespace OpenPmsDentalBusiness.Speech.Readers {
 			new WorkWord("Implant","Implant",WorkArea.Tooth,WorkCodeFacts.None,true,"implant","dental implant"),
 			new WorkWord("ImplantCrown","Implant crown",WorkArea.Tooth,WorkCodeFacts.None,true,"implant crown","implant supported crown"),
 			new WorkWord(BRIDGE,"Bridge",WorkArea.Bridge,WorkCodeFacts.None,false,"bridge","fixed bridge"),
-			new WorkWord(PONTIC,"Pontic",WorkArea.Tooth,WorkCodeFacts.None,true,"pontic"),
-			new WorkWord(RETAINER,"Bridge retainer",WorkArea.Tooth,WorkCodeFacts.None,false,"bridge abutment","bridge retainer","retainer crown","abutment crown"),
+			CreateBridge("BridgePfm","PFM bridge",BridgeMaterial.Pfm,_arrayPfm),
+			CreateBridge("BridgeCeramic","Ceramic or zirconia bridge",BridgeMaterial.Ceramic,_arrayCeramic),
+			CreateBridge("BridgeMetal","Full metal bridge",BridgeMaterial.Metal,_arrayMetal),
+			new WorkWord(PONTIC,"Pontic (material not said)",WorkArea.Tooth,WorkCodeFacts.None,true,"pontic") { BridgeRole=BridgeRole.Pontic },
+			CreatePontic("PonticPfm","PFM pontic",BridgeMaterial.Pfm,_arrayPfm),
+			CreatePontic("PonticCeramic","Ceramic or zirconia pontic",BridgeMaterial.Ceramic,_arrayCeramic),
+			CreatePontic("PonticMetal","Full metal pontic",BridgeMaterial.Metal,_arrayMetal),
+			new WorkWord(RETAINER,"Bridge retainer (material not said)",WorkArea.Tooth,WorkCodeFacts.None,false,_arrayRetainers) { BridgeRole=BridgeRole.Abutment },
+			CreateRetainer("BridgeRetainerPfm","PFM bridge retainer",BridgeMaterial.Pfm,_arrayPfm),
+			CreateRetainer("BridgeRetainerCeramic","Ceramic or zirconia bridge retainer",BridgeMaterial.Ceramic,_arrayCeramic),
+			CreateRetainer("BridgeRetainerMetal","Full metal bridge retainer",BridgeMaterial.Metal,_arrayMetal),
 			new WorkWord(DENTURE,"Denture",WorkArea.Arch,WorkCodeFacts.Arch,false,"denture","full denture","complete denture"),
 			new WorkWord(PARTIAL,"Partial denture",WorkArea.Arch,WorkCodeFacts.Arch,false,"partial","partial denture","removable partial","removable partial denture"),
 			new WorkWord("NightGuard","Night guard",WorkArea.Mouth,WorkCodeFacts.None,false,"night guard","nightguard","occlusal guard"),
@@ -123,6 +159,55 @@ namespace OpenPmsDentalBusiness.Speech.Readers {
 
 		private static readonly HashSet<string> _hashSetWords=new HashSet<string>(ListWords.SelectMany(x => x.Spoken).SelectMany(x => x.Split(' '))
 			.SelectMany(x => new[] { x,x+"s" }),StringComparer.Ordinal);
+
+		#region Bridges
+		private static WorkWord CreateBridge(string key,string name,BridgeMaterial bridgeMaterial,string[] arrayMaterial) {
+			return new WorkWord(key,name,WorkArea.Bridge,WorkCodeFacts.None,false,Combine(arrayMaterial,"bridge")) { Material=bridgeMaterial };
+		}
+
+		private static WorkWord CreatePontic(string key,string name,BridgeMaterial bridgeMaterial,string[] arrayMaterial) {
+			return new WorkWord(key,name,WorkArea.Tooth,WorkCodeFacts.None,true,Combine(arrayMaterial,"pontic")) { Material=bridgeMaterial,BridgeRole=BridgeRole.Pontic };
+		}
+
+		private static WorkWord CreateRetainer(string key,string name,BridgeMaterial bridgeMaterial,string[] arrayMaterial) {
+			return new WorkWord(key,name,WorkArea.Tooth,WorkCodeFacts.None,false,Combine(arrayMaterial,_arrayRetainers)) { Material=bridgeMaterial,BridgeRole=BridgeRole.Abutment };
+		}
+
+		private static string[] Combine(string[] arrayMaterial,params string[] arrayNames) {
+			return arrayMaterial.SelectMany(x => arrayNames.Select(y => x+" "+y)).ToArray();
+		}
+
+		///<summary>True for a bridge of any material, whose teeth have no part yet.</summary>
+		public static bool IsBridge(string? key) {
+			return Find(key)?.Area==WorkArea.Bridge;
+		}
+
+		///<summary>What this is of a bridge: Pontic, Abutment, or None.</summary>
+		public static BridgeRole GetBridgeRole(string? key) {
+			return Find(key)?.BridgeRole??BridgeRole.None;
+		}
+
+		///<summary>The part of a bridge of this material: the bridge itself for a part not said.</summary>
+		public static WorkWord GetBridgePart(BridgeMaterial bridgeMaterial,BridgeRole bridgeRole) {
+			return ListWords.First(x => x.Material==bridgeMaterial && (bridgeRole==BridgeRole.Pontic || bridgeRole==BridgeRole.Abutment ? x.BridgeRole==bridgeRole
+				: x.Area==WorkArea.Bridge));
+		}
+
+		///<summary>The material that begins at this place, by the longest of its names: "PFM" of "PFM three unit bridge". NotSaid when there is none.</summary>
+		public static BridgeMaterial MatchMaterial(Func<int,string?> funcGetWord,int index,out int countTokens) {
+			countTokens=0;
+			BridgeMaterial bridgeMaterialFound=BridgeMaterial.NotSaid;
+			foreach((BridgeMaterial bridgeMaterial,string[] arrayMaterial) in new[] { (BridgeMaterial.Pfm,_arrayPfm),(BridgeMaterial.Ceramic,_arrayCeramic),(BridgeMaterial.Metal,_arrayMetal) }) {
+				foreach(string[] arrayWords in arrayMaterial.Select(x => x.Split(' '))) {
+					if(arrayWords.Length>countTokens && !arrayWords.Where((x,i) => funcGetWord(index+i)!=x).Any()) {
+						countTokens=arrayWords.Length;
+						bridgeMaterialFound=bridgeMaterial;
+					}
+				}
+			}
+			return bridgeMaterialFound;
+		}
+		#endregion Bridges
 
 		///<summary>The kind of that key, or null.</summary>
 		public static WorkWord? Find(string? key) {

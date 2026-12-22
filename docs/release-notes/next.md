@@ -37,6 +37,12 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   entered until the tooth and side are said or a cell is clicked. A worn microphone's **Perio** button opens the chart, adds today's exam when there is none, and
   starts it. It pauses itself after 5 minutes without a reading, or the minutes set for the computer in Setup > Dictation. The window's own speech
   recognition stays, for practices without dictation and for when the transcription computer is off. It needs an OpenPMS API that serves live phrases.
+- **Chart an exam by voice** ([how-to](../how-to/chart-an-exam-by-voice.md)): the Chart has a **Dictation** tab while dictation is on for the practice. Press **Voice Charting** and call the
+  exam out ("missing one and sixteen", "MO amalgam on three", "watch nineteen occlusal"): each becomes a line in the list and a half-strength mark on its tooth. Check the lines,
+  correct them, and press **Add to Chart**; nothing is saved before, and what was not understood is listed as said. **Dictate the Exam** does the same from one recording. A worn
+  microphone's **Observations** button opens the tab and starts it. PFM, ceramic and metal bridges each get their own codes. **Setup > Dictation, Words**
+  ([how-to](../how-to/set-up-dictation.md#7-check-the-words-for-kinds-of-work)) has your procedure code for every kind of work, filled in beforehand from your Auto Codes, buttons and code
+  list for you to check. It needs an OpenPMS API that serves live phrases ([SCRIBE-2b](../port-notes/SCRIBE-2b.md)).
 - **A summary of a dictation, or an auto note filled from it** ([how-to](../how-to/dictate-a-note.md#a-summary-or-an-auto-note-filled-in)): the Dictation window's new
   list **Show** has As Dictated, Summary and Filled Template. A draft is made by the practice's OpenPMS API with a language model when the user asks for it; what was
   not found in the dictation is marked, and nothing goes into the note before it is read and added. Off until the practice turns it on in Setup > Dictation, which says what then

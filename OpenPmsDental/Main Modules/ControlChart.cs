@@ -3516,6 +3516,7 @@ namespace OpenPmsDental {
 				FillProgNotes(true,false);
 			}
 			FillMovementsAndHidden();
+			Observations_ToothClicked();//SCRIBE-2b
 		}
 
 		///<summary>A free-text label was dragged to a new place (CursorTool.MoveText; the WPF chart raises it from TC-5): the label gets the new
@@ -4792,6 +4793,7 @@ namespace OpenPmsDental {
 				Drawing_Resume();
 			}
 			ChartLetters_CheckOrphanedEdits();
+			Observations_ModuleSelected();//SCRIBE-2b: the lines dictated for this patient stay, looked at again
 			Plugins.HookAddCode(this,"ContrChart.ModuleSelected_end",patNum);
 			ModuleRefreshed?.Invoke(this,Pd==null ? 0 : Pd.PatNum);//FB-2c
 		}
@@ -4805,6 +4807,7 @@ namespace OpenPmsDental {
 		///<summary></summary>
 		public void ModuleUnselected(bool isLoggingOff=false) {
 			NoteRow_BeforePatientOrModuleChange(0);//FB-2a: leaving the module, log off or closing saves the open note first
+			Observations_ModuleUnselected();//SCRIBE-2b: the microphone closes
 			//toothChart.Dispose();?
 			UpdateTreatmentNote();
 			if(!isLoggingOff) {
@@ -6290,6 +6293,7 @@ namespace OpenPmsDental {
 			_toothChartRelay.ResetTeeth();
 			if(IsPatientNull()) {
 				_toothChartRelay.EndUpdate();
+				Observations_PaintPending();//SCRIBE-2b: nobody's lines
 				FillTextBelow(null);
 				FillMovementsAndHidden();
 				//Cursor=Cursors.Default;
@@ -6318,6 +6322,7 @@ namespace OpenPmsDental {
 			DrawProcGraphics();
 			DrawOrthoHardware();
 			_toothChartRelay.EndUpdate();
+			Observations_PaintPending();//SCRIBE-2b: what was dictated and waits, at half strength, on screen only
 			FillMovementsAndHidden();
 			//By firing this event here, we propogate any charted procs/missing/movements immediately to the Patient Dashboard.  FillToothChart() is always
 			//called via FillProgNotes() when ModuleSelected() is invoked, therefore, this event will fire when ModuleSelected() is called.  By only 
@@ -8173,6 +8178,9 @@ namespace OpenPmsDental {
 					LayoutManager.Synch(dictionaryStringControl.Values.ElementAt(i));//The controls were just moved around programmatically by the sheetLayoutController.
 					//This will also pick up any change in anchor and move that over to the LayoutManager
 				}
+				if(heightTabProcKept==0) {
+					heightTabProcKept=Observations_GetTabHeight();//SCRIBE-2b: the Dictation tab is higher than the others
+				}
 				if(heightTabProcKept>0 && tabControlProc.Height!=heightTabProcKept) {
 					//FB-4i: the sheet gave treatment entry its own height; the height the click set, and the grids' room again (Open Dental's refresh)
 					LayoutManager.MoveHeight(tabControlProc,heightTabProcKept);
@@ -8194,6 +8202,7 @@ namespace OpenPmsDental {
 		///<summary>What LayoutControls does after the sheet layout placed the controls; also while the tooth chart's grip is dragged (FB-3b).</summary>
 		private void LayoutAfterSheet(SheetFieldLayoutMode sheetFieldLayoutMode,Dictionary<string,Control> dictionaryStringControl) {
 			ToothChart_ApplySize();//FB-3b: the user's tooth chart size, its neighbours moved
+			Observations_LayoutWidth();//SCRIBE-2b
 			LayoutTextBelowAfterSheet(sheetFieldLayoutMode,dictionaryStringControl);
 			//float fontSize=gridProg.Font.Size;
 			if(checkShowOrtho.Checked){

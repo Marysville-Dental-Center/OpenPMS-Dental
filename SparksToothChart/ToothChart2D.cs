@@ -15,6 +15,9 @@ namespace SparksToothChart {
 	public partial class ToothChart2D:UserControl {
 		///<summary>This is a reference to the TcData object that's at the wrapper level.</summary>
 		public ToothChartData TcData;
+		///<summary>SCRIBE-2b: the chart with what was dictated and waits, mixed half and half with the chart on screen; null for none. Never in GetBitmap.</summary>
+		public ToothChartData TcDataPending;
+		private bool _isForImage;
 		private bool MouseIsDown;
 		///<summary>Mouse move causes this variable to be updated with the current tooth that the mouse is hovering over.</summary>
 		private string hotTooth;
@@ -67,6 +70,28 @@ namespace SparksToothChart {
 				e.Graphics.DrawImage(pictBox.Image,new Rectangle(0,0,this.Width,this.Height));
 				return;
 			}
+			using(Bitmap bitmap=DrawData()) {
+				e.Graphics.DrawImage(bitmap,0,0);
+			}
+			if(TcDataPending==null || _isForImage) {
+				return;
+			}
+			ToothChartData toothChartData=TcData;
+			TcData=TcDataPending;
+			try {
+				using(Bitmap bitmapPending=DrawData())
+				using(System.Drawing.Imaging.ImageAttributes imageAttributes=new System.Drawing.Imaging.ImageAttributes()) {
+					imageAttributes.SetColorMatrix(new System.Drawing.Imaging.ColorMatrix { Matrix33=0.5f });
+					e.Graphics.DrawImage(bitmapPending,new Rectangle(0,0,Width,Height),0,0,Width,Height,GraphicsUnit.Pixel,imageAttributes);
+				}
+			}
+			finally {
+				TcData=toothChartData;
+			}
+		}
+
+		///<summary>TcData on a new bitmap.</summary>
+		private Bitmap DrawData() {
 			//our strategy here will be to draw on a new bitmap.
 			Bitmap bitmap=new Bitmap(Width,Height);
 			Graphics g=Graphics.FromImage(bitmap);
@@ -87,8 +112,8 @@ namespace SparksToothChart {
 			DrawNumbers(g);
 			DrawDrawingSegments(g);
 			DrawFreeTexts(g);
-			e.Graphics.DrawImage(bitmap,0,0);
 			g.Dispose();
+			return bitmap;
 		}
 
 		protected override void OnPaintBackground(PaintEventArgs e) {
@@ -531,7 +556,13 @@ namespace SparksToothChart {
 			Bitmap bmp=new Bitmap(this.Width,this.Height);
 			Graphics gfx=Graphics.FromImage(bmp);
 			PaintEventArgs e=new PaintEventArgs(gfx,new Rectangle(0,0,bmp.Width,bmp.Height));
-			OnPaint(e);
+			_isForImage=true;//what waits is never printed or saved (SCRIBE-2b)
+			try {
+				OnPaint(e);
+			}
+			finally {
+				_isForImage=false;
+			}
 			return bmp;
 		}
 

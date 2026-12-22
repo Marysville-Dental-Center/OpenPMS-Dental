@@ -93,7 +93,9 @@ provider whoever is signed in.
 - **Note** starts and ends a dictation into the visit's note; **Pause** pauses it.
 - **Perio** opens the selected patient's Perio Chart and [charts by voice](chart-perio-by-voice.md); the same button ends it. **Undo**, **Back** and
   **Next Tooth** work while it does.
-- Observations and Treatment can be set already and come in a later version.
+- **Observations** opens the selected patient's Chart on its Dictation tab and [charts the exam by voice](chart-an-exam-by-voice.md); the same button ends it. **Undo**, **Back** and
+  **Pause** work while it does.
+- Treatment can be set already and comes in a later version.
 - **"This button also types or acts in the window in front":** Windows gives the key to the program in front as well. Set the remote to send
   F13 to F24 if it can.
 - **Model only** beside a device: Windows cannot tell it from another of the same model. Give another provider a different model.
@@ -116,5 +118,24 @@ They are off until you turn them on, because **the text of those dictations, and
 ![Edit Setting for drafts, with what leaves the practice](../screenshots/howto-dictation-drafts-setting.png)
 
 Turned off again, nothing more is sent, and the Dictation window is as before. The documents' buttons go with the next sign-in.
+
+## 7. Check the words for kinds of work
+
+When an exam is [called out](chart-an-exam-by-voice.md), "crown" or "MO amalgam" needs one of your procedure codes. The tab **Words** has every kind of work with a code
+for each case it depends on: how many surfaces, front or back teeth, upper or lower, primary or permanent. It is filled in for you, from your own Auto Codes, procedure
+buttons and code list; you check it once.
+
+![Setup > Dictation, Words tab](../screenshots/howto-dictation-words.png)
+
+1. Start at the top: red lines have no code, and yellow ones say what to check. **Code from** tells where each code came from.
+2. Select a line and click **Edit...** to pick the code from your list and the cases it is for. **Take Code Away** leaves it without one: the program then asks when it is said.
+
+   ![The code for a kind of work](../screenshots/howto-dictation-word.png)
+
+3. **Code for a finding with no treatment planned** is for what is only watched ("watch nineteen"). Pick a condition code of yours, or leave it at none: a finding is then a line in the
+   visit's note only.
+4. Click **Save**. Until you do, only the codes marked **In use today** are used.
+
+Changing the page needs the **Setup** permission. **Remember** in the Chart adds to the same page.
 
 Reference: [the design of dictation](../specs/scribe-1-dictation.md), section 8, and [storage, privacy and security](../specs/scribing.md#10-storage-privacy-and-security).

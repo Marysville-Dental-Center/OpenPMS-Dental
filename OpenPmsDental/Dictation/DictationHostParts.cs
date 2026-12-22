@@ -50,6 +50,33 @@ namespace OpenPmsDental {
 		void Notice(string text);
 	}
 
+	///<summary>How it is known whose words the microphone hears.</summary>
+	public enum DictationSpeaker {
+		///<summary>The patient's appointment, or the patient, says who it would be.</summary>
+		Guessed,
+		///<summary>The microphone chosen is this provider's.</summary>
+		OfMicrophone,
+		///<summary>The button of this provider's worn microphone was pressed.</summary>
+		Pressed
+	}
+
+	///<summary>SCRIBE-2b: the Chart module's Dictation tab, where an exam is dictated onto the tooth chart.</summary>
+	public interface IObservationPlace {
+		///<summary>The patient the Chart shows, 0 for none.</summary>
+		long PatNum { get; }
+		ObservationSession Session { get; }
+		///<summary>Why this provider (0: not known yet) cannot dictate for the patient shown now, "" when they can.</summary>
+		string GetStartProblem(long provNum);
+		///<summary>Gives the session the exam of patient patNum, dictated by provNum as far as dictationSpeaker says. "", or why not.</summary>
+		string PrepareStart(long patNum,long provNum,DictationSpeaker dictationSpeaker);
+		///<summary>A recording's text, read into the list of the patient shown.</summary>
+		void ReadTranscript(string text,long jobNum,long provNum);
+		///<summary>A log off that could not ask: the lines go, and this says which, for the same user when they are back; "" when there were none.</summary>
+		string TakeNotAdded();
+		///<summary>Shows why nothing started, or why a worn button did nothing.</summary>
+		void Notice(string text);
+	}
+
 	///<summary>What the host needs of the main window.</summary>
 	public interface IDictationDesk {
 		///<summary>The patient selected, 0 for none.</summary>
@@ -76,6 +103,8 @@ namespace OpenPmsDental {
 		///<summary>SCRIBE-5b: the Perio Chart of the selected patient, opened as the Chart's Perio Chart button does, or brought forward when it is open. Null
 		///when it did not open.</summary>
 		IPerioVoicePlace? OpenPerioChart(long patNum);
+		///<summary>SCRIBE-2b: the Chart of this patient, on its Dictation tab; null when it did not open, or another patient stayed because their lines wait.</summary>
+		IObservationPlace? OpenObservations(long patNum);
 		///<summary>SCRIBE-3: the user picks one of the practice's auto notes to fill, in a blocking window over formOwner; null when they did not.</summary>
 		AutoNote? PickTemplate(Form? formOwner);
 		void ShowMyDictations(MyDictationsUi myDictationsUi);

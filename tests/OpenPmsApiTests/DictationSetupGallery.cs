@@ -17,6 +17,7 @@ using OpenPmsDental;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Speech;
+using OpenPmsDentalBusiness.Speech.Charting;
 
 namespace OpenPmsApi.Tests {
 	[TestClass]
@@ -34,6 +35,8 @@ namespace OpenPmsApi.Tests {
 			"microphone-add","microphone-add-model","microphone-add-again","microphone-edit",
 			"buttons-add","buttons-edit",
 			"review-add","review-edit",
+			"words-suggested","words-filled","words-changed","words-saved","words-readonly","words-notread",
+			"word-surfaces","word-bridge","word-denture",
 		};
 
 		[TestMethod]
@@ -54,7 +57,8 @@ namespace OpenPmsApi.Tests {
 				Assert.Inconclusive("Opt-in: OPMS_UI_DOC_SCREENSHOTS names the folder for the how-to screenshots.");
 			}
 			Draw(folder!,new[] { ("setting-drafts","howto-dictation-drafts-setting"),("practice-on","howto-dictation-practice"),("computer1-heard","howto-dictation-microphone"),
-				("devices-list","howto-dictation-devices"),("buttons-edit","howto-dictation-buttons"),("transcription-ready","howto-dictation-computer") },new[] { 1f });
+				("devices-list","howto-dictation-devices"),("buttons-edit","howto-dictation-buttons"),("transcription-ready","howto-dictation-computer"),
+				("words-suggested","howto-dictation-words"),("word-surfaces","howto-dictation-word") },new[] { 1f });
 		}
 
 		private static void Draw(string folder,IEnumerable<(string state,string name)> listStates,float[] arrayScales) {
@@ -477,8 +481,19 @@ namespace OpenPmsApi.Tests {
 					return frmDictationAssistantEdit;
 				}
 			}
-			FrmDictationSetup frmDictationSetup=new FrmDictationSetup(MakeData(canChange:state!="readonly"));
+			if(window=="word") {
+				WorkCodeTable workCodeTable=MakeWords("suggested");
+				WorkCodeRow workCodeRow=state=="surfaces" ? workCodeTable.GetRows().First(x => x.Word.Key=="Composite" && x.Choice.ProcCode!="")
+					: workCodeTable.GetRows().First(x => x.Word.Key==(state=="bridge" ? "PonticMetal" : "Denture"));
+				FrmDictationWordEdit frmDictationWordEdit=new FrmDictationWordEdit(workCodeTable,workCodeRow,() => 0);
+				WpfGalleryKit.RaiseLoad(frmDictationWordEdit);
+				return frmDictationWordEdit;
+			}
+			DictationSetupWindowData dictationSetupWindowData=MakeData(canChange:state!="readonly");
+			dictationSetupWindowData.FuncCanChangeWords=() => state!="readonly";
+			FrmDictationSetup frmDictationSetup=new FrmDictationSetup(dictationSetupWindowData);
 			WpfGalleryKit.RaiseLoad(frmDictationSetup);
+			frmDictationSetup.ShowWords(window=="words" && state=="notread" ? null : MakeWords(state),"Your procedure codes could not be read. Press Reload.");
 			ShowComputer1(frmDictationSetup,window=="computer1" ? state : "saved");
 			frmDictationSetup.ShowDevices(window=="devices" && state=="notserved"
 				? new DictationDevicesRead { Message="The OpenPMS API at "+_address+" does not keep the providers' microphones and buttons. Dictation works without them: it "
@@ -524,8 +539,37 @@ namespace OpenPmsApi.Tests {
 				: state=="notserved" ? new DictationComputerRead { Message="The OpenPMS API at "+_address+" does not say how the transcription computer is. Recordings are "
 					+"transcribed all the same when it runs." }
 				: MakeComputer());
-			frmDictationSetup.SelectTab(Array.IndexOf(new[] { "computer1","devices","practice","transcription" },window));
+			frmDictationSetup.SelectTab(Array.IndexOf(new[] { "computer1","devices","practice","words","transcription" },window));
+			if(state=="filled") {
+				//Without what has no code, which stands first: the rest of the page, which a grid that is not on screen cannot be scrolled to.
+				WpfControls.UI.Grid grid=Field<WpfControls.UI.Grid>(frmDictationSetup,"gridWords");
+				grid.BeginUpdate();
+				List<WpfControls.UI.GridRow> listRows=grid.ListGridRows.Where(x => ((WorkCodeRow)x.Tag).Choice.ProcCode!="").ToList();
+				grid.ListGridRows.Clear();
+				listRows.ForEach(x => grid.ListGridRows.Add(x));
+				grid.EndUpdate();
+			}
+			if(state=="changed" && window=="words") {
+				WpfControls.UI.Grid grid=Field<WpfControls.UI.Grid>(frmDictationSetup,"gridWords");
+				grid.SetSelected(grid.ListGridRows.FindIndex(x => ((WorkCodeRow)x.Tag).Word.Key=="Veneer"));
+			}
 			return frmDictationSetup;
+		}
+
+		///<summary>The page of a made-up practice: as it finds it, with a code chosen by hand, and as it saved it.</summary>
+		private static WorkCodeTable MakeWords(string state) {
+			SpeechReaderTests.PracticeSetup practiceSetup=SpeechReaderTests.MadeUpList.Create();
+			practiceSetup.AddAutoCode("Amalgam",(1101,new[] { AutoCondition.One_Surf }),(1102,new[] { AutoCondition.Two_Surf }),(1103,new[] { AutoCondition.Three_Surf }));
+			practiceSetup.AddQuick("Night guard",7101);
+			WorkCodeTable workCodeTable=WorkCodeTable.Create(new ConditionCodes(practiceSetup.Codes,new WorkCodeChoices()),"");
+			if(state=="suggested" || state=="filled") {
+				return workCodeTable;
+			}
+			SpeechReaderTests.MadeUpList.Add(practiceSetup,1501,TreatmentArea.Tooth,"Veneer made by the lab");
+			SpeechReaderTests.MadeUpList.Add(practiceSetup,9001,TreatmentArea.Tooth,"Watch");
+			workCodeTable.SetCode(new WorkCodeChoice("Veneer","Z1501"));
+			workCodeTable.SetFindingCode("Z9001");
+			return state=="changed" ? workCodeTable : WorkCodeTable.Create(new ConditionCodes(practiceSetup.Codes,workCodeTable.GetChoices()),"Z9001");
 		}
 
 		private static void ShowComputer1(FrmDictationSetup frmDictationSetup,string state) {

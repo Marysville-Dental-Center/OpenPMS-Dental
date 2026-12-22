@@ -171,8 +171,8 @@ Dictating a note is never refused for these: the recording waits. A state never 
 - **Two short tones**, started and ended, a third for "not started", and since SCRIBE-5b a fourth for a Perio Chart started in an exam the button
   added ([scribe-structured-entry.md](scribe-structured-entry.md), section 3), through the program's sound output; a setting per computer turns
   them off.
-- **Built:** the actions Note and, since SCRIBE-5b ([port note](../port-notes/SCRIBE-5b.md)), Perio with Undo, Back, Next Tooth and Pause. Observations and
-  Treatment can be assigned, and say "not in this version" until their packages.
+- **Built:** the actions Note and, since SCRIBE-5b ([port note](../port-notes/SCRIBE-5b.md)), Perio with Undo, Back, Next Tooth and Pause, and, since
+  SCRIBE-2b ([port note](../port-notes/SCRIBE-2b.md)), Observations with Undo, Back and Pause. Treatment can be assigned, and says "not in this version" until its package.
 
 ## 8. Setup > Dictation
 

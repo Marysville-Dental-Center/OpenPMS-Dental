@@ -32,6 +32,10 @@ namespace SparksToothChart.Wpf3D {
 		[DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
 		public Func<Bitmap> FuncGetFallbackBitmap;
 		private ToothChartLayerCache _layerCache;
+		///<summary>SCRIBE-2b: of the scene that is mixed over the chart (ToothChartWrapper.SetPending).</summary>
+		internal ToothChartLayerCache LayerCachePending;
+		private ToothScene _scenePendingWaiting;
+		private ToothScene _scenePendingRequested;
 		private Bitmap _bitmapShown;
 		private ToothScene _sceneShown;
 		private ToothScene _sceneWaiting;
@@ -152,6 +156,8 @@ namespace SparksToothChart.Wpf3D {
 			_isRenderInFlight=false;
 			_sceneWaiting=null;
 			_sceneRequested=null;
+			_scenePendingWaiting=null;
+			_scenePendingRequested=null;
 			Bitmap bitmapOld=_bitmapShown;
 			_bitmapShown=null;
 			_sceneShown=null;
@@ -162,13 +168,16 @@ namespace SparksToothChart.Wpf3D {
 
 		#region Rendering
 		///<summary>Renders the scene for the screen, on the UI thread of this control. When a render is in flight, the scene waits, replacing any
-		///scene that was waiting.</summary>
-		public void ShowScene(ToothScene scene) {
+		///scene that was waiting. scenePending: the chart with what was dictated and waits, mixed with it half and half (SCRIBE-2b); null for none.
+		///</summary>
+		public void ShowScene(ToothScene scene,ToothScene scenePending=null) {
 			if(IsDisposed || scene==null) {
 				return;
 			}
 			_sceneRequested=scene;
 			_sceneWaiting=scene;
+			_scenePendingRequested=scenePending;
+			_scenePendingWaiting=scenePending;
 			if(!_isRenderInFlight) {
 				StartRender();
 			}
@@ -176,7 +185,10 @@ namespace SparksToothChart.Wpf3D {
 
 		private void StartRender() {
 			ToothScene scene=_sceneWaiting;
+			ToothScene scenePending=_scenePendingWaiting;
+			ToothChartLayerCache layerCachePending=LayerCachePending;
 			_sceneWaiting=null;
+			_scenePendingWaiting=null;
 			if(scene==null) {
 				return;
 			}
@@ -187,7 +199,14 @@ namespace SparksToothChart.Wpf3D {
 			_countRendersStarted++;
 			int generation=++_generationRender;
 			try {
-				ToothChartRenderer.Instance.RenderAsync(scene,_layerCache,result => OnRenderDone(scene,result,generation));
+				ToothChartRenderer.Instance.RenderAsync(scene,_layerCache,result => {
+					if(scenePending==null || result.Exception!=null) {
+						OnRenderDone(scene,result,generation);
+						return;
+					}
+					ToothChartRenderer.Instance.RenderAsync(scenePending,layerCachePending,
+						resultPending => OnRenderDone(scene,result.MixWith(resultPending),generation));
+				});
 			}
 			catch(Exception ex) {
 				ToothChartRenderResult resultFailed=new ToothChartRenderResult();
@@ -220,6 +239,7 @@ namespace SparksToothChart.Wpf3D {
 			_isRenderInFlight=false;
 			if(_sceneWaiting==null && !IsDisposed && !Disposing) {
 				_sceneWaiting=_sceneRequested;
+				_scenePendingWaiting=_scenePendingRequested;
 			}
 		}
 

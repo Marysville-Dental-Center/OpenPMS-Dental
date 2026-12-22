@@ -11,65 +11,6 @@ using OpenPmsDentalBusiness.Speech.Charting;
 using OpenPmsDentalBusiness.Speech.Readers;
 
 namespace SpeechReaderTests {
-	///<summary>A practice's setup, made up: AutoCodes, buttons and codes of its own.</summary>
-	internal sealed class PracticeSetup {
-		public readonly PracticeCodes Codes=new PracticeCodes();
-
-		public PracticeSetup AddCode(long codeNum,TreatmentArea treatmentArea,bool isHidden=false) {
-			Codes.ListProcedureCodes.Add(new ProcedureCode { CodeNum=codeNum,ProcCode="Z"+codeNum,TreatArea=treatmentArea });
-			if(isHidden) {
-				Codes.HashSetCodeNumsHidden.Add(codeNum);
-			}
-			return this;
-		}
-
-		public long AddAutoCode(string description,params (long CodeNum,AutoCondition[] Conds)[] arrayItems) {
-			long autoCodeNum=Codes.ListAutoCodes.Count+1;
-			Codes.ListAutoCodes.Add(new AutoCode { AutoCodeNum=autoCodeNum,Description=description });
-			foreach((long codeNum,AutoCondition[] arrayConds) in arrayItems) {
-				long autoCodeItemNum=Codes.ListAutoCodeItems.Count+1;
-				Codes.ListAutoCodeItems.Add(new AutoCodeItem { AutoCodeItemNum=autoCodeItemNum,AutoCodeNum=autoCodeNum,CodeNum=codeNum });
-				Codes.ListAutoCodeConds.AddRange(arrayConds.Select(x => new AutoCodeCond { AutoCodeItemNum=autoCodeItemNum,Cond=x }));
-			}
-			return autoCodeNum;
-		}
-
-		public void AddButton(string description,params ProcButtonItem[] arrayItems) {
-			long procButtonNum=Codes.ListProcButtons.Count+1;
-			Codes.ListProcButtons.Add(new ProcButton { ProcButtonNum=procButtonNum,Description=description });
-			foreach(ProcButtonItem procButtonItem in arrayItems) {
-				procButtonItem.ProcButtonNum=procButtonNum;
-				Codes.ListProcButtonItems.Add(procButtonItem);
-			}
-		}
-
-		public void AddQuick(string description,long codeNum=0,string surf="",bool isLabel=false) {
-			Codes.ListProcButtonQuicks.Add(new ProcButtonQuick { Description=description,CodeValue=codeNum==0 ? "" : "Z"+codeNum,Surf=surf,IsLabel=isLabel,
-				YPos=Codes.ListProcButtonQuicks.Count });
-		}
-
-		///<summary>What most tests need: fillings by AutoCode, a crown, a root canal, an implant, bridges, dentures.</summary>
-		public static PracticeSetup CreateUsual() {
-			PracticeSetup practiceSetup=new PracticeSetup();
-			foreach(long codeNum in new long[] { 101,102,103,111,112,113 }) {
-				practiceSetup.AddCode(codeNum,TreatmentArea.Surf);
-			}
-			foreach(long codeNum in new long[] { 201,301,302,303,401,501,502,601,901 }) {
-				practiceSetup.AddCode(codeNum,TreatmentArea.Tooth);
-			}
-			practiceSetup.AddCode(701,TreatmentArea.Arch).AddCode(702,TreatmentArea.Arch).AddCode(801,TreatmentArea.Mouth).AddCode(802,TreatmentArea.Quad);
-			practiceSetup.AddAutoCode("Amalgam",(101,new[] { AutoCondition.One_Surf }),(102,new[] { AutoCondition.Two_Surf }),(103,new[] { AutoCondition.Three_Surf }));
-			practiceSetup.AddAutoCode("Composite",(111,new[] { AutoCondition.One_Surf,AutoCondition.Posterior }),(112,new[] { AutoCondition.Two_Surf,AutoCondition.Posterior }),
-				(113,new[] { AutoCondition.One_Surf,AutoCondition.Anterior }));
-			practiceSetup.AddAutoCode("Root Canal",(301,new[] { AutoCondition.Anterior }),(302,new[] { AutoCondition.Premolar }),(303,new[] { AutoCondition.Molar }));
-			practiceSetup.AddAutoCode("Bridge",(501,new[] { AutoCondition.Pontic }),(502,new[] { AutoCondition.Retainer }));
-			practiceSetup.AddAutoCode("Denture",(701,new[] { AutoCondition.Maxillary }),(702,new[] { AutoCondition.Mandibular }));
-			practiceSetup.AddButton("Crown",new ProcButtonItem { CodeNum=201 });
-			practiceSetup.AddQuick("Implant",401);
-			return practiceSetup;
-		}
-	}
-
 	[TestClass]
 	public class ConditionCodesTests {
 		private static WorkCode Get(PracticeSetup practiceSetup,string workKey,string toothNum="",string surfaces="",string arch="",WorkCodeChoices? workCodeChoices=null,
@@ -88,8 +29,10 @@ namespace SpeechReaderTests {
 		[DataRow("RootCanal","30","","",303)]
 		[DataRow("Crown","30","","",201)]
 		[DataRow("Implant","19","","",401)]
-		[DataRow("Pontic","4","","",501)]
-		[DataRow("BridgeRetainer","4","","",502)]
+		[DataRow("PonticPfm","4","","",501)]
+		[DataRow("BridgeRetainerPfm","4","","",502)]
+		[DataRow("PonticCeramic","4","","",503)]
+		[DataRow("BridgeRetainerCeramic","4","","",504)]
 		[DataRow("Denture","","","U",701)]
 		[DataRow("Denture","","","L",702)]
 		public void WhatThePracticesSetupDecides(string workKey,string toothNum,string surfaces,string arch,int codeNum) {
@@ -106,6 +49,18 @@ namespace SpeechReaderTests {
 			Assert.AreEqual(WorkCodeProblem.NoCode,Get(practiceSetup,"Amalgam","3","MODBL").Problem);
 			Assert.AreEqual(WorkCodeProblem.NoCode,Get(practiceSetup,"Composite","8","MI").Problem);
 			Assert.AreEqual(0L,Get(practiceSetup,"Composite","8","MI").CodeNum);
+		}
+
+		///<summary>Owner, 2026-12-22, bridges by material: with none said the code is asked, whatever the practice's buttons, or an older choice of it, say.</summary>
+		[TestMethod]
+		public void ABridgeWithoutItsMaterial_Asked() {
+			PracticeSetup practiceSetup=PracticeSetup.CreateUsual();
+			practiceSetup.AddAutoCode("Bridge",(501,new[] { AutoCondition.Pontic }),(502,new[] { AutoCondition.Retainer }));
+			WorkCodeChoices workCodeChoices=new WorkCodeChoices(new[] { new WorkCodeChoice("Pontic","Z501") });
+			Assert.AreEqual(WorkCodeProblem.MaterialNotSaid,Get(practiceSetup,"Pontic","4",workCodeChoices:workCodeChoices).Problem);
+			Assert.AreEqual(WorkCodeProblem.MaterialNotSaid,Get(practiceSetup,"BridgeRetainer","4").Problem);
+			Assert.AreEqual(WorkCodeProblem.NoCode,Get(practiceSetup,"PonticMetal","4").Problem,"The practice's Bridge says no material.");
+			Assert.AreEqual(501L,Get(practiceSetup,"PonticPfm","4").CodeNum);
 		}
 
 		[TestMethod]
@@ -270,7 +225,8 @@ namespace SpeechReaderTests {
 		[DataRow("implant at 19|19 missing","+19 401; +19")]
 		[DataRow("upper denture","+U 701")]
 		[DataRow("watch 19 occlusal","+19 O")]
-		[DataRow("bridge from 3 to 5 with pontic on 4|4 is missing","+3 502; +4 501; +5 502; +4")]
+		[DataRow("PFM bridge from 3 to 5 with pontic on 4|4 is missing","+3 502; +4 501; +5 502; +4")]
+		[DataRow("zirconia bridge from 3 to 5 with pontic on 4|4 is missing","+3 504; +4 503; +5 504; +4")]
 		//Letters in the tooth's own
 		[DataRow("buccal composite on 8","+8 F 113")]
 		[DataRow("facial composite on 3","+3 B 111")]
@@ -282,6 +238,9 @@ namespace SpeechReaderTests {
 		[DataRow("implant at 19","19 401 ToothNotMissing")]
 		[DataRow("crown on 19|19 missing","19 201 ToothMissing; +19")]
 		[DataRow("bridge from 3 to 5","3 PonticsNotSaid; 4 PonticsNotSaid; 5 PonticsNotSaid")]
+		[DataRow("PFM bridge from 3 to 5","3 PonticsNotSaid; 4 PonticsNotSaid; 5 PonticsNotSaid")]
+		[DataRow("bridge from 3 to 5 with pontic on 4|4 is missing","3 MaterialNotSaid; 4 MaterialNotSaid; 5 MaterialNotSaid; +4")]
+		[DataRow("full metal bridge from 3 to 5 with pontic on 4|4 is missing","3 NoCode; 4 NoCode; 5 NoCode; +4")]
 		[DataRow("crown on 14|crown on 14","+14 201; 14 201 Repeat")]
 		[DataRow("MO amalgam on 3|MO composite on 3","+3 MO 102; 3 MO 112 Repeat")]
 		[DataRow("MO amalgam on 3|DO amalgam on 3","+3 MO 102; +3 OD 102")]
@@ -351,7 +310,7 @@ namespace SpeechReaderTests {
 
 		[TestMethod]
 		public void ByHand() {
-			ObservationItems observationItems=Dictate("implant at 19|amalgam on 3|crown on 14|bridge 28 to 30");
+			ObservationItems observationItems=Dictate("implant at 19|amalgam on 3|crown on 14|PFM bridge 28 to 30");
 			observationItems.SetTicked(1,true);
 			observationItems.SetSurfaces(2,"DO");
 			observationItems.SetTicked(3,false);
@@ -370,6 +329,45 @@ namespace SpeechReaderTests {
 			Assert.AreEqual(5,observationItems.ListItems.Count);
 			observationItems.Clear();
 			Assert.IsFalse(observationItems.HasPending);
+		}
+
+		///<summary>Its material picked for one tooth is the whole bridge's, and of no other.</summary>
+		[TestMethod]
+		public void TheMaterialOfABridge() {
+			ObservationItems observationItems=Dictate("bridge 28 to 30, pontic on 29|bridge 3 to 5, pontic on 4");
+
+			observationItems.SetMaterial(2,BridgeMaterial.Pfm);
+			Assert.AreEqual("+28 502; 29 501 ToothNotMissing; +30 502; 3 MaterialNotSaid; 4 ToothNotMissing, MaterialNotSaid; 5 MaterialNotSaid",Describe(observationItems));
+			Assert.AreEqual(1,observationItems.ListItems.Select(x => x.Spoken.Doubts).Distinct().Count(),"Two bridges, each said whole");
+			observationItems.SetMaterial(4,BridgeMaterial.Ceramic);
+			observationItems.SetPontic(5,false);
+			Assert.AreEqual("+3 504; +4 504; +5 504",string.Join("; ",Describe(observationItems).Split("; ").Skip(3)),"A tooth's part changed keeps the material.");
+			observationItems.SetCode(4,201);
+			Assert.AreEqual(201L,observationItems.ListItems[3].CodeNum);
+		}
+
+		///<summary>"Also mark #19 missing" (owner, 2026-12-22): offered, never set by itself; it settles the mark for every line of that tooth.</summary>
+		[TestMethod]
+		public void AlsoMarkMissing() {
+			ConditionsReader reader=new ConditionsReader(ToothNumberingNomenclature.Universal);
+			ObservationItems observationItems=Dictate("implant at 19|crown on 19|crown on 14",reader:reader);
+			Assert.IsTrue(observationItems.ListItems[0].CanMarkMissingToo);
+			Assert.IsFalse(observationItems.ListItems[0].IsMarkMissingToo);
+			Assert.IsFalse(observationItems.ListItems[1].CanMarkMissingToo,"A crown is on a tooth.");
+			observationItems.SetMarkMissingToo(1,true);
+			observationItems.SetMarkMissingToo(3,true);
+			Assert.AreEqual("+19 401; 19 201 ToothMissing; +14 201",Describe(observationItems));
+			Assert.IsTrue(observationItems.ListItems[0].CanMarkMissingToo,"It can be unticked again.");
+			Assert.IsFalse(observationItems.ListItems[2].IsMarkMissingToo);
+			observationItems.SetMarkMissingToo(1,false);
+			Assert.AreEqual("19 401 ToothNotMissing; +19 201; +14 201",Describe(observationItems));
+			observationItems.SetMarkMissingToo(1,true);
+			Say(observationItems,reader,"19 is missing");
+			Assert.IsFalse(observationItems.ListItems[0].IsMarkMissingToo,"The list says it now.");
+			observationItems.Remove(4);
+			observationItems.SetMarkMissingToo(1,true);
+			observationItems.SetTooth(1,"20");
+			Assert.IsFalse(observationItems.ListItems[0].IsMarkMissingToo && observationItems.ListItems[0].ToothNum=="20","Asked of tooth 19, not of 20.");
 		}
 
 		///<summary>A mark that was not there when the user ticked the line takes the tick away; the marks they saw do not.</summary>

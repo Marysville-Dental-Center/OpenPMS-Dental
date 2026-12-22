@@ -955,37 +955,56 @@ namespace OpenPmsDentalBusiness.Speech.Readers {
 		///<summary>"Three unit bridge from three to five with pontic on four", "bridge with abutments 3 and 5 and pontic 4", "three to five is a bridge, four is the pontic".
 		///Who the pontics are is never worked out from the teeth alone.</summary>
 		private void AddBridge(List<ConditionStatement> listStatements,int start) {
-			if(ReadBridgeWord(start,out int end,out int countUnits)) {
-				AddBridgeParts(listStatements,end,null,countUnits,new List<string>(),new List<string>());
+			if(ReadBridgeWord(start,out int end,out BridgeSaid bridgeSaid)) {
+				AddBridgeParts(listStatements,end,null,bridgeSaid,new List<string>(),new List<string>());
 				int beforeTeeth=_hashSetPreps.Contains(W(end)) ? end+1 : end;
 				foreach(TeethSaid teethSaid in GetTeeth(beforeTeeth)) {
-					AddBridgeParts(listStatements,teethSaid.End,teethSaid,countUnits,new List<string>(),new List<string>());
+					AddBridgeParts(listStatements,teethSaid.End,teethSaid,bridgeSaid,new List<string>(),new List<string>());
 				}
 			}
 			foreach(TeethSaid teethSaid in GetTeeth(start)) {
 				int countVerb=MatchAny(teethSaid.End,_arrayVerbPhrases);
-				if(ReadBridgeWord(teethSaid.End+countVerb,out end,out countUnits)) {
-					AddBridgeParts(listStatements,end,teethSaid,countUnits,new List<string>(),new List<string>());
+				if(ReadBridgeWord(teethSaid.End+countVerb,out end,out bridgeSaid)) {
+					AddBridgeParts(listStatements,end,teethSaid,bridgeSaid,new List<string>(),new List<string>());
 				}
 			}
 		}
 
-		private bool ReadBridgeWord(int index,out int end,out int countUnits) {
-			countUnits=0;
+		private struct BridgeSaid {
+			///<summary>0 when it was not said.</summary>
+			public int CountUnits;
+			public BridgeMaterial Material;
+		}
+
+		///<summary>"Three unit PFM bridge", "zirconia three unit bridge", "existing bridge". The material is said once, or not at all.</summary>
+		private bool ReadBridgeWord(int index,out int end,out BridgeSaid bridgeSaid) {
+			bridgeSaid=new BridgeSaid();
 			index=Skip(index,_hashSetArticles,_hashSetExisting);
+			index=SkipMaterial(index,ref bridgeSaid);
 			if(index+1<_count && _listWords[index].Token.Number is int number && (W(index+1)=="unit" || W(index+1)=="units")) {
-				countUnits=number;
+				bridgeSaid.CountUnits=number;
 				index=Skip(index+2,_hashSetExisting);
+			}
+			if(bridgeSaid.Material==BridgeMaterial.NotSaid) {
+				index=SkipMaterial(index,ref bridgeSaid);
 			}
 			if(W(index)=="fixed") {
 				index++;
+			}
+			if(bridgeSaid.Material==BridgeMaterial.NotSaid) {
+				index=SkipMaterial(index,ref bridgeSaid);
 			}
 			end=index+1;
 			return W(index)=="bridge";
 		}
 
-		private void AddBridgeParts(List<ConditionStatement> listStatements,int index,TeethSaid? teethSaid,int countUnits,List<string> listPontics,List<string> listAbutments) {
-			AddBridgeStatement(listStatements,index,teethSaid,countUnits,listPontics,listAbutments);
+		private int SkipMaterial(int index,ref BridgeSaid bridgeSaid) {
+			bridgeSaid.Material=WorkWords.MatchMaterial(x => x<_count ? W(x) : null,index,out int countTokens);
+			return index+countTokens;
+		}
+
+		private void AddBridgeParts(List<ConditionStatement> listStatements,int index,TeethSaid? teethSaid,BridgeSaid bridgeSaid,List<string> listPontics,List<string> listAbutments) {
+			AddBridgeStatement(listStatements,index,teethSaid,bridgeSaid,listPontics,listAbutments);
 			if((listPontics.Count>0 && listAbutments.Count>0) || IsTooMany(listStatements.Count)) {
 				return;
 			}
@@ -1003,7 +1022,7 @@ namespace OpenPmsDentalBusiness.Speech.Readers {
 					beforeTeeth++;
 				}
 				foreach(TeethSaid teethPart in GetTeeth(beforeTeeth)) {
-					AddBridgeParts(listStatements,teethPart.End,teethSaid,countUnits,isPontic ? teethPart.ListTeeth : listPontics,isPontic ? listAbutments : teethPart.ListTeeth);
+					AddBridgeParts(listStatements,teethPart.End,teethSaid,bridgeSaid,isPontic ? teethPart.ListTeeth : listPontics,isPontic ? listAbutments : teethPart.ListTeeth);
 				}
 				return;
 			}
@@ -1016,8 +1035,14 @@ namespace OpenPmsDentalBusiness.Speech.Readers {
 				if(!IsBridgePartWord(W(part),out isPontic) || (isPontic ? listPontics.Count>0 : listAbutments.Count>0)) {
 					continue;
 				}
-				AddBridgeParts(listStatements,part+1,teethSaid,countUnits,isPontic ? teethPart.ListTeeth : listPontics,isPontic ? listAbutments : teethPart.ListTeeth);
+				AddBridgeParts(listStatements,part+1,teethSaid,bridgeSaid,isPontic ? teethPart.ListTeeth : listPontics,isPontic ? listAbutments : teethPart.ListTeeth);
 			}
+		}
+
+		///<summary>A bridge has every tooth from its first to its last: "abutments 28 and 30 and pontic 20" was heard wrongly.</summary>
+		private static bool IsInARow(List<string> listTeeth) {
+			List<int> listPlaces=listTeeth.ConvertAll(x => Tooth.ToInt(x));
+			return listPlaces.Max()-listPlaces.Min()==listPlaces.Count-1;
 		}
 
 		private static bool IsBridgePartWord(string word,out bool isPontic) {
@@ -1025,10 +1050,10 @@ namespace OpenPmsDentalBusiness.Speech.Readers {
 			return isPontic || word=="abutment" || word=="abutments" || word=="retainer" || word=="retainers";
 		}
 
-		private void AddBridgeStatement(List<ConditionStatement> listStatements,int end,TeethSaid? teethSaid,int countUnits,List<string> listPontics,List<string> listAbutments) {
+		private void AddBridgeStatement(List<ConditionStatement> listStatements,int end,TeethSaid? teethSaid,BridgeSaid bridgeSaid,List<string> listPontics,List<string> listAbutments) {
 			List<string> listTeeth=teethSaid==null ? listAbutments.Concat(listPontics).ToList() : teethSaid.ListTeeth;
 			List<string> listParts=listPontics.Concat(listAbutments).ToList();
-			if(listTeeth.Count<2 || listTeeth.Distinct().Count()!=listTeeth.Count || (countUnits>0 && listTeeth.Count!=countUnits)
+			if(listTeeth.Count<2 || listTeeth.Distinct().Count()!=listTeeth.Count || (bridgeSaid.CountUnits>0 && listTeeth.Count!=bridgeSaid.CountUnits)
 				|| (teethSaid==null && (listPontics.Count==0 || listAbutments.Count==0))
 				|| listTeeth.Exists(x => Tooth.IsMaxillary(x)!=Tooth.IsMaxillary(listTeeth[0])))
 			{
@@ -1048,8 +1073,8 @@ namespace OpenPmsDentalBusiness.Speech.Readers {
 			TeethSaid teethAll=teethSaid??new TeethSaid { Start=end,End=end,ListRefs=listTeeth.ConvertAll(x => new ToothRef { Start=end,End=end,ListTeeth=new List<string> { x },
 				IsRange=true }) };
 			ConditionStatement statement=new ConditionStatement { Kind=ConditionKind.ExistingWork,Teeth=teethAll,DictRoles=dictRoles,End=end,
-				ListWorks=new List<WorkSaid> { new WorkSaid { Word=WorkWords.Find(WorkWords.BRIDGE)!,End=end } },
-				Doubt=teethAll.Doubt|(listParts.Count==0 ? ConditionDoubt.PonticsNotSaid : ConditionDoubt.None) };
+				ListWorks=new List<WorkSaid> { new WorkSaid { Word=WorkWords.GetBridgePart(bridgeSaid.Material,BridgeRole.NotSaid),End=end } },
+				Doubt=teethAll.Doubt|(listParts.Count==0 ? ConditionDoubt.PonticsNotSaid : ConditionDoubt.None)|(IsInARow(listTeeth) ? ConditionDoubt.None : ConditionDoubt.ToothMisheard) };
 			listStatements.Add(statement);
 			AddHere(listStatements,statement);
 		}

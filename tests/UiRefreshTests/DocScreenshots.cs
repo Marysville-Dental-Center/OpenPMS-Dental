@@ -149,7 +149,7 @@ namespace UiRefreshTests {
 		///FB-2b-1: scale draws the window at that scale (LayoutManager's, as FitGallery's 150% pictures), and actionBeforeCapture runs after the
 		///module is filled, before the picture.
 		internal static Bitmap DrawModule(EnumModuleType moduleType,UserControl controlModule,Action<UserControl> actionSelect,float scale=1f,
-			Action<UserControl> actionBeforeCapture=null)
+			Action<UserControl> actionBeforeCapture=null,Size? sizeMain=null,bool isShown=false)
 		{
 			using(HostFormOD hostFormOD=new HostFormOD(SizeMain)) {
 				LayoutManagerForms layoutManager=hostFormOD.GetLayoutManager();
@@ -184,6 +184,18 @@ namespace UiRefreshTests {
 					//Windows keeps a window within the screen's track size; the picture draws the client panel at its whole size (WindowBuilder.LayOutAt).
 					hostFormOD.PanelClient.Size=sizeClientScaled;
 					layoutManager.LayoutControlBoundsAndFonts(hostFormOD.PanelClient);
+				}
+				//In a window shown far off the screen: what a module lays out or draws only while it is visible is there too (SCRIBE-2b).
+				using Form formShown=isShown ? ProgressRingTests.ShowWindowOffScreen() : null;
+				if(isShown) {
+					if(sizeMain!=null) {
+						sizeClientScaled=new Size((int)Math.Round(sizeMain.Value.Width*scale),(int)Math.Round(sizeMain.Value.Height*scale));//as someone makes the window smaller
+					}
+					formShown.Size=sizeClientScaled;
+					hostFormOD.PanelClient.Parent=formShown;
+					hostFormOD.PanelClient.Bounds=new Rectangle(Point.Empty,sizeClientScaled);
+					layoutManager.LayoutControlBoundsAndFonts(hostFormOD.PanelClient);
+					layoutManager.Move(controlModule,new Rectangle(controlModule.Location,sizeClientScaled-new Size(controlModule.Location)));
 				}
 				moduleBar.RefreshButtons();
 				moduleBar.SelectedModule=moduleType;

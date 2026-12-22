@@ -27,5 +27,9 @@
     <Compile Include="..\UiRefreshTests\DocumentStage.cs">
       <Link>DocumentStage.cs</Link>
     </Compile>
+    <!-- SCRIBE-2b: the Chart with its Dictation tab over them. -->
+    <Compile Include="..\UiRefreshTests\ObservationStage.cs">
+      <Link>ObservationStage.cs</Link>
+    </Compile>
   </ItemGroup>
 </Project>

@@ -2,7 +2,7 @@
 
 Design: [Speaking into the chart](../specs/scribe-structured-entry.md), sections 1, 2, 4, 7 and 8, and [scribing](../specs/scribing.md), 7.1 and 8.5. A
 feature of the fork's own (no Open Dental code). This note covers the first part (SCRIBE-2a), **the logic without a window**: what is said, already
-transcribed, to items, checked, coded and saved. Nothing user-visible yet: the Chart's Dictation tab will use it, so there is no how-to guide or release note.
+transcribed, to items, checked, coded and saved. The Chart's Dictation tab, which uses it, is [SCRIBE-2b](SCRIBE-2b.md).
 
 **The rule everything follows:** a wrong item on a patient's chart is far worse than one not read. A sentence is read whole or not at all, and only when
 there is exactly one way to read it. What is not understood is given back as said, for a person to enter.
@@ -23,7 +23,7 @@ there is exactly one way to read it. What is not understood is given back as sai
 
 `SpokenDental` is shared with perio; it gained `ReadPrimaryLetter`, and `ReadQuadrant` is public.
 
-**How the window uses it:** `new ObservationItems(patNum, ConditionCodes.Load(), ChartFacts.FromPatientData(Pd))` and `new ConditionsReader(numbering)` for the
+**How the window uses it** (through `DictatedExam`, [SCRIBE-2b](SCRIBE-2b.md)): `new ObservationItems(patNum, ConditionCodes.Load(), ChartFacts.FromPatientData(Pd))` and `new ConditionsReader(numbering)` for the
 patient. Each `PhraseQueue` answer goes to `reader.Read(phraseHeard)`, a recording's text to `ReadTranscript`, and each answer to `items.Apply`. After some
 seconds of quiet, and when the mode ends, `Finish()`: the last words of a phrase may wait for what follows (`WordsHeld`, to be shown). The list is
 `ListItems` with `GetMarkTexts`, and `ListNotRead`. **Add to Chart** is `new ObservationSaver(provNum, date, numbering).Save(items)`; the window then
@@ -42,7 +42,7 @@ no word.
 | "[existing] crown on 14", "fourteen has a crown", "14 crown", "on 14 there is a crown", "two crowns on 8 and 9" | Existing work |
 | "MO amalgam on 3", "3 MO amalgam", "amalgam on 3, MO", "M.O.D.", "mesial occlusal" | The same with surfaces |
 | "root canal and crown on thirty", "root canal, crown on 30" | One item for each kind |
-| "bridge 3 to 5 with pontic on 4", "4 is the pontic", "abutments 3 and 5" | A pontic and its retainers. Without its pontics, each tooth is marked: they are never worked out |
+| "bridge 3 to 5 with pontic on 4", "4 is the pontic", "abutments 3 and 5"; "PFM bridge", "zirconia three unit bridge", "gold pontic on 4" | A pontic and its retainers, of the material said (SCRIBE-2b): PFM, ceramic or zirconia, or full metal. Without its pontics, each tooth is marked: they are never worked out |
 | "upper denture", "lower partial replacing 18 and 19", "night guard", "scaling and root planing upper right" | Of an arch, the mouth, a quadrant |
 | "done here", "placed here", "done in our office", also alone in the next phrase | Existing Current Provider. "Done elsewhere" and nothing said: Existing Other |
 | "watch 19 occlusal", "caries on 3 mesial", "broken MO amalgam on 3", "recurrent decay under the crown on 14", "generalized attrition" | A finding: its place, its surfaces and its words |
@@ -136,7 +136,7 @@ surfaces in the order M O I D B F L, and `here`; `finding` with its surfaces.
 
 - **A number misheard as another** ("thirteen" for "thirty") is entered: no text can tell. The pending mark on the tooth is what shows it.
 - How often dentists run statements together without a pause, and how often a phrase is cut inside one: that decides how many items come doubted.
-- Which of the words not in the list are said often ("PFM bridge", "class five", "treated root canal", "area"), and which kinds of work are missing.
+- Which of the words not in the list are said often ("porcelain bridge", "class five", "treated root canal", "area"), and which kinds of work are missing.
 - The mishearings of dental words besides those of the design ("mode" for MOD, letters written as words: "be", "see", "jay").
 - How long the quiet before `Finish()` should be.
 

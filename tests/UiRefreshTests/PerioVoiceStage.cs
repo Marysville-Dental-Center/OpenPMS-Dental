@@ -27,6 +27,7 @@ namespace UiRefreshTests {
 		private readonly StageClock _stageClock=new StageClock();
 		private StageRecorder? _stageRecorder;
 		public DictationHost Host { get; }
+		public List<string> ListLog { get; }=new List<string>();
 		public Action? ActionSpoken { get; private set; }
 
 		public PerioVoiceStage() {
@@ -36,7 +37,7 @@ namespace UiRefreshTests {
 				() => throw new InvalidOperationException("The gallery records nothing."),(x,y) => speechSetup,
 				() => new DictationOutbox(Path.Combine(Path.GetTempPath(),"OpmsPerioVoiceGalleryNone"),"api.example.com",1,TimeProvider.System,x => { }))
 			{
-				FuncUser=() => (1,0),ActionBackground=x => x(),ActionInvoke=_queueWindow.Enqueue,ActionLog=x => { },TimeProvider=_stageClock,
+				FuncUser=() => (1,0),ActionBackground=x => x(),ActionInvoke=_queueWindow.Enqueue,ActionLog=ListLog.Add,TimeProvider=_stageClock,
 				FuncReadComputer=() => new DictationComputerSettings { AreTonesOn=false },
 				FuncLiveRecorder=() => _stageRecorder=new StageRecorder(),
 				ActionSay=(x,actionDone) => ActionSpoken=actionDone,
@@ -61,7 +62,7 @@ namespace UiRefreshTests {
 					return;
 				}
 				if(stopwatch.Elapsed>TimeSpan.FromSeconds(20)) {
-					throw new TimeoutException("The state did not come.");
+					throw new TimeoutException("The state did not come. "+string.Join("; ",ListLog));
 				}
 				Thread.Sleep(1);
 			}
@@ -114,6 +115,25 @@ namespace UiRefreshTests {
 
 		public void Answer() {
 			_manualResetEventAnswers.Set();
+		}
+
+		///<summary>For any window: a phrase is said, and answered with this text.</summary>
+		public void Speak(string text) {
+			_queueTexts.Enqueue(text);
+			_stageRecorder!.Speak();
+		}
+
+		///<summary>For any window: said, and its answer does not come for so long.</summary>
+		public void SpeakAndWait(string text,LiveVoiceSession liveVoiceSession,double seconds) {
+			_manualResetEventAnswers.Reset();
+			Speak(text);
+			Thread.Sleep(100);
+			_stageClock.Add(seconds);
+			liveVoiceSession.Tick();
+		}
+
+		public void PassTime(double seconds) {
+			_stageClock.Add(seconds);
 		}
 
 		public void PassTime(FormPerio formPerio,double seconds) {
@@ -184,6 +204,9 @@ namespace UiRefreshTests {
 		}
 
 		public IPerioVoicePlace? OpenPerioChart(long patNum) => null;
+		///<summary>SCRIBE-2b: the Chart, for its Dictation tab (ObservationStage).</summary>
+		public IObservationPlace? ObservationPlace { get; set; }
+		public IObservationPlace? OpenObservations(long patNum) => ObservationPlace;
 		public void ShowMyDictations(MyDictationsUi myDictationsUi) { }
 		public void RefreshMyDictations() { }
 		public void CloseMyDictations() { }

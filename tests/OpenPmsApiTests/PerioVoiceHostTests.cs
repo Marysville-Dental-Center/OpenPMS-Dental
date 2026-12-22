@@ -498,8 +498,8 @@ namespace OpenPmsApi.Tests {
 			//A press refused while charting is told in the Perio Chart, which goes on.
 			rig.Press(DictationHostRig.ButtonPerio);
 			WaitFor(rig,() => place.Session.State==PerioVoiceState.Listening,"Perio again.");
-			rig.Press(DictationHostRig.ButtonObservations);
-			Assert.AreEqual("Observations by voice is not in this version.",place.NoticeShown);
+			rig.Press(DictationHostRig.ButtonTreatment);
+			Assert.AreEqual("Treatment by voice is not in this version.",place.NoticeShown);
 			Assert.AreEqual(PerioVoiceState.Listening,place.Session.State);
 		}
 		#endregion The worn microphone

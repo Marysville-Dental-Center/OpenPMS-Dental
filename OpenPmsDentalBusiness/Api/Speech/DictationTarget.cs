@@ -16,6 +16,8 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		ProcedureNote,
 		GroupNote,
 		AppendNote,
+		///<summary>SCRIBE-2b: no note, but the list of the Chart's Dictation tab.</summary>
+		Exam,
 	}
 
 	///<summary>What Open does for a dictation in My dictations (section 4).</summary>
@@ -25,12 +27,15 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		AppendNote,
 		///<summary>No record to open: the patient's Chart, and Copy Text.</summary>
 		ChartAndCopyText,
+		///<summary>SCRIBE-2b: the Chart's Dictation tab, and Add to List.</summary>
+		ExamList,
 	}
 
 	///<summary>A place that takes dictation. The window gives how to insert; this is the rest. Immutable.</summary>
 	public sealed class DictationTarget {
 		public const string KeyProcNum="ProcNum";
 		public const string FieldNote="Note";
+		public const string FieldExam="Exam";
 		public DictationPlaceKind Kind { get; }
 		public long PatNum { get; }
 		///<summary>0 for a procedure not saved yet, or a place this build does not know: the job then carries no key.</summary>
@@ -54,6 +59,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 				case DictationPlaceKind.ProcedureNote: return "FormProcEdit";
 				case DictationPlaceKind.GroupNote: return "FormProcGroup";
 				case DictationPlaceKind.AppendNote: return "FormProcNoteAppend";
+				case DictationPlaceKind.Exam: return "ControlChart";
 				default: return "";
 			}
 		}
@@ -63,7 +69,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			if(Kind==DictationPlaceKind.Unknown) {
 				throw new InvalidOperationException("Not a place that takes dictation.");
 			}
-			SpeechPlace speechPlace=new SpeechPlace { Window=GetWindow(Kind),Field=FieldNote };
+			SpeechPlace speechPlace=new SpeechPlace { Window=GetWindow(Kind),Field=Kind==DictationPlaceKind.Exam ? FieldExam : FieldNote };
 			if(ProcNum>0) {
 				speechPlace.Keys=JsonSerializer.SerializeToElement(new Dictionary<string,long> { { KeyProcNum,ProcNum } });
 			}
@@ -73,7 +79,9 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		///<summary>The place of a job, whatever client made it: anything but this build's own window, field and key is Unknown.</summary>
 		public static DictationTarget FromJob(SpeechJob speechJob,string words="") {
 			DictationPlaceKind kind=GetKind(speechJob.Place,out long procNum);
-			if(speechJob.Kind!=SpeechClient.KindNote && speechJob.Kind!=SpeechClient.KindTemplate) {
+			bool isOfKind=kind==DictationPlaceKind.Exam ? speechJob.Kind==SpeechClient.KindConditions
+				: speechJob.Kind==SpeechClient.KindNote || speechJob.Kind==SpeechClient.KindTemplate;
+			if(!isOfKind) {
 				kind=DictationPlaceKind.Unknown;
 				procNum=0;
 			}
@@ -82,6 +90,9 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 
 		public static DictationPlaceKind GetKind(SpeechPlace? speechPlace,out long procNum) {
 			procNum=0;
+			if(speechPlace!=null && speechPlace.Field==FieldExam && speechPlace.Window==GetWindow(DictationPlaceKind.Exam)) {
+				return DictationPlaceKind.Exam;
+			}
 			if(speechPlace==null || speechPlace.Field!=FieldNote) {
 				return DictationPlaceKind.Unknown;
 			}
@@ -100,6 +111,9 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		///is locked, so it is only appended to. A note that is signed but not locked opens in its own window, which asks before a signature is
 		///cleared, merges and alerts.</summary>
 		public DictationOpenAs GetOpenAs(bool isRecordThere,bool isNoteLocked) {
+			if(Kind==DictationPlaceKind.Exam) {
+				return DictationOpenAs.ExamList;
+			}
 			if(Kind==DictationPlaceKind.Unknown || ProcNum==0 || !isRecordThere) {
 				return DictationOpenAs.ChartAndCopyText;
 			}

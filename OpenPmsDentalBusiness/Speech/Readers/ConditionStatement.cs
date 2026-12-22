@@ -88,7 +88,7 @@ namespace OpenPmsDentalBusiness.Speech.Readers {
 
 		public bool IsBridgePart {
 			get {
-				return ListWorks.Exists(x => x.Word.Key==WorkWords.PONTIC || x.Word.Key==WorkWords.RETAINER);
+				return ListWorks.Exists(x => x.Word.BridgeRole!=BridgeRole.None);
 			}
 		}
 

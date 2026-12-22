@@ -75,6 +75,9 @@ namespace OpenPmsDental {
 		}
 
 		public DictationOpenAs GetOpenAs(DictationTarget dictationTarget) {
+			if(dictationTarget.Kind==DictationPlaceKind.Exam) {
+				return DictationOpenAs.ExamList;
+			}
 			Procedure? procedure=GetProcedure(dictationTarget);
 			//A procedure's own note is read-only (FB-3a: notes are typed in group notes), so its text can only be copied.
 			if(procedure==null || !ProcNoteEditing.IsGroupNote(procedure)) {

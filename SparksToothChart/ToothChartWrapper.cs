@@ -416,6 +416,7 @@ namespace SparksToothChart {
 		protected override void OnInvalidated(InvalidateEventArgs e) {
 			base.OnInvalidated(e);
 			if(_engine==ToothChartEngine.Simple2D) {
+				SyncPending();
 				toothChart2D.Invalidate();
 			}
 			else if(_engine==ToothChartEngine.Wpf3D) {
@@ -464,6 +465,7 @@ namespace SparksToothChart {
 				toothChart2D.SegmentDrawn+=new ToothChartDrawEventHandler(toothChart_SegmentDrawn);
 				toothChart2D.ToothSelectionsChanged+=new ToothChartSelectionEventHandler(toothChart_ToothSelectionsChanged);
 				toothChart2D.TcData=tcData;
+				toothChart2D.TcDataPending=_tcDataPending;
 				toothChart2D.SuspendLayout();
 				this.Controls.Add(toothChart2D);
 				ResetTeeth();
@@ -686,6 +688,7 @@ namespace SparksToothChart {
 		///thread. Whether it is shown is checked apart (IsShownForWpf).</summary>
 		private bool IsWpfLiveViewWanted() {
 			return _engine==ToothChartEngine.Wpf3D && !_isWpfDrawnInSoftware && !_isWpfLiveViewFailed && toothChartWpfView==null && toothChartImageHost!=null
+				&& _tcDataPending==null//SCRIBE-2b: what waits is mixed in the image host (SetPending)
 				&& System.Threading.Thread.CurrentThread.GetApartmentState()==System.Threading.ApartmentState.STA;
 		}
 
@@ -883,7 +886,7 @@ namespace SparksToothChart {
 					FallBackFromWpfLiveView(toothChartWpfViewShown,"show the chart",ex);
 				}
 			}
-			toothChartImageHost.ShowScene(toothScene);
+			toothChartImageHost.ShowScene(toothScene,BuildPendingScene());
 		}
 
 		///<summary>The scene of the current data; clears the dirty mark.</summary>
@@ -1282,6 +1285,8 @@ namespace SparksToothChart {
 		}
 
 		private void ToothChartWrapper_Disposed(object sender,EventArgs e) {
+			_tcDataPending=null;
+			_layerCachePending?.Dispose();
 			DisposeWpf3D();
 		}
 		#endregion Wpf3D

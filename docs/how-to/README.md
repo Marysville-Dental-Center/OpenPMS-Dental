@@ -20,7 +20,7 @@ reference when you need more. The screenshots show fictional data only.
 | [Set up e-mail through the OpenPMS API](set-up-email-through-the-openpms-api.md) | The practice's addresses sending and receiving through the OpenPMS API: passwords and sign-ins, the inbox, the unsubscribe page, Direct certificates |
 | [Send claims and check eligibility through the OpenPMS API](send-claims-through-the-openpms-api.md) | The OpenPMS API as the practice's clearinghouse: claims, reports and eligibility through it; held claims sent by staff; a procedure's attachments chosen by its provider when it is completed ([section](send-claims-through-the-openpms-api.md#attachments-chosen-when-the-procedure-is-completed)) |
 | [Take claim snapshots and export CCDs to the HIE](take-claim-snapshots-and-export-to-the-hie.md) | Claim snapshots at a set time and the nightly CCD export to a shared folder, both run by the OpenPMS API |
-| [Set up dictation](set-up-dictation.md) | The dictation folder and its rights, dictation turned on, the transcription computer checked, a computer's microphone tested, and the microphones and buttons the providers wear |
+| [Set up dictation](set-up-dictation.md) | The dictation folder and its rights, dictation turned on, the transcription computer checked, a computer's microphone tested, the microphones and buttons the providers wear, and your procedure codes for the words said at an exam |
 | [Connect Podium, CareCredit, PaySimple and Transworld](connect-podium-carecredit-paysimple-and-transworld.md) | The vendors' credentials kept by the OpenPMS API, their tests, and the work it does for each; HL7's sending application |
 
 ## Imaging
@@ -44,6 +44,7 @@ reference when you need more. The screenshots show fictional data only.
 | [Write a claim narrative](write-a-claim-narrative.md) | The narrative a payer asks for, drafted from the claim's procedures and notes, read by you, then put into the claim's note or attached |
 | [Write a referral letter](write-a-referral-letter.md) | The letter to a specialist, drafted from the visit's notes, findings and plan, in the practice's own letter |
 | [Write a visit summary for the patient](write-a-visit-summary.md) | What was done, what comes next and how to look after it, in plain language, to print, e-mail or file |
+| [Chart an exam by voice](chart-an-exam-by-voice.md) | Missing teeth, existing work and findings called out, checked as lines beside the tooth chart, then added to it, with a list of what can be said |
 | [Chart perio by voice](chart-perio-by-voice.md) | Probing depths, bleeding, recession and the rest called out and entered in the Perio Chart as they are spoken, with a list of what can be said |
 | [Resize a list's columns](resize-list-columns.md) | A column of any list dragged wider or narrower, or fitted to what it holds |
 | [Resize the tooth chart](resize-the-tooth-chart.md) | The Chart's tooth chart dragged larger from its corner, the rest of the module making room, kept per user |

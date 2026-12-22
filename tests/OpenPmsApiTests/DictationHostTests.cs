@@ -428,7 +428,8 @@ namespace OpenPmsApi.Tests {
 				CollectionAssert.AreEqual(new[] { Tone.NotStarted },rig.ListTones,message);
 			}
 			PressRefused(DictationHostRig.ButtonNote,DictationVisitNote.TextNone);
-			PressRefused(DictationHostRig.ButtonObservations,"Observations by voice is not in this version.");
+			PressRefused(DictationHostRig.ButtonTreatment,"Treatment by voice is not in this version.");
+			PressRefused(DictationHostRig.ButtonObservations,DictationHost.TextObservationsNotOpened);
 			using Form form=new Form();
 			rig.Desk.FormBlocking=form;
 			rig.Desk.TitleBlocking="\"Edit Appointment\"";
@@ -452,9 +453,9 @@ namespace OpenPmsApi.Tests {
 			rig.Desk.PlaceOpened=new FakeNotePlace(null);
 			rig.Host.Start();
 			rig.Press(DictationHostRig.ButtonNote);
-			rig.Press(DictationHostRig.ButtonObservations);
+			rig.Press(DictationHostRig.ButtonTreatment);
 			Assert.AreEqual(DictationFlowState.Recording,rig.Desk.Window.Flow.State);
-			Assert.AreEqual("Observations by voice is not in this version.",rig.Desk.Window.NoticeShown);
+			Assert.AreEqual("Treatment by voice is not in this version.",rig.Desk.Window.NoticeShown);
 			Assert.AreEqual(1,rig.Desk.ListWindows.Count);
 		}
 

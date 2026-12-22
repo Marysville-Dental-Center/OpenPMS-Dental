@@ -30,6 +30,8 @@ namespace OpenPmsDental {
 		public List<KeyValuePair<long,string>> ListSpeakers { get; set; }=new List<KeyValuePair<long,string>>();
 		///<summary>False when the note cannot be opened (its record is gone): Copy Text instead of Add to Note.</summary>
 		public bool CanAddToNote { get; set; }=true;
+		///<summary>SCRIBE-2b: an exam for the tooth chart: Add to List instead of Add to Note.</summary>
+		public bool IsForExam { get; set; }
 		///<summary>Puts the corrected text into the note; "" when it did, else why not.</summary>
 		public Func<string,string> FuncAddToNote { get; set; }=x => "";
 		public Action ActionDictateAgain { get; set; }=() => { };
@@ -374,7 +376,8 @@ namespace OpenPmsDental {
 			DictationActions actions=_flow.Actions;
 			if(_flow.State==DictationFlowState.Ready) {//always the same four; while one of them works the others are off
 				bool isOn=!_flow.IsBusy;
-				_listButtons.Add(_options.CanAddToNote ? new DictationWindowButton { Text=IsDictatedInstead ? "Add as Dictated" : "Add to Note",Action=AddToNote,
+				_listButtons.Add(_options.CanAddToNote ? new DictationWindowButton { Text=_options.IsForExam ? "Add to List" : IsDictatedInstead ? "Add as Dictated"
+						: "Add to Note",Action=AddToNote,
 						IsEnabled=isOn }
 					: new DictationWindowButton { Text="Copy Text",Action=CopyText,IsEnabled=isOn });
 				_listButtons.Add(new DictationWindowButton { Text="Dictate Again",Action=DictateAgain,IsEnabled=isOn });
@@ -524,14 +527,14 @@ namespace OpenPmsDental {
 				SetText(_drafts.Text);
 			}
 			bool canAdd=_options.CanAddToNote && !_isTextKept;
-			DictationWindowButton buttonKeep=canAdd ? new DictationWindowButton { Text="Add to Note",Action=() => {
+			DictationWindowButton buttonKeep=canAdd ? new DictationWindowButton { Text=_options.IsForExam ? "Add to List" : "Add to Note",Action=() => {
 				_question=null;
 				AddToNote();
 			} } : new DictationWindowButton { Text="Copy Text",Action=() => {
 				_question=null;
 				CopyText();
 			} };
-			Ask(DictationTexts.AskChanges,new DictationWindowButton { Text="Close Without the Changes",IsWide=true,Action=() => {
+			Ask(_options.IsForExam ? DictationTexts.AskChangesExam : DictationTexts.AskChanges,new DictationWindowButton { Text="Close Without the Changes",IsWide=true,Action=() => {
 				_areChangesDropped=true;
 				Close();
 			} },buttonKeep,new DictationWindowButton { Text="Go Back",Action=EndQuestion });

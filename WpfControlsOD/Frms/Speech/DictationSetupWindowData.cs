@@ -11,6 +11,7 @@ using System.Media;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Speech;
+using OpenPmsDentalBusiness.Speech.Charting;
 
 namespace OpenPmsDental {
 	public sealed class DictationSetupWindowData {
@@ -45,6 +46,15 @@ namespace OpenPmsDental {
 		public Func<DictationFolder,string> FuncTestFolder { get; set; }=x => x.GetTestProblem();
 		///<summary>Plays a WAV and returns at once; disposing what it gives stops it. Off the UI thread.</summary>
 		public Func<byte[],IDisposable> FuncPlay { get; set; }=x => new DictationTestPlayback(x);
+
+		///<summary>SCRIBE-2b: the page Words as the practice is now, read off the UI thread.</summary>
+		public Func<WorkCodeTable> FuncReadWords { get; set; }=() => WorkCodeTable.Create(ConditionCodes.Load(),WorkCodeChoices.LoadFindingCode());
+		///<summary>Saves it, off the UI thread; an ApplicationException is shown.</summary>
+		public Action<WorkCodeTable> ActionSaveWords { get; set; }=x => x.Save();
+		///<summary>Whether the user holds the Setup permission, which the page's changes need.</summary>
+		public Func<bool> FuncCanChangeWords { get; set; }=() => Security.IsAuthorized(EnumPermType.Setup,suppressMessage:true);
+		///<summary>The practice's procedure code list to pick from, a blocking window: procedurecode.CodeNum, 0 when nothing was picked. Null: not offered.</summary>
+		public Func<long>? FuncPickProcedureCode { get; set; }
 
 		public bool CanChangePractice {
 			get {

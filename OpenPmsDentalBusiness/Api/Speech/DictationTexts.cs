@@ -35,6 +35,9 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public const string FinishFirst="Another dictation is still recording on this computer. Finish it first.";
 		///<summary>Dictate pressed while the text of the dictation before was corrected and is not in its note yet.</summary>
 		public const string AddFirst="The last dictation's text was changed and is not in its note yet. Add it or throw it away first.";
+		///<summary>SCRIBE-2b: the same of an exam.</summary>
+		public const string AddFirstExam="The last exam's text was changed and is not in its list yet. Add it or throw it away first.";
+		public const string AskChangesExam="Your changes to the text are not in the list. Close without them?";
 		///<summary>The same, for a dictation that was added or thrown away on another computer meanwhile: it can only be copied.</summary>
 		public const string CopyFirst="The last dictation's text was changed and is only in its window. Copy it, or close that window first.";
 		///<summary>The note's Save pressed while its dictation's text is there to check.</summary>
@@ -97,6 +100,8 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 				case DictationPlaceKind.AppendNote:
 					listParts.Add("Added to a signed note");
 					break;
+				case DictationPlaceKind.Exam:
+					return "Exam, for the tooth chart";
 				default:
 					return "Dictation";
 			}

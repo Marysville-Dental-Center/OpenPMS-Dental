@@ -31,6 +31,9 @@ namespace OpenPmsDental {
 			if(patNumNew==PatNumCur) {
 				return true;
 			}
+			if(!controlChart.Observations_TryLeave(patNumNew,Lan.g(this,"Stay with This Patient"))) {//SCRIBE-2b: dictated lines not on the chart yet
+				return false;
+			}
 			PatientWindows_AddOrthoCharts();
 			return _patientWindows.TryLeavePatient(patNumNew,canCancel:true,(patientWindow,canCancel) => PatientWindows_Ask(patientWindow,canCancel,false));
 		}
@@ -42,15 +45,32 @@ namespace OpenPmsDental {
 				return;
 			}
 			this.InvokeIfRequired(() => {
+				PatientWindows_AskDictated(patNum);
 				PatientWindows_AddOrthoCharts();
 				_patientWindows.TryLeavePatient(patNum,canCancel:false,(patientWindow,canCancel) => PatientWindows_Ask(patientWindow,canCancel,false));
 			});
+		}
+
+		///<summary>SCRIBE-2b: lines dictated for the patient who was just left. The change is made already, so staying is to go back to that patient, once the change is
+		///through.</summary>
+		private void PatientWindows_AskDictated(long patNumNew) {
+			long patNumDictated=controlChart.Observations_PatNumPending;
+			if(!controlChart.Observations_TryLeave(patNumNew,Lan.g(this,"Go Back to That Patient"))) {
+				BeginInvoke(() => {
+					GotoModule_ModuleSelected(EnumModuleType.Chart,patNum:patNumDictated);
+					controlChart.Observations_Open();
+				});
+			}
 		}
 
 		///<summary>Rule 6, a log off or close the user started: every window closes, asking first. False on Cancel.</summary>
 		private bool PatientWindows_TryCloseAll() {
 			bool isClosed=true;
 			this.InvokeIfRequired(() => {
+				if(!controlChart.Observations_TryLeave(0,Lan.g(this,"Stay with This Patient"))) {
+					isClosed=false;
+					return;
+				}
 				PatientWindows_AddOrthoCharts();
 				isClosed=_patientWindows.TryCloseAll(canCancel:true,(patientWindow,canCancel) => PatientWindows_Ask(patientWindow,canCancel,true));
 			});

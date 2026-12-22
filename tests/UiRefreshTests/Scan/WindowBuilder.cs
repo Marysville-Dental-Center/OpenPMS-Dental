@@ -476,6 +476,10 @@ namespace UiRefreshTests.Scan {
 				new ImagingCapture.Camera.CameraConfig(),new ImagingCapture.Photo.PhotoSessionConfig { IsFreezeFirst=true,VideoLimitSeconds=90 },
 				new List<string> { "Camera button: still pin (learned).","Foot pedal: F8 takes a photo." },0,(Func<ImagingCapture.UI.CaptureLearnMode,List<string>>)null) },
 			{ "OpenPmsDental.FormToothPicker",() => new FormToothPicker("",null,OpenPmsDentalBusiness.ToothNumberingNomenclature.Universal) },
+			//SCRIBE-2b: a dictated line's surfaces, and the question before a patient with dictated lines is left.
+			{ "OpenPmsDental.FormSurfacePicker",() => new FormSurfacePicker("MO","3",OpenPmsDentalBusiness.ToothNumberingNomenclature.Universal) },
+			{ "OpenPmsDental.FormDictationLeave",() => new FormDictationLeave(OpenPmsDentalBusiness.Api.Speech.ObservationTexts.GetLeaveQuestion("Alex Example",7,5,
+				isAnythingLost:true),"Stay with This Patient",canAdd:true) },
 			{ "OpenPmsDental.FormImageEnhance",() => new FormImageEnhance() },
 			//CRM-3a: the softphone's windows, on a service with no settings file and no library (off; nothing is loaded or started).
 			{ "OpenPmsDental.FormSoftphoneSettings",() => new FormSoftphoneSettings(CreateSoftphoneServiceOff()) },

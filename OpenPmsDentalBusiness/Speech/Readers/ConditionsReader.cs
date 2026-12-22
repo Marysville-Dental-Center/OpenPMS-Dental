@@ -154,6 +154,17 @@ namespace OpenPmsDentalBusiness.Speech.Readers {
 			return Close(reading);
 		}
 
+		///<summary>What is said next does not go on with what was said before: the microphone is opened again, or a recording is read. What waits is read as it stands, or given
+		///back. The items stay, and "undo" still takes them back.</summary>
+		public ConditionReading StartAnew() {
+			ConditionReading reading=new ConditionReading();
+			Finish(reading);
+			Forget();
+			_doubtNextFirst=ConditionDoubt.None;
+			_doubtNextAll=ConditionDoubt.None;
+			return Close(reading);
+		}
+
 		///<summary>Another patient: nothing before counts.</summary>
 		public void Reset() {
 			_stringBuilderText.Clear();
@@ -327,7 +338,9 @@ namespace OpenPmsDentalBusiness.Speech.Readers {
 		private void ReadStatements(ConditionReading reading,ConditionUnit unit) {
 			if(_listHeld.Count==0) {
 				DoubtCutNumber(reading,unit);
-				if(_last!=null && _last.Statement.IsBridge && IsBridgePart(unit) && TryGoOn(reading,new List<ConditionUnit> { unit })) {
+				if(_last!=null && _last.Statement.IsBridge && IsBridgePart(unit) && !unit.ListWords.Exists(x => x.Text=="bridge")//another bridge
+					&& TryGoOn(reading,new List<ConditionUnit> { unit }))
+				{
 					return;
 				}
 			}
@@ -539,7 +552,7 @@ namespace OpenPmsDentalBusiness.Speech.Readers {
 					SpokenCondition item=itemFirst.Copy();
 					item.ToothNum=toothNum;
 					item.BridgeRole=bridgeRole;
-					item.WorkKey=bridgeRole==BridgeRole.Pontic ? WorkWords.PONTIC : (bridgeRole==BridgeRole.Abutment ? WorkWords.RETAINER : WorkWords.BRIDGE);
+					item.WorkKey=WorkWords.GetBridgePart(statement.ListWorks[0].Word.Material,bridgeRole).Key;
 					listItems.Add(item);
 				}
 				return listItems;
@@ -560,7 +573,7 @@ namespace OpenPmsDentalBusiness.Speech.Readers {
 					SpokenCondition itemWork=item.Copy();
 					itemWork.WorkKey=workSaid.Word.Key;
 					itemWork.Surfaces=workSaid.Surfaces;
-					itemWork.BridgeRole=workSaid.Word.Key==WorkWords.PONTIC ? BridgeRole.Pontic : (workSaid.Word.Key==WorkWords.RETAINER ? BridgeRole.Abutment : BridgeRole.None);
+					itemWork.BridgeRole=workSaid.Word.BridgeRole;
 					listItems.Add(itemWork);
 				}
 			}
@@ -575,13 +588,38 @@ namespace OpenPmsDentalBusiness.Speech.Readers {
 		#region Doubts
 		///<summary>"Crown on twenty", "three MO amalgam": 23, or 20 and 3?</summary>
 		private void DoubtCutNumber(ConditionReading reading,ConditionUnit unit) {
+			if(_last!=null && _last.Statement.IsBridge && _numbering==ToothNumberingNomenclature.Universal
+				&& ConditionGrammar.IsTensAndUnit(_last.ListWords[_last.ListWords.Count-1],unit.ListWords[0]))
+			{
+				DoubtItems(reading,_last.Ids,ConditionDoubt.NumberCut);//"pontic twenty", "nine"
+				_doubtNextFirst|=ConditionDoubt.NumberCut;
+				return;
+			}
 			if(_last==null || !_last.Statement.IsTeethLast || _last.Statement.Teeth==null) {
+				return;
+			}
+			if(unit.ListWords[0].Text=="unit" || unit.ListWords[0].Text=="units") {
+				DoubtItems(reading,GetIdsOfLastTooth(),ConditionDoubt.MayBeCount);//"PFM three", "unit bridge from 19 to 21"
 				return;
 			}
 			if(_numbering==ToothNumberingNomenclature.Universal && ConditionGrammar.IsTensAndUnit(_last.ListWords[_last.ListWords.Count-1],unit.ListWords[0])) {
 				DoubtItems(reading,GetIdsOfLastTooth(),ConditionDoubt.NumberCut);
 				_doubtNextFirst|=ConditionDoubt.NumberCut;
 			}
+		}
+
+		///<summary>"PFM three": the crown of tooth 3, or the beginning of "PFM three unit bridge"?</summary>
+		private bool IsMaybeUnits() {
+			if(_last!.Statement.Teeth==null || _last.Statement.Teeth.ListRefs.Count!=1 || _last.Statement.Teeth.HasPrefix) {
+				return false;
+			}
+			int start=_last.Statement.Teeth.Start;
+			for(int i=1;i<=4 && i<=start;i++) {
+				if(WorkWords.MatchMaterial(x => x<start ? _last.ListWords[x].Text : null,start-i,out int countTokens)!=BridgeMaterial.NotSaid && countTokens==i) {
+					return true;
+				}
+			}
+			return false;
 		}
 
 		private List<int> GetIdsOfLastTooth() {
@@ -600,7 +638,13 @@ namespace OpenPmsDentalBusiness.Speech.Readers {
 			}
 			ConditionStatement statement=_last.Statement;
 			ConditionWord wordLast=_last.ListWords[_last.ListWords.Count-1];
+			if(statement.IsBridge && _numbering==ToothNumberingNomenclature.Universal && (wordLast.Token.Number==20 || wordLast.Token.Number==30)) {
+				DoubtItems(reading,_last.Ids,ConditionDoubt.NumberCut);
+			}
 			if(statement.IsTeethLast && statement.Teeth!=null) {
+				if(IsMaybeUnits()) {
+					DoubtItems(reading,GetIdsOfLastTooth(),ConditionDoubt.MayBeCount);
+				}
 				if(_numbering==ToothNumberingNomenclature.Universal && (wordLast.Token.Number==20 || wordLast.Token.Number==30)) {
 					DoubtItems(reading,GetIdsOfLastTooth(),ConditionDoubt.NumberCut);
 				}
@@ -820,7 +864,7 @@ namespace OpenPmsDentalBusiness.Speech.Readers {
 					if(workSaid.Surfaces!="" || workSaid.Word.Area!=WorkArea.Surfaces) {
 						item.Surfaces=workSaid.Surfaces;
 					}
-					item.BridgeRole=workSaid.Word.Key==WorkWords.PONTIC ? BridgeRole.Pontic : (workSaid.Word.Key==WorkWords.RETAINER ? BridgeRole.Abutment : BridgeRole.None);
+					item.BridgeRole=workSaid.Word.BridgeRole;
 					item.Words+=", "+unit.Raw;
 				}
 				statement.ListWorks=new List<WorkSaid> { workSaid };

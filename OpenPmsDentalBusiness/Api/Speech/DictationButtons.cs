@@ -23,7 +23,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public static IReadOnlyList<string> All { get; }=Array.AsReadOnly(new[] { Perio,Observations,Treatment,Note,Pause,Undo,Back,NextTooth });
 
 		///<summary>The modes this version has; the others can be assigned already.</summary>
-		public static IReadOnlyList<string> ModesHere { get; }=Array.AsReadOnly(new[] { Note,Perio });
+		public static IReadOnlyList<string> ModesHere { get; }=Array.AsReadOnly(new[] { Note,Perio,Observations });
 
 		///<summary>An action that starts and ends a mode.</summary>
 		public static bool IsMode(string action) {
@@ -207,7 +207,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public DictationTarget? VisitNote { get; set; }
 		///<summary>What is said when there is none.</summary>
 		public string VisitNoteProblem { get; set; }=DictationVisitNote.TextNone;
-		///<summary>The modes this version has. SCRIBE-1 has Note, SCRIBE-5 Perio.</summary>
+		///<summary>The modes this version has. SCRIBE-1 has Note, SCRIBE-5 Perio, SCRIBE-2 Observations.</summary>
 		public IReadOnlyCollection<string> ModesHere { get; set; }=SpeechButtonActions.ModesHere;
 	}
 
@@ -271,10 +271,11 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			};
 		}
 
-		///<summary>Whether a mode has the action: a dictated note and treatment pause; Undo takes back what perio and observations filled; Back and Next
-		///Tooth move between teeth in both.</summary>
+		///<summary>Whether a mode has the action: a dictated note and treatment pause; Undo and Back take back what perio and observations filled; Next Tooth is
+		///perio's alone, since in an exam each tooth is said.</summary>
 		private static bool IsActionOf(string mode,string action) {
-			return action==SpeechButtonActions.Pause || mode==SpeechButtonActions.Perio || mode==SpeechButtonActions.Observations;
+			return action==SpeechButtonActions.Pause || mode==SpeechButtonActions.Perio
+				|| (mode==SpeechButtonActions.Observations && action!=SpeechButtonActions.NextTooth);
 		}
 
 		private static bool IsOther(SpeechDevice speechDevice,DictationButtonContext context) {

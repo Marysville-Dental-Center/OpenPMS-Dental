@@ -263,7 +263,8 @@ namespace OpenPmsApi.Tests {
 				("","Pause",DictationButtonResult.Ignored),("Note","Pause",DictationButtonResult.Act),("Note","Undo",DictationButtonResult.Ignored),
 				("Note","Back",DictationButtonResult.Ignored),("Note","NextTooth",DictationButtonResult.Ignored),("Treatment","Pause",DictationButtonResult.Act),
 				("Perio","Undo",DictationButtonResult.Act),("Perio","Back",DictationButtonResult.Act),("Perio","NextTooth",DictationButtonResult.Act),
-				("Observations","Undo",DictationButtonResult.Act) })
+				("Observations","Undo",DictationButtonResult.Act),("Observations","Back",DictationButtonResult.Act),("Observations","Pause",DictationButtonResult.Act),
+				("Observations","NextTooth",DictationButtonResult.Ignored) })
 			{
 				Assert.AreEqual(result,Press("btn-a",action,x => x.ModeUnderWay=mode).Result,mode+" "+action);
 			}
@@ -272,7 +273,8 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void Buttons_Refused_WithWhy() {
 			foreach((string action,Action<DictationButtonContext> actionMore,string message) in new (string,Action<DictationButtonContext>,string)[] {
-				("Observations",x => { },"Observations by voice is not in this version."),
+				("Treatment",x => { },"Treatment by voice is not in this version."),
+				("Observations",x => x.PatNum=0,DictationButtons.TextNoPatient),
 				("Perio",x => x.WindowInTheWay="Edit Payment","Finish Edit Payment first."),
 				("Treatment",x => { x.ModeUnderWay="Note"; x.ProvNumUnderWay=ProvA; },"Treatment by voice is not in this version."),
 				("Note",x => x.UnavailableText="No permission.","No permission."),

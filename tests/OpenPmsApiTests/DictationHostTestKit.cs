@@ -196,6 +196,14 @@ namespace OpenPmsApi.Tests {
 			return PerioOpened;
 		}
 
+		///<summary>SCRIBE-2b: the Chart's Dictation tab the host opens; null: it does not open.</summary>
+		public IObservationPlace? ObservationsOpened { get; set; }
+
+		public IObservationPlace? OpenObservations(long patNum) {
+			ListOpened.Add("observations "+patNum);
+			return ObservationsOpened;
+		}
+
 		///<summary>SCRIBE-3: the auto note the user picks, null for none.</summary>
 		public AutoNote? AutoNotePicked { get; set; }
 
@@ -287,6 +295,7 @@ namespace OpenPmsApi.Tests {
 		public const string ButtonPerio="Key.F15";
 		public const string ButtonUndo="Key.F16";
 		public const string ButtonObservations="Key.F17";
+		public const string ButtonTreatment="Key.F18";
 		private readonly System.Collections.Concurrent.ConcurrentQueue<Action> _queueWindow=new System.Collections.Concurrent.ConcurrentQueue<Action>();
 		private readonly int _threadId=Environment.CurrentManagedThreadId;
 		public DictationRig Rig { get; }=new DictationRig();
@@ -385,6 +394,7 @@ namespace OpenPmsApi.Tests {
 			speechDevice.Buttons.Add(new SpeechDeviceButton { Button=ButtonPerio,Action=SpeechButtonActions.Perio });
 			speechDevice.Buttons.Add(new SpeechDeviceButton { Button=ButtonUndo,Action=SpeechButtonActions.Undo });
 			speechDevice.Buttons.Add(new SpeechDeviceButton { Button=ButtonObservations,Action=SpeechButtonActions.Observations });
+			speechDevice.Buttons.Add(new SpeechDeviceButton { Button=ButtonTreatment,Action=SpeechButtonActions.Treatment });
 			Rig.Fake.ListDevices.Add(speechDevice);
 			if(isMicrophoneConnected) {
 				ListMicrophones.Add(new DictationMicrophone { DeviceId="{worn}",DeviceKey=KeyMicrophone,Name="Worn microphone" });

@@ -235,6 +235,7 @@ namespace OpenPmsDental {
 			if(_userNum==0) {
 				return;
 			}
+			TellNotAdded();
 			_outbox=_parts.FuncOutbox();
 			_funcSession=_parts.FuncSignInSession();
 			_speechClient=new SpeechClient(_funcSession);
@@ -248,10 +249,12 @@ namespace OpenPmsDental {
 			CloseCurrent();
 			StopPerioNow();
 			CloseDocuments();
+			StopObservationsNow();
 		}
 
 		///<summary>Log off, user switch, exit: before the API's session ends. A recording under way is kept on this computer.</summary>
 		public void Stop() {
+			KeepNotAdded();
 			_generation++;
 			_disposableEvents?.Dispose();
 			_disposableEvents=null;

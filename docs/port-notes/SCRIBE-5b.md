@@ -12,7 +12,7 @@ and host of [SCRIBE-1b](SCRIBE-1b.md) and [SCRIBE-1c](SCRIBE-1c.md). A feature o
 | Part | Where |
 |---|---|
 | `SpeechClient.TranscribePhrase` (`transcribeSpeechPhrase`): once, never tried again; 503 `transcriber_offline` and `transcriber_paused` end the mode, anything else is that phrase lost | `OpenPmsDentalBusiness/Api/Speech/SpeechClient.cs`; `SpeechSetup.HasPhrases` |
-| `PerioVoiceSession`: microphone, cutter, queue, reader, chart; start, pause, end, the operator's clicks, buttons in their order. No window | `PerioVoiceSession.cs`, `PerioVoiceParts.cs` |
+| `PerioVoiceSession`: microphone, cutter, queue, reader, chart; start, pause, end, the operator's clicks, buttons in their order. No window. What it shares with the exam by voice ([SCRIBE-2b](SCRIBE-2b.md)) is `LiveVoiceSession` | `PerioVoiceSession.cs`, `PerioVoiceParts.cs`, `LiveVoiceSession.cs` |
 | What staff read, and the words phrases are transcribed with (`PerioPrompt`) | `PerioVoiceTexts.cs` |
 | The grid as the session uses it (`ContrPerio.VoiceChart`), the marks drawn in it, `OperatorMoved` | `ContrPerio.Voice.cs` |
 | The window: Start Voice Charting in place of Listen, the panel, the exams, the closing | `FormPerio.VoiceCharting.cs`; `PerioVoiceView` (what the panel says), `PerioVoicePanel` (draws it) |

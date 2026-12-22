@@ -9,6 +9,7 @@ using System.Threading;
 using OpenPmsDentalBusiness.Speech.Readers;
 
 namespace OpenPmsDentalBusiness.Api.Speech {
+	///<summary>Of every window that charts by voice (LiveVoiceSession); named for the first one that did.</summary>
 	public enum PerioVoiceState {
 		Off,
 		Starting,
@@ -65,38 +66,15 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		}
 	}
 
-	public sealed class PerioVoiceOptions {
+	public sealed class PerioVoiceOptions:LiveVoiceOptions {
 		public IPerioVoiceChart Chart { get; }
-		///<summary>Makes a recorder that writes no file.</summary>
-		public Func<IDictationRecorder> FuncRecorder { get; }
-		///<summary>Transcribes one phrase with a prompt, waiting for it, on a background thread (SpeechClient.TranscribePhrase).</summary>
-		public Func<SpokenPhrase,string,CancellationToken,PhraseAnswer> FuncTranscribe { get; }
-		///<summary>The transcription computer's state, or null when the API does not tell; asked in the background before each start.</summary>
-		public Func<SpeechTranscriber?> FuncReadTranscriber { get; set; }=() => null;
-		public ToothNumberingNomenclature Numbering { get; set; }
 		///<summary>Says a text aloud, then calls the action, on the window's thread, also when it could not be said.</summary>
 		public Action<string,Action> ActionSpeak { get; set; }=(x,actionDone) => actionDone();
-		///<summary>How long the tone at MicrophoneOpened plays; zero without one.</summary>
-		public Func<TimeSpan> FuncToneTime { get; set; }=() => TimeSpan.Zero;
-		///<summary>Asked at each start: after so long with nothing entered and no button it pauses itself, so that a microphone forgotten in the room is
-		///closed; zero for never.</summary>
-		public Func<TimeSpan> FuncIdleTime { get; set; }=() => TimeSpan.FromMinutes(DictationComputerSettings.DefaultPerioPauseMinutes);
-		///<summary>The user speaks: they use the program, as with a key or the mouse. On the window's thread.</summary>
-		public Action ActionActivity { get; set; }=() => { };
-		public TimeProvider TimeProvider { get; set; }=TimeProvider.System;
-		public Action<Action> ActionBackground { get; set; }=x => System.Threading.Tasks.Task.Run(x);
-		///<summary>Runs a result on the window's thread, later and in order (Control.BeginInvoke).</summary>
-		public Action<Action> ActionInvoke { get; set; }=x => x();
-		public Action<string> ActionLog { get; set; }=ApiLog.Write;
-		public PhraseCutterOptions Cutter { get; set; }=new PhraseCutterOptions();
-		public PhraseQueueOptions Queue { get; set; }=new PhraseQueueOptions();
 
 		public PerioVoiceOptions(IPerioVoiceChart perioVoiceChart,Func<IDictationRecorder> funcRecorder,
-			Func<SpokenPhrase,string,CancellationToken,PhraseAnswer> funcTranscribe)
+			Func<SpokenPhrase,string,CancellationToken,PhraseAnswer> funcTranscribe):base(funcRecorder,funcTranscribe)
 		{
 			Chart=perioVoiceChart;
-			FuncRecorder=funcRecorder;
-			FuncTranscribe=funcTranscribe;
 		}
 	}
 }

@@ -19,6 +19,7 @@ namespace OpenPmsDental {
 			Microphones microphones=new Microphones();
 			dictationSetupWindowData.FuncGetMicrophones=microphones.GetMicrophones;
 			dictationSetupWindowData.FuncMakeRecorder=() => new MicrophoneRecorder();
+			dictationSetupWindowData.FuncPickProcedureCode=PickProcedureCode;
 			if(actionSetupChanged!=null) {
 				dictationSetupWindowData.ActionSetupChanged=actionSetupChanged;
 			}
@@ -26,6 +27,12 @@ namespace OpenPmsDental {
 			dictationSetupWindowData.ButtonSource=dictationButtonSource??rawInputButtonsOwn;
 			FrmDictationSetup frmDictationSetup=new FrmDictationSetup(dictationSetupWindowData);
 			frmDictationSetup.ShowDialog();
+		}
+
+		private static long PickProcedureCode() {
+			using FormProcCodes formProcCodes=new FormProcCodes();
+			formProcCodes.IsSelectionMode=true;
+			return formProcCodes.ShowDialog()==System.Windows.Forms.DialogResult.OK ? formProcCodes.CodeNumSelected : 0;
 		}
 	}
 }

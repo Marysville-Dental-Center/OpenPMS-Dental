@@ -250,6 +250,14 @@ namespace OpenPmsDental {
 				return FindPerioChart(patNum);
 			}
 
+			public IObservationPlace? OpenObservations(long patNum) {
+				OpenPatientChart(patNum);
+				if(PatNumCur!=patNum || !_formOpenDental.controlChart.Visible) {
+					return null;//the user may not see the Chart, or stayed where they are
+				}
+				return _formOpenDental.controlChart.Observations_Open();
+			}
+
 			private static FormPerio? FindPerioChart(long patNum) {
 				return Application.OpenForms.OfType<FormPerio>().FirstOrDefault(x => x.PatNum==patNum && !x.IsDisposed && !x.Disposing);
 			}

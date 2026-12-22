@@ -533,7 +533,8 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		private DictationSender? MakeSender() {
 			return _options.Setup.Folder==null ? null
 				: new DictationSender(_options.Outbox,_options.Setup.Folder,_options.Client,_options.Setup.HasSpeakingProvider,_options.ActionLog) {
-					JobKind=_options.Setup.AreDraftsOn ? SpeechClient.KindTemplate : SpeechClient.KindNote };
+					JobKind=Target.Kind==DictationPlaceKind.Exam ? SpeechClient.KindConditions
+						: _options.Setup.AreDraftsOn ? SpeechClient.KindTemplate : SpeechClient.KindNote };
 		}
 
 		///<summary>Sends the recording held; dictationRecorder: stopped first, null when the recording ended before.</summary>

@@ -33,6 +33,8 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 		SeveralCodes,
 		///<summary>A filling whose surfaces were not said.</summary>
 		SurfacesNotSaid,
+		///<summary>Of a bridge whose material was not said (owner, 2026-12-22): asked, whatever the practice's buttons say.</summary>
+		MaterialNotSaid,
 	}
 
 	///<summary>The answer for one item.</summary>
@@ -98,6 +100,13 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 
 		public WorkCodeChoices Choices { get; private set; }
 
+		///<summary>The practice's code for findings, as it was read; "" for none.</summary>
+		public string FindingCode {
+			get {
+				return _findingCode;
+			}
+		}
+
 		public PracticeCodes PracticeCodes {
 			get {
 				return _practiceCodes;
@@ -144,14 +153,22 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 			if(workWord.Area==WorkArea.Surfaces && surfaces=="") {
 				return new WorkCode { Problem=WorkCodeProblem.SurfacesNotSaid };
 			}
+			if(workWord.IsCodeAsked) {
+				return new WorkCode { Problem=workWord.BridgeRole==BridgeRole.None ? WorkCodeProblem.NoCode : WorkCodeProblem.MaterialNotSaid };
+			}
 			string surfacesClaim=Tooth.IsValidDB(toothNum) ? Tooth.SurfTidyForClaims(surfaces,toothNum) : "";
 			string procCode=Choices.Find(new WorkFacts(workKey,toothNum,arch,surfacesClaim.Length));
 			ProcedureCode? procedureCode=_practiceCodes.GetCode(procCode);
 			if(procedureCode!=null && _practiceCodes.CanEnter(procedureCode.CodeNum)) {
 				return new WorkCode { CodeNum=procedureCode.CodeNum,Source=WorkCodeSource.SavedChoice };
 			}
-			if(workWord.Key==WorkWords.PONTIC || workWord.Key==WorkWords.RETAINER) {
-				willBeMissing=workWord.Key==WorkWords.PONTIC;//said, so not looked up
+			return GetFromSetup(workWord,toothNum,arch,surfacesClaim,willBeMissing,age);
+		}
+
+		///<summary>What the practice's AutoCodes and buttons decide, without its saved choices. surfaces: as they are counted for a claim.</summary>
+		internal WorkCode GetFromSetup(WorkWord workWord,string toothNum,string arch,string surfacesClaim,bool willBeMissing,int age) {
+			if(workWord.BridgeRole!=BridgeRole.None) {
+				willBeMissing=workWord.BridgeRole==BridgeRole.Pontic;//said, so not looked up
 			}
 			//For an arch the program's Auto Codes are asked with a tooth of it, as the Chart does.
 			string toothNumAuto=arch=="" ? toothNum : (arch=="U" ? "1" : "32");
@@ -207,11 +224,11 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 				.ConvertAll(x => x.CodeNum);
 		}
 
-		///<summary>The name is this kind of work's and nothing else; an AutoCode named for a bridge gives its pontics and retainers.</summary>
+		///<summary>The name is this kind of work's and nothing else; an AutoCode named for a bridge ("PFM Bridge") gives its pontics and retainers.</summary>
 		private static bool IsNamedFor(string? name,WorkWord workWord) {
 			WorkWord? workWordNamed=WorkWords.FindByName(name);
 			return workWordNamed!=null && (workWordNamed==workWord
-				|| (workWordNamed.Key==WorkWords.BRIDGE && (workWord.Key==WorkWords.PONTIC || workWord.Key==WorkWords.RETAINER)));
+				|| (workWordNamed.Area==WorkArea.Bridge && workWord.BridgeRole!=BridgeRole.None && workWordNamed.Material==workWord.Material));
 		}
 
 		///<summary>A quick button named for the kind ("Sealant"), or one for just these surfaces ("MO") under a label that names it ("Amalgam", "Post. Composite").</summary>

@@ -60,6 +60,9 @@ namespace OpenPmsDental {
 		}
 
 		private string GetBusyText() {
+			if(IsPerioUnderWay() || IsObservationsUnderWay()) {
+				return DictationTexts.FinishFirst;//one recorder at a time, also before any dictation was opened
+			}
 			if(_current==null) {
 				return "";
 			}
@@ -69,7 +72,8 @@ namespace OpenPmsDental {
 			if(_current.Window?.HasCorrectedText!=true) {
 				return "";
 			}
-			return _current.Flow.State==DictationFlowState.Ready ? DictationTexts.AddFirst : DictationTexts.CopyFirst;
+			string addFirst=_current.Flow.Target.Kind==DictationPlaceKind.Exam ? DictationTexts.AddFirstExam : DictationTexts.AddFirst;
+			return _current.Flow.State==DictationFlowState.Ready ? addFirst : DictationTexts.CopyFirst;
 		}
 
 		///<summary>Ends what the window holds without a question and closes it. A recording this ends is kept on this computer, and the tone says that it
@@ -121,8 +125,8 @@ namespace OpenPmsDental {
 		///<summary>SCRIBE-3: As Dictated, Summary and Filled Template of the texts to check, null while the practice has drafts off: the window is then as
 		///without them.</summary>
 		private DictationDrafts? MakeDrafts(DictationJobFlow dictationJobFlow) {
-			if(!_speechSetup!.AreDraftsOn) {
-				return null;
+			if(!_speechSetup!.AreDraftsOn || dictationJobFlow.Target.Kind==DictationPlaceKind.Exam) {
+				return null;//an exam is read into lines, not written into a note
 			}
 			long userNum=_userNum;
 			DictationTarget dictationTarget=dictationJobFlow.Target;
@@ -182,7 +186,8 @@ namespace OpenPmsDental {
 				Where=where=="" ? DictationTexts.GetWhere(DictationPlaceKind.Unknown,"","",DateTime.MinValue,CultureInfo.CurrentCulture) : where,
 				ListSpeakers=speechSetup.HasSpeakingProvider ? _parts.Records.GetSpeakers() : new List<KeyValuePair<long,string>>(),
 				CanAddToNote=canAddToNote,
-				FuncAddToNote=x => AddToNote(current,x),
+				IsForExam=dictationTarget.Kind==DictationPlaceKind.Exam,
+				FuncAddToNote=x => dictationTarget.Kind==DictationPlaceKind.Exam ? AddToList(current,x) : AddToNote(current,x),
 				ActionDictateAgain=() => DictateAgain(current),
 				Drafts=current.Drafts,
 				FuncPickTemplate=_desk.PickTemplate,
@@ -450,6 +455,14 @@ namespace OpenPmsDental {
 			}
 			DictationTarget dictationTarget=myDictationRow.Target;
 			DictationOpenAs dictationOpenAs=_parts.Records.GetOpenAs(dictationTarget);
+			if(dictationOpenAs==DictationOpenAs.ExamList) {
+				if(_desk.OpenObservations(dictationTarget.PatNum)?.PatNum!=dictationTarget.PatNum) {
+					_desk.ShowMessage(TextObservationsNotOpened);
+					return;
+				}
+				OpenWindow(dictationTarget,null,canAddToNote:true).Flow.OpenJob(myDictationRow.JobNum);
+				return;
+			}
 			_desk.OpenPatientChart(dictationTarget.PatNum);
 			//A dictation still waiting, or failed, needs no note yet; its text does.
 			if(dictationOpenAs==DictationOpenAs.ChartAndCopyText || myDictationRow.Job.State!=SpeechJobStates.Ready) {

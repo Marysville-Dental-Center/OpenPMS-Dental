@@ -166,6 +166,9 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 				}
 				AddNoteLine(result,item,procedure?.ProcNum??0);
 				ODException.SwallowAnyException(() => SecurityLogs.MakeLogEntry(EnumPermType.ProcEdit,observationItems.PatNum,GetLogText(item)));
+				if(item.IsMarkMissingToo) {
+					MarkMissingToo(item,observationItems.PatNum,result);
+				}
 				observationItems.SetSaved(item.Id);
 				result.CountSaved++;
 			}
@@ -173,6 +176,21 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 				Signalods.SetInvalid(InvalidType.BillingList);
 			}
 			return result;
+		}
+
+		///<summary>The implant or pontic is on the chart; its tooth, as Missing/Primary's button marks it.</summary>
+		private void MarkMissingToo(ObservationItem item,long patNum,ObservationSaveResult result) {
+			try {
+				ToothInitials.SetValue(patNum,item.ToothNum,ToothInitialType.Missing);
+				result.ListTeethMissing.Add(item.ToothNum);
+			}
+			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
+				ODException.SwallowAnyException(() => Logger.WriteLine("Marking a dictated tooth missing failed: "+ex.GetType().Name,"Dictation"));
+				result.ListWarningTexts.Add(GetPlace(item)+": "+Lans.g("Dictation","added, but the tooth could not be marked missing. Mark it in Missing/Primary."));
+				return;
+			}
+			ODException.SwallowAnyException(() => SecurityLogs.MakeLogEntry(EnumPermType.ProcEdit,patNum,GetPlace(item)+", "+Lans.g("Dictation","marked missing")+", "
+				+Lans.g("Dictation","entered from dictation.")));
 		}
 
 		///<summary>The line of the visit's note for a finding: "#19 O: watch nineteen, incipient caries on the occlusal". Of dictated treatment, what was said of it, or "".</summary>

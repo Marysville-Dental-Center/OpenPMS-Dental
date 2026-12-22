@@ -25,6 +25,7 @@ namespace OpenPmsDental {
 			_dictationHost=dictationHost;
 			_dictationRowPlace=new DictationRowPlace(this);
 			_dictationHost.AddPlace(_dictationRowPlace);
+			Observations_Start();
 			Disposed+=(sender,e) => _dictationHold?.Dispose();
 			_dictationHost.Changed+=() => {
 				if(!_dictationHost.IsShown) {

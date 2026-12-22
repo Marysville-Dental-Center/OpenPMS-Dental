@@ -228,40 +228,14 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 	public static class PerioPrompt {
 		private const string Words="Periodontal charting. Tooth, facial, buccal, lingual, palatal, distal, mesial. Calculus, bleeding, plaque, suppuration. Mobility, "
 			+"furcation, MGJ, recession, gingival margin, probing. Next tooth, skip, missing, undo, repeat, back, stop. Numbers 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15.";
-		///<summary>So many words in the prompt's own order are the prompt's, not the operator's.</summary>
-		private const int CountEcho=4;
 
 		public static string Get(ToothNumberingNomenclature numbering) {
-			switch(numbering) {
-				case ToothNumberingNomenclature.FDI:
-					return Words+" Teeth 11 to 48.";
-				case ToothNumberingNomenclature.Haderup:
-					return Words+" Teeth 8+ to +8, 8- to -8.";
-				case ToothNumberingNomenclature.Palmer:
-					return Words+" Teeth UR8 to UL8, LR8 to LL8.";
-				default:
-					return Words+" Teeth 1 to 32.";
-			}
+			return Words+" "+LivePrompt.GetTeeth(numbering);
 		}
 
 		///<summary>Whether the whole text is a piece of the prompt, of four words or more.</summary>
 		public static bool IsEcho(string text,string prompt) {
-			List<string> listWords=GetWords(text);
-			if(listWords.Count<CountEcho) {
-				return false;
-			}
-			List<string> listPrompt=GetWords(prompt);
-			for(int i=0;i+listWords.Count<=listPrompt.Count;i++) {
-				if(listPrompt.Skip(i).Take(listWords.Count).SequenceEqual(listWords,StringComparer.Ordinal)) {
-					return true;
-				}
-			}
-			return false;
-		}
-
-		private static List<string> GetWords(string text) {
-			string words=new string(text.ToLowerInvariant().Select(x => char.IsLetterOrDigit(x) ? x : ' ').ToArray());
-			return words.Split(new[] { ' ' },StringSplitOptions.RemoveEmptyEntries).ToList();
+			return LivePrompt.IsEcho(text,prompt);
 		}
 	}
 }

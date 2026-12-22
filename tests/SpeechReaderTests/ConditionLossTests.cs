@@ -108,6 +108,9 @@ namespace SpeechReaderTests {
 			if(hashSetMeant.Contains(described)) {
 				return false;
 			}
+			if(described.EndsWith(" Pontic",StringComparison.Ordinal) || described.EndsWith(" BridgeRetainer",StringComparison.Ordinal)) {
+				return !hashSetMeant.Any(x => x.StartsWith(described,StringComparison.Ordinal));//without its material it has no code: it always waits for a person
+			}
 			return isExact || !hashSetMeant.Any(x => x.StartsWith(described+" ",StringComparison.Ordinal));
 		}
 
@@ -225,6 +228,72 @@ namespace SpeechReaderTests {
 			Report("Run together",countRight,countDoubted,countMeant);
 			Assert.IsTrue(countRight>countMeant*8/10,"Most of it is still read: "+countRight+" of "+countMeant);
 		}
+
+		#region Bridges by material
+		///<summary>A bridge between two other statements, all of different teeth.</summary>
+		private static List<Said> CreateBridgeExam(Random random,ToothNumberingNomenclature numbering) {
+			string Say(int toothNum) {
+				List<string> listForms=SpokenDentalTests.GetForms(Tooth.Display(toothNum.ToString(CultureInfo.InvariantCulture),numbering),numbering);
+				return listForms[random.Next(listForms.Count)];
+			}
+			Said SayOther(int toothNum) {
+				string tooth=toothNum.ToString(CultureInfo.InvariantCulture);
+				switch(random.Next(5)) {
+					case 0:
+						return new Said { Text="existing crown on "+Say(toothNum),ListMeant=new List<string> { tooth+" Crown" } };
+					case 1:
+						return new Said { Text="zirconia crown on "+Say(toothNum),ListMeant=new List<string> { tooth+" CrownZirconia" } };
+					case 2:
+						return new Said { Text=Say(toothNum)+" is missing",ListMeant=new List<string> { "-"+tooth } };
+					case 3:
+						return new Said { Text="PFM crown on "+Say(toothNum),ListMeant=new List<string> { tooth+" CrownPfm" } };
+					default:
+						return new Said { Text="full gold crown on "+Say(toothNum),ListMeant=new List<string> { tooth+" CrownGold" } };
+				}
+			}
+			int first=new[] { 3,12,19,28 }[random.Next(4)];
+			(string said,string key)=new[] { ("PFM","Pfm"),("porcelain fused to metal","Pfm"),("ceramic","Ceramic"),("zirconia","Ceramic"),("full metal","Metal"),("gold","Metal"),("","") }[random.Next(7)];
+			string bridge=(random.Next(3)==0 ? "existing " : "")+(random.Next(2)==0 ? said+" three unit bridge" : (random.Next(2)==0 ? "three unit " : "")+said+" bridge").Trim().Replace("  "," ");
+			string teeth=random.Next(2)==0 ? " from "+Say(first)+" to "+Say(first+2)+" with pontic on "+Say(first+1) : " with abutments "+Say(first)+" and "+Say(first+2)+" and pontic "+Say(first+1);
+			Said saidBridge=new Said { Text=bridge+teeth,ListMeant=new List<string> { first+" BridgeRetainer"+key,(first+1)+" Pontic"+key,(first+2)+" BridgeRetainer"+key } };
+			List<int> listOthers=Enumerable.Range(1,32).Where(x => x<first || x>first+2).OrderBy(x => random.Next()).Take(2).ToList();
+			return new List<Said> { SayOther(listOthers[0]),saidBridge,SayOther(listOthers[1]) };
+		}
+
+		///<summary>The material belongs to the bridge or to the crown beside it, never to the other: cut anywhere, a phrase lost, talk between, run together.</summary>
+		[TestMethod]
+		public void BridgesByMaterial_NothingWrong() {
+			Random random=new Random(7);
+			int countRight=0;
+			int countDoubted=0;
+			int countMeant=0;
+			int countWhole=0;
+			for(int n=0;n<160;n++) {
+				ToothNumberingNomenclature numbering=(ToothNumberingNomenclature)(n%4);
+				List<Said> listSaids=CreateBridgeExam(random,numbering);
+				string whole=string.Join("|",listSaids.Select(x => x.Text));
+				countWhole+=ExamDictation.Of(whole,numbering).Items.Contains("Pontic",StringComparison.Ordinal) ? 1 : 0;
+				string[] arrayWords=string.Join(" ",listSaids.Select(x => x.Text)).Split(' ');
+				List<string> listTexts=new List<string> { whole,string.Join(" ",arrayWords) };
+				for(int i=1;i<arrayWords.Length;i++) {
+					string before=string.Join(" ",arrayWords.Take(i));
+					string after=string.Join(" ",arrayWords.Skip(i));
+					listTexts.Add(before+"|"+after);
+					listTexts.Add(before+"|"+_arrayTalk[i%_arrayTalk.Length]+"|"+after);
+					for(int j=i+1;j<arrayWords.Length;j+=3) {
+						string middle=string.Join(" ",arrayWords.Skip(i).Take(j-i));
+						string rest=string.Join(" ",arrayWords.Skip(j));
+						listTexts.AddRange(new[] { before+"|"+middle+"|"+rest,"(lost)|"+middle+"|"+rest,before+"|(lost)|"+rest,before+"|"+middle+"|(lost)" });
+					}
+				}
+				foreach(string text in listTexts) {
+					Check(ExamDictation.Of(text,numbering),listSaids,numbering+": "+text,ref countRight,ref countDoubted,ref countMeant,isExact:false);
+				}
+			}
+			Report("Bridges by material",countRight,countDoubted,countMeant);
+			Assert.IsTrue(countWhole>=150,"Said whole, bridges are read: "+countWhole+" of 160");
+		}
+		#endregion Bridges by material
 
 		///<summary>"Undo" after any phrase leaves what was there before that phrase.</summary>
 		[TestMethod]

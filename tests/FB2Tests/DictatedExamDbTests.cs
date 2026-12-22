@@ -22,22 +22,27 @@ using UnitTestsCore;
 namespace FB2Tests {
 	[TestClass]
 	public class DictatedExamDbTests {
-		private const string CODE_CROWN="Z8101";
+		internal const string CODE_CROWN="Z8101";
 		private const string CODE_ROOT_CANAL="Z8102";
 		private const string CODE_FILLING_ONE="Z8103";
-		private const string CODE_FILLING_TWO="Z8104";
+		internal const string CODE_FILLING_TWO="Z8104";
 		private const string CODE_DENTURE="Z8105";
 		private const string CODE_FINDING="Z8106";
 		private const string CODE_NIGHT_GUARD="Z8107";
-		private const string CODE_IMPLANT="Z8108";
+		internal const string CODE_IMPLANT="Z8108";
 		private const string CODE_VENEER="Z8109";
 		private const ToothNumberingNomenclature UNIVERSAL=ToothNumberingNomenclature.Universal;
 		///<summary>What differs between two entries of the same thing: their keys, the patient, the time, and the provider, who is compared on his own.</summary>
-		private static readonly string[] _arrayColumnsOwn={ "ProcNum","PatNum","DateTStamp","SecDateEntry","ProvNum" };
+		internal static readonly string[] _arrayColumnsOwn={ "ProcNum","PatNum","DateTStamp","SecDateEntry","ProvNum" };
 		private static bool _isSetUp;
 
 		[TestInitialize]
 		public void TestInitialize() {
+			SetUp();
+		}
+
+		///<summary>Also for the tests of the tab (ObservationsTabTests).</summary>
+		internal static void SetUp() {
 			Fb2Db.Begin();
 			if(_isSetUp) {
 				return;
@@ -79,7 +84,7 @@ namespace FB2Tests {
 			return ProcedureCodes.GetCodeNum(procCode);
 		}
 
-		private static long NewPatient(long provNum) {
+		internal static long NewPatient(long provNum) {
 			return PatientT.CreatePatient(lName:"Synthetic",fName:"Exam",priProvNum:provNum,birthDate:new DateTime(1980,1,1)).PatNum;
 		}
 
@@ -160,7 +165,7 @@ namespace FB2Tests {
 			Call(controlChart,"ProcButtonClicked",null,new ProcButtonQuick { CodeValue=procCode,Surf=surfaces });
 		}
 
-		private static void Select(ControlChart controlChart,params string[] arrayTeeth) {
+		internal static void Select(ControlChart controlChart,params string[] arrayTeeth) {
 			ToothChartRelay toothChartRelay=GetField<ToothChartRelay>(controlChart,"_toothChartRelay");
 			foreach(string toothNum in toothChartRelay.SelectedTeeth.ToList()) {
 				toothChartRelay.SetSelected(toothNum,false);
@@ -171,13 +176,13 @@ namespace FB2Tests {
 			CollectionAssert.AreEquivalent(arrayTeeth,toothChartRelay.SelectedTeeth.ToArray());
 		}
 
-		private static List<Dictionary<string,string>> GetRows(string table,long patNum,params string[] arrayColumnsOwn) {
+		internal static List<Dictionary<string,string>> GetRows(string table,long patNum,params string[] arrayColumnsOwn) {
 			DataTable dataTable=DataCore.GetTable("SELECT * FROM "+table+" WHERE PatNum="+POut.Long(patNum));
 			return dataTable.Rows.Cast<DataRow>().Select(x => dataTable.Columns.Cast<DataColumn>().Where(y => !arrayColumnsOwn.Contains(y.ColumnName))
 				.ToDictionary(y => y.ColumnName,y => x[y].ToString()!)).ToList();
 		}
 
-		private static string Key(Dictionary<string,string> dictRow) {
+		internal static string Key(Dictionary<string,string> dictRow) {
 			return string.Join("|",dictRow.OrderBy(x => x.Key,StringComparer.Ordinal).Select(x => x.Key+"="+x.Value));
 		}
 

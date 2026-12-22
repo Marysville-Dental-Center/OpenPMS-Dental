@@ -41,6 +41,8 @@ namespace OpenPmsDental {
 		///<summary>Set while the text box is being changed in code, so its TextChanged does not count as typing.</summary>
 		private bool _isFillingText;
 		private bool _isTextTyped;
+		///<summary>SCRIBE-2b: one tooth is picked, not several: a click picks it and lets go of the one before.</summary>
+		private readonly bool _isOneTooth;
 		private Label labelHint;
 		private Label labelTeeth;
 		private List<ToothCell> _listCells=new List<ToothCell>();
@@ -53,8 +55,9 @@ namespace OpenPmsDental {
 
 		#region Constructor
 		///<summary>toothNumbers and toothNumbersSlot are in the database's format. toothNumbersSlot is null for an image that is not in a mount.</summary>
-		public FormToothPicker(string toothNumbers,string toothNumbersSlot,ToothNumberingNomenclature toothNumberingNomenclature) {
+		public FormToothPicker(string toothNumbers,string toothNumbersSlot,ToothNumberingNomenclature toothNumberingNomenclature,bool isOneTooth=false) {
 			_toothNumberingNomenclature=toothNumberingNomenclature;
+			_isOneTooth=isOneTooth;
 			_hashSetSelected=ImageTeeth.SplitTeeth(toothNumbers);
 			BuildControls(isMountItem:toothNumbersSlot!=null);
 			if(toothNumbersSlot!=null){
@@ -86,6 +89,11 @@ namespace OpenPmsDental {
 
 		private void butOK_Click(object sender,EventArgs e) {
 			if(_isTextTyped && !ParseText()){
+				return;
+			}
+			if(_isOneTooth && _hashSetSelected.Count!=1){
+				labelHint.ForeColor=UiTheme.Danger;
+				labelHint.Text=Lan.g(this,"Choose one tooth.");
 				return;
 			}
 			ToothNumbers=ImageTeeth.JoinTeeth(_hashSetSelected);
@@ -193,6 +201,12 @@ namespace OpenPmsDental {
 		#region Methods - Private
 		///<summary>Sets every cell of the drag's row between the mouse-down cell and toothCell to the opposite of what the mouse-down cell was.</summary>
 		private void ApplyDrag(ToothCell toothCell){
+			if(_isOneTooth){
+				_hashSetSelected=new HashSet<string> { toothCell.ToothNum };
+				FillText();
+				chart.Invalidate();
+				return;
+			}
 			bool isSelecting=!_hashSetAtMouseDown.Contains(_toothCellMouseDown.ToothNum);
 			_hashSetSelected=new HashSet<string>(_hashSetAtMouseDown);
 			int colFrom=Math.Min(_toothCellMouseDown.Col,toothCell.Col);
@@ -224,7 +238,7 @@ namespace OpenPmsDental {
 			labelHint.Location=new Point(xLeft,UiGrid.PAD);
 			labelHint.Size=new Size(widthChart,20);
 			labelHint.Name="labelHint";
-			labelHint.Text="Click a tooth or drag along a row. The middle rows are the primary teeth.";
+			labelHint.Text=GetHint();
 			labelHint.TextAlign=ContentAlignment.MiddleLeft;
 			labelHint.ForeColor=UiTheme.TextSecondary;
 			Controls.Add(labelHint);
@@ -245,7 +259,7 @@ namespace OpenPmsDental {
 			string[] arrayTexts=new string[] { "UR","UA","UL","LL","LA","LR","Clear" };
 			int yQuick=chart.Bottom+UiGrid.SIBLING_GAP;//166
 			int widthQuick=(widthChart-6*UiGrid.ITEM_GAP)/7;//67
-			for(int i=0;i<arrayGroups.Length;i++){
+			for(int i=0;i<arrayGroups.Length && !_isOneTooth;i++){
 				UI.Button button=new UI.Button();
 				button.Location=new Point(xLeft+i*(widthQuick+UiGrid.ITEM_GAP),yQuick);
 				button.Size=new Size(i==arrayGroups.Length-1 ? xRight-(xLeft+i*(widthQuick+UiGrid.ITEM_GAP)) : widthQuick,UiGrid.FIELD_HEIGHT);
@@ -256,12 +270,12 @@ namespace OpenPmsDental {
 				button.Click+=butQuick_Click;
 				Controls.Add(button);
 			}
-			int yTeeth=yQuick+UiGrid.PITCH;//193
+			int yTeeth=_isOneTooth ? yQuick : yQuick+UiGrid.PITCH;//193
 			labelTeeth=new Label();
 			labelTeeth.Location=new Point(xLeft,yTeeth);
 			labelTeeth.Size=new Size(44,UiGrid.FIELD_HEIGHT);
 			labelTeeth.Name="labelTeeth";
-			labelTeeth.Text="Teeth";
+			labelTeeth.Text=_isOneTooth ? "Tooth" : "Teeth";
 			labelTeeth.TextAlign=ContentAlignment.MiddleRight;
 			Controls.Add(labelTeeth);
 			textTeeth=new System.Windows.Forms.TextBox();
@@ -308,7 +322,7 @@ namespace OpenPmsDental {
 			MinimizeBox=false;
 			MaximizeBox=false;
 			StartPosition=FormStartPosition.Manual;
-			Text="Teeth";
+			Text=_isOneTooth ? "Tooth" : "Teeth";
 			ResumeLayout(false);
 		}
 
@@ -337,7 +351,11 @@ namespace OpenPmsDental {
 			_isFillingText=false;
 			_isTextTyped=false;
 			labelHint.ForeColor=UiTheme.TextSecondary;
-			labelHint.Text=Lan.g(this,"Click a tooth or drag along a row. The middle rows are the primary teeth.");
+			labelHint.Text=Lan.g(this,GetHint());
+		}
+
+		private string GetHint(){
+			return _isOneTooth ? "Click the tooth. The middle rows are the primary teeth." : "Click a tooth or drag along a row. The middle rows are the primary teeth.";
 		}
 
 		private ToothCell HitTest(Point point){

@@ -25,6 +25,10 @@
   </ItemGroup>
   <ItemGroup>
     <!-- SCRIBE-1c: the group note tests' scratch database. -->
+    <!-- SCRIBE-2b: a made-up practice's procedure codes, for Setup > Dictation, Words. -->
+    <Compile Include="..\SpeechReaderTests\MadeUpPractice.cs">
+      <Link>MadeUpPractice.cs</Link>
+    </Compile>
     <Compile Include="..\GroupNoteTests\ScratchDb.cs">
       <Link>Shared\GroupNoteScratchDb.cs</Link>
     </Compile>

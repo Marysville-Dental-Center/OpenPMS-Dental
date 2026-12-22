@@ -25,7 +25,8 @@ namespace OpenPmsDental {
 		private const int _indexTabThisComputer=0;
 		private const int _indexTabDevices=1;
 		private const int _indexTabPractice=2;
-		private const int _indexTabComputer=3;
+		private const int _indexTabWords=3;
+		private const int _indexTabComputer=4;
 		private readonly DictationSetupWindowData _dictationSetupWindowData;
 		private readonly ApiSettingsTab _apiSettingsTab;
 		private readonly bool _canChangePractice;
@@ -75,6 +76,7 @@ namespace OpenPmsDental {
 			textVIntPerioPause.TextChanged+=(sender,e) => ShowComputerNote();
 			gridDevices.CellDoubleClick+=(sender,e) => butEditDevice_Click(sender,EventArgs.Empty);
 			gridAssistants.CellDoubleClick+=(sender,e) => butEditAssistant_Click(sender,EventArgs.Empty);
+			gridWords.CellDoubleClick+=(sender,e) => butEditWord_Click(sender,EventArgs.Empty);
 			_dispatcherTimerComputer.Tick+=dispatcherTimerComputer_Tick;
 			//The grid fits its columns to its width only when it has rows: an empty list, filled before its tab was laid out, is filled again.
 			gridDevices.SizeChanged+=(sender,e) => {
@@ -113,6 +115,7 @@ namespace OpenPmsDental {
 			gridAssistants.Columns.Add(new GridColumn("User",200));
 			gridAssistants.Columns.Add(new GridColumn("May review the dictations of",300) { IsWidthDynamic=true });
 			gridAssistants.EndUpdate();
+			ShowWords(null,"Reading your codes...");
 			ShowDevices(new DictationDevicesRead { Message="Asking the OpenPMS API..." });
 			ShowAssistants(new DictationAssistantsRead { Message="Asking the OpenPMS API..." });
 			ShowComputer(new DictationComputerRead { Message="Asking the OpenPMS API..." });
@@ -125,6 +128,7 @@ namespace OpenPmsDental {
 		private async void FrmDictationSetup_Shown(object? sender,EventArgs e) {
 			try {
 				await ReadThisComputerAsync();
+				await ReadWordsAsync();
 				if(_isClosed || _dictationSetupWindowData.Client==null) {
 					return;
 				}
@@ -147,7 +151,7 @@ namespace OpenPmsDental {
 				e.Cancel=true;
 				return;
 			}
-			if((_apiSettingsTab.HasChanges || IsThisComputerChanged())
+			if((_apiSettingsTab.HasChanges || IsThisComputerChanged() || _workCodeTable?.IsChangedByHand==true)
 				&& !MsgBox.Show(this,MsgBoxButtons.YesNo,"Close without saving the changed settings?"))
 			{
 				e.Cancel=true;
@@ -1010,6 +1014,7 @@ namespace OpenPmsDental {
 				button.IsEnabled=!_isBusy;
 			}
 			butSaveComputer.IsEnabled=!_isBusy && _isComputerLoaded;
+			SetWordsEnabled();
 		}
 
 		private void FrmDictationSetup_PreviewKeyDown(object sender,KeyEventArgs e) {
@@ -1032,6 +1037,12 @@ namespace OpenPmsDental {
 				(_indexTabPractice,butEditAssistant,Key.U,butEditAssistant_Click),
 				(_indexTabPractice,butRemoveAssistant,Key.R,butRemoveAssistant_Click),
 				(_indexTabPractice,butReloadAssistants,Key.I,butReloadAssistants_Click),
+				(_indexTabWords,butEditWord,Key.E,butEditWord_Click),
+				(_indexTabWords,butClearWord,Key.T,butClearWord_Click),
+				(_indexTabWords,butSaveWords,Key.S,butSaveWords_Click),
+				(_indexTabWords,butReloadWords,Key.L,butReloadWords_Click),
+				(_indexTabWords,butPickFinding,Key.P,butPickFinding_Click),
+				(_indexTabWords,butNoFinding,Key.N,butNoFinding_Click),
 				(_indexTabComputer,butRefreshComputer,Key.R,butRefreshComputer_Click),
 			};
 			foreach((int index,Button button,Key key,EventHandler handler) in arrayButtons) {
