@@ -19,6 +19,8 @@
     <Compile Include="..\ForkMigrationTests\TestDb.cs">
       <Link>TestDb.cs</Link>
     </Compile>
+    <!-- Drives a window without showing it, and without message boxes. -->
+    <Compile Include="..\Shared\BoxlessWindow.cs" Link="Shared\BoxlessWindow.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\CodeBase\xCodeBase.csproj" />

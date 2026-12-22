@@ -63,11 +63,11 @@ writer sends a signal.
 | T8 | `TreatPlans.Delete` (:314) | Edit Treatment Plan, Delete | row | none | none |
 | T9 | `SetOtherActiveTPsToInactive` (`DI/TreatPlans.cs:591-608`) | T6/T7 after Make Active | rows | none | none |
 | T10 | Changed columns (`Forms/FormTreatPlanEdit.cs:228`) | Edit saved plan, Save | row | section 3.5 | section 3.5 |
-| T11 | `TreatPlans.Delete` (:193) after its rows (P5) | Edit saved plan, Delete | row | `TreatPlanEdit` at `DateTP` | section 3.5 |
+| T11 | `TreatPlans.Delete` (:193) after its rows (P5) | Edit saved plan, Delete | row | `TreatPlanEdit` at `DateTP`; not while signed | section 3.5 |
 | T12 | Changed columns (`Forms/FormTPsign.cs:496`) | Sign TP, Save | row | `TreatPlanSign` at `DateTP` | section 3.6 |
 | T13 | Changed columns for `DocNum` (:519) | Sign TP, Save, after the PDF | row | same | same line |
 | T14 | Insert in `CreateArchivedTreatPlan` (`DI/TreatPlans.cs:163`) | Save TP (`Modules/ControlTreat.cs:2296`) | row | none | none |
-| T15 | Changed columns for `Note` (`Modules/ControlTreat.cs:2971`) | leaving the note box, the module or the patient; Add Procs | row | none | none |
+| T15 | Changed columns for `Note` (`Modules/ControlTreat.cs:2971`) | leaving the note box, the module or the patient; Add Procs | row | saved plan: `TreatPlanEdit` at `DateTP`, not while signed; else none | saved plan, note changed: `TreatPlanEdit`, `Edit TP: <DateTP, short date>`; else none |
 | T16 | `UpdateNotes` (`DI/TreatPlans.cs:634`) | Preferences, Treatment Plan General (S15) | SQL, many | the window's | none |
 | T17 | Insert (`DI/ProcAddHelper.cs:449`) | Add Procs, when there is no Active plan | row | `ChartModule` | none for the plan |
 | T18 | Insert (`Business/Db Multi Table/ChartModules.cs:2055`) | charting a procedure, when there is no Active plan | row | M-B's | none for the plan |
@@ -150,9 +150,11 @@ first".
 
 - Opening checks `TreatPlanEdit` at the plan's `DateTP` (the permission has a date limit; a plan without a date passes when no limit is set, `Security.cs:239-267`). Without it
   all is read-only; with `TreatPlanSign` at `DateTP` the **heading alone** may be changed and saved.
-- **Signed** means `Signature!=""`, the patient's box only (bug 6). Then Save, the responsible party, the document's Detach and every text are locked and Clear Signature shows.
-  It empties, in memory, both signatures, both typed names, both dates and `SigIsTopaz`, and unlocks the fields; Save writes it. `DocNum` stays. **Delete is not locked**
-  (question 3).
+- **Signed** means `Signature` or `SignaturePractice` is not empty: the patient's box or the practice's (bug 6; `TreatPlanSigning.IsSigned`). Then Save, the responsible party, the document's Detach and every text are locked and Clear Signature shows.
+  It empties, in memory, both signatures, both typed names, both dates and `SigIsTopaz`, and unlocks the fields; Save writes it. `DocNum` stays. Priorities, rows and the
+  module's note are locked with it. Signing is not: the patient can still sign a plan the practice signed first.
+- **Delete of a signed plan** is refused with nothing deleted: "Clear the signature first." Cleared in the window but not saved yet: "The signature is cleared when you save. Save
+  first, then delete the plan." Signed or cleared elsewhere while the window was open: Save's message.
 - Presenter: the picker shows only with `TreatPlanPresenterEdit`; it lists users of the current clinic or not restricted to one; "none" is allowed (0).
 - Save's checks, in order: "Header name cannot be empty."; "Please fix data entry errors first." (the date); "Please enter a date first."
 - Save writes what changed of: `DateTP`, `Heading`, `Note`, `ResponsParty`, `DocNum`, `UserNumPresenter`, the signature fields. It refuses when the plan
@@ -320,7 +322,7 @@ procedure of a multi-visit group (the program deletes it and mends the group), a
 | `signTreatPlan` | served, not enough | 5.4 |
 | `createTreatPlan` | specified, not served | S2. Needs `ProcNums`, `MakeActive`; `TPType` as sent. Permission: 5.2 |
 | `updateTreatPlan` | specified, not served | S6, S10. Needs `ClearSignatures`. Permission and signed rule: 5.2 |
-| `deleteTreatPlan` | specified, not served | S3, S7. 409 for an Active plan: "Cannot delete active treatment plan." |
+| `deleteTreatPlan` | specified, not served | S3, S7. 409 for an Active plan: "Cannot delete active treatment plan."; for a saved plan that is signed, by the patient or the practice: "Clear the signature first." |
 | `updateProcTP`, `deleteProcTP` | specified, not served | S8 |
 | `createProcTP`, `createTreatPlanAttach`, `updateTreatPlanAttach`, `deleteTreatPlanAttach` | specified, not served | Not needed by the program; see below |
 | `synchronizeTreatPlans` | **missing** | S1 |
@@ -533,10 +535,12 @@ bugs twice, but they do need to be fixed in the end").
    nothing once the patient has signed.
 6. **Signed by the practice alone is not signed** (`Forms/FormTreatPlanEdit.cs:66`, `Modules/ControlTreat.cs:536, 1236, 1730`): such a plan can be edited, which makes its
    signature invalid, and Clear Signature does not show.
-   **Decided** (question 2 of section 10): locked like one the patient signed. It stays in the windows after the move, so it is changed in the program.
+   **Fixed** ([RULES-B](../port-notes/RULES-B.md), B5; question 2 of section 10): locked like one the patient signed, in the edit window, the row window, the priorities and the note box. The "Signed" column, the
+   patient's PDF on Print and E-mail, and the refusal to sign a plan again go by the patient's signature, as before: the patient must be able to sign after the practice.
 7. **The note of a saved plan needs no permission** (`Modules/ControlTreat.cs:2962`): the module's note box writes an unsigned saved plan without `TreatPlanEdit`, its date limit
    or a log line; the edit window needs all three.
-   **Decided** (question 2 of section 10): the note needs `TreatPlanEdit`. Changed in the program, as 6.
+   **Fixed** ([RULES-B](../port-notes/RULES-B.md), B6; question 2 of section 10): the note of a saved plan needs `TreatPlanEdit` at the plan's `DateTP`; without it the box is read only, and `TreatPlans.UpdateNote`
+   refuses too. A changed note is logged `TreatPlanEdit`, `Edit TP: <DateTP, short date>`. Active and inactive plans' notes need no permission, as before.
 8. **Update Fees does more than it asks** (`Modules/ControlTreat.cs:2169, 2195`): the question names this treatment plan; the loop takes every planned procedure of the patient.
    **Fixed**: the question's words: "Update the fees and insurance estimates of all this patient's treatment planned procedures, on every current treatment plan, to the current
    fees?" It does what it did.
@@ -577,7 +581,7 @@ bugs twice, but they do need to be fixed in the end").
 In the service: `signTreatPlan` signs a declined plan; a plan signed again keeps the old PDF; the line-end forms are missing; ties are rounded to even; "Estimated as of" for past
 appointments (5.3, 5.4).
 
-6 and 7 are decided (question 2); 9 and 18 are the API's; the others are fixed.
+9 and 18 are the API's; the others are fixed.
 
 ## 10. Questions for the owner
 
@@ -587,9 +591,9 @@ appointments (5.3, 5.4).
    only those do it, so the website goes on offering the options the patient did not choose at the desk. Recommended: yes, one rule for the patient's signature wherever it is
    made.
 2. **Should a plan that only the practice has signed be locked like one the patient signed, and should the note of a saved plan need the Treatment Plan Edit permission?**
-   Recommended: yes to both.
+   Recommended: yes to both. **Built** in the program ([RULES-B](../port-notes/RULES-B.md), B5 and B6).
 3. **May a signed plan be deleted?** Today anyone with Treatment Plan Edit, within its date limit, can. Recommended: refuse until the signature is cleared, so it takes two
-   deliberate steps and leaves two log lines.
+   deliberate steps and leaves two log lines. **Built** in the program ([RULES-B](../port-notes/RULES-B.md), B7).
 4. **Should changes to active and inactive plans be logged?** Today creating, editing, activating and deleting them leaves no trace. Recommended: yes, one line each under
    Treatment Plan Edit; who may do it stays as today.
 

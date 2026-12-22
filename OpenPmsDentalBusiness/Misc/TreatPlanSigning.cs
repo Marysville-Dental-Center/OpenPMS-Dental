@@ -25,6 +25,32 @@ namespace OpenPmsDentalBusiness {
 	}
 
 	public static class TreatPlanSigning {
+		///<summary>True when the patient or the practice signed the plan: then it is locked until the signature is cleared (RULES-B, B5,
+		///docs/specs/inventory-answers.md).</summary>
+		public static bool IsSigned(TreatPlan treatPlan) {
+			return !string.IsNullOrEmpty(treatPlan.Signature) || !string.IsNullOrEmpty(treatPlan.SignaturePractice);
+		}
+
+		///<summary>Why Delete of Edit Treatment Plan stops before anything is deleted, or "". treatPlanOld is the plan as the window read it, treatPlanWindow
+		///as the user left it: a signature cleared in the window is still stored until the plan is saved (RULES-B, B7).</summary>
+		public static string GetDeleteProblem(TreatPlan treatPlanOld,TreatPlan treatPlanWindow) {
+			string message=TreatPlans.GetSaveProblem(treatPlanOld);
+			if(message!="" || !IsSigned(treatPlanOld)) {
+				return message;
+			}
+			if(IsSigned(treatPlanWindow)) {
+				return Lans.g("TreatPlans","Clear the signature first.");
+			}
+			return Lans.g("TreatPlans","The signature is cleared when you save. Save first, then delete the plan.");
+		}
+
+		///<summary>True when the module's note box may not change the note of this plan: a saved plan that is signed, or that the user may not edit
+		///(TreatPlanEdit with its date limit). The note of an active or inactive plan needs no permission.</summary>
+		public static bool IsNoteLocked(TreatPlan treatPlan) {
+			return treatPlan.TPStatus==TreatPlanStatus.Saved
+				&& (IsSigned(treatPlan) || !Security.IsAuthorized(EnumPermType.TreatPlanEdit,treatPlan.DateTP,true));
+		}
+
 		///<summary>Why this save is refused, or "": a typed name changed, and a signature the user did not make again is from a signature pad this
 		///computer cannot read, so it could not follow the name and would become invalid.</summary>
 		public static string GetProblem(TreatPlan treatPlan,TreatPlanSignBox signBoxPatient,TreatPlanSignBox signBoxPractice) {

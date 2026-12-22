@@ -16,6 +16,7 @@ using OpenPmsDental;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.UI;
+using OpenPmsDentalTests;
 using UnitTestsCore;
 
 namespace BPROCTests {
@@ -163,18 +164,50 @@ namespace BPROCTests {
 		[TestMethod]
 		public void EditSavedPlan_FromAnOldCopy_KeepsTheSignatureStoredSince() {
 			TreatPlan treatPlanModule=NewSavedPlan();
-			Sign(treatPlanModule,null,"Dr. Example");//the practice's alone does not lock the window (question 2 of the document)
+			Sign(treatPlanModule,null,"Dr. Example");
 			WindowRig.Run(() => {
 				using FormTreatPlanEdit formTreatPlanEdit=new FormTreatPlanEdit(treatPlanModule);
 				Assert.AreNotEqual(IntPtr.Zero,formTreatPlanEdit.Handle);
 				WindowRig.Call(formTreatPlanEdit,"FormTreatPlanEdit_Load");
+				Assert.IsFalse(WindowRig.Get<Control>(formTreatPlanEdit,"butSave").Enabled,"The practice's alone locks the window too (RULES-B, B5).");
 				WindowRig.Get<Control>(formTreatPlanEdit,"textHeading").Text="Option B";
-				WindowRig.Call(formTreatPlanEdit,"butSave_Click");
+				WindowRig.Call(formTreatPlanEdit,"butSave_Click");//even so: the window read the plan again, so the signature is not written over
 			});
 			TreatPlan treatPlanDb=TreatPlans.GetOne(treatPlanModule.TreatPlanNum);
 			Assert.AreEqual("Option B",treatPlanDb.Heading);
 			Assert.AreNotEqual("",treatPlanDb.SignaturePractice);
 			Assert.AreEqual(_dateSigned,treatPlanDb.DateTPracticeSigned);
+		}
+
+		///<summary>RULES-B, B5 and B7 (docs/specs/inventory-answers.md): signed by either party the plan is locked, and it takes Clear Signature, Save and
+		///then Delete.</summary>
+		[TestMethod]
+		public void EditSavedPlan_SignedByEither_IsLocked_AndDeletedOnlyAfterClearing() {
+			foreach(bool isPractice in new[] { false,true }) {
+				TreatPlan treatPlan=isPractice ? NewSavedPlan(null,"Dr. Example") : NewSavedPlan("Jane Sample");
+				BoxStop Edit(params string[] arrayMethods) {
+					return BoxlessWindow.Run(() => {
+						using FormTreatPlanEdit formTreatPlanEdit=new FormTreatPlanEdit(treatPlan);
+						Assert.AreNotEqual(IntPtr.Zero,formTreatPlanEdit.Handle);
+						WindowRig.Call(formTreatPlanEdit,"FormTreatPlanEdit_Load");
+						bool isSigned=TreatPlanSigning.IsSigned(TreatPlans.GetOne(treatPlan.TreatPlanNum));
+						Assert.AreEqual(!isSigned,WindowRig.Get<Control>(formTreatPlanEdit,"butSave").Enabled);
+						Assert.AreEqual(isSigned,WindowRig.Get<TextBoxBase>(formTreatPlanEdit,"textNote").ReadOnly);
+						Assert.AreEqual(isSigned,WindowRig.Get<Control>(formTreatPlanEdit,"butSigClear").Enabled);
+						foreach(string method in arrayMethods) {
+							WindowRig.Call(formTreatPlanEdit,method);
+						}
+					});
+				}
+				Assert.AreEqual(BoxStop.OtherBox,Edit("butDelete_Click"));
+				Assert.AreEqual(BoxStop.OtherBox,Edit("butSigClear_Click","butDelete_Click"));
+				Assert.AreEqual(1,ProcTPs.RefreshForTP(treatPlan.TreatPlanNum).Count,"Nor a row.");
+				Assert.IsNotNull(TreatPlans.GetOne(treatPlan.TreatPlanNum));
+				Assert.AreEqual(BoxStop.None,Edit("butSigClear_Click","butSave_Click"));
+				Assert.IsFalse(TreatPlanSigning.IsSigned(TreatPlans.GetOne(treatPlan.TreatPlanNum)));
+				Assert.AreEqual(BoxStop.None,Edit("butDelete_Click"));
+				Assert.IsNull(TreatPlans.GetOne(treatPlan.TreatPlanNum));
+			}
 		}
 
 		///<summary>Plans 5: signed while Edit Treatment Plan was open.</summary>

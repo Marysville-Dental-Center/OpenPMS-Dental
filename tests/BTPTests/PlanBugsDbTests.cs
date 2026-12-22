@@ -9,6 +9,7 @@ using System.Linq;
 using CodeBase;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalTests;
 using UnitTestsCore;
 
 namespace BTPTests {
@@ -33,19 +34,92 @@ namespace BTPTests {
 		public void UpdateNote_NeverChangesASignedPlan_AndWritesTheNoteAlone() {
 			Patient patient=NewPatient("Note");
 			TreatPlan treatPlan=TreatPlanT.CreateTreatPlan(patient.PatNum,"Option A",treatPlanStatus:TreatPlanStatus.Saved,note:"First.");
-			TreatPlan treatPlanPractice=treatPlan.Copy();
-			treatPlanPractice.SignaturePractice="synthetic";
-			TreatPlans.Update(treatPlanPractice);
-			Assert.IsTrue(TreatPlans.UpdateNote(treatPlan.TreatPlanNum,"Second."));
+			TreatPlan treatPlanHeading=treatPlan.Copy();
+			treatPlanHeading.Heading="Option B";
+			TreatPlans.Update(treatPlanHeading);
+			Assert.AreEqual("",TreatPlans.UpdateNote(treatPlan.TreatPlanNum,"Second."));
 			TreatPlan treatPlanDb=TreatPlans.GetOne(treatPlan.TreatPlanNum);
 			Assert.AreEqual("Second.",treatPlanDb.Note);
-			Assert.AreEqual("synthetic",treatPlanDb.SignaturePractice);
-			treatPlanDb.Signature="synthetic";
-			TreatPlans.Update(treatPlanDb);
-			Assert.IsFalse(TreatPlans.UpdateNote(treatPlan.TreatPlanNum,"Third."));
-			treatPlanDb=TreatPlans.GetOne(treatPlan.TreatPlanNum);
-			Assert.AreEqual("Second.",treatPlanDb.Note);
-			Assert.AreEqual("synthetic",treatPlanDb.Signature);
+			Assert.AreEqual("Option B",treatPlanDb.Heading);
+			foreach(bool isPractice in new[] { false,true }) {//RULES-B, B5: the practice's signature alone locks the plan too
+				treatPlanDb.Signature=isPractice ? "" : "synthetic";
+				treatPlanDb.SignaturePractice=isPractice ? "synthetic" : "";
+				TreatPlans.Update(treatPlanDb);
+				StringAssert.Contains(TreatPlans.UpdateNote(treatPlan.TreatPlanNum,"Third."),"was signed");
+				treatPlanDb=TreatPlans.GetOne(treatPlan.TreatPlanNum);
+				Assert.AreEqual("Second.",treatPlanDb.Note);
+				Assert.AreEqual(isPractice ? "" : "synthetic",treatPlanDb.Signature);
+			}
+		}
+
+		private static string GetPlanLogs(Patient patient) {
+			return DataCore.GetScalar("SELECT IFNULL(GROUP_CONCAT(LogText ORDER BY SecurityLogNum SEPARATOR ';'),'') FROM securitylog WHERE PermType="
+				+(int)EnumPermType.TreatPlanEdit+" AND PatNum="+patient.PatNum);
+		}
+
+		///<summary>RULES-B, B6 (docs/specs/inventory-answers.md): the note of a saved plan needs TreatPlanEdit, with its date limit, and is logged.</summary>
+		[TestMethod]
+		public void UpdateNote_OfASavedPlan_NeedsTreatPlanEdit_AndIsLogged() {
+			Patient patient=NewPatient("NotePerm");
+			TreatPlan treatPlan=TreatPlanT.CreateTreatPlan(patient.PatNum,"Option A",treatPlanStatus:TreatPlanStatus.Saved,note:"First.");
+			TreatPlan treatPlanActive=TreatPlanT.CreateTreatPlan(patient.PatNum,"Active Treatment Plan",treatPlanStatus:TreatPlanStatus.Active,note:"First.");
+			void SetDate(DateTime date) {
+				TreatPlan treatPlanNew=TreatPlans.GetOne(treatPlan.TreatPlanNum);
+				treatPlanNew.DateTP=date;
+				TreatPlans.Update(treatPlanNew);
+				treatPlan=TreatPlans.GetOne(treatPlan.TreatPlanNum);
+			}
+			SetDate(DateTime.Today);
+			using(TestUser testUser=new TestUser(EnumPermType.TPModule)) {
+				Assert.IsTrue(TreatPlanSigning.IsNoteLocked(treatPlan),"The box is read only.");
+				StringAssert.Contains(TreatPlans.UpdateNote(treatPlan.TreatPlanNum,"Second."),GroupPermissions.GetDesc(EnumPermType.TreatPlanEdit));
+				Assert.IsFalse(TreatPlanSigning.IsNoteLocked(treatPlanActive),"An active plan's needs no permission.");
+				Assert.AreEqual("",TreatPlans.UpdateNote(treatPlanActive.TreatPlanNum,"Second."));
+			}
+			Assert.AreEqual("First.",TreatPlans.GetOne(treatPlan.TreatPlanNum).Note);
+			Assert.AreEqual("Second.",TreatPlans.GetOne(treatPlanActive.TreatPlanNum).Note);
+			Assert.AreEqual("",GetPlanLogs(patient));
+			using(TestUser testUser=new TestUser().Grant(EnumPermType.TreatPlanEdit,daysNewer:5)) {
+				Assert.IsFalse(TreatPlanSigning.IsNoteLocked(treatPlan));
+				Assert.AreEqual("",TreatPlans.UpdateNote(treatPlan.TreatPlanNum,"Second."));
+				Assert.AreEqual("",TreatPlans.UpdateNote(treatPlan.TreatPlanNum,"Second."));//typed and typed back: nothing changed, nothing logged
+				Assert.AreEqual("Edit TP: "+DateTime.Today.ToShortDateString(),GetPlanLogs(patient),"As the edit window logs it, once.");
+				SetDate(DateTime.Today.AddDays(-30));
+				Assert.IsTrue(TreatPlanSigning.IsNoteLocked(treatPlan),"Past the permission's days.");
+				Assert.AreNotEqual("",TreatPlans.UpdateNote(treatPlan.TreatPlanNum,"Third."));
+			}
+			Assert.AreEqual("Second.",TreatPlans.GetOne(treatPlan.TreatPlanNum).Note);
+		}
+
+		///<summary>RULES-B, B7: a plan signed by either party is not deleted, nor any of its rows.</summary>
+		[TestMethod]
+		public void DeleteSaved_ASignedPlan_IsRefused() {
+			Patient patient=NewPatient("Delete");
+			TreatPlan treatPlan=TreatPlanT.CreateTreatPlan(patient.PatNum,"Option A",treatPlanStatus:TreatPlanStatus.Saved);
+			treatPlan=TreatPlans.GetOne(treatPlan.TreatPlanNum);
+			ProcTPs.InsertOrUpdate(new ProcTP { TreatPlanNum=treatPlan.TreatPlanNum,PatNum=patient.PatNum,Descript="Crown",ProcCode="Z7201",ToothNumTP="",Surf="",
+				Prognosis="",Dx="",ProcAbbr="" },true);
+			foreach(bool isPractice in new[] { false,true }) {
+				TreatPlan treatPlanSigned=treatPlan.Copy();//signed after the caller read it
+				treatPlanSigned.Signature=isPractice ? "" : "synthetic";
+				treatPlanSigned.SignaturePractice=isPractice ? "synthetic" : "";
+				Assert.IsTrue(TreatPlanSigning.IsSigned(treatPlanSigned));
+				TreatPlans.Update(treatPlanSigned);
+				Assert.AreEqual("Clear the signature first.",TreatPlans.DeleteSaved(treatPlan));
+				StringAssert.Contains(TreatPlanSigning.GetDeleteProblem(treatPlan,treatPlan),"was signed","Signed while the window was open.");
+				Assert.AreEqual("Clear the signature first.",TreatPlanSigning.GetDeleteProblem(treatPlanSigned,treatPlanSigned));
+				StringAssert.Contains(TreatPlanSigning.GetDeleteProblem(treatPlanSigned,treatPlan),"Save first","Cleared in the window, not saved yet.");
+				Assert.IsNotNull(TreatPlans.GetOne(treatPlan.TreatPlanNum));
+				Assert.AreEqual(1,ProcTPs.RefreshForTP(treatPlan.TreatPlanNum).Count);
+			}
+			Assert.AreEqual("",GetPlanLogs(patient));
+			Assert.IsFalse(TreatPlanSigning.IsSigned(treatPlan));
+			TreatPlans.Update(treatPlan);
+			Assert.AreEqual("",TreatPlanSigning.GetDeleteProblem(treatPlan,treatPlan));
+			Assert.AreEqual("",TreatPlans.DeleteSaved(treatPlan));
+			Assert.IsNull(TreatPlans.GetOne(treatPlan.TreatPlanNum));
+			Assert.AreEqual(0,ProcTPs.RefreshForTP(treatPlan.TreatPlanNum).Count);
+			Assert.AreEqual("Delete TP: "+treatPlan.DateTP.ToShortDateString(),GetPlanLogs(patient));
 		}
 
 		[TestMethod]

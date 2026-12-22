@@ -533,7 +533,7 @@ namespace OpenPmsDental{
 			if(isChangingTP) {
 				_treatPlanSelected=treatPlan;//Update to new selection.
 			}
-			if((treatPlan!=null && treatPlan.Signature!="")//disable changing priorities for signed TPs
+			if((treatPlan!=null && TreatPlanSigning.IsSigned(treatPlan))//disable changing priorities for signed TPs
 				|| PatientCur==null ||_listTreatPlans.Count<1)//disable if the patient has no TPs
 			{
 				listSetPr.Enabled=false; 
@@ -1232,10 +1232,7 @@ namespace OpenPmsDental{
 			//any other TP
 			ProcTP procTP=(ProcTP)gridMain.ListGridRows[e.Row].Tag;
 			DateTime dateTP=_listTreatPlans[gridPlans.SelectedIndices[0]].DateTP;
-			bool isSigned=false;
-			if(_listTreatPlans[gridPlans.SelectedIndices[0]].Signature!="") {
-				isSigned=true;
-			}
+			bool isSigned=TreatPlanSigning.IsSigned(_listTreatPlans[gridPlans.SelectedIndices[0]]);
 			using FormProcTPEdit formProcTPEdit=new FormProcTPEdit(procTP,dateTP,isSigned);
 			formProcTPEdit.ShowDialog();
 			if(formProcTPEdit.DialogResult==DialogResult.Cancel){
@@ -1704,9 +1701,8 @@ namespace OpenPmsDental{
 			//Change the note
 			textNote.Text=_listTreatPlans[gridPlans.SelectedIndices[0]].Note;
 			HasNoteChanged=false;
-			//If the TP is saved and signed or unassigned and inactive, set the note to read only.
-			if((_listTreatPlans[gridPlans.SelectedIndices[0]].TPStatus==TreatPlanStatus.Saved 
-					&& _listTreatPlans[gridPlans.SelectedIndices[0]].Signature!="") 
+			//If the TP is saved and signed (or may not be edited by the user), or unassigned and inactive, set the note to read only.
+			if(TreatPlanSigning.IsNoteLocked(_listTreatPlans[gridPlans.SelectedIndices[0]])
 				|| (_listTreatPlans[gridPlans.SelectedIndices[0]].TPStatus==TreatPlanStatus.Inactive 
 					&& _listTreatPlans[gridPlans.SelectedIndices[0]].Heading==Lan.g(this,"Unassigned"))) 
 			{
@@ -1726,9 +1722,7 @@ namespace OpenPmsDental{
             }
             textNote.Text=_listTreatPlans[gridPlans.SelectedIndices[0]].Note;
             HasNoteChanged=false;
-            if(_listTreatPlans[gridPlans.SelectedIndices[0]].TPStatus==TreatPlanStatus.Saved
-                    && _listTreatPlans[gridPlans.SelectedIndices[0]].Signature!="")
-            {
+            if(TreatPlanSigning.IsNoteLocked(_listTreatPlans[gridPlans.SelectedIndices[0]])) {
                     textNote.ReadOnly=true;
             }
             else if(_listTreatPlans[gridPlans.SelectedIndices[0]].TPStatus==TreatPlanStatus.Inactive
@@ -2986,8 +2980,9 @@ namespace OpenPmsDental{
 			HasNoteChanged=false;//first: the message below can make the box lose the focus again
 			TreatPlan treatPlan=_listTreatPlans[gridPlans.SelectedIndices[0]];
 			string note=PIn.String(textNote.Text);
-			if(!TreatPlans.UpdateNote(treatPlan.TreatPlanNum,note)) {
-				MsgBox.Show(this,"This treatment plan was signed while its note was open here, so the note was not changed.");
+			string messageProblem=TreatPlans.UpdateNote(treatPlan.TreatPlanNum,note);
+			if(messageProblem!="") {
+				MessageBox.Show(this,messageProblem);
 				return;
 			}
 			treatPlan.Note=note;

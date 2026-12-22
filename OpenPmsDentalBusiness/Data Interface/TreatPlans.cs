@@ -122,24 +122,33 @@ namespace OpenPmsDentalBusiness{
 			Crud.TreatPlanCrud.Update(treatPlan);
 		}
 
-		///<summary>Stores the note alone, and only while a saved plan is not signed: a note changed after signing makes the signature invalid. Reads the
-		///plan again for it, since the patient may have signed on a tablet or the website after the caller read it. False when it was signed, and then
-		///nothing is written.</summary>
-		public static bool UpdateNote(long treatPlanNum,string note) {
+		///<summary>Stores the note alone. The note of a saved plan needs TreatPlanEdit with its date limit, is logged as the edit window logs it, and is
+		///stored only while the plan is not signed: a note changed after signing makes the signature invalid. Reads the plan again for it, since the
+		///patient may have signed on a tablet or the website after the caller read it. Returns why nothing was written, or "".</summary>
+		public static string UpdateNote(long treatPlanNum,string note) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetBool(MethodBase.GetCurrentMethod(),treatPlanNum,note);
+				return Meth.GetString(MethodBase.GetCurrentMethod(),treatPlanNum,note);
 			}
 			TreatPlan treatPlanOld=Crud.TreatPlanCrud.SelectOne(treatPlanNum);
-			if(treatPlanOld==null) {
-				return true;//deleted meanwhile, for example the audit's "Unassigned" plan: no note to keep
+			if(treatPlanOld==null || treatPlanOld.Note==note) {
+				return "";//deleted meanwhile, for example the audit's "Unassigned" plan: no note to keep
 			}
-			if(treatPlanOld.TPStatus==TreatPlanStatus.Saved && treatPlanOld.Signature!="") {
-				return false;
+			if(treatPlanOld.TPStatus==TreatPlanStatus.Saved) {
+				if(TreatPlanSigning.IsSigned(treatPlanOld)) {
+					return Lans.g("ControlTreat","This treatment plan was signed while its note was open here, so the note was not changed.");
+				}
+				if(!Security.IsAuthorized(EnumPermType.TreatPlanEdit,treatPlanOld.DateTP,true)) {
+					return Lans.g("ControlTreat","The note was not changed. Changing the note of a saved treatment plan needs the permission")+" "
+						+GroupPermissions.GetDesc(EnumPermType.TreatPlanEdit)+".";
+				}
 			}
 			TreatPlan treatPlan=treatPlanOld.Copy();
 			treatPlan.Note=note;
 			Update(treatPlan,treatPlanOld);
-			return true;
+			if(treatPlanOld.TPStatus==TreatPlanStatus.Saved) {
+				SecurityLogs.MakeLogEntry(EnumPermType.TreatPlanEdit,treatPlanOld.PatNum,"Edit TP: "+treatPlanOld.DateTP.ToShortDateString());
+			}
+			return "";
 		}
 
 		///<summary>Why what a window changed on a saved plan cannot be stored, or "": the plan was deleted, or its signatures changed since the window read
@@ -176,6 +185,20 @@ namespace OpenPmsDentalBusiness{
 			}
 			treatPlan.SecUserNumEntry=Security.CurUser.UserNum;
 			return Crud.TreatPlanCrud.Insert(treatPlan);
+		}
+
+		///<summary>Deletes a saved plan with its rows and logs it. A signed one, by the patient or the practice, is not deleted: its signature is cleared
+		///and saved first. Returns why nothing was deleted, or "". Surround with try/catch, as Delete.</summary>
+		public static string DeleteSaved(TreatPlan treatPlan) {
+			Meth.NoCheckMiddleTierRole();
+			TreatPlan treatPlanDb=GetOne(treatPlan.TreatPlanNum);//as it is now: it may have been signed since the caller read it
+			if(treatPlanDb!=null && TreatPlanSigning.IsSigned(treatPlanDb)) {
+				return Lans.g("TreatPlans","Clear the signature first.");
+			}
+			ProcTPs.DeleteForTP(treatPlan.TreatPlanNum);
+			Delete(treatPlan);
+			SecurityLogs.MakeLogEntry(EnumPermType.TreatPlanEdit,treatPlan.PatNum,"Delete TP: "+treatPlan.DateTP.ToShortDateString());
+			return "";
 		}
 
 		///<summary>Dependencies checked first and throws an exception if any found. So surround by try catch</summary>

@@ -72,7 +72,7 @@ namespace OpenPmsDental{
 			if(_treatPlan.ResponsParty!=0){
 				textResponsParty.Text=Patients.GetLim(_treatPlan.ResponsParty).GetNameLF();
 			}
-			if(_treatPlan.Signature!="") { //Per Nathan 01 OCT 2015: In addition to invalidating signature (old behavior) we will also block editing signed TPs.
+			if(TreatPlanSigning.IsSigned(_treatPlan)) { //By the patient or the practice (RULES-B, B5). Per Nathan 01 OCT 2015: In addition to invalidating signature (old behavior) we will also block editing signed TPs.
 				butSave.Enabled=false;
 				textHeading.ReadOnly=true;
 				textDateTP.ReadOnly=true;
@@ -197,15 +197,19 @@ namespace OpenPmsDental{
 			//	DialogResult=DialogResult.Cancel;
 			//	return;
 			//}
-			ProcTPs.DeleteForTP(_treatPlan.TreatPlanNum);
-			try{
-				TreatPlans.Delete(_treatPlan);
+			string messageProblem=TreatPlanSigning.GetDeleteProblem(_treatPlanOld,_treatPlan);
+			if(messageProblem=="") {
+				try{
+					messageProblem=TreatPlans.DeleteSaved(_treatPlanOld);
+				}
+				catch(ApplicationException ex){
+					messageProblem=ex.Message;
+				}
 			}
-			catch(ApplicationException ex){
-				MessageBox.Show(ex.Message);
+			if(messageProblem!="") {
+				MessageBox.Show(this,messageProblem);
 				return;
 			}
-			SecurityLogs.MakeLogEntry(EnumPermType.TreatPlanEdit,_treatPlan.PatNum,"Delete TP: "+_treatPlan.DateTP.ToShortDateString());
 			DialogResult=DialogResult.OK;
 		}
 
