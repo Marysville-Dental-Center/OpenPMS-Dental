@@ -3304,6 +3304,8 @@ owns it exactly as before, with its own connections. Changing it is refused whil
 area still switches with its release, with no setting (CLAUDE.md, the rule's line changed in the same commit). The owner's practice will keep
 the setting off ([claims-move-program.md](../specs/claims-move-program.md)).
 
+**Narrowed on 2026-12-22** to sending alone: [Legacy Open Dental claims is for sending only](#legacy-open-dental-claims-is-for-sending-only-2026-12-22).
+
 ## CH-AUTO: the work list, the attachment prompt, its images and payers (2026-12-16)
 
 The owner answered the four questions of the program's clearinghouse automation design on 2026-12-16 (relayed by the clearinghouse
@@ -3650,3 +3652,12 @@ One question had no recommendation: a patient whose primary plan is a PPO never 
 
 T codes and Delete T Codes stay in the product, for trying the program without a CDT license (owner, 2026-12-22, given in the API implementation's session and passed on from there: "still worthwhile for the OpenPMS to
 have it for trail purposes", trail read as trial). The API builds `clearTCodes` with the procedures area.
+
+## Legacy Open Dental claims is for sending only (2026-12-22)
+
+Procedures, appointments, treatment plans and insurance setup write claims and their estimates with each save. Asked whether, at a practice with Legacy Open Dental claims on, those areas should stay in the
+program too, so that claims have one writer there, the owner answered: **"no. Just lagacy sending claims stay in the program. Everything else go to API"**.
+
+What it means: the setting decides only who sends claims. On, the program sends them through its own connections. Everything else goes to the OpenPMS API at every practice, whatever the setting: those four areas,
+and the rest of the claims work, which since 2026-12-16 stayed in the program with the setting on. So claims have one writer everywhere, the API. How it is reached, and what belongs to sending:
+[legacy-claims-sending.md](../specs/legacy-claims-sending.md).

@@ -27,6 +27,9 @@ recompute estimates where they call `ComputeEstimates` today. With the switch tr
 **requestEligibility**, which takes the batch number and builds, sends and records the 270 and its answer (G29, CLAIMS-MOVE-11); the 270
 window's note goes through **updateEtransNote** (CLAIMS-MOVE-10) and its Delete through **deleteEligibilityRequest** (G29, CLAIMS-MOVE-11).
 
+**To change** (owner, 2026-12-22): Legacy Open Dental claims will decide only who sends; with it on, the rest of the claims work goes to the API too ([legacy-claims-sending.md](legacy-claims-sending.md)). This document
+describes the released program.
+
 ## 2. The settings
 
 Two settings of the program, kept in its own settings table `forksetting` ([fork-settings-table.md](fork-settings-table.md)), read by the

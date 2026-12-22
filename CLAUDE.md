@@ -30,7 +30,8 @@ Rules for every session in this repository. They override defaults. Owner decisi
   session builds it (no Rust toolchain here).
 - **An area moved to the API switches with its release** (owner, 2026-12-05): the release that routes an area through the OpenPMS API routes
   it on every computer, with no setting or switch; the area then needs the API (no direct database mode at a practice). Claims alone have
-  one setting, Legacy Open Dental claims (owner, 2026-12-16): on, the program keeps its own claims code and connections; off, the API owns them.
+  one setting, Legacy Open Dental claims (owner, 2026-12-16 and 2026-12-22): on, the program sends claims through its own connections; all
+  other claims work, and every other area, is the API's whatever the setting ([legacy-claims-sending.md](docs/specs/legacy-claims-sending.md)).
 - **Periodic work runs in the OpenPMS API** (owner, 2026-12-12): a task that runs on a schedule (a sync, a batch, statements, an export) is a
   job of the API's workflow, never run by the program on a practice computer; this replaces the one-workstation runner (O-11, net10-plan).
 - **Native UI.** A visual opens in an ordinary standalone window (minimise, maximise, close); no special modes or flows unless the owner asks.

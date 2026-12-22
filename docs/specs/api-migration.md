@@ -39,7 +39,8 @@ Those of the common rules and the API mode's design; what they mean here:
   makes every check before its first statement, holds a lock for the record, writes in the program's order, and is safe to repeat after a failure (Idempotency-Key). A window's
   save is never split into a chain of calls that can stop half way.
 - **A list saved whole is one operation.** Where the program saves a list by comparing old and new (`Crud.Sync`, 55 calls), the API replaces the list in one call with If-Match, never row by row.
-- **No setting per area** (owner, 2026-12-05): an area switches with its release. Claims alone have one.
+- **No setting per area** (owner, 2026-12-05): an area switches with its release. Claims alone have one, for who sends them
+  ([legacy-claims-sending.md](legacy-claims-sending.md)): it is built before the first group that writes estimates is switched on.
 - **While two areas of one save have not both moved**, the save makes the API's call first and its own writes after it, and says what was not saved; the design of the second area
   replaces both with one operation.
 - **The API writes the security log** of what it does, as the program words it, and checks the permission; the program only hides what a user cannot do.
