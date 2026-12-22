@@ -156,9 +156,10 @@ namespace OpenPmsDental {
 			AnswerFirst=view.Line?.AnswerFirst??PerioVoiceAnswer.None;
 			AnswerSecond=view.Line?.AnswerSecond??PerioVoiceAnswer.None;
 			float heightLine=view.Line==null ? 0 : MeasureWrapped(g,view.Line.Text,width,13*scale*factorText,true).Height+heightButton+6*scale;
-			if(view.Notice!="") {
+			string notice=view.Notice!="" ? view.Notice : view.ExamText;
+			if(notice!="") {
 				float heightNotice=Math.Max(17*scale*factorText,bottom-y-heightLine);
-				y+=AddWrapped(g,view.Notice,left,y,width,heightNotice,13*scale*factorText,true,EnumUiColor.Danger)+3*scale;
+				y+=AddWrapped(g,notice,left,y,width,heightNotice,13*scale*factorText,true,view.Notice!="" ? EnumUiColor.Danger : EnumUiColor.Text)+3*scale;
 			}
 			if(view.Line!=null) {
 				y+=AddWrapped(g,view.Line.Text,left,y,width,Math.Max(17*scale,bottom-y-heightButton-4*scale),13*scale*factorText,true,EnumUiColor.Text)+4*scale;

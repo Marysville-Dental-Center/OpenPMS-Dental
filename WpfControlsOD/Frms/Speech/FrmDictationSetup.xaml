@@ -24,14 +24,17 @@
 						</Border>
 						<ui:Label x:Name="labelTest" Width="590" Height="36" Margin="112,98,0,0" Text="" IsWrap="True" />
 					</ui:GroupBox>
-					<ui:GroupBox x:Name="groupKey" Width="720" Height="120" Margin="8,162,0,0" Text="Tones and shortcut key of this computer">
+					<ui:GroupBox x:Name="groupKey" Width="720" Height="142" Margin="8,162,0,0" Text="Tones, shortcut key and voice perio of this computer">
 						<ui:CheckBox x:Name="checkTones" Width="590" Height="18" Margin="112,22,0,0" Text="Play a tone when a worn button starts or ends a dictation, or cannot start it" CheckAlign="MiddleLeft" Click="checkTones_Click" />
 						<ui:Label x:Name="labelShortcut" Width="100" Height="23" Margin="6,48,0,0" Text="Shortcut key" HAlign="Right" VAlign="Center" />
 						<ui:TextBox x:Name="textShortcut" Width="160" Height="23" Margin="112,48,0,0" ReadOnly="True" />
 						<ui:Button x:Name="butClearShortcut" Width="75" Height="24" Margin="280,48,0,0" Text="C_lear" Click="butClearShortcut_Click" />
 						<ui:Label x:Name="labelShortcutNote" Width="590" Height="36" Margin="112,75,0,0" Text="" IsWrap="True" />
+						<ui:Label x:Name="labelPerioPause" Width="158" Height="20" Margin="112,113,0,0" Text="Voice perio pauses itself after" VAlign="Center" />
+						<ui:TextVInt x:Name="textVIntPerioPause" Width="50" Height="20" Margin="272,113,0,0" MinVal="0" MaxVal="60" />
+						<ui:Label x:Name="labelPerioPauseUnit" Width="370" Height="20" Margin="326,113,0,0" Text="minutes without a reading (1 to 60, or 0 for never)" VAlign="Center" />
 					</ui:GroupBox>
-					<ui:GroupBox x:Name="groupUser" Width="720" Height="122" Margin="8,290,0,0" Text="How you dictate on the screen (your own choice, on every computer)">
+					<ui:GroupBox x:Name="groupUser" Width="720" Height="122" Margin="8,312,0,0" Text="How you dictate on the screen (your own choice, on every computer)">
 						<ui:RadioButton x:Name="radioPress" Width="590" Height="18" Margin="112,22,0,0" Text="Press Dictate to start, and again to stop" CheckAlign="MiddleLeft" Click="radioHold_Click" />
 						<ui:RadioButton x:Name="radioHold" Width="590" Height="18" Margin="112,46,0,0" Text="Hold Dictate down while you speak" CheckAlign="MiddleLeft" Click="radioHold_Click" />
 						<ui:Label x:Name="labelShowFirst" Width="100" Height="23" Margin="6,70,0,0" Text="Show first" HAlign="Right" VAlign="Center" />

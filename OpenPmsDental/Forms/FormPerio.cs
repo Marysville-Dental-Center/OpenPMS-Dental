@@ -75,7 +75,7 @@ namespace OpenPmsDental{
 		private void CreateNewPerioChart() {
 			_perioExam=new PerioExam();
 			_perioExam.PatNum=_patient.PatNum;
-			_perioExam.ExamDate=DateTime.Today;
+			_perioExam.ExamDate=FuncToday().Date;
 			_perioExam.ProvNum=Security.CurUser.ProvNum;
 			if(_perioExam.ProvNum==0) {//No provider attached to logged in user.
 				_perioExam.ProvNum=_patient.SecProv;//Typically hygienist
@@ -927,6 +927,11 @@ namespace OpenPmsDental{
 			if(!Security.IsAuthorized(EnumPermType.PerioEdit,MiscData.GetNowDateTime())){
 				return;
 			}
+			AddExam();
+		}
+
+		///<summary>What Add does, once the permission is there.</summary>
+		private void AddExam() {
 			if(gridODExam.GetSelectedIndex()!=-1){
 				contrPerio.SaveCurExam(_perioExam);
 			}

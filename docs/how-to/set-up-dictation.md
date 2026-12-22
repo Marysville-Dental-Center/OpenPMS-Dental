@@ -67,11 +67,13 @@ On each computer staff dictate at:
    whether the microphone is good enough: under 16,000 Hz more words are misheard. Nothing is sent, and the recording is deleted.
 2. For a key that does the same as **Dictate**, click **Shortcut key** and press it: a letter or digit with Ctrl and Shift, or F13 to F24,
    which a foot pedal can send.
-3. Choose whether you press **Dictate** to start and again to stop, or hold it down while you speak. This is your own choice and follows you
+3. **Voice perio pauses itself after ... minutes without a reading**: how long [charting perio by voice](chart-perio-by-voice.md) goes on listening
+   when nothing is charted, 1 to 60 minutes; 0 for never.
+4. Choose whether you press **Dictate** to start and again to stop, or hold it down while you speak. This is your own choice and follows you
    to every computer; the rest belongs to the computer.
-4. **Show first** is what you see when a dictation is ready to check: As Dictated, Summary or Filled Template. It can be chosen once the practice
+5. **Show first** is what you see when a dictation is ready to check: As Dictated, Summary or Filled Template. It can be chosen once the practice
    has drafts on (step 6), and is your own too.
-5. Click **Save**.
+6. Click **Save**.
 
 ## 5. Add what each provider wears
 

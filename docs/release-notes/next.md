@@ -34,7 +34,8 @@ the program sends, and when, in the [privacy statement](../privacy.md).
 - **Chart perio by voice** ([how-to](../how-to/chart-perio-by-voice.md)): with dictation on, **Start Voice Charting** in the Perio Chart takes the place of the
   microphone button. Call the readings out, with bleeding, recession, mobility, furcation and "skip", and they go in as you speak, read by the practice's own
   transcription computer. The panel shows in large where the next readings go, and what was heard; when a phrase was not caught, nothing more is
-  entered until the tooth and side are said or a cell is clicked. A worn microphone's **Perio** button opens the chart and starts it. The window's own speech
+  entered until the tooth and side are said or a cell is clicked. A worn microphone's **Perio** button opens the chart, adds today's exam when there is none, and
+  starts it. It pauses itself after 5 minutes without a reading, or the minutes set for the computer in Setup > Dictation. The window's own speech
   recognition stays, for practices without dictation and for when the transcription computer is off. It needs an OpenPMS API that serves live phrases.
 - **A summary of a dictation, or an auto note filled from it** ([how-to](../how-to/dictate-a-note.md#a-summary-or-an-auto-note-filled-in)): the Dictation window's new
   list **Show** has As Dictated, Summary and Filled Template. A draft is made by the practice's OpenPMS API with a language model when the user asks for it; what was

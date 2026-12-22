@@ -106,6 +106,36 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
+		public void PerioPause_IsShownTypedAndSaved_WithinItsBounds() {
+			WpfGalleryKit.RunSta(() => {
+				SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(Dispatcher.CurrentDispatcher));
+				DictationSetupWindowData dictationSetupWindowData=MakeData(canChange:false);//anyone may set their computer
+				DictationComputerSettings? dictationComputerSettingsSaved=null;
+				dictationSetupWindowData.ActionSaveComputer=x => dictationComputerSettingsSaved=x;
+				FrmDictationSetup frmDictationSetup=new FrmDictationSetup(dictationSetupWindowData);
+				WpfGalleryKit.RaiseLoad(frmDictationSetup);
+				frmDictationSetup.ShowThisComputer(new DictationComputerSettings { ShortcutKey="F13" },MakeMicrophones(),isHoldToTalk:false);
+				WpfControls.UI.TextVInt textVInt=Field<WpfControls.UI.TextVInt>(frmDictationSetup,"textVIntPerioPause");
+				WpfControls.UI.Label labelNote=Field<WpfControls.UI.Label>(frmDictationSetup,"labelComputerNote");
+				Assert.AreEqual("5",textVInt.Text);
+				Assert.AreEqual("",labelNote.Text);
+				foreach((string text,bool isValid) in new[] { ("",false),("61",false),("-1",false),("five",false),("0",true),("1",true),("60",true),("12",true) }) {
+					textVInt.Text=text;
+					Assert.AreEqual(isValid,textVInt.IsValid(),text);
+					Assert.AreEqual("Changed. Press Save to keep it.",labelNote.Text,text);
+				}
+				Call(frmDictationSetup,"butSaveComputer_Click");
+				PumpUntil(() => labelNote.Text=="Saved.");
+				Assert.AreEqual(12,dictationComputerSettingsSaved!.PerioPauseMinutes);
+				Assert.AreEqual("F13",dictationComputerSettingsSaved.ShortcutKey);
+			});
+		}
+
+		private static void Call(FrmDictationSetup frmDictationSetup,string name) {
+			typeof(FrmDictationSetup).GetMethod(name,BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(frmDictationSetup,new object?[] { null,EventArgs.Empty });
+		}
+
+		[TestMethod]
 		public void PressTheButton_ClosesWithTheFirstPress_AndPutsTheDevicesBack() {
 			WpfGalleryKit.RunSta(() => {
 				FakeButtonSource fakeButtonSource=new FakeButtonSource();
@@ -515,6 +545,7 @@ namespace OpenPmsApi.Tests {
 			switch(state) {
 				case "changed":
 					frmDictationSetup.TakeShortcut(System.Windows.Forms.Keys.Control|System.Windows.Forms.Keys.Shift|System.Windows.Forms.Keys.D);
+					Field<WpfControls.UI.TextVInt>(frmDictationSetup,"textVIntPerioPause").Text="0";
 					break;
 				case "testing":
 					frmDictationSetup.ShowTesting(0.12f,TimeSpan.FromSeconds(2.2));

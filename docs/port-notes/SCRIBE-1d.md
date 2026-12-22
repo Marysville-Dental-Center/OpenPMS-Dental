@@ -8,7 +8,7 @@ the buttons). How-to: [set-up-dictation.md](../how-to/set-up-dictation.md).
 
 | Part | Where |
 |---|---|
-| This computer's microphone, shortcut key and tones; the user's press or hold; which keys can be the shortcut (`DictationShortcut`) | `OpenPmsDentalBusiness/Api/Speech/DictationComputerSettings.cs` |
+| This computer's microphone, shortcut key, tones and, since [SCRIBE-5b](SCRIBE-5b.md), voice perio's pause; the user's press or hold; which keys can be the shortcut (`DictationShortcut`) | `OpenPmsDentalBusiness/Api/Speech/DictationComputerSettings.cs` |
 | Reading and saving each part of the API, each on its own (`DictationSetupClient`) | `DictationSetupLogic.cs`, the same folder |
 | Every text of the window, and the API's refusals in staff words | `DictationSetupTexts.cs` |
 | Test: five seconds, read back, the file deleted | `DictationMicrophoneTest.cs` |

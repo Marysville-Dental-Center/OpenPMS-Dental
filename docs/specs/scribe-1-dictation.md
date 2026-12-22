@@ -168,20 +168,21 @@ Dictating a note is never refused for these: the recording waits. A state never 
   Dictation window.
 - **Rules** (`DictationButtons`, no window, a table of tests): start, end, and switch; Pause, Undo, Back and Next Tooth only for the mode
   under way; microphone and buttons of different providers: refused; no patient: refused; a window in the way: refused with its title.
-- **Two short tones**, started and ended, and a third for "not started", through the program's sound output; a setting per computer turns
+- **Two short tones**, started and ended, a third for "not started", and since SCRIBE-5b a fourth for a Perio Chart started in an exam the button
+  added ([scribe-structured-entry.md](scribe-structured-entry.md), section 3), through the program's sound output; a setting per computer turns
   them off.
 - **Built:** the actions Note and, since SCRIBE-5b ([port note](../port-notes/SCRIBE-5b.md)), Perio with Undo, Back, Next Tooth and Pause. Observations and
   Treatment can be assigned, and say "not in this version" until their packages.
 
 ## 8. Setup > Dictation
 
-Built: [port note SCRIBE-1d](../port-notes/SCRIBE-1d.md). One window with tabs **This Computer** (microphone, Test, shortcut key, tones, press or
-hold), **Providers' Devices** (the devices with provider and buttons; **Add Buttons**: "Press the button"; **Add Microphone**: one of those
+Built: [port note SCRIBE-1d](../port-notes/SCRIBE-1d.md). One window with tabs **This Computer** (microphone, Test, shortcut key, tones, after how
+many minutes voice perio pauses itself, press or hold), **Providers' Devices** (the devices with provider and buttons; **Add Buttons**: "Press the button"; **Add Microphone**: one of those
 connected), **Practice** (the settings catalog's Speech part, drawn as the other parts are, with dictation on or off and its folder first,
 and who may review for whom) and **Transcription Computer** (the state, what it runs on, with a warning when that is the CPU ("Working
 without the graphics card: much slower"), its model and version, jobs waiting, the oldest).
 
-- The microphone, shortcut and tones are kept on the computer (`dictation.xml` in the Windows user's local application data); press-or-hold is
+- The microphone, shortcut, tones and voice perio's pause are kept on the computer (`dictation.xml` in the Windows user's local application data); press-or-hold is
   the user's own on every computer, a row for each user in the program's settings table.
 - Opening it needs no permission. Practice and Providers' Devices need Security Admin, as the API asks: without it they are read only.
 - **Test** records 5 seconds, shows the level and the device's own sample rate, and plays them back; nothing is sent.

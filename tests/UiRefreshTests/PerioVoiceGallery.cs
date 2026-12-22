@@ -10,6 +10,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using System.Threading;
 using System.Windows.Forms;
@@ -96,7 +97,19 @@ namespace UiRefreshTests {
 				stage.Say(form,"tooth 14 facial 3 2 3");
 				stage.PassTime(form,6);
 			}),
+			("17-worn-button-added-the-exam",(stage,form) => {
+				form.FuncToday=() => _dateToday.AddDays(1);
+				stage.StartWorn(form);
+				DeleteExam(form);
+			}),
 		};
+
+		///<summary>The next picture is of the exams as they were.</summary>
+		private static void DeleteExam(FormPerio formPerio) {
+			PerioExam perioExam=PerioExams.Refresh(formPerio.PatNum).Last();
+			Assert.AreEqual(_dateToday.AddDays(1),perioExam.ExamDate.Date);
+			PerioExams.Delete(perioExam);
+		}
 
 		[TestMethod]
 		public void Gallery_PerioChart_ByVoice() {

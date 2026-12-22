@@ -78,6 +78,9 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public Action<string,Action> ActionSpeak { get; set; }=(x,actionDone) => actionDone();
 		///<summary>How long the tone at MicrophoneOpened plays; zero without one.</summary>
 		public Func<TimeSpan> FuncToneTime { get; set; }=() => TimeSpan.Zero;
+		///<summary>Asked at each start: after so long with nothing entered and no button it pauses itself, so that a microphone forgotten in the room is
+		///closed; zero for never.</summary>
+		public Func<TimeSpan> FuncIdleTime { get; set; }=() => TimeSpan.FromMinutes(DictationComputerSettings.DefaultPerioPauseMinutes);
 		///<summary>The user speaks: they use the program, as with a key or the mouse. On the window's thread.</summary>
 		public Action ActionActivity { get; set; }=() => { };
 		public TimeProvider TimeProvider { get; set; }=TimeProvider.System;

@@ -13,7 +13,7 @@ namespace DictationTests {
 		[TestMethod]
 		public void Tones_AreShort_SoftAtTheirEnds_AndDiffer() {
 			DictationTone[] dictationTones=((DictationTone[])Enum.GetValues(typeof(DictationTone))).Where(x => x!=DictationTone.None).ToArray();
-			Assert.AreEqual(3,dictationTones.Length);
+			Assert.AreEqual(4,dictationTones.Length);
 			foreach(DictationTone dictationTone in dictationTones) {
 				short[] samples=DictationTones.GetSamples(dictationTone);
 				Assert.IsTrue(samples.Length<DictationTones.SampleRate*0.4,dictationTone+" is too long.");
@@ -25,7 +25,12 @@ namespace DictationTests {
 					Assert.IsTrue(Math.Abs(samples[i]-samples[i-1])<2000,dictationTone+" clicks at "+i);
 				}
 			}
-			Assert.IsFalse(DictationTones.GetSamples(DictationTone.Started).SequenceEqual(DictationTones.GetSamples(DictationTone.Ended)));
+			for(int i=0;i<dictationTones.Length;i++) {
+				for(int j=i+1;j<dictationTones.Length;j++) {
+					Assert.IsFalse(DictationTones.GetSamples(dictationTones[i]).SequenceEqual(DictationTones.GetSamples(dictationTones[j])),dictationTones[i]+" and "
+						+dictationTones[j]+" are the same.");
+				}
+			}
 		}
 	}
 }

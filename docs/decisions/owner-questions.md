@@ -3464,6 +3464,14 @@ Asked as cards once the perio speech reader was built ([port note SCRIBE-5](../p
   tooth; found by the loss tests): "Allow it, highlight the spot (Recommended)", not all three readings required.
 - **The pictures of voice charting in the Perio Chart** (G-SCRIBE-5B): "approve". The pictures shown are rows of approved.tsv.
 
+Asked as cards once voice charting was in the Perio Chart ([port note SCRIBE-5b](../port-notes/SCRIBE-5b.md)):
+
+- **The worn Perio button is pressed and the patient has no perio exam for today yet:** "Add today's exam by itself (Recommended)". On the screen, Start
+  Voice Charting on an older exam still asks which exam is meant.
+- **A short beep when a perio phrase isn't entered,** for someone not watching the screen (the microphone may hear it and miss the next words):
+  "No beep".
+- **After how long without a reading voice perio pauses itself:** "5 minutes (Recommended)"; a setting of each computer, 1 to 60 minutes or never.
+
 ## AUTONOTE-PROCS: the Completed Procedures prompt (2026-12-21)
 
 The request: "I want you to add another feature into "Available Prompts" in the Auto Note setup. I want one Prompt that is linked to the

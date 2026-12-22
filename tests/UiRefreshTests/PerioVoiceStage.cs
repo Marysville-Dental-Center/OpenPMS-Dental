@@ -72,6 +72,19 @@ namespace UiRefreshTests {
 			Pump(() => GetSession(formPerio).State!=PerioVoiceState.Starting && (GetSession(formPerio).IsOn || !Host.IsPerioOn(formPerio)));
 		}
 
+		///<summary>As the host does for the worn Perio button, once the chart is open.</summary>
+		public void PressWorn(FormPerio formPerio) {
+			string problem=Host.StartPerio(formPerio,1,canAddExam:true);
+			if(problem!="") {
+				((IPerioVoicePlace)formPerio).Notice(problem);
+			}
+		}
+
+		public void StartWorn(FormPerio formPerio) {
+			PressWorn(formPerio);
+			Pump(() => GetSession(formPerio).State!=PerioVoiceState.Starting && (GetSession(formPerio).IsOn || !Host.IsPerioOn(formPerio)));
+		}
+
 		public static PerioVoiceSession GetSession(FormPerio formPerio) {
 			return ((IPerioVoicePlace)formPerio).Session;
 		}

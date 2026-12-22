@@ -131,6 +131,7 @@ namespace SpeechReaderTests {
 		public int CountEnded { get; private set; }
 		public int CountOpened { get; private set; }
 		public TimeSpan ToneTime { get; set; }
+		public TimeSpan IdleTime { get; set; }=TimeSpan.FromMinutes(5);
 
 		public int CountAsked => Volatile.Read(ref _countAsked);
 
@@ -152,7 +153,7 @@ namespace SpeechReaderTests {
 						}
 					});
 				},
-				ActionInvoke=_queueWindow.Enqueue,ActionActivity=() => CountActivity++,FuncToneTime=() => ToneTime,
+				ActionInvoke=_queueWindow.Enqueue,ActionActivity=() => CountActivity++,FuncToneTime=() => ToneTime,FuncIdleTime=() => IdleTime,
 				FuncReadTranscriber=() => Transcriber,
 				ActionSpeak=(text,actionDone) => {
 					ListSpoken.Add(text);

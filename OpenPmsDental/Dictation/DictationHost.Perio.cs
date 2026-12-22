@@ -26,6 +26,8 @@ namespace OpenPmsDental {
 		private long _provNumAsked;
 		private bool _isPerioFound;
 		private bool _isPerioHeard;
+		///<summary>Today's exam was added for this start, and no tone has said so yet.</summary>
+		private bool _isPerioExamAdded;
 		///<summary>Once voice charting was there it stays for the sign-in (U8).</summary>
 		private bool _isPerioShown;
 
@@ -50,6 +52,7 @@ namespace OpenPmsDental {
 				ActionSpeak=(text,actionDone) => _parts.ActionSay(text,() => _parts.ActionInvoke(actionDone)),
 				ActionActivity=NoteActivity,TimeProvider=_parts.TimeProvider,ActionBackground=_parts.ActionBackground,ActionInvoke=_parts.ActionInvoke,
 				ActionLog=_parts.ActionLog,FuncToneTime=() => _dictationComputerSettings.AreTonesOn ? _timeSpanTone : TimeSpan.Zero,
+				FuncIdleTime=() => TimeSpan.FromMinutes(_dictationComputerSettings.PerioPauseMinutes),
 			});
 		}
 
@@ -57,7 +60,8 @@ namespace OpenPmsDental {
 			_listPerioPlaces.Add(perioVoicePlace);
 			perioVoicePlace.Session.MicrophoneOpened+=() => {
 				_isPerioHeard=true;
-				PlayTone(DictationTone.Started);
+				PlayTone(_isPerioExamAdded ? DictationTone.StartedInNewExam : DictationTone.Started);
+				_isPerioExamAdded=false;
 			};
 			perioVoicePlace.Session.Ended+=() => PerioEnded(perioVoicePlace);
 		}
@@ -81,8 +85,9 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>Start Voice Charting on the screen (provNumPressed 0), or the worn microphone's Perio. "" when the microphone is being opened, else why not:
-		///the window shows it. The session tells how it went.</summary>
-		public string StartPerio(IPerioVoicePlace perioVoicePlace,long provNumPressed) {
+		///the window shows it. The session tells how it went. canAddExam: the worn button; with no exam of today it adds one, once a microphone was found,
+		///so that a press that cannot start leaves none behind. A second press meanwhile ends the start, and adds nothing.</summary>
+		public string StartPerio(IPerioVoicePlace perioVoicePlace,long provNumPressed,bool canAddExam=false) {
 			_provNumAsked=provNumPressed;
 			if(UnavailableText!="") {
 				return UnavailableText;
@@ -93,7 +98,7 @@ namespace OpenPmsDental {
 			if(GetMode()!="") {
 				return _perioPlace==null ? DictationTexts.FinishFirst : TextPerioUnderWay;
 			}
-			string question=perioVoicePlace.GetQuestion();
+			string question=perioVoicePlace.GetQuestion(canAddExam);
 			if(question!="") {
 				return question;
 			}
@@ -101,6 +106,8 @@ namespace OpenPmsDental {
 			_provNumPerio=provNumPressed;
 			_isPerioFound=false;
 			_isPerioHeard=false;
+			_isPerioExamAdded=false;
+			bool isExamToAdd=perioVoicePlace.IsExamToAdd;
 			List<SpeechDevice> listDevices=_listDevices;
 			DictationComputerSettings dictationComputerSettings=_dictationComputerSettings;
 			long provNumUser=_provNumUser;
@@ -112,6 +119,13 @@ namespace OpenPmsDental {
 					return;//closed, or stopped, meanwhile
 				}
 				string problem=dictationMicrophoneChoice==null ? PerioVoiceTexts.MicrophoneFailed : dictationMicrophoneChoice.Problem;
+				if(problem=="" && isExamToAdd) {
+					problem=perioVoicePlace.AddTodaysExam(out bool isAdded);
+					if(!ReferenceEquals(_perioPlace,perioVoicePlace)) {
+						return;//stopped, or closed, by what a message shown meanwhile let through
+					}
+					_isPerioExamAdded=isAdded;
+				}
 				if(problem!="") {
 					_perioPlace=null;
 					PlayTone(DictationTone.NotStarted);
@@ -199,7 +213,7 @@ namespace OpenPmsDental {
 				Refuse(TextPerioNotOpened);
 				return;
 			}
-			string problem=StartPerio(perioVoicePlace,provNumPressed);
+			string problem=StartPerio(perioVoicePlace,provNumPressed,canAddExam:true);
 			if(problem!="") {
 				PlayTone(DictationTone.NotStarted);
 				perioVoicePlace.Notice(problem);

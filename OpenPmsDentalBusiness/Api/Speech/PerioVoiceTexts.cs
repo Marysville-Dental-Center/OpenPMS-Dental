@@ -23,7 +23,6 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public const string Covered="Not entered: a window was open over the chart.";
 		public const string OtherExam="Not entered: said before the exam was changed.";
 		public const string NoSound="No sound from the microphone. Check Setup > Dictation.";
-		public const string PausedIdle="Paused: nothing was charted for 5 minutes.";
 		public const string ButtonDropped="The button was not done: the position was changed first.";
 		public const string NoFeedback="Entries are not said aloud here. Say \"repeat\" to hear the last ones.";
 		public const string NothingToRepeat="Nothing to repeat.";
@@ -31,6 +30,11 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public const string SaySide="Say facial or lingual";
 		public const string SayTooth="Say the tooth";
 		public const string OrClick="Nothing is entered until then. You can also click a cell.";
+		#region The worn Perio button with no exam of today
+		public const string ExamAdded="Today's exam was added.";
+		public const string ExamAlreadyThere="Today's exam was already there, so none was added.";
+		public const string ExamNotAdded="Today's exam could not be added.";
+		#endregion The worn Perio button with no exam of today
 		#region Why it does not start, or ended
 		public const string NoExam="Add an exam first. Then start voice charting.";
 		public const string ReadOnlyExam="You cannot change this exam, so nothing can be charted in it.";
@@ -48,6 +52,12 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		#endregion Why it does not start, or ended
 		private static readonly string[] _arrayNumbers={ "zero","one","two","three","four","five","six","seven","eight","nine","ten","eleven","twelve","thirteen",
 			"fourteen","fifteen","sixteen","seventeen","eighteen","nineteen" };
+
+		///<summary>Why it paused itself, after so many minutes (DictationComputerSettings.PerioPauseMinutes).</summary>
+		public static string GetPausedIdle(TimeSpan timeSpanIdle) {
+			int minutes=(int)Math.Round(timeSpanIdle.TotalMinutes);
+			return "Paused: nothing was charted for "+minutes.ToString(CultureInfo.InvariantCulture)+(minutes==1 ? " minute." : " minutes.");
+		}
 
 		///<summary>Why nothing can be charted by voice while the transcription computer is as it says; "" when it can, or its state is not known.</summary>
 		public static string GetTranscriberProblem(SpeechTranscriber? speechTranscriber) {

@@ -20,8 +20,9 @@ microphone button beside the number pad starts this computer's own speech recogn
 
 3. Press **Stop Voice Charting**, or say "stop". The exam is saved as always, when you close the window or choose another exam.
 
-With a worn microphone, press your **Perio** button: the selected patient's Perio Chart opens and listens, with a rising tone. Press it
-again to stop. **Undo**, **Back**, **Next Tooth** and **Pause** work from the buttons too.
+With a worn microphone, press your **Perio** button: the selected patient's Perio Chart opens and listens, with a rising tone. When there is no
+exam of today yet, it adds one, as **Add** does: three rising notes instead of two, and the panel says "Today's exam was added." Press the
+button again to stop. An exam added by mistake stays until you delete it, as any exam. **Undo**, **Back**, **Next Tooth** and **Pause** work from the buttons too.
 
 You can click, type and use the number pad while it listens. What you say goes on from the cell you clicked.
 
@@ -59,18 +60,21 @@ Nothing more is entered until you say where you are. That way no reading lands o
 
 Pause for a moment after each side. If you go faster than the text comes, the panel says **Slow** and how far behind it is; nothing is lost.
 
+No sound tells you that something was not entered, because the microphone would hear it: look at the panel now and then.
+
 ## If something is wrong
 
 | The panel says | Do |
 |---|---|
 | Which exam? The exam selected is from another day | **Add Today's Exam**, or **Chart in This Exam** if you mean it |
+| Today's exam could not be added | Press **Add Today's Exam**, or **Add**: the program then says why |
 | The transcription computer is off, or busy with another program | **Use This Computer's Speech Recognition**, or type |
 | Voice charting stopped: three phrases in a row were not caught | Start again. If it goes on, check the microphone in **Setup > Dictation** |
 | No sound from the microphone | Turn the microphone on, or choose it in **Setup > Dictation** |
 | The microphone was disconnected | Connect it and start again; look at the last readings |
 | Not entered: a window was open over the chart | Close that window, then say the tooth, its side and the readings |
 | The chart does not show what was heard | Look at the framed places, correct them by hand, and start again |
-| Paused: nothing was charted for 5 minutes | **Resume** |
+| Paused: nothing was charted for 5 minutes | **Resume**. The minutes are set for each computer in **Setup > Dictation**, [This Computer](set-up-dictation.md#4-choose-and-test-this-computers-microphone) |
 
 If you close the window while the last words are still being read, it waits for them, then closes by itself.
 

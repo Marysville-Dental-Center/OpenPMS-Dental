@@ -72,6 +72,7 @@ namespace OpenPmsDental {
 			comboShowFirst.Items.Add("Summary",DictationView.Summary);
 			comboShowFirst.Items.Add("Filled Template",DictationView.FilledTemplate);
 			comboShowFirst.SelectionChangeCommitted+=(sender,e) => ShowComputerNote();
+			textVIntPerioPause.TextChanged+=(sender,e) => ShowComputerNote();
 			gridDevices.CellDoubleClick+=(sender,e) => butEditDevice_Click(sender,EventArgs.Empty);
 			gridAssistants.CellDoubleClick+=(sender,e) => butEditAssistant_Click(sender,EventArgs.Empty);
 			_dispatcherTimerComputer.Tick+=dispatcherTimerComputer_Tick;
@@ -211,6 +212,7 @@ namespace OpenPmsDental {
 			textShortcut.Text=dictationComputerSettings.ShortcutKey;
 			ShowShortcutNote("");
 			checkTones.Checked=dictationComputerSettings.AreTonesOn;
+			textVIntPerioPause.Value=dictationComputerSettings.PerioPauseMinutes;
 			radioPress.Checked=!isHoldToTalk;
 			radioHold.Checked=isHoldToTalk;
 			ShowMicrophones(listConnected);
@@ -249,7 +251,8 @@ namespace OpenPmsDental {
 		private DictationComputerSettings GetThisComputer() {
 			DictationComputerSettings dictationComputerSettings=new DictationComputerSettings {
 				MicrophoneDeviceId=_dictationComputerSettings.MicrophoneDeviceId,MicrophoneDeviceKey=_dictationComputerSettings.MicrophoneDeviceKey,
-				ShortcutKey=textShortcut.Text,AreTonesOn=checkTones.Checked==true };
+				ShortcutKey=textShortcut.Text,AreTonesOn=checkTones.Checked==true,
+				PerioPauseMinutes=textVIntPerioPause.IsValid() ? textVIntPerioPause.Value : _dictationComputerSettings.PerioPauseMinutes };
 			if(comboMicrophone.SelectedItem is DictationMicrophoneItem dictationMicrophoneItem && !dictationMicrophoneItem.IsNotConnected) {
 				dictationComputerSettings.MicrophoneDeviceId=dictationMicrophoneItem.Microphone?.DeviceId??"";
 				dictationComputerSettings.MicrophoneDeviceKey=dictationMicrophoneItem.Microphone?.DeviceKey??"";
@@ -260,7 +263,8 @@ namespace OpenPmsDental {
 		private bool IsThisComputerChanged() {
 			return _isComputerLoaded && (comboMicrophone.SelectedIndex!=_indexMicrophoneLoaded || textShortcut.Text!=_dictationComputerSettings.ShortcutKey
 				|| (checkTones.Checked==true)!=_dictationComputerSettings.AreTonesOn || radioHold.Checked!=_isHoldToTalk
-				|| comboShowFirst.SelectedIndex!=(int)_dictationViewFirst);
+				|| comboShowFirst.SelectedIndex!=(int)_dictationViewFirst
+				|| textVIntPerioPause.Text!=_dictationComputerSettings.PerioPauseMinutes.ToString());
 		}
 
 		private void ShowComputerNote() {
@@ -270,6 +274,10 @@ namespace OpenPmsDental {
 		private async void butSaveComputer_Click(object? sender,EventArgs e) {
 			try {
 				if(_isBusy || !_isComputerLoaded) {
+					return;
+				}
+				if(!textVIntPerioPause.IsValid()) {
+					MsgBox.Show(this,"Please fix entry errors first.");
 					return;
 				}
 				DictationComputerSettings dictationComputerSettings=GetThisComputer();

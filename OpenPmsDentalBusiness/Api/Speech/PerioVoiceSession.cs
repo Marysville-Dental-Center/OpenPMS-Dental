@@ -31,8 +31,6 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		///<summary>After the program spoke, its last sound is let go by.</summary>
 		private static readonly TimeSpan _timeSpanEcho=TimeSpan.FromMilliseconds(300);
 		private static readonly TimeSpan _timeSpanNoSound=TimeSpan.FromSeconds(5);
-		///<summary>A microphone forgotten in the room is closed: nothing entered and no button for so long.</summary>
-		public static readonly TimeSpan IdleMax=TimeSpan.FromMinutes(5);
 		private readonly PerioVoiceOptions _options;
 		private readonly IPerioVoiceChart _chart;
 		private readonly PerioReader _perioReader;
@@ -52,6 +50,8 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		private long _sampleMoved;
 		private double? _floorLast;
 		private DateTimeOffset _dateTimeEntered;
+		///<summary>PerioVoiceOptions.FuncIdleTime, as it was at the start.</summary>
+		private TimeSpan _timeSpanIdle;
 		private DateTimeOffset? _dateTimeFlush;
 		private DateTimeOffset? _dateTimeResume;
 		private bool _isDisposed;
@@ -187,6 +187,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			if(_chart.ExamNum!=_examNum) {
 				ExamChanged(isNew:false);
 			}
+			_timeSpanIdle=_options.FuncIdleTime();
 			Recording recording=new Recording();
 			recording.Cutter=CreateCutter();
 			recording.SamplesToDrop=int.MaxValue;//until State says that it listens
@@ -995,11 +996,11 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 				MicrophoneOpened?.Invoke();
 			}
 			RunHeldIfFree();
-			if((State==PerioVoiceState.Listening || IsPausedByVoice) && dateTimeNow-_dateTimeEntered>=IdleMax) {
+			if(_timeSpanIdle>TimeSpan.Zero && (State==PerioVoiceState.Listening || IsPausedByVoice) && dateTimeNow-_dateTimeEntered>=_timeSpanIdle) {
 				EndPauseByVoice();
 				State=PerioVoiceState.Listening;
 				Pause();
-				NoticeText=PerioVoiceTexts.PausedIdle;
+				NoticeText=PerioVoiceTexts.GetPausedIdle(_timeSpanIdle);
 			}
 			string view=(int)Slow.TotalSeconds+"|"+HasNoSound+"|"+State+"|"+NoticeText;
 			if(view!=_viewDrawn) {

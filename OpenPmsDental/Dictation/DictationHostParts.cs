@@ -38,8 +38,14 @@ namespace OpenPmsDental {
 		Form Window { get; }
 		long PatNum { get; }
 		PerioVoiceSession Session { get; }
-		///<summary>What stands in the way of starting now, shown in the window with its choices (the exam selected is not today's): "" when nothing does.</summary>
-		string GetQuestion();
+		///<summary>What stands in the way of starting now, shown in the window with its choices (the exam selected is not today's): "" when nothing does.
+		///canAddExam: the worn Perio button was pressed, so that no exam of today is no question while the user may add one (IsExamToAdd).</summary>
+		string GetQuestion(bool canAddExam);
+		///<summary>GetQuestion's "" waits for AddTodaysExam, once there is a microphone.</summary>
+		bool IsExamToAdd { get; }
+		///<summary>Adds today's exam as the window's Add does, and shows that; never a second one of today. Gives what still stands in the way, as
+		///GetQuestion: the exam could not be added.</summary>
+		string AddTodaysExam(out bool isAdded);
 		///<summary>Shows why nothing started, or why a worn button did nothing.</summary>
 		void Notice(string text);
 	}

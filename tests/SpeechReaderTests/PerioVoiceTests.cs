@@ -573,10 +573,32 @@ namespace SpeechReaderTests {
 			using PerioVoiceRig rig=Rig();
 			rig.Start().Do("323");
 			rig.Say("how was your weekend");
-			rig.Wait(PerioVoiceSession.IdleMax.TotalSeconds);
+			rig.Wait(299);
+			Assert.AreEqual(PerioVoiceState.Listening,rig.Session.State);
+			rig.Wait(1);
 			Assert.AreEqual(PerioVoiceState.Paused,rig.Session.State);
 			Assert.IsTrue(rig.Recorder.IsPaused);
-			Assert.AreEqual(PerioVoiceTexts.PausedIdle,rig.Session.NoticeText);
+			Assert.AreEqual("Paused: nothing was charted for 5 minutes.",rig.Session.NoticeText);
+		}
+
+		[TestMethod]
+		public void AMicrophoneForgotten_AfterTheMinutesChosen_OrNever() {
+			using PerioVoiceRig rig=Rig();
+			rig.IdleTime=TimeSpan.FromMinutes(1);
+			rig.Start().Do("323");
+			rig.IdleTime=TimeSpan.Zero;//read at the start
+			rig.Wait(50);
+			rig.Do("434");//a reading: the minute begins again
+			rig.Wait(50);
+			Assert.AreEqual(PerioVoiceState.Listening,rig.Session.State);
+			rig.Wait(10);
+			Assert.AreEqual(PerioVoiceState.Paused,rig.Session.State);
+			Assert.AreEqual("Paused: nothing was charted for 1 minute.",rig.Session.NoticeText);
+			rig.Session.Stop();
+			rig.Pump(() => !rig.Session.IsOn);
+			rig.Start();
+			rig.Wait(10*3600);
+			Assert.AreEqual(PerioVoiceState.Listening,rig.Session.State);
 		}
 		#endregion Losses and ends
 

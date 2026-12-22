@@ -163,7 +163,14 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 	}
 
 	///<summary>The short tones of the program's sound output (a setting of the computer turns them off).</summary>
-	public enum DictationTone { None,Started,Ended,NotStarted }
+	public enum DictationTone {
+		None,
+		Started,
+		Ended,
+		NotStarted,
+		///<summary>SCRIBE-5b: the Perio Chart listens, in an exam of today that the worn Perio button added.</summary>
+		StartedInNewExam,
+	}
 
 	///<summary>What a press does.</summary>
 	public sealed class DictationButtonDecision {

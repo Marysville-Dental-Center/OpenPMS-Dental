@@ -47,14 +47,32 @@ The sound of a phrase is in memory only, and what is said is in the panel only: 
 - **The panel is at the lower left,** under the exam's notes, where the window has room at every size; the chart does not move when charting starts or
   stops. It is over the place of the Plaque Index History, which the window has always hidden. In a larger window its text grows.
 - **An exam that is not of today is asked about** before charting starts: Add Today's Exam, or Chart in This Exam. The window opens on the last
-  exam, which can be last year's.
+  exam, which can be last year's. The worn button adds today's instead (below).
 - **It starts at the selected cell when that is empty** or was clicked; on a cell that is filled it asks for the tooth and side.
 - **Closing while words are on their way** waits for them, then the window closes by itself; it stays open when they were not entered. When the program closes it
   (another patient selected), it closes at once and a message says that the last words were not entered.
 - **A reading over 9** is framed and asked about, not said back: the microphone would hear it, and closing the microphone would miss the next tooth. For the
   same reason entries are not said aloud as they come ("give feedback").
-- **After 5 minutes without an entry it pauses,** so that a microphone forgotten in a room does not go on listening and keep the user signed in.
+- **After 5 minutes without an entry it pauses,** so that a microphone forgotten in a room does not go on listening and keep the user signed in. The
+  minutes are a setting of the computer (below).
 - **Bola AI's button** stays in place of the program's own, as today; the worn microphone still works there.
+
+## The owner's answers of 2026-12-21
+
+- **"Add today's exam by itself":** the worn Perio button with no exam of today in the list. The host asks the window whether there is one to add
+  (`GetQuestion(canAddExam)`, `IsExamToAdd`), finds the microphone, and only then has it added (`AddTodaysExam`), so a press that finds no
+  microphone, or a second press meanwhile, leaves no exam behind. The window adds it with the code of its Add button (`FormPerio.AddExam`: permission,
+  provider, skipped teeth, the log entry). Just before, the database is asked for an exam of today: one made on another computer since the list was
+  read is shown and charted in, and none is added. The tone `StartedInNewExam` takes the place of the start's, within the half second that is let
+  go by; the panel says "Today's exam was added." until something is heard.
+- **It still asks** when the user may not add an exam, when a window is over the chart, when an exam of today is in the list but an older one is
+  selected, and always on the screen. After **Chart in This Exam** the button goes on in that exam. An older exam the user may not change is read-only: without the
+  permission for today either, the panel says so.
+- **An exam the database refuses** is said ("Today's exam could not be added."), and what is typed next is saved in the exam that is shown.
+- **An exam added and left empty stays.** Staff delete it as any exam.
+- **"No beep":** nothing was built. No sound marked a phrase that is not entered; a test now keeps it so (`APhraseNotEntered_MakesNoSound`).
+- **"5 minutes", a setting:** `DictationComputerSettings.PerioPauseMinutes` in the computer's `dictation.xml`, 0 (never) to 60, 5 by default and in a file
+  saved before; **Setup > Dictation**, This Computer: "Voice perio pauses itself after ... minutes without a reading". Read when charting starts.
 
 ## Against today's voice commands
 
@@ -68,8 +86,10 @@ the API does not serve live phrases. What a command does differently is listed i
 - `tests/SpeechReaderTests`: `PerioVoiceExamTests`, whole exams from the texts of phrases to every cell of the program's own `ContrPerio`, both advance
   sequences, three numberings, missing teeth, losses, clicks, undo, skips, rows and flags; and an exam said faster than its answers. `PerioVoiceTests`, each way
   of getting it wrong. `GridPathTests` holds `VoiceChart` against the tests' model of a mouth.
-- `tests/OpenPmsApiTests/PerioVoiceHostTests`: the operation against the fake API, one recorder at a time, the worn buttons, log off.
-- `tests/FB2Tests/PerioVoiceWindowTests`: the window on a scratch database: what is saved, other days' exams, exams by voice, the closing.
+- `tests/OpenPmsApiTests/PerioVoiceHostTests`: the operation against the fake API, one recorder at a time, the worn buttons, today's exam added once, the
+  tones, the pause's minutes, log off. `DictationSetupTests` and `DictationSetupGallery`: the setting's bounds, default, box and layout.
+- `tests/FB2Tests/PerioVoiceWindowTests`: the window on a scratch database: what is saved, other days' exams, exams by voice and by the worn
+  button, the closing.
 - `tests/DictationTests`: a live recorder writes no file, however it ends.
 - `tests/UiRefreshTests/PerioVoiceGallery` (`OPMS_PERIO_VOICE_GALLERY` names the folder): the pictures.
 

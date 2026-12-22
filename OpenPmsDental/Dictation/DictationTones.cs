@@ -1,4 +1,4 @@
-// SCRIBE-1b (docs/specs/scribe-1-dictation.md, section 7): the three short tones a doctor hears without looking at the screen. Made here, no sound
+// SCRIBE-1b (docs/specs/scribe-1-dictation.md, section 7): the short tones a doctor hears without looking at the screen. Made here, no sound
 // files. Each plays through a stream of its own to Windows' mixer (WASAPI, shared mode), as the CRM's recordings do, so it neither cuts off another
 // sound of the program nor is cut off by one.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
@@ -47,11 +47,14 @@ namespace OpenPmsDental {
 			}
 		}
 
-		///<summary>The tone's samples, 16-bit mono: started is two notes rising, ended the same two falling, not started one low note twice.</summary>
+		///<summary>The tone's samples, 16-bit mono: started is two notes rising, ended the same two falling, not started one low note twice. Started in an
+		///exam just added is the two rising and a third above them, over within what the Perio Chart does not listen to (DictationHost).</summary>
 		public static short[] GetSamples(DictationTone dictationTone) {
 			switch(dictationTone) {
 				case DictationTone.Started:
 					return GetNotes((660,70),(990,90));
+				case DictationTone.StartedInNewExam:
+					return GetNotes((660,70),(990,70),(1320,110));
 				case DictationTone.Ended:
 					return GetNotes((990,70),(660,90));
 				default:

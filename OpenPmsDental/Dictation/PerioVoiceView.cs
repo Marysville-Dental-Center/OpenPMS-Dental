@@ -71,6 +71,8 @@ namespace OpenPmsDental {
 		public bool IsHeardEntered { get; private set; }
 		///<summary>Why the last phrase or button was not done, or another thing worth knowing.</summary>
 		public string Notice { get; private set; }="";
+		///<summary>What was done about today's exam when the worn Perio button was pressed, until something is heard or a Notice needs the place.</summary>
+		public string ExamText { get; private set; }="";
 		public PerioVoiceLine? Line { get; private set; }
 
 		///<summary>Whether there is anything to show: while it is on, and after it until the last reason, question or mark is dealt with.</summary>
@@ -81,12 +83,14 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>gingMarginTerm: the chart's own name for its gingival margin rows. isFinding: the microphone is being looked for. question: why it does not
-		///start by itself, with the exam's date. notice: why it did not start, or why a worn button did nothing; "" for neither.</summary>
-		public static PerioVoiceView Create(PerioVoiceSession session,string gingMarginTerm,bool isFinding,string question,string notice) {
+		///start by itself, with the exam's date. notice: why it did not start, or why a worn button did nothing; "" for neither. examText:
+		///PerioVoiceTexts.ExamAdded and its like.</summary>
+		public static PerioVoiceView Create(PerioVoiceSession session,string gingMarginTerm,bool isFinding,string question,string notice,string examText="") {
 			PerioVoiceView view=new PerioVoiceView();
 			view.Line=GetLine(session);
 			if(!session.IsOn && !isFinding) {
 				view.SetOff(session,question,notice);
+				view.ExamText=session.HeardLast=="" ? examText : "";
 				return view;
 			}
 			view.State=GetState(session.State);
@@ -98,6 +102,7 @@ namespace OpenPmsDental {
 			view.IsHeardEntered=session.IsLastEntered;
 			view.Notice=notice!="" ? notice : session.NoticeText!="" ? session.NoticeText : session.IsButtonWaiting ? "Waiting for the last words."
 				: session.HasNoSound ? PerioVoiceTexts.NoSound : "";
+			view.ExamText=view.Notice=="" && session.HeardLast=="" ? examText : "";
 			PerioSite? position=session.Position;
 			switch(session.State) {
 				case PerioVoiceState.Off:

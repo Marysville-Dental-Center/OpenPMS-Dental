@@ -65,6 +65,16 @@ while dictation is off for the practice.
 - A reading over 9 is highlighted and asked about; over 19 it is not entered. (It was to be said back too; the microphone would hear that as a
   reading, and closing it meanwhile would miss the next tooth.)
 - **An exam that is not of today** is asked about before it starts, and another exam selected meanwhile takes nothing said before.
+- **The worn Perio button with no exam of today adds it** (owner, 2026-12-21: "Add today's exam by itself"), as the window's **Add** does (its
+  permission, provider and skipped teeth), and starts; a tone of its own (the two rising notes and a third above them) and the panel say that it was
+  added. It is added once a microphone was found, and once: a second press meanwhile ends the start, and an exam of today made on another computer since
+  the window opened is shown and charted in instead. Without the permission, or when it cannot be added, the window asks or says why. It is
+  not deleted again when nothing was entered. With an exam of today in the list but an older one selected, it asks, as Start Voice Charting on
+  the screen always does.
+- **No sound marks a phrase that is not entered** (owner, 2026-12-21: "No beep"): the microphone may hear it and miss the next words. The panel says it. The
+  only tones are those of the start, the end and a start that did not happen.
+- **It pauses itself after 5 minutes without a reading** (owner, 2026-12-21), so that a microphone forgotten in a room is closed: a setting of the computer in
+  **Setup > Dictation**, This Computer, 1 to 60 minutes or 0 for never, read when charting starts. A button pressed counts as a reading does.
 - **Undo** takes out the last phrase as a whole. Every phrase's cells are marked until the next one, so the eye finds them.
 - Entry goes through `ContrPerio`'s own methods, so rules, warnings and saving are today's.
 

@@ -88,7 +88,27 @@ namespace OpenPmsApi.Tests {
 		public Form Window => throw new NotSupportedException();
 		public long PatNum { get; set; }=DictationRig.PatNum;
 		public PerioVoiceSession Session => _session!;
-		public string GetQuestion() => Question;
+		public string GetQuestion(bool canAddExam) {
+			IsExamToAdd=canAddExam && !HasExamToday;
+			return IsExamToAdd ? "" : Question;
+		}
+		public bool IsExamToAdd { get; private set; }
+		public bool HasExamToday { get; set; }=true;
+		///<summary>What the database takes its time for.</summary>
+		public Action? ActionWhileAdding { get; set; }
+		///<summary>Why no exam could be added.</summary>
+		public string ProblemAdding { get; set; }="";
+		public int CountAdded { get; private set; }
+
+		public string AddTodaysExam(out bool isAdded) {
+			isAdded=ProblemAdding=="";
+			if(isAdded) {
+				CountAdded++;
+				ActionWhileAdding?.Invoke();
+				HasExamToday=true;
+			}
+			return ProblemAdding;
+		}
 		public void Notice(string text) => NoticeShown=text;
 		#endregion IPerioVoicePlace
 
@@ -340,6 +360,122 @@ namespace OpenPmsApi.Tests {
 			rig.Desk.TitleBlocking="\"Edit Payment\"";
 			rig.Press(DictationHostRig.ButtonPerio);
 			Assert.AreEqual("Finish \"Edit Payment\" first.",rig.Desk.Window.Flow.StatusText);
+		}
+
+		[TestMethod]
+		public void Perio_WithNoExamOfToday_AddsOne_WithAToneOfItsOwn() {
+			using DictationHostRig rig=new DictationHostRig();
+			rig.WearDevices();
+			rig.Host.Start();
+			FakePerioPlace place=OpenPerio(rig);
+			place.HasExamToday=false;
+			place.Question="The exam selected is of 1/5/2026, not today's.";
+			//On the screen it asks.
+			Assert.AreEqual(place.Question,rig.Host.StartPerio(place,0));
+			Assert.AreEqual(0,place.CountAdded);
+			rig.Press(DictationHostRig.ButtonPerio);
+			Assert.AreEqual(1,place.CountAdded);
+			Assert.AreEqual(PerioVoiceState.Listening,place.Session.State);
+			CollectionAssert.AreEqual(new[] { Tone.StartedInNewExam },rig.ListTones);
+			place.Question="";
+			rig.Press(DictationHostRig.ButtonPerio);
+			WaitFor(rig,() => !place.Session.IsOn,"The same button ends it.");
+			rig.Press(DictationHostRig.ButtonPerio);
+			Assert.AreEqual(1,place.CountAdded,"There is one of today now.");
+			CollectionAssert.AreEqual(new[] { Tone.StartedInNewExam,Tone.Ended,Tone.Started },rig.ListTones);
+		}
+
+		[TestMethod]
+		public void Perio_PressedTwice_NeverAddsTwo() {
+			using DictationHostRig rig=new DictationHostRig();
+			rig.WearDevices();
+			rig.Host.Start();
+			FakePerioPlace place=OpenPerio(rig);
+			place.HasExamToday=false;
+			//While the microphones are looked for: the second is the same finger's, or ends the start before anything was added.
+			rig.Rig.IsHeld=true;
+			rig.Press(DictationHostRig.ButtonPerio);
+			rig.Press(DictationHostRig.ButtonPerio);
+			rig.Rig.QueueHeld.Dequeue()();
+			Assert.IsTrue(rig.Host.IsPerioOn(place),"Its microphone is being found.");
+			rig.Press(DictationHostRig.ButtonPerio);
+			rig.Rig.IsHeld=false;
+			while(rig.Rig.QueueHeld.Count>0) {
+				rig.Rig.QueueHeld.Dequeue()();
+			}
+			Assert.AreEqual(0,place.CountAdded);
+			Assert.IsFalse(place.Session.IsOn);
+			//While a slow database adds the exam: it is added once, and the second press has ended the start.
+			place.ActionWhileAdding=() => rig.Press(DictationHostRig.ButtonPerio);
+			rig.Press(DictationHostRig.ButtonPerio);
+			Assert.AreEqual(1,place.CountAdded);
+			Assert.IsFalse(place.Session.IsOn || rig.Host.IsPerioOn(place));
+			rig.Press(DictationHostRig.ButtonPerio);
+			Assert.AreEqual(1,place.CountAdded);
+			Assert.AreEqual(PerioVoiceState.Listening,place.Session.State);
+		}
+
+		[TestMethod]
+		public void Perio_ThatCannotStartOrAdd_LeavesNoExam_AndSaysWhy() {
+			using DictationHostRig rig=new DictationHostRig();
+			rig.WearDevices();
+			rig.Host.Start();
+			FakePerioPlace place=OpenPerio(rig);
+			place.HasExamToday=false;
+			place.ProblemAdding="The exam selected is of 1/5/2026, not today's.";
+			rig.Press(DictationHostRig.ButtonPerio);
+			Assert.IsFalse(place.Session.IsOn || rig.Host.IsPerioOn(place));
+			Assert.AreEqual(place.ProblemAdding,place.NoticeShown);
+			CollectionAssert.AreEqual(new[] { Tone.NotStarted },rig.ListTones);
+			place.ProblemAdding="";
+			rig.Setup=SpeechSetup.ForTests(rig.Rig.MakeFolder(),isAnswering:false);
+			rig.Host.ReadSetupAgain();
+			rig.Press(DictationHostRig.ButtonPerio);
+			Assert.AreEqual(0,place.CountAdded,"Nothing could listen, so nothing was added.");
+		}
+
+		///<summary>Owner, 2026-12-21: "No beep". What is not entered is on the screen only.</summary>
+		[TestMethod]
+		public void APhraseNotEntered_MakesNoSound() {
+			using DictationHostRig rig=new DictationHostRig();
+			rig.WearDevices();
+			rig.Host.Start();
+			FakePerioPlace place=OpenPerio(rig);
+			rig.Host.StartPerio(place,0);
+			rig.LiveRecorder!.Speak();//in the time of the tone
+			foreach((string code,string text) in new[] { ("","how was your weekend"),("","tooth 40 facial 3 2 3"),("phrase_timeout",""),("transcriber_busy","") }) {
+				rig.Rig.Fake.PhraseCode=code;
+				rig.Rig.Fake.PhraseText=text;
+				rig.LiveRecorder.Speak();
+				WaitFor(rig,() => !place.Session.HasUnanswered(),code+text);
+				Assert.IsFalse(place.Session.IsLastEntered,code+text);
+				Assert.AreEqual(PerioVoiceState.Listening,place.Session.State,code+text);
+			}
+			Assert.AreEqual("",place.Chart);
+			CollectionAssert.AreEqual(new[] { Tone.Started },rig.ListTones);
+		}
+
+		[TestMethod]
+		public void PausesItself_AfterThisComputersMinutes_ReadAtTheStart() {
+			using DictationHostRig rig=new DictationHostRig();
+			rig.Computer.PerioPauseMinutes=2;
+			rig.Host.Start();
+			FakePerioPlace place=OpenPerio(rig);
+			rig.Host.StartPerio(place,0);
+			rig.Computer.PerioPauseMinutes=0;//saved while it listens: for the next start
+			rig.Rig.Clock.Advance(TimeSpan.FromSeconds(119));
+			place.Session.Tick();
+			Assert.AreEqual(PerioVoiceState.Listening,place.Session.State);
+			rig.Rig.Clock.Advance(TimeSpan.FromSeconds(1));
+			place.Session.Tick();
+			Assert.AreEqual(PerioVoiceState.Paused,place.Session.State);
+			Assert.AreEqual("Paused: nothing was charted for 2 minutes.",place.Session.NoticeText);
+			rig.Host.StopPerio(place);
+			WaitFor(rig,() => !place.Session.IsOn,"Stopped.");
+			rig.Host.StartPerio(place,0);
+			rig.Rig.Clock.Advance(TimeSpan.FromHours(3));
+			place.Session.Tick();
+			Assert.AreEqual(PerioVoiceState.Listening,place.Session.State,"0 is never.");
 		}
 
 		[TestMethod]

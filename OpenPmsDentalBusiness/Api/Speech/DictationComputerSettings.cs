@@ -25,6 +25,9 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		///<summary>As the API keeps a device's key.</summary>
 		public const int MaxKeyLength=200;
 		public const int MaxShortcutLength=40;
+		///<summary>SCRIBE-5b: PerioPauseMinutes is 0 (never) to so many.</summary>
+		public const int MaxPerioPauseMinutes=60;
+		public const int DefaultPerioPauseMinutes=5;
 		private const int _maxFileBytes=16*1024;
 		private const string _root="Dictation";
 
@@ -36,6 +39,8 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		///Keys to compare with a key message's.</summary>
 		public string ShortcutKey { get; set; }="";
 		public bool AreTonesOn { get; set; }=true;
+		///<summary>SCRIBE-5b: after so many minutes without a reading voice charting in the Perio Chart pauses itself; 0 for never.</summary>
+		public int PerioPauseMinutes { get; set; }=DefaultPerioPauseMinutes;
 
 		///<summary>%LOCALAPPDATA%\OpenPMS-Dental\dictation.xml.</summary>
 		public static string GetDefaultPath() {
@@ -59,6 +64,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 					MicrophoneDeviceKey=SoftphoneXml.Child(root,"MicrophoneDeviceKey"),
 					ShortcutKey=SoftphoneXml.Child(root,"ShortcutKey").Trim(),
 					AreTonesOn=SoftphoneXml.Child(root,"Tones").Trim()!="false",
+					PerioPauseMinutes=ParseMinutes(SoftphoneXml.Child(root,"PerioPauseMinutes").Trim()),
 				};
 				string problem=dictationComputerSettings.GetProblem();
 				if(problem!="") {
@@ -92,7 +98,16 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 				new XElement("MicrophoneDeviceId",MicrophoneDeviceId),
 				new XElement("MicrophoneDeviceKey",MicrophoneDeviceKey),
 				new XElement("ShortcutKey",ShortcutKey),
-				new XElement("Tones",AreTonesOn ? "true" : "false")));
+				new XElement("Tones",AreTonesOn ? "true" : "false"),
+				new XElement("PerioPauseMinutes",PerioPauseMinutes.ToString(CultureInfo.InvariantCulture))));
+		}
+
+		///<summary>The default for a file saved before there was the setting, -1 for what is no number of minutes.</summary>
+		private static int ParseMinutes(string text) {
+			if(text=="") {
+				return DefaultPerioPauseMinutes;
+			}
+			return int.TryParse(text,NumberStyles.None,CultureInfo.InvariantCulture,out int minutes) ? minutes : -1;
 		}
 
 		private string GetProblem() {
@@ -103,6 +118,9 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			}
 			if(ShortcutKey!="" && DictationShortcut.GetProblem(DictationShortcut.Parse(ShortcutKey))!="") {
 				return "The shortcut key is not one that can be used.";
+			}
+			if(PerioPauseMinutes<0 || PerioPauseMinutes>MaxPerioPauseMinutes) {
+				return "Voice perio can pause itself after 1 to "+MaxPerioPauseMinutes+" minutes, or 0 for never.";
 			}
 			return "";
 		}

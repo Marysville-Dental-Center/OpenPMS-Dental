@@ -30,11 +30,13 @@ namespace FB2Tests {
 			public readonly long ExamNumBefore;
 			public readonly long ExamNumToday;
 
-			public Room(bool hasExamToday=true) {
+			public Room(bool hasExamToday=true,bool hasExamBefore=true) {
 				Patient patient=PatientT.CreatePatient(lName:"Sampleton",fName:"Perio");
 				PatNum=patient.PatNum;
-				ExamNumBefore=PerioExams.Insert(new PerioExam { PatNum=PatNum,ExamDate=DateTime.Today.AddYears(-1),DateTMeasureEdit=DateTime.Today.AddYears(-1) });
-				PerioMeasures.SetSkipped(ExamNumBefore,new List<int> { 1 });
+				if(hasExamBefore) {
+					ExamNumBefore=PerioExams.Insert(new PerioExam { PatNum=PatNum,ExamDate=DateTime.Today.AddYears(-1),DateTMeasureEdit=DateTime.Today.AddYears(-1) });
+					PerioMeasures.SetSkipped(ExamNumBefore,new List<int> { 1 });
+				}
 				if(hasExamToday) {
 					ExamNumToday=PerioExams.Insert(new PerioExam { PatNum=PatNum,ExamDate=DateTime.Today,DateTMeasureEdit=DateTime.Today });
 					PerioMeasures.SetSkipped(ExamNumToday,new List<int> { 1 });
@@ -56,6 +58,14 @@ namespace FB2Tests {
 				Get<OpenPmsDental.UI.GridOD>("gridODExam").SetSelected(idx,true);
 				typeof(FormPerio).GetMethod("gridODExam_CellClick",FLAGS)!.Invoke(FormPerio,new object?[] { null,null });
 			}
+
+			///<summary>The exams of the patient dated today, from the database.</summary>
+			public List<PerioExam> ExamsOfToday => PerioExams.Refresh(PatNum).FindAll(x => x.ExamDate.Date==DateTime.Today);
+
+			///<summary>What the panel draws.</summary>
+			public List<string> Texts => Get<PerioVoicePanel>("_perioVoicePanel").Texts.Select(x => x.Text).ToList();
+
+			public bool IsPanelShown => Get<Control>("panelVoice").Visible;
 
 			///<summary>Until the window has closed by itself.</summary>
 			public bool WaitForClose() {
@@ -202,6 +212,179 @@ namespace FB2Tests {
 				Assert.AreEqual("2 3-2-3",Saved(PerioExams.Refresh(room.PatNum).Last().PerioExamNum));
 			});
 		}
+
+		#region The worn Perio button with no exam of today (owner, 2026-12-21)
+		[TestMethod]
+		public void WornButton_WithNoExam_AddsTodays_AndListens() {
+			Run(() => {
+				using Room room=new Room(hasExamToday:false,hasExamBefore:false);
+				room.Stage.StartWorn(room.FormPerio);
+				Assert.AreEqual(PerioVoiceState.Listening,room.Session.State);
+				PerioExam perioExam=room.ExamsOfToday.Single();
+				Assert.AreEqual(1,PerioExams.Refresh(room.PatNum).Count);
+				CollectionAssert.Contains(room.Texts,PerioVoiceTexts.ExamAdded);
+				AssertFits(room,"added");
+				room.Stage.Say(room.FormPerio,"3 2 3");
+				CollectionAssert.DoesNotContain(room.Texts,PerioVoiceTexts.ExamAdded,"It has been read by then.");
+				room.FormPerio.Close();
+				Assert.AreEqual("1 3-2-3",Saved(perioExam.PerioExamNum));
+			});
+		}
+
+		[TestMethod]
+		public void WornButton_WithAnOlderExam_AddsTodays_AsAddDoes_AndLeavesTheOlder() {
+			Run(() => {
+				using Room room=new Room(hasExamToday:false);
+				Patient patient=Patients.GetPat(room.PatNum);
+				room.Stage.StartWorn(room.FormPerio);
+				Assert.AreEqual(PerioVoiceState.Listening,room.Session.State);
+				PerioExam perioExam=room.ExamsOfToday.Single();
+				Assert.AreEqual(patient.PriProv,perioExam.ProvNum,"The user is no provider and the patient has no hygienist.");
+				CollectionAssert.AreEquivalent(new[] { 1 },PerioMeasures.GetSkipped(perioExam.PerioExamNum),"The skipped teeth of the last exam.");
+				Assert.AreEqual("1",Fb2Db.Scalar("SELECT COUNT(*) FROM securitylog WHERE PatNum="+room.PatNum+" AND LogText='Perio exam created'"));
+				room.Stage.Say(room.FormPerio,"3 2 3");
+				room.FormPerio.Close();
+				Assert.AreEqual("2 3-2-3",Saved(perioExam.PerioExamNum));
+				Assert.AreEqual("",Saved(room.ExamNumBefore));
+			});
+		}
+
+		[TestMethod]
+		public void WornButton_WithAnExamOfToday_AddsNone() {
+			Run(() => {
+				using Room room=new Room();
+				room.Stage.StartWorn(room.FormPerio);
+				Assert.AreEqual(PerioVoiceState.Listening,room.Session.State);
+				Assert.AreEqual(room.ExamNumToday,room.ExamsOfToday.Single().PerioExamNum);
+				CollectionAssert.DoesNotContain(room.Texts,PerioVoiceTexts.ExamAdded);
+				//Last year's selected to be looked at: which one is meant is asked, since today's is there.
+				room.SelectExam(0);
+				room.Stage.StartWorn(room.FormPerio);
+				Assert.IsFalse(room.Session.IsOn);
+				Assert.IsTrue(room.Get<Control>("butVoiceSecond").Visible);
+				Assert.AreEqual(1,room.ExamsOfToday.Count);
+			});
+		}
+
+		[TestMethod]
+		public void WornButton_WithoutThePermission_AsksOrSaysWhy_AndAddsNone() {
+			Run(() => {
+				Fb2Db.LogInWith(EnumPermType.Setup);
+				using(Room room=new Room(hasExamToday:false)) {
+					room.Stage.StartWorn(room.FormPerio);
+					Assert.IsFalse(room.Session.IsOn);
+					Assert.IsTrue(room.IsPanelShown,"It says why.");
+					CollectionAssert.Contains(room.Texts,PerioVoiceTexts.ReadOnlyExam);
+					Assert.AreEqual(0,room.ExamsOfToday.Count);
+				}
+				using(Room room=new Room(hasExamToday:false,hasExamBefore:false)) {
+					room.Stage.StartWorn(room.FormPerio);
+					Assert.IsFalse(room.Session.IsOn);
+					CollectionAssert.Contains(room.Texts,PerioVoiceTexts.NoExam);
+					Assert.AreEqual(0,room.ExamsOfToday.Count);
+				}
+			});
+		}
+
+		[TestMethod]
+		public void WornButton_TwiceQuickly_NeverAddsTwo() {
+			Run(() => {
+				using Room room=new Room(hasExamToday:false);
+				room.Stage.PressWorn(room.FormPerio);
+				room.Stage.PressWorn(room.FormPerio);//before the first has found its microphone
+				room.Stage.Pump(() => room.Session.State==PerioVoiceState.Listening);
+				Assert.AreEqual(1,room.ExamsOfToday.Count);
+				room.Stage.PressWorn(room.FormPerio);
+				room.Stage.Host.StopPerio(room.FormPerio);
+				room.Stage.Pump(() => !room.Session.IsOn);
+				room.Stage.StartWorn(room.FormPerio);
+				Assert.AreEqual(1,room.ExamsOfToday.Count,"The next press goes on in it.");
+			});
+		}
+
+		[TestMethod]
+		public void WornButton_StoppedBeforeItStarted_AddsNone() {
+			Run(() => {
+				using Room room=new Room(hasExamToday:false);
+				room.Stage.PressWorn(room.FormPerio);
+				room.Stage.Host.StopPerio(room.FormPerio);//what a second press of the same button does
+				room.Stage.Pump(() => true);
+				Assert.IsFalse(room.Session.IsOn);
+				Assert.AreEqual(0,room.ExamsOfToday.Count);
+				Assert.IsFalse(room.IsPanelShown);
+			});
+		}
+
+		[TestMethod]
+		public void WornButton_WithTodaysExamMadeOnAnotherComputer_ShowsIt_AndAddsNone() {
+			Run(() => {
+				using Room room=new Room(hasExamToday:false);
+				long perioExamNum=PerioExams.Insert(new PerioExam { PatNum=room.PatNum,ExamDate=DateTime.Today,DateTMeasureEdit=DateTime.Today });
+				PerioMeasures.SetSkipped(perioExamNum,new List<int> { 1 });
+				room.Stage.StartWorn(room.FormPerio);
+				Assert.AreEqual(PerioVoiceState.Listening,room.Session.State);
+				CollectionAssert.Contains(room.Texts,PerioVoiceTexts.ExamAlreadyThere);
+				AssertFits(room,"already there");
+				room.Stage.Say(room.FormPerio,"tooth 2 facial 3 2 3");
+				room.FormPerio.Close();
+				Assert.AreEqual(perioExamNum,room.ExamsOfToday.Single().PerioExamNum);
+				Assert.AreEqual("2 3-2-3",Saved(perioExamNum));
+			});
+		}
+
+		[TestMethod]
+		public void WornButton_WhenTheDatabaseRefuses_AsksAsBefore_AndTheOlderExamStaysWhole() {
+			Run(() => {
+				using Room room=new Room(hasExamToday:false);
+				room.Stage.PressWorn(room.FormPerio);
+				DataCore.NonQ("RENAME TABLE perioexam TO perioexam_away");
+				try {
+					room.Stage.Pump(() => !room.Stage.Host.IsPerioOn(room.FormPerio));
+				}
+				finally {
+					DataCore.NonQ("RENAME TABLE perioexam_away TO perioexam");
+				}
+				Assert.IsFalse(room.Session.IsOn);
+				CollectionAssert.Contains(room.Texts,PerioVoiceTexts.ExamNotAdded);
+				Assert.IsTrue(room.Get<Control>("butVoiceFirst").Visible,"Add Today's Exam");
+				AssertFits(room,"not added");
+				Assert.AreEqual(room.ExamNumBefore,room.Get<PerioExam>("_perioExam").PerioExamNum,"What is typed next is saved where it is seen.");
+				Assert.AreEqual(0,room.ExamsOfToday.Count);
+			});
+		}
+
+		[TestMethod]
+		public void WornButton_InAnExamTheOperatorChose_GoesOnInIt() {
+			Run(() => {
+				using Room room=new Room(hasExamToday:false);
+				PerioVoiceStage.Press(room.FormPerio,"butVoice");
+				Assert.IsFalse(room.Session.IsOn,"On the screen it asks.");
+				Assert.AreEqual(0,room.ExamsOfToday.Count);
+				PerioVoiceStage.Press(room.FormPerio,"butVoiceSecond");//Chart in This Exam
+				room.Stage.Pump(() => room.Session.State==PerioVoiceState.Listening);
+				room.Stage.Host.StopPerio(room.FormPerio);
+				room.Stage.Pump(() => !room.Session.IsOn);
+				room.Stage.StartWorn(room.FormPerio);
+				Assert.AreEqual(PerioVoiceState.Listening,room.Session.State);
+				Assert.AreEqual(0,room.ExamsOfToday.Count);
+			});
+		}
+
+		[TestMethod]
+		public void AnExamAddedByTheWornButton_WithNothingEntered_Stays() {
+			Run(() => {
+				using Room room=new Room(hasExamToday:false);
+				room.Stage.StartWorn(room.FormPerio);
+				room.Stage.Say(room.FormPerio,"(offline)");
+				room.Stage.Pump(() => !room.Session.IsOn);
+				Assert.IsTrue(room.Texts.Any(x => x.StartsWith(PerioVoiceTexts.Offline,StringComparison.Ordinal)),string.Join("; ",room.Texts));
+				CollectionAssert.Contains(room.Texts,PerioVoiceTexts.ExamAdded);
+				AssertFits(room,"added, then off");
+				room.FormPerio.Close();
+				Assert.AreEqual(1,room.ExamsOfToday.Count,"Staff delete it, as any exam.");
+			});
+		}
+		#endregion The worn Perio button with no exam of today (owner, 2026-12-21)
 
 		[TestMethod]
 		public void ANewExam_BySaying_TakesWhatIsSaidAfterIt() {

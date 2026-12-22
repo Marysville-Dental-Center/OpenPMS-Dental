@@ -12,6 +12,7 @@ using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Speech;
 
 namespace OpenPmsDental {
@@ -35,6 +36,10 @@ namespace OpenPmsDental {
 		private long _perioExamNumAccepted;
 		private string _voiceNotice="";
 		private string _voiceQuestion="";
+		///<summary>What was done about today's exam for the worn Perio button (PerioVoiceTexts.ExamAdded and its like).</summary>
+		private string _voiceExamText="";
+		private bool _isExamToAdd;
+		private bool _isAddingExam;
 		private bool _isCloseWhenRead;
 		private int _countMarksAtClose;
 		private bool _isCloseForced;
@@ -136,11 +141,82 @@ namespace OpenPmsDental {
 			}
 		}
 
-		string IPerioVoicePlace.GetQuestion() {
+		string IPerioVoicePlace.GetQuestion(bool canAddExam) {
 			_voiceNotice="";
+			_voiceExamText="";
+			_isExamToAdd=canAddExam && CanAddTodaysExam();
+			_voiceQuestion=_isExamToAdd ? "" : GetExamQuestion();
+			ShowVoice();
+			return _voiceQuestion;
+		}
+
+		bool IPerioVoicePlace.IsExamToAdd {
+			get {
+				return _isExamToAdd;
+			}
+		}
+
+		string IPerioVoicePlace.AddTodaysExam(out bool isAdded) {
+			_isExamToAdd=false;
+			isAdded=AddTodaysExam();
 			_voiceQuestion=GetExamQuestion();
 			ShowVoice();
 			return _voiceQuestion;
+		}
+
+		///<summary>For the worn Perio button: no exam of today is in the list, and the user may add one, asked without a message. Not in place of an exam the
+		///operator said to chart in, and not under a message or window over the chart, which can be about the exam selected.</summary>
+		private bool CanAddTodaysExam() {
+			if(_isAddingExam || _voiceChart==null || _voiceChart.IsCovered || contrPerio.ListPerioExams.Any(IsOfToday)) {
+				return false;
+			}
+			if(_voiceChart.ExamNum!=0 && _voiceChart.ExamNum==_perioExamNumAccepted) {
+				return false;
+			}
+			return Security.IsAuthorized(EnumPermType.PerioEdit,MiscData.GetNowDateTime(),suppressMessage:true);
+		}
+
+		private bool IsOfToday(PerioExam perioExam) {
+			return perioExam.ExamDate.Date==FuncToday().Date;
+		}
+
+		///<summary>As Add, unless the database has an exam of today by now (made on another computer since this list was read): that one is shown, as the window
+		///would open on it. True when one was added.</summary>
+		private bool AddTodaysExam() {
+			if(_isAddingExam) {
+				return false;//under a message of the first one
+			}
+			PerioExam? perioExamBefore=_perioExam;
+			try {
+				if(!CanAddTodaysExam()) {
+					return false;//asked again: Add can have been pressed since
+				}
+				_isAddingExam=true;
+				if(!PerioExams.Refresh(_patient.PatNum).Any(IsOfToday)) {
+					AddExam();
+					_voiceExamText=PerioVoiceTexts.ExamAdded;
+					return true;
+				}
+				if(gridODExam.GetSelectedIndex()!=-1) {
+					contrPerio.SaveCurExam(_perioExam);
+				}
+				RefreshListExams();
+				gridODExam.SetSelected(contrPerio.ListPerioExams.FindLastIndex(IsOfToday),true);
+				FillGrid();
+				_voiceExamText=PerioVoiceTexts.ExamAlreadyThere;
+				return false;
+			}
+			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
+				ApiLog.Write("Voice charting: today's exam was not added: "+ex.GetType().Name);//a database message can quote values
+				int idxExam=gridODExam.GetSelectedIndex();
+				//What is typed next is saved in the exam that is shown, never in the one that failed.
+				_perioExam=idxExam>=0 && idxExam<contrPerio.ListPerioExams.Count ? contrPerio.ListPerioExams[idxExam] : perioExamBefore;
+				_voiceExamText=PerioVoiceTexts.ExamNotAdded;
+				return false;
+			}
+			finally {
+				_isAddingExam=false;
+			}
 		}
 
 		///<summary>The window opens on the last exam, which can be last year's: readings said without looking must not go over its values.</summary>
@@ -172,6 +248,7 @@ namespace OpenPmsDental {
 		///<summary>isAgain: after the question which exam, with the microphone that was asked for then.</summary>
 		private void StartVoice(bool isAgain) {
 			_voiceNotice="";
+			_voiceExamText="";
 			_voiceQuestion="";
 			string problem=isAgain ? _dictationHost!.StartPerioAgain(this) : _dictationHost!.StartPerio(this,0);
 			if(problem!="") {
@@ -244,6 +321,7 @@ namespace OpenPmsDental {
 					break;
 				case PerioVoiceAnswer.ClosePanel:
 					_voiceNotice="";
+					_voiceExamText="";
 					_perioVoiceSession.Dismiss();
 					break;
 			}
@@ -272,6 +350,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			_perioExamNumShown=perioExamNum;
+			_voiceExamText="";
 			_voiceQuestion="";
 			bool isNew=perioExamNum!=0 && perioExamNum==perioExamNumNew;
 			if(!isNew && _dictationHost!.IsPerioOn(this) && GetExamQuestion()!="") {
@@ -343,7 +422,7 @@ namespace OpenPmsDental {
 				butVoicePause.Enabled=state==PerioVoiceState.Listening || state==PerioVoiceState.Paused;
 				butVoicePause.Text=state==PerioVoiceState.Paused ? "Resume" : "Pause";
 				PerioVoiceView perioVoiceView=PerioVoiceView.Create(_perioVoiceSession,contrPerio.GetGingMarginTerm(),isOn && !_perioVoiceSession.IsOn,_voiceQuestion,
-					_voiceNotice);
+					_voiceNotice,_voiceExamText);
 				bool isPanelShown=perioVoiceView.IsShown;
 				if(isPanelShown) {
 					_perioVoicePanel!.Show(perioVoiceView);

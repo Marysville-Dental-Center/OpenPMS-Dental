@@ -83,23 +83,53 @@ namespace OpenPmsApi.Tests {
 				DictationComputerSettings dictationComputerSettings=DictationComputerSettings.Load(path);
 				Assert.AreEqual("",dictationComputerSettings.MicrophoneDeviceId+dictationComputerSettings.MicrophoneDeviceKey+dictationComputerSettings.ShortcutKey);
 				Assert.IsTrue(dictationComputerSettings.AreTonesOn,"Tones are on until turned off.");
+				Assert.AreEqual(5,dictationComputerSettings.PerioPauseMinutes);
 				new DictationComputerSettings { MicrophoneDeviceId="{0.0.1.00000000}.{example}",MicrophoneDeviceKey="usb:1111:2222:a<b&c",ShortcutKey="Ctrl+Shift+D",
-					AreTonesOn=false }.Save(path);
+					AreTonesOn=false,PerioPauseMinutes=12 }.Save(path);
 				dictationComputerSettings=DictationComputerSettings.Load(path);
 				Assert.AreEqual("{0.0.1.00000000}.{example}",dictationComputerSettings.MicrophoneDeviceId);
 				Assert.AreEqual("usb:1111:2222:a<b&c",dictationComputerSettings.MicrophoneDeviceKey);
 				Assert.AreEqual("Ctrl+Shift+D",dictationComputerSettings.ShortcutKey);
 				Assert.IsFalse(dictationComputerSettings.AreTonesOn);
+				Assert.AreEqual(12,dictationComputerSettings.PerioPauseMinutes);
 				Assert.ThrowsExactly<ArgumentException>(() => new DictationComputerSettings { ShortcutKey="Enter" }.Save(path));
 				Assert.ThrowsExactly<ArgumentException>(() => new DictationComputerSettings { MicrophoneDeviceId=new string('x',401) }.Save(path));
 				foreach(string bad in new[] { "","<Dictation>","<!DOCTYPE a [<!ENTITY b \"c\">]><Dictation><ShortcutKey>&b;</ShortcutKey></Dictation>","<Other/>",
-					"<Dictation><ShortcutKey>Enter</ShortcutKey></Dictation>","<Dictation>"+new string(' ',20000)+"</Dictation>" })
+					"<Dictation><ShortcutKey>Enter</ShortcutKey></Dictation>",
+					"<Dictation><ShortcutKey>F13</ShortcutKey><PerioPauseMinutes>61</PerioPauseMinutes></Dictation>",
+					"<Dictation><ShortcutKey>F13</ShortcutKey><PerioPauseMinutes>-1</PerioPauseMinutes></Dictation>",
+					"<Dictation><ShortcutKey>F13</ShortcutKey><PerioPauseMinutes>five</PerioPauseMinutes></Dictation>",
+					"<Dictation>"+new string(' ',20000)+"</Dictation>" })
 				{
 					File.WriteAllText(path,bad);
 					dictationComputerSettings=DictationComputerSettings.Load(path);
 					Assert.AreEqual("",dictationComputerSettings.ShortcutKey,bad.Length>100 ? "too long" : bad);
 					Assert.IsTrue(dictationComputerSettings.AreTonesOn);
+					Assert.AreEqual(5,dictationComputerSettings.PerioPauseMinutes);
 				}
+			}
+			finally {
+				Directory.Delete(folder,recursive:true);
+			}
+		}
+
+		[TestMethod]
+		public void PerioPause_From1To60Minutes_Or0ForNever_And5InAFileFromBefore() {
+			string folder=MakeFolder();
+			try {
+				string path=Path.Combine(folder,"dictation.xml");
+				foreach(int minutes in new[] { 0,1,5,60 }) {
+					new DictationComputerSettings { PerioPauseMinutes=minutes }.Save(path);
+					Assert.AreEqual(minutes,DictationComputerSettings.Load(path).PerioPauseMinutes);
+				}
+				foreach(int minutes in new[] { -1,61 }) {
+					Assert.ThrowsExactly<ArgumentException>(() => new DictationComputerSettings { PerioPauseMinutes=minutes }.Save(path));
+				}
+				File.WriteAllText(path,"<Dictation><MicrophoneDeviceId /><MicrophoneDeviceKey /><ShortcutKey>F13</ShortcutKey><Tones>false</Tones></Dictation>");
+				DictationComputerSettings dictationComputerSettings=DictationComputerSettings.Load(path);
+				Assert.AreEqual(5,dictationComputerSettings.PerioPauseMinutes);
+				Assert.AreEqual("F13",dictationComputerSettings.ShortcutKey,"What was saved before stays.");
+				Assert.IsFalse(dictationComputerSettings.AreTonesOn);
 			}
 			finally {
 				Directory.Delete(folder,recursive:true);
