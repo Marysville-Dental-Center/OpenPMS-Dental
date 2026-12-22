@@ -13,7 +13,8 @@ section 14).
 > **Refined on 2026-12-21** (section 14, decisions 19 to 30): the program's screens (section 8), the worn microphone whose buttons start
 > perio, observations or treatment (8.3), observations live on the tooth chart (8.5), and the order of the packages (section 13). The
 > transcription service is a Rust program in a repository of its own, `scribe-speech-to-text` (sections 2 and 4). On the program's side
-> SCRIBE-1 is built ([its design](scribe-1-dictation.md)).
+> SCRIBE-1 (dictation into notes) and SCRIBE-5 (perio by voice) are built ([SCRIBE-1](../port-notes/SCRIBE-1.md), [SCRIBE-5](../port-notes/SCRIBE-5.md) and
+> [SCRIBE-5b](../port-notes/SCRIBE-5b.md)); not yet tried with real voices.
 
 ## 1. What it does
 
@@ -113,7 +114,7 @@ From the end of speaking until the draft is on screen, on the benchmark's GPU (N
 - **The host's other work** (when it also runs other heavy programs) slows transcription; the service runs at normal priority and
   records each job's wait and run time, so the practice can see it.
 - **When the host is off,** jobs wait in the API and run when it is back; the workstation says "waiting for the transcription computer".
-  Live phrases say so at once and perio offers the existing voice perio charting (Windows speech recognition, section 6) until SCRIBE-5 replaces it.
+  Live phrases say so at once and perio offers the existing voice perio charting (Windows speech recognition, section 6).
 
 ## 4. The engine
 
@@ -166,8 +167,8 @@ NVIDIA RTX A1000 through Vulkan):
   order), they correct what the benchmark found Whisper gets wrong in dental speech: "tooth" heard as "two", "4 4 5" written "445", "MO"
   written "ammo", "buccal" written "buckle". What a reader cannot read is marked, never guessed.
 - **The existing voice perio charting** (`OpenPmsDental/UI/Voice/VoiceController.cs`, `FormPerioVoice`; Windows speech recognition with
-  a fixed grammar) stays as it is until SCRIBE-5 moves perio onto the host, keeping every command it has (owner, 2026-11-29: "Move to Whisper
-  later").
+  a fixed grammar) stays beside SCRIBE-5's, which has every command of it but the spoken feedback (owner, 2026-11-29: "Move to Whisper
+  later"): for a practice without dictation, and for when the transcription computer cannot be used.
 - **Measured** against SCRIBE-0's baseline: the word and dental-term error rates with the prompt, the normalising and each reader.
 
 ## 7. From speech to structured data
@@ -379,7 +380,7 @@ and whether both can be disinfected.
 ### 8.4 Perio, live (SCRIBE-5)
 
 In the Perio Chart, **Start Voice Charting** and **Stop**, or the Perio button. The workstation cuts the speech at each pause and sends the phrase (section 2); the
-perio reader fills the cells in charting order, the current tooth highlighted. What it cannot read is shown ("Did not catch: ...") and not
+perio reader fills the cells in charting order, the current tooth highlighted. What it cannot read is shown ("Did not catch that") and not
 entered. **Back**, **Repeat**, **Undo** and **Next Tooth** are buttons on screen and spoken commands. The grid is the review: each reading is seen as it is entered, and the exam is saved
 as the Perio Chart saves today. With the host busy or off it says so at once and offers the Windows speech recognition it has now.
 
@@ -514,7 +515,7 @@ stay as they were.
 |---|---|---|
 | SCRIBE-0 | Whisper.net, the speech layer and the benchmark (**done** 2026-11-29; the packages and the layer **removed** 2026-12-21, the benchmark's tool in `scribe-speech-to-text`; 13.1) | |
 | SCRIBE-1 | Recording to the share, dictation jobs through the API, the Dictate button and bar, the review panel, My dictations, Setup > Dictation; plain transcripts into the notes of Edit Procedure, Group Note and Append Note; the providers' microphones and button devices, with the Note button (8.1 to 8.3, 8.8). First: the devices tried (8.3). With it: SCRIBE-0's layer removed and ScribeBench moved (section 4; done), and the benchmark run with real voices | The transcription service (built in its repository); section 11's additions |
-| SCRIBE-5 | Live perio (8.4): the dental prompt and normalising, the perio reader, the commands and the Perio button, replacing Windows speech recognition once it has every command that has | SCRIBE-1; the API's live phrases (built) |
+| SCRIBE-5 | (**built**, [port note](../port-notes/SCRIBE-5b.md)) Live perio (8.4): the dental prompt and normalising, the perio reader, the commands and the Perio button, with Windows speech recognition kept as the second way | SCRIBE-1; the API's live phrases (built) |
 | SCRIBE-2 | Observations on the tooth chart, live (8.5): the Chart's Dictation tab, the conditions reader and the Observations button; endodontic measurements | SCRIBE-5 |
 | SCRIBE-3 | Summaries and note templates: drafts through the OpenPMS API's Claude call, off until turned on | SCRIBE-1; the API's drafts operation |
 | SCRIBE-4 | Treatment plans and completing procedures: structured drafts, Open PMS's checks, the per-item review and the Treatment button (8.6); the request's context sends each procedure code with its `CodeNum` and `TreatArea` (the API refuses these two kinds otherwise, specification `244d468`) | SCRIBE-2, SCRIBE-3 |

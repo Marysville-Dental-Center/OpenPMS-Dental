@@ -86,6 +86,7 @@ namespace OpenPmsDental{
 			_perioExam.DateTMeasureEdit=MiscData.GetNowDateTime();
 			PerioExams.Insert(_perioExam);
 			PerioMeasures.SetSkipped(_perioExam.PerioExamNum,GetSkippedTeeth());
+			_perioExamNumNew=_perioExam.PerioExamNum;//SCRIBE-5b
 		}
 
 		private void FillCounts(){
@@ -121,6 +122,7 @@ namespace OpenPmsDental{
 			contrPerio.IdxExamSelected=gridODExam.GetSelectedIndex();
 			contrPerio.SetShowPrevious(checkShowPreviousExams.Checked,checkShowPreviousProbing.Checked);
 			contrPerio.LoadData(selectCell);
+			VoiceExamShown();//SCRIBE-5b
 			FillIndexes();
 			FillCounts();
 			contrPerio.Invalidate();
@@ -553,6 +555,10 @@ namespace OpenPmsDental{
 		}
 
 		private void FormPerio_Closing(object sender, System.ComponentModel.CancelEventArgs e) {
+			if(!VoiceCanClose(e)) {//SCRIBE-5b: the last words said are still being read; it closes by itself after them
+				e.Cancel=true;
+				return;
+			}
 			//There is no OK vs Cancel. It just always saves.
 			if(_perioExam!=null) { //When no Exam is selected or ExamList is empty we don't want to save ExamNotes.
 				PerioExam perioExamOld=_perioExam.Copy();
@@ -613,6 +619,7 @@ namespace OpenPmsDental{
 			if(program.Enabled) {
 				if(programProperty==null) {
 					butListen.Visible=false;
+					_isListenReplaced=true;//SCRIBE-5b
 				}
 				else {//Bola AI is enabled but hidden for the patient's clinic
 					butBolaLaunch.Visible=false;
@@ -648,6 +655,7 @@ namespace OpenPmsDental{
 			contrPerio.FitToSize=true;
 			contrPerio_ResizeFit(this,EventArgs.Empty);
 			WindowState=FormWindowState.Maximized;
+			LoadVoiceCharting();//SCRIBE-5b
 			Plugins.HookAddCode(this,"FormPerio.Load_end");
 		}
 
@@ -1166,6 +1174,7 @@ namespace OpenPmsDental{
 			if(_voiceController!=null && _voiceController.IsListening) {
 				_voiceController.StopListening();
 				labelListening.Visible=false;
+				VoiceOfThisComputerStopped();//SCRIBE-5b
 				return;
 			}
 			if(_voiceController==null) {
@@ -1216,6 +1225,7 @@ namespace OpenPmsDental{
 			FormBorderStyle=FormBorderStyle.Sizable;
 			MaximizeBox=true;
 			contrPerio.Anchor=AnchorStyles.Top|AnchorStyles.Bottom|AnchorStyles.Left|AnchorStyles.Right;
+			panelVoice.Anchor=AnchorStyles.Top|AnchorStyles.Bottom|AnchorStyles.Left;//SCRIBE-5b: it is read from the chair, so the room below is its
 			foreach(Control control in Controls) {
 				if(control!=contrPerio && control.Left>=contrPerio.Right) {
 					control.Anchor=AnchorStyles.Top|AnchorStyles.Right;
@@ -1441,6 +1451,7 @@ namespace OpenPmsDental{
 		#region Methods - Event Handlers checkboxes
 		private void checkGingMarg_CheckedChanged(object sender,EventArgs e) {
 			contrPerio.GingMargPlus=checkGingMarg.Checked;
+			VoiceOperatorMoved();//SCRIBE-5b
 			contrPerio.Focus();
 		}
 
@@ -1466,6 +1477,7 @@ namespace OpenPmsDental{
 
 		private void checkThree_Click(object sender, System.EventArgs e) {
 			contrPerio.ThreeAtATime=checkThree.Checked;
+			VoiceOperatorMoved();//SCRIBE-5b
 		}
 		#endregion Methods - Event Handlers checkboxes
 
@@ -1539,12 +1551,14 @@ namespace OpenPmsDental{
 		private void radioFacialsFirst_Click(object sender,EventArgs e) {
 			contrPerio.EnumAdvanceSequence_=EnumAdvanceSequence.FacialsFirst;
 			SetLabelFwdReverse();
+			VoiceOperatorMoved();//SCRIBE-5b
 			contrPerio.Focus();
 		}
 
 		private void radioMaxFirst_Click(object sender,EventArgs e) {
 			contrPerio.EnumAdvanceSequence_=EnumAdvanceSequence.MaxFirst;
 			SetLabelFwdReverse();
+			VoiceOperatorMoved();//SCRIBE-5b
 			contrPerio.Focus();
 		}
 		#endregion Methods - Event Handlers radio buttons

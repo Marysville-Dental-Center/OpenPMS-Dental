@@ -6,10 +6,12 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Threading;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Comm;
 using OpenPmsDentalBusiness.Api.Speech;
+using OpenPmsDentalBusiness.Speech.Readers;
 
 namespace OpenPmsDental {
 	///<summary>A note box that takes dictation.</summary>
@@ -28,6 +30,17 @@ namespace OpenPmsDental {
 		bool TryOpen(DictationTarget dictationTarget);
 		///<summary>Puts a dictation's text at the cursor, remembers the job until the note is saved, and gives the note the keyboard.</summary>
 		void Insert(long jobNum,string text);
+	}
+
+	///<summary>SCRIBE-5b: a Perio Chart window with voice charting.</summary>
+	public interface IPerioVoicePlace {
+		Form Window { get; }
+		long PatNum { get; }
+		PerioVoiceSession Session { get; }
+		///<summary>What stands in the way of starting now, shown in the window with its choices (the exam selected is not today's): "" when nothing does.</summary>
+		string GetQuestion();
+		///<summary>Shows why nothing started, or why a worn button did nothing.</summary>
+		void Notice(string text);
 	}
 
 	///<summary>What the host needs of the main window.</summary>
@@ -53,6 +66,9 @@ namespace OpenPmsDental {
 		///<summary>The same for a group note made now for the visit of dictationProcedure, as the Chart's Group Note menu item makes one: cancelled, the
 		///note is gone again.</summary>
 		bool OpenNewNote(DictationProcedure dictationProcedure,Action<IDictationNotePlace> actionShown,Form? formOwner);
+		///<summary>SCRIBE-5b: the Perio Chart of the selected patient, opened as the Chart's Perio Chart button does, or brought forward when it is open. Null
+		///when it did not open.</summary>
+		IPerioVoicePlace? OpenPerioChart(long patNum);
 		void ShowMyDictations(MyDictationsUi myDictationsUi);
 		///<summary>The jobs were read again: My dictations, when it is open.</summary>
 		void RefreshMyDictations();
@@ -73,6 +89,12 @@ namespace OpenPmsDental {
 		public IDictationMicrophones Microphones { get; }
 		public IDictationButtonSource ButtonSource { get; }
 		public Func<IDictationRecorder> FuncRecorder { get; }
+		///<summary>SCRIBE-5b: a recorder for live phrases, which writes no file.</summary>
+		public Func<IDictationRecorder> FuncLiveRecorder { get; set; }=MicrophoneRecorder.CreateLive;
+		///<summary>SCRIBE-5b: transcribes a live phrase with its prompt; null for the OpenPMS API's (SpeechClient.TranscribePhrase). For the galleries.</summary>
+		public Func<SpokenPhrase,string,CancellationToken,PhraseAnswer>? FuncTranscribe { get; set; }
+		///<summary>Says a text aloud, then calls the action, on any thread.</summary>
+		public Action<string,Action> ActionSay { get; set; }=SpokenReadings.Say;
 		///<summary>SpeechSetup.Read, with the sign-in's session and the last one known. In the background.</summary>
 		public Func<Func<ApiSession>,SpeechSetup?,SpeechSetup> FuncReadSetup { get; }
 		///<summary>The signed-in user's outbox, made at each sign-in.</summary>

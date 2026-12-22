@@ -86,8 +86,10 @@ provider whoever is signed in.
 
 ![What each button does](../screenshots/howto-dictation-buttons.png)
 
-- **Note** starts and ends a dictation into the visit's note; **Pause** pauses it. Perio, Observations and Treatment can be set already and
-  come in a later version.
+- **Note** starts and ends a dictation into the visit's note; **Pause** pauses it.
+- **Perio** opens the selected patient's Perio Chart and [charts by voice](chart-perio-by-voice.md); the same button ends it. **Undo**, **Back** and
+  **Next Tooth** work while it does.
+- Observations and Treatment can be set already and come in a later version.
 - **"This button also types or acts in the window in front":** Windows gives the key to the program in front as well. Set the remote to send
   F13 to F24 if it can.
 - **Model only** beside a device: Windows cannot tell it from another of the same model. Give another provider a different model.

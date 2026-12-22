@@ -188,6 +188,14 @@ namespace OpenPmsApi.Tests {
 			return true;
 		}
 
+		///<summary>The Perio Chart the host opens; null: it does not open.</summary>
+		public IPerioVoicePlace? PerioOpened { get; set; }
+
+		public IPerioVoicePlace? OpenPerioChart(long patNum) {
+			ListOpened.Add("perio "+patNum);
+			return PerioOpened;
+		}
+
 		public void ShowMyDictations(MyDictationsUi myDictationsUi) {
 			MyDictations=myDictationsUi;
 		}
@@ -270,6 +278,10 @@ namespace OpenPmsApi.Tests {
 		public const string ButtonNote="Key.F13";
 		public const string ButtonPause="Key.F14";
 		public const string ButtonPerio="Key.F15";
+		public const string ButtonUndo="Key.F16";
+		public const string ButtonObservations="Key.F17";
+		private readonly System.Collections.Concurrent.ConcurrentQueue<Action> _queueWindow=new System.Collections.Concurrent.ConcurrentQueue<Action>();
+		private readonly int _threadId=Environment.CurrentManagedThreadId;
 		public DictationRig Rig { get; }=new DictationRig();
 		public FakeDictationDesk Desk { get; }=new FakeDictationDesk();
 		public FakeDictationRecords Records { get; }=new FakeDictationRecords();
@@ -281,6 +293,8 @@ namespace OpenPmsApi.Tests {
 		public List<DictationMicrophone> ListMicrophones { get; }=new List<DictationMicrophone> {
 			new DictationMicrophone { DeviceId="{desk}",DeviceKey="usb:desk",Name="Desk microphone",IsDefault=true } };
 		public DictationHost Host { get; }
+		///<summary>SCRIBE-5b: the last recorder a Perio Chart opened.</summary>
+		public FakePerioRecorder? LiveRecorder { get; private set; }
 		///<summary>How often the user was said to use the program, by speaking or a worn button.</summary>
 		public int CountActivity { get; private set; }
 		public long UserNum { get; set; }=DictationRig.UserNum;
@@ -320,8 +334,26 @@ namespace OpenPmsApi.Tests {
 					return IsHoldToTalk;
 				},
 				FuncReadPrompt=x => Rig.Prompt,
-				Events=Rig.Events,ActionTone=ListTones.Add,TimeProvider=Rig.Clock,ActionBackground=Rig.InBackground,ActionInvoke=Rig.OnUi,ActionLog=Rig.ListLog.Add,
+				FuncLiveRecorder=() => LiveRecorder=new FakePerioRecorder(),ActionSay=(x,actionDone) => actionDone(),
+				Events=Rig.Events,ActionTone=ListTones.Add,TimeProvider=Rig.Clock,ActionBackground=Rig.InBackground,ActionInvoke=OnUi,ActionLog=Rig.ListLog.Add,
 			},dictationDesk??Desk);
+		}
+
+		///<summary>What a live phrase's own threads give waits for the test's (Pump), as for a window's; all else is done at once.</summary>
+		private void OnUi(Action action) {
+			if(Environment.CurrentManagedThreadId==_threadId) {
+				Rig.OnUi(action);
+			}
+			else {
+				_queueWindow.Enqueue(action);
+			}
+		}
+
+		///<summary>Does what waits for the test's thread.</summary>
+		public void Pump() {
+			while(_queueWindow.TryDequeue(out Action? action)) {
+				Rig.OnUi(action);
+			}
 		}
 
 		///<summary>Provider 3 wears a microphone, connected here, and buttons: Note, Pause and Perio.</summary>
@@ -331,6 +363,8 @@ namespace OpenPmsApi.Tests {
 			speechDevice.Buttons.Add(new SpeechDeviceButton { Button=ButtonNote,Action=SpeechButtonActions.Note });
 			speechDevice.Buttons.Add(new SpeechDeviceButton { Button=ButtonPause,Action=SpeechButtonActions.Pause });
 			speechDevice.Buttons.Add(new SpeechDeviceButton { Button=ButtonPerio,Action=SpeechButtonActions.Perio });
+			speechDevice.Buttons.Add(new SpeechDeviceButton { Button=ButtonUndo,Action=SpeechButtonActions.Undo });
+			speechDevice.Buttons.Add(new SpeechDeviceButton { Button=ButtonObservations,Action=SpeechButtonActions.Observations });
 			Rig.Fake.ListDevices.Add(speechDevice);
 			if(isMicrophoneConnected) {
 				ListMicrophones.Add(new DictationMicrophone { DeviceId="{worn}",DeviceKey=KeyMicrophone,Name="Worn microphone" });

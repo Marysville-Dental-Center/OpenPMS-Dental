@@ -244,6 +244,7 @@ namespace OpenPmsDental {
 		public void KeepRecording() {
 			_queueOffered.Clear();
 			CloseCurrent();
+			StopPerioNow();
 		}
 
 		///<summary>Log off, user switch, exit: before the API's session ends. A recording under way is kept on this computer.</summary>
@@ -285,6 +286,7 @@ namespace OpenPmsDental {
 			IsHoldToTalk=false;
 			bool wasShown=_isShown;
 			_isShown=false;
+			_isPerioShown=false;
 			Listen(isForced:true);
 			if(wasShown) {
 				_desk.SetToolbar("");
@@ -432,6 +434,7 @@ namespace OpenPmsDental {
 			_listAssistants=setupRead.Assistants??_listAssistants;
 			_listDevices=setupRead.Devices??_listDevices;
 			_isShown=_isShown || SpeechEntry.IsShown(_speechSetup);
+			_isPerioShown=_isPerioShown || (_speechSetup?.HasPhrases??false);
 			Listen(isForced:false);
 			if(_isShown && !wasShown) {
 				_disposableEvents=_parts.Events?.Subscribe(listEvents => {

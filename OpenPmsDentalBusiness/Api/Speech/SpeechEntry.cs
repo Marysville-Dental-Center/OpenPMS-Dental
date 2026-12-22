@@ -39,6 +39,8 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public bool HasTranscriber { get; private set; }
 		public bool HasDevices { get; private set; }
 		public bool HasSpeakingProvider { get; private set; }
+		///<summary>SCRIBE-5b: live phrases are served, so the Perio Chart can be charted by voice through the transcription computer.</summary>
+		public bool HasPhrases { get; private set; }
 		///<summary>False when the last read got no answer and an earlier one's values are kept.</summary>
 		public bool IsAnswering { get; private set; }=true;
 		///<summary>Why the last read failed, or why the folder cannot be used, in staff words; "" otherwise.</summary>
@@ -92,6 +94,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 				&& ApiRouting.IsFeatureServed(systemCapabilities,SpeechClient.ResourceTranscriber,SpeechClient.FeatureTranscriberState);
 			speechSetup.HasDevices=ApiRouting.IsServed(systemCapabilities,new[] { ApiOperations.ListSpeechDevices.OperationId });
 			speechSetup.HasSpeakingProvider=ApiRouting.IsFeatureServed(systemCapabilities,SpeechClient.ResourceJobs,SpeechClient.FeatureSpeakingProvider);
+			speechSetup.HasPhrases=ApiRouting.IsServed(systemCapabilities,new[] { ApiOperations.TranscribeSpeechPhrase.OperationId });
 			if(jsonObjectValues[KeyRetentionDays] is JsonValue jsonValueDays && jsonValueDays.TryGetValue(out int days) && days>=1 && days<=90) {
 				speechSetup.RetentionDays=days;
 			}
@@ -108,10 +111,10 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 
 		///<summary>For the windows' galleries and tests: dictation available with this folder.</summary>
 		public static SpeechSetup ForTests(DictationFolder dictationFolder,bool hasTranscriber=true,bool hasDevices=true,bool hasSpeakingProvider=true,
-			bool isAnswering=true)
+			bool isAnswering=true,bool hasPhrases=true)
 		{
 			return new SpeechSetup(SpeechState.Available) { Folder=dictationFolder,HasTranscriber=hasTranscriber,HasDevices=hasDevices,
-				HasSpeakingProvider=hasSpeakingProvider,IsAnswering=isAnswering,Reason=isAnswering ? "" : "The OpenPMS API is not answering." };
+				HasSpeakingProvider=hasSpeakingProvider,HasPhrases=hasPhrases,IsAnswering=isAnswering,Reason=isAnswering ? "" : "The OpenPMS API is not answering." };
 		}
 	}
 

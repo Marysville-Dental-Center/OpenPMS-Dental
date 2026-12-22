@@ -229,6 +229,24 @@ namespace OpenPmsDental {
 				return false;
 			}
 
+			public IPerioVoicePlace? OpenPerioChart(long patNum) {
+				FormPerio? formPerio=FindPerioChart(patNum);
+				if(formPerio!=null) {
+					_formOpenDental.PatientWindowsOpen.TryBringForward(BesideProgramWindows.KIND_PERIO,patNum);
+					return formPerio;
+				}
+				OpenPatientChart(patNum);
+				if(PatNumCur!=patNum || !_formOpenDental.controlChart.Visible) {
+					return null;//the user may not see the Chart, or stayed where they are
+				}
+				_formOpenDental.controlChart.OpenPerioChart();
+				return FindPerioChart(patNum);
+			}
+
+			private static FormPerio? FindPerioChart(long patNum) {
+				return Application.OpenForms.OfType<FormPerio>().FirstOrDefault(x => x.PatNum==patNum && !x.IsDisposed && !x.Disposing);
+			}
+
 			///<summary>Shows the note window as the Chart does, blocking; the Dictation window opens above it once it is on the screen. False when its note
 			///cannot be typed in after all; the window then closes again. actionSaved: once it was saved, before the Chart shows it.</summary>
 			private bool ShowNote(Form form,Func<IDictationNotePlace?> funcPlace,Action<IDictationNotePlace> actionShown,long patNum,Form? formOwner,

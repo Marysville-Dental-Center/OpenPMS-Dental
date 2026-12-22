@@ -181,6 +181,7 @@ namespace UiRefreshTests {
 			public Form? GetActiveWindow() => null;
 			public bool OpenNote(DictationTarget dictationTarget,DictationOpenAs dictationOpenAs,Action<IDictationNotePlace> actionShown,Form? formOwner=null) => false;
 			public bool OpenNewNote(DictationProcedure dictationProcedure,Action<IDictationNotePlace> actionShown,Form? formOwner) => false;
+			public IPerioVoicePlace? OpenPerioChart(long patNum) => null;
 			public void ShowMyDictations(MyDictationsUi myDictationsUi) { }
 			public void RefreshMyDictations() { }
 			public void CloseMyDictations() { }

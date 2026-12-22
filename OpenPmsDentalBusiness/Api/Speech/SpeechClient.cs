@@ -1,6 +1,7 @@
 // SCRIBE-1 (docs/specs/scribe-1-dictation.md, section 9): the speech part's operations through one session: the dictation jobs (listSpeechJobs,
-// createSpeechJob, getSpeechJob, retrySpeechJob, acceptSpeechJob, discardSpeechJob), the transcription computer (getSpeechTranscriber, getSpeechQueue)
-// and the providers' microphones and buttons (listSpeechDevices, setSpeechDevices). The settings are the catalog's (ApiSettingsClient, part Speech).
+// createSpeechJob, getSpeechJob, retrySpeechJob, acceptSpeechJob, discardSpeechJob), the transcription computer (getSpeechTranscriber, getSpeechQueue),
+// the providers' microphones and buttons (listSpeechDevices, setSpeechDevices) and live phrases (transcribeSpeechPhrase; SCRIBE-5b,
+// docs/specs/scribe-structured-entry.md, section 1). The settings are the catalog's (ApiSettingsClient, part Speech).
 // Synchronous: the windows call it on a background thread. A job's transcript and prompt are answer data: nothing here logs them (ApiLog names
 // operations, statuses and codes only) and no message carries them.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
@@ -8,7 +9,10 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Linq;
+using System.Threading;
+using OpenPmsDentalBusiness.Speech.Readers;
 
 namespace OpenPmsDentalBusiness.Api.Speech {
 	///<summary>A job's State, as the specification names them. A value this build does not know is shown as waiting.</summary>
@@ -134,6 +138,43 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			return _funcSession().Send<SpeechQueue>(new ApiCall(ApiOperations.GetSpeechQueue) { IsBackground=isBackground }).Value!;
 		}
 		#endregion The transcription computer
+
+		#region Live phrases
+		///<summary>A little longer than PhraseQueue waits, which gives up first and cancels the call.</summary>
+		public static readonly TimeSpan TimeoutPhrase=TimeSpan.FromSeconds(12);
+		///<summary>What the API takes as a phrase's prompt.</summary>
+		public const int MaxPhrasePrompt=1000;
+		///<summary>A text longer than this is no phrase of a few seconds; it is not read.</summary>
+		private const int MaxPhraseText=2000;
+
+		///<summary>Transcribes one live phrase and waits for its text, on a background thread. The sound goes from memory into the request and nowhere else.
+		///It is sent once, never tried again: what was said after it may already be read. Every answer is one: the text, or why there is none
+		///(PhraseAnswer.FromErrorCode: 503 transcriber_offline and transcriber_paused end the mode, anything else is this phrase lost). prompt: the mode's
+		///words, never anything of the patient's. Throws OperationCanceledException when the caller cancels, and nothing else of the API's.</summary>
+		public PhraseAnswer TranscribePhrase(SpokenPhrase spokenPhrase,string prompt,CancellationToken cancellationToken) {
+			SpeechPhrase speechPhrase=new SpeechPhrase { Audio=Convert.ToBase64String(GetWav(spokenPhrase.Samples)),
+				Prompt=prompt=="" ? null : prompt.Substring(0,Math.Min(prompt.Length,MaxPhrasePrompt)) };
+			try {
+				SpeechPhraseText speechPhraseText=_funcSession().Send<SpeechPhraseText>(new ApiCall(ApiOperations.TranscribeSpeechPhrase) {
+					Body=speechPhrase,IsRetryAllowed=false,Timeout=TimeoutPhrase,CancellationToken=cancellationToken }).Value!;
+				string text=speechPhraseText.Text??"";
+				return text.Length>MaxPhraseText ? PhraseAnswer.FromErrorCode(null) : PhraseAnswer.FromText(text);
+			}
+			catch(ApiException ex) {//logged by the transport, with its operation, status and code
+				return PhraseAnswer.FromErrorCode(ex.Code);
+			}
+		}
+
+		///<summary>The samples as the WAV file the API takes, in memory only.</summary>
+		private static byte[] GetWav(short[] samples) {
+			MemoryStream memoryStream=new MemoryStream(PcmWavFile.HeaderBytes+samples.Length*PcmWavFile.BytesPerSample);
+			using(PcmWavFile pcmWavFile=new PcmWavFile(memoryStream)) {//disposes the stream, whose bytes ToArray still gives
+				pcmWavFile.Write(samples);
+				pcmWavFile.Close();
+			}
+			return memoryStream.ToArray();
+		}
+		#endregion Live phrases
 
 		#region Providers' devices
 		///<summary>Every device the practice has assigned, with the list's ETag for SetDevices.</summary>

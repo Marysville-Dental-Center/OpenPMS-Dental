@@ -129,9 +129,19 @@ namespace OpenPmsDental {
 			this.textExamNotes = new OpenPmsDental.ODtextBox();
 			this.gridODExam = new OpenPmsDental.UI.GridOD();
 			this.butBolaLaunch = new System.Windows.Forms.Panel();
+			this.panelVoice = new OpenPmsDental.UI.PanelOD();
+			this.butVoiceUndo = new OpenPmsDental.UI.Button();
+			this.butVoiceBack = new OpenPmsDental.UI.Button();
+			this.butVoiceRepeat = new OpenPmsDental.UI.Button();
+			this.butVoiceNextTooth = new OpenPmsDental.UI.Button();
+			this.butVoicePause = new OpenPmsDental.UI.Button();
+			this.butVoiceFirst = new OpenPmsDental.UI.Button();
+			this.butVoiceSecond = new OpenPmsDental.UI.Button();
+			this.butVoice = new OpenPmsDental.UI.Button();
 			this.groupBox1.SuspendLayout();
 			this.groupBox2.SuspendLayout();
 			this.groupBox3.SuspendLayout();
+			this.panelVoice.SuspendLayout();
 			this.SuspendLayout();
 			// 
 			// groupBox1
@@ -1062,9 +1072,104 @@ namespace OpenPmsDental {
 			this.butBolaLaunch.TabIndex = 141;
 			this.butBolaLaunch.Click += new System.EventHandler(this.butBolaLaunch_Click);
 			// 
+			// panelVoice
+			// 
+			this.panelVoice.BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle;
+			this.panelVoice.Controls.Add(this.butVoiceSecond);
+			this.panelVoice.Controls.Add(this.butVoiceFirst);
+			this.panelVoice.Controls.Add(this.butVoicePause);
+			this.panelVoice.Controls.Add(this.butVoiceNextTooth);
+			this.panelVoice.Controls.Add(this.butVoiceRepeat);
+			this.panelVoice.Controls.Add(this.butVoiceBack);
+			this.panelVoice.Controls.Add(this.butVoiceUndo);
+			this.panelVoice.Location = new System.Drawing.Point(9, 516);
+			this.panelVoice.Name = "panelVoice";
+			this.panelVoice.Size = new System.Drawing.Size(351, 223);
+			this.panelVoice.TabIndex = 142;
+			this.panelVoice.Visible = false;
+			// 
+			// butVoiceUndo
+			// 
+			this.butVoiceUndo.Location = new System.Drawing.Point(8, 82);
+			this.butVoiceUndo.Name = "butVoiceUndo";
+			this.butVoiceUndo.Size = new System.Drawing.Size(52, 24);
+			this.butVoiceUndo.TabIndex = 0;
+			this.butVoiceUndo.Text = "Undo";
+			this.butVoiceUndo.Click += new System.EventHandler(this.butVoiceUndo_Click);
+			// 
+			// butVoiceBack
+			// 
+			this.butVoiceBack.Location = new System.Drawing.Point(66, 82);
+			this.butVoiceBack.Name = "butVoiceBack";
+			this.butVoiceBack.Size = new System.Drawing.Size(52, 24);
+			this.butVoiceBack.TabIndex = 1;
+			this.butVoiceBack.Text = "Back";
+			this.butVoiceBack.Click += new System.EventHandler(this.butVoiceBack_Click);
+			// 
+			// butVoiceRepeat
+			// 
+			this.butVoiceRepeat.Location = new System.Drawing.Point(124, 82);
+			this.butVoiceRepeat.Name = "butVoiceRepeat";
+			this.butVoiceRepeat.Size = new System.Drawing.Size(60, 24);
+			this.butVoiceRepeat.TabIndex = 2;
+			this.butVoiceRepeat.Text = "Repeat";
+			this.butVoiceRepeat.Click += new System.EventHandler(this.butVoiceRepeat_Click);
+			// 
+			// butVoiceNextTooth
+			// 
+			this.butVoiceNextTooth.Location = new System.Drawing.Point(190, 82);
+			this.butVoiceNextTooth.Name = "butVoiceNextTooth";
+			this.butVoiceNextTooth.Size = new System.Drawing.Size(82, 24);
+			this.butVoiceNextTooth.TabIndex = 3;
+			this.butVoiceNextTooth.Text = "Next Tooth";
+			this.butVoiceNextTooth.Click += new System.EventHandler(this.butVoiceNextTooth_Click);
+			// 
+			// butVoicePause
+			// 
+			this.butVoicePause.Location = new System.Drawing.Point(278, 82);
+			this.butVoicePause.Name = "butVoicePause";
+			this.butVoicePause.Size = new System.Drawing.Size(64, 24);
+			this.butVoicePause.TabIndex = 4;
+			this.butVoicePause.Text = "Pause";
+			this.butVoicePause.Click += new System.EventHandler(this.butVoicePause_Click);
+			// 
+			// butVoiceFirst
+			// 
+			this.butVoiceFirst.Location = new System.Drawing.Point(8, 192);
+			this.butVoiceFirst.Name = "butVoiceFirst";
+			this.butVoiceFirst.Size = new System.Drawing.Size(108, 24);
+			this.butVoiceFirst.TabIndex = 5;
+			this.butVoiceFirst.Text = "Checked";
+			this.butVoiceFirst.Visible = false;
+			this.butVoiceFirst.Click += new System.EventHandler(this.butVoiceFirst_Click);
+			// 
+			// butVoiceSecond
+			// 
+			this.butVoiceSecond.Location = new System.Drawing.Point(122, 192);
+			this.butVoiceSecond.Name = "butVoiceSecond";
+			this.butVoiceSecond.Size = new System.Drawing.Size(64, 24);
+			this.butVoiceSecond.TabIndex = 6;
+			this.butVoiceSecond.Text = "Close";
+			this.butVoiceSecond.Visible = false;
+			this.butVoiceSecond.Click += new System.EventHandler(this.butVoiceSecond_Click);
+			// 
+			// butVoice
+			// 
+			this.butVoice.Icon = OpenPmsDental.UI.EnumIcons.Microphone;
+			this.butVoice.ImageAlign = System.Drawing.ContentAlignment.MiddleLeft;
+			this.butVoice.Location = new System.Drawing.Point(1115, 201);
+			this.butVoice.Name = "butVoice";
+			this.butVoice.Size = new System.Drawing.Size(111, 40);
+			this.butVoice.TabIndex = 143;
+			this.butVoice.Text = "Start Voice Charting";
+			this.butVoice.Visible = false;
+			this.butVoice.Click += new System.EventHandler(this.butVoice_Click);
+			// 
 			// FormPerio
 			// 
 			this.ClientSize = new System.Drawing.Size(1239, 747);
+			this.Controls.Add(this.panelVoice);
+			this.Controls.Add(this.butVoice);
 			this.Controls.Add(this.butBolaLaunch);
 			this.Controls.Add(this.groupBox3);
 			this.Controls.Add(this.menuMain);
@@ -1135,6 +1240,7 @@ namespace OpenPmsDental {
 			this.groupBox2.ResumeLayout(false);
 			this.groupBox2.PerformLayout();
 			this.groupBox3.ResumeLayout(false);
+			this.panelVoice.ResumeLayout(false);
 			this.ResumeLayout(false);
 			this.PerformLayout();
 
@@ -1242,5 +1348,14 @@ namespace OpenPmsDental {
 		private RadioButton radioMaxFirst;
 		private Label labelFwdReverse;
 		private Panel butBolaLaunch;
+		private OpenPmsDental.UI.PanelOD panelVoice;
+		private OpenPmsDental.UI.Button butVoiceUndo;
+		private OpenPmsDental.UI.Button butVoiceBack;
+		private OpenPmsDental.UI.Button butVoiceRepeat;
+		private OpenPmsDental.UI.Button butVoiceNextTooth;
+		private OpenPmsDental.UI.Button butVoicePause;
+		private OpenPmsDental.UI.Button butVoiceFirst;
+		private OpenPmsDental.UI.Button butVoiceSecond;
+		private OpenPmsDental.UI.Button butVoice;
 	}
 }

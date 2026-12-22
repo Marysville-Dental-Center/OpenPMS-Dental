@@ -2,7 +2,7 @@
 
 Design: [Speaking into the chart](../specs/scribe-structured-entry.md), sections 1, 2, 3, 7 and 8; the whole feature:
 [scribing](../specs/scribing.md). This note covers the first part, **the logic without a window**: what is said, already transcribed, to
-chart entries. Nothing user-visible yet: the Perio Chart does not use it, so there is no how-to guide or release note.
+chart entries. The second part, the Perio Chart that uses it, is [SCRIBE-5b](SCRIBE-5b.md).
 
 **The rule everything follows:** a wrong reading on a patient's chart is far worse than one not read. A phrase is entered whole or not at
 all, and only when there is exactly one way to read it.
@@ -26,7 +26,8 @@ the answers only, never in a log or an exception):
 with the chart as an `IPerioPath`; the window does the actions in order, each at the site it names, then selects `Position`.
 `RecordingStarted` at each new recording. `PositionSet(PhraseCutter.SamplesTaken)` with `PhraseQueue.Separate` whenever the operator clicks,
 moves with the keys or types: a phrase begun before that is not entered at the new place. A chart that is not where the reader left it,
-without `PositionSet`, is not trusted. `tests/SpeechReaderTests/GridPath.cs` answers `IPerioPath` from the real `ContrPerio`.
+without `PositionSet`, is not trusted. `ContrPerio.VoiceChart` answers `IPerioPath` from the grid. `DropPosition` (SCRIBE-5b) is for the window's own
+reasons not to trust the position any more.
 
 ## The grammar as built
 

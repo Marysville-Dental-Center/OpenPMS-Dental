@@ -164,8 +164,8 @@ namespace OpenPmsDental {
 			PatientWindowOfForm.Show(patientWindows,formMain,new PatientWindowOfForm(formPerio,patient.PatNum,KIND_PERIO,patient.PatNum,
 				Lan.g(nameof(FormPerio),"the perio chart"),patient.GetNameLF(),
 				() => false,
-				() => { formPerio.Close(); return true; },
-				formPerio.Close));
+				() => { formPerio.CloseByProgram(); return true; },
+				formPerio.CloseByProgram));
 		}
 
 		///<summary>The claim in Edit Claim beside the program (one window per claim; FB-2d-1 part C, design 3.2 and FB-2a 4.3). Opened from the

@@ -1,0 +1,82 @@
+# Port note: SCRIBE-5b, voice charting in the Perio Chart
+
+Design: [Speaking into the chart](../specs/scribe-structured-entry.md), sections 1, 2, 3 and 8; the worn microphone:
+[scribe-1-dictation.md](../specs/scribe-1-dictation.md), section 7. Built on the reader of [SCRIBE-5](SCRIBE-5.md) and the recorder, buttons
+and host of [SCRIBE-1b](SCRIBE-1b.md) and [SCRIBE-1c](SCRIBE-1c.md). A feature of the fork's own. How-to:
+[chart-perio-by-voice.md](../how-to/chart-perio-by-voice.md). Gallery: G-SCRIBE-5B, waiting for the owner's approval.
+
+**The rule everything follows:** a wrong reading on a patient's chart is far worse than one not read.
+
+## What was built
+
+| Part | Where |
+|---|---|
+| `SpeechClient.TranscribePhrase` (`transcribeSpeechPhrase`): once, never tried again; 503 `transcriber_offline` and `transcriber_paused` end the mode, anything else is that phrase lost | `OpenPmsDentalBusiness/Api/Speech/SpeechClient.cs`; `SpeechSetup.HasPhrases` |
+| `PerioVoiceSession`: microphone, cutter, queue, reader, chart; start, pause, end, the operator's clicks, buttons in their order. No window | `PerioVoiceSession.cs`, `PerioVoiceParts.cs` |
+| What staff read, and the words phrases are transcribed with (`PerioPrompt`) | `PerioVoiceTexts.cs` |
+| The grid as the session uses it (`ContrPerio.VoiceChart`), the marks drawn in it, `OperatorMoved` | `ContrPerio.Voice.cs` |
+| The window: Start Voice Charting in place of Listen, the panel, the exams, the closing | `FormPerio.VoiceCharting.cs`; `PerioVoiceView` (what the panel says), `PerioVoicePanel` (draws it) |
+| The microphone, the tones, one recorder at a time, the worn buttons | `DictationHost.Perio.cs`, `DictationHost.Buttons.cs` |
+| A recorder that writes no file | `MicrophoneRecorder.CreateLive` |
+| "Repeat" said aloud with Windows' own voice | `SpokenReadings.cs` |
+
+The sound of a phrase is in memory only, and what is said is in the panel only: never in a log, an exception or a file.
+
+## How a reading stays where it belongs
+
+- **Each value goes into the cell of the site it names,** found by the exam's layout at that moment, whatever is selected, scrolled or resized. After a
+  phrase the chart is read back: when a value, a flag, a skipped tooth or the selected cell is not what it should be, charting stops, the
+  places are marked, and the panel says so.
+- **A click, a key, a number typed, Triplets, Ging Marg +, the direction or the advance sequence** are moments: what was said before one is not entered
+  after it. The moment is counted in the microphone's samples plus 100 ms, for what it has not given yet.
+- **A phrase that goes on across such a moment** is not entered either, and the tooth and side must be said: "okay", click, "3 2 3" in one breath
+  would leave the next readings one side too early. This is the session's rule, beside the reader's.
+- **Another exam:** a phrase begun before the change is never entered in the other exam, also when it names its tooth. An exam of
+  another day that is only selected to be looked at stops the charting.
+- **A window or message over the chart:** nothing is entered, and the tooth must be said again.
+- **Words that will never be answered** (the window closed by the program, the microphone gone in the middle of a phrase, the transcription computer off) end the trust
+  as a lost phrase does, also for the next start.
+- **Undo, Back and Next Tooth** wait for what was said before them. "Undo" pressed right after a misspoken phrase takes back that phrase, not the one before.
+- **Ging Marg + ticked, or the direction set to Reverse:** readings that rely on it are not guessed at; the panel says what to do.
+- **The prompt come back as text,** as recognizers do on noise, is a phrase without words (`PerioPrompt.IsEcho`), and the prompt holds nothing
+  that reads as an entry.
+- **The program's own sounds** are not heard: the microphone is closed while "repeat" speaks, and the half second of a tone is let go by.
+
+## Decisions made while building
+
+- **The panel is at the lower left,** under the exam's notes, where the window has room at every size; the chart does not move when charting starts or
+  stops. It is over the place of the Plaque Index History, which the window has always hidden. In a larger window its text grows.
+- **An exam that is not of today is asked about** before charting starts: Add Today's Exam, or Chart in This Exam. The window opens on the last
+  exam, which can be last year's.
+- **It starts at the selected cell when that is empty** or was clicked; on a cell that is filled it asks for the tooth and side.
+- **Closing while words are on their way** waits for them, then the window closes by itself; it stays open when they were not entered. When the program closes it
+  (another patient selected), it closes at once and a message says that the last words were not entered.
+- **A reading over 9** is framed and asked about, not said back: the microphone would hear it, and closing the microphone would miss the next tooth. For the
+  same reason entries are not said aloud as they come ("give feedback").
+- **After 5 minutes without an entry it pauses,** so that a microphone forgotten in a room does not go on listening and keep the user signed in.
+- **Bola AI's button** stays in place of the program's own, as today; the worn microphone still works there.
+
+## Against today's voice commands
+
+`VoiceCommandTests` reads every phrase of `VoiceCommandList`. All of them work the new way but the feedback commands ("give feedback", "stop giving
+feedback" and their like), which answer that "repeat" says the last readings; they stay with this computer's own speech recognition
+(`FormPerioVoice.cs`), which is unchanged. It is offered when the transcription computer cannot be used, and is all there is while dictation is off or
+the API does not serve live phrases. What a command does differently is listed in [SCRIBE-5](SCRIBE-5.md), "Against today's voice commands".
+
+## Tests
+
+- `tests/SpeechReaderTests`: `PerioVoiceExamTests`, whole exams from the texts of phrases to every cell of the program's own `ContrPerio`, both advance
+  sequences, three numberings, missing teeth, losses, clicks, undo, skips, rows and flags; and an exam said faster than its answers. `PerioVoiceTests`, each way
+  of getting it wrong. `GridPathTests` holds `VoiceChart` against the tests' model of a mouth.
+- `tests/OpenPmsApiTests/PerioVoiceHostTests`: the operation against the fake API, one recorder at a time, the worn buttons, log off.
+- `tests/FB2Tests/PerioVoiceWindowTests`: the window on a scratch database: what is saved, other days' exams, exams by voice, the closing.
+- `tests/DictationTests`: a live recorder writes no file, however it ends.
+- `tests/UiRefreshTests/PerioVoiceGallery` (`OPMS_PERIO_VOICE_GALLERY` names the folder): the pictures.
+
+## What only real voices, microphones and buttons can prove
+
+- What [SCRIBE-5](SCRIBE-5.md) lists: missed digits, "tooth fourteen" as "214", the pause, the noise of suction, talk with the patient.
+- That 100 ms covers what a wireless microphone gives late. A microphone that is later could give words said before a click as said after it.
+- That the tone's half second is over before the wearer speaks, and that a worn microphone does not hear the tone longer.
+- The delay with several rooms, and how often the prompt comes back on noise.
+- How long a worn button takes to wake, which decides what "Undo" means to its wearer.

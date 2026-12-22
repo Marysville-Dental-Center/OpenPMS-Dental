@@ -1817,6 +1817,9 @@
     <Compile Update="Forms\FormPerioVoice.cs">
       <DependentUpon>FormPerio.cs</DependentUpon>
     </Compile>
+    <Compile Update="Forms\FormPerio.VoiceCharting.cs">
+      <DependentUpon>FormPerio.cs</DependentUpon>
+    </Compile>
     <Compile Update="Forms\FormPharmacies.designer.cs">
       <DependentUpon>FormPharmacies.cs</DependentUpon>
     </Compile>
@@ -2863,6 +2866,9 @@
       <DependentUpon>ControlImageDock.cs</DependentUpon>
     </Compile>
     <Compile Update="User Controls\ContrPerio.Direction.cs">
+      <DependentUpon>ContrPerio.cs</DependentUpon>
+    </Compile>
+    <Compile Update="User Controls\ContrPerio.Voice.cs">
       <DependentUpon>ContrPerio.cs</DependentUpon>
     </Compile>
     <Compile Update="User Controls\Dashboard\DashApptGrid.Designer.cs">

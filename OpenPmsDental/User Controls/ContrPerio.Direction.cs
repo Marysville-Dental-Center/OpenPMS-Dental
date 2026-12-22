@@ -27,6 +27,7 @@ namespace OpenPmsDental {
 				_sectionDirectionManual=GetSection(ListColRowsSelected[0].Row);
 			}
 			RaiseDirectionChanged();
+			OperatorMoved?.Invoke(this,EventArgs.Empty);//SCRIBE-5b
 		}
 
 		///<summary>True while a direction chosen with the Current Direction buttons applies in the section: the choice was made in that section and

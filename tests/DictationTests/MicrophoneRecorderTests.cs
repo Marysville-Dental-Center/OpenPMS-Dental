@@ -177,6 +177,34 @@ namespace DictationTests {
 			}
 		}
 
+		///<summary>SCRIBE-5b: live phrases. The samples come as for a file, and there is none, however the recording ends.</summary>
+		[TestMethod]
+		[DataRow("stop")]
+		[DataRow("cancel")]
+		[DataRow("lost")]
+		public void Live_GivesTheSamples_AndWritesNoFile(string end) {
+			FakeCapture fakeCapture=new FakeCapture();
+			using MicrophoneRecorder microphoneRecorder=new MicrophoneRecorder(x => fakeCapture,MicrophoneRecorder.CreateNoFile);
+			int countSamples=0;
+			using ManualResetEventSlim manualResetEventEnded=new ManualResetEventSlim(false);
+			microphoneRecorder.SamplesRecorded+=x => Interlocked.Add(ref countSamples,x.Length);
+			microphoneRecorder.EndedEarly+=x => manualResetEventEnded.Set();
+			Assert.AreEqual("",microphoneRecorder.Start("",""));
+			fakeCapture.Give(1000);
+			fakeCapture.WaitUntilRead();
+			if(end=="lost") {
+				fakeCapture.Lose();
+				Assert.IsTrue(manualResetEventEnded.Wait(TimeSpan.FromSeconds(20)));
+			}
+			else if(end=="cancel") {
+				microphoneRecorder.Cancel();
+			}
+			Assert.AreEqual("",microphoneRecorder.Stop().FilePath);
+			Assert.IsTrue(countSamples>14000,"16 kHz: "+countSamples);
+			Assert.IsTrue(fakeCapture.IsDisposed || SpinWait.SpinUntil(() => fakeCapture.IsDisposed,TimeSpan.FromSeconds(20)));
+			Assert.Throws<ArgumentException>(() => MicrophoneRecorder.CreateNoFile("phrase.wav"));
+		}
+
 		[TestMethod]
 		public void Record_AndStop_GivesAWholeFileOfTheExactLength() {
 			Assert.AreEqual("",_microphoneRecorder.Start("",_path));

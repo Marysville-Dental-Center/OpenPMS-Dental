@@ -903,6 +903,15 @@ OpenPmsDental/Forms/FormPerio.designer.cs	labelFwdReverse	113,19	67,19
 OpenPmsDental/Forms/FormPerio.designer.cs	textExamNotes	9,330	351,154	
 OpenPmsDental/Forms/FormPerio.designer.cs	gridODExam	9,36	351,199	
 OpenPmsDental/Forms/FormPerio.designer.cs	butBolaLaunch	1115,241	110,39	
+OpenPmsDental/Forms/FormPerio.designer.cs	panelVoice	9,516	351,223	
+OpenPmsDental/Forms/FormPerio.designer.cs	butVoiceUndo	8,82	52,24	
+OpenPmsDental/Forms/FormPerio.designer.cs	butVoiceBack	66,82	52,24	
+OpenPmsDental/Forms/FormPerio.designer.cs	butVoiceRepeat	124,82	60,24	
+OpenPmsDental/Forms/FormPerio.designer.cs	butVoiceNextTooth	190,82	82,24	
+OpenPmsDental/Forms/FormPerio.designer.cs	butVoicePause	278,82	64,24	
+OpenPmsDental/Forms/FormPerio.designer.cs	butVoiceFirst	8,192	108,24	
+OpenPmsDental/Forms/FormPerio.designer.cs	butVoiceSecond	122,192	64,24	
+OpenPmsDental/Forms/FormPerio.designer.cs	butVoice	1115,201	111,40	
 OpenPmsDental/Forms/FormPerio.designer.cs	.			1239,747
 OpenPmsDental/Forms/FormPodiumSetup.designer.cs	labelApiSends	212,113	312,20	
 OpenPmsDental/Forms/FormPodiumSetup.designer.cs	labelAPITokenState	404,59	120,23	

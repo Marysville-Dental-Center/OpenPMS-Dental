@@ -251,7 +251,7 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(DictationButtonResult.End,end.Result);
 			Assert.AreEqual(DictationTone.Ended,end.Tone);
 			//Another mode's button ends it and starts its own.
-			DictationButtonDecision change=Press("btn-a","Perio",x => { x.ModeUnderWay="Note"; x.ProvNumUnderWay=ProvA; x.ModesHere=new[] { "Note","Perio" }; });
+			DictationButtonDecision change=Press("btn-a","Perio",x => { x.ModeUnderWay="Note"; x.ProvNumUnderWay=ProvA; });
 			Assert.AreEqual(DictationButtonResult.Switch,change.Result);
 			Assert.AreEqual("Perio",change.Action);
 			Assert.IsNull(change.Target);
@@ -272,7 +272,8 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void Buttons_Refused_WithWhy() {
 			foreach((string action,Action<DictationButtonContext> actionMore,string message) in new (string,Action<DictationButtonContext>,string)[] {
-				("Perio",x => { },"Perio by voice is not in this version."),
+				("Observations",x => { },"Observations by voice is not in this version."),
+				("Perio",x => x.WindowInTheWay="Edit Payment","Finish Edit Payment first."),
 				("Treatment",x => { x.ModeUnderWay="Note"; x.ProvNumUnderWay=ProvA; },"Treatment by voice is not in this version."),
 				("Note",x => x.UnavailableText="No permission.","No permission."),
 				("Note",x => x.Microphones=new[] { Mic("mic-b") },DictationDevices.TextNotTheirMicrophone),

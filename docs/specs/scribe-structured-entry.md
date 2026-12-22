@@ -1,7 +1,8 @@
 # Speaking into the chart: perio, observations, treatment (SCRIBE-5, SCRIBE-2, SCRIBE-3, SCRIBE-4)
 
-Status (2026-12-21): **designed**; of it, the perio speech reader (sections 1 to 3, without the window) is **built**
-([port note SCRIBE-5](../port-notes/SCRIBE-5.md)). The detailed design of [scribing.md](scribing.md)'s sections 8.4 to 8.6, in the order the
+Status (2026-12-21): sections 1 to 3 (perio) are **built**: the reader ([port note SCRIBE-5](../port-notes/SCRIBE-5.md)) and voice charting in the
+Perio Chart ([port note SCRIBE-5b](../port-notes/SCRIBE-5b.md); its gallery waits for the owner's approval; not yet tried with a real voice, microphone or
+transcription computer). Sections 4 to 6 are **designed**. The detailed design of [scribing.md](scribing.md)'s sections 8.4 to 8.6, in the order the
 owner chose: perio, observations, treatment. It follows [SCRIBE-1](scribe-1-dictation.md), whose microphone, buttons, settings and
 transcription states it uses.
 
@@ -9,8 +10,8 @@ transcription states it uses.
 
 - **Cutting:** the recorder of SCRIBE-1 gives 16 kHz mono samples; `PhraseCutter` ends a phrase after 500 ms of quiet and at the latest at
   4.0 seconds, where it cuts at the quietest moment of the last second. 200 ms before and after are kept. A phrase is at most 131,072 bytes.
-  The quiet is measured against the room (a running floor), since suction and handpieces are never silent. The figures are settings of the
-  computer, tuned with real voices.
+  The quiet is measured against the room (a running floor), since suction and handpieces are never silent. The figures are the program's
+  (`PhraseCutterOptions`), to be tuned with real voices and made settings of the computer then.
 - **Sending:** `transcribeSpeechPhrase`, each with the prompt of its mode, **one at a time from a room**: the service transcribes one phrase
   at a time (1.2 to 1.5 seconds in its own trial), so a second in flight would only wait there. What is said meanwhile waits on the
   workstation, in order; phrases that wait are joined up to the 4 seconds a phrase may be.
@@ -38,8 +39,8 @@ transcription states it uses.
 ## 3. Perio (SCRIBE-5)
 
 **Start Voice Charting** takes the place of the Listen button of the Perio Chart; the engine is the live phrases, and Windows speech
-recognition stays as **Use This Computer's Speech Recognition** until this mode has every command of `VoiceCommandList`, and is offered when
-the transcription computer cannot be used.
+recognition stays as **Use This Computer's Speech Recognition**, offered when the transcription computer cannot be used, and is all there is
+while dictation is off for the practice.
 
 | Said | Does |
 |---|---|
@@ -48,7 +49,7 @@ the transcription computer cannot be used.
 | "bleeding", "bleeding mesial", "suppuration", "plaque", "calculus" | On the last reading, or the named place |
 | "recession two two one", "mobility one", "furcation two buccal", "MGJ seven six seven" | That row, then back to probing (attached gingiva is calculated by the chart, from MGJ) |
 | "skip", "missing" | Skips the tooth (missing is only skipped in the exam; the tooth chart is not changed here) |
-| "back", "undo", "repeat", "next tooth", "stop" | The command; "repeat" says the last readings aloud |
+| "back", "undo", "repeat", "next tooth", "stop" | The command; "repeat" says the last readings aloud, with the microphone closed meanwhile |
 
 - **Readings** go in threes as a rule, but one or two alone are entered too, and a flag without a place marks the last reading (owner,
   2026-12-21: both "as today"). When a side was begun with fewer than three, a phrase that would run past its end is not entered: "Heard 3 2 3:
@@ -59,7 +60,9 @@ the transcription computer cannot be used.
   operator clicks a cell. If the lost phrase may have been "skip", the window shows the teeth marked skipped, and one click or "skipped teeth
   are right" confirms them (owner, 2026-12-21) until another such miss; until then a tooth not yet read must be named. This is the rule that
   keeps readings off the wrong tooth.
-- A reading over 9 is said back and highlighted; over 19 it is not entered.
+- A reading over 9 is highlighted and asked about; over 19 it is not entered. (It was to be said back too; the microphone would hear that as a
+  reading, and closing it meanwhile would miss the next tooth.)
+- **An exam that is not of today** is asked about before it starts, and another exam selected meanwhile takes nothing said before.
 - **Undo** takes out the last phrase as a whole. Every phrase's cells are marked until the next one, so the eye finds them.
 - Entry goes through `ContrPerio`'s own methods, so rules, warnings and saving are today's.
 

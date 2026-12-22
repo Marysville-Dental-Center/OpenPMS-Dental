@@ -85,6 +85,12 @@ namespace OpenPmsDentalBusiness.Speech.Readers {
 			_state.HashSetSkipsDoubted.Clear();
 		}
 
+		///<summary>The position is not known any more, for a reason of the window's (SCRIBE-5b): it could not do what the last answer said, a phrase begun before the
+		///operator moved went on after it, or words were spoken that will never be transcribed. isSkipPossible: "skip" may have been among them.</summary>
+		public void DropPosition(bool isSkipPossible) {
+			DropTrust(isSkipPossible);
+		}
+
 		///<summary>Another exam: nothing before counts, and the position is not known until PositionSet.</summary>
 		public void Reset() {
 			_state=new State();

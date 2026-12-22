@@ -26,6 +26,11 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   Setup > Dictation, and each user needs the new **Dictate** permission (Security, Chart Module). It needs an OpenPMS API that serves its speech part.
 - **Setup > Dictation** ([how-to](../how-to/set-up-dictation.md)): turn dictation on and name its folder, test a computer's microphone, choose a shortcut key and whether you press or hold
   Dictate, assign each provider's microphones and buttons, and see how the transcription computer is.
+- **Chart perio by voice** ([how-to](../how-to/chart-perio-by-voice.md)): with dictation on, **Start Voice Charting** in the Perio Chart takes the place of the
+  microphone button. Call the readings out, with bleeding, recession, mobility, furcation and "skip", and they go in as you speak, read by the practice's own
+  transcription computer. The panel shows in large where the next readings go, and what was heard; when a phrase was not caught, nothing more is
+  entered until the tooth and side are said or a cell is clicked. A worn microphone's **Perio** button opens the chart and starts it. The window's own speech
+  recognition stays, for practices without dictation and for when the transcription computer is off. It needs an OpenPMS API that serves live phrases.
 - **Inbox (n)** on the main toolbar shows how many contacts wait in the CRM's follow-up inbox; the number was never drawn before.
 - **The setup no longer carries an unused library:** `Whisper.net.dll` and `Microsoft.Extensions.AI.Abstractions.dll` are gone, and running the setup
   over an earlier version deletes them ([SCRIBE-0](../port-notes/SCRIBE-0.md)).

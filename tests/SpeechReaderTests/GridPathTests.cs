@@ -19,9 +19,6 @@ namespace SpeechReaderTests {
 
 		[ClassInitialize]
 		public static void Initialize(TestContext testContext) {
-			//The grid shows tooth numbers in the practice's numbering and the name of its recession row by preference.
-			Prefs.FillCacheFromTable(OpenPmsDentalBusiness.Crud.PrefCrud.ListToTable(new[] { PrefName.UseInternationalToothNumbers }
-				.Select(x => new Pref { PrefNum=1,PrefName=x.ToString(),ValueString="0" }).ToList()));
 			_contrPerio=GridPath.CreateGrid();
 		}
 
@@ -42,7 +39,8 @@ namespace SpeechReaderTests {
 		public void TheModelAdvancesAsTheGrid(bool isFacialsFirst,string skipped) {
 			int[] arraySkipped=skipped=="" ? new int[0] : skipped.Split(',').Select(int.Parse).ToArray();
 			Mouth mouth=new Mouth(isFacialsFirst,arraySkipped);
-			GridPath gridPath=new GridPath(_contrPerio!,isFacialsFirst ? EnumAdvanceSequence.FacialsFirst : EnumAdvanceSequence.MaxFirst,arraySkipped);
+			ContrPerio.VoiceChart gridPath=GridPath.Load(_contrPerio!,isFacialsFirst ? EnumAdvanceSequence.FacialsFirst : EnumAdvanceSequence.MaxFirst,arraySkipped);
+			Assert.AreEqual(mouth.GetFirstEmpty(),gridPath.GetFirstEmpty(),"Resume path");
 			Assert.AreEqual(mouth.Current,gridPath.Current,"Where an exam starts");
 			List<string> listDifferences=new List<string>();
 			foreach(PerioSequenceType row in _arrayRows) {
@@ -51,6 +49,7 @@ namespace SpeechReaderTests {
 					Compare(listDifferences,"first",perioSite,mouth.GetFirst(perioSite.Tooth,perioSite.IsFacial,row),
 						gridPath.GetFirst(perioSite.Tooth,perioSite.IsFacial,row));
 					Compare(listDifferences,"next",perioSite,mouth.GetNext(perioSite),gridPath.GetNext(perioSite));
+					Assert.IsTrue(gridPath.Select(perioSite) && gridPath.Current==perioSite,"Selects "+perioSite);
 				}
 			}
 			Assert.AreEqual("",string.Join("\n",listDifferences));

@@ -471,3 +471,5 @@ getSpeechQueue
 getSpeechTranscriber
 listSpeechDevices
 setSpeechDevices
+# SCRIBE-5b (docs/specs/scribe-structured-entry.md, section 1): live phrases, for voice charting in the Perio Chart.
+transcribeSpeechPhrase

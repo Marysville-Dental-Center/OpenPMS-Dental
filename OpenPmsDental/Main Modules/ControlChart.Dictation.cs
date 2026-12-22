@@ -33,6 +33,13 @@ namespace OpenPmsDental {
 			};
 		}
 
+		///<summary>SCRIBE-5b: the toolbar's Perio Chart, for the worn microphone: where the button is there and can be pressed.</summary>
+		public void OpenPerioChart() {
+			if(ToolBarMain.Buttons["Perio"]?.Enabled==true) {
+				Tool_Perio_Click();
+			}
+		}
+
 		///<summary>The typing box's menu item, before Insert Auto Note... (NoteRow_AddBoxMenuItems).</summary>
 		private ToolStripMenuItem NoteRow_CreateDictateItem() {
 			_menuItemBoxDictate=new ToolStripMenuItem(Lan.g(this,DictationNoteBox.TextDictate),null,(sender,e) => {

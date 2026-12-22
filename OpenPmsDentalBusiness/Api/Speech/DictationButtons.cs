@@ -22,6 +22,9 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public const string NextTooth="NextTooth";
 		public static IReadOnlyList<string> All { get; }=Array.AsReadOnly(new[] { Perio,Observations,Treatment,Note,Pause,Undo,Back,NextTooth });
 
+		///<summary>The modes this version has; the others can be assigned already.</summary>
+		public static IReadOnlyList<string> ModesHere { get; }=Array.AsReadOnly(new[] { Note,Perio });
+
 		///<summary>An action that starts and ends a mode.</summary>
 		public static bool IsMode(string action) {
 			return action==Perio || action==Observations || action==Treatment || action==Note;
@@ -197,8 +200,8 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public DictationTarget? VisitNote { get; set; }
 		///<summary>What is said when there is none.</summary>
 		public string VisitNoteProblem { get; set; }=DictationVisitNote.TextNone;
-		///<summary>The modes this version has. SCRIBE-1 has Note.</summary>
-		public IReadOnlyCollection<string> ModesHere { get; set; }=new[] { SpeechButtonActions.Note };
+		///<summary>The modes this version has. SCRIBE-1 has Note, SCRIBE-5 Perio.</summary>
+		public IReadOnlyCollection<string> ModesHere { get; set; }=SpeechButtonActions.ModesHere;
 	}
 
 	public static class DictationButtons {

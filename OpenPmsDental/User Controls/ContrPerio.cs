@@ -273,6 +273,11 @@ namespace OpenPmsDental
 		#region Methods - public
 		///<summary>Accepts button clicks from window rather than the usual keyboard entry.  All validation MUST be done before the value is sent here.  Only valid values are b,s,p,c,j,g,f,m,or period (.). Numbers entered using overload.</summary>
 		public void ButtonPressedLetter(string letter){
+			EnterLetterPressed(letter);
+			OperatorMoved?.Invoke(this,EventArgs.Empty);//SCRIBE-5b
+		}
+
+		private void EnterLetterPressed(string letter){
 			if(!AllowPerioEdit) {
 				return;
 			}
@@ -293,6 +298,11 @@ namespace OpenPmsDental
 
 		///<summary>Accepts button clicks from window rather than the usual keyboard entry.  All validation MUST be done before the value is sent here.  Only valid values are numbers 0 through 19, and 101 to 109.</summary>
 		public void ButtonPressedNumber(int number){
+			EnterNumberPressed(number);
+			OperatorMoved?.Invoke(this,EventArgs.Empty);//SCRIBE-5b
+		}
+
+		private void EnterNumberPressed(int number){
 			if(ListColRowsSelected.IsNullOrEmpty()) {
 				return;
 			}
@@ -929,6 +939,7 @@ namespace OpenPmsDental
 			PerioMeasures.SetSkipped(perioExamNum,_listSkippedTeeth);
 			selectedTeeth=new ArrayList();
 			Invalidate();
+			OperatorMoved?.Invoke(this,EventArgs.Empty);//SCRIBE-5b
 		}
 		#endregion Methods - public
 
@@ -1819,6 +1830,12 @@ namespace OpenPmsDental
 			if(!AllowPerioEdit) {
 				return;
 			}
+			EnterKeyDown(e);
+			OperatorMoved?.Invoke(this,EventArgs.Empty);//SCRIBE-5b
+		}
+
+		private void EnterKeyDown(KeyEventArgs e)
+		{
 			if(ListColRowsSelected.IsNullOrEmpty()) {
 				//No cell selected. With teeth selected, the flag keys add the flag to every site of those teeth (26.2).
 				if(HasSelectedTeeth() && !e.Control) {
@@ -2043,6 +2060,11 @@ namespace OpenPmsDental
 				return;
 			}
 			base.OnMouseUp(e);
+			SelectOnMouseUp(e);
+			OperatorMoved?.Invoke(this,EventArgs.Empty);//SCRIBE-5b
+		}
+
+		private void SelectOnMouseUp(MouseEventArgs e) {
 			_isMouseDown=false;
 			if(ListColRowsSelected.Count>1) {
 				return;//ColRows already selected with drag in OnMouseMove
@@ -2119,8 +2141,10 @@ namespace OpenPmsDental
 			DrawBackground(e);
 			DrawSkippedTeeth(e);
 			DrawSelectedTeeth(e);
+			DrawVoiceMarks(e);//SCRIBE-5b, ContrPerio.Voice.cs
 			DrawCurCells(e);
 			DrawGridlines(e);
+			DrawVoiceMarkFrames(e);
 			DrawText(e);
 			//DrawTempDots(e);
 		}

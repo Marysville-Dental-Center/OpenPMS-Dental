@@ -254,7 +254,8 @@ namespace OpenPmsApi.Tests {
 			}
 			Assert.AreEqual("Note",DictationSetupTexts.GetActionText("Note"));
 			Assert.AreEqual("Next Tooth",DictationSetupTexts.GetActionText("NextTooth"));
-			foreach(string action in new[] { "Perio","Observations","Treatment" }) {
+			Assert.AreEqual("Perio",DictationSetupTexts.GetActionText("Perio"));
+			foreach(string action in new[] { "Observations","Treatment" }) {
 				Assert.AreEqual(action+" (coming in a later version)",DictationSetupTexts.GetActionText(action));
 			}
 			SpeechDevice speechDevice=Device("bt:1",DictationDevices.KindButtons,"Example Ring",1,("Key.F13","Note"),("Consumer.00CD","Pause"));

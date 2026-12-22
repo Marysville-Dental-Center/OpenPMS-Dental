@@ -170,8 +170,8 @@ Dictating a note is never refused for these: the recording waits. A state never 
   under way; microphone and buttons of different providers: refused; no patient: refused; a window in the way: refused with its title.
 - **Two short tones**, started and ended, and a third for "not started", through the program's sound output; a setting per computer turns
   them off.
-- **In this package** the action Note works. Perio, Observations and Treatment can be assigned, and say "not in this version" until their
-  packages.
+- **Built:** the actions Note and, since SCRIBE-5b ([port note](../port-notes/SCRIBE-5b.md)), Perio with Undo, Back, Next Tooth and Pause. Observations and
+  Treatment can be assigned, and say "not in this version" until their packages.
 
 ## 8. Setup > Dictation
 

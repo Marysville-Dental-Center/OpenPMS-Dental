@@ -428,7 +428,7 @@ namespace OpenPmsApi.Tests {
 				CollectionAssert.AreEqual(new[] { Tone.NotStarted },rig.ListTones,message);
 			}
 			PressRefused(DictationHostRig.ButtonNote,DictationVisitNote.TextNone);
-			PressRefused(DictationHostRig.ButtonPerio,"Perio by voice is not in this version.");
+			PressRefused(DictationHostRig.ButtonObservations,"Observations by voice is not in this version.");
 			using Form form=new Form();
 			rig.Desk.FormBlocking=form;
 			rig.Desk.TitleBlocking="\"Edit Appointment\"";
@@ -445,16 +445,16 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
-		public void PerioPressedWhileANoteIsDictated_TheNoteGoesOn() {
+		public void AModeNotHere_PressedWhileANoteIsDictated_TheNoteGoesOn() {
 			using DictationHostRig rig=new DictationHostRig();
 			rig.WearDevices();
 			rig.Records.VisitNote=DictationHostRig.GroupNote();
 			rig.Desk.PlaceOpened=new FakeNotePlace(null);
 			rig.Host.Start();
 			rig.Press(DictationHostRig.ButtonNote);
-			rig.Press(DictationHostRig.ButtonPerio);
+			rig.Press(DictationHostRig.ButtonObservations);
 			Assert.AreEqual(DictationFlowState.Recording,rig.Desk.Window.Flow.State);
-			Assert.AreEqual("Perio by voice is not in this version.",rig.Desk.Window.NoticeShown);
+			Assert.AreEqual("Observations by voice is not in this version.",rig.Desk.Window.NoticeShown);
 			Assert.AreEqual(1,rig.Desk.ListWindows.Count);
 		}
 

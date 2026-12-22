@@ -1,0 +1,371 @@
+// SCRIBE-5b (docs/specs/scribe-structured-entry.md, sections 1 and 3; scribe-1-dictation.md, section 7): transcribeSpeechPhrase against the tests' fake API,
+// and voice charting in the main window's host: one recorder at a time with dictation, the worn microphone's buttons, the tones, the ends. The Perio Chart is
+// a stand-in of three teeth; what is read on the real one is tested in tests/SpeechReaderTests. No microphone, no keyboard, no window. Synthetic data only.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Windows.Forms;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDental;
+using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Speech;
+using OpenPmsDentalBusiness.Speech.Readers;
+using Tone=OpenPmsDentalBusiness.Api.Speech.DictationTone;
+
+namespace OpenPmsApi.Tests {
+	///<summary>A microphone for live phrases, which gives what the test says.</summary>
+	public sealed class FakePerioRecorder:IDictationRecorder {
+		public event Action<float>? LevelChanged;
+		public event Action<short[]>? SamplesRecorded;
+		public event Action<DictationRecording>? EndedEarly {
+			add { }
+			remove { }
+		}
+		public TimeSpan Elapsed => TimeSpan.Zero;
+		public bool IsRecording { get; private set; }
+		public bool IsPaused { get; private set; }
+		public string DeviceId { get; private set; }="";
+
+		public string Start(string deviceId,string filePath) {
+			Assert.AreEqual("",filePath,"No sound of a phrase is written to a file.");
+			DeviceId=deviceId;
+			IsRecording=true;
+			return "";
+		}
+
+		///<summary>A phrase of a third of a second, and the quiet that ends it.</summary>
+		public void Speak() {
+			SamplesRecorded?.Invoke(Enumerable.Range(0,PhraseCutter.SAMPLE_RATE/3).Select(x => (short)(x%2==0 ? 9000 : -9000)).ToArray());
+			SamplesRecorded?.Invoke(new short[PhraseCutter.SAMPLE_RATE]);
+			LevelChanged?.Invoke(0.3f);
+		}
+
+		public void Pause() {
+			IsPaused=true;
+		}
+
+		public void Resume() {
+			IsPaused=false;
+		}
+
+		public DictationRecording Stop() {
+			IsRecording=false;
+			return new DictationRecording { End=DictationRecorderEnd.Stopped };
+		}
+
+		public void Cancel() {
+			IsRecording=false;
+		}
+
+		public void Dispose() {
+			IsRecording=false;
+		}
+	}
+
+	///<summary>A Perio Chart with the facials of teeth 1 to 3.</summary>
+	public sealed class FakePerioPlace:IPerioVoicePlace,IPerioVoiceChart {
+		private static readonly List<PerioSite> _listPath=Enumerable.Range(1,3).SelectMany(x => new[] { PerioSurf.DB,PerioSurf.B,PerioSurf.MB }
+			.Select(y => new PerioSite(x,y))).ToList();
+		private PerioVoiceSession? _session;
+		public Dictionary<PerioSite,int> Values { get; }=new Dictionary<PerioSite,int>();
+		public string Question { get; set; }="";
+		public string NoticeShown { get; private set; }="";
+
+		public void Open(DictationHost dictationHost) {
+			Current=_listPath[0];
+			_session=dictationHost.CreatePerioSession(this,ToothNumberingNomenclature.Universal);
+			dictationHost.AddPerio(this);
+		}
+
+		public string Chart => string.Join(" ",_listPath.Where(Values.ContainsKey).Select(x => x.Tooth+":"+Values[x]));
+
+		#region IPerioVoicePlace
+		public Form Window => throw new NotSupportedException();
+		public long PatNum { get; set; }=DictationRig.PatNum;
+		public PerioVoiceSession Session => _session!;
+		public string GetQuestion() => Question;
+		public void Notice(string text) => NoticeShown=text;
+		#endregion IPerioVoicePlace
+
+		#region IPerioVoiceChart
+		public PerioSite? Current { get; private set; }
+		public bool IsThreeAtATime => false;
+		public long ExamNum => 5;
+		public string ExamProblem { get; set; }="";
+		public bool IsCovered => false;
+		public PerioSite? GetFirst(int tooth,bool isFacial,PerioSequenceType row) => isFacial && tooth<=3 ? new PerioSite(tooth,PerioSurf.DB,row) : (PerioSite?)null;
+		public PerioSite? GetNext(PerioSite perioSite) => _listPath.IndexOf(perioSite)==8 ? (PerioSite?)null : _listPath[_listPath.IndexOf(perioSite)+1];
+		public PerioSite? GetPrevious(PerioSite perioSite) => _listPath.IndexOf(perioSite)==0 ? (PerioSite?)null : _listPath[_listPath.IndexOf(perioSite)-1];
+		public PerioSite? GetBeside(PerioSite perioSite,bool isRight) => isRight ? GetNext(perioSite) : GetPrevious(perioSite);
+		public PerioSite? GetFirstEmpty() => _listPath.FirstOrDefault(x => !Values.ContainsKey(x));
+		public bool IsSkipped(int tooth) => tooth>3;
+		public int? GetReading(PerioSite perioSite) => Values.TryGetValue(perioSite,out int value) ? value : (int?)null;
+		public BleedingFlags GetFlags(PerioSite perioSite) => BleedingFlags.None;
+		public string GetProblem(IReadOnlyList<PerioAction> listPerioActions) => "";
+		public void SetTriplets(bool isOn) { }
+		public void CreateExam(bool isCopy) { }
+
+		public bool Do(PerioAction perioAction) {
+			if(perioAction.Kind==PerioActionKind.Clear) {
+				Values.Remove(perioAction.Site);
+				return true;
+			}
+			Values[perioAction.Site]=perioAction.Value;
+			return perioAction.Kind==PerioActionKind.Reading;
+		}
+
+		public bool Select(PerioSite perioSite) {
+			Current=perioSite;
+			return true;
+		}
+		#endregion IPerioVoiceChart
+	}
+
+	[TestClass]
+	public class PerioVoiceHostTests {
+		private static void WaitFor(DictationHostRig rig,Func<bool> func,string message) {
+			Assert.IsTrue(SpinWait.SpinUntil(() => {
+				rig.Pump();
+				return func();
+			},TimeSpan.FromSeconds(10)),message);
+		}
+
+		private static FakePerioPlace OpenPerio(DictationHostRig rig) {
+			FakePerioPlace place=new FakePerioPlace();
+			place.Open(rig.Host);
+			rig.Desk.PerioOpened=place;
+			return place;
+		}
+
+		#region The API
+		[TestMethod]
+		public void Phrase_IsSentOnceAsAWavInMemory_WithItsPrompt() {
+			using DictationRig rig=new DictationRig();
+			short[] samples=Enumerable.Range(0,8000).Select(x => (short)x).ToArray();
+			PhraseAnswer phraseAnswer=rig.Client.TranscribePhrase(new SpokenPhrase(0,0,samples),"Probing.",CancellationToken.None);
+			Assert.AreEqual(PhraseAnswerKind.Text,phraseAnswer.Kind);
+			Assert.AreEqual("Tooth 14 facial, 3 2 3.",phraseAnswer.Text);
+			Assert.AreEqual("Probing.",rig.Fake.PhraseLast!.Prompt);
+			using MemoryStream memoryStream=new MemoryStream(Convert.FromBase64String(rig.Fake.PhraseLast.Audio));
+			CollectionAssert.AreEqual(samples,PcmWavFile.ReadSamples(memoryStream,out string problem),problem);
+			//The longest phrase the cutter makes is one the API takes.
+			byte[] bytes=new byte[PcmWavFile.HeaderBytes+PhraseCutter.MAX_SAMPLES*2];
+			Assert.IsTrue(bytes.Length<=131072 && Convert.ToBase64String(bytes).Length<=174764);
+		}
+
+		[TestMethod]
+		public void Phrase_ItsRefusals_AreNeverTriedAgain_AndNeverLogTheText() {
+			using DictationRig rig=new DictationRig();
+			foreach((string code,PhraseAnswerKind kind) in new[] { ("transcriber_offline",PhraseAnswerKind.Offline),("transcriber_paused",PhraseAnswerKind.Paused),
+				("phrase_timeout",PhraseAnswerKind.Lost),("transcriber_busy",PhraseAnswerKind.Lost),("phrase_unreadable",PhraseAnswerKind.Lost) })
+			{
+				rig.Fake.PhraseCode=code;
+				rig.Fake.ListCalls.Clear();
+				Assert.AreEqual(kind,rig.Client.TranscribePhrase(new SpokenPhrase(0,0,new short[4000]),"Probing.",CancellationToken.None).Kind,code);
+				Assert.AreEqual(1,rig.Fake.ListCalls.Count,code);
+			}
+			rig.Fake.PhraseCode="";
+			rig.Fake.PhraseText="tooth seventeen lingual nine";
+			rig.Client.TranscribePhrase(new SpokenPhrase(0,0,new short[4000]),"Probing.",CancellationToken.None);
+			Assert.IsFalse(rig.ListLog.Any(x => x.Contains("seventeen") || x.Contains("Probing.") || x.Contains("AAAA")),string.Join("\n",rig.ListLog));
+			using CancellationTokenSource cancellationTokenSource=new CancellationTokenSource();
+			cancellationTokenSource.Cancel();
+			Assert.Throws<OperationCanceledException>(() => rig.Client.TranscribePhrase(new SpokenPhrase(0,0,new short[4000]),"",cancellationTokenSource.Token));
+		}
+
+		[TestMethod]
+		public void AnOlderApi_HasNoVoiceCharting() {
+			using DictationHostRig rig=new DictationHostRig();
+			rig.WearDevices();
+			rig.Setup=SpeechSetup.ForTests(rig.Rig.MakeFolder(),hasPhrases:false);
+			rig.Host.Start();
+			FakePerioPlace place=OpenPerio(rig);
+			Assert.IsTrue(rig.Host.IsShown);
+			Assert.IsFalse(rig.Host.IsPerioShown);
+			Assert.AreEqual(DictationHost.TextPerioNotServed,rig.Host.StartPerio(place,0));
+			rig.Press(DictationHostRig.ButtonPerio);
+			Assert.AreEqual(DictationHost.TextPerioNotServed,rig.Desk.Window.Flow.StatusText);
+			Assert.IsFalse(rig.Desk.ListOpened.Contains("perio "+DictationRig.PatNum));
+		}
+		#endregion The API
+
+		#region On the screen
+		[TestMethod]
+		public void OnTheScreen_StartsReadsAndStops() {
+			using DictationHostRig rig=new DictationHostRig();
+			rig.WearDevices();
+			rig.Host.Start();
+			Assert.IsTrue(rig.Host.IsPerioShown);
+			FakePerioPlace place=OpenPerio(rig);
+			rig.Rig.Fake.PhraseText="3 2 3";
+			Assert.AreEqual("",rig.Host.StartPerio(place,0));
+			Assert.AreEqual(PerioVoiceState.Listening,place.Session.State);
+			Assert.AreEqual("{worn}",rig.LiveRecorder!.DeviceId,"The provider's own microphone, as for dictation");
+			CollectionAssert.AreEqual(new[] { Tone.Started },rig.ListTones);
+			rig.LiveRecorder.Speak();//what it hears in the time of the tone is let go by
+			Assert.AreEqual(0,rig.Rig.Fake.ListCalls.Count(x => x.EndsWith("/phrases",StringComparison.Ordinal)));
+			int countActivity=rig.CountActivity;
+			rig.LiveRecorder.Speak();
+			WaitFor(rig,() => place.Chart!="","A phrase was read.");
+			WaitFor(rig,() => !place.Session.HasUnanswered(),"And answered.");
+			Assert.AreEqual("1:3 1:2 1:3",place.Chart);
+			Assert.IsTrue(rig.CountActivity>countActivity,"The automatic log off waits.");
+			rig.Host.StopPerio(place);
+			WaitFor(rig,() => !place.Session.IsOn && !rig.Host.IsPerioOn(place),"It stopped.");
+			CollectionAssert.AreEqual(new[] { Tone.Started,Tone.Ended },rig.ListTones);
+			Assert.AreEqual(0,rig.Rig.GetOutboxFiles().Length+rig.Rig.GetShareFiles().Length,"Nothing said is on a disk.");
+		}
+
+		[TestMethod]
+		public void OneRecorderAtATime() {
+			using DictationHostRig rig=new DictationHostRig();
+			rig.Host.Start();
+			FakePerioPlace place=OpenPerio(rig);
+			FakeNotePlace notePlace=new FakeNotePlace(DictationHostRig.GroupNote());
+			rig.Host.AddPlace(notePlace);
+			rig.Host.Dictate(notePlace);
+			Assert.AreEqual(DictationTexts.FinishFirst,rig.Host.StartPerio(place,0));
+			Assert.IsFalse(place.Session.IsOn);
+			rig.Host.Dictate(notePlace);//stops and sends
+			Assert.AreEqual("",rig.Host.StartPerio(place,0));
+			FakePerioPlace placeOther=OpenPerio(rig);
+			Assert.AreEqual(DictationHost.TextPerioUnderWay,rig.Host.StartPerio(placeOther,0));
+			int countRecorders=rig.Rig.ListRecorders.Count;
+			rig.Host.Dictate(notePlace);
+			Assert.AreEqual(countRecorders,rig.Rig.ListRecorders.Count,"No note is recorded meanwhile.");
+			Assert.AreEqual(DictationTexts.FinishFirst,rig.Desk.ListMessages.Last());
+		}
+
+		[TestMethod]
+		public void NotStarted_SaysWhy_WithTheThirdTone() {
+			using DictationHostRig rig=new DictationHostRig();
+			rig.Host.Start();
+			FakePerioPlace place=OpenPerio(rig);
+			rig.Rig.Fake.Transcriber.State="PausedForOtherProgram";
+			Assert.AreEqual("",rig.Host.StartPerio(place,0));
+			Assert.AreEqual(PerioVoiceTexts.Busy,place.Session.EndText);
+			Assert.IsFalse(rig.Host.IsPerioOn(place));
+			CollectionAssert.AreEqual(new[] { Tone.NotStarted },rig.ListTones);
+			Assert.IsNull(rig.LiveRecorder);
+			rig.Setup=SpeechSetup.ForTests(rig.Rig.MakeFolder(),isAnswering:false);
+			rig.Host.ReadSetupAgain();
+			Assert.AreEqual(SpeechEntry.TextNotAnswering,rig.Host.StartPerio(place,0));
+			Assert.IsTrue(rig.Host.IsPerioShown,"It stays, and says why.");
+		}
+
+		[TestMethod]
+		public void LogOff_EndsIt_AndALateAnswerIsNotEntered() {
+			using DictationHostRig rig=new DictationHostRig();
+			rig.Host.Start();
+			FakePerioPlace place=OpenPerio(rig);
+			rig.Host.StartPerio(place,0);
+			rig.LiveRecorder!.Speak();
+			rig.LiveRecorder.Speak();
+			rig.EndSignIn(8);
+			Assert.IsFalse(place.Session.IsOn);
+			string chart=place.Chart;
+			Thread.Sleep(300);
+			rig.Pump();
+			Assert.AreEqual(chart,place.Chart);
+			Assert.AreEqual(Tone.Ended,rig.ListTones.Last());
+			rig.Host.PerioClosed(place,"The last words were not entered.");
+			Assert.AreEqual(0,rig.Desk.ListMessages.Count,"Not over the log on window.");
+		}
+
+		[TestMethod]
+		public void AWindowThatClosedOverTheLastWords_SaysSo() {
+			using DictationHostRig rig=new DictationHostRig();
+			rig.Host.Start();
+			FakePerioPlace place=OpenPerio(rig);
+			rig.Host.PerioClosed(place,"The last words were not entered.");
+			Assert.AreEqual("The last words were not entered.",rig.Desk.ListMessages.Single());
+		}
+		#endregion On the screen
+
+		#region The worn microphone
+		[TestMethod]
+		public void Perio_OpensTheSelectedPatientsChart_AndEndsWithTheSameButton() {
+			using DictationHostRig rig=new DictationHostRig();
+			rig.WearDevices();
+			rig.Host.Start();
+			FakePerioPlace place=OpenPerio(rig);
+			rig.Press(DictationHostRig.ButtonPerio);
+			Assert.AreEqual("perio "+DictationRig.PatNum,rig.Desk.ListOpened.Single());
+			Assert.AreEqual(PerioVoiceState.Listening,place.Session.State);
+			rig.Press(DictationHostRig.ButtonPause);
+			Assert.AreEqual(PerioVoiceState.Paused,place.Session.State);
+			Assert.IsTrue(rig.LiveRecorder!.IsPaused);
+			rig.Press(DictationHostRig.ButtonPause);
+			Assert.AreEqual(PerioVoiceState.Listening,place.Session.State);
+			rig.Press(DictationHostRig.ButtonUndo);
+			Assert.AreEqual("Nothing to undo.",place.Session.NoticeText);
+			rig.Press(DictationHostRig.ButtonPerio);
+			WaitFor(rig,() => !place.Session.IsOn,"The same button ends it.");
+			Assert.AreEqual(Tone.Ended,rig.ListTones.Last());
+			rig.ListTones.Clear();
+			rig.Press(DictationHostRig.ButtonUndo);
+			Assert.AreEqual(0,rig.ListTones.Count,"With nothing under way it does nothing.");
+		}
+
+		[TestMethod]
+		public void Perio_ThatCannotStart_SaysWhyWhereTheOperatorLooks() {
+			using DictationHostRig rig=new DictationHostRig();
+			rig.WearDevices();
+			rig.Host.Start();
+			rig.Press(DictationHostRig.ButtonPerio);
+			Assert.AreEqual(DictationHost.TextPerioNotOpened,rig.Desk.Window.Flow.StatusText);
+			FakePerioPlace place=OpenPerio(rig);
+			place.PatNum=99;
+			rig.Press(DictationHostRig.ButtonPerio);
+			Assert.IsFalse(place.Session.IsOn,"Another patient's chart is not charted in.");
+			place.PatNum=DictationRig.PatNum;
+			place.Question="The exam selected is of 1/5/2026, not today's.";
+			rig.ListTones.Clear();
+			rig.Press(DictationHostRig.ButtonPerio);
+			Assert.IsFalse(place.Session.IsOn);
+			Assert.AreEqual(place.Question,place.NoticeShown);
+			CollectionAssert.AreEqual(new[] { Tone.NotStarted },rig.ListTones);
+			place.Question="";
+			Assert.AreEqual("",rig.Host.StartPerioAgain(place));
+			Assert.AreEqual("{worn}",rig.LiveRecorder!.DeviceId,"With the microphone of the one who pressed");
+			using Form form=new Form();
+			rig.Host.StopPerio(place);
+			WaitFor(rig,() => !place.Session.IsOn,"Stopped.");
+			rig.Desk.FormBlocking=form;
+			rig.Desk.TitleBlocking="\"Edit Payment\"";
+			rig.Press(DictationHostRig.ButtonPerio);
+			Assert.AreEqual("Finish \"Edit Payment\" first.",rig.Desk.Window.Flow.StatusText);
+		}
+
+		[TestMethod]
+		public void NoteAndPerio_EachEndsTheOther() {
+			using DictationHostRig rig=new DictationHostRig();
+			rig.WearDevices();
+			rig.Records.VisitNote=DictationHostRig.GroupNote();
+			rig.Desk.PlaceOpened=new FakeNotePlace(null);
+			rig.Host.Start();
+			FakePerioPlace place=OpenPerio(rig);
+			rig.Press(DictationHostRig.ButtonNote);
+			Assert.AreEqual(DictationFlowState.Recording,rig.Desk.Window.Flow.State);
+			rig.Press(DictationHostRig.ButtonPerio);
+			Assert.AreNotEqual(DictationFlowState.Recording,rig.Desk.Window.Flow.State,"The note is sent.");
+			Assert.AreEqual(1,rig.Rig.Fake.ListJobs.Count);
+			Assert.AreEqual(PerioVoiceState.Listening,place.Session.State);
+			rig.Press(DictationHostRig.ButtonNote);
+			WaitFor(rig,() => !place.Session.IsOn,"Perio ends.");
+			Assert.AreEqual(DictationFlowState.Recording,rig.Desk.Window.Flow.State,"And the note is recorded.");
+			//A press refused while charting is told in the Perio Chart, which goes on.
+			rig.Press(DictationHostRig.ButtonPerio);
+			WaitFor(rig,() => place.Session.State==PerioVoiceState.Listening,"Perio again.");
+			rig.Press(DictationHostRig.ButtonObservations);
+			Assert.AreEqual("Observations by voice is not in this version.",place.NoticeShown);
+			Assert.AreEqual(PerioVoiceState.Listening,place.Session.State);
+		}
+		#endregion The worn microphone
+	}
+}

@@ -1,6 +1,7 @@
 // SCRIBE-1c (docs/specs/scribe-1-dictation.md, section 7; scribing.md, 8.3): the worn microphone's buttons in the main window. Every press is decided by
 // DictationButtons; this file gathers what it asks (the microphones and the visit's note, off the UI thread) and does what it answers. Of the modes,
-// Note works; the others answer that they are not in this version. A press that cannot start says why in the Dictation window, with a tone of its own.
+// Note and Perio (DictationHost.Perio.cs) work; the others answer that they are not in this version. A press that cannot start says why in the Dictation
+// window, or in the Perio Chart that is charting, with a tone of its own.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -28,11 +29,19 @@ namespace OpenPmsDental {
 				return;
 			}
 			long patNum=_desk.PatNumSelected;
-			DictationButtonContext dictationButtonContext=new DictationButtonContext { Devices=_listDevices,
-				ModeUnderWay=GetMode(),ProvNumUnderWay=_current?.Flow.ProvNum??0,UnavailableText=UnavailableText,PatNum=patNum };
-			bool isStart=dictationButtonContext.ModeUnderWay=="" && dictationButtonContext.ModesHere.Contains(action) && UnavailableText=="" && patNum>0;
+			string modeBefore=GetMode();
+			DictationButtonContext dictationButtonContext=new DictationButtonContext { Devices=_listDevices,ModeUnderWay=modeBefore,
+				ProvNumUnderWay=modeBefore==SpeechButtonActions.Perio ? _provNumPerio : _current?.Flow.ProvNum??0,UnavailableText=UnavailableText,PatNum=patNum };
+			if(action==SpeechButtonActions.Perio && modeBefore!=action && UnavailableText=="" && !IsPerioShown) {
+				dictationButtonContext.UnavailableText=TextPerioNotServed;
+			}
+			bool isStart=modeBefore!=action && dictationButtonContext.ModesHere.Contains(action) && dictationButtonContext.UnavailableText=="" && patNum>0;
 			if(!isStart) {//ending and pausing act at once, and what is refused anyway needs nothing read
 				Apply(DictationButtons.Decide(dictationButtonPress,dictationButtonContext),null,speechDevice.ProvNum);
+				return;
+			}
+			if(action==SpeechButtonActions.Perio) {
+				DecidePerio(dictationButtonPress,dictationButtonContext,speechDevice.ProvNum);
 				return;
 			}
 			IDictationNotePlace? dictationNotePlace=FindPlaceInFront(out string windowInTheWay);
@@ -45,7 +54,7 @@ namespace OpenPmsDental {
 				dictationProcedure==null ? null : GetVisitNote(dictationProcedure)),tuple =>
 			{
 				_isPressRead=false;
-				if(_desk.PatNumSelected!=patNum || GetMode()!="") {
+				if(_desk.PatNumSelected!=patNum || GetMode()!=modeBefore) {
 					return;//the room went on meanwhile
 				}
 				if(!IsAsBefore(dictationNotePlace,dictationButtonContext.VisitNote,windowInTheWay)) {
@@ -65,6 +74,28 @@ namespace OpenPmsDental {
 			});
 		}
 
+		///<summary>Perio pressed, with no Perio under way: the microphones are looked for, then it starts, or ends the note that is dictated and starts.</summary>
+		private void DecidePerio(DictationButtonPress dictationButtonPress,DictationButtonContext dictationButtonContext,long provNumPressed) {
+			long patNum=dictationButtonContext.PatNum;
+			_desk.GetBlockingWindow(out string windowInTheWay);
+			dictationButtonContext.WindowInTheWay=windowInTheWay;
+			_isPressRead=true;
+			InBackground(_parts.Microphones.GetMicrophones,listMicrophones => {
+				_isPressRead=false;
+				if(_desk.PatNumSelected!=patNum || GetMode()!=dictationButtonContext.ModeUnderWay) {
+					return;//the room went on meanwhile
+				}
+				_desk.GetBlockingWindow(out string windowInTheWayNow);
+				if(windowInTheWayNow!=windowInTheWay) {
+					Refuse(DictationTexts.PressAgain);
+					return;
+				}
+				dictationButtonContext.Microphones=listMicrophones??new List<DictationMicrophone>();
+				dictationButtonContext.DeviceIdComputer=_dictationComputerSettings.GetDeviceId(dictationButtonContext.Microphones);
+				Apply(DictationButtons.Decide(dictationButtonPress,dictationButtonContext),null,provNumPressed);
+			});
+		}
+
 		///<summary>Whether the window in front, and the note box a press was meant for, are those of when it came: the note's window can have closed while
 		///the microphones were looked for.</summary>
 		private bool IsAsBefore(IDictationNotePlace? dictationNotePlace,DictationTarget? dictationTarget,string windowInTheWay) {
@@ -74,8 +105,11 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>The mode under way: a note while its microphone is found or opened, while it records, and while the window asks about an interrupted
-		///recording. "" for none.</summary>
+		///recording; Perio from its start to its stop. "" for none.</summary>
 		private string GetMode() {
+			if(IsPerioUnderWay()) {
+				return SpeechButtonActions.Perio;
+			}
 			if(_current==null) {
 				return "";
 			}
@@ -111,15 +145,28 @@ namespace OpenPmsDental {
 			switch(dictationButtonDecision.Result) {
 				case DictationButtonResult.Start:
 				case DictationButtonResult.Switch:
+					EndMode();
+					if(dictationButtonDecision.Action==SpeechButtonActions.Perio) {
+						StartPerioWithButton(_desk.PatNumSelected,provNumPressed);
+						break;
+					}
 					StartWithButton(dictationButtonDecision.Target!,dictationNotePlace,provNumPressed);
 					break;
 				case DictationButtonResult.End:
+					if(dictationButtonDecision.Action==SpeechButtonActions.Perio) {
+						StopPerio(_perioPlace!);
+						break;
+					}
 					if(_current!=null && _current.Flow.MustAskOnClose) {//while the microphone still opens there is nothing to send yet
 						PlayTone(dictationButtonDecision.Tone);
 						_current.Flow.StopAndSend();
 					}
 					break;
 				case DictationButtonResult.Act:
+					if(IsPerioUnderWay()) {
+						ActOnPerio(dictationButtonDecision.Action);
+						break;
+					}
 					if(dictationButtonDecision.Action!=SpeechButtonActions.Pause || _current==null) {
 						break;
 					}
@@ -133,6 +180,17 @@ namespace OpenPmsDental {
 				case DictationButtonResult.Refused:
 					Refuse(dictationButtonDecision.Message);
 					break;
+			}
+		}
+
+		///<summary>Another mode's button: the mode under way ends as its own button ends it. A note's recording is sent, and what was said to the Perio Chart is
+		///still entered.</summary>
+		private void EndMode() {
+			if(IsPerioUnderWay()) {
+				StopPerio(_perioPlace!);
+			}
+			else if(_current!=null && _current.Flow.MustAskOnClose) {
+				_current.Flow.StopAndSend();
 			}
 		}
 
@@ -172,6 +230,10 @@ namespace OpenPmsDental {
 		///under way or not added yet, which stays as it is.</summary>
 		private void Refuse(string message) {
 			PlayTone(DictationTone.NotStarted);
+			if(IsPerioUnderWay()) {
+				_perioPlace!.Notice(message);
+				return;
+			}
 			if(GetBusyText()!="") {
 				_current?.Window?.BringForward();
 				_current?.Window?.Notice(message);

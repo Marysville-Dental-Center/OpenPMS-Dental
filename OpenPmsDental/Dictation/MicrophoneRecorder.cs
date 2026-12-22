@@ -36,6 +36,19 @@ namespace OpenPmsDental {
 			_funcCreateFile=funcCreateFile;
 		}
 
+		///<summary>SCRIBE-5b: a recorder for live phrases (SamplesRecorded). It is started with the file path "" and writes no sound anywhere.</summary>
+		public static MicrophoneRecorder CreateLive() {
+			return new MicrophoneRecorder(WasapiDictationCapture.Open,CreateNoFile);
+		}
+
+		///<summary>Takes the samples as a file does, and keeps none.</summary>
+		public static PcmWavFile CreateNoFile(string path) {
+			if(path!="") {
+				throw new ArgumentException("Live phrases have no file.",nameof(path));
+			}
+			return new PcmWavFile(Stream.Null);
+		}
+
 		///<summary>The length recorded so far, without the pauses.</summary>
 		public TimeSpan Elapsed {
 			get { return Current?.Elapsed ?? TimeSpan.Zero; }
@@ -505,6 +518,9 @@ namespace OpenPmsDental {
 		private TimeSpan SaveWhatIsThere() {
 			try {
 				_pcmWavFile!.Dispose();
+				if(_filePath=="") {
+					return TimeSpan.Zero;//live phrases: there is no file
+				}
 				return PcmWavFile.Repair(_filePath,out string _) ?? TimeSpan.Zero;
 			}
 			catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
@@ -514,6 +530,9 @@ namespace OpenPmsDental {
 		}
 
 		private void DeleteFile() {
+			if(_filePath=="") {
+				return;//live phrases: there is no file
+			}
 			try {
 				File.Delete(_filePath);
 			}

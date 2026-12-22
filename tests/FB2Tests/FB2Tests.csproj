@@ -18,4 +18,10 @@
     <!-- FB-2d-2: Commlog (FrmCommItem) is one of the program's WPF windows. -->
     <ProjectReference Include="..\..\WpfControlsOD\WpfControlsOD.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- SCRIBE-5b: the microphone and the transcription computer of the Perio Chart's voice charting, as the gallery has them. -->
+    <Compile Include="..\UiRefreshTests\PerioVoiceStage.cs">
+      <Link>PerioVoiceStage.cs</Link>
+    </Compile>
+  </ItemGroup>
 </Project>

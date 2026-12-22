@@ -50,6 +50,8 @@ namespace OpenPmsApi.Tests {
 					Features=new List<string> { "TranscriberState" } });
 				systemPart.Resources.Add(new SystemPartResourcesItem { Path="/speech/devices",Since="1.0",
 					Operations=new List<string> { "listSpeechDevices","setSpeechDevices" } });
+				systemPart.Resources.Add(new SystemPartResourcesItem { Path="/speech/phrases",Since="1.0",
+					Operations=new List<string> { "transcribeSpeechPhrase" } });
 			}
 			systemCapabilities.Parts.Add(systemPart);
 		}
@@ -112,6 +114,9 @@ namespace OpenPmsApi.Tests {
 					Transcriber.ServerDateTime=DateTimeOffset.UtcNow;
 					return FakeApiServer.Json(200,Transcriber);
 				}
+				if(path=="/speech/phrases" && method=="POST" && IsNewer) {
+					return AnswerPhrase(recordedRequest);
+				}
 				if(path=="/speech/devices" && IsNewer) {
 					return AnswerDevices(recordedRequest,method);
 				}
@@ -161,6 +166,17 @@ namespace OpenPmsApi.Tests {
 				}
 				return FakeApiServer.Problem(404,"not_found","No such path.");
 			}
+		}
+
+		///<summary>SCRIBE-5b: the text a live phrase gets; PhraseCode, when it is set, is the 503 (or, for phrase_unreadable, the 422) it is refused with.</summary>
+		public string PhraseText { get; set; }="Tooth 14 facial, 3 2 3.";
+		public string PhraseCode { get; set; }="";
+		public SpeechPhrase? PhraseLast { get; private set; }
+
+		private (int,string,string,string,bool,bool) AnswerPhrase(RecordedRequest recordedRequest) {
+			PhraseLast=JsonSerializer.Deserialize<SpeechPhrase>(recordedRequest.Body,ApiJson.Options)!;
+			return PhraseCode=="" ? FakeApiServer.Json(200,new SpeechPhraseText { Text=PhraseText,ElapsedMs=1200 })
+				: Problem(PhraseCode=="phrase_unreadable" ? 422 : 503,PhraseCode,"The phrase was not transcribed.");
 		}
 
 		private static (int,string,string,string,bool,bool) Close(SpeechJob speechJob,string state) {
