@@ -277,9 +277,34 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			if(systemSettingDrafts!=null) {
 				systemSettingDrafts.Description=DictationDraftTexts.SettingDescription;
 			}
+			foreach(SystemSetting systemSetting in apiSettingsSection.Entries) {
+				if(_dictVisitTexts.TryGetValue(systemSetting.Key,out (string label,string description) texts)) {
+					systemSetting.Group=GroupVisits;
+					systemSetting.Label=texts.label;
+					systemSetting.Description=texts.description;
+				}
+			}
 			apiSettingsSection.Entries=listFirst.Concat(apiSettingsSection.Entries.Where(x => !listFirst.Contains(x))).ToList();
 			return apiSettingsSection;
 		}
+
+		public const string GroupVisits="Recorded visits";
+		///<summary>SCRIBE-8b: the settings of recorded visits in the words staff read elsewhere, whatever the catalog says ("ambient recording"): what each does, and
+		///that the texts are the practice's own.</summary>
+		private static readonly IReadOnlyDictionary<string,(string label,string description)> _dictVisitTexts=
+			new Dictionary<string,(string label,string description)>(StringComparer.Ordinal)
+		{
+			{ VisitSettings.KeyEnabled,("Record visits","Offers Record Visit in Edit Appointment and the Chart, for the appointment types chosen. "+VisitsLaw) },
+			{ VisitSettings.KeyAppointmentTypes,("Appointment types recorded","Record Visit is offered at these types alone, for example consultations and new patient exams.") },
+			{ VisitSettings.KeyConsentText,("Consent text","What the patient reads, or is read, and agrees to before their first recording. Your practice's own words. When you change it, "
+				+"every patient is asked again.") },
+			{ VisitSettings.KeyConsentVersion,("Consent text, times changed","An answer stands for the text it was given to.") },
+			{ VisitSettings.KeyAnnouncement,("Announcement read aloud","Read aloud as each recording starts, so that it is in the recording; then everyone in the room is asked. Your practice's own words.") },
+			{ VisitSettings.KeyResumeLine,("Said when it records again","The line to say when a paused recording goes on.") },
+			{ VisitSettings.KeyMaxMinutes,("A recording stops after","The most a visit is recorded; staff are told 5 minutes before.") },
+			{ VisitSettings.KeyAgreeSeconds,("Wait for \"Did everyone agree?\"","Besides the time the announcement takes to read. Without an answer the recording is then deleted.") },
+			{ VisitSettings.KeyOtherPatientSeconds,("Pause after another patient is opened","Staff are asked at once whether to stop. Without an answer the recording is paused after this time.") },
+		};
 
 		///<summary>Whether dictation is on with the settings as saved, in one line under them.</summary>
 		public static string GetPracticeNote(ApiSettingsEditor apiSettingsEditor) {
@@ -296,6 +321,54 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			}
 			return DictationFolder.TryParse(folder,out string problem)==null ? problem : "Dictation is on for users with the permission Dictate."
 				+(AreDraftsOn(apiSettingsEditor) ? " "+DictationDraftTexts.SettingsNote : "");
+		}
+
+		///<summary>SCRIBE-8b: what the practice has to know of recorded visits, and what is missing before Record Visit is offered, with the settings as they are on
+		///the screen; "" while they are off, or the API has none.</summary>
+		public static string GetVisitsNote(ApiSettingsEditor apiSettingsEditor) {
+			ApiSettingRow? apiSettingRow=apiSettingsEditor.FindRow(VisitSettings.KeyEnabled);
+			if(apiSettingRow==null || apiSettingsEditor.GetEditText(apiSettingRow)!="true") {
+				return "";
+			}
+			List<string> listMissing=new List<string>();
+			if(!IsOn(apiSettingsEditor,SpeechSetup.KeyEnabled)) {
+				listMissing.Add("dictation turned on");
+			}
+			if(!IsOn(apiSettingsEditor,SpeechSetup.KeyDraftsEnabled)) {
+				listMissing.Add("drafts turned on");
+			}
+			if(IsEmpty(apiSettingsEditor,VisitSettings.KeyConsentText)) {
+				listMissing.Add("your consent text");
+			}
+			if(IsEmpty(apiSettingsEditor,VisitSettings.KeyAnnouncement)) {
+				listMissing.Add("your announcement");
+			}
+			if(IsEmpty(apiSettingsEditor,VisitSettings.KeyAppointmentTypes)) {
+				listMissing.Add("the appointment types");
+			}
+			return (listMissing.Count==0 ? "Recording visits is on. " : "Record Visit is not offered yet. Missing: "+string.Join(", ",listMissing)+". ")+VisitsLaw;
+		}
+
+		///<summary>Also asked before it is turned on.</summary>
+		public const string VisitsLaw="Recording laws differ by state, and many need everyone's consent: the consent text and the announcement are your practice's own. "
+			+"Get legal advice on them.";
+		public const string AskVisitsOn="Offer to record visits?\r\n\r\n"+VisitsLaw+"\r\n\r\nWhat is said in a recorded visit is transcribed in the practice, and its text then leaves "
+			+"the practice as a draft's does: the OpenPMS API sends it to its language model provider, with the patient's name, birth date, numbers and address taken out. "
+			+"The recording itself never leaves, and is deleted once its note is saved.";
+
+		public static bool IsTurningVisitsOn(JsonObject jsonObjectChanges) {
+			return jsonObjectChanges.TryGetPropertyValue(VisitSettings.KeyEnabled,out JsonNode? jsonNode) && jsonNode is JsonValue jsonValue
+				&& jsonValue.TryGetValue(out bool isOn) && isOn;
+		}
+
+		private static bool IsOn(ApiSettingsEditor apiSettingsEditor,string key) {
+			ApiSettingRow? apiSettingRow=apiSettingsEditor.FindRow(key);
+			return apiSettingRow!=null && apiSettingsEditor.GetEditText(apiSettingRow)=="true";
+		}
+
+		private static bool IsEmpty(ApiSettingsEditor apiSettingsEditor,string key) {
+			ApiSettingRow? apiSettingRow=apiSettingsEditor.FindRow(key);
+			return apiSettingRow==null || (apiSettingRow.Value is JsonArray jsonArray ? jsonArray.Count==0 : (apiSettingRow.Value?.ToString()??"").Trim()=="");
 		}
 
 		///<summary>Whether the practice has drafts on, as the settings were read or saved; false when they are not there.</summary>

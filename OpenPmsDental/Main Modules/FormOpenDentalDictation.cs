@@ -34,7 +34,8 @@ namespace OpenPmsDental {
 
 		///<summary>Makes the host; nothing is asked and no button listened to until a sign-in.</summary>
 		private void InitializeDictation() {
-			DictationHostParts dictationHostParts=new DictationHostParts(GetDictationSession,new DictationRecords(),new Microphones(),new RawInputButtons(),
+			DictationRecords dictationRecords=new DictationRecords();
+			DictationHostParts dictationHostParts=new DictationHostParts(GetDictationSession,dictationRecords,new Microphones(),new RawInputButtons(),
 				() => new MicrophoneRecorder(),
 				(funcSession,speechSetupKnown) => SpeechSetup.Read(ApiConnection.GetAddress()!=null,x => Security.IsAuthorized(x,true),funcSession,
 					ApiConnection.ETags,speechSetupKnown),
@@ -62,6 +63,7 @@ namespace OpenPmsDental {
 			_dictationHost=new DictationHost(dictationHostParts,new DictationDesk(this));
 			controlChart.StartDictation(_dictationHost);
 			InitializeDocuments(_dictationHost);//SCRIBE-7: before the sign-in, whose answer lays the Chart's toolbar out
+			InitializeVisits(_dictationHost,dictationRecords);
 			_timerDictation=new Timer { Interval=60000 };
 			_timerDictation.Tick+=(sender,e) => _dictationHost.Tick();
 			Disposed+=(sender,e) => {

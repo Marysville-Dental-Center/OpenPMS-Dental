@@ -28,7 +28,7 @@ namespace OpenPmsApi.Tests {
 			"computer1-saved","computer1-changed","computer1-testing","computer1-heard","computer1-lowrate","computer1-silent","computer1-shortcutrefused",
 			"computer1-nomicrophone","computer1-drafts",
 			"devices-list","devices-readonly","devices-empty","devices-notserved",
-			"practice-on","practice-drafts","setting-drafts","practice-off","practice-changed","practice-nofolder","practice-folderunreachable","practice-readonly","practice-notserved",
+			"practice-on","practice-visits-off","practice-visits-missing","practice-visits","setting-visits","setting-visits-consent","practice-drafts","setting-drafts","practice-off","practice-changed","practice-nofolder","practice-folderunreachable","practice-readonly","practice-notserved",
 			"transcription-ready","transcription-cpu","transcription-paused","transcription-folder","transcription-off","transcription-never",
 			"transcription-notserved",
 			"press-waiting","press-other","press-heard",
@@ -392,6 +392,25 @@ namespace OpenPmsApi.Tests {
 				Entry(5,"Speech.Enabled","Dictation","Boolean","Dictation","false"),
 				Entry(6,"Speech.DictationFolder","Dictation","Text","Dictation folder","\"\""),
 			};
+			listEntries.AddRange(new[] {
+				Entry(7,"Speech.Ambient.AppointmentTypes","Ambient recording","ReferenceList","Appointment types","[]"),
+				Entry(8,"Speech.Ambient.ConsentText","Ambient recording","Text","Consent text","\"\""),
+				Entry(9,"Speech.Ambient.Announcement","Ambient recording","Text","Announcement","\"\""),
+				Entry(10,"Speech.Ambient.ResumeLine","Ambient recording","Text","Resume line","\"We're recording again.\""),
+				Entry(11,"Speech.Ambient.AgreeSeconds","Ambient recording","Integer","Agree seconds","120"),
+				Entry(12,"Speech.Ambient.OtherPatientSeconds","Ambient recording","Integer","Other patient seconds","60"),
+			});
+			listEntries[6].ReferenceKind="AppointmentType";
+			listEntries[6].IsNullable=false;
+			listEntries[6].MaxItems=100;
+			foreach(SystemSetting systemSetting in listEntries.Where(x => x.Key.EndsWith("Seconds"))) {
+				systemSetting.Unit="seconds";
+				systemSetting.Minimum=10;
+				systemSetting.Maximum=600;
+			}
+			listEntries[7].MaxLength=4000;
+			listEntries[8].MaxLength=2000;
+			listEntries[9].MaxLength=500;
 			listEntries[2].Unit="minutes";
 			listEntries[3].Unit="days";
 			return listEntries;
@@ -403,6 +422,12 @@ namespace OpenPmsApi.Tests {
 				case "Speech.DictationFolder": return @"\\server.example.com\dictation";
 				case "Speech.RetentionDays": return 7L;
 				case "Speech.Ambient.MaxMinutes": return 60L;
+				case "Speech.Ambient.AppointmentTypes": return new System.Text.Json.Nodes.JsonArray();
+				case "Speech.Ambient.ConsentText":
+				case "Speech.Ambient.Announcement": return "";
+				case "Speech.Ambient.ResumeLine": return "We're recording again.";
+				case "Speech.Ambient.AgreeSeconds": return 120L;
+				case "Speech.Ambient.OtherPatientSeconds": return 60L;
 			}
 			return false;
 		}
@@ -427,10 +452,16 @@ namespace OpenPmsApi.Tests {
 			return new DictationButtonPress { DeviceKey="bt:001122aabb09",IsKeyUnique=true,DeviceName="Example Ring Remote",Button=button,ActsElsewhere=isActing };
 		}
 
+		private static ApiSettingReferences MakeReferences() {
+			return ApiSettingReferences.FromLists(new Dictionary<string,List<ApiSettingChoice>> { ["AppointmentType"]=new List<ApiSettingChoice> {
+				new ApiSettingChoice(5,"Consultation",false),new ApiSettingChoice(8,"New patient exam",false),new ApiSettingChoice(9,"Hygiene",false) } });
+		}
+
 		private static DictationSetupWindowData MakeData(bool canChange) {
 			DictationSetupWindowData dictationSetupWindowData=new DictationSetupWindowData();
 			dictationSetupWindowData.Settings.Address=_address;
 			dictationSetupWindowData.Settings.FuncIsAuthorized=x => canChange;
+			dictationSetupWindowData.Settings.References=MakeReferences();
 			dictationSetupWindowData.ListProviders=MakeProviders();
 			dictationSetupWindowData.ListUsers=MakeUsers();
 			dictationSetupWindowData.ButtonSource=new FakeButtonSource();
@@ -458,8 +489,12 @@ namespace OpenPmsApi.Tests {
 					return frmDictationPressButton;
 				}
 				case "setting": {//SCRIBE-3: Edit Setting of what turns drafts on, with what then leaves the practice
-					ApiSettingsEditor apiSettingsEditor=ApiSettingsEditor.FromSection(DictationSetupTexts.WithDictationFirst(MakeSection()),ApiSettingReferences.None);
-					FrmApiSettingEdit frmApiSettingEdit=new FrmApiSettingEdit(apiSettingsEditor,apiSettingsEditor.GetRow("Speech.DraftsEnabled"));
+					ApiSettingsSection apiSettingsSectionSetting=MakeSection();
+					apiSettingsSectionSetting.Values["Speech.Ambient.ConsentText"]="We would like to record what we say in your visits, so that your dentist can listen to you instead of typing.\n\n"
+						+"The recording is turned into a note for your chart and then deleted. You can say no, and you can change your mind at any time.";
+					ApiSettingsEditor apiSettingsEditor=ApiSettingsEditor.FromSection(DictationSetupTexts.WithDictationFirst(apiSettingsSectionSetting),MakeReferences());
+					FrmApiSettingEdit frmApiSettingEdit=new FrmApiSettingEdit(apiSettingsEditor,apiSettingsEditor.GetRow(
+						state=="visits" ? "Speech.Ambient.Enabled" : state=="visits-consent" ? "Speech.Ambient.ConsentText" : "Speech.DraftsEnabled"));
 					WpfGalleryKit.RaiseLoad(frmApiSettingEdit);
 					return frmApiSettingEdit;
 				}
@@ -520,6 +555,15 @@ namespace OpenPmsApi.Tests {
 			ApiSettingsSection apiSettingsSection=MakeSection();
 			if(state=="drafts") {
 				apiSettingsSection.Values["Speech.DraftsEnabled"]=true;
+			}
+			if(state.StartsWith("visits-missing") || state=="visits") {
+				apiSettingsSection.Values["Speech.Ambient.Enabled"]=true;
+			}
+			if(state=="visits") {
+				apiSettingsSection.Values["Speech.DraftsEnabled"]=true;
+				apiSettingsSection.Values["Speech.Ambient.AppointmentTypes"]=new System.Text.Json.Nodes.JsonArray(5L,8L);
+				apiSettingsSection.Values["Speech.Ambient.ConsentText"]="We would like to record what we say in your visits, so that your dentist can listen to you instead of typing.";
+				apiSettingsSection.Values["Speech.Ambient.Announcement"]="Before we begin: I would like to record this visit. Is that all right with everyone in the room?";
 			}
 			if(state=="nofolder" || state=="off") {
 				apiSettingsSection.Values["Speech.DictationFolder"]="";

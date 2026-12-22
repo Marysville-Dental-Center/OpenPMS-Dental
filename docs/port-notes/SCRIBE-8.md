@@ -2,12 +2,13 @@
 
 Design: [scribe-orders-documents-visits.md](../specs/scribe-orders-documents-visits.md), section 3, and [scribing.md](../specs/scribing.md), sections 9 and 10.
 Built on [SCRIBE-1](SCRIBE-1.md) (recorder, outbox, folder, jobs) and [SCRIBE-3](SCRIBE-3.md) (drafts). A feature of the fork's own (no Open Dental
-code). Specification: OpenPMS-Dental-API 64ebad2, `openapi/speech.yaml`: `listSpeechConsents`, `recordSpeechConsent`, jobs of kind `Ambient`, drafts of kind
-`AmbientNote`, the settings `Speech.Ambient.*`.
+code). How-to: [record a visit](../how-to/record-a-visit.md). Specification: OpenPMS-Dental-API 64ebad2, `openapi/speech.yaml`: `listSpeechConsents`, `recordSpeechConsent`, jobs of kind `Ambient`, drafts of kind
+`AmbientNote`, the settings `Speech.Ambient.*`; from 7ab4cfd also `Speech.Ambient.AgreeSeconds` and `Speech.Ambient.OtherPatientSeconds`, whose defaults are used
+with an older API.
 
 ## SCRIBE-8a: the part that needs no window
 
-**Status: built, with no window or menu item**, so nobody can record a visit yet. In `OpenPmsDentalBusiness/Api/Speech/Visits/`:
+**Status: built.** In `OpenPmsDentalBusiness/Api/Speech/Visits/`:
 
 | Part | Where |
 |---|---|
@@ -64,27 +65,87 @@ the assembly.
 - **A sentence that would read as an auto note's prompt** in the group note is left out, with a line that says so.
 - **The job is accepted by the note as it was saved,** as a dictation is (`DictationNoteInserts`, `DictationOutbox.QueueAccept` with the kind `AmbientNote`).
 
-## For the part with windows
+## SCRIBE-8b: the windows
 
-- One `VisitRecordingFlow` at a time, held by the host and not by a window: call `Tick` about ten times a second, `SelectPatient` on each change of
-  patient, `ReadAppointment` on an appointment's signal, `ReadConsent` on `speech.consent.recorded`, `Dispose` before the API's session ends,
-  `Dispose(ProgramClosing)` when the program closes. The bar is shown wherever `Indicator.IsShown`.
-- At each sign-in and each minute `VisitOutbox.Tidy`, off the UI thread; at sign-in then `Purge` and `GetUnsent`, to offer (`OpenUnsent`).
-- Dictation, voice charting and observations ask `BeginOther` before they open the microphone and call `EndOther` when they are done; `FuncOtherRecording`
-  says when one of them is under way.
-- Leave `VisitOutbox.GetDiscards` out of the list of dictations: jobs thrown away that the API did not take yet.
-- A visit's job is in the list of dictations too: `VisitNoteReview.IsVisit` says which, and its **Open** belongs to the review.
+**Status: built.**
+
+| Part | Where |
+|---|---|
+| The host's duties for a visit; the review and Medical's answer | `DictationHost.Visits.cs`, `DictationHost.VisitNotes.cs`; its seams `DictationHostVisits.cs` |
+| The program's own parts, the timer, lock and unlock | `FormOpenDentalVisits.cs`, `VisitRecords` |
+| Record Visit | `FormApptEdit.RecordVisit.cs`, `ControlChart.Visits.cs`; the window `FrmVisit` |
+| The red bar | `VisitBars` (every window), `VisitBar` (one), `VisitBarPlace` (where) |
+| The review | `FrmVisitReview`, `VisitSectionPanel` |
+| Medical's consent line; a new answer | `FormMedical.VisitConsent.cs`, `FrmVisitConsent` |
+| Setup > Dictation, Practice | `DictationSetupTexts` (the settings' words, what is missing), `FrmDictationSetup` |
+
+### The red bar
+
+- **A window of its own above each window**, on the same screen: no window of the program has room for it inside, so none is asked for any. `VisitBars` works on the windows
+  Windows knows of the process, not on a list the program keeps, so WinForms, WPF, blocking, modeless and module windows, the program's message boxes and Windows' own message and file
+  windows all have one, opened before or while it records, on every screen at its scale. A window that opens is found by Windows' event, and all are looked at ten times a second.
+- **It covers nothing of its window.** A window with no room above it (maximised, snapped, dragged to the top) moves down by the bar's height and gives up as much of its own height
+  as would leave the screen at the bottom; it is put back when the recording ends. One that cannot get smaller has the bar in its title bar, clear of Minimize, Maximize and Close.
+- **It cannot be closed, takes no keyboard and is never turned off** by a blocking window: Stop is one click away behind one too. It is a top-level control and no Form, so nothing
+  that closes, counts or lists the program's open forms sees it.
+- **Another window of the program can lie over a bar only with a bar of its own above it.** When every window is minimised, or behind another program's, one bar stands on the screen
+  itself, above everything; it can be dragged.
+- **A window that has been without its bar for a second pauses the recording,** and the other bars and the Record Visit window say which; it goes on by itself once that window has one or is gone.
+  A locked computer pauses it too, and only Resume goes on.
+- **What gets none:** menus, lists, tool tips and calendars that open from a window.
+
+### What could still escape it
+
+- A window of **another process** (a web page in the browser, a vendor's helper, a print window of Windows itself) is not the program's; the bar of the program's window behind it, or the
+  one on the screen, is what shows.
+- While the program is **busy** (a long report), its bars stay as they are painted, but a progress window opened then has none, and Pause and Stop answer when it is done.
+- A list or menu that opens upwards can lie over a bar for as long as it is open.
+- A progress window of another thread that opens at the very top of the screen gets its bar a tenth of a second later, once its thread has moved it down.
+
+### Choices, and where they differ from the design
+
+- **The review is a window of its own,** not the Dictation window grown: five texts, each with its tick, need another layout, and the Dictation window's every state is about one text. It
+  shares the marks, and the job's waiting and failures, with it.
+- **Record Visit in the Chart is on the Print button's menu,** the toolbar's menu where Visit Summary is, looked up as it opens. Its first home is Edit Appointment.
+- **The two waits** are the practice's settings; until the API has them, 120 and 60 seconds.
+- **Stop on the bar before "Did everyone agree?" is answered** is a No: the recording is deleted.
+- **A recording that could not be sent** makes room for the next visit and is offered again after it.
+- **Copy Text** is not offered for a visit in Dictations: what was said leaves only as a reviewed note. In the review it is there where a visit has nothing charted, so no group note can be made.
+- **The settings' names** in Setup are the program's words ("Record visits"), whatever the API's catalog calls them.
+- **Edit Setting takes long texts** (over 200 characters, with line breaks) in a box of several lines, for the consent text and the announcement: it held 200 characters in one line before.
+- **`VisitRecordingFlow` learned** to be paused while it is not seen (`SetNotShown`), and says how long its two questions still wait.
+
+### What the host does
+
+- One `VisitRecordingFlow` at a time, held by the host and not by a window: about ten times a second it is ticked and told the patient the program shows (`TickVisit`); it reads the
+  appointment on a signal and when Edit Appointment closes, the consent on `speech.consent.recorded`; it ends before the API's session does, at log off and at exit.
+- At each sign-in, whoever signs in, and each minute `VisitOutbox.Tidy`, off the UI thread; at sign-in then `Purge` and `GetUnsent`, offered one after another.
+- What else uses the microphone (`GetMode`: a note, perio, observations) pauses the visit before its microphone opens and gives it back (`TellVisitOfOthers`), and is refused while the
+  visit is being started or its question is open (`GetVisitInTheWay`).
+- A visit's job is in the list of dictations too, as "Recorded visit"; its **Open** is the review.
+- `VisitOutbox.GetDiscards` is left out of the list of dictations: jobs thrown away that the API did not take yet.
 - **Play** is not there for a visit: `DictationFolder.ReadForPlayback` reads at most 30 minutes, whole, into memory.
-- Medical's consent line: `VisitConsents.Read` and `Record`, `VisitConsent.GetLine`.
 
 ## Tests
 
 `OpenPmsApiTests`, with the fake API and no window: `VisitConsentTests` (the settings, answers in every order, hostile answers, each check, the question),
 `VisitFlowTests` (every end before and after the Yes, a crash at each moment, another patient, other uses of the microphone, the bar, the log and the
 files), `VisitSendTests` (90 minutes through a small buffer, a copy cut off, changed or gone, a crash at each step, each refusal, a decline before
-and while it is sent), `VisitNoteTests` (hostile notes, the ticks, the text, the accept).
+and while it is sent), `VisitNoteTests` (hostile notes, the ticks, the text, the accept), `VisitHostTests` (the host's duties with fakes), `VisitWindowGallery` (each state's
+layout and buttons), `VisitNoteWindowTests` (the real Group Note and Medical windows, on a scratch database). `UiRefreshTests`: `VisitBarsTests` (real windows of every kind
+the program has, before, during and after; the screen's edges; an exception in a window; what has no place for a bar).
+
+## Gallery
+
+G-SCRIBE-8, at 100% and 150%, fictional patients: the Record Visit window's 34 states, the review's 13, the new answer and Dictations (`VisitWindowGallery`), Edit Appointment, the
+Chart's Print menu and Medical before and after, and the red bar on real windows and in each state (`VisitGallery`), both with `OPMS_VISITS_GALLERY` (run each alone); Setup's
+Practice tab (`DictationSetupGallery`). With the owner.
+
+Changed after the audit: the consent text could not be longer than 200 characters in Edit Setting; Copy Text took Add to Note's place in the review; the hint that the window can be closed was red with
+every warning; the bar said "Paused" twice.
 
 ## Still to try
 
-A real microphone for an hour; a real consultation, and how much of its note is marked. The practice's texts are its own to write, with legal
+A real microphone for an hour; a real consultation, and how much of its note is marked. The bar on two screens of different scales, and beside Windows' own message and file windows
+(the tests stand in for these with a window of their class). The practice's texts are its own to write, with legal
 advice: recording laws differ by state.

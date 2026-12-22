@@ -149,10 +149,6 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		///<summary>Someone is speaking in the visit: called on the UI thread, at most every DictationJobFlow.ActivityEvery, so an automatic log off does not end
 		///it in the middle.</summary>
 		public Action ActionActivity { get; set; }=() => { };
-		///<summary>How long "Did everyone agree?" waits, besides the time the announcement takes to read; then the recording is deleted.</summary>
-		public TimeSpan AnswerWithin { get; set; }=TimeSpan.FromMinutes(2);
-		///<summary>How long "Another patient is open now" waits; then the recording is paused.</summary>
-		public TimeSpan OtherPatientWithin { get; set; }=TimeSpan.FromMinutes(1);
 		///<summary>How long Keep Recording holds while the other patient stays open; then it is asked again.</summary>
 		public TimeSpan OtherPatientKept { get; set; }=TimeSpan.FromMinutes(5);
 

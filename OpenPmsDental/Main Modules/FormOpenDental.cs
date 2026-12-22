@@ -3554,6 +3554,9 @@ namespace OpenPmsDental{
 			if(listSignalods.Exists(x => x.IType==InvalidType.Prefs)) {
 				PrefC.InvalidateVerboseLogging();
 			}
+			if(listSignalods.Exists(x => x.IType==InvalidType.Appointment)) {
+				_dictationHost?.AppointmentChanged();//SCRIBE-8b: set complete on another computer, the visit's recording ends
+			}
 			#region Tasks
 			List<Signalod> listSignalodsTasks=listSignalods.FindAll(x => x.IType==InvalidType.Task || x.IType==InvalidType.TaskPopup 
 				|| x.IType==InvalidType.TaskList || x.IType==InvalidType.TaskAuthor || x.IType==InvalidType.TaskPatient);
@@ -7310,6 +7313,7 @@ namespace OpenPmsDental{
 		}
 
 		private void SystemEvents_SessionSwitch(object sender,SessionSwitchEventArgs e) {
+			Visits_SessionSwitch(e.Reason);//SCRIBE-8b: a visit's recording is paused while nobody can see that it records
 			if(e.Reason!=SessionSwitchReason.SessionLock) {
 				return;
 			}

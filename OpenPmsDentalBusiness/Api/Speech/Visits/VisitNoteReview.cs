@@ -278,9 +278,14 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			if(!CanAdd) {
 				return null;
 			}
-			VisitNoteText visitNoteText=new VisitNoteText(_speechJob.JobNum,Compose(_listSections.Where(x => x.IsKept),userName));
+			VisitNoteText visitNoteText=new VisitNoteText(_speechJob.JobNum,GetText(userName));
 			End();
 			return visitNoteText;
+		}
+
+		///<summary>The same text, to copy where no note can be opened; "" while AddRefusal says why not. The review goes on and the job stays.</summary>
+		public string GetText(string userName) {
+			return CanAdd ? Compose(_listSections.Where(x => x.IsKept),userName) : "";
 		}
 
 		private static string Compose(IEnumerable<VisitNoteSection> listSections,string userName) {

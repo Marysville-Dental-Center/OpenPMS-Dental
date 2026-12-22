@@ -130,6 +130,7 @@ namespace OpenPmsDental {
 				//If tab is disabled, i.e. tabTobaccoUse disabled due to LOINC table missing, tabControlFormMedical_Selecting event handler will cancel
 				tabControlFormMedical.SelectTab(_selectedTab);
 			}
+			VisitConsent_Load();//SCRIBE-8b: the patient's answer on recording visits, while the practice records them
 		}
 
 		#region Medications Tab

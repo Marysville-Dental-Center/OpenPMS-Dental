@@ -140,4 +140,24 @@ buttons and code list; you check it once.
 
 Changing the page needs the **Setup** permission. **Remember** in the Chart adds to the same page.
 
+## 8. Turn on recorded visits
+
+A consultation can be [recorded and made into a note](record-a-visit.md). **Recording laws differ by state, and many need everyone's consent.** The program asks the patient, shows
+the announcement to read aloud, asks whether everyone in the room agreed, and deletes the recording where someone did not; the words are your practice's own. Have them
+checked by someone who knows your state's law.
+
+It needs drafts (step 6): what is said is written out in the practice, and its text goes to the language model provider as a draft's does, with the patient's name and numbers taken out.
+
+1. **Setup** > **Dictation**, tab **Practice**, under **Recorded visits**: select each of these, click **Edit...** and fill it in.
+   - **Consent text**: what the patient reads and agrees to, once. When you change it, every patient is asked again.
+   - **Announcement read aloud**: said at the start of each recording, before everyone in the room is asked.
+   - **Appointment types recorded**: Record Visit is offered at these alone, for example consultations and new patient exams.
+2. The others have values already: how long a recording may be (60 minutes), the line to say after a pause, how long **"Did everyone agree?"** waits (120 seconds; then the
+   recording is deleted), and how long the question waits when another patient is opened (60 seconds; then the recording is paused).
+3. Select **Record visits**, turn it on, click **Save**, read what it says and answer **Yes**. The lines under the list say what is still missing, if anything.
+
+![Setup > Dictation, Practice tab with recorded visits](../screenshots/howto-visit-setup.png)
+
+Staff see **Record Visit** after their next sign-in. Each needs the **Dictate** permission, also to see a patient's answer in **Medical**.
+
 Reference: [the design of dictation](../specs/scribe-1-dictation.md), section 8, and [storage, privacy and security](../specs/scribing.md#10-storage-privacy-and-security).

@@ -38,6 +38,7 @@ namespace OpenPmsDental {
 						_documentWindows!.WriteVisitSummary(Pd.Patient.PatNum);
 					}
 				}));
+				AddRecordVisit(_contextMenuStripPrint);
 			}
 			ToolStripItem toolStripItem=_contextMenuStripPrint.Items[0];
 			toolStripItem.Enabled=_visitSummaryProblem=="";

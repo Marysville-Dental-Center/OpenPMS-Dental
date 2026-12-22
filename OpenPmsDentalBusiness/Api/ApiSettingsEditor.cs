@@ -99,6 +99,16 @@ namespace OpenPmsDentalBusiness.Api {
 			}
 		}
 
+		///<summary>SCRIBE-8b: a text of more than a line (the practice's consent text and its announcement): typed in a box of several lines, with line breaks.
+		///</summary>
+		public bool IsLongText {
+			get {
+				return Kind==ApiSettingKind.Text && MaxLength>LongTextFrom;
+			}
+		}
+
+		public const int LongTextFrom=200;
+
 		public bool IsChanged {
 			get {
 				return !IsReadOnly && ToJson(Value)!=OriginalJson;
@@ -495,7 +505,10 @@ namespace OpenPmsDentalBusiness.Api {
 					jsonNode=JsonValue.Create(text=="true");
 					break;
 				case ApiSettingKind.Text:
-					if(text.Any(char.IsControl)) {
+					if(apiSettingRow.IsLongText) {
+						text=text.Replace("\r\n","\n");
+					}
+					if(text.Any(x => char.IsControl(x) && !(x=='\n' && apiSettingRow.IsLongText))) {
 						return label+": a character that is not allowed.";
 					}
 					if(apiSettingRow.MaxLength!=null && text.Length>apiSettingRow.MaxLength.Value) {

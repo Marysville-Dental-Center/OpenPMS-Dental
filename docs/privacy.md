@@ -30,6 +30,10 @@ or for a claim narrative, a referral letter or a visit summary the chart's notes
 template first (**Show first**, As Dictated unless they change it), the text of each dictation is sent by itself as soon as it is ready, without another press. The program itself does not
 talk to the provider ([Set up dictation](how-to/set-up-dictation.md#6-turn-on-drafts)).
 
+A dictation, and a visit recorded with everyone's consent once the practice has turned that on, is written out on a computer of the practice, and its recording never leaves the practice: it is
+deleted when its note is saved, when it is thrown away, or after the days the practice sets. The text of a recorded visit goes to the language model provider as a draft's does. A
+recording that not everyone agreed to is deleted at once and is sent nowhere ([Record a visit](how-to/record-a-visit.md)).
+
 ## Third-party components
 
 - **Microsoft Edge WebView2 Runtime**, a Windows component, shows web pages in some windows when a user opens them (an integration's page,

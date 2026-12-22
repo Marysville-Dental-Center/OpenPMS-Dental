@@ -120,6 +120,7 @@ namespace OpenPmsDental {
 		private void ForgetCorrections(long userNum,long jobNum) {
 			_dictCorrections.Remove((userNum,jobNum));
 			_dictDraftsKept.Remove((userNum,jobNum));
+			_dictVisitNotesKept.Remove((userNum,jobNum));
 		}
 
 		///<summary>SCRIBE-3: As Dictated, Summary and Filled Template of the texts to check, null while the practice has drafts off: the window is then as
@@ -261,6 +262,10 @@ namespace OpenPmsDental {
 		}
 
 		private void DictateAgain(Current current) {
+			if(GetVisitInTheWay()!="") {
+				_desk.ShowMessage(GetVisitInTheWay());
+				return;
+			}
 			long provNum=current.Flow.ProvNum;
 			Record(current,0,deviceId => {
 				if(provNum>0) {
@@ -272,6 +277,7 @@ namespace OpenPmsDental {
 
 		///<summary>Finds the microphone and who speaks, off the UI thread (Windows can take a moment), then starts.</summary>
 		private void Record(Current current,long provNumPressed,Action<string> actionStart) {
+			TellVisitOfOthers();//SCRIBE-8b: a visit's recording is paused before this one's microphone opens
 			List<SpeechDevice> listDevices=_listDevices;
 			DictationComputerSettings dictationComputerSettings=_dictationComputerSettings;
 			long provNumUser=_provNumUser;
@@ -443,6 +449,11 @@ namespace OpenPmsDental {
 		private void OpenRow(MyDictationRow myDictationRow) {
 			if(UnavailableText!="") {
 				_desk.ShowMessage(UnavailableText);
+				return;
+			}
+			if(myDictationRow.UnsentId=="" && VisitNoteReview.IsVisit(myDictationRow.Job)) {
+				SpeechJob speechJob=myDictationRow.Job;
+				OpenVisitReview(speechJob.JobNum,speechJob.PatNum,speechJob.AptNum??0,speechJob.DateTimeCreated);
 				return;
 			}
 			if(!TryFree()) {

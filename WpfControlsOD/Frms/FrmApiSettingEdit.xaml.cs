@@ -40,12 +40,13 @@ namespace OpenPmsDental {
 			labelHint.ColorText=UiTheme.GetColorWpf(EnumUiColor.TextSecondary);
 			labelDescription.ColorText=UiTheme.GetColorWpf(EnumUiColor.TextSecondary);
 			ApiSettingKind apiSettingKind=_apiSettingRow.Kind;
-			textValue.Visible=apiSettingKind==ApiSettingKind.Duration || apiSettingKind==ApiSettingKind.Integer || apiSettingKind==ApiSettingKind.Text;
+			textValue.Visible=apiSettingKind==ApiSettingKind.Duration || apiSettingKind==ApiSettingKind.Integer
+				|| (apiSettingKind==ApiSettingKind.Text && !_apiSettingRow.IsLongText);
 			checkValue.Visible=apiSettingKind==ApiSettingKind.Boolean;
 			comboValue.Visible=apiSettingKind==ApiSettingKind.Choice || apiSettingKind==ApiSettingKind.Reference;
 			listValues.Visible=apiSettingKind==ApiSettingKind.Weekdays || apiSettingKind==ApiSettingKind.ReferenceList;
 			//CRM-1b: a list (the practice's lead sources, the users left out of the CRM), one item per line.
-			textList.Visible=apiSettingKind==ApiSettingKind.TextList;
+			textList.Visible=apiSettingKind==ApiSettingKind.TextList || _apiSettingRow.IsLongText;
 			labelFilter.Visible=apiSettingKind==ApiSettingKind.ReferenceList;
 			textFilter.Visible=apiSettingKind==ApiSettingKind.ReferenceList;
 			if(textValue.Visible) {
@@ -56,7 +57,8 @@ namespace OpenPmsDental {
 			}
 			checkValue.Checked=_apiSettingsEditor.GetEditText(_apiSettingRow)=="true";
 			if(textList.Visible) {
-				textList.Text=string.Join("\r\n",_apiSettingsEditor.GetItems(_apiSettingRow.Key));
+				textList.Text=_apiSettingRow.IsLongText ? _apiSettingsEditor.GetEditText(_apiSettingRow).Replace("\r\n","\n").Replace("\n","\r\n")
+					: string.Join("\r\n",_apiSettingsEditor.GetItems(_apiSettingRow.Key));
 			}
 			List<ApiSettingOption> listOptions=_apiSettingsEditor.GetOptions(_apiSettingRow);
 			if(comboValue.Visible) {
@@ -186,7 +188,7 @@ namespace OpenPmsDental {
 					text=textList.Text.Replace("\r\n","\n");
 					break;
 				default:
-					text=textValue.Text;
+					text=_apiSettingRow.IsLongText ? textList.Text : textValue.Text;
 					break;
 			}
 			string problem=_apiSettingsEditor.SetValue(_apiSettingRow.Key,text);

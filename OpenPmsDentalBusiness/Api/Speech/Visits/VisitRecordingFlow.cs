@@ -40,6 +40,8 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			User=1,
 			OtherMode=2,
 			OtherPatient=4,
+			///<summary>Someone at this computer would not see that it records (SetNotShown).</summary>
+			NotShown=8,
 		}
 
 		private readonly VisitFlowOptions _options;
@@ -52,6 +54,8 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		private CancellationTokenSource? _cancellationTokenSource;
 		private string _deviceId="";
 		private Pauses _pauses;
+		///<summary>Why not everyone at this computer sees that it records, "" when they do.</summary>
+		private string _notShown="";
 		private long _patNumSelected;
 		///<summary>The other patient the user went on recording beside, until any other patient, or none, is selected.</summary>
 		private long _patNumKept;
@@ -108,6 +112,26 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public TimeSpan Length { get; private set; }
 		///<summary>The patient's answer, as read for this recording; null before.</summary>
 		public VisitConsent? Consent { get; private set; }
+		///<summary>How long "Did everyone agree?" is still waited for; zero when it is not asked.</summary>
+		public TimeSpan AnswerLeft {
+			get {
+				return State==VisitFlowState.Announcing ? GetLeft(_dateTimeAnswerBy) : TimeSpan.Zero;
+			}
+		}
+
+		///<summary>How long until the recording is paused, while another patient is open and nobody has answered; zero otherwise.</summary>
+		public TimeSpan OtherPatientLeft {
+			get {
+				return State==VisitFlowState.Recording && IsOtherPatientAsked && !IsPaused
+					? GetLeft(_dateTimeOtherPatientAsked+_visitSettings.OtherPatientWithin) : TimeSpan.Zero;
+			}
+		}
+
+		private TimeSpan GetLeft(DateTimeOffset dateTimeUntil) {
+			TimeSpan timeSpan=dateTimeUntil-_options.TimeProvider.GetUtcNow();
+			return timeSpan>TimeSpan.Zero ? timeSpan : TimeSpan.Zero;
+		}
+
 		///<summary>What to say now that the recording goes on, the practice's line; "" otherwise.</summary>
 		public string LineToSay { get; private set; }="";
 		///<summary>Another patient was opened: Stop, or Keep Recording (AnswerOtherPatient).</summary>
@@ -177,6 +201,9 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 
 		///<summary>What stands beside the time while it records, the most pressing first; "" for nothing.</summary>
 		private string GetNotice() {
+			if((_pauses & Pauses.NotShown)!=0) {
+				return _notShown;
+			}
 			if(IsOtherPatientAsked) {
 				return IsPaused ? VisitTexts.PausedOtherPatient : VisitTexts.AskOtherPatient;
 			}
@@ -449,7 +476,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			_patNumKept=0;
 			Length=TimeSpan.Zero;
 			DateTimeOffset dateTimeNow=_options.TimeProvider.GetUtcNow();
-			_dateTimeAnswerBy=dateTimeNow+_options.AnswerWithin+new TimeSpan(0,0,_visitSettings.Announcement.Length/_charactersPerSecond);
+			_dateTimeAnswerBy=dateTimeNow+_visitSettings.AgreeWithin+new TimeSpan(0,0,_visitSettings.Announcement.Length/_charactersPerSecond);
 			_dateTimeAppointmentRead=dateTimeNow;
 			_dateTimeConsentRead=dateTimeNow;
 			lock(_lockLevel) {
@@ -476,6 +503,9 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			_dictationClaim!.Unsent.IsAgreed=true;
 			NoteAgreed();
 			SetState(VisitFlowState.Recording);
+			if(_notShown!="") {
+				SetPauses(_pauses | Pauses.NotShown);
+			}
 		}
 
 		///<summary>Writes the Yes beside the recording. Until that is done a crash loses the recording, and never keeps one without it; so it is tried again
@@ -504,8 +534,27 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		///<summary>The recording goes on, and LineToSay is said.</summary>
 		public void Resume() {
 			if((Actions & VisitActions.Resume)!=0) {
-				SetPauses(_pauses & Pauses.OtherMode);
+				SetPauses(_pauses & (Pauses.OtherMode | Pauses.NotShown));
 			}
+		}
+
+		///<summary>Not everyone at this computer can see that it records: a window without its bar, or a locked computer. problem: which, in staff words; it is
+		///paused until it is seen again (""). Then it goes on by itself, with LineToSay, or, with isGoingOn false, waits for Resume. Until everyone is known to
+		///have agreed nothing pauses (the announcement is being read aloud); it is paused with the Yes then.</summary>
+		public void SetNotShown(string problem,bool isGoingOn=true) {
+			if(problem==_notShown) {
+				return;
+			}
+			_notShown=problem;
+			if(State!=VisitFlowState.Recording) {
+				return;
+			}
+			if(problem!="") {
+				SetPauses(_pauses | Pauses.NotShown);
+				return;
+			}
+			Pauses pauses=_pauses & ~Pauses.NotShown;
+			SetPauses(isGoingOn ? pauses : pauses | Pauses.User);
 		}
 
 		private void SetPauses(Pauses pauses) {
@@ -634,7 +683,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 				}
 			}
 			if(State==VisitFlowState.Recording && IsOtherPatientAsked && (_pauses & Pauses.OtherPatient)==0
-				&& dateTimeNow-_dateTimeOtherPatientAsked>=_options.OtherPatientWithin)
+				&& dateTimeNow-_dateTimeOtherPatientAsked>=_visitSettings.OtherPatientWithin)
 			{
 				SetPauses(_pauses | Pauses.OtherPatient);
 			}

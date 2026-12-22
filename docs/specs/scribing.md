@@ -13,10 +13,9 @@ section 14).
 > **Refined on 2026-12-21** (section 14, decisions 19 to 30): the program's screens (section 8), the worn microphone whose buttons start
 > perio, observations or treatment (8.3), observations live on the tooth chart (8.5), and the order of the packages (section 13). The
 > transcription service is a Rust program in a repository of its own, `scribe-speech-to-text` (sections 2 and 4). On the program's side
-> SCRIBE-1 (dictation into notes), SCRIBE-5 (perio by voice), SCRIBE-2 (observations) and SCRIBE-3 (summaries and filled templates) are built ([SCRIBE-1](../port-notes/SCRIBE-1.md), [SCRIBE-5](../port-notes/SCRIBE-5.md) and
-> [SCRIBE-5b](../port-notes/SCRIBE-5b.md), [SCRIBE-2](../port-notes/SCRIBE-2.md) and [SCRIBE-2b](../port-notes/SCRIBE-2b.md), [SCRIBE-3](../port-notes/SCRIBE-3.md)),
-> and the logic of SCRIBE-4 (treatment) and SCRIBE-8 (recorded visits) without their windows ([SCRIBE-4](../port-notes/SCRIBE-4.md),
-> [SCRIBE-8](../port-notes/SCRIBE-8.md)); not yet tried with real voices.
+> SCRIBE-1 (dictation into notes), SCRIBE-5 (perio by voice), SCRIBE-2 (observations), SCRIBE-3 (summaries and filled templates) and SCRIBE-8 (recorded visits) are built ([SCRIBE-1](../port-notes/SCRIBE-1.md), [SCRIBE-5](../port-notes/SCRIBE-5.md) and
+> [SCRIBE-5b](../port-notes/SCRIBE-5b.md), [SCRIBE-2](../port-notes/SCRIBE-2.md) and [SCRIBE-2b](../port-notes/SCRIBE-2b.md), [SCRIBE-3](../port-notes/SCRIBE-3.md),
+> [SCRIBE-8](../port-notes/SCRIBE-8.md)), and the logic of SCRIBE-4 (treatment) without its window ([SCRIBE-4](../port-notes/SCRIBE-4.md)); not yet tried with real voices.
 
 ## 1. What it does
 
@@ -527,7 +526,7 @@ stay as they were.
 | SCRIBE-4 | (**the logic built**, [port note](../port-notes/SCRIBE-4.md)) Treatment plans and completing procedures: structured drafts, Open PMS's checks, the per-item review and the Treatment button (8.6); the request's context sends each procedure code with its `CodeNum` and `TreatArea` (the API refuses these two kinds otherwise, specification `244d468`) | SCRIBE-2, SCRIBE-3 |
 | SCRIBE-6 | Next steps, lab slips, medical history flags ([design](scribe-orders-documents-visits.md)) | SCRIBE-3 |
 | SCRIBE-7 | (**built**, [port note](../port-notes/SCRIBE-7.md)) Claim narratives, referral letters, the after-visit summary for the patient (from the chart, so it needs no recording) | SCRIBE-3 |
-| SCRIBE-8 | (the part without a window **built**, [port note](../port-notes/SCRIBE-8.md)) Ambient recording for consultations: consent, the indicator, the narrative note | SCRIBE-3; the API's consent record |
+| SCRIBE-8 | (**built**, [port note](../port-notes/SCRIBE-8.md)) Ambient recording for consultations: consent, the indicator, the narrative note | SCRIBE-3; the API's consent record |
 
 Each gets its own design section before code, its tests, a how-to guide with screenshots, and a gallery for every window it adds or changes.
 

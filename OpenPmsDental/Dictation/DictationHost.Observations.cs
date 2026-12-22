@@ -80,6 +80,9 @@ namespace OpenPmsDental {
 			if(_isObserving) {
 				return IsObservationsUnderWay() ? TextObservationsUnderWay : TextObservationsFinishing;
 			}
+			if(GetVisitInTheWay()!="") {
+				return GetVisitInTheWay();
+			}
 			if(GetMode()!="") {
 				return IsPerioUnderWay() ? TextPerioUnderWay : DictationTexts.FinishFirst;
 			}
@@ -90,6 +93,7 @@ namespace OpenPmsDental {
 				return problem;
 			}
 			_isObserving=true;
+			TellVisitOfOthers();
 			_isObservationFound=false;
 			_isObservationHeard=false;
 			_provNumObservations=provNumPressed;
@@ -170,8 +174,8 @@ namespace OpenPmsDental {
 				_desk.ShowMessage(UnavailableText);
 				return;
 			}
-			if(_isObserving) {
-				_desk.ShowMessage(TextObservationsUnderWay);
+			if(_isObserving || GetVisitInTheWay()!="") {
+				_desk.ShowMessage(_isObserving ? TextObservationsUnderWay : GetVisitInTheWay());
 				return;
 			}
 			if(!TryFree()) {

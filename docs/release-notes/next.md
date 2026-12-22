@@ -53,6 +53,13 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   Nothing is saved, printed, sent or filed without your button. A summary's aftercare is read and ticked before it goes out, every medicine, dose and time in it is confirmed or taken
   out, and the practice can keep its own aftercare text for its procedures, without medicines. It needs an OpenPMS API that makes drafts, and for visit summaries one that marks general
   aftercare; an older one is named where the button is ([SCRIBE-7](../port-notes/SCRIBE-7.md)).
+- **Record a visit** ([how-to](../how-to/record-a-visit.md)): at the appointment types the practice chooses, **Record Visit** in Edit Appointment and the Chart's Print menu records a consultation and
+  makes a note of it, section by section, for the visit's group note. The patient agrees to the practice's own text first, the announcement is read aloud at each recording, and
+  everyone in the room is asked: with a No, or no answer, the recording is deleted at once. While it records, a red bar with **Pause** and **Stop** stands on every window of Open PMS on that
+  computer. A sentence that was not found in the conversation is marked, and nothing goes into the note before each section is ticked. Medical shows the patient's answer and takes a new one.
+  Off until the practice turns it on in Setup > Dictation; recording laws differ by state. It needs drafts, and an OpenPMS API that keeps the patients' answers
+  ([SCRIBE-8](../port-notes/SCRIBE-8.md)).
+- **Long texts in the OpenPMS API's settings** (over 200 characters, or of several lines) can be typed in Edit Setting.
 - **Inbox (n)** on the main toolbar shows how many contacts wait in the CRM's follow-up inbox; the number was never drawn before.
 - **The setup no longer carries an unused library:** `Whisper.net.dll` and `Microsoft.Extensions.AI.Abstractions.dll` are gone, and running the setup
   over an earlier version deletes them ([SCRIBE-0](../port-notes/SCRIBE-0.md)).

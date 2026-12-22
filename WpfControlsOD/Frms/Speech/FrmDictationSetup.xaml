@@ -67,6 +67,7 @@
 						</Grid.RowDefinitions>
 						<ui:Grid x:Name="gridSettings" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="8,8,164,30" Title="Dictation settings, kept by the OpenPMS API" />
 						<ui:Label x:Name="labelSettingsMessage" HorizontalAlignment="Stretch" VerticalAlignment="Top" Height="54" Margin="8,8,164,0" Text="" IsWrap="True" />
+						<ui:Label x:Name="labelVisitsNote" HorizontalAlignment="Stretch" VerticalAlignment="Bottom" Height="38" Margin="8,0,164,26" Text="" IsWrap="True" VAlign="Center" Visibility="Collapsed" />
 						<ui:Label x:Name="labelSettingsNote" HorizontalAlignment="Stretch" VerticalAlignment="Bottom" Height="18" Margin="8,0,164,6" Text="" VAlign="Center" />
 						<ui:Button x:Name="butEditSetting" HorizontalAlignment="Right" VerticalAlignment="Top" Width="148" Height="24" Margin="0,8,8,0" Text="_Edit..." />
 						<ui:Button x:Name="butSaveSettings" HorizontalAlignment="Right" VerticalAlignment="Top" Width="148" Height="24" Margin="0,36,8,0" Text="_Save" />

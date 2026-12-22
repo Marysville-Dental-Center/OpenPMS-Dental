@@ -95,6 +95,9 @@ namespace OpenPmsDental {
 			if(!IsPerioShown) {
 				return TextPerioNotServed;
 			}
+			if(GetVisitInTheWay()!="") {
+				return GetVisitInTheWay();
+			}
 			if(GetMode()!="") {
 				return _perioPlace==null ? DictationTexts.FinishFirst : TextPerioUnderWay;
 			}
@@ -103,6 +106,7 @@ namespace OpenPmsDental {
 				return question;
 			}
 			_perioPlace=perioVoicePlace;
+			TellVisitOfOthers();
 			_provNumPerio=provNumPressed;
 			_isPerioFound=false;
 			_isPerioHeard=false;

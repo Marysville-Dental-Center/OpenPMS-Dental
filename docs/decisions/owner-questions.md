@@ -3552,3 +3552,6 @@ builds them and listed here; the owner has not been asked, and may change any of
   the recording is deleted (a setting); another patient opened pauses the recording after 1 minute without an answer (a setting); after the Yes, a
   lost microphone or a full disk keeps and sends what was recorded; a "No" from the room is not recorded as the patient's decline; speech in
   the room holds off the automatic log-off; a section with sentences not found in the conversation can be confirmed after a question.
+  Its windows: Record Visit stands under Visit Summary in Edit Appointment and on the Chart's Print menu; the review is a window of its own; the red bar is a window above each
+  window, which moves a maximised one down by its height while a visit is recorded; Stop on the bar before everyone answered deletes; a locked computer pauses the recording until
+  someone presses Resume; what was said cannot be copied from Dictations, only the reviewed note.

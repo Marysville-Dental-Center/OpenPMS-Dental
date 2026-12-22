@@ -45,6 +45,7 @@ reference when you need more. The screenshots show fictional data only.
 | [Write a referral letter](write-a-referral-letter.md) | The letter to a specialist, drafted from the visit's notes, findings and plan, in the practice's own letter |
 | [Write a visit summary for the patient](write-a-visit-summary.md) | What was done, what comes next and how to look after it, in plain language, to print, e-mail or file |
 | [Chart an exam by voice](chart-an-exam-by-voice.md) | Missing teeth, existing work and findings called out, checked as lines beside the tooth chart, then added to it, with a list of what can be said |
+| [Record a visit](record-a-visit.md) | A consultation recorded with the patient's and everyone's consent, the red bar that shows it, and its note checked section by section before it goes into the visit's group note |
 | [Chart perio by voice](chart-perio-by-voice.md) | Probing depths, bleeding, recession and the rest called out and entered in the Perio Chart as they are spoken, with a list of what can be said |
 | [Resize a list's columns](resize-list-columns.md) | A column of any list dragged wider or narrower, or fitted to what it holds |
 | [Resize the tooth chart](resize-the-tooth-chart.md) | The Chart's tooth chart dragged larger from its corner, the rest of the module making room, kept per user |

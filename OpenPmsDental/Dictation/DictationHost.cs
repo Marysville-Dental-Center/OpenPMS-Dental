@@ -119,8 +119,8 @@ namespace OpenPmsDental {
 				_current!.Flow.StopAndSend();
 				return;
 			}
-			if(UnavailableText!="") {
-				_desk.ShowMessage(UnavailableText);
+			if(UnavailableText!="" || GetVisitInTheWay()!="") {
+				_desk.ShowMessage(UnavailableText!="" ? UnavailableText : GetVisitInTheWay());
 				return;
 			}
 			DictationTarget? dictationTarget=dictationNotePlace.GetTarget();
@@ -239,6 +239,7 @@ namespace OpenPmsDental {
 			_outbox=_parts.FuncOutbox();
 			_funcSession=_parts.FuncSignInSession();
 			_speechClient=new SpeechClient(_funcSession);
+			SignInVisits();
 			ReadSetup();
 		}
 
@@ -250,6 +251,7 @@ namespace OpenPmsDental {
 			StopPerioNow();
 			CloseDocuments();
 			StopObservationsNow();
+			EndVisits();//SCRIBE-8b: after what else used the microphone
 		}
 
 		///<summary>Log off, user switch, exit: before the API's session ends. A recording under way is kept on this computer.</summary>
@@ -262,6 +264,7 @@ namespace OpenPmsDental {
 			_disposableSettings=null;
 			KeepRecording();
 			_desk.CloseMyDictations();
+			StopVisits();
 			_speechSetup=null;
 			_outbox=null;
 			_funcSession=null;
@@ -342,6 +345,7 @@ namespace OpenPmsDental {
 			if(_userNum==0 || !_parts.FuncIsUserActive()) {
 				return;
 			}
+			TidyVisits();
 			DateTimeOffset dateTimeNow=_parts.TimeProvider.GetUtcNow();
 			if(IsSetupDue(dateTimeNow)) {
 				ReadSetup();
@@ -464,6 +468,7 @@ namespace OpenPmsDental {
 				ReadJobs();
 				SendAccepts();
 			}
+			ReadVisitsLeft();
 			ShowCount();
 			Changed?.Invoke();
 		}
@@ -512,10 +517,11 @@ namespace OpenPmsDental {
 			}
 			_isReadingJobs=true;
 			DictationOutbox dictationOutbox=_outbox;
+			VisitOutbox? visitOutbox=_visitOutbox;
 			SpeechClient speechClient=_speechClient!;
 			_dateTimeJobsRead=_parts.TimeProvider.GetUtcNow();
 			InBackground(() => new JobsRead { Jobs=TryRead("the dictations",() => speechClient.ListJobs(isBackground:!isUsersOwn)),Unsent=dictationOutbox.GetUnsent(),
-				Accepts=dictationOutbox.GetAccepts() },jobsRead =>
+				Accepts=GetJobsLeftOut(dictationOutbox,visitOutbox) },jobsRead =>
 			{
 				_isReadingJobs=false;
 				if(jobsRead!=null) {
@@ -526,6 +532,15 @@ namespace OpenPmsDental {
 					ReadJobs();
 				}
 			});
+		}
+
+		///<summary>The jobs that are done with here though the API still has them: an accept, or a recorded visit thrown away, that it did not take yet.</summary>
+		private static HashSet<long> GetJobsLeftOut(DictationOutbox dictationOutbox,VisitOutbox? visitOutbox) {
+			HashSet<long> hashSetJobNums=dictationOutbox.GetAccepts();
+			if(visitOutbox!=null) {
+				hashSetJobNums.UnionWith(visitOutbox.GetDiscards());
+			}
+			return hashSetJobNums;
 		}
 
 		private void ApplyJobs(JobsRead jobsRead) {

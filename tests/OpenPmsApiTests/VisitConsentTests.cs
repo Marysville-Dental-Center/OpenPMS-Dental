@@ -68,6 +68,13 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(60,visitSettings.MaxMinutes);
 			Assert.AreEqual(0,visitSettings.ConsentVersion);
 			//The setup read at sign-in says where Record Visit is shown.
+			Assert.AreEqual((120d,60d),(visitSettings.AgreeWithin.TotalSeconds,visitSettings.OtherPatientWithin.TotalSeconds),"An API without the two waits.");
+			foreach((JsonNode? agree,JsonNode? other,double agreeExpected,double otherExpected) in new (JsonNode?,JsonNode?,double,double)[] { (30,10,30,10),(600,600,600,600),
+				(29,9,120,60),(601,601,120,60),("45",null,120,60) })
+			{
+				VisitSettings visitSettingsWaits=VisitSettings.FromValues(systemCapabilities,new JsonObject { ["Speech.Ambient.AgreeSeconds"]=agree,["Speech.Ambient.OtherPatientSeconds"]=other });
+				Assert.AreEqual((agreeExpected,otherExpected),(visitSettingsWaits.AgreeWithin.TotalSeconds,visitSettingsWaits.OtherPatientWithin.TotalSeconds));
+			}
 			SpeechSetup speechSetup=SpeechSetup.FromValues(systemCapabilities,new JsonObject { ["Speech.Ambient.Enabled"]=true,
 				["Speech.Ambient.AppointmentTypes"]=new JsonArray(5L) });
 			Assert.IsTrue(speechSetup.Visits.IsOffered(5));

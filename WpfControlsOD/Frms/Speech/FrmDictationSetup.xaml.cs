@@ -726,6 +726,9 @@ namespace OpenPmsDental {
 			if(DictationSetupTexts.IsTurningDraftsOn(jsonObjectChanges) && !_dictationSetupWindowData.FuncConfirm(this,DictationDraftTexts.AskTurnOn)) {
 				return false;
 			}
+			if(DictationSetupTexts.IsTurningVisitsOn(jsonObjectChanges) && !_dictationSetupWindowData.FuncConfirm(this,DictationSetupTexts.AskVisitsOn)) {
+				return false;
+			}
 			if(!jsonObjectChanges.ContainsKey(SpeechSetup.KeyDictationFolder)) {
 				return true;
 			}
@@ -750,6 +753,11 @@ namespace OpenPmsDental {
 		///<summary>Whether dictation is on, and what this computer found when it tried the folder.</summary>
 		private string GetPracticeNote(ApiSettingsEditor apiSettingsEditor) {
 			ShowDraftsOn();
+			string noteVisits=DictationSetupTexts.GetVisitsNote(apiSettingsEditor);
+			//Under the list, in its own lines: the list gives up their height only while visits are recorded.
+			labelVisitsNote.Text=noteVisits;
+			labelVisitsNote.Visible=noteVisits!="";
+			gridSettings.Margin=new System.Windows.Thickness(8,8,164,noteVisits=="" ? 30 : 30+labelVisitsNote.Height);
 			string note=DictationSetupTexts.GetPracticeNote(apiSettingsEditor);
 			ApiSettingRow? apiSettingRow=apiSettingsEditor.FindRow(SpeechSetup.KeyDictationFolder);
 			if(_folderTested=="" || apiSettingRow==null || apiSettingsEditor.GetEditText(apiSettingRow)!=_folderTested) {

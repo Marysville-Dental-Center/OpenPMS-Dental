@@ -17,7 +17,7 @@ using OpenPmsDentalBusiness.Api.Speech;
 
 namespace OpenPmsApi.Tests {
 	[TestClass]
-	public class DictationNoteWindowTests {
+	public partial class DictationNoteWindowTests {
 		private const string TextDictated="Prepared number three, two surfaces, composite placed.";
 		private static readonly string _dbName=ScratchDb.NewName();
 		private static string? _skipReason;

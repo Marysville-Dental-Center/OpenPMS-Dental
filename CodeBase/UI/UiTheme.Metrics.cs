@@ -35,6 +35,8 @@ namespace CodeBase {
 		public const double FONT_SIZE_WPF_TITLE=14;
 		///<summary>The WPF display size in DIP, Semibold: a code or PIN shown once to be typed or memorised (Front Desk Devices, API-1).</summary>
 		public const double FONT_SIZE_WPF_DISPLAY=32;
+		///<summary>A text read aloud to a patient, or read by one, from the chair (SCRIBE-8b: the Record Visit window), in DIP.</summary>
+		public const double FONT_SIZE_WPF_READ_ALOUD=20;
 		///<summary>Grid rows follow the body font (UQ-2): 17 px at Segoe UI 9.</summary>
 		public const int GRID_ROW_HEIGHT=17;
 		///<summary>UQ-2's other option, kept for the galleries: grid cells in Segoe UI 8.25, 16 px rows.</summary>

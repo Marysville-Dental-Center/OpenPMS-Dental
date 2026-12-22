@@ -454,6 +454,42 @@ namespace OpenPmsApi.Tests {
 				DictationSetupTexts.WithDictationFirst(apiSettingsSection),ApiSettingReferences.None)),"An older API.");
 		}
 
+		///<summary>SCRIBE-8b.</summary>
+		[TestMethod]
+		public void Practice_RecordedVisits_InStaffWords_AndWhatIsMissing() {
+			ApiSettingsSection apiSettingsSection=Section(true,@"\\server\dictation");
+			ApiSettingsEditor Editor() {
+				return ApiSettingsEditor.FromSection(DictationSetupTexts.WithDictationFirst(apiSettingsSection),ApiSettingReferences.None);
+			}
+			Assert.AreEqual("",DictationSetupTexts.GetVisitsNote(Editor()),"An API without them.");
+			int order=20;
+			foreach((string key,string type,JsonNode? jsonNode) in new[] { (VisitSettings.KeyEnabled,"Boolean",(JsonNode?)false),(VisitSettings.KeyConsentText,"Text",""),
+				(VisitSettings.KeyAnnouncement,"Text"," "),(VisitSettings.KeyAppointmentTypes,"Reference",new JsonArray()),(VisitSettings.KeyAgreeSeconds,"Integer",120) })
+			{
+				apiSettingsSection.Entries.Add(Entry(key,"Ambient recording",type,order++,"Ambient"));
+				apiSettingsSection.Values[key]=jsonNode;
+			}
+			Assert.AreEqual("",DictationSetupTexts.GetVisitsNote(Editor()),"Off, nothing is said.");
+			apiSettingsSection.Values[VisitSettings.KeyEnabled]=true;
+			string note=DictationSetupTexts.GetVisitsNote(Editor());
+			StringAssert.StartsWith(note,"Record Visit is not offered yet. Missing: drafts turned on, your consent text, your announcement, the appointment types. ");
+			StringAssert.Contains(note,"Recording laws differ by state");
+			apiSettingsSection.Values["Speech.DraftsEnabled"]=true;
+			apiSettingsSection.Values[VisitSettings.KeyConsentText]="May we?";
+			apiSettingsSection.Values[VisitSettings.KeyAnnouncement]="We record.";
+			apiSettingsSection.Values[VisitSettings.KeyAppointmentTypes]=new JsonArray(5L);
+			StringAssert.StartsWith(DictationSetupTexts.GetVisitsNote(Editor()),"Recording visits is on. Recording laws");
+			apiSettingsSection.Values[SpeechSetup.KeyEnabled]=false;
+			StringAssert.Contains(DictationSetupTexts.GetVisitsNote(Editor()),"Missing: dictation turned on.");
+			foreach(ApiSettingRow apiSettingRow in Editor().Rows.Where(x => x.Key.StartsWith("Speech.Ambient."))) {
+				Assert.AreEqual(DictationSetupTexts.GroupVisits,apiSettingRow.Group);
+				Assert.IsFalse((apiSettingRow.Label+apiSettingRow.Description).Contains("ambient",StringComparison.OrdinalIgnoreCase),apiSettingRow.Label);
+				Assert.AreNotEqual("",apiSettingRow.Description);
+			}
+			Assert.IsTrue(DictationSetupTexts.IsTurningVisitsOn(new JsonObject { [VisitSettings.KeyEnabled]=true }));
+			Assert.IsFalse(DictationSetupTexts.IsTurningVisitsOn(new JsonObject { [VisitSettings.KeyEnabled]=false,[SpeechSetup.KeyEnabled]=true }));
+		}
+
 		[TestMethod]
 		public void Practice_TheFolderIsTriedOnlyWhenItChanged() {
 			List<string> listTried=new List<string>();

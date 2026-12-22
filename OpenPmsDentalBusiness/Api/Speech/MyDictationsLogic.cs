@@ -115,7 +115,8 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 					continue;
 				}
 				DictationTarget dictationTarget=DictationTarget.FromJob(speechJob);
-				string where=funcWhere(dictationTarget);
+				bool isVisit=VisitNoteReview.IsVisit(speechJob);
+				string where=isVisit ? VisitTexts.GetWhere(TimeZoneInfo.ConvertTime(speechJob.DateTimeCreated,timeZoneInfo).DateTime,culture,isShort:true) : funcWhere(dictationTarget);
 				bool isReady=speechJob.State==SpeechJobStates.Ready;
 				bool isFailed=speechJob.State==SpeechJobStates.Failed;
 				listRows.Add(new MyDictationRow {
@@ -127,7 +128,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 					State=DictationTexts.GetState(speechJob),
 					Deleted=GetDeletedText(speechJob,dateTimeNow,timeZoneInfo,culture),
 					CanOpen=true,
-					CanCopyText=isReady,
+					CanCopyText=isReady && !isVisit,//SCRIBE-8: only a note that was reviewed leaves its window, never what was said
 					CanRetry=isFailed && DictationTexts.GetFailure(speechJob.Failure?.Reason).CanRetry,
 					CanThrowAway=isReady || isFailed,
 				});

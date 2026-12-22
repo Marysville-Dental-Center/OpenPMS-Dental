@@ -20,10 +20,17 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public const string KeyAnnouncement="Speech.Ambient.Announcement";
 		public const string KeyResumeLine="Speech.Ambient.ResumeLine";
 		public const string KeyMaxMinutes="Speech.Ambient.MaxMinutes";
+		public const string KeyAgreeSeconds="Speech.Ambient.AgreeSeconds";
+		public const string KeyOtherPatientSeconds="Speech.Ambient.OtherPatientSeconds";
 		///<summary>The specification's defaults and bounds.</summary>
 		public const string DefaultResumeLine="We're recording again.";
 		public const int DefaultMaxMinutes=60;
 		public const int MostMinutes=90;
+		public const int DefaultAgreeSeconds=120;
+		public const int DefaultOtherPatientSeconds=60;
+		private const int _leastAgreeSeconds=30;
+		private const int _leastOtherPatientSeconds=10;
+		private const int _mostSeconds=600;
 		private const int _maxConsentText=4000;
 		private const int _maxAnnouncement=2000;
 		private const int _maxResumeLine=500;
@@ -43,6 +50,10 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		///<summary>What is said when the recording goes on after a pause; never "".</summary>
 		public string ResumeLine { get; private set; }=DefaultResumeLine;
 		public int MaxMinutes { get; private set; }=DefaultMaxMinutes;
+		///<summary>How long "Did everyone agree?" waits, besides the time the announcement takes to read; then the recording is deleted.</summary>
+		public TimeSpan AgreeWithin { get; private set; }=new TimeSpan(0,0,DefaultAgreeSeconds);
+		///<summary>How long "Another patient is open now" waits; then the recording is paused.</summary>
+		public TimeSpan OtherPatientWithin { get; private set; }=new TimeSpan(0,0,DefaultOtherPatientSeconds);
 
 		private VisitSettings() {
 		}
@@ -86,6 +97,8 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			if(jsonObjectValues[KeyMaxMinutes] is JsonValue jsonValueMinutes && jsonValueMinutes.TryGetValue(out int minutes) && minutes>=1 && minutes<=MostMinutes) {
 				visitSettings.MaxMinutes=minutes;
 			}
+			visitSettings.AgreeWithin=GetSeconds(jsonObjectValues,KeyAgreeSeconds,_leastAgreeSeconds,DefaultAgreeSeconds);
+			visitSettings.OtherPatientWithin=GetSeconds(jsonObjectValues,KeyOtherPatientSeconds,_leastOtherPatientSeconds,DefaultOtherPatientSeconds);
 			if(jsonObjectValues[KeyAppointmentTypes] is JsonArray jsonArray) {
 				foreach(JsonNode? jsonNode in jsonArray) {
 					if(jsonNode is JsonValue jsonValue && jsonValue.TryGetValue(out long appointmentTypeNum) && appointmentTypeNum>0) {
@@ -98,12 +111,20 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 
 		///<summary>For tests and the windows' galleries.</summary>
 		public static VisitSettings ForTests(string consentText,int consentVersion,string announcement,IEnumerable<long> appointmentTypeNums,bool isOn=true,
-			bool areDraftsOn=true,string resumeLine=DefaultResumeLine,int maxMinutes=DefaultMaxMinutes)
+			bool areDraftsOn=true,string resumeLine=DefaultResumeLine,int maxMinutes=DefaultMaxMinutes,int agreeSeconds=DefaultAgreeSeconds,
+			int otherPatientSeconds=DefaultOtherPatientSeconds)
 		{
 			VisitSettings visitSettings=new VisitSettings { IsServed=true,IsOn=isOn,AreDraftsOn=areDraftsOn,ConsentText=consentText,ConsentVersion=consentVersion,
-				Announcement=announcement,ResumeLine=resumeLine,MaxMinutes=maxMinutes };
+				Announcement=announcement,ResumeLine=resumeLine,MaxMinutes=maxMinutes,AgreeWithin=new TimeSpan(0,0,agreeSeconds),
+				OtherPatientWithin=new TimeSpan(0,0,otherPatientSeconds) };
 			visitSettings._hashSetAppointmentTypes.UnionWith(appointmentTypeNums);
 			return visitSettings;
+		}
+
+		///<summary>An API from before these two settings has neither: the default.</summary>
+		private static TimeSpan GetSeconds(JsonObject jsonObjectValues,string key,int least,int secondsDefault) {
+			return new TimeSpan(0,0,jsonObjectValues[key] is JsonValue jsonValue && jsonValue.TryGetValue(out int seconds) && seconds>=least && seconds<=_mostSeconds
+				? seconds : secondsDefault);
 		}
 
 		private static bool GetBoolean(JsonObject jsonObjectValues,string key) {

@@ -302,6 +302,14 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("Said when recording again: at most 10 characters.",apiSettingsEditorSpeech.SetValue("Speech.Ambient.ResumeLine","Recording again."));
 			Assert.AreEqual("Said when recording again: a character that is not allowed.",apiSettingsEditorSpeech.SetValue("Speech.Ambient.ResumeLine","On\u0007"));
 			Assert.AreEqual("",apiSettingsEditorSpeech.SetValue("Speech.Ambient.ResumeLine","On again."));
+			//SCRIBE-8b: the practice's consent text is longer than a line, and may have several.
+			ApiSettingsEditor apiSettingsEditorLong=new ApiSettingsEditor(new[] { new SystemSetting { Part="Speech",Key="Speech.Ambient.ConsentText",Label="Consent text",Type="Text",
+				Kind="Setting",MaxLength=4000,Permission="SecurityAdmin",Order=1 } },new JsonObject { ["Speech.Ambient.ConsentText"]="" },ApiSettingReferences.None);
+			Assert.IsTrue(apiSettingsEditorLong.Rows.Single().IsLongText);
+			Assert.AreEqual("",apiSettingsEditorLong.SetValue("Speech.Ambient.ConsentText","May we record?\r\n"+new string('a',3900)));
+			StringAssert.StartsWith((string?)apiSettingsEditorLong.GetChanges()["Speech.Ambient.ConsentText"],"May we record?\na");
+			Assert.AreEqual("Consent text: a character that is not allowed.",apiSettingsEditorLong.SetValue("Speech.Ambient.ConsentText","One\u0007"));
+			Assert.AreEqual("Consent text: at most 4000 characters.",apiSettingsEditorLong.SetValue("Speech.Ambient.ConsentText",new string('a',4001)));
 		}
 
 		[TestMethod]

@@ -26,6 +26,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		#endregion Why a visit cannot be recorded
 		#region Consent
 		public const string ConsentLine="Recording visits: ";
+		public const string ConsentNotRead="not known, since the OpenPMS API did not answer";
 		public const string AskConsent="Read this with the patient. Do they agree to being recorded?";
 		public const string AskConsentAgain="The practice's text has changed since the patient agreed. Read it with them again.";
 		public const string ConsentTextChanged="The practice changed this text a moment ago, so nothing was saved. Read the new one with the patient.";
@@ -47,8 +48,21 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public const string AnswerFirst="Answer \"Did everyone agree?\" in the visit's recording first.";
 		public const string StartingFirst="A visit's recording is being started. Finish that first.";
 		public const string UnderWay="A visit is being recorded on this computer. Stop it first.";
+		public const string Locked="Paused: this computer was locked, so nobody could see that it records.";
 		public const string AskStopAndDelete="Stop and delete this recording? Nothing of it is kept. This cannot be undone.";
 		public const string Deleting="Deleting the recording";
+		public const string SendingFirst="The last visit's recording is still being saved and sent. Try again when that is done.";
+		///<summary>Under the consent text.</summary>
+		public const string ConsentFoot="Nothing is recorded until they agree. Declined is saved, and recording is then not offered to this patient until a new answer is.";
+		public const string AnswerHere="Answer first: did everyone agree? Without an answer the recording is deleted.";
+		public const string OtherPatientAnnouncing="Another patient is open now.";
+		public const string CanCloseRecording="You can close this window. The red bar stays in every window until the recording stops.";
+		public const string CanCloseSending="You can close this window. The recording is sent all the same.";
+		public const string Yes="Yes, Everyone Agreed";
+		public const string No="No, Stop and Delete";
+		///<summary>In the window once it was sent.</summary>
+		public const string SentNext="The recording was sent. It is written out and made into a note in a few minutes. Review Note opens it; until then it waits in "
+			+"Dictations, on the main toolbar.";
 		#endregion While it is recorded
 		#region Sending
 		public const string Finishing="Saving the recording";
@@ -56,6 +70,8 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public const string LocalGone="The recording is no longer on this computer.";
 		public const string NothingRecorded="Nothing was recorded.";
 		public const string DeletedNotAgreed="Nobody is known to have agreed to this recording, so it was deleted.";
+		///<summary>Declined in the window, before anything was recorded.</summary>
+		public const string DeclinedAsked="Saved: the patient declined, so nothing is recorded. "+AskNewAnswer;
 		public const string DeletedDeclined="The patient has declined to be recorded since, so the recording was deleted.";
 		public const string CodeNoConsent="no_consent";
 		#endregion Sending
@@ -66,6 +82,10 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public const string ReadFirst="This note was written from a conversation: read each section, correct it, and tick it or leave it out.";
 		public const string NotFound="Not found in the conversation: check";
 		public const string NotUsed="A sentence could not be used, so it was left out.";
+		///<summary>Where a visit has nothing charted, so there is no group note and none can be made. The review then offers Copy Text.</summary>
+		public const string NoVisitNote="Nothing is charted for this visit, so it has no note yet.";
+		public const string NoVisitNoteTodo=" Chart what was done and add this again, or copy the text.";
+		public const string AskThrowAway="Throw this recording and its note away? This cannot be undone.";
 		public const string NothingInNote="No section is kept, so there is nothing to add.";
 		private const string _transcript=" What was said is below.";
 		public const string NoteUnusable="No usable note came back."+_transcript;
@@ -133,7 +153,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 				case VisitFlowEnd.NoAnswer:
 					return (why=="" ? "\"Did everyone agree?\" was not answered" : why+" before everyone was known to agree")+", so the recording was deleted.";
 				case VisitFlowEnd.PatientDeclined:
-					return DeletedDeclined;
+					return length<=TimeSpan.Zero ? DeclinedAsked : DeletedDeclined;
 				case VisitFlowEnd.Sent:
 				case VisitFlowEnd.KeptHere:
 					string kept=visitFlowEnd==VisitFlowEnd.Sent ? "" : " The recording is on this computer and is offered again at the next start.";
@@ -165,6 +185,26 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			return "";
 		}
 
+		///<summary>Paused because a window of the program is without the red bar. title: the window's, "" when it has none.</summary>
+		public static string GetNotShown(string title) {
+			return "Paused: the red bar could not be shown on "+(title.Trim()=="" ? "a window" : "\""+title.Trim()+"\"")+". Close that window, or stop the recording.";
+		}
+
+		///<summary>"1:48 left to answer. Without an answer the recording is deleted."</summary>
+		public static string GetAnswerLeft(TimeSpan timeSpanLeft) {
+			return DictationTexts.FormatLength(timeSpanLeft)+" left to answer. Without an answer the recording is deleted.";
+		}
+
+		///<summary>"Without an answer it is paused in 0:42."</summary>
+		public static string GetOtherPatientLeft(TimeSpan timeSpanLeft) {
+			return "Without an answer it is paused in "+DictationTexts.FormatLength(timeSpanLeft)+".";
+		}
+
+		///<summary>A visit's place in Dictations: "Recorded visit, 12/21".</summary>
+		public static string GetWhere(DateTime dateRecorded,CultureInfo cultureInfo,bool isShort) {
+			return "Recorded visit, "+DictationTexts.FormatDate(dateRecorded,cultureInfo,isShort);
+		}
+
 		private static string GetMinutes(int minutes) {
 			return minutes.ToString(CultureInfo.InvariantCulture)+(minutes==1 ? " minute" : " minutes");
 		}
@@ -193,6 +233,36 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public static string GetToConfirm(int countOpen) {
 			return countOpen==1 ? "1 section is not ticked yet. Tick it, or leave it out." : countOpen.ToString(CultureInfo.InvariantCulture)
 				+" sections are not ticked yet. Tick each, or leave it out.";
+		}
+
+		///<summary>What the review says until the recording is written out. dictationText: what the Dictation window would say (the transcription computer busy
+		///or off).</summary>
+		public static string GetWaiting(string dictationText) {
+			string text=dictationText==DictationTexts.Transcribing || dictationText=="" ? "The recording is being written out. An hour of it takes a minute or two."
+				: ForVisit(dictationText);
+			return text+"\r\n\r\nYou can close this window. The recording then waits in Dictations, on the main toolbar.";
+		}
+
+		///<summary>Why a visit's job gives no note: it failed, or was closed elsewhere (dictationText).</summary>
+		public static string GetJobProblem(SpeechJob? speechJob,string dictationText) {
+			if(speechJob?.State!=SpeechJobStates.Failed) {
+				return ForVisit(dictationText);
+			}
+			switch(speechJob.Failure?.Reason) {
+				case "no_speech":
+					return "Nothing was heard in the recording, so there is no note of it.";
+				case "wrong_hash":
+				case "bad_format":
+				case "bad_name":
+				case "outside_folder":
+				case "too_long":
+					return "The recording could not be written out, so there is no note of it. Write the visit's note by hand, then throw this away.";
+			}
+			return ForVisit(dictationText);
+		}
+
+		private static string ForVisit(string dictationText) {
+			return dictationText.Replace("This dictation","This recording",StringComparison.Ordinal).Replace("The dictation","The recording",StringComparison.Ordinal);
 		}
 
 		///<summary>What a refusal of createSpeechDraft means for a visit's note.</summary>

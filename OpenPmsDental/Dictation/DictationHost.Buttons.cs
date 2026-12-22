@@ -217,6 +217,7 @@ namespace OpenPmsDental {
 
 		private void StartWithButton(DictationTarget dictationTarget,IDictationNotePlace? dictationNotePlace,long provNumPressed) {
 			string problem=GetBusyText();
+			problem=problem=="" ? GetVisitInTheWay() : problem;
 			if(problem!="") {
 				Refuse(problem);
 				return;

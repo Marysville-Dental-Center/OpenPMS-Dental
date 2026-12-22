@@ -49,7 +49,9 @@ namespace DictationTests {
 		///<summary>Waits until the recorder has read all there is and has done what it was asked before this call.</summary>
 		public void WaitUntilRead() {
 			int reads=Volatile.Read(ref _readsEmpty);
-			Assert.IsTrue(SpinWait.SpinUntil(() => _concurrentQueue.IsEmpty && Volatile.Read(ref _readsEmpty)>=reads+2,TimeSpan.FromSeconds(20)));
+			//The first of them can be the end of a turn that began before the call, the second is in the turn that sees what was asked, and only the third is
+			//after that turn did it (a pause writes the converter's last samples then).
+			Assert.IsTrue(SpinWait.SpinUntil(() => _concurrentQueue.IsEmpty && Volatile.Read(ref _readsEmpty)>=reads+3,TimeSpan.FromSeconds(20)));
 		}
 
 		public void Start() {
