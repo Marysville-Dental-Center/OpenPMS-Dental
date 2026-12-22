@@ -156,6 +156,10 @@ down (`DictationComputerSettings`, [SCRIBE-1d](../port-notes/SCRIBE-1d.md)); `Di
 `DictationTemplate12`, the auto note they filled last ([SCRIBE-3](../port-notes/SCRIBE-3.md)). They are written with `UpdateValueIfUnchanged`: no permission, no log
 entry and no signal, and they are read from the database, not the cache.
 
+**The practice's own aftercare texts** (SCRIBE-7) have a row for each procedure code they are for, the key ending in its CodeNum: `VisitAftercare123` holds the text and every code
+it goes with, as JSON, at most 4,000 characters (`AftercareTexts`, [SCRIBE-7](../port-notes/SCRIBE-7.md)). They are saved with the Setup permission; the security log names the
+procedure codes and says changed, never the words.
+
 **Settings, to move over time** (each in a package of its own, with its own SQL step moving the row as above):
 
 | Row | Owner (class) | Note |

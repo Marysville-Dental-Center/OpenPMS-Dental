@@ -75,8 +75,11 @@
 # SCRIBE-1 to 4078a5a with the speech part's jobs, the transcription service's state and the providers' devices (docs/specs/scribe-1-dictation.md,
 # section 9; Features SpeakingProvider on /speech/jobs, TranscriberState on /speech/transcriber); 43338dd before it adds only the
 # clearinghouse's Feature AttachmentPages (a description).
+# SCRIBE-7 to 64ebad2 with documents written from the chart: aftercare in a visit summary (SpeechDraftContext.Aftercare, SpeechDraftUnit.Aftercare;
+# Feature Aftercare), a job's Segments and a template's answers by place (Features Segments and TemplateAnswers), which the program does not use yet
+# (docs/specs/scribe-orders-documents-visits.md, section 4).
 # Move the pin to the first tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
-commit=4078a5a7ff6773addc6b9713727b377c6f1edeee
+commit=64ebad21b0e20c8782e407e3e002594baba2d3b8
 version=1.0.0-draft
-bundle-sha256=6feb959c256cdd6d5208bfaddb8b7115e3f6f58706d215218859cfbf1a929440
+bundle-sha256=c028cd86b9fcbac78e3a8f3a8bcdaef9a3f012e3eb0407a31c34bbe6c13ec14f

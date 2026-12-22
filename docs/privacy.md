@@ -25,8 +25,8 @@ only after the practice turns it on with its own account. Then the program sends
 practice's computers to the vendor, and the vendor's own privacy policy applies. Which services to use, and the agreements with them, are
 the practice's decision.
 
-Drafts of dictated notes are one of these, with the practice's OpenPMS API in between: once turned on, and when a user asks for one, the API sends the
-text of that dictation to its language model provider, with the patient's name, birth date, numbers and address taken out. The program itself does not
+Drafts are one of these, with the practice's OpenPMS API in between: once turned on, and when a user asks for one, the API sends the text of that dictation,
+or for a claim narrative, a referral letter or a visit summary the chart's notes, procedures and readings the user ticked, to its language model provider, with the patient's name, birth date, numbers and address taken out. The program itself does not
 talk to the provider ([Set up dictation](how-to/set-up-dictation.md#6-turn-on-drafts)).
 
 ## Third-party components

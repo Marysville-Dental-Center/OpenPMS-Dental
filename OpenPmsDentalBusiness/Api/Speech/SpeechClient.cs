@@ -50,6 +50,10 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		///<summary>A note a template can be filled from too (and a summary written, as from a Note): what notes are dictated as while the practice has drafts
 		///on, since which of them the user will want is not known before the text is there.</summary>
 		public const string KindTemplate="Template";
+		///<summary>A document written from the chart's texts (SCRIBE-7): a job with no recording, Ready at once.</summary>
+		public const string KindDocument="Document";
+		///<summary>General aftercare in a patient's visit summary, on ResourceJobs.</summary>
+		public const string FeatureAftercare="Aftercare";
 		///<summary>The API lets the language model's provider take 2 minutes.</summary>
 		public static readonly TimeSpan TimeoutDraft=TimeSpan.FromSeconds(150);
 		public const int PageSize=100;
@@ -98,7 +102,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			return _funcSession().Send<SpeechJob>(new ApiCall(ApiOperations.GetSpeechJob) { PathValues=Path(jobNum),IsBackground=isBackground }).Value!;
 		}
 
-		///<summary>Sends a recording already in the dictation folder. idempotencyKey: one per recording, so a retry replays the first answer.</summary>
+		///<summary>Sends a recording already in the dictation folder, or a document's texts. idempotencyKey: one per recording, so a retry replays the first answer.</summary>
 		public SpeechJob CreateJob(SpeechJobCreate speechJobCreate,string idempotencyKey) {
 			return _funcSession().Send<SpeechJob>(new ApiCall(ApiOperations.CreateSpeechJob) { Body=speechJobCreate,IdempotencyKey=idempotencyKey }).Value!;
 		}
@@ -118,8 +122,13 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		///patient's identifiers taken out. Takes up to 2 minutes. DictationDraftTexts.GetProblem says a refusal in staff words. Throws
 		///OperationCanceledException when cancelled; the API may then still finish it and keep it on the job.</summary>
 		public SpeechDraft CreateDraft(long jobNum,DictationDraftRequest dictationDraftRequest,CancellationToken cancellationToken) {
+			return CreateDraft(jobNum,dictationDraftRequest.Kind,dictationDraftRequest.Context,cancellationToken);
+		}
+
+		///<summary>As the other, for a kind and its lists.</summary>
+		public SpeechDraft CreateDraft(long jobNum,string kind,SpeechDraftContext speechDraftContext,CancellationToken cancellationToken) {
 			return _funcSession().Send<SpeechDraft>(new ApiCall(ApiOperations.CreateSpeechDraft) { PathValues=Path(jobNum),Timeout=TimeoutDraft,
-				CancellationToken=cancellationToken,Body=new SpeechDraftRequest { Kind=dictationDraftRequest.Kind,Context=dictationDraftRequest.Context } }).Value!;
+				CancellationToken=cancellationToken,Body=new SpeechDraftRequest { Kind=kind,Context=speechDraftContext } }).Value!;
 		}
 
 		///<summary>Throws an open job away with its recording. A job already closed, or gone, counts as done.</summary>

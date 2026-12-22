@@ -247,6 +247,7 @@ namespace OpenPmsDental {
 			_queueOffered.Clear();
 			CloseCurrent();
 			StopPerioNow();
+			CloseDocuments();
 		}
 
 		///<summary>Log off, user switch, exit: before the API's session ends. A recording under way is kept on this computer.</summary>
@@ -291,6 +292,7 @@ namespace OpenPmsDental {
 			bool wasShown=_isShown;
 			_isShown=false;
 			_isPerioShown=false;
+			AreDocumentsShown=false;
 			Listen(isForced:true);
 			if(wasShown) {
 				_desk.SetToolbar("");
@@ -443,6 +445,7 @@ namespace OpenPmsDental {
 			_listDevices=setupRead.Devices??_listDevices;
 			_isShown=_isShown || SpeechEntry.IsShown(_speechSetup);
 			_isPerioShown=_isPerioShown || (_speechSetup?.HasPhrases??false);
+			AreDocumentsShown=AreDocumentsShown || (_isShown && (_speechSetup?.AreDraftsOn??false));
 			Listen(isForced:false);
 			if(_isShown && !wasShown) {
 				_disposableEvents=_parts.Events?.Subscribe(listEvents => {
@@ -522,7 +525,7 @@ namespace OpenPmsDental {
 
 		private void ApplyJobs(JobsRead jobsRead) {
 			_isJobsReadFailing=jobsRead.Jobs==null;
-			_listJobs=jobsRead.Jobs??_listJobs;
+			_listJobs=jobsRead.Jobs?.Where(x => x.Kind!=SpeechClient.KindDocument).ToList()??_listJobs;//SCRIBE-7: a document is reviewed in its own window alone
 			_listUnsent=jobsRead.Unsent;
 			_hashSetAccepted.UnionWith(jobsRead.Accepts);
 			ShowCount();

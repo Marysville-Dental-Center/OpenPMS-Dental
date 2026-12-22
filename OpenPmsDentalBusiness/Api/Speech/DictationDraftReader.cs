@@ -2,6 +2,7 @@
 // untrusted text: a draft of another shape or over the bounds is refused as a whole; control characters are taken out; markup is text like any other;
 // a quote counts only when its place in the transcript is there and holds its words; a blank nobody asked for is not used, and neither is a response
 // that is not the practice's or a text that would read as an auto note prompt: those become questions. No message or log line holds a word of it.
+// A document's draft is read with the same parts (DocumentDraftReader, SCRIBE-7).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -147,7 +148,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 				: isUncertain ? DictationMark.Uncertain : DictationMark.None;
 		}
 
-		private static List<string> ReadQuestions(JsonElement jsonElement) {
+		internal static List<string> ReadQuestions(JsonElement jsonElement) {
 			List<string> listQuestions=new List<string>();
 			foreach(JsonElement jsonElementQuestion in GetItems(jsonElement,"Questions",isOptional:true)) {
 				if(jsonElementQuestion.ValueKind!=JsonValueKind.String) {
@@ -181,7 +182,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 
 		#region The transcript
 		///<summary>The text read so far, and the transcript the quotes are in.</summary>
-		private sealed class Reading {
+		internal sealed class Reading {
 			private readonly string _transcript;
 			///<summary>For each character of the transcript, where it is in the text shown.</summary>
 			private readonly int[] _arrayPlaces;
@@ -245,7 +246,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		#endregion The transcript
 
 		#region JSON
-		private static List<JsonElement> GetItems(JsonElement jsonElement,string name,bool isOptional=false,int max=MaxItems) {
+		internal static List<JsonElement> GetItems(JsonElement jsonElement,string name,bool isOptional=false,int max=MaxItems) {
 			if(jsonElement.ValueKind!=JsonValueKind.Object) {
 				throw new InvalidDataException("not an object where one belongs");
 			}
@@ -259,7 +260,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		}
 
 		///<summary>"" for null or none.</summary>
-		private static string GetText(JsonElement jsonElement,string name) {
+		internal static string GetText(JsonElement jsonElement,string name) {
 			if(jsonElement.ValueKind!=JsonValueKind.Object) {
 				throw new InvalidDataException("not an object where one belongs");
 			}
@@ -269,7 +270,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			return jsonElementText.ValueKind==JsonValueKind.String ? jsonElementText.GetString()! : throw new InvalidDataException(name+" is not text");
 		}
 
-		private static bool GetBoolean(JsonElement jsonElement,string name) {
+		internal static bool GetBoolean(JsonElement jsonElement,string name) {
 			return jsonElement.ValueKind==JsonValueKind.Object && jsonElement.TryGetProperty(name,out JsonElement jsonElementBoolean)
 				&& jsonElementBoolean.ValueKind==JsonValueKind.True;
 		}

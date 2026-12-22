@@ -78,6 +78,8 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 	public sealed class DictationOutbox {
 		private const int _maxFileBytes=64*1024;
 		private const string _prefixAccept="accept-";
+		///<summary>In an accept's place for a draft's kind: the job is thrown away.</summary>
+		private const string _discard="Discard";
 		private readonly string _folder;
 		private readonly string _api;
 		private readonly long _userNum;
@@ -268,6 +270,11 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			WriteFile(GetAcceptPath(jobNum),JsonSerializer.SerializeToUtf8Bytes(draftKind=="" ? new[] { _api } : new[] { _api,draftKind }));
 		}
 
+		///<summary>SCRIBE-7: a document's job whose text is not wanted any more, kept and sent as the accepts are.</summary>
+		public void QueueDiscard(long jobNum) {
+			QueueAccept(jobNum,_discard);
+		}
+
 		///<summary>This user's jobs still to accept. They are left out of My dictations: their text is in a note.</summary>
 		public HashSet<long> GetAccepts() {
 			return ReadAccepts().Keys.ToHashSet();
@@ -287,7 +294,8 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 					string[]? arrayParts=arrayBytes==null ? null : JsonSerializer.Deserialize<string[]>(arrayBytes);
 					if(arrayParts!=null && arrayParts.Length>0 && arrayParts[0]==_api) {
 						string draftKind=arrayParts.Length>1 ? arrayParts[1] : "";
-						bool isKnown=draftKind==DictationDraftRequest.KindSummary || draftKind==DictationDraftRequest.KindTemplate;
+						bool isKnown=draftKind==DictationDraftRequest.KindSummary || draftKind==DictationDraftRequest.KindTemplate
+							|| draftKind==DocumentDraftReader.KindDocument || draftKind==_discard;
 						dictAccepts[jobNum]=isKnown ? draftKind : "";
 					}
 				}
@@ -305,7 +313,12 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			List<long> listJobNums=dictAccepts.Keys.OrderBy(x => x).ToList();
 			for(int i=0;i<listJobNums.Count;i++) {
 				try {
-					speechClient.AcceptJob(listJobNums[i],dictAccepts[listJobNums[i]]);
+					if(dictAccepts[listJobNums[i]]==_discard) {
+						speechClient.DiscardJob(listJobNums[i]);
+					}
+					else {
+						speechClient.AcceptJob(listJobNums[i],dictAccepts[listJobNums[i]]);
+					}
 				}
 				catch(ApiException ex) {
 					_actionLog("Speech job "+listJobNums[i].ToString(CultureInfo.InvariantCulture)+": its accept is tried again later: "+ex.ToLogLine());

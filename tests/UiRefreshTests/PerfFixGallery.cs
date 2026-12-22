@@ -47,7 +47,7 @@ namespace UiRefreshTests {
 		}
 
 		///<summary>Draws a WPF element without showing it (a hidden HwndSource, Measure, Arrange, RenderTargetBitmap) at scale; deletes a blank picture.</summary>
-		private static void RenderWpf(System.Windows.FrameworkElement frameworkElement,float scale,string path) {
+		internal static void RenderWpf(System.Windows.FrameworkElement frameworkElement,float scale,string path) {
 			System.Windows.Size size=new System.Windows.Size(frameworkElement.Width,frameworkElement.Height);
 			System.Windows.Interop.HwndSourceParameters hwndSourceParameters=new System.Windows.Interop.HwndSourceParameters("PerfFixGallery",
 				(int)Math.Ceiling(size.Width),(int)Math.Ceiling(size.Height));

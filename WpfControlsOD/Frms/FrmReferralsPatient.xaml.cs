@@ -53,6 +53,7 @@ namespace OpenPmsDental {
 			else {//all for patient
 				checkShowAll.Visible=false;//we will always show all
 			}
+			butLetter.Visible=!IsSelectionMode && (DocumentDesk.Find()?.AreDocumentsShown??false);//SCRIBE-7
 			FillGrid();
 			if(_listRefAttaches.Count>0 && !IsSelectionMode) {
 				gridMain.SetSelected(0,true);
@@ -374,6 +375,22 @@ namespace OpenPmsDental {
 			FormLauncher formLauncherSheetFillEdit=new FormLauncher(EnumFormName.FormSheetFillEdit);
 			formLauncherSheetFillEdit.SetField("SheetCur",sheet);
 			formLauncherSheetFillEdit.Show();
+		}
+
+		///<summary>SCRIBE-7 (docs/specs/scribe-orders-documents-visits.md, section 2): a letter to the practice referred to, drafted from the chart in its own
+		///window.</summary>
+		private void butLetter_Click(object sender,EventArgs e) {
+			int idx=gridMain.GetSelectedIndex();
+			if(idx==-1){
+				MsgBox.Show(this,"Please select a referral first");
+				return;
+			}
+			RefAttach refAttach=(RefAttach)gridMain.ListGridRows[idx].Tag;
+			if(refAttach.RefType!=ReferralType.RefTo) {
+				MsgBox.Show(this,"A letter is written to someone the patient was referred to. Select a row whose type is To.");
+				return;
+			}
+			DocumentDesk.Find()?.WriteLetter(refAttach);
 		}
 
 		private void butUp_Click(object sender,EventArgs e) {

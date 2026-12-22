@@ -16,6 +16,7 @@
 		<ui:CheckBox x:Name="checkShowAll" Width="162" Height="20" Margin="678,82,0,0" Text="Show All" CheckAlign="MiddleLeft" Click="checkShowAll_Click" />
 		<ui:Button x:Name="butAddTo" Width="109" Height="24" Margin="12,40,0,0" Text="Refer To" Icon="Add" Click="butAddTo_Click" />
 		<ui:Button x:Name="butSlip" Width="86" VerticalAlignment="Bottom" Height="24" Margin="12,0,0,11" Text="Referral Slip" Click="butSlip_Click" />
+		<ui:Button x:Name="butLetter" Width="94" VerticalAlignment="Bottom" Height="24" Margin="104,0,0,11" Text="Write Letter..." Click="butLetter_Click" />
 		<ui:Grid x:Name="gridMain" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="12,105,12,49" SelectionMode="MultiExtended" Title="Referrals Attached" TranslationName="TableRefList" />
 		<ui:Button x:Name="butAddFrom" Width="109" Height="24" Margin="12,10,0,0" Text="Referred From" Icon="Add" Click="butAddFrom_Click" />
 		<ui:Label x:Name="label19_Copy" Width="499" Height="18" Margin="126,14,0,0" Text="this can be a source like internet or mailing, or it can be another patient" VAlign="Center" />

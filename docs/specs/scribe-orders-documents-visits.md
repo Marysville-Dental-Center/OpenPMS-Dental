@@ -1,6 +1,6 @@
 # Orders, documents and recorded visits (SCRIBE-6, SCRIBE-7, SCRIBE-8)
 
-Status (2026-12-21): **designed, not built.** The detailed design of the last three packages of [scribing.md](scribing.md) (sections 1, 7,
+Status (2026-12-22): **SCRIBE-7 (documents, section 2) is built** ([port note](../port-notes/SCRIBE-7.md)); SCRIBE-6 and SCRIBE-8 are designed, not built. The detailed design of the last three packages of [scribing.md](scribing.md) (sections 1, 7,
 8.7 and 9). The owner, 2026-12-21, asked whether to stop for a trial: "No. keep building and finish all milestones". They follow
 [SCRIBE-1](scribe-1-dictation.md) and [perio, observations, treatment](scribe-structured-entry.md), whose recorder, Dictation window,
 drafts, marks and Dictation tab they use.
@@ -86,7 +86,7 @@ Nothing is recorded. The user chooses what the document is written from, the pro
 ## 4. What the API needs
 
 **Aftercare in a summary:** `SpeechDraftContext.Aftercare` (true for a `PatientSummary` that may have it) and `Aftercare` on a document's
-paragraph (true: general advice, with no quotes and never `Verified`). Feature `Aftercare` on `/speech/jobs`.
+paragraph (true: general advice, with no quotes and never `Verified`). Feature `Aftercare` on `/speech/jobs`. Specified (`64ebad2`); the program asks for it once the capabilities list it.
 
 **Play from a passage:** `SpeechJob` gains `Segments` (text, start, end), as the transcription service posts them, for the job's reviewers,
 removed when it is closed (a specification change). In the Dictation window a click in the text then plays from that passage. An API without

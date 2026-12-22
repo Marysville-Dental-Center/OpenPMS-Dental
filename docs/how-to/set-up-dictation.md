@@ -101,11 +101,12 @@ provider whoever is signed in.
 
 ## 6. Turn on drafts
 
-With drafts on, a user can ask for a summary of a dictation, or have an auto note filled from it ([Dictate a note](dictate-a-note.md#a-summary-or-an-auto-note-filled-in)).
-They are off until you turn them on, because **the text of those dictations then leaves the practice**:
+With drafts on, a user can ask for a summary of a dictation, or have an auto note filled from it ([Dictate a note](dictate-a-note.md#a-summary-or-an-auto-note-filled-in)),
+and have a [claim narrative](write-a-claim-narrative.md), a [referral letter](write-a-referral-letter.md) or the patient's [visit summary](write-a-visit-summary.md) written from the chart.
+They are off until you turn them on, because **the text of those dictations, and the chart's notes a document is written from, then leave the practice**:
 
 - The practice's OpenPMS API sends it to its language model provider, when a user asks for a draft and not before. The recording is never sent.
-- The patient's name, birth date, numbers and address are taken out first. What was said can still identify a patient, so **the practice needs an
+- The patient's name, birth date, numbers and address are taken out first. What was said or noted can still identify a patient, so **the practice needs an
   agreement with the provider that covers patient information**.
 - The provider's key is kept on the OpenPMS API's server. No computer of the practice talks to the provider itself.
 
@@ -114,6 +115,6 @@ They are off until you turn them on, because **the text of those dictations then
 
 ![Edit Setting for drafts, with what leaves the practice](../screenshots/howto-dictation-drafts-setting.png)
 
-Turned off again, nothing more is sent, and the Dictation window is as before.
+Turned off again, nothing more is sent, and the Dictation window is as before. The documents' buttons go with the next sign-in.
 
 Reference: [the design of dictation](../specs/scribe-1-dictation.md), section 8, and [storage, privacy and security](../specs/scribing.md#10-storage-privacy-and-security).

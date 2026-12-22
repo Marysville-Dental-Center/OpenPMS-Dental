@@ -94,6 +94,9 @@ namespace OpenPmsDentalBusiness {
 			if(string.IsNullOrEmpty(key)) {
 				return null;
 			}
+			if(Api.Speech.AftercareTexts.IsKey(key)) {//SCRIBE-7: one row for each procedure code; the text is not written into the security log
+				return new ForkSettingKey(key,"","SCRIBE-7","Text",null);
+			}
 			return ListKeys.FirstOrDefault(x => string.Equals(x.Key,key,StringComparison.OrdinalIgnoreCase));
 		}
 

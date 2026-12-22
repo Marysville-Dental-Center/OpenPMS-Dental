@@ -2212,7 +2212,7 @@ namespace OpenPmsDentalBusiness
 		}
 
 		///<summary>Pass in either a clinic or HQ-level clearinghouse.</summary>
-		private static bool IsClaimConnect(Clearinghouse clearinghouse) {
+		internal static bool IsClaimConnect(Clearinghouse clearinghouse) {
 			return (clearinghouse.ISA08=="330989922");
 		}
 
@@ -2222,7 +2222,7 @@ namespace OpenPmsDentalBusiness
 		}
 
 		///<summary>DentiCal is a carrier.  Pass in either a clinic or HQ-level clearinghouse.</summary>
-		private static bool IsDentiCal(Clearinghouse clearinghouse) {
+		internal static bool IsDentiCal(Clearinghouse clearinghouse) {
 			return (clearinghouse.ISA08=="DENTICAL");
 		}
 

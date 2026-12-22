@@ -2,7 +2,8 @@
 // with a new name and an Idempotency-Key (409 audio_name_taken, idempotency_mismatch), listed without their transcripts to their author, retried,
 // accepted and thrown away (409 wrong_state); the transcription computer's state; the providers' devices with an ETag (412). A test plays the
 // transcription service (Transcribe, Fail), refuses requests, or loses an answer on the wire. SCRIBE-3: drafts of a Ready job as createSpeechDraft makes
-// them (the kinds a job takes, the bounds of the lists, one draft of a kind kept on the job), their content given by the test (DraftKit). Served by FakeApiServer for /speech/ but for the review
+// them (the kinds a job takes, the bounds of the lists, one draft of a kind kept on the job), their content given by the test (DraftKit). SCRIBE-7: a job of
+// kind Document has no recording, but its source text, and is Ready at once (64ebad2; Feature Aftercare when HasAftercare). Served by FakeApiServer for /speech/ but for the review
 // assistants, which FakeSettingsApi has. In memory, synthetic data only.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
@@ -40,6 +41,8 @@ namespace OpenPmsApi.Tests {
 		///<summary>SCRIBE-3: createSpeechDraft is served; the practice's setting (409 drafts_off).</summary>
 		public bool HasDrafts { get; set; }=true;
 		public bool AreDraftsOn { get; set; }=true;
+		///<summary>SCRIBE-7: Feature Aftercare; without it a draft's Aftercare is refused as unknown.</summary>
+		public bool HasAftercare { get; set; }=true;
 		///<summary>What the language model answers: the Content for a request, given the transcript.</summary>
 		public Func<SpeechDraftRequest,string,JsonNode> FuncDraft { get; set; }=(x,y) => new JsonObject();
 		///<summary>What createSpeechDraft refuses with (status and code), "" for nothing.</summary>
@@ -60,6 +63,9 @@ namespace OpenPmsApi.Tests {
 			if(IsNewer) {
 				resourceJobs.Operations.Add("getSpeechQueue");
 				resourceJobs.Features=new List<string> { "SpeakingProvider" };
+				if(HasAftercare) {
+					resourceJobs.Features.Add("Aftercare");
+				}
 				systemPart.Resources.Add(new SystemPartResourcesItem { Path="/speech/transcriber",Since="1.0",Operations=new List<string> { "getSpeechTranscriber" },
 					Features=new List<string> { "TranscriberState" } });
 				systemPart.Resources.Add(new SystemPartResourcesItem { Path="/speech/devices",Since="1.0",
@@ -215,6 +221,12 @@ namespace OpenPmsApi.Tests {
 			if(listPrompts.Count>100 || listPrompts.Any(x => x.Name.Length>255 || x.Options?.Count>100 || x.Options?.Any(y => y.Length>255)==true)) {
 				return Problem(422,"context_too_large","The lists sent are larger than drafts take");
 			}
+			if(speechDraftRequest.Context?.Aftercare!=null && (!HasAftercare || speechDraftRequest.Context.DocumentType!="PatientSummary")) {
+				return Problem(400,"unknown","not a list drafts choose from","Context.Aftercare");
+			}
+			if(speechDraftRequest.Kind=="Document" && speechDraftRequest.Context?.DocumentType==null) {
+				return Problem(400,"required","the kind of document","Context.DocumentType");
+			}
 			if(speechJob.State!="Ready") {
 				return Problem(409,"wrong_state","Only a job ready for review takes a draft");
 			}
@@ -245,6 +257,26 @@ namespace OpenPmsApi.Tests {
 				return Lose(FakeApiServer.Json(201,ListJobs.First(x => x.JobNum==known.jobNum)));
 			}
 			SpeechJobCreate speechJobCreate=JsonSerializer.Deserialize<SpeechJobCreate>(recordedRequest.Body,ApiJson.Options)!;
+			if(speechJobCreate.Kind=="Document") {
+				if(speechJobCreate.AudioFileName!=null || string.IsNullOrWhiteSpace(speechJobCreate.SourceText) || speechJobCreate.SourceText.Length>100000 || speechJobCreate.PatNum<1) {
+					return Problem(400,"invalid","The request is not valid.");
+				}
+				SpeechJob speechJobDocument=Add(userNum,"Ready",x => {
+					x.Kind=speechJobCreate.Kind;
+					x.PatNum=speechJobCreate.PatNum;
+					x.AptNum=speechJobCreate.AptNum;
+					x.Place=speechJobCreate.Place;
+					x.AudioFileName=null;
+					x.AudioSha256=null;
+					x.AudioSeconds=null;
+					x.Transcript=speechJobCreate.SourceText;
+				});
+				_dictKeys[key]=(recordedRequest.Body,speechJobDocument.JobNum);
+				return Lose(FakeApiServer.Json(201,speechJobDocument));
+			}
+			if(speechJobCreate.SourceText!=null) {
+				return Problem(400,"not_allowed","only a Document job has source text","SourceText");
+			}
 			if(!DictationFolder.IsName(speechJobCreate.AudioFileName) || !DictationFolder.IsSha256(speechJobCreate.AudioSha256) || speechJobCreate.PatNum<1) {
 				return Problem(400,"invalid","The request is not valid.");
 			}

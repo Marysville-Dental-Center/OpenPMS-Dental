@@ -36,15 +36,16 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public const string Failed="The draft could not be made."+_useAsDictated;
 		public const string Unusable="No usable draft came back."+_useAsDictated;
 		///<summary>In Setup > Dictation, with the setting that turns drafts on.</summary>
-		public const string SettingDescription="On, a user can ask for a summary of a dictation, or have an auto note filled from it. The text of that dictation then leaves the "
+		public const string SettingDescription="On, a user can ask for a summary of a dictation, have an auto note filled from it, or have a claim narrative, a referral letter or a visit "
+			+"summary written from the chart. The text of that dictation, or the chart's notes the user ticked, then leaves the "
 			+"practice: the practice's OpenPMS API sends it to its language model provider, with the patient's name, birth date, numbers and address taken "
-			+"out. What was said can still identify a patient, so the practice needs an agreement with the provider that covers patient information. "
+			+"out. What was said or noted can still identify a patient, so the practice needs an agreement with the provider that covers patient information. "
 			+"Recordings are never sent, and nothing is sent until a user asks. Off, nothing leaves the practice.";
-		public const string AskTurnOn="Turn drafts on?\r\n\r\nThe text of dictations will then leave the practice when a user asks for a draft: the practice's OpenPMS API sends it to its "
+		public const string AskTurnOn="Turn drafts on?\r\n\r\nThe text of dictations, and the chart's notes a document is written from, will then leave the practice when a user asks for a draft: the practice's OpenPMS API sends it to its "
 			+"language model provider, with the patient's name, birth date, numbers and address taken out.\r\n\r\nTurn this on only if the practice has an agreement with the "
 			+"provider that covers patient information.";
 		///<summary>Under the settings while drafts are on.</summary>
-		public const string SettingsNote="Drafts are on: dictated text can go to the language model provider.";
+		public const string SettingsNote="Drafts are on: dictated text and chart notes can go to the language model provider.";
 
 		///<summary>What a refusal of createSpeechDraft means.</summary>
 		public static DictationDraftProblem GetProblem(ApiException apiException) {

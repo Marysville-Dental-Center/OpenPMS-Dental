@@ -4606,6 +4606,7 @@ namespace OpenPmsDental {
 			ODToolBarButton button;
 			button=new ODToolBarButton(Lan.g(this,"Print"),EnumIcons.Print,"","Print");
 			button.ToolTipText=Lan.g(this,"Print Progress Notes");
+			AddVisitSummary(button);//SCRIBE-7: Visit Summary... on the button's menu
 			ToolBarMain.Buttons.Add(button);
 			if(HasHideRxButtonsEcw()) {
 				//Don't show the Rx and eRx buttons.

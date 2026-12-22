@@ -41,6 +41,9 @@ reference when you need more. The screenshots show fictional data only.
 | [Attach images and files to a claim](attach-images-to-a-claim.md) | X-rays and photos picked from dated thumbnails with their tooth numbers, several at once, from the folders the practice chooses; PDF, Word and text files from Import |
 | [Type notes in Progress Notes](type-notes-in-progress-notes.md) | A visit's group note typed in its row of the Chart, an auto note that lists the visit's completed procedures, the visit's group note with its auto notes when the patient arrives, and several notes signed at once |
 | [Dictate a note](dictate-a-note.md) | A chart note spoken instead of typed, its text checked before it goes into the note, from the screen or with a worn microphone's button |
+| [Write a claim narrative](write-a-claim-narrative.md) | The narrative a payer asks for, drafted from the claim's procedures and notes, read by you, then put into the claim's note or attached |
+| [Write a referral letter](write-a-referral-letter.md) | The letter to a specialist, drafted from the visit's notes, findings and plan, in the practice's own letter |
+| [Write a visit summary for the patient](write-a-visit-summary.md) | What was done, what comes next and how to look after it, in plain language, to print, e-mail or file |
 | [Chart perio by voice](chart-perio-by-voice.md) | Probing depths, bleeding, recession and the rest called out and entered in the Perio Chart as they are spoken, with a list of what can be said |
 | [Resize a list's columns](resize-list-columns.md) | A column of any list dragged wider or narrower, or fitted to what it holds |
 | [Resize the tooth chart](resize-the-tooth-chart.md) | The Chart's tooth chart dragged larger from its corner, the rest of the module making room, kept per user |

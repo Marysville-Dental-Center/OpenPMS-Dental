@@ -144,7 +144,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			return string.Join(" ",new string(text.Select(x => char.IsControl(x) ? ' ' : x).ToArray()).Split(' ',StringSplitOptions.RemoveEmptyEntries));
 		}
 
-		private static string GetNumbering(ToothNumberingNomenclature toothNumbering) {
+		internal static string GetNumbering(ToothNumberingNomenclature toothNumbering) {
 			switch(toothNumbering) {
 				case ToothNumberingNomenclature.FDI: return "FDI";
 				case ToothNumberingNomenclature.Haderup: return "Haderup";

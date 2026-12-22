@@ -61,6 +61,7 @@ namespace OpenPmsDental {
 			};
 			_dictationHost=new DictationHost(dictationHostParts,new DictationDesk(this));
 			controlChart.StartDictation(_dictationHost);
+			InitializeDocuments(_dictationHost);//SCRIBE-7: before the sign-in, whose answer lays the Chart's toolbar out
 			_timerDictation=new Timer { Interval=60000 };
 			_timerDictation.Tick+=(sender,e) => _dictationHost.Tick();
 			Disposed+=(sender,e) => {

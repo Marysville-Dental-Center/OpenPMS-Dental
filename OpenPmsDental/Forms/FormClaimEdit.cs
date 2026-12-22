@@ -415,6 +415,7 @@ namespace OpenPmsDental{
 			if(!PrefC.GetBool(PrefName.AllowProcAdjFromClaim)) {
 				contextAdjust.Items.Remove(menuItemAddAdj);
 			}
+			Narrative_Init();//SCRIBE-7: Write Narrative... under the note, while documents are drafted from the chart
 			Lock_Init(isReadOnlyAlready:_isNotAuthorized || _isClinicHidden);//FB-2d-1 part C: one person at a time
 			Delivery_Init();//CH-DELIVERY: the Delivery row of a claim sent through the OpenPMS API, read off the UI thread
 			Seat_Init();//SEAT-DATE-2: the strip of a claim waiting for its seat, read off the UI thread
@@ -3157,6 +3158,9 @@ namespace OpenPmsDental{
 			if(!Security.IsAuthorized(EnumPermType.ClaimSend)) {
 				return;
 			}
+			if(!Narrative_CanClose()) {//SCRIBE-7
+				return;
+			}
 			if(!Delivery_CanResend()) {//CH-DELIVERY: a claim held, waiting to be mailed or being sent at the OpenPMS API asks first
 				return;
 			}
@@ -4396,6 +4400,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(!Narrative_CanClose()) {//SCRIBE-7
+				return;
+			}
 			if(!PayInPlace_SaveBeforeClaim()) {//FB-2a.5: typed payments are saved first
 				return;
 			}
@@ -4631,6 +4638,10 @@ namespace OpenPmsDental{
 				return;
 			}
 			if(_claim==null) {
+				return;
+			}
+			if(!_isClosingWithoutQuestion && !Narrative_CanClose()) {//SCRIBE-7
+				e.Cancel=true;
 				return;
 			}
 			bool isAsking=!_isClosingWithoutQuestion && !_isLockReadOnly;//FB-2d-1 part C: answered already, or read-only (nothing to lose)

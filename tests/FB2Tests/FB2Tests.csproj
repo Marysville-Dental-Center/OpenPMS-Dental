@@ -23,5 +23,9 @@
     <Compile Include="..\UiRefreshTests\PerioVoiceStage.cs">
       <Link>PerioVoiceStage.cs</Link>
     </Compile>
+    <!-- SCRIBE-7: documents drafted from the chart with a sign-in that has drafts on and no OpenPMS API. -->
+    <Compile Include="..\UiRefreshTests\DocumentStage.cs">
+      <Link>DocumentStage.cs</Link>
+    </Compile>
   </ItemGroup>
 </Project>
