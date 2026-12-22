@@ -54,7 +54,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public const string CodeConsentTextChanged="consent_text_changed";
 		public const string KindNote="Note";
 		///<summary>A note a template can be filled from too (and a summary written, as from a Note): what notes are dictated as while the practice has drafts
-		///on, since which of them the user will want is not known before the text is there.</summary>
+		///on, since which of them the user will want is not known before the text is there. With FeatureTemplateAnswers a Note does both.</summary>
 		public const string KindTemplate="Template";
 		///<summary>A document written from the chart's texts (SCRIBE-7): a job with no recording, Ready at once.</summary>
 		public const string KindDocument="Document";
@@ -63,6 +63,13 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public const string KeyDocumentId="DocumentId";
 		///<summary>General aftercare in a patient's visit summary, on ResourceJobs.</summary>
 		public const string FeatureAftercare="Aftercare";
+		///<summary>On ResourceJobs: a template's draft answers by the places of the prompts and responses sent, a prompt may take several, and a Note is filled into a
+		///template too.</summary>
+		public const string FeatureTemplateAnswers="TemplateAnswers";
+		///<summary>On ResourceJobs: a document's draft is asked for with what to change in the one before.</summary>
+		public const string FeatureDocumentChange="DocumentChange";
+		///<summary>On ResourceJobs: what was taken out is written by its kind (DraftPlaceholders).</summary>
+		public const string FeaturePlaceholderKinds="PlaceholderKinds";
 		///<summary>SCRIBE-2b: an exam in one recording, read by the program into the tooth chart's list.</summary>
 		public const string KindConditions="Conditions";
 		///<summary>SCRIBE-8: a recorded visit.</summary>

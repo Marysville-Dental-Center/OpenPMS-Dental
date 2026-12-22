@@ -49,7 +49,7 @@ below, and **Add as Dictated** adds it.
 ![The Dictation window with a summary: one sentence marked, the list of what to check, and the dictation below](../screenshots/howto-dictate-summary.png)
 
 1. **Read it.** A draft can be wrong. What was not found in your dictation is marked and listed under **To check**; so are questions.
-2. Click a sentence, or a line of the list: the words it rests on are marked in the dictation below.
+2. Click a sentence, or a line of the list: the words it rests on are marked in the dictation below. A click in the text also plays them ([below](#play-start-over-throw-away)).
 3. Correct it by typing. A place you changed is no longer marked. Your changes stay when you look at another text in **Show**.
 4. Press **Add to Note**. With marks left it asks once.
 
@@ -58,14 +58,20 @@ below, and **Add as Dictated** adds it.
 In a filled template, a blank you did not speak about stays in the note, to be filled with **Edit Auto Note** as always. **Completed Procedures** is
 filled by Open PMS. An answer that is not one of the prompt's own responses is not used; the list says so.
 
-**[patient]** in a draft stands for the patient's name or number, taken out before the text left the practice. Write it in, or take it out.
+**[patient]** in a draft stands for the patient's name or number, taken out before the text left the practice; **[birth date]**, **[phone]**, **[email]**, **[address]** and **[number]** say what it was.
+Write it in, or take it out.
 
 What you see first is your choice: **Setup** > **Dictation**, **This Computer**, **Show first**. With Summary or Filled Template, each dictation's text is then sent to the language
 model provider by itself.
 
 ## Play, start over, throw away
 
-**Play** plays the recording, for the person who made it. **Dictate Again** starts over. **Throw Away** deletes the dictation; it asks first.
+**Play** plays the recording, for the person who made it. To hear one place again, click in the text: the recording plays from that passage, and the passage you hear is underlined. In a summary or a
+filled template, a click plays from where those words were said. **Stop** stops it. (It needs a current OpenPMS API; with an older one a click only places the cursor.)
+
+![The Dictation window playing from the passage clicked, which is underlined](../screenshots/howto-dictate-play.png)
+
+**Dictate Again** starts over. **Throw Away** deletes the dictation; it asks first.
 Ctrl+Z in the note takes an added text out again. Adding text to a signed note clears the signature, as typing does.
 
 A recording is at most 30 minutes long: the window says when 5 are left, then stops and sends it.
@@ -97,7 +103,7 @@ A dictation nobody reviews is deleted after the days the practice chose; its row
 | A note in the Chart's Progress Notes has changes that are not saved | Save that note there (Ctrl+Enter), or drop its changes (Esc). Then press **Add to Note**, or your button, again |
 | This computer has not finished saving the recording | **Retry** in a moment: the recording is there |
 | No usable draft came back, or the language model provider is not answering | **Try Again**, or **Add as Dictated** |
-| This was dictated before drafts were turned on | A template cannot be filled from it. **Dictate Again**, or use the text or a summary |
+| This was dictated before drafts were turned on | Your OpenPMS API is an older one: a template cannot be filled from it. **Dictate Again**, or use the text or a summary |
 | The screen changed meanwhile | The note closed as you pressed the button. Press it again |
 
 If the program or the computer stops while you record, the recording is offered to you the next time you sign in on that computer.

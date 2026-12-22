@@ -496,7 +496,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		private readonly SpeechClient _speechClient;
 		private readonly bool _hasSpeakingProvider;
 		private readonly Action<string> _actionLog;
-		///<summary>The kind of the jobs made: KindTemplate while the practice has drafts on.</summary>
+		///<summary>The kind of the jobs made: KindTemplate while the practice has drafts on with an API that fills no template from a Note.</summary>
 		public string JobKind { get; set; }=SpeechClient.KindNote;
 
 		public DictationSender(DictationOutbox dictationOutbox,DictationFolder dictationFolder,SpeechClient speechClient,bool hasSpeakingProvider,

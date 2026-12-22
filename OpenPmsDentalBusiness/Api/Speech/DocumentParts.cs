@@ -98,9 +98,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		///<summary>What the API leaves as it is, spelled so and not otherwise (its redaction has the same list). The program writes no other word in brackets into
 		///a text it sends.</summary>
 		public static IReadOnlyList<string> Tokens { get; }=Array.AsReadOnly(new[] { Patient,Doctor,Practice,Phone });
-		///<summary>What the API writes for what it took out: one word for all, or by kind (Feature PlaceholderKinds).</summary>
-		private static readonly string[] _arrayTakenOut={ DictationDraftReader.Placeholder,"[birth date]","[phone]","[email]","[address]","[number]" };
-		private static readonly Regex _regexTokens=new Regex("("+string.Join("|",Tokens.Concat(_arrayTakenOut).Select(Regex.Escape))+")",
+		private static readonly Regex _regexTokens=new Regex("("+string.Join("|",Tokens.Concat(DraftPlaceholders.All).Select(Regex.Escape))+")",
 			RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
 		///<summary>A bracket without its other half is what is left of one.</summary>
 		private static readonly Regex _regexBlank=new Regex(@"\[[^\[\]]{0,200}\]|[\[\]]",RegexOptions.CultureInvariant);
@@ -141,7 +139,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 
 		///<summary>Whether a blank stands for something the API took out, and not for something the draft did not know.</summary>
 		public static bool IsTakenOut(string blank) {
-			return _arrayTakenOut.Contains(blank,StringComparer.OrdinalIgnoreCase);
+			return DraftPlaceholders.IsOne(blank);
 		}
 
 		///<summary>A text of the chart that has one of the program's own words in brackets (a note's own blank) says it without them: it would be filled in.</summary>
@@ -150,6 +148,13 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 				text=text.Replace(token,"("+token.Trim('[',']')+")",StringComparison.OrdinalIgnoreCase);
 			}
 			return text;
+		}
+
+		///<summary>The beginning of a text sent again, at most maxLength long, without half a word in brackets at its end.</summary>
+		public static string Cut(string text,int maxLength) {
+			string cut=DictationDraftRequest.Cut(text,maxLength);
+			int indexOpen=cut.LastIndexOf('[');
+			return cut.Length<text.TrimEnd().Length && indexOpen>cut.LastIndexOf(']') ? cut.Substring(0,indexOpen).TrimEnd() : cut;
 		}
 
 		///<summary>The other way round, for a text that is sent again: what the program filled in is its own word again, and any other name of the patient is
@@ -188,6 +193,8 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		///<summary>The API's bound on a job's SourceText.</summary>
 		public const int MaxLength=100000;
 		public const int MaxChange=500;
+		///<summary>The API's bound on the draft before (SpeechDraftContext.Previous).</summary>
+		public const int MaxPrevious=20000;
 		private const string _headingChange="What to change (asked by the practice; not from the chart)";
 		private const string _headingBefore="The draft before (not from the chart)";
 
@@ -206,7 +213,8 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			}
 		}
 
-		///<summary>The ticked sources under their headings. change: one line of what to change in textBefore, "" for a first draft.</summary>
+		///<summary>The ticked sources under their headings. change: one line of what to change in textBefore, "" for a first draft, and always for an API with
+		///Feature DocumentChange, which takes both beside the text.</summary>
 		public static DocumentRequestText Build(DocumentKind documentKind,IEnumerable<DocumentSource> listSources,string change="",string textBefore="") {
 			StringBuilder stringBuilder=new StringBuilder();
 			stringBuilder.Append("Patient: "+DocumentNames.Patient+"\r\nTreating provider: "+DocumentNames.Doctor+"\r\nPractice: "+DocumentNames.Practice

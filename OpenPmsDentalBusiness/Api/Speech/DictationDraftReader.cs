@@ -2,6 +2,7 @@
 // untrusted text: a draft of another shape or over the bounds is refused as a whole; control characters are taken out; markup is text like any other;
 // a quote counts only when its place in the transcript is there and holds its words; a blank nobody asked for is not used, and neither is a response
 // that is not the practice's or a text that would read as an auto note prompt: those become questions. No message or log line holds a word of it.
+// A template's answers are read by the places of the prompts and responses (Feature TemplateAnswers), of an older API by their texts.
 // A document's draft is read with the same parts (DocumentDraftReader, SCRIBE-7).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
@@ -15,7 +16,8 @@ using System.Text.RegularExpressions;
 
 namespace OpenPmsDentalBusiness.Api.Speech {
 	public static partial class DictationDraftReader {
-		///<summary>What the API writes in place of the patient's name, number, birth date or address before the text leaves the practice.</summary>
+		///<summary>What the API writes in place of the patient's name, number, birth date or address before the text leaves the practice; by kind, one of
+		///DraftPlaceholders.</summary>
 		public const string Placeholder="[patient]";
 		public const int MaxItems=500;
 		public const int MaxText=4000;
@@ -38,7 +40,8 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 				: ReadTemplate(speechDraft.Content,reading,dictationDraftRequest,listProcedures);
 		}
 
-		///<summary>Whether a draft kept on the job answers this request: a template's names every prompt sent, and no other.</summary>
+		///<summary>Whether a draft kept on the job answers this request: a template's names every prompt sent, and no other; one read by place has them in their
+		///order, and each answer is the response that has its place now, since the practice may have changed the list meanwhile.</summary>
 		public static bool IsFor(SpeechDraft speechDraft,DictationDraftRequest dictationDraftRequest) {
 			if(speechDraft.Kind!=dictationDraftRequest.Kind) {
 				return false;
@@ -47,6 +50,10 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 				return true;
 			}
 			try {
+				if(dictationDraftRequest.IsByPlace) {
+					List<JsonElement> listFields=GetItems(speechDraft.Content,"Fields");
+					return listFields.Count==dictationDraftRequest.Prompts.Count && listFields.Select((x,i) => IsAnswerTo(x,i,dictationDraftRequest.Prompts[i])).All(x => x);
+				}
 				List<string> listNames=GetItems(speechDraft.Content,"Fields").Select(x => GetText(x,"Prompt")).ToList();
 				return listNames.Count==dictationDraftRequest.Prompts.Count
 					&& listNames.ToHashSet(StringComparer.Ordinal).SetEquals(dictationDraftRequest.Prompts.Select(x => x.Name));
@@ -54,6 +61,22 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			catch(InvalidDataException) {
 				return false;//a new one is asked for
 			}
+		}
+
+		private static bool IsAnswerTo(JsonElement jsonElementField,int place,DictationDraftPrompt dictationDraftPrompt) {
+			if(GetInteger(jsonElementField,"Index")!=place || !IsText(GetText(jsonElementField,"Prompt"),dictationDraftPrompt.Name)) {
+				return false;
+			}
+			List<long>? listPlaces=GetPlaces(jsonElementField);
+			if(dictationDraftPrompt.Options.Count==0) {
+				return listPlaces==null;
+			}
+			string value=GetText(jsonElementField,"Value");
+			List<string> listTexts=dictationDraftPrompt.IsSeveral ? GetItems(jsonElementField,"Values",isOptional:true)
+				.Select(x => x.ValueKind==JsonValueKind.String ? x.GetString()! : throw new InvalidDataException("an answer is not text")).ToList()
+				: value=="" ? new List<string>() : new List<string> { value };
+			return listPlaces!=null && listPlaces.Count==listTexts.Count && listPlaces.Select((x,i) => x>=0 && x<dictationDraftPrompt.Options.Count
+				&& IsText(listTexts[i],dictationDraftPrompt.Options[(int)x].Key)).All(x => x);
 		}
 
 		#region Kinds
@@ -98,8 +121,11 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			HashSet<DictationDraftPrompt> hashSetAnswered=new HashSet<DictationDraftPrompt>();
 			List<string> listQuestions=new List<string>();
 			List<JsonElement> listFields=GetItems(jsonElement,"Fields");
+			if(dictationDraftRequest.IsByPlace) {
+				ReadAnswersByPlace(listFields,reading,dictationDraftRequest,dictAnswers,listQuestions);
+			}
 			List<string> listNames=dictationDraftRequest.Prompts.Select(x => x.Name).ToList();
-			for(int i=0;i<listFields.Count;i++) {
+			for(int i=0;i<listFields.Count && !dictationDraftRequest.IsByPlace;i++) {
 				JsonElement jsonElementField=listFields[i];
 				string name=GetText(jsonElementField,"Prompt");
 				string value=reading.Take(GetText(jsonElementField,"Value"));
@@ -143,8 +169,63 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			return new DictationDraftText(autoNoteFilled.Text,listSpans,listQuestions.Concat(ReadQuestions(jsonElement)).ToList());
 		}
 
+		///<summary>Each field is the prompt's that has its place, and its answer the responses that have the places it names: never a text of the answer, which
+		///can have a name taken out. A place that was not sent, or one answered twice, means that the answers may be other prompts': the draft is refused.
+		///</summary>
+		private static void ReadAnswersByPlace(List<JsonElement> listFields,Reading reading,DictationDraftRequest dictationDraftRequest,
+			Dictionary<AutoNoteBlank,Answer> dictAnswers,List<string> listQuestions)
+		{
+			HashSet<long> hashSetPlaces=new HashSet<long>();
+			foreach(JsonElement jsonElementField in listFields) {
+				long place=GetInteger(jsonElementField,"Index");
+				if(place<0 || place>=dictationDraftRequest.Prompts.Count || !hashSetPlaces.Add(place)) {
+					throw new InvalidDataException("a prompt's place was not sent, or came twice");
+				}
+				DictationDraftPrompt dictationDraftPrompt=dictationDraftRequest.Prompts[(int)place];
+				string value=reading.Take(GetText(jsonElementField,"Value"));
+				bool isUncertain=GetBoolean(jsonElementField,"Uncertain");
+				Answer answer=new Answer { IsUncertain=isUncertain };
+				answer.ListQuotes.AddRange(reading.GetQuotes(jsonElementField,out answer.IsVerified));
+				if(dictationDraftPrompt.Options.Count==0) {
+					if(value=="") {
+						continue;//not spoken about
+					}
+					if(AutoNoteControls.GetPrompts(value).Count>0) {
+						listQuestions.Add(DictationDraftTexts.GetNotUsed(dictationDraftPrompt.Blank.Descript));
+						continue;
+					}
+					answer.ListChosen.Add(value);
+				}
+				else {
+					List<long>? listChosen=GetPlaces(jsonElementField)?.Distinct().ToList();
+					if((listChosen==null && value!="") || (listChosen!=null && (listChosen.Any(x => x<0 || x>=dictationDraftPrompt.Options.Count)
+						|| (listChosen.Count>1 && !dictationDraftPrompt.IsSeveral))))
+					{
+						listQuestions.Add(DictationDraftTexts.GetNotUsed(dictationDraftPrompt.Blank.Descript));
+						continue;
+					}
+					if(listChosen==null || listChosen.Count==0) {
+						if(isUncertain) {
+							listQuestions.Add(DictationDraftTexts.GetUnclear(dictationDraftPrompt.Blank.Descript));
+						}
+						continue;
+					}
+					answer.ListChosen.AddRange(listChosen.Select(x => dictationDraftPrompt.Options[(int)x].Value));
+				}
+				dictAnswers[dictationDraftPrompt.Blank]=answer;
+			}
+		}
+
+		///<summary>OptionIndexes; null for none, as a text prompt has them. One that is no whole number is -1.</summary>
+		private static List<long>? GetPlaces(JsonElement jsonElementField) {
+			if(!jsonElementField.TryGetProperty("OptionIndexes",out JsonElement jsonElementPlaces) || jsonElementPlaces.ValueKind==JsonValueKind.Null) {
+				return null;
+			}
+			return GetItems(jsonElementField,"OptionIndexes").Select(x => x.ValueKind==JsonValueKind.Number && x.TryGetInt64(out long place) ? place : -1).ToList();
+		}
+
 		internal static DictationMark GetMark(string text,bool isVerified,bool isUncertain) {
-			return text.Contains(Placeholder,StringComparison.OrdinalIgnoreCase) ? DictationMark.TakenOut : !isVerified ? DictationMark.NotFound
+			return DraftPlaceholders.IsIn(text) ? DictationMark.TakenOut : !isVerified ? DictationMark.NotFound
 				: isUncertain ? DictationMark.Uncertain : DictationMark.None;
 		}
 
@@ -167,16 +248,25 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		///one, that fits around it.</summary>
 		private static int Find(string text,List<string> listSent,int indexSame=-1) {
 			int index=listSent.IndexOf(text);
-			if(index>=0 || !text.Contains(Placeholder,StringComparison.Ordinal)) {
+			if(index>=0 || !DraftPlaceholders.IsIn(text)) {
 				return index;
 			}
-			Regex regex=new Regex("^"+string.Join(".+",text.Split(Placeholder).Select(Regex.Escape))+"$",
-				RegexOptions.NonBacktracking|RegexOptions.CultureInvariant|RegexOptions.Singleline);
+			Regex regex=GetRegexAround(text);
 			if(indexSame>=0 && regex.IsMatch(listSent[indexSame])) {
 				return indexSame;
 			}
 			index=listSent.FindIndex(x => regex.IsMatch(x));
 			return index==listSent.FindLastIndex(x => regex.IsMatch(x)) ? index : -1;
+		}
+
+		///<summary>text is the one sent, or it with something of the patient's taken out.</summary>
+		private static bool IsText(string text,string textSent) {
+			return text==textSent || (DraftPlaceholders.IsIn(text) && GetRegexAround(text).IsMatch(textSent));
+		}
+
+		private static Regex GetRegexAround(string text) {
+			return new Regex("^"+string.Join(".+",DraftPlaceholders.Split(text).Select(Regex.Escape))+"$",
+				RegexOptions.NonBacktracking|RegexOptions.CultureInvariant|RegexOptions.Singleline);
 		}
 		#endregion Kinds
 
@@ -223,7 +313,14 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			///<summary>The words are in the transcript, as a quote's are looked for. What was taken out before sending stands for anything, so then only the rest is looked for.</summary>
 			public bool Contains(string words) {
 				string letters=GetLettersAndDigits(_transcript);
-				return words.Split(Placeholder,StringSplitOptions.RemoveEmptyEntries).All(x => letters.Contains(GetLettersAndDigits(x),StringComparison.Ordinal));
+				return DraftPlaceholders.Split(words).All(x => letters.Contains(GetLettersAndDigits(x),StringComparison.Ordinal));
+			}
+
+			///<summary>The transcript as staff see it.</summary>
+			public string TextShown {
+				get {
+					return _textShown;
+				}
 			}
 
 			public string GetShown(DictationQuote dictationQuote) {
@@ -263,9 +360,14 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 					return null;
 				}
 				string words=GetLettersAndDigits(_transcript.Substring((int)offset,(int)length));
-				if(words=="" || (words!=GetLettersAndDigits(text) && !text.Contains(Placeholder,StringComparison.OrdinalIgnoreCase))) {
+				if(words=="" || (words!=GetLettersAndDigits(text) && !DraftPlaceholders.IsIn(text))) {
 					return null;
 				}
+				return GetPlaceShown((int)offset,(int)length);
+			}
+
+			///<summary>Where a part of the transcript is in the text shown; null when nothing of it is.</summary>
+			public DictationQuote? GetPlaceShown(int offset,int length) {
 				int start=_arrayPlaces[offset];
 				int end=offset+length==_transcript.Length ? _lengthShown : _arrayPlaces[offset+length];
 				return end>start ? new DictationQuote(start,end-start) : null;

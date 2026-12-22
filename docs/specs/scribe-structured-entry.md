@@ -141,9 +141,10 @@ Built: [port note SCRIBE-3](../port-notes/SCRIBE-3.md).
 - Offered only when the practice turned drafts on (`Speech.DraftsEnabled`); off, the window is as without them. While one is made it says "Writing the
   summary", and when it fails, the reason; the dictated text is there all the time, and **Add as Dictated** adds it.
 - **What is sent** by the program: the draft's kind, the tooth numbering and the auto note's prompts, the same text each time. Never anything of the
-  patient's. The API adds the transcript, the patient's identifiers taken out.
+  patient's. The API adds the transcript, the patient's identifiers taken out. The answers come back by the places of the prompts and responses
+  ([port note SCRIBE-API](../port-notes/SCRIBE-API.md)), with an older API by their texts.
 - A sentence or blank with a quote not found is marked, with "Not found in the dictation: check"; so is one the draft is unsure of, and one with something of
-  the patient's taken out (`[patient]`). A click on it shows its words in the dictation, under the draft. Changing it clears the mark. **Add to Note**
+  the patient's taken out (`[patient]`, or what it was: `[birth date]`). A click on it shows its words in the dictation, under the draft, and plays them. Changing it clears the mark. **Add to Note**
   with marks left asks once.
 - Corrections stay when another text is shown. Accept names the kind (`DraftKind`).
 - **Turning drafts on** says in the setting's own window what then leaves the practice, and that it needs an agreement with the provider that covers patient

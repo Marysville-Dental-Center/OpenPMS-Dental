@@ -21,6 +21,8 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 	}
 
 	public static class DictationTexts {
+		///<summary>Of Play, where the recording can be played from a passage.</summary>
+		public const string PlayFromPassage="Plays the recording from its start. Click in the text to hear it from there.";
 		public const string Transcribing="Transcribing. This can take a few seconds.";
 		public const string YouCanClose="You can close this window. The dictation then waits for you in Dictations, on the main toolbar.";
 		public const string Saving="Saving the recording";

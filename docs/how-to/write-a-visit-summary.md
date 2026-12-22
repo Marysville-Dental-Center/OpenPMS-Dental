@@ -8,9 +8,9 @@ If the button is grey and says **Needs a newer OpenPMS API**, the practice's Ope
 
 1. Set the visit's procedures complete. In the Chart, open the menu of **Print** and choose **Visit Summary...**, or press **Visit Summary** in Edit Appointment.
 2. Check the visit's day and what it is written from, and press **Write**. Each visit has a window of its own; its title says the day.
-3. Read it and correct it. Anything left in brackets, such as `[patient]`, is a blank: write in what belongs there, or take it out.
+3. Read it and correct it. Anything left in brackets, such as `[patient]` or `[phone]`, is a blank: write in what belongs there, or take it out.
 4. **Aftercare** stands apart: it is general advice, not from the visit's notes. Read it and tick **I have read the aftercare**, or press **Take Out**. Until then the summary cannot be
-   printed, sent or filed.
+   printed, sent or filed. When none came with the draft, the line over it says so and the list says why; **Write Again** asks for it once more.
 
    ![The Visit Summary window with aftercare, and a medicine in it with its dose and times to confirm or take out](../screenshots/howto-visit-summary.png)
 

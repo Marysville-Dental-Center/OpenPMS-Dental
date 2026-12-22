@@ -10,9 +10,11 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Text.Json.Nodes;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDental;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Speech;
 using WpfControls.UI;
 using Claim=OpenPmsDentalBusiness.Claim;
@@ -180,6 +182,31 @@ namespace OpenPmsApi.Tests {
 				} },
 				new WindowState { Name="24-sources-changed",Kind=DocumentKind.ReferralLetter,Buttons="Open Letter|Save to Images",ActionShown=x => x.Draft.Tick(2,false) },
 				new WindowState { Name="25-summary-wide",Width=1500 },
+				new WindowState { Name="26-narrative-shorter-beside-the-text",Kind=DocumentKind.ClaimNarrative,Buttons=_usesNarrative,ActionDraft=x => x.HasDocumentChange=true,ActionShown=x => {
+					x.Find<TextBox>("textChange").Text="Shorter, two sentences at most";
+					x.Click("butWriteAgain");
+				} },
+				new WindowState { Name="27-letter-kinds-taken-out",Kind=DocumentKind.ReferralLetter,Buttons="Open Letter|Save to Images",ActionDraft=x => x.HasPlaceholderKinds=true,ActionReach=x => {
+					x.Rig.Fake.FuncDraft=(y,z) => DocumentKit.Document(Array.Empty<string>(),DraftKit.Sentence(z,"Thank you for seeing [patient name], born [birth date], about tooth 30. "
+						+"Lisa [patient], the mother, can be reached at [phone].","evaluate #30 for root canal treatment"),
+						DraftKit.Sentence(z,"The tooth aches at night and to cold.","aches at night and to cold"));
+					x.Press("Write");
+				},ActionShown=x => {
+					x.Press("Open Letter");
+					x.SelectCheck("[birth date]");
+				} },
+				new WindowState { Name="28-summary-aftercare-withheld",ActionReach=x => {
+					x.Rig.Fake.FuncDraft=(y,z) => {
+						JsonNode jsonNode=DocumentKit.Answer(new SpeechDraftRequest { Kind="Document",Context=new SpeechDraftContext { DocumentType="PatientSummary" } },z);
+						jsonNode["Questions"]=new JsonArray("The general aftercare was left out: a paragraph of it named a medicine the chart text does not have.");
+						return jsonNode;
+					};
+					x.Press("Write");
+				} },
+				new WindowState { Name="29-narrative-only-asks",Kind=DocumentKind.ClaimNarrative,Buttons=_usesNarrative,ActionReach=x => {
+					x.Rig.Fake.FuncDraft=(y,z) => DocumentKit.Document(new[] { "The chart text does not say why the crown was needed. What was found on tooth 14?" });
+					x.Press("Write");
+				} },
 			};
 		}
 

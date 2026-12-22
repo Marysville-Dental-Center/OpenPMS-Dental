@@ -47,6 +47,12 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public bool AreDraftsOn { get; private set; }
 		///<summary>SCRIBE-7: a visit summary may have general aftercare in it.</summary>
 		public bool HasAftercare { get; private set; }
+		///<summary>A template's draft answers by place, and a Note is filled into a template too.</summary>
+		public bool HasTemplateAnswers { get; private set; }
+		///<summary>Write Again sends what to change beside the text a document is written from.</summary>
+		public bool HasDocumentChange { get; private set; }
+		///<summary>What is taken out before sending is named by its kind.</summary>
+		public bool HasPlaceholderKinds { get; private set; }
 		///<summary>SCRIBE-8: whether visits are recorded at this practice and at which appointment types, as last read: for showing Record Visit. What is needed to
 		///record one is read again at each start (VisitSettings.Read).</summary>
 		public VisitSettings Visits { get; private set; }=VisitSettings.Off;
@@ -110,6 +116,9 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			speechSetup.AreDraftsOn=ApiRouting.IsServed(systemCapabilities,new[] { ApiOperations.CreateSpeechDraft.OperationId })
 				&& jsonObjectValues[KeyDraftsEnabled] is JsonValue jsonValueDrafts && jsonValueDrafts.TryGetValue(out bool areDraftsOn) && areDraftsOn;
 			speechSetup.HasAftercare=ApiRouting.IsFeatureServed(systemCapabilities,SpeechClient.ResourceJobs,SpeechClient.FeatureAftercare);
+			speechSetup.HasTemplateAnswers=ApiRouting.IsFeatureServed(systemCapabilities,SpeechClient.ResourceJobs,SpeechClient.FeatureTemplateAnswers);
+			speechSetup.HasDocumentChange=ApiRouting.IsFeatureServed(systemCapabilities,SpeechClient.ResourceJobs,SpeechClient.FeatureDocumentChange);
+			speechSetup.HasPlaceholderKinds=ApiRouting.IsFeatureServed(systemCapabilities,SpeechClient.ResourceJobs,SpeechClient.FeaturePlaceholderKinds);
 			speechSetup.Visits=VisitSettings.FromValues(systemCapabilities,jsonObjectValues);
 			bool isEnabled=jsonObjectValues[KeyEnabled] is JsonValue jsonValueEnabled && jsonValueEnabled.TryGetValue(out bool enabled) && enabled;
 			string folder=jsonObjectValues[KeyDictationFolder] is JsonValue jsonValueFolder && jsonValueFolder.TryGetValue(out string? text) ? text??"" : "";
@@ -124,10 +133,12 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 
 		///<summary>For the windows' galleries and tests: dictation available with this folder.</summary>
 		public static SpeechSetup ForTests(DictationFolder dictationFolder,bool hasTranscriber=true,bool hasDevices=true,bool hasSpeakingProvider=true,
-			bool isAnswering=true,bool hasPhrases=true,bool areDraftsOn=false,bool hasAftercare=false,VisitSettings? visitSettings=null)
+			bool isAnswering=true,bool hasPhrases=true,bool areDraftsOn=false,bool hasAftercare=false,VisitSettings? visitSettings=null,
+			bool hasTemplateAnswers=false,bool hasDocumentChange=false,bool hasPlaceholderKinds=false)
 		{
 			return new SpeechSetup(SpeechState.Available) { Folder=dictationFolder,HasTranscriber=hasTranscriber,HasDevices=hasDevices,
 				HasSpeakingProvider=hasSpeakingProvider,HasPhrases=hasPhrases,AreDraftsOn=areDraftsOn,HasAftercare=hasAftercare,
+				HasTemplateAnswers=hasTemplateAnswers,HasDocumentChange=hasDocumentChange,HasPlaceholderKinds=hasPlaceholderKinds,
 				Visits=visitSettings??VisitSettings.Off,IsAnswering=isAnswering,Reason=isAnswering ? "" : "The OpenPMS API is not answering." };
 		}
 	}

@@ -60,9 +60,13 @@ namespace OpenPmsApi.Tests {
 			return AutoNoteTemplate.Build(AutoNotes.GetWhere(x => x.AutoNoteNum==autoNoteNum).Single());
 		}
 
-		public static DictationDraftRequest Request(long autoNoteNum=NumFilling) {
-			return DictationDraftRequest.ForTemplate(ToothNumberingNomenclature.Universal,Template(autoNoteNum));
+		public static DictationDraftRequest Request(long autoNoteNum=NumFilling,bool hasTemplateAnswers=false) {
+			return DictationDraftRequest.ForTemplate(ToothNumberingNomenclature.Universal,Template(autoNoteNum),hasTemplateAnswers);
 		}
+
+		///<summary>Dictated as the transcription service posts it: a passage every 4 seconds, from the start on.</summary>
+		public static readonly (string text,decimal start,decimal end)[] Passages={ ("Composite on number three, occlusal and distal.",0m,3.6m),
+			("Two carpules of lidocaine, rubber dam.",4m,7.2m),("Shade A2, occlusion adjusted.",8m,11.5m),("The patient tolerated the procedure well.",12m,15.9m) };
 
 		#region Drafts as the API answers them
 		///<summary>A quote, looked for in the transcript as the API does.</summary>
@@ -106,12 +110,28 @@ namespace OpenPmsApi.Tests {
 					Sentence(transcript,"Post-operative instructions were given."),
 					Sentence(transcript,"Occlusion adjusted; patient tolerated the procedure well.","occlusion adjusted","The patient tolerated the procedure well"));
 			}
-			return Fields(speechDraftRequest.Context!.TemplatePrompts!.Select(x => FieldFor(transcript,x)).ToArray());
+			return Fields(speechDraftRequest.Context!.TemplatePrompts!.Select((x,i) => WithPlaces(FieldFor(transcript,x),x,i)).ToArray());
+		}
+
+		///<summary>A field as an API with Feature TemplateAnswers writes it: with its prompt's place and those of the options it chose.</summary>
+		public static JsonObject WithPlaces(JsonObject field,SpeechDraftContextTemplatePromptsItem prompt,int place) {
+			List<string> listOptions=prompt.Options??new List<string>();
+			List<string> listChosen=((string?)field["Value"]??"").Split('|').Where(x => listOptions.Contains(x)).ToList();
+			field["Index"]=place;
+			field["Values"]=prompt.Several==true ? new JsonArray(listChosen.Select(x => (JsonNode)x!).ToArray()) : null;
+			field["OptionIndexes"]=listOptions.Count==0 ? null : new JsonArray(listChosen.Select(x => (JsonNode)listOptions.IndexOf(x)).ToArray());
+			if(prompt.Several==true) {
+				field["Value"]=null;
+			}
+			return field;
 		}
 
 		private static JsonObject FieldFor(string transcript,SpeechDraftContextTemplatePromptsItem prompt) {
 			if(prompt.Name.StartsWith("Tooth",StringComparison.Ordinal)) {
 				return Field(transcript,prompt.Name,"#3, occlusal and distal",false,"number three, occlusal and distal");
+			}
+			if(prompt.Several==true) {
+				return Field(transcript,prompt.Name,"Lidocaine 1:100,000",true,"Two carpules of lidocaine");
 			}
 			if(prompt.Name.Contains("Lidocaine",StringComparison.Ordinal)) {
 				return Field(transcript,prompt.Name,"Yes",true,"Two carpules of lidocaine");
@@ -130,17 +150,32 @@ namespace OpenPmsApi.Tests {
 		}
 		#endregion Drafts as the API answers them
 
-		///<summary>A flow whose text can be checked in the practice's drafts: As Dictated is shown first unless choice says otherwise.</summary>
+		///<summary>A flow whose text can be checked in the practice's drafts: As Dictated is shown first unless choice says otherwise. hasFeatures: over an API with
+		///the Features TemplateAnswers and PlaceholderKinds. passages: the dictation's; its recording is then 16 seconds long.</summary>
 		public static DictationDrafts Open(DictationRig rig,out DictationJobFlow dictationJobFlow,string text=Dictated,DictationDraftChoice? dictationDraftChoice=null,
-			Action<DictationDraftOptions>? actionOptions=null)
+			Action<DictationDraftOptions>? actionOptions=null,bool hasFeatures=false,IEnumerable<(string text,decimal start,decimal end)>? passages=null)
 		{
 			rig.Fake.FuncDraft=Answer;
+			if(passages!=null) {
+				rig.ActionRecorderMade=x => {
+					x.Elapsed=TimeSpan.FromSeconds(16);
+					x.SecondsWritten=16;
+				};
+			}
+			if(hasFeatures) {
+				Action<DictationDraftOptions>? actionMore=actionOptions;
+				actionOptions=x => {
+					x.HasTemplateAnswers=true;
+					x.HasPlaceholderKinds=true;
+					actionMore?.Invoke(x);
+				};
+			}
 			dictationJobFlow=rig.MakeFlow(new DictationTarget(DictationPlaceKind.GroupNote,DictationRig.PatNum,DictationRig.ProcNum,
-				words:"Group note of Xaviera Recognisable"),SpeechSetup.ForTests(rig.MakeFolder(),areDraftsOn:true));
+				words:"Group note of Xaviera Recognisable"),SpeechSetup.ForTests(rig.MakeFolder(),areDraftsOn:true,hasTemplateAnswers:hasFeatures));
 			DictationDrafts dictationDrafts=MakeDrafts(rig,dictationJobFlow,dictationDraftChoice,actionOptions);
 			dictationJobFlow.Start("");
 			dictationJobFlow.StopAndSend();
-			rig.Fake.Transcribe(dictationJobFlow.Job!.JobNum,text);
+			rig.Fake.Transcribe(dictationJobFlow.Job!.JobNum,text,passages);
 			rig.Events.Send("speech.job.transcribed",dictationJobFlow.Job.JobNum);
 			Assert.AreEqual(DictationFlowState.Ready,dictationJobFlow.State);
 			return dictationDrafts;

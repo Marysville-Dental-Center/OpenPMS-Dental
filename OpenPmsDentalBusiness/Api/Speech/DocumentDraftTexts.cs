@@ -24,6 +24,12 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public const string Blank="A blank: fill it in, or take it out";
 		///<summary>A blank that stands for what the API took out: the patient's name or number, or a name or word that is the same.</summary>
 		public const string BlankTakenOut="A name or number was taken out before sending: write in who or what it is, or take it out";
+		private const string _blankTakenOutKind=" was taken out before sending: write it in, or take it out";
+		///<summary>Over a draft that came with questions alone.</summary>
+		public const string OnlyQuestions="No text came back. What it asks is listed below: answer it with other ticks or in What to change and press Write Again, or write the text yourself.";
+		///<summary>Of a visit summary; when the API withheld it, the reason is among the draft's questions.</summary>
+		public const string AftercareNotThereAsks="No aftercare came with it: see what is listed below.";
+		public const string AftercareNotThere="No aftercare came with it.";
 		///<summary>Of a medicine, a dose, or how often or how long, in the summary itself.</summary>
 		public const string Medicine="Not said so in the notes: confirm or take out";
 		public const string MedicineInAftercare="Right for this patient? Confirm or take out";
@@ -31,6 +37,8 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public const string SummaryNeedsNewerApi="A visit summary needs a newer OpenPMS API: this one does not say which part of it is general aftercare.";
 		public const string SummaryNeedsNewerApiShort="Needs a newer OpenPMS API";
 		public const string Question="Question";
+		///<summary>What came as a question but asks nothing: why the aftercare was withheld, a word that is not in the notes.</summary>
+		public const string Remark="Remark";
 		public const string AftercareTitle="Aftercare: general advice, not from the visit's notes. Read it before it goes out.";
 		public const string AftercareOwnTitle="Aftercare: the practice's own text. Read it before it goes out.";
 		///<summary>Over the aftercare in what goes out.</summary>
@@ -87,7 +95,15 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 
 		public const string Unusable="No usable draft came back. Try again.";
 
+		public static string GetWhyQuestion(string question) {
+			return question.Contains('?') ? Question : Remark;
+		}
+
 		public static string GetWhyBlank(string blank) {
+			string kind=DraftPlaceholders.GetKinds(blank);
+			if(kind!="") {//the API said what it was
+				return char.ToUpperInvariant(kind[0])+kind.Substring(1)+_blankTakenOutKind;
+			}
 			return DocumentNames.IsTakenOut(blank) ? BlankTakenOut : Blank;
 		}
 

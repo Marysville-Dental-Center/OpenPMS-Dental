@@ -534,7 +534,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			return _options.Setup.Folder==null ? null
 				: new DictationSender(_options.Outbox,_options.Setup.Folder,_options.Client,_options.Setup.HasSpeakingProvider,_options.ActionLog) {
 					JobKind=Target.Kind==DictationPlaceKind.Exam ? SpeechClient.KindConditions
-						: _options.Setup.AreDraftsOn ? SpeechClient.KindTemplate : SpeechClient.KindNote };
+						: _options.Setup.AreDraftsOn && !_options.Setup.HasTemplateAnswers ? SpeechClient.KindTemplate : SpeechClient.KindNote };
 		}
 
 		///<summary>Sends the recording held; dictationRecorder: stopped first, null when the recording ended before.</summary>
@@ -858,8 +858,9 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		}
 
 		///<summary>Reads the recording for Play and gives it to actionPlay on the UI thread, unless the window went on meanwhile. Its file is closed by
-		///then, so nothing holds it when the job is accepted or thrown away.</summary>
-		public void Play(Action<DictationAudio> actionPlay) {
+		///then, so nothing holds it when the job is accepted or thrown away. start: where to play from; what is given says where it does start, which is the
+		///beginning when the recording has no such place.</summary>
+		public void Play(Action<DictationAudio> actionPlay,TimeSpan start=default) {
 			if((Actions & DictationActions.Play)==0) {
 				return;
 			}
@@ -868,7 +869,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			_options.ActionBackground(() => {
 				DictationAudio dictationAudio;
 				try {
-					dictationAudio=dictationFolder.ReadForPlayback(speechJob,_options.UserNum);
+					dictationAudio=dictationFolder.ReadForPlayback(speechJob,_options.UserNum).From(start);
 				}
 				catch(Exception ex) when(!(ex is OutOfMemoryException)) {
 					LogUnexpected("a recording could not be read",ex);

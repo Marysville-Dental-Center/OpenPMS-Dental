@@ -15,7 +15,8 @@ section 14).
 > transcription service is a Rust program in a repository of its own, `scribe-speech-to-text` (sections 2 and 4). On the program's side
 > SCRIBE-1 (dictation into notes), SCRIBE-5 (perio by voice), SCRIBE-2 (observations), SCRIBE-3 (summaries and filled templates) and SCRIBE-8 (recorded visits) are built ([SCRIBE-1](../port-notes/SCRIBE-1.md), [SCRIBE-5](../port-notes/SCRIBE-5.md) and
 > [SCRIBE-5b](../port-notes/SCRIBE-5b.md), [SCRIBE-2](../port-notes/SCRIBE-2.md) and [SCRIBE-2b](../port-notes/SCRIBE-2b.md), [SCRIBE-3](../port-notes/SCRIBE-3.md),
-> [SCRIBE-8](../port-notes/SCRIBE-8.md)), and the logic of SCRIBE-4 (treatment) without its window ([SCRIBE-4](../port-notes/SCRIBE-4.md)); not yet tried with real voices.
+> [SCRIBE-8](../port-notes/SCRIBE-8.md)), and the logic of SCRIBE-4 (treatment) without its window ([SCRIBE-4](../port-notes/SCRIBE-4.md)); the API's later Features (play from a passage, a
+> template's answers by place, Write Again) are used ([SCRIBE-API](../port-notes/SCRIBE-API.md)); not yet tried with real voices.
 
 ## 1. What it does
 

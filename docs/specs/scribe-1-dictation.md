@@ -53,8 +53,9 @@ The same window serves every place that takes dictation, now and later.
 - **Play** plays the file from the dictation folder, which lets only the person who made it read it ([scribing.md](scribing.md), section 10): for
   anyone else reviewing it the button is greyed and says so. The program checks its SHA-256 against the job's first, opens it so that it can
   be deleted meanwhile (`FileShare.Delete`), and closes it
-  before the job is accepted or discarded: the service cannot delete a file held open. A click in the text starts from
-  that passage, when the API gives the passages' times to the program (section 9, "Not in this package").
+  before the job is accepted or discarded: the service cannot delete a file held open. A click in the text plays from
+  that passage, and the passage heard is underlined, with an API that gives the passages' times (Feature `Segments`;
+  [port note SCRIBE-API](../port-notes/SCRIBE-API.md)); with an older one, and in words that were not dictated so, a click plays nothing.
 - One Dictation window at a time on a computer. **Dictate** pressed elsewhere while one records, or while its text was corrected and is not in the
   note, asks to finish it first; else the window closes and its dictation stays in My dictations. **Dictate** pressed again in the same note
   while it records stops and sends.
@@ -210,9 +211,8 @@ upgrade grant.
 - **SCRIBE-0's layer** (Whisper.net) was removed as the last step (2026-12-21), when `scribe-speech-to-text` had ScribeBench's corpus writer
   ([port note](../port-notes/SCRIBE-0.md)).
 
-**Not in this package:** play from a passage needs the passages' times in what the program reads of a job; `SpeechJob` does not carry them
-(only a draft's quotes do). Play starts at the beginning until the specification adds them. Adding them is asked with the next change of the
-speech part.
+**Not in this package,** built since: play from a passage ([port note SCRIBE-API](../port-notes/SCRIBE-API.md)), which needed the passages' times in what the program
+reads of a job (`SpeechJob.Segments`).
 
 ## 10. Tests
 

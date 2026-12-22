@@ -35,6 +35,10 @@ namespace OpenPmsApi.Tests {
 			public Action<DictationWindowOptions>? ActionOptions;
 			public DictationDraftChoice Choice=new DictationDraftChoice(DictationView.AsDictated,_numComposite,"Composite filling");
 			public string Text=DraftKit.Dictated;
+			///<summary>The API has the Features TemplateAnswers and PlaceholderKinds.</summary>
+			public bool HasFeatures;
+			///<summary>The dictation's passages came with it, and this computer plays.</summary>
+			public bool HasPassages;
 		}
 
 		[TestInitialize]
@@ -62,6 +66,28 @@ namespace OpenPmsApi.Tests {
 			Grid grid=Find<Grid>(frmDictation,"gridChecks");
 			grid.SetSelected(index);
 			Raise(grid,"SelectionCommitted");
+		}
+
+		///<summary>A click of the mouse on a character of a text: where the cursor goes, and what the window does with it.</summary>
+		internal static void ClickText(FrmDictation frmDictation,string nameTextBox,int index) {
+			TextBox textBox=Find<TextBox>(frmDictation,nameTextBox);
+			textBox.SelectionStart=index;
+			typeof(FrmDictation).GetMethod("ClickText",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(frmDictation,new object[] { textBox,index });
+		}
+
+		private static void ClickText(FrmDictation frmDictation,string nameTextBox,string words) {
+			ClickText(frmDictation,nameTextBox,Find<TextBox>(frmDictation,nameTextBox).Text.IndexOf(words,StringComparison.Ordinal)+1);
+		}
+
+		///<summary>The words underlined as heard, in the text above or the dictation below.</summary>
+		private static string GetHeard(FrmDictation frmDictation,bool isBelow) {
+			object markLayer=typeof(FrmDictation).GetField(isBelow ? "_dictationMarkLayerWords" : "_dictationMarkLayer",BindingFlags.Instance|BindingFlags.NonPublic)!.GetValue(frmDictation)!;
+			(int start,int length)=((int,int))markLayer.GetType().GetProperty("Heard")!.GetValue(markLayer)!;
+			return Find<TextBox>(frmDictation,isBelow ? "textDictated" : "textTranscript").Text.Substring(start,length);
+		}
+
+		private static void Tick(FrmDictation frmDictation) {
+			typeof(FrmDictation).GetMethod("TickNow",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(frmDictation,null);
 		}
 
 		private static void Close(FrmDictation frmDictation) {
@@ -143,6 +169,28 @@ namespace OpenPmsApi.Tests {
 					_rig.Events.Send("speech.job.accepted",_flow.Job.JobNum);
 				} },
 				new WindowState { Name="21-as-dictated-throw-away",Buttons="Keep It",ActionShown=x => x.Press("Throw Away") },
+				new WindowState { Name="22-as-dictated-heard",Buttons="Add to Note|Dictate Again|Stop",HasPassages=true,ActionShown=x => ClickText(x,"textTranscript","carpules") },
+				new WindowState { Name="23-as-dictated-corrected-heard",Buttons="Add to Note|Dictate Again|Stop",HasPassages=true,ActionShown=x => {
+					TextBox textBox=Find<TextBox>(x,"textTranscript");
+					textBox.Text="Restoration done today. "+textBox.Text.Replace("Shade A2,","Shade A3 (confirmed),",StringComparison.Ordinal);
+					ClickText(x,"textTranscript","confirmed");
+				} },
+				new WindowState { Name="24-summary-sentence-heard",Buttons="Add to Note|Dictate Again|Stop",HasPassages=true,ActionReach=summary,
+					ActionShown=x => ClickText(x,"textTranscript","carpules") },
+				new WindowState { Name="25-template-several-responses",HasFeatures=true,HasPassages=true,Text=DraftKit.Dictated+" Topical first.",ActionReach=(rig,drafts) => {
+					rig.Fake.FuncDraft=(x,y) => {
+						JsonNode jsonNode=DraftKit.Answer(x,y);
+						jsonNode["Fields"]!.AsArray().First(z => ((string?)z!["Prompt"])!.StartsWith("Anesthetic",StringComparison.Ordinal))!["OptionIndexes"]=new JsonArray(2,0);
+						return jsonNode;
+					};
+					template(rig,drafts);
+				} },
+				new WindowState { Name="26-summary-kinds-taken-out",HasFeatures=true,ActionReach=(rig,drafts) => {
+					rig.Fake.FuncDraft=(x,y) => DraftKit.Summary(Array.Empty<string>(),DraftKit.Sentence(y,"#3 OD composite, shade A2.","number three, occlusal and distal","Shade A2"),
+						DraftKit.Sentence(y,"The patient, born [birth date], tolerated the procedure well.","The patient tolerated the procedure well"),
+						DraftKit.Sentence(y,"[patient] asked to be called at [phone].","The patient tolerated the procedure well"));
+					summary(rig,drafts);
+				} },
 			};
 		}
 
@@ -152,13 +200,18 @@ namespace OpenPmsApi.Tests {
 		///<summary>The window of a state, laid out as it opens.</summary>
 		private static FrmDictation Build(DictationRig rig,WindowState windowState) {
 			_rig=rig;
-			DictationDrafts drafts=DraftKit.Open(rig,out DictationJobFlow flow,windowState.Text,windowState.Choice);
+			DictationDrafts drafts=DraftKit.Open(rig,out DictationJobFlow flow,windowState.Text,windowState.Choice,hasFeatures:windowState.HasFeatures,
+				passages:windowState.HasPassages ? DraftKit.Passages : null);
 			_flow=flow;
 			flow.ProvNum=4;
 			DictationWindowOptions options=new DictationWindowOptions(flow) {
 				PatientName="Jane Sample",Where="Group note, 12/21/2026",Drafts=drafts,
 				ListSpeakers=new List<KeyValuePair<long,string>> { new KeyValuePair<long,string>(4,"Robin Specimen, DMD") },
 			};
+			if(windowState.HasPassages) {
+				options.SoundOutput=new FakeSoundOutput();
+				options.TimeProvider=rig.Clock;
+			}
 			windowState.ActionOptions?.Invoke(options);
 			windowState.ActionReach(rig,drafts);
 			FrmDictation frmDictation=new FrmDictation(options);
@@ -255,6 +308,157 @@ namespace OpenPmsApi.Tests {
 				Assert.AreEqual("Two carpules of lidocaine",Find<TextBox>(frmDictation,"textDictated").SelectedText);
 			});
 		}
+
+		#region Played from a passage
+		private static double GetSeconds(byte[] arrayFile) {
+			return (arrayFile.Length-PcmWavFile.HeaderBytes)/32000d;
+		}
+
+		///<summary>A window whose dictation is 16 seconds long, a passage every 4 seconds.</summary>
+		private static void RunHeard(string name,Action<DictationRig,FrmDictation,FakeSoundOutput> action,Action<WindowState>? actionState=null) {
+			WindowState windowState=GetState(name);
+			windowState.HasPassages=true;
+			FakeSoundOutput fakeSoundOutput=new FakeSoundOutput();
+			windowState.ActionOptions=x => x.SoundOutput=fakeSoundOutput;
+			actionState?.Invoke(windowState);
+			Run(windowState,(rig,frmDictation) => action(rig,frmDictation,fakeSoundOutput));
+		}
+
+		[TestMethod]
+		public void AClickInTheDictatedText_PlaysFromItsPassage_AndTheOneHeardIsShown() {
+			RunHeard("01-as-dictated",(rig,frmDictation,fakeSoundOutput) => {
+				Assert.AreEqual(DictationTexts.PlayFromPassage,Find<Button>(frmDictation,"butThird").ToolTipText);
+				Assert.AreEqual("",GetHeard(frmDictation,isBelow:false));
+				ClickText(frmDictation,"textTranscript","carpules");
+				Assert.AreEqual(12d,GetSeconds(fakeSoundOutput.ListPlayed.Single()));
+				StringAssert.EndsWith(GetButtons(frmDictation),"|Stop");
+				Assert.AreEqual("Two carpules of lidocaine, rubber dam.",GetHeard(frmDictation,isBelow:false));
+				rig.Clock.Advance(TimeSpan.FromSeconds(4.5));
+				Tick(frmDictation);
+				Assert.AreEqual("Shade A2, occlusion adjusted.",GetHeard(frmDictation,isBelow:false),"It goes on to the next.");
+				//Another place: what plays is replaced, and its end, which comes late, ends nothing.
+				Action actionEndedFirst=fakeSoundOutput.ActionEnded;
+				ClickText(frmDictation,"textTranscript","Composite");
+				Assert.AreEqual(16d,GetSeconds(fakeSoundOutput.ListPlayed.Last()));
+				Assert.AreEqual(1,fakeSoundOutput.CountStopped);
+				Assert.AreEqual("Composite on number three, occlusal and distal.",GetHeard(frmDictation,isBelow:false));
+				actionEndedFirst();
+				System.Windows.Threading.Dispatcher.CurrentDispatcher.Invoke(() => { },System.Windows.Threading.DispatcherPriority.Background);
+				StringAssert.EndsWith(GetButtons(frmDictation),"|Stop");
+				fakeSoundOutput.ActionEnded();
+				System.Windows.Threading.Dispatcher.CurrentDispatcher.Invoke(() => { },System.Windows.Threading.DispatcherPriority.Background);
+				StringAssert.EndsWith(GetButtons(frmDictation),"|Play");
+				Assert.AreEqual("",GetHeard(frmDictation,isBelow:false));
+				//Play is the whole recording, Stop stops it.
+				Assert.IsTrue(frmDictation.Press("Play"));
+				Assert.AreEqual(16d,GetSeconds(fakeSoundOutput.ListPlayed.Last()));
+				Assert.IsTrue(frmDictation.Press("Stop"));
+				Assert.AreEqual("",GetHeard(frmDictation,isBelow:false));
+				Assert.IsFalse(frmDictation.HasCorrectedText,"Nothing of it changes the text.");
+			});
+		}
+
+		[TestMethod]
+		public void AClickInACorrectedText_PlaysItsPassage_AndWhatWasTypedPlaysNothing() {
+			foreach(bool areDraftsOn in new[] { true,false }) {
+				RunHeard("01-as-dictated",(rig,frmDictation,fakeSoundOutput) => {
+					TextBox textBox=Find<TextBox>(frmDictation,"textTranscript");
+					textBox.Text="Typed by hand. "+textBox.Text.Replace("Shade A2,","Shade A3 (confirmed),",StringComparison.Ordinal);
+					ClickText(frmDictation,"textTranscript","hand");
+					Assert.AreEqual(0,fakeSoundOutput.ListPlayed.Count);
+					ClickText(frmDictation,"textTranscript","confirmed");
+					Assert.AreEqual(8d,GetSeconds(fakeSoundOutput.ListPlayed.Single()));
+					Assert.AreEqual("Shade A3 (confirmed), occlusion adjusted.",GetHeard(frmDictation,isBelow:false));
+					textBox.Text="More. "+textBox.Text;
+					Tick(frmDictation);
+					Assert.AreEqual("Shade A3 (confirmed), occlusion adjusted.",GetHeard(frmDictation,isBelow:false),"Its words moved.");
+				},x => {
+					Action<DictationWindowOptions> action=x.ActionOptions!;
+					x.ActionOptions=y => {
+						action(y);
+						y.Drafts=areDraftsOn ? y.Drafts : null;
+					};
+				});
+			}
+		}
+
+		[TestMethod]
+		public void AClickInADraft_PlaysFromWhereItsWordsWereSaid() {
+			RunHeard("03-summary",(rig,frmDictation,fakeSoundOutput) => {
+				Assert.AreEqual(DictationDraftTexts.DictatedTitleHeard,Find<Label>(frmDictation,"labelDictated").Text);
+				ClickText(frmDictation,"textTranscript","Occlusion adjusted");
+				Assert.AreEqual(8d,GetSeconds(fakeSoundOutput.ListPlayed.Single()));
+				Assert.AreEqual("occlusion adjusted",Find<TextBox>(frmDictation,"textDictated").SelectedText);
+				Assert.AreEqual("Shade A2, occlusion adjusted.",GetHeard(frmDictation,isBelow:true));
+				Assert.AreEqual("",GetHeard(frmDictation,isBelow:false),"The draft itself was not said.");
+				ClickText(frmDictation,"textTranscript","Post-operative");
+				Assert.AreEqual(1,fakeSoundOutput.ListPlayed.Count,"Nothing in the dictation says it.");
+				ClickText(frmDictation,"textDictated","tolerated");
+				Assert.AreEqual(4d,GetSeconds(fakeSoundOutput.ListPlayed.Last()));
+				Assert.AreEqual("The patient tolerated the procedure well.",GetHeard(frmDictation,isBelow:true));
+			});
+			RunHeard("12-template-filled",(rig,frmDictation,fakeSoundOutput) => {
+				ClickText(frmDictation,"textTranscript","Lidocaine");
+				Assert.AreEqual(12d,GetSeconds(fakeSoundOutput.ListPlayed.Single()));
+				ClickText(frmDictation,"textTranscript","The patient left");
+				Assert.AreEqual(1,fakeSoundOutput.ListPlayed.Count,"The auto note's own words were not dictated.");
+			});
+		}
+
+		[TestMethod]
+		public void AClickBesideTheText_IsAboutNoWord() {
+			RunHeard("01-as-dictated",(rig,frmDictation,fakeSoundOutput) => {
+				TextBox textBox=Find<TextBox>(frmDictation,"textTranscript");
+				System.Windows.Controls.TextBox textBoxInner=(System.Windows.Controls.TextBox)textBox.FindName("textBox");
+				int FindCharacter(System.Windows.Point point) {
+					return (int)typeof(FrmDictation).GetMethod("FindCharacter",BindingFlags.Static|BindingFlags.NonPublic)!.Invoke(null,new object[] { textBox,point })!;
+				}
+				int index=textBox.Text.IndexOf("carpules",StringComparison.Ordinal);
+				System.Windows.Rect rect=textBoxInner.GetRectFromCharacterIndex(index);
+				System.Windows.Rect rectEnd=textBoxInner.GetRectFromCharacterIndex(textBox.Text.Length);
+				Assert.AreEqual(index,FindCharacter(new System.Windows.Point(rect.Left+2,rect.Top+rect.Height/2)));
+				Assert.AreEqual(-1,FindCharacter(new System.Windows.Point(rectEnd.Right+60,rectEnd.Top+rectEnd.Height/2)));
+				Assert.AreEqual(-1,FindCharacter(new System.Windows.Point(rect.Left,rectEnd.Bottom+40)));
+			});
+		}
+
+		[TestMethod]
+		public void WithoutPassages_OrWhereItMayNotBePlayed_AClickPlaysNothing() {
+			void Check(Action<DictationRig> actionRig,string tooltip) {
+				RunHeard("01-as-dictated",(rig,frmDictation,fakeSoundOutput) => {
+					ClickText(frmDictation,"textTranscript","carpules");
+					Assert.AreEqual(0,fakeSoundOutput.ListPlayed.Count);
+					Assert.AreEqual("",GetHeard(frmDictation,isBelow:false));
+					Assert.AreEqual(tooltip,Find<Button>(frmDictation,"butThird").ToolTipText??"");
+				},x => x.ActionReach=(rig,drafts) => actionRig(rig));
+			}
+			Check(rig => _flow!.Job!.Segments=null,"");
+			Check(rig => _flow!.Job!.Segments!.Reverse(),"");
+			Check(rig => _flow!.Job!.AuthorUserNum=99,DictationFolder.TextNotAuthor);
+			//The file is gone: said, as with Play.
+			RunHeard("01-as-dictated",(rig,frmDictation,fakeSoundOutput) => {
+				Array.ForEach(rig.GetShareFiles(),File.Delete);
+				ClickText(frmDictation,"textTranscript","carpules");
+				Assert.AreEqual(DictationFolder.TextGone,Find<Label>(frmDictation,"labelProblem").Text);
+				StringAssert.EndsWith(GetButtons(frmDictation),"|Play");
+			});
+			//Read while the user went on to something else: it is not played any more, and of two clicks the last counts.
+			RunHeard("01-as-dictated",(rig,frmDictation,fakeSoundOutput) => {
+				rig.IsHeld=true;
+				ClickText(frmDictation,"textTranscript","Composite");
+				ClickText(frmDictation,"textTranscript","tolerated");
+				rig.RunBackground();
+				Assert.AreEqual(4d,GetSeconds(fakeSoundOutput.ListPlayed.Single()));
+				frmDictation.Press("Stop");
+				ClickText(frmDictation,"textTranscript","Composite");
+				frmDictation.Press("Throw Away");
+				rig.RunBackground();
+				Assert.AreEqual(1,fakeSoundOutput.ListPlayed.Count);
+				ClickText(frmDictation,"textTranscript","Composite");
+				Assert.AreEqual(1,fakeSoundOutput.ListPlayed.Count,"A question is asked.");
+			});
+		}
+		#endregion Played from a passage
 
 		[TestMethod]
 		public void SeveralQuotes_AreShownOneAfterAnother() {

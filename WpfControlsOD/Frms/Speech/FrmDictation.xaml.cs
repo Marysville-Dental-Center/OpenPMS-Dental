@@ -3,7 +3,7 @@
 // by the window dictation was started from. The button at the left throws something away and stands alone, so a gloved finger aiming at the default
 // button at the right cannot hit it; it asks first, in this window (no box in front of a recording that goes on). Esc and X close, and ask while a
 // recording is under way. The window's title and texts name the patient; nothing here is logged. What it shows of drafts while the practice has them on
-// (SCRIBE-3) is in FrmDictation.Drafts.cs.
+// (SCRIBE-3) is in FrmDictation.Drafts.cs; Play, and from a place in the text, in FrmDictation.Passages.cs.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -44,6 +44,8 @@ namespace OpenPmsDental {
 		public Func<string> FuncTakeCorrection { get; set; }=() => "";
 		///<summary>For Play; null when this computer plays nothing (tests).</summary>
 		public ICommSoundOutput? SoundOutput { get; set; }
+		///<summary>Which passage is heard goes by it.</summary>
+		public TimeProvider TimeProvider { get; set; }=TimeProvider.System;
 		///<summary>The key, with its Ctrl and Shift, that also stops and sends (Setup > Dictation, This Computer); None for none.</summary>
 		public System.Windows.Forms.Keys KeyDictate { get; set; }
 		///<summary>The window dictation was started from, which owns this one; null for none.</summary>
@@ -108,6 +110,7 @@ namespace OpenPmsDental {
 			_drafts=dictationWindowOptions.Drafts;
 			InitializeComponent();
 			InitializeDrafts();
+			InitializePassages();
 			Load+=FrmDictation_Load;
 			FormClosing+=FrmDictation_FormClosing;
 			FormClosed+=FrmDictation_FormClosed;
@@ -223,6 +226,7 @@ namespace OpenPmsDental {
 				_question=null;//the recording ended meanwhile
 			}
 			DrawText();
+			FollowPassages();
 			SetButtons();
 			bool isQuestion=_question!=null;
 			bool isRecording=_flow.State==DictationFlowState.Recording;
@@ -245,6 +249,7 @@ namespace OpenPmsDental {
 			labelProblem.ColorText=UiTheme.GetColorWpf(isCopied ? EnumUiColor.Text : EnumUiColor.Danger);
 			labelProblem.Visible=problem!="" && !isQuestion;
 			gridPanes.Margin=new Thickness(8,DrawDrafts(isReady),8,problem=="" ? 48 : 88);
+			DrawPassage();
 			DrawSpeaker();
 			labelLength.Visible=!isRecording && _flow.Length>TimeSpan.Zero;
 			labelLength.Text=GetLength();
@@ -336,6 +341,9 @@ namespace OpenPmsDental {
 			if(_flow.State==DictationFlowState.Recording) {
 				DrawTimeAndLevel();
 			}
+			if(_isPlaying) {
+				DrawPassage();
+			}
 			KeepEnabled();
 		}
 		#endregion Drawing
@@ -382,7 +390,7 @@ namespace OpenPmsDental {
 					: new DictationWindowButton { Text="Copy Text",Action=CopyText,IsEnabled=isOn });
 				_listButtons.Add(new DictationWindowButton { Text="Dictate Again",Action=DictateAgain,IsEnabled=isOn });
 				_listButtons.Add(new DictationWindowButton { Text=_isPlaying ? "Stop" : "Play",Action=PlayOrStop,
-					IsEnabled=isOn && (actions & DictationActions.Play)!=0,ToolTip=_flow.PlayRefusal });
+					IsEnabled=isOn && (actions & DictationActions.Play)!=0,ToolTip=_flow.PlayRefusal=="" && IsPlayedFromPassages && !_isPlaying ? DictationTexts.PlayFromPassage : _flow.PlayRefusal });
 				_buttonLeft=new DictationWindowButton { Text="Throw Away",Action=AskThrowAway,IsEnabled=isOn };
 				return;
 			}
@@ -603,42 +611,6 @@ namespace OpenPmsDental {
 			Press(_listButtons.ElementAtOrDefault(0));
 		}
 		#endregion Keys
-
-		#region Playing
-		private void PlayOrStop() {
-			if(_isPlaying) {
-				StopPlaying();
-				Draw();
-				return;
-			}
-			_notice="";
-			_flow.Play(dictationAudio => {
-				if(_isClosing) {
-					return;
-				}
-				string problem=dictationAudio.Problem;
-				if(problem=="" && _options.SoundOutput!=null) {
-					problem=_options.SoundOutput.Play(dictationAudio.Bytes,CommAudioKind.Wav,() => Dispatcher.BeginInvoke(PlayingEnded));
-					_isPlaying=problem=="";
-				}
-				Notice(problem);
-			});
-		}
-
-		private void PlayingEnded() {
-			_isPlaying=false;
-			if(!_isClosing) {
-				Draw();
-			}
-		}
-
-		private void StopPlaying() {
-			if(_isPlaying) {
-				_isPlaying=false;
-				_options.SoundOutput?.Stop();
-			}
-		}
-		#endregion Playing
 
 		#region Closing
 		public void CloseNow() {

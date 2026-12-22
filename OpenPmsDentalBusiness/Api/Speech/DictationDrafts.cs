@@ -74,6 +74,10 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 	public sealed class DictationDraftOptions {
 		public SpeechClient Client { get; }
 		public DictationDraftChoice Choice { get; set; }=new DictationDraftChoice();
+		///<summary>The API fills a template from any dictated note, and answers by place (Feature TemplateAnswers).</summary>
+		public bool HasTemplateAnswers { get; set; }
+		///<summary>What is taken out before sending is named by its kind (Feature PlaceholderKinds).</summary>
+		public bool HasPlaceholderKinds { get; set; }
 		///<summary>The practice's; in the background, as the three below.</summary>
 		public Func<ToothNumberingNomenclature> FuncToothNumbering { get; set; }=() => ToothNumberingNomenclature.Universal;
 		///<summary>An auto note by its number, null when it is gone.</summary>
@@ -230,7 +234,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 				return new List<DictationCheck>();
 			}
 			DictationDraftText dictationDraftText=SlotShown!.Draft!;
-			return dictationDraftText.GetMarked().Select(x => new DictationCheck(x.What,DictationDraftTexts.GetWhy(x.Mark),x))
+			return dictationDraftText.GetMarked().Select(x => new DictationCheck(x.What,DictationDraftTexts.GetWhy(x),x))
 				.Concat(dictationDraftText.Questions.Select(x => new DictationCheck(x,DictationDraftTexts.Question,null))).ToList();
 		}
 
@@ -387,7 +391,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			slot.IsAsked=false;
 			SpeechJob speechJob=_dictationJobFlow.Job!;
 			if(slot.View==DictationView.FilledTemplate) {
-				if(speechJob.Kind!=SpeechClient.KindTemplate) {
+				if(speechJob.Kind!=SpeechClient.KindTemplate && !(_options.HasTemplateAnswers && speechJob.Kind==SpeechClient.KindNote)) {
 					slot.Problem=new DictationDraftProblem(DictationDraftTexts.OldJob,false);
 					slot.State=DictationDraftState.Failed;
 					return;
@@ -427,14 +431,15 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 				DictationDraftRequest dictationDraftRequest;
 				List<Procedure>? listProcedures=null;
 				if(autoNoteNum==0) {
-					dictationDraftRequest=DictationDraftRequest.ForSummary(toothNumbering);
+					dictationDraftRequest=DictationDraftRequest.ForSummary(toothNumbering,_options.HasPlaceholderKinds);
 				}
 				else {
 					AutoNote? autoNote=_options.FuncReadAutoNote(autoNoteNum);
 					if(autoNote==null) {
 						return Fail(DictationDraftTexts.TemplateGone,false);
 					}
-					dictationDraftRequest=DictationDraftRequest.ForTemplate(toothNumbering,AutoNoteTemplate.Build(autoNote));
+					dictationDraftRequest=DictationDraftRequest.ForTemplate(toothNumbering,AutoNoteTemplate.Build(autoNote),_options.HasTemplateAnswers,
+						_options.HasPlaceholderKinds);
 					if(dictationDraftRequest.Prompts.Count==0) {
 						return Fail(DictationDraftTexts.NothingToFill,false);
 					}

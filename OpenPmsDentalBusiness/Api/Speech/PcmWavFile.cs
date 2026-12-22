@@ -199,6 +199,20 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			return samples;
 		}
 
+		///<summary>The sound from start on, as a file of its own; null for a file that does not pass Check, or that ends before it.</summary>
+		public static byte[]? CutFrom(byte[] arrayFile,TimeSpan start) {
+			using MemoryStream memoryStream=new MemoryStream(arrayFile,writable:false);
+			TimeSpan? length=Check(memoryStream,out _);
+			if(length==null || start<TimeSpan.Zero || start>=length) {
+				return null;
+			}
+			int skipped=(int)(start.Ticks/(TimeSpan.TicksPerSecond/SampleRate))*BytesPerSample;
+			byte[] arrayCut=new byte[arrayFile.Length-skipped];
+			GetHeader(arrayCut.Length-HeaderBytes).CopyTo(arrayCut,0);
+			Buffer.BlockCopy(arrayFile,HeaderBytes+skipped,arrayCut,HeaderBytes,arrayCut.Length-HeaderBytes);
+			return arrayCut;
+		}
+
 		public static TimeSpan GetLength(long dataBytes) {
 			return TimeSpan.FromTicks(dataBytes/BytesPerSample*(TimeSpan.TicksPerSecond/SampleRate));//625 ticks a sample, exactly
 		}

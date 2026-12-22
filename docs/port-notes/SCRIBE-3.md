@@ -26,6 +26,8 @@ practice's OpenPMS API does (`NoHqTests`).
 
 ## Choices, and where they differ from the design
 
+With an API that lists the Features `TemplateAnswers` and `PlaceholderKinds`, the first two points and the names in lists are different ([SCRIBE-API](SCRIBE-API.md)); what follows is for one that does not.
+
 - **Notes are dictated as jobs of kind `Template` while drafts are on.** The API makes a template draft only of such a job, and a summary of
   either kind; which the user will want is not known when the recording is sent. A dictation made before drafts were turned on is a `Note`:
   Filled Template then says so, and a summary of it works. With drafts off, jobs are `Note` as before.
@@ -60,7 +62,7 @@ practice's OpenPMS API does (`NoHqTests`).
 
 ## Not in this part
 
-- Play from a quote's place (`Start`): with the passages' times ([scribe-1-dictation.md](../specs/scribe-1-dictation.md), "Not in this package").
+- Play from a quote's words: built since ([SCRIBE-API](SCRIBE-API.md)).
 - Efforts and fast output for each kind are settings of the API, edited in Setup > Dictation, Practice, as its catalog lists them.
 
 ## Tests

@@ -25,9 +25,14 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public const string ReadFirst="This is a draft: read it before you add it.";
 		public const string WithoutChanges="It was made without your changes to the dictated text.";
 		public const string DictatedTitle="As dictated. Click in the draft to see the words it rests on.";
+		///<summary>As DictatedTitle, where the recording can be played from a passage.</summary>
+		public const string DictatedTitleHeard="As dictated. Click in the draft to see and hear the words it rests on.";
 		public const string NotFound="Not found in the dictation: check";
 		public const string Uncertain="The draft is not sure: check";
 		public const string TakenOut="The patient's name or number was taken out before sending: write it in, or take this out";
+		private const string _takenOutKind=" was taken out before sending: write it in, or take this out";
+		///<summary>Of more than one; as long as the other, so that it fits its line.</summary>
+		private const string _takenOutKinds=" were taken out: write them in, or take this out";
 		public const string Question="Question";
 		public const string AskOtherTemplate="Fill another template? Your changes to this one are thrown away.";
 		public const string TemplateGone="This auto note is no longer there. Choose another template."+_useAsDictated;
@@ -100,10 +105,24 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			}
 		}
 
+		///<summary>As the other; of something taken out it says what it was, when the draft does ("A birth date was taken out ...").</summary>
+		public static string GetWhy(DictationDraftSpan dictationDraftSpan) {
+			string kinds=dictationDraftSpan.Mark==DictationMark.TakenOut ? DraftPlaceholders.GetKinds(dictationDraftSpan.What) : "";
+			if(kinds=="") {
+				return GetWhy(dictationDraftSpan.Mark);
+			}
+			return char.ToUpperInvariant(kinds[0])+kinds.Substring(1)+(kinds.Contains(" and ",StringComparison.Ordinal) ? _takenOutKinds : _takenOutKind);
+		}
+
 		///<summary>Of a blank whose answer is not one of the practice's responses: the answer is not used.</summary>
 		public static string GetNotAResponse(string prompt,string answer) {
 			string text=string.Join(" ",answer.Split((char[]?)null,StringSplitOptions.RemoveEmptyEntries));
 			return prompt+": \""+(text.Length<=80 ? text : text.Substring(0,80)+"...")+"\" is not one of its responses, so it was left open.";
+		}
+
+		///<summary>Something was said about a pick list, but not which of its responses.</summary>
+		public static string GetUnclear(string prompt) {
+			return prompt+": what was said about it was not clear, so it was left open.";
 		}
 
 		public static string GetNotUsed(string prompt) {

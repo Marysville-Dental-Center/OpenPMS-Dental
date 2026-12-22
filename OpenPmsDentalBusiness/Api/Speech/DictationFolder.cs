@@ -16,10 +16,19 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 	public sealed class DictationAudio {
 		public byte[] Bytes { get; }
 		public string Problem { get; }
+		///<summary>Where in the recording Bytes begin.</summary>
+		public TimeSpan Start { get; }
 
-		private DictationAudio(byte[] bytes,string problem) {
+		private DictationAudio(byte[] bytes,string problem,TimeSpan start=default) {
 			Bytes=bytes;
 			Problem=problem;
+			Start=start;
+		}
+
+		///<summary>From this place of the recording on; as it is when there is no such place.</summary>
+		public DictationAudio From(TimeSpan start) {
+			byte[]? bytes=Problem!="" || start<=TimeSpan.Zero ? null : PcmWavFile.CutFrom(Bytes,start);
+			return bytes==null ? this : new DictationAudio(bytes,"",start);
 		}
 
 		public static DictationAudio Of(byte[] bytes) {

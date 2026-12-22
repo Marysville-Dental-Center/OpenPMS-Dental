@@ -132,7 +132,7 @@ namespace OpenPmsDental {
 			long userNum=_userNum;
 			DictationTarget dictationTarget=dictationJobFlow.Target;
 			return new DictationDrafts(dictationJobFlow,new DictationDraftOptions(_speechClient!) {
-				Choice=_dictationDraftChoice,
+				Choice=_dictationDraftChoice,HasTemplateAnswers=_speechSetup.HasTemplateAnswers,HasPlaceholderKinds=_speechSetup.HasPlaceholderKinds,
 				FuncToothNumbering=_parts.FuncToothNumbering,
 				FuncReadAutoNote=_parts.FuncReadAutoNote,
 				FuncReadProcedures=() => _parts.FuncReadProcedures(dictationTarget),

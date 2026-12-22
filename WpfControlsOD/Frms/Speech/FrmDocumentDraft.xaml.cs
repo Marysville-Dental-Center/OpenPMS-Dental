@@ -278,7 +278,7 @@ namespace OpenPmsDental {
 				isProblem=true;
 			}
 			else if(hasDraft) {
-				text=DocumentDraftTexts.GetDraftLine(_draft.GetChecks().Count);
+				text=_draft.GetDraftLine();
 			}
 			else {
 				text=_draft.GetWriteProblem();

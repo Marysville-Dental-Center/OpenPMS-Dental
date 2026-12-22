@@ -73,7 +73,7 @@ namespace OpenPmsApi.Tests {
 		public static JsonNode Answer(SpeechDraftRequest speechDraftRequest,string source) {
 			switch(speechDraftRequest.Context!.DocumentType) {
 				case "ClaimNarrative":
-					if(source.Contains("What to change",StringComparison.Ordinal)) {
+					if(speechDraftRequest.Context.Change!=null || source.Contains("What to change",StringComparison.Ordinal)) {
 						return Document(Array.Empty<string>(),DraftKit.Sentence(source,"[patient name]'s tooth 14 lost its mesiolingual cusp to the gum line, with recurrent decay under an old large amalgam. "
 							+"A buildup and a ceramic crown were needed.","mesiolingual cusp broke off to the gum line","recurrent decay under it"));
 					}

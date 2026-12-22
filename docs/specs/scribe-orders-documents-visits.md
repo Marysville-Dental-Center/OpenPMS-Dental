@@ -48,7 +48,7 @@ Nothing is recorded. The user chooses what the document is written from, the pro
   paragraph with its source; the sentences of a paragraph whose words are not found in the sources are marked "Not found in the notes: check" until each is
   confirmed, taken out or written anew. **Write Again**, with one line of what to change.
 - **Names** are put in by the program after the draft comes back: the draft has places for them ("[patient name]", "[doctor]", "[practice]", "[practice phone]"),
-  and the API takes the patient's identifiers out of the sources before they are sent (scribing.md, section 7). What it writes in their place ("[patient]") is
+  and the API takes the patient's identifiers out of the sources before they are sent (scribing.md, section 7). What it writes in their place ("[patient]", or what it was: "[birth date]") is
   never filled in by the program, since it can stand for anyone of that name or for a number: a document with anything left in brackets is not used.
 - **Aftercare is drafted by the model** (owner, 2026-12-21: "Let the AI write it"; not only the practice's own text), for the procedures
   completed at the visit. It does not come from the notes, so the API marks those paragraphs, and the window shows them apart under
@@ -96,16 +96,27 @@ Built: [port note SCRIBE-8](../port-notes/SCRIBE-8.md), with what differs; how-t
 
 ## 4. What the API needs
 
+Specified (`8a4a1db`) and used ([port note SCRIBE-API](../port-notes/SCRIBE-API.md)), each a Feature on `/speech/jobs`; without one the program works as before it.
+
 **Aftercare in a summary:** `SpeechDraftContext.Aftercare` (true for a `PatientSummary` that may have it) and `Aftercare` on a document's
-paragraph (true: general advice, with no quotes and never `Verified`). Feature `Aftercare` on `/speech/jobs`. Specified (`64ebad2`); the program offers Visit Summary once the capabilities list it, and says before that that it needs a newer OpenPMS API.
+paragraph (true: general advice, with no quotes and never `Verified`). Feature `Aftercare` on `/speech/jobs`. The program offers Visit Summary once the capabilities list it, and says before that that it needs a newer OpenPMS API.
 
 **The program's own words in brackets** ("[patient name]", "[doctor]", "[practice]", "[practice phone]") are left as they are by the API's redaction, spelled exactly so; it tells the
 model to use them where it names the patient, the provider or the practice. A document's `Place` has a `DocumentId`, a random number by which a job whose creation got no answer is
 found and thrown away.
 
-**Play from a passage:** `SpeechJob` gains `Segments` (text, start, end), as the transcription service posts them, for the job's reviewers,
-removed when it is closed (a specification change). In the Dictation window a click in the text then plays from that passage. An API without
-it: Play starts at the beginning, as now.
+When it withholds the aftercare, the reason is among the draft's questions, which the window always shows.
+
+**Play from a passage** (Feature `Segments`): `SpeechJob` has `Segments` (text, start, end), as the transcription service posts them, for the job's reviewers,
+removed when it is closed. In the Dictation window a click in the text then plays from that passage, a click in a draft from where its words were said, and the
+passage heard is underlined. An API without it: Play starts at the beginning.
+
+**A template's answers by place** (Feature `TemplateAnswers`): each field names its prompt and the responses chosen by their places in the lists sent, and a prompt that takes several
+is one prompt. A name taken out of a list then hides nothing. The API makes a template's draft of a `Note` too, so a note is dictated as one and what it becomes is chosen after speaking.
+
+**A change to a document** (Feature `DocumentChange`): `Change`, the line typed for Write Again, and `Previous`, the draft it is about, go beside the source text. Nothing in them counts as found in the notes.
+
+**What was taken out, by kind** (Feature `PlaceholderKinds`): `[patient]` for a name, `[birth date]`, `[phone]`, `[email]`, `[address]`, `[number]`. Each is a blank for a person, never filled by the program.
 
 ## 5. Order, tests
 

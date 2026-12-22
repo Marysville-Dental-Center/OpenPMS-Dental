@@ -1,5 +1,6 @@
 // SCRIBE-3 (docs/specs/scribe-structured-entry.md, section 5): the marks over a text in the Dictation window: a tint and a line under the words to
-// check, and a tint over the words looked at now (a text box shows its selection only while it has the keyboard). It lies over the text box, takes no
+// check, a tint over the words looked at now (a text box shows its selection only while it has the keyboard), and a line under the passage of a
+// recording that is heard (SCRIBE-API). It lies over the text box, takes no
 // mouse and changes nothing in the text, so typing, Undo and the spelling stay the text box's own.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
@@ -48,6 +49,15 @@ namespace OpenPmsDental {
 		///<summary>The words looked at now, length 0 for none.</summary>
 		public (int start,int length) Now { get; private set; }
 
+		///<summary>The passage heard now, length 0 for none.</summary>
+		public (int start,int length) Heard { get; private set; }
+
+		public void SetHeard(int start,int length) {
+			Heard=(start,length);
+			_isLayoutAwaited=true;//it may have moved with a text not laid out yet
+			InvalidateVisual();
+		}
+
 		public void SetMarks(IReadOnlyList<(int start,int length)> listMarks) {
 			_listMarks=listMarks;
 			_isLayoutAwaited=true;
@@ -75,6 +85,9 @@ namespace OpenPmsDental {
 					drawingContext.Pop();
 					drawingContext.DrawRectangle(brush,null,new Rect(rect.Left,rect.Bottom-_heightLine,rect.Width,_heightLine));
 				}
+			}
+			foreach(Rect rect in GetRects(Heard.start,Math.Min(Heard.start+Heard.length,_textBox.Text.Length))) {
+				drawingContext.DrawRectangle(UiTheme.GetBrushWpf(EnumUiColor.Accent),null,new Rect(rect.Left,rect.Bottom-_heightLine,rect.Width,_heightLine));
 			}
 		}
 

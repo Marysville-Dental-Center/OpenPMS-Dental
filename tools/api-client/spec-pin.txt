@@ -78,8 +78,11 @@
 # SCRIBE-7 to 64ebad2 with documents written from the chart: aftercare in a visit summary (SpeechDraftContext.Aftercare, SpeechDraftUnit.Aftercare;
 # Feature Aftercare), a job's Segments and a template's answers by place (Features Segments and TemplateAnswers), which the program does not use yet
 # (docs/specs/scribe-orders-documents-visits.md, section 4).
+# SCRIBE-API to 8a4a1db with a change asked of a document draft (SpeechDraftContext.Change and Previous; Feature DocumentChange), what was taken out
+# written by its kind (Placeholders; Feature PlaceholderKinds; 59afdf9, 3f50d5a), a recorded visit's two waits as settings (7ab4cfd, the catalog's) and the
+# program's own words in brackets in a document's source (8a4a1db, a description); the program now uses all five Features (docs/port-notes/SCRIBE-API.md).
 # Move the pin to the first tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
-commit=64ebad21b0e20c8782e407e3e002594baba2d3b8
+commit=8a4a1dba157750b6fd95a4c3001904445d4cb005
 version=1.0.0-draft
-bundle-sha256=c028cd86b9fcbac78e3a8f3a8bcdaef9a3f012e3eb0407a31c34bbe6c13ec14f
+bundle-sha256=29b7d4131f0706a0d50a12c678a1ff626f3c6eabbf60621833e2a3072135f260

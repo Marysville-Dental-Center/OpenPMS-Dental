@@ -32,7 +32,8 @@ Owner, 2026-11-26: "add some scribing features with OSS voice-to-text local mode
   [port note](port-notes/SCRIBE-5b.md)), summaries and filled note templates (SCRIBE-3, [port note](port-notes/SCRIBE-3.md)), and claim narratives, referral letters and
   visit summaries (SCRIBE-7, [port note](port-notes/SCRIBE-7.md)) are built, and so are observations on the tooth chart by voice (SCRIBE-2,
   [port note](port-notes/SCRIBE-2b.md)) and recorded visits (SCRIBE-8, [port note](port-notes/SCRIBE-8.md)); treatment is designed ([design](specs/scribe-structured-entry.md)),
-  and its logic is built, without its window ([treatment](port-notes/SCRIBE-4.md)).
+  and its logic is built, without its window ([treatment](port-notes/SCRIBE-4.md)). The API's later Features are used where it lists them: play from a passage, any
+  note filled into a template, Write Again as a change to the draft ([port note](port-notes/SCRIBE-API.md)).
 - **SCRIBE-0 done (2026-11-29):** Whisper.net with its Vulkan and CPU runtimes, the program's speech layer and the benchmark
   ([report](reports/2026-11-29-scribe-benchmark.md)): large-v3 q5_0 recommended as the default. The packages and the layer,
   which no screen used, were removed on 2026-12-21; the benchmark's tool is in `scribe-speech-to-text`.

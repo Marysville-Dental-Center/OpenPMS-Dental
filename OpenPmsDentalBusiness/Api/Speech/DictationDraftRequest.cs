@@ -1,8 +1,8 @@
 // SCRIBE-3 (docs/specs/scribe-structured-entry.md, section 5; scribing.md, section 7): what a draft is asked with. It takes no patient, procedure or
 // transcript: every word sent is the practice's own (the tooth numbering, the auto note's prompts and their responses), in the auto note's order, so the
 // same template is the same text each time and the provider's cache serves it. The API adds the job's transcript itself, the patient's identifiers taken
-// out. A prompt that takes several responses is sent as one prompt for each, answered Yes, since the API's options allow one answer; so each has its own
-// words in the dictation. What a prompt sent means is kept here (DictationDraftPrompt), for the answer.
+// out. What a prompt sent means is kept here (DictationDraftPrompt), for the answer. A prompt that takes several responses is sent as one that takes several,
+// to an API that answers by place (Feature TemplateAnswers; docs/port-notes/SCRIBE-API.md); to an older one as a prompt for each response, answered Yes.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -18,11 +18,14 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public AutoNoteBlank Blank { get; }
 		///<summary>The options sent and the practice's response each stands for; empty for a text prompt.</summary>
 		public IReadOnlyList<KeyValuePair<string,string>> Options { get; }
+		///<summary>More than one of Options can be the answer.</summary>
+		public bool IsSeveral { get; }
 
-		public DictationDraftPrompt(string name,AutoNoteBlank autoNoteBlank,IReadOnlyList<KeyValuePair<string,string>> listOptions) {
+		public DictationDraftPrompt(string name,AutoNoteBlank autoNoteBlank,IReadOnlyList<KeyValuePair<string,string>> listOptions,bool isSeveral=false) {
 			Name=name;
 			Blank=autoNoteBlank;
 			Options=listOptions;
+			IsSeveral=isSeveral;
 		}
 	}
 
@@ -51,10 +54,13 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public IReadOnlyList<DictationDraftPrompt> Prompts { get; }
 		///<summary>What a treatment's draft chose from; null for the other kinds.</summary>
 		public TreatmentDraftLists? TreatmentLists { get; }
+		///<summary>The answers name Prompts and their Options by their places (Feature TemplateAnswers); else by their texts.</summary>
+		public bool IsByPlace { get; }
 
 		private DictationDraftRequest(string kind,SpeechDraftContext speechDraftContext,AutoNoteTemplate? autoNoteTemplate,
-			IReadOnlyList<DictationDraftPrompt> listPrompts,TreatmentDraftLists? treatmentDraftLists=null)
+			IReadOnlyList<DictationDraftPrompt> listPrompts,TreatmentDraftLists? treatmentDraftLists=null,bool isByPlace=false)
 		{
+			IsByPlace=isByPlace;
 			Kind=kind;
 			Context=speechDraftContext;
 			Template=autoNoteTemplate;
@@ -62,9 +68,10 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			TreatmentLists=treatmentDraftLists;
 		}
 
-		public static DictationDraftRequest ForSummary(ToothNumberingNomenclature toothNumbering) {
-			return new DictationDraftRequest(KindSummary,new SpeechDraftContext { ToothNumbering=GetNumbering(toothNumbering) },null,
-				Array.Empty<DictationDraftPrompt>());
+		///<summary>hasPlaceholderKinds: Feature PlaceholderKinds.</summary>
+		public static DictationDraftRequest ForSummary(ToothNumberingNomenclature toothNumbering,bool hasPlaceholderKinds=false) {
+			return new DictationDraftRequest(KindSummary,new SpeechDraftContext { ToothNumbering=GetNumbering(toothNumbering),
+				Placeholders=hasPlaceholderKinds ? DraftPlaceholders.Kinds : null },null,Array.Empty<DictationDraftPrompt>());
 		}
 
 		///<summary>A dictated treatment: of KindCompleteProcedure when it was started from a planned procedure. Read with DictationDraftReader.ReadTreatment.</summary>
@@ -80,8 +87,10 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		}
 
 		///<summary>A blank with more responses than the API takes, or one there is no room for, is not sent: it stays open in the note. The auto note's own
-		///blanks come before those its responses bring in.</summary>
-		public static DictationDraftRequest ForTemplate(ToothNumberingNomenclature toothNumbering,AutoNoteTemplate autoNoteTemplate) {
+		///blanks come before those its responses bring in. hasTemplateAnswers and hasPlaceholderKinds: the API's Features.</summary>
+		public static DictationDraftRequest ForTemplate(ToothNumberingNomenclature toothNumbering,AutoNoteTemplate autoNoteTemplate,bool hasTemplateAnswers=false,
+			bool hasPlaceholderKinds=false)
+		{
 			List<DictationDraftPrompt> listPrompts=new List<DictationDraftPrompt>();
 			HashSet<string> hashSetNames=new HashSet<string>(StringComparer.Ordinal);
 			foreach(AutoNoteBlank autoNoteBlank in autoNoteTemplate.Blanks) {
@@ -89,7 +98,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 					&& x.ParentOption==autoNoteBlank.ParentOption)>1;
 				string question=GetQuestion(autoNoteBlank,isRepeated);
 				List<string> listResponses=autoNoteBlank.Options.Where(x => CleanLine(x)!="").Distinct(StringComparer.Ordinal).ToList();
-				bool isMulti=autoNoteBlank.Kind==AutoNoteBlankKind.MultiResponse;
+				bool isMulti=autoNoteBlank.Kind==AutoNoteBlankKind.MultiResponse && !hasTemplateAnswers;//a prompt for each response
 				if(autoNoteBlank.Kind!=AutoNoteBlankKind.Text && listResponses.Count==0) {
 					continue;//there is nothing to choose
 				}
@@ -97,7 +106,8 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 					continue;
 				}
 				if(!isMulti) {
-					listPrompts.Add(new DictationDraftPrompt(MakeUnique(question,"",hashSetNames),autoNoteBlank,GetOptions(listResponses)));
+					listPrompts.Add(new DictationDraftPrompt(MakeUnique(question,"",hashSetNames),autoNoteBlank,GetOptions(listResponses),
+						autoNoteBlank.Kind==AutoNoteBlankKind.MultiResponse));
 					continue;
 				}
 				foreach(string response in listResponses) {
@@ -106,9 +116,10 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 				}
 			}
 			SpeechDraftContext speechDraftContext=new SpeechDraftContext { ToothNumbering=GetNumbering(toothNumbering),
+				Placeholders=hasPlaceholderKinds ? DraftPlaceholders.Kinds : null,
 				TemplatePrompts=listPrompts.Select(x => new SpeechDraftContextTemplatePromptsItem { Name=x.Name,
-					Options=x.Options.Count==0 ? null : x.Options.Select(y => y.Key).ToList() }).ToList() };
-			return new DictationDraftRequest(KindTemplate,speechDraftContext,autoNoteTemplate,listPrompts);
+					Options=x.Options.Count==0 ? null : x.Options.Select(y => y.Key).ToList(),Several=x.IsSeveral ? true : (bool?)null }).ToList() };
+			return new DictationDraftRequest(KindTemplate,speechDraftContext,autoNoteTemplate,listPrompts,isByPlace:hasTemplateAnswers);
 		}
 
 		///<summary>What the model reads of a blank: its name and what it asks; the response that brought it in, when one did; and, for a prompt the note has

@@ -39,8 +39,8 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		private static readonly Regex _regexSignatureWord=new Regex(@"^(?:\p{Lu}[\p{L}\p{N}'\u2019.-]*|de|der|den|van|von|la|di|del|da|the|and|at|of|your|doctor|dentist|provider|hygienist|practice|office|team|staff|&)$",
 			RegexOptions.CultureInvariant);
 
-		///<summary>documentRequestText: what the draft was written from. isAftercareAsked: general aftercare may be in it. Throws InvalidDataException for one
-		///that is no document or has nothing in it.</summary>
+		///<summary>documentRequestText: what the draft was written from. isAftercareAsked: general aftercare may be in it. Main has no words when the draft only
+		///asks: its questions say why. Throws InvalidDataException for one that is no document or has nothing in it.</summary>
 		public static DocumentDraftTextParts Read(SpeechDraft speechDraft,DocumentKind documentKind,DocumentRequestText documentRequestText,DocumentNames documentNames,
 			bool isAftercareAsked)
 		{
@@ -83,7 +83,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			if(documentKind==DocumentKind.ReferralLetter) {
 				TakeOffGreeting(listMain,documentNames);
 			}
-			if(listMain.Count==0) {
+			if(listMain.Count==0 && listQuestions.Count==0) {
 				throw new InvalidDataException("nothing in it");
 			}
 			if(isAftercareLeftOut) {
@@ -122,8 +122,8 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 				return false;
 			}
 			string after=text.Substring(match.Length);
-			foreach(string name in DocumentNames.Tokens.Concat(new[] { documentNames.DoctorName,documentNames.PracticeName,documentNames.PracticePhone,DictationDraftReader.Placeholder })
-				.Where(x => x!="").OrderByDescending(x => x.Length))
+			foreach(string name in DocumentNames.Tokens.Concat(new[] { documentNames.DoctorName,documentNames.PracticeName,documentNames.PracticePhone })
+				.Concat(DraftPlaceholders.All).Where(x => x!="").OrderByDescending(x => x.Length))
 			{
 				after=after.Replace(name," ",StringComparison.OrdinalIgnoreCase);
 			}

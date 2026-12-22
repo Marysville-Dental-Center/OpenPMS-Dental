@@ -9,8 +9,8 @@ It needs drafts turned on for the practice ([Set up dictation](set-up-dictation.
 2. On the left, click in **Use** to leave something out. Press **Write**.
 3. Read the draft and correct it. Click a sentence to see the words it rests on. What is not in the notes is marked and listed under **To Check**: select it and press **Confirm** if it is
    right, or take it out.
-4. **[patient]** stands for a name or number that was taken out before the text left the practice: the patient's, but also that of anyone of the same name, such as a parent. Write in who or
-   what it is, or take it out. The letter cannot be used while anything in brackets is left.
+4. **[patient]** stands for a name or number that was taken out before the text left the practice: the patient's, but also that of anyone of the same name, such as a parent. **[birth date]** or
+   **[phone]** say what was taken out. Write in who or what it is, or take it out. The letter cannot be used while anything in brackets is left.
 
    ![The Referral Letter window with a draft and the words a paragraph rests on](../screenshots/howto-referral-letter.png)
 

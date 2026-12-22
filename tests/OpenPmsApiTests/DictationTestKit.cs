@@ -12,6 +12,7 @@ using CodeBase;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Comm;
 using OpenPmsDentalBusiness.Api.Speech;
 
 namespace OpenPmsApi.Tests {
@@ -130,6 +131,24 @@ namespace OpenPmsApi.Tests {
 
 		public void Dispose() {
 			IsDisposed=true;
+		}
+	}
+
+	///<summary>What would be heard. A test says when the sound ends.</summary>
+	public sealed class FakeSoundOutput:ICommSoundOutput {
+		public List<byte[]> ListPlayed { get; }=new List<byte[]>();
+		public Action ActionEnded { get; private set; }=() => { };
+		public int CountStopped { get; private set; }
+		public string Problem { get; set; }="";
+
+		public string Play(byte[] bytes,CommAudioKind commAudioKind,Action actionEnded) {
+			ListPlayed.Add(bytes);
+			ActionEnded=actionEnded;
+			return Problem;
+		}
+
+		public void Stop() {
+			CountStopped++;
 		}
 	}
 

@@ -159,6 +159,12 @@ namespace OpenPmsApi.Tests {
 					wait(rig,flow);
 					rig.Recorder.LetFileGo();
 				} },
+				new WindowState { Name="31-ready-heard-from-a-passage",Buttons="Add to Note|Dictate Again|Stop",ButtonLeft="Throw Away",ActionReach=(rig,flow) => {
+					wait(rig,flow);
+					rig.Fake.Transcribe(flow.Job!.JobNum,TextShort,TextShort.Split(". ").Select((x,i) => (x,i*4m,i*4m+3)));
+					rig.Events.Send("speech.job.transcribed",flow.Job.JobNum);
+				},ActionOptions=x => x.SoundOutput=new FakeSoundOutput(),ActionShown=x => DictationDraftWindowGallery.ClickText(x,"textTranscript",
+					TextShort.IndexOf("rubber dam",StringComparison.Ordinal)) },
 				new WindowState { Name="19-failed-nothing-heard",Buttons="Dictate Again",ButtonLeft="Throw Away",ActionReach=(rig,flow) => fail(rig,flow,"no_speech") },
 				new WindowState { Name="20-failed-computer",Buttons="Retry",ButtonLeft="Throw Away",ActionReach=(rig,flow) => fail(rig,flow,"engine_error") },
 				new WindowState { Name="21-not-sent",Buttons="Retry",ButtonLeft="Throw Away",ActionReach=(rig,flow) => {

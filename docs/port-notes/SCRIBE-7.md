@@ -38,8 +38,8 @@ The first seven rows are in `OpenPmsDentalBusiness/Api/Speech/`, without a windo
   is written in or taken out.
 - **A line typed for Write Again and the draft before it** have the provider, the practice, its telephone and the patient's whole name turned back into those four, and any other name of
   the patient into `[patient]`.
-- **Write Again** has no field in the API: the line, and the draft before it, go at the end of the source text under their own headings. Words found only there do not make a
-  paragraph "found in the notes".
+- **Write Again** sends the line and the draft before it beside the source text ([SCRIBE-API](SCRIBE-API.md)). To an API without Feature `DocumentChange` they go at the end of the source text under their own
+  headings. Words found only there do not make a paragraph "found in the notes".
 - **A letter's greeting and signature** are taken off the draft: the practice's letter prints its own. A signature is a closing with nothing after it but names and titles: "Thank you, and
   please send us your report" stays.
 - **Marks are by sentence.** The API says of a paragraph whether it is found in the notes; each of its sentences then has the mark, and an edit touches the sentence edited alone. "Not
@@ -79,11 +79,10 @@ Changed after a review of the package, each with a test (`DocumentReviewTests`):
 `Aftercare`; medicines, doses and times as above; no medicine in Use This Next Time; marks by sentence, and nothing used with a word in brackets; a window for each visit; Copy Text and the
 claim's Save; signatures; a creation without an answer. What Show first sends by itself: [SCRIBE-3](SCRIBE-3.md).
 
-`DocumentChange`, `PlaceholderKinds`, `TemplateAnswers` and `Segments` are not used yet; the program is right without them.
+The API's Features `DocumentChange` and `PlaceholderKinds` are used since [SCRIBE-API](SCRIBE-API.md); the program is right without them.
 
 ## Not in this part
 
-- `Segments` and `TemplateAnswers`, which the pin brings with it: the Dictation window's.
 - Prescriptions of the visit are not among a summary's sources.
 
 ## Tests

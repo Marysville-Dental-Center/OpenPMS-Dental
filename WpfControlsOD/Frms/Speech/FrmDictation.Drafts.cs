@@ -46,6 +46,8 @@ namespace OpenPmsDental {
 			{
 				frameworkElement.Visibility=Visibility.Collapsed;
 			}
+			_dictationMarkLayer=new DictationMarkLayer(textTranscript.textBox);
+			gridPanes.Children.Add(_dictationMarkLayer);
 			if(_drafts==null) {
 				return;
 			}
@@ -54,7 +56,6 @@ namespace OpenPmsDental {
 			comboShow.Items.Add("Summary",DictationView.Summary);
 			comboShow.Items.Add("Filled Template",DictationView.FilledTemplate);
 			comboShow.SelectionChangeCommitted+=comboShow_SelectionChangeCommitted;
-			labelDictated.Text=DictationDraftTexts.DictatedTitle;
 			gridChecks.BeginUpdate();
 			gridChecks.Columns.Add(new GridColumn("What",300) { IsWidthDynamic=true });
 			gridChecks.Columns.Add(new GridColumn("Why",230));
@@ -69,8 +70,6 @@ namespace OpenPmsDental {
 			};
 			textTranscript.TextChanged+=textTranscript_TextChanged;
 			textTranscript.textBox.SelectionChanged+=textTranscript_SelectionChanged;
-			_dictationMarkLayer=new DictationMarkLayer(textTranscript.textBox);
-			gridPanes.Children.Add(_dictationMarkLayer);
 			_dictationMarkLayerWords=new DictationMarkLayer(textDictated.textBox) { Margin=textDictated.Margin };
 			System.Windows.Controls.Grid.SetRow(_dictationMarkLayerWords,2);
 			gridPanes.Children.Add(_dictationMarkLayerWords);
@@ -154,6 +153,7 @@ namespace OpenPmsDental {
 			textTranscript.ReadOnly=IsDictatedInstead;
 			textDictated.Visible=isDraft;
 			labelDictated.Visible=isDraft;
+			labelDictated.Text=IsPlayedFromPassages ? DictationDraftTexts.DictatedTitleHeard : DictationDraftTexts.DictatedTitle;
 			if(isDraft && textDictated.Text!=_drafts.TextTranscribed) {
 				textDictated.Text=_drafts.TextTranscribed;
 			}

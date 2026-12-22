@@ -31,7 +31,8 @@ namespace OpenPmsDental {
 			SpeechClient speechClient=_speechClient;
 			DictationOutbox dictationOutbox=_outbox;
 			return new DocumentDraftOptions(documentKind,speechClient,patNum) {
-				HasAftercare=_speechSetup?.HasAftercare??false,
+				HasAftercare=_speechSetup?.HasAftercare??false,HasDocumentChange=_speechSetup?.HasDocumentChange??false,
+				HasPlaceholderKinds=_speechSetup?.HasPlaceholderKinds??false,
 				ActionCloseJob=(jobNum,isUsed) => _parts.ActionBackground(() => CloseDocumentJob(speechClient,dictationOutbox,jobNum,isUsed)),
 				ActionCloseUnanswered=documentId => CloseUnanswered(speechClient,dictationOutbox,documentId),
 				ActionBackground=_parts.ActionBackground,ActionInvoke=_parts.ActionInvoke,ActionLog=_parts.ActionLog,

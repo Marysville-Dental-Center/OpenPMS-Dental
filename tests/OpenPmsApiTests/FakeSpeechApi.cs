@@ -6,7 +6,8 @@
 // kind Document has no recording, but its source text, and is Ready at once (64ebad2; Feature Aftercare when HasAftercare). SCRIBE-8: a
 // patient's answers on recording a visit, the newest first (409 consent_text_changed), and what a job of a recorded visit needs (409 ambient_off,
 // no_consent; 422 not_an_ambient_appointment, no_such_appointment, too_long). Served by FakeApiServer for /speech/ but for the review
-// assistants, which FakeSettingsApi has. In memory, synthetic data only.
+// assistants, which FakeSettingsApi has. SCRIBE-API: the other Features of 8a4a1db (TemplateAnswers, Segments, DocumentChange, PlaceholderKinds), each of
+// which a test can take away: what the program then sends of it is refused, as an older API does. In memory, synthetic data only.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -47,6 +48,12 @@ namespace OpenPmsApi.Tests {
 		public bool AreDraftsOn { get; set; }=true;
 		///<summary>SCRIBE-7: Feature Aftercare; without it a draft's Aftercare is refused as unknown.</summary>
 		public bool HasAftercare { get; set; }=true;
+		///<summary>SCRIBE-API: Feature TemplateAnswers; without it Several is refused as unknown, and a Note is filled into no template.</summary>
+		public bool HasTemplateAnswers { get; set; }=true;
+		///<summary>SCRIBE-API: Feature Segments; without it Transcribe's passages are not kept.</summary>
+		public bool HasSegments { get; set; }=true;
+		public bool HasDocumentChange { get; set; }=true;
+		public bool HasPlaceholderKinds { get; set; }=true;
 		///<summary>What the language model answers: the Content for a request, given the transcript.</summary>
 		public Func<SpeechDraftRequest,string,JsonNode> FuncDraft { get; set; }=(x,y) => new JsonObject();
 		///<summary>What createSpeechDraft refuses with (status and code), "" for nothing.</summary>
@@ -135,6 +142,13 @@ namespace OpenPmsApi.Tests {
 				if(HasAftercare) {
 					resourceJobs.Features.Add("Aftercare");
 				}
+				foreach((bool isServed,string feature) in new[] { (HasTemplateAnswers,"TemplateAnswers"),(HasSegments,"Segments"),(HasDocumentChange,"DocumentChange"),
+					(HasPlaceholderKinds,"PlaceholderKinds") })
+				{
+					if(isServed) {
+						resourceJobs.Features.Add(feature);
+					}
+				}
 				systemPart.Resources.Add(new SystemPartResourcesItem { Path="/speech/transcriber",Since="1.0",Operations=new List<string> { "getSpeechTranscriber" },
 					Features=new List<string> { "TranscriberState" } });
 				systemPart.Resources.Add(new SystemPartResourcesItem { Path="/speech/devices",Since="1.0",
@@ -152,11 +166,14 @@ namespace OpenPmsApi.Tests {
 			}
 		}
 
-		public void Transcribe(long jobNum,string text) {
+		///<summary>passages: what was said in one go, and when, as the transcription service posts it; null for none.</summary>
+		public void Transcribe(long jobNum,string text,IEnumerable<(string text,decimal start,decimal end)>? passages=null) {
 			lock(_lock) {
 				SpeechJob speechJob=ListJobs.First(x => x.JobNum==jobNum);
 				speechJob.State="Ready";
 				speechJob.Transcript=text;
+				speechJob.Segments=!HasSegments || passages==null ? null
+					: passages.Select(x => new SpeechJobSegmentsItem { Text=x.text,Start=x.start,End=x.end }).ToList();
 			}
 		}
 
@@ -277,6 +294,7 @@ namespace OpenPmsApi.Tests {
 		private static (int,string,string,string,bool,bool) Close(SpeechJob speechJob,string state) {
 			speechJob.State=state;
 			speechJob.Transcript=null;
+			speechJob.Segments=null;
 			speechJob.Drafts=null;
 			speechJob.DateTimeClosed=DateTimeOffset.UtcNow;
 			return FakeApiServer.Json(200,speechJob);
@@ -296,6 +314,19 @@ namespace OpenPmsApi.Tests {
 			if(speechDraftRequest.Context?.Aftercare!=null && (!HasAftercare || speechDraftRequest.Context.DocumentType!="PatientSummary")) {
 				return Problem(400,"unknown","not a list drafts choose from","Context.Aftercare");
 			}
+			SpeechDraftContext context=speechDraftRequest.Context??new SpeechDraftContext();
+			if(listPrompts.Any(x => x.Several!=null) && (!HasTemplateAnswers || listPrompts.Any(x => x.Several==true && !(x.Options?.Count>0)))) {
+				return Problem(400,"invalid","Several","Context.TemplatePrompts");
+			}
+			if(context.Placeholders!=null && (!HasPlaceholderKinds || (context.Placeholders!="Kinds" && context.Placeholders!="Patient"))) {
+				return Problem(400,"unknown","not a list drafts choose from","Context.Placeholders");
+			}
+			if((context.Change!=null || context.Previous!=null) && (!HasDocumentChange || speechDraftRequest.Kind!="Document")) {
+				return Problem(400,"not_allowed","only a document draft is changed","Context.Change");
+			}
+			if(context.Change?.Length>500 || context.Previous?.Length>20000) {
+				return Problem(422,"context_too_large","The lists sent are larger than drafts take");
+			}
 			if(speechDraftRequest.Kind=="Document" && speechDraftRequest.Context?.DocumentType==null) {
 				return Problem(400,"required","the kind of document","Context.DocumentType");
 			}
@@ -303,7 +334,8 @@ namespace OpenPmsApi.Tests {
 				return Problem(409,"wrong_state","Only a job ready for review takes a draft");
 			}
 			if(speechDraftRequest.Kind=="Summary" ? speechJob.Kind!="Note" && speechJob.Kind!="Template" && speechJob.Kind!="Ambient"
-				: speechDraftRequest.Kind=="AmbientNote" ? speechJob.Kind!="Ambient" : speechDraftRequest.Kind!=speechJob.Kind)
+				: speechDraftRequest.Kind=="AmbientNote" ? speechJob.Kind!="Ambient" : speechDraftRequest.Kind!=speechJob.Kind
+				&& !(HasTemplateAnswers && speechDraftRequest.Kind=="Template" && speechJob.Kind=="Note"))
 			{
 				return Problem(409,"no_draft_for_kind","This job does not take a draft of this kind");
 			}
@@ -405,6 +437,7 @@ namespace OpenPmsApi.Tests {
 			foreach(SpeechJob speechJob in listAll.Skip(offset).Take(limit)) {
 				SpeechJob speechJobListed=JsonSerializer.Deserialize<SpeechJob>(JsonSerializer.Serialize(speechJob,ApiJson.Options),ApiJson.Options)!;
 				speechJobListed.Transcript=null;//left out of lists
+				speechJobListed.Segments=null;
 				speechJobListed.Drafts=null;
 				speechJobList.Items.Add(speechJobListed);
 			}
