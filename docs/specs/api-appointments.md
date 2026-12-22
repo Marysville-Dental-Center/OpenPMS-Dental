@@ -1,6 +1,6 @@
 # M-D: appointments and schedule through the OpenPMS API (inventory and design)
 
-Status (2026-12-22): inventory and design from the code, nothing built. The bugs of section 9 are being fixed in the program (owner, 2026-12-22: "fix all bugs as you find them"), and the API builds the fixed behaviour. The questions of section 10 are open.
+Status (2026-12-22): inventory and design from the code, nothing built. Each bug of section 9 is fixed once (owner, 2026-12-22: "avoid fixing bugs twice, but they do need to be fixed in the end"): in the program ([port note BUGS-APPTS](../port-notes/BUGS-APPTS.md)) or in the API, as its entry says. The API builds the fixed behaviour of all of them. The questions of section 10 are open. Line numbers are those of the reading, before the fixes.
 
 Read on 2026-12-22 from the program's source on `main`, the specification `fdd89c4` and the service `f506c03`. Track of
 [api-migration.md](api-migration.md). Everything below was read in the code; what was not is marked "not verified".
@@ -18,7 +18,7 @@ Windows without a folder are in `OpenPmsDental/Forms` (`Form...`) or `WpfControl
 - 97 operations are specified for these tables; the service serves 15 (11 reads; 4 appointment writes: update, confirm, arrive, note). 39 operations are missing from the specification.
 - Hard: (1) Edit Appointment's OK, which writes the appointment, its procedures, other appointments, and **syncs again when it closes**; (2) moving, breaking and dropping
   from the pinboard, which ask up to nine questions in the middle of their writes; (3) Set Complete, shared with procedures, estimates, recalls, inventory and group notes.
-- The program checks before it writes only in part: several refusals come after a write (section 9). The API makes every check and every question first.
+- The program checked before it wrote only in part; the refusals that came after a write are fixed (section 9). The API makes every check and every question first.
 - Build order: labs, rules, types, views, operatories (generic, no ties); schedules and blockouts (own rules, no ties); the small appointment writes (confirm, priority, resize,
   fields, order); then move, unschedule, delete, planned; then break, complete and Edit Appointment's save together with M-B.
 - The service's existing appointment writes were made for online booking and differ from the program in 14 points (section 5.4). They must not be routed to as they are.
@@ -193,7 +193,7 @@ those of every appointment that overlaps, then this one's. Refused when an enabl
 
 | Check | Where | Rule | Words |
 |---|---|---|---|
-| Overlap in the operatory | `TryAdjustAppointment_HasOverlap` (Appts:4054); skipped when `ApptsAllowOverlap` | every appointment of the operatory that day, but this one and UnschedList (**Broken, complete and patient notes count**); start or end inside, or covering | drag and drop: "Appointment overlaps existing appointment or blockout." The search for another operatory never finds one (section 9, 8): refuse |
+| Overlap in the operatory | `TryAdjustAppointment_HasOverlap` (Appts:4054); skipped when `ApptsAllowOverlap` | every appointment of the operatory that day, but this one and UnschedList (**Broken, complete and patient notes count**); start or end inside, or covering | drag and drop: "Appointment overlaps existing appointment or blockout." Another operatory is never found: refuse (section 9, 8) |
 | Blockouts | `GetBlockoutsOverlappingNoSchedule` (Appts:4296); **also when overlaps are allowed** | a blockout of the operatory and day that overlaps and whose type has `NS` in `ItemValue`; or, when the appointment type lists `BlockoutTypes`, any overlapping blockout of another type | with overlaps allowed: "Appointment cannot be scheduled on a blockout marked as 'Block appointment scheduling'." or "Appointment type cannot be scheduled on this blockout."; else the overlap's words |
 | New appointment by double click | `Panel`:882 | a 5 minute appointment there would sit on an `NS` blockout | "Appointment cannot be created on a blockout marked as 'Block appointment scheduling'" |
 | Start on a blockout after a save | `CanScheduleAppointmentTypeOnBlockoutType` (CAppt:3940) | the start is inside such a blockout | "Appointment type cannot be scheduled on this blockout.  Moving appointment to pinboard." and it becomes UnschedList |
@@ -289,7 +289,8 @@ descriptions of all appointments from six months ago on.
 1. Moved elsewhere (3.6). 2. Status newly UnschedList: `AppointmentMove`. 3. "Please select a provider." 4. Two days. 5. The release's own values (SREL, API client).
 6. The type's required procedures (`CheckRequiredProcsAttached`, AppointmentTypes.cs:210): "Appointment Type "<name>" must contain at least one of the following procedures:\r\n..." or
    "... requires the following procedures:\r\n...\r\n\r\nThe following procedures are missing from this appointment:\r\n...".
-7. `ApptsRequireProc`, new or had procedures, none selected, not a patient note: "At least one procedure must be attached to the appointment."
+7. `ApptsRequireProc`, none selected, the appointment was not a patient note, and it is new, or had procedures when it opened, or stays Scheduled or Planned (`ApptEditRules.IsProcMissing`):
+   "At least one procedure must be attached to the appointment."
 8. Becoming or staying Complete with a procedure not complete: `ProcComplCreate` dated `AptDateTime`, per code and fee (lock dates).
 9. Procedures taken from other appointments (`ProcsAttachedToOtherAptsHelper` Appts:5436). With `ApptsRequireProc`, an appointment left with none is deleted: Q `PROMPT_ListAptsToDelete` ("One
    or more procedures are attached to another appointment.\r\nAll selected procedures will be detached from the other appointment which will result in its deletion.\r\nContinue?") and
@@ -311,7 +312,8 @@ descriptions of all appointments from six months ago on.
 22. Completed procedures whose provider would differ (`ProcedureL.DoRemoveCompletedProcs`, S): three messages or Q "... Change the provider on the completed procedure(s) to match the provider
     on the appointment?"
 23. Broken chosen with a broken procedure set up, or UnschedList with `BrokenApptRequiredOnMove`: missed or cancelled, and where it goes next (4.5). The API needs these answers in the request.
-24. **After the save, at closing**, Scheduled: insurance or discount frequency Q ("This appointment will cause frequency conflicts for the following procedures..."). In the API: before.
+24. Scheduled, `InsChecksFrequency`: insurance or discount frequency Q ("This appointment will cause frequency conflicts for the following procedures..."). Asked after check 19, before
+    anything is saved; No keeps the window open and changes nothing.
 
 **Writes, in order**:
 1. `appointment` inserted, or updated (all fields of the window; `ProcDescript`, `ProcsColored` from the selection). History, signals, alert (3.2).
@@ -339,8 +341,9 @@ descriptions of all appointments from six months ago on.
 Cancel of an existing one: no write but signal BillingList and `Recalls.Synch`; refused while a type's required codes are missing, or while a Complete appointment has treatment
 planned procedures attached ("Detach treatment planned procedures or click OK in the appointment edit window to set them complete.").
 
-**Remove procedures** (`butDeleteProc_Click` 787): M-B's delete, with this area's part: planned appointments left empty deleted (`ApptsRequireProc`, `AppointmentDelete`), one call
-(section 5, `deleteProceduresFromAppointment`, S).
+**Remove procedures** (`butDeleteProc_Click` 787): M-B's delete, with this area's part: after the procedures are deleted, the planned appointments that really have none left are deleted
+(`ApptsRequireProc`, `AppointmentDelete`), not one that kept a procedure because it was not selected or could not be deleted, nor the one being edited; log `AppointmentEdit` "All procedures
+(<ProcDescript>) were moved off of a planned appointment, resulting in its deletion." with the description it had before. One call (section 5, `deleteProceduresFromAppointment`, S).
 
 ### 4.2 New appointments
 
@@ -350,20 +353,21 @@ planned procedures attached ("Detach treatment planned procedures or click OK in
 | Other Appointments, New (Other:447) | Edit Appointment (inserts at OK); an unscheduled one reused: `AppointmentMove` "<ProcDescript>, from A, to B" + move summary, `Update` (Scheduled, spot's provider), per visit; prospective or not ("... by making an appointment from the Other Appointments window.") | `saveAppointmentEdit` with `PlaceAt` |
 | Patient note (Other:363) | `Insert` PtNote; Edit | `createAppointment` + `saveAppointmentEdit` |
 | Recall, Recall Family (Other:202, 284; ApptL:19) | per patient: appointment UnschedList with the recall's pattern, plans, hygienist = the patient's second provider; its procedures (TP, fee, diagnosis, site, CPOE) and estimates; description. On a double click: Scheduled at the spot, per visit, `AppointmentCreate` "<AptDateTime>" + create summary, S12, HIE, `Recalls.Synch` | **createRecallAppointment** (S). "No special type recall is due."; "Recall has already been scheduled for <date>" |
-| Planned appointment (ApptL:419) | restricted, merged, Archived or Deceased checks; `Insert` Planned (`AptDateTime` today, `ItemOrderPlanned` = place); Edit; then, no hygienist and all codes hygiene and the patient has a second provider: `ProvNum` = it (section 9, 3); `patient.PlannedIsDone`=0 | **createPlannedAppointment** + `saveAppointmentEdit` |
+| Planned appointment (ApptL:419) | restricted, merged, Archived or Deceased checks; `Insert` Planned (`AptDateTime` today, `ItemOrderPlanned` = place); Edit; then, no hygienist and all codes hygiene and the patient has a second provider: `ProvHyg` = it, on the appointment as the window saved it (`SetPlannedHygienist`); `patient.PlannedIsDone`=0 | **createPlannedAppointment** + `saveAppointmentEdit` |
 | Checks after a save (3.6) | blockout for its type: UnschedList and pinned; start covered: the same; too long: shorter | part of the save: answered as `Placement` (`Kept`, `Unscheduled`, `Shortened`) with the message |
 
 ### 4.3 Drag on the schedule (Panel:1270 to 1340, `MoveAppointment` CAppt:4057, `TryMoveAppointment` Appts:4348): **moveAppointment**
 
 **Checks**: gone, "Selected appointment no longer exists."; `AppointmentMove`, Complete also `AppointmentCompleteEdit`; restriction; Q "Move Appointment?" (not for notes; the program's, before the
 call); Complete to another day, "Not allowed to move completed appointments to a different day."; two days; double booking; other day with `BrokenApptRequiredOnMove` and Scheduled: missed or
-cancelled first (4.5 with that code), then it moves; term dates; blockout and overlap; frequency Q; Prospective Q in and out ("Patient's status will change from Prospective to
-Patient."); Q "Reset Confirmation Status?" when the time changed, the status is not the first, and the new day is not today; specialty.
+cancelled (asked here, broken after the last refusal); term dates; blockout and overlap; frequency Q; specialty. A refusal or a No up to here changes nothing, not the procedures either.
+Then Prospective Q in and out ("Patient's status will change from Prospective to Patient."), and Q "Reset Confirmation Status?" when the time changed, the status is not the first, and the new
+day is not today: these two choose, they do not stop the move.
 Questions before: arrive early, a message ("Ask patient to arrive n minutes early at t.") when the patient has `AskToArriveEarly`, else Q with the old difference; new provider Q by
 `ApptModuleProviderPrompt` (0 to 3: ask, default yes or no; or never ask, change or not) when the spot's provider or hygienist differs, then Q "Change length for new provider?" when
 the pattern would differ, with `AppointmentResize` and not time locked.
 
-**Writes**: (broken first when required); `patient.PatStatus` + recalls + `PatientEdit` "Patient's status changed from A to B by moving the patient appointment to|from a prospective operatory.";
+**Writes**: (broken first when required, 4.5, with its **old** date and time in every text); `patient.PatStatus` + recalls + `PatientEdit` "Patient's status changed from A to B by moving the patient appointment to|from a prospective operatory.";
 `appointment` (time, operatory, provider, hygienist, `IsHygiene`, pattern, asked to arrive, Broken becomes Scheduled when time or operatory changed, clinic = the operatory's else the
 patient's, `Confirmed`); per visit (S); `ApptConfirmStatusEdit` "Appointment confirmation status changed from A to Bfrom the appointment module." (the missing space is the program's:
 write it with the space); procedures follow (S, unless Complete) with the fee Q asked once; `AppointmentMove` "<ProcDescript> from A, to B" + move summary, for a Complete one
@@ -375,7 +379,7 @@ then, operatory changed and still no: the operatory's.
 
 As 4.3 with these differences: planned needs `AppointmentCreate`; no "Move Appointment?", no confirmation Q (`Confirmed` is always reset to the first status, except planned, which
 copies); asked to arrive: the patient's minutes, else none; `IsHygiene` false takes the operatory's; UnschedList or Broken becomes Scheduled; new patient and another date:
-`patient.DateFirstVisit` = the date shown unless a procedure is complete (`SetDateFirstVisit` situation 4; written **first** today: write it with the rest).
+`patient.DateFirstVisit` = the date it is dropped on unless a procedure is complete (`SetDateFirstVisit` situation 4), written after the appointment; specialty is checked before the Prospective Q.
 Log: a new appointment (it was UnschedList with no date): `AppointmentCreate` "<AptDateTime>, <ProcDescript>" + create summary; else `AppointmentMove` "<ProcDescript>, from A, to B" + move summary;
 confirmation changed: "Appointment confirmation status automatically changed from A to B from the appointment module."; SIU S12 (new, or from the unscheduled list) or S13; HIE.
 **Planned** (`SchedulePlannedApt` Appts:4602): a copy of the row, `NextAptNum` = the planned one, Scheduled, time, operatory, the choices above; its fields as shown on the pinboard; S12; HIE;
@@ -390,8 +394,10 @@ Complete: `AppointmentCompleteEdit`; "Patient Notes cannot be broken."; `BrokenA
 (unscheduled, pinboard, appointment book, or delete instead); else Q "Break appointment?"; `ApptPreventChangesToCompleted` ("... break the appointment ...").
 Writes: 1. `AptStatus` Broken (history Changed, or none for D9986 and D9987). 2. `AppointmentEdit` "<ProcDescript>, <AptDateTime>, Broken from the Appts module." + change summary. 3. SIU S15, HIE.
 4. History Missed (D9986) or Cancelled (D9987). 5. **S** the broken procedure: complete today, note "Appt BROKEN for <ProcDescript> ddd <AptDateTime>", the fee of the patient's schedule (PPO: the
-larger of that and the provider's; D9986 with `TpPrePayIsNonRefundable`: the prepayments on the visit's procedures), estimates; a window (FormProcBroken) lets staff change date, fee, notes,
-provider, clinic, or cancel it. 6. `BrokenApptAdjustment`: an adjustment (window; M-J). 7. `BrokenApptCommLog`: a commlog "Appt BROKEN for ..." (window; M-I). 8. Prepayment transfers (M-J).
+larger of that and the provider's; D9986 with `TpPrePayIsNonRefundable`: what is left of the prepayments on the visit's procedures, when there is any), estimates; a window (FormProcBroken) lets staff change date, fee, notes,
+provider, clinic, or cancel it. 6. `BrokenApptAdjustment`: an adjustment (window; M-J). 7. `BrokenApptCommLog`: a commlog "Appt BROKEN for ..." (window; M-I). 8. Prepayment transfers (M-J; `BrokenApptPrepayments`), up to the fee staff saved, one prepayment after the other (by `ProcNum`, then `SplitNum`): a payment of 0 with
+two splits moves what is used to the broken procedure; what is left of **that** prepayment goes to `PrepaymentUnearnedType` in a payment of its own; its split leaves the procedure. Prepayments the
+fee did not need stay on their procedures. Not prepayments: splits on completed procedures, splits of a payment plan, and money given back (a negative split is taken off the procedure's first ones).
 9. Automation ApptBreak; `Recalls.SynchScheduledApptFull`. 10. Unscheduled or pinboard: 4.6's checks, then its writes.
 **In one call:** steps 1 to 5 and 8 to 10 with what the windows gathered: `BrokenProcedure` (date, fee, provider, clinic, notes) or none. The program shows the windows **before** the call and
 sends their values; 6 and 7 follow as their areas' own saves until those have moved.
@@ -406,7 +412,7 @@ cannot be sent to the Unscheduled List."); recall Q (4.1, 11); Q "Send Appointme
 
 | Caller | Permission | Before | Log, then 3.4 |
 |---|---|---|---|
-| Module (CAppt:1085) | `AppointmentDelete`; Complete: `AppointmentCompleteDelete`; `ApptPreventChangesToCompleted` | Q "Delete Appointment?"; note Q "Save appointment note in CommLog?..." then commlog "Deleted Appointment & saved note: <ProcDescript>: <note>"; `BrokenApptRequiredOnMove`; S17, HIE | same permission "<ProcDescript>, <AptDateTime>, Deleted"; a note: `AppointmentEdit` "..., NOTE Deleted", commlog "Deleted Patient NOTE from schedule, saved copy: " |
+| Module (CAppt:1085) | `AppointmentDelete`; Complete: `AppointmentCompleteDelete`; `ApptPreventChangesToCompleted` | Q "Delete Appointment?"; note Q "Save appointment note in CommLog?..." then commlog "Deleted Appointment & saved note: <ProcDescript>: <note>"; S17, HIE. `BrokenApptRequiredOnMove` is asked, and broken, right after the first Q, before the note, the log and S17 | same permission "<ProcDescript>, <AptDateTime>, Deleted"; a note: `AppointmentEdit` "..., NOTE Deleted", commlog "Deleted Patient NOTE from schedule, saved copy: " |
 | Edit Appointment (Edit:2190) | the same (buttons disabled) | the same, commlog "Deleted Appt. & saved note: "; S17 only when a message was sent for it | "Delete for date/time: <AptDateTime>" |
 | Unscheduled List (FormUnsched:181) | `AppointmentEdit` | Q several; note Q "One or more appointments have notes.  Save appointment notes in CommLogs?" | `AppointmentEdit` "Appointment deleted from the Unscheduled list." |
 | Pinboard clear, program closing | none | only a row still UnschedList with no date | closing: 3.3 |
@@ -422,7 +428,8 @@ Delete selected (Q "Delete planned appointment(s)?"): **deletePlannedAppointment
 
 `ApptConfirmStatusEdit`; status unhidden in ApptConfirmed. Writes 3.2 `SetConfirmed`, then, when it changed, `ApptConfirmStatusEdit` "Appointment confirmation status [automatically ]changed from A to
 B <where>." with where: "from the appointment module" (list, text), "from the confirmation list" (status; "automatically" for texts). E-mails from the list set the status with **no**
-entry, and the list's own status change uses `Update`: no stamp, no group note (section 9, 9). In the API all go through one rule; `Source` picks the words.
+entry, and the list's own status change uses `Update`: no stamp, no group note (section 9, 9). In the API all go through one rule; `Source` picks the words. A message marks only the
+appointments it names, and none when it was not sent.
 
 ### 4.9 Small saves
 
@@ -482,7 +489,8 @@ No entry of its own today (only the empty one at closing): the API logs `Schedul
 
 **Blockout, Add and Edit** (FormScheduleBlockEdit:103): **createBlockout**, **updateBlockout**. "Please select at least one operatory first.", "Incorrect time format". Overlap: refused with "Blockouts
 not allowed to overlap." unless `ReplaceExistingBlockout` is on **and** the type is `NS`; then Q "Creating this blockout will cause blockouts to overlap. Continuing will delete the
-existing blockout(s). Continue?" and the delete permissions (3.7). Writes: the replaced ones deleted, the block, its links, the log.
+existing blockout(s). Continue?" and the delete permissions (3.7). The times are checked before the overlap (`Validate`, 3.7). Writes (`SaveBlockout`): the replaced ones deleted, the block, its links,
+the log. An edit keeps the operatories its window does not list (another clinic's, hidden ones): the program sends them along.
 
 **Paste one, Copy, Cut, Delete** (CAppt:2464, 2383, 2397, 2432): `createBlockout` with `Source` `Paste` ("This Blockout would go past midnight."; the overlap rule above), **logBlockoutCopied** (Copy only
 logs), **deleteBlockout** with `Source` `Cut` or `Delete`. A `DC` type can be neither cut nor copied. "Blockout not found."
@@ -497,8 +505,8 @@ block deleted when that was its last. Answers `Count` and `CountSkipped`: "n blo
 
 **Copy a day or week of a view** (`CopyBlockouts` Scheds:166; the window's Paste and Repeat): **copyBlockouts**. The operatories of the appointment view; never a `DC` type; only kinds the user may; a week
 starts Monday and ends 4 or 6 days on. "You must check 'Include Weekends' if you would like to paste into weekends."; the same date once is refused as for hours. Replace clears the target range first and
-needs `BlockoutDelete` (or `BlockoutsFlagged`). Not replacing, the first overlap stops with "A blockout overlaps with an existing blockout. Could not paste the blockout on <date> <time>" after inserting the
-ones before it: the API refuses with the same words and inserts none (section 9, 12). Log, one entry per kind pasted: "Blockouts for operatories A, B copied from <date> [through <date>] and pasted to
+needs `BlockoutDelete` (or `BlockoutsFlagged`). Not replacing, the first overlap stops with "A blockout overlaps with an existing blockout. Could not paste the blockout on <date> <time>" and none is
+inserted. Log, one entry per kind pasted: "Blockouts for operatories A, B copied from <date> [through <date>] and pasted to
 <date>" (repeated: "and pasted from <date> until <date>"); replacing also `BlockoutDelete` with the same text + " (existing blockouts replaced)".
 
 ### 4.13 Setup lists
@@ -510,12 +518,13 @@ yes), `createAppointmentRule`, `updateAppointmentRule`, `deleteAppointmentRule`,
 ### 4.14 Operatories
 
 **replaceOperatories** (whole list; a key left out is refused, not deleted). **mergeOperatories** (FormOperatories:158, Ops:326, 346): `Setup`; two or more; the list saved first; the
-appointments of all of them, for all time, with status Scheduled, Complete, Broken or PtNote; `ApptsAllowOverlap` off and one from a merged operatory overlapping any other: "Cannot merge
+appointments of all of them, for all time, with status Scheduled, Complete, Broken, PtNote or PtNoteCompleted; `ApptsAllowOverlap` off and one from a merged operatory overlapping any other: "Cannot merge
 operatories due to appointment conflicts...." (the list opens); Q "Would you like to move n appointments from their current operatories to X?\r\n\r\nYou cannot undo this!"; `Op` changed (no history,
 one signal each); the merged ones hidden; `Setup` "The following operatories and all of their appointments were merged into the X operatory; A, B". Schedules, blockouts and views are not moved.
 **updateOperatoryAppointmentProviders** (FormOperatoryEdit:88, CAppt:4026): `Setup` and `AppointmentEdit`; the operatory unchanged since saved; clinic allowed; Q the long warning; `Setup`
 "Update Provs on Future Appts tool run on operatory X."; term dates of every provider scheduled or default there; then every appointment there from today on, not UnschedList: provider and
-hygienist of its spot (a missing hygienist clears it), `IsHygiene`, procedures follow; no length change, no overlap check, and no question in the API (section 9, 24); `AppointmentEdit` "Appointment on <AptDateTime> provider
+hygienist of its spot (a missing hygienist clears it), `IsHygiene`, procedures follow; no length change, no overlap check, no question and no specialty check; one whose provider or hygienist has an earlier term date is skipped and counted: "Done, except n appointment(s) that could not be updated. ..."
+(the API answers the keys skipped); `AppointmentEdit` "Appointment on <AptDateTime> provider
 changed and hygienist changed" + move summary, only when one changed. Runs on the server as one job with progress.
 
 ### 4.15 Labs
@@ -682,38 +691,79 @@ the session's last known state first.
 
 ## 9. Bugs found
 
+Each has one of three ends. "**Fixed**": in the program, tested there; the API does the same. "**Fixed in the API**, not in the program": minor and only in saving code the API's operation
+replaces; the program keeps it until the area moves, and the entry says what the API does. "**Not a bug**": none here.
+
 1. Edit Appointment asks the insurance frequency question **after** it saved (Edit:2890): "No" keeps the window open, and Cancel then leaves the save in the database, log entry included.
    The same for "At least one procedure must be attached to the appointment." on an appointment that had none (Edit:2796, after the save at 2780).
+   **Fixed**: both come before anything is saved (4.1, 7 and 24), from OK, Pin and every save that closes the window. The question is no longer asked on Cancel, which saves nothing (No kept
+   the window open there too).
 2. A drag that is refused or cancelled still moves the procedures: `contrApptPanel_ApptMoved` (CAppt:451 to 466) goes on after `MoveAppointment` returned without saving, and
-   `SetProvidersInAppointment` writes the refused date, provider and clinic to the treatment planned procedures.
+   `SetProvidersInAppointment` writes the refused date, provider and clinic to the treatment planned procedures. **Fixed**: a refused or cancelled drag writes nothing, and the schedule is read again.
 3. `CreatePlannedAppt` (ApptL:470) sets `ProvNum` to the patient's second provider where its comment, and the test before it, mean the hygienist (`ProvHyg`); it also overwrites the provider
-   chosen in the window.
+   chosen in the window. **Fixed**: `Appointments.SetPlannedHygienist` sets `ProvHyg` on the appointment as the window saved it, when it has no hygienist and all its procedures are hygiene.
 4. Deleting from the module logs "Deleted", saves the note as a commlog and sends S17 **before** the question that can stop the delete (`DoApptBreakRequired`, CAppt:1177).
+   **Fixed**: missed or cancelled is asked right after "Delete Appointment?"; S15 (broken) goes out before S17 (deleted).
 5. The entries of a broken or unscheduled **complete** appointment go under `AppointmentEdit` and `AppointmentMove`: the test for Complete runs after the status was changed (ApptL:73, 321).
+   **Fixed in the API**, not in the program: `breakAppointment` and `unscheduleAppointment` (and 4.1, 11) choose the permission of the entry by the status the appointment had **before** the write:
+   Complete, `AppointmentCompleteEdit`; else `AppointmentEdit` for a break and `AppointmentMove` for an unschedule. The texts stay.
 6. A procedure moved between appointments: the entry on the **old** appointment gives the old date twice, "from appointment on A to appointment on A" (Procs:4694 to 4697 and 4711 to 4713).
+   **Fixed in the API**, not in the program: `saveAppointmentEdit` writes the same text on both appointments, "Procedure <abbr> moved from appointment on <old date> to appointment on <new date and time>"
+   (planned: "moved from planned appointment created on <old date> to planned appointment created on <new date>"); each entry has its own appointment's `FKey` and stamp.
 7. `Appointments.Delete(list)` clears `NextAptNum` for the wrong keys and only in a mixed list (Appts:3855): planned appointments deleted through it stay named by scheduled ones.
-8. `TryAdjustAppointment` tests the same operatory for every operatory it tries (Appts:4036, 4044), so it never finds a free one. The refusal is what staff know: keep it, drop the search.
+   **Fixed**: every appointment that named a deleted planned one has `NextAptNum`=0, as the single delete does.
+8. `TryAdjustAppointment` tests the same operatory for every operatory it tries (Appts:4036, 4044), so it never finds a free one. **Fixed in the API**, not in the program: `moveAppointment` tests
+   the operatory asked for and refuses with "Appointment overlaps existing appointment or blockout."; it never looks for another one and never changes `Op`. What staff see is the same.
 9. A status set from the Confirmation List does not stamp arrival, seating or dismissal and makes no group note (FormConfirmList:335 uses `Update`); its e-mails change the status with no
-   log entry (:879).
+   log entry (:879). **Fixed in the API**, not in the program: `confirmAppointments` with `Source` the list's e-mail writes, for each appointment whose status changed, `ApptConfirmStatusEdit`
+   "Appointment confirmation status automatically changed from A to B from the confirmation list." on the **appointment's** patient (the entry for texts uses the message's patient, the guarantor when
+   families are grouped: the API uses the appointment's there too). The stamps and the group note for a status set in the list: as question 3 of section 10 is answered.
 10. Double booking is tested against the provider **before** the move (Panel:1335, CAppt:1499 run before the new operatory's provider is taken), and only against appointments on screen.
-11. Combining operatories leaves completed patient notes (status 8) in the hidden operatory, where nothing shows them (Ops:339).
-12. Copying blockouts stops at the first overlap with part of them inserted and no log entry (Scheds:223).
+    **Fixed in the API**, not in the program: `moveAppointment` tests the provider the appointment gets, against that provider's whole day, once question 2 of section 10 is answered yes; until then
+    it tests what the program tests. The window's own test goes when the area moves.
+11. Combining operatories leaves completed patient notes (status 8) in the hidden operatory, where nothing shows them (Ops:339). **Fixed**: they move with the other appointments, and count for the
+    overlap check as patient notes do.
+12. Copying blockouts stops at the first overlap with part of them inserted and no log entry (Scheds:223). **Fixed**: it stops with the same words and inserts none.
 13. Editing a blockout deletes the overlapping ones before the new times are validated (FormScheduleBlockEdit:149, then `Validate`): a stop before the start removes them and saves nothing.
-14. Editing a blockout signals only its new operatories (Scheds:649): workstations showing only the old one keep it. `BlockoutMove` works around it.
+    **Fixed**: the times are checked first, before the overlap question; Edit Blockout and Paste save through `Schedules.SaveBlockout`, which checks again before it deletes.
+14. Editing a blockout signals only its new operatories (Scheds:649): workstations showing only the old one keep it. `BlockoutMove` works around it. **Fixed in the API**, not in the program:
+    `updateBlockout` writes, after the block and its links, the Schedules signals (3.7) of the block as it was and as it is: one per operatory of either, for each of the two dated today.
 15. The Edit Day window logs "Schedule Added" and "Schedule Removed" when the row changes on screen (FormScheduleDayEdit:427, 595), also when the window is cancelled; edited hours, notes and
-    holidays are not logged; closing Schedule logs an entry with no text.
-16. Removing procedures in Edit Appointment deletes **every** planned appointment of the selected procedures when only one of them would be empty (Edit:893, 899).
-17. A resize shortened by a blockout is logged with the length before it was shortened (Panel:1229, 1235 to 1247).
-18. A recall appointment by double click refused for the specialty (Other:231) stays in the unscheduled list with its procedures and the clicked date.
+    holidays are not logged; closing Schedule logs an entry with no text. **Fixed in the API**, not in the program: `saveScheduleDay` writes `Schedules` entries from what it really saved: "Schedule Added
+    for <names> on <date>", "Schedule Removed for <names> on <date>", "Schedule Changed for <names> on <date>" (hours, operatories or note), providers and employees apart, each name once; and
+    "Practice Note" or "Holiday" "Added|Changed|Removed on <date>" (with " for clinic <name>" when it has one), never the note's text. `clearSchedules` writes its own (4.12). Nothing is written for a
+    cancelled window or with empty text: the program's lines in Edit Day, Schedule and the module (CAppt:1899) are removed when the area moves.
+16. Removing procedures in Edit Appointment deletes **every** planned appointment of the selected procedures when only one of them would be empty (Edit:893, 899). **Fixed**: 4.1, Remove procedures.
+17. A resize shortened by a blockout is logged with the length before it was shortened (Panel:1229, 1235 to 1247). **Fixed in the API**, not in the program: `resizeAppointment` writes the change
+    summary from the pattern it saved ("Length: 60 min → 40 min"), and answers that pattern.
+18. A recall appointment by double click refused for the specialty (Other:231) stays in the unscheduled list with its procedures and the clicked date. **Fixed**: the specialty is checked before the
+    appointment is made.
 19. The drop from the pinboard sets the patient's `DateFirstVisit` before its checks (CAppt:1474), so a refused drop changes it; the patient's Prospective status too (before the specialty check).
-20. Automation SetApptType always adds the type's procedures, also when the appointment has them (Automations.cs:266 passes an empty list).
-21. Deleting a laboratory leaves its `labturnaround` rows (Laboratories.cs:94).
-22. Database Maintenance `ProviderHiddenOnAppointmentView` appends its DELETE to the SELECT without a separator (DBM:9611): it fails when a view would be left empty.
-23. Breaking an appointment with several prepayments moves "the rest" of **all** of them for each one (ApptL:244 to 263): the unallocated transfer is too large with two or more. M-J should confirm.
+    **Fixed**: both after the last refusal, on a drag too for the status; and the date is the day the appointment is dropped on (in the week view it was the day selected in the calendar).
+20. Automation SetApptType always adds the type's procedures, also when the appointment has them (Automations.cs:266 passes an empty list). **Fixed**: it adds only those missing, and the
+    appointment's description names them (it was not redone).
+21. Deleting a laboratory leaves its `labturnaround` rows (Laboratories.cs:94). **Fixed in the API**, not in the program: `deleteLaboratory` refuses when a case uses it, else deletes its
+    `labturnaround` rows and then the laboratory, in one transaction.
+22. Database Maintenance `ProviderHiddenOnAppointmentView` appends its DELETE to the SELECT without a separator (DBM:9611): it fails when a view would be left empty. **Fixed**: the view is deleted.
+23. Breaking an appointment with several prepayments moves "the rest" of **all** of them for each one (ApptL:244 to 263): the unallocated transfer is too large with two or more.
+    **Fixed**: what is left is worked out for each prepayment by itself (`BrokenApptPrepayments`, 4.5, 8). The patient's total never changed and does not; nothing is moved twice.
 24. The Update Provs tool can stop at each appointment with a question: the specialty warning, and the discount plan frequency check, which lacks the "not in the tool" test the insurance one has
-    (CAppt:4232 against 4210). A refusal there skips that appointment, and the tool still says "Done".
+    (CAppt:4232 against 4210). A refusal there skips that appointment, and the tool still says "Done". **Fixed**: 4.14.
 
-All but 8 are candidates for a recorded fix in the API; 5, 6, 14, 17, 19, 21 and 22 need no decision.
+Found while fixing:
+
+25. A drag to another day with `BrokenApptRequiredOnMove` breaks the appointment before the checks that can still refuse the move: refused, it stayed broken on its old day, with its S15 sent. And the
+    entry, the broken procedure's note, the commlog and S15 gave the **new** date and time. **Fixed**: broken after the last refusal, with the date and time it is moved away from.
+26. Edit Blockout lists only the operatories of the clinic, and only visible ones; saving removed the blockout from every other operatory it was in. **Fixed**: those are kept.
+27. Confirmation List: when an e-mail or a text could not be sent, its appointments were marked with the next message that was sent; a text also marked again the appointments of every text before
+    it (their arrival, seating or dismissal stamped again, when the status has one). **Fixed**: each message marks its own appointments, and none when it was not sent. An appointment deleted since
+    the list was filled is passed over, where the window stopped with an error.
+28. Breaking as missed counted as prepayments also the payments on completed procedures of the visit, the splits of a payment plan (which are not moved, but were taken off the fee) and prepayments
+    already given back. **Fixed** with 23.
+29. A blockout replaced by Edit Blockout or Paste is deleted with no log entry (a drag logs it). **Fixed in the API**, not in the program: `createBlockout` and `updateBlockout` write, for each blockout
+    replaced, "Blockout of type <type> deleted from operatory|operatories <names> on <date> for <start> - <stop>" under its delete permission (3.7), before the block's own entry.
+30. The entry for a confirmation status reset by a drag lacks a space: "to Bfrom the appointment module." (Appts:4517). **Fixed in the API**, not in the program: `moveAppointment` writes "to B from the
+    appointment module."
 
 ## 10. Questions for the owner
 
