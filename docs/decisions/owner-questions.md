@@ -3469,3 +3469,8 @@ will be put into the note. Each on it's own line." Asked as cards; design: [auto
 - **When it is filled:** "When complete (Recommended)": when the auto note is composed, with the attached procedures already complete;
   when none is complete yet, the prompt stays in the note and fills itself when they are set complete; a code's default note can carry it
   too (not only when composed).
+
+## Dictation's windows approved (2026-12-21)
+
+After the link to the gallery G-SCRIBE-1 (Dictate in the notes, the Dictation window in its states, Dictations, Setup > Dictation), asked
+"Do you approve the pictures", the owner: "yes". The pictures shown are rows of approved.tsv; the states not shown there are not.
