@@ -170,18 +170,49 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
-		public void DiskFull_DictateAgain() {
+		public void DiskFull_WhatWasSaidCanBeSent_OrDictatedAgain() {
 			using DictationRig rig=new DictationRig();
 			DictationJobFlow flow=rig.MakeFlow();
 			flow.Start("");
 			rig.Recorder.EndEarly(DictationRecorderEnd.WriteFailed);
-			Assert.AreEqual(DictationTexts.WriteFailed,flow.StatusText);
-			Assert.AreEqual(DictationActions.ThrowAway|DictationActions.DictateAgain,flow.Actions);
+			Assert.AreEqual(DictationFlowState.Interrupted,flow.State);
+			Assert.AreEqual(DictationTexts.CutShort,flow.StatusText);
+			Assert.AreEqual(DictationActions.Send|DictationActions.DictateAgain|DictationActions.ThrowAway,flow.Actions);
 			flow.DictateAgain("");
 			Assert.AreEqual(DictationFlowState.Recording,flow.State);
+			Assert.AreEqual(1,rig.GetOutboxFiles().Count(x => x.EndsWith(".wav",StringComparison.Ordinal)),"The one cut short is thrown away.");
+			rig.Recorder.EndEarly(DictationRecorderEnd.DeviceLost);
+			Assert.AreEqual(DictationTexts.Disconnected,flow.StatusText,"The next one ends for its own reason.");
+			Assert.AreEqual(DictationActions.Send|DictationActions.ThrowAway,flow.Actions);
+			flow.Cancel();
+			Assert.AreEqual(0,rig.GetOutboxFiles().Length);
+		}
+
+		[TestMethod]
+		public void DiskFull_AsTheRecordingIsStopped_AsksBeforeItsBeginningIsSent() {
+			using DictationRig rig=new DictationRig();
+			DictationJobFlow flow=rig.MakeFlow();
+			flow.Start("");
 			rig.Recorder.EndOfStop=DictationRecorderEnd.WriteFailed;
 			flow.StopAndSend();
-			Assert.AreEqual(DictationFlowState.Failed,flow.State);
+			Assert.AreEqual(DictationFlowState.Interrupted,flow.State);
+			Assert.AreEqual(DictationTexts.CutShort,flow.StatusText);
+			Assert.AreEqual(0,rig.Fake.ListJobs.Count,"Nothing is sent without being asked.");
+			flow.StopAndSend();
+			Assert.AreEqual(DictationFlowState.Waiting,flow.State);
+			Assert.AreEqual(1,rig.Fake.ListJobs.Count);
+			Assert.AreEqual(0,rig.GetOutboxFiles().Length);
+		}
+
+		[TestMethod]
+		public void DiskFull_BeforeAnythingWasSaid_DictateAgain() {
+			using DictationRig rig=new DictationRig();
+			DictationJobFlow flow=rig.MakeFlow();
+			flow.Start("");
+			rig.Recorder.Elapsed=TimeSpan.Zero;
+			rig.Recorder.EndEarly(DictationRecorderEnd.WriteFailed);
+			Assert.AreEqual(DictationTexts.WriteFailed,flow.StatusText);
+			Assert.AreEqual(DictationActions.ThrowAway|DictationActions.DictateAgain,flow.Actions);
 			flow.Close();
 			Assert.AreEqual(0,rig.GetOutboxFiles().Length,"Nothing in it could be sent.");
 		}

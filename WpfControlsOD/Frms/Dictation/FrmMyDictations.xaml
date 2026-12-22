@@ -1,0 +1,21 @@
+<local:FrmODBase x:Class="OpenPmsDental.FrmMyDictations"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:local="clr-namespace:OpenPmsDental"
+             xmlns:ui="clr-namespace:WpfControls.UI"
+             mc:Ignorable="d"
+             Width="900" Height="440"
+             Text="Dictations">
+	<Grid>
+		<ui:Label x:Name="labelShow" Width="36" Height="23" Margin="8,8,0,0" Text="Show" VAlign="Center" />
+		<ui:ComboBox x:Name="comboShow" Width="220" Height="23" Margin="48,8,0,0" />
+		<ui:Label x:Name="labelMessage" HorizontalAlignment="Stretch" Height="23" Margin="280,8,8,0" Text="(set at run time)" VAlign="Center" />
+		<ui:Grid x:Name="gridMain" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="8,39,8,40" Title="Waiting to Be Reviewed" />
+		<ui:Button x:Name="butThrowAway" VerticalAlignment="Bottom" Width="90" Height="24" Margin="8,0,0,8" Text="Throw _Away" Click="butThrowAway_Click" />
+		<ui:Button x:Name="butRetry" HorizontalAlignment="Right" VerticalAlignment="Bottom" Width="75" Height="24" Margin="0,0,180,8" Text="_Retry" Click="butRetry_Click" />
+		<ui:Button x:Name="butCopyText" HorizontalAlignment="Right" VerticalAlignment="Bottom" Width="80" Height="24" Margin="0,0,94,8" Text="_Copy Text" Click="butCopyText_Click" />
+		<ui:Button x:Name="butOpen" HorizontalAlignment="Right" VerticalAlignment="Bottom" Width="80" Height="24" Margin="0,0,8,8" Text="_Open" IsPrimary="True" Click="butOpen_Click" />
+	</Grid>
+</local:FrmODBase>

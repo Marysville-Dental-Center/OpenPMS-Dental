@@ -43,6 +43,11 @@ namespace OpenPmsDental {
 			get { return _isListening; }
 		}
 
+		///<summary>Every device's presses are asked for (Setup > Dictation learns a button), not the practice's devices alone.</summary>
+		public bool IsEveryDevice {
+			get { return _hashSetDeviceKeys==null; }
+		}
+
 		///<summary>The handle of this class's own window, zero before anything was asked for.</summary>
 		public IntPtr Handle {
 			get { return _rawInputWindow.Handle; }

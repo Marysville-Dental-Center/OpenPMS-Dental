@@ -17,7 +17,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		///<summary>The microphone is being opened (a second or more for a Bluetooth one); or a job or recording is read.</summary>
 		Opening,
 		Recording,
-		///<summary>The microphone was disconnected: send what was recorded, or throw it away.</summary>
+		///<summary>The microphone was disconnected, or the disk is full: send what was recorded, or throw it away.</summary>
 		Interrupted,
 		Sending,
 		Waiting,
@@ -54,7 +54,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		DictateAgain=128,
 		ThrowAway=256,
 		Retry=512,
-		///<summary>Send what a disconnected microphone recorded.</summary>
+		///<summary>Send what was recorded before the microphone was disconnected or the disk was full.</summary>
 		Send=1024,
 	}
 
@@ -170,6 +170,8 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		private string _statusDrawn="";
 		private bool _isDisposed;
 		private bool _isStarting;
+		///<summary>Interrupted by a full disk, not by the microphone.</summary>
+		private bool _isCutShort;
 		///<summary>Which piece of background work the state waits for: an answer to an earlier one is not applied.</summary>
 		private int _ticket;
 
@@ -229,7 +231,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 					case DictationFlowState.Recording:
 						return GetRecordingText();
 					case DictationFlowState.Interrupted:
-						return DictationTexts.Disconnected;
+						return _isCutShort ? DictationTexts.CutShort : DictationTexts.Disconnected;
 					case DictationFlowState.Sending:
 						return DictationTexts.Saving;
 					case DictationFlowState.Waiting:
@@ -267,7 +269,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 					case DictationFlowState.Recording:
 						return (IsPaused ? DictationActions.Resume : DictationActions.Pause) | DictationActions.StopAndSend | DictationActions.Cancel;
 					case DictationFlowState.Interrupted:
-						return DictationActions.Send | DictationActions.ThrowAway;
+						return DictationActions.Send | DictationActions.ThrowAway | (_isCutShort ? DictationActions.DictateAgain : DictationActions.None);
 					case DictationFlowState.Opening:
 					case DictationFlowState.Waiting:
 						return DictationActions.Close;
@@ -309,6 +311,15 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			StartRecording(deviceId,null,null);
 		}
 
+		///<summary>A button of the worn microphone could not start a dictation: the window says why, with Close alone.</summary>
+		public void Refuse(string problem) {
+			if(State!=DictationFlowState.New) {
+				return;
+			}
+			_dictationFailure=new DictationFailure(problem,false,false);
+			SetState(DictationFlowState.Failed);
+		}
+
 		///<summary>Dictate Again: records anew; once the microphone runs, the result shown before is thrown away. When it does not start, nothing is
 		///lost and the window says why.</summary>
 		public void DictateAgain(string deviceId) {
@@ -340,6 +351,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 				Text="";
 				Length=TimeSpan.Zero;
 				IsStoppedAtLimit=false;
+				_isCutShort=false;
 				_dictationFailure=null;
 				lock(_lockLevel) {
 					_dateTimeLastSound=_options.TimeProvider.GetUtcNow();
@@ -457,7 +469,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			Send(dictationRecorder);
 		}
 
-		///<summary>Cancel while recording, or Throw Away of what a disconnected microphone recorded: nothing is sent or kept.</summary>
+		///<summary>Cancel while recording, or Throw Away of an interrupted recording: nothing is sent or kept.</summary>
 		public void Cancel() {
 			if(!MustAskOnClose) {
 				return;
@@ -477,9 +489,12 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			Length=dictationRecording.Length;
 			_dictationClaim!.Unsent.Seconds=dictationRecording.Length.TotalSeconds;
 			if(dictationRecording.End==DictationRecorderEnd.WriteFailed) {
-				_dictationFailure=new DictationFailure(DictationTexts.WriteFailed,false,true);
-				SetState(DictationFlowState.Failed);
-				return;
+				if(dictationRecording.Length<=TimeSpan.Zero) {
+					_dictationFailure=new DictationFailure(DictationTexts.WriteFailed,false,true);
+					SetState(DictationFlowState.Failed);
+					return;
+				}
+				_isCutShort=true;//the recorder closed the file whole, with what did reach the disk
 			}
 			SetState(DictationFlowState.Interrupted);//a crash before the answer finds the file as one while recording does
 		}
@@ -535,10 +550,11 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			if(dictationRecorder!=null) {
 				DictationRecording dictationRecording=dictationRecorder.Stop();
 				dictationRecorder.Dispose();
-				if(dictationRecording.End==DictationRecorderEnd.WriteFailed) {
-					return DictationSendResult.Failed(DictationTexts.WriteFailed,false);
-				}
 				dictationClaim.Unsent.Seconds=dictationRecording.Length.TotalSeconds;
+				if(dictationRecording.End==DictationRecorderEnd.WriteFailed) {
+					return dictationRecording.Length<=TimeSpan.Zero ? DictationSendResult.Failed(DictationTexts.WriteFailed,false)
+						: DictationSendResult.CutShort();
+				}
 			}
 			if(dictationClaim.Unsent.GetStep()==DictationStep.Recording) {
 				_options.Outbox.SaveStep(dictationClaim.Unsent,DictationStep.Recorded);
@@ -558,6 +574,12 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		}
 
 		private void ApplySent(DictationSendResult dictationSendResult) {
+			if(dictationSendResult.IsCutShort) {
+				_isCutShort=true;
+				Length=ODTimeSpan.FromSeconds(_dictationClaim!.Unsent.Seconds);
+				SetState(DictationFlowState.Interrupted);
+				return;
+			}
 			if(dictationSendResult.Job==null) {
 				_dictationFailure=new DictationFailure(dictationSendResult.Problem,dictationSendResult.CanRetry,!dictationSendResult.CanRetry);
 				SetState(DictationFlowState.Failed);

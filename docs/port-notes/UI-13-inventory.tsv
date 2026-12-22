@@ -24,7 +24,7 @@ OpenPmsDental.SheetEditMobilePreviewPanel	own control	1	0	keeps		(outside covera
 OpenPmsDental.TableTimeBar	own control	3	0	yes	TableTimeBar.PaintModern (UI-13)	(outside coverage.tsv: it lists OpenPmsDental/UI, CodeBase/UI, WpfControlsOD/UI and WpfControlsOD/Themes)	a framed column of 5-minute cells, filled cells Accent/AccentSubtle, cells, letters and slider steps at the window's scale (owner row 'Time pattern on the left looks odd')
 OpenPmsDental.TextBoxWiki	own control	1	0	yes	UiInputFrame (UI-12); UiScrollLook (UI-13)	CodeBase/UI/UiInputFrame	a rich text box: framed; scroll bars in the Fluent look
 OpenPmsDental.ToothChartTextBelowStrip	own control	1	0	yes	ToothChartTextBelowStrip (UI-4c)	(outside coverage.tsv: it lists OpenPmsDental/UI, CodeBase/UI, WpfControlsOD/UI and WpfControlsOD/Themes)	
-OpenPmsDental.UI.Button	own control	2957	16	yes	UI.Button (UI-4a)	OpenPmsDental/UI/Button	
+OpenPmsDental.UI.Button	own control	2960	16	yes	UI.Button (UI-4a)	OpenPmsDental/UI/Button	
 OpenPmsDental.UI.CheckBox	own control	1267	6	yes	UI.CheckBox (UI-4a)	OpenPmsDental/UI/CheckBox	
 OpenPmsDental.UI.ComboBox	own control	568	0	yes	UI.ComboBox (UI-4b)	OpenPmsDental/UI/ComboBox	
 OpenPmsDental.UI.ComboBoxClinicPicker	own control	84	0	yes	ComboBoxClinicPicker (UI-4b)	OpenPmsDental/UI/ClinicSelector/ComboBoxClinicPicker	
@@ -118,9 +118,9 @@ System.Windows.Forms.TabControl	stock	1	1	yes	UiTabLook (UI-PLAIN)	CodeBase/UI/U
 System.Windows.Forms.TabPage	stock	0	2	n/a		(outside coverage.tsv: it lists OpenPmsDental/UI, CodeBase/UI, WpfControlsOD/UI and WpfControlsOD/Themes)	draws its colour only (UiTabLook gives a stock page the colour behind its tab control); its tab is drawn by its tab control
 System.Windows.Forms.TableLayoutPanel	stock	4	0	n/a		(outside coverage.tsv: it lists OpenPmsDental/UI, CodeBase/UI, WpfControlsOD/UI and WpfControlsOD/Themes)	draws nothing: a layout container
 System.Windows.Forms.TextBox	stock	2001	25	yes	UiInputFrame (UI-12) frame; UiScrollLook (UI-13) scroll bars	CodeBase/UI/UiInputFrame	single- and multi-line boxes framed like the combo box; their scroll bars in the Fluent look
-System.Windows.Forms.ToolStripMenuItem	stock	242	168	yes	UiToolStripRenderer (UI-6)	(outside coverage.tsv: it lists OpenPmsDental/UI, CodeBase/UI, WpfControlsOD/UI and WpfControlsOD/Themes)	a menu item: the token renderer draws it
+System.Windows.Forms.ToolStripMenuItem	stock	242	169	yes	UiToolStripRenderer (UI-6)	(outside coverage.tsv: it lists OpenPmsDental/UI, CodeBase/UI, WpfControlsOD/UI and WpfControlsOD/Themes)	a menu item: the token renderer draws it
 System.Windows.Forms.ToolStripSeparator	stock	6	28	yes	UiToolStripRenderer (UI-6)	(outside coverage.tsv: it lists OpenPmsDental/UI, CodeBase/UI, WpfControlsOD/UI and WpfControlsOD/Themes)	a menu separator: the token renderer draws it
-System.Windows.Forms.ToolTip	stock	0	25	keeps		(outside coverage.tsv: it lists OpenPmsDental/UI, CodeBase/UI, WpfControlsOD/UI and WpfControlsOD/Themes)	a component, not a control: Windows 11 draws its themed tooltip (rounded, flat); the program's own is ToolTipOD (UI-4a)
+System.Windows.Forms.ToolTip	stock	0	26	keeps		(outside coverage.tsv: it lists OpenPmsDental/UI, CodeBase/UI, WpfControlsOD/UI and WpfControlsOD/Themes)	a component, not a control: Windows 11 draws its themed tooltip (rounded, flat); the program's own is ToolTipOD (UI-4a)
 System.Windows.Forms.TrackBar	stock	1	1	yes	UiTrackBarLook (UI-13)	CodeBase/UI/UiTrackBarLook	the Fluent slider: thin Stroke track, Accent fill, round thumb, StrokeStrong ticks
 System.Windows.Forms.TreeView	stock	6	0	yes	UiLooks.AttachExplorerTheme and UiScrollLook (UI-13)	CodeBase/UI/UiLooks	Windows 11's Explorer theme (its flat hover and selection, the theme's expand glyph), no dotted lines (ShowLines off); scroll bars in the Fluent look
 System.Windows.Forms.VScrollBar	stock	2	5	yes	UiScrollLook (UI-13)	CodeBase/UI/UiScrollLook	flat Surface track, StrokeStrong pill thumb, Fluent chevrons
@@ -149,14 +149,14 @@ part: grid titles drawn as ActiveCaption labels (FormQuery's)	owner-drawn part	0
 part: the input frame's corners printed through WM_PRINT	owner-drawn part	0	0	yes	UiInputFrame (UI-12; UI-13 clears Windows' corner pixel)	CodeBase/UI/UiInputFrame	the dark pixel the Windows border left in each outer corner
 WPF ScrollBar	wpf	4	0	yes	UiLookScroll (UI-13)	WpfControlsOD/UI/Controls/UiLookScroll	the Fluent scroll bar in the WPF grid, lists, tree, rich text and pickers
 WPF ScrollViewer	wpf	15	0	yes	UiLookScroll (UI-13)	WpfControlsOD/UI/Controls/UiLookScroll	its scroll bars in the Fluent look
-WPF ui:Button	wpf	617	0	yes	WpfControlsOD's Button (UI-4a)	WpfControlsOD/UI/Controls/Button	
+WPF ui:Button	wpf	625	0	yes	WpfControlsOD's Button (UI-4a)	WpfControlsOD/UI/Controls/Button	
 WPF ui:CheckBox	wpf	219	0	yes	WpfControlsOD's CheckBox (UI-4a)	WpfControlsOD/UI/Controls/CheckBox	
-WPF ui:ComboBox	wpf	116	0	yes	WpfControlsOD's ComboBox (UI-4b)	WpfControlsOD/UI/Controls/ComboBox	
+WPF ui:ComboBox	wpf	118	0	yes	WpfControlsOD's ComboBox (UI-4b)	WpfControlsOD/UI/Controls/ComboBox	
 WPF ui:ComboClinic	wpf	10	0	yes	WpfControlsOD's ComboClinic (UI-4b)	WpfControlsOD/UI/Controls/ComboClinic	
 WPF ui:DatePicker	wpf	3	0	yes	WpfControlsOD's DatePicker (UI-4b)	WpfControlsOD/UI/Controls/DatePicker	
-WPF ui:Grid	wpf	72	0	yes	WpfControlsOD's Grid (UI-5)	WpfControlsOD/UI/Controls/Grid	
+WPF ui:Grid	wpf	73	0	yes	WpfControlsOD's Grid (UI-5)	WpfControlsOD/UI/Controls/Grid	
 WPF ui:GroupBox	wpf	85	0	yes	WpfControlsOD's GroupBox (UI-4a)	WpfControlsOD/UI/Controls/GroupBox	
-WPF ui:Label	wpf	1009	0	yes	WpfControlsOD's Label (UI-4a)	WpfControlsOD/UI/Controls/Label	
+WPF ui:Label	wpf	1019	0	yes	WpfControlsOD's Label (UI-4a)	WpfControlsOD/UI/Controls/Label	
 WPF ui:LinkLabel	wpf	8	0	yes	WpfControlsOD's LinkLabel (UI-4a)	WpfControlsOD/UI/Controls/LinkLabel	
 WPF ui:ListBox	wpf	73	0	yes	WpfControlsOD's ListBox (UI-4b)	WpfControlsOD/UI/Controls/ListBox	
 WPF ui:ListView	wpf	1	0	yes	WpfControlsOD's ListView (UI-4b)	WpfControlsOD/UI/Controls/ListView	
@@ -171,7 +171,7 @@ WPF ui:SignatureBoxWrapper	wpf	2	0	yes	WpfControlsOD's SignatureBoxWrapper (UI-4
 WPF ui:SplitContainer	wpf	4	0	yes	WpfControlsOD's SplitContainer (UI-4b)	WpfControlsOD/UI/Controls/SplitContainer	
 WPF ui:TabControl	wpf	6	0	yes	WpfControlsOD's TabControl (UI-4b)	WpfControlsOD/UI/Controls/TabControl	
 WPF ui:TabPage	wpf	37	0	yes	WpfControlsOD's TabPage (UI-4b)	WpfControlsOD/UI/Controls/TabPage	
-WPF ui:TextBox	wpf	464	0	yes	WpfControlsOD's TextBox (UI-4b)	WpfControlsOD/UI/Controls/TextBox	
+WPF ui:TextBox	wpf	465	0	yes	WpfControlsOD's TextBox (UI-4b)	WpfControlsOD/UI/Controls/TextBox	
 WPF ui:TextPassword	wpf	2	0	yes	WpfControlsOD's TextPassword (UI-4b)	WpfControlsOD/UI/Controls/TextPassword	
 WPF ui:TextRich	wpf	23	0	yes	WpfControlsOD's TextRich (UI-4b)	WpfControlsOD/UI/Controls/TextRich	
 WPF ui:TextVDate	wpf	32	0	yes	WpfControlsOD's TextVDate (UI-4b)	WpfControlsOD/UI/Controls/TextVDate	

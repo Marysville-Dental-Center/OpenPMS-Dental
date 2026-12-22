@@ -199,6 +199,7 @@
 			this.butReferral = new OpenPmsDental.UI.Button();
 			this.butPickProv = new OpenPmsDental.UI.Button();
 			this.buttonUseAutoNote = new OpenPmsDental.UI.Button();
+			this.butDictate = new OpenPmsDental.UI.Button();
 			this.textNotes = new OpenPmsDental.ODtextBox();
 			this.butSetComplete = new OpenPmsDental.UI.Button();
 			this.butMaterials = new OpenPmsDental.UI.Button();
@@ -2037,6 +2038,15 @@
 			this.buttonUseAutoNote.Text = "Auto Note";
 			this.buttonUseAutoNote.Click += new System.EventHandler(this.buttonUseAutoNote_Click);
 			// 
+			// butDictate
+			// 
+			this.butDictate.Location = new System.Drawing.Point(481, 224);
+			this.butDictate.Name = "butDictate";
+			this.butDictate.Size = new System.Drawing.Size(59, 23);
+			this.butDictate.TabIndex = 107;
+			this.butDictate.Text = "Dictate";
+			this.butDictate.Visible = false;
+			// 
 			// textNotes
 			// 
 			this.textNotes.AcceptsTab = true;
@@ -2180,6 +2190,7 @@
 			this.Controls.Add(this.checkHideGraphics);
 			this.Controls.Add(this.butPickProv);
 			this.Controls.Add(this.buttonUseAutoNote);
+			this.Controls.Add(this.butDictate);
 			this.Controls.Add(this.textUser);
 			this.Controls.Add(this.comboDx);
 			this.Controls.Add(this.comboPriority);
@@ -2315,6 +2326,7 @@
 		private System.Windows.Forms.TextBox textUnitQty;
 		private System.Windows.Forms.Label labelUnitQty;
 		private OpenPmsDental.UI.Button buttonUseAutoNote;
+		private OpenPmsDental.UI.Button butDictate;
 		private System.Windows.Forms.ToolTip toolTip1;
 		private ValidDate textDateTP;
 		private System.Windows.Forms.Label label27;

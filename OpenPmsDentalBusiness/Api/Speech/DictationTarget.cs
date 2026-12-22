@@ -224,7 +224,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 
 	///<summary>The visit's note, where the worn microphone's Note button dictates (section 4).</summary>
 	public static class DictationVisitNote {
-		public const string TextNone="Open the procedure or group note first.";
+		public const string TextNone="Open today's group note first: there is none yet that can be typed in, or more than one.";
 
 		///<summary>dictationTargetInFront: the note box of the window in front when it takes dictation, else null; then today's group note of the
 		///selected patient; then its procedure completed today, when there is exactly one. Null: say TextNone. With two group notes today nothing is

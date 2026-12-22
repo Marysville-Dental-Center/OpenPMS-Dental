@@ -1,0 +1,393 @@
+// SCRIBE-1c (docs/specs/scribe-1-dictation.md, sections 2 to 5; port note SCRIBE-1c): the host's one Dictation window and My dictations: how a dictation
+// starts and finds its microphone and speaker, how its text reaches the note, the recordings never sent, and what My dictations' buttons do.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Globalization;
+using System.Linq;
+using System.Windows.Input;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Speech;
+using Tone=OpenPmsDentalBusiness.Api.Speech.DictationTone;
+
+namespace OpenPmsDental {
+	public sealed partial class DictationHost {
+		private Current? _current;
+		///<summary>The names and places My dictations shows, read once each time it is opened: its list is drawn again at every event.</summary>
+		private readonly Dictionary<long,string> _dictNames=new Dictionary<long,string>();
+		private readonly Dictionary<(DictationPlaceKind kind,long procNum),string> _dictWheres=new Dictionary<(DictationPlaceKind,long),string>();
+
+		///<summary>The dictation in the Dictation window.</summary>
+		private sealed class Current {
+			public DictationJobFlow Flow { get; }
+			public IDictationWindow? Window;
+			///<summary>The note box it goes into; null for one opened without its note.</summary>
+			public IDictationNotePlace? Place { get; }
+			///<summary>Started with a worn button: the tones say what became of it.</summary>
+			public bool IsFromButton;
+			public DictationFlowState StateHeard;
+
+			public Current(DictationJobFlow dictationJobFlow,IDictationNotePlace? dictationNotePlace) {
+				Flow=dictationJobFlow;
+				Place=dictationNotePlace;
+			}
+		}
+
+		#region The Dictation window
+		///<summary>Makes room for another dictation: the window on the screen closes, and what it holds stays in My dictations. False while it records, or
+		///while its text was corrected and is not in the note: that is said, and it comes to the front.</summary>
+		private bool TryFree() {
+			string problem=GetBusyText();
+			if(problem=="") {
+				CloseCurrent();
+				return true;
+			}
+			_desk.ShowMessage(problem);
+			_current?.Window?.BringForward();
+			return false;
+		}
+
+		private string GetBusyText() {
+			if(_current==null) {
+				return "";
+			}
+			if(GetMode()!="") {
+				return DictationTexts.FinishFirst;
+			}
+			return _current.Window?.HasCorrectedText==true ? DictationTexts.AddFirst : "";
+		}
+
+		///<summary>Ends what the window holds without a question and closes it.</summary>
+		private void CloseCurrent() {
+			Current? current=_current;
+			if(current==null) {
+				return;
+			}
+			_current=null;
+			current.Flow.Dispose();
+			current.Window?.CloseNow();
+			Changed?.Invoke();
+		}
+
+		private Current OpenWindow(DictationTarget dictationTarget,IDictationNotePlace? dictationNotePlace,bool canAddToNote) {
+			SpeechSetup speechSetup=_speechSetup!;
+			DictationJobFlow? dictationJobFlow=null;
+			dictationJobFlow=new DictationJobFlow(new DictationFlowOptions(dictationTarget,speechSetup,_parts.Client,_outbox!,_parts.FuncRecorder,_userNum) {
+				FuncPrompt=() => GetPrompt(dictationJobFlow!.ProvNum),
+				Events=_parts.Events,TimeProvider=_parts.TimeProvider,ActionBackground=_parts.ActionBackground,ActionInvoke=_parts.ActionInvoke,
+				ActionLog=_parts.ActionLog,
+			});
+			Current current=new Current(dictationJobFlow,dictationNotePlace);
+			_current=current;
+			dictationJobFlow.Changed+=() => HearState(current);
+			dictationJobFlow.FailedAfterClose+=x => ReadJobs();//it is a row of My dictations now, "Not sent yet"
+			string where=_parts.Records.GetWhere(dictationTarget,isShort:false);
+			DictationWindowOptions dictationWindowOptions=new DictationWindowOptions(dictationJobFlow) {
+				PatientName=_parts.Records.GetPatientName(dictationTarget.PatNum),
+				Where=where=="" ? DictationTexts.GetWhere(DictationPlaceKind.Unknown,"","",DateTime.MinValue,CultureInfo.CurrentCulture) : where,
+				ListSpeakers=speechSetup.HasSpeakingProvider ? _parts.Records.GetSpeakers() : new List<KeyValuePair<long,string>>(),
+				CanAddToNote=canAddToNote,
+				FuncAddToNote=x => AddToNote(current,x),
+				ActionDictateAgain=() => DictateAgain(current),
+				SoundOutput=_parts.FuncSoundOutput(),
+				KeyDictate=_dictationComputer.KeyDictate==0 ? Key.None : KeyInterop.KeyFromVirtualKey(_dictationComputer.KeyDictate),
+				FormOwner=dictationNotePlace?.Window,
+				RectangleNote=dictationNotePlace==null ? Rectangle.Empty : dictationNotePlace.GetNoteBounds(),
+			};
+			current.Window=_desk.OpenWindow(dictationWindowOptions);
+			current.Window.Ended+=() => WindowEnded(current);
+			ShowCount();
+			return current;
+		}
+
+		private void WindowEnded(Current current) {
+			if(!ReferenceEquals(_current,current)) {
+				return;//the host closed it itself
+			}
+			_current=null;
+			current.Flow.Dispose();
+			Changed?.Invoke();
+			ReadJobs();
+			OfferNext();
+		}
+
+		///<summary>The prompt, made once for each provider who speaks in this sign-in. In the background.</summary>
+		private string GetPrompt(long provNum) {
+			lock(_dictPrompts) {
+				if(_dictPrompts.TryGetValue(provNum,out string? prompt)) {
+					return prompt;
+				}
+			}
+			string promptNew=_parts.FuncReadPrompt(provNum);
+			lock(_dictPrompts) {
+				_dictPrompts[provNum]=promptNew;
+			}
+			return promptNew;
+		}
+
+		///<summary>Starts a dictation into a note box. provNumPressed: the provider whose worn button was pressed, 0 for Dictate on the screen.</summary>
+		private void StartInto(IDictationNotePlace dictationNotePlace,DictationTarget dictationTarget,long provNumPressed) {
+			Current current=OpenWindow(dictationTarget,dictationNotePlace,canAddToNote:true);
+			current.IsFromButton=provNumPressed>0;
+			Record(current,provNumPressed,x => current.Flow.Start(x));
+			Changed?.Invoke();
+		}
+
+		private void DictateAgain(Current current) {
+			long provNum=current.Flow.ProvNum;
+			Record(current,0,deviceId => {
+				if(provNum>0) {
+					current.Flow.ProvNum=provNum;//who spoke before, or was chosen in the window
+				}
+				current.Flow.DictateAgain(deviceId);
+			});
+		}
+
+		///<summary>Finds the microphone and who speaks, off the UI thread (Windows can take a moment), then starts.</summary>
+		private void Record(Current current,long provNumPressed,Action<string> actionStart) {
+			List<SpeechDevice> listDevices=_listDevices;
+			string deviceIdComputer=_dictationComputer.MicrophoneDeviceId;
+			long provNumUser=_provNumUser;
+			DictationTarget dictationTarget=current.Flow.Target;
+			InBackground(() => {
+				DictationMicrophoneChoice dictationMicrophoneChoice=DictationDevices.ChooseMicrophone(listDevices,_parts.Microphones.GetMicrophones(),
+					provNumPressed,deviceIdComputer,provNumUser);
+				long provNum=dictationMicrophoneChoice.ProvNum>0 ? dictationMicrophoneChoice.ProvNum : _parts.Records.GetProvNum(dictationTarget);
+				return Tuple.Create(dictationMicrophoneChoice.DeviceId,provNum);
+			},tuple => {
+				if(!ReferenceEquals(_current,current)) {
+					return;//closed meanwhile
+				}
+				current.Flow.ProvNum=tuple?.Item2??provNumPressed;
+				actionStart(tuple?.Item1??"");
+				current.Window?.RefreshSpeaker();
+			});
+		}
+
+		///<summary>The state of the dictation changed: the tones of one started with a button, and the places' Dictate.</summary>
+		private void HearState(Current current) {
+			DictationFlowState stateBefore=current.StateHeard;
+			DictationFlowState state=current.Flow.State;
+			if(state==stateBefore) {
+				return;
+			}
+			current.StateHeard=state;
+			if(current.IsFromButton) {
+				if(state==DictationFlowState.Recording) {
+					PlayTone(Tone.Started);
+				}
+				else if(state==DictationFlowState.Interrupted) {
+					PlayTone(Tone.Ended);
+				}
+				else if(state==DictationFlowState.Failed && stateBefore==DictationFlowState.Opening) {
+					PlayTone(Tone.NotStarted);
+				}
+			}
+			ShowCount();
+			Changed?.Invoke();
+		}
+
+		private void PlayTone(Tone dictationTone) {
+			if(_dictationComputer.IsTonesOn && dictationTone!=Tone.None) {
+				_parts.ActionTone(dictationTone);
+			}
+		}
+
+		///<summary>Add to Note: "" when the text is in the note, or the note opens for it; else why not, and the dictation stays in the window.</summary>
+		private string AddToNote(Current current,string text) {
+			IDictationNotePlace? dictationNotePlace=current.Place;
+			if(dictationNotePlace!=null && dictationNotePlace.TryOpen(current.Flow.Target)) {
+				long jobNum=current.Flow.AddToNote(text);
+				if(jobNum!=0) {
+					dictationNotePlace.Insert(jobNum,text);
+				}
+				return "";
+			}
+			DictationTarget dictationTarget=current.Flow.Target;
+			DictationOpenAs dictationOpenAs=_parts.Records.GetOpenAs(dictationTarget);
+			if(dictationOpenAs==DictationOpenAs.ChartAndCopyText) {
+				return DictationTexts.NoRecord;
+			}
+			_desk.GetBlockingWindow(out string title);
+			if(title!="") {
+				return "Finish "+title+" first.";
+			}
+			long jobNumOpened=current.Flow.AddToNote(text);
+			if(jobNumOpened==0) {
+				return "";
+			}
+			_parts.ActionInvoke(() => {//after the Dictation window is gone
+				_desk.OpenPatientChart(dictationTarget.PatNum);
+				if(!_desk.OpenNote(dictationTarget,dictationOpenAs,x => x.Insert(jobNumOpened,text))) {
+					_desk.ShowMessage(DictationTexts.NoteNotOpened);
+				}
+			});
+			return "";
+		}
+		#endregion The Dictation window
+
+		#region Recordings never sent
+		///<summary>Offers the next recording the last run of the program did not send, one window after another; nothing while a dictation is open.</summary>
+		private void OfferNext() {
+			if(_current!=null || _queueOffered.Count==0 || UnavailableText!="") {
+				return;
+			}
+			OpenUnsent(_queueOffered.Dequeue());
+		}
+
+		private void OpenUnsent(DictationUnsent dictationUnsent) {
+			DictationTarget dictationTarget=dictationUnsent.GetTarget();
+			OpenWindow(dictationTarget,null,_parts.Records.GetOpenAs(dictationTarget)!=DictationOpenAs.ChartAndCopyText).Flow.OpenUnsent(dictationUnsent.Id);
+		}
+		#endregion Recordings never sent
+
+		#region My dictations
+		///<summary>The toolbar's Dictations.</summary>
+		public void ShowMyDictations() {
+			if(!_isShown) {
+				return;
+			}
+			_dictNames.Clear();
+			_dictWheres.Clear();
+			_desk.ShowMyDictations(new MyDictationsUi {
+				FuncShowList=() => MyDictationsLogic.GetShowList(_listAssistants,_userNum,_provNumUser,_parts.Records.GetProviderName),
+				FuncRows=GetRows,
+				FuncMessage=() => UnavailableText!="" ? UnavailableText : _isJobsReadFailing ? "The list could not be read again, so it may be out of date." : "",
+				ActionOpen=OpenRow,
+				ActionReadText=ReadText,
+				ActionRetry=RetryRow,
+				ActionThrowAway=ThrowAwayRow,
+			});
+			ReadJobs();
+		}
+
+		private List<MyDictationRow> GetRows(long provNumShow) {
+			DateTimeOffset dateTimeNow=_parts.TimeProvider.GetUtcNow();
+			CultureInfo culture=CultureInfo.CurrentCulture;
+			Func<long,string> funcName=x => {
+				if(!_dictNames.TryGetValue(x,out string? name)) {
+					name=_parts.Records.GetPatientName(x);
+					_dictNames[x]=name;
+				}
+				return name;
+			};
+			Func<DictationTarget,string> funcWhere=x => {
+				if(!_dictWheres.TryGetValue((x.Kind,x.ProcNum),out string? where)) {
+					where=_parts.Records.GetWhere(x,isShort:true);
+					_dictWheres[(x.Kind,x.ProcNum)]=where;
+				}
+				return where;
+			};
+			List<MyDictationRow> listRows=new List<MyDictationRow>();
+			if(provNumShow==0) {
+				listRows.AddRange(MyDictationsLogic.GetUnsentRows(_listUnsent,_speechSetup?.RetentionDays??SpeechSetup.DefaultRetentionDays,
+					funcName,funcWhere,dateTimeNow,TimeZoneInfo.Local,culture));
+			}
+			listRows.AddRange(MyDictationsLogic.GetRows(_listJobs,provNumShow,_userNum,_provNumUser,_hashSetAccepted,funcName,funcWhere,
+				dateTimeNow,TimeZoneInfo.Local,culture));
+			return listRows;
+		}
+
+		///<summary>Open: the patient's Chart, the note's window and the Dictation window on it; without a note that opens, the Chart and the Dictation
+		///window with Copy Text.</summary>
+		private void OpenRow(MyDictationRow myDictationRow) {
+			if(UnavailableText!="") {
+				_desk.ShowMessage(UnavailableText);
+				return;
+			}
+			if(!TryFree()) {
+				return;
+			}
+			DictationUnsent? dictationUnsent=_listUnsent.FirstOrDefault(x => x.Id==myDictationRow.UnsentId);
+			if(dictationUnsent!=null) {
+				OpenUnsent(dictationUnsent);
+				return;
+			}
+			DictationTarget dictationTarget=myDictationRow.Target;
+			DictationOpenAs dictationOpenAs=_parts.Records.GetOpenAs(dictationTarget);
+			_desk.OpenPatientChart(dictationTarget.PatNum);
+			//A dictation still waiting, or failed, needs no note yet; its text does.
+			if(dictationOpenAs==DictationOpenAs.ChartAndCopyText || myDictationRow.Job.State!=SpeechJobStates.Ready) {
+				OpenWindow(dictationTarget,null,dictationOpenAs!=DictationOpenAs.ChartAndCopyText).Flow.OpenJob(myDictationRow.JobNum);
+				return;
+			}
+			bool isOpened=_desk.OpenNote(dictationTarget,dictationOpenAs,x => OpenWindow(x.GetTarget()??dictationTarget,x,canAddToNote:true)
+				.Flow.OpenJob(myDictationRow.JobNum));
+			if(!isOpened) {
+				OpenWindow(dictationTarget,null,canAddToNote:false).Flow.OpenJob(myDictationRow.JobNum);
+			}
+		}
+
+		private void ReadText(MyDictationRow myDictationRow,Action<string,string> actionDone) {
+			string text="";
+			Ask(() => text=DictationInsertion.Clean(_parts.Client.GetJob(myDictationRow.JobNum).Transcript).Trim(),"The text could not be read",
+				x => actionDone(text,x));
+		}
+
+		private void RetryRow(MyDictationRow myDictationRow,Action<string> actionDone) {
+			if(myDictationRow.UnsentId!="") {
+				OpenRow(myDictationRow);
+				actionDone("");
+				return;
+			}
+			Ask(() => {
+				try {
+					_parts.Client.RetryJob(myDictationRow.JobNum);
+				}
+				catch(ApiException ex) when(ex.Status==409) {
+					_parts.ActionLog("Speech job "+myDictationRow.JobNum.ToString(CultureInfo.InvariantCulture)+" was already retried: "+ex.ToLogLine());
+				}
+			},"The dictation could not be sent again",x => {
+				actionDone(x);
+				ReadJobs();
+			});
+		}
+
+		private void ThrowAwayRow(MyDictationRow myDictationRow,Action<string> actionDone) {
+			DictationOutbox? dictationOutbox=_outbox;
+			DictationFolder? dictationFolder=_speechSetup?.Folder;
+			string problemUnsent="";
+			Ask(() => {
+				if(myDictationRow.UnsentId=="") {
+					_parts.Client.DiscardJob(myDictationRow.JobNum);
+					return;
+				}
+				using DictationClaim? dictationClaim=dictationOutbox?.TryClaim(myDictationRow.UnsentId);
+				if(dictationClaim==null) {
+					problemUnsent=DictationTexts.InUse;
+				}
+				else if(dictationFolder==null) {
+					dictationOutbox!.Delete(dictationClaim);
+				}
+				else {
+					new DictationSender(dictationOutbox!,dictationFolder,_parts.Client,false,_parts.ActionLog).ThrowAway(dictationClaim);
+				}
+			},"The dictation could not be thrown away",x => {
+				string problem=x!="" ? x : problemUnsent;
+				if(problem=="") {
+					_listJobs.RemoveAll(y => myDictationRow.UnsentId=="" && y.JobNum==myDictationRow.JobNum);
+					_listUnsent.RemoveAll(y => y.Id==myDictationRow.UnsentId);
+					ShowCount();
+				}
+				actionDone(problem);
+				ReadJobs();
+			});
+		}
+
+		///<summary>A button of My dictations: its work off the UI thread, then "" or why it failed in staff words.</summary>
+		private void Ask(Action actionWork,string failed,Action<string> actionDone) {
+			InBackground(() => {
+				try {
+					actionWork();
+					return "";
+				}
+				catch(ApiException ex) {
+					return failed+": "+ex.Message;
+				}
+			},x => actionDone(x??failed+"."));
+		}
+		#endregion My dictations
+	}
+}

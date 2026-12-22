@@ -1,0 +1,66 @@
+# Dictate a note
+
+Speak a chart note instead of typing it. The text is shown to you first; nothing goes into the note before you add it, and nothing is saved
+before you save the note.
+
+Dictation has to be turned on for the practice (**Setup > Dictation**), and your user needs the **Dictate** permission. Until then none of
+what follows is shown.
+
+## Dictate
+
+1. Open the visit's group note and press **Dictate**, beside Auto Note. (In the Chart's Progress Notes: right-click in the note you are
+   typing and choose **Dictate**. In a locked note: **Append**, then Dictate.)
+
+   ![The Group Note window's Dictate button beside Auto Note](../screenshots/howto-dictate-group-note.png)
+
+2. The **Dictation** window opens beside the note and records. Check the patient's name and who is **Speaking**, and that the blue bar moves
+   when you talk.
+
+   ![The Dictation window while it records: the patient, the note, who speaks, the time and the level](../screenshots/howto-dictate-recording.png)
+
+3. Speak. **Pause** for an interruption. Then press **Stop and Send** (or Enter, or Dictate again, which says **Stop** meanwhile).
+4. A few seconds later the text is there. Read it, correct it, and press **Add to Note**: it goes in where the cursor is.
+
+   ![The Dictation window with the text to check](../screenshots/howto-dictate-ready.png)
+
+5. Save the note as always. That finishes the dictation: its recording and its text outside the note are deleted.
+
+**Play** plays the recording, for the person who made it. **Dictate Again** starts over. **Throw Away** deletes the dictation; it asks first.
+Ctrl+Z in the note takes an added text out again. Adding text to a signed note clears the signature, as typing does.
+
+A recording is at most 30 minutes long: the window says when 5 are left, then stops and sends it.
+
+## When the text takes longer
+
+Close the window and go on working. The dictation waits for you in **Dictations** on the main toolbar, with the number waiting:
+
+![The Dictations window with the dictations waiting to be reviewed](../screenshots/howto-dictate-dictations.png)
+
+- **Open** opens the patient's Chart and the note, with the text to check beside it.
+- **Copy Text** is for a note that can no longer be opened: paste the text where it belongs, then **Throw Away**.
+- **Retry** sends again what could not be sent or transcribed.
+- **Show** lists another provider's dictations, if the practice lets you review them.
+
+A dictation nobody reviews is deleted after the days the practice chose; its row says so 2 days before.
+
+## If something is wrong
+
+| The window says | Do |
+|---|---|
+| No sound from the microphone | Turn the microphone on, or choose it in **Setup > Dictation** |
+| The transcription computer is off, or busy with another program | Nothing: go on dictating. The recording is kept and transcribed later |
+| The recording could not be sent; it is kept on this computer | **Retry** once the OpenPMS API answers, or later from **Dictations** on the same computer |
+| The microphone was disconnected | **Send** what you said until then, or **Throw Away** |
+| This text is not in the note yet | You pressed Save before **Add to Note**. Add it, or close the Dictation window to leave it in Dictations |
+
+If the program or the computer stops while you record, the recording is offered to you the next time you sign in on that computer.
+
+## With a worn microphone and buttons
+
+Connect your microphone and your buttons to the computer of the room you are in, and select the patient. Press the **Note** button: today's
+group note opens and records, with a rising tone. Press it again to stop and send, with a falling tone. **Pause** pauses and goes on.
+
+Two low tones mean nothing started; the Dictation window says why, for example that there is no group note for today yet, or that another
+window has to be finished first.
+
+Reference: [scribe-1-dictation.md](../specs/scribe-1-dictation.md).

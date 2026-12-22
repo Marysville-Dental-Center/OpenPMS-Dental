@@ -972,6 +972,7 @@ OpenPmsDental/Forms/FormProcGroup.designer.cs	signatureBoxWrapper	106,331	386,81
 OpenPmsDental/Forms/FormProcGroup.designer.cs	gridProc	8,443	890,222	
 OpenPmsDental/Forms/FormProcGroup.designer.cs	textDateEntry	106,35	76,23	
 OpenPmsDental/Forms/FormProcGroup.designer.cs	buttonUseAutoNote	359,62	82,23	
+OpenPmsDental/Forms/FormProcGroup.designer.cs	butDictate	533,62	80,23	
 OpenPmsDental/Forms/FormProcGroup.designer.cs	textNotes	106,89	876,238	
 OpenPmsDental/Forms/FormProcGroup.designer.cs	butDelete	8,677	83,24	
 OpenPmsDental/Forms/FormProcGroup.designer.cs	butSave	906,677	76,24	

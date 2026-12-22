@@ -22,18 +22,32 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 
 	public static class DictationTexts {
 		public const string Transcribing="Transcribing. This can take a few seconds.";
-		public const string YouCanClose="You can close this window; the dictation will be in My dictations.";
+		public const string YouCanClose="You can close this window. The dictation then waits for you in Dictations, on the main toolbar.";
 		public const string Saving="Saving the recording";
 		public const string Opening="Opening the dictation";
 		public const string Starting="Starting the microphone";
 		public const string NoSound="No sound from the microphone. Check Setup > Dictation.";
 		public const string Disconnected="The microphone was disconnected. Send what was recorded?";
 		public const string LimitNear="Less than 5 minutes are left: at 30 minutes the recording is stopped and sent.";
+		public const string StoppedAtLimit="The recording reached 30 minutes, so it was stopped and sent.";
 		public const string AskOnClose="The dictation is still recording. Send it, or throw it away?";
 		public const string AskThrowAway="Throw this dictation away? Its text and recording are deleted. This cannot be undone.";
 		public const string FinishFirst="Another dictation is still recording on this computer. Finish it first.";
+		///<summary>Dictate pressed while the text of the dictation before was corrected and is not in its note yet.</summary>
+		public const string AddFirst="The last dictation's text was changed and is not in its note yet. Add it or throw it away first.";
+		///<summary>The note's Save pressed while its dictation's text is there to check.</summary>
+		public const string NotInNote="This text is not in the note yet. Add it, or close this window to leave it in Dictations.";
+		///<summary>My dictations' state of a recording kept on this computer.</summary>
+		public const string StateNotSent="Not sent yet. It is on this computer only.";
+		public const string AskThrowAwayUnsent="Throw this recording away? It was never sent and will be deleted. This cannot be undone.";
+		public const string NoRecord="This note can no longer be opened here. Copy the text and paste it where it belongs.";
+		public const string Copied="The text was copied. Paste it where it belongs, then throw this dictation away.";
+		///<summary>The dictation could not be put into its note; its text is still here.</summary>
+		public const string NoteNotOpened="The note could not be opened, so nothing was added. The dictation still waits in Dictations, on the main toolbar.";
 		public const string NotSent="This recording was not sent.";
 		public const string WriteFailed="The recording could not be saved on this computer. Dictate it again.";
+		///<summary>The disk filled up while recording: what was said until then is whole.</summary>
+		public const string CutShort="The rest could not be saved on this computer (its disk may be full). Send what was recorded so far, or dictate it again.";
 		public const string LocalGone="The recording is no longer on this computer. Dictate it again.";
 		public const string NothingRecorded="Nothing was recorded. Dictate it again.";
 		public const string KeptHere="It is kept on this computer.";
@@ -49,7 +63,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public const string Paused="The transcription computer is busy with another program. Your recording will be transcribed when it is free.";
 		public const string Offline="The transcription computer is off. Your recording is kept and will be transcribed when it is back.";
 		public const string FolderUnreachable="The transcription computer cannot reach the dictation folder. Tell whoever looks after the network. "
-			+"Recordings wait or fail until it can; live phrases still work.";
+			+"Recordings wait or fail until it can.";
 		public const string DeviceCpu="Working without the graphics card: much slower";
 		///<summary>With an API that does not say how the transcription computer is, nothing is said until a job has waited this long.</summary>
 		public static readonly TimeSpan WaitUnknown=TimeSpan.FromSeconds(15);

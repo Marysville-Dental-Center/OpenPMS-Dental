@@ -549,11 +549,13 @@ namespace OpenPmsDental {
 			_menuItemBoxAutoNote=new ToolStripMenuItem(Lan.g(this,"Insert Auto Note..."),null,(sender,e) => NoteRow_InsertAutoNote());
 			_menuItemBoxGroupNote=new ToolStripMenuItem(Lan.g(this,"Open Group Note..."),null,menuItemBoxGroupNote_Click);
 			contextMenuStrip.Items.Add(new ToolStripSeparator());
+			contextMenuStrip.Items.Add(NoteRow_CreateDictateItem());//SCRIBE-1c, ControlChart.Dictation.cs
 			contextMenuStrip.Items.Add(_menuItemBoxAutoNote);
 			contextMenuStrip.Items.Add(_menuItemBoxGroupNote);
 			contextMenuStrip.Opening+=(sender,e) => {
 				_menuItemBoxAutoNote.Enabled=_noteInRow!=null && _noteInRow.Check.CanEdit && !checkAudit.Checked;
 				_menuItemBoxGroupNote.Enabled=_noteInRow!=null && !checkAudit.Checked;
+				NoteRow_ShowDictateItem();
 			};
 		}
 
@@ -900,7 +902,7 @@ namespace OpenPmsDental {
 		}
 
 		private void textNoteRow_KeyDown(object sender,KeyEventArgs e) {
-			if(_noteInRow==null) {
+			if(_noteInRow==null || NoteRow_DictateKeyDown(e)) {
 				return;
 			}
 			if(e.KeyCode==Keys.Enter && e.Control) {
@@ -914,6 +916,7 @@ namespace OpenPmsDental {
 				e.Handled=true;
 				long procNum=_noteInRow.ProcNum;
 				_dictNoteDrafts.Remove(procNum);//Esc: the draft is dropped and the saved note shown
+				NoteRow_DictationsDropped(procNum);
 				NoteRow_ShowNote(procNum,_noteInRow.NoteSaved);
 				NoteRow_Close();
 			}
@@ -1027,6 +1030,7 @@ namespace OpenPmsDental {
 			}
 			if(!noteInRow.Check.CanEdit || !ProcNoteEditing.IsSaveNeeded(noteInRow.NoteSaved,draft)) {
 				_dictNoteDrafts.Remove(noteInRow.ProcNum);
+				NoteRow_DictationsDropped(noteInRow.ProcNum);
 				NoteRow_ShowNote(noteInRow.ProcNum,noteInRow.NoteSaved);
 				NoteRow_Close();
 				return true;
@@ -1049,11 +1053,13 @@ namespace OpenPmsDental {
 				switch(result.Status) {
 					case ProcNoteSaveStatus.Saved:
 					case ProcNoteSaveStatus.NothingToSave:
+						NoteRow_DictationsSaved(noteInRow.ProcNum,draft);
 						NoteRow_AfterSave(noteInRow,result.Procedure,listLogTexts,listUserNumsToAlert);
 						return true;
 					case ProcNoteSaveStatus.Deleted:
 						MessageBox.Show(this,result.Reason);
 						_dictNoteDrafts.Remove(noteInRow.ProcNum);
+						NoteRow_DictationsDropped(noteInRow.ProcNum);
 						NoteRow_Close();
 						FillProgNotes(retainToothSelection:true);
 						return true;
@@ -1071,6 +1077,7 @@ namespace OpenPmsDental {
 						}
 						if(isKeepTheirs) {
 							_dictNoteDrafts.Remove(noteInRow.ProcNum);
+							NoteRow_DictationsDropped(noteInRow.ProcNum);
 							NoteRow_AfterSave(noteInRow,result.Procedure,listLogTexts,listUserNumsToAlert);
 							return true;
 						}

@@ -34,6 +34,7 @@ namespace OpenPmsDental{
 			this.textAppended = new OpenPmsDental.ODtextBox();
 			this.label1 = new System.Windows.Forms.Label();
 			this.labelPermAlert = new System.Windows.Forms.Label();
+			this.butDictate = new OpenPmsDental.UI.Button();
 			this.SuspendLayout();
 			// 
 			// butSave
@@ -151,10 +152,20 @@ namespace OpenPmsDental{
 			this.labelPermAlert.Text = "Notes can only be signed by providers.";
 			this.labelPermAlert.Visible = false;
 			// 
+			// butDictate
+			// 
+			this.butDictate.Location = new System.Drawing.Point(318, 8);
+			this.butDictate.Name = "butDictate";
+			this.butDictate.Size = new System.Drawing.Size(80, 23);
+			this.butDictate.TabIndex = 116;
+			this.butDictate.Text = "Dictate";
+			this.butDictate.Visible = false;
+			// 
 			// FormProcNoteAppend
 			// 
 			this.ClientSize = new System.Drawing.Size(572, 484);
 			this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.None;
+			this.Controls.Add(this.butDictate);
 			this.Controls.Add(this.labelPermAlert);
 			this.Controls.Add(this.textAppended);
 			this.Controls.Add(this.label1);
@@ -188,5 +199,6 @@ namespace OpenPmsDental{
 		private ODtextBox textAppended;
 		private System.Windows.Forms.Label label1;
 		private System.Windows.Forms.Label labelPermAlert;
+		private UI.Button butDictate;
 	}
 }

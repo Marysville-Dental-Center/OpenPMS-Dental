@@ -12,6 +12,7 @@ using System.Text;
 using System.Data;
 using Microsoft.Win32;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Speech;
 using CodeBase;
 using SparksToothChart;
 using OpenPmsDental.UI;
@@ -79,6 +80,11 @@ namespace OpenPmsDental{
 		///<summary>The size the window opened at before a remembered size was applied (screen pixels). It is also the smallest width, so the second
 		///signature box always fits.</summary>
 		private Size _sizeDefault;
+
+		///<summary>SCRIBE-1c: the note with its Dictate button; null before the load.</summary>
+		public DictationNoteBox DictationNote { get; private set; }
+		///<summary>The main window's dictation; a test gives its own.</summary>
+		public Func<DictationHost> FuncDictationHost=DictationHost.Find;
 
 		public FormProcGroup() {
 			InitializeComponent();
@@ -236,6 +242,11 @@ namespace OpenPmsDental{
 				textUser2.Visible=false;
 				butChangeUser2.Visible=false;
 			}
+			if(!butAppend.Visible) {
+				LayoutManager.MoveLocation(butDictate,butAppend.Location);//SCRIBE-1c: beside Auto Note; Append takes its place in a locked note, which is not dictated into
+			}
+			DictationNote=new DictationNoteBox(this,textNotes,butDictate,() => butSave.Enabled ? new DictationTarget(DictationPlaceKind.GroupNote,
+				ProcedureGroup.PatNum,ProcedureGroup.ProcNum,ProcedureGroup.AptNum) : null,FuncDictationHost());
 			//string retVal=GroupCur.Note+GroupCur.UserNum.ToString();
 			//using MsgBoxCopyPaste msgb=new MsgBoxCopyPaste(retVal);
 			//msgb.ShowDialog();
@@ -716,6 +727,9 @@ namespace OpenPmsDental{
 
 		///<summary>This button is only visible if 1. Pref ProcLockingIsAllowed is true, 2. Proc isn't already locked, 3. Proc status is C.</summary>
 		private void butLock_Click(object sender,EventArgs e) {
+			if(DictationNote?.CanSave()==false) {
+				return;
+			}
 			FillCompletedProceduresPrompt();
 			if(!EntriesAreValid()) {
 				return;
@@ -873,11 +887,15 @@ namespace OpenPmsDental{
 				SecurityLogs.MakeLogEntry(ProcNoteMerges.GetLogPermission(GroupNotes.IsTreatedAsComplete(_listProcStatsAtLoad)),ProcedureGroup.PatNum,
 					_listNoteMergeLogTexts[i],ProcedureGroup.ProcNum,DateTime.MinValue);
 			}
+			DictationNote?.Saved(textNotes.Text);//SCRIBE-1c
 			DialogResult=DialogResult.OK;
 			IsOpen=false;
 		}
 
 		private void butDelete_Click(object sender, System.EventArgs e) {
+			if(DictationNote?.CanClose()==false) {
+				return;//SCRIBE-1c
+			}
 			if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"Delete this group note?")){
 				return;
 			}
@@ -914,8 +932,12 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender,System.EventArgs e) {
+			//SCRIBE-1c: while its dictation is recorded, or its text is not in the note yet, the note stays and the Dictation window says so.
+			if(DictationNote?.CanSave()==false) {
+				return;
+			}
 			FillCompletedProceduresPrompt();
-			if(!EntriesAreValid()){
+			if(!EntriesAreValid()) {
 				return;
 			}
 			if(!TryResolveNoteMerge()) {
@@ -1212,6 +1234,10 @@ namespace OpenPmsDental{
 		#endregion 25.4 window size
 
 		private void FormProcGroup_FormClosing(object sender,FormClosingEventArgs e) {
+			if(DictationNote?.CanClose()==false) {//SCRIBE-1c: first, before anything below deletes a new group note
+				e.Cancel=true;
+				return;
+			}
 			signatureBoxWrapper?.SetTabletState(0);
 			signatureBoxWrapper2?.SetTabletState(0);
 			if(DialogResult==DialogResult.OK) {

@@ -1553,6 +1553,7 @@ OpenPmsDental/Forms/FormProcEdit.designer.cs	textClaimNote	126,472	298,46
 OpenPmsDental/Forms/FormProcEdit.designer.cs	butReferral	732,89	23,23	
 OpenPmsDental/Forms/FormProcEdit.designer.cs	butPickProv	732,62	23,23	
 OpenPmsDental/Forms/FormProcEdit.designer.cs	buttonUseAutoNote	800,143	80,23	
+OpenPmsDental/Forms/FormProcEdit.designer.cs	butDictate	481,224	59,23	
 OpenPmsDental/Forms/FormProcEdit.designer.cs	textNotes	546,170	430,164	
 OpenPmsDental/Forms/FormProcEdit.designer.cs	labelNoteInGroupNote	2,2	408,34	
 OpenPmsDental/Forms/FormProcEdit.designer.cs	butSetComplete	692,8	79,23	

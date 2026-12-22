@@ -1,0 +1,172 @@
+// SCRIBE-1c (docs/specs/scribe-1-dictation.md, sections 2 and 4; port note SCRIBE-1c): a note box of a WinForms window with its Dictate button: one
+// object a window makes at its load, so the three note windows add lines, not logic. It shows the button while dictation is there and the note can be
+// typed in, greys it with the reason while it cannot be used, puts the text at the cursor as if it were typed (a signature is cleared as typing clears
+// it, and Ctrl+Z takes the text out), and remembers the jobs until the window saves (Saved) or closes. Without the main window's host (the tests and
+// galleries of one window) the button stays hidden.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Drawing;
+using System.Windows.Forms;
+using OpenPmsDentalBusiness.Api.Speech;
+
+namespace OpenPmsDental {
+	public sealed class DictationNoteBox:IDictationNotePlace {
+		public const string TextDictate="Dictate";
+		///<summary>Dictate's text while its own dictation is recorded: the same press ends it.</summary>
+		public const string TextStop="Stop";
+		private readonly Form _form;
+		private readonly ODtextBox _textBox;
+		private readonly UI.Button _button;
+		private readonly Func<DictationTarget?> _funcTarget;
+		private readonly DictationHost? _dictationHost;
+		private readonly DictationNoteInserts _dictationNoteInserts=new DictationNoteInserts();
+		private readonly ToolTip _toolTip=new ToolTip();
+		private bool _isEnded;
+
+		///<summary>funcTarget: where the text goes, null while the window cannot save the note. Call it once the note box is as it stays (its read-only
+		///state is followed after). dictationHost: the main window's.</summary>
+		public DictationNoteBox(Form form,ODtextBox textBox,UI.Button button,Func<DictationTarget?> funcTarget,DictationHost? dictationHost) {
+			_form=form;
+			_textBox=textBox;
+			_button=button;
+			_funcTarget=funcTarget;
+			_dictationHost=dictationHost;
+			_button.Visible=false;
+			_form.FormClosed+=(sender,e) => End();
+			_form.Disposed+=(sender,e) => End();//a window the program closes by force
+			if(_dictationHost==null) {
+				return;
+			}
+			_button.Click+=button_Click;
+			_textBox.KeyDown+=textBox_KeyDown;
+			_textBox.ReadOnlyChanged+=textBox_ReadOnlyChanged;
+			//A greyed button gets no mouse, so Windows would not show why: its parent's mouse does (parent_MouseMove).
+			_button.Parent!.MouseMove+=parent_MouseMove;
+			_dictationHost.Changed+=ShowButton;
+			_dictationHost.AddPlace(this);
+			ShowButton();
+		}
+
+		#region The button
+		private void ShowButton() {
+			if(_isEnded) {
+				return;
+			}
+			_button.Visible=_dictationHost!.IsShown && GetTarget()!=null;
+			string unavailable=_dictationHost.UnavailableText;
+			bool isRecording=_dictationHost.IsRecordingFor(this);
+			_button.Enabled=unavailable=="" || isRecording;
+			_button.Text=isRecording ? TextStop : TextDictate;
+			string toolTip=unavailable!="" ? unavailable : isRecording ? "Stop and send the recording" : "Speak the note; its text is shown to check first";
+			if(_toolTip.GetToolTip(_button)!=toolTip) {
+				_toolTip.SetToolTip(_button,toolTip);
+			}
+		}
+
+		private void parent_MouseMove(object? sender,MouseEventArgs e) {
+			if(_isEnded) {
+				return;
+			}
+			bool isOver=_button.Visible && !_button.Enabled && _button.Bounds.Contains(e.Location);
+			string toolTip=isOver ? _dictationHost!.UnavailableText : "";
+			Control parent=(Control)sender!;
+			if(_toolTip.GetToolTip(parent)!=toolTip) {
+				_toolTip.SetToolTip(parent,toolTip);
+			}
+		}
+
+		private void textBox_ReadOnlyChanged(object? sender,EventArgs e) {
+			ShowButton();
+		}
+
+		private void button_Click(object? sender,EventArgs e) {
+			_dictationHost!.Dictate(this);
+		}
+
+		private void textBox_KeyDown(object? sender,KeyEventArgs e) {
+			if(e.Modifiers!=Keys.None || e.KeyCode==Keys.None || e.KeyCode!=_dictationHost!.KeyDictate || !_button.Visible) {
+				return;
+			}
+			e.Handled=true;
+			e.SuppressKeyPress=true;
+			_dictationHost.Dictate(this);
+		}
+		#endregion The button
+
+		#region The place
+		public Form? Window {
+			get {
+				return _form;
+			}
+		}
+
+		public DictationTarget? GetTarget() {
+			return _isEnded || _textBox.ReadOnly || !_textBox.Enabled ? null : _funcTarget();
+		}
+
+		public Rectangle GetNoteBounds() {
+			return _textBox.IsHandleCreated ? _textBox.RectangleToScreen(_textBox.ClientRectangle) : Rectangle.Empty;
+		}
+
+		public bool TryOpen(DictationTarget dictationTarget) {
+			return GetTarget()?.ProcNum==dictationTarget.ProcNum;
+		}
+
+		public void Insert(long jobNum,string text) {
+			InsertInto(_textBox,_dictationNoteInserts,jobNum,text);
+		}
+
+		///<summary>At the cursor, after what is selected: nothing there is replaced. Set as typing does, so the box's own Undo takes it out again.
+		///</summary>
+		public static void InsertInto(ODtextBox textBox,DictationNoteInserts dictationNoteInserts,long jobNum,string text) {
+			string note=textBox.Text;
+			int cursor=textBox.SelectionStart+textBox.SelectionLength;
+			string textInserted=DictationInsertion.Get(note,cursor,text);
+			if(textInserted=="") {
+				return;
+			}
+			textBox.Select(cursor,0);
+			textBox.SelectedText=textInserted;
+			dictationNoteInserts.Add(jobNum,textInserted,note);
+			if(textBox.CanFocus) {
+				textBox.Focus();
+			}
+		}
+		#endregion The place
+
+		#region The window saves and closes
+		///<summary>First in the window's closing: false while the note's dictation is recorded, or its text was corrected and is not in the note; the
+		///window then stays, and the Dictation window asks.</summary>
+		public bool CanClose() {
+			return _isEnded || _dictationHost==null || _dictationHost.CanClose(this,isSaving:false);
+		}
+
+		///<summary>First in the window's Save: also false while a text is there to check and not in the note yet, so a note is not saved without it by
+		///mistake.</summary>
+		public bool CanSave() {
+			return _isEnded || _dictationHost==null || _dictationHost.CanClose(this,isSaving:true);
+		}
+
+		///<summary>The note was saved with this text: the dictations still in it are accepted. One taken out again stays in My dictations.</summary>
+		public void Saved(string noteTextSaved) {
+			if(_dictationNoteInserts.Count>0) {
+				_dictationHost?.NoteSaved(_dictationNoteInserts.TakeAccepted(noteTextSaved));
+			}
+		}
+
+		private void End() {
+			if(_isEnded) {
+				return;
+			}
+			_isEnded=true;
+			_dictationNoteInserts.Clear();
+			_toolTip.Dispose();
+			if(_dictationHost!=null) {
+				_dictationHost.Changed-=ShowButton;
+				_dictationHost.PlaceClosed(this);
+			}
+		}
+		#endregion The window saves and closes
+	}
+}

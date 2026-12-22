@@ -157,6 +157,7 @@ OpenPmsDental/Forms/FormProcNoteAppend.designer.cs	label7	20,35	84,23
 OpenPmsDental/Forms/FormProcNoteAppend.designer.cs	textAppended	110,203	454,108	
 OpenPmsDental/Forms/FormProcNoteAppend.designer.cs	label1	8,203	96,23	
 OpenPmsDental/Forms/FormProcNoteAppend.designer.cs	labelPermAlert	110,420	282,20	
+OpenPmsDental/Forms/FormProcNoteAppend.designer.cs	butDictate	318,8	80,23	
 OpenPmsDental/Forms/FormProcNoteAppend.designer.cs	.			572,484
 OpenPmsDental/Forms/FormProcTools.designer.cs	checkAutocodes	8,183	682,34	
 OpenPmsDental/Forms/FormProcTools.designer.cs	checkTcodes	8,59	682,34	

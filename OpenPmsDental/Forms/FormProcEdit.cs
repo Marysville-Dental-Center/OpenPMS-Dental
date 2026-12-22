@@ -13,6 +13,7 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Speech;
 
 namespace OpenPmsDental {
 	///<summary></summary>
@@ -50,6 +51,8 @@ namespace OpenPmsDental {
 		///a new size on a change of Windows scale or zoom), which is not an edit and must not clear the signature (owner, 2026-11-17; Open Dental
 		///cleared it).</summary>
 		private string _textNotesLast;
+		///<summary>SCRIBE-1c: the note with its Dictate button; null before the load.</summary>
+		private DictationNoteBox _dictationNoteBox;
 		private List<Claim> _listClaims;
 		private bool _startedAttachedToClaim;
 		private List<InsSub> _listInsSubs;
@@ -349,6 +352,9 @@ namespace OpenPmsDental {
 			}
 			bool hasAutoNotePrompt=Regex.IsMatch(textNotes.Text,Procedures.AutoNotePromptRegex);
 			butEditAutoNote.Visible=hasAutoNotePrompt;
+			//SCRIBE-1c: Dictate follows the note: while it is read-only (MakeNoteReadOnly, FB-3a) there is none.
+			_dictationNoteBox=new DictationNoteBox(this,textNotes,butDictate,() => butSave.Enabled ? new DictationTarget(DictationPlaceKind.ProcedureNote,
+				_procedure.PatNum,_procedure.ProcNum,_procedure.AptNum) : null,_isQuickAdd ? null : DictationHost.Find());
 			//string retVal=ProcCur.Note+ProcCur.UserNum.ToString();
 			//using MsgBoxCopyPaste msgb=new MsgBoxCopyPaste(retVal);
 			//msgb.ShowDialog();
@@ -2330,6 +2336,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butDelete_Click(object sender, System.EventArgs e) {
+			if(_dictationNoteBox?.CanClose()==false) {
+				return;//SCRIBE-1c
+			}
 			if(IsNew) {
 				DialogResult=DialogResult.Cancel;//verified that this triggers a delete when window closed from all places where FormProcEdit is used, and where proc could be new.
 				return;
@@ -2424,6 +2433,7 @@ namespace OpenPmsDental {
 
 		///<summary>MUST call EntriesAreValid first.  Used from OK_Click and from butSetComplete_Click</summary>
 		private void SaveAndClose() {
+			if(_dictationNoteBox?.CanSave()==false) { return; }//SCRIBE-1c: its dictation is recorded, or its text not in the note yet
 			if(!NoteMerge_TryResolve()) { return; }//25.4 Procedure Note Merge (M2-NOTES), FormProcEdit.NoteMerge.cs
 			if(!IsTopazSignatureReachable()) {//S3a-14f: before anything is written (the claimprocs below), not only at SaveSignature
 				return;
@@ -2630,6 +2640,7 @@ namespace OpenPmsDental {
 			}
 			Signalods.SetInvalid(InvalidType.BillingList);
 			NoteMerge_Saved();//25.4 Procedure Note Merge (M2-NOTES): alerts and audit entries for the merges this save resolved.
+			_dictationNoteBox?.Saved(textNotes.Text);//SCRIBE-1c
 			DialogResult=DialogResult.OK;
 			//it is assumed that we will do an immediate refresh after closing this window.
 		}
@@ -2767,7 +2778,8 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,System.EventArgs e) {
-			if(!EntriesAreValid()) {
+			//SCRIBE-1c: while its dictation is recorded the window stays, and the Dictation window asks.
+			if(_dictationNoteBox?.CanSave()==false || !EntriesAreValid()) {
 				return;
 			}
 			if(_procedure.ProcStatus!=ProcStat.C && ProcedureL.IsProcCompleteAttachedToClaim(_procedureOld,_listClaimProcs)) {
@@ -2813,6 +2825,10 @@ namespace OpenPmsDental {
 		}
 
 		private void FormProcEdit_FormClosing(object sender,FormClosingEventArgs e) {
+			if(_dictationNoteBox?.CanClose()==false) {
+				e.Cancel=true;
+				return;
+			}
 			signatureBoxWrapper?.SetTabletState(0);
 			//We need to update the CPOE status even if the user is cancelling out of the window.
 			if(Userods.IsUserCpoe(_Userod) && !_procedureOld.IsCpoe) {

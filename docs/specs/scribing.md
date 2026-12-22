@@ -297,7 +297,7 @@ worn microphone's buttons (8.3) start either. In detail: [SCRIBE-1](scribe-1-dic
 
 ### 8.1 Dictating a note (SCRIBE-1)
 
-**Dictate** is a microphone button at the top right corner of the note box, in **Edit Procedure** (Notes), **Group Note** and **Append Note**
+**Dictate** is a button beside Auto Note above the note box (as built, [port note SCRIBE-1c](../port-notes/SCRIBE-1c.md)), in **Edit Procedure** (Notes; hidden while that note is read-only), **Group Note** and **Append Note**
 (owner, 2026-12-21). It shows when dictation is on for the practice and the user may dictate (`SpeechDictate`); while the OpenPMS API
 cannot be reached it is greyed and its tooltip says why. It starts with a click, the shortcut key (or a foot pedal set to send it), or a
 button of the worn or handheld microphone; on screen each user chooses press to start and stop, or hold to talk.

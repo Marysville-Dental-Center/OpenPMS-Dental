@@ -6,11 +6,16 @@ using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Speech;
 using CodeBase;
 
 namespace OpenPmsDental {
 	public partial class FormProcNoteAppend:FormODBase {
 		public Procedure ProcedureCur;
+		///<summary>SCRIBE-1c: the appended note with its Dictate button; null before the load.</summary>
+		public DictationNoteBox DictationNote { get; private set; }
+		///<summary>The main window's dictation; a test gives its own.</summary>
+		public Func<DictationHost> FuncDictationHost=DictationHost.Find;
 
 		public FormProcNoteAppend() {
 			InitializeComponent();
@@ -31,6 +36,8 @@ namespace OpenPmsDental {
 			//signatureBoxWrapper.FillSignature(false,"","");
 			signatureBoxWrapper.BringToFront();
 			//signatureBoxWrapper.ClearSignature();
+			DictationNote=new DictationNoteBox(this,textAppended,butDictate,
+				() => new DictationTarget(DictationPlaceKind.AppendNote,ProcedureCur.PatNum,ProcedureCur.ProcNum,ProcedureCur.AptNum),FuncDictationHost());
 		}
 
 		private void buttonUseAutoNote_Click(object sender,EventArgs e) {
@@ -73,6 +80,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(DictationNote?.CanSave()==false) {
+				return;//SCRIBE-1c: its dictation is still recorded, or its text is not in the note yet; the Dictation window says so
+			}
 			//Before anything of the note is changed or written: a Topaz signature the 32-bit helper lost would stop the save at GetSignature below,
 			//after the alert was written (S3a-14f). The window stays open, so the user can clear the box and sign again.
 			if(signatureBoxWrapper.GetSigChanged() && signatureBoxWrapper.GetSigIsTopaz()) {
@@ -128,10 +138,15 @@ namespace OpenPmsDental {
 				}
 			}
 			Procedures.Update(ProcedureCur,procedure);
+			DictationNote?.Saved(textAppended.Text);
 			DialogResult=DialogResult.OK;
 		}
 
 		private void FormProcNoteAppend_FormClosing(object sender,FormClosingEventArgs e) {
+			if(DictationNote?.CanClose()==false) {
+				e.Cancel=true;
+				return;
+			}
 			signatureBoxWrapper?.SetTabletState(0);
 		}
 

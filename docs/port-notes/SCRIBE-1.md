@@ -50,8 +50,7 @@ the permission in Security.
 - **Two group notes today:** the Note button does not guess; it says "Open the procedure or group note first", as with two procedures.
 - **Mine, in My dictations,** also has what an assistant recorded for the provider signed in.
 - **A folder saved that is not a shared one** shows Dictate greyed with the reason, instead of hiding it as "turned off" does.
-- **`FolderUnreachable` is said beside the state's own words** (off, busy), and word for word as section 6 has it, with its remark on live
-  phrases, which no screen has until SCRIBE-5.
+- **`FolderUnreachable` is said beside the state's own words** (off, busy), and word for word as section 6 has it.
 - **The prompt's terms** are the abbreviations of the codes completed most often in the last 180 days; those that do not fit in 400 characters
   are dropped, the least used first.
 
@@ -68,4 +67,4 @@ the prompt's query. `RegistryTests`: the permission.
 
 ### Not in this part
 
-The windows and the Dictate buttons, the how-to guide, and the removal of SCRIBE-0's layer.
+The windows, the Dictate buttons and the how-to guide are [SCRIBE-1c](SCRIBE-1c.md); the removal of SCRIBE-0's layer follows.

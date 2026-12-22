@@ -44,8 +44,9 @@ namespace UiRefreshTests.UiEntryPoints {
 		private const string FILE_MODULE_BAR=@"OpenPmsDental\UI\ModuleBar.cs";
 		private const string FILE_MANAGE_DESIGNER=@"OpenPmsDental\Main Modules\ControlManage.designer.cs";
 		private static readonly string[] _arrayKindsPlaces={ "menu-item","module","module-button","toolbar-button" };
-		///<summary>Local facts only (U8). (Setup > OpenPMS API and its hidden Practice settings were removed by API-SET-1.)</summary>
-		private static readonly string[] _arrayVisibilities={ "always","api-address","api-address+alert-check","softphone-on" };
+		///<summary>Local facts only (U8), and "dictation-on": the practice's own switch for dictation and the user's Dictate permission, read once after the
+		///sign-in and kept for it (scribe-1-dictation.md, section 5). (Setup > OpenPMS API and its hidden Practice settings were removed by API-SET-1.)</summary>
+		private static readonly string[] _arrayVisibilities={ "always","api-address","api-address+alert-check","softphone-on","dictation-on" };
 
 		public static List<EntryPoint> ReadEntryPoints() {
 			List<EntryPoint> list=new List<EntryPoint>();

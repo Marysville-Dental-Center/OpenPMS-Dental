@@ -37,6 +37,7 @@ namespace OpenPmsDental {
 			this.gridProc = new OpenPmsDental.UI.GridOD();
 			this.textDateEntry = new OpenPmsDental.ValidDate();
 			this.buttonUseAutoNote = new OpenPmsDental.UI.Button();
+			this.butDictate = new OpenPmsDental.UI.Button();
 			this.textNotes = new OpenPmsDental.ODtextBox();
 			this.butDelete = new OpenPmsDental.UI.Button();
 			this.butSave = new OpenPmsDental.UI.Button();
@@ -173,6 +174,15 @@ namespace OpenPmsDental {
 			this.buttonUseAutoNote.TabIndex = 106;
 			this.buttonUseAutoNote.Text = "Auto Note";
 			this.buttonUseAutoNote.Click += new System.EventHandler(this.buttonUseAutoNote_Click);
+			// 
+			// butDictate
+			// 
+			this.butDictate.Location = new System.Drawing.Point(533, 62);
+			this.butDictate.Name = "butDictate";
+			this.butDictate.Size = new System.Drawing.Size(80, 23);
+			this.butDictate.TabIndex = 107;
+			this.butDictate.Text = "Dictate";
+			this.butDictate.Visible = false;
 			// 
 			// textNotes
 			// 
@@ -407,6 +417,7 @@ namespace OpenPmsDental {
 			this.Controls.Add(this.butAppend);
 			this.Controls.Add(this.labelLocked);
 			this.Controls.Add(this.buttonUseAutoNote);
+			this.Controls.Add(this.butDictate);
 			this.Controls.Add(this.label2);
 			this.Controls.Add(this.textProcDate);
 			this.Controls.Add(this.signatureBoxWrapper);
@@ -441,6 +452,7 @@ namespace OpenPmsDental {
 		private Label label16;
 		private TextBox textUser;
 		private OpenPmsDental.UI.Button buttonUseAutoNote;
+		private OpenPmsDental.UI.Button butDictate;
 		private UI.GridOD gridProc;
 		private UI.SignatureBoxWrapper signatureBoxWrapper;
 		private Label label12;

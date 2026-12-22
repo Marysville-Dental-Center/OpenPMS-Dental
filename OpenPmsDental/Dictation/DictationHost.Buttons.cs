@@ -1,0 +1,168 @@
+// SCRIBE-1c (docs/specs/scribe-1-dictation.md, section 7; scribing.md, 8.3): the worn microphone's buttons in the main window. Every press is decided by
+// DictationButtons; this file gathers what it asks (the microphones and the visit's note, off the UI thread) and does what it answers. Of the modes,
+// Note works; the others answer that they are not in this version. A press that cannot start says why in the Dictation window, with a tone of its own.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Linq;
+using System.Windows.Forms;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Speech;
+using Tone=OpenPmsDentalBusiness.Api.Speech.DictationTone;
+
+namespace OpenPmsDental {
+	public sealed partial class DictationHost {
+		///<summary>A press is being answered: another one meanwhile is the same finger's.</summary>
+		private bool _isPressRead;
+
+		///<summary>A press of a device of the practice (or of any, while Setup > Dictation learns one).</summary>
+		private void ButtonSource_Pressed(DictationButtonPress dictationButtonPress) {
+			if(_userNum==0 || !_isShown || _isPressRead || IsSetupListening()) {
+				return;
+			}
+			SpeechDevice? speechDevice=DictationDevices.Find(_listDevices,dictationButtonPress.DeviceKey);
+			string action=speechDevice?.Buttons.FirstOrDefault(x => string.Equals(x.Button,dictationButtonPress.Button,StringComparison.Ordinal))?.Action??"";
+			if(speechDevice==null || action=="") {
+				return;
+			}
+			long patNum=_desk.PatNumSelected;
+			DictationButtonContext dictationButtonContext=new DictationButtonContext { Devices=_listDevices,DeviceIdComputer=_dictationComputer.MicrophoneDeviceId,
+				ModeUnderWay=GetMode(),ProvNumUnderWay=_current?.Flow.ProvNum??0,UnavailableText=UnavailableText,PatNum=patNum };
+			bool isStart=dictationButtonContext.ModeUnderWay=="" && dictationButtonContext.ModesHere.Contains(action) && UnavailableText=="" && patNum>0;
+			if(!isStart) {//ending and pausing act at once, and what is refused anyway needs nothing read
+				Apply(DictationButtons.Decide(dictationButtonPress,dictationButtonContext),null,speechDevice.ProvNum);
+				return;
+			}
+			IDictationNotePlace? dictationNotePlace=FindPlaceInFront(out string windowInTheWay);
+			dictationButtonContext.WindowInTheWay=windowInTheWay;
+			dictationButtonContext.VisitNote=dictationNotePlace?.GetTarget();
+			_isPressRead=true;
+			InBackground(() => Tuple.Create(_parts.Microphones.GetMicrophones(),
+				dictationButtonContext.VisitNote==null && windowInTheWay=="" ? _parts.Records.GetVisitNote(patNum) : null),tuple =>
+			{
+				_isPressRead=false;
+				if(_desk.PatNumSelected!=patNum || GetMode()!="") {
+					return;//the room went on meanwhile
+				}
+				dictationButtonContext.Microphones=tuple?.Item1??new List<DictationMicrophone>();
+				dictationButtonContext.VisitNote??=tuple?.Item2;
+				Apply(DictationButtons.Decide(dictationButtonPress,dictationButtonContext),dictationNotePlace,speechDevice.ProvNum);
+			});
+		}
+
+		///<summary>The mode under way: a note while its microphone is found or opened, while it records, and while the window asks about an interrupted
+		///recording. "" for none.</summary>
+		private string GetMode() {
+			if(_current==null) {
+				return "";
+			}
+			DictationFlowState state=_current.Flow.State;
+			bool isUnderWay=_current.Flow.MustAskOnClose || (_current.Flow.Job==null && (state==DictationFlowState.New || state==DictationFlowState.Opening));
+			return isUnderWay ? SpeechButtonActions.Note : "";
+		}
+
+		///<summary>The note box of the window in front when it takes dictation; windowInTheWay: the title of one that must be finished first.</summary>
+		private IDictationNotePlace? FindPlaceInFront(out string windowInTheWay) {
+			Form? formBlocking=_desk.GetBlockingWindow(out windowInTheWay);
+			if(formBlocking==null && windowInTheWay!="") {
+				return null;
+			}
+			IDictationNotePlace? dictationNotePlace=_listPlaces.LastOrDefault(x => (formBlocking==null || ReferenceEquals(x.Window,formBlocking))
+				&& x.GetTarget()!=null);
+			if(dictationNotePlace!=null) {
+				windowInTheWay="";
+			}
+			return dictationNotePlace;
+		}
+
+		private void Apply(DictationButtonDecision dictationButtonDecision,IDictationNotePlace? dictationNotePlace,long provNumPressed) {
+			switch(dictationButtonDecision.Result) {
+				case DictationButtonResult.Start:
+				case DictationButtonResult.Switch:
+					StartWithButton(dictationButtonDecision.Target!,dictationNotePlace,provNumPressed);
+					break;
+				case DictationButtonResult.End:
+					if(_current!=null && _current.Flow.MustAskOnClose) {//while the microphone still opens there is nothing to send yet
+						PlayTone(dictationButtonDecision.Tone);
+						_current.Flow.StopAndSend();
+					}
+					break;
+				case DictationButtonResult.Act:
+					if(dictationButtonDecision.Action!=SpeechButtonActions.Pause || _current==null) {
+						break;
+					}
+					if(_current.Flow.IsPaused) {
+						_current.Flow.Resume();
+					}
+					else {
+						_current.Flow.Pause();
+					}
+					break;
+				case DictationButtonResult.Refused:
+					Refuse(dictationButtonDecision.Message);
+					break;
+			}
+		}
+
+		private void StartWithButton(DictationTarget dictationTarget,IDictationNotePlace? dictationNotePlace,long provNumPressed) {
+			string problem=GetBusyText();
+			if(problem!="") {
+				Refuse(problem);
+				return;
+			}
+			CloseCurrent();
+			if(dictationNotePlace!=null) {
+				StartInto(dictationNotePlace,dictationTarget,provNumPressed);
+				return;
+			}
+			DictationOpenAs dictationOpenAs=_parts.Records.GetOpenAs(dictationTarget);
+			if(dictationOpenAs==DictationOpenAs.ChartAndCopyText
+				|| !_desk.OpenNote(dictationTarget,dictationOpenAs,x => StartInto(x,x.GetTarget()??dictationTarget,provNumPressed)))
+			{
+				Refuse(DictationVisitNote.TextNone);
+			}
+		}
+
+		///<summary>Nothing starts: the tone, and the reason in the Dictation window, which the next press or Close takes away; beside a dictation that is
+		///under way or not added yet, which stays as it is.</summary>
+		private void Refuse(string message) {
+			PlayTone(Tone.NotStarted);
+			if(GetBusyText()!="") {
+				_current?.Window?.BringForward();
+				_current?.Window?.Notice(message);
+				return;
+			}
+			CloseCurrent();
+			Form? formBlocking=_desk.GetBlockingWindow(out _);
+			OpenWindow(new DictationTarget(DictationPlaceKind.Unknown,_desk.PatNumSelected,0),formBlocking==null ? null : new FrontPlace(formBlocking),
+				canAddToNote:false).Flow.Refuse(message);
+		}
+
+		///<summary>No note box: it says which window is in front, so the reason shows above a blocking one.</summary>
+		private sealed class FrontPlace:IDictationNotePlace {
+			public Form? Window { get; }
+
+			public FrontPlace(Form form) {
+				Window=form;
+			}
+
+			public DictationTarget? GetTarget() {
+				return null;
+			}
+
+			public Rectangle GetNoteBounds() {
+				return Rectangle.Empty;
+			}
+
+			public bool TryOpen(DictationTarget dictationTarget) {
+				return false;
+			}
+
+			public void Insert(long jobNum,string text) {
+				throw new InvalidOperationException("Not a note box.");
+			}
+		}
+	}
+}

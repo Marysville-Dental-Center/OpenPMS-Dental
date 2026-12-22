@@ -10,9 +10,12 @@ using System.Linq;
 using CodeBase;
 
 namespace OpenPmsDentalBusiness.Api.Speech {
-	///<summary>One row of My dictations.</summary>
+	///<summary>One row of My dictations: a job, or a recording kept on this computer that was never sent (UnsentId).</summary>
 	public sealed class MyDictationRow {
+		///<summary>0 for a recording never sent.</summary>
 		public long JobNum { get; internal set; }
+		///<summary>DictationUnsent.Id, "" for a job.</summary>
+		public string UnsentId { get; internal set; }="";
 		public SpeechJob Job { get; internal set; }=new SpeechJob();
 		public DictationTarget Target { get; internal set; }=new DictationTarget(DictationPlaceKind.Unknown,0,0);
 		public string Patient { get; internal set; }="";
@@ -62,6 +65,31 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			return count<=0 ? "Dictations" : "Dictations ("+(count>99 ? "99+" : count.ToString(CultureInfo.CurrentCulture))+")";
 		}
 
+		///<summary>The rows of the recordings never sent (DictationOutbox.GetUnsent), the newest first; they are the user's own, so they are listed under
+		///Mine only, above the jobs: nobody else can send them.</summary>
+		public static List<MyDictationRow> GetUnsentRows(IEnumerable<DictationUnsent> listUnsent,int retentionDays,Func<long,string> funcPatientName,
+			Func<DictationTarget,string> funcWhere,DateTimeOffset dateTimeNow,TimeZoneInfo timeZoneInfo,CultureInfo culture)
+		{
+			List<MyDictationRow> listRows=new List<MyDictationRow>();
+			foreach(DictationUnsent dictationUnsent in listUnsent.OrderByDescending(x => x.DateTimeCreated)) {
+				DictationTarget dictationTarget=dictationUnsent.GetTarget();
+				string where=funcWhere(dictationTarget);
+				listRows.Add(new MyDictationRow {
+					UnsentId=dictationUnsent.Id,Target=dictationTarget,
+					Patient=funcPatientName(dictationUnsent.PatNum),
+					Where=where!="" ? where : DictationTexts.GetWhere(DictationPlaceKind.Unknown,"","",DateTime.MinValue,culture,true),
+					Recorded=TimeZoneInfo.ConvertTime(dictationUnsent.DateTimeCreated,timeZoneInfo).DateTime.ToString("g",culture),
+					Length=dictationUnsent.Seconds<=0 ? "" : DictationTexts.FormatLength(ODTimeSpan.FromSeconds(dictationUnsent.Seconds)),
+					State=DictationTexts.StateNotSent,
+					Deleted=GetDeletedText(dictationUnsent.DateTimeCreated.AddDays(retentionDays),dateTimeNow,timeZoneInfo,culture,"sent"),
+					CanOpen=true,
+					CanRetry=true,
+					CanThrowAway=true,
+				});
+			}
+			return listRows;
+		}
+
 		///<summary>Mine, then the providers the practice lets the user review for (listSpeechReviewAssistants), by name. The user's own is Mine.</summary>
 		public static List<MyDictationsShow> GetShowList(IEnumerable<SpeechReviewAssistant> listAssistants,long userNum,long provNumUser,
 			Func<long,string> funcProviderName)
@@ -108,11 +136,17 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		}
 
 		public static string GetDeletedText(SpeechJob speechJob,DateTimeOffset dateTimeNow,TimeZoneInfo timeZoneInfo,CultureInfo culture) {
-			if(speechJob.DateTimeExpires.Year<1880 || speechJob.DateTimeExpires-dateTimeNow>_deletedNear) {
+			return speechJob.DateTimeExpires.Year<1880 ? "" : GetDeletedText(speechJob.DateTimeExpires,dateTimeNow,timeZoneInfo,culture,"reviewed");
+		}
+
+		private static string GetDeletedText(DateTimeOffset dateTimeDeleted,DateTimeOffset dateTimeNow,TimeZoneInfo timeZoneInfo,CultureInfo culture,
+			string todo)
+		{
+			if(dateTimeDeleted-dateTimeNow>_deletedNear) {
 				return "";
 			}
-			DateTime date=TimeZoneInfo.ConvertTime(speechJob.DateTimeExpires,timeZoneInfo).DateTime;
-			return "Deleted on "+DictationTexts.FormatDate(date,culture,true)+" if not reviewed";
+			DateTime date=TimeZoneInfo.ConvertTime(dateTimeDeleted,timeZoneInfo).DateTime;
+			return "Deleted on "+DictationTexts.FormatDate(date,culture,true)+" if not "+todo;
 		}
 
 		///<summary>Whether the minute's timer reads the jobs now: at first, and each minute while the event stream is down (its events ask otherwise).

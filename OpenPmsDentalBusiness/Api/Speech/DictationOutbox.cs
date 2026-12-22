@@ -345,6 +345,8 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public string Problem { get; private set; }="";
 		///<summary>False when Retry cannot help (the recording is gone from this computer).</summary>
 		public bool CanRetry { get; private set; }
+		///<summary>Nothing was sent yet: the disk filled up as the recording was stopped, so staff say whether its beginning is sent.</summary>
+		public bool IsCutShort { get; private set; }
 
 		public static DictationSendResult Of(SpeechJob speechJob) {
 			return new DictationSendResult { Job=speechJob };
@@ -352,6 +354,10 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 
 		public static DictationSendResult Failed(string problem,bool canRetry) {
 			return new DictationSendResult { Problem=problem,CanRetry=canRetry };
+		}
+
+		public static DictationSendResult CutShort() {
+			return new DictationSendResult { Problem=DictationTexts.CutShort,CanRetry=true,IsCutShort=true };
 		}
 	}
 

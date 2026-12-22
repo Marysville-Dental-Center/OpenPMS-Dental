@@ -28,6 +28,8 @@ namespace OpenPmsApi.Tests {
 		///<summary>What Start answers; "" starts.</summary>
 		public string StartProblem { get; set; }="";
 		public DictationRecorderEnd EndOfStop { get; set; }=DictationRecorderEnd.Stopped;
+		///<summary>The length of the finished file.</summary>
+		public int SecondsWritten { get; set; }=2;
 		///<summary>Whether the call comes from work in the background: opening and stopping a microphone can take seconds (port note SCRIBE-1b).</summary>
 		public Func<bool> FuncIsBackground { get; set; }=() => true;
 		///<summary>The microphone is gone as soon as it was opened.</summary>
@@ -79,9 +81,7 @@ namespace OpenPmsApi.Tests {
 		///<summary>The microphone is unplugged, or the disk is full.</summary>
 		public void EndEarly(DictationRecorderEnd dictationRecorderEnd) {
 			IsRecording=false;
-			if(dictationRecorderEnd!=DictationRecorderEnd.WriteFailed) {
-				File.WriteAllBytes(_path,MakeWav(2));
-			}
+			File.WriteAllBytes(_path,MakeWav(SecondsWritten));//also on a full disk the recorder makes whole what did reach it
 			EndedEarly?.Invoke(new DictationRecording { FilePath=_path,Length=Elapsed,End=dictationRecorderEnd });
 		}
 
@@ -96,9 +96,7 @@ namespace OpenPmsApi.Tests {
 		public DictationRecording Stop() {
 			Assert.IsTrue(FuncIsBackground(),"Stop on the UI thread.");
 			IsRecording=false;
-			if(EndOfStop==DictationRecorderEnd.Stopped) {
-				File.WriteAllBytes(_path,MakeWav(2));
-			}
+			File.WriteAllBytes(_path,MakeWav(SecondsWritten));
 			return new DictationRecording { FilePath=_path,Length=Elapsed,End=EndOfStop,PeakLevel=0.5f };
 		}
 
@@ -183,6 +181,7 @@ namespace OpenPmsApi.Tests {
 		public bool IsHeld { get; set; }
 
 		public DictationRig() {
+			System.Threading.SynchronizationContext.SetSynchronizationContext(null);//a window of an earlier rig may have left one (InBackground)
 			FolderTemp=Path.Combine(Path.GetTempPath(),"OpmsDictation"+Guid.NewGuid().ToString("N"));
 			FolderShare=Path.Combine(FolderTemp,"share");
 			FolderOutbox=Path.Combine(FolderTemp,"outbox");
@@ -216,41 +215,58 @@ namespace OpenPmsApi.Tests {
 		public DictationJobFlow MakeFlow(DictationTarget? dictationTarget=null,SpeechSetup? speechSetup=null) {
 			return new DictationJobFlow(new DictationFlowOptions(
 				dictationTarget??new DictationTarget(DictationPlaceKind.ProcedureNote,PatNum,ProcNum,words:"Procedure note, #3 D2392, 12/21/2026"),
-				speechSetup??SpeechSetup.ForTests(MakeFolder()),Client,MakeOutbox(),() => {
-					FakeDictationRecorder fakeDictationRecorder=new FakeDictationRecorder { StartProblem=StartProblem,IsLostAtOnce=IsLostAtOnce,
-						FuncIsBackground=() => _countBackground>0 };
-					ListRecorders.Add(fakeDictationRecorder);
-					return fakeDictationRecorder;
-				},UserNum) {
-				FuncPrompt=() => Prompt,Events=Events,TimeProvider=Clock,ActionLog=ListLog.Add,
-				ActionBackground=x => {
-					Action action=() => {
-						_countBackground++;
-						try {
-							x();
-						}
-						finally {
-							_countBackground--;
-						}
-					};
-					if(IsHeld) {
-						QueueHeld.Enqueue(action);
-					}
-					else {
-						action();
-					}
-				},
-				ActionInvoke=x => {//what runs on the UI thread is not in the background, whoever asked for it
-					int countBackground=_countBackground;
-					_countBackground=0;
-					try {
-						x();
-					}
-					finally {
-						_countBackground=countBackground;
-					}
-				},
+				speechSetup??SpeechSetup.ForTests(MakeFolder()),Client,MakeOutbox(),MakeRecorder,UserNum) {
+				FuncPrompt=() => Prompt,Events=Events,TimeProvider=Clock,ActionLog=ListLog.Add,ActionBackground=InBackground,ActionInvoke=OnUi,
 			});
+		}
+
+		public FakeDictationRecorder MakeRecorder() {
+			FakeDictationRecorder fakeDictationRecorder=new FakeDictationRecorder { StartProblem=StartProblem,IsLostAtOnce=IsLostAtOnce,
+				FuncIsBackground=() => _countBackground>0 };
+			ListRecorders.Add(fakeDictationRecorder);
+			return fakeDictationRecorder;
+		}
+
+		///<summary>Whether the code runs as work in the background now.</summary>
+		public bool IsInBackground {
+			get {
+				return _countBackground>0;
+			}
+		}
+
+		///<summary>ActionBackground: at once, or kept while IsHeld.</summary>
+		public void InBackground(Action actionWork) {
+			Action action=() => {
+				//On the test's own thread: a window made on it must not take the API's answers to a message loop that is not there.
+				System.Threading.SynchronizationContext? synchronizationContext=System.Threading.SynchronizationContext.Current;
+				System.Threading.SynchronizationContext.SetSynchronizationContext(null);
+				_countBackground++;
+				try {
+					actionWork();
+				}
+				finally {
+					_countBackground--;
+					System.Threading.SynchronizationContext.SetSynchronizationContext(synchronizationContext);
+				}
+			};
+			if(IsHeld) {
+				QueueHeld.Enqueue(action);
+			}
+			else {
+				action();
+			}
+		}
+
+		///<summary>ActionInvoke: what runs on the UI thread is not in the background, whoever asked for it.</summary>
+		public void OnUi(Action action) {
+			int countBackground=_countBackground;
+			_countBackground=0;
+			try {
+				action();
+			}
+			finally {
+				_countBackground=countBackground;
+			}
 		}
 
 		///<summary>A flow whose recording was sent and waits.</summary>
@@ -286,6 +302,7 @@ namespace OpenPmsApi.Tests {
 		}
 
 		public void Dispose() {
+			System.Threading.SynchronizationContext.SetSynchronizationContext(null);//the server's end is waited for, and no message loop runs
 			Transport.Dispose();
 			Server.Dispose();
 			Logger.CloseLogger();

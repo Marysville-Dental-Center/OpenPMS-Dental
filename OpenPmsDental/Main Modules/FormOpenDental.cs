@@ -236,6 +236,7 @@ namespace OpenPmsDental{
 			controlManage.Dock=DockStyle.Fill;
 			LayoutManager.Add(controlManage,splitContainer.Panel1);
 			InitializeCrm();//CRM-1: the CRM module, hidden until a sign-in's check says it is there (FormOpenDentalCrm.cs)
+			InitializeDictation();//SCRIBE-1c: dictation into notes, off until a sign-in's check says it is there (FormOpenDentalDictation.cs)
 			userControlDashboard=new UserControlDashboard();
 			//userControlDashboard.Anchor=AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Bottom;
 			userControlDashboard.Dock=DockStyle.Fill;
@@ -849,6 +850,7 @@ namespace OpenPmsDental{
 			Signalods.DateTApptSignalLastRefreshed=Signalods.DateTRegularPrioritySignalLastRefreshed;
 			SetTimersAndThreads(true);//Safe to start timers since this method call is on the main thread.
 			StartCrm();//CRM-1: whether the CRM is there for this user, decided on a background thread (sign-in never waits for the API)
+			StartDictation();//SCRIBE-1c: the same for dictation
 			BeginInvoke((Action)ModuleWindows_Restore);//FB-2c (5.8): the user's module windows open again
 			Logger.LogToPath("MainBorderColors",LogPath.Startup,LogPhase.Unspecified);
 			List<Def> listDefsMisColors=Defs.GetDefsForCategory(DefCat.MiscColors);
@@ -1863,6 +1865,7 @@ namespace OpenPmsDental{
 			//UI-ORG-1 (docs/specs/ui-organization.md, U4; owner, 2026-12-02, answer 2): the program's counts together, after Open Dental's buttons and the
 			//program links' buttons, three at most; each shown from sign-in whenever this computer has an OpenPMS API address.
 			AddCrmInboxButton();//CRM-1: the follow-up inbox's count (FormOpenDentalCrm.cs)
+			AddDictationsButton();//SCRIBE-1c: the dictations waiting to be reviewed (FormOpenDentalDictation.cs)
 			//ALERTS-ONE (consistency-fixes.md, section 4): the open workflow alerts are counted in Alerts (n), no longer here.
 			Plugins.HookAddCode(this,"FormOpenDental.LayoutToolBar_end");
 			ToolBarMain.Invalidate();
@@ -2143,6 +2146,9 @@ namespace OpenPmsDental{
 						break;
 					case "CrmInbox":
 						toolButCrmInbox_Click();
+						break;
+					case "Dictations":
+						toolButDictations_Click();
 						break;
 					//case "MouseWatcher":
 					//	toolButMouseWatcher_Click();
@@ -7022,6 +7028,7 @@ namespace OpenPmsDental{
 			}
 			if(isForceClose && !isSnip) {//25.3: forced, so open ortho charts close without asking. Any other close of one is a user close that asks.
 				FormOrthoChart.MarkAllForForcedClose();
+				this.InvokeIfRequired(() => _dictationHost?.KeepRecording());//SCRIBE-1c: its window and the note's would ask what to do with the recording
 			}
 			List<Form> listFormsToClose=GetOpenForms();
 			#region Close forms and quit threads.  Some form closing events rely on the closing events of parent forms.
@@ -7162,6 +7169,7 @@ namespace OpenPmsDental{
 			Clinics.LogOff();
 			//CRM-1: the CRM stops (its refresh, its windows, its buttons) before the session it uses ends (docs/specs/crm.md, 11.1).
 			StopCrm();
+			StopDictation();//SCRIBE-1c: a recording under way is kept on this computer
 			EndApiEvents();//API-EVENTS: the main window's subscriptions end before the session (and with it the stream)
 			//API-0: the user's OpenPMS API session ends with the sign-in, when one was opened (docs/specs/openpms-api-mode.md, 3.5). Never throws.
 			OpenPmsDentalBusiness.Api.ApiConnection.EndSession();
@@ -7227,6 +7235,7 @@ namespace OpenPmsDental{
 			BeginODDashboardStarterThread();
 			SetTimersAndThreads(true);//Safe to start timers since this method was invoked on the main thread if required.
 			StartCrm();//CRM-1: the next user's CRM, decided on a background thread
+			StartDictation();//SCRIBE-1c
 			BeginInvoke((Action)ModuleWindows_Restore);//FB-2c (5.8): the user's module windows open again
 			//User logged back in so log on form is no longer the active window.
 			_isFormLogOnLastActive=false;
@@ -7401,6 +7410,7 @@ namespace OpenPmsDental{
 			catch { }
 			//CRM-1: the CRM stops before the session it uses ends (docs/specs/crm.md, 11.1).
 			StopCrm();
+			ODException.SwallowAnyException(StopDictation);//SCRIBE-1c
 			ODException.SwallowAnyException(EndApiEvents);//API-EVENTS
 			//API-0: sign out the user's OpenPMS API session, when one was opened (docs/specs/openpms-api-mode.md, 3.5). Never throws.
 			OpenPmsDentalBusiness.Api.ApiConnection.EndSession();

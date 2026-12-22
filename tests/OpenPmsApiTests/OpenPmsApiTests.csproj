@@ -1,8 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- API-0 (docs/specs/openpms-api-mode.md, section 3.10; docs/port-notes/API-0.md): the OpenPMS API client's plumbing against a fake API in the
        test process (Kestrel on 127.0.0.1, TLS 1.3, a test CA and certificates made at run time, client certificates required), the address
-       rules and the FreeDentalConfig.xml element, the generated file's pin, routing, the connection settings tool's Test and About's summary. No database,
-       no certificate store, no network but the loopback. Every .cs file under this folder is compiled. -->
+       rules and the FreeDentalConfig.xml element, the generated file's pin, routing, the connection settings tool's Test and About's summary. No
+       certificate store, no network but the loopback, and no database but DictationNoteWindowTests' scratch one (SCRIBE-1c; skipped without a local
+       MariaDB). Every .cs file under this folder is compiled. -->
   <PropertyGroup>
     <!-- Windows Forms and WPF: the business library's Windows Desktop framework (WpfControlsOD stays referenced since API-0b removed the Setup window). -->
     <UseWindowsForms>true</UseWindowsForms>
@@ -19,6 +20,14 @@
     <ProjectReference Include="..\..\DataConnectionBase\xDataConnectionBase.csproj" />
     <ProjectReference Include="..\..\OpenPmsDentalBusiness\OpenPmsDentalBusiness.csproj" />
     <ProjectReference Include="..\..\WpfControlsOD\WpfControlsOD.csproj" />
+    <!-- SCRIBE-1c: DictationHost and the note windows, with the fake API; no window is shown. -->
+    <ProjectReference Include="..\..\OpenPmsDental\OpenPmsDental.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- SCRIBE-1c: the group note tests' scratch database. -->
+    <Compile Include="..\GroupNoteTests\ScratchDb.cs">
+      <Link>Shared\GroupNoteScratchDb.cs</Link>
+    </Compile>
   </ItemGroup>
   <ItemGroup>
     <!-- TOOLBAR-ROWS (docs/specs/toolbar-rows.md): the rule of no button alone on a toolbar row, the UI refresh tests' own file, so the WPF galleries'

@@ -379,6 +379,7 @@ namespace OpenPmsApi.Tests {
 			CollectionAssert.AreEqual(new long[] { 5 },MyDictationsLogic.GetRows(listJobs,ProvB,7,ProvA,arrayAccepted,x => "",x => "",dateTimeNow,TimeZoneInfo.Utc,_us)
 				.Select(x => x.JobNum).ToArray());
 			Assert.AreEqual("Dictations (4)",MyDictationsLogic.GetToolbarText(4));
+			Assert.AreEqual("Dictations (99+)",MyDictationsLogic.GetToolbarText(100));
 			Assert.AreEqual("Dictations",MyDictationsLogic.GetToolbarText(0));
 		}
 
