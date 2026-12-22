@@ -1,6 +1,6 @@
 # Setup lists, part 1, onto the OpenPMS API (API-MIGRATE, track M-A, part A1)
 
-Status (2026-12-22): inventory and design from the code, nothing built. The bugs of section 9 are being fixed in the program (owner, 2026-12-22: "fix all bugs as you find them"), and the API builds the fixed behaviour. The questions of section 10 are open.
+Status (2026-12-22): inventory and design from the code, nothing built. The bugs of section 9 are fixed, in the program or, where the entry says so, in the API that replaces its saving code (owner, 2026-12-22), and the API builds the fixed behaviour. The questions of section 10 are open.
 
 Inventory and design, from the program's code of 2026-12-22 (`bb3c95a45`). The service reproduces the program's behaviour from this file. Nothing here is built.
 
@@ -153,7 +153,7 @@ delete."** (two spaces).
 - AutoNoteCats writes before it deletes: `UPDATE autonote SET Category=0 WHERE Category=n`; then every definition of category 41 whose `ItemValue` is the deleted key gets
   `ItemValue=""`, each with the log line DefEdit: "Definition edited: {ItemName} with category: Auto Note Categories".
 - Then `DELETE FROM definition WHERE DefNum=n`, then `UPDATE definition SET ItemOrder=ItemOrder-1 WHERE Category=c AND ItemOrder>{its order}`.
-- **No log line for the deletion itself** (bug 2). Signals: Defs 14 when the window closes; AutoNotes 42 at once when auto notes were uncategorized.
+- **No log line for the deletion itself** (bug 2: the API writes it). Signals: Defs 14 when the window closes; AutoNotes 42 at once when auto notes were uncategorized.
 - `deflink` rows of the deleted definition are not removed (none of the deletable categories uses them).
 
 #### 3.1.3 Adding, editing, hiding, ordering
@@ -245,15 +245,15 @@ comma lists.
 whole category by name, a log line for every row. **Closing** Setup > Definitions (FormDefinitions.cs:135), and leaving the Setup Wizard's Definitions page
 (`UserControlSetupWizDefinitions.cs:139`), renumbers every category 0 to n-1, hidden rows included: one update and one log line for each row that moves. Signal Defs 14.
 
-**Permission: DefEdit**, checked where the window is opened (nine places). The Setup Wizard checks only `SetupWizard` (bug 3).
+**Permission: DefEdit**, checked where the window is opened (nine places). The Setup Wizard leaves its page out without it (bug 3, fixed).
 
 #### 3.1.4 Two categories with their own window
 
-- **BlockoutTypes** (F/FormDefEditBlockout.cs:45): "Name required."; the value from two boxes, `DC` first, then `NS`; colour; Hidden with **no hide check** (bug 4).
+- **BlockoutTypes** (F/FormDefEditBlockout.cs:45): "Name required."; the value from two boxes, `DC` first, then `NS`; colour; Hidden with the hide rules of 3.1.3 (bug 4, fixed).
 - **ImageCats** (F/FormDefEditImages.cs:215-297), in order:
   1. The row is the preference `TaskAttachmentCategory` and Task Attachments is unticked: asks "This image category is currently being used to store task attachments. You will
-     have to select a new image category in Setup->Tasks to continue using task attachments. Continue?". Yes sets the preference to 0 at once, without a Prefs signal (bug 5).
-  2. Hidden ticked and in use: asks "Warning: This definition is currently in use within the program."; "the last one shown" is not checked (bug 4).
+     have to select a new image category in Setup->Tasks to continue using task attachments. Continue?". Yes sets the preference to 0 once the checks below pass; the API sends Prefs (bug 5).
+  2. Hidden newly ticked: the hide rules of 3.1.3 (bug 4, fixed).
   3. "Name required."
   4. The value: letters in the order `X M F L P S T R A C B U Y N`. At most one of `P S T R A C B U Y N` (each box unticks the others); `X M F L` are free.
   5. Insert or update, then `ClaimAttachImageCats.SaveShown` (BI/ClaimAttachImageCats.cs:68): the fork setting `ClaimAttachImageCats`, a sorted comma list of at most 500 keys,
@@ -269,8 +269,8 @@ whole category by name, a log line for every row. **Closing** Setup > Definition
 | F/FormBillingTypeMerge.cs:63 | merge two billing types (S3) | hidden, plus its own line | A1, with B, C, F, K |
 | F/FormImageCatMerge.cs:70 | merge two image categories (S4) | hidden, plus its own line | A1, with H, A2 |
 | F/FormPerio.cs:974, 995, 1016, 1037 | four perio colours of MiscColors; DefEdit | edited; Defs when the window closes | A1 |
-| ImagingCapture/Settings/CaptureSettingsStore.cs:80 | "New..." image category while setting up capture, `ItemOrder` = the count; asks **Setup**, not DefEdit | created; Defs | A1 |
-| WpfControlsOD/Bridges/TigerView.cs:276 | the image category "Xray" (`X`), when an image arrives and none has that name | created; **no signal** (bug 6) | A1 |
+| ImagingCapture/Settings/CaptureSettingsStore.cs:80 | "New..." image category while setting up capture, `ItemOrder` = the count; asks Setup and DefEdit | created; Defs | A1 |
+| WpfControlsOD/Bridges/TigerView.cs:276 | the image category "Xray" (`X`), when an image arrives and none has that name | created; **no signal** (bug 6: the API sends it) | A1 |
 | F/FormCareCreditSetup.cs:453, 459 | the payment type "CareCredit": added at the end, or shown again | created or edited; Defs | A2 (program links) |
 | BI/ProcButtons.cs:124 (`SetToDefault`) | deletes the whole category 26 by SQL and inserts three categories (Canada: twelve) by raw SQL | **none**; ProcButtons, Defs | A2 (buttons) |
 | BI/ProcButtonVisits.cs:163 (`AddPrioritiesUpTo`) | adds TxPriorities named by number | created, with the suffix " (FB-3e: a procedure button's visit)"; Defs (MM/ControlChart.ButtonVisits.cs:48) | A2 |
@@ -297,7 +297,7 @@ No in-use check, log line or linked row unless said; the whole row is written.
 | `equipment` | Equipments.cs:42, 51, 60 | F/FormEquipmentEdit.cs | EquipmentSetup to open the list; delete: EquipmentDelete, dated | 3.3 | none (not cached) |
 | `languageforeign` | LanguageForeigns.cs:92, 101, 110 | F/FormTranslationEdit.cs:49 | Setup | translation and comment both empty: the row is deleted after "This translation is blank and will be deleted.  Continue?". One row for a class, English text and culture, by the window only | **none** (bug 7) |
 | `certemployee` | CertEmployees.cs:67-90 | F/FormCertEmployee.cs | CertificationEmployee | "Please enter a valid date."; "Date can not be greater than today."; `UserNum` = the user, on every save. One row for a certification and employee, by the window only | none (not cached) |
-| `autonotecontrol` | AutoNoteControls.cs:72, 100, 108 | F/FormAutoNoteControlEdit.cs | AutoNoteQuickNoteEdit | 3.3 | **none** by itself (bug 7) |
+| `autonotecontrol` | AutoNoteControls.cs:72, 100, 108 | F/FormAutoNoteControlEdit.cs | AutoNoteQuickNoteEdit | 3.3 | **none** by itself (bug 7: the API sends it) |
 
 ### 3.3 Rows with a rule
 
@@ -307,11 +307,11 @@ name, separated by ", ". The API answers 409 with the count and `RecordReference
 **`county`** is keyed by its **name** everywhere. Insert, when the name exists: "County name already exists. Duplicate not allowed.". Update: the same check, only when the name
 changed; then `UPDATE county SET CountyName, CountyCode WHERE CountyName={old}` and **`UPDATE patient SET County={new} WHERE County={old}`**, always, with no log and no patient
 signal. Delete is refused while `patient.County` has it: "Cannot delete County because it is already in use by the following patients: \r" + "Last, First" lines. Nothing else
-is checked. A blank name is accepted. The column compares without case, so correcting only the case is refused (bug 8).
+is checked. The case of a name can be corrected; a blank name is refused, and the patients are updated only when the old name was not blank (bugs 8 and 25, fixed).
 
 **`dictcustom`**. The window strips the word with the regular expression `[\s]|[\p{P}\p{S}-['-]]` (white space, punctuation and symbols except `'` and `-`). Empty box: "Please
 enter a custom word first."; already there: "The word {word} is already in the custom word list." (add compares without case, edit with case). Edited to empty: the row is
-deleted. A word of only punctuation is saved as `""` (bug 9). `AddCustomWord` stores the word as it stands, unchecked (only a word marked wrong can be added). Closing the
+deleted. A word without a letter or digit is refused as an empty one (bug 9, fixed). `AddCustomWord` stores the word as it stands, unchecked (only a word marked wrong can be added). Closing the
 window also saves the preference `SpellCheckIsEnabled` (signal Prefs 5).
 
 **`equipment`**. Save: "Please fix data entry errors first."; "Please enter a description."; "Please enter date purchased."; a future purchase date asks "Date is in the
@@ -333,11 +333,11 @@ category can write.
 **Letter merge** (BI/LetterMerges.cs:236-254, BI/LetterMergeFields.cs:65, 100; F/FormLetterMergeEdit.cs:269-332; **no permission**; signal LetterMerge 25 when the list closes).
 "Please enter a description"; "Filenames cannot be left blank."; "Please select a category"; "Please select at least one field." (patient or referral fields; the "other" list
 alone is not enough). Writes the row, deletes its `lettermergefield` rows, inserts one for each selected field; referral fields as `referral.{name}`. Delete removes only the
-row; its fields stay (bug 10).
+row; its fields stay (bug 10: the API deletes them).
 
 **`pharmacy`** (BI/Pharmacies.cs:90-113, BI/PharmClinics.cs:58, 82; F/FormPharmacyEdit.cs:46-108; **no permission**: any user, also from a prescription's pharmacy picker;
 signal Pharmacies 30). "Store name cannot be blank."; en-US only, when not empty: "Phone number must be in a 10-digit format.", "Fax number must be in a 10-digit format.".
-`PharmID` is always saved as `""`. Then the clinic links by `Crud.Sync` against those loaded. Delete checks nothing; the clinic links stay (bug 11), prescriptions keep the
+`PharmID` is always saved as `""`. Then the clinic links by `Crud.Sync` against those loaded. Delete checks nothing; the clinic links stay (bug 11: the API deletes them), prescriptions keep the
 number. **Saving a prescription** (F/FormRxEdit.cs:302) adds the pharmacy-clinic link when it is missing, `ClinicNum` 0 included.
 
 **`displayreport`** (BI/DisplayReports.cs:123; F/FormReportSetup.cs:327; Setup). `Crud.Sync` of the whole list against the cache, without the removed `ODWebSchedAppointments`.
@@ -397,10 +397,10 @@ AutoNoteQuickNoteEdit; signal AutoNotes 42 at once; no log line for a row.
 - **Save.** The code list is tidied by `ProcCodeRanges.Normalize` (white space and repeats removed, BI/CodeGroups.cs:465): "The start of this range is after its end: {entry}";
   over 4,000 characters "The list of procedure codes is too long: at most 4000 characters.". The name is **not checked** (blank and duplicates accepted). Then `autonote`, then
   `autonoteproccode` (insert or update by the unique `AutoNoteNum`; empty: deleted).
-- **Delete.** Finds `sheetfielddef` rows of type InputField whose `FieldValue` **contains** `AutoNoteNum:{n}` (bug 1). Any: asks "There are sheet field definitions associated
+- **Delete.** Finds `sheetfielddef` rows of type InputField whose `FieldValue` is `AutoNoteNum:{n}` (bug 1, fixed). Any: asks "There are sheet field definitions associated
   with this autonote. Delete this autonote and the associated fields?" and deletes them. None: asks "Delete this autonote?". Then the note, then its `autonoteproccode` row. No
   Sheets signal.
-- **Drag** to another category: `Category` (0 at the root), after a question. Dragging a note checks no permission (bug 12); dragging a category needs DefEdit and edits its
+- **Drag** to another category: `Category` alone (0 at the root), after a question. Dragging a note needs AutoNoteQuickNoteEdit (bug 12, fixed); dragging a category needs DefEdit and edits its
   definition; a category cannot go under itself or its descendants.
 - **Import** (a JSON file of notes and prompts): a prompt with the name, type and options of an existing one is skipped; one with the same name but different is renamed
   `{name}_{1,2,...}` and the notes' `[Prompt:"..."]` follow (`RemoveDuplicatesFromList`, BI/AutoNoteControls.cs:185). Notes are added with `Category` 0 and never compared with
@@ -411,8 +411,7 @@ AutoNoteQuickNoteEdit; signal AutoNotes 42 at once; no log line for a row.
 BI/Automations.cs:71-96, BI/AutomationConditions.cs:72-106; F/FormAutomation.cs, F/FormAutomationEdit.cs, F/FormAutomationConditionEdit.cs. Setup; signal Automation 49 when the
 list closes; no log line. Conditions are read from the database each time, not from a signalled cache.
 
-**Today Add inserts an empty row first**, so that conditions can be attached; Cancel deletes the conditions and the row. Each condition is written as its own window closes, so
-cancelling the edit of an existing automation keeps them (bug 13).
+The conditions are written with the automation at Save (`Automations.SaveWithConditions`); Cancel writes nothing, for a new automation as for an existing one (bug 13, fixed).
 
 Save checks, in order:
 
@@ -469,13 +468,13 @@ them all. The Central Manager uses the same window on **its own** database (Cent
 **Ortho chart fields** (F/FormDisplayFieldsOrthoChart.cs:437-518; Setup). "Only one display field can be a signature field.  Fields that have the signature field checkbox
 checked: {names}". Inserts new fields, updates all others, deletes the fields taken off every tab, then `OrthoChartTabLinks.Sync`. Signals OrthoChartTabs 69, DisplayFields 36.
 
-**Renaming a patient field** (F/FormPatFieldDefEdit.cs:142) means to rename its Super Family column; it changes only a copy in memory (bug 14).
+**Renaming a patient field** (F/FormPatFieldDefEdit.cs) renames its Super Family column too (`DisplayFields.RenamePatField`; bug 14, fixed).
 
 ### 3.8 Quick paste
 
-BI/QuickPasteCats.cs:76, 145; BI/QuickPasteNotes.cs:122; W/FrmQuickPaste.cs. AutoNoteQuickNoteEdit (without it the window only shows). Adding a category inserts it at once.
-Save: `Crud.Sync` of categories, then of notes. **Closing, in every mode, also after Cancel and in the picker any text box opens**, renumbers both lists by position and syncs
-again. Anything written: log AutoNoteQuickNoteEdit: "Quick Paste Notes/Cats Changed", signal QuickPaste 18. A note's `ItemOrder` is its position in the list of all notes, not
+BI/QuickPasteCats.cs:76, 145; BI/QuickPasteNotes.cs:122; W/FrmQuickPaste.cs. AutoNoteQuickNoteEdit (without it the window only shows). Only Save writes
+(`QuickPasteCats.SaveWithNotes`): new categories inserted, their notes given the key, both lists numbered by position, then `Crud.Sync` of categories and of notes. Cancel, the
+picker any text box opens and a user without the permission write nothing. Anything written: log AutoNoteQuickNoteEdit: "Quick Paste Notes/Cats Changed", signal QuickPaste 18. A note's `ItemOrder` is its position in the list of all notes, not
 within its category.
 
 - "Description cannot be blank" (category).
@@ -483,7 +482,7 @@ within its category.
 - "Asterisk character not allowed in abbreviation.  Use the asterisk later when trying to insert a quick note."
 - An abbreviation another note has **asks** and may be saved: "The abbreviation '{abbr}' is in use in the categories:", the names, "Do you wish to continue?". It is not unique,
   whatever the specification says.
-- `DefaultForTypes` holds `EnumQuickPasteType` numbers with commas. Line ends are CRLF. Deleting a category removes its notes, after a question. Two bugs: 15 and 16.
+- `DefaultForTypes` holds `EnumQuickPasteType` numbers with commas. Line ends are CRLF. Deleting a category removes its notes, after a question (bugs 15 and 16, fixed).
 
 Database maintenance `QuickPasteNoteWithInvalidCatNum` (BI/DatabaseMaintenances.cs:9742) adds a category "DBM GENERATED" and moves the notes with category 0 into it.
 
@@ -503,7 +502,7 @@ signal RequiredFields 65 when the window closes, always; no log for a row.
 | BillingType, Clinic, PrimaryProvider | one for each value, the key as text (clinic 0 = unassigned); Equals or NotEquals | "Please select 'Is' or 'Is not'."; "Please select a condition value." |
 | StudentStatus, PatientStatus, Position, Gender, Language, MedicaidID, MedicaidState | one for each value, the shown text; Equals or NotEquals | "Please select 'Is' or 'Is not'."; "Please select a value." |
 
-A date is stored as typed, in the computer's culture. Bug 17: the old rows are deleted before the second value is checked.
+A date is stored as typed, in the computer's culture. The old rows are replaced only when every value passed (bug 17, fixed).
 
 ### 3.10 Dashboards (Graphic Reports)
 
@@ -571,9 +570,8 @@ of `PracticeDefaultBillType` and the list `BillingSelectBillingTypes`; `programp
 log DefEdit: "Billing Type Merge from {name} to {name}". Signals Defs 14, ClinicPrefs 75, Prefs 5, Programs 20. Same type twice: "Cannot merge the same Billing Type. Please
 update either the merge into field or the merge From field.". Asks "Are you sure? The results are permanent and cannot be undone.".
 
-**S4, Merge Image Categories** (the same permissions; F/FormImageCatMerge.cs:55, BI/Defs.cs:668). In order: `document.DocCategory`, `mount.DocCategory`, `lettermerge.Category`
-(bug 18), `sheetfielddef.FieldName` and `sheetfield.FieldName` of PatImage fields, `programproperty` `ImageCategory` of XVWeb; the old one is hidden; log **Setup**: "Image
-Category Merge from {name} to {name}". Signal Defs. "Cannot merge the same Image Category. Please update either the merge Into field or the merge From field.". The From
+**S4, Merge Image Categories** (the same permissions; F/FormImageCatMerge.cs:55, BI/Defs.cs:668). In order: `document.DocCategory`, `mount.DocCategory`, the defaults that file images in it (bug 18, fixed: its list), `sheetfielddef.FieldName` and `sheetfield.FieldName` of PatImage fields, `programproperty` `ImageCategory` of XVWeb; the old one is hidden; log **Setup**: "Image
+Category Merge from {name} to {name}". Signals: bug 18. "Cannot merge the same Image Category. Please update either the merge Into field or the merge From field.". The From
 category is the preference `TaskAttachmentCategory`: asks "The 'From' image category is currently being used to store task attachments. Images will continue to be stored in
 this image category but the category will be marked hidden by this tool. Continue Anyway?" and leaves the preference.
 
@@ -826,47 +824,94 @@ the user exports: not a writer.
 
 ## 9. Bugs found
 
-Each was read in the code; none is fixed here.
+Each entry ends with one of three (owner, 2026-12-22: "avoid fixing bugs twice, but they do need to be fixed in the end"): **Fixed** (in the program, and the API does the
+same), **Fixed in the API** (minor, and only in saving code the API's operation replaces: the program is not changed, and the API must do what the entry says), or **Not a
+bug**. Port note of the fixes: [BUGS-SETUP.md](../port-notes/BUGS-SETUP.md).
 
 1. **Deleting an auto note can delete other notes' sheet fields.** F/FormAutoNoteEdit.cs:135 looks for a `FieldValue` that contains "AutoNoteNum:1", which "AutoNoteNum:12" also
    does. Compare the whole number. It also sends no Sheets signal.
+   **Fixed.** The whole number is read (`AutoNotes.GetNumFromFieldValue`: the value is exactly `AutoNoteNum:{n}`), and the Sheets signal (31) is sent when fields were deleted.
+   The API: delete the `sheetfielddef` rows of type InputField whose `FieldValue` is exactly `AutoNoteNum:{n}`.
 2. **Deleting a definition writes no log line** (F/FormDefEdit.cs:170, BI/Defs.cs:316), though adding, editing and hiding do. Proposed: "Definition deleted: {ItemName} with
    category: {category description}". After a refusal the window also closes as if it had deleted (`IsDeleted=true`, FormDefEdit.cs:172-179: no `return`).
+   The window: **Fixed**, a refused delete shows the reason and stays open; the list keeps the row. The log line: **Fixed in the API**: `deleteDefinition` writes, after a
+   successful delete only, DefEdit: "Definition deleted: {ItemName} with category: {category description}".
 3. **Definitions can be edited without DefEdit** in the Setup Wizard (`RemoveUnauthorizedWizClasses`, F/FormSetupWizard.cs:250, does not check that page), and an image category
    added from capture setup with Setup alone (ImagingCapture/Settings/CaptureSettingsModel.cs:441). The server asks DefEdit in both.
+   **Fixed.** The Setup Wizard leaves its Definitions page out without DefEdit, naming the permission, as it does for its other pages. "New..." in Capture settings asks Setup, then
+   DefEdit: "Not authorized for {permission}: no category was created.".
 4. **The hide rules are skipped in two windows:** blockout types (no check, FormDefEditBlockout.cs:45) and image categories (only the warning, FormDefEditImages.cs:228). The
    last shown one can be hidden there, though not with the Hide button.
+   **Fixed.** Both windows use the hide rules of 3.1.3 when Hidden is newly ticked on an existing row. An image category that is hidden already no longer asks again.
 5. **Preferences changed without a Prefs signal:** `TaskAttachmentCategory` (FormDefEditImages.cs:221) and `TpUnearnedType` (FormDefEdit.cs:300). Other computers keep the old
    one.
+   **Fixed in the API**: the definition save, and the Hide, that change `TpUnearnedType` or `TaskAttachmentCategory` send Prefs (5) with Defs (14). Also **Fixed** in the image
+   category window: the preference is cleared only when the save goes through, not before the name and hide checks.
 6. **An image category added by the TigerView bridge is not signalled** (WpfControlsOD/Bridges/TigerView.cs:286 refreshes only its own computer).
+   **Fixed in the API**: `createDefinition` sends Defs (14) whoever calls it, the bridge included.
 7. **No signal after changing** letters (F/FormLetters.cs), translations (F/FormTranslationEdit.cs) and auto note prompts (F/FormAutoNoteControlEdit.cs; only if the note itself
    is then saved). Other computers keep the old text.
+   **Fixed in the API**: every create, update and delete sends its signal: `letter` Letters (17), `languageforeign` Languages (41), `autonotecontrol` AutoNotes (42).
 8. **The case of a county's name cannot be corrected:** "smith" to "Smith" is refused as a duplicate (W/FrmCountyEdit.cs:61, `DoesExist` with a case-insensitive column). A
    blank name is accepted.
+   **Fixed.** `Counties.GetNameProblem`: a name is refused only when another row (by `CountyNum`) has it, without case or accents, as the column compares; blank or white space:
+   "Please enter a county name.".
 9. **A word of only punctuation becomes an empty custom word** (F/FormSpellCheck.cs:57-67, 93-102).
+   **Fixed.** `DictCustoms.CleanWord` strips as before and gives "" when no letter or digit is left; Add and Edit then say "Please enter a custom word first." Editing a word to an
+   empty box still deletes it. The API: refuse a `WordText` without a letter or digit.
 10. **Deleting a letter merge leaves its fields** in `lettermergefield` (BI/LetterMerges.cs:254).
+    **Fixed in the API**: `deleteLetterMerge` deletes the `lettermergefield` rows of its `LetterMergeNum` in the same transaction.
 11. **Deleting a pharmacy leaves its clinic links** in `pharmclinic` (BI/Pharmacies.cs:108).
+    **Fixed in the API**: `deletePharmacy` deletes the `pharmclinic` rows of its `PharmacyNum` in the same transaction.
 12. **Auto notes can be moved and imported without the permission:** the picker opened from Procedure Code Edit (F/FormProcCodeEdit.cs:235) and from a sheet's input field
     (F/FormSheetFieldInput.cs:91) leaves Import and dragging on, and neither checks (F/FormAutoNotes.cs:51-60, 147, 253).
+    **Fixed.** Import, and dropping an auto note on another category, ask AutoNoteQuickNoteEdit in every use of the window; dropping a category still asks DefEdit.
 13. **Cancel in Automation Edit keeps the added, changed and deleted conditions** of an existing automation, and a program that ends while a new one is open leaves an empty
     automation (F/FormAutomation.cs:90).
+    **Fixed.** Add inserts nothing; conditions stay in the window's list; Save writes the automation and its conditions together (`Automations.SaveWithConditions`: new ones
+    inserted, changed ones updated, those taken out deleted, the others keep their rows). Delete is as before, at once.
 14. **Renaming a patient field does not rename its Super Family column:** F/FormPatFieldDefEdit.cs:142-147 changes copies from the cache and never saves them.
+    **Fixed.** `DisplayFields.RenamePatField`: every `displayfield` of category SuperFamilyGridCols with a blank `InternalName` and the old name as `Description` gets the new
+    name; signal DisplayFields (36) when there was one. Same bug as 3 of part 2.
 15. **Quick Paste saves the new order even after Cancel**, and the picker any user opens can write (W/FrmQuickPaste.cs:363-390).
+    **Fixed.** Only Save writes, and only for a user with AutoNoteQuickNoteEdit: nothing on Cancel, in the picker, or when the window closes. A category added is kept in memory until
+    then. One save of both lists (`QuickPasteCats.SaveWithNotes`), with one log line and one signal when anything changed.
 16. **New quick paste notes keep `ItemOrder` 0:** `Sync` inserts copies (BI/QuickPasteNotes.cs:127), so the window's rows never get their keys and the renumbering at closing
     updates row 0. They come first until the window is opened again.
+    **Fixed** by the same save: `ItemOrder` is the position in the list as shown, for categories and for notes, new ones included. Up and Down after a deletion no longer move a
+    note past others.
 17. **A refused second date or age loses the condition:** F/FormReqFieldCondEdit.cs:384 deletes the old rows before the second operator, value and And/Or are checked (390-418).
+    **Fixed.** Both values are checked first (`RequiredFieldConditions.GetRangeConditions`, the messages and their order as in 3.9); then the stored rows are replaced once.
 18. **Merging image categories updates the wrong column:** `lettermerge.Category`, a letter merge category, instead of `lettermerge.ImageFolder` (BI/Defs.cs:681;
     OpenPmsDentalBusiness/TableTypes/LetterMerge.cs:22-25). Letters keep saving to the hidden category. `mountdef.DefaultCat`, which the in-use check reads, is not moved
     either.
+    **Fixed.** The merge moves `lettermerge.ImageFolder` (never `Category`), `mountdef.DefaultCat`, and what else files images in the category: `sheetdef.AutoCheckSaveImageDocCategory`,
+    `eformdef.SaveImageCategory`, `eform.SaveImageCategory`, `hl7def.LabResultImageCat`, the preferences `ImageCategoryDefault` and `VideoImageCategoryDefault`, and the folder in
+    the fork setting `ClaimAttachImageCats`. Signals Defs, LetterMerge, ToolButsAndMounts, Sheets, HL7Defs, Prefs, Programs. `TaskAttachmentCategory` stays, as the question
+    says. A device's category for 16-bit originals (capture setting `RawCategory`) stays too: it is under the capture settings' check and is changed in Capture settings.
 19. **A claim tracking status can be deleted while claims' tracking history uses it:** only `securitylog` and `claim.CustomTracking` are counted (BI/Defs.cs:324), not
     `claimtracking.TrackingDefNum`. An insurance payment type chosen in the ERA preferences can be deleted too (BI/Defs.cs:331), though it cannot be hidden.
+    **Fixed.** `Defs.Delete` also counts `claimtracking.TrackingDefNum` (31), and the four preferences `Era...PaymentType` that name the type (32); the same refusal.
 20. **A remote-desktop client's copied printers lose "virtual" and the file extension:** BI/Computers.cs:121 names four columns; the two left out are NOT NULL without a default.
+    **Fixed.** `IsVirtualPrinter` and `FileExtension` are copied too.
 21. **Delete on a new, unsaved piece of equipment goes on:** F/FormEquipmentEdit.cs:44 has no `return`; it asks for the permission, then "Delete?", and closes as saved.
+    **Fixed.** It closes as cancelled.
 22. **An auto note category cannot be dragged under one whose name starts with its own** ("Exam" into "Exam 2"): F/FormAutoNotes.cs:89 compares paths as text.
+    **Fixed.** The tree's nodes are compared (`FormAutoNotes.IsSameOrInside`): only the category itself and what is under it are refused.
 23. **An insurance plan's billing overrides are lost when plans are merged and left behind when one is deleted:** `InsPlans.ChangeReferences` and `Delete` (BI/InsPlans.cs:1356,
     1288) do not touch `insplanpreference`.
+    Track INSURANCE; see [api-insurance-setup.md](api-insurance-setup.md).
+24. **The Hide button leaves `TpUnearnedType` on the hidden type:** Edit Definition moves the preference (3.1.3, step 5), Hide in the list did not, so prepayments on treatment plans
+    went on to a hidden type. **Fixed**: both move it (`DefL.MoveTpUnearnedType`). The API: `updateDefinition` does it for either.
+25. **Renaming a county saved without a name gives the new name to every patient without a county** (`UPDATE patient ... WHERE County=''`), **and after a refused rename and Cancel,
+    Delete deletes the county whose name was typed** (the refused name stayed in the list's row). **Fixed**: patients are updated only when the old name is not blank, and the row
+    changes only after the checks.
+26. **Dragging an auto note writes the whole row**, so a text saved on another computer since the list was filled is undone. **Fixed**: only `Category` is written.
+27. **A sheet, or a sheet field, that names an auto note deleted since cannot be opened** (a null reference). **Fixed**: the sheet's field is blank, and the field's window asks for
+    another auto note.
+28. **"A patient status must be selected." checked the wrong list** in Automation Edit. **Fixed.**
 
-Decided: 1 to 13 and 15 to 21 are fixed by the move and recorded as deviations; 14 and 22 in their windows; 23 goes to M-F.
+All but the parts marked **Fixed in the API** (2's log line, 5, 6, 7, 10, 11) are in the program; the API reproduces the program as it is now and adds those.
 
 ## 10. Questions for the practice's owner
 

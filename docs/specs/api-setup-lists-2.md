@@ -1,6 +1,6 @@
 # Setup lists, part 2: inventory and design for the move to the OpenPMS API (track M-A, A2)
 
-Status (2026-12-22): inventory and design from the code, nothing built. The bugs of section 9 are being fixed in the program (owner, 2026-12-22: "fix all bugs as you find them"), and the API builds the fixed behaviour. The questions of section 10 are open.
+Status (2026-12-22): inventory and design from the code, nothing built. The bugs of section 9 are fixed, in the program or, where the entry says so, in the API that replaces its saving code (owner, 2026-12-22), and the API builds the fixed behaviour. The questions of section 10 are open.
 
 Program links, HL7 setup, auto codes, procedure buttons, prescription templates, questionnaire, mount layouts, imaging devices, patient and appointment
 field definitions, message buttons, saved queries, scheduled processes, the wiki and the program's own settings (`forksetting`).
@@ -116,7 +116,7 @@ Up and Down write two rows (swap). Several windows also renumber the whole list 
 | `imagingdevice` | `F/FormImagingDevices.cs:79-119` | no |
 | `patfielddef` | `F/FormPatFieldDefs.cs:97-133` | on close (157) |
 | `patfieldpickitem` in a field | `F/FormPatFieldDefEdit.cs:210-264` (several rows at once) | no |
-| `apptfielddef` | whole list, `Crud.Sync` (`DI/ApptFieldDefs.cs:134`), on fill, on Setup and on every close | yes |
+| `apptfielddef` | the rows shown whose order changed (`ApptFieldDefs.UpdateItemOrders`), on fill, on Setup and on every close | yes |
 | `questiondef` | `DI/QuestionDefs.cs:50-87` | no |
 | `sigelementdef` in a type | `DI/SigElementDefs.cs:105-143` | no |
 | `sigbutdef` for a computer | `DI/SigButDefs.cs:100` (`ButtonIndex`, only changed rows) | no |
@@ -178,7 +178,7 @@ Canada's list (surfaces in the order One to Five; conditions are surface + tooth
 | Open&Drain | 39201 Premolar; 39201 Anterior; 39202 Molar |
 | OpenThruCrown | 39212 Molar; 39211 Anterior; 39211 Premolar |
 | PFM Bridge | 62501 Pontic; 67211 Retainer |
-| RCTDifficult | 33122 Premolar; 33112 Anterior; 33112 Molar, added when **33132** is valid (bug 10) |
+| RCTDifficult | 33122 Premolar; 33112 Anterior; 33132 Molar (bug 10, fixed) |
 | RCTSimple | 33111 Anterior; 33121 Premolar; 33131 Molar |
 
 **Design: one operation over a data file.** `resetAutoCodes` (`CodeSystem` `CDT` or `CDA`, sent by the program from its culture) replaces the list in one call. The list is a JSON file in the service,
@@ -213,11 +213,11 @@ A button is added when any code or auto code of its row exists; each item only w
 | Exams | Complete Prim Exam (01101); Complete Mixed Exam (01102); Complete Perm Exam (01103); Recall Exam (01202); Specific Exam (01204, order 4); Emerg Exam (01205, order 5) |
 | Xrays, all P | 1 PA (02111); 2 PA's (02112); 3 PA's (02113); 4 PA's (02114); 1 BW (02141); 2 BW's (02142); 4 BW's (02144); Adult FMS (02102); CBCT (07043); PAN (02601) |
 | Hygiene | Scaling 1U-4U (11111-11114), 0.5U (11117); Polish 1U (11101), 0.5U (11107); Root Planing 1U-4U (43421-43424), 0.5U (43427); Fluoride Rinse (12111), Gel/Foam (12112), Varnish (12113); Velscope (04403) |
-| Restorative | Composite P (Composite); Amalgam P (looks for auto code `Amalgam- Non Bonded`, bug 11); Sealant (13401); Sealant Add'l (13409); Bite Adjustment (16511) |
+| Restorative | Composite P (Composite); Amalgam P (Amalgam Non-Bonded; bug 11, fixed); Sealant (13401); Sealant Add'l (13409); Bite Adjustment (16511) |
 | Crown & Bridge | PFM Crown P (27211, N4110); Porcelain Crown P (27201, N4140); Full Gold Crown P (27301, N4136); 3/4 Gold Crown P (27311, N4141); PFM Bridge (PFM Bridge, N4112); Gold Inlay (Gold Inlay, 25111); Porcelain Inlay; Gold Onlay (25511); Porcelain Onlay (25531); Vaneer (27602, N4142); Composite Core Buildup (23602); Cast Post (25711); Cast Pin (25721); Post Removal (25781); Crown Removal 1U, 2U (29301, 29302); Crown Recement 1U-3U (29101, 29102, 29303); Bridge Removal 1U-4U (66211-66214); Bridge Recement 1U-4U (66301-66304) |
 | Endodontics | Root Canal - Simple P (RCTSimple); - Simple - 4 Canals P (33141); - Difficult Access P (RCTDifficult); - Difficult Access - 4 Canals P (33142); Open & Drain (Open&Drain); Open Through Crown (OpenThruCrown) |
 | Periodontics | Flap Approach (42421); Gingivectomy (42311); Gingivoplasty (42201); Disinfection 1U (43521); Disinfection Add'l (43529); Free Gingival Graft (42531); Re-contouring Crown Legthening (42341) |
-| Oral & Max Surg | Ext Uncomplicated 71101, Add'l 71109; Ext Complicated 71201, Add'l 71209; Ext Erupted Flap/Bone Section 71211, Add'l 71219; Ext Soft Tissue Coverage 72111, Add'l 72119; Ext Surg Partial Bony 72211, Add'l 72219; Ext Surg Full Bony 72221, Add'l 72229; Ext Root Tip 72311 (these P); Excision of Cyst up to / over 1cm 74631, 74632; Frenectomy Upper / Lower Labial 77801, 77802; Post-op Check 79601; Post-op Check (other dentist) 79601, added when **79602** is valid (bug 10) |
+| Oral & Max Surg | Ext Uncomplicated 71101, Add'l 71109; Ext Complicated 71201, Add'l 71209; Ext Erupted Flap/Bone Section 71211, Add'l 71219; Ext Soft Tissue Coverage 72111, Add'l 72119; Ext Surg Partial Bony 72211, Add'l 72219; Ext Surg Full Bony 72221, Add'l 72229; Ext Root Tip 72311 (these P); Excision of Cyst up to / over 1cm 74631, 74632; Frenectomy Upper / Lower Labial 77801, 77802; Post-op Check 79601; Post-op Check (other dentist) 79602 (bug 10, fixed) |
 | Implants | Consultation 01703; Wax-Up 04721; Study Models 04911; Socket Preservation Graft 72421; Bone Graft - Allograft 42552; Allograft/tunnel Block 74402; Ridge Augmentation - Alveoplasty 42561; PFM Implant Crown 27215; Porcelain Implant Crown 27205; Implant 79931; Recement Imp Crn 1U, 2U 29111, 29112; Sinus Lift SA2 79355, SA3 79352, SA4 79352; Implant Pontic 62105; Implant Crown Abutment 67205; Implant Crown Conv 66213; Implant Removal 29331 |
 | Dentures & Partials | Comp Denture Max, Mand 51101, 51102; Partial Acryllic Max, Mand 52101, 52102; Denture Adjustment 1U, 2U 54201, 54202; Denture Repair Max, Mand 55101, 55102; Denture Prophy 1U 55501; Hader Clips 55102; Soft Reline CUD, CLD 56211, 56212 |
 | Orthodontics | Ortho Consult 01901; Records 93331; Appliance 93334; Observations 80601; Monthly 93332; Appl Repair 80631; Class I Malocclusion Perm 84101, Mixed 85101 |
@@ -233,7 +233,7 @@ get a 20x20 picture drawn by the program (`CodeBase/UI/Icons/UiIcons.Dental.cs:1
 |---|---|
 | 0, 1, 2 | label Post. Composite (any of D2392, D2393, D2391); MO D2392 MO, MOD D2393 MOD, O D2391 O, DO D2392 DO, blank label (D1351), Seal D1351; OL D2392 OL, OB D2392 OB, MODL D2394 MODL, MODB D2394 MODB |
 | 4, 5 | label Ant. Composite (D2331, D2332 or D2391); DL D2331 DL, MDL D2332 MDL, ML D2331 ML |
-| 7, 8, 9 | label Amalgam (D2150, D2160, D2140 or `D21615`, bug 10); MO D2150 MO, MOD D2160 MOD, O D2140 O, DO D2150 DO; OL D2150 OL, OB D2150 OB, MODL D2161 MODL, MODB D2161 MODB |
+| 7, 8, 9 | label Amalgam (D2150, D2160, D2140 or D2161; bug 10, fixed); MO D2150 MO, MOD D2160 MOD, O D2140 O, DO D2150 DO; OL D2150 OL, OB D2150 OB, MODL D2161 MODL, MODB D2161 MODB |
 
 **Canada** (230-400): six groups of a label and up to five buttons `1S` to `5S`: Molar Composite (rows 0, 1; 23321-23325), Biscuspid Composite (2, 3; 23311-23315), Anterior Composite (4, 5; 23111-23115),
 Molar Amalgam (6, 7; 21221-21225), Anterior/Bicuspid Amalgam (8, 9; 21211-21215), Watch (label 7, 6; Tooth `Ztoth` at 8, 2; Surface `Ztoths` at 9, 6); then blank labels (380-397), always added.
@@ -286,13 +286,13 @@ refuses one that does not start with `Capture device settings saved (` or names 
 ### 3.9 Patient field definitions
 
 - **Add** (`F/FormPatFieldDefs.cs:135`) inserts a blank row so pick items have a parent; Cancel deletes it.
-- **Save** (`F/FormPatFieldDefEdit.cs:117-150`), in order: `patfielddef`; if renamed, every `patfield.FieldName`. Checks, for an existing definition only: a CareCredit type in use
-  (`CareCredit field name currently being used. Cannot rename.`), name taken (`Field name currently being used.`); for all: a pick list with no items (`List cannot be blank.`).
+- **Save** (`F/FormPatFieldDefEdit.cs:117-150`), in order: `patfielddef`; if renamed, every `patfield.FieldName` and the super family columns. Checks, for an existing definition: a CareCredit type in use
+  (`CareCredit field name currently being used. Cannot rename.`); for a new one or a changed name: blank (`Please enter a field name.`), taken (`Field name currently being used.`); for all: a pick list with no items (`List cannot be blank.`).
 - **Pick list items** are saved at once (`W/FrmPatFieldPickItem.xaml.cs`): name unique in the list (`That name already exists in this picklist, please choose a different name.`), abbreviation unique when
   given (`That abbreviation already exists in this picklist, please choose a different abbreviation.`). Renaming one changes the matching `patfield.FieldValue` first.
   Delete refused while a patient has the value: `Cannot delete this item because it's currently associated with the following patients:` and their names.
 - **Merge** two items (`F/FormPatFieldDefEdit.cs:291`): the new name is `<A>/<B>`; both patient values become it; A renamed, B deleted. Asks first.
-- **Delete** (66-114), checks in order: the CareCredit "last of its type" check (inverted, bug 2); any pick item in use: `Not allowed to delete because the following pick list items are still in use:`
+- **Delete** (66-114), checks in order: the CareCredit "last of its type" check (bug 2, fixed); any pick item in use: `Not allowed to delete because the following pick list items are still in use:`
   and the names; any patient with the field (`DI/PatFieldDefs.cs:99`): `Not allowed to delete. Already in use by <n> patients, including` and up to six names; a CareCredit property holding its number:
   `Not allowed to delete. Already in use by CareCredit.` Then the row, then its `fielddeflink` rows of type Patient.
 - The API's refusals carry counts and record references, **never patient names in the message**; the program names them from the references.
@@ -304,7 +304,7 @@ refuses one that does not start with `Capture device settings saved (` or names 
   A pick list needs text: `List cannot be blank.` (one choice per line in `PickList`).
 - `Delete` (106) refused while any appointment has it: `Not allowed to delete. Already in use by <n> appointments, including` and up to six patients with dates; then the row and its `fielddeflink` rows of type
   Appointment.
-- `Sync` (134) compares the window's list with the database's and **deletes rows it does not know**, with no in-use check (bug 5). Replace it with `reorderApptFieldDefs`.
+- `UpdateItemOrders` writes the order of the rows shown, nothing else (bug 5, fixed). `reorderApptFieldDefs` replaces it.
 
 ### 3.11 HL7 definitions and messages
 
@@ -346,9 +346,9 @@ No signal, no log. **Any user may add, edit, rename and archive**; a locked page
 - **Save** `WikiPages.InsertAndArchive` (`DI/WikiPages.cs:174`), all titles compared ignoring case:
   1. `PageContentPlainText` = `MarkupEdit.ConvertToPlainText` (`B/Db Multi Table/MarkupEdit.cs:734`); `IsDraft` = false;
   2. a published page with the title: its old row copied to `wikipagehist` (its own user and time, `IsDeleted` 0), then updated in place with the server's time, **keeping `WikiPageNum`**, which links use;
-  3. else an archived page with the title: updated in place, no history row (bug 8: it keeps the archive's time);
+  3. else an archived page with the title: updated in place with the server's time, no history row (bug 8, fixed);
   4. else inserted.
-- **Edit window** (`F/FormWikiEdit.cs:352-415`): `MarkupL.ValidateMarkup` (window); warns when the page is newer than the one opened; offers to create missing linked pages (each an `InsertAndArchive`);
+- **Edit window** (`F/FormWikiEdit.cs:352-415`): `MarkupL.ValidateMarkup` (window); warns when the page is newer than the one opened; offers to create missing linked pages (each an `InsertAndArchive`, its link back added once this page is saved);
   titles in `[[...]]` become `[[WikiPageNum]]`, or `[[0]]` when there is no such page (`ConvertTitlesToPageNums`, 484); `KeyWords` = the text of the first `[[keywords:...]]`; from a draft, the draft row is deleted first.
 - **Drafts**: insert with `IsDraft` 1, update only a draft (`Can only use for updating drafts.`), delete only a draft (`Can only use for deleting drafts.`). `You may not save a new Wiki page as a draft.  Save the
   Wiki page, then create a draft.` The program saves open edits itself when it shuts down (341): a new page is published, another becomes a draft.
@@ -379,16 +379,16 @@ A list `name` is a real table `wikilist_name`: first column `nameNum bigint auto
 | Names, widths, pick lists, hidden | `DI/WikiListHeaderWidths.cs:109` | all columns to dummy names, then to the new ones, in two `ALTER`s; signal Wiki | WikiListSetup |
 | Add, edit row | 210, 220 | `INSERT ... VALUES ()`, then `UPDATE` of every column; Cancel deletes the new row | **none** |
 | Delete row | 246 | `DELETE` | WikiListSetup |
-| Rename list | 281 | `CREATE TABLE ... AS SELECT`, compare counts, `CHANGE` the key, header rows, `DROP` the old; then `wikilisthist.ListName` | **none** (bug 7) |
+| Rename list | 281 | `CREATE TABLE ... AS SELECT`, compare counts, `CHANGE` the key, header rows, `DROP` the old; then `wikilisthist.ListName` | WikiListSetup (bug 7, fixed) |
 | Delete list | 256 | `DROP TABLE`, header rows; refused when it has rows: `Cannot delete a non-empty list.  Remove all items first and try again.` | WikiListSetup |
-| Revert | `DI/WikiListHists.cs:84` | current state to history; `DROP`, `CREATE`, insert all rows of the version | **none** (bug 7) |
+| Revert | `DI/WikiListHists.cs:84` | current state to history; `DROP`, `CREATE`, insert all rows of the version | WikiListSetup (bug 7, fixed) |
 
 - **Names**: lower case, spaces removed. `List name cannot be blank.`; a reserved word: `List name is a reserved word in MySQL.` (rename: `List name is a MySQL reserved word.`);
   must match `^[a-zA-Z_][a-zA-Z0-9_]*$`: `List name cannot start with a number and must only contain alphanumeric characters and underscores.`; taken, on rename: `List name already exists.`
 - **Columns** (`F/FormWikiListHeaders.cs:137-184`): `Column widths must only contain positive integers.`; `Duplicate column name detected: <col>`; `Column cannot start with numbers.`; `Column names cannot contain
   spaces.`; `Column names cannot contain special characters.`; `Column name is a reserved word in MySQL: <col>`; table changed meanwhile: `List schema has been altered. Unable to save changes to list.`
 - **History**: one `wikilisthist` row for each time the window is open, with the state when it opened, written just before the first change (`SetIsEdited`, 312); none for a new list. `ListContent` is the
-  table as .NET `DataTable` XML with its schema; `ListHeaders` is `col,width;col,width` (pick lists and hidden marks are lost, bug 9).
+  table as .NET `DataTable` XML with its schema; `ListHeaders` is `col,width;col,width` (pick lists and hidden marks are in the XML's schema; bug 9, fixed).
 - Nothing but the program knows these tables: they are not in the schema, the reference schema, or the maintenance's lists.
 
 **Design: the API owns the DDL**; the service's database account needs `CREATE`, `ALTER`, `DROP` on `wikilist\_%` only. Names are checked against the expression and the reserved words again on the server, then quoted with
@@ -442,7 +442,7 @@ catalog entries. `updateUserProgramSetting` changes only the caller's own three 
 ### 3.15 Program links
 
 **Rows.** `ProgramProperties` (`DI/ProgramProperties.cs`): Update 109, 118; Insert 139; `InsertForClinic` 159; `InsertIfMissing` 293; `UpdateValueIfUnchanged` 340; `SetProperty` 370; `InsertOrUpdateLocalOverridePath` 469;
-`Sync` 490, 506; Delete 724 (only `ClinicHideButton`). `Programs` (`DI/Programs.cs`): Update 95, Insert 112, `InsertIfMissing` 124, Delete 167 (buttons, then the link; its property rows stay, bug 6). `ToolButItems` 68, 86, 97.
+`Sync` 490, 506; Delete 724 (only `ClinicHideButton`). `Programs` (`DI/Programs.cs`): Update 95, Insert 112, `InsertIfMissing` 124, Delete 167 (buttons, then the link; its property rows stay: the API deletes them, bug 6). `ToolButItems` 68, 86, 97.
 
 - **A path override** is a property with a blank description and the computer's name in capitals; at most one for each link and computer.
 - **`Sync`** compares with the **cache**, inserts, updates and deletes; it touches only the clinics named in the list (490) or given (506), and never overrides.
@@ -450,7 +450,7 @@ catalog entries. `updateUserProgramSetting` changes only the caller's own three 
 - **Deleting a link**: only one with a blank `ProgName`: `Not allowed to delete a program link with an internal name.`
 
 **Edit Program Link** (`F/FormProgramLinkEdit.cs`), the generic window:
-- a property is saved at once on double-click (`F/FormProgramProperty.cs`): permission ManageHighSecurityProgProperties when `IsHighSecurity`. A description containing `Password` is stored `osd1$` and offers
+- a property is saved at once on double-click (`F/FormProgramProperty.cs`): permission ManageHighSecurityProgProperties when `IsHighSecurity`. A description containing `Password`, or a value already encrypted, is stored `osd1$` and offers
   High Security. Logs, type ManageHighSecurityProgProperties, FKey the link: `Security level for <ProgName>'s <desc> was altered.`, `Value for <ProgName>'s <desc> was altered.` (only for high security);
 - PDMP and Bamboo have a row for each clinic, made as a copy of the default when first edited (215); a URL that breaks the vendor URL policy is put back (`The address was not saved.`);
 - Pearl's log level comes from a list;
@@ -503,7 +503,7 @@ Chart (`MM/ControlChart.cs:8061`, a disabled `providererx` row; NPI of 10 digits
 | PaySimple | user name; key, per clinic | plain; `osd1$` | `ApiUserName`, `ApiKey` (copy; decision 2026-12-12) |
 | PayConnect | API key; Secret, per clinic | `osd1$`, plain text still read | `ApiKey`, `Secret` (copy) |
 | EdgeExpress | XWeb ID, Terminal ID; Auth Key, per clinic | plain; `osd1$` | all three (copy) |
-| X-Charge | user name; password; XWeb ID, Auth Key, Terminal ID | plain; `MiscUtils`; **all three plain** (bug 12) | the last three (copy) |
+| X-Charge | user name; password; XWeb ID, Auth Key, Terminal ID | plain; `MiscUtils`; plain, but the Auth Key `osd1$` (bug 12, fixed; an old plain one is read) | the last three (copy) |
 | Global Payments V2 | App ID; App Key, per clinic | plain; `osd1$` | `AppId`, `AppKey` (copy) |
 | eRx | DoseSpot subscription key and clinic keys; NewCrop password | `osd1$` | no |
 | PDMP, Bamboo | passwords; Bamboo client key (the certificate) and its password | `osd1$` | no |
@@ -588,7 +588,7 @@ About 9 are served, 100 specified and not served (most of them plain rows and re
 | listWikiLists, getWikiList (columns, rows, ETag) | M | |
 | createWikiList, renameWikiList, deleteWikiList, addWikiListColumn, deleteWikiListColumn, saveWikiListColumns | M | WikiListSetup; one history row for each change instead of each window (question 1) |
 | saveWikiListItem, deleteWikiListItem | M | save: any signed-in user, as today; delete: WikiListSetup |
-| revertWikiListHist | P | as specified (WikiListSetup), a bug fix (bug 7) |
+| revertWikiListHist | P | as specified (WikiListSetup), as the program now asks (bug 7) |
 
 ### 5.5 Program links and settings
 
@@ -674,31 +674,69 @@ The eight `reorder` lists share one generic operation; mount slots are ordered i
 
 ## 9. Bugs found
 
+Each entry ends with **Fixed** (in the program, and the API does the same), **Fixed in the API** (minor, and only in saving code the API's operation replaces: the program is not changed, and the API must
+do what the entry says) or **Not a bug** (owner, 2026-12-22: "avoid fixing bugs twice, but they do need to be fixed in the end"). Port note: [BUGS-SETUP.md](../port-notes/BUGS-SETUP.md).
+
 1. `F/FormProgramProperty.cs:55-61`: for a high security property whose name does not contain `Password`, the hidden High Security box is unticked, so **saving clears `IsHighSecurity`** (and a masked value shows as stored, and is saved
    as plain text). From then on no permission is asked for it.
+   **Fixed.** The flag is kept whether the box is shown or not. A property whose stored value is encrypted (`osd1$`) is shown decrypted and stored encrypted whatever its name
+   (`ProgramProperties.IsStoredEncrypted`), and its High Security box is shown. A value that cannot be encrypted is not saved.
 2. `F/FormPatFieldDefEdit.cs:73-84`: the CareCredit check is inverted: it refuses when **another** field of the type exists and lets the last one be deleted, against its message and comment.
+   **Fixed.** Refused only for the last one shown of its type (`PatFieldDefs.IsLastOfCareCreditType`).
 3. `F/FormPatFieldDefEdit.cs:141-148`: after a rename, super family grid columns are changed in memory and signalled but never written; they keep the old name.
+   **Fixed**, once with 14 of part 1: `DisplayFields.RenamePatField`.
 4. `F/FormPatFieldDefEdit.cs:118`: a **new** field with a name already in use, or blank, is not refused. Also, cancelling a new pick list field, or deleting one, leaves its `patfieldpickitem` rows (nothing calls `DeleteForPatFieldDef`).
+   The name: **Fixed**, for a new field and a changed name (`PatFieldDefs.GetNameProblem`): "Please enter a field name."; "Field name currently being used.", now without case, as patients'
+   values are found by name without case. The rows left behind: **Fixed in the API**: `deletePatFieldDef` deletes the `patfieldpickitem` rows of its `PatFieldDefNum`, and since the pick list is
+   saved with the field (question 1), a cancelled new field writes none.
 5. `F/FormApptFieldDefs.cs:137` with `DI/ApptFieldDefs.cs:134`: closing the window saves its whole list as it was when opened: another computer's new field is deleted, without an in-use check, and its changes undone.
+   **Fixed.** The window writes only `ItemOrder`, of the rows it shows and where it differs (`ApptFieldDefs.UpdateItemOrders`); `ApptFieldDefs.Sync` is gone. A field added meanwhile stays, in the order
+   it was given.
 6. `F/FormProgramLinkEdit.cs:479-488`: a **new** link's path override is saved before the link, with `ProgramNum` 0, so it is lost. `DI/Programs.cs:167`: deleting a link leaves its properties.
+   The override: **Fixed**, it is saved after the link. The properties: **Fixed in the API**: `deleteProgramLink` deletes the `programproperty` rows of its `ProgramNum` with its buttons.
 7. `F/FormWikiListEdit.cs:264` and `F/FormWikiListHistory.cs:135`: renaming a list and reverting it (which drops and rebuilds the table) ask for no permission; every other structural change needs WikiListSetup.
+   **Fixed.** Both ask WikiListSetup.
 8. `DI/WikiPages.cs:197`: saving a page under an archived page's title keeps the archive's time, so the page shows an old date and the "modified since" warning misses it.
    `WikiPages.Rename` (407) and `F/FormWiki.cs:118` write back the content the window loaded earlier: a colleague's later edit is replaced (rename keeps it in the history; the second does not).
    `F/FormWikiEdit.cs:383`: pages created for missing links get a link back to `[[0]]` from a new page, or to a draft that is then deleted.
+   **Fixed.** The archived page's row gets the server's time. Rename reads the page again and keeps its present content. A page made from a broken link: `WikiPages.UpdateBrokenLink` reads the linking
+   page again and changes that one link; when the page's links are not those shown any more, it changes nothing. Pages made for missing links get their link back after the page is saved, with its own number,
+   and a title linked twice is made once.
 9. `DI/WikiListHists.cs:77`: a list's history holds no pick lists and no hidden marks, so a revert loses them. `DI/WikiLists.cs:304-313`: the check of a rename compares object references, so row contents are never compared.
    `DI/WikiLists.cs:54`: `_` in a list's name is a wildcard: with `a_b` and `axb` both present, `a_b` counts as missing.
+   **Fixed.** `ListContent`'s schema carries each column's pick list and hidden mark, as attributes `msprop:PickList` and `msprop:IsHidden` ("1" or "0") of the column's element (.NET's extended properties),
+   for every column when any has one, for none otherwise; `ListHeaders` is as before. A revert restores them; a revision without them keeps those the column of that name has now. A rename compares every value by key
+   (`WikiLists.HasSameRows`), and drops the new table when they differ. `_` is escaped.
 10. Default lists: `DI/AutoCodes.cs:2375` adds 33112 where the check is for 33132 (RCTDifficult, Molar); `DI/ProcButtons.cs:1444-1451` gives "Post-op Check (other dentist)" 79601 where the check is for 79602;
     `DI/ProcButtonQuicks.cs:201` checks `D21615` for D2161.
+    **Fixed** in the lists: 33132; 79602; D2161. An existing office's rows are not changed; a reset gives the right ones.
 11. `DI/ProcButtons.cs:808`: Canada's Amalgam button looks for auto code `Amalgam- Non Bonded`; the list names it `Amalgam Non-Bonded`, so the button is never made.
+    **Fixed.** The button looks for `Amalgam Non-Bonded`.
 12. `F/FormXchargeSetup.cs:498`: X-Charge's Auth Key is stored as plain text, though `DI/ProgramProperties.cs:553` says the setup window stores it `osd1$`.
+    **Fixed.** Save stores the key of every clinic `osd1$` and sets `IsMasked`; a plain one is read, compared with Headquarters and shown as before, and encrypted at the next save. Encrypting it is not logged as
+    a change of the key. One that cannot be decrypted is left as it is until another is typed for that clinic.
 13. `F/FormXDRSetup.cs:42-51`: for a user restricted to clinics, Headquarters is still first in the list but the selection is not moved past it, so the window opens on, and saves, the clinic before theirs (or Headquarters).
     `98`: with no toolbar button left, the window cannot open (index out of range).
+    **Fixed.** The window opens on the clinic in use, for every user, and without a toolbar button. Headquarters stays in a restricted user's list: whether it should is a choice (section 10).
 14. `F/FormHL7DefMessageEdit.cs:132`: a new message saved without a segment crashes (no list); `F/FormHL7DefSegmentEdit.cs:126`: the same for a new MSH segment at order 0 without fields.
+    **Fixed.** A message without segments: "The first segment in any message must be the MSH - Message Header segment."; a new MSH segment without fields is saved. Delete in either window before
+    anything was saved just closes it (it crashed too).
 15. `F/FormProcApptColors.cs`: no signal after a change, and Appointment Views, which opens it (`F/FormApptViews.cs:199-218`), signals Views only when a view changed: other computers keep the old colours.
+    **Fixed in the API**: every write of `procapptcolor` sends Views (6), whether or not a view changed.
 16. Wiki lists: only the column edit signals Wiki. After a column is added on one computer, opening the list on another fails: `GenerateFromName` reads the headers from the stale cache (`DI/WikiListHeaderWidths.cs:101` gives null).
+    The failure: **Fixed**: the list, its history and its columns window read the headers from the database. The signal: **Fixed in the API**: every change of a list's columns, name or existence (add, delete, move,
+    edit, rename, revert, create, delete list) sends Wiki (55).
 17. `DI/ForkSettings.cs` (`GetLogText`) with a prefix that already ends in a colon (`Clearinghouses, claims: `, `Update Setup: `): the log shows two colons.
+    **Fixed in the API**: the log text is `<prefix>: <changes>`, a colon and spaces at the end of the caller's prefix dropped first.
+18. **A new wiki page whose title another computer has used meanwhile is lost at Save**, though the user answers that it may overwrite: `InsertAndArchive` updated row 0. **Fixed**: the page of that title is
+    updated, its old text in the history.
+19. **A refused appointment field name stays in the list**: the next rename then looks for appointments' values under a name that was never saved, and they keep the old one; a name that differs from another's only
+    in case ends in an unhandled error; a blank name is accepted. **Fixed**: the row changes only when the save went through, the refusal is shown, and a blank name is refused ("Please enter a field name.").
+20. **The same in Edit Patient Field**: after "List cannot be blank." and Cancel, the typed name stays in the list, and Up or Down writes it without renaming the patients' values. **Fixed.**
+21. **A revert to a revision that cannot be read drops the list first.** **Fixed**: the revision is read before anything changes.
+22. `PatFieldPickItems.GetPatFieldPickItemForApi` and `DeleteForPatFieldDef` went on to the database after the Middle Tier call (no `return`). **Fixed.**
 
-The API copies none of them, once the owner accepts the fixes. 1, 2, 4, 6, 12, 13 and 14 are (also) in the windows' own code and need a fix there; for 10 and 11 the data files are corrected.
+All but the parts marked **Fixed in the API** (4's and 6's leftover rows, 15, 16's signal, 17) are in the program; the API reproduces the program as it is now and adds those.
 
 ## 10. Questions for the owner
 

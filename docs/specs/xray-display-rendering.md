@@ -135,7 +135,7 @@ logged like every gated key):
   refuses one used as the default category of an X-ray mount template, so originals never land where staff file working images.
 - **Creating the category:** a **New...** button beside the picker asks for a name (filled with "X-ray originals") and creates an image
   category with no usage letters, not hidden (Q3, the recommendation taken), at the end of the list, through `Defs.Insert` exactly as Setup > Definitions does (Setup
-  permission, its DefEdit security-log entry), then selects it. This is the practice's own data entered by a user, not a migration: no
+  and DefEdit permissions, its DefEdit security-log entry), then selects it. This is the practice's own data entered by a user, not a migration: no
   migration step writes rows into Open Dental's `definition` table. With no usage letters the originals stay out of the Chart module, the
   patient portal, statements, treatment plans and the claim attachment lists.
 - **Turning it off:** clear `DisplayItem` (Setup save, logged). Images already paired stay paired; new captures are stored as today. A

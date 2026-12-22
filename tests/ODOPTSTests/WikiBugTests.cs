@@ -41,6 +41,8 @@ namespace ODOPTSTests {
 			WikiPage wikiPage=new WikiPage { UserNum=1,PageTitle=title+_suffix,KeyWords="",PageContent=content,PageContentPlainText=content,DateTimeSaved=dateTimeSaved,
 				IsDeleted=isDeleted };
 			OpenPmsDentalBusiness.Crud.WikiPageCrud.Insert(wikiPage);
+			//The insert always stores the present time.
+			DataCore.NonQ("UPDATE wikipage SET DateTimeSaved="+POut.DateT(dateTimeSaved)+" WHERE WikiPageNum="+POut.Long(wikiPage.WikiPageNum));
 			return wikiPage;
 		}
 
