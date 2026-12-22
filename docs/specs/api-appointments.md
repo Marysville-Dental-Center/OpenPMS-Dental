@@ -505,7 +505,7 @@ block deleted when that was its last. Answers `Count` and `CountSkipped`: "n blo
 
 **Copy a day or week of a view** (`CopyBlockouts` Scheds:166; the window's Paste and Repeat): **copyBlockouts**. The operatories of the appointment view; never a `DC` type; only kinds the user may; a week
 starts Monday and ends 4 or 6 days on. "You must check 'Include Weekends' if you would like to paste into weekends."; the same date once is refused as for hours. Replace clears the target range first and
-needs `BlockoutDelete` (or `BlockoutsFlagged`). Not replacing, the first overlap stops with "A blockout overlaps with an existing blockout. Could not paste the blockout on <date> <time>" and none is
+needs `BlockoutDelete` (or `BlockoutsFlagged`). Not replacing, the first overlap stops with "A blockout overlaps with an existing blockout. Could not paste the blockout on <date> <time>. Nothing was pasted." and none is
 inserted. Log, one entry per kind pasted: "Blockouts for operatories A, B copied from <date> [through <date>] and pasted to
 <date>" (repeated: "and pasted from <date> until <date>"); replacing also `BlockoutDelete` with the same text + " (existing blockouts replaced)".
 
@@ -517,7 +517,7 @@ yes), `createAppointmentRule`, `updateAppointmentRule`, `deleteAppointmentRule`,
 
 ### 4.14 Operatories
 
-**replaceOperatories** (whole list; a key left out is refused, not deleted). **mergeOperatories** (FormOperatories:158, Ops:326, 346): `Setup`; two or more; the list saved first; the
+**replaceOperatorys** (whole list; a key left out is refused, not deleted). **mergeOperatories** (FormOperatories:158, Ops:326, 346): `Setup`; two or more; the list saved first; the
 appointments of all of them, for all time, with status Scheduled, Complete, Broken, PtNote or PtNoteCompleted; `ApptsAllowOverlap` off and one from a merged operatory overlapping any other: "Cannot merge
 operatories due to appointment conflicts...." (the list opens); Q "Would you like to move n appointments from their current operatories to X?\r\n\r\nYou cannot undo this!"; `Op` changed (no history,
 one signal each); the merged ones hidden; `Setup` "The following operatories and all of their appointments were merged into the X operatory; A, B". Schedules, blockouts and views are not moved.
@@ -576,7 +576,7 @@ Counts for these tables: 97 specified, 15 served.
 | `setAppointmentsPriority`, `lockAllAppointmentTimes` | `/appointments/...` | 4.9 | count |
 | `syncAppointmentInsPlans` | `POST /appointments/SyncInsPlans` | `PatNums` | count. The rule is in the service (`core::insurance`); needed until M-F moves |
 | `refreshAppointmentDescriptions` (S) | `POST /appointments/RefreshDescriptions` | `AptNums`, or `DateStart` for the tool | count. Needed until M-B moves |
-| `updateOperatoryAppointmentProviders`, `mergeOperatories`, `replaceOperatories` | `/operatories/...` | 4.14 | conflicts, counts |
+| `updateOperatoryAppointmentProviders`, `mergeOperatories`, `replaceOperatorys` | `/operatories/...` | 4.14 | conflicts, counts |
 | `replaceAppointmentTypes`, `saveApptView`, `copyApptView`, `reorderApptViews`, `setUserApptView` | | 4.13 | |
 | `saveScheduleDay`, `updateBlockout`, `moveBlockout`, `deleteBlockout`, `copyBlockouts`, `logBlockoutCopied` | `/schedules/...` | 4.11, 4.12 | counts |
 | `saveLabCase`, `attachLabCases`, `saveLaboratory` | `/labcases/...`, `/laboratories/...` | 4.15 | |
@@ -723,7 +723,7 @@ replaces; the program keeps it until the area moves, and the entry says what the
     it tests what the program tests. The window's own test goes when the area moves.
 11. Combining operatories leaves completed patient notes (status 8) in the hidden operatory, where nothing shows them (Ops:339). **Fixed**: they move with the other appointments, and count for the
     overlap check as patient notes do.
-12. Copying blockouts stops at the first overlap with part of them inserted and no log entry (Scheds:223). **Fixed**: it stops with the same words and inserts none.
+12. Copying blockouts stops at the first overlap with part of them inserted and no log entry (Scheds:223). **Fixed**: it inserts none, and the message ends with ". Nothing was pasted."
 13. Editing a blockout deletes the overlapping ones before the new times are validated (FormScheduleBlockEdit:149, then `Validate`): a stop before the start removes them and saves nothing.
     **Fixed**: the times are checked first, before the overlap question; Edit Blockout and Paste save through `Schedules.SaveBlockout`, which checks again before it deletes.
 14. Editing a blockout signals only its new operatories (Scheds:649): workstations showing only the old one keep it. `BlockoutMove` works around it. **Fixed in the API**, not in the program:
@@ -743,7 +743,7 @@ replaces; the program keeps it until the area moves, and the entry says what the
 20. Automation SetApptType always adds the type's procedures, also when the appointment has them (Automations.cs:266 passes an empty list). **Fixed**: it adds only those missing, and the
     appointment's description names them (it was not redone).
 21. Deleting a laboratory leaves its `labturnaround` rows (Laboratories.cs:94). **Fixed in the API**, not in the program: `deleteLaboratory` refuses when a case uses it, else deletes its
-    `labturnaround` rows and then the laboratory, in one transaction.
+    `labturnaround` rows and then the laboratory, in that order: nothing rolls back (MyISAM), and a delete that stops part-way leaves the laboratory to be deleted again.
 22. Database Maintenance `ProviderHiddenOnAppointmentView` appends its DELETE to the SELECT without a separator (DBM:9611): it fails when a view would be left empty. **Fixed**: the view is deleted.
 23. Breaking an appointment with several prepayments moves "the rest" of **all** of them for each one (ApptL:244 to 263): the unallocated transfer is too large with two or more.
     **Fixed**: what is left is worked out for each prepayment by itself (`BrokenApptPrepayments`, 4.5, 8). The patient's total never changed and does not; nothing is moved twice.

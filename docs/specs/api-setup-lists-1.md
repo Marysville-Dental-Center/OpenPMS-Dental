@@ -860,9 +860,9 @@ bug**. Port note of the fixes: [BUGS-SETUP.md](../port-notes/BUGS-SETUP.md).
    **Fixed.** `DictCustoms.CleanWord` strips as before and gives "" when no letter or digit is left; Add and Edit then say "Please enter a custom word first." Editing a word to an
    empty box still deletes it. The API: refuse a `WordText` without a letter or digit.
 10. **Deleting a letter merge leaves its fields** in `lettermergefield` (BI/LetterMerges.cs:254).
-    **Fixed in the API**: `deleteLetterMerge` deletes the `lettermergefield` rows of its `LetterMergeNum` in the same transaction.
+    **Fixed in the API**: `deleteLetterMerge` deletes the `lettermergefield` rows of its `LetterMergeNum`, then the letter merge (nothing rolls back).
 11. **Deleting a pharmacy leaves its clinic links** in `pharmclinic` (BI/Pharmacies.cs:108).
-    **Fixed in the API**: `deletePharmacy` deletes the `pharmclinic` rows of its `PharmacyNum` in the same transaction.
+    **Fixed in the API**: `deletePharmacy` deletes the `pharmclinic` rows of its `PharmacyNum`, then the pharmacy (nothing rolls back).
 12. **Auto notes can be moved and imported without the permission:** the picker opened from Procedure Code Edit (F/FormProcCodeEdit.cs:235) and from a sheet's input field
     (F/FormSheetFieldInput.cs:91) leaves Import and dragging on, and neither checks (F/FormAutoNotes.cs:51-60, 147, 253).
     **Fixed.** Import, and dropping an auto note on another category, ask AutoNoteQuickNoteEdit in every use of the window; dropping a category still asks DefEdit.

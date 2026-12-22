@@ -541,7 +541,7 @@ bugs twice, but they do need to be fixed in the end").
    **Fixed**: the question's words: "Update the fees and insurance estimates of all this patient's treatment planned procedures, on every current treatment plan, to the current
    fees?" It does what it did.
 9. **Deleting an inactive plan leaves its attachments** (`Forms/FormTreatPlanCurEdit.cs:314`): nothing removes them until Database Maintenance runs.
-   **Fixed in the API**, not in the program: `deleteTreatPlan` of an inactive plan deletes the `treatplanattach` rows with its `TreatPlanNum` in the same transaction as the plan,
+   **Fixed in the API**, not in the program: `deleteTreatPlan` of an inactive plan deletes the `treatplanattach` rows with its `TreatPlanNum` before the plan (nothing rolls back),
    then runs the audit, which puts a procedure left without an attachment on "Unassigned".
 10. **Make Active, then Cancel, in the Chart** (`Forms/FormTreatPlanCurEdit.cs:268`, `Modules/ControlChart.cs:745-747`): the window changes the Chart's own object, and Cancel
     does not reload it. Opened again the plan is "Active", and Save stores a second Active plan without making the other one Inactive; the next audit keeps whichever comes first.

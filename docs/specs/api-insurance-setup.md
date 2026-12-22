@@ -830,7 +830,7 @@ tests. Line numbers are those of the code before the fixes. The program's part i
 4. The new plan of region 9 gets the substitution links of the plan the patient had, not of the picked one (3358); region 6's "create new" copies none (3264-3276). F
     **Fixed**: both take the links, and the billing overrides (30), of the plan shown.
 5. A deleted or merged plan's `substitutionlink` and `insplanpreference` rows stay (InsPlans.cs:1333-1352, 1356-1417). F: delete them.
-    **Fixed in the API**, not in the program: `deleteInsPlan`, the delete of the empty new plan and `mergeInsPlans` delete the deleted plan's `substitutionlink` and `insplanpreference` rows in the same transaction (a merge moves the overrides first: bug 23 of [setup lists part 1](api-setup-lists-1.md), fixed in the program, S8). No log.
+    **Fixed in the API**, not in the program: `deleteInsPlan`, the delete of the empty new plan and `mergeInsPlans` delete the deleted plan's `substitutionlink` and `insplanpreference` rows before the plan itself (nothing rolls back; a merge moves the overrides first: bug 23 of [setup lists part 1](api-setup-lists-1.md), fixed in the program, S8). No log.
 6. The hours available for verification use the two day settings swapped: `SetTimeAvailableForVerify` takes benefit days then enrollment days (InsVerifies.cs:19), its callers
    pass enrollment then benefit (783; FormInsVerificationList.cs:549, 555). The service has it right. F
     **Fixed**: both callers name the days they pass.
