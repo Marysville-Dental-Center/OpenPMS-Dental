@@ -3545,3 +3545,7 @@ builds them and listed here; the owner has not been asked, and may change any of
 - Treatment by voice (SCRIBE-4): "completed" with no planned procedure is recorded as Existing Current Provider, since the speaker did the work, and stays unbilled, marked
   and unticked; a planned procedure whose code or surfaces differ from what was said is completed only as planned, and only when someone ticks that; the
   fee stays the planned one, as the Chart's Set Complete leaves it.
+- Recorded visits (SCRIBE-8): drafts on and an announcement written are needed besides the consent text; "Did everyone agree?" waits 2 minutes, then
+  the recording is deleted (a setting); another patient opened pauses the recording after 1 minute without an answer (a setting); after the Yes, a
+  lost microphone or a full disk keeps and sends what was recorded; a "No" from the room is not recorded as the patient's decline; speech in
+  the room holds off the automatic log-off; a section with sentences not found in the conversation can be confirmed after a question.

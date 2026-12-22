@@ -43,6 +43,13 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public string AudioSha256 { get; set; }="";
 		public string IdempotencyKey { get; set; }="";
 		public long JobNum { get; set; }
+		#region A recorded visit (SCRIBE-8, VisitOutbox); null, and not written, for a dictation
+		///<summary>Whether "Did everyone agree?" was answered Yes. Anything but true: nobody may hear, send or be offered the recording, and it is deleted.
+		///</summary>
+		public bool? IsAgreed { get; set; }
+		///<summary>How much of the copy is known to be on the dictation folder's disk, from where copying goes on after a failure.</summary>
+		public long? BytesCopied { get; set; }
+		#endregion A recorded visit
 
 		public DictationStep GetStep() {
 			return Enum.TryParse(Step,out DictationStep dictationStep) ? dictationStep : DictationStep.Recorded;
@@ -62,7 +69,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public DictationUnsent Unsent { get; }
 		public string PathWav { get; }
 
-		internal DictationClaim(DictationUnsent dictationUnsent,string pathWav,FileStream fileStreamLock) {
+		internal DictationClaim(DictationUnsent dictationUnsent,string pathWav,FileStream? fileStreamLock) {
 			Unsent=dictationUnsent;
 			PathWav=pathWav;
 			_fileStreamLock=fileStreamLock;
@@ -85,6 +92,8 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		private readonly long _userNum;
 		private readonly TimeProvider _timeProvider;
 		private readonly Action<string> _actionLog;
+		///<summary>One file of IDs is written at a time: a visit's is noted from two pieces of background work (SCRIBE-8).</summary>
+		private readonly object _lockSave=new object();
 
 		///<summary>folder: GetDefaultFolder in the program. api: the API's address on this computer (ApiConnection.GetAddressText).</summary>
 		public DictationOutbox(string folder,string api,long userNum,TimeProvider timeProvider,Action<string>? actionLog=null) {
@@ -121,7 +130,10 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 
 		///<summary>Notes how far a recording is. Throws IOException or UnauthorizedAccessException.</summary>
 		public void Save(DictationUnsent dictationUnsent) {
-			WriteFile(GetPath(dictationUnsent.Id,".json"),JsonSerializer.SerializeToUtf8Bytes(dictationUnsent,ApiJson.Options));
+			lock(_lockSave) {
+				WriteFile(GetPath(dictationUnsent.Id,".json"),JsonSerializer.SerializeToUtf8Bytes(dictationUnsent,ApiJson.Options),
+					isFlushed:dictationUnsent.IsAgreed!=null);//a power loss must not take a visit's Yes, and the recording with it
+			}
 		}
 
 		public void SaveStep(DictationUnsent dictationUnsent,DictationStep dictationStep) {
@@ -133,7 +145,8 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		///crash left finished, or empty, is deleted instead.</summary>
 		public List<DictationUnsent> GetUnsent() {
 			List<DictationUnsent> listUnsent=new List<DictationUnsent>();
-			foreach(DictationUnsent dictationUnsent in ReadAll().Where(x => x.UserNum==_userNum && x.Api==_api)) {
+			//A visit's recording that is to be deleted is VisitOutbox's: its file of IDs may name a job still to throw away.
+			foreach(DictationUnsent dictationUnsent in ReadAll().Where(x => x.UserNum==_userNum && x.Api==_api && x.IsAgreed!=false)) {
 				using DictationClaim? dictationClaim=TryLock(dictationUnsent);
 				if(dictationClaim==null) {
 					continue;//recording or being sent in another window
@@ -214,7 +227,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			return timeSpan==null && new FileInfo(pathWav).Length<=PcmWavFile.HeaderBytes ? TimeSpan.Zero : timeSpan;
 		}
 
-		private DictationClaim? TryLock(DictationUnsent dictationUnsent) {
+		internal DictationClaim? TryLock(DictationUnsent dictationUnsent) {
 			try {
 				FileStream fileStream=new FileStream(GetPath(dictationUnsent.Id,".lock"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None,1,
 					FileOptions.DeleteOnClose);
@@ -295,7 +308,8 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 					if(arrayParts!=null && arrayParts.Length>0 && arrayParts[0]==_api) {
 						string draftKind=arrayParts.Length>1 ? arrayParts[1] : "";
 						bool isKnown=draftKind==DictationDraftRequest.KindSummary || draftKind==DictationDraftRequest.KindTemplate
-							|| draftKind==DocumentDraftReader.KindDocument || draftKind==_discard;
+							|| draftKind==DocumentDraftReader.KindDocument || draftKind==_discard
+							|| draftKind==DictationDraftRequest.KindAmbientNote;
 						dictAccepts[jobNum]=isKnown ? draftKind : "";
 					}
 				}
@@ -339,7 +353,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		}
 		#endregion Accepts not made
 
-		private string GetPath(string id,string extension) {
+		internal string GetPath(string id,string extension) {
 			return Path.Combine(_folder,id+extension);
 		}
 
@@ -364,9 +378,12 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		}
 
 		///<summary>Written whole or not at all: a crash never leaves half a file.</summary>
-		private static void WriteFile(string path,byte[] arrayBytes) {
+		private static void WriteFile(string path,byte[] arrayBytes,bool isFlushed=false) {
 			string pathNew=path+".new";
-			File.WriteAllBytes(pathNew,arrayBytes);
+			using(FileStream fileStream=new FileStream(pathNew,FileMode.Create,FileAccess.Write,FileShare.Read)) {
+				fileStream.Write(arrayBytes);
+				fileStream.Flush(isFlushed);
+			}
 			File.Move(pathNew,path,overwrite:true);
 		}
 	}
@@ -393,8 +410,9 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		}
 	}
 
-	///<summary>Section 3's steps from a closed recording to its job.</summary>
-	public sealed class DictationSender {
+	///<summary>Section 3's steps from a closed recording to its job. A recorded visit (SCRIBE-8, VisitSender) does the copy, the place and the refusals its
+	///own way.</summary>
+	public class DictationSender {
 		private readonly DictationOutbox _dictationOutbox;
 		private readonly DictationFolder _dictationFolder;
 		private readonly SpeechClient _speechClient;
@@ -427,9 +445,9 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 					speechJob=Create(dictationUnsent,prompt);
 				}
 				if(speechJob==null) {
-					string problem=Copy(dictationClaim);
-					if(problem!="") {
-						return DictationSendResult.Failed(problem,problem!=DictationTexts.LocalGone && problem!=DictationTexts.NothingRecorded);
+					DictationSendResult? dictationSendResult=Copy(dictationClaim);
+					if(dictationSendResult!=null) {
+						return dictationSendResult;
 					}
 					speechJob=Create(dictationUnsent,prompt);
 				}
@@ -454,6 +472,9 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 					//next call opens a session for the same sign-in.
 					return Send(dictationClaim,prompt,isAgain:true);
 				}
+				if(GetRefusal(dictationUnsent,ex) is DictationSendResult dictationSendResultRefused) {
+					return dictationSendResultRefused;
+				}
 				if(ex.FieldErrors.Any(x => x.Field=="ProvNum")) {
 					return Fail(dictationUnsent,ex.ToLogLine(),DictationTexts.ProviderRefused);
 				}
@@ -469,15 +490,24 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			return DictationSendResult.Failed(problem,true);
 		}
 
-		///<summary>Copies the recording to the dictation folder under a new name: "" when it is there whole, else why not.</summary>
-		private string Copy(DictationClaim dictationClaim) {
+		///<summary>What a refusal means for a recording that is no dictation; null: as for a dictation.</summary>
+		private protected virtual DictationSendResult? GetRefusal(DictationUnsent dictationUnsent,ApiException apiException) {
+			return null;
+		}
+
+		private protected virtual SpeechPlace GetPlace(DictationUnsent dictationUnsent) {
+			return dictationUnsent.GetTarget().ToPlace();
+		}
+
+		///<summary>Copies the recording to the dictation folder under a new name: null when it is there whole, else why not.</summary>
+		private protected virtual DictationSendResult? Copy(DictationClaim dictationClaim) {
 			DictationUnsent dictationUnsent=dictationClaim.Unsent;
 			if(!File.Exists(dictationClaim.PathWav)) {
-				return DictationTexts.LocalGone;
+				return DictationSendResult.Failed(DictationTexts.LocalGone,false);
 			}
 			TimeSpan? timeSpanSound=DictationOutbox.GetSound(dictationClaim.PathWav);
 			if(timeSpanSound==TimeSpan.Zero) {
-				return DictationTexts.NothingRecorded;
+				return DictationSendResult.Failed(DictationTexts.NothingRecorded,false);
 			}
 			if(timeSpanSound!=null) {
 				dictationUnsent.Seconds=timeSpanSound.Value.TotalSeconds;
@@ -494,22 +524,21 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			}
 			catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
 				_actionLog("Dictation "+dictationUnsent.Id+": the copy to the dictation folder failed: "+ex.GetType().Name);
-				return DictationTexts.FolderNotReached+" "+DictationTexts.KeptHere;
+				return DictationSendResult.Failed(DictationTexts.FolderNotReached+" "+DictationTexts.KeptHere,true);
 			}
 			_dictationOutbox.SaveStep(dictationUnsent,DictationStep.Copied);
-			return "";
+			return null;
 		}
 
 		///<summary>Creates the job, or finds the one an earlier attempt created whose answer was lost. Null: the name is taken and no job of this user has
 		///it, so the recording is copied again under another.</summary>
 		private SpeechJob? Create(DictationUnsent dictationUnsent,string prompt) {
-			DictationTarget dictationTarget=dictationUnsent.GetTarget();
 			SpeechJobCreate speechJobCreate=new SpeechJobCreate {
 				Kind=JobKind,
 				PatNum=dictationUnsent.PatNum,
 				AptNum=dictationUnsent.AptNum>0 ? dictationUnsent.AptNum : (long?)null,
 				ProvNum=_hasSpeakingProvider && dictationUnsent.ProvNum>0 ? dictationUnsent.ProvNum : (long?)null,
-				Place=dictationTarget.ToPlace(),
+				Place=GetPlace(dictationUnsent),
 				AudioFileName=dictationUnsent.AudioFileName,
 				AudioSha256=dictationUnsent.AudioSha256,
 				AudioSeconds=Math.Round((decimal)dictationUnsent.Seconds,1),

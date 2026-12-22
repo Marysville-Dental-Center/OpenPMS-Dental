@@ -475,3 +475,6 @@ setSpeechDevices
 transcribeSpeechPhrase
 # SCRIBE-3 (docs/specs/scribe-structured-entry.md, section 5; OpenPMS-Dental-API 4078a5a): a draft of a dictation, a summary or a filled note template.
 createSpeechDraft
+# SCRIBE-8 (docs/specs/scribe-orders-documents-visits.md, section 3): a patient's answers on recording a visit.
+listSpeechConsents
+recordSpeechConsent

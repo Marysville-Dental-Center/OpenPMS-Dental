@@ -26,7 +26,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		}
 	}
 
-	///<summary>What createSpeechDraft is asked: a summary, an auto note's blanks, or a dictated treatment (SCRIBE-4). Immutable.</summary>
+	///<summary>What createSpeechDraft is asked: a summary, an auto note's blanks, a dictated treatment (SCRIBE-4) or a recorded visit's note (SCRIBE-8). Immutable.</summary>
 	public sealed class DictationDraftRequest {
 		public const string KindSummary="Summary";
 		public const string KindTemplate="Template";
@@ -34,6 +34,8 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public const string KindTreatmentPlan="TreatmentPlan";
 		///<summary>Dictated of a planned procedure being done. The job has the same kind.</summary>
 		public const string KindCompleteProcedure="CompleteProcedure";
+		///<summary>SCRIBE-8: the note of a recorded visit.</summary>
+		public const string KindAmbientNote="AmbientNote";
 		///<summary>The API's bounds (SpeechDraftContext).</summary>
 		public const int MaxPrompts=100;
 		public const int MaxOptions=100;
@@ -69,6 +71,12 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public static DictationDraftRequest ForTreatment(TreatmentDraftLists treatmentDraftLists,bool isCompleteProcedure=false) {
 			return new DictationDraftRequest(isCompleteProcedure ? KindCompleteProcedure : KindTreatmentPlan,treatmentDraftLists.Context,null,Array.Empty<DictationDraftPrompt>(),
 				treatmentDraftLists);
+		}
+
+		///<summary>SCRIBE-8: the note of a recorded visit, by section (VisitNoteReader).</summary>
+		public static DictationDraftRequest ForAmbientNote(ToothNumberingNomenclature toothNumbering) {
+			return new DictationDraftRequest(KindAmbientNote,new SpeechDraftContext { ToothNumbering=GetNumbering(toothNumbering) },null,
+				Array.Empty<DictationDraftPrompt>());
 		}
 
 		///<summary>A blank with more responses than the API takes, or one there is no room for, is not sent: it stays open in the note. The auto note's own

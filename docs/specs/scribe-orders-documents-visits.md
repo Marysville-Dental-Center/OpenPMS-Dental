@@ -1,7 +1,8 @@
 # Orders, documents and recorded visits (SCRIBE-6, SCRIBE-7, SCRIBE-8)
 
-Status (2026-12-22): **SCRIBE-7 (documents, section 2) is built** ([port note](../port-notes/SCRIBE-7.md)); SCRIBE-6 and SCRIBE-8 are designed, not built. The detailed design of the last three packages of [scribing.md](scribing.md) (sections 1, 7,
-8.7 and 9). The owner, 2026-12-21, asked whether to stop for a trial: "No. keep building and finish all milestones". They follow
+Status (2026-12-22): **SCRIBE-7 (documents, section 2) is built** ([port note](../port-notes/SCRIBE-7.md)); of SCRIBE-8 (recorded
+visits, section 3) the part without a window is built ([port note](../port-notes/SCRIBE-8.md)); SCRIBE-6 is designed, not built. The
+detailed design of the last three packages of [scribing.md](scribing.md) (sections 1, 7, 8.7 and 9). The owner, 2026-12-21, asked whether to stop for a trial: "No. keep building and finish all milestones". They follow
 [SCRIBE-1](scribe-1-dictation.md) and [perio, observations, treatment](scribe-structured-entry.md), whose recorder, Dictation window,
 drafts, marks and Dictation tab they use.
 
@@ -60,25 +61,33 @@ Nothing is recorded. The user chooses what the document is written from, the pro
 
 [scribing.md](scribing.md), section 9, with these particulars:
 
-- **Off** until the practice turns it on and has written its consent text (`Speech.Ambient.*`). Setup says that recording laws differ by
-  state and that the text is the practice's own.
+Built without its windows: [port note SCRIBE-8](../port-notes/SCRIBE-8.md).
+
+- **Off** until the practice turns it on and has written its consent text and its announcement (`Speech.Ambient.*`), with drafts on: without
+  them no note could be written. Setup says that recording laws differ by state and that the texts are the practice's own.
 - **Record Visit** on Edit Appointment and the Chart (its toolbar's menu), only for the appointment types chosen and today's appointment.
 - **Consent once, announced every time** (owner, 2026-12-21). The patient's last answer is read from the API. None, or given to an older
   text: the window shows the text, **Agreed**, **Declined**, **Not Now**. Declined: no recording is offered for this patient until someone
-  with the permission records a new answer. The answer, who asked and when are shown in the patient's Medical window's consent line.
+  with the permission records a new answer, also when the text has changed since. An API that does not answer records no visit. The answer,
+  who asked and when are shown in the patient's Medical window's consent line.
 - **Recording** starts at once with the announcement on screen to be read aloud, then "Did everyone agree?": **Yes** goes on; **No** stops
-  and deletes the recording on the spot, and it was never sent.
+  and deletes the recording on the spot, and it was never sent. No answer within 2 minutes of the time it takes to read is a No, and so is
+  every end before the answer; a recording that a crash left before it is deleted at the next start.
 - **While it records** a red bar runs across the top of every window of the program on that computer: "Recording this visit: Jane Sample,
   12:41", **Pause**, **Stop**. It cannot be hidden. The program's other windows work as usual; the patient's name is that of the recording
   whatever is selected.
 - **It stops by itself** when the appointment is set complete, when the time limit comes (60 minutes, warned 5 minutes before), when the
-  user logs off, and never goes on into another patient's visit: selecting another patient asks to stop.
+  user logs off, and never goes on into another patient's visit: selecting another patient asks to stop, and pauses it when nobody answers
+  for a minute. What was recorded is sent, also when the microphone is disconnected or the disk is full; at log off it stays on the computer
+  and is offered at the next start.
+- **Stop and delete** is there as long as it records or is not sent, and a decline recorded at another computer does the same.
 - **Dictation, voice perio and observations** use the microphone too: while a visit is recorded they pause it and resume it afterwards, with
   the short line to say.
-- **One hour is about 115 MB:** it is recorded to the computer first, as a dictation is, and copied in the background; the window shows how
-  far. A computer with less than 1 GB free refuses to start.
-- **The review** is the Dictation window grown to the note's five sections. Each section is confirmed with its tick; unverified sentences
-  are marked; **Add to Note** is there when every section kept is ticked, and puts them under their headings into the visit's group note,
+- **One hour is about 115 MB:** it is recorded to the computer first, as a dictation is, and copied in the background once it is over, going on
+  where a failure cut it off; the window shows how far. A computer with less than 1 GB free refuses to start.
+- **The review** is the Dictation window grown to the note's five sections. Each section is confirmed with its tick, or left out; unverified
+  sentences are marked, and a section with one is ticked only for itself; **Add to Note** is there when every section kept is ticked, and
+  puts them under their headings into the visit's group note,
   with the line "Written from a recorded conversation, reviewed by [user]".
 - **Codes, teeth and numbers** in it never become chart items.
 - **Accepting or throwing away deletes the recording,** as with every dictation; nobody can play it after that.

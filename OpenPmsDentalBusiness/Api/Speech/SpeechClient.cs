@@ -1,7 +1,8 @@
 // SCRIBE-1 (docs/specs/scribe-1-dictation.md, section 9): the speech part's operations through one session: the dictation jobs (listSpeechJobs,
 // createSpeechJob, getSpeechJob, retrySpeechJob, acceptSpeechJob, discardSpeechJob), drafts of a job (createSpeechDraft, SCRIBE-3), the transcription
 // computer (getSpeechTranscriber, getSpeechQueue), the providers' microphones and buttons (listSpeechDevices, setSpeechDevices) and live phrases
-// (transcribeSpeechPhrase; SCRIBE-5b, docs/specs/scribe-structured-entry.md, section 1). The settings are the catalog's (ApiSettingsClient, part Speech).
+// (transcribeSpeechPhrase; SCRIBE-5b, docs/specs/scribe-structured-entry.md, section 1), and a patient's answers on recording a visit
+// (listSpeechConsents, recordSpeechConsent; SCRIBE-8, read through VisitConsents). The settings are the catalog's (ApiSettingsClient, part Speech).
 // Synchronous: the windows call it on a background thread. A job's transcript, prompt and drafts are answer data: nothing here logs them (ApiLog names
 // operations, statuses and codes only) and no message carries them.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
@@ -46,6 +47,8 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public const string CodeIdempotencyMismatch="idempotency_mismatch";
 		public const string CodeWrongState="wrong_state";
 		public const string CodeDraftsOff="drafts_off";
+		public const string EventConsent="speech.consent.recorded";
+		public const string CodeConsentTextChanged="consent_text_changed";
 		public const string KindNote="Note";
 		///<summary>A note a template can be filled from too (and a summary written, as from a Note): what notes are dictated as while the practice has drafts
 		///on, since which of them the user will want is not known before the text is there.</summary>
@@ -54,6 +57,8 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public const string KindDocument="Document";
 		///<summary>General aftercare in a patient's visit summary, on ResourceJobs.</summary>
 		public const string FeatureAftercare="Aftercare";
+		///<summary>SCRIBE-8: a recorded visit.</summary>
+		public const string KindAmbient="Ambient";
 		///<summary>The API lets the language model's provider take 2 minutes.</summary>
 		public static readonly TimeSpan TimeoutDraft=TimeSpan.FromSeconds(150);
 		public const int PageSize=100;
@@ -162,6 +167,28 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			return _funcSession().Send<SpeechQueue>(new ApiCall(ApiOperations.GetSpeechQueue) { IsBackground=isBackground }).Value!;
 		}
 		#endregion The transcription computer
+
+		#region A patient's answers on recording a visit
+		///<summary>What recording a visit needs besides dictation's operations.</summary>
+		public static IReadOnlyList<string> OperationIdsVisits { get; }=Array.AsReadOnly(new[] { ApiOperations.ListSpeechConsents.OperationId,
+			ApiOperations.RecordSpeechConsent.OperationId,ApiOperations.CreateSpeechDraft.OperationId });
+
+		///<summary>The patient's last answers, the newest first; not checked (VisitConsents does).</summary>
+		public List<SpeechConsent> ListConsents(long patNum,bool isBackground=false) {
+			List<KeyValuePair<string,string>> listQuery=new List<KeyValuePair<string,string>> {
+				new KeyValuePair<string,string>("PatNum",patNum.ToString(CultureInfo.InvariantCulture)),
+				new KeyValuePair<string,string>("Limit","20"),
+			};
+			return _funcSession().Send<SpeechConsentList>(new ApiCall(ApiOperations.ListSpeechConsents) { Query=listQuery,IsBackground=isBackground }).Value!.Items;
+		}
+
+		///<summary>Records what the patient answered to the text of this version, under the signed-in user. 409 CodeConsentTextChanged: the text was changed
+		///since, so nothing is recorded and the new one is shown.</summary>
+		public SpeechConsent RecordConsent(long patNum,bool isAgreed,int consentTextVersion) {
+			return _funcSession().Send<SpeechConsent>(new ApiCall(ApiOperations.RecordSpeechConsent) {
+				Body=new SpeechConsentCreate { PatNum=patNum,Agreed=isAgreed,ConsentTextVersion=consentTextVersion } }).Value!;
+		}
+		#endregion A patient's answers on recording a visit
 
 		#region Live phrases
 		///<summary>A little longer than PhraseQueue waits, which gives up first and cancels the call.</summary>

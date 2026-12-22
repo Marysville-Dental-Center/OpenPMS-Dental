@@ -143,7 +143,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			return new DictationDraftText(autoNoteFilled.Text,listSpans,listQuestions.Concat(ReadQuestions(jsonElement)).ToList());
 		}
 
-		private static DictationMark GetMark(string text,bool isVerified,bool isUncertain) {
+		internal static DictationMark GetMark(string text,bool isVerified,bool isUncertain) {
 			return text.Contains(Placeholder,StringComparison.OrdinalIgnoreCase) ? DictationMark.TakenOut : !isVerified ? DictationMark.NotFound
 				: isUncertain ? DictationMark.Uncertain : DictationMark.None;
 		}

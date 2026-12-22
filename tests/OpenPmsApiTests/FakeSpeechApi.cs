@@ -3,7 +3,9 @@
 // accepted and thrown away (409 wrong_state); the transcription computer's state; the providers' devices with an ETag (412). A test plays the
 // transcription service (Transcribe, Fail), refuses requests, or loses an answer on the wire. SCRIBE-3: drafts of a Ready job as createSpeechDraft makes
 // them (the kinds a job takes, the bounds of the lists, one draft of a kind kept on the job), their content given by the test (DraftKit). SCRIBE-7: a job of
-// kind Document has no recording, but its source text, and is Ready at once (64ebad2; Feature Aftercare when HasAftercare). Served by FakeApiServer for /speech/ but for the review
+// kind Document has no recording, but its source text, and is Ready at once (64ebad2; Feature Aftercare when HasAftercare). SCRIBE-8: a
+// patient's answers on recording a visit, the newest first (409 consent_text_changed), and what a job of a recorded visit needs (409 ambient_off,
+// no_consent; 422 not_an_ambient_appointment, no_such_appointment, too_long). Served by FakeApiServer for /speech/ but for the review
 // assistants, which FakeSettingsApi has. In memory, synthetic data only.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
@@ -49,6 +51,67 @@ namespace OpenPmsApi.Tests {
 		public (int status,string code) DraftRefusal { get; set; }=(0,"");
 		///<summary>The bodies of the createSpeechDraft requests, as they came.</summary>
 		public List<string> ListDraftBodies { get; }=new List<string>();
+		#region SCRIBE-8: recorded visits
+		///<summary>listSpeechConsents and recordSpeechConsent are served.</summary>
+		public bool HasConsents { get; set; }=true;
+		///<summary>The answers recorded, the oldest first.</summary>
+		public List<SpeechConsent> ListConsents { get; }=new List<SpeechConsent>();
+		///<summary>The version of the practice's consent text.</summary>
+		public int ConsentVersion { get; set; }=1;
+		public bool IsAmbientOn { get; set; }=true;
+		public int AmbientMaxMinutes { get; set; }=60;
+		public HashSet<long> HashSetAmbientTypes { get; }=new HashSet<long>();
+		///<summary>The type and patient of each appointment there is.</summary>
+		public Dictionary<long,(long type,long patNum)> DictAppointments { get; }=new Dictionary<long,(long type,long patNum)>();
+		///<summary>What listSpeechConsents answers instead, for a hostile answer.</summary>
+		public Func<object>? FuncConsentsAnswer { get; set; }
+
+		public SpeechConsent AddConsent(long patNum,bool isAgreed,int version,long userNum=9) {
+			lock(_lock) {
+				SpeechConsent speechConsent=new SpeechConsent { ConsentNum=ListConsents.Count+1,PatNum=patNum,Agreed=isAgreed,ConsentTextVersion=version,
+					UserNum=userNum,DateTimeRecorded=new DateTimeOffset(2026,12,21,17,41,0,TimeSpan.Zero) };
+				ListConsents.Add(speechConsent);
+				return speechConsent;
+			}
+		}
+
+		private (int,string,string,string,bool,bool) AnswerConsents(RecordedRequest recordedRequest,string method,long userNum) {
+			if(HashSetDown.Contains(method=="POST" ? "recordconsent" : "consents")) {
+				return Problem(503,"unavailable","The API is starting.");
+			}
+			if(method=="POST") {
+				SpeechConsentCreate speechConsentCreate=JsonSerializer.Deserialize<SpeechConsentCreate>(recordedRequest.Body,ApiJson.Options)!;
+				if(speechConsentCreate.ConsentTextVersion!=ConsentVersion) {
+					return Problem(409,"consent_text_changed","The consent text has changed; show the current one");
+				}
+				return FakeApiServer.Json(201,AddConsent(speechConsentCreate.PatNum,speechConsentCreate.Agreed,ConsentVersion,userNum));
+			}
+			if(FuncConsentsAnswer!=null) {
+				return WithNext(FuncConsentsAnswer());
+			}
+			string number=recordedRequest.PathAndQuery.Split("PatNum=")[1].Split('&')[0];
+			long patNum=long.Parse(number,CultureInfo.InvariantCulture);
+			return WithNext(new SpeechConsentList { ServerDateTime=DateTimeOffset.UtcNow,
+				Items=ListConsents.Where(x => x.PatNum==patNum).OrderByDescending(x => x.ConsentNum).ToList() });
+		}
+
+		///<summary>What createSpeechJob refuses of a recorded visit, in the API's order; status 0 for nothing.</summary>
+		private (int status,string code) GetAmbientRefusal(SpeechJobCreate speechJobCreate) {
+			if(!DictAppointments.TryGetValue(speechJobCreate.AptNum??0,out (long type,long patNum) appointment) || appointment.patNum!=speechJobCreate.PatNum) {
+				return (422,"no_such_appointment");
+			}
+			if(speechJobCreate.AudioSeconds>AmbientMaxMinutes*60) {
+				return (422,"too_long");
+			}
+			if(!IsAmbientOn) {
+				return (409,"ambient_off");
+			}
+			if(ListConsents.LastOrDefault(x => x.PatNum==speechJobCreate.PatNum)?.Agreed!=true) {
+				return (409,"no_consent");
+			}
+			return HashSetAmbientTypes.Contains(appointment.type) ? (0,"") : (422,"not_an_ambient_appointment");
+		}
+		#endregion SCRIBE-8: recorded visits
 		///<summary>"METHOD path" of every request.</summary>
 		public List<string> ListCalls { get; }=new List<string>();
 
@@ -59,6 +122,10 @@ namespace OpenPmsApi.Tests {
 			if(HasDrafts) {
 				systemPart.Resources.Add(new SystemPartResourcesItem { Path="/speech/jobs/{JobNum}/Drafts",Since="1.0",
 					Operations=new List<string> { "createSpeechDraft" } });
+			}
+			if(HasConsents) {
+				systemPart.Resources.Add(new SystemPartResourcesItem { Path="/speech/consents",Since="1.0",
+					Operations=new List<string> { "listSpeechConsents","recordSpeechConsent" } });
 			}
 			if(IsNewer) {
 				resourceJobs.Operations.Add("getSpeechQueue");
@@ -136,6 +203,9 @@ namespace OpenPmsApi.Tests {
 				}
 				if(path=="/speech/phrases" && method=="POST" && IsNewer) {
 					return AnswerPhrase(recordedRequest);
+				}
+				if(path=="/speech/consents" && HasConsents) {
+					return AnswerConsents(recordedRequest,method,userNum);
 				}
 				if(path=="/speech/devices" && IsNewer) {
 					return AnswerDevices(recordedRequest,method);
@@ -230,7 +300,9 @@ namespace OpenPmsApi.Tests {
 			if(speechJob.State!="Ready") {
 				return Problem(409,"wrong_state","Only a job ready for review takes a draft");
 			}
-			if(speechDraftRequest.Kind=="Summary" ? speechJob.Kind!="Note" && speechJob.Kind!="Template" : speechDraftRequest.Kind!=speechJob.Kind) {
+			if(speechDraftRequest.Kind=="Summary" ? speechJob.Kind!="Note" && speechJob.Kind!="Template" && speechJob.Kind!="Ambient"
+				: speechDraftRequest.Kind=="AmbientNote" ? speechJob.Kind!="Ambient" : speechDraftRequest.Kind!=speechJob.Kind)
+			{
 				return Problem(409,"no_draft_for_kind","This job does not take a draft of this kind");
 			}
 			if(speechDraftRequest.Kind=="Template" && listPrompts.Count==0) {
@@ -280,7 +352,13 @@ namespace OpenPmsApi.Tests {
 			if(!DictationFolder.IsName(speechJobCreate.AudioFileName) || !DictationFolder.IsSha256(speechJobCreate.AudioSha256) || speechJobCreate.PatNum<1) {
 				return Problem(400,"invalid","The request is not valid.");
 			}
-			if(speechJobCreate.AudioSeconds>1800) {
+			if(speechJobCreate.Kind=="Ambient") {
+				(int status,string code)=GetAmbientRefusal(speechJobCreate);
+				if(status!=0) {
+					return Problem(status,code,"The API's words for "+code);
+				}
+			}
+			else if(speechJobCreate.AudioSeconds>1800) {
 				return Problem(422,"too_long","The recording is longer than 30 minutes.");
 			}
 			if(ProvNumRefused>0 && speechJobCreate.ProvNum==ProvNumRefused) {
