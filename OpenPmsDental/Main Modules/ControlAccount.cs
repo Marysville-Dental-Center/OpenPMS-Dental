@@ -3563,6 +3563,7 @@ namespace OpenPmsDental {
 		}
 
 		private void FillMain() {
+			ClaimDelivery_StartFill();//ACCT-DELIVERY
 			gridAccount.BeginUpdate();
 			gridAccount.Columns.Clear();
 			GridColumn col;
@@ -3631,7 +3632,7 @@ namespace OpenPmsDental {
 							row.Cells.Add(table.Rows[i]["tth"].ToString());
 							break;
 						case "Description":
-							row.Cells.Add(table.Rows[i]["description"].ToString());
+							row.Cells.Add(ClaimDelivery_GetDescription(table.Rows[i]));//ACCT-DELIVERY: "Delivered (...)" or "Failed" for a claim, once read
 							break;
 						case "Charges":
 							row.Cells.Add(table.Rows[i]["charges"].ToString());
@@ -3675,6 +3676,7 @@ namespace OpenPmsDental {
 				_scrollValueWhenDoubleClick=-1;
 			}
 			FillServiceDateView();//M2-SDV
+			ClaimDelivery_Request();//ACCT-DELIVERY: the claims' deliveries, off the UI thread
 		}
 
 		private void FillMisc() {

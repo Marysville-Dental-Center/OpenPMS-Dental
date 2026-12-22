@@ -61,6 +61,9 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		///<summary>Failed: the API tries this delivery again by itself (a failed part waits for the payer's site, a fix, its worker or the payer's recent
 		///claims).</summary>
 		public bool IsRetriedByApi;
+		///<summary>Failed: the payer may already hold the claim, or it is not known (OpenPmsApiClaimsToSend.IsMayBeWithPayer), so a person checks with the
+		///payer before it is sent again.</summary>
+		public bool IsMayBeWithPayer;
 
 		///<summary>Send Later and Send Now (Send Again before CH-SENDNOW) are shown on a failed claim only.</summary>
 		public bool IsSendAgainShown => Kind==ClaimDeliveryKind.Failed;
@@ -218,6 +221,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 						MaxReasonLength);
 					claimDeliveryState.IsRetriedByApi=clearinghouseDelivery.Parts.Any(x => x.State==ClearinghouseApiClient.StateFailed
 						&& _hashSetWaitingRetried.Contains(x.WaitingFor??""));
+					claimDeliveryState.IsMayBeWithPayer=OpenPmsApiClaimsToSend.IsMayBeWithPayer(clearinghouseDelivery);
 					break;
 				case StateAwaitingMail:
 					claimDeliveryState.Kind=ClaimDeliveryKind.ToMail;

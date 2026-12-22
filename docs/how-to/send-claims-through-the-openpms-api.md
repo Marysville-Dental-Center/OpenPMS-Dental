@@ -194,6 +194,21 @@ Claim Send or Claim View permission.
   being sent, so the payer does not get two copies: for a held claim **Yes** opens Claims to Send and **No** changes it anyway; for a claim
   to mail **Yes** cancels the mailing and goes on.
 
+### In the Account
+
+The Account's list shows the same without opening the claim. It opens as before and fills in a moment later, and it changes by itself when a claim arrives.
+
+![The Account's list with claims that were delivered and that failed (fictional patient and payer)](../screenshots/howto-account-claim-delivery.png)
+
+- **Delivered**, with the payer's reference: the payer has the claim.
+- **Failed:** open the claim for the reason and for **Send Now** and **Send Later**.
+- **Failed: check with the payer before resending:** the payer may have the claim already. Sent again unchecked, it could be there twice.
+- **Failed: tried again automatically:** nothing to do.
+- **Waiting to Send (last try failed):** it was sent before and did not arrive, and waits for you to correct or send it.
+- **Sent:** everything else. Statements and other papers for patients always say **Sent**.
+
+### In Outstanding Insurance Claims
+
 **Outstanding Insurance Claims** (**Reports** > **Standard**, or **Outstanding Claims** in Send Claims) has a **Delivery** column: **Held**, **Failed**, **To mail**, or **Unknown** when the
 API did not answer (hover over the cell for why); blank otherwise. A practice that chose its own columns adds it in **Setup** >
 **Display Fields** > **Outstanding Ins Report**.

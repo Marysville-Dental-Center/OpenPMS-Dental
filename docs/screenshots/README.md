@@ -177,5 +177,7 @@ ClearType). The committed module and dialog pictures of DocScreenshots have unsm
 a picture again with the same smoothing before replacing it, so it changes only where the program did; a picture that shows the date
 changes with the day it is drawn.
 
+`howto-account-claim-delivery.png` is the Patient Account list cut from `after/account-100.png` of `AccountClaimDeliveryGallery` (`OPMS_ACCTDELIVERY_GALLERY` names the folder).
+
 The pictures are lossless PNGs, each under 400 KB. Before a picture is committed, someone looks at it: fictional names only, no real
 person, practice, path or host, nothing blank or cut off.
