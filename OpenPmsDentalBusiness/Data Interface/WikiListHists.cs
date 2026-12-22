@@ -86,13 +86,10 @@ namespace OpenPmsDentalBusiness{
 		public const string PROPERTY_PICK_LIST="PickList";
 		public const string PROPERTY_IS_HIDDEN="IsHidden";
 
-		///<summary>Records what ListHeaders has no room for, so a revert brings it back: each column's pick list and hidden mark (always both, or neither
-		///for a list without any: its XML stays as it was).</summary>
+		///<summary>Records what ListHeaders has no room for, so a revert brings it back: each column's pick list and hidden mark, always both,
+		///also empty and not hidden, so that a revision that had none is told apart from one of a version that did not record them.</summary>
 		private static void SetColumnProperties(DataTable table,List<WikiListHeaderWidth> listWikiListHeaderWidths) {
 			Meth.NoCheckMiddleTierRole();
-			if(!listWikiListHeaderWidths.Any(x => x.IsHidden || !string.IsNullOrEmpty(x.PickList))) {
-				return;
-			}
 			for(int i=0;i<listWikiListHeaderWidths.Count;i++) {
 				DataColumn dataColumn=table.Columns[listWikiListHeaderWidths[i].ColName];
 				if(dataColumn==null) {
@@ -103,8 +100,8 @@ namespace OpenPmsDentalBusiness{
 			}
 		}
 
-		///<summary>Gives the columns to restore their pick lists and hidden marks: those the revision recorded, else (a revision of an older version, or a
-		///list that had none) those the column of that name has now, so a revert does not drop them.</summary>
+		///<summary>Gives the columns to restore their pick lists and hidden marks: those the revision recorded, else (a revision of an
+		///older version) those the column of that name has now, so a revert does not drop them.</summary>
 		private static void FillColumnProperties(List<WikiListHeaderWidth> listWikiListHeaderWidths,DataTable tableReverted,
 			List<WikiListHeaderWidth> listWikiListHeaderWidthsNow)
 		{

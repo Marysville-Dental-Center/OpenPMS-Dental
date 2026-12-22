@@ -174,6 +174,47 @@ namespace OpenPmsDentalBusiness{
 			Crud.ProcMultiVisitCrud.Update(procMultiVisit,oldProcMultiVisit);
 		}
 
+		///<summary>After procedures were taken out of a group: the claims of every procedure the window showed go to In Process, Waiting to Send or Hold Until Pri
+		///Received, as their procedures now are. Sent and received claims, and preauthorizations, stay as they are.</summary>
+		public static void UpdateClaimsAfterUngroup(List<long> listProcNumsAll) {
+			Meth.NoCheckMiddleTierRole();//composes remoted methods
+			//CLAIMS-MOVE-9 (G4): with the claims area served, through updateMultiVisitClaims (Ungrouped).
+			if(ClaimsOutsideRouted.IsServedNow()) {
+				ClaimsOutsideRouted.UpdateMultiVisitClaims(Api.ApiClaims.MultiVisitUngrouped,listProcNumsAll);
+				return;
+			}
+			//Change status of claims if necessary
+			List<ClaimProc> listClaimProcs=ClaimProcs.GetForProcs(listProcNumsAll);
+			List<Claim> listClaims=Claims.GetClaimsFromClaimNums(listClaimProcs.Select(x=>x.ClaimNum).ToList());
+			for(int i=0;i<listClaims.Count;i++) {
+				//If a ClaimStatus is not "U", "W", "I", or "H", we should not be changing it. A preauthorization waits for no visit, as in UpdateGroupForProc.
+				if(listClaims[i].ClaimType=="PreAuth" || !listClaims[i].ClaimStatus.In("U","W","I","H")) {
+					continue;
+				}
+				Claim claimOld=listClaims[i].Copy();
+				List<ClaimProc> listClaimProcsForClaim=ClaimProcs.RefreshForClaim(listClaims[i].ClaimNum);
+				if(listClaimProcsForClaim.Count==0) {//This is rare but still happens.  See DBM. 
+					continue;
+				}
+				bool isProcsInProcess=listClaimProcsForClaim.Exists(x=>IsProcInProcess(x.ProcNum));
+				if(isProcsInProcess) {
+					listClaims[i].ClaimStatus="I";
+				}
+				else {
+					listClaims[i].ClaimStatus="W";
+					if(listClaims[i].ClaimType!="P") { //If this claim isn't primary, we need to see if a primary one is also attached to this procedure
+						List<long> listProcNums=listClaimProcsForClaim.Select(x=>x.ProcNum).ToList();
+						List<ClaimProc> listClaimProcsForProc=ClaimProcs.GetForProcs(listProcNums);
+						List<Claim> listClaimsForClaimProcs=Claims.GetClaimsFromClaimNums(listClaimProcsForProc.Select(x=>x.ClaimNum).Distinct().ToList());
+						if(listClaimsForClaimProcs.Exists(x => x.ClaimType=="P")) { //If a primary claim is also attached
+							listClaims[i].ClaimStatus="H"; //Set the status to Hold Until Pri Received instead of Waiting to Send
+						}
+					}
+				}
+				Claims.Update(listClaims[i],claimOld);
+			}
+		}
+
 		///<summary>Responsible for updating procedures in the group to "In Process" or "Not In Process", depending on the stat passed in.
 		///Also sends signal to cause cache refresh.  Returns list of ClaimNums which had claimClaimStatus modified (can be empty list).</summary>
 		public static List<long> UpdateGroupForProc(long procNum,ProcStat stat) {

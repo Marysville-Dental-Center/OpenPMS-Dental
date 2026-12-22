@@ -900,6 +900,12 @@ API is built and tested from that line (owner, 2026-12-22: "avoid fixing bugs tw
    **Fixed**: it is not added.
 24. FormApptEdit.cs:2715: an appointment completed in Edit Appointment has the fault of 7: the sales tax takes copies of the procedures made before the save.
    **Fixed** as 7.
+25. FormMultiVisitGroup.cs (Ungroup): an unsent preauthorization of a procedure of the group is set to `W` or `I`, and to `H` (hold until primary received) beside a primary claim, so it is not sent.
+   **Fixed** in the program (`ProcMultiVisits.UpdateClaimsAfterUngroup`): a claim of type `PreAuth` stays as it is, as `UpdateGroupForProc` has it. **The API must** do the same for `Ungrouped`.
+26. FormProcEdit.cs: a procedure completed or entered as completed in Edit Procedure with an earlier date sets the patient's first visit to today.
+   **Fixed:** the procedure's date. Entering procedures in the Chart still sets today when the patient has no first visit date, whatever their status: charting is a visit.
+27. ControlTreat.cs (Update Fees): the discount plan's amounts are worked out before the new fees are set, so after a fee change they fit the old fee until Update Fees runs again or the plan's audit does.
+   **Fixed:** all the fees first, then the amounts, in the plan's priority order, as the audit has it (api-treatment-plans.md, 14).
 
 ## 10. Questions for the owner
 

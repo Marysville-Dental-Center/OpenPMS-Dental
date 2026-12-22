@@ -705,7 +705,7 @@ do what the entry says) or **Not a bug** (owner, 2026-12-22: "avoid fixing bugs 
 9. `DI/WikiListHists.cs:77`: a list's history holds no pick lists and no hidden marks, so a revert loses them. `DI/WikiLists.cs:304-313`: the check of a rename compares object references, so row contents are never compared.
    `DI/WikiLists.cs:54`: `_` in a list's name is a wildcard: with `a_b` and `axb` both present, `a_b` counts as missing.
    **Fixed.** `ListContent`'s schema carries each column's pick list and hidden mark, as attributes `msprop:PickList` and `msprop:IsHidden` ("1" or "0") of the column's element (.NET's extended properties),
-   for every column when any has one, for none otherwise; `ListHeaders` is as before. A revert restores them; a revision without them keeps those the column of that name has now. A rename compares every value by key
+   for every column, also when it is empty and "0", so that a revert to a time without pick lists clears them; `ListHeaders` is as before. A revert restores them; a revision without them keeps those the column of that name has now. A rename compares every value by key
    (`WikiLists.HasSameRows`), and drops the new table when they differ. `_` is escaped.
 10. Default lists: `DI/AutoCodes.cs:2375` adds 33112 where the check is for 33132 (RCTDifficult, Molar); `DI/ProcButtons.cs:1444-1451` gives "Post-op Check (other dentist)" 79601 where the check is for 79602;
     `DI/ProcButtonQuicks.cs:201` checks `D21615` for D2161.

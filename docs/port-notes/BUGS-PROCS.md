@@ -23,6 +23,9 @@ them", and "avoid fixing bugs twice, but they do need to be fixed in the end": a
 | P2 | The fee question reads only | `Procedures` | `ProcedureBugsDbTests` |
 | P3, P4 | Edit Procedure writes nothing before its last check; the first visit date goes with the save | `FormProcEdit` | `ProcedureBugsDbTests` |
 | P5 | An appointment deleted by someone else counts as none | `FormProcEdit`, `FormProcEditAll`, `Procedures`, `ProcStatusChange` | `ProcedureBugsDbTests` |
+| P25 | Ungroup leaves an unsent preauthorization as it is | `ProcMultiVisits.UpdateClaimsAfterUngroup`, `FormMultiVisitGroup` | `ProcedureBugsDbTests` |
+| P26 | Edit Procedure sets the first visit by the procedure's date, not today | `FormProcEdit` | none: in the window |
+| P27 | Update Fees works out the discount plan's amounts from the new fees | `ControlTreat` | none: in the module; `DiscountPlanTests` cover the amounts |
 | P7, P24 | The sales tax of a completed appointment takes the procedures as stored | `ControlAppt`, `FormApptEdit`, `Procedures` | `ProcedureBugsDbTests` |
 | P10, P23 | HL7 `PR1`: a refused tooth refuses the procedure; the range goes into `ToothRange` | `MessageParser` | `ProcedureBugsDbTests` (the range) |
 | P11, P18 | Banding date by the banding only; a case without its schedule can be deleted | `OrthoCases` | `ProcedureBugsDbTests` |
@@ -35,7 +38,7 @@ them", and "avoid fixing bugs twice, but they do need to be fixed in the end": a
 | P20 | A multi-visit group changes claims only when it is in process, never preauthorizations | `ProcMultiVisits` | `ProcedureBugsDbTests` |
 | P21 | A refused delete keeps the lab fees (Canada) | `Procedures` | `ProcedureBugsDbTests` |
 
-T19, P22, P23 and P24 were found on the way.
+T19 and P22 to P27 were found on the way, P25 to P27 from the API session's questions after the gate below.
 
 ## Fixed in the API, not in the program
 
@@ -72,7 +75,8 @@ more than its list. That write was then folded into the existing one (`UpdateNot
 - Dropping a discount plan brings the insurance columns back in the Treatment Plan module, and the discount amounts near the annual maximum follow the plan's order.
 - Set Complete in the Chart sets the patient's first visit date; a broken appointment does not.
 - Edit Procedure: a refused or cancelled save no longer leaves changed payments, adjustments, claim dates or a first visit date behind.
-- Grouping procedures of several visits no longer sets claims and preauthorizations to In Process when nothing is in process.
+- Grouping procedures of several visits no longer sets claims and preauthorizations to In Process when nothing is in process, and ungrouping no longer holds a preauthorization.
+- Update Fees gives the discount plan's amounts of the new fees at once.
 - The sales tax of a completed appointment has the right date and clinic, and none is left when the broken appointment procedure is cancelled.
 - Deleting procedures from an appointment no longer deletes a planned appointment that still has procedures.
 - Screenings: a planned sealant that is completed gets its default note and estimate, and completed procedures are logged as completed.

@@ -2608,7 +2608,8 @@ namespace OpenPmsDental {
 			if(_procedureOld.ProcStatus!=ProcStat.C && _procedure.ProcStatus==ProcStat.C
 				&& !ProcedureCodes.GetStringProcCode(_procedure.CodeNum).In("D9986","D9987"))//broken appointment procedure codes shouldn't trigger DateFirstVisit update.
 			{
-				Procedures.SetDateFirstVisit(DateTime.Today,2,_patient);//before the update below: it only sets the date while no procedure is complete
+				//By the date it was done on. Before the update below: it only sets the date while no procedure is complete.
+				Procedures.SetDateFirstVisit(procedureDate.Year>1880 ? procedureDate : DateTime.Today,2,_patient);
 			}
 			#endregion Update DB, claimproc dates, paysplits, adjustments, Canadian lab fees and the patient's first visit date
 			_orthoProcLink=OrthoCaseProcedureLinker.CreateOrUpdateOrthoProcLink(_procedureOld,_procedure);

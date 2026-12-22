@@ -37,7 +37,10 @@ namespace GoldenOutputTests {
 			WikiListHist wikiListHist=WikiListHists.GenerateFromName(GoldenData.WikiListName,Security.CurUser.UserNum);
 			Assert.IsNotNull(wikiListHist);
 			StringAssert.Contains(wikiListHist.ListContent,"Synthetic Supply");
-			Golden.AssertText(FIXTURE,wikiListHist.ListContent);
+			//BUGS-SETUP (part 2, bug 9): each column's pick list and hidden mark are attributes the .NET Framework's version did not write. All else is as recorded.
+			string listContent=System.Text.RegularExpressions.Regex.Replace(wikiListHist.ListContent," (?:msprop:(?:PickList|IsHidden)|xmlns:msprop)=\"[^\"]*\"","");
+			Assert.AreNotEqual(listContent,wikiListHist.ListContent,"The marks are always written.");
+			Golden.AssertText(FIXTURE,listContent);
 		}
 
 		[TestMethod]

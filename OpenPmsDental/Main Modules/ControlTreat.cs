@@ -2191,8 +2191,17 @@ namespace OpenPmsDental{
 				listOrthoPlanLinksSchedule=OrthoPlanLinks.GetAllForOrthoCasesByType(listOrthoCases.Select(x=>x.OrthoCaseNum).ToList(),OrthoPlanLinkType.OrthoSchedule);
 				listOrthoSchedules=OrthoSchedules.GetMany(listOrthoPlanLinksSchedule.Select(x=>x.FKey).ToList());
 			}
-			List<DiscountPlanProc> listDiscountPlanProcs=DiscountPlans.GetDiscountPlanProc(_listProceduresTP.ToList(),_tpModuleData.DiscountPlanSub,_tpModuleData.DiscountPlan);
 			BlueBookEstimateData blueBookEstimateData=new BlueBookEstimateData(_listInsPlans,_listInsSubs,_listPatPlans,_listProceduresTP.ToList(),_listSubstitutionLinks);
+			//All the fees first: a discount is worked out from the new fee, and near the annual maximum from those of the procedures before it.
+			List<Procedure> listProceduresOld=_listProceduresTP.Select(x => x.Copy()).ToList();//to know what changed
+			for(int i=0;i<_listProceduresTP.Count;i++) {
+				if(CultureInfo.CurrentCulture.Name.EndsWith("CA") && _listProceduresTP[i].ProcNumLab!=0) {
+					continue;//The proc fee for a lab is derived from the lab fee on the parent procedure.
+				}
+				_listProceduresTP[i].ProcFee=Procedures.GetProcFee(PatientCur,_listPatPlans,_listInsSubs,_listInsPlans,_listProceduresTP[i],listFees:listFees);
+			}
+			List<DiscountPlanProc> listDiscountPlanProcs=DiscountPlans.GetDiscountPlanProc(Procedures.SortListByTreatPlanPriority(_listProceduresTP.ToList()),
+				_tpModuleData.DiscountPlanSub,_tpModuleData.DiscountPlan);
 			for(int i=0;i<_listProceduresTP.Count;i++) {
 				procedure=_listProceduresTP[i];
 				if(CultureInfo.CurrentCulture.Name.EndsWith("CA")
@@ -2200,9 +2209,7 @@ namespace OpenPmsDental{
 				{
 					continue;//The proc fee for a lab is derived from the lab fee on the parent procedure.
 				}
-				Procedure procOld=procedure.Copy(); //Get a copy of the old proc in case we need to update & to track the old procFee
-				//Try to update the proc fee
-				procedure.ProcFee=Procedures.GetProcFee(PatientCur,_listPatPlans,_listInsSubs,_listInsPlans,procedure,listFees:listFees);
+				Procedure procOld=listProceduresOld[i];
 				OrthoCase orthoCase=null;
 				OrthoSchedule orthoSchedule=null;
 				List<OrthoProcLink> listOrthoProcLinksForOrthoCase=null;

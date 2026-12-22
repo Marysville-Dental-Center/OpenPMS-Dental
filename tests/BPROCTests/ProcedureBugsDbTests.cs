@@ -228,6 +228,28 @@ namespace BPROCTests {
 			Assert.AreEqual("I",Claims.GetClaim(claimDone.ClaimNum).ClaimStatus,"In process: the claim waits, as before.");
 			Assert.AreEqual("W",Claims.GetClaim(claimPreauthToCome.ClaimNum).ClaimStatus,"A preauthorization is sent before the visit.");
 		}
+
+		///<summary>Procedures 25: taking a procedure out of a group leaves an unsent preauthorization as it is, also beside a primary claim, where it became
+		///Hold Until Pri Received.</summary>
+		[TestMethod]
+		public void Ungroup_ClaimsFollowTheirProcedures_PreauthorizationsStay() {
+			Patient patient=NewPatient("Ungroup");
+			Procedure procedureDone=ProcedureT.CreateProcedure(patient,"Z7320",ProcStat.C,"6",500);
+			Procedure procedureToCome=ProcedureT.CreateProcedure(patient,"Z7321",ProcStat.TP,"6",0);
+			ProcMultiVisits.CreateGroup(new List<Procedure> { procedureDone,procedureToCome });
+			Claim claim=NewClaim(patient,procedureDone,"P");
+			Claim claimPreauth=NewClaim(patient,procedureDone,"PreAuth");
+			ProcMultiVisits.UpdateClaimsAfterUngroup(new List<long> { procedureDone.ProcNum,procedureToCome.ProcNum });
+			Assert.AreEqual("I",Claims.GetClaim(claim.ClaimNum).ClaimStatus,"Still in a group with a visit to come.");
+			Assert.AreEqual("W",Claims.GetClaim(claimPreauth.ClaimNum).ClaimStatus,"In a group.");
+			foreach(ProcMultiVisit procMultiVisit in ProcMultiVisits.GetGroupsForProcsFromDb(procedureDone.ProcNum)) {
+				ProcMultiVisits.Delete(procMultiVisit.ProcMultiVisitNum);
+			}
+			ProcMultiVisits.RefreshCache();
+			ProcMultiVisits.UpdateClaimsAfterUngroup(new List<long> { procedureDone.ProcNum,procedureToCome.ProcNum });
+			Assert.AreEqual("W",Claims.GetClaim(claim.ClaimNum).ClaimStatus,"No visit to come any more.");
+			Assert.AreEqual("W",Claims.GetClaim(claimPreauth.ClaimNum).ClaimStatus,"Never held behind the primary claim.");
+		}
 		#endregion
 
 		#region Appointments

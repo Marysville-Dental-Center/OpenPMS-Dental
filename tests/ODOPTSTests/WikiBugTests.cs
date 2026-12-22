@@ -148,12 +148,30 @@ namespace ODOPTSTests {
 		public void ListRevertedToARevisionOfAnOlderVersion_KeepsTodaysPickLists() {
 			string listName=CreateList("old");
 			WikiLists.AddColumn(listName);
-			WikiListHist wikiListHist=WikiListHists.GenerateFromName(listName,1);//no pick list yet: recorded as an older version records every list
+			WikiListHist wikiListHist=WikiListHists.GenerateFromName(listName,1);
+			//As an older version recorded it: without the columns' marks.
+			wikiListHist.ListContent=System.Text.RegularExpressions.Regex.Replace(wikiListHist.ListContent," msprop:(?:PickList|IsHidden)=\"[^\"]*\"","");
+			Assert.IsFalse(wikiListHist.ListContent.Contains("msprop:PickList"));
 			List<WikiListHeaderWidth> listHeaders=WikiListHeaderWidths.GetForListNoCache(listName);
 			listHeaders[1].PickList="One\r\nTwo";
 			WikiListHeaderWidths.UpdateNamesAndWidths(listName,listHeaders);
 			WikiListHists.RevertFrom(wikiListHist,1);
 			Assert.AreEqual("One\r\nTwo",WikiListHeaderWidths.GetForListNoCache(listName)[1].PickList);
+		}
+
+		[TestMethod]
+		public void ListRevertedToATimeItHadNoPickList_HasNone() {
+			string listName=CreateList("nomarks");
+			WikiLists.AddColumn(listName);
+			WikiListHist wikiListHist=WikiListHists.GenerateFromName(listName,1);
+			List<WikiListHeaderWidth> listHeaders=WikiListHeaderWidths.GetForListNoCache(listName);
+			listHeaders[1].PickList="One\r\nTwo";
+			listHeaders[1].IsHidden=true;
+			WikiListHeaderWidths.UpdateNamesAndWidths(listName,listHeaders);
+			WikiListHists.RevertFrom(wikiListHist,1);
+			WikiListHeaderWidth wikiListHeaderWidth=WikiListHeaderWidths.GetForListNoCache(listName)[1];
+			Assert.AreEqual("",wikiListHeaderWidth.PickList??"");
+			Assert.IsFalse(wikiListHeaderWidth.IsHidden);
 		}
 
 		[TestMethod]
