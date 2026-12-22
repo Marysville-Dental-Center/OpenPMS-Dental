@@ -3594,5 +3594,7 @@ owner may change it. Building only: nothing is deployed or released by it.
 ## Bugs are fixed as they are found (2026-12-22)
 
 The inventories for the move to the OpenPMS API listed 151 bugs in the program's code, most of them Open Dental's own. Asked whether to fix ten that lose data or money now
-and the rest as each area moves, the owner: "fix all bugs as you find them". So all of them are fixed in the program now, not at the move, and it is a standing rule
-(CLAUDE.md, "Every change"). The API builds the fixed behaviour. The inventories' questions (their section 10) are choices, not bugs, and stay open.
+and the rest as each area moves, the owner: "fix all bugs as you find them"; then "are these bugs worth fixing if we're moving to API? we want to make sure the APIs don't have
+these bugs", and to fixing only the serious ones and those in the windows now: "avoid fixing bugs twice, but they do need to be fixed in the end". So: what loses data or money, and what sits in code that
+stays after the move, is fixed in the program now; a minor bug only in saving code that the API replaces is fixed in the API; none is dropped (CLAUDE.md, "Every change"). The API
+has a test for each bug that could exist on its side, and an area is not switched on before. The inventories' questions (their section 10) are choices, not bugs, and stay open.

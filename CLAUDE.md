@@ -64,7 +64,8 @@ Rules for every session in this repository. They override defaults. Owner decisi
 - A package: a plan, a port note in [docs/port-notes/](docs/port-notes/), its own tests, a full build and the suites passing.
 - **A new user-facing feature gets a how-to guide with screenshots** in [docs/how-to/](docs/how-to/README.md), linked from its index.
 - **Fix bugs as you find them** (owner, 2026-12-22), Open Dental's own included: each with a test that fails without the fix and a line in
-  the release notes. What is a choice rather than a bug (who may do something, how a rule should work) is still asked first.
+  the release notes. Fix each once: a minor bug only in saving code that the OpenPMS API is about to replace is written into that area's design
+  and fixed there, with its test, never dropped. What is a choice rather than a bug (who may do something, how a rule should work) is still asked first.
 - Record owner decisions in [docs/decisions/owner-questions.md](docs/decisions/owner-questions.md) with the date and the owner's words.
 
 ## Fast iterations
