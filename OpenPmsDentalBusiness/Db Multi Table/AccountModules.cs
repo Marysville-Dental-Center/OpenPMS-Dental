@@ -1129,6 +1129,8 @@ namespace OpenPmsDentalBusiness {
 			decimal adjAmt;
 			string extraDetail;
 			List<DataRow> labRows=new List<DataRow>();//Canadian lab procs, which must be added in a loop at the very end.
+			//LINGUAL-V: the family's lingual Class V procedures, read once, shown as L5.
+			HashSet<long> hashSetLingualClassV=ProcLingualClassVs.GetForProcs(rawProc.Select().Select(x => PIn.Long(x["ProcNum"].ToString())).ToList());
 			for(int i=0;i<rawProc.Rows.Count;i++){
 				DataRow rawProcRow=rawProc.Rows[i];
 				dataRow=dataTableAccount.NewRow();
@@ -1164,7 +1166,7 @@ namespace OpenPmsDentalBusiness {
 				dataRow["date"]=dateT.ToString(Lans.GetShortDateTimeFormat());
 				dataRow["dateTimeSort"]=PIn.DateT(rawProcRow["DateTStamp"].ToString());//DateTStamp will be used for sorting if RandomKeys is enabled
 				long codeNum=PIn.Long(rawProcRow["CodeNum"].ToString());
-				string surf=rawProcRow["Surf"].ToString();
+				string surf=Tooth.SurfMarkLingualClassV(rawProcRow["Surf"].ToString(),hashSetLingualClassV.Contains(PIn.Long(rawProcRow["ProcNum"].ToString())));
 				string toothNum=rawProcRow["ToothNum"].ToString();
 				dataRow["description"]=Procedures.ConvertProcToString(codeNum,surf,toothNum,true)+" ";
 				if(rawProcRow["MedicalCode"].ToString()!=""){

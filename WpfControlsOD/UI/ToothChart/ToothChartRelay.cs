@@ -671,25 +671,29 @@ namespace OpenPmsDental{
 		public string Surf;
 		public string ToothRange;
 
-		///<summary>Progress-notes rows with raw database values: ProcStatus, ProcCode, ToothNum, HideGraphics, Surf, ToothRange and ProvNum.</summary>
+		///<summary>Progress-notes rows with raw database values: ProcStatus, ProcCode, ToothNum, HideGraphics, Surf, ToothRange and ProvNum. A row
+		///whose LingualClassV is "1" (LINGUAL-V) has its L marked as L5, which the tooth paints as the lingual band.</summary>
 		public static List<ToothChartPaintProc> FromDataRows(List<DataRow> listDataRows) {
 			List<ToothChartPaintProc> listProcs=new List<ToothChartPaintProc>();
 			for(int i=0;i<listDataRows.Count;i++) {
+				bool isLingualClassV=listDataRows[i].Table.Columns.Contains("LingualClassV") && listDataRows[i]["LingualClassV"].ToString()=="1";
 				listProcs.Add(new ToothChartPaintProc {
 					IsHidden=listDataRows[i]["HideGraphics"].ToString()=="1",
 					ProcedureCode=ProcedureCodes.GetProcCode(listDataRows[i]["ProcCode"].ToString()),
 					ProcStatus=(ProcStat)PIn.Long(listDataRows[i]["ProcStatus"].ToString()),
 					ProvNum=PIn.Long(listDataRows[i]["ProvNum"].ToString()),
 					ToothNum=listDataRows[i]["ToothNum"].ToString(),
-					Surf=listDataRows[i]["Surf"].ToString(),
+					Surf=Tooth.SurfMarkLingualClassV(listDataRows[i]["Surf"].ToString(),isLingualClassV),
 					ToothRange=listDataRows[i]["ToothRange"].ToString(),
 				});
 			}
 			return listProcs;
 		}
 
+		///<summary>The procedures, with the L of a lingual Class V marked as L5 (LINGUAL-V; their marks read once).</summary>
 		public static List<ToothChartPaintProc> FromProcedures(List<Procedure> listProcedures) {
 			List<ToothChartPaintProc> listProcs=new List<ToothChartPaintProc>();
+			HashSet<long> hashSetLingualClassV=ProcLingualClassVs.GetForProcs(listProcedures.Select(x => x.ProcNum).ToList());
 			for(int i=0;i<listProcedures.Count;i++) {
 				listProcs.Add(new ToothChartPaintProc {
 					IsHidden=listProcedures[i].HideGraphics,
@@ -697,7 +701,7 @@ namespace OpenPmsDental{
 					ProcStatus=listProcedures[i].ProcStatus,
 					ProvNum=listProcedures[i].ProvNum,
 					ToothNum=listProcedures[i].ToothNum,
-					Surf=listProcedures[i].Surf,
+					Surf=ProcLingualClassVs.MarkSurf(listProcedures[i],hashSetLingualClassV),
 					ToothRange=listProcedures[i].ToothRange,
 				});
 			}

@@ -509,7 +509,7 @@ namespace OpenPmsDentalBusiness {
 				row.Priority=Defs.GetName(DefCat.TxPriorities,listTreatPlanAttaches.FirstOrDefault(x => x.ProcNum==listProceduresForTPs[i].ProcNum).Priority);//(Defs.GetName(DefCat.TxPriorities,listProcForTP[i].Priority));
 				row.Tth=(Tooth.Display(listProceduresForTPs[i].ToothNum));
 				if(ProcedureCodes.GetProcCode(listProceduresForTPs[i].CodeNum).TreatArea==TreatmentArea.Surf) {
-					row.Surf=(Tooth.SurfTidyFromDbToDisplay(listProceduresForTPs[i].Surf,listProceduresForTPs[i].ToothNum));
+					row.Surf=ProcLingualClassVs.SurfToDisplay(listProceduresForTPs[i]);//LINGUAL-V: L5 and B5
 				}
 				else if(ProcedureCodes.GetProcCode(listProceduresForTPs[i].CodeNum).TreatArea==TreatmentArea.Sextant) {
 					row.Surf=Tooth.GetSextant(listProceduresForTPs[i].Surf,(ToothNumberingNomenclature)PrefC.GetInt(PrefName.UseInternationalToothNumbers));

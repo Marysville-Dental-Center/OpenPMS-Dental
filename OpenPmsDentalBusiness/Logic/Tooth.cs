@@ -1021,75 +1021,13 @@ namespace OpenPmsDentalBusiness{
 		#endregion Methods - Ordinals and Ints
 
 		#region Methods - Surfaces
-		///<summary>Handles direct user input and tidies according to rules.  ToothNum might be empty, and a tidy should still be attempted.  Otherwise, toothNum must be valid.</summary>
+		///<summary>Handles direct user input and tidies according to rules.  ToothNum might be empty, and a tidy should still be attempted.  Otherwise, toothNum must be valid.
+		///LINGUAL-V: the surfaces as they would be saved (SurfTidyFromDisplayToDb), shown again (SurfTidyFromDbToDisplay), so the program's Class V
+		///labels are kept: B5 or F5 for a facial Class V (5 in Canada), L5 for a lingual one. The letters kept, their order and Canada's V and 5 are
+		///as Open Dental tidied them.</summary>
 		public static string SurfTidyForDisplay(string surf,string toothNum){
-			bool isCanadian=CultureInfo.CurrentCulture.Name.EndsWith("CA");//Canadian. en-CA or fr-CA
-			//Canadian valid=MOIDBLV
-			if(surf==null){
-				surf="";
-			}
-			string surfTidy="";
-			List<string> listSurfaces=new List<string>();
-			for(int i=0;i<surf.Length;i++){
-				listSurfaces.Add(surf.Substring(i,1).ToUpper());
-			}
-			//M----------------------------------------
-			if(listSurfaces.Contains("M")){
-				surfTidy+="M";
-			}
-			//O-------------------------------------------
-			if(toothNum=="" || IsPosterior(toothNum)){
-				if(listSurfaces.Contains("O")){
-					surfTidy+="O";
-				}
-			}
-			//I---------------------------------
-			if(toothNum=="" || IsAnterior(toothNum)){
-				if(listSurfaces.Contains("I")) {
-					surfTidy+="I";
-				}
-			}
-			//D---------------------------------------
-			if(listSurfaces.Contains((string)"D")){
-				surfTidy+="D";
-			}
-			//B------------------------------------------------
-			if(toothNum=="" || IsPosterior(toothNum)) {
-				if(listSurfaces.Contains("B")) {
-					surfTidy+="B";
-				}
-			}
-			//F-----------------------------------------
-			if(isCanadian) {
-				if(toothNum=="" || IsAnterior(toothNum)){
-					if(listSurfaces.Contains("V")) {//Canadian equivalent of F
-						surfTidy+="V";
-					}
-				}
-			}
-			else {
-				if(toothNum=="" || IsAnterior(toothNum)) {
-					if(listSurfaces.Contains("F")) {
-						surfTidy+="F";
-					}
-				}
-			}
-			//V-----------------------------------------
-			if(isCanadian) {
-				if(listSurfaces.Contains("5")) {//Canadian equivalent of V
-					surfTidy+="5";
-				}
-			}
-			else {
-				if(listSurfaces.Contains("V")) {
-					surfTidy+="V";
-				}
-			}
-			//L-----------------------------------------
-			if(listSurfaces.Contains((string)"L")){
-				surfTidy+="L";
-			}
-			return surfTidy;
+			string surfDb=SurfTidyFromDisplayToDb(surf,toothNum);
+			return SurfTidyFromDbToDisplay(SurfMarkLingualClassV(surfDb,HasLingualClassV(surf)),toothNum);
 		}
 
 		///<summary>Converts the database value to a claim value.  Special handling for V surfaces.  ToothNum must be valid.</summary>
@@ -1149,17 +1087,20 @@ namespace OpenPmsDentalBusiness{
 			return surfTidy;
 		}
 
-		///<summary>Takes display string and converts it into Db string.  ToothNum does not need to be valid.</summary>
+		///<summary>Takes display string and converts it into Db string.  ToothNum does not need to be valid. The program's Class V labels
+		///(LINGUAL-V, docs/specs/lingual-class-v.md) are read first: L5, the lingual Class V, is saved as L (whether the text had it is
+		///HasLingualClassV, for the caller that keeps the mark); outside Canada B5 and F5, the facial Class V, are V.</summary>
 		public static string SurfTidyFromDisplayToDb(string surf,string toothNum) {
 			bool isCanadian=CultureInfo.CurrentCulture.Name.EndsWith("CA");//Canadian. en-CA or fr-CA
 			//Canadian valid=MOIDBLV
 			if(surf==null) {
 				surf="";
 			}
+			string surfLabels=ReadClassVLabels(surf,isCanadian);
 			string surfTidy="";
 			List<string> listSurfaces=new List<string>();
-			for(int i=0;i<surf.Length;i++) {
-				listSurfaces.Add(surf.Substring(i,1).ToUpper());
+			for(int i=0;i<surfLabels.Length;i++) {
+				listSurfaces.Add(surfLabels.Substring(i,1));
 			}
 			//M----------------------------------------
 			if(listSurfaces.Contains("M")) {
@@ -1220,12 +1161,17 @@ namespace OpenPmsDentalBusiness{
 			return surfTidy;
 		}
 
-		///<summary>Takes surfaces from Db and converts them to appropriate culture for display.  Only Canada supported so far.  ToothNum does not need to be valid since minimal manipulation here.</summary>
+		///<summary>Takes surfaces from Db and converts them to appropriate culture for display.  ToothNum does not need to be valid since minimal
+		///manipulation here. The facial Class V (V) shows as B5 on a back tooth and F5 on a front tooth (LINGUAL-V; owner, 2026-12-22: "Change V
+		///to B5"); in Canada as 5, as Open Dental shows it. A lingual Class V, marked L5 by SurfMarkLingualClassV, shows as L5.</summary>
 		public static string SurfTidyFromDbToDisplay(string surf,string toothNum) {
 			bool isCanadian=CultureInfo.CurrentCulture.Name.EndsWith("CA");//Canadian. en-CA or fr-CA
 			//Canadian valid=MOIDBLV
 			if(!isCanadian) {
-				return surf;
+				if(surf==null) {
+					return surf;
+				}
+				return surf.Replace("V",IsAnterior(toothNum) ? "F5" : "B5");
 			}
 			//Canadian:
 			if(surf==null) {
@@ -1234,6 +1180,37 @@ namespace OpenPmsDentalBusiness{
 			string surfTidy=surf.Replace("V","5");//USA classV becomes 5 for Canadian display
 			surfTidy=surfTidy.Replace("F","V");//USA Facial becomes Vestibular for Canadian display
 			return surfTidy;
+		}
+		///<summary>The surfaces with the lingual Class V marked (LINGUAL-V): the L of a procedure that has a row in proclingualclassv becomes L5,
+		///which SurfTidyFromDbToDisplay shows and SurfTidyFromDisplayToDb reads back as L. Unchanged when it is not marked or has no L.</summary>
+		public static string SurfMarkLingualClassV(string surf,bool isLingualClassV) {
+			if(!isLingualClassV || string.IsNullOrEmpty(surf)) {
+				return surf;
+			}
+			int indexL=surf.IndexOf('L');
+			if(indexL<0 || (indexL+1<surf.Length && surf[indexL+1]=='5')) {
+				return surf;
+			}
+			return surf.Insert(indexL+1,"5");
+		}
+
+		///<summary>True when the surfaces as typed or shown name the lingual Class V (L5), so the caller keeps the procedure's mark.</summary>
+		public static bool HasLingualClassV(string surfDisplay) {
+			return !string.IsNullOrEmpty(surfDisplay) && surfDisplay.ToUpperInvariant().Contains("L5");
+		}
+
+		///<summary>The typed surfaces in capitals with the program's Class V labels turned into the letters SurfTidyFromDisplayToDb reads: L5 is L;
+		///outside Canada B5 and F5 are V. In Canada 5 stays the facial Class V, read as before.</summary>
+		public static string ReadClassVLabels(string surf) {
+			return ReadClassVLabels(surf??"",CultureInfo.CurrentCulture.Name.EndsWith("CA"));
+		}
+
+		private static string ReadClassVLabels(string surf,bool isCanadian) {
+			string surfUpper=surf.ToUpperInvariant().Replace("L5","L");
+			if(!isCanadian) {
+				surfUpper=surfUpper.Replace("B5","V").Replace("F5","V");
+			}
+			return surfUpper;
 		}
 		#endregion Methods - Surfaces
 

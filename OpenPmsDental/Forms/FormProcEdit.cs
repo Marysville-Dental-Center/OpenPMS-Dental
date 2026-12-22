@@ -717,20 +717,30 @@ namespace OpenPmsDental {
 		}
 
 		private void SetSurfButtons(){
-			butBF.BackColor=(textSurfaces.Text.Contains("B") || textSurfaces.Text.Contains("F"))?Color.White:SystemColors.Control;
-			if(CultureInfo.CurrentCulture.Name.EndsWith("CA")) {//Canadian. en-CA or fr-CA
-				if(textSurfaces.Text.Contains("V")) butBF.BackColor=Color.White;
+			//LINGUAL-V: the Class V labels are read first (L5 the lingual Class V; outside Canada B5 and F5 the facial one), so their letters do not
+			//press L, B/F or the 5 of Canada's facial Class V.
+			bool isCanadian=CultureInfo.CurrentCulture.Name.EndsWith("CA");//Canadian. en-CA or fr-CA
+			string text=textSurfaces.Text;
+			bool hasLingualClassV=Tooth.HasLingualClassV(text);
+			text=text.Replace("L5","");
+			bool hasFacialClassV;
+			if(isCanadian) {
+				hasFacialClassV=text.Contains("5");
 			}
-			butOI.BackColor=(textSurfaces.Text.Contains("O") || textSurfaces.Text.Contains("I"))?Color.White:SystemColors.Control;
-			butM.BackColor=textSurfaces.Text.Contains("M")?Color.White:SystemColors.Control;
-			butD.BackColor=textSurfaces.Text.Contains("D")?Color.White:SystemColors.Control;
-			butL.BackColor=textSurfaces.Text.Contains("L")?Color.White:SystemColors.Control;
-			if(CultureInfo.CurrentCulture.Name.EndsWith("CA")) {//Canadian. en-CA or fr-CA
-				butV.BackColor=textSurfaces.Text.Contains("5")?Color.White:SystemColors.Control;
+			else {
+				hasFacialClassV=text.Contains("B5") || text.Contains("F5") || text.Contains("V");
+				text=text.Replace("B5","").Replace("F5","");
 			}
-			else{
-				butV.BackColor=textSurfaces.Text.Contains("V")?Color.White:SystemColors.Control;
+			butBF.BackColor=(text.Contains("B") || text.Contains("F"))?Color.White:SystemColors.Control;
+			if(isCanadian) {
+				if(text.Contains("V")) butBF.BackColor=Color.White;
 			}
+			butOI.BackColor=(text.Contains("O") || text.Contains("I"))?Color.White:SystemColors.Control;
+			butM.BackColor=text.Contains("M")?Color.White:SystemColors.Control;
+			butD.BackColor=text.Contains("D")?Color.White:SystemColors.Control;
+			butL.BackColor=text.Contains("L")?Color.White:SystemColors.Control;
+			butL5.BackColor=hasLingualClassV?Color.White:SystemColors.Control;
+			butV.BackColor=hasFacialClassV?Color.White:SystemColors.Control;
 		}
 
 		///<summary>Called on open and after changing code.  Sets the visibilities and the data of all the fields in the upper left panel.</summary>
@@ -778,7 +788,8 @@ namespace OpenPmsDental {
 				if(Tooth.IsValidDB(_procedure.ToothNum)) {
 					errorProvider2.SetError(textTooth,"");
 					textTooth.Text=Tooth.Display(_procedure.ToothNum);
-					textSurfaces.Text=Tooth.SurfTidyFromDbToDisplay(_procedure.Surf,_procedure.ToothNum);
+					bool isLingualClassV=ProcLingualClassVs.GetForProcs(new List<long> { _procedure.ProcNum }).Contains(_procedure.ProcNum);//LINGUAL-V
+					textSurfaces.Text=Tooth.SurfTidyFromDbToDisplay(Tooth.SurfMarkLingualClassV(_procedure.Surf,isLingualClassV),_procedure.ToothNum);
 					SetSurfButtons();
 				}
 				else{
@@ -2112,8 +2123,11 @@ namespace OpenPmsDental {
 				if(CultureInfo.CurrentCulture.Name.EndsWith("CA")) {//Canadian. en-CA or fr-CA
 					textSurfaces.AppendText("5");
 				}
+				else if(Tooth.IsAnterior(Tooth.Parse(textTooth.Text))) {
+					textSurfaces.AppendText("F5");//LINGUAL-V: the facial Class V as shown (Tooth.SurfTidyFromDbToDisplay), read back as V
+				}
 				else {
-					textSurfaces.AppendText("V");
+					textSurfaces.AppendText("B5");
 				}
 			}
 			if(butBF.BackColor==Color.White) {
@@ -2132,6 +2146,9 @@ namespace OpenPmsDental {
 			}
 			if(butL.BackColor==Color.White) {
 				textSurfaces.AppendText("L");
+			}
+			if(butL5.BackColor==Color.White) {
+				textSurfaces.AppendText("L5");//LINGUAL-V: the lingual Class V, saved as L with the procedure's mark
 			}
 		}
 
@@ -2161,6 +2178,19 @@ namespace OpenPmsDental {
 			}
 			else {
 				butL.BackColor=Color.White;
+				butL5.BackColor=SystemColors.Control;//L and L5 exclude each other (LINGUAL-V)
+			}
+			UpdateSurf();
+		}
+
+		///<summary>The lingual Class V (LINGUAL-V): L5, saved as L with the procedure's mark. L and L5 exclude each other.</summary>
+		private void butL5_Click(object sender,EventArgs e) {
+			if(butL5.BackColor==Color.White) {
+				butL5.BackColor=SystemColors.Control;
+			}
+			else {
+				butL5.BackColor=Color.White;
+				butL.BackColor=SystemColors.Control;
 			}
 			UpdateSurf();
 		}
@@ -2620,6 +2650,9 @@ namespace OpenPmsDental {
 				Procedures.Update(_procedure,_procedureOld,false,isProcLinkedToOrthoCase:isProcLinkedToOrthoCase);
 			}
 			Procedures.FormProcEditUpdate(_procedure,_procedureOld,_procedureCode,isProcLinkedToOrthoCase,IsNew,listBoxTeeth.Text);
+			if(_procedureCode.TreatArea==TreatmentArea.Surf) {
+				ProcLingualClassVs.SetFromDisplay(_procedure.ProcNum,_procedure.Surf,textSurfaces.Text);//LINGUAL-V: L5 marks it, L or no L clears it
+			}
 			if(_procedureOld.ProcStatus!=ProcStat.C && _procedure.ProcStatus==ProcStat.C) {
 				GroupNoteDefaultNotes.AddForCompleted(new List<Procedure> { _procedure },Security.CurUser.UserNum);//FB-3g
 			}

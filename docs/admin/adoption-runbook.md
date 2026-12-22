@@ -888,6 +888,9 @@ person reads them all):
 - this program's own table of auto notes' procedure codes (step 2026122101, a SQL step, AUTONOTE-ARRIVE): `TableAdded` for
   `autonoteproccode` (0 rows: Auto Note Edit writes a row for each auto note given procedure codes); step 4's row check prints it under
   "Fork tables:", empty;
+- this program's own table of lingual Class V procedures (step 2026122201, a SQL step, LINGUAL-V): `TableAdded` for `proclingualclassv`
+  (0 rows: Enter Treatment and Edit Procedure write a row for each procedure charted with L5); step 4's row check prints it under
+  "Fork tables:", empty;
 - the routine maintenance round-2 columns (step 2026120401, a SQL step, MAINT-2): nothing to change, since the maintenance steps above
   created the tables with `maintstep.ImageFileName`, `maintfield.FailingAnswer` and `maintrecord.CorrectiveActions` already;
 - this program's own settings table (step 2026112911, a SQL step): `TableAdded` for `forksetting` (0 rows; an Open Dental database has no

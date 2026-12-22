@@ -329,7 +329,7 @@ CODE_HAND_FIRST = {
                                  "(its own enabled state, drawn by the toggle itself; the report designer keeps its own toolbar, section 7's UI-11 row)",
 }
 INPUT_NAMES = re.compile(r"^(?:base|text\w*|textBox\w*|listControls\[i\])$")
-SURFACE_BUTTONS = re.compile(r"^but(?:M|OI|L|V|BF|D|B|F|I|O)$")
+SURFACE_BUTTONS = re.compile(r"^but(?:M|OI|L|L5|V|BF|D|B|F|I|O)$")
 
 
 def decide_code(r):

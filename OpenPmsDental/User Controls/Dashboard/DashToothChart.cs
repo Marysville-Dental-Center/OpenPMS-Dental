@@ -108,7 +108,7 @@ namespace OpenPmsDental {
 				procTP.ToothNumTP=Tooth.Display(proc.ToothNum);
 				procTP.ProcCode=ProcedureCodes.GetStringProcCode(proc.CodeNum);
 				if(ProcedureCodes.GetProcCode(proc.CodeNum).TreatArea==TreatmentArea.Surf) {
-					procTP.Surf=Tooth.SurfTidyFromDbToDisplay(proc.Surf,proc.ToothNum);
+					procTP.Surf=ProcLingualClassVs.SurfToDisplay(proc);//LINGUAL-V: L5 and B5
 				}
 				else {
 					procTP.Surf=proc.Surf;//for UR, L, etc.

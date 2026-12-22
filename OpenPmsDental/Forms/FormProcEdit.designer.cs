@@ -45,6 +45,7 @@
 			this.butD = new OpenPmsDental.UI.Button();
 			this.butBF = new OpenPmsDental.UI.Button();
 			this.butL = new OpenPmsDental.UI.Button();
+			this.butL5 = new OpenPmsDental.UI.Button();
 			this.butM = new OpenPmsDental.UI.Button();
 			this.butV = new OpenPmsDental.UI.Button();
 			this.butOI = new OpenPmsDental.UI.Button();
@@ -431,6 +432,7 @@
 			this.panelSurfaces.Controls.Add(this.butD);
 			this.panelSurfaces.Controls.Add(this.butBF);
 			this.panelSurfaces.Controls.Add(this.butL);
+			this.panelSurfaces.Controls.Add(this.butL5);
 			this.panelSurfaces.Controls.Add(this.butM);
 			this.panelSurfaces.Controls.Add(this.butV);
 			this.panelSurfaces.Controls.Add(this.butOI);
@@ -473,6 +475,17 @@
 			this.butL.UseVisualStyleBackColor = false;
 			this.butL.Click += new System.EventHandler(this.butL_Click);
 			// 
+			// butL5
+			// 
+			this.butL5.BackColor = System.Drawing.SystemColors.Control;
+			this.butL5.Location = new System.Drawing.Point(56, 43);
+			this.butL5.Name = "butL5";
+			this.butL5.Size = new System.Drawing.Size(24, 20);
+			this.butL5.TabIndex = 31;
+			this.butL5.Text = "L5";
+			this.butL5.UseVisualStyleBackColor = false;
+			this.butL5.Click += new System.EventHandler(this.butL5_Click);
+			// 
 			// butM
 			// 
 			this.butM.BackColor = System.Drawing.SystemColors.Control;
@@ -489,9 +502,9 @@
 			this.butV.BackColor = System.Drawing.SystemColors.Control;
 			this.butV.Location = new System.Drawing.Point(50, 3);
 			this.butV.Name = "butV";
-			this.butV.Size = new System.Drawing.Size(17, 20);
+			this.butV.Size = new System.Drawing.Size(24, 20);
 			this.butV.TabIndex = 30;
-			this.butV.Text = "V";
+			this.butV.Text = "B5";
 			this.butV.UseVisualStyleBackColor = false;
 			this.butV.Click += new System.EventHandler(this.butV_Click);
 			// 
@@ -2334,6 +2347,7 @@
 		private OpenPmsDental.UI.Button butD;
 		private OpenPmsDental.UI.Button butBF;
 		private OpenPmsDental.UI.Button butL;
+		private OpenPmsDental.UI.Button butL5;
 		private OpenPmsDental.UI.Button butM;
 		private OpenPmsDental.UI.Button butV;
 		private OpenPmsDental.UI.Button butOI;

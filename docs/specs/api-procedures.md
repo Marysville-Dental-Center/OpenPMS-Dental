@@ -36,6 +36,7 @@ TPi 8.
 | `proccodenote` | kept | cached with `ProcCodes`: a provider's default note and time for a code |
 | `codegroup` | kept | cached (`InvalidType.CodeGroups`); saved whole (`Crud.Sync`) |
 | `orthocase`, `orthoschedule`, `orthoplanlink`, `orthoproclink` | kept | not cached, no signal, no permission, no log today |
+| `proclingualclassv` | kept | fork table (step 2026122201, [lingual-class-v.md](lingual-class-v.md)): one row per procedure whose L surface is a lingual Class V (L5); written with the procedure's surfaces (Enter Treatment, Edit Procedure), removed when saved without L5; ignored when the procedure has no L. **Missing in the specification** |
 
 **Dead writers** (no caller in the program; do not port): `UpdatePriority` 1727, `AttachToApt` 1811 and 1818, `AttachToApptForApi` 1843, `DetachFromApt` 1864, `DetachFromInvoice`
 1889, `DetachAllFromInvoices` 1898, `CreateProcsForPat` 2516, `CompleteProcedureAutomation` 5703, `InsertOrUpdateInsHistProcedure` 5979 and `InsertInsHistProcedureForApi` 6006

@@ -61,6 +61,11 @@ namespace ToothChartImageTests {
 					viewport3DVisual.Camera=ToothChartRenderer.CreateCamera(toothScene);
 					viewport3DVisual.Viewport=new System.Windows.Rect(0,0,toothScene.Size.Width,toothScene.Size.Height);
 					foreach(ToothSceneItem3D item in toothScene.Items3D) {
+						if(item.GroupType==ToothGroupType.LV) {
+							//LINGUAL-V (owner, 2026-12-22): the lingual Class V group is carved after the recording was made, so it has no recorded points; it
+							//moves with its tooth's transform, which the tooth's other groups already compare.
+							continue;
+						}
 						ToothGraphic toothGraphicModel=tcData.ListToothGraphics[item.ToothId];
 						ModelVisual3D modelVisual3D=new ModelVisual3D();
 						modelVisual3D.Transform=new MatrixTransform3D(ToothChartRenderer.ToMatrix3D(item.Transform));

@@ -80,6 +80,7 @@
 			this.textDate = new OpenPmsDental.ValidDate();
 			this.butBF = new OpenPmsDental.UI.Button();
 			this.butL = new OpenPmsDental.UI.Button();
+			this.butL5 = new OpenPmsDental.UI.Button();
 			this.butM = new OpenPmsDental.UI.Button();
 			this.butOK = new OpenPmsDental.UI.Button();
 			this.butAddProc = new OpenPmsDental.UI.Button();
@@ -616,6 +617,7 @@
 			this.tabEnterTx.Controls.Add(this.butBF);
 			this.tabEnterTx.Controls.Add(this.checkToday);
 			this.tabEnterTx.Controls.Add(this.butL);
+			this.tabEnterTx.Controls.Add(this.butL5);
 			this.tabEnterTx.Controls.Add(this.label6);
 			this.tabEnterTx.Controls.Add(this.butM);
 			this.tabEnterTx.Controls.Add(this.butOK);
@@ -805,6 +807,17 @@
 			this.butL.UseVisualStyleBackColor = false;
 			this.butL.Click += new System.EventHandler(this.butL_Click);
 			// 
+			// butL5
+			// 
+			this.butL5.BackColor = System.Drawing.SystemColors.Control;
+			this.butL5.Location = new System.Drawing.Point(68, 73);
+			this.butL5.Name = "butL5";
+			this.butL5.Size = new System.Drawing.Size(30, 19);
+			this.butL5.TabIndex = 23;
+			this.butL5.Text = "L5";
+			this.butL5.UseVisualStyleBackColor = false;
+			this.butL5.Click += new System.EventHandler(this.butL5_Click);
+			// 
 			// butM
 			// 
 			this.butM.BackColor = System.Drawing.SystemColors.Control;
@@ -843,7 +856,7 @@
 			this.butV.Name = "butV";
 			this.butV.Size = new System.Drawing.Size(30, 19);
 			this.butV.TabIndex = 24;
-			this.butV.Text = "V";
+			this.butV.Text = "B5";
 			this.butV.UseVisualStyleBackColor = false;
 			this.butV.Click += new System.EventHandler(this.butV_Click);
 			// 
@@ -2696,6 +2709,7 @@
 		private OpenPmsDental.UI.Button butD;
 		private OpenPmsDental.UI.Button butBF;
 		private OpenPmsDental.UI.Button butL;
+		private OpenPmsDental.UI.Button butL5;
 		private OpenPmsDental.UI.Button butV;
 		private System.Windows.Forms.TextBox textSurf;
 		private OpenPmsDental.UI.GroupBox groupBox2;

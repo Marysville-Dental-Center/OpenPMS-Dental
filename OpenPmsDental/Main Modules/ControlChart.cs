@@ -85,6 +85,8 @@ namespace OpenPmsDental {
 		private List<ChartView> _listChartViews;
 		///<summary>List of procedures added via quick add or procedure button.  Cleared for each user click before adding.</summary>
 		private List<Procedure> _listProceduresCharted=null;
+		///<summary>LINGUAL-V: the procedures being charted whose surfaces said L5, marked as a lingual Class V once AddProcHelper has saved them.</summary>
+		private List<Procedure> _listProceduresLingualClassV=new List<Procedure>();
 		///<summary>List of all procedures (except deleted status) for the current patient.</summary>
 		private List<Procedure> _listProcedures;
 		///<summary>List containing only rows showing in gridPlanned, can be the same as _tablePlannedAll</summary>
@@ -1943,7 +1945,7 @@ namespace OpenPmsDental {
 						isValid=false;
 					}
 					else {
-						procedure.Surf=Tooth.SurfTidyFromDisplayToDb(textSurf.Text,procedure.ToothNum);
+						procedure.Surf=SurfFromDisplayCharting(procedure,textSurf.Text);
 					}
 					if(isValid) {
 						AddQuick(procedure,listFees);
@@ -2047,6 +2049,22 @@ namespace OpenPmsDental {
 			}
 			else {
 				butL.BackColor=Color.White;
+				butL5.BackColor=SystemColors.Control;//L and L5 exclude each other (LINGUAL-V)
+			}
+			UpdateSurf();
+		}
+
+		///<summary>The lingual Class V (LINGUAL-V): L5, saved as L with the procedure's mark. L and L5 exclude each other.</summary>
+		private void butL5_Click(object sender,EventArgs e) {
+			if(_toothChartRelay.SelectedTeeth.Count==0) {
+				return;
+			}
+			if(butL5.BackColor==Color.White) {
+				butL5.BackColor=SystemColors.Control;
+			}
+			else {
+				butL5.BackColor=Color.White;
+				butL.BackColor=SystemColors.Control;
 			}
 			UpdateSurf();
 		}
@@ -5047,6 +5065,7 @@ namespace OpenPmsDental {
 					butM.Visible=false;
 					butD.Visible=false;
 					butL.Visible=false;
+					butL5.Visible=false;
 					checkShowTeeth.Visible=false;
 				}
 				else {
@@ -5070,6 +5089,7 @@ namespace OpenPmsDental {
 					butM.Visible=true;
 					butD.Visible=true;
 					butL.Visible=true;
+					butL5.Visible=true;
 					checkShowTeeth.Visible=true;
 					if(!tabControlProc.TabPages.Contains(tabMissing)) {
 						LayoutManager.AddAt(tabMissing,tabControlProc,1);
@@ -6478,7 +6498,7 @@ namespace OpenPmsDental {
 					tpRow.Priority=Defs.GetName(DefCat.TxPriorities,listTreatPlanAttaches.FirstOrDefault(x => x.ProcNum==listProceduresForTP[j].ProcNum).Priority);
 					tpRow.Tth=Tooth.Display(listProceduresForTP[j].ToothNum);
 					if(ProcedureCodes.GetProcCode(listProceduresForTP[j].CodeNum).TreatArea==TreatmentArea.Surf) {
-						tpRow.Surf=Tooth.SurfTidyFromDbToDisplay(listProceduresForTP[j].Surf,listProceduresForTP[j].ToothNum);
+						tpRow.Surf=ProcLingualClassVs.SurfToDisplay(listProceduresForTP[j]);//LINGUAL-V: L5 and B5
 					}
 					else if(ProcedureCodes.GetProcCode(listProceduresForTP[j].CodeNum).TreatArea==TreatmentArea.Sextant) {
 						tpRow.Surf=Tooth.GetSextant(listProceduresForTP[j].Surf,(ToothNumberingNomenclature)PrefC.GetInt(PrefName.UseInternationalToothNumbers));
@@ -6508,7 +6528,7 @@ namespace OpenPmsDental {
 					procTP.Priority=listTreatPlanAttaches.FirstOrDefault(x => x.ProcNum==procedure.ProcNum).Priority;
 					procTP.ToothNumTP=Tooth.Display(procedure.ToothNum);
 					if(ProcedureCodes.GetProcCode(procedure.CodeNum).TreatArea==TreatmentArea.Surf) {
-						procTP.Surf=Tooth.SurfTidyFromDbToDisplay(procedure.Surf,procedure.ToothNum);
+						procTP.Surf=ProcLingualClassVs.SurfToDisplay(procedure);//LINGUAL-V: L5 and B5
 					}
 					else {
 						procTP.Surf=procedure.Surf;//for UR, L, etc.
@@ -8413,7 +8433,11 @@ namespace OpenPmsDental {
 			if(!ChartModules.AddProcHelper(procedure,listFees,Pd,procedure.ProcStatus,_listProceduresCharted,_listTreatPlans,_listSubstitutionLinks,priorityNum,listTpNums,
 				ref listClaimProcs,ref listClaimProcHistsLoop,diagnosisNum,prognosisNum)) 
 			{
+				_listProceduresLingualClassV.Remove(procedure);
 				return false;
+			}
+			if(_listProceduresLingualClassV.Remove(procedure)) {
+				ProcLingualClassVs.Set(procedure.ProcNum,true);//LINGUAL-V: charted as L5
 			}
 			ProcedureCode procedureCode=ProcedureCodes.GetProcCode(procedure.CodeNum);
 			if(procedure.ProcStatus==ProcStat.C) {
@@ -8556,6 +8580,7 @@ namespace OpenPmsDental {
 			butOI.BackColor=Color.FromName("Control");
 			butD.BackColor=Color.FromName("Control");
 			butL.BackColor=Color.FromName("Control");
+			butL5.BackColor=Color.FromName("Control");
 			butBF.BackColor=Color.FromName("Control");
 			butV.BackColor=Color.FromName("Control");
 			textSurf.Text="";
@@ -8799,7 +8824,7 @@ namespace OpenPmsDental {
 						isValid=false;
 					}
 					else {
-						procedure.Surf=Tooth.SurfTidyFromDisplayToDb(textSurf.Text,procedure.ToothNum);//it's ok if toothnum is invalid
+						procedure.Surf=SurfFromDisplayCharting(procedure,textSurf.Text);//it's ok if toothnum is invalid
 					}
 					if(isValid) {
 						AddQuick(procedure,listFees);
@@ -9035,7 +9060,7 @@ namespace OpenPmsDental {
 							}
 							quadCount++;
 							if(procButtonQuick!=null && !string.IsNullOrWhiteSpace(procButtonQuick.Surf)) {//from quick buttons only.
-								procedure.Surf=Tooth.SurfTidyFromDisplayToDb(procButtonQuick.Surf,procedure.ToothNum);
+								procedure.Surf=SurfFromDisplayCharting(procedure,procButtonQuick.Surf);
 							}
 							AddQuick(procedure,listFees);
 						}
@@ -9057,9 +9082,9 @@ namespace OpenPmsDental {
 							isValid=false; // ODButtonPanel behavior
 						}
 						else {
-							procedure.Surf=Tooth.SurfTidyFromDisplayToDb(textSurf.Text,procedure.ToothNum);//it's ok if toothnum is not valid.
+							procedure.Surf=SurfFromDisplayCharting(procedure,textSurf.Text);//it's ok if toothnum is not valid.
 							if(procButtonQuick!=null && !string.IsNullOrWhiteSpace(procButtonQuick.Surf)) {//from quick buttons only.
-								procedure.Surf=Tooth.SurfTidyFromDisplayToDb(procButtonQuick.Surf,procedure.ToothNum);
+								procedure.Surf=SurfFromDisplayCharting(procedure,procButtonQuick.Surf);
 								if(string.IsNullOrWhiteSpace(procedure.Surf)) {
 									//QuickButton setup with a surface that is invalid for the selected tooth.  User should manually select surfaces via FormProcEdit.
 									isValid=false;
@@ -9187,7 +9212,7 @@ namespace OpenPmsDental {
 							isValid=false;
 						}
 						else {
-							procedure.Surf=Tooth.SurfTidyFromDisplayToDb(textSurf.Text,procedure.ToothNum);//it's ok if toothnum is invalid
+							procedure.Surf=SurfFromDisplayCharting(procedure,textSurf.Text);//it's ok if toothnum is invalid
 						}
 						
 						if(isValid) {
@@ -9342,8 +9367,11 @@ namespace OpenPmsDental {
 				if(CultureInfo.CurrentCulture.Name.EndsWith("CA")) {//Canadian. en-CA or fr-CA
 					textSurf.AppendText("5");
 				}
+				else if(ToothGraphic.IsAnterior(_toothChartRelay.SelectedTeeth[0])) {
+					textSurf.AppendText("F5");//LINGUAL-V: the facial Class V as shown (Tooth.SurfTidyFromDbToDisplay), read back as V
+				}
 				else {
-					textSurf.AppendText("V");
+					textSurf.AppendText("B5");
 				}
 			}
 			if(butBF.BackColor==Color.White) {
@@ -9362,6 +9390,20 @@ namespace OpenPmsDental {
 			if(butL.BackColor==Color.White) {
 				textSurf.AppendText("L");
 			}
+			if(butL5.BackColor==Color.White) {
+				textSurf.AppendText("L5");//LINGUAL-V: the lingual Class V, saved as L with the procedure's mark
+			}
+		}
+
+		///<summary>The surfaces as saved, from the surfaces as typed or chosen (Tooth.SurfTidyFromDisplayToDb). A lingual Class V (L5) is remembered
+		///for AddProcHelper, which marks the procedure once it is saved (LINGUAL-V).</summary>
+		private string SurfFromDisplayCharting(Procedure procedure,string surfDisplay) {
+			string surfDb=Tooth.SurfTidyFromDisplayToDb(surfDisplay,procedure.ToothNum);
+			_listProceduresLingualClassV.Remove(procedure);
+			if(surfDb.Contains("L") && Tooth.HasLingualClassV(surfDisplay)) {
+				_listProceduresLingualClassV.Add(procedure);
+			}
+			return surfDb;
 		}
 
 		public void UserLogOffCommited() {

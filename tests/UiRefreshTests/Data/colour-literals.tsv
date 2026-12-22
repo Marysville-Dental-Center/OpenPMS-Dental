@@ -521,13 +521,15 @@ OpenPmsDental/Forms/FormProcEdit.cs	butBF	BackColor	SystemColors.Control	2	a sur
 OpenPmsDental/Forms/FormProcEdit.cs	butD	BackColor	Color.White	2	a surface button's state: white while its surface is chosen, else Windows' button face (UiButtonLook)
 OpenPmsDental/Forms/FormProcEdit.cs	butD	BackColor	SystemColors.Control	2	a surface button's state: white while its surface is chosen, else Windows' button face (UiButtonLook)
 OpenPmsDental/Forms/FormProcEdit.cs	butL	BackColor	Color.White	2	a surface button's state: white while its surface is chosen, else Windows' button face (UiButtonLook)
-OpenPmsDental/Forms/FormProcEdit.cs	butL	BackColor	SystemColors.Control	2	a surface button's state: white while its surface is chosen, else Windows' button face (UiButtonLook)
+OpenPmsDental/Forms/FormProcEdit.cs	butL	BackColor	SystemColors.Control	3	a surface button's state: white while its surface is chosen, else Windows' button face (UiButtonLook)
+OpenPmsDental/Forms/FormProcEdit.cs	butL5	BackColor	Color.White	2	a surface button's state: white while its surface is chosen, else Windows' button face (UiButtonLook)
+OpenPmsDental/Forms/FormProcEdit.cs	butL5	BackColor	SystemColors.Control	3	a surface button's state: white while its surface is chosen, else Windows' button face (UiButtonLook)
 OpenPmsDental/Forms/FormProcEdit.cs	butM	BackColor	Color.White	2	a surface button's state: white while its surface is chosen, else Windows' button face (UiButtonLook)
 OpenPmsDental/Forms/FormProcEdit.cs	butM	BackColor	SystemColors.Control	2	a surface button's state: white while its surface is chosen, else Windows' button face (UiButtonLook)
 OpenPmsDental/Forms/FormProcEdit.cs	butOI	BackColor	Color.White	2	a surface button's state: white while its surface is chosen, else Windows' button face (UiButtonLook)
 OpenPmsDental/Forms/FormProcEdit.cs	butOI	BackColor	SystemColors.Control	2	a surface button's state: white while its surface is chosen, else Windows' button face (UiButtonLook)
-OpenPmsDental/Forms/FormProcEdit.cs	butV	BackColor	Color.White	3	a surface button's state: white while its surface is chosen, else Windows' button face (UiButtonLook)
-OpenPmsDental/Forms/FormProcEdit.cs	butV	BackColor	SystemColors.Control	3	a surface button's state: white while its surface is chosen, else Windows' button face (UiButtonLook)
+OpenPmsDental/Forms/FormProcEdit.cs	butV	BackColor	Color.White	2	a surface button's state: white while its surface is chosen, else Windows' button face (UiButtonLook)
+OpenPmsDental/Forms/FormProcEdit.cs	butV	BackColor	SystemColors.Control	2	a surface button's state: white while its surface is chosen, else Windows' button face (UiButtonLook)
 OpenPmsDental/Forms/FormProcEdit.cs	listControls[i]	BackColor	SystemColors.Control	1	an input's state: the read-only or locked grey, or the editable box (SystemColors.Window, SurfaceRaised's high-contrast partner)
 OpenPmsDental/Forms/FormProcEdit.cs	textNotes	BackColor	SystemColors.Control	1	an input's state: the read-only or locked grey, or the editable box (SystemColors.Window, SurfaceRaised's high-contrast partner)
 OpenPmsDental/Forms/FormProcEdit.cs	textSurfaces	BackColor	SystemColors.Control	1	an input's state: the read-only or locked grey, or the editable box (SystemColors.Window, SurfaceRaised's high-contrast partner)
@@ -535,6 +537,7 @@ OpenPmsDental/Forms/FormProcEdit.cs	textTooth	BackColor	SystemColors.Control	1	a
 OpenPmsDental/Forms/FormProcEdit.designer.cs	butBF	BackColor	SystemColors.Control	1	the button's own face and text: UiButtonLook reads Windows' button colours as the program's button
 OpenPmsDental/Forms/FormProcEdit.designer.cs	butD	BackColor	SystemColors.Control	1	the button's own face and text: UiButtonLook reads Windows' button colours as the program's button
 OpenPmsDental/Forms/FormProcEdit.designer.cs	butL	BackColor	SystemColors.Control	1	the button's own face and text: UiButtonLook reads Windows' button colours as the program's button
+OpenPmsDental/Forms/FormProcEdit.designer.cs	butL5	BackColor	SystemColors.Control	1	the button's own face and text: UiButtonLook reads Windows' button colours as the program's button
 OpenPmsDental/Forms/FormProcEdit.designer.cs	butM	BackColor	SystemColors.Control	1	the button's own face and text: UiButtonLook reads Windows' button colours as the program's button
 OpenPmsDental/Forms/FormProcEdit.designer.cs	butOI	BackColor	SystemColors.Control	1	the button's own face and text: UiButtonLook reads Windows' button colours as the program's button
 OpenPmsDental/Forms/FormProcEdit.designer.cs	butV	BackColor	SystemColors.Control	1	the button's own face and text: UiButtonLook reads Windows' button colours as the program's button
@@ -723,7 +726,10 @@ OpenPmsDental/Main Modules/ControlChart.cs	butD	BackColor	Color.White	1	a surfac
 OpenPmsDental/Main Modules/ControlChart.cs	butD	BackColor	SystemColors.Control	1	a surface button's state: white while its surface is chosen, else Windows' button face (UiButtonLook)
 OpenPmsDental/Main Modules/ControlChart.cs	butL	BackColor	Color.FromName("Control")	1	a surface button's state: white while its surface is chosen, else Windows' button face (UiButtonLook)
 OpenPmsDental/Main Modules/ControlChart.cs	butL	BackColor	Color.White	1	a surface button's state: white while its surface is chosen, else Windows' button face (UiButtonLook)
-OpenPmsDental/Main Modules/ControlChart.cs	butL	BackColor	SystemColors.Control	1	a surface button's state: white while its surface is chosen, else Windows' button face (UiButtonLook)
+OpenPmsDental/Main Modules/ControlChart.cs	butL	BackColor	SystemColors.Control	2	a surface button's state: white while its surface is chosen, else Windows' button face (UiButtonLook)
+OpenPmsDental/Main Modules/ControlChart.cs	butL5	BackColor	Color.FromName("Control")	1	a surface button's state: white while its surface is chosen, else Windows' button face (UiButtonLook)
+OpenPmsDental/Main Modules/ControlChart.cs	butL5	BackColor	Color.White	1	a surface button's state: white while its surface is chosen, else Windows' button face (UiButtonLook)
+OpenPmsDental/Main Modules/ControlChart.cs	butL5	BackColor	SystemColors.Control	2	a surface button's state: white while its surface is chosen, else Windows' button face (UiButtonLook)
 OpenPmsDental/Main Modules/ControlChart.cs	butM	BackColor	Color.FromName("Control")	1	a surface button's state: white while its surface is chosen, else Windows' button face (UiButtonLook)
 OpenPmsDental/Main Modules/ControlChart.cs	butM	BackColor	Color.White	1	a surface button's state: white while its surface is chosen, else Windows' button face (UiButtonLook)
 OpenPmsDental/Main Modules/ControlChart.cs	butM	BackColor	SystemColors.Control	1	a surface button's state: white while its surface is chosen, else Windows' button face (UiButtonLook)
@@ -738,6 +744,7 @@ OpenPmsDental/Main Modules/ControlChart.designer.cs	butAddProc	BackColor	SystemC
 OpenPmsDental/Main Modules/ControlChart.designer.cs	butBF	BackColor	SystemColors.Control	1	the button's own face and text: UiButtonLook reads Windows' button colours as the program's button
 OpenPmsDental/Main Modules/ControlChart.designer.cs	butD	BackColor	SystemColors.Control	1	the button's own face and text: UiButtonLook reads Windows' button colours as the program's button
 OpenPmsDental/Main Modules/ControlChart.designer.cs	butL	BackColor	SystemColors.Control	1	the button's own face and text: UiButtonLook reads Windows' button colours as the program's button
+OpenPmsDental/Main Modules/ControlChart.designer.cs	butL5	BackColor	SystemColors.Control	1	the button's own face and text: UiButtonLook reads Windows' button colours as the program's button
 OpenPmsDental/Main Modules/ControlChart.designer.cs	butM	BackColor	SystemColors.Control	1	the button's own face and text: UiButtonLook reads Windows' button colours as the program's button
 OpenPmsDental/Main Modules/ControlChart.designer.cs	butOI	BackColor	SystemColors.Control	1	the button's own face and text: UiButtonLook reads Windows' button colours as the program's button
 OpenPmsDental/Main Modules/ControlChart.designer.cs	butV	BackColor	SystemColors.Control	1	the button's own face and text: UiButtonLook reads Windows' button colours as the program's button

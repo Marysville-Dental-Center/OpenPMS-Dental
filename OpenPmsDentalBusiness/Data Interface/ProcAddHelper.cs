@@ -31,6 +31,8 @@ namespace OpenPmsDentalBusiness {
 		public string ToothNum="";
 		public string Surf="";
 		public string ToothRange="";
+		///<summary>LINGUAL-V: the surfaces typed L5, so the L of the new procedure is marked as a lingual Class V.</summary>
+		public bool IsLingualClassV;
 	}
 
 	///<summary>What ProcAddHelper.AddToActivePlan did.</summary>
@@ -189,15 +191,19 @@ namespace OpenPmsDentalBusiness {
 			}
 			for(int i=0;i<listTeeth.Count;i++) {
 				string surfDb=Tooth.SurfTidyFromDisplayToDb(surfEntry,listTeeth[i]);
+				bool isLingualClassV=surfDb.Contains("L") && Tooth.HasLingualClassV(surfEntry);
 				//Chart entry quietly drops letters that do not fit the tooth (O on an anterior tooth). Here they are refused so nothing is lost.
-				string surfKept=Tooth.SurfTidyFromDbToDisplay(surfDb,listTeeth[i]);
-				string lettersRefused=new string(surfEntry.Distinct().Where(x => surfKept.IndexOf(x)<0).ToArray());
+				//LINGUAL-V: the Class V labels are read first (B5 and F5 are V, L5 is L), so a letter is refused only when neither the surfaces as
+				//shown nor as saved keep it.
+				string surfKept=Tooth.SurfTidyFromDbToDisplay(Tooth.SurfMarkLingualClassV(surfDb,isLingualClassV),listTeeth[i]);
+				string surfRead=Tooth.ReadClassVLabels(surfEntry);
+				string lettersRefused=new string(surfRead.Distinct().Where(x => surfKept.IndexOf(x)<0 && surfDb.IndexOf(x)<0).ToArray());
 				if(lettersRefused!="" || surfDb=="") {
 					error=Lans.g(LANS,"Surface")+" "+(lettersRefused=="" ? surfEntry : lettersRefused)+" "+Lans.g(LANS,"is not valid for tooth")+" "
 						+Tooth.Display(listTeeth[i],toothNumberingNomenclature)+".";
 					return new List<ProcAddPlacement>();
 				}
-				listProcAddPlacements.Add(new ProcAddPlacement { ToothNum=listTeeth[i],Surf=surfDb });
+				listProcAddPlacements.Add(new ProcAddPlacement { ToothNum=listTeeth[i],Surf=surfDb,IsLingualClassV=isLingualClassV });
 			}
 			return listProcAddPlacements;
 		}
@@ -481,6 +487,9 @@ namespace OpenPmsDentalBusiness {
 					{
 						continue;//Only refuses completed procedures, which are never made here.
 					}
+					if(listProcAddPlacements[p].IsLingualClassV) {
+						ProcLingualClassVs.Set(procedure.ProcNum,true);//LINGUAL-V: typed L5
+					}
 					procAddResult.ListProcedures.Add(procedure);
 					procAddResult.DictClaimProcs[procedure.ProcNum]=listClaimProcs;
 					SecurityLogs.MakeLogEntry(EnumPermType.ProcEdit,patNum,GetLogText(procedure,procedureCode,toothNumberingNomenclature));
@@ -506,7 +515,7 @@ namespace OpenPmsDentalBusiness {
 				logText+=", "+Lans.g(LANS,"teeth")+" "+Tooth.DisplayToothList(procedure.ToothRange,toothNumberingNomenclature);
 			}
 			if(!string.IsNullOrEmpty(procedure.Surf)) {
-				logText+=", "+Tooth.SurfTidyFromDbToDisplay(procedure.Surf,procedure.ToothNum);
+				logText+=", "+ProcLingualClassVs.SurfToDisplay(procedure);
 			}
 			logText+=", "+procedure.ProcFee.ToStringNetFx("c")+", "+Lans.g(LANS,"treatment planned from the Treatment Plan module.");
 			return logText;

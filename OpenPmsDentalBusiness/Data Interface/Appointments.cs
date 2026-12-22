@@ -2289,7 +2289,7 @@ namespace OpenPmsDentalBusiness{
 				displaySurf=Tooth.GetSextant(proc.Surf,(ToothNumberingNomenclature)PrefC.GetInt(PrefName.UseInternationalToothNumbers));
 			}
 			else {
-				displaySurf=Tooth.SurfTidyFromDbToDisplay(proc.Surf,proc.ToothNum);//Fixes surface display for Canadian users
+				displaySurf=ProcLingualClassVs.SurfToDisplay(proc);//Fixes surface display for Canadian users; LINGUAL-V: L5 and B5
 			}
 			switch(procedureCode.TreatArea) {
 				case TreatmentArea.Surf:

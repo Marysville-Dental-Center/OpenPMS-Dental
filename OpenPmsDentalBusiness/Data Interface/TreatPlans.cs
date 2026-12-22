@@ -224,7 +224,7 @@ namespace OpenPmsDentalBusiness{
 				procTP.ToothNumTP=Tooth.Display(procedure.ToothNum);
 				ProcedureCode procedureCode=ProcedureCodes.GetProcCode(procedure.CodeNum);
 				if(procedureCode.TreatArea==TreatmentArea.Surf) {
-					procTP.Surf=Tooth.SurfTidyFromDbToDisplay(procedure.Surf,procedure.ToothNum);
+					procTP.Surf=ProcLingualClassVs.SurfToDisplay(procedure);//LINGUAL-V: L5 and B5
 				}
 				else if(procedureCode.TreatArea==TreatmentArea.Sextant) {
 					procTP.Surf=Tooth.GetSextant(procedure.Surf,(ToothNumberingNomenclature)PrefC.GetInt(PrefName.UseInternationalToothNumbers));

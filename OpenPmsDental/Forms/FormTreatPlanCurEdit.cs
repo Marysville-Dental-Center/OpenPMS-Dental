@@ -121,7 +121,7 @@ namespace OpenPmsDental {
 					displaySurf=Tooth.GetSextant(listProcedures[i].Surf,(ToothNumberingNomenclature)PrefC.GetInt(PrefName.UseInternationalToothNumbers));
 				}
 				else {
-					displaySurf=Tooth.SurfTidyFromDbToDisplay(listProcedures[i].Surf,listProcedures[i].ToothNum);
+					displaySurf=ProcLingualClassVs.SurfToDisplay(listProcedures[i]);//LINGUAL-V: L5 and B5
 				}
 				row.Cells.Add(displaySurf);
 				row.Cells.Add(procedureCode.ProcCode);

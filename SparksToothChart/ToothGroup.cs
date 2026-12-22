@@ -92,6 +92,9 @@ namespace SparksToothChart {
 		///<summary>Not used. Just a placeholder</summary>
 		Canals,
 		///<summary>Used where there are unknown materials present such as 'default'.  Always ignore these groups.</summary>
-		None
+		None,
+		///<summary>The lingual Class V (LINGUAL-V, docs/specs/lingual-class-v.md): the band at the lingual gum line, the mirror of V. Not in the
+		///tooth models: ToothGraphic carves it from the enamel when the tooth is made. Painted for the surface L5; painted with the enamel.</summary>
+		LV
 	}
 }

@@ -3613,6 +3613,22 @@ Taken without asking (routine, said in the answer): a second click reverses the 
 sorted by birth date, youngest first, with no birth date last; status by its name as shown; no phone number last. Two bugs in the search's
 paging found on the way were fixed (CLAUDE.md, "Fix bugs as you find them").
 
+## LINGUAL-V: A lingual Class V surface, and V shown as B5 (2026-12-22)
+
+The owner: "In Open Dental, there is no separate surface button or graphical indicator for a lingual Class V restoration. While the V button
+marks a Class V location along the buccal or facial gingival margin, Open Dental does not have a corresponding lingual Class V option. I want
+you to build that feature in OpenPMS. First create a me a gallery on how you will make it look." Asked as cards on the mock gallery
+([design](../specs/lingual-class-v.md)):
+
+- **The new button's label:** "L5 (Recommended)".
+- **The look:** the owner added "also Change V to B5": the facial Class V is labelled B5 (F5 on front teeth, as B shows as F there).
+- **On the redrawn mock** (B5 and L5 buttons; a band at the lingual gum line on the tooth; a facial Class V still saved as V, a lingual one as
+  L plus the program's own mark, so Open Dental and claims read both as before): "Build it (Recommended)".
+
+Taken without asking (routine, said in the answer): L and L5 exclude each other; Canada keeps 5 for the facial Class V; the simple 2D chart
+draws neither Class V, as before; on the lower first premolars, whose lingual surface reaches the gum line, L still paints the whole lingual
+surface, the band included.
+
 ## The API inventories' questions (2026-12-22)
 
 The questions of section 10 of the seven inventories (setup lists 1 and 2, procedures, patients, appointments, treatment plans, insurance setup) were put to the owner as one list with a

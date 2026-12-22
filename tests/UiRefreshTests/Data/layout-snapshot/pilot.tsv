@@ -1401,8 +1401,9 @@ OpenPmsDental/Forms/FormProcEdit.designer.cs	panelSurfaces	214,143	96,66
 OpenPmsDental/Forms/FormProcEdit.designer.cs	butD	61,23	24,20	
 OpenPmsDental/Forms/FormProcEdit.designer.cs	butBF	22,3	28,20	
 OpenPmsDental/Forms/FormProcEdit.designer.cs	butL	32,43	24,20	
+OpenPmsDental/Forms/FormProcEdit.designer.cs	butL5	56,43	24,20	
 OpenPmsDental/Forms/FormProcEdit.designer.cs	butM	3,23	24,20	
-OpenPmsDental/Forms/FormProcEdit.designer.cs	butV	50,3	17,20	
+OpenPmsDental/Forms/FormProcEdit.designer.cs	butV	50,3	24,20	
 OpenPmsDental/Forms/FormProcEdit.designer.cs	butOI	27,23	34,20	
 OpenPmsDental/Forms/FormProcEdit.designer.cs	groupSextant	126,170	125,65	
 OpenPmsDental/Forms/FormProcEdit.designer.cs	radioS6	8,41	31,18	
@@ -1902,6 +1903,7 @@ OpenPmsDental/Main Modules/ControlChart.designer.cs	comboPriority	104,211	122,23
 OpenPmsDental/Main Modules/ControlChart.designer.cs	textDate	166,2	74,23	
 OpenPmsDental/Main Modules/ControlChart.designer.cs	butBF	35,29	30,19	
 OpenPmsDental/Main Modules/ControlChart.designer.cs	butL	35,73	30,19	
+OpenPmsDental/Main Modules/ControlChart.designer.cs	butL5	68,73	30,19	
 OpenPmsDental/Main Modules/ControlChart.designer.cs	butM	2,51	30,19	
 OpenPmsDental/Main Modules/ControlChart.designer.cs	butOK	478,2	40,23	
 OpenPmsDental/Main Modules/ControlChart.designer.cs	butAddProc	246,2	98,23	

@@ -78,6 +78,7 @@ namespace OpenPmsDentalBusiness {
 			table.Columns.Add("signature");
 			table.Columns.Add("Surf");
 			table.Columns.Add("surf");
+			table.Columns.Add("LingualClassV");//LINGUAL-V: "1" when the procedure's L is a lingual Class V (proclingualclassv); Surf stays as saved
 			table.Columns.Add("TaskNum");
 			table.Columns.Add("toothNum");
 			table.Columns.Add("ToothNum");
@@ -136,6 +137,7 @@ namespace OpenPmsDentalBusiness {
 				//PERF-FIX (docs/specs/performance-fixes.md, 4): each code from the cache, and from the database only for a code the cache does not
 				//have, once per code per refresh, instead of the whole procedurecode table read on every refresh.
 				Dictionary<long,ProcedureCode> dictProcCodesFromDb=new Dictionary<long,ProcedureCode>();
+				HashSet<long> hashSetLingualClassV=ProcLingualClassVs.GetForPat(patNum);//LINGUAL-V: shown as L5 and painted as the lingual band
 				foreach(DataRow rowProc in rawProcs.Rows) {
 					ProcedureCode procCode=ProcedureCodes.GetProcCodeCacheFirst(PIn.Long(rowProc["CodeNum"].ToString()),dictProcCodesFromDb);
 					row=table.NewRow();
@@ -330,8 +332,10 @@ namespace OpenPmsDentalBusiness {
 					row["RxNum"]=0;
 					row["SheetNum"]=0;
 					row["Surf"]=rowProc["Surf"].ToString();
+					bool isLingualClassV=procCode.TreatArea==TreatmentArea.Surf && hashSetLingualClassV.Contains(PIn.Long(rowProc["ProcNum"].ToString()));
+					row["LingualClassV"]=isLingualClassV ? "1" : "";
 					if(procCode.TreatArea==TreatmentArea.Surf) {
-						row["surf"]=Tooth.SurfTidyFromDbToDisplay(rowProc["Surf"].ToString(),rowProc["ToothNum"].ToString());
+						row["surf"]=Tooth.SurfTidyFromDbToDisplay(Tooth.SurfMarkLingualClassV(rowProc["Surf"].ToString(),isLingualClassV),rowProc["ToothNum"].ToString());
 					}
 					else if(procCode.TreatArea==TreatmentArea.Sextant) {
 						row["surf"]=Tooth.GetSextant(rowProc["Surf"].ToString(),

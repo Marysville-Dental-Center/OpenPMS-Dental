@@ -97,6 +97,9 @@ namespace SparksToothChart {
 		}
 
 		///<summary>Called from ToothChartWrapper.ResetTeeth and the WPF chart's ToothMeshCache.  Constructor requires passing in the toothID.  Exception will be thrown if not one of the following: 1-32 or A-T.  Always loads graphics data from local resources even if in simplemode.</summary>
+		///<summary>LINGUAL-V: true when the lingual Class V band was carved from the L group (CarveLingualClassV), so painting L paints it too.</summary>
+		private bool _isLingualClassVInL;
+
 		public ToothGraphic(string tooth_id) {
 			if(tooth_id!="implant" && !IsValidToothID(tooth_id)) {
 				///<summary>This will only happen if bugs in program</summary>
@@ -105,7 +108,79 @@ namespace SparksToothChart {
 			toothID=tooth_id;
 			VertexNormals=new List<VertexNormal>();
 			ImportObj();
+			CarveLingualClassV();
 			SetDefaultColors();
+		}
+
+		///<summary>Makes the lingual Class V group (LINGUAL-V), which the tooth models do not have: the enamel faces at the height of the tooth's V
+		///band (the centre of the face between the lowest and highest point of V) that face away from it (the face's normal, across the tooth, more
+		///than 60 degrees from V's own direction), so the band sits at the lingual gum line as V sits at the facial one. On a tooth whose L surface
+		///reaches the gum line (the lower first premolars), those faces are L's: the band is carved from L instead, and L paints it too
+		///(_isLingualClassVInL). Every tooth gets the group, empty when it has no V band. Appended after the model's groups, so their places do not
+		///change.</summary>
+		private void CarveLingualClassV() {
+			ToothGroup groupLingualClassV=new ToothGroup();
+			groupLingualClassV.GroupType=ToothGroupType.LV;
+			float yMin=float.MaxValue;
+			float yMax=float.MinValue;
+			float xFacial=0;
+			float zFacial=0;
+			for(int g=0;g<Groups.Count;g++) {
+				if(Groups[g].GroupType!=ToothGroupType.V) {
+					continue;
+				}
+				for(int f=0;f<Groups[g].Faces.Count;f++) {
+					for(int i=0;i<Groups[g].Faces[f].IndexList.Count;i++) {
+						VertexNormal vertexNormal=VertexNormals[Groups[g].Faces[f].IndexList[i]];
+						yMin=Math.Min(yMin,vertexNormal.Vertex.Y);
+						yMax=Math.Max(yMax,vertexNormal.Vertex.Y);
+						xFacial+=vertexNormal.Normal.X;
+						zFacial+=vertexNormal.Normal.Z;
+					}
+				}
+			}
+			float lengthFacial=(float)Math.Sqrt(xFacial*xFacial+zFacial*zFacial);
+			if(yMin<=yMax && lengthFacial>0) {
+				xFacial/=lengthFacial;
+				zFacial/=lengthFacial;
+				CarveLingualClassVFrom(ToothGroupType.Enamel,groupLingualClassV,yMin,yMax,xFacial,zFacial);
+				if(groupLingualClassV.Faces.Count==0) {
+					CarveLingualClassVFrom(ToothGroupType.L,groupLingualClassV,yMin,yMax,xFacial,zFacial);
+					_isLingualClassVInL=groupLingualClassV.Faces.Count>0;
+				}
+			}
+			Groups.Add(groupLingualClassV);
+		}
+
+		///<summary>Moves the faces of the group type that lie at the height of V (yMin to yMax) and face away from it into the lingual Class V group.</summary>
+		private void CarveLingualClassVFrom(ToothGroupType groupType,ToothGroup groupLingualClassV,float yMin,float yMax,float xFacial,float zFacial) {
+			for(int g=0;g<Groups.Count;g++) {
+				if(Groups[g].GroupType!=groupType) {
+					continue;
+				}
+				List<Face> listFacesKept=new List<Face>();
+				for(int f=0;f<Groups[g].Faces.Count;f++) {
+					Face face=Groups[g].Faces[f];
+					float ySum=0;
+					float xNormal=0;
+					float zNormal=0;
+					for(int i=0;i<face.IndexList.Count;i++) {
+						VertexNormal vertexNormal=VertexNormals[face.IndexList[i]];
+						ySum+=vertexNormal.Vertex.Y;
+						xNormal+=vertexNormal.Normal.X;
+						zNormal+=vertexNormal.Normal.Z;
+					}
+					float lengthNormal=(float)Math.Sqrt(xNormal*xNormal+zNormal*zNormal);
+					float yCentre=face.IndexList.Count==0 ? float.NaN : ySum/face.IndexList.Count;
+					bool isLingual=lengthNormal>0 && (xNormal*xFacial+zNormal*zFacial)/lengthNormal<-0.5f;
+					if(yCentre>=yMin && yCentre<=yMax && isLingual) {
+						groupLingualClassV.Faces.Add(face);
+						continue;
+					}
+					listFacesKept.Add(face);
+				}
+				Groups[g].Faces=listFacesKept;
+			}
 		}
 
 		public override string ToString() {
@@ -199,8 +274,15 @@ namespace SparksToothChart {
 				else if(surfaces[i]=='B') {
 					SetGroupColor(ToothGroupType.B,color);
 				}
+				else if(surfaces[i]=='L' && i+1<surfaces.Length && surfaces[i+1]=='5') {//L5, the lingual Class V (LINGUAL-V; Tooth.SurfMarkLingualClassV)
+					SetGroupColor(ToothGroupType.LV,color);
+					i++;
+				}
 				else if(surfaces[i]=='L') {
 					SetGroupColor(ToothGroupType.L,color);
+					if(_isLingualClassVInL) {//the band was carved from this tooth's L: the whole lingual surface includes it
+						SetGroupColor(ToothGroupType.LV,color);
+					}
 				}
 				else if(surfaces[i]=='V') {
 					SetGroupColor(ToothGroupType.V,color);
@@ -215,10 +297,11 @@ namespace SparksToothChart {
 			}
 		}
 
-		///<summary>Used to set enamel, cementum, and BU colors externally.</summary>
+		///<summary>Used to set enamel, cementum, and BU colors externally. The enamel includes the lingual Class V band carved from it (LINGUAL-V),
+		///so a crown or pontic has no unpainted band.</summary>
 		public void SetGroupColor(ToothGroupType groupType,Color paintColor){
 			for(int i=0;i<Groups.Count;i++){
-				if(Groups[i].GroupType!=groupType){
+				if(Groups[i].GroupType!=groupType && !(groupType==ToothGroupType.Enamel && Groups[i].GroupType==ToothGroupType.LV)){
 					continue;
 				}
 				Groups[i].PaintColor=paintColor;
