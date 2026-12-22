@@ -123,19 +123,40 @@ namespace FB2Tests {
 		}
 
 		private static JsonObject Completed(string procCode,string teeth="",string surfaces="",string area="",string note="") {
-			return Item("CompletedTreatment",procCode,teeth,surfaces,area,note);
+			JsonObject jsonObject=Item("CompletedTreatment",procCode,teeth,surfaces,area,note);
+			jsonObject["Said"]=SayCompleted(procCode,teeth,surfaces,area);
+			return jsonObject;
+		}
+
+		///<summary>What is said of it, plainly: "Completed M O on 3".</summary>
+		internal static string SayCompleted(string procCode,string teeth,string surfaces,string area="") {
+			if(teeth=="" && area=="") {
+				return "Completed all of the mouth";
+			}
+			return ((procCode==EXTRACTION ? "Extracted " : "Completed ")+string.Join(" ",surfaces.ToCharArray())+(teeth=="" ? "" : " on "+teeth)+" "
+				+area.Replace("U","upper ").Replace("R","right").Replace("L","left")).Trim();
 		}
 
 		private static int _jobNum;
 
 		internal static ObservationItems Dictate(long patNum,params JsonObject[] arrayItems) {
+			ObservationItems observationItems=new ObservationItems(patNum,new ConditionCodes(PracticeCodes.Load(),new WorkCodeChoices(),FINDING),ChartFacts.Load(patNum));
+			Assert.IsTrue(observationItems.AddDraft(ReadDraft(arrayItems),++_jobNum));
+			return observationItems;
+		}
+
+		private static TreatmentDraft ReadDraft(params JsonObject[] arrayItems) {
 			TreatmentDraftLists lists=TreatmentDraftLists.Load();
 			DictationDraftRequest dictationDraftRequest=DictationDraftRequest.ForTreatment(lists);
+			string said=string.Join(". ",new[] { SAID }.Concat(arrayItems.Select(x => (string?)x["Said"]??"").Where(x => x!="")));
+			foreach(JsonObject jsonObjectItem in arrayItems.Where(x => x["Said"]!=null)) {
+				string text=(string)jsonObjectItem["Said"]!;
+				jsonObjectItem["Quotes"]=new JsonArray(new JsonObject { ["Text"]=text,["Verified"]=true,["Offset"]=said.IndexOf(text,StringComparison.Ordinal),["Length"]=text.Length,["Start"]=null });
+				jsonObjectItem.Remove("Said");
+			}
 			JsonObject jsonObject=new JsonObject { ["Items"]=new JsonArray(arrayItems),["Note"]=null,["Sentences"]=new JsonArray(),["Questions"]=new JsonArray() };
 			SpeechDraft speechDraft=new SpeechDraft { Kind=dictationDraftRequest.Kind,Content=JsonSerializer.SerializeToElement(jsonObject) };
-			ObservationItems observationItems=new ObservationItems(patNum,new ConditionCodes(PracticeCodes.Load(),new WorkCodeChoices(),FINDING),ChartFacts.Load(patNum));
-			Assert.IsTrue(observationItems.AddDraft(DictationDraftReader.ReadTreatment(speechDraft,dictationDraftRequest,SAID),++_jobNum));
-			return observationItems;
+			return DictationDraftReader.ReadTreatment(speechDraft,dictationDraftRequest,said);
 		}
 
 		///<summary>The Chart's side, without its windows.</summary>
@@ -563,6 +584,9 @@ namespace FB2Tests {
 			Assert.AreEqual("0",Fb2Db.Scalar("SELECT COUNT(*) FROM procedurelog WHERE ProcStatus=2 AND PatNum="+patNum),"No charge that nobody ticked");
 			Assert.AreEqual(CROWN+" TP; "+MOUTH+" TP",Statuses(patNum));
 			Assert.AreEqual(3,observationItems.ListItems.Count,"They wait, to be seen.");
+			ObservationItem itemAsked=observationItems.ListItems[0];
+			Assert.AreEqual(ObservationMark.SeveralPlanned,itemAsked.Marks,"Which crown it was stays a question, though one is left.");
+			observationItems.SetPlanned(itemAsked.Id,itemAsked.ListCandidates.Single().ProcNum);
 			SaveAll(observationItems,provNum,fakeUi);
 			CollectionAssert.AreEqual(new[] { CROWN },fakeUi.ListCompleted,"The next press is about them.");
 		}
@@ -621,7 +645,11 @@ namespace FB2Tests {
 			CollectionAssert.AreEqual(new[] { "#14 "+CROWN+", completed: shade A2" },result.ListNoteLines.ToArray());
 			Assert.AreEqual("#14: set complete, but what follows it was not finished. Open the procedure and save it.",result.ListWarnings.Single());
 			Assert.IsFalse(observationItems.HasPending);
-			Assert.IsFalse(observationItems.AddDraft(new TreatmentDraft(Array.Empty<TreatmentDraftItem>(),null,Array.Empty<string>(),UNIVERSAL),jobNum),"Some of it is on the chart.");
+			Assert.AreEqual(isThrownAway,observationItems.AddDraft(ReadDraft(Planned(CROWN,"13")),jobNum),"Not while it is in the list");
+			observationItems.Clear();
+			observationItems.AddDraft(ReadDraft(Planned(CROWN,"13")),jobNum);
+			Assert.AreEqual(ObservationMark.AddedBefore,observationItems.ListItems.Single().Marks,"Some of it is on the chart: a person looks at the rest.");
+			Assert.IsFalse(observationItems.ListItems.Single().IsTicked);
 			Assert.AreEqual(result.CountSaved.ToString(CultureInfo.InvariantCulture),Fb2Db.Scalar("SELECT COUNT(*) FROM procedurelog WHERE ProcStatus=2 AND PatNum="+patNum));
 		}
 

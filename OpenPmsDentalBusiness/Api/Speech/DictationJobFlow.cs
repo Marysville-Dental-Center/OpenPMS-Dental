@@ -201,6 +201,22 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		///<summary>The provider who speaks, 0 for the signed-in user's own. It can be changed until the recording is sent.</summary>
 		public long ProvNum { get; set; }
 		public SpeechJob? Job { get; private set; }
+		///<summary>When the recording in this window was begun; null for a job opened from Dictations.</summary>
+		private DateTimeOffset? _dateTimeRecorded;
+
+		///<summary>The day it was dictated, in the practice's time: when the recording was begun, also when it was sent only later. A job opened from Dictations says it (VisitRecorded);
+		///one that does not is of when it was sent, less the recording's length.</summary>
+		public DateTime DateDictated {
+			get {
+				TimeZoneInfo timeZoneInfo=_options.TimeProvider.LocalTimeZone;
+				if(_dateTimeRecorded!=null || Job==null || Job.DateTimeCreated.Year<1880) {
+					return TimeZoneInfo.ConvertTime(_dateTimeRecorded??_options.TimeProvider.GetUtcNow(),timeZoneInfo).Date;
+				}
+				DateTime dateTimeSaid=VisitRecorded.Get(Job,timeZoneInfo);
+				DateTime dateTimeSent=TimeZoneInfo.ConvertTime(Job.DateTimeCreated,timeZoneInfo).DateTime;
+				return (dateTimeSaid==dateTimeSent ? dateTimeSent-ODTimeSpan.FromSeconds((double)(Job.AudioSeconds??0)) : dateTimeSaid).Date;
+			}
+		}
 		///<summary>The transcription computer as last read; null when not known or not served.</summary>
 		public SpeechTranscriber? Transcriber { get; private set; }
 		///<summary>Something a button did failed, in staff words; the state stays. "" otherwise.</summary>
@@ -355,6 +371,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 				}
 				_dictationRecorder=openedMicrophone.Recorder;
 				_dictationClaim=openedMicrophone.Claim;
+				_dateTimeRecorded=_dictationClaim?.Unsent.DateTimeCreated;
 				Job=null;
 				_jobNumWaiting=0;
 				Text="";
@@ -533,6 +550,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		private DictationSender? MakeSender() {
 			return _options.Setup.Folder==null ? null
 				: new DictationSender(_options.Outbox,_options.Setup.Folder,_options.Client,_options.Setup.HasSpeakingProvider,_options.ActionLog) {
+					TimeZoneRecorded=_options.TimeProvider.LocalTimeZone,
 					JobKind=DictationListKinds.IsForList(Target.Kind) ? DictationListKinds.GetJobKind(Target.Kind,Target.ProcNum)
 						: _options.Setup.AreDraftsOn && !_options.Setup.HasTemplateAnswers ? SpeechClient.KindTemplate : SpeechClient.KindNote };
 		}
@@ -939,6 +957,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 					return;
 				}
 				_dictationClaim=dictationClaim;
+				_dateTimeRecorded=dictationClaim.Unsent.DateTimeCreated;
 				ProvNum=dictationClaim.Unsent.ProvNum;
 				Length=ODTimeSpan.FromSeconds(dictationClaim.Unsent.Seconds);
 				_dictationFailure=new DictationFailure(DictationTexts.NotSent,true,false);

@@ -54,10 +54,13 @@ namespace OpenPmsApi.Tests {
 			return Problem;
 		}
 
-		public void ReadTranscript(string text,long jobNum,long provNum) {
+		public void ReadTranscript(string text,long jobNum,long provNum,DateTime dateDictated) {
 			ListProvNumsRead.Add(provNum);
-			Exam.ReadTranscript(text,jobNum);
+			DateDictated=dateDictated;
+			Exam.ReadTranscript(text,jobNum,dateDictated,_rig.Host.IsOnChart(jobNum));
 		}
+
+		public DateTime? DateDictated { get; private set; }
 
 		public string TakeNotAdded() {
 			string text=Exam.ListLines.Count==0 ? "" : ObservationTexts.GetNotAdded("Jane Sample",Exam.ListLines);
@@ -72,7 +75,10 @@ namespace OpenPmsApi.Tests {
 
 		public string AddDraft(DictationListResult dictationListResult,long provNum) {
 			ListProvNumsRead.Add(provNum);
-			bool isAdded=dictationListResult.Treatment!=null ? Exam.AddTreatment(dictationListResult) : Orders.AddDraft(dictationListResult,System.Globalization.CultureInfo.InvariantCulture);
+			DateDictated=dictationListResult.DateDictated;
+			bool isOnChart=_rig.Host.IsOnChart(dictationListResult.JobNum);
+			bool isAdded=dictationListResult.Treatment!=null ? Exam.AddTreatment(dictationListResult,isAddedBefore:isOnChart)
+				: Orders.AddDraft(dictationListResult,System.Globalization.CultureInfo.InvariantCulture,isOnChart);
 			return isAdded ? "" : DictationListKinds.InListAlready;
 		}
 		#endregion IObservationPlace

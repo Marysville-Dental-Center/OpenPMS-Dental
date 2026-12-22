@@ -57,12 +57,15 @@ while the date slider is on an earlier day.
   window its content keeps to the width that is seen.
 - **Who dictated** is the wearer of the microphone whose button was pressed; else whose microphone it is; else the provider of today's appointment, or the patient's. A choice in the
   tab stays for that patient until a worn button, or a recording, says who it is. Another provider's button is refused while lines wait.
-- **The date** of what is added is today, whatever stands in Enter Treatment's date, which is not seen from this tab.
+- **The date** of what is added is the day it was said, whatever stands in Enter Treatment's date, which is not seen from this tab. When that is not today (a recording of another day, an exam that
+  went past midnight), the line names the day, is not ticked by itself, and **More > Date** has today instead. A missing tooth is marked with no date.
+- **A finding for the note alone** that the visit's note has already is marked and not ticked. A recording of which something was added before comes back with each line marked.
 - **Back does what Undo does,** since a list has no place to go back to; **Next Tooth** does nothing here.
 - **The last words of a phrase** that may go on wait 4 seconds of quiet, then they are read as they stand. The tab shows them meanwhile.
 - **It pauses itself** after the minutes set for voice perio on the computer.
 - **"Also mark #19 missing"** is a tick box, never ticked by itself. The tooth is marked after the implant or pontic is saved; if that fails, a message says so.
-- **A signed group note is left alone,** since adding to it would clear the signature. Two group notes of today, or none: nothing is guessed. The lines are shown to be copied.
+- **A signed group note is left alone,** since adding to it would clear the signature. Two group notes of that day, or none: nothing is guessed. The lines are shown to be copied, and are in
+  the list again: the recording is kept until they are added or removed.
 - **A bridge without its material** is always asked, also when the practice has a button named only "Bridge". "Porcelain bridge" is not read: it can mean PFM or ceramic.
 - **A bridge's teeth must follow each other,** and a tooth followed by "unit" may be a count ("PFM three | unit bridge"): marked. The tests that cut every sentence at every word found these.
 - **A zirconia crown** falls back to a code described as ceramic only as a suggestion to check.

@@ -27,6 +27,8 @@ namespace UiRefreshTests {
 		private readonly StageClock _stageClock=new StageClock();
 		private StageRecorder? _stageRecorder;
 		public DictationHost Host { get; }
+		///<summary>The outbox's, of this stage alone: a job noted there is not known on another computer.</summary>
+		private readonly string _folder=Path.Combine(Path.GetTempPath(),"OpmsVoiceStage"+Guid.NewGuid().ToString("N"));
 		public List<string> ListLog { get; }=new List<string>();
 		public Action? ActionSpoken { get; private set; }
 
@@ -35,7 +37,7 @@ namespace UiRefreshTests {
 			Func<ApiSession> funcSession=() => throw new InvalidOperationException("The gallery asks no API.");
 			Host=new DictationHost(new DictationHostParts(() => funcSession,new DictationRecords(),this,this,
 				() => throw new InvalidOperationException("The gallery records nothing."),(x,y) => speechSetup,
-				() => new DictationOutbox(Path.Combine(Path.GetTempPath(),"OpmsPerioVoiceGalleryNone"),"api.example.com",1,TimeProvider.System,x => { }))
+				() => new DictationOutbox(_folder,"api.example.com",1,TimeProvider.System,x => { }))
 			{
 				FuncUser=() => (1,0),ActionBackground=x => x(),ActionInvoke=_queueWindow.Enqueue,ActionLog=ListLog.Add,TimeProvider=_stageClock,
 				FuncReadComputer=() => new DictationComputerSettings { AreTonesOn=false },
@@ -163,6 +165,9 @@ namespace UiRefreshTests {
 		public void Dispose() {
 			_manualResetEventAnswers.Set();
 			Host.Dispose();
+			if(Directory.Exists(_folder)) {
+				Directory.Delete(_folder,recursive:true);
+			}
 		}
 
 		private sealed class StageClock:TimeProvider {

@@ -7,6 +7,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using CodeBase;
 using OpenPmsDentalBusiness.Api.Speech;
 using OpenPmsDentalBusiness.Speech.Readers;
 
@@ -72,6 +73,19 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 		NotPlanned=1L<<43,
 		///<summary>The planned procedure is on an appointment of another day, and that is the date it would be completed with.</summary>
 		OtherDate=1L<<44,
+		///<summary>Of a completed line: its words do not say plainly that this was done (ObservationItem.ListDoubts).</summary>
+		WordsToCheck=1L<<45,
+		///<summary>The same code and place is complete already on the day this one would be completed with.</summary>
+		CompletedThatDay=1L<<46,
+		///<summary>The planned fee is another than was shown.</summary>
+		FeeChanged=1L<<47,
+		//Of any line, dictated or said live.
+		///<summary>Dictated on another day, which it is entered with (ObservationItem.DateOther).</summary>
+		OtherDay=1L<<48,
+		///<summary>Some of its dictation was added to the chart before.</summary>
+		AddedBefore=1L<<49,
+		///<summary>A line for the note alone, and the visit's note has it.</summary>
+		InNote=1L<<50,
 	}
 
 	///<summary>One line of the list. Changed only through ObservationItems.</summary>
@@ -100,6 +114,16 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 		public bool IsTicked { get; internal set; }
 		///<summary>A line of the visit's note only: a finding, and the practice has no code for findings that fits it.</summary>
 		public bool IsNoteOnly { get; internal set; }
+		///<summary>The day it was dictated; null when that is not known, which counts as today.</summary>
+		public DateTime? DateSaid { get; internal set; }
+		///<summary>Dictated on another day, and a person chose to enter it with today's date.</summary>
+		public bool IsOfToday { get; internal set; }
+		///<summary>The day before today that it is entered with; null for today, and for a missing tooth, which is marked with no date.</summary>
+		public DateTime? DateOther { get; internal set; }
+		///<summary>The dictation it comes from, 0 for one said live.</summary>
+		public long JobNum { get; internal set; }
+		///<summary>Some of that dictation was added to the chart before this line came into the list: it may be there already.</summary>
+		public bool IsAddedBefore { get; internal set; }
 		///<summary>Why adding it failed, to be shown; "" when it did not.</summary>
 		public string SaveError { get; internal set; }="";
 		///<summary>An implant or a pontic where the tooth is not marked missing: it can be marked missing with it ("Also mark #19 missing").</summary>
@@ -147,8 +171,8 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 
 		///<summary>All that is saved of it. A line is saved only as it was when the user pressed Add to Chart. Never shown or logged.</summary>
 		internal string GetSaveKey() {
-			return string.Join("|",new object[] { Kind,ToothNum,string.Join(",",ListTeeth),Area,Surfaces,CodeNum,IsNoteOnly,IsDoneHere,Units,PriorityDefNum,PrognosisDefNum,
-				ProcNumPlanned,IsMarkMissingToo,string.Join(",",Spoken.ListTeethReplaced),Spoken.Words });
+			return string.Join("|",new object?[] { Kind,ToothNum,string.Join(",",ListTeeth),Area,Surfaces,CodeNum,IsNoteOnly,IsDoneHere,Units,PriorityDefNum,PrognosisDefNum,
+				ProcNumPlanned,ProcedurePlanned?.ProcFeeTotal.ToStringNetFx(System.Globalization.CultureInfo.InvariantCulture),DateOther?.Ticks,IsMarkMissingToo,string.Join(",",Spoken.ListTeethReplaced),Spoken.Words });
 		}
 
 		public override string ToString() {
@@ -165,6 +189,25 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 		///<summary>Existing, completed and condition procedures.</summary>
 		public List<Procedure> ListProcedures { get; }=new List<Procedure>();
 		public int Age { get; }
+		///<summary>What stands in the group notes of that day's visit, "" for nothing; read when a line for the note is compared with it.</summary>
+		public Func<DateTime,string> FuncGetNote { get; set; }=x => "";
+		private readonly Dictionary<DateTime,string> _dictNotes=new Dictionary<DateTime,string>();
+
+		///<summary>The visit's note of that day has these words, whatever their punctuation.</summary>
+		internal bool IsInNote(DateTime date,string text) {
+			if(!_dictNotes.TryGetValue(date.Date,out string? letters)) {
+				letters=EndoSaid.GetLetters(FuncGetNote(date.Date));
+				_dictNotes[date.Date]=letters;
+			}
+			string lettersText=EndoSaid.GetLetters(text);
+			return lettersText!="" && letters.Contains(lettersText,StringComparison.Ordinal);
+		}
+
+		private static string ReadNote(IEnumerable<Procedure>? procedures,DateTime date) {
+			long codeNum=ProcedureCodes.GetCodeNum(ProcedureCodes.GroupProcCode);
+			return string.Join("\r\n",(procedures??Enumerable.Empty<Procedure>()).Where(x => x.CodeNum==codeNum && x.ProcStatus!=ProcStat.D && x.ProcDate.Date==date.Date).ToList()
+				.Select(x => ProcNotes.GetNewestForProc(x.ProcNum)?.Note??""));
+		}
 
 		public ChartFacts(IEnumerable<ToothInitial>? toothInitials,IEnumerable<Procedure>? procedures,Func<long,bool> funcIsExtraction,int age) {
 			List<ToothInitial> listToothInitials=(toothInitials??Enumerable.Empty<ToothInitial>()).ToList();
@@ -180,14 +223,20 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 		///<summary>From the database.</summary>
 		public static ChartFacts Load(long patNum) {
 			Patient patient=Patients.GetPat(patNum);
-			return new ChartFacts(ToothInitials.GetPatientData(patNum),Procedures.Refresh(patNum),IsExtraction,patient==null ? 0 : patient.Age) {
-				ListAppointments=Appointments.GetPatientData(patNum) };
+			List<Procedure> listProcedures=Procedures.Refresh(patNum);
+			return new ChartFacts(ToothInitials.GetPatientData(patNum),listProcedures,IsExtraction,patient==null ? 0 : patient.Age) {
+				ListAppointments=Appointments.GetPatientData(patNum),FuncGetNote=x => ReadNote(listProcedures,x) };
 		}
 
 		///<summary>From the Chart's own data, already loaded.</summary>
 		public static ChartFacts FromPatientData(PatientData patientData) {
 			return new ChartFacts(patientData.ListToothInitials,patientData.ListProcedures,IsExtraction,patientData.Patient==null ? 0 : patientData.Patient.Age) {
-				ListAppointments=patientData.ListAppointments??new List<Appointment>() };
+				ListAppointments=patientData.ListAppointments??new List<Appointment>(),FuncGetNote=CreateReadNote(patientData.ListProcedures) };
+		}
+
+		private static Func<DateTime,string> CreateReadNote(IEnumerable<Procedure>? procedures) {
+			List<Procedure> listProcedures=(procedures??Enumerable.Empty<Procedure>()).ToList();//as they are now: the module's own list changes
+			return x => ReadNote(listProcedures,x);
 		}
 
 		private static bool IsExtraction(long codeNum) {
@@ -208,6 +257,12 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 		///<summary>Unticked by hand: also an item that an "undo" takes out and another gives back stays so.</summary>
 		private readonly HashSet<int> _hashSetIdsUnticked=new HashSet<int>();
 		private ChartFacts _chartFacts;
+		///<summary>Of what is said next (Apply): the day, and the recording it is in, 0 for live.</summary>
+		internal DateTime? DateSaidNow;
+		internal long JobNumNow;
+		internal bool IsAddedBeforeNow;
+		///<summary>For the lines of the note.</summary>
+		internal ToothNumberingNomenclature Numbering;
 
 		public long PatNum { get; }
 
@@ -282,7 +337,8 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 				item.Spoken=spokenCondition;
 			}
 			foreach(SpokenCondition spokenCondition in reading.Added) {
-				ObservationItem item=new ObservationItem { Id=spokenCondition.Id,IsUntickedByHand=_hashSetIdsUnticked.Contains(spokenCondition.Id) };
+				ObservationItem item=new ObservationItem { Id=spokenCondition.Id,IsUntickedByHand=_hashSetIdsUnticked.Contains(spokenCondition.Id),DateSaid=DateSaidNow,JobNum=JobNumNow,
+					IsAddedBefore=IsAddedBeforeNow };
 				Take(item,spokenCondition);
 				_listItems.Add(item);
 			}
@@ -332,6 +388,10 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 			if(isTicked && !item.CanSave) {
 				return false;
 			}
+			if(isTicked && item.IsSetComplete) {
+				item.FeeSeen=(item.ProcNumPlanned,item.ProcedurePlanned!.ProcFeeTotal);//it stands beside the tick
+				item.Marks&=~ObservationMark.FeeChanged;
+			}
 			item.MarksSeen=item.Marks;
 			item.IsUntickedByHand=!isTicked;
 			if(isTicked) {
@@ -355,6 +415,7 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 			item.IsMarkMissingToo=false;//asked of the tooth it was on
 			item.Area="";
 			item.SetDraftPlace(new[] { toothNum },"");
+			item.SetPlaceByHand();
 			Check();
 		}
 
@@ -362,7 +423,9 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 		public void SetSurfaces(int id,string surfaces) {
 			ObservationItem item=Edit(id);
 			item.Surfaces=(surfaces??"").ToUpperInvariant();
-			item.Faults&=~TreatmentDraftFault.Surfaces;
+			item.Faults&=~(TreatmentDraftFault.Surfaces|TreatmentDraftFault.OtherSurfaces);
+			item.IsSurfacesByHand=true;
+			item.ForgetPlanned();
 			Check();
 		}
 
@@ -418,6 +481,16 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 		public void SetMarkMissingToo(int id,bool isMarkMissingToo) {
 			ObservationItem item=Get(id);
 			item.IsMarkMissingToo=isMarkMissingToo && item.CanMarkMissingToo;
+			Check();
+		}
+
+		///<summary>Of a line of another day: entered with today's date after all, or with the day it was dictated.</summary>
+		public void SetOfToday(int id,bool isOfToday) {
+			ObservationItem item=Get(id);//no correction of what was heard: its doubts stay
+			item.IsOfToday=isOfToday;
+			item.MarksSeen=null;
+			item.SaveError="";
+			item.Marks&=~ObservationMark.SaveFailed;
 			Check();
 		}
 
@@ -479,6 +552,25 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 		#endregion By hand
 
 		#region Saving
+		internal bool IsSaved(int id) {
+			return _hashSetIdsSaved.Contains(id);
+		}
+
+		internal DateTime DateToday {
+			get {
+				return _chartFacts.DateToday;
+			}
+		}
+
+		///<summary>The day something dictated on dateSaid is entered with, when that is before today; null for today.</summary>
+		internal DateTime? GetDateOther(DateTime? dateSaid,bool isOfToday) {
+			return dateSaid!=null && !isOfToday && dateSaid.Value.Date<_chartFacts.DateToday.Date ? dateSaid.Value.Date : (DateTime?)null;
+		}
+
+		internal bool IsInNote(string text,DateTime? dateOther) {
+			return _chartFacts.IsInNote(dateOther??_chartFacts.DateToday,text);
+		}
+
 		///<summary>item is as it was saved: the list may not have it any more, when it was removed under a prompt of its own saving.</summary>
 		internal void SetSaved(ObservationItem item) {
 			_hashSetIdsSaved.Add(item.Id);
@@ -513,6 +605,13 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 			for(int i=0;i<_listItems.Count;i++) {
 				ObservationItem item=_listItems[i];
 				ObservationMark marks=item.Marks&(ObservationMark.CorrectedAfterEdit|ObservationMark.SaveFailed);
+				item.DateOther=item.Kind==ConditionKind.MissingTooth ? null : GetDateOther(item.DateSaid,item.IsOfToday);
+				if(item.DateOther!=null) {
+					marks|=ObservationMark.OtherDay;
+				}
+				if(item.IsAddedBefore) {
+					marks|=ObservationMark.AddedBefore;
+				}
 				if(item.Draft!=null) {
 					marks|=GetDraftMarks(item);
 				}
@@ -526,6 +625,9 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 					marks|=CheckPlace(item,hashSetMissing);
 					if(item.Kind!=ConditionKind.MissingTooth) {
 						marks|=CheckCode(item,hashSetMissing.Contains(item.ToothNum));
+					}
+					if(item.Kind==ConditionKind.Finding && item.IsNoteOnly && IsInNote(ObservationSaver.GetNoteLine(item,Numbering),item.DateOther)) {
+						marks|=ObservationMark.InNote;
 					}
 				}
 				if(_listItems.Take(i).Any(x => IsSame(x,item))) {
@@ -736,13 +838,32 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 				(ObservationMark.OtherDentition,Tooth.IsPrimary(item.ToothNum) ? Lans.g("Dictation","The chart shows the permanent tooth in the place of")+" "+tooth
 					: Lans.g("Dictation","The chart shows the primary tooth in the place of")+" "+tooth),
 				(ObservationMark.AlreadyOnChart,Lans.g("Dictation","The chart has this already")),
+				(ObservationMark.InNote,TextInNote),
 				(ObservationMark.Repeat,Lans.g("Dictation","Said before in this list")),
+				(ObservationMark.OtherDay,GetOtherDayText(item)),
+				(ObservationMark.AddedBefore,TextAddedBefore),
 			};
 			List<string> listResult=listTexts.FindAll(x => (item.Marks&x.Mark)!=0).ConvertAll(x => x.Text);
 			if((item.Marks&ObservationMark.HeardDoubtfully)!=0) {
 				listResult.AddRange(GetDoubtTexts(item.Spoken.Doubts));
 			}
 			return listResult;
+		}
+
+		internal static string TextInNote {
+			get {
+				return Lans.g("Dictation","The visit's note has this already");
+			}
+		}
+
+		internal static string TextAddedBefore {
+			get {
+				return Lans.g("Dictation","Some of this dictation was added before: check that this is not on the chart already");
+			}
+		}
+
+		private static string GetOtherDayText(ObservationItem item) {
+			return item.DateOther==null ? "" : Lans.g("Dictation","Dictated on")+" "+item.DateOther.Value.ToShortDateString()+": "+Lans.g("Dictation","it is entered with that day");
 		}
 
 		private static List<string> GetDoubtTexts(ConditionDoubt doubts) {

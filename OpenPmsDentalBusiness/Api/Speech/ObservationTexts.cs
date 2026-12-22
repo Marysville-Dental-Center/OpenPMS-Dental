@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using CodeBase;
 using OpenPmsDentalBusiness.Speech.Charting;
 using OpenPmsDentalBusiness.Speech.Readers;
 
@@ -19,6 +20,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public const string LeftChart="Voice charting stopped when you left the Chart.";
 		public const string OtherProvider="These lines were dictated by another provider. Add them, or throw them away, first.";
 		public const string OtherPatient="Lines dictated for another patient wait. Go back to that patient first.";
+		public const string OpenAlready="The window of this line is open.";
 		public const string NothingRead="Nothing in this dictation could be put on the tooth chart.";
 		public const string LineGone="This line is not in the list any more.";
 		public const string NotSaved="The lines could not be added to the chart. They are still in the list: try again.";
@@ -87,14 +89,26 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			return "Throw away "+GetCount(count)+"? Nothing of "+(count==1 ? "it" : "them")+" is put on the chart."+(isRecorded ? " The recording stays in Dictations." : "");
 		}
 
-		///<summary>What Add to Chart does with the ticked lines that are treatment, and what it charges: "To plan: 1. To set complete: 2, $1,334.00."; "" for none.</summary>
+		///<summary>What Add to Chart does with the ticked lines that are treatment, and what it charges: "To plan: 1. To set complete: 2, $1,334.00 (1 for 12/21/2026)."; "" for none.
+		///</summary>
 		public static string GetTreatment(IEnumerable<IChartLine> chartLines) {
 			List<IChartLine> listTicked=chartLines.Where(x => x.IsTicked).ToList();
 			int countPlan=listTicked.Count(x => x.IsPlan);
 			List<IChartLine> listComplete=listTicked.FindAll(x => x.IsSetComplete);
+			string days=string.Join(", ",listComplete.Where(x => x.DateEntered!=null).GroupBy(x => x.DateEntered!.Value).OrderBy(x => x.Key).Select(x => x.Count()+" for "+x.Key.ToShortDateString()));
 			return ((countPlan==0 ? "" : "To plan: "+countPlan+". ")
-				+(listComplete.Count==0 ? "" : "To set complete: "+listComplete.Count+", "+listComplete.Sum(x => x.Fee).ToString("c",CultureInfo.CurrentCulture)+".")).Trim();
+				+(listComplete.Count==0 ? "" : "To set complete: "+listComplete.Count+", "+listComplete.Sum(x => x.Fee).ToStringNetFx("c",CultureInfo.CurrentCulture)
+					+(days=="" ? "" : " ("+days+")")+".")).Trim();
 		}
+
+		///<summary>Under the lines a visit's note did not take, which are shown to be copied.</summary>
+		public const string StaysInList="It is in the list again, and its recording is kept, until it is added or its line is removed.";
+		///<summary>The mark of such a line.</summary>
+		public static string GetNoteRefused(DateTime dateVisit) {
+			return "It was not added to the note of the visit of "+dateVisit.ToShortDateString()+": tick it again when that note can take it, or remove the line once it is where it belongs";
+		}
+		public const string ChooseSpeakerFirst="Choose who dictated the lines that wait (Dictated by) first.";
+		public const string SpeakerNotKnown="It is not known who dictated this. Add the lines that wait, or throw them away, first.";
 
 		///<summary>What is asked before another patient takes the place of the one these lines are of. Add to Chart adds the ticked ones. treatment: GetTreatment. isRecorded: some of it
 		///came from a recording.</summary>

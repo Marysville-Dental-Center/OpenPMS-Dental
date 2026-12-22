@@ -60,7 +60,8 @@ namespace OpenPmsDental {
 			}
 		}
 
-		///<summary>Dictated in this window: after the instructions that are there, and the due date when there is none.</summary>
+		///<summary>Dictated in this window: after the instructions that are there, and the due date when there is none. When there is another, the dictated one is written in the instructions,
+		///and that is said: one of the two is wrong.</summary>
 		private void TakeDictated(DictationListResult dictationListResult) {
 			int id=0;
 			OrderItem? orderItem=DictatedOrders.Create(dictationListResult,CultureInfo.CurrentCulture,ref id).FirstOrDefault();
@@ -68,11 +69,13 @@ namespace OpenPmsDental {
 				return;
 			}
 			_isDictated=true;
-			InsertDictated(orderItem.GetNote());
-			if(orderItem.DateDue!=null && textDateDue.Text.Trim()=="") {
+			string dateDueTyped=textDateDue.Text.Trim();
+			bool isOtherDue=orderItem.DateDue!=null && dateDueTyped!="" && !(DateTime.TryParse(dateDueTyped,out DateTime dateTimeTyped) && dateTimeTyped.Date==orderItem.DateDue.Value.Date);
+			InsertDictated(isOtherDue ? orderItem.GetNoteWithDue() : orderItem.GetNote());
+			if(orderItem.DateDue!=null && dateDueTyped=="") {
 				textDateDue.Text=orderItem.DateDue.Value.ToShortDateString()+" "+orderItem.DateDue.Value.ToShortTimeString();
 			}
-			ShowDictatedMarks(orderItem);
+			ShowDictatedMarks(orderItem,isOtherDue ? Lan.g(this,"Another due date was dictated: it is in the instructions.") : "");
 		}
 
 		private void InsertDictated(string text) {
@@ -81,8 +84,8 @@ namespace OpenPmsDental {
 			textInstructions.Select(textInstructions.Text.Length,0);
 		}
 
-		private void ShowDictatedMarks(OrderItem orderItem) {
-			string marks=DictatedOrders.GetMarksInOne(orderItem);
+		private void ShowDictatedMarks(OrderItem orderItem,string markOfWindow="") {
+			string marks=(markOfWindow+" "+DictatedOrders.GetMarksInOne(orderItem)).Trim();
 			labelDictated!.Text=marks=="" ? "" : Lan.g(this,"Dictated.")+" "+marks;
 			labelDictated.Visible=marks!="";
 		}

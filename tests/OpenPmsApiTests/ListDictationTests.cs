@@ -52,7 +52,7 @@ namespace OpenPmsApi.Tests {
 		#region Kit
 		///<summary>What the language model answers: one line of the kind asked for.</summary>
 		private static JsonNode Answer(SpeechDraftRequest speechDraftRequest,string transcript) {
-			JsonArray quotes=new JsonArray(Quote(transcript,"Crown on fourteen, shade A2"));
+			JsonArray quotes=new JsonArray(Quote(transcript,transcript));
 			JsonArray questions=new JsonArray("Before the root canal?");
 			switch(speechDraftRequest.Kind) {
 				case "TreatmentPlan":
@@ -217,6 +217,81 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(1,rig.Rig.Fake.ListDraftBodies.Count,"Asked for once.");
 		}
 		#endregion From the recording to the list
+
+		#region Of which day, and what is on the chart of it
+		///<summary>A recording begun before midnight is of that day, whenever it was sent, transcribed and opened; from Dictations it is counted from when it was sent.</summary>
+		[TestMethod]
+		public void TheDayItWasDictated_IsTheRecordings() {
+			using DictationHostRig rig=Make();
+			FakeObservationPlace place=new FakeObservationPlace(rig);
+			DateTime dateBegun=rig.Rig.Clock.GetLocalNow().Date;
+			Record(rig,DictationPlaceKind.Treatment);
+			rig.Rig.Clock.Advance(TimeSpan.FromHours(30));
+			long jobNum=Transcribe(rig);
+			Assert.AreEqual(dateBegun,place.DateDictated);
+			void OpenAgain() {
+				place.Exam.Clear();
+				rig.Host.ShowMyDictations();
+				rig.Desk.MyDictations!.ActionOpen(rig.Desk.MyDictations.FuncRows(0).Single());
+				if(!rig.Desk.Window.IsClosed) {
+					rig.Desk.Window.Options.FuncAddLines();
+				}
+			}
+			Job(rig,jobNum).DateTimeCreated=rig.Rig.Clock.GetUtcNow();
+			OpenAgain();
+			Assert.AreEqual(dateBegun,place.DateDictated,"The job says when it was recorded, though it was sent the day after.");
+			Job(rig,jobNum).Place.Keys=null;
+			Job(rig,jobNum).DateTimeCreated=new DateTimeOffset(DateTime.Today.AddDays(-3).AddSeconds(5));
+			Job(rig,jobNum).AudioSeconds=60;
+			OpenAgain();
+			Assert.AreEqual(DateTime.Today.AddDays(-4),place.DateDictated,"One that does not say: a minute long, and sent five seconds after midnight.");
+		}
+
+		///<summary>The text of a dictation of yesterday is for yesterday's visit, not for the note of today's.</summary>
+		[TestMethod]
+		public void TheTextOfAnotherDay_GoesIntoThatVisitsNote() {
+			using DictationHostRig rig=Make(areDraftsOn:false);
+			_=new FakeObservationPlace(rig);
+			rig.Desk.PlaceOpened=new FakeNotePlace(null);
+			rig.Records.VisitNote=DictationHostRig.GroupNote(777);
+			DateTime dateBegun=rig.Rig.Clock.GetLocalNow().Date;
+			Record(rig,DictationPlaceKind.Treatment);
+			rig.Rig.Clock.Advance(TimeSpan.FromHours(30));
+			Transcribe(rig);
+			string problem=rig.Desk.Window.Options.FuncAddToNote(SAID);
+			StringAssert.Contains(problem,dateBegun.ToShortDateString());
+			rig.Records.DictVisitNotes[dateBegun]=DictationHostRig.GroupNote(778);
+			Assert.AreEqual("",rig.Desk.Window.Options.FuncAddToNote(SAID));
+			Assert.AreEqual("note GroupNote 778",rig.Desk.ListOpened.Last());
+		}
+
+		///<summary>The program ended between the chart and the accept: after the next start its lines wait for a person, until the job is closed.</summary>
+		[TestMethod]
+		public void WhatIsOnTheChart_IsKnownAfterARestart() {
+			using DictationHostRig rig=Make();
+			FakeObservationPlace place=new FakeObservationPlace(rig);
+			Record(rig,DictationPlaceKind.Treatment);
+			long jobNum=Transcribe(rig);
+			rig.Host.NoteOnChart(new[] { jobNum });
+			Assert.IsFalse(rig.Rig.MakeOutbox(api:"other.example.com").GetOnChart().Contains(jobNum),"Another practice database's job of that number is another one.");
+			rig.Host.Stop();
+			Assert.IsFalse(rig.Host.IsOnChart(jobNum));
+			rig.Host.Start();
+			Assert.IsTrue(rig.Host.IsOnChart(jobNum));
+			rig.Host.ShowMyDictations();
+			rig.Desk.MyDictations!.ActionOpen(rig.Desk.MyDictations.FuncRows(0).Single());
+			if(!rig.Desk.Window.IsClosed) {
+				rig.Desk.Window.Options.FuncAddLines();
+			}
+			IChartLine chartLine=place.Exam.ListLines.First(x => x.KindText=="Plan");
+			Assert.IsFalse(chartLine.IsTicked);
+			Assert.IsTrue(chartLine.ListMarks.Any(x => x.StartsWith("Some of this dictation was added before",StringComparison.Ordinal)));
+			Assert.IsFalse(Directory.GetFiles(rig.Rig.FolderOutbox).Any(x => File.ReadAllText(x).Contains("fourteen")));
+			rig.Host.ExamsDone(new[] { jobNum });
+			Assert.AreEqual("Accepted",Job(rig,jobNum).State);
+			Assert.AreEqual(0,rig.Rig.MakeOutbox().GetOnChart().Count);
+		}
+		#endregion Of which day, and what is on the chart of it
 
 		#region Without lines
 		[TestMethod]

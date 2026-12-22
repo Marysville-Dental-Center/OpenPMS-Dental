@@ -116,6 +116,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 				catch(InvalidDataException) {
 					Faults|=OrderDraftFault.Shape;
 				}
+				item.Quotes=listQuotes;
 				item.WordsQuoted=string.Join(". ",listQuotes.OrderBy(x => x.Start).Select(x => _reading.GetShown(x)).Distinct(StringComparer.Ordinal));
 				item.Faults=Faults;
 				return item;
@@ -226,7 +227,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 				if(listLeftOut.Count<_maxCodes && IsPrescription(sentence)
 					&& !listListed.Exists(x => x.Contains(sentence,StringComparison.OrdinalIgnoreCase) || sentence.Contains(x,StringComparison.OrdinalIgnoreCase)))
 				{
-					listLeftOut.Add(new OrderDraftItem { Kind=OrderKind.Prescription,Text=sentence,WordsQuoted=sentence,IsVerified=true });
+					listLeftOut.Add(new OrderDraftItem { Kind=OrderKind.Prescription,Text=sentence,WordsQuoted=sentence,Quotes=new[] { new DictationQuote(start,length) },IsVerified=true });
 				}
 			}
 			return listLeftOut;

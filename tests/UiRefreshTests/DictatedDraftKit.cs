@@ -49,9 +49,25 @@ namespace UiRefreshTests {
 			return jsonObject;
 		}
 
-		public static DictationListResult Treatment(long patNum,string said,JsonObject[] arrayItems,string[]? arrayQuestions=null,JsonObject[]? arraySentences=null,long procNum=0,long jobNum=0) {
+		public static JsonObject Sentence(string said,string text,string quote) {
+			return new JsonObject { ["Text"]=text,["Quotes"]=new JsonArray(Quote(said,quote)),["Verified"]=true };
+		}
+
+		///<summary>A dictation in which each item is said in a sentence of its own (Item, its quote), and then what the note's sentences rest on.</summary>
+		public static DictationListResult Said(long patNum,(string Said,Func<string,JsonObject> FuncItem)[] arrayItems,string[]? arrayQuestions=null,(string Text,string Said)[]? arraySentences=null,
+			long jobNum=0)
+		{
+			string said=string.Join(". ",arrayItems.Select(x => x.Said).Concat((arraySentences??Array.Empty<(string,string)>()).Select(x => x.Item2)
+				.Where(x => !arrayItems.Any(y => y.Said==x))))+".";
+			return Treatment(patNum,said,arrayItems.Select(x => x.FuncItem(said)).ToArray(),arrayQuestions,arraySentences?.Select(x => Sentence(said,x.Text,x.Said)).ToArray(),jobNum:jobNum);
+		}
+
+		///<summary>dateDictated: today when it is not given.</summary>
+		public static DictationListResult Treatment(long patNum,string said,JsonObject[] arrayItems,string[]? arrayQuestions=null,JsonObject[]? arraySentences=null,long procNum=0,long jobNum=0,
+			DateTime? dateDictated=null)
+		{
 			return Read(new DictationTarget(DictationPlaceKind.Treatment,patNum,procNum),said,new JsonObject { ["Items"]=new JsonArray(arrayItems),["Note"]=null,
-				["Sentences"]=new JsonArray(arraySentences??Array.Empty<JsonObject>()),["Questions"]=Texts(arrayQuestions) },jobNum);
+				["Sentences"]=new JsonArray(arraySentences??Array.Empty<JsonObject>()),["Questions"]=Texts(arrayQuestions) },jobNum,dateDictated);
 		}
 
 		public static DictationListResult Steps(long patNum,string said,JsonObject[] arraySteps,string[]? arrayQuestions=null,long jobNum=0) {
@@ -63,23 +79,29 @@ namespace UiRefreshTests {
 		}
 
 		public static DictationListResult Lab(long patNum,string said,string restoration,string tooth,string material,string shade,string? due,string instructions,params string[] arrayQuestions) {
+			return LabOf(null,patNum,said,restoration,tooth,material,shade,due,instructions,arrayQuestions);
+		}
+
+		public static DictationListResult LabOf(DateTime? dateDictated,long patNum,string said,string restoration,string tooth,string material,string shade,string? due,string instructions,
+			params string[] arrayQuestions)
+		{
 			JsonObject jsonObject=new JsonObject { ["Restoration"]=restoration,["Teeth"]=new JsonArray(tooth),["Material"]=material,["Shade"]=shade,["DueDate"]=due,["Instructions"]=instructions,
 				["Questions"]=Texts(arrayQuestions) };
 			AddQuote(jsonObject,said,said);
-			return Read(new DictationTarget(DictationPlaceKind.LabCase,patNum,0),said,jsonObject,0);
+			return Read(new DictationTarget(DictationPlaceKind.LabCase,patNum,0),said,jsonObject,0,dateDictated);
 		}
 
 		private static JsonArray Texts(string[]? arrayTexts) {
 			return new JsonArray((arrayTexts??Array.Empty<string>()).Select(x => (JsonNode)x!).ToArray());
 		}
 
-		private static DictationListResult Read(DictationTarget dictationTarget,string said,JsonObject content,long jobNum) {
+		private static DictationListResult Read(DictationTarget dictationTarget,string said,JsonObject content,long jobNum,DateTime? dateDictated=null) {
 			DictationDraftRequest dictationDraftRequest=DictationDraftRequest.ForList(dictationTarget);
 			SpeechDraft speechDraft=new SpeechDraft { Kind=dictationDraftRequest.Kind,Content=JsonSerializer.SerializeToElement(content),Model="example-model" };
 			bool isTreatment=dictationTarget.Kind==DictationPlaceKind.Treatment;
 			return new DictationListResult(dictationTarget,jobNum!=0 ? jobNum : ++_jobNumLast,speechDraft.Kind,
 				isTreatment ? DictationDraftReader.ReadTreatment(speechDraft,dictationDraftRequest,said) : null,
-				isTreatment ? null : DictationDraftReader.ReadOrders(speechDraft,dictationDraftRequest,said),said);
+				isTreatment ? null : DictationDraftReader.ReadOrders(speechDraft,dictationDraftRequest,said),said,dateDictated:dateDictated);
 		}
 
 		///<summary>As the host does once the draft is there.</summary>

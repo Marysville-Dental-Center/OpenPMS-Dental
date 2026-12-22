@@ -45,7 +45,8 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   list for you to check. It needs an OpenPMS API that serves live phrases ([SCRIBE-2b](../port-notes/SCRIBE-2b.md)).
 - **Dictate treatment** ([how-to](../how-to/dictate-treatment.md)): **Dictate** > **Treatment** on the Chart's Dictation tab, or a worn microphone's **Treatment** button. Say what you plan and what you did; each
   becomes a line that says what it will do: plan it, set the planned procedure complete with its fee, or record existing work that is not billed. Correct the lines, tick what is right, and press **Add to
-  Chart**: nothing is planned, completed or billed before. Working lengths of a root canal become lines for the visit's note. It needs drafts turned on and an OpenPMS API that makes
+  Chart**: nothing is planned, completed or billed before. A completed line is ticked for you only when your words say plainly that it was done; one dictated on another day waits, names that day and is
+  entered with it; what you said that is in no line is listed. Working lengths of a root canal become lines for the visit's note. It needs drafts turned on and an OpenPMS API that makes
   them ([SCRIBE-4b](../port-notes/SCRIBE-4b.md)).
 - **Dictate next steps, a lab case or medical history** ([how-to](../how-to/dictate-next-steps.md)): each becomes a line with **Open**, which opens the planned appointment, the task, the
   referral, Edit Lab Case or Medical with your words filled in or beside it; you check and save that window as always. Edit Lab Case and Medical have **Dictate** of their own. Allergies, medications

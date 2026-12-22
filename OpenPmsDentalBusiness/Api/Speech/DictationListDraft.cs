@@ -162,10 +162,11 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			State=DictationDraftState.Making;
 			SpeechJob speechJob=_dictationJobFlow.Job!;
 			DictationTarget dictationTarget=_dictationJobFlow.Target;
+			DateTime dateDictated=_dictationJobFlow.DateDictated;
 			CancellationTokenSource cancellationTokenSource=new CancellationTokenSource();
 			_cancellationTokenSource=cancellationTokenSource;
 			_options.ActionBackground(() => {
-				DictationListResult? result=Make(speechJob,dictationTarget,cancellationTokenSource.Token,out DictationDraftProblem? dictationDraftProblem);
+				DictationListResult? result=Make(speechJob,dictationTarget,dateDictated,cancellationTokenSource.Token,out DictationDraftProblem? dictationDraftProblem);
 				_options.ActionInvoke(() => {
 					if(!ReferenceEquals(_cancellationTokenSource,cancellationTokenSource)) {
 						return;//nobody waits for it any more
@@ -184,7 +185,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		}
 
 		///<summary>In the background: the request from the practice's lists, the draft the job already has or a new one, and what it says.</summary>
-		private DictationListResult? Make(SpeechJob speechJob,DictationTarget dictationTarget,CancellationToken cancellationToken,out DictationDraftProblem? dictationDraftProblem) {
+		private DictationListResult? Make(SpeechJob speechJob,DictationTarget dictationTarget,DateTime dateDictated,CancellationToken cancellationToken,out DictationDraftProblem? dictationDraftProblem) {
 			dictationDraftProblem=null;
 			try {
 				DictationDraftRequest dictationDraftRequest=_options.FuncRequest(dictationTarget);
@@ -192,7 +193,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 				SpeechDraft? speechDraftBefore=speechJob.Drafts?.FirstOrDefault(x => x!=null && x.Kind==dictationDraftRequest.Kind);
 				if(speechDraftBefore!=null) {
 					try {
-						result=Read(speechJob,dictationTarget,dictationDraftRequest,speechDraftBefore);
+						result=Read(speechJob,dictationTarget,dateDictated,dictationDraftRequest,speechDraftBefore);
 					}
 					catch(InvalidDataException ex) {
 						Log(speechJob,"the draft on the job was not used: "+ex.Message);
@@ -200,7 +201,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 				}
 				if(result==null || result.IsEmpty) {
 					cancellationToken.ThrowIfCancellationRequested();
-					result=Read(speechJob,dictationTarget,dictationDraftRequest,_options.Client.CreateDraft(speechJob.JobNum,dictationDraftRequest,cancellationToken));
+					result=Read(speechJob,dictationTarget,dateDictated,dictationDraftRequest,_options.Client.CreateDraft(speechJob.JobNum,dictationDraftRequest,cancellationToken));
 				}
 				if(!result.IsEmpty) {
 					return result;
@@ -226,14 +227,13 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			return null;
 		}
 
-		private static DictationListResult Read(SpeechJob speechJob,DictationTarget dictationTarget,DictationDraftRequest dictationDraftRequest,SpeechDraft speechDraft) {
+		private static DictationListResult Read(SpeechJob speechJob,DictationTarget dictationTarget,DateTime dateDictated,DictationDraftRequest dictationDraftRequest,SpeechDraft speechDraft) {
 			string transcript=speechJob.Transcript??"";
 			bool isTreatment=dictationTarget.Kind==DictationPlaceKind.Treatment;
 			return new DictationListResult(dictationTarget,speechJob.JobNum,speechDraft.Kind,
 				isTreatment ? DictationDraftReader.ReadTreatment(speechDraft,dictationDraftRequest,transcript) : null,
 				isTreatment ? null : DictationDraftReader.ReadOrders(speechDraft,dictationDraftRequest,transcript),
-				DictationInsertion.Clean(transcript).Trim(),dictationDraftRequest.TreatmentLists?.GetLeftOutText()??"",
-				speechJob.DateTimeCreated.Year<1880 ? (DateTime?)null : speechJob.DateTimeCreated.LocalDateTime.Date);
+				DictationInsertion.Clean(transcript).Trim(),dictationDraftRequest.TreatmentLists?.GetLeftOutText()??"",dateDictated);
 		}
 
 		private void Log(SpeechJob speechJob,string text) {

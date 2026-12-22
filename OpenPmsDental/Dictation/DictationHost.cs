@@ -277,6 +277,7 @@ namespace OpenPmsDental {
 			_dictNames.Clear();
 			_dictWheres.Clear();
 			_hashSetAccepted.Clear();
+			_hashSetOnChart.Clear();
 			_dictDraftKinds.Clear();
 			_dictationDraftChoice=new DictationDraftChoice();
 			_listDevices=new List<SpeechDevice>();
@@ -495,6 +496,7 @@ namespace OpenPmsDental {
 			public List<SpeechJob>? Jobs;
 			public List<DictationUnsent> Unsent=new List<DictationUnsent>();
 			public HashSet<long> Accepts=new HashSet<long>();
+			public HashSet<long> OnChart=new HashSet<long>();
 		}
 
 		///<summary>The recordings never sent are offered once their first list is there.</summary>
@@ -521,7 +523,7 @@ namespace OpenPmsDental {
 			SpeechClient speechClient=_speechClient!;
 			_dateTimeJobsRead=_parts.TimeProvider.GetUtcNow();
 			InBackground(() => new JobsRead { Jobs=TryRead("the dictations",() => speechClient.ListJobs(isBackground:!isUsersOwn)),Unsent=dictationOutbox.GetUnsent(),
-				Accepts=GetJobsLeftOut(dictationOutbox,visitOutbox) },jobsRead =>
+				Accepts=GetJobsLeftOut(dictationOutbox,visitOutbox),OnChart=dictationOutbox.GetOnChart() },jobsRead =>
 			{
 				_isReadingJobs=false;
 				if(jobsRead!=null) {
@@ -548,6 +550,7 @@ namespace OpenPmsDental {
 			_listJobs=jobsRead.Jobs?.Where(x => x.Kind!=SpeechClient.KindDocument).ToList()??_listJobs;//SCRIBE-7: a document is reviewed in its own window alone
 			_listUnsent=jobsRead.Unsent;
 			_hashSetAccepted.UnionWith(jobsRead.Accepts);
+			_hashSetOnChart.UnionWith(jobsRead.OnChart);
 			ShowCount();
 			_desk.RefreshMyDictations();
 			if(!_isUnsentOffered) {

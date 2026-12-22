@@ -59,6 +59,8 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public bool IsVerified { get; internal set; }
 		///<summary>The dictation's own words it rests on, not the draft's.</summary>
 		public string WordsQuoted { get; internal set; }="";
+		///<summary>Their places in the dictation as it is shown.</summary>
+		public IReadOnlyList<DictationQuote> Quotes { get; internal set; }=Array.Empty<DictationQuote>();
 		public OrderDraftFault Faults { get; internal set; }
 
 		///<summary>What was said is never written out by accident.</summary>

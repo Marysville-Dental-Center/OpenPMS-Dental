@@ -207,6 +207,30 @@ namespace UiRefreshTests {
 					x.Add(DictatedDraftKit.Treatment(_patNum,said,new[] { DictatedDraftKit.Item(said,"CompletedTreatment","Completed the root canal on three","D3330","3"),
 						DictatedDraftKit.Item(said,"PlannedTreatment","Plan a crown on fourteen","D2740","15") }),Patients.GetPat(_patNum).PriProv);
 				},""),
+				("treatment-another-day",x => {//and what the draft left out
+					const string said="Completed the root canal on three. Plan a crown on fifteen. She is allergic to latex. She tolerated it well.";
+					x.Add(DictatedDraftKit.Treatment(_patNum,said,new[] { DictatedDraftKit.Item(said,"CompletedTreatment","Completed the root canal on three","D3330","3"),
+						DictatedDraftKit.Item(said,"PlannedTreatment","Plan a crown on fifteen","D2740","15") },null,new[] { Sentence(said,"Tolerated well.","She tolerated it well") },
+						dateDictated:DateTime.Today.AddDays(-1)),Patients.GetPat(_patNum).PriProv);
+					x.Tick("3");
+					Select(x,"Set complete","3");
+				},""),
+				("treatment-another-day-date",x => {
+					const string said="Completed the root canal on three.";
+					x.Add(DictatedDraftKit.Treatment(_patNum,said,new[] { DictatedDraftKit.Item(said,"CompletedTreatment","Completed the root canal on three","D3330","3") },
+						dateDictated:DateTime.Today.AddDays(-1)),Patients.GetPat(_patNum).PriProv);
+					Select(x,"Set complete","3");
+				},"butMore"),
+				("treatment-not-read",x => {
+					const string said="Plan a crown on fifteen. She is allergic to latex.";
+					x.Add(DictatedDraftKit.Treatment(_patNum,said,new[] { DictatedDraftKit.Item(said,"PlannedTreatment","Plan a crown on fifteen","D2740","15") }),Patients.GetPat(_patNum).PriProv);
+					Select(x,"Not read","");
+				},""),
+				("treatment-words",x => {
+					const string said="Root canal on three. Completed tooth nineteen.";
+					x.Add(DictatedDraftKit.Treatment(_patNum,said,new[] { DictatedDraftKit.Item(said,"CompletedTreatment","Root canal on three","D3330","3"),
+						DictatedDraftKit.Item(said,"CompletedTreatment","Completed tooth nineteen","D2392","19","MO") }),Patients.GetPat(_patNum).PriProv);
+				},""),
 				("measurements-live",x => {
 					x.Start();
 					x.Say("crown on fourteen","tooth thirty","MB twenty-one and a half, reference MB cusp, size 25");

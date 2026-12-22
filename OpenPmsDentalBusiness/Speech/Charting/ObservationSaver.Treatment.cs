@@ -18,6 +18,8 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 		public long ClinicNum { get; internal set; }
 		///<summary>0 for a line without a procedure.</summary>
 		public long ProcNum { get; internal set; }
+		///<summary>The dictation it comes from, 0 for one said live.</summary>
+		public long JobNum { get; internal set; }
 
 		public override string ToString() {
 			return nameof(ObservationNoteLine);
@@ -94,14 +96,22 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 					error=Lans.g("Dictation","The planned procedure was completed, changed or deleted meanwhile. Look at this line again.");
 					return false;
 				}
+				//Dictated on another day it is completed with that day, by the Chart's rules for a typed date, and by the one it has for today: not with an appointment after it.
+				DateTime date=item.DateOther??_date;
+				Appointment? appointment=item.DateOther==null || procedure.AptNum==0 ? null : Appointments.GetOneApt(procedure.AptNum);
+				if(appointment!=null && appointment.AptDateTime.Date>date.Date) {
+					error=Lans.g("Dictation","Not allowed: the planned procedure is on the appointment of")+" "+appointment.AptDateTime.ToShortDateString()+", "
+						+Lans.g("Dictation","after the day it was dictated. Choose today's date in More, Date, if it was done then.");
+					return false;
+				}
 				//With the procedures before it in this list, as the Chart has read it again after each.
 				patientData.ListClaimProcHists=ClaimProcs.GetPatientData(patientData.PatNum,patientData.ListBenefits,patientData.ListPatPlans,patientData.ListInsPlans,
 					patientData.ListInsSubs);
-				if(!ProcStatusChange.CanChange(patientData,ProcStat.C,procedure.ProcNum,procCode,procedure.CodeNum,_date,isCheckDb:true,isSilent:false,reasonUi)) {
+				if(!ProcStatusChange.CanChange(patientData,ProcStat.C,procedure.ProcNum,procCode,procedure.CodeNum,date,isCheckDb:true,isSilent:false,reasonUi)) {
 					error=reasonUi.ListReasons.LastOrDefault()??Lans.g("Dictation","It could not be saved. Try again.");
 					return false;
 				}
-				ProcStatusChange.Change(patientData,new List<long> { procedure.ProcNum },ProcStat.C,_date,reasonUi,_provNum);
+				ProcStatusChange.Change(patientData,new List<long> { procedure.ProcNum },ProcStat.C,date,reasonUi,_provNum);
 				result.ListWarningTexts.AddRange(reasonUi.ListReasons.Select(x => GetPlace(item)+": "+x));
 			}
 			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
@@ -120,7 +130,8 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 		private static bool IsAsMatched(Procedure procedure,Procedure procedureMatched) {
 			return (procedure.ProcStatus==ProcStat.TP || procedure.ProcStatus==ProcStat.TPi) && procedure.ProcStatus==procedureMatched.ProcStatus
 				&& procedure.CodeNum==procedureMatched.CodeNum && (procedure.ToothNum??"")==(procedureMatched.ToothNum??"") && (procedure.Surf??"")==(procedureMatched.Surf??"")
-				&& (procedure.ToothRange??"")==(procedureMatched.ToothRange??"") && procedure.AptNum==procedureMatched.AptNum;
+				&& (procedure.ToothRange??"")==(procedureMatched.ToothRange??"") && procedure.AptNum==procedureMatched.AptNum
+				&& procedure.ProcFeeTotal==procedureMatched.ProcFeeTotal;//what the line and the button said is charged
 		}
 
 		private static bool IsComplete(long procNum) {
@@ -138,7 +149,7 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 			if(line=="") {
 				return;
 			}
-			ObservationNoteLine observationNoteLine=new ObservationNoteLine { Text=line,ProcNum=procNum,DateVisit=_date };
+			ObservationNoteLine observationNoteLine=new ObservationNoteLine { Text=line,ProcNum=procNum,DateVisit=item.DateOther??_date,JobNum=item.JobNum };
 			Procedure? procedure=null;
 			ODException.SwallowAnyException(() => procedure=procNum==0 ? null : Procedures.GetOneProc(procNum,false));
 			if(procedure!=null) {

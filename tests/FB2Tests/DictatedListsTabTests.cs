@@ -9,7 +9,6 @@ using System.Drawing;
 using System.Globalization;
 using System.Linq;
 using System.Reflection;
-using System.Reflection;
 using System.Windows.Forms;
 using CodeBase;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -22,11 +21,11 @@ using UnitTestsCore;
 
 namespace FB2Tests {
 	[TestClass]
-	public class DictatedListsTabTests {
+	public partial class DictatedListsTabTests {
 		private const string CROWN=DictatedTreatmentDbTests.CROWN;
 		private const string FILLING=DictatedTreatmentDbTests.FILLING_TWO;
 		private const string MOUTH=DictatedTreatmentDbTests.MOUTH;
-		private const string SAID="Crown on fourteen planned. Filling on three completed. All of the mouth done. Follow up later.";
+
 		private static long _provNum;
 
 		[TestInitialize]
@@ -63,12 +62,14 @@ namespace FB2Tests {
 			DictatedTreatmentDbTests.SaveAll(observationItems,_provNum);
 		}
 
-		private static System.Text.Json.Nodes.JsonObject Planned(string procCode,string teeth="",string surfaces="",string note="") {
-			return DictatedDraftKit.Item(SAID,"PlannedTreatment","Crown on fourteen planned",procCode,teeth,surfaces,note:note);
+		private static (string,Func<string,System.Text.Json.Nodes.JsonObject>) Planned(string procCode,string teeth="",string surfaces="",string note="") {
+			string words="Planned on "+teeth+(note=="" ? "" : ", "+note);
+			return (words,x => DictatedDraftKit.Item(x,"PlannedTreatment",words,procCode,teeth,surfaces,note:note));
 		}
 
-		private static System.Text.Json.Nodes.JsonObject Completed(string procCode,string teeth="",string surfaces="",string note="") {
-			return DictatedDraftKit.Item(SAID,"CompletedTreatment","Filling on three completed",procCode,teeth,surfaces,note:note);
+		private static (string,Func<string,System.Text.Json.Nodes.JsonObject>) Completed(string procCode,string teeth="",string surfaces="",string note="") {
+			string words=DictatedTreatmentDbTests.SayCompleted(procCode,teeth,surfaces)+(note=="" ? "" : ", "+note);
+			return (words,x => DictatedDraftKit.Item(x,"CompletedTreatment",words,procCode,teeth,surfaces,note:note));
 		}
 
 		private static string Statuses(long patNum) {
@@ -104,7 +105,7 @@ namespace FB2Tests {
 				DictatedExamDbTests.RunChart(patNumTab,controlChart => {
 					using ObservationStage stage=new ObservationStage(controlChart);
 					stage.Open();
-					stage.Add(DictatedDraftKit.Treatment(patNumTab,SAID,new[] { Planned(CROWN,"14"),Completed(FILLING,"3","MO"),Completed(MOUTH) }),provNum);
+					stage.Add(DictatedDraftKit.Said(patNumTab,new[] { Planned(CROWN,"14"),Completed(FILLING,"3","MO"),Completed(MOUTH) }),provNum);
 					Assert.IsTrue(stage.Lines.All(x => x.IsTicked));
 					stage.Click("butAdd");
 					Assert.AreEqual("",string.Join("/",stage.ListMessages));
@@ -119,7 +120,7 @@ namespace FB2Tests {
 		public void WhatWillBeCharged_IsShownBefore_AndOnlyWhatIsTickedIsDone() {
 			long patNum=Run((stage,patNumRun) => {
 				CultureInfo.CurrentCulture=new CultureInfo("en-US",false);
-				stage.Add(DictatedDraftKit.Treatment(patNumRun,SAID,new[] { Planned(CROWN,"14"),Completed(FILLING,"3","MO"),Completed(MOUTH),Completed(CROWN,"30") },
+				stage.Add(DictatedDraftKit.Said(patNumRun,new[] { Planned(CROWN,"14"),Completed(FILLING,"3","MO"),Completed(MOUTH),Completed(CROWN,"30") },
 					new[] { "Which visit first?" }),_provNum);
 				string before=Statuses(patNumRun);
 				Assert.AreEqual(FILLING+" TP; "+MOUTH+" TP",before,"Nothing before Add to Chart.");
@@ -147,7 +148,7 @@ namespace FB2Tests {
 				("DELETE FROM procedurelog","") })
 			{
 				long patNum=Run((stage,patNumRun) => {
-					stage.Add(DictatedDraftKit.Treatment(patNumRun,SAID,new[] { Completed(FILLING,"3","MO") }),_provNum);
+					stage.Add(DictatedDraftKit.Said(patNumRun,new[] { Completed(FILLING,"3","MO") }),_provNum);
 					Assert.IsTrue(stage.Lines.Single().IsTicked);
 					Fb2Db.Execute(sql+" WHERE PatNum="+patNumRun);
 					stage.Click("butAdd");
@@ -163,7 +164,7 @@ namespace FB2Tests {
 			long patNumOther=0;
 			long patNum=Run((stage,patNumRun) => {
 				patNumOther=DictatedTreatmentDbTests.NewPatient(_provNum);
-				stage.Add(DictatedDraftKit.Treatment(patNumRun,SAID,new[] { Completed(FILLING,"3","MO"),Planned(CROWN,"14") }),_provNum);
+				stage.Add(DictatedDraftKit.Said(patNumRun,new[] { Completed(FILLING,"3","MO"),Planned(CROWN,"14") }),_provNum);
 				stage.Chart.ModuleSelected(patNumOther);
 				Assert.AreEqual(0,stage.Lines.Count,"Another patient's chart shows none of it.");
 				stage.Click("butAdd");
@@ -171,7 +172,7 @@ namespace FB2Tests {
 				Assert.AreEqual(2,stage.Lines.Count);
 				stage.Click("butAdd");
 				stage.Click("butAdd");
-				stage.Add(DictatedDraftKit.Treatment(patNumRun,SAID,new[] { Planned(CROWN,"15") }),_provNum);
+				stage.Add(DictatedDraftKit.Said(patNumRun,new[] { Planned(CROWN,"15") }),_provNum);
 				stage.Host.Stop();
 				Assert.AreEqual(0L,stage.Chart.Observations_PatNumPending);
 			},patNumRun => Plan(patNumRun,(FILLING,"3","MO")));
@@ -183,13 +184,13 @@ namespace FB2Tests {
 		[TestMethod]
 		public void WhatWasSaid_GoesIntoTheNoteOfItsVisit() {
 			long patNum=Run((stage,patNumRun) => {
-				stage.Add(DictatedDraftKit.Treatment(patNumRun,SAID,new[] { Planned(CROWN,"14",note:"shade A2"),Completed(MOUTH,note:"tolerated well") },null,new[] {
-					Sentence("Crown planned, shade A2.","Crown on fourteen planned"),Sentence("Follow up later.","Follow up later") }),_provNum);
+				stage.Add(DictatedDraftKit.Said(patNumRun,new[] { Planned(CROWN,"14",note:"shade A2"),Completed(MOUTH,note:"tolerated well") },null,new[] {
+					("Crown planned, shade A2.","Planned on 14, shade A2"),("Follow up later.","Follow up later") }),_provNum);
 				Assert.AreEqual("Follow up later.",stage.Lines.Single(x => x.KindText=="For the note").DescriptionText,"What a line says already is not offered again.");
 				stage.Tick("Mouth");
 				stage.Click("butAdd");
 				Assert.AreEqual("",string.Join("/",stage.ListMessages));
-				Assert.AreEqual(0,stage.Lines.Count);
+				Assert.AreEqual(0,stage.Lines.Count,string.Join("; ",stage.Lines.Select(x => x.KindText+" "+x.IsTicked+" "+x.PlaceText+" "+x.DescriptionText+" "+x.WordsText+" "+string.Join("/",x.ListMarks))));
 			},patNumRun => {
 				Plan(patNumRun,(MOUTH,"",""));
 				Appointment appointment=AppointmentT.CreateAppointment(patNumRun,DateTime.Today.AddDays(-3).AddHours(9),1,_provNum);
@@ -199,10 +200,6 @@ namespace FB2Tests {
 			});
 			Assert.AreEqual("Earlier.|"+"Mouth "+MOUTH+", completed: tolerated well",Note(patNum,DateTime.Today.AddDays(-3)));
 			Assert.AreEqual("Today.|"+"#14 "+CROWN+", planned: shade A2|Follow up later.",Note(patNum,DateTime.Today));
-
-			System.Text.Json.Nodes.JsonObject Sentence(string text,string quote) {
-				return new System.Text.Json.Nodes.JsonObject { ["Text"]=text,["Quotes"]=new System.Text.Json.Nodes.JsonArray(DictatedDraftKit.Quote(SAID,quote)),["Verified"]=true };
-			}
 		}
 
 		private static void MakeGroupNote(long patNum,DateTime date,string note) {
@@ -220,7 +217,7 @@ namespace FB2Tests {
 		[TestMethod]
 		public void WhichPlannedProcedure_IsChosenInTheTab() {
 			long patNum=Run((stage,patNumRun) => {
-				stage.Add(DictatedDraftKit.Treatment(patNumRun,SAID,new[] { Completed(FILLING,"3") }),_provNum);
+				stage.Add(DictatedDraftKit.Said(patNumRun,new[] { Completed(FILLING,"3") }),_provNum);
 				Assert.IsFalse(stage.Lines.Single().IsTicked);
 				stage.Select("3");
 				ChartLineChoice chartLineChoice=stage.Tab.LineSelectedNow!.ListChoices.Single(x => x.ListOptions.Count>0);
@@ -246,7 +243,7 @@ namespace FB2Tests {
 				gridTreatPlans.SetAll(false);
 				gridTreatPlans.SetSelected(listTreatPlans.FindIndex(x => x.TreatPlanNum==treatPlanNum),true);
 				stage.Open();
-				stage.Add(DictatedDraftKit.Treatment(patNumRun,SAID,new[] { Planned(CROWN,"14") }),_provNum);
+				stage.Add(DictatedDraftKit.Said(patNumRun,new[] { Planned(CROWN,"14") }),_provNum);
 				stage.Click("butAdd");
 			},patNumRun => {
 				Plan(patNumRun,(FILLING,"3","MO"));
@@ -502,7 +499,7 @@ namespace FB2Tests {
 				stage.Chart.FuncShowOrderWindow=form => Show(form,() => {
 					OpenPmsDental.UI.TabControl tabControl=(OpenPmsDental.UI.TabControl)Find(form,"tabControlFormMedical");
 					OpenPmsDental.UI.GridOD gridDictated=tabControl.SelectedTab.Controls.OfType<OpenPmsDental.UI.GridOD>().Single(x => x.Name.StartsWith("gridDictated",StringComparison.Ordinal));
-					listShown.Add(tabControl.SelectedTab.Name+": "+string.Join(";",gridDictated.ListGridRows.Select(x => x.Cells[0].Text+" "+x.Note.Replace("\r\n","|"))));
+					listShown.Add(tabControl.SelectedTab.Name+": "+string.Join(" ",gridDictated.ListGridRows.Select(x => x.Cells[0].Text.Replace("\r\n","|"))));
 					if(isToSave) {
 						((RadioButton)Find(form,"radioMedsDocumentedYes")).Checked=false;//it asks for a practice's imported EHR codes
 						Press(form,"butSave");

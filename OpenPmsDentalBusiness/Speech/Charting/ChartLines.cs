@@ -123,6 +123,12 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 				return 0;
 			}
 		}
+		///<summary>The day it is entered with when that is not today: the day it was dictated, or that of its appointment; null for today.</summary>
+		DateTime? DateEntered {
+			get {
+				return null;
+			}
+		}
 		///<summary>Add to Chart plans it.</summary>
 		bool IsPlan {
 			get {
@@ -183,9 +189,16 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 		bool HasPending { get; }
 		///<summary>The recordings its lines came from: they stay in Dictations while a line waits.</summary>
 		IReadOnlyList<long> ListJobNums { get; }
+		///<summary>Those a ticked line came from: something of them is on the chart after Add to Chart.</summary>
+		IReadOnlyList<long> ListJobNumsTicked {
+			get {
+				return Array.Empty<long>();
+			}
+		}
 		///<summary>The recordings whose every line is dealt with, once: their jobs can be closed.</summary>
 		List<long> TakeJobsDone();
-		///<summary>The provider who spoke gets every entry; date is the day they are added. Each line is one action of the Chart's own; one that fails stays.</summary>
+		///<summary>The provider who spoke gets every entry; date is the day they are added, and a line dictated on another day is entered with that one. Each line is one action of the
+		///Chart's own; one that fails stays.</summary>
 		ChartLinesSaved Save(long provNum,DateTime date);
 		///<summary>Throw Away.</summary>
 		void Clear();

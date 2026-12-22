@@ -1,6 +1,7 @@
 // Dictated treatment in the list of what was said (SCRIBE-4; docs/specs/scribing.md, 7.1; docs/specs/scribe-structured-entry.md, section 6): the items of a draft beside the
 // observations, with the program's checks. A completed procedure is a charge and a claim: an item said to be done completes only a planned procedure of this patient that it
-// matches, or that a person picked; one that matches none is existing work, never a billed procedure. What fails a check is marked, never dropped, and not ticked.
+// matches, or that a person picked; one that matches none is existing work, never a billed procedure. What fails a check is marked, never dropped, and not ticked. Once it was a
+// question which planned procedure was meant, only a person answers it; and a completed line ticks itself only when its own words say plainly that this was done.
 // What was said is patient data: never in a log or an exception.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
@@ -8,6 +9,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using CodeBase;
 using OpenPmsDentalBusiness.Api.Speech;
 using OpenPmsDentalBusiness.Speech.Readers;
 
@@ -26,8 +28,6 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 	public sealed partial class ObservationItem {
 		///<summary>As it was drafted, with its quotes; null for what was read by the program's own readers. An item split by teeth has its draft in each.</summary>
 		public TreatmentDraftItem? Draft { get; internal set; }
-		///<summary>The dictation it comes from.</summary>
-		public long JobNum { get; internal set; }
 		///<summary>Of a code of a tooth range, or of a quadrant or arch that takes teeth too: as the database has them. Before a code is chosen, the teeth said when they are several.</summary>
 		public IReadOnlyList<string> ListTeeth { get; internal set; }=Array.Empty<string>();
 		public int Units { get; internal set; }=1;
@@ -44,6 +44,10 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 		public Procedure? ProcedurePlanned { get; internal set; }
 		///<summary>The patient's planned procedures to choose from (SetPlanned), for the marks SeveralPlanned, OtherPlanned and NotPlanned.</summary>
 		public IReadOnlyList<Procedure> ListCandidates { get; internal set; }=Array.Empty<Procedure>();
+		///<summary>With WordsToCheck: what the words of a completed line do not say, or say otherwise, as sentences for staff.</summary>
+		public IReadOnlyList<string> ListDoubts { get; internal set; }=Array.Empty<string>();
+		///<summary>What its words name.</summary>
+		internal TreatmentSaid? Said;
 
 		///<summary>The teeth and the area as said, or as changed by hand; ToothNum, ListTeeth and Area are these as the code takes them.</summary>
 		internal IReadOnlyList<string> TeethSaid=Array.Empty<string>();
@@ -58,6 +62,16 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 		internal bool IsUntickedByHand;
 		///<summary>ProcNumPlanned when it was ticked or unticked by hand.</summary>
 		internal long ProcNumSeen;
+		///<summary>The planned procedure it was matched with first, 0 for none yet: another one later is a question.</summary>
+		internal long ProcNumMatched;
+		///<summary>Which planned procedure it was has been a question: from then on only a person answers it.</summary>
+		internal bool IsWhichAsked;
+		///<summary>The fee of ProcNumPlanned as it was shown first, or when it was ticked.</summary>
+		internal (long ProcNum,double Fee)? FeeSeen;
+		///<summary>A person said it: what the words say of it does not matter any more.</summary>
+		internal bool IsKindByHand;
+		internal bool IsPlaceByHand;
+		internal bool IsSurfacesByHand;
 
 		///<summary>Of a draft, and treatment or existing work: with a code. A finding and a missing tooth of a draft are as the readers'.</summary>
 		public bool IsDraftedTreatment {
@@ -118,8 +132,19 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 			ListTeeth=listTeeth.Count>1 ? listTeeth : Array.Empty<string>();
 			Area=!IsDraftedTreatment && area.Length==1 && char.IsAsciiDigit(area[0]) ? "" : area;//a finding of a sextant has it in its words only
 			IsOfRange=false;
-			Faults&=~(TreatmentDraftFault.Tooth|TreatmentDraftFault.Area|TreatmentDraftFault.OtherTooth|TreatmentDraftFault.Jaw);
+			Faults&=~(TreatmentDraftFault.Tooth|TreatmentDraftFault.Area|TreatmentDraftFault.OtherTooth|TreatmentDraftFault.OtherArea|TreatmentDraftFault.Jaw);
 			ClearChoice();
+		}
+
+		///<summary>What was done, or where, was corrected by a person: a planned procedure is looked for anew.</summary>
+		internal void ForgetPlanned() {
+			IsWhichAsked=false;
+			ProcNumMatched=0;
+		}
+
+		internal void SetPlaceByHand() {
+			IsPlaceByHand=true;
+			ForgetPlanned();
 		}
 
 		internal void ClearChoice() {
@@ -171,12 +196,14 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 			}
 		}
 
-		///<summary>Puts the items of a draft at the end of the list. jobNum is the dictation's; false, and nothing changes, when it is in the list already or some of it was added to
-		///the chart before. procNumStarted: the planned procedure the dictation was started from, which decides between planned procedures that match equally.</summary>
-		public bool AddDraft(TreatmentDraft treatmentDraft,long jobNum,long procNumStarted=0) {
-			if(_hashSetJobNumsSaved.Contains(jobNum) || !_hashSetJobNums.Add(jobNum)) {
+		///<summary>Puts the items of a draft at the end of the list. jobNum is the dictation's; false, and nothing changes, when it is in the list already. procNumStarted: the planned
+		///procedure the dictation was started from, which decides between planned procedures that match equally. dateSaid: the day it was dictated, null for today. isAddedBefore:
+		///some of this dictation was added to the chart before, so that each line waits for a person; the list knows it by itself of what it saved.</summary>
+		public bool AddDraft(TreatmentDraft treatmentDraft,long jobNum,long procNumStarted=0,DateTime? dateSaid=null,bool isAddedBefore=false) {
+			if(!_hashSetJobNums.Add(jobNum)) {
 				return false;
 			}
+			isAddedBefore|=_hashSetJobNumsSaved.Contains(jobNum);
 			int statementNum=0;
 			foreach(TreatmentDraftItem draftItem in treatmentDraft.Items) {
 				statementNum++;
@@ -190,7 +217,8 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 				}
 				ObservationItem item=new ObservationItem { Id=_idDraftNext,JobNum=jobNum,Draft=draftItem,Kind=kind,Surfaces=draftItem.Surfaces,IsDoneHere=draftItem.IsDoneHere,
 					CodeNum=draftItem.CodeNum,CodeNumDrafted=draftItem.CodeNum,CodeSource=WorkCodeSource.Draft,Units=draftItem.Units,PriorityDefNum=draftItem.PriorityDefNum,
-					PrognosisDefNum=draftItem.PrognosisDefNum,Question=kind==ConditionKind.MissingTooth ? "" : draftItem.Question,ProcNumStarted=procNumStarted };
+					PrognosisDefNum=draftItem.PrognosisDefNum,Question=kind==ConditionKind.MissingTooth ? "" : draftItem.Question,ProcNumStarted=procNumStarted,DateSaid=dateSaid,
+					IsAddedBefore=isAddedBefore,Said=TreatmentSaid.Read(draftItem.WordsQuoted,treatmentDraft.Numbering) };
 				_idDraftNext+=ID_DRAFT_STEP;
 				item.SetDraftPlace(draftItem.ListTeeth,draftItem.Area);
 				item.Faults=draftItem.Faults;
@@ -263,6 +291,11 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 			}
 		}
 
+		///<summary>None of these dictations is in the list any more; one that comes again all the same is taken in, as one of which something is on the chart.</summary>
+		internal void ForgetJobs() {
+			_hashSetJobNums.Clear();
+		}
+
 		private void ClearDrafts() {
 			_hashSetJobNums.Clear();//thrown away: the same dictation can be drafted again, unless some of it is on the chart
 			_listDraftQuestions.Clear();
@@ -270,9 +303,14 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 		}
 
 		private void SetDraftSaved(ObservationItem item) {
-			if(item.Draft!=null) {
+			if(item.JobNum!=0) {
 				_hashSetJobNumsSaved.Add(item.JobNum);
 			}
+		}
+
+		///<summary>Something of this dictation was added to the chart from this list.</summary>
+		internal bool IsJobSaved(long jobNum) {
+			return jobNum!=0 && _hashSetJobNumsSaved.Contains(jobNum);
 		}
 
 		#region By hand
@@ -291,6 +329,7 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 			item.Question="";
 			item.Faults&=~TreatmentDraftFault.Code;
 			item.ClearChoice();
+			item.ForgetPlanned();
 			SplitTeeth(item);
 		}
 
@@ -301,8 +340,10 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 				item.IsDoneHere=conditionKind==ConditionKind.CompletedTreatment || item.Draft!.IsDoneHere;
 			}
 			item.Kind=conditionKind;
+			item.IsKindByHand=true;
 			item.Faults&=~TreatmentDraftFault.Kind;
 			item.ClearChoice();
+			item.ForgetPlanned();
 			if(!item.IsDraftedTreatment) {
 				item.CodeNum=0;
 				item.CodeSource=WorkCodeSource.None;
@@ -325,6 +366,7 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 			}
 			ObservationItem item=EditDraft(id);
 			item.SetDraftPlace(listTeeth.Distinct(StringComparer.Ordinal).ToList(),"");
+			item.SetPlaceByHand();
 			SplitTeeth(item);
 			Check();
 		}
@@ -337,6 +379,7 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 			ObservationItem item=EditDraft(id);
 			bool isTakingTeeth=_conditionCodes.PracticeCodes.GetCode(item.CodeNum)?.AreaAlsoToothRange==true && item.TeethSaid.All(x => IsInArea(x,area));
 			item.SetDraftPlace(isTakingTeeth ? item.TeethSaid : Array.Empty<string>(),area);
+			item.SetPlaceByHand();
 			Check();
 		}
 
@@ -421,6 +464,7 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 			item.ProcNumPlanned=0;
 			item.ProcedurePlanned=null;
 			item.ListCandidates=Array.Empty<Procedure>();
+			item.ListDoubts=Array.Empty<string>();
 			if(item.Kind==ConditionKind.CompletedTreatment) {
 				marks|=FindPlanned(item,enumerableEarlier);
 				if(item.IsSetComplete) {
@@ -630,11 +674,13 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 			if(listExact.Count>1 && listExact.Exists(x => x.ProcNum==item.ProcNumStarted)) {
 				listExact.RemoveAll(x => x.ProcNum!=item.ProcNumStarted);
 			}
-			if(listExact.Count==1 && item.Choice!=CompletedChoice.Lost) {
+			item.IsWhichAsked|=listExact.Count>1 || item.Choice==CompletedChoice.Lost || (item.ProcNumMatched!=0 && !listExact.Exists(x => x.ProcNum==item.ProcNumMatched));
+			if(listExact.Count==1 && !item.IsWhichAsked) {
+				item.ProcNumMatched=listExact[0].ProcNum;
 				TakePlanned(item,listExact[0]);
 				return ObservationMark.None;
 			}
-			if(listExact.Count>0) {
+			if(listExact.Count>0) {//also one alone: another was meant, or could be, before it went
 				item.ListCandidates=listExact;
 				return ObservationMark.SeveralPlanned;
 			}
@@ -667,17 +713,111 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 			if(item.Units!=1 && item.Units!=item.ProcedurePlanned!.UnitQty) {
 				marks|=ObservationMark.UnitsSaid;
 			}
-			DateTime? date=GetDateOfAppointment(item.ProcedurePlanned!);
-			if(date!=null && date!=_chartFacts.DateToday) {
+			Procedure procedure=item.ProcedurePlanned!;
+			DateTime dateEntered=(item.DateOther??_chartFacts.DateToday).Date;
+			DateTime? date=GetDateOfAppointment(procedure);
+			if(date!=null && date!=dateEntered) {
 				marks|=ObservationMark.OtherDate;
 			}
+			if(_chartFacts.ListProcedures.Exists(x => x.ProcStatus==ProcStat.C && x.CodeNum==procedure.CodeNum && x.ProcDate.Date==(date??dateEntered) && IsSamePlace(x,procedure))) {
+				marks|=ObservationMark.CompletedThatDay;
+			}
+			if(item.FeeSeen==null || item.FeeSeen.Value.ProcNum!=procedure.ProcNum) {
+				item.FeeSeen=(procedure.ProcNum,procedure.ProcFeeTotal);
+			}
+			if(item.FeeSeen.Value.Fee!=procedure.ProcFeeTotal) {
+				marks|=ObservationMark.FeeChanged;
+			}
+			if(item.Choice!=CompletedChoice.Planned) {//else a person said that this is what was done
+				item.ListDoubts=GetDoubts(item,procedure);
+				marks|=item.ListDoubts.Count>0 ? ObservationMark.WordsToCheck : ObservationMark.None;
+			}
 			return marks;
+		}
+
+		private static bool IsSamePlace(Procedure procedure,Procedure procedureOther) {
+			return (procedure.ToothNum??"")==(procedureOther.ToothNum??"") && AreSameLetters(procedure.Surf??"",procedureOther.Surf??"")
+				&& SplitRange(procedure.ToothRange).ToHashSet().SetEquals(SplitRange(procedureOther.ToothRange));
+		}
+
+		///<summary>What stands against ticking a charge without a person: its words do not say plainly that it was done, or the reader finds another place, other surfaces or another kind
+		///of work in them. Dictated of this planned procedure (Treatment Done), its place and its kind need not be said.</summary>
+		private List<string> GetDoubts(ObservationItem item,Procedure procedure) {
+			List<string> listDoubts=new List<string>();
+			TreatmentSaid treatmentSaid=item.Said!;
+			bool isStarted=item.ProcNumStarted==procedure.ProcNum;
+			if(!item.IsKindByHand && !item.Draft!.IsSaidDone) {
+				listDoubts.Add(Lans.g("Dictation","The words do not say plainly that it was done: tick it if it was"));
+			}
+			List<string> listTeeth=GetTeeth(procedure);
+			if(!item.IsPlaceByHand && (item.Faults&(TreatmentDraftFault.OtherTooth|TreatmentDraftFault.OtherArea))==0) {
+				List<string> listQuadrants=treatmentSaid.Areas.Where(x => x.Length==2).ToList();
+				if(item.TeethSaid.Count>0 && !treatmentSaid.AreTeethNamed(item.TeethSaid) && (!isStarted || treatmentSaid.Teeth.Count>0)) {
+					listDoubts.Add(Lans.g("Dictation","The words do not name this tooth: check"));
+				}
+				else if(item.TeethSaid.Count==0 && item.Area!="" && !treatmentSaid.IsAreaNamed(item.Area) && !isStarted) {
+					listDoubts.Add(Lans.g("Dictation","The words do not name this area: check"));
+				}
+				else if(listTeeth.Count>0 && listQuadrants.Count>0 && listTeeth.Exists(x => !listQuadrants.Contains(Tooth.GetQuadrant(x)))) {
+					listDoubts.Add(Lans.g("Dictation","The words name another area: check"));
+				}
+				else if(listTeeth.Count==0 && string.IsNullOrEmpty(procedure.Surf) && treatmentSaid.Teeth.Count>0) {
+					listDoubts.Add(Lans.g("Dictation","The words name a tooth, and the planned procedure has none: check"));
+				}
+			}
+			ProcedureCode? procedureCode=_conditionCodes.PracticeCodes.GetCode(procedure.CodeNum);
+			if(!item.IsSurfacesByHand && (item.Faults&TreatmentDraftFault.OtherSurfaces)==0 && procedureCode?.TreatArea==TreatmentArea.Surf && !treatmentSaid.AreSurfacesNamed(item.Surfaces) && (!isStarted || treatmentSaid.Surfaces.Count>0)) {
+				listDoubts.Add(Lans.g("Dictation","The words do not name these surfaces, or others too: check"));
+			}
+			if(item.CodeSource!=WorkCodeSource.Picked && procedureCode!=null) {
+				listDoubts.AddRange(GetDoubtsOfWork(item,procedure,procedureCode,isStarted));
+			}
+			return listDoubts;
+		}
+
+		private IEnumerable<string> GetDoubtsOfWork(ObservationItem item,Procedure procedure,ProcedureCode procedureCode,bool isStarted) {
+			TreatmentSaid treatmentSaid=item.Said!;
+			bool isWork=treatmentSaid.Works.Any(x => ConditionCodes.IsOfWork(procedureCode,x)!=false);
+			bool isExtraction=procedureCode.PaintType==ToothPaintingType.Extraction;
+			if((treatmentSaid.Works.Count>0 && !isWork && !(isExtraction && treatmentSaid.IsExtraction))
+				|| (treatmentSaid.IsExtraction && !isExtraction && !isWork && procedureCode.PaintType!=ToothPaintingType.None))
+			{
+				yield return Lans.g("Dictation","The words name other work than this code: check");
+				yield break;
+			}
+			if(isExtraction && !treatmentSaid.IsExtraction && !isStarted) {
+				yield return Lans.g("Dictation","The words do not say that it was extracted: check");
+				yield break;
+			}
+			if(treatmentSaid.Works.Count+(treatmentSaid.IsExtraction ? 1 : 0)>1 && treatmentSaid.Teeth.Count>1) {
+				yield return Lans.g("Dictation","The words name several treatments and teeth: check which is of which");
+				yield break;
+			}
+			if(treatmentSaid.Works.Count==0 && !treatmentSaid.IsExtraction && !isStarted
+				&& _chartFacts.ListProceduresPlanned.Exists(x => x.ProcNum!=procedure.ProcNum && x.ProcStatus==ProcStat.TP && x.CodeNum!=procedure.CodeNum && IsOfPlaceSaid(x,item,procedureCode)))
+			{
+				yield return Lans.g("Dictation","The words do not say which of the treatments planned here was done: check");
+			}
+		}
+
+		///<summary>A procedure of another code could be meant by the same words: "completed tooth 14", with a crown and a root canal planned there. Not of the whole mouth.</summary>
+		private static bool IsOfPlaceSaid(Procedure procedure,ObservationItem item,ProcedureCode procedureCode) {
+			if(item.TeethSaid.Count==0) {
+				return item.Area!="" && (procedure.Surf??"")==item.Area;
+			}
+			return GetTeeth(procedure).ToHashSet().SetEquals(item.TeethSaid) && (procedureCode.TreatArea!=TreatmentArea.Surf || AreSameLetters(procedure.Surf??"",item.Surfaces));
 		}
 
 		///<summary>The date Set Complete gives a procedure that is on an appointment; null for one that is on none.</summary>
 		private DateTime? GetDateOfAppointment(Procedure procedure) {
 			Appointment? appointment=procedure.AptNum==0 ? null : _chartFacts.ListAppointments.Find(x => x.AptNum==procedure.AptNum);
 			return appointment==null || appointment.AptDateTime.Year<1880 ? (DateTime?)null : appointment.AptDateTime.Date;
+		}
+
+		///<summary>The day an item is entered with when that is not today, null for today.</summary>
+		internal DateTime? GetDateEntered(ObservationItem item) {
+			DateTime? date=(item.IsSetComplete ? GetDateOfAppointment(item.ProcedurePlanned!) : null)??item.DateOther;
+			return date==_chartFacts.DateToday.Date ? null : date;
 		}
 
 		///<summary>What was said may be this one, planned as another code of the same kind of work, with other surfaces or teeth, or in a treatment plan that is not active; or its
@@ -692,7 +832,7 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 			return isSameCode && (item.Area=="" || (procedure.Surf??"")==item.Area);
 		}
 
-		private static List<string> GetTeeth(Procedure procedure) {
+		internal static List<string> GetTeeth(Procedure procedure) {
 			return string.IsNullOrEmpty(procedure.ToothNum) ? SplitRange(procedure.ToothRange) : new List<string> { procedure.ToothNum };
 		}
 
@@ -798,8 +938,19 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 					listTexts.Add(Lans.g("Dictation","Planned for this tooth")+": "+GetCandidatesText(item,numbering));
 				}
 			}
+			if((item.Marks&ObservationMark.WordsToCheck)!=0) {
+				listTexts.AddRange(item.ListDoubts);
+			}
+			Add(ObservationMark.CompletedThatDay,() => Lans.g("Dictation","The chart has the same completed on")+" "
+				+(GetDateOfAppointment(item.ProcedurePlanned!)??item.DateOther??_chartFacts.DateToday).ToShortDateString()+" "+Lans.g("Dictation","already"));
+			Add(ObservationMark.FeeChanged,() => Lans.g("Dictation","The fee was")+" "+(item.FeeSeen?.Fee??0).ToStringNetFx("c",CultureInfo.CurrentCulture)+" "+Lans.g("Dictation","and is now")+" "
+				+item.ProcedurePlanned!.ProcFeeTotal.ToStringNetFx("c",CultureInfo.CurrentCulture));
+			Add(ObservationMark.OtherDay,() => !item.IsSetComplete ? GetOtherDayText(item) : Lans.g("Dictation","Dictated on")+" "+item.DateOther!.Value.ToShortDateString()
+				+((item.Marks&ObservationMark.OtherDate)!=0 ? "" : ": "+Lans.g("Dictation","it is completed with that day")));
 			Add(ObservationMark.OtherDate,() => Lans.g("Dictation","The planned procedure is on the appointment of")+" "
-				+(GetDateOfAppointment(item.ProcedurePlanned!)?.ToShortDateString()??"")+". "+Lans.g("Dictation","It is completed with that date"));
+				+(GetDateOfAppointment(item.ProcedurePlanned!)?.ToShortDateString()??"")+(GetDateOfAppointment(item.ProcedurePlanned!)>(item.DateOther??_chartFacts.DateToday)
+					? ", "+Lans.g("Dictation","after the day it was done: it cannot be completed for that day") : ". "+Lans.g("Dictation","It is completed with that date")));
+			Add(ObservationMark.AddedBefore,() => TextAddedBefore);
 			Add(ObservationMark.NoCode,() => Lans.g("Dictation","Choose the procedure code"));
 			Add(ObservationMark.CodeByAutoCodes,() => Lans.g("Dictation","The Auto Codes give")+" "+GetProcCode(item.CodeNum)+"; "+Lans.g("Dictation","the draft chose")+" "
 				+GetProcCode(item.CodeNumDrafted));
@@ -853,6 +1004,8 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 				(TreatmentDraftFault.DoneHere,Lans.g("Dictation","Done here, or elsewhere?")),
 				(TreatmentDraftFault.Jaw,Lans.g("Dictation","Check the jaw: + is upper, - is lower")),
 				(TreatmentDraftFault.OtherTooth,Lans.g("Dictation","The words name another tooth: check")),
+				(TreatmentDraftFault.OtherArea,Lans.g("Dictation","The words name another area: check")),
+				(TreatmentDraftFault.OtherSurfaces,Lans.g("Dictation","The words name other surfaces: check")),
 			};
 			return listTexts.FindAll(x => (item.Faults&x.Fault)!=0).ConvertAll(x => x.Text);
 		}

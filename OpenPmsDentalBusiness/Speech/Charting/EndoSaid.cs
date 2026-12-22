@@ -86,7 +86,8 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 			return string.Join(";",endoReading.ListCanals.Select(x => x.Canal+x.Length.ToString("0.##",System.Globalization.CultureInfo.InvariantCulture)));
 		}
 
-		private static string GetLetters(string text) {
+		///<summary>Two texts with the same are the same words.</summary>
+		internal static string GetLetters(string text) {
 			return new string(text.Where(char.IsLetterOrDigit).Select(char.ToLowerInvariant).ToArray());
 		}
 	}

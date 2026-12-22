@@ -65,8 +65,8 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 		private readonly IProcStatusChangeUi? _iProcStatusChangeUi;
 		private readonly IReadOnlyList<long> _listTreatPlanNums;
 
-		///<summary>provNum is the provider speaking (the microphone's), the provider of every item. date is the Chart's date for new entries, today when its box is
-		///empty. iProcStatusChangeUi is the Chart's side of Set Complete (ChartProcStatusUi), needed for treatment said to be done. listTreatPlanNums: the treatment plans selected in the
+		///<summary>provNum is the provider speaking (the microphone's), the provider of every item. date is the day of the entries, today; an item dictated on another day is entered
+		///with that one (ObservationItem.DateOther). iProcStatusChangeUi is the Chart's side of Set Complete (ChartProcStatusUi), needed for treatment said to be done. listTreatPlanNums: the treatment plans selected in the
 		///Chart while it charts into them (TP Charting), for planned treatment; the active one without them.</summary>
 		public ObservationSaver(long provNum,DateTime date,ToothNumberingNomenclature numbering,IProcStatusChangeUi? iProcStatusChangeUi=null,IReadOnlyList<long>? listTreatPlanNums=null) {
 			_provNum=provNum;
@@ -148,7 +148,7 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 					else if(!item.IsNoteOnly) {
 						procedureEntry??=new ProcedureEntry(patientData,listItems.Where(x => x.CodeNum!=0).Select(x => x.CodeNum),_provNum);
 						procedure=ObservationItems.CreateProcedure(item,ProcedureCodes.GetProcCode(item.CodeNum));
-						procedureEntry.Add(procedure,item.GetProcStatus(),_provNum,_date,item.Kind==ConditionKind.Finding ? item.Spoken.Words : "",
+						procedureEntry.Add(procedure,item.GetProcStatus(),_provNum,item.DateOther??_date,item.Kind==ConditionKind.Finding ? item.Spoken.Words : "",
 							item.Kind==ConditionKind.PlannedTreatment ? item.PriorityDefNum : 0,item.Kind==ConditionKind.PlannedTreatment ? item.PrognosisDefNum : 0,_listTreatPlanNums);
 						result.ListProcNumsAdded.Add(procedure.ProcNum);
 						if(item.Kind==ConditionKind.PlannedTreatment) {
@@ -241,7 +241,8 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 			}
 			string place=item.ToothNum=="" ? (item.Area=="" ? "" : item.Area+": ")
 				: "#"+Tooth.Display(item.ToothNum,numbering)+(item.Surfaces=="" ? "" : " "+Tooth.SurfTidyFromDbToDisplay(item.Surfaces,item.ToothNum))+": ";
-			return place+item.Spoken.Words;
+			string note=item.Draft==null ? "" : item.Draft.Note.Trim();//a dictated finding of which more was said
+			return place+item.Spoken.Words+(note=="" || item.Spoken.Words.Contains(note,StringComparison.OrdinalIgnoreCase) ? "" : "; "+note);
 		}
 
 		private string GetPlace(ObservationItem item) {

@@ -44,7 +44,13 @@ namespace SpeechReaderTests {
 		private static ObservationItems Make(ChartFacts? chartFacts,long procNumStarted,params JsonObject[] arrayItems) {
 			ConditionCodes conditionCodes=new ConditionCodes(Setup().Codes,new WorkCodeChoices(),"Z901");
 			ObservationItems observationItems=new ObservationItems(1,conditionCodes,chartFacts??Chart());
-			Assert.IsTrue(observationItems.AddDraft(TreatmentKit.Read(conditionCodes.PracticeCodes,SAID,TreatmentKit.Content(arrayItems),findingCode:"Z901"),7,procNumStarted));
+			//A completed item is said to be that: its own sentence in the dictation, which its quote names.
+			string said=string.Join(". ",new[] { SAID }.Concat(arrayItems.Select(x => (string?)x["Said"]??"").Where(x => x!="")));
+			foreach(JsonObject jsonObject in arrayItems.Where(x => x["Said"]!=null)) {
+				jsonObject["Quotes"]=new JsonArray(TreatmentKit.Quote(said,(string)jsonObject["Said"]!));
+				jsonObject.Remove("Said");
+			}
+			Assert.IsTrue(observationItems.AddDraft(TreatmentKit.Read(conditionCodes.PracticeCodes,said,TreatmentKit.Content(arrayItems),findingCode:"Z901"),7,procNumStarted));
 			return observationItems;
 		}
 
@@ -57,7 +63,9 @@ namespace SpeechReaderTests {
 		}
 
 		private static JsonObject Completed(string teeth,string surfaces="",long codeNum=0,string area="",int units=1) {
-			return TreatmentKit.Item(SAID,"CompletedTreatment",teeth,surfaces,codeNum,area,units:units);
+			JsonObject jsonObject=TreatmentKit.Item(SAID,"CompletedTreatment",teeth,surfaces,codeNum,area,units:units);
+			jsonObject["Said"]="Completed "+string.Join(" ",surfaces.ToCharArray())+(teeth=="" ? "" : " on "+teeth)+" "+area.Replace("U","upper ").Replace("R","right").Replace("L","left")+" it";
+			return jsonObject;
 		}
 
 		private static JsonObject Existing(string teeth,string surfaces="",long codeNum=0,string area="") {
@@ -212,11 +220,11 @@ namespace SpeechReaderTests {
 		//Exactly one
 		[DataRow("14","",201,"","+C(11) 14 201")]
 		[DataRow("3","OM",112,"","+C(12) 3 MO 112")]
-		[DataRow("","",802,"UR","+C(13) UR 802")]
+		[DataRow("","",802,"UR","C(13) UR 802 WordsToCheck")]//"completed upper right", with two things planned there
 		[DataRow("18-20","",703,"","+C(14) 18,19,20 703")]
 		[DataRow("","",801,"","+C(15) 801")]
 		[DataRow("2,3,4","",803,"","+C(16) 2,3,4 UR 803")]
-		[DataRow("","",803,"UR","+C(16) UR 803")]
+		[DataRow("","",803,"UR","C(16) UR 803 WordsToCheck")]
 		//The Auto Codes' code is matched, and the difference is still to be seen
 		[DataRow("3","MO",111,"","C(12) 3 MO 112 CodeByAutoCodes")]
 		//Another code or other surfaces of the same kind of work: a question
@@ -350,8 +358,8 @@ namespace SpeechReaderTests {
 			Assert.IsFalse(observationItems.ListItems[0].IsTicked);
 			observationItems.SetTicked(id,true);
 			observationItems.SetChartFacts(Chart("",procedureTwo));
-			Assert.AreEqual("C(12) 14 201",Describe(observationItems),"Ticked for another one");
-			observationItems.SetTicked(id,true);
+			Assert.AreEqual("EC 14 201 SeveralPlanned",Describe(observationItems),"Ticked for another one: which it was is a question now");
+			observationItems.SetPlanned(id,12);
 			observationItems.SetChartFacts(Chart("",procedureTwo));
 			Assert.AreEqual("+C(12) 14 201",Describe(observationItems));
 			//The one picked is gone, and one other is left: a question

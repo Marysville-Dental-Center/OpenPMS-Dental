@@ -7,6 +7,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Linq;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
@@ -177,6 +178,29 @@ namespace OpenPmsDental {
 		public void ExamsDone(IReadOnlyCollection<long> listJobNums) {
 			NoteSaved(listJobNums);
 		}
+
+		///<summary>Recordings of which something was added to the chart, here or by an earlier run of the program on this computer, and that are not closed yet.</summary>
+		private readonly HashSet<long> _hashSetOnChart=new HashSet<long>();
+
+		///<summary>Lines of these recordings are about to be added to the chart, or a window one of them filled was saved: were the program to end before they are closed, or were the rest
+		///thrown away, their lines wait for a person when they come again.</summary>
+		public void NoteOnChart(IReadOnlyCollection<long> listJobNums) {
+			List<long> listNew=listJobNums.Where(x => x>0 && _hashSetOnChart.Add(x)).ToList();
+			if(listNew.Count==0 || _outbox==null) {
+				return;
+			}
+			DictationOutbox dictationOutbox=_outbox;
+			InBackground(() => {
+				foreach(long jobNum in listNew) {
+					dictationOutbox.NoteOnChart(jobNum);
+				}
+				return dictationOutbox;
+			},x => { });
+		}
+
+		public bool IsOnChart(long jobNum) {
+			return _hashSetOnChart.Contains(jobNum);
+		}
 		#endregion For the Chart
 
 		///<summary>What of an exam was not on the chart at a log off that could not ask, by user: told to them when they are back, while the program runs. In memory alone.
@@ -219,6 +243,7 @@ namespace OpenPmsDental {
 				return TextObservationsNotOpened;
 			}
 			long provNum=current.Flow.Job?.ProvNum??current.Flow.ProvNum;
+			DateTime dateDictated=current.Flow.DateDictated;
 			string problem=observationPlace.GetStartProblem(provNum);
 			if(problem!="") {
 				return problem;
@@ -228,7 +253,7 @@ namespace OpenPmsDental {
 				return "";
 			}
 			ForgetCorrections(_userNum,jobNum);
-			observationPlace.ReadTranscript(text,jobNum,provNum);
+			observationPlace.ReadTranscript(text,jobNum,provNum,dateDictated);
 			return "";
 		}
 

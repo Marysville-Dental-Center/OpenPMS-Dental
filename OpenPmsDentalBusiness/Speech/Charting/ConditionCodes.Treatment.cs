@@ -4,6 +4,7 @@
 #nullable enable
 using System.Collections.Generic;
 using System.Linq;
+using OpenPmsDentalBusiness.Speech.Readers;
 
 namespace OpenPmsDentalBusiness.Speech.Charting {
 	public enum AutoCodeAnswer {
@@ -60,6 +61,27 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 		public bool AreInOneAutoCode(long codeNum,long codeNumOther) {
 			return _practiceCodes.ListAutoCodeItems.Where(x => x.CodeNum==codeNum).Select(x => x.AutoCodeNum)
 				.Intersect(_practiceCodes.ListAutoCodeItems.Where(x => x.CodeNum==codeNumOther).Select(x => x.AutoCodeNum)).Any();
+		}
+
+		///<summary>Whether the code is of this kind of work, by how the tooth chart draws it, else by what its own texts name; null when neither says.</summary>
+		public static bool? IsOfWork(ProcedureCode procedureCode,WorkWord workWord) {
+			ToothPaintingType[] arrayPainted=WorkCodeMatcher.GetPainted(workWord);
+			if(arrayPainted.Length>0 && procedureCode.PaintType!=ToothPaintingType.None) {
+				return arrayPainted.Contains(procedureCode.PaintType);
+			}
+			List<WorkWord> listNamed=GetWorksNamed(procedureCode);
+			return listNamed.Count==0 ? (bool?)null : listNamed.Exists(x => x.Key==workWord.Key || WorkCodeMatcher.GetPainted(x).Intersect(arrayPainted).Any());
+		}
+
+		private static List<WorkWord> GetWorksNamed(ProcedureCode procedureCode) {
+			List<WorkWord> listNamed=new List<WorkWord>();
+			foreach(string? text in new[] { procedureCode.Descript,procedureCode.AbbrDesc,procedureCode.LaymanTerm }) {
+				List<SpokenToken> listTokens=SpokenDental.Tokenize(text);
+				for(int i=0;i<listTokens.Count;i++) {
+					listNamed.AddRange(WorkWords.Match(x => x<listTokens.Count ? listTokens[x].Text : null,i).Select(x => x.Word));
+				}
+			}
+			return listNamed;
 		}
 
 		///<summary>An implant, or a pontic by the practice's AutoCodes: the tooth is missing.</summary>

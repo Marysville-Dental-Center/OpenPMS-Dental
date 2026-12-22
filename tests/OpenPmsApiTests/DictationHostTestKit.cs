@@ -226,6 +226,12 @@ namespace OpenPmsApi.Tests {
 	public sealed class FakeDictationRecords:IDictationRecords {
 		public DictationOpenAs OpenAs { get; set; }=DictationOpenAs.GroupNote;
 		public DictationTarget? VisitNote { get; set; }
+		///<summary>The notes of other days' visits.</summary>
+		public Dictionary<DateTime,DictationTarget> DictVisitNotes { get; }=new Dictionary<DateTime,DictationTarget>();
+
+		public DictationTarget? GetVisitNoteOf(long patNum,DateTime date) {
+			return DictVisitNotes.GetValueOrDefault(date.Date);
+		}
 		public long ProvNumOfPatient { get; set; }=4;
 
 		public string GetPatientName(long patNum) {

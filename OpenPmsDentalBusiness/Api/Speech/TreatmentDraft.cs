@@ -31,11 +31,16 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		TakenOut=1024,
 		///<summary>"Done here", and its words are not in the dictation: not taken over.</summary>
 		DoneHere=2048,
-		///<summary>The words it rests on name teeth, and none of them is its own (SCRIBE-4b): the quote is in the dictation, and the item may be of another tooth all the same.</summary>
+		///<summary>The words it rests on name teeth, and not each of its own is among them (SCRIBE-4b): the quote is in the dictation, and the item may be of another tooth all the
+		///same.</summary>
 		OtherTooth=4096,
 		///<summary>Haderup numbering, treatment planned or done: the sign gives the jaw, and the API finds the quoted words without signs ("6-" where "6+" was said,
 		///docs/port-notes/SCRIBE-API.md). A person checks it.</summary>
 		Jaw=8192,
+		///<summary>The words name a quadrant, arch or sextant, and not its own.</summary>
+		OtherArea=16384,
+		///<summary>The words name surfaces, and not each of its own is among them.</summary>
+		OtherSurfaces=32768,
 	}
 
 	///<summary>One item as drafted. Immutable.</summary>
@@ -69,6 +74,8 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public IReadOnlyList<DictationQuote> Quotes { get; internal set; }=Array.Empty<DictationQuote>();
 		///<summary>The dictation's own words at those places, not the draft's.</summary>
 		public string WordsQuoted { get; internal set; }="";
+		///<summary>Those words say plainly that it was done (TreatmentSaid.IsSaidDone). A completed line does not tick itself without it.</summary>
+		public bool IsSaidDone { get; internal set; }
 		public TreatmentDraftFault Faults { get; internal set; }
 
 		///<summary>What was said is never written out by accident.</summary>

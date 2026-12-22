@@ -8,6 +8,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using OpenPmsDentalBusiness.Speech.Charting;
 using OpenPmsDentalBusiness.Speech.Readers;
 
 namespace OpenPmsDentalBusiness.Api.Speech {
@@ -130,12 +131,17 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			if(item.ListTeeth.Count>0 && lists.Numbering==ToothNumberingNomenclature.Haderup && (kind==null || kind==ConditionKind.PlannedTreatment || kind==ConditionKind.CompletedTreatment)) {
 				faults|=TreatmentDraftFault.Jaw;
 			}
-			if(item.ListTeeth.Count>0) {
-				HashSet<string> hashSetNamed=GetTeethNamed(item.WordsQuoted,lists.Numbering);
-				if(hashSetNamed.Count>0 && !item.ListTeeth.Any(hashSetNamed.Contains)) {
-					faults|=TreatmentDraftFault.OtherTooth;
-				}
+			TreatmentSaid treatmentSaid=TreatmentSaid.Read(item.WordsQuoted,lists.Numbering);
+			if(treatmentSaid.IsOtherTeeth(item.ListTeeth)) {
+				faults|=TreatmentDraftFault.OtherTooth;
 			}
+			if(treatmentSaid.IsOtherArea(item.Area)) {
+				faults|=TreatmentDraftFault.OtherArea;
+			}
+			if(treatmentSaid.IsOtherSurfaces(item.Surfaces)) {
+				faults|=TreatmentDraftFault.OtherSurfaces;
+			}
+			item.IsSaidDone=TreatmentSaid.IsSaidDone(reading.TextShown,listQuotes,item.Words,item.Note);
 			if(GetBoolean(jsonElement,"DoneHere")) {
 				item.IsDoneHere=jsonElement.TryGetProperty("DoneHereQuote",out JsonElement jsonElementQuote) && reading.IsQuoteFound(jsonElementQuote);
 				if(!item.IsDoneHere) {
@@ -147,32 +153,6 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			return item;
 		}
 
-		///<summary>The teeth these words say to be teeth: after "on", "at", "tooth" or "number", and those listed after one. Other numbers ("two carpules") are none.</summary>
-		private static HashSet<string> GetTeethNamed(string words,ToothNumberingNomenclature numbering) {
-			HashSet<string> hashSetTeeth=new HashSet<string>(StringComparer.Ordinal);
-			List<SpokenToken> listTokens=SpokenDental.Tokenize(words);
-			for(int i=0;i<listTokens.Count;i++) {
-				string word=listTokens[i].Text;
-				if(word!="on" && word!="at" && word!="tooth" && word!="number") {
-					continue;
-				}
-				int index=i+1;
-				while(index<listTokens.Count) {
-					SpokenTooth? spokenTooth=SpokenDental.ReadToothNumber(listTokens,index,numbering);
-					if(spokenTooth!=null) {
-						hashSetTeeth.Add(spokenTooth.ToothNum);
-						index+=spokenTooth.CountTokens;
-					}
-					else if(listTokens[index].Text=="and" || listTokens[index].Text=="tooth" || listTokens[index].Text=="number") {
-						index++;
-					}
-					else {
-						break;
-					}
-				}
-			}
-			return hashSetTeeth;
-		}
 
 		///<summary>"3", "3,14" or "3-5" in the practice's numbering, as the database has them; empty for none, null when any of it is no tooth. isRange: teeth between two were added.
 		///A supernumerary tooth is not taken from speech: its number is more likely another numbering's.</summary>
@@ -213,7 +193,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		}
 
 		///<summary>Of one arch and one dentition, else null.</summary>
-		private static List<string>? GetRange(string toothNumFirst,string toothNumLast) {
+		internal static List<string>? GetRange(string toothNumFirst,string toothNumLast) {
 			const string primaryUpper="ABCDEFGHIJ";
 			const string primaryLower="KLMNOPQRST";
 			List<List<string>> listArches=new List<List<string>> {

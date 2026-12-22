@@ -1350,7 +1350,7 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
-			if(!CanLeaveDictation()) {
+			if(!CanLeaveDictation() || !CanSaveDictated()) {
 				return;
 			}
 			if(comboSmokeStatus.SelectedIndex==0) {//None

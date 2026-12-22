@@ -234,8 +234,12 @@ namespace OpenPmsDental {
 			if(current.Place is IDictationDraftPlace dictationDraftPlace && dictationDraftPlace.TryOpen(current.Flow.Target)) {
 				return AddToNote(current,text);
 			}
-			DictationTarget? dictationTarget=_parts.Records.GetVisitNote(current.Flow.Target.PatNum);
-			return dictationTarget==null ? DictationListKinds.NoVisitNote : AddToNote(current,text,dictationTarget);
+			//Dictated on another day it belongs to that day's visit.
+			DateTime dateDictated=current.Flow.DateDictated;
+			DateTime dateToday=_parts.TimeProvider.GetLocalNow().Date;
+			DictationTarget? dictationTarget=dateDictated==dateToday ? _parts.Records.GetVisitNote(current.Flow.Target.PatNum)
+				: _parts.Records.GetVisitNoteOf(current.Flow.Target.PatNum,dateDictated);
+			return dictationTarget==null ? DictationListKinds.GetNoVisitNote(dateDictated,dateToday) : AddToNote(current,text,dictationTarget);
 		}
 		#endregion The lines
 	}

@@ -1,6 +1,7 @@
 // SCRIBE-1 (docs/specs/scribe-1-dictation.md, sections 2 and 3): what is not finished yet, kept in the user's own local application data so nothing said
 // is lost: recordings not sent (a WAV file and a small file of IDs beside it), and jobs whose note was saved while the API did not take the accept
-// (one file per job, its number and the kind of draft the note was made from, if any), and documents whose creation got no answer (a random number each). Every file is named by a random ID or a job number. No file here holds a name, a transcript or the prompt.
+// (one file per job, its number and the kind of draft the note was made from, if any), and documents whose creation got no answer (a random number each), and the jobs of which something is on the
+// chart while they are not accepted yet. Every file is named by a random ID or a job number. No file here holds a name, a transcript or the prompt.
 // DictationSender does section 3's steps for one recording, each noted before the next starts, so that after a failure or a crash Retry does the rest
 // and nothing is sent twice:
 //   Recording  the recorder is writing the file. A crash leaves a file whose lengths are not written (PcmWavFile.Repair).
@@ -86,6 +87,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		private const int _maxFileBytes=64*1024;
 		private const string _prefixAccept="accept-";
 		private const string _prefixDocument="document-";
+		private const string _prefixOnChart="chart-";
 		///<summary>So long after a document's creation got no answer the API may still be making its job.</summary>
 		public static readonly TimeSpan DocumentLookedFor=TimeSpan.FromMinutes(15);
 		///<summary>In an accept's place for a draft's kind: the job is thrown away.</summary>
@@ -286,6 +288,39 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			WriteFile(GetAcceptPath(jobNum),JsonSerializer.SerializeToUtf8Bytes(draftKind=="" ? new[] { _api } : new[] { _api,draftKind }));
 		}
 
+		///<summary>SCRIBE-4b: lines of this job are being added to the chart. Noted before they are, for whoever opens the dictation again on this Windows account: after a crash, or
+		///after the rest was thrown away, its lines are not taken for new ones. Gone with the accept, and with the days kept. Throws IOException or UnauthorizedAccessException.</summary>
+		public void NoteOnChart(long jobNum) {
+			Directory.CreateDirectory(_folder);
+			WriteFile(GetOnChartPath(jobNum),JsonSerializer.SerializeToUtf8Bytes(new[] { _api }));
+		}
+
+		///<summary>The jobs of NoteOnChart, whichever user of the program noted them.</summary>
+		public HashSet<long> GetOnChart() {
+			HashSet<long> hashSetJobNums=new HashSet<long>();
+			foreach(string path in ListFiles(_prefixOnChart+"*.json")) {
+				if(!long.TryParse(Path.GetFileNameWithoutExtension(path).Substring(_prefixOnChart.Length),NumberStyles.None,CultureInfo.InvariantCulture,out long jobNum)) {
+					continue;
+				}
+				try {
+					byte[]? arrayBytes=ReadFile(path);
+					string[]? arrayParts=arrayBytes==null ? null : JsonSerializer.Deserialize<string[]>(arrayBytes);
+					if(arrayParts?.Length>0 && arrayParts[0]!=_api) {
+						continue;//another practice database's
+					}
+				}
+				catch(JsonException) {
+					_actionLog("Dictation: a note of what is on the chart could not be read in the outbox.");
+				}
+				hashSetJobNums.Add(jobNum);//also one that cannot be read: its lines then wait for a person
+			}
+			return hashSetJobNums;
+		}
+
+		private string GetOnChartPath(long jobNum) {
+			return Path.Combine(_folder,_prefixOnChart+jobNum.ToString(CultureInfo.InvariantCulture)+".json");
+		}
+
 		///<summary>SCRIBE-7: a document's job whose text is not wanted any more, kept and sent as the accepts are.</summary>
 		public void QueueDiscard(long jobNum) {
 			QueueAccept(jobNum,_discard);
@@ -418,6 +453,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 					return listJobNums.Count-i+ReadUnanswered().Count;
 				}
 				try {
+					File.Delete(GetOnChartPath(listJobNums[i]));//no error when there is none
 					File.Delete(GetAcceptPath(listJobNums[i]));
 				}
 				catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
@@ -574,8 +610,21 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			return null;
 		}
 
+		///<summary>The practice's, for the day the job of a dictation that becomes lines says it was recorded.</summary>
+		public TimeZoneInfo TimeZoneRecorded { get; set; }=TimeZoneInfo.Local;
+
+		///<summary>With when it was recorded, for one that becomes lines: treatment is entered with that day, also when it was sent on another.</summary>
 		private protected virtual SpeechPlace GetPlace(DictationUnsent dictationUnsent) {
-			return dictationUnsent.GetTarget().ToPlace();
+			DictationTarget dictationTarget=dictationUnsent.GetTarget();
+			SpeechPlace speechPlace=dictationTarget.ToPlace();
+			if(DictationListKinds.IsForList(dictationTarget.Kind)) {
+				Dictionary<string,long> dictKeys=new Dictionary<string,long> { { VisitRecorded.Key,VisitRecorded.ToKey(TimeZoneInfo.ConvertTime(dictationUnsent.DateTimeCreated,TimeZoneRecorded).DateTime) } };
+				if(dictationTarget.ProcNum>0) {
+					dictKeys[DictationTarget.KeyProcNum]=dictationTarget.ProcNum;
+				}
+				speechPlace.Keys=JsonSerializer.SerializeToElement(dictKeys);
+			}
+			return speechPlace;
 		}
 
 		///<summary>Copies the recording to the dictation folder under a new name: null when it is there whole, else why not.</summary>

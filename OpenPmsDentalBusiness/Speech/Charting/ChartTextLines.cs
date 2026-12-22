@@ -78,6 +78,11 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 				return false;
 			}
 		}
+		public virtual IReadOnlyList<ChartLineChoice> ListChanges {
+			get {
+				return Array.Empty<ChartLineChoice>();
+			}
+		}
 		public virtual IReadOnlyList<ChartLineChoice> ListChoices {
 			get {
 				return Array.Empty<ChartLineChoice>();
@@ -132,6 +137,44 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 		public override string DescriptionText {
 			get {
 				return _text;
+			}
+		}
+
+		public override void Remove() {
+			_actionRemove();
+		}
+	}
+
+	///<summary>Words of a dictation that no line rests on, listed as said: they are entered by hand, and the line only passed over.</summary>
+	internal sealed class WordsLine:ChartTextLine {
+		private readonly string _words;
+		private readonly Action _actionRemove;
+
+		public WordsLine(string words,string key,Action actionRemove) {
+			_words=words;
+			Key=key;
+			_actionRemove=actionRemove;
+		}
+
+		public override string Key { get; }
+		public override string KindText {
+			get {
+				return Lans.g("Dictation","Not read");
+			}
+		}
+		public override ChartLineRole Role {
+			get {
+				return ChartLineRole.Words;
+			}
+		}
+		public override string WordsText {
+			get {
+				return _words;
+			}
+		}
+		public override IReadOnlyList<string> ListMarks {
+			get {
+				return new[] { Lans.g("Dictation","In no other line: enter it by hand if it belongs anywhere") };
 			}
 		}
 

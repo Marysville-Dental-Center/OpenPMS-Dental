@@ -1,7 +1,8 @@
 # Dictate treatment
 
 Say what you plan and what you did. Each treatment becomes a line in the Chart's **Dictation** tab that says what it will do: plan it, set a planned procedure
-complete, or record existing work. You check the lines and tick what is right. Nothing is planned, completed or billed before **Add to Chart**.
+complete, or record existing work. You check the lines; those that pass every check are ticked already, the others wait for you. Nothing is planned, completed or billed before you press
+**Add to Chart**.
 
 It needs dictation and drafts turned on for the practice ([Set up dictation](set-up-dictation.md#6-turn-on-drafts)) and the **Dictate** permission. With drafts off, you get the
 text of what you said and no lines.
@@ -31,6 +32,7 @@ text of what you said and no lines.
 | **Plan** | Adds the procedure to the treatment plan |
 | **Existing**, **Done here** | Records work already in the mouth, done elsewhere or by your own practice. Not billed |
 | **For the note** | Adds the line to the visit's group note |
+| **Not read** | Nothing: you said it, and no line has it. Enter it by hand, press **Put in the Note**, or take the line away |
 
 1. Read each line beside the words it comes from. A yellow line is not sure of something, says what under it, and is not ticked.
 2. Correct it with **Tooth**, **Surfaces** or **Code**. **More** has its kind, priority, prognosis and units.
@@ -38,8 +40,13 @@ text of what you said and no lines.
 
    ![Which planned procedure was completed, with each one's fee](../screenshots/howto-dictate-treatment-which.png)
 
-4. Tick what is right. Beside **Add to Chart** stands how many will be planned and set complete, and the money that charges.
-5. Press **Add to Chart**. A line that could not be saved stays, with the reason; the others are added.
+4. Tick what is right, and untick what is not. Beside **Add to Chart** stands how many will be planned and set complete, and the money that charges.
+5. Press **Add to Chart**. A line that could not be saved stays, with the reason; the others are added. A line the visit's note could not take comes back too.
+
+**Say that it was done.** A **Set complete** line is ticked for you only when your words say it plainly, with the tooth, the surfaces and the work: "Completed the MO composite on three." With "MO on
+three", "the crown will be done" or "completed tooth three" it waits for your tick.
+
+**Dictated on another day:** the lines name that day and wait for your ticks. They are entered with it, and go into that day's note. For today's date instead, choose **More > Date**.
 
 **Completed, but not planned:** the program never bills work that was not planned. It is listed as work **Done here**, not ticked. To bill it, plan it first.
 
@@ -54,7 +61,11 @@ twenty-five." It becomes a line for the visit's note. When the tooth was not sai
 
 | You see | Do |
 |---|---|
-| **The words name another tooth: check** | The line has a tooth you did not say. Correct it with **Tooth**, or tick it if it is right |
+| **The words name another tooth: check** (or area, or surfaces) | The line has something you did not say. Correct it with **Tooth**, **Surfaces** or **More > Area**, or tick it if it is right |
+| **The words do not say plainly that it was done** | Tick it if it was done |
+| **Some of this dictation was added before** | It came back from Dictations. Tick only what is not on the chart yet, and take the rest away |
+| **The fee was ... and is now ...** | The planned procedure was changed meanwhile. Tick it if the new fee is right |
+| **These lines were dictated by another provider** | A list is of one provider. Add those lines, or throw them away, then press **Add to List** |
 | **Check the jaw: + is upper, - is lower** | With Haderup tooth numbers, compare the sign with what was said, then tick the line or correct it with **Tooth** |
 | **Not found in the dictation: check** | Nothing you said supports it. Take the line away unless you know it is right |
 | **No lines**, with a reason | Open the dictation in **Dictations**: your words are there. **Try Again** asks once more; **Add as Dictated** puts the text into the visit's group note |

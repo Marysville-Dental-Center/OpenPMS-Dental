@@ -163,12 +163,17 @@ Built: [port note SCRIBE-3](../port-notes/SCRIBE-3.md).
 - **Matching a completed item:** the same code, tooth and surfaces among the patient's TP procedures: one, it is that; several, a question;
   none, but the same tooth and a code of the same AutoCode group, a question naming it; none at all, existing work of the one speaking (Existing Current Provider; owner-questions.md, 2026-12-22), which the line says and which is not ticked by itself.
   Codes of a quadrant, an arch or a range of teeth are compared by those. One picked with another code or surfaces than were said is completed as it is planned, and says so.
+- **Once it is a question** which planned procedure was meant, only a person answers it, however the chart changes.
 - **On an appointment of another day** the planned procedure is completed with that day's date, as the Chart does it: the line is marked with it.
+- **Dictated on another day,** everything is entered with that day, by the Chart's own checks for it: the line names it and waits for a tick, and a person can choose today.
+- **A completed line ticks itself** only when its own words say plainly that it was done, name its tooth or area and its surfaces, and name no other work; everything else waits for a person
+  ([the list](../port-notes/SCRIBE-4b.md#which-completed-lines-tick-themselves)). Add to Chart is the person's act, and shows the count and the money.
 - **Saving, in this order:** existing work, findings, planned, completed; Set Complete last, through the Chart's own, one at a time, so its
   prompts come as today. A line removed, unticked or changed under such a prompt is not saved.
-- The provider on every item is the one speaking, also on a procedure planned with another.
-- **A tooth the words do not name** is marked, also when the quote is found: "on fourteen" with tooth 15.
-- **The words** become lines for the visit's note: the program keeps notes in the visit's group note and shows a procedure's own read only.
+- The provider on every item is the one speaking, also on a procedure planned with another. A list is of one speaker: another's dictation waits until it is dealt with.
+- **A tooth, area or surface the words do not name** is marked, also when the quote is found: "on fourteen" with tooth 15, or with 14 and 15.
+- **The words** become lines for the visit's note: the program keeps notes in the visit's group note and shows a procedure's own read only. What no line says is listed as said, and the recording is
+  deleted only when nothing wanted from it is left, a line the note refused included.
 
 ## 7. What is not decided by this design
 

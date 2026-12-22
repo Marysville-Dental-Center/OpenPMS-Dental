@@ -79,11 +79,15 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public const string MadeForList="The lines are ready. Press Add to List to see them in the Chart.";
 		public const string DraftsOff="Drafts are turned off for the practice (Setup > Dictation, Practice), so no lines are made from this dictation. The text as dictated is below.";
 		public const string AskWithoutChanges="The lines were made from the dictation as it was transcribed, without your changes to the text. Add them all the same?";
-		public const string InListAlready="This dictation is in the list already, or some of it is on the chart.";
+		public const string InListAlready="This dictation is in the list already.";
 		public const string ListsTooLong="The practice's lists are too long for a draft. The text as dictated is below.";
 		public const string OtherKind="No lines can be made from this dictation. The text as dictated is below.";
 		///<summary>Add as Dictated pressed, and today has no note that takes it.</summary>
 		public const string NoVisitNote="There is no group note of today that can be typed in, or more than one. Copy the text and paste it where it belongs.";
+		///<summary>The same of a dictation of another day: its text belongs to that day's visit.</summary>
+		public static string GetNoVisitNote(DateTime date,DateTime dateToday) {
+			return date.Date==dateToday.Date ? NoVisitNote : NoVisitNote.Replace("today",date.ToShortDateString(),StringComparison.Ordinal);
+		}
 		///<summary>Beside the place's name while the practice has drafts off: said before anything is spoken.</summary>
 		public const string OnlyText="text only, since drafts are turned off";
 

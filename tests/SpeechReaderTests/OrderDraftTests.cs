@@ -218,7 +218,10 @@ namespace SpeechReaderTests {
 					dateDictated:DateTime.Today.AddDays(-daysAgo));
 			}
 			Assert.AreEqual(DateTime.Today.AddDays(6),DictatedOrders.Create(Result(4),_us,ref id).Single().DateDue);
-			Assert.IsNull(DictatedOrders.Create(Result(12),_us,ref id).Single().DateDue,"A day that is past is no due date.");
+			OrderItem orderItem=DictatedOrders.Create(Result(12),_us,ref id).Single();
+			Assert.IsNull(orderItem.DateDue,"A day that is past is no due date.");
+			StringAssert.EndsWith(orderItem.GetNote(),"Due: "+DateTime.Today.AddDays(-2).ToShortDateString(),"Not \"in ten days\", which would count from today for who reads it.");
+			StringAssert.StartsWith(DictatedOrders.GetMarkTexts(orderItem)[0],"The day it was due has passed");
 		}
 		#endregion Lab cases
 
@@ -230,7 +233,7 @@ namespace SpeechReaderTests {
 				new Referral { ReferralNum=5,LName="Fictional",FName="Pat",BusinessName="",PatNum=9 },new Referral { ReferralNum=6,LName="Hidden",FName="Jo",BusinessName="",IsHidden=true },
 				new Referral { ReferralNum=7,LName="To",FName="Al",BusinessName="" } };
 			foreach((string said,long referralNum) in new[] { ("Refer to Dr. Example for the implant",1L),("refer to doctor specimen",0L),("to Robin Specimen",2L),("send to Sample Oral Surgery",4L),
-				("to Fictional",0L),("to Hidden",0L),("to an endodontist",0L),("for example",1L),("counterexample",0L),("to Example or Sample Oral Surgery",0L) })
+				("to Fictional",0L),("to Hidden",0L),("to an endodontist",0L),("for example",0L),("to Example",0L),("counterexample",0L),("to Example or Sample Oral Surgery",0L) })
 			{
 				Assert.AreEqual(referralNum,SpokenReferral.Find(said,arrayReferrals),said);
 			}

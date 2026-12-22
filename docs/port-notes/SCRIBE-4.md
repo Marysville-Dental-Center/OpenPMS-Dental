@@ -26,7 +26,8 @@ one that a ticked line names, and only as the Chart's own Set Complete does it.
 2. `lists=TreatmentDraftLists.Load()`; `request=DictationDraftRequest.ForTreatment(lists,isCompleteProcedure)`; `speechClient.CreateDraft(jobNum,request,...)`. `lists.GetLeftOutText()` is
    shown when it is not empty.
 3. `draft=DictationDraftReader.ReadTreatment(speechDraft,request,transcript)`; an `InvalidDataException` is `DictationDraftTexts.Unusable`.
-4. `items.AddDraft(draft,jobNum,procNumStarted)` on the tab's own `ObservationItems`. False: this dictation is in the list, or some of it is on the chart, already.
+4. `items.AddDraft(draft,jobNum,procNumStarted,dateSaid,isAddedBefore)` on the tab's own `ObservationItems`. False: this dictation is in the list already. When some of it is on the chart, each line is
+   marked and waits.
 5. A line is an `ObservationItem` with a `Draft`: its quotes, `Question`, `PriorityDefNum`, `ListCandidates`; `GetMarkTexts` says what to look at and `GetPlannedText` names a planned
    procedure to choose. By hand: `SetKind`, `SetCode`, `SetTooth`, `SetTeeth`, `SetArea`, `SetSurfaces`, `SetPriority`, `SetPrognosis`, `SetUnits`, `SetPlanned`, `SetNotPlanned`,
    `SetDoneHere`, `SetTicked`.
@@ -49,7 +50,7 @@ one that a ticked line names, and only as the Chart's own Set Complete does it.
 A content of another shape, over 500 items or over the text bounds is refused as a whole. An item never is: a field that is not valid is left empty and named (`TreatmentDraftFault`), and the
 line waits for a person. That holds for a kind that is none of the four, a tooth that is not one, surfaces, areas, a code, priority or prognosis that was not sent, units,
 a text over 1000 characters, a field of another type, something of the patient's taken out, and "done here" without its words. Since SCRIBE-4b also teeth
-of which the quoted words name none (`OtherTooth`).
+of which the quoted words name others and not each of the item's (`OtherTooth`), and the same of areas and surfaces.
 
 - **Teeth** are all read or none: "3", "8,9", "3-5" (within one arch and dentition), in the practice's numbering. A supernumerary tooth is not taken from speech.
 - **Verified** is checked again: the quotes at their places, and the item's `Words` in the transcript.
@@ -69,6 +70,10 @@ Those of the design, each a mark (`ObservationMark`) that unticks the line until
 | `ToothMissing`, `ToothNotMissing`, `OtherDentition` | As for observations. A bridge, a space maintainer and the crown of an implant may be on a missing tooth; an implant is right where an extraction is planned |
 | `UnitsSaid` | Another number of units than one, or than planned |
 | `AlreadyPlanned`, `AlreadyOnChart`, `Repeat` | A duplicate of the chart or of the list |
+| `CompletedThatDay`, `InNote`, `AddedBefore` | The same is complete on that day already; the visit's note has the line; some of the dictation was added before |
+| `OtherDay` | Dictated on another day, which it is entered with |
+| `WordsToCheck` | A completed line whose words do not say plainly that this was done ([SCRIBE-4b](SCRIBE-4b.md#which-completed-lines-tick-themselves)) |
+| `FeeChanged` | The planned fee is another than was shown |
 
 - **AutoCodes** are read as in SCRIBE-2: only when all conditions of an item are met. A code for "each additional" one counts as right. An AutoCode set not to ask decides nothing.
 - **The quadrant or arch** is that of the teeth when only they were said, as the Chart enters it with those teeth selected.
@@ -82,8 +87,8 @@ the code alone.
 
 | Found | The line |
 |---|---|
-| Exactly one in the active plan (TP) | Completes it; ticked when nothing else is marked |
-| Several | `SeveralPlanned`: a question with the candidates. The one the dictation was started from decides |
+| Exactly one in the active plan (TP) | Completes it; ticked when nothing else is marked, `WordsToCheck` included |
+| Several | `SeveralPlanned`: a question with the candidates. The one the dictation was started from decides. From then on only a person answers it, also when one is left, or when the one that matched is gone |
 | None, but the same tooth with a code of the same AutoCode group, other surfaces or teeth, a plan that is not active, or a code that was not said | `OtherPlanned`: a question naming it |
 | None | `NotPlanned`: existing work of the one speaking, Existing Current Provider (EC), since they did it; never billed. It is said on the line, with what is planned for the tooth, and is not ticked. `SetDoneHere` makes it Existing Other |
 

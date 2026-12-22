@@ -365,7 +365,7 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 		}
 
 		///<summary>How the tooth chart may draw a kind of work; empty for one it has no picture of.</summary>
-		private static ToothPaintingType[] GetPainted(WorkWord workWord) {
+		internal static ToothPaintingType[] GetPainted(WorkWord workWord) {
 			if(workWord.BridgeRole==BridgeRole.Pontic) {
 				return new[] { ToothPaintingType.BridgeDark,ToothPaintingType.BridgeLight };
 			}

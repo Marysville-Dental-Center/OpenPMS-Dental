@@ -407,8 +407,9 @@ A **Dictation** tab in the Chart, beside Enter Treatment and Missing/Primary: on
 **Dictate** > **Treatment** on the same tab (or the Treatment button) records the statement whole, because the draft needs all of it. The draft
 (section 7.1) fills the same list, each line with its kind, tooth or area, surfaces, CDT code and the practice's description, priority and the provider's words.
 
-- **Ticks:** a line that passes every check starts ticked. One with a mark or a question starts unticked until someone settles it. Only
-  ticked lines are saved, by **Add to Chart**.
+- **Ticks:** a line that passes every check starts ticked; a completed one, which is a charge, only when its own words also say plainly that it was done
+  ([which ones](../port-notes/SCRIBE-4b.md#which-completed-lines-tick-themselves)). One with a mark or a question starts unticked until someone settles it. Only
+  ticked lines are saved, by **Add to Chart**, which says beforehand how many it completes, what that charges and, when it is not today, for which day.
 - **Marks:** an item, sentence or paragraph (or an ambient note's section) whose quotes the API did not find in the transcript is marked
   "Not found in the dictation: check"; its quotes are shown, the found ones highlighted in the transcript, and **Play** starts where its
   words were expected. A template's blank left empty (never spoken, so without a quote) is not marked.
@@ -457,7 +458,8 @@ The host's own settings (the GPU by name, the folder as it sees it, its certific
   files they made (Windows' CREATOR OWNER), so the person who dictated can play it; only the service's account may read and delete every file, and
   nobody may list it but the service; SMB encryption on. Files are named by the job's random ID, never
   by a patient's name, and the job in the API holds the file's SHA-256, which the service checks before reading it.
-- **Audio is deleted** when its job is accepted or discarded (owner, 2026-11-29: "Drop after insert"), and an unreviewed job's audio after
+- **Audio is deleted** when its job is accepted or discarded (owner, 2026-11-29: "Drop after insert"; the job of a dictation that becomes lines is accepted when every line is saved or taken away, the
+  visit's note included), and an unreviewed job's audio after
   a number of days (a setting, 7 by default), with the job marked expired. Transcripts live only in the API's job until accepted, then in the
   note they became.
 - **Untrusted input** (CLAUDE.md): the service refuses a file that is not a WAV of the expected format, is larger than the bound (the speech

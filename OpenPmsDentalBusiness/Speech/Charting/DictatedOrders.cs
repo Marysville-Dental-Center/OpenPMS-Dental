@@ -1,6 +1,6 @@
 // SCRIBE-6 (docs/specs/scribe-orders-documents-visits.md, section 1; docs/port-notes/SCRIBE-6.md): dictated next steps, lab cases and medical history flags of one patient as lines
 // of the Chart's Dictation tab. A line writes nothing: Open fills a window the program already has, and that window's own Save saves it; the line is done then. Add to Chart
-// does nothing with these lines. A prescription that was said is listed as said and opens nothing.
+// does nothing with these lines. A prescription that was said is listed as said and opens nothing, and so is what rests on no line. "In two weeks" counts from the day it was said.
 // What was said is patient data: never in a log or an exception.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
@@ -18,14 +18,24 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 		public OrderDraftItem Draft { get; }
 		///<summary>Of a lab case: the day it is due, when what was said is a date or could be counted from the day it was said; null otherwise.</summary>
 		public DateTime? DateDue { get; }
+		///<summary>The day it was due, when that has passed.</summary>
+		public DateTime? DateDuePassed { get; }
+		///<summary>The day it was dictated, when that was before today; null for today.</summary>
+		public DateTime? DateOther { get; }
+		///<summary>Another line of its dictation was done before this one came into the list: it may be done already.</summary>
+		public bool IsAddedBefore { get; }
 		///<summary>What the draft asks, "" for nothing.</summary>
 		public string Question { get; }
 
-		public OrderItem(int id,long jobNum,OrderDraftItem orderDraftItem,DateTime? dateDue=null,string question="") {
+		///<summary>dateDue: counted from dateDictated, whenever that day is.</summary>
+		public OrderItem(int id,long jobNum,OrderDraftItem orderDraftItem,DateTime? dateDue=null,string question="",DateTime? dateDictated=null,bool isAddedBefore=false) {
 			Id=id;
 			JobNum=jobNum;
 			Draft=orderDraftItem;
-			DateDue=dateDue;
+			DateDue=dateDue<DateTime.Today ? null : dateDue;
+			DateDuePassed=dateDue<DateTime.Today ? dateDue : null;
+			DateOther=dateDictated?.Date<DateTime.Today ? dateDictated?.Date : null;
+			IsAddedBefore=isAddedBefore;
 			Question=question=="" ? orderDraftItem.Question : question;
 		}
 
@@ -38,11 +48,17 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 
 		///<summary>For the window's note or instructions: what to do, and when in the words said.</summary>
 		public string GetNote() {
-			if(Draft.When=="" || DateDue!=null || Draft.Text.Contains(Draft.When,StringComparison.OrdinalIgnoreCase)) {
+			if(Draft.When=="" || DateDue!=null || (DateOther==null && Draft.Text.Contains(Draft.When,StringComparison.OrdinalIgnoreCase))) {
 				return Draft.Text;
 			}
 			string label=Draft.Kind==OrderKind.LabCase ? Lans.g("Dictation","Due") : Lans.g("Dictation","When");
-			return Draft.Text+(Draft.Text=="" ? "" : "\r\n")+label+": "+Draft.When;
+			string when=DateDuePassed!=null ? DateDuePassed.Value.ToShortDateString() : Draft.When+(DateOther==null ? "" : " ("+Lans.g("Dictation","said on")+" "+DateOther.Value.ToShortDateString()+")");
+			return Draft.Text+(Draft.Text=="" ? "" : "\r\n")+label+": "+when;
+		}
+
+		///<summary>With the due date in words: for instructions whose window has another one in its field.</summary>
+		public string GetNoteWithDue() {
+			return DateDue==null ? GetNote() : Draft.Text+(Draft.Text=="" ? "" : "\r\n")+Lans.g("Dictation","Due")+": "+DateDue.Value.ToShortDateString();
 		}
 
 		public override string ToString() {
@@ -56,7 +72,10 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 		private readonly Action<OrderItem> _actionOpen;
 		private readonly List<OrderItem> _listItems=new List<OrderItem>();
 		private readonly List<(long JobNum,int Id,string Text)> _listQuestions=new List<(long,int,string)>();
+		///<summary>What was said and rests on no line.</summary>
+		private readonly List<(long JobNum,int Id,string Text)> _listWords=new List<(long,int,string)>();
 		private readonly List<long> _listJobNums=new List<long>();
+		private readonly HashSet<long> _hashSetJobNumsDone=new HashSet<long>();
 		private List<Procedure> _listProceduresPlanned=new List<Procedure>();
 		private int _idLast;
 
@@ -72,28 +91,37 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 		public Func<long,string> FuncProcCode { get; set; }=x => ProcedureCodes.GetStringProcCode(x,doThrowIfMissing:false);
 		public Func<long,string> FuncProvider { get; set; }=x => Providers.GetAbbr(x);
 
-		///<summary>Puts a draft at the end of the list; false when this dictation is in it already.</summary>
-		public bool AddDraft(DictationListResult dictationListResult,CultureInfo cultureInfo) {
+		///<summary>Puts a draft at the end of the list; false when this dictation is in it already. isAddedBefore: a line of it was done before, as far as this computer knows; the list
+		///knows it by itself of its own.</summary>
+		public bool AddDraft(DictationListResult dictationListResult,CultureInfo cultureInfo,bool isAddedBefore=false) {
 			if(_listJobNums.Contains(dictationListResult.JobNum)) {
 				return false;
 			}
 			_listJobNums.Add(dictationListResult.JobNum);
-			_listItems.AddRange(Create(dictationListResult,cultureInfo,ref _idLast));
+			_listItems.AddRange(Create(dictationListResult,cultureInfo,ref _idLast,isAddedBefore || _hashSetJobNumsDone.Contains(dictationListResult.JobNum)));
+			_listWords.AddRange(GetWordsLeft(dictationListResult).Select(x => (dictationListResult.JobNum,++_idLast,x)));
 			if(dictationListResult.Target.Kind!=DictationPlaceKind.LabCase) {//a lab case has them on its line
 				_listQuestions.AddRange(dictationListResult.Orders!.Questions.Select(x => (dictationListResult.JobNum,++_idLast,x)));
 			}
 			return true;
 		}
 
+		///<summary>What was said and rests on none of the draft's orders: the recording goes with them, so staff read it first.</summary>
+		public static List<string> GetWordsLeft(DictationListResult dictationListResult) {
+			string text=dictationListResult.TextTranscribed;
+			return UnwrittenWords.GetUncovered(text,dictationListResult.Orders!.Items.SelectMany(x => x.Quotes).Select(x => (x.Start,x.Start+x.Length)))
+				.ConvertAll(x => text.Substring(x.Start,x.Length));
+		}
+
 		///<summary>A draft's orders, for a list or for the window they fill.</summary>
-		public static List<OrderItem> Create(DictationListResult dictationListResult,CultureInfo cultureInfo,ref int idLast) {
+		public static List<OrderItem> Create(DictationListResult dictationListResult,CultureInfo cultureInfo,ref int idLast,bool isAddedBefore=false) {
 			OrderDraft orderDraft=dictationListResult.Orders??throw new ArgumentException("No orders.",nameof(dictationListResult));
 			List<OrderItem> listItems=new List<OrderItem>();
 			foreach(OrderDraftItem orderDraftItem in orderDraft.Items) {
 				bool isLabCase=orderDraftItem.Kind==OrderKind.LabCase;
 				DateTime? dateDue=isLabCase ? SpokenDueDate.Read(orderDraftItem.When,dictationListResult.DateDictated,cultureInfo) : null;
-				listItems.Add(new OrderItem(++idLast,dictationListResult.JobNum,orderDraftItem,dateDue<DateTime.Today ? null : dateDue,
-					isLabCase ? string.Join(" ",orderDraft.Questions) : ""));
+				listItems.Add(new OrderItem(++idLast,dictationListResult.JobNum,orderDraftItem,dateDue,isLabCase ? string.Join(" ",orderDraft.Questions) : "",
+					dictationListResult.DateDictated,isAddedBefore));
 			}
 			return listItems;
 		}
@@ -101,6 +129,7 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 		///<summary>Its window was saved: the line is done.</summary>
 		public void SetDone(OrderItem orderItem) {
 			_listItems.Remove(orderItem);
+			_hashSetJobNumsDone.Add(orderItem.JobNum);
 			TakeAwayQuestions();
 		}
 
@@ -109,9 +138,21 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 		}
 
 		///<summary>The patient's planned procedures an appointment step names: those with its codes that are planned in the active treatment plan and in no planned or scheduled
-		///appointment yet.</summary>
+		///appointment yet; and when it names teeth or a quadrant, only those of these.</summary>
 		public List<Procedure> GetProceduresFor(OrderItem orderItem) {
-			return _listProceduresPlanned.FindAll(x => orderItem.Draft.ListCodeNums.Contains(x.CodeNum));
+			TreatmentSaid treatmentSaid=TreatmentSaid.Read(orderItem.Draft.WordsQuoted,_numbering);
+			if(treatmentSaid.Teeth.Count==0 && treatmentSaid.Areas.Count==0) {
+				treatmentSaid=TreatmentSaid.Read(orderItem.Draft.Text,_numbering);//the draft's own words, where the dictation's name none
+			}
+			return _listProceduresPlanned.FindAll(x => orderItem.Draft.ListCodeNums.Contains(x.CodeNum) && IsOfPlaceSaid(x,treatmentSaid));
+		}
+
+		private static bool IsOfPlaceSaid(Procedure procedure,TreatmentSaid treatmentSaid) {
+			List<string> listTeeth=ObservationItems.GetTeeth(procedure);
+			if(listTeeth.Count>0 && treatmentSaid.Teeth.Count>0) {
+				return listTeeth.Exists(x => treatmentSaid.Teeth.Contains(x));
+			}
+			return !string.IsNullOrEmpty(procedure.ToothNum) || !treatmentSaid.IsOtherArea(procedure.Surf??"");
 		}
 
 		private void TakeAwayQuestions() {
@@ -121,14 +162,15 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 		#region IChartLineSource
 		public IReadOnlyList<IChartLine> ListLines {
 			get {
-				return _listItems.Select(x => (IChartLine)new OrderLine(this,x)).Concat(_listQuestions.Select(x => (IChartLine)new QuestionLine(x.Text,
+				return _listItems.Select(x => (IChartLine)new OrderLine(this,x)).Concat(_listWords.Select(x => (IChartLine)new WordsLine(x.Text,
+					"orderwords"+x.Id.ToString(CultureInfo.InvariantCulture),() => _listWords.RemoveAll(y => y.Id==x.Id)))).Concat(_listQuestions.Select(x => (IChartLine)new QuestionLine(x.Text,
 					"orderquestion"+x.Id.ToString(CultureInfo.InvariantCulture),() => _listQuestions.RemoveAll(y => y.Id==x.Id)))).ToList();
 			}
 		}
 
 		public bool HasPending {
 			get {
-				return _listItems.Count>0;
+				return _listItems.Count>0 || _listWords.Count>0;
 			}
 		}
 
@@ -145,12 +187,13 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 
 		public void Clear() {
 			_listItems.Clear();
+			_listWords.Clear();
 			_listQuestions.Clear();
 			_listJobNums.Clear();
 		}
 
 		public List<long> TakeJobsDone() {
-			List<long> listJobNums=_listJobNums.FindAll(x => !_listItems.Exists(y => y.JobNum==x));
+			List<long> listJobNums=_listJobNums.FindAll(x => !_listItems.Exists(y => y.JobNum==x) && !_listWords.Exists(y => y.JobNum==x));
 			_listJobNums.RemoveAll(x => listJobNums.Contains(x));
 			return listJobNums;
 		}
@@ -191,7 +234,14 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 				}
 			}
 			if(orderDraftItem.Kind==OrderKind.LabCase && orderDraftItem.When!="" && orderItem.DateDue==null) {
-				listMarks.Add(Lans.g("Dictation","No date can be made of when it is due: enter it"));
+				listMarks.Add(orderItem.DateDuePassed==null ? Lans.g("Dictation","No date can be made of when it is due: enter it")
+					: Lans.g("Dictation","The day it was due has passed")+": "+orderItem.DateDuePassed.Value.ToShortDateString());
+			}
+			if(orderItem.DateOther!=null && orderDraftItem.When!="") {
+				listMarks.Add(Lans.g("Dictation","Dictated on")+" "+orderItem.DateOther.Value.ToShortDateString()+": "+Lans.g("Dictation","when it is to be counts from then"));
+			}
+			if(orderItem.IsAddedBefore) {
+				listMarks.Add(Lans.g("Dictation","Another line of this dictation was done before: check that this one is not"));
 			}
 			return listMarks;
 		}
@@ -210,7 +260,8 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 					int count=listProcedures.Count(x => x.CodeNum==codeNum);
 					string procCode=FuncProcCode(codeNum);
 					if(count==0) {
-						listMarks.Add(Lans.g("Dictation","Nothing planned and without an appointment has the code")+" "+procCode);
+						listMarks.Add(Lans.g("Dictation","Nothing planned and without an appointment has the code")+" "+procCode
+							+(_listProceduresPlanned.Exists(x => x.CodeNum==codeNum) ? " "+Lans.g("Dictation","for the tooth that was named") : ""));
 					}
 					else if(count>1) {
 						listMarks.Add(count.ToString(CultureInfo.CurrentCulture)+" "+Lans.g("Dictation","planned procedures have the code")+" "+procCode+": "

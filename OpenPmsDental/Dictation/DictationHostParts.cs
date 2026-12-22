@@ -69,8 +69,8 @@ namespace OpenPmsDental {
 		string GetStartProblem(long provNum);
 		///<summary>Gives the session the exam of patient patNum, dictated by provNum as far as dictationSpeaker says. "", or why not.</summary>
 		string PrepareStart(long patNum,long provNum,DictationSpeaker dictationSpeaker);
-		///<summary>A recording's text, read into the list of the patient shown.</summary>
-		void ReadTranscript(string text,long jobNum,long provNum);
+		///<summary>A recording's text, dictated on dateDictated, read into the list of the patient shown.</summary>
+		void ReadTranscript(string text,long jobNum,long provNum,DateTime dateDictated);
 		///<summary>The tab is what the Chart shows now, and the Chart is the module on the screen.</summary>
 		bool IsShown { get; }
 		///<summary>SCRIBE-4b, SCRIBE-6: a draft's lines, at the end of the list of the patient shown. "", or why not. provNum: who spoke, 0 when it does not matter.</summary>

@@ -63,17 +63,23 @@ namespace OpenPmsDental {
 				return ObservationTexts.NoPatient;
 			}
 			bool isAdded;
+			bool isOnChart=_dictationHost?.IsOnChart(dictationListResult.JobNum)==true;
 			HashSet<string> hashSetKeysBefore=Observations_GetLines().Select(x => x.Key).ToHashSet(StringComparer.Ordinal);
 			if(dictationListResult.Treatment!=null) {
 				DictatedExam dictatedExam=Observations_GetExam();
+				(long provNumBefore,bool isPickedBefore)=(_provNumDictated,_isProvNumPicked);
+				string problem=Observations_TakeProvider(provNum);//before its lines are there: whose they are is settled then
+				if(problem!="") {
+					return problem;
+				}
 				Procedure? procedure=dictationListResult.Target.ProcNum==0 ? null : Pd.ListProcedures.Find(x => x.ProcNum==dictationListResult.Target.ProcNum);
-				isAdded=dictatedExam.AddTreatment(dictationListResult,procedure?.ToothNum??"");
-				if(isAdded) {
-					Observations_SetProvider(provNum,isKnown:true);//its recording says who dictated it
+				isAdded=dictatedExam.AddTreatment(dictationListResult,procedure?.ToothNum??"",isOnChart);
+				if(!isAdded) {
+					(_provNumDictated,_isProvNumPicked)=(provNumBefore,isPickedBefore);
 				}
 			}
 			else {
-				isAdded=Observations_GetOrders().AddDraft(dictationListResult,CultureInfo.CurrentCulture);
+				isAdded=Observations_GetOrders().AddDraft(dictationListResult,CultureInfo.CurrentCulture,isOnChart);
 			}
 			if(!isAdded) {
 				return DictationListKinds.InListAlready;
@@ -117,23 +123,56 @@ namespace OpenPmsDental {
 			}
 		}
 
-		///<summary>Each visit's lines into its own group note: a planned procedure on an appointment of another day is completed with that day's date.</summary>
-		private void Observations_AddToVisitNotes(long patNum,List<ObservationNoteLine> listVisitLines) {
+		///<summary>Each visit's lines into its own group note: what was dictated on another day, or is on an appointment of another day, has that day's date. The lines a note did not
+		///take are in the list again, which keeps their recordings.</summary>
+		private void Observations_AddToVisitNotes(long patNum,List<ObservationNoteLine> listVisitLines,DictatedExam? dictatedExam) {
 			foreach(IGrouping<DateTime,ObservationNoteLine> grouping in listVisitLines.GroupBy(x => x.DateVisit.Date).OrderBy(x => x.Key)) {
-				Observations_AddToVisitNote(patNum,grouping.Key,grouping.Select(x => x.Text).ToList());
+				bool isInList=dictatedExam!=null && _listChartLineSources.Contains(dictatedExam);//else it is gone, and its recordings stay as they are
+				if(!Observations_AddToVisitNote(patNum,grouping.Key,grouping.Select(x => x.Text).ToList(),isInList)) {
+					dictatedExam?.ReturnNotes(grouping,ObservationTexts.GetNoteRefused(grouping.Key));
+				}
 			}
 		}
 		#endregion After Add to Chart
 
 		#region The windows of orders
+		///<summary>The orders whose window is open now, each with it once it is there: a second Open brings it forward.</summary>
+		private readonly Dictionary<OrderItem,Form?> _dictOrdersOpen=new Dictionary<OrderItem,Form?>();
+		private OrderItem? _orderItemOpening;
+
 		///<summary>Open, on the line of an order. An ApplicationException is shown.</summary>
 		private void Observations_OpenOrder(OrderItem orderItem) {
 			DictatedOrders? dictatedOrders=_listChartLineSources.OfType<DictatedOrders>().FirstOrDefault(x => x.Has(orderItem));
 			if(IsPatientNull() || dictatedOrders==null || dictatedOrders.PatNum!=Pd.PatNum) {
 				throw new ApplicationException(ObservationTexts.LineGone);
 			}
+			if(_dictOrdersOpen.TryGetValue(orderItem,out Form? formOpen)) {
+				if(formOpen==null || formOpen.IsDisposed) {
+					throw new ApplicationException(ObservationTexts.OpenAlready);
+				}
+				if(formOpen.WindowState==FormWindowState.Minimized) {
+					formOpen.WindowState=FormWindowState.Normal;
+				}
+				formOpen.Activate();
+				return;
+			}
+			_dictOrdersOpen[orderItem]=null;
+			_orderItemOpening=orderItem;
+			try {
+				Observations_OpenOrderWindow(orderItem,dictatedOrders);
+			}
+			finally {
+				_orderItemOpening=null;
+				if(!_dictOrdersOpen.TryGetValue(orderItem,out Form? form) || form==null || form.IsDisposed || !form.Visible) {
+					_dictOrdersOpen.Remove(orderItem);//its window is closed again, or did not open; one beside the program takes itself out
+				}
+			}
+		}
+
+		private void Observations_OpenOrderWindow(OrderItem orderItem,DictatedOrders dictatedOrders) {
 			long patNum=Pd.PatNum;
 			void SetDone() {
+				_dictationHost?.NoteOnChart(new[] { orderItem.JobNum });
 				if(!dictatedOrders.Has(orderItem)) {
 					return;//thrown away while its window was open beside the program: the window saved it all the same, and the recording stays in Dictations
 				}
@@ -165,6 +204,9 @@ namespace OpenPmsDental {
 		}
 
 		private DialogResult ShowOrderWindow(Form form) {
+			if(_orderItemOpening!=null) {
+				_dictOrdersOpen[_orderItemOpening]=form;
+			}
 			return FuncShowOrderWindow!=null ? FuncShowOrderWindow(form) : form.ShowDialog(FindForm());
 		}
 
@@ -242,7 +284,9 @@ namespace OpenPmsDental {
 			LabCases.Insert(labCase);//as everywhere: Edit Lab Case needs its number, and deletes it again when it is cancelled
 			void Fill(FormLabCaseEdit formLabCaseEdit) {
 				formLabCaseEdit.FillDictated(orderItem,Observations_GetAptNumOfVisit(patNum));
+				_dictOrdersOpen[orderItem]=formLabCaseEdit;
 				formLabCaseEdit.FormClosed+=(sender,e) => {
+					_dictOrdersOpen.Remove(orderItem);
 					if(formLabCaseEdit.DialogResult==DialogResult.OK && LabCases.GetOne(labCase.LabCaseNum)!=null) {//its Delete closes it as Save does
 						actionDone();
 					}

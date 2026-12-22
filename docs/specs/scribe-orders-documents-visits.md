@@ -20,17 +20,17 @@ Dictation tab's list with their quotes, marks and questions, and **Open** on a l
 
 | Kind | Opens | Filled in | Left to staff |
 |---|---|---|---|
-| Next step: an appointment | A new planned appointment for the patient (the Chart's own way), with the planned procedures whose codes the step names attached | The note, "when" in the words said ("in two weeks"), the provider | The time, the length, the operatory; the schedule |
+| Next step: an appointment | A new planned appointment for the patient (the Chart's own way), with the planned procedures whose codes, and teeth when it names them, the step names attached | The note, "when" in the words said ("in two weeks"), the provider | The time, the length, the operatory; the schedule |
 | Next step: a task | A new task | Its text with the patient attached | The list it goes to (the user's last one is offered) |
 | Next step: a referral | The patient's referrals, a new "referred to" | The note | Which referral source: chosen from the practice's list, offered when its name was said |
-| Lab case | Edit Lab Case, new, attached to the visit's appointment | Instructions, written from restoration, teeth, material and shade; the due date when it is a date or can be counted from today ("in ten days": shown with the date it makes) | The laboratory, when more than one could be meant |
+| Lab case | Edit Lab Case, new, attached to the visit's appointment | Instructions, written from restoration, teeth, material and shade; the due date when it is a date or can be counted from the day it was dictated ("in ten days": shown with the date it makes) | The laboratory, when more than one could be meant |
 | Medical history | Medical, on the tab of the flag | Nothing: the flag's words are shown beside the list | Adding, changing or ending an allergy, medication or problem |
 
 - **Allergies, medications and problems are never entered by the program.** For a medical history flag the window opens beside the words,
   and staff enter it.
 - **No prescriptions by voice** (owner, 2026-12-21: "No voice prescriptions"; until then a draft from the practice's own templates). A
   prescription that is said is listed as said, with no **Open**: "Prescriptions are not dictated: use New Rx."
-- **Done** marks a line when its window was saved. The job is accepted when every line is done or taken away.
+- **Done** marks a line when its window was saved. The job is accepted when every line is done or taken away; what was said and rests on no line is one of them, listed as said.
 
 ## 2. Documents: claim narratives, referral letters, the visit's summary (SCRIBE-7)
 

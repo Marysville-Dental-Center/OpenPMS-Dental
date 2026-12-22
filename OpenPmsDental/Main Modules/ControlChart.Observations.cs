@@ -36,8 +36,9 @@ namespace OpenPmsDental {
 		private Timer? _timerObservations;
 		///<summary>The lines that wait, all of one patient. An exam's are here; dictated treatment (SCRIBE-4) adds its own source.</summary>
 		private readonly List<IChartLineSource> _listChartLineSources=new List<IChartLineSource>();
-		///<summary>Who dictated them, 0 while it is not known.</summary>
+		///<summary>Who dictated them, 0 while it is not known. Of patient _patNumProvDictated alone.</summary>
 		private long _provNumDictated;
+		private long _patNumProvDictated;
 		///<summary>Someone chose the provider in the tab for this patient: what the program would guess from the appointment does not replace it.</summary>
 		private bool _isProvNumPicked;
 		private string _observationNotice="";
@@ -120,9 +121,15 @@ namespace OpenPmsDental {
 			_chartDictationControl.ThrowAwayClick+=Observations_AskThrowAway;
 			_chartDictationControl.AddClick+=Observations_AddClicked;
 			_chartDictationControl.ProviderPicked+=x => {
-				_provNumDictated=x;
-				_isProvNumPicked=x!=0;
 				_observationNotice="";
+				if(_listChartLineSources.Exists(y => y.HasPending && y.PatNum!=PatNumShown)) {
+					_observationNotice=ObservationTexts.OtherPatient;//the lines that wait are not of the patient this was chosen for
+				}
+				else {
+					_provNumDictated=x;
+					_patNumProvDictated=PatNumShown;
+					_isProvNumPicked=x!=0;
+				}
 				Observations_Show();
 			};
 			_chartDictationControl.TickClick+=x => Observations_Change(() => x.SetTicked(!x.IsTicked));
@@ -218,6 +225,13 @@ namespace OpenPmsDental {
 			}
 		}
 
+		///<summary>Lines wait that a provider gets when they are added. An order is nobody's entry.</summary>
+		private bool Observations_HasPendingOfProvider {
+			get {
+				return Observations_FindExam()?.HasPending==true;
+			}
+		}
+
 		///<summary>The patient whose lines wait, 0 for none.</summary>
 		public long Observations_PatNumPending {
 			get {
@@ -235,6 +249,9 @@ namespace OpenPmsDental {
 			if(_listChartLineSources.Exists(x => x.PatNum!=patNum) && !Observations_HasPending) {
 				Observations_ForgetPatient();
 			}
+			if(_patNumProvDictated!=patNum && !Observations_HasPending) {//who dictated, or was chosen, for one patient says nothing of the next
+				Observations_ForgetProvider();
+			}
 			if(patNum!=0) {
 				foreach(IChartLineSource chartLineSource in _listChartLineSources.Where(x => x.PatNum==patNum)) {
 					Pd.FillIfNeeded(EnumPdTable.Procedure,EnumPdTable.ToothInitial);
@@ -247,11 +264,16 @@ namespace OpenPmsDental {
 		private void Observations_ForgetPatient() {
 			_dictationHost?.StopObservationsNow();
 			_listChartLineSources.Clear();
-			_provNumDictated=0;
-			_isProvNumPicked=false;
+			Observations_ForgetProvider();
 			_observationNotice="";
 			_observationSession?.ForgetLast();
 			_observationSession?.Dismiss();
+		}
+
+		private void Observations_ForgetProvider() {
+			_provNumDictated=0;
+			_patNumProvDictated=0;
+			_isProvNumPicked=false;
 		}
 
 		///<summary>The module is left: the microphone closes, and what was said before is still read. The lines stay with their patient.</summary>
@@ -349,7 +371,11 @@ namespace OpenPmsDental {
 			if(_listChartLineSources.Exists(x => x.PatNum!=PatNumShown)) {
 				return ObservationTexts.OtherPatient;
 			}
-			return provNum!=0 && _provNumDictated!=0 && provNum!=_provNumDictated ? ObservationTexts.OtherProvider : "";
+			if(provNum==0 || provNum==_provNumDictated || !Observations_HasPendingOfProvider) {
+				return "";
+			}
+			//Whose the lines are that wait is not known: they do not become this provider's without a person saying so.
+			return _provNumDictated==0 ? ObservationTexts.ChooseSpeakerFirst : ObservationTexts.OtherProvider;
 		}
 
 		string IObservationPlace.PrepareStart(long patNum,long provNum,DictationSpeaker dictationSpeaker) {
@@ -368,18 +394,32 @@ namespace OpenPmsDental {
 		}
 
 		private void Observations_SetProvider(long provNum,bool isKnown) {
-			if(provNum==0 || (_provNumDictated!=0 && (Observations_HasPending || (_isProvNumPicked && !isKnown)))) {
+			if(provNum==0 || (_provNumDictated!=0 && (Observations_HasPendingOfProvider || (_isProvNumPicked && !isKnown)))) {
 				return;
 			}
 			_isProvNumPicked=false;
 			_provNumDictated=provNum;
+			_patNumProvDictated=PatNumShown;
 		}
 
-		void IObservationPlace.ReadTranscript(string text,long jobNum,long provNum) {
+		///<summary>Whose a recording's lines are, before they go into the list: provNum, 0 when it does not say. Every line of the list is of one provider (Dictated by), so another
+		///provider's recording waits until those that are there are dealt with: why, "" when it is settled.</summary>
+		private string Observations_TakeProvider(long provNum) {
+			if(Observations_HasPendingOfProvider) {
+				return provNum==0 && _provNumDictated!=0 ? ObservationTexts.SpeakerNotKnown : ((IObservationPlace)this).GetStartProblem(provNum);
+			}
+			if(provNum==0 && !_isProvNumPicked) {
+				Observations_ForgetProvider();//not the one who dictated before: a person chooses
+			}
 			Observations_SetProvider(provNum,isKnown:true);//its recording says who dictated it
+			return "";
+		}
+
+		void IObservationPlace.ReadTranscript(string text,long jobNum,long provNum,DateTime dateDictated) {
+			Observations_TakeProvider(provNum);//the host asked GetStartProblem before
 			DictatedExam dictatedExam=Observations_GetExam();
 			int countBefore=dictatedExam.ListLines.Count;
-			ExamAnswer examAnswer=dictatedExam.ReadTranscript(text,jobNum);
+			ExamAnswer examAnswer=dictatedExam.ReadTranscript(text,jobNum,dateDictated,_dictationHost?.IsOnChart(jobNum)==true);
 			if(dictatedExam.ListLines.Count==countBefore) {
 				_observationNotice=ObservationTexts.NothingRead;
 			}
@@ -411,7 +451,7 @@ namespace OpenPmsDental {
 			DictationRecorded? dictationRecorded=dictationHost.GetRecorded(PatNumShown);
 			_timerObservations!.Enabled=_observationSession.IsOn;
 			List<IChartLine> listLines=Observations_GetLines();
-			_chartDictationControl.ShowProviders(Providers.GetProvsForClinic(Clinics.ClinicNum).Where(x => !x.IsNotPerson).ToList(),_provNumDictated);
+			_chartDictationControl.ShowProviders(Providers.GetProvsForClinic(Clinics.ClinicNum).Where(x => !x.IsNotPerson).ToList(),_patNumProvDictated==PatNumShown ? _provNumDictated : 0);
 			_chartDictationControl.ShowSession(ObservationView.Create(_observationSession,isOn && !_observationSession.IsOn,_observationNotice,dictationRecorded),_observationSession,isOn,
 				dictationHost.HasLivePhrases,PatNumShown==0 ? ObservationTexts.NoPatient : dictationHost.UnavailableText,isOn || Observations_FindExam()?.CanUndo==true,dictationRecorded);
 			string linesNow=string.Join("\n",listLines.Select(x => x.Key+"|"+x.IsTicked+"|"+x.KindText+"|"+x.PlaceText+"|"+x.SurfacesText+"|"+x.CodeText+"|"+x.DescriptionText+"|"
@@ -687,8 +727,10 @@ namespace OpenPmsDental {
 				Observations_ShowMessage(ObservationTexts.NoProvider);
 				return;
 			}
-			//Today, whatever is typed as the date of new entries in Enter Treatment: that tab is not seen from this one.
+			//Today, whatever is typed as the date of new entries in Enter Treatment: that tab is not seen from this one. What was dictated on another day has that one.
 			DateTime date=DateTime.Today;
+			_dictationHost?.NoteOnChart(_listChartLineSources.Where(x => x.PatNum==patNum).SelectMany(x => x.ListJobNumsTicked).Distinct().ToList());
+			DictatedExam? dictatedExam=_listChartLineSources.OfType<DictatedExam>().FirstOrDefault(x => x.PatNum==patNum);
 			List<ObservationNoteLine> listVisitLines=new List<ObservationNoteLine>();
 			List<long> listProcNumsPlanned=new List<long>();
 			List<string> listMessages=new List<string>();
@@ -717,34 +759,36 @@ namespace OpenPmsDental {
 			finally {
 				Cursor=cursorBefore;
 			}
-			DictatedExam? dictatedExam=Observations_FindExam();
 			if(dictatedExam!=null && dictatedExam.Items.ListChangedAfterSaving.Count>0) {
 				listMessages.Add(ObservationTexts.ChangedAfterSaving);
 				dictatedExam.Items.ClearChangedAfterSaving();
 			}
+			//The note first: a recording is closed, and its sound deleted, only when all that was wanted of it is saved.
+			Observations_AddToVisitNotes(patNum,listVisitLines,dictatedExam);
 			Observations_CloseJobs();
 			if(listMessages.Count>0) {
 				Observations_ShowMessage(string.Join("\r\n",listMessages));
 			}
-			Observations_AddToVisitNotes(patNum,listVisitLines);
 			Observations_RemindOfPreAuth(patNum,listProcNumsPlanned);
 		}
 
 		///<summary>What was found, and what was said of treatment, goes into the group note of its visit. The note typed in its row is saved first, with its questions, as before every other way to a note
-		///(PrepareNoteWindow); a signed or locked note, or none, is not written to: the lines are shown, to be copied.</summary>
-		private void Observations_AddToVisitNote(long patNum,DateTime dateVisit,List<string> listNoteLines) {
+		///(PrepareNoteWindow); a signed or locked note, or none, is not written to: the lines are shown, to be copied, and this gives false. isInList: they go back into the list
+		///then.</summary>
+		private bool Observations_AddToVisitNote(long patNum,DateTime dateVisit,List<string> listNoteLines,bool isInList) {
 			DictationVisitNoteWriter dictationVisitNoteWriter=new DictationVisitNoteWriter(new DictationRecords());
 			string problem=dictationVisitNoteWriter.Append(patNum,listNoteLines,PrepareNoteWindow,dateVisit);
 			if(problem=="") {
-				return;
+				return true;
 			}
-			string text=problem+"\r\n\r\n"+string.Join("\r\n",listNoteLines);
+			string text=problem+"\r\n\r\n"+string.Join("\r\n",listNoteLines)+(isInList ? "\r\n\r\n"+ObservationTexts.StaysInList : "");
 			if(ActionShowDictationMessage!=null) {
 				ActionShowDictationMessage(text);
-				return;
+				return false;
 			}
 			using MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(text);
 			msgBoxCopyPaste.ShowDialog(FindForm());
+			return false;
 		}
 
 		///<summary>Recordings whose every line was added, or passed over, are closed; the others stay in Dictations.</summary>

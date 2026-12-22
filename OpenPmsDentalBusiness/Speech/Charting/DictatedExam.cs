@@ -37,6 +37,7 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 
 		public DictatedExam(ObservationItems observationItems,ToothNumberingNomenclature numbering) {
 			Items=observationItems;
+			Items.Numbering=numbering;
 			_numbering=numbering;
 			_conditionsReader=new ConditionsReader(numbering);
 			_textCodes=GetTextCodes(observationItems.ConditionCodes.Choices,observationItems.ConditionCodes.FindingCode);
@@ -71,11 +72,21 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 			}
 		}
 
-		public bool HasPending {
+		public IReadOnlyList<long> ListJobNumsTicked {
 			get {
-				return Items.HasPending || WordsHeld!="" || _listNotes.Count>0;
+				return Items.ListItems.Where(x => x.IsTicked).Select(x => x.JobNum).Concat(_listNotes.Where(x => x.IsTicked && !IsWrittenByLines(x)).Select(x => x.JobNum))
+					.Where(x => x!=0).Distinct().ToList();
 			}
 		}
+
+		public bool HasPending {
+			get {
+				return Items.HasPending || WordsHeld!="" || _listNotes.Exists(x => !IsWrittenByLines(x));
+			}
+		}
+
+		///<summary>What is said now is of this day; for tests.</summary>
+		public Func<DateTime> FuncToday { get; set; }=() => DateTime.Today;
 
 		///<summary>Whether anything was said that Undo could take back.</summary>
 		public bool CanUndo { get; private set; }
@@ -83,6 +94,7 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 		#region What was said
 		///<summary>An answer of the phrase queue.</summary>
 		public ExamAnswer Read(PhraseHeard phraseHeard) {
+			Items.DateSaidNow=FuncToday();//an exam that goes on past midnight is entered with the day each was said
 			return ReadEndo(phraseHeard)??Apply(_conditionsReader.Read(phraseHeard));
 		}
 
@@ -106,13 +118,25 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 			return TryUndoEndo() ? new ExamAnswer { IsUndone=true } : Apply(_conditionsReader.Read("undo"));
 		}
 
-		///<summary>A whole recording, read after what is in the list. A second time the same one is not read.</summary>
-		public ExamAnswer ReadTranscript(string text,long jobNum) {
+		///<summary>A whole recording, read after what is in the list. A second time the same one is not read. dateDictated: the day it was said, null for today. isAddedBefore: as
+		///AddTreatment.</summary>
+		public ExamAnswer ReadTranscript(string text,long jobNum,DateTime? dateDictated=null,bool isAddedBefore=false) {
 			if(jobNum!=0 && _listJobNums.Contains(jobNum)) {
 				return new ExamAnswer();
 			}
 			Apply(_conditionsReader.StartAnew());
-			ExamAnswer examAnswer=Apply(_conditionsReader.ReadTranscript(TakeEndo(text)));
+			Items.DateSaidNow=dateDictated??FuncToday();
+			Items.JobNumNow=jobNum;
+			Items.IsAddedBeforeNow=isAddedBefore || IsJobSaved(jobNum);
+			ExamAnswer examAnswer;
+			try {
+				examAnswer=Apply(_conditionsReader.ReadTranscript(TakeEndo(text)));
+			}
+			finally {
+				Items.JobNumNow=0;
+				Items.IsAddedBeforeNow=false;
+				Items.DateSaidNow=FuncToday();
+			}
 			if(jobNum!=0) {
 				_listJobNums.Add(jobNum);
 			}
@@ -144,6 +168,7 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 
 		public ChartLinesSaved Save(long provNum,DateTime date) {
 			HashSet<int> hashSetNotesTicked=_listNotes.Where(x => x.IsTicked).Select(x => x.Id).ToHashSet();//as they are now: a prompt of a completed procedure lets the list be changed
+			List<(int Id,object Draft,HashSet<string> HashSetWritten)> listWritten=Items.ListItems.Where(x => x.Draft!=null).Select(x => (x.Id,(object)x.Draft!,GetWrittenOf(x))).ToList();
 			ObservationSaveResult result=new ObservationSaver(provNum,date,_numbering,ProcStatusChangeUi,FuncTreatPlanNums()).Save(Items);
 			ChartLinesSaved chartLinesSaved=new ChartLinesSaved { Error=result.Error,CountSaved=result.CountSaved,CountFailed=result.CountFailed };
 			chartLinesSaved.ListNoteLines.AddRange(result.ListNoteLines);
@@ -151,7 +176,11 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 			chartLinesSaved.ListVisitLines.AddRange(result.ListVisitLines);
 			chartLinesSaved.ListProcNumsPlanned.AddRange(result.ListProcNumsPlanned);
 			chartLinesSaved.ListProcNumsCompleted.AddRange(result.ListProcNumsCompleted);
+			foreach((int id,object draft,HashSet<string> hashSetWritten) in listWritten.Where(x => Items.IsSaved(x.Id))) {
+				_dictWritten[draft]=_dictWritten.GetValueOrDefault(draft)?.Concat(hashSetWritten).ToHashSet(StringComparer.Ordinal)??hashSetWritten;
+			}
 			if(result.Error=="") {
+				CheckNotes();//with the chart and the note as the saving read them
 				TakeNotes(chartLinesSaved,hashSetNotesTicked,date);
 			}
 			return chartLinesSaved;
@@ -172,6 +201,7 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 			SetQuestionsDone();
 			List<long> listJobNums=_listJobNums.ToList();
 			_listJobNums.Clear();
+			Items.ForgetJobs();
 			return listJobNums;
 		}
 
@@ -181,6 +211,7 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 			}
 			RefreshCodes();
 			Items.SetChartFacts(ChartFacts.FromPatientData(patientData));
+			CheckNotes();
 		}
 
 		///<summary>Setup > Dictation, Words may have been saved, here or on another computer: the lines get the codes it gives now.</summary>
@@ -263,6 +294,12 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 			public double Fee {
 				get {
 					return _item.IsSetComplete ? _item.ProcedurePlanned!.ProcFeeTotal : 0;
+				}
+			}
+
+			public DateTime? DateEntered {
+				get {
+					return Items.GetDateEntered(_item);
 				}
 			}
 

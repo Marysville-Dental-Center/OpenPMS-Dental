@@ -118,16 +118,16 @@ namespace SpeechReaderTests {
 
 		///<summary>The quote is in the dictation, and the tooth beside it is another: a charge on the wrong tooth, were it ticked by itself.</summary>
 		[TestMethod]
-		[DataRow("Completed the filling on nineteen","3",true)]
-		[DataRow("Completed tooth 14","3",true)]
-		[DataRow("Completed the filling on three","3",false)]
-		[DataRow("Completed on 14 and 3","3",false)]
-		[DataRow("Completed the filling, two carpules","3",false)]
-		[DataRow("Completed number three","3",false)]
-		public void AnotherToothThanTheWordsName_IsMarked(string said,string tooth,bool isMarked) {
+		[DataRow("Completed the MO filling on nineteen","3",true,false)]
+		[DataRow("Completed the MO, tooth 14","3",true,false)]
+		[DataRow("Completed the MO filling on three","3",false,true)]
+		[DataRow("Completed the MO on 14 and 3","3",false,true)]
+		[DataRow("Completed the MO filling, two carpules","3",false,false)]//no tooth is named: no other one, and not this one
+		[DataRow("Completed the MO on number three","3",false,true)]
+		public void AnotherToothThanTheWordsName_IsMarked(string said,string tooth,bool isMarked,bool isTicked) {
 			DictatedExam dictatedExam=Exam(Planned(11,112,"3","MO"));
 			Add(dictatedExam,said,TreatmentKit.Content(TreatmentKit.Item(said,"CompletedTreatment",tooth,"MO",112)));
-			Assert.AreEqual(!isMarked,dictatedExam.ListLines[0].IsTicked);
+			Assert.AreEqual(isTicked,dictatedExam.ListLines[0].IsTicked);
 			Assert.AreEqual(isMarked,dictatedExam.ListLines[0].ListMarks.Contains("The words name another tooth: check"));
 		}
 
@@ -207,7 +207,8 @@ namespace SpeechReaderTests {
 			content["Sentences"]=new JsonArray(Sentence("Crown #14 planned, shade A2.","shade A2",true),Sentence("Tolerated well.","She tolerated it well",true),
 				Sentence("Consent obtained.","consent was signed",false));
 			Add(dictatedExam,said,content);
-			Assert.AreEqual("+Plan 14 Z201; +For the note 'Tolerated well.'; For the note 'Consent obtained.'",Describe(dictatedExam));
+			Assert.AreEqual("+Plan 14 Z201; +For the note 'Tolerated well.'; For the note 'Consent obtained.'; Not read",Describe(dictatedExam));
+			Assert.AreEqual("Next visit in two weeks",dictatedExam.ListLines[3].WordsText,"The draft says nothing of it.");
 			Assert.AreEqual("Not found in the dictation: check",dictatedExam.ListLines[2].ListMarks.Single());
 			Assert.AreEqual("She tolerated it well",dictatedExam.ListLines[1].WordsText);
 		}
@@ -220,10 +221,11 @@ namespace SpeechReaderTests {
 				return TreatmentKit.Content(TreatmentKit.Item(said,"PlannedTreatment","30","",201,note:note,quote:"Root canal on thirty done"));
 			}
 			Add(dictatedExam,said,Content(""));
-			Assert.AreEqual("+Plan 30 Z201; +For the note 30 '#30: MB 21.5 mm, reference MB cusp, file 25'",Describe(dictatedExam));
+			Assert.AreEqual("+Plan 30 Z201; +For the note 30 '#30: MB 21.5 mm, reference MB cusp, file 25'; Not read",Describe(dictatedExam));
+			Assert.AreEqual("Shade A2",dictatedExam.ListLines[2].WordsText);
 			dictatedExam=Exam();
 			Add(dictatedExam,said,Content("MB 21.5 mm, reference MB cusp"));
-			Assert.AreEqual("+Plan 30 Z201",Describe(dictatedExam),"The item's own line has them.");
+			Assert.AreEqual("+Plan 30 Z201; Not read",Describe(dictatedExam),"The item's own line has them.");
 		}
 
 		///<summary>No tooth said: asked for, unless it was dictated of a planned procedure of one.</summary>
