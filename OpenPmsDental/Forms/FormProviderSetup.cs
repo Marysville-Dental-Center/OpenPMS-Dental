@@ -612,20 +612,10 @@ namespace OpenPmsDental{
 				DataTable table = Procedures.GetTablePatProvUsed(listPatNums);//big list getting passed in.
 				//Result table will be huge.
 				//It will contain multiple rows for some patients if they saw multiple providers.
-				for(int i=0;i<table.Rows.Count;i++) {
-					PatProv patProv=new PatProv();
-					patProv.PatNum=PIn.Long(table.Rows[i]["PatNum"].ToString());
-					patProv.ProvNum=PIn.Long(table.Rows[i]["ProvNum"].ToString());
-					if(listPatProvsSeen.Any(x => x.PatNum==patProv.PatNum)) {
-						continue;// exclude Patients already added
-					}
-					PatProv patProvOld=listPatProvsFrom.Find(x=>x.PatNum==patProv.PatNum);//guaranteed to work
-					long provNumOld=patProvOld.ProvNum;
-					if(patProv.ProvNum==provNumOld){
-						continue;//exclude if patNum is already correctly assigned
-					}
-					listPatProvsSeen.Add(patProv);
-				}
+				listPatProvsSeen=ProviderReassign.GetChanges(
+					table.Rows.OfType<DataRow>().Select(x => (PIn.Long(x["PatNum"].ToString()),PIn.Long(x["ProvNum"].ToString()))),
+					listPatProvsFrom.ToDictionary(x => x.PatNum,x => x.ProvNum))
+					.Select(x => new PatProv { PatNum=x.patNum,ProvNum=x.provNum }).ToList();
 			};
 			progressOD.StartingMessage=Lan.g(this,"Gathering patient and provider details")+"...";
 			progressOD.ShowDialog();
