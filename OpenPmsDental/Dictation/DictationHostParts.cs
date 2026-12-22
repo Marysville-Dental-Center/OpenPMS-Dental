@@ -65,7 +65,10 @@ namespace OpenPmsDental {
 		public Func<DictationOutbox> FuncOutbox { get; }
 		///<summary>The signed-in user and the provider they are, 0 for none.</summary>
 		public Func<(long userNum,long provNum)> FuncUser { get; set; }=() => (0,0);
-		public Func<DictationComputer> FuncReadComputer { get; set; }=() => new DictationComputer();
+		///<summary>This computer's microphone, key and tones. In the background.</summary>
+		public Func<DictationComputerSettings> FuncReadComputer { get; set; }=() => new DictationComputerSettings();
+		///<summary>Whether the user holds Dictate while they speak, instead of pressing it twice. In the background.</summary>
+		public Func<long,bool> FuncReadHoldToTalk { get; set; }=x => false;
 		///<summary>Who may review for whom. In the background.</summary>
 		public Func<List<SpeechReviewAssistant>> FuncReadAssistants { get; set; }=() => new List<SpeechReviewAssistant>();
 		///<summary>SpeechPrompt.ReadForPractice of a provider. In the background; kept for the sign-in.</summary>
@@ -74,7 +77,7 @@ namespace OpenPmsDental {
 		///<summary>Calls the action, on the UI thread, when the practice's speech settings changed; null with no event stream.</summary>
 		public Func<Action,IDisposable?> FuncSubscribeSettings { get; set; }=x => null;
 		public Func<ICommSoundOutput?> FuncSoundOutput { get; set; }=() => null;
-		public Action<OpenPmsDentalBusiness.Api.Speech.DictationTone> ActionTone { get; set; }=x => { };
+		public Action<DictationTone> ActionTone { get; set; }=x => { };
 		///<summary>False on an idle computer: nothing is asked then, so the user's session can end (as the CRM's refresh).</summary>
 		public Func<bool> FuncIsUserActive { get; set; }=() => true;
 		public TimeProvider TimeProvider { get; set; }=TimeProvider.System;

@@ -16,6 +16,7 @@ namespace OpenPmsDental {
 		private DictationHost? _dictationHost;
 		private DictationRowPlace? _dictationRowPlace;
 		private ToolStripMenuItem? _menuItemBoxDictate;
+		private DictationHold? _dictationHold;
 		///<summary>The dictations put into each unsaved draft, by the group note's ProcNum.</summary>
 		private readonly Dictionary<long,DictationNoteInserts> _dictDictationInserts=new Dictionary<long,DictationNoteInserts>();
 
@@ -24,6 +25,7 @@ namespace OpenPmsDental {
 			_dictationHost=dictationHost;
 			_dictationRowPlace=new DictationRowPlace(this);
 			_dictationHost.AddPlace(_dictationRowPlace);
+			Disposed+=(sender,e) => _dictationHold?.Dispose();
 			_dictationHost.Changed+=() => {
 				if(!_dictationHost.IsShown) {
 					_dictDictationInserts.Clear();//logged off: a draft kept in memory is no longer this user's dictation
@@ -57,16 +59,15 @@ namespace OpenPmsDental {
 			_menuItemBoxDictate.ToolTipText=_dictationHost.UnavailableText;
 		}
 
-		///<summary>The typing box's key for Dictate. True when it was that.</summary>
+		///<summary>The typing box's key for Dictate, pressed or held (DictationHold). True when it was that.</summary>
 		private bool NoteRow_DictateKeyDown(KeyEventArgs e) {
-			if(_dictationHost==null || !_dictationHost.IsShown || _dictationRowPlace==null || e.Modifiers!=Keys.None || e.KeyCode==Keys.None
-				|| e.KeyCode!=_dictationHost.KeyDictate)
-			{
+			if(_dictationHost==null || !_dictationHost.IsShown || _dictationRowPlace==null || e.KeyData!=_dictationHost.KeyDictate) {
 				return false;
 			}
 			e.SuppressKeyPress=true;
 			e.Handled=true;
-			_dictationHost.Dictate(_dictationRowPlace);
+			_dictationHold??=new DictationHold(_dictationHost,_dictationRowPlace);
+			_dictationHold.KeyDown(e.KeyCode);
 			return true;
 		}
 

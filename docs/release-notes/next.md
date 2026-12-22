@@ -23,5 +23,5 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   reviewed yet wait in **Dictations (n)** on the main toolbar. A provider's worn microphone and buttons start and stop it without touching the
   screen. The text is made on the practice's own transcription computer; nothing leaves the practice. Off until the practice turns it on in
   Setup > Dictation, and each user needs the new **Dictate** permission (Security, Chart Module). It needs an OpenPMS API that serves its speech part.
-- **Setup > Dictation**: turn dictation on and name its folder, test a computer's microphone, choose a shortcut key and whether you press or hold
+- **Setup > Dictation** ([how-to](../how-to/set-up-dictation.md)): turn dictation on and name its folder, test a computer's microphone, choose a shortcut key and whether you press or hold
   Dictate, assign each provider's microphones and buttons, and see how the transcription computer is.

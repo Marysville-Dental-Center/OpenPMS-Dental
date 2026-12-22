@@ -5075,7 +5075,7 @@ namespace OpenPmsDental{
 				RefreshMenuFrontDesk();
 				return;
 			}
-			DictationSetupL.ShowSetup(null,null);
+			ShowDictationSetup();//FormOpenDentalDictation.cs
 		}
 
 		private void menuItemPractice_Click(object sender, System.EventArgs e) {

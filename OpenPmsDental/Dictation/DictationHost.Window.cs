@@ -7,10 +7,8 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Globalization;
 using System.Linq;
-using System.Windows.Input;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Speech;
-using Tone=OpenPmsDentalBusiness.Api.Speech.DictationTone;
 
 namespace OpenPmsDental {
 	public sealed partial class DictationHost {
@@ -92,7 +90,7 @@ namespace OpenPmsDental {
 				FuncAddToNote=x => AddToNote(current,x),
 				ActionDictateAgain=() => DictateAgain(current),
 				SoundOutput=_parts.FuncSoundOutput(),
-				KeyDictate=_dictationComputer.KeyDictate==0 ? Key.None : KeyInterop.KeyFromVirtualKey(_dictationComputer.KeyDictate),
+				KeyDictate=KeyDictate,
 				FormOwner=dictationNotePlace?.Window,
 				RectangleNote=dictationNotePlace==null ? Rectangle.Empty : dictationNotePlace.GetNoteBounds(),
 			};
@@ -148,12 +146,13 @@ namespace OpenPmsDental {
 		///<summary>Finds the microphone and who speaks, off the UI thread (Windows can take a moment), then starts.</summary>
 		private void Record(Current current,long provNumPressed,Action<string> actionStart) {
 			List<SpeechDevice> listDevices=_listDevices;
-			string deviceIdComputer=_dictationComputer.MicrophoneDeviceId;
+			DictationComputerSettings dictationComputerSettings=_dictationComputerSettings;
 			long provNumUser=_provNumUser;
 			DictationTarget dictationTarget=current.Flow.Target;
 			InBackground(() => {
-				DictationMicrophoneChoice dictationMicrophoneChoice=DictationDevices.ChooseMicrophone(listDevices,_parts.Microphones.GetMicrophones(),
-					provNumPressed,deviceIdComputer,provNumUser);
+				List<DictationMicrophone> listMicrophones=_parts.Microphones.GetMicrophones();
+				DictationMicrophoneChoice dictationMicrophoneChoice=DictationDevices.ChooseMicrophone(listDevices,listMicrophones,provNumPressed,
+					dictationComputerSettings.GetDeviceId(listMicrophones),provNumUser);
 				long provNum=dictationMicrophoneChoice.ProvNum>0 ? dictationMicrophoneChoice.ProvNum : _parts.Records.GetProvNum(dictationTarget);
 				return Tuple.Create(dictationMicrophoneChoice.DeviceId,provNum);
 			},tuple => {
@@ -176,21 +175,21 @@ namespace OpenPmsDental {
 			current.StateHeard=state;
 			if(current.IsFromButton) {
 				if(state==DictationFlowState.Recording) {
-					PlayTone(Tone.Started);
+					PlayTone(DictationTone.Started);
 				}
 				else if(state==DictationFlowState.Interrupted) {
-					PlayTone(Tone.Ended);
+					PlayTone(DictationTone.Ended);
 				}
 				else if(state==DictationFlowState.Failed && stateBefore==DictationFlowState.Opening) {
-					PlayTone(Tone.NotStarted);
+					PlayTone(DictationTone.NotStarted);
 				}
 			}
 			ShowCount();
 			Changed?.Invoke();
 		}
 
-		private void PlayTone(Tone dictationTone) {
-			if(_dictationComputer.IsTonesOn && dictationTone!=Tone.None) {
+		private void PlayTone(DictationTone dictationTone) {
+			if(_dictationComputerSettings.AreTonesOn && dictationTone!=DictationTone.None) {
 				_parts.ActionTone(dictationTone);
 			}
 		}

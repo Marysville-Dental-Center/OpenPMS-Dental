@@ -1,14 +1,11 @@
-// SCRIBE-1c (docs/specs/scribe-1-dictation.md, sections 2, 5 and 8): rules beside dictation's windows: where the Dictation window opens, this computer's
-// settings file, and the rows of recordings never sent.
+// SCRIBE-1c (docs/specs/scribe-1-dictation.md, sections 2 and 5): rules beside dictation's windows: where the Dictation window opens, and the rows of recordings never sent.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Globalization;
-using System.IO;
 using System.Linq;
-using System.Text;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDental;
 using OpenPmsDentalBusiness.Api.Speech;
@@ -34,29 +31,6 @@ namespace OpenPmsApi.Tests {
 			}
 			Rectangle rectangleMain=DictationWindowPlace.Get(_size,_rectangleArea,Rectangle.Empty,_rectangleArea,4);
 			Assert.AreEqual(new Point(1920-4-536,1040-4-353),rectangleMain.Location,"With no note: the main window's lower right corner.");
-		}
-
-		[TestMethod]
-		public void Computer_KeepsItsSettings_AndTakesNothingOnTrust() {
-			string folder=Directory.CreateTempSubdirectory("OpmsDictationComputer").FullName;
-			try {
-				string path=Path.Combine(folder,"sub",DictationComputer.FileName);
-				DictationComputer dictationComputer=DictationComputer.Read(path);
-				Assert.IsTrue(dictationComputer.IsTonesOn && dictationComputer.MicrophoneDeviceId=="" && dictationComputer.KeyDictate==0,"No file: the defaults.");
-				new DictationComputer { MicrophoneDeviceId="{0.0.1.00000000}.{example}",KeyDictate=0x7C,IsTonesOn=false }.Write(path);
-				dictationComputer=DictationComputer.Read(path);
-				Assert.AreEqual("{0.0.1.00000000}.{example}",dictationComputer.MicrophoneDeviceId);
-				Assert.AreEqual(0x7C,dictationComputer.KeyDictate);
-				Assert.IsFalse(dictationComputer.IsTonesOn);
-				foreach(string text in new[] { "not json","[]","null","{\"MicrophoneDeviceId\":\""+new string('x',400)+"\",\"KeyDictate\":99999}",new string(' ',20000) }) {
-					File.WriteAllText(path,text,new UTF8Encoding(false));
-					dictationComputer=DictationComputer.Read(path);
-					Assert.IsTrue(dictationComputer.IsTonesOn && dictationComputer.MicrophoneDeviceId=="" && dictationComputer.KeyDictate==0,text.Length>20 ? "a long or wrong value" : text);
-				}
-			}
-			finally {
-				Directory.Delete(folder,recursive:true);
-			}
 		}
 
 		[TestMethod]

@@ -33,7 +33,7 @@ namespace OpenPmsDental {
 		private long _provNumUser;
 		private DictationOutbox? _outbox;
 		private SpeechSetup? _speechSetup;
-		private DictationComputer _dictationComputer=new DictationComputer();
+		private DictationComputerSettings _dictationComputerSettings=new DictationComputerSettings();
 		private List<SpeechDevice> _listDevices=new List<SpeechDevice>();
 		private List<string> _listKeysListened=new List<string>();
 		private List<SpeechReviewAssistant> _listAssistants=new List<SpeechReviewAssistant>();
@@ -52,6 +52,8 @@ namespace OpenPmsDental {
 		private bool _isJobsReadFailing;
 		private bool _isSendingAccepts;
 		private bool _isDisposed;
+		///<summary>Setup > Dictation is open: its Press the Button and its test are heard by every listener of the source, and start nothing.</summary>
+		private bool _isSetupOpen;
 
 		public DictationHost(DictationHostParts dictationHostParts,IDictationDesk dictationDesk) {
 			_parts=dictationHostParts;
@@ -83,15 +85,13 @@ namespace OpenPmsDental {
 			}
 		}
 
-		///<summary>The key that does what Dictate does, None for none.</summary>
-		public Keys KeyDictate {
-			get {
-				return (Keys)_dictationComputer.KeyDictate;
-			}
-		}
+		///<summary>The key, with its Ctrl and Shift, that does what Dictate does, None for none.</summary>
+		public Keys KeyDictate { get; private set; }
 
-		///<summary>The program's one listener for worn buttons. Setup > Dictation asks it for every device's presses while it learns a button (SetDevices
-		///with null) and calls ReadSetupAgain when it is done, which goes back to the practice's list.</summary>
+		///<summary>The user holds Dictate, or its key, while they speak, instead of pressing it to start and again to stop.</summary>
+		public bool IsHoldToTalk { get; private set; }
+
+		///<summary>The program's one listener for worn buttons, for Setup > Dictation (RunSetup).</summary>
 		public IDictationButtonSource ButtonSource {
 			get {
 				return _parts.ButtonSource;
@@ -123,6 +123,20 @@ namespace OpenPmsDental {
 				return;
 			}
 			StartInto(dictationNotePlace,dictationTarget,0);
+		}
+
+		///<summary>Hold to talk: Dictate or its key was let go. Stops and sends; a press so short that the microphone was not open yet records nothing.
+		///</summary>
+		public void Release(IDictationNotePlace dictationNotePlace) {
+			if(_current==null || !ReferenceEquals(_current.Place,dictationNotePlace)) {
+				return;
+			}
+			if(_current.Flow.State==DictationFlowState.Recording) {
+				_current.Flow.StopAndSend();
+			}
+			else if(GetMode()!="" && !_current.Flow.MustAskOnClose) {
+				CloseCurrent();
+			}
 		}
 
 		///<summary>The note window is about to save (isSaving) or close: false while its dictation is recorded, and the Dictation window then asks what to
@@ -239,6 +253,8 @@ namespace OpenPmsDental {
 			_isJobsReadFailing=false;
 			_isSendingAccepts=false;
 			_isPressRead=false;
+			KeyDictate=Keys.None;
+			IsHoldToTalk=false;
 			bool wasShown=_isShown;
 			_isShown=false;
 			Listen(isForced:true);
@@ -258,14 +274,27 @@ namespace OpenPmsDental {
 			_parts.ButtonSource.Dispose();
 		}
 
-		///<summary>Setup > Dictation saved something, or is done listening for a button: the setup, the devices and this computer's settings are read
-		///again, and the buttons of the practice's devices are listened to again.</summary>
+		///<summary>Setup > Dictation saved something: the setup, the devices and this computer's settings are read again.</summary>
 		public void ReadSetupAgain() {
-			if(_userNum==0) {
-				return;
+			if(_userNum!=0) {
+				ReadSetup();
 			}
-			Listen(isForced:true);
-			ReadSetup();
+		}
+
+		///<summary>Runs Setup > Dictation, a blocking window. While it is open no press of a worn button starts, ends or pauses anything, and which devices
+		///are listened to is Setup's; after it the practice's list is listened to again and everything is read again.</summary>
+		public void RunSetup(Action actionShowSetup) {
+			_isSetupOpen=true;
+			try {
+				actionShowSetup();
+			}
+			finally {
+				_isSetupOpen=false;
+				if(!_isDisposed) {
+					Listen(isForced:true);
+					ReadSetupAgain();
+				}
+			}
 		}
 
 		///<summary>Each minute while the program runs.</summary>
@@ -305,7 +334,8 @@ namespace OpenPmsDental {
 		///<summary>What one read of the setup found; Devices and Assistants are null when they could not be read, or were not asked for.</summary>
 		private sealed class SetupRead {
 			public SpeechSetup? Setup;
-			public DictationComputer Computer=new DictationComputer();
+			public DictationComputerSettings Computer=new DictationComputerSettings();
+			public bool IsHoldToTalk;
 			public List<SpeechDevice>? Devices;
 			public List<SpeechReviewAssistant>? Assistants;
 		}
@@ -317,8 +347,12 @@ namespace OpenPmsDental {
 			}
 			_isReadingSetup=true;
 			SpeechSetup? speechSetupKnown=_speechSetup;
+			long userNum=_userNum;
 			InBackground(() => {
 				SetupRead setupRead=new SetupRead { Computer=_parts.FuncReadComputer(),Setup=_parts.FuncReadSetup(speechSetupKnown) };
+				if(SpeechEntry.IsShown(setupRead.Setup)) {
+					setupRead.IsHoldToTalk=_parts.FuncReadHoldToTalk(userNum);
+				}
 				if(SpeechEntry.IsShown(setupRead.Setup) && setupRead.Setup.IsAnswering) {
 					setupRead.Assistants=TryRead("the reviewers",_parts.FuncReadAssistants);
 					setupRead.Devices=!setupRead.Setup.HasDevices ? new List<SpeechDevice>()
@@ -351,7 +385,9 @@ namespace OpenPmsDental {
 			bool wasShown=_isShown;
 			_dateTimeSetupRead=_parts.TimeProvider.GetUtcNow();
 			_speechSetup=setupRead.Setup;
-			_dictationComputer=setupRead.Computer;
+			_dictationComputerSettings=setupRead.Computer;
+			KeyDictate=DictationShortcut.Parse(setupRead.Computer.ShortcutKey);
+			IsHoldToTalk=setupRead.IsHoldToTalk;
 			_listAssistants=setupRead.Assistants??_listAssistants;
 			_listDevices=setupRead.Devices??_listDevices;
 			_isShown=_isShown || SpeechEntry.IsShown(_speechSetup);
@@ -372,20 +408,15 @@ namespace OpenPmsDental {
 			Changed?.Invoke();
 		}
 
-		///<summary>Listens to the practice's devices, and to nothing where dictation is not there. isForced: also when the list is as it was, since Setup >
-		///Dictation listened to every device meanwhile.</summary>
+		///<summary>Listens to the practice's devices, and to nothing where dictation is not there. Not while Setup > Dictation is open; after it isForced,
+		///since Setup listened to others meanwhile.</summary>
 		private void Listen(bool isForced) {
 			List<string> listKeys=_isShown ? DictationDevices.GetKeysListened(_listDevices) : new List<string>();
-			if(!isForced && (listKeys.SequenceEqual(_listKeysListened) || IsSetupListening())) {
+			if(_isSetupOpen || (!isForced && listKeys.SequenceEqual(_listKeysListened))) {
 				return;
 			}
 			_listKeysListened=listKeys;
 			_parts.ButtonSource.SetDevices(listKeys);
-		}
-
-		///<summary>Setup > Dictation learns a button now: its presses are not dictation's.</summary>
-		private bool IsSetupListening() {
-			return _parts.ButtonSource is RawInputButtons rawInputButtons && rawInputButtons.IsEveryDevice;
 		}
 
 		private void Purge() {

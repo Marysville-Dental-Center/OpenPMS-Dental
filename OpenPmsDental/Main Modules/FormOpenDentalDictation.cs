@@ -40,13 +40,14 @@ namespace OpenPmsDental {
 				() => new DictationOutbox(DictationOutbox.GetDefaultFolder(),ApiConnection.GetAddressText(),Security.CurUser.UserNum,TimeProvider.System))
 			{
 				FuncUser=() => Security.CurUser==null ? (0,0) : (Security.CurUser.UserNum,Security.CurUser.ProvNum),
-				FuncReadComputer=() => DictationComputer.Read(DictationComputer.GetDefaultPath()),
+				FuncReadComputer=DictationComputerSettings.Load,
+				FuncReadHoldToTalk=DictationComputerSettings.GetIsHoldToTalk,
 				FuncReadAssistants=() => new ApiSettingsClient(ApiConnection.GetSession,ApiConnection.ETags).ListReviewAssistants(out _),
 				FuncReadPrompt=SpeechPrompt.ReadForPractice,
 				Events=new DictationEvents(ApiConnection.GetEvents,DictationInvoke),
 				FuncSubscribeSettings=x => ApiConnection.GetEvents()?.Subscribe(SpeechClient.EventSettings,listEvents => x(),null,DictationInvoke),
 				FuncSoundOutput=() => new NAudioSoundOutput(),
-				ActionTone=DictationPlayTone,
+				ActionTone=DictationTones.Play,
 				FuncIsUserActive=IsDictationUserActive,
 				ActionInvoke=DictationInvoke,
 			};
@@ -92,18 +93,14 @@ namespace OpenPmsDental {
 			return DateTime.Now-Security.DateTimeLastActivity<=timeSpanInactive;
 		}
 
-		private static void DictationPlayTone(OpenPmsDentalBusiness.Api.Speech.DictationTone dictationTone) {
-			switch(dictationTone) {
-				case OpenPmsDentalBusiness.Api.Speech.DictationTone.Started:
-					DictationTones.Play(DictationTone.Started);
-					break;
-				case OpenPmsDentalBusiness.Api.Speech.DictationTone.Ended:
-					DictationTones.Play(DictationTone.Ended);
-					break;
-				case OpenPmsDentalBusiness.Api.Speech.DictationTone.NotStarted:
-					DictationTones.Play(DictationTone.NotStarted);
-					break;
+		///<summary>Setup > Dictation over the program's one button source; the host reads everything again when it saved something and when it closed.
+		///</summary>
+		private void ShowDictationSetup() {
+			if(_dictationHost==null) {
+				return;
 			}
+			DictationHost dictationHost=_dictationHost;
+			dictationHost.RunSetup(() => DictationSetupL.ShowSetup(dictationHost.ButtonSource,dictationHost.ReadSetupAgain));
 		}
 
 		///<summary>Adds the toolbar's Dictations after Inbox, from the sign-in's answer that dictation is there on (section 5 of the design).</summary>

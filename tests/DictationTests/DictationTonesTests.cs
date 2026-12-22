@@ -5,13 +5,14 @@ using System;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDental;
+using OpenPmsDentalBusiness.Api.Speech;
 
 namespace DictationTests {
 	[TestClass]
 	public class DictationTonesTests {
 		[TestMethod]
 		public void Tones_AreShort_SoftAtTheirEnds_AndDiffer() {
-			DictationTone[] dictationTones=(DictationTone[])Enum.GetValues(typeof(DictationTone));
+			DictationTone[] dictationTones=((DictationTone[])Enum.GetValues(typeof(DictationTone))).Where(x => x!=DictationTone.None).ToArray();
 			Assert.AreEqual(3,dictationTones.Length);
 			foreach(DictationTone dictationTone in dictationTones) {
 				short[] samples=DictationTones.GetSamples(dictationTone);

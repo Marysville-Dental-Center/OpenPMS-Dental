@@ -34,8 +34,8 @@ namespace OpenPmsDental {
 		public Action ActionDictateAgain { get; set; }=() => { };
 		///<summary>For Play; null when this computer plays nothing (tests).</summary>
 		public ICommSoundOutput? SoundOutput { get; set; }
-		///<summary>The key that also stops and sends (Setup > Dictation, This Computer); None for none.</summary>
-		public Key KeyDictate { get; set; }=Key.None;
+		///<summary>The key, with its Ctrl and Shift, that also stops and sends (Setup > Dictation, This Computer); None for none.</summary>
+		public System.Windows.Forms.Keys KeyDictate { get; set; }
 		///<summary>The window dictation was started from, which owns this one; null for none.</summary>
 		public System.Windows.Forms.Form? FormOwner { get; set; }
 		///<summary>The note box on the screen, never covered where the screen has room; empty for none.</summary>
@@ -66,8 +66,8 @@ namespace OpenPmsDental {
 	public partial class FrmDictation:FrmODBase,IDictationWindow {
 		///<summary>Less than this said is thrown away without a question.</summary>
 		public static readonly TimeSpan LengthThrownAwayUnasked=TimeSpan.FromSeconds(10);
-		///<summary>A level this many decibels below full scale draws an empty bar: quiet speech then still shows.</summary>
-		private const double _decibelsEmpty=50;
+		///<summary>A level this many decibels below full scale draws an empty bar, as Setup's test does: quiet speech then still shows.</summary>
+		private const double _decibelsEmpty=60;
 		private readonly DictationWindowOptions _options;
 		private readonly DictationJobFlow _flow;
 		private readonly DispatcherTimer _dispatcherTimer=new DispatcherTimer(DispatcherPriority.Normal) { Interval=TimeSpan.FromMilliseconds(100) };
@@ -462,7 +462,9 @@ namespace OpenPmsDental {
 				Close();
 				return;
 			}
-			if(_options.KeyDictate!=Key.None && e.Key==_options.KeyDictate && !e.IsRepeat && _flow.State==DictationFlowState.Recording) {
+			if(_options.KeyDictate!=System.Windows.Forms.Keys.None && GetKeys(e)==_options.KeyDictate && !e.IsRepeat
+				&& _flow.State==DictationFlowState.Recording)
+			{
 				e.Handled=true;
 				_flow.StopAndSend();
 				return;
@@ -471,6 +473,15 @@ namespace OpenPmsDental {
 				e.Handled=true;
 				Press(_listButtons.ElementAtOrDefault(0));//Enter alone makes a new line in the text
 			}
+		}
+
+		///<summary>The key and what is held with it, as a WinForms key message carries them.</summary>
+		private static System.Windows.Forms.Keys GetKeys(KeyEventArgs e) {
+			System.Windows.Forms.Keys keys=(System.Windows.Forms.Keys)KeyInterop.VirtualKeyFromKey(e.Key==Key.System ? e.SystemKey : e.Key);
+			ModifierKeys modifierKeys=Keyboard.Modifiers;
+			return keys | ((modifierKeys & ModifierKeys.Control)!=0 ? System.Windows.Forms.Keys.Control : 0)
+				| ((modifierKeys & ModifierKeys.Shift)!=0 ? System.Windows.Forms.Keys.Shift : 0)
+				| ((modifierKeys & ModifierKeys.Alt)!=0 ? System.Windows.Forms.Keys.Alt : 0);
 		}
 
 		///<summary>Enter is the default button's, but in the text, where it makes a new line, and on a button that has the keyboard itself.</summary>

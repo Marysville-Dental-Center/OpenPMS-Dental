@@ -1,7 +1,7 @@
 # SCRIBE-1: dictation into notes, and the worn microphone
 
 Status (2026-12-21): **built** (port notes [SCRIBE-1](../port-notes/SCRIBE-1.md), [SCRIBE-1b](../port-notes/SCRIBE-1b.md),
-[SCRIBE-1c](../port-notes/SCRIBE-1c.md); its gallery awaits the owner's approval) (owner, 2026-12-21: "yes, write up all designs and start working on the program side"). The
+[SCRIBE-1c](../port-notes/SCRIBE-1c.md), [SCRIBE-1d](../port-notes/SCRIBE-1d.md); the galleries await the owner's approval) (owner, 2026-12-21: "yes, write up all designs and start working on the program side"). The
 detailed design of [scribing.md](scribing.md)'s sections 8.1 to 8.3 and 8.8. The structured part (perio, observations, treatment) is
 [scribe-structured-entry.md](scribe-structured-entry.md).
 
@@ -166,7 +166,7 @@ upgrade grant.
 | `SpeechClient` (jobs, transcriber, devices, settings), `SpeechEntry` (whether dictation is there, and why not), `DictationJobFlow` (the states of section 2), `DictationTexts`, `SpeechPrompt`, `PcmWavFile`, `DictationOutbox` (recordings not sent, accepts not made), `DictationButtons`, `MyDictationsLogic` | `OpenPmsDentalBusiness/Api/Speech/`, no window, tested without one |
 | `MicrophoneRecorder` behind `IDictationRecorder`, `RawInputButtons` behind `IDictationButtonSource` | `OpenPmsDental/Dictation/` |
 | The Dictate button (`DictationNoteBox`) and `DictationHost` (one per main window, as `CrmHost`) | `OpenPmsDental/Dictation/` |
-| The Dictation window, My dictations, Setup > Dictation (WPF) | `WpfControlsOD/Frms/`, with the program's other WPF windows |
+| The Dictation window, My dictations, Setup > Dictation (WPF) | `WpfControlsOD/Frms/Speech/`, with the program's other WPF windows |
 
 - **The specification pin** moves to `4078a5a` with the operations: `listSpeechJobs`, `createSpeechJob`, `getSpeechJob`, `retrySpeechJob`,
   `acceptSpeechJob`, `discardSpeechJob`, `getSpeechQueue`, `getSpeechTranscriber`, `listSpeechDevices`, `setSpeechDevices`.

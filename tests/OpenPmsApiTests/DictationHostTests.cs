@@ -9,6 +9,7 @@ using System.IO;
 using System.Linq;
 using System.Windows.Forms;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDental;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Speech;
 using Tone=OpenPmsDentalBusiness.Api.Speech.DictationTone;
@@ -213,6 +214,77 @@ namespace OpenPmsApi.Tests {
 		}
 		#endregion One dictation, into its own note
 
+		#region Press or hold
+		[TestMethod]
+		public void PressToStartAndStop_AKeyKeptDownIsOnePress() {
+			using DictationHostRig rig=new DictationHostRig();
+			rig.Computer.ShortcutKey="Ctrl+Shift+D";
+			rig.Host.Start();
+			Assert.AreEqual(Keys.Control|Keys.Shift|Keys.D,rig.Host.KeyDictate);
+			FakeNotePlace place=new FakeNotePlace(DictationHostRig.GroupNote());
+			bool isDown=true;
+			using DictationHold dictationHold=new DictationHold(rig.Host,place,x => isDown);
+			for(int i=0;i<5;i++) {
+				dictationHold.KeyDown(Keys.D);//Windows repeats it
+				dictationHold.CheckReleased();
+			}
+			Assert.IsTrue(rig.Host.IsRecordingFor(place));
+			isDown=false;
+			dictationHold.CheckReleased();
+			Assert.IsTrue(rig.Host.IsRecordingFor(place),"Letting go ends nothing.");
+			isDown=true;
+			dictationHold.KeyDown(Keys.D);
+			Assert.AreEqual(DictationFlowState.Waiting,rig.Desk.Window.Flow.State);
+			dictationHold.MouseDown();
+			Assert.AreEqual(1,rig.Desk.ListWindows.Count,"The button's click starts, not its press.");
+			dictationHold.Click();
+			Assert.AreEqual(2,rig.Desk.ListWindows.Count);
+		}
+
+		[TestMethod]
+		public void HoldToTalk_RecordsWhileTheButtonOrKeyIsDown() {
+			using DictationHostRig rig=new DictationHostRig { IsHoldToTalk=true };
+			rig.Host.Start();
+			Assert.IsTrue(rig.Host.IsHoldToTalk);
+			FakeNotePlace place=new FakeNotePlace(DictationHostRig.GroupNote());
+			bool isDown=true;
+			using DictationHold dictationHold=new DictationHold(rig.Host,place,x => isDown);
+			dictationHold.MouseDown();
+			Assert.IsTrue(rig.Host.IsRecordingFor(place));
+			dictationHold.CheckReleased();
+			Assert.IsTrue(rig.Host.IsRecordingFor(place));
+			isDown=false;
+			dictationHold.CheckReleased();
+			dictationHold.Click();//the mouse button came up on Dictate
+			Assert.AreEqual(DictationFlowState.Waiting,rig.Desk.Window.Flow.State);
+			Assert.AreEqual(1,rig.Desk.ListWindows.Count,"The click that ends it starts no other.");
+			isDown=true;
+			dictationHold.KeyDown(Keys.F13);
+			dictationHold.KeyDown(Keys.F13);
+			Assert.IsTrue(rig.Host.IsRecordingFor(place));
+			isDown=false;
+			dictationHold.CheckReleased();
+			Assert.AreEqual(DictationFlowState.Waiting,rig.Desk.Window.Flow.State);
+			Assert.AreEqual(2,rig.Rig.Fake.ListJobs.Count);
+		}
+
+		[TestMethod]
+		public void HoldToTalk_LetGoBeforeTheMicrophoneIsOpen_RecordsNothing() {
+			using DictationHostRig rig=new DictationHostRig { IsHoldToTalk=true };
+			rig.Host.Start();
+			FakeNotePlace place=new FakeNotePlace(DictationHostRig.GroupNote());
+			rig.Rig.IsHeld=true;
+			using DictationHold dictationHold=new DictationHold(rig.Host,place,x => false);
+			dictationHold.MouseDown();
+			dictationHold.CheckReleased();
+			Assert.IsTrue(rig.Desk.Window.IsClosed);
+			rig.Rig.IsHeld=false;
+			rig.Rig.RunBackground();
+			Assert.AreEqual(0,rig.Rig.Fake.ListJobs.Count);
+			Assert.AreEqual(0,rig.Rig.GetOutboxFiles().Length);
+		}
+		#endregion Press or hold
+
 		#region Recordings never sent, My dictations
 		[TestMethod]
 		public void RecordingNeverSent_IsOfferedAtTheStart_AndCountedUntilItIsSent() {
@@ -398,21 +470,32 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(DictationFlowState.Failed,rig.Desk.Window.Flow.State);
 			CollectionAssert.AreEqual(new[] { Tone.NotStarted },rig.ListTones);
 			rig.ListTones.Clear();
-			rig.Computer.IsTonesOn=false;
+			rig.Computer.AreTonesOn=false;
 			rig.Host.ReadSetupAgain();
 			rig.Press(DictationHostRig.ButtonNote);
 			Assert.AreEqual(0,rig.ListTones.Count);
 		}
 
 		[TestMethod]
-		public void SetupLearnsAButton_AndTheListIsListenedToAgainAfter() {
+		public void SetupOpen_ItsPressesStartNothing_AndTheListIsListenedToAgainAfter() {
 			using DictationHostRig rig=new DictationHostRig();
 			rig.WearDevices();
+			rig.Records.VisitNote=DictationHostRig.GroupNote();
+			rig.Desk.PlaceOpened=new FakeNotePlace(null);
 			rig.Host.Start();
 			Assert.AreSame(rig.Buttons,rig.Host.ButtonSource);
-			rig.Host.ButtonSource.SetDevices(null);
-			rig.Host.ReadSetupAgain();
+			rig.Host.RunSetup(() => {
+				rig.Host.ButtonSource.SetDevices(null);//Press the Button
+				rig.Press(DictationHostRig.ButtonNote);
+				rig.Host.ReadSetupAgain();//Setup saved a device
+				rig.Host.Tick();
+				Assert.IsNull(rig.Buttons.DeviceKeys,"What is listened to is Setup's while it is open.");
+				rig.Press(DictationHostRig.ButtonNote);
+			});
+			Assert.AreEqual(0,rig.Desk.ListWindows.Count);
 			CollectionAssert.AreEqual(new[] { DictationHostRig.KeyButtons },rig.Buttons.DeviceKeys!.ToArray());
+			rig.Press(DictationHostRig.ButtonNote);
+			Assert.AreEqual(DictationFlowState.Recording,rig.Desk.Window.Flow.State);
 		}
 		#endregion The worn buttons
 

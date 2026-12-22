@@ -10,16 +10,9 @@ using System.Threading.Tasks;
 using NAudio.CoreAudioApi;
 using NAudio.Wave;
 using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Speech;
 
 namespace OpenPmsDental {
-	public enum DictationTone {
-		///<summary>Two notes, rising.</summary>
-		Started,
-		///<summary>The same two, falling.</summary>
-		Ended,
-		///<summary>One low note, twice.</summary>
-		NotStarted,
-	}
 
 	public static class DictationTones {
 		public const int SampleRate=48000;
@@ -31,6 +24,9 @@ namespace OpenPmsDental {
 
 		///<summary>Plays the tone and returns at once, on any thread. A computer without a sound device stays silent; it never throws.</summary>
 		public static void Play(DictationTone dictationTone) {
+			if(dictationTone==DictationTone.None) {
+				return;
+			}
 			Task.Run(() => PlayAsync(dictationTone));//PlayAsync catches all that playing can throw
 		}
 
@@ -51,7 +47,7 @@ namespace OpenPmsDental {
 			}
 		}
 
-		///<summary>The tone's samples, 16-bit mono.</summary>
+		///<summary>The tone's samples, 16-bit mono: started is two notes rising, ended the same two falling, not started one low note twice.</summary>
 		public static short[] GetSamples(DictationTone dictationTone) {
 			switch(dictationTone) {
 				case DictationTone.Started:

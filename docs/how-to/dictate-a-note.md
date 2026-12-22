@@ -3,8 +3,8 @@
 Speak a chart note instead of typing it. The text is shown to you first; nothing goes into the note before you add it, and nothing is saved
 before you save the note.
 
-Dictation has to be turned on for the practice (**Setup > Dictation**), and your user needs the **Dictate** permission. Until then none of
-what follows is shown.
+Dictation has to be turned on for the practice ([Set up dictation](set-up-dictation.md)), and your user needs the **Dictate** permission.
+Until then none of what follows is shown.
 
 ## Dictate
 
@@ -18,7 +18,8 @@ what follows is shown.
 
    ![The Dictation window while it records: the patient, the note, who speaks, the time and the level](../screenshots/howto-dictate-recording.png)
 
-3. Speak. **Pause** for an interruption. Then press **Stop and Send** (or Enter, or Dictate again, which says **Stop** meanwhile).
+3. Speak. **Pause** for an interruption. Then press **Stop and Send** (or Enter, or Dictate again, which says **Stop** meanwhile). If you chose
+   to hold Dictate in **Setup > Dictation**, keep it down while you speak and let go to send. The shortcut key set there works like Dictate.
 4. A few seconds later the text is there. Read it, correct it, and press **Add to Note**: it goes in where the cursor is.
 
    ![The Dictation window with the text to check](../screenshots/howto-dictate-ready.png)

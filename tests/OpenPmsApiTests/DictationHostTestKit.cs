@@ -192,7 +192,7 @@ namespace OpenPmsApi.Tests {
 		}
 	}
 
-	public sealed class FakeButtonSource:IDictationButtonSource {
+	public sealed class FakeWornButtons:IDictationButtonSource {
 		public event Action<DictationButtonPress>? Pressed;
 		public IReadOnlyCollection<string>? DeviceKeys { get; private set; }=Array.Empty<string>();
 		public bool IsDisposed { get; private set; }
@@ -223,9 +223,10 @@ namespace OpenPmsApi.Tests {
 		public DictationRig Rig { get; }=new DictationRig();
 		public FakeDictationDesk Desk { get; }=new FakeDictationDesk();
 		public FakeDictationRecords Records { get; }=new FakeDictationRecords();
-		public FakeButtonSource Buttons { get; }=new FakeButtonSource();
+		public FakeWornButtons Buttons { get; }=new FakeWornButtons();
 		public List<Tone> ListTones { get; }=new List<Tone>();
-		public DictationComputer Computer { get; }=new DictationComputer();
+		public DictationComputerSettings Computer { get; }=new DictationComputerSettings();
+		public bool IsHoldToTalk { get; set; }
 		public SpeechSetup Setup { get; set; }
 		public List<DictationMicrophone> ListMicrophones { get; }=new List<DictationMicrophone> {
 			new DictationMicrophone { DeviceId="{desk}",DeviceKey="usb:desk",Name="Desk microphone",IsDefault=true } };
@@ -239,6 +240,10 @@ namespace OpenPmsApi.Tests {
 			},() => Rig.MakeOutbox()) {
 				FuncUser=() => (DictationRig.UserNum,3),
 				FuncReadComputer=() => Computer,
+				FuncReadHoldToTalk=x => {
+					Assert.IsTrue(Rig.IsInBackground,"The database is asked off the UI thread.");
+					return IsHoldToTalk;
+				},
 				FuncReadPrompt=x => Rig.Prompt,
 				Events=Rig.Events,ActionTone=ListTones.Add,TimeProvider=Rig.Clock,ActionBackground=Rig.InBackground,ActionInvoke=Rig.OnUi,ActionLog=Rig.ListLog.Add,
 			},dictationDesk??Desk);

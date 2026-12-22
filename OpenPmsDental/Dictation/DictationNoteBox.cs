@@ -22,6 +22,7 @@ namespace OpenPmsDental {
 		private readonly DictationHost? _dictationHost;
 		private readonly DictationNoteInserts _dictationNoteInserts=new DictationNoteInserts();
 		private readonly ToolTip _toolTip=new ToolTip();
+		private readonly DictationHold? _dictationHold;
 		private bool _isEnded;
 
 		///<summary>funcTarget: where the text goes, null while the window cannot save the note. Call it once the note box is as it stays (its read-only
@@ -38,8 +39,10 @@ namespace OpenPmsDental {
 			if(_dictationHost==null) {
 				return;
 			}
+			_dictationHold=new DictationHold(_dictationHost,this);
+			_button.MouseDown+=button_MouseDown;
 			_button.Click+=button_Click;
-			_textBox.KeyDown+=textBox_KeyDown;
+			_form.KeyDown+=form_KeyDown;//wherever the keyboard is in the window (FormODBase previews its keys)
 			_textBox.ReadOnlyChanged+=textBox_ReadOnlyChanged;
 			//A greyed button gets no mouse, so Windows would not show why: its parent's mouse does (parent_MouseMove).
 			_button.Parent!.MouseMove+=parent_MouseMove;
@@ -58,7 +61,8 @@ namespace OpenPmsDental {
 			bool isRecording=_dictationHost.IsRecordingFor(this);
 			_button.Enabled=unavailable=="" || isRecording;
 			_button.Text=isRecording ? TextStop : TextDictate;
-			string toolTip=unavailable!="" ? unavailable : isRecording ? "Stop and send the recording" : "Speak the note; its text is shown to check first";
+			string toolTip=unavailable!="" ? unavailable : isRecording ? "Stop and send the recording"
+				: _dictationHost.IsHoldToTalk ? "Hold it while you speak the note; its text is shown to check first" : "Speak the note; its text is shown to check first";
 			if(_toolTip.GetToolTip(_button)!=toolTip) {
 				_toolTip.SetToolTip(_button,toolTip);
 			}
@@ -80,17 +84,23 @@ namespace OpenPmsDental {
 			ShowButton();
 		}
 
-		private void button_Click(object? sender,EventArgs e) {
-			_dictationHost!.Dictate(this);
+		private void button_MouseDown(object? sender,MouseEventArgs e) {
+			if(e.Button==MouseButtons.Left) {
+				_dictationHold!.MouseDown();
+			}
 		}
 
-		private void textBox_KeyDown(object? sender,KeyEventArgs e) {
-			if(e.Modifiers!=Keys.None || e.KeyCode==Keys.None || e.KeyCode!=_dictationHost!.KeyDictate || !_button.Visible) {
+		private void button_Click(object? sender,EventArgs e) {
+			_dictationHold!.Click();
+		}
+
+		private void form_KeyDown(object? sender,KeyEventArgs e) {
+			if(e.KeyData==Keys.None || e.KeyData!=_dictationHost!.KeyDictate || !_button.Visible) {
 				return;
 			}
 			e.Handled=true;
 			e.SuppressKeyPress=true;
-			_dictationHost.Dictate(this);
+			_dictationHold!.KeyDown(e.KeyCode);
 		}
 		#endregion The button
 
@@ -162,6 +172,7 @@ namespace OpenPmsDental {
 			_isEnded=true;
 			_dictationNoteInserts.Clear();
 			_toolTip.Dispose();
+			_dictationHold?.Dispose();
 			if(_dictationHost!=null) {
 				_dictationHost.Changed-=ShowButton;
 				_dictationHost.PlaceClosed(this);

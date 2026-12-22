@@ -1,6 +1,6 @@
 // SCRIBE-1c (docs/specs/scribe-1-dictation.md, sections 2, 5 and 10): the Dictation window in every state and My dictations, built from the real flow
 // over the fake API. Always: each state's layout (nothing cut, nothing over another, nothing outside the window) and its buttons. Opt-in, the gallery:
-// OPMS_DICTATION_GALLERY names the folder; each state is drawn off screen at 100% and 150%, with the same names as the pictures of the port note.
+// OPMS_DICTATION_GALLERY names the folder; each state is drawn off screen at 100% and 150%. Run it alone (WpfGalleryKit.RendersWpf).
 // Nothing is shown on the screen, no microphone is opened. Fictional patients and providers only.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
@@ -99,6 +99,8 @@ namespace OpenPmsApi.Tests {
 					flow.Start("");
 					rig.Recorder.Elapsed=DictationJobFlow.LimitStop;
 					flow.Tick();
+					rig.Fake.Get(flow.Job!.JobNum).AudioSeconds=1798;//the recorder's file here is 2 seconds long
+					rig.Events.Send("speech.job.updated",flow.Job.JobNum);
 				} },
 				new WindowState { Name="14-ready",Buttons="Add to Note|Dictate Again|Play",ButtonLeft="Throw Away",ActionReach=(rig,flow) => ready(rig,flow,TextShort) },
 				new WindowState { Name="15-ready-long-text",Buttons="Add to Note|Dictate Again|Play",ButtonLeft="Throw Away",

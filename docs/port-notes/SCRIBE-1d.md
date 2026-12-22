@@ -71,4 +71,4 @@ its model not marked; a blank "Connected here" that read as not connected.
 
 ## Not in this part
 
-The Dictation window, the Dictate buttons, My dictations and `DictationHost`. What only real devices can show is in [SCRIBE-1b](SCRIBE-1b.md).
+The Dictation window, the Dictate buttons, My dictations and `DictationHost` ([SCRIBE-1c](SCRIBE-1c.md)). What only real devices can show is in [SCRIBE-1b](SCRIBE-1b.md).

@@ -10,16 +10,16 @@ using System.Linq;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Speech;
-using Tone=OpenPmsDentalBusiness.Api.Speech.DictationTone;
+
 
 namespace OpenPmsDental {
 	public sealed partial class DictationHost {
 		///<summary>A press is being answered: another one meanwhile is the same finger's.</summary>
 		private bool _isPressRead;
 
-		///<summary>A press of a device of the practice (or of any, while Setup > Dictation learns one).</summary>
+		///<summary>A press of a device of the practice (or of any, while Setup > Dictation learns one: that one is Setup's).</summary>
 		private void ButtonSource_Pressed(DictationButtonPress dictationButtonPress) {
-			if(_userNum==0 || !_isShown || _isPressRead || IsSetupListening()) {
+			if(_userNum==0 || !_isShown || _isPressRead || _isSetupOpen) {
 				return;
 			}
 			SpeechDevice? speechDevice=DictationDevices.Find(_listDevices,dictationButtonPress.DeviceKey);
@@ -28,7 +28,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			long patNum=_desk.PatNumSelected;
-			DictationButtonContext dictationButtonContext=new DictationButtonContext { Devices=_listDevices,DeviceIdComputer=_dictationComputer.MicrophoneDeviceId,
+			DictationButtonContext dictationButtonContext=new DictationButtonContext { Devices=_listDevices,
 				ModeUnderWay=GetMode(),ProvNumUnderWay=_current?.Flow.ProvNum??0,UnavailableText=UnavailableText,PatNum=patNum };
 			bool isStart=dictationButtonContext.ModeUnderWay=="" && dictationButtonContext.ModesHere.Contains(action) && UnavailableText=="" && patNum>0;
 			if(!isStart) {//ending and pausing act at once, and what is refused anyway needs nothing read
@@ -46,7 +46,9 @@ namespace OpenPmsDental {
 				if(_desk.PatNumSelected!=patNum || GetMode()!="") {
 					return;//the room went on meanwhile
 				}
-				dictationButtonContext.Microphones=tuple?.Item1??new List<DictationMicrophone>();
+				List<DictationMicrophone> listMicrophones=tuple?.Item1??new List<DictationMicrophone>();
+				dictationButtonContext.Microphones=listMicrophones;
+				dictationButtonContext.DeviceIdComputer=_dictationComputerSettings.GetDeviceId(listMicrophones);
 				dictationButtonContext.VisitNote??=tuple?.Item2;
 				Apply(DictationButtons.Decide(dictationButtonPress,dictationButtonContext),dictationNotePlace,speechDevice.ProvNum);
 			});
@@ -128,7 +130,7 @@ namespace OpenPmsDental {
 		///<summary>Nothing starts: the tone, and the reason in the Dictation window, which the next press or Close takes away; beside a dictation that is
 		///under way or not added yet, which stays as it is.</summary>
 		private void Refuse(string message) {
-			PlayTone(Tone.NotStarted);
+			PlayTone(DictationTone.NotStarted);
 			if(GetBusyText()!="") {
 				_current?.Window?.BringForward();
 				_current?.Window?.Notice(message);

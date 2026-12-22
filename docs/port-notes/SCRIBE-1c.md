@@ -9,16 +9,17 @@ hardware). A feature of the fork's own (no Open Dental code). How-to: [dictate-a
 |---|---|
 | `DictationHost`, one per main window, for one sign-in at a time: the setup, the devices, the outbox, the one Dictation window, My dictations' jobs, the worn buttons and tones | `OpenPmsDental/Dictation/DictationHost.cs`, `.Window.cs`, `.Buttons.cs`; what it works with, as seams: `DictationHostParts.cs` |
 | Its place in the main window: start and end with the sign-in, the minute, the toolbar's **Dictations (n)**, the windows it opens | `FormOpenDentalDictation.cs`, hooks in `FormOpenDental.cs` |
-| The Dictation window and the Dictations window (WPF) | `WpfControlsOD/Frms/Dictation/` (the program's WPF windows are all in that project; the design named `OpenPmsDental/Dictation/`) |
+| The Dictation window and the Dictations window (WPF) | `WpfControlsOD/Frms/Speech/`, beside Setup > Dictation's |
 | Where the Dictation window opens | `DictationWindowPlace` (rules only) |
 | A note box with its Dictate button, for WinForms windows | `DictationNoteBox`, one line in the load of Group Note, Append Note and Edit Procedure, one each in their save and closing |
 | Dictate for a group note typed in its row | `ControlChart.Dictation.cs`, hooks in `ControlChart.NoteInRow.cs` |
+| Press to start and stop, or hold to talk, for the button and the shortcut key | `DictationHold` |
 | What it reads of the database | `DictationRecords` behind `IDictationRecords` |
-| This computer's settings: microphone, key, tones | `DictationComputer`, `%LOCALAPPDATA%\OpenPMS-Dental\Dictation.json`, written by Setup > Dictation |
 
-**For Setup > Dictation:** the main window's `DictationHost.ButtonSource` is the program's one listener. Setup asks it for every device's
-presses (`SetDevices(null)`) while it learns a button; the host does nothing with presses meanwhile. `DictationHost.ReadSetupAgain()` when Setup
-saved something or stops learning: everything is read again, and the practice's devices are listened to again.
+**With Setup > Dictation** ([SCRIBE-1d](SCRIBE-1d.md)): the host reads this computer's microphone, key and tones (`DictationComputerSettings`) and
+the user's press or hold with the rest of the setup. It opens Setup through `DictationHost.RunSetup`, with its one button source
+(`ButtonSource`) and `ReadSetupAgain`. While Setup is open no press starts, ends or pauses anything, and which devices are listened to is
+Setup's; after it the practice's are listened to again.
 
 ## Choices, and where they differ from the design
 
@@ -44,27 +45,29 @@ saved something or stops learning: everything is read again, and the practice's 
 - **A note signed by another user** is not opened as Append Note (section 4 says "signed or locked"): appending replaces the signature, and
   that user's note needs Group Note Edit Signed. Its dictation has Copy Text. A note the user signed, and a locked one, open as Append Note.
 - **A refusal of a worn button** shows in the Dictation window with Close alone, above a blocking window when there is one.
+- **Hold to talk asks Windows whether the button or key is still down,** 30 times a second: the Dictation window opens meanwhile and takes the
+  mouse and the keyboard, so the release may never come to the note. Let go before the microphone was open, nothing is recorded. On the
+  right-click menu, and with worn buttons ("press on, press off"), Dictate is always pressed twice.
+- **The shortcut key works anywhere in the note's window,** and in Progress Notes while a note is typed there.
 - **An idle computer asks nothing:** the minute's work stops with the alert poll's limit, so dictation keeps no session alive.
 - **In the business layer:** a full disk leaves a whole file, so Send is offered beside Dictate Again; "live phrases still work" is gone from
   the text on the dictation folder until there are live phrases.
 
 ## Not in this part
 
-- **Hold to talk** (scribing.md 8.1: each user's choice of press or hold): it needs the user's preference, which Setup > Dictation brings. Dictate
-  is press to start, press to stop.
 - **A microphone picture on the button:** the icon library has none; the button says Dictate.
-- Setup > Dictation, and the removal of SCRIBE-0's layer.
+- The removal of SCRIBE-0's layer.
 
 ## Tests
 
-`OpenPmsApiTests`: `DictationHostTests` (22, the host's rules over the fake API with fake windows, privacy included), `DictationNoteWindowTests`
+`OpenPmsApiTests`: `DictationHostTests` (25, the host's rules over the fake API with fake windows, press or hold and privacy included), `DictationNoteWindowTests`
 (7, the real Group Note and Append Note windows and the Chart's row over a scratch database: saved, cancelled, taken out, signed, locked),
 `DictationWindowGallery` (every state's layout and buttons), `DictationWindowRulesTests`. `UiRefreshTests`: `DictationGallery`, `UiEntryPointTests`.
 
 ## Gallery
 
 G-SCRIBE-1C, opt-in `OPMS_DICTATION_GALLERY`, at 100% and 150%: `DictationWindowGallery` (`OpenPmsApiTests`: the Dictation window in 25 states,
-Dictations in 3; WPF, so on a connected desktop) and `DictationGallery` (`UiRefreshTests`: Group Note, Append Note, Edit Procedure, the note's
+Dictations in 3; run it alone) and `DictationGallery` (`UiRefreshTests`: Group Note, Append Note, Edit Procedure, the note's
 menu and the main toolbar, each before and after, and Dictate greyed). Awaiting the owner's approval.
 
 Changed after the audit: the state's text larger (read from the chair); "0:42, 6:26 PM" became "Recorded 6:26 PM, 0:42 long"; who spoke stays
