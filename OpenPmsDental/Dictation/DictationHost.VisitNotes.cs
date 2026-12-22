@@ -17,9 +17,21 @@ namespace OpenPmsDental {
 		private long _jobNumReview;
 
 		#region The review
-		///<summary>The review of a visit's note: from Dictations, or right after it was sent. One at a time; another one's corrections are kept.</summary>
-		private void OpenVisitReview(long jobNum,long patNum,long aptNum,DateTimeOffset dateTimeRecorded) {
+		///<summary>What is to be finished before the program shows another patient or opens a note: a blocking window is in front, whose patient would change under
+		///it. "" for nothing. The Record Visit window and the red bars answer behind one too.</summary>
+		private string GetBlockingText() {
+			_desk.GetBlockingWindow(out string title);
+			return title=="" ? "" : "Finish "+title+" first.";
+		}
+
+		///<summary>The review of a visit's note: from Dictations, or right after it was sent. One at a time; another one's corrections are kept.
+		///dateTimeRecorded: in the practice's time; the note is of that day.</summary>
+		private void OpenVisitReview(long jobNum,long patNum,long aptNum,DateTime dateTimeRecorded) {
 			if(_visitDesk==null || _speechSetup==null || _outbox==null) {
+				return;
+			}
+			if(GetBlockingText()!="") {
+				_desk.ShowMessage(GetBlockingText());
 				return;
 			}
 			if(_visitReview!=null && _jobNumReview==jobNum) {
@@ -27,7 +39,6 @@ namespace OpenPmsDental {
 				return;
 			}
 			_visitReview?.CloseNow();
-			DateTime dateRecorded=TimeZoneInfo.ConvertTime(dateTimeRecorded,_parts.TimeProvider.LocalTimeZone).DateTime;
 			long userNum=_userNum;
 			SpeechClient speechClient=_speechClient!;
 			DictationJobFlow dictationJobFlow=new DictationJobFlow(new DictationFlowOptions(new DictationTarget(DictationPlaceKind.Unknown,patNum,0,aptNum),_speechSetup,
@@ -41,8 +52,8 @@ namespace OpenPmsDental {
 					ActionLog=_parts.ActionLog },_dictVisitNotesKept.GetValueOrDefault((userNum,jobNum))))
 			{
 				PatientName=_parts.Records.GetPatientName(patNum),
-				Where=VisitTexts.GetWhere(dateRecorded,CultureInfo.CurrentCulture,isShort:false),
-				FuncAddToNote=x => AddVisitToNote(x,dictationJobFlow,patNum,aptNum,dateRecorded),
+				Where=VisitTexts.GetWhere(dateTimeRecorded,CultureInfo.CurrentCulture,isShort:false),
+				FuncAddToNote=x => AddVisitToNote(x,dictationJobFlow,patNum,aptNum,dateTimeRecorded),
 				FuncGetText=x => x.GetText(_visitParts!.FuncUserName(userNum)),
 			});
 			_visitReview=visitReviewWindow;
@@ -70,17 +81,16 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>Add to Note: "" when the visit's group note opens with the text; else why not, and the review stays as it is.</summary>
-		private string AddVisitToNote(VisitNoteReview visitNoteReview,DictationJobFlow dictationJobFlow,long patNum,long aptNum,DateTime dateRecorded) {
+		private string AddVisitToNote(VisitNoteReview visitNoteReview,DictationJobFlow dictationJobFlow,long patNum,long aptNum,DateTime dateTimeRecorded) {
 			if(!visitNoteReview.CanAdd) {
 				return visitNoteReview.AddRefusal;
 			}
-			VisitNotePlace visitNotePlace=_visitParts!.FuncGetNote(patNum,aptNum,dateRecorded.Date);
+			if(GetBlockingText()!="") {
+				return GetBlockingText();
+			}
+			VisitNotePlace visitNotePlace=_visitParts!.FuncGetNote(patNum,aptNum,dateTimeRecorded.Date);
 			if(visitNotePlace.Choice.Problem!="") {
 				return visitNotePlace.Choice.Problem;
-			}
-			_desk.GetBlockingWindow(out string title);
-			if(title!="") {
-				return "Finish "+title+" first.";
 			}
 			DictationTarget dictationTarget=visitNotePlace.Choice.Target??new DictationTarget(DictationPlaceKind.GroupNote,patNum,0);
 			string problem=_desk.PrepareNote(dictationTarget);//before the review ends: when it cannot, nothing has changed
@@ -97,6 +107,10 @@ namespace OpenPmsDental {
 			_parts.ActionInvoke(() => {//after the review's window is gone
 				if(generation!=_generation) {
 					return;//logged off meanwhile: it waits in Dictations
+				}
+				if(GetBlockingText()!="") {//opened in the moment the review took to close
+					_desk.ShowMessage(GetBlockingText()+" "+DictationTexts.StillWaits);
+					return;
 				}
 				_desk.OpenPatientChart(patNum);
 				string problemNow=_desk.PrepareNote(dictationTarget);//the Chart of another patient can have opened a draft in its row

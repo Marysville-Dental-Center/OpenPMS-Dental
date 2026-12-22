@@ -263,11 +263,14 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public long ProcNum { get; }
 		///<summary>Added in the window that is open, and gone again when it is cancelled.</summary>
 		public bool IsNew { get; }
+		///<summary>A recorded visit's appointment: a note made for the procedure leaves out what belongs to another appointment of that day. 0 for none.</summary>
+		public long AptNum { get; }
 
-		public DictationProcedure(long patNum,long procNum,bool isNew) {
+		public DictationProcedure(long patNum,long procNum,bool isNew,long aptNum=0) {
 			PatNum=patNum;
 			ProcNum=procNum;
 			IsNew=isNew;
+			AptNum=aptNum;
 		}
 	}
 

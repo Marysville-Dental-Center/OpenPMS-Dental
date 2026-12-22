@@ -42,6 +42,9 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(VisitRig.AptNum,speechJob.AptNum);
 			Assert.AreEqual(4L,speechJob.ProvNum);
 			Assert.AreEqual("VisitRecording",speechJob.Place.Window);
+			Assert.IsTrue(speechJob.Place.Keys!.Value.EnumerateObject().All(x => x.Value.TryGetInt64(out long _)),"The API takes whole numbers alone.");
+			Assert.AreEqual(long.Parse(visitRig.Rig.Clock.GetLocalNow().AddMinutes(-3).ToString("yyyyMMddHHmm",System.Globalization.CultureInfo.InvariantCulture)),
+				speechJob.Place.Keys.Value.GetProperty("DateTimeRecorded").GetInt64(),"When it was recorded, not when it was sent.");
 			Assert.AreEqual(Path.GetFileName(visitRig.Rig.GetShareFiles().Single()),speechJob.AudioFileName);
 			Assert.IsTrue(VisitNoteReview.IsVisit(speechJob));
 			Assert.AreEqual(DictationPlaceKind.Unknown,DictationTarget.FromJob(speechJob).Kind,"It is no dictation into a note.");

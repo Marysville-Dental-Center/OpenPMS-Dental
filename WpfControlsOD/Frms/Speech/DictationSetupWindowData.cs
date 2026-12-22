@@ -26,6 +26,8 @@ namespace OpenPmsDental {
 		public Func<List<DictationMicrophone>> FuncGetMicrophones { get; set; }=() => new List<DictationMicrophone>();
 		///<summary>A new recorder for each test.</summary>
 		public Func<IDictationRecorder>? FuncMakeRecorder { get; set; }
+		///<summary>Why the microphone is not to be tested now (a visit is being recorded), "" when it can be.</summary>
+		public Func<string> FuncTestProblem { get; set; }=() => "";
 		///<summary>The buttons of this computer's devices: the program's one source (a second one hears nothing). Used on the UI thread. Not disposed
 		///here. Null: "Press the button" is not offered.</summary>
 		public IDictationButtonSource? ButtonSource { get; set; }

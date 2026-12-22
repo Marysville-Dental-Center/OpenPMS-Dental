@@ -116,14 +116,15 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 				}
 				DictationTarget dictationTarget=DictationTarget.FromJob(speechJob);
 				bool isVisit=VisitNoteReview.IsVisit(speechJob);
-				string where=isVisit ? VisitTexts.GetWhere(TimeZoneInfo.ConvertTime(speechJob.DateTimeCreated,timeZoneInfo).DateTime,culture,isShort:true) : funcWhere(dictationTarget);
+				DateTime dateTimeRecorded=isVisit ? VisitRecorded.Get(speechJob,timeZoneInfo) : TimeZoneInfo.ConvertTime(speechJob.DateTimeCreated,timeZoneInfo).DateTime;
+				string where=isVisit ? VisitTexts.GetWhere(dateTimeRecorded,culture,isShort:true) : funcWhere(dictationTarget);
 				bool isReady=speechJob.State==SpeechJobStates.Ready;
 				bool isFailed=speechJob.State==SpeechJobStates.Failed;
 				listRows.Add(new MyDictationRow {
 					JobNum=speechJob.JobNum,Job=speechJob,Target=dictationTarget,
 					Patient=funcPatientName(speechJob.PatNum),
 					Where=where!="" ? where : DictationTexts.GetWhere(DictationPlaceKind.Unknown,"","",DateTime.MinValue,culture,true),
-					Recorded=TimeZoneInfo.ConvertTime(speechJob.DateTimeCreated,timeZoneInfo).DateTime.ToString("g",culture),
+					Recorded=dateTimeRecorded.ToString("g",culture),
 					Length=speechJob.AudioSeconds==null ? "" : DictationTexts.FormatLength(ODTimeSpan.FromSeconds((double)speechJob.AudioSeconds.Value)),
 					State=DictationTexts.GetState(speechJob),
 					Deleted=GetDeletedText(speechJob,dateTimeNow,timeZoneInfo,culture),

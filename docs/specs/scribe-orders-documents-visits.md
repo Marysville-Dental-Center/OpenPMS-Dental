@@ -74,9 +74,10 @@ Built: [port note SCRIBE-8](../port-notes/SCRIBE-8.md), with what differs; how-t
   who asked and when are shown in the patient's Medical window's consent line.
 - **Recording** starts at once with the announcement on screen to be read aloud, then "Did everyone agree?": **Yes** goes on; **No** stops
   and deletes the recording on the spot, and it was never sent. No answer within 2 minutes (a setting) of the time it takes to read is a No, and so is
-  every end before the answer; a recording that a crash left before it is deleted at the next start.
+  every end before the answer, a computer locked or asleep and a window without its bar included; a recording that a crash left before it is deleted at the next start.
 - **While it records** a red bar runs across the top of every window of the program on that computer: "Recording this visit: Jane Sample,
-  12:41", **Pause**, **Stop**. It cannot be hidden; where it cannot be shown, and while the computer is locked, the recording is paused. The program's other windows work as usual; the patient's name is that of the recording
+  12:41", **Pause**, **Stop**. It cannot be hidden; where it cannot be shown, and while the computer is locked or asleep, the recording is paused. A second copy of the program on the computer has the bar too, without its buttons, and uses no
+  microphone meanwhile. The program's other windows work as usual; the patient's name is that of the recording
   whatever is selected.
 - **It stops by itself** when the appointment is set complete, when the time limit comes (60 minutes, warned 5 minutes before), when the
   user logs off, and never goes on into another patient's visit: selecting another patient asks to stop, and pauses it when nobody answers
@@ -89,7 +90,7 @@ Built: [port note SCRIBE-8](../port-notes/SCRIBE-8.md), with what differs; how-t
   where a failure cut it off; the window shows how far. A computer with less than 1 GB free refuses to start.
 - **The review** is a window of its own with the note's five sections, beside what was said. Each section is confirmed with its tick, or left out; unverified
   sentences are marked, and a section with one is ticked only for itself; **Add to Note** is there when every section kept is ticked, and
-  puts them under their headings into the visit's group note,
+  puts them under their headings into the visit's group note, that of the day it was recorded, whenever it is sent, and never that of the patient's other appointment of that day,
   with the line "Written from a recorded conversation, reviewed by [user]".
 - **Codes, teeth and numbers** in it never become chart items.
 - **Accepting or throwing away deletes the recording,** as with every dictation; nobody can play it after that.

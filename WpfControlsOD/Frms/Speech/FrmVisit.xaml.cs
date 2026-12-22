@@ -25,10 +25,14 @@ namespace OpenPmsDental {
 		public string Where { get; set; }="";
 		///<summary>The patient's last answer in words, who asked and when; "" for none.</summary>
 		public Func<VisitConsent,string> FuncConsentLine { get; set; }=x => "";
+		///<summary>What is to be finished before Review Note, "" for nothing: a blocking window is in front, which this one answers behind.</summary>
+		public Func<string> FuncReviewProblem { get; set; }=() => "";
 		///<summary>Opens the review of the job just sent.</summary>
 		public Action<long> ActionReviewNote { get; set; }=x => { };
 		///<summary>The window it was started from, which owns this one; null for none.</summary>
 		public System.Windows.Forms.Form? FormOwner { get; set; }
+		///<summary>The main window, which owns this one from when Review Note had to wait: FormOwner is then the window to finish, and closes.</summary>
+		public System.Windows.Forms.Form? FormMain { get; set; }
 
 		public VisitWindowOptions(VisitRecordingFlow visitRecordingFlow) {
 			Flow=visitRecordingFlow;
@@ -208,7 +212,8 @@ namespace OpenPmsDental {
 				case VisitFlowState.New:
 					return VisitTexts.Checking;
 				case VisitFlowState.Closed:
-					return GetEnd();
+					isWarning=_notice!="";
+					return _notice!="" ? _notice+VisitTexts.ReviewAgain : GetEnd();//Review Note had to wait
 				case VisitFlowState.Recording:
 					isWarning=_flow.StatusText!="" && _flow.LineToSay=="" && _flow.StatusText!=VisitTexts.Paused && _flow.StatusText!=VisitTexts.PausedOther;
 					string left=_flow.OtherPatientLeft>TimeSpan.Zero ? " "+VisitTexts.GetOtherPatientLeft(_flow.OtherPatientLeft) : "";
@@ -226,7 +231,7 @@ namespace OpenPmsDental {
 		}
 
 		private string GetFoot() {
-			if(_notice!="") {
+			if(_notice!="" && _flow.State!=VisitFlowState.Closed) {
 				return _notice;
 			}
 			switch(_flow.State) {
@@ -276,11 +281,7 @@ namespace OpenPmsDental {
 					_buttonFirst=new WindowButton { Text="Close",Action=CloseNow };
 					if(_flow.End==VisitFlowEnd.Sent) {
 						_buttonSecond=_buttonFirst;
-						_buttonFirst=new WindowButton { Text="Review Note",Action=() => {
-							long jobNum=_flow.JobNum;
-							CloseNow();
-							_options.ActionReviewNote(jobNum);
-						} };
+						_buttonFirst=new WindowButton { Text="Review Note",Action=ReviewNote };
 					}
 					return;
 			}
@@ -306,6 +307,21 @@ namespace OpenPmsDental {
 					Draw();
 				} };
 			}
+		}
+
+		///<summary>Behind a blocking window it says which to finish, and stays, to be pressed again.</summary>
+		private void ReviewNote() {
+			_notice=_options.FuncReviewProblem();
+			if(_notice!="") {
+				if(_formFrame!=null && _options.FormMain!=null) {
+					_formFrame.Owner=_options.FormMain;
+				}
+				DrawTimes();
+				return;
+			}
+			long jobNum=_flow.JobNum;
+			CloseNow();
+			_options.ActionReviewNote(jobNum);
 		}
 
 		private static void SetButton(Button button,WindowButton? windowButton) {

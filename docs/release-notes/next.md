@@ -68,7 +68,8 @@ the program sends, and when, in the [privacy statement](../privacy.md).
 - **Record a visit** ([how-to](../how-to/record-a-visit.md)): at the appointment types the practice chooses, **Record Visit** in Edit Appointment and the Chart's Print menu records a consultation and
   makes a note of it, section by section, for the visit's group note. The patient agrees to the practice's own text first, the announcement is read aloud at each recording, and
   everyone in the room is asked: with a No, or no answer, the recording is deleted at once. While it records, a red bar with **Pause** and **Stop** stands on every window of Open PMS on that
-  computer. A sentence that was not found in the conversation is marked, and nothing goes into the note before each section is ticked. Medical shows the patient's answer and takes a new one.
+  computer, in a second copy of it too; a computer that is locked or asleep pauses it. A sentence that was not found in the conversation is marked, and nothing goes into the note before each
+  section is ticked. A recording sent on a later day still goes into the note of the day it was recorded. Medical shows the patient's answer and takes a new one.
   Off until the practice turns it on in Setup > Dictation; recording laws differ by state. It needs drafts, and an OpenPMS API that keeps the patients' answers
   ([SCRIBE-8](../port-notes/SCRIBE-8.md)).
 - **Long texts in the OpenPMS API's settings** (over 200 characters, or of several lines) can be typed in Edit Setting.

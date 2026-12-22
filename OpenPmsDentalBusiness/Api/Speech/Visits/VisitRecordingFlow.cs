@@ -4,7 +4,8 @@
 //   - Whoever says no is not recorded and nothing of them is kept: until "Did everyone agree?" was answered Yes, every end deletes the recording, and a crash
 //     leaves one that VisitOutbox.Tidy deletes. Nothing of it was sent anywhere by then.
 //   - It never runs on unnoticed or into another patient's visit: the bar (Indicator), the time limit, the appointment read again while it records, the
-//     question when another patient is opened, and the end at log off.
+//     question when another patient is opened, and the end at log off. Where it could not be seen (a locked computer, a window without its bar) it is paused,
+//     and before the Yes it is deleted; and no microphone opens on a computer that is locked or asleep.
 // Its patient is the one it was started for, whoever is selected. The recording goes to this computer's disk; only when it is over is it copied and sent. The
 // program calls Tick about ten times a second and draws what the properties say on every Changed. Every public member is called on the UI thread, and Changed
 // comes on it; the API, the database, the folder and the disk are only reached in ActionBackground. Nothing here logs a patient or a text.
@@ -51,6 +52,8 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		private VisitSettings _visitSettings=VisitSettings.Off;
 		private IDictationRecorder? _dictationRecorder;
 		private DictationClaim? _dictationClaim;
+		///<summary>This computer's one recording of a visit, for the other copies of the program; held while HasMicrophone.</summary>
+		private IDisposable? _disposableComputer;
 		private CancellationTokenSource? _cancellationTokenSource;
 		private string _deviceId="";
 		private Pauses _pauses;
@@ -110,6 +113,8 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public bool IsBusy { get; private set; }
 		///<summary>What was recorded so far, without the pauses.</summary>
 		public TimeSpan Length { get; private set; }
+		///<summary>When the recording began, in the practice's time, also of one opened again days later (OpenUnsent); the least value before.</summary>
+		public DateTime DateTimeRecorded { get; private set; }
 		///<summary>The patient's answer, as read for this recording; null before.</summary>
 		public VisitConsent? Consent { get; private set; }
 		///<summary>How long "Did everyone agree?" is still waited for; zero when it is not asked.</summary>
@@ -361,12 +366,19 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			if(problem=="" && IsOtherPatientSelected()) {
 				problem=VisitTexts.OtherPatientOpen;
 			}
+			if(problem=="" && _notShown!="") {
+				problem=VisitTexts.LockedMeanwhile;
+			}
 			if(problem=="" && Consent!.State!=VisitConsentState.Agreed) {
 				SetState(VisitFlowState.Consent);
 				return;
 			}
 			if(problem=="") {
 				problem=_options.FuncOtherRecording();//a dictation may have started since
+			}
+			if(problem=="" && _options.FuncTakeComputer!=null) {
+				_disposableComputer=_options.FuncTakeComputer();
+				problem=_disposableComputer==null ? VisitTexts.OtherCopy : "";
 			}
 			if(problem!="") {
 				Refuse(problem);
@@ -473,6 +485,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			}
 			_dictationRecorder=openedMicrophone.Recorder;
 			_dictationClaim=openedMicrophone.Claim;
+			NoteWhenRecorded(_dictationClaim!);
 			_patNumKept=0;
 			Length=TimeSpan.Zero;
 			DateTimeOffset dateTimeNow=_options.TimeProvider.GetUtcNow();
@@ -503,9 +516,10 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			_dictationClaim!.Unsent.IsAgreed=true;
 			NoteAgreed();
 			SetState(VisitFlowState.Recording);
-			if(_notShown!="") {
-				SetPauses(_pauses | Pauses.NotShown);
-			}
+		}
+
+		private void NoteWhenRecorded(DictationClaim dictationClaim) {
+			DateTimeRecorded=TimeZoneInfo.ConvertTime(dictationClaim.Unsent.DateTimeCreated,_options.TimeProvider.LocalTimeZone).DateTime;
 		}
 
 		///<summary>Writes the Yes beside the recording. Until that is done a crash loses the recording, and never keeps one without it; so it is tried again
@@ -538,14 +552,24 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			}
 		}
 
-		///<summary>Not everyone at this computer can see that it records: a window without its bar, or a locked computer. problem: which, in staff words; it is
-		///paused until it is seen again (""). Then it goes on by itself, with LineToSay, or, with isGoingOn false, waits for Resume. Until everyone is known to
-		///have agreed nothing pauses (the announcement is being read aloud); it is paused with the Yes then.</summary>
+		///<summary>Not everyone at this computer can see that it records: a window without its bar, or, with isGoingOn false, a computer that is locked or asleep.
+		///problem: which, in staff words; it is paused until it is seen again (""). Then it goes on by itself, with LineToSay, or, with isGoingOn false, waits
+		///for Resume. Until everyone is known to have agreed it is deleted instead: only the announcement was read, and that has to be whole on the recording.
+		///A microphone that is just being opened is let go of; before that none is opened while there is a problem.</summary>
 		public void SetNotShown(string problem,bool isGoingOn=true) {
 			if(problem==_notShown) {
 				return;
 			}
 			_notShown=problem;
+			if(problem!="" && State==VisitFlowState.Opening) {
+				_ticket++;//what comes of the opening is dropped
+				Refuse(VisitTexts.LockedMeanwhile);
+				return;
+			}
+			if(problem!="" && State==VisitFlowState.Announcing) {
+				StopFor(isGoingOn ? VisitStopReason.BarNotShown : VisitStopReason.ComputerLocked);
+				return;
+			}
 			if(State!=VisitFlowState.Recording) {
 				return;
 			}
@@ -947,7 +971,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 					LogUnexpected("the prompt could not be made; the recording is sent without it",ex);
 				}
 				VisitSender visitSender=new VisitSender(_options.Outbox,dictationFolder,_options.Client,_options.Setup.HasSpeakingProvider,_options.ActionLog,
-					cancellationToken) { ActionProgress=actionProgress };
+					cancellationToken) { ActionProgress=actionProgress,TimeZone=_options.TimeProvider.LocalTimeZone };
 				outcome.Result=visitSender.SendVisit(dictationClaim,prompt);
 			}
 			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
@@ -1066,6 +1090,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 				PatNum=dictationClaim.Unsent.PatNum;
 				AptNum=dictationClaim.Unsent.AptNum;
 				Length=ODTimeSpan.FromSeconds(dictationClaim.Unsent.Seconds);
+				NoteWhenRecorded(dictationClaim);
 				Problem=DictationTexts.NotSent;
 				SetState(VisitFlowState.NotSent);
 			},ex => Refuse(DictationTexts.InUse),arrayClaims => arrayClaims[0]?.Dispose());
@@ -1201,6 +1226,10 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 
 		private void SetState(VisitFlowState visitFlowState) {
 			State=visitFlowState;
+			if(!HasMicrophone) {
+				_disposableComputer?.Dispose();
+				_disposableComputer=null;
+			}
 			RaiseChanged();
 		}
 

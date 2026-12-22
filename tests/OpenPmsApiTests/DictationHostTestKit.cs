@@ -259,7 +259,7 @@ namespace OpenPmsApi.Tests {
 		public DictationNoteChoice NoteOfProcedure { get; set; }=DictationNoteChoice.Refused("not asked for");
 		public int CountNoteOfProcedure { get; private set; }
 
-		public DictationNoteChoice GetNoteOfProcedure(long patNum,long procNum) {
+		public DictationNoteChoice GetNoteOfProcedure(long patNum,long procNum,long aptNum=0) {
 			CountNoteOfProcedure++;
 			return NoteOfProcedure;
 		}

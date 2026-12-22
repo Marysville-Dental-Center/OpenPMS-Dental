@@ -1,6 +1,7 @@
 // SCRIBE-8b (docs/specs/scribe-orders-documents-visits.md, section 3; docs/port-notes/SCRIBE-8.md): the patient's answer on recording their visits, asked anew
 // from the consent line of Medical, whatever the last one was: the practice's text, Agreed, Declined, Not Now. Nothing is recorded here. A text the practice
-// changed meanwhile is shown instead of taking an answer to the old one. No key answers.
+// changed meanwhile is shown instead of taking an answer to the old one. No key answers. It can be closed while an answer is on its way to the API: whoever
+// opened it hears of the answer then (SavedLate).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -21,11 +22,19 @@ namespace OpenPmsDental {
 
 	public partial class FrmVisitConsent:FrmODBase {
 		private readonly VisitConsentWindowOptions _options;
+		private bool _isClosed;
+
+		///<summary>An answer is on its way: closed now, the window does not say what became of it; SavedLate does.</summary>
+		public bool IsSaving { get; private set; }
+
+		///<summary>The answer that was on its way when the window closed: "" once it is saved, else why not.</summary>
+		public event Action<string>? SavedLate;
 
 		public FrmVisitConsent(VisitConsentWindowOptions visitConsentWindowOptions) {
 			_options=visitConsentWindowOptions;
 			InitializeComponent();
 			Load+=FrmVisitConsent_Load;
+			FormClosed+=(sender,e) => _isClosed=true;
 		}
 
 		private void FrmVisitConsent_Load(object? sender,EventArgs e) {
@@ -62,14 +71,20 @@ namespace OpenPmsDental {
 
 		public void Answer(bool isAgreed) {
 			SetBusy(true);
+			IsSaving=true;
 			_options.ActionRecord(isAgreed,_options.ConsentVersion,(problem,textNow,versionNow) => {
+				IsSaving=false;
+				if(problem!="" && textNow!="" && versionNow>0) {
+					_options.ConsentText=textNow;
+					_options.ConsentVersion=versionNow;
+				}
+				if(_isClosed) {
+					SavedLate?.Invoke(problem);
+					return;
+				}
 				if(problem=="") {
 					IsDialogOK=true;
 					return;
-				}
-				if(textNow!="" && versionNow>0) {
-					_options.ConsentText=textNow;
-					_options.ConsentVersion=versionNow;
 				}
 				Show(_options.ConsentText,problem);
 			});

@@ -81,9 +81,12 @@ namespace OpenPmsApi.Tests {
 			return procedureGroup;
 		}
 
-		private static Procedure NewProcedure(long patNum,long codeNum,ProcStat procStat,string toothNum,string note="",string signature="",bool isLocked=false) {
-			Procedure procedure=new Procedure { PatNum=patNum,CodeNum=codeNum,ProcStatus=procStat,ProcDate=DateTime.Today,DateTP=DateTime.Today,
-				DateEntryC=DateTime.Today,ProvNum=_provNum,ToothNum=toothNum,Surf="",ToothRange="",Note=note,Signature=signature,UserNum=Security.CurUser.UserNum,
+		private static Procedure NewProcedure(long patNum,long codeNum,ProcStat procStat,string toothNum,string note="",string signature="",bool isLocked=false,
+			long aptNum=0,int daysAgo=0)
+		{
+			DateTime date=DateTime.Today.AddDays(-daysAgo);
+			Procedure procedure=new Procedure { PatNum=patNum,CodeNum=codeNum,ProcStatus=procStat,ProcDate=date,DateTP=date,AptNum=aptNum,
+				DateEntryC=date,ProvNum=_provNum,ToothNum=toothNum,Surf="",ToothRange="",Note=note,Signature=signature,UserNum=Security.CurUser.UserNum,
 				IsLocked=isLocked };
 			procedure.ProcNum=Procedures.Insert(procedure);
 			if(signature!="") {//Insert writes the note alone

@@ -405,6 +405,11 @@ namespace OpenPmsDental {
 						+"Refresh List, or choose another.",EnumUiColor.Warning);
 					return;
 				}
+				string problem=_dictationSetupWindowData.FuncTestProblem();
+				if(problem!="") {
+					ShowTest(problem,EnumUiColor.Warning);
+					return;
+				}
 				StopPlayback();
 				DictationMicrophone? dictationMicrophone=dictationMicrophoneItem.Microphone??_listConnected.FirstOrDefault(x => x.IsDefault);
 				string deviceId=dictationMicrophoneItem.Microphone?.DeviceId??"";

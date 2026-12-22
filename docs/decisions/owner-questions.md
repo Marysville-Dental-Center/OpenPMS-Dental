@@ -3565,3 +3565,7 @@ builds them and listed here; the owner has not been asked, and may change any of
   same patient; a line whose tooth is not the one the words name is marked and not ticked; the words said go to the visit's group note as lines, and the draft's own note only where no
   line has the same words; working lengths go to the visit's note, not to a procedure's; a due date is filled in only when the words make one date ("next Friday" is left to
   staff); the laboratory and the referral source are chosen only when there is exactly one; a prescription that was said is listed without **Open**.
+- Recorded visits after their review (the lead's choices): the note is of the day the recording began, also when it is sent later or the appointment was moved since; what is charted for the
+  patient's other appointment of that day is refused, not asked about; a computer locked or asleep, or a window without its red bar, before everyone agreed deletes the recording instead of
+  pausing it, so that the announcement is whole on every recording; sleep pauses as a lock does; a second copy of Open PMS on the computer has the bar without buttons and uses no microphone
+  (Setup's microphone test included); Record a New Answer can be closed while it saves, and Medical then says what became of it.

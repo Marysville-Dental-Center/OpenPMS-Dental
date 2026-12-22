@@ -181,6 +181,22 @@ namespace UiRefreshTests {
 			return form.Handle;
 		}
 
+		///<summary>The other copy's: with no buttons, on every window, and gone with the recording.</summary>
+		[TestMethod]
+		public void RecordedByAnotherCopy_EveryWindowSaysSo_WithoutButtons() {
+			Run(visitBars => {
+				using SampleForm sampleForm=new SampleForm();
+				sampleForm.Show();
+				visitBars.Show(VisitIndicator.Elsewhere,Array.Empty<VisitBarButton>());
+				VisitBar visitBar=visitBars.Find(sampleForm.Handle)!;
+				Assert.IsTrue(NativeMethods.IsWindowVisible(visitBar.Handle));
+				Assert.AreEqual(0,visitBar.Buttons.Count);
+				Assert.AreEqual(VisitTexts.RecordedElsewhere+" "+VisitTexts.RecordedElsewhereNotice,visitBar.AccessibleName);
+				visitBars.Show(VisitIndicator.None,Array.Empty<VisitBarButton>());
+				Assert.AreEqual(0,GetBars().Count);
+			});
+		}
+
 		[TestMethod]
 		public void BlockingWindows_HaveTheirs_AndTheBarsBehindStillWork() {
 			Run(visitBars => {
@@ -286,6 +302,160 @@ namespace UiRefreshTests {
 				visitBars.Show(VisitIndicator.None,Array.Empty<VisitBarButton>());
 				Assert.AreEqual(rectangleMaximized,GetRectangle(formMaximized.Handle));
 				Assert.AreEqual(FormWindowState.Maximized,formMaximized.WindowState);
+			});
+		}
+
+		[TestMethod]
+		public void WindowMinimisedWhenItEnds_IsPutBackToo() {
+			Run(visitBars => {
+				Rectangle area=Screen.PrimaryScreen!.WorkingArea;
+				using SampleForm formTop=new SampleForm { StartPosition=FormStartPosition.Manual };
+				formTop.Show();
+				formTop.Location=new Point(area.Left+200,area.Top);
+				using SampleForm formTall=new SampleForm();
+				formTall.Show();
+				formTall.Bounds=new Rectangle(area.Left+300,area.Top,700,area.Height+8);
+				using SampleForm formElsewhere=new SampleForm { StartPosition=FormStartPosition.Manual };//it never had to move
+				formElsewhere.Show();
+				formElsewhere.Location=new Point(area.Left+400,area.Top+200);
+				Pump();
+				SampleForm[] arrayForms={ formTop,formTall,formElsewhere };
+				Rectangle[] arrayBefore=arrayForms.Select(x => GetRectangle(x.Handle)).ToArray();
+				Show(visitBars);
+				Assert.AreNotEqual(arrayBefore[0],GetRectangle(formTop.Handle));
+				foreach(SampleForm sampleForm in arrayForms) {
+					sampleForm.WindowState=FormWindowState.Minimized;
+				}
+				Pump();
+				Show(visitBars);
+				visitBars.Show(VisitIndicator.None,Array.Empty<VisitBarButton>());
+				Assert.IsTrue(arrayForms.All(x => x.WindowState==FormWindowState.Minimized),"They stay minimised.");
+				for(int i=0;i<arrayForms.Length;i++) {
+					arrayForms[i].WindowState=FormWindowState.Normal;
+					Pump();
+					Assert.AreEqual(arrayBefore[i],GetRectangle(arrayForms[i].Handle),"Window "+i);
+				}
+			});
+		}
+
+		///<summary>Windows tells of every control that is shown, too: a window with hundreds of them is looked for once.</summary>
+		[TestMethod]
+		public void WindowWithHundredsOfControls_IsLookedForOnce() {
+			Run(visitBars => {
+				using SampleForm formMain=new SampleForm();
+				formMain.Show();
+				Show(visitBars);
+				Pump(200);
+				int countBefore=visitBars.CountLooks;
+				using Form formMany=new Form { Text="Many Controls",Opacity=_opacity,ShowInTaskbar=false,Size=new Size(700,300) };
+				List<Label> listLabels=Enumerable.Range(0,300).Select(x => new Label { Bounds=new Rectangle(x%30*20,x/30*20+40,18,18) }).ToList();
+				listLabels.ForEach(formMany.Controls.Add);
+				formMany.Show();
+				Pump(200);
+				AssertBar(visitBars,formMany.Handle,"The window with many controls");
+				int count=visitBars.CountLooks-countBefore;
+				Assert.IsTrue(count<=5,"All windows were looked at "+count+" times.");
+				countBefore=visitBars.CountLooks;
+				foreach(Label label in listLabels) {
+					label.Visible=false;
+					label.Visible=true;
+				}
+				Pump(200);
+				Assert.AreEqual(0,visitBars.CountLooks-countBefore,"Controls alone are no window.");
+			});
+		}
+
+		private delegate IntPtr WindowProc(IntPtr hWnd,uint msg,IntPtr wParam,IntPtr lParam);
+
+		///<summary>Windows' own dialogs, a theme or a screen reader's helper can put a procedure of their own before the seat's after it was put there. It
+		///keeps working when the recording ends, and the window with it.</summary>
+		[TestMethod]
+		public void WindowSubclassedByOthersMeanwhile_WorksOnAfterItEnds() {
+			Run(visitBars => {
+				IntPtr handle=NativeDialog.Open(new Rectangle(300,300,330,160));
+				Show(visitBars);
+				AssertBar(visitBars,handle,"The dialog");
+				int countSeen=0;
+				IntPtr procBefore=IntPtr.Zero;
+				WindowProc windowProc=(hWnd,msg,wParam,lParam) => {
+					countSeen++;
+					return NativeMethods.CallWindowProc(procBefore,hWnd,msg,wParam,lParam);
+				};
+				IntPtr procOther=Marshal.GetFunctionPointerForDelegate(windowProc);
+				procBefore=NativeMethods.SetWindowLongPtr(handle,-4,procOther);
+				visitBars.Show(VisitIndicator.None,Array.Empty<VisitBarButton>());
+				Assert.AreEqual(procOther,NativeMethods.GetWindowLongPtr(handle,-4),"The other's procedure is still there.");
+				countSeen=0;
+				NativeMethods.SendMessage(handle,0x0400,IntPtr.Zero,IntPtr.Zero);//DM_GETDEFID, which the dialog's own procedure answers
+				Assert.AreEqual(1,countSeen);
+				Show(visitBars);//the next visit
+				AssertBar(visitBars,handle,"The dialog, once more");
+				visitBars.Show(VisitIndicator.None,Array.Empty<VisitBarButton>());
+				GC.Collect();
+				GC.WaitForPendingFinalizers();
+				NativeMethods.SendMessage(handle,0x0400,IntPtr.Zero,IntPtr.Zero);
+				Assert.AreEqual(procOther,NativeMethods.GetWindowLongPtr(handle,-4));
+				NativeDialog.CloseAll();
+				GC.KeepAlive(windowProc);
+			});
+		}
+
+		///<summary>The real one, of Windows: open when a recording ends, and closed after it by its own Cancel.</summary>
+		[TestMethod]
+		public void WindowsOwnFileWindow_OpenWhenItEnds_StillWorks() {
+			Run(visitBars => {
+				using SampleForm formMain=new SampleForm();
+				formMain.Show();
+				Show(visitBars);
+				using OpenFileDialog openFileDialog=new OpenFileDialog { Title="Example File Window",InitialDirectory=System.IO.Path.GetTempPath() };
+				string problem="It was not seen.";
+				IntPtr handle=IntPtr.Zero;
+				int step=0;
+				using System.Windows.Forms.Timer timer=new System.Windows.Forms.Timer { Interval=300 };
+				timer.Tick+=(sender,e) => {
+					try {
+						if(handle==IntPtr.Zero) {
+							handle=NativeMethods.FindWindow("#32770","Example File Window");
+							if(handle==IntPtr.Zero) {
+								return;
+							}
+							NativeMethods.SetWindowLongPtr(handle,-20,new IntPtr(NativeMethods.GetWindowLongPtr(handle,-20).ToInt64()|0x80000));//WS_EX_LAYERED: nobody is to see it
+							NativeMethods.SetLayeredWindowAttributes(handle,0,3,2);
+							return;
+						}
+						step++;
+						if(step==1) {
+							Show(visitBars);
+							problem=visitBars.Find(handle)==null ? "It has no bar." : "It did not close.";
+						}
+						else if(step==2) {
+							visitBars.Show(VisitIndicator.None,Array.Empty<VisitBarButton>());
+						}
+						else if(step==3) {
+							NativeMethods.PostMessage(handle,0x0111,new IntPtr(2),IntPtr.Zero);//IDCANCEL
+						}
+						else if(step==10) {
+							NativeMethods.PostMessage(handle,0x0010,IntPtr.Zero,IntPtr.Zero);
+						}
+						else if(step==15) {
+							NativeMethods.EndDialog(handle,IntPtr.Zero);
+						}
+					}
+					catch(Exception ex) {
+						problem=ex.ToString();
+						timer.Stop();
+						NativeMethods.EndDialog(handle,IntPtr.Zero);
+					}
+				};
+				timer.Start();
+				DialogResult dialogResult=openFileDialog.ShowDialog(formMain);
+				timer.Stop();
+				if(step>=3 && step<10) {
+					problem="";
+				}
+				Assert.AreEqual("",problem);
+				Assert.AreEqual(DialogResult.Cancel,dialogResult);
+				Assert.IsTrue(NativeMethods.IsWindowEnabled(formMain.Handle));
 			});
 		}
 
@@ -568,6 +738,26 @@ namespace UiRefreshTests {
 
 			[DllImport("user32.dll")]
 			internal static extern IntPtr SendMessage(IntPtr hWnd,int msg,IntPtr wParam,IntPtr lParam);
+
+			[DllImport("user32.dll")]
+			[return: MarshalAs(UnmanagedType.Bool)]
+			internal static extern bool PostMessage(IntPtr hWnd,int msg,IntPtr wParam,IntPtr lParam);
+
+			[DllImport("user32.dll",CharSet=CharSet.Unicode)]
+			internal static extern IntPtr FindWindow(string lpClassName,string lpWindowName);
+
+			[DllImport("user32.dll")]
+			[return: MarshalAs(UnmanagedType.Bool)]
+			internal static extern bool EndDialog(IntPtr hDlg,IntPtr nResult);
+
+			[DllImport("user32.dll",EntryPoint="GetWindowLongPtrW")]
+			internal static extern IntPtr GetWindowLongPtr(IntPtr hWnd,int nIndex);
+
+			[DllImport("user32.dll",EntryPoint="SetWindowLongPtrW")]
+			internal static extern IntPtr SetWindowLongPtr(IntPtr hWnd,int nIndex,IntPtr dwNewLong);
+
+			[DllImport("user32.dll",EntryPoint="CallWindowProcW")]
+			internal static extern IntPtr CallWindowProc(IntPtr lpPrevWndFunc,IntPtr hWnd,uint msg,IntPtr wParam,IntPtr lParam);
 		}
 	}
 }

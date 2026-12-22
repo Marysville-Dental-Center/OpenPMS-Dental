@@ -60,6 +60,10 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		///<summary>Log off, or a user switch.</summary>
 		LogOff,
 		ProgramClosing,
+		///<summary>It was locked, or went to sleep, before everyone was known to agree; after the Yes it is paused.</summary>
+		ComputerLocked,
+		///<summary>A window was without its red bar before everyone was known to agree; after the Yes it is paused.</summary>
+		BarNotShown,
 	}
 
 	///<summary>What else uses the microphone and pauses a visit's recording for as long.</summary>
@@ -91,6 +95,8 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 	///<summary>What the red bar across every window shows. Immutable; asked for again on each Changed and Tick.</summary>
 	public sealed class VisitIndicator {
 		public static VisitIndicator None { get; }=new VisitIndicator(false,0,"",TimeSpan.Zero,false,"");
+		///<summary>Another copy of the program on this computer records a visit (VisitComputer), paused or not: whose is not known here.</summary>
+		public static VisitIndicator Elsewhere { get; }=new VisitIndicator();
 		///<summary>The microphone is the visit's, also while paused: the bar is there and cannot be hidden.</summary>
 		public bool IsShown { get; }
 		///<summary>The recording's own patient, whoever is selected.</summary>
@@ -111,6 +117,13 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			IsPaused=isPaused;
 			Notice=notice;
 			Text=isShown ? VisitTexts.GetIndicator(patientName,length,isPaused) : "";
+		}
+
+		private VisitIndicator() {
+			IsShown=true;
+			PatientName="";
+			Text=VisitTexts.RecordedElsewhere;
+			Notice=VisitTexts.RecordedElsewhereNotice;
 		}
 	}
 
@@ -135,6 +148,9 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public long PatNumSelected { get; set; }
 		///<summary>Why the microphone is not free: another dictation, voice perio; "" when it is. On the UI thread.</summary>
 		public Func<string> FuncOtherRecording { get; set; }=() => "";
+		///<summary>VisitComputer.TryTake: says to the other copies of the program on this computer that a visit is recorded, from before the microphone opens
+		///until it is closed. Null for a flow no other copy is to know of (the tests).</summary>
+		public Func<IDisposable?>? FuncTakeComputer { get; set; }
 		///<summary>The bytes free where the recording is written, negative when not known. In the background.</summary>
 		public Func<long> FuncBytesFree { get; set; }
 		///<summary>A user's name as staff know it, "" when not known. In the background.</summary>

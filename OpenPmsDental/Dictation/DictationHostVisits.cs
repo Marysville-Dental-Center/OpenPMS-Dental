@@ -45,6 +45,8 @@ namespace OpenPmsDental {
 		public Func<Action,IDisposable?> FuncSubscribeConsents { get; set; }=x => null;
 		///<summary>Null for the disk's.</summary>
 		public Func<long>? FuncBytesFree { get; set; }
+		///<summary>Tells the other copies of the program on this computer of a recording, and this one of theirs; null for no others.</summary>
+		public VisitComputer? Computer { get; set; }
 
 		public VisitParts(Func<VisitOutbox> funcOutbox,Func<IDictationRecorder> funcRecorder,Func<Func<ApiSession>,VisitSettings> funcReadSettings,
 			Func<long,VisitAppointment?> funcReadAppointment)

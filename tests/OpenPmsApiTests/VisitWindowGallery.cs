@@ -162,6 +162,27 @@ namespace OpenPmsApi.Tests {
 					Announce(rig,flow);
 					rig.Pass(flow,TimeSpan.FromMinutes(3));
 				} },
+				new WindowState { Name="35-locked-before-the-yes",Buttons="Close",ActionReach=(rig,flow) => {
+					Announce(rig,flow);
+					flow.SetNotShown(VisitTexts.Locked,isGoingOn:false);
+				} },
+				new WindowState { Name="36-bar-not-shown-before-the-yes",Buttons="Close",ActionReach=(rig,flow) => {
+					Announce(rig,flow);
+					flow.SetNotShown(VisitTexts.GetNotShown("Example Window"));
+				} },
+				new WindowState { Name="37-refused-other-copy",Buttons="Try Again|Close",ActionRig=x => x.OtherRecording=VisitTexts.OtherCopy,ActionReach=(rig,flow) => flow.Start("") },
+				new WindowState { Name="38-refused-locked-meanwhile",Buttons="Try Again|Close",ActionReach=(rig,flow) => {
+					flow.SetNotShown(VisitTexts.Locked,isGoingOn:false);
+					flow.Start("");
+				} },
+				new WindowState { Name="39-paused-asleep",Buttons="Stop",ButtonLeft="Stop and Delete",ActionReach=(rig,flow) => {
+					Record(rig,flow);
+					flow.SetNotShown(VisitTexts.Asleep,isGoingOn:false);
+				} },
+				new WindowState { Name="40-review-note-behind-a-window",Buttons="Review Note|Close",ActionReach=(rig,flow) => {
+					Record(rig,flow);
+					flow.Stop();
+				},ActionShown=x => x.Press("Review Note") },
 				new WindowState { Name="34-declined-while-recording",Buttons="Close",ActionReach=(rig,flow) => {
 					Record(rig,flow);
 					rig.Rig.Fake.AddConsent(VisitRig.PatNum,false,VisitRig.ConsentVersion);
@@ -187,6 +208,7 @@ namespace OpenPmsApi.Tests {
 			VisitRecordingFlow flow=rig.MakeFlow();
 			VisitConsent? visitConsentShown=null;
 			FrmVisit frmVisit=new FrmVisit(new VisitWindowOptions(flow) { PatientName=patientName,Where="Consultation, 12/21/2026 9:00 AM",
+				FuncReviewProblem=() => "Finish \"Edit Appointment - Jane Sample\" first.",
 				FuncConsentLine=x => {
 					visitConsentShown=x;
 					return x.GetLine("Alex",System.Globalization.CultureInfo.GetCultureInfo("en-US"),TimeZoneInfo.Utc);
@@ -252,9 +274,34 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 
+		[TestMethod]
+		public void ReviewNote_ThatHasToWait_KeepsItsWindow() {
+			WpfGalleryKit.RunSta(() => {
+				using VisitRig rig=new VisitRig();
+				FrmVisit frmVisit=Build(rig,GetStates().Single(x => x.Name.StartsWith("28")));
+				string problem="Finish \"Edit Claim\" first.";
+				List<long> listOpened=new List<long>();
+				VisitWindowOptions visitWindowOptions=(VisitWindowOptions)typeof(FrmVisit).GetField("_options",System.Reflection.BindingFlags.Instance
+					| System.Reflection.BindingFlags.NonPublic)!.GetValue(frmVisit)!;
+				visitWindowOptions.FuncReviewProblem=() => problem;
+				visitWindowOptions.ActionReviewNote=listOpened.Add;
+				bool isEnded=false;
+				frmVisit.Ended+=() => isEnded=true;
+				Assert.IsTrue(frmVisit.Press("Review Note"));
+				StringAssert.StartsWith(((WpfControls.UI.Label)frmVisit.FindName("labelStatus")).Text,problem);
+				Assert.IsFalse(isEnded);
+				Assert.AreEqual(0,listOpened.Count);
+				problem="";
+				Assert.IsTrue(frmVisit.Press("Review Note"),"It can be pressed again.");
+				Assert.IsTrue(isEnded);
+				CollectionAssert.AreEqual(new[] { frmVisit.Flow.JobNum },listOpened);
+				End(rig,frmVisit);
+			});
+		}
+
 		#region The review
 		private static readonly string[] _arrayReviewStates={ "01-waiting","02-transcription-computer-off","03-making","04-to-check","05-sentence-looked-at","06-tick-marked",
-			"07-all-ticked","08-left-out-and-corrected","09-no-note-to-add-to","10-failed-try-again","11-throw-away","12-closed-elsewhere","13-nothing-heard" };
+			"07-all-ticked","08-left-out-and-corrected","09-no-note-to-add-to","10-failed-try-again","11-throw-away","12-closed-elsewhere","13-nothing-heard","14-other-appointments-note" };
 
 		private static FrmVisitReview BuildReview(VisitRig rig,string state,string patientName="Jane Sample") {
 			rig.Rig.Fake.FuncDraft=(x,y) => VisitNoteKit.Example();
@@ -278,7 +325,8 @@ namespace OpenPmsApi.Tests {
 				rig.Rig.IsHeld=isHeldForNote;
 				return new VisitNoteReview(x,new VisitNoteOptions(rig.Rig.Client) { ActionBackground=rig.Rig.InBackground,ActionInvoke=rig.Rig.OnUi,ActionLog=rig.Rig.ListLog.Add });
 			}) {
-				PatientName=patientName,Where="Recorded visit, 12/21/2026",FuncAddToNote=x => state.StartsWith("09") ? VisitTexts.NoVisitNote+VisitTexts.NoVisitNoteTodo : "",
+				PatientName=patientName,Where="Recorded visit, 12/21/2026",FuncAddToNote=x => state.StartsWith("09") ? VisitTexts.NoVisitNote+VisitTexts.NoVisitNoteTodo
+					: state.StartsWith("14") ? VisitTexts.OtherVisitsNote : "",
 				FuncGetText=x => x.GetText("Jane"),
 			});
 			WpfGalleryKit.RaiseLoad(frmVisitReview);
@@ -295,10 +343,11 @@ namespace OpenPmsApi.Tests {
 					break;
 				case "07":
 				case "09":
+				case "14":
 					frmVisitReview.Press(FrmVisitReview.TextTickAll);
 					Tick(frmVisitReview,VisitSectionKind.PlanDiscussed);
 					frmVisitReview.Press("It Is Right");
-					if(state.StartsWith("09")) {
+					if(!state.StartsWith("07")) {
 						frmVisitReview.Press("Add to Note");
 					}
 					break;
@@ -338,7 +387,7 @@ namespace OpenPmsApi.Tests {
 				case "04": case "05": return "Tick What Is Not Marked|Throw Away";
 				case "06": return "It Is Right|Go Back|";
 				case "07": case "08": return "Add to Note|Throw Away";
-				case "09": return "Add to Note|Copy Text|Throw Away";
+				case "09": case "14": return "Add to Note|Copy Text|Throw Away";
 				case "11": return "Keep It|Throw Away";
 				case "12": return "Close|";
 				default: return "Close|Throw Away";

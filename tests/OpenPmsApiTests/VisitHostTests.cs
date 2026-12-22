@@ -150,6 +150,12 @@ namespace OpenPmsApi.Tests {
 		public Dictionary<long,VisitAppointment> DictAppointments { get; }=new Dictionary<long,VisitAppointment>();
 		public VisitSettings Settings { get; set; }=VisitRig.MakeSettings();
 		public VisitNotePlace NotePlace { get; set; }=new VisitNotePlace(DictationNoteChoice.Of(DictationHostRig.GroupNote()));
+		///<summary>The program's own over a database, instead of NotePlace.</summary>
+		public Func<long,long,DateTime,VisitNotePlace>? FuncGetNote { get; set; }
+		///<summary>The object two copies of the program on a computer share: this rig's own.</summary>
+		public string NameComputer { get; }=@"Local\OpmsTest"+Guid.NewGuid().ToString("N");
+		///<summary>The day the host asked a note for, last.</summary>
+		public DateTime DateNoteAsked { get; private set; }
 		public Action? ActionConsentRecorded { get; private set; }
 		private readonly string _folder;
 
@@ -174,8 +180,11 @@ namespace OpenPmsApi.Tests {
 				return DictAppointments.GetValueOrDefault(x);
 			})
 			{
-				FuncGetWhere=x => "Consultation, 12/21/2026 9:00 AM",FuncGetNote=(x,y,z) => NotePlace,FuncUserName=x => x==DictationRig.UserNum ? "Jane" : "Alex",
-				FuncBytesFree=() => 100L<<30,
+				FuncGetWhere=x => "Consultation, 12/21/2026 9:00 AM",FuncGetNote=(x,y,z) => {
+					DateNoteAsked=z;
+					return FuncGetNote==null ? NotePlace : FuncGetNote(x,y,z);
+				},FuncUserName=x => x==DictationRig.UserNum ? "Jane" : "Alex",
+				FuncBytesFree=() => 100L<<30,Computer=new VisitComputer(NameComputer),
 				FuncSubscribeConsents=x => {
 					ActionConsentRecorded=x;
 					return null;
@@ -258,6 +267,25 @@ namespace OpenPmsApi.Tests {
 			MyDictationRow myDictationRow=GetRow(jobNum);
 			HostRig.Desk.MyDictations!.ActionOpen(myDictationRow);
 			return Visits.ListReviews.Last();
+		}
+
+		///<summary>Recorded yesterday and not sent; today the same user signs in, sends it from the window that offers it, and it is written out. Its job.
+		///</summary>
+		public SpeechJob RecordYesterday_SendToday() {
+			Rig.Fake.FuncDraft=(x,y) => VisitNoteKit.Example();
+			Rig.Clock.Advance(TimeSpan.FromDays(-1));
+			DictAppointments[AptNum]=new VisitAppointment(AptNum,PatNum,VisitRig.TypeNum,Rig.Clock.GetLocalNow().Date.AddHours(9),ApptStatus.Scheduled);
+			VisitRecordingFlow flow=Record();
+			Pass(3);
+			HostRig.EndSignIn(DictationRig.UserNum);
+			Assert.AreEqual(VisitFlowEnd.KeptHere,flow.End);
+			Rig.Clock.Advance(TimeSpan.FromDays(1));
+			Host.Start();
+			Assert.AreEqual(VisitFlowState.NotSent,Flow.State);
+			Flow.Retry();
+			Assert.AreEqual(VisitFlowEnd.Sent,Flow.End,Flow.StatusText);
+			Rig.Fake.Transcribe(Flow.JobNum,VisitNoteKit.Said);
+			return Rig.Fake.Get(Flow.JobNum);
 		}
 
 		public void Dispose() {
@@ -494,15 +522,89 @@ namespace OpenPmsApi.Tests {
 			Assert.IsFalse(rig.Rig.Recorder.IsPaused);
 		}
 
+		///<summary>Only the announcement was recorded, and it is to be whole on the recording: it is not paused but deleted, and read aloud again.</summary>
 		[TestMethod]
-		public void NotSeen_BeforeTheYes_IsPausedWithIt() {
+		public void NotSeen_BeforeTheYes_IsDeleted() {
+			foreach(bool isLocked in new[] { false,true }) {
+				using VisitHostRig rig=new VisitHostRig();
+				VisitRecordingFlow flow=rig.Record(isAnswered:false);
+				if(isLocked) {
+					rig.Host.ComputerLocked(true);
+				}
+				else {
+					rig.Bars.Problem=VisitTexts.GetNotShown("");
+					rig.Pass(1);
+				}
+				Assert.AreEqual(VisitFlowEnd.NoAnswer,flow.End);
+				StringAssert.Contains(flow.StatusText,isLocked ? "locked" : "red bar");
+				StringAssert.EndsWith(flow.StatusText,"so the recording was deleted.");
+				Assert.AreEqual(0,rig.GetFiles().Length);
+				Assert.IsFalse(rig.Rig.Recorder.IsRecording);
+				rig.Host.ComputerLocked(false);
+				rig.Bars.Problem="";
+				rig.Visits.Window.CloseNow();
+				rig.Host.RecordVisit(VisitHostRig.PatNum,VisitHostRig.AptNum,null);
+				Assert.AreEqual(VisitFlowState.Announcing,rig.Flow.State,"It can start again.");
+			}
+		}
+
+		[TestMethod]
+		public void ComputerAsleep_IsAsLocked() {
 			using VisitHostRig rig=new VisitHostRig();
-			VisitRecordingFlow flow=rig.Record(isAnswered:false);
-			rig.Bars.Problem=VisitTexts.GetNotShown("");
-			rig.Pass(1);
-			Assert.IsFalse(rig.Rig.Recorder.IsPaused);
-			flow.AnswerEveryoneAgreed(true);
+			VisitRecordingFlow flow=rig.Record();
+			rig.Host.ComputerAsleep(true);
 			Assert.IsTrue(rig.Rig.Recorder.IsPaused);
+			Assert.AreEqual(VisitTexts.Asleep,flow.StatusText);
+			rig.Host.ComputerLocked(true);//Windows locks it as it wakes up
+			rig.Host.ComputerAsleep(false);
+			Assert.AreEqual(VisitTexts.Locked,flow.StatusText);
+			rig.Pass(2);
+			rig.Host.ComputerLocked(false);
+			rig.Pass(2);
+			Assert.IsTrue(flow.IsPaused,"Only Resume goes on.");
+			rig.Bars.Press(VisitBarButton.Resume);
+			Assert.IsFalse(rig.Rig.Recorder.IsPaused);
+			flow.ThrowAway();
+			rig.Visits.Window.CloseNow();
+			flow=rig.Record(isAnswered:false);
+			rig.Host.ComputerAsleep(true);
+			Assert.AreEqual(VisitFlowEnd.NoAnswer,flow.End);
+			StringAssert.Contains(flow.StatusText,"went to sleep");
+			Assert.AreEqual(0,rig.GetFiles().Length);
+			Assert.AreEqual(0,rig.Rig.Fake.ListJobs.Count);
+		}
+
+		[TestMethod]
+		public void LockedWhileItStarts_TheMicrophoneIsNotTheVisits() {
+			using VisitHostRig rig=new VisitHostRig(isAgreed:false);
+			rig.Host.Start();
+			rig.Host.RecordVisit(VisitHostRig.PatNum,VisitHostRig.AptNum,null);
+			rig.Host.ComputerLocked(true);
+			rig.Flow.AnswerConsent(VisitConsentAnswer.Agreed);//the answer was on its way
+			Assert.AreEqual(VisitFlowState.Refused,rig.Flow.State);
+			StringAssert.Contains(rig.Flow.StatusText,"locked");
+			Assert.AreEqual(0,rig.Rig.ListRecorders.Count,"No microphone was opened.");
+			rig.Host.ComputerLocked(false);
+			rig.Flow.Retry();
+			Assert.AreEqual(VisitFlowState.Announcing,rig.Flow.State);
+			//While the microphone is being opened: what it took is dropped, also when the computer is unlocked by the time it is open.
+			rig.Flow.AnswerEveryoneAgreed(false);
+			rig.Visits.Window.CloseNow();
+			rig.Host.RecordVisit(VisitHostRig.PatNum,VisitHostRig.AptNum,null);
+			rig.Flow.AnswerEveryoneAgreed(false);
+			rig.Visits.Window.CloseNow();
+			VisitRecordingFlow? flowOpening=null;
+			rig.Rig.ActionRecorderMade=x => {
+				flowOpening=rig.Flow;
+				rig.Rig.OnUi(() => {
+					rig.Host.ComputerLocked(true);
+					rig.Host.ComputerLocked(false);
+				});
+			};
+			rig.Host.RecordVisit(VisitHostRig.PatNum,VisitHostRig.AptNum,null);
+			Assert.AreEqual(VisitFlowState.Refused,flowOpening!.State,flowOpening.StatusText);
+			Assert.IsFalse(rig.Rig.Recorder.IsRecording);
+			Assert.AreEqual(0,rig.GetFiles().Length);
 		}
 		#endregion Whether everyone sees it
 
@@ -708,6 +810,80 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(DictationDraftState.Made,fakeVisitReview.Review!.State);
 			rig.OpenReview(speechJob.JobNum);
 			Assert.AreEqual(1,fakeVisitReview.CountForward);
+		}
+
+		///<summary>A recording not sent on its day is sent on another: the note is of the day it was recorded, wherever the review is opened from.</summary>
+		[TestMethod]
+		public void SentOnALaterDay_ItIsOfTheDayItWasRecorded() {
+			foreach(bool isFromDictations in new[] { false,true }) {
+				using VisitHostRig rig=new VisitHostRig();
+				SpeechJob speechJob=rig.RecordYesterday_SendToday();
+				DateTime dateYesterday=rig.Rig.Clock.GetLocalNow().Date.AddDays(-1);
+				if(isFromDictations) {
+					rig.Host.Tick();
+					MyDictationRow myDictationRow=rig.GetRow(speechJob.JobNum);
+					Assert.AreEqual(VisitTexts.GetWhere(dateYesterday,System.Globalization.CultureInfo.CurrentCulture,isShort:true),myDictationRow.Where);
+					StringAssert.StartsWith(myDictationRow.Recorded,dateYesterday.ToString("d",System.Globalization.CultureInfo.CurrentCulture));
+					rig.OpenReview(speechJob.JobNum);
+				}
+				else {
+					rig.Visits.Window.Options.ActionReviewNote(speechJob.JobNum);
+				}
+				FakeVisitReview fakeVisitReview=rig.Visits.ListReviews.Last();
+				Assert.AreEqual(VisitTexts.GetWhere(dateYesterday,System.Globalization.CultureInfo.CurrentCulture,isShort:false),fakeVisitReview.Options.Where);
+				fakeVisitReview.Review!.ConfirmUnmarked();
+				fakeVisitReview.Review.LeaveOut(VisitSectionKind.PlanDiscussed);
+				Assert.AreEqual("",fakeVisitReview.Options.FuncAddToNote(fakeVisitReview.Review));
+				Assert.AreEqual(dateYesterday,rig.DateNoteAsked,"The note is looked for on its day.");
+			}
+		}
+
+		///<summary>The Record Visit window answers behind a blocking window: Review Note says which to finish, before anything changes.</summary>
+		[TestMethod]
+		public void ReviewNote_BehindABlockingWindow_SaysWhichToFinish() {
+			using VisitHostRig rig=new VisitHostRig();
+			VisitRecordingFlow flow=rig.Record();
+			flow.Stop();
+			rig.HostRig.Desk.TitleBlocking="\"Edit Claim\"";
+			Assert.AreEqual("Finish \"Edit Claim\" first.",rig.Visits.Window.Options.FuncReviewProblem());
+			rig.Visits.Window.Options.ActionReviewNote(flow.JobNum);//opened in the moment between
+			Assert.AreEqual(0,rig.HostRig.Desk.ListOpened.Count,"The program's patient is as it was.");
+			Assert.AreEqual(0,rig.Visits.ListReviews.Count);
+			rig.HostRig.Desk.TitleBlocking="";
+			Assert.AreEqual("",rig.Visits.Window.Options.FuncReviewProblem());
+			rig.Visits.Window.Options.ActionReviewNote(flow.JobNum);
+			Assert.AreEqual(1,rig.Visits.ListReviews.Count);
+		}
+
+		[TestMethod]
+		public void Recorded_WhenAJobSaysSo_AndNotWhatCannotBe() {
+			DateTimeOffset dateTimeSent=new DateTimeOffset(2026,12,22,15,30,0,TimeSpan.Zero);
+			SpeechJob Job(string keys) {
+				return new SpeechJob { DateTimeCreated=dateTimeSent,Place=new SpeechPlace { Window=VisitSender.PlaceWindow,
+					Keys=keys=="" ? (System.Text.Json.JsonElement?)null : System.Text.Json.JsonDocument.Parse(keys).RootElement } };
+			}
+			Assert.AreEqual(new DateTime(2026,12,21,9,5,0),VisitRecorded.Get(Job("{\"AptNum\":77,\"DateTimeRecorded\":202612210905}"),TimeZoneInfo.Utc));
+			foreach(string keys in new[] { "","{}","[]","{\"DateTimeRecorded\":\"202612210905\"}","{\"DateTimeRecorded\":-5}","{\"DateTimeRecorded\":202613210905}",
+				"{\"DateTimeRecorded\":202612250905}","{\"DateTimeRecorded\":190001010905}","{\"DateTimeRecorded\":99999999999999999999999}" })
+			{
+				Assert.AreEqual(dateTimeSent.UtcDateTime,VisitRecorded.Get(Job(keys),TimeZoneInfo.Utc),keys);
+			}
+		}
+
+		[TestMethod]
+		public void ReviewFromDictations_BehindABlockingWindow_SaysSo_AndChangesNoPatient() {
+			using VisitHostRig rig=new VisitHostRig();
+			rig.Host.Start();
+			SpeechJob speechJob=rig.AddReadyJob();
+			MyDictationRow myDictationRow=rig.GetRow(speechJob.JobNum);
+			rig.HostRig.Desk.TitleBlocking="\"Edit Claim\"";
+			rig.HostRig.Desk.MyDictations!.ActionOpen(myDictationRow);
+			CollectionAssert.AreEqual(new[] { "Finish \"Edit Claim\" first." },rig.HostRig.Desk.ListMessages);
+			Assert.AreEqual(0,rig.HostRig.Desk.ListOpened.Count);
+			Assert.AreEqual(0,rig.Visits.ListReviews.Count);
+			rig.HostRig.Desk.TitleBlocking="";
+			rig.HostRig.Desk.MyDictations!.ActionOpen(myDictationRow);
+			Assert.AreEqual(1,rig.Visits.ListReviews.Count);
 		}
 
 		[TestMethod]

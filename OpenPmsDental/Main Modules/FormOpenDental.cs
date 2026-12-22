@@ -179,6 +179,7 @@ namespace OpenPmsDental{
 			}
 			_fontTitle=new Font("Segoe",13);
 			SystemEvents.SessionSwitch+=new SessionSwitchEventHandler(SystemEvents_SessionSwitch);
+			SystemEvents.PowerModeChanged+=Visits_PowerModeChanged;//SCRIBE-8b: as a locked computer
 			//toolbar		
 			ToolBarMain=new ToolBarOD();
 			ToolBarMain.Name="ToolBarMain";
@@ -7441,6 +7442,7 @@ namespace OpenPmsDental{
 			//from the SessionSwitch event "Because this is a static event, you must detach your event handlers when your application is disposed, or 
 			//memory leaks will result."
 			SystemEvents.SessionSwitch-=new SessionSwitchEventHandler(SystemEvents_SessionSwitch);
+			SystemEvents.PowerModeChanged-=Visits_PowerModeChanged;
 			//if(PrefC.GetBool(PrefName.DistributorKey)) {//for OD HQ
 			//  for(int f=Application.OpenForms.Count-1;f>=0;f--) {
 			//    if(Application.OpenForms[f]==this) {// main form

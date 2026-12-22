@@ -49,9 +49,28 @@ namespace OpenPmsDental {
 			if(!Security.IsAuthorized(EnumPermType.SpeechDictate) || _visitConsentWindowOptions==null) {
 				return;
 			}
-			if(new FrmVisitConsent(_visitConsentWindowOptions).ShowDialog()) {
+			FrmVisitConsent frmVisitConsent=new FrmVisitConsent(_visitConsentWindowOptions);
+			bool isSaved=frmVisitConsent.ShowDialog();
+			if(isSaved) {
 				ReadVisitConsent(dictationHost);
 			}
+			if(!frmVisitConsent.IsSaving) {
+				return;
+			}
+			//Closed while the answer was on its way: the old one is not shown as if nothing had been saved.
+			_labelVisitConsent!.Text=VisitTexts.ConsentLine+VisitTexts.ConsentSaving;
+			_butVisitConsent!.Visible=false;
+			frmVisitConsent.SavedLate+=problem => {
+				if(IsDisposed || Disposing) {
+					return;
+				}
+				if(problem=="") {
+					ReadVisitConsent(dictationHost);
+					return;
+				}
+				_labelVisitConsent.Text=VisitTexts.ConsentLine+VisitTexts.ConsentNotSaved;
+				_butVisitConsent.Visible=true;
+			};
 		}
 	}
 }

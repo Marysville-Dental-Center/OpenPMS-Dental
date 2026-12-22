@@ -1,8 +1,8 @@
 // SCRIBE-8b (docs/specs/scribe-orders-documents-visits.md, section 3; docs/port-notes/SCRIBE-8.md, "What the host does"): recorded visits in the main window's
 // host. It holds the one VisitRecordingFlow, not a window: the Record Visit window can close while it records, and the red bars stay. Its duties: Tick about
 // ten times a second, the patient the program shows, the appointment's and the consent's changes, other uses of the microphone, a recording nobody could
-// see (a window without its bar, a locked computer), what a crash left, recordings not sent, and the end before the API's session ends. The review of a
-// visit's note and Medical's consent line are in DictationHost.VisitNotes.cs.
+// see (a window without its bar, a computer locked or asleep), what another copy of the program records, what a crash left, recordings not sent, and the end
+// before the API's session ends. The review of a visit's note and Medical's consent line are in DictationHost.VisitNotes.cs.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -28,6 +28,9 @@ namespace OpenPmsDental {
 		///<summary>What ends now ends without a word to staff.</summary>
 		private bool _isEndingVisits;
 		private bool _isComputerLocked;
+		private bool _isComputerAsleep;
+		///<summary>Another copy of the program on this computer records a visit, as last looked (LookForOtherCopy).</summary>
+		private bool _isVisitElsewhere;
 		private bool _areVisitsRead;
 		///<summary>A recording not sent made room for the next visit: it is offered again after that one.</summary>
 		private bool _isVisitPutAside;
@@ -93,15 +96,44 @@ namespace OpenPmsDental {
 			}
 			ShowVisitBars();
 			string problem=_visitDesk!.Bars.Look();
-			if(!_isComputerLocked) {
+			if(NotSeenText=="") {
 				visitRecordingFlow.SetNotShown(problem);
 			}
 		}
 
-		///<summary>Windows was locked, or unlocked: nobody sees that a locked computer records, so it is paused, and goes on only with Resume.</summary>
+		///<summary>Windows was locked, or unlocked: nobody sees that a locked computer records, so it is paused, and goes on only with Resume; before everyone
+		///is known to have agreed it is deleted.</summary>
 		public void ComputerLocked(bool isLocked) {
 			_isComputerLocked=isLocked;
-			_visitFlow?.SetNotShown(isLocked ? VisitTexts.Locked : "",isGoingOn:false);
+			_visitFlow?.SetNotShown(NotSeenText,isGoingOn:false);
+		}
+
+		///<summary>The computer goes to sleep, or woke up: as locked and unlocked.</summary>
+		public void ComputerAsleep(bool isAsleep) {
+			_isComputerAsleep=isAsleep;
+			_visitFlow?.SetNotShown(NotSeenText,isGoingOn:false);
+		}
+
+		///<summary>Why nobody at this computer sees anything now, "" when they can.</summary>
+		private string NotSeenText {
+			get {
+				return _isComputerAsleep ? VisitTexts.Asleep : _isComputerLocked ? VisitTexts.Locked : "";
+			}
+		}
+
+		///<summary>Another copy of the program on this computer records a visit, now.</summary>
+		private bool IsVisitElsewhere() {
+			return !(_visitFlow?.HasMicrophone??false) && (_visitParts?.Computer?.IsTaken()??false);
+		}
+
+		///<summary>About once a second while the program runs, signed in or not: while another copy of it on this computer records a visit, this one's windows
+		///have the red bar too. Its buttons are in the copy that records.</summary>
+		public void LookForOtherCopy() {
+			bool isElsewhere=IsVisitElsewhere();
+			if(isElsewhere || _isVisitElsewhere) {
+				_isVisitElsewhere=isElsewhere;
+				ShowVisitBars();
+			}
 		}
 
 		///<summary>An appointment changed, here or on another computer: the visit's is read again now and not only every half minute.</summary>
@@ -119,7 +151,7 @@ namespace OpenPmsDental {
 			{
 				PatientName=_parts.Records.GetPatientName(patNum),PatNumSelected=_desk.PatNumSelected,FuncOtherRecording=GetOtherRecording,
 				FuncUserName=visitParts.FuncUserName,TimeProvider=_parts.TimeProvider,ActionBackground=_parts.ActionBackground,ActionInvoke=_parts.ActionInvoke,
-				ActionLog=_parts.ActionLog,ActionActivity=NoteActivity,
+				ActionLog=_parts.ActionLog,ActionActivity=NoteActivity,FuncTakeComputer=visitParts.Computer==null ? (Func<IDisposable?>?)null : visitParts.Computer.TryTake,
 			};
 			visitFlowOptions.FuncPrompt=() => GetPrompt(visitFlowOptions.ProvNum);
 			if(visitParts.FuncBytesFree!=null) {
@@ -130,9 +162,7 @@ namespace OpenPmsDental {
 			_visitFlowOptions=visitFlowOptions;
 			_visitStateSeen=VisitFlowState.New;
 			visitRecordingFlow.Changed+=() => HearVisit(visitRecordingFlow);
-			if(_isComputerLocked) {
-				visitRecordingFlow.SetNotShown(VisitTexts.Locked);
-			}
+			visitRecordingFlow.SetNotShown(NotSeenText,isGoingOn:false);
 			_visitDesk!.SetTicking(true);
 			return visitRecordingFlow;
 		}
@@ -159,11 +189,16 @@ namespace OpenPmsDental {
 
 		private void OpenVisitWindow(Form? formOwner) {
 			VisitRecordingFlow visitRecordingFlow=_visitFlow!;
+			//One kept from an earlier start says when it was recorded: its appointment can have been moved since.
+			string where=visitRecordingFlow.State==VisitFlowState.NotSent
+				? VisitTexts.GetWhere(visitRecordingFlow.DateTimeRecorded,System.Globalization.CultureInfo.CurrentCulture,isShort:false)
+				: _visitParts!.FuncGetWhere(visitRecordingFlow.AptNum);
 			IVisitWindow visitWindow=_visitDesk!.OpenVisit(new VisitWindowOptions(visitRecordingFlow) {
 				PatientName=_visitFlowOptions!.PatientName,
-				Where=_visitParts!.FuncGetWhere(visitRecordingFlow.AptNum),
+				Where=where,
 				FuncConsentLine=GetConsentLine,
-				ActionReviewNote=jobNum => OpenVisitReview(jobNum,visitRecordingFlow.PatNum,visitRecordingFlow.AptNum,_parts.TimeProvider.GetUtcNow()),
+				FuncReviewProblem=GetBlockingText,
+				ActionReviewNote=jobNum => OpenVisitReview(jobNum,visitRecordingFlow.PatNum,visitRecordingFlow.AptNum,visitRecordingFlow.DateTimeRecorded),
 				FormOwner=formOwner,
 			});
 			_visitWindow=visitWindow;
@@ -255,7 +290,7 @@ namespace OpenPmsDental {
 
 		private void ShowVisitBars() {
 			if(_visitFlow==null || !_visitFlow.Indicator.IsShown) {
-				_visitDesk?.Bars.Show(VisitIndicator.None,Array.Empty<VisitBarButton>());
+				_visitDesk?.Bars.Show(_isVisitElsewhere ? VisitIndicator.Elsewhere : VisitIndicator.None,Array.Empty<VisitBarButton>());
 				return;
 			}
 			_visitDesk!.Bars.Show(_visitFlow.Indicator,GetVisitButtons(_visitFlow));
@@ -332,11 +367,12 @@ namespace OpenPmsDental {
 		///<summary>Why the microphone is not free for a visit, "" when it is.</summary>
 		private string GetOtherRecording() {
 			string mode=GetMode();
-			return mode=="" ? "" : mode==SpeechButtonActions.Perio ? TextPerioUnderWay : mode==SpeechButtonActions.Observations ? TextObservationsUnderWay
+			return mode=="" ? (IsVisitElsewhere() ? VisitTexts.OtherCopy : "") : mode==SpeechButtonActions.Perio ? TextPerioUnderWay : mode==SpeechButtonActions.Observations ? TextObservationsUnderWay
 				: DictationTexts.FinishFirst;
 		}
 
-		///<summary>Why a dictation, voice perio or observations cannot start now: a visit's recording is being started, or its question is open. "" when they
+		///<summary>Why a dictation, voice perio or observations cannot start now: another copy of the program records a visit, which it cannot pause; or a
+		///visit's recording is being started here, or its question is open. "" when they
 		///may; a visit that records is then paused by itself (TellVisitOfOthers). Asked before their microphone is looked for.</summary>
 		private string GetVisitInTheWay() {
 			switch(_visitFlow?.State) {
@@ -348,7 +384,12 @@ namespace OpenPmsDental {
 				case VisitFlowState.Opening:
 					return VisitTexts.StartingFirst;
 			}
-			return "";
+			return IsVisitElsewhere() ? VisitTexts.OtherCopy : "";
+		}
+
+		///<summary>Why Setup > Dictation does not test the microphone now: what is said in a visit is in the visit's recording alone. "" when it can.</summary>
+		public string GetTestProblem() {
+			return _visitFlow?.HasMicrophone??false ? VisitTexts.UnderWay : IsVisitElsewhere() ? VisitTexts.OtherCopy : "";
 		}
 
 		///<summary>What else uses the microphone may have changed: the visit's recording is paused for as long, and goes on after it.</summary>

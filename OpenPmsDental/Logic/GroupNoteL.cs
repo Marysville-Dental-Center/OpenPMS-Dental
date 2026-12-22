@@ -12,11 +12,13 @@ namespace OpenPmsDental {
 	///as new and shown in the Group Note window, which deletes it again when it is cancelled.</summary>
 	public static class GroupNoteL {
 		///<summary>The procedures of the visit of procedure, for its group note: the patient's completed ones of its date and clinic that can be attached
-		///(GroupNoteDefaultNotes' visit), and procedure itself whatever its status, each with its newest note.</summary>
-		public static List<Procedure> GetVisitProcedures(Procedure procedure) {
+		///(GroupNoteDefaultNotes' visit), and procedure itself whatever its status, each with its newest note. aptNum: a recorded visit's, without what
+		///belongs to another appointment of that day; 0 for all.</summary>
+		public static List<Procedure> GetVisitProcedures(Procedure procedure,long aptNum=0) {
+			VisitOthers visitOthers=new VisitOthers(aptNum,procedure.ProcDate);
 			List<long> listProcNums=Procedures.GetProcsForPatByDate(procedure.PatNum,procedure.ProcDate)
 				.Where(x => x.ProcNum!=procedure.ProcNum && x.ProcDate.Date==procedure.ProcDate.Date && x.ClinicNum==procedure.ClinicNum
-					&& x.ProcStatus==ProcStat.C && GroupNotes.GetAttachBlockReason(x)==null)
+					&& x.ProcStatus==ProcStat.C && GroupNotes.GetAttachBlockReason(x)==null && !visitOthers.Has(x))
 				.Select(x => x.ProcNum).Prepend(procedure.ProcNum).ToList();
 			return listProcNums.Select(x => Procedures.GetOneProc(x,true)).Where(x => x!=null && x.ProcNum!=0).ToList();
 		}

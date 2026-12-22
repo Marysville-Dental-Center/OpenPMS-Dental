@@ -334,7 +334,7 @@ namespace OpenPmsDental {
 			string problem=_options.FuncAddToNote(Review!);
 			if(problem!="") {
 				_notice=problem;
-				_canCopy=problem.StartsWith(VisitTexts.NoVisitNote,StringComparison.Ordinal);
+				_canCopy=VisitTexts.IsTextToCopy(problem);
 				Draw();
 			}
 		}

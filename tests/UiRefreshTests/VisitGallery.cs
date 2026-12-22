@@ -254,7 +254,8 @@ namespace UiRefreshTests {
 					("state-5-other-patient",Indicator(patientName,notice:VisitTexts.AskOtherPatient),new[] { VisitBarButton.Stop,VisitBarButton.KeepRecording }),
 					("state-6-limit-near",Indicator(patientName,notice:VisitTexts.GetLimitNear(60,new TimeSpan(0,4,12))),_arrayRecording),
 					("state-7-another-window-without-its-bar",Indicator(patientName,true,VisitTexts.GetNotShown("Example Window")),new[] { VisitBarButton.Stop }),
-					("state-8-long-name",Indicator("Alexandria \"Alexandra\" Example-Sampleton-Placeholder III",notice:VisitTexts.NoSound),_arrayRecording) })
+					("state-8-long-name",Indicator("Alexandria \"Alexandra\" Example-Sampleton-Placeholder III",notice:VisitTexts.NoSound),_arrayRecording),
+					("state-9-recorded-by-another-copy",VisitIndicator.Elsewhere,Array.Empty<VisitBarButton>()) })
 				{
 					Form form=Open(new HostFormOD(new Size(1000,300)) { Text="Edit Procedure - "+patientName },new Rectangle(area.Left+60,area.Top+80,0,0));
 					visitBars.Show(visitIndicator,arrayButtons);

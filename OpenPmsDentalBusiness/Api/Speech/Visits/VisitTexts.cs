@@ -23,10 +23,14 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public const string SettingsNotRead="The OpenPMS API did not give the practice's settings, so nothing was recorded. Try again.";
 		public const string CheckFailed="The appointment could not be checked, so nothing was recorded. Try again.";
 		public const string FileFailed="The recording could not be started on this computer.";
+		public const string OtherCopy="Open PMS is open more than once on this computer, and a visit is being recorded in the other one. Stop it there first.";
+		public const string LockedMeanwhile="This computer was locked or asleep meanwhile, so nothing was recorded. Try again.";
 		#endregion Why a visit cannot be recorded
 		#region Consent
 		public const string ConsentLine="Recording visits: ";
 		public const string ConsentNotRead="not known, since the OpenPMS API did not answer";
+		public const string ConsentSaving="saving the answer";
+		public const string ConsentNotSaved="the new answer was not saved. Record it again.";
 		public const string AskConsent="Read this with the patient. Do they agree to being recorded?";
 		public const string AskConsentAgain="The practice's text has changed since the patient agreed. Read it with them again.";
 		public const string ConsentTextChanged="The practice changed this text a moment ago, so nothing was saved. Read the new one with the patient.";
@@ -49,6 +53,10 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public const string StartingFirst="A visit's recording is being started. Finish that first.";
 		public const string UnderWay="A visit is being recorded on this computer. Stop it first.";
 		public const string Locked="Paused: this computer was locked, so nobody could see that it records.";
+		public const string Asleep="Paused: this computer was asleep, so nobody could see that it records.";
+		///<summary>On the bars of a copy of the program that does not record itself.</summary>
+		public const string RecordedElsewhere="A visit is being recorded on this computer";
+		public const string RecordedElsewhereNotice="Another copy of Open PMS records it: Pause and Stop are there.";
 		public const string AskStopAndDelete="Stop and delete this recording? Nothing of it is kept. This cannot be undone.";
 		public const string Deleting="Deleting the recording";
 		public const string SendingFirst="The last visit's recording is still being saved and sent. Try again when that is done.";
@@ -60,6 +68,8 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public const string CanCloseSending="You can close this window. The recording is sent all the same.";
 		public const string Yes="Yes, Everyone Agreed";
 		public const string No="No, Stop and Delete";
+		///<summary>After what is to be finished before Review Note.</summary>
+		public const string ReviewAgain=" Then press Review Note again.";
 		///<summary>In the window once it was sent.</summary>
 		public const string SentNext="The recording was sent. It is written out and made into a note in a few minutes. Review Note opens it; until then it waits in "
 			+"Dictations, on the main toolbar.";
@@ -85,6 +95,9 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		///<summary>Where a visit has nothing charted, so there is no group note and none can be made. The review then offers Copy Text.</summary>
 		public const string NoVisitNote="Nothing is charted for this visit, so it has no note yet.";
 		public const string NoVisitNoteTodo=" Chart what was done and add this again, or copy the text.";
+		///<summary>The patient had two appointments that day, and nothing is charted for the one recorded.</summary>
+		public const string OtherVisitsNote="What is charted for that day belongs to another appointment of this patient, so nothing was added. Chart what was done at "
+			+"this visit, or make its group note in the Chart, and add this again; or copy the text.";
 		public const string AskThrowAway="Throw this recording and its note away? This cannot be undone.";
 		public const string NothingInNote="No section is kept, so there is nothing to add.";
 		private const string _transcript=" What was said is below.";
@@ -181,8 +194,17 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 					return "Another patient was opened";
 				case VisitStopReason.LogOff:
 					return "The user logged off";
+				case VisitStopReason.ComputerLocked:
+					return "This computer was locked or went to sleep";
+				case VisitStopReason.BarNotShown:
+					return "The red bar could not be shown on every window";
 			}
 			return "";
+		}
+
+		///<summary>Why no note takes the text, and Copy Text is offered: there is none for this visit.</summary>
+		public static bool IsTextToCopy(string problem) {
+			return problem.StartsWith(NoVisitNote,StringComparison.Ordinal) || problem==OtherVisitsNote;
 		}
 
 		///<summary>Paused because a window of the program is without the red bar. title: the window's, "" when it has none.</summary>

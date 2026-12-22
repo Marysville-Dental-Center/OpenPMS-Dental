@@ -10,8 +10,8 @@ namespace OpenPmsDental {
 	public static class DictationSetupL {
 		///<summary>On the UI thread. dictationButtonSource: the program's one (DictationHost.ButtonSource); null makes one for the window.
 		///actionSetupChanged: called after a save and when the window closes (DictationHost.ReadSetupAgain); null for none. Nothing opens without an
-		///OpenPMS API address.</summary>
-		public static void ShowSetup(IDictationButtonSource? dictationButtonSource,Action? actionSetupChanged) {
+		///OpenPMS API address. funcMicrophoneProblem: why the microphone is not to be tested now (DictationHost.GetTestProblem).</summary>
+		public static void ShowSetup(IDictationButtonSource? dictationButtonSource,Action? actionSetupChanged,Func<string>? funcMicrophoneProblem=null) {
 			DictationSetupWindowData? dictationSetupWindowData=DictationSetupWindowData.ForThisComputer();
 			if(dictationSetupWindowData==null) {
 				return;
@@ -19,6 +19,7 @@ namespace OpenPmsDental {
 			Microphones microphones=new Microphones();
 			dictationSetupWindowData.FuncGetMicrophones=microphones.GetMicrophones;
 			dictationSetupWindowData.FuncMakeRecorder=() => new MicrophoneRecorder();
+			dictationSetupWindowData.FuncTestProblem=funcMicrophoneProblem??(() => "");
 			dictationSetupWindowData.FuncPickProcedureCode=PickProcedureCode;
 			if(actionSetupChanged!=null) {
 				dictationSetupWindowData.ActionSetupChanged=actionSetupChanged;

@@ -47,6 +47,8 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		///<summary>What the API refused last, "" for nothing.</summary>
 		private string _codeRefused="";
 		public Action<VisitCopyProgress> ActionProgress { get; set; }=x => { };
+		///<summary>The practice's, for the day the job says it was recorded.</summary>
+		public TimeZoneInfo TimeZone { get; set; }=TimeZoneInfo.Local;
 
 		///<summary>cancellationToken: ends the copy (the user logs off); the recording is kept.</summary>
 		public VisitSender(VisitOutbox visitOutbox,DictationFolder dictationFolder,SpeechClient speechClient,bool hasSpeakingProvider,Action<string>? actionLog=null,
@@ -114,8 +116,8 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 
 		private protected override SpeechPlace GetPlace(DictationUnsent dictationUnsent) {
 			CheckAgreed(dictationUnsent);
-			return new SpeechPlace { Window=PlaceWindow,Field=DictationTarget.FieldNote,
-				Keys=JsonSerializer.SerializeToElement(new Dictionary<string,long> { { KeyAptNum,dictationUnsent.AptNum } }) };
+			return new SpeechPlace { Window=PlaceWindow,Field=DictationTarget.FieldNote,Keys=JsonSerializer.SerializeToElement(new Dictionary<string,long> {
+				{ KeyAptNum,dictationUnsent.AptNum },{ VisitRecorded.Key,VisitRecorded.ToKey(TimeZoneInfo.ConvertTime(dictationUnsent.DateTimeCreated,TimeZone).DateTime) } }) };
 		}
 
 		private protected override DictationSendResult? GetRefusal(DictationUnsent dictationUnsent,ApiException apiException) {

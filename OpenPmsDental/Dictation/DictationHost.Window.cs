@@ -464,7 +464,7 @@ namespace OpenPmsDental {
 			}
 			if(myDictationRow.UnsentId=="" && VisitNoteReview.IsVisit(myDictationRow.Job)) {
 				SpeechJob speechJob=myDictationRow.Job;
-				OpenVisitReview(speechJob.JobNum,speechJob.PatNum,speechJob.AptNum??0,speechJob.DateTimeCreated);
+				OpenVisitReview(speechJob.JobNum,speechJob.PatNum,speechJob.AptNum??0,VisitRecorded.Get(speechJob,_parts.TimeProvider.LocalTimeZone));
 				return;
 			}
 			if(!TryFree()) {

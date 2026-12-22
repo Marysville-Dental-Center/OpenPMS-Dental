@@ -124,7 +124,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			DictationHost dictationHost=_dictationHost;
-			dictationHost.RunSetup(() => DictationSetupL.ShowSetup(dictationHost.ButtonSource,dictationHost.ReadSetupAgain));
+			dictationHost.RunSetup(() => DictationSetupL.ShowSetup(dictationHost.ButtonSource,dictationHost.ReadSetupAgain,dictationHost.GetTestProblem));
 		}
 
 		///<summary>Adds the toolbar's Dictations after Inbox, from the sign-in's answer that dictation is there on (section 5 of the design).</summary>
@@ -206,7 +206,7 @@ namespace OpenPmsDental {
 				if(procedure==null || procedure.ProcNum==0 || procedure.PatNum!=dictationProcedure.PatNum) {
 					return false;
 				}
-				List<Procedure> listProcedures=GroupNoteL.GetVisitProcedures(procedure);
+				List<Procedure> listProcedures=GroupNoteL.GetVisitProcedures(procedure,dictationProcedure.AptNum);
 				//With ProcGroupNoteDoesAggregate the notes move into the group note: not that of the procedure whose window is open, which holds its note.
 				listProcedures.Where(x => x.ProcNum==procedure.ProcNum).ToList().ForEach(x => x.Note="");
 				Procedure procedureGroup=GroupNoteL.Insert(procedure.PatNum,listProcedures,out List<ProcGroupItem> listProcGroupItems);

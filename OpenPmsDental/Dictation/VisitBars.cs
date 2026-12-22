@@ -3,8 +3,9 @@
 // kind has one: WinForms and WPF, blocking or not, Windows' own message and file windows, opened before or while it records, on any screen. A window that
 // opens is found by Windows' event, and all are looked at again with each tick of the recording. What gets none: lists, menus and tool tips that open from
 // a window and go with it, and an image docked in the Imaging module, which is part of the main window.
-// A window makes room for its bar when it is put where there is none (VisitBarPlace), and is put back when the recording ends. While nothing is
-// recorded there is no bar, no event and no change to any window.
+// A window makes room for its bar when it is put where there is none (VisitBarPlace), and is put back when the recording ends, a minimised one too. While
+// nothing is recorded there is no bar, no event and no change to any window. Windows' own way (SetWindowSubclass) listens to a window: it can be taken away
+// again whoever else listens to that window meanwhile.
 // Look says what is wrong when a window has been without its bar for a second; the recording is then paused (VisitRecordingFlow.SetNotShown). When every
 // window of the program is minimised, or behind other programs, one bar stands on the screen itself, above everything, until one is seen again.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
@@ -18,6 +19,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows.Forms;
 using System.Windows.Interop;
+using System.Windows.Threading;
 using CodeBase;
 using OpenPmsDentalBusiness.Api.Speech;
 
@@ -51,14 +53,18 @@ namespace OpenPmsDental {
 		private readonly uint _processId=(uint)Environment.ProcessId;
 		private VisitIndicator _visitIndicator=VisitIndicator.None;
 		private IReadOnlyList<VisitBarButton> _listButtons=Array.Empty<VisitBarButton>();
+		private readonly Dispatcher _dispatcher=Dispatcher.CurrentDispatcher;
 		private IntPtr _hook;
 		private bool _isLooking;
+		private bool _isLookAsked;
 		private VisitBar? _visitBarScreen;
 		private TimeSpan? _timeSpanNotSeen;
 		///<summary>Another scale than the screen's, for the pictures; 0 for the screen's.</summary>
 		public static float ScaleForTests { get; set; }
 		///<summary>Whether a window is one of the test's, whose process can have others; null for all.</summary>
 		public static Func<IntPtr,bool>? FuncIsWindowForTests { get; set; }
+		///<summary>How often all windows were looked at; for the tests.</summary>
+		public int CountLooks { get; private set; }
 
 		public event Action<VisitBarButton>? Pressed;
 		public event Action? Opened;
@@ -101,16 +107,24 @@ namespace OpenPmsDental {
 			_visitBarScreen?.SetIndicator(visitIndicator,listButtons);
 		}
 
+		///<summary>Windows says so of every control that is shown, too. The windows are looked at once for all that opened in a turn of the message loop.</summary>
 		private void WindowShown(IntPtr hWinEventHook,uint eventType,IntPtr hwnd,int idObject,int idChild,uint idEventThread,uint dwmsEventTime) {
-			if(idObject!=0 || idChild!=0 || !_visitIndicator.IsShown) {
+			if(idObject!=0 || idChild!=0 || !_visitIndicator.IsShown || _isLookAsked || NativeMethods.GetAncestor(hwnd,NativeMethods.GA_ROOT)!=hwnd) {
 				return;
 			}
-			try {
-				SeatAll();
-			}
-			catch(Exception ex) when(!(ex is OutOfMemoryException)) {//Windows called: nothing may go back to it
-				Log("a window that opened could not be looked at",ex);
-			}
+			_isLookAsked=true;
+			_dispatcher.BeginInvoke(DispatcherPriority.Normal,new Action(() => {
+				_isLookAsked=false;
+				if(!_visitIndicator.IsShown) {
+					return;
+				}
+				try {
+					SeatAll();
+				}
+				catch(Exception ex) when(!(ex is OutOfMemoryException)) {
+					Log("a window that opened could not be looked at",ex);
+				}
+			}));
 		}
 
 		///<summary>Every window gets its bar, at its place; the bars of windows that are gone go.</summary>
@@ -119,6 +133,7 @@ namespace OpenPmsDental {
 				return;//moving a window can open, close and move others
 			}
 			_isLooking=true;
+			CountLooks++;
 			try {
 				List<IntPtr> listHandles=GetWindows();
 				foreach(Seat seat in _dictSeats.Values.ToList()) {
@@ -161,7 +176,7 @@ namespace OpenPmsDental {
 			//A window another thread shows (a progress window) cannot own a window of this one: Windows would make both wait for each other's input.
 			bool isOwn=NativeMethods.GetWindowThreadProcessId(handle,out _)==_threadId;
 			VisitBar visitBar=new VisitBar(isOwn ? handle : IntPtr.Zero,isTopMost,isMovable:false,GetScale(handle));
-			Seat seat=new Seat(handle,visitBar,isOwn);
+			Seat seat=new Seat(handle,visitBar,isOwn,ex => Log("a window's bar failed ("+GetClassName(handle)+")",ex));
 			visitBar.Pressed+=x => Pressed?.Invoke(x);
 			visitBar.Opened+=() => Opened?.Invoke();
 			visitBar.SetIndicator(_visitIndicator,_listButtons);
@@ -348,11 +363,13 @@ namespace OpenPmsDental {
 		#endregion The windows
 
 		///<summary>A window with its bar: it listens to where Windows puts the window, makes room above it, and takes the bar along.</summary>
-		private sealed class Seat:NativeWindow {
-			///<summary>The window's own handle: NativeWindow's is zero while it does not listen.</summary>
-			public new IntPtr Handle { get; }
+		private sealed class Seat {
+			public IntPtr Handle { get; }
 			public VisitBar Bar { get; }
 			private readonly bool _isOwn;
+			private readonly Action<Exception> _actionFailed;
+			private readonly NativeMethods.SubclassProc _subclassProc;
+			private bool _isListening;
 			///<summary>Where the window would be without a bar, while it stands elsewhere for it; and where it was put.</summary>
 			private Rectangle? _rectangleNatural;
 			private Rectangle _rectangleGiven;
@@ -361,10 +378,12 @@ namespace OpenPmsDental {
 			private bool _isEnded;
 			private bool _isPlacing;
 
-			public Seat(IntPtr handle,VisitBar visitBar,bool isOwn) {
+			public Seat(IntPtr handle,VisitBar visitBar,bool isOwn,Action<Exception> actionFailed) {
 				Handle=handle;
 				Bar=visitBar;
 				_isOwn=isOwn;
+				_actionFailed=actionFailed;
+				_subclassProc=WndProc;//kept: Windows calls it
 			}
 
 			///<summary>False once Windows destroyed the bar with a window that made itself anew.</summary>
@@ -377,7 +396,7 @@ namespace OpenPmsDental {
 			public void Start() {
 				_=Bar.Handle;
 				if(_isOwn) {
-					AssignHandle(Handle);
+					_isListening=NativeMethods.SetWindowSubclass(Handle,_subclassProc,IntPtr.Zero,IntPtr.Zero);//without it the bar follows with each tick
 				}
 				MoveTo(GetRectangle());//where it is: it makes room now
 			}
@@ -398,13 +417,34 @@ namespace OpenPmsDental {
 					| (_isOwn ? 0 : NativeMethods.SWP_ASYNCWINDOWPOS));
 			}
 
-			protected override void WndProc(ref Message m) {
-				if(m.Msg==NativeMethods.WM_WINDOWPOSCHANGING && !_isEnded) {
-					MakeRoom(m.LParam);
+			private IntPtr WndProc(IntPtr hWnd,uint msg,IntPtr wParam,IntPtr lParam,IntPtr idSubclass,IntPtr refData) {
+				if(msg==NativeMethods.WM_NCDESTROY) {
+					StopListening();
 				}
-				base.WndProc(ref m);
-				if(m.Msg==NativeMethods.WM_WINDOWPOSCHANGED && !_isEnded) {
-					AfterMove();
+				if(msg==NativeMethods.WM_WINDOWPOSCHANGING && !_isEnded) {
+					Try(() => MakeRoom(lParam));
+				}
+				IntPtr result=NativeMethods.DefSubclassProc(hWnd,msg,wParam,lParam);
+				if(msg==NativeMethods.WM_WINDOWPOSCHANGED && !_isEnded) {
+					Try(AfterMove);
+				}
+				return result;
+			}
+
+			///<summary>Windows called: nothing may go back to it.</summary>
+			private void Try(Action action) {
+				try {
+					action();
+				}
+				catch(Exception ex) when(!(ex is OutOfMemoryException)) {
+					_actionFailed(ex);
+				}
+			}
+
+			private void StopListening() {
+				if(_isListening) {
+					_isListening=false;
+					NativeMethods.RemoveWindowSubclass(Handle,_subclassProc,IntPtr.Zero);
 				}
 			}
 
@@ -539,11 +579,12 @@ namespace OpenPmsDental {
 					return;
 				}
 				_isEnded=true;
-				if(_isOwn) {
-					ReleaseHandle();
-				}
+				StopListening();
 				try {
-					if(_rectangleNatural!=null && NativeMethods.IsWindow(Handle) && !NativeMethods.IsIconic(Handle) && GetRectangle()==_rectangleGiven) {
+					if(_rectangleNatural!=null && NativeMethods.IsWindow(Handle) && NativeMethods.IsIconic(Handle)) {
+						PutBackMinimized(_rectangleNatural.Value);
+					}
+					else if(_rectangleNatural!=null && NativeMethods.IsWindow(Handle) && GetRectangle()==_rectangleGiven) {
 						Rectangle rectangle=_rectangleNatural.Value;
 						NativeMethods.SetWindowPos(Handle,IntPtr.Zero,rectangle.X,rectangle.Y,rectangle.Width,rectangle.Height,NativeMethods.SWP_NOZORDER
 							| NativeMethods.SWP_NOACTIVATE | (_isOwn ? 0 : NativeMethods.SWP_ASYNCWINDOWPOS));
@@ -553,13 +594,30 @@ namespace OpenPmsDental {
 					Bar.Dispose();
 				}
 			}
+
+			///<summary>Changes where a minimised window opens again, and leaves it minimised. Windows keeps that place from the work area's corner and not the
+			///screen's, so it is moved by the difference. One that opens again maximised has another place there, and Windows finds it room by itself.</summary>
+			private void PutBackMinimized(Rectangle rectangle) {
+				NativeMethods.WINDOWPLACEMENT windowplacement=new NativeMethods.WINDOWPLACEMENT { length=Marshal.SizeOf<NativeMethods.WINDOWPLACEMENT>() };
+				if(!NativeMethods.GetWindowPlacement(Handle,ref windowplacement) || windowplacement.rcNormalPosition.ToRectangle().Size!=_rectangleGiven.Size) {
+					return;
+				}
+				Point point=new Point(windowplacement.rcNormalPosition.Left+rectangle.X-_rectangleGiven.X,windowplacement.rcNormalPosition.Top+rectangle.Y-_rectangleGiven.Y);
+				windowplacement.rcNormalPosition=new NativeMethods.RECT { Left=point.X,Top=point.Y,Right=point.X+rectangle.Width,Bottom=point.Y+rectangle.Height };
+				windowplacement.showCmd=NativeMethods.SW_SHOWMINNOACTIVE;
+				windowplacement.flags|=_isOwn ? 0 : NativeMethods.WPF_ASYNCWINDOWPLACEMENT;
+				NativeMethods.SetWindowPlacement(Handle,ref windowplacement);
+			}
 		}
 
 		private static class NativeMethods {
 			internal const uint EVENT_OBJECT_SHOW=0x8002;
 			internal const uint WINEVENT_OUTOFCONTEXT=0;
-			internal const int WM_WINDOWPOSCHANGING=0x0046;
-			internal const int WM_WINDOWPOSCHANGED=0x0047;
+			internal const uint WM_WINDOWPOSCHANGING=0x0046;
+			internal const uint WM_WINDOWPOSCHANGED=0x0047;
+			internal const uint WM_NCDESTROY=0x0082;
+			internal const uint SW_SHOWMINNOACTIVE=7;
+			internal const uint WPF_ASYNCWINDOWPLACEMENT=4;
 			internal const int WS_CAPTION=0x00C00000;
 			internal const int WS_THICKFRAME=0x00040000;
 			internal const int WS_EX_TOPMOST=0x8;
@@ -615,6 +673,17 @@ namespace OpenPmsDental {
 				internal uint flags;
 			}
 
+			[StructLayout(LayoutKind.Sequential)]
+			internal struct WINDOWPLACEMENT {
+				internal int length;
+				internal uint flags;
+				internal uint showCmd;
+				internal POINT ptMinPosition;
+				internal POINT ptMaxPosition;
+				internal RECT rcNormalPosition;
+			}
+
+			internal delegate IntPtr SubclassProc(IntPtr hWnd,uint uMsg,IntPtr wParam,IntPtr lParam,IntPtr uIdSubclass,IntPtr dwRefData);
 			internal delegate void WinEventProc(IntPtr hWinEventHook,uint eventType,IntPtr hwnd,int idObject,int idChild,uint idEventThread,uint dwmsEventTime);
 			internal delegate bool EnumWindowsProc(IntPtr hwnd,IntPtr lParam);
 
@@ -626,6 +695,25 @@ namespace OpenPmsDental {
 			internal static int GetExStyle(IntPtr handle) {
 				return GetWindowLong(handle,GWL_EXSTYLE);
 			}
+
+			[DllImport("comctl32.dll")]
+			[return: MarshalAs(UnmanagedType.Bool)]
+			internal static extern bool SetWindowSubclass(IntPtr hWnd,SubclassProc pfnSubclass,IntPtr uIdSubclass,IntPtr dwRefData);
+
+			[DllImport("comctl32.dll")]
+			[return: MarshalAs(UnmanagedType.Bool)]
+			internal static extern bool RemoveWindowSubclass(IntPtr hWnd,SubclassProc pfnSubclass,IntPtr uIdSubclass);
+
+			[DllImport("comctl32.dll")]
+			internal static extern IntPtr DefSubclassProc(IntPtr hWnd,uint uMsg,IntPtr wParam,IntPtr lParam);
+
+			[DllImport("user32.dll")]
+			[return: MarshalAs(UnmanagedType.Bool)]
+			internal static extern bool GetWindowPlacement(IntPtr hWnd,ref WINDOWPLACEMENT lpwndpl);
+
+			[DllImport("user32.dll")]
+			[return: MarshalAs(UnmanagedType.Bool)]
+			internal static extern bool SetWindowPlacement(IntPtr hWnd,ref WINDOWPLACEMENT lpwndpl);
 
 			[DllImport("kernel32.dll")]
 			internal static extern uint GetCurrentThreadId();

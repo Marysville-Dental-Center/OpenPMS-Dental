@@ -36,23 +36,27 @@ After a pause, say the line shown ("We're recording again"). Dictating a note, o
 - It stops when the appointment is set complete or moved, at the practice's time limit (you are told 5 minutes before), and when you log off. A recording not sent yet is offered
   when you sign in again.
 - When another patient is opened, you are asked whether to stop; without an answer it is paused. **Keep Recording** goes on.
-- It is paused while the computer is locked, and when a window cannot show the red bar: the bar and the window say which.
+- It is paused while the computer is locked or asleep, until you press **Resume**, and when a window cannot show the red bar: the bar and the window say which. Before everyone
+  agreed it is deleted instead; start again and read the announcement from the beginning.
+- When Open PMS is open twice on the computer, the other one has the red bar too, and does not dictate or record until the visit is stopped where it was started.
 - When the patient declines at the front desk meanwhile, the recording is deleted.
 
 ## Check the note
 
-A few minutes later the note is in **Dictations** on the main toolbar, as "Recorded visit". **Review Note**, right after Stop, opens the same window.
+A few minutes later the note is in **Dictations** on the main toolbar, as "Recorded visit" with the day it was recorded. **Review Note**, right after Stop, opens the same window; if it names a window to finish
+first (Edit Appointment), do that and press it again.
 
 ![The note's sections with their ticks, a sentence to check, and what was said](../screenshots/howto-visit-review.png)
 
 1. Read each section and correct it. Click in a sentence to see the words it rests on under **What was said**. A sentence that was not found in the conversation is marked, and listed
    under **To Check**.
 2. Tick each section, or press **Leave Out**. **Tick What Is Not Marked** ticks the rest at once; a section with a marked sentence asks when you tick it.
-3. Press **Add to Note**. The visit's group note opens with the text. Save it. Only then are the recording and its text deleted.
+3. Press **Add to Note**. The visit's group note opens with the text, that of the day it was recorded, also when it was sent later. Save it. Only then are the recording and its text deleted.
 
 **The Note's Own Questions** are what the note leaves open; answer them in the note, or not. Codes, teeth and amounts in the text are words only: chart them as always.
 
-If nothing is charted for the visit, there is no group note yet: chart what was done and press **Add to Note** again, or press **Copy Text**.
+If nothing is charted for the visit, there is no group note yet: chart what was done and press **Add to Note** again, or press **Copy Text**. The same goes when only the patient's other
+appointment of that day has something charted: its note is not used.
 
 ## Change the patient's answer
 
