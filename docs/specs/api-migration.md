@@ -77,7 +77,11 @@ Each row is one track: one design, one area feature, one subagent in its own wor
 | 4 | M-K | **Security and practice** | users, groups, their permissions, providers, clinics, computers, the security log | late on purpose: a mistake here locks people out |
 | 4 | M-L | **Accounting, time clock and supplies** | accounts, transactions, reconciling, employees, clock events, pay periods, time cards, inventory | pay periods and rounding as today |
 
-Inventories and designs, as each is ready: [setup lists, part 2](api-setup-lists-2.md) (M-A), [appointments and schedule](api-appointments.md) (M-D), [treatment plans](api-treatment-plans.md) (M-E).
+Inventories and designs, as each is ready: setup lists, [part 1](api-setup-lists-1.md) and [part 2](api-setup-lists-2.md) (M-A); [procedures](api-procedures.md) (M-B); [patients and family](api-patients.md) (M-C);
+[appointments and schedule](api-appointments.md) (M-D); [treatment plans](api-treatment-plans.md) (M-E); [insurance setup and fees](api-insurance-setup.md) (M-F).
+
+**What the inventories changed:** M-B, M-D and M-E write each other's rows in ordinary use (reading the Treatment Plan module brings the plans in step with the procedures; moving an appointment re-dates its procedures), and cloning
+or adding a whole family writes coverage. So M-B, M-D and M-E are switched on in one release, and M-C with M-F in one. They are still built and reviewed one by one.
 
 `preference` is one table with many owners: each key moves with the area whose behaviour it sets, and what is left moves with M-K. The security log is written by the API for what the API does from the
 first area on.
@@ -109,6 +113,7 @@ Not designed yet. It needs its own plan, because it is a different problem: wind
 ## 8. Checks
 
 - F0-1's list, on every run.
+- `GrantablePermissionTests`: every permission the program checks can be given in the Security window; the specification checks its own the same way.
 - Per area: every writer has a route; with the area on, any direct database write of its tables fails the test; every field maps both ways; the refusals in the program's words.
 - The service's own tests per area, on a synthetic database, and the program's rule tests run against both where they can.
 - Before an area is switched on: the step-by-step review, and the program against the real service on a scratch database.
