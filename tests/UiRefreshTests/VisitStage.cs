@@ -21,7 +21,7 @@ namespace UiRefreshTests {
 		#pragma warning restore CS0067
 
 		public VisitStage(System.Windows.Forms.Form formMain,bool isOn,long appointmentTypeNum=0) {
-			SpeechSetup speechSetup=SpeechSetup.ForTests(DictationFolder.ForTests(@"\\files.example.com\dictation"),hasTranscriber:false,hasDevices:false,areDraftsOn:true,
+			SpeechSetup speechSetup=SpeechSetup.ForTests(DictationFolder.ForTests(@"\\files.example.com\dictation"),hasTranscriber:false,hasDevices:false,areDraftsOn:true,hasAftercare:true,
 				visitSettings:isOn ? VisitSettings.ForTests("The practice's text.",1,"The announcement.",new[] { appointmentTypeNum }) : VisitSettings.Off);
 			Func<ApiSession> funcSession=() => throw new InvalidOperationException("There is no API here.");
 			Host=new DictationHost(new DictationHostParts(() => funcSession,new DictationRecords(),_perioVoiceStage,_perioVoiceStage,
