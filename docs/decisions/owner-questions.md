@@ -3453,4 +3453,6 @@ Asked as cards once the perio speech reader was built ([port note SCRIBE-5](../p
 - **One or two readings alone:** "Yes, as today" (entered; not refused for want of the third). So that a missed number still cannot carry
   readings onto the next tooth, a phrase that would run past the end of a side begun with fewer than three is not entered.
 - **After a phrase that was not caught and may have been "skip":** "Confirm skipped teeth once (Recommended)": name the tooth and side, and one
-  click or "skipped teeth are right" confirms the skipped teeth for the rest of the exam.
+  click or "skipped teeth are right" confirms the skipped teeth. It covers what was missed up to then; a later miss that may have been "skip" asks again.
+- **The one case a missed number still crosses to another tooth** (a side read in parts, a number missed, then one reading alone for the next
+  tooth; found by the loss tests): "Allow it, highlight the spot (Recommended)", not all three readings required.

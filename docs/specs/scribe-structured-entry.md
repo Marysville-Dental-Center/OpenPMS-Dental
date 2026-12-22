@@ -49,10 +49,12 @@ the transcription computer cannot be used.
 
 - **Readings** go in threes as a rule, but one or two alone are entered too, and a flag without a place marks the last reading (owner,
   2026-12-21: both "as today"). When a side was begun with fewer than three, a phrase that would run past its end is not entered: "Heard 3 2 3:
-  only one place is left on this side". So a missed number never moves readings onto the next tooth.
+  only one place is left on this side". One case is left: a number missed in a side read in parts, then one reading alone for the next
+  tooth, which lands on the tooth before. The text cannot tell it from a side read in two parts, so the window highlights that place to be
+  checked (`SitesToCheck`; owner, 2026-12-21: "Allow it, highlight the spot").
 - **After a phrase that was not caught** the position is not trusted: nothing more is entered until a tooth and its side are named or the
   operator clicks a cell. If the lost phrase may have been "skip", the window shows the teeth marked skipped, and one click or "skipped teeth
-  are right" confirms them for the rest of the exam (owner, 2026-12-21); until then a tooth not yet read must be named. This is the rule that
+  are right" confirms them (owner, 2026-12-21) until another such miss; until then a tooth not yet read must be named. This is the rule that
   keeps readings off the wrong tooth.
 - A reading over 9 is said back and highlighted; over 19 it is not entered.
 - **Undo** takes out the last phrase as a whole. Every phrase's cells are marked until the next one, so the eye finds them.
