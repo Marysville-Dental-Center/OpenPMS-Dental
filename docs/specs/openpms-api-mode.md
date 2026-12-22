@@ -118,6 +118,7 @@ if(ApiRouting.IsRouted(ApiArea.Appointments)) {
   (method, path, whether they need a token, take `Idempotency-Key` or require `If-Match` (from their parameters, so `x-no-if-match` and
   `x-no-idempotency` are honoured), `x-since`, and `x-permission`). Each package adds the operations it uses to the list and
   regenerates; nothing else in the file is edited by hand. Its output is deterministic, so a regeneration at the same pin changes nothing.
+  From a second list, `rows.txt`, the script writes `ApiRowTables.g.cs`, the description of plain tables' rows ([api-rows.md](api-rows.md)).
   Why not an OpenAPI client generator: Kiota emits asynchronous clients only, and NSwag's synchronous methods block on its asynchronous
   ones (sync over async, which CLAUDE.md forbids on the UI thread); both bring their own runtime libraries, and both would need path filters
   kept in step with the list to avoid generating the bundle's 1,929 operations. The business methods are synchronous and may not block on a
@@ -150,7 +151,7 @@ if(ApiRouting.IsRouted(ApiArea.Appointments)) {
   too (`HttpContent.ReadAsStream`), so nothing in the transport is a task; a window that must stay responsive while it waits (Setup's
   **Test**) runs the synchronous call on a background thread and awaits that thread, never blocking its own.
 - **One transport (decision of API-0).** `ApiTransport` (in `OpenPmsDentalBusiness/Api/`) is the only code that sends a request: it adds
-  the bearer token, a new `Idempotency-Key` to every `POST` whose operation takes one (the generated table's flag; kept for that call's
+  the bearer token, a new `Idempotency-Key` to every call whose operation takes one (the generated table's flag; kept for that call's
   retry), `If-Match` where the caller passes an `ETag` (required where the operation's table entry says so, from its parameters, so an
   operation marked `x-no-if-match` such as `revokeAuthSession` needs none; a call without a required one is refused before anything is
   sent), serializes the body, reads the answer, keeps its `ETag`, `Idempotent-Replayed` and `Date`, and turns every failure into an
@@ -165,8 +166,8 @@ if(ApiRouting.IsRouted(ApiArea.Appointments)) {
   only, as the task of API-0 says: on Windows that is Windows 11 or Windows Server 2022 and later, so the API mode needs them (the database
   connection still allows TLS 1.2); the Test button says so when the handshake fails. Setup's **Test** has its own short-lived client for
   the address as typed, disposed after it.
-- **Retries** only where they are safe: `GET`, and `POST` with an `Idempotency-Key` (every create the program sends carries one, so a retry
-  after a lost answer cannot create twice). Never for `PUT` or `DELETE` without `If-Match`. API-0 retries once, at once, only when the
+- **Retries** only where they are safe: `GET`, and a call with an `Idempotency-Key` (every create the program sends carries one, so a retry
+  after a lost answer cannot create twice; so does a `PUT` whose operation takes one, as a list saved whole does). Never for any other `PUT` or for `DELETE`. API-0 retries once, at once, only when the
   connection failed or broke before an answer, never after a time-out (that would double the wait) and never the sign-out at log off; an
   answer (`503` and `429` included) is never retried by the transport, which never sleeps.
 - **Failing fast** ([performance-fixes.md](performance-fixes.md), 2.1): the transport notes every call that ends without an answer (no

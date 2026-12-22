@@ -1,7 +1,7 @@
 # Rows through the OpenPMS API: one adapter for every plain table (API-ROWS)
 
-Status (2026-12-22): design, being built. It is F0-3 of the [migration plan](api-migration.md): the program's side of plain saves (a row added, changed or deleted, a list saved whole). The
-service's side is its `docs/core-writes.md`, whose section 4 is the contract; the points this program asked to change there on 2026-12-22 are marked "asked".
+Status (2026-12-22): **built** ([port note API-ROWS](../port-notes/API-ROWS.md)), with zip codes routed as the first table and the area switched off. It is F0-3 of the [migration plan](api-migration.md): the program's side of plain saves (a row added, changed or deleted, a list saved whole). The
+service's side is its `docs/core-writes.md`, whose section 4 is the contract.
 
 ## 1. Why one adapter
 
@@ -11,12 +11,14 @@ Saves with rules of their own (Edit Patient, Set Complete) keep typed operations
 
 ## 2. The description: `Generated/ApiRowTables.g.cs`
 
-`tools/api-client/generate_api_client.py` gains a second list, `rows.txt` (one table class name a line), and writes for each: the table class, the collection's path, the key field, the operations it has (get, create,
-update, delete, get all, replace all), and its columns: JSON name, kind (key, whole number, number, yes/no, text, date, date and time, time of day, enum, flags, colour), whether it may be null, whether create and update take it.
-A column kind the generator cannot tell stops it with the column's name. `--check` covers the file too.
+`tools/api-client/generate_api_client.py` gains a second list, `rows.txt` (one table class name a line, and below it `Class.Column reason` for a column that is not served), and writes for each: the table class, the collection's path, the key field, the operations it has (get, create,
+update, delete, get all, replace all), and its columns: JSON name, kind (key, whole number, number, money, yes/no, text, date, date and time, time, enum, flags, colour), whether it may be null, and which of create, update and an item of the list take it.
+For a list saved whole it also says which column an item's place sets (`ItemOrder`), and what the list and an item take beside the columns.
+A column kind the generator cannot tell stops it with the column's name. It stops too for a table whose create takes more than its columns (a payment's splits) or that has no plain save: those need typed
+operations. `--check` covers the file too; `test_generate_api_client.py` holds these rules on a made-up specification.
 
 The program's class and the description must agree: a test walks every described table and fails for a column the class does not have, a public database column of the class the description lacks (unless
-named in `rows.txt` as not served, with the reason), a type that does not fit its kind, or an enum whose names differ from the specification's.
+named in `rows.txt` as not served, with the reason), a type that does not fit its kind, or an enum whose names or numbers differ from the specification's.
 
 ## 3. The adapter: `Api/Rows/ApiRows.cs`
 
@@ -26,14 +28,21 @@ named in `rows.txt` as not served, with the reason), a type that does not fit it
 | `Update(rowNew, rowOld)` | nothing when no column differs; else reads the row from the API, compares it with `rowOld`, and sends only the changed fields with the read's ETag |
 | `Update(rowNew)` | for callers that hold no old row: compares with what the API has now and sends the differences. It cannot tell a change made elsewhere, so a caller is given an old row where its window has one |
 | `Delete(row)` | reads for the ETag, then deletes |
-| `Sync(listNew, listOld, extra)` | reads the whole list, compares it with `listOld`, sends the new list; the new keys are put into `listNew`'s rows by place; `extra` holds what the window saves with it |
+| `Sync(listNew, listOld, extra, funcGetItemExtra)` | reads the whole list (`GET /<collection>/All`), compares it with `listOld`, sends the new list; the new keys and places are put into `listNew`'s rows. `extra` holds what the window saves with the list (two preferences with the appointment types), `funcGetItemExtra` what one row asks for beside its columns (its new colour on future appointments) |
 
-- **Someone else's change.** While windows still read the database directly they have no ETag. The compare in `Update` and `Sync` closes that gap: when the API's row differs from the row the window loaded, in any column the program shows
-  or writes, nothing is sent and the caller gets `ApiPreconditionFailedException` ("changed by someone else"), as for a 412.
-- **Values** go by the contract: 0 as `null` for a key, an empty date as `null`, `null` text as `""`, an enum by name, a date and time with this computer's offset in whole seconds, numbers invariantly. Money is compared after rounding to cents as the API does,
-  so a stored fraction of a cent is neither a change nor a conflict. A negative number in a key column is an error unless the description says the column has such a meaning.
-- **Answers.** 409 `in_use` becomes `ApiInUseException` with the code, the references and the count, from which the business class builds the program's own message. 422 with field errors keeps the API's words. 403, 404 and an API that is away are as in the other areas.
-- **Retries.** Every create and replace carries an Idempotency-Key, kept for the retry of the same save (asked for replace).
+- **Someone else's change.** While windows still read the database directly they have no ETag. The compare in `Update` and `Sync` closes that gap: when the API's row differs from the row the window loaded, in any column a save
+  writes, nothing is sent and the caller gets `ApiPreconditionFailedException` ("changed on another computer"), as for a 412. A column only the API writes is left out: no save overwrites it. A row that already is as the window wants it is saved: the answer of the first try was lost.
+- **Nothing is dropped in silence.** The program's own update writes every column. When a changed column is one the operation does not take, or the API does not serve, the save is refused before it is sent
+  (`InvalidOperationException` with the column's name): the table needs an operation for it before it is routed.
+- **Values** go by the contract: 0 as `null` for a key, an empty date as `null`, `null` text as `""`, an enum by name, a date and time with this computer's offset in whole seconds, a time as `[-]HH:MM:SS`, numbers invariantly. Before that a value is made what the program's own writers would have
+  stored: a note cleaned, a number that is not money rounded to its decimal places. What an insert stamps (`DateEntry`, `DateTStamp`) is left to the API and is neither a change nor a conflict. Money is compared after rounding to cents as the API does,
+  so a stored fraction of a cent is neither a change nor a conflict. A negative number in a key column is an error; a column where one has a meaning is described as a whole number. A date before 1880 is served as `null`, so an update with an empty date does not clear one.
+- **A list's order.** An item's place is its order: `ItemOrder` is never sent in an item. The rows go in the order of their `ItemOrder`, which is what the program stores, whatever order the list object is in; a changed order is a change, here or elsewhere.
+  An unchanged column of a row goes back exactly as the API served it: it neither checks nor writes that.
+- **Answers.** 409 `in_use` becomes `ApiInUseException` with the first records that use the row and the count of all, from which the business class builds the program's own message. 400 and 422 with field errors keep the API's words. A list of more than 1,000 rows is refused (409 `list_too_large`). 403, 404 and an API that is away are as in the other areas.
+- **Retries.** Every create and replace, and each update that takes one, carries an Idempotency-Key. It is kept with the row or list the window holds until an answer came, so Save pressed again cannot add a row twice: a create whose row was changed since is refused
+  (`idempotency_mismatch`, with a sentence that says to open the window again), and a list goes again word for word, without being read first. A list save that stopped part-way is refused at the retry (412).
+- **Rows that cannot trade places.** Appointment field definitions: two rows cannot swap their names in one save, nor one take another's: 422 "Field name already in use.".
 - **No signal, no log line.** The API sends the refresh signal and writes the security log line of a routed save, so the business class returns before its own. Caches of this computer are refreshed by the same signal as today.
 
 ## 4. Routing a table
@@ -42,12 +51,12 @@ In the business class, first thing in each writer:
 
 ```csharp
 if(ApiRouting.IsRouted(ApiArea.SetupLists)) {
-	return ApiRows.Insert(zipCode);
+	return ApiRows.Insert(zipCode);//Api.Rows.ApiRows
 }
 ```
 
 The checks the class makes itself stay before it when they need no database; those the API makes too are its answer. The direct code stays below for the tests' direct mode, and `DirectWriters.tsv` marks the table `routed` when
-its area is switched on. `ApiArea.SetupLists` lands outside `AreasInThisBuild`: the program is unchanged until the area is served.
+its area is switched on. `Api/Rows/ApiSetupLists.cs` lists the tables routed. The window keeps a copy of the row it loaded and shows an `ApiException`'s message. `ApiArea.SetupLists` lands outside `AreasInThisBuild`: the program is unchanged until the area is served.
 
 ## 5. Tests
 

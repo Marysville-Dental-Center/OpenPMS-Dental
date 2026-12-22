@@ -492,6 +492,7 @@ namespace OpenPmsApi.Tests {
 			Assert.IsFalse(ApiRouting.IsRouted(ApiArea.SetupLists),"The program writes the setup lists itself, with or without an API.");
 			Assert.AreEqual("setup lists",ApiRouting.GetAreaText(ApiArea.SetupLists));
 			Assert.AreEqual("",ApiRouting.GetStepLevel(ApiArea.SetupLists),"Its schema step comes with the release that switches it on.");
+			Assert.AreEqual(("/definitions","SetupListsArea"),ApiRouting.GetFeature(ApiArea.SetupLists));
 			CollectionAssert.AreEqual(new[] { "getZipCode","createZipCode","updateZipCode","deleteZipCode" },ApiRouting.GetOperationIds(ApiArea.SetupLists).ToList());
 		}
 		#endregion Zip codes, the first table routed

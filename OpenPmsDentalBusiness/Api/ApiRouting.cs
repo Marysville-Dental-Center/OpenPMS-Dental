@@ -204,6 +204,8 @@ namespace OpenPmsDentalBusiness.Api {
 					return (ApiPatientMerge.ResourcePath,ApiPatientMerge.FeaturePatientMerge);
 				case ApiArea.Claims://CLAIMS-MOVE: ClaimsArea on /claims, listed once the API is the area's one writer
 					return (ApiClaims.ResourcePath,ApiClaims.FeatureClaimsArea);
+				case ApiArea.SetupLists:
+					return (Rows.ApiSetupLists.ResourcePath,Rows.ApiSetupLists.FeatureSetupListsArea);
 				default:
 					return null;
 			}

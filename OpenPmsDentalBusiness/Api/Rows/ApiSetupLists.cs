@@ -9,6 +9,10 @@ using System.Linq;
 namespace OpenPmsDentalBusiness.Api.Rows {
 	///<summary>The setup lists area (ApiArea.SetupLists).</summary>
 	public static class ApiSetupLists {
+		///<summary>Where the capabilities list the area's feature, which says the API does every write of it (docs/specs/api-setup-lists-1.md, section 7).
+		///</summary>
+		public const string ResourcePath="/definitions";
+		public const string FeatureSetupListsArea="SetupListsArea";
 		///<summary>The tables whose business class has its routing. A table is added with its routing.</summary>
 		public static IReadOnlyList<Type> TypesRouted { get; }=new[] { typeof(ZipCode) };
 
