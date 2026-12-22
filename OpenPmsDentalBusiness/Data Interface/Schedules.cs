@@ -222,7 +222,7 @@ namespace OpenPmsDentalBusiness{
 					if(!doReplace && Overlaps(schedule,listSchedulesPossibleOverlap)) {
 						//Nothing is pasted, so the day is not left with some of the blockouts.
 						string error=Lans.g("Schedule","A blockout overlaps with an existing blockout. Could not paste the blockout on")
-							+" "+schedule.SchedDate.ToShortDateString()+" "+schedule.StartTime.ToShortTimeString();
+							+" "+schedule.SchedDate.ToShortDateString()+" "+schedule.StartTime.ToShortTimeString()+". "+Lans.g("Schedule","Nothing was pasted.");
 						return error;
 					}
 					listSchedulesNew.Add(schedule);

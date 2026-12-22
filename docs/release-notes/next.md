@@ -92,3 +92,42 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   in Global Payments need nothing beyond the payment itself. The claims and the CRM ones also need the OpenPMS API's matching change.
 - **A benefits request the payer has not answered** says that it can take some hours and need not be asked again: the OpenPMS API keeps asking a slow payer's
   site for up to half a day.
+
+## Fixes
+
+Found while the program's saves were listed for their move to the OpenPMS API, most of them in Open Dental's own code.
+
+### Patients and family
+
+([port note](../port-notes/BUGS-PATIENTS.md))
+
+- Notes: saving a financial, treatment or medical note no longer puts back an older copy of the patient's other notes, or frees or locks an orthodontic chart.
+- Edit Patient: setting a patient to Deceased deletes the future appointments only when the save goes through.
+- Family, Add: the new member no longer gets the patient's e-mail address, and Edit Patient knows the family from the start.
+- Clones can be made and synchronized for a patient who has an e-mail address; each chart keeps its own.
+- Sheet, eForm and 834 imports, and the Patient Status tool, no longer stop halfway at an e-mail address another patient has.
+- Sheet and eForm import: Cancel in the address check no longer leaves the insurance imported.
+- Add Family: a member with no secondary provider no longer gets the previous member's.
+- Merge Referrals also moves claims, procedures and commlogs; a referral that is a claim's referring provider can no longer be deleted.
+- Popups: a family that leaves a super family sees each popup once, and a disbanded super family keeps them.
+- Combining two families puts the joined urgent note on the guarantor only.
+- Reactivation letters and e-mails set the status of patients who had none.
+- Cancel in Edit Patient also undoes a changed or deleted relationship.
+- Marking a patient "OK to text" from the text button needs the Patient Edit permission.
+
+### Appointments and schedule
+
+([port note](../port-notes/BUGS-APPTS.md))
+
+- Missing an appointment that has several prepayments no longer moves too much to unallocated prepayments.
+- A move that is refused or cancelled on the schedule no longer changes the appointment's procedures, breaks the appointment, or changes the patient's status or first visit date.
+- Edit Appointment asks about insurance frequencies, and for a procedure, before it saves; answering No leaves everything as it was.
+- Deleting an appointment asks missed or cancelled first; cancelling there no longer leaves a "Deleted" entry and a saved note.
+- A new planned hygiene appointment keeps the provider you chose and gets the patient's second provider as its hygienist.
+- Remove Procedures in Edit Appointment deletes only the planned appointments left with no procedure.
+- Blockouts: a paste that meets an overlap pastes none; an edit with wrong times no longer deletes the blockouts it overlaps; an edit keeps the blockout in other clinics' operatories.
+- Confirmation List: an appointment is marked as e-mailed or texted only when its own message was sent.
+- Combining operatories moves completed patient notes too.
+- The automation Set Appointment Type no longer adds procedures the appointment already has.
+- Update Provs on Future Appts no longer stops at each appointment, and says how many it could not update.
+- A recall appointment refused for the patient's specialty is no longer left in the unscheduled list.
