@@ -292,7 +292,8 @@ Chart's permission for existing work and conditions), with the usual security lo
 
 All are ordinary windows and panels (CLAUDE.md, "Native UI"), on the layout grid, in the theme's fonts and colours, with galleries at 100%
 and 150%. Two families: **notes** (8.1, 8.2), text put into a note, and **structured entry** (8.4 to 8.6), readings and chart items. The
-worn microphone's buttons (8.3) start either.
+worn microphone's buttons (8.3) start either. In detail: [SCRIBE-1](scribe-1-dictation.md) and
+[perio, observations, treatment](scribe-structured-entry.md).
 
 ### 8.1 Dictating a note (SCRIBE-1)
 
@@ -301,7 +302,8 @@ worn microphone's buttons (8.3) start either.
 cannot be reached it is greyed and its tooltip says why. It starts with a click, the shortcut key (or a foot pedal set to send it), or a
 button of the worn or handheld microphone; on screen each user chooses press to start and stop, or hold to talk.
 
-**The dictation bar**, at the bottom of that window while recording:
+**The Dictation window** (until 2026-12-21 drawn as a bar and a panel in the note's window, which has no room for them at 150%): one small ordinary
+window beside the note's, for recording, waiting and the review (8.2). While recording it is the **bar** the sections below speak of:
 
 | Control | What it does |
 |---|---|
@@ -319,7 +321,7 @@ button of the worn or handheld microphone; on screen each user chooses press to 
 
 ### 8.2 Reviewing a note, and My dictations (SCRIBE-1)
 
-The review panel opens under the note box when the text arrives (from My dictations: with the record's own window):
+The Dictation window becomes the review panel when the text arrives (from My dictations: with the record's own window):
 
 | Control | What it does |
 |---|---|
@@ -442,8 +444,9 @@ The host's own settings (the GPU by name, the folder as it sees it, its certific
 
 ## 10. Storage, privacy and security
 
-- **The dictation folder** on the practice's file share: only the workstations' accounts may create files in it, only the service's
-  account may read and delete them, and nobody may list it but the service; SMB encryption on. Files are named by the job's random ID, never
+- **The dictation folder** on the practice's file share: staff's accounts may create files in it and read and delete only the
+  files they made (Windows' CREATOR OWNER), so the person who dictated can play it; only the service's account may read and delete every file, and
+  nobody may list it but the service; SMB encryption on. Files are named by the job's random ID, never
   by a patient's name, and the job in the API holds the file's SHA-256, which the service checks before reading it.
 - **Audio is deleted** when its job is accepted or discarded (owner, 2026-11-29: "Drop after insert"), and an unreviewed job's audio after
   a number of days (a setting, 7 by default), with the job marked expired. Transcripts live only in the API's job until accepted, then in the
@@ -477,15 +480,13 @@ A **speech** part in the OpenPMS API specification (the API's own repository des
 - **Permissions:** who may dictate, who may review whose jobs, and the Service client's right to claim and post jobs.
 - **The consent record** for ambient recording, per patient.
 
-**To add** (owner, 2026-12-21; a specification change, written from here):
+**Added on 2026-12-21** (specification `692de98`; to be built in the API's implementation and the transcription service):
 
-- **The provider speaking** on a job (`ProvNum` when it is created). Today the API takes the signed-in user's provider, which is wrong when
-  an assistant is signed in while the doctor speaks. It is also whose reviewers may see the job.
-- **The transcription host's status:** posted by the service at an interval, read by the screens: ready, loading or paused for another
-  program; GPU or CPU and its name; the model; the service's version; running since. The API says "off" when the last one is too old.
-- **The dictation folder's path** and **dictation on or off** in the practice's settings. The API still never touches the audio: workstations
-  write to the share themselves.
-- **Providers' devices** (8.3): where the practice keeps them (these settings or the program's) is settled in SCRIBE-1's design section.
+- **The provider speaking** on a job (`SpeechJobCreate.ProvNum`, Feature `SpeakingProvider`): an assistant is often the one signed in.
+- **The transcription host's state** (`postSpeechTranscriberState` by the service, `getSpeechTranscriber` by the screens): ready, loading,
+  paused for another program, or offline once the API stops hearing from it; GPU or CPU; the model; the version.
+- **Providers' devices** (`listSpeechDevices`, `setSpeechDevices`): whose each microphone and button device is, and what each button does.
+- **Two settings** in the catalog's Speech part: `Speech.Enabled` and `Speech.DictationFolder`. The API never opens the folder.
 
 ## 12. Tests
 

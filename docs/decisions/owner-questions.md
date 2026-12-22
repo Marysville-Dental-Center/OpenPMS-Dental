@@ -3441,4 +3441,6 @@ it triggers voice perio chart or voice charting or voice treatment". Answered as
 - **SCRIBE-0's speech layer:** "Remove and move the tool to the new scribe-speech-to-text repo".
 - **Staff's recordings of fictional dictations:** "Testing and tuning" (staff are asked first, tuning on a rented cloud GPU included).
 
-The design is [scribing.md](../specs/scribing.md) (section 8; section 14, decisions 19 to 30). Nothing is built.
+The design is [scribing.md](../specs/scribing.md) (section 8; section 14, decisions 19 to 30). Then, asked whether to write the API's
+additions into the specification: "yes, write up all designs and start working on the program side" ([scribe-1-dictation.md](../specs/scribe-1-dictation.md),
+[scribe-structured-entry.md](../specs/scribe-structured-entry.md); specification `692de98`).

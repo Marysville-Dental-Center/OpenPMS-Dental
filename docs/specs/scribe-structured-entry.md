@@ -1,0 +1,119 @@
+# Speaking into the chart: perio, observations, treatment (SCRIBE-5, SCRIBE-2, SCRIBE-3, SCRIBE-4)
+
+Status (2026-12-21): **designed, not built.** The detailed design of [scribing.md](scribing.md)'s sections 8.4 to 8.6, in the order the
+owner chose: perio, observations, treatment. It follows [SCRIBE-1](scribe-1-dictation.md), whose microphone, buttons, settings and
+transcription states it uses.
+
+## 1. Live phrases (perio and observations)
+
+- **Cutting:** the recorder of SCRIBE-1 gives 16 kHz mono samples; `PhraseCutter` ends a phrase after 500 ms of quiet and at the latest at
+  4.0 seconds, where it cuts at the quietest moment of the last second. 200 ms before and after are kept. A phrase is at most 131,072 bytes.
+  The quiet is measured against the room (a running floor), since suction and handpieces are never silent. The figures are settings of the
+  computer, tuned with real voices.
+- **Sending:** `transcribeSpeechPhrase`, each with the prompt of its mode, at most two on their way; the answers are applied in the order
+  spoken, whatever order they come in.
+- **No answer:** `503 transcriber_offline` ends the mode at once with its reason. `phrase_timeout`, or no answer in 8 seconds, puts "Did not
+  catch that" in the place of that phrase, and the mode goes on; three in a row end it. Nothing is guessed for a lost phrase, and what comes
+  after it is applied only when it names its tooth (section 3).
+- **The mode's own state** is read before it starts: with the host paused or off, it does not start, and says so.
+- **Two rooms at once** share one GPU. The delay is shown when it passes 3 seconds: "Slow: 4 s behind".
+
+## 2. Reading speech: normalising and the readers
+
+`OpenPmsDentalBusiness/Speech/Readers/`, pure functions with tables of tests; no window, no database.
+
+- **`SpokenDental.Normalize`**: lower case, punctuation away, number words to digits, run-together digits kept apart as said ("445"), and
+  the words speech recognition is known to miswrite, only where the grammar allows the right one: "two"/"to" for "tooth" before a number,
+  "ammo" for MO, "buckle" for buccal, "for" for four.
+- **A reader is a grammar with a state** (which tooth, which side, how many readings are expected). Given a phrase it answers with items,
+  each with the words it came from, and the words it could not read. It never fills a gap.
+- **The number ambiguity rule:** a phrase that can be read two ways ("ten" as tooth 10, or 1 and 0) is read as the one the state expects;
+  when the state expects either, it is not read.
+
+## 3. Perio (SCRIBE-5)
+
+**Start Voice Charting** takes the place of the Listen button of the Perio Chart; the engine is the live phrases, and Windows speech
+recognition stays as **Use This Computer's Speech Recognition** until this mode has every command of `VoiceCommandList`, and is offered when
+the transcription computer cannot be used.
+
+| Said | Does |
+|---|---|
+| "three two three", "323" | The next three readings, in the exam's auto-advance path (`ContrPerio`'s own) |
+| "tooth fourteen", "fourteen facial", "lingual" | Goes there |
+| "bleeding", "bleeding mesial", "suppuration", "plaque", "calculus" | On the last three readings, or the named place |
+| "recession two two one", "mobility one", "furcation two buccal", "attached gingiva" | That row, then back to probing |
+| "skip", "missing" | Skips the tooth (missing is only skipped in the exam; the tooth chart is not changed here) |
+| "back", "undo", "repeat", "next tooth", "stop" | The command; "repeat" says the last readings aloud |
+
+- **Filled in triplets only.** A phrase with other than 3 (or 6, or 9...) readings where 3 are expected fills nothing, and shows "Heard 3 2:
+  say all three".
+- **After a phrase that was not caught** the position is not trusted: nothing more is entered until a tooth is named or the operator clicks
+  a cell. This is the rule that keeps readings off the wrong tooth.
+- A reading over 9 is said back and highlighted; over 19 it is not entered.
+- **Undo** takes out the last phrase as a whole. Every phrase's cells are marked until the next one, so the eye finds them.
+- Entry goes through `ContrPerio`'s own methods, so rules, warnings and saving are today's.
+
+## 4. Observations (SCRIBE-2)
+
+**The Dictation tab** in the Chart's lower tabs, after Missing/Primary. It shows when dictation is on for the practice. **Voice Charting**,
+**Dictate Treatment** (SCRIBE-4), **Dictate the Exam** (one recording), the list, **Add to Chart**, **Throw Away**.
+
+| Said | Item | Saved as |
+|---|---|---|
+| "nineteen missing", "missing one, sixteen, seventeen and thirty-two" | Missing teeth | `toothinitial`, as Missing/Primary's button does |
+| "existing crown on fourteen", "MO amalgam on three" | Existing work | A procedure of status EO; EC when "done here" is said |
+| "root canal on thirty" | Existing work | As above |
+| "implant at nineteen" | Existing work, on a missing tooth | As above |
+| "watch nineteen occlusal", "fracture on eight", "caries on three mesial" | A finding | Status Cn with the practice's condition code and the words as its note; a line in the visit's note |
+
+- **The words for kinds of work** (crown, PFM, zirconia crown, amalgam, composite, root canal, implant, sealant, veneer, bridge pontic...)
+  map to the practice's own codes in **Setup > Dictation > Words**: word, code by number of surfaces and by anterior or posterior. It starts
+  empty but for what the practice's own AutoCodes and quick buttons answer; the fork ships no CDT list. A kind of work with no code is
+  listed as "No code for 'veneer'" with the procedure code picker, and **Remember** keeps the choice.
+- **Pending items** are drawn on the tooth chart in the condition's shape at half strength, with a mark in the list for the same tooth; they
+  are in no table until added. They are kept in memory for that patient on that computer; leaving the patient asks: Add, Throw Away, or
+  Stay.
+- **The checks** are those of scribing.md 7.1. A second item for the same tooth and surfaces is marked as a repeat; "no, seventeen" or
+  "undo" corrects the last one.
+- **Add to Chart** is one action of the Chart's own code per line, under its permissions, with the security log; a line that fails stays in
+  the list with its reason, and the others are saved.
+- **Dictate the Exam** makes a `Conditions` job as SCRIBE-1 does; the same reader reads its transcript into the same list.
+- **Endodontic measurements** are read the same way from a phrase naming tooth, canal, length and reference point, into a line for the root
+  canal's procedure note.
+
+## 5. Drafts (SCRIBE-3)
+
+- **Summary** and **Template** for a note: in the Dictation window at Ready, **Show: As Dictated, Summary**, and for a note with a template,
+  **Filled Template**. The draft is asked for when first shown, never on its own; the choice is the user's preference.
+- Offered only when the practice turned drafts on (`Speech.DraftsEnabled`). While it is made: "Writing the summary"; it fails into the
+  reason, with the dictated text still there.
+- Each sentence with a quote not found is marked, with "Not found in the dictation: check". **Add to Note** with marks left asks once.
+- Accept names the kind (`DraftKind`).
+
+## 6. Treatment (SCRIBE-4)
+
+- **Dictate Treatment** (or the button) records whole and makes a job of kind `TreatmentPlan`, or `CompleteProcedure` when started from a
+  planned procedure; then `createSpeechDraft` with the practice's lists, and the items of scribing.md 7.1 in the Dictation tab's list.
+- **The lists sent:** the practice's codes that are not hidden (number, code, description, area), its priorities and prognoses, the
+  condition code, the numbering. Built once per sign-in, in the same order each time, so the provider's cache serves them.
+- **What is shown per line, how it is ticked and what is asked** is scribing.md 7.1 and 8.6. The program's code (`AutoCodeItems.GetCodeNum`)
+  wins over the draft's; the difference is shown.
+- **Matching a completed item:** the same code, tooth and surfaces among the patient's TP procedures: one, it is that; several, a question;
+  none, but the same tooth and a code of the same AutoCode group, a question naming it; none at all, existing work.
+- **Saving, in this order:** existing work, findings, planned, completed; Set Complete last, through the Chart's own, one at a time, so its
+  prompts come as today.
+- The provider on every item is the one speaking.
+
+## 7. What is not decided by this design
+
+To be measured in SCRIBE-1 and SCRIBE-5 with real voices before the figures above are fixed: the pause that ends a phrase, the noise floor
+in a room with suction, the delay with two rooms, and the error rate of three spoken digits, which decides whether perio readings also need
+saying back by default.
+
+## 8. Tests
+
+Each package: the readers' tables (every spoken form, in each tooth numbering, with the known mishearings, and phrases that must not be
+read); the order of answers; a lost phrase at every point of an exam, checking that no reading lands on another tooth; the checks and the
+saving against a scratch database with a fake API; a gallery at 100% and 150%; a how-to guide. SCRIBE-5 and SCRIBE-2 also run the
+transcription service's charting corpus through the readers and report the readings right, wrong and not read; **wrong** is the figure that
+matters.

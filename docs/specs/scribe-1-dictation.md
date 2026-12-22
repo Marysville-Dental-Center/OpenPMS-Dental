@@ -1,0 +1,174 @@
+# SCRIBE-1: dictation into notes, and the worn microphone
+
+Status (2026-12-21): **designed; being built** (owner, 2026-12-21: "yes, write up all designs and start working on the program side"). The
+detailed design of [scribing.md](scribing.md)'s sections 8.1 to 8.3 and 8.8. The structured part (perio, observations, treatment) is
+[scribe-structured-entry.md](scribe-structured-entry.md).
+
+## 1. What staff get
+
+- **Dictate**, a microphone button beside the note of Edit Procedure, Group Note and Append Note, and an item of the right-click menu where
+  a group note is typed in its row of the Chart's Progress Notes.
+- One small window, **Dictation**, that records, waits and shows the text to check, and puts it into the note.
+- **My dictations**, with a count on the main toolbar.
+- **Setup > Dictation**.
+- A microphone and a button device each provider wears.
+
+It is all off until the practice turns dictation on (`Speech.Enabled`) and names the dictation folder (`Speech.DictationFolder`).
+
+## 2. The Dictation window
+
+**One window instead of a bar and a panel.** The three note windows have no room left at 150% for a bar at the bottom and a review panel,
+and a worn microphone's button can be pressed with no note window open. So both are one ordinary window, not modal, owned by the window
+dictation was started from, and placed beside it where the screen has room (below it, else over its lower part, never over its note box).
+The same window serves every place that takes dictation, now and later.
+
+| State | It shows | Buttons |
+|---|---|---|
+| **Recording** | A red dot, the time, the level; "Jane Sample, Procedure note, #3 D2392"; "Speaking: Dr. Provider" | **Pause** (Resume), **Stop and Send** (default), **Cancel** |
+| **Sending** | "Saving the recording" | |
+| **Waiting** | "Transcribing. This can take a few seconds.", or why it waits (section 6), and "You can close this window; the dictation will be in My dictations." | **Close** |
+| **Ready** | The text, which can be corrected; the length and time; unread text is never cut | **Add to Note** (default), **Play** (Stop), **Dictate Again**, **Throw Away** |
+| **Failed** | The reason in words (section 6) | **Retry** or **Dictate Again**, by reason; **Throw Away** |
+
+- **Esc** does what closing does, never Cancel or Throw Away. Closing while recording asks: Send, Throw Away, Keep Recording.
+- **Add to Note** puts the text at the note box's cursor with a space or a line before it as the text there needs, moves the focus to the
+  note, and closes the Dictation window. Undo (Ctrl+Z) takes it out again.
+- **The job is accepted when the note is saved**, by the note window's own Save. It is remembered with the note box until then. When the
+  note window closes without saving, or the text was taken out of the note again before it was saved, the job stays Ready in My dictations.
+- **Accept fails** (the API is down at that moment): the note is saved all the same; the accept is tried again while the program runs and at
+  the next start by the same user on that computer (a file in the user's local application data holds job numbers only).
+- **Play** plays the file from the dictation folder, which lets only the person who made it read it ([scribing.md](scribing.md), section 10): for
+  anyone else reviewing it the button is greyed and says so. The program checks its SHA-256 against the job's first. A click in the text starts from
+  that passage, when the API gives the passages' times to the program (section 9, "Not in this package").
+- One Dictation window at a time on a computer. **Dictate** pressed elsewhere while one records asks to finish it first.
+
+## 3. Recording
+
+- **WASAPI through NAudio** (already the softphone's and the CRM's library), shared mode, from the chosen device in its own format,
+  converted while recording to 16 kHz, 16-bit, mono. The converter is one the program can read (`MediaFoundationResampler` or
+  `WdlResamplingSampleProvider`), chosen by measuring. A device that itself gives less than 16 kHz is said in Setup's test.
+- **The file:** written as it is recorded to the user's local application data (so a network pause does not lose speech), as WAV with format
+  tag 1 (PCM), 16 kHz, 16-bit, mono, and the exact RIFF and data lengths. On Stop: closed; hashed; copied to the dictation folder under its
+  final name, 32 lower-case hexadecimal characters from a cryptographic random number and `.wav`, with `CreateNew`; the copy's length
+  checked; then `createSpeechJob`. The local file is deleted once the job exists.
+- **When a step fails** the local file is kept, the window says what failed, and **Retry** does the rest. A recording never sent is offered
+  again at the next start by the same user on that computer. It is deleted when sent or thrown away, and after the days kept.
+- **The local folder** is the user's own (no other user's account may read it). Its files are patient data: named by random ID, never logged
+  by content.
+- **Limits:** the warning at 25 minutes, stop and send at 30. A device that disappears stops the recording and keeps what was said: "The
+  microphone was disconnected. Send what was recorded?".
+- **Level and silence:** the level is drawn ten times a second. No sound above the floor for 5 seconds: "No sound from the microphone. Check
+  Setup > Dictation."
+- **The prompt** (`SpeechPrompt`): about 400 characters, written like a chart note, from the practice's own terms: the abbreviations of the
+  procedure codes it uses most, the surfaces, the speaking provider's name, the tooth numbering, the most important terms last. Never
+  anything of the patient's. Built once per sign-in.
+
+## 4. Where dictation goes
+
+`DictationTarget` describes a place: its window and field names for `SpeechPlace`, the record's keys, the words staff read ("Procedure note,
+#3 D2392, 12/21/2026"), and how to insert.
+
+| Place | `Window` / `Field` | `Keys` | Opened from My dictations as |
+|---|---|---|---|
+| Edit Procedure, Notes | `FormProcEdit` / `Note` | `ProcNum` | Edit Procedure, or Append Note when the note is signed or locked |
+| Group Note, and a group note's row in Progress Notes | `FormProcGroup` / `Note` | `ProcNum` | Group Note, or Append Note as above |
+| Append Note | `FormProcNoteAppend` / `Note` | `ProcNum` | Append Note |
+
+- **Dictate** is not shown where the note is read only, and a new procedure not yet saved has no `ProcNum`: then `Keys` is empty, and My
+  dictations offers **Copy Text** and opens the patient's Chart instead of the record.
+- A record deleted since: the same.
+
+**The visit's note**, for the microphone's **Note** button: the note box of the window in front when it takes dictation; else today's group
+note of the selected patient; else, with exactly one procedure completed today, its note; else it does not start, and says "Open the
+procedure or group note first".
+
+## 5. My dictations
+
+- **Dictations (n)** on the main toolbar, after Inbox: the user's jobs Ready or Failed. Shown when dictation is on for the practice (U8:
+  from what was read at sign-in, kept when the API does not answer). Read at sign-in, on the `speech.job.*` events, and each minute while
+  the event stream is down.
+- **The window** (WPF, a grid): Patient, Where, Recorded, Length, State; the newest first; a list **Show**: Mine, or a provider the user may
+  review for. **Open**, **Copy Text**, **Retry**, **Throw Away**. Double-click opens.
+- **Open** opens the record with its Dictation window at Ready.
+- From 2 days before its end a row says "Deleted on 12/28 if not reviewed".
+- Throw Away asks first, since it cannot be undone.
+
+## 6. What staff read
+
+The failures as in [scribing.md](scribing.md), 8.2. While waiting, and before recording, from `getSpeechTranscriber`:
+
+| State | Said |
+|---|---|
+| Ready | (nothing) |
+| Loading | The transcription computer is starting. |
+| PausedForOtherProgram | The transcription computer is busy with another program. Your recording will be transcribed when it is free. |
+| Offline | The transcription computer is off. Your recording is kept and will be transcribed when it is back. |
+| Not served by this API | (nothing until a job has waited 15 seconds: "Waiting for the transcription computer.") |
+
+Dictating a note is never refused for these: the recording waits. A state never ends or fails a job on the screen.
+
+## 7. The worn microphone and its buttons
+
+- **Who:** `listSpeechDevices` gives each device's provider and its buttons' actions, for every computer. Setup > Dictation writes it.
+- **Recognising the microphone** (`SpeechDeviceKey`): the Bluetooth address when Windows gives it for the audio endpoint, a USB serial
+  number, else the endpoint's friendly name. A key that is only a name is marked so in Setup: two microphones of one model cannot then be
+  told apart, and Setup refuses to assign the second.
+- **Recognising the buttons:** Windows' Raw Input (`WM_INPUT`, keyboard and consumer-control pages), which says which device a key came
+  from, also when another program is in front (`RIDEV_INPUTSINK`). Only a device assigned in Setup is listened to. A button counts on key
+  down, repeats are ignored, and the same button within 300 ms counts once.
+- **Raw Input does not take the key away** from the window in front. Setup says so when a learned key is one that types or acts (a letter,
+  Enter, Space, a volume key), and suggests F13 to F24.
+- **The microphone used:** the connected device assigned to a provider; with several, the one whose buttons were pressed; with none, the
+  computer's own choice (section 8), and then the provider is the appointment's, else the patient's primary provider, changeable in the
+  Dictation window.
+- **Rules** (`DictationButtons`, no window, a table of tests): start, end, and switch; Pause, Undo, Back and Next Tooth only for the mode
+  under way; microphone and buttons of different providers: refused; no patient: refused; a window in the way: refused with its title.
+- **Two short tones**, started and ended, and a third for "not started", through the program's sound output; a setting per computer turns
+  them off.
+- **In this package** the action Note works. Perio, Observations and Treatment can be assigned, and say "not in this version" until their
+  packages.
+
+## 8. Setup > Dictation
+
+One window with tabs **This Computer** (microphone, Test, shortcut key, tones), **Providers' Devices** (the devices with provider and
+buttons; **Add**: "Press the button" and "Say something"), **Practice** (the settings catalog's Speech part, drawn as the other parts are,
+and who may review for whom) and **Transcription Computer** (the state, what it runs on, its model and version, jobs waiting, the oldest).
+
+- The microphone, shortcut and tones are kept on the computer; press-or-hold in the user's preferences.
+- Practice and Providers' Devices need Security Admin, as the API asks.
+- **Test** records 5 seconds, shows the level and the device's own sample rate, and plays them back; nothing is sent.
+- **The dictation folder** is tested when saved, from this computer: a file can be made and deleted there.
+
+**Permission:** `SpeechDictate` (10204, the number the API's specification has), "Dictate", in Security's list with no date limit and no
+upgrade grant.
+
+## 9. Parts
+
+| Part | Where |
+|---|---|
+| `SpeechClient` (jobs, transcriber, devices, settings), `SpeechEntry` (whether dictation is there, and why not), `DictationJobFlow` (the states of section 2), `DictationTexts`, `SpeechPrompt`, `PcmWavFile`, `DictationOutbox` (recordings not sent, accepts not made), `DictationButtons`, `MyDictationsLogic` | `OpenPmsDentalBusiness/Api/Speech/`, no window, tested without one |
+| `MicrophoneRecorder` behind `IDictationRecorder`, `RawInputButtons` behind `IDictationButtonSource` | `OpenPmsDental/Dictation/` |
+| The Dictation window, My dictations, Setup > Dictation (WPF), the Dictate button and `DictationHost` (one per main window, as `CrmHost`) | `OpenPmsDental/Dictation/` |
+
+- **The specification pin** moves to `692de98` with the operations: `listSpeechJobs`, `createSpeechJob`, `getSpeechJob`, `retrySpeechJob`,
+  `acceptSpeechJob`, `discardSpeechJob`, `getSpeechQueue`, `getSpeechTranscriber`, `listSpeechDevices`, `setSpeechDevices`.
+- **An older API:** dictation needs the six job operations and the two settings. The transcriber, the devices and `SpeakingProvider` are
+  used when the capabilities list them; without them the window says less, devices are not offered, and the job is the signed-in user's.
+- **Never on the UI thread:** every call to the API, the share and the disk. **Never in a log or a file name:** the transcript, the patient,
+  the prompt.
+- **SCRIBE-0's layer** (Whisper.net) is removed as the last step, once `scribe-speech-to-text` has ScribeBench's corpus writer.
+
+**Not in this package:** play from a passage needs the passages' times in what the program reads of a job; `SpeechJob` does not carry them
+(only a draft's quotes do). Play starts at the beginning until the specification adds them. Adding them is asked with the next change of the
+speech part.
+
+## 10. Tests
+
+- **Without a window** (`OpenPmsApiTests`, a new `DictationTests`): each state of section 2 and every way out of it, with a fake recorder
+  and the tests' fake API; the note saved, not saved, and the text taken out; accept failing and tried again; the outbox after a crash at
+  each step of section 3; the WAV's bytes; the names; the prompt (length, order, nothing of the patient); the texts of section 6; the button
+  rules of section 7; a hostile file, a wrong hash, a path that is not a UNC path.
+- **Windows** (`UiRefreshTests`, `WindowChecksTests`): each state at 100% and 150%; the three note windows with Dictate; nothing cut.
+- **Privacy:** a run with a recognisable transcript and patient leaves neither in the log; `NoHqTests`.
+- **By hand**, with a real microphone, and the devices of scribing.md 8.3.
+- A gallery, a how-to guide (`dictate-a-note.md`) and the admin's part of it (the folder, the transcription computer).
