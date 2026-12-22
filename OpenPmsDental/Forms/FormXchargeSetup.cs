@@ -60,15 +60,34 @@ namespace OpenPmsDental{
 			_listProgramProperties=ProgramProperties.GetForProgram(_program.ProgramNum);
 			ProgramProperties.DecryptXChargeAuthKeys(_listProgramProperties);//plain while this window is open, so clinics can be compared with Headquarters
 			for(int i=0;i<_listProgramProperties.Count;i++) {
-				if(_listProgramProperties[i].IsHighSecurity) {
+				if(IsHighSecurity(_listProgramProperties[i])) {
 					_listProgramProperties[i].TagOD=_listProgramProperties[i].PropertyValue;
 				}
 			}
-			if(!ProgramProperties.CanEditProperties(_listProgramProperties)) {
+			if(!ProgramProperties.CanEditProperties(_listProgramProperties.FindAll(x => x.PropertyDesc!="AuthKey"))) {
 				textPassword.ReadOnly=true;
+			}
+			if(!Security.IsAuthorized(EnumPermType.ManageHighSecurityProgProperties,true)) {
+				textAuthKey.ReadOnly=true;
 			}
 			FillFields();
 			_isLoading=false;
+		}
+
+		///<summary>RULES-B, B3 (docs/specs/inventory-answers.md): the Auth Key is high security, as EdgeExpress's, also one whose row is not marked yet;
+		///Save marks it.</summary>
+		private static bool IsHighSecurity(ProgramProperty programProperty) {
+			return programProperty.IsHighSecurity || programProperty.PropertyDesc=="AuthKey";
+		}
+
+		///<summary>True when the value differs from the one the window read (TagOD). An empty password can be stored encrypted; Save stores it empty, which is
+		///no change.</summary>
+		private static bool IsAltered(ProgramProperty programProperty) {
+			string valueOld=programProperty.TagOD?.ToString()??"";
+			if(programProperty.PropertyDesc=="Password" && programProperty.PropertyValue=="" && valueOld!="") {
+				return CodeBase.MiscUtils.Decrypt(valueOld)!="";
+			}
+			return programProperty.PropertyValue!=valueOld;
 		}
 
 		///<summary>Fills all but comboClinic, checkEnabled, textPath, and textOverride which are filled on load.</summary>
@@ -85,7 +104,11 @@ namespace OpenPmsDental{
 			}
 			textPassword.Text=password;
 			//Stored encrypted once saved here; a plain one Open Dental stored is still read. The list holds it plain while this window is open.
-			textAuthKey.Text=ProgramProperties.GetPropValFromList(_listProgramProperties,"AuthKey",clinicNum);
+			string authKey=ProgramProperties.GetPropValFromList(_listProgramProperties,"AuthKey",clinicNum);
+			if(authKey.Length>0) {
+				textAuthKey.UseSystemPasswordChar=true;
+			}
+			textAuthKey.Text=authKey;
 			//PaymentType ComboBox
 			string payTypeDefNum=ProgramProperties.GetPropValFromList(_listProgramProperties,"PaymentType",clinicNum);
 			comboPaymentType.Items.Clear();
@@ -526,7 +549,7 @@ namespace OpenPmsDental{
 			#endregion Validation and Update Local List
 			#region Save
 			//Said before the Auth Keys are encrypted below, so the same key encrypted for the first time is not logged as altered.
-			List<ProgramProperty> listProgramPropertiesAltered=_listProgramProperties.FindAll(x => x.IsHighSecurity && x.PropertyValue!=x.TagOD.ToString());
+			List<ProgramProperty> listProgramPropertiesAltered=_listProgramProperties.FindAll(x => IsHighSecurity(x) && IsAltered(x));
 			if(!ProgramProperties.TryEncryptXChargeAuthKeys(_listProgramProperties)) {
 				MsgBox.Show(this,"The Auth Key could not be encrypted, so nothing was saved. Try again.");
 				return;

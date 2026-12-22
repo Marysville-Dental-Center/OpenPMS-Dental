@@ -107,7 +107,7 @@ The design and the reference: [clearinghouse-followups.md](../specs/clearinghous
 
 The insurance check (batch insurance verification) has no schedule of its own: it runs daily at the **Ins Verify Batch** times of
 **Setup** > **Advanced Setup** > **Scheduled Processes**. Its form shows those times read only, with **Scheduled Processes...** to change
-them; Workflow Setup turns it on or off and **Run now** runs it at once. With no Ins Verify Batch time set it runs only with Run now, and a
+them (that needs the **Setup** permission; anyone may look); Workflow Setup turns it on or off and **Run now** runs it at once. With no Ins Verify Batch time set it runs only with Run now, and a
 workflow alert in the **Alerts** window says the time is missing until one is added. Scheduled Processes says which times the API uses and
 shows the job's last run beside them; **Create Adjustments** and **Change Ins History** are greyed there while the API does not do them.
 

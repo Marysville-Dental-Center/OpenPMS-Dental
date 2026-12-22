@@ -22,6 +22,8 @@ namespace OpenPmsDental {
 		private RecallSyncRead _recallSyncRead;
 		private bool _isApiEligibility;
 		private bool _hasApiAddress;
+		///<summary>RULES-B, B1 (docs/specs/inventory-answers.md): without Setup the window only shows the times and the boxes.</summary>
+		private bool _isReadOnly;
 
 		public FormScheduledProcesses() {
 			InitializeComponent();
@@ -29,6 +31,13 @@ namespace OpenPmsDental {
 			Lan.F(this);
 		}
 		private void FormScheduledProcesses_Load(object sender,EventArgs e) {
+			if(!Security.IsAuthorized(EnumPermType.Setup,true)) {
+				_isReadOnly=true;
+				butAdd.Enabled=false;
+				checkCheckAnnualMax.Enabled=false;
+				checkCheckDeductable.Enabled=false;
+				checkChangeEffectiveDates.Enabled=false;
+			}
 			FillGrid();
 			InsCheck_Init();
 			checkCheckAnnualMax.Checked=PrefC.GetBool(PrefName.InsBatchVerifyCheckAnnualMax);
@@ -143,8 +152,8 @@ namespace OpenPmsDental {
 		private void ShowView(InsuranceCheckScheduleView insuranceCheckScheduleView) {
 			_insuranceCheckScheduleView=insuranceCheckScheduleView;
 			labelInsCheck.Text=insuranceCheckScheduleView.Text+Environment.NewLine+_recallSyncScheduleView.Text;
-			checkCreateAdjustments.Enabled=insuranceCheckScheduleView.IsCreateAdjustmentsEnabled;
-			checkChangeInsHist.Enabled=insuranceCheckScheduleView.IsChangeInsHistEnabled;
+			checkCreateAdjustments.Enabled=!_isReadOnly && insuranceCheckScheduleView.IsCreateAdjustmentsEnabled;
+			checkChangeInsHist.Enabled=!_isReadOnly && insuranceCheckScheduleView.IsChangeInsHistEnabled;
 			labelBoxesNote.Text=insuranceCheckScheduleView.BoxesNote;
 			labelBoxesNote.Visible=insuranceCheckScheduleView.BoxesNote!="";
 			FillGridRows();
@@ -172,6 +181,9 @@ namespace OpenPmsDental {
 		}
 
 		private void FormScheduledProcesses_FormClosing(object sender,FormClosingEventArgs e) {
+			if(_isReadOnly) {
+				return;
+			}
 			bool isChanged=false;
 			isChanged |=Prefs.UpdateBool(PrefName.InsBatchVerifyCheckAnnualMax, checkCheckAnnualMax.Checked);
 			isChanged |=Prefs.UpdateBool(PrefName.InsBatchVerifyCheckDeductible, checkCheckDeductable.Checked);

@@ -18,6 +18,8 @@ namespace OpenPmsDental {
 		///Filled at the same time as comboClinic and is used to set programproperty.ClinicNum when saving.</summary>
 		private List<long> _listClinicNumsUser;
 		private List<ProgramProperty> _listProgramProperties;
+		///<summary>The location IDs as this window read them: Save writes only those that were changed here, never over another user's change.</summary>
+		private List<ProgramProperty> _listLocationIdsOld;
 		///<summary>Can be 0 for "Headquarters" or non clinic users.</summary>
 		private long _clinicNum;
 		private bool _hasProgramPropertyChanged;
@@ -34,19 +36,28 @@ namespace OpenPmsDental {
 			if(PrefC.HasClinicsEnabled) {//Using clinics
 				_listClinicNumsUser=new List<long>();
 				comboClinic.Items.Clear();
-				comboClinic.Items.Add(Lan.g(this,"Headquarters"));
-				//This way both lists have the same number of items in it and if 'Headquarters' is selected the programproperty.ClinicNum will be set to 0
-				_listClinicNumsUser.Add(0);
-				comboClinic.SelectedIndex=0;
-				_clinicNum=0;
+				if(!Security.CurUser.ClinicIsRestricted) {//RULES-B, B4: as the other program link windows do
+					comboClinic.Items.Add(Lan.g(this,"Headquarters"));
+					//This way both lists have the same number of items in it and if 'Headquarters' is selected the programproperty.ClinicNum will be set to 0
+					_listClinicNumsUser.Add(0);
+				}
 				List<Clinic> listClinics=Clinics.GetForUserod(Security.CurUser);
 				for(int i=0;i<listClinics.Count;i++) {
 					comboClinic.Items.Add(listClinics[i].Abbr);
 					_listClinicNumsUser.Add(listClinics[i].ClinicNum);
 					if(Clinics.ClinicNum==listClinics[i].ClinicNum) {
-						comboClinic.SelectedIndex=i+1;//'Headquarters' is in the list at position 0, whether or not the user is restricted to clinics
-						_clinicNum=_listClinicNumsUser[comboClinic.SelectedIndex];
+						comboClinic.SelectedIndex=_listClinicNumsUser.Count-1;//counted in the list, which has 'Headquarters' at position 0 only for a user who is not restricted
 					}
+				}
+				if(comboClinic.SelectedIndex==-1 && _listClinicNumsUser.Count>0) {
+					comboClinic.SelectedIndex=0;
+				}
+				if(comboClinic.SelectedIndex==-1) {//restricted, and every clinic of theirs is hidden: there is no location ID they may change
+					_clinicNum=-1;
+					textLocationID.ReadOnly=true;
+				}
+				else {
+					_clinicNum=_listClinicNumsUser[comboClinic.SelectedIndex];
 				}
 			}
 			else {//clinics are not enabled, use ClinicNum 0 to indicate 'Headquarters' or practice level program properties
@@ -61,11 +72,8 @@ namespace OpenPmsDental {
 				DialogResult=DialogResult.Cancel;
 				return;
 			}
-			long clinicNum=0;
-			if(comboClinic.SelectedIndex>0) {//0 is always "All" so only check for greater than 0.
-				clinicNum=_listClinicNumsUser[comboClinic.SelectedIndex];
-			}
 			_listProgramProperties=ProgramProperties.GetForProgram(_program.ProgramNum);
+			_listLocationIdsOld=_listProgramProperties.FindAll(x => x.PropertyDesc==XDR.PropertyDescs.LocationID).Select(x => x.Copy()).ToList();
 			_programPropertyPatNumOrChartNum=_listProgramProperties.Find(x => x.PropertyDesc==XDR.PropertyDescs.PatNumOrChartNum);
 			_programPropertyInfoFilePath=_listProgramProperties.Find(x => x.PropertyDesc==XDR.PropertyDescs.InfoFilePath);
 			if(_programPropertyPatNumOrChartNum is null || _programPropertyInfoFilePath is null) { 
@@ -96,17 +104,27 @@ namespace OpenPmsDental {
 				textButtonText.Text=listToolButItems[0].ButtonText;
 			}
 			pictureBox.Image=PIn.Bitmap(_program.ButtonImage);
-			ProgramProperty programProperty=_listProgramProperties.Find(x=>x.ClinicNum==_clinicNum && x.PropertyDesc==XDR.PropertyDescs.LocationID);
-			if(programProperty!=null) {
-				textLocationID.Text=programProperty.PropertyValue;
-			}
+			FillLocationID();
 			textInfoFile.Text=_programPropertyInfoFilePath.PropertyValue;
 			_pathOverrideOld=ProgramProperties.GetLocalPathOverrideForProgram(_program.ProgramNum);
 			textOverride.Text=_pathOverrideOld;
 		}
 
+		///<summary>The selected clinic's location ID, or the Headquarters value for a clinic that has none yet. Empty without a clinic (-1).</summary>
+		private void FillLocationID() {
+			if(_clinicNum==-1) {
+				return;
+			}
+			ProgramProperty programProperty=_listProgramProperties.Find(x => x.ClinicNum==_clinicNum && x.PropertyDesc==XDR.PropertyDescs.LocationID)
+				??_listProgramProperties.Find(x => x.ClinicNum==0 && x.PropertyDesc==XDR.PropertyDescs.LocationID);
+			textLocationID.Text=programProperty?.PropertyValue??"";
+		}
+
 		///<summary>Updates the in memory list with any changes made to the current locationID for each clinic before showing the next one.</summary>
 		private void SaveLocationIdToList() {
+			if(_clinicNum==-1) {
+				return;
+			}
 			//First check if Headquarters (default) is selected.
 			if(_clinicNum==0) {
 				//Headquarters is selected so update the location ID (might have changed) on all other location ID properties that match the "old" location ID of HQ.
@@ -184,6 +202,10 @@ namespace OpenPmsDental {
 					continue;
 				}
 				ProgramProperty programProperty=listProgramPropertiesDb.Find(x => x.ProgramPropertyNum == _listProgramProperties[i].ProgramPropertyNum);
+				ProgramProperty programPropertyOld=_listLocationIdsOld.Find(x => x.ProgramPropertyNum==_listProgramProperties[i].ProgramPropertyNum);
+				if(programPropertyOld!=null && programPropertyOld.PropertyValue==_listProgramProperties[i].PropertyValue) {
+					continue;
+				}
 				if(programProperty!=null) {
 					UpdateProgramProperty(programProperty,_listProgramProperties[i].PropertyValue);
 					continue;
@@ -196,14 +218,7 @@ namespace OpenPmsDental {
 		private void ComboClinic_SelectionChangeCommitted(object sender,EventArgs e) {
 			SaveLocationIdToList();
 			_clinicNum=_listClinicNumsUser[comboClinic.SelectedIndex];
-			//This will either display the HQ value, or the clinic specific value.
-			ProgramProperty programProperty=_listProgramProperties.Find(x=>x.ClinicNum==_clinicNum && x.PropertyDesc==XDR.PropertyDescs.LocationID);
-			if(programProperty!=null) {
-				textLocationID.Text=programProperty.PropertyValue;
-				return;
-			}
-			//Default to showing the HQ value when filling info for a clinic with no program property.
-			textLocationID.Text=_listProgramProperties.Find(x=>x.ClinicNum==0 && x.PropertyDesc==XDR.PropertyDescs.LocationID).PropertyValue;
+			FillLocationID();
 		}
 
 		private void ButImport_Click(object sender,EventArgs e) {

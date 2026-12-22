@@ -41,6 +41,13 @@ namespace OpenPmsDental {
 			if(!_scheduledProcess.IsNew) {	
 				textTimeToRun.Text=_scheduledProcess.TimeToRun.ToShortTimeString();
 			}
+			if(!Security.IsAuthorized(EnumPermType.Setup,true)) {//RULES-B, B1: anyone may look
+				comboScheduledAction.Enabled=false;
+				comboFrequency.Enabled=false;
+				textTimeToRun.ReadOnly=true;
+				butDeleteSchedProc.Enabled=false;
+				butSave.Enabled=false;
+			}
 		}
 		
 		private void SetScheduledProcessObject() {
@@ -83,6 +90,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butDeleteSchedProc_Click(object sender,EventArgs e) {
+			if(!Security.IsAuthorized(EnumPermType.Setup)) {
+				return;
+			}
 			if(!_scheduledProcessOld.IsNew && MsgBox.Show(this,MsgBoxButtons.OKCancel,"This will delete the currently selected Scheduled Process. Continue?",
 				"Delete Scheduled Process."))
 			{
@@ -92,6 +102,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(!Security.IsAuthorized(EnumPermType.Setup)) {
+				return;
+			}
 			if(!ValidateFields()) {
 				return;
 			}

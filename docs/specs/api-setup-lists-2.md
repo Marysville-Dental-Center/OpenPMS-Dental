@@ -72,7 +72,7 @@ That line is about the window, so the program keeps writing it; the API adds **n
 | Program Links `F/FormProgramLinks.cs` | Setup; eClinicalWorks also SecurityAdmin (83) | `Program Links` | Programs, ToolButsAndMounts, on close if changed (179) |
 | Procedure colours `F/FormProcApptColors.cs` | none of its own (opened from Appointment Views) | none | see bug 15 |
 | Procedure Code Tools `F/FormProcTools.cs` | SecurityAdmin (`F/FormProcCodes2.cs:1257`) | `New Customer Procedure codes tool was run.` if anything ran (301) | per tool (3.4) |
-| Scheduled Processes | **none** (`MM/FormOpenDental.cs:5243`) | none | none |
+| Scheduled Processes | anyone may look (`MM/FormOpenDental.cs:5243`); Add, Save, Delete and the five boxes need Setup | none | none |
 | Query Favorites `F/FormQueryFavorites.cs` | open: UserQuery; Add, Edit, Delete, Released: UserQueryAdmin | none | UserQueries, after each save |
 | Wiki | none; see 3.12 | none | Wiki only from Wiki Setup and list column edit |
 
@@ -102,7 +102,8 @@ Same shape: insert, update by key, delete by key. "Required" gives the window's 
 - **`scheduledprocess`**: checks in order: `A Scheduled Action must be selected.`, `A Frequency for the action must be selected.`, `A valid time to run must be entered.`; then, unless nothing changed,
   a row with the same action, frequency and `TIME(TimeToRun)` refuses: `There is an identical Action already scheduled for that time and frequency.` (including itself, if only its number matches).
   Actions: `RecallSync`, `InsVerifyBatch`, `Statements`; frequency: `Daily`; stored as text. Nothing in the program writes `LastRanDateTime` any more.
-  The list window also saves five preferences on close: `InsBatchVerifyCheckAnnualMax`, `...CheckDeductible`, `...CreateAdjustments`, `...ChangeInsHist`, `...ChangeEffectiveDates` (`F/FormScheduledProcesses.cs:174`).
+  The list window also saves five preferences on close: `InsBatchVerifyCheckAnnualMax`, `...CheckDeductible`, `...CreateAdjustments`, `...ChangeInsHist`, `...ChangeEffectiveDates` (`F/FormScheduledProcesses.cs:174`),
+  for a user with Setup only.
 
 ### 3.3 Order changes
 
@@ -503,7 +504,7 @@ Chart (`MM/ControlChart.cs:8061`, a disabled `providererx` row; NPI of 10 digits
 | PaySimple | user name; key, per clinic | plain; `osd1$` | `ApiUserName`, `ApiKey` (copy; decision 2026-12-12) |
 | PayConnect | API key; Secret, per clinic | `osd1$`, plain text still read | `ApiKey`, `Secret` (copy) |
 | EdgeExpress | XWeb ID, Terminal ID; Auth Key, per clinic | plain; `osd1$` | all three (copy) |
-| X-Charge | user name; password; XWeb ID, Auth Key, Terminal ID | plain; `MiscUtils`; plain, but the Auth Key `osd1$` (bug 12, fixed; an old plain one is read) | the last three (copy) |
+| X-Charge | user name; password; XWeb ID, Auth Key, Terminal ID | plain; `MiscUtils`; plain, but the Auth Key `osd1$`, high security (bug 12, fixed; an old plain one is read) | the last three (copy) |
 | Global Payments V2 | App ID; App Key, per clinic | plain; `osd1$` | `AppId`, `AppKey` (copy) |
 | eRx | DoseSpot subscription key and clinic keys; NewCrop password | `osd1$` | no |
 | PDMP, Bamboo | passwords; Bamboo client key (the certificate) and its password | `osd1$` | no |
@@ -605,7 +606,7 @@ About 9 are served, 100 specified and not served (most of them plain rows and re
 ### 5.6 Two tables the specification excludes
 
 - **`scheduledprocess`**: excluded as "superseded", but its rows are where staff set the times of three API jobs. Until those times are fields of the jobs' own schedules, the API must take the rows:
-  list, create, update, delete, permission Setup (question 3). `LastRanDateTime` read only.
+  list, create, update, delete, permission Setup. `LastRanDateTime` read only.
 - **`userquery`**: excluded because "the API takes no SQL". Saving a query's **text** runs nothing. Add plain rows with permission UserQueryAdmin for writes and UserQuery for reads (rows with `IsReleased` false only for
   UserQueryAdmin). Running a query stays with the owner's decision on User Query.
 
@@ -633,7 +634,7 @@ Common to the generic rows: read `[]`, If-Match, events `created/updated/deleted
 | `imageadjustpreset` | ImageAdjustPresets | `Description` | none | four texts (3.2) | none | highest + 1 |
 | `imagingdevice` | Setup | `Description` | none; hook: delete its settings | none | ToolButsAndMounts | whole list |
 | `userquery` | UserQueryAdmin | `Description` | none | none | UserQueries | none |
-| `scheduledprocess` | Setup (question 3) | action, frequency, time | hook: no duplicate | none | none | none |
+| `scheduledprocess` | Setup | action, frequency, time | hook: no duplicate | none | none | none |
 | `apptfielddef` | Setup | `FieldName` | hook: `apptfield.FieldName`; rename; links | none | PatFields, Views | whole list |
 
 By hand: auto codes, procedure buttons, prescription templates, mount layouts, capture settings, patient fields, HL7 definitions, program links with their properties and buttons, `providererx`, the wiki (both), `forksetting`.
@@ -713,11 +714,13 @@ do what the entry says) or **Not a bug** (owner, 2026-12-22: "avoid fixing bugs 
 11. `DI/ProcButtons.cs:808`: Canada's Amalgam button looks for auto code `Amalgam- Non Bonded`; the list names it `Amalgam Non-Bonded`, so the button is never made.
     **Fixed.** The button looks for `Amalgam Non-Bonded`.
 12. `F/FormXchargeSetup.cs:498`: X-Charge's Auth Key is stored as plain text, though `DI/ProgramProperties.cs:553` says the setup window stores it `osd1$`.
-    **Fixed.** Save stores the key of every clinic `osd1$` and sets `IsMasked`; a plain one is read, compared with Headquarters and shown as before, and encrypted at the next save. Encrypting it is not logged as
+    **Fixed.** Save stores the key of every clinic `osd1$` and sets `IsMasked` and `IsHighSecurity`; a plain one is read and compared with Headquarters, and encrypted at the next save. The box shows dots.
+    Changing it needs ManageHighSecurityProgProperties, also while the row is not marked yet ([RULES-B](../port-notes/RULES-B.md), B3). Encrypting it is not logged as
     a change of the key. One that cannot be decrypted is left as it is until another is typed for that clinic.
 13. `F/FormXDRSetup.cs:42-51`: for a user restricted to clinics, Headquarters is still first in the list but the selection is not moved past it, so the window opens on, and saves, the clinic before theirs (or Headquarters).
     `98`: with no toolbar button left, the window cannot open (index out of range).
-    **Fixed.** The window opens on the clinic in use, for every user, and without a toolbar button. Headquarters stays in a restricted user's list: whether it should is a choice (section 10).
+    **Fixed.** The window opens on the clinic in use, for every user, and without a toolbar button. A restricted user's list has no Headquarters
+    ([RULES-B](../port-notes/RULES-B.md), B4), and Save writes only the location IDs changed in the window; a clinic without one shows the value of Headquarters.
 14. `F/FormHL7DefMessageEdit.cs:132`: a new message saved without a segment crashes (no list); `F/FormHL7DefSegmentEdit.cs:126`: the same for a new MSH segment at order 0 without fields.
     **Fixed.** A message without segments: "The first segment in any message must be the MSH - Message Header segment."; a new MSH segment without fields is saved. Delete in either window before
     anything was saved just closes it (it crashed too).
@@ -747,12 +750,13 @@ All but the parts marked **Fixed in the API** (4's and 6's leftover rows, 15, 16
 2. **Credentials that only the program uses** (eRx, PDMP and Bamboo, QuickBooks Online, USPS, PostcardMania, Clerri, XVWeb, PreXion, image folder SFTP, X-Charge's password) are hidden with a key in the public source. *Recommended:* the
    API keeps them in its key store from this move on, and gives a value only to a signed-in program that needs it for that vendor, over the certificate, never logged; the rows are blanked once every workstation reads them so.
    Until then the API writes the same `osd1$` rows.
-3. **Scheduled Processes has no permission check.** Any user can change or delete the times of Recall Sync, the insurance check and statements. *Recommended: Setup.*
+3. **Scheduled Processes has no permission check.** Any user can change or delete the times of Recall Sync, the insurance check and statements. *Recommended: Setup.* **Built** in the program ([RULES-B](../port-notes/RULES-B.md), B1).
 4. **HL7 Windows service.** It connects to the database, sends and receives messages, and creates patients and appointments from them. *Recommended:* it stays direct until patients, appointments and procedures have moved,
    then becomes a job of the API (periodic work runs in the API), designed on its own.
 5. **Headquarters in XDR setup.** A user restricted to clinics can still choose Headquarters in the list and change its location ID, and with it that of every clinic that has the same. The other program link windows leave Headquarters
-   out for such a user. *Recommended:* leave it out here too.
+   out for such a user. *Recommended:* leave it out here too. **Built** in the program ([RULES-B](../port-notes/RULES-B.md), B4).
 6. **X-Charge's Auth Key** is stored encrypted and masked now, but not as high security, so whoever may open X-Charge setup can change it; EdgeExpress's asks ManageHighSecurityProgProperties. *Recommended:* the same.
+   **Built** in the program ([RULES-B](../port-notes/RULES-B.md), B3).
 
 Decided here: the default lists are data files in the service behind two resets; wiki lists stay real tables, with the API as the only one that alters them; `forksetting` stays one table with one API writer and a registry of keys;
 an enabled HL7 definition is never switched off by enabling another; menu lines such as `Auto Codes` stay the program's.

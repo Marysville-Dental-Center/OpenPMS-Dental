@@ -121,12 +121,12 @@ hide and reorder allowed; no value, colour or delete.
 | 44 | ClinicSpecialty | | yes | | | |
 | 46 | CarrierGroupNames | | yes | | | |
 | 47 | PayPlanCategories | | yes | | | |
-| 48 | AutoDeposit | | yes | shown, **always refused** | | account number, any text |
+| 48 | AutoDeposit | | yes | yes | | account number, any text |
 | 49 | InsuranceFilingCodeGroup | | yes | | | |
 | 50 | TimeCardAdjTypes | | yes | | | |
 | 52 | CertificationCategories | | yes | | | |
-| 54 | TaskCategories | | yes | shown, **always refused** | yes, or none | |
-| 55 | OperatoryTypes | | yes | shown, **always refused** | | |
+| 54 | TaskCategories | | yes | yes | yes, or none | |
+| 55 | OperatoryTypes | | yes | yes | | |
 | 56 | EmployeeTitles | | yes | **yes** | | |
 | 57 | CommLogReferralTypes | | yes | | yes, or none | |
 
@@ -144,9 +144,12 @@ delete."** (two spaces).
 | 37 AccountQuickCharge | nothing (nothing refers to it) | |
 | 41 AutoNoteCats | `autonote.Category`, **after** the clean-up below | asks when an auto note is in it |
 | 56 EmployeeTitles | `employee.Title` | |
+| 48 AutoDeposit | `deposit.DepositAccountNum` | |
+| 54 TaskCategories | `task.Category` | |
+| 55 OperatoryTypes | `operatory.OperatoryType` | |
 | 42, 51 Web Sched types | more than one of the category must exist, else "NOT Allowed to delete the last def of this type." | not listed in the window: unreachable |
 | 53 EClipboardImageCapture | `eclipboardimagecapturedef.DefNum`; `eclipboardimagecapture.DefNum` | not listed in the window: unreachable |
-| **every other** | refused: "NOT Allowed to delete this type of def." | no Delete button, except 48, 54 and 55, which show one |
+| **every other** | refused: "NOT Allowed to delete this type of def." | no Delete button |
 
 - The last one of 28, 31 or 32, hidden ones counted: "Cannot delete the last definition from this category."
 - AutoNoteCats with an auto note in it asks "Deleting this Auto Note Category will uncategorize some auto notes.  Delete anyway?" (Yes/No).
@@ -919,7 +922,7 @@ All but the parts marked **Fixed in the API** (2's log line, 5, 6, 7, 10, 11) ar
 **Answered (owner, 2026-12-22): as recommended**, all of them that were still open ([decision](../decisions/owner-questions.md#the-api-inventories-questions-2026-12-22)).
 
 1. **Three categories show a Delete button that always refuses** (Auto Deposit Account, Task Categories, Operatory Types). Recommended: allow deleting an unused one, checking
-   `deposit.DepositAccountNum`, `task.Category` and `operatory.OperatoryType`.
+   `deposit.DepositAccountNum`, `task.Category` and `operatory.OperatoryType`. **Built** in the program ([RULES-B](../port-notes/RULES-B.md), B11): one in use is refused in the words of the other categories.
 2. **Lists any user can change today** (ZIP codes, letters, letter merges, pharmacies, contacts, custom words). Recommended: keep them open; the front desk needs ZIP codes and
    pharmacies. The specification follows the program.
 3. **Lists with no log line for a change** (sites, counties, pharmacies, automation and most others; the log says at most that a window was opened). Recommended: keep the

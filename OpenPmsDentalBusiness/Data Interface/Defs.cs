@@ -366,6 +366,15 @@ namespace OpenPmsDentalBusiness {
 				case DefCats26_1.EmployeeTitles://Open Dental 26.1: employee.Title (column added by package M2-01).
 					listCommands.Add("SELECT COUNT(*) FROM employee WHERE Title="+POut.Long(def.DefNum));
 					break;
+				case DefCat.AutoDeposit:
+					listCommands.Add("SELECT COUNT(*) FROM deposit WHERE DepositAccountNum="+POut.Long(def.DefNum));
+					break;
+				case DefCat.TaskCategories:
+					listCommands.Add("SELECT COUNT(*) FROM task WHERE Category="+POut.Long(def.DefNum));
+					break;
+				case DefCat.OperatoryTypes:
+					listCommands.Add("SELECT COUNT(*) FROM operatory WHERE OperatoryType="+POut.Long(def.DefNum));
+					break;
 				default:
 					throw new ApplicationException("NOT Allowed to delete this type of def.");
 			}

@@ -488,8 +488,8 @@ namespace OpenPmsDentalBusiness {
 			}
 		}
 
-		///<summary>X-Charge setup, before the list is saved: encrypts every Auth Key (osd1$, as GetXWebCreds reads it) and masks it. False when one cannot
-		///be encrypted: then nothing may be saved.</summary>
+		///<summary>X-Charge setup, before the list is saved: encrypts every Auth Key (osd1$, as GetXWebCreds reads it), masks it and marks it high security, as
+		///EdgeExpress's (RULES-B, B3). False when one cannot be encrypted: then nothing may be saved.</summary>
 		public static bool TryEncryptXChargeAuthKeys(List<ProgramProperty> listProgramProperties) {
 			Meth.NoCheckMiddleTierRole();
 			for(int i=0;i<listProgramProperties.Count;i++) {
@@ -497,6 +497,7 @@ namespace OpenPmsDentalBusiness {
 					continue;
 				}
 				listProgramProperties[i].IsMasked=true;
+				listProgramProperties[i].IsHighSecurity=true;
 				if(VendorDirect.SecretValue.Read(listProgramProperties[i].PropertyValue,VendorDirect.LegacyPolicy.AcceptPlaintext).Status
 					!=VendorDirect.SecretReadStatus.Legacy)
 				{
