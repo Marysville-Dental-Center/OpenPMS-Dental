@@ -34,7 +34,7 @@ namespace OpenPmsDental {
 			MinimizeBox=false;
 			MaximizeBox=false;
 			StartPosition=FormStartPosition.CenterParent;
-			Text="Dictated Exam";
+			Text="Dictation";
 			ResumeLayout(false);
 			InitializeLayoutManager();
 			Lan.F(this);

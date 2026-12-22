@@ -22,9 +22,6 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public const string NextTooth="NextTooth";
 		public static IReadOnlyList<string> All { get; }=Array.AsReadOnly(new[] { Perio,Observations,Treatment,Note,Pause,Undo,Back,NextTooth });
 
-		///<summary>The modes this version has; the others can be assigned already.</summary>
-		public static IReadOnlyList<string> ModesHere { get; }=Array.AsReadOnly(new[] { Note,Perio,Observations });
-
 		///<summary>An action that starts and ends a mode.</summary>
 		public static bool IsMode(string action) {
 			return action==Perio || action==Observations || action==Treatment || action==Note;
@@ -207,17 +204,11 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public DictationTarget? VisitNote { get; set; }
 		///<summary>What is said when there is none.</summary>
 		public string VisitNoteProblem { get; set; }=DictationVisitNote.TextNone;
-		///<summary>The modes this version has. SCRIBE-1 has Note, SCRIBE-5 Perio, SCRIBE-2 Observations.</summary>
-		public IReadOnlyCollection<string> ModesHere { get; set; }=SpeechButtonActions.ModesHere;
 	}
 
 	public static class DictationButtons {
 		public const string TextNoPatient="Select a patient first.";
 		public const string TextOtherProvider="Another provider's dictation is under way. Its own buttons end it, or the screen.";
-
-		public static string GetNotInThisVersion(string action) {
-			return SpeechButtonActions.GetText(action)+" by voice is not in this version.";
-		}
 
 		///<summary>What this press does now.</summary>
 		public static DictationButtonDecision Decide(DictationButtonPress dictationButtonPress,DictationButtonContext context) {
@@ -240,9 +231,6 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			}
 			if(action==context.ModeUnderWay) {
 				return new DictationButtonDecision { Result=DictationButtonResult.End,Action=action,Tone=DictationTone.Ended };
-			}
-			if(!context.ModesHere.Contains(action)) {
-				return Refuse(action,GetNotInThisVersion(action));
 			}
 			if(context.UnavailableText!="") {
 				return Refuse(action,context.UnavailableText);

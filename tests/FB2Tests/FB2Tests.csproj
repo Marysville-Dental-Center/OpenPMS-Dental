@@ -31,5 +31,9 @@
     <Compile Include="..\UiRefreshTests\ObservationStage.cs">
       <Link>ObservationStage.cs</Link>
     </Compile>
+    <!-- SCRIBE-4b, SCRIBE-6: drafts as the OpenPMS API answers them. -->
+    <Compile Include="..\UiRefreshTests\DictatedDraftKit.cs">
+      <Link>DictatedDraftKit.cs</Link>
+    </Compile>
   </ItemGroup>
 </Project>

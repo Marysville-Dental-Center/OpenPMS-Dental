@@ -3560,3 +3560,8 @@ builds them and listed here; the owner has not been asked, and may change any of
   Its windows: Record Visit stands under Visit Summary in Edit Appointment and on the Chart's Print menu; the review is a window of its own; the red bar is a window above each
   window, which moves a maximised one down by its height while a visit is recorded; Stop on the bar before everyone answered deletes; a locked computer pauses the recording until
   someone presses Resume; what was said cannot be copied from Dictations, only the reviewed note.
+- Treatment, next steps, lab cases and medical history on the Chart's Dictation tab (SCRIBE-4b, SCRIBE-6): one **Dictate** with a menu, not a button for each kind; a dictated
+  treatment's text goes to the language model as soon as it is transcribed, and the setting that turns drafts on says so; the lines come into the list by themselves only while the tab is on the screen for the
+  same patient; a line whose tooth is not the one the words name is marked and not ticked; the words said go to the visit's group note as lines, and the draft's own note only where no
+  line has the same words; working lengths go to the visit's note, not to a procedure's; a due date is filled in only when the words make one date ("next Friday" is left to
+  staff); the laboratory and the referral source are chosen only when there is exactly one; a prescription that was said is listed without **Open**.

@@ -15,9 +15,6 @@ namespace OpenPmsDental {
 		private Label? _labelVisitConsent;
 		private UI.Button? _butVisitConsent;
 		private VisitConsentWindowOptions? _visitConsentWindowOptions;
-		///<summary>The main window's; the tests give their own.</summary>
-		public Func<DictationHost?> FuncDictationHost=DictationHost.Find;
-
 		///<summary>At the end of Load.</summary>
 		private void VisitConsent_Load() {
 			DictationHost? dictationHost=FuncDictationHost();
@@ -25,8 +22,9 @@ namespace OpenPmsDental {
 				return;
 			}
 			const int widthButton=140;
+			int leftButton=butDictate!.Right+8;//Dictate (SCRIBE-6) is there whenever this is: it needs dictation on, and the same permission
 			_butVisitConsent=new UI.Button { Name="butVisitConsent",Text=Lan.g(this,"Record a New Answer"),Anchor=AnchorStyles.Bottom | AnchorStyles.Left,Visible=false,
-				Bounds=new Rectangle(tabControlFormMedical.Left,butSave.Top,widthButton,butSave.Height) };
+				Bounds=new Rectangle(leftButton,butSave.Top,widthButton,butSave.Height) };
 			_butVisitConsent.Click+=(sender,e) => AskVisitConsent(dictationHost);
 			int left=_butVisitConsent.Right+8;
 			_labelVisitConsent=new Label { Name="labelVisitConsent",Text=VisitTexts.ConsentLine+"reading the answer",TextAlign=ContentAlignment.MiddleLeft,

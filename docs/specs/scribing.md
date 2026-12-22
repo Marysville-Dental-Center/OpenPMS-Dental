@@ -13,9 +13,10 @@ section 14).
 > **Refined on 2026-12-21** (section 14, decisions 19 to 30): the program's screens (section 8), the worn microphone whose buttons start
 > perio, observations or treatment (8.3), observations live on the tooth chart (8.5), and the order of the packages (section 13). The
 > transcription service is a Rust program in a repository of its own, `scribe-speech-to-text` (sections 2 and 4). On the program's side
-> SCRIBE-1 (dictation into notes), SCRIBE-5 (perio by voice), SCRIBE-2 (observations), SCRIBE-3 (summaries and filled templates) and SCRIBE-8 (recorded visits) are built ([SCRIBE-1](../port-notes/SCRIBE-1.md), [SCRIBE-5](../port-notes/SCRIBE-5.md) and
+> SCRIBE-1 (dictation into notes), SCRIBE-5 (perio by voice), SCRIBE-2 (observations), SCRIBE-3 (summaries and filled templates), SCRIBE-4 (treatment), SCRIBE-6 (next steps, lab cases, medical history), SCRIBE-7 (documents) and SCRIBE-8 (recorded visits) are built ([SCRIBE-1](../port-notes/SCRIBE-1.md), [SCRIBE-5](../port-notes/SCRIBE-5.md) and
 > [SCRIBE-5b](../port-notes/SCRIBE-5b.md), [SCRIBE-2](../port-notes/SCRIBE-2.md) and [SCRIBE-2b](../port-notes/SCRIBE-2b.md), [SCRIBE-3](../port-notes/SCRIBE-3.md),
-> [SCRIBE-8](../port-notes/SCRIBE-8.md)), and the logic of SCRIBE-4 (treatment) without its window ([SCRIBE-4](../port-notes/SCRIBE-4.md)); the API's later Features (play from a passage, a
+> [SCRIBE-4](../port-notes/SCRIBE-4.md) and [SCRIBE-4b](../port-notes/SCRIBE-4b.md), [SCRIBE-6](../port-notes/SCRIBE-6.md), [SCRIBE-7](../port-notes/SCRIBE-7.md),
+> [SCRIBE-8](../port-notes/SCRIBE-8.md)); the API's later Features (play from a passage, a
 > template's answers by place, Write Again) are used ([SCRIBE-API](../port-notes/SCRIBE-API.md)); not yet tried with real voices.
 
 ## 1. What it does
@@ -292,7 +293,7 @@ quotes it rests on; its marks. Correcting uses the program's own pickers (the pr
 saved, through the Chart's usual code and its permissions (`ProcComplCreate` for completing; the Chart asks for none to enter planned treatment, existing work or
 conditions), with the usual security log entries.
 
-The logic of this section is built, without the window: [port note SCRIBE-4](../port-notes/SCRIBE-4.md).
+Built: [port note SCRIBE-4](../port-notes/SCRIBE-4.md) (the logic) and [port note SCRIBE-4b](../port-notes/SCRIBE-4b.md) (the window).
 
 ## 8. The screens
 
@@ -403,7 +404,7 @@ A **Dictation** tab in the Chart, beside Enter Treatment and Missing/Primary: on
 
 ### 8.6 Treatment, recorded (SCRIBE-4)
 
-**Dictate Treatment** on the same tab (or the Treatment button) records the statement whole, because the draft needs all of it. The draft
+**Dictate** > **Treatment** on the same tab (or the Treatment button) records the statement whole, because the draft needs all of it. The draft
 (section 7.1) fills the same list, each line with its kind, tooth or area, surfaces, CDT code and the practice's description, priority and the provider's words.
 
 - **Ticks:** a line that passes every check starts ticked. One with a mark or a question starts unticked until someone settles it. Only
@@ -524,8 +525,8 @@ stay as they were.
 | SCRIBE-5 | (**built**, [port note](../port-notes/SCRIBE-5b.md)) Live perio (8.4): the dental prompt and normalising, the perio reader, the commands and the Perio button, with Windows speech recognition kept as the second way | SCRIBE-1; the API's live phrases (built) |
 | SCRIBE-2 | Observations on the tooth chart, live (8.5): the Chart's Dictation tab, the conditions reader and the Observations button; endodontic measurements | SCRIBE-5 |
 | SCRIBE-3 | (**built**, [port note](../port-notes/SCRIBE-3.md)) Summaries and note templates: drafts through the OpenPMS API's Claude call, off until turned on | SCRIBE-1; the API's drafts operation |
-| SCRIBE-4 | (**the logic built**, [port note](../port-notes/SCRIBE-4.md)) Treatment plans and completing procedures: structured drafts, Open PMS's checks, the per-item review and the Treatment button (8.6); the request's context sends each procedure code with its `CodeNum` and `TreatArea` (the API refuses these two kinds otherwise, specification `244d468`) | SCRIBE-2, SCRIBE-3 |
-| SCRIBE-6 | Next steps, lab slips, medical history flags ([design](scribe-orders-documents-visits.md)) | SCRIBE-3 |
+| SCRIBE-4 | (**built**, [port note](../port-notes/SCRIBE-4b.md)) Treatment plans and completing procedures: structured drafts, Open PMS's checks, the per-item review and the Treatment button (8.6); the request's context sends each procedure code with its `CodeNum` and `TreatArea` (the API refuses these two kinds otherwise, specification `244d468`) | SCRIBE-2, SCRIBE-3 |
+| SCRIBE-6 | (**built**, [port note](../port-notes/SCRIBE-6.md)) Next steps, lab slips, medical history flags ([design](scribe-orders-documents-visits.md)) | SCRIBE-3 |
 | SCRIBE-7 | (**built**, [port note](../port-notes/SCRIBE-7.md)) Claim narratives, referral letters, the after-visit summary for the patient (from the chart, so it needs no recording) | SCRIBE-3 |
 | SCRIBE-8 | (**built**, [port note](../port-notes/SCRIBE-8.md)) Ambient recording for consultations: consent, the indicator, the narrative note | SCRIBE-3; the API's consent record |
 

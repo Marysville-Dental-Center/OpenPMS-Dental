@@ -17,12 +17,28 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 		Code=4,
 		///<summary>Done in this practice instead of elsewhere.</summary>
 		DoneHere=8,
+		///<summary>Several teeth at once.</summary>
+		Teeth=16,
 	}
 
-	///<summary>What a line asks, answered with one press: "Also mark #19 missing", "Pontic".</summary>
+	///<summary>What a line is to the person at the list.</summary>
+	public enum ChartLineRole {
+		///<summary>Add to Chart saves it, once it is ticked.</summary>
+		Entry,
+		///<summary>Words that were not read: they are entered by hand, and the line only passed over.</summary>
+		Words,
+		///<summary>SCRIBE-6: it fills a window of the program, whose own Save saves it.</summary>
+		Order,
+		///<summary>What a draft asks of the whole dictation.</summary>
+		Question,
+	}
+
+	///<summary>What a line asks, answered with one press: "Also mark #19 missing", "Pontic"; or a list to choose from.</summary>
 	public sealed class ChartLineChoice {
 		public string Text { get; }
-		///<summary>A box that is ticked and unticked; a button otherwise.</summary>
+		///<summary>What to choose from when it is pressed; empty for one that acts at once.</summary>
+		public IReadOnlyList<ChartLineChoice> ListOptions { get; }=Array.Empty<ChartLineChoice>();
+		///<summary>A box that is ticked and unticked; a button otherwise. Among options, one that can be the choice there is now (IsChecked).</summary>
 		public bool IsCheck { get; }
 		public bool IsChecked { get; }
 		///<summary>Throws an ApplicationException to show when it cannot be done.</summary>
@@ -33,6 +49,15 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 			Action=action;
 			IsCheck=isCheck;
 			IsChecked=isChecked;
+		}
+
+		///<summary>What a double-click on the line does.</summary>
+		public bool IsMain { get; internal set; }
+
+		public ChartLineChoice(string text,IReadOnlyList<ChartLineChoice> listOptions) {
+			Text=text;
+			ListOptions=listOptions;
+			Action=() => { };
 		}
 	}
 
@@ -73,11 +98,55 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 		bool IsTicked { get; }
 		///<summary>False for one that cannot be added as it is.</summary>
 		bool CanTick { get; }
-		///<summary>False for words that were not read: they are entered by hand, and the line only passed over.</summary>
+		///<summary>False for one that Add to Chart never saves (Role).</summary>
 		bool IsEntry { get; }
+		ChartLineRole Role {
+			get {
+				return IsEntry ? ChartLineRole.Entry : ChartLineRole.Words;
+			}
+		}
+		///<summary>What will happen to it, plainly, with its fee when it is a charge: "Planned 12/1/2026, fee $240.00"; "" when its kind says it.</summary>
+		string EffectText {
+			get {
+				return "";
+			}
+		}
+		///<summary>Add to Chart sets a planned procedure complete: a charge.</summary>
+		bool IsSetComplete {
+			get {
+				return false;
+			}
+		}
+		///<summary>What is charged for it, 0 for all that is not set complete.</summary>
+		double Fee {
+			get {
+				return 0;
+			}
+		}
+		///<summary>Add to Chart plans it.</summary>
+		bool IsPlan {
+			get {
+				return false;
+			}
+		}
 		ChartLineEdits Edits { get; }
 		bool IsDoneHere { get; }
 		IReadOnlyList<ChartLineChoice> ListChoices { get; }
+		///<summary>What else can be changed of it, each with its options: the menu More.</summary>
+		IReadOnlyList<ChartLineChoice> ListChanges {
+			get {
+				return Array.Empty<ChartLineChoice>();
+			}
+		}
+		///<summary>With ChartLineEdits.Teeth, as the database has them.</summary>
+		IReadOnlyList<string> ListTeeth {
+			get {
+				return Array.Empty<string>();
+			}
+		}
+		void SetTeeth(IReadOnlyList<string> listTeeth) {
+			throw new InvalidOperationException("Not a line of several teeth.");
+		}
 		void SetTicked(bool isTicked);
 		///<summary>As the database has it.</summary>
 		void SetTooth(string toothNum);
@@ -99,6 +168,11 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 		///<summary>For the visit's group note.</summary>
 		public List<string> ListNoteLines { get; }=new List<string>();
 		public List<string> ListWarnings { get; }=new List<string>();
+		///<summary>ListNoteLines, each with its visit: a planned procedure on an appointment of another day is completed with that day's date.</summary>
+		public List<ObservationNoteLine> ListVisitLines { get; }=new List<ObservationNoteLine>();
+		///<summary>New planned treatment: the Chart reminds of what needs a preauthorization.</summary>
+		public List<long> ListProcNumsPlanned { get; }=new List<long>();
+		public List<long> ListProcNumsCompleted { get; }=new List<long>();
 	}
 
 	///<summary>Lines of one patient that wait to be added to the chart.</summary>
@@ -107,6 +181,10 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 		IReadOnlyList<IChartLine> ListLines { get; }
 		///<summary>Leaving the patient asks while this is true.</summary>
 		bool HasPending { get; }
+		///<summary>The recordings its lines came from: they stay in Dictations while a line waits.</summary>
+		IReadOnlyList<long> ListJobNums { get; }
+		///<summary>The recordings whose every line is dealt with, once: their jobs can be closed.</summary>
+		List<long> TakeJobsDone();
 		///<summary>The provider who spoke gets every entry; date is the day they are added. Each line is one action of the Chart's own; one that fails stays.</summary>
 		ChartLinesSaved Save(long provNum,DateTime date);
 		///<summary>Throw Away.</summary>

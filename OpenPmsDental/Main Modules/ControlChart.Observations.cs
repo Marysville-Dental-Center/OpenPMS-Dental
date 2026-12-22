@@ -111,7 +111,9 @@ namespace OpenPmsDental {
 			_dictationHost.SetObservationPlace(this);
 			_chartDictationControl=new ChartDictationControl(() => LayoutManager);
 			_chartDictationControl.VoiceClick+=Observations_Voice;
-			_chartDictationControl.RecordClick+=Observations_Record;
+			_chartDictationControl.DictateClick+=Observations_Dictate;
+			_chartDictationControl.StopRecordedClick+=_dictationHost.StopRecorded;
+			_chartDictationControl.FuncProcedureSelected=Observations_GetPlannedSelectedText;
 			_chartDictationControl.UndoClick+=Observations_Undo;
 			_chartDictationControl.PauseClick+=Observations_Pause;
 			_chartDictationControl.CloseBandClick+=Observations_CloseBand;
@@ -197,6 +199,8 @@ namespace OpenPmsDental {
 			if(dictatedExam==null) {
 				Pd.FillIfNeeded(EnumPdTable.Procedure,EnumPdTable.ToothInitial);
 				dictatedExam=DictatedExam.Create(Pd,(ToothNumberingNomenclature)PrefC.GetInt(PrefName.UseInternationalToothNumbers));
+				dictatedExam.ProcStatusChangeUi=new ChartProcStatusUi(this);
+				dictatedExam.FuncTreatPlanNums=Observations_GetTreatPlanNums;
 				Observations_AddSource(dictatedExam);
 			}
 			return dictatedExam;
@@ -280,7 +284,8 @@ namespace OpenPmsDental {
 					break;//words that waited for more
 				}
 				int countTicked=listLines.Count(x => x.IsTicked);
-				ChartLeaveAnswer answer=(FuncAskLeave??Observations_AskLeave)(ObservationTexts.GetLeaveQuestion(patientName,listLines.Count,countTicked,isAnythingLost),textStay,
+				ChartLeaveAnswer answer=(FuncAskLeave??Observations_AskLeave)(ObservationTexts.GetLeaveQuestion(patientName,listLines.Count,countTicked,isAnythingLost,
+					ObservationTexts.GetTreatment(listLines),_listChartLineSources.Exists(x => x.ListJobNums.Count>0)),textStay,
 					countTicked>0);
 				if(answer==ChartLeaveAnswer.Stay) {
 					if(isAnyAdded && PatNumShown==patNum) {
@@ -403,13 +408,14 @@ namespace OpenPmsDental {
 			}
 			DictationHost dictationHost=_dictationHost!;
 			bool isOn=dictationHost.IsObserving;
+			DictationRecorded? dictationRecorded=dictationHost.GetRecorded(PatNumShown);
 			_timerObservations!.Enabled=_observationSession.IsOn;
 			List<IChartLine> listLines=Observations_GetLines();
 			_chartDictationControl.ShowProviders(Providers.GetProvsForClinic(Clinics.ClinicNum).Where(x => !x.IsNotPerson).ToList(),_provNumDictated);
-			_chartDictationControl.ShowSession(ObservationView.Create(_observationSession,isOn && !_observationSession.IsOn,_observationNotice),_observationSession,isOn,
-				dictationHost.HasLivePhrases,PatNumShown==0 ? ObservationTexts.NoPatient : dictationHost.UnavailableText,isOn || Observations_FindExam()?.CanUndo==true);
+			_chartDictationControl.ShowSession(ObservationView.Create(_observationSession,isOn && !_observationSession.IsOn,_observationNotice,dictationRecorded),_observationSession,isOn,
+				dictationHost.HasLivePhrases,PatNumShown==0 ? ObservationTexts.NoPatient : dictationHost.UnavailableText,isOn || Observations_FindExam()?.CanUndo==true,dictationRecorded);
 			string linesNow=string.Join("\n",listLines.Select(x => x.Key+"|"+x.IsTicked+"|"+x.KindText+"|"+x.PlaceText+"|"+x.SurfacesText+"|"+x.CodeText+"|"+x.DescriptionText+"|"
-				+x.WordsText+"|"+string.Join(";",x.ListMarks)+"|"+x.Edits+"|"+string.Join(";",x.ListChoices.Select(y => y.Text+y.IsChecked))));
+				+x.WordsText+"|"+x.EffectText+"|"+string.Join(";",x.ListMarks)+"|"+x.Edits+"|"+string.Join(";",x.ListChoices.Select(y => y.Text+y.IsChecked))));
 			if(linesNow!=_linesDrawn || listLines.Count==0) {
 				_linesDrawn=linesNow;
 				string keyLast=_observationSession.ItemsLast.Count>0 ? "exam"+_observationSession.ItemsLast[_observationSession.ItemsLast.Count-1].Id : _keyShown;
@@ -525,15 +531,6 @@ namespace OpenPmsDental {
 			}
 		}
 
-		private void Observations_Record() {
-			string problem=((IObservationPlace)this).GetStartProblem(0);
-			if(problem!="") {
-				((IObservationPlace)this).Notice(problem);
-				return;
-			}
-			_dictationHost!.DictateExam(PatNumShown,FindForm());
-		}
-
 		private void Observations_Undo() {
 			_observationNotice="";
 			if(!_dictationHost!.IsObserving) {
@@ -551,6 +548,11 @@ namespace OpenPmsDental {
 
 		private void Observations_Pause() {
 			_observationNotice="";
+			if(_dictationHost!.GetRecorded(PatNumShown)?.State==DictationFlowState.Recording) {
+				_dictationHost.PauseRecorded();
+				Observations_Show();
+				return;
+			}
 			if(_observationSession!.State==PerioVoiceState.Paused) {
 				_observationSession.Resume();
 				return;
@@ -566,7 +568,7 @@ namespace OpenPmsDental {
 
 		private void Observations_AskThrowAway() {
 			int count=Observations_GetLines().Count;
-			if(count==0 || !MsgBox.Show(this,MsgBoxButtons.YesNo,ObservationTexts.GetAskThrowAway(count,Observations_FindExam()?.ListJobNums.Count>0))) {
+			if(count==0 || !MsgBox.Show(this,MsgBoxButtons.YesNo,ObservationTexts.GetAskThrowAway(count,_listChartLineSources.Exists(x => x.ListJobNums.Count>0)))) {
 				return;
 			}
 			_listChartLineSources.FindAll(x => x.PatNum==PatNumShown).ForEach(x => x.Clear());
@@ -596,6 +598,15 @@ namespace OpenPmsDental {
 			ToothNumberingNomenclature numbering=(ToothNumberingNomenclature)PrefC.GetInt(PrefName.UseInternationalToothNumbers);
 			switch(chartDictationEdit) {
 				case ChartDictationEdit.Tooth:
+					if((chartLine.Edits&ChartLineEdits.Teeth)!=0) {
+						using(FormToothPicker formToothPicker=new FormToothPicker(string.Join(",",chartLine.ListTeeth),null,numbering)) {
+							formToothPicker.PointAnchor=Cursor.Position;
+							if(formToothPicker.ShowDialog()==DialogResult.OK && formToothPicker.ToothNumbers!="") {
+								Observations_Change(() => chartLine.SetTeeth(formToothPicker.ToothNumbers.Split(',')));
+							}
+						}
+						return;
+					}
 					if((chartLine.Edits&ChartLineEdits.Tooth)==0) {
 						return;
 					}
@@ -617,6 +628,14 @@ namespace OpenPmsDental {
 							Observations_Change(() => chartLine.SetSurfaces(formSurfacePicker.Surfaces));
 						}
 					}
+					break;
+				case ChartDictationEdit.Main:
+					ChartLineChoice? chartLineChoice=chartLine.ListChoices.FirstOrDefault(x => x.IsMain);
+					if(chartLineChoice==null) {
+						Observations_Edit(ChartDictationEdit.Code);
+						return;
+					}
+					Observations_Change(chartLineChoice.Action);
 					break;
 				case ChartDictationEdit.Code:
 					if((chartLine.Edits&ChartLineEdits.Code)==0) {
@@ -670,7 +689,8 @@ namespace OpenPmsDental {
 			}
 			//Today, whatever is typed as the date of new entries in Enter Treatment: that tab is not seen from this one.
 			DateTime date=DateTime.Today;
-			List<string> listNoteLines=new List<string>();
+			List<ObservationNoteLine> listVisitLines=new List<ObservationNoteLine>();
+			List<long> listProcNumsPlanned=new List<long>();
 			List<string> listMessages=new List<string>();
 			Cursor cursorBefore=Cursor;
 			Cursor=Cursors.WaitCursor;
@@ -689,7 +709,8 @@ namespace OpenPmsDental {
 					if(chartLinesSaved.Error!="") {
 						listMessages.Add(chartLinesSaved.Error);
 					}
-					listNoteLines.AddRange(chartLinesSaved.ListNoteLines);
+					listVisitLines.AddRange(chartLinesSaved.ListVisitLines);
+					listProcNumsPlanned.AddRange(chartLinesSaved.ListProcNumsPlanned);
 					listMessages.AddRange(chartLinesSaved.ListWarnings);
 				}
 			}
@@ -705,16 +726,15 @@ namespace OpenPmsDental {
 			if(listMessages.Count>0) {
 				Observations_ShowMessage(string.Join("\r\n",listMessages));
 			}
-			if(listNoteLines.Count>0) {
-				Observations_AddToVisitNote(patNum,listNoteLines);
-			}
+			Observations_AddToVisitNotes(patNum,listVisitLines);
+			Observations_RemindOfPreAuth(patNum,listProcNumsPlanned);
 		}
 
-		///<summary>The findings go into the group note of today's visit. The note typed in its row is saved first, with its questions, as before every other way to a note
+		///<summary>What was found, and what was said of treatment, goes into the group note of its visit. The note typed in its row is saved first, with its questions, as before every other way to a note
 		///(PrepareNoteWindow); a signed or locked note, or none, is not written to: the lines are shown, to be copied.</summary>
-		private void Observations_AddToVisitNote(long patNum,List<string> listNoteLines) {
+		private void Observations_AddToVisitNote(long patNum,DateTime dateVisit,List<string> listNoteLines) {
 			DictationVisitNoteWriter dictationVisitNoteWriter=new DictationVisitNoteWriter(new DictationRecords());
-			string problem=dictationVisitNoteWriter.Append(patNum,listNoteLines,PrepareNoteWindow);
+			string problem=dictationVisitNoteWriter.Append(patNum,listNoteLines,PrepareNoteWindow,dateVisit);
 			if(problem=="") {
 				return;
 			}
@@ -729,8 +749,8 @@ namespace OpenPmsDental {
 
 		///<summary>Recordings whose every line was added, or passed over, are closed; the others stay in Dictations.</summary>
 		private void Observations_CloseJobs() {
-			List<long>? listJobNums=Observations_FindExam()?.TakeJobsDone();
-			if(listJobNums!=null && listJobNums.Count>0) {
+			List<long> listJobNums=_listChartLineSources.SelectMany(x => x.TakeJobsDone()).ToList();
+			if(listJobNums.Count>0) {
 				_dictationHost?.ExamsDone(listJobNums);
 			}
 		}

@@ -39,10 +39,19 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   recognition stays, for practices without dictation and for when the transcription computer is off. It needs an OpenPMS API that serves live phrases.
 - **Chart an exam by voice** ([how-to](../how-to/chart-an-exam-by-voice.md)): the Chart has a **Dictation** tab while dictation is on for the practice. Press **Voice Charting** and call the
   exam out ("missing one and sixteen", "MO amalgam on three", "watch nineteen occlusal"): each becomes a line in the list and a half-strength mark on its tooth. Check the lines,
-  correct them, and press **Add to Chart**; nothing is saved before, and what was not understood is listed as said. **Dictate the Exam** does the same from one recording. A worn
+  correct them, and press **Add to Chart**; nothing is saved before, and what was not understood is listed as said. **Dictate** > **Exam** does the same from one recording. A worn
   microphone's **Observations** button opens the tab and starts it. PFM, ceramic and metal bridges each get their own codes. **Setup > Dictation, Words**
   ([how-to](../how-to/set-up-dictation.md#7-check-the-words-for-kinds-of-work)) has your procedure code for every kind of work, filled in beforehand from your Auto Codes, buttons and code
   list for you to check. It needs an OpenPMS API that serves live phrases ([SCRIBE-2b](../port-notes/SCRIBE-2b.md)).
+- **Dictate treatment** ([how-to](../how-to/dictate-treatment.md)): **Dictate** > **Treatment** on the Chart's Dictation tab, or a worn microphone's **Treatment** button. Say what you plan and what you did; each
+  becomes a line that says what it will do: plan it, set the planned procedure complete with its fee, or record existing work that is not billed. Correct the lines, tick what is right, and press **Add to
+  Chart**: nothing is planned, completed or billed before. Working lengths of a root canal become lines for the visit's note. It needs drafts turned on and an OpenPMS API that makes
+  them ([SCRIBE-4b](../port-notes/SCRIBE-4b.md)).
+- **Dictate next steps, a lab case or medical history** ([how-to](../how-to/dictate-next-steps.md)): each becomes a line with **Open**, which opens the planned appointment, the task, the
+  referral, Edit Lab Case or Medical with your words filled in or beside it; you check and save that window as always. Edit Lab Case and Medical have **Dictate** of their own. Allergies, medications
+  and problems are never entered for you, and prescriptions are not dictated ([SCRIBE-6](../port-notes/SCRIBE-6.md)).
+- **What turning drafts on means has grown:** the text of a dictated treatment, next step, lab case or medical history is sent to the language model as soon as it is transcribed, not
+  only when a summary is asked for. Setup > Dictation says so where drafts are turned on.
 - **A summary of a dictation, or an auto note filled from it** ([how-to](../how-to/dictate-a-note.md#a-summary-or-an-auto-note-filled-in)): the Dictation window's new
   list **Show** has As Dictated, Summary and Filled Template. A draft is made by the practice's OpenPMS API with a language model when the user asks for it, or by itself as soon as the text is
   ready for a user who chose to see one of the two first (**Show first**, asked once); what was not found in the dictation is marked, and nothing goes into the note before it is read and added. Off until the practice turns it on in Setup > Dictation, which says what then

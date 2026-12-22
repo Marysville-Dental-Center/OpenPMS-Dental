@@ -2,8 +2,7 @@
 
 Design: [Speaking into the chart](../specs/scribe-structured-entry.md), section 6, and [scribing](../specs/scribing.md), 7.1 and 8.6. Built on
 [SCRIBE-2](SCRIBE-2.md) (the list, its checks and its saving) and [SCRIBE-3](SCRIBE-3.md) (drafts). Specification: OpenPMS-Dental-API 4078a5a, `createSpeechDraft`, kinds
-`TreatmentPlan` and `CompleteProcedure`. This note covers the first part (SCRIBE-4a), **the logic without a window**; nothing user-visible yet, so there is no how-to guide or
-release note.
+`TreatmentPlan` and `CompleteProcedure`. This note covers the first part (SCRIBE-4a), **the logic without a window**; the window is [SCRIBE-4b](SCRIBE-4b.md).
 
 **The rule everything follows:** a completed procedure is a charge on the patient's account and a claim to a payer. Only a planned procedure of the patient is ever set complete, only
 one that a ticked line names, and only as the Chart's own Set Complete does it.
@@ -49,7 +48,8 @@ one that a ticked line names, and only as the Chart's own Set Complete does it.
 
 A content of another shape, over 500 items or over the text bounds is refused as a whole. An item never is: a field that is not valid is left empty and named (`TreatmentDraftFault`), and the
 line waits for a person. That holds for a kind that is none of the four, a tooth that is not one, surfaces, areas, a code, priority or prognosis that was not sent, units,
-a text over 1000 characters, a field of another type, something of the patient's taken out, and "done here" without its words.
+a text over 1000 characters, a field of another type, something of the patient's taken out, and "done here" without its words. Since SCRIBE-4b also teeth
+of which the quoted words name none (`OtherTooth`).
 
 - **Teeth** are all read or none: "3", "8,9", "3-5" (within one arch and dentition), in the practice's numbering. A supernumerary tooth is not taken from speech.
 - **Verified** is checked again: the quotes at their places, and the item's `Words` in the transcript.

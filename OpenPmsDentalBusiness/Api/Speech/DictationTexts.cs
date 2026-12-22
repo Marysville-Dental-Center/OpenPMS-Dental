@@ -104,6 +104,13 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 					break;
 				case DictationPlaceKind.Exam:
 					return "Exam, for the tooth chart";
+				case DictationPlaceKind.Treatment:
+					listParts.Add(procCode=="" ? "Treatment, for the chart" : "Treatment done");
+					break;
+				case DictationPlaceKind.NextSteps:
+				case DictationPlaceKind.LabCase:
+				case DictationPlaceKind.MedHistory:
+					return DictationListKinds.GetName(kind);
 				default:
 					return "Dictation";
 			}
@@ -111,7 +118,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			if(procedure!="" && kind!=DictationPlaceKind.GroupNote) {//a group note's own procedure code means nothing to staff
 				listParts.Add(procedure);
 			}
-			if(date.Year>1880) {
+			if(date.Year>1880 && kind!=DictationPlaceKind.Treatment) {//the planned procedure's date says nothing of when it was done
 				listParts.Add(FormatDate(date,culture,isShort));
 			}
 			return string.Join(", ",listParts);

@@ -39,7 +39,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		///Keys to compare with a key message's.</summary>
 		public string ShortcutKey { get; set; }="";
 		public bool AreTonesOn { get; set; }=true;
-		///<summary>SCRIBE-5b: after so many minutes without a reading voice charting in the Perio Chart pauses itself; 0 for never.</summary>
+		///<summary>SCRIBE-5b: after so many minutes without a reading voice charting, in the Perio Chart and of an exam, pauses itself; 0 for never.</summary>
 		public int PerioPauseMinutes { get; set; }=DefaultPerioPauseMinutes;
 
 		///<summary>%LOCALAPPDATA%\OpenPMS-Dental\dictation.xml.</summary>

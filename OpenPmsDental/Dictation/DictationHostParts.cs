@@ -71,6 +71,10 @@ namespace OpenPmsDental {
 		string PrepareStart(long patNum,long provNum,DictationSpeaker dictationSpeaker);
 		///<summary>A recording's text, read into the list of the patient shown.</summary>
 		void ReadTranscript(string text,long jobNum,long provNum);
+		///<summary>The tab is what the Chart shows now, and the Chart is the module on the screen.</summary>
+		bool IsShown { get; }
+		///<summary>SCRIBE-4b, SCRIBE-6: a draft's lines, at the end of the list of the patient shown. "", or why not. provNum: who spoke, 0 when it does not matter.</summary>
+		string AddDraft(DictationListResult dictationListResult,long provNum);
 		///<summary>A log off that could not ask: the lines go, and this says which, for the same user when they are back; "" when there were none.</summary>
 		string TakeNotAdded();
 		///<summary>Shows why nothing started, or why a worn button did nothing.</summary>
@@ -152,6 +156,8 @@ namespace OpenPmsDental {
 		public Func<long,AutoNote?> FuncReadAutoNote { get; set; }=x => null;
 		///<summary>The procedures attached to the note dictated into; null when it has none to ask for.</summary>
 		public Func<DictationTarget,List<Procedure>?> FuncReadProcedures { get; set; }=x => null;
+		///<summary>SCRIBE-4b, SCRIBE-6: what the draft of lines is asked with: the practice's lists. In the background.</summary>
+		public Func<DictationTarget,DictationDraftRequest> FuncListRequest { get; set; }=DictationDraftRequest.ForList;
 		///<summary>Who may review for whom, with the sign-in's session. In the background.</summary>
 		public Func<Func<ApiSession>,List<SpeechReviewAssistant>> FuncReadAssistants { get; set; }=x => new List<SpeechReviewAssistant>();
 		///<summary>SpeechPrompt.ReadForPractice of a provider. In the background; kept for the sign-in.</summary>

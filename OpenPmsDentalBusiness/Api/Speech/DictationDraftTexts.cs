@@ -42,20 +42,21 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public const string Unusable="No usable draft came back."+_useAsDictated;
 		///<summary>In Setup > Dictation, with the setting that turns drafts on.</summary>
 		public const string SettingDescription="On, a user can ask for a summary of a dictation, have an auto note filled from it, or have a claim narrative, a referral letter or a visit "
-			+"summary written from the chart. The text of that dictation, or the chart's notes the user ticked, then leaves the "
+			+"summary written from the chart; and a dictated treatment, next step, lab case or medical history is made into lines to check. The text of that dictation, or the chart's notes the user ticked, then leaves the "
 			+"practice: the practice's OpenPMS API sends it to its language model provider, with the patient's name, birth date, numbers and address taken "
 			+"out. What was said or noted can still identify a patient, so the practice needs an agreement with the provider that covers patient information. "
-			+"Recordings are never sent. A document is sent when a user presses Write. A dictation's text is sent when a user asks for a summary or a template; for a user "
-			+"whose Show first (This Computer) is one of those, each dictation's text is sent by itself as soon as it is ready. Off, nothing leaves the practice.";
+			+"Recordings are never sent. A document is sent when a user presses Write. A dictated note's text is sent when a user asks for a summary or a template; for a user "
+			+"whose Show first (This Computer) is one of those, by itself as soon as it is ready. The text of a treatment, next step, lab case or medical history is always sent by itself. "
+			+"Off, nothing leaves the practice.";
 		public const string AskTurnOn="Turn drafts on?\r\n\r\nThe text of dictations, and the chart's notes a document is written from, will then leave the practice when a user asks for a draft: the practice's OpenPMS API sends it to its "
-			+"language model provider, with the patient's name, birth date, numbers and address taken out. For a user whose Show first is Summary or Filled Template, each "
-			+"dictation's text is sent by itself as soon as it is ready.\r\n\r\nTurn this on only if the practice has an agreement with the "
+			+"language model provider, with the patient's name, birth date, numbers and address taken out. The text of a dictated treatment, next step, lab case or medical history, and "
+			+"of each dictation of a user whose Show first is Summary or Filled Template, is sent by itself as soon as it is ready.\r\n\r\nTurn this on only if the practice has an agreement with the "
 			+"provider that covers patient information.";
 		///<summary>Beside Show first (Setup > Dictation, This Computer).</summary>
 		public const string ShowFirstSends="With Summary or Filled Template, each dictation's text is then sent by itself as soon as it is ready.";
 		///<summary>Asked once, when a user who saw the text as dictated first chooses one of the others.</summary>
 		public const string AskShowFirst="Show a draft first?\r\n\r\nEach dictation's text is then sent by itself as soon as it is ready, without another press: the practice's OpenPMS API sends it "
-			+"to its language model provider, with the patient's name, birth date, numbers and address taken out. With As Dictated first, a text is sent only when you choose Summary or "
+			+"to its language model provider, with the patient's name, birth date, numbers and address taken out. With As Dictated first, a note's text is sent only when you choose Summary or "
 			+"Filled Template for it.";
 		///<summary>Under the settings while drafts are on.</summary>
 		public const string SettingsNote="Drafts are on: dictated text and chart notes can go to the language model provider.";

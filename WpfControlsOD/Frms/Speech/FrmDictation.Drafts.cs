@@ -279,6 +279,7 @@ namespace OpenPmsDental {
 
 		private void butTryAgain_Click(object? sender,EventArgs e) {
 			_drafts?.TryAgain();
+			_listDraft?.TryAgain();
 		}
 
 		private void textTranscript_TextChanged(object? sender,EventArgs e) {

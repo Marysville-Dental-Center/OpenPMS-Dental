@@ -31,6 +31,11 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		TakenOut=1024,
 		///<summary>"Done here", and its words are not in the dictation: not taken over.</summary>
 		DoneHere=2048,
+		///<summary>The words it rests on name teeth, and none of them is its own (SCRIBE-4b): the quote is in the dictation, and the item may be of another tooth all the same.</summary>
+		OtherTooth=4096,
+		///<summary>Haderup numbering, treatment planned or done: the sign gives the jaw, and the API finds the quoted words without signs ("6-" where "6+" was said,
+		///docs/port-notes/SCRIBE-API.md). A person checks it.</summary>
+		Jaw=8192,
 	}
 
 	///<summary>One item as drafted. Immutable.</summary>

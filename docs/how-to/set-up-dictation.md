@@ -67,8 +67,8 @@ On each computer staff dictate at:
    whether the microphone is good enough: under 16,000 Hz more words are misheard. Nothing is sent, and the recording is deleted.
 2. For a key that does the same as **Dictate**, click **Shortcut key** and press it: a letter or digit with Ctrl and Shift, or F13 to F24,
    which a foot pedal can send.
-3. **Voice perio pauses itself after ... minutes without a reading**: how long [charting perio by voice](chart-perio-by-voice.md) goes on listening
-   when nothing is charted, 1 to 60 minutes; 0 for never.
+3. **Voice charting pauses itself after ... minutes without a reading**: how long [perio](chart-perio-by-voice.md) and [the exam](chart-an-exam-by-voice.md) by voice go on
+   listening when nothing is charted, 1 to 60 minutes; 0 for never.
 4. Choose whether you press **Dictate** to start and again to stop, or hold it down while you speak. This is your own choice and follows you
    to every computer; the rest belongs to the computer.
 5. **Show first** is what you see when a dictation is ready to check: As Dictated, Summary or Filled Template. It can be chosen once the practice
@@ -96,7 +96,7 @@ provider whoever is signed in.
   **Next Tooth** work while it does.
 - **Observations** opens the selected patient's Chart on its Dictation tab and [charts the exam by voice](chart-an-exam-by-voice.md); the same button ends it. **Undo**, **Back** and
   **Pause** work while it does.
-- Treatment can be set already and comes in a later version.
+- **Treatment** opens the selected patient's Chart on its Dictation tab and [records a treatment](dictate-treatment.md); the same button stops and sends it. **Pause** pauses it.
 - **"This button also types or acts in the window in front":** Windows gives the key to the program in front as well. Set the remote to send
   F13 to F24 if it can.
 - **Model only** beside a device: Windows cannot tell it from another of the same model. Give another provider a different model.
@@ -105,11 +105,12 @@ provider whoever is signed in.
 ## 6. Turn on drafts
 
 With drafts on, a user can ask for a summary of a dictation, or have an auto note filled from it ([Dictate a note](dictate-a-note.md#a-summary-or-an-auto-note-filled-in)),
-and have a [claim narrative](write-a-claim-narrative.md), a [referral letter](write-a-referral-letter.md) or the patient's [visit summary](write-a-visit-summary.md) written from the chart.
+have a [dictated treatment](dictate-treatment.md), [next step, lab case or medical history](dictate-next-steps.md) made into lines to check, and have a [claim narrative](write-a-claim-narrative.md), a [referral letter](write-a-referral-letter.md) or the patient's [visit summary](write-a-visit-summary.md) written from the chart.
 They are off until you turn them on, because **the text of those dictations, and the chart's notes a document is written from, then leave the practice**:
 
-- The practice's OpenPMS API sends it to its language model provider: a document when a user presses **Write**, a dictation when a user asks for a summary or a template,
-  or by itself as soon as it is ready for a user whose **Show first** (step 4) is one of those. The recording is never sent.
+- The practice's OpenPMS API sends it to its language model provider: a document when a user presses **Write**, a dictated note when a user asks for a summary or a template,
+  or by itself as soon as it is ready for a user whose **Show first** (step 4) is one of those. The text of a dictated treatment, next step, lab case or medical history is
+  sent by itself as soon as it is ready, since its lines are the draft. The recording is never sent.
 - The patient's name, birth date, numbers and address are taken out first. What was said or noted can still identify a patient, so **the practice needs an
   agreement with the provider that covers patient information**.
 - The provider's key is kept on the OpenPMS API's server. No computer of the practice talks to the provider itself.

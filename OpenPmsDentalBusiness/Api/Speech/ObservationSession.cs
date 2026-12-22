@@ -42,6 +42,9 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			}
 		}
 
+		///<summary>The measurements the last phrase was, as their line of the note has them; "" for any other.</summary>
+		public string NoteLast { get; private set; }="";
+
 		///<summary>The last phrase, or button, took something back.</summary>
 		public bool IsLastUndone { get; private set; }
 		#endregion What the window shows
@@ -58,6 +61,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		///<summary>The lines are gone, or the exam is: nothing of it is shown as heard any more.</summary>
 		public void ForgetLast() {
 			_listIdsLast.Clear();
+			NoteLast="";
 			IsLastUndone=false;
 			IsLastEntered=false;
 			HeardLast="";
@@ -116,7 +120,8 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			IsLastUndone=examAnswer.IsUndone;
 			//Words that were not caught or not understood can make an earlier line doubtful. They are not that line: it is not shown as what was just heard.
 			bool isOnlyDoubted=!examAnswer.IsAnyAdded && (examAnswer.IsLost || examAnswer.ListNotRead.Count>0);
-			bool isRead=examAnswer.ListItems.Count>0 && !isOnlyDoubted;
+			NoteLast=examAnswer.TextNote;
+			bool isRead=(examAnswer.ListItems.Count>0 && !isOnlyDoubted) || NoteLast!="";
 			_listIdsLast=isRead ? examAnswer.ListItems.Select(x => x.Id).ToList() : new List<int>();
 			IsLastEntered=isRead;
 			if(isRead || examAnswer.IsUndone || examAnswer.ListNotRead.Count>0) {

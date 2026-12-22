@@ -65,7 +65,8 @@ document that came with questions and no text shows them, with an empty text to 
 ## For the other parts
 
 - **Treatment (SCRIBE-4's window):** the API accepts Haderup's signs in a draft's teeth when the practice's numbering is Haderup, and looks for the quoted words without punctuation: "6-" is found where "6+" was said. On an item of a planned or completed
-  treatment in that numbering the reviewer has to check the jaw, and the line has to say so. No window shows those items yet, so it is not built here.
+  treatment in that numbering the reviewer has to check the jaw, and the line says so: it is marked "Check the jaw: + is upper, - is lower" and not ticked until
+  somebody ticks it or picks the tooth ([SCRIBE-4b](SCRIBE-4b.md)).
 - **Recorded visits:** `Speech.Ambient.AgreeSeconds` and `Speech.Ambient.OtherPatientSeconds` are in the API's settings catalog, so Setup > Dictation lists them; the recording's part reads them. `Placeholders` is not sent for its note; its marks would know every kind.
 
 ## Tests

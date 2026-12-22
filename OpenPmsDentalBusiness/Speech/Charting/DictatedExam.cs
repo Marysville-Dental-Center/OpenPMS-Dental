@@ -24,10 +24,12 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 		public bool IsUndone { get; internal set; }
 		///<summary>"Stop" was said.</summary>
 		public bool IsStop { get; internal set; }
+		///<summary>The phrase was endodontic measurements: their line for the note, "" for any other.</summary>
+		public string TextNote { get; internal set; }="";
 	}
 
 	///<summary>See the head of this file. Not thread safe: use it from the window's thread.</summary>
-	public sealed class DictatedExam:IChartLineSource {
+	public sealed partial class DictatedExam:IChartLineSource {
 		private readonly ConditionsReader _conditionsReader;
 		private readonly ToothNumberingNomenclature _numbering;
 		private readonly List<long> _listJobNums=new List<long>();
@@ -71,7 +73,7 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 
 		public bool HasPending {
 			get {
-				return Items.HasPending || WordsHeld!="";
+				return Items.HasPending || WordsHeld!="" || _listNotes.Count>0;
 			}
 		}
 
@@ -81,7 +83,7 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 		#region What was said
 		///<summary>An answer of the phrase queue.</summary>
 		public ExamAnswer Read(PhraseHeard phraseHeard) {
-			return Apply(_conditionsReader.Read(phraseHeard));
+			return ReadEndo(phraseHeard)??Apply(_conditionsReader.Read(phraseHeard));
 		}
 
 		///<summary>Words were spoken that nobody will get the text of.</summary>
@@ -101,7 +103,7 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 
 		///<summary>Takes back the last phrase, as the word does.</summary>
 		public ExamAnswer Undo() {
-			return Apply(_conditionsReader.Read("undo"));
+			return TryUndoEndo() ? new ExamAnswer { IsUndone=true } : Apply(_conditionsReader.Read("undo"));
 		}
 
 		///<summary>A whole recording, read after what is in the list. A second time the same one is not read.</summary>
@@ -110,7 +112,7 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 				return new ExamAnswer();
 			}
 			Apply(_conditionsReader.StartAnew());
-			ExamAnswer examAnswer=Apply(_conditionsReader.ReadTranscript(text));
+			ExamAnswer examAnswer=Apply(_conditionsReader.ReadTranscript(TakeEndo(text)));
 			if(jobNum!=0) {
 				_listJobNums.Add(jobNum);
 			}
@@ -120,7 +122,7 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 		private ExamAnswer Apply(ConditionReading reading) {
 			Items.Apply(reading);
 			WordsHeld=reading.WordsHeld;
-			CanUndo=Items.HasPending;
+			CanUndo=Items.HasPending || _listNotes.Count>0;
 			bool isLost=false;
 			foreach(WordsNotRead wordsNotRead in reading.NotRead.Where(x => x.Reason==ConditionNotReadReason.Lost)) {
 				Items.RemoveNotRead(wordsNotRead);//there are no words to enter by hand; what was said next carries the mark
@@ -135,21 +137,30 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 		#region The list
 		public IReadOnlyList<IChartLine> ListLines {
 			get {
-				return Items.ListItems.Select(x => (IChartLine)new ExamLine(this,x)).Concat(Items.ListNotRead.Select(x => new NotReadLine(this,x))).ToList();
+				return Items.ListItems.Select(x => (IChartLine)new ExamLine(this,x)).Concat(GetNoteLines()).Concat(Items.ListNotRead.Select(x => new NotReadLine(this,x)))
+					.Concat(GetQuestionLines()).ToList();
 			}
 		}
 
 		public ChartLinesSaved Save(long provNum,DateTime date) {
-			ObservationSaveResult result=new ObservationSaver(provNum,date,_numbering).Save(Items);
+			HashSet<int> hashSetNotesTicked=_listNotes.Where(x => x.IsTicked).Select(x => x.Id).ToHashSet();//as they are now: a prompt of a completed procedure lets the list be changed
+			ObservationSaveResult result=new ObservationSaver(provNum,date,_numbering,ProcStatusChangeUi,FuncTreatPlanNums()).Save(Items);
 			ChartLinesSaved chartLinesSaved=new ChartLinesSaved { Error=result.Error,CountSaved=result.CountSaved,CountFailed=result.CountFailed };
 			chartLinesSaved.ListNoteLines.AddRange(result.ListNoteLines);
 			chartLinesSaved.ListWarnings.AddRange(result.ListWarnings);
+			chartLinesSaved.ListVisitLines.AddRange(result.ListVisitLines);
+			chartLinesSaved.ListProcNumsPlanned.AddRange(result.ListProcNumsPlanned);
+			chartLinesSaved.ListProcNumsCompleted.AddRange(result.ListProcNumsCompleted);
+			if(result.Error=="") {
+				TakeNotes(chartLinesSaved,hashSetNotesTicked,date);
+			}
 			return chartLinesSaved;
 		}
 
 		public void Clear() {
 			Finish();//what waited goes too
 			Items.Clear();
+			ClearTreatment();
 			_listJobNums.Clear();
 		}
 
@@ -158,6 +169,7 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 			if(HasPending) {
 				return new List<long>();
 			}
+			SetQuestionsDone();
 			List<long> listJobNums=_listJobNums.ToList();
 			_listJobNums.Clear();
 			return listJobNums;
@@ -220,7 +232,7 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 
 			private ProcedureCode? ProcedureCode {
 				get {
-					return Items.ConditionCodes.PracticeCodes.GetCode(_item.CodeNum);
+					return Items.ConditionCodes.PracticeCodes.GetCode(_item.ProcedurePlanned?.CodeNum??_item.CodeNum);
 				}
 			}
 
@@ -232,20 +244,48 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 
 			public string KindText {
 				get {
-					switch(_item.Kind) {
-						case ConditionKind.MissingTooth:
-							return Lans.g("Dictation","Missing");
-						case ConditionKind.Finding:
-							return Lans.g("Dictation","Finding");
-						//Of a drafted treatment (SCRIBE-4), which nothing adds yet: never to be read as existing work.
-						case ConditionKind.PlannedTreatment:
-							return Lans.g("Dictation","Planned");
-						case ConditionKind.CompletedTreatment:
-							return Lans.g("Dictation","Completed");
-						default:
-							return _item.IsDoneHere ? Lans.g("Dictation","Done here") : Lans.g("Dictation","Existing");
-					}
+					return DictatedExam.GetKindText(_item);
 				}
+			}
+
+			public string EffectText {
+				get {
+					return _dictatedExam.GetEffectText(_item);
+				}
+			}
+
+			public bool IsSetComplete {
+				get {
+					return _item.IsSetComplete;
+				}
+			}
+
+			public double Fee {
+				get {
+					return _item.IsSetComplete ? _item.ProcedurePlanned!.ProcFeeTotal : 0;
+				}
+			}
+
+			public bool IsPlan {
+				get {
+					return _item.Kind==ConditionKind.PlannedTreatment;
+				}
+			}
+
+			public IReadOnlyList<ChartLineChoice> ListChanges {
+				get {
+					return _dictatedExam.GetChanges(_item);
+				}
+			}
+
+			public IReadOnlyList<string> ListTeeth {
+				get {
+					return _item.TeethSaid;
+				}
+			}
+
+			public void SetTeeth(IReadOnlyList<string> listTeeth) {
+				Items.SetTeeth(_item.Id,listTeeth);
 			}
 
 			public string ToothNum {
@@ -256,12 +296,27 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 
 			public string PlaceText {
 				get {
+					if(_item.IsSetComplete) {//it is completed as it is planned
+						string placePlanned=ObservationItems.GetPlaceText(_item.ProcedurePlanned!,_dictatedExam._numbering);
+						return _item.ProcedurePlanned!.ToothNum!="" ? Tooth.Display(_item.ProcedurePlanned.ToothNum,_dictatedExam._numbering)
+							: placePlanned=="" ? Lans.g("Dictation","Mouth") : placePlanned.TrimStart('#');
+					}
+					if(_item.Draft!=null && _item.ToothNum=="" && _item.ListTeeth.Count>0) {
+						return (_item.Area=="" ? "" : _item.Area+" ")+string.Join(", ",_item.ListTeeth.Select(x => Tooth.Display(x,_dictatedExam._numbering)));
+					}
+					if(_item.Draft!=null && _item.ToothNum=="" && _item.Area=="" && !_item.IsPlaceFit) {
+						return "";//not known yet
+					}
 					return _dictatedExam.GetPlace(_item.ToothNum,_item.Area);
 				}
 			}
 
 			public string SurfacesText {
 				get {
+					if(_item.IsSetComplete) {
+						Procedure procedure=_item.ProcedurePlanned!;
+						return string.IsNullOrEmpty(procedure.ToothNum) ? "" : Tooth.SurfTidyFromDbToDisplay(procedure.Surf??"",procedure.ToothNum);
+					}
 					return _item.ToothNum=="" || (_item.Marks&ObservationMark.SurfacesDoNotFit)!=0 ? _item.Surfaces : Tooth.SurfTidyFromDbToDisplay(_item.Surfaces,_item.ToothNum);
 				}
 			}
@@ -287,7 +342,7 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 
 			public string WordsText {
 				get {
-					return _item.Spoken.Words;
+					return _item.Draft!=null && _item.Draft.WordsQuoted!="" ? _item.Draft.WordsQuoted : _item.Spoken.Words;
 				}
 			}
 
@@ -320,6 +375,9 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 					if(_item.Kind==ConditionKind.MissingTooth) {
 						return ChartLineEdits.Tooth;
 					}
+					if(_item.IsDraftedTreatment) {
+						return GetEditsOfDraft();
+					}
 					ChartLineEdits chartLineEdits=_item.ToothNum=="" ? ChartLineEdits.None : ChartLineEdits.Tooth;
 					bool isOfSurfaces=_item.Kind==ConditionKind.Finding || WorkWords.Find(_item.WorkKey)?.Area==WorkArea.Surfaces || ProcedureCode?.TreatArea==TreatmentArea.Surf;
 					if(isOfSurfaces && _item.ToothNum!="") {
@@ -327,6 +385,24 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 					}
 					return chartLineEdits|ChartLineEdits.Code|(_item.Kind==ConditionKind.ExistingWork ? ChartLineEdits.DoneHere : ChartLineEdits.None);
 				}
+			}
+
+			///<summary>The place the code takes; any while there is no code. Of one set complete as it is planned, though something else was said, only the code, which asks again:
+			///the plan itself is corrected in Edit Procedure.</summary>
+			private ChartLineEdits GetEditsOfDraft() {
+				if(_item.IsSetComplete && (_item.Marks&ObservationMark.OtherPlanned)!=0) {
+					return ChartLineEdits.Code;
+				}
+				ChartLineEdits chartLineEdits=ChartLineEdits.Code|(_item.Kind==ConditionKind.ExistingWork ? ChartLineEdits.DoneHere : ChartLineEdits.None);
+				ProcedureCode? procedureCode=Items.ConditionCodes.PracticeCodes.GetCode(_item.CodeNum);
+				TreatmentArea treatmentArea=procedureCode?.TreatArea??TreatmentArea.Surf;
+				if(treatmentArea==TreatmentArea.Surf || treatmentArea==TreatmentArea.Tooth) {
+					chartLineEdits|=ChartLineEdits.Tooth;
+				}
+				else if(treatmentArea==TreatmentArea.ToothRange || procedureCode!.AreaAlsoToothRange) {
+					chartLineEdits|=ChartLineEdits.Teeth;
+				}
+				return treatmentArea==TreatmentArea.Surf && _item.ToothNum!="" ? chartLineEdits|ChartLineEdits.Surfaces : chartLineEdits;
 			}
 
 			public bool IsDoneHere {
@@ -337,7 +413,7 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 
 			public IReadOnlyList<ChartLineChoice> ListChoices {
 				get {
-					List<ChartLineChoice> listChoices=new List<ChartLineChoice>();
+					List<ChartLineChoice> listChoices=_dictatedExam.GetDraftChoices(_item).ToList();
 					int id=_item.Id;
 					ObservationItems observationItems=Items;
 					if((_item.Marks&ObservationMark.PonticsNotSaid)!=0) {
@@ -497,7 +573,7 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 			private string GetReason() {
 				switch(_wordsNotRead.Reason) {
 					case ConditionNotReadReason.Treatment:
-						return Lans.g("Dictation","About treatment: enter it in Enter Treatment");
+						return Lans.g("Dictation","About treatment: dictate it with Dictate, Treatment, or enter it by hand");
 					case ConditionNotReadReason.Ambiguous:
 						return Lans.g("Dictation","It can mean two things: enter it by hand");
 					case ConditionNotReadReason.Incomplete:

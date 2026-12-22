@@ -118,7 +118,7 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 			ListTeeth=listTeeth.Count>1 ? listTeeth : Array.Empty<string>();
 			Area=!IsDraftedTreatment && area.Length==1 && char.IsAsciiDigit(area[0]) ? "" : area;//a finding of a sextant has it in its words only
 			IsOfRange=false;
-			Faults&=~(TreatmentDraftFault.Tooth|TreatmentDraftFault.Area);
+			Faults&=~(TreatmentDraftFault.Tooth|TreatmentDraftFault.Area|TreatmentDraftFault.OtherTooth|TreatmentDraftFault.Jaw);
 			ClearChoice();
 		}
 
@@ -851,6 +851,8 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 				(TreatmentDraftFault.Shape,Lans.g("Dictation","Something of the draft could not be read: check all of this line")),
 				(TreatmentDraftFault.TakenOut,Lans.g("Dictation",DictationDraftTexts.TakenOut)),
 				(TreatmentDraftFault.DoneHere,Lans.g("Dictation","Done here, or elsewhere?")),
+				(TreatmentDraftFault.Jaw,Lans.g("Dictation","Check the jaw: + is upper, - is lower")),
+				(TreatmentDraftFault.OtherTooth,Lans.g("Dictation","The words name another tooth: check")),
 			};
 			return listTexts.FindAll(x => (item.Faults&x.Fault)!=0).ConvertAll(x => x.Text);
 		}

@@ -139,10 +139,9 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			return name;
 		}
 
-		///<summary>An action as the lists offer it; the modes that are not in this version say so.</summary>
+		///<summary>An action as the lists offer it.</summary>
 		public static string GetActionText(string action) {
-			string text=SpeechButtonActions.GetText(ApiTransport.CleanText(action,40));
-			return SpeechButtonActions.IsMode(action) && !SpeechButtonActions.ModesHere.Contains(action) ? text+" (coming in a later version)" : text;
+			return SpeechButtonActions.GetText(ApiTransport.CleanText(action,40));
 		}
 
 		public static string GetKindText(string kind) {

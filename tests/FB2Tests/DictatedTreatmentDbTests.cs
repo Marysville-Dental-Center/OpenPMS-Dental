@@ -26,12 +26,12 @@ using ClaimProc=OpenPmsDentalBusiness.ClaimProc;
 namespace FB2Tests {
 	[TestClass]
 	public class DictatedTreatmentDbTests {
-		private const string CROWN="Y4101";
+		internal const string CROWN="Y4101";
 		private const string FILLING_ONE="Y4102";
-		private const string FILLING_TWO="Y4103";
+		internal const string FILLING_TWO="Y4103";
 		private const string SCALING="Y4104";
 		private const string DENTURE="Y4105";
-		private const string MOUTH="Y4106";
+		internal const string MOUTH="Y4106";
 		private const string EXTRACTION="Y4107";
 		private const string RANGE="Y4108";
 		private const string FINDING="Y4109";
@@ -87,13 +87,13 @@ namespace FB2Tests {
 			return ProcedureCodes.GetCodeNum(procCode);
 		}
 
-		private static long NewProvider() {
+		internal static long NewProvider() {
 			_countProviders++;
 			return ProviderT.CreateProvider("T4"+_countProviders.ToString(CultureInfo.InvariantCulture),feeSchedNum:_feeSchedNum);
 		}
 
 		///<summary>With insurance: a deductible and an annual maximum that the planned treatment reaches, so the estimates depend on each other.</summary>
-		private static long NewPatient(long provNum) {
+		internal static long NewPatient(long provNum) {
 			Patient patient=PatientT.CreatePatient(lName:"Synthetic",fName:"Treatment",priProvNum:provNum,birthDate:new DateTime(1980,1,1));
 			InsuranceInfo insuranceInfo=InsuranceT.AddInsurance(patient,"Fictional Carrier");
 			long planNum=insuranceInfo.ListInsPlans[0].PlanNum;
@@ -118,7 +118,7 @@ namespace FB2Tests {
 				["Quotes"]=new JsonArray(Quote(SAID)),["Verified"]=true };
 		}
 
-		private static JsonObject Planned(string procCode,string teeth="",string surfaces="",string area="",string note="",long priorityNum=0,long prognosisNum=0) {
+		internal static JsonObject Planned(string procCode,string teeth="",string surfaces="",string area="",string note="",long priorityNum=0,long prognosisNum=0) {
 			return Item("PlannedTreatment",procCode,teeth,surfaces,area,note,priorityNum,prognosisNum);
 		}
 
@@ -128,7 +128,7 @@ namespace FB2Tests {
 
 		private static int _jobNum;
 
-		private static ObservationItems Dictate(long patNum,params JsonObject[] arrayItems) {
+		internal static ObservationItems Dictate(long patNum,params JsonObject[] arrayItems) {
 			TreatmentDraftLists lists=TreatmentDraftLists.Load();
 			DictationDraftRequest dictationDraftRequest=DictationDraftRequest.ForTreatment(lists);
 			JsonObject jsonObject=new JsonObject { ["Items"]=new JsonArray(arrayItems),["Note"]=null,["Sentences"]=new JsonArray(),["Questions"]=new JsonArray() };
@@ -139,7 +139,7 @@ namespace FB2Tests {
 		}
 
 		///<summary>The Chart's side, without its windows.</summary>
-		private sealed class FakeUi:IProcStatusChangeUi {
+		internal sealed class FakeUi:IProcStatusChangeUi {
 			public readonly List<string> ListCompleted=new List<string>();
 			public readonly List<string> ListShown=new List<string>();
 			public Action<Procedure>? ActionChanging;
@@ -168,7 +168,7 @@ namespace FB2Tests {
 			return new ObservationSaver(provNum,DateTime.Today,UNIVERSAL,fakeUi??new FakeUi()).Save(observationItems);
 		}
 
-		private static void SaveAll(ObservationItems observationItems,long provNum,FakeUi? fakeUi=null) {
+		internal static void SaveAll(ObservationItems observationItems,long provNum,FakeUi? fakeUi=null) {
 			Assert.AreEqual("",string.Join("/",observationItems.ListItems.Where(x => !x.IsTicked).Select(x => x.Marks)));
 			int count=observationItems.ListItems.Count;
 			ObservationSaveResult result=Save(observationItems,provNum,fakeUi);
@@ -186,7 +186,7 @@ namespace FB2Tests {
 		}
 
 		///<summary>All that is written for a patient's treatment, without its keys and times; every column of each table.</summary>
-		private static string GetAll(long patNum) {
+		internal static string GetAll(long patNum) {
 			string pat=POut.Long(patNum);
 			return string.Join("\n\n",new[] {
 				Rows("SELECT * FROM procedurelog WHERE PatNum="+pat+" ORDER BY ProcNum"),
@@ -208,7 +208,7 @@ namespace FB2Tests {
 			});
 		}
 
-		private static string Statuses(long patNum) {
+		internal static string Statuses(long patNum) {
 			return string.Join("; ",Procedures.Refresh(patNum).OrderBy(x => x.ProcNum).Where(x => x.CodeNum!=CodeNum(ProcedureCodes.GroupProcCode))
 				.Select(x => ProcedureCodes.GetStringProcCode(x.CodeNum)+" "+x.ProcStatus));
 		}
@@ -220,7 +220,7 @@ namespace FB2Tests {
 
 		#region Beside the Chart
 		///<summary>Set Complete of the right-click menu, of one procedure.</summary>
-		private static void SetComplete(ControlChart controlChart,string procCode) {
+		internal static void SetComplete(ControlChart controlChart,string procCode) {
 			GridOld gridProg=DictatedExamDbTests.GetField<GridOld>(controlChart,"gridProg");
 			gridProg.SetAll(false);
 			for(int i=0;i<gridProg.ListGridRows.Count;i++) {

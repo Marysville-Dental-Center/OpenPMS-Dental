@@ -1,4 +1,4 @@
-// SCRIBE-2b (docs/specs/scribe-structured-entry.md, section 4; docs/port-notes/SCRIBE-2b.md): the lines of a dictated exam's findings, put at the end of the visit's group
+// SCRIBE-2b, SCRIBE-4b (docs/specs/scribe-structured-entry.md, sections 4 and 6): the lines of dictated findings and treatment, put at the end of the visit's group
 // note by the rules a note typed in its row is saved with (ProcNoteEditing.Save): read again first, the permissions asked again, another user's newer text kept. A note with
 // a signature is left alone, since adding to it would clear the signature. What is written is patient data: never in a log or an exception.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
@@ -12,9 +12,9 @@ using OpenPmsDentalBusiness.Api.Speech;
 
 namespace OpenPmsDental {
 	public sealed class DictationVisitNoteWriter {
-		public const string TextNone="The findings were not added to a note: there is no group note of today that can be typed in, or more than one. Copy them into the note you write:";
-		public const string TextSigned="The visit's group note is signed, so the findings were not added to it. Copy them where they belong:";
-		public const string TextNotSaved="The findings could not be added to the visit's group note. Copy them where they belong:";
+		public const string TextNone="What was said was not added to a note: there is no group note of this visit that can be typed in, or more than one. Copy it into the note you write:";
+		public const string TextSigned="The visit's group note is signed, so what was said was not added to it. Copy it where it belongs:";
+		public const string TextNotSaved="What was said could not be added to the visit's group note. Copy it where it belongs:";
 		private readonly IDictationRecords _dictationRecords;
 
 		public DictationVisitNoteWriter(IDictationRecords dictationRecords) {
@@ -22,10 +22,10 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>"" when the lines are in the note, else why not, in staff words. funcPrepare: saves what is typed in the note's row of Progress Notes first
-		///(ControlChart.PrepareNoteWindow); "" when the note may be written.</summary>
-		public string Append(long patNum,IReadOnlyList<string> listLines,Func<long,string> funcPrepare) {
+		///(ControlChart.PrepareNoteWindow); "" when the note may be written. dateVisit: the visit's day, today when it is not given.</summary>
+		public string Append(long patNum,IReadOnlyList<string> listLines,Func<long,string> funcPrepare,DateTime? dateVisit=null) {
 			try {
-				DictationTarget? dictationTarget=_dictationRecords.GetVisitNote(patNum);
+				DictationTarget? dictationTarget=_dictationRecords.GetVisitNoteOf(patNum,dateVisit??DateTime.Today);
 				if(dictationTarget==null) {
 					return TextNone;
 				}

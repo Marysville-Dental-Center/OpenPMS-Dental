@@ -1,6 +1,6 @@
 // SCRIBE-2b (docs/specs/scribe-structured-entry.md, section 4; scribing.md, 8.3 and 8.5; docs/port-notes/SCRIBE-2b.md): the exam dictated onto the tooth chart, in the
 // main window's host: what the Chart's session works with (this sign-in's API session, the microphone, the tones), one recorder at a time on the computer with dictation
-// and the Perio Chart, what the worn microphone's Observations button does, and Dictate the Exam: one recording, whose text is read into the same list.
+// and the Perio Chart, what the worn microphone's Observations button does, and Dictate > Exam: one recording, whose text is read into the same list.
 // The tab shows it all (ControlChart.Observations.cs).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
@@ -168,22 +168,9 @@ namespace OpenPmsDental {
 			return isAnythingLost;
 		}
 
-		///<summary>Dictate the Exam: one recording, in the Dictation window; its text is then read into the Chart's list (AddToList).</summary>
+		///<summary>Dictate > Exam: one recording, in the Dictation window; its text is then read into the Chart's list (AddToList).</summary>
 		public void DictateExam(long patNum,Form? formOwner) {
-			if(UnavailableText!="") {
-				_desk.ShowMessage(UnavailableText);
-				return;
-			}
-			if(_isObserving || GetVisitInTheWay()!="") {
-				_desk.ShowMessage(_isObserving ? TextObservationsUnderWay : GetVisitInTheWay());
-				return;
-			}
-			if(!TryFree()) {
-				return;
-			}
-			Current current=OpenWindow(new DictationTarget(DictationPlaceKind.Exam,patNum,0),formOwner==null ? null : new FrontPlace(formOwner),canAddToNote:true);
-			Record(current,0,x => current.Flow.Start(x));
-			Changed?.Invoke();
+			DictateList(DictationPlaceKind.Exam,patNum,0,formOwner);
 		}
 
 		///<summary>Recordings whose every line was added to the chart, or passed over: their jobs are closed.</summary>

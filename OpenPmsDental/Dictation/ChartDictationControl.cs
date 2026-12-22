@@ -1,6 +1,6 @@
 // SCRIBE-2b (docs/specs/scribe-structured-entry.md, section 4; docs/specs/scribing.md, 8.5; docs/port-notes/SCRIBE-2b.md): what the Chart's Dictation tab shows: the buttons
 // that start and stop, the band that is read from the chair, the list of what was said (each line with its tick, its place, its code and what is to be looked at), what the
-// line selected can be corrected with and what it asks, and Add to Chart. It draws lines through IChartLine and knows neither the reader nor the database; the Chart module
+// line selected can be corrected with and what it asks, and Add to Chart, with how many it will plan, how many it will set complete and what those charge. It draws lines through IChartLine and knows neither the reader nor the database; the Chart module
 // (ControlChart.Observations.cs) gives the lines and does what the buttons ask.
 // It lays itself out, as the tab grows with the window: the list takes the height the rest leaves, and the band's text grows with it.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
@@ -25,6 +25,8 @@ namespace OpenPmsDental {
 		Code,
 		DoneHere,
 		Remove,
+		///<summary>What a double-click does: its window, or its code.</summary>
+		Main,
 	}
 
 	public sealed class ChartDictationControl:Panel {
@@ -33,13 +35,17 @@ namespace OpenPmsDental {
 		private const int WidthLeast96=520;
 		private const float FactorMax=1.45f;
 		private const int CountChoices=3;
-		private const string TextEmpty="What is called out at the exam is listed here, to be checked and added to the chart.";
+		private const string TextEmpty="What you dictate is listed here, to be checked and added to the chart.";
+		private const string TextDictate="Dictate \u25BE";
+		private const string TextStopRecorded="Stop and Send";
+		private const string TextMore="More \u25BE";
+		private const int HeightSummaryTwo96=30;
 		private const string TextTicked="\u2611";
 		private const string TextNotTicked="\u2610";
 		private readonly Func<LayoutManagerForms> _funcLayoutManager;
 		private readonly VoicePanelTexts _voicePanelTexts=new VoicePanelTexts();
 		private readonly UI.Button butVoice;
-		private readonly UI.Button butRecord;
+		private readonly UI.Button butDictate;
 		private readonly UI.Button butUndo;
 		private readonly UI.Button butPause;
 		private readonly Label labelProvider;
@@ -50,9 +56,11 @@ namespace OpenPmsDental {
 		private readonly Label labelEmpty;
 		private readonly UI.Button[] _arrayButtonsChoice=new UI.Button[CountChoices];
 		private readonly UI.CheckBox checkChoice;
+		private readonly UI.Button butOpen;
 		private readonly UI.Button butTooth;
 		private readonly UI.Button butSurfaces;
 		private readonly UI.Button butCode;
+		private readonly UI.Button butMore;
 		private readonly UI.Button butRemove;
 		private readonly UI.CheckBox checkDoneHere;
 		private readonly UI.Button butThrowAway;
@@ -70,13 +78,19 @@ namespace OpenPmsDental {
 		private int _countButtonsChoice;
 		private bool _hasCheckChoice;
 		private int _widthShown=int.MaxValue;
+		private bool _isRecordedOn;
+		///<summary>Open, of the order selected.</summary>
+		private ChartLineChoice? _choiceMain;
+		private bool _isEditShown=true;
+		///<summary>The menu open now, or opened last.</summary>
+		private ContextMenuStrip? _contextMenuStrip;
 
 		public ChartDictationControl(Func<LayoutManagerForms> funcLayoutManager) {
 			_funcLayoutManager=funcLayoutManager;
 			Name="chartDictationControl";
 			BackColor=UiTheme.GetColor(EnumUiColor.Surface);
 			butVoice=AddButton("butVoice",ObservationTexts.Start,0,(sender,e) => VoiceClick?.Invoke());
-			butRecord=AddButton("butRecord",ObservationTexts.Record,1,(sender,e) => RecordClick?.Invoke());
+			butDictate=AddButton("butDictate",TextDictate,1,(sender,e) => DictateClicked());
 			butUndo=AddButton("butUndo","Undo",2,(sender,e) => UndoClick?.Invoke());
 			butPause=AddButton("butPause","Pause",3,(sender,e) => PauseClick?.Invoke());
 			labelProvider=new Label { Name="labelProvider",Text="Dictated by",TextAlign=ContentAlignment.MiddleRight };
@@ -92,7 +106,7 @@ namespace OpenPmsDental {
 			panelBand.Controls.Add(butCloseBand);
 			gridLines=new GridOD { Name="gridLines",Title="Dictated, not on the chart yet",TranslationName="TableDictatedLines",TitleVisible=false,TabIndex=6,WrapText=true };
 			gridLines.CellClick+=gridLines_CellClick;
-			gridLines.CellDoubleClick+=(sender,e) => EditClick?.Invoke(ChartDictationEdit.Code);
+			gridLines.CellDoubleClick+=(sender,e) => EditClick?.Invoke(ChartDictationEdit.Main);
 			gridLines.SelectionCommitted+=(sender,e) => LineSelected();
 			Controls.Add(gridLines);
 			labelEmpty=new Label { Name="labelEmpty",TextAlign=ContentAlignment.MiddleCenter,ForeColor=UiTheme.GetColor(EnumUiColor.TextSecondary),
@@ -107,18 +121,22 @@ namespace OpenPmsDental {
 			checkChoice=new UI.CheckBox { Name="checkChoice",TabIndex=10,Visible=false };
 			checkChoice.Click+=(sender,e) => ChooseCheck();
 			Controls.Add(checkChoice);
+			butOpen=AddButton("butOpen","Open",11,(sender,e) => EditClick?.Invoke(ChartDictationEdit.Main));
+			butOpen.Visible=false;
 			butTooth=AddButton("butTooth","Tooth",11,(sender,e) => EditClick?.Invoke(ChartDictationEdit.Tooth));
 			butSurfaces=AddButton("butSurfaces","Surfaces",12,(sender,e) => EditClick?.Invoke(ChartDictationEdit.Surfaces));
 			butCode=AddButton("butCode","Code",13,(sender,e) => EditClick?.Invoke(ChartDictationEdit.Code));
-			checkDoneHere=new UI.CheckBox { Name="checkDoneHere",Text="Done here",TabIndex=14 };
+			butMore=AddButton("butMore",TextMore,14,(sender,e) => ShowOptions(butMore!,LineSelectedNow?.ListChanges??Array.Empty<ChartLineChoice>()));
+			checkDoneHere=new UI.CheckBox { Name="checkDoneHere",Text="Done here",TabIndex=15 };
 			checkDoneHere.Click+=(sender,e) => EditClick?.Invoke(ChartDictationEdit.DoneHere);
 			Controls.Add(checkDoneHere);
-			butRemove=AddButton("butRemove","Remove Line",15,(sender,e) => EditClick?.Invoke(ChartDictationEdit.Remove));
-			butThrowAway=AddButton("butThrowAway","Throw Away",16,(sender,e) => ThrowAwayClick?.Invoke());
+			butRemove=AddButton("butRemove","Remove Line",16,(sender,e) => EditClick?.Invoke(ChartDictationEdit.Remove));
+			butThrowAway=AddButton("butThrowAway","Throw Away",17,(sender,e) => ThrowAwayClick?.Invoke());
 			labelSummary=new Label { Name="labelSummary",TextAlign=ContentAlignment.MiddleRight,ForeColor=UiTheme.GetColor(EnumUiColor.TextSecondary) };
 			Controls.Add(labelSummary);
-			butAdd=AddButton("butAdd","Add to Chart",17,(sender,e) => AddClick?.Invoke());
+			butAdd=AddButton("butAdd","Add to Chart",18,(sender,e) => AddClick?.Invoke());
 			Resize+=(sender,e) => Arrange();
+			Disposed+=(sender,e) => _contextMenuStrip?.Dispose();
 		}
 
 		private UI.Button AddButton(string name,string text,int tabIndex,EventHandler eventHandler) {
@@ -130,7 +148,10 @@ namespace OpenPmsDental {
 
 		#region What the Chart hears
 		public event Action? VoiceClick;
-		public event Action? RecordClick;
+		///<summary>One of Dictate's kinds; true for a treatment dictated of the planned procedure selected in the Chart.</summary>
+		public event Action<DictationPlaceKind,bool>? DictateClick;
+		///<summary>Stop and Send, while a recording for this list is under way.</summary>
+		public event Action? StopRecordedClick;
 		public event Action? UndoClick;
 		public event Action? PauseClick;
 		public event Action? CloseBandClick;
@@ -153,6 +174,9 @@ namespace OpenPmsDental {
 			}
 		}
 
+		///<summary>The one planned procedure selected in the Chart, as staff read it ("#3 MO D0000"); "" for none or several.</summary>
+		public Func<string> FuncProcedureSelected { get; set; }=() => "";
+
 		///<summary>For the tests: what the band draws, and where.</summary>
 		public IReadOnlyList<PerioVoiceText> BandTexts {
 			get {
@@ -172,18 +196,21 @@ namespace OpenPmsDental {
 			comboProvider.SelectedIndex=listProviders.ToList().FindIndex(x => x.ProvNum==provNum);
 		}
 
-		///<summary>The buttons at the top and the band. canVoice: the API transcribes live phrases; unavailableText: why nothing can be dictated now, "" when it can.</summary>
-		public void ShowSession(ObservationView view,ObservationSession? session,bool isOn,bool canVoice,string unavailableText,bool canUndo) {
+		///<summary>The buttons at the top and the band. canVoice: the API transcribes live phrases; unavailableText: why nothing can be dictated now, "" when it can.
+		///dictationRecorded: a recording for this list, null for none; while it records, Dictate stops and sends it, and Pause pauses it.</summary>
+		public void ShowSession(ObservationView view,ObservationSession? session,bool isOn,bool canVoice,string unavailableText,bool canUndo,DictationRecorded? dictationRecorded=null) {
+			_isRecordedOn=dictationRecorded?.State==DictationFlowState.Recording;
 			_view=view;
 			PerioVoiceState state=session?.State??PerioVoiceState.Off;
 			SetText(butVoice,isOn ? ObservationTexts.Stop : ObservationTexts.Start);
-			butVoice.Enabled=isOn ? state!=PerioVoiceState.Finishing : canVoice && unavailableText=="";
-			butRecord.Enabled=!isOn && unavailableText=="";
+			butVoice.Enabled=isOn ? state!=PerioVoiceState.Finishing : canVoice && unavailableText=="" && !_isRecordedOn;
+			butDictate.Enabled=_isRecordedOn || (!isOn && unavailableText=="");
+			SetText(butDictate,_isRecordedOn ? TextStopRecorded : TextDictate);
 			//Why a button is greyed is said where the list would be: a greyed button shows no tool tip.
 			labelEmpty.Text=unavailableText!="" ? unavailableText : TextEmpty+(canVoice || isOn ? "" : "\r\n"+DictationHost.TextPerioNotServed);
 			butUndo.Enabled=canUndo && state!=PerioVoiceState.Finishing && state!=PerioVoiceState.Starting;
-			butPause.Enabled=state==PerioVoiceState.Listening || state==PerioVoiceState.Paused;
-			SetText(butPause,state==PerioVoiceState.Paused ? "Resume" : "Pause");
+			butPause.Enabled=_isRecordedOn || state==PerioVoiceState.Listening || state==PerioVoiceState.Paused;
+			SetText(butPause,state==PerioVoiceState.Paused || (_isRecordedOn && dictationRecorded!.IsPaused) ? "Resume" : "Pause");
 			comboProvider.Enabled=!isOn;
 			butCloseBand.Visible=view.HasClose;
 			panelBand.Visible=view.IsShown;
@@ -220,7 +247,7 @@ namespace OpenPmsDental {
 				gridLines.Columns.Add(new GridColumn(Lan.g("TableDictatedLines","Add"),30,HorizontalAlignment.Center));
 				gridLines.Columns.Add(new GridColumn(Lan.g("TableDictatedLines","Tooth"),40));
 				gridLines.Columns.Add(new GridColumn(Lan.g("TableDictatedLines","Surf"),46));
-				gridLines.Columns.Add(new GridColumn(Lan.g("TableDictatedLines","Kind"),66));
+				gridLines.Columns.Add(new GridColumn(Lan.g("TableDictatedLines","Kind"),88));
 				gridLines.Columns.Add(new GridColumn(Lan.g("TableDictatedLines","Code"),48));
 				gridLines.Columns.Add(new GridColumn(Lan.g("TableDictatedLines","Description"),100) { IsWidthDynamic=true });
 				gridLines.Columns.Add(new GridColumn(Lan.g("TableDictatedLines","Words said"),100) { IsWidthDynamic=true,DynamicWeight=1.76f });
@@ -247,18 +274,25 @@ namespace OpenPmsDental {
 			labelEmpty.Visible=_listLines.Count==0;
 			int countTicked=_listLines.Count(x => x.IsTicked);
 			int countToSee=_listLines.Count(x => !x.IsTicked && x.IsEntry);
-			int countNotRead=_listLines.Count(x => !x.IsEntry);
+			int countNotRead=_listLines.Count(x => x.Role==ChartLineRole.Words);
+			int countOrders=_listLines.Count(x => x.Role==ChartLineRole.Order);
 			SetText(butAdd,countTicked==0 ? "Add to Chart" : "Add to Chart ("+countTicked+")");
 			butAdd.Enabled=countTicked>0;
 			butThrowAway.Enabled=_listLines.Count>0;
+			//What is charged stands there before anything is pressed.
+			string treatment=ObservationTexts.GetTreatment(_listLines);
+			labelSummary.ForeColor=UiTheme.GetColor(treatment!="" ? EnumUiColor.Text : EnumUiColor.TextSecondary);
 			List<string> listParts=new List<string>();
+			if(countOrders>0) {
+				listParts.Add(countOrders+" to open");
+			}
 			if(countToSee>0) {
 				listParts.Add(countToSee+" not ticked");
 			}
 			if(countNotRead>0) {
 				listParts.Add(countNotRead+" not read");
 			}
-			labelSummary.Text=string.Join(", ",listParts);
+			labelSummary.Text=(treatment+" "+string.Join(", ",listParts)).Trim();
 			ShowEdits();
 		}
 
@@ -267,13 +301,13 @@ namespace OpenPmsDental {
 			row.Cells.Add(new GridCell(chartLine.IsEntry ? (chartLine.IsTicked ? TextTicked : TextNotTicked) : ""));
 			row.Cells.Add(new GridCell(chartLine.PlaceText) { Bold=YN.Yes });
 			row.Cells.Add(chartLine.SurfacesText);
-			row.Cells.Add(chartLine.KindText);
+			row.Cells.Add(new GridCell(chartLine.KindText) { Bold=chartLine.IsSetComplete ? YN.Yes : YN.Unknown });
 			row.Cells.Add(chartLine.CodeText);
 			row.Cells.Add(chartLine.DescriptionText);
 			row.Cells.Add(new GridCell(chartLine.WordsText) { ColorText=UiTheme.GetColor(EnumUiColor.TextSecondary) });
-			row.Note=string.Join("  \u2022  ",chartLine.ListMarks);
+			row.Note=string.Join("  \u2022  ",new[] { chartLine.EffectText }.Concat(chartLine.ListMarks).Where(x => x!=""));
 			if(chartLine.ListMarks.Count>0) {
-				row.ColorBackG=UiTheme.GetColor(chartLine.IsEntry ? EnumUiColor.WarningSubtle : EnumUiColor.SurfaceSubtle);
+				row.ColorBackG=UiTheme.GetColor(chartLine.Role==ChartLineRole.Entry || chartLine.Role==ChartLineRole.Order ? EnumUiColor.WarningSubtle : EnumUiColor.SurfaceSubtle);
 			}
 			return row;
 		}
@@ -304,19 +338,30 @@ namespace OpenPmsDental {
 		private void ShowEdits() {
 			IChartLine? chartLine=LineSelectedNow;
 			ChartLineEdits chartLineEdits=chartLine?.Edits??ChartLineEdits.None;
-			butTooth.Enabled=(chartLineEdits&ChartLineEdits.Tooth)!=0;
+			SetText(butTooth,(chartLineEdits&ChartLineEdits.Teeth)!=0 ? "Teeth" : "Tooth");
+			butTooth.Enabled=(chartLineEdits&(ChartLineEdits.Tooth|ChartLineEdits.Teeth))!=0;
+			butMore.Enabled=chartLine?.ListChanges.Count>0;
 			butSurfaces.Enabled=(chartLineEdits&ChartLineEdits.Surfaces)!=0;
 			butCode.Enabled=(chartLineEdits&ChartLineEdits.Code)!=0;
 			checkDoneHere.Enabled=(chartLineEdits&ChartLineEdits.DoneHere)!=0;
 			checkDoneHere.Checked=chartLine?.IsDoneHere==true;
 			butRemove.Enabled=chartLine!=null;
-			_listChoices=chartLine?.ListChoices.ToList()??new List<ChartLineChoice>();
+			//Nothing of an order is corrected here: Open stands in the place of the buttons that do.
+			bool isOrder=chartLine?.Role==ChartLineRole.Order;
+			List<ChartLineChoice> listChoicesAll=chartLine?.ListChoices.ToList()??new List<ChartLineChoice>();
+			_choiceMain=isOrder ? listChoicesAll.Find(x => x.IsMain) : null;
+			butOpen.Visible=_choiceMain!=null;
+			_isEditShown=_choiceMain==null;
+			foreach(Control control in new Control[] { butTooth,butSurfaces,butCode,butMore,checkDoneHere }) {
+				control.Visible=_isEditShown;
+			}
+			_listChoices=listChoicesAll.FindAll(x => x!=_choiceMain);
 			List<ChartLineChoice> listButtons=_listChoices.FindAll(x => !x.IsCheck);
 			_countButtonsChoice=Math.Min(CountChoices,listButtons.Count);
 			for(int i=0;i<CountChoices;i++) {
 				_arrayButtonsChoice[i].Visible=i<listButtons.Count;
 				if(i<listButtons.Count) {
-					SetText(_arrayButtonsChoice[i],listButtons[i].Text);
+					SetText(_arrayButtonsChoice[i],listButtons[i].Text+(listButtons[i].ListOptions.Count>0 ? " \u25BE" : ""));
 				}
 			}
 			ChartLineChoice? choiceCheck=_listChoices.Find(x => x.IsCheck);
@@ -357,6 +402,10 @@ namespace OpenPmsDental {
 
 		private void Choose(int index) {
 			ChartLineChoice? chartLineChoice=_listChoices.FindAll(x => !x.IsCheck).ElementAtOrDefault(index);
+			if(chartLineChoice!=null && chartLineChoice.ListOptions.Count>0) {
+				ShowOptions(_arrayButtonsChoice[index],chartLineChoice.ListOptions);
+				return;
+			}
 			if(chartLineChoice!=null) {
 				ChoiceClick?.Invoke(chartLineChoice);
 			}
@@ -366,6 +415,57 @@ namespace OpenPmsDental {
 			ChartLineChoice? chartLineChoice=_listChoices.Find(x => x.IsCheck);
 			if(chartLineChoice!=null) {
 				ChoiceClick?.Invoke(chartLineChoice);
+			}
+		}
+
+		private void DictateClicked() {
+			if(_isRecordedOn) {
+				StopRecordedClick?.Invoke();
+				return;
+			}
+			List<ToolStripItem> listItems=new List<ToolStripItem>();
+			foreach(DictationPlaceKind dictationPlaceKind in DictationListKinds.All) {
+				listItems.Add(MakeItem(DictationListKinds.GetName(dictationPlaceKind),() => DictateClick?.Invoke(dictationPlaceKind,false)));
+				string procedureSelected=dictationPlaceKind==DictationPlaceKind.Treatment ? FuncProcedureSelected() : "";
+				if(procedureSelected!="") {
+					listItems.Add(MakeItem("Treatment Done: "+procedureSelected,() => DictateClick?.Invoke(DictationPlaceKind.Treatment,true)));
+				}
+			}
+			ShowMenu(butDictate,listItems);
+		}
+
+		private void ShowOptions(Control control,IReadOnlyList<ChartLineChoice> listOptions) {
+			if(listOptions.Count>0) {
+				ShowMenu(control,listOptions.Select(x => (ToolStripItem)MakeItem(x)).ToList());
+			}
+		}
+
+		private ToolStripMenuItem MakeItem(ChartLineChoice chartLineChoice) {
+			ToolStripMenuItem toolStripMenuItem=MakeItem(chartLineChoice.Text,() => ChoiceClick?.Invoke(chartLineChoice));
+			toolStripMenuItem.Checked=chartLineChoice.IsChecked;
+			foreach(ChartLineChoice chartLineChoiceOption in chartLineChoice.ListOptions) {
+				toolStripMenuItem.DropDownItems.Add(MakeItem(chartLineChoiceOption));
+			}
+			return toolStripMenuItem;
+		}
+
+		private static ToolStripMenuItem MakeItem(string text,Action action) {
+			ToolStripMenuItem toolStripMenuItem=new ToolStripMenuItem(text.Replace("&","&&",StringComparison.Ordinal));
+			toolStripMenuItem.Click+=(sender,e) => {
+				if(toolStripMenuItem.DropDownItems.Count==0) {
+					action();
+				}
+			};
+			return toolStripMenuItem;
+		}
+
+		///<summary>Under the button. The menu before it is gone by now, or goes: it is disposed here and not when it closes, since its click comes after that.</summary>
+		private void ShowMenu(Control control,List<ToolStripItem> listItems) {
+			_contextMenuStrip?.Dispose();
+			_contextMenuStrip=new ContextMenuStrip { Name="contextMenuDictation" };
+			_contextMenuStrip.Items.AddRange(listItems.ToArray());
+			if(IsHandleCreated && Visible) {
+				_contextMenuStrip.Show(control,new Point(0,control.Height));
 			}
 		}
 		#endregion Clicks
@@ -406,7 +506,7 @@ namespace OpenPmsDental {
 			//The first row: start, stop, and who speaks.
 			int x=left;
 			Place(layoutManager,butVoice,ref x,y,GetWidth(g,ObservationTexts.Stop,scale),heightButton,gap);
-			Place(layoutManager,butRecord,ref x,y,GetWidth(g,ObservationTexts.Record,scale),heightButton,gap);
+			Place(layoutManager,butDictate,ref x,y,GetWidth(g,TextStopRecorded,scale),heightButton,gap);
 			Place(layoutManager,butUndo,ref x,y,GetWidth(g,"Undo",scale),heightButton,gap);
 			Place(layoutManager,butPause,ref x,y,GetWidth(g,"Resume",scale),heightButton,gap);
 			int widthCombo=Math.Min(layoutManager.Scale(110),right-x-gap);
@@ -424,17 +524,23 @@ namespace OpenPmsDental {
 			}
 			//From the bottom: Add to Chart, the corrections, and what the line selected asks.
 			int bottom=ClientSize.Height-pad;
-			int yAdd=bottom-heightButton;
 			int widthAdd=GetWidth(g,"Add to Chart (99)",scale);
 			int widthThrow=GetWidth(g,butThrowAway.Text,scale);
+			//What will be charged is never cut: in a narrow tab it takes two lines.
+			int widthSummary=right-widthAdd-gap*2-left-widthThrow-gap;
+			bool isSummaryTwo=GetWidth(g,labelSummary.Text,scale)-layoutManager.Scale(12)>widthSummary;
+			int yAdd=bottom-heightButton-(isSummaryTwo ? layoutManager.Scale(HeightSummaryTwo96-24)/2 : 0);
 			Move(layoutManager,butThrowAway,new Rectangle(left,yAdd,widthThrow,heightButton));
 			Move(layoutManager,butAdd,new Rectangle(right-widthAdd,yAdd,widthAdd,heightButton));
-			Move(layoutManager,labelSummary,new Rectangle(left+widthThrow+gap,yAdd,right-widthAdd-gap*2-left-widthThrow-gap,heightButton));
-			int yEdit=yAdd-gap-heightButton;
+			int heightSummary=isSummaryTwo ? layoutManager.Scale(HeightSummaryTwo96) : heightButton;
+			Move(layoutManager,labelSummary,new Rectangle(left+widthThrow+gap,yAdd+(heightButton-heightSummary)/2,widthSummary,heightSummary));
+			int yEdit=yAdd-(isSummaryTwo ? layoutManager.Scale(HeightSummaryTwo96-24)/2 : 0)-gap-heightButton;
 			x=left;
+			Move(layoutManager,butOpen,new Rectangle(left,yEdit,GetWidth(g,butOpen.Text,scale)+layoutManager.Scale(16),heightButton));
 			Place(layoutManager,butTooth,ref x,yEdit,GetWidth(g,butTooth.Text,scale),heightButton,gap);
 			Place(layoutManager,butSurfaces,ref x,yEdit,GetWidth(g,butSurfaces.Text,scale),heightButton,gap);
-			Place(layoutManager,butCode,ref x,yEdit,GetWidth(g,butCode.Text,scale),heightButton,gap*2);
+			Place(layoutManager,butCode,ref x,yEdit,GetWidth(g,butCode.Text,scale),heightButton,gap);
+			Place(layoutManager,butMore,ref x,yEdit,GetWidth(g,TextMore,scale),heightButton,gap*2);
 			Move(layoutManager,checkDoneHere,new Rectangle(x,yEdit+(heightButton-layoutManager.Scale(18))/2,layoutManager.Scale(86),layoutManager.Scale(18)));
 			int widthRemove=GetWidth(g,butRemove.Text,scale);
 			Move(layoutManager,butRemove,new Rectangle(right-widthRemove,yEdit,widthRemove,heightButton));
@@ -474,9 +580,9 @@ namespace OpenPmsDental {
 				Move(layoutManager,butCloseBand,new Rectangle((int)(right-widthClose),(panelBand.ClientSize.Height-heightClose)/2,widthClose,heightClose));
 				right-=widthClose+8*scale;
 			}
-			float widthLevel=_view.IsListening ? 56*scale : 0;
+			float widthLevel=_view.HasLevel ? 56*scale : 0;
 			_rectangleLevel=new RectangleF(right-widthLevel,y+(heightState-8*scale)/2,widthLevel,8*scale);
-			float rightState=_view.IsListening ? _rectangleLevel.Left-6*scale : right;
+			float rightState=_view.HasLevel ? _rectangleLevel.Left-6*scale : right;
 			if(_view.Slow!="") {
 				float widthSlow=VoicePanelTexts.Measure(g,_view.Slow,12.5f*scale*factor,true).Width+2*scale;
 				_voicePanelTexts.AddLine(g,_view.Slow,new RectangleF(rightState-widthSlow,y,widthSlow,heightState),12.5f*scale*factor,true,EnumUiColor.Danger);
@@ -521,7 +627,7 @@ namespace OpenPmsDental {
 			g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
 			g.FillEllipse(UiTheme.GetBrush(_view.IsListening ? EnumUiColor.Success : EnumUiColor.StrokeStrong),_rectangleDot);
 			g.SmoothingMode=smoothingModeBefore;
-			if(_view.IsListening) {
+			if(_view.HasLevel) {
 				VoicePanelTexts.DrawLevel(g,_rectangleLevel,_level);
 			}
 			_voicePanelTexts.Draw(g);

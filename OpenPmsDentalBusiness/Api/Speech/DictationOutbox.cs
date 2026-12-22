@@ -387,7 +387,8 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 						string draftKind=arrayParts.Length>1 ? arrayParts[1] : "";
 						bool isKnown=draftKind==DictationDraftRequest.KindSummary || draftKind==DictationDraftRequest.KindTemplate
 							|| draftKind==DocumentDraftReader.KindDocument || draftKind==_discard
-							|| draftKind==DictationDraftRequest.KindAmbientNote;
+							|| draftKind==DictationDraftRequest.KindAmbientNote || draftKind==DictationDraftRequest.KindTreatmentPlan
+							|| draftKind==DictationDraftRequest.KindCompleteProcedure || DictationDraftRequest.IsOfOrders(draftKind);
 						dictAccepts[jobNum]=isKnown ? draftKind : "";
 					}
 				}

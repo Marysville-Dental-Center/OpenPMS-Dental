@@ -428,7 +428,7 @@ namespace OpenPmsApi.Tests {
 				CollectionAssert.AreEqual(new[] { Tone.NotStarted },rig.ListTones,message);
 			}
 			PressRefused(DictationHostRig.ButtonNote,DictationVisitNote.TextNone);
-			PressRefused(DictationHostRig.ButtonTreatment,"Treatment by voice is not in this version.");
+			PressRefused(DictationHostRig.ButtonTreatment,DictationHost.TextObservationsNotOpened);
 			PressRefused(DictationHostRig.ButtonObservations,DictationHost.TextObservationsNotOpened);
 			using Form form=new Form();
 			rig.Desk.FormBlocking=form;
@@ -446,17 +446,19 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
-		public void AModeNotHere_PressedWhileANoteIsDictated_TheNoteGoesOn() {
+		public void Treatment_PressedWhileANoteIsDictated_TheNoteIsSent() {
 			using DictationHostRig rig=new DictationHostRig();
 			rig.WearDevices();
 			rig.Records.VisitNote=DictationHostRig.GroupNote();
 			rig.Desk.PlaceOpened=new FakeNotePlace(null);
 			rig.Host.Start();
 			rig.Press(DictationHostRig.ButtonNote);
+			_=new FakeObservationPlace(rig);
 			rig.Press(DictationHostRig.ButtonTreatment);
+			Assert.AreEqual(1,rig.Rig.Fake.ListJobs.Count);
 			Assert.AreEqual(DictationFlowState.Recording,rig.Desk.Window.Flow.State);
-			Assert.AreEqual("Treatment by voice is not in this version.",rig.Desk.Window.NoticeShown);
-			Assert.AreEqual(1,rig.Desk.ListWindows.Count);
+			Assert.AreEqual(DictationPlaceKind.Treatment,rig.Desk.Window.Flow.Target.Kind);
+			Assert.AreEqual(2,rig.Desk.ListWindows.Count);
 		}
 
 		[TestMethod]

@@ -17,7 +17,7 @@ goes to another patient.
 | `DictatedExam`: one patient's exam: the reader, the pending list, the recordings read into it | `Speech/Charting/DictatedExam.cs` |
 | The lines of the list for any source (`IChartLine`, `IChartLineSource`), and what of them the tooth chart draws (`PendingChart`) | `Speech/Charting/ChartLines.cs` |
 | The tab | `OpenPmsDental/Dictation/ChartDictationControl.cs`, `ObservationView.cs`; in the Chart: `ControlChart.Observations.cs` |
-| One recorder at a time, the worn button, Dictate the Exam, the log off | `DictationHost.Observations.cs`, `DictationHost.Buttons.cs` |
+| One recorder at a time, the worn button, Dictate the Exam (since SCRIBE-4b: Dictate > Exam), the log off | `DictationHost.Observations.cs`, `DictationHost.Buttons.cs` |
 | Findings into the visit's group note | `DictationVisitNoteWriter.cs` |
 | What waits, at half strength on the tooth chart | `SparksToothChart/ToothChartWrapper.Pending.cs` |
 | Bridges by material | `WorkWords.cs`, `ConditionGrammar.cs`, `ConditionCodes.cs` |
@@ -86,21 +86,15 @@ The kinds: Amalgam, Composite, GlassIonomer, Filling, Inlay, Onlay, Sealant, Ven
 Post, Buildup, Implant, ImplantCrown, PonticPfm, PonticCeramic, PonticMetal, BridgeRetainerPfm, BridgeRetainerCeramic, BridgeRetainerMetal, Denture, PartialDenture, NightGuard,
 BondedRetainer, ScalingRootPlaning.
 
-## For SCRIBE-4 and SCRIBE-6
+## For lines of another source
 
-- **Dictated treatment** ([SCRIBE-4](SCRIBE-4.md)) has its items in the same `ObservationItems` as the exam: `Observations_GetExam().Items.AddDraft(...)` puts them into this list, and the ticks, the tooth
-  chart, the questions about leaving and the log off work for them. What the tab still needs for it: in `DictatedExam.ExamLine`, the edits of a planned item (kind, priority, prognosis, units, which
-  planned procedure) as `Edits` and `ListChoices`; in `DictatedExam.Save`, the saver with the Chart's `ChartProcStatusUi` and the selected treatment plans; and, after it, the visits' notes and
-  prompts that [SCRIBE-4](SCRIBE-4.md) lists. Kind already says Planned and Completed.
-- **Lines of another source:** make a class that implements `IChartLineSource` for its patient and gives `IChartLine`s, and hand it to
-  `ControlChart.Observations_AddSource`. The list, the ticks, the tooth chart, the questions about leaving, the log off and Add to Chart then work for it. The source's `Save` saves its ticked lines and says what
-  went wrong; each line's `AddTo` says what the tooth chart draws of it while it waits.
-- **Buttons of one line** are its `ListChoices`: a tick box and up to three buttons, shown under the list while the line is selected. A drop-down (SCRIBE-6) is one more kind of choice there.
-- **Dictate Treatment** goes beside Dictate the Exam in `ChartDictationControl`; its job goes through `DictationJobFlow` with a place of its own, as `DictationPlaceKind.Exam`.
+[SCRIBE-4b](SCRIBE-4b.md) and [SCRIBE-6](SCRIBE-6.md) built on this. A class that implements `IChartLineSource` for its patient and gives `IChartLine`s is handed to
+`ControlChart.Observations_AddSource`: the list, the ticks, the tooth chart, the questions about leaving, the log off and Add to Chart then work for it. Its `Save` saves its ticked lines and
+says what went wrong; each line's `AddTo` says what the tooth chart draws of it while it waits, and its `ListChoices` are the buttons of that line.
 
 ## Not built
 
-- **Endodontic measurements** (section 4 of the design): the reader is there (`EndoReader`), nothing in the program uses it yet.
+- **Endodontic measurements** (section 4 of the design) came with [SCRIBE-4b](SCRIBE-4b.md).
 - **Not tried** with a real voice, microphone or transcription computer.
 
 ## Tests

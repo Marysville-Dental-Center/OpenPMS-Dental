@@ -33,12 +33,17 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 	public sealed class DictationDraftRequest {
 		public const string KindSummary="Summary";
 		public const string KindTemplate="Template";
-		///<summary>Dictate Treatment. The job has the same kind.</summary>
+		///<summary>Dictate, Treatment. The job has the same kind.</summary>
 		public const string KindTreatmentPlan="TreatmentPlan";
 		///<summary>Dictated of a planned procedure being done. The job has the same kind.</summary>
 		public const string KindCompleteProcedure="CompleteProcedure";
+		///<summary>SCRIBE-6: next steps, a lab case, medical history (ReadOrders). The jobs have the same kinds.</summary>
+		public const string KindNextSteps="NextSteps";
+		public const string KindLabSlip="LabSlip";
+		public const string KindMedHistory="MedHistory";
 		///<summary>SCRIBE-8: the note of a recorded visit.</summary>
 		public const string KindAmbientNote="AmbientNote";
+		private const int _maxProviders=200;
 		///<summary>The API's bounds (SpeechDraftContext).</summary>
 		public const int MaxPrompts=100;
 		public const int MaxOptions=100;
@@ -56,6 +61,8 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public TreatmentDraftLists? TreatmentLists { get; }
 		///<summary>The answers name Prompts and their Options by their places (Feature TemplateAnswers); else by their texts.</summary>
 		public bool IsByPlace { get; }
+		///<summary>Of orders: how the draft's teeth are numbered.</summary>
+		public ToothNumberingNomenclature Numbering { get; private set; }
 
 		private DictationDraftRequest(string kind,SpeechDraftContext speechDraftContext,AutoNoteTemplate? autoNoteTemplate,
 			IReadOnlyList<DictationDraftPrompt> listPrompts,TreatmentDraftLists? treatmentDraftLists=null,bool isByPlace=false)
@@ -78,6 +85,38 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public static DictationDraftRequest ForTreatment(TreatmentDraftLists treatmentDraftLists,bool isCompleteProcedure=false) {
 			return new DictationDraftRequest(isCompleteProcedure ? KindCompleteProcedure : KindTreatmentPlan,treatmentDraftLists.Context,null,Array.Empty<DictationDraftPrompt>(),
 				treatmentDraftLists);
+		}
+
+		///<summary>SCRIBE-6: next steps choose codes and a provider of the practice; a lab case and medical history choose from no list. Read with DictationDraftReader.ReadOrders.
+		///listProviders: those who can be named, as staff abbreviate them.</summary>
+		public static DictationDraftRequest ForOrders(string kind,ToothNumberingNomenclature toothNumbering,TreatmentDraftLists? treatmentDraftLists=null,
+			IEnumerable<Provider>? listProviders=null)
+		{
+			if(!IsOfOrders(kind)) {
+				throw new ArgumentException("Not a kind of orders.",nameof(kind));
+			}
+			SpeechDraftContext speechDraftContext=new SpeechDraftContext { ToothNumbering=GetNumbering(toothNumbering) };
+			if(kind==KindNextSteps) {
+				speechDraftContext.ProcedureCodes=treatmentDraftLists?.Context.ProcedureCodes;
+				speechDraftContext.Providers=(listProviders??Array.Empty<Provider>()).Where(x => x.ProvNum>0 && !string.IsNullOrWhiteSpace(x.Abbr)).Take(_maxProviders)
+					.Select(x => new SpeechDraftContextProvidersItem { ProvNum=x.ProvNum,Abbr=Cut(CleanLine(x.Abbr),MaxLength) }).ToList();
+			}
+			return new DictationDraftRequest(kind,speechDraftContext,null,Array.Empty<DictationDraftPrompt>()) { Numbering=toothNumbering };
+		}
+
+		public static bool IsOfOrders(string kind) {
+			return kind==KindNextSteps || kind==KindLabSlip || kind==KindMedHistory;
+		}
+
+		///<summary>What the draft of a dictation for the Chart's list is asked with, from the program's caches as they are now. In the background.</summary>
+		public static DictationDraftRequest ForList(DictationTarget dictationTarget) {
+			if(dictationTarget.Kind==DictationPlaceKind.Treatment) {
+				return ForTreatment(TreatmentDraftLists.Load(),isCompleteProcedure:dictationTarget.ProcNum>0);
+			}
+			ToothNumberingNomenclature toothNumbering=(ToothNumberingNomenclature)PrefC.GetInt(PrefName.UseInternationalToothNumbers);
+			string kind=DictationListKinds.GetJobKind(dictationTarget.Kind,0);
+			return kind!=KindNextSteps ? ForOrders(kind,toothNumbering)
+				: ForOrders(kind,toothNumbering,TreatmentDraftLists.Load(),Providers.GetWhere(x => !x.IsNotPerson,isShort:true));
 		}
 
 		///<summary>SCRIBE-8: the note of a recorded visit, by section (VisitNoteReader).</summary>

@@ -1,6 +1,6 @@
 // SCRIBE-1c (docs/specs/scribe-1-dictation.md, section 7; scribing.md, 8.3): the worn microphone's buttons in the main window. Every press is decided by
 // DictationButtons; this file gathers what it asks (the microphones and the visit's note, off the UI thread) and does what it answers. Of the modes,
-// Note, Perio (DictationHost.Perio.cs) and Observations (DictationHost.Observations.cs) work; Treatment answers that it is not in this version. A press that
+// Note is in this file; Perio is in DictationHost.Perio.cs, Observations in DictationHost.Observations.cs, Treatment in DictationHost.Lists.cs. A press that
 // cannot start says why in the Dictation window, or in the Perio Chart or the Chart that is charting, with a tone of its own.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
@@ -29,7 +29,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			long patNum=_desk.PatNumSelected;
-			string modeBefore=GetMode();
+			string modeBefore=GetButtonMode();
 			DictationButtonContext dictationButtonContext=new DictationButtonContext { Devices=_listDevices,ModeUnderWay=modeBefore,
 				ProvNumUnderWay=modeBefore==SpeechButtonActions.Perio ? _provNumPerio : modeBefore==SpeechButtonActions.Observations ? _provNumObservations
 					: _current?.Flow.ProvNum??0,
@@ -38,12 +38,12 @@ namespace OpenPmsDental {
 			if(isLive && modeBefore!=action && UnavailableText=="" && !HasLivePhrases) {
 				dictationButtonContext.UnavailableText=TextPerioNotServed;
 			}
-			bool isStart=modeBefore!=action && dictationButtonContext.ModesHere.Contains(action) && dictationButtonContext.UnavailableText=="" && patNum>0;
+			bool isStart=modeBefore!=action && SpeechButtonActions.IsMode(action) && dictationButtonContext.UnavailableText=="" && patNum>0;
 			if(!isStart) {//ending and pausing act at once, and what is refused anyway needs nothing read
 				Apply(DictationButtons.Decide(dictationButtonPress,dictationButtonContext),null,speechDevice.ProvNum);
 				return;
 			}
-			if(isLive) {
+			if(isLive || action==SpeechButtonActions.Treatment) {
 				DecideLive(dictationButtonPress,dictationButtonContext,speechDevice.ProvNum);
 				return;
 			}
@@ -57,7 +57,7 @@ namespace OpenPmsDental {
 				dictationProcedure==null ? null : GetVisitNote(dictationProcedure)),tuple =>
 			{
 				_isPressRead=false;
-				if(_desk.PatNumSelected!=patNum || GetMode()!=modeBefore) {
+				if(_desk.PatNumSelected!=patNum || GetButtonMode()!=modeBefore) {
 					return;//the room went on meanwhile
 				}
 				if(!IsAsBefore(dictationNotePlace,dictationButtonContext.VisitNote,windowInTheWay)) {
@@ -77,7 +77,7 @@ namespace OpenPmsDental {
 			});
 		}
 
-		///<summary>Perio or Observations pressed, not under way: the microphones are looked for, then it starts, or ends the mode that is and starts.</summary>
+		///<summary>Perio, Observations or Treatment pressed, not under way: the microphones are looked for, then it starts, or ends the mode that is and starts.</summary>
 		private void DecideLive(DictationButtonPress dictationButtonPress,DictationButtonContext dictationButtonContext,long provNumPressed) {
 			long patNum=dictationButtonContext.PatNum;
 			_desk.GetBlockingWindow(out string windowInTheWay);
@@ -85,7 +85,7 @@ namespace OpenPmsDental {
 			_isPressRead=true;
 			InBackground(_parts.Microphones.GetMicrophones,listMicrophones => {
 				_isPressRead=false;
-				if(_desk.PatNumSelected!=patNum || GetMode()!=dictationButtonContext.ModeUnderWay) {
+				if(_desk.PatNumSelected!=patNum || GetButtonMode()!=dictationButtonContext.ModeUnderWay) {
 					return;//the room went on meanwhile
 				}
 				_desk.GetBlockingWindow(out string windowInTheWayNow);
@@ -107,7 +107,7 @@ namespace OpenPmsDental {
 				&& windowInTheWayNow==windowInTheWay;//a procedure stays its window's
 		}
 
-		///<summary>The mode under way: a note while its microphone is found or opened, while it records, and while the window asks about an interrupted
+		///<summary>The mode under way: a note or a treatment while its microphone is found or opened, while it records, and while the window asks about an interrupted
 		///recording; Perio and Observations from their start to their stop. "" for none.</summary>
 		private string GetMode() {
 			if(IsPerioUnderWay()) {
@@ -122,6 +122,12 @@ namespace OpenPmsDental {
 			DictationFlowState state=_current.Flow.State;
 			bool isUnderWay=_current.Flow.MustAskOnClose || (_current.Flow.Job==null && (state==DictationFlowState.New || state==DictationFlowState.Opening));
 			return isUnderWay ? SpeechButtonActions.Note : "";
+		}
+
+		///<summary>The mode as the worn buttons have it: a treatment is recorded in the Dictation window as a note is, and has a button of its own.</summary>
+		private string GetButtonMode() {
+			string mode=GetMode();
+			return mode==SpeechButtonActions.Note && _current!.Flow.Target.Kind==DictationPlaceKind.Treatment ? SpeechButtonActions.Treatment : mode;
 		}
 
 		///<summary>The note box of the window in front when it takes dictation, or Edit Procedure's, whose visit's group note does; windowInTheWay: the
@@ -158,6 +164,10 @@ namespace OpenPmsDental {
 					}
 					if(dictationButtonDecision.Action==SpeechButtonActions.Observations) {
 						StartObservationsWithButton(_desk.PatNumSelected,provNumPressed);
+						break;
+					}
+					if(dictationButtonDecision.Action==SpeechButtonActions.Treatment) {
+						StartTreatmentWithButton(_desk.PatNumSelected,provNumPressed);
 						break;
 					}
 					StartWithButton(dictationButtonDecision.Target!,dictationNotePlace,provNumPressed);

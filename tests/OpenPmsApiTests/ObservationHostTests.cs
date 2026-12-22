@@ -66,6 +66,15 @@ namespace OpenPmsApi.Tests {
 		}
 
 		public void Notice(string text) => NoticeShown=text;
+		public bool IsShown { get; set; }=true;
+		///<summary>SCRIBE-6: the lines of orders.</summary>
+		public DictatedOrders Orders { get; }=new DictatedOrders(DictationRig.PatNum,ToothNumberingNomenclature.Universal,x => { });
+
+		public string AddDraft(DictationListResult dictationListResult,long provNum) {
+			ListProvNumsRead.Add(provNum);
+			bool isAdded=dictationListResult.Treatment!=null ? Exam.AddTreatment(dictationListResult) : Orders.AddDraft(dictationListResult,System.Globalization.CultureInfo.InvariantCulture);
+			return isAdded ? "" : DictationListKinds.InListAlready;
+		}
 		#endregion IObservationPlace
 
 		///<summary>Says it, and waits until it is answered.</summary>

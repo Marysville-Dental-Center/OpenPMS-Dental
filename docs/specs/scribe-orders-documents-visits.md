@@ -1,8 +1,8 @@
 # Orders, documents and recorded visits (SCRIBE-6, SCRIBE-7, SCRIBE-8)
 
 Status (2026-12-22): **SCRIBE-7 (documents, section 2) is built** ([port note](../port-notes/SCRIBE-7.md)); SCRIBE-8 (recorded
-visits, section 3) is built ([port note](../port-notes/SCRIBE-8.md)), not yet tried at a real consultation; SCRIBE-6 is designed, not built. The
-detailed design of the last three packages of [scribing.md](scribing.md) (sections 1, 7, 8.7 and 9). The owner, 2026-12-21, asked whether to stop for a trial: "No. keep building and finish all milestones". They follow
+visits, section 3) is built ([port note](../port-notes/SCRIBE-8.md)), not yet tried at a real consultation; SCRIBE-6 (orders, section 1)
+is built ([port note](../port-notes/SCRIBE-6.md); its gallery waits for the owner's approval), not yet tried with a real voice or language model. The detailed design of the last three packages of [scribing.md](scribing.md) (sections 1, 7, 8.7 and 9). The owner, 2026-12-21, asked whether to stop for a trial: "No. keep building and finish all milestones". They follow
 [SCRIBE-1](scribe-1-dictation.md) and [perio, observations, treatment](scribe-structured-entry.md), whose recorder, Dictation window,
 drafts, marks and Dictation tab they use.
 
@@ -12,7 +12,7 @@ asked about there.
 
 ## 1. Orders: next steps, lab slips, medical history (SCRIBE-6)
 
-**Where.** On the Chart's Dictation tab, **Dictate...** is a drop-down: Next Steps, Lab Case, Medical History. The same kinds start from the
+**Where.** On the Chart's Dictation tab, **Dictate** is a drop-down: Treatment, Exam, Next Steps, Lab Case, Medical History. The same kinds start from the
 window they fill: **Dictate** in Edit Lab Case and Medical.
 
 Each records whole (as treatment does), makes a job of its kind and asks for that kind's draft when the text arrives. The lines go into the

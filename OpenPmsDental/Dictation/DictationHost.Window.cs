@@ -31,6 +31,8 @@ namespace OpenPmsDental {
 			public DictationJobFlow Flow { get; }
 			///<summary>SCRIBE-3: null while the practice has drafts off.</summary>
 			public DictationDrafts? Drafts { get; }
+			///<summary>SCRIBE-4b: the lines made of it; null for a note and for an exam.</summary>
+			public DictationListDraft? ListDraft { get; }
 			public IDictationWindow? Window;
 			///<summary>The note box it goes into; null for one opened without its note.</summary>
 			public IDictationNotePlace? Place { get; }
@@ -38,7 +40,8 @@ namespace OpenPmsDental {
 			public bool IsFromButton;
 			public DictationFlowState StateHeard;
 
-			public Current(DictationJobFlow dictationJobFlow,IDictationNotePlace? dictationNotePlace,DictationDrafts? dictationDrafts) {
+			public Current(DictationJobFlow dictationJobFlow,IDictationNotePlace? dictationNotePlace,DictationDrafts? dictationDrafts,DictationListDraft? dictationListDraft) {
+				ListDraft=dictationListDraft;
 				Flow=dictationJobFlow;
 				Drafts=dictationDrafts;
 				Place=dictationNotePlace;
@@ -126,8 +129,8 @@ namespace OpenPmsDental {
 		///<summary>SCRIBE-3: As Dictated, Summary and Filled Template of the texts to check, null while the practice has drafts off: the window is then as
 		///without them.</summary>
 		private DictationDrafts? MakeDrafts(DictationJobFlow dictationJobFlow) {
-			if(!_speechSetup!.AreDraftsOn || dictationJobFlow.Target.Kind==DictationPlaceKind.Exam) {
-				return null;//an exam is read into lines, not written into a note
+			if(!_speechSetup!.AreDraftsOn || DictationListKinds.IsForList(dictationJobFlow.Target.Kind)) {
+				return null;//it becomes lines, not a note
 			}
 			long userNum=_userNum;
 			DictationTarget dictationTarget=dictationJobFlow.Target;
@@ -158,7 +161,10 @@ namespace OpenPmsDental {
 				Events=_parts.Events,TimeProvider=_parts.TimeProvider,ActionBackground=_parts.ActionBackground,ActionInvoke=_parts.ActionInvoke,
 				ActionLog=_parts.ActionLog,ActionActivity=NoteActivity,
 			});
-			Current current=new Current(dictationJobFlow,dictationNotePlace,MakeDrafts(dictationJobFlow));
+			Current current=new Current(dictationJobFlow,dictationNotePlace,MakeDrafts(dictationJobFlow),MakeListDraft(dictationJobFlow));
+			if(current.ListDraft!=null) {
+				current.ListDraft.Changed+=() => HearListDraft(current);
+			}
 			_current=current;
 			try {
 				ShowWindow(current,speechSetup,canAddToNote);
@@ -182,13 +188,18 @@ namespace OpenPmsDental {
 			dictationJobFlow.Changed+=() => HearState(current);
 			dictationJobFlow.FailedAfterClose+=x => ReadJobs();//it is a row of My dictations now, "Not sent yet"
 			string where=_parts.Records.GetWhere(dictationTarget,isShort:false);
+			if(current.ListDraft!=null && !speechSetup.AreDraftsOn) {
+				where+=(where=="" ? "" : ": ")+DictationListKinds.OnlyText;//said before anything is spoken
+			}
 			DictationWindowOptions dictationWindowOptions=new DictationWindowOptions(dictationJobFlow) {
 				PatientName=_parts.Records.GetPatientName(dictationTarget.PatNum),
 				Where=where=="" ? DictationTexts.GetWhere(DictationPlaceKind.Unknown,"","",DateTime.MinValue,CultureInfo.CurrentCulture) : where,
 				ListSpeakers=speechSetup.HasSpeakingProvider ? _parts.Records.GetSpeakers() : new List<KeyValuePair<long,string>>(),
 				CanAddToNote=canAddToNote,
 				IsForExam=dictationTarget.Kind==DictationPlaceKind.Exam,
-				FuncAddToNote=x => dictationTarget.Kind==DictationPlaceKind.Exam ? AddToList(current,x) : AddToNote(current,x),
+				FuncAddToNote=x => dictationTarget.Kind==DictationPlaceKind.Exam ? AddToList(current,x) : current.ListDraft!=null ? AddTextOfList(current,x) : AddToNote(current,x),
+				ListDraft=current.ListDraft,
+				FuncAddLines=() => AddLines(current),
 				ActionDictateAgain=() => DictateAgain(current),
 				Drafts=current.Drafts,
 				FuncPickTemplate=_desk.PickTemplate,
@@ -327,8 +338,8 @@ namespace OpenPmsDental {
 			}
 		}
 
-		///<summary>Add to Note: "" when the text is in the note, or the note opens for it; else why not, and the dictation stays in the window.</summary>
-		private string AddToNote(Current current,string text) {
+		///<summary>dictationTargetOther: another note than the one it was dictated for (SCRIBE-4b: the visit's). Add to Note: "" when the text is in the note, or the note opens for it; else why not, and the dictation stays in the window.</summary>
+		private string AddToNote(Current current,string text,DictationTarget? dictationTargetOther=null) {
 			IDictationNotePlace? dictationNotePlace=current.Place;
 			string draftKind=current.Drafts?.DraftKind??"";//asked before the flow closes
 			if(dictationNotePlace!=null && dictationNotePlace.TryOpen(current.Flow.Target)) {
@@ -339,7 +350,7 @@ namespace OpenPmsDental {
 				}
 				return "";
 			}
-			DictationTarget dictationTarget=current.Flow.Target;
+			DictationTarget dictationTarget=dictationTargetOther??current.Flow.Target;
 			DictationOpenAs dictationOpenAs=_parts.Records.GetOpenAs(dictationTarget);
 			if(dictationOpenAs==DictationOpenAs.ChartAndCopyText) {
 				return DictationTexts.NoRecord;

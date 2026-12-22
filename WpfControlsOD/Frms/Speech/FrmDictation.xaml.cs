@@ -37,6 +37,10 @@ namespace OpenPmsDental {
 		public Action ActionDictateAgain { get; set; }=() => { };
 		///<summary>SCRIBE-3: As Dictated, Summary and Filled Template; null while the practice has drafts off.</summary>
 		public DictationDrafts? Drafts { get; set; }
+		///<summary>SCRIBE-4b: the lines made of the text, for the Chart's list or the window it was dictated in; null for a note and for an exam.</summary>
+		public DictationListDraft? ListDraft { get; set; }
+		///<summary>SCRIBE-4b: puts those lines where they belong; "" when it did, else why not.</summary>
+		public Func<string> FuncAddLines { get; set; }=() => "";
 		///<summary>SCRIBE-3: the user picks an auto note to fill, in a blocking window over the one given; null when they did not.</summary>
 		public Func<System.Windows.Forms.Form?,AutoNote?> FuncPickTemplate { get; set; }=x => null;
 		///<summary>The user's own corrections of this dictation kept from a window that closed without them, "" for none; asked once, with the text.
@@ -111,6 +115,7 @@ namespace OpenPmsDental {
 			InitializeComponent();
 			InitializeDrafts();
 			InitializePassages();
+			InitializeListDraft();
 			Load+=FrmDictation_Load;
 			FormClosing+=FrmDictation_FormClosing;
 			FormClosed+=FrmDictation_FormClosed;
@@ -178,6 +183,9 @@ namespace OpenPmsDental {
 			_flow.Changed+=Draw;
 			if(_drafts!=null) {
 				_drafts.Changed+=Draw;
+			}
+			if(_listDraft!=null) {
+				_listDraft.Changed+=Draw;
 			}
 			_dispatcherTimer.Start();
 			Draw();
@@ -248,7 +256,7 @@ namespace OpenPmsDental {
 			bool isCopied=problem==DictationTexts.Copied || problem==DictationTexts.CopiedOnly;
 			labelProblem.ColorText=UiTheme.GetColorWpf(isCopied ? EnumUiColor.Text : EnumUiColor.Danger);
 			labelProblem.Visible=problem!="" && !isQuestion;
-			gridPanes.Margin=new Thickness(8,DrawDrafts(isReady),8,problem=="" ? 48 : 88);
+			gridPanes.Margin=new Thickness(8,_listDraft!=null ? DrawListDraft(isReady) : DrawDrafts(isReady),8,problem=="" ? 48 : 88);
 			DrawPassage();
 			DrawSpeaker();
 			labelLength.Visible=!isRecording && _flow.Length>TimeSpan.Zero;
@@ -384,7 +392,7 @@ namespace OpenPmsDental {
 			DictationActions actions=_flow.Actions;
 			if(_flow.State==DictationFlowState.Ready) {//always the same four; while one of them works the others are off
 				bool isOn=!_flow.IsBusy;
-				_listButtons.Add(_options.CanAddToNote ? new DictationWindowButton { Text=_options.IsForExam ? "Add to List" : IsDictatedInstead ? "Add as Dictated"
+				_listButtons.Add(_listDraft!=null ? GetListButton(isOn) : _options.CanAddToNote ? new DictationWindowButton { Text=_options.IsForExam ? "Add to List" : IsDictatedInstead ? "Add as Dictated"
 						: "Add to Note",Action=AddToNote,
 						IsEnabled=isOn }
 					: new DictationWindowButton { Text="Copy Text",Action=CopyText,IsEnabled=isOn });
@@ -534,7 +542,7 @@ namespace OpenPmsDental {
 				_drafts.ShowCorrected(_textCopied);//the question is about the text on the screen
 				SetText(_drafts.Text);
 			}
-			bool canAdd=_options.CanAddToNote && !_isTextKept;
+			bool canAdd=_options.CanAddToNote && !_isTextKept;//of a dictation that becomes lines: the text, into the visit's note
 			DictationWindowButton buttonKeep=canAdd ? new DictationWindowButton { Text=_options.IsForExam ? "Add to List" : "Add to Note",Action=() => {
 				_question=null;
 				AddToNote();
@@ -674,6 +682,9 @@ namespace OpenPmsDental {
 			_flow.Changed-=Draw;
 			if(_drafts!=null) {
 				_drafts.Changed-=Draw;
+			}
+			if(_listDraft!=null) {
+				_listDraft.Changed-=Draw;
 			}
 			StopPlaying();
 			Ended?.Invoke();

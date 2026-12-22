@@ -53,7 +53,7 @@ no word.
 **The first word the grammar does not know ends the reading of its sentence.** "Not", "or", "except", "used to be", "maybe" are such words, so a sentence that says
 the opposite is never half read. A question is not read.
 
-**Treatment is given back,** with the reason `Treatment`, for Dictate Treatment (SCRIBE-4): a sentence with "plan", "needs", "replace", "completed", "today", "do a" and
+**Treatment is given back,** with the reason `Treatment`, for **Dictate** > **Treatment** ([SCRIBE-4](SCRIBE-4.md)): a sentence with "plan", "needs", "replace", "completed", "today", "do a" and
 the like ("three MO caries, plan composite"). "We'll plan a", then "crown on fourteen": the second phrase too.
 
 **A phrase that is only a beginning waits** ("existing crown on", "root canal and", "nineteen") and is read together with the next one, or given back when nothing

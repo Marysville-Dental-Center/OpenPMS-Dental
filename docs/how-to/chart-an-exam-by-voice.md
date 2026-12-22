@@ -19,7 +19,7 @@ It needs dictation turned on for the practice ([Set up dictation](set-up-dictati
 With a worn microphone, press your **Observations** button: the selected patient's Chart opens on this tab and listens. Press it again to
 stop. **Undo** and **Back** take back the last phrase, and **Pause** pauses.
 
-**To record the whole exam instead,** press **Dictate the Exam**, speak, and press **Stop and Send**. When the text is there, check it and press **Add to
+**To record the whole exam instead,** press **Dictate**, choose **Exam**, speak, and press **Stop and Send**. When the text is there, check it and press **Add to
 List**. A dictation you leave for later waits in **Dictations** on the main toolbar.
 
 ## Check it and add it to the chart
@@ -59,7 +59,9 @@ Use the practice's own tooth numbers. Pause for a moment between one thing and t
 | "undo", "scratch that" | Takes back the last phrase |
 | "stop" | Ends it |
 
-Treatment is not charted here: "three MO caries, plan composite" stays in the list as you said it, for you to enter.
+The measurements of a root canal are read too: "tooth thirty, MB twenty-one and a half, reference MB cusp, size twenty-five" becomes a line for the visit's note.
+
+Treatment is not charted here: "three MO caries, plan composite" stays in the list as you said it. [Dictate treatment](dictate-treatment.md) with **Dictate** > **Treatment**.
 
 ## If something is wrong
 

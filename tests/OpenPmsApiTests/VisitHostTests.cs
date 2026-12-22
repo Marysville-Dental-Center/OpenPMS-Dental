@@ -541,6 +541,34 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(1,rig.Rig.ListRecorders.Count);
 		}
 
+		///<summary>SCRIBE-4b and SCRIBE-6: each records in the Dictation window as a note does, whether the Chart, a window or the worn button started it.</summary>
+		[TestMethod]
+		public void TreatmentAndOrders_PauseTheVisit_AndAreRefusedWhileEveryoneIsAsked() {
+			using VisitHostRig rig=new VisitHostRig();
+			rig.HostRig.WearDevices();
+			FakeObservationPlace place=new FakeObservationPlace(rig.HostRig);
+			FakeDraftPlace placeDraft=new FakeDraftPlace(DictationPlaceKind.LabCase);
+			VisitRecordingFlow flow=rig.Record(isAnswered:false);
+			FakeDictationRecorder recorderVisit=rig.Rig.Recorder;
+			rig.Host.DictateList(DictationPlaceKind.Treatment,VisitHostRig.PatNum,0,null);
+			rig.Host.DictateInto(placeDraft);
+			rig.HostRig.Press(DictationHostRig.ButtonTreatment);
+			CollectionAssert.AreEqual(new[] { VisitTexts.AnswerFirst,VisitTexts.AnswerFirst },rig.HostRig.Desk.ListMessages);
+			Assert.AreEqual(1,rig.Rig.ListRecorders.Count,"No second microphone, whichever way it was asked for.");
+			flow.AnswerEveryoneAgreed(true);
+			foreach(Action action in new Action[] { () => rig.Host.DictateList(DictationPlaceKind.Treatment,VisitHostRig.PatNum,0,null),() => rig.Host.DictateInto(placeDraft),
+				() => rig.HostRig.Press(DictationHostRig.ButtonTreatment) })
+			{
+				bool isPausedAtStart=false;
+				rig.Rig.ActionRecorderMade=x => isPausedAtStart=recorderVisit.IsPaused;
+				action();
+				Assert.IsTrue(isPausedAtStart,"Paused before the other microphone was opened.");
+				Assert.AreEqual(VisitTexts.PausedOther,flow.StatusText);
+				rig.Host.StopRecorded();
+				Assert.IsFalse(recorderVisit.IsPaused);
+			}
+		}
+
 		[TestMethod]
 		public void ExamByVoice_PausesTheVisit_AndIsRefusedWhileEveryoneIsAsked() {
 			using VisitHostRig rig=new VisitHostRig();

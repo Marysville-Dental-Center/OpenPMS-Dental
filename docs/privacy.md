@@ -27,7 +27,8 @@ the practice's decision.
 
 Drafts are one of these, with the practice's OpenPMS API in between: once turned on, and when a user asks for one, the API sends the text of that dictation,
 or for a claim narrative, a referral letter or a visit summary the chart's notes, procedures and readings the user ticked, to its language model provider, with the patient's name, birth date, numbers and address taken out. For a user who chose to see a summary or a filled
-template first (**Show first**, As Dictated unless they change it), the text of each dictation is sent by itself as soon as it is ready, without another press. The program itself does not
+template first (**Show first**, As Dictated unless they change it), the text of each dictation is sent by itself as soon as it is ready, without another press; so is the
+text of a treatment, next steps, a lab case or medical history dictated in the Chart, Edit Lab Case or Medical, since what is made of it is a draft. The program itself does not
 talk to the provider ([Set up dictation](how-to/set-up-dictation.md#6-turn-on-drafts)).
 
 A dictation, and a visit recorded with everyone's consent once the practice has turned that on, is written out on a computer of the practice, and its recording never leaves the practice: it is

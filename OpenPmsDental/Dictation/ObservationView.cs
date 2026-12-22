@@ -12,6 +12,8 @@ namespace OpenPmsDental {
 		///<summary>"Listening", beside the dot; "" when there is nothing to show.</summary>
 		public string State { get; private set; }="";
 		public bool IsListening { get; private set; }
+		///<summary>The microphone's level is shown beside it: not of a recording, whose window shows it.</summary>
+		public bool HasLevel { get; private set; }
 		///<summary>"Slow: 4 s behind", "" while the text keeps up.</summary>
 		public string Slow { get; private set; }="";
 		///<summary>"14 Crown", or why nothing was added.</summary>
@@ -29,15 +31,21 @@ namespace OpenPmsDental {
 			}
 		}
 
-		///<summary>isFinding: the microphone is being looked for. notice: why nothing started, or another thing to say; "" for neither.</summary>
-		public static ObservationView Create(ObservationSession? session,bool isFinding,string notice) {
+		///<summary>isFinding: the microphone is being looked for. notice: why nothing started, or another thing to say; "" for neither. dictationRecorded: a recording for this
+		///list that is under way, or whose lines are being written (SCRIBE-4b); it is one microphone, so never beside a session that is on.</summary>
+		public static ObservationView Create(ObservationSession? session,bool isFinding,string notice,DictationRecorded? dictationRecorded=null) {
 			ObservationView view=new ObservationView();
 			if(session==null || (!session.IsOn && !isFinding)) {
+				if(dictationRecorded!=null && notice=="") {
+					view.SetRecorded(dictationRecorded);
+					return view;
+				}
 				view.SetOff(session,notice);
 				return view;
 			}
 			PerioVoiceState state=session.State;
 			view.IsListening=state==PerioVoiceState.Listening;
+			view.HasLevel=view.IsListening;
 			view.State=GetState(state);
 			if(session.Slow>TimeSpan.Zero) {
 				view.Slow="Slow: "+((int)Math.Ceiling(session.Slow.TotalSeconds)).ToString(CultureInfo.InvariantCulture)+" s behind";
@@ -71,6 +79,9 @@ namespace OpenPmsDental {
 			else if(session.IsLastUndone) {
 				view.Large="Taken back";
 			}
+			else if(session.NoteLast!="") {
+				view.Large=session.NoteLast;
+			}
 			else if(session.ItemsLast.Count>0) {
 				view.Large=ObservationTexts.GetLarge(session.ItemsLast,session.Numbering);
 			}
@@ -99,6 +110,43 @@ namespace OpenPmsDental {
 			More=reason;
 			IsAlarm=true;
 			HasClose=true;
+		}
+
+		///<summary>What the Dictation window says of it, to be read from the chair too.</summary>
+		private void SetRecorded(DictationRecorded dictationRecorded) {
+			Large=DictationListKinds.GetName(dictationRecorded.Kind);
+			More=dictationRecorded.Text;
+			IsAlarm=dictationRecorded.IsProblem;
+			switch(dictationRecorded.State) {
+				case DictationFlowState.New:
+				case DictationFlowState.Opening:
+					State="Wait";
+					break;
+				case DictationFlowState.Recording:
+					State=dictationRecorded.IsPaused ? "Paused" : "Recording";
+					IsListening=!dictationRecorded.IsPaused;
+					More=More!="" ? More : dictationRecorded.IsPaused ? "Nothing is heard until you press Resume." : "Say all of it, then press Stop and Send.";
+					break;
+				case DictationFlowState.Interrupted:
+					State="Interrupted";
+					break;
+				case DictationFlowState.Sending:
+					State="Sending";
+					break;
+				case DictationFlowState.Waiting:
+					State="Transcribing";
+					break;
+				case DictationFlowState.Ready:
+					State=dictationRecorded.IsWriting ? "Writing the lines" : IsAlarm ? "No lines" : "Ready to check";
+					More=dictationRecorded.IsWriting ? "This can take a minute or two." : More.Replace(" The text as dictated is below.","",StringComparison.Ordinal);
+					break;
+				case DictationFlowState.Failed:
+					State="Not sent";
+					break;
+				default:
+					State="";
+					break;
+			}
 		}
 
 		private static string GetState(PerioVoiceState state) {

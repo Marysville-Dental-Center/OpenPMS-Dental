@@ -113,8 +113,10 @@ namespace OpenPmsApi.Tests {
 			rig.Records.VisitNote=DictationHostRig.GroupNote();
 			rig.Desk.PlaceOpened=new FakeNotePlace(null);
 			rig.Host.Start();
-			rig.Press(DictationHostRig.ButtonTreatment);
+			rig.Desk.PatNumSelected=0;
+			rig.Press(DictationHostRig.ButtonNote);
 			Assert.AreEqual(0,rig.CountActivity,"Refused.");
+			rig.Desk.PatNumSelected=DictationRig.PatNum;
 			rig.Press(DictationHostRig.ButtonNote);
 			Assert.AreEqual(1,rig.CountActivity);
 			rig.Rig.Recorder.RaiseLevel(0.1f);

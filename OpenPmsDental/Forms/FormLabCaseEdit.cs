@@ -30,6 +30,7 @@ namespace OpenPmsDental{
 			// Required for Windows Form Designer support
 			//
 			InitializeComponent();
+			BuildDictated();//SCRIBE-6
 			InitializeLayoutManager();
 			//CRM-3c (docs/specs/click-to-call.md): the lab list's menu calls the selected laboratory (its items show the lab's phone). The menu
 			//has no item of its own: while the softphone is off it never opens, as before.
@@ -65,6 +66,7 @@ namespace OpenPmsDental{
 			else {
 				textPatient.Text=patient.GetNameFL();
 			}
+			LoadDictated();//SCRIBE-6: before the fields are filled from the lab case
 			_listLaboratories=Laboratories.Refresh();
 			//Include the current lab, even if it is hidden.
 			_listLaboratories=_listLaboratories.Where(x => x.LaboratoryNum==LabCaseCur.LaboratoryNum || !x.IsHidden).ToList();
@@ -137,14 +139,15 @@ namespace OpenPmsDental{
 
 		///<summary>FB-2d: true when a field differs from what was loaded (a patient change or log off asks first).</summary>
 		public bool HasUnsavedChanges() {
-			return DialogResult!=DialogResult.OK && GetSnapshot()!=_snapshotAtLoad;
+			return DialogResult!=DialogResult.OK && (_isDictated || GetSnapshot()!=_snapshotAtLoad);
 		}
 
 		///<summary>FB-2d: Save with every check, then close. False when a check refused: the window stays open.</summary>
 		public bool SaveAndClose() {
-			if(!SaveToDb()) {
+			if(!CanLeaveDictation() || !SaveToDb()) {
 				return false;
 			}
+			_dictationDraftBox?.Saved();
 			DialogResult=DialogResult.OK;
 			CloseIfBesideProgram();
 			return true;
@@ -409,15 +412,20 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender,System.EventArgs e) {
-			if(!SaveToDb()) {
+			if(!CanLeaveDictation() || !SaveToDb()) {
 				return;
 			}
+			_dictationDraftBox?.Saved();
 			DialogResult=DialogResult.OK;
 			CloseIfBesideProgram();
 		}
 
 		private void FormLabCaseEdit_FormClosing(object sender,FormClosingEventArgs e) {
 			if(DialogResult==DialogResult.OK) {
+				return;
+			}
+			if(!CanLeaveDictation()) {
+				e.Cancel=true;
 				return;
 			}
 			if(!IsNew) {

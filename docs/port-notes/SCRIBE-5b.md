@@ -87,7 +87,7 @@ The sound of a phrase is in memory only, and what is said is in the panel only: 
 - **An exam added and left empty stays.** Staff delete it as any exam.
 - **"No beep":** nothing was built. No sound marked a phrase that is not entered; a test now keeps it so (`APhraseNotEntered_MakesNoSound`).
 - **"5 minutes", a setting:** `DictationComputerSettings.PerioPauseMinutes` in the computer's `dictation.xml`, 0 (never) to 60, 5 by default and in a file
-  saved before; **Setup > Dictation**, This Computer: "Voice perio pauses itself after ... minutes without a reading". Read when charting starts.
+  saved before; **Setup > Dictation**, This Computer: "Voice charting pauses itself after ... minutes without a reading". Read when charting starts.
 
 ## Against today's voice commands
 

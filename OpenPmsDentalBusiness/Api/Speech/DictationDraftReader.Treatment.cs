@@ -60,7 +60,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 				if(isCut) {
 					faults|=TreatmentDraftFault.TextTooLong;
 				}
-				if(text.Contains(Placeholder,StringComparison.OrdinalIgnoreCase)) {
+				if(DraftPlaceholders.IsIn(text)) {
 					faults|=TreatmentDraftFault.TakenOut;
 				}
 				return text;
@@ -127,6 +127,15 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			item.Quotes=listQuotes;
 			item.WordsQuoted=string.Join(". ",listQuotes.OrderBy(x => x.Start).Select(x => reading.GetShown(x)).Distinct(StringComparer.Ordinal));
 			item.IsVerified=isVerified && (item.Words=="" || reading.Contains(item.Words));
+			if(item.ListTeeth.Count>0 && lists.Numbering==ToothNumberingNomenclature.Haderup && (kind==null || kind==ConditionKind.PlannedTreatment || kind==ConditionKind.CompletedTreatment)) {
+				faults|=TreatmentDraftFault.Jaw;
+			}
+			if(item.ListTeeth.Count>0) {
+				HashSet<string> hashSetNamed=GetTeethNamed(item.WordsQuoted,lists.Numbering);
+				if(hashSetNamed.Count>0 && !item.ListTeeth.Any(hashSetNamed.Contains)) {
+					faults|=TreatmentDraftFault.OtherTooth;
+				}
+			}
 			if(GetBoolean(jsonElement,"DoneHere")) {
 				item.IsDoneHere=jsonElement.TryGetProperty("DoneHereQuote",out JsonElement jsonElementQuote) && reading.IsQuoteFound(jsonElementQuote);
 				if(!item.IsDoneHere) {
@@ -136,6 +145,33 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			}
 			item.Faults=faults;
 			return item;
+		}
+
+		///<summary>The teeth these words say to be teeth: after "on", "at", "tooth" or "number", and those listed after one. Other numbers ("two carpules") are none.</summary>
+		private static HashSet<string> GetTeethNamed(string words,ToothNumberingNomenclature numbering) {
+			HashSet<string> hashSetTeeth=new HashSet<string>(StringComparer.Ordinal);
+			List<SpokenToken> listTokens=SpokenDental.Tokenize(words);
+			for(int i=0;i<listTokens.Count;i++) {
+				string word=listTokens[i].Text;
+				if(word!="on" && word!="at" && word!="tooth" && word!="number") {
+					continue;
+				}
+				int index=i+1;
+				while(index<listTokens.Count) {
+					SpokenTooth? spokenTooth=SpokenDental.ReadToothNumber(listTokens,index,numbering);
+					if(spokenTooth!=null) {
+						hashSetTeeth.Add(spokenTooth.ToothNum);
+						index+=spokenTooth.CountTokens;
+					}
+					else if(listTokens[index].Text=="and" || listTokens[index].Text=="tooth" || listTokens[index].Text=="number") {
+						index++;
+					}
+					else {
+						break;
+					}
+				}
+			}
+			return hashSetTeeth;
 		}
 
 		///<summary>"3", "3,14" or "3-5" in the practice's numbering, as the database has them; empty for none, null when any of it is no tooth. isRange: teeth between two were added.

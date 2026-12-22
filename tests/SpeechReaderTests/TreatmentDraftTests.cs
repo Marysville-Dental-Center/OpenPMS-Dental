@@ -229,6 +229,7 @@ namespace SpeechReaderTests {
 		[DataRow("Quotes","\"plan MO composite\"",TreatmentDraftFault.Shape)]
 		[DataRow("Quotes","[7]",TreatmentDraftFault.None)]//one that is not found
 		[DataRow("Note","\"for [patient] today\"",TreatmentDraftFault.TakenOut)]
+		[DataRow("Note","\"call [phone] today\"",TreatmentDraftFault.TakenOut)]
 		[DataRow("DoneHere","true",TreatmentDraftFault.DoneHere)]
 		public void AFieldThatIsNotValid(string name,string json,TreatmentDraftFault faults) {
 			JsonObject jsonObject=Good();
@@ -322,8 +323,9 @@ namespace SpeechReaderTests {
 		[DataRow(ToothNumberingNomenclature.Palmer,"UL6","14",false)]
 		[DataRow(ToothNumberingNomenclature.Palmer,"UR3-UR1","6,7,8",true)]
 		public void TeethAsSaid(ToothNumberingNomenclature numbering,string said,string teeth,bool isRange) {
-			TreatmentDraftItem item=TreatmentKit.Read(_practiceSetup.Codes,SAID,TreatmentKit.Content(TreatmentKit.Item(SAID,"PlannedTreatment",said)),numbering).Items[0];
-			Assert.AreEqual(TreatmentDraftFault.None,item.Faults);
+			TreatmentDraftItem item=TreatmentKit.Read(_practiceSetup.Codes,SAID,TreatmentKit.Content(TreatmentKit.Item(SAID,"PlannedTreatment",said,quote:"plan MO composite")),
+				numbering).Items[0];//words that name no tooth
+			Assert.AreEqual(teeth!="" && numbering==ToothNumberingNomenclature.Haderup ? TreatmentDraftFault.Jaw : TreatmentDraftFault.None,item.Faults);
 			Assert.AreEqual(teeth,string.Join(",",item.ListTeeth));
 			Assert.AreEqual(isRange,item.IsRange);
 		}

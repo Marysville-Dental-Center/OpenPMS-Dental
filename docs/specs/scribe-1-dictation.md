@@ -173,12 +173,13 @@ Dictating a note is never refused for these: the recording waits. A state never 
   added ([scribe-structured-entry.md](scribe-structured-entry.md), section 3), through the program's sound output; a setting per computer turns
   them off.
 - **Built:** the actions Note and, since SCRIBE-5b ([port note](../port-notes/SCRIBE-5b.md)), Perio with Undo, Back, Next Tooth and Pause, and, since
-  SCRIBE-2b ([port note](../port-notes/SCRIBE-2b.md)), Observations with Undo, Back and Pause. Treatment can be assigned, and says "not in this version" until its package.
+  SCRIBE-2b ([port note](../port-notes/SCRIBE-2b.md)), Observations with Undo, Back and Pause, and, since SCRIBE-4b
+  ([port note](../port-notes/SCRIBE-4b.md)), Treatment with Pause.
 
 ## 8. Setup > Dictation
 
 Built: [port note SCRIBE-1d](../port-notes/SCRIBE-1d.md). One window with tabs **This Computer** (microphone, Test, shortcut key, tones, after how
-many minutes voice perio pauses itself, press or hold), **Providers' Devices** (the devices with provider and buttons; **Add Buttons**: "Press the button"; **Add Microphone**: one of those
+many minutes voice charting pauses itself, press or hold), **Providers' Devices** (the devices with provider and buttons; **Add Buttons**: "Press the button"; **Add Microphone**: one of those
 connected), **Practice** (the settings catalog's Speech part, drawn as the other parts are, with dictation on or off and its folder first,
 and who may review for whom) and **Transcription Computer** (the state, what it runs on, with a warning when that is the CPU ("Working
 without the graphics card: much slower"), its model and version, jobs waiting, the oldest).

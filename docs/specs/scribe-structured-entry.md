@@ -1,12 +1,13 @@
 # Speaking into the chart: perio, observations, treatment (SCRIBE-5, SCRIBE-2, SCRIBE-3, SCRIBE-4)
 
-Status (2026-12-21): sections 1 to 3 (perio) are **built**: the reader ([port note SCRIBE-5](../port-notes/SCRIBE-5.md)) and voice charting in the
+Status (2026-12-22): sections 1 to 3 (perio) are **built**: the reader ([port note SCRIBE-5](../port-notes/SCRIBE-5.md)) and voice charting in the
 Perio Chart ([port note SCRIBE-5b](../port-notes/SCRIBE-5b.md); gallery approved by the owner on 2026-12-21; not yet tried with a real voice, microphone or
 transcription computer). Section 5 (drafts) is **built** ([port note SCRIBE-3](../port-notes/SCRIBE-3.md);
-not yet tried with a real language model). Section 4 (observations) is **built** but for the endodontic measurements, whose reader nothing uses yet: the reading and saving
+not yet tried with a real language model). Section 4 (observations) is **built**: the reading and saving
 ([port note SCRIBE-2](../port-notes/SCRIBE-2.md)), the Chart's tab and the page Words ([port note SCRIBE-2b](../port-notes/SCRIBE-2b.md); its gallery waits for the owner's approval; not yet
-tried with a real voice, microphone or transcription computer). Of section 6 (treatment), the reading, checking and saving are
-**built**, without its part of the tab ([port note SCRIBE-4](../port-notes/SCRIBE-4.md)). The detailed design of [scribing.md](scribing.md)'s sections 8.4 to 8.6, in the order the
+tried with a real voice, microphone or transcription computer). Section 6 (treatment) and the
+endodontic measurements are **built** ([port note SCRIBE-4](../port-notes/SCRIBE-4.md), and its part of the tab, [port note SCRIBE-4b](../port-notes/SCRIBE-4b.md); the gallery waits for the owner's approval; not yet tried with a real
+voice or language model). The detailed design of [scribing.md](scribing.md)'s sections 8.4 to 8.6, in the order the
 owner chose: perio, observations, treatment. It follows [SCRIBE-1](scribe-1-dictation.md), whose microphone, buttons, settings and
 transcription states it uses.
 
@@ -85,7 +86,7 @@ while dictation is off for the practice.
 ## 4. Observations (SCRIBE-2)
 
 **The Dictation tab** in the Chart's lower tabs, after Missing/Primary. It shows when dictation is on for the practice. **Voice Charting**,
-**Dictate Treatment** (SCRIBE-4), **Dictate the Exam** (one recording), the list, **Add to Chart**, **Throw Away**.
+**Dictate** (one recording: Treatment, SCRIBE-4; Exam; and the kinds of SCRIBE-6), the list, **Add to Chart**, **Throw Away**.
 
 | Said | Item | Saved as |
 |---|---|---|
@@ -113,7 +114,7 @@ while dictation is off for the practice.
   itself (owner, 2026-12-22: "Offer to mark it missing too").
 - **A doubted item** is marked and not ticked: one after a phrase that was lost or not understood ("she needs a", "crown on fourteen"), or one whose tooth
   may belong to what was said next. The last words of a phrase wait for the next one, and the tab shows them, until some seconds of quiet.
-- **Treatment said here** ("three MO caries, plan composite") is not an observation: it is listed as said, for **Dictate Treatment**.
+- **Treatment said here** ("three MO caries, plan composite") is not an observation: it is listed as said, for **Dictate** > **Treatment**.
 - **Pending items** are drawn on the tooth chart in the condition's shape at half strength, with a mark in the list for the same tooth; they
   are in no table until added. They are kept in memory for that patient on that computer; leaving the patient asks: Add, Throw Away, or
   Stay.
@@ -123,9 +124,9 @@ while dictation is off for the practice.
 - **Add to Chart** is one action of the Chart's own code per line, under its permissions (the Chart asks for none to enter existing work, a condition or a
   missing tooth), with a line in the security log; a line that fails stays in the list with its reason, and the others are saved. A line the chart got a new mark for
   meanwhile stays too, and one that ticks itself only then waits for the next press. A line a person unticked never ticks itself again.
-- **Dictate the Exam** makes a `Conditions` job as SCRIBE-1 does; the same reader reads its transcript into the same list.
-- **Endodontic measurements** are read the same way from a phrase naming tooth, canal, length and reference point, into a line for the root
-  canal's procedure note.
+- **Dictate** > **Exam** makes a `Conditions` job as SCRIBE-1 does; the same reader reads its transcript into the same list.
+- **Endodontic measurements** are read the same way from a phrase naming tooth, canal, length and reference point, into a line for the
+  visit's note (a procedure's own note is read only, [SCRIBE-4](../port-notes/SCRIBE-4.md)); a tooth not said is asked for.
 
 ## 5. Drafts (SCRIBE-3)
 
@@ -152,7 +153,7 @@ Built: [port note SCRIBE-3](../port-notes/SCRIBE-3.md).
 
 ## 6. Treatment (SCRIBE-4)
 
-- **Dictate Treatment** (or the button) records whole and makes a job of kind `TreatmentPlan`, or `CompleteProcedure` when started from a
+- **Dictate** > **Treatment** (or the button) records whole and makes a job of kind `TreatmentPlan`, or `CompleteProcedure` when started from a
   planned procedure; then `createSpeechDraft` with the practice's lists, and the items of scribing.md 7.1 in the Dictation tab's list.
 - **The lists sent:** the practice's codes that are not hidden (number, code, description, area), its priorities and prognoses, the
   condition code, the numbering. Read from the program's caches when a draft is asked for, in the same order each time, so the provider's cache serves them. The API takes
@@ -166,6 +167,7 @@ Built: [port note SCRIBE-3](../port-notes/SCRIBE-3.md).
 - **Saving, in this order:** existing work, findings, planned, completed; Set Complete last, through the Chart's own, one at a time, so its
   prompts come as today. A line removed, unticked or changed under such a prompt is not saved.
 - The provider on every item is the one speaking, also on a procedure planned with another.
+- **A tooth the words do not name** is marked, also when the quote is found: "on fourteen" with tooth 15.
 - **The words** become lines for the visit's note: the program keeps notes in the visit's group note and shows a procedure's own read only.
 
 ## 7. What is not decided by this design

@@ -4,6 +4,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using OpenPmsDentalBusiness.Speech.Charting;
 using OpenPmsDentalBusiness.Speech.Readers;
@@ -12,7 +13,6 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 	public static class ObservationTexts {
 		public const string Start="Voice Charting";
 		public const string Stop="Stop Voice Charting";
-		public const string Record="Dictate the Exam";
 		public const string NoPatient="Select a patient first.";
 		public const string Failed="Voice charting stopped: Open PMS could not read what was heard. Check the last lines.";
 		public const string NotCaughtOnce="Did not catch that.";
@@ -22,7 +22,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public const string NothingRead="Nothing in this dictation could be put on the tooth chart.";
 		public const string LineGone="This line is not in the list any more.";
 		public const string NotSaved="The lines could not be added to the chart. They are still in the list: try again.";
-		public const string NoProvider="Choose who dictated the exam.";
+		public const string NoProvider="Choose who dictated this (Dictated by).";
 		public const string ChangedAfterSaving="A correction was said of a line that is on the chart already. It was not changed there: correct it in Progress Notes or on the tooth chart.";
 
 		///<summary>The same while it listens, to be read across the room.</summary>
@@ -32,7 +32,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public static string GetNotRead(ConditionNotReadReason reason) {
 			switch(reason) {
 				case ConditionNotReadReason.Treatment:
-					return "Not added: that is about treatment.";
+					return "Not added: that is treatment. Use Dictate, Treatment.";
 				case ConditionNotReadReason.Ambiguous:
 					return "Not added: it can mean two things.";
 				case ConditionNotReadReason.Incomplete:
@@ -87,10 +87,20 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			return "Throw away "+GetCount(count)+"? Nothing of "+(count==1 ? "it" : "them")+" is put on the chart."+(isRecorded ? " The recording stays in Dictations." : "");
 		}
 
-		///<summary>What is asked before another patient takes the place of the one these lines are of. Add to Chart adds the ticked ones.</summary>
-		public static string GetLeaveQuestion(string patientName,int count,int countTicked,bool isAnythingLost) {
-			return "The exam dictated for "+patientName+" is not on the chart yet: "+GetCount(count)+", "+(countTicked==0 ? "none ticked" : countTicked==count ? "all ticked" : countTicked+" ticked")+"."
-				+(isAnythingLost ? " The last words said were not read." : "");
+		///<summary>What Add to Chart does with the ticked lines that are treatment, and what it charges: "To plan: 1. To set complete: 2, $1,334.00."; "" for none.</summary>
+		public static string GetTreatment(IEnumerable<IChartLine> chartLines) {
+			List<IChartLine> listTicked=chartLines.Where(x => x.IsTicked).ToList();
+			int countPlan=listTicked.Count(x => x.IsPlan);
+			List<IChartLine> listComplete=listTicked.FindAll(x => x.IsSetComplete);
+			return ((countPlan==0 ? "" : "To plan: "+countPlan+". ")
+				+(listComplete.Count==0 ? "" : "To set complete: "+listComplete.Count+", "+listComplete.Sum(x => x.Fee).ToString("c",CultureInfo.CurrentCulture)+".")).Trim();
+		}
+
+		///<summary>What is asked before another patient takes the place of the one these lines are of. Add to Chart adds the ticked ones. treatment: GetTreatment. isRecorded: some of it
+		///came from a recording.</summary>
+		public static string GetLeaveQuestion(string patientName,int count,int countTicked,bool isAnythingLost,string treatment="",bool isRecorded=false) {
+			return "What was dictated for "+patientName+" is still in the list: "+GetCount(count)+", "+(countTicked==0 ? "none ticked" : countTicked==count ? "all ticked" : countTicked+" ticked")+"."
+				+(treatment=="" ? "" : " "+treatment)+(isAnythingLost ? " The last words said were not read." : "")+(isRecorded ? " A recording thrown away here stays in Dictations." : "");
 		}
 
 		public static string GetWordsLost(string patientName) {
@@ -99,8 +109,8 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 
 		///<summary>Told to the same user after a log off that could not wait: what was in the list, so that it can be entered again.</summary>
 		public static string GetNotAdded(string patientName,IEnumerable<IChartLine> chartLines) {
-			List<string> listTexts=chartLines.Select(x => x.IsEntry ? (x.PlaceText+" "+x.SurfacesText).Trim()+" "+x.DescriptionText : "\""+x.WordsText+"\"").ToList();
-			return "You were logged off before the exam dictated for "+patientName+" was added to the chart. Nothing of it was saved:\r\n"+string.Join("\r\n",listTexts);
+			List<string> listTexts=chartLines.Where(x => x.Role!=ChartLineRole.Question).Select(x => x.DescriptionText!="" ? (x.PlaceText+" "+x.SurfacesText+" "+x.DescriptionText).Trim() : "\""+x.WordsText+"\"").ToList();
+			return "You were logged off before what was dictated for "+patientName+" was added to the chart. Nothing of it was saved:\r\n"+string.Join("\r\n",listTexts);
 		}
 	}
 

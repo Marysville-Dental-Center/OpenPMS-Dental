@@ -273,10 +273,10 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void Buttons_Refused_WithWhy() {
 			foreach((string action,Action<DictationButtonContext> actionMore,string message) in new (string,Action<DictationButtonContext>,string)[] {
-				("Treatment",x => { },"Treatment by voice is not in this version."),
+				("Treatment",x => x.PatNum=0,DictationButtons.TextNoPatient),
 				("Observations",x => x.PatNum=0,DictationButtons.TextNoPatient),
 				("Perio",x => x.WindowInTheWay="Edit Payment","Finish Edit Payment first."),
-				("Treatment",x => { x.ModeUnderWay="Note"; x.ProvNumUnderWay=ProvA; },"Treatment by voice is not in this version."),
+				("Treatment",x => { x.ModeUnderWay="Treatment"; x.ProvNumUnderWay=ProvB; },DictationButtons.TextOtherProvider),
 				("Note",x => x.UnavailableText="No permission.","No permission."),
 				("Note",x => x.Microphones=new[] { Mic("mic-b") },DictationDevices.TextNotTheirMicrophone),
 				("Note",x => { x.ModeUnderWay="Note"; x.ProvNumUnderWay=ProvB; },DictationButtons.TextOtherProvider),

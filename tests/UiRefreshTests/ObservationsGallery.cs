@@ -218,7 +218,7 @@ namespace UiRefreshTests {
 		}
 
 		///<summary>The Chart with the tab as prepare left it (null: a practice without dictation), and the tooth chart as it is on the screen.</summary>
-		private static Bitmap Draw(long patNum,float scale,Action<ObservationStage>? prepare,Action<ObservationStage>? check,Size sizeMain,bool isTabOpen=true) {
+		internal static Bitmap Draw(long patNum,float scale,Action<ObservationStage>? prepare,Action<ObservationStage>? check,Size sizeMain,bool isTabOpen=true) {
 			Rectangle rectangleTeeth=Rectangle.Empty;
 			Bitmap? bitmapTeeth=null;
 			ObservationStage? observationStage=null;
@@ -311,7 +311,7 @@ namespace UiRefreshTests {
 		}
 
 		///<summary>What of the tab is cut, covered, or outside it.</summary>
-		private static IEnumerable<string> GetProblems(ObservationStage observationStage,string name) {
+		internal static IEnumerable<string> GetProblems(ObservationStage observationStage,string name) {
 			ChartDictationControl tab=observationStage.Tab;
 			foreach(PerioVoiceText perioVoiceText in tab.BandTexts.Where(x => x.IsCut || x.SizeFont<9)) {
 				yield return name+": the band's text is cut or too small: "+perioVoiceText.Text+" ("+perioVoiceText.SizeFont+")";

@@ -24,6 +24,10 @@ namespace OpenPmsDental {
 		DictationOpenAs GetOpenAs(DictationTarget dictationTarget);
 		///<summary>Today's note of the patient that takes text (DictationVisitNote.Choose), null when there is none or more than one.</summary>
 		DictationTarget? GetVisitNote(long patNum);
+		///<summary>The same of another day's visit.</summary>
+		DictationTarget? GetVisitNoteOf(long patNum,DateTime date) {
+			return date.Date==DateTime.Today ? GetVisitNote(patNum) : null;
+		}
 		///<summary>The group note a dictation from Edit Procedure goes into (DictationVisitNote.ChooseForProcedure): the one the saved procedure belongs to,
 		///else the one of its date, else one to be made; or why there is none.</summary>
 		DictationNoteChoice GetNoteOfProcedure(long patNum,long procNum);
@@ -75,7 +79,7 @@ namespace OpenPmsDental {
 		}
 
 		public DictationOpenAs GetOpenAs(DictationTarget dictationTarget) {
-			if(dictationTarget.Kind==DictationPlaceKind.Exam) {
+			if(DictationListKinds.IsForList(dictationTarget.Kind)) {
 				return DictationOpenAs.ExamList;
 			}
 			Procedure? procedure=GetProcedure(dictationTarget);
@@ -133,8 +137,12 @@ namespace OpenPmsDental {
 		}
 
 		public DictationTarget? GetVisitNote(long patNum) {
-			List<DictationTarget> listGroupNotes=Procedures.GetProcsForPatByDate(patNum,DateTime.Today)
-				.Where(x => x.ProcDate.Date==DateTime.Today && ProcNoteEditing.IsGroupNote(x))
+			return GetVisitNoteOf(patNum,DateTime.Today);
+		}
+
+		public DictationTarget? GetVisitNoteOf(long patNum,DateTime date) {
+			List<DictationTarget> listGroupNotes=Procedures.GetProcsForPatByDate(patNum,date)
+				.Where(x => x.ProcDate.Date==date.Date && ProcNoteEditing.IsGroupNote(x))
 				.Select(x => new DictationTarget(DictationPlaceKind.GroupNote,patNum,x.ProcNum))
 				.Where(x => GetOpenAs(x)!=DictationOpenAs.ChartAndCopyText).ToList();
 			//No procedures: their own notes take no text (above).

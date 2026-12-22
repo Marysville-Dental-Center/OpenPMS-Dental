@@ -249,7 +249,7 @@ namespace OpenPmsApi.Tests {
 		}
 
 		public DictationOpenAs GetOpenAs(DictationTarget dictationTarget) {
-			return dictationTarget.Kind==DictationPlaceKind.Unknown ? DictationOpenAs.ChartAndCopyText : OpenAs;
+			return dictationTarget.Kind==DictationPlaceKind.Unknown ? DictationOpenAs.ChartAndCopyText : DictationListKinds.IsDrafted(dictationTarget.Kind) ? DictationOpenAs.ExamList : OpenAs;
 		}
 
 		public DictationTarget? GetVisitNote(long patNum) {
@@ -363,9 +363,21 @@ namespace OpenPmsApi.Tests {
 				},
 				FuncReadAutoNote=x => AutoNotes.GetWhere(y => y.AutoNoteNum==x).FirstOrDefault(),
 				FuncReadProcedures=x => new List<Procedure>(),
+				FuncListRequest=GetListRequest,
 				FuncLiveRecorder=() => LiveRecorder=new FakePerioRecorder(),ActionSay=(x,actionDone) => actionDone(),
 				Events=Rig.Events,ActionTone=ListTones.Add,TimeProvider=Rig.Clock,ActionBackground=Rig.InBackground,ActionInvoke=OnUi,ActionLog=Rig.ListLog.Add,
 			},dictationDesk??Desk);
+		}
+
+		///<summary>SCRIBE-4b, SCRIBE-6: the lists of a practice with one crown code and one provider.</summary>
+		private DictationDraftRequest GetListRequest(DictationTarget dictationTarget) {
+			Assert.IsTrue(Rig.IsInBackground,"The practice's lists are read off the UI thread.");
+			OpenPmsDentalBusiness.Speech.Charting.PracticeCodes practiceCodes=new OpenPmsDentalBusiness.Speech.Charting.PracticeCodes();
+			practiceCodes.ListProcedureCodes.Add(new ProcedureCode { CodeNum=201,ProcCode="Z201",TreatArea=TreatmentArea.Tooth });
+			TreatmentDraftLists treatmentDraftLists=TreatmentDraftLists.Create(practiceCodes,Array.Empty<Def>(),Array.Empty<Def>(),"",ToothNumberingNomenclature.Universal);
+			return dictationTarget.Kind==DictationPlaceKind.Treatment ? DictationDraftRequest.ForTreatment(treatmentDraftLists,dictationTarget.ProcNum>0)
+				: DictationDraftRequest.ForOrders(DictationListKinds.GetJobKind(dictationTarget.Kind,0),ToothNumberingNomenclature.Universal,treatmentDraftLists,
+					new[] { new Provider { ProvNum=3,Abbr="AEX" } });
 		}
 
 		///<summary>What a live phrase's own threads give waits for the test's (Pump), as for a window's; all else is done at once.</summary>

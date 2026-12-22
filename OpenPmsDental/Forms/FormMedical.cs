@@ -71,6 +71,7 @@ namespace OpenPmsDental {
 		public FormMedical(PatientNote patientNote,Patient patient,string selectedTab=""){
 			InitializeComponent();// Required for Windows Form Designer support
 			Disposed+=(sender,e) => _imageListInfoButton?.Dispose();//UI-9b-4
+			BuildDictated();//SCRIBE-6
 			InitializeLayoutManager();
 			_patient=patient;
 			_patientNote=patientNote;
@@ -130,6 +131,7 @@ namespace OpenPmsDental {
 				//If tab is disabled, i.e. tabTobaccoUse disabled due to LOINC table missing, tabControlFormMedical_Selecting event handler will cancel
 				tabControlFormMedical.SelectTab(_selectedTab);
 			}
+			LoadDictated();//SCRIBE-6
 			VisitConsent_Load();//SCRIBE-8b: the patient's answer on recording visits, while the practice records them
 		}
 
@@ -1348,6 +1350,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(!CanLeaveDictation()) {
+				return;
+			}
 			if(comboSmokeStatus.SelectedIndex==0) {//None
 				_patient.SmokingSnoMed="";
 			}
@@ -1400,6 +1405,7 @@ namespace OpenPmsDental {
 					EhrMeasureEvents.Delete(_EhrMeasureEventNum);
 				}
 			}
+			_dictationDraftBox?.Saved();
 			DialogResult=DialogResult.OK;
 		}
 
