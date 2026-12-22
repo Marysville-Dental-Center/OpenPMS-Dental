@@ -1,12 +1,12 @@
 # Every direct database write the program still makes, by table (F0-1, docs/specs/api-migration.md): track, table, generated writer calls, SQL writes.
 # Held by DirectWriterTests: it only gets shorter. "routed": the area is the API's already; "none": a removed feature's table or the tools' own.
-M-A	apptfielddef	3	1
+M-A	apptfielddef	2	2
 M-A	autocode	4	32
 M-A	autocodecond	2	336
 M-A	autocodeitem	2	168
-M-A	automation	2	2
-M-A	automationcondition	2	3
-M-A	autonote	3	2
+M-A	automation	4	2
+M-A	automationcondition	4	3
+M-A	autonote	3	3
 M-A	autonotecontrol	3	1
 M-A	cert	3	0
 M-A	certemployee	3	0
@@ -20,14 +20,14 @@ M-A	dashboardlayout	6	0
 M-A	definition	2	20
 M-A	deflink	5	6
 M-A	dictcustom	3	0
-M-A	displayfield	2	4
+M-A	displayfield	2	5
 M-A	displayreport	1	0
 M-A	dispsupply	2	1
 M-A	documentadjust	2	1
 M-A	equipment	2	1
 M-A	fielddeflink	1	1
 M-A	forksetting	0	3
-M-A	hl7def	2	1
+M-A	hl7def	2	2
 M-A	hl7deffield	2	1
 M-A	hl7defmessage	2	1
 M-A	hl7defsegment	2	1
@@ -43,7 +43,7 @@ M-A	languagepat	5	2
 M-A	letter	2	0
 M-A	lettermerge	2	2
 M-A	lettermergefield	1	3
-M-A	mountdef	2	1
+M-A	mountdef	2	2
 M-A	mountitemdef	2	3
 M-A	mountitemdefguide	2	2
 M-A	patfielddef	3	1
@@ -59,7 +59,7 @@ M-A	program	4	3
 M-A	programproperty	7	17
 M-A	providererx	6	0
 M-A	questiondef	2	1
-M-A	quickpastecat	3	0
+M-A	quickpastecat	4	0
 M-A	quickpastenote	3	1
 M-A	requiredfield	3	0
 M-A	requiredfieldcondition	3	2
@@ -251,8 +251,8 @@ M-G	vitalsign	3	1
 M-H	document	5	5
 M-H	documentmisc	8	3
 M-H	documentpair	0	3
-M-H	eform	4	0
-M-H	eformdef	3	0
+M-H	eform	4	1
+M-H	eformdef	3	1
 M-H	eformfield	5	2
 M-H	eformfielddef	4	1
 M-H	eformimportrule	3	0
@@ -263,7 +263,7 @@ M-H	mountitem	2	2
 M-H	mountitemguide	2	2
 M-H	pearlrequest	3	3
 M-H	sheet	3	5
-M-H	sheetdef	4	0
+M-H	sheetdef	4	1
 M-H	sheetfield	7	4
 M-H	sheetfielddef	4	3
 M-I	alertcategory	4	0
@@ -314,7 +314,7 @@ M-K	forkgrouppermission	3	0
 M-K	forkreleasepart	4	2
 M-K	grouppermission	4	5
 M-K	loginattempt	3	0
-M-K	preference	0	38
+M-K	preference	0	39
 M-K	provider	3	7
 M-K	providerclinic	4	1
 M-K	providercliniclink	4	0

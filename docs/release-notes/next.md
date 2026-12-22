@@ -131,3 +131,62 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 - The automation Set Appointment Type no longer adds procedures the appointment already has.
 - Update Provs on Future Appts no longer stops at each appointment, and says how many it could not update.
 - A recall appointment refused for the patient's specialty is no longer left in the unscheduled list.
+
+### Setup, wiki and lists
+
+([port note](../port-notes/BUGS-SETUP.md))
+
+- Deleting an auto note no longer deletes the form fields of other auto notes.
+- Cancel in Edit Automation and in Quick Paste Notes now really cancels; new quick paste notes stay where you put them.
+- A renamed patient field keeps its column in the super family list.
+- Closing Appointment Fields no longer undoes what another computer just added or changed.
+- A required field's condition is kept when the second date or age is refused.
+- Merging two image categories: letters, mounts and forms now save to the category that stays.
+- A claim tracking status that is in a claim's history can no longer be deleted.
+- A county's name can be corrected in upper and lower case, and must not be blank.
+- Wiki: renaming a page keeps a colleague's latest edit; reverting a list brings back its pick lists and hidden columns, and needs the wiki list setup permission, as renaming does.
+- A program link's protected settings stay protected after they are edited, a new link keeps this computer's path, and X-Charge's Auth Key is stored encrypted.
+- XDR setup opens on your own clinic.
+- The default procedure buttons and auto codes had three wrong codes and, in Canada, no Amalgam button; a reset now gives the right ones.
+
+### Procedures and treatment plans
+
+([port note](../port-notes/BUGS-PROCS.md))
+
+- Treatment plans: opening Sign TP and saving no longer invalidates or erases a signature, and signing for the practice no longer invalidates the patient's.
+- Treatment plans: a note or a change made at the desk no longer erases a signature the patient made on a tablet or the website meanwhile; the program says when a plan was signed while it was open.
+- Treatment plans: a cleared signature no longer shows a signing date.
+- Chart: Make Active followed by Cancel no longer leaves two active plans; setting a priority no longer takes procedures off a plan; New TP follows the patient's discount plan.
+- Dropping a discount plan brings the insurance columns back in the Treatment Plan module, and the discount amounts near the annual maximum follow the plan's order.
+- Set Complete in the Chart sets the patient's first visit date; a broken appointment does not.
+- Edit Procedure: a refused or cancelled save no longer leaves changed payments, adjustments, claim dates or a first visit date behind.
+- Grouping procedures of several visits no longer sets claims and preauthorizations to In Process when nothing is in process, and ungrouping no longer holds a preauthorization.
+- Update Fees gives the discount plan's amounts of the new fees at once.
+- The sales tax of a completed appointment has the right date and clinic, and none is left when the broken appointment procedure is cancelled.
+- Deleting procedures from an appointment no longer deletes a planned appointment that still has procedures.
+- Screenings: a planned sealant that is completed gets its default note and estimate, and completed procedures are logged as completed.
+- Orthodontic cases: estimates use the case's own schedule, and a debond on the schedule no longer changes the banding date.
+- Canada: a procedure that may not be deleted keeps its lab fees.
+
+### Insurance plans and fees
+
+([port note](../port-notes/BUGS-INSURANCE.md))
+
+- Edit Insurance Plan: "Create new plan if needed" now also gives the patient their own plan when only benefits or substitution codes were changed; the other subscribers' plan stays as it was.
+- Edit Insurance Plan: picking a plan that one other person has no longer changes, or deletes, that person's plan.
+- Edit Insurance Plan: "Blank Plan" after picking another plan no longer deletes that plan's benefits.
+- Edit Insurance Plan: a patient's own benefits are saved together with a new plan, and a changed Rx BIN is saved.
+- Edit Insurance Plan: a new plan keeps the substitution codes and the "bill to insurance" overrides of the plan it was made from.
+- Edit Insurance Plan: Substitution Codes are saved with the plan, so Cancel leaves them as they were.
+- Edit Insurance Plan: Cancel at a question no longer leaves a new carrier, employer or fee schedule behind.
+- Edit Insurance Plan: changing a carrier's address, phone, name or ID keeps its tax ID, preauthorization codes, ERA settings and group on the new carrier.
+- Edit Insurance Plan: the "last verified" date can be saved for a plan that has none yet.
+- Appointments show the right insurance plan after a plan is changed, picked or deleted, for every family member on it.
+- Combine insurance plans: "bill to insurance" overrides are kept, and a merge that fails no longer blocks the other computers.
+- Changing plan types in bulk also removes the plans' Blue Book data, which other plans' estimates were using.
+- The insurance verification list counts the hours available with the right number of days.
+- Import Ins Plans 834: the filing code is kept, dropping a plan edited in the program works, and importing again no longer makes the same plan again.
+- Importing insurance from a sheet: Cancel leaves nothing behind.
+- Procedure Codes: one duplicate fee no longer costs you the other fees you typed.
+- A deleted clearinghouse is no longer kept as the one for eligibility checks.
+- When a patient gets insurance, the discount plan's discounts are taken off the treatment plan.
