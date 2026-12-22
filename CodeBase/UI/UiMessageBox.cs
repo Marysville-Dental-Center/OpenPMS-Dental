@@ -96,6 +96,9 @@ namespace CodeBase {
 		///<summary>Shows the request: on this thread when it is STA, else on a new STA thread this one waits for; Windows' box (funcWindows) in a
 		///process that is not interactive.</summary>
 		private static DialogResult ShowCore(UiMessageBoxRequest request,IWin32Window? owner,Func<DialogResult> funcWindows) {
+			if(ODBuild.IsUnitTest) {//as ODMessageBox.ShowHelper; MsgBox calls this class directly, and its box waited for a click nobody makes
+				throw new ApplicationException("Message boxes are not allowed for unit tests.");
+			}
 			if(!Environment.UserInteractive) {
 				return funcWindows();//a service: exactly as before
 			}
