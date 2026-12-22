@@ -89,7 +89,7 @@ namespace OpenPmsDentalBusiness{
 				+",CountyCode ='" +POut.String(county.CountyCode)+"'"
 				+" WHERE CountyName = '"+POut.String(county.CountyNameOld)+"'";
 			Db.NonQ(command);
-			if(string.IsNullOrEmpty(county.CountyNameOld)) {
+			if(string.IsNullOrWhiteSpace(county.CountyNameOld)) {//the column takes spaces only for blank
 				return;//A county saved without a name before names were checked: the patients with no county are not its patients.
 			}
 			//then, update all patients using that County
@@ -113,6 +113,9 @@ namespace OpenPmsDentalBusiness{
 		public static string UsedBy(string countyName){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),countyName);
+			}
+			if(string.IsNullOrWhiteSpace(countyName)) {
+				return "";//The patients without a county do not use a county without a name, which can then be deleted.
 			}
 			string command=
 				"SELECT LName,FName FROM patient "

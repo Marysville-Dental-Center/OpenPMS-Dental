@@ -903,10 +903,10 @@ bug**. Port note of the fixes: [BUGS-SETUP.md](../port-notes/BUGS-SETUP.md).
     **Fixed** for the merge: the overrides the kept plan has none of its own for move to it, the others are deleted with the plan. The rows left at a delete: **Fixed in the API**, not in the program: `deleteInsPlan`
     deletes them (bug 5 of [insurance setup](api-insurance-setup.md)).
 24. **The Hide button leaves `TpUnearnedType` on the hidden type:** Edit Definition moves the preference (3.1.3, step 5), Hide in the list did not, so prepayments on treatment plans
-    went on to a hidden type. **Fixed**: both move it (`DefL.MoveTpUnearnedType`). The API: `updateDefinition` does it for either.
+    went on to a hidden type. **Fixed**: both move it (`DefL.MoveTpUnearnedType`). The API: `updateDefinition` and `hideDefinition` both do it.
 25. **Renaming a county saved without a name gives the new name to every patient without a county** (`UPDATE patient ... WHERE County=''`), **and after a refused rename and Cancel,
-    Delete deletes the county whose name was typed** (the refused name stayed in the list's row). **Fixed**: patients are updated only when the old name is not blank, and the row
-    changes only after the checks.
+    Delete deletes the county whose name was typed** (the refused name stayed in the list's row). **Fixed**: patients are updated only when the old name is not blank (spaces only is blank too: the column ignores trailing spaces), and the row
+    changes only after the checks. A county without a name can also be deleted: it was refused as used by every patient without a county (`Counties.UsedBy`).
 26. **Dragging an auto note writes the whole row**, so a text saved on another computer since the list was filled is undone. **Fixed**: only `Category` is written.
 27. **A sheet, or a sheet field, that names an auto note deleted since cannot be opened** (a null reference). **Fixed**: the sheet's field is blank, and the field's window asks for
     another auto note.

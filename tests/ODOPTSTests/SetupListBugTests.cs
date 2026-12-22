@@ -240,12 +240,16 @@ namespace ODOPTSTests {
 			}
 		}
 
-		[TestMethod]
-		public void CountyWithoutANameRenamed_PatientsWithoutACountyStayWithoutOne() {
+		///<summary>Also a name of spaces only, which the column compares as no name.</summary>
+		[DataTestMethod]
+		[DataRow("")]
+		[DataRow("  ")]
+		public void CountyWithoutANameRenamed_PatientsWithoutACountyStayWithoutOne(string nameOld) {
 			long patNum=PatientT.CreatePatient(SetupBugKit.NewName("C")).PatNum;
-			County county=new County { CountyName="",CountyCode="" };
+			County county=new County { CountyName=nameOld,CountyCode="" };
 			Counties.Insert(county);
-			county.CountyNameOld="";
+			Assert.AreEqual("",Counties.UsedBy(nameOld),"So it can be deleted: the patients without a county do not use it.");
+			county.CountyNameOld=nameOld;
 			county.CountyName=SetupBugKit.NewName("Marion ");
 			Counties.Update(county);
 			string countyPat=SetupBugKit.Scalar("SELECT County FROM patient WHERE PatNum="+POut.Long(patNum));
