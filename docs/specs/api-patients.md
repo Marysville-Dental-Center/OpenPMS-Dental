@@ -489,7 +489,7 @@ Writes:
   offered to the family (M-F, 8); log `PatientEdit` `Patient moved from family of '<old guarantor number>' to new family.`
 - **Not the guarantor, existing family** (nothing when it is the same family): `CopyForMovingFamilyMember`; when the super family differs and there was one,
   `CopyForMovingSuperFamily`; `Guarantor`, `SuperFamily` of the new family; log `Patient moved from family of '<old guarantor number>' to existing family of '<new>'`.
-- **The guarantor** (nothing when it is the same family: joining it to itself would erase its notes, bug 31): merged members' `Guarantor` and `SuperFamily`; `CopyForMovingSuperFamily` when it differs; the patient's; then the notes joined: `FamFinUrgNote` = the new
+- **The guarantor** (nothing when it is the same family: joining it to itself would erase its notes, bug 32): merged members' `Guarantor` and `SuperFamily`; `CopyForMovingSuperFamily` when it differs; the patient's; then the notes joined: `FamFinUrgNote` = the new
   guarantor's + the mover's, no separator, written to the guarantor only (bug 16); the mover's cleared; the guarantor's `FamFinancial` = its own + the mover's, the mover's cleared. Log, on
   the guarantor and on each merged member: the line of the existing family.
 
@@ -816,10 +816,13 @@ Found while fixing:
     **Fixed**. Only the order is written.
 30. `F/FormPatientEdit.cs:2543`: the `RequiredFields` line "Saved patient with required fields missing." is written before the checks, so also for a save that is then refused.
     **Fixed in the API**, not in the program: `savePatientEdit` writes it with the save, from `SavedWithRequiredFieldsMissing`.
-31. `MM/ControlFamily.cs:3117` (found with inventory-answers A1): Move, the guarantor selected, with a member of their own family picked as the new family: the family was combined with itself, and its urgent and
+31. `F/FormProviderSetup.cs:620` (found by the API's builder): Reassign moved a patient who already had the provider they saw most to the one they saw second most: the row of the right provider was
+    skipped without counting the patient as done.
+    **Fixed**. The patient's first row (`Procedures.GetTablePatProvUsed`) decides, and a patient who has that provider is left out (`ProviderReassign.GetChanges`). The API: the same.
+32. `MM/ControlFamily.cs:3117` (found with inventory-answers A1): Move, the guarantor selected, with a member of their own family picked as the new family: the family was combined with itself, and its urgent and
     financial notes were joined to themselves and then erased.
     **Fixed**. Nothing is written when the family is the same (`Patients.MoveGuarantorToFamily`).
-32. `MM/ControlFamily.cs:1548`: a guarantor whose delete was refused because of other family members was taken off the patient menu, as if deleted.
+33. `MM/ControlFamily.cs:1548`: a guarantor whose delete was refused because of other family members was taken off the patient menu, as if deleted.
     **Fixed**. Only a deleted patient is taken off it.
 
 In the service: 5.2 rows 2, 5, 6 and 12, and `createRefAttach`'s text for a custom referral.

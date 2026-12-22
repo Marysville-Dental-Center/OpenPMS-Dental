@@ -98,6 +98,20 @@ the program sends, and when, in the [privacy statement](../privacy.md).
 - **A benefits request the payer has not answered** says that it can take some hours and need not be asked again: the OpenPMS API keeps asking a slow payer's
   site for up to half a day.
 
+## Who may do what, and rules
+
+### Patients and appointments
+
+([design](../specs/inventory-answers.md); [port note](../port-notes/RULES-A.md))
+
+- Family: moving family members, Set as Guarantor, super families and clones need the Patient Edit permission, and each leaves a line in the Audit Trail.
+- Chart: deleting planned appointments needs the Appointment Delete permission and is in the Audit Trail.
+- Changing a patient's referral, or its place in the list, needs the Referral, Add to Patient permission. Without it staff can still look.
+- Double booking is checked for the provider the appointment gets where you drop it, against that provider's whole day, also appointments your view does not show.
+- Confirmation List: setting a patient to arrived, seated or dismissed there records the time and makes the visit's group note, as on the schedule. Clicking the same status again keeps the first time.
+- A patient who has images or eForms can no longer be deleted; the message says how many there are. Pending insurance is deleted with the patient.
+- HL7: a message with another patient's e-mail address is no longer refused; the address is left out and the message's note says so.
+
 ## Fixes
 
 Found while the program's saves were listed for their move to the OpenPMS API, most of them in Open Dental's own code.
@@ -106,6 +120,8 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 
 ([port note](../port-notes/BUGS-PATIENTS.md))
 
+- Moving a guarantor to their own family no longer erases the family's notes.
+- Provider setup, Reassign: a patient who already has the provider they saw most is no longer moved to the one they saw second most.
 - Notes: saving a financial, treatment or medical note no longer puts back an older copy of the patient's other notes, or frees or locks an orthodontic chart.
 - Edit Patient: setting a patient to Deceased deletes the future appointments only when the save goes through.
 - Family, Add: the new member no longer gets the patient's e-mail address, and Edit Patient knows the family from the start.
