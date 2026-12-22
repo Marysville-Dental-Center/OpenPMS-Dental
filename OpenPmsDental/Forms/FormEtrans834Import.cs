@@ -170,6 +170,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(!Security.IsAuthorized(EnumPermType.InsPlanEdit)) {
+				return;
+			}
 			if(_thread!=null && !_thread.HasQuit) {
 				return;//Force the user to wait until the window has finished loading/refreshing, because we need to know which file to import.
 			}

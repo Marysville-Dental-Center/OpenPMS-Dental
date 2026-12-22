@@ -128,18 +128,19 @@ behind (bug 5, for the API). The window deletes through `DeleteAndUpdateAppts`, 
 
 | Method (line) | Called by | Permission | Rows | Logs |
 |---|---|---|---|---|
-| `ChangeFeeScheds` (814) | Check Insurance Plan Fees, Change (FRM/FormFeesForIns.cs:361) | InsPlanEdit, then a typed password | `FeeSched`, `AllowedFeeSched`, `CopayFeeSched` or `ManualFeeSchedNum` by type; `IsBlueBookEnabled` when asked; the plans' blue book rows deleted when turned off | edit log per plan, `FeeSchedNum` (bug 12) |
-| `ChangeInsPlanTypes` (868) | same window, Change Plan Type (318) | InsPlanEdit, password | `PlanType`, `IsBlueBookEnabled` (on only for category percentage with the Blue Book on). To `f` or `c` from another type: first the plan's benefits with `Percent` over 0 are deleted, each logged | edit log per plan, `PlanType` |
+| `ChangeFeeScheds` (814) | Check Insurance Plan Fees, Change (FRM/FormFeesForIns.cs:361) | InsPlanEdit; a question with the number of plans and the new fee schedule | `FeeSched`, `AllowedFeeSched`, `CopayFeeSched` or `ManualFeeSchedNum` by type; `IsBlueBookEnabled` when asked; the plans' blue book rows deleted when turned off | edit log per plan, `FeeSchedNum` (bug 12) |
+| `ChangeInsPlanTypes` (868) | same window, Change Plan Type (318) | InsPlanEdit; a question with the number of plans and the new type | `PlanType`, `IsBlueBookEnabled` (on only for category percentage with the Blue Book on). To `f` or `c` from another type: first the plan's benefits with `Percent` over 0 are deleted, each logged | edit log per plan, `PlanType` |
 | `GenerateAllowedFeeSchedules` (896) | Insurance Blue Book, Save with Legacy Blue Book | Setup | per carrier name with a visible category percentage plan without `AllowedFeeSched`: find or make a global out-of-network schedule of that exact name, set it on those plans | edit log `AllowedFeeSched`, `0` to the number |
-| `UnusedHideAll` (977) | Insurance Plans, Hide Unused (FRM/FormInsPlans.cs:304) | none | `IsHidden=1` where no `inssub` | edit log `IsHidden`, `0` to `1` |
+| `UnusedHideAll` (977) | Insurance Plans, Hide Unused (FRM/FormInsPlans.cs:304) | InsPlanEdit | `IsHidden=1` where no `inssub` | edit log `IsHidden`, `0` to `1` |
 | `SetAllPlansToShowUCR` (1420) | preferences, Family: the checkbox, then Yes | Setup | `ClaimsUseUCR=1`, every plan | edit log, `0` to `1`, those changed |
 | `UpdateCobRuleForAll` (1473) | same place, COB rule, then Yes | Setup | `CobRule`, every plan | edit log, the old by name, the new as a **number** |
 | `ClaimForms.Reassign` (ClaimForms.cs:239) | Claim Forms, Reassign | Setup | `ClaimFormNum` | none |
-| `DatabaseMaintenances.UpdateInsurancePlanType` (12314) | Database Maintenance, two items, a typed password | the window's | `PlanType` `''` to `p`, or back, every plan | none |
+| `DatabaseMaintenances.UpdateInsurancePlanType` (12314) | Database Maintenance, two items, a question | SecurityAdmin | `PlanType` `''` to `p`, or back, every plan | none |
 
 Refusals the Change buttons show first (they stay in the program, and the API repeats those about data): `No rows selected to change.`, `Must choose a new Insurance Plan Type.`,
 `Cannot change FixedBenefit fee schedules for plans that aren't Fixed Benefit PPO Plans.`, `Cannot assign CoPay fee schedules to Fixed Benefit PPO plans.`,
-`Cannot change Manual Blue Book fee schedules while the Blue Book feature is turned off.`
+`Cannot change Manual Blue Book fee schedules while the Blue Book feature is turned off.`, `The selected plans already have this fee schedule.`, `The selected plans already have this
+plan type.`
 
 `ChangeReferences` (1356) is the merge (S8). `ResetAppointmentInsplanNum` (1532) is part of the repair (3.4). From other classes: `Employers.Combine` (Employers.cs:300:
 `EmployerNum`, edit log), `Defs.MergeBillingTypeDefNums` (Defs.cs:614: `BillingType`, no log), `TrojanQueries.UpdatePlan` (S15), `FeeScheds.CleanupAllowedScheds`
@@ -547,10 +548,17 @@ only loses its row, with the note `N: already had this insurance; pending row re
 
 ### S14. X12 834 import (OpenPmsDental/Logic/EtransL.cs:535-927) → `importInsPlanMember`, one call per member and coverage
 
-The program reads the file, matches the patient and shows the preview; no permission is checked. (Which plan is meant: bugs 8, 35, 36 and 38.) Per coverage: the carrier by name and tax ID, or made (CarrierCreate
-`Carrier 'C' created from Import Ins Plans 834.`); the plan the subscription is on, when its group number, filing code and employer do not contradict the
-file (0 contradicts nothing), else a plan whose compared columns equal the imported ones, else one that only lacks the filing code or employer, else a new one (all other columns empty, the default claim form);
-the subscription by ID and carrier name in the family; the patient plan. Maintenance code 002 drops it, and "drop existing" the patient's coverages not in the file. Changed plan:
+The program reads the file, matches the patient and shows the preview; importing needs InsPlanEdit, asked in both windows before anything is written. (Which plan is meant: bugs 8, 35, 36 and 38.) Per coverage: the carrier by name and tax ID, or made (CarrierCreate
+`Carrier 'C' created from Import Ins Plans 834.`); the subscription by ID and carrier name in the family, one that covers the patient first, and
+of those one whose plan does not contradict the file; the plan the subscription is on; without a subscription a plan whose compared columns equal the imported ones, else one that only lacks the filing code or
+employer, else a new one (all other columns empty, the default claim form); the patient plan.
+
+**A contradiction** is another group number, filing code or employer than the plan the subscription is on (RULES-B, B8). What the file leaves out contradicts nothing, nor does a filing code or employer the plan does not
+have yet, nor another employer row of the same name; a plan without a group number differs from a file with one. Then nothing of this coverage is written: no plan, no subscription, no patient plan, no log line, also
+with maintenance code 002, and "drop existing" leaves it alone. The import goes on, and its result lists it for staff: `Last, First, Carrier: group number G1 (in the file G2)`, with `filing code` and `employer` the same
+way. The names are for the screen only. The API answers the differences by column, and the program writes the line.
+
+Without one: maintenance code 002 drops the coverage, and "drop existing" the patient's coverages not in the file. Changed plan:
 edit log and `UpdateByInsPlan`; changed subscription: `DateEffective`, `DateTerm`, `ReleaseInfo` only, no patient log. Logs, source `InsPlanImport834`, FKey the plan:
 InsPlanCreate, InsPlanEdit, InsPlanCreateSub, InsPlanEditSub, InsPlanAddPat, InsPlanDropPat, in the words of lines 744-924. Only a drop recomputes estimates.
 
@@ -611,7 +619,8 @@ inserted; DiscountPlanAddDrop on the patient `The discount plan changed to D.` o
 
 From the window (79), the Family module's menu (ControlFamily.cs:430: `The discount plan D was dropped.`) and **automatically** when the module shows a patient with both (3187:
 every discount subscription deleted, `The discount plan D was automatically dropped due to patient having an insurance plan.`, and a message; `DropForInsurance`). The amounts set to 0 first
-(in the automatic case too since bug 22); the subscriber's note offered for the commlog (`Subscriber note from dropped discount plan, saved copy: ` + note, M-I). The automatic drop
+(in the automatic case too since bug 22); the subscriber's note, when not blank, kept as a commlog (`Subscriber note from dropped discount plan, saved copy: ` + note, the type for miscellaneous entries, M-I): asked
+when dropped by hand, always in the automatic case (RULES-B, B10), from the row as it is then, so two computers do not keep it twice. The automatic drop
 becomes the last step of the operations that add coverage, not a write while reading.
 
 ### S21. Edit Discount Plan (FRM/FormDiscountPlanEdit.cs:174) → `createDiscountPlan`, `updateDiscountPlan`
@@ -684,14 +693,14 @@ Not used by the program, for other clients only: `createBenefit`, `updateBenefit
 | `combineCarriers` | `POST /carriers/{CarrierNum}/Combine` | InsCarrierCombine | S10 |
 | `findOrCreateCarrier` | `POST /carriers/FindOrCreate` | CarrierEdit | `GetIdentical`, for Label and Request Benefits; `Create` false only looks |
 | `coverPatients` | `POST /patplans/Cover` | none (InsPlanEdit for a new plan, CarrierCreate for a carrier) | S11, S12 |
-| `importInsPlanMember` | `POST /insplans/ImportMember` | none today | S14 |
+| `importInsPlanMember` | `POST /insplans/ImportMember` | InsPlanEdit | S14 |
 | `applyTrojanPlan`, `dropTrojanPlan` | `POST /insplans/Trojan...` | none today | S15 |
 | `importCanadianCarriers` | `POST /carriers/ImportCanadian` | none today | S16 |
 | `repairInsSubPlan` | `POST /inssubs/{InsSubNum}/RepairPlan` | none | 3.4; answers `Valid`, `Deleted`, `BlankPlan` |
 | `changeInsPlansFeeSched`, `changeInsPlansPlanType` | `POST /insplans/Change...` | InsPlanEdit | 3.3; plan numbers (all checked first), the new value, blue book on or off |
 | `setAllInsPlans` | `POST /insplans/SetAll` | Setup | one of `ClaimsUseUCR`, `CobRule`, `PlanType` |
 | `setAllInsSubsAssignBen` | `POST /inssubs/SetAllAssignBen` | InsPlanChangeAssign | 3.4 |
-| `hideUnusedInsPlans` | `POST /insplans/HideUnused` | none today (question 4) | count |
+| `hideUnusedInsPlans` | `POST /insplans/HideUnused` | InsPlanEdit | count |
 | `generateAllowedFeeScheds` | `POST /feescheds/GenerateAllowed` | Setup | 3.3; also inside S24 |
 | `reorderFeeScheds` | `POST /feescheds/Reorder` | FeeSchedEdit | the whole order with If-Match; replaces Up, Down, move, sort and the correction on opening |
 | `cleanUpFeeScheds`, `hideUnusedFeeScheds` | `POST /feescheds/...` | SecurityAdmin; FeeSchedEdit | 3.8; the count. The backup before hiding stays the program's |
@@ -909,7 +918,8 @@ Found while fixing these:
 35. **834 import with "create employers" never found its own plan again**: the comparison had no employer, the plan had one, so every import made another plan.
     **Fixed**.
 36. **834 import made another plan, that nobody was on, at every import of a patient whose plan was edited in the program** (a fee schedule, a note): no plan equalled the file's.
-    **Fixed**: the plan the subscription is on is the one meant when its group number, filing code and employer do not contradict the file. A contradiction: question 5.
+    **Fixed**: the plan the subscription is on is the one meant when its group number, filing code and employer do not contradict the file. A contradiction: no plan is made and staff are told
+    ([RULES-B](../port-notes/RULES-B.md), B8; question 5).
 37. Check Insurance Plan Fees, Print: "Carrier Not Like" shows the text of "Carrier Like" (FormFeesForIns.cs:291).
     **Fixed**.
 38. **834 import made a filing code for every Medicare member** when the practice had none for Medicare: the new one was not put in the program's cache (InsFilingCodes.cs:96), so each member's plan got another code
@@ -926,14 +936,14 @@ Found while fixing these:
    patient's number and name it when read, as the rest of the audit trail does since NAMES-2.
 3. **The typed passwords** of Check Insurance Plan Fees and the plan type tool are fixed words in the source. Recommended: a plain confirmation; the permission (Insurance Plan
    Edit; Setup for the tool) is what protects.
+   **Built** ([RULES-B](../port-notes/RULES-B.md), B9): a question with the number of plans and the new value. The tool is the two plan type items of Database Maintenance, which only a user with Security Admin sees: that stays their permission.
 4. **Who may** drop a patient's coverage, hide unused plans or import an 834 file: today anyone. Recommended: keep dropping coverage open, as the Family module's
-   daily work, and ask Insurance Plan Edit for the other two.
-
+   daily work, and ask Insurance Plan Edit for the other two. **Built** ([RULES-B](../port-notes/RULES-B.md), B2).
 5. **An 834 file with another group number, filing code or employer than the patient's plan** (bug 36): today the import finds or makes a plan with the file's values but leaves the patient on the old one, so
    the change never reaches the patient and the plan made has nobody on it. Should the patient move to it (its benefits are then empty), or should the import say so for staff to decide?
-   Recommended: say so, and make no plan.
+   Recommended: say so, and make no plan. **Built** ([RULES-B](../port-notes/RULES-B.md), B8; S14).
 6. **The note of a discount plan that is dropped automatically** because the patient got insurance (S20) is lost; dropping it by hand offers to keep it as a commlog. Recommended: always keep a note that is not
-   blank as a commlog.
+   blank as a commlog. **Built** ([RULES-B](../port-notes/RULES-B.md), B10; S20).
 
 Decided here: estimates stay as they are after bulk plan changes, merges and fee changes (as today; Update Write-offs is the tool for it); no lock date is added; the program's
 extra `SopCode` stays unedited; credentials as in 3.11.

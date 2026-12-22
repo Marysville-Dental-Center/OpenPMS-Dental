@@ -301,6 +301,7 @@ namespace OpenPmsDental {
 			if(importInsurancePlansReturnData.emailsLeftOutCount > 0) {
 				msg+="\r\n"+Lan.g(this,"Number of e-mail addresses left out (already on another patient's chart):")+" "+importInsurancePlansReturnData.emailsLeftOutCount;
 			}
+			msg+=importInsurancePlansReturnData.GetContradictionsText();
 			#endregion summary output
 			using MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(msg);
 			msgBoxCopyPaste.ShowDialog();
@@ -308,6 +309,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(!Security.IsAuthorized(EnumPermType.InsPlanEdit)) {//here too: the window is not modal, so another user may have signed in since it opened
+				return;
+			}
 			if(!TryImport834()){
 				return;
 			}

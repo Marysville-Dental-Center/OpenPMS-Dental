@@ -178,7 +178,13 @@ namespace OpenPmsDental{
 				MessageBox.Show(Lan.g(this,"Cannot change Manual Blue Book fee schedules while the Blue Book feature is turned off."));
 				return false;
 			}
-			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Change the fee schedule for all selected plans to the new fee schedule?")) {
+			if(listInsPlanRowsToChange.Count==0) {
+				MsgBox.Show(this,"The selected plans already have this fee schedule.");
+				return false;
+			}
+			if(MessageBox.Show(this,GetFeeSchedQuestion(listInsPlanRowsToChange.Count,comboFeeSchedNew.GetStringSelectedItems(),newFeeSchedNum==0),"",
+				MessageBoxButtons.OKCancel)!=DialogResult.OK)
+			{
 				return false;
 			}
 			long countPlansToDisable=GetCountPlansToDisableBlueBook(newFeeSchedNum,listInsPlanRowsToChange);
@@ -205,17 +211,21 @@ namespace OpenPmsDental{
 			return true;
 		}
 
-		private bool GetPasswordFromUser() {
-			InputBox inputBoxPassword=new InputBox("To prevent accidental changes, please enter password.  It can be found in our manual.");
-			inputBoxPassword.ShowDialog();
-			if(inputBoxPassword.IsDialogCancel) {
-				return false;
+		///<summary>RULES-B, B9 (docs/specs/inventory-answers.md): what Change will do, in place of a password that was the same in every copy of the
+		///program. The permission protects the plans.</summary>
+		public static string GetFeeSchedQuestion(int countPlans,string feeSched,bool isNone) {
+			string text=Lan.g("FormFeesForIns","Insurance plans that will change")+": "+countPlans+"\r\n";
+			if(isNone) {
+				return text+Lan.g("FormFeesForIns","They will have no fee schedule of this type. Continue?");
 			}
-			if(inputBoxPassword.StringResult!="fee101") {
-				MsgBox.Show(this,"Incorrect password.");
-				return false;
-			}
-			return true;
+			return text+Lan.g("FormFeesForIns","Their new fee schedule")+": "+feeSched+"\r\n"+Lan.g("FormFeesForIns","Continue?");
+		}
+
+		///<summary>RULES-B, B9: as GetFeeSchedQuestion, for the plan type.</summary>
+		public static string GetPlanTypeQuestion(int countPlans,string planType) {
+			return Lan.g("FormFeesForIns","Insurance plans that will change")+": "+countPlans+"\r\n"
+				+Lan.g("FormFeesForIns","Their new plan type")+": "+planType+"\r\n"
+				+Lan.g("FormFeesForIns","Continue?");
 		}
 
 		private long GetCountPlansToDisableBlueBook(long newFeeSchedNum,List<InsPlanRow> listInsPlanRowsToChange) {
@@ -327,18 +337,25 @@ namespace OpenPmsDental{
 			if(!Security.IsAuthorized(EnumPermType.InsPlanEdit)) {
 				return;
 			}
-			if(!GetPasswordFromUser()) {
-				return;
-			}
-			Cursor=Cursors.WaitCursor;
 			string newInsPlanType = comboInsPlanType.GetSelected<string>();
 			bool enableBlueBook=newInsPlanType=="" //new plan type is Cat%
 					&& PrefC.GetEnum<AllowedFeeSchedsAutomate>(PrefName.AllowedFeeSchedsAutomate)==AllowedFeeSchedsAutomate.BlueBook;
 			List<InsPlanRow> listInsPlanRowsToChange=gridMain.SelectedTags<InsPlanRow>().FindAll(x=>x.PlanType!=newInsPlanType);
+			if(listInsPlanRowsToChange.Count==0) {
+				MsgBox.Show(this,"The selected plans already have this plan type.");
+				return;
+			}
+			if(MessageBox.Show(this,GetPlanTypeQuestion(listInsPlanRowsToChange.Count,comboInsPlanType.GetStringSelectedItems()),"",
+				MessageBoxButtons.OKCancel)!=DialogResult.OK)
+			{
+				return;
+			}
+			Cursor=Cursors.WaitCursor;
 			//If any plans are switching from percentage to flat copay, medicaid, or capitation, the % benefits to that plan are going
 			//to be removed. Require user to acknowledge this.
 			if(listInsPlanRowsToChange.Any(x=>x.PlanType.In("","p")) && newInsPlanType.In("f","c")) {
 				if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Plans changing from cat% or ppo% to flat copay, medicaid, or capitation will lose all percentage benefits. Continue?")) {
+					Cursor=Cursors.Default;
 					return;
 				}
 				//User has consented to the potential removal of percent benefits in those plans.
@@ -385,9 +402,6 @@ namespace OpenPmsDental{
 				}
 			}
 			if(!ChangePlansWarningsOk(newFeeSchedNum,listInsPlanRowsToChange)) {
-				return;
-			}
-			if(!GetPasswordFromUser()) {
 				return;
 			}
 			Cursor=Cursors.WaitCursor;

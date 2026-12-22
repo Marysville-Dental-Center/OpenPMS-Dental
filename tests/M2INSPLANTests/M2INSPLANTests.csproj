@@ -19,6 +19,9 @@
     <Compile Include="..\ForkMigrationTests\TestDb.cs">
       <Link>TestDb.cs</Link>
     </Compile>
+    <Compile Include="..\Shared\TestUser.cs" Link="Shared\TestUser.cs" />
+    <!-- Drives a window without showing it, and without message boxes. -->
+    <Compile Include="..\Shared\BoxlessWindow.cs" Link="Shared\BoxlessWindow.cs" />
     <None Include="Data\*.txt">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>

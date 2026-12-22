@@ -628,23 +628,27 @@ namespace OpenPmsDental {
 							List<InsPlan> listInsPlansUpdated=new List<InsPlan>();
 							List<InsSub> listInsSubsUpdated=new List<InsSub>();
 							List<PatPlan> listPatPlansUpdated=new List<PatPlan>();
-							InsSub insSubMatch=null;
-							PatPlan patPlanMatch=null;
 							//Get InsPlans for listInsSubs so we can check the Carrier name. Limits Db calls.
 							List<InsPlan> listInsPlansForSubs=InsPlans.GetByInsSubs(listInsSubs.Select(x=>x.InsSubNum).ToList());
-							for(int p = 0;p<listInsSubs.Count;p++) {
-								InsSub insSub=listInsSubs[p];
-								Carrier carrier=Carriers.GetCarrier(listInsPlansForSubs.First(x=>x.PlanNum==insSub.PlanNum).CarrierNum);
-								//According to section 1.4.3 of the standard, the preferred method of matching a dependent to a subscriber is to use the subscriberId.
-								if(insSub.SubscriberID.Trim()!=hx834_Member.SubscriberId.Trim()
-									|| carrier.CarrierName.Trim().ToLower()!=hx834_Tran.Payer.Name.Trim().ToLower()) {
-									continue;
-								}
-								insSubMatch=insSub;
-								patPlanMatch=PatPlans.GetFromList(listPatPlans,insSub.InsSubNum);
-								break;
-							}
+							//According to section 1.4.3 of the standard, the preferred method of matching a dependent to a subscriber is to use the subscriberId.
+							List<InsSub> listInsSubsMatching=listInsSubs.FindAll(x => x.SubscriberID.Trim()==hx834_Member.SubscriberId.Trim()
+								&& Carriers.GetCarrier(listInsPlansForSubs.First(y => y.PlanNum==x.PlanNum).CarrierNum).CarrierName.Trim().ToLower()
+									==hx834_Tran.Payer.Name.Trim().ToLower());
+							InsSub insSubMatch=GetInsSubMatching834(listInsSubsMatching,listPatPlans,listInsPlansForSubs,insPlanNew);
+							PatPlan patPlanMatch=insSubMatch==null ? null : PatPlans.GetFromList(listPatPlans,insSubMatch.InsSubNum);
 							InsPlan insPlanOfSub=listInsPlansForSubs.Find(x => x.PlanNum==insSubMatch?.PlanNum);
+							List<string> listContradictions=insPlanOfSub==null ? new List<string>() : GetContradictions834(insPlanOfSub,insPlanNew);
+							if(listContradictions.Count>0) {
+								//RULES-B, B8 (docs/specs/inventory-answers.md): staff decide. No plan is made, and the patient's coverage stays as it is.
+								string contradiction=hx834_Member.Pat.GetNameLF()+", "+hx834_Tran.Payer.Name+": "+string.Join("; ",listContradictions);
+								if(!importInsurancePlansReturnData.listContradictions.Contains(contradiction)) {//once for two coverages of one member
+									importInsurancePlansReturnData.listContradictions.Add(contradiction);
+								}
+								if(patPlanMatch!=null) {
+									listPatPlansNumsToRemove.RemoveAll(x => x.PatPlanNum==patPlanMatch.PatPlanNum);
+								}
+								continue;
+							}
 							InsPlan insPlanMatch=GetInsPlanMatching834(listInsPlans,insPlanNew,insPlanOfSub);
 							if(is834ExplicitlyDropping) {//Dropping plan.
 								if(patPlanMatch==null) {
@@ -737,15 +741,49 @@ namespace OpenPmsDental {
 		///schedule, plan type, note. Else a plan of the carrier that has it all; else one that only lacks the filing code or the employer. The
 		///import fills those two in.</summary>
 		public static InsPlan GetInsPlanMatching834(List<InsPlan> listInsPlans,InsPlan insPlanNew,InsPlan insPlanOfSub=null) {
-			if(insPlanOfSub!=null
-				&& (insPlanOfSub.GroupNum??"")==(insPlanNew.GroupNum??"")
-				&& (insPlanOfSub.FilingCode==insPlanNew.FilingCode || insPlanOfSub.FilingCode==0 || insPlanNew.FilingCode==0)
-				&& (insPlanOfSub.EmployerNum==insPlanNew.EmployerNum || insPlanOfSub.EmployerNum==0 || insPlanNew.EmployerNum==0))
-			{
+			if(insPlanOfSub!=null && GetContradictions834(insPlanOfSub,insPlanNew).Count==0) {
 				return insPlanOfSub;
 			}
 			return listInsPlans.Find(x => IsInsPlanMatching834(x,insPlanNew,isBlankAllowed:false))
 				??listInsPlans.Find(x => IsInsPlanMatching834(x,insPlanNew,isBlankAllowed:true));
+		}
+
+		///<summary>What the file (insPlanNew) says of the plan that differs from the plan of the patient's subscription, each with both values for staff.
+		///What the file leaves out differs from nothing, and a plan without a filing code or employer gets the file's. Two employers of the same name
+		///are the same one.</summary>
+		public static List<string> GetContradictions834(InsPlan insPlanOfSub,InsPlan insPlanNew) {
+			List<string> listContradictions=new List<string>();
+			string groupNum=(insPlanOfSub.GroupNum??"").Trim();
+			string groupNumNew=(insPlanNew.GroupNum??"").Trim();
+			if(groupNumNew!="" && groupNumNew!=groupNum) {
+				listContradictions.Add(GetContradictionText834("group number",groupNum,groupNumNew));
+			}
+			if(insPlanOfSub.FilingCode!=insPlanNew.FilingCode && insPlanOfSub.FilingCode!=0 && insPlanNew.FilingCode!=0) {
+				listContradictions.Add(GetContradictionText834("filing code",InsFilingCodes.GetOne(insPlanOfSub.FilingCode)?.Descript,
+					InsFilingCodes.GetOne(insPlanNew.FilingCode)?.Descript));
+			}
+			if(insPlanOfSub.EmployerNum!=insPlanNew.EmployerNum && insPlanOfSub.EmployerNum!=0 && insPlanNew.EmployerNum!=0) {
+				string employer=Employers.GetName(insPlanOfSub.EmployerNum).Trim();
+				string employerNew=Employers.GetName(insPlanNew.EmployerNum).Trim();
+				if(employer=="" || !employer.Equals(employerNew,StringComparison.CurrentCultureIgnoreCase)) {
+					listContradictions.Add(GetContradictionText834("employer",employer,employerNew));
+				}
+			}
+			return listContradictions;
+		}
+
+		private static string GetContradictionText834(string what,string valuePlan,string valueFile) {
+			string none=Lan.g("FormEtrans834Preview","none");
+			return Lan.g("FormEtrans834Preview",what)+" "+(string.IsNullOrEmpty(valuePlan) ? none : valuePlan)
+				+" ("+Lan.g("FormEtrans834Preview","in the file")+" "+(string.IsNullOrEmpty(valueFile) ? none : valueFile)+")";
+		}
+
+		///<summary>Of the family's subscriptions with the file's subscriber ID and carrier, the one the 834 means, or null: one that covers this patient
+		///first, and of those one whose plan does not differ from the file. A family can keep an older subscription with the same ID.</summary>
+		public static InsSub GetInsSubMatching834(List<InsSub> listInsSubs,List<PatPlan> listPatPlans,List<InsPlan> listInsPlans,InsPlan insPlanNew) {
+			return listInsSubs.OrderByDescending(x => listPatPlans.Exists(y => y.InsSubNum==x.InsSubNum))
+				.ThenByDescending(x => listInsPlans.Exists(y => y.PlanNum==x.PlanNum && GetContradictions834(y,insPlanNew).Count==0))
+				.FirstOrDefault();
 		}
 
 		private static bool IsInsPlanMatching834(InsPlan insPlan,InsPlan insPlanNew,bool isBlankAllowed) {
@@ -825,8 +863,10 @@ namespace OpenPmsDental {
 				if(hx834_Member.InsFiling!=null) {
 					insPlan.FilingCode=hx834_Member.InsFiling.InsFilingCodeNum;
 				}
-				insPlan.GroupNum=hx834_Member.GroupNum;
-				if(doCreateEmployer && employerLocal!=null) {
+				if(!string.IsNullOrWhiteSpace(hx834_Member.GroupNum)) {//a file without one does not empty the plan's
+					insPlan.GroupNum=hx834_Member.GroupNum;
+				}
+				if(doCreateEmployer && employerLocal!=null && insPlan.EmployerNum==0) {
 					insPlan.EmployerNum=employerLocal.EmployerNum;
 				}
 				if(OpenPmsDentalBusiness.Crud.InsPlanCrud.UpdateComparison(insPlan,insPlanOld)) {
@@ -972,7 +1012,18 @@ namespace OpenPmsDental {
 			public int createdEmployerCount;
 			///<summary>Members whose e-mail address was left out because another patient's chart has it.</summary>
 			public int emailsLeftOutCount;
+			///<summary>RULES-B, B8: a line for staff for each patient whose plan differs from the file, with the patient's name: never for a log.</summary>
+			public List<string> listContradictions=new List<string>();
 			public StringBuilder stringBuilderErrorMessages;
+
+			///<summary>The part of the import's result about listContradictions, or "".</summary>
+			public string GetContradictionsText() {
+				if(listContradictions.Count==0) {
+					return "";
+				}
+				return "\r\n\r\n"+Lan.g("FormEtrans834Preview","The file differs from the insurance plan of these patients. Their insurance was not changed. Check it, and change "
+					+"the plan in the Family module if the file is right:")+"\r\n"+string.Join("\r\n",listContradictions);
+			}
 		}
 	}
 }

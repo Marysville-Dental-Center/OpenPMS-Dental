@@ -167,10 +167,24 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>Drops the patient's discount plan because the patient has insurance: takes the discount amounts off the treatment planned procedures, as
-		///dropping it by hand does, then deletes it and logs that.</summary>
+		///dropping it by hand does, keeps a note of the subscriber as a commlog (RULES-B, B10), then deletes it and logs that.</summary>
 		public static void DropForInsurance(DiscountPlanSub discountPlanSub) {
 			Meth.NoCheckMiddleTierRole();
 			UpdateAssociatedDiscountPlanAmts(new List<DiscountPlanSub> { discountPlanSub },isDiscountPlanSubBeingDeleted:true);
+			//As it is now: the caller's copy may be older than the note, or another computer may have dropped the plan and kept the note already.
+			List<DiscountPlanSub> listDiscountPlanSubs=GetSubsForPats(new List<long> { discountPlanSub.PatNum });
+			for(int i=0;i<listDiscountPlanSubs.Count;i++) {
+				if(string.IsNullOrWhiteSpace(listDiscountPlanSubs[i].SubNote)) {
+					continue;
+				}
+				Commlog commlog=new Commlog();
+				commlog.PatNum=listDiscountPlanSubs[i].PatNum;
+				commlog.CommDateTime=DateTime.Now;
+				commlog.CommType=Commlogs.GetTypeAuto(CommItemTypeAuto.MISC);
+				commlog.Note=Lans.g("Commlogs","Subscriber note from dropped discount plan, saved copy")+": "+listDiscountPlanSubs[i].SubNote;
+				commlog.UserNum=Security.CurUser.UserNum;
+				Commlogs.Insert(commlog);
+			}
 			DeleteForPatient(discountPlanSub.PatNum);
 			string logText=Lans.g("ContrFamily","The discount plan")+" "+DiscountPlans.GetPlan(discountPlanSub.DiscountPlanNum)?.Description+" "
 				+Lans.g("ContrFamily","was automatically dropped due to patient having an insurance plan.");

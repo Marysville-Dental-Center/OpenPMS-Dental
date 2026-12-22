@@ -731,26 +731,10 @@ namespace OpenPmsDental {
 			msgBoxCopyPaste.Show();
 		}
 
-		private bool VerifyPermissionToChangeInsuranceType() {
-			InputBoxParam inputBoxParam=new InputBoxParam();
-			inputBoxParam.InputBoxType_=InputBoxType.TextBox;
-			inputBoxParam.LabelText="Please enter password";
-			inputBoxParam.IsPassswordCharStar=true;
-			InputBox inputBox=new InputBox(inputBoxParam);
-			inputBox.SetTitle("Insurance Plan Type Change");
-			inputBox.ShowDialog();
-			if(inputBox.IsDialogCancel) {
-				return false;
-			}
-			if(inputBox.StringResult!="ChangePlanType") {
-				MsgBox.Show(this,"Wrong password");
-				return false;
-			}
-			return true;
-		}
-
+		//RULES-B, B9 (docs/specs/inventory-answers.md): Security Admin protects the two plan type tools; the fixed password, the same in every copy of
+		//the program, is removed. The question says what will happen.
 		private void ChangeToCategoryInsurancePlanType() {
-			if(!VerifyPermissionToChangeInsuranceType()) {
+			if(!Security.IsAuthorized(EnumPermType.SecurityAdmin)) {
 				return;
 			}
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel
@@ -767,7 +751,7 @@ namespace OpenPmsDental {
 		}
 
 		private void ChangeToPercentageInsurancePlanType() {
-			if (!VerifyPermissionToChangeInsuranceType()) {
+			if(!Security.IsAuthorized(EnumPermType.SecurityAdmin)) {
 				return;
 			}
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel

@@ -274,6 +274,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butHide_Click(object sender,EventArgs e) {
+			if(!Security.IsAuthorized(EnumPermType.InsPlanEdit)) {
+				return;
+			}
 			int unusedCount=InsPlans.UnusedGetCount();
 			if(unusedCount==0) {
 				MsgBox.Show(this,"All plans are in use.");
