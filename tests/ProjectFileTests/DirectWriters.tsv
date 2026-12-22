@@ -36,7 +36,7 @@ M-A	hl7procattach	3	0
 M-A	imageadjustpreset	3	0
 M-A	imagingdevice	2	1
 M-A	imagingdevicesetting	0	4
-M-A	insplanpreference	5	1
+M-A	insplanpreference	5	4
 M-A	language	1	2
 M-A	languageforeign	3	2
 M-A	languagepat	5	2
@@ -142,11 +142,11 @@ M-F	covspan	2	2
 M-F	discountplan	3	0
 M-F	discountplansub	3	3
 M-F	electid	3	0
-M-F	fee	7	5
+M-F	fee	8	5
 M-F	feesched	3	8
 M-F	feeschedgroup	4	0
 M-F	feeschednote	3	2
-M-F	insbluebook	4	7
+M-F	insbluebook	4	8
 M-F	insbluebooklog	3	0
 M-F	insbluebookrule	4	0
 M-F	inseditlog	2	2
