@@ -8608,7 +8608,7 @@ namespace OpenPmsDental {
 			List<ClaimProc> listClaimProcs=new List<ClaimProc>();
 			List<ClaimProcHist> listClaimProcHistsLoop=new List<ClaimProcHist>();
 			//B44786 We started pre-inserting procedures as Deleted because users on other systems were able to schedule procedures charted here before the procedure was done being edited.
-			if(IsToothSelectionValidForTxArea(procedure) 
+			if(ChartModules.IsToothSelectionValidForTxArea(procedure) 
 				//If proc has selected teeth, it is safe to insert as-is. Set status to what the user picked. 
 				//This is because proc edit window won't need to be opened to fill in missing data.
 				|| !_procStatNew.In(ProcStat.TP,ProcStat.C)) 
@@ -8661,31 +8661,6 @@ namespace OpenPmsDental {
 			return false;
 		}
 
-		/// <summary>Determines whether or not the procedure is pre-inserted as deleted by checking if treatment areas selections are valid.</summary>
-		private bool IsToothSelectionValidForTxArea(Procedure proc) {
-			ProcedureCode code=ProcedureCodes.GetProcCode(proc.CodeNum);
-			switch(code.TreatArea) {
-				case TreatmentArea.None:
-					return true;
-				case TreatmentArea.Surf:
-					return !(proc.Surf.IsNullOrEmpty()||proc.ToothNum.IsNullOrEmpty());
-				case TreatmentArea.Tooth:
-					return !proc.ToothNum.IsNullOrEmpty();
-				case TreatmentArea.Mouth:
-					return true;
-				case TreatmentArea.Quad:
-					return !proc.Surf.IsNullOrEmpty();
-				case TreatmentArea.Sextant:
-					return !proc.Surf.IsNullOrEmpty(); 
-				case TreatmentArea.Arch:
-					//Consider all arch selections invalid. FormProcEdit will always show.
-					return !proc.Surf.IsNullOrEmpty(); 
-				case TreatmentArea.ToothRange:
-					return !proc.ToothRange.IsNullOrEmpty();
-				default: return false;
-			}
-		}
-		
 		///<summary>Add a procedure for all selected quadrants.</summary>
 		private void AddQuadProcs(Procedure procedure,List<Fee> listFees) {
 			if(_toothChartRelay.SelectedTeeth.Count>0) {

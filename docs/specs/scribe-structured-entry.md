@@ -3,7 +3,8 @@
 Status (2026-12-21): sections 1 to 3 (perio) are **built**: the reader ([port note SCRIBE-5](../port-notes/SCRIBE-5.md)) and voice charting in the
 Perio Chart ([port note SCRIBE-5b](../port-notes/SCRIBE-5b.md); gallery approved by the owner on 2026-12-21; not yet tried with a real voice, microphone or
 transcription computer). Section 5 (drafts) is **built** ([port note SCRIBE-3](../port-notes/SCRIBE-3.md);
-not yet tried with a real language model). Sections 4 and 6 are **designed**. The detailed design of [scribing.md](scribing.md)'s sections 8.4 to 8.6, in the order the
+not yet tried with a real language model). Of section 4 (observations), the reading, coding, checking and saving are **built**, without
+the tab ([port note SCRIBE-2](../port-notes/SCRIBE-2.md)). Section 6 and the tab are **designed**. The detailed design of [scribing.md](scribing.md)'s sections 8.4 to 8.6, in the order the
 owner chose: perio, observations, treatment. It follows [SCRIBE-1](scribe-1-dictation.md), whose microphone, buttons, settings and
 transcription states it uses.
 
@@ -81,16 +82,24 @@ while dictation is off for the practice.
 | "watch nineteen occlusal", "fracture on eight", "caries on three mesial" | A finding | Status Cn with the practice's condition code and the words as its note; a line in the visit's note |
 
 - **The words for kinds of work** (crown, PFM, zirconia crown, amalgam, composite, root canal, implant, sealant, veneer, bridge pontic...)
-  map to the practice's own codes in **Setup > Dictation > Words**: word, code by number of surfaces and by anterior or posterior. It starts
-  empty but for what the practice's own AutoCodes and quick buttons answer; the fork ships no CDT list. A kind of work with no code is
-  listed as "No code for 'veneer'" with the procedure code picker, and **Remember** keeps the choice.
+  map to the practice's own codes in **Setup > Dictation > Words**: word, code by what a code of that kind depends on (the number of surfaces, anterior
+  or posterior, premolar or molar for a root canal, the arch of a denture, a primary or permanent tooth). It starts
+  empty but for what the practice's own AutoCodes, procedure buttons and quick buttons of that very name answer, when they all answer the same; the fork
+  ships no CDT list. A kind of work with no code is listed as "No code for 'veneer'" with the procedure code picker, and **Remember** keeps the choice
+  (with the Setup permission, like every setting of the practice).
+- **A bridge** needs its pontics said ("bridge three to five, pontic on four"); without them its teeth are marked and wait for a person.
+- **A doubted item** is marked and not ticked: one after a phrase that was lost or not understood ("she needs a", "crown on fourteen"), or one whose tooth
+  may belong to what was said next. The last words of a phrase wait for the next one, and the tab shows them, until some seconds of quiet.
+- **Treatment said here** ("three MO caries, plan composite") is not an observation: it is listed as said, for **Dictate Treatment**.
 - **Pending items** are drawn on the tooth chart in the condition's shape at half strength, with a mark in the list for the same tooth; they
   are in no table until added. They are kept in memory for that patient on that computer; leaving the patient asks: Add, Throw Away, or
   Stay.
-- **The checks** are those of scribing.md 7.1. A second item for the same tooth and surfaces is marked as a repeat; "no, seventeen" or
-  "undo" corrects the last one.
-- **Add to Chart** is one action of the Chart's own code per line, under its permissions, with the security log; a line that fails stays in
-  the list with its reason, and the others are saved.
+- **The checks** are those of scribing.md 7.1. A second item for the same tooth, surfaces and kind of work is marked as a repeat (a root canal and a crown
+  on one tooth are not); "no, seventeen" or "undo" corrects the last one. An implant or a pontic on a tooth not marked missing is marked, and so is a primary tooth where the
+  chart shows the permanent one.
+- **Add to Chart** is one action of the Chart's own code per line, under its permissions (the Chart asks for none to enter existing work, a condition or a
+  missing tooth), with a line in the security log; a line that fails stays in the list with its reason, and the others are saved. A line the chart got a new mark for
+  meanwhile stays too.
 - **Dictate the Exam** makes a `Conditions` job as SCRIBE-1 does; the same reader reads its transcript into the same list.
 - **Endodontic measurements** are read the same way from a phrase naming tooth, canal, length and reference point, into a line for the root
   canal's procedure note.

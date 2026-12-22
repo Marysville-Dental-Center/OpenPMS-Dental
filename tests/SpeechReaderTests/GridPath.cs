@@ -31,9 +31,7 @@ namespace SpeechReaderTests {
 	public static class GridPath {
 		///<summary>A grid laid out as in the Perio Chart window. One is enough for many exams: making it looks for a database that is not there.</summary>
 		public static DrivenGrid CreateGrid() {
-			//The grid shows tooth numbers in the practice's numbering and the name of its recession row by preference.
-			Prefs.FillCacheFromTable(OpenPmsDentalBusiness.Crud.PrefCrud.ListToTable(new[] { PrefName.UseInternationalToothNumbers }
-				.Select(x => new Pref { PrefNum=1,PrefName=x.ToString(),ValueString="0" }).ToList()));
+			//The preferences it reads are filled in AssemblySetup, once for all classes.
 			DrivenGrid drivenGrid=new DrivenGrid();
 			drivenGrid.LayoutManager.Is96dpi=true;
 			drivenGrid.Size=new Size(608,685);

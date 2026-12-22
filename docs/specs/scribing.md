@@ -14,7 +14,8 @@ section 14).
 > perio, observations or treatment (8.3), observations live on the tooth chart (8.5), and the order of the packages (section 13). The
 > transcription service is a Rust program in a repository of its own, `scribe-speech-to-text` (sections 2 and 4). On the program's side
 > SCRIBE-1 (dictation into notes), SCRIBE-5 (perio by voice) and SCRIBE-3 (summaries and filled templates) are built ([SCRIBE-1](../port-notes/SCRIBE-1.md), [SCRIBE-5](../port-notes/SCRIBE-5.md) and
-> [SCRIBE-5b](../port-notes/SCRIBE-5b.md), [SCRIBE-3](../port-notes/SCRIBE-3.md)); not yet tried with real voices.
+> [SCRIBE-5b](../port-notes/SCRIBE-5b.md), [SCRIBE-3](../port-notes/SCRIBE-3.md)), and the logic of SCRIBE-2 (observations)
+> without its window ([SCRIBE-2](../port-notes/SCRIBE-2.md)); not yet tried with real voices.
 
 ## 1. What it does
 

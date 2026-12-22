@@ -2,8 +2,9 @@
   <!-- Tests of the readers that turn live speech into chart entries (SCRIBE-5, docs/specs/scribe-structured-entry.md; docs/port-notes/SCRIBE-5.md):
        the normaliser in each tooth numbering, the perio reader's grammar and state on a model of a mouth, whole exams with a phrase lost at every
        point, every voice command of the program (read from its own list), the phrase cutter on synthetic signals and the phrase queue on a clock of
-       its own. The model of a mouth is compared with the program's own Perio Chart grid. PerioTranscriptTests measures transcripts and runs only when
-       OPMS_CHARTING_TRANSCRIPTS names their folder. No database, no network, no microphone; the desktop client is never launched. Every .cs file
+       its own; and SCRIBE-2 (docs/port-notes/SCRIBE-2.md): the reader of a spoken exam with whole exams cut and lost at every point, the practice's codes, the list with its
+       checks, endodontic measurements. The model of a mouth is compared with the program's own Perio Chart grid. PerioTranscriptTests and ConditionTranscriptTests measure transcripts and run only when
+       OPMS_CHARTING_TRANSCRIPTS and OPMS_CONDITION_TRANSCRIPTS name their folders. No database, no network, no microphone; the desktop client is never launched. Every .cs file
        under this folder is compiled. -->
   <PropertyGroup>
     <UseWindowsForms>true</UseWindowsForms>

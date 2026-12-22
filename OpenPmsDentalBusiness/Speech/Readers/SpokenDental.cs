@@ -430,6 +430,31 @@ namespace OpenPmsDentalBusiness.Speech.Readers {
 			}
 		}
 
+		///<summary>The primary tooth of a letter at this place, in the numberings that name primary teeth by letters (SCRIBE-2): "A" to "T" in Universal and Haderup, "upper
+		///right E" and "URE" in Palmer; null in FDI, whose primary teeth are numbers. "A", "I" and the letters of surfaces are words of their own: whether a letter can be a
+		///tooth here is the reader's to decide.</summary>
+		public static SpokenTooth? ReadPrimaryLetter(IReadOnlyList<SpokenToken> listTokens,int index,ToothNumberingNomenclature numbering) {
+			if(index>=listTokens.Count) {
+				return null;
+			}
+			string letter=listTokens[index].Text;
+			if(numbering==ToothNumberingNomenclature.Universal || numbering==ToothNumberingNomenclature.Haderup) {
+				return letter.Length==1 && letter[0]>='a' && letter[0]<='t' ? CreateTooth(letter.ToUpperInvariant(),numbering,1) : null;
+			}
+			if(numbering!=ToothNumberingNomenclature.Palmer) {
+				return null;
+			}
+			if(letter.Length==3 && letter[2]>='a' && letter[2]<='e') {
+				return CreateTooth(letter.ToUpperInvariant(),numbering,1);
+			}
+			string quadrant=ReadQuadrant(listTokens,index,out int countTokens);
+			if(quadrant=="" || index+countTokens>=listTokens.Count) {
+				return null;
+			}
+			letter=listTokens[index+countTokens].Text;
+			return letter.Length==1 && letter[0]>='a' && letter[0]<='e' ? CreateTooth(quadrant+letter.ToUpperInvariant(),numbering,countTokens+1) : null;
+		}
+
 		///<summary>True for "14" where it is a permanent tooth, in the numberings that name teeth by numbers alone.</summary>
 		public static bool IsToothOfTwoDigits(string label,ToothNumberingNomenclature numbering) {
 			if(label.Length!=2 || (numbering!=ToothNumberingNomenclature.Universal && numbering!=ToothNumberingNomenclature.FDI)) {
@@ -453,7 +478,7 @@ namespace OpenPmsDentalBusiness.Speech.Readers {
 		}
 
 		///<summary>"UR", "UL", "LR" or "LL", or "" for none: "upper right", "right upper", "maxillary left", "UR", "U R".</summary>
-		private static string ReadQuadrant(IReadOnlyList<SpokenToken> listTokens,int index,out int countTokens) {
+		public static string ReadQuadrant(IReadOnlyList<SpokenToken> listTokens,int index,out int countTokens) {
 			countTokens=1;
 			string word=listTokens[index].Text;
 			if(word=="ur" || word=="ul" || word=="lr" || word=="ll") {

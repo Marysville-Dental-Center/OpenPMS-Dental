@@ -2143,9 +2143,44 @@ namespace OpenPmsDentalBusiness {
 			}
 		}
 
+		///<summary>True when the procedure has what its code's treatment area needs. The Chart pre-inserts a procedure without it as deleted, until its edit window is closed; a
+		///dictated item without it is not added (moved here from ControlChart by SCRIBE-2, unchanged).</summary>
+		public static bool IsToothSelectionValidForTxArea(Procedure proc) {
+			Meth.NoCheckMiddleTierRole();
+			ProcedureCode code=ProcedureCodes.GetProcCode(proc.CodeNum);
+			return IsToothSelectionValidForTxArea(code.TreatArea,proc.ToothNum,proc.Surf,proc.ToothRange);
+		}
+
+		public static bool IsToothSelectionValidForTxArea(TreatmentArea treatmentArea,string toothNum,string surf,string toothRange) {
+			Meth.NoCheckMiddleTierRole();
+			switch(treatmentArea) {
+				case TreatmentArea.None:
+					return true;
+				case TreatmentArea.Surf:
+					return !(surf.IsNullOrEmpty()||toothNum.IsNullOrEmpty());
+				case TreatmentArea.Tooth:
+					return !toothNum.IsNullOrEmpty();
+				case TreatmentArea.Mouth:
+					return true;
+				case TreatmentArea.Quad:
+					return !surf.IsNullOrEmpty();
+				case TreatmentArea.Sextant:
+					return !surf.IsNullOrEmpty(); 
+				case TreatmentArea.Arch:
+					//Consider all arch selections invalid. FormProcEdit will always show.
+					return !surf.IsNullOrEmpty(); 
+				case TreatmentArea.ToothRange:
+					return !toothRange.IsNullOrEmpty();
+				default: return false;
+			}
+		}
+
+		///<summary>Enters a procedure as the Chart does. provNum, when not 0, is its provider instead of the one worked out here, and note its note when it is neither planned nor
+		///completed: a dictated item's provider is the one speaking (SCRIBE-2).</summary>
 		public static bool AddProcHelper(Procedure procedure,List<Fee> listFees,PatientData patientData,ProcStat procStatNew,List<Procedure> listProceduresCharted,
 			List<TreatPlan> listTreatPlans,List<SubstitutionLink> listSubstitutionLinks,long priorityNum,List<long> listTpNums,
-			ref List<ClaimProc> listClaimProcs,ref List<ClaimProcHist> listClaimProcHists,long diagnosisNum,long prognosisNum) 
+			ref List<ClaimProc> listClaimProcs,ref List<ClaimProcHist> listClaimProcHists,long diagnosisNum,long prognosisNum,
+			long provNum=0,string note="")
 		{
 			procedure.PatNum=patientData.PatNum;
 			if(procStatNew!=ProcStat.EO) {
@@ -2187,12 +2222,15 @@ namespace OpenPmsDentalBusiness {
 					procedure.ProvNum=provPri;
 				}
 			}
+			if(provNum!=0) {
+				procedure.ProvNum=provNum;
+			}
 			#endregion ProvNum and ClinicNum
 			#region Note
 			//FB-3g: a code's default notes no longer go into the procedure. A completed procedure's go into its visit's group note once it is
 			//saved (below); a planned procedure's wait until it is completed.
 			if(procStatNew!=ProcStat.C && procStatNew!=ProcStat.TP) {
-				procedure.Note="";
+				procedure.Note=note;
 			}
 			#endregion
 			if(procStatNew==ProcStat.R || procStatNew==ProcStat.EO || procStatNew==ProcStat.EC) {
