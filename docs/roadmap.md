@@ -30,7 +30,8 @@ Owner, 2026-11-26: "add some scribing features with OSS voice-to-text local mode
   transcription service, in its own repository; SCRIBE-1 is built
   ([design](specs/scribe-1-dictation.md), [port note](port-notes/SCRIBE-1.md)); perio, observations and treatment are designed ([design](specs/scribe-structured-entry.md)).
 - **SCRIBE-0 done (2026-11-29):** Whisper.net with its Vulkan and CPU runtimes, the program's speech layer and the benchmark
-  ([report](reports/2026-11-29-scribe-benchmark.md)): large-v3 q5_0 recommended as the default.
+  ([report](reports/2026-11-29-scribe-benchmark.md)): large-v3 q5_0 recommended as the default. The packages and the layer,
+  which no screen used, were removed on 2026-12-21; the benchmark's tool is in `scribe-speech-to-text`.
 
 ### The OpenPMS API (replaces the Rust Middle Tier plan)
 

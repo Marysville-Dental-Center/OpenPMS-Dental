@@ -67,4 +67,5 @@ the prompt's query. `RegistryTests`: the permission.
 
 ### Not in this part
 
-The windows, the Dictate buttons and the how-to guide are [SCRIBE-1c](SCRIBE-1c.md); the removal of SCRIBE-0's layer follows.
+The windows, the Dictate buttons and the how-to guide are [SCRIBE-1c](SCRIBE-1c.md); SCRIBE-0's layer was removed after them
+([SCRIBE-0](SCRIBE-0.md)).

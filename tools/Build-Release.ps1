@@ -272,10 +272,6 @@ $ThirdPartyFiles=[ordered]@{
 	'NAudio.Core.dll'='package:NAudio.Core'
 	'NAudio.Wasapi.dll'='package:NAudio.Wasapi'
 	'System.Numerics.Tensors.dll'='package:System.Numerics.Tensors'
-	#Dictation (SCRIBE-0, docs/specs/scribing.md section 8.1): Whisper.net, the .NET binding of whisper.cpp, which the business library's speech
-	#layer uses, and the Microsoft.Extensions.AI.Abstractions it depends on. Both MIT. Its native runtimes do not ship yet ($NotShippedFolders).
-	'Whisper.net.dll'='package:Whisper.net'
-	'Microsoft.Extensions.AI.Abstractions.dll'='package:Microsoft.Extensions.AI.Abstractions'
 	#PRIMARY-EOB (docs/specs/primary-eob-attach.md): PDFium, the PDF renderer that draws a primary EOB's PDF pages in Attach Images
 	#(OpenPmsDental/Misc/PdfPagePictures.cs). BSD-3-Clause; the package's runtimes\win-x64\native asset, built by pdfium-binaries' published CI.
 	'pdfium.dll'='package:bblanchon.PDFium.Win32'
@@ -379,14 +375,6 @@ $PeMachineX86=0x14C
 
 #Files of OpenPmsDental's Release output that are never shipped: symbols and XML documentation (the WebView2 package's too).
 $NotShippedPatterns=@('*.pdb','OpenPmsDental.xml','OpenPmsDentalBusiness.xml','CodeBase.xml','Microsoft.Web.WebView2.*.xml')
-#Sub folders of OpenPmsDental's Release output that are not shipped yet, with the reason: the scan of the Release output skips them, so they are
-#never staged. whisper.cpp's native runtimes for dictation (Directory.Build.targets, ODWhisperRuntimes; SCRIBE-0): the release channel and
-#UpdateFileCopier carry the top of the program folder and one level of special folders only (ForkReleases.ListSpecialDirs), and dictation has no
-#screen before SCRIBE-1, which ships them with the model.
-$NotShippedFolders=@(
-	,@('runtimes','the native runtimes of dictation (whisper.cpp through Whisper.net), shipped from SCRIBE-1 (docs/specs/scribing.md section 8.1)')
-)
-
 #ForkReleases.ListBuildIdFiles: the build id is the SHA-256 over these files' lower-case names and SHA-256 values. On .NET the program's code
 #is in OpenPmsDental.dll (the .exe is the apphost).
 $BuildIdFiles=@('OpenPmsDental.exe','OpenPmsDental.dll','OpenPmsDentalBusiness.dll','CodeBase.dll','DataConnectionBase.dll','WpfControlsOD.dll',
@@ -508,7 +496,10 @@ $DenyList=@(
 	@('OpenPmsDentalHelper32.exe.config','the .NET Framework settings file of the helper; the .NET 10 helper in Helper32\ has none'),
 	#Packages of v0.0 whose types are part of .NET 10, so the restore prunes them (S3b-7).
 	@('Microsoft.Bcl.AsyncInterfaces.dll','a package of the .NET Framework build whose types are part of .NET 10'),
-	@('Microsoft.Bcl.Cryptography.dll','a package of the .NET Framework build whose types are part of .NET 10')
+	@('Microsoft.Bcl.Cryptography.dll','a package of the .NET Framework build whose types are part of .NET 10'),
+	#The speech layer of SCRIBE-0, which no screen used (removed on 2026-12-21; docs/port-notes/SCRIBE-0.md).
+	@('Whisper.net.dll','the binding of whisper.cpp of v0.2 to v0.5.3, which nothing used: the transcription service has the speech engine (SCRIBE-0)'),
+	@('Microsoft.Extensions.AI.Abstractions.dll',"Whisper.net's dependency (removed with Whisper.net)")
 )
 #endregion The lists
 
@@ -1614,7 +1605,6 @@ foreach($item in $outputItems){
 	$relative=$item.FullName.Substring($releaseOutput.TrimEnd('\').Length+1)
 	if($item.PSIsContainer){
 		if($relative -eq $HelperFolder){ continue }
-		if(@($NotShippedFolders | Where-Object { $_[0] -eq $relative }).Count -gt 0){ continue }
 		$reason=Get-DenyReason $item.Name
 		if($reason){ $problems.Add("Denied folder in the Release output: $relative ($reason)") }
 		else{ $problems.Add("Unexpected folder in the Release output: $relative") }

@@ -4,16 +4,16 @@ Owner decision of 2026-11-26 ([roadmap.md](../roadmap.md), "Scribing with a loca
 OSS voice-to-text local model". Redesigned on 2026-11-30 around one transcription computer and the uses of section 1 (the owner's words in
 section 14).
 
-> **Status (2026-11-30): redesigned; the owner answered its questions the same day** (section 15). SCRIBE-0 is done: the packages, the
-> program's speech layer and the benchmark ([port note](../port-notes/SCRIBE-0.md), [report](../reports/2026-11-29-scribe-benchmark.md)),
-> with large-v3 q5_0 as the recommended model (section 5). Nothing is user-visible yet. Packages in section 13.
+> **Status (2026-11-30): redesigned; the owner answered its questions the same day** (section 15). SCRIBE-0's benchmark
+> ([report](../reports/2026-11-29-scribe-benchmark.md)) recommended large-v3 q5_0 as the model (section 5); its packages and the program's
+> speech layer, which no screen used, were removed on 2026-12-21 ([port note](../port-notes/SCRIBE-0.md)). Packages in section 13.
 > **Refined on 2026-12-19** (owner: "refine the scribe design and see if there are new Anthropic APIs we can leverage for voice"; section 14,
 > decisions 11 to 14): drafts carry their quotes and are checked against the transcript, chairside kinds ask for fast output, the drafting
 > instructions and lists are cached, and the model is Claude Opus 5.5 for every kind. The OpenPMS API's speech part is built.
 > **Refined on 2026-12-21** (section 14, decisions 19 to 30): the program's screens (section 8), the worn microphone whose buttons start
 > perio, observations or treatment (8.3), observations live on the tooth chart (8.5), and the order of the packages (section 13). The
 > transcription service is a Rust program in a repository of its own, `scribe-speech-to-text` (sections 2 and 4). On the program's side
-> nothing after SCRIBE-0 is built.
+> SCRIBE-1 is built ([its design](scribe-1-dictation.md)).
 
 ## 1. What it does
 
@@ -121,9 +121,10 @@ From the end of speaking until the draft is on screen, on the benchmark's GPU (N
   64-bit, on the GPU through Vulkan (any vendor), with the CPU as the fallback.
 - **In the service, through whisper-rs** (owner, 2026-12-21: "Rust + whisper-rs"; crates.io), the Rust binding of whisper.cpp. Its design
   document has the decoding, the windows a recording is cut into and the measurements.
-- **The program loads no engine.** SCRIBE-0's C# layer (`OpenPmsDentalBusiness/Speech/`, over Whisper.net from NuGet) and its packages are
-  used by nothing but `tools\ScribeBench` and its tests. They are to be removed, and ScribeBench moves to `scribe-speech-to-text` (owner,
-  2026-12-21: "Remove and move the tool to the new scribe-speech-to-text repo"), in SCRIBE-1. Until then they stay as section 13.1 says.
+- **The program loads no engine.** SCRIBE-0's C# layer (`OpenPmsDentalBusiness/Speech/`, over Whisper.net from NuGet), which nothing but
+  `tools\ScribeBench` and its tests used, was removed with its packages on 2026-12-21, and ScribeBench moved to `scribe-speech-to-text` (owner,
+  2026-12-21: "Remove and move the tool to the new scribe-speech-to-text repo"). Section 13.1 keeps the record of what it was. The rule-based
+  readers of section 6 (`OpenPmsDentalBusiness/Speech/Readers/`) are the program's own and stay.
 - **CUDA is not used:** its runtime needs NVIDIA's CUDA runtime and cuBLAS, which have no published source.
 
 ## 5. The model
@@ -503,7 +504,6 @@ A **speech** part in the OpenPMS API specification (the API's own repository des
   reason.
 - **Privacy:** the drafts request the program makes carries the transcript and the job, never the patient's name, birth date or chart
   number (what the API then sends to Anthropic is tested on the API's side); logs carry job IDs only; `NoHqTests` passes.
-- **An optional engine test** when `OPMS_SCRIBE_MODEL` names a model file, transcribing synthetic speech made with Windows speech synthesis.
 
 ## 13. Packages
 
@@ -512,8 +512,8 @@ stay as they were.
 
 | Package | What | Needs |
 |---|---|---|
-| SCRIBE-0 | Whisper.net, the speech layer and the benchmark (**done**, 13.1) | |
-| SCRIBE-1 | Recording to the share, dictation jobs through the API, the Dictate button and bar, the review panel, My dictations, Setup > Dictation; plain transcripts into the notes of Edit Procedure, Group Note and Append Note; the providers' microphones and button devices, with the Note button (8.1 to 8.3, 8.8). First: the devices tried (8.3). With it: SCRIBE-0's layer removed and ScribeBench moved (section 4), and the benchmark run with real voices | The transcription service (built in its repository); section 11's additions |
+| SCRIBE-0 | Whisper.net, the speech layer and the benchmark (**done** 2026-11-29; the packages and the layer **removed** 2026-12-21, the benchmark's tool in `scribe-speech-to-text`; 13.1) | |
+| SCRIBE-1 | Recording to the share, dictation jobs through the API, the Dictate button and bar, the review panel, My dictations, Setup > Dictation; plain transcripts into the notes of Edit Procedure, Group Note and Append Note; the providers' microphones and button devices, with the Note button (8.1 to 8.3, 8.8). First: the devices tried (8.3). With it: SCRIBE-0's layer removed and ScribeBench moved (section 4; done), and the benchmark run with real voices | The transcription service (built in its repository); section 11's additions |
 | SCRIBE-5 | Live perio (8.4): the dental prompt and normalising, the perio reader, the commands and the Perio button, replacing Windows speech recognition once it has every command that has | SCRIBE-1; the API's live phrases (built) |
 | SCRIBE-2 | Observations on the tooth chart, live (8.5): the Chart's Dictation tab, the conditions reader and the Observations button; endodontic measurements | SCRIBE-5 |
 | SCRIBE-3 | Summaries and note templates: drafts through the OpenPMS API's Claude call, off until turned on | SCRIBE-1; the API's drafts operation |
@@ -524,11 +524,14 @@ stay as they were.
 
 Each gets its own design section before code, its tests, a how-to guide with screenshots, and a gallery for every window it adds or changes.
 
-### 13.1 SCRIBE-0: the packages, the program's layer and the benchmark (built)
+### 13.1 SCRIBE-0: the packages, the program's layer and the benchmark (removed)
+
+> **Removed on 2026-12-21** (section 4; [port note](../port-notes/SCRIBE-0.md)): none of the packages, files, projects and settings named in this
+> section is in this repository any more. ScribeBench is in `scribe-speech-to-text`. The section is kept as the record of what was built.
 
 As built on 2026-11-29; its references to sections and to SCRIBE-1 to SCRIBE-4 are those of the design of that day (the engine is now
 section 4, the model section 5). The runtimes it leaves out of the program's release were to ship with the transcription service; since 2026-12-21 that is
-a Rust program of its own and this layer is to be removed (section 4). What follows records what was built.
+a Rust program of its own (section 4). What follows records what was built.
 
 Nothing user-visible: no window, no setting, no how-to guide (SCRIBE-1 adds them). Port note: [SCRIBE-0](../port-notes/SCRIBE-0.md).
 

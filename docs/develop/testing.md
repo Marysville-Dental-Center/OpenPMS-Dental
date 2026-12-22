@@ -1,8 +1,8 @@
 # Testing
 
 Open PMS - Dental is tested far more than the code it started from. At the fork point (Open Dental 24.3.63) Open Dental's public source
-had about 2,000 test methods, nearly all in `UnitTests`. Today there are 136 more test projects under `tests/`,
-plus `NoHqTests`, about 339,000 lines and about 13,700 test methods in all (counted on 2026-12-20). Open Dental's own `UnitTests` are kept and run with them.
+had about 2,000 test methods, nearly all in `UnitTests`. Today there are 135 more test projects under `tests/`,
+plus `NoHqTests`, about 339,000 lines and about 13,700 test methods in all (counted on 2026-12-20, the projects on 2026-12-21). Open Dental's own `UnitTests` are kept and run with them.
 
 Counts are `[TestMethod]`/`[DataTestMethod]` attributes in the repository on 2026-11-24; data-driven tests run more cases than that.
 

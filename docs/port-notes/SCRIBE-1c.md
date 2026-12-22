@@ -79,7 +79,7 @@ An independent review found eight faults; each is fixed with a test that failed 
 ## Not in this part
 
 - **A microphone picture on the button:** the icon library has none; the button says Dictate.
-- The removal of SCRIBE-0's layer.
+- The removal of SCRIBE-0's layer, done after it ([SCRIBE-0](SCRIBE-0.md)).
 
 ## Tests
 

@@ -16,7 +16,7 @@ namespace AttributionTests {
 	public class ReleaseIdentityTests {
 		///<summary>Every third-party component the release ships, by its name in THIRD-PARTY-NOTICES.txt (report-release.md 1.3 to 1.5).</summary>
 		private static readonly string[] _arrayShippedComponents=new string[] {
-			"MySqlConnector","NAudio","Whisper.net",".NET libraries","Newtonsoft.Json","MimeKit","MailKit","MSAL.NET","SSH.NET","Bouncy Castle Cryptography","PDFsharp",
+			"MySqlConnector","NAudio",".NET libraries","Newtonsoft.Json","MimeKit","MailKit","MSAL.NET","SSH.NET","Bouncy Castle Cryptography","PDFsharp",
 			"MigraDoc","Helix Toolkit",".NET Community Toolkit","Direct Project","WeCantSpell.Hunspell","Hunspell en_US dictionary",
 			"Fluent UI System Icons",
 			"RDL Project","Google APIs Client Library for .NET","Microsoft Edge WebView2 SDK","PDFium","TWAIN","PJSIP","Pearl API notice",
@@ -25,7 +25,7 @@ namespace AttributionTests {
 
 		///<summary>Files of every listed component that ships in the output folder.</summary>
 		private static readonly string[] _arrayShippedFiles=new string[] {
-			"MySqlConnector.dll","opms_sip.dll","Whisper.net.dll","Microsoft.Extensions.AI.Abstractions.dll",
+			"MySqlConnector.dll","opms_sip.dll",
 			"Microsoft.Extensions.DependencyInjection.Abstractions.dll","Microsoft.Extensions.Logging.Abstractions.dll","System.Buffers.dll",
 			"System.Diagnostics.DiagnosticSource.dll","System.Formats.Asn1.dll","System.IO.Pipelines.dll","System.Memory.dll",
 			"System.Numerics.Vectors.dll","System.Runtime.CompilerServices.Unsafe.dll","System.Text.Encodings.Web.dll","System.Text.Json.dll",
@@ -57,12 +57,13 @@ namespace AttributionTests {
 
 		///<summary>What packages BIN-A and BIN-B delete, Open Dental's own closed binaries, the libraries the tier 1 library updates removed
 		///(OpenPop.NET, SharpSSH with Mentalis.org and DiffieHellman, MimeKit 2's BouncyCastle.Crypto, the Google APIs 1.44 platform shims),
-		///fo-dicom, replaced by the in-house DICOM reader, and the spell checker the library updates replaced (NHunspell with its native
-		///Hunspellx86.dll and Hunspellx64.dll): never listed as shipped.</summary>
+		///fo-dicom, replaced by the in-house DICOM reader, the spell checker the library updates replaced (NHunspell with its native
+		///Hunspellx86.dll and Hunspellx64.dll), and the speech layer that nothing used (SCRIBE-0's Whisper.net): never listed as shipped.</summary>
 		private static readonly string[] _arrayNotShipped=new string[] {
 			"Sparks3D","SigPlusNET","Interop.Word","Interop.Microsoft.Office","Interop.VBIDE","stdole","AcroPDF","Acrobat","zxing","Avalara","RS232","DotNetZip",
 			"Ionic","Drifty","VBbridges","xImageDeviceManager","EZTwain","Eztwain","SuniUSB","VideoCamLib","OpenPop","SharpSSH","Mentalis",
 			"DiffieHellman","BouncyCastle.Crypto.dll","PlatformServices","fo-dicom","Dicom.Core","Dicom.Native","NHunspell","Hunspellx86","Hunspellx64","NDde",
+			"Whisper.net","Microsoft.Extensions.AI.Abstractions",
 		};
 
 		#region Helpers

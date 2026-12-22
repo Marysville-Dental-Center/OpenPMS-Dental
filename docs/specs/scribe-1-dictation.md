@@ -206,7 +206,8 @@ upgrade grant.
   used when the capabilities list them; without them the window says less, devices are not offered, and the job is the signed-in user's.
 - **Never on the UI thread:** every call to the API, the share and the disk. **Never in a log or a file name:** the transcript, the patient,
   the prompt.
-- **SCRIBE-0's layer** (Whisper.net) is removed as the last step, once `scribe-speech-to-text` has ScribeBench's corpus writer.
+- **SCRIBE-0's layer** (Whisper.net) was removed as the last step (2026-12-21), when `scribe-speech-to-text` had ScribeBench's corpus writer
+  ([port note](../port-notes/SCRIBE-0.md)).
 
 **Not in this package:** play from a passage needs the passages' times in what the program reads of a job; `SpeechJob` does not carry them
 (only a draft's quotes do). Play starts at the beginning until the specification adds them. Adding them is asked with the next change of the

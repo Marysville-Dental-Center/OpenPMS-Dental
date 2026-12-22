@@ -4,6 +4,8 @@ The measurements that choose the default dictation model ([scribing.md](../specs
 [port note SCRIBE-0](../port-notes/SCRIBE-0.md)). Taken with `tools\ScribeBench` through the program's own speech layer
 (`OpenPmsDentalBusiness\Speech`), Whisper.net 1.9.1 and whisper.cpp v1.8.5.
 
+The tool and the layer were this repository's until 2026-12-21; the tool is now in the repository `scribe-speech-to-text`.
+
 ## The test computer and the conditions
 
 - **The project's build PC**, described by its parts only: Intel Core i7-10700T (8 cores, 16 threads, 2.0 GHz base, a 35 W part), 32 GB

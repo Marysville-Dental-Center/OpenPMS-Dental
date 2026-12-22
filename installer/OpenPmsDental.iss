@@ -182,6 +182,9 @@ Type: files; Name: "{app}\OpenPmsDentalHelper32.exe.config"
 ; Packages of the .NET Framework build whose types are part of .NET 10 (the restore prunes them).
 Type: files; Name: "{app}\Microsoft.Bcl.AsyncInterfaces.dll"
 Type: files; Name: "{app}\Microsoft.Bcl.Cryptography.dll"
+; The speech layer of SCRIBE-0 (v0.2 to v0.5.3), which no screen used: Whisper.net and its dependency (docs/port-notes/SCRIBE-0.md).
+Type: files; Name: "{app}\Whisper.net.dll"
+Type: files; Name: "{app}\Microsoft.Extensions.AI.Abstractions.dll"
 
 [Files]
 Source: "{#StagingDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs

@@ -1,6 +1,14 @@
 # Port note: SCRIBE-0, the speech engine's packages, the program's layer and the benchmark
 
-Design: [scribing.md, section 8.1](../specs/scribing.md#131-scribe-0-the-packages-the-programs-layer-and-the-benchmark-built) (reviewed once before
+> **Removed on 2026-12-21** (owner: "Remove and move the tool to the new scribe-speech-to-text repo"). Speech is transcribed by a service of its
+> own, so nothing in the program used the layer: `OpenPmsDentalBusiness/Speech/` (but its `Readers/`, which came later and stay), the packages,
+> `ODWhisperRuntimes`, `tools\ScribeBench` and `tests\SpeechTests` are gone. ScribeBench, its scoring and its tests live in the repository
+> `scribe-speech-to-text`. `Whisper.net.dll` and `Microsoft.Extensions.AI.Abstractions.dll`, which v0.2 to v0.5.3 installed, are retired files
+> (`ForkReleases.ListRetiredFiles`): never published again, refused by `Build-Release.ps1`, and deleted by the setup on an upgrade. A
+> workstation that updates itself over the release channel keeps them until a setup runs there, as with every retired file; nothing loads them
+> (`SpeechLayerRetiredTests`). What follows is the record of 2026-11-29.
+
+Design: [scribing.md, section 13.1](../specs/scribing.md#131-scribe-0-the-packages-the-programs-layer-and-the-benchmark-removed) (reviewed once before
 the code; the review's findings are applied there). Results: [the benchmark report](../reports/2026-11-29-scribe-benchmark.md). Nothing
 user-visible: no window, setting or how-to guide (SCRIBE-1 adds them), so no release note.
 

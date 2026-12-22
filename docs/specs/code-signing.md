@@ -83,7 +83,7 @@ So the program is under one set of free licences, as any GPL project that took i
 between versions of the same free licences, not a commercial alternative.
 
 **Third-party components** ([THIRD-PARTY-NOTICES.txt](../../THIRD-PARTY-NOTICES.txt)): MIT (MySqlConnector, MailKit, MimeKit, NAudio,
-Newtonsoft.Json, SSH.NET, Bouncy Castle, Helix Toolkit, the .NET Community Toolkit, Whisper.net, MSAL.NET, the .NET libraries and runtime,
+Newtonsoft.Json, SSH.NET, Bouncy Castle, Helix Toolkit, the .NET Community Toolkit, MSAL.NET, the .NET libraries and runtime,
 WinForms.DataVisualization, Fluent UI System Icons), Apache 2.0 (Google APIs, the HL7 and AAFP stylesheets), BSD 3-Clause (the Direct
 Project, the WebView2 SDK), LGPL 2.1 (the RDL Project's RdlEngine and RdlViewer, TWAINDSM.dll), MPL 1.1 / GPL 2.0+ / LGPL 2.1+ at the
 user's choice (WeCantSpell.Hunspell: a choice of free licences), GPL 2.0 or later (PJSIP), AGPL 3.0 (PDFsharp and MigraDoc).

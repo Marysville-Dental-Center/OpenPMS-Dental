@@ -64,6 +64,9 @@ namespace OpenPmsDentalBusiness {
 			//retired: the runtime part has files of those names.
 			"Microsoft.Bcl.AsyncInterfaces.dll",
 			"Microsoft.Bcl.Cryptography.dll",
+			//The speech layer of SCRIBE-0 (v0.2 to v0.5.3), which no screen used: Whisper.net and its dependency (2026-12-21; docs/port-notes/SCRIBE-0.md).
+			"Whisper.net.dll",
+			"Microsoft.Extensions.AI.Abstractions.dll",
 		};
 		private static ReleaseIdentity _releaseIdentityRunning;
 
