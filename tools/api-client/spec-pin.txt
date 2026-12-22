@@ -81,8 +81,12 @@
 # SCRIBE-API to 8a4a1db with a change asked of a document draft (SpeechDraftContext.Change and Previous; Feature DocumentChange), what was taken out
 # written by its kind (Placeholders; Feature PlaceholderKinds; 59afdf9, 3f50d5a), a recorded visit's two waits as settings (7ab4cfd, the catalog's) and the
 # program's own words in brackets in a document's source (8a4a1db, a description); the program now uses all five Features (docs/port-notes/SCRIBE-API.md).
+# API-ROWS to ccb6131 with lists saved whole (getAllAppointmentTypes, replaceAppointmentTypes, getAllApptFieldDefs, replaceApptFieldDefs), an
+# Idempotency-Key on some single updates, Problem.count and the kinds of record a 409 in_use names (docs/specs/api-rows.md); fdd89c4 before them adds only
+# the permission SpeechDictate to the core's enum, and 38569f3, 3f31ad9 and ccb6131 after them correct x-permission of claims, recall and appointment
+# type operations to what the program's windows check.
 # Move the pin to the first tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
-commit=8a4a1dba157750b6fd95a4c3001904445d4cb005
+commit=ccb6131f0c81b1acca3a8f228c30bba5d8020288
 version=1.0.0-draft
-bundle-sha256=29b7d4131f0706a0d50a12c678a1ff626f3c6eabbf60621833e2a3072135f260
+bundle-sha256=781a7a0e381aae95c8a980f80e4d64fc25f4e3543e2af7875919f8fd51b055dc

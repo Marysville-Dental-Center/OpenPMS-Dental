@@ -1,0 +1,30 @@
+# The tables whose plain saves go through the one adapter (docs/specs/api-rows.md, section 2), by the program's table class, which is also the
+# specification's schema. generate_api_client.py writes each one's description into Generated/ApiRowTables.g.cs. A table stands here when its class
+# and the specification agree (ApiRowTableTests); its business class routes it on its own (docs/specs/api-rows.md, section 4).
+# A database column of the class that the specification does not serve is named below its table, "Class.Column reason"; a save that would change it is
+# refused before it is sent.
+# Setup lists (docs/specs/api-migration.md, section 5). ZipCode is routed.
+ZipCode
+Site
+Laboratory
+Supplier
+Supplier.UserName the supplier's web site credentials are not served, and the Suppliers window edits them: its save needs an operation for them first
+Supplier.Password the supplier's web site credentials are not served, and the Suppliers window edits them: its save needs an operation for them first
+Pharmacy
+AppointmentType
+ApptFieldDef
+County
+Def
+# Every other kind of column: colours and enums, times of day, flags, dates and money, a time stamp, lengths of time, a total the API keeps, and an
+# update that takes an Idempotency-Key.
+Account
+ApptView
+ChartView
+ChartView.OrionStatusFlags the specification leaves it out: only the Orion bridge's statuses used it
+Equipment
+Medication
+PayPeriod
+TimeAdjust
+TimeCardRule
+SupplyOrder
+Contact

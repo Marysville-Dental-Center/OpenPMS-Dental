@@ -7,9 +7,13 @@ No table of a settings schema's fields is generated: the settings windows are dr
 (API-SET-1, docs/specs/api-practice-settings.md, section 3). Enums stay strings (the specification adds values within v1).
 No description of the specification is copied: names, types and the pin.
 
+API-ROWS (docs/specs/api-rows.md, section 2): from the table classes named in rows.txt it also writes Generated/ApiRowTables.g.cs, the description
+of each table's rows (operations, columns and their kinds) that the one adapter for plain tables (Api/Rows/ApiRows.cs) maps them by.
+test_generate_api_client.py holds its rules on a small made-up specification.
+
     python -I tools/api-client/generate_api_client.py                 downloads the pinned bundle from GitHub, checks its SHA-256, writes
     python -I tools/api-client/generate_api_client.py --spec <file>   reads a local copy of the bundle instead (the same hash is required)
-    python -I tools/api-client/generate_api_client.py --check         compares with the committed file (exit 1 when it differs)
+    python -I tools/api-client/generate_api_client.py --check         compares with the committed files (exit 1 when one differs)
 
 Needs Python 3 with PyYAML (python -m pip install pyyaml), as the specification's own tools do. The output is deterministic. The bundle
 is untrusted input: it must have the pinned hash, it is read with yaml.safe_load, and it may be at most 64 MB.
@@ -26,6 +30,8 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 PIN = os.path.join(HERE, "spec-pin.txt")
 OPERATIONS = os.path.join(HERE, "operations.txt")
 OUT = os.path.join(ROOT, "OpenPmsDentalBusiness", "Api", "Generated", "ApiModels.g.cs")
+ROWS = os.path.join(HERE, "rows.txt")
+OUT_ROWS = os.path.join(ROOT, "OpenPmsDentalBusiness", "Api", "Generated", "ApiRowTables.g.cs")
 MAX_BYTES = 64 * 1024 * 1024
 RX_NAME = re.compile(r"^[A-Za-z][A-Za-z0-9_]*$")
 RX_SHA = re.compile(r"^[0-9a-f]{40}$")
@@ -68,6 +74,36 @@ def read_operations():
     if len(ops) != len(set(ops)):
         sys.exit("operations.txt names an operation twice.")
     return ops
+
+
+def parse_rows(text):
+    """rows.txt: a table class name a line, and below it "Class.Column reason" for a column of the class the API does not serve. Returns the
+    classes in order, each with its {column: reason}."""
+    rows = {}
+    for number, line in enumerate(text.splitlines(), 1):
+        line = line.split("#", 1)[0].strip()
+        if not line:
+            continue
+        m = re.match(r"^([A-Za-z]\w*)(?:\.([A-Za-z]\w*)\s+(\S.*))?$", line)
+        if not m:
+            sys.exit("rows.txt, line " + str(number) + ": neither a table class nor \"Class.Column reason\": " + line)
+        name, column, reason = m.groups()
+        if column is None:
+            if name in rows:
+                sys.exit("rows.txt names a table twice: " + name)
+            rows[name] = {}
+            continue
+        if name not in rows:
+            sys.exit("rows.txt, line " + str(number) + ": " + name + " is not named above its column " + column + ".")
+        if column in rows[name]:
+            sys.exit("rows.txt names a column twice: " + name + "." + column)
+        rows[name][column] = reason
+    return rows
+
+
+def read_rows():
+    with open(ROWS, encoding="utf-8") as f:
+        return parse_rows(f.read())
 
 
 def load_bundle(pin, spec_path):
@@ -252,6 +288,26 @@ class Generator:
         media = content.get("application/json")
         return media.get("schema") if media else None
 
+    def describe(self, path, item, method, op):
+        """What the transport needs to know of an operation, its request and answer types left open."""
+        params = [self.resolve(p) for p in item.get("parameters", []) or []] + [self.resolve(p) for p in op.get("parameters", []) or []]
+        headers = {p["name"] for p in params if p.get("in") == "header"}
+        security = op.get("security", self.bundle.get("security", []))
+        return {
+            "id": op["operationId"], "method": method.upper(), "path": path, "since": str(op.get("x-since", "")),
+            "idempotency": "Idempotency-Key" in headers, "ifmatch": "If-Match" in headers, "token": any("bearerToken" in s for s in security),
+            "permission": ",".join(str(x) for x in (op.get("x-permission") or [])), "request": None, "response": None,
+        }
+
+    def answer_schema(self, op):
+        """The JSON schema of the operation's first success answer that has one, or None."""
+        for status in sorted(op.get("responses", {})):
+            if str(status).startswith("2"):
+                schema = self.json_body(self.resolve(op["responses"][status]))
+                if schema is not None:
+                    return schema
+        return None
+
     def operations(self, wanted):
         found = {}
         for path, item in sorted(self.bundle["paths"].items()):
@@ -259,10 +315,6 @@ class Generator:
                 op = item.get(method)
                 if not op or op.get("operationId") not in wanted:
                     continue
-                params = [self.resolve(p) for p in item.get("parameters", []) or []] + [self.resolve(p) for p in op.get("parameters", []) or []]
-                headers = {p["name"] for p in params if p.get("in") == "header"}
-                security = op.get("security", self.bundle.get("security", []))
-                needs_token = any("bearerToken" in s for s in security)
                 op_id = op["operationId"]
                 request = None
                 body = op.get("requestBody")
@@ -273,38 +325,236 @@ class Generator:
                         self.add_class(request, schema)
                         self.nullable_fields[request] = sorted(json_name for json_name, _, _, _, nullable in self.classes[request] if nullable)
                 response = None
-                for status in sorted(op.get("responses", {})):
-                    if not str(status).startswith("2"):
-                        continue
-                    schema = self.json_body(self.resolve(op["responses"][status]))
-                    if schema is not None:
-                        response = self.ref_name(schema) or pascal(op_id) + "Response"
-                        self.add_class(response, schema)
-                        break
-                found[op_id] = {
-                    "id": op_id, "method": method.upper(), "path": path, "since": str(op.get("x-since", "")),
-                    "idempotency": "Idempotency-Key" in headers, "ifmatch": "If-Match" in headers, "token": needs_token,
-                    "permission": ",".join(str(x) for x in (op.get("x-permission") or [])),
-                    "request": request, "response": response,
-                }
+                schema = self.answer_schema(op)
+                if schema is not None:
+                    response = self.ref_name(schema) or pascal(op_id) + "Response"
+                    self.add_class(response, schema)
+                found[op_id] = dict(self.describe(path, item, method, op), request=request, response=response)
         missing = [x for x in wanted if x not in found]
         if missing:
             sys.exit("Not in the specification: " + ", ".join(missing))
         return [found[x] for x in wanted]
 
 
+class RowTables:
+    """API-ROWS: the description of the rows of the tables of rows.txt, from the core schemas (x-table, x-key, x-color, x-money, x-references,
+    x-enum-values) and the resource's operations."""
+
+    def __init__(self, generator, rows):
+        self.generator = generator
+        self.schemas = generator.schemas
+        self.paths = generator.bundle["paths"]
+        self.enums = {}  # enum schema name -> [(member, value)], in the specification's order
+        self.tables = [self.table(name, not_served) for name, not_served in rows.items()]
+
+    def enum(self, name, schema, where):
+        values = schema.get("x-enum-values")
+        if not isinstance(values, dict) or list(values) != list(schema.get("enum", [])):
+            sys.exit(where + ": the enum's names have no numbers (x-enum-values).")
+        members = [(str(k), int(v)) for k, v in values.items()]
+        if not RX_NAME.match(name) or self.enums.setdefault(name, members) != members:
+            sys.exit(where + ": two enums named " + name + ".")
+        return name
+
+    def kind(self, name, schema, key, where):
+        """(kind, enum name or "", nullable) of a column, or exits with its name."""
+        g = self.generator
+        node = g.resolve(schema)
+        enum_name = g.ref_name(schema)
+        parts = node.get("allOf")
+        if isinstance(parts, list) and len(parts) == 1 and not node.get("properties"):
+            enum_name = g.ref_name(parts[0])
+            node = dict(g.resolve(parts[0]), **{k: v for k, v in node.items() if k != "allOf"})
+        types = node.get("type")
+        types = types if isinstance(types, list) else [types]
+        nullable = "null" in types
+        types = [t for t in types if t != "null"]
+        kind = types[0] if len(types) == 1 else None
+        fmt = node.get("format")
+        if kind == "string" and "enum" in node:
+            return "Enum", self.enum(enum_name or where.replace(".", ""), node, where), nullable
+        if kind == "string" and fmt is None:
+            return "Text", "", nullable
+        if kind == "string" and fmt in ("date", "date-time", "duration-hms"):
+            return {"date": "Date", "date-time": "DateTime", "duration-hms": "Time"}[fmt], "", nullable
+        if kind == "integer" and "x-color" in node:
+            if node["x-color"] == "ARGB":
+                return "Colour", "", nullable
+        elif kind == "integer":
+            # A key of another row says what it points to (x-references), or at least that none is null.
+            is_key = name == key or "x-references" in node or (fmt == "int64" and nullable)
+            return ("Key" if is_key else "Whole"), "", nullable
+        if kind == "number":
+            return ("Money" if node.get("x-money") else "Number"), "", nullable
+        if kind == "boolean":
+            return "YesNo", "", nullable
+        if kind == "array":
+            items = node.get("items", {})
+            node_items = g.resolve(items)
+            if node_items.get("type") == "string" and "enum" in node_items:
+                return "Flags", self.enum(g.ref_name(items) or where.replace(".", ""), node_items, where), nullable
+        sys.exit("rows.txt: " + where + " is of a kind the generator cannot tell (" + str(node)[:200] + ").")
+
+    def is_schema(self, schema, name):
+        return isinstance(schema, dict) and schema.get("$ref") == "#/components/schemas/" + name
+
+    def items_of(self, schema, name, where):
+        """The item schema of a whole list {"Items": [...]} of the table's rows."""
+        props = self.generator.flatten(schema)[0] if schema is not None else {}
+        items = self.generator.resolve(props.get("Items", {}))
+        if items.get("type") != "array":
+            sys.exit("rows.txt: " + name + ": " + where + " has no Items.")
+        return props, items["items"]
+
+    def table(self, name, not_served):
+        g = self.generator
+        schema = self.schemas.get(name)
+        if schema is None or not schema.get("x-table") or not schema.get("x-key"):
+            sys.exit("rows.txt: the specification has no table schema " + name + " (x-table, x-key).")
+        key = schema["x-key"]
+        props, _ = g.flatten(schema)
+        if key not in props:
+            sys.exit("rows.txt: " + name + " has no column " + key + ", its x-key.")
+        paths = []
+        for path, item in self.paths.items():
+            if not re.match(r"^/[a-z0-9]+/\{" + key + r"\}$", path):
+                continue
+            if any(m in item and self.is_schema(g.answer_schema(item[m]), name) for m in ("get", "put")):
+                paths.append(path)
+        if len(paths) != 1:
+            sys.exit("rows.txt: " + name + " has " + str(len(paths)) + " resources, not one: " + ", ".join(paths))
+        path_row = paths[0]
+        collection = path_row[:path_row.rindex("/")]
+        row, coll, whole = self.paths[path_row], self.paths.get(collection, {}), self.paths.get(collection + "/All", {})
+        ops = {}
+        fields = {"Create": {}, "Update": {}, "Replace": {}}
+        for use, path, item, method in (("Get", path_row, row, "get"), ("Create", collection, coll, "post"), ("Update", path_row, row, "put"),
+                                        ("Delete", path_row, row, "delete"), ("GetAll", collection + "/All", whole, "get"),
+                                        ("ReplaceAll", collection, coll, "put")):
+            op = item.get(method)
+            if op is None:
+                ops[use] = None
+                continue
+            info = g.describe(path, item, method, op)
+            info["request"] = "JsonObject" if op.get("requestBody") else None
+            info["response"] = "JsonObject" if g.answer_schema(op) is not None else None
+            ops[use] = info
+            if use in ("Create", "Update"):
+                fields[use] = g.flatten(g.json_body(g.resolve(op["requestBody"])))[0]
+        if not any(ops[use] for use in ("Create", "Update", "Delete", "ReplaceAll")):
+            sys.exit("rows.txt: " + name + ": the specification has no plain save for it.")
+        extra, item_extra, place = [], [], ""
+        if ops["GetAll"]:
+            self.items_of(g.answer_schema(whole["get"]), name, ops["GetAll"]["id"])
+        if ops["ReplaceAll"]:
+            self.items_of(g.answer_schema(coll["put"]), name, ops["ReplaceAll"]["id"] + "'s answer")
+            body, item_schema = self.items_of(g.json_body(g.resolve(coll["put"]["requestBody"])), name, ops["ReplaceAll"]["id"])
+            fields["Replace"] = g.flatten(item_schema)[0]
+            if key not in fields["Replace"]:
+                sys.exit("rows.txt: " + name + ": an item of " + ops["ReplaceAll"]["id"] + " has no " + key + ".")
+            extra = [x for x in body if x != "Items"]
+            item_extra = [x for x in fields["Replace"] if x not in props]
+            for x in item_extra:
+                del fields["Replace"][x]
+            left_out = [x for x in fields["Update"] if x not in fields["Replace"]]
+            if left_out not in ([], ["ItemOrder"]):  # ItemOrder is the item's place; any other column would be lost
+                sys.exit("rows.txt: " + name + ": an item of " + ops["ReplaceAll"]["id"] + " does not take " + ", ".join(left_out) + ".")
+            place = "".join(left_out)
+        columns = []
+        for column, column_schema in props.items():
+            where = name + "." + column
+            if not RX_NAME.match(column):
+                sys.exit("rows.txt: " + where + " is not a column name.")
+            if g.resolve(column_schema).get("x-computed"):
+                continue  # the API's own, no column of the table
+            kind, enum_name, nullable = self.kind(column, column_schema, key, where)
+            uses = [u for u in ("Create", "Update", "Replace") if column in fields[u] and column != key]
+            columns.append((column, kind, enum_name, nullable, uses))
+        for use, names in fields.items():
+            unknown = [x for x in names if x not in props]
+            if unknown:
+                sys.exit("rows.txt: " + name + ": " + use + " takes what is no column of the table: " + ", ".join(unknown) + ".")
+        for column in not_served:
+            if column in props:
+                sys.exit("rows.txt: " + name + "." + column + " is served; take its line out.")
+        return {"name": name, "table": schema["x-table"], "collection": collection, "key": key, "ops": ops, "extra": extra, "item_extra": item_extra, "place": place, "columns": columns,
+                "not_served": not_served}
+
+
 def cs_string(s):
     return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def cs_operation(op):
+    return "new ApiOperation(" + ",".join([
+        cs_string(op["id"]), cs_string(op["method"]), cs_string(op["path"]), cs_string(op["since"]),
+        "needsToken:" + ("true" if op["token"] else "false"),
+        "takesIdempotencyKey:" + ("true" if op["idempotency"] else "false"),
+        "requiresIfMatch:" + ("true" if op["ifmatch"] else "false"),
+        "permission:" + cs_string(op["permission"]),
+        "typeRequest:" + ("typeof(" + op["request"] + ")" if op["request"] else "null"),
+        "typeResponse:" + ("typeof(" + op["response"] + ")" if op["response"] else "null"),
+    ]) + ")"
+
+
+def write_head(w, pin, source):
+    w("// GENERATED by tools/api-client/generate_api_client.py from " + source + ". Do not edit: change the list or the pin and regenerate.")
+    w("// Derived from the OpenPMS API specification, " + pin["repository"] + ", commit " + pin["commit"] + ",")
+    w("// version " + pin["version"] + " (dist/openapi.yaml, SHA-256 " + pin["bundle-sha256"] + ").")
+    w("// Licensed under the GNU Affero General Public License, version 3 or later (AGPL-3.0-or-later), as the specification is; see NOTICE.")
+    w("#nullable enable")
+
+
+def render_rows(pin, row_tables):
+    """Generated/ApiRowTables.g.cs (API-ROWS)."""
+    lines = []
+    w = lines.append
+    write_head(w, pin, "rows.txt")
+    w("using System.Collections.Generic;")
+    w("using System.Text.Json.Nodes;")
+    w("")
+    w("namespace OpenPmsDentalBusiness.Api.Rows {")
+    w("\t///<summary>The rows of the tables of tools/api-client/rows.txt, in its order: how ApiRows maps each to the API.</summary>")
+    w("\tpublic static partial class ApiRowTables {")
+    w("\t\t#region Enums: each member's name and the number the program stores")
+    for name in sorted(row_tables.enums):
+        w("\t\tprivate static readonly ApiRowEnum _enum" + name + "=new ApiRowEnum(" + cs_string(name) + ","
+          + ",".join("(" + cs_string(m) + "," + str(v) + ")" for m, v in row_tables.enums[name]) + ");")
+    w("\t\t#endregion")
+    w("")
+    w("\t\tprivate static ApiRowTable[] MakeAll() {")
+    w("\t\t\treturn new[] {")
+    for table in row_tables.tables:
+        w("\t\t\t\tnew ApiRowTable(typeof(global::OpenPmsDentalBusiness." + table["name"] + ")," + cs_string(table["table"]) + ","
+          + cs_string(table["collection"]) + "," + cs_string(table["key"]) + ",new[] {")
+        for column, kind, enum_name, nullable, uses in table["columns"]:
+            w("\t\t\t\t\tnew ApiRowColumn(" + cs_string(column) + ",ApiRowKind." + kind + ","
+              + ("|".join("ApiRowUse." + u for u in uses) if uses else "ApiRowUse.None")
+              + (",isNullable:true" if nullable else "") + (",apiRowEnum:_enum" + enum_name if enum_name else "") + "),")
+        args = [use[0].lower() + use[1:] + ":" + cs_operation(table["ops"][use])
+                for use in ("Get", "Create", "Update", "Delete", "GetAll", "ReplaceAll") if table["ops"][use]]
+        if table["extra"]:
+            args.append("replaceExtraFields:new[] { " + ",".join(cs_string(x) for x in table["extra"]) + " }")
+        if table["item_extra"]:
+            args.append("replaceItemExtraFields:new[] { " + ",".join(cs_string(x) for x in table["item_extra"]) + " }")
+        if table["place"]:
+            args.append("placeColumn:" + cs_string(table["place"]))
+        if table["not_served"]:
+            args.append("notServed:new Dictionary<string,string> {\r\n" + "".join(
+                "\t\t\t\t\t\t[" + cs_string(column) + "]=" + cs_string(reason) + ",\r\n" for column, reason in table["not_served"].items())
+                + "\t\t\t\t\t}")
+        w("\t\t\t\t}" + "".join(",\r\n\t\t\t\t\t" + x for x in args) + "),")
+    w("\t\t\t};")
+    w("\t\t}")
+    w("\t}")
+    w("}")
+    return "\r\n".join(lines) + "\r\n"
 
 
 def render(pin, generator, ops):
     lines = []
     w = lines.append
-    w("// GENERATED by tools/api-client/generate_api_client.py from operations.txt. Do not edit: change the list or the pin and regenerate.")
-    w("// Derived from the OpenPMS API specification, " + pin["repository"] + ", commit " + pin["commit"] + ",")
-    w("// version " + pin["version"] + " (dist/openapi.yaml, SHA-256 " + pin["bundle-sha256"] + ").")
-    w("// Licensed under the GNU Affero General Public License, version 3 or later (AGPL-3.0-or-later), as the specification is; see NOTICE.")
-    w("#nullable enable")
+    write_head(w, pin, "operations.txt")
     w("using System;")
     w("using System.Collections.Generic;")
     w("using System.Text.Json;")
@@ -321,15 +571,7 @@ def render(pin, generator, ops):
     w("\t///<summary>The operations of tools/api-client/operations.txt, in its order.</summary>")
     w("\tpublic static class ApiOperations {")
     for op in ops:
-        w("\t\tpublic static readonly ApiOperation " + pascal(op["id"]) + "=new ApiOperation(" + ",".join([
-            cs_string(op["id"]), cs_string(op["method"]), cs_string(op["path"]), cs_string(op["since"]),
-            "needsToken:" + ("true" if op["token"] else "false"),
-            "takesIdempotencyKey:" + ("true" if op["idempotency"] else "false"),
-            "requiresIfMatch:" + ("true" if op["ifmatch"] else "false"),
-            "permission:" + cs_string(op["permission"]),
-            "typeRequest:" + ("typeof(" + op["request"] + ")" if op["request"] else "null"),
-            "typeResponse:" + ("typeof(" + op["response"] + ")" if op["response"] else "null"),
-        ]) + ");")
+        w("\t\tpublic static readonly ApiOperation " + pascal(op["id"]) + "=" + cs_operation(op) + ";")
     w("")
     w("\t\t///<summary>Every operation above.</summary>")
     w("\t\tpublic static IReadOnlyList<ApiOperation> All { get; }=new ApiOperation[] { " + ",".join(pascal(op["id"]) for op in ops) + " };")
@@ -371,7 +613,7 @@ def render(pin, generator, ops):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--spec", help="a local copy of the pinned dist/openapi.yaml")
-    parser.add_argument("--check", action="store_true", help="compare with the committed file instead of writing it")
+    parser.add_argument("--check", action="store_true", help="compare with the committed files instead of writing them")
     args = parser.parse_args()
     pin = read_pin()
     wanted = read_operations()
@@ -381,20 +623,27 @@ def main():
     generator.add_class("Problem", {"$ref": "#/components/schemas/Problem"})
     # API-SESSION-END (section 3.14): refreshAuthSession's 401 is a Problem with the ended session's EndedReason.
     generator.add_class("AuthRefreshRefused", {"$ref": "#/components/schemas/AuthRefreshRefused"})
-    text = render(pin, generator, ops)
-    data = text.encode("utf-8")
-    if args.check:
-        with open(OUT, "rb") as f:
-            if f.read() != data:
-                print(os.path.relpath(OUT, ROOT) + " differs from what the pinned specification generates.")
-                return 1
-        print(os.path.relpath(OUT, ROOT) + " is up to date.")
-        return 0
-    os.makedirs(os.path.dirname(OUT), exist_ok=True)
-    with open(OUT, "wb") as f:
-        f.write(data)
-    print("Wrote " + os.path.relpath(OUT, ROOT) + ": " + str(len(ops)) + " operations, " + str(len(generator.order)) + " types.")
-    return 0
+    row_tables = RowTables(generator, read_rows())
+    is_different = False
+    for path, text in ((OUT, render(pin, generator, ops)), (OUT_ROWS, render_rows(pin, row_tables))):
+        data = text.encode("utf-8")
+        name = os.path.relpath(path, ROOT)
+        if args.check:
+            data_committed = b""
+            if os.path.exists(path):
+                with open(path, "rb") as f:
+                    data_committed = f.read()
+            if data_committed != data:
+                is_different = True
+            print(name + (" differs from what the pinned specification generates." if data_committed != data else " is up to date."))
+            continue
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "wb") as f:
+            f.write(data)
+        print("Wrote " + name + ".")
+    if not args.check:
+        print(str(len(ops)) + " operations, " + str(len(generator.order)) + " types, " + str(len(row_tables.tables)) + " tables' rows.")
+    return 1 if is_different else 0
 
 
 if __name__ == "__main__":

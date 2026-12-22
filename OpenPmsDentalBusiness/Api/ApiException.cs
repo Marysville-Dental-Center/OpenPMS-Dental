@@ -137,6 +137,38 @@ namespace OpenPmsDentalBusiness.Api {
 		}
 	}
 
+	///<summary>API-ROWS (docs/specs/api-rows.md, section 3): 409 in_use: the row is not deleted (or the list not saved without it), because other
+	///records use it. The business class makes the program's own message from UsedBy and Count; Message is the API's sentence, without a name.
+	///</summary>
+	public class ApiInUseException:ApiException {
+		public const string CODE_IN_USE="in_use";
+		///<summary>The first records that use it, as many as the program lists.</summary>
+		public IReadOnlyList<ApiInUseReference> UsedBy { get; }
+		///<summary>How many there are in all.</summary>
+		public long Count { get; }
+
+		public ApiInUseException(string operationId,string requestId,string message,IReadOnlyList<ApiInUseReference> usedBy,long? count)
+			:base(operationId,409,CODE_IN_USE,requestId,message)
+		{
+			UsedBy=usedBy;
+			Count=Math.Max(count??0,usedBy.Count);
+		}
+	}
+
+	///<summary>A record that uses the row a 409 in_use is about: its kind ("Appointment"), number, and the API's name for it (null when it gave none or
+	///withheld it). The name is for the screen only, never logged or stored. Immutable.</summary>
+	public sealed class ApiInUseReference {
+		public string Kind { get; }
+		public long Num { get; }
+		public string? Name { get; }
+
+		public ApiInUseReference(string kind,long num,string? name) {
+			Kind=kind;
+			Num=num;
+			Name=name;
+		}
+	}
+
 	///<summary>403: the signed-in user may not do this (the API checks the program's own permissions on every request).</summary>
 	public class ApiForbiddenException:ApiException {
 		public ApiForbiddenException(string operationId,string code,string requestId,string message)

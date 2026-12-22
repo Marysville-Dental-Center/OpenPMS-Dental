@@ -73,6 +73,8 @@ namespace OpenPmsDentalBusiness.Api {
 
 		public long UserNum { get; }
 		public long SessionNum { get; private set; }
+		///<summary>API-ROWS: this session's row saves whose answer never came, with the keys that repeat them.</summary>
+		public Rows.ApiKeptSaves KeptSaves { get; }=new Rows.ApiKeptSaves();
 
 		private ApiSession(ApiTransport apiTransport,TimeProvider timeProvider,long userNum) {
 			_apiTransport=apiTransport;
@@ -416,7 +418,7 @@ namespace OpenPmsDentalBusiness.Api {
 		///refused call did nothing). Throws ApiException.</summary>
 		public ApiResponse<T> Send<T>(ApiCall apiCall) where T:class {
 			apiCall.AccessToken=GetAccessToken(apiCall.IsBackground);
-			if(apiCall.Operation.Method=="POST" && apiCall.Operation.TakesIdempotencyKey && string.IsNullOrEmpty(apiCall.IdempotencyKey)) {
+			if(apiCall.Operation.TakesIdempotencyKey && string.IsNullOrEmpty(apiCall.IdempotencyKey)) {
 				apiCall.IdempotencyKey=Guid.NewGuid().ToString("N");
 			}
 			try {
@@ -449,7 +451,7 @@ namespace OpenPmsDentalBusiness.Api {
 		///</summary>
 		public ApiX12Answer SendX12(ApiCall apiCall) {
 			apiCall.AccessToken=GetAccessToken(apiCall.IsBackground);
-			if(apiCall.Operation.Method=="POST" && apiCall.Operation.TakesIdempotencyKey && string.IsNullOrEmpty(apiCall.IdempotencyKey)) {
+			if(apiCall.Operation.TakesIdempotencyKey && string.IsNullOrEmpty(apiCall.IdempotencyKey)) {
 				apiCall.IdempotencyKey=Guid.NewGuid().ToString("N");
 			}
 			try {

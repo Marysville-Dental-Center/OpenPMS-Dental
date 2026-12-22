@@ -24,7 +24,7 @@ namespace OpenPmsDentalBusiness.Api {
 	}
 
 	///<summary>One call: the operation, its path values and query, the body, the ETag for If-Match, the bearer token, and the Idempotency-Key (null:
-	///the transport makes one for a POST that takes one, and keeps it for the call's retry).</summary>
+	///the transport makes one for an operation that takes one, and keeps it for the call's retry).</summary>
 	public sealed class ApiCall {
 		public ApiOperation Operation { get; }
 		public IReadOnlyDictionary<string,long>? PathValues { get; set; }
@@ -166,8 +166,9 @@ namespace OpenPmsDentalBusiness.Api {
 	}
 
 	///<summary>Sends calls to one API server over one HttpClient (ApiHttp), synchronously: HttpClient.Send and a synchronous read of the answer, so
-	///nothing here is a task (CLAUDE.md, "C#"). Only this server's base URI is ever requested. Retries once, at once, only a GET or a POST with an
-	///Idempotency-Key whose connection failed before an answer; never an answer, never a PUT or DELETE, and it never sleeps. Accepts JSON and problem
+	///nothing here is a task (CLAUDE.md, "C#"). Only this server's base URI is ever requested. Retries once, at once, only a GET or a call with an
+	///Idempotency-Key (a POST, and since API-ROWS a PUT that takes one) whose connection failed before an answer; never an answer, never any other PUT
+	///or a DELETE, and it never sleeps. Accepts JSON and problem
 	///details answers of at most MaxAnswerBytes only.</summary>
 	public sealed class ApiTransport:IDisposable {
 		public static readonly TimeSpan DefaultTimeout=TimeSpan.FromSeconds(30);
@@ -341,7 +342,7 @@ namespace OpenPmsDentalBusiness.Api {
 			ApiOperation apiOperation=apiCall.Operation;
 			Uri uri=BuildUri(apiCall);
 			string idempotencyKey="";
-			if(apiOperation.Method=="POST" && apiOperation.TakesIdempotencyKey) {
+			if(apiOperation.TakesIdempotencyKey) {
 				idempotencyKey=string.IsNullOrEmpty(apiCall.IdempotencyKey) ? Guid.NewGuid().ToString("N") : apiCall.IdempotencyKey!;
 			}
 			bool isRetrySafe=apiCall.IsRetryAllowed && (apiOperation.Method=="GET" || idempotencyKey!="");
@@ -640,6 +641,9 @@ namespace OpenPmsDentalBusiness.Api {
 					throw Fail(new ApiForbiddenException(apiOperation.OperationId,code,requestId,GetForbiddenMessage(apiOperation,code,title)));
 			}
 			string message=title!="" ? title : "The OpenPMS API answered "+apiOperation.OperationId+" with status "+status+".";
+			if(status==409 && code==ApiInUseException.CODE_IN_USE) {
+				throw Fail(new ApiInUseException(apiOperation.OperationId,requestId,message,GetInUseReferences(problem),problem?.Count));
+			}
 			ApiException apiException=new ApiException(apiOperation.OperationId,status,code,requestId,message,retryAfterSeconds);
 			apiException.FieldErrors=GetFieldErrors(problem);
 			apiException.Question=GetQuestion(problem);
@@ -707,6 +711,22 @@ namespace OpenPmsDentalBusiness.Api {
 				return "";//Read as a Problem already: the code alone says what happened.
 			}
 			return Clean(authRefreshRefused?.EndedReason,40,isCode:false);
+		}
+
+		///<summary>API-ROWS (docs/specs/api-rows.md, section 3): what a 409 in_use says refers to the row, as untrusted input: a kind of letters only, a
+		///positive number, the name as RecordNameText.GetApiName takes it; at most RecordNameText.ApiReferencesMax. A kind this build does not know
+		///is kept by its name: any table's row can refer to a list's.</summary>
+		internal static IReadOnlyList<ApiInUseReference> GetInUseReferences(Problem? problem) {
+			List<ApiInUseReference> listReferences=new List<ApiInUseReference>();
+			foreach(ProblemReferencesItem? problemReferencesItem in (problem?.References??new List<ProblemReferencesItem>()).Take(RecordNameText.ApiReferencesMax)) {
+				string kind=problemReferencesItem?.Kind??"";
+				if(kind=="" || kind.Length>60 || !kind.All(x => (x>='A' && x<='Z') || (x>='a' && x<='z')) || problemReferencesItem!.Num<=0) {
+					continue;
+				}
+				string? name=problemReferencesItem.Withheld==true ? null : RecordNameText.GetApiName(problemReferencesItem.Name);
+				listReferences.Add(new ApiInUseReference(kind,problemReferencesItem.Num,name));
+			}
+			return listReferences;
 		}
 
 		///<summary>The problem's field errors, bounded (API-2, 3.7.1): at most ApiFieldError.MaxCount, a field name of at most 200 characters of
