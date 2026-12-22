@@ -1,0 +1,121 @@
+# The rest of the program onto the OpenPMS API (API-MIGRATE)
+
+Status (2026-12-22): **started**; this plan is written, no area of it is built. The owner, 2026-12-22: "Start the full API migration. work with
+the api-service-impl session. parallelize work as much as you can" ([owner-questions.md](../decisions/owner-questions.md#the-full-api-migration-2026-12-22)).
+It carries out sections 5 and 8 of the [API mode's design](openpms-api-mode.md) ("Table moves"). Nothing here is deployed or released by itself.
+
+## 1. The end
+
+1. **Writes.** Every table of the practice database has one writer, the OpenPMS API.
+2. **Reads.** Then the program reads through the API too, so a workstation holds a certificate and no database account.
+
+Writes come first, area by area; reads follow once the areas they join are all served (section 7).
+
+## 2. Where it stands
+
+Counted on 2026-12-22, `e91c561c7`, in the program's source (generated writer calls and SQL that inserts, updates or deletes; conversion and migration code left out),
+against the specification `fdd89c4` and the service's code `f506c03`:
+
+| | |
+|---|---|
+| Tables the program writes itself | 407 (about 1,250 writer calls and 1,990 SQL statements, default lists included) |
+| Operations specified / served by the service | 2,132 / 703 |
+| Tables in the new database, all MyISAM | 472 |
+| Areas already routed | maintenance, e-mail, communication opt-outs, recalls, statements and aging, Merge Patients, claims |
+
+The counts include tables of routed areas (their direct code stays for the tests and, for claims, for Legacy Open Dental claims) and tables of
+features that were removed. The specification has a resource for nearly every other table; most of the missing work is the service's
+operations, the program's routing, and the rules that live in the program's code today.
+
+## 3. Rules
+
+Those of the common rules and the API mode's design; what they mean here:
+
+- **An area moves whole**, with one writer per table, and **keeps the program's logic**: each difference is a recorded bug fix the owner accepts, and
+  each area is reviewed step by step against the program's code before the service lists its feature.
+- **`main` stays releasable.** An area's routing lands switched off: it is an `ApiArea` that is not in `ApiRouting.AreasInThisBuild`. One small change adds it,
+  with its schema step, when the service serves the whole area. A release can be cut from `main` on any day without a half-moved area.
+- **One save, one call.** What the program saves together (a window's OK, Set Complete) becomes one operation of the API. The tables are MyISAM and roll nothing back, so the API
+  makes every check before its first statement, holds a lock for the record, writes in the program's order, and is safe to repeat after a failure (Idempotency-Key). A window's
+  save is never split into a chain of calls that can stop half way.
+- **A list saved whole is one operation.** Where the program saves a list by comparing old and new (`Crud.Sync`, 55 calls), the API replaces the list in one call with If-Match, never row by row.
+- **No setting per area** (owner, 2026-12-05): an area switches with its release. Claims alone have one.
+- **While two areas of one save have not both moved**, the save makes the API's call first and its own writes after it, and says what was not saved; the design of the second area
+  replaces both with one operation.
+- **The API writes the security log** of what it does, as the program words it, and checks the permission; the program only hides what a user cannot do.
+- **Someone else's change is never overwritten:** If-Match on every update; a refusal reloads with a message.
+- **Signals become events.** Another workstation learns of a change from the API's events. Until every area has moved, the API also writes the program's refresh signals, as it does today.
+- **Tables of removed features** get no API: their dead writers are listed and left unreachable or removed, never moved.
+
+## 4. Shared groundwork (F0), first
+
+Every track depends on these, so they are built once:
+
+| Piece | What | Where |
+|---|---|---|
+| F0-1 | **The list of direct writers, held by a test.** Every table the program still writes itself, with its area; a new direct writer of a moved table fails, and the list only gets shorter. It shows the migration's progress | program |
+| F0-2 | **Areas that land switched off**: the area known to the routing, its tests run against the stand-in API, the program unchanged | program |
+| F0-3 | **Generated adapters for plain rows.** The specification's core schemas come from the program's table classes, so the mapping between a row and its API type (dates, colours, enums, empty values), and list, create, update and delete, are generated for each table and tested by one round trip per field | program |
+| F0-4 | **The same on the service:** plain resources served from the catalog by one layer (permission, If-Match, checks, security log, events, refresh signals), with a hook where a table has a rule | service, its own design |
+
+## 5. The areas
+
+Each row is one track: one design, one area feature, one subagent in its own worktree. The order was agreed with the service's session, which builds three areas at a time.
+
+| Wave | Track | Area | Tables, in short | Hard part |
+|---|---|---|---|---|
+| 1 | M-A | **Setup lists** | definitions, sites, ZIP codes, display fields, practice lists, letters, translations, automation, certifications, equipment, HL7 setup, program links, wiki, quick paste, auto notes, chart and mount layouts | many small tables; lists saved whole; credentials stay out of answers |
+| 1 | M-B | **Procedures** | procedures, their notes, group notes, codes, code groups, multi-visit groups, orthodontic cases | completing a procedure touches estimates, recalls, supplies and claims in one save; appointments, chart, treatment plans and the ledger all wait for it |
+| 1 | M-C | **Patients and family** | patients, notes, fields, race, restrictions, guardians, family moves, employers, addresses, referrals, popups | Edit Patient's one OK across many tables; family moves reach the ledger |
+| 2 | M-D | **Appointments and schedule** | appointments, fields, types, rules, views, planned appointments, ASAP, schedules, blockouts, operatories, lab cases | double booking; Set Complete |
+| 2 | M-E | **Treatment plans** | treatment plans, their procedures and attachments | signed and saved plans must not change |
+| 2 | M-F | **Insurance setup and fees** | carriers, plans, subscribers, coverage, benefits, categories, discount plans, fee schedules, fees, blue book, verification | a shared plan changed for one patient; estimates follow each change |
+| 3 | M-G | **Chart and clinical** | problems, allergies, medications, prescriptions, vitals, perio, tooth chart marks, orthodontic chart, EHR, labs, screening, dental school | many small tables; the EHR's measures read them |
+| 3 | M-H | **Images, sheets and forms** | documents, mounts, drawings, devices, sheets, eForms and their layouts, chart letters | files and rows kept together; captured X-rays never lost when the API is away |
+| 3 | M-I | **Tasks, commlog and alerts** | tasks, lists, notes, subscriptions, history, commlog, alerts, staff messages | unread marks and pop-ups at the speed of today's |
+| 4 | M-J | **The ledger** | payments, splits, adjustments, payment plans, deposits, repeating charges, saved cards | income transfer rules; card payments made at the desk stay the program's and are recorded through the API |
+| 4 | M-K | **Security and practice** | users, groups, their permissions, providers, clinics, computers, the security log | late on purpose: a mistake here locks people out |
+| 4 | M-L | **Accounting, time clock and supplies** | accounts, transactions, reconciling, employees, clock events, pay periods, time cards, inventory | pay periods and rounding as today |
+
+`preference` is one table with many owners: each key moves with the area whose behaviour it sets, and what is left moves with M-K. The security log is written by the API for what the API does from the
+first area on.
+
+M-B and M-J replace the specification's rule that billing writes stay in the client until the API has a billing engine: the engine exists since statements, billing charges and claims moved.
+
+## 6. Order
+
+F0 comes first on both sides, with wave 1's inventories beside it, as they only read the program. A wave is an order for the shared parts, not a wait: the next inventories start as soon as
+someone is free, so the service always has the next area ready, and a track starts building once its design is reviewed and what it needs is on `main`. The specification's catalog, `operations.txt`
+and the generated client are changed by one track at a time; the next rebases first. Gates hold the machine-wide lock. Reads come last (section 7).
+
+**Each track's steps:** the inventory of every writer and its exact rule; the specification's changes; the design for the service (in its repository's words); the service
+builds while the program's routing is built against the stand-in API; the step-by-step review; the feature listed; the area switched on in a release.
+
+**Each inventory gives, per table:** every writer, by file and method, and what calls it; whether it saves a row or a whole list; the permission and its date limit; the security log's text; the refresh
+signal (`InvalidType`); the in-use checks on delete and their words; the linked rows; what else it sets off (HL7, a link to another program). **Each design adds:** the operations, one per save; what is
+checked and in what words; what another workstation sees and when; what staff see when the API is away; what stays direct and why; the tests; the questions only the owner can answer.
+
+## 7. Reads
+
+Not designed yet. It needs its own plan, because it is a different problem: windows join many tables, reports run their own SQL, and lists must open as fast as today. What is known:
+
+- the caches (definitions, preferences, codes, providers, fees) are read once and followed by events, so they can go first;
+- the modules' lists need operations that answer one screen in one call;
+- standard reports go to the API's analytics part, or to report operations with today's figures;
+- User Query runs any SQL a user writes, which the API does not take. What becomes of it is the owner's to decide before the database account can go.
+
+## 8. Checks
+
+- F0-1's list, on every run.
+- Per area: every writer has a route; with the area on, any direct database write of its tables fails the test; every field maps both ways; the refusals in the program's words.
+- The service's own tests per area, on a synthetic database, and the program's rule tests run against both where they can.
+- Before an area is switched on: the step-by-step review, and the program against the real service on a scratch database.
+
+## 9. For the owner
+
+None of these stops the designs. Each track's design adds its own.
+
+1. **When the API is away.** As areas move, more of the program waits for the API; at the end all of it does. The rule stays that a moved area is unavailable, not written directly.
+   Two places may need more: X-rays being captured (kept on the computer and filed when it is back, as M-H will design) and the day's schedule (readable from the last copy?).
+2. **User Query**, before reads move.
+3. **Signatures sealed by the API** as M-B, M-E, M-H and M-J move (roadmap, "Remove security by obscurity", item 7): recommended, not decided.

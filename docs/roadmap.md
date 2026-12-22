@@ -91,6 +91,8 @@ password in every request and checks no permissions on the server, so it is neit
   each part edited in its feature's setup ([specs/api-practice-settings.md](specs/api-practice-settings.md);
   [specs/openpms-api-mode.md](specs/openpms-api-mode.md), section 3.10). The rule itself is in CLAUDE.md.
   **Status:** API-SET-1 to API-SET-3 built, released in 0.4 (below).
+- **The full migration** (owner, 2026-12-22: "Start the full API migration"): every area the program still writes itself, in twelve tracks, then its reads
+  ([specs/api-migration.md](specs/api-migration.md)). **Status:** started; no area of it built yet.
 - The Middle Tier server (`OpenPmsDentalServer`) stays ported to .NET 10 and left out of the release.
 - Design: [specs/openpms-api-mode.md](specs/openpms-api-mode.md) (designed; the owner's answers of 2026-11-29 applied), then packages API-0 onward: new features built on the API first (owner, 2026-11-29: "We'll start with new features"), moving existing tables after them.
 

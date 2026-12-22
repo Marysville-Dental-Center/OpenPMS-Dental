@@ -3582,3 +3582,11 @@ After the link to the one page of everything not shown before (G-SCRIBE-FINAL: t
 words, narratives, letters, visit summaries, recorded consultations, playing a dictation from a passage, two additions to voice perio, and the changed windows before and
 after), the owner: "approve gallery". The pictures shown are rows of approved.tsv; the states not shown there are not. The lead's choices listed above were pointed out
 with the page; the owner said nothing about them.
+
+## The full API migration (2026-12-22)
+
+After the answer that not everything on the roadmap was built, and what the move to the OpenPMS API still lacked, the owner: "Start the full API migration. work with the
+api-service-impl session. parallelize work as much as you can". Taken as: every area the program still writes to the database itself, with its reads after it; the plan is
+[api-migration.md](../specs/api-migration.md). It takes the billing writes along, which the decision of 2026-11-28 kept in the client until the API had a billing engine.
+Its order (setup lists, procedures and patients first; the ledger and security last) was agreed between the two sessions, and the
+owner may change it. Building only: nothing is deployed or released by it.
