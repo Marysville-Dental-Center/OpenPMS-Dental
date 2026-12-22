@@ -71,13 +71,32 @@ namespace DictationTests {
 		}
 
 		[TestMethod]
-		public void UsbDevice_WithoutARealSerial_IsKnownByItsNameOnly() {
+		public void UsbDevice_WithoutARealSerial_IsKnownByItsModel() {
 			foreach(string serial in new[] { "5&1A2B3C4D&0&3","000000000000","0123456789ABCDEF","123456789","1","A B C D" }) {
-				AssertKey("name:Microphone (Sample USB)",false,"Microphone (2- Sample USB)","Microphone (2- Sample USB)",
+				AssertKey("name:1111:2222:Microphone (Sample USB)",false,"Microphone (2- Sample USB)","Microphone (2- Sample USB)",
 					Node(@"USB\VID_1111&PID_2222&MI_00\7&1A2B3C4D&0&0000"),
 					Node(@"USB\VID_1111&PID_2222\"+serial),
 					Node(@"USB\VID_3333&PID_4444\HUB-48151623"));//the hub it is plugged into
 			}
+		}
+
+		[TestMethod]
+		public void DevicesOfOneName_ButOfDifferentModels_AreToldApart() {
+			AssertKey("name:1111:2222:USB Keyboard",false,"USB Keyboard","",
+				Node(@"HID\VID_1111&PID_2222&MI_00\8&1A2B3C&0&0000","HID Keyboard Device"),
+				Node(@"USB\VID_1111&PID_2222&MI_00\7&1A2B3C&0&0000"),
+				Node(@"USB\VID_1111&PID_2222\5&1A2B3C&0&1","","USB Keyboard"));
+			AssertKey("name:aaaa:bbbb:USB Keyboard",false,"USB Keyboard","",Node(@"USB\VID_AAAA&PID_BBBB\5&1A2B3C&0&2","","USB Keyboard"),
+				Node(@"USB\VID_3333&PID_4444\HUB-48151623"));
+			//Bluetooth without a usable address, both of its forms; the radio's model is never taken.
+			AssertKey("name:aaaa:bbbb:Sample Remote",false,"Sample Remote","",
+				Node(@"BTHENUM\{00001124-0000-1000-8000-00805F9B34FB}_VID&0002AAAA_PID&BBBB\8&1A2B3C&0&000000000000_C00000000","Sample Remote"),
+				Node(@"USB\VID_1111&PID_2222\A1B2C3D4"));
+			AssertKey("name:aaaa:bbbb:Sample Remote",false,"Sample Remote","",
+				Node(@"HID\{00001812-0000-1000-8000-00805F9B34FB}_DEV_VID&02AAAA_PID&BBBB_REV&0001_000000000000&COL01\9&1&0&0000","Sample Remote"));
+			//A vendor no maker has.
+			AssertKey("name:Sample Mic",false,"Sample Mic","Sample Mic",
+				Node(@"BTHENUM\{0000111E-0000-1000-8000-00805F9B34FB}_VID&00010000_PID&0001\7&1A2B3C4&0&000000000000_C00000000"));
 		}
 
 		[TestMethod]
@@ -88,8 +107,10 @@ namespace DictationTests {
 
 		[TestMethod]
 		public void ADeviceWithNothingOfItsOwn_HasNoKey_NorItsHubsName() {
+			AssertKey("name:1111:2222:Unknown device",false,"Unknown device","",Node(@"USB\VID_1111&PID_2222\5&1A2B&0&1"),
+				Node(@"USB\VID_3333&PID_4444\AB12","A hub"));
 			Assert.IsNull(DictationDeviceKey.Get(new DictationDeviceNode[0],""));
-			Assert.IsNull(DictationDeviceKey.Get(new[] { Node(@"HID\X\1"),Node(@"USB\VID_1111&PID_2222\5&1A2B&0&1"),Node(@"USB\VID_3333&PID_4444\AB12","A hub") },""));
+			Assert.IsNull(DictationDeviceKey.Get(new[] { Node(@"HID\X\1"),Node(@"ACPI\X\1","A bus") },""));
 			AssertKey("usb:1111:2222:ab12",true,"Unknown device","",Node(@"USB\VID_1111&PID_2222\AB12"),Node(@"USB\ROOT_HUB30\1","A hub"));
 		}
 
@@ -108,7 +129,8 @@ namespace DictationTests {
 			Assert.IsFalse(dictationDeviceKey.IsKeyUnique);
 			Assert.IsTrue(dictationDeviceKey.Name.StartsWith("Mic evil xxx",StringComparison.Ordinal),dictationDeviceKey.Name);
 			Assert.AreEqual(DictationDeviceKey.NameLengthMax,dictationDeviceKey.Name.Length);
-			Assert.IsTrue(dictationDeviceKey.Key.Length<=DictationDeviceKey.KeyLengthMax);
+			Assert.AreEqual(DictationDeviceKey.KeyLengthMax,dictationDeviceKey.Key.Length);
+			Assert.IsTrue(dictationDeviceKey.Key.StartsWith("name:1111:2222:Mic evil xxx",StringComparison.Ordinal),dictationDeviceKey.Key);
 			foreach(string id in new[] { "",@"USB\",@"BTH",new string('_',200000),"BTH"+string.Concat(Enumerable.Repeat("_00112233445",20000)) }) {
 				Assert.IsNull(DictationDeviceKey.Get(new[] { Node(id,"\u0007") },""));
 			}

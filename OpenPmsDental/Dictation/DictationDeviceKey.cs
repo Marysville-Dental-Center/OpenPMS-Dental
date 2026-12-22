@@ -1,5 +1,5 @@
 // SCRIBE-1b (docs/specs/scribe-1-dictation.md, section 7; docs/port-notes/SCRIBE-1b.md): how a microphone or a button device is known again on every
-// computer: by its Bluetooth address, else by its own USB serial number, else only by its name. Read from what Windows keeps of the device and the
+// computer: by its Bluetooth address, else by its own USB serial number, else only by its model: vendor, product and name. Read from what Windows keeps of the device and the
 // devices it hangs on. Every text here comes from a device: it is bounded and cleaned before it is used.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
@@ -37,11 +37,15 @@ namespace OpenPmsDental {
 		private static readonly Regex _regexBluetooth=new Regex(@"^BTH.*(?:[_&])([0-9A-F]{12})(?:_|\\|$)",
 			RegexOptions.IgnoreCase|RegexOptions.CultureInvariant,_timeSpanRegex);
 		private static readonly Regex _regexAddress=new Regex(@"^[0-9A-F]{12}$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant,_timeSpanRegex);
+		///<summary>The vendor and product in an ID of either kind: "USB\VID_1111&amp;PID_2222", "BTHENUM\{...}_VID&amp;00021111_PID&amp;2222",
+		///"BTHLEDEVICE\{...}_DEV_VID&amp;021111_PID&amp;2222" (Bluetooth puts before the vendor who gave out its number).</summary>
+		private static readonly Regex _regexModel=new Regex(@"[\\_]VID[_&](?:[0-9A-F]{2}|[0-9A-F]{4})?([0-9A-F]{4})[&_]PID[_&]([0-9A-F]{4})(?![0-9A-F])",
+			RegexOptions.IgnoreCase|RegexOptions.CultureInvariant,_timeSpanRegex);
 		///<summary>Windows numbers a second device of one model, "Microphone (2- USB Audio)", and differently on each computer.</summary>
 		private static readonly Regex _regexCounter=new Regex(@"(^|\()\d{1,3}- ",RegexOptions.CultureInvariant,_timeSpanRegex);
 
 		public string Key { get; }
-		///<summary>False when the key is only a name, which every device of the model shares.</summary>
+		///<summary>False when the key is only the model, which every device of it shares.</summary>
 		public bool IsKeyUnique { get; }
 		public string Name { get; }
 
@@ -53,10 +57,11 @@ namespace OpenPmsDental {
 
 		///<summary>listNodes: the device, then what it hangs on, upwards. name: what Windows calls the device, or "" to take the device's own.
 		///funcGetBluetoothName: the name a Bluetooth device was paired under, by its address. Null when nothing tells the device from any other: it has
-		///no address, no serial number and no name.</summary>
+		///no address, no serial number, no vendor and product, and no name.</summary>
 		public static DictationDeviceKey? Get(IReadOnlyList<DictationDeviceNode> listNodes,string name,Func<string,string>? funcGetBluetoothName=null) {
 			name=Clean(name,NameLengthMax);
 			bool isBluetooth=false;
+			string model="";
 			for(int i=0;i<listNodes.Count;i++) {
 				DictationDeviceNode dictationDeviceNode=listNodes[i];
 				string address=GetBluetoothAddress(dictationDeviceNode);
@@ -67,11 +72,12 @@ namespace OpenPmsDental {
 				}
 				isBluetooth|=dictationDeviceNode.InstanceId.StartsWith("BTH",StringComparison.OrdinalIgnoreCase);
 				Match match=_regexUsb.Match(dictationDeviceNode.InstanceId);
+				if(match.Success && isBluetooth) {
+					break;//the computer's own Bluetooth radio
+				}
+				model=model!="" ? model : GetModel(dictationDeviceNode.InstanceId);
 				if(!match.Success) {
 					continue;
-				}
-				if(isBluetooth) {
-					break;//the computer's own Bluetooth radio
 				}
 				if(match.Groups[3].Value.StartsWith("&MI_",StringComparison.OrdinalIgnoreCase)) {
 					continue;//one function of the device; the device itself is next
@@ -88,9 +94,23 @@ namespace OpenPmsDental {
 			}
 			name=name!="" ? name : GetName(listNodes.Take(1));
 			if(name=="") {
-				return null;
+				if(model=="") {
+					return null;
+				}
+				name=NameUnknown;
 			}
-			return new DictationDeviceKey(PrefixName+Clean(_regexCounter.Replace(name,"$1"),KeyLengthMax-PrefixName.Length),false,name);
+			//With the vendor and product, so that another maker's device of the same name ("USB Keyboard") is not taken for this one.
+			string prefix=PrefixName+model;
+			return new DictationDeviceKey(prefix+Clean(_regexCounter.Replace(name,"$1"),KeyLengthMax-prefix.Length),false,name);
+		}
+
+		///<summary>"1111:2222:", lower case, or "" when the ID has no vendor and product, or none real.</summary>
+		private static string GetModel(string instanceId) {
+			Match match=_regexModel.Match(instanceId);
+			if(!match.Success || match.Groups[1].Value=="0000") {
+				return "";
+			}
+			return (match.Groups[1].Value+":"+match.Groups[2].Value+":").ToLowerInvariant();
 		}
 
 		///<summary>The address, 12 lower-case digits, or "" for none, or one no device has.</summary>

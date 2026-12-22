@@ -68,12 +68,14 @@ From 44.1 kHz the figures are the same within a few dB, except that `WdlResampli
   joint are faded so that it does not click.
 - **A microphone that gives nothing for 5 seconds** has gone, also when Windows does not say so: an open microphone gives silence too.
 - **A full disk:** `WriteFailed`, and the file is made whole with what did reach the disk.
-- **Device keys,** at most 100 characters: `bt:` and the address; `usb:` with vendor, product and serial number, lower case; `name:` and the
-  name (`IsKeyUnique` false). Windows' own made-up ID of a USB device (it has `&` in it, and changes with the socket) and the fillers some
-  makers leave (all one digit, `0123456789ABCDEF`) are no serial number. The number Windows puts before the second device of a model
+- **Device keys,** at most 100 characters: `bt:` and the address; `usb:` with vendor, product and serial number, lower case; `name:`, vendor
+  and product, and the name (`IsKeyUnique` false). Windows' own made-up ID of a USB device (it has `&` in it, and changes
+  with the socket) and the fillers some makers leave (all one digit, `0123456789ABCDEF`) are no serial number. The number Windows puts before the second device of a model
   ("Microphone (2- ...)") differs between computers and is left out of the key. The search upwards ends at the device: a hub's or the
   Bluetooth radio's number is never taken for the device's.
-- **A button device without address, serial number and name** is not listened to: its key would fit any other.
+- **A device known only by its model** (no address, no serial number of its own) has the vendor and product number in its key when Windows
+  gives them, `name:1111:2222:USB Keyboard`: another maker's keyboard of the same name is then not listened to in its place. Two devices of
+  the same model still share a key. A button device with none of all these is not listened to: its key would fit any other.
 - **Buttons are not a key logger.** Windows sends the listening window every key of every keyboard. The class reads the header of each
   message (which device), and the key only of a device that was asked for. No key is logged. In Setup, when every device is asked for, only
   the last press is kept, to tell its repeats.
