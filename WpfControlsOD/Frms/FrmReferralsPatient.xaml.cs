@@ -26,6 +26,13 @@ namespace OpenPmsDental {
 		public long RefAttachNum;
 		///<summary>This number is normally zero.  If form is opened by double clicking a summary of care event then this will be filled with the current FKey of that measure event.</summary>
 		public long DefaultRefAttachNum;
+		///<summary>SCRIBE-6: the note of a new "referred to" that the window opens with, in its own window until that is saved; "" for none. ReferralNumNew: the source it is to, 0 when the
+		///user is to choose it first. ProvNumNew: who refers, 0 for the program's own choice.</summary>
+		public string NoteNew="";
+		public long ReferralNumNew;
+		public long ProvNumNew;
+		///<summary>The new one once it was saved, 0 when it was not.</summary>
+		public long RefAttachNumNew;
 
 		///<summary></summary>
 		public FrmReferralsPatient()
@@ -59,6 +66,9 @@ namespace OpenPmsDental {
 				gridMain.SetSelected(0,true);
 			}
 			Plugins.HookAddCode(this,"FormReferralsPatient.Load_end");
+			if(NoteNew!="") {
+				Dispatcher.BeginInvoke(new Action(AddToDictated));//once this window is there
+			}
 		}
 
 		private void LinkLabel_LinkClicked(object sender,EventArgs e) {
@@ -275,26 +285,7 @@ namespace OpenPmsDental {
 			if(frmReferralSelect.IsDialogCancel) {
 				return;
 			}
-			RefAttach refattach=new RefAttach();
-			refattach.ReferralNum=frmReferralSelect.ReferralSelected.ReferralNum;
-			refattach.PatNum=PatNum;
-			refattach.RefType=ReferralType.RefTo;
-			refattach.RefDate=DateTime.Today;
-			refattach.IsTransitionOfCare=frmReferralSelect.ReferralSelected.IsDoctor;
-			refattach.ItemOrder=_listRefAttaches.Select(x=>x.ItemOrder+1).OrderByDescending(x=>x).FirstOrDefault();//Max+1 or 0
-			refattach.ProcNum=ProcNum;
-			//We want to help EHR users meet their measures.  Therefore, we are going to make an educated guess as to who is making this referral.
-			//We are doing this for non-EHR users as well because we think it might be nice automation.
-			long provNumLastAppt=Appointments.GetProvNumFromLastApptForPat(PatNum);
-			if(Security.CurUser.ProvNum!=0) {
-				refattach.ProvNum=Security.CurUser.ProvNum;
-			}
-			else if(provNumLastAppt!=0) {
-				refattach.ProvNum=provNumLastAppt;
-			}
-			else {
-				refattach.ProvNum=Patients.GetProvNum(PatNum);
-			}
+			RefAttach refattach=MakeReferredTo(frmReferralSelect.ReferralSelected);
 			RefAttaches.Insert(refattach);
 			SecurityLogs.MakeLogEntry(EnumPermType.RefAttachAdd,PatNum,"Referred To "+Referrals.GetNameFL(refattach.ReferralNum));
 			if(PrefC.GetBool(PrefName.AutomaticSummaryOfCareWebmail)) {
@@ -318,6 +309,69 @@ namespace OpenPmsDental {
 				}
 			}
 			gridMain.SetSelected(index,true);
+		}
+
+		///<summary>A new "referred to" as Refer To makes it, not saved.</summary>
+		private RefAttach MakeReferredTo(Referral referral) {
+			RefAttach refattach=new RefAttach();
+			refattach.ReferralNum=referral.ReferralNum;
+			refattach.PatNum=PatNum;
+			refattach.RefType=ReferralType.RefTo;
+			refattach.RefDate=DateTime.Today;
+			refattach.IsTransitionOfCare=referral.IsDoctor;
+			refattach.ItemOrder=_listRefAttaches.Select(x=>x.ItemOrder+1).OrderByDescending(x=>x).FirstOrDefault();//Max+1 or 0
+			refattach.ProcNum=ProcNum;
+			//We want to help EHR users meet their measures.  Therefore, we are going to make an educated guess as to who is making this referral.
+			//We are doing this for non-EHR users as well because we think it might be nice automation.
+			long provNumLastAppt=Appointments.GetProvNumFromLastApptForPat(PatNum);
+			if(Security.CurUser.ProvNum!=0) {
+				refattach.ProvNum=Security.CurUser.ProvNum;
+			}
+			else if(provNumLastAppt!=0) {
+				refattach.ProvNum=provNumLastAppt;
+			}
+			else {
+				refattach.ProvNum=Patients.GetProvNum(PatNum);
+			}
+			return refattach;
+		}
+
+		///<summary>SCRIBE-6: the "referred to" that was dictated, in Edit Referral Attachment with its note: what is there is saved by that window's Save, and logged as Refer To logs
+		///it.</summary>
+		private void AddToDictated() {
+			if(!Security.IsAuthorized(EnumPermType.RefAttachAdd)) {
+				return;
+			}
+			Referral referral=Referrals.GetFirstOrDefault(x => x.ReferralNum==ReferralNumNew && !x.IsHidden);
+			if(referral==null) {//no name was said, or it can mean two
+				FrmReferralSelect frmReferralSelect=new FrmReferralSelect();
+				frmReferralSelect.IsSelectionMode=true;
+				frmReferralSelect.ShowDialog();
+				if(frmReferralSelect.IsDialogCancel) {
+					return;
+				}
+				referral=frmReferralSelect.ReferralSelected;
+			}
+			RefAttach refattach=MakeReferredTo(referral);
+			refattach.Note=NoteNew;
+			if(ProvNumNew!=0) {
+				refattach.ProvNum=ProvNumNew;
+			}
+			FrmRefAttachEdit frmRefAttachEdit=new FrmRefAttachEdit();
+			frmRefAttachEdit.IsNew=true;
+			frmRefAttachEdit.RefAttachCur=refattach;
+			frmRefAttachEdit.ShowDialog();
+			FillGrid();
+			int index=_listRefAttaches.FindIndex(x => x.RefAttachNum==refattach.RefAttachNum);
+			if(!frmRefAttachEdit.IsDialogOK || refattach.RefAttachNum==0 || index==-1) {
+				return;//cancelled, or detached in its window
+			}
+			RefAttachNumNew=refattach.RefAttachNum;
+			SecurityLogs.MakeLogEntry(EnumPermType.RefAttachAdd,PatNum,"Referred To "+Referrals.GetNameFL(refattach.ReferralNum));
+			gridMain.SetSelected(index,true);
+			if(PrefC.GetBool(PrefName.AutomaticSummaryOfCareWebmail) && refattach.RefType==ReferralType.RefTo && refattach.IsTransitionOfCare) {//as Refer To does after that window
+				sendSummaryOfCare(Referrals.GetReferral(refattach.ReferralNum)??referral,refattach.RefAttachNum);
+			}
 		}
 
 		private void butAddCustom_Click(object sender,EventArgs e) {

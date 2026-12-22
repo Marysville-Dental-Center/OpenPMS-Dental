@@ -13,6 +13,8 @@ namespace OpenPmsDental {
 	public partial class FormTaskListSelect : FormODBase {
 		private TaskObjectType _taskObjectType;
 		public List<long> ListSelectedLists=new List<long>();
+		///<summary>SCRIBE-6: the list selected when the window opens, 0 for the first one.</summary>
+		public long TaskListNumOffered;
 		private List<TaskList> _listTaskListsUnfiltered;
 		private List<TaskList> _listTaskListsAll;
 		///<summary>Can be null. The inbox of the current users. Used in order to add a shortcut to send to at top of list.</summary>
@@ -118,7 +120,7 @@ namespace OpenPmsDental {
 			gridMain.ListGridRows.AddRange(listTaskLists.Select(x => new GridRow(x.Descript,x.TagOD?.ToString()??"") { Tag=x }));
 			gridMain.EndUpdate();
 			if(gridMain.ListGridRows.Count!=0) {
-				gridMain.SetSelected(0);
+				gridMain.SetSelected(Math.Max(0,gridMain.ListGridRows.FindIndex(x => TaskListNumOffered!=0 && ((TaskList)x.Tag).TaskListNum==TaskListNumOffered)));
 			}
 		}
 

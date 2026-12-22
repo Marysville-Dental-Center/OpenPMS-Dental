@@ -218,7 +218,7 @@ namespace OpenPmsDental {
 		///<summary>The lab case beside the program (one per lab case). A new lab case (inserted by the caller, as today) is deleted when it is
 		///closed without saving, as before. actionClosed runs after it closed (the module refreshes, as after the blocking window).</summary>
 		public static void ShowLabCase(PatientWindows patientWindows,Form? formMain,LabCase labCase,bool isNew,Action actionClosed,
-			List<long>? listProcCodeNums=null)
+			List<long>? listProcCodeNums=null,Action<FormLabCaseEdit>? actionPrepare=null)
 		{
 			if(patientWindows.TryBringForward(KIND_LAB_CASE,labCase.LabCaseNum)) {
 				return;
@@ -230,6 +230,7 @@ namespace OpenPmsDental {
 			if(listProcCodeNums!=null) {
 				formLabCaseEdit.ListProcCodeNums=listProcCodeNums;
 			}
+			actionPrepare?.Invoke(formLabCaseEdit);//SCRIBE-6: what it opens with
 			formLabCaseEdit.FormClosed+=(sender,e) => actionClosed();
 			PatientWindowOfForm.Show(patientWindows,formMain,new PatientWindowOfForm(formLabCaseEdit,labCase.PatNum,KIND_LAB_CASE,labCase.LabCaseNum,
 				Lan.g(nameof(FormLabCaseEdit),"the lab case"),patient?.GetNameLF()??"",

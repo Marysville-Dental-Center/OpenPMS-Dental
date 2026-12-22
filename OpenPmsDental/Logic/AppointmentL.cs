@@ -414,7 +414,11 @@ namespace OpenPmsDental{
 
 		///<summary></summary>
 		///<param name="isOpenAtScheduling">SREL-1: the window opens at the planned appointment's Scheduling tab (Treatment Plan's Plan + Release).</param>
-		public static PlannedApptStatus CreatePlannedAppt(Patient patient,int itemOrder,List<long> listPreSelectedProcNums=null,bool isOpenAtScheduling=false) {
+		///<param name="actionPrepare">SCRIBE-6: gives the window what a dictated appointment opens with, before it is shown.</param>
+		///<param name="funcShow">SCRIBE-6: shows the window; null for ShowDialog.</param>
+		public static PlannedApptStatus CreatePlannedAppt(Patient patient,int itemOrder,List<long> listPreSelectedProcNums=null,bool isOpenAtScheduling=false,
+			Action<FormApptEdit,Appointment> actionPrepare=null,Func<Form,DialogResult> funcShow=null)
+		{
 			if(patient==null) {
 				MsgBox.Show("Appointments","Error creating planned appointment.  No patient is currently selected.");
 				return PlannedApptStatus.Failure;
@@ -451,8 +455,9 @@ namespace OpenPmsDental{
 			using FormApptEdit formApptEdit=new FormApptEdit(appointment.AptNum,listProcNumsPreSelected:listPreSelectedProcNums);
 			formApptEdit.IsNew=true;
 			formApptEdit.IsOpenAtScheduling=isOpenAtScheduling;
-			formApptEdit.ShowDialog();
-			if(formApptEdit.DialogResult!=DialogResult.OK){
+			actionPrepare?.Invoke(formApptEdit,appointment);
+			DialogResult dialogResult=funcShow==null ? formApptEdit.ShowDialog() : funcShow(formApptEdit);
+			if(dialogResult!=DialogResult.OK){
 				return PlannedApptStatus.FillGridNeeded;
 			}
 			//Only set the appointment hygienist to this patient's secondary provider if one was not manually set within the edit window.

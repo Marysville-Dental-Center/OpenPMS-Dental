@@ -76,6 +76,9 @@ namespace OpenPmsDental{
 		private List<long> _listProcNumsAttachedStart=new List<long>();
 		///<summary>All ProcNums intended to be selected on load, but without altering any procedure properties.</summary>
 		private List<long> _listProcNumsPreSelected;
+		///<summary>SCRIBE-6: the note and the provider a new appointment was dictated with; they are in this window's fields only, until it is saved. "" and 0 for none.</summary>
+		public string NoteDictated="";
+		public long ProvNumDictated;
 		///<summary>The data necessary to load the form.</summary>
 		private ApptEdit.LoadData _loadData;
 		private Patient _patient;
@@ -311,14 +314,14 @@ namespace OpenPmsDental{
 			comboConfirmed.Items.AddDefs(Defs.GetDefsForCategory(DefCat.ApptConfirmed,isShort: true));
 			comboConfirmed.SetSelectedDefNum(_appointment.Confirmed);
 			checkTimeLocked.Checked=_appointment.TimeLocked;
-			textNote.Text=_appointment.Note;
+			textNote.Text=NoteDictated!="" ? NoteDictated : _appointment.Note;
 			_listDefsApptProcsQuickAdd=Defs.GetDefsForCategory(DefCat.ApptProcsQuickAdd,isShort: true);
 			for(int i = 0;i<_listDefsApptProcsQuickAdd.Count;i++) {
 				listQuickAdd.Items.Add(_listDefsApptProcsQuickAdd[i].ItemName);
 			}
 			comboClinic.ClinicNumSelected=_appointment.ClinicNum;
 			FillCombosProv();
-			comboProv.SetSelectedProvNum(_appointment.ProvNum);
+			comboProv.SetSelectedProvNum(ProvNumDictated!=0 ? ProvNumDictated : _appointment.ProvNum);
 			comboProvHyg.SetSelectedProvNum(_appointment.ProvHyg);//ok if 0
 			checkIsHygiene.Checked=_appointment.IsHygiene;
 			//Fill comboAssistant with employees and none option
