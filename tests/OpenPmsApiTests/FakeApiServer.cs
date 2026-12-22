@@ -146,6 +146,8 @@ namespace OpenPmsApi.Tests {
 		public FakeProcedureAttachmentsApi? ProcedureAttachments { get; set; }
 		///<summary>CLAIMS-MOVE: the claims area this server serves (listed with ClaimsArea), or null (none).</summary>
 		public FakeClaimsApi? Claims { get; set; }
+		///<summary>SCRIBE-1: the speech part (dictation jobs, the transcription computer, the devices) this server serves, or null (none).</summary>
+		public FakeSpeechApi? Speech { get; set; }
 
 		public FakeApiServer(X509Certificate2 x509Certificate2Server,X509Certificate2 x509Certificate2Ca) {
 			_x509Certificate2Ca=x509Certificate2Ca;
@@ -353,11 +355,16 @@ namespace OpenPmsApi.Tests {
 				if(Claims!=null) {
 					systemCapabilities.Parts.Add(FakeClaimsApi.MakePart());
 				}
+				Speech?.AddToCapabilities(systemCapabilities);
 				return Json(200,systemCapabilities);
 			}
 			//API-SET-1: the settings catalog and the speech review assistants (FakeSettingsApi).
 			if(path.StartsWith("/settings/",StringComparison.Ordinal) || path=="/speech/reviewassistants") {
 				return Settings.Answer(recordedRequest,method,path,GetUserNumOfSession(sessionNum));
+			}
+			//SCRIBE-1: the rest of the speech part, when a test gave the server it (FakeSpeechApi).
+			if(Speech!=null && path.StartsWith("/speech/",StringComparison.Ordinal)) {
+				return Speech.Answer(recordedRequest,method,path,GetUserNumOfSession(sessionNum));
 			}
 			//API-SET-2: the forms due rules (FakeFormsRulesApi).
 			if(path.StartsWith("/forms/rules",StringComparison.Ordinal)) {

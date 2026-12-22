@@ -1,0 +1,169 @@
+// SCRIBE-1 (docs/specs/scribe-1-dictation.md, section 9): the speech part's operations through one session: the dictation jobs (listSpeechJobs,
+// createSpeechJob, getSpeechJob, retrySpeechJob, acceptSpeechJob, discardSpeechJob), the transcription computer (getSpeechTranscriber, getSpeechQueue)
+// and the providers' microphones and buttons (listSpeechDevices, setSpeechDevices). The settings are the catalog's (ApiSettingsClient, part Speech).
+// Synchronous: the windows call it on a background thread. A job's transcript and prompt are answer data: nothing here logs them (ApiLog names
+// operations, statuses and codes only) and no message carries them.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+
+namespace OpenPmsDentalBusiness.Api.Speech {
+	///<summary>A job's State, as the specification names them. A value this build does not know is shown as waiting.</summary>
+	public static class SpeechJobStates {
+		public const string Waiting="Waiting";
+		public const string Transcribing="Transcribing";
+		public const string Ready="Ready";
+		public const string Failed="Failed";
+		public const string Accepted="Accepted";
+		public const string Discarded="Discarded";
+		public const string Expired="Expired";
+
+		///<summary>Accepted, thrown away or expired: its text is gone.</summary>
+		public static bool IsClosed(string state) {
+			return state==Accepted || state==Discarded || state==Expired;
+		}
+	}
+
+	///<summary>The speech operations for one signed-in session. Throws ApiException.</summary>
+	public sealed class SpeechClient {
+		public const string ResourceJobs="/speech/jobs";
+		public const string ResourceDevices="/speech/devices";
+		public const string ResourceTranscriber="/speech/transcriber";
+		public const string FeatureSpeakingProvider="SpeakingProvider";
+		public const string FeatureTranscriberState="TranscriberState";
+		public const string EventsJobs="speech.job.*";
+		public const string EventTranscriber="speech.transcriber.changed";
+		public const string EventDevices="speech.devices.updated";
+		public const string EventSettings="speech.settings.updated";
+		public const string CodeAudioNameTaken="audio_name_taken";
+		public const string CodeIdempotencyMismatch="idempotency_mismatch";
+		public const string CodeWrongState="wrong_state";
+		public const string KindNote="Note";
+		public const int PageSize=100;
+		///<summary>The most jobs read; a longer list is cut.</summary>
+		public const int MaxJobs=500;
+		///<summary>A 412 on the list of devices, in staff words.</summary>
+		public const string MessageDevicesChanged="The providers' devices were changed on another computer. The list is read again to show the change; then "
+			+"make yours again.";
+		///<summary>What dictation cannot do without: the six job operations.</summary>
+		public static IReadOnlyList<string> OperationIdsJobs { get; }=Array.AsReadOnly(new[] { ApiOperations.ListSpeechJobs.OperationId,
+			ApiOperations.CreateSpeechJob.OperationId,ApiOperations.GetSpeechJob.OperationId,ApiOperations.RetrySpeechJob.OperationId,
+			ApiOperations.AcceptSpeechJob.OperationId,ApiOperations.DiscardSpeechJob.OperationId });
+		private readonly Func<ApiSession> _funcSession;
+
+		///<summary>funcSession: ApiConnection.GetSession in the program, a test's session in the tests.</summary>
+		public SpeechClient(Func<ApiSession> funcSession) {
+			_funcSession=funcSession;
+		}
+
+		#region Jobs
+		///<summary>The jobs the user may see (their own, those of the provider they are, and those they review), newest first, at most MaxJobs. states:
+		///only these; null for the open ones (Waiting, Transcribing, Ready, Failed). No transcripts (GetJob has them). isBackground: not asked by the user.
+		///</summary>
+		public List<SpeechJob> ListJobs(IReadOnlyCollection<string>? states=null,bool isBackground=false) {
+			List<SpeechJob> listJobs=new List<SpeechJob>();
+			for(int offset=0;offset<MaxJobs;offset+=PageSize) {
+				List<KeyValuePair<string,string>> listQuery=new List<KeyValuePair<string,string>> {
+					new KeyValuePair<string,string>("Offset",offset.ToString(CultureInfo.InvariantCulture)),
+					new KeyValuePair<string,string>("Limit",PageSize.ToString(CultureInfo.InvariantCulture)),
+				};
+				if(states!=null && states.Count>0) {
+					listQuery.Add(new KeyValuePair<string,string>("State",string.Join(",",states)));
+				}
+				SpeechJobList speechJobList=_funcSession().Send<SpeechJobList>(
+					new ApiCall(ApiOperations.ListSpeechJobs) { Query=listQuery,IsBackground=isBackground }).Value!;
+				listJobs.AddRange(speechJobList.Items.Where(x => x!=null));
+				if(speechJobList.Items.Count<PageSize || string.IsNullOrEmpty(speechJobList.Next)) {
+					break;
+				}
+			}
+			return listJobs.GroupBy(x => x.JobNum).Select(x => x.First()).Take(MaxJobs).ToList();
+		}
+
+		///<summary>One job with its transcript. A job the user may not see, or no longer there, is a 404.</summary>
+		public SpeechJob GetJob(long jobNum,bool isBackground=false) {
+			return _funcSession().Send<SpeechJob>(new ApiCall(ApiOperations.GetSpeechJob) { PathValues=Path(jobNum),IsBackground=isBackground }).Value!;
+		}
+
+		///<summary>Sends a recording already in the dictation folder. idempotencyKey: one per recording, so a retry replays the first answer.</summary>
+		public SpeechJob CreateJob(SpeechJobCreate speechJobCreate,string idempotencyKey) {
+			return _funcSession().Send<SpeechJob>(new ApiCall(ApiOperations.CreateSpeechJob) { Body=speechJobCreate,IdempotencyKey=idempotencyKey }).Value!;
+		}
+
+		///<summary>Sends a Failed job for transcription again.</summary>
+		public SpeechJob RetryJob(long jobNum) {
+			return _funcSession().Send<SpeechJob>(new ApiCall(ApiOperations.RetrySpeechJob) { PathValues=Path(jobNum) }).Value!;
+		}
+
+		///<summary>Closes a reviewed job whose text was saved: its text and recording are deleted. A job already closed, or gone, counts as done.</summary>
+		public void AcceptJob(long jobNum) {
+			SendClosing(new ApiCall(ApiOperations.AcceptSpeechJob) { PathValues=Path(jobNum),Body=new SpeechAccept() });
+		}
+
+		///<summary>Throws an open job away with its recording. A job already closed, or gone, counts as done.</summary>
+		public void DiscardJob(long jobNum) {
+			SendClosing(new ApiCall(ApiOperations.DiscardSpeechJob) { PathValues=Path(jobNum) });
+		}
+
+		private void SendClosing(ApiCall apiCall) {
+			try {
+				_funcSession().Send<SpeechJob>(apiCall);
+			}
+			catch(ApiException ex) when(ex.Status==404 || (ex.Status==409 && ex.Code==CodeWrongState)) {
+				//Closed or deleted meanwhile (another computer, its days over, or this call's first answer lost): nothing is left to do. A job that is open
+				//but not Ready cannot be accepted either; it is only accepted here after its text was read, which needs Ready.
+				ApiLog.Write("Speech job "+apiCall.PathValues!["JobNum"].ToString(CultureInfo.InvariantCulture)+" was already closed ("+ex.ToLogLine()+")");
+			}
+		}
+
+		private static Dictionary<string,long> Path(long jobNum) {
+			return new Dictionary<string,long> { { "JobNum",jobNum } };
+		}
+		#endregion Jobs
+
+		#region The transcription computer
+		public SpeechTranscriber GetTranscriber(bool isBackground=false) {
+			return _funcSession().Send<SpeechTranscriber>(new ApiCall(ApiOperations.GetSpeechTranscriber) { IsBackground=isBackground }).Value!;
+		}
+
+		///<summary>The counts of the queue (Items and AudioToDelete are empty for staff).</summary>
+		public SpeechQueue GetQueue(bool isBackground=false) {
+			return _funcSession().Send<SpeechQueue>(new ApiCall(ApiOperations.GetSpeechQueue) { IsBackground=isBackground }).Value!;
+		}
+		#endregion The transcription computer
+
+		#region Providers' devices
+		///<summary>Every device the practice has assigned, with the list's ETag for SetDevices.</summary>
+		public List<SpeechDevice> ListDevices(out string eTag,bool isBackground=false) {
+			ApiResponse<SpeechDeviceList> apiResponse=_funcSession().Send<SpeechDeviceList>(
+				new ApiCall(ApiOperations.ListSpeechDevices) { IsBackground=isBackground });
+			eTag=apiResponse.ETag;
+			return apiResponse.Value!.Items.Where(x => x!=null).ToList();
+		}
+
+		///<summary>Replaces the whole list with eTag as read (a 412 says MessageDevicesChanged). Returns it as saved, with its new ETag. Throws
+		///ArgumentException when the list does not pass DictationDevices.GetListProblem.</summary>
+		public List<SpeechDevice> SetDevices(List<SpeechDevice> listDevices,string eTag,out string eTagNew) {
+			string problem=DictationDevices.GetListProblem(listDevices);
+			if(problem!="") {
+				throw new ArgumentException(problem,nameof(listDevices));
+			}
+			if(string.IsNullOrEmpty(eTag)) {
+				throw ApiPreconditionFailedException.WithMessage(ApiOperations.SetSpeechDevices.OperationId,"not_read","",MessageDevicesChanged);
+			}
+			try {
+				ApiResponse<SpeechDeviceList> apiResponse=_funcSession().Send<SpeechDeviceList>(new ApiCall(ApiOperations.SetSpeechDevices) {
+					Body=new SpeechDevicesUpdate { Items=listDevices },IfMatch=eTag });
+				eTagNew=apiResponse.ETag;
+				return apiResponse.Value!.Items.Where(x => x!=null).ToList();
+			}
+			catch(ApiPreconditionFailedException ex) {
+				throw ApiPreconditionFailedException.WithMessage(ex.OperationId,ex.Code,ex.RequestId,MessageDevicesChanged);
+			}
+		}
+		#endregion Providers' devices
+	}
+}

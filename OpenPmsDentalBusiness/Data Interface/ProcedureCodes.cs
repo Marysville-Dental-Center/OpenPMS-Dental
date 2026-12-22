@@ -306,6 +306,24 @@ namespace OpenPmsDentalBusiness{
 			return _procedureCodeCache.GetWhereForKey(x => listCodes.Contains(x));
 		}
 
+		///<summary>SCRIBE-1 (docs/specs/scribe-1-dictation.md, section 3): the abbreviations of the codes completed most often since dateFrom, the most
+		///used first, at most count, without the codes that have none.</summary>
+		public static List<string> GetAbbrsMostUsed(DateTime dateFrom,int count) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetObject<List<string>>(MethodBase.GetCurrentMethod(),dateFrom,count);
+			}
+			string command="SELECT procedurecode.AbbrDesc,COUNT(*) CountUsed "
+				+"FROM procedurelog "
+				+"INNER JOIN procedurecode ON procedurecode.CodeNum=procedurelog.CodeNum "
+				+"WHERE procedurelog.ProcStatus="+POut.Int((int)ProcStat.C)+" "
+				+"AND procedurelog.ProcDate>="+POut.Date(dateFrom)+" "
+				+"AND procedurecode.AbbrDesc!='' "
+				+"GROUP BY procedurecode.AbbrDesc "
+				+"ORDER BY CountUsed DESC,procedurecode.AbbrDesc "
+				+"LIMIT "+POut.Int(count);
+			return Db.GetTable(command).Rows.OfType<DataRow>().Select(x => PIn.String(x["AbbrDesc"].ToString())).ToList();
+		}
+
 		///<summary>The new way of getting a procCode. Uses the primary key instead of string code. Returns new instance if not found.
 		///Pass in a list of all codes to save from locking the cache if you are going to call this method repeatedly.</summary>
 		public static ProcedureCode GetProcCode(long codeNum,List<ProcedureCode> listProcedureCodes=null) {

@@ -1,0 +1,549 @@
+// SCRIBE-1 (docs/specs/scribe-1-dictation.md, sections 2 and 3): what is not finished yet, kept in the user's own local application data so nothing said
+// is lost: recordings not sent (a WAV file and a small file of IDs beside it), and jobs whose note was saved while the API did not take the accept
+// (one file per job, its number only). Every file is named by a random ID or a job number. No file here holds a name, a transcript or the prompt.
+// DictationSender does section 3's steps for one recording, each noted before the next starts, so that after a failure or a crash Retry does the rest
+// and nothing is sent twice:
+//   Recording  the recorder is writing the file. A crash leaves a file whose lengths are not written; they are set from its size.
+//   Recorded   the file is closed.
+//   Copying    the name in the dictation folder is chosen; no job can exist yet, so on a retry the copy is deleted and made again.
+//   Copied     the copy is whole and hashed; from here a job may exist, so the copy is never deleted before the API said there is none.
+//   Sent       the job exists; the files here are deleted.
+// Call every member on a background thread.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using CodeBase;
+
+namespace OpenPmsDentalBusiness.Api.Speech {
+	public enum DictationStep { Recording,Recorded,Copying,Copied,Sent }
+
+	///<summary>A recording not sent yet, as its file in the outbox holds it: IDs only.</summary>
+	public sealed class DictationUnsent {
+		public int Version { get; set; }=1;
+		public string Id { get; set; }="";
+		///<summary>The API it is for: a computer that works with another practice database never sends it there.</summary>
+		public string Api { get; set; }="";
+		public long UserNum { get; set; }
+		public DateTimeOffset DateTimeCreated { get; set; }
+		public string Step { get; set; }="";
+		public string Kind { get; set; }="";
+		public long PatNum { get; set; }
+		public long AptNum { get; set; }
+		public long ProcNum { get; set; }
+		///<summary>The provider who spoke, 0 when not known.</summary>
+		public long ProvNum { get; set; }
+		public double Seconds { get; set; }
+		///<summary>The recording's name in the dictation folder, once chosen.</summary>
+		public string AudioFileName { get; set; }="";
+		public string AudioSha256 { get; set; }="";
+		public string IdempotencyKey { get; set; }="";
+		public long JobNum { get; set; }
+
+		public DictationStep GetStep() {
+			return Enum.TryParse(Step,out DictationStep dictationStep) ? dictationStep : DictationStep.Recorded;
+		}
+
+		///<summary>Where it goes. words: made again by the window from the keys (DictationTexts.GetWhere); they are not kept.</summary>
+		public DictationTarget GetTarget(string words="") {
+			DictationPlaceKind kind=Enum.TryParse(Kind,out DictationPlaceKind value) ? value : DictationPlaceKind.Unknown;
+			return new DictationTarget(kind,PatNum,ProcNum,AptNum,words);
+		}
+	}
+
+	///<summary>One recording of the outbox, held by this window: no other window or program on this computer sends or deletes it meanwhile. Dispose to
+	///let go of it; a crash lets go of it too.</summary>
+	public sealed class DictationClaim:IDisposable {
+		private FileStream? _fileStreamLock;
+		public DictationUnsent Unsent { get; }
+		public string PathWav { get; }
+
+		internal DictationClaim(DictationUnsent dictationUnsent,string pathWav,FileStream fileStreamLock) {
+			Unsent=dictationUnsent;
+			PathWav=pathWav;
+			_fileStreamLock=fileStreamLock;
+		}
+
+		public void Dispose() {
+			_fileStreamLock?.Dispose();
+			_fileStreamLock=null;
+		}
+	}
+
+	///<summary>The outbox of one user of the program on this computer.</summary>
+	public sealed class DictationOutbox {
+		private const int _maxFileBytes=64*1024;
+		private const string _prefixAccept="accept-";
+		private readonly string _folder;
+		private readonly string _api;
+		private readonly long _userNum;
+		private readonly TimeProvider _timeProvider;
+		private readonly Action<string> _actionLog;
+
+		///<summary>folder: GetDefaultFolder in the program. api: the API's address on this computer (ApiConnection.GetAddressText).</summary>
+		public DictationOutbox(string folder,string api,long userNum,TimeProvider timeProvider,Action<string>? actionLog=null) {
+			_folder=folder;
+			_api=api;
+			_userNum=userNum;
+			_timeProvider=timeProvider;
+			_actionLog=actionLog??ApiLog.Write;
+		}
+
+		///<summary>%LOCALAPPDATA%\OpenPMS-Dental\Dictation: in the Windows user's own profile, which no other user's account may read.</summary>
+		public static string GetDefaultFolder() {
+			return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),ProgramNames.LocalAppDataFolderName,"Dictation");
+		}
+
+		#region Recordings
+		///<summary>A new recording for dictationTarget: its file of IDs is written before the recorder starts, so a crash while recording is found again.
+		///Throws IOException or UnauthorizedAccessException.</summary>
+		public DictationClaim Begin(DictationTarget dictationTarget,long provNum) {
+			Directory.CreateDirectory(_folder);
+			DictationUnsent dictationUnsent=new DictationUnsent {
+				Id=DictationFolder.MakeId(),Api=_api,UserNum=_userNum,DateTimeCreated=_timeProvider.GetUtcNow(),Step=DictationStep.Recording.ToString(),
+				Kind=dictationTarget.Kind.ToString(),PatNum=dictationTarget.PatNum,AptNum=dictationTarget.AptNum,ProcNum=dictationTarget.ProcNum,ProvNum=provNum };
+			DictationClaim dictationClaim=TryLock(dictationUnsent)??throw new IOException("A new recording's files could not be made.");
+			try {
+				Save(dictationUnsent);
+			}
+			catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
+				dictationClaim.Dispose();
+				throw;
+			}
+			return dictationClaim;
+		}
+
+		///<summary>Notes how far a recording is. Throws IOException or UnauthorizedAccessException.</summary>
+		public void Save(DictationUnsent dictationUnsent) {
+			WriteFile(GetPath(dictationUnsent.Id,".json"),JsonSerializer.SerializeToUtf8Bytes(dictationUnsent,ApiJson.Options));
+		}
+
+		public void SaveStep(DictationUnsent dictationUnsent,DictationStep dictationStep) {
+			dictationUnsent.Step=dictationStep.ToString();
+			Save(dictationUnsent);
+		}
+
+		///<summary>This user's recordings for this API that were never sent and are in no window now, the oldest first: offered at the next start. What a
+		///crash left finished, or empty, is deleted instead.</summary>
+		public List<DictationUnsent> GetUnsent() {
+			List<DictationUnsent> listUnsent=new List<DictationUnsent>();
+			foreach(DictationUnsent dictationUnsent in ReadAll().Where(x => x.UserNum==_userNum && x.Api==_api)) {
+				using DictationClaim? dictationClaim=TryLock(dictationUnsent);
+				if(dictationClaim==null) {
+					continue;//recording or being sent in another window
+				}
+				if(dictationUnsent.GetStep()==DictationStep.Sent || !HasSound(dictationClaim)) {
+					DeleteFiles(dictationUnsent.Id);
+					continue;
+				}
+				listUnsent.Add(dictationUnsent);
+			}
+			return listUnsent.OrderBy(x => x.DateTimeCreated).ToList();
+		}
+
+		///<summary>Holds a recording of GetUnsent to send it or throw it away; null when it is gone or another window holds it.</summary>
+		public DictationClaim? TryClaim(string id) {
+			DictationUnsent? dictationUnsent=DictationFolder.IsId(id) ? ReadUnsent(GetPath(id,".json")) : null;
+			if(dictationUnsent==null || dictationUnsent.Id!=id || dictationUnsent.UserNum!=_userNum || dictationUnsent.Api!=_api) {
+				return null;
+			}
+			return TryLock(dictationUnsent);
+		}
+
+		///<summary>The recording is sent or thrown away: its files are deleted and the claim let go. A file that cannot be deleted is deleted by Purge.
+		///</summary>
+		public void Delete(DictationClaim dictationClaim) {
+			DeleteFiles(dictationClaim.Unsent.Id);
+			dictationClaim.Dispose();
+		}
+
+		///<summary>Deletes what is older than daysKept, whoever's it is on this Windows account and whatever became of its other files; what a window holds
+		///is left. Returns how many files.</summary>
+		public int Purge(int daysKept) {
+			DateTimeOffset dateTimeLimit=_timeProvider.GetUtcNow().AddDays(-daysKept);
+			int count=0;
+			foreach(string path in ListFiles("*")) {
+				if(File.Exists(GetPath(Path.GetFileNameWithoutExtension(path),".lock"))) {
+					continue;//held (the lock goes with its window, or its program)
+				}
+				try {
+					if(new DateTimeOffset(File.GetLastWriteTimeUtc(path),TimeSpan.Zero)<dateTimeLimit) {
+						File.Delete(path);
+						count++;
+					}
+				}
+				catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
+					_actionLog("Dictation: a file past its days could not be deleted from the outbox: "+ex.GetType().Name);
+				}
+			}
+			return count;
+		}
+
+		private bool HasSound(DictationClaim dictationClaim) {
+			try {
+				return DictationWavRepair.FixLengths(dictationClaim.PathWav,out _);
+			}
+			catch(FileNotFoundException) {
+				return false;
+			}
+			catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
+				_actionLog("Dictation: a recording in the outbox could not be read: "+ex.GetType().Name);
+				return true;//it may be readable later: never deleted on a doubt
+			}
+		}
+
+		private DictationClaim? TryLock(DictationUnsent dictationUnsent) {
+			try {
+				FileStream fileStream=new FileStream(GetPath(dictationUnsent.Id,".lock"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None,1,
+					FileOptions.DeleteOnClose);
+				return new DictationClaim(dictationUnsent,GetPath(dictationUnsent.Id,DictationFolder.Extension),fileStream);
+			}
+			catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
+				return null;
+			}
+		}
+
+		private void DeleteFiles(string id) {
+			//The recording first: were the file of IDs to go first and the recording to stay, only Purge would find it.
+			foreach(string extension in new[] { DictationFolder.Extension,".json" }) {
+				try {
+					File.Delete(GetPath(id,extension));
+				}
+				catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
+					_actionLog("Dictation: a file of the outbox could not be deleted now: "+ex.GetType().Name);
+					return;
+				}
+			}
+		}
+
+		private List<DictationUnsent> ReadAll() {
+			List<DictationUnsent> listUnsent=new List<DictationUnsent>();
+			foreach(string path in ListFiles("*.json")) {
+				string id=Path.GetFileNameWithoutExtension(path);
+				DictationUnsent? dictationUnsent=DictationFolder.IsId(id) ? ReadUnsent(path) : null;
+				if(dictationUnsent!=null && dictationUnsent.Id==id) {
+					listUnsent.Add(dictationUnsent);
+				}
+			}
+			return listUnsent;
+		}
+
+		private DictationUnsent? ReadUnsent(string path) {
+			try {
+				byte[]? arrayBytes=ReadFile(path);
+				return arrayBytes==null ? null : JsonSerializer.Deserialize<DictationUnsent>(arrayBytes,ApiJson.Options);
+			}
+			catch(JsonException) {
+				_actionLog("Dictation: a file of the outbox could not be read as one; it is deleted after the days kept.");
+				return null;
+			}
+		}
+		#endregion Recordings
+
+		#region Accepts not made
+		///<summary>The note holding job jobNum's text was saved: noted before the API is asked, so the accept survives a crash.</summary>
+		public void QueueAccept(long jobNum) {
+			Directory.CreateDirectory(_folder);
+			WriteFile(GetAcceptPath(jobNum),JsonSerializer.SerializeToUtf8Bytes(_api));
+		}
+
+		///<summary>This user's jobs still to accept. They are left out of My dictations: their text is in a note.</summary>
+		public HashSet<long> GetAccepts() {
+			HashSet<long> hashSetJobNums=new HashSet<long>();
+			string prefix=_prefixAccept+_userNum.ToString(CultureInfo.InvariantCulture)+"-";
+			foreach(string path in ListFiles(prefix+"*.json")) {
+				string number=Path.GetFileNameWithoutExtension(path).Substring(prefix.Length);
+				if(!long.TryParse(number,NumberStyles.None,CultureInfo.InvariantCulture,out long jobNum) || jobNum<=0) {
+					continue;
+				}
+				try {
+					byte[]? arrayBytes=ReadFile(path);
+					if(arrayBytes!=null && JsonSerializer.Deserialize<string>(arrayBytes)==_api) {
+						hashSetJobNums.Add(jobNum);
+					}
+				}
+				catch(JsonException) {
+					_actionLog("Dictation: an accept kept in the outbox could not be read.");
+				}
+			}
+			return hashSetJobNums;
+		}
+
+		///<summary>Accepts every job of GetAccepts. Stops at the first failure and keeps the rest for the next call (each minute while the program runs, and
+		///the next start). Returns how many are left. Never throws an ApiException.</summary>
+		public int SendAccepts(SpeechClient speechClient) {
+			List<long> listJobNums=GetAccepts().OrderBy(x => x).ToList();
+			for(int i=0;i<listJobNums.Count;i++) {
+				try {
+					speechClient.AcceptJob(listJobNums[i]);
+				}
+				catch(ApiException ex) {
+					_actionLog("Speech job "+listJobNums[i].ToString(CultureInfo.InvariantCulture)+": its accept is tried again later: "+ex.ToLogLine());
+					return listJobNums.Count-i;
+				}
+				try {
+					File.Delete(GetAcceptPath(listJobNums[i]));
+				}
+				catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
+					_actionLog("Dictation: an accept made could not be taken out of the outbox: "+ex.GetType().Name);//made again next time, harmlessly
+				}
+			}
+			return 0;
+		}
+
+		private string GetAcceptPath(long jobNum) {
+			return Path.Combine(_folder,_prefixAccept+_userNum.ToString(CultureInfo.InvariantCulture)+"-"+jobNum.ToString(CultureInfo.InvariantCulture)+".json");
+		}
+		#endregion Accepts not made
+
+		private string GetPath(string id,string extension) {
+			return Path.Combine(_folder,id+extension);
+		}
+
+		private List<string> ListFiles(string pattern) {
+			try {
+				return Directory.Exists(_folder) ? Directory.GetFiles(_folder,pattern).ToList() : new List<string>();
+			}
+			catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
+				_actionLog("Dictation: the outbox could not be listed: "+ex.GetType().Name);
+				return new List<string>();
+			}
+		}
+
+		///<summary>Null when it is gone, too large, or cannot be read now.</summary>
+		private byte[]? ReadFile(string path) {
+			try {
+				return new FileInfo(path).Length>_maxFileBytes ? null : File.ReadAllBytes(path);
+			}
+			catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
+				return null;
+			}
+		}
+
+		///<summary>Written whole or not at all: a crash never leaves half a file.</summary>
+		private static void WriteFile(string path,byte[] arrayBytes) {
+			string pathNew=path+".new";
+			File.WriteAllBytes(pathNew,arrayBytes);
+			File.Move(pathNew,path,overwrite:true);
+		}
+	}
+
+	///<summary>The lengths of a recording a crash left open. Only the header this program writes is touched (44 bytes: PCM, 16 kHz, 16-bit, mono).
+	///</summary>
+	internal static class DictationWavRepair {
+		private const int _headerBytes=44;
+		private const int _bytesPerSecond=32000;
+
+		///<summary>Sets the RIFF and data lengths from the file's size when they are wrong. seconds: the sound's length. False when there is none. A file
+		///with another header is left as it is and counts as sound: the transcription service judges it.</summary>
+		public static bool FixLengths(string path,out double seconds) {
+			seconds=0;
+			using FileStream fileStream=new FileStream(path,FileMode.Open,FileAccess.ReadWrite,FileShare.None);
+			if(fileStream.Length<=_headerBytes) {
+				return false;
+			}
+			byte[] arrayHeader=new byte[_headerBytes];
+			fileStream.ReadExactly(arrayHeader);
+			long lengthData=(fileStream.Length-_headerBytes)/2*2;
+			if(lengthData==0) {
+				return false;
+			}
+			seconds=(double)lengthData/_bytesPerSecond;
+			bool isOwnHeader=IsText(arrayHeader,0,"RIFF") && IsText(arrayHeader,8,"WAVEfmt ") && BitConverter.ToInt32(arrayHeader,16)==16
+				&& BitConverter.ToInt16(arrayHeader,20)==1 && BitConverter.ToInt16(arrayHeader,22)==1 && BitConverter.ToInt32(arrayHeader,24)==16000
+				&& BitConverter.ToInt16(arrayHeader,34)==16 && IsText(arrayHeader,36,"data");
+			if(!isOwnHeader || lengthData>int.MaxValue-_headerBytes) {
+				return true;
+			}
+			if(BitConverter.ToInt32(arrayHeader,40)==lengthData && BitConverter.ToInt32(arrayHeader,4)==lengthData+_headerBytes-8
+				&& fileStream.Length==lengthData+_headerBytes)
+			{
+				return true;
+			}
+			fileStream.SetLength(lengthData+_headerBytes);
+			fileStream.Position=4;
+			fileStream.Write(BitConverter.GetBytes((int)lengthData+_headerBytes-8));
+			fileStream.Position=40;
+			fileStream.Write(BitConverter.GetBytes((int)lengthData));
+			fileStream.Flush(flushToDisk:true);
+			return true;
+		}
+
+		private static bool IsText(byte[] arrayBytes,int offset,string text) {
+			return text.Select((c,i) => arrayBytes[offset+i]==(byte)c).All(x => x);
+		}
+	}
+
+	///<summary>What sending a recording came to: the job, or why there is none, in staff words.</summary>
+	public sealed class DictationSendResult {
+		public SpeechJob? Job { get; private set; }
+		public string Problem { get; private set; }="";
+		///<summary>False when Retry cannot help (the recording is gone from this computer).</summary>
+		public bool CanRetry { get; private set; }
+
+		public static DictationSendResult Of(SpeechJob speechJob) {
+			return new DictationSendResult { Job=speechJob };
+		}
+
+		public static DictationSendResult Failed(string problem,bool canRetry) {
+			return new DictationSendResult { Problem=problem,CanRetry=canRetry };
+		}
+	}
+
+	///<summary>Section 3's steps from a closed recording to its job.</summary>
+	public sealed class DictationSender {
+		private readonly DictationOutbox _dictationOutbox;
+		private readonly DictationFolder _dictationFolder;
+		private readonly SpeechClient _speechClient;
+		private readonly bool _hasSpeakingProvider;
+		private readonly Action<string> _actionLog;
+
+		public DictationSender(DictationOutbox dictationOutbox,DictationFolder dictationFolder,SpeechClient speechClient,bool hasSpeakingProvider,
+			Action<string>? actionLog=null)
+		{
+			_dictationOutbox=dictationOutbox;
+			_dictationFolder=dictationFolder;
+			_speechClient=speechClient;
+			_hasSpeakingProvider=hasSpeakingProvider;
+			_actionLog=actionLog??ApiLog.Write;
+		}
+
+		///<summary>Does the steps that are left, then deletes the recording here. On a failure everything is kept for the next call. prompt: SpeechPrompt's.
+		///Never throws for the disk, the folder or the API.</summary>
+		public DictationSendResult Send(DictationClaim dictationClaim,string prompt) {
+			DictationUnsent dictationUnsent=dictationClaim.Unsent;
+			try {
+				SpeechJob? speechJob=null;
+				if(dictationUnsent.GetStep()==DictationStep.Copied) {
+					speechJob=Create(dictationUnsent,prompt);
+				}
+				if(speechJob==null) {
+					string problem=Copy(dictationClaim);
+					if(problem!="") {
+						return DictationSendResult.Failed(problem,problem!=DictationTexts.LocalGone && problem!=DictationTexts.NothingRecorded);
+					}
+					speechJob=Create(dictationUnsent,prompt);
+				}
+				if(speechJob==null) {
+					//The API says the new name is taken by a job this user cannot see: random names do not meet, so something is wrong.
+					return Fail(dictationUnsent,"name taken twice","The recording could not be sent. "+DictationTexts.KeptHere);
+				}
+				dictationUnsent.JobNum=speechJob.JobNum;
+				try {
+					_dictationOutbox.SaveStep(dictationUnsent,DictationStep.Sent);
+				}
+				catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
+					//The job exists, so this is no failure to retry: were the files to stay, the next start finds the job by its recording's name.
+					_actionLog("Dictation "+dictationUnsent.Id+": sent, but not noted here: "+ex.GetType().Name);
+				}
+				_dictationOutbox.Delete(dictationClaim);
+				return DictationSendResult.Of(speechJob);
+			}
+			catch(ApiException ex) {
+				if(ex.FieldErrors.Any(x => x.Field=="ProvNum")) {
+					return Fail(dictationUnsent,ex.ToLogLine(),DictationTexts.ProviderRefused);
+				}
+				return Fail(dictationUnsent,ex.ToLogLine(),"The recording could not be sent: "+ex.Message+" "+DictationTexts.KeptHere);
+			}
+			catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
+				return Fail(dictationUnsent,ex.GetType().Name,"The recording could not be read on this computer. Press Retry.");
+			}
+		}
+
+		private DictationSendResult Fail(DictationUnsent dictationUnsent,string reason,string problem) {
+			_actionLog("Dictation "+dictationUnsent.Id+" is not sent (after "+dictationUnsent.Step+"): "+reason);
+			return DictationSendResult.Failed(problem,true);
+		}
+
+		///<summary>Copies the recording to the dictation folder under a new name: "" when it is there whole, else why not.</summary>
+		private string Copy(DictationClaim dictationClaim) {
+			DictationUnsent dictationUnsent=dictationClaim.Unsent;
+			if(!File.Exists(dictationClaim.PathWav)) {
+				return DictationTexts.LocalGone;
+			}
+			if(!DictationWavRepair.FixLengths(dictationClaim.PathWav,out double seconds)) {
+				return DictationTexts.NothingRecorded;
+			}
+			if(dictationUnsent.GetStep()==DictationStep.Recording || dictationUnsent.Seconds<=0) {
+				dictationUnsent.Seconds=seconds;
+			}
+			if(dictationUnsent.GetStep()==DictationStep.Copying && DictationFolder.IsName(dictationUnsent.AudioFileName)) {
+				_dictationFolder.TryDelete(dictationUnsent.AudioFileName);//half a copy, which no job names
+			}
+			dictationUnsent.AudioFileName=DictationFolder.MakeName();
+			dictationUnsent.AudioSha256="";
+			dictationUnsent.IdempotencyKey=Guid.NewGuid().ToString("N");
+			_dictationOutbox.SaveStep(dictationUnsent,DictationStep.Copying);
+			try {
+				dictationUnsent.AudioSha256=_dictationFolder.Put(dictationClaim.PathWav,dictationUnsent.AudioFileName);
+			}
+			catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
+				_actionLog("Dictation "+dictationUnsent.Id+": the copy to the dictation folder failed: "+ex.GetType().Name);
+				return DictationTexts.FolderNotReached+" "+DictationTexts.KeptHere;
+			}
+			_dictationOutbox.SaveStep(dictationUnsent,DictationStep.Copied);
+			return "";
+		}
+
+		///<summary>Creates the job, or finds the one an earlier attempt created whose answer was lost. Null: the name is taken and no job of this user has
+		///it, so the recording is copied again under another.</summary>
+		private SpeechJob? Create(DictationUnsent dictationUnsent,string prompt) {
+			DictationTarget dictationTarget=dictationUnsent.GetTarget();
+			SpeechJobCreate speechJobCreate=new SpeechJobCreate {
+				Kind=SpeechClient.KindNote,
+				PatNum=dictationUnsent.PatNum,
+				AptNum=dictationUnsent.AptNum>0 ? dictationUnsent.AptNum : (long?)null,
+				ProvNum=_hasSpeakingProvider && dictationUnsent.ProvNum>0 ? dictationUnsent.ProvNum : (long?)null,
+				Place=dictationTarget.ToPlace(),
+				AudioFileName=dictationUnsent.AudioFileName,
+				AudioSha256=dictationUnsent.AudioSha256,
+				AudioSeconds=Math.Round((decimal)dictationUnsent.Seconds,1),
+				Prompt=prompt=="" ? null : prompt,
+			};
+			try {
+				return _speechClient.CreateJob(speechJobCreate,dictationUnsent.IdempotencyKey);
+			}
+			catch(ApiException ex) when(ex.Code==SpeechClient.CodeAudioNameTaken || ex.Code==SpeechClient.CodeIdempotencyMismatch) {
+				_actionLog("Dictation "+dictationUnsent.Id+": an earlier attempt reached the API; looking for its job ("+ex.ToLogLine()+")");
+				string[] arrayStates={ SpeechJobStates.Waiting,SpeechJobStates.Transcribing,SpeechJobStates.Ready,SpeechJobStates.Failed,SpeechJobStates.Accepted,
+					SpeechJobStates.Discarded,SpeechJobStates.Expired };
+				SpeechJob? speechJob=_speechClient.ListJobs(arrayStates).FirstOrDefault(x => x.AudioFileName==dictationUnsent.AudioFileName);
+				if(speechJob==null && ex.Code==SpeechClient.CodeIdempotencyMismatch) {
+					//The key was used and answered with a refusal: asked again with a new one.
+					dictationUnsent.IdempotencyKey=Guid.NewGuid().ToString("N");
+					_dictationOutbox.Save(dictationUnsent);
+					speechJob=_speechClient.CreateJob(speechJobCreate,dictationUnsent.IdempotencyKey);
+				}
+				return speechJob;
+			}
+			catch(ApiException ex) when(ex.Status>=400 && ex.Status<500) {
+				//Refused: the next attempt may send another provider, which the same key would not take.
+				dictationUnsent.IdempotencyKey=Guid.NewGuid().ToString("N");
+				_dictationOutbox.Save(dictationUnsent);
+				throw;
+			}
+		}
+
+		///<summary>Throws a recording never sent away: here, and its copy in the dictation folder. A copy whose job may exist (Copied) is thrown away as
+		///that job. Throws ApiException when the API could not be asked; everything is kept then.</summary>
+		public void ThrowAway(DictationClaim dictationClaim) {
+			DictationUnsent dictationUnsent=dictationClaim.Unsent;
+			if(dictationUnsent.GetStep()==DictationStep.Copied) {
+				SpeechJob? speechJob=_speechClient.ListJobs().FirstOrDefault(x => x.AudioFileName==dictationUnsent.AudioFileName);
+				if(speechJob!=null) {
+					_speechClient.DiscardJob(speechJob.JobNum);
+					_dictationOutbox.Delete(dictationClaim);
+					return;//the service deletes the job's recording
+				}
+			}
+			if(DictationFolder.IsName(dictationUnsent.AudioFileName)) {
+				_dictationFolder.TryDelete(dictationUnsent.AudioFileName);
+			}
+			_dictationOutbox.Delete(dictationClaim);
+		}
+	}
+}

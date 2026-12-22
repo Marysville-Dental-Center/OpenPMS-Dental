@@ -1,0 +1,244 @@
+// SCRIBE-1 (docs/specs/scribe-1-dictation.md, sections 2 and 4): where a dictation goes, without a window: the place's names and keys for the job
+// (SpeechPlace), read back from a job as untrusted input; the words staff read; how the text joins the note at the cursor; which dictations a saved
+// note accepts; which window opens a place again; and the visit's note for the worn microphone's Note button.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Text.Json;
+
+namespace OpenPmsDentalBusiness.Api.Speech {
+	public enum DictationPlaceKind {
+		///<summary>A place this build does not know (a later version's, or a job that is not a note's): its text can be copied.</summary>
+		Unknown,
+		ProcedureNote,
+		GroupNote,
+		AppendNote,
+	}
+
+	///<summary>What Open does for a dictation in My dictations (section 4).</summary>
+	public enum DictationOpenAs {
+		EditProcedure,
+		GroupNote,
+		AppendNote,
+		///<summary>No record to open: the patient's Chart, and Copy Text.</summary>
+		ChartAndCopyText,
+	}
+
+	///<summary>A place that takes dictation. The window gives how to insert; this is the rest. Immutable.</summary>
+	public sealed class DictationTarget {
+		public const string KeyProcNum="ProcNum";
+		public const string FieldNote="Note";
+		public DictationPlaceKind Kind { get; }
+		public long PatNum { get; }
+		///<summary>0 for a procedure not saved yet, or a place this build does not know: the job then carries no key.</summary>
+		public long ProcNum { get; }
+		///<summary>The appointment, 0 for none.</summary>
+		public long AptNum { get; }
+		///<summary>As staff read it: "Procedure note, #3 D2392, 12/21/2026" (DictationTexts.GetWhere). Never sent, stored or logged.</summary>
+		public string Words { get; }
+
+		public DictationTarget(DictationPlaceKind kind,long patNum,long procNum,long aptNum=0,string words="") {
+			Kind=kind;
+			PatNum=patNum;
+			ProcNum=procNum;
+			AptNum=aptNum;
+			Words=words;
+		}
+
+		///<summary>The client's name of the place's window, as the job keeps it; "" for Unknown.</summary>
+		public static string GetWindow(DictationPlaceKind kind) {
+			switch(kind) {
+				case DictationPlaceKind.ProcedureNote: return "FormProcEdit";
+				case DictationPlaceKind.GroupNote: return "FormProcGroup";
+				case DictationPlaceKind.AppendNote: return "FormProcNoteAppend";
+				default: return "";
+			}
+		}
+
+		///<summary>The place for createSpeechJob. Throws InvalidOperationException for Unknown, which nothing dictates into.</summary>
+		public SpeechPlace ToPlace() {
+			if(Kind==DictationPlaceKind.Unknown) {
+				throw new InvalidOperationException("Not a place that takes dictation.");
+			}
+			SpeechPlace speechPlace=new SpeechPlace { Window=GetWindow(Kind),Field=FieldNote };
+			if(ProcNum>0) {
+				speechPlace.Keys=JsonSerializer.SerializeToElement(new Dictionary<string,long> { { KeyProcNum,ProcNum } });
+			}
+			return speechPlace;
+		}
+
+		///<summary>The place of a job, whatever client made it: anything but this build's own window, field and key is Unknown.</summary>
+		public static DictationTarget FromJob(SpeechJob speechJob,string words="") {
+			DictationPlaceKind kind=GetKind(speechJob.Place,out long procNum);
+			if(speechJob.Kind!=SpeechClient.KindNote) {
+				kind=DictationPlaceKind.Unknown;
+				procNum=0;
+			}
+			return new DictationTarget(kind,speechJob.PatNum,procNum,speechJob.AptNum??0,words);
+		}
+
+		public static DictationPlaceKind GetKind(SpeechPlace? speechPlace,out long procNum) {
+			procNum=0;
+			if(speechPlace==null || speechPlace.Field!=FieldNote) {
+				return DictationPlaceKind.Unknown;
+			}
+			DictationPlaceKind kind=new[] { DictationPlaceKind.ProcedureNote,DictationPlaceKind.GroupNote,DictationPlaceKind.AppendNote }
+				.FirstOrDefault(x => GetWindow(x)==speechPlace.Window);
+			if(kind!=DictationPlaceKind.Unknown && speechPlace.Keys!=null && speechPlace.Keys.Value.ValueKind==JsonValueKind.Object
+				&& speechPlace.Keys.Value.TryGetProperty(KeyProcNum,out JsonElement jsonElement) && jsonElement.ValueKind==JsonValueKind.Number
+				&& jsonElement.TryGetInt64(out long value) && value>0)
+			{
+				procNum=value;
+			}
+			return kind;
+		}
+
+		///<summary>What Open opens. isRecordThere: the procedure still exists and is this patient's; isNoteClosed: its note is signed or locked.</summary>
+		public DictationOpenAs GetOpenAs(bool isRecordThere,bool isNoteClosed) {
+			if(Kind==DictationPlaceKind.Unknown || ProcNum==0 || !isRecordThere) {
+				return DictationOpenAs.ChartAndCopyText;
+			}
+			if(Kind==DictationPlaceKind.AppendNote || isNoteClosed) {
+				return DictationOpenAs.AppendNote;
+			}
+			return Kind==DictationPlaceKind.GroupNote ? DictationOpenAs.GroupNote : DictationOpenAs.EditProcedure;
+		}
+	}
+
+	///<summary>How dictated text joins a note at the cursor; it never replaces what is there.</summary>
+	public static class DictationInsertion {
+		///<summary>What to insert at index cursor of noteText (the selection's end when text is selected): textDictated, cleaned, with a space or a new
+		///line before it, and after it, when the text there needs one. "" when nothing was dictated.</summary>
+		public static string Get(string noteText,int cursor,string textDictated) {
+			string text=Clean(textDictated).Trim();
+			if(text=="") {
+				return "";
+			}
+			//Several lines start on their own line; a sentence or a few words go on after a space.
+			string gap=text.Contains('\n') ? "\r\n" : " ";
+			int index=Math.Max(0,Math.Min(noteText.Length,cursor));
+			string before="";
+			if(index>0 && !char.IsWhiteSpace(noteText[index-1]) && !(gap==" " && "([{/\"'".IndexOf(noteText[index-1])>=0)) {
+				before=gap;
+			}
+			string after="";
+			if(index<noteText.Length && !char.IsWhiteSpace(noteText[index]) && !(gap==" " && ".,;:!?)]}".IndexOf(noteText[index])>=0)) {
+				after=gap;
+			}
+			return before+text+after;
+		}
+
+		///<summary>The transcript is untrusted text: new lines as Windows', tabs as spaces, and no other control character.</summary>
+		public static string Clean(string? text) {
+			StringBuilder stringBuilder=new StringBuilder();
+			foreach(char c in (text??"").Replace("\r\n","\n").Replace('\r','\n')) {
+				if(c=='\n') {
+					stringBuilder.Append("\r\n");
+				}
+				else if(c=='\t') {
+					stringBuilder.Append(' ');
+				}
+				else if(!char.IsControl(c)) {
+					stringBuilder.Append(c);
+				}
+			}
+			return stringBuilder.ToString();
+		}
+	}
+
+	///<summary>The dictations put into one note box since it opened, remembered until the note is saved (section 2). Used on the UI thread.</summary>
+	public sealed class DictationNoteInserts {
+		private readonly List<KeyValuePair<long,List<string>>> _listInserts=new List<KeyValuePair<long,List<string>>>();
+		private List<string> _listWordsBefore=new List<string>();
+
+		public int Count {
+			get {
+				return _listInserts.Count;
+			}
+		}
+
+		///<summary>Add to Note put textInserted of job jobNum into the note, which was noteTextBefore until then.</summary>
+		public void Add(long jobNum,string textInserted,string noteTextBefore) {
+			if(_listInserts.Count==0) {
+				_listWordsBefore=GetWords(noteTextBefore);
+			}
+			_listInserts.RemoveAll(x => x.Key==jobNum);//put in twice: the last time counts
+			_listInserts.Add(new KeyValuePair<long,List<string>>(jobNum,GetWords(textInserted)));
+		}
+
+		///<summary>The jobs to accept now that the note was saved as noteTextSaved, then forgets them all: those with at least half their words still in
+		///the note, beside the words it had before. The rest were taken out again (Ctrl+Z, or deleted) and stay Ready in My dictations. In doubt a job
+		///stays, since accepting it deletes its text and recording.</summary>
+		public List<long> TakeAccepted(string noteTextSaved) {
+			Dictionary<string,int> dictCounts=new Dictionary<string,int>(StringComparer.OrdinalIgnoreCase);
+			foreach(string word in GetWords(noteTextSaved)) {
+				dictCounts[word]=dictCounts.GetValueOrDefault(word)+1;
+			}
+			foreach(string word in _listWordsBefore) {
+				Take(dictCounts,word);
+			}
+			List<long> listJobNums=new List<long>();
+			foreach(KeyValuePair<long,List<string>> keyValuePair in _listInserts) {
+				int countKept=keyValuePair.Value.Count(x => Take(dictCounts,x));
+				if(countKept>0 && countKept*2>=keyValuePair.Value.Count) {
+					listJobNums.Add(keyValuePair.Key);
+				}
+			}
+			Clear();
+			return listJobNums;
+		}
+
+		///<summary>The note window closed without saving: nothing is accepted.</summary>
+		public void Clear() {
+			_listInserts.Clear();
+			_listWordsBefore=new List<string>();
+		}
+
+		private static bool Take(Dictionary<string,int> dictCounts,string word) {
+			int count=dictCounts.GetValueOrDefault(word);
+			if(count==0) {
+				return false;
+			}
+			dictCounts[word]=count-1;
+			return true;
+		}
+
+		private static List<string> GetWords(string text) {
+			List<string> listWords=new List<string>();
+			StringBuilder stringBuilder=new StringBuilder();
+			foreach(char c in text+" ") {
+				if(char.IsLetterOrDigit(c)) {
+					stringBuilder.Append(c);
+				}
+				else if(stringBuilder.Length>0) {
+					listWords.Add(stringBuilder.ToString());
+					stringBuilder.Clear();
+				}
+			}
+			return listWords;
+		}
+	}
+
+	///<summary>The visit's note, where the worn microphone's Note button dictates (section 4).</summary>
+	public static class DictationVisitNote {
+		public const string TextNone="Open the procedure or group note first.";
+
+		///<summary>dictationTargetInFront: the note box of the window in front when it takes dictation, else null; then today's group note of the
+		///selected patient; then its procedure completed today, when there is exactly one. Null: say TextNone. With two group notes today nothing is
+		///guessed either.</summary>
+		public static DictationTarget? Choose(DictationTarget? dictationTargetInFront,IReadOnlyList<DictationTarget> listGroupNotesToday,
+			IReadOnlyList<DictationTarget> listProceduresCompletedToday)
+		{
+			if(dictationTargetInFront!=null) {
+				return dictationTargetInFront;
+			}
+			if(listGroupNotesToday.Count>0) {
+				return listGroupNotesToday.Count==1 ? listGroupNotesToday[0] : null;
+			}
+			return listProceduresCompletedToday.Count==1 ? listProceduresCompletedToday[0] : null;
+		}
+	}
+}

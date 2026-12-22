@@ -244,5 +244,30 @@ namespace UnitTests.ProcedureCodes_Tests {
 			//Assert that the counts are different. 
 			Assert.AreNotEqual(listMouthProcCodesOld.Count,listMouthProcCodesNew.Count);
 		}
+
+		///<summary>SCRIBE-1: the terms of the dictation prompt, the most used first.</summary>
+		[TestMethod]
+		public void ProcedureCodes_GetAbbrsMostUsed_CompletedSinceTheDate() {
+			Patient pat=PatientT.CreatePatient(MethodBase.GetCurrentMethod().Name);
+			//A year no other test uses, so only these procedures count.
+			DateTime dateFrom=new DateTime(2091,3,1);
+			void Complete(string procCode,string abbrDesc,int count,int days=0,ProcStat procStat=ProcStat.C) {
+				ProcedureCode procedureCode=ProcedureCodeT.CreateProcCode(procCode);
+				procedureCode.AbbrDesc=abbrDesc;
+				ProcedureCodeT.Update(procedureCode);
+				for(int i=0;i<count;i++) {
+					ProcedureT.CreateProcedure(pat,procCode,procStat,"",100,dateFrom.AddDays(days));
+				}
+			}
+			Complete("SCR01","Crn",2);
+			Complete("SCR02","SRP",3);
+			Complete("SCR03","SRP",1);//two codes of one abbreviation count together
+			Complete("SCR04","",9);
+			Complete("SCR05","Old",9,days:-1);
+			Complete("SCR06","Planned",9,procStat:ProcStat.TP);
+			Complete("SCR07","Comp",2);
+			CollectionAssert.AreEqual(new[] { "SRP","Comp","Crn" },ProcedureCodes.GetAbbrsMostUsed(dateFrom,60));
+			CollectionAssert.AreEqual(new[] { "SRP" },ProcedureCodes.GetAbbrsMostUsed(dateFrom,1));
+		}
 	}
 }
