@@ -442,6 +442,7 @@ namespace UiRefreshTests {
 			{ "FrmApptProvPrompt.xaml.cs","leaves Enter to a focused button (Keyboard.FocusedElement is a Button)" },
 			{ "FrmCaptureSession.xaml.cs","takes Enter only while typing tooth numbers, and handles it" },
 			{ "FrmCrmContact.xaml.cs","CRM-1b: the History's box takes Enter only on its own text box (Save), never beside a focused button" },
+			{ "FrmDictation.xaml.cs","SCRIBE-1c: takes Ctrl+Enter only while the text to check has the keyboard, and handles it" },
 		};
 
 		[TestMethod]

@@ -48,6 +48,8 @@ tests for all of it. Open PMS - Dental is not affiliated with or endorsed by Ope
 - **Calls and texts**, new in this project: a CRM for leads and callers with its follow-up inbox, voicemail and texts; a softphone at each
   workstation, with click to call from every window and the caller's chart on an incoming call ([crm.md](specs/crm.md),
   [click-to-call.md](specs/click-to-call.md)).
+- **Dictated chart notes**, new in this project: spoken into a group note, from the screen or with a worn microphone's button, transcribed on the
+  practice's own computer and checked before they go into the note ([scribe-1-dictation.md](specs/scribe-1-dictation.md)).
 - **The practice's own OpenPMS API server**, new in this project. The program is a client of an API server on the practice's own network
   ([openpms-api-mode.md](specs/openpms-api-mode.md)):
   - **Scheduled work runs there, not on a workstation** (0.4): statements and aging, billing charges, recalls, e-mail, claim snapshots,

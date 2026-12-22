@@ -42,6 +42,7 @@ namespace OpenPmsDental {
 			_crmGridFit=new CrmGridFit(gridMain);
 			Load+=FrmMyDictations_Load;
 			PreviewKeyDown+=FrmMyDictations_PreviewKeyDown;
+			KeyDown+=FrmMyDictations_KeyDown;
 			comboShow.SelectionChangeCommitted+=(sender,e) => FillGrid();
 			gridMain.SelectionCommitted+=(sender,e) => SetButtons();
 			gridMain.SizeChanged+=(sender,e) => {
@@ -146,7 +147,11 @@ namespace OpenPmsDental {
 			if(butThrowAway.IsAltKey(Key.A,e)) {
 				butThrowAway_Click(this,EventArgs.Empty);
 			}
-			if(e.Key==Key.Enter && !butThrowAway.IsKeyboardFocusWithin && !butRetry.IsKeyboardFocusWithin && !butCopyText.IsKeyboardFocusWithin) {
+		}
+
+		///<summary>Enter opens the selected dictation; a button that has the keyboard takes Enter itself.</summary>
+		private void FrmMyDictations_KeyDown(object sender,KeyEventArgs e) {
+			if(e.Key==Key.Enter && !e.Handled && !e.IsRepeat) {
 				e.Handled=true;
 				butOpen_Click(this,EventArgs.Empty);
 			}
