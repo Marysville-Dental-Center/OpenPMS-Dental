@@ -167,6 +167,18 @@ Design section 13 ([fb4-revisions.md](../specs/fb4-revisions.md#13-fb-4j-a-print
 Tests: `FB2Tests` `ApiFailureKeepsRunningTests.PrinterThatCannotDraw_ThePreviewUsesOneThatCan`,
 `DivisionByZero_InTheProgramsOwnPageDrawing_EndsTheProgramAsBefore`.
 
+## FB-4k: a note across the whole row
+
+Design section 14 ([fb4-revisions.md](../specs/fb4-revisions.md#14-fb-4k-a-note-across-the-whole-row)), the owner's report of 2026-12-21.
+
+- `ControlChart.FillProgNotes`: `gridProg.NoteSpanStop` is the last column (Open Dental's `7` removed); `NoteSpanStart` stays 2 (0 under
+  three columns). The drawn note (`GridOld`), its row height (`ComputeRows`), the printout and the open box (`GetNoteLayoutWidth`) all
+  follow the span, so nothing else changed.
+- `FormApptEdit`'s printout of the visit's procedures: the same span.
+
+Tests: `UiRefreshTests` `FB4Gallery.Gallery_FB4_At100And150` (the span and its width at both scales; open and closed still 0 pixels
+apart). Gallery G-FB4K: `fb4a-group-note-closed` and `fb4a-group-note-open` from that gallery, before (ec785b006) and after.
+
 ## FB-4h: what is not valid
 
 Design section 11 ([fb4-revisions.md](../specs/fb4-revisions.md#11-fb-4h-what-is-not-valid)), the owner's report of 2026-12-19.

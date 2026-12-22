@@ -10,4 +10,6 @@ the program sends, and when, in the [privacy statement](../privacy.md).
 
 ## So far
 
-Nothing yet.
+- **Notes across the whole row in Progress Notes:** a procedure's or group note's text wrapped under the Amount column, leaving the rest
+  of the row empty. It now runs to the last column, open or closed, and on the printouts of Progress Notes and of an appointment's
+  procedures ([FB-4k](../specs/fb4-revisions.md#14-fb-4k-a-note-across-the-whole-row)).

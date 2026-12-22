@@ -1984,7 +1984,7 @@ namespace OpenPmsDental{
 				gridProg.Columns.Add(col);
 			}
 			gridProg.NoteSpanStart=2;
-			gridProg.NoteSpanStop=7;
+			gridProg.NoteSpanStop=gridProg.Columns.Count-1;//FB-4k: to the last column, as in the Chart
 			gridProg.ListGridRows.Clear();
 			List<Procedure> listProceduresForDay=Procedures.GetProcsForPatByDate(_appointment.PatNum,_appointment.AptDateTime);
 			List<Def> listDefsProgNoteColors=Defs.GetDefsForCategory(DefCat.ProgNoteColors);

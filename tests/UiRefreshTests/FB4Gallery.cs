@@ -2,7 +2,7 @@
 // database (DocScreenshotDb), with FB3Gallery's helpers. Pictures: Progress Notes with a group note's procedures right above it; the group note
 // open at a click, beside the same note closed (the two are compared pixel by pixel: opening a note must change nothing on screen, the counts
 // go to fb4-gallery-compare.txt); the group note's bar clicked, its procedures selected with it; the Group Note window a new group note opens;
-// the tooth chart at its largest.
+// the tooth chart at its largest. FB-4k: the note runs to the list's last column.
 // Opt-in: OPMS_FB4_GALLERY names the folder; skipped otherwise (the no-database rule of this project). Synthetic data only.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
@@ -40,6 +40,7 @@ namespace UiRefreshTests {
 			List<string> listFailed=new List<string>();
 			List<string> listSaved=new List<string>();
 			List<string> listCompare=new List<string>();
+			List<string> listNoteSpan=new List<string>();
 			string dbName=DocScreenshotDb.NewName();
 			bool isUnitTestBefore=ODBuild.IsUnitTest;
 			CultureInfo cultureInfo=(CultureInfo)new CultureInfo("en-US",false).Clone();
@@ -71,7 +72,7 @@ namespace UiRefreshTests {
 							Bitmap bitmapClosed=null;
 							Bitmap bitmapOpen=null;
 							FB3Gallery.Save(folder,"fb4a-group-note-closed"+suffix,listSaved,listFailed,() => {
-								bitmapClosed=FB3Gallery.DrawChart(patNum,scale,controlChart => { });
+								bitmapClosed=FB3Gallery.DrawChart(patNum,scale,controlChart => listNoteSpan.Add(GetNoteSpanProblem(controlChart,suffix)));
 								return new Bitmap(bitmapClosed);
 							});
 							FB3Gallery.Save(folder,"fb4a-group-note-open"+suffix,listSaved,listFailed,() => {
@@ -118,8 +119,24 @@ namespace UiRefreshTests {
 			File.WriteAllLines(Path.Combine(folder,"fb4-gallery-failed.txt"),listFailed);
 			File.WriteAllLines(Path.Combine(folder,"fb4-gallery-compare.txt"),listCompare);
 			Assert.IsTrue(listSaved.Count>0,"No picture made: "+string.Join("; ",listFailed));
+			//FB-4k: the note spans to the last column
+			Assert.IsTrue(listNoteSpan.Count==2 && listNoteSpan.All(x => x==null),string.Join("; ",listNoteSpan));
 			//FB-4a 2.1: opening a group note changes nothing on screen
 			Assert.IsTrue(listCompare.Count==4 && listCompare.All(x => x.EndsWith(": 0 pixels differ",StringComparison.Ordinal)),string.Join("; ",listCompare));
+		}
+
+		///<summary>FB-4k: null when Progress Notes lays a note out from its third column to its last, else what differs.</summary>
+		private static string GetNoteSpanProblem(ControlChart controlChart,string suffix) {
+			GridOld gridProg=FB3Gallery.GetGridProg(controlChart);
+			int widthExpected=0;
+			for(int i=2;i<gridProg.Columns.Count;i++) {
+				widthExpected+=gridProg.Columns[i].State.Width;
+			}
+			if(gridProg.NoteSpanStart==2 && gridProg.NoteSpanStop==gridProg.Columns.Count-1 && gridProg.GetNoteLayoutWidth()==widthExpected) {
+				return null;
+			}
+			return "scale "+suffix.TrimStart('-')+": note span "+gridProg.NoteSpanStart+" to "+gridProg.NoteSpanStop+" of "+gridProg.Columns.Count
+				+" columns, width "+gridProg.GetNoteLayoutWidth()+" (expected "+widthExpected+")";
 		}
 
 		///<summary>The group note opened by a click a third of the way into its note, the selection left as it is (FB-4a 2.3).</summary>

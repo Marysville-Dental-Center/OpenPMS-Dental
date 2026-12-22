@@ -3741,17 +3741,12 @@ namespace OpenPmsDental {
 			}
 			if(gridProg.Columns.Count<3) {//0 wouldn't be possible.
 				gridProg.NoteSpanStart=0;
-				gridProg.NoteSpanStop=gridProg.Columns.Count-1;
 			}
 			else {
 				gridProg.NoteSpanStart=2;
-				if(gridProg.Columns.Count>7) {
-					gridProg.NoteSpanStop=7;
-				}
-				else {
-					gridProg.NoteSpanStop=gridProg.Columns.Count-1;
-				}
 			}
+			//FB-4k: a note runs to the list's last column (Open Dental stopped it at the eighth, Amount, leaving the rest of the row empty)
+			gridProg.NoteSpanStop=gridProg.Columns.Count-1;
 			gridProg.ListGridRows.Clear();//Needed even when paging handles rows for us due to the change in columns and EndUpdate() logic.
 			gridProg.EndUpdate();
 			//Type type;

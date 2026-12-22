@@ -7,7 +7,8 @@ fixes, built; its gallery G-FB4E approved by the owner on 2026-12-19. FB-4f ([se
 when printing Progress Notes and the tooth chart's drag, the owner's choices of 2026-12-19. FB-4g ([section 10](#10-fb-4g-the-chart-flickers)):
 the Chart's flicker. FB-4h ([section 11](#11-fb-4h-what-is-not-valid)): what a refused claims request found not valid. FB-4i
 ([section 12](#12-fb-4i-the-frame-and-the-tabs)): the drag's frame lagging, and the Chart's parts out of place after a tab. FB-4j
-([section 13](#13-fb-4j-a-printer-windows-cannot-draw-for)): previews with a printer Windows cannot draw pages for.
+([section 13](#13-fb-4j-a-printer-windows-cannot-draw-for)): previews with a printer Windows cannot draw pages for. FB-4k
+([section 14](#14-fb-4k-a-note-across-the-whole-row)): a note across the whole row of Progress Notes.
 
 The requests (owner, 2026-12-15, quoted exactly):
 
@@ -319,3 +320,22 @@ Tests: `FB2Tests` `ApiFailureKeepsRunningTests`: a printer that is not installed
 installed printer that can, keeping the paper size and orientation; a division by zero in the page drawing is not a printer's failure. The
 staff's printer division itself needs a printer whose device Windows cannot make, which a computer with working printers does not have.
 Gallery: none; nothing is drawn differently.
+
+## 14. FB-4k: a note across the whole row
+
+The report (owner, 2026-12-21, quoted exactly): "Procedure notes, tex wrapping around 70% of the length of the available window. The column
+called "Amount" is roughly where the words start to form a new line. fix it". With it, a picture of a long group note in Progress Notes,
+open, its lines ending under Amount and the rest of the row empty.
+
+**Why.** Open Dental lays a row's note from Progress Notes' third column (Surf) to its eighth (Amount in the default columns), whatever
+columns follow; the group note's box (FB-4a) wraps at the same width, so the drawn note and the open one agree. The columns after Amount
+(Proc Code, User, Signed in the default view) stayed empty beside every note.
+
+**Now** the note runs from the third column to the last one, in the Chart's list and on its printout, and on Edit Appointment's printout of
+the visit's procedures (the same rule there). The box of an open group note wraps at that width too, so opening a note still changes
+nothing on screen. With fewer than three columns the note keeps spanning them all. When the columns are wider than the list, the note runs
+to the last column as the cells do, and the open box is cut at the list's edge as before (FB-4a).
+
+Check: G-FB4's `Gallery_FB4_At100And150` checks the span (third column to the last, the note's width their sum) at 100% and 150%, and that
+the group note open and closed still match pixel for pixel. Gallery G-FB4K: the group note closed and open, before and after, at 100% and
+150%.
