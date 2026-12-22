@@ -1412,163 +1412,38 @@ namespace OpenPmsDental{
 			//this doesn't actually delete the patient, just changes their status
 			//and they will never show again in the patient selection list.
 			//check for plans, appointments, procedures, etc.
-			List<Procedure> listProcedures=Procedures.Refresh(_patient.PatNum);
-			List<Appointment> listAppointments=Appointments.GetPatientData(_patient.PatNum);
-			List<Claim> listClaims=Claims.Refresh(_patient.PatNum);
-			Adjustment[] adjustmentArray=Adjustments.Refresh(_patient.PatNum);
-			PaySplit[] paySplitArray=PaySplits.Refresh(_patient.PatNum);//
-			List<ClaimProc> listClaimProcs=ClaimProcs.Refresh(_patient.PatNum);
-			List<Commlog> listCommlogs=Commlogs.Refresh(_patient.PatNum);
-			int countPayPlans=PayPlans.GetDependencyCount(_patient.PatNum);
-			List<InsSub> listInsSubs=InsSubs.RefreshForFam(_family);
-			List<InsPlan> listInsPlans=InsPlans.RefreshForSubList(listInsSubs);
-			List<MedicationPat> listMedicationPats=MedicationPats.Refresh(_patient.PatNum,false);
-			_listPatPlans=PatPlans.Refresh(_patient.PatNum);
-			//CovPats.Refresh(planList,PatPlanList);
-			List<RefAttach> listRefAttaches=RefAttaches.Refresh(_patient.PatNum);
-			List<Sheet> listSheets=Sheets.GetForPatient(_patient.PatNum);
-			RepeatCharge[] repeatChargeArray=RepeatCharges.Refresh(_patient.PatNum);
-			List<CreditCard> listCreditCards=CreditCards.Refresh(_patient.PatNum);
-			RegistrationKey[] registrationKeyArray=RegistrationKeys.GetForPatient(_patient.PatNum);
-			List<long> listPatNumClones=Patients.GetClonePatNumsAll(_patient.PatNum);
-			long discountPlanNum=DiscountPlanSubs.GetDiscountPlanNumForPat(_patient.PatNum);
-			bool hasProcs=listProcedures.Count>0;
-			bool hasAppt=listAppointments.Count>0;
-			bool hasClaims=listClaims.Count>0;
-			bool hasAdj=adjustmentArray.Length>0;
-			bool hasPay=paySplitArray.Length>0;
-			bool hasClaimProcs=listClaimProcs.Count>0;
-			bool hasComm=listCommlogs.Count>0;
-			bool hasPayPlans=countPayPlans>0;
-			//Has patplan or is a subscriber to an insplan.
-			bool hasInsPlans=_listPatPlans.Count>0 || listInsSubs.Any(x => x.Subscriber==_patient.PatNum);
-			bool hasMeds=listMedicationPats.Count>0;
-			bool isSuperFamilyHead=_patient.PatNum==_patient.SuperFamily;
-			bool hasRef=listRefAttaches.Count>0;
-			bool hasSheets=listSheets.Count>0;
-			bool hasRepeat=repeatChargeArray.Length>0;
-			bool hasCC=listCreditCards.Count>0;
-			bool hasRegKey=registrationKeyArray.Length>0;
-			bool hasPerio=PerioExams.HasPerio(_patient.PatNum);
-			bool hasClones=(listPatNumClones.Count>1);//The list of "clones for all" will always include the current patient.
-			bool hasDiscount=discountPlanNum>0;
-			bool hasAllergies=Allergies.GetAll(_patient.PatNum,true).Any();
-			bool hasProblems=Diseases.GetPatientDiseases(_patient.PatNum,includeInactive:true).Any();
-			if(hasProcs || hasAppt || hasClaims || hasAdj || hasPay || hasClaimProcs || hasComm || hasPayPlans || hasInsPlans
-				|| hasRef || hasMeds || isSuperFamilyHead || hasSheets || hasRepeat || hasCC || hasRegKey || hasPerio || hasClones || hasDiscount || hasAllergies || hasProblems) 
-			{
-				string message=Lan.g(this,"You cannot delete this patient without first deleting the following data:")+"\r";
-				if(hasProcs) {
-					message+=Lan.g(this,"Procedures")+"\r";
-				}
-				if(hasAppt) {
-					message+=Lan.g(this,"Appointments")+"\r";
-				}
-				if(hasClaims) {
-					message+=Lan.g(this,"Claims")+"\r";
-				}
-				if(hasAdj) {
-					message+=Lan.g(this,"Adjustments")+"\r";
-				}
-				if(hasPay) {
-					message+=Lan.g(this,"Payments")+"\r";
-				}
-				if(hasClaimProcs) {
-					message+=Lan.g(this,"Procedures attached to claims")+"\r";
-				}
-				if(hasComm) {
-					message+=Lan.g(this,"Commlog entries")+"\r";
-				}
-				if(hasPayPlans) {
-					message+=Lan.g(this,"Payment plans")+"\r";
-				}
-				if(hasInsPlans) {
-					message+=Lan.g(this,"Insurance plans")+"\r";
-				}
-				if(hasRef) {
-					message+=Lan.g(this,"Referrals")+"\r";
-				}
-				if(hasMeds) {
-					message+=Lan.g(this,"Medications")+"\r";
-				}
-				if(isSuperFamilyHead) {
-					message+=Lan.g(this,"Attached Super Family")+"\r";
-				}
-				if(hasSheets) {
-					message+=Lan.g(this,"Sheets")+"\r";
-				}
-				if(hasRepeat) {
-					message+=Lan.g(this,"Repeating Charges")+"\r";
-				}
-				if(hasCC) {
-					message+=Lan.g(this,"Credit Cards")+"\r";
-				}
-				if(hasRegKey) {
-					message+=Lan.g(this,"Registration Keys")+"\r";
-				}
-				if(hasPerio) {
-					message+=Lan.g(this,"Perio Chart")+"\r";
-				}
-				if(hasClones) {
-					message+=Lan.g(this,"Attached Clones")+"\r";
-				}
-				if(hasDiscount) {
-					message+=Lan.g(this,"Discount Plan")+"\r";
-				}
-				if(hasAllergies) {
-					message+=Lan.g(this,"Allergies")+"\r";
-				}
-				if(hasProblems) {
-					message+=Lan.g(this,"Problems")+"\r";
-				}
-				MessageBox.Show(message);
+			List<string> listDeleteBlockers=Patients.GetDeleteBlockers(_patient,_family);
+			if(listDeleteBlockers.Count>0) {
+				MessageBox.Show(Lan.g(this,"You cannot delete this patient without first deleting the following data:")+"\r"+string.Join("\r",listDeleteBlockers)+"\r");
 				return;
 			}
-			Patient patientOld=_patient.Copy();
-			if(_patient.PatNum==_patient.Guarantor) {//if selecting guarantor
-				if(_family.ListPats.Length==1) {
-					if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete Patient?")) {
-						return;
-					}
-					_patient.PatStatus=PatientStatus.Deleted;
-					_patient.ChartNumber="";
-					_patient.ClinicNum=0;
-					_patient.FeeSched=0;
-					Popups.MoveForDeletePat(_patient);
-					_patient.SuperFamily=0;
-					Patients.Update(_patient,patientOld);
-					Patients.UpdateRecalls(_patient,patientOld,"Family Module");//SP-RECALL: the OpenPMS API disables the deleted patient's recalls
-					SecurityLogs.MakeLogEntry(EnumPermType.PatientEdit,patientOld.PatNum,"Patient deleted");
-					GlobalFormOpenDental.PatientSelected(new Patient(),false);
-					ModuleSelected(0);
-					//does not delete notes or plans, etc.
-				}
-				else {
-					MessageBox.Show(Lan.g(this,"You cannot delete the guarantor if there are other family members. You would have to make a different family member the guarantor first."));
-				}
-				PatientL.RemoveFromMenu(patientOld.PatNum);//Always remove deleted patients from the dropdown menu.
+			bool isGuarantor=_patient.PatNum==_patient.Guarantor;
+			if(isGuarantor && _family.ListPats.Length>1) {
+				MessageBox.Show(Lan.g(this,"You cannot delete the guarantor if there are other family members. You would have to make a different family member the guarantor first."));
 				return;
 			}
-			//not selecting guarantor
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete Patient?")) {
 				return;
 			}
-			_patient.PatStatus=PatientStatus.Deleted;
-			_patient.ChartNumber="";
-			_patient.ClinicNum=0;
-			_patient.FeeSched=0;
-			Popups.MoveForDeletePat(_patient);
-			_patient.Guarantor=_patient.PatNum;
-			_patient.SuperFamily=0;
-			Patients.Update(_patient,patientOld);
-			Patients.UpdateRecalls(_patient,patientOld,"Family Module");//SP-RECALL: the OpenPMS API disables the deleted patient's recalls
-			SecurityLogs.MakeLogEntry(EnumPermType.PatientEdit,patientOld.PatNum,"Patient deleted");
-			ModuleSelected(patientOld.Guarantor);//Sets PatCur to PatOld guarantor.
-			GlobalFormOpenDental.PatientSelected(_patient,false);//PatCur is now the Guarantor.
+			Patient patientOld=_patient.Copy();
+			if(!Patients.DeleteFromFamily(_patient)) {//does not delete notes, etc.
+				return;
+			}
+			if(isGuarantor) {
+				GlobalFormOpenDental.PatientSelected(new Patient(),false);
+				ModuleSelected(0);
+			}
+			else {
+				ModuleSelected(patientOld.Guarantor);//Sets PatCur to PatOld guarantor.
+				GlobalFormOpenDental.PatientSelected(_patient,false);//PatCur is now the Guarantor.
+			}
 			PatientL.RemoveFromMenu(patientOld.PatNum);//Always remove deleted patients from the dropdown menu.
 		}
 
 		private void ToolButGuarantor_Click() {
+			if(!Security.IsAuthorized(EnumPermType.PatientEdit)) {
+				return;
+			}
 			if(_patient.PatNum==_patient.Guarantor) {
 				MessageBox.Show(Lan.g(this,"Patient is already the guarantor.  Please select a different family member."));
 				return;
@@ -1577,23 +1452,21 @@ namespace OpenPmsDental{
 				,"",MessageBoxButtons.OKCancel)!=DialogResult.OK) {
 				return;
 			}
-			if(_patient.SuperFamily==_patient.Guarantor) {//guarantor is also the head of a super family
-				Patients.MoveSuperFamily(_patient.SuperFamily,_patient.PatNum);
-			}
-			Patients.ChangeGuarantorToCur(_family,_patient);
+			Patients.MakeGuarantor(_family,_patient);
 			ModuleSelected(_patient.PatNum);
 		}
 
 		private void ToolButMove_Click() {
-			Patient patientOld=_patient.Copy();
-			//Patient PatCur;
+			if(!Security.IsAuthorized(EnumPermType.PatientEdit)) {
+				return;
+			}
 			if(_patient.PatNum==_patient.Guarantor) {//if guarantor selected
 				if(_patient.SuperFamily==_patient.Guarantor && _loadData.SuperFamilyMembers.Count>1) {
 					MsgBox.Show(this,"You cannot move the head of a super family. If you wish to move the super family head, you must first remove all other super family members.");
 					return;
 				}
 				if(_family.ListPats.Length==1) {//and no other family members
-					if(!MovePats(patientOld)) {
+					if(!MoveGuarantor()) {
 						return;
 					}
 				}
@@ -1608,7 +1481,7 @@ namespace OpenPmsDental{
 							return;
 						}
 					}
-					if(!MovePats(patientOld,_family)) {
+					if(!MoveGuarantor()) {
 						return;
 					}
 				}
@@ -1628,16 +1501,11 @@ namespace OpenPmsDental{
 				case DialogResult.Cancel:
 					return;
 				case DialogResult.Yes://new family (split)
-					Popups.CopyForMovingFamilyMember(_patient);//Copy Family Level Popups to new family. 
-					//Don't need to copy SuperFamily Popups. Stays in same super family.
-					_patient.Guarantor=_patient.PatNum;
-					//keep current superfamily
-					Patients.Update(_patient,patientOld);
+					Patients.MoveToNewFamily(_patient);//keeps the current superfamily
 					//if moving a superfamily non-guar family member out as guar of their own family within the sf, and pref is set, add ins to family members if necessary
 					if(_patient.SuperFamily>0 && PrefC.GetBool(PrefName.SuperFamNewPatAddIns)) {
 						AddSuperGuarPriInsToFam(_patient.Guarantor);
 					}
-					SecurityLogs.MakeLogEntry(EnumPermType.PatientEdit,_patient.PatNum,"Patient moved to new family.");
 					break;
 				case DialogResult.No://move to an existing family
 					if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Select the family to move this patient to from the list that will come up next.")) {
@@ -1649,20 +1517,9 @@ namespace OpenPmsDental{
 						return;
 					}
 					Patient patientInNewFam=Patients.GetPat(frmPatientSelect.PatNumSelected);
-					if(patientInNewFam.Guarantor==_patient.Guarantor) {
+					if(!Patients.MoveToFamily(_patient,patientInNewFam)) {
 						return;// Patient is already a part of the family.
 					}
-					Popups.CopyForMovingFamilyMember(_patient);//Copy Family Level Popups to new Family. 
-					if(_patient.SuperFamily!=patientInNewFam.SuperFamily) {//If they are moving into or out of a superfamily
-						if(_patient.SuperFamily!=0) {//If they are currently in a SuperFamily.  Otherwise, no superfamily popups to worry about.
-							Popups.CopyForMovingSuperFamily(_patient,patientInNewFam.SuperFamily);
-						}
-					}
-					_patient.Guarantor=patientInNewFam.Guarantor;
-					_patient.SuperFamily=patientInNewFam.SuperFamily;//assign to the new superfamily
-					Patients.Update(_patient,patientOld);
-					SecurityLogs.MakeLogEntry(EnumPermType.PatientEdit,_patient.PatNum,"Patient moved from family of '"+patientOld.Guarantor+"' "
-						+"to existing family of '"+_patient.Guarantor+"'");
 					break;
 			}
 			//end guarantor not selected
@@ -2062,17 +1919,14 @@ namespace OpenPmsDental{
 		}
 
 		private void ToolButAddSuper_Click() {
+			if(!Security.IsAuthorized(EnumPermType.PatientEdit)) {
+				return;
+			}
 			//At HQ, some resellers don't add clients through the reseller portal.
 			//Instead, they contact the conversions department and conversions creates a new account for them and adds them to the superfamily.
 			//These accounts are acceptable to add because HQ understands they are not accounts designed to be managed by the Reseller Portal.
 			if(_patient.SuperFamily==0) {
-				Patients.AssignToSuperfamily(_patient.Guarantor,_patient.Guarantor);
-				SecurityLogs.MakeLogEntry(
-					EnumPermType.PatientEdit,
-					_patient.PatNum,
-					Lan.g(this,"Patient added to superfamily. Previous superfamily guarantor: none, and current superfamily guarantor:")+" "+RecordReferenceText.Of(RecordKind.Patient,_patient.SuperFamily)+"."
-					
-					);
+				Patients.StartSuperFamily(_patient);
 				ModuleSelected(_patient.PatNum);
 				return;
 			}
@@ -2083,7 +1937,6 @@ namespace OpenPmsDental{
 				return;
 			}
 			Patient patientSelected=Patients.GetPat(frmPatientSelect.PatNumSelected);
-			long superFamilyGuarantorNumPrevious=patientSelected.SuperFamily;
 			if(patientSelected.SuperFamily==_patient.SuperFamily) {
 				MsgBox.Show(this,"That patient is already part of this superfamily.");
 				return;
@@ -2109,7 +1962,7 @@ namespace OpenPmsDental{
 				return;//don't need to do ModuleSelected, just return
 			}
 			if(diagResult==DialogResult.Yes) {
-				Patients.MoveSuperFamily(patientSelected.SuperFamily,_patient.SuperFamily);
+				Patients.JoinSuperFamilies(patientSelected.SuperFamily,_patient.SuperFamily);
 				if(PrefC.GetBool(PrefName.SuperFamNewPatAddIns)) {
 					listPatientsSuperFam.Select(x => x.Guarantor).Distinct().ForEach(x => AddSuperGuarPriInsToFam(x));
 				}
@@ -2121,29 +1974,7 @@ namespace OpenPmsDental{
 				return;
 			}
 			//None = the fam doesn't belong to another super fam, just move into this super fam
-			if(diagResult==DialogResult.No) {
-				List<long> listPatientNumsInSuperFam=Patients.GetAllFamilyPatNumsForSuperFam(new List<long>(){superFamilyGuarantorNumPrevious});
-				for(int i=0;i<listPatientNumsInSuperFam.Count;i++) { //Create SecurityLog for each member of the superfamily being disbanded.
-					if(listPatientNumsInSuperFam[i]==patientSelected.PatNum) { //SecurityLog for the SuperHead moving to another SuperFamily is already handled.
-						continue;
-					}
-					SecurityLogs.MakeLogEntry(
-						EnumPermType.PatientEdit,
-						listPatientNumsInSuperFam[i],
-						Lan.g(this,"Patient removed from superfamily. Previous superfamily guarantor:")+" "+RecordReferenceText.Of(RecordKind.Patient,superFamilyGuarantorNumPrevious)+
-						Lan.g(this,". Superfamily Disbanded.")
-					);
-				}
-				Popups.RemoveForDisbandingSuperFamily(patientSelected);//as the Disband button does: the popups stay with their families
-				Patients.DisbandSuperFamily(patientSelected.SuperFamily);//adding to this super family will happen below
-			}
-			Patients.AssignToSuperfamily(patientSelected.Guarantor,_patient.SuperFamily);
-			SecurityLogs.MakeLogEntry(
-				EnumPermType.PatientEdit,
-				patientSelected.PatNum,
-				Lan.g(this,"Patient added to superfamily. Previous superfamily guarantor:")+" "+RecordReferenceText.Of(RecordKind.Patient,superFamilyGuarantorNumPrevious)+
-				Lan.g(this,", and current superfamily guarantor:")+" "+RecordReferenceText.Of(RecordKind.Patient,_patient.SuperFamily)+"."
-				);
+			Patients.AddToSuperFamily(patientSelected,_patient.SuperFamily,isPreviousDisbanded:diagResult==DialogResult.No);
 			if(PrefC.GetBool(PrefName.SuperFamNewPatAddIns)) {
 				AddSuperGuarPriInsToFam(patientSelected.Guarantor);
 			}
@@ -2151,7 +1982,7 @@ namespace OpenPmsDental{
 		}
 
 		private void ToolButDisbandSuper_Click() {
-			if(!Security.IsAuthorized(EnumPermType.SuperFamilyDisband,false)) {
+			if(!Security.IsAuthorized(EnumPermType.SuperFamilyDisband,false) || !Security.IsAuthorized(EnumPermType.PatientEdit)) {
 				return;
 			}
 			if(_patient.SuperFamily==0) {
@@ -2161,23 +1992,14 @@ namespace OpenPmsDental{
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Would you like to disband and remove all members in the super family of "+patientSuperHead.GetNameFL()+"?")) {
 				return;
 			}
-			Popups.RemoveForDisbandingSuperFamily(_patient);
-			List<long> listPatientNumsInSuperFam=Patients.GetAllFamilyPatNumsForSuperFam(new List<long>(){_patient.SuperFamily});
-			for(int i=0;i<listPatientNumsInSuperFam.Count;i++) {
-				SecurityLogs.MakeLogEntry(
-					EnumPermType.PatientEdit,
-					listPatientNumsInSuperFam[i],
-					Lan.g(this,"Patient removed from superfamily. Previous superfamily guarantor:")+" "+RecordReferenceText.Of(RecordKind.Patient,_patient.SuperFamily)+
-					Lan.g(this,". Superfamily Disbanded.")
-					);
-			}
-			Patients.DisbandSuperFamily(patientSuperHead.PatNum);
-			SecurityLogs.MakeLogEntry(EnumPermType.SuperFamilyDisband,_patient.PatNum,Lan.g(this,"The super family for")+" "+RecordReferenceText.Of(RecordKind.Patient,_patient.PatNum)+" "+Lan.g(this,"was disbanded."));
+			Patients.DisbandSuperFamilyOf(_patient);
 			ModuleSelected(_patient.PatNum);
 		}
 
 		private void ToolButRemoveSuper_Click() {
-			long superFamilyGuarantorNumPrevious=_patient.SuperFamily;
+			if(!Security.IsAuthorized(EnumPermType.PatientEdit)) {
+				return;
+			}
 			if(_patient.SuperFamily==_patient.Guarantor) {
 				MsgBox.Show(this,"You cannot delete the head of a super family.");
 				return;
@@ -2185,17 +2007,7 @@ namespace OpenPmsDental{
 			if(_patient.SuperFamily==0) {
 				return;
 			}
-			Popups.CopyForFamilyLeavingSuperFamily(_patient.Guarantor,superFamilyGuarantorNumPrevious);//once for the family, not once for each member
-			for(int i=0;i<_family.ListPats.Length;i++) {//remove whole family
-				Patient patientTemp=_family.ListPats[i].Copy();
-				patientTemp.SuperFamily=0;
-				Patients.Update(patientTemp,_family.ListPats[i]);
-				SecurityLogs.MakeLogEntry(
-					EnumPermType.PatientEdit,
-					patientTemp.PatNum,
-					Lan.g(this,"Patient removed from superfamily. Previous superfamily guarantor:")+" "+RecordReferenceText.Of(RecordKind.Patient,superFamilyGuarantorNumPrevious)+"."
-					);
-			}
+			Patients.RemoveFromSuperFamily(_family,_patient);
 			ModuleSelected(_patient.PatNum);
 		}
 		#endregion Methods - Private - GridSuperFam
@@ -2982,8 +2794,11 @@ namespace OpenPmsDental{
 		}
 
 		///<summary>Returns a boolean based on if the current state of the Family module is ready for acting on behalf of the clone feature.
-		///If something is not ready for clone action to be taken a message will show to the user and false will be returned.</summary>
+		///If something is not ready for clone action to be taken, or the user may not edit patients, a message will show and false will be returned.</summary>
 		private bool IsValidForCloneAction() {
+			if(!Security.IsAuthorized(EnumPermType.PatientEdit)) {
+				return false;
+			}
 			if(_patient==null) {
 				MsgBox.Show(this,"Select a patient to perform clone actions.");
 				return false;
@@ -3034,7 +2849,7 @@ namespace OpenPmsDental{
 				if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"Break the currently selected clone from the current clone group?")) {
 					return;
 				}
-				PatientLinks.DeletePatNumTos(_patient.PatNum,PatientLinkType.Clone);
+				Patients.BreakClones(_patient);
 				ModuleSelected(_patient.PatNum);
 				return;
 			}
@@ -3044,7 +2859,7 @@ namespace OpenPmsDental{
 			{
 				return;
 			}
-			PatientLinks.DeletePatNumFroms(_patient.PatNum,PatientLinkType.Clone);
+			Patients.BreakClones(_patient);
 			ModuleSelected(_patient.PatNum);
 		}
 
@@ -3060,7 +2875,7 @@ namespace OpenPmsDental{
 			}
 			string strDataUpdated;
 			try {
-				strDataUpdated=Patients.SynchClonesWithPatient(_patient,_family,_listInsPlans,_listInsSubs,_listBenefits,_listPatPlans);
+				Patients.SynchronizeClones(_patient,_family,_listInsPlans,_listInsSubs,_listBenefits,_listPatPlans,out strDataUpdated);
 			}
 			catch(ODException ex) {//UNIQUE-EMAIL: a clone's own e-mail address is on another patient's chart, and the copied status brings the clone under the rule
 				ModuleSelected(_patient.PatNum);
@@ -3114,7 +2929,8 @@ namespace OpenPmsDental{
 				+"We recommend canceling TSI professional collection before moving a family member.\r\nContinue with the move?");
 		}
 
-		private bool MovePats(Patient patientOld,Family family=null) {
+		///<summary>Moves the guarantor, with any merged members of the family, to another family. False when it was cancelled or is the same family.</summary>
+		private bool MoveGuarantor() {
 			//no need to check insurance.  It will follow.
 			if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"Moving the guarantor will cause two families to be combined.  The financial notes for both families will be combined and may need to be edited.  Do you wish to continue?")) {
 				return false;
@@ -3131,27 +2947,11 @@ namespace OpenPmsDental{
 				return false;
 			}
 			Patient patientInNewFam=Patients.GetPat(frmPatientSelect.PatNumSelected);
-			if(family!=null) {//Move all family members marked as merged silently (The family should only contain guarantor and any merged pats at this point)
-				for(int i=0;i<family.ListPats.Count();i++) {
-					if(family.ListPats[i].PatNum==patientOld.PatNum) {
-						continue;//Don't move current pat yet
-					}
-					Patient patientOldFam=family.ListPats[i].Copy();
-					family.ListPats[i].Guarantor=patientInNewFam.Guarantor;
-					family.ListPats[i].SuperFamily=patientInNewFam.SuperFamily;
-					Patients.Update(family.ListPats[i],patientOldFam);
-				}
+			//The family has only the guarantor and any merged pats at this point: those are moved silently.
+			List<Patient> listPatientsMerged=_family.ListPats.ToList().FindAll(x => x.PatNum!=_patient.PatNum);
+			if(!Patients.MoveGuarantorToFamily(_patient,listPatientsMerged,patientInNewFam)) {
+				return false;//already a part of the family
 			}
-			if(_patient.SuperFamily!=patientInNewFam.SuperFamily) {//If they are moving into or out of a superfamily
-				if(_patient.SuperFamily!=0) {//If they are currently in a SuperFamily and moving out.  Otherwise, no superfamily popups to worry about.
-					Popups.CopyForMovingSuperFamily(_patient,patientInNewFam.SuperFamily);
-				}
-			}
-			_patient.Guarantor=patientInNewFam.Guarantor;
-			_patient.SuperFamily=patientInNewFam.SuperFamily;
-			Patients.Update(_patient,patientOld);
-			_family=Patients.GetFamily(_patient.PatNum);
-			Patients.CombineGuarantors(_family,_patient);
 			return true;
 		}
 

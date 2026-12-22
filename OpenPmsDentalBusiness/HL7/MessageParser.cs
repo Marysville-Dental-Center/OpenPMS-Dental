@@ -13,6 +13,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 		private static HL7Msg _hl7MsgCur;
 		private static bool _isEcwHL7Def=false;//set to true if enabled def is internal type eCWTight, eCWFull, or eCWStandalone
 		private static Appointment _aptProcessed;//return value for ProcessSeg if an appointment was processed
+		private static string _noteEmails="";//RULES-A: the e-mail addresses of this message that were left out (LeaveOutTakenEmail), for its note
 		//Open \\SERVERFILES\storage\OPEN DENTAL\Programmers Documents\Standards (X12, ADA, etc)\HL7\Version2.6\V26_CH02_Control_M4_JAN2007.doc
 		//At the top of page 33, there are rules for the recipient.
 		//Basically, they state that parsing should not fail just because there are extra unexpected items.
@@ -37,6 +38,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 			}
 			_isVerboseLogging=isVerboseLogging;
 			_isNewPat=false;
+			_noteEmails="";
 			#region Get and Validate Message Definition for This Message
 			HL7Def def=HL7Defs.GetOneDeepEnabled();
 			if(def==null) {
@@ -467,6 +469,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 				EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"Patient demographics not processed due to missing first or last name. PatNum:"+pat.PatNum.ToString()
 					,EventLogEntryType.Information);
 				_hl7MsgCur.Note="Patient demographics not processed due to missing first or last name. PatNum:"+pat.PatNum.ToString();
+				AddNoteEmails();
 				HL7Msgs.Update(_hl7MsgCur);
 			}
 			else {
@@ -475,6 +478,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 					EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"Updated patient "+pat.GetNameFLnoPref(),EventLogEntryType.Information);
 				}
 				_hl7MsgCur.HL7Status=HL7MessageStatus.InProcessed;
+				AddNoteEmails();
 				HL7Msgs.Update(_hl7MsgCur);
 			}
 			#region SRM Segment for OD as Filler Application
@@ -1196,6 +1200,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 						continue;
 				}
 			}
+			LeaveOutTakenEmail(guar,isNewGuar ? "" : guarOld.Email);
 			if(isNewGuar) {
 				if(guar.PatNum==0) {
 					guarOld=guar.Copy();
@@ -1661,11 +1666,33 @@ namespace OpenPmsDentalBusiness.HL7 {
 						continue;
 				}
 			}
+			LeaveOutTakenEmail(pat,patOld.Email);
 			Patients.Update(pat,patOld);
 			if(_isVerboseLogging) {
 				EventLog.WriteEntry(ProgramNames.EventLogSourceHL7,"Updated patient "+pat.GetNameFLnoPref()+" due to an incoming PID segment.",EventLogEntryType.Information);
 			}
 			return;
+		}
+
+		///<summary>RULES-A (docs/specs/unique-patient-email.md, section 4): when another patient's chart has the e-mail address the message gives, the patient keeps
+		///the one they had (none for a new chart), the rest of the message is taken, and its note says so.</summary>
+		private static void LeaveOutTakenEmail(Patient patient,string emailOld) {
+			if(!PatientEmailRule.KeepEmailIfTaken(patient,emailOld)) {
+				return;
+			}
+			string note="The e-mail address was left out: it is already on another patient's chart.";
+			if(patient.PatNum!=0) {//0 for a guarantor who is not in the database yet
+				note+=" PatNum: "+patient.PatNum.ToString(CultureInfo.InvariantCulture);
+			}
+			_noteEmails+=(_noteEmails=="" ? "" : "\r\n")+note;
+		}
+
+		///<summary>Adds the addresses left out to the message's note, after anything the segments wrote there.</summary>
+		private static void AddNoteEmails() {
+			if(_noteEmails=="") {
+				return;
+			}
+			_hl7MsgCur.Note+=(string.IsNullOrEmpty(_hl7MsgCur.Note) ? "" : "\r\n")+_noteEmails;
 		}
 
 		public static void ProcessPR1(Patient pat,HL7DefSegment segDef,SegmentHL7 seg,MessageHL7 msg) {

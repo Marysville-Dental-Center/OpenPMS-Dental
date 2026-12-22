@@ -149,7 +149,6 @@ namespace OpenPmsDental {
 			if(!Security.IsAuthorized(EnumPermType.RefAttachAdd,false)) {
 				return;
 			}
-			RefAttach refAttachOld=RefAttachCur.Copy();
 			FrmReferralSelect frmReferralSelect=new FrmReferralSelect();
 			frmReferralSelect.IsSelectionMode=true;
 			frmReferralSelect.ShowDialog();
@@ -157,10 +156,6 @@ namespace OpenPmsDental {
 				return;
 			}
 			RefAttachCur.ReferralNum=frmReferralSelect.ReferralSelected.ReferralNum;
-			if(refAttachOld.ReferralNum!=RefAttachCur.ReferralNum) {
-				SecurityLogs.MakeLogEntry(EnumPermType.RefAttachAdd,RefAttachCur.PatNum,
-					"Referral attachment changed from: '"+Referrals.GetNameFL(refAttachOld.ReferralNum)+"' to: '"+Referrals.GetNameFL(RefAttachCur.ReferralNum)+"'");
-			}
 			FillData();
 		}
 
@@ -231,6 +226,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(!Security.IsAuthorized(EnumPermType.RefAttachAdd)) {//Without it the window only shows the referral.
+				return;
+			}
 			//We want to help EHR users meet their summary of care measure.  So all outgoing patient referrals should warn them if they didn't enter data correctly.
 			if((ReferralType)listRefType.SelectedIndex==ReferralType.RefTo && PrefC.GetBool(PrefName.ShowFeatureEhr)) {
 				string warning="";
@@ -257,7 +255,7 @@ namespace OpenPmsDental {
 					RefAttaches.Insert(RefAttachCur);
 				}
 				else{
-					RefAttaches.Update(RefAttachCur,_refAttachOld);
+					RefAttaches.UpdateAsUser(RefAttachCur,_refAttachOld);
 				}
 			}
 			catch(ApplicationException ex){

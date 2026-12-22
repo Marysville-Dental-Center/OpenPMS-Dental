@@ -1,6 +1,6 @@
 # The inventories' answers, built (RULES-A, RULES-B)
 
-Status (2026-12-22): design, being built. The owner answered the open questions of the API inventories on 2026-12-22 ("go with your suggestions for those choices";
+Status (2026-12-22): design; RULES-A built ([port note](../port-notes/RULES-A.md)), RULES-B being built. The owner answered the open questions of the API inventories on 2026-12-22 ("go with your suggestions for those choices";
 [decision](../decisions/owner-questions.md#the-api-inventories-questions-2026-12-22)). This says what the program does for each now, and what comes with the area's move to the OpenPMS API, so that
 nothing is built twice. The API builds every rule below from the start of its area. No window's layout changes.
 
@@ -8,13 +8,13 @@ nothing is built twice. The API builds every rule below from the start of its ar
 
 | # | Rule | Where |
 |---|---|---|
-| A1 | Moving a family member, Set as Guarantor, Move, and every super family and clone command need **Patient Edit**. Each leaves one Audit Trail line under it on the patient moved, naming what was done by patient numbers | `ControlFamily`, `Patients` |
-| A2 | Deleting a planned appointment in the Chart needs **Appointment Delete** and is logged as every other delete is | `ControlChart` |
-| A3 | Changing or deleting a patient's referral needs **Referral, Add to Patient** (`RefAttachAdd`), as adding one does. A user without it can still look | `FrmRefAttachEdit`, `FrmReferralsPatient` |
-| A4 | Double booking is checked for the provider and hygienist the appointment gets where it is dropped, against all of that provider's appointments of the day, also those the view does not show. The words stay; the preference and the appointment rules decide as today | `ControlApptPanel`, `ControlAppt`, `Appointments.GetDoubleBookedCodes` |
-| A5 | A status set from the Confirmation List, and the patient's own check-in at a kiosk of the program, do what the schedule's status change does: the time of arrival, seating or dismissal, and the visit's group note ([autonote-on-arrival.md](autonote-on-arrival.md)) | `FormConfirmList`, the kiosk's check-in, one method in the business layer |
-| A6 | A patient who has images or eForms cannot be deleted; the message names both kinds with their counts beside what it names today. Pending insurance is deleted with the patient | `Patients`, the delete's check |
-| A7 | An HL7 message whose e-mail address is another patient's is taken without the address, and the message's note says so | `MessageParser`, [unique-patient-email.md](unique-patient-email.md) |
+| A1 | Moving a family member, Set as Guarantor, Move, and every super family and clone command need **Patient Edit**, asked before any question (Disband also its own permission, as before). Each leaves an Audit Trail line under it on the patient moved (where it moves several families or merged charts at once, on each of their patients), naming what was done by patient numbers; synchronizing clones, on each chart it changed; breaking a clone group from the original, one line on the original | `ControlFamily`, `Patients.FamilyCommands.cs`, `FormCloneAdd` |
+| A2 | Deleting a planned appointment in the Chart (Delete, and Done, which deletes them all) needs **Appointment Delete** and is logged under it, one line each | `ControlChart`, `Appointments.DeletePlanned` |
+| A3 | Changing a patient's referral, also its place in the list (Up, Down), needs **Referral, Add to Patient** (`RefAttachAdd`), as adding one does, and a change is logged under it. A user without it can still look. Detach keeps its own permission, **Referral, Delete from Patient** (`RefAttachDelete`), which it had already | `FrmRefAttachEdit`, `FrmReferralsPatient`, `RefAttaches` |
+| A4 | Double booking is checked for the provider the appointment gets where it is dropped (the hygienist of a hygiene appointment, else the provider), against all of that provider's appointments of the day, also those the view does not show. It is asked of the database once, at the drop, after the question about the new provider. Not on the schedule (unscheduled, planned) or broken: not counted. The words stay; the appointment rules decide as today | `ControlAppt`, `Appointments.IsDoubleBookingBlocked` |
+| A5 | A status set from the Confirmation List does what the schedule's status change does: the time of arrival, seating or dismissal, and the visit's group note ([autonote-on-arrival.md](autonote-on-arrival.md)). The status an appointment has already, set again, writes nothing: its time stays. The kiosk of the program (`FormTerminal`) only takes forms and sets no status, so it needs nothing; a patient's own check-in is recorded by the OpenPMS API, which follows the same rule (section 3) | `FormConfirmList`, `Appointments.SetConfirmed` |
+| A6 | A patient who has images or eForms cannot be deleted; the message names both kinds with their counts beside what it names today (a mount counts as one image). Pending insurance is deleted with the patient | `Patients.GetDeleteBlockers`, `Patients.DeleteFromFamily` |
+| A7 | An HL7 message whose e-mail address is another patient's is taken without the address (the patient keeps the one they had), and the message's note says so. The same for the guarantor the message names | `MessageParser`, [unique-patient-email.md](unique-patient-email.md) |
 
 ## 2. In the program now: RULES-B, plans, insurance and setup
 
@@ -40,6 +40,7 @@ nothing is built twice. The API builds every rule below from the start of its ar
   (`clearTCodes`) stay and move with the area.
 - **Setup lists:** Cancel discards everything in Edit Auto Code, Mount, Prescription Template, Patient Field and HL7 Definition; vendor credentials that only the program uses move to the API's key store.
 - **Insurance:** the coverage and security logs store patient numbers, not names.
+- **Appointments:** the patient's own check-in at a front desk device stamps the arrival and makes the visit's group note in the API, as A5 does here.
 - **HL7 service:** stays direct until patients, appointments and procedures have moved, then a job of the API with its own design.
 - **Security and practice (M-K):** orthodontic cases' log line; richer lines for the setup lists.
 

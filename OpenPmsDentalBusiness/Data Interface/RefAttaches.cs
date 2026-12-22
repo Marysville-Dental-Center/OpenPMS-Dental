@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Data;
+using System.Globalization;
 using System.Reflection;
 
 namespace OpenPmsDentalBusiness{
@@ -158,13 +159,46 @@ namespace OpenPmsDentalBusiness{
 		#endregion
 
 		#region Update
-		///<summary>Writes only the columns that differ from attachOld.</summary>
-		public static void Update(RefAttach attach,RefAttach attachOld) {
+		///<summary>Writes only the columns that differ from attachOld. False when none does.</summary>
+		public static bool Update(RefAttach attach,RefAttach attachOld) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),attach,attachOld);
-				return;
+				return Meth.GetBool(MethodBase.GetCurrentMethod(),attach,attachOld);
 			}
-			Crud.RefAttachCrud.Update(attach,attachOld);
+			return Crud.RefAttachCrud.Update(attach,attachOld);
+		}
+
+		///<summary>RULES-A: a user's change of a patient's referral, which needs Referral, Add to Patient, as adding one does, with its Audit Trail line.
+		///False, with nothing written, without the permission. A save that changes nothing writes no line.</summary>
+		public static bool UpdateAsUser(RefAttach attach,RefAttach attachOld) {
+			Meth.NoCheckMiddleTierRole();
+			if(!Security.IsAuthorized(EnumPermType.RefAttachAdd,suppressMessage:true)) {
+				return false;
+			}
+			if(!Update(attach,attachOld)) {
+				return true;
+			}
+			string logText="Referral attachment edited for referral #"+attach.ReferralNum.ToString(CultureInfo.InvariantCulture);
+			if(attach.ReferralNum!=attachOld.ReferralNum) {
+				logText="Referral attachment changed from: '"+Referrals.GetNameFL(attachOld.ReferralNum)+"' to: '"+Referrals.GetNameFL(attach.ReferralNum)+"'";
+			}
+			SecurityLogs.MakeLogEntry(EnumPermType.RefAttachAdd,attach.PatNum,logText);
+			return true;
+		}
+
+		///<summary>Up and Down in the list of a patient's referrals: the two trade places. Needs the permission of UpdateAsUser. Only the order is
+		///written, with no Audit Trail line.</summary>
+		public static bool SwapOrder(RefAttach attach,RefAttach attachOther) {
+			Meth.NoCheckMiddleTierRole();
+			if(!Security.IsAuthorized(EnumPermType.RefAttachAdd,suppressMessage:true)) {
+				return false;
+			}
+			RefAttach attachOld=attach.Copy();
+			RefAttach attachOtherOld=attachOther.Copy();
+			attach.ItemOrder=attachOtherOld.ItemOrder;
+			Update(attach,attachOld);
+			attachOther.ItemOrder=attachOld.ItemOrder;
+			Update(attachOther,attachOtherOld);
+			return true;
 		}
 		#endregion
 

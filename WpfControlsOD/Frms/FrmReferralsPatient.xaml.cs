@@ -448,6 +448,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butUp_Click(object sender,EventArgs e) {
+			if(!Security.IsAuthorized(EnumPermType.RefAttachAdd)) {
+				return;
+			}
 			if(gridMain.SelectedIndices.Length!=1) {
 				MsgBox.Show(this,"Please select exactly one referral first.");
 				return;
@@ -458,12 +461,7 @@ namespace OpenPmsDental {
 			}
 			RefAttach refAttachSource=((RefAttach)gridMain.ListGridRows[selectedIndex].Tag);
 			RefAttach refAttachDest=((RefAttach)gridMain.ListGridRows[selectedIndex-1].Tag);
-			RefAttach refAttachSourceOld=refAttachSource.Copy();
-			RefAttach refAttachDestOld=refAttachDest.Copy();
-			refAttachSource.ItemOrder=refAttachDestOld.ItemOrder;
-			RefAttaches.Update(refAttachSource,refAttachSourceOld);//the order only
-			refAttachDest.ItemOrder=refAttachSourceOld.ItemOrder;
-			RefAttaches.Update(refAttachDest,refAttachDestOld);
+			RefAttaches.SwapOrder(refAttachSource,refAttachDest);
 			if(!gridMain.SwapRows(selectedIndex,selectedIndex-1)) {
 				MsgBox.Show(this,"Unable to change order.");
 				return;
@@ -472,6 +470,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butDown_Click(object sender,EventArgs e) {
+			if(!Security.IsAuthorized(EnumPermType.RefAttachAdd)) {
+				return;
+			}
 			if(gridMain.SelectedIndices.Length!=1) {
 				MsgBox.Show(this,"Please select exactly one referral first.");
 				return;
@@ -482,12 +483,7 @@ namespace OpenPmsDental {
 			}
 			RefAttach refAttachSource=((RefAttach)gridMain.ListGridRows[selectedIndex].Tag);
 			RefAttach refAttachDest=((RefAttach)gridMain.ListGridRows[selectedIndex+1].Tag);
-			RefAttach refAttachSourceOld=refAttachSource.Copy();
-			RefAttach refAttachDestOld=refAttachDest.Copy();
-			refAttachSource.ItemOrder=refAttachDestOld.ItemOrder;
-			RefAttaches.Update(refAttachSource,refAttachSourceOld);//the order only
-			refAttachDest.ItemOrder=refAttachSourceOld.ItemOrder;
-			RefAttaches.Update(refAttachDest,refAttachDestOld);
+			RefAttaches.SwapOrder(refAttachSource,refAttachDest);
 			if(!gridMain.SwapRows(selectedIndex,selectedIndex+1)) {
 				MsgBox.Show(this,"Unable to change order.");
 				return;

@@ -72,9 +72,12 @@ and the step stops; section 3 keeps that from happening. `db/init/new-database.s
   (parameterized, covered charts only, comparing as the key compares): Edit Patient (OK), Add Family (also among its own new members, before the first insert), sheet and eForm import, the
   Patient Status tool. Each shows the message and saves nothing; the Patient Status tool leaves only the patients concerned as they are.
 - **Nobody to ask, or many patients** (2026-12-22, [api-patients.md](api-patients.md), section 9): auto import of an eForm, the 834 import and the
-  Paperless Technology file watcher leave a taken address out (`PatientEmailRule.KeepEmailIfTaken`), import the rest and say so. **Clones** and a
+  Paperless Technology file watcher leave a taken address out (`PatientEmailRule.KeepEmailIfTaken`), import the rest and say so. **An HL7
+  message** too (owner, 2026-12-22; [inventory-answers.md](inventory-answers.md), A7): the patient, or the guarantor it names, keeps the address
+  they had, or none when new, and the message's note says "The e-mail address was left out: it is already on another patient's chart." with the
+  PatNum. **Clones** and a
   family member added in the Family module never get the patient's address.
-- **Every other save** (HL7, X834, bridges, the API paths, the Middle Tier) goes through `Patients.Insert`/`Update`: a `MySqlException`
+- **Every other save** (bridges, the API paths, the Middle Tier) goes through `Patients.Insert`/`Update`: a `MySqlException`
   1062 naming `portal_active_email_uniq` becomes an `ODException` with the message, on the server side of the Middle Tier (review finding
   5). No other duplicate-key error changes.
 - **"Same for family"** (`checkEmailPhoneSame`, `Patients.UpdateEmailPhoneForFam`) copies the phones and text permission only; its label

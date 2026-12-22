@@ -234,7 +234,7 @@ namespace OpenPmsDental {
 				clinicNum=comboClinic.GetSelected<Clinic>().ClinicNum;
 			}
 			defNum=comboSpecialty.GetSelected<Def>().DefNum;
-			Patient patientClone=Patients.CreateCloneAndSynch(_patientMaster,_family,_listInsPlans,_listInsSubs,_listBenefits,_provNumSelected,clinicNum);
+			Patient patientClone=Patients.AddClone(_patientMaster,_family,_listInsPlans,_listInsSubs,_listBenefits,_provNumSelected,clinicNum);
 			if(patientClone!=null) {
 				PatNumClone=patientClone.PatNum;
 				if(defNum!=0) {

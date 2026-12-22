@@ -17,7 +17,7 @@ using OpenPmsDentalBusiness;
 
 namespace BAUDITTests {
 	[TestClass]
-	public class PatientSavesDbTests {
+	public partial class PatientSavesDbTests {
 		private static readonly string DB_NAME=ScratchDb.NewName();
 		private static string? _skipReason;
 		private static int _counter;

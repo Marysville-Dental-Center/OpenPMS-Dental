@@ -740,6 +740,9 @@ namespace OpenPmsDentalBusiness {
 			foreach(Patient patientSynch in arraySynchPatients) {
 				string changes=SynchCloneWithPatient(patient,patientSynch,familyCur,listInsPlans,listInsSubs,listBenefits,listPatPlans);
 				if(!string.IsNullOrWhiteSpace(changes)) {
+					//At once, so a clone changed before one that is refused has its line.
+					SecurityLogs.MakeLogEntry(EnumPermType.PatientEdit,patientSynch.PatNum,
+						"Demographics and insurance plans synchronized from "+RecordReferenceText.Of(RecordKind.Patient,patient.PatNum)+" of the same clone group.");
 					stringBuilder.AppendLine(Lans.g("ContrFamily","The following changes were made to the patient")
 							+" "+patientSynch.PatNum+" - "+Patients.GetNameFL(patientSynch.LName,patientSynch.FName,patientSynch.Preferred,patientSynch.MiddleI)
 							+":\r\n"+changes);

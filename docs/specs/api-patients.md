@@ -257,9 +257,9 @@ row; since bug 12 also `claim.OrderingReferralNum` (not when the claims area is 
 | dictated Refer To (353-) | `RefAttachAdd` | `Referred To <...>` after its window |
 | Edit Patient (`F/FormPatientEdit.cs:2378`), Add Family, sheet import (`F/FormSheetImport.cs:3288`, no permission), EHR (`F/FormEHR.cs:263,436`) | `RefAttachAdd`, except as said | `Referred From <...>` |
 | eForm auto import (`B/EForms/EFormImport.cs:570`): only when the patient has none and exactly one visible referral has that name | none | in the import's line |
-| Edit Referral Attachment (`Frm/FrmRefAttachEdit.xaml.cs:236`) | none to save (`RefAttachAdd` only to change the referral) | **none**. "Please fix data entry errors first." |
+| Edit Referral Attachment, Save (`RefAttaches.UpdateAsUser`) | `RefAttachAdd` (inventory-answers A3) | `RefAttachAdd`: `Referral attachment edited for referral #<n>`, or, when the referral itself was changed, `Referral attachment changed from: '<name FL>' to: '<name FL>'`; none when nothing changed. "Please fix data entry errors first." |
 | Detach (224) | `RefAttachDelete`, "Detach Referral?" | `RefAttachDelete`: `Referral attachment deleted for <...>`; later items move up one (`DI/RefAttaches.cs:182`) |
-| Up, Down (456-488) | none | none: swaps two `ItemOrder` in two whole-row updates |
+| Up, Down (`RefAttaches.SwapOrder`) | `RefAttachAdd` | none: swaps two `ItemOrder` |
 
 New rows: `RefDate` today; `IsTransitionOfCare` the referral's `IsDoctor` (custom: false); Refer To: `ProcNum` of the window, `ProvNum` = the user's provider, else that of the
 patient's last appointment, else the patient's. With `AutomaticSummaryOfCareWebmail`, Refer To then sends a summary of care (an e-mail message and an EHR event: M-G and the
@@ -308,7 +308,7 @@ The phone index per patient (`SyncPats`, 125): delete the patient's rows of type
 
 | Import | Writes | Log |
 |---|---|---|
-| HL7 (`B/HL7/MessageParser.cs`, in the HL7 service) | insert (253-258 find; 399, 403 with the sender's number for eCW), `Guarantor` = self when 0, demographics by the definition's fields, the GT1 guarantor inserted or updated (1059, 1202-1216), races (1525, 1543), PV1: `PriProv`, clinic, site, grade, urgency (2125) | `PatientCreate` `Created from HL7.`, source HL7; the provider line `Primary provider changed from ... due to an indound HL7 message PV1 segment.`; clinic and preferred name with `From an inbound HL7 message (PV1 segment).` |
+| HL7 (`B/HL7/MessageParser.cs`, in the HL7 service) | insert (253-258 find; 399, 403 with the sender's number for eCW), `Guarantor` = self when 0, demographics by the definition's fields (an e-mail address another patient has is left out and named in the message's note: `unique-patient-email.md`, section 4), the GT1 guarantor inserted or updated (1059, 1202-1216), races (1525, 1543), PV1: `PriProv`, clinic, site, grade, urgency (2125) | `PatientCreate` `Created from HL7.`, source HL7; the provider line `Primary provider changed from ... due to an indound HL7 message PV1 segment.`; clinic and preferred name with `From an inbound HL7 message (PV1 segment).` |
 | eCW (`B/HL7old/EcwADT.cs:103-124`, `EcwSegmentPID.cs:125-132`, `EcwSIU.cs:90-100`) | the same | `Created from HL7 for eCW.` (ADT) |
 | 834 (`OpenPmsDental/Logic/EtransL.cs:549-575`, `B/X12/X834.cs:1700-1795`) | a new patient: status Patient, billing type and provider defaults, clinic, own guarantor; an existing one: name, address, phones, e-mail, birth date, gender, position, language, school, race, each only when the file has it | `PatientCreate` `Created from Import Ins Plans 834.`; `PatientEdit` `Demographics edited from Import Ins Plans 834.`; source `InsPlanImport834` |
 | Sheet and eForm import window (`F/FormSheetImport.cs:3276-3290, 3590`) | demographics, address to the family when marked the same, referral, patient fields, insurance, emergency contact, allergies, medications, problems | `From sheet import.` or `From eForm import.`; the import's `SheetEdit` lines |
@@ -459,22 +459,22 @@ line, no phone index, no patient note, no HL7, the practice's billing type and n
 ### 4.3 Family module, Delete (`MM/ControlFamily.cs:1437`) → `deletePatient`
 
 `PatientEdit`. Refused while the patient has any of these, all listed in one message, "You cannot delete this patient without first deleting the following data:" and a line for
-each, in this order: Procedures; Appointments; Claims; Adjustments; Payments (splits); Procedures attached to claims (claimprocs); Commlog entries; Payment plans; Insurance plans
-(`patplan`, or subscriber of a family's `inssub`); Referrals; Medications; Attached Super Family (is its head); Sheets; Repeating Charges; Credit Cards; Registration Keys; Perio
+each, in this order (`Patients.GetDeleteBlockers`): Procedures; Appointments; Claims; Adjustments; Payments (splits); Procedures attached to claims (claimprocs); Commlog entries; Payment plans; Insurance plans
+(`patplan`, or subscriber of a family's `inssub`); Referrals; Medications; Attached Super Family (is its head); Sheets; `eForms: <n>` (any status); `Images: <n>` (documents that are in no mount, and mounts); Repeating Charges; Credit Cards; Registration Keys; Perio
 Chart; Attached Clones; Discount Plan; Allergies; Problems (inactive too). A guarantor with other members: "You cannot delete the guarantor if there are other family members. You
-would have to make a different family member the guarantor first." Then "Delete Patient?". Writes: popups moved (3.7, before the super family is cleared); `patient`: status
-Deleted, `ChartNumber` "", `ClinicNum` 0, `FeeSched` 0, `Guarantor` self, `SuperFamily` 0; recalls (`From` "Family Module"); log `PatientEdit` `Patient deleted`. Not checked, so
-left as they are: images, eForms, pending insurance, tasks, recalls. The API answers 409 `in_use` with the kinds that stop it, as the program lists them.
+would have to make a different family member the guarantor first." Then "Delete Patient?". Writes (`Patients.DeleteFromFamily`): popups moved (3.7, before the super family is cleared); `patient`: status
+Deleted, `ChartNumber` "", `ClinicNum` 0, `FeeSched` 0, `Guarantor` self, `SuperFamily` 0; the patient's `inspending` rows deleted (not those where the patient is only the subscriber); recalls (`From` "Family Module"); log `PatientEdit` `Patient deleted`. Not checked, so
+left as they are: tasks, recalls. The API answers 409 `in_use` with the kinds that stop it, as the program lists them.
 
 ### 4.4 Family module, Set as Guarantor (`MM/ControlFamily.cs:1600`; `Patients.ChangeGuarantorToCur` 2402) → `setPatientGuarantor`
 
-No permission. "Patient is already the guarantor.  Please select a different family member."; "Make the selected patient the guarantor?". In order: when the old guarantor heads
+`PatientEdit`, before any question (as every command of 4.4 to 4.7; `DI/Patients.FamilyCommands.cs`). "Patient is already the guarantor.  Please select a different family member."; "Make the selected patient the guarantor?". In order: when the old guarantor heads
 the super family, every member's `SuperFamily` becomes the new one's number; `FamFinUrgNote` moved from the old guarantor to the new; `patientnote.FamFinancial` the same;
-`Guarantor` of every member, all statuses. No log line. The stored aging stays on the old guarantor's row until aging runs (section 9, 16).
+`Guarantor` of every member, all statuses. Log `PatientEdit`, on the patient: `Patient made the guarantor of the family. The previous guarantor was patient #<n>.` The stored aging stays on the old guarantor's row until aging runs (section 9, 16).
 
 ### 4.5 Family module, Move (`MM/ControlFamily.cs:1616`, `MovePats` 3137; `Patients.CombineGuarantors` 2439) → `movePatient`
 
-No permission. The questions, all the client's:
+`PatientEdit`. The questions, all the client's:
 
 | Case | Rule and words |
 |---|---|
@@ -486,12 +486,12 @@ No permission. The questions, all the client's:
 
 Writes:
 - **Not the guarantor, new family**: `CopyForMovingFamilyMember`; `Guarantor` = self (super family kept); with `SuperFamNewPatAddIns`, the super family guarantor's primary plan
-  offered to the family (M-F, 8); log `PatientEdit` `Patient moved to new family.`
+  offered to the family (M-F, 8); log `PatientEdit` `Patient moved from family of '<old guarantor number>' to new family.`
 - **Not the guarantor, existing family** (nothing when it is the same family): `CopyForMovingFamilyMember`; when the super family differs and there was one,
   `CopyForMovingSuperFamily`; `Guarantor`, `SuperFamily` of the new family; log `Patient moved from family of '<old guarantor number>' to existing family of '<new>'`.
-- **The guarantor**: merged members' `Guarantor` and `SuperFamily`; `CopyForMovingSuperFamily` when it differs; the patient's; then the notes joined: `FamFinUrgNote` = the new
-  guarantor's + the mover's, no separator, written to the guarantor only (bug 16); the mover's cleared; the guarantor's `FamFinancial` = its own + the mover's, the mover's cleared. No log
-  line.
+- **The guarantor** (nothing when it is the same family: joining it to itself would erase its notes, bug 31): merged members' `Guarantor` and `SuperFamily`; `CopyForMovingSuperFamily` when it differs; the patient's; then the notes joined: `FamFinUrgNote` = the new
+  guarantor's + the mover's, no separator, written to the guarantor only (bug 16); the mover's cleared; the guarantor's `FamFinancial` = its own + the mover's, the mover's cleared. Log, on
+  the guarantor and on each merged member: the line of the existing family.
 
 Request `{Guarantor: number or null, ConfirmedCollections: true, AddSuperFamilyInsurance: bool}`. Refusals: `super_family_head`, `guarantor_has_family`, `same_family` (200,
 nothing written), `sent_to_collections` without the confirmation.
@@ -500,27 +500,28 @@ nothing written), `sent_to_collections` without the confirmation.
 
 | Button | Permission | Writes and log (`PatientEdit`, with the program's record reference as the number) |
 |---|---|---|
-| Add, no super family yet | none | `SuperFamily` = the family's guarantor and `HasSuperBilling` 1 for the family (`AssignToSuperfamily` 4317). `Patient added to superfamily. Previous superfamily guarantor: none, and current superfamily guarantor: <patient reference>.` |
-| Add another family | none; "That patient is already part of this superfamily." | the selected patient's family assigned. `Patient added to superfamily. Previous superfamily guarantor: <ref>, and current superfamily guarantor: <ref>.` Then the insurance offer |
-| ... whose guarantor heads another super family of several families | asks Yes, No or Cancel ("You are about to move the head of another super family.  Would you like to move all members of that super family to this super family?" and three explaining lines) | Yes: `MoveSuperFamily` (all its members; `HasSuperBilling` as it was; no log), insurance offered per family. No: a line `Patient removed from superfamily. Previous superfamily guarantor: <ref>. Superfamily Disbanded.` for each member but the selected, popups to Family level (bug 10), `DisbandSuperFamily`, then as above |
-| Remove | none, no question. "You cannot delete the head of a super family." | the family's popups copied once (bug 15); each member's `SuperFamily` 0; `Patient removed from superfamily. Previous superfamily guarantor: <ref>.` |
-| Disband | `SuperFamilyDisband`; "Would you like to disband and remove all members in the super family of <name>?" | popups to Family level; the "Superfamily Disbanded." line per member; `SuperFamily` 0; `SuperFamilyDisband`: `The super family for <ref> was disbanded.` |
+| Add, no super family yet | `PatientEdit` | `SuperFamily` = the family's guarantor and `HasSuperBilling` 1 for the family (`AssignToSuperfamily` 4317). `Patient added to superfamily. Previous superfamily guarantor: none, and current superfamily guarantor: <patient reference>.` |
+| Add another family | `PatientEdit`; "That patient is already part of this superfamily." | the selected patient's family assigned. `Patient added to superfamily. Previous superfamily guarantor: <ref>, and current superfamily guarantor: <ref>.` Then the insurance offer |
+| ... whose guarantor heads another super family of several families | asks Yes, No or Cancel ("You are about to move the head of another super family.  Would you like to move all members of that super family to this super family?" and three explaining lines) | Yes: `MoveSuperFamily` (all its members; `HasSuperBilling` as it was), the line of Add another family on each member, insurance offered per family. No: a line `Patient removed from superfamily. Previous superfamily guarantor: <ref>. Superfamily Disbanded.` for each member but the selected, popups to Family level (bug 10), `DisbandSuperFamily`, then as above |
+| Remove | `PatientEdit`, no question. "You cannot delete the head of a super family." | the family's popups copied once (bug 15); each member's `SuperFamily` 0; `Patient removed from superfamily. Previous superfamily guarantor: <ref>.` |
+| Disband | `SuperFamilyDisband` and `PatientEdit`; "Would you like to disband and remove all members in the super family of <name>?" | popups to Family level; the "Superfamily Disbanded." line per member; `SuperFamily` 0; `SuperFamilyDisband`: `The super family for <ref> was disbanded.` |
 
 → `addToSuperFamily` `{PatNum, WhenHeadOfAnother: MoveAll | Disband, AddInsurance}` (409 `heads_super_family` without the choice), `removeFromSuperFamily`,
 `disbandSuperFamily`. The program's texts stay; the record references are the API's record names.
 
 ### 4.7 Clones (`F/FormCloneAdd.cs:237`; `Patients.CreateCloneAndSynch` 657, `SynchClonesWithPatient` 723)
 
-No permission. **Add** → `createPatientClone` `{PriProv, ClinicNum, SpecialtyDefNum}`: a patient with the master's names in capitals and birth date, the chosen provider (0: the
-practice's) and clinic; log `PatientCreate` `Created from Family Module Clones Add button.`; the link; with `CloneCreateSuperFamily`: own guarantor, super billing, in the
+`PatientEdit`. **Add** → `createPatientClone` `{PriProv, ClinicNum, SpecialtyDefNum}`: a patient with the master's names in capitals and birth date, the chosen provider (0: the
+practice's) and clinic; log `PatientCreate` `Created from Family Module Clones Add button.`, and at the end `PatientEdit` `Patient added as a clone of patient #<n>.`, both on the clone; the link; with `CloneCreateSuperFamily`: own guarantor, super billing, in the
 master's super family (made first for the master's family when there is none), else the master's guarantor and super family; the synchronisation; then the specialty `deflink`.
 **Synchronise** → `syncPatientClones`: the selected patient's demographics to every other clone of the group and the original: names (capitals for clones, first letter for the
 original), title, preferred name, middle initial, birth date, responsible party, status, gender, language, SSN, position, address, county, address note, phones,
-`TxtMsgOk`, never the e-mail address (bug 5), billing type, fee schedule, credit type, Medicaid ID, medical urgent note; log: billing type line, and preferred name and clinic with
-`From clone synch with patient #<n>.`; then coverage: extra `patplan` rows dropped, missing added, others' ordinal, pending, relationship and ID copied, a plan with a claim dated
+`TxtMsgOk`, never the e-mail address (bug 5), billing type, fee schedule, credit type, Medicaid ID, medical urgent note; log: billing type line, preferred name and clinic with
+`From clone synch with patient #<n>.`, and, on each chart where anything changed, `PatientEdit` `Demographics and insurance plans synchronized from patient #<n> of the same clone group.`; then coverage: extra `patplan` rows dropped, missing added, others' ordinal, pending, relationship and ID copied, a plan with a claim dated
 today left ("Insurance Plans do not match.  Due to a claim with today's date we cannot sync the plans, ..."), log `PatPlanCreate` patient 0
 `One or more PatPlans created via Sync Clone tool.`, estimates, `HasIns`. The answer is the text the window shows ("No changes were made, data already in sync." when empty). No
-recalls follow a status copied here. **Break** → `breakPatientClones`: a clone's own link, or all links of the original. Coverage and estimates are M-F's and M-B's, so clones
+recalls follow a status copied here. **Break** → `breakPatientClones`: a clone's own link, or all links of the original; log on the patient selected: `Patient is no longer a clone of patient #<n>.` or
+`Patient no longer has clones. They were patient #<n>, patient #<n>.` Coverage and estimates are M-F's and M-B's, so clones
 move **after** M-F.
 
 ### 4.8 Add Family (`Frm/FrmPatientAddAll.xaml.cs:2548`) → `addFamily`
@@ -560,8 +561,8 @@ S served, N specified but not served, X missing. "Change" says what the specific
   pressed Set All after they existed. The program checks the first only for an eForm's Add (`Frm/FrmEFormPatientAdd.xaml.cs:44`), the other two never: they are the types of log
   lines. `createPatient`: `PatientEdit` or `PatientCreate`. Patient fields: any signed-in user (`[]`). Employers: `[]`. `createCommContactPatient` has the same problem today
   (`CrmSession.CanCreatePatient`): question 1.
-- `refattaches` update: `RefAttachAdd` in the specification; the program checks nothing. Decided: `RefAttachAdd` (any one of `RefAttachAdd`, `RefAttachDelete` would also do); it
-  is recorded as a deviation (bug 14): staff without the permission can then no longer change an attachment.
+- `refattaches` update: `RefAttachAdd` in the specification, and in the program since 2026-12-22 (owner; [inventory-answers.md](inventory-answers.md), A3): staff without the permission can look at
+  an attachment, not change it.
 - `popups`: create `[]`; update: `PopupEdit` **or the popup's own user**.
 - `payortypes`, `questions`, `formpats`: the program checks nothing in the window, but the modules that open them need their module's permission: use
   `[FamilyModule, ChartModule]` and `[ChartModule, AccountModule]`, not `PatientEdit`.
@@ -571,8 +572,8 @@ S served, N specified but not served, X missing. "Change" says what the specific
 - `patient` columns outside Edit Patient: `ApptModNote`, `PlannedIsDone`: `AppointmentsModule` or `ChartModule`; `FamFinUrgNote`, `BillingCycleDay`: `AccountModule`;
   `SmokingSnoMed`, `Premed`, `MedUrgNote`, `PreferContactConfidential`: `ChartModule`; a status set by an appointment: `AppointmentsModule`. `PatientEdit` covers all. A caller
   sending only its own columns must not need `PatientEdit`.
-- `setPatientGuarantor`, `movePatient`, super families, clones: the program checks nothing. Proposed: `PatientEdit`, which every other family change needs; staff who may use the
-  module but not edit patients lose these buttons (question 2).
+- `setPatientGuarantor`, `movePatient`, super families, clones: `PatientEdit`, which every other family change needs, in the program too since 2026-12-22 (question 2;
+  [inventory-answers.md](inventory-answers.md), A1): staff who may use the module but not edit patients are refused.
 
 ### 5.2 `createPatient` and `updatePatient` as served
 
@@ -757,7 +758,7 @@ save the API replaces, left as it is in the program, and the line says what the 
    gets the previous member's secondary provider.
     **Fixed**. None is 0 for each member (`Providers.GetProvNumAfterNone`).
 9. `MM/ControlFamily.cs:2098-2106`: making a super family logs `_patient.SuperFamily` before it was read again, so the line names patient 0 as the super family's guarantor.
-    **Fixed in the API**, not in the program: `addToSuperFamily` writes the line after the assignment and names the new super family's guarantor (the family's guarantor), never patient 0.
+    **Fixed** with the commands' permission (inventory-answers A1): the line names the new super family's guarantor (the family's guarantor), never patient 0.
 10. `MM/ControlFamily.cs:2145-2168`: a super family disbanded by choosing No keeps its popups at super family level (the Disband button lowers them, 2192), so they no longer show
     for the families. `Popups.MoveForDeletePat` (`DI/Popups.cs:201`) then moves such a popup of a deleted guarantor to patient 0.
     **Fixed**. No lowers the popups of the disbanded super family to Family level, as the Disband button does. Deleting a guarantor who is in no super family moves no popup.
@@ -773,7 +774,7 @@ save the API replaces, left as it is in the program, and the line says what the 
     **Fixed**. A relationship changed or deleted is put back by Cancel, as an added one is.
 14. `Frm/FrmRefAttachEdit.xaml.cs:211`: the provider of a "from" or custom referral is stored as -1; every other path stores 0. The window also saves without a permission or a
     log line.
-    **Fixed** in the program: 0 for "from" and custom (`RefAttaches.GetProvNumToStore`). **Fixed in the API**, not in the program: `updateRefAttach` needs `RefAttachAdd` (5.1) and writes a `RefAttachAdd` line for a change, `Referral attachment edited for <name FL>`. Rows already stored with -1 mean no provider.
+    **Fixed** in the program: 0 for "from" and custom (`RefAttaches.GetProvNumToStore`). The permission and the log line: **Fixed** with inventory-answers A3 (3.8); the line for a changed referral, written before when it was picked, is written when the window is saved. Rows already stored with -1 mean no provider.
 15. `DI/Popups.cs:146-190` from `MM/ControlFamily.cs:2216`: removing a family from a super family copies each super family popup once per member at Family level, so a family of
     three sees it three times. Reading deleted popups (`GetDeletedForFamily`, 71): the `OR` is not in brackets, so for a patient in a super family every archived version of the
     own family's popups is listed too.
@@ -781,7 +782,7 @@ save the API replaces, left as it is in the program, and the line says what the 
 16. `DI/Patients.cs:2449`: after two families are combined every member holds the joined urgent note, not only the guarantor; it comes back when a member becomes a guarantor of
     their own. The question also says the address notes will be combined; nothing does it. Neither this move, Set as Guarantor nor moving a whole super family writes a log line,
     and the stored aging stays with the old guarantor.
-    **Fixed** in the program: only the guarantor holds the joined urgent note, and the question no longer says that address notes are combined (they are not). **Fixed in the API**, not in the program: `setPatientGuarantor` and `movePatient` recompute both families' stored aging in the same call (section 8). The log lines are question 2.
+    **Fixed** in the program: only the guarantor holds the joined urgent note, and the question no longer says that address notes are combined (they are not). **Fixed in the API**, not in the program: `setPatientGuarantor` and `movePatient` recompute both families' stored aging in the same call (section 8). The log lines: **Fixed** with question 2 (4.4 to 4.6).
 17. `F/FormApptEdit.cs:2799-2806`, `MM/ControlAppt.cs:616-623`: a deleted patient becomes Archived without a log line or permission; the first writes every column that differs
     from the window's older copy.
     **Fixed** in the program: only the status is written, against the row in the database (`Patients.ArchiveDeletedPatient`). **Fixed in the API**, not in the program: the status set by an appointment writes the `PatientEdit` line `Patient status changed from Deleted to Archived because an appointment was made for the patient.` No permission is asked: nobody chooses it.
@@ -806,7 +807,7 @@ Found while fixing:
 25. `DI/Automations.cs:346`: the automation Change Patient Status to Deceased deleted the future appointments before the save, which the e-mail rule can refuse with an error (a chart coming from Archived).
     **Fixed**. The e-mail rule is checked before the question, with its message; the appointments are deleted after the save.
 26. `OpenPmsDental/Logic/EtransL.cs:549`, `B/X12/X834.cs:1791`, `WpfControlsOD/Bridges/PaperlessTechnology.cs:314`: an 834 file that gives one address to two members of a family stopped with an error in the middle of the import; the file watcher lost the whole patient, its file already deleted.
-    **Fixed**. `PatientEmailRule.KeepEmailIfTaken`: the address is left out and the rest imported; the 834's summary counts them, the watcher's note has the address. An HL7 message with such an address is still refused as a whole, as the design of 2026-12-05 says.
+    **Fixed**. `PatientEmailRule.KeepEmailIfTaken`: the address is left out and the rest imported; the 834's summary counts them, the watcher's note has the address. An HL7 message with such an address is taken the same way since inventory-answers A7.
 27. `F/FormPatientEdit.cs:2898`: cancelling a new patient in a super family saved everything typed before the cancel, and could be refused by the e-mail rule.
     **Fixed**. Only the super family is cleared.
 28. `Frm/FrmReferralEdit.xaml.cs:444`: saving a referral removed its links to clinics the user cannot see (hidden, or not theirs).
@@ -815,12 +816,18 @@ Found while fixing:
     **Fixed**. Only the order is written.
 30. `F/FormPatientEdit.cs:2543`: the `RequiredFields` line "Saved patient with required fields missing." is written before the checks, so also for a save that is then refused.
     **Fixed in the API**, not in the program: `savePatientEdit` writes it with the save, from `SavedWithRequiredFieldsMissing`.
+31. `MM/ControlFamily.cs:3117` (found with inventory-answers A1): Move, the guarantor selected, with a member of their own family picked as the new family: the family was combined with itself, and its urgent and
+    financial notes were joined to themselves and then erased.
+    **Fixed**. Nothing is written when the family is the same (`Patients.MoveGuarantorToFamily`).
+32. `MM/ControlFamily.cs:1548`: a guarantor whose delete was refused because of other family members was taken off the patient menu, as if deleted.
+    **Fixed**. Only a deleted patient is taken off it.
 
 In the service: 5.2 rows 2, 5, 6 and 12, and `createRefAttach`'s text for a custom referral.
 
 ## 10. Questions for the owner
 
-**Answered (owner, 2026-12-22): as recommended**, all of them that were still open ([decision](../decisions/owner-questions.md#the-api-inventories-questions-2026-12-22)).
+**Answered (owner, 2026-12-22): as recommended**, all of them that were still open ([decision](../decisions/owner-questions.md#the-api-inventories-questions-2026-12-22)). Questions 2 and 4 are
+built in the program ([RULES-A](../port-notes/RULES-A.md)); the text below is the question as it was asked.
 
 1. **Who may add a patient, a patient field value or an employer?** The program lets anyone who may edit patients (or, for the last two, anyone) do it. The specification asks for
    three permissions no administrator can see. Recommended: as the program, and the CRM's new chart the same (`PatientEdit`).
@@ -845,7 +852,7 @@ each entry says; employer names may repeat, as today; `custreference` rows are n
   412.
 - `patientnote`: each caller changes only its fields.
 - Family: guarantor of a super family's head family; move of each kind in 4.5; popups with archives, before and after; notes joined once; aging of both families.
-- Delete: each of the 21 reasons alone, and all in one message.
+- Delete: each of the 23 reasons alone, and all in one message.
 - Referrals: signal on each write; links cleared; merge with ordering referrals; the -1 provider gone.
 - The guard: with the area on, `Patients.Update` with `Guarantor`, `SuperFamily`, `HasIns` or an aging column fails; no direct write of the 18 tables.
 - Service: `updatePatient` never copies the e-mail address; a family of empty addresses, one gets an address and a phone.

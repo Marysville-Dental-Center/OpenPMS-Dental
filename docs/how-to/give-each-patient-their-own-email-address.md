@@ -24,6 +24,8 @@ this rule, the patients who share an address are corrected.
 
 - **Phones same for entire family** copies the phones and the text permission to the family; each member keeps their own address.
 - **Add Family:** each member's address is typed for that member; two members with the same address are refused.
+- **HL7 messages** from another program: a message with another patient's address is taken without it; the patient keeps the address they had, and
+  the message's note says so.
 - **Merging patients:** the patient merged from loses its address; the patient merged into gets it when it has none.
 
 ## Check at any time
