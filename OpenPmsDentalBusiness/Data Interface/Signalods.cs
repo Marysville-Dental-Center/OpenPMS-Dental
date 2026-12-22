@@ -494,6 +494,13 @@ namespace OpenPmsDentalBusiness {
 			return false;
 		}
 	
+		///<summary>After a refresh, whether a module that shows one patient needs to be read again: any signal of this type for that patient. False when
+		///the module shows no patient (patNum 0).</summary>
+		public static bool IsPatientModuleRefreshNeeded(List<Signalod> listSignalods,InvalidType invalidType,long patNum) {
+			Meth.NoCheckMiddleTierRole();
+			return patNum!=0 && listSignalods.Exists(x => x.IType==invalidType && x.FKeyType==KeyType.PatNum && x.FKey==patNum);
+		}
+
 		///<summary>After a refresh, this is used to determine whether the buttons and listboxes need to be refreshed on the ContrApptPanel. 
 		///Will return true with InvalidType==Defs.</summary>
 		public static bool IsContrApptButtonRefreshNeeded(List<Signalod> listSignalods) {

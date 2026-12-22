@@ -59,15 +59,15 @@ writer sends a signal.
 | T3 | `AuditPlans` makes extra Active plans Inactive (:428) | section 3.4 | rows | none | none |
 | T4 | `AuditPlans` deletes an empty "Unassigned" (:519) | section 3.4 | row | none | none |
 | T5 | `UpdateTreatmentPlanType` (:22-36) | Family module, section 3.7 | rows | the caller's | none |
-| T6, T7 | Insert; whole-row update (`Forms/FormTreatPlanCurEdit.cs:298, 301`) | Edit Treatment Plan, Save | row | none | none |
+| T6, T7 | Insert; changed columns (`Forms/FormTreatPlanCurEdit.cs:298, 301`) | Edit Treatment Plan, Save | row | none | none |
 | T8 | `TreatPlans.Delete` (:314) | Edit Treatment Plan, Delete | row | none | none |
 | T9 | `SetOtherActiveTPsToInactive` (`DI/TreatPlans.cs:591-608`) | T6/T7 after Make Active | rows | none | none |
-| T10 | Whole-row update (`Forms/FormTreatPlanEdit.cs:228`) | Edit saved plan, Save | row | section 3.5 | section 3.5 |
+| T10 | Changed columns (`Forms/FormTreatPlanEdit.cs:228`) | Edit saved plan, Save | row | section 3.5 | section 3.5 |
 | T11 | `TreatPlans.Delete` (:193) after its rows (P5) | Edit saved plan, Delete | row | `TreatPlanEdit` at `DateTP` | section 3.5 |
 | T12 | Changed columns (`Forms/FormTPsign.cs:496`) | Sign TP, Save | row | `TreatPlanSign` at `DateTP` | section 3.6 |
-| T13 | Whole-row update for `DocNum` (:519) | Sign TP, Save, after the PDF | row | same | same line |
+| T13 | Changed columns for `DocNum` (:519) | Sign TP, Save, after the PDF | row | same | same line |
 | T14 | Insert in `CreateArchivedTreatPlan` (`DI/TreatPlans.cs:163`) | Save TP (`Modules/ControlTreat.cs:2296`) | row | none | none |
-| T15 | Whole-row update for `Note` (`Modules/ControlTreat.cs:2971`) | leaving the note box, the module or the patient; Add Procs | row | none | none |
+| T15 | Changed columns for `Note` (`Modules/ControlTreat.cs:2971`) | leaving the note box, the module or the patient; Add Procs | row | none | none |
 | T16 | `UpdateNotes` (`DI/TreatPlans.cs:634`) | Preferences, Treatment Plan General (S15) | SQL, many | the window's | none |
 | T17 | Insert (`DI/ProcAddHelper.cs:449`) | Add Procs, when there is no Active plan | row | `ChartModule` | none for the plan |
 | T18 | Insert (`Business/Db Multi Table/ChartModules.cs:2055`) | charting a procedure, when there is no Active plan | row | M-B's | none for the plan |
@@ -120,7 +120,8 @@ procedures that have any attachment, as read.
    `SecUserNumEntry` = the user, `UserNumPresenter` 0, no date.
 4. Every other plan with status Active becomes Inactive. Its heading is **not** changed here (unlike T9).
 5. No Unassigned plan and at least one inactive procedure not in `P`: insert one. Heading "Unassigned", status Inactive, the rest as in step 3.
-6. With a discount plan: each Active-plan procedure's amount from `DiscountPlans.GetDiscountPlanProc` (the running total follows the database's order; bug 14).
+6. With a discount plan: each Active-plan procedure's amount from `DiscountPlans.GetDiscountPlanProc` (the running total follows the plan's order, by the priorities of step 7; none when
+   the plan itself is missing).
 7. For each procedure for the Active plan:
    - status becomes TP;
    - in `P`: its attachments to the Unassigned plan go; then, if it is attached to the Active plan, **the procedure's priority becomes the attachment's**, else an attachment is
@@ -154,7 +155,8 @@ first".
   (question 3).
 - Presenter: the picker shows only with `TreatPlanPresenterEdit`; it lists users of the current clinic or not restricted to one; "none" is allowed (0).
 - Save's checks, in order: "Header name cannot be empty."; "Please fix data entry errors first." (the date); "Please enter a date first."
-- Save writes the whole row: `DateTP`, `Heading`, `Note`, `ResponsParty`, `DocNum`, `UserNumPresenter`, the signature fields.
+- Save writes what changed of: `DateTP`, `Heading`, `Note`, `ResponsParty`, `DocNum`, `UserNumPresenter`, the signature fields. It refuses when the plan
+  was signed or cleared meanwhile.
 - Log: `TreatPlanEdit`, `Edit TP: <DateTP, short date>`. When the presenter changed to a user, also `TreatPlanPresenterEdit`, `TP Presenter Changed from <old user name, or "null"
   with its quotes> to <new user name>.` A change to none logs nothing (bug 18).
 - Delete: `proctp` rows first, then the plan. If rows are still there: `Cannot delete treatment plan because it has ProcTP's attached`. Log: `TreatPlanEdit`, `Delete TP: <DateTP,
@@ -200,7 +202,8 @@ insurance amounts are not covered.
 **Save**, in order:
 
 1. A changed Topaz box whose 32-bit helper is gone: its message, nothing written.
-2. `SignatureText` and `SignaturePracticeText` from the two text boxes (empty when the sheet has no such field; bug 1).
+2. `SignatureText` and `SignaturePracticeText` from the two text boxes, each only when the user changed it. When a changed name changes the key,
+   the signature not made again is stored again under it (its date stays); refused for a pad's signature this computer cannot read.
 3. Patient box changed: `Signature` under the new key, `SigIsTopaz`, `DateTSigned` = the database's time.
 4. The sheet has a practice box and it changed: `SignaturePractice`, `SigIsTopaz`, `DateTPracticeSigned`.
 5. The changed columns of `treatplan` (T12).
@@ -215,7 +218,8 @@ the Active plan.
 ### 3.7 Insurance changes that rewrite plans
 
 - `UpdateTreatmentPlanType` sets `TPType` of every active and inactive plan to Discount or Insurance. Callers: `Modules/ControlFamily.cs:347` (discount plan dropped in its
-  window), :2834 (added or changed), :2949 (insurance added). It is not called at two other places that drop a discount plan (bug 13). Saved plans keep their type.
+  window), :2834 (added or changed), :2949 (insurance added). The two other places that drop a discount plan (the menu, and the
+  automatic drop) call it too. Saved plans keep their type.
 - The type decides which columns the module shows ("DPlan", or Pri Ins, Sec Ins and Allowed; `Modules/ControlTreat.cs:568`), and the sheet gets it.
 - Discount plan changes also write `procedurelog.DiscountPlanAmt` (`DiscountPlanSubs.UpdateAssociatedDiscountPlanAmts`, in priority order): M-F's save, M-B's table. The next
   audit writes the same column.
@@ -288,8 +292,8 @@ priority follows only in the audit, so the operation ends with it.
 - For each changed procedure, `TreatPlanDiscountEdit`, one line, with two spaces after the code, the date and the fee's full stop: `Discount created or changed from Treat Plan
   module for procedure: <code>  Dated: <ProcDate>  With a Fee of: <$fee>.  Attributed a <percent> percent discount, changing the discount value from <$old> to <$new>`.
 
-**S12 in detail** (`Modules/ControlTreat.cs:2161-2229`). It asks "Update all fees and insurance estimates on this treatment plan to the current fees for this patient?" but works
-on **every** TP and TPi procedure of the patient (bug 8). For each, in the module's order: the fee from `Procedures.GetProcFee`; the estimates recomputed (no history,
+**S12 in detail** (`Modules/ControlTreat.cs:2161-2229`). It asks "Update the fees and insurance estimates of all this patient's treatment planned procedures, on every current
+treatment plan, to the current fees?" and works on **every** TP and TPi procedure of the patient. For each, in the module's order: the fee from `Procedures.GetProcFee`; the estimates recomputed (no history,
 `isInitialEntry` false); `DiscountPlanAmt`; `TaxAmt`; the procedure saved if one of the three changed. A saved plan: "The update fee utility only works on current treatment
 plans, not any saved plans." No permission check, no log.
 
@@ -406,12 +410,12 @@ cents the text is the same. The differences:
 | Declined plan | signs it | refuse: 409 `declined`, in the program's words |
 | Signature kinds | drawn only | also **electronic** (`Digital: true`; the API makes section 3.6's text from the signer) and **Topaz** (below) |
 | Boxes | one signer a call | both in one call, `Patient` and `Practice`, each optional, each with its name and its signature or `Clear`: the window saves both, and the key holds both names |
-| The other signature when a name changes | stored again under the new key; a Topaz one is kept and becomes invalid | keep the re-encryption (it fixes bug 2); with a Topaz one: 409 `other_signature_topaz`, unless the names stay the same |
+| The other signature when a name changes | stored again under the new key; a Topaz one is kept and becomes invalid | keep the re-encryption (as the program, section 9, 2); with a Topaz one: 409 `other_signature_topaz`, unless the names stay the same |
 | Opening the stored signature | the note as it is | the three line-end forms, as the program; else a valid older signature stays under the old key and becomes invalid |
-| No typed name sent | keeps the stored one | right (the program empties it, bug 1) |
+| No typed name sent | keeps the stored one | right (as the program) |
 | Restricted box | not checked | `IsSigProvRestricted` on the sheet's field: a signer without a `ProvNum` is refused, 403 |
 | Signer | the acting user | `SignerUserNum` for Change User, vouched for by the client that signed that user in, as for its own user; section 3.6's text goes on the log line |
-| Clearing | date back to `0001-01-01` | right (the program stores the time of clearing, bug 4) |
+| Clearing | date back to `0001-01-01` | right (as the program) |
 | Archive: when | only while the plan has no copy | also a new copy, and `DocNum` to it, when a signature changed: today a plan cleared and signed again keeps the **old** PDF |
 | Archive: where | the forms settings' category, else `R`, else the first | for the program's signing: every visible category with `R`, else the first (section 3.8) |
 | Archive: what | the API's own page | for the program's signing: the practice's sheet, sent by the program as `Pdf` (base 64; checked to be a PDF; size bound) |
@@ -461,12 +465,12 @@ write `procedurelog`.
 
 **Windows whose save is split today and must become one call** (new business methods, so the logic leaves the window):
 
-- `FormTreatPlanCurEdit`, Save: the plan, whether it is made Active, and the procedures, in one method. The window must work on a **copy** of the plan it is given (bug 10).
+- `FormTreatPlanCurEdit`, Save: the plan, whether it is made Active, and the procedures, in one method. The window works on its own copy of the plan.
 - `FormTreatPlanEdit`, Save and Delete: one method each; the log lines move into them.
 - `FormTPsign`, Save: both boxes and the PDF in one method; `SaveTPAsDocument` split into "make the PDF" and "file it". Its key is built with the computer's culture; the API uses
   `.`, so with the area on the program builds it invariantly, and a computer with a decimal comma keeps reading older signatures by also trying its own culture.
 - `FormTreatmentPlanDiscount` Save, `ControlTreat.ToolBarMainUpdate_Click` and `ControlTreat.UpdateTPNoteIfNeeded`: one method each.
-- `ControlChart.listPriorities_MouseClick`: plan and procedure pairs instead of a list read earlier (bug 12).
+- `ControlChart.listPriorities_MouseClick`: plan and procedure pairs, as `TreatPlanAttaches.UpdatePriorities` takes them.
 
 **When the API is away.** Reading must go on: the audit's failure goes to the API log and the module shows the plans as stored, with one line saying that they could not be
 brought up to date and that changes are not available; no message box, because the audit runs at every refresh. Every save shows the refusal and keeps its window open. The note
@@ -478,7 +482,7 @@ plan is open at the desk (bug 5).
 
 **Signals and events.** Another workstation sees a change today only when it refreshes the module. The API sends the `TPModule` signal with the patient's number after S2 to S10
 (it does so already when a patient's signature changes the Active plan), and the program refreshes the module if it shows that patient: an improvement to record, not today's
-behaviour. **The audit sends no signal**: the refresh it causes would run the audit again. Fix bug 17 before more of these signals flow.
+behaviour. **The audit sends no signal**: the refresh it causes would run the audit again. The program is ready for more of these signals (section 9, 17).
 
 **Caches.** None of these tables is cached. `ProcMultiVisits` is; its own signal covers S2 and the audit.
 
@@ -506,46 +510,74 @@ that call must stay **after** the audit.
 
 ## 9. Bugs found
 
-Each was read in the code; none was run. A fix is a recorded deviation for the owner to accept.
+Found by reading. The line in bold is what was decided and what the program does now (BUGS-PROCS, 2026-12-22, [port note](../port-notes/BUGS-PROCS.md)); the line numbers are those before
+the fixes. "**Fixed in the API**, not in the program": the program keeps the fault until the area moves, and the API is built and tested from that line (owner, 2026-12-22: "avoid fixing
+bugs twice, but they do need to be fixed in the end").
 
 1. **A valid signature becomes invalid** (`Forms/FormTPsign.cs:425-426`): Save always takes both typed names from the window, and they are empty when the sheet has no such field;
    the built-in sheet has none. A plan signed on the website or a tablet has a stored name, so opening Sign TP and saving empties it and changes the key.
+   **Fixed**: a typed name changes only when the user changes it, and only on a sheet that has the field.
 2. **The practice's name invalidates the patient's signature** (same place): the patient signed without a typed name; later the practice signs with one. The patient's signature
    is not stored again under the new key.
+   **Fixed**: when a typed name changes the key, a signature the user did not make again is stored again under the new key; its date stays. A signature from a pad that this
+   computer cannot read cannot follow: the save is refused with a message (put the name back, or clear the signature and sign again).
 3. **Opening counts as signing** (`Forms/FormTPsign.cs:110`; designer :113): filling in the stored typed name raises the change event. Save then sets `DateTSigned` to now, and
    erases a signature the box could not show (a Topaz one on a computer without the pad's software).
+   **Fixed**: filling in the stored name is not a change, and a signature the user did not touch is never written.
 4. **A cleared signature gets a signing date** (`Forms/FormTPsign.cs:432, 448`): after Clear, `DateTSigned` is the time of the save.
+   **Fixed**: no date (`0001-01-01`) once the signature is cleared, on the plan and on the sheet. A plan signed with a typed name alone keeps its date.
 5. **Whole-row updates from an old copy** (`Modules/ControlTreat.cs:2971`, `Forms/FormTreatPlanEdit.cs:228`, `Forms/FormTreatPlanCurEdit.cs:301`, `Forms/FormTPsign.cs:519`):
    editing a note erases a signature stored since the module was read.
+   **Fixed**: every save writes only the columns that changed since its window read the plan, and the windows read it again when they open. When the signatures changed while the
+   window was open, Edit Treatment Plan and Sign TP save nothing and say so; Sign TP also when the note, the date or a row changed. The module's note box writes the note alone, and
+   nothing once the patient has signed.
 6. **Signed by the practice alone is not signed** (`Forms/FormTreatPlanEdit.cs:66`, `Modules/ControlTreat.cs:536, 1236, 1730`): such a plan can be edited, which makes its
    signature invalid, and Clear Signature does not show.
+   **Not fixed: waits for question 2 of section 10.** It stays in the windows after the move, so it is fixed in the program when the owner has answered.
 7. **The note of a saved plan needs no permission** (`Modules/ControlTreat.cs:2962`): the module's note box writes an unsigned saved plan without `TreatPlanEdit`, its date limit
    or a log line; the edit window needs all three.
+   **Not fixed: waits for question 2 of section 10**, as 6.
 8. **Update Fees does more than it asks** (`Modules/ControlTreat.cs:2169, 2195`): the question names this treatment plan; the loop takes every planned procedure of the patient.
+   **Fixed**: the question's words: "Update the fees and insurance estimates of all this patient's treatment planned procedures, on every current treatment plan, to the current
+   fees?" It does what it did.
 9. **Deleting an inactive plan leaves its attachments** (`Forms/FormTreatPlanCurEdit.cs:314`): nothing removes them until Database Maintenance runs.
+   **Fixed in the API**, not in the program: `deleteTreatPlan` of an inactive plan deletes the `treatplanattach` rows with its `TreatPlanNum` in the same transaction as the plan,
+   then runs the audit, which puts a procedure left without an attachment on "Unassigned".
 10. **Make Active, then Cancel, in the Chart** (`Forms/FormTreatPlanCurEdit.cs:268`, `Modules/ControlChart.cs:745-747`): the window changes the Chart's own object, and Cancel
     does not reload it. Opened again the plan is "Active", and Save stores a second Active plan without making the other one Inactive; the next audit keeps whichever comes first.
+   **Fixed**: the window works on the plan as it reads it from the database, never on its caller's object.
 11. **New TP in the Chart ignores the discount plan** (`Modules/ControlChart.cs:372`): the type is Insurance; the Treatment Plan module's New TP sets it right.
+   **Fixed**: as the Treatment Plan module's New TP.
 12. **The Chart's priority click can delete attachments** (`Modules/ControlChart.cs:784-801`): it synchronises the list read when the grid was filled, so a procedure put on an
     inactive plan elsewhere since then is taken off it.
+   **Fixed**: only the priorities of the clicked procedures are written, each on its own plan (`TreatPlanAttaches.UpdatePriorities`).
 13. **Dropped discount plans leave the plans' type** (`Modules/ControlFamily.cs:446`, menu "Drop Discount Plan"; :3188, dropped because the patient has insurance):
     `UpdateTreatmentPlanType` is not called, so the insurance columns stay hidden.
+   **Fixed**: both call `UpdateTreatmentPlanType`.
 14. **The audit's discount amounts use the wrong order** (`DI/TreatPlans.cs:446`): the running annual total goes through the procedures as the database returns them; the module
     and the discount plan's save go by priority. Near the annual maximum the stored amounts differ from the shown ones.
+   **Fixed**: the plan's order, by the priorities the audit has just set.
 15. **A subscription whose discount plan is missing stops the module** (`DI/TreatPlans.cs:482`, `TreatmentPlanModules.cs:418`): `First` on an empty list throws. A comment at
     `Forms/FormDiscountPlanSubEdit.cs:113` says rows with `DiscountPlanNum` 0 have been seen.
+   **Fixed**: no discount amounts; the fee lookup (`Fees.GetListFromObjects`) and the two drops in the Family module no longer fail on it either.
 16. **Ortho cases in the plan's estimates** (`TreatmentPlanModules.cs:287, 331`, `Modules/ControlTreat.cs:2208`): the link is looked up with the plan's index in the list of
     **all** procedures, so another procedure's is used; and the schedule is found by comparing its key with the ortho case's (`TreatmentPlanModules.cs:291, 335`,
     `ControlTreat.cs:2212`, also in `DI/Claims.cs:1182`, `DI/Procedures.cs:3455, 4380`, `Forms/FormProcEditAll.cs:479`). For M-B.
+   **Fixed**: by the procedure's own `ProcNum` and the case's schedule link, at every place named (api-procedures.md, 9 and 12).
 17. **The `TPModule` signal** (`Modules/FormOpenDental.cs:3584-3585`): with the module open and no patient selected `PatientCur` is null, and it throws; and only the first such
     signal of a batch is looked at.
+   **Fixed**: any such signal of the batch, and none without a patient. The Account module had the same fault with its `AccModule` signal and is fixed the same way.
 18. **Removing the presenter is not logged** (`Forms/FormTreatPlanEdit.cs:230`).
+   **Fixed in the API**, not in the program: `updateTreatPlan` logs `TreatPlanPresenterEdit` also when the presenter becomes none: `TP Presenter Changed from <old user name> to
+   "null".`, the word with its quotes, as the program writes a missing old one.
+19. **Sign TP with an unsaved note** (`Modules/ControlTreat.cs:2344`): the toolbar does not take the focus from the note box, so a note just typed was written after the signing,
+   by the refresh, and made the new signature invalid.
+   **Fixed**: the note is saved before the plan is signed.
 
 In the service: `signTreatPlan` signs a declined plan; a plan signed again keeps the old PDF; the line-end forms are missing; ties are rounded to even; "Estimated as of" for past
 appointments (5.3, 5.4).
 
-**Proposed for this move:** fix 1 to 7, 9 to 15 and 17 with it, since the new operations would otherwise have to copy them (6 and 7 as question 2 is answered). For 8 change the
-question's words; for 18 add the log line. 16 goes to M-B.
+6 and 7 wait for question 2; 9 and 18 are the API's; the others are fixed.
 
 ## 10. Questions for the owner
 

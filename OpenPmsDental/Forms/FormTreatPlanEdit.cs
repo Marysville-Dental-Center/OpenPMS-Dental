@@ -10,6 +10,8 @@ namespace OpenPmsDental{
 	/// <summary></summary>
 	public partial class FormTreatPlanEdit : FormODBase {
 		private TreatPlan _treatPlan;
+		///<summary>The plan as this window read it: Save writes only what the user changed, never over a signature stored meanwhile.</summary>
+		private TreatPlan _treatPlanOld;
 		private Userod _userodPresenter;
 		private Userod _userodPresenterOld;
 
@@ -27,6 +29,13 @@ namespace OpenPmsDental{
 
 		private void FormTreatPlanEdit_Load(object sender, System.EventArgs e) {
 			//this window never comes up for new TP.  Always saved ahead of time.
+			_treatPlan=TreatPlans.GetOne(_treatPlan.TreatPlanNum);//as it is now: the module's copy may be older than the patient's signature
+			if(_treatPlan==null) {
+				MsgBox.Show(this,"This treatment plan was deleted by someone else.");
+				DialogResult=DialogResult.Cancel;
+				return;
+			}
+			_treatPlanOld=_treatPlan.Copy();
 			if(!Security.IsAuthorized(EnumPermType.TreatPlanEdit,_treatPlan.DateTP)) {
 				butSave.Enabled=false;
 				butDelete.Enabled=false;
@@ -214,6 +223,11 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"Please enter a date first.");
 				return;
 			}
+			string messageProblem=TreatPlans.GetSaveProblem(_treatPlanOld);
+			if(messageProblem!="") {
+				MessageBox.Show(this,messageProblem);
+				return;
+			}
 			#endregion Validation
 			_treatPlan.DateTP=PIn.Date(textDateTP.Text);
 			_treatPlan.Heading=textHeading.Text;
@@ -225,7 +239,7 @@ namespace OpenPmsDental{
 				_treatPlan.UserNumPresenter=0;
 			}
 			//PlanCur.SecUserNumEntry is updated automatically by MySQL.
-			TreatPlans.Update(_treatPlan);
+			TreatPlans.Update(_treatPlan,_treatPlanOld);
 			SecurityLogs.MakeLogEntry(EnumPermType.TreatPlanEdit,_treatPlan.PatNum,"Edit TP: "+_treatPlan.DateTP.ToShortDateString());
 			if(_userodPresenter!=null && (_userodPresenterOld==null || _userodPresenter.UserNum != _userodPresenterOld.UserNum)) {
 				SecurityLogs.MakeLogEntry(EnumPermType.TreatPlanPresenterEdit,_treatPlan.PatNum,

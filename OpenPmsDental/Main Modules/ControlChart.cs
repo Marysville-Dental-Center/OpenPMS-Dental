@@ -374,6 +374,7 @@ namespace OpenPmsDental {
 				Note=PrefC.GetString(PrefName.TreatmentPlanNote),
 				PatNum=Pd.PatNum,
 				TPStatus=TreatPlanStatus.Inactive,
+				TPType=DiscountPlanSubs.HasDiscountPlan(Pd.PatNum)?TreatPlanType.Discount:TreatPlanType.Insurance,
 			};
 			formTreatPlanCurEdit.ShowDialog();
 			if(formTreatPlanCurEdit.DialogResult!=DialogResult.OK) {
@@ -782,6 +783,7 @@ namespace OpenPmsDental {
 			listSelectedTpNumProcNums.AddRange(gridTpProcs.SelectedIndices.Where(x => gridTpProcs.ListGridRows[x].Tag!=null).Select(x => (ProcTP)gridTpProcs.ListGridRows[x].Tag)
 				.Select(x => new Tuple<long,long>(x.TreatPlanNum,x.ProcNumOrig)));
 			List<TreatPlanAttach> listTreatPlanAttachesAll=gridTreatPlans.SelectedIndices.ToList().SelectMany(x => (List<TreatPlanAttach>)gridTreatPlans.ListGridRows[x].Tag).ToList();
+			List<TreatPlanAttach> listTreatPlanAttachesChanged=new List<TreatPlanAttach>();
 			for(int i=0;i<gridTpProcs.SelectedIndices.Length;i++){
 			//foreach(int selectedIdx in gridTpProcs.SelectedIndices) {
 				if(gridTpProcs.ListGridRows[gridTpProcs.SelectedIndices[i]].Tag==null) {
@@ -796,9 +798,9 @@ namespace OpenPmsDental {
 				if(clickedRow>0) {//Not 'no priority'
 					treatPlanAttach.Priority=(listPriorities.Items.GetObjectAt(clickedRow) as Def).DefNum;
 				}
+				listTreatPlanAttachesChanged.Add(treatPlanAttach);
 			}
-			listTreatPlanAttachesAll.Select(x => x.TreatPlanNum).Distinct().ToList()
-				.ForEach(x => TreatPlanAttaches.Sync(listTreatPlanAttachesAll.FindAll(y => y.TreatPlanNum==x),x));//sync each TP seperately
+			TreatPlanAttaches.UpdatePriorities(listTreatPlanAttachesChanged);
 			TreatPlanType treatPlanType=DiscountPlanSubs.HasDiscountPlan(Pd.PatNum)?TreatPlanType.Discount:TreatPlanType.Insurance;
 			TreatPlans.AuditPlans(Pd.PatNum,treatPlanType);//consider adding logic here to update active plan priorities instead of calling the entire AuditPlans function
 			listTreatPlanNumsSelected.ForEach(x => gridTreatPlans.SetSelected(_listTreatPlans.IndexOf(_listTreatPlans.FirstOrDefault(y => y.TreatPlanNum==x)),true));

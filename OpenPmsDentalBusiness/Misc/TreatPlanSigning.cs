@@ -1,0 +1,120 @@
+// The rules of Sign TP (docs/specs/api-treatment-plans.md, section 3.6; docs/port-notes/BUGS-PROCS.md): which signature, typed name and date a
+// save changes. Out of the window, so they are testable without one. A plan has two signatures under one key, which holds both typed names: a
+// change of one name changes the key of both, so the other signature is stored again under the new key, or the save is refused when this computer
+// cannot read it.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using OpenPmsDental.UI;
+
+namespace OpenPmsDentalBusiness {
+	///<summary>One signature box of Sign TP with its typed name, as the user left it.</summary>
+	public class TreatPlanSignBox {
+		///<summary>The user signed in the box or cleared it.</summary>
+		public bool IsBoxChanged;
+		///<summary>The user changed the typed name. Always false when the sheet has no field for one.</summary>
+		public bool IsNameChanged;
+		///<summary>Only used when IsNameChanged.</summary>
+		public string TypedName="";
+		///<summary>True when the box shows the stored signature, so it can be stored again under another key.</summary>
+		public Func<bool> FuncIsReadable=() => false;
+		///<summary>The box's signature under the hashed key; "" for an empty box.</summary>
+		public Func<string,string> FuncGetSignature=x => "";
+		public Func<bool> FuncGetIsTopaz=() => false;
+	}
+
+	public static class TreatPlanSigning {
+		///<summary>Why this save is refused, or "": a typed name changed, and a signature the user did not make again is from a signature pad this
+		///computer cannot read, so it could not follow the name and would become invalid.</summary>
+		public static string GetProblem(TreatPlan treatPlan,TreatPlanSignBox signBoxPatient,TreatPlanSignBox signBoxPractice) {
+			if(!signBoxPatient.IsNameChanged && !signBoxPractice.IsNameChanged) {
+				return "";
+			}
+			if(!IsUnreadablePad(treatPlan.Signature,signBoxPatient) && !IsUnreadablePad(treatPlan.SignaturePractice,signBoxPractice)) {
+				return "";
+			}
+			return Lans.g("FormTPsign","This plan has a signature from a signature pad that this computer cannot read, and a changed typed name would make it "
+				+"invalid. Put the typed name back as it was, or clear that signature and sign again.");
+		}
+
+		private static bool IsUnreadablePad(string signature,TreatPlanSignBox signBox) {
+			return !signBox.IsBoxChanged && SignatureBoxWrapper.IsTopazShaped(signature) && !signBox.FuncIsReadable();
+		}
+
+		///<summary>A copy of the plan as stored with what the user did in the two boxes. treatPlan itself is not changed, so a failure (a
+		///Helper32Exception of a signature pad) leaves nothing half done. A box the user did not touch keeps its name, signature and date.</summary>
+		public static TreatPlan GetSigned(TreatPlan treatPlan,List<ProcTP> listProcTPs,TreatPlanSignBox signBoxPatient,TreatPlanSignBox signBoxPractice,
+			Func<DateTime> funcNow)
+		{
+			TreatPlan treatPlanSigned=treatPlan.Copy();
+			if(signBoxPatient.IsNameChanged) {
+				treatPlanSigned.SignatureText=signBoxPatient.TypedName;
+			}
+			if(signBoxPractice.IsNameChanged) {
+				treatPlanSigned.SignaturePracticeText=signBoxPractice.TypedName;
+			}
+			bool isKeyChanged=TreatPlans.GetKeyDataForSignatureHash(treatPlan,listProcTPs)!=TreatPlans.GetKeyDataForSignatureHash(treatPlanSigned,listProcTPs);
+			string keyData=TreatPlans.GetKeyDataForSignatureSaving(treatPlanSigned,listProcTPs);
+			treatPlanSigned.Signature=GetSignature(treatPlan.Signature,signBoxPatient,isKeyChanged,keyData);
+			treatPlanSigned.SignaturePractice=GetSignature(treatPlan.SignaturePractice,signBoxPractice,isKeyChanged,keyData);
+			treatPlanSigned.DateTSigned=GetDateSigned(treatPlan.DateTSigned,treatPlan.Signature,treatPlanSigned.Signature,treatPlanSigned.SignatureText,
+				signBoxPatient,funcNow);
+			treatPlanSigned.DateTPracticeSigned=GetDateSigned(treatPlan.DateTPracticeSigned,treatPlan.SignaturePractice,treatPlanSigned.SignaturePractice,
+				treatPlanSigned.SignaturePracticeText,signBoxPractice,funcNow);
+			//One column for two boxes: the last one signed.
+			if(string.IsNullOrEmpty(treatPlanSigned.Signature) && string.IsNullOrEmpty(treatPlanSigned.SignaturePractice)) {
+				treatPlanSigned.SigIsTopaz=false;
+			}
+			else if(signBoxPractice.IsBoxChanged && !string.IsNullOrEmpty(treatPlanSigned.SignaturePractice)) {
+				treatPlanSigned.SigIsTopaz=signBoxPractice.FuncGetIsTopaz();
+			}
+			else if(signBoxPatient.IsBoxChanged && !string.IsNullOrEmpty(treatPlanSigned.Signature)) {
+				treatPlanSigned.SigIsTopaz=signBoxPatient.FuncGetIsTopaz();
+			}
+			return treatPlanSigned;
+		}
+
+		private static string GetSignature(string signatureStored,TreatPlanSignBox signBox,bool isKeyChanged,string keyData) {
+			if(signBox.IsBoxChanged) {
+				return signBox.FuncGetSignature(keyData);
+			}
+			if(!isKeyChanged || string.IsNullOrEmpty(signatureStored) || !signBox.FuncIsReadable()) {
+				return signatureStored;//unchanged; one that was already invalid stays as it is
+			}
+			return signBox.FuncGetSignature(keyData);
+		}
+
+		private static DateTime GetDateSigned(DateTime dateTStored,string signatureStored,string signature,string typedName,TreatPlanSignBox signBox,
+			Func<DateTime> funcNow)
+		{
+			if(!signBox.IsBoxChanged && !signBox.IsNameChanged) {
+				return dateTStored;
+			}
+			if(!string.IsNullOrEmpty(signature) || (signBox.IsNameChanged && !string.IsNullOrEmpty(typedName))) {
+				return funcNow();
+			}
+			if(!string.IsNullOrEmpty(signatureStored) || string.IsNullOrEmpty(typedName)) {
+				return DateTime.MinValue;//cleared
+			}
+			return dateTStored;//a plan signed with a typed name alone
+		}
+
+		///<summary>Why the signatures cannot be stored, or "": the plan was deleted or signed since it was read (treatPlanOld), or its note, date or
+		///rows changed, which the signature covers.</summary>
+		public static string GetChangedMessage(TreatPlan treatPlanOld,List<ProcTP> listProcTPsOld) {
+			string message=TreatPlans.GetSaveProblem(treatPlanOld);
+			if(message!="") {
+				return message;
+			}
+			TreatPlan treatPlanDb=TreatPlans.GetOne(treatPlanOld.TreatPlanNum);
+			if(treatPlanDb!=null && TreatPlans.GetKeyDataForSignatureHash(treatPlanDb,ProcTPs.RefreshForTP(treatPlanOld.TreatPlanNum))
+				==TreatPlans.GetKeyDataForSignatureHash(treatPlanOld,listProcTPsOld))
+			{
+				return "";
+			}
+			return Lans.g("FormTPsign","This treatment plan was changed by someone else while it was open here, so it was not signed. Close this window, look at "
+				+"the plan again and then sign it.");
+		}
+	}
+}

@@ -265,9 +265,10 @@ namespace OpenPmsDentalBusiness {
 			List<long> listProcNums=_listProcedures.Select(x=>x.ProcNum).ToList();
 			List<OrthoProcLink> listOrthoProcLinks=listOrthoProcLinksAllForPat.FindAll(x=>listProcNums.Contains(x.ProcNum));
 			List<OrthoSchedule> listOrthoSchedules=new List<OrthoSchedule>();
+			List<OrthoPlanLink> listOrthoPlanLinksSchedule=new List<OrthoPlanLink>();
 			if(listOrthoProcLinks.Count>0) {
-				List<long> listSchedulePlanLinksFKey=OrthoPlanLinks.GetAllForOrthoCasesByType(listOrthoCases.Select(x=>x.OrthoCaseNum).ToList(),OrthoPlanLinkType.OrthoSchedule).Select(x=>x.FKey).ToList();
-				listOrthoSchedules=OrthoSchedules.GetMany(listSchedulePlanLinksFKey);
+				listOrthoPlanLinksSchedule=OrthoPlanLinks.GetAllForOrthoCasesByType(listOrthoCases.Select(x=>x.OrthoCaseNum).ToList(),OrthoPlanLinkType.OrthoSchedule);
+				listOrthoSchedules=OrthoSchedules.GetMany(listOrthoPlanLinksSchedule.Select(x=>x.FKey).ToList());
 			}
 			OrthoProcLink orthoProcLink=null;
 			OrthoCase orthoCase=null;
@@ -284,11 +285,11 @@ namespace OpenPmsDentalBusiness {
 							//Lab fees will be calculated and added to looplist when its parent is calculated.
 							continue;
 					}
-					orthoProcLink=listOrthoProcLinks.Find(x=>x.ProcNum==_listProcedures[i].ProcNum);
+					orthoProcLink=listOrthoProcLinks.Find(x=>x.ProcNum==listProceduresForTPs[i].ProcNum);
 					if(orthoProcLink!=null) { 
 						long orthoCaseNum=orthoProcLink.OrthoCaseNum;
 						orthoCase=listOrthoCases.Find(x=>x.OrthoCaseNum==orthoCaseNum);
-						orthoSchedule=listOrthoSchedules.Find(x=>x.OrthoScheduleNum==orthoCaseNum);
+						orthoSchedule=OrthoSchedules.GetForOrthoCase(orthoCaseNum,listOrthoPlanLinksSchedule,listOrthoSchedules);
 						listOrthoProcLinksForOrthoCase=listOrthoProcLinksAllForPat.FindAll(x=>x.OrthoCaseNum==orthoCaseNum);
 					}
 					using(Procedures.ScopeCoverageEndCheck(tpEstimateDates.IsOnScheduledAppointment(listProceduresForTPs[i]))) {
@@ -328,11 +329,11 @@ namespace OpenPmsDentalBusiness {
 							//Lab fees will be calculated and added to looplist when its parent is calculated.
 							continue;
 					}
-					orthoProcLink=listOrthoProcLinks.Find(x=>x.ProcNum==_listProcedures[i].ProcNum);
+					orthoProcLink=listOrthoProcLinks.Find(x=>x.ProcNum==listProceduresForTPs[i].ProcNum);
 					if(orthoProcLink!=null) { 
 						long orthoCaseNum=orthoProcLink.OrthoCaseNum;
 						orthoCase=listOrthoCases.Find(x=>x.OrthoCaseNum==orthoCaseNum);
-						orthoSchedule=listOrthoSchedules.Find(x=>x.OrthoScheduleNum==orthoCaseNum);
+						orthoSchedule=OrthoSchedules.GetForOrthoCase(orthoCaseNum,listOrthoPlanLinksSchedule,listOrthoSchedules);
 						listOrthoProcLinksForOrthoCase=listOrthoProcLinksAllForPat.FindAll(x=>x.OrthoCaseNum==orthoCaseNum);
 					}
 					//A scheduled procedure is estimated through a copy dated as of its appointment; procedure dates are not changed here.
@@ -415,8 +416,8 @@ namespace OpenPmsDentalBusiness {
 				DiscountPlanProc discountPlanProc=null;
 				priIns=0; //We need to clear out priIns in this loop, it's not reset anywhere.
 				if(discountPlanSub!=null) {
-					discountPlanProc=listDiscountPlanProcs.First(x=>x.ProcNum==listProceduresForTPs[i].ProcNum);
-					priIns=(decimal)discountPlanProc.DiscountPlanAmt;
+					discountPlanProc=listDiscountPlanProcs.FirstOrDefault(x=>x.ProcNum==listProceduresForTPs[i].ProcNum);
+					priIns=(decimal)(discountPlanProc?.DiscountPlanAmt??0);//none when the subscription's discount plan is missing
 				}
 				if(_listPatPlans.Count>0) { //Primary
 					claimProc=ClaimProcs.GetEstimate(_listClaimProcs,listProceduresForTPs[i].ProcNum,insPlanPri.PlanNum,_listPatPlans[0].InsSubNum);

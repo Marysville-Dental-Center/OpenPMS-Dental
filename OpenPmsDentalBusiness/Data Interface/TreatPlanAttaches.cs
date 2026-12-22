@@ -25,6 +25,15 @@ namespace OpenPmsDentalBusiness{
 				AND ProcNum IN({string.Join(",",listProcNums.Select(x => POut.Long(x)))})");
 		}
 
+		///<summary>Writes the priorities of these attaches and nothing else, each on its own plan. The list may be older than the database: a procedure
+		///put on one of the plans since then stays on it (Sync would take it off).</summary>
+		public static void UpdatePriorities(List<TreatPlanAttach> listTreatPlanAttaches) {
+			Meth.NoCheckMiddleTierRole();
+			foreach(var group in listTreatPlanAttaches.GroupBy(x => new { x.TreatPlanNum,x.Priority })) {
+				SetPriorityForTreatPlanProcs(group.Key.Priority,group.Key.TreatPlanNum,group.Select(x => x.ProcNum).ToList());
+			}
+		}
+
 		#endregion
 
 		///<summary></summary>

@@ -577,8 +577,8 @@ namespace OpenPmsDentalBusiness{
 				}
 			}
 			if(discountPlanNum!=0) {
-				long discountPlanFeeSched=DiscountPlans.GetPlan(discountPlanNum).FeeSchedNum;
-				if(!listFeeScheds.Contains(discountPlanFeeSched)) {
+				long discountPlanFeeSched=DiscountPlans.GetPlan(discountPlanNum)?.FeeSchedNum??0;//a subscription can name a plan that is missing
+				if(discountPlanFeeSched!=0 && !listFeeScheds.Contains(discountPlanFeeSched)) {
 					listFeeScheds.Add(discountPlanFeeSched);
 				}
 			}

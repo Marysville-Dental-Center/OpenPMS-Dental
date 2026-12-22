@@ -52,7 +52,6 @@ namespace OpenPmsDental {
 			this.textTypeSigPractice.Size = new System.Drawing.Size(331, 23);
 			this.textTypeSigPractice.TabIndex = 228;
 			this.textTypeSigPractice.Visible = false;
-			this.textTypeSigPractice.TextChanged += new System.EventHandler(this.textTypeSigPractice_TextChanged);
 			// 
 			// labelTypeSigPractice
 			// 
@@ -110,7 +109,6 @@ namespace OpenPmsDental {
 			this.textTypeSig.Size = new System.Drawing.Size(331, 23);
 			this.textTypeSig.TabIndex = 230;
 			this.textTypeSig.Visible = false;
-			this.textTypeSig.TextChanged += new System.EventHandler(this.textTypeSig_TextChanged);
 			// 
 			// labelTypeSig
 			// 

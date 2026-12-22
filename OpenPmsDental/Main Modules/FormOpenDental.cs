@@ -3584,12 +3584,10 @@ namespace OpenPmsDental{
 					controlAppt.RefreshModuleScreenButtonsRight();
 				}
 			}
-			Signalod signalodTP=listSignalods.FirstOrDefault(x => x.IType==InvalidType.TPModule && x.FKeyType==KeyType.PatNum);
-			if(controlTreat.Visible && signalodTP!=null && signalodTP.FKey==controlTreat.PatientCur.PatNum){
+			if(controlTreat.Visible && Signalods.IsPatientModuleRefreshNeeded(listSignalods,InvalidType.TPModule,controlTreat.PatientCur?.PatNum??0)) {
 				RefreshCurrentModule();
 			}
-			Signalod signalodPP=listSignalods.FirstOrDefault(x => x.IType==InvalidType.AccModule && x.FKeyType==KeyType.PatNum);
-			if(controlAccount.Visible && signalodPP!=null && signalodPP.FKey==controlAccount.GetPatNum()) {
+			if(controlAccount.Visible && Signalods.IsPatientModuleRefreshNeeded(listSignalods,InvalidType.AccModule,controlAccount.GetPatNum())) {
 				RefreshCurrentModule();
 			}
 			#endregion Appointment Module

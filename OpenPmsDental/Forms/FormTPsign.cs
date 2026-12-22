@@ -42,6 +42,9 @@ namespace OpenPmsDental{
 		private bool _hasSigPracticeChanged;
 		///<summary>Boxes whose signer was changed with Change User, and whether domain credentials were used. The signer is the box's UserSig.</summary>
 		private Dictionary<SignatureBoxWrapper,bool> _dictSigBoxDomainAuth=new Dictionary<SignatureBoxWrapper,bool>();
+		///<summary>The typed names as the text boxes showed them at first, so that filling them in does not count as signing.</summary>
+		private string _typedSigShown="";
+		private string _typedSigPracticeShown="";
 
 		///<summary></summary>
 		public FormTPsign(){
@@ -108,17 +111,20 @@ namespace OpenPmsDental{
 				sheetField=SheetTP.GetSheetFieldByName("SignatureText");
 				if(sheetField!=null) {
 					textTypeSig.Text=TreatPlanCur.SignatureText;
+					_typedSigShown=textTypeSig.Text;
 					labelTypeSig.Visible=true;
 					textTypeSig.Visible=true;
 				}
 			}
 			//Fill TP practice signature if printing using sheets
+			signatureBoxWrapperPractice.SignatureMode=UI.SignatureBoxWrapper.SigMode.TreatPlan;
 			if(!_hasSigPractice) {
+				//The hidden box still holds a drawn practice signature, so it can follow a change of the patient's typed name (TreatPlanSigning).
+				signatureBoxWrapperPractice.FillSignature(false,keyData,TreatPlanCur.SignaturePractice);
 				return;
 			}
 			signatureBoxWrapperPractice.Visible=true;
 			labelSigPractice.Visible=true;
-			signatureBoxWrapperPractice.SignatureMode=UI.SignatureBoxWrapper.SigMode.TreatPlan;
 			signatureBoxWrapperPractice.FillSignature(TreatPlanCur.SigIsTopaz,keyData,TreatPlanCur.SignaturePractice);
 			//There are two signature boxes and only one SigIsTopaz column.
 			//The patient and the practice could have signed the treatment plan using different mediums so attempt to load both just in case.
@@ -135,6 +141,7 @@ namespace OpenPmsDental{
 				return;
 			}
 			textTypeSigPractice.Text=TreatPlanCur.SignaturePracticeText;
+			_typedSigPracticeShown=textTypeSigPractice.Text;
 			labelTypeSigPractice.Visible=true;//defaulted to be hidden
 			textTypeSigPractice.Visible=true;
 		}
@@ -411,48 +418,51 @@ namespace OpenPmsDental{
 			_hasSigPracticeChanged=true;
 		}
 
-		private void textTypeSig_TextChanged(object sender,EventArgs e) {
-			_sigChanged=true;
+		///<summary>What the user did in one signature box and its typed name, for the rules of TreatPlanSigning.</summary>
+		private TreatPlanSignBox GetSignBox(SignatureBoxWrapper signatureBoxWrapper,bool isBoxChanged,string typedName,string typedNameShown) {
+			TreatPlanSignBox treatPlanSignBox=new TreatPlanSignBox();
+			treatPlanSignBox.IsBoxChanged=isBoxChanged;
+			treatPlanSignBox.IsNameChanged=typedName!=typedNameShown;
+			treatPlanSignBox.TypedName=typedName;
+			treatPlanSignBox.FuncIsReadable=() => signatureBoxWrapper.IsValid && !signatureBoxWrapper.SigIsBlank;
+			treatPlanSignBox.FuncGetSignature=signatureBoxWrapper.GetSignature;
+			treatPlanSignBox.FuncGetIsTopaz=signatureBoxWrapper.GetSigIsTopaz;
+			return treatPlanSignBox;
 		}
 
-		private void textTypeSigPractice_TextChanged(object sender,EventArgs e) {
-			_hasSigPracticeChanged=true;
+		private TreatPlanSignBox GetSignBoxPatient() {
+			return GetSignBox(signatureBoxWrapper,_sigChanged,textTypeSig.Text,_typedSigShown);
+		}
+
+		private TreatPlanSignBox GetSignBoxPractice() {
+			return GetSignBox(signatureBoxWrapperPractice,_hasSigPractice && _hasSigPracticeChanged,textTypeSigPractice.Text,_typedSigPracticeShown);
 		}
 
 		private void SaveSignature() {
-			//We need to set the typed signature name to the Tpcur object for both signature boxes before we get the GetKeyDataForSignatureSaving(...).
-			//SignatureText and SignaturePracticeText are used to get the hash string.
-			TreatPlanCur.SignatureText=textTypeSig.Text;
-			TreatPlanCur.SignaturePracticeText=textTypeSigPractice.Text;
-			SheetField sheetField;
-			if(_sigChanged) {
-				string keyData = TreatPlans.GetKeyDataForSignatureSaving(TreatPlanCur,_listProcTPs);
-				TreatPlanCur.Signature=signatureBoxWrapper.GetSignature(keyData);
-				TreatPlanCur.SigIsTopaz=signatureBoxWrapper.GetSigIsTopaz();
-				TreatPlanCur.DateTSigned=MiscData.GetNowDateTime();
-				sheetField=SheetTP?.GetSheetFieldByName("SignatureText");
-				if(sheetField!=null) {
-					sheetField.FieldValue=TreatPlanCur.SignatureText;
-				}
-				sheetField=SheetTP?.GetSheetFieldByName("DateTSigned");
-				if(sheetField!=null) {
-					sheetField.FieldValue=TreatPlanCur.DateTSigned.ToShortDateString();
-				}
-			}
-			if(!_hasSigPractice || !_hasSigPracticeChanged) {
-				return;
-			}
-			string keyData2 = TreatPlans.GetKeyDataForSignatureSaving(TreatPlanCur,_listProcTPs);
-			TreatPlanCur.SignaturePractice=signatureBoxWrapperPractice.GetSignature(keyData2);
-			TreatPlanCur.SigIsTopaz=signatureBoxWrapperPractice.GetSigIsTopaz();
-			TreatPlanCur.DateTPracticeSigned=MiscData.GetNowDateTime();
-			sheetField=SheetTP?.GetSheetFieldByName("SignaturePracticeText");
-			if(sheetField!=null) {
-				sheetField.FieldValue=TreatPlanCur.SignaturePracticeText;
-			}
-			sheetField=SheetTP?.GetSheetFieldByName("DateTPracticeSigned");
-			if(sheetField!=null) {
-				sheetField.FieldValue=TreatPlanCur.DateTPracticeSigned.ToShortDateString();
+			TreatPlan treatPlanSigned=TreatPlanSigning.GetSigned(_treatPlanOld,_listProcTPs,GetSignBoxPatient(),GetSignBoxPractice(),MiscData.GetNowDateTime);
+			//Into the same object: the module's classic printing reads the plan it gave this window.
+			TreatPlanCur.SignatureText=treatPlanSigned.SignatureText;
+			TreatPlanCur.Signature=treatPlanSigned.Signature;
+			TreatPlanCur.DateTSigned=treatPlanSigned.DateTSigned;
+			TreatPlanCur.SignaturePracticeText=treatPlanSigned.SignaturePracticeText;
+			TreatPlanCur.SignaturePractice=treatPlanSigned.SignaturePractice;
+			TreatPlanCur.DateTPracticeSigned=treatPlanSigned.DateTPracticeSigned;
+			TreatPlanCur.SigIsTopaz=treatPlanSigned.SigIsTopaz;
+			SetSheetField("SignatureText",TreatPlanCur.SignatureText!=_treatPlanOld.SignatureText,TreatPlanCur.SignatureText);
+			SetSheetField("DateTSigned",TreatPlanCur.DateTSigned!=_treatPlanOld.DateTSigned,GetDateText(TreatPlanCur.DateTSigned));
+			SetSheetField("SignaturePracticeText",TreatPlanCur.SignaturePracticeText!=_treatPlanOld.SignaturePracticeText,TreatPlanCur.SignaturePracticeText);
+			SetSheetField("DateTPracticeSigned",TreatPlanCur.DateTPracticeSigned!=_treatPlanOld.DateTPracticeSigned,GetDateText(TreatPlanCur.DateTPracticeSigned));
+		}
+
+		private static string GetDateText(DateTime dateTime) {
+			return dateTime.Year>1880 ? dateTime.ToShortDateString() : "";
+		}
+
+		///<summary>Puts a value this window changed on the sheet the PDF is made from.</summary>
+		private void SetSheetField(string fieldName,bool isChanged,string value) {
+			SheetField sheetField=SheetTP?.GetSheetFieldByName(fieldName);
+			if(sheetField!=null && isChanged) {
+				sheetField.FieldValue=value;
 			}
 		}
 
@@ -477,11 +487,28 @@ namespace OpenPmsDental{
 
 		private void butSave_Click(object sender,EventArgs e) {
 			//Captured before saving: the PDF step below can change these flags.
-			bool isSigChanged=_sigChanged;
-			bool isSigPracticeChanged=_hasSigPractice && _hasSigPracticeChanged;
+			TreatPlanSignBox treatPlanSignBoxPatient=GetSignBoxPatient();
+			TreatPlanSignBox treatPlanSignBoxPractice=GetSignBoxPractice();
+			bool isSigChanged=treatPlanSignBoxPatient.IsBoxChanged || treatPlanSignBoxPatient.IsNameChanged;
+			bool isSigPracticeChanged=treatPlanSignBoxPractice.IsBoxChanged || treatPlanSignBoxPractice.IsNameChanged;
 			//S3a-14g: a Topaz signature the 32-bit helper lost stops the save here, with the message, before the plan is written; the window stays
 			//open, so the user can clear the box and sign again. Before, GetSignature's failure ended the program.
 			if(!AreTopazSignaturesReachable(isSigChanged,isSigPracticeChanged)) {
+				return;
+			}
+			string messageProblem;
+			try {
+				messageProblem=TreatPlanSigning.GetProblem(_treatPlanOld,treatPlanSignBoxPatient,treatPlanSignBoxPractice);
+			}
+			catch(Helper32Exception ex) {
+				MessageBox.Show(this,ex.Message);
+				return;
+			}
+			if(messageProblem=="" && (isSigChanged || isSigPracticeChanged)) {
+				messageProblem=TreatPlanSigning.GetChangedMessage(_treatPlanOld,_listProcTPs);
+			}
+			if(messageProblem!="") {
+				MessageBox.Show(this,messageProblem);
 				return;
 			}
 			try {
@@ -491,6 +518,8 @@ namespace OpenPmsDental{
 				MessageBox.Show(this,ex.Message);//the helper ended after the check: nothing is written yet
 				return;
 			}
+			_sigChanged=isSigChanged;//for the PDF below; not before, since the window can stay open until here
+			_hasSigPracticeChanged=isSigPracticeChanged;
 			string logTextSigners=GetSwitchedSignerLogText(signatureBoxWrapper,isSigChanged,TreatPlanCur.Signature)
 				+GetSwitchedSignerLogText(signatureBoxWrapperPractice,isSigPracticeChanged,TreatPlanCur.SignaturePractice);
 			TreatPlans.Update(TreatPlanCur,_treatPlanOld);//save signature to DB.
@@ -515,8 +544,9 @@ namespace OpenPmsDental{
 			{
 				List<Document> docs=SaveFileAsDocDelegate_(true,SheetTP);
 				if(docs.Count>0) {
+					TreatPlan treatPlanBeforeDoc=TreatPlanCur.Copy();
 					TreatPlanCur.DocNum=docs[0].DocNum;//attach first Doc to TP.
-					TreatPlans.Update(TreatPlanCur); //update docnum. must be called after signature is updated.
+					TreatPlans.Update(TreatPlanCur,treatPlanBeforeDoc); //update docnum only. must be called after signature is updated.
 				}
 			}
 			SecurityLogs.MakeLogEntry(EnumPermType.TreatPlanEdit,TreatPlanCur.PatNum,"Sign TP"+logTextSigners);

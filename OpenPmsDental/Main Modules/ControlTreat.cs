@@ -2166,7 +2166,7 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"The update fee utility only works on current treatment plans, not any saved plans.");
 				return;
 			}
-			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Update all fees and insurance estimates on this treatment plan to the current fees for this patient?")) {
+			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Update the fees and insurance estimates of all this patient's treatment planned procedures, on every current treatment plan, to the current fees?")) {
 				return;
 			}
 			Procedure procedure;
@@ -2186,9 +2186,10 @@ namespace OpenPmsDental{
 			List<long> listProcNums=_listProcedures.Select(x=>x.ProcNum).ToList();
 			List<OrthoProcLink> listOrthoProcLinks=listOrthoProcLinksAll.FindAll(x=>listProcNums.Contains(x.ProcNum));
 			List<OrthoSchedule> listOrthoSchedules=new List<OrthoSchedule>();
+			List<OrthoPlanLink> listOrthoPlanLinksSchedule=new List<OrthoPlanLink>();
 			if(listOrthoProcLinks.Count>0) {
-				List<long> listSchedulePlanLinksFKey=OrthoPlanLinks.GetAllForOrthoCasesByType(listOrthoCases.Select(x=>x.OrthoCaseNum).ToList(),OrthoPlanLinkType.OrthoSchedule).Select(x=>x.FKey).ToList();
-				listOrthoSchedules=OrthoSchedules.GetMany(listSchedulePlanLinksFKey);
+				listOrthoPlanLinksSchedule=OrthoPlanLinks.GetAllForOrthoCasesByType(listOrthoCases.Select(x=>x.OrthoCaseNum).ToList(),OrthoPlanLinkType.OrthoSchedule);
+				listOrthoSchedules=OrthoSchedules.GetMany(listOrthoPlanLinksSchedule.Select(x=>x.FKey).ToList());
 			}
 			List<DiscountPlanProc> listDiscountPlanProcs=DiscountPlans.GetDiscountPlanProc(_listProceduresTP.ToList(),_tpModuleData.DiscountPlanSub,_tpModuleData.DiscountPlan);
 			BlueBookEstimateData blueBookEstimateData=new BlueBookEstimateData(_listInsPlans,_listInsSubs,_listPatPlans,_listProceduresTP.ToList(),_listSubstitutionLinks);
@@ -2205,11 +2206,11 @@ namespace OpenPmsDental{
 				OrthoCase orthoCase=null;
 				OrthoSchedule orthoSchedule=null;
 				List<OrthoProcLink> listOrthoProcLinksForOrthoCase=null;
-				OrthoProcLink orthoProcLink=listOrthoProcLinks.Find(x => x.ProcNum==_listProcedures[i].ProcNum);
+				OrthoProcLink orthoProcLink=listOrthoProcLinks.Find(x => x.ProcNum==procedure.ProcNum);
 				if(orthoProcLink!=null) {
 					long orthoCaseNum=orthoProcLink.OrthoCaseNum;
 					orthoCase=listOrthoCases.Find(x=>x.OrthoCaseNum==orthoCaseNum);
-					orthoSchedule=listOrthoSchedules.Find(x=>x.OrthoScheduleNum==orthoCaseNum);
+					orthoSchedule=OrthoSchedules.GetForOrthoCase(orthoCaseNum,listOrthoPlanLinksSchedule,listOrthoSchedules);
 					listOrthoProcLinksForOrthoCase=listOrthoProcLinksAll.FindAll(x=>x.OrthoCaseNum==orthoCaseNum);
 				}
 				if(procOld.ProcFee!=procedure.ProcFee && ClaimEstimatesRouted.SaveBeforeEstimates(procedure,procOld)) {
@@ -2342,10 +2343,18 @@ namespace OpenPmsDental{
 		}
 
 		private void ToolBarMainSign_Click() {
+			UpdateTPNoteIfNeeded();//first: the note is part of what is signed, and the toolbar does not take the focus from the note box
 			if(_listTreatPlans[gridPlans.SelectedIndices[0]].TPStatus!=TreatPlanStatus.Saved) {
 				MsgBox.Show(this,"You may only sign a saved TP, not an Active or Inactive TP.");
 				return;
 			}
+			TreatPlan treatPlanDb=TreatPlans.GetOne(_listTreatPlans[gridPlans.SelectedIndices[0]].TreatPlanNum);
+			if(treatPlanDb==null) {
+				MsgBox.Show(this,"This treatment plan was deleted by someone else.");
+				ModuleSelected(PatientCur.PatNum);
+				return;
+			}
+			_listTreatPlans[gridPlans.SelectedIndices[0]]=treatPlanDb;//as it is now: it may have been signed since the module was read
 			//Open PMS (TP-DECLINE, docs/specs/declined-treatment-plans.md): an option the patient declined by signing another is never signed.
 			if(_dictTreatPlanDeclines!=null && _dictTreatPlanDeclines.TryGetValue(_listTreatPlans[gridPlans.SelectedIndices[0]].TreatPlanNum,
 				out TreatPlanDecline treatPlanDecline))
@@ -2967,9 +2976,14 @@ namespace OpenPmsDental{
 			{
 				return;
 			}
-			_listTreatPlans[gridPlans.SelectedIndices[0]].Note=PIn.String(textNote.Text);
-			TreatPlans.Update(_listTreatPlans[gridPlans.SelectedIndices[0]]);
-			HasNoteChanged=false;
+			HasNoteChanged=false;//first: the message below can make the box lose the focus again
+			TreatPlan treatPlan=_listTreatPlans[gridPlans.SelectedIndices[0]];
+			string note=PIn.String(textNote.Text);
+			if(!TreatPlans.UpdateNote(treatPlan.TreatPlanNum,note)) {
+				MsgBox.Show(this,"This treatment plan was signed while its note was open here, so the note was not changed.");
+				return;
+			}
+			treatPlan.Note=note;
 		}
 
 		private void radioTreatPlanSortTooth_MouseClick(object sender,MouseEventArgs e) {

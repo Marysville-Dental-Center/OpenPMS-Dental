@@ -444,9 +444,10 @@ namespace OpenPmsDental{
 				Commlogs.Insert(commlog);
 			}
 			DiscountPlanSubs.Delete(_discountPlanSub.DiscountSubNum);
-			string logText="The discount plan "+DiscountPlans.GetPlan(_discountPlanSub.DiscountPlanNum).Description+" was dropped.";
+			string logText="The discount plan "+DiscountPlans.GetPlan(_discountPlanSub.DiscountPlanNum)?.Description+" was dropped.";//?.: a missing plan can be dropped too
 			SecurityLogs.MakeLogEntry(EnumPermType.DiscountPlanAddDrop,_patient.PatNum,logText);
 			_discountPlanSub=null;
+			TreatPlans.UpdateTreatmentPlanType(_patient);//else the insurance columns stay hidden in the Treatment Plan module
 			FillInsData();
 		}
 
@@ -3165,7 +3166,8 @@ namespace OpenPmsDental{
 			}
 			if(_patient!=null && _discountPlanSub!=null && _loadData.ListPatPlans.Count>0) {
 				DiscountPlanSubs.DeleteForPatient(_patient.PatNum);
-				string logText=Lan.g(this,"The discount plan")+" "+DiscountPlans.GetPlan(_discountPlanSub.DiscountPlanNum).Description+" "+Lan.g(this,"was automatically dropped due to patient having an insuarance plan.");
+				TreatPlans.UpdateTreatmentPlanType(_patient);//else the insurance columns stay hidden in the Treatment Plan module
+				string logText=Lan.g(this,"The discount plan")+" "+DiscountPlans.GetPlan(_discountPlanSub.DiscountPlanNum)?.Description+" "+Lan.g(this,"was automatically dropped due to patient having an insuarance plan.");
 				SecurityLogs.MakeLogEntry(EnumPermType.DiscountPlanAddDrop,_patient.PatNum,logText);
 				string messageText="Discount plan removed due to patient having both an insurance plan and a discount plan. "
 					+"If the patient should have a discount plan, please first remove all insurance plans before adding a discount plan.";

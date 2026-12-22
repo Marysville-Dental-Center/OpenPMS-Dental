@@ -1,0 +1,215 @@
+// The treatment plan windows against a scratch database (BUGS-PROCS; docs/specs/api-treatment-plans.md, section 9): Sign TP keeps what the user
+// did not touch, a typed name takes the other signature along, a cleared signature has no date, and a save never erases a signature stored
+// meanwhile. The windows are built in memory and never shown. Synthetic data only.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Drawing.Printing;
+using System.Linq;
+using System.Text;
+using System.Windows.Forms;
+using CodeBase;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDental;
+using OpenPmsDental.UI;
+using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.UI;
+using UnitTestsCore;
+
+namespace BPROCTests {
+	[TestClass]
+	public class TreatPlanWindowDbTests {
+		private const string POINTS="10,10;20,20;30,15";
+		private static readonly DateTime _dateSigned=new DateTime(2026,3,2,10,30,0);
+
+		[TestInitialize]
+		public void TestInitialize() {
+			ProcDb.Begin();
+			PrefT.UpdateBool(PrefName.TreatPlanSaveSignedToPdf,false);
+		}
+
+		[TestCleanup]
+		public void TestCleanup() {
+			PrefT.RevertPrefChanges();
+		}
+
+		///<summary>A saved plan with one row; signed by the patient, and the practice, when their typed names are not null.</summary>
+		private static TreatPlan NewSavedPlan(string? namePatient=null,string? namePractice=null) {
+			Patient patient=PatientT.CreatePatient(suffix:"TpWin",lName:"Sample",fName:"Jane");
+			TreatPlan treatPlan=new TreatPlan { PatNum=patient.PatNum,TPStatus=TreatPlanStatus.Saved,Heading="Option A",Note="Two crowns.\r\nSecond line.",
+				DateTP=new DateTime(2026,3,1),TPType=TreatPlanType.Insurance };
+			TreatPlans.Insert(treatPlan);
+			ProcTPs.InsertOrUpdate(new ProcTP { TreatPlanNum=treatPlan.TreatPlanNum,PatNum=patient.PatNum,Descript="Crown",PatAmt=250,ProcCode="Z7201",
+				ToothNumTP="",Surf="",Prognosis="",Dx="",ProcAbbr="" },true);
+			treatPlan=TreatPlans.GetOne(treatPlan.TreatPlanNum);
+			if(namePatient!=null || namePractice!=null) {
+				Sign(treatPlan,namePatient,namePractice);
+			}
+			return TreatPlans.GetOne(treatPlan.TreatPlanNum);
+		}
+
+		///<summary>As the website or a tablet signs it.</summary>
+		private static void Sign(TreatPlan treatPlan,string? namePatient,string? namePractice) {
+			treatPlan=treatPlan.Copy();
+			treatPlan.SignatureText=namePatient??"";
+			treatPlan.SignaturePracticeText=namePractice??"";
+			byte[] byteArrayKey=Encoding.UTF8.GetBytes(TreatPlans.GetKeyDataForSignatureSaving(treatPlan,ProcTPs.RefreshForTP(treatPlan.TreatPlanNum)));
+			if(namePatient!=null) {
+				treatPlan.Signature=SigBox.EncryptSigString(byteArrayKey,POINTS);
+				treatPlan.DateTSigned=_dateSigned;
+			}
+			if(namePractice!=null) {
+				treatPlan.SignaturePractice=SigBox.EncryptSigString(byteArrayKey,POINTS);
+				treatPlan.DateTPracticeSigned=_dateSigned;
+			}
+			TreatPlans.Update(treatPlan);
+		}
+
+		private static bool IsValid(TreatPlan treatPlan,string signature) {
+			using SignatureBoxWrapper signatureBoxWrapper=new SignatureBoxWrapper { SignatureMode=SignatureBoxWrapper.SigMode.TreatPlan };
+			signatureBoxWrapper.FillSignature(false,TreatPlans.GetKeyDataForSignatureHash(treatPlan,ProcTPs.RefreshForTP(treatPlan.TreatPlanNum)),signature);
+			return !signatureBoxWrapper.SigIsBlank;
+		}
+
+		private static void DrawIn(FormTPsign formTPsign,string box) {
+			SignatureBoxWrapper signatureBoxWrapper=WindowRig.Get<SignatureBoxWrapper>(formTPsign,box);
+			signatureBoxWrapper.ClearSignature();
+			WindowRig.Get<SignatureBox>(signatureBoxWrapper,"signatureBox").SetPointList(new List<PointF> { new PointF(5,5),new PointF(9,9) });
+		}
+
+		///<summary>Sign TP, opened on the plan with the module's copy, then the action, then Save. The sheet has the fields named, besides both boxes.</summary>
+		private static List<string> SignTp(TreatPlan treatPlan,Action<FormTPsign>? action=null,params string[] arrayTypedNameFields) {
+			return WindowRig.Run(() => {
+				Sheet sheet=new Sheet();
+				sheet.SheetFields=new List<SheetField> { new SheetField { FieldType=SheetFieldType.SigBox,FieldName="" },
+					new SheetField { FieldType=SheetFieldType.SigBoxPractice,FieldName="" } };
+				sheet.SheetFields.AddRange(arrayTypedNameFields.Select(x => new SheetField { FieldType=SheetFieldType.OutputText,FieldName=x,FieldValue="" }));
+				sheet.Parameters=new List<SheetParameter> { new SheetParameter(true,"TreatPlan") };
+				using FormTPsign formTPsign=new FormTPsign { TreatPlanCur=treatPlan,SheetTP=sheet,DoPrintUsingSheets=true,PrintDocumentCur=new PrintDocument(),TotalPages=1 };
+				Assert.AreNotEqual(IntPtr.Zero,formTPsign.Handle);
+				WindowRig.Call(formTPsign,"FormTPsign_Load");
+				action?.Invoke(formTPsign);
+				WindowRig.Call(formTPsign,"butSave_Click");
+			});
+		}
+
+		///<summary>Plans 1: the sheet has no typed name, so the stored one stays and the signature stays valid.</summary>
+		[TestMethod]
+		public void SignTp_SheetWithoutTypedNames_KeepsTheStoredNameAndTheSignature() {
+			TreatPlan treatPlan=NewSavedPlan("Jane Sample");
+			SignTp(treatPlan.Copy());
+			TreatPlan treatPlanDb=TreatPlans.GetOne(treatPlan.TreatPlanNum);
+			Assert.AreEqual("Jane Sample",treatPlanDb.SignatureText);
+			Assert.AreEqual(treatPlan.Signature,treatPlanDb.Signature);
+			Assert.IsTrue(IsValid(treatPlanDb,treatPlanDb.Signature));
+		}
+
+		///<summary>Plans 3: filling in the stored name is not signing.</summary>
+		[TestMethod]
+		public void SignTp_OpenAndSave_IsNotSigning() {
+			TreatPlan treatPlan=NewSavedPlan("Jane Sample","Dr. Example");
+			SignTp(treatPlan.Copy(),null,"SignatureText","SignaturePracticeText");
+			TreatPlan treatPlanDb=TreatPlans.GetOne(treatPlan.TreatPlanNum);
+			Assert.AreEqual(_dateSigned,treatPlanDb.DateTSigned);
+			Assert.AreEqual(_dateSigned,treatPlanDb.DateTPracticeSigned);
+			Assert.AreEqual(treatPlan.Signature,treatPlanDb.Signature);
+			Assert.AreEqual(treatPlan.SignaturePractice,treatPlanDb.SignaturePractice);
+		}
+
+		///<summary>Plans 2: the practice signs with a typed name after the patient signed; the key of both changes.</summary>
+		[TestMethod]
+		public void SignTp_PracticeSignsWithAName_ThePatientsSignatureStaysValid() {
+			TreatPlan treatPlan=NewSavedPlan("");
+			SignTp(treatPlan.Copy(),formTPsign => {
+				WindowRig.Get<System.Windows.Forms.TextBox>(formTPsign,"textTypeSigPractice").Text="Dr. Example";
+				DrawIn(formTPsign,"signatureBoxWrapperPractice");
+			},"SignatureText","SignaturePracticeText");
+			TreatPlan treatPlanDb=TreatPlans.GetOne(treatPlan.TreatPlanNum);
+			Assert.AreEqual("Dr. Example",treatPlanDb.SignaturePracticeText);
+			Assert.IsTrue(IsValid(treatPlanDb,treatPlanDb.SignaturePractice),"The practice's.");
+			Assert.IsTrue(IsValid(treatPlanDb,treatPlanDb.Signature),"The patient's.");
+			Assert.AreEqual(_dateSigned,treatPlanDb.DateTSigned,"The patient did not sign again.");
+			Assert.AreEqual(DateTime.Today,treatPlanDb.DateTPracticeSigned.Date);
+		}
+
+		///<summary>Plans 4.</summary>
+		[TestMethod]
+		public void SignTp_Cleared_HasNoSigningDate() {
+			TreatPlan treatPlan=NewSavedPlan("");
+			SignTp(treatPlan.Copy(),formTPsign => WindowRig.Get<SignatureBoxWrapper>(formTPsign,"signatureBoxWrapper").ClearSignature());
+			TreatPlan treatPlanDb=TreatPlans.GetOne(treatPlan.TreatPlanNum);
+			Assert.AreEqual("",treatPlanDb.Signature);
+			Assert.AreEqual(DateTime.MinValue,treatPlanDb.DateTSigned);
+		}
+
+		///<summary>Plans 5: the patient signs on a tablet while Sign TP is open for the practice's signature.</summary>
+		[TestMethod]
+		public void SignTp_SignedElsewhereWhileOpen_IsRefused() {
+			TreatPlan treatPlan=NewSavedPlan();
+			List<string> listMessages=SignTp(treatPlan.Copy(),formTPsign => {
+				DrawIn(formTPsign,"signatureBoxWrapperPractice");
+				Sign(treatPlan,"Jane Sample",null);
+			});
+			TreatPlan treatPlanDb=TreatPlans.GetOne(treatPlan.TreatPlanNum);
+			StringAssert.Contains(listMessages.Single(),"was signed");
+			Assert.AreEqual("Jane Sample",treatPlanDb.SignatureText);
+			Assert.IsTrue(IsValid(treatPlanDb,treatPlanDb.Signature));
+			Assert.AreEqual("",treatPlanDb.SignaturePractice);
+		}
+
+		///<summary>Plans 5: Edit Treatment Plan opened from a module read before the plan was signed.</summary>
+		[TestMethod]
+		public void EditSavedPlan_FromAnOldCopy_KeepsTheSignatureStoredSince() {
+			TreatPlan treatPlanModule=NewSavedPlan();
+			Sign(treatPlanModule,null,"Dr. Example");//the practice's alone does not lock the window (question 2 of the document)
+			WindowRig.Run(() => {
+				using FormTreatPlanEdit formTreatPlanEdit=new FormTreatPlanEdit(treatPlanModule);
+				Assert.AreNotEqual(IntPtr.Zero,formTreatPlanEdit.Handle);
+				WindowRig.Call(formTreatPlanEdit,"FormTreatPlanEdit_Load");
+				WindowRig.Get<Control>(formTreatPlanEdit,"textHeading").Text="Option B";
+				WindowRig.Call(formTreatPlanEdit,"butSave_Click");
+			});
+			TreatPlan treatPlanDb=TreatPlans.GetOne(treatPlanModule.TreatPlanNum);
+			Assert.AreEqual("Option B",treatPlanDb.Heading);
+			Assert.AreNotEqual("",treatPlanDb.SignaturePractice);
+			Assert.AreEqual(_dateSigned,treatPlanDb.DateTPracticeSigned);
+		}
+
+		///<summary>Plans 5: signed while Edit Treatment Plan was open.</summary>
+		[TestMethod]
+		public void EditSavedPlan_SignedElsewhereWhileOpen_IsRefused() {
+			TreatPlan treatPlan=NewSavedPlan();
+			List<string> listMessages=WindowRig.Run(() => {
+				using FormTreatPlanEdit formTreatPlanEdit=new FormTreatPlanEdit(treatPlan);
+				Assert.AreNotEqual(IntPtr.Zero,formTreatPlanEdit.Handle);
+				WindowRig.Call(formTreatPlanEdit,"FormTreatPlanEdit_Load");
+				WindowRig.Get<Control>(formTreatPlanEdit,"textNote").Text="Another note.";
+				Sign(treatPlan,"Jane Sample",null);
+				WindowRig.Call(formTreatPlanEdit,"butSave_Click");
+			});
+			TreatPlan treatPlanDb=TreatPlans.GetOne(treatPlan.TreatPlanNum);
+			StringAssert.Contains(listMessages.Single(),"was signed");
+			Assert.AreEqual(treatPlan.Note,treatPlanDb.Note);
+			Assert.IsTrue(IsValid(treatPlanDb,treatPlanDb.Signature));
+		}
+
+		///<summary>Plans 10: Make Active, then Cancel, changes nothing in the Chart's list; plans 5: another plan's window saves only what changed.</summary>
+		[TestMethod]
+		public void EditActivePlan_MakeActiveThenCancel_LeavesTheCallersPlan() {
+			Patient patient=PatientT.CreatePatient(suffix:"TpActive",lName:"Sample",fName:"John");
+			TreatPlan treatPlan=TreatPlanT.CreateTreatPlan(patient.PatNum,"Inactive Treatment Plan",treatPlanStatus:TreatPlanStatus.Inactive);
+			TreatPlan treatPlanChart=TreatPlans.GetOne(treatPlan.TreatPlanNum);
+			WindowRig.Run(() => {
+				using FormTreatPlanCurEdit formTreatPlanCurEdit=new FormTreatPlanCurEdit { TreatPlanCur=treatPlanChart };
+				Assert.AreNotEqual(IntPtr.Zero,formTreatPlanCurEdit.Handle);
+				WindowRig.Call(formTreatPlanCurEdit,"FormTreatPlanCurEdit_Load");
+				WindowRig.Call(formTreatPlanCurEdit,"butMakeActive_Click");
+				Assert.AreEqual(TreatPlanStatus.Active,formTreatPlanCurEdit.TreatPlanCur.TPStatus);
+			});
+			Assert.AreEqual(TreatPlanStatus.Inactive,treatPlanChart.TPStatus);
+			Assert.AreEqual("Inactive Treatment Plan",treatPlanChart.Heading);
+		}
+	}
+}

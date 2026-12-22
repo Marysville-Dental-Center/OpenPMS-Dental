@@ -29,8 +29,9 @@ namespace OpenPmsDentalBusiness{
 			}
 			for(int i=0;i<listTreatPlans.Count;i++) {
 				if(listTreatPlans[i].TPType!=treatPlanType) {
+					TreatPlan treatPlanOld=listTreatPlans[i].Copy();
 					listTreatPlans[i].TPType=treatPlanType;
-					TreatPlans.Update(listTreatPlans[i]);
+					TreatPlans.Update(listTreatPlans[i],treatPlanOld);
 				}
 			}
 		}
@@ -121,7 +122,44 @@ namespace OpenPmsDentalBusiness{
 			Crud.TreatPlanCrud.Update(treatPlan);
 		}
 
-		///<summary></summary>
+		///<summary>Stores the note alone, and only while a saved plan is not signed: a note changed after signing makes the signature invalid. Reads the
+		///plan again for it, since the patient may have signed on a tablet or the website after the caller read it. False when it was signed, and then
+		///nothing is written.</summary>
+		public static bool UpdateNote(long treatPlanNum,string note) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetBool(MethodBase.GetCurrentMethod(),treatPlanNum,note);
+			}
+			TreatPlan treatPlanOld=Crud.TreatPlanCrud.SelectOne(treatPlanNum);
+			if(treatPlanOld==null) {
+				return true;//deleted meanwhile, for example the audit's "Unassigned" plan: no note to keep
+			}
+			if(treatPlanOld.TPStatus==TreatPlanStatus.Saved && treatPlanOld.Signature!="") {
+				return false;
+			}
+			TreatPlan treatPlan=treatPlanOld.Copy();
+			treatPlan.Note=note;
+			Update(treatPlan,treatPlanOld);
+			return true;
+		}
+
+		///<summary>Why what a window changed on a saved plan cannot be stored, or "": the plan was deleted, or its signatures changed since the window read
+		///it (treatPlanOld). A patient may sign on a tablet or the website while the plan is open here.</summary>
+		public static string GetSaveProblem(TreatPlan treatPlanOld) {
+			Meth.NoCheckMiddleTierRole();
+			TreatPlan treatPlanDb=GetOne(treatPlanOld.TreatPlanNum);
+			if(treatPlanDb==null) {
+				return Lans.g("TreatPlans","This treatment plan was deleted by someone else, so nothing was saved.");
+			}
+			if(treatPlanDb.Signature!=treatPlanOld.Signature || treatPlanDb.SignatureText!=treatPlanOld.SignatureText
+				|| treatPlanDb.SignaturePractice!=treatPlanOld.SignaturePractice || treatPlanDb.SignaturePracticeText!=treatPlanOld.SignaturePracticeText)
+			{
+				return Lans.g("TreatPlans","This treatment plan was signed, or its signature was cleared, while it was open here, so nothing was saved. "
+					+"Close this window and open the plan again.");
+			}
+			return "";
+		}
+
+		///<summary>Writes only the columns that differ from treatPlanOld, the plan as it was read.</summary>
 		public static void Update(TreatPlan treatPlan,TreatPlan treatPlanOld){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),treatPlan,treatPlanOld);
@@ -424,8 +462,9 @@ namespace OpenPmsDentalBusiness{
 			List<TreatPlan> listTreatPlansExtra=listTreatPlans.FindAll(x => x.TPStatus==TreatPlanStatus.Active && treatPlanActive!=null 
 				&& x.TreatPlanNum!=treatPlanActive.TreatPlanNum);
 			for(int i=0;i<listTreatPlansExtra.Count;i++) {
+				TreatPlan treatPlanOld=listTreatPlansExtra[i].Copy();
 				listTreatPlansExtra[i].TPStatus=TreatPlanStatus.Inactive;
-				TreatPlans.Update(listTreatPlansExtra[i]);
+				TreatPlans.Update(listTreatPlansExtra[i],treatPlanOld);
 			}
 			//Create unassigned plan if needed
 			if(treatPlanUnassigned==null && listProceduresForInactive.Any(x => !arrayProcNumsTpa.Contains(x.ProcNum))) {
@@ -441,18 +480,14 @@ namespace OpenPmsDentalBusiness{
 				TreatPlans.Insert(treatPlanUnassigned);
 				listTreatPlans.Add(treatPlanUnassigned);
 			}
-			List<DiscountPlanProc> listDiscountPlanProcs=new List<DiscountPlanProc>();
-			if(discountPlanSub!=null && !listProceduresForActive.IsNullOrEmpty()) {
-				listDiscountPlanProcs=DiscountPlans.GetDiscountPlanProc(listProceduresForActive,discountPlanSub:discountPlanSub,discountPlan:discountPlan);
-			}
 			#endregion Fill Proc Lists and Create Active and Unassigned Plans
 			#region Procs for Active Plan
 			//Update proc status to TP (from TPi) for all procs that should be linked to the active plan.
 			//For procs with an existing TPA linking it to the active plan, update proc priority to the TPA priority.
 			//Remove any TPAs linking the proc to the unassigned plan.
 			//Create TPAs linking the proc to the active plan if needed with TPA priority set to the proc priority.
+			List<Procedure> listProceduresForActiveOld=listProceduresForActive.Select(x => x.Copy()).ToList();
 			for(int i=0;i<listProceduresForActive.Count();i++){
-				Procedure procedureOld=listProceduresForActive[i].Copy();
 				listProceduresForActive[i].ProcStatus=ProcStat.TP;
 				//checking the array of ProcNums for an existing TPA is fast, so check the list first
 				if(arrayProcNumsTpa.Contains(listProceduresForActive[i].ProcNum)) {
@@ -478,13 +513,17 @@ namespace OpenPmsDentalBusiness{
 					treatPlanAttach.Priority=listProceduresForActive[i].Priority;
 					listTreatPlanAttaches.Add(treatPlanAttach);
 				}
-				if(discountPlanSub!=null) {
-					listProceduresForActive[i].DiscountPlanAmt=listDiscountPlanProcs.First(x=>x.ProcNum==listProceduresForActive[i].ProcNum).DiscountPlanAmt;
-				}
-				else {
-					listProceduresForActive[i].DiscountPlanAmt=0;
-				}
-				Procedures.Update(listProceduresForActive[i],procedureOld,isSilent:true); //We want to suppress AvaTax errors here or we could end up with a bunch
+			}
+			//The discount amounts in the plan's order, by the priorities just set, as the module and DiscountPlanSubs.UpdateAssociatedDiscountPlanAmts
+			//compute them: near the annual maximum the running total depends on the order. None when the discount plan itself is missing.
+			List<DiscountPlanProc> listDiscountPlanProcs=new List<DiscountPlanProc>();
+			if(discountPlanSub!=null && !listProceduresForActive.IsNullOrEmpty()) {
+				listDiscountPlanProcs=DiscountPlans.GetDiscountPlanProc(Procedures.SortListByTreatPlanPriority(listProceduresForActive.ToList()),
+					discountPlanSub:discountPlanSub,discountPlan:discountPlan);
+			}
+			for(int i=0;i<listProceduresForActive.Count;i++) {
+				listProceduresForActive[i].DiscountPlanAmt=listDiscountPlanProcs.FirstOrDefault(x=>x.ProcNum==listProceduresForActive[i].ProcNum)?.DiscountPlanAmt??0;
+				Procedures.Update(listProceduresForActive[i],listProceduresForActiveOld[i],isSilent:true); //We want to suppress AvaTax errors here or we could end up with a bunch
 			}
 			#endregion Procs for Active Plan
 			#region Procs for Inactive and Unassigned Plans
@@ -600,11 +639,12 @@ namespace OpenPmsDentalBusiness{
 			//Make Active TP's inactive. Rename if TP's still have default name.
 			List<TreatPlan> listTreatPlansActive=Crud.TreatPlanCrud.SelectMany(command);
 			for(int i=0;i<listTreatPlansActive.Count;i++) {//should only ever be one, but just in case there are multiple this will rectify the problem.
+				TreatPlan treatPlanOld=listTreatPlansActive[i].Copy();
 				if(listTreatPlansActive[i].Heading==Lans.g("TreatPlans","Active Treatment Plan")) {
 					listTreatPlansActive[i].Heading=Lans.g("TreatPlans","Inactive Treatment Plan");
 				}
 				listTreatPlansActive[i].TPStatus=TreatPlanStatus.Inactive;
-				TreatPlans.Update(listTreatPlansActive[i]);
+				TreatPlans.Update(listTreatPlansActive[i],treatPlanOld);
 			}
 			//Heading is changed from within the form, if they have changed it back to Inactive Treatment Plan it was deliberate.
 			//if(treatPlanCur.Heading==Lans.g("TreatPlans","Inactive Treatment Plan")) {

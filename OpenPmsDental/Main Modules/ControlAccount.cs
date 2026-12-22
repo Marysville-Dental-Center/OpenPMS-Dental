@@ -122,7 +122,7 @@ namespace OpenPmsDental {
 
 		#region Properties
 		public long GetPatNum() {
-			return _patient.PatNum;
+			return _patient?.PatNum??0;
 		}
 
 		///<summary>True if 'Entire Family' is selected in the Select Patient grid.</summary>

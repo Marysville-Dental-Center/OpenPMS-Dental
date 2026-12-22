@@ -9,7 +9,11 @@ using OpenPmsDentalBusiness;
 
 namespace OpenPmsDental {
 	public partial class FormTreatPlanCurEdit:FormODBase {
+		///<summary>Set before showing. A plan that exists is read again when the window opens, so the caller's object never changes; after Save, use its
+		///TreatPlanNum.</summary>
 		public TreatPlan TreatPlanCur;
+		///<summary>The plan as this window read it, or null for a new one: Save writes only what changed.</summary>
+		private TreatPlan _treatPlanOld;
 		///<summary>The patient's current unassigned treatment plan or a new treatment plan if the patient does not have an unassigned plan.</summary>
 		private TreatPlan _treatPlanUnassigned;
 		///<summary>All TreatPlanAttaches for this patient.</summary>
@@ -36,6 +40,15 @@ namespace OpenPmsDental {
 		private void FormTreatPlanCurEdit_Load(object sender,EventArgs e) {
 			if(TreatPlanCur==null || (TreatPlanCur.TPStatus!=TreatPlanStatus.Active && TreatPlanCur.TPStatus!=TreatPlanStatus.Inactive)) {
 				throw new Exception("No treatment plan loaded.");
+			}
+			if(TreatPlanCur.TreatPlanNum!=0) {
+				TreatPlanCur=TreatPlans.GetOne(TreatPlanCur.TreatPlanNum);
+				if(TreatPlanCur==null) {
+					MsgBox.Show(this,"This treatment plan no longer exists.");
+					DialogResult=DialogResult.Cancel;
+					return;
+				}
+				_treatPlanOld=TreatPlanCur.Copy();
 			}
 			_treatPlanUnassigned=TreatPlans.GetUnassigned(TreatPlanCur.PatNum);
 			this.Text=TreatPlanCur.Heading+" - {"+Lans.g(this,TreatPlanCur.TPStatus.ToString())+"}";
@@ -298,7 +311,7 @@ namespace OpenPmsDental {
 				TreatPlanCur.TreatPlanNum=TreatPlans.Insert(TreatPlanCur);
 			}
 			else {
-				TreatPlans.Update(TreatPlanCur);
+				TreatPlans.Update(TreatPlanCur,_treatPlanOld);
 			}
 			TreatPlans.SyncTreatPlanStatusWithProcs(TreatPlanCur,_makeActive,_listTreatPlanAttaches,_listTreatPlanAttachesAll,_listProcedures);
 			DialogResult=DialogResult.OK;
