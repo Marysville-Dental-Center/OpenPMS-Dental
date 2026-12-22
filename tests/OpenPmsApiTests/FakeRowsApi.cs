@@ -1,0 +1,375 @@
+// API-ROWS (docs/specs/api-rows.md, section 5): the fake OpenPMS API's plain resources: any table a description gives it (ApiRowTable), with the
+// contract's rules as the service has them (OpenPMS-Dental-API-Service docs/core-writes.md, section 4): an ETag that is a hash of what is served,
+// If-Match, unknown and read-only fields refused, a create's defaults, money in cents, in use, a list replaced whole by place, and Idempotency-Key
+// replays. It checks the JSON by the description alone, without the program's mapping. In memory, synthetic data only.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Rows;
+
+namespace OpenPmsApi.Tests {
+	public sealed class FakeRowsApi {
+		private sealed class Refusal:Exception {
+			public int Status { get; }
+			public JsonObject Problem { get; }
+
+			public Refusal(int status,string code,string title,string field="",string fieldCode="invalid") {
+				Status=status;
+				Problem=new JsonObject { ["type"]="https://api.example.com/problems/"+code,["title"]=title,["status"]=status,["code"]=code,["instance"]="req-rows-1",
+					["detail"]="Synthetic detail that must never reach the log." };
+				if(field!="") {
+					Problem["errors"]=new JsonArray(new JsonObject { ["field"]=field,["code"]=fieldCode,["message"]=title });
+				}
+			}
+		}
+
+		private readonly object _lock=new object();
+		private readonly Dictionary<string,ApiRowTable> _dictTables;
+		private readonly Dictionary<string,SortedDictionary<long,JsonObject>> _dictRows=new Dictionary<string,SortedDictionary<long,JsonObject>>(StringComparer.Ordinal);
+		private readonly Dictionary<string,(string request,int status,string body,string eTag)> _dictAnswers
+			=new Dictionary<string,(string,int,string,string)>(StringComparer.Ordinal);
+		private long _keyLast=100;
+
+		///<summary>What each list's replace and whole read carry beside Items, by collection.</summary>
+		public Dictionary<string,JsonObject> DictExtras { get; }=new Dictionary<string,JsonObject>(StringComparer.Ordinal);
+		///<summary>A row in use: its delete, and a list without it, answer 409 in_use with these.</summary>
+		public Dictionary<long,JsonArray> DictInUse { get; }=new Dictionary<long,JsonArray>();
+		public int CountInUse { get; set; }=1;
+		///<summary>This many of the next writes are carried out and then their connection aborted, as answers lost on the wire.</summary>
+		public int CountAnswersToLose { get; set; }
+		///<summary>The next replace adds its first new row and then fails, as a service stopped part-way.</summary>
+		public bool IsNextReplaceStopped { get; set; }
+		///<summary>Runs once before the next PUT or DELETE is carried out: a change made elsewhere between the program's read and its write.</summary>
+		public Action? ActionBeforeWrite { get; set; }
+		///<summary>Writes carried out, not counting replays and refusals.</summary>
+		public int CountWrites { get; private set; }
+
+		public FakeRowsApi(params ApiRowTable[] arrayTables) {
+			_dictTables=arrayTables.ToDictionary(x => x.Collection,StringComparer.Ordinal);
+			foreach(ApiRowTable apiRowTable in arrayTables) {
+				_dictRows[apiRowTable.Collection]=new SortedDictionary<long,JsonObject>();
+			}
+		}
+
+		public bool IsPath(string path) {
+			return _dictTables.ContainsKey("/"+path.Trim('/').Split('/')[0]);
+		}
+
+		#region What the tests do on the server's side
+		///<summary>Adds a row as the database would hold it: the given columns, the others empty. Returns its key.</summary>
+		public long Add(ApiRowTable apiRowTable,JsonObject jsonObject) {
+			lock(_lock) {
+				JsonObject jsonObjectRow=MakeEmpty(apiRowTable);
+				Set(jsonObjectRow,jsonObject);
+				long key=++_keyLast;
+				jsonObjectRow[apiRowTable.Key]=key;
+				_dictRows[apiRowTable.Collection][key]=jsonObjectRow;
+				return key;
+			}
+		}
+
+		public void ChangeElsewhere(ApiRowTable apiRowTable,long key,string column,JsonNode? value) {
+			lock(_lock) {
+				_dictRows[apiRowTable.Collection][key][column]=value;
+			}
+		}
+
+		public void DeleteElsewhere(ApiRowTable apiRowTable,long key) {
+			lock(_lock) {
+				_dictRows[apiRowTable.Collection].Remove(key);
+			}
+		}
+
+		///<summary>A copy of the row as it is stored, or null.</summary>
+		public JsonObject? Get(ApiRowTable apiRowTable,long key) {
+			lock(_lock) {
+				return _dictRows[apiRowTable.Collection].TryGetValue(key,out JsonObject? jsonObject) ? jsonObject.DeepClone().AsObject() : null;
+			}
+		}
+
+		public List<JsonObject> GetAll(ApiRowTable apiRowTable) {
+			lock(_lock) {
+				return Ordered(apiRowTable).Select(x => x.DeepClone().AsObject()).ToList();
+			}
+		}
+		#endregion What the tests do on the server's side
+
+		public (int,string,string,string,bool,bool) Answer(RecordedRequest recordedRequest,string method,string path) {
+			lock(_lock) {
+				string key=method=="POST" || method=="PUT" ? recordedRequest.GetHeader("Idempotency-Key") : "";
+				string request=method+" "+path+"\n"+recordedRequest.Body;
+				try {
+					if(key!="" && _dictAnswers.TryGetValue(key,out (string request,int status,string body,string eTag) answerKept)) {
+						if(answerKept.request!=request) {
+							throw new Refusal(422,"idempotency_mismatch","This Idempotency-Key was used for another request");
+						}
+						return LoseOrAnswer(method,answerKept.status,answerKept.body,answerKept.eTag,true);
+					}
+					if(method=="PUT" || method=="DELETE") {
+						Action? action=ActionBeforeWrite;
+						ActionBeforeWrite=null;
+						action?.Invoke();
+					}
+					(int status,JsonObject? jsonObject)=Carry(method,path,recordedRequest);
+					string body=jsonObject==null ? "" : jsonObject.ToJsonString();
+					string eTag=jsonObject==null ? "" : ETagOf(body);
+					if(key!="") {
+						_dictAnswers[key]=(request,status,body,eTag);
+					}
+					if(method!="GET") {
+						CountWrites++;
+					}
+					return LoseOrAnswer(method,status,body,eTag,false);
+				}
+				catch(Refusal ex) {
+					return (ex.Status,ex.Problem.ToJsonString(),"","application/problem+json",false,false);
+				}
+			}
+		}
+
+		private (int,string,string,string,bool,bool) LoseOrAnswer(string method,int status,string body,string eTag,bool isReplayed) {
+			if(method!="GET" && CountAnswersToLose>0) {
+				CountAnswersToLose--;
+				return (0,"","","",false,true);
+			}
+			return (status,body,eTag,"application/json",isReplayed,false);
+		}
+
+		private (int,JsonObject?) Carry(string method,string path,RecordedRequest recordedRequest) {
+			string[] arrayParts=path.Trim('/').Split('/');
+			ApiRowTable apiRowTable=_dictTables["/"+arrayParts[0]];
+			SortedDictionary<long,JsonObject> dictRows=_dictRows[apiRowTable.Collection];
+			if(arrayParts.Length==2 && arrayParts[1]=="All" && method=="GET" && apiRowTable.GetAll!=null) {
+				return (200,MakeWhole(apiRowTable));
+			}
+			if(arrayParts.Length==1 && method=="POST") {
+				JsonObject jsonObjectBody=ParseBody(recordedRequest);
+				CheckFields(apiRowTable,jsonObjectBody,ApiRowUse.Create,"",Array.Empty<string>());
+				JsonObject jsonObjectNew=MakeEmpty(apiRowTable);
+				Set(jsonObjectNew,jsonObjectBody);
+				jsonObjectNew[apiRowTable.Key]=++_keyLast;
+				dictRows[_keyLast]=jsonObjectNew;
+				return (201,jsonObjectNew);
+			}
+			if(arrayParts.Length==1 && method=="PUT" && apiRowTable.ReplaceAll!=null) {
+				return (200,Replace(apiRowTable,recordedRequest));
+			}
+			long key=arrayParts.Length==2 && long.TryParse(arrayParts[1],NumberStyles.None,CultureInfo.InvariantCulture,out long keyParsed) ? keyParsed : 0;
+			if(!dictRows.TryGetValue(key,out JsonObject? jsonObjectRow)) {
+				throw new Refusal(404,"not_found","No such item.");
+			}
+			if(method=="GET") {
+				return (200,jsonObjectRow);
+			}
+			CheckIfMatch(recordedRequest,jsonObjectRow);
+			if(method=="PUT") {
+				JsonObject jsonObjectBody=ParseBody(recordedRequest);
+				if(jsonObjectBody.Count==0) {
+					throw new Refusal(422,"validation_failed","No field to change.");
+				}
+				CheckFields(apiRowTable,jsonObjectBody,ApiRowUse.Update,"",Array.Empty<string>());
+				Set(jsonObjectRow,jsonObjectBody);
+				return (200,jsonObjectRow);
+			}
+			if(method=="DELETE") {
+				CheckInUse(key);
+				dictRows.Remove(key);
+				return (204,null);
+			}
+			throw new Refusal(405,"method_not_allowed","Not allowed.");
+		}
+
+		private JsonObject Replace(ApiRowTable apiRowTable,RecordedRequest recordedRequest) {
+			SortedDictionary<long,JsonObject> dictRows=_dictRows[apiRowTable.Collection];
+			CheckIfMatch(recordedRequest,MakeWhole(apiRowTable));
+			JsonObject jsonObjectBody=ParseBody(recordedRequest);
+			string? fieldUnknown=jsonObjectBody.Select(x => x.Key).FirstOrDefault(x => x!="Items" && !apiRowTable.ReplaceExtraFields.Contains(x));
+			if(fieldUnknown!=null) {
+				throw new Refusal(400,"validation_failed","Unknown field.",fieldUnknown);
+			}
+			List<JsonObject> listItems=jsonObjectBody["Items"]!.AsArray().Select(x => x!.AsObject()).ToList();
+			for(int i=0;i<listItems.Count;i++) {//every check before the first write
+				string place="Items["+i.ToString(CultureInfo.InvariantCulture)+"].";
+				JsonObject jsonObjectFields=listItems[i].DeepClone().AsObject();
+				long key=(long?)jsonObjectFields[apiRowTable.Key]??0;
+				jsonObjectFields.Remove(apiRowTable.Key);
+				if(key!=0 && !dictRows.ContainsKey(key)) {
+					throw new Refusal(422,"validation_failed","The key is not in the list.",place+apiRowTable.Key,"invalid_key");
+				}
+				CheckFields(apiRowTable,jsonObjectFields,ApiRowUse.Replace,place,apiRowTable.ReplaceItemExtraFields);
+				string? fieldMissing=apiRowTable.Columns.FirstOrDefault(x => x.Uses.HasFlag(ApiRowUse.Replace) && !jsonObjectFields.ContainsKey(x.Name))?.Name;
+				if(fieldMissing!=null) {
+					throw new Refusal(422,"validation_failed","Every field is named.",place+fieldMissing,"required");
+				}
+			}
+			HashSet<long> hashSetKept=listItems.Select(x => (long?)x[apiRowTable.Key]??0).ToHashSet();
+			List<long> listDeleted=dictRows.Keys.Where(x => !hashSetKept.Contains(x)).ToList();
+			listDeleted.ForEach(CheckInUse);
+			for(int i=0;i<listItems.Count;i++) {
+				long key=(long?)listItems[i][apiRowTable.Key]??0;
+				if(key==0) {
+					key=++_keyLast;
+					dictRows[key]=MakeEmpty(apiRowTable);
+					dictRows[key][apiRowTable.Key]=key;
+				}
+				foreach(ApiRowColumn apiRowColumn in apiRowTable.Columns.Where(x => x.Uses.HasFlag(ApiRowUse.Replace))) {
+					dictRows[key][apiRowColumn.Name]=listItems[i][apiRowColumn.Name]?.DeepClone();
+				}
+				if(apiRowTable.PlaceColumn!="") {
+					dictRows[key][apiRowTable.PlaceColumn]=i;
+				}
+				if(IsNextReplaceStopped && listItems[i][apiRowTable.Key]==null) {
+					IsNextReplaceStopped=false;
+					throw new Refusal(500,"internal","The service stopped.");
+				}
+			}
+			listDeleted.ForEach(x => dictRows.Remove(x));
+			foreach(string name in apiRowTable.ReplaceExtraFields.Where(x => jsonObjectBody.ContainsKey(x))) {
+				GetExtras(apiRowTable)[name]=jsonObjectBody[name]?.DeepClone();
+			}
+			return MakeWhole(apiRowTable);
+		}
+
+		private JsonObject GetExtras(ApiRowTable apiRowTable) {
+			if(!DictExtras.TryGetValue(apiRowTable.Collection,out JsonObject? jsonObject)) {
+				jsonObject=new JsonObject(apiRowTable.ReplaceExtraFields.Select(x => new KeyValuePair<string,JsonNode?>(x,false)));
+				DictExtras[apiRowTable.Collection]=jsonObject;
+			}
+			return jsonObject;
+		}
+
+		private JsonObject MakeWhole(ApiRowTable apiRowTable) {
+			JsonObject jsonObject=new JsonObject { ["Items"]=new JsonArray(Ordered(apiRowTable).Select(x => (JsonNode?)x.DeepClone()).ToArray()) };
+			Set(jsonObject,GetExtras(apiRowTable));
+			return jsonObject;
+		}
+
+		private IEnumerable<JsonObject> Ordered(ApiRowTable apiRowTable) {
+			IEnumerable<JsonObject> enumerableRows=_dictRows[apiRowTable.Collection].Values;
+			return apiRowTable.PlaceColumn=="" ? enumerableRows : enumerableRows.OrderBy(x => long.Parse(x[apiRowTable.PlaceColumn]!.ToJsonString(),CultureInfo.InvariantCulture));
+		}
+
+		private void CheckInUse(long key) {
+			if(DictInUse.TryGetValue(key,out JsonArray? jsonArrayReferences)) {
+				Refusal refusal=new Refusal(409,"in_use","Not allowed to delete an item that is in use.");
+				refusal.Problem["count"]=CountInUse;
+				refusal.Problem["references"]=jsonArrayReferences.DeepClone();
+				throw refusal;
+			}
+		}
+
+		private static void CheckIfMatch(RecordedRequest recordedRequest,JsonObject jsonObject) {
+			string ifMatch=recordedRequest.GetHeader("If-Match");
+			if(ifMatch=="") {
+				throw new Refusal(400,"validation_failed","If-Match is required.");
+			}
+			if(ifMatch!=ETagOf(jsonObject.ToJsonString())) {
+				throw new Refusal(412,"precondition_failed","It changed.");
+			}
+		}
+
+		private static JsonObject ParseBody(RecordedRequest recordedRequest) {
+			return JsonNode.Parse(recordedRequest.Body)!.AsObject();
+		}
+
+		private static void Set(JsonObject jsonObject,JsonObject jsonObjectFrom) {
+			foreach(KeyValuePair<string,JsonNode?> keyValuePair in jsonObjectFrom) {
+				jsonObject[keyValuePair.Key]=keyValuePair.Value?.DeepClone();
+			}
+		}
+
+		private static string ETagOf(string body) {
+			return "\""+Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(body))).Substring(0,16)+"\"";
+		}
+
+		private static JsonObject MakeEmpty(ApiRowTable apiRowTable) {
+			JsonObject jsonObject=new JsonObject();
+			foreach(ApiRowColumn apiRowColumn in apiRowTable.Columns) {
+				jsonObject[apiRowColumn.Name]=EmptyValue(apiRowColumn);
+			}
+			return jsonObject;
+		}
+
+		private static JsonNode? EmptyValue(ApiRowColumn apiRowColumn) {
+			switch(apiRowColumn.Kind) {
+				case ApiRowKind.Key:
+				case ApiRowKind.Date:
+				case ApiRowKind.DateTime:
+					return null;
+				case ApiRowKind.Text:
+					return "";
+				case ApiRowKind.YesNo:
+					return false;
+				case ApiRowKind.Enum:
+					return apiRowColumn.ApiRowEnum!.GetName(0);
+				case ApiRowKind.Flags:
+					return new JsonArray();
+				case ApiRowKind.Time:
+					return "00:00:00";
+				default:
+					return 0;
+			}
+		}
+
+		///<summary>Refuses a field the operation does not take and a value that is not of the column's kind, as the contract's table says; rounds money.
+		///</summary>
+		private static void CheckFields(ApiRowTable apiRowTable,JsonObject jsonObject,ApiRowUse apiRowUse,string place,IReadOnlyList<string> listExtra) {
+			foreach(KeyValuePair<string,JsonNode?> keyValuePair in jsonObject.ToList()) {
+				if(listExtra.Contains(keyValuePair.Key)) {
+					continue;
+				}
+				ApiRowColumn? apiRowColumn=apiRowTable.Columns.FirstOrDefault(x => x.Name==keyValuePair.Key);
+				if(apiRowColumn==null || !apiRowColumn.Uses.HasFlag(apiRowUse)) {
+					throw new Refusal(400,"validation_failed","This field is not written here.",place+keyValuePair.Key,"unknown_field");
+				}
+				if(!IsOfKind(apiRowColumn,keyValuePair.Value)) {
+					throw new Refusal(422,"validation_failed","Not a value of this field.",place+keyValuePair.Key);
+				}
+				if(apiRowColumn.Kind==ApiRowKind.Money) {
+					jsonObject[keyValuePair.Key]=Math.Round(keyValuePair.Value!.GetValue<double>()*100,MidpointRounding.AwayFromZero)/100;
+				}
+			}
+		}
+
+		private static bool IsOfKind(ApiRowColumn apiRowColumn,JsonNode? jsonNode) {
+			if(jsonNode==null) {
+				return apiRowColumn.Kind==ApiRowKind.Key || apiRowColumn.Kind==ApiRowKind.Date || apiRowColumn.Kind==ApiRowKind.DateTime;
+			}
+			JsonValueKind jsonValueKind=jsonNode.GetValueKind();
+			string text=jsonValueKind==JsonValueKind.String ? jsonNode.GetValue<string>() : "";
+			switch(apiRowColumn.Kind) {
+				case ApiRowKind.Key:
+					return jsonValueKind==JsonValueKind.Number && jsonNode.AsValue().TryGetValue(out long key) && key>=0;
+				case ApiRowKind.Whole:
+				case ApiRowKind.Colour:
+					return jsonValueKind==JsonValueKind.Number && jsonNode.AsValue().TryGetValue(out long _);
+				case ApiRowKind.Number:
+				case ApiRowKind.Money:
+					return jsonValueKind==JsonValueKind.Number;
+				case ApiRowKind.YesNo:
+					return jsonValueKind==JsonValueKind.True || jsonValueKind==JsonValueKind.False;
+				case ApiRowKind.Text:
+					return jsonValueKind==JsonValueKind.String;
+				case ApiRowKind.Enum:
+					return apiRowColumn.ApiRowEnum!.GetValue(text)!=null;
+				case ApiRowKind.Flags:
+					return jsonValueKind==JsonValueKind.Array && jsonNode.AsArray().All(x => apiRowColumn.ApiRowEnum!.GetValue(x!.GetValue<string>())!=null);
+				case ApiRowKind.Date:
+					return DateTime.TryParseExact(text,"yyyy-MM-dd",CultureInfo.InvariantCulture,DateTimeStyles.None,out DateTime date) && date.Year>=1880;
+				case ApiRowKind.DateTime:
+					return Regex.IsMatch(text,@"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d([+-]\d\d:\d\d|Z)$");
+				default:
+					return Regex.IsMatch(text,@"^-?\d{1,3}:\d{2}:\d{2}$");
+			}
+		}
+	}
+}

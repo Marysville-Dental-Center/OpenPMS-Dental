@@ -120,7 +120,13 @@ namespace OpenPmsDental {
 				return;
 			}
 			ZipCode zipCode=_listZipCodes[listMatches.SelectedIndex];
-			ZipCodes.Delete(zipCode);
+			try {
+				ZipCodes.Delete(zipCode);
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				MsgBox.Show(ex.Message);
+				return;
+			}
 			_isChanged=true;
 			ZipCodes.RefreshCache();
 			FillList();

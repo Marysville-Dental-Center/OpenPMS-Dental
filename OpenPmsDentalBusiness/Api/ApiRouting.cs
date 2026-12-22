@@ -35,6 +35,9 @@ namespace OpenPmsDentalBusiness.Api {
 		///(docs/specs/claims-move-program.md). Not in AreasInThisBuild: the one area with a setting (Legacy Open Dental claims, owner, 2026-12-16),
 		///decided by ApiClaims.IsClaimsAreaServed, which answers false instead of refusing while the API does not serve it.</summary>
 		Claims,
+		///<summary>API-ROWS: the setup lists (zipcode so far; Rows.ApiSetupLists), saved by the one adapter for plain tables (docs/specs/api-rows.md). Not in
+		///AreasInThisBuild: switched off, so the program writes them itself, until the service serves the whole area.</summary>
+		SetupLists,
 	}
 
 	///<summary>Whether a business method's area goes to the API (3.1): every area this build has does, on every computer, from the release that
@@ -130,6 +133,8 @@ namespace OpenPmsDentalBusiness.Api {
 					return "2026121240";
 				case ApiArea.Claims://CLAIMS-MOVE: the step that writes Legacy Open Dental claims, off
 					return ClaimsLegacySetting.STEP_LEVEL;
+				case ApiArea.SetupLists://API-ROWS: no step yet; it comes with the release that adds the area to AreasInThisBuild (StepLevel_EveryArea requires one)
+					return "";
 				default:
 					throw new ArgumentOutOfRangeException(nameof(apiArea),apiArea,"An area without its step.");
 			}
@@ -151,6 +156,8 @@ namespace OpenPmsDentalBusiness.Api {
 					return "Merge Patients";
 				case ApiArea.Claims:
 					return "the claims area";
+				case ApiArea.SetupLists:
+					return "setup lists";
 				default:
 					return apiArea.ToString();
 			}
@@ -174,6 +181,8 @@ namespace OpenPmsDentalBusiness.Api {
 					return ApiPatientMerge.OperationIds;
 				case ApiArea.Claims:
 					return ApiClaims.OperationIds;
+				case ApiArea.SetupLists:
+					return Rows.ApiSetupLists.OperationIds;
 				default:
 					return Array.Empty<string>();
 			}

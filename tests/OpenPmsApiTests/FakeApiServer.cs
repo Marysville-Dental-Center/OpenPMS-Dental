@@ -146,6 +146,8 @@ namespace OpenPmsApi.Tests {
 		public FakeProcedureAttachmentsApi? ProcedureAttachments { get; set; }
 		///<summary>CLAIMS-MOVE: the claims area this server serves (listed with ClaimsArea), or null (none).</summary>
 		public FakeClaimsApi? Claims { get; set; }
+		///<summary>API-ROWS: the plain resources this server serves, any described tables (FakeRowsApi), or null (none).</summary>
+		public FakeRowsApi? Rows { get; set; }
 		///<summary>SCRIBE-1: the speech part (dictation jobs, the transcription computer, the devices) this server serves, or null (none).</summary>
 		public FakeSpeechApi? Speech { get; set; }
 
@@ -357,6 +359,10 @@ namespace OpenPmsApi.Tests {
 				}
 				Speech?.AddToCapabilities(systemCapabilities);
 				return Json(200,systemCapabilities);
+			}
+			//API-ROWS: the plain resources, when a test gave the server some (FakeRowsApi).
+			if(Rows!=null && Rows.IsPath(path)) {
+				return Rows.Answer(recordedRequest,method,path);
 			}
 			//API-SET-1: the settings catalog and the speech review assistants (FakeSettingsApi).
 			if(path.StartsWith("/settings/",StringComparison.Ordinal) || path=="/speech/reviewassistants") {

@@ -69,19 +69,26 @@ namespace OpenPmsDentalBusiness{
 		}
 		#endregion
 
-		///<summary></summary>
+		///<summary>API-ROWS: through the OpenPMS API once the setup lists are routed (ApiArea.SetupLists), as Update and Delete.</summary>
 		public static long Insert(ZipCode zipCode){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				zipCode.ZipCodeNum=Meth.GetLong(MethodBase.GetCurrentMethod(),zipCode);
 				return zipCode.ZipCodeNum;
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				return Api.Rows.ApiRows.Insert(zipCode);
+			}
 			return Crud.ZipCodeCrud.Insert(zipCode);
 		}
 
-		///<summary></summary>
-		public static void Update(ZipCode zipCode){
+		///<summary>zipCodeOld is the zip code as the window loaded it: a routed save is refused when someone else changed it since.</summary>
+		public static void Update(ZipCode zipCode,ZipCode zipCodeOld){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),zipCode);
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),zipCode,zipCodeOld);
+				return;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.Rows.ApiRows.Update(zipCode,zipCodeOld);
 				return;
 			}
 			Crud.ZipCodeCrud.Update(zipCode);
@@ -91,6 +98,10 @@ namespace OpenPmsDentalBusiness{
 		public static void Delete(ZipCode zipCode){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),zipCode);
+				return;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.Rows.ApiRows.Delete(zipCode);
 				return;
 			}
 			string command = "DELETE from zipcode WHERE zipcodenum = '"+POut.Long(zipCode.ZipCodeNum)+"'";

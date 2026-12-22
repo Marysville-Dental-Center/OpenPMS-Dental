@@ -108,7 +108,13 @@ namespace OpenPmsDental {
 				return;
 			}
 			_isChanged=true;
-			ZipCodes.Delete(zipCode);
+			try {
+				ZipCodes.Delete(zipCode);
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				MsgBox.Show(ex.Message);
+				return;
+			}
 			FillGrid();
 		}
 

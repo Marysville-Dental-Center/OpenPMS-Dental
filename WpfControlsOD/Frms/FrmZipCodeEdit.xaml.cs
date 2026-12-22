@@ -23,6 +23,8 @@ namespace OpenPmsDental {
 		///<summary></summary>
 		public bool IsNew;
 		public ZipCode ZipCodeCur;
+		///<summary>API-ROWS: the zip code as this window got it, so a save through the OpenPMS API can tell someone else's change.</summary>
+		private ZipCode _zipCodeOld;
 
 		///<summary></summary>
 		public FrmZipCodeEdit() {
@@ -54,6 +56,7 @@ namespace OpenPmsDental {
 					this.Text=Lans.g(this,"Edit Zip Code");
 				}
 			}
+			_zipCodeOld=ZipCodeCur.Copy();
 			textZip.Text=ZipCodeCur.ZipCodeDigits;
 			textZip.SelectAll();
 			textState.Text=ZipCodeCur.State;
@@ -107,11 +110,22 @@ namespace OpenPmsDental {
 			ZipCodeCur.State=textState.Text;
 			ZipCodeCur.ZipCodeDigits=textZip.Text;
 			ZipCodeCur.IsFrequent=(bool)checkIsFrequent.Checked;
-			if(IsNew){
-				ZipCodes.Insert(ZipCodeCur);
+			try {
+				if(IsNew){
+					ZipCodes.Insert(ZipCodeCur);
+				}
+				else{
+					ZipCodes.Update(ZipCodeCur,_zipCodeOld);
+				}
 			}
-			else{
-				ZipCodes.Update(ZipCodeCur);
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				//Not saved: the row is the list's own, so it shows what is stored again.
+				ZipCodeCur.City=_zipCodeOld.City;
+				ZipCodeCur.State=_zipCodeOld.State;
+				ZipCodeCur.ZipCodeDigits=_zipCodeOld.ZipCodeDigits;
+				ZipCodeCur.IsFrequent=_zipCodeOld.IsFrequent;
+				MsgBox.Show(ex.Message);
+				return;
 			}
 			IsDialogOK=true;
 		}
