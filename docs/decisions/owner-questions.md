@@ -3631,3 +3631,6 @@ recommendation each, the technical ones by reference to the documents. The owner
 - The smaller ones as each section 10 recommends.
 
 One question had no recommendation: a patient whose primary plan is a PPO never has a prepayment taken for a missed visit, also when prepayments are non-refundable. The owner did not change it, so it stays as it is.
+
+T codes and Delete T Codes stay in the product, for trying the program without a CDT license (owner, 2026-12-22, given in the API implementation's session and passed on from there: "still worthwhile for the OpenPMS to
+have it for trail purposes", trail read as trial). The API builds `clearTCodes` with the procedures area.
