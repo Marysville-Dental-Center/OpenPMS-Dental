@@ -263,8 +263,10 @@ namespace OpenPmsDentalBusiness{
 						if(appointmentType!=null) {
 							appointmentNew.ColorOverride=appointmentType.AppointmentTypeColor;
 							appointmentNew.Pattern=AppointmentTypes.GetTimePatternForAppointmentType(appointmentType);
-							List<Procedure> listProcs=Appointments.ApptTypeMissingProcHelper(appointmentNew,appointmentType,new List<Procedure>());
+							List<Procedure> listProcs=Appointments.ApptTypeMissingProcHelper(appointmentNew,appointmentType,
+								Procedures.GetProcsForSingle(appointmentNew.AptNum,appointmentNew.AptStatus==ApptStatus.Planned));//only what it does not have yet
 							Procedures.UpdateAptNums(listProcs.Select(x => x.ProcNum).ToList(),appointmentNew.AptNum,appointmentNew.AptStatus==ApptStatus.Planned);
+							Appointments.SetProcDescript(appointmentNew);
 						}
 						Appointments.Update(appointmentNew,appointmentOld);//Appointments S-Class handles Signalods
 						#endregion SetApptASAP

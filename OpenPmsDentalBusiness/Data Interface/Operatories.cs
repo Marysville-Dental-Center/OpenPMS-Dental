@@ -336,7 +336,7 @@ namespace OpenPmsDentalBusiness{
 			string command="SELECT * FROM appointment "
 				+"WHERE Op IN ("+string.Join(",",listChildOpNums.Concat(new[] { masterOpNum }))+") "
 				+"AND AptStatus IN ("
-					+string.Join(",",new[] { (int)ApptStatus.Scheduled,(int)ApptStatus.Complete,(int)ApptStatus.Broken,(int)ApptStatus.PtNote })+")";
+					+string.Join(",",new[] { (int)ApptStatus.Scheduled,(int)ApptStatus.Complete,(int)ApptStatus.Broken,(int)ApptStatus.PtNote,(int)ApptStatus.PtNoteCompleted })+")";
 			List<Appointment> listAppointmentsAll=AppointmentCrud.SelectMany(command);
 			return listAppointmentsAll;
 		}

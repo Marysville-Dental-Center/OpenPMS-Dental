@@ -9608,7 +9608,7 @@ namespace OpenPmsDentalBusiness {
 					//Extremely rare case because we currently require an assigned Operatory and Provider to create an ApptView, meaning something
 					//will be associated with the ApptView and thus it is not truly orphaned
 					if(listApptViewNumsOrphaned.Count>0) {//If any orphaned rows exist, then we delete the ApptView as well
-						command+="DELETE FROM apptview WHERE ApptViewNum IN("+string.Join(", ",listApptViewNumsOrphaned.Select(x => POut.Long(x)))+")";
+						command="DELETE FROM apptview WHERE ApptViewNum IN("+string.Join(", ",listApptViewNumsOrphaned.Select(x => POut.Long(x)))+")";
 						Db.NonQ(command);
 						//Show a list of deleted views, if a list is necessary
 						log+=Lans.g(_lanThis,"Appointment Views deleted for having no remaining items")+": "

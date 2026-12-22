@@ -220,7 +220,7 @@ namespace OpenPmsDentalBusiness{
 						schedule.SchedDate=dateSelectedStart.AddDays(dayDelta);
 					}
 					if(!doReplace && Overlaps(schedule,listSchedulesPossibleOverlap)) {
-						Insert(validate:false,hasSignal:true,listSchedules:listSchedulesNew);
+						//Nothing is pasted, so the day is not left with some of the blockouts.
 						string error=Lans.g("Schedule","A blockout overlaps with an existing blockout. Could not paste the blockout on")
 							+" "+schedule.SchedDate.ToShortDateString()+" "+schedule.StartTime.ToShortTimeString();
 						return error;
@@ -735,8 +735,22 @@ namespace OpenPmsDentalBusiness{
 			Crud.ScheduleOpCrud.InsertMany(listScheduleOps);
 		}
 
-		///<summary></summary>
-		private static void Validate(Schedule schedule){
+		///<summary>Saves a new or changed blockout in place of the blockouts it overlaps, which are deleted. Throws an exception with the reason when its
+		///times are not valid, before anything is deleted.</summary>
+		public static void SaveBlockout(Schedule schedule,List<Schedule> listSchedulesReplaced) {
+			Meth.NoCheckMiddleTierRole();//composes remoted methods
+			Validate(schedule);
+			DeleteMany(listSchedulesReplaced.Select(x => x.ScheduleNum).ToList());
+			if(schedule.ScheduleNum==0) {
+				Insert(schedule,true);
+				return;
+			}
+			Update(schedule);
+		}
+
+		///<summary>Throws an exception with the reason when the times are not valid.</summary>
+		public static void Validate(Schedule schedule){
+			Meth.NoCheckMiddleTierRole();
 			if(schedule.StopTime>TimeSpan.FromDays(1)) {//if pasting to late afternoon, the stop time might be calculated as early the next morning.
 				throw new Exception(Lans.g("Schedule","Stop time must be later than start time."));
 			}

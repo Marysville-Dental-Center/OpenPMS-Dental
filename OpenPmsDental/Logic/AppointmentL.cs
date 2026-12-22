@@ -112,7 +112,7 @@ namespace OpenPmsDental{
 			if(PrefC.GetYN(PrefName.PrePayAllowedForTpProcs)) {
 				listProcedures=Procedures.GetProcsForSingle(appointment.AptNum,false);
 				if(listProcedures.Count > 0) {
-					listPaySplitsForApptProcs=PaySplits.GetPaySplitsFromProcs(listProcedures.Select(x => x.ProcNum).ToList());
+					listPaySplitsForApptProcs=BrokenApptPrepayments.GetForProcs(listProcedures);
 				}
 			}
 			#region Charting the proc
@@ -167,10 +167,12 @@ namespace OpenPmsDental{
 					procedureBroken.ProvNum);
 					procedureBroken.ProcFee=Math.Max(provFee,procFee);
 				}
-				else if(listPaySplitsForApptProcs.Count>0 && PrefC.GetBool(PrefName.TpPrePayIsNonRefundable) && procedureCode.ProcCode=="D9986") {
+				else if(PrefC.GetBool(PrefName.TpPrePayIsNonRefundable) && procedureCode.ProcCode=="D9986"
+					&& BrokenApptPrepayments.GetTotal(listProcedures,listPaySplitsForApptProcs)>0)
+				{
 					//if there are pre-payments, non-refundable pre-payments is turned on, and the broken appointment is a missed code then auto-fill 
 					//the window with the sum of the procs for the appointment. Transfer money below after broken procedure is confirmed by the user.
-					procedureBroken.ProcFee=listPaySplitsForApptProcs.Sum(x => x.SplitAmt);
+					procedureBroken.ProcFee=BrokenApptPrepayments.GetTotal(listProcedures,listPaySplitsForApptProcs);
 					isNonRefundable=true;
 				}
 				else {
@@ -227,42 +229,9 @@ namespace OpenPmsDental{
 			#endregion
 			#region Transfer money from TP Procedures if necessary
 			//Note this MUST come after FormProcBroken since clicking cancel in that window will delete the procedure.
-			if(isNonRefundable && !wasBrokenProcDeleted && listPaySplitsForApptProcs.Count>0) {
-				//transfer what the user specified in the broken appointment window.
-				//transfer up to the amount specified by the user
-				for(int p=0;p<listProcedures.Count;p++){
-					if(amtBrokenProc==0) {
-						break;
-					}
-					List<PaySplit> listPaySplits=listPaySplitsForApptProcs.FindAll(x => x.ProcNum==listProcedures[p].ProcNum);
-					for(int s=0;s<listPaySplits.Count;s++){
-						if(amtBrokenProc==0) {
-							break;
-						}							
-						double splitAmt=Math.Min(amtBrokenProc,listPaySplits[s].SplitAmt);
-						Payments.CreateTransferForTpProcs(listProcedures[p],new List<PaySplit>{listPaySplits[s]},procedureBroken,splitAmt);
-						double amtPaidOnApt=listPaySplitsForApptProcs.Sum(x => x.SplitAmt);
-						if(amtPaidOnApt>splitAmt) {
-							//If the original prepayment amount is greater than the amt being specified for the appointment break, transfer
-							//the difference to an Unallocated Unearned Paysplit on the account.
-							double remainingAmt=amtPaidOnApt-splitAmt;
-							//We have to create a new transfer payment here to correlate to the split.
-							Payment payment=new Payment();
-							payment.PayAmt=0;
-							payment.PayDate=DateTime.Today;
-							payment.ClinicNum=listPaySplits[s].ClinicNum;
-							payment.PayNote="Automatic transfer from treatment planned procedure prepayment.";
-							payment.PatNum=listPaySplits[s].PatNum;//ultimately where the payment ends up.
-							payment.PayType=0;
-							Payments.Insert(payment);
-							PaymentEdit.IncomeTransferData incomeTransferData=PaymentEdit.IncomeTransferData.CreateTransfer(listPaySplits[s],payment.PayNum,true,remainingAmt);
-							PaySplits.InsertMany(payment.PayNum,incomeTransferData.ListSplitsCur);
-							SecurityLogs.MakeLogEntry(EnumPermType.PaymentCreate,payment.PatNum,"Automatic transfer of funds for treatment plan procedure pre-payments.");
-							Signalods.SetInvalid(InvalidType.BillingList);
-						}
-						amtBrokenProc-=splitAmt;
-					}
-				}
+			if(isNonRefundable && !wasBrokenProcDeleted) {
+				//transfer up to the amount the user specified in the broken appointment window. What is left of each prepayment used goes to unearned.
+				BrokenApptPrepayments.Transfer(listProcedures,listPaySplitsForApptProcs,procedureBroken,amtBrokenProc);
 			}
 			//if broken appointment procedure was deleted (user cancelled out of the window) just keep money on the original procedure.
 			#endregion
@@ -461,16 +430,7 @@ namespace OpenPmsDental{
 				return PlannedApptStatus.FillGridNeeded;
 			}
 			//Only set the appointment hygienist to this patient's secondary provider if one was not manually set within the edit window.
-			if(appointment.ProvHyg < 1) {
-				List<Procedure> listProcedures=Procedures.GetProcsForSingle(appointment.AptNum,true);
-				bool isHygiene=(listProcedures.Count>0 && listProcedures.Select(x=>ProcedureCodes.GetProcCode(x.CodeNum)).ToList().All(x=>x.IsHygiene));
-				//Automatically set the appointments hygienist to the secondary provider of the patient if one is set.
-				if(isHygiene && patient.SecProv!=0) {
-					Appointment appointmentOld=appointment.Copy();
-					appointment.ProvNum=patient.SecProv;
-					Appointments.Update(appointment,appointmentOld);
-				}
-			}
+			Appointments.SetPlannedHygienist(appointment.AptNum,patient);
 			Patient patientOld=patient.Copy();
 			patient.PlannedIsDone=false;
 			Patients.Update(patient,patientOld);

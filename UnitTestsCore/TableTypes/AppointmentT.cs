@@ -237,20 +237,7 @@ namespace UnitTestsCore {
 			if(isNonRefundable && !isDeleteBrokenProc && listSplitsForApptProcs.Count>0) {
 				//transfer what the user specified in the broken appointment window.
 				//transfer up to the amount specified by the user
-				foreach(Procedure proc in listProcedures) {
-					if(brokenProcAmount==0) {
-						break;
-					}
-					List<PaySplit> listSplitsForAppointmentProcedure=listSplitsForApptProcs.FindAll(x => x.ProcNum==proc.ProcNum);
-					foreach(PaySplit split in listSplitsForAppointmentProcedure) {
-						if(brokenProcAmount==0) {
-							break;
-						}							
-						double amt=Math.Min(brokenProcAmount,split.SplitAmt);
-						Payments.CreateTransferForTpProcs(proc,new List<PaySplit>{split},brokenProcedure,amt);
-						brokenProcAmount-=amt;
-					}
-				}
+				BrokenApptPrepayments.Transfer(listProcedures,listSplitsForApptProcs,brokenProcedure,brokenProcAmount);
 			}
 			return brokenProcedure;
 		}

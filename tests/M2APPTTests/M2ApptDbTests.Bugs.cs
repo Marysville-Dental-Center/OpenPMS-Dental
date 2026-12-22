@@ -1,0 +1,397 @@
+// BUGS-APPTS (docs/port-notes/BUGS-APPTS.md): the appointment bugs of docs/specs/api-appointments.md, section 9, on the scratch database of
+// M2ApptDbTests: prepayments of a missed appointment, blockouts pasted or replaced, planned appointments, combined operatories, the appointment
+// type automation and the appointment view maintenance check. Synthetic rows only.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Globalization;
+using System.Linq;
+using DataConnectionBase;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDentalBusiness;
+
+namespace M2APPTTests {
+	public partial class M2ApptDbTests {
+		#region Rows
+		private static int _countRows;
+
+		private static long AddProv(string abbr,bool isHidden=false) {
+			long provNum=Providers.Insert(new Provider { Abbr=abbr+(++_countRows),LName="Example",FName=abbr,IsHidden=isHidden });
+			Cache.Refresh(InvalidType.Providers);
+			return provNum;
+		}
+
+		private static Patient AddPatient(long secProv=0) {
+			Patient patient=new Patient { LName="Example"+(++_countRows),FName="Pat",PatStatus=PatientStatus.Patient,PriProv=AddProv("P"),SecProv=secProv };
+			Patients.Insert(patient,false);
+			patient.Guarantor=patient.PatNum;
+			DataCore.NonQ("UPDATE patient SET Guarantor=PatNum WHERE PatNum="+POut.Long(patient.PatNum));
+			return patient;
+		}
+
+		private static Appointment AddAppt(Patient patient,ApptStatus aptStatus,DateTime dateTime,long opNum=0,long nextAptNum=0) {
+			Appointment appointment=new Appointment { PatNum=patient.PatNum,ProvNum=patient.PriProv,AptStatus=aptStatus,AptDateTime=dateTime,Op=opNum,
+				Pattern="/XX/",NextAptNum=nextAptNum,Note="",ProcDescript="",ProcsColored="" };
+			Appointments.Insert(appointment);
+			return appointment;
+		}
+
+		private static Procedure AddProc(Patient patient,string procCode,ProcStat procStat=ProcStat.TP,long aptNum=0,long plannedAptNum=0) {
+			Procedure procedure=new Procedure { PatNum=patient.PatNum,CodeNum=ProcedureCodes.GetCodeNum(procCode),ProcStatus=procStat,ProcFee=100,
+				ProvNum=patient.PriProv,ProcDate=DateTime.Today,DateTP=DateTime.Today,AptNum=aptNum,PlannedAptNum=plannedAptNum };
+			Procedures.Insert(procedure);
+			return procedure;
+		}
+		#endregion Rows
+
+		#region 23: a missed appointment's prepayments
+		private static long _defNumTpUnearned;
+		private static long _defNumUnearned;
+
+		private static void AddPrepayment(Patient patient,Procedure procedure,double amt,long payPlanChargeNum=0,long? unearnedType=null) {
+			if(_defNumTpUnearned==0) {
+				_defNumTpUnearned=Defs.Insert(new Def { Category=DefCat.PaySplitUnearnedType,ItemName="M2Appt TP prepayment",ItemValue="X",ItemColor=Color.White });
+				_defNumUnearned=Defs.Insert(new Def { Category=DefCat.PaySplitUnearnedType,ItemName="M2Appt Unallocated",ItemValue="",ItemColor=Color.White });
+				Cache.Refresh(InvalidType.Defs);
+				Prefs.UpdateLong(PrefName.PrepaymentUnearnedType,_defNumUnearned);
+			}
+			Payment payment=new Payment { PatNum=patient.PatNum,PayAmt=amt,PayDate=DateTime.Today.AddDays(-1),PayNote="" };
+			Payments.Insert(payment);
+			PaySplits.Insert(new PaySplit { PatNum=patient.PatNum,PayNum=payment.PayNum,SplitAmt=amt,ProcNum=procedure.ProcNum,ProvNum=patient.PriProv,
+				DatePay=payment.PayDate,UnearnedType=unearnedType??_defNumTpUnearned,PayPlanChargeNum=payPlanChargeNum });
+		}
+
+		private static string Sum(string where) {
+			return PIn.Double(DataCore.GetScalar("SELECT IFNULL(SUM(SplitAmt),0) FROM paysplit WHERE "+where)).ToString("0.##",CultureInfo.InvariantCulture);
+		}
+
+		///<summary>Breaks as missed with the amount staff saved, then where the patient's money is: on the missed procedure, on other procedures,
+		///unallocated; what is left as treatment plan prepayment on no procedure (0 unless some was moved twice); and the total.</summary>
+		private static string MissAndGetMoney(Patient patient,Appointment appointment,double amtBroken) {
+			Procedure procedureBroken=AddProc(patient,"D0120",ProcStat.C);
+			List<Procedure> listProcedures=Procedures.GetProcsForSingle(appointment.AptNum,false);
+			BrokenApptPrepayments.Transfer(listProcedures,BrokenApptPrepayments.GetForProcs(listProcedures),procedureBroken,amtBroken);
+			string patNum="PatNum="+POut.Long(patient.PatNum);
+			return "missed "+Sum("ProcNum="+POut.Long(procedureBroken.ProcNum))
+				+", others "+Sum(patNum+" AND ProcNum!=0 AND ProcNum!="+POut.Long(procedureBroken.ProcNum))
+				+", unallocated "+Sum(patNum+" AND ProcNum=0 AND UnearnedType="+POut.Long(_defNumUnearned))
+				+", stray "+Sum(patNum+" AND ProcNum=0 AND UnearnedType!="+POut.Long(_defNumUnearned))
+				+", total "+Sum(patNum);
+		}
+
+		[TestMethod]
+		public void MissedAppt_OnePrepayment_FeeSmallerEqualAndLarger() {
+			foreach((double amtBroken,string expected) in new[] {
+				(30d,"missed 30, others 0, unallocated 20, stray 0, total 50"),
+				(50d,"missed 50, others 0, unallocated 0, stray 0, total 50"),
+				(80d,"missed 50, others 0, unallocated 0, stray 0, total 50"),
+				(0d,"missed 0, others 50, unallocated 0, stray 0, total 50") })
+			{
+				Patient patient=AddPatient();
+				Appointment appointment=AddAppt(patient,ApptStatus.Scheduled,_date.AddHours(9));
+				AddPrepayment(patient,AddProc(patient,"D1110",aptNum:appointment.AptNum),50);
+				Assert.AreEqual(expected,MissAndGetMoney(patient,appointment,amtBroken),"fee "+amtBroken);
+			}
+		}
+
+		[TestMethod]
+		public void MissedAppt_SeveralPrepaymentsOfOneProcedure_NothingMovedTwice() {
+			foreach((double amtBroken,string expected) in new[] {
+				(100d,"missed 100, others 0, unallocated 0, stray 0, total 100"),
+				(75d,"missed 75, others 0, unallocated 25, stray 0, total 100"),
+				(50d,"missed 50, others 40, unallocated 10, stray 0, total 100"),
+				(150d,"missed 100, others 0, unallocated 0, stray 0, total 100") })
+			{
+				Patient patient=AddPatient();
+				Appointment appointment=AddAppt(patient,ApptStatus.Scheduled,_date.AddHours(9));
+				Procedure procedure=AddProc(patient,"D1110",aptNum:appointment.AptNum);
+				AddPrepayment(patient,procedure,60);
+				AddPrepayment(patient,procedure,40);
+				Assert.AreEqual(expected,MissAndGetMoney(patient,appointment,amtBroken),"fee "+amtBroken);
+			}
+		}
+
+		[TestMethod]
+		public void MissedAppt_SeveralProcedures_NothingMovedTwice() {
+			foreach((double amtBroken,string expected) in new[] {
+				(140d,"missed 140, others 0, unallocated 0, stray 0, total 140"),
+				(200d,"missed 140, others 0, unallocated 0, stray 0, total 140"),
+				(90d,"missed 90, others 40, unallocated 10, stray 0, total 140"),
+				(20.5d,"missed 20.5, others 80, unallocated 39.5, stray 0, total 140") })
+			{
+				Patient patient=AddPatient();
+				Appointment appointment=AddAppt(patient,ApptStatus.Scheduled,_date.AddHours(9));
+				AddPrepayment(patient,AddProc(patient,"D1110",aptNum:appointment.AptNum),60);
+				AddPrepayment(patient,AddProc(patient,"D0120",aptNum:appointment.AptNum),40);
+				AddPrepayment(patient,AddProc(patient,"D0120",aptNum:appointment.AptNum),40);
+				Assert.AreEqual(expected,MissAndGetMoney(patient,appointment,amtBroken),"fee "+amtBroken);
+			}
+		}
+
+		[TestMethod]
+		public void MissedAppt_MissedAgain_UsesOnlyWhatIsLeft() {
+			Patient patient=AddPatient();
+			Appointment appointment=AddAppt(patient,ApptStatus.Scheduled,_date.AddHours(9));
+			Procedure procedure=AddProc(patient,"D1110",aptNum:appointment.AptNum);
+			AddPrepayment(patient,procedure,60);
+			AddPrepayment(patient,procedure,40);
+			MissAndGetMoney(patient,appointment,50);
+			Assert.AreEqual("missed 40, others 50, unallocated 10, stray 0, total 100",MissAndGetMoney(patient,appointment,50),
+				"others: the first missed procedure's 50");
+		}
+
+		[TestMethod]
+		public void MissedAppt_CompletedProcedurePaymentPlanAndRefund_AreNotPrepayments() {
+			Patient patient=AddPatient();
+			Appointment appointment=AddAppt(patient,ApptStatus.Scheduled,_date.AddHours(9));
+			AddPrepayment(patient,AddProc(patient,"D0120",ProcStat.C,aptNum:appointment.AptNum),30,unearnedType:0);
+			AddPrepayment(patient,AddProc(patient,"D0120",aptNum:appointment.AptNum),20,payPlanChargeNum:7);
+			Procedure procedureRefunded=AddProc(patient,"D0120",aptNum:appointment.AptNum);
+			AddPrepayment(patient,procedureRefunded,100);
+			AddPrepayment(patient,procedureRefunded,-100);
+			AddPrepayment(patient,AddProc(patient,"D1110",aptNum:appointment.AptNum),60);
+			List<Procedure> listProcedures=Procedures.GetProcsForSingle(appointment.AptNum,false);
+			Assert.AreEqual(60,BrokenApptPrepayments.GetTotal(listProcedures,BrokenApptPrepayments.GetForProcs(listProcedures)),"what the window offers");
+			Assert.AreEqual("missed 60, others 50, unallocated 0, stray 0, total 110",MissAndGetMoney(patient,appointment,90));
+		}
+
+		private static List<Procedure> Procs(int count) {
+			return Enumerable.Range(1,count).Select(x => new Procedure { ProcNum=x,ProcStatus=ProcStat.TP }).ToList();
+		}
+
+		///<summary>One split per pair: the procedure and the amount. SplitNum is the position, from 1.</summary>
+		private static List<PaySplit> Splits(params (long procNum,double amt)[] arraySplits) {
+			return arraySplits.Select((x,i) => new PaySplit { SplitNum=i+1,ProcNum=x.procNum,SplitAmt=x.amt }).ToList();
+		}
+
+		///<summary>"split: to the missed procedure / to unearned" of each prepayment used.</summary>
+		private static string PlanText(int countProcs,double amtBroken,params (long procNum,double amt)[] arraySplits) {
+			return string.Join("; ",BrokenApptPrepayments.Plan(Procs(countProcs),Splits(arraySplits),amtBroken).Select(x =>
+				x.PaySplitPrepaid.SplitNum+": "+x.AmtToBroken.ToString(CultureInfo.InvariantCulture)+" / "+x.AmtToUnearned.ToString(CultureInfo.InvariantCulture)));
+		}
+
+		[TestMethod]
+		public void Prepayments_EachSplitByItself() {
+			Assert.AreEqual("1: 30 / 20",PlanText(1,30,(1,50)));
+			Assert.AreEqual("1: 50 / 0",PlanText(1,80,(1,50)));
+			Assert.AreEqual("1: 60 / 0; 2: 15 / 25",PlanText(1,75,(1,60),(1,40)));
+			Assert.AreEqual("1: 60 / 0; 2: 40 / 0",PlanText(1,100,(1,60),(1,40)));
+			Assert.AreEqual("1: 50 / 10",PlanText(1,50,(1,60),(1,40)),"the second prepayment is not needed, so it stays on its procedure");
+			Assert.AreEqual("1: 60 / 0; 2: 20 / 20",PlanText(2,80,(1,60),(2,40)));
+			Assert.AreEqual("",PlanText(1,0,(1,60)));
+		}
+
+		[TestMethod]
+		public void Prepayments_CentsLeaveNoRemainder() {
+			Assert.AreEqual("1: 60.05 / 0; 2: 40.05 / 0",PlanText(1,100.10,(1,60.05),(1,40.05)));
+		}
+
+		[TestMethod]
+		public void Prepayments_MoneyGivenBackIsNotUsedAgain() {
+			Assert.AreEqual("",PlanText(1,50,(1,100),(1,-100)),"a refunded prepayment pays for nothing");
+			Assert.AreEqual("1: 60 / 0",PlanText(1,80,(1,100),(1,-40)));
+			Assert.AreEqual("2: 30 / 20",PlanText(1,30,(1,100),(1,50),(1,-100)));
+			Assert.AreEqual(60,BrokenApptPrepayments.GetTotal(Procs(1),Splits((1,100),(1,-40))));
+			BrokenApptPrepaymentUse use=BrokenApptPrepayments.Plan(Procs(1),Splits((1,100),(1,50),(1,-100)),30).Single();
+			CollectionAssert.AreEquivalent(new List<long> { 1,3 },use.ListPaySplitsCancelled.Select(x => x.SplitNum).ToList(),"both leave the procedure with it");
+		}
+		#endregion 23: a missed appointment's prepayments
+
+		#region 12, 13: blockouts
+		private static long AddApptView(string description,params ApptViewItem[] arrayApptViewItems) {
+			long apptViewNum=ApptViews.Insert(new ApptView { Description=description });
+			foreach(ApptViewItem apptViewItem in arrayApptViewItems) {
+				apptViewItem.ApptViewNum=apptViewNum;
+				ApptViewItems.Insert(apptViewItem);
+			}
+			Cache.Refresh(InvalidType.Views);
+			return apptViewNum;
+		}
+
+		[TestMethod]
+		public void CopyBlockouts_AnOverlap_PastesNothing() {
+			long apptViewNum=AddApptView("M2Appt blockouts",new ApptViewItem { OpNum=_opNumA },new ApptViewItem { OpNum=_opNumB });
+			AddBlockout(_defNumUnflagged,_opNumA,9);
+			AddBlockout(_defNumUnflagged,_opNumA,11);
+			AddBlockout(_defNumUnflagged,_opNumB,13);
+			DateTime dateTo=_date.AddDays(1);
+			AddBlockout(_defNumNoSched,_opNumB,13,dateTo);
+			string error=Schedules.CopyBlockouts(apptViewNum,false,true,false,_date,_date,dateTo,dateTo,1);
+			StringAssert.StartsWith(error,"A blockout overlaps with an existing blockout. Could not paste the blockout on");
+			Assert.AreEqual("NS@B",Remaining(dateTo),"only the one that was there");
+			Assert.AreEqual(0,LoggedPermTypes().Count);
+			DateTime dateFree=_date.AddDays(2);
+			Assert.AreEqual("",Schedules.CopyBlockouts(apptViewNum,false,true,false,_date,_date,dateFree,dateFree,1));
+			Assert.AreEqual("Lunch@A,Lunch@A,Lunch@B",Remaining(dateFree));
+		}
+
+		[TestMethod]
+		public void SaveBlockout_InvalidTimes_DeletesNothing() {
+			Schedule scheduleThere=AddBlockout(_defNumUnflagged,_opNumA,9);
+			Schedule schedule=AddBlockout(_defNumNoSched,_opNumA,12);
+			schedule.StartTime=TimeSpan.FromHours(10);
+			schedule.StopTime=TimeSpan.FromHours(9);
+			Exception? exception=null;
+			try {
+				Schedules.SaveBlockout(schedule,new List<Schedule> { scheduleThere });
+			}
+			catch(Exception ex) {
+				exception=ex;
+			}
+			Assert.AreEqual("Stop time must be later than start time.",exception?.Message);
+			Assert.AreEqual("Lunch@A,NS@A",Remaining(_date));
+			Assert.AreEqual(TimeSpan.FromHours(12),BlockoutMove.GetFromDb(schedule.ScheduleNum)!.StartTime,"nor was it saved");
+			schedule.StartTime=TimeSpan.FromHours(9);
+			schedule.StopTime=TimeSpan.FromHours(10);
+			Schedules.SaveBlockout(schedule,new List<Schedule> { scheduleThere });
+			Assert.AreEqual("NS@A",Remaining(_date));
+			Schedule scheduleNew=new Schedule { SchedDate=_date,StartTime=TimeSpan.FromHours(14),StopTime=TimeSpan.FromHours(15),SchedType=ScheduleType.Blockout,
+				BlockoutType=_defNumUnflagged,Note="",Ops=new List<long> { _opNumB } };
+			Schedules.SaveBlockout(scheduleNew,new List<Schedule>());
+			Assert.AreEqual("Lunch@B,NS@A",Remaining(_date));
+		}
+		#endregion 12, 13: blockouts
+
+		#region 3, 7, 16: planned appointments
+		[TestMethod]
+		public void SetPlannedHygienist_KeepsTheProvidersOfTheWindow() {
+			long provNumHyg=AddProv("H");
+			long provNumChosen=AddProv("C");
+			Patient patient=AddPatient(provNumHyg);
+			Appointment appointment=AddAppt(patient,ApptStatus.Planned,DateTime.Today);
+			AddProc(patient,"D1110",plannedAptNum:appointment.AptNum);
+			DataCore.NonQ("UPDATE procedurecode SET IsHygiene=(ProcCode='D1110') WHERE ProcCode IN('D1110','D0120')");
+			Cache.Refresh(InvalidType.ProcCodes);
+			//The window saved another provider than the patient's.
+			DataCore.NonQ("UPDATE appointment SET ProvNum="+POut.Long(provNumChosen)+" WHERE AptNum="+POut.Long(appointment.AptNum));
+			Assert.IsTrue(Appointments.SetPlannedHygienist(appointment.AptNum,patient));
+			Appointment appointmentSaved=Appointments.GetOneApt(appointment.AptNum);
+			Assert.AreEqual(provNumChosen,appointmentSaved.ProvNum);
+			Assert.AreEqual(provNumHyg,appointmentSaved.ProvHyg);
+			//A hygienist chosen in the window stays.
+			DataCore.NonQ("UPDATE appointment SET ProvHyg="+POut.Long(provNumChosen)+" WHERE AptNum="+POut.Long(appointment.AptNum));
+			Assert.IsFalse(Appointments.SetPlannedHygienist(appointment.AptNum,patient));
+			Assert.AreEqual(provNumChosen,Appointments.GetOneApt(appointment.AptNum).ProvHyg);
+			//Not for an appointment with a dentist's procedure.
+			DataCore.NonQ("UPDATE appointment SET ProvHyg=0 WHERE AptNum="+POut.Long(appointment.AptNum));
+			AddProc(patient,"D0120",plannedAptNum:appointment.AptNum);
+			Assert.IsFalse(Appointments.SetPlannedHygienist(appointment.AptNum,patient));
+		}
+
+		[TestMethod]
+		public void DeleteList_PlannedAppointments_NoAppointmentNamesThemAnyMore() {
+			Patient patient=AddPatient();
+			Appointment appointmentPlanned=AddAppt(patient,ApptStatus.Planned,DateTime.Today);
+			Appointment appointmentPlanned2=AddAppt(patient,ApptStatus.Planned,DateTime.Today);
+			Appointment appointmentKept=AddAppt(patient,ApptStatus.Planned,DateTime.Today);
+			Appointment appointmentOne=AddAppt(patient,ApptStatus.Scheduled,_date.AddHours(9),nextAptNum:appointmentPlanned.AptNum);
+			Appointment appointmentTwo=AddAppt(patient,ApptStatus.Scheduled,_date.AddHours(10),nextAptNum:appointmentPlanned2.AptNum);
+			Appointment appointmentThree=AddAppt(patient,ApptStatus.Scheduled,_date.AddHours(11),nextAptNum:appointmentKept.AptNum);
+			Appointments.Delete(new List<long> { appointmentPlanned.AptNum });//planned only
+			Assert.AreEqual(0,Appointments.GetOneApt(appointmentOne.AptNum).NextAptNum);
+			Appointment appointmentUnsched=AddAppt(patient,ApptStatus.UnschedList,DateTime.MinValue);
+			Appointments.Delete(new List<long> { appointmentPlanned2.AptNum,appointmentUnsched.AptNum });//mixed
+			Assert.AreEqual(0,Appointments.GetOneApt(appointmentTwo.AptNum).NextAptNum);
+			Assert.AreEqual(appointmentKept.AptNum,Appointments.GetOneApt(appointmentThree.AptNum).NextAptNum);
+		}
+
+		[TestMethod]
+		public void RemovedProcedures_DeleteOnlyThePlannedAppointmentsLeftEmpty() {
+			Patient patient=AddPatient();
+			Appointment appointmentEmptied=AddAppt(patient,ApptStatus.Planned,DateTime.Today);
+			Appointment appointmentWithMore=AddAppt(patient,ApptStatus.Planned,DateTime.Today);
+			Appointment appointmentNotDeleted=AddAppt(patient,ApptStatus.Planned,DateTime.Today);
+			Appointment appointmentEdited=AddAppt(patient,ApptStatus.Planned,DateTime.Today);
+			Procedure procedureOnly=AddProc(patient,"D1110",plannedAptNum:appointmentEmptied.AptNum);
+			Procedure procedureOneOfTwo=AddProc(patient,"D1110",plannedAptNum:appointmentWithMore.AptNum);
+			AddProc(patient,"D0120",plannedAptNum:appointmentWithMore.AptNum);
+			Procedure procedureRefused=AddProc(patient,"D1110",plannedAptNum:appointmentNotDeleted.AptNum);
+			Procedure procedureEdited=AddProc(patient,"D1110",plannedAptNum:appointmentEdited.AptNum);
+			DataCore.NonQ("UPDATE appointment SET ProcDescript='Pro' WHERE AptNum="+POut.Long(appointmentEmptied.AptNum));
+			List<Appointment> listAppointments=Appointments.GetApptsGoingToBeEmpty(
+				new List<Procedure> { procedureOnly,procedureOneOfTwo,procedureRefused,procedureEdited },isForPlanned:true);
+			Assert.AreEqual(3,listAppointments.Count,"the one with another procedure is not among them");
+			//The window deletes them one by one; one was refused (a permission, a claim).
+			Procedures.Delete(procedureOnly.ProcNum);
+			Procedures.Delete(procedureOneOfTwo.ProcNum);
+			Procedures.Delete(procedureEdited.ProcNum);
+			DataCore.NonQ("DELETE FROM securitylog");
+			Appointments.DeletePlannedApptsLeftEmpty(listAppointments,appointmentEdited.AptNum,patient.PatNum);
+			Assert.IsNull(Appointments.GetOneApt(appointmentEmptied.AptNum));
+			Assert.IsNotNull(Appointments.GetOneApt(appointmentWithMore.AptNum));
+			Assert.IsNotNull(Appointments.GetOneApt(appointmentNotDeleted.AptNum));
+			Assert.IsNotNull(Appointments.GetOneApt(appointmentEdited.AptNum));
+			Assert.AreEqual("All procedures (Pro) were moved off of a planned appointment, resulting in its deletion.",
+				DataCore.GetScalar("SELECT GROUP_CONCAT(LogText) FROM securitylog"));
+		}
+		#endregion 3, 7, 16: planned appointments
+
+		#region 11, 18, 20, 22
+		[TestMethod]
+		public void CombineOperatories_TakesCompletedPatientNotesAlong() {
+			Patient patient=AddPatient();
+			long opNumKept=Operatories.Insert(new Operatory { OpName="M2Appt Keep",Abbrev="MKP",ItemOrder=92 });
+			long opNumMerged=Operatories.Insert(new Operatory { OpName="M2Appt Merge",Abbrev="MMG",ItemOrder=93 });
+			Cache.Refresh(InvalidType.Operatories);
+			Dictionary<ApptStatus,Appointment> dictAppts=new[] { ApptStatus.Scheduled,ApptStatus.PtNote,ApptStatus.PtNoteCompleted }
+				.ToDictionary(x => x,x => AddAppt(patient,x,_date.AddHours(8+(int)x),opNumMerged));
+			List<Appointment> listAppointments=Operatories.MergeApptCheck(opNumKept,new List<long> { opNumMerged });
+			Operatories.MergeOperatoriesIntoMaster(opNumKept,new List<long> { opNumKept,opNumMerged },listAppointments);
+			foreach(KeyValuePair<ApptStatus,Appointment> pair in dictAppts) {
+				Assert.AreEqual(opNumKept,Appointments.GetOneApt(pair.Value.AptNum).Op,pair.Key.ToString());
+			}
+		}
+
+		[TestMethod]
+		public void GetClinicNumForOp_TheOperatorysElseThePatients() {
+			Patient patient=new Patient { ClinicNum=3 };
+			Assert.AreEqual(5,Appointments.GetClinicNumForOp(new Operatory { ClinicNum=5 },patient));
+			Assert.AreEqual(3,Appointments.GetClinicNumForOp(new Operatory(),patient));
+			Assert.AreEqual(3,Appointments.GetClinicNumForOp(null,patient));
+		}
+
+		[TestMethod]
+		public void AutomationSetApptType_AddsOnlyTheProceduresMissing() {
+			Patient patient=AddPatient();
+			AppointmentType appointmentType=new AppointmentType { AppointmentTypeName="M2Appt Recall",CodeStr="D1110,D0120",AppointmentTypeColor=Color.Green,
+				Pattern="/XXXX/" };
+			appointmentType.AppointmentTypeNum=AppointmentTypes.Insert(appointmentType);
+			Automation automation=new Automation { Description="M2Appt",Autotrigger=EnumAutomationTrigger.ApptCreate,AutoAction=AutomationAction.SetApptType,
+				AppointmentTypeNum=appointmentType.AppointmentTypeNum,ProcCodes="",MessageContent="" };
+			automation.AutomationNum=Automations.Insert(automation);
+			Cache.Refresh(InvalidType.AppointmentTypes,InvalidType.Automation);
+			try {
+				Appointment appointment=AddAppt(patient,ApptStatus.Scheduled,_date.AddHours(9));
+				Procedure procedure=AddProc(patient,"D1110",aptNum:appointment.AptNum);
+				Automations.Trigger<object>(EnumAutomationTrigger.ApptCreate,null,patient.PatNum,new Dictionary<long,Dictionary<long,DateTime>>(),
+					x => Assert.Fail(x),(x,y) => true,x => { },x => { },x => null,appointment.AptNum);
+				List<Procedure> listProcedures=Procedures.GetProcsForSingle(appointment.AptNum,false);
+				CollectionAssert.AreEquivalent(new List<string> { "D0120","D1110" },listProcedures.Select(x => ProcedureCodes.GetStringProcCode(x.CodeNum)).ToList());
+				Assert.IsTrue(listProcedures.Exists(x => x.ProcNum==procedure.ProcNum),"the one it had stays");
+				Appointment appointmentSaved=Appointments.GetOneApt(appointment.AptNum);
+				Assert.AreEqual(appointmentType.AppointmentTypeNum,appointmentSaved.AppointmentTypeNum);
+				Assert.AreEqual(2,appointmentSaved.ProcDescript.Split(',').Length,"the appointment names both: "+appointmentSaved.ProcDescript);
+			}
+			finally {
+				Automations.Delete(automation);
+				Cache.Refresh(InvalidType.Automation);
+			}
+		}
+
+		[TestMethod]
+		public void Maintenance_HiddenProviderAloneOnAView_TheViewIsDeleted() {
+			long provNumHidden=AddProv("Z",isHidden:true);
+			long apptViewNumEmpty=AddApptView("M2Appt only hidden",new ApptViewItem { ProvNum=provNumHidden });
+			long apptViewNumKept=AddApptView("M2Appt with an operatory",new ApptViewItem { ProvNum=provNumHidden },new ApptViewItem { OpNum=_opNumA });
+			string log=DatabaseMaintenances.ProviderHiddenOnAppointmentView(false,DbmMode.Fix);
+			StringAssert.Contains(log,"Appointment Views deleted for having no remaining items: ");
+			StringAssert.Contains(log,"M2Appt only hidden");
+			Assert.AreEqual("0",DataCore.GetScalar("SELECT COUNT(*) FROM apptview WHERE ApptViewNum="+POut.Long(apptViewNumEmpty)));
+			Assert.AreEqual("1",DataCore.GetScalar("SELECT COUNT(*) FROM apptview WHERE ApptViewNum="+POut.Long(apptViewNumKept)));
+			Assert.AreEqual("0",DataCore.GetScalar("SELECT COUNT(*) FROM apptviewitem WHERE ProvNum="+POut.Long(provNumHidden)));
+		}
+		#endregion 11, 18, 20, 22
+	}
+}

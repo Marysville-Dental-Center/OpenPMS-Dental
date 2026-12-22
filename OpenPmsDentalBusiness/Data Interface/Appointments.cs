@@ -3852,8 +3852,8 @@ namespace OpenPmsDentalBusiness{
 				Db.NonQ(command);
 			}
 			//if deleting a planned appt, make sure there are no appts with NextAptNum (which should be named PlannedAptNum) pointing to this appt
-			if(listAptNumsPlanned.Count!=0 && listAptNumsNotPlanned.Count!=0) {
-				command="UPDATE appointment SET NextAptNum=0 WHERE NextAptNum IN("+String.Join(",",listAptNumsNotPlanned)+")";
+			if(listAptNumsPlanned.Count!=0) {
+				command="UPDATE appointment SET NextAptNum=0 WHERE NextAptNum IN("+String.Join(",",listAptNumsPlanned)+")";
 				Db.NonQ(command);
 			}
 			//apptfield
@@ -5288,6 +5288,15 @@ namespace OpenPmsDentalBusiness{
 			return appointment;
 		}
 
+		///<summary>The clinic an appointment of this patient gets in this operatory: the operatory's, or the patient's when it has none.</summary>
+		public static long GetClinicNumForOp(Operatory operatory,Patient patient) {
+			Meth.NoCheckMiddleTierRole();
+			if(operatory==null || operatory.ClinicNum==0) {
+				return patient.ClinicNum;
+			}
+			return operatory.ClinicNum;
+		}
+
 		///<summary>Used to set an appointment complete when it is right-clicked set complete.  Insert an invalid appointment signalod.</summary>
 		public static ODTuple<Appointment,List<Procedure>> CompleteClick(Appointment appointment,List<Procedure> listProceduresForAppt,bool removeCompletedProcs) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
@@ -5513,20 +5522,50 @@ namespace OpenPmsDentalBusiness{
 			return true;
 		}
 
+		///<summary>Gives a planned appointment the patient's secondary provider as its hygienist, when it has no hygienist and all of its procedures are
+		///hygiene. Reads the appointment as the edit window saved it, so the providers chosen there stay. Returns true if the hygienist was set.</summary>
+		public static bool SetPlannedHygienist(long aptNum,Patient patient) {
+			Meth.NoCheckMiddleTierRole();
+			Appointment appointment=Appointments.GetOneApt(aptNum);
+			if(appointment==null || appointment.ProvHyg>0 || patient.SecProv==0) {
+				return false;
+			}
+			List<Procedure> listProcedures=Procedures.GetProcsForSingle(aptNum,true);
+			if(listProcedures.Count==0 || !listProcedures.All(x => ProcedureCodes.GetProcCode(x.CodeNum).IsHygiene)) {
+				return false;
+			}
+			Appointment appointmentOld=appointment.Copy();
+			appointment.ProvHyg=patient.SecProv;
+			return Appointments.Update(appointment,appointmentOld);
+		}
+
+		///<summary>Deletes the planned appointments that deleting procedures left with none, with the entry of DeleteEmptyAppts. listAppointments: what
+		///GetApptsGoingToBeEmpty said before the procedures were deleted, so the entry can still name them. An appointment that kept a procedure stays,
+		///and so does aptNumKeep, the one being edited.</summary>
+		public static void DeletePlannedApptsLeftEmpty(List<Appointment> listAppointments,long aptNumKeep,long patNum) {
+			Meth.NoCheckMiddleTierRole();
+			List<Appointment> listAppointmentsEmpty=listAppointments.FindAll(x => x!=null && x.AptStatus==ApptStatus.Planned && x.AptNum!=aptNumKeep
+				&& Procedures.GetProcsForSingle(x.AptNum,true).Count==0);
+			DeleteEmptyAppts(listAppointmentsEmpty,patNum);
+		}
+
 		///<summary>Helper method that deletes appointments and inserts a security log.
 		///This method is called when PrefName.ApptsRequireProc is enabled and a user moves all procs off of appt(s) to another appt.
 		///This method does not verify the preference state or the appointment types.</summary>
 		public static void DeleteEmptyAppts(List<long> listAptNumsToDelete,long patNum) {
 			//We have finished saving this appointment. We can now safely delete the unscheduled appointments marked for deletion.
 			if(listAptNumsToDelete.Count > 0) {
-				List<Appointment> listAppointmentsToDelete=Appointments.GetMultApts(listAptNumsToDelete); //Get appointments to use procedure and date info.
+				DeleteEmptyAppts(Appointments.GetMultApts(listAptNumsToDelete),patNum); //Get appointments to use procedure and date info.
+			}
+		}
+
+		///<summary>As above. The entry names the procedures as the appointments passed in describe them.</summary>
+		private static void DeleteEmptyAppts(List<Appointment> listAppointmentsToDelete,long patNum) {
+			if(listAppointmentsToDelete.Count > 0) {
 				//Nathan asked for a specific log entry message explaining why each apt was deleted.
-				List<long> listAptNumsToDeleteDistinct=listAptNumsToDelete.Distinct().ToList();
-				for(int i=0;i<listAptNumsToDeleteDistinct.Count;i++) {
-					Appointment appointment=listAppointmentsToDelete.FirstOrDefault(x=>x.AptNum==listAptNumsToDeleteDistinct[i]);
-					if(appointment==null){
-						continue;
-					}
+				List<long> listAptNumsToDelete=listAppointmentsToDelete.Select(x => x.AptNum).Distinct().ToList();
+				for(int i=0;i<listAptNumsToDelete.Count;i++) {
+					Appointment appointment=listAppointmentsToDelete.First(x=>x.AptNum==listAptNumsToDelete[i]);
 					string message="All procedures (" + appointment.ProcDescript + ") were moved off of";
 					if(appointment.AptStatus==ApptStatus.Planned){
 						message+=" a planned appointment";
@@ -5537,7 +5576,7 @@ namespace OpenPmsDentalBusiness{
 					}
 					message+=", resulting in its deletion.";
 					//"All procedures ([proc abbreviations]) were moved off of [a planned appointment|the appointment on [appt date]], resulting in its deletion."
-					SecurityLogs.MakeLogEntry(EnumPermType.AppointmentEdit, patNum, message, listAptNumsToDeleteDistinct[i], DateTime.MinValue);
+					SecurityLogs.MakeLogEntry(EnumPermType.AppointmentEdit, patNum, message, listAptNumsToDelete[i], DateTime.MinValue);
 				}
 				Delete(listAptNumsToDelete);
 			}
