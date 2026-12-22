@@ -819,7 +819,6 @@ namespace OpenPmsDental{
 			}
 			bool wasPrompted=false;
 			bool canDeletePlannedAppts=false;
-			List<long> listPlannedApptNumsSelected=listProceduresSelected.Select(x=>x.PlannedAptNum).Distinct().ToList().FindAll(x=>x!=0);
 			listAppointmentsEmpty=Appointments.GetApptsGoingToBeEmpty(listProceduresSelected,isForPlanned:true);
 			if(PrefC.GetBool(PrefName.ApptsRequireProc) && listAppointmentsEmpty.Count>0) {
 				for(int i=0;i<listAppointmentsEmpty.Count;i++){
@@ -884,22 +883,6 @@ namespace OpenPmsDental{
 					skippedPreauth++;
 					continue;
 				}
-				#region Delete Planned Apts that will be empty
-				if(skipped>0 || skippedSecurity>0 || skippedLinkedToOrthoCase>0 || skippedPreauth>0) {//If any procs were not deleted. Check for empty again.
-					listPlannedApptNumsSelected=listProceduresSelected.Select(x=>x.PlannedAptNum).Distinct().ToList().FindAll(x=>x!=0);
-					listAppointmentsEmpty=Appointments.GetApptsGoingToBeEmpty(listProceduresSelected, listPlannedApptNumsSelected);
-					listPlannedApptNumsSelected.Remove(_appointment.AptNum);//Do not delete the appointment being edited.
-					if(PrefC.GetBool(PrefName.ApptsRequireProc)	&& listAppointmentsEmpty.Count>0) {
-						Appointments.DeleteEmptyAppts(listPlannedApptNumsSelected, _appointment.PatNum);
-					}
-				}
-				else{
-					if(canDeletePlannedAppts){
-						listPlannedApptNumsSelected.Remove(_appointment.AptNum); //Do not delete the appointment being edited.
-						Appointments.DeleteEmptyAppts(listPlannedApptNumsSelected, _appointment.PatNum);
-					}
-				}
-				#endregion
 				try {
 					Procedures.Delete(procedure.ProcNum);
 					isProcDeleted=true;
@@ -920,6 +903,10 @@ namespace OpenPmsDental{
 					SecurityLogs.MakeLogEntry(EnumPermType.ProcDelete,_appointment.PatNum,ProcedureCodes.GetProcCode(procedure.CodeNum).ProcCode
 						+" ("+procedure.ProcStatus+"), "+procedure.ProcFee.ToStringNetFx("c"));
 				}
+			}
+			if(canDeletePlannedAppts) {
+				//Only those the deletions really left empty. The appointment being edited stays.
+				Appointments.DeletePlannedApptsLeftEmpty(listAppointmentsEmpty,_appointment.AptNum,_appointment.PatNum);
 			}
 			_listProceduresForAppointment=Procedures.GetProcsForApptEdit(_appointment);
 			if(isProcDeleted) {
@@ -2345,12 +2332,10 @@ namespace OpenPmsDental{
 				}
 			}
 			#region PrefName.ApptsRequireProc and Permissions.ProcComplCreate check
-			//First check that they have an procedures attached to this appointment. If the appointment is an existing appointment that did not originally
-			//have any procedures attached, the prompt will not come up.
-			if((IsNew || _listProcNumsAttachedStart.Count>0)
-				&& PrefC.GetBool(PrefName.ApptsRequireProc)
-				&& gridProc.SelectedIndices.Length==0
-				&& !_appointment.AptStatus.In(ApptStatus.PtNote,ApptStatus.PtNoteCompleted)) {
+			//First check that they have an procedures attached to this appointment, before anything is saved.
+			if(ApptEditRules.IsProcMissing(PrefC.GetBool(PrefName.ApptsRequireProc),IsNew,_listProcNumsAttachedStart.Count,gridProc.SelectedIndices.Length,
+				_appointment.AptStatus,GetApptStatusSelected(),isClosing))
+			{
 				MsgBox.Show(this,"At least one procedure must be attached to the appointment.");
 				return false;
 			}
@@ -2556,6 +2541,10 @@ namespace OpenPmsDental{
 				return false;
 			}
 			#endregion Validate Form Data
+			//The last question, before anything is saved: No keeps the window open with nothing changed.
+			if(ApptEditRules.IsFrequencyChecked(PrefC.GetBool(PrefName.InsChecksFrequency),GetApptStatusSelected(),isClosing) && !CheckFrequencies()) {
+				return false;
+			}
 			//-----Point of no return-----
 			#region Broken appt selections
 			if(_apptBreakSelection==ApptBreakSelection.Unsched && !AppointmentL.ValidateApptUnsched(_appointment)) {
@@ -2789,12 +2778,6 @@ namespace OpenPmsDental{
 				SecurityLogs.MakeLogEntry(permissions,_appointment.PatNum,Appointments.AppendAuditDetail(_appointment.ProcDescript+", "+_appointment.AptDateTime.ToString()
 					+", Sent to Unscheduled List",Appointments.GetUnscheduleSummary(_appointmentOld)),_appointment.AptNum,datePrevious);
 			}
-			if(PrefC.GetBool(PrefName.ApptsRequireProc)
-				&& (_appointment.AptStatus==ApptStatus.Scheduled || _appointment.AptStatus==ApptStatus.Planned)
-				&& gridProc.SelectedIndices.Length==0) {
-				MsgBox.Show("At least one procedure must be attached to the appointment.");
-				return;
-			}
 			if(IsNew) {
 				//Checks if PatStatus has changed since the window opened, and writes only the status.
 				if(Patients.ArchiveDeletedPatient(_patient.PatNum)) {
@@ -2874,20 +2857,12 @@ namespace OpenPmsDental{
 					//any changes to _appointment. We had an issue with changes to _appointment were happening outside of the OK_Click method.
 					_listAppointments.RemoveAll(x => x.AptNum==_appointment.AptNum);
 					_listAppointments.Add(_appointment);
-					if(_appointment.AptStatus==ApptStatus.Scheduled && PrefC.GetBool(PrefName.InsChecksFrequency) && !CheckFrequencies()) {
-						e.Cancel=true;
-						return;
-					}
 				}
 			}
 			else {//DialogResult==DialogResult.OK (User clicked OK or Delete)
 				//Note that Procedures.Sync is never used.  This is intentional.  In order to properly use procedure.Sync logic in this form we would
 				//need to enhance ProcEdit and all its possible child forms to also not insert into DB until OK is clicked.  This would be a massive undertaking
 				//and as such we just immediately push changes to DB.
-				if(_appointment.AptStatus==ApptStatus.Scheduled && !_isDeleted && PrefC.GetBool(PrefName.InsChecksFrequency) && !CheckFrequencies()) {
-					e.Cancel=true;
-					return;
-				}
 				if(_appointment.AptStatus==ApptStatus.Scheduled) {
 					//find all procs that are currently attached to the appt that weren't when the form opened
 					List<string> listProcureCodes = _listProceduresForAppointment.FindAll(x => x.AptNum==_appointment.AptNum && !_listProcNumsAttachedStart.Contains(x.ProcNum))

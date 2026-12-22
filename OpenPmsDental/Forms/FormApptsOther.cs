@@ -206,6 +206,10 @@ namespace OpenPmsDental {
 			DateTime dateTimeApt=DateTime.MinValue;
 			if(this.IsInitialDoubleClick) {
 				dateTimeApt=DateTimeClicked;
+				//Asked before the appointment is made, so a refusal leaves nothing behind. AssignFieldsForOperatory below gives it the same clinic.
+				if(!AppointmentL.IsSpecialtyMismatchAllowed(_patient.PatNum,Appointments.GetClinicNumForOp(Operatories.GetOperatory(OpNumClicked),_patient))) {
+					return;
+				}
 			}
 			try{
 				appointment=AppointmentL.CreateRecallApt(_patient,listInsPlans,-1,listInsSubs,dateTimeApt);
@@ -227,10 +231,6 @@ namespace OpenPmsDental {
 				appointment.ClinicNum=_patient.ClinicNum;
 				appointment.Op=OpNumClicked;
 				appointment=Appointments.AssignFieldsForOperatory(appointment);
-				//Use apt.ClinicNum because it was just set based on Op.ClinicNum in AssignFieldsForOperatory().
-				if(!AppointmentL.IsSpecialtyMismatchAllowed(_patient.PatNum,appointment.ClinicNum)) {
-					return;
-				}
 				Appointments.Update(appointment,appointmentOld);
 				Appointments.TryAddPerVisitProcCodesToAppt(appointment,appointmentOld.AptStatus);
 				_otherResult=OtherResult.CreateNew;

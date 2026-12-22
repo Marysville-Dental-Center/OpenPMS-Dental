@@ -12,6 +12,8 @@ namespace OpenPmsDental{
 		private Schedule _schedule;
 		private long _clinicNum;
 		private List<Operatory> _listOperatories;
+		///<summary>Operatories the blockout is in that the list does not show: another clinic's, or hidden ones. Saving keeps them.</summary>
+		private List<long> _listOpNumsNotShown=new List<long>();
 		private List<Def> _listDefsBlockoutCategories;
 		///<summary>25.1: the blockout type when the window opened. 0 for a new blockout.</summary>
 		private long _blockoutTypeOriginal;
@@ -73,6 +75,8 @@ namespace OpenPmsDental{
 					listOp.SetSelected(listOp.Items.Count-1);
 				}
 			}
+			//Operatories of another clinic, or hidden ones, are not in the list, so the user cannot have meant to remove them.
+			_listOpNumsNotShown=listSchedOpNums.FindAll(x => !_listOperatories.Exists(y => y.OperatoryNum==x));
 			DateTime time;
 			for(int i=0;i<24;i++){
 				time=DateTime.Today+TimeSpan.FromHours(7)+TimeSpan.FromMinutes(30*i);
@@ -131,6 +135,14 @@ namespace OpenPmsDental{
 			for(int i=0;i<listOp.SelectedIndices.Count;i++){
 				_schedule.Ops.Add(_listOperatories[listOp.SelectedIndices[i]].OperatoryNum);
 			}
+			_schedule.Ops.AddRange(_listOpNumsNotShown);//The blockout stays in the operatories this window does not list.
+			try {
+				Schedules.Validate(_schedule);
+			}
+			catch(Exception ex) {
+				MessageBox.Show(ex.Message);
+				return;
+			}
 			List<Schedule> listOverlapSchedules;
 			if(Schedules.Overlaps(_schedule,out listOverlapSchedules)) {
 				if(!PrefC.GetBool(PrefName.ReplaceExistingBlockout) || !Schedules.IsAppointmentBlocking(_schedule.BlockoutType)) {
@@ -146,11 +158,10 @@ namespace OpenPmsDental{
 				{
 					return;
 				}
-				Schedules.DeleteMany(listOverlapSchedules.Select(x => x.ScheduleNum).ToList());
 			}
 			if(IsNew) {
 				try {
-					Schedules.Insert(_schedule,true);
+					Schedules.SaveBlockout(_schedule,listOverlapSchedules);
 					Schedules.BlockoutLogHelper(BlockoutAction.Create,_schedule);
 				}
 				catch(Exception ex) {
@@ -161,7 +172,7 @@ namespace OpenPmsDental{
 				return;
 			}
 			try {
-				Schedules.Update(_schedule);
+				Schedules.SaveBlockout(_schedule,listOverlapSchedules);
 				Schedules.BlockoutLogHelper(BlockoutAction.Edit,_schedule);
 			}
 			catch(Exception ex){

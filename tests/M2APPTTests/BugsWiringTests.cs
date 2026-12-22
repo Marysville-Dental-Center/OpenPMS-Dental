@@ -1,0 +1,99 @@
+// BUGS-APPTS (docs/port-notes/BUGS-APPTS.md): the order of the windows' questions, refusals and writes, which cannot run without a window: every
+// question and refusal comes before the first write.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Text.RegularExpressions;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace M2APPTTests {
+	[TestClass]
+	public class BugsWiringTests {
+		private static string Method(string fileFolder,string fileName,string methodName) {
+			return RepoFiles.StripLineComments(RepoFiles.GetMethod(RepoFiles.Read("OpenPmsDental",fileFolder,fileName),methodName));
+		}
+
+		private static string ControlAppt(string methodName) {
+			return Method("Main Modules","ControlAppt.cs",methodName);
+		}
+
+		///<summary>Each text is in the method, and the first place of each comes after the first place of the one before it.</summary>
+		private static void AssertInOrder(string method,params string[] arrayTexts) {
+			int last=-1;
+			for(int i=0;i<arrayTexts.Length;i++) {
+				int index=method.IndexOf(arrayTexts[i],StringComparison.Ordinal);
+				Assert.IsTrue(index>=0,"Not found: "+arrayTexts[i]);
+				Assert.IsTrue(index>last,arrayTexts[i]+" comes too early");
+				last=index;
+			}
+		}
+
+		[TestMethod]
+		public void EditAppointment_AsksAndRefusesBeforeItSaves() {
+			AssertInOrder(Method("Forms","FormApptEdit.cs","UpdateListAndDB"),"ApptEditRules.IsProcMissing(","CheckFrequencies()","Appointments.ApptSaveHelper(");
+			Assert.IsFalse(Method("Forms","FormApptEdit.cs","butSave_Click").Contains("At least one procedure"),"refused after the save");
+			Assert.IsFalse(Method("Forms","FormApptEdit.cs","FormApptEdit_FormClosing").Contains("CheckFrequencies()"),"asked after the save");
+		}
+
+		[TestMethod]
+		public void EditAppointment_RemoveProcedures_DeletesPlannedAppointmentsAfterTheProcedures() {
+			string method=Method("Forms","FormApptEdit.cs","butDeleteProc_Click");
+			AssertInOrder(method,"Procedures.Delete(","Appointments.DeletePlannedApptsLeftEmpty(");
+			Assert.IsFalse(method.Contains("DeleteEmptyAppts("));
+		}
+
+		[TestMethod]
+		public void Drag_RefusedOrCancelled_LeavesTheProceduresAlone() {
+			AssertInOrder(ControlAppt("contrApptPanel_ApptMoved"),"if(!MoveAppointment(","return;","Procedures.SetProvidersInAppointment(");
+			string method=ControlAppt("MoveAppointment");
+			AssertInOrder(method,"IsDialogOK","CheckApptProvidersTermDates(","ShowAppointmentBlockoutMessage(","TryAdjustAppointmentOp(","CheckFrequency(",
+				"IsSpecialtyMismatchAllowed(","AppointmentL.BreakApptHelper(appointmentToBreak,","Patients.Update(","MoveValidatedAppointment(");
+			int indexFirstWrite=method.IndexOf("AppointmentL.BreakApptHelper(",StringComparison.Ordinal);
+			int indexMove=method.IndexOf("MoveValidatedAppointment(",StringComparison.Ordinal);
+			Assert.IsFalse(method.Substring(indexFirstWrite,indexMove-indexFirstWrite).Contains("return"),"nothing refuses the move after the first write");
+		}
+
+		[TestMethod]
+		public void DropFromThePinboard_ChangesThePatientOnlyWhenNothingCanRefuseIt() {
+			AssertInOrder(ControlAppt("pinBoard_ApptMovedFromPinboard"),"IsDoubleBooked(","CheckApptProvidersTermDates(","TryAdjustAppointmentOp(","CheckFrequency(",
+				"IsSpecialtyMismatchAllowed(","Patients.Update(","Appointments.SchedulePlannedApt(","Appointments.Update(","Procedures.SetDateFirstVisit(");
+		}
+
+		[TestMethod]
+		public void DeleteFromTheModule_TheLastQuestionComesBeforeTheEntryTheNoteAndTheMessage() {
+			AssertInOrder(ControlAppt("butDelete_Click"),"\"Delete Appointment?\"","DoApptBreakRequired(","Deleted Appointment & saved note",
+				"EnumPermType.AppointmentCompleteDelete,_patient.PatNum","EventTypeHL7.S17","Appointments.Delete(");
+		}
+
+		[TestMethod]
+		public void UpdateProvs_AsksNothingPerAppointment_AndSaysWhatItSkipped() {
+			string method=ControlAppt("MoveAppointment");
+			AssertInOrder(method,"DiscountPlanSubs.GetSubForPat(","else if(!isOpUpdate) {","CheckDiscountFrequencyAndValidateDiscountPlanSub(");
+			StringAssert.Contains(method,"if(!isOpUpdate && !AppointmentL.IsSpecialtyMismatchAllowed(");
+			AssertInOrder(ControlAppt("MoveAppointments"),"countSkipped++","Done, except");
+		}
+
+		[TestMethod]
+		public void RecallByDoubleClick_RefusedForTheSpecialty_MakesNothing() {
+			string method=Method("Forms","FormApptsOther.cs","MakeRecallAppointment");
+			AssertInOrder(method,"IsSpecialtyMismatchAllowed(","CreateRecallApt(","Appointments.Update(");
+			Assert.AreEqual(1,Regex.Matches(method,"IsSpecialtyMismatchAllowed").Count);
+		}
+
+		[TestMethod]
+		public void EditBlockout_ChecksTheTimesFirst_AndKeepsOperatoriesItDoesNotShow() {
+			string method=Method("Forms","FormScheduleBlockEdit.cs","butSave_Click");
+			AssertInOrder(method,"_schedule.Ops.AddRange(_listOpNumsNotShown)","Schedules.Validate(_schedule)","Schedules.Overlaps(","Schedules.SaveBlockout(");
+			Assert.IsFalse(method.Contains("DeleteMany("));
+			StringAssert.Contains(ControlAppt("menuBlockPaste_Click"),"Schedules.SaveBlockout(schedule,listSchedulesOverlap)");
+		}
+
+		[TestMethod]
+		public void ConfirmationList_AMessageThatWasNotSent_MarksNoAppointment() {
+			string source=RepoFiles.StripLineComments(RepoFiles.Read("OpenPmsDental","Forms","FormConfirmList.cs"));
+			string failed=source.Substring(source.IndexOf("listPatNumsFailed.Add(",StringComparison.Ordinal));
+			AssertInOrder(failed,"listAptNumsToUpdate.Clear();","continue;","Appointments.SetConfirmed(");
+			AssertInOrder(source.Substring(source.IndexOf("listAptNumsInMessage=listAptNums;",StringComparison.Ordinal)),"listAptNumsInMessage=listAptNums;","listAptNums=new List<long>();","formTxtMsgEdit.SendText(","listAptNumsInMessage[j]");
+		}
+	}
+}

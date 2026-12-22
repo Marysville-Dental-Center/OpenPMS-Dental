@@ -448,7 +448,10 @@ namespace OpenPmsDental {
 			Appointment appointment=e.Appt;
 			Appointment appointmentOld=e.ApptOld;
 			List<Procedure> listProceduresOld=Procedures.GetProcsForSingle(appointment.AptNum,false);//get the procedures on the appointment before they are updated
-			MoveAppointment(appointment,appointmentOld);//This does a lot.  Many nested calls, including to SetProvidersInAppointment.
+			if(!MoveAppointment(appointment,appointmentOld)) {//This does a lot.  Many nested calls, including to SetProvidersInAppointment.
+				RefreshPeriod();//Refused or cancelled: nothing was moved, so its procedures stay as they are. Show what the schedule holds now.
+				return;
+			}
 			#region Update UI and cache
 			ProcFeeHelper procFeeHelper=new ProcFeeHelper(e.Appt.PatNum);
 			//check if the proc fees on the moved appointment need updating
@@ -1124,6 +1127,9 @@ namespace OpenPmsDental {
 				if(showPrompt && !MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete Appointment?")) {
 					return;
 				}
+				if(!DoApptBreakRequired(appointment)) {//The last question that can stop the delete, before anything is written.
+					return;
+				}
 				if(appointment.Note != "") {
 					if(MessageBox.Show(Commlogs.GetDeleteApptCommlogMessage(appointment.Note,appointment.AptStatus),Lan.g(this,"Question..."),MessageBoxButtons.YesNo) == DialogResult.Yes) {
 						Commlog commlog = new Commlog();
@@ -1170,9 +1176,6 @@ namespace OpenPmsDental {
 				if(HieClinics.IsEnabled()) {
 					HieQueues.Insert(new HieQueue(_patient.PatNum));
 				}
-			}
-			if(!DoApptBreakRequired(appointment)) {
-				return;
 			}
 			Appointments.Delete(contrApptPanel.SelectedAptNum,true);//Appointments S-Class handles Signalods
 			ODEvent.Fire(ODEventType.AppointmentEdited,appointment);
@@ -1467,9 +1470,6 @@ namespace OpenPmsDental {
 			Appointment appointmentOld=appointment.Copy();
 			RefreshModuleDataPatient(appointment.PatNum);//This is to change _patCur.
 			GlobalFormOpenDental.PatientSelected(_patient,true,false);//especially to change name showing in title bar
-			if(appointment.IsNewPatient && contrApptPanel.DateSelected!=appointment.AptDateTime.Date) {
-				Procedures.SetDateFirstVisit(contrApptPanel.DateSelected,4,_patient);
-			}
 			//e.Location is in ContrAppt coords
 			TimeSpan? timeSpanNew=contrApptPanel.YPosToTime(e.Location.Y-contrApptPanel.Top);//in contrApptPanel coords
 			if(timeSpanNew==null){
@@ -1651,6 +1651,11 @@ namespace OpenPmsDental {
 				}
 			}
 			#endregion Detect Frequency Conflicts
+			//The last refusal, before anything is written.
+			if(!AppointmentL.IsSpecialtyMismatchAllowed(_patient.PatNum,Appointments.GetClinicNumForOp(operatory,_patient))) {
+				pinBoard_ApptMovedFromPinboard_Cleanup();
+				return;
+			}
 			#region Patient status
 			//Operatory opCur=Operatories.GetOperatory(apptCur.Op);
 			Operatory opOld=Operatories.GetOperatory(appointmentOld.Op);
@@ -1688,19 +1693,10 @@ namespace OpenPmsDental {
 				appointment.AptStatus=ApptStatus.Scheduled;
 			}
 			//original position of provider settings
-			if(operatory.ClinicNum==0) {
-				appointment.ClinicNum=_patient.ClinicNum;
-			}
-			else {
-				appointment.ClinicNum=operatory.ClinicNum;
-			}
+			appointment.ClinicNum=Appointments.GetClinicNumForOp(operatory,_patient);
 			#endregion Update Appt's AptStatus, ClinicNum
 			bool isCreate=false;
 			#region Update/Insert Appt in db
-			if(!AppointmentL.IsSpecialtyMismatchAllowed(_patient.PatNum,appointment.ClinicNum)) {//ClinicNum just set using either opCur or PatCur.
-				pinBoard_ApptMovedFromPinboard_Cleanup();
-				return;
-			}
 			if(appointment.AptStatus==ApptStatus.Planned) {//if Planned appt is on pinboard
 				#region Planned appointment
 				DataTable tableApptFields=pinBoard.ListPinBoardItems[pinBoard.SelectedIndex].TableApptFields;
@@ -1797,6 +1793,9 @@ namespace OpenPmsDental {
 			}
 			#endregion Previously scheduled appointment (not a planned appointment)
 			#endregion Update/Insert Appt in db
+			if(appointment.IsNewPatient && appointment.AptDateTime.Date!=appointmentOld.AptDateTime.Date) {
+				Procedures.SetDateFirstVisit(appointment.AptDateTime.Date,4,_patient);//The day it was dropped on, once it is there.
+			}
 			if(procsForSingleApt==null) {
 				procsForSingleApt=Procedures.GetProcsForSingle(appointment.AptNum,false);
 			}
@@ -2489,9 +2488,8 @@ namespace OpenPmsDental {
 				if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Creating this blockout will cause blockouts to overlap. Continuing will delete the existing blockout(s). Continue?")) {
 					return;
 				}
-				Schedules.DeleteMany(listSchedulesOverlap.Select(x => x.ScheduleNum).ToList());
 			}
-			Schedules.Insert(schedule,true);
+			Schedules.SaveBlockout(schedule,listSchedulesOverlap);
 			Schedules.BlockoutLogHelper(BlockoutAction.Paste,schedule);
 			RefreshPeriodSchedules();
 		}
@@ -4042,16 +4040,25 @@ namespace OpenPmsDental {
 				MsgBox.Show(message);
 				return false;
 			}
+			int countSkipped=0;
 			for(int i=0;i<listAppts.Count;i++) {
 				Appointment appointment=listAppts[i];
 				Appointment appointmentOld=listApptsOld[i];
-				MoveAppointment(appointment,appointmentOld,listSchedulesForOp,true);
+				if(!MoveAppointment(appointment,appointmentOld,listSchedulesForOp,true)) {
+					countSkipped++;
+				}
+			}
+			if(countSkipped>0) {
+				MsgBox.Show(Lan.g("FormOperatoryEdit","Done, except")+" "+countSkipped+" "+Lan.g("FormOperatoryEdit","appointment(s) that could not be updated. "
+					+"Their provider or hygienist may have a Term Date before the appointment. Open each one and change it there."));
+				return false;
 			}
 			return true;
 		}
 
-		///<summary>Mostly for moving a single appointment.  Similar to the logic which runs in pinBoard_MouseUp(), but pinBoard_MouseUp() has additional things that are done.  This is also used for the UpdateProvs tool to reassign all future appointments for one op to another prov.</summary>
-		private void MoveAppointment(Appointment appointment,Appointment appointmentOld,List<Schedule> listSchedeulesForOp=null,bool isOpUpdate=false){
+		///<summary>Mostly for moving a single appointment.  Similar to the logic which runs in pinBoard_MouseUp(), but pinBoard_MouseUp() has additional things that are done.  This is also used for the UpdateProvs tool to reassign all future appointments for one op to another prov.
+		///Returns false when the move was refused or cancelled. Every refusal and question comes before the first write, so nothing was changed then.</summary>
+		private bool MoveAppointment(Appointment appointment,Appointment appointmentOld,List<Schedule> listSchedeulesForOp=null,bool isOpUpdate=false){
 			bool timeWasMoved=appointment.AptDateTime!=appointmentOld.AptDateTime;
 			bool isOpChanged=appointment.Op!=appointmentOld.Op;
 			Operatory operatory=Operatories.GetOperatory(appointment.Op);
@@ -4064,17 +4071,20 @@ namespace OpenPmsDental {
 				listOperatoriesForClinic.RemoveAll(x => x.ClinicNum!=operatory.ClinicNum);
 			}
 			patient=Patients.GetPat(appointment.PatNum);
+			Appointment appointmentToBreak=null;
+			ProcedureCode procedureCodeBroken=null;
 			if(!isOpUpdate && appointment.AptDateTime.Date!=appointmentOld.AptDateTime.Date) {
 				//Not moving a list of appointments, and the appointment is moving across days. Check if we need to force an appt break.
 				if(PrefC.GetBool(PrefName.BrokenApptRequiredOnMove) && appointment.AptStatus==ApptStatus.Scheduled) {
 					FrmApptBreakRequired frmApptBreakRequiredForce=new FrmApptBreakRequired();
 					frmApptBreakRequiredForce.ShowDialog();
 					if(!frmApptBreakRequiredForce.IsDialogOK) {
-						return;
+						return false;
 					}
-					AppointmentL.BreakApptHelper(appointment,patient,frmApptBreakRequiredForce.ProcedureCodeBrokenSelected);
-					//The appointment status in the database has been updated, but the in memory object MUST have its status updated for
-					//logic that will run later on down the line.
+					//It is broken below, once nothing can refuse the move any more, and as it was: at the date and time it is moved away from.
+					appointmentToBreak=appointmentOld.Copy();
+					procedureCodeBroken=frmApptBreakRequiredForce.ProcedureCodeBrokenSelected;
+					//The in memory object MUST have the status it will be broken with, for logic that will run later on down the line.
 					appointment.AptStatus=ApptStatus.Broken;
 				}
 			}
@@ -4180,8 +4190,10 @@ namespace OpenPmsDental {
 				//Prevents appointments with providers that are past their term end date from being scheduled
 				string message=Providers.CheckApptProvidersTermDates(appointment);
 				if(message!="") {
-					MessageBox.Show(message);//translated in Providers S class method
-					return;
+					if(!isOpUpdate) {//The Update Provs tool counts what it could not change and says it once, at the end.
+						MessageBox.Show(message);//translated in Providers S class method
+					}
+					return false;
 				}
 				#endregion Provider Term Date Check
 				#endregion Update Appt's ProvNum, ProvHyg, IsHygiene, Pattern
@@ -4190,13 +4202,13 @@ namespace OpenPmsDental {
 			//Check for any blockout collisions when overlapping appointments are allowed.
 			if(PrefC.GetBool(PrefName.ApptsAllowOverlap)) {
 				if(!isOpUpdate && ShowAppointmentBlockoutMessage(appointment)) {
-					return;
+					return false;
 				}
 			}
 			else {//Appointments are not allowed to overlap so check for both appointment and blockout collisions.
 				if(!isOpUpdate && !Appointments.TryAdjustAppointmentOp(appointment,listOperatoriesForClinic)) {
 					MsgBox.Show(this,"Appointment overlaps existing appointment or blockout.");
-					return;
+					return false;
 				}
 			}
 			#endregion Prevent overlap
@@ -4213,16 +4225,16 @@ namespace OpenPmsDental {
 					catch(Exception e) {
 						MessageBox.Show(Lan.g(this,"There was an error checking frequencies.  Disable the Insurance Frequency Checking feature or try to fix the following error:")
 							+"\r\n"+e.Message);
-						return;
+						return false;
 					}
 					if(frequencyConflicts!="" && MessageBox.Show(Lan.g(this,"Scheduling this appointment for this date will cause frequency conflicts for the following procedures")
 						+":\r\n"+frequencyConflicts+"\r\n"+Lan.g(this,"Do you want to continue?"),"",MessageBoxButtons.YesNo)==DialogResult.No)
 					{
-						return;
+						return false;
 					}
 				}
 			}
-			else {
+			else if(!isOpUpdate) {
 				listProceduresForSingleApt=Procedures.GetProcsForSingle(appointment.AptNum,appointment.AptStatus==ApptStatus.Planned);
 				string frequencyConflicts="";
 				try {
@@ -4231,15 +4243,23 @@ namespace OpenPmsDental {
 				catch(Exception e) {
 					MessageBox.Show(Lan.g(this,"There was an error checking discount frequencies:")
 						+"\r\n"+e.Message);
-					return;
+					return false;
 				}
 				if(!string.IsNullOrEmpty(frequencyConflicts) && MessageBox.Show(Lan.g(this,"This appointment will cause frequency conflicts for the following procedures")
 					+":\r\n"+frequencyConflicts+"\r\n"+Lan.g(this,"Do you want to continue?"),"",MessageBoxButtons.YesNo)==DialogResult.No)
 				{
-					return;
+					return false;
 				}
 			}
 			#endregion Detect Frequency Conflicts
+			//Should only need this check if changing/updating Op. Assumes we didn't previously schedule the apt somewhere it shouldn't have been.
+			//Before the patient's status, so a refusal changes nothing. The Update Provs tool changes neither the patient nor the operatory.
+			if(!isOpUpdate && !AppointmentL.IsSpecialtyMismatchAllowed(patient.PatNum,Appointments.GetClinicNumForOp(operatory,patient))) {
+				return false;
+			}
+			if(appointmentToBreak!=null) {
+				AppointmentL.BreakApptHelper(appointmentToBreak,patient,procedureCodeBroken);
+			}
 			#region Patient status
 			if(!isOpUpdate) {
 				Operatory operatory2=Operatories.GetOperatory(appointment.Op);
@@ -4288,12 +4308,7 @@ namespace OpenPmsDental {
 			}
 			PluginApptDoNotUnbreakApptSameDay: { }
 			//original location of provider code
-			if(operatory.ClinicNum==0) {
-				appointment.ClinicNum=patient.ClinicNum;
-			}
-			else {
-				appointment.ClinicNum=operatory.ClinicNum;
-			}
+			appointment.ClinicNum=Appointments.GetClinicNumForOp(operatory,patient);
 			if(appointment.AptDateTime!=appointmentOld.AptDateTime
 				&& appointment.Confirmed!=Defs.GetFirstForCategory(DefCat.ApptConfirmed,true).DefNum
 				&& appointment.AptDateTime.Date!=DateTime.Today) 
@@ -4306,10 +4321,6 @@ namespace OpenPmsDental {
 				appointment.IsHygiene=operatory.IsHygiene;
 			}
 			#endregion Update Appt's AptStatus, ClinicNum, Confirmed
-			//Should only need this check if changing/updating Op. Assumes we didn't previously schedule the apt somewhere it shouldn't have been.
-			if(!AppointmentL.IsSpecialtyMismatchAllowed(patient.PatNum,appointment.ClinicNum)) {
-				return;
-			}
 			try {
 				if(isOpUpdate) {
 					Appointments.MoveValidatedAppointment(appointment,appointmentOld,patient,operatory,listSchedeulesForOp,listOperatoriesForClinic,provChanged,hygChanged,timeWasMoved,isOpChanged,isOpUpdate);
@@ -4320,7 +4331,9 @@ namespace OpenPmsDental {
 			}
 			catch(Exception e) {
 				MsgBox.Show(this,e.Message);
+				return false;
 			}
+			return true;
 		}
 
 		///<summary>Returns whether or not the op and assigned providers should be treated as IsHygiene. Returns the value of isHygieneCur if the IsHygiene status of the operatory cannot be determined.</summary>

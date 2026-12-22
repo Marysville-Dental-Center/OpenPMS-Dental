@@ -328,6 +328,9 @@ namespace OpenPmsDental{
 			}
 			for(int i=0;i<gridMain.SelectedIndices.Length;i++){
 				appointment=Appointments.GetOneApt(PIn.Long(_tableAppointments.Rows[gridMain.SelectedIndices[i]]["AptNum"].ToString()));
+				if(appointment==null) {
+					continue;//Deleted since the list was filled.
+				}
 				Appointment appointmentOld=appointment.Copy();
 				int idxSelected=comboStatus.SelectedIndex;
 				appointment.Confirmed=_listDefsApptConfirmed[idxSelected].DefNum;
@@ -872,10 +875,14 @@ namespace OpenPmsDental{
 					if(!errors.Contains(errorLine)) {//unique messages only.
 						errors+=(errorLine+"\r\n");
 					}
+					listAptNumsToUpdate.Clear();//Not sent, so these must not be marked with the next message that is.
 					continue;
 				}
 				for(int j=0; j<listAptNumsToUpdate.Count; j++) {
 					Appointment apptToUpdate=Appointments.GetOneApt(listAptNumsToUpdate[j]);
+					if(apptToUpdate==null) {
+						continue;//Deleted since the list was filled.
+					}
 					Appointments.SetConfirmed(apptToUpdate,PrefC.GetLong(PrefName.ConfirmStatusEmailed));
 				}
 				listAptNumsToUpdate.Clear();
@@ -1035,11 +1042,16 @@ namespace OpenPmsDental{
 				else {
 					confirmationMessage=PatComm.BuildConfirmMessage(ContactMethod.TextMessage,patient,appt);
 				}
+				List<long> listAptNumsInMessage=listAptNums;
+				listAptNums=new List<long>();//Each message marks only its own appointments, and none when it was not sent.
 				if(formTxtMsgEdit.SendText(patNum,wirelessPhone,confirmationMessage,YNtxtMsgOk)) {
-					for(int j=0; j<listAptNums.Count; j++) {
-						long aptNumOld=listAptNums[j];
+					for(int j=0; j<listAptNumsInMessage.Count; j++) {
+						long aptNumOld=listAptNumsInMessage[j];
 						long confirmStatusNew=PrefC.GetLong(PrefName.ConfirmStatusTextMessaged);
 						Appointment appointmentOld = Appointments.GetOneApt(aptNumOld);
+						if(appointmentOld==null) {
+							continue;//Deleted since the list was filled.
+						}
 						long confirmStatusOld=appointmentOld.Confirmed;
 						Appointments.SetConfirmed(appointmentOld,confirmStatusNew);
 						if(confirmStatusNew!=confirmStatusOld) {
