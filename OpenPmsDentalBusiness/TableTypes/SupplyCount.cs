@@ -27,6 +27,7 @@ namespace OpenPmsDentalBusiness {
 		///<summary>FK to userod.UserNum. The user who posted or discarded the count (while Posting: who started the post). 0 while it is open.</summary>
 		public long UserNumClosed;
 		///<summary>When the count was posted or discarded (while Posting: when the post began), server time. 0001-01-01 while it is open.</summary>
+		[CrudColumn(SpecialType=CrudSpecialColType.DateT)]
 		public DateTime DateTimeClosed;
 		///<summary>The reason the count was posted with, which its CountAdjust ledger rows also carry. Blank while it is open and for a discarded
 		///count.</summary>

@@ -590,6 +590,10 @@ namespace InventoryTests {
 			Assert.AreEqual(SupplyCountStatus.Discarded,supplyCount.CountStatus);
 			Assert.AreEqual(Security.CurUser.UserNum,supplyCount.UserNumClosed);
 			Assert.IsTrue(supplyCount.DateTimeClosed.Year>1880);
+			//No writer of the program saves the whole row today, but the class must say that the column has a time, for the generated writers and the API's.
+			supplyCount.DateTimeClosed=new DateTime(2026,3,4,14,25,36);
+			OpenPmsDentalBusiness.Crud.SupplyCountCrud.Update(supplyCount);
+			Assert.AreEqual(new DateTime(2026,3,4,14,25,36),SupplyCounts.GetOne(supplyCountNum).DateTimeClosed,"The time is kept, not the date alone.");
 			Assert.IsNull(InventoryTracking.GetOpenCount());
 			Assert.AreEqual(5,InvData.OnHand(supply.SupplyNum));
 			Assert.AreEqual(2,InvData.OnHand(supply2.SupplyNum));

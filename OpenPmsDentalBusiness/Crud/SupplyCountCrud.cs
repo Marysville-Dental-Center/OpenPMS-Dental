@@ -52,7 +52,7 @@ namespace OpenPmsDentalBusiness.Crud{
 				supplyCount.UserNum       = PIn.Long  (row["UserNum"].ToString());
 				supplyCount.DateTimeEntry = PIn.DateT (row["DateTimeEntry"].ToString());
 				supplyCount.UserNumClosed = PIn.Long  (row["UserNumClosed"].ToString());
-				supplyCount.DateTimeClosed= PIn.Date  (row["DateTimeClosed"].ToString());
+				supplyCount.DateTimeClosed= PIn.DateT (row["DateTimeClosed"].ToString());
 				supplyCount.Reason        = PIn.String(row["Reason"].ToString());
 				retVal.Add(supplyCount);
 			}
@@ -109,7 +109,7 @@ namespace OpenPmsDentalBusiness.Crud{
 				+    POut.Long  (supplyCount.UserNum)+","
 				+    DbHelper.Now()+","
 				+    POut.Long  (supplyCount.UserNumClosed)+","
-				+    POut.Date  (supplyCount.DateTimeClosed)+","
+				+    POut.DateT (supplyCount.DateTimeClosed)+","
 				+"'"+POut.String(supplyCount.Reason)+"')";
 			if(useExistingPK || PrefC.RandomKeys) {
 				Db.NonQ(command);
@@ -144,7 +144,7 @@ namespace OpenPmsDentalBusiness.Crud{
 				+    POut.Long  (supplyCount.UserNum)+","
 				+    DbHelper.Now()+","
 				+    POut.Long  (supplyCount.UserNumClosed)+","
-				+    POut.Date  (supplyCount.DateTimeClosed)+","
+				+    POut.DateT (supplyCount.DateTimeClosed)+","
 				+"'"+POut.String(supplyCount.Reason)+"')";
 			if(useExistingPK || isRandomKeys) {
 				Db.NonQ(command);
@@ -162,7 +162,7 @@ namespace OpenPmsDentalBusiness.Crud{
 				+"UserNum       =  "+POut.Long  (supplyCount.UserNum)+", "
 				//DateTimeEntry not allowed to change
 				+"UserNumClosed =  "+POut.Long  (supplyCount.UserNumClosed)+", "
-				+"DateTimeClosed=  "+POut.Date  (supplyCount.DateTimeClosed)+", "
+				+"DateTimeClosed=  "+POut.DateT (supplyCount.DateTimeClosed)+", "
 				+"Reason        = '"+POut.String(supplyCount.Reason)+"' "
 				+"WHERE SupplyCountNum = "+POut.Long(supplyCount.SupplyCountNum);
 			Db.NonQ(command);
@@ -184,9 +184,9 @@ namespace OpenPmsDentalBusiness.Crud{
 				if(command!="") { command+=",";}
 				command+="UserNumClosed = "+POut.Long(supplyCount.UserNumClosed)+"";
 			}
-			if(supplyCount.DateTimeClosed.Date != oldSupplyCount.DateTimeClosed.Date) {
+			if(supplyCount.DateTimeClosed != oldSupplyCount.DateTimeClosed) {
 				if(command!="") { command+=",";}
-				command+="DateTimeClosed = "+POut.Date(supplyCount.DateTimeClosed)+"";
+				command+="DateTimeClosed = "+POut.DateT(supplyCount.DateTimeClosed)+"";
 			}
 			if(supplyCount.Reason != oldSupplyCount.Reason) {
 				if(command!="") { command+=",";}
@@ -214,7 +214,7 @@ namespace OpenPmsDentalBusiness.Crud{
 			if(supplyCount.UserNumClosed != oldSupplyCount.UserNumClosed) {
 				return true;
 			}
-			if(supplyCount.DateTimeClosed.Date != oldSupplyCount.DateTimeClosed.Date) {
+			if(supplyCount.DateTimeClosed != oldSupplyCount.DateTimeClosed) {
 				return true;
 			}
 			if(supplyCount.Reason != oldSupplyCount.Reason) {
