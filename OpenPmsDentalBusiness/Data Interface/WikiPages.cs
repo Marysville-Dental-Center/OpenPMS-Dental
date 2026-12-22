@@ -183,6 +183,8 @@ namespace OpenPmsDentalBusiness{
 				WikiPageHist wikiPageHist=PageToHist(wikiPageExisting);
 				WikiPageHists.Insert(wikiPageHist);
 				wikiPage.DateTimeSaved=MiscData.GetNowDateTime();
+				//A page made under a title another computer has used meanwhile has no number yet; without it the update would write nothing.
+				wikiPage.WikiPageNum=wikiPageExisting.WikiPageNum;
 				//Old behavior was to delete the wiki page and then always insert.
 				//It was changed to Update here for storing wiki page references by WikiPageNum instead of PageTitle
 				//See JobNum 4429 for additional information.
@@ -194,7 +196,7 @@ namespace OpenPmsDentalBusiness{
 			if(wikiPageDeleted!=null) {
 				//No need to add history since we already added the history when we archived it.
 				wikiPage.WikiPageNum=wikiPageDeleted.WikiPageNum;
-				wikiPage.DateTimeSaved=wikiPageDeleted.DateTimeSaved;
+				wikiPage.DateTimeSaved=MiscData.GetNowDateTime();//not the archive's: the page would show an old date and miss the "modified since" warning
 				Crud.WikiPageCrud.Update(wikiPage);
 				return wikiPage.WikiPageNum;
 			}
@@ -409,6 +411,8 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),wikiPage,pageTitleNew);
 				return;
 			}
+			//The page as it is now, not as the window loaded it: a colleague may have saved it since.
+			wikiPage=GetByTitle(wikiPage.PageTitle)??wikiPage;
 			//Security.CurUser.UserNum gets set on MT by the DtoProcessor so it matches the user from the client WS.
 			wikiPage.UserNum=Security.CurUser.UserNum;
 			//a later improvement would be to validate again here in the business layer.
@@ -426,6 +430,58 @@ namespace OpenPmsDentalBusiness{
 			Signalods.SetInvalid(InvalidType.UserOdPrefs);
 			UserOdPrefs.RefreshCache();
 			return;
+		}
+
+		///<summary>Makes the pages a wiki page links to but that do not exist, each with its title as heading. Their link back is added by AddLinkBack
+		///once the linking page is saved: a new page has no number before that, and a draft's own number goes away with the draft.</summary>
+		public static List<WikiPage> InsertMissingPages(List<string> listPageTitles,long userNum) {
+			Meth.NoCheckMiddleTierRole();
+			List<WikiPage> listWikiPages=new List<WikiPage>();
+			for(int i=0;i<listPageTitles.Count;i++) {
+				if(listWikiPages.Any(x => string.Equals(x.PageTitle,listPageTitles[i],StringComparison.OrdinalIgnoreCase))) {
+					continue;//linked more than once
+				}
+				WikiPage wikiPage=new WikiPage();
+				wikiPage.PageTitle=listPageTitles[i];
+				wikiPage.UserNum=userNum;
+				wikiPage.PageContent="<h1>"+listPageTitles[i]+"</h1>\r\n";//page title
+				InsertAndArchive(wikiPage);
+				listWikiPages.Add(wikiPage);
+			}
+			return listWikiPages;
+		}
+
+		///<summary>Puts a link to the page wikiPageNum at the top of each of the pages InsertMissingPages made.</summary>
+		public static void AddLinkBack(List<WikiPage> listWikiPages,long wikiPageNum) {
+			Meth.NoCheckMiddleTierRole();
+			for(int i=0;i<listWikiPages.Count;i++) {
+				WikiPage wikiPageOld=listWikiPages[i].Copy();
+				listWikiPages[i].PageContent="[["+wikiPageNum+"]]\r\n"+listWikiPages[i].PageContent;
+				listWikiPages[i].PageContentPlainText=MarkupEdit.ConvertToPlainText(listWikiPages[i].PageContent);
+				Update(listWikiPages[i],wikiPageOld);
+			}
+		}
+
+		///<summary>After a page was made from a broken link: points that link of the page wikiPageNum at the new page. linkText is the link as shown
+		///("INVALID WIKIPAGE LINK 2") in pageContentShown. The page is read again and only its content written, so a colleague's later edit is kept.
+		///False, and nothing written, when the page or that link is gone or the page's links changed since, so the number may mean another link.</summary>
+		public static bool UpdateBrokenLink(long wikiPageNum,string pageContentShown,string linkText,string pageTitleNew) {
+			Meth.NoCheckMiddleTierRole();
+			WikiPage wikiPage=GetOne(wikiPageNum);
+			if(wikiPage==null || !GetWikiPageNumsFromPageContent(wikiPage.PageContent).SequenceEqual(GetWikiPageNumsFromPageContent(pageContentShown))) {
+				return false;
+			}
+			WikiPage wikiPageOld=wikiPage.Copy();
+			string pageContent=GetWikiPageContentWithWikiPageTitles(wikiPage.PageContent);
+			if(!pageContent.Contains("[["+linkText+"]]")) {
+				return false;
+			}
+			wikiPage.PageContent=ConvertTitlesToPageNums(pageContent.Replace("[["+linkText+"]]","[["+pageTitleNew+"]]"));
+			if(!wikiPage.IsDraft) {
+				wikiPage.PageContentPlainText=MarkupEdit.ConvertToPlainText(wikiPage.PageContent);
+			}
+			Update(wikiPage,wikiPageOld);
+			return true;
 		}
 
 		///<summary>Used in TranslateToXhtml to know whether to mark a page as not exists.</summary>

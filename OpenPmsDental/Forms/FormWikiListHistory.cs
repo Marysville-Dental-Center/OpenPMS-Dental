@@ -101,7 +101,7 @@ namespace OpenPmsDental {
 			gridCur.BeginUpdate();
 			gridCur.Columns.Clear();
 			gridCur.ListGridRows.Clear();
-			List<WikiListHeaderWidth> listWikiListHeaderWidths=WikiListHeaderWidths.GetForList(WikiListName);
+			List<WikiListHeaderWidth> listWikiListHeaderWidths=WikiListHeaderWidths.GetForListNoCache(WikiListName);
 			using DataTable table=WikiLists.GetByName(WikiListName);
 			List<DataColumn> listDataColumns=table.Columns.OfType<DataColumn>().ToList();
 			for(int i=0;i<listDataColumns.Count;i++) {
@@ -134,6 +134,9 @@ namespace OpenPmsDental {
 
 		private void butRevert_Click(object sender,EventArgs e) {
 			if(gridMain.GetSelectedIndex()==-1){
+				return;
+			}
+			if(!Security.IsAuthorized(EnumPermType.WikiListSetup)) {//gives a message box if no permission
 				return;
 			}
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Revert list to currently selected revision?")) {

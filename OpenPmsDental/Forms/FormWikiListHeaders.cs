@@ -25,7 +25,7 @@ namespace OpenPmsDental {
 		}
 
 		private void FormWikiListHeaders_Load(object sender,EventArgs e) {
-			_listWikiListHeaderWidths=WikiListHeaderWidths.GetForList(_wikiListCurName).Select(x => x.Copy()).ToList();
+			_listWikiListHeaderWidths=WikiListHeaderWidths.GetForListNoCache(_wikiListCurName);//another computer may have changed the columns
 			FillGrid();
 		}
 

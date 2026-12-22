@@ -262,6 +262,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butRenameList_Click(object sender,EventArgs e) {
+			if(!Security.IsAuthorized(EnumPermType.WikiListSetup)) {//gives a message box if no permission
+				return;
+			}
 			//Logic copied from FormWikiLists.butAdd_Click()---------------------
 			string newListName;
 			InputBox inputBox=new InputBox("New List Name");

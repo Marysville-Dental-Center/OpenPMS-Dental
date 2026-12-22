@@ -374,16 +374,10 @@ namespace OpenPmsDental {
 				+Lan.g(this,"Create the wikipage(s) automatically?");
 			//Pages to re-export into the read-only copy of the wiki once saved (v25_2-wiki-readonly-offline).
 			List<string> listTitlesToExport=new List<string>();
+			List<WikiPage> listWikiPagesMissing=new List<WikiPage>();
 			if(listInvalidWikiPages.Count!=0 && showMsgBox && MsgBox.Show(this,MsgBoxButtons.YesNo,message)) {
 				listTitlesToExport.AddRange(listInvalidWikiPages);
-				for(int i=0;i<listInvalidWikiPages.Count;i++) {
-					WikiPage wikiPage=new WikiPage();
-					wikiPage.PageTitle=listInvalidWikiPages[i];
-					wikiPage.UserNum=Security.CurUser.UserNum;
-					wikiPage.PageContent="[["+WikiPageCur.WikiPageNum+"]]\r\n"//link back
-						+"<h1>"+listInvalidWikiPages[i]+"</h1>\r\n";//page title
-					WikiPages.InsertAndArchive(wikiPage);
-				}
+				listWikiPagesMissing=WikiPages.InsertMissingPages(listInvalidWikiPages,Security.CurUser.UserNum);//they link back once this page is saved
 			}
 			WikiPageCur.PageContent=WikiPages.ConvertTitlesToPageNums(textContent.Text);
 			WikiPageCur.UserNum=Security.CurUser.UserNum;
@@ -401,6 +395,7 @@ namespace OpenPmsDental {
 				}
 			}
 			WikiPages.InsertAndArchive(WikiPageCur);
+			WikiPages.AddLinkBack(listWikiPagesMissing,WikiPageCur.WikiPageNum);
 			listTitlesToExport.Add(WikiPageCur.PageTitle);
 			WikiStaticExport.ExportInBackground(listTitlesToExport,isFullExport:false);//Never interrupts the save.
 			//If the form was given an action, fire it.

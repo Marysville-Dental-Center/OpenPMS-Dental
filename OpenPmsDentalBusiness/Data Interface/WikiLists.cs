@@ -50,7 +50,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),listName);
 			}
-			string command = "SHOW TABLES LIKE 'wikilist\\_"+POut.String(listName)+"'";
+			string command = "SHOW TABLES LIKE 'wikilist\\_"+POut.String(listName).Replace("_","\\_")+"'";//every _ escaped, or a_b would also find axb
 			if(Db.GetTable(command).Rows.Count==1) {
 				//found exacty one table with that name
 				return true;
@@ -276,6 +276,29 @@ namespace OpenPmsDentalBusiness{
 			return listStringWikiList;
 		}
 
+		///<summary>True when both tables, of as many columns, hold the same rows: matched by the first column (the key), every value compared.</summary>
+		public static bool HasSameRows(DataTable tableA,DataTable tableB) {
+			Meth.NoCheckMiddleTierRole();
+			if(tableA.Rows.Count!=tableB.Rows.Count || tableA.Columns.Count!=tableB.Columns.Count) {
+				return false;
+			}
+			Dictionary<string,DataRow> dictRowsB=new Dictionary<string,DataRow>();
+			for(int i=0;i<tableB.Rows.Count;i++) {
+				dictRowsB[tableB.Rows[i][0].ToString()]=tableB.Rows[i];
+			}
+			for(int i=0;i<tableA.Rows.Count;i++) {
+				if(!dictRowsB.TryGetValue(tableA.Rows[i][0].ToString(),out DataRow dataRowB)) {
+					return false;
+				}
+				for(int c=0;c<tableA.Columns.Count;c++) {
+					if(tableA.Rows[i][c].ToString()!=dataRowB[c].ToString()) {
+						return false;
+					}
+				}
+			}
+			return true;
+		}
+
 		///<summary><para>Surround with try catch.  Safely renames list by creating new list, selecting existing list into new list, then deleting existing list.</para>
 		///<para>This code could be used to either copy or backup lists in the future. (With minor modifications).</para></summary>
 		public static void Rename(string nameOriginal,string nameNew) {
@@ -299,19 +322,11 @@ namespace OpenPmsDentalBusiness{
 				Db.NonQ(command);
 				throw new Exception("Error occurred renaming list.  Mismatch found in column count. No changes made.");
 			}
-			for(int r1=0;r1<tableNewNames.Rows.Count;r1++) {
-				for(int r2=0;r2<tableOldNames.Rows.Count;r2++) {
-					if(tableNewNames.Rows[r1][0]!=tableOldNames.Rows[r2][0]) {
-						continue;//pk does not match
-					}
-					for(int c=0;c<tableNewNames.Columns.Count;c++) {//both lists have same number of columns
-						if(tableNewNames.Rows[r1][c]==tableOldNames.Rows[r2][c]) {
-							continue;//contents match
-						}
-						throw new Exception("Error occurred renaming list.  Mismatch Error found in row data. No changes made.");
-					}//end columns
-				}//end tableOld
-			}//end tableNew
+			if(!HasSameRows(tableNewNames,tableOldNames)) {
+				command="DROP TABLE wikilist_"+POut.String(nameNew);
+				Db.NonQ(command);
+				throw new Exception("Error occurred renaming list.  Mismatch Error found in row data. No changes made.");
+			}
 			//Alter table names----------------------------------------------------------------------------
 			string priKeyColNameOrig=POut.String(nameOriginal)+"Num";
 			if(!tableNewNames.Columns.Contains(priKeyColNameOrig)) {//if new table doesn't contain a PK based on the old table name, make the first column the nameNew+"Num" PK column

@@ -106,17 +106,16 @@ namespace OpenPmsDental {
 				if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"That page does not exist. Would you like to create it?")) {
 					return;
 				}
+				WikiPage wikiPageLinking=WikiPageCur?.Copy();//the page shown now; this window may show another by the time the new page is saved
 				Action<string> actionWikiSaved=new Action<string>((pageTitleNew) => {
-					//Insert the pageTitleNew where the pageTitle exists in the existing WikiPageCur 
+					//Insert the pageTitleNew where the pageTitle exists in the page that held the link
 					//(guaranteed to be unique because all INVALID WIKIPAGE LINK's have an ID at the end)
-					string pageContent=WikiPages.GetWikiPageContentWithWikiPageTitles(WikiPageCur.PageContent);
-					WikiPageCur.PageContent=pageContent.Replace(pageTitle,pageTitleNew);
-					WikiPageCur.PageContent=WikiPages.ConvertTitlesToPageNums(WikiPageCur.PageContent);
-					if(!WikiPageCur.IsDraft) {
-						WikiPageCur.PageContentPlainText=MarkupEdit.ConvertToPlainText(WikiPageCur.PageContent);
+					if(wikiPageLinking==null
+						|| !WikiPages.UpdateBrokenLink(wikiPageLinking.WikiPageNum,wikiPageLinking.PageContent,pageTitle,pageTitleNew))
+					{
+						return;
 					}
-					WikiPages.Update(WikiPageCur);
-					WikiStaticExport.ExportInBackground(new List<string>() { WikiPageCur.PageTitle },isFullExport:false);
+					WikiStaticExport.ExportInBackground(new List<string>() { wikiPageLinking.PageTitle },isFullExport:false);
 				});
 				AddWikiPage(actionWikiSaved);
 				return;
