@@ -47,10 +47,13 @@ the transcription computer cannot be used.
 | "skip", "missing" | Skips the tooth (missing is only skipped in the exam; the tooth chart is not changed here) |
 | "back", "undo", "repeat", "next tooth", "stop" | The command; "repeat" says the last readings aloud |
 
-- **Filled in triplets only.** A phrase with other than 3 (or 6, or 9...) readings where 3 are expected fills nothing, and shows "Heard 3 2:
-  say all three".
-- **After a phrase that was not caught** the position is not trusted: nothing more is entered until a tooth is named or the operator clicks
-  a cell. This is the rule that keeps readings off the wrong tooth.
+- **Readings** go in threes as a rule, but one or two alone are entered too, and a flag without a place marks the last reading (owner,
+  2026-12-21: both "as today"). When a side was begun with fewer than three, a phrase that would run past its end is not entered: "Heard 3 2 3:
+  only one place is left on this side". So a missed number never moves readings onto the next tooth.
+- **After a phrase that was not caught** the position is not trusted: nothing more is entered until a tooth and its side are named or the
+  operator clicks a cell. If the lost phrase may have been "skip", the window shows the teeth marked skipped, and one click or "skipped teeth
+  are right" confirms them for the rest of the exam (owner, 2026-12-21); until then a tooth not yet read must be named. This is the rule that
+  keeps readings off the wrong tooth.
 - A reading over 9 is said back and highlighted; over 19 it is not entered.
 - **Undo** takes out the last phrase as a whole. Every phrase's cells are marked until the next one, so the eye finds them.
 - Entry goes through `ContrPerio`'s own methods, so rules, warnings and saving are today's.

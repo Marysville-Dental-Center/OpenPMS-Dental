@@ -3444,3 +3444,13 @@ it triggers voice perio chart or voice charting or voice treatment". Answered as
 The design is [scribing.md](../specs/scribing.md) (section 8; section 14, decisions 19 to 30). Then, asked whether to write the API's
 additions into the specification: "yes, write up all designs and start working on the program side" ([scribe-1-dictation.md](../specs/scribe-1-dictation.md),
 [scribe-structured-entry.md](../specs/scribe-structured-entry.md); specification `692de98`).
+
+## Voice perio: flags, fewer than three readings, after a miss (2026-12-21)
+
+Asked as cards once the perio speech reader was built ([port note SCRIBE-5](../port-notes/SCRIBE-5.md)):
+
+- **"Bleeding" (and the other flags) said without a place marks:** "Only the last reading" (as today's voice charting; not all three just said).
+- **One or two readings alone:** "Yes, as today" (entered; not refused for want of the third). So that a missed number still cannot carry
+  readings onto the next tooth, a phrase that would run past the end of a side begun with fewer than three is not entered.
+- **After a phrase that was not caught and may have been "skip":** "Confirm skipped teeth once (Recommended)": name the tooth and side, and one
+  click or "skipped teeth are right" confirms the skipped teeth for the rest of the exam.
