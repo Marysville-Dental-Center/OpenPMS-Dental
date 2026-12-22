@@ -921,6 +921,7 @@ API is built and tested from that line (owner, 2026-12-22: "avoid fixing bugs tw
    never be written. Recommended: accept.
 5. **The code imports from a file** (CDT, CDA, other codes, XML) are kept today; the later rule says a practice's reference data is not imported from files. Recommended: do not
    build an API operation for them; load codes as reviewed SQL and remove the four tools when the area is switched on, if the owner says so. Until then they stay direct.
+   Only the imports: `clearTCodes` is no import and is built.
 
 The bug fixes are not questions any more (owner, 2026-12-22): section 9 says for each what the program does now, or what the API must do.
 

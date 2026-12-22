@@ -36,7 +36,8 @@ nothing is built twice. The API builds every rule below from the start of its ar
 
 - **Treatment plans:** a signature at the desk declines the other options and makes its plan Active (only the API writes `treatplandecline`); changes of active and inactive plans are logged.
 - **Procedures:** Set Complete in the Chart and in the Appointments module are one operation, with Edit Appointment asked, aging and the billing list brought up to date; a procedure begun and cancelled is never
-  written; signatures are sealed; the four code-import tools go when the area is on.
+  written; signatures are sealed; the four code-import tools (CDT, CDA, other codes, XML) go when the area is on. Procedure Code Tools and its T codes
+  (`clearTCodes`) stay and move with the area.
 - **Setup lists:** Cancel discards everything in Edit Auto Code, Mount, Prescription Template, Patient Field and HL7 Definition; vendor credentials that only the program uses move to the API's key store.
 - **Insurance:** the coverage and security logs store patient numbers, not names.
 - **HL7 service:** stays direct until patients, appointments and procedures have moved, then a job of the API with its own design.
