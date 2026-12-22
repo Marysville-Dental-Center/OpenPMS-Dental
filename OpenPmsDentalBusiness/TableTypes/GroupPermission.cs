@@ -934,15 +934,20 @@ namespace OpenPmsDentalBusiness{
 		///to every user group that holds UserQuery (19).</summary>
 		[Description("Analytics Drill Down")]
 		AnalyticsDrillDown=10203,
+		///<summary>10204 - OpenPMS API (fork only): dictate into a patient's chart, and review the dictations the practice allows (docs/specs/
+		///scribe-1-dictation.md, section 8). The API checks it on every speech job. No date limit. No upgrade grant: the administrator grants it to
+		///the user groups that dictate.</summary>
+		[Description("Dictate")]
+		SpeechDictate=10204,
 		///<summary>10205 - OpenPMS API (fork only): decide in the Treatment Plan module whether a treatment-planned procedure gets a predetermination
 		///(the Predet column; docs/specs/predetermination-decision.md, package PREDET). The API checks it on every decision. No date limit. No upgrade
-		///grant: the administrator grants it to the providers' user group. 10204 is taken by the API's specification (SpeechDictate).</summary>
+		///grant: the administrator grants it to the providers' user group.</summary>
 		[Description("Predetermination Decision")]
 		PredeterminationDecide=10205,
 		///<summary>10206 - OpenPMS API (fork only): set up the patient services, what patients do on their own (online booking, the forms they owe,
 		///the patient app): save their settings and rules through the API (docs/specs/api-practice-settings.md, section 6). Open PMS's own concept,
 		///in place of Open Dental's eServices Setup for these. No date limit. Granted by fork migration 2026120701 to every user group that holds
-		///Setup (8). 10204 is taken by the API's specification (SpeechDictate).</summary>
+		///Setup (8).</summary>
 		[Description("Patient Services Setup")]
 		PatientServicesSetup=10206,
 	}

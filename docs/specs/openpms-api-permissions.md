@@ -43,7 +43,7 @@ for the permissions of the API's features (50 values; later API permissions take
 | 10201 | `CallRecordingListen` | Listen to Call Recordings | Play or download a call's recording (not voicemail, which needs no permission: owner, 2026-11-28, "Separate", then "Everybody should be able to listen to voicemail") |
 | 10202 | `WorkflowSetup` | Workflow Setup | Set up the API's scheduled work: jobs, their triggers and templates, and see their runs |
 | 10203 | `AnalyticsDrillDown` | Analytics Drill Down | See the patients behind an analytics figure (the list a figure was counted from) |
-| 10204 | `SpeechDictate` | Speech Dictation | Dictate into a patient's chart through the API's speech part (proposed 2026-11-30 with a fork step of its own, 2026113010, granting it to every group holding `ChartModule`, which the API checks in its place until a database has that step; the API's `/speech`) |
+| 10204 | `SpeechDictate` | Dictate | Dictate into a patient's chart, and review the dictations the practice allows, through the API's speech part (`/speech`; [scribe-1-dictation.md](scribe-1-dictation.md), section 8; proposed 2026-11-30, in the program since SCRIBE-1, 2026-12-21). No upgrade grant: the administrator grants it to the user groups that dictate |
 | 10206 | `PatientServicesSetup` | Patient Services Setup | Save the settings and rules of the patient services, what patients do on their own: online booking, the forms they owe, the patient app ([api-practice-settings.md](api-practice-settings.md), section 6; owner, 2026-12-07: Open PMS has no eServices). The API checks it in place of `EServicesSetup`. Granted by its own step 2026120701 to every group holding `Setup` |
 | 10205 | `PredeterminationDecide` | Predetermination Decision | Decide in the Treatment Plan module whether a procedure gets a predetermination ([predetermination-decision.md](predetermination-decision.md), package PREDET; reserved 2026-12-06 as 10204, moved to 10205 the same day because `SpeechDictate` had 10204 since 2026-11-30; built with PREDET-2). No upgrade grant: the administrator grants it to the providers' user group |
 
@@ -63,6 +63,7 @@ Names are the ones the API's specification already uses (its `docs/decisions.md`
   messaging.
 - **Main Menu > Reports**, right after User Query Admin: **Analytics Drill Down**, beside the query permissions, which also show lists of
   patients.
+- **Chart Module**, after the Completed Procedure permissions: **Dictate**, a child of the module.
 - **Main Menu > Setup**, between Dental School and Schedules: **Patient Services Setup**, a child of Setup, since opening the patient
   services' windows needs Setup.
 

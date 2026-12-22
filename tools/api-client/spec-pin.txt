@@ -72,8 +72,11 @@
 # PreferencesTreatPlan; c292bee, 29015f8; docs/specs/payer-history-frequencies.md); edad3af adds only the Workflow.Reminders.DirectionsLink setting.
 # The 0.5.2 release to a120e06, the API release 758764e pins: the frequency checks' reason (WorkflowFrequencyLine.Reason, b94ae07), NAMES complete at
 # a786849, and ATTEND's attendance policy (a120e06; the program needs no change for it).
+# SCRIBE-1 to 4078a5a with the speech part's jobs, the transcription service's state and the providers' devices (docs/specs/scribe-1-dictation.md,
+# section 9; Features SpeakingProvider on /speech/jobs, TranscriberState on /speech/transcriber); 43338dd before it adds only the
+# clearinghouse's Feature AttachmentPages (a description).
 # Move the pin to the first tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
-commit=a120e067a75c0666ac8b1059a8e5ff7b065c1a57
+commit=4078a5a7ff6773addc6b9713727b377c6f1edeee
 version=1.0.0-draft
-bundle-sha256=03ad575ae138f735288260789969e33aca0e675f6dcd699e1eadf74816a0850c
+bundle-sha256=6feb959c256cdd6d5208bfaddb8b7115e3f6f58706d215218859cfbf1a929440

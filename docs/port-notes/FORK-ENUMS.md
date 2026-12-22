@@ -81,6 +81,7 @@ of the program's own permissions (`EnumPermType` 10000 and up) are kept in `fork
 | EnumPermType     | 10201 | CallRecordingListen   | OpenPMS API         |
 | EnumPermType     | 10202 | WorkflowSetup         | OpenPMS API         |
 | EnumPermType     | 10203 | AnalyticsDrillDown    | OpenPMS API         |
+| EnumPermType     | 10204 | SpeechDictate         | OpenPMS API         |
 | EnumPermType     | 10205 | PredeterminationDecide | OpenPMS API        |
 | EnumPermType     | 10206 | PatientServicesSetup  | OpenPMS API         |
 | AlertType        | 127   | MaintenanceDueSoon    | Routine maintenance |

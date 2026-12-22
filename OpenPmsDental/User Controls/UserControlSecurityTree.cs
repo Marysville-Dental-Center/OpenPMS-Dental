@@ -484,6 +484,8 @@ namespace OpenPmsDental {
 						node3=SetNode(EnumPermType.ProcCompleteEditMisc);
 						node2.Nodes.Add(node3);
 				node.Nodes.Add(node2);
+				node2=SetNode(EnumPermType.SpeechDictate);//SCRIBE-1: dictation into the chart (docs/specs/scribe-1-dictation.md, section 8)
+				node.Nodes.Add(node2);
 				node2=SetNode("Rx");
 					node3=SetNode(EnumPermType.RxCreate);
 					node2.Nodes.Add(node3);

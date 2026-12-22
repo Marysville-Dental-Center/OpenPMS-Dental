@@ -17,7 +17,7 @@ namespace RegistryTests {
 	[TestClass]
 	public class ApiPermissionTests {
 		private static readonly EnumPermType[] _arrayApiPerms={ EnumPermType.CommContacts,EnumPermType.CallRecordingListen,EnumPermType.WorkflowSetup,
-			EnumPermType.AnalyticsDrillDown,EnumPermType.PredeterminationDecide,EnumPermType.PatientServicesSetup };
+			EnumPermType.AnalyticsDrillDown,EnumPermType.SpeechDictate,EnumPermType.PredeterminationDecide,EnumPermType.PatientServicesSetup };
 
 		[TestMethod]
 		public void Values_AreStable_InTheOpenPmsApiRange() {
@@ -26,7 +26,8 @@ namespace RegistryTests {
 			Assert.AreEqual(10201,(int)EnumPermType.CallRecordingListen);
 			Assert.AreEqual(10202,(int)EnumPermType.WorkflowSetup);
 			Assert.AreEqual(10203,(int)EnumPermType.AnalyticsDrillDown);
-			Assert.AreEqual(10205,(int)EnumPermType.PredeterminationDecide);//PREDET-2; 10204 is taken by the API's specification (SpeechDictate)
+			Assert.AreEqual(10204,(int)EnumPermType.SpeechDictate);//SCRIBE-1
+			Assert.AreEqual(10205,(int)EnumPermType.PredeterminationDecide);//PREDET-2
 			Assert.AreEqual(10206,(int)EnumPermType.PatientServicesSetup);
 			ForkEnumRange range=ForkEnums.ListRanges.Single(x => x.Feature==ForkEnums.FEATURE_OPENPMS_API && !x.IsTinyInt);//CH-API added its tinyint range
 			Assert.IsFalse(range.IsTinyInt);
@@ -50,6 +51,7 @@ namespace RegistryTests {
 			Assert.AreEqual("Listen to Call Recordings",EnumPermType.CallRecordingListen.GetDescription());
 			Assert.AreEqual("Workflow Setup",EnumPermType.WorkflowSetup.GetDescription());
 			Assert.AreEqual("Analytics Drill Down",EnumPermType.AnalyticsDrillDown.GetDescription());
+			Assert.AreEqual("Dictate",EnumPermType.SpeechDictate.GetDescription());
 			Assert.AreEqual("Patient Services Setup",EnumPermType.PatientServicesSetup.GetDescription());
 			Assert.AreEqual("Predetermination Decision",EnumPermType.PredeterminationDecide.GetDescription());
 			foreach(EnumPermType permType in _arrayApiPerms) {
@@ -102,6 +104,9 @@ namespace RegistryTests {
 			//Treatment Plan module: the predetermination decision after Treatment Plan Sign, a child of the module (PREDET-2).
 			AssertFollows(listOrder,EnumPermType.TreatPlanSign,EnumPermType.PredeterminationDecide);
 			StringAssert.Contains(GetRegion(source,"Treat Plan Module"),"node2=SetNode(EnumPermType.PredeterminationDecide);");
+			//Chart module: dictation after the procedure permissions, a child of the module (SCRIBE-1).
+			AssertFollows(listOrder,EnumPermType.ProcCompleteEditMisc,EnumPermType.SpeechDictate);
+			StringAssert.Contains(GetRegion(source,"Chart Module"),"node2=SetNode(EnumPermType.SpeechDictate);");
 			StringAssert.Contains(source,"node3=SetNode(EnumPermType.PatientServicesSetup);\r\n\t\t\t\t\tnode2.Nodes.Add(node3);".Replace("\r\n",NewLineOf(source)));
 		}
 
@@ -127,6 +132,7 @@ namespace RegistryTests {
 				ApiPermissionGrants.ArrayRules.Single(x => x.PermType==EnumPermType.WorkflowSetup).ArraySourcePermTypes);
 			CollectionAssert.AreEqual(new[] { EnumPermType.UserQuery },
 				ApiPermissionGrants.ArrayRules.Single(x => x.PermType==EnumPermType.AnalyticsDrillDown).ArraySourcePermTypes);
+			Assert.IsFalse(ApiPermissionGrants.ArrayPermTypes.Contains(EnumPermType.SpeechDictate),"SCRIBE-1: no upgrade grant; the administrator grants it.");
 			Assert.IsFalse(ApiPermissionGrants.ArrayPermTypes.Contains(EnumPermType.CallRecordingListen),
 				"Recordings are not granted by their stand-in: step 2026120520 gives them to the Security Admin groups.");
 			Assert.AreEqual(193,(int)EnumPermType.CommlogCreate);

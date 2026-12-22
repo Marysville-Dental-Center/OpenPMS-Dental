@@ -51,10 +51,11 @@ Every fork-only `EnumPermType` value (`OpenPmsDentalBusiness/TableTypes/GroupPer
 | 10201 | `CallRecordingListen` | OpenPMS API | step 2026120520 (SQL) to every group with Security Admin; Security window |
 | 10202 | `WorkflowSetup` | OpenPMS API | step 2026112801 to every group with eServices Setup (91); Security window |
 | 10203 | `AnalyticsDrillDown` | OpenPMS API | step 2026112801 to every group with User Query (19); Security window |
+| 10204 | `SpeechDictate` | OpenPMS API | no step: the administrator grants it (Security window) |
 | 10205 | `PredeterminationDecide` | OpenPMS API | no step: the administrator grants it (Security window) |
 | 10206 | `PatientServicesSetup` | OpenPMS API | step 2026120701 (SQL) to every group with Setup (8); Security window |
 
-10204 is taken by the API's specification (`SpeechDictate`, not yet in the program). Besides these, every grant or removal made in the
+Besides these, every grant or removal made in the
 Security window (`UserControlSecurityTree`: a ticked box, Set All, Set None; `FormGroupPermEdit`) and by the Central Manager's sync goes
 through `GroupPermissions`; the adoption tools' previews (`MaintenanceGrantPlan`, `ImageAdjustGrantPlan`, `ApiPermissionGrantPlan`) list
 what the grant steps will write, with the steps' own rules. `db/init/new-database.sql` holds nine such rows today (GroupPermNum 339 to

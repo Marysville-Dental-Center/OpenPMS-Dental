@@ -460,3 +460,14 @@ waitClaimSeatHold
 # PAYER-FREQ (docs/specs/payer-history-frequencies.md; OpenPMS-Dental-API c292bee, 29015f8): the payer's history before a visit.
 listWorkflowFrequencyChecks
 readWorkflowFrequencyCheck
+# SCRIBE-1 (docs/specs/scribe-1-dictation.md, section 9; OpenPMS-Dental-API 4078a5a): dictation jobs, the transcription computer, the devices.
+listSpeechJobs
+createSpeechJob
+getSpeechJob
+retrySpeechJob
+acceptSpeechJob
+discardSpeechJob
+getSpeechQueue
+getSpeechTranscriber
+listSpeechDevices
+setSpeechDevices
