@@ -68,6 +68,26 @@ namespace OpenPmsApi.Tests {
 			}
 		}
 
+		///<summary>CLAIM-ONCE (OpenPMS-Dental-API-Service d614bb3): a claim at Waiting to Send says what its earlier delivery holds it for; any other claim
+		///reads as before, and a failure the API does not try again itself stays a failure.</summary>
+		[TestMethod]
+		public void GetText_ClaimWaitingToSend_SaysWhatItsEarlierDeliveryDoes() {
+			string Text(ClearinghouseDelivery clearinghouseDelivery,bool isClaimWaiting) {
+				return OpenPmsApiClaimDelivery.GetText(OpenPmsApiClaimDelivery.GetState(clearinghouseDelivery),isClaimWaiting,x => x);
+			}
+			Assert.AreEqual(OpenPmsApiClaimDelivery.TextWaitingEarlier,Text(MakeDelivery(1,101,"Pending"),true));
+			Assert.AreEqual(OpenPmsApiClaimDelivery.TextSending,Text(MakeDelivery(1,101,"Pending"),false));
+			Assert.AreEqual(OpenPmsApiClaimDelivery.TextCancelledForNew,Text(MakeDelivery(1,101,"Cancelled"),true));
+			Assert.AreEqual(OpenPmsApiClaimDelivery.TextCancelled,Text(MakeDelivery(1,101,"Cancelled"),false));
+			foreach(string waitingFor in new[] { "Site","WorkflowFix","WorkerRestart","RecentClaimsCheck" }) {
+				ClearinghouseDelivery clearinghouseDelivery=MakeDelivery(2,102,"Failed","The payer's site is down");
+				clearinghouseDelivery.Parts[0].WaitingFor=waitingFor;
+				Assert.AreEqual(OpenPmsApiClaimDelivery.TextWaitingEarlier,Text(clearinghouseDelivery,true),waitingFor);
+				Assert.AreEqual("Failed: The payer's site is down",Text(clearinghouseDelivery,false),waitingFor);
+			}
+			Assert.AreEqual("Failed: The subscriber ID was refused",Text(MakeDelivery(3,103,"Failed","The subscriber ID was refused"),true));
+		}
+
 		[TestMethod]
 		public void IsSentThroughApi_TheNewestSendOrPrintDecides() {
 			Assert.IsTrue(OpenPmsApiClaimDelivery.IsSentThroughApi(new List<Etrans> { MakeEtrans(1,41,EtransType.ClaimSent,5,10) },GetCommBridge));

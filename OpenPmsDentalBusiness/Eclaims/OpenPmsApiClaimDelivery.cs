@@ -58,6 +58,9 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		///<summary>The API's words: Failed, the first failed part's reason, bounded; Unknown, the message; Delivered, the payer's reference; Other, the
 		///state as the API wrote it.</summary>
 		public string Reason="";
+		///<summary>Failed: the API tries this delivery again by itself (a failed part waits for the payer's site, a fix, its worker or the payer's recent
+		///claims).</summary>
+		public bool IsRetriedByApi;
 
 		///<summary>Send Later and Send Now (Send Again before CH-SENDNOW) are shown on a failed claim only.</summary>
 		public bool IsSendAgainShown => Kind==ClaimDeliveryKind.Failed;
@@ -115,6 +118,12 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		public const string TextSending="Sending";
 		public const string TextDelivered="Delivered";
 		public const string TextCancelled="Cancelled";
+		///<summary>CLAIM-ONCE (OpenPMS-Dental-API-Service d614bb3: a claim is never sent twice by itself): a claim at Waiting to Send whose earlier
+		///delivery is under way, or was cancelled for the new one.</summary>
+		public const string TextWaitingEarlier="Waiting: its earlier delivery is still being worked on. It goes out once.";
+		public const string TextCancelledForNew="Cancelled: the claim goes out new with the next claims sent.";
+		///<summary>What a failed part waits for when the API tries it again by itself (the specification's WaitingFor).</summary>
+		private static readonly HashSet<string> _hashSetWaitingRetried=new HashSet<string>(StringComparer.Ordinal) { "Site","WorkflowFix","WorkerRestart","RecentClaimsCheck" };
 		public const string TextNotKnown="Not known to the OpenPMS API";
 		public const string TextUnknown="Unknown";
 		public const string TextNoPermission="Not shown: needs the Claim Send or Claim View permission";
@@ -207,6 +216,8 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					claimDeliveryState.Kind=ClaimDeliveryKind.Failed;
 					claimDeliveryState.Reason=CleanText(clearinghouseDelivery.Parts.FirstOrDefault(x => x.State==ClearinghouseApiClient.StateFailed)?.FailReason,
 						MaxReasonLength);
+					claimDeliveryState.IsRetriedByApi=clearinghouseDelivery.Parts.Any(x => x.State==ClearinghouseApiClient.StateFailed
+						&& _hashSetWaitingRetried.Contains(x.WaitingFor??""));
 					break;
 				case StateAwaitingMail:
 					claimDeliveryState.Kind=ClaimDeliveryKind.ToMail;
@@ -344,6 +355,20 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		///<summary>The Delivery row's text: the state's constant (translated by funcTranslate) and the API's words after it (a failed part's reason,
 		///the payer's reference, the message when the API did not answer).</summary>
 		public static string GetText(ClaimDeliveryState claimDeliveryState,Func<string,string> funcTranslate) {
+			return GetText(claimDeliveryState,isClaimWaiting:false,funcTranslate);
+		}
+
+		///<summary>CLAIM-ONCE: isClaimWaiting: the saved claim is at Waiting to Send. Then its earlier delivery under way, or tried again by the API, and one
+		///cancelled for the new one say what becomes of the claim.</summary>
+		public static string GetText(ClaimDeliveryState claimDeliveryState,bool isClaimWaiting,Func<string,string> funcTranslate) {
+			if(isClaimWaiting && (claimDeliveryState.Kind==ClaimDeliveryKind.Sending
+				|| (claimDeliveryState.Kind==ClaimDeliveryKind.Failed && claimDeliveryState.IsRetriedByApi)))
+			{
+				return funcTranslate(TextWaitingEarlier);
+			}
+			if(isClaimWaiting && claimDeliveryState.Kind==ClaimDeliveryKind.Cancelled) {
+				return funcTranslate(TextCancelledForNew);
+			}
 			switch(claimDeliveryState.Kind) {
 				case ClaimDeliveryKind.NotSentThroughApi:
 					return "";

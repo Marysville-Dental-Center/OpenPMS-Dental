@@ -49,3 +49,6 @@ the program sends, and when, in the [privacy statement](../privacy.md).
 - **Inbox (n)** on the main toolbar shows how many contacts wait in the CRM's follow-up inbox; the number was never drawn before.
 - **The setup no longer carries an unused library:** `Whisper.net.dll` and `Microsoft.Extensions.AI.Abstractions.dll` are gone, and running the setup
   over an earlier version deletes them ([SCRIBE-0](../port-notes/SCRIBE-0.md)).
+- **Why a claim is still Waiting to Send:** Edit Claim's Delivery line says when the claim waits for its earlier delivery, which the OpenPMS API is still
+  working on, and when an earlier delivery was cancelled because the claim goes out new. It goes with the API's change that never sends a claim
+  twice by itself.

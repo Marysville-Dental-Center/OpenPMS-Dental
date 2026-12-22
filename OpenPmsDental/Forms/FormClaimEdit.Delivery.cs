@@ -88,7 +88,7 @@ namespace OpenPmsDental {
 			bool isShown=claimDeliveryState.Kind!=ClaimDeliveryKind.NotSentThroughApi;
 			labelDelivery.Visible=isShown;
 			labelDeliveryState.Visible=isShown;
-			labelDeliveryState.Text=OpenPmsApiClaimDelivery.GetText(claimDeliveryState,x => Lan.g(this,x));
+			labelDeliveryState.Text=OpenPmsApiClaimDelivery.GetText(claimDeliveryState,_claimOld?.ClaimStatus=="W",x => Lan.g(this,x));
 			butClaimsToSend.Visible=isShown && claimDeliveryState.IsClaimsToSendShown;
 			bool isSendAgainShown=isShown && claimDeliveryState.IsSendAgainShown;
 			butSendAgain.Visible=isSendAgainShown;
