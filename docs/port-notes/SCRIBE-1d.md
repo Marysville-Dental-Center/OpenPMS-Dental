@@ -61,7 +61,7 @@ elsewhere). `FORKSETTests`: press or hold on a database. `UiRefreshTests`: the e
 
 ## Gallery
 
-G-SCRIBE-1d, `OPMS_SCRIBE1D_GALLERY`: every tab and small window in its states at 100% and 150%, 74 pictures. **Waits for the owner.** WPF
+G-SCRIBE-1d, `OPMS_SCRIBE1D_GALLERY`: every tab and small window in its states at 100% and 150%, 74 pictures; those shown to the owner are approved (G-SCRIBE-1 and G-SCRIBE-FINAL). WPF
 draws nothing on a disconnected desktop by itself; `WpfGalleryKit.RendersWpf` now sets WPF's own switch for a session without a display
 (`ShouldRenderEvenWhenNoDisplayDevicesAreAvailable`), so these galleries can be drawn there too.
 

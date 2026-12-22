@@ -2,8 +2,8 @@
 
 Design: [Speaking into the chart](../specs/scribe-structured-entry.md), sections 1, 2 and 4. Built on the logic of [SCRIBE-2](SCRIBE-2.md), the live phrases of
 [SCRIBE-5b](SCRIBE-5b.md) and the host and windows of [SCRIBE-1c](SCRIBE-1c.md) and [SCRIBE-1d](SCRIBE-1d.md). A feature of the fork's own. How-to:
-[chart-an-exam-by-voice.md](../how-to/chart-an-exam-by-voice.md), and Words in [set-up-dictation.md](../how-to/set-up-dictation.md). Gallery: G-SCRIBE-2B, waiting for the owner's
-approval.
+[chart-an-exam-by-voice.md](../how-to/chart-an-exam-by-voice.md), and Words in [set-up-dictation.md](../how-to/set-up-dictation.md). Gallery: G-SCRIBE-2B,
+approved by the owner on 2026-12-22 (the pictures shown on the page G-SCRIBE-FINAL).
 
 **The rule everything follows:** a wrong item on a patient's chart is far worse than one not read. Nothing is saved before **Add to Chart**, and what waits never
 goes to another patient.

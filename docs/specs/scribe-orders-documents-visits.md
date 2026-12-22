@@ -2,7 +2,7 @@
 
 Status (2026-12-22): **SCRIBE-7 (documents, section 2) is built** ([port note](../port-notes/SCRIBE-7.md)); SCRIBE-8 (recorded
 visits, section 3) is built ([port note](../port-notes/SCRIBE-8.md)), not yet tried at a real consultation; SCRIBE-6 (orders, section 1)
-is built ([port note](../port-notes/SCRIBE-6.md); its gallery waits for the owner's approval), not yet tried with a real voice or language model. The detailed design of the last three packages of [scribing.md](scribing.md) (sections 1, 7, 8.7 and 9). The owner, 2026-12-21, asked whether to stop for a trial: "No. keep building and finish all milestones". They follow
+is built ([port note](../port-notes/SCRIBE-6.md); gallery approved by the owner on 2026-12-22, with those of the other two), not yet tried with a real voice or language model. The detailed design of the last three packages of [scribing.md](scribing.md) (sections 1, 7, 8.7 and 9). The owner, 2026-12-21, asked whether to stop for a trial: "No. keep building and finish all milestones". They follow
 [SCRIBE-1](scribe-1-dictation.md) and [perio, observations, treatment](scribe-structured-entry.md), whose recorder, Dictation window,
 drafts, marks and Dictation tab they use.
 

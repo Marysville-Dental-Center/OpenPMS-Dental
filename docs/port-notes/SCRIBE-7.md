@@ -94,7 +94,7 @@ never is, kept aftercare, two visits side by side, Edit Appointment with an olde
 ## Gallery
 
 G-SCRIBE-7, at 100% and 150%, fictional patients: the window's 29 states and Use This Next Time (`DocumentDraftWindowGallery`, `OPMS_DOCUMENTS_GALLERY`; run it alone), and where each
-starts, before and after, and with an OpenPMS API without Feature `Aftercare`, with the letter (`DocumentGallery`, the same variable, on a scratch database). With the owner.
+starts, before and after, and with an OpenPMS API without Feature `Aftercare`, with the letter (`DocumentGallery`, the same variable, on a scratch database). Approved by the owner on 2026-12-22 (the pictures shown on the page G-SCRIBE-FINAL).
 
 Changed after the audit: Edit Appointment's button says Visit Summary, which fits it; the line over the text it was written from fits its row; a day with nothing completed says what to
 do; the tick for the practice's own aftercare names what it has no text for.

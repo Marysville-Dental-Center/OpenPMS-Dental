@@ -2,7 +2,7 @@
 
 Design: [Speaking into the chart](../specs/scribe-structured-entry.md), sections 4 and 6, and [scribing](../specs/scribing.md), 7.1 and 8.6. Built on the logic of
 [SCRIBE-4](SCRIBE-4.md) and the tab of [SCRIBE-2b](SCRIBE-2b.md). A feature of the fork's own. How-to: [dictate-treatment.md](../how-to/dictate-treatment.md). Gallery: G-SCRIBE-4B6 (with
-[SCRIBE-6](SCRIBE-6.md)), waiting for the owner's approval.
+[SCRIBE-6](SCRIBE-6.md)), approved by the owner on 2026-12-22 (the pictures shown on the page G-SCRIBE-FINAL).
 
 **The rule everything follows:** a completed procedure is a charge and a claim. Nothing is planned, completed or billed before a person presses **Add to Chart**, which shows how many it
 will set complete and the money. A line that passes every check is ticked by itself; a completed one only when its own words say plainly that it was done

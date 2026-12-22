@@ -3575,3 +3575,10 @@ builds them and listed here; the owner has not been asked, and may change any of
   patient's other appointment of that day is refused, not asked about; a computer locked or asleep, or a window without its red bar, before everyone agreed deletes the recording instead of
   pausing it, so that the announcement is whole on every recording; sleep pauses as a lock does; a second copy of Open PMS on the computer has the bar without buttons and uses no microphone
   (Setup's microphone test included); Record a New Answer can be closed while it saves, and Medical then says what became of it.
+
+## Scribing: the last pictures approved (2026-12-22)
+
+After the link to the one page of everything not shown before (G-SCRIBE-FINAL: the exam and treatment by voice, next steps, lab cases, medical history, the codes of the
+words, narratives, letters, visit summaries, recorded consultations, playing a dictation from a passage, two additions to voice perio, and the changed windows before and
+after), the owner: "approve gallery". The pictures shown are rows of approved.tsv; the states not shown there are not. The lead's choices listed above were pointed out
+with the page; the owner said nothing about them.

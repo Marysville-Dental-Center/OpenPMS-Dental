@@ -1,7 +1,7 @@
 # Port note: SCRIBE-6, next steps, lab cases and medical history by voice
 
 Design: [Orders, documents and recorded visits](../specs/scribe-orders-documents-visits.md), section 1. Built on [SCRIBE-4b](SCRIBE-4b.md) (the list, its recordings and drafts). A feature
-of the fork's own. How-to: [dictate-next-steps.md](../how-to/dictate-next-steps.md). Gallery: G-SCRIBE-4B6, waiting for the owner's approval.
+of the fork's own. How-to: [dictate-next-steps.md](../how-to/dictate-next-steps.md). Gallery: G-SCRIBE-4B6, approved by the owner on 2026-12-22 (the pictures shown on the page G-SCRIBE-FINAL).
 
 **The rule everything follows:** no draft writes to the database. It fills a window the program already has, and that window's own Save saves it. Allergies, medications and problems are
 never entered by the program. Prescriptions are not dictated.

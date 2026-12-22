@@ -76,7 +76,7 @@ The fake API (`FakeSpeechApi`) refuses each Feature's fields when a test takes t
 
 ## Gallery
 
-G-SCRIBE-API, at 100% and 150%, fictional patients: `DictationWindowGallery` (`dictation-31`), `DictationDraftWindowGallery` (`drafts-22` to `drafts-26`), `DocumentDraftWindowGallery` (`document-26` to `document-29`). With the owner.
+G-SCRIBE-API, at 100% and 150%, fictional patients: `DictationWindowGallery` (`dictation-31`), `DictationDraftWindowGallery` (`drafts-22` to `drafts-26`), `DocumentDraftWindowGallery` (`document-26` to `document-29`). Approved by the owner on 2026-12-22 (the pictures shown on the page G-SCRIBE-FINAL).
 
 ## Still to try
 

@@ -3,7 +3,7 @@
 Design: [Speaking into the chart](../specs/scribe-structured-entry.md), sections 1, 2, 3 and 8; the worn microphone:
 [scribe-1-dictation.md](../specs/scribe-1-dictation.md), section 7. Built on the reader of [SCRIBE-5](SCRIBE-5.md) and the recorder, buttons
 and host of [SCRIBE-1b](SCRIBE-1b.md) and [SCRIBE-1c](SCRIBE-1c.md). A feature of the fork's own. How-to:
-[chart-perio-by-voice.md](../how-to/chart-perio-by-voice.md). Gallery: G-SCRIBE-5B, waiting for the owner's approval.
+[chart-perio-by-voice.md](../how-to/chart-perio-by-voice.md). Gallery: G-SCRIBE-5B, approved by the owner on 2026-12-21.
 
 **The rule everything follows:** a wrong reading on a patient's chart is far worse than one not read.
 

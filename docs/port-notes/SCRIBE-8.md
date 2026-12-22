@@ -181,7 +181,7 @@ the program has, before, during and after; the screen's edges; an exception in a
 
 G-SCRIBE-8, at 100% and 150%, fictional patients: the Record Visit window's 40 states, the review's 14, the new answer and Dictations (`VisitWindowGallery`), Edit Appointment, the
 Chart's Print menu and Medical before and after, and the red bar on real windows and in each state (`VisitGallery`), both with `OPMS_VISITS_GALLERY` (run each alone); Setup's
-Practice tab (`DictationSetupGallery`). With the owner.
+Practice tab (`DictationSetupGallery`). Approved by the owner on 2026-12-22 (the pictures shown on the page G-SCRIBE-FINAL).
 
 Changed after the audit: the consent text could not be longer than 200 characters in Edit Setting; Copy Text took Add to Note's place in the review; the hint that the window can be closed was red with
 every warning; the bar said "Paused" twice.

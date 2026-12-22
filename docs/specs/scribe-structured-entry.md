@@ -4,9 +4,9 @@ Status (2026-12-22): sections 1 to 3 (perio) are **built**: the reader ([port no
 Perio Chart ([port note SCRIBE-5b](../port-notes/SCRIBE-5b.md); gallery approved by the owner on 2026-12-21; not yet tried with a real voice, microphone or
 transcription computer). Section 5 (drafts) is **built** ([port note SCRIBE-3](../port-notes/SCRIBE-3.md);
 not yet tried with a real language model). Section 4 (observations) is **built**: the reading and saving
-([port note SCRIBE-2](../port-notes/SCRIBE-2.md)), the Chart's tab and the page Words ([port note SCRIBE-2b](../port-notes/SCRIBE-2b.md); its gallery waits for the owner's approval; not yet
+([port note SCRIBE-2](../port-notes/SCRIBE-2.md)), the Chart's tab and the page Words ([port note SCRIBE-2b](../port-notes/SCRIBE-2b.md); gallery approved by the owner on 2026-12-22; not yet
 tried with a real voice, microphone or transcription computer). Section 6 (treatment) and the
-endodontic measurements are **built** ([port note SCRIBE-4](../port-notes/SCRIBE-4.md), and its part of the tab, [port note SCRIBE-4b](../port-notes/SCRIBE-4b.md); the gallery waits for the owner's approval; not yet tried with a real
+endodontic measurements are **built** ([port note SCRIBE-4](../port-notes/SCRIBE-4.md), and its part of the tab, [port note SCRIBE-4b](../port-notes/SCRIBE-4b.md); gallery approved by the owner on 2026-12-22; not yet tried with a real
 voice or language model). The detailed design of [scribing.md](scribing.md)'s sections 8.4 to 8.6, in the order the
 owner chose: perio, observations, treatment. It follows [SCRIBE-1](scribe-1-dictation.md), whose microphone, buttons, settings and
 transcription states it uses.
