@@ -18,7 +18,10 @@ transcription states it uses.
   catch that" in the place of that phrase, and the mode goes on; three in a row end it. Nothing is guessed for a lost phrase, and what
   comes after it is applied only when it names its tooth (section 3).
 - **The mode's own state** is read before it starts: with the host paused or off, it does not start, and says so.
-- **Two rooms at once** share one GPU. The delay is shown when it passes 3 seconds: "Slow: 4 s behind".
+- **Several rooms at once** share one GPU. Measured by the transcription service (2026-12-21; synthetic speech, each room a phrase every 4
+  seconds without a pause, a recording being transcribed; seconds from sending to text, median / 90th percentile / slowest): one room 1.1 /
+  1.3 / 6.1, two 1.3 / 2.1 / 5.0, three 2.9 / 4.9 / 11.5. Two rooms fit. With three, some phrases pass the 10-second limit and the text fell
+  up to 41 seconds behind, so the delay is shown when it passes 3 seconds ("Slow: 4 s behind"), and a phrase timed out is one not caught.
 
 ## 2. Reading speech: normalising and the readers
 

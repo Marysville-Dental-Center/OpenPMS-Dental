@@ -27,7 +27,7 @@ Owner, 2026-11-26: "add some scribing features with OSS voice-to-text local mode
   quote-checked drafts, fast output for chairside kinds, cached instructions, Claude Opus 5.5 for every kind; refined 2026-12-21: the
   screens, a worn microphone whose buttons start perio, observations or treatment, observations live on the tooth chart), packages
   SCRIBE-1 to SCRIBE-8, in the order notes, perio, observations, treatment, the rest. The OpenPMS API's speech part is built, and so is the
-  transcription service, in its own repository; SCRIBE-1 is being built
+  transcription service, in its own repository; SCRIBE-1 is built
   ([design](specs/scribe-1-dictation.md), [port note](port-notes/SCRIBE-1.md)); perio, observations and treatment are designed ([design](specs/scribe-structured-entry.md)).
 - **SCRIBE-0 done (2026-11-29):** Whisper.net with its Vulkan and CPU runtimes, the program's speech layer and the benchmark
   ([report](reports/2026-11-29-scribe-benchmark.md)): large-v3 q5_0 recommended as the default.
