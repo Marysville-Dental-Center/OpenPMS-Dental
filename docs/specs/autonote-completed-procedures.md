@@ -56,8 +56,9 @@ The owner's choice (2026-12-21): "When complete".
    by itself as soon as procedures attached to the note are set complete, by every path that sets procedures complete (the paths FB-3g's
    default notes take: Procedure Info, the Chart's Set Complete, an appointment set complete, the Chart's procedure buttons). A code's
    default note can carry the prompt too: the visit's group note then lists its procedures with no clicks. It lists the procedures the
-   group note has attached: FB-3g attaches each procedure whose code brought a default note, so a completed procedure whose code has none
-   is not listed unless it is attached to the note.
+   group note has attached. The owner's choice (2026-12-21): "All of the visit". The group note FB-3g takes or makes for the default notes
+   is given every procedure completed at the visit (the patient's, of its date and clinic) that is in no group note yet, so a procedure
+   whose code has no default note is listed too (`GroupNoteDefaultNotes.GetProcNumsToAttach`).
 3. **When the note is saved** (the Group Note window's OK, the note in Progress Notes saved), a prompt still in it is filled when an
    attached procedure is complete by then (a completed procedure attached after the auto note was composed).
 
@@ -78,6 +79,7 @@ removed when that note's auto note is composed.
 | The prompt's name, its lines, the fill rule (no database) | `OpenPmsDentalBusiness`, `AutoNoteProcedures` (new) |
 | The appointment's line for one procedure | `Appointments.GetProcDescriptOne`, taken out of `SetProcDescript` (which calls it, unchanged) |
 | Filled on completion | `GroupNoteDefaultNotes.AddForCompleted` (every path that sets procedures complete already calls it), after the default notes |
+| The whole visit attached | `GroupNoteDefaultNotes.GetProcNumsToAttach`: the default notes' group note takes the visit's other completed procedures in no group note |
 | Filled when composed | `FrmAutoNoteCompose`: the note's procedures given by the window that opens it (`ListProceduresNote`; none for a note that is not a procedure's) |
 | The callers | the Chart's note in Progress Notes (`ControlChart.NoteInRow`), the Group Note window (`FormProcGroup`), the note box's own menu (`ODtextBox`), Append (`FormProcNoteAppend`), Procedure Info (`FormProcEdit`, its own procedure) |
 | Filled when saved | `FormProcGroup` and the Chart's note commit |
@@ -92,7 +94,8 @@ The auto notes and procedures stay on the database path, as their area does. No 
   the same name left alone.
 - With a database (`FB2Tests`, as FB-3g's): a group note on two planned procedures with the prompt; both set complete: the note lists them,
   one per line, by the user who set them complete; a signed group note is left as it is; a default note carrying the prompt fills the
-  visit's group note.
+  visit's group note, with a procedure whose code has no default note listed too. In `GroupNoteDefaultNotesTests`: which procedures the
+  group note takes (the rule), and a visit's procedure with no default note attached.
 
 ## 6. Gallery
 

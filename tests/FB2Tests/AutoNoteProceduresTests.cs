@@ -198,6 +198,18 @@ namespace FB2Tests {
 		}
 
 		[TestMethod]
+		public void DefaultNoteCarryingThePrompt_ListsTheWholeVisit_ProceduresWithoutDefaultNotesToo() {
+			SetDefaultNote("D0140","Exam.\r\n"+_prompt);
+			Patient patient=NewPatient();
+			(Appointment appointment,List<Procedure> _)=PlanVisit(patient);
+			SetComplete(patient,appointment);
+			long codeNumGroup=ProcedureCodes.GetCodeNum(ProcedureCodes.GroupProcCode);
+			Procedure procedureGroup=Procedures.Refresh(patient.PatNum).Single(x => x.CodeNum==codeNumGroup);
+			//the filling's code has no default note: it is listed all the same
+			Assert.AreEqual("Exam.\r\n#3-O-"+Abbr("D2391")+"\r\n"+Abbr("D0140"),Procedures.GetOneProc(procedureGroup.ProcNum,true).Note);
+		}
+
+		[TestMethod]
 		public void GetProceduresForNote_AGroupNotesProcedures_ElseTheProcedure() {
 			Patient patient=NewPatient();
 			(Appointment _,List<Procedure> listProcedures)=PlanVisit(patient);

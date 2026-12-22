@@ -147,6 +147,32 @@ namespace FB2Tests {
 			Assert.IsNull(GroupNoteDefaultNotes.PickGroupNote(listGroups.FindAll(x => x.ProcNum==12),date,1,new List<long>()),"only a signed one");
 		}
 
+		///<summary>Rules, here because a Procedure reads a preference when it is made. AUTONOTE-PROCS: the whole visit is attached.</summary>
+		[TestMethod]
+		public void GetProcNumsToAttach_TheTextsThenTheVisitsOtherCompletedProcedures_InNoGroupNote() {
+			DateTime date=new DateTime(2026,12,4);
+			const long codeNumGroup=900;
+			List<Procedure> listPatient=new List<Procedure> {
+				new Procedure { ProcNum=1,ProcStatus=ProcStat.C,ProcDate=date,ClinicNum=1 },//brought a text
+				new Procedure { ProcNum=2,ProcStatus=ProcStat.C,ProcDate=date,ClinicNum=1 },//no default note: attached too
+				new Procedure { ProcNum=3,ProcStatus=ProcStat.TP,ProcDate=date,ClinicNum=1 },//not complete
+				new Procedure { ProcNum=4,ProcStatus=ProcStat.C,ProcDate=date.AddDays(-1),ClinicNum=1 },//another date
+				new Procedure { ProcNum=5,ProcStatus=ProcStat.C,ProcDate=date,ClinicNum=2 },//another clinic
+				new Procedure { ProcNum=6,ProcStatus=ProcStat.C,ProcDate=date,ClinicNum=1 },//in another group note
+				new Procedure { ProcNum=7,ProcStatus=ProcStat.C,ProcDate=date,ClinicNum=1 },//already attached
+				new Procedure { ProcNum=8,ProcStatus=ProcStat.EC,ProcDate=date,ClinicNum=1,CodeNum=codeNumGroup },//a group note
+			};
+			List<ProcGroupItem> listItems=new List<ProcGroupItem> {
+				new ProcGroupItem { ProcNum=6,GroupNum=50 },
+				new ProcGroupItem { ProcNum=7,GroupNum=60 },
+			};
+			CollectionAssert.AreEqual(new List<long> { 1,2 },
+				GroupNoteDefaultNotes.GetProcNumsToAttach(listPatient,date,1,new List<long> { 1 },listItems,60,codeNumGroup));
+			CollectionAssert.AreEqual(new List<long> { 2 },
+				GroupNoteDefaultNotes.GetProcNumsToAttach(listPatient,date,1,new List<long> { 1 },
+					listItems.Append(new ProcGroupItem { ProcNum=1,GroupNum=60 }).ToList(),60,codeNumGroup),"one already attached is left out");
+		}
+
 		[TestMethod]
 		public void AppointmentSetComplete_TextsInOneNewGroupNote_ProceduresWithoutNotes() {
 			Patient patient=NewPatient();
@@ -189,6 +215,15 @@ namespace FB2Tests {
 			Assert.AreEqual(NOTE_EXAM,listGroups[0].Note,"the signed note unchanged");
 			Assert.AreEqual("signed-by-test",listGroups[0].Signature);
 			Assert.AreEqual(NOTE_FILLING_TP+"\r\n"+NOTE_FILLING,listGroups[1].Note);
+		}
+
+		[TestMethod]
+		public void VisitsProcedureWithoutDefaultNote_AttachedToTheGroupNote() {
+			Patient patient=NewPatient();
+			List<Procedure> listProcedures=CompleteOnAppointment(patient,"D0140","D0120");
+			Procedure procedureGroup=GetGroupNotes(patient.PatNum).Single();
+			Assert.AreEqual(NOTE_EXAM,procedureGroup.Note,"D0120 brings no text");
+			CollectionAssert.AreEqual(listProcedures.Select(x => x.ProcNum).OrderBy(x => x).ToList(),GetAttached(procedureGroup.ProcNum),"but is attached");
 		}
 
 		[TestMethod]

@@ -50,6 +50,23 @@ namespace OpenPmsDentalBusiness {
 				.ToList();
 			return listCandidates.FirstOrDefault();
 		}
+
+		///<summary>The procedures the visit's group note takes (AUTONOTE-PROCS, owner 2026-12-21): those that brought a text, and every other
+		///procedure completed at the visit (the patient's, of its date and clinic) that is in no group note yet, so the note's Completed Procedures
+		///prompt lists the whole visit. Those already attached to it are left out. In the order entered.</summary>
+		public static List<long> GetProcNumsToAttach(List<Procedure> listProceduresPatient,DateTime dateVisit,long clinicNum,List<long> listProcNumsText,
+			List<ProcGroupItem> listProcGroupItems,long groupNum,long codeNumGroup)
+		{
+			List<long> listProcNumsInGroups=listProcGroupItems.Select(x => x.ProcNum).ToList();
+			List<long> listProcNumsVisit=listProceduresPatient
+				.Where(x => x.ProcStatus==ProcStat.C && x.ProcDate.Date==dateVisit.Date && x.ClinicNum==clinicNum && x.CodeNum!=codeNumGroup
+					&& !listProcNumsInGroups.Contains(x.ProcNum))
+				.Select(x => x.ProcNum).ToList();
+			List<long> listProcNumsAttached=listProcGroupItems.Where(x => x.GroupNum==groupNum).Select(x => x.ProcNum).ToList();
+			return listProcNumsText.Union(listProcNumsVisit)
+				.Where(x => !listProcNumsAttached.Contains(x))
+				.Distinct().OrderBy(x => x).ToList();
+		}
 		#endregion Rules (no database)
 
 		///<summary>The text the procedure brings to its visit's group note (GetText), its provider's own default notes first.</summary>
@@ -61,8 +78,8 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Puts the default notes of procedures just set complete into their visits' group notes. A visit is a patient's procedures of one
 		///date and clinic. Its group note is taken by PickGroupNote, or made as the Chart's Group Note menu item makes one; the procedure is attached
-		///to it and its text added at the end. Procedures whose codes have no default note change nothing. Called after the procedures are saved
-		///complete.</summary>
+		///to it and its text added at the end, and the visit's other completed procedures in no group note are attached too (GetProcNumsToAttach).
+		///A visit whose codes have no default note gets no group note. Called after the procedures are saved complete.</summary>
 		public static void AddForCompleted(List<Procedure> listProcedures,long userNum) {
 			Meth.NoCheckMiddleTierRole();
 			AddDefaultNotes(listProcedures,userNum);
@@ -128,8 +145,9 @@ namespace OpenPmsDentalBusiness {
 					Note=Append(procedureGroup.Note,text),
 				});
 			}
-			List<long> listProcNumsAttached=listProcGroupItems.Where(x => x.GroupNum==procedureGroup.ProcNum).Select(x => x.ProcNum).ToList();
-			foreach(long procNum in listProcNumsDone.Where(x => !listProcNumsAttached.Contains(x))) {
+			List<long> listProcNumsToAttach=GetProcNumsToAttach(Procedures.Refresh(patNum),dateVisit,clinicNum,listProcNumsDone,listProcGroupItems,
+				procedureGroup.ProcNum,codeNumGroup);
+			foreach(long procNum in listProcNumsToAttach) {
 				ProcGroupItems.Insert(new ProcGroupItem { ProcNum=procNum,GroupNum=procedureGroup.ProcNum });
 			}
 		}

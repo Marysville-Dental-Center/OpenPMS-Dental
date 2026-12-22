@@ -8,7 +8,8 @@ it on 2026-12-11 and approved the mocks the same day ("ok, build it").
 - **One rule** (new `GroupNoteDefaultNotes`, OpenPmsDentalBusiness): when procedures are set complete, each one's code's default notes
   (the treatment-planned one, then the completed one; the provider's own first) go into the visit's group note: the newest unsigned,
   unlocked group note of the patient's date and clinic, one the procedure is already attached to first; if there is none, one is made as
-  the Group Note menu item makes one (the `~GRP~` code's own default note first). The procedure is attached to it. A code with no default
+  the Group Note menu item makes one (the `~GRP~` code's own default note first). The procedure is attached to it, with the visit's other
+  completed procedures that are in no group note ([AUTONOTE-PROCS](AUTONOTE-PROCS.md), owner 2026-12-21). A code with no default
   note changes nothing; a signed group note is never changed (a new one is made). Auto Note prompts are removed when the practice is not
   prompted for them.
 - **Every completion path calls it, and none writes a default note into the procedure:** an appointment set complete

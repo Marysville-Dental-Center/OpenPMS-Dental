@@ -3475,6 +3475,9 @@ will be put into the note. Each on it's own line." Asked as cards; design: [auto
 - **When it is filled:** "When complete (Recommended)": when the auto note is composed, with the attached procedures already complete;
   when none is complete yet, the prompt stays in the note and fills itself when they are set complete; a code's default note can carry it
   too (not only when composed).
+- **What a default note's group note lists:** asked whether the group note the program makes for default notes should list every
+  completed procedure of the visit (as built it listed only those whose codes have a default note), the owner: "All of the visit
+  (Recommended)": the visit's completed procedures in no group note are attached to it.
 
 ## Dictation's windows approved (2026-12-21)
 

@@ -30,16 +30,21 @@ complete").
 
 No schema change; no fork step; the area stays on the database path.
 
-## Not as designed
+## The whole visit attached (owner, 2026-12-21)
 
-- A code's default note carrying the prompt lists the procedures FB-3g attaches to the visit's group note: those whose codes brought a
-  default note. A completed procedure with no default note is not attached by FB-3g, so it is not listed. The design says so (section 3).
+As first built, a code's default note carrying the prompt listed only the procedures FB-3g attached to the visit's group note: those whose
+codes brought a default note. Asked, the owner chose "All of the visit": `GroupNoteDefaultNotes.GetProcNumsToAttach` gives the group note
+FB-3g takes or makes every procedure completed at the visit (the patient's, of its date and clinic) that is in no group note yet, so the
+prompt lists them all. A procedure staff already put in another group note stays only there. A procedure completed after the group note
+is made, whose code has no default note, is not attached (it makes no group note, as before).
 
 ## Tests
 
 `tests/FB2Tests/AutoNoteProceduresTests.cs`: the rules (6); on the scratch database, each treatment area's line, a group note on planned
-procedures filled when they are set complete (by that user), a signed one left with its prompt, a default note carrying the prompt, and
-`GetProceduresForNote` (5). Targeted runs: FB2Tests 189 passed (2 skipped), M2NOTESTests 51, NoHqTests 147, UiRefreshTests 458 (106
+procedures filled when they are set complete (by that user), a signed one left with its prompt, a default note carrying the prompt, the same
+with a procedure whose code has no default note, and `GetProceduresForNote` (6). `GroupNoteDefaultNotesTests`: which procedures the group
+note takes (the rule) and a visit's procedure with no default note attached (2). FB2Tests 192 passed (2 skipped) after the whole-visit
+change. Targeted runs: FB2Tests 189 passed (2 skipped), M2NOTESTests 51, NoHqTests 147, UiRefreshTests 458 (106
 opt-in skipped).
 
 ## Gallery

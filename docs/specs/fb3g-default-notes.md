@@ -37,7 +37,9 @@ Auto Note prompts (`[[...]]`) when the preference "Prompt for Auto Notes" is off
 2. **The texts go into the visit's group note.** The visit is the patient's procedures of one date (and one clinic, with clinics on). The
    method takes the visit's newest group note that is unsigned, not locked and not deleted; if there is none, it makes one, as the Group
    Note menu item does (its date, provider and clinic from `GroupNotes.GetDefault*`). The procedure is attached to that group note, and
-   the text is added at its end on a new line, in the order the procedures were set complete.
+   the text is added at its end on a new line, in the order the procedures were set complete. The visit's other completed procedures that
+   are in no group note are attached to it too, so a Completed Procedures prompt in it lists the whole visit (AUTONOTE-PROCS, owner
+   2026-12-21; [autonote-completed-procedures.md](autonote-completed-procedures.md)).
 3. **A signed group note is never changed by the program:** if the visit's group notes are all signed, a new unsigned one is made for the
    texts, so no signature is cleared.
 4. **No text, no group note:** a code with no default note makes no group note and changes none; staff make the group note from the menu,

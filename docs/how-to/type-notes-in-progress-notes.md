@@ -54,7 +54,8 @@ code's abbreviation).
 2. Use the auto note in a group note (**Auto Note...**, or the Group Note window's **Auto Note**). The prompt asks nothing: it is replaced
    by the group note's completed procedures.
 3. Written before the procedures are complete (a group note on the appointment's planned procedures), the prompt stays in the note and
-   fills itself in when they are set complete. A code's default note can carry it too.
+   fills itself in when they are set complete. A code's default note can carry it too: the visit's group note then lists every
+   procedure completed at the visit, those whose codes have no default note included.
 
 Once filled, the lines are ordinary text you can edit; a procedure completed later is not added. A signed note is never changed.
 
