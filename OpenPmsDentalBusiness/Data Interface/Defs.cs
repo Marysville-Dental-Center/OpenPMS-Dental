@@ -324,12 +324,15 @@ namespace OpenPmsDentalBusiness {
 				case DefCat.ClaimCustomTracking:
 					listCommands.Add("SELECT COUNT(*) FROM securitylog WHERE DefNum="+POut.Long(def.DefNum));
 					listCommands.Add("SELECT COUNT(*) FROM claim WHERE CustomTracking="+POut.Long(def.DefNum));
+					listCommands.Add("SELECT COUNT(*) FROM claimtracking WHERE TrackingDefNum="+POut.Long(def.DefNum));
 					break;
 				case DefCat.ClaimErrorCode:
 					listCommands.Add("SELECT COUNT(*) FROM claimtracking WHERE TrackingErrorDefNum="+POut.Long(def.DefNum));
 					break;
 				case DefCat.InsurancePaymentType:
 					listCommands.Add("SELECT COUNT(*) FROM claimpayment WHERE PayType="+POut.Long(def.DefNum));
+					listCommands.Add("SELECT COUNT(*) FROM preference WHERE ValueString='"+POut.Long(def.DefNum)+"' AND PrefName IN("
+						+"'"+PrefName.EraChkPaymentType+"','"+PrefName.EraAchPaymentType+"','"+PrefName.EraFwtPaymentType+"','"+PrefName.EraDefaultPaymentType+"')");
 					break;
 				case DefCat.SupplyCats:
 					listCommands.Add("SELECT COUNT(*) FROM supply WHERE Category="+POut.Long(def.DefNum));
@@ -579,6 +582,15 @@ namespace OpenPmsDentalBusiness {
 			return listStrCommands.Any(x => Db.GetCount(x)!="0");
 		}
 
+		///<summary>The unearned type treatment plan prepayments go to once defNumHidden is hidden: the first other one shown that is marked X (not in
+		///Account or on reports), else the first other one shown. 0 when no other is shown.</summary>
+		public static long GetTpUnearnedTypeAfterHiding(long defNumHidden,List<Def> listDefs) {
+			Meth.NoCheckMiddleTierRole();
+			List<Def> listDefsShown=listDefs.FindAll(x => x.Category==DefCat.PaySplitUnearnedType && !x.IsHidden && x.DefNum!=defNumHidden);
+			Def def=listDefsShown.Find(x => x.ItemValue.ToLower().Contains("x"))??listDefsShown.FirstOrDefault();
+			return def==null ? 0 : def.DefNum;
+		}
+
 		///<summary>Takes a list of DefNums and updates the list to remove defNumFrom or replace with defNumTo if applicable. Returns either a null if there defNumFrom not in the list, or a comma-delimited string of defNums.</summary>
 		public static List<string> RemoveOrReplaceDefNum(List<string> listStrDefNums,string defNumFrom,string defNumTo) {
 			Meth.NoCheckMiddleTierRole();
@@ -678,9 +690,34 @@ namespace OpenPmsDentalBusiness {
 				+" SET DocCategory="+POut.Long(defNumTo)
 				+" WHERE DocCategory="+POut.Long(defNumFrom);
 			Db.NonQ(command);
+			//Everything that files new images in the category goes to the other one, or it would go on filing them in the hidden one.
 			command="UPDATE lettermerge"
-				+" SET Category="+POut.Long(defNumTo)
-				+" WHERE Category="+POut.Long(defNumFrom);
+				+" SET ImageFolder="+POut.Long(defNumTo)
+				+" WHERE ImageFolder="+POut.Long(defNumFrom);
+			Db.NonQ(command);
+			command="UPDATE mountdef"
+				+" SET DefaultCat="+POut.Long(defNumTo)
+				+" WHERE DefaultCat="+POut.Long(defNumFrom);
+			Db.NonQ(command);
+			command="UPDATE sheetdef"
+				+" SET AutoCheckSaveImageDocCategory="+POut.Long(defNumTo)
+				+" WHERE AutoCheckSaveImageDocCategory="+POut.Long(defNumFrom);
+			Db.NonQ(command);
+			command="UPDATE eformdef"
+				+" SET SaveImageCategory="+POut.Long(defNumTo)
+				+" WHERE SaveImageCategory="+POut.Long(defNumFrom);
+			Db.NonQ(command);
+			command="UPDATE eform"
+				+" SET SaveImageCategory="+POut.Long(defNumTo)
+				+" WHERE SaveImageCategory="+POut.Long(defNumFrom);
+			Db.NonQ(command);
+			command="UPDATE hl7def"
+				+" SET LabResultImageCat="+POut.Long(defNumTo)
+				+" WHERE LabResultImageCat="+POut.Long(defNumFrom);
+			Db.NonQ(command);
+			command="UPDATE preference"
+				+" SET ValueString='"+POut.Long(defNumTo)+"'"
+				+" WHERE PrefName IN('"+PrefName.ImageCategoryDefault+"','"+PrefName.VideoImageCategoryDefault+"') AND ValueString='"+POut.Long(defNumFrom)+"'";
 			Db.NonQ(command);
 			command="UPDATE sheetfielddef"
 				+" SET FieldName='"+POut.Long(defNumTo)+"'"

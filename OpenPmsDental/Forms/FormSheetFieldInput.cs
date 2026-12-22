@@ -83,7 +83,13 @@ namespace OpenPmsDental {
 				textUiLabelMobile.Text=SheetFieldDefCur.UiLabelMobile;
 			}
 			if(AutoNoteNum!=0) { //This value will only be set if using an AutoNote.
-				textAutoNote.Text=AutoNotes.GetWhere(x => x.AutoNoteNum==AutoNoteNum).FirstOrDefault().AutoNoteName;
+				AutoNote autoNote=AutoNotes.GetWhere(x => x.AutoNoteNum==AutoNoteNum).FirstOrDefault();
+				if(autoNote==null) {//The auto note was deleted: the field asks for another, as a new one does.
+					AutoNoteNum=0;
+				}
+				else {
+					textAutoNote.Text=autoNote.AutoNoteName;
+				}
 			}
 		}
 

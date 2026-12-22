@@ -98,6 +98,66 @@ namespace OpenPmsDentalBusiness{
 			Db.NonQ(command);
 		}
 
+		///<summary>Replaces the conditions of one type of a required field with the new ones.</summary>
+		public static void Replace(List<long> listRequiredFieldConditionNumsOld,List<RequiredFieldCondition> listRequiredFieldConditionsNew) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),listRequiredFieldConditionNumsOld,listRequiredFieldConditionsNew);
+				return;
+			}
+			DeleteAll(listRequiredFieldConditionNumsOld);
+			for(int i=0;i<listRequiredFieldConditionsNew.Count;i++) {
+				Insert(listRequiredFieldConditionsNew[i]);
+			}
+		}
+
+		///<summary>The one or two conditions on an age (Birthdate) or a date (the other types) as Edit Required Field Condition shows them. The indexes
+		///are its combo and list boxes': the operators >, &lt;, >=, &lt;= and And, Or; -1 for none. A blank second value makes one condition. problem is
+		///what is wrong, or "": then nothing may be saved.</summary>
+		public static List<RequiredFieldCondition> GetRangeConditions(long requiredFieldNum,RequiredFieldName conditionType,string value1,int idxOperator1,
+			string value2,int idxOperator2,int idxRelationship,out string problem)
+		{
+			Meth.NoCheckMiddleTierRole();
+			List<RequiredFieldCondition> listRequiredFieldConditions=new List<RequiredFieldCondition>();
+			if(value1=="") {
+				problem="Please enter a condition value.";
+				return listRequiredFieldConditions;
+			}
+			problem=GetRangeProblem(conditionType,value1,idxOperator1);
+			if(problem!="") {
+				return listRequiredFieldConditions;
+			}
+			LogicalOperator logicalOperator=LogicalOperator.None;
+			if(value2!="") {
+				if(idxOperator2!=-1 && idxRelationship==-1) {
+					problem="Please select 'And' or 'Or'.";
+					return listRequiredFieldConditions;
+				}
+				problem=GetRangeProblem(conditionType,value2,idxOperator2);
+				if(problem!="") {
+					return listRequiredFieldConditions;
+				}
+				logicalOperator=idxRelationship==0 ? LogicalOperator.And : LogicalOperator.Or;
+			}
+			listRequiredFieldConditions.Add(new RequiredFieldCondition { RequiredFieldNum=requiredFieldNum,ConditionType=conditionType,ConditionValue=value1,
+				Operator=(ConditionOperator)(idxOperator1+2),ConditionRelationship=logicalOperator });//Plus 2 because Equals and NotEquals are not in the combo box
+			if(value2!="") {
+				listRequiredFieldConditions.Add(new RequiredFieldCondition { RequiredFieldNum=requiredFieldNum,ConditionType=conditionType,ConditionValue=value2,
+					Operator=(ConditionOperator)(idxOperator2+2),ConditionRelationship=logicalOperator });
+			}
+			return listRequiredFieldConditions;
+		}
+
+		private static string GetRangeProblem(RequiredFieldName conditionType,string value,int idxOperator) {
+			Meth.NoCheckMiddleTierRole();
+			if(idxOperator==-1) {
+				return "Please select an operator from the drop down list.";
+			}
+			if(conditionType==RequiredFieldName.Birthdate) {
+				return int.TryParse(value,out int _) ? "" : "Please enter a valid integer.";
+			}
+			return DateTime.TryParse(value,out DateTime _) ? "" : "Please enter a valid date.";
+		}
+
 		///<summary>Returns true if the conditions for StudentStatus are true.</summary>
 		public static bool CheckStudentStatusConditions(int condCurIndex,List<RequiredFieldCondition> listRequiredFieldConditions,bool isNonStudent,bool isFullTimeStudent,bool isPartTimeStudent) {
 			if(CultureInfo.CurrentCulture.Name.EndsWith("CA")) { //Canadian. en-CA or fr-CA

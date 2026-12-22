@@ -50,11 +50,11 @@ namespace OpenPmsDental {
 		}
 
 		private void butAdd_Click(object sender,EventArgs e) {
-			if(textCustom.Text=="") {
+			string newWord=DictCustoms.CleanWord(textCustom.Text);
+			if(newWord=="") {//nothing typed, or only punctuation
 				MsgBox.Show(this,"Please enter a custom word first.");
 				return;
 			}
-			string newWord=Regex.Replace(textCustom.Text,"[\\s]|[\\p{P}\\p{S}-['-]]","");//don't allow words with spaces or punctuation except ' and - in them
 			for(int i=0;i<_listDictCustoms.Count;i++) {//Make sure it's not already in the custom list
 				if(_listDictCustoms[i].WordText.ToLower()==newWord.ToLower()) {
 					MsgBox.Show(this,"The word "+newWord+" is already in the custom word list.");
@@ -90,7 +90,11 @@ namespace OpenPmsDental {
 				FillGrid();
 				return;
 			}
-			string newWord=Regex.Replace(inputBoxEditWord.StringResult,"[\\s]|[\\p{P}\\p{S}-['-]]","");//don't allow words with spaces or punctuation except ' and - in them
+			string newWord=DictCustoms.CleanWord(inputBoxEditWord.StringResult);
+			if(newWord=="") {//only punctuation
+				MsgBox.Show(this,"Please enter a custom word first.");
+				return;
+			}
 			for(int i=0;i<_listDictCustoms.Count;i++) {//Make sure it's not already in the custom list
 				if(_listDictCustoms[i].WordText==newWord) {
 					MsgBox.Show(this,"The word "+newWord+" is already in the custom word list.");

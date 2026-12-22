@@ -15,7 +15,10 @@ namespace OpenPmsDental{
 		///<summary></summary>
 		public bool IsNew;
 		private Automation _automation;
-		private List<AutomationCondition> _listAutomationConditions;
+		///<summary>As shown. Written with the automation when it is saved, so Cancel leaves the stored conditions as they were.</summary>
+		private List<AutomationCondition> _listAutomationConditions=new List<AutomationCondition>();
+		///<summary>As loaded.</summary>
+		private List<AutomationCondition> _listAutomationConditionsOld=new List<AutomationCondition>();
 		///<summary>List of actions currently in the drop down.  Some actions are only available for specific triggers, so this is possibly a sub-set of
 		///all AutomationAction enum values.</summary>
 		private List<AutomationAction> _listAutomationActions;
@@ -46,12 +49,14 @@ namespace OpenPmsDental{
 			comboTrigger.SelectedIndex=(int)_automation.Autotrigger;
 			textProcCodes.Text=_automation.ProcCodes;//although might not be visible.
 			textMessage.Text=_automation.MessageContent;
+			if(!IsNew) {
+				_listAutomationConditions=AutomationConditions.GetListByAutomationNum(_automation.AutomationNum);
+				_listAutomationConditionsOld=_listAutomationConditions.Select(x => x.Clone()).ToList();
+			}
 			FillGrid();
 		}
 
 		private void FillGrid() {
-			AutomationConditions.RefreshCache();
-			_listAutomationConditions=AutomationConditions.GetListByAutomationNum(_automation.AutomationNum);
 			gridMain.BeginUpdate();
 			gridMain.Columns.Clear();
 			gridMain.Columns.Add(new GridColumn(Lan.g("AutomationCondition","Field"),200));
@@ -189,6 +194,12 @@ namespace OpenPmsDental{
 			formAutmationConditionEdit.AutomationConditionCur=_listAutomationConditions[e.Row];
 			formAutmationConditionEdit.AutomationTriggerCur=GetTriggerSelected();
 			formAutmationConditionEdit.ShowDialog();
+			if(formAutmationConditionEdit.DialogResult!=DialogResult.OK) {
+				return;
+			}
+			if(formAutmationConditionEdit.IsDeleted) {
+				_listAutomationConditions.RemoveAt(e.Row);
+			}
 			FillGrid();
 		}
 
@@ -212,6 +223,7 @@ namespace OpenPmsDental{
 			if(formAutomationConditionEdit.DialogResult!=DialogResult.OK) {
 				return;
 			}
+			_listAutomationConditions.Add(formAutomationConditionEdit.AutomationConditionCur);
 			FillGrid();
 		}
 
@@ -225,7 +237,7 @@ namespace OpenPmsDental{
 
 		private void butDelete_Click(object sender,EventArgs e) {
 			if(IsNew) {
-				DialogResult=DialogResult.Cancel;//delete takes place in FormClosing
+				DialogResult=DialogResult.Cancel;//nothing was saved yet
 			}
 			else {
 				AutomationConditions.DeleteByAutomationNum(_automation.AutomationNum);
@@ -321,7 +333,7 @@ namespace OpenPmsDental{
 					_automation.AppointmentTypeNum=_listAppointmentTypes[comboActionObject.SelectedIndex].AppointmentTypeNum;
 					break;
 				case AutomationAction.ChangePatStatus:
-					if(comboAction.SelectedIndex==-1) {
+					if(comboActionObject.SelectedIndex==-1) {
 						MsgBox.Show(this,"A patient status must be selected.");
 						return;
 					}
@@ -329,19 +341,9 @@ namespace OpenPmsDental{
 					break;
 			}
 			#endregion Automation Action
-			Automations.Update(_automation);//Because always inserted before opening this form.
+			Automations.SaveWithConditions(_automation,IsNew,_listAutomationConditions,_listAutomationConditionsOld);
+			AutomationConditions.RefreshCache();
 			DialogResult=DialogResult.OK;
-		}
-
-		private void FormAutomationEdit_FormClosing(object sender,FormClosingEventArgs e) {
-			if(DialogResult==DialogResult.OK) {
-				return;
-			}
-			//this happens if cancel or if user deletes a new automation
-			if(IsNew) {
-				AutomationConditions.DeleteByAutomationNum(_automation.AutomationNum);
-				Automations.Delete(_automation);
-			}
 		}
 
 	}

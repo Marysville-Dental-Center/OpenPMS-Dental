@@ -515,8 +515,23 @@ namespace OpenPmsDental {
 			if(!CanHideDef(defSelected,selectedDefCatOpt)) {
 				return false;
 			}
+			if(defSelected.Category==DefCat.PaySplitUnearnedType) {
+				MoveTpUnearnedType(defSelected,gridDefs.ListGridRows.Select(x => (Def)x.Tag).ToList());//as Edit Definition does when Hidden is ticked
+			}
 			DefL.HideDef(defSelected);
 			return true;
+		}
+
+		///<summary>When the unearned type about to be hidden is the one treatment plan prepayments go to (preference TpUnearnedType), the preference
+		///moves to another type that is shown, so no prepayment goes to a hidden type.</summary>
+		public static void MoveTpUnearnedType(Def defToHide,List<Def> listDefs) {
+			if(PrefC.GetLong(PrefName.TpUnearnedType)!=defToHide.DefNum) {
+				return;
+			}
+			long defNumNew=Defs.GetTpUnearnedTypeAfterHiding(defToHide.DefNum,listDefs);
+			if(defNumNew!=0) {
+				Prefs.UpdateLong(PrefName.TpUnearnedType,defNumNew);//the database and this computer's cache
+			}
 		}
 
 		///<summary>Returns true if definition can be hidden or is already hidden. Displays error message and returns false if not.</summary>

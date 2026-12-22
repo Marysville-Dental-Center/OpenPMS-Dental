@@ -431,8 +431,8 @@ namespace ImagingCapture.Settings {
 		///<summary>New... is offered: the screen can create a category.</summary>
 		public bool CanCreateCategory => _services.FuncCreateImageCategory!=null;
 
-		///<summary>Creates an image category named name (design 4.1, Q3: no usage letters, not hidden, at the end; Setup permission and its DefEdit
-		///entry) and selects it in the RawCategory row. "" when done, or why not.</summary>
+		///<summary>Creates an image category named name (design 4.1, Q3: no usage letters, not hidden, at the end; Setup and DefEdit permissions and the
+		///DefEdit entry) and selects it in the RawCategory row. "" when done, or why not.</summary>
 		public string CreateRawCategory(string name) {
 			string nameTrimmed=(name??"").Trim();
 			if(_services.FuncCreateImageCategory==null) {
@@ -440,6 +440,9 @@ namespace ImagingCapture.Settings {
 			}
 			if(!_services.Store.IsAuthorized(EnumPermType.Setup)) {
 				return "Not authorized for Setup: no category was created.";
+			}
+			if(!_services.Store.IsAuthorized(EnumPermType.DefEdit)) {//as Setup > Definitions asks
+				return "Not authorized for "+GroupPermissions.GetDesc(EnumPermType.DefEdit)+": no category was created.";
 			}
 			if(nameTrimmed=="" || nameTrimmed.Length>255 || nameTrimmed.Any(x => char.IsControl(x))) {
 				return "Type a name for the category (at most 255 characters).";

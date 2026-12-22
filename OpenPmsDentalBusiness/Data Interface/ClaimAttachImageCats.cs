@@ -68,8 +68,23 @@ namespace OpenPmsDentalBusiness {
 		public static bool SaveShown(long defNum,bool isShown) {
 			Meth.NoCheckMiddleTierRole();
 			List<long> listChosen=GetDefNums();
+			return Save(listChosen,WithShown(listChosen,defNum,isShown));
+		}
+
+		///<summary>After two folders were merged: the one the images went to is chosen in place of the hidden one. True when something changed.</summary>
+		public static bool ReplaceFolder(long defNumFrom,long defNumTo) {
+			Meth.NoCheckMiddleTierRole();
+			List<long> listChosen=GetDefNums();
+			if(!listChosen.Contains(defNumFrom)) {
+				return false;
+			}
+			return Save(listChosen,WithShown(WithShown(listChosen,defNumTo,true),defNumFrom,false));
+		}
+
+		private static bool Save(List<long> listChosen,List<long> listChosenNew) {
+			Meth.NoCheckMiddleTierRole();
 			string valueOld=Format(listChosen);
-			string valueNew=Format(WithShown(listChosen,defNum,isShown));
+			string valueNew=Format(listChosenNew);
 			if(valueNew==valueOld) {
 				return false;
 			}

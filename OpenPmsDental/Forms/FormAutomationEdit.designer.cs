@@ -232,7 +232,6 @@ namespace OpenPmsDental {
 			this.Name = "FormAutomationEdit";
 			this.ShowInTaskbar = false;
 			this.Text = "Edit Automation";
-			this.FormClosing += new System.Windows.Forms.FormClosingEventHandler(this.FormAutomationEdit_FormClosing);
 			this.Load += new System.EventHandler(this.FormAutomationEdit_Load);
 			this.ResumeLayout(false);
 			this.PerformLayout();

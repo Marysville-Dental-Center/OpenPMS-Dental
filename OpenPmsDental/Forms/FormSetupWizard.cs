@@ -271,6 +271,11 @@ namespace OpenPmsDental {
 				message += "\r\n" + GroupPermissions.GetDesc(EnumPermType.PrinterSetup);
 				didRemove=true;
 			}
+			if(!Security.IsAuthorized(EnumPermType.DefEdit,true) && listSetupClasses.Any(x => x.Name =="Definitions")) {
+				listSetupClasses.RemoveAll(x => x.Name == "Definitions");
+				message += "\r\n" + GroupPermissions.GetDesc(EnumPermType.DefEdit);
+				didRemove=true;
+			}
 			if(didRemove) {
 				MessageBox.Show(message);
 			}

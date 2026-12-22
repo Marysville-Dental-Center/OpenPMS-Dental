@@ -47,6 +47,11 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"Name required.");
 				return;
 			}
+			if(checkHidden.Checked && !IsNew
+				&& !DefL.CanHideDef(_def,DefL.GetOptionsForDefCats(new List<DefCat> { DefCat.BlockoutTypes }).First()))
+			{
+				return;//CanHideDef() showed why it cannot be hidden, as the Hide button does.
+			}
 			_def.ItemName=textName.Text;
 			List<string> listDescriptions=new List<string>();
 			if(checkCutCopyPaste.Checked) {

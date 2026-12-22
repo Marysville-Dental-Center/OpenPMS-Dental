@@ -86,10 +86,18 @@ namespace OpenPmsDental {
 				return true;
 			}
 			//The nodeCur is a definition, so we need to make sure it isn't trying to be moved to a decendant of itself.
-			if(treeNodeDestination!=null && treeNodeDestination.FullPath.StartsWith(treeNode.FullPath)) {
-				return false;
+			return !IsSameOrInside(treeNodeDestination,treeNode);
+		}
+
+		///<summary>True when treeNode is treeNodeParent itself or somewhere under it. The nodes are compared, not their names: "Exam" does not hold
+		///"Exam 2".</summary>
+		public static bool IsSameOrInside(TreeNode treeNode,TreeNode treeNodeParent) {
+			for(TreeNode treeNodeCur=treeNode;treeNodeCur!=null;treeNodeCur=treeNodeCur.Parent) {
+				if(treeNodeCur==treeNodeParent) {
+					return true;
+				}
 			}
-			return true;
+			return false;
 		}
 
 		private void treeNotes_MouseDoubleClick(object sender,TreeNodeMouseClickEventArgs e) {
@@ -159,6 +167,10 @@ namespace OpenPmsDental {
 			if(treeNodeSource.Tag is Def && !Security.IsAuthorized(EnumPermType.DefEdit)) {
 				return;
 			}
+			//The pickers (a procedure code's note, a sheet's input field) are opened by users who may not change auto notes.
+			if(treeNodeSource.Tag is AutoNote && !Security.IsAuthorized(EnumPermType.AutoNoteQuickNoteEdit)) {
+				return;
+			}
 			TreeNode treeNodeTop=treeNotes.TopNode;
 			if(treeNotes.TopNode==treeNodeSource && treeNodeSource.PrevVisibleNode!=null) {
 				//if moving the topNode to another category, make the previous visible node the topNode once the move is successful
@@ -206,7 +218,7 @@ namespace OpenPmsDental {
 				DataValid.SetInvalid(InvalidType.Defs);
 			}
 			else {//must be an AutoNote
-				AutoNotes.Update((AutoNote)treeNodeSource.Tag);
+				AutoNotes.UpdateCategory(((AutoNote)treeNodeSource.Tag).AutoNoteNum,((AutoNote)treeNodeSource.Tag).Category);
 				DataValid.SetInvalid(InvalidType.AutoNotes);
 			}
 			treeNotes.TopNode=treeNodeTop;//if sourceNode was the TopNode and was moved, make the TopNode the previous visible node
@@ -251,6 +263,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butImport_Click(object sender,EventArgs e) {
+			if(!Security.IsAuthorized(EnumPermType.AutoNoteQuickNoteEdit)) {
+				return;
+			}
 			string importFilePath;
 			using OpenFileDialog openFileDialog=ImportDialogSetup();
 			if(openFileDialog.ShowDialog()!=DialogResult.OK) {

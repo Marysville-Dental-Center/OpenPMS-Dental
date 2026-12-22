@@ -1,6 +1,8 @@
 using System;
 using System.Drawing;
 using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
 using System.ComponentModel;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
@@ -213,28 +215,29 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
-			long taskAttachmentCategoryDefNum=PrefC.GetLong(PrefName.TaskAttachmentCategory);
-			if(taskAttachmentCategoryDefNum!=0 && _def.DefNum==taskAttachmentCategoryDefNum) {
-				if(!checkTaskAttachments.Checked) {
-					if(MsgBox.Show(this,MsgBoxButtons.YesNo,"This image category is currently being used to store task attachments. "+
-						"You will have to select a new image category in Setup->Tasks to continue using task attachments. Continue?")) {
-						Prefs.UpdateLong(PrefName.TaskAttachmentCategory,0);
-					}
-					else {
-						return;
-					}
-				}
-			}
-			if(checkHidden.Checked) {
-				if(Defs.IsDefinitionInUse(_def)) {
-					if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Warning: This definition is currently in use within the program.")) {
-						return;
-					}
-				}
-			}
 			if(textName.Text==""){
 				MsgBox.Show(this,"Name required.");
 				return;
+			}
+			long taskAttachmentCategoryDefNum=PrefC.GetLong(PrefName.TaskAttachmentCategory);
+			bool isTaskAttachmentCategoryCleared=false;
+			if(taskAttachmentCategoryDefNum!=0 && _def.DefNum==taskAttachmentCategoryDefNum) {
+				if(!checkTaskAttachments.Checked) {
+					if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"This image category is currently being used to store task attachments. "+
+						"You will have to select a new image category in Setup->Tasks to continue using task attachments. Continue?"))
+					{
+						return;
+					}
+					isTaskAttachmentCategoryCleared=true;
+				}
+			}
+			if(checkHidden.Checked && !IsNew
+				&& !DefL.CanHideDef(_def,DefL.GetOptionsForDefCats(new List<DefCat> { DefCat.ImageCats }).First()))
+			{
+				return;//CanHideDef() showed why it cannot be hidden, as the Hide button does.
+			}
+			if(isTaskAttachmentCategoryCleared) {//only once nothing above can stop the save
+				Prefs.UpdateLong(PrefName.TaskAttachmentCategory,0);
 			}
 			_def.ItemName=textName.Text;
 			string itemVal="";

@@ -149,6 +149,40 @@ namespace OpenPmsDentalBusiness{
 			return Crud.QuickPasteCatCrud.Sync(listNew.Select(x=>x.Copy()).ToList(),listOld.Select(x=>x.Copy()).ToList());
 		}
 
+		///<summary>Saves the Quick Paste Notes window: both lists in the order shown (ItemOrder is the position in the list). A category added in the
+		///window has a negative QuickPasteCatNum that its notes carry too; it is inserted here and its notes get the real one. The lists passed in are
+		///not changed. True when anything was written.</summary>
+		public static bool SaveWithNotes(List<QuickPasteCat> listQuickPasteCatsNew,List<QuickPasteCat> listQuickPasteCatsOld,
+			List<QuickPasteNote> listQuickPasteNotesNew,List<QuickPasteNote> listQuickPasteNotesOld)
+		{
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetBool(MethodBase.GetCurrentMethod(),listQuickPasteCatsNew,listQuickPasteCatsOld,listQuickPasteNotesNew,listQuickPasteNotesOld);
+			}
+			List<QuickPasteCat> listQuickPasteCats=listQuickPasteCatsNew.Select(x => x.Copy()).ToList();
+			List<QuickPasteCat> listQuickPasteCatsDb=listQuickPasteCatsOld.Select(x => x.Copy()).ToList();
+			List<QuickPasteNote> listQuickPasteNotes=listQuickPasteNotesNew.Select(x => x.Copy()).ToList();
+			bool isChanged=false;
+			for(int i=0;i<listQuickPasteCats.Count;i++) {
+				listQuickPasteCats[i].ItemOrder=i;
+				if(listQuickPasteCats[i].QuickPasteCatNum>0) {
+					continue;
+				}
+				long quickPasteCatNumTemp=listQuickPasteCats[i].QuickPasteCatNum;
+				listQuickPasteCats[i].QuickPasteCatNum=0;
+				Crud.QuickPasteCatCrud.Insert(listQuickPasteCats[i]);
+				listQuickPasteCatsDb.Add(listQuickPasteCats[i].Copy());
+				listQuickPasteNotes.FindAll(x => x.QuickPasteCatNum==quickPasteCatNumTemp)
+					.ForEach(x => x.QuickPasteCatNum=listQuickPasteCats[i].QuickPasteCatNum);
+				isChanged=true;
+			}
+			for(int i=0;i<listQuickPasteNotes.Count;i++) {
+				listQuickPasteNotes[i].ItemOrder=i;
+			}
+			isChanged|=Sync(listQuickPasteCats,listQuickPasteCatsDb);
+			isChanged|=QuickPasteNotes.Sync(listQuickPasteNotes,listQuickPasteNotesOld);
+			return isChanged;
+		}
+
 		///<summary>Gets a list of QuickPasteCats from the database.</summary>
 		public static List<QuickPasteCat> GetQuickPasteCatsForApi(int limit,int offset){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {

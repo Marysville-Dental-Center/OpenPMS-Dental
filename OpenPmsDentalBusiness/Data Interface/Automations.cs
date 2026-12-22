@@ -85,6 +85,37 @@ namespace OpenPmsDentalBusiness{
 			Crud.AutomationCrud.Update(automation);
 		}
 
+		///<summary>Saves an automation with its conditions, all at once when Edit Automation is saved. listOld is what the window loaded (empty for a new
+		///automation); a condition without a key is new, and one that is in listOld alone was deleted.</summary>
+		public static long SaveWithConditions(Automation automation,bool isNew,List<AutomationCondition> listNew,List<AutomationCondition> listOld) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				automation.AutomationNum=Meth.GetLong(MethodBase.GetCurrentMethod(),automation,isNew,listNew,listOld);
+				return automation.AutomationNum;
+			}
+			if(isNew) {
+				Crud.AutomationCrud.Insert(automation);
+			}
+			else {
+				Crud.AutomationCrud.Update(automation);
+			}
+			for(int i=0;i<listOld.Count;i++) {
+				if(!listNew.Any(x => x.AutomationConditionNum==listOld[i].AutomationConditionNum)) {
+					AutomationConditions.Delete(listOld[i].AutomationConditionNum);
+				}
+			}
+			for(int i=0;i<listNew.Count;i++) {
+				AutomationCondition automationConditionOld=listOld.Find(x => x.AutomationConditionNum==listNew[i].AutomationConditionNum);
+				listNew[i].AutomationNum=automation.AutomationNum;
+				if(automationConditionOld==null) {
+					Crud.AutomationConditionCrud.Insert(listNew[i]);
+				}
+				else {
+					Crud.AutomationConditionCrud.Update(listNew[i],automationConditionOld);
+				}
+			}
+			return automation.AutomationNum;
+		}
+
 		///<summary></summary>
 		public static void Delete(Automation automation) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {

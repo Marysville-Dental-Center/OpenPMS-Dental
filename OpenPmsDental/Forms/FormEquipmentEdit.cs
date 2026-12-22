@@ -43,6 +43,7 @@ namespace OpenPmsDental {
 		private void butDelete_Click(object sender,EventArgs e) {
 			if(IsNew){
 				DialogResult=DialogResult.Cancel;
+				return;
 			}
 			if(!Security.IsAuthorized(EnumPermType.EquipmentDelete,EquipmentCur.DateEntry)) {
 				return;

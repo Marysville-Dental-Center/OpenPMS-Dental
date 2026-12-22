@@ -48,22 +48,18 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			//Checked before CountyCur changes: it is the row in the list behind this window, and a refused name left in it would be the one Delete uses.
+			string nameProblem=Counties.GetNameProblem(textCountyName.Text,IsNew ? 0 : CountyCur.CountyNum);
+			if(nameProblem!="") {
+				MsgBox.Show(this,nameProblem);
+				return;
+			}
 			CountyCur.CountyName=textCountyName.Text;
 			CountyCur.CountyCode=textCountyCode.Text;
 			if(IsNew){
-				if(Counties.DoesExist(CountyCur.CountyName)){
-					MsgBox.Show(this,"County name already exists. Duplicate not allowed.");
-					return;
-				}
 				Counties.Insert(CountyCur);
 			}
 			else{//existing County
-				if(CountyCur.CountyName!=CountyCur.CountyNameOld){//County name was changed
-					if(Counties.DoesExist(CountyCur.CountyName)){//changed to a name that already exists.
-						MsgBox.Show(this,"County name already exists. Duplicate not allowed.");
-						return;
-					}
-				}
 				Counties.Update(CountyCur);
 			}
 			IsDialogOK=true;

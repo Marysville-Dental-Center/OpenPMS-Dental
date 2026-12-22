@@ -128,6 +128,32 @@ namespace OpenPmsDentalBusiness {
 			AutoNoteProcCodes.DeleteForAutoNote(autoNoteNum);//AUTONOTE-ARRIVE: its procedure codes go with it
 		}
 
+		///<summary>The AutoNoteNum a sheet field's value holds ("AutoNoteNum:268"), or 0 when the value is anything else. The whole number is read, so
+		///note 1 is never taken for note 12.</summary>
+		public static long GetNumFromFieldValue(string fieldValue) {
+			Meth.NoCheckMiddleTierRole();
+			const string prefix="AutoNoteNum:";
+			if(fieldValue==null || !fieldValue.StartsWith(prefix,StringComparison.Ordinal)) {
+				return 0;
+			}
+			if(!long.TryParse(fieldValue.Substring(prefix.Length),System.Globalization.NumberStyles.None,System.Globalization.CultureInfo.InvariantCulture,
+				out long autoNoteNum))
+			{
+				return 0;
+			}
+			return autoNoteNum;
+		}
+
+		///<summary>Changes only the category of an auto note, so a text another computer changed since the list was filled is kept.</summary>
+		public static void UpdateCategory(long autoNoteNum,long category) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),autoNoteNum,category);
+				return;
+			}
+			string command="UPDATE autonote SET Category="+POut.Long(category)+" WHERE AutoNoteNum="+POut.Long(autoNoteNum);
+			Db.NonQ(command);
+		}
+
 		public static string GetByTitle(string autoNoteTitle) {
 			Meth.NoCheckMiddleTierRole();
 			AutoNote autoNote=GetFirstOrDefault(x => x.AutoNoteName==autoNoteTitle);

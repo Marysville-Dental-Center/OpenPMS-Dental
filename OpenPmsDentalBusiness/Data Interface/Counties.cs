@@ -52,6 +52,22 @@ namespace OpenPmsDentalBusiness{
 			return listStringNames;
 		}
 
+		///<summary>Why a county cannot be saved with this name, or "". countyNum is 0 for a new county; the county's own name never stands in the way,
+		///so the case or an accent of its name can be corrected.</summary>
+		public static string GetNameProblem(string countyName,long countyNum) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetString(MethodBase.GetCurrentMethod(),countyName,countyNum);
+			}
+			if(string.IsNullOrWhiteSpace(countyName)) {
+				return "Please enter a county name.";
+			}
+			string command="SELECT COUNT(*) FROM county WHERE CountyName='"+POut.String(countyName)+"' AND CountyNum!="+POut.Long(countyNum);
+			if(Db.GetCount(command)!="0") {
+				return "County name already exists. Duplicate not allowed.";
+			}
+			return "";
+		}
+
 		///<summary>Need to make sure Countyname not already in db.</summary>
 		public static long Insert(County county){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
@@ -73,6 +89,9 @@ namespace OpenPmsDentalBusiness{
 				+",CountyCode ='" +POut.String(county.CountyCode)+"'"
 				+" WHERE CountyName = '"+POut.String(county.CountyNameOld)+"'";
 			Db.NonQ(command);
+			if(string.IsNullOrEmpty(county.CountyNameOld)) {
+				return;//A county saved without a name before names were checked: the patients with no county are not its patients.
+			}
 			//then, update all patients using that County
 			command = "UPDATE patient SET "
 				+"County ='"  +POut.String(county.CountyName)+"'"

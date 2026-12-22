@@ -74,7 +74,16 @@ namespace OpenPmsDental {
 				return;
 			}
 			DefL.HideDef(Defs.GetDef(DefCat.ImageCats,_defNumFrom));
-			DataValid.SetInvalid(InvalidType.Defs);
+			//Every list that named the old category; a computer that kept the old copy would write it back with the next save.
+			DataValid.SetInvalid(InvalidType.Defs,InvalidType.LetterMerge,InvalidType.ToolButsAndMounts,InvalidType.Sheets,InvalidType.HL7Defs,
+				InvalidType.Prefs,InvalidType.Programs);
+			try {
+				ClaimAttachImageCats.ReplaceFolder(_defNumFrom,_defNumInto);
+			}
+			catch(ApplicationException ex) {
+				MessageBox.Show(this,Lan.g(this,"The categories were merged. Check in Setup, Definitions, Image Categories whether the category shows when attaching images "
+					+"to a claim:")+"\r\n"+ex.Message);
+			}
 			MsgBox.Show(this,"Image Categories merged successfully.");
 			string logText=Lan.g(this,"Image Category Merge from")
 				+" "+Defs.GetName(DefCat.ImageCats,_defNumFrom)+" "+Lan.g(this,"to")+" "+Defs.GetName(DefCat.ImageCats,_defNumInto);

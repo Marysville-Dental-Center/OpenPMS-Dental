@@ -171,6 +171,7 @@ namespace OpenPmsDental {
 			}
 			catch(ApplicationException ex){
 				MessageBox.Show(ex.Message);
+				return;//Not deleted: the window stays open and the list keeps the row.
 			}
 			IsDeleted=true;
 			if(isAutoNoteRefresh) {//deleting an auto note category currently in use will uncategorize those auto notes, refresh cache
@@ -290,16 +291,8 @@ namespace OpenPmsDental {
 						MsgBox.Show(this,"Valid values are blank or 'X'");
 						return;
 					}
-					Pref pref=Prefs.GetPref(PrefName.TpUnearnedType.GetDescription());
-					if(_def.DefNum.ToString()==pref.ValueString && checkHidden.Checked) {//If the current selected Def is the default, and we're setting to hidden, set the new default to the first 'shown' Def
-						List<Def> listDefsForUnearnedType=_listDefs.FindAll(x => x.Category==DefCat.PaySplitUnearnedType);
-						List<Def> listDefsNonHiddenForUnearnedType=listDefsForUnearnedType.FindAll(x => x.IsHidden==false && x.DefNum!=_def.DefNum && x.ItemValue.ToLower().Contains("x"));
-						if(listDefsNonHiddenForUnearnedType.Count==0) {
-							listDefsNonHiddenForUnearnedType=listDefsForUnearnedType.FindAll(x => x.IsHidden==false && x.DefNum!=_def.DefNum);//Get remaining nonhidden defs.
-						}
-						pref.ValueString=listDefsNonHiddenForUnearnedType[0].DefNum.ToString();//Set the default TpUnearnedType to the first remaining nonhidden def. Must have atleast one non-hidden. 
-						Prefs.Update(pref);//update the DB entry for the TpUnearnedType
-						Prefs.UpdateValueForKey(pref);//Load the DB entry for the TpUnearnedType into cache
+					if(checkHidden.Checked && !IsNew) {
+						DefL.MoveTpUnearnedType(_def,_listDefs);
 					}
 					break;
 				case DefCat.RecallUnschedStatus:

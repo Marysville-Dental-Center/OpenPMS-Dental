@@ -86,9 +86,7 @@ namespace OpenPmsDental{
 		}
 
 		private void butAdd_Click(object sender, System.EventArgs e) {
-			Automation automation=new Automation();
-			Automations.Insert(automation);//so that we can attach conditions
-			using FormAutomationEdit formAutomationEdit=new FormAutomationEdit(automation);
+			using FormAutomationEdit formAutomationEdit=new FormAutomationEdit(new Automation());//inserted with its conditions when it is saved
 			formAutomationEdit.IsNew=true;
 			formAutomationEdit.ShowDialog();
 			if(formAutomationEdit.DialogResult!=DialogResult.OK){

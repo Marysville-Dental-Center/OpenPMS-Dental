@@ -132,7 +132,10 @@ namespace OpenPmsDental {
 		}
 
 		private void butDelete_Click(object sender,EventArgs e) {
-			List<SheetFieldDef> listSheetFieldDefs=SheetFieldDefs.GetWhere(x => x.FieldType==SheetFieldType.InputField && x.FieldValue.Contains("AutoNoteNum:"+AutoNoteCur.AutoNoteNum.ToString()));
+			List<SheetFieldDef> listSheetFieldDefs=new List<SheetFieldDef>();
+			if(!IsNew) {
+				listSheetFieldDefs=SheetFieldDefs.GetForAutoNote(AutoNoteCur.AutoNoteNum);
+			}
 			if(listSheetFieldDefs.Count>0) {
 				if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"There are sheet field definitions associated with this autonote. Delete this autonote and the associated fields?")) {
 					return;
@@ -150,6 +153,9 @@ namespace OpenPmsDental {
 			}
 			AutoNotes.Delete(AutoNoteCur.AutoNoteNum);
 			DataValid.SetInvalid(InvalidType.AutoNotes);
+			if(listSheetFieldDefs.Count>0) {
+				DataValid.SetInvalid(InvalidType.Sheets);//Otherwise a sheet filled here before the next refresh still has the deleted field.
+			}
 			DialogResult=DialogResult.OK;
 		}
 

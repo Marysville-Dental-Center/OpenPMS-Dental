@@ -662,11 +662,12 @@ namespace OpenPmsDental {
 			}
 			//Check the sheetfields to see if any need to be populated with an autonote.
 			for(int i=0;i<SheetCur.SheetFields.Count;i++) {
-				if(SheetCur.SheetFields[i].FieldValue.Contains("AutoNoteNum:")) {
-					long autoNoteNum=Convert.ToInt64(SheetCur.SheetFields[i].FieldValue.Substring(SheetCur.SheetFields[i].FieldValue.IndexOf(":")+1));
-					AutoNote autoNote=AutoNotes.GetWhere(x => x.AutoNoteNum==autoNoteNum).FirstOrDefault();
-					SheetCur.SheetFields[i].FieldValue=autoNote.MainText;
+				long autoNoteNum=AutoNotes.GetNumFromFieldValue(SheetCur.SheetFields[i].FieldValue);
+				if(autoNoteNum==0) {
+					continue;
 				}
+				AutoNote autoNote=AutoNotes.GetWhere(x => x.AutoNoteNum==autoNoteNum).FirstOrDefault();
+				SheetCur.SheetFields[i].FieldValue=autoNote==null ? "" : autoNote.MainText;//The auto note may have been deleted since the sheet was made.
 			}
 			//Some controls may be on subsequent pages if the SheetFieldDef is multipage.
 			int bottomLastField=0;

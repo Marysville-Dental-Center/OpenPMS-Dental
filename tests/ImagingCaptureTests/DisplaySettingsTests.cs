@@ -194,8 +194,11 @@ namespace ImagingCapture.Tests {
 			Assert.AreEqual("",model.CreateRawCategory("Originals 2026"));
 			CollectionAssert.AreEqual(new[] { "Originals 2026" },_listCreated);
 			Assert.AreEqual("40",model.RowRawCategory.Text,"Selected in the row.");
+			_store.HashSetPermsDenied.Add(EnumPermType.DefEdit);
+			StringAssert.Contains(model.CreateRawCategory("Another"),"no category was created","Setup > Definitions asks DefEdit, so New... does.");
 			_store.IsAuthorizedResult=false;
 			StringAssert.Contains(model.CreateRawCategory("Another"),"Setup");
+			CollectionAssert.AreEqual(new[] { "Originals 2026" },_listCreated);
 		}
 		#endregion Capture settings
 

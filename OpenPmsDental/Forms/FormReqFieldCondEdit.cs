@@ -346,89 +346,15 @@ namespace OpenPmsDental {
 				case RequiredFieldName.AdmitDate:
 				case RequiredFieldName.DischargeDate:
 				case RequiredFieldName.DateTimeDeceased:
-					if(textConditionValue1.Text=="") {
-						MsgBox.Show(this,"Please enter a condition value.");
+					//Both conditions are checked before the stored ones are replaced: a refused second value leaves them as they were.
+					List<RequiredFieldCondition> listRequiredFieldConditionsRange=RequiredFieldConditions.GetRangeConditions(RequiredField_.RequiredFieldNum,
+						requiredFieldNameSelected,textConditionValue1.Text,comboOperator1.SelectedIndex,textConditionValue2.Text,comboOperator2.SelectedIndex,
+						listRelationships.SelectedIndex,out string problem);
+					if(problem!="") {
+						MsgBox.Show(this,problem);
 						return;
 					}
-					if(comboOperator1.SelectedIndex==-1) {
-						MsgBox.Show(this,"Please select an operator from the drop down list.");
-						return;
-					}
-					//Construct the first condition
-					RequiredFieldCondition requiredFieldCondition1=new RequiredFieldCondition();
-					requiredFieldCondition1.RequiredFieldNum=RequiredField_.RequiredFieldNum;
-					requiredFieldCondition1.ConditionType=requiredFieldNameSelected;
-					int agePlaceholder;
-					DateTime datePlaceholder;
-					if(requiredFieldNameSelected==RequiredFieldName.Birthdate) {
-						try {
-							agePlaceholder=Int32.Parse(textConditionValue1.Text);
-						} 
-						catch {
-							MsgBox.Show(this,"Please enter a valid integer.");
-							return;
-						}
-					}
-					if(requiredFieldNameSelected==RequiredFieldName.AdmitDate || requiredFieldNameSelected==RequiredFieldName.DateTimeDeceased 
-						|| requiredFieldNameSelected==RequiredFieldName.DischargeDate) {
-						try {
-							datePlaceholder=DateTime.Parse(textConditionValue1.Text);
-						} 
-						catch {
-							MsgBox.Show(this,"Please enter a valid date.");
-							return;
-						}
-					}
-					requiredFieldCondition1.ConditionValue=textConditionValue1.Text;
-					requiredFieldCondition1.Operator=(ConditionOperator)(comboOperator1.SelectedIndex+2);//Plus 2 because Equals and NotEquals are not in the combo box
-					RequiredFieldConditions.DeleteAll(ListRequiredFieldConditions.Select(x => x.RequiredFieldConditionNum).ToList());					
-					if(textConditionValue2.Text=="") {
-						RequiredFieldConditions.Insert(requiredFieldCondition1);
-						break;
-					}
-					//Construct the second condition if it is not blank
-					if(comboOperator2.SelectedIndex==-1) {
-						MsgBox.Show(this,"Please select an operator from the drop down list.");
-						return;
-					}
-					if(listRelationships.SelectedIndex==-1) {
-						MsgBox.Show(this,"Please select 'And' or 'Or'.");
-						return;
-					}
-					RequiredFieldCondition requiredFieldCondition2=new RequiredFieldCondition();
-					requiredFieldCondition2.RequiredFieldNum=RequiredField_.RequiredFieldNum;
-					requiredFieldCondition2.ConditionType=requiredFieldNameSelected;
-					if(requiredFieldNameSelected==RequiredFieldName.Birthdate) {
-						try {
-							agePlaceholder=Int32.Parse(textConditionValue2.Text);
-						}
-						catch {
-							MsgBox.Show(this,"Please enter a valid integer.");
-							return;
-						}
-					}
-					if(requiredFieldNameSelected==RequiredFieldName.AdmitDate || requiredFieldNameSelected==RequiredFieldName.DateTimeDeceased 
-						|| requiredFieldNameSelected==RequiredFieldName.DischargeDate) {
-						try {
-							DateTime.Parse(textConditionValue2.Text);
-						}
-						catch {
-							MsgBox.Show(this,"Please enter a valid date.");
-							return;
-						}
-					}
-					requiredFieldCondition2.ConditionValue=textConditionValue2.Text;
-					requiredFieldCondition2.Operator=(ConditionOperator)(comboOperator2.SelectedIndex+2);//Plus 2 because Equals and NotEquals are not in the combo box
-					if(listRelationships.SelectedIndex==0) { //'And' is selected
-						requiredFieldCondition1.ConditionRelationship=LogicalOperator.And;
-						requiredFieldCondition2.ConditionRelationship=LogicalOperator.And;
-					}
-					else {//'Or' is selected
-						requiredFieldCondition1.ConditionRelationship=LogicalOperator.Or;
-						requiredFieldCondition2.ConditionRelationship=LogicalOperator.Or;
-					}
-					RequiredFieldConditions.Insert(requiredFieldCondition1);
-					RequiredFieldConditions.Insert(requiredFieldCondition2);
+					RequiredFieldConditions.Replace(ListRequiredFieldConditions.Select(x => x.RequiredFieldConditionNum).ToList(),listRequiredFieldConditionsRange);
 					break;
 				//Types that store the foreign key of the value
 				case RequiredFieldName.BillingType:

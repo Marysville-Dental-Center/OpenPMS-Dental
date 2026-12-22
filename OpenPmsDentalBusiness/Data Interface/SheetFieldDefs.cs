@@ -67,6 +67,12 @@ namespace OpenPmsDentalBusiness{
 		}
 		#endregion
 
+		///<summary>The input fields of all sheet definitions that are filled from this auto note, and from no other.</summary>
+		public static List<SheetFieldDef> GetForAutoNote(long autoNoteNum) {
+			Meth.NoCheckMiddleTierRole();
+			return GetWhere(x => x.FieldType==SheetFieldType.InputField && AutoNotes.GetNumFromFieldValue(x.FieldValue)==autoNoteNum);
+		}
+
 		///<summary>Gets all internal SheetFieldDefs from the database for a specific sheet, used in FormSheetFieldExam.</summary>
 		public static List<SheetFieldDef> GetForExamSheet(long sheetDefNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {

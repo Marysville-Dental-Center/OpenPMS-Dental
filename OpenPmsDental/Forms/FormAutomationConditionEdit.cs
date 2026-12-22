@@ -12,7 +12,10 @@ using CodeBase;
 namespace OpenPmsDental {
 	public partial class FormAutomationConditionEdit:FormODBase {
 		public bool IsNew;
+		///<summary>Changed only by Save. Nothing is written here: Edit Automation saves its conditions with the automation.</summary>
 		public AutomationCondition AutomationConditionCur;
+		///<summary>True with OK when the user deleted the condition.</summary>
+		public bool IsDeleted;
 		///<summary>The trigger currently chosen in the parent Edit Automation window, or null when unknown. The 26.1 field "procedure clinic differs
 		///from patient clinic" is listed only for the ProcedureComplete trigger (or when this condition already uses it).</summary>
 		public EnumAutomationTrigger? AutomationTriggerCur;
@@ -184,13 +187,7 @@ namespace OpenPmsDental {
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete this condition?")) {
 				return;
 			}
-			try {
-				AutomationConditions.Delete(AutomationConditionCur.AutomationConditionNum);
-			}
-			catch(Exception ex) {
-				MessageBox.Show(ex.Message);
-				return;
-			}
+			IsDeleted=true;
 			DialogResult=DialogResult.OK;
 		}
 
@@ -280,12 +277,6 @@ namespace OpenPmsDental {
 				AutomationConditionCur.Comparison=(AutoCondComparison)listComparison.SelectedIndex;
 			}
 			AutomationConditionCur.CompareField=GetFieldSelected();
-			if(IsNew) {
-				AutomationConditions.Insert(AutomationConditionCur);
-			}
-			else {
-				AutomationConditions.Update(AutomationConditionCur);
-			}
 			DialogResult=DialogResult.OK;
 		}
 

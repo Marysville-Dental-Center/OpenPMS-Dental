@@ -2302,10 +2302,7 @@ namespace OpenPmsDental {
 						formSheetFieldInput.SheetFieldDefCur=sheetFieldDef;
 						formSheetFieldInput.IsReadOnly=IsInternal;
 						formSheetFieldInput.IsEditMobile=isEditMobile;
-						if(sheetFieldDef.FieldValue.Contains("AutoNoteNum:")) {
-							string autoNoteNum=sheetFieldDef.FieldValue.Substring(sheetFieldDef.FieldValue.IndexOf(":")+1);
-							formSheetFieldInput.AutoNoteNum=Convert.ToInt64(autoNoteNum);
-						}
+						formSheetFieldInput.AutoNoteNum=AutoNotes.GetNumFromFieldValue(sheetFieldDef.FieldValue);//0 when it has no auto note
 						formSheetFieldInput.ShowDialog();
 						if(formSheetFieldInput.DialogResult!=DialogResult.OK) {
 							return;

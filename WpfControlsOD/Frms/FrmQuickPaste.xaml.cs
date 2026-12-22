@@ -23,7 +23,8 @@ namespace OpenPmsDental {
 		//<summary>This is the note that gets passed back to the calling function.</summary>
 		//public string SelectedNote;
 		///<summary>Set this property before calling this form. It will insert the value into this textbox.</summary>
-		private bool _hasChanges;
+		///<summary>The key of the next category added here, below 0 until the list is saved.</summary>
+		private long _quickPasteCatNumTemp=-1;
 		public bool IsSelectionMode;
 		///<summary></summary>
 		public EnumQuickPasteType QuickPasteType_;
@@ -37,7 +38,6 @@ namespace OpenPmsDental {
 			gridMain.CellDoubleClick+=gridMain_CellDoubleClick;
 			listCat.MouseDown+=listCat_MouseDown;
 			listCat.MouseDoubleClick+=listCat_DoubleClick;
-			FormClosing+=FrmQuickPaste_FormClosing;
 			PreviewKeyDown+=FrmQuickPaste_PreviewKeyDown;
 		}
 
@@ -97,6 +97,7 @@ namespace OpenPmsDental {
 			}
 			GridRow row;
 			_listQuickPasteNotes=_listQuickPasteNotes.OrderBy(x => x.ItemOrder).ToList();
+			SetNoteOrder();
 			for(int i=0;i<_listQuickPasteNotes.Count;i++) {
 				if(_listQuickPasteNotes[i].QuickPasteCatNum!=_listQuickPasteCats[listCat.SelectedIndex].QuickPasteCatNum) {
 					continue;
@@ -126,6 +127,13 @@ namespace OpenPmsDental {
 			
 		}
 
+		///<summary>Gives every note its position in the list as its order, which MoveNote and the sort above rely on.</summary>
+		private void SetNoteOrder() {
+			for(int i=0;i<_listQuickPasteNotes.Count;i++) {
+				_listQuickPasteNotes[i].ItemOrder=i;
+			}
+		}
+
 		private void butAddCat_Click(object sender, System.EventArgs e) {
 			QuickPasteCat quickPasteCat=new QuickPasteCat();
 			FrmQuickPasteCat frmQuickPasteCat=new FrmQuickPasteCat(quickPasteCat);
@@ -134,11 +142,8 @@ namespace OpenPmsDental {
 				return;
 			}
 			quickPasteCat=frmQuickPasteCat.QuickPasteCatCur;
-			QuickPasteCats.Insert(quickPasteCat);
-			_hasChanges=true;
-			//We are doing this so that when the sync is called in FormQuickPaste_FormClosing(...) we do not re-insert.
-			//For now the sync will still detect a change due to the item orders.
-			_listQuickPasteCatsOld.Add(quickPasteCat.Copy());
+			quickPasteCat.QuickPasteCatNum=_quickPasteCatNumTemp;//inserted when the list is saved; until then its notes carry this number
+			_quickPasteCatNumTemp--;
 			if(listCat.SelectedIndex!=-1) {
 				_listQuickPasteCats.Insert(listCat.SelectedIndex,quickPasteCat);//insert at selectedindex AND selects new category when we refill grid below.
 			}
@@ -231,11 +236,13 @@ namespace OpenPmsDental {
 			}
 			if(gridMain.GetSelectedIndex()==-1) {
 				_listQuickPasteNotes.Add(frmQuickPasteNoteEdit.QuickPasteNoteCur);
+				SetNoteOrder();
 				FillMain();
 				return;
 			}
 			int selectedIndex=_listQuickPasteNotes.IndexOf((QuickPasteNote)gridMain.ListGridRows[gridMain.GetSelectedIndex()].Tag);
 			_listQuickPasteNotes.Insert(selectedIndex,frmQuickPasteNoteEdit.QuickPasteNoteCur);//Insert the new note at the selected index.
+			SetNoteOrder();
 			FillMain();
 		}
 
@@ -311,7 +318,6 @@ namespace OpenPmsDental {
 			for(int i=0;i<listQuickPasteNotes.Count;i++) {
 				listQuickPasteNotes[i].ItemOrder=listIndices[i];//lists are 1:1
 			}
-			_hasChanges=true;
 			FillMain();
 		}
 
@@ -353,42 +359,14 @@ namespace OpenPmsDental {
 				IsDialogOK=true;
 				return;
 			}
-			//setup
-			_hasChanges|=QuickPasteCats.Sync(_listQuickPasteCats,_listQuickPasteCatsOld);
-			_hasChanges|=QuickPasteNotes.Sync(_listQuickPasteNotes,_listQuickPasteNotesOld);
-			//orders will still be fixed separately in Closing
-			IsDialogOK=true;
-		}
-
-		private void FrmQuickPaste_FormClosing(object sender,CancelEventArgs e) {
-			//the only saving that gets done here is fixing item orders.
-			//The old lists here are just for the itemorders.
-			bool fixedItemOrder=false;
-			_listQuickPasteNotesOld=_listQuickPasteNotes.Select(x=>x.Copy()).ToList();
-			_listQuickPasteCatsOld=_listQuickPasteCats.Select(x=>x.Copy()).ToList();
-			for(int i=0;i<_listQuickPasteNotes.Count;i++) {
-				if(_listQuickPasteNotes[i].ItemOrder==i) {
-					continue;
-				}
-				fixedItemOrder=true;
-				_listQuickPasteNotes[i].ItemOrder=i;
-				
-			}
-			for(int i=0;i<_listQuickPasteCats.Count;i++) {
-				if(_listQuickPasteCats[i].ItemOrder==i) {
-					continue;
-				}
-				fixedItemOrder=true;
-				_listQuickPasteCats[i].ItemOrder=i;
-			}
-			if(fixedItemOrder) {
-				_hasChanges|=QuickPasteCats.Sync(_listQuickPasteCats,_listQuickPasteCatsOld);
-				_hasChanges|=QuickPasteNotes.Sync(_listQuickPasteNotes,_listQuickPasteNotesOld);
-			}
-			if(_hasChanges) {
+			//setup. The only place anything is written: Cancel, the picker and a user without the permission change nothing.
+			if(Security.IsAuthorized(EnumPermType.AutoNoteQuickNoteEdit,true)
+				&& QuickPasteCats.SaveWithNotes(_listQuickPasteCats,_listQuickPasteCatsOld,_listQuickPasteNotes,_listQuickPasteNotesOld))
+			{
 				SecurityLogs.MakeLogEntry(EnumPermType.AutoNoteQuickNoteEdit,0,"Quick Paste Notes/Cats Changed");
 				DataValid.SetInvalid(InvalidType.QuickPaste);
 			}
+			IsDialogOK=true;
 		}
 
 	}

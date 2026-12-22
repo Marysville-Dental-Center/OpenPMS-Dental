@@ -118,8 +118,8 @@ namespace OpenPmsDentalBusiness{
 				return;//Could not find the host computer in the database, no printer settings to copy.
 			}
 			//Copy the host computer's printer settings for the client computer.
-			command="INSERT INTO printer (ComputerNum,PrintSit,PrinterName,DisplayPrompt) " +
-				$"SELECT {POut.Long(computerNum)},PrintSit,PrinterName,DisplayPrompt FROM printer WHERE ComputerNum={POut.Long(computerNumHost)}";
+			command="INSERT INTO printer (ComputerNum,PrintSit,PrinterName,DisplayPrompt,IsVirtualPrinter,FileExtension) " +
+				$"SELECT {POut.Long(computerNum)},PrintSit,PrinterName,DisplayPrompt,IsVirtualPrinter,FileExtension FROM printer WHERE ComputerNum={POut.Long(computerNumHost)}";
 			Db.NonQ(command);
 		}
 

@@ -69,6 +69,18 @@ namespace OpenPmsDentalBusiness{
 		}
 		#endregion
 
+		///<summary>The word as the custom list keeps it: no white space, punctuation or symbols but ' and -. "" when no letter or digit is left.</summary>
+		public static string CleanWord(string word) {
+			Meth.NoCheckMiddleTierRole();
+			string wordClean=System.Text.RegularExpressions.Regex.Replace(word??"",@"[\s]|[\p{P}\p{S}-['-]]","");
+			for(int i=0;i<wordClean.Length;i++) {
+				if(char.IsLetterOrDigit(wordClean[i])) {
+					return wordClean;
+				}
+			}
+			return "";
+		}
+
 		///<summary></summary>
 		public static long Insert(DictCustom dictCustom){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
