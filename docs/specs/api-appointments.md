@@ -1,6 +1,6 @@
 # M-D: appointments and schedule through the OpenPMS API (inventory and design)
 
-Status (2026-12-22): inventory and design from the code, nothing built. Each bug of section 9 is fixed once (owner, 2026-12-22: "avoid fixing bugs twice, but they do need to be fixed in the end"): in the program ([port note BUGS-APPTS](../port-notes/BUGS-APPTS.md)) or in the API, as its entry says. The API builds the fixed behaviour of all of them. The questions of section 10 are open. Line numbers are those of the reading, before the fixes.
+Status (2026-12-22): inventory and design from the code, nothing built. Each bug of section 9 is fixed once (owner, 2026-12-22: "avoid fixing bugs twice, but they do need to be fixed in the end"): in the program ([port note BUGS-APPTS](../port-notes/BUGS-APPTS.md)) or in the API, as its entry says. The API builds the fixed behaviour of all of them. The questions of section 10 are answered (owner, 2026-12-22): as recommended. Line numbers are those of the reading, before the fixes.
 
 Read on 2026-12-22 from the program's source on `main`, the specification `fdd89c4` and the service `f506c03`. Track of
 [api-migration.md](api-migration.md). Everything below was read in the code; what was not is marked "not verified".
@@ -766,6 +766,8 @@ Found while fixing:
     appointment module."
 
 ## 10. Questions for the owner
+
+**Answered (owner, 2026-12-22): as recommended**, all of them that were still open ([decision](../decisions/owner-questions.md#the-api-inventories-questions-2026-12-22)).
 
 1. **Planned appointments can be deleted by anyone who can open the Chart, with no log entry** (Chart:2785, 2924). Recommended: require Appointment Delete and log each one, as other deletes.
 2. **Double booking rules** (bug 10): recommended: test the provider the appointment gets, against the provider's whole day, not only what the view shows. Some drops allowed today would

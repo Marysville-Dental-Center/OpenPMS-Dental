@@ -1,6 +1,6 @@
 # M-B, Procedures: the inventory of its writers and the operations they need
 
-Status (2026-12-22): inventory and design from the code, nothing built. The bugs of section 9 are being fixed in the program (owner, 2026-12-22: "fix all bugs as you find them"), and the API builds the fixed behaviour. The questions of section 10 are open.
+Status (2026-12-22): inventory and design from the code, nothing built. The bugs of section 9 are being fixed in the program (owner, 2026-12-22: "fix all bugs as you find them"), and the API builds the fixed behaviour. The questions of section 10 are answered (owner, 2026-12-22): as recommended.
 
 Source: the program at `bb3c95a45`. Paths are relative to the program's repository; short names: **BLL** = `OpenPmsDentalBusiness/Data Interface/`, **MULTI** =
 `OpenPmsDentalBusiness/Db Multi Table/`, **FRM** = `OpenPmsDental/Forms/`, **MOD** = `OpenPmsDental/Main Modules/`, **LOG** = `OpenPmsDental/Logic/`. A line number without a file
@@ -908,6 +908,8 @@ API is built and tested from that line (owner, 2026-12-22: "avoid fixing bugs tw
    **Fixed:** all the fees first, then the amounts, in the plan's priority order, as the audit has it (api-treatment-plans.md, 14).
 
 ## 10. Questions for the owner
+
+**Answered (owner, 2026-12-22): as recommended**, all of them that were still open ([decision](../decisions/owner-questions.md#the-api-inventories-questions-2026-12-22)).
 
 1. **Set Complete from the Chart and from the Appointments module become the same operation.** Today only the module updates the family's aging and refreshes the billing list,
    and only it asks for Edit Appointment. Recommended: the module's way for both.

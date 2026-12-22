@@ -1,6 +1,6 @@
 # Setup lists, part 2: inventory and design for the move to the OpenPMS API (track M-A, A2)
 
-Status (2026-12-22): inventory and design from the code, nothing built. The bugs of section 9 are fixed, in the program or, where the entry says so, in the API that replaces its saving code (owner, 2026-12-22), and the API builds the fixed behaviour. The questions of section 10 are open.
+Status (2026-12-22): inventory and design from the code, nothing built. The bugs of section 9 are fixed, in the program or, where the entry says so, in the API that replaces its saving code (owner, 2026-12-22), and the API builds the fixed behaviour. The questions of section 10 are answered (owner, 2026-12-22): as recommended.
 
 Program links, HL7 setup, auto codes, procedure buttons, prescription templates, questionnaire, mount layouts, imaging devices, patient and appointment
 field definitions, message buttons, saved queries, scheduled processes, the wiki and the program's own settings (`forksetting`).
@@ -739,6 +739,8 @@ do what the entry says) or **Not a bug** (owner, 2026-12-22: "avoid fixing bugs 
 All but the parts marked **Fixed in the API** (4's and 6's leftover rows, 15, 16's signal, 17) are in the program; the API reproduces the program as it is now and adds those.
 
 ## 10. Questions for the owner
+
+**Answered (owner, 2026-12-22): as recommended**, all of them that were still open ([decision](../decisions/owner-questions.md#the-api-inventories-questions-2026-12-22)).
 
 1. **Cancel undoes everything?** In Edit Auto Code, Mount, Prescription Template, Patient Field (pick list) and HL7 Definition, inner rows are saved as you work, so Cancel keeps them. With one save, Cancel discards all
    changes since the window opened. *Recommended: yes*, and in the wiki list window (whose changes stay immediate) one history version for each change.

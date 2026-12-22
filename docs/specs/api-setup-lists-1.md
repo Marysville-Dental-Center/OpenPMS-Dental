@@ -1,6 +1,6 @@
 # Setup lists, part 1, onto the OpenPMS API (API-MIGRATE, track M-A, part A1)
 
-Status (2026-12-22): inventory and design from the code, nothing built. The bugs of section 9 are fixed, in the program or, where the entry says so, in the API that replaces its saving code (owner, 2026-12-22), and the API builds the fixed behaviour. The questions of section 10 are open.
+Status (2026-12-22): inventory and design from the code, nothing built. The bugs of section 9 are fixed, in the program or, where the entry says so, in the API that replaces its saving code (owner, 2026-12-22), and the API builds the fixed behaviour. The questions of section 10 are answered (owner, 2026-12-22): as recommended.
 
 Inventory and design, from the program's code of 2026-12-22 (`bb3c95a45`). The service reproduces the program's behaviour from this file. Nothing here is built.
 
@@ -915,6 +915,8 @@ bug**. Port note of the fixes: [BUGS-SETUP.md](../port-notes/BUGS-SETUP.md).
 All but the parts marked **Fixed in the API** (2's log line, 5, 6, 7, 10, 11) are in the program; the API reproduces the program as it is now and adds those.
 
 ## 10. Questions for the practice's owner
+
+**Answered (owner, 2026-12-22): as recommended**, all of them that were still open ([decision](../decisions/owner-questions.md#the-api-inventories-questions-2026-12-22)).
 
 1. **Three categories show a Delete button that always refuses** (Auto Deposit Account, Task Categories, Operatory Types). Recommended: allow deleting an unused one, checking
    `deposit.DepositAccountNum`, `task.Category` and `operatory.OperatoryType`.

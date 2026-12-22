@@ -1,6 +1,6 @@
 # Treatment plans onto the OpenPMS API: inventory and design (API-MIGRATE, track M-E)
 
-Status (2026-12-22): inventory and design from the code, nothing built. The bugs of section 9 are being fixed in the program (owner, 2026-12-22: "fix all bugs as you find them"), and the API builds the fixed behaviour. The questions of section 10 are open.
+Status (2026-12-22): inventory and design from the code, nothing built. The bugs of section 9 are being fixed in the program (owner, 2026-12-22: "fix all bugs as you find them"), and the API builds the fixed behaviour. The questions of section 10 are answered (owner, 2026-12-22): as recommended.
 
 Status (2026-12-22): inventory and proposed design; nothing built. Read from the program's code at `45d630055`, the specification and the service as checked out that day.
 Paths: `Business/` is `OpenPmsDentalBusiness/`, `DI/` is `OpenPmsDentalBusiness/Data Interface/`, `Forms/` is `OpenPmsDental/Forms/`, `Modules/` is `OpenPmsDental/Main Modules/`.
@@ -533,10 +533,10 @@ bugs twice, but they do need to be fixed in the end").
    nothing once the patient has signed.
 6. **Signed by the practice alone is not signed** (`Forms/FormTreatPlanEdit.cs:66`, `Modules/ControlTreat.cs:536, 1236, 1730`): such a plan can be edited, which makes its
    signature invalid, and Clear Signature does not show.
-   **Not fixed: waits for question 2 of section 10.** It stays in the windows after the move, so it is fixed in the program when the owner has answered.
+   **Decided** (question 2 of section 10): locked like one the patient signed. It stays in the windows after the move, so it is changed in the program.
 7. **The note of a saved plan needs no permission** (`Modules/ControlTreat.cs:2962`): the module's note box writes an unsigned saved plan without `TreatPlanEdit`, its date limit
    or a log line; the edit window needs all three.
-   **Not fixed: waits for question 2 of section 10**, as 6.
+   **Decided** (question 2 of section 10): the note needs `TreatPlanEdit`. Changed in the program, as 6.
 8. **Update Fees does more than it asks** (`Modules/ControlTreat.cs:2169, 2195`): the question names this treatment plan; the loop takes every planned procedure of the patient.
    **Fixed**: the question's words: "Update the fees and insurance estimates of all this patient's treatment planned procedures, on every current treatment plan, to the current
    fees?" It does what it did.
@@ -577,9 +577,11 @@ bugs twice, but they do need to be fixed in the end").
 In the service: `signTreatPlan` signs a declined plan; a plan signed again keeps the old PDF; the line-end forms are missing; ties are rounded to even; "Estimated as of" for past
 appointments (5.3, 5.4).
 
-6 and 7 wait for question 2; 9 and 18 are the API's; the others are fixed.
+6 and 7 are decided (question 2); 9 and 18 are the API's; the others are fixed.
 
 ## 10. Questions for the owner
+
+**Answered (owner, 2026-12-22): as recommended**, all of them that were still open ([decision](../decisions/owner-questions.md#the-api-inventories-questions-2026-12-22)).
 
 1. **When a patient signs one option at the desk (Sign TP), should the other options be declined and its plan become the Active one, as on the tablet and the website?** Today
    only those do it, so the website goes on offering the options the patient did not choose at the desk. Recommended: yes, one rule for the patient's signature wherever it is

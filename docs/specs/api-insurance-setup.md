@@ -918,6 +918,8 @@ Found while fixing these:
 
 ## 10. Questions for the owner
 
+**Answered (owner, 2026-12-22): as recommended**, all of them that were still open ([decision](../decisions/owner-questions.md#the-api-inventories-questions-2026-12-22)).
+
 1. **"Create new plan if needed" with only the benefits changed** on a plan others share (bug 1): should it give this patient's coverage its own copy, as the button says?
    **Answered yes** (2026-12-22): the owner was shown exactly this case in the list of bugs to fix. Built in the program, S2.
 2. **Names in the two logs**: the coverage log stores the old and new subscriber's names, and the deleted subscriber's name is in the security log. Recommended: store the

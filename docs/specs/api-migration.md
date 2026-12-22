@@ -125,4 +125,4 @@ None of these stops the designs. Each track's design adds its own.
 1. **When the API is away.** As areas move, more of the program waits for the API; at the end all of it does. The rule stays that a moved area is unavailable, not written directly.
    Two places may need more: X-rays being captured (kept on the computer and filed when it is back, as M-H will design) and the day's schedule (readable from the last copy?).
 2. **User Query**, before reads move.
-3. **Signatures sealed by the API** as M-B, M-E, M-H and M-J move (roadmap, "Remove security by obscurity", item 7): recommended, not decided.
+3. **Signatures sealed by the API** as M-B, M-E, M-H and M-J move (roadmap, "Remove security by obscurity", item 7): decided (owner, 2026-12-22): yes.

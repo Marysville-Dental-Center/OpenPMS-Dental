@@ -3612,3 +3612,22 @@ name, age, status, phone number". Asked as cards ([design](../specs/patient-sele
 Taken without asking (routine, said in the answer): a second click reverses the order; the order stays while the window is open; age is
 sorted by birth date, youngest first, with no birth date last; status by its name as shown; no phone number last. Two bugs in the search's
 paging found on the way were fixed (CLAUDE.md, "Fix bugs as you find them").
+
+## The API inventories' questions (2026-12-22)
+
+The questions of section 10 of the seven inventories (setup lists 1 and 2, procedures, patients, appointments, treatment plans, insurance setup) were put to the owner as one list with a
+recommendation each, the technical ones by reference to the documents. The owner: "go with your suggestions for those choices". So:
+
+- **Permissions:** Patient Edit for moving family members, the guarantor, super families and clones; Appointment Delete for deleting a planned appointment in the Chart; Setup for Scheduled Processes; Insurance
+  Plan Edit for hiding unused plans and importing an 834 file (dropping coverage stays open); Referral Add for changing a patient's referral; high security for X-Charge's Auth Key; a user restricted to clinics
+  does not see Headquarters in XDR setup. The first two are logged.
+- **Appointments:** double booking is checked for the provider the appointment gets, over that provider's whole day; an arrival set from the Confirmation List or by the patient at the kiosk stamps the time and
+  makes the visit's group note, as in the schedule.
+- **Treatment plans:** a signature at the desk declines the other options and makes its plan Active, as on the tablet and the website; a plan only the practice signed is locked like one the patient signed; a saved
+  plan's note needs Treatment Plan Edit; a signed plan is not deleted until its signature is cleared; changes of active and inactive plans are logged.
+- **Patients:** one who has images or eForms cannot be deleted, and pending insurance goes with a deleted patient; Edit Patient's log lines keep the old and new names, which are the record of the change.
+- **Procedures:** Set Complete in the Chart works as in the Appointments module; signatures are sealed by the API, with the present key and format kept for older ones.
+- **From other systems:** an HL7 message with an e-mail address of another patient is taken without the address; an 834 file that contradicts the patient's plan is reported to staff and makes no plan.
+- The smaller ones as each section 10 recommends.
+
+One question had no recommendation: a patient whose primary plan is a PPO never has a prepayment taken for a missed visit, also when prepayments are non-refundable. The owner did not change it, so it stays as it is.

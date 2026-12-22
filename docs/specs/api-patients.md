@@ -1,6 +1,6 @@
 # Patients and family onto the OpenPMS API (M-C): inventory and design
 
-Status (2026-12-22): inventory and design from the code, nothing built. The bugs of section 9 are being fixed in the program (owner, 2026-12-22: "fix all bugs as you find them"), and the API builds the fixed behaviour. The questions of section 10 are open.
+Status (2026-12-22): inventory and design from the code, nothing built. The bugs of section 9 are being fixed in the program (owner, 2026-12-22: "fix all bugs as you find them"), and the API builds the fixed behaviour. The questions of section 10 are answered (owner, 2026-12-22): as recommended.
 
 Read against the program at `bb3c95a45`, the specification's `tools/catalog` and the service's `crates/api/src/routes/core/patients.rs`, `setup.rs`, `commoptouts.rs`. Paths:
 `DI/` is `OpenPmsDentalBusiness/Data Interface/`, `F/` is `OpenPmsDental/Forms/`, `MM/` is `OpenPmsDental/Main Modules/`, `Frm/` is `WpfControlsOD/Frms/`, `B/` is
@@ -819,6 +819,8 @@ Found while fixing:
 In the service: 5.2 rows 2, 5, 6 and 12, and `createRefAttach`'s text for a custom referral.
 
 ## 10. Questions for the owner
+
+**Answered (owner, 2026-12-22): as recommended**, all of them that were still open ([decision](../decisions/owner-questions.md#the-api-inventories-questions-2026-12-22)).
 
 1. **Who may add a patient, a patient field value or an employer?** The program lets anyone who may edit patients (or, for the last two, anyone) do it. The specification asks for
    three permissions no administrator can see. Recommended: as the program, and the CRM's new chart the same (`PatientEdit`).
