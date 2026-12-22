@@ -73,7 +73,7 @@ namespace SpeechReaderTests {
 				return;
 			}
 			if(phrase.StartsWith("plus ",StringComparison.Ordinal)) {
-				Exam examPlus=new Exam(options:new PerioReaderOptions { IsWholeSideRequired=false });
+				Exam examPlus=new Exam();
 				examPlus.Do("gingival margin",phrase);
 				Assert.AreEqual(100+GetNumber(phrase.Substring(5))!.Value,examPlus.Mouth.Values.Single().Value);
 				return;
@@ -81,14 +81,22 @@ namespace SpeechReaderTests {
 			CheckOther(phrase,action);
 		}
 
-		///<summary>One, two or three numbers. Any count is entered as before when the practice wants that; three always are.</summary>
+		///<summary>One, two or three numbers, entered from the current cell on. "Ten" and above, alone at the start of a side, may be a tooth, and are entered where one
+		///place is left. One or two are refused when the practice wants whole sides.</summary>
 		private static void CheckNumbers(string phrase,List<int> listNumbers) {
-			Exam exam=new Exam(options:new PerioReaderOptions { IsWholeSideRequired=false });
-			exam.Do("tooth 3 facial",phrase);
-			List<PerioSite> listPerioSites=exam.Mouth.GetPath(PerioSequenceType.Probing).FindAll(x => x.Tooth==3 && x.IsFacial).Take(listNumbers.Count).ToList();
+			Exam exam=new Exam();
+			exam.Do("tooth 3 facial");
+			List<PerioSite> listPerioSites=exam.Mouth.GetPath(PerioSequenceType.Probing).FindAll(x => x.Tooth==3 && x.IsFacial);
+			if(listNumbers[0]>9) {
+				Assert.AreEqual(PerioNotReadReason.Ambiguous,exam.Say(phrase).Reason);
+				exam.Click(3,PerioSurf.MB);
+				listPerioSites.RemoveRange(0,2);
+			}
+			exam.Do(phrase);
+			listPerioSites=listPerioSites.Take(listNumbers.Count).ToList();
 			CollectionAssert.AreEqual(listNumbers,listPerioSites.Select(x => exam.Mouth.Values[x]).ToList());
 			Assert.AreEqual(listNumbers.Count,exam.Mouth.Values.Count);
-			Exam examWhole=new Exam();
+			Exam examWhole=new Exam(options:new PerioReaderOptions { IsWholeSideRequired=true });
 			examWhole.Do("tooth 3 facial");
 			PerioReading perioReading=examWhole.Say(phrase);
 			Assert.AreEqual(listNumbers.Count==3,perioReading.IsRead);

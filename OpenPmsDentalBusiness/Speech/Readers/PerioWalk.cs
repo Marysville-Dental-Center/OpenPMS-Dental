@@ -4,6 +4,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 
 namespace OpenPmsDentalBusiness.Speech.Readers {
@@ -12,6 +13,7 @@ namespace OpenPmsDentalBusiness.Speech.Readers {
 		private const int MAX_READINGS=15;
 		private const int MAX_VALUE=19;
 		private static readonly PerioSurf[] _arraySurfs={ PerioSurf.MB,PerioSurf.B,PerioSurf.DB,PerioSurf.ML,PerioSurf.L,PerioSurf.DL };
+		private readonly ToothNumberingNomenclature _numbering;
 		private readonly PerioReaderOptions _options;
 		private readonly PerioReader.State _state;
 		private readonly string _text;
@@ -24,6 +26,7 @@ namespace OpenPmsDentalBusiness.Speech.Readers {
 		///<summary>True when the readings of ListLast are of this phrase.</summary>
 		private bool _isLastOfPhrase;
 		private string _words="";
+		private PerioItem? _itemBefore;
 
 		public IPerioPath Path { get; }
 		public PerioSite? PositionBefore { get; }
@@ -33,6 +36,10 @@ namespace OpenPmsDentalBusiness.Speech.Readers {
 		public List<int> ListNumbersHeard { get; private set; }=new List<int>();
 		public IReadOnlyList<PerioReadingAt>? ListRepeated { get; private set; }
 		public bool IsPauseSaid { get; private set; }
+		///<summary>For PastEndOfSide.</summary>
+		public int CountSitesLeft { get; private set; }
+		public List<PerioSite> ListSitesToCheck { get; }=new List<PerioSite>();
+		public int? MaybeTooth { get; private set; }
 		///<summary>How far the words made sense, to choose the reason that is told when no way of reading the phrase holds.</summary>
 		public int CountTokensRead { get; private set; }
 		///<summary>What the cells would hold after the phrase, for those it changes.</summary>
@@ -49,10 +56,11 @@ namespace OpenPmsDentalBusiness.Speech.Readers {
 		///<summary>True when "undo" takes this phrase back: any but the commands, also one that found everything as it asked for.</summary>
 		public bool IsChanged { get; private set; }
 
-		public PerioWalk(IPerioPath perioPath,PerioSite? position,PerioReaderOptions options,PerioReader.State state,string text,List<SpokenToken> listTokens,
+		public PerioWalk(IPerioPath perioPath,PerioSite? position,ToothNumberingNomenclature numbering,PerioReaderOptions options,PerioReader.State state,string text,List<SpokenToken> listTokens,
 			bool isJoined)
 		{
 			Path=perioPath;
+			_numbering=numbering;
 			_options=options;
 			_state=state.Copy();
 			_text=text;
@@ -73,6 +81,7 @@ namespace OpenPmsDentalBusiness.Speech.Readers {
 					return;
 				}
 				CountTokensRead=listItems[i].End;
+				_itemBefore=listItems[i];
 				IsChanged|=listItems[i].Kind!=PerioItemKind.Repeat && listItems[i].Kind!=PerioItemKind.Stop && listItems[i].Kind!=PerioItemKind.StopListening
 					&& !(listItems[i].Kind==PerioItemKind.Go && listItems[i].Word=="triplets");
 			}
@@ -109,6 +118,7 @@ namespace OpenPmsDentalBusiness.Speech.Readers {
 					ListActions.Add(PerioAction.CreateCommand(PerioCommand.Repeat,_words));
 					return PerioNotReadReason.None;
 				case PerioItemKind.Stop:
+					TellOpenSide(null);
 					ListActions.Add(PerioAction.CreateCommand(PerioCommand.Stop,_words));
 					return PerioNotReadReason.None;
 				case PerioItemKind.StopListening:
@@ -201,7 +211,18 @@ namespace OpenPmsDentalBusiness.Speech.Readers {
 			_state.HashSetRowSites.Clear();
 			_state.IsSubjectUnclear=false;
 			_state.IsToothDoubted=false;
+			_state.ListParts.Clear();
+			_state.IsSideOpen=false;
+			_state.IsSiteNamed=false;
 			_isLastOfPhrase=false;
+		}
+
+		///<summary>The operator goes elsewhere, or stops, with a place left on a side they began: a number may have been missed there. Not told of the side they go to,
+		///which they say again.</summary>
+		private void TellOpenSide(PerioSite? perioSiteTo) {
+			if(_state.IsSideOpen) {
+				ListSitesToCheck.AddRange(_state.ListParts.Where(x => perioSiteTo==null || !x.IsSameSide(perioSiteTo.Value)));
+			}
 		}
 
 		///<summary>Goes by the chart's own path to a site of another tooth, or in it.</summary>
@@ -270,7 +291,9 @@ namespace OpenPmsDentalBusiness.Speech.Readers {
 				}
 				perioSite=new PerioSite(tooth,GetSurf(isFacial,item.ListPlaces.Contains(PerioPlace.Mesial) ? PerioPlace.Mesial : PerioPlace.Distal));
 			}
+			TellOpenSide(perioSite);
 			Go(perioSite.Value);
+			_state.IsSiteNamed=item.ListPlaces.Contains(PerioPlace.Mesial) || item.ListPlaces.Contains(PerioPlace.Distal);
 			_state.HashSetNamed.Add(tooth);
 			_state.Trust=isSideKnown ? PerioTrust.Known : PerioTrust.SideUnknown;
 			_state.IsSideChangedByRow=false;
@@ -295,6 +318,9 @@ namespace OpenPmsDentalBusiness.Speech.Readers {
 				//The tooth just read, or the one the chart has gone on to? Said in one breath with the readings it is the former.
 				if(!_isLastOfPhrase || _isJoined) {
 					return PerioNotReadReason.WhichTooth;
+				}
+				if(_state.IsSideOpen || GetSitesLeft(_state.ListLast[_state.ListLast.Count-1].Site).Count>1) {
+					return PerioNotReadReason.CountOfReadings;//"three two lingual": a number was missed, or "3 facial" is no reading
 				}
 				tooth=_state.ListLast[_state.ListLast.Count-1].Site.Tooth;
 			}
@@ -401,6 +427,7 @@ namespace OpenPmsDentalBusiness.Speech.Readers {
 				}
 				perioSite=perioSiteEmpty.Value;
 				_state.IsSideChangedByRow=false;
+				TellOpenSide(perioSite);
 			}
 			else if(word=="left" || word=="right") {
 				int countCells=Path.IsThreeAtATime ? 3 : 1;//the keys go three cells at a time with Triplets
@@ -433,6 +460,7 @@ namespace OpenPmsDentalBusiness.Speech.Readers {
 
 		private PerioNotReadReason DoBackspace() {
 			int countCells=Path.IsThreeAtATime ? 3 : 1;
+			List<PerioSite> listParts=_state.ListParts.ToList();
 			for(int i=0;i<countCells;i++) {
 				PerioSite perioSite=Position!.Value;
 				if(!_state.IsAtEnd) {//at the end the chart stays on the last reading, which is then the one to take out
@@ -444,7 +472,10 @@ namespace OpenPmsDentalBusiness.Speech.Readers {
 				}
 				Clear(perioSite);
 				GoOn(perioSite);
+				listParts.Remove(perioSite);
 			}
+			_state.ListParts=listParts;
+			_state.IsSideOpen=listParts.Count>0;
 			return PerioNotReadReason.None;
 		}
 
@@ -546,12 +577,31 @@ namespace OpenPmsDentalBusiness.Speech.Readers {
 				}
 				listValues=new List<int> { listValues[0],listValues[0],listValues[0] };
 			}
-			else if(_options.IsWholeSideRequired) {
-				bool isCountRight=listValues.Count==countLeft || (countLeft==3 && listValues.Count%3==0);
-				if(!isCountRight || (isMobility && listValues.Count!=1)) {
+			else if(isMobility) {
+				if(listValues.Count!=1) {
 					return PerioNotReadReason.CountOfReadings;
 				}
 			}
+			else if(!IsCountRight(listValues.Count,countLeft)) {
+				if(countLeft<3 && listValues.Count>countLeft && !_options.IsWholeSideRequired) {
+					CountSitesLeft=countLeft;
+					return PerioNotReadReason.PastEndOfSide;
+				}
+				return PerioNotReadReason.CountOfReadings;
+			}
+			if(!isMobility && IsAnotherMeaning(item,listValues.Count,countLeft)) {
+				return PerioNotReadReason.Ambiguous;
+			}
+			SetMaybeTooth(item,perioSite,countLeft);
+			bool isPart=!isMobility && !(countLeft==3 && listValues.Count%3==0);
+			if(!isPart) {
+				_state.ListParts.Clear();
+			}
+			else if(!_state.IsSiteNamed) {
+				_state.ListParts.AddRange(GetSitesLeft(perioSite).Take(listValues.Count));
+			}
+			_state.IsSideOpen=isPart && listValues.Count<countLeft && _state.ListParts.Count>0;
+			_state.IsSiteNamed=_state.IsSiteNamed && listValues.Count<countLeft;
 			_state.ListLast.Clear();
 			_state.HashSetRowSites.Clear();
 			_state.IsSubjectUnclear=false;
@@ -579,6 +629,69 @@ namespace OpenPmsDentalBusiness.Speech.Readers {
 			_isLastOfPhrase=true;
 			_state.ListRepeat=_state.ListLast.ToList();
 			return PerioNotReadReason.None;
+		}
+
+		///<summary>As many as the side has sites left, or fewer unless whole sides are required; from its first site also whole sides. Never past the end of a side
+		///begun with fewer: then a number was missed.</summary>
+		private bool IsCountRight(int count,int countLeft) {
+			return count==countLeft || (count<countLeft && !_options.IsWholeSideRequired) || (countLeft==3 && count%3==0);
+		}
+
+		///<summary>Fewer readings than three say little by themselves, so everything else they may be is looked for.</summary>
+		private bool IsAnotherMeaning(PerioItem item,int count,int countLeft) {
+			PerioItemKind? kindBefore=_itemBefore?.Kind;
+			if(item.ListNumbers.Count(x => x.Text!="plus")==1 && (kindBefore==PerioItemKind.Skip || kindBefore==PerioItemKind.NextTooth)) {
+				if(ListNumbersHeard.Count<3) {
+					return true;//"skip four", "next tooth 14"
+				}
+			}
+			if(Path.IsThreeAtATime) {
+				return false;
+			}
+			if(count<3) {
+				bool isPlaceBefore=kindBefore==null || kindBefore==PerioItemKind.Side || kindBefore==PerioItemKind.Row
+					|| (kindBefore==PerioItemKind.Tooth && _itemBefore!.ListPlaces.Count>0) || (kindBefore==PerioItemKind.Flag && _isLastOfPhrase);
+				if(!isPlaceBefore) {
+					return true;//"tooth twenty one two three": 21 and 2 3, or 20 and 1 2 3. "Tooth 21 facial 2 3" is clear
+				}
+			}
+			SpokenToken tokenFirst=item.ListNumbers[0];
+			if(item.ListNumbers.Count==1 && tokenFirst.Text.Length==2 && countLeft==3 && SpokenDental.IsToothOfTwoDigits(tokenFirst.Text,_numbering)) {
+				return true;//"fourteen", "32": more likely the tooth than how a side begins
+			}
+			//"12 3" is twelve and three, or one, two and three. "10" is ten: nobody reads a zero after a one.
+			int countTeens=item.ListNumbers.Count(x => x.IsDigits && x.Text.Length==2 && x.Text[0]=='1' && x.Text!="10");
+			for(int i=1;i<=countTeens;i++) {
+				if(IsCountRight(count+i,countLeft)) {
+					return true;
+				}
+			}
+			return false;
+		}
+
+		///<summary>"Tooth fourteen" is written "214" at times, and "tooth three" as "2 3". Refusing them would refuse ordinary readings, so the window only highlights
+		///them, and only those that are seldom readings: a last digit that is 0 or at least three away from the one before it, or two numbers alone.</summary>
+		private void SetMaybeTooth(PerioItem item,PerioSite perioSite,int countLeft) {
+			if(item.First!=0 || countLeft!=3 || Path.IsThreeAtATime || perioSite.Row!=PerioSequenceType.Probing || ListNumbersHeard[0]!=2 || ListNumbersHeard.Any(x => x>9)) {
+				return;
+			}
+			string label="";
+			if(ListNumbersHeard.Count==2 && _numbering==ToothNumberingNomenclature.Universal) {
+				label=ListNumbersHeard[1].ToString(CultureInfo.InvariantCulture);
+			}
+			else if(ListNumbersHeard.Count%3==0 && (ListNumbersHeard[2]==0 || Math.Abs(ListNumbersHeard[2]-ListNumbersHeard[1])>=3)) {
+				label=(ListNumbersHeard[1]*10+ListNumbersHeard[2]).ToString(CultureInfo.InvariantCulture);
+				if(!SpokenDental.IsToothOfTwoDigits(label,_numbering)) {
+					return;
+				}
+			}
+			if(label=="" || label=="0") {
+				return;
+			}
+			int tooth=Tooth.ToInt(Tooth.Parse(label,_numbering));
+			if(tooth!=perioSite.Tooth && !IsSkipped(tooth)) {
+				MaybeTooth=tooth;
+			}
 		}
 
 		///<summary>False when this phrase has already entered a value there.</summary>

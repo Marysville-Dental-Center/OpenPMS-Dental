@@ -53,10 +53,27 @@ namespace OpenPmsDentalBusiness.Speech.Readers {
 		///<summary>The operator clicked a cell, moved with the keys, typed a value, or started the mode with a cell selected: the chart's position is theirs, and
 		///readings go there. atSample is PhraseCutter.SamplesTaken at that moment (add a block, for what the microphone has not given yet; 0 before anything was
 		///recorded): a phrase begun before it belongs to the place before, and is not entered.</summary>
-		public void PositionSet(long atSample) {
+		///<returns>What PerioReading.SitesToCheck gives, of the place that was left: empty unless its last side was left with a place empty.</returns>
+		public IReadOnlyList<PerioSite> PositionSet(long atSample) {
+			IReadOnlyList<PerioSite> listPerioSitesToCheck=GetSitesOfOpenSide();
 			_state=_state.CreateNew(PerioTrust.Known);
+			_state.ListParts.Clear();
+			_state.IsSideOpen=false;
 			_isExpectedKnown=false;
 			_sampleMoved=atSample;
+			return listPerioSitesToCheck;
+		}
+
+		///<summary>True while the operator is to be asked whether the teeth marked skipped are right (PerioReading.IsSkipConfirmationWanted).</summary>
+		public bool IsSkipConfirmationWanted {
+			get {
+				return _state.IsSkipDoubted || _state.HashSetSkipsDoubted.Count>0;
+			}
+		}
+
+		///<summary>The teeth (1 to 32) the chart skips, for that question.</summary>
+		public static List<int> GetSkippedTeeth(IPerioPath perioPath) {
+			return Enumerable.Range(1,32).Where(x => perioPath.IsSkipped(x)).ToList();
 		}
 
 		///<summary>The operator has seen which teeth are skipped, after a phrase was lost, and it is right: the chart goes on by itself again
@@ -84,7 +101,7 @@ namespace OpenPmsDentalBusiness.Speech.Readers {
 			if(!IsPaused && phraseHeard.Phrase.SpeechStart<_sampleMoved) {
 				string words=(phraseHeard.Text??"").Trim();
 				PerioCommand command=PerioGrammar.GetWholeCommand(SpokenDental.Tokenize(words));
-				if(command!=PerioCommand.Stop && command!=PerioCommand.StopListening) {
+				if(command!=PerioCommand.Stop && command!=PerioCommand.StopListening && command!=PerioCommand.ConfirmSkippedTeeth) {
 					//The position stands, but what was said is not on the chart: "undo" may mean it, and it may have been "skip".
 					_state=_state.Copy();
 					_listEntries.Clear();
@@ -174,13 +191,25 @@ namespace OpenPmsDentalBusiness.Speech.Readers {
 					DropTrust(isSkipPossible:false);
 					return CreateNotRead(reason,words);
 				}
-				return Refuse(reason,words,walkFailed.ListNumbersHeard);
+				PerioReading perioReading=Refuse(reason,words,walkFailed.ListNumbersHeard);
+				if(reason==PerioNotReadReason.PastEndOfSide) {
+					perioReading.SitesLeft=walkFailed.CountSitesLeft;
+					perioReading.SitesToCheck=_state.ListParts.ToArray();
+					_state.ListParts.Clear();//told
+					_state.IsSideOpen=false;
+				}
+				return perioReading;
 			}
 			return Accept(walkRead,isJoined);
 		}
 		#endregion Public methods
 
 		#region Private methods
+		///<summary>What to look at when the operator leaves a side with a place empty (PerioReading.SitesToCheck).</summary>
+		private IReadOnlyList<PerioSite> GetSitesOfOpenSide() {
+			return _state.IsSideOpen ? _state.ListParts.ToArray() : Array.Empty<PerioSite>();
+		}
+
 		///<summary>Tries every way of reading a phrase. Gives one that can be entered, or null and the one that got furthest; ambiguous when there are several that do
 		///not come to the same.</summary>
 		private PerioWalk? Walk(List<List<PerioItem>> listParses,IPerioPath perioPath,PerioSite? position,State state,string words,List<SpokenToken> listTokens,
@@ -191,7 +220,7 @@ namespace OpenPmsDentalBusiness.Speech.Readers {
 			isAmbiguous=false;
 			bool isToothUnclear=false;
 			for(int i=0;i<listParses.Count;i++) {
-				PerioWalk walk=new PerioWalk(perioPath,position,_options,state,words,listTokens,isJoined);
+				PerioWalk walk=new PerioWalk(perioPath,position,_numbering,_options,state,words,listTokens,isJoined);
 				walk.Do(listParses[i]);
 				if(walk.Reason!=PerioNotReadReason.None) {
 					isToothUnclear|=walk.Reason==PerioNotReadReason.WhichTooth;
@@ -231,12 +260,15 @@ namespace OpenPmsDentalBusiness.Speech.Readers {
 			if(walk.IsPauseSaid) {
 				IsPaused=true;
 			}
-			return new PerioReading(walk.ListActions,PerioNotReadReason.None,walk.Position,Trust,_state.IsAtEnd,listRepeated:walk.ListRepeated);
+			return new PerioReading(walk.ListActions,PerioNotReadReason.None,walk.Position,Trust,_state.IsAtEnd,listRepeated:walk.ListRepeated) {
+				SitesToCheck=walk.ListSitesToCheck.ToArray(),MaybeTooth=walk.MaybeTooth,IsSkipConfirmationWanted=IsSkipConfirmationWanted
+			};
 		}
 
 		///<summary>The position is not known any more, and what was lost cannot be taken back. isSkipPossible: it may have been "skip", or the "undo" of one.</summary>
 		private void DropTrust(bool isSkipPossible) {
 			_state=_state.CreateNew(PerioTrust.None);
+			_state.IsSideOpen=_state.ListParts.Count>0;//how the side came out cannot be seen any more, so what was entered in parts is to be looked at
 			_listEntries.Clear();
 			if(isSkipPossible) {
 				DoubtSkips();
@@ -259,7 +291,9 @@ namespace OpenPmsDentalBusiness.Speech.Readers {
 		}
 
 		private PerioReading CreateNotRead(PerioNotReadReason reason,string words,IReadOnlyList<int>? listNumbersHeard=null) {
-			return new PerioReading(new[] { PerioAction.CreateNotRead(words) },reason,null,Trust,_state.IsAtEnd,listNumbersHeard);
+			return new PerioReading(new[] { PerioAction.CreateNotRead(words) },reason,null,Trust,_state.IsAtEnd,listNumbersHeard) {
+				IsSkipConfirmationWanted=IsSkipConfirmationWanted
+			};
 		}
 
 		///<summary>The commands that are a whole phrase and touch neither the readings nor the position. They need no trusted position and give none.</summary>
@@ -275,12 +309,19 @@ namespace OpenPmsDentalBusiness.Speech.Readers {
 				case PerioCommand.TripletsOff:
 					_listEntries.Clear();//"undo" would take back the phrase before it
 					break;
+				case PerioCommand.ConfirmSkippedTeeth:
+					SkippedTeethConfirmed();
+					break;
 				case PerioCommand.CreateExam:
 				case PerioCommand.CopyPreviousExam:
 					Reset();
 					break;
 			}
-			return new PerioReading(new[] { PerioAction.CreateCommand(command,words) },PerioNotReadReason.None,null,Trust,_state.IsAtEnd);
+			bool isEnd=command==PerioCommand.Stop || command==PerioCommand.StopListening;
+			return new PerioReading(new[] { PerioAction.CreateCommand(command,words) },PerioNotReadReason.None,null,Trust,_state.IsAtEnd) {
+				SitesToCheck=isEnd ? GetSitesOfOpenSide() : Array.Empty<PerioSite>(),
+				IsSkipConfirmationWanted=IsSkipConfirmationWanted
+			};
 		}
 
 		///<summary>Takes back everything the last phrase did, and goes back to where it was said.</summary>
@@ -305,7 +346,9 @@ namespace OpenPmsDentalBusiness.Speech.Readers {
 			listActions.AddRange(entry.GetActionsBack(words));
 			_state=entry.StateBefore;
 			_siteExpected=entry.PositionBefore;
-			return new PerioReading(listActions,PerioNotReadReason.None,entry.PositionBefore,Trust,_state.IsAtEnd);
+			return new PerioReading(listActions,PerioNotReadReason.None,entry.PositionBefore,Trust,_state.IsAtEnd) {
+				IsSkipConfirmationWanted=IsSkipConfirmationWanted
+			};
 		}
 		#endregion Private methods
 
@@ -336,7 +379,14 @@ namespace OpenPmsDentalBusiness.Speech.Readers {
 			///<summary>Of those, the ones whose "undo" may have been lost.</summary>
 			public HashSet<int> HashSetSkipsDoubted=new HashSet<int>();
 
-			///<summary>A new position: only what holds for the whole exam is kept.</summary>
+			///<summary>The sites of phrases of fewer than three readings, since the last that came out even: if one of them had a number missed, all after it are one
+			///place off.</summary>
+			public List<PerioSite> ListParts=new List<PerioSite>();
+			///<summary>The side of the last of them has a place left, unless the operator named the site: then one reading is what they wanted.</summary>
+			public bool IsSideOpen;
+			public bool IsSiteNamed;
+
+			///<summary>A new position: only what holds for the whole exam is kept, and what is still to be told of the place before.</summary>
 			public State CreateNew(PerioTrust perioTrust) {
 				State state=Copy();
 				state.Trust=perioTrust;
@@ -346,6 +396,7 @@ namespace OpenPmsDentalBusiness.Speech.Readers {
 				state.IsSubjectUnclear=false;
 				state.IsSideChangedByRow=false;
 				state.IsToothDoubted=false;
+				state.IsSiteNamed=false;
 				return state;
 			}
 
@@ -354,6 +405,7 @@ namespace OpenPmsDentalBusiness.Speech.Readers {
 				state.ListLast=new List<PerioReadingAt>(ListLast);
 				state.HashSetRowSites=new HashSet<PerioSite>(HashSetRowSites);
 				state.ListRepeat=new List<PerioReadingAt>(ListRepeat);
+				state.ListParts=new List<PerioSite>(ListParts);
 				state.HashSetNamed=new HashSet<int>(HashSetNamed);
 				state.HashSetRead=new HashSet<int>(HashSetRead);
 				state.HashSetSkippedByVoice=new HashSet<int>(HashSetSkippedByVoice);

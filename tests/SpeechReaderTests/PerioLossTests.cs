@@ -1,6 +1,8 @@
 // The rule that matters most (SCRIBE-5; docs/specs/scribe-structured-entry.md, section 3): no loss at any point of an exam puts a reading on another tooth.
-// Whole exams are dictated by someone who never notices a loss and goes on as if everything had been heard. For every phrase, and every pair of phrases, lost
-// or misheard, whatever a phrase enters must be exactly what that phrase was said for. What each phrase is for comes from the generator, not from the reader.
+// Whole exams are dictated by someone who never notices a loss and goes on as if everything had been heard, some of them with one or two readings alone now
+// and then. For every phrase, and every pair of phrases, lost or misheard, whatever a phrase enters must be exactly what that phrase was said for. For a
+// number dropped from a phrase it must be on the side it was said for; the one case where it is not is counted, and must be told (ANumberDroppedAnywhere).
+// What each phrase is for comes from the generator, not from the reader.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -22,8 +24,8 @@ namespace SpeechReaderTests {
 			///<summary>For "undo": the phrase it takes back.</summary>
 			public Utterance? Undone;
 			public bool IsJoined;
-			///<summary>The words of readings, to drop one of them.</summary>
-			public readonly List<string> Numbers=new List<string>();
+			///<summary>Which words of Text are readings, to drop one of them.</summary>
+			public readonly List<int> IndexesNumbers=new List<int>();
 		}
 
 		private class Script {
@@ -31,9 +33,12 @@ namespace SpeechReaderTests {
 			public bool IsFacialsFirst;
 			public int[] Missing=Array.Empty<int>();
 			public ToothNumberingNomenclature Numbering;
+			///<summary>A side is now and then said in two or three phrases.</summary>
+			public bool IsInParts;
+			public bool IsWholeSideRequired;
 
 			public Exam CreateExam() {
-				return new Exam(new Mouth(IsFacialsFirst,Missing),Numbering);
+				return new Exam(new Mouth(IsFacialsFirst,Missing),Numbering,new PerioReaderOptions { IsWholeSideRequired=IsWholeSideRequired });
 			}
 		}
 
@@ -41,8 +46,12 @@ namespace SpeechReaderTests {
 		private static Script CreateScript(int seed,bool isFacialsFirst=false,ToothNumberingNomenclature numbering=ToothNumberingNomenclature.Universal,
 			params int[] missing)
 		{
+			return CreateScript(seed,false,isFacialsFirst,numbering,missing);
+		}
+
+		private static Script CreateScript(int seed,bool isInParts,bool isFacialsFirst,ToothNumberingNomenclature numbering,params int[] missing) {
 			Random random=new Random(seed);
-			Script script=new Script { IsFacialsFirst=isFacialsFirst,Missing=missing,Numbering=numbering };
+			Script script=new Script { IsFacialsFirst=isFacialsFirst,Missing=missing,Numbering=numbering,IsInParts=isInParts };
 			Mouth mouth=new Mouth(isFacialsFirst,missing);
 			List<List<PerioSite>> listSides=mouth.GetPath(PerioSequenceType.Probing).FindAll(x => !mouth.IsSkipped(x.Tooth))
 				.GroupBy(x => (x.Tooth,x.IsFacial)).Select(x => x.ToList()).ToList();
@@ -110,6 +119,15 @@ namespace SpeechReaderTests {
 					script.Utterances.Add(new Utterance { Text="undo",Undone=utteranceWrong });
 					script.Utterances.Add(CreateReadings(random,"",listSites));
 				}
+				else if(isInParts && random.Next(2)==0) {
+					int countFirst=random.Next(1,3);
+					script.Utterances.Add(CreateReadings(random,random.Next(4)==0 ? named+" " : "",listSites.GetRange(0,countFirst)));
+					if(countFirst==1 && random.Next(2)==0) {
+						script.Utterances.Add(CreateReadings(random,"",listSites.GetRange(1,1)));
+						countFirst=2;
+					}
+					script.Utterances.Add(CreateReadings(random,"",listSites.GetRange(countFirst,3-countFirst)));
+				}
 				else {
 					script.Utterances.Add(CreateReadings(random,"",listSites));
 				}
@@ -132,11 +150,12 @@ namespace SpeechReaderTests {
 				if(random.Next(2)==0) {//in one phrase
 					Utterance utteranceFacial=CreateReadings(random,"tooth "+tooth+" facial ",listFacial);
 					Utterance utteranceLingual=CreateReadings(random,"",listLingual);
+					int countWords=utteranceFacial.Text.Split(' ').Length+1;
 					utteranceFacial.Text+=" lingual "+utteranceLingual.Text;
+					utteranceFacial.IndexesNumbers.AddRange(utteranceLingual.IndexesNumbers.Select(x => x+countWords));
 					foreach(KeyValuePair<PerioSite,int> pair in utteranceLingual.Values) {
 						utteranceFacial.Values.Add(pair.Key,pair.Value);
 					}
-					utteranceFacial.Numbers.Clear();
 					script.Utterances.Add(utteranceFacial);
 				}
 				else {
@@ -159,14 +178,16 @@ namespace SpeechReaderTests {
 			return script;
 		}
 
-		private static Utterance CreateReadings(Random random,string before,List<PerioSite> listSites,string separator=" ") {
+		private static Utterance CreateReadings(Random random,string before,List<PerioSite> listSites) {
 			Utterance utterance=new Utterance();
 			foreach(PerioSite perioSite in listSites) {
-				int value=random.Next(20)==0 ? random.Next(10,14) : random.Next(1,8);
+				//"Ten" alone at the start of a side, and "two twelve", are not read: they may be teeth (PerioReaderTests).
+				bool isHighAllowed=listSites.Count>1 && !(utterance.Values.Count==1 && utterance.Values.Values.First()==2);
+				int value=isHighAllowed && random.Next(20)==0 ? random.Next(10,14) : random.Next(1,8);
 				utterance.Values[perioSite]=value;
-				utterance.Numbers.Add(SpokenDentalTests.Spell(value));
 			}
-			utterance.Text=before+string.Join(separator,utterance.Numbers);
+			utterance.Text=before+string.Join(" ",utterance.Values.Values.Select(SpokenDentalTests.Spell));
+			utterance.IndexesNumbers.AddRange(Enumerable.Range(before.Split(' ').Length-1,listSites.Count));
 			return utterance;
 		}
 
@@ -193,12 +214,12 @@ namespace SpeechReaderTests {
 				case 4:
 					utterance.Text="mobility two";
 					utterance.Values[new PerioSite(tooth,PerioSurf.B,PerioSequenceType.Mobility)]=2;
-					utterance.Numbers.Add("two");
+					utterance.IndexesNumbers.Add(1);
 					break;
 				case 5:
 					utterance.Text="furcation one distal";
 					utterance.Values[new PerioSite(tooth,isFacial ? PerioSurf.DB : PerioSurf.DL,PerioSequenceType.Furcation)]=1;
-					utterance.Numbers.Add("one");
+					utterance.IndexesNumbers.Add(1);
 					break;
 				case 6:
 					utterance.Text="repeat";
@@ -232,6 +253,8 @@ namespace SpeechReaderTests {
 				}
 				if(dictChanged.Count==0 && isReadExpected) {
 					Assert.IsTrue(perioReading.IsRead,where+"not read, "+perioReading.Reason);
+					Assert.AreEqual(0,perioReading.SitesToCheck.Count,where+"nothing was missed");
+					Assert.IsFalse(perioReading.IsSkipConfirmationWanted);
 				}
 				if(!perioReading.IsRead) {
 					Assert.IsFalse(perioReading.Actions.Any(x => x.Kind!=PerioActionKind.NotRead),where+"entered though not read");
@@ -271,6 +294,10 @@ namespace SpeechReaderTests {
 				yield return CreateScript(seed,false,ToothNumberingNomenclature.Universal,1,3,14,16,17,19,30,32);
 				yield return CreateScript(seed,true,ToothNumberingNomenclature.Universal,1,3,14,16,17,19,30,32);
 			}
+			for(int seed=41;seed<=44;seed++) {
+				yield return CreateScript(seed,true,seed%2==0,ToothNumberingNomenclature.Universal);
+				yield return CreateScript(seed,true,seed%2==1,ToothNumberingNomenclature.Universal,1,3,14,16,17,19,30,32);
+			}
 			yield return CreateScriptByTooth(31);
 			yield return CreateScriptByTooth(32,1,3,14,16,17,19,30,32);
 			yield return CreateScript(7,false,ToothNumberingNomenclature.FDI,2,15);
@@ -301,7 +328,8 @@ namespace SpeechReaderTests {
 
 		[TestMethod]
 		public void AnyTwoPhrasesLost() {
-			foreach(Script script in new[] { CreateScript(11),CreateScript(12,true,ToothNumberingNomenclature.Universal,1,3,14,16,17,19,30,32) }) {
+			foreach(Script script in new[] { CreateScript(13,true,false,ToothNumberingNomenclature.Universal),
+				CreateScript(12,true,ToothNumberingNomenclature.Universal,1,3,14,16,17,19,30,32) }) {
 				for(int i=0;i<script.Utterances.Count;i++) {
 					for(int k=i+1;k<script.Utterances.Count;k++) {
 						Dictate(script,new Dictionary<int,string?> { { i,null },{ k,null } });
@@ -357,27 +385,103 @@ namespace SpeechReaderTests {
 			Assert.IsTrue(countRead>1000,"Read "+countRead);
 		}
 
-		///<summary>A number the recogniser drops out of a phrase, wherever: the phrase is refused, and nothing after it goes astray.</summary>
+		///<summary>One number the recogniser drops out of a phrase, wherever. What is entered, by that phrase and all after it, is on the side it was said for; there it
+		///may be one place off. The one exception: the speaker begins the next side with fewer readings than it has, and they fit the place that stayed empty. "Three
+		///three" and then "four" are the words of someone who reads a side in two parts, too, so no rule can tell. That happens only to a speaker who does so,
+		///and is always told: SitesToCheck has the reading by the next side read whole, tooth named, or stop.</summary>
 		[TestMethod]
 		public void ANumberDroppedAnywhere() {
 			int countTried=0;
+			int countAstray=0;
 			foreach(Script script in CreateScripts()) {
 				for(int i=0;i<script.Utterances.Count;i++) {
-					Utterance utterance=script.Utterances[i];
-					if(utterance.Numbers.Count==0) {
-						continue;
-					}
-					string numbers=string.Join(" ",utterance.Numbers);
-					Assert.IsTrue(utterance.Text.Contains(numbers));
-					for(int k=0;k<utterance.Numbers.Count;k++) {
-						List<string> listNumbers=new List<string>(utterance.Numbers);
-						listNumbers.RemoveAt(k);
-						Dictate(script,new Dictionary<int,string?> { { i,utterance.Text.Replace(numbers,string.Join(" ",listNumbers)) } });
+					foreach(int index in script.Utterances[i].IndexesNumbers) {
+						List<string> listWords=script.Utterances[i].Text.Split(' ').ToList();
+						listWords.RemoveAt(index);
+						int count=DictateDropped(script,i,string.Join(" ",listWords));
+						Assert.IsTrue(count==0 || script.IsInParts,"A reading on another side though every side was read whole: phrase "+i+", word "+index);
+						countAstray+=count>0 ? 1 : 0;
 						countTried++;
 					}
 				}
 			}
-			Assert.IsTrue(countTried>3000,"Tried "+countTried);
+			Console.WriteLine("Numbers dropped: "+countTried+", with a reading on another side: "+countAstray);
+			Assert.IsTrue(countTried>4000,"Tried "+countTried);
+			Assert.IsTrue(countAstray>0 && countAstray<countTried/20,"The exception is as it is described: "+countAstray+" of "+countTried);
+		}
+
+		///<summary>With IsWholeSideRequired there is no exception, not for that speaker either.</summary>
+		[TestMethod]
+		public void ANumberDroppedWhenWholeSidesAreRequired() {
+			foreach(Script script in CreateScripts().Where(x => x.IsInParts).Take(4)) {
+				script.IsWholeSideRequired=true;
+				for(int i=0;i<script.Utterances.Count;i++) {
+					foreach(int index in script.Utterances[i].IndexesNumbers) {
+						List<string> listWords=script.Utterances[i].Text.Split(' ').ToList();
+						listWords.RemoveAt(index);
+						Assert.AreEqual(0,DictateDropped(script,i,string.Join(" ",listWords)));
+					}
+				}
+			}
+		}
+
+		///<summary>A number dropped, and phrases lost before and after it: no other case than the one described there.</summary>
+		[TestMethod]
+		public void ANumberDroppedAndPhrasesLost() {
+			Random random=new Random(5);
+			foreach(Script script in CreateScripts()) {
+				for(int run=0;run<40;run++) {
+					int idx=random.Next(script.Utterances.Count);
+					List<int> listIndexes=script.Utterances[idx].IndexesNumbers;
+					if(listIndexes.Count==0) {
+						continue;
+					}
+					List<string> listWords=script.Utterances[idx].Text.Split(' ').ToList();
+					listWords.RemoveAt(listIndexes[random.Next(listIndexes.Count)]);
+					HashSet<int> hashSetLost=new HashSet<int>(Enumerable.Range(0,random.Next(1,8)).Select(x => random.Next(script.Utterances.Count)).Where(x => x!=idx));
+					int count=DictateDropped(script,idx,string.Join(" ",listWords),hashSetLost);
+					Assert.IsTrue(count==0 || script.IsInParts);
+				}
+			}
+		}
+
+		///<summary>Dictates a script with one phrase changed by a number, checks the side of every entry, and gives how many were astray, all of them told.</summary>
+		private static int DictateDropped(Script script,int idxChanged,string text,HashSet<int>? hashSetLost=null) {
+			Exam exam=script.CreateExam();
+			List<PerioSite> listAstray=new List<PerioSite>();
+			HashSet<PerioSite> hashSetTold=new HashSet<PerioSite>();
+			for(int i=0;i<script.Utterances.Count;i++) {
+				Utterance utterance=script.Utterances[i];
+				Utterance utteranceMeant=utterance.Undone??utterance;
+				PerioReading perioReading=exam.Say(hashSetLost?.Contains(i)==true ? null : (i==idxChanged ? text : utterance.Text));
+				hashSetTold.UnionWith(perioReading.SitesToCheck);
+				string where="Phrase "+i+" ("+utterance.Text+") after "+idxChanged+" became ("+text+"): ";
+				foreach(PerioAction perioAction in perioReading.Actions) {
+					switch(perioAction.Kind) {
+						case PerioActionKind.Reading:
+						case PerioActionKind.Clear:
+							if(utteranceMeant.Text=="back" || utteranceMeant.Values.Keys.Any(x => x.IsSameSide(perioAction.Site))) {
+								break;
+							}
+							bool isSideBegunInPart=utterance.Undone==null && utterance.Values.Count<3
+								&& utterance.Values.Keys.First()==exam.Mouth.GetFirst(utterance.Values.Keys.First().Tooth,utterance.Values.Keys.First().IsFacial,perioAction.Site.Row);
+							Assert.IsTrue(isSideBegunInPart,where+"another side: "+perioAction);
+							listAstray.Add(perioAction.Site);
+							break;
+						case PerioActionKind.Flag:
+							Assert.IsTrue(utteranceMeant.Flags.Any(x => x.Item1.Tooth==perioAction.Site.Tooth && x.Item1.IsFacial==perioAction.Site.IsFacial),where+perioAction);
+							break;
+						case PerioActionKind.Skip:
+							Assert.IsTrue(utteranceMeant.Skips.Contains(perioAction.Tooth),where+perioAction);
+							break;
+					}
+				}
+			}
+			hashSetTold.UnionWith(exam.Say("stop").SitesToCheck);
+			foreach(PerioSite perioSite in listAstray) {
+				Assert.IsTrue(hashSetTold.Contains(perioSite),"Phrase "+idxChanged+" became ("+text+"): "+perioSite+" is astray and was not told.");
+			}
+			return listAstray.Count;
 		}
 	}
 }

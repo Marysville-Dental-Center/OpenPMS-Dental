@@ -40,9 +40,9 @@ the transcription computer cannot be used.
 
 | Said | Does |
 |---|---|
-| "three two three", "323" | The next three readings, in the exam's auto-advance path (`ContrPerio`'s own) |
+| "three two three", "323", "three two" | The next readings, in the exam's auto-advance path (`ContrPerio`'s own) |
 | "tooth fourteen", "fourteen facial", "lingual" | Goes there |
-| "bleeding", "bleeding mesial", "suppuration", "plaque", "calculus" | On the last three readings, or the named place |
+| "bleeding", "bleeding mesial", "suppuration", "plaque", "calculus" | On the last reading, or the named place |
 | "recession two two one", "mobility one", "furcation two buccal", "MGJ seven six seven" | That row, then back to probing (attached gingiva is calculated by the chart, from MGJ) |
 | "skip", "missing" | Skips the tooth (missing is only skipped in the exam; the tooth chart is not changed here) |
 | "back", "undo", "repeat", "next tooth", "stop" | The command; "repeat" says the last readings aloud |

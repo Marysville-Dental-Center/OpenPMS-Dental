@@ -76,6 +76,18 @@ namespace OpenPmsDentalBusiness.Speech.Readers {
 			{ "uncheck triplets",PerioCommand.TripletsOff },
 			{ "undo",PerioCommand.Undo },
 			{ "repeat",PerioCommand.Repeat },
+			{ "skipped teeth are right",PerioCommand.ConfirmSkippedTeeth },
+			{ "skipped teeth are correct",PerioCommand.ConfirmSkippedTeeth },
+			{ "skipped teeth are okay",PerioCommand.ConfirmSkippedTeeth },
+			{ "skipped teeth are ok",PerioCommand.ConfirmSkippedTeeth },
+			{ "skipped teeth right",PerioCommand.ConfirmSkippedTeeth },
+			{ "skipped teeth correct",PerioCommand.ConfirmSkippedTeeth },
+			{ "skipped teeth confirmed",PerioCommand.ConfirmSkippedTeeth },
+			{ "the skipped teeth are right",PerioCommand.ConfirmSkippedTeeth },
+			{ "the skipped teeth are correct",PerioCommand.ConfirmSkippedTeeth },
+			{ "skip teeth are right",PerioCommand.ConfirmSkippedTeeth },
+			{ "confirm skipped teeth",PerioCommand.ConfirmSkippedTeeth },
+			{ "confirm the skipped teeth",PerioCommand.ConfirmSkippedTeeth },
 		};
 		///<summary>Whole phrases that move or clear, and the toggle of Triplets, whose meaning the chart decides.</summary>
 		private static readonly Dictionary<string,string> _dictGo=new Dictionary<string,string>(StringComparer.Ordinal) {
@@ -123,7 +135,7 @@ namespace OpenPmsDentalBusiness.Speech.Readers {
 
 		///<summary>The command a phrase is when it is nothing else, or None.</summary>
 		public static PerioCommand GetWholeCommand(List<SpokenToken> listTokens) {
-			if(listTokens.Count==0 || listTokens.Count>3) {
+			if(listTokens.Count==0 || listTokens.Count>5) {
 				return PerioCommand.None;
 			}
 			return _dictCommands.TryGetValue(string.Join(" ",listTokens.Select(x => x.Text)),out PerioCommand command) ? command : PerioCommand.None;
@@ -149,8 +161,8 @@ namespace OpenPmsDentalBusiness.Speech.Readers {
 			return _listParses;
 		}
 
-		///<summary>"To 23" is "tooth 23" miswritten, or the readings 2, 2 and 3; so are "two 23" and, in FDI, "to 2 3". Nothing in the words tells which, and the
-		///wrong one enters readings on a tooth they are not of.</summary>
+		///<summary>"To 23" is "tooth 23" miswritten, or the readings 2, 2 and 3; so are "two 23", "to 3", "two twelve" and, in FDI, "to 2 3". Nothing in the words
+		///tells which, and the wrong one enters readings on a tooth they are not of.</summary>
 		public bool IsToothOrReadings() {
 			for(int i=0;i<_listTokens.Count-1;i++) {
 				string word=GetWord(i);
@@ -162,9 +174,20 @@ namespace OpenPmsDentalBusiness.Speech.Readers {
 				if(wordBefore=="go" || wordBefore=="tooth" || wordBefore=="number" || wordBefore=="select") {
 					continue;
 				}
+				bool isRunStart=i==0 || SpokenDental.GetNumber(_listTokens[i-1])==null;
+				if(isTo && isRunStart && SpokenDental.GetNumber(_listTokens[i+1])!=null && !IsTwoDigits(i+1)) {
+					return true;//"to 3": a phrase of readings does not begin with "to"
+				}
 				SpokenTooth? spokenTooth=SpokenDental.ReadToothNumber(_listTokens,i+1,_numbering);
 				if(spokenTooth==null) {
 					continue;
+				}
+				if(isRunStart && spokenTooth.CountTokens==1 && IsTwoDigits(i+1)) {
+					bool isMiswritten=isTo || (_listTokens[i].IsNumberWord && _listTokens[i+1].IsNumberWord);
+					bool hasSide=GetPlaces(i+2,1)?.Any(IsSide)==true || GetPlaces(i+2,2)!=null;
+					if(!isMiswritten || !hasSide) {
+						return true;//"two twelve": the tooth, or two readings
+					}
 				}
 				if(spokenTooth.CountTokens==1 && _listTokens[i+1].IsDigits && _listTokens[i+1].Number>=20) {
 					return true;
@@ -254,17 +277,19 @@ namespace OpenPmsDentalBusiness.Speech.Readers {
 			if(spokenTooth!=null) {
 				//"Two twelve" may be readings with the third not heard, so it is a tooth only with its side.
 				bool isMiswritten=SpokenDental.IsToothByMishearing(_listTokens[index]) && _numbering!=ToothNumberingNomenclature.Palmer;
-				AddTooth(listItems,index,index+spokenTooth.CountTokens,spokenTooth,isSideNeeded:isMiswritten);
+				AddTooth(listItems,index,index+spokenTooth.CountTokens,spokenTooth,isSideNeeded:isMiswritten || IsTwoPhrasesPossible(index+spokenTooth.CountTokens-1));
 			}
 			int countWords=GetWord(index)=="select" ? 1 : CountWords(index,"go to");
 			if(countWords>0) {
 				spokenTooth=SpokenDental.ReadNamedTooth(_listTokens,index+countWords,_numbering);
 				if(spokenTooth!=null) {
-					AddTooth(listItems,index,index+countWords+spokenTooth.CountTokens,spokenTooth,isSideNeeded:false);
+					AddTooth(listItems,index,index+countWords+spokenTooth.CountTokens,spokenTooth,
+						isSideNeeded:IsTwoPhrasesPossible(index+countWords+spokenTooth.CountTokens-1));
 				}
 				spokenTooth=SpokenDental.ReadToothNumber(_listTokens,index+countWords,_numbering);
 				if(spokenTooth!=null) {
-					AddTooth(listItems,index,index+countWords+spokenTooth.CountTokens,spokenTooth,isSideNeeded:false);
+					AddTooth(listItems,index,index+countWords+spokenTooth.CountTokens,spokenTooth,
+						isSideNeeded:IsTwoPhrasesPossible(index+countWords+spokenTooth.CountTokens-1));
 				}
 				return;
 			}
@@ -285,6 +310,12 @@ namespace OpenPmsDentalBusiness.Speech.Readers {
 					AddTooth(listItems,index,index+spokenTooth.CountTokens,spokenTooth,isSideNeeded:true);
 				}
 			}
+		}
+
+		///<summary>In a joined phrase "tooth twenty" and the reading "one" after it are written as tooth 21, and "tooth one", "four" as tooth 14.</summary>
+		private bool IsTwoPhrasesPossible(int indexNumber) {
+			return _isJoined && _numbering==ToothNumberingNomenclature.Universal && IsTwoDigits(indexNumber)
+				&& (_listTokens[indexNumber].IsDigits || (_listTokens[indexNumber].Number>20 && _listTokens[indexNumber].Number%10!=0));
 		}
 
 		private bool IsTwoDigits(int index) {

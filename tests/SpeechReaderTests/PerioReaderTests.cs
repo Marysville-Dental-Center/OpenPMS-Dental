@@ -32,6 +32,20 @@ namespace SpeechReaderTests {
 		[DataRow("323,434","3F 3-2-3; 4F 4-3-4")]
 		[DataRow("323 434 545","3F 3-2-3; 4F 4-3-4; 5F 5-4-5")]
 		[DataRow("323|434","3F 3-2-3; 4F 4-3-4")]
+		//Fewer than three
+		[DataRow("three","3F 3-x-x")]
+		[DataRow("three two","3F 3-2-x")]
+		[DataRow("43","3F 4-3-x")]
+		[DataRow("3 2|3|434","3F 3-2-3; 4F 4-3-4")]
+		[DataRow("3|2|3|434 545","3F 3-2-3; 4F 4-3-4; 5F 5-4-5")]
+		[DataRow("ten two|fourteen","3F 10-2-14")]
+		[DataRow("3 2|12","3F 3-2-12")]
+		[DataRow("3 bleeding 2 3 bleeding","3F 3b-2-3b")]
+		[DataRow("3 2|bleeding|4","3F 3-2b-4")]
+		[DataRow("tooth 14 facial 3 2|4","14F 3-2-4")]
+		[DataRow("lingual 3|2 3","3L 3-2-3")]
+		[DataRow("3 2|back|434","3F 4-3-4")]
+		[DataRow("3 2|undo|434","3F 4-3-4")]
 		//Teeth and sides
 		[DataRow("tooth fourteen three two three","14F 3-2-3")]
 		[DataRow("Tooth 14, 3 2 3.","14F 3-2-3")]
@@ -163,21 +177,31 @@ namespace SpeechReaderTests {
 		///before the last are read.</summary>
 		[TestMethod]
 		//Not three
-		[DataRow("three two",PerioNotReadReason.CountOfReadings)]
-		[DataRow("three",PerioNotReadReason.CountOfReadings)]
+		[DataRow("3 2 3 4 3",PerioNotReadReason.CountOfReadings)]
 		[DataRow("3 2 3 4",PerioNotReadReason.CountOfReadings)]
 		[DataRow("32345",PerioNotReadReason.CountOfReadings)]
-		[DataRow("ten two",PerioNotReadReason.CountOfReadings)]
-		[DataRow("10 2",PerioNotReadReason.CountOfReadings)]
-		[DataRow("12 3",PerioNotReadReason.CountOfReadings)]
 		[DataRow("1023",PerioNotReadReason.CountOfReadings)]
-		[DataRow("fourteen",PerioNotReadReason.CountOfReadings)]
 		[DataRow("fourteen three two three",PerioNotReadReason.CountOfReadings)]
 		[DataRow("14 323",PerioNotReadReason.CountOfReadings)]
-		[DataRow("tooth 4 3 2",PerioNotReadReason.CountOfReadings)]
 		[DataRow("323 323 323 323 323 323",PerioNotReadReason.CountOfReadings)]
+		//A side begun with fewer than three
+		[DataRow("3 2|4 3 4",PerioNotReadReason.PastEndOfSide)]
+		[DataRow("3 2|3 4",PerioNotReadReason.PastEndOfSide)]
+		[DataRow("3|323",PerioNotReadReason.PastEndOfSide)]
+		[DataRow("3 2|3 4 3 4",PerioNotReadReason.PastEndOfSide)]
+		[DataRow("gingival margin|2|221",PerioNotReadReason.PastEndOfSide)]
+		//Fewer than three that may be something else
+		[DataRow("12 3",PerioNotReadReason.Ambiguous)]
+		[DataRow("11",PerioNotReadReason.Ambiguous)]
+		[DataRow("fourteen",PerioNotReadReason.Ambiguous)]
+		[DataRow("32",PerioNotReadReason.Ambiguous)]
+		[DataRow("tooth 4 3 2",PerioNotReadReason.Ambiguous)]
+		[DataRow("tooth 14 3",PerioNotReadReason.Ambiguous)]
+		[DataRow("skip 3",PerioNotReadReason.Ambiguous)]
+		[DataRow("skip 4 3",PerioNotReadReason.Ambiguous)]
+		[DataRow("3 2 lingual",PerioNotReadReason.CountOfReadings)]
 		//The two ways "twenty one two three" sounds
-		[DataRow("tooth twenty one two three",PerioNotReadReason.CountOfReadings)]
+		[DataRow("tooth twenty one two three",PerioNotReadReason.Ambiguous)]
 		[DataRow("tooth twenty three two three four three four",PerioNotReadReason.CountOfReadings)]
 		//Values
 		[DataRow("three twenty three",PerioNotReadReason.ValueOutOfRange)]
@@ -234,13 +258,16 @@ namespace SpeechReaderTests {
 		[DataRow("323%",PerioNotReadReason.NotUnderstood)]
 		[DataRow("mesial",PerioNotReadReason.NotUnderstood)]
 		//"2 14" may be 2, 1 and 4; "7 facial" a reading and a side
-		[DataRow("2 14",PerioNotReadReason.CountOfReadings)]
-		[DataRow("2 14 facial",PerioNotReadReason.CountOfReadings)]
-		[DataRow("to 14",PerioNotReadReason.CountOfReadings)]
-		[DataRow("two twelve",PerioNotReadReason.CountOfReadings)]
-		[DataRow("two twelve three two three",PerioNotReadReason.CountOfReadings)]
+		[DataRow("2 14",PerioNotReadReason.Ambiguous)]
+		[DataRow("2 14 facial",PerioNotReadReason.Ambiguous)]
+		[DataRow("to 14",PerioNotReadReason.Ambiguous)]
+		[DataRow("to 3",PerioNotReadReason.Ambiguous)]
+		[DataRow("to 3 3",PerioNotReadReason.Ambiguous)]
+		[DataRow("two twelve",PerioNotReadReason.Ambiguous)]
+		[DataRow("two twelve three",PerioNotReadReason.Ambiguous)]
+		[DataRow("two twelve three two three",PerioNotReadReason.Ambiguous)]
 		[DataRow("7 facial",PerioNotReadReason.CountOfReadings)]
-		[DataRow("bleeding 3 facial",PerioNotReadReason.CountOfReadings)]
+		[DataRow("bleeding 3 facial",PerioNotReadReason.Ambiguous)]
 		[DataRow("3 2 3 14 facial",PerioNotReadReason.CountOfReadings)]
 		//Numbers after a row's own
 		[DataRow("recession 221 323",PerioNotReadReason.CountOfReadings)]
@@ -268,7 +295,7 @@ namespace SpeechReaderTests {
 		[TestMethod]
 		public void WhatWasHeardIsSaid() {
 			Exam exam=new Exam();
-			CollectionAssert.AreEqual(new[] { 3,2 },exam.Say("3 2").NumbersHeard.ToArray());
+			CollectionAssert.AreEqual(new[] { 3,2,3,4 },exam.Say("3 2 3 4").NumbersHeard.ToArray());
 			exam.Click(3,PerioSurf.DB);
 			CollectionAssert.AreEqual(new[] { 3,23 },exam.Say("three twenty three").NumbersHeard.ToArray());
 		}
@@ -301,7 +328,7 @@ namespace SpeechReaderTests {
 		[DataRow("",PerioNotReadReason.Lost)]
 		[DataRow("[BLANK_AUDIO]",PerioNotReadReason.Lost)]
 		[DataRow("something else",PerioNotReadReason.NotUnderstood)]
-		[DataRow("3 2",PerioNotReadReason.CountOfReadings)]
+		[DataRow("3 2 3 4",PerioNotReadReason.CountOfReadings)]
 		public void AfterALossOnlyANamedToothAndItsSide(string? lost,PerioNotReadReason reason) {
 			foreach(string phrase in new[] { "323","lingual","lingual 323","next tooth","back","left","backspace","delete","resume path","skip","bleeding","bleeding mesial",
 				"recession 221","mobility one","gingival margin","probing","probing 323","323 434" })
@@ -385,7 +412,7 @@ namespace SpeechReaderTests {
 		[TestMethod]
 		public void AfterAWrongCountTheChartGoesOn() {
 			Exam exam=new Exam();
-			exam.Say("3 2");
+			exam.Say("3 2 3 4");
 			exam.Do("tooth 4 facial 323","434");
 			Assert.AreEqual("4F 3-2-3; 5F 4-3-4",exam.Mouth.Describe());
 		}
@@ -607,14 +634,142 @@ namespace SpeechReaderTests {
 		}
 		#endregion Undo
 
-		#region Options
+		#region Fewer than three
 		[TestMethod]
-		public void AnyCountWhenThePracticeWantsIt() {
-			Exam exam=new Exam(options:new PerioReaderOptions { IsWholeSideRequired=false });
-			exam.Do("tooth 3 facial","three","two three","4","3 4 5 4");
-			Assert.AreEqual("3F 3-2-3; 4F 4-3-4; 5F 5-4-x",exam.Mouth.Describe());
+		public void ANumberMissedIsToldWithWhatToLookAt() {
+			Exam exam=new Exam();
+			exam.Do("tooth 3 facial 323","4 4");//said 4 3 4
+			PerioReading perioReading=exam.Say("545");
+			Assert.AreEqual(PerioNotReadReason.PastEndOfSide,perioReading.Reason);
+			Assert.AreEqual(1,perioReading.SitesLeft);
+			CollectionAssert.AreEqual(new[] { 5,4,5 },perioReading.NumbersHeard.ToArray());
+			CollectionAssert.AreEqual(new[] { new PerioSite(4,PerioSurf.DB),new PerioSite(4,PerioSurf.B) },perioReading.SitesToCheck.ToArray());
+			Assert.AreEqual("3F 3-2-3; 4F 4-4-x",exam.Mouth.Describe());
+			Assert.IsFalse(exam.Say("5").IsRead,"The trust has ended.");
+			Assert.AreEqual(0,exam.Do("tooth 4 facial 434","545").Say("323").SitesToCheck.Count,"Told once");
 		}
 
+		///<summary>What cannot be told from a side read in two parts, and how it comes out.</summary>
+		[TestMethod]
+		public void TheNextSideBegunWithTheMissingNumber() {
+			Exam exam=new Exam();
+			exam.Do("tooth 3 facial","3 3");//said 3 2 3
+			exam.Do("4","3 4");//of tooth 4
+			Assert.AreEqual("3F 3-3-4; 4F 3-4-x",exam.Mouth.Describe());
+			CollectionAssert.Contains(exam.Say("545").SitesToCheck.ToArray(),new PerioSite(3,PerioSurf.MB));
+		}
+
+		[TestMethod]
+		public void ASideLeftWithAPlaceEmpty() {
+			PerioSite[] arraySites={ new PerioSite(3,PerioSurf.DB),new PerioSite(3,PerioSurf.B) };
+			CollectionAssert.AreEqual(arraySites,new Exam().Do("tooth 3 facial","3 2").Say("tooth 5 facial 323").SitesToCheck.ToArray());
+			CollectionAssert.AreEqual(arraySites,new Exam().Do("tooth 3 facial","3 2").Say("stop").SitesToCheck.ToArray());
+			CollectionAssert.AreEqual(arraySites,new Exam().Do("tooth 3 facial","3 2").Reader.PositionSet(0).ToArray());
+			Exam exam=new Exam().Do("tooth 3 facial","3 2");
+			exam.Say(null);
+			CollectionAssert.AreEqual(arraySites,exam.Say("tooth 5 facial 323").SitesToCheck.ToArray(),"Also after a loss");
+			exam=new Exam().Do("tooth 3 facial","3 2","3");
+			exam.Say(null);
+			Assert.AreEqual(3,exam.Say("tooth 5 facial 323").SitesToCheck.Count,"A loss hides how a side read in parts came out.");
+			Assert.AreEqual(0,new Exam().Do("tooth 3 facial","3 2").Say("tooth 3 facial 323").SitesToCheck.Count,"Said again");
+			Assert.AreEqual(0,new Exam().Do("tooth 3 facial distal 4").Say("tooth 5 facial").SitesToCheck.Count,"One site was what was wanted.");
+			Assert.AreEqual(0,new Exam().Do("tooth 3 facial","3 2","3").Say("stop").SitesToCheck.Count,"Full");
+		}
+
+		///<summary>"Tooth twenty" and "one" are written as tooth 21 when they are sent together.</summary>
+		[TestMethod]
+		public void AToothAndAReadingJoined() {
+			Assert.IsFalse(new Exam().Say("tooth twenty one",isJoined:true).IsRead);
+			Assert.IsFalse(new Exam().Say("tooth 14 323",isJoined:true).IsRead);
+			Assert.IsTrue(new Exam().Say("tooth twenty one facial 3 2 3",isJoined:true).IsRead);
+			Assert.IsTrue(new Exam().Say("tooth twenty one").IsRead);
+		}
+
+		[TestMethod]
+		public void OnlyWholeSidesWhenThePracticeWantsIt() {
+			Exam exam=new Exam(options:new PerioReaderOptions { IsWholeSideRequired=true });
+			exam.Do("tooth 3 facial 323");
+			Assert.AreEqual(PerioNotReadReason.CountOfReadings,exam.Say("4 3").Reason);
+			exam.Do("tooth 4 facial distal","434","tooth 5 facial mesial","5");
+			Assert.AreEqual("3F 3-2-3; 4F 4-3-4; 5F x-x-5",exam.Mouth.Describe());
+		}
+		#endregion Fewer than three
+
+		#region Asking the operator
+		[TestMethod]
+		[DataRow("skipped teeth are right")]
+		[DataRow("Skipped teeth are correct.")]
+		[DataRow("The skipped teeth are right.")]
+		[DataRow("confirm skipped teeth")]
+		[DataRow("skip teeth are right")]
+		public void SkippedTeethAreConfirmedAloud(string phrase) {
+			Exam exam=new Exam(new Mouth(missing:new[] { 1,16 }));
+			exam.Do("tooth 3 facial 323");
+			Assert.IsFalse(exam.Reader.IsSkipConfirmationWanted);
+			Assert.IsTrue(exam.Say(null).IsSkipConfirmationWanted);
+			CollectionAssert.AreEqual(new[] { 1,16 },PerioReader.GetSkippedTeeth(exam.Mouth));
+			Assert.IsTrue(exam.Say("tooth 4 facial 434").IsSkipConfirmationWanted,"Until it is answered");
+			PerioReading perioReading=exam.Say(phrase);
+			Assert.AreEqual(PerioCommand.ConfirmSkippedTeeth,perioReading.Actions[0].Command);
+			Assert.IsFalse(perioReading.IsSkipConfirmationWanted);
+			Assert.AreEqual(PerioTrust.Known,perioReading.Trust);
+			exam.Do("545","323");
+			//Answered before a tooth is named, it does not stand for that
+			Assert.IsTrue(exam.Say(null).IsSkipConfirmationWanted,"Another loss may be another skip.");
+			Assert.AreEqual(PerioTrust.None,exam.Say(phrase).Trust);
+			Assert.IsFalse(exam.Say("434").IsRead);
+			exam.Do("tooth 7 facial 434","545");
+			Assert.AreEqual("3F 3-2-3; 4F 4-3-4; 5F 5-4-5; 6F 3-2-3; 7F 4-3-4; 8F 5-4-5",exam.Mouth.Describe());
+		}
+
+		[TestMethod]
+		public void SkippedTeethAreNotConfirmedByOtherWords() {
+			foreach(string phrase in new[] { "skipped teeth are not right","skipped teeth","skip","yes","right" }) {
+				Exam exam=new Exam();
+				exam.Say(null);
+				Assert.IsTrue(exam.Say(phrase).IsSkipConfirmationWanted,phrase);
+			}
+			Assert.IsFalse(new Exam().Say("3 2 3 4").IsSkipConfirmationWanted,"That was no skip.");
+		}
+
+		///<summary>"Tooth fourteen" written "214": entered, and shown to the operator. Ordinary readings that begin with 2 are not.</summary>
+		[TestMethod]
+		[DataRow("214",14)]
+		[DataRow("2 1 4",14)]
+		[DataRow("two one nine",19)]
+		[DataRow("210",10)]
+		[DataRow("228",28)]
+		[DataRow("214 323",14)]
+		[DataRow("2 3",3)]
+		[DataRow("two seven",7)]
+		[DataRow("212",0)]
+		[DataRow("213",0)]
+		[DataRow("223",0)]
+		[DataRow("222",0)]
+		[DataRow("232",0)]
+		[DataRow("224",0)]
+		[DataRow("314",0)]
+		[DataRow("323 214",0)]
+		[DataRow("3 2",0)]
+		[DataRow("2 9 3",0)]
+		public void ReadingsThatMayBeATooth(string phrase,int tooth) {
+			PerioReading perioReading=new Exam().Do("tooth 4 facial 323").Say(phrase);
+			Assert.IsTrue(perioReading.IsRead);
+			Assert.AreEqual(tooth,perioReading.MaybeTooth??0);
+			Assert.IsNull(new Exam().Do("tooth 14 facial").Say("214").MaybeTooth,"There already");
+			Assert.IsNull(new Exam(new Mouth(missing:new[] { 14 })).Say("214").MaybeTooth,"No such tooth");
+			Assert.IsNull(new Exam().Do("tooth 4 facial 2").Say("2 4").MaybeTooth,"In the middle of a side");
+		}
+
+		[TestMethod]
+		public void ReadingsThatMayBeAToothInFdi() {
+			Assert.AreEqual(14,new Exam(numbering:ToothNumberingNomenclature.FDI).Do("tooth 1 6 facial").Say("226").MaybeTooth);
+			Assert.IsNull(new Exam(numbering:ToothNumberingNomenclature.FDI).Say("2 3").MaybeTooth);
+			Assert.IsNull(new Exam(numbering:ToothNumberingNomenclature.Palmer).Say("214").MaybeTooth);
+		}
+		#endregion Asking the operator
+
+		#region Options
 		[TestMethod]
 		public void AFlagOnTheLastThreeWhenThePracticeWantsIt() {
 			Exam exam=new Exam(options:new PerioReaderOptions { IsFlagOnLastThree=true });

@@ -430,6 +430,15 @@ namespace OpenPmsDentalBusiness.Speech.Readers {
 			}
 		}
 
+		///<summary>True for "14" where it is a permanent tooth, in the numberings that name teeth by numbers alone.</summary>
+		public static bool IsToothOfTwoDigits(string label,ToothNumberingNomenclature numbering) {
+			if(label.Length!=2 || (numbering!=ToothNumberingNomenclature.Universal && numbering!=ToothNumberingNomenclature.FDI)) {
+				return false;
+			}
+			SpokenTooth? spokenTooth=CreateTooth(label,numbering,1);
+			return spokenTooth!=null && spokenTooth.ToPermanent()!=-1;
+		}
+
 		///<summary>The digits of a tooth's number, "" when the token cannot be one. "03" is not a tooth.</summary>
 		private static string GetToothDigits(SpokenToken token) {
 			int? number=GetNumber(token);

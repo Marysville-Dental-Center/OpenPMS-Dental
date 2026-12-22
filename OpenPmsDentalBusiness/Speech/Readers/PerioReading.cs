@@ -134,6 +134,8 @@ namespace OpenPmsDentalBusiness.Speech.Readers {
 		CreateExam,
 		///<summary>As CreateExam.</summary>
 		CopyPreviousExam,
+		///<summary>"Skipped teeth are right": the reader has done what PerioReader.SkippedTeethConfirmed does. The window takes its question away.</summary>
+		ConfirmSkippedTeeth,
 	}
 
 	///<summary>Why nothing of a phrase was entered.</summary>
@@ -145,8 +147,12 @@ namespace OpenPmsDentalBusiness.Speech.Readers {
 		NotUnderstood,
 		///<summary>It can be read in more than one way.</summary>
 		Ambiguous,
-		///<summary>"Heard 3 2: say all three": NumbersHeard are not as many as the tooth has sites left, or that and whole sides after it.</summary>
+		///<summary>"Heard 3 2 3 4: say one side at a time": NumbersHeard are more than a side and not whole sides, or a row's numbers are not three, or a side was
+		///said after readings that did not fill the one before it.</summary>
 		CountOfReadings,
+		///<summary>"Heard 3 2 3: only one place is left on this side": NumbersHeard are more than the PerioReading.SitesLeft of a side that was begun with fewer than
+		///three. A number was missed, there or before: PerioReading.SitesToCheck.</summary>
+		PastEndOfSide,
 		///<summary>A number no reading of that row can have.</summary>
 		ValueOutOfRange,
 		///<summary>A phrase before this one was lost or not understood: say the tooth.</summary>
@@ -280,8 +286,20 @@ namespace OpenPmsDentalBusiness.Speech.Readers {
 		public PerioTrust Trust { get; }
 		///<summary>True when the path has no site after the last reading; Position is then the last site.</summary>
 		public bool IsAtEnd { get; }
-		///<summary>For CountOfReadings and ValueOutOfRange: "Heard 3 2".</summary>
+		///<summary>For CountOfReadings, PastEndOfSide and ValueOutOfRange: "Heard 3 2 3".</summary>
 		public IReadOnlyList<int> NumbersHeard { get; }
+		///<summary>For PastEndOfSide: how many places the side has left, 1 or 2.</summary>
+		public int SitesLeft { get; internal set; }
+		///<summary>Sites entered with fewer than three readings at a time that did not come out even: the side was left with a place empty, or the next phrase was too
+		///long for it. A number may have been missed, and they may be one place off, the first of a tooth on the one before. The window marks them to be looked at.
+		///Empty as a rule.</summary>
+		public IReadOnlyList<PerioSite> SitesToCheck { get; internal set; }=Array.Empty<PerioSite>();
+		///<summary>What was entered may be the name of this tooth: "tooth fourteen" is written "214" at times. The window highlights the readings, "Tooth 14?". Null as a
+		///rule.</summary>
+		public int? MaybeTooth { get; internal set; }
+		///<summary>A phrase was lost that may have been "skip": the window shows the teeth marked skipped (PerioReader.GetSkippedTeeth) and asks whether they are right.
+		///A click (PerioReader.SkippedTeethConfirmed) or "skipped teeth are right" answers it.</summary>
+		public bool IsSkipConfirmationWanted { get; internal set; }
 		///<summary>For the command Repeat: the last readings.</summary>
 		public IReadOnlyList<PerioReadingAt> Repeated { get; }
 
@@ -306,10 +324,11 @@ namespace OpenPmsDentalBusiness.Speech.Readers {
 
 	///<summary>The reader's choices that are the practice's to make. The defaults are the design's and today's.</summary>
 	public sealed class PerioReaderOptions {
-		///<summary>True: readings are entered a whole side at a time, so one number not heard cannot move the others. False: any count, from the selected cell on, as
-		///the voice commands of Windows speech recognition did; then a number the recogniser drops inside a phrase shifts those after it.</summary>
-		public bool IsWholeSideRequired { get; set; }=true;
-		///<summary>"Bleeding" without a place: false, on the last reading, as the voice commands and the chart's buttons do; true, on the last three.</summary>
+		///<summary>False (owner, 2026-12-21): one or two readings alone are entered too, but no phrase runs past the end of a side that was begun with fewer than three.
+		///True: only as many as the side has sites left, or whole sides, so one number not heard is always noticed at once.</summary>
+		public bool IsWholeSideRequired { get; set; }
+		///<summary>"Bleeding" without a place: false, on the last reading (owner, 2026-12-21), as the voice commands and the chart's buttons do; true, on the last
+		///three.</summary>
 		public bool IsFlagOnLastThree { get; set; }
 		///<summary>True: after a phrase of unknown content was lost, which may have been "skip", the chart does not go on by itself to a tooth that has not been read
 		///or named: the operator may believe it is skipped, and the readings of the next would go there. PerioReader.SkippedTeethConfirmed ends that. False: naming a
