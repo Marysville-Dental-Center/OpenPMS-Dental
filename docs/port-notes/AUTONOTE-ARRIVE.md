@@ -45,4 +45,5 @@ records makes no note yet (design, section 3).
 G-AUTONOTE-ARRIVE (`AutoNoteArrivalGallery`, `OPMS_AUTONOTE_ARRIVE_GALLERY`), 100% and 150%: Auto Note Edit before and after (the
 Procedure codes box), and the Chart after a fictional patient with three fillings, a crown and its build-up is marked arrived (before: no
 note; after: one group note, each auto note once). The same file draws both: it saves the codes through reflection only when the program has
-`AutoNoteProcCodes`. With the owner.
+`AutoNoteProcCodes`. Approved by the owner on 2026-12-22 ("approve"); its four after pictures are in approved.tsv (`arrive-*`, at
+110400834).

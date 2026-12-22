@@ -52,4 +52,5 @@ opt-in skipped).
 G-AUTONOTE-PROCS (`tests/UiRefreshTests/AutoNoteProceduresGallery.cs`, `OPMS_AUTONOTE_PROCS_GALLERY`), at 100% and 150% on the screenshots'
 fictional practice: Auto Note Edit on a fictional "Fillings" auto note holding the prompt; the Chart with a visit's group note written
 while its two fillings were planned, after they are set complete. The file uses no API of this package: before, drawn on the program at
-95e4177ce, the prompt stays as typed and is not listed.
+95e4177ce, the prompt stays as typed and is not listed. Approved by the owner on 2026-12-22 ("approve"); its four after pictures are in
+approved.tsv (`autonote-edit-*`, `autonote-group-note-*`, at 1bedf85d4).

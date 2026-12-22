@@ -2,7 +2,7 @@
 
 Status (2026-12-21): **built** ([port note AUTONOTE-PROCS](../port-notes/AUTONOTE-PROCS.md)), from the owner's request and answers of
 2026-12-21 ([owner-questions.md](../decisions/owner-questions.md#autonote-procs-the-completed-procedures-prompt-2026-12-21)); its
-gallery G-AUTONOTE-PROCS is with the owner.
+gallery G-AUTONOTE-PROCS approved by the owner on 2026-12-22.
 
 ## Why
 

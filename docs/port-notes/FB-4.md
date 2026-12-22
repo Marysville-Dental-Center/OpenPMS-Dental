@@ -177,7 +177,8 @@ Design section 14 ([fb4-revisions.md](../specs/fb4-revisions.md#14-fb-4k-a-note-
 - `FormApptEdit`'s printout of the visit's procedures: the same span.
 
 Tests: `UiRefreshTests` `FB4Gallery.Gallery_FB4_At100And150` (the span and its width at both scales; open and closed still 0 pixels
-apart). Gallery G-FB4K: `fb4a-group-note-closed` and `fb4a-group-note-open` from that gallery, before (ec785b006) and after.
+apart). Gallery G-FB4K: `fb4a-group-note-closed` and `fb4a-group-note-open` from that gallery, before (ec785b006) and after;
+approved by the owner on 2026-12-22 ("approve"), its four after pictures are in approved.tsv as `fb4k-group-note-*`.
 
 ## FB-4h: what is not valid
 

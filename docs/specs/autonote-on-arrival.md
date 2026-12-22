@@ -2,7 +2,7 @@
 
 Status (2026-12-21): **built** ([port note AUTONOTE-ARRIVE](../port-notes/AUTONOTE-ARRIVE.md)), from the owner's answers of 2026-12-21
 ([owner-questions.md](../decisions/owner-questions.md#autonote-arrive-the-visits-group-note-made-on-arrival-2026-12-21); "Yes, build
-it"); its gallery G-AUTONOTE-ARRIVE is with the owner.
+it"); its gallery G-AUTONOTE-ARRIVE approved by the owner on 2026-12-22.
 
 ## Why
 

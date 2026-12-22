@@ -8,7 +8,7 @@ when printing Progress Notes and the tooth chart's drag, the owner's choices of 
 the Chart's flicker. FB-4h ([section 11](#11-fb-4h-what-is-not-valid)): what a refused claims request found not valid. FB-4i
 ([section 12](#12-fb-4i-the-frame-and-the-tabs)): the drag's frame lagging, and the Chart's parts out of place after a tab. FB-4j
 ([section 13](#13-fb-4j-a-printer-windows-cannot-draw-for)): previews with a printer Windows cannot draw pages for. FB-4k
-([section 14](#14-fb-4k-a-note-across-the-whole-row)): a note across the whole row of Progress Notes.
+([section 14](#14-fb-4k-a-note-across-the-whole-row)): a note across the whole row of Progress Notes; its gallery G-FB4K approved by the owner on 2026-12-22.
 
 The requests (owner, 2026-12-15, quoted exactly):
 
