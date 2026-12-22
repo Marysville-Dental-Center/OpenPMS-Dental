@@ -186,6 +186,21 @@ namespace OpenPmsDentalBusiness {
 			return retVal;//could be empty string if no valid autonote name is found
 		}
 
+		///<summary>What a response that names an auto note ("Response text : {AutoNoteName}") writes itself: the text left of the colon on a line of its
+		///own; "" without a colon.</summary>
+		public static string GetResponseText(string promptResponse) {
+			Meth.NoCheckMiddleTierRole();
+			int colonPos=promptResponse.IndexOf(":");
+			return colonPos==-1 ? "" : promptResponse.Substring(0,colonPos)+"\r\n";
+		}
+
+		///<summary>The auto note a response names, as it is put in after the response's own text: without the line end auto notes are saved with. ""
+		///when there is none of this name.</summary>
+		public static string GetNestedText(string autoNoteName) {
+			Meth.NoCheckMiddleTierRole();
+			return GetByTitle(autoNoteName).TrimEnd('\n').TrimEnd('\r');
+		}
+
 		///<summary>Returns true if there is a valid AutoNote for the passed in AutoNoteName.</summary>
 		public static bool IsValidAutoNote(string autoNoteName) {
 			Meth.NoCheckMiddleTierRole();

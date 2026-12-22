@@ -1,8 +1,8 @@
 // SCRIBE-1 (docs/specs/scribe-1-dictation.md, section 9): the speech part's operations through one session: the dictation jobs (listSpeechJobs,
-// createSpeechJob, getSpeechJob, retrySpeechJob, acceptSpeechJob, discardSpeechJob), the transcription computer (getSpeechTranscriber, getSpeechQueue),
-// the providers' microphones and buttons (listSpeechDevices, setSpeechDevices) and live phrases (transcribeSpeechPhrase; SCRIBE-5b,
-// docs/specs/scribe-structured-entry.md, section 1). The settings are the catalog's (ApiSettingsClient, part Speech).
-// Synchronous: the windows call it on a background thread. A job's transcript and prompt are answer data: nothing here logs them (ApiLog names
+// createSpeechJob, getSpeechJob, retrySpeechJob, acceptSpeechJob, discardSpeechJob), drafts of a job (createSpeechDraft, SCRIBE-3), the transcription
+// computer (getSpeechTranscriber, getSpeechQueue), the providers' microphones and buttons (listSpeechDevices, setSpeechDevices) and live phrases
+// (transcribeSpeechPhrase; SCRIBE-5b, docs/specs/scribe-structured-entry.md, section 1). The settings are the catalog's (ApiSettingsClient, part Speech).
+// Synchronous: the windows call it on a background thread. A job's transcript, prompt and drafts are answer data: nothing here logs them (ApiLog names
 // operations, statuses and codes only) and no message carries them.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
@@ -45,7 +45,13 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public const string CodeAudioNameTaken="audio_name_taken";
 		public const string CodeIdempotencyMismatch="idempotency_mismatch";
 		public const string CodeWrongState="wrong_state";
+		public const string CodeDraftsOff="drafts_off";
 		public const string KindNote="Note";
+		///<summary>A note a template can be filled from too (and a summary written, as from a Note): what notes are dictated as while the practice has drafts
+		///on, since which of them the user will want is not known before the text is there.</summary>
+		public const string KindTemplate="Template";
+		///<summary>The API lets the language model's provider take 2 minutes.</summary>
+		public static readonly TimeSpan TimeoutDraft=TimeSpan.FromSeconds(150);
 		public const int PageSize=100;
 		///<summary>The most jobs read; a longer list is cut.</summary>
 		public const int MaxJobs=500;
@@ -102,9 +108,18 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			return _funcSession().Send<SpeechJob>(new ApiCall(ApiOperations.RetrySpeechJob) { PathValues=Path(jobNum) }).Value!;
 		}
 
-		///<summary>Closes a reviewed job whose text was saved: its text and recording are deleted. A job already closed, or gone, counts as done.</summary>
-		public void AcceptJob(long jobNum) {
-			SendClosing(new ApiCall(ApiOperations.AcceptSpeechJob) { PathValues=Path(jobNum),Body=new SpeechAccept() });
+		///<summary>Closes a reviewed job whose text was saved: its text and recording are deleted. A job already closed, or gone, counts as done. draftKind:
+		///the draft the saved text came from, "" for the dictated text.</summary>
+		public void AcceptJob(long jobNum,string draftKind="") {
+			SendClosing(new ApiCall(ApiOperations.AcceptSpeechJob) { PathValues=Path(jobNum),Body=new SpeechAccept { DraftKind=draftKind=="" ? null : draftKind } });
+		}
+
+		///<summary>Has the API make a draft of a Ready job: it sends the job's transcript and the request's lists to its language model provider, the
+		///patient's identifiers taken out. Takes up to 2 minutes. DictationDraftTexts.GetProblem says a refusal in staff words. Throws
+		///OperationCanceledException when cancelled; the API may then still finish it and keep it on the job.</summary>
+		public SpeechDraft CreateDraft(long jobNum,DictationDraftRequest dictationDraftRequest,CancellationToken cancellationToken) {
+			return _funcSession().Send<SpeechDraft>(new ApiCall(ApiOperations.CreateSpeechDraft) { PathValues=Path(jobNum),Timeout=TimeoutDraft,
+				CancellationToken=cancellationToken,Body=new SpeechDraftRequest { Kind=dictationDraftRequest.Kind,Context=dictationDraftRequest.Context } }).Value!;
 		}
 
 		///<summary>Throws an open job away with its recording. A job already closed, or gone, counts as done.</summary>

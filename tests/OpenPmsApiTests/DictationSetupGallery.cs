@@ -25,9 +25,9 @@ namespace OpenPmsApi.Tests {
 		private static readonly DateTimeOffset _now=new DateTimeOffset(2026,12,21,22,30,0,TimeSpan.Zero);
 		private static readonly string[] _arrayStates={
 			"computer1-saved","computer1-changed","computer1-testing","computer1-heard","computer1-lowrate","computer1-silent","computer1-shortcutrefused",
-			"computer1-nomicrophone",
+			"computer1-nomicrophone","computer1-drafts",
 			"devices-list","devices-readonly","devices-empty","devices-notserved",
-			"practice-on","practice-off","practice-changed","practice-nofolder","practice-folderunreachable","practice-readonly","practice-notserved",
+			"practice-on","practice-drafts","setting-drafts","practice-off","practice-changed","practice-nofolder","practice-folderunreachable","practice-readonly","practice-notserved",
 			"transcription-ready","transcription-cpu","transcription-paused","transcription-folder","transcription-off","transcription-never",
 			"transcription-notserved",
 			"press-waiting","press-other","press-heard",
@@ -53,7 +53,7 @@ namespace OpenPmsApi.Tests {
 			if(string.IsNullOrEmpty(folder)) {
 				Assert.Inconclusive("Opt-in: OPMS_UI_DOC_SCREENSHOTS names the folder for the how-to screenshots.");
 			}
-			Draw(folder!,new[] { ("practice-on","howto-dictation-practice"),("computer1-heard","howto-dictation-microphone"),
+			Draw(folder!,new[] { ("setting-drafts","howto-dictation-drafts-setting"),("practice-on","howto-dictation-practice"),("computer1-heard","howto-dictation-microphone"),
 				("devices-list","howto-dictation-devices"),("buttons-edit","howto-dictation-buttons"),("transcription-ready","howto-dictation-computer") },new[] { 1f });
 		}
 
@@ -135,6 +135,69 @@ namespace OpenPmsApi.Tests {
 				Assert.AreEqual(2,grid.ListGridRows.Count,"The button it was added with.");
 				Assert.AreEqual(0,grid.GetSelectedIndex());
 				StringAssert.Contains(Field<WpfControls.UI.Label>(frmDictationDeviceEdit,"labelButtonAdvice").Text,"F13 to F24");
+			});
+		}
+
+		///<summary>SCRIBE-3: turning drafts on is confirmed once, with what then leaves the practice; No leaves them off, and turning them off asks nothing.
+		///What a user sees first can be chosen while they are on, and is saved for the user.</summary>
+		[TestMethod]
+		public void Drafts_TurnedOnOnlyAfterYes_AndShowFirstIsTheUsersOwn() {
+			using DictationRig rig=new DictationRig();
+			foreach(SystemSetting systemSetting in MakeEntries()) {
+				rig.Server.Settings.AddEntry(systemSetting,GetValue(systemSetting.Key));
+			}
+			WpfGalleryKit.RunSta(() => {
+				SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(Dispatcher.CurrentDispatcher));
+				DictationSetupWindowData dictationSetupWindowData=MakeData(canChange:true);
+				ApiETags apiETags=new ApiETags();
+				dictationSetupWindowData.Client=new DictationSetupClient(() => rig.Session,apiETags,_address);
+				dictationSetupWindowData.Settings.FuncRead=part => ApiSettingsClient.Read(() => rig.Session,apiETags,part,_address);
+				dictationSetupWindowData.Settings.FuncSave=(part,changes,eTag,entries) => new ApiSettingsClient(() => rig.Session,apiETags).SaveValues(part,changes,eTag,entries);
+				List<string> listAsked=new List<string>();
+				bool isYes=false;
+				dictationSetupWindowData.FuncConfirm=(x,text) => {
+					listAsked.Add(text);
+					return isYes;
+				};
+				List<DictationView> listSaved=new List<DictationView>();
+				dictationSetupWindowData.ActionSetShowFirst=listSaved.Add;
+				FrmDictationSetup frmDictationSetup=new FrmDictationSetup(dictationSetupWindowData);
+				WpfGalleryKit.RaiseLoad(frmDictationSetup);
+				Raise(frmDictationSetup,"Shown");
+				WpfControls.UI.Label labelStateValue=Field<WpfControls.UI.Label>(frmDictationSetup,"labelStateValue");
+				PumpUntil(() => labelStateValue.Visible && labelStateValue.Text!="");
+				ApiSettingsTab apiSettingsTab=Field<ApiSettingsTab>(frmDictationSetup,"_apiSettingsTab");
+				WpfControls.UI.ComboBox comboShowFirst=Field<WpfControls.UI.ComboBox>(frmDictationSetup,"comboShowFirst");
+				Assert.IsFalse(comboShowFirst.IsEnabled);
+				StringAssert.Contains(apiSettingsTab.Editor!.GetRow("Speech.DraftsEnabled").Description,"leaves the practice","In the setting's own place.");
+				StringAssert.Contains(apiSettingsTab.Editor.GetRow("Speech.DraftsEnabled").Description,"agreement");
+				void Save(string value) {
+					Assert.AreEqual("",apiSettingsTab.Editor!.SetValue("Speech.DraftsEnabled",value));
+					WpfControls.UI.Button butSaveSettings=Field<WpfControls.UI.Button>(frmDictationSetup,"butSaveSettings");
+					((EventHandler?)butSaveSettings.GetType().GetField("Click",BindingFlags.Instance|BindingFlags.NonPublic)!.GetValue(butSaveSettings))!.Invoke(butSaveSettings,
+						EventArgs.Empty);
+					PumpUntil(() => !apiSettingsTab.IsBusy);
+				}
+				Save("true");
+				CollectionAssert.AreEqual(new[] { DictationDraftTexts.AskTurnOn },listAsked);
+				StringAssert.Contains(listAsked[0],"leave the practice");
+				Assert.IsTrue(apiSettingsTab.HasChanges,"Not saved.");
+				Assert.IsFalse(comboShowFirst.IsEnabled);
+				isYes=true;
+				Save("true");
+				Assert.AreEqual(2,listAsked.Count);
+				Assert.IsFalse(apiSettingsTab.HasChanges);
+				Assert.IsTrue(comboShowFirst.IsEnabled);
+				StringAssert.EndsWith(Field<WpfControls.UI.Label>(frmDictationSetup,"labelSettingsNote").Text,DictationDraftTexts.SettingsNote);
+				comboShowFirst.SelectedIndex=(int)DictationView.FilledTemplate;
+				typeof(FrmDictationSetup).GetMethod("butSaveComputer_Click",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(frmDictationSetup,
+					new object?[] { frmDictationSetup,EventArgs.Empty });
+				PumpUntil(() => Field<WpfControls.UI.Label>(frmDictationSetup,"labelComputerNote").Text=="Saved.");
+				CollectionAssert.AreEqual(new[] { DictationView.FilledTemplate },listSaved);
+				Save("false");
+				Assert.AreEqual(2,listAsked.Count,"Turning them off asks nothing.");
+				Assert.IsFalse(comboShowFirst.IsEnabled);
+				Raise(frmDictationSetup,"FormClosed");
 			});
 		}
 
@@ -342,6 +405,12 @@ namespace OpenPmsApi.Tests {
 					}
 					return frmDictationPressButton;
 				}
+				case "setting": {//SCRIBE-3: Edit Setting of what turns drafts on, with what then leaves the practice
+					ApiSettingsEditor apiSettingsEditor=ApiSettingsEditor.FromSection(DictationSetupTexts.WithDictationFirst(MakeSection()),ApiSettingReferences.None);
+					FrmApiSettingEdit frmApiSettingEdit=new FrmApiSettingEdit(apiSettingsEditor,apiSettingsEditor.GetRow("Speech.DraftsEnabled"));
+					WpfGalleryKit.RaiseLoad(frmApiSettingEdit);
+					return frmApiSettingEdit;
+				}
 				case "microphone":
 				case "buttons": {
 					DictationDeviceEditData dictationDeviceEditData=new DictationDeviceEditData { ListProviders=MakeProviders(),ListDevices=MakeDevices(),
@@ -386,6 +455,9 @@ namespace OpenPmsApi.Tests {
 					+"starts on the screen, with this computer's microphone." }
 				: new DictationDevicesRead { Devices=state=="empty" ? new List<SpeechDevice>() : MakeDevices(),ETag="\"1\"" });
 			ApiSettingsSection apiSettingsSection=MakeSection();
+			if(state=="drafts") {
+				apiSettingsSection.Values["Speech.DraftsEnabled"]=true;
+			}
 			if(state=="nofolder" || state=="off") {
 				apiSettingsSection.Values["Speech.DictationFolder"]="";
 				apiSettingsSection.Values["Speech.Enabled"]=state=="nofolder";
@@ -434,7 +506,7 @@ namespace OpenPmsApi.Tests {
 				dictationComputerSettings.MicrophoneDeviceKey="bt:001122aabb77";
 			}
 			frmDictationSetup.ShowThisComputer(dictationComputerSettings,state=="nomicrophone" ? new List<DictationMicrophone>() : MakeMicrophones(),
-				isHoldToTalk:false);
+				isHoldToTalk:false,state=="drafts" ? DictationView.Summary : DictationView.AsDictated);
 			DictationMicrophoneTestResult Result(float peakLevel) {
 				DictationMicrophoneTestResult dictationMicrophoneTestResult=new DictationMicrophoneTestResult();
 				typeof(DictationMicrophoneTestResult).GetProperty("PeakLevel")!.SetValue(dictationMicrophoneTestResult,peakLevel);

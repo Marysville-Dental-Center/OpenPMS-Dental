@@ -1,7 +1,8 @@
 // SCRIBE-1: the fake API's speech part (docs/specs/scribe-1-dictation.md, section 9; the specification's speech.yaml at 4078a5a): dictation jobs created
 // with a new name and an Idempotency-Key (409 audio_name_taken, idempotency_mismatch), listed without their transcripts to their author, retried,
 // accepted and thrown away (409 wrong_state); the transcription computer's state; the providers' devices with an ETag (412). A test plays the
-// transcription service (Transcribe, Fail), refuses requests, or loses an answer on the wire. Served by FakeApiServer for /speech/ but for the review
+// transcription service (Transcribe, Fail), refuses requests, or loses an answer on the wire. SCRIBE-3: drafts of a Ready job as createSpeechDraft makes
+// them (the kinds a job takes, the bounds of the lists, one draft of a kind kept on the job), their content given by the test (DraftKit). Served by FakeApiServer for /speech/ but for the review
 // assistants, which FakeSettingsApi has. In memory, synthetic data only.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
@@ -36,6 +37,15 @@ namespace OpenPmsApi.Tests {
 		///<summary>SCRIBE-1d: the practice's providers, a hidden one included: setSpeechDevices refuses any other (422 no_such_provider). Empty: not
 		///checked.</summary>
 		public HashSet<long> HashSetProvNums { get; }=new HashSet<long>();
+		///<summary>SCRIBE-3: createSpeechDraft is served; the practice's setting (409 drafts_off).</summary>
+		public bool HasDrafts { get; set; }=true;
+		public bool AreDraftsOn { get; set; }=true;
+		///<summary>What the language model answers: the Content for a request, given the transcript.</summary>
+		public Func<SpeechDraftRequest,string,JsonNode> FuncDraft { get; set; }=(x,y) => new JsonObject();
+		///<summary>What createSpeechDraft refuses with (status and code), "" for nothing.</summary>
+		public (int status,string code) DraftRefusal { get; set; }=(0,"");
+		///<summary>The bodies of the createSpeechDraft requests, as they came.</summary>
+		public List<string> ListDraftBodies { get; }=new List<string>();
 		///<summary>"METHOD path" of every request.</summary>
 		public List<string> ListCalls { get; }=new List<string>();
 
@@ -43,6 +53,10 @@ namespace OpenPmsApi.Tests {
 			SystemPart systemPart=new SystemPart { Name="speech",Enabled=IsPartEnabled };
 			SystemPartResourcesItem resourceJobs=new SystemPartResourcesItem { Path="/speech/jobs",Since="1.0",Operations=SpeechClient.OperationIdsJobs.ToList() };
 			systemPart.Resources.Add(resourceJobs);
+			if(HasDrafts) {
+				systemPart.Resources.Add(new SystemPartResourcesItem { Path="/speech/jobs/{JobNum}/Drafts",Since="1.0",
+					Operations=new List<string> { "createSpeechDraft" } });
+			}
 			if(IsNewer) {
 				resourceJobs.Operations.Add("getSpeechQueue");
 				resourceJobs.Features=new List<string> { "SpeakingProvider" };
@@ -157,7 +171,10 @@ namespace OpenPmsApi.Tests {
 						if(speechJob.State!="Ready") {
 							return Problem(409,"wrong_state","The dictation is not ready.");
 						}
+						speechJob.AcceptedDraftKind=JsonSerializer.Deserialize<SpeechAccept>(recordedRequest.Body,ApiJson.Options)!.DraftKind;
 						return Close(speechJob,"Accepted");
+					case "drafts":
+						return Draft(recordedRequest,speechJob);
 					case "discard":
 						if(SpeechJobStates.IsClosed(speechJob.State)) {
 							return Problem(409,"wrong_state","The dictation is closed.");
@@ -182,8 +199,41 @@ namespace OpenPmsApi.Tests {
 		private static (int,string,string,string,bool,bool) Close(SpeechJob speechJob,string state) {
 			speechJob.State=state;
 			speechJob.Transcript=null;
+			speechJob.Drafts=null;
 			speechJob.DateTimeClosed=DateTimeOffset.UtcNow;
 			return FakeApiServer.Json(200,speechJob);
+		}
+
+		///<summary>SCRIBE-3: as routes/speech/drafts.rs answers, in its order.</summary>
+		private (int,string,string,string,bool,bool) Draft(RecordedRequest recordedRequest,SpeechJob speechJob) {
+			ListDraftBodies.Add(recordedRequest.Body);
+			SpeechDraftRequest speechDraftRequest=JsonSerializer.Deserialize<SpeechDraftRequest>(recordedRequest.Body,ApiJson.Options)!;
+			List<SpeechDraftContextTemplatePromptsItem> listPrompts=speechDraftRequest.Context?.TemplatePrompts??new List<SpeechDraftContextTemplatePromptsItem>();
+			if(listPrompts.Any(x => string.IsNullOrWhiteSpace(x.Name) || (x.Options??new List<string>()).Any(string.IsNullOrWhiteSpace))) {
+				return Problem(400,"invalid","Text is missing.","Context.TemplatePrompts");
+			}
+			if(listPrompts.Count>100 || listPrompts.Any(x => x.Name.Length>255 || x.Options?.Count>100 || x.Options?.Any(y => y.Length>255)==true)) {
+				return Problem(422,"context_too_large","The lists sent are larger than drafts take");
+			}
+			if(speechJob.State!="Ready") {
+				return Problem(409,"wrong_state","Only a job ready for review takes a draft");
+			}
+			if(speechDraftRequest.Kind=="Summary" ? speechJob.Kind!="Note" && speechJob.Kind!="Template" : speechDraftRequest.Kind!=speechJob.Kind) {
+				return Problem(409,"no_draft_for_kind","This job does not take a draft of this kind");
+			}
+			if(speechDraftRequest.Kind=="Template" && listPrompts.Count==0) {
+				return Problem(400,"required","The template's prompts","Context.TemplatePrompts");
+			}
+			if(!AreDraftsOn) {
+				return Problem(409,"drafts_off","Drafts are turned off for this practice");
+			}
+			if(DraftRefusal.code!="") {
+				return Problem(DraftRefusal.status,DraftRefusal.code,"The API's words for "+DraftRefusal.code);
+			}
+			SpeechDraft speechDraft=new SpeechDraft { Kind=speechDraftRequest.Kind,Model="example-model",Redactions=2,DateTimeCreated=DateTimeOffset.UtcNow,
+				Content=JsonSerializer.SerializeToElement(FuncDraft(speechDraftRequest,speechJob.Transcript??"")) };
+			speechJob.Drafts=(speechJob.Drafts??new List<SpeechDraft>()).Where(x => x.Kind!=speechDraft.Kind).Append(speechDraft).ToList();
+			return FakeApiServer.Json(201,speechDraft);
 		}
 
 		private (int,string,string,string,bool,bool) Create(RecordedRequest recordedRequest,long userNum) {
@@ -208,6 +258,7 @@ namespace OpenPmsApi.Tests {
 				return Problem(409,"audio_name_taken","A dictation has this recording already.");
 			}
 			SpeechJob speechJob=Add(userNum,"Waiting",x => {
+				x.Kind=speechJobCreate.Kind;
 				x.PatNum=speechJobCreate.PatNum;
 				x.AptNum=speechJobCreate.AptNum;
 				x.ProvNum=speechJobCreate.ProvNum;
@@ -241,6 +292,7 @@ namespace OpenPmsApi.Tests {
 			foreach(SpeechJob speechJob in listAll.Skip(offset).Take(limit)) {
 				SpeechJob speechJobListed=JsonSerializer.Deserialize<SpeechJob>(JsonSerializer.Serialize(speechJob,ApiJson.Options),ApiJson.Options)!;
 				speechJobListed.Transcript=null;//left out of lists
+				speechJobListed.Drafts=null;
 				speechJobList.Items.Add(speechJobListed);
 			}
 			if(offset+limit<listAll.Count) {

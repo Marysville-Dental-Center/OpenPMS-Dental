@@ -148,8 +148,10 @@ namespace OpenPmsDental {
 				return heightMin;
 			}
 			label.Height=double.NaN;
-			label.Measure(new Size(label.Width,double.PositiveInfinity));
-			return Math.Max(heightMin,Math.Ceiling(label.DesiredSize.Height));
+			//SCRIBE-3: what is measured holds the margin too, which is where the label is in the window, not its height: a described setting had gaps.
+			double heightMargin=label.Margin.Top+label.Margin.Bottom;
+			label.Measure(new Size(label.Width+label.Margin.Left+label.Margin.Right,double.PositiveInfinity));
+			return Math.Max(heightMin,Math.Ceiling(label.DesiredSize.Height-heightMargin));
 		}
 
 		private void FrmApiSettingEdit_PreviewKeyDown(object sender,KeyEventArgs e) {

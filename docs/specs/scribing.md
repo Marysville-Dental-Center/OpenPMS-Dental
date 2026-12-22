@@ -13,8 +13,8 @@ section 14).
 > **Refined on 2026-12-21** (section 14, decisions 19 to 30): the program's screens (section 8), the worn microphone whose buttons start
 > perio, observations or treatment (8.3), observations live on the tooth chart (8.5), and the order of the packages (section 13). The
 > transcription service is a Rust program in a repository of its own, `scribe-speech-to-text` (sections 2 and 4). On the program's side
-> SCRIBE-1 (dictation into notes) and SCRIBE-5 (perio by voice) are built ([SCRIBE-1](../port-notes/SCRIBE-1.md), [SCRIBE-5](../port-notes/SCRIBE-5.md) and
-> [SCRIBE-5b](../port-notes/SCRIBE-5b.md)); not yet tried with real voices.
+> SCRIBE-1 (dictation into notes), SCRIBE-5 (perio by voice) and SCRIBE-3 (summaries and filled templates) are built ([SCRIBE-1](../port-notes/SCRIBE-1.md), [SCRIBE-5](../port-notes/SCRIBE-5.md) and
+> [SCRIBE-5b](../port-notes/SCRIBE-5b.md), [SCRIBE-3](../port-notes/SCRIBE-3.md)); not yet tried with real voices.
 
 ## 1. What it does
 
@@ -332,6 +332,7 @@ The Dictation window becomes the review panel when the text arrives (from My dic
 | **Play** | Plays the recording until the job is closed. A click in the text plays from that passage: the service times phrases or sentences, not words |
 | **Dictate Again** | Discards this result and records again |
 | **Throw Away** | Discards the job; the audio is deleted |
+| **Show** (SCRIBE-3; with drafts on) | As Dictated, Summary, or Filled Template: a draft of the note with what to check marked ([scribe-structured-entry.md](scribe-structured-entry.md), section 5) |
 
 The window's own OK saves the note, with its note history, signature and security log, and only then is the job accepted and its audio
 deleted. When the window is cancelled, the job stays ready in My dictations.
@@ -517,7 +518,7 @@ stay as they were.
 | SCRIBE-1 | Recording to the share, dictation jobs through the API, the Dictate button and bar, the review panel, My dictations, Setup > Dictation; plain transcripts into the notes of Edit Procedure, Group Note and Append Note; the providers' microphones and button devices, with the Note button (8.1 to 8.3, 8.8). First: the devices tried (8.3). With it: SCRIBE-0's layer removed and ScribeBench moved (section 4; done), and the benchmark run with real voices | The transcription service (built in its repository); section 11's additions |
 | SCRIBE-5 | (**built**, [port note](../port-notes/SCRIBE-5b.md)) Live perio (8.4): the dental prompt and normalising, the perio reader, the commands and the Perio button, with Windows speech recognition kept as the second way | SCRIBE-1; the API's live phrases (built) |
 | SCRIBE-2 | Observations on the tooth chart, live (8.5): the Chart's Dictation tab, the conditions reader and the Observations button; endodontic measurements | SCRIBE-5 |
-| SCRIBE-3 | Summaries and note templates: drafts through the OpenPMS API's Claude call, off until turned on | SCRIBE-1; the API's drafts operation |
+| SCRIBE-3 | (**built**, [port note](../port-notes/SCRIBE-3.md)) Summaries and note templates: drafts through the OpenPMS API's Claude call, off until turned on | SCRIBE-1; the API's drafts operation |
 | SCRIBE-4 | Treatment plans and completing procedures: structured drafts, Open PMS's checks, the per-item review and the Treatment button (8.6); the request's context sends each procedure code with its `CodeNum` and `TreatArea` (the API refuses these two kinds otherwise, specification `244d468`) | SCRIBE-2, SCRIBE-3 |
 | SCRIBE-6 | Next steps, lab slips, medical history flags ([design](scribe-orders-documents-visits.md)) | SCRIBE-3 |
 | SCRIBE-7 | Claim narratives, referral letters, the after-visit summary for the patient (from the chart, so it needs no recording) | SCRIBE-3 |

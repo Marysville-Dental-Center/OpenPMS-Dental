@@ -27,7 +27,7 @@ the program sends, and when, in the [privacy statement](../privacy.md).
 - **Dictate a chart note** ([how-to](../how-to/dictate-a-note.md)): **Dictate** beside Auto Note in the Group Note and Append Note windows, and on the
   right-click menu of a group note typed in Progress Notes. In Edit Procedure it opens the visit's group note and records into it. Speak, press Stop and Send, check the text, add it to the note. Dictations not
   reviewed yet wait in **Dictations (n)** on the main toolbar. A provider's worn microphone and buttons start and stop it without touching the
-  screen. The text is made on the practice's own transcription computer; nothing leaves the practice. Off until the practice turns it on in
+  screen. The text is made on the practice's own transcription computer; nothing leaves the practice unless it turns on drafts (below). Off until the practice turns it on in
   Setup > Dictation, and each user needs the new **Dictate** permission (Security, Chart Module). It needs an OpenPMS API that serves its speech part.
 - **Setup > Dictation** ([how-to](../how-to/set-up-dictation.md)): turn dictation on and name its folder, test a computer's microphone, choose a shortcut key and whether you press or hold
   Dictate, assign each provider's microphones and buttons, and see how the transcription computer is.
@@ -36,6 +36,10 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   transcription computer. The panel shows in large where the next readings go, and what was heard; when a phrase was not caught, nothing more is
   entered until the tooth and side are said or a cell is clicked. A worn microphone's **Perio** button opens the chart and starts it. The window's own speech
   recognition stays, for practices without dictation and for when the transcription computer is off. It needs an OpenPMS API that serves live phrases.
+- **A summary of a dictation, or an auto note filled from it** ([how-to](../how-to/dictate-a-note.md#a-summary-or-an-auto-note-filled-in)): the Dictation window's new
+  list **Show** has As Dictated, Summary and Filled Template. A draft is made by the practice's OpenPMS API with a language model when the user asks for it; what was
+  not found in the dictation is marked, and nothing goes into the note before it is read and added. Off until the practice turns it on in Setup > Dictation, which says what then
+  leaves the practice ([SCRIBE-3](../port-notes/SCRIBE-3.md)).
 - **Inbox (n)** on the main toolbar shows how many contacts wait in the CRM's follow-up inbox; the number was never drawn before.
 - **The setup no longer carries an unused library:** `Whisper.net.dll` and `Microsoft.Extensions.AI.Abstractions.dll` are gone, and running the setup
   over an earlier version deletes them ([SCRIBE-0](../port-notes/SCRIBE-0.md)).

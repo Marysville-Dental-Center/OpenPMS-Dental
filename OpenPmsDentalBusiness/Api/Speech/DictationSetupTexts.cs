@@ -262,7 +262,8 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		#endregion Providers' devices
 
 		#region Practice
-		///<summary>The Speech part with dictation's two settings first: on or off, and the folder. The others keep the catalog's order.</summary>
+		///<summary>The Speech part with dictation's two settings first: on or off, and the folder. The others keep the catalog's order. SCRIBE-3: the setting
+		///that turns drafts on says what then leaves the practice, in Edit Setting, whatever the catalog describes.</summary>
 		public static ApiSettingsSection WithDictationFirst(ApiSettingsSection apiSettingsSection) {
 			List<SystemSetting> listFirst=new List<SystemSetting>();
 			foreach(string key in new[] { SpeechSetup.KeyEnabled,SpeechSetup.KeyDictationFolder }) {
@@ -271,6 +272,10 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 					systemSetting.Order=int.MinValue+listFirst.Count;//the editor orders a group's rows by it, and the groups by their first entry
 					listFirst.Add(systemSetting);
 				}
+			}
+			SystemSetting? systemSettingDrafts=apiSettingsSection.Entries.FirstOrDefault(x => x.Key==SpeechSetup.KeyDraftsEnabled);
+			if(systemSettingDrafts!=null) {
+				systemSettingDrafts.Description=DictationDraftTexts.SettingDescription;
 			}
 			apiSettingsSection.Entries=listFirst.Concat(apiSettingsSection.Entries.Where(x => !listFirst.Contains(x))).ToList();
 			return apiSettingsSection;
@@ -289,7 +294,19 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			if(folder=="") {
 				return "Dictation stays off until the dictation folder is named.";
 			}
-			return DictationFolder.TryParse(folder,out string problem)==null ? problem : "Dictation is on for users with the permission Dictate.";
+			return DictationFolder.TryParse(folder,out string problem)==null ? problem : "Dictation is on for users with the permission Dictate."
+				+(AreDraftsOn(apiSettingsEditor) ? " "+DictationDraftTexts.SettingsNote : "");
+		}
+
+		///<summary>Whether the practice has drafts on, as the settings were read or saved; false when they are not there.</summary>
+		public static bool AreDraftsOn(ApiSettingsEditor? apiSettingsEditor) {
+			ApiSettingRow? apiSettingRow=apiSettingsEditor?.FindRow(SpeechSetup.KeyDraftsEnabled);
+			return apiSettingRow!=null && !apiSettingRow.IsChanged && apiSettingsEditor!.GetEditText(apiSettingRow)=="true";
+		}
+
+		public static bool IsTurningDraftsOn(JsonObject jsonObjectChanges) {
+			return jsonObjectChanges.TryGetPropertyValue(SpeechSetup.KeyDraftsEnabled,out JsonNode? jsonNode) && jsonNode is JsonValue jsonValue
+				&& jsonValue.TryGetValue(out bool areOn) && areOn;
 		}
 
 		///<summary>What is wrong with a changed dictation folder before it is saved; "" when nothing: it is not among the changes, is cleared, or this

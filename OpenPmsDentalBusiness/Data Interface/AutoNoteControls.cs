@@ -166,6 +166,18 @@ namespace OpenPmsDentalBusiness {
 			return Regex.Matches(noteText,@"\[Prompt:""[a-zA-Z_0-9 ]+""\]").OfType<Match>().ToList();
 		}
 
+		///<summary>The name in a prompt as GetPrompts finds it: Shade of [Prompt:"Shade"].</summary>
+		public static string GetPromptName(string prompt) {
+			Meth.NoCheckMiddleTierRole();
+			return prompt.Substring(9,prompt.Length-11);
+		}
+
+		///<summary>A OneResponse's or MultiResponse's responses, one per line of its options.</summary>
+		public static string[] GetOptions(AutoNoteControl autoNoteControl) {
+			Meth.NoCheckMiddleTierRole();
+			return (autoNoteControl.ControlOptions??"").Split(new string[] {"\r\n"},StringSplitOptions.RemoveEmptyEntries);
+		}
+
 		///<summary>(Only used during AutoNote import process) Takes in a List of SerializableAutoNoteControl and SerializableAutoNotes and trims 
 		///the Control list down to only the unique items. This appends numbers to names if names are duplicated but prompt text is new and, in 
 		///that case, changes the prompt name in the associated AutoNote.MainText. This operates on the objects passed in so there is no return

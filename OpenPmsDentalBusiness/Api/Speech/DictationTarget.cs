@@ -73,7 +73,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		///<summary>The place of a job, whatever client made it: anything but this build's own window, field and key is Unknown.</summary>
 		public static DictationTarget FromJob(SpeechJob speechJob,string words="") {
 			DictationPlaceKind kind=GetKind(speechJob.Place,out long procNum);
-			if(speechJob.Kind!=SpeechClient.KindNote) {
+			if(speechJob.Kind!=SpeechClient.KindNote && speechJob.Kind!=SpeechClient.KindTemplate) {
 				kind=DictationPlaceKind.Unknown;
 				procNum=0;
 			}
@@ -135,9 +135,21 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 
 		///<summary>The transcript is untrusted text: new lines as Windows', tabs as spaces, and no other control character.</summary>
 		public static string Clean(string? text) {
+			return Clean(text,out _);
+		}
+
+		///<summary>arrayPlaces: for each character of text, where it is in the text returned (one that was taken out: where the next is).</summary>
+		public static string Clean(string? text,out int[] arrayPlaces) {
+			string textGiven=text??"";
 			StringBuilder stringBuilder=new StringBuilder();
-			foreach(char c in (text??"").Replace("\r\n","\n").Replace('\r','\n')) {
-				if(c=='\n') {
+			arrayPlaces=new int[textGiven.Length];
+			for(int i=0;i<textGiven.Length;i++) {
+				char c=textGiven[i];
+				arrayPlaces[i]=stringBuilder.Length;
+				if(c=='\r' && i+1<textGiven.Length && textGiven[i+1]=='\n') {
+					continue;//one new line: its \n writes it
+				}
+				if(c=='\n' || c=='\r') {
 					stringBuilder.Append("\r\n");
 				}
 				else if(c=='\t') {
@@ -162,12 +174,16 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			}
 		}
 
-		///<summary>Add to Note put textInserted of job jobNum into the note, which was noteTextBefore until then.</summary>
+		///<summary>Add to Note put textInserted of job jobNum into the note, which was noteTextBefore until then. An auto note's prompts left in a filled
+		///template (SCRIBE-3) are not counted as its words: staff replace them.</summary>
 		public void Add(long jobNum,string textInserted,string noteTextBefore) {
 			if(_listInserts.Count==0) {
 				_listWordsBefore=GetWords(noteTextBefore);
 			}
 			_listInserts.RemoveAll(x => x.Key==jobNum);//put in twice: the last time counts
+			foreach(string prompt in AutoNoteControls.GetPrompts(textInserted).Select(x => x.Value).Distinct()) {
+				textInserted=textInserted.Replace(prompt," ",StringComparison.Ordinal);
+			}
 			_listInserts.Add(new KeyValuePair<long,List<string>>(jobNum,GetWords(textInserted)));
 		}
 

@@ -41,9 +41,10 @@ namespace OpenPmsDental {
 			// 
 			// labelSelection
 			// 
-			this.labelSelection.Location = new System.Drawing.Point(15, 653);
+			this.labelSelection.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
+			this.labelSelection.Location = new System.Drawing.Point(8, 649);
 			this.labelSelection.Name = "labelSelection";
-			this.labelSelection.Size = new System.Drawing.Size(268, 14);
+			this.labelSelection.Size = new System.Drawing.Size(324, 18);
 			this.labelSelection.TabIndex = 8;
 			this.labelSelection.Text = "Select an Auto Note by double clicking.";
 			this.labelSelection.Visible = false;

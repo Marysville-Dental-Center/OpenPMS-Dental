@@ -152,8 +152,9 @@ types), `ForkMigrations` and `ForkMigrationTests` (namespaces), `ForkBServerTest
 Dental's own names. What remains:
 
 **A user's own choice** has a row for each user, the key ending in the user's number: `DictationHoldToTalk12`, whether that user holds Dictate
-down (`DictationComputerSettings`, [SCRIBE-1d](../port-notes/SCRIBE-1d.md)). It is written with `UpdateValueIfUnchanged`: no permission, no log
-entry and no signal, and it is read from the database, not the cache.
+down (`DictationComputerSettings`, [SCRIBE-1d](../port-notes/SCRIBE-1d.md)); `DictationShowFirst12`, what that user sees first of a dictation, and
+`DictationTemplate12`, the auto note they filled last ([SCRIBE-3](../port-notes/SCRIBE-3.md)). They are written with `UpdateValueIfUnchanged`: no permission, no log
+entry and no signal, and they are read from the database, not the cache.
 
 **Settings, to move over time** (each in a package of its own, with its own SQL step moving the row as above):
 

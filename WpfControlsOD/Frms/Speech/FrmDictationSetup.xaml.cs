@@ -34,6 +34,7 @@ namespace OpenPmsDental {
 		private readonly DispatcherTimer _dispatcherTimerComputer=new DispatcherTimer { Interval=TimeSpan.FromSeconds(15) };
 		private DictationComputerSettings _dictationComputerSettings=new DictationComputerSettings();
 		private bool _isHoldToTalk;
+		private DictationView _dictationViewFirst;
 		private bool _isComputerLoaded;
 		private int _indexMicrophoneLoaded;
 		private List<DictationMicrophone> _listConnected=new List<DictationMicrophone>();
@@ -67,6 +68,10 @@ namespace OpenPmsDental {
 			PreviewKeyDown+=FrmDictationSetup_PreviewKeyDown;
 			textShortcut.PreviewKeyDown+=textShortcut_PreviewKeyDown;
 			comboMicrophone.SelectionChangeCommitted+=(sender,e) => ShowComputerNote();
+			comboShowFirst.Items.Add("As Dictated",DictationView.AsDictated);
+			comboShowFirst.Items.Add("Summary",DictationView.Summary);
+			comboShowFirst.Items.Add("Filled Template",DictationView.FilledTemplate);
+			comboShowFirst.SelectionChangeCommitted+=(sender,e) => ShowComputerNote();
 			gridDevices.CellDoubleClick+=(sender,e) => butEditDevice_Click(sender,EventArgs.Empty);
 			gridAssistants.CellDoubleClick+=(sender,e) => butEditAssistant_Click(sender,EventArgs.Empty);
 			_dispatcherTimerComputer.Tick+=dispatcherTimerComputer_Tick;
@@ -86,7 +91,7 @@ namespace OpenPmsDental {
 		#region Opening and closing
 		private void FrmDictationSetup_Load(object? sender,EventArgs e) {
 			Lang.F(this);
-			foreach(Label label in new[] { labelMicrophoneNote,labelComputerNote,labelDevicesMessage,labelDevicesNote,labelAssistantsMessage,labelAssistantsNote,
+			foreach(Label label in new[] { labelMicrophoneNote,labelShowFirstNote,labelComputerNote,labelDevicesMessage,labelDevicesNote,labelAssistantsMessage,labelAssistantsNote,
 				labelComputerMessage,labelComputerFoot })
 			{
 				label.ColorText=UiTheme.GetColorWpf(EnumUiColor.TextSecondary);
@@ -123,6 +128,7 @@ namespace OpenPmsDental {
 					return;
 				}
 				await _apiSettingsTab.LoadAsync();
+				ShowDraftsOn();
 				await ReadDevicesAsync();
 				await ReadAssistantsAsync();
 				await ReadComputerAsync(isBackground:false);
@@ -170,6 +176,7 @@ namespace OpenPmsDental {
 		public void ShowSettings(ApiSettingsSection apiSettingsSection) {
 			ApiSettingsGridView.SetColumns(gridSettings,300,160);
 			_apiSettingsTab.Show(DictationSetupTexts.WithDictationFirst(apiSettingsSection));
+			ShowDraftsOn();
 			ShowPracticeButtons();
 		}
 		#endregion Opening and closing
@@ -180,20 +187,27 @@ namespace OpenPmsDental {
 			DictationComputerSettings dictationComputerSettings=new DictationComputerSettings();
 			List<DictationMicrophone> listConnected=new List<DictationMicrophone>();
 			bool isHoldToTalk=false;
+			DictationView dictationViewFirst=DictationView.AsDictated;
 			await System.Threading.Tasks.Task.Run(() => {
 				dictationComputerSettings=dictationSetupWindowData.FuncLoadComputer();
 				listConnected=dictationSetupWindowData.FuncGetMicrophones();
 				isHoldToTalk=dictationSetupWindowData.FuncGetIsHoldToTalk();
+				dictationViewFirst=dictationSetupWindowData.FuncGetShowFirst();
 			});
 			if(!_isClosed) {
-				ShowThisComputer(dictationComputerSettings,listConnected,isHoldToTalk);
+				ShowThisComputer(dictationComputerSettings,listConnected,isHoldToTalk,dictationViewFirst);
 			}
 		}
 
 		///<summary>This computer's settings as read or saved, with the microphones connected now.</summary>
-		public void ShowThisComputer(DictationComputerSettings dictationComputerSettings,List<DictationMicrophone> listConnected,bool isHoldToTalk) {
+		public void ShowThisComputer(DictationComputerSettings dictationComputerSettings,List<DictationMicrophone> listConnected,bool isHoldToTalk,
+			DictationView dictationViewFirst=DictationView.AsDictated)
+		{
 			_dictationComputerSettings=dictationComputerSettings;
 			_isHoldToTalk=isHoldToTalk;
+			_dictationViewFirst=dictationViewFirst;
+			comboShowFirst.SelectedIndex=(int)dictationViewFirst;
+			ShowDraftsOn();
 			textShortcut.Text=dictationComputerSettings.ShortcutKey;
 			ShowShortcutNote("");
 			checkTones.Checked=dictationComputerSettings.AreTonesOn;
@@ -203,6 +217,14 @@ namespace OpenPmsDental {
 			_isComputerLoaded=true;
 			butSaveComputer.IsEnabled=true;
 			ShowComputerNote();
+		}
+
+		///<summary>SCRIBE-3: Show First has an effect only while the practice has drafts on, as the settings were last read.</summary>
+		private void ShowDraftsOn() {
+			bool areOn=DictationSetupTexts.AreDraftsOn(_apiSettingsTab.Editor);
+			comboShowFirst.IsEnabled=areOn;
+			labelShowFirstNote.Text=areOn ? "What you see first when a dictation is ready to check. You can show the others there too."
+				: "Used when the practice turns drafts on (the Practice tab). Until then a dictation is shown as dictated.";
 		}
 
 		private void ShowMicrophones(List<DictationMicrophone> listConnected) {
@@ -237,7 +259,8 @@ namespace OpenPmsDental {
 
 		private bool IsThisComputerChanged() {
 			return _isComputerLoaded && (comboMicrophone.SelectedIndex!=_indexMicrophoneLoaded || textShortcut.Text!=_dictationComputerSettings.ShortcutKey
-				|| (checkTones.Checked==true)!=_dictationComputerSettings.AreTonesOn || radioHold.Checked!=_isHoldToTalk);
+				|| (checkTones.Checked==true)!=_dictationComputerSettings.AreTonesOn || radioHold.Checked!=_isHoldToTalk
+				|| comboShowFirst.SelectedIndex!=(int)_dictationViewFirst);
 		}
 
 		private void ShowComputerNote() {
@@ -252,6 +275,8 @@ namespace OpenPmsDental {
 				DictationComputerSettings dictationComputerSettings=GetThisComputer();
 				bool isHoldToTalk=radioHold.Checked;
 				bool isHoldChanged=isHoldToTalk!=_isHoldToTalk;
+				DictationView dictationViewFirst=(DictationView)comboShowFirst.SelectedIndex;
+				bool isShowFirstChanged=dictationViewFirst!=_dictationViewFirst;
 				DictationSetupWindowData dictationSetupWindowData=_dictationSetupWindowData;
 				SetBusy(true);
 				try {
@@ -260,6 +285,9 @@ namespace OpenPmsDental {
 						if(isHoldChanged) {
 							dictationSetupWindowData.ActionSetIsHoldToTalk(isHoldToTalk);
 						}
+						if(isShowFirstChanged) {
+							dictationSetupWindowData.ActionSetShowFirst(dictationViewFirst);
+						}
 					});
 				}
 				finally {
@@ -267,6 +295,7 @@ namespace OpenPmsDental {
 				}
 				_dictationComputerSettings=dictationComputerSettings;
 				_isHoldToTalk=isHoldToTalk;
+				_dictationViewFirst=dictationViewFirst;
 				_indexMicrophoneLoaded=comboMicrophone.SelectedIndex;
 				labelComputerNote.Text="Saved.";
 				dictationSetupWindowData.ActionSetupChanged();
@@ -673,9 +702,12 @@ namespace OpenPmsDental {
 		#endregion Providers' Devices
 
 		#region Practice
-		///<summary>Before the settings are sent: a new dictation folder is tried from this computer. One it cannot use may still be right (this computer
-		///off the practice's network), so staff decide.</summary>
+		///<summary>Before the settings are sent: turning drafts on is confirmed once, with what then leaves the practice (SCRIBE-3); a new dictation folder is
+		///tried from this computer. One it cannot use may still be right (this computer off the practice's network), so staff decide.</summary>
 		private async System.Threading.Tasks.Task<bool> ConfirmSettingsAsync(System.Text.Json.Nodes.JsonObject jsonObjectChanges) {
+			if(DictationSetupTexts.IsTurningDraftsOn(jsonObjectChanges) && !_dictationSetupWindowData.FuncConfirm(this,DictationDraftTexts.AskTurnOn)) {
+				return false;
+			}
 			if(!jsonObjectChanges.ContainsKey(SpeechSetup.KeyDictationFolder)) {
 				return true;
 			}
@@ -699,6 +731,7 @@ namespace OpenPmsDental {
 
 		///<summary>Whether dictation is on, and what this computer found when it tried the folder.</summary>
 		private string GetPracticeNote(ApiSettingsEditor apiSettingsEditor) {
+			ShowDraftsOn();
 			string note=DictationSetupTexts.GetPracticeNote(apiSettingsEditor);
 			ApiSettingRow? apiSettingRow=apiSettingsEditor.FindRow(SpeechSetup.KeyDictationFolder);
 			if(_folderTested=="" || apiSettingRow==null || apiSettingsEditor.GetEditText(apiSettingRow)!=_folderTested) {

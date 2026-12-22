@@ -15,6 +15,9 @@ namespace OpenPmsDental {
 	public partial class FormAutoNotes:FormODBase {
 		public AutoNote AutoNoteCur;
 		public bool IsSelectionMode;
+		///<summary>SCRIBE-3: with IsSelectionMode, for a user who only picks one to fill (the Dictation window's Choose Template): nothing here changes the
+		///auto notes, so there is no Import or Export and nothing can be dragged to another category.</summary>
+		public bool IsPickOnly;
 		///<summary>The pictures of the tree's ImageList by index (UI-9b-3, docs/port-notes/UI-9b.md, section 4): 0 a folder, 1 a document (the tree's default
 		///ImageIndex), as icons. FormAutoNoteExport's tree has the same list.</summary>
 		public static readonly EnumIcons[] ArrayIconsImageListTree=new EnumIcons[] { EnumIcons.ImageSelectorFolder,EnumIcons.ImageSelectorDoc };
@@ -49,6 +52,12 @@ namespace OpenPmsDental {
 			if(IsSelectionMode) {
 				butAdd.Visible=false;
 				labelSelection.Visible=true;
+				LayoutManager.MoveHeight(treeNotes,labelSelection.Top-treeNotes.Top-LayoutManager.Scale(4));//SCRIBE-3: the line is under the list, not over it
+			}
+			if(IsPickOnly) {
+				butExport.Visible=false;
+				butImport.Visible=false;
+				treeNotes.AllowDrop=false;
 			}
 			_userOdPref=UserOdPrefs.GetByUserAndFkeyType(Security.CurUser.UserNum,UserOdFkeyType.AutoNoteExpandedCats).FirstOrDefault();
 			AutoNoteL.FillListTree(treeNotes,_userOdPref);
@@ -125,6 +134,9 @@ namespace OpenPmsDental {
 
 		private void treeNotes_ItemDrag(object sender,ItemDragEventArgs e) {
 			treeNotes.SelectedNode=(TreeNode)e.Item;
+			if(IsPickOnly) {
+				return;
+			}
 			DoDragDrop(e.Item,DragDropEffects.Move);
 		}
 

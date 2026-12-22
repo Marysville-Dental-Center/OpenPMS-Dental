@@ -36,6 +36,11 @@ namespace OpenPmsDental {
 		public Action<DictationComputerSettings> ActionSaveComputer { get; set; }=x => { };
 		public Func<bool> FuncGetIsHoldToTalk { get; set; }=() => false;
 		public Action<bool> ActionSetIsHoldToTalk { get; set; }=x => { };
+		///<summary>SCRIBE-3: what the user sees first of a text to check; read and saved off the UI thread.</summary>
+		public Func<DictationView> FuncGetShowFirst { get; set; }=() => DictationView.AsDictated;
+		public Action<DictationView> ActionSetShowFirst { get; set; }=x => { };
+		///<summary>Asks Yes or No in a box over the window; the tests answer for it.</summary>
+		public Func<FrmODBase,string,bool> FuncConfirm { get; set; }=(frmODBase,text) => MsgBox.Show(frmODBase,MsgBoxButtons.YesNo,text);
 		///<summary>Whether a file can be made and deleted in the dictation folder from this computer: "" or why not. Off the UI thread.</summary>
 		public Func<DictationFolder,string> FuncTestFolder { get; set; }=x => x.GetTestProblem();
 		///<summary>Plays a WAV and returns at once; disposing what it gives stops it. Off the UI thread.</summary>
@@ -68,6 +73,8 @@ namespace OpenPmsDental {
 			dictationSetupWindowData.ActionSaveComputer=x => x.Save();
 			dictationSetupWindowData.FuncGetIsHoldToTalk=() => DictationComputerSettings.GetIsHoldToTalk(userNum);
 			dictationSetupWindowData.ActionSetIsHoldToTalk=x => DictationComputerSettings.SetIsHoldToTalk(userNum,x);
+			dictationSetupWindowData.FuncGetShowFirst=() => DictationComputerSettings.GetDraftChoice(userNum).View;
+			dictationSetupWindowData.ActionSetShowFirst=x => DictationComputerSettings.SetShowFirst(userNum,x);
 			return dictationSetupWindowData;
 		}
 	}

@@ -79,6 +79,9 @@ namespace UiRefreshTests {
 								return FB3Gallery.DrawDialogAt(formAutoNoteEdit,scale);
 							});
 							FB3Gallery.Save(folder,"autonote-group-note"+suffix,listSaved,listFailed,() => FB3Gallery.DrawChart(patNum,scale,controlChart => { }));
+							//SCRIBE-3: the Dictation window's Choose Template.
+							FB3Gallery.Save(folder,"drafts-choose-template"+suffix,listSaved,listFailed,
+								() => FB3Gallery.DrawDialogAt(new FormAutoNotes { IsSelectionMode=true,IsPickOnly=true },scale));
 						}
 					}
 					finally {
@@ -120,6 +123,9 @@ namespace UiRefreshTests {
 				MainText="Procedures:\r\n"+PROMPT+"\r\nAnesthetic: [Prompt:\"Anesthetic\"]\r\nIsolation: [Prompt:\"Isolation\"]\r\nShade: [Prompt:\"Shade\"]",
 			};
 			AutoNotes.Insert(autoNote);
+			AutoNotes.Insert(new AutoNote { AutoNoteName="Crown prep",MainText="Shade: [Prompt:\"Shade\"]" });
+			AutoNotes.Insert(new AutoNote { AutoNoteName="Extraction",MainText="Anesthetic: [Prompt:\"Anesthetic\"]" });
+			AutoNotes.RefreshCache();
 			return autoNote;
 		}
 

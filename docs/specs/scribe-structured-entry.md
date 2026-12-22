@@ -2,7 +2,8 @@
 
 Status (2026-12-21): sections 1 to 3 (perio) are **built**: the reader ([port note SCRIBE-5](../port-notes/SCRIBE-5.md)) and voice charting in the
 Perio Chart ([port note SCRIBE-5b](../port-notes/SCRIBE-5b.md); its gallery waits for the owner's approval; not yet tried with a real voice, microphone or
-transcription computer). Sections 4 to 6 are **designed**. The detailed design of [scribing.md](scribing.md)'s sections 8.4 to 8.6, in the order the
+transcription computer). Section 5 (drafts) is **built** ([port note SCRIBE-3](../port-notes/SCRIBE-3.md);
+not yet tried with a real language model). Sections 4 and 6 are **designed**. The detailed design of [scribing.md](scribing.md)'s sections 8.4 to 8.6, in the order the
 owner chose: perio, observations, treatment. It follows [SCRIBE-1](scribe-1-dictation.md), whose microphone, buttons, settings and
 transcription states it uses.
 
@@ -96,12 +97,24 @@ while dictation is off for the practice.
 
 ## 5. Drafts (SCRIBE-3)
 
-- **Summary** and **Template** for a note: in the Dictation window at Ready, **Show: As Dictated, Summary**, and for a note with a template,
-  **Filled Template**. The draft is asked for when first shown, never on its own; the choice is the user's preference.
-- Offered only when the practice turned drafts on (`Speech.DraftsEnabled`). While it is made: "Writing the summary"; it fails into the
-  reason, with the dictated text still there.
-- Each sentence with a quote not found is marked, with "Not found in the dictation: check". **Add to Note** with marks left asks once.
-- Accept names the kind (`DraftKind`).
+Built: [port note SCRIBE-3](../port-notes/SCRIBE-3.md).
+
+- **Show: As Dictated, Summary, Filled Template** in the Dictation window at Ready, for every note. The draft is asked for when first shown,
+  never on its own. What is shown first is the user's own choice (Setup > Dictation, **Show first**), As Dictated by default.
+- **Filled Template** fills one of the practice's auto notes, picked with **Choose Template** and remembered for the user. Its prompts are the blanks
+  sent, with those of auto notes its responses bring in; Open PMS puts the answers in as composing the auto note does. An answer that is not one of the
+  practice's responses is not used: it is shown as a question. A blank nobody spoke about stays, for Edit Auto Note. Open PMS fills Completed Procedures
+  itself, and never sends it.
+- Offered only when the practice turned drafts on (`Speech.DraftsEnabled`); off, the window is as without them. While one is made it says "Writing the
+  summary", and when it fails, the reason; the dictated text is there all the time, and **Add as Dictated** adds it.
+- **What is sent** by the program: the draft's kind, the tooth numbering and the auto note's prompts, the same text each time. Never anything of the
+  patient's. The API adds the transcript, the patient's identifiers taken out.
+- A sentence or blank with a quote not found is marked, with "Not found in the dictation: check"; so is one the draft is unsure of, and one with something of
+  the patient's taken out (`[patient]`). A click on it shows its words in the dictation, under the draft. Changing it clears the mark. **Add to Note**
+  with marks left asks once.
+- Corrections stay when another text is shown. Accept names the kind (`DraftKind`).
+- **Turning drafts on** says in the setting's own window what then leaves the practice, and that it needs an agreement with the provider that covers patient
+  information; saving it asks once.
 
 ## 6. Treatment (SCRIBE-4)
 

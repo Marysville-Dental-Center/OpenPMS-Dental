@@ -119,7 +119,7 @@ OpenPmsDental/Forms/FormAutoNoteResponsePicker.designer.cs	labelResponseText	8,8
 OpenPmsDental/Forms/FormAutoNoteResponsePicker.designer.cs	textResponseText	98,8	223,23	
 OpenPmsDental/Forms/FormAutoNoteResponsePicker.designer.cs	gridMain	8,35	313,463	
 OpenPmsDental/Forms/FormAutoNoteResponsePicker.designer.cs	.			450,542
-OpenPmsDental/Forms/FormAutoNotes.designer.cs	labelSelection	15,653	268,14	
+OpenPmsDental/Forms/FormAutoNotes.designer.cs	labelSelection	8,649	324,18	
 OpenPmsDental/Forms/FormAutoNotes.designer.cs	treeNotes	8,8	324,659	
 OpenPmsDental/Forms/FormAutoNotes.designer.cs	butAdd	340,48	79,26	
 OpenPmsDental/Forms/FormAutoNotes.designer.cs	checkCollapse	340,24	83,20	

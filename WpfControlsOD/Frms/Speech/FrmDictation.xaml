@@ -21,7 +21,23 @@
 			<Border x:Name="borderLevelFill" HorizontalAlignment="Left" VerticalAlignment="Stretch" Width="0" />
 		</Border>
 		<ui:Label x:Name="labelStatus" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="8,140,8,56" Text="(set at run time)" />
-		<ui:TextBox x:Name="textTranscript" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="8,83,8,52" IsMultiline="True" />
+		<ui:Label x:Name="labelShow" Width="56" Height="23" Margin="8,83,0,0" Text="Show" VAlign="Center" />
+		<ui:ComboBox x:Name="comboShow" Width="130" Height="23" Margin="68,83,0,0" />
+		<ui:Label x:Name="labelTemplate" HorizontalAlignment="Stretch" Height="23" Margin="206,83,132,0" Text="(set at run time)" VAlign="Center" />
+		<ui:Button x:Name="butTemplate" HorizontalAlignment="Right" Width="118" Height="24" Margin="0,83,8,0" Text="Choose Template" Click="butTemplate_Click" />
+		<ui:Label x:Name="labelDraft" HorizontalAlignment="Stretch" Height="36" Margin="8,112,8,0" Text="(set at run time)" IsWrap="True" />
+		<ui:Button x:Name="butTryAgain" HorizontalAlignment="Right" Width="84" Height="24" Margin="0,112,8,0" Text="Try Again" Click="butTryAgain_Click" />
+		<Grid x:Name="gridPanes" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="8,83,8,52">
+			<Grid.RowDefinitions>
+				<RowDefinition x:Name="rowText" Height="*" />
+				<RowDefinition x:Name="rowChecks" Height="0" />
+				<RowDefinition x:Name="rowDictated" Height="0" />
+			</Grid.RowDefinitions>
+			<ui:TextBox x:Name="textTranscript" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" IsMultiline="True" />
+			<ui:Grid x:Name="gridChecks" Grid.Row="1" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="0,6,0,0" Title="To check" />
+			<ui:Label x:Name="labelDictated" Grid.Row="2" HorizontalAlignment="Stretch" Height="18" Margin="0,6,0,0" Text="(set at run time)" />
+			<ui:TextBox x:Name="textDictated" Grid.Row="2" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="0,26,0,0" IsMultiline="True" ReadOnly="True" />
+		</Grid>
 		<ui:Label x:Name="labelProblem" HorizontalAlignment="Stretch" VerticalAlignment="Bottom" Height="36" Margin="8,0,8,48" Text="(set at run time)" />
 		<ui:Button x:Name="butLeft" VerticalAlignment="Bottom" Width="104" Height="32" Margin="8,0,0,8" Text="Cancel" Click="butLeft_Click" />
 		<ui:Button x:Name="butThird" HorizontalAlignment="Right" VerticalAlignment="Bottom" Width="76" Height="32" Margin="0,0,242,8" Text="Play" Click="butThird_Click" />

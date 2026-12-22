@@ -19,10 +19,18 @@ namespace OpenPmsDental {
 		///<summary>Texts corrected in a window that was closed without its user (a log off), or whose note did not open: shown again when the same user
 		///opens the dictation while the program runs. In memory alone: a transcript is never written to this computer's disk.</summary>
 		private readonly Dictionary<(long userNum,long jobNum),string> _dictCorrections=new Dictionary<(long,long),string>();
+		///<summary>SCRIBE-3: the same, of their drafts.</summary>
+		private readonly Dictionary<(long userNum,long jobNum),DictationDraftsKept> _dictDraftsKept=new Dictionary<(long,long),DictationDraftsKept>();
+		///<summary>SCRIBE-3: the kind of draft each job's text came from, from Add to Note until the note is saved.</summary>
+		private readonly Dictionary<long,string> _dictDraftKinds=new Dictionary<long,string>();
+		///<summary>SCRIBE-3: what the user sees first, and the auto note they filled last.</summary>
+		private DictationDraftChoice _dictationDraftChoice=new DictationDraftChoice();
 
 		///<summary>The dictation in the Dictation window.</summary>
 		private sealed class Current {
 			public DictationJobFlow Flow { get; }
+			///<summary>SCRIBE-3: null while the practice has drafts off.</summary>
+			public DictationDrafts? Drafts { get; }
 			public IDictationWindow? Window;
 			///<summary>The note box it goes into; null for one opened without its note.</summary>
 			public IDictationNotePlace? Place { get; }
@@ -30,8 +38,9 @@ namespace OpenPmsDental {
 			public bool IsFromButton;
 			public DictationFlowState StateHeard;
 
-			public Current(DictationJobFlow dictationJobFlow,IDictationNotePlace? dictationNotePlace) {
+			public Current(DictationJobFlow dictationJobFlow,IDictationNotePlace? dictationNotePlace,DictationDrafts? dictationDrafts) {
 				Flow=dictationJobFlow;
+				Drafts=dictationDrafts;
 				Place=dictationNotePlace;
 			}
 		}
@@ -83,13 +92,55 @@ namespace OpenPmsDental {
 		///<summary>The text of a window that closes without its user's word, when they corrected it: kept until they open the dictation again.</summary>
 		private void KeepCorrection(Current current) {
 			if(current.Window?.HasCorrectedText==true && current.Flow.State==DictationFlowState.Ready && current.Flow.Job!=null) {
-				_dictCorrections[(_userNum,current.Flow.Job.JobNum)]=current.Window.CorrectedText;
+				KeepCorrection(current,_userNum,current.Flow.Job.JobNum,current.Window.CorrectedText);
+			}
+		}
+
+		private void KeepCorrection(Current current,long userNum,long jobNum,string text) {
+			_dictCorrections[(userNum,jobNum)]=current.Drafts==null ? text : current.Drafts.TextDictated;
+			if(current.Drafts!=null) {
+				_dictDraftsKept[(userNum,jobNum)]=current.Drafts.GetKept();
 			}
 		}
 
 		///<summary>What was kept of dictation jobNum's corrections, "" for none; asked once its text is shown.</summary>
 		private string TakeCorrection(long jobNum) {
 			return _dictCorrections.Remove((_userNum,jobNum),out string? text) ? text : "";
+		}
+
+		///<summary>SCRIBE-3: the same for its drafts, null for none.</summary>
+		private DictationDraftsKept? TakeDraftsKept(long jobNum) {
+			return _dictDraftsKept.Remove((_userNum,jobNum),out DictationDraftsKept? dictationDraftsKept) ? dictationDraftsKept : null;
+		}
+
+		private void ForgetCorrections(long userNum,long jobNum) {
+			_dictCorrections.Remove((userNum,jobNum));
+			_dictDraftsKept.Remove((userNum,jobNum));
+		}
+
+		///<summary>SCRIBE-3: As Dictated, Summary and Filled Template of the texts to check, null while the practice has drafts off: the window is then as
+		///without them.</summary>
+		private DictationDrafts? MakeDrafts(DictationJobFlow dictationJobFlow) {
+			if(!_speechSetup!.AreDraftsOn) {
+				return null;
+			}
+			long userNum=_userNum;
+			DictationTarget dictationTarget=dictationJobFlow.Target;
+			return new DictationDrafts(dictationJobFlow,new DictationDraftOptions(_speechClient!) {
+				Choice=_dictationDraftChoice,
+				FuncToothNumbering=_parts.FuncToothNumbering,
+				FuncReadAutoNote=_parts.FuncReadAutoNote,
+				FuncReadProcedures=() => _parts.FuncReadProcedures(dictationTarget),
+				FuncTakeKept=() => TakeDraftsKept(dictationJobFlow.Job!.JobNum),
+				ActionTemplateChosen=(autoNoteNum,autoNoteName) => {
+					_dictationDraftChoice=new DictationDraftChoice(_dictationDraftChoice.View,autoNoteNum,autoNoteName);
+					InBackground(() => {
+						_parts.ActionSaveTemplate(userNum,autoNoteNum);
+						return _parts;
+					},x => { });
+				},
+				ActionBackground=_parts.ActionBackground,ActionInvoke=_parts.ActionInvoke,ActionLog=_parts.ActionLog,
+			});
 		}
 
 		///<summary>Opens the Dictation window. When that fails for whatever reason (its note's window went meanwhile), no dictation is under way after it:
@@ -102,7 +153,7 @@ namespace OpenPmsDental {
 				Events=_parts.Events,TimeProvider=_parts.TimeProvider,ActionBackground=_parts.ActionBackground,ActionInvoke=_parts.ActionInvoke,
 				ActionLog=_parts.ActionLog,ActionActivity=NoteActivity,
 			});
-			Current current=new Current(dictationJobFlow,dictationNotePlace);
+			Current current=new Current(dictationJobFlow,dictationNotePlace,MakeDrafts(dictationJobFlow));
 			_current=current;
 			try {
 				ShowWindow(current,speechSetup,canAddToNote);
@@ -133,6 +184,8 @@ namespace OpenPmsDental {
 				CanAddToNote=canAddToNote,
 				FuncAddToNote=x => AddToNote(current,x),
 				ActionDictateAgain=() => DictateAgain(current),
+				Drafts=current.Drafts,
+				FuncPickTemplate=_desk.PickTemplate,
 				FuncTakeCorrection=() => dictationJobFlow.Job==null ? "" : TakeCorrection(dictationJobFlow.Job.JobNum),
 				SoundOutput=_parts.FuncSoundOutput(),
 				KeyDictate=KeyDictate,
@@ -266,9 +319,11 @@ namespace OpenPmsDental {
 		///<summary>Add to Note: "" when the text is in the note, or the note opens for it; else why not, and the dictation stays in the window.</summary>
 		private string AddToNote(Current current,string text) {
 			IDictationNotePlace? dictationNotePlace=current.Place;
+			string draftKind=current.Drafts?.DraftKind??"";//asked before the flow closes
 			if(dictationNotePlace!=null && dictationNotePlace.TryOpen(current.Flow.Target)) {
 				long jobNum=current.Flow.AddToNote(text);
 				if(jobNum!=0) {
+					_dictDraftKinds[jobNum]=draftKind;
 					dictationNotePlace.Insert(jobNum,text);
 				}
 				return "";
@@ -292,7 +347,8 @@ namespace OpenPmsDental {
 			}
 			int generation=_generation;
 			long userNum=_userNum;
-			_dictCorrections[(userNum,jobNumOpened)]=text;//its window is gone; until the note has the text, nothing else holds the corrections
+			KeepCorrection(current,userNum,jobNumOpened,text);//its window is gone; until the note has the text, nothing else holds the corrections
+			_dictDraftKinds[jobNumOpened]=draftKind;
 			_parts.ActionInvoke(() => {//after the Dictation window is gone
 				if(generation!=_generation) {
 					return;//logged off meanwhile: it waits in My dictations
@@ -305,7 +361,7 @@ namespace OpenPmsDental {
 				}
 				bool isOpened=_desk.OpenNote(dictationTarget,dictationOpenAs,x => {
 					x.Insert(jobNumOpened,text);
-					_dictCorrections.Remove((userNum,jobNumOpened));
+					ForgetCorrections(userNum,jobNumOpened);
 				});
 				if(!isOpened) {
 					_desk.ShowMessage(DictationTexts.NoteNotOpened);
@@ -462,7 +518,7 @@ namespace OpenPmsDental {
 			},"The dictation could not be thrown away",x => {
 				string problem=x!="" ? x : problemUnsent;
 				if(problem=="") {
-					_dictCorrections.Remove((_userNum,myDictationRow.JobNum));
+					ForgetCorrections(_userNum,myDictationRow.JobNum);
 					_listJobs.RemoveAll(y => myDictationRow.UnsentId=="" && y.JobNum==myDictationRow.JobNum);
 					_listUnsent.RemoveAll(y => y.Id==myDictationRow.UnsentId);
 					ShowCount();

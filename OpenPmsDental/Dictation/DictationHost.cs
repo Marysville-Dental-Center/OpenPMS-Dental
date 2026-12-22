@@ -194,8 +194,10 @@ namespace OpenPmsDental {
 				return;
 			}
 			_hashSetAccepted.UnionWith(listJobNums);
+			Dictionary<long,string> dictDraftKinds=listJobNums.Distinct().ToDictionary(x => x,x => _dictDraftKinds.GetValueOrDefault(x,""));
 			foreach(long jobNum in listJobNums) {
-				_dictCorrections.Remove((_userNum,jobNum));
+				ForgetCorrections(_userNum,jobNum);
+				_dictDraftKinds.Remove(jobNum);
 			}
 			ShowCount();
 			DictationOutbox dictationOutbox=_outbox;
@@ -203,11 +205,11 @@ namespace OpenPmsDental {
 			InBackground(() => {
 				foreach(long jobNum in listJobNums) {
 					try {
-						dictationOutbox.QueueAccept(jobNum);
+						dictationOutbox.QueueAccept(jobNum,dictDraftKinds[jobNum]);
 					}
 					catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
 						_parts.ActionLog("Speech job "+jobNum.ToString(CultureInfo.InvariantCulture)+": its accept could not be noted here: "+ex.GetType().Name);
-						AcceptNow(speechClient,jobNum);
+						AcceptNow(speechClient,jobNum,dictDraftKinds[jobNum]);
 					}
 				}
 				return dictationOutbox;
@@ -215,9 +217,9 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>With a full disk the accept is asked for without a note of it; were that to fail too, the job stays Ready, which loses nothing.</summary>
-		private void AcceptNow(SpeechClient speechClient,long jobNum) {
+		private void AcceptNow(SpeechClient speechClient,long jobNum,string draftKind) {
 			try {
-				speechClient.AcceptJob(jobNum);
+				speechClient.AcceptJob(jobNum,draftKind);
 			}
 			catch(ApiException ex) {
 				_parts.ActionLog("Speech job "+jobNum.ToString(CultureInfo.InvariantCulture)+" could not be accepted: "+ex.ToLogLine());
@@ -268,6 +270,8 @@ namespace OpenPmsDental {
 			_dictNames.Clear();
 			_dictWheres.Clear();
 			_hashSetAccepted.Clear();
+			_dictDraftKinds.Clear();
+			_dictationDraftChoice=new DictationDraftChoice();
 			_listDevices=new List<SpeechDevice>();
 			_listAssistants=new List<SpeechReviewAssistant>();
 			_listJobs=new List<SpeechJob>();
@@ -377,6 +381,8 @@ namespace OpenPmsDental {
 			public SpeechSetup? Setup;
 			public DictationComputerSettings Computer=new DictationComputerSettings();
 			public bool IsHoldToTalk;
+			///<summary>Null while the practice has drafts off.</summary>
+			public DictationDraftChoice? DraftChoice;
 			public List<SpeechDevice>? Devices;
 			public List<SpeechReviewAssistant>? Assistants;
 		}
@@ -395,6 +401,7 @@ namespace OpenPmsDental {
 				SetupRead setupRead=new SetupRead { Computer=_parts.FuncReadComputer(),Setup=_parts.FuncReadSetup(funcSession,speechSetupKnown) };
 				if(SpeechEntry.IsShown(setupRead.Setup)) {
 					setupRead.IsHoldToTalk=_parts.FuncReadHoldToTalk(userNum);
+					setupRead.DraftChoice=setupRead.Setup.AreDraftsOn ? _parts.FuncReadDraftChoice(userNum) : null;
 				}
 				if(SpeechEntry.IsShown(setupRead.Setup) && setupRead.Setup.IsAnswering) {
 					setupRead.Assistants=TryRead("the reviewers",() => _parts.FuncReadAssistants(funcSession));
@@ -431,6 +438,7 @@ namespace OpenPmsDental {
 			_dictationComputerSettings=setupRead.Computer;
 			KeyDictate=DictationShortcut.Parse(setupRead.Computer.ShortcutKey);
 			IsHoldToTalk=setupRead.IsHoldToTalk;
+			_dictationDraftChoice=setupRead.DraftChoice??_dictationDraftChoice;
 			_listAssistants=setupRead.Assistants??_listAssistants;
 			_listDevices=setupRead.Devices??_listDevices;
 			_isShown=_isShown || SpeechEntry.IsShown(_speechSetup);

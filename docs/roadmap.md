@@ -28,8 +28,8 @@ Owner, 2026-11-26: "add some scribing features with OSS voice-to-text local mode
   screens, a worn microphone whose buttons start perio, observations or treatment, observations live on the tooth chart), packages
   SCRIBE-1 to SCRIBE-8, in the order notes, perio, observations, treatment, the rest. The OpenPMS API's speech part is built, and so is the
   transcription service, in its own repository; SCRIBE-1 is built
-  ([design](specs/scribe-1-dictation.md), [port note](port-notes/SCRIBE-1.md)); perio by voice (SCRIBE-5) is built
-  ([port note](port-notes/SCRIBE-5b.md)); observations and treatment are designed ([design](specs/scribe-structured-entry.md)).
+  ([design](specs/scribe-1-dictation.md), [port note](port-notes/SCRIBE-1.md)); perio by voice (SCRIBE-5,
+  [port note](port-notes/SCRIBE-5b.md)) and summaries and filled note templates (SCRIBE-3, [port note](port-notes/SCRIBE-3.md)) are built; observations and treatment are designed ([design](specs/scribe-structured-entry.md)).
 - **SCRIBE-0 done (2026-11-29):** Whisper.net with its Vulkan and CPU runtimes, the program's speech layer and the benchmark
   ([report](reports/2026-11-29-scribe-benchmark.md)): large-v3 q5_0 recommended as the default. The packages and the layer,
   which no screen used, were removed on 2026-12-21; the benchmark's tool is in `scribe-speech-to-text`.

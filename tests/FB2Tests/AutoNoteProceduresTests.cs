@@ -8,6 +8,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Speech;
 using UnitTestsCore;
 
 namespace FB2Tests {
@@ -195,6 +196,32 @@ namespace FB2Tests {
 			StringAssert.Contains(note,"Exam.\r\n#3-O-"+Abbr("D2391")+"\r\n"+Abbr("D0140"));
 			StringAssert.Contains(note,"Filling.");
 			Assert.IsFalse(AutoNoteProcedures.HasPrompt(note),note);
+		}
+
+		///<summary>SCRIBE-3: a template filled from a dictation has the visit's completed procedures at the prompt, here and in an auto note a response brings
+		///in; what is asked of the language model has nothing of them.</summary>
+		[TestMethod]
+		public void TemplateFilledFromADictation_ListsTheProcedures_AndNeverSendsThem() {
+			string unique=Guid.NewGuid().ToString("N").Substring(0,8);
+			string response="Filled : {Procs "+unique+"}";
+			AutoNoteControls.Insert(new AutoNoteControl { Descript="Kind "+unique,ControlType="OneResponse",ControlLabel="",ControlOptions="None\r\n"+response });
+			AutoNotes.Insert(new AutoNote { AutoNoteName="Procs "+unique,MainText="Again: "+_prompt+"\r\n" });
+			AutoNote autoNote=new AutoNote { AutoNoteName="Visit "+unique,MainText="Procedures:\r\n"+_prompt+" [Prompt:\"Kind "+unique+"\"]" };
+			AutoNotes.Insert(autoNote);
+			AutoNoteControls.RefreshCache();
+			AutoNotes.RefreshCache();
+			Patient patient=NewPatient();
+			(Appointment appointment,List<Procedure> listProcedures)=PlanVisit(patient);
+			Procedure procedureGroup=MakeGroupNote(patient,listProcedures,"");
+			SetComplete(patient,appointment);
+			AutoNoteTemplate autoNoteTemplate=AutoNoteTemplate.Build(autoNote);
+			string sent=System.Text.Json.JsonSerializer.Serialize(DictationDraftRequest.ForTemplate(ToothNumberingNomenclature.Universal,autoNoteTemplate).Context);
+			Assert.IsFalse(sent.Contains("#3") || sent.Contains(Abbr("D2391")) || sent.Contains(AutoNoteProcedures.PROMPT_NAME),sent);
+			string lines="#3-O-"+Abbr("D2391")+"\r\n"+Abbr("D0140");
+			Assert.AreEqual("Procedures:\r\n"+lines+" Filled \r\nAgain: "+lines,
+				autoNoteTemplate.Fill(x => response,AutoNoteProcedures.GetProceduresForNote(procedureGroup.ProcNum)).Text);
+			Assert.AreEqual("Procedures:\r\n"+_prompt+" [Prompt:\"Kind "+unique+"\"]",autoNoteTemplate.Fill(x => null,new List<Procedure>()).Text,"None complete: it waits.");
+			Assert.AreEqual("Procedures:\r\n None",autoNoteTemplate.Fill(x => "None",null).Text,"Not a procedure's note.");
 		}
 
 		[TestMethod]

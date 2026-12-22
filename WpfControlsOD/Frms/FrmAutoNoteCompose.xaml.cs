@@ -284,8 +284,7 @@ namespace OpenPmsDental {
 						if(!string.IsNullOrEmpty(autoNoteName)) {
 							isAutoNote=true;
 							//For some reason the Auto Note string always contains a new line and a return character at the end of the note. Must be trimmed
-							autoNoteString=AutoNotes.GetByTitle(autoNoteName);
-							autoNoteString=autoNoteString.TrimEnd('\n').TrimEnd('\r');//Returns empty string If no AutoNote is found. 
+							autoNoteString=AutoNotes.GetNestedText(autoNoteName);//Returns empty string If no AutoNote is found. 
 						}
 						if(listAutoNoteItems.Count>i && !isAutoNote) {//The response already exist for this control type and it is note an AutoNote. Update it
 							//We need to update retval with the length of the new promptResponse. First, remove the previous promptResponse length.
@@ -300,7 +299,7 @@ namespace OpenPmsDental {
 						else if(isAutoNote) {//The response is an auto note. Recursively call this method.
 							//Remove the response from textMain.Text. The response was already saved. Since this is an AutoNote, the response does not need to stay 
 							//in the textMain.Text since more than likely more prompts will happen after we call the recursive method below.
-							string autoNoteResponseText=GetAutoNoteResponseText(strPromptResponse);
+							string autoNoteResponseText=AutoNotes.GetResponseText(strPromptResponse);
 							string mainText=textRichMain.Text;//the extra variables here are to help with debugging.
 							string textMainWithoutResponse=mainText.Substring(0,idxMatch)+autoNoteResponseText;
 							string matchPrompt=listMatchesPrompts[i].Value;
@@ -419,16 +418,6 @@ namespace OpenPmsDental {
 			textRichMain.Select(textRichMain.Text.Length,0);
 		}
 
-		private string GetAutoNoteResponseText(string promptResponse) {
-			string retVal="";
-			//AutoNoteResponseText should be in the format "Auto Note Response Text : {AutoNoteName}". 
-			//The response text will be everything to the left of the ':'
-			int colonPos=promptResponse.IndexOf(":");
-			if(colonPos>-1) {
-				retVal=promptResponse.Substring(0,colonPos)+"\r\n";
-			}
-			return retVal;
-		}
 
 		private void FrmAutoNoteCompose_PreviewKeyDown(object sender,KeyEventArgs e) {
 			if(butInsert.IsAltKey(Key.I,e)) {

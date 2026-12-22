@@ -9,6 +9,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using MySqlConnector;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api.Comm;
+using OpenPmsDentalBusiness.Api.Speech;
 using OpenPmsDentalBusiness.ForkMigrations;
 using OpenPmsDentalBusiness.ForkMigrations.FeatureSteps;
 
@@ -191,6 +192,35 @@ namespace FORKSETTests {
 			Assert.AreEqual(countLogs,ForksetDb.Scalar("SELECT COUNT(*) FROM securitylog"));
 			Assert.IsFalse(OpenPmsDentalBusiness.Api.Speech.DictationComputerSettings.GetIsHoldToTalk(0),"Nobody signed in.");
 			ForksetDb.Execute("DELETE FROM forksetting WHERE SettingKey='"+key+"'");
+		}
+
+		///<summary>SCRIBE-3: what a user sees first of a dictation, and the auto note they filled last, are rows of the user's own too.</summary>
+		[TestMethod]
+		public void DictationShowFirstAndTemplate_ARowForEachUser_NoPermissionNoLog() {
+			long userNum=901000000+new Random().Next(1000000);
+			string keyView=DictationComputerSettings.GetKeyShowFirst(userNum);
+			string keyTemplate=DictationComputerSettings.GetKeyTemplate(userNum);
+			string countLogs=ForksetDb.Scalar("SELECT COUNT(*) FROM securitylog");
+			Assert.AreEqual(DictationView.AsDictated,DictationComputerSettings.GetDraftChoice(userNum).View);
+			DictationComputerSettings.SetShowFirst(userNum,DictationView.AsDictated);
+			Assert.IsNull(ForkSettings.GetValue(keyView),"The default needs no row.");
+			AutoNote autoNote=new AutoNote { AutoNoteName="Dictated "+userNum,MainText="" };
+			autoNote.AutoNoteNum=AutoNotes.Insert(autoNote);
+			AutoNotes.RefreshCache();
+			DictationComputerSettings.SetShowFirst(userNum,DictationView.FilledTemplate);
+			DictationComputerSettings.SetTemplate(userNum,autoNote.AutoNoteNum);
+			DictationDraftChoice dictationDraftChoice=DictationComputerSettings.GetDraftChoice(userNum);
+			Assert.AreEqual(DictationView.FilledTemplate,dictationDraftChoice.View);
+			Assert.AreEqual(autoNote.AutoNoteNum,dictationDraftChoice.AutoNoteNum);
+			Assert.AreEqual(autoNote.AutoNoteName,dictationDraftChoice.AutoNoteName);
+			Assert.AreEqual(DictationView.AsDictated,DictationComputerSettings.GetDraftChoice(userNum+1).View,"Another user's is their own.");
+			AutoNotes.Delete(autoNote.AutoNoteNum);
+			AutoNotes.RefreshCache();
+			Assert.AreEqual(0L,DictationComputerSettings.GetDraftChoice(userNum).AutoNoteNum,"An auto note that is gone is none.");
+			ForksetDb.Execute("UPDATE forksetting SET SettingValue='SomethingElse' WHERE SettingKey='"+keyView+"'");
+			Assert.AreEqual(DictationView.AsDictated,DictationComputerSettings.GetDraftChoice(userNum).View,"A value this build does not know.");
+			Assert.AreEqual(countLogs,ForksetDb.Scalar("SELECT COUNT(*) FROM securitylog"));
+			ForksetDb.Execute("DELETE FROM forksetting WHERE SettingKey IN ('"+keyView+"','"+keyTemplate+"')");
 		}
 
 		[TestMethod]

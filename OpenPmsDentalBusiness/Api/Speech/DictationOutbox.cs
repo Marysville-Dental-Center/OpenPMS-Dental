@@ -1,6 +1,6 @@
 // SCRIBE-1 (docs/specs/scribe-1-dictation.md, sections 2 and 3): what is not finished yet, kept in the user's own local application data so nothing said
 // is lost: recordings not sent (a WAV file and a small file of IDs beside it), and jobs whose note was saved while the API did not take the accept
-// (one file per job, its number only). Every file is named by a random ID or a job number. No file here holds a name, a transcript or the prompt.
+// (one file per job, its number and the kind of draft the note was made from, if any). Every file is named by a random ID or a job number. No file here holds a name, a transcript or the prompt.
 // DictationSender does section 3's steps for one recording, each noted before the next starts, so that after a failure or a crash Retry does the rest
 // and nothing is sent twice:
 //   Recording  the recorder is writing the file. A crash leaves a file whose lengths are not written (PcmWavFile.Repair).
@@ -261,15 +261,21 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		#endregion Recordings
 
 		#region Accepts not made
-		///<summary>The note holding job jobNum's text was saved: noted before the API is asked, so the accept survives a crash.</summary>
-		public void QueueAccept(long jobNum) {
+		///<summary>The note holding job jobNum's text was saved: noted before the API is asked, so the accept survives a crash.
+		///draftKind: as SpeechClient.AcceptJob.</summary>
+		public void QueueAccept(long jobNum,string draftKind="") {
 			Directory.CreateDirectory(_folder);
-			WriteFile(GetAcceptPath(jobNum),JsonSerializer.SerializeToUtf8Bytes(_api));
+			WriteFile(GetAcceptPath(jobNum),JsonSerializer.SerializeToUtf8Bytes(draftKind=="" ? new[] { _api } : new[] { _api,draftKind }));
 		}
 
 		///<summary>This user's jobs still to accept. They are left out of My dictations: their text is in a note.</summary>
 		public HashSet<long> GetAccepts() {
-			HashSet<long> hashSetJobNums=new HashSet<long>();
+			return ReadAccepts().Keys.ToHashSet();
+		}
+
+		///<summary>The jobs still to accept, each with its draft's kind, "" for none.</summary>
+		private Dictionary<long,string> ReadAccepts() {
+			Dictionary<long,string> dictAccepts=new Dictionary<long,string>();
 			string prefix=_prefixAccept+_userNum.ToString(CultureInfo.InvariantCulture)+"-";
 			foreach(string path in ListFiles(prefix+"*.json")) {
 				string number=Path.GetFileNameWithoutExtension(path).Substring(prefix.Length);
@@ -278,24 +284,28 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 				}
 				try {
 					byte[]? arrayBytes=ReadFile(path);
-					if(arrayBytes!=null && JsonSerializer.Deserialize<string>(arrayBytes)==_api) {
-						hashSetJobNums.Add(jobNum);
+					string[]? arrayParts=arrayBytes==null ? null : JsonSerializer.Deserialize<string[]>(arrayBytes);
+					if(arrayParts!=null && arrayParts.Length>0 && arrayParts[0]==_api) {
+						string draftKind=arrayParts.Length>1 ? arrayParts[1] : "";
+						bool isKnown=draftKind==DictationDraftRequest.KindSummary || draftKind==DictationDraftRequest.KindTemplate;
+						dictAccepts[jobNum]=isKnown ? draftKind : "";
 					}
 				}
 				catch(JsonException) {
 					_actionLog("Dictation: an accept kept in the outbox could not be read.");
 				}
 			}
-			return hashSetJobNums;
+			return dictAccepts;
 		}
 
 		///<summary>Accepts every job of GetAccepts. Stops at the first failure and keeps the rest for the next call (each minute while the program runs, and
 		///the next start). Returns how many are left. Never throws an ApiException.</summary>
 		public int SendAccepts(SpeechClient speechClient) {
-			List<long> listJobNums=GetAccepts().OrderBy(x => x).ToList();
+			Dictionary<long,string> dictAccepts=ReadAccepts();
+			List<long> listJobNums=dictAccepts.Keys.OrderBy(x => x).ToList();
 			for(int i=0;i<listJobNums.Count;i++) {
 				try {
-					speechClient.AcceptJob(listJobNums[i]);
+					speechClient.AcceptJob(listJobNums[i],dictAccepts[listJobNums[i]]);
 				}
 				catch(ApiException ex) {
 					_actionLog("Speech job "+listJobNums[i].ToString(CultureInfo.InvariantCulture)+": its accept is tried again later: "+ex.ToLogLine());
@@ -377,6 +387,8 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		private readonly SpeechClient _speechClient;
 		private readonly bool _hasSpeakingProvider;
 		private readonly Action<string> _actionLog;
+		///<summary>The kind of the jobs made: KindTemplate while the practice has drafts on.</summary>
+		public string JobKind { get; set; }=SpeechClient.KindNote;
 
 		public DictationSender(DictationOutbox dictationOutbox,DictationFolder dictationFolder,SpeechClient speechClient,bool hasSpeakingProvider,
 			Action<string>? actionLog=null)
@@ -480,7 +492,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		private SpeechJob? Create(DictationUnsent dictationUnsent,string prompt) {
 			DictationTarget dictationTarget=dictationUnsent.GetTarget();
 			SpeechJobCreate speechJobCreate=new SpeechJobCreate {
-				Kind=SpeechClient.KindNote,
+				Kind=JobKind,
 				PatNum=dictationUnsent.PatNum,
 				AptNum=dictationUnsent.AptNum>0 ? dictationUnsent.AptNum : (long?)null,
 				ProvNum=_hasSpeakingProvider && dictationUnsent.ProvNum>0 ? dictationUnsent.ProvNum : (long?)null,

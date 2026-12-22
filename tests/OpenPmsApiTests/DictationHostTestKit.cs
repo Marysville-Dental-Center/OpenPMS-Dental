@@ -196,6 +196,13 @@ namespace OpenPmsApi.Tests {
 			return PerioOpened;
 		}
 
+		///<summary>SCRIBE-3: the auto note the user picks, null for none.</summary>
+		public AutoNote? AutoNotePicked { get; set; }
+
+		public AutoNote? PickTemplate(Form? formOwner) {
+			return AutoNotePicked;
+		}
+
 		public void ShowMyDictations(MyDictationsUi myDictationsUi) {
 			MyDictations=myDictationsUi;
 		}
@@ -289,6 +296,9 @@ namespace OpenPmsApi.Tests {
 		public List<Tone> ListTones { get; }=new List<Tone>();
 		public DictationComputerSettings Computer { get; }=new DictationComputerSettings();
 		public bool IsHoldToTalk { get; set; }
+		///<summary>SCRIBE-3: what the user sees first, and the auto notes chosen, as they are saved.</summary>
+		public DictationDraftChoice DraftChoice { get; set; }=new DictationDraftChoice();
+		public List<long> ListTemplatesSaved { get; }=new List<long>();
 		public SpeechSetup Setup { get; set; }
 		public List<DictationMicrophone> ListMicrophones { get; }=new List<DictationMicrophone> {
 			new DictationMicrophone { DeviceId="{desk}",DeviceKey="usb:desk",Name="Desk microphone",IsDefault=true } };
@@ -334,6 +344,16 @@ namespace OpenPmsApi.Tests {
 					return IsHoldToTalk;
 				},
 				FuncReadPrompt=x => Rig.Prompt,
+				FuncReadDraftChoice=x => {
+					Assert.IsTrue(Rig.IsInBackground,"The database is asked off the UI thread.");
+					return DraftChoice;
+				},
+				ActionSaveTemplate=(userNum,autoNoteNum) => {
+					Assert.IsTrue(Rig.IsInBackground,"The database is asked off the UI thread.");
+					ListTemplatesSaved.Add(autoNoteNum);
+				},
+				FuncReadAutoNote=x => AutoNotes.GetWhere(y => y.AutoNoteNum==x).FirstOrDefault(),
+				FuncReadProcedures=x => new List<Procedure>(),
 				FuncLiveRecorder=() => LiveRecorder=new FakePerioRecorder(),ActionSay=(x,actionDone) => actionDone(),
 				Events=Rig.Events,ActionTone=ListTones.Add,TimeProvider=Rig.Clock,ActionBackground=Rig.InBackground,ActionInvoke=OnUi,ActionLog=Rig.ListLog.Add,
 			},dictationDesk??Desk);

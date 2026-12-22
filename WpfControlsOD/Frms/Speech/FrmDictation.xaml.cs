@@ -2,7 +2,8 @@
 // its text, its buttons) and passes the presses on; what happens is the flow's and the host's (DictationHost). One ordinary window, not modal, owned
 // by the window dictation was started from. The button at the left throws something away and stands alone, so a gloved finger aiming at the default
 // button at the right cannot hit it; it asks first, in this window (no box in front of a recording that goes on). Esc and X close, and ask while a
-// recording is under way. The window's title and texts name the patient; nothing here is logged.
+// recording is under way. The window's title and texts name the patient; nothing here is logged. What it shows of drafts while the practice has them on
+// (SCRIBE-3) is in FrmDictation.Drafts.cs.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -32,6 +33,10 @@ namespace OpenPmsDental {
 		///<summary>Puts the corrected text into the note; "" when it did, else why not.</summary>
 		public Func<string,string> FuncAddToNote { get; set; }=x => "";
 		public Action ActionDictateAgain { get; set; }=() => { };
+		///<summary>SCRIBE-3: As Dictated, Summary and Filled Template; null while the practice has drafts off.</summary>
+		public DictationDrafts? Drafts { get; set; }
+		///<summary>SCRIBE-3: the user picks an auto note to fill, in a blocking window over the one given; null when they did not.</summary>
+		public Func<System.Windows.Forms.Form?,AutoNote?> FuncPickTemplate { get; set; }=x => null;
 		///<summary>The user's own corrections of this dictation kept from a window that closed without them, "" for none; asked once, with the text.
 		///</summary>
 		public Func<string> FuncTakeCorrection { get; set; }=() => "";
@@ -75,6 +80,7 @@ namespace OpenPmsDental {
 		private const double _decibelsEmpty=60;
 		private readonly DictationWindowOptions _options;
 		private readonly DictationJobFlow _flow;
+		private readonly DictationDrafts? _drafts;
 		private readonly DispatcherTimer _dispatcherTimer=new DispatcherTimer(DispatcherPriority.Normal) { Interval=TimeSpan.FromMilliseconds(100) };
 		///<summary>The buttons shown now: the first at the far right (Enter), then to its left; and the one at the left.</summary>
 		private List<DictationWindowButton> _listButtons=new List<DictationWindowButton>();
@@ -97,7 +103,9 @@ namespace OpenPmsDental {
 		public FrmDictation(DictationWindowOptions dictationWindowOptions) {
 			_options=dictationWindowOptions;
 			_flow=dictationWindowOptions.Flow;
+			_drafts=dictationWindowOptions.Drafts;
 			InitializeComponent();
+			InitializeDrafts();
 			Load+=FrmDictation_Load;
 			FormClosing+=FrmDictation_FormClosing;
 			FormClosed+=FrmDictation_FormClosed;
@@ -129,8 +137,8 @@ namespace OpenPmsDental {
 
 		public bool HasCorrectedText {
 			get {
-				return (_flow.State==DictationFlowState.Ready || _isTextKept) && !_areChangesDropped && textTranscript.Text!=_textFlow
-					&& textTranscript.Text!=_textCopied;
+				return (_flow.State==DictationFlowState.Ready || _isTextKept) && !_areChangesDropped && (_drafts!=null ? _drafts.HasCorrections(_textCopied)
+					: textTranscript.Text!=_textFlow && textTranscript.Text!=_textCopied);
 			}
 		}
 
@@ -160,8 +168,12 @@ namespace OpenPmsDental {
 					System.Drawing.Rectangle rectangleArea=System.Windows.Forms.Screen.FromControl(_options.FormOwner).WorkingArea;
 					_formFrame.Bounds=DictationWindowPlace.Get(_formFrame.Size,_options.FormOwner.Bounds,_options.RectangleNote,rectangleArea,ScaleFormValue(4));
 				}
+				_rectangleOpened=_formFrame.Bounds;
 			}
 			_flow.Changed+=Draw;
+			if(_drafts!=null) {
+				_drafts.Changed+=Draw;
+			}
 			_dispatcherTimer.Start();
 			Draw();
 		}
@@ -218,6 +230,7 @@ namespace OpenPmsDental {
 			labelTime.Visible=isRecording;
 			borderLevel.Visibility=isRecording ? Visibility.Visible : Visibility.Collapsed;
 			DrawTimeAndLevel();
+			gridPanes.Visibility=isReady ? Visibility.Visible : Visibility.Collapsed;
 			textTranscript.Visible=isReady;
 			labelStatus.Visible=!isReady;
 			labelStatus.Margin=new Thickness(8,isRecording ? 144 : 92,8,48);
@@ -229,7 +242,7 @@ namespace OpenPmsDental {
 			bool isCopied=problem==DictationTexts.Copied || problem==DictationTexts.CopiedOnly;
 			labelProblem.ColorText=UiTheme.GetColorWpf(isCopied ? EnumUiColor.Text : EnumUiColor.Danger);
 			labelProblem.Visible=problem!="" && !isQuestion;
-			textTranscript.Margin=new Thickness(8,83,8,problem=="" ? 48 : 88);
+			gridPanes.Margin=new Thickness(8,DrawDrafts(isReady),8,problem=="" ? 48 : 88);
 			DrawSpeaker();
 			labelLength.Visible=!isRecording && _flow.Length>TimeSpan.Zero;
 			labelLength.Text=GetLength();
@@ -238,6 +251,10 @@ namespace OpenPmsDental {
 		///<summary>The dictation's text, once; then the user's corrections of it. When it was closed on another computer while they corrected it, theirs
 		///stay.</summary>
 		private void DrawText() {
+			if(_drafts!=null) {
+				DrawTextOfDrafts(_drafts);
+				return;
+			}
 			if(_flow.Text==_textFlow || _isTextKept) {
 				return;
 			}
@@ -357,7 +374,8 @@ namespace OpenPmsDental {
 			DictationActions actions=_flow.Actions;
 			if(_flow.State==DictationFlowState.Ready) {//always the same four; while one of them works the others are off
 				bool isOn=!_flow.IsBusy;
-				_listButtons.Add(_options.CanAddToNote ? new DictationWindowButton { Text="Add to Note",Action=AddToNote,IsEnabled=isOn }
+				_listButtons.Add(_options.CanAddToNote ? new DictationWindowButton { Text=IsDictatedInstead ? "Add as Dictated" : "Add to Note",Action=AddToNote,
+						IsEnabled=isOn }
 					: new DictationWindowButton { Text="Copy Text",Action=CopyText,IsEnabled=isOn });
 				_listButtons.Add(new DictationWindowButton { Text="Dictate Again",Action=DictateAgain,IsEnabled=isOn });
 				_listButtons.Add(new DictationWindowButton { Text=_isPlaying ? "Stop" : "Play",Action=PlayOrStop,
@@ -424,6 +442,14 @@ namespace OpenPmsDental {
 			string text=textTranscript.Text;
 			if(DictationInsertion.Clean(text).Trim()=="") {
 				Notice("There is no text to add. Dictate it again, or throw it away.");
+				return;
+			}
+			string askMarks=_drafts?.TakeAskOnAdd()??"";
+			if(askMarks!="") {
+				Ask(askMarks,null,new DictationWindowButton { Text="Go Back",Action=EndQuestion },new DictationWindowButton { Text="Add to Note",Action=() => {
+					EndQuestion();
+					AddToNote();
+				} });
 				return;
 			}
 			string problem=_options.FuncAddToNote(text);
@@ -493,6 +519,10 @@ namespace OpenPmsDental {
 
 		///<summary>Closing with a corrected text that is nowhere else: the note, the clipboard, or without the changes.</summary>
 		private void AskAboutChanges() {
+			if(_drafts!=null) {
+				_drafts.ShowCorrected(_textCopied);//the question is about the text on the screen
+				SetText(_drafts.Text);
+			}
 			bool canAdd=_options.CanAddToNote && !_isTextKept;
 			DictationWindowButton buttonKeep=canAdd ? new DictationWindowButton { Text="Add to Note",Action=() => {
 				_question=null;
@@ -507,7 +537,7 @@ namespace OpenPmsDental {
 			} },buttonKeep,new DictationWindowButton { Text="Go Back",Action=EndQuestion });
 		}
 
-		private void Ask(string text,DictationWindowButton buttonLeft,params DictationWindowButton[] arrayButtons) {
+		private void Ask(string text,DictationWindowButton? buttonLeft,params DictationWindowButton[] arrayButtons) {
 			_question=new DictationQuestion { Text=text,ButtonLeft=buttonLeft,ListButtons=arrayButtons.ToList(),State=_flow.State };
 			Draw();
 		}
@@ -561,7 +591,8 @@ namespace OpenPmsDental {
 		///<summary>Enter is the default button's, but in the text, where it makes a new line, and on a button that has the keyboard itself.</summary>
 		private void FrmDictation_KeyDown(object sender,KeyEventArgs e) {
 			if(e.Key!=Key.Enter || e.Handled || e.IsRepeat || textTranscript.IsKeyboardFocusWithin || comboSpeaking.IsKeyboardFocusWithin
-				|| new[] { butLeft,butThird,butSecond }.Any(x => x.IsKeyboardFocusWithin))
+				|| new[] { butLeft,butThird,butSecond,butTemplate,butTryAgain }.Any(x => x.IsKeyboardFocusWithin) || comboShow.IsKeyboardFocusWithin
+				|| gridChecks.IsKeyboardFocusWithin || textDictated.IsKeyboardFocusWithin)
 			{
 				return;
 			}
@@ -666,6 +697,9 @@ namespace OpenPmsDental {
 			_isClosing=true;
 			_dispatcherTimer.Stop();
 			_flow.Changed-=Draw;
+			if(_drafts!=null) {
+				_drafts.Changed-=Draw;
+			}
 			StopPlaying();
 			Ended?.Invoke();
 		}

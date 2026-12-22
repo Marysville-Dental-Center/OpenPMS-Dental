@@ -1,6 +1,7 @@
 // SCRIBE-1 (docs/specs/scribe-1-dictation.md, sections 1, 5 and 9): whether dictation is there for the signed-in user and why not, with no window.
 // SpeechSetup is what one sign-in read: the capabilities (the six job operations; the transcription computer's state, the providers' devices and
-// Feature SpeakingProvider when listed) and the practice's two settings, Speech.Enabled and Speech.DictationFolder. Once read it is kept when the API
+// Feature SpeakingProvider when listed) and the practice's settings, Speech.Enabled and Speech.DictationFolder (and Speech.DraftsEnabled, SCRIBE-3, for an API
+// that serves createSpeechDraft). Once read it is kept when the API
 // does not answer later (U8): Dictate is greyed then and says why, never taken away.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
@@ -30,6 +31,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public const string KeyEnabled="Speech.Enabled";
 		public const string KeyDictationFolder="Speech.DictationFolder";
 		public const string KeyRetentionDays="Speech.RetentionDays";
+		public const string KeyDraftsEnabled="Speech.DraftsEnabled";
 		///<summary>The specification's default: how long an unreviewed job, and here a recording never sent, is kept.</summary>
 		public const int DefaultRetentionDays=7;
 		public SpeechState State { get; private set; }
@@ -41,6 +43,8 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		public bool HasSpeakingProvider { get; private set; }
 		///<summary>SCRIBE-5b: live phrases are served, so the Perio Chart can be charted by voice through the transcription computer.</summary>
 		public bool HasPhrases { get; private set; }
+		///<summary>The practice turned drafts by the language model on, and the API makes them.</summary>
+		public bool AreDraftsOn { get; private set; }
 		///<summary>False when the last read got no answer and an earlier one's values are kept.</summary>
 		public bool IsAnswering { get; private set; }=true;
 		///<summary>Why the last read failed, or why the folder cannot be used, in staff words; "" otherwise.</summary>
@@ -98,6 +102,8 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			if(jsonObjectValues[KeyRetentionDays] is JsonValue jsonValueDays && jsonValueDays.TryGetValue(out int days) && days>=1 && days<=90) {
 				speechSetup.RetentionDays=days;
 			}
+			speechSetup.AreDraftsOn=ApiRouting.IsServed(systemCapabilities,new[] { ApiOperations.CreateSpeechDraft.OperationId })
+				&& jsonObjectValues[KeyDraftsEnabled] is JsonValue jsonValueDrafts && jsonValueDrafts.TryGetValue(out bool areDraftsOn) && areDraftsOn;
 			bool isEnabled=jsonObjectValues[KeyEnabled] is JsonValue jsonValueEnabled && jsonValueEnabled.TryGetValue(out bool enabled) && enabled;
 			string folder=jsonObjectValues[KeyDictationFolder] is JsonValue jsonValueFolder && jsonValueFolder.TryGetValue(out string? text) ? text??"" : "";
 			if(!isEnabled || folder.Trim()=="") {
@@ -111,10 +117,10 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 
 		///<summary>For the windows' galleries and tests: dictation available with this folder.</summary>
 		public static SpeechSetup ForTests(DictationFolder dictationFolder,bool hasTranscriber=true,bool hasDevices=true,bool hasSpeakingProvider=true,
-			bool isAnswering=true,bool hasPhrases=true)
+			bool isAnswering=true,bool hasPhrases=true,bool areDraftsOn=false)
 		{
 			return new SpeechSetup(SpeechState.Available) { Folder=dictationFolder,HasTranscriber=hasTranscriber,HasDevices=hasDevices,
-				HasSpeakingProvider=hasSpeakingProvider,HasPhrases=hasPhrases,IsAnswering=isAnswering,Reason=isAnswering ? "" : "The OpenPMS API is not answering." };
+				HasSpeakingProvider=hasSpeakingProvider,HasPhrases=hasPhrases,AreDraftsOn=areDraftsOn,IsAnswering=isAnswering,Reason=isAnswering ? "" : "The OpenPMS API is not answering." };
 		}
 	}
 

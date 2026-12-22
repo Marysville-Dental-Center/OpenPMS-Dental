@@ -69,7 +69,9 @@ On each computer staff dictate at:
    which a foot pedal can send.
 3. Choose whether you press **Dictate** to start and again to stop, or hold it down while you speak. This is your own choice and follows you
    to every computer; the rest belongs to the computer.
-4. Click **Save**.
+4. **Show first** is what you see when a dictation is ready to check: As Dictated, Summary or Filled Template. It can be chosen once the practice
+   has drafts on (step 6), and is your own too.
+5. Click **Save**.
 
 ## 5. Add what each provider wears
 
@@ -94,5 +96,22 @@ provider whoever is signed in.
   F13 to F24 if it can.
 - **Model only** beside a device: Windows cannot tell it from another of the same model. Give another provider a different model.
 - A provider who is hidden later stays in the list, marked **(hidden)**, until you change or remove the device.
+
+## 6. Turn on drafts
+
+With drafts on, a user can ask for a summary of a dictation, or have an auto note filled from it ([Dictate a note](dictate-a-note.md#a-summary-or-an-auto-note-filled-in)).
+They are off until you turn them on, because **the text of those dictations then leaves the practice**:
+
+- The practice's OpenPMS API sends it to its language model provider, when a user asks for a draft and not before. The recording is never sent.
+- The patient's name, birth date, numbers and address are taken out first. What was said can still identify a patient, so **the practice needs an
+  agreement with the provider that covers patient information**.
+- The provider's key is kept on the OpenPMS API's server. No computer of the practice talks to the provider itself.
+
+1. **Setup** > **Dictation**, tab **Practice**. Select **Drafts by the language model**, click **Edit...**, read what it says, and turn it on.
+2. Click **Save** and answer **Yes**. The line under the list says that drafts are on.
+
+![Edit Setting for drafts, with what leaves the practice](../screenshots/howto-dictation-drafts-setting.png)
+
+Turned off again, nothing more is sent, and the Dictation window is as before.
 
 Reference: [the design of dictation](../specs/scribe-1-dictation.md), section 8, and [storage, privacy and security](../specs/scribing.md#10-storage-privacy-and-security).

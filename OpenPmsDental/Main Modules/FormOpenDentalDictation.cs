@@ -43,6 +43,12 @@ namespace OpenPmsDental {
 				FuncUser=() => Security.CurUser==null ? (0,0) : (Security.CurUser.UserNum,Security.CurUser.ProvNum),
 				FuncReadComputer=DictationComputerSettings.Load,
 				FuncReadHoldToTalk=DictationComputerSettings.GetIsHoldToTalk,
+				FuncReadDraftChoice=DictationComputerSettings.GetDraftChoice,
+				ActionSaveTemplate=DictationComputerSettings.SetTemplate,
+				FuncToothNumbering=() => (ToothNumberingNomenclature)PrefC.GetInt(PrefName.UseInternationalToothNumbers),
+				FuncReadAutoNote=DictationComputerSettings.GetAutoNote,
+				//As saved: a procedure attached in the note's window since is in the note's prompt once the note is saved (AUTONOTE-PROCS, section 3).
+				FuncReadProcedures=x => x.ProcNum==0 ? new List<Procedure>() : AutoNoteProcedures.GetProceduresForNote(x.ProcNum),
 				FuncReadAssistants=x => new ApiSettingsClient(x,ApiConnection.ETags).ListReviewAssistants(out _),
 				FuncReadPrompt=SpeechPrompt.ReadForPractice,
 				Events=new DictationEvents(ApiConnection.GetEvents,DictationInvoke),
@@ -270,6 +276,14 @@ namespace OpenPmsDental {
 					_formOpenDental.RefreshCurrentModule();
 				}
 				return isTaken;
+			}
+
+			public AutoNote? PickTemplate(Form? formOwner) {
+				using FormAutoNotes formAutoNotes=new FormAutoNotes();
+				formAutoNotes.IsSelectionMode=true;
+				formAutoNotes.IsPickOnly=true;
+				formAutoNotes.ShowDialog(formOwner==null || formOwner.IsDisposed ? _formOpenDental : formOwner);
+				return formAutoNotes.DialogResult==DialogResult.OK ? formAutoNotes.AutoNoteCur : null;
 			}
 
 			public void ShowMyDictations(MyDictationsUi myDictationsUi) {

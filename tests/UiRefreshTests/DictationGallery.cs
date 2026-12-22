@@ -182,6 +182,11 @@ namespace UiRefreshTests {
 			public bool OpenNote(DictationTarget dictationTarget,DictationOpenAs dictationOpenAs,Action<IDictationNotePlace> actionShown,Form? formOwner=null) => false;
 			public bool OpenNewNote(DictationProcedure dictationProcedure,Action<IDictationNotePlace> actionShown,Form? formOwner) => false;
 			public IPerioVoicePlace? OpenPerioChart(long patNum) => null;
+
+			public AutoNote? PickTemplate(Form? formOwner) {
+				return null;
+			}
+
 			public void ShowMyDictations(MyDictationsUi myDictationsUi) { }
 			public void RefreshMyDictations() { }
 			public void CloseMyDictations() { }

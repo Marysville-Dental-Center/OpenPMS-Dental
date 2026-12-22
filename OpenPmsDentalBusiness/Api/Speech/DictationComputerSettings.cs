@@ -1,7 +1,8 @@
 // SCRIBE-1d (docs/specs/scribe-1-dictation.md, section 8): what Setup > Dictation keeps outside the OpenPMS API. This computer's microphone, shortcut key
 // and tones are in dictation.xml beside the softphone's audio devices (%LOCALAPPDATA%\OpenPMS-Dental, SoftphoneAudioSettings): screens, microphones
-// and foot pedals belong to a computer. Press to start or hold to talk is the user's own and follows them to every computer: a row of the program's
-// own settings table (forksetting), one per user, never one of Open Dental's tables.
+// and foot pedals belong to a computer. Press to start or hold to talk, what the user sees first of a text to check, and the auto note they filled last
+// (SCRIBE-3) are the user's own and follow them to every computer: rows of the program's own settings table (forksetting), one per user, never one of
+// Open Dental's tables.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -124,6 +125,8 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 
 		#region The user's own
 		private const string _keyHoldToTalk="DictationHoldToTalk";
+		private const string _keyShowFirst="DictationShowFirst";
+		private const string _keyTemplate="DictationTemplate";
 
 		///<summary>Whether Dictate records while it is held (true), or from one press to the next (false, the default). Reads the database: call it on a
 		///background thread. A database that does not answer reads as false.</summary>
@@ -143,25 +146,72 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		///<summary>Keeps it for the user on every computer. No permission and no log entry: it is the user's own, as the size of a window is. Throws an
 		///ApplicationException in staff words. Call it on a background thread.</summary>
 		public static void SetIsHoldToTalk(long userNum,bool isHold) {
+			SetUserValue(userNum,GetKeyHoldToTalk(userNum),isHold ? "1" : "0","0","press or hold","whether you press or hold Dictate");
+		}
+
+		///<summary>Saves a value of the user's own. valueDefault: what no row means.</summary>
+		private static void SetUserValue(long userNum,string key,string valueNew,string valueDefault,string whatLogged,string whatSaid) {
 			if(userNum<=0) {
 				throw new ArgumentException("No user is signed in.",nameof(userNum));
 			}
-			string key=GetKeyHoldToTalk(userNum);
-			string valueNew=isHold ? "1" : "0";
 			//Twice: the same user can save on another computer between the read and the write.
 			try {
 				for(int i=0;i<2;i++) {
 					string? valueOld=ForkSettings.GetValue(key);
-					if((valueOld??"0")==valueNew || ForkSettings.UpdateValueIfUnchanged(key,valueOld,valueNew)) {
+					if((valueOld??valueDefault)==valueNew || ForkSettings.UpdateValueIfUnchanged(key,valueOld,valueNew)) {
 						return;
 					}
 				}
 			}
 			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
-				ApiLog.Write("Dictation: press or hold could not be saved: "+ex.GetType().Name);//a database message can quote values
-				throw new ApplicationException("The database did not take whether you press or hold Dictate. Try again.",ex);
+				ApiLog.Write("Dictation: "+whatLogged+" could not be saved: "+ex.GetType().Name);//a database message can quote values
+				throw new ApplicationException("The database did not take "+whatSaid+". Try again.",ex);
 			}
 			throw new ApplicationException("The setting was changed on another computer at the same time. Save it again.");
+		}
+
+		///<summary>SCRIBE-3: what the user sees first of a text to check while the practice has drafts on, and the auto note they filled last. Reads the database:
+		///call it on a background thread. A database that does not answer reads as As Dictated and none.</summary>
+		public static DictationDraftChoice GetDraftChoice(long userNum) {
+			if(userNum<=0) {
+				return new DictationDraftChoice();
+			}
+			try {
+				Dictionary<string,string> dictValues=ForkSettings.GetValues(new[] { GetKeyShowFirst(userNum),GetKeyTemplate(userNum) });
+				DictationView dictationView=dictValues.TryGetValue(GetKeyShowFirst(userNum),out string? view) && Enum.TryParse(view,out DictationView viewKept)
+					&& Enum.IsDefined(viewKept) ? viewKept : DictationView.AsDictated;
+				AutoNote? autoNote=dictValues.TryGetValue(GetKeyTemplate(userNum),out string? template)
+					&& long.TryParse(template,NumberStyles.None,CultureInfo.InvariantCulture,out long autoNoteNum) ? GetAutoNote(autoNoteNum) : null;
+				return new DictationDraftChoice(dictationView,autoNote?.AutoNoteNum??0,autoNote?.AutoNoteName??"");
+			}
+			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
+				ApiLog.Write("Dictation: what is shown first could not be read: "+ex.GetType().Name);
+				return new DictationDraftChoice();
+			}
+		}
+
+		///<summary>One of the practice's auto notes, null when it is gone. In the background: the cache may have to be read.</summary>
+		public static AutoNote? GetAutoNote(long autoNoteNum) {
+			return AutoNotes.GetWhere(x => x.AutoNoteNum==autoNoteNum).FirstOrDefault();
+		}
+
+		///<summary>As SetIsHoldToTalk.</summary>
+		public static void SetShowFirst(long userNum,DictationView dictationView) {
+			SetUserValue(userNum,GetKeyShowFirst(userNum),dictationView.ToString(),DictationView.AsDictated.ToString(),"what is shown first","what you see first");
+		}
+
+		///<summary>The auto note the user filled last. As SetIsHoldToTalk.</summary>
+		public static void SetTemplate(long userNum,long autoNoteNum) {
+			SetUserValue(userNum,GetKeyTemplate(userNum),autoNoteNum.ToString(CultureInfo.InvariantCulture),"0","the template last used","the template you used last");
+		}
+
+		///<summary>The user's rows in forksetting: "DictationShowFirst12" (a DictationView) and "DictationTemplate12" (an AutoNoteNum).</summary>
+		public static string GetKeyShowFirst(long userNum) {
+			return _keyShowFirst+userNum.ToString(CultureInfo.InvariantCulture);
+		}
+
+		public static string GetKeyTemplate(long userNum) {
+			return _keyTemplate+userNum.ToString(CultureInfo.InvariantCulture);
 		}
 
 		///<summary>The user's row in forksetting: "DictationHoldToTalk12".</summary>

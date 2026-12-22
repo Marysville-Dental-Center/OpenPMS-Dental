@@ -13,6 +13,7 @@ using System.Reflection;
 using System.Threading;
 using System.Windows.Forms;
 using OpenPmsDental;
+using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Speech;
 using OpenPmsDentalBusiness.Speech.Readers;
@@ -165,6 +166,10 @@ namespace UiRefreshTests {
 		public string PrepareNote(DictationTarget dictationTarget) => "";
 		public bool OpenNote(DictationTarget dictationTarget,DictationOpenAs dictationOpenAs,Action<IDictationNotePlace> actionShown,Form? formOwner=null) => false;
 		public bool OpenNewNote(DictationProcedure dictationProcedure,Action<IDictationNotePlace> actionShown,Form? formOwner) => false;
+		public AutoNote? PickTemplate(Form? formOwner) {
+			return null;
+		}
+
 		public IPerioVoicePlace? OpenPerioChart(long patNum) => null;
 		public void ShowMyDictations(MyDictationsUi myDictationsUi) { }
 		public void RefreshMyDictations() { }

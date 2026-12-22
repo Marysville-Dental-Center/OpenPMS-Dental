@@ -473,3 +473,5 @@ listSpeechDevices
 setSpeechDevices
 # SCRIBE-5b (docs/specs/scribe-structured-entry.md, section 1): live phrases, for voice charting in the Perio Chart.
 transcribeSpeechPhrase
+# SCRIBE-3 (docs/specs/scribe-structured-entry.md, section 5; OpenPMS-Dental-API 4078a5a): a draft of a dictation, a summary or a filled note template.
+createSpeechDraft

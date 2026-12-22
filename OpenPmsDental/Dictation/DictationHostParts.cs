@@ -8,6 +8,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Threading;
 using System.Windows.Forms;
+using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Comm;
 using OpenPmsDentalBusiness.Api.Speech;
@@ -69,6 +70,8 @@ namespace OpenPmsDental {
 		///<summary>SCRIBE-5b: the Perio Chart of the selected patient, opened as the Chart's Perio Chart button does, or brought forward when it is open. Null
 		///when it did not open.</summary>
 		IPerioVoicePlace? OpenPerioChart(long patNum);
+		///<summary>SCRIBE-3: the user picks one of the practice's auto notes to fill, in a blocking window over formOwner; null when they did not.</summary>
+		AutoNote? PickTemplate(Form? formOwner);
 		void ShowMyDictations(MyDictationsUi myDictationsUi);
 		///<summary>The jobs were read again: My dictations, when it is open.</summary>
 		void RefreshMyDictations();
@@ -105,6 +108,15 @@ namespace OpenPmsDental {
 		public Func<DictationComputerSettings> FuncReadComputer { get; set; }=() => new DictationComputerSettings();
 		///<summary>Whether the user holds Dictate while they speak, instead of pressing it twice. In the background.</summary>
 		public Func<long,bool> FuncReadHoldToTalk { get; set; }=x => false;
+		///<summary>SCRIBE-3: what the user sees first of a text to check, and the auto note they filled last. In the background, as the five below.</summary>
+		public Func<long,DictationDraftChoice> FuncReadDraftChoice { get; set; }=x => new DictationDraftChoice();
+		///<summary>Keeps the auto note a user filled last (userNum, autoNoteNum).</summary>
+		public Action<long,long> ActionSaveTemplate { get; set; }=(x,y) => { };
+		public Func<ToothNumberingNomenclature> FuncToothNumbering { get; set; }=() => ToothNumberingNomenclature.Universal;
+		///<summary>An auto note by its number, null when it is gone.</summary>
+		public Func<long,AutoNote?> FuncReadAutoNote { get; set; }=x => null;
+		///<summary>The procedures attached to the note dictated into; null when it has none to ask for.</summary>
+		public Func<DictationTarget,List<Procedure>?> FuncReadProcedures { get; set; }=x => null;
 		///<summary>Who may review for whom, with the sign-in's session. In the background.</summary>
 		public Func<Func<ApiSession>,List<SpeechReviewAssistant>> FuncReadAssistants { get; set; }=x => new List<SpeechReviewAssistant>();
 		///<summary>SpeechPrompt.ReadForPractice of a provider. In the background; kept for the sign-in.</summary>

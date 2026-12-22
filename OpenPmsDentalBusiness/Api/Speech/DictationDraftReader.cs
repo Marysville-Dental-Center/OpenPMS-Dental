@@ -1,0 +1,284 @@
+// SCRIBE-3 (docs/specs/scribe-structured-entry.md, section 5; scribing.md, sections 7 and 10): reads the content of a draft. A model wrote it, so it is
+// untrusted text: a draft of another shape or over the bounds is refused as a whole; control characters are taken out; markup is text like any other;
+// a quote counts only when its place in the transcript is there and holds its words; a blank nobody asked for is not used, and neither is a response
+// that is not the practice's or a text that would read as an auto note prompt: those become questions. No message or log line holds a word of it.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+namespace OpenPmsDentalBusiness.Api.Speech {
+	public static class DictationDraftReader {
+		///<summary>What the API writes in place of the patient's name, number, birth date or address before the text leaves the practice.</summary>
+		public const string Placeholder="[patient]";
+		public const int MaxItems=500;
+		public const int MaxText=4000;
+		public const int MaxTextInAll=60000;
+		public const int MaxQuotes=50;
+		public const int MaxQuestions=50;
+		public const int MaxQuestion=500;
+
+		///<summary>The draft for dictationDraftRequest, as staff see it. transcript: the job's, as the API has it, which the quotes' places are in.
+		///listProcedures: the note's, for the Completed Procedures prompt. Throws InvalidDataException, saying what is wrong but none of its words, for a
+		///draft that is not one or has nothing in it.</summary>
+		public static DictationDraftText Read(SpeechDraft speechDraft,DictationDraftRequest dictationDraftRequest,string transcript,
+			List<Procedure>? listProcedures)
+		{
+			if(speechDraft.Kind!=dictationDraftRequest.Kind || speechDraft.Content.ValueKind!=JsonValueKind.Object) {
+				throw new InvalidDataException("not a draft of the kind asked for");
+			}
+			Reading reading=new Reading(transcript);
+			return dictationDraftRequest.Template==null ? ReadSummary(speechDraft.Content,reading)
+				: ReadTemplate(speechDraft.Content,reading,dictationDraftRequest,listProcedures);
+		}
+
+		///<summary>Whether a draft kept on the job answers this request: a template's names every prompt sent, and no other.</summary>
+		public static bool IsFor(SpeechDraft speechDraft,DictationDraftRequest dictationDraftRequest) {
+			if(speechDraft.Kind!=dictationDraftRequest.Kind) {
+				return false;
+			}
+			if(dictationDraftRequest.Template==null) {
+				return true;
+			}
+			try {
+				List<string> listNames=GetItems(speechDraft.Content,"Fields").Select(x => GetText(x,"Prompt")).ToList();
+				return listNames.Count==dictationDraftRequest.Prompts.Count
+					&& listNames.ToHashSet(StringComparer.Ordinal).SetEquals(dictationDraftRequest.Prompts.Select(x => x.Name));
+			}
+			catch(InvalidDataException) {
+				return false;//a new one is asked for
+			}
+		}
+
+		#region Kinds
+		private static DictationDraftText ReadSummary(JsonElement jsonElement,Reading reading) {
+			StringBuilder stringBuilder=new StringBuilder();
+			List<DictationDraftSpan> listSpans=new List<DictationDraftSpan>();
+			void Add(string text,List<DictationQuote> listQuotes,bool isVerified) {
+				if(text=="") {
+					return;
+				}
+				if(stringBuilder.Length>0) {
+					stringBuilder.Append(' ');
+				}
+				listSpans.Add(new DictationDraftSpan(stringBuilder.Length,text.Length,text,listQuotes,GetMark(text,isVerified,false)));
+				stringBuilder.Append(text);
+			}
+			foreach(JsonElement jsonElementSentence in GetItems(jsonElement,"Sentences",isOptional:true)) {
+				string text=reading.Take(GetText(jsonElementSentence,"Text"));
+				Add(text,reading.GetQuotes(jsonElementSentence,out bool isVerified),isVerified);
+			}
+			if(listSpans.Count==0) {
+				Add(reading.Take(GetText(jsonElement,"Note")),new List<DictationQuote>(),false);//without sentences nothing says what it rests on
+			}
+			if(listSpans.Count==0) {
+				throw new InvalidDataException("nothing in it");
+			}
+			return new DictationDraftText(stringBuilder.ToString(),listSpans,ReadQuestions(jsonElement));
+		}
+
+		///<summary>What was found for a blank.</summary>
+		private sealed class Answer {
+			public readonly List<string> ListChosen=new List<string>();
+			public readonly List<DictationQuote> ListQuotes=new List<DictationQuote>();
+			public bool IsVerified=true;
+			public bool IsUncertain;
+		}
+
+		private static DictationDraftText ReadTemplate(JsonElement jsonElement,Reading reading,DictationDraftRequest dictationDraftRequest,
+			List<Procedure>? listProcedures)
+		{
+			Dictionary<AutoNoteBlank,Answer> dictAnswers=new Dictionary<AutoNoteBlank,Answer>();
+			HashSet<DictationDraftPrompt> hashSetAnswered=new HashSet<DictationDraftPrompt>();
+			List<string> listQuestions=new List<string>();
+			List<JsonElement> listFields=GetItems(jsonElement,"Fields");
+			List<string> listNames=dictationDraftRequest.Prompts.Select(x => x.Name).ToList();
+			for(int i=0;i<listFields.Count;i++) {
+				JsonElement jsonElementField=listFields[i];
+				string name=GetText(jsonElementField,"Prompt");
+				string value=reading.Take(GetText(jsonElementField,"Value"));
+				List<DictationQuote> listQuotes=reading.GetQuotes(jsonElementField,out bool isVerified);
+				int indexPrompt=Find(name,listNames,listFields.Count==listNames.Count ? i : -1);
+				if(indexPrompt==-1 || value=="" || !hashSetAnswered.Add(dictationDraftRequest.Prompts[indexPrompt])) {
+					continue;//not asked for, not spoken about, or answered already
+				}
+				DictationDraftPrompt dictationDraftPrompt=dictationDraftRequest.Prompts[indexPrompt];
+				string answerUsed=value;
+				if(dictationDraftPrompt.Options.Count>0) {
+					int indexOption=Find(value,dictationDraftPrompt.Options.Select(x => x.Key).ToList());
+					if(indexOption==-1) {
+						listQuestions.Add(DictationDraftTexts.GetNotAResponse(dictationDraftPrompt.Blank.Descript,value));
+						continue;
+					}
+					answerUsed=dictationDraftPrompt.Options[indexOption].Value;
+				}
+				else if(AutoNoteControls.GetPrompts(value).Count>0) {
+					listQuestions.Add(DictationDraftTexts.GetNotUsed(dictationDraftPrompt.Blank.Descript));
+					continue;
+				}
+				if(!dictAnswers.TryGetValue(dictationDraftPrompt.Blank,out Answer? answer)) {
+					answer=new Answer();
+					dictAnswers[dictationDraftPrompt.Blank]=answer;
+				}
+				answer.ListChosen.Add(answerUsed);
+				answer.ListQuotes.AddRange(listQuotes);
+				answer.IsVerified&=isVerified;
+				answer.IsUncertain|=GetBoolean(jsonElementField,"Uncertain");
+			}
+			AutoNoteFilled autoNoteFilled=dictationDraftRequest.Template!.Fill(x => !dictAnswers.TryGetValue(x,out Answer? answer) ? null
+				: x.Kind==AutoNoteBlankKind.MultiResponse ? AutoNoteTemplate.GetMultiAnswer(x,answer.ListChosen) : answer.ListChosen[0],listProcedures);
+			List<DictationDraftSpan> listSpans=new List<DictationDraftSpan>();
+			foreach(AutoNoteSpan autoNoteSpan in autoNoteFilled.Spans.Where(x => !x.IsOpen)) {
+				Answer answer=dictAnswers[autoNoteSpan.Blank];
+				string text=autoNoteFilled.Text.Substring(autoNoteSpan.Start,autoNoteSpan.Length);
+				listSpans.Add(new DictationDraftSpan(autoNoteSpan.Start,autoNoteSpan.Length,autoNoteSpan.Blank.Descript+": "+text,answer.ListQuotes,
+					GetMark(text,answer.IsVerified,answer.IsUncertain)));
+			}
+			return new DictationDraftText(autoNoteFilled.Text,listSpans,listQuestions.Concat(ReadQuestions(jsonElement)).ToList());
+		}
+
+		private static DictationMark GetMark(string text,bool isVerified,bool isUncertain) {
+			return text.Contains(Placeholder,StringComparison.OrdinalIgnoreCase) ? DictationMark.TakenOut : !isVerified ? DictationMark.NotFound
+				: isUncertain ? DictationMark.Uncertain : DictationMark.None;
+		}
+
+		private static List<string> ReadQuestions(JsonElement jsonElement) {
+			List<string> listQuestions=new List<string>();
+			foreach(JsonElement jsonElementQuestion in GetItems(jsonElement,"Questions",isOptional:true)) {
+				if(jsonElementQuestion.ValueKind!=JsonValueKind.String) {
+					throw new InvalidDataException("a question is not text");
+				}
+				string question=string.Join(" ",DictationInsertion.Clean(jsonElementQuestion.GetString()).Split((char[]?)null,StringSplitOptions.RemoveEmptyEntries));
+				if(question!="" && listQuestions.Count<MaxQuestions) {
+					listQuestions.Add(question.Length<=MaxQuestion ? question : question.Substring(0,MaxQuestion)+"...");
+				}
+			}
+			return listQuestions;
+		}
+
+		///<summary>The index of the text sent that was answered, -1 for none. The API also takes the patient's names out of the lists (a patient named Crown,
+		///a prompt Crown Shade), so a text with the placeholder stands for the one at its own place (indexSame, -1 when places say nothing), else for the only
+		///one, that fits around it.</summary>
+		private static int Find(string text,List<string> listSent,int indexSame=-1) {
+			int index=listSent.IndexOf(text);
+			if(index>=0 || !text.Contains(Placeholder,StringComparison.Ordinal)) {
+				return index;
+			}
+			Regex regex=new Regex("^"+string.Join(".+",text.Split(Placeholder).Select(Regex.Escape))+"$",
+				RegexOptions.NonBacktracking|RegexOptions.CultureInvariant|RegexOptions.Singleline);
+			if(indexSame>=0 && regex.IsMatch(listSent[indexSame])) {
+				return indexSame;
+			}
+			index=listSent.FindIndex(x => regex.IsMatch(x));
+			return index==listSent.FindLastIndex(x => regex.IsMatch(x)) ? index : -1;
+		}
+		#endregion Kinds
+
+		#region The transcript
+		///<summary>The text read so far, and the transcript the quotes are in.</summary>
+		private sealed class Reading {
+			private readonly string _transcript;
+			///<summary>For each character of the transcript, where it is in the text shown.</summary>
+			private readonly int[] _arrayPlaces;
+			private readonly int _lengthShown;
+			private int _lengthRead;
+
+			public Reading(string transcript) {
+				_transcript=transcript;
+				string textShown=DictationInsertion.Clean(transcript,out _arrayPlaces);
+				int countTrimmed=textShown.Length-textShown.TrimStart().Length;//as DictationJobFlow.Text
+				_lengthShown=textShown.Trim().Length;
+				for(int i=0;i<_arrayPlaces.Length;i++) {
+					_arrayPlaces[i]=Math.Max(0,Math.Min(_lengthShown,_arrayPlaces[i]-countTrimmed));
+				}
+			}
+
+			///<summary>A text cleaned, when it is within the bounds.</summary>
+			public string Take(string text) {
+				_lengthRead+=text.Length;
+				if(text.Length>MaxText || _lengthRead>MaxTextInAll) {
+					throw new InvalidDataException("a text is too long");
+				}
+				return DictationInsertion.Clean(text).Trim();
+			}
+
+			///<summary>The quotes found, in the text shown. isVerified: the API says so, there is one, and every one is where it says.</summary>
+			public List<DictationQuote> GetQuotes(JsonElement jsonElement,out bool isVerified) {
+				List<DictationQuote> listQuotes=new List<DictationQuote>();
+				List<JsonElement> listItems=GetItems(jsonElement,"Quotes",isOptional:true,max:MaxQuotes);
+				isVerified=GetBoolean(jsonElement,"Verified") && listItems.Count>0;
+				foreach(JsonElement jsonElementQuote in listItems) {
+					DictationQuote? dictationQuote=!GetBoolean(jsonElementQuote,"Verified") ? null
+						: Locate(GetText(jsonElementQuote,"Text"),GetInteger(jsonElementQuote,"Offset"),GetInteger(jsonElementQuote,"Length"));
+					if(dictationQuote==null) {
+						isVerified=false;
+					}
+					else {
+						listQuotes.Add(dictationQuote);
+					}
+				}
+				return listQuotes;
+			}
+
+			private DictationQuote? Locate(string text,long offset,long length) {
+				if(offset<0 || length<=0 || offset>_transcript.Length || length>_transcript.Length-offset) {
+					return null;
+				}
+				string words=GetLettersAndDigits(_transcript.Substring((int)offset,(int)length));
+				if(words=="" || (words!=GetLettersAndDigits(text) && !text.Contains(Placeholder,StringComparison.OrdinalIgnoreCase))) {
+					return null;
+				}
+				int start=_arrayPlaces[offset];
+				int end=offset+length==_transcript.Length ? _lengthShown : _arrayPlaces[offset+length];
+				return end>start ? new DictationQuote(start,end-start) : null;
+			}
+
+			private static string GetLettersAndDigits(string text) {
+				return new string(text.Where(char.IsLetterOrDigit).Select(char.ToLowerInvariant).ToArray());
+			}
+		}
+		#endregion The transcript
+
+		#region JSON
+		private static List<JsonElement> GetItems(JsonElement jsonElement,string name,bool isOptional=false,int max=MaxItems) {
+			if(jsonElement.ValueKind!=JsonValueKind.Object) {
+				throw new InvalidDataException("not an object where one belongs");
+			}
+			if(!jsonElement.TryGetProperty(name,out JsonElement jsonElementList) || jsonElementList.ValueKind==JsonValueKind.Null) {
+				return isOptional ? new List<JsonElement>() : throw new InvalidDataException("no list "+name);
+			}
+			if(jsonElementList.ValueKind!=JsonValueKind.Array || jsonElementList.GetArrayLength()>max) {
+				throw new InvalidDataException(name+" is no list, or too long");
+			}
+			return jsonElementList.EnumerateArray().ToList();
+		}
+
+		///<summary>"" for null or none.</summary>
+		private static string GetText(JsonElement jsonElement,string name) {
+			if(jsonElement.ValueKind!=JsonValueKind.Object) {
+				throw new InvalidDataException("not an object where one belongs");
+			}
+			if(!jsonElement.TryGetProperty(name,out JsonElement jsonElementText) || jsonElementText.ValueKind==JsonValueKind.Null) {
+				return "";
+			}
+			return jsonElementText.ValueKind==JsonValueKind.String ? jsonElementText.GetString()! : throw new InvalidDataException(name+" is not text");
+		}
+
+		private static bool GetBoolean(JsonElement jsonElement,string name) {
+			return jsonElement.ValueKind==JsonValueKind.Object && jsonElement.TryGetProperty(name,out JsonElement jsonElementBoolean)
+				&& jsonElementBoolean.ValueKind==JsonValueKind.True;
+		}
+
+		///<summary>-1 for null, none, or a number that is not whole.</summary>
+		private static long GetInteger(JsonElement jsonElement,string name) {
+			return jsonElement.ValueKind==JsonValueKind.Object && jsonElement.TryGetProperty(name,out JsonElement jsonElementNumber)
+				&& jsonElementNumber.ValueKind==JsonValueKind.Number && jsonElementNumber.TryGetInt64(out long value) ? value : -1;
+		}
+		#endregion JSON
+	}
+}
