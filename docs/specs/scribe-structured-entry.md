@@ -82,12 +82,21 @@ while dictation is off for the practice.
 | "watch nineteen occlusal", "fracture on eight", "caries on three mesial" | A finding | Status Cn with the practice's condition code and the words as its note; a line in the visit's note |
 
 - **The words for kinds of work** (crown, PFM, zirconia crown, amalgam, composite, root canal, implant, sealant, veneer, bridge pontic...)
-  map to the practice's own codes in **Setup > Dictation > Words**: word, code by what a code of that kind depends on (the number of surfaces, anterior
-  or posterior, premolar or molar for a root canal, the arch of a denture, a primary or permanent tooth). It starts
-  empty but for what the practice's own AutoCodes, procedure buttons and quick buttons of that very name answer, when they all answer the same; the fork
-  ships no CDT list. A kind of work with no code is listed as "No code for 'veneer'" with the procedure code picker, and **Remember** keeps the choice
-  (with the Setup permission, like every setting of the practice).
+  map to the practice's own codes in **Setup > Dictation > Words**: every word on one page, with a code for each case a code of that kind
+  depends on (the number of surfaces, anterior or posterior, premolar or molar for a root canal, the arch of a denture, a primary or
+  permanent tooth). **The page is filled in beforehand** (owner, 2026-12-22: "Can you do a mapping?"), for a person to check and save:
+  from what the practice's AutoCodes, procedure buttons and quick buttons answer, and else from the practice's own procedure code list,
+  where the code's own description or abbreviation names the kind of work and exactly one code fits the case. Each line says where its code came from, what is not sure
+  is marked and what has none is listed first. Until it is saved, only what the buttons and AutoCodes answer without a doubt is used. The
+  fork ships no CDT list, and matching looks only at the practice's own texts. Changing the page needs the Setup permission. A kind of
+  work still without a code is listed as "No code for 'veneer'" with the procedure code picker; anyone may pick for that item, and
+  **Remember**, with the Setup permission, keeps it.
+- **A practice's reviewed mapping** can also be applied to its database as a data step, by code, outside the product.
 - **A bridge** needs its pontics said ("bridge three to five, pontic on four"); without them its teeth are marked and wait for a person.
+  **Its material** is told apart when it is said (owner, 2026-12-22: "Yes, by material"): PFM, ceramic or zirconia, and full metal
+  bridges each have their codes for the crowns and the pontic; with none said, the code is asked.
+- **An implant or pontic on a tooth not marked missing** is marked and unticked, with a tick box "Also mark #19 missing", never ticked by
+  itself (owner, 2026-12-22: "Offer to mark it missing too").
 - **A doubted item** is marked and not ticked: one after a phrase that was lost or not understood ("she needs a", "crown on fourteen"), or one whose tooth
   may belong to what was said next. The last words of a phrase wait for the next one, and the tab shows them, until some seconds of quiet.
 - **Treatment said here** ("three MO caries, plan composite") is not an observation: it is listed as said, for **Dictate Treatment**.

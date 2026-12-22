@@ -3512,3 +3512,14 @@ after another). Asked as cards for the last three packages ([design](../specs/sc
 - **Claim narratives:** "Draft only when asked (Recommended)".
 
 The pictures of summaries and filled auto notes (G-SCRIBE-3), after the link to the page: "approve".
+
+## Voice perio's small choices; observations by voice (2026-12-22)
+
+Observations, asked as cards once the reader was built ([port note SCRIBE-2](../port-notes/SCRIBE-2.md)):
+
+- **Which code a spoken kind of work gets, and who may keep the choice** (offered: users with Setup, or anyone who may dictate): "Can you do a mapping?".
+  Taken as: one page with every word and its codes, filled in beforehand from the practice's own procedure codes for a person to check and
+  save (Setup permission), instead of asking the first time each word is said. The product ships no code list; a practice's reviewed mapping can
+  also be applied as a data step.
+- **Bridges:** "Yes, by material (Recommended)" (PFM, ceramic, full metal, each with its codes for the crowns and the pontic).
+- **An implant or pontic on a tooth not marked missing:** "Offer to mark it missing too (Recommended)" (a tick box; never by itself).
