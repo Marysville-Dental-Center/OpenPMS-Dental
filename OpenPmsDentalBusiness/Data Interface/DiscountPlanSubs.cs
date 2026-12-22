@@ -166,6 +166,17 @@ namespace OpenPmsDentalBusiness {
 			Crud.DiscountPlanSubCrud.Delete(discountSubNum);
 		}
 
+		///<summary>Drops the patient's discount plan because the patient has insurance: takes the discount amounts off the treatment planned procedures, as
+		///dropping it by hand does, then deletes it and logs that.</summary>
+		public static void DropForInsurance(DiscountPlanSub discountPlanSub) {
+			Meth.NoCheckMiddleTierRole();
+			UpdateAssociatedDiscountPlanAmts(new List<DiscountPlanSub> { discountPlanSub },isDiscountPlanSubBeingDeleted:true);
+			DeleteForPatient(discountPlanSub.PatNum);
+			string logText=Lans.g("ContrFamily","The discount plan")+" "+DiscountPlans.GetPlan(discountPlanSub.DiscountPlanNum)?.Description+" "
+				+Lans.g("ContrFamily","was automatically dropped due to patient having an insurance plan.");
+			SecurityLogs.MakeLogEntry(EnumPermType.DiscountPlanAddDrop,discountPlanSub.PatNum,logText);
+		}
+
 		public static void DeleteForPatient(long patNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),patNum);

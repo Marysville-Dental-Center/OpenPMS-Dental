@@ -517,6 +517,39 @@ namespace FeeTests {
 			Assert.AreEqual(2,Fees.GetListExactAllDates(feeSched.FeeSchedNum,0,0).FindAll(x => x.CodeNum==procedureCode.CodeNum).Count);
 		}
 
+		///<summary>BUGS-INSURANCE, bug 14: a fee typed for one of a pair of leftover duplicates used to cost the user every other fee typed in the
+		///Procedure Codes grid. Only that one is taken out; the others are saved.</summary>
+		[TestMethod]
+		public void Db_TakeOutDuplicates_TheOtherTypedFeesAreSaved() {
+			FeeSched feeSched=NewFeeSched();
+			ProcedureCode procedureCodeDup=NewCode();
+			ProcedureCode procedureCode=NewCode();
+			ProcedureCode procedureCodeNew=NewCode();
+			string insert="INSERT INTO fee (Amount,OldCode,FeeSched,UseDefaultFee,UseDefaultCov,CodeNum,ClinicNum,ProvNum,SecUserNumEntry,SecDateEntry,DateEffective) "
+				+"VALUES (25,'',"+feeSched.FeeSchedNum+",0,0,"+procedureCodeDup.CodeNum+",0,0,0,CURDATE(),'0001-01-01')";
+			DataCore.NonQ(insert);
+			DataCore.NonQ(insert);
+			Fee feeEdited=InsertFee(feeSched.FeeSchedNum,procedureCode.CodeNum,40,DateTime.MinValue);
+			List<Fee> listFeesNew=Fees.GetListForSchedsAndClinics(feeSched.FeeSchedNum,new List<long> { 0 },0);
+			List<Fee> listFeesDb=listFeesNew.Select(x => x.Copy()).ToList();
+			Fee feeTyped=listFeesNew.First(x => x.CodeNum==procedureCodeDup.CodeNum);
+			feeTyped.Amount=30;
+			listFeesNew.Find(x => x.FeeNum==feeEdited.FeeNum).Amount=45;
+			listFeesNew.Add(new Fee { FeeSched=feeSched.FeeSchedNum,CodeNum=procedureCodeNew.CodeNum,Amount=55,DateEffective=DateTime.MinValue });
+			List<Fee> listFeesOut=Fees.TakeOutDuplicates(listFeesNew,listFeesDb);
+			Assert.AreSame(feeTyped,listFeesOut.Single());
+			StringAssert.Contains(Fees.GetDescript(feeTyped),procedureCodeDup.ProcCode);
+			StringAssert.EndsWith(Fees.GetDescript(feeTyped),"no start date: $30.00");
+			Fees.SynchList(listFeesNew,listFeesDb);
+			List<Fee> listFeesAfter=Fees.GetListExactAllDates(feeSched.FeeSchedNum,0,0);
+			Assert.AreEqual(45,listFeesAfter.Single(x => x.CodeNum==procedureCode.CodeNum).Amount);
+			Assert.AreEqual(55,listFeesAfter.Single(x => x.CodeNum==procedureCodeNew.CodeNum).Amount);
+			Assert.IsTrue(listFeesAfter.FindAll(x => x.CodeNum==procedureCodeDup.CodeNum).Select(x => x.Amount).SequenceEqual(new double[] { 25,25 }));
+			//Duplicates nobody touched are not reported.
+			listFeesDb=Fees.GetListForSchedsAndClinics(feeSched.FeeSchedNum,new List<long> { 0 },0);
+			Assert.AreEqual(0,Fees.TakeOutDuplicates(listFeesDb.Select(x => x.Copy()).ToList(),listFeesDb).Count);
+		}
+
 		[TestMethod]
 		public void Db_DatabaseMaintenance_DatedRowsAreNotDuplicates() {
 			FeeSched feeSched=NewFeeSched();

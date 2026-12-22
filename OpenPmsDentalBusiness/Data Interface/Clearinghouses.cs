@@ -305,6 +305,21 @@ namespace OpenPmsDentalBusiness {
 			command="DELETE FROM clearinghouse WHERE HqClearinghouseNum='"+POut.Long(clearinghouseHq.ClearinghouseNum)+"'";
 			Db.NonQ(command);
 		}
+
+		///<summary>After a delete: sets each default (dental, medical, eligibility) that names the clearinghouse to none. An eligibility default left on it
+		///stopped every benefits request, and choosing another dental default did not replace it. Returns true if one was set; the caller signals
+		///Prefs.</summary>
+		public static bool ClearDefaults(long clearinghouseNum) {
+			Meth.NoCheckMiddleTierRole();
+			bool isChanged=false;
+			PrefName[] arrayPrefNames={ PrefName.ClearinghouseDefaultDent,PrefName.ClearinghouseDefaultMed,PrefName.ClearinghouseDefaultEligibility };
+			for(int i=0;i<arrayPrefNames.Length;i++) {
+				if(PrefC.GetLong(arrayPrefNames[i])==clearinghouseNum) {
+					isChanged|=Prefs.UpdateLong(arrayPrefNames[i],0);
+				}
+			}
+			return isChanged;
+		}
 		#endregion
 
 		#region Misc Methods

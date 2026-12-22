@@ -618,19 +618,10 @@ namespace OpenPmsDental {
 							//ins plan.
 							bool is834ExplicitlyDropping=(hx834_HealthCoverage.HealthCoverage.MaintenanceTypeCode=="002");
 							//The insPlanNew will only be inserted if necessary.  Created temporarily in order to determine if insert is needed.
-							InsPlan insPlanNew=InsertOrUpdateInsPlan(null,hx834_Member,listCarriers[0],employerLocal,false);
+							InsPlan insPlanNew=InsertOrUpdateInsPlan(null,hx834_Member,listCarriers[0],employerLocal,false,doCreateEmployer);
 							//Since the insurance plans in the 834 do not include very much information, it is likely that many patients will share the same exact plan.
 							//We look for an existing plan being used by any other patinents which match the fields we typically import.
 							List<InsPlan> listInsPlans=InsPlans.GetAllByCarrierNum(listCarriers[0].CarrierNum);
-							InsPlan insPlanMatch=null;
-							for(int p = 0;p<listInsPlans.Count;p++) {
-								//Set the PlanNums equal so that AreEqualValue() will ignore this field.  We must ignore PlanNum, since we do not know the PlanNum.
-								insPlanNew.PlanNum=listInsPlans[p].PlanNum;
-								if(InsPlans.AreEqualValue(listInsPlans[p],insPlanNew)) {
-									insPlanMatch=listInsPlans[p];
-									break;
-								}
-							}
 							Family family=Patients.GetFamily(hx834_Member.Pat.PatNum);
 							List<InsSub> listInsSubs=InsSubs.RefreshForFam(family);
 							List<PatPlan> listPatPlans=PatPlans.Refresh(hx834_Member.Pat.PatNum);
@@ -653,12 +644,15 @@ namespace OpenPmsDental {
 								patPlanMatch=PatPlans.GetFromList(listPatPlans,insSub.InsSubNum);
 								break;
 							}
+							InsPlan insPlanOfSub=listInsPlansForSubs.Find(x => x.PlanNum==insSubMatch?.PlanNum);
+							InsPlan insPlanMatch=GetInsPlanMatching834(listInsPlans,insPlanNew,insPlanOfSub);
 							if(is834ExplicitlyDropping) {//Dropping plan.
 								if(patPlanMatch==null) {
 									//Nothing to do.  The plan either never existed or is already dropped.
 									continue;
 								}
-								DropPlan(patPlanMatch,insPlanMatch,insSubMatch,listCarriers[0]);
+								//The plan the patient is on. insPlanMatch can be another one, or null.
+								DropPlan(patPlanMatch,insPlanOfSub,insSubMatch,listCarriers[0]);
 								importInsurancePlansReturnData.droppedPatPlanCount++;
 							}
 							else {//Not dropping plan per 834. Update or Insert the plan.
@@ -736,6 +730,39 @@ namespace OpenPmsDental {
 																		 //Leave the raw file unaltered and where it is, so it can be processed again.
 			}
 			return importInsurancePlansReturnData;
+		}
+
+		///<summary>The plan that the 834 means, or null. insPlanNew has what the file says and the defaults of a new plan. The plan the subscription is on
+		///(insPlanOfSub, null without one) comes first when nothing the file says differs from it, whatever else was edited in the program: fee
+		///schedule, plan type, note. Else a plan of the carrier that has it all; else one that only lacks the filing code or the employer. The
+		///import fills those two in.</summary>
+		public static InsPlan GetInsPlanMatching834(List<InsPlan> listInsPlans,InsPlan insPlanNew,InsPlan insPlanOfSub=null) {
+			if(insPlanOfSub!=null
+				&& (insPlanOfSub.GroupNum??"")==(insPlanNew.GroupNum??"")
+				&& (insPlanOfSub.FilingCode==insPlanNew.FilingCode || insPlanOfSub.FilingCode==0 || insPlanNew.FilingCode==0)
+				&& (insPlanOfSub.EmployerNum==insPlanNew.EmployerNum || insPlanOfSub.EmployerNum==0 || insPlanNew.EmployerNum==0))
+			{
+				return insPlanOfSub;
+			}
+			return listInsPlans.Find(x => IsInsPlanMatching834(x,insPlanNew,isBlankAllowed:false))
+				??listInsPlans.Find(x => IsInsPlanMatching834(x,insPlanNew,isBlankAllowed:true));
+		}
+
+		private static bool IsInsPlanMatching834(InsPlan insPlan,InsPlan insPlanNew,bool isBlankAllowed) {
+			InsPlan insPlanCompare=insPlanNew.Copy();
+			//Set these equal so that AreEqualValue() will ignore them. We do not know the PlanNum, and the others are never in the file.
+			insPlanCompare.PlanNum=insPlan.PlanNum;
+			insPlanCompare.RxBIN=insPlan.RxBIN;
+			insPlanCompare.CanadianDiagnosticCode=insPlan.CanadianDiagnosticCode;
+			insPlanCompare.CanadianInstitutionCode=insPlan.CanadianInstitutionCode;
+			insPlanCompare.SopCode=insPlan.SopCode;
+			if(isBlankAllowed && insPlan.FilingCode==0) {
+				insPlanCompare.FilingCode=0;
+			}
+			if(isBlankAllowed && insPlan.EmployerNum==0) {
+				insPlanCompare.EmployerNum=0;
+			}
+			return InsPlans.AreEqualValue(insPlan,insPlanCompare);
 		}
 
 		///<summary>Drops the given patplan. Makes a security log.</summary>
@@ -832,7 +859,6 @@ namespace OpenPmsDental {
 			insPlan.TrojanID="";
 			insPlan.DivisionNo="";
 			insPlan.IsMedical=false;
-			insPlan.FilingCode=0;
 			insPlan.DentaideCardSequence=0;
 			insPlan.ShowBaseUnits=false;
 			insPlan.CodeSubstNone=false;
@@ -898,7 +924,7 @@ namespace OpenPmsDental {
 				patPlan.Relationship=hx834_Member.PlanRelat;
 				if(OpenPmsDentalBusiness.Crud.PatPlanCrud.UpdateComparison(patPlan,patPlanOld)) {
 					SecurityLogs.MakeLogEntry(EnumPermType.InsPlanEdit,patPlan.PatNum,"Insurance plan relationship changed from "
-						+hx834_Member.PlanRelat+" to "+patPlan.Relationship+" for carrier '"+carrier.CarrierName+"' and groupnum "
+						+patPlanOld.Relationship+" to "+patPlan.Relationship+" for carrier '"+carrier.CarrierName+"' and groupnum "
 						+"'"+insPlan.GroupNum+"' from Import Ins Plans 834.",insPlan.PlanNum,LogSources.InsPlanImport834,insPlan.SecDateTEdit);
 					PatPlans.Update(patPlan);
 				}

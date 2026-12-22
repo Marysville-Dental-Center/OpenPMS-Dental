@@ -722,12 +722,7 @@ namespace OpenPmsDental{
 				return;
 			}
 			Clearinghouses.Delete(ClearinghouseHq);
-			if(PrefC.GetLong(PrefName.ClearinghouseDefaultDent)==ClearinghouseHq.ClearinghouseNum) {
-				Prefs.UpdateLong(PrefName.ClearinghouseDefaultDent,0);
-				DataValid.SetInvalid(InvalidType.Prefs);
-			}
-			if(PrefC.GetLong(PrefName.ClearinghouseDefaultMed)==ClearinghouseHq.ClearinghouseNum) {
-				Prefs.UpdateLong(PrefName.ClearinghouseDefaultMed,0);
+			if(Clearinghouses.ClearDefaults(ClearinghouseHq.ClearinghouseNum)) {
 				DataValid.SetInvalid(InvalidType.Prefs);
 			}
 			ClearinghouseCur=null;

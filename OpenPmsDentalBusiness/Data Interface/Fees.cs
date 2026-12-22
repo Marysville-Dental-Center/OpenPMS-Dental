@@ -197,6 +197,33 @@ namespace OpenPmsDentalBusiness{
 			}
 		}
 
+		///<summary>Before SynchList, so that a leftover pair of duplicate fees does not cost the user every other fee typed: takes the edits that
+		///SynchList would refuse out of listFeesNew, puts the rows as they are in listFeesDb back, and returns the fees that were taken out.</summary>
+		public static List<Fee> TakeOutDuplicates(List<Fee> listFeesNew,List<Fee> listFeesDb) {
+			Meth.NoCheckMiddleTierRole();
+			List<Fee> listFeesOut=new List<Fee>();
+			List<IGrouping<string,Fee>> listGroups=listFeesNew.GroupBy(x => GetKeyWithDate(x)).Where(x => x.Count()>1).ToList();
+			for(int i=0;i<listGroups.Count;i++) {
+				List<Fee> listFeesEdited=listGroups[i].Where(x => x.FeeNum==0
+					|| !listFeesDb.Exists(y => y.FeeNum==x.FeeNum && !Crud.FeeCrud.UpdateComparison(x,y))).ToList();
+				if(listFeesEdited.Count==0) {
+					continue;//left over from before fee effective dates and not touched, which SynchList allows
+				}
+				listFeesOut.AddRange(listFeesEdited);
+				listFeesNew.RemoveAll(x => GetKeyWithDate(x)==listGroups[i].Key);
+				listFeesNew.AddRange(listFeesDb.FindAll(x => GetKeyWithDate(x)==listGroups[i].Key).Select(x => x.Copy()));
+			}
+			return listFeesOut;
+		}
+
+		///<summary>The fee by its fee schedule, code, clinic and provider, its date and amount, as staff know it: "fee schedule Standard, code D0120,
+		///no start date: $45.00".</summary>
+		public static string GetDescript(Fee fee) {
+			Meth.NoCheckMiddleTierRole();
+			string date=(fee.DateEffective.Year<1880 ? Lans.g("Fees","no start date") : fee.DateEffective.ToShortDateString());
+			return GetDuplicateWhat(fee)+", "+date+": "+fee.Amount.ToStringNetFx("c");
+		}
+
 		private static string GetKeyWithDate(Fee fee) {
 			return fee.FeeSched+","+fee.CodeNum+","+fee.ClinicNum+","+fee.ProvNum+","+fee.DateEffective.ToString("yyyy-MM-dd");
 		}

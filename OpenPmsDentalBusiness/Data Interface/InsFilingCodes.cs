@@ -94,6 +94,9 @@ namespace OpenPmsDentalBusiness{
 			insFilingCode.EclaimCode=eclaimCode;
 			insFilingCode.ItemOrder=(itemOrderMax+1);
 			Insert(insFilingCode);
+			//Into the cache here and at the other computers: an 834 asks for the same code for every member and would make one for each.
+			RefreshCache();
+			Signalods.SetInvalid(InvalidType.InsFilingCodes);
 			return insFilingCode;
 		}
 

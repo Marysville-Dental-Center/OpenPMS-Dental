@@ -44,6 +44,8 @@ namespace OpenPmsDental {
 		private ProcCodeListSort _procCodeListSorts;
 		/// <summary> List should contain two logs per fee because we are inserting two security logs every time we update a fee.</summary>
 		private List<SecurityLog> _listSecurityLogs;
+		///<summary>The edited fee of each entry in _listSecurityLogs, by the same index.</summary>
+		private List<Fee> _listFeesForLogs;
 		private bool _canShowHidden;
 		///<summary>Contains all of the procedure codes that were selected if IsSelectionMode is true.
 		///If IsSelectionMode is true and this list is prefilled with procedure codes then the grid will preselect as many codes as possible.
@@ -73,6 +75,7 @@ namespace OpenPmsDental {
 		
 		private void FormProcCodes_Load(object sender,System.EventArgs e) {
 			_listSecurityLogs=new List<SecurityLog>();
+			_listFeesForLogs=new List<Fee>();
 			if(!Security.IsAuthorized(EnumPermType.Setup,DateTime.MinValue,true)) {
 				butEditFeeSched.Visible=false;
 				butTools.Visible=false;
@@ -390,15 +393,27 @@ namespace OpenPmsDental {
 			//first, synch the old list
 			Cursor=Cursors.WaitCursor;
 			if(doIncludeSynch && _listFeesDb!=null){
+				//An edited fee can have the same fee schedule, code, clinic, provider and effective date as another row, when it is itself one of a pair of
+				//duplicates left over from before fee effective dates. Those edits are not saved; the others are.
+				List<Fee> listFeesNotSaved=Fees.TakeOutDuplicates(_listFees,_listFeesDb);
+				RemoveLogs(listFeesNotSaved);
+				string messageNotSaved="";
+				if(listFeesNotSaved.Count>0) {
+					messageNotSaved=Lan.g(this,"These fees could not be saved, because the same fee is in the database twice:")+"\r\n"
+						+string.Join("\r\n",listFeesNotSaved.Select(x => Fees.GetDescript(x)))+"\r\n"
+						+Lan.g(this,"Run Database Maintenance to remove duplicate fees (FeeDeleteDuplicates), then enter these fees again.");
+				}
 				try {
 					Fees.SynchList(_listFees,_listFeesDb);
 				}
-				catch(ApplicationException ex) {
-					//An edited fee has the same fee schedule, code, clinic, provider and effective date as another row. Nothing was written. This can
-					//happen when the edited fee is itself one of a pair of duplicates left over from before fee effective dates.
+				catch(ApplicationException ex) {//Nothing was written, so nothing is logged.
+					_listSecurityLogs.Clear();
+					_listFeesForLogs.Clear();
+					messageNotSaved=Lan.g(this,"Fee changes could not be saved.")+"\r\n"+ex.Message;
+				}
+				if(messageNotSaved!="") {
 					Cursor=Cursors.Default;
-					MessageBox.Show(Lan.g(this,"Fee changes could not be saved.")+"\r\n"+ex.Message+"\r\n"
-						+Lan.g(this,"Run Database Maintenance to remove duplicate fees (FeeDeleteDuplicates), then enter the fees again."));
+					MessageBox.Show(messageNotSaved);
 					Cursor=Cursors.WaitCursor;
 				}
 				_needsSynch=false;
@@ -461,6 +476,17 @@ namespace OpenPmsDental {
 				SecurityLogs.MakeLogEntry(_listSecurityLogs[i]);
 			}
 			_listSecurityLogs.Clear();
+			_listFeesForLogs.Clear();
+		}
+
+		///<summary>Drops the log entries of fees that are not saved.</summary>
+		private void RemoveLogs(List<Fee> listFeesNotSaved) {
+			for(int i=_listSecurityLogs.Count-1;i>=0;i--) {
+				if(listFeesNotSaved.Contains(_listFeesForLogs[i])) {
+					_listSecurityLogs.RemoveAt(i);
+					_listFeesForLogs.RemoveAt(i);
+				}
+			}
 		}
 
 		private void FillCats() {
@@ -1011,8 +1037,10 @@ namespace OpenPmsDental {
 				+Fees.GetDateEffectiveLogText(fee.DateEffective)
 				+". Manual edit in grid from Procedure Codes list.",fee.CodeNum,LogSources.None);
 			_listSecurityLogs.Add(securityLog);
+			_listFeesForLogs.Add(fee);
 			_listSecurityLogs.Add(SecurityLogs.MakeLogEntryNoInsert(EnumPermType.LogFeeEdit,0,"Fee changed",fee.FeeNum,LogSources.None,
 				DateTPrevious:fee.SecDateTEdit));
+			_listFeesForLogs.Add(fee);
 			_needsSynch=true;
 			FillGrid();
 		}

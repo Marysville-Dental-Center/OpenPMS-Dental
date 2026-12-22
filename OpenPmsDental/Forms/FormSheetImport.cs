@@ -2881,17 +2881,8 @@ namespace OpenPmsDental {
 				return false;
 			}
 			InsPlan insPlan=null;
-			InsSub insSub=null;
-			long insSubNum=0;
-			long employerNum=0;
-			//Get the employer from the db.  If no matching employer found, a new one will automatically get created.
-			if(sheetImportRowEmployerName!=null && sheetImportRowEmployerName.ImpValDisplay.Trim()!="") {
-				employerNum=Employers.GetEmployerNum(sheetImportRowEmployerName.ImpValDisplay);
-			}
 			Patient patientSubscriber=(Patient)sheetImportRowSubscriber.ImpValObj;
 			//Have user pick a plan------------------------------------------------------------------------------------------------------------
-			bool isPlanNew=false;
-			List<InsSub> listInsSubs=InsSubs.GetListForSubscriber(patientSubscriber.PatNum);
 			FrmInsPlanSelect frmInsPlanSelect=new FrmInsPlanSelect();
 			frmInsPlanSelect.carrierText=sheetImportRowCarrierName.ImpValDisplay;
 			if(sheetImportRowEmployerName!=null) {
@@ -2908,96 +2899,27 @@ namespace OpenPmsDental {
 				return false;
 			}
 			insPlan=frmInsPlanSelect.InsPlanSelected;
-			if(insPlan.PlanNum==0) {
-				//User clicked blank plan, so a new plan will be created using the import values.
-				isPlanNew=true;
-			}
-			else {//An existing plan was selected so see if the plan is already subscribed to by the subscriber or create a new inssub.  Patplan will be taken care of later.
-				for(int i=0;i<listInsSubs.Count;i++) {
-					if(listInsSubs[i].PlanNum==insPlan.PlanNum) {
-						insSub=listInsSubs[i];
-						insSubNum=insSub.InsSubNum;
-					}
-				}
-				if(insSub==null) {//Create a new inssub if subscriber is not subscribed to this plan yet.
-					insSub=new InsSub();
-					insSub.PlanNum=insPlan.PlanNum;
-					insSub.Subscriber=patientSubscriber.PatNum;
-					insSub.SubscriberID=sheetImportRowSubscriberId.ImpValDisplay;
-					insSub.ReleaseInfo=true;
-					insSub.AssignBen=PrefC.GetBool(PrefName.InsDefaultAssignBen);
-					insSubNum=InsSubs.Insert(insSub);
-				}
-			}
 			//User picked a plan but the information they want to import might be different than the chosen plan.  Give them options to use current values or created a new plan.
-			//It's still okay to let the user return at this point in order to change importing information.
-			DialogResult result;
-			//Carrier check-----------------------------------------------------------------------------------------
-			if(!isPlanNew && insPlan.CarrierNum!=((Carrier)sheetImportRowCarrierName.ImpValObj).CarrierNum) {
-				result=InsuranceImportQuestion("carrier",isPrimary);
-				//Yes means the user wants to keep the information on the plan they picked, nothing to do.
-				if(result==DialogResult.No) {
-					isPlanNew=true;
-				}
-				if(result==DialogResult.Cancel) {
-					return false;
-				}
+			//It's still okay to let the user return at this point in order to change importing information: nothing is written before the last answer.
+			SheetImportInsurance sheetImportInsurance=new SheetImportInsurance();
+			sheetImportInsurance.CarrierNum=((Carrier)sheetImportRowCarrierName.ImpValObj).CarrierNum;
+			sheetImportInsurance.EmployerName=sheetImportRowEmployerName?.ImpValDisplay??"";
+			sheetImportInsurance.SubscriberPatNum=patientSubscriber.PatNum;
+			sheetImportInsurance.SubscriberID=sheetImportRowSubscriberId.ImpValDisplay;
+			sheetImportInsurance.GroupName=sheetImportRowGroupName?.ImpValDisplay;
+			sheetImportInsurance.GroupNum=sheetImportRowGroupNum?.ImpValDisplay;
+			sheetImportInsurance.InsPlanPicked=insPlan;
+			if(!sheetImportInsurance.Ask(x => InsuranceImportQuestion(x,isPrimary))) {
+				return false;
 			}
-			//Employer check----------------------------------------------------------------------------------------
-			if(!isPlanNew && employerNum>0 && insPlan.EmployerNum!=employerNum) {
-				result=InsuranceImportQuestion("employer",isPrimary);
-				if(result==DialogResult.No) {
-					isPlanNew=true;
-				}
-				if(result==DialogResult.Cancel) {
-					return false;
-				}
-			}
-			//Subscriber check--------------------------------------------------------------------------------------
-			if(!isPlanNew && insSub.Subscriber!=((Patient)sheetImportRowSubscriber.ImpValObj).PatNum) {
-				result=InsuranceImportQuestion("subscriber",isPrimary);
-				if(result==DialogResult.No) {
-					isPlanNew=true;
-				}
-				if(result==DialogResult.Cancel) {
-					return false;
-				}
-			}
-			if(!isPlanNew && insSub.SubscriberID!=sheetImportRowSubscriberId.ImpValDisplay) {
-				result=InsuranceImportQuestion("subscriber id",isPrimary);
-				if(result==DialogResult.No) {
-					isPlanNew=true;
-				}
-				if(result==DialogResult.Cancel) {
-					return false;
-				}
-			}
-			//Group name check--------------------------------------------------------------------------------------
-			if(sheetImportRowGroupName!=null && !isPlanNew && insPlan.GroupName!=sheetImportRowGroupName.ImpValDisplay) {
-				result=InsuranceImportQuestion("group name",isPrimary);
-				if(result==DialogResult.No) {
-					isPlanNew=true;
-				}
-				if(result==DialogResult.Cancel) {
-					return false;
-				}
-			}
-			//Group num check---------------------------------------------------------------------------------------
-			if(sheetImportRowGroupNum!=null && !isPlanNew && insPlan.GroupNum!=sheetImportRowGroupNum.ImpValDisplay) {
-				result=InsuranceImportQuestion("group num",isPrimary);
-				if(result==DialogResult.No) {
-					isPlanNew=true;
-				}
-				if(result==DialogResult.Cancel) {
-					return false;
-				}
-			}
+			long insSubNum;
 			//Create a new plan-------------------------------------------------------------------------------------
-			if(isPlanNew) {
+			if(!sheetImportInsurance.IsPlanNew) {
+				insSubNum=sheetImportInsurance.SaveInsSub(insPlan.PlanNum);
+			}
+			else {
 				insPlan=new InsPlan();
-				if(employerNum>0) {
-					insPlan.EmployerNum=employerNum;
-				}
+				insPlan.EmployerNum=sheetImportInsurance.GetEmployerNumForNewPlan();
 				insPlan.PlanType=Prefs.GetBoolNoCache(PrefName.InsDefaultPPOpercent) ? "p" : "";
 				insPlan.CarrierNum=((Carrier)sheetImportRowCarrierName.ImpValObj).CarrierNum;
 				if(sheetImportRowGroupName!=null) {
@@ -3007,13 +2929,7 @@ namespace OpenPmsDental {
 					insPlan.GroupNum=sheetImportRowGroupNum.ImpValDisplay;
 				}
 				InsPlans.Insert(insPlan);
-				insSub=new InsSub();
-				insSub.PlanNum=insPlan.PlanNum;
-				insSub.Subscriber=patientSubscriber.PatNum;
-				insSub.SubscriberID=sheetImportRowSubscriberId.ImpValDisplay;
-				insSub.ReleaseInfo=true;
-				insSub.AssignBen=PrefC.GetBool(PrefName.InsDefaultAssignBen);
-				insSubNum=InsSubs.Insert(insSub);
+				insSubNum=sheetImportInsurance.SaveInsSub(insPlan.PlanNum);
 				Benefit benefit;
 				List<CovCat> listCovCats=CovCats.GetDeepCopy(true);
 				for(int i=0;i<listCovCats.Count;i++) {
@@ -3074,7 +2990,7 @@ namespace OpenPmsDental {
 			List<ClaimProc> listClaimProcs=ClaimProcs.Refresh(_patient.PatNum);
 			List<Procedure> listProcedures=Procedures.Refresh(_patient.PatNum);
 			List<PatPlan> listPatPlans=PatPlans.Refresh(_patient.PatNum);
-			listInsSubs=InsSubs.RefreshForFam(_family);
+			List<InsSub> listInsSubs=InsSubs.RefreshForFam(_family);
 			List<InsPlan> listInsPlans=InsPlans.RefreshForSubList(listInsSubs);
 			List<Benefit> listBenefits=Benefits.Refresh(listPatPlans,listInsSubs);
 			Procedures.ComputeEstimatesForAll(_patient.PatNum,listClaimProcs,listProcedures,listInsPlans,listPatPlans,listBenefits,_patient.Age,listInsSubs);
