@@ -15,6 +15,8 @@ namespace ImagingCapture.Tests {
 	///<summary>A security log and the imaging device rows for the Capture settings tests.</summary>
 	internal sealed class FakeCaptureSettingsStore:ICaptureSettingsStore {
 		public bool IsAuthorizedResult=true;
+		///<summary>Permissions that IsAuthorized refuses whatever IsAuthorizedResult says.</summary>
+		public readonly HashSet<EnumPermType> HashSetPermsDenied=new HashSet<EnumPermType>();
 		public readonly List<EnumPermType> ListPermsChecked=new List<EnumPermType>();
 		public readonly List<SecurityLog> ListLogs=new List<SecurityLog>();
 		public readonly List<ImagingDevice> ListImagingDevices=new List<ImagingDevice>();
@@ -23,7 +25,7 @@ namespace ImagingCapture.Tests {
 
 		public bool IsAuthorized(EnumPermType permType) {
 			ListPermsChecked.Add(permType);
-			return IsAuthorizedResult;
+			return IsAuthorizedResult && !HashSetPermsDenied.Contains(permType);
 		}
 
 		public List<SecurityLog> GetSetupLogEntries(long imagingDeviceNum) {

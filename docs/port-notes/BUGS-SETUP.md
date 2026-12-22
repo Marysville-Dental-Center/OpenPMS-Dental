@@ -63,7 +63,16 @@ None: every entry was found in the code as described.
 
 ## Tests
 
-@@TESTS@@
+- **New:** 43 tests in `tests/ODOPTSTests` (`SetupListBugTests`, `SetupListBug2Tests`, `WikiBugTests`), on its scratch database, which the run drops; one more check in
+  `ImagingCaptureTests.DisplaySettingsTests`.
+- **Failing first:** with the fixes taken out of the code once, 30 of the 43 failed. The other 13 pass either way or test only a method that is new: `PatientFieldName_...`, `AppointmentFieldOrder_...`,
+  `AutoNoteNumberOfAFieldValue_...`, `AutoNoteMovedToACategory_...`, `AutoNoteCategory_...`, `FoldersShownForClaims_...`, `CustomWord_...`, `AutomationWithItsConditions_...`,
+  `RequiredFieldConditions_...` (2), `EquipmentWindow_...`, `MissingPagesMade_...`, `ListRenamed_...`.
+- **Gate** (2026-12-22): the full build with analyzers, then 39 suites: 7,130 tests, 6,922 passed, 207 skipped, 1 failed. The failure is
+  `ProjectFileTests.DirectWrites_AreExactlyThoseOfTheList_WhichOnlyGetsShorter`: the direct writes added and removed here are not in `tests/ProjectFileTests/DirectWriters.tsv` yet, which is written anew once
+  for all the bug tracks.
+- **Not tested by a run:** the paths that end in a message box (the permissions asked in windows, the hide rules in the two definition windows, the refused delete). `WindowChecksTests` ran 31 of 79 and
+  `UiRefreshTests` 476 of 590; the rest are skipped in this mode.
 
 ## For the release notes
 

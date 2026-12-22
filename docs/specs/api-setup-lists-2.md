@@ -748,6 +748,9 @@ All but the parts marked **Fixed in the API** (4's and 6's leftover rows, 15, 16
 3. **Scheduled Processes has no permission check.** Any user can change or delete the times of Recall Sync, the insurance check and statements. *Recommended: Setup.*
 4. **HL7 Windows service.** It connects to the database, sends and receives messages, and creates patients and appointments from them. *Recommended:* it stays direct until patients, appointments and procedures have moved,
    then becomes a job of the API (periodic work runs in the API), designed on its own.
+5. **Headquarters in XDR setup.** A user restricted to clinics can still choose Headquarters in the list and change its location ID, and with it that of every clinic that has the same. The other program link windows leave Headquarters
+   out for such a user. *Recommended:* leave it out here too.
+6. **X-Charge's Auth Key** is stored encrypted and masked now, but not as high security, so whoever may open X-Charge setup can change it; EdgeExpress's asks ManageHighSecurityProgProperties. *Recommended:* the same.
 
 Decided here: the default lists are data files in the service behind two resets; wiki lists stay real tables, with the API as the only one that alters them; `forksetting` stays one table with one API writer and a registry of keys;
 an enabled HL7 definition is never switched off by enabling another; menu lines such as `Auto Codes` stay the program's.
