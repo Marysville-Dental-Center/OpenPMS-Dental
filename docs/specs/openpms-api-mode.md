@@ -28,7 +28,7 @@ From the proposal (section 8) and the owner's decisions:
    write most often (patients, appointments, documents, forms), then insurance and claims with the clearinghouse, then the rest; the owner
    confirms that order when the first table move is planned. **Billing writes stay in the client** (completed procedures, claims and claim procedures, payments, pay
    splits, adjustments) until the API has its own billing engine; the API reads them.
-4. **People sign in to the program, never to the API**, and no staff credential reaches it: the program, a client registered to
+4. **People sign in to the program, never to the API**, and no password reaches it (the salted hash of a new Open PMS password only to be stored; owner, 2026-12-23): the program, a client registered to
    authenticate its users, opens a session for the person it signed in (CLAUDE.md, "Identity and permissions").
 5. **Permissions are checked by the API on every request**, from the program's own permission model in the practice database; the program
    only hides what a user cannot do.

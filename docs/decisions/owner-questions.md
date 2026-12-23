@@ -3736,3 +3736,13 @@ Asked as cards after the inventories of the ledger ([api-ledger.md](../specs/api
 - **A punch made while the API is away**, with that computer's time: **"Accept it, marked"**: it counts as made, and the Audit Trail says so.
 - **Screenings:** completing exams, cleanings and sealants from a public health screening needs the same permission as completing work in the Chart: **"Yes, same permission"**. Without it the screening can still be
   filled in, and its procedures are not marked complete.
+
+## Passwords when users move to the API, and domain sign-in (2026-12-23)
+
+The owner asked to go over how people sign in. Three ways were offered for who stores a user's new Open PMS password once users are saved through the OpenPMS API: A, the API stores its salted hash; B, the program
+goes on storing it; C, people sign in with their domain (Active Directory) account. The answer: **"Need A and C. Need to keep ad sign in"**.
+
+- **People still sign in to the program, never to the API,** and no password reaches the API. The program sends the salted hash of a new Open PMS password only for the API to store it; the API decides who may set
+  whose, accepts a hash from nobody as a sign-in, and never logs or returns one. The common rule in CLAUDE.md, "Identity and permissions", says so now.
+- **Domain sign-in stays** as it is: at the start of the program, in the log-on window, and in Change User and the signature boxes. A domain password is checked against the practice's directory; no hash of it is made.
+- A slower hash, in a table of the program's own, is planned after users have moved.
