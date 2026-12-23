@@ -268,7 +268,7 @@ namespace OpenPmsDentalBusiness{
 			for(int i=0;i<listTimeAdjusts.Count;i++) {
 				TimeAdjusts.Delete(listTimeAdjusts[i]);
 				SecurityLogs.MakeLogEntry(EnumPermType.TimeAdjustEdit,0,
-					$"Automatic Time Card Adjustments were cleared. Adjustment deleted for Employee: {Employees.GetNameFL(listTimeAdjusts[i].EmployeeNum)}.");
+					"Automatic Time Card Adjustments were cleared. "+TimeCardLog.GetTimeAdjustDeleted(listTimeAdjusts[i]),listTimeAdjusts[i].TimeAdjustNum,DateTime.MinValue);
 			}
 		}
 
@@ -278,7 +278,12 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),employeeNum,dateStart,dateStop);
 				return;
 			}
-			List<ClockEvent> listClockEvents=ClockEvents.GetSimpleList(employeeNum,dateStart,dateStop);
+			//Only the clock events with hours entered by hand: the others have nothing to clear.
+			List<ClockEvent> listClockEvents=ClockEvents.GetSimpleList(employeeNum,dateStart,dateStop).FindAll(TimeCardLog.HasManualHours);
+			if(listClockEvents.Count==0) {
+				return;
+			}
+			string logText=TimeCardLog.GetManualCleared(employeeNum,dateStart,dateStop,listClockEvents);//what is about to go
 			for(int i=0;i<listClockEvents.Count;i++) {
 				listClockEvents[i].Adjust=TimeSpan.Zero;
 				listClockEvents[i].AdjustIsOverridden=false;
@@ -287,6 +292,7 @@ namespace OpenPmsDentalBusiness{
 				listClockEvents[i].Rate3Hours=TimeSpan.FromHours(-1);
 				ClockEvents.Update(listClockEvents[i]);
 			}
+			SecurityLogs.MakeLogEntry(EnumPermType.TimeAdjustEdit,0,logText);
 		}
 
 		///<summary>Validates list and throws exceptions. Always returns a value. Creates a timecard rule based on all applicable timecard rules for a given employee.</summary>
@@ -822,7 +828,7 @@ namespace OpenPmsDentalBusiness{
 				if(listTimeAdjusts[i].IsAuto) {
 					TimeAdjusts.Delete(listTimeAdjusts[i]);
 					SecurityLogs.MakeLogEntry(EnumPermType.TimeAdjustEdit,0,
-						$"Weekly overtime was calculated. Time Card Adjustment deleted for Employee: {Employees.GetNameFL(employee)}.");
+						"Weekly overtime was calculated. "+TimeCardLog.GetTimeAdjustDeleted(listTimeAdjusts[i]),listTimeAdjusts[i].TimeAdjustNum,DateTime.MinValue);
 				}
 			}
 			//refresh list after it has been cleaned up.
@@ -922,7 +928,7 @@ namespace OpenPmsDentalBusiness{
 					timeAdjust.SecuUserNumEntry=Security.CurUser.UserNum;
 					TimeAdjusts.Insert(timeAdjust);
 					SecurityLogs.MakeLogEntry(EnumPermType.TimeAdjustEdit,0,
-						$"Weekly overtime was calculated. Time Card Adjustment created for Employee: {Employees.GetNameFL(employee)}.");
+						"Weekly overtime was calculated. "+TimeCardLog.GetTimeAdjustCreated(timeAdjust),timeAdjust.TimeAdjustNum,DateTime.MinValue);
 				}
 				weekIdx++;
 			}

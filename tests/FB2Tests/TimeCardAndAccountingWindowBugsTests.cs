@@ -21,7 +21,7 @@ namespace FB2Tests {
 		#region Helpers
 		///<summary>Runs a test on an STA thread with a user of these permissions. Message boxes are answered with their first button; their texts are
 		///returned.</summary>
-		private static List<string> Run(EnumPermType[] arrayPermTypes,Action action) {
+		internal static List<string> Run(EnumPermType[] arrayPermTypes,Action action) {
 			List<string> listMessages=new List<string>();
 			StaRunner.Run(() => {
 				Fb2Db.Begin();
@@ -38,6 +38,12 @@ namespace FB2Tests {
 					if(formUiMessageBox!=null) {
 						listMessages.Add(formUiMessageBox.AccessibleDescription??"");
 						formUiMessageBox.Controls.OfType<System.Windows.Forms.Button>().First().PerformClick();
+						return;
+					}
+					Form? formModal=Application.OpenForms.Cast<Form>().LastOrDefault(x => x.Modal && x.Visible);
+					if(formModal!=null) {//a window the test did not open: it is only noted
+						listMessages.Add("["+formModal.Text+"]");
+						formModal.Close();
 					}
 				};
 				timer.Start();
@@ -57,36 +63,36 @@ namespace FB2Tests {
 			return listMessages;
 		}
 
-		private static void Show(Form form) {
+		internal static void Show(Form form) {
 			form.Show();
 			form.Location=new Point(-10000,-10000);
 			Settle();
 		}
 
-		private static void Settle() {
+		internal static void Settle() {
 			for(int i=0;i<10;i++) {
 				Application.DoEvents();
 				FrmODBase.DoEvents();
 			}
 		}
 
-		private static Control Find(Form form,string name) {
+		internal static Control Find(Form form,string name) {
 			return form.Controls.Find(name,searchAllChildren:true).Single();
 		}
 
-		private static void Press(Form form,string name) {
+		internal static void Press(Form form,string name) {
 			Control control=Find(form,name);
 			control.GetType().GetMethod("OnClick",FLAGS,null,new[] { typeof(EventArgs) },null)!.Invoke(control,new object[] { EventArgs.Empty });
 			Settle();
 		}
 
-		private static Employee NewEmployee(string fName,bool isHidden=false) {
+		internal static Employee NewEmployee(string fName,bool isHidden=false) {
 			long employeeNum=Employees.Insert(new Employee { FName=fName,LName="Synthetic",ClockStatus="",IsHidden=isHidden });
 			Employees.RefreshCache();
 			return Employees.GetEmp(employeeNum);
 		}
 
-		private static ClockEvent NewEvent(Employee employee,DateTime dateTimeIn,DateTime dateTimeOut,TimeSpan timeSpanOvertimeAuto=default) {
+		internal static ClockEvent NewEvent(Employee employee,DateTime dateTimeIn,DateTime dateTimeOut,TimeSpan timeSpanOvertimeAuto=default) {
 			ClockEvent clockEvent=new ClockEvent { EmployeeNum=employee.EmployeeNum,ClockStatus=TimeClockStatus.Home,Note="",TimeEntered1=dateTimeIn,
 				TimeEntered2=dateTimeOut,TimeDisplayed2=dateTimeOut,OTimeAuto=timeSpanOvertimeAuto };
 			clockEvent.ClockEventNum=ClockEvents.Insert(clockEvent);//stamps the first time with the server's
@@ -95,14 +101,14 @@ namespace FB2Tests {
 			return ClockEvents.GetOne(clockEvent.ClockEventNum);
 		}
 
-		private static PayPeriod NewPayPeriod(DateTime dateStart,DateTime dateStop) {
+		internal static PayPeriod NewPayPeriod(DateTime dateStart,DateTime dateStop) {
 			PayPeriod payPeriod=new PayPeriod { DateStart=dateStart,DateStop=dateStop,DatePaycheck=dateStop.AddDays(4) };
 			PayPeriods.Insert(payPeriod);
 			PayPeriods.RefreshCache();
 			return payPeriod;
 		}
 
-		private static string Scalar(string command) {
+		internal static string Scalar(string command) {
 			return Fb2Db.Scalar(command)??"";
 		}
 		#endregion Helpers
@@ -397,7 +403,7 @@ namespace FB2Tests {
 		#endregion
 
 		#region 17: a transaction without entries
-		private static Account NewAccount(string description,AccountType accountType) {
+		internal static Account NewAccount(string description,AccountType accountType) {
 			Account account=new Account { Description=description,AcctType=accountType,BankNumber="" };
 			Accounts.Insert(account);
 			Accounts.RefreshCache();

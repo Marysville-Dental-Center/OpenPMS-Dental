@@ -354,10 +354,12 @@ namespace OpenPmsDental{
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete this clock event?")){
 				return;
 			}
+			ClockEvent clockEventStored=ClockEvents.GetOne(_clockEvent.ClockEventNum);
 			ClockEvents.Delete(_clockEvent.ClockEventNum);
 			Employees.UpdateClockStatus(_clockEvent.EmployeeNum);
-			SecurityLogs.MakeLogEntry(EnumPermType.TimecardDeleteEntry,0,
-				"Original entry: "+_clockEvent.TimeEntered1.ToString());
+			if(clockEventStored!=null) {
+				SecurityLogs.MakeLogEntry(EnumPermType.TimecardDeleteEntry,0,TimeCardLog.GetClockEventDeleted(clockEventStored),_clockEvent.ClockEventNum,DateTime.MinValue);
+			}
 			DialogResult=DialogResult.OK;
 		}
 
@@ -530,12 +532,15 @@ namespace OpenPmsDental{
 			if(PrefC.HasClinicsEnabled) {
 				_clockEvent.ClinicNum=comboClinic.ClinicNumSelected;
 			}
+			//What the row holds now, not what it held when the window opened: Update writes the whole row, so a clock-out made meanwhile is changed too.
+			ClockEvent clockEventStored=ClockEvents.GetOne(_clockEvent.ClockEventNum);
 			ClockEvents.Update(_clockEvent);
-			if(clockEventFutureDate==EnumClockEventFutureDate.ClockOutConfirm
-				&& (_clockEvent.TimeDisplayed1!=_clockEventOld.TimeDisplayed1 || _clockEvent.TimeDisplayed2!=_clockEventOld.TimeDisplayed2))
-			{
-				SecurityLogs.MakeLogEntry(EnumPermType.TimecardsEditAll,0,
-					ClockEvents.GetFutureClockOutLogText(Employees.GetNameFL(_clockEvent.EmployeeNum),_clockEventOld,_clockEvent));
+			string logText="";
+			if(clockEventStored!=null) {
+				logText=TimeCardLog.GetClockEventEdited(clockEventStored,_clockEvent,clockEventFutureDate==EnumClockEventFutureDate.ClockOutConfirm);
+			}
+			if(logText!="") {
+				SecurityLogs.MakeLogEntry(EnumPermType.TimecardsEditAll,0,logText,_clockEvent.ClockEventNum,DateTime.MinValue);
 			}
 			Employees.UpdateClockStatus(_clockEvent.EmployeeNum);
 			DialogResult=DialogResult.OK;

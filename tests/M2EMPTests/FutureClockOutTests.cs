@@ -233,13 +233,20 @@ namespace M2EMPTests {
 		}
 
 		[TestMethod]
-		public void GetFutureClockOutLogText_HasTheOldAndNewTimes() {
-			ClockEvent clockEventOld=new ClockEvent { TimeDisplayed1=_dateToday.AddHours(8),TimeDisplayed2=DateTime.MinValue };
-			ClockEvent clockEventNew=new ClockEvent { TimeDisplayed1=_dateToday.AddHours(8),TimeDisplayed2=_dateToday.AddDays(1).AddHours(17) };
-			string text=ClockEvents.GetFutureClockOutLogText("Pat Synthetic",clockEventOld,clockEventNew);
-			StringAssert.Contains(text,"Pat Synthetic");
-			StringAssert.Contains(text,clockEventOld.TimeDisplayed1.ToString()+" -> "+clockEventNew.TimeDisplayed1.ToString());
-			StringAssert.Contains(text,"none -> "+clockEventNew.TimeDisplayed2.ToString());
+		public void TheAuditTrailsLine_SaysThatTheClockOutIsInTheFuture_WithTheOldAndNewTimes() {
+			ClockEvent clockEventOld=new ClockEvent { EmployeeNum=5,ClockEventNum=12,TimeDisplayed1=_dateToday.AddHours(8),TimeDisplayed2=DateTime.MinValue };
+			ClockEvent clockEventNew=new ClockEvent { EmployeeNum=5,ClockEventNum=12,TimeDisplayed1=_dateToday.AddHours(9),
+				TimeDisplayed2=_dateToday.AddDays(1).AddHours(17) };
+			string text=TimeCardLog.GetClockEventEdited(clockEventOld,clockEventNew,isFutureClockOut:true);
+			StringAssert.StartsWith(text,"Clock event edited with a future clock-out for employee #5 (ClockEventNum: 12). ");
+			StringAssert.Contains(text,"Clock-in: "+clockEventOld.TimeDisplayed1.ToString()+" -> "+clockEventNew.TimeDisplayed1.ToString());
+			StringAssert.Contains(text,"Clock-out: none -> "+clockEventNew.TimeDisplayed2.ToString());
+			//Saved again without a new time: nothing about the future, and without any change nothing at all.
+			Assert.AreEqual("",TimeCardLog.GetClockEventEdited(clockEventNew,clockEventNew,isFutureClockOut:true));
+			ClockEvent clockEventNote=new ClockEvent { EmployeeNum=5,ClockEventNum=12,TimeDisplayed1=clockEventNew.TimeDisplayed1,
+				TimeDisplayed2=clockEventNew.TimeDisplayed2,Note="Synthetic" };
+			Assert.AreEqual("Clock event edited for employee #5 (ClockEventNum: 12). Clock-in: "+clockEventNew.TimeDisplayed1.ToString()+". Note changed.",
+				TimeCardLog.GetClockEventEdited(clockEventNew,clockEventNote,isFutureClockOut:true));
 		}
 	}
 }

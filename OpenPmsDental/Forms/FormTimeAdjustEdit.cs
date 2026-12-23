@@ -13,13 +13,6 @@ namespace OpenPmsDental{
 		private TimeAdjust _timeAdjust;
 		private TimeAdjust _timeAdjustOld;
 
-		///<summary>Used to determine what type of security log text to generate.</summary>
-		private enum UnpaidProtectedLeaveLogType {
-			Created,
-			Deleted,
-			Edited,
-		}
-
 		///<summary></summary>
 		public FormTimeAdjustEdit(TimeAdjust timeAdjust){
 			//
@@ -93,58 +86,13 @@ namespace OpenPmsDental{
 			}
 		}
 
-		private string CreateUnpaidProtectedLeaveSecurityLogText(UnpaidProtectedLeaveLogType unpaidProtectedLeaveLogType,TimeAdjust timeAdjust,TimeAdjust timeAdjustEdited=null) {
-			string stringTimeAdjustNum=$"TimeAdjustNum: {timeAdjust.TimeAdjustNum}";
-			string stringEmployeeName=$"{Lan.g(this,"Employee")}: {Employees.GetNameFL(timeAdjust.EmployeeNum)}";
-			string stringTimeEntry=$"{Lan.g(this,"Date/Time Entry")}: {timeAdjust.TimeEntry}";
-			string stringHours=$"{Lan.g(this,"Hours")}: {HoursStringHelper(timeAdjust)}";
-			string stringNote=$"{Lan.g(this,"Note")}: \"{timeAdjust.Note}\"";
-			string stringChangedTo=Lan.g(this,"changed to");
-			string logText;
-			if(unpaidProtectedLeaveLogType.In(UnpaidProtectedLeaveLogType.Created,UnpaidProtectedLeaveLogType.Deleted)) {
-				if(unpaidProtectedLeaveLogType==UnpaidProtectedLeaveLogType.Created) {
-					logText=Lan.g(this,"Protected Leave Time Card Adjustment Created. ");
-				}
-				else {//logType==UnpaidProtectedLeaveLogType.Deleted
-					logText=Lan.g(this,"Protected Leave Time Card Adjustment Deleted. ");
-				}
-				return logText+=$"{stringTimeAdjustNum}, {stringEmployeeName}, {stringTimeEntry}, {stringHours}, {stringNote}";
+		///<summary>One line in the Audit Trail; a blank text (nothing changed) makes none. Protected leave has its own permission there.</summary>
+		private void MakeLogEntry(string logText,bool isProtectedLeave) {
+			if(logText=="") {
+				return;
 			}
-			//logType==UnpaidProtectecLeaveLogType.Edited
-			if(timeAdjust.IsUnpaidProtectedLeave && timeAdjustEdited.IsUnpaidProtectedLeave) {
-				logText=Lan.g(this,"Protected Leave Time Card Adjustment Edited. ");
-			}
-			else if(timeAdjust.IsUnpaidProtectedLeave && !timeAdjustEdited.IsUnpaidProtectedLeave) {
-				logText=Lan.g(this,"Protected Leave status removed from Time Card Adjustment. ");
-			}
-			else {//!timeAdjust.IsUnpaidProtectedLeave && timeAdjustNew.IsUnpaidProtectedLeave
-				logText=Lan.g(this,"Protected Leave status added to Time Card Adjustment. ");
-			}
-			logText+=$"{stringTimeAdjustNum}, {stringEmployeeName}, {stringTimeEntry}";
-			if(timeAdjust.TimeEntry!=timeAdjustEdited.TimeEntry) {
-				logText+=$" {stringChangedTo} {timeAdjustEdited.TimeEntry}";
-			}
-			logText+=$", {stringHours}";
-			if(HoursStringHelper(timeAdjust)!=HoursStringHelper(timeAdjustEdited)) {
-				logText+=$" {stringChangedTo} {HoursStringHelper(timeAdjustEdited)}";
-			}
-			logText+=$", {stringNote}";
-			if(timeAdjust.Note!=timeAdjustEdited.Note) {
-				logText+=$" {stringChangedTo} \"{timeAdjustEdited.Note}\"";
-			}
-			return logText;
-		}
-
-		private string HoursStringHelper(TimeAdjust timeAdjust) {
-			if(timeAdjust.OTimeHours.TotalHours==0) {
-				if(timeAdjust.PtoDefNum==0) {
-					return ClockEvents.Format(timeAdjust.RegHours);
-				}
-				//Is PTO
-				return ClockEvents.Format(timeAdjust.PtoHours);
-			}
-			//Is OT
-			return ClockEvents.Format(timeAdjust.OTimeHours);
+			EnumPermType enumPermType=isProtectedLeave ? EnumPermType.ProtectedLeaveAdjustmentEdit : EnumPermType.TimeAdjustEdit;
+			SecurityLogs.MakeLogEntry(enumPermType,0,logText,_timeAdjust.TimeAdjustNum,DateTime.MinValue);
 		}
 
 		private void butDelete_Click(object sender,EventArgs e) {
@@ -153,13 +101,8 @@ namespace OpenPmsDental{
 				return;
 			}
 			TimeAdjusts.Delete(_timeAdjust);
-			if(_timeAdjust.IsUnpaidProtectedLeave) {
-				string logText=CreateUnpaidProtectedLeaveSecurityLogText(UnpaidProtectedLeaveLogType.Deleted,_timeAdjustOld);
-				SecurityLogs.MakeLogEntry(EnumPermType.ProtectedLeaveAdjustmentEdit,0,logText);
-			}
-			else if(_timeAdjust.TimeAdjustNum!=0){//If we are deleting a time card adjustment that is in the DB, log this action.
-				SecurityLogs.MakeLogEntry(EnumPermType.TimeAdjustEdit,0,
-					$"Time Card Adjustment deleted for Employee: {Employees.GetNameFL(_timeAdjust.EmployeeNum)}.");
+			if(_timeAdjust.TimeAdjustNum!=0) {//If we are deleting a time card adjustment that is in the DB, log this action.
+				MakeLogEntry(TimeCardLog.GetTimeAdjustDeleted(_timeAdjustOld),_timeAdjustOld.IsUnpaidProtectedLeave);
 			}
 			DialogResult=DialogResult.OK;
 		}
@@ -237,25 +180,11 @@ namespace OpenPmsDental{
 			if(IsNew){
 				_timeAdjust.SecuUserNumEntry=Security.CurUser.UserNum;
 				TimeAdjusts.Insert(_timeAdjust);
-				if(_timeAdjust.IsUnpaidProtectedLeave) {
-					string logText=CreateUnpaidProtectedLeaveSecurityLogText(UnpaidProtectedLeaveLogType.Created,_timeAdjust);
-					SecurityLogs.MakeLogEntry(EnumPermType.ProtectedLeaveAdjustmentEdit,0,logText);
-				}
-				else {
-					SecurityLogs.MakeLogEntry(EnumPermType.TimeAdjustEdit,0,
-					$"Time Card Adjustment created for Employee: {Employees.GetNameFL(_timeAdjust.EmployeeNum)}.");
-				}
+				MakeLogEntry(TimeCardLog.GetTimeAdjustCreated(_timeAdjust),_timeAdjust.IsUnpaidProtectedLeave);
 			}
 			else{
 				TimeAdjusts.Update(_timeAdjust,_timeAdjustOld);
-				if(_timeAdjust.IsUnpaidProtectedLeave || _timeAdjustOld.IsUnpaidProtectedLeave) {
-					string logText=CreateUnpaidProtectedLeaveSecurityLogText(UnpaidProtectedLeaveLogType.Edited,_timeAdjustOld,_timeAdjust);
-					SecurityLogs.MakeLogEntry(EnumPermType.ProtectedLeaveAdjustmentEdit,0,logText);
-				}
-				else {
-					SecurityLogs.MakeLogEntry(EnumPermType.TimeAdjustEdit,0,
-					$"Time Card Adjustment edited for Employee: {Employees.GetNameFL(_timeAdjust.EmployeeNum)}.");
-				}
+				MakeLogEntry(TimeCardLog.GetTimeAdjustEdited(_timeAdjustOld,_timeAdjust),_timeAdjust.IsUnpaidProtectedLeave || _timeAdjustOld.IsUnpaidProtectedLeave);
 			}
 			DialogResult=DialogResult.OK;
 		}

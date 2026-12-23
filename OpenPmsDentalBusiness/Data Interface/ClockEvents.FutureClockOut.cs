@@ -69,21 +69,6 @@ namespace OpenPmsDentalBusiness {
 			return MiscData.GetNowDateTime();
 		}
 
-		///<summary>Security log text for saving a clock event whose clock-out is dated in the future: the employee and the old and new times.</summary>
-		public static string GetFutureClockOutLogText(string employeeName,ClockEvent clockEventOld,ClockEvent clockEventNew) {
-			Meth.NoCheckMiddleTierRole();
-			return Lans.g("ClockEvents","Clock event edited with a future clock-out for")+" "+employeeName+". "
-				+Lans.g("ClockEvents","Clock-in")+": "+FormatLogTime(clockEventOld.TimeDisplayed1)+" -> "+FormatLogTime(clockEventNew.TimeDisplayed1)+". "
-				+Lans.g("ClockEvents","Clock-out")+": "+FormatLogTime(clockEventOld.TimeDisplayed2)+" -> "+FormatLogTime(clockEventNew.TimeDisplayed2)+".";
-		}
-
-		private static string FormatLogTime(DateTime dateTime) {
-			if(dateTime.Year<1880) {
-				return Lans.g("ClockEvents","none");
-			}
-			return dateTime.ToString();
-		}
-
 		///<summary>Text for the time card's Out column (In for a break): the time, and the date in front of it when the second time falls on a later
 		///date than the first, as a clock-out entered for a later day does. Blank when there is no second time.</summary>
 		public static string GetSecondTimeCellText(ClockEvent clockEvent,bool showSeconds) {

@@ -126,6 +126,20 @@ namespace OpenPmsDentalBusiness{
 			Crud.TimeAdjustCrud.Update(timeAdjust,timeAdjustOld);
 		}
 
+		///<summary>Saves the text of a pay period's note (GetPayPeriodNote; a new row when TimeAdjustNum is 0) and logs that it changed, not what it says.</summary>
+		public static void SavePayPeriodNote(TimeAdjust timeAdjust,string note) {
+			Meth.NoCheckMiddleTierRole();
+			TimeAdjust timeAdjustOld=timeAdjust.Copy();
+			timeAdjust.Note=note;
+			if(timeAdjust.TimeAdjustNum==0) {
+				Insert(timeAdjust);
+			}
+			else {
+				Update(timeAdjust,timeAdjustOld);
+			}
+			SecurityLogs.MakeLogEntry(EnumPermType.TimeAdjustEdit,0,TimeCardLog.GetPayPeriodNoteChanged(timeAdjustOld,note),timeAdjust.TimeAdjustNum,DateTime.MinValue);
+		}
+
 		///<summary></summary>
 		public static void Delete(TimeAdjust timeAdjust) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {

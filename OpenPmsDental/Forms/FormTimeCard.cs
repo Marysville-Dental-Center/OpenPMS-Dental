@@ -169,6 +169,7 @@ namespace OpenPmsDental{
 			//fill the note for the pay period
 			_timeAdjustNote=GetOrCreatePayPeriodNote();
 			textNote.Text=_timeAdjustNote.Note;
+			textNote.ReadOnly=GetNoteRefusal()!="";
 		}
 
 		///<summary>Gets the pay period note from the timeadjust row on midnight of the first day in the pay period from the database,
@@ -947,16 +948,22 @@ namespace OpenPmsDental{
 			FillUi();
 		}
 
+		///<summary>Why the user may not change the pay period's note, or blank: it needs the same right as the rows of the card.</summary>
+		private string GetNoteRefusal() {
+			return TimeCardAccess.GetRefusal(EmployeeCur.EmployeeNum,IdxPayPeriodSelected==PayPeriods.GetForDate(DateTime.Today));
+		}
+
 		private void SaveNoteToDb() {
-			_timeAdjustNote.Note=textNote.Text;
-			if(_timeAdjustNote.TimeAdjustNum==0) {//adding a note for the first time.
-				if(textNote.Text!="") {//Do not create a row if not needed.
-					TimeAdjusts.Insert(_timeAdjustNote);
-				}
+			if(TimeCardLog.IsSameNote(textNote.Text,_timeAdjustNote.Note)) {
+				return;
 			}
-			else {
-				TimeAdjusts.Update(_timeAdjustNote);
+			string refusal=GetNoteRefusal();
+			if(refusal!="") {
+				MessageBox.Show(this,refusal);
+				textNote.Text=_timeAdjustNote.Note;
+				return;
 			}
+			TimeAdjusts.SavePayPeriodNote(_timeAdjustNote,textNote.Text);
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {

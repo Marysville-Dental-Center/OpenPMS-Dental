@@ -110,5 +110,31 @@ namespace BTIMETests {
 			Assert.IsFalse(IsOnlyIn(new[] { payPeriodFirst },new[] { payPeriodTwin },Event(14,"8:00","17:00")),"Also in another that stays.");
 			Assert.IsTrue(IsOnlyIn(new[] { payPeriodFirst,payPeriodTwin },arrayNone,Event(14,"8:00","17:00")),"Both selected.");
 		}
+
+		#region ANS-TIME: the Audit Trail's lines
+		[TestMethod]
+		public void LogOfABreak_HasEveryFieldThatChanged_AndNoOther() {
+			ClockEvent clockEventOld=new ClockEvent { EmployeeNum=5,ClockEventNum=12,ClockStatus=TimeClockStatus.Break,TimeDisplayed1=At(2,"10:00"),TimeDisplayed2=At(2,"10:20"),
+				OTimeHours=TypedHours.TimeSpanNone,Rate2Hours=TypedHours.TimeSpanNone,Rate3Hours=TypedHours.TimeSpanNone,OTimeAuto=TimeSpan.FromHours(1),Note="One\r\ntwo" };
+			ClockEvent clockEventNew=new ClockEvent { EmployeeNum=5,ClockEventNum=12,ClockStatus=TimeClockStatus.Lunch,TimeDisplayed1=At(2,"10:00"),TimeDisplayed2=At(2,"10:30"),
+				AdjustIsOverridden=true,OTimeHours=TimeSpan.Zero,Rate2Hours=TimeSpan.FromHours(26),Rate3Hours=new TimeSpan(0,-20,-5),ClinicNum=3,IsWorkingHome=true,Note="One\ntwo" };
+			Assert.AreEqual("Clock event edited for employee #5 (ClockEventNum: 12). Break start: "+At(2,"10:00")+". Break end: "+At(2,"10:20")+" -> "+At(2,"10:30")
+				+". Status: Break -> Lunch. Adjustment: none -> 0:00. Overtime: none -> 0:00. Rate 2: none -> 26:00. Rate 3: none -> -0:20:05. Working from home: no -> yes. "
+				+"Clinic: none -> #3.",TimeCardLog.GetClockEventEdited(clockEventOld,clockEventNew));
+			Assert.IsFalse(TimeCardLog.HasManualHours(clockEventOld));
+			Assert.IsTrue(TimeCardLog.HasManualHours(clockEventNew));
+		}
+
+		[TestMethod]
+		public void LogOfAnAdjustment_HasTheKindOfItsHours() {
+			TimeAdjust timeAdjustOld=new TimeAdjust { EmployeeNum=5,TimeAdjustNum=7,TimeEntry=At(2,"12:00"),RegHours=TimeSpan.FromHours(3) };
+			TimeAdjust timeAdjustNew=new TimeAdjust { EmployeeNum=5,TimeAdjustNum=7,TimeEntry=At(3,"12:00"),PtoHours=TimeSpan.FromHours(3),PtoDefNum=45,IsAuto=true };
+			Assert.AreEqual("Time Card Adjustment edited for employee #5 (TimeAdjustNum: 7). Date: "+At(2,"12:00")+" -> "+At(3,"12:00")+". Regular hours: 3:00 -> none. "
+				+"PTO: none -> 3:00. PTO type: none -> #45. Automatically entered: no -> yes.",TimeCardLog.GetTimeAdjustEdited(timeAdjustOld,timeAdjustNew));
+			Assert.AreEqual("",TimeCardLog.GetTimeAdjustEdited(timeAdjustOld,timeAdjustOld));
+			Assert.AreEqual("Time Card Adjustment deleted for employee #5 (TimeAdjustNum: 7). Date: "+At(3,"12:00")+". PTO: 3:00. PTO type: #45. Automatically entered: yes.",
+				TimeCardLog.GetTimeAdjustDeleted(timeAdjustNew));
+		}
+		#endregion
 	}
 }
