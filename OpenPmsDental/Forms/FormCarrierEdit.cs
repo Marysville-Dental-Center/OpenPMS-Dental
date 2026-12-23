@@ -10,6 +10,7 @@ using CodeBase;
 using System.Text;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness.Softphone;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDental{
 	/// <summary>
@@ -260,7 +261,7 @@ namespace OpenPmsDental{
 				Carriers.Delete(CarrierCur);
 			}
 			catch(ApplicationException ex){
-				MessageBox.Show(ex.Message);
+				MessageBox.Show(InsuranceCalls.GetUserText(ex));
 				return;
 			}
 			DialogResult=DialogResult.OK;
@@ -313,16 +314,25 @@ namespace OpenPmsDental{
 			if(IsNew){
 				try{
 					Carriers.Insert(CarrierCur);
+					if(InsuranceCalls.IsOn()) {//MA-ROUTE-INS: the API writes the logs
+						DialogResult=DialogResult.OK;
+						return;
+					}
 					SecurityLogs.MakeLogEntry(EnumPermType.CarrierCreate,0,Lan.g(this,"Carrier ")+CarrierCur.CarrierName+Lan.g(this," manually created."));
 				}
 				catch(ApplicationException ex){
-					MessageBox.Show(ex.Message);
+					CarrierCur=carrierOld;//not saved: Save pressed again compares with what is stored
+					MessageBox.Show(InsuranceCalls.GetUserText(ex));
 					return;
 				}
 			}
 			else{
 				try{
 					Carriers.Update(CarrierCur,carrierOld);
+					if(InsuranceCalls.IsOn()) {//MA-ROUTE-INS: the API writes the logs
+						DialogResult=DialogResult.OK;
+						return;
+					}
 					//If the carrier name has changed loop through all the insplans that use this carrier and make a securitylog entry.
 					if(carrierOld.CarrierName!=CarrierCur.CarrierName) {
 						SecurityLogs.MakeLogEntry(EnumPermType.InsPlanChangeCarrierName,0,Lan.g(this,"Carrier name changed in Edit Carrier window from")+" "
@@ -330,7 +340,8 @@ namespace OpenPmsDental{
 					}
 				}
 				catch(ApplicationException ex){
-					MessageBox.Show(ex.Message);
+					CarrierCur=carrierOld;//not saved: Save pressed again compares with what is stored
+					MessageBox.Show(InsuranceCalls.GetUserText(ex));
 					return;
 				}
 			}

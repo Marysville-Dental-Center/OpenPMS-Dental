@@ -11,6 +11,7 @@ using OpenPmsDentalBusiness;
 using OpenPmsDental.Bridges;
 using System.Linq;
 using System.Text;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDental{
 	/// <summary>
@@ -262,7 +263,7 @@ namespace OpenPmsDental{
 				return;
 			}
 			FillGrid();
-			DataValid.SetInvalid(InvalidType.Carriers);
+			InsuranceL.SetInvalid(InvalidType.Carriers);
 		}
 
 		private void gridMain_CellClick(object sender,ODGridClickEventArgs e) {
@@ -308,7 +309,7 @@ namespace OpenPmsDental{
 				return;
 			}
 			MsgBox.Show(this,"Done.");
-			DataValid.SetInvalid(InvalidType.Carriers);
+			InsuranceL.SetInvalid(InvalidType.Carriers);
 			FillGrid();
 		}
 
@@ -338,7 +339,7 @@ namespace OpenPmsDental{
 					gridMain.SetSelected(i,true);
 				}
 			}
-			DataValid.SetInvalid(InvalidType.Carriers);
+			InsuranceL.SetInvalid(InvalidType.Carriers);
 		}
 
 		private void butCombine_Click(object sender, System.EventArgs e) {
@@ -374,12 +375,16 @@ namespace OpenPmsDental{
 				Carriers.Combine(pickedCarrierNums,formCarrierCombine.PickedCarrierNum);
 			}
 			catch(ApplicationException ex) {
-				MessageBox.Show(ex.Message);
+				MessageBox.Show(InsuranceCalls.GetUserText(ex));
 				return;
 			}
 			//Carriers Match automation conditions now hold the kept carrier (Carriers.Combine). The trigger and the automation windows read the
 			//conditions from the database; the Automation signal keeps the other workstations' automation cache in step.
-			DataValid.SetInvalid(InvalidType.Carriers,InvalidType.Automation);
+			InsuranceL.SetInvalid(InvalidType.Carriers,InvalidType.Automation);
+			if(InsuranceCalls.IsOn()) {//the API wrote the log
+				FillGrid();
+				return;
+			}
 			string logText=Lan.g(this,"The following carriers were combined into")+$" '{carrierName}': {carrierNames}";
 			SecurityLogs.MakeLogEntry(EnumPermType.InsCarrierCombine,0,logText);
 			FillGrid();

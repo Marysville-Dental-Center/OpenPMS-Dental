@@ -9,6 +9,7 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDental {
 	public partial class FormSubscriberMove:FormODBase {
@@ -92,12 +93,16 @@ namespace OpenPmsDental {
 			}
 			catch(ApplicationException ex) {//The tool was blocked due to validation failure.
 				Cursor=Cursors.Default;
-				using MsgBoxCopyPaste msgBox=new MsgBoxCopyPaste(ex.Message);//No translaion here, because translation was done in the business layer.
+				using MsgBoxCopyPaste msgBox=new MsgBoxCopyPaste(InsuranceCalls.GetUserText(ex));//No translaion here, because translation was done in the business layer.
 				msgBox.ShowDialog();
 				return;//Since this exception is due to validation failure, do not close the form.  Let the user manually click Cancel so they know what happened.
 			}
 			Cursor=Cursors.Default;
 			MessageBox.Show(Lan.g(this,"Count of Subscribers Moved")+": "+countInsSubModified);
+			if(InsuranceCalls.IsOn()) {//the API wrote the log
+				DialogResult=DialogResult.OK;
+				return;
+			}
 			SecurityLogs.MakeLogEntry(EnumPermType.InsPlanChangeSubsc,0,Lan.g(this,"Subscribers moved from")+" "+RecordReferenceText.Of(RecordKind.InsPlan,_insPlanFrom.PlanNum)+" "+Lan.g(this,"to")+" "+RecordReferenceText.Of(RecordKind.InsPlan,_insPlanInto.PlanNum));//NAMES-2
 			DialogResult=DialogResult.OK;//Closes the form.
 		}

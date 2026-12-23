@@ -14,6 +14,7 @@ using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 using System.Text;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDental{
 ///<summary></summary>
@@ -190,7 +191,7 @@ namespace OpenPmsDental{
 				return;
 			}
 			string insPlanMergeComputerName=PrefC.GetStringNoCache(PrefName.InsPlanMergeInProgress);
-			if(insPlanMergeComputerName!="") {
+			if(insPlanMergeComputerName!="" && !InsuranceCalls.IsOn()) {//MA-ROUTE-INS: the API lets one merge run at a time, by a lock of its own
 				if(insPlanMergeComputerName==ODEnvironment.MachineName){
 					if(!MsgBox.Show(MsgBoxButtons.YesNo,$"A merge is already in progress on this workstation. Please wait for the merge to complete before beginning a new merge." +
 						$" Only begin a new merge if you have verified there is no instance of Open PMS - Dental on this machine with a merge in progess. Beginning a new merge while another" +
@@ -243,8 +244,11 @@ namespace OpenPmsDental{
 			}
 			if(insPlanMergeResult.ExceptionStopped!=null) {
 				Cursor=Cursors.Default;
-				FriendlyException.Show(Lan.g(this,"The merge stopped before all the plans were combined. Combine the plans still in the list again."),
-					insPlanMergeResult.ExceptionStopped);
+				string textStopped=Lan.g(this,"The merge stopped before all the plans were combined. Combine the plans still in the list again.");
+				if(InsuranceCalls.IsOn()) {
+					textStopped=Lan.g(this,"The plans were not all combined.")+"\r\n"+InsuranceCalls.GetUserText(insPlanMergeResult.ExceptionStopped);
+				}
+				FriendlyException.Show(textStopped,insPlanMergeResult.ExceptionStopped);
 				Cursor=Cursors.WaitCursor;
 			}
 			FillGrid();
@@ -286,7 +290,9 @@ namespace OpenPmsDental{
 			if(MessageBox.Show(msgText,"",MessageBoxButtons.YesNo)!=DialogResult.Yes){
 				return;
 			}
-			InsPlans.UnusedHideAll();
+			if(!InsuranceL.TrySave(InsPlans.UnusedHideAll)) {
+				return;
+			}
 			FillGrid();
 			MsgBox.Show(this,"Done.");
 		}

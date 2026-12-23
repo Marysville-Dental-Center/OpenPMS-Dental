@@ -9,6 +9,7 @@ using System.Linq;
 using System.Reflection;
 using System.Text;
 using System.Text.RegularExpressions;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -201,6 +202,10 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),carrier,carrierOld,userNum);
 				return;
 			}
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				InsuranceCalls.Refusing(() => InsuranceCalls.Rows<Carrier>().Update(carrier,carrierOld));
+				return;
+			}
 			string command;
 			DataTable table;
 			if(CultureInfo.CurrentCulture.Name.EndsWith("CA")) {//Canadian. en-CA or fr-CA
@@ -236,6 +241,9 @@ namespace OpenPmsDentalBusiness{
 				carrier.CarrierNum=Meth.GetLong(MethodBase.GetCurrentMethod(),carrier,carrierOld,useExistingPriKey);
 				return carrier.CarrierNum;
 			}
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				return InsuranceCalls.Refusing(() => InsuranceCalls.Rows<Carrier>().Insert(carrier));
+			}
 			//Security.CurUser.UserNum gets set on MT by the DtoProcessor so it matches the user from the client WS.
 			carrier.SecUserNumEntry=Security.CurUser.UserNum;
 			//string command;
@@ -267,6 +275,10 @@ namespace OpenPmsDentalBusiness{
 		public static void Delete(Carrier carrier) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),carrier);
+				return;
+			}
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				InsuranceCalls.Refusing(() => InsuranceCalls.Delete<Carrier>(carrier.CarrierNum));
 				return;
 			}
 			//look for dependencies in insplan table.
@@ -413,6 +425,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<Carrier>(MethodBase.GetCurrentMethod(),carrier,carrierOld);
 			}
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				return InsuranceCalls.Refusing(() => CarrierCalls.FindOrCreate(carrier,carrierOld));
+			}
 			Carrier carrierRetVal=carrier.Copy();
 			carrierRetVal.CarrierNum=GetIdenticalNum(carrier,carrierOld);
 			if(carrierRetVal.CarrierNum!=0) {
@@ -552,6 +567,13 @@ namespace OpenPmsDentalBusiness{
 			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listCarrierNums,pickedCarrierNum);
+				return;
+			}
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				List<string> listReasonsKept=InsuranceCalls.Refusing(() => CarrierCalls.Combine(listCarrierNums,pickedCarrierNum));
+				if(listReasonsKept.Count>0) {
+					ClaimsOutsideRouted.ActionShowProgram?.Invoke(string.Join("\r\n",listReasonsKept));
+				}
 				return;
 			}
 			string strCarrierNums=string.Join(",",listCarrierNumsToCombine.Select(x => POut.Long(x)));

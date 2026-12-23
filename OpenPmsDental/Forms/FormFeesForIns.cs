@@ -7,6 +7,7 @@ using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 using System.Linq;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDental{
 	/// <summary>
@@ -359,7 +360,7 @@ namespace OpenPmsDental{
 					return;
 				}
 				//User has consented to the potential removal of percent benefits in those plans.
-				for(int i=0;i<listInsPlanRowsToChange.Count;i++) {
+				for(int i=0;!InsuranceCalls.IsOn() && i<listInsPlanRowsToChange.Count;i++) {//MA-ROUTE-INS: through the API the change of the type removes them
 					if(listInsPlanRowsToChange[i].PlanType.In("f","c")) {
 						continue;
 					}
@@ -368,7 +369,14 @@ namespace OpenPmsDental{
 				}
 			}
 			List<long> listInsPlanNumsToChange=listInsPlanRowsToChange.Select(x=>x.PlanNum).ToList();
-			InsPlans.ChangeInsPlanTypes(listInsPlanNumsToChange,newInsPlanType,enableBlueBook);
+			try {
+				InsPlans.ChangeInsPlanTypes(listInsPlanNumsToChange,newInsPlanType,enableBlueBook);
+			}
+			catch(ClaimsAreaFailedException ex) {//MA-ROUTE-INS: refused by the API, nothing was changed
+				Cursor=Cursors.Default;
+				InsuranceL.ShowRefusal(ex);
+				return;
+			}
 			FillGrid();
 			comboInsPlanType.SelectedIndex=0;
 			Cursor=Cursors.Default;
@@ -406,7 +414,15 @@ namespace OpenPmsDental{
 			}
 			Cursor=Cursors.WaitCursor;
 			List<long> listInsPlanNumsToChange=listInsPlanRowsToChange.Select(x => x.PlanNum).ToList();
-			long rowsChanged=InsPlans.ChangeFeeScheds(listInsPlanNumsToChange,newFeeSchedNum,(FeeScheduleType)listType.SelectedIndex,_disableBlueBook,_enableBlueBook);
+			long rowsChanged;
+			try {
+				rowsChanged=InsPlans.ChangeFeeScheds(listInsPlanNumsToChange,newFeeSchedNum,(FeeScheduleType)listType.SelectedIndex,_disableBlueBook,_enableBlueBook);
+			}
+			catch(ClaimsAreaFailedException ex) {//MA-ROUTE-INS: refused by the API, nothing was changed
+				Cursor=Cursors.Default;
+				InsuranceL.ShowRefusal(ex);
+				return;
+			}
 			FillGrid();
 			Cursor=Cursors.Default;
 			MessageBox.Show(Lan.g(this,"Plans changed: ")+rowsChanged.ToString());

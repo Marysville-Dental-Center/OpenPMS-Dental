@@ -11,6 +11,7 @@ using OpenPmsDentalBusiness;
 using CodeBase;
 using OpenPmsDentalBusiness;
 using System.Diagnostics;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDental {
 	public partial class UserControlFamilyInsurance:UserControl {
@@ -65,10 +66,15 @@ namespace OpenPmsDental {
 			if(MessageBox.Show(promptMsg,Lan.g(this,"Change all plans?"),MessageBoxButtons.YesNo)==DialogResult.No) {
 				return;
 			}
-			long subsAffected=InsSubs.SetAllSubsAssignBen(checkInsDefaultAssignmentOfBenefits.Checked);
-			SecurityLogs.MakeLogEntry(EnumPermType.InsPlanChangeAssign,0
-				,Lan.g(this,"The following count of plan(s) had their assignment of benefits updated in the Family tab in Module Preferences:")+" "+POut.Long(subsAffected)
-			);
+			long subsAffected=0;
+			if(!InsuranceL.TrySave(() => subsAffected=InsSubs.SetAllSubsAssignBen(checkInsDefaultAssignmentOfBenefits.Checked))) {
+				return;
+			}
+			if(!InsuranceCalls.IsOn()) {//else the API wrote the log
+				SecurityLogs.MakeLogEntry(EnumPermType.InsPlanChangeAssign,0
+					,Lan.g(this,"The following count of plan(s) had their assignment of benefits updated in the Family tab in Module Preferences:")+" "+POut.Long(subsAffected)
+				);
+			}
 			MessageBox.Show(Lan.g(this,"Plans affected:")+" "+POut.Long(subsAffected));
 		}
 
@@ -79,13 +85,16 @@ namespace OpenPmsDental {
 			if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"Would you like to immediately change all plans to show the office's standard provider fees on claims?")) {
 				return;
 			}
-			long plansAffected=InsPlans.SetAllPlansToShowUCR();
+			long plansAffected=0;
+			if(!InsuranceL.TrySave(() => plansAffected=InsPlans.SetAllPlansToShowUCR())) {
+				return;
+			}
 			MessageBox.Show(Lan.g(this,"Plans affected: ")+plansAffected.ToString());
 		}
 
 		private void comboCobRule_SelectionChangeCommitted(object sender,EventArgs e) {
 			if(MsgBox.Show(this,MsgBoxButtons.YesNo,"Would you like to change the COB rule for all existing insurance plans?")) {
-				InsPlans.UpdateCobRuleForAll((EnumCobRule)comboCobRule.SelectedIndex);
+				InsuranceL.TrySave(() => InsPlans.UpdateCobRuleForAll((EnumCobRule)comboCobRule.SelectedIndex));
 			}
 		}
 		#endregion Methods - Event Handlers
