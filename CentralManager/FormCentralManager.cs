@@ -393,10 +393,8 @@ namespace CentralManager {
 				return;
 			}
 			try {
-				Security.CurUser.IsPasswordResetRequired=false;
-				Security.CurUser.PasswordIsStrong=FormCPE.IsPassWordStrong;
-				Userods.Update(Security.CurUser);
-				Userods.UpdatePassword(Security.CurUser,FormCPE.LoginDetails,FormCPE.IsPassWordStrong,includeCEMT:true); ;
+				Userods.UpdatePassword(Security.CurUser,FormCPE.LoginDetails,FormCPE.IsPassWordStrong,includeCEMT:true,isResetDone:true);
+				AccessLog.PasswordChanged(Security.CurUser.UserName);
 				Security.PasswordTyped=FormCPE.PasswordTyped;//Update the last typed in for middle tier refresh
 				Security.CurUser=Userods.GetUserNoCache(Security.CurUser.UserNum);//UpdatePassword() changes multiple fields.  Refresh from db.
 			}

@@ -169,10 +169,11 @@ namespace OpenPmsDental {
 			}
 			//not new
 			Providers.Update(ProviderStudent);
-			_userodExisting.UserName=textUserName.Text;
-			_userodExisting.SetPassword(Authentication.GenerateLoginDetailsSHA512(textPassword.Text));
 			try{
-				Userods.Update(_userodExisting);//Performs validation
+				//Performs validation. An empty box keeps the password.
+				if(Userods.UpdateNameAndPassword(_userodExisting,textUserName.Text,textPassword.Text) && _userodExisting.UserNum!=0) {
+					AccessLog.PasswordChanged(textUserName.Text);
+				}
 			}
 			catch(Exception ex) {
 				if(ProviderStudent.IsNew) {

@@ -91,7 +91,7 @@ namespace OpenPmsDental {
 			for(int i=0;i<listUserods.Count;i++) {
 				if(listUserods[i].TaskListInBox!=listUserodsOld[i].TaskListInBox) {
 					try {
-						Userods.Update(listUserods[i]);
+						Userods.UpdateTaskListInBox(listUserods[i]);
 						hasChanged=true;
 					}
 					catch(Exception ex) {

@@ -176,12 +176,16 @@ namespace OpenPmsDental {
 				_keyboardInput="";
 				return;
 			}
-			Userod userod=Userods.GetUserByBadgeId(_keyboardInput);//Find the user
-			if(userod==null) {//Kickout if no user was found
-				_keyboardInput="";
+			BadgeLogOnResult badgeLogOnResult=UserLogOn.CheckBadge(_keyboardInput);//Find the user
+			_keyboardInput="";
+			if(badgeLogOnResult.Status!=BadgeLogOnStatus.Found) {//Kickout if no user was found, or not one who may log on with it
+				if(badgeLogOnResult.Message!="") {
+					textPassword.Text="";//because the numbers from the card ended up here
+					MessageBox.Show(this,badgeLogOnResult.Message);
+				}
 				return;
 			}
-			_keyboardInput="";//Clear out input after user has been found
+			Userod userod=badgeLogOnResult.Userod;
 			//At this point we found a user match
 			if(PrefC.GetBool(PrefName.SecurityBadgesRequirePassword)) {
 				textPassword.Text="";//because the numbers from the card ended up here

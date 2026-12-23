@@ -444,13 +444,14 @@ namespace OpenPmsDental{
 					return;
 				}
 			}
-			if(checkIsHidden.Checked && ProviderCur.IsHidden==false) {
+			bool isBeingHidden=checkIsHidden.Checked && ProviderCur.IsHidden==false;
+			if(isBeingHidden) {
 				if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"If there are any future hours on this provider's schedule, they will be removed.  "
-					+"This does not affect scheduled appointments or any other appointments in any way.")) 
+					+"This does not affect scheduled appointments or any other appointments in any way."))
 				{
 					return;
 				}
-				Providers.RemoveProvFromFutureSchedule(ProviderCur.ProvNum);
+				//Removed below, once the provider is saved as hidden: a later check can still refuse the save.
 			}
 			if(!PrefC.GetBool(PrefName.EasyHideDentalSchools) && (ProviderCur.IsInstructor || ProviderCur.SchoolClassNum!=0)) {//Is an Instructor or a Student
 				if(textUserName.Text=="") {
@@ -585,9 +586,9 @@ namespace OpenPmsDental{
 			else {
 				try {
 					if(_userodExisting!=null && (ProviderCur.IsInstructor || ProviderCur.SchoolClassNum!=0)) {
-						_userodExisting.UserName=textUserName.Text;
-						_userodExisting.SetPassword(Authentication.GenerateLoginDetailsSHA512(textPassword.Text));
-						Userods.Update(_userodExisting);
+						if(Userods.UpdateNameAndPassword(_userodExisting,textUserName.Text,textPassword.Text)) {//an empty box keeps the password
+							AccessLog.PasswordChanged(textUserName.Text);
+						}
 					}
 				}
 				catch(Exception ex) {
@@ -595,6 +596,9 @@ namespace OpenPmsDental{
 					return;
 				}
 				Providers.Update(ProviderCur);
+				if(isBeingHidden) {
+					Providers.RemoveProvFromFutureSchedule(ProviderCur.ProvNum);
+				}
 				#region Date Term Check
 				if(ProviderCur.DateTerm.Year > 1880 && ProviderCur.DateTerm < DateTime.Now) {
 					List<ClaimPaySplit> listClaimPaySplits=Claims.GetOutstandingClaimsByProvider(ProviderCur.ProvNum,ProviderCur.DateTerm);

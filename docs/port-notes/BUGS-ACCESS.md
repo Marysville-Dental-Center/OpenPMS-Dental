@@ -1,0 +1,106 @@
+# BUGS-ACCESS: signing in, users, security settings, providers and clinics
+
+Fixes of the owner's rule of 2026-12-22, "fix all bugs as you find them", in the windows and rules that decide who signs in and what they may do. This note says what the program does now.
+
+## Signing in
+
+| What | The program now | Where | Tests (`tests/ODOPTSTests`) |
+|---|---|---|---|
+| Domain sign-in at program start | signs in the Windows user who runs the program, when their domain is the one at the domain login path; else the log-on window. The user the Central Manager passes on is signed in when it is that same Windows user | `DomainLogin.GetStartupDomainUser`, `FormOpenDental` | `AccessLogOnTests.Startup_...` (5) |
+| Domain sign-in of the Central Manager | follows the same rule, and is off when domain login is off | `Userods.GetDomainUsers` | the rule: the same five; the call needs a domain |
+| Badge | signs in one user who is shown and not locked; a number that more than one shown user answers to signs in nobody and says why. `0` is no badge | `UserLogOn.CheckBadge`, `Userods.GetUsersByBadgeId`, `FormLogOn` | `AccessLogOnTests.Badge_...` (7) |
+| Password | blank is right only for a user without a stored password; a stored one the program cannot read is never blank | `Authentication.CheckPassword` | `AccessLogOnTests.Password_...` (5) |
+| Password an administrator asks to change | the new password and "done" are stored in one save. A save that fails keeps the old password and asks again next time. Cancel changes nothing, signs nobody in and closes the program | `UserLogOn.ResetPasswordIfRequired`, `FormOpenDental` | `AccessLogOnTests.PasswordReset_...` (4) |
+| Last sign-in, new password, badge, inbox, unlock | each writes its own columns only | `Userods` | `AccessLogOnTests` (4), `AccessUserTests` |
+| Clinic at log-on | a user restricted to clinics starts in one of theirs: the last used, else their default clinic, else the first | `Clinics.LoadClinicNumForUser` | `AccessProviderClinicTests.Clinics_AtLogOn_...` |
+
+## Users and groups
+
+| What | The program now | Where | Tests |
+|---|---|---|---|
+| Edit User, Save | writes what was changed in the window; what another computer changed meanwhile stays. The user's provider is written only when the user is given another one or none, and then only its instructor mark. A hidden provider or employee stays with the user | `FormUserEdit`, `Userods.UpdateChanged`, `Providers.ClearIsInstructor`; the Central Manager's Edit User | `AccessUserTests.EditUser_...` (10) |
+| Edit User, Unlock | forgets the failed attempts; what was typed in the window waits for Save | the same | the same |
+| Edit User, DoseSpot IDs | an ID another user has is asked about before anything is saved; clearing the default ID keeps those of the clinics; no empty row is stored | `FormUserEdit` | the same |
+| Edit a student or an instructor | an empty password box keeps the password, as the window says | `Userods.UpdateNameAndPassword`, `FormProvStudentEdit`, `FormProvEdit` | `AccessUserTests.Student_...`, `Instructor_...` |
+| Audit Trail, under Security Admin | a password changed (never the password); a user hidden, shown, unlocked, copied; a user group added, renamed, deleted; Set All, Set None; each changed setting of Global Security with its old and new value | `AccessLog`, `SecuritySettings` | `AccessUserTests`, `AccessSettingsTests` |
+
+## Settings
+
+| What | The program now | Where | Tests (`AccessSettingsTests`) |
+|---|---|---|---|
+| Preferences, Enterprise - General | the settings Global Security has too, and the lock's Change button, need Security Admin here as there; they are logged, and strong passwords turned off asks and takes the users' marks off | `UserControlEnterpriseGeneral`, `SecuritySettings` | `EnterpriseGeneral_...` (3) |
+| Global Security | any change reaches the other computers; the monthly backup reminder is touched only by its own box | `FormGlobalSecurity` | `GlobalSecurity_...` (5) |
+| Kiosk Manager | the closing password is shown to and changed by users with Setup; everything else is for all | `FormTerminalManager` | `KioskManager_...` (2) |
+
+## Restriction to clinics
+
+Restricted means the clinics chosen for the user, with or without a default clinic (`Clinics.GetForUserod`, `GetAllForUserod`; the names in alerts and logs, `RecordNames`). What each user sees, with clinics A and B shown and C hidden:
+
+| Restricted | Default clinic | Clinics chosen | Sees |
+|---|---|---|---|
+| no | none or A | none, or A left from before | all and headquarters |
+| yes | A | A | A |
+| yes | A | A, B, C | A, B |
+| yes | A | none | none |
+| yes | none | B | B |
+| yes | none | none | none |
+
+- With clinics turned off nobody is restricted.
+- Database Maintenance gives a restricted user without a valid default clinic one of their clinics and keeps the restriction; a user without any is named in its log.
+- Edit User shows the clinics of a restricted user without a default clinic, and asks for a default before it saves.
+
+Tests: `AccessProviderClinicTests` (`Clinics_...`, `RecordNames_...`, `DatabaseMaintenance_...`, `EditUser_ARestrictedUser_...`), `OpenPmsApiTests.RecordNamesTests`.
+
+## Providers and clinics
+
+| What | The program now | Where | Tests (`AccessProviderClinicTests`) |
+|---|---|---|---|
+| Provider Setup | writes nothing when it opens; the order is numbered when a provider is moved, and then only the order is written | `FormProviderSetup`, `Providers.UpdateItemOrders` | `ProviderSetup_Opened_...` |
+| Create Users | looks at each selected provider for a user they already have | the same, `Providers.IsAnyAttachedToUser` | `CreateUsers_...` |
+| Hide a provider | the future schedule is removed once the provider is saved as hidden | `FormProvEdit` | `ProviderHidden_...` |
+| Students' colours in bulk | the selected students, and only the colours | `FormProvStudentBulkEdit` | `StudentsInBulk_...` |
+| Edit Clinic from the Setup Wizard and from the DoseSpot window | saves the specialties too | `FormClinicEdit.SaveSpecialties` | `EditClinic_...` (2) |
+| A list of grants handed to `GroupPermissions.HasPermission` | only the user's own grants of that permission count, and the list is not changed | `GroupPermissions` | `HasPermission_...` |
+| `Clinics.Delete` (no window uses it) | a clinic that cannot be deleted is left as it is | `Clinics` | `ClinicThatCannotBeDeleted_...` |
+
+## Left
+
+- What is a practice's choice about badges and passwords is asked of the owner.
+- The rest of the area is saved by the OpenPMS API's operations, which take these rules over ([the plan](../specs/api-migration.md)).
+
+## Tests
+
+- **New:** 65 tests in `tests/ODOPTSTests` (`AccessLogOnTests` 26, `AccessUserTests` 15, `AccessProviderClinicTests` 14, `AccessSettingsTests` 10), on its scratch database, which the run drops. The windows are driven unseen
+  (`AccessRig`), and their questions answered.
+- **Failing first:** 49 of the 65 failed on the code before the fixes. The other 16 are the ordinary cases, which passed before and pass now: the right password, one of an older kind, none, the lockout, a weak password
+  changed at log-on, a user's own badge, the Windows user of the domain, the same user from the Central Manager, a password change that was asked for, clinics turned off.
+- Changed with the rules: `RecordNamesTests` (a restricted user without a default clinic) and `ChartAndMainWindowWiringTests` (the call at program start).
+- **Gate** (2026-12-23): the full build with analyzers, then 27 suites: 7,247 tests, 7,048 passed, 197 skipped, 2 failed. `ProjectFileTests.DirectWrites_AreExactlyThoseOfTheList_WhichOnlyGetsShorter`: the writes
+  added and removed here are not in `tests/ProjectFileTests/DirectWriters.tsv` yet, which is written anew for all the bug tracks together. `M2MISCTests.Cancel_RunParallelPool_...` waits for a pool of threads to stop,
+  touches nothing changed here, and passed when run again alone.
+- **Not tested by a run:** a real domain (the rule is tested, the directory is not asked), the badge reader's keys, and closing the program after Cancel at a password change.
+
+## After the update, an administrator checks
+
+- **Badge numbers, in Edit User:** each user has their own, entered whole, as the badge has it. Users who share a number log on with a password until it is corrected.
+- **A user who cannot log on any more:** their stored password cannot be read. Give them a new one in Edit User.
+- **Tools, Database Maintenance:** the lines about users restricted to clinics. Give each user it names their clinics and a default clinic in Security.
+- **Preferences, Enterprise - General:** who sets the password and log-off settings there needs Security Admin.
+- **Kiosk Manager:** who changes the closing password needs Setup.
+- **Students and instructors:** each has a password.
+- **The Central Manager with domain login:** each central user opens the practices under their own Windows account.
+
+## For the release notes
+
+- Security: a badge signs in only a user who is shown, not locked, and the only one with that number.
+- Security: domain log-on at start signs in only the Windows user who runs the program, also from the Central Manager.
+- Security: a restricted user sees only the clinics chosen for them, also without a default clinic; Database Maintenance keeps the restriction.
+- Security: a user whose stored password cannot be read needs a new one from an administrator.
+- Security: the password settings in Preferences, Enterprise need Security Admin, as in Global Security; the kiosk's closing password needs Setup.
+- Editing a student or an instructor with an empty password box keeps the password.
+- A password you must change at log-on is stored in one step; Cancel closes the program and changes nothing.
+- Edit User saves only what you changed, Unlock only unlocks, and clearing a user's DoseSpot ID keeps those of the clinics.
+- The Audit Trail shows changed passwords (never the password), users hidden, shown, unlocked and copied, user groups added, renamed and deleted, Set All, Set None, and every change in Global Security.
+- Turning strong passwords on reaches the other computers at once, and saving Global Security no longer puts off the backup reminder.
+- A refused save in Edit Provider no longer removes the provider's future schedule.
+- Setting colours for students changes the selected ones; a clinic's specialties are saved from the Setup Wizard and the DoseSpot window too.

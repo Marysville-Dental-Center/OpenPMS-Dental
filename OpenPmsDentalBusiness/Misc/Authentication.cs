@@ -37,7 +37,8 @@ namespace OpenPmsDentalBusiness {
 			Meth.NoCheckMiddleTierRole();
 			PasswordContainer passwordContainer=userod.GetPasswordContainer();
 			if(passwordContainer.HashType==HashTypes.None) {
-				return inputPass=="";
+				//A stored password this program cannot read is not a blank one: only an administrator can give such a user a new password.
+				return inputPass=="" && IsNoPassword(userod.Password);
 			}
 			if(isEcw) {
 				return ConstantEquals(inputPass,passwordContainer.Hash);
@@ -47,6 +48,11 @@ namespace OpenPmsDentalBusiness {
 			}
 			//The password passed in was correct.
 			return true;
+		}
+
+		///<summary>True when the stored text says that there is no password: nothing at all, or what PasswordContainer writes for a blank one.</summary>
+		private static bool IsNoPassword(string dbPassString) {
+			return string.IsNullOrEmpty(dbPassString) || dbPassString==new PasswordContainer(HashTypes.None,"","").ToString();
 		}
 
 		///<summary>Checks a password against the UserWeb object.  Retruns true if the inputPass is correct.

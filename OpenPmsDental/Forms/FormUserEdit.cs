@@ -16,6 +16,8 @@ namespace OpenPmsDental{
 		public bool IsNew;
 		///<summary></summary>
 		public Userod UserodCur;
+		///<summary>The user as the window opened. Save writes only what differs from it.</summary>
+		private Userod _userodOld;
 		private List<AlertSub> _listAlertSubsUserTypesOld;
 		private List<UserGroup> _listUserGroups;
 		private List<Clinic> _listClinics;
@@ -41,6 +43,7 @@ namespace OpenPmsDental{
 			InitializeLayoutManager();
 			Lan.F(this);
 			UserodCur=userod.Copy();
+			_userodOld=userod.Copy();
 			_isFromAddUser=isFromAddUser;
 			_isFromCentralUserEdit=isFromCentralUserEdit;
 		}
@@ -84,6 +87,12 @@ namespace OpenPmsDental{
 			listEmployee.Items.Add(Lan.g(this,"none"));
 			listEmployee.SelectedIndex=0;
 			_listEmployees=Employees.GetDeepCopy(true);
+			if(UserodCur.EmployeeNum!=0 && !_listEmployees.Exists(x => x.EmployeeNum==UserodCur.EmployeeNum)) {
+				Employee employeeHidden=Employees.GetEmp(UserodCur.EmployeeNum);//stays in the list, or a save would take it from the user
+				if(employeeHidden!=null) {
+					_listEmployees.Add(employeeHidden);
+				}
+			}
 			for(int i=0;i<_listEmployees.Count;i++){
 				listEmployee.Items.Add(Employees.GetNameFL(_listEmployees[i]));
 				if(UserodCur.EmployeeNum==_listEmployees[i].EmployeeNum) {
@@ -94,6 +103,12 @@ namespace OpenPmsDental{
 			listProv.Items.Add(Lan.g(this,"none"));
 			listProv.SelectedIndex=0;
 			_listProviders=Providers.GetDeepCopy(true);
+			if(UserodCur.ProvNum!=0 && !_listProviders.Exists(x => x.ProvNum==UserodCur.ProvNum)) {
+				Provider providerHidden=Providers.GetProv(UserodCur.ProvNum);
+				if(providerHidden!=null) {
+					_listProviders.Add(providerHidden);
+				}
+			}
 			for(int i=0;i<_listProviders.Count;i++) {
 				listProv.Items.Add(_listProviders[i].GetLongDesc());
 				if(UserodCur.ProvNum==_listProviders[i].ProvNum) {
@@ -129,7 +144,7 @@ namespace OpenPmsDental{
 				listClinic.Items.Add(Lan.g(this,"All"));
 				listAlertSubsClinicsMulti.Items.Add(Lan.g(this,"All"));
 				listAlertSubsClinicsMulti.Items.Add(Lan.g(this,"Headquarters"));
-				if(UserodCur.ClinicNum==0) {//Unrestricted
+				if(UserodCur.ClinicNum==0 && !UserodCur.ClinicIsRestricted) {//Unrestricted. A restricted user without a default clinic gets none selected: Save asks for it.
 					listClinic.SetSelected(0);
 					listClinicMulti.Enabled=false;
 				}
@@ -147,7 +162,7 @@ namespace OpenPmsDental{
 					if(UserodCur.ClinicNum==_listClinics[i].ClinicNum) {
 						listClinic.SetSelected(i+1);
 					}
-					if(UserodCur.ClinicNum!=0 && listUserClinics.Exists(x => x.ClinicNum==_listClinics[i].ClinicNum)) {
+					if((UserodCur.ClinicNum!=0 || UserodCur.ClinicIsRestricted) && listUserClinics.Exists(x => x.ClinicNum==_listClinics[i].ClinicNum)) {
 						listClinicMulti.SetSelected(i);//No "All" option, don't select i+1
 					}
 					if(!isAllClinicsSubscribed && _listAlertSubsUserTypesOld.Exists(x => x.ClinicNum==_listClinics[i].ClinicNum)) {
@@ -273,10 +288,9 @@ namespace OpenPmsDental{
 			{
 				return;
 			}
-			UserodCur.DateTFail=DateTime.MinValue;
-			UserodCur.FailedAttempts=0;
 			try {
-				Userods.Update(UserodCur);
+				Userods.Unlock(UserodCur);//what else was changed here waits for Save
+				AccessLog.UserUnlocked(_userodOld.UserName);
 				MsgBox.Show(this,"User has been unlocked.");
 			}
 			catch(Exception) {
@@ -370,7 +384,7 @@ namespace OpenPmsDental{
 					listUserClinics.Add(new UserClinic(_listClinics[listClinicMulti.SelectedIndices[i]].ClinicNum,UserodCur.UserNum));
 				}
 				//If they set the user up with a default clinic and it's not in the restricted list, return.
-				if(listUserClinics.Count>0 && !listUserClinics.Exists(x => x.ClinicNum==_listClinics[listClinic.SelectedIndex-1].ClinicNum)) {
+				if(listUserClinics.Count>0 && (listClinic.SelectedIndex==0 || !listUserClinics.Exists(x => x.ClinicNum==_listClinics[listClinic.SelectedIndex-1].ClinicNum))) {
 					MsgBox.Show(this,"User cannot have a default clinic that they are not restricted to.");
 					return;
 				}
@@ -395,24 +409,31 @@ namespace OpenPmsDental{
 				UserodCur.EmployeeNum=_listEmployees[listEmployee.SelectedIndex-1].EmployeeNum;
 			}
 			if(listProv.SelectedIndex==0) {
-				Provider provider=Providers.GetProv(UserodCur.ProvNum);
-				if(provider!=null) {
-					provider.IsInstructor=false;//If there are more than 1 users associated to this provider, they will no longer be an instructor.
-					Providers.Update(provider);	
-				}
 				UserodCur.ProvNum=0;
 			}
 			else {
-				Provider provider=Providers.GetProv(UserodCur.ProvNum);
-				if(provider!=null) {
-					if(provider.ProvNum!=_listProviders[listProv.SelectedIndex-1].ProvNum) {
-						provider.IsInstructor=false;//If there are more than 1 users associated to this provider, they will no longer be an instructor.
-					}
-					Providers.Update(provider);
-				}
 				UserodCur.ProvNum=_listProviders[listProv.SelectedIndex-1].ProvNum;
 			}
 			UserodCur.BadgeId=textBadgeId.Text;
+			//Asked before anything is saved, so that Cancel leaves everything as it was.
+			//Get eRx prefs for all other users. The same user can use the same ID at multiple clinics so we don't want to compare against the prefs of the currently selected user.
+			List<UserOdPref> listOtherUserOdPrefs=UserOdPrefs.GetByFkeyAndFkeyType(Programs.GetCur(ProgramName.eRx).ProgramNum,UserOdFkeyType.Program).FindAll(x => x.UserNum!=UserodCur.UserNum);
+			//This list is filled on load with all of the prefs for the current user and contains any changes made in FormUserPrefAdditional.
+			List<string> listIDsForUser=_listUserOdPrefsDoseSpotNew.FindAll(x => x!=_userOdPrefDoseSpotDefault).Select(x => x.ValueString).Distinct().ToList();
+			listIDsForUser.Add(textDoseSpotUserID.Text.Trim());
+			List<UserOdPref> listUserOdPrefsSameID=listOtherUserOdPrefs.FindAll(x => listIDsForUser.Contains(x.ValueString) && !x.ValueString.IsNullOrEmpty());
+			if(listUserOdPrefsSameID.Count>0) {
+				List<Userod> listUsers=Userods.GetUsers(listUserOdPrefsSameID.Select(x => x.UserNum).Distinct().ToList());
+				string message=$@"Duplicate DoseSpot ID(s) found on multiple users.
+DoseSpot ID(s):
+{string.Join(", ",listUserOdPrefsSameID.Select(x => x.ValueString).ToArray())}
+Affected users:
+{string.Join(", ",listUsers.Select(x => x.UserName))}
+Click OK to remove the DoseSpot ID(s) from all other users. Only the current user, {UserodCur.UserName}, will have the listed ID(s). Click Cancel to manually remove the listed ID(s) from the current user before continuing.";
+				if(!MsgBox.Show(MsgBoxButtons.OKCancel,message,"Duplicate DoseSpot IDs found")) {
+					return;
+				}
+			}
 			if(IsNew) {
 				try {
 					Userods.Insert(UserodCur,listUserGroup.GetListSelected<UserGroup>().Select(x => x.UserGroupNum).ToList());
@@ -435,7 +456,7 @@ namespace OpenPmsDental{
 				List<UserGroup> listUserGroupsNew=listUserGroup.GetListSelected<UserGroup>();
 				List<UserGroup> listUserGroupsOld=UserodCur.GetGroups();
 				try {
-					Userods.Update(UserodCur,listUserGroupsNew.Select(x => x.UserGroupNum).ToList());
+					Userods.UpdateChanged(UserodCur,_userodOld,listUserGroupsNew.Select(x => x.UserGroupNum).ToList());
 				}
 				catch (Exception ex) {
 					MessageBox.Show(ex.Message);
@@ -447,6 +468,16 @@ namespace OpenPmsDental{
 					if(_passwordTyped!=null) {
 						Security.PasswordTyped=_passwordTyped; //update the password typed for middle tier refresh
 					}
+				}
+				if(_userodOld.ProvNum!=0 && _userodOld.ProvNum!=UserodCur.ProvNum) {
+					Providers.ClearIsInstructor(_userodOld.ProvNum);//If there are more than 1 users associated to this provider, they will no longer be an instructor.
+					DataValid.SetInvalid(InvalidType.Providers);
+				}
+				if(UserodCur.IsHidden!=_userodOld.IsHidden) {
+					AccessLog.UserHiddenOrShown(UserodCur.UserName,UserodCur.IsHidden);
+				}
+				if(_passwordTyped!=null) {
+					AccessLog.PasswordChanged(UserodCur.UserName);
 				}
 				//Log changes to the User's UserGroups.
 				Func<List<UserGroup>,List<UserGroup>,List<UserGroup>> funcGetMissing=(listUserGroups1,listUserGroups2) => {
@@ -474,23 +505,7 @@ namespace OpenPmsDental{
 				DataValid.SetInvalid(InvalidType.UserClinics);
 			}
 			bool isUserOdPrefCacheInvalid=false;
-			//Get eRx prefs for all other users. The same user can use the same ID at multiple clinics so we don't want to compare against the prefs of the currently selected user.
-			List<UserOdPref> listOtherUserOdPrefs=UserOdPrefs.GetByFkeyAndFkeyType(Programs.GetCur(ProgramName.eRx).ProgramNum,UserOdFkeyType.Program).FindAll(x => x.UserNum!=UserodCur.UserNum);
-			//This list is filled on load with all of the prefs for the current user and contains any changes made in FormUserPrefAdditional.
-			List<string> listIDsForUser=_listUserOdPrefsDoseSpotNew.Select(x => x.ValueString).Distinct().ToList();
-			listIDsForUser.Add(textDoseSpotUserID.Text);
-			List<UserOdPref> listUserOdPrefsSameID=listOtherUserOdPrefs.FindAll(x => listIDsForUser.Contains(x.ValueString) && !x.ValueString.IsNullOrEmpty());
-			if(listUserOdPrefsSameID.Count>0) {
-				List<Userod> listUsers=Userods.GetUsers(listUserOdPrefsSameID.Select(x => x.UserNum).Distinct().ToList());
-				string message=$@"Duplicate DoseSpot ID(s) found on multiple users.
-DoseSpot ID(s):
-{string.Join(", ",listUserOdPrefsSameID.Select(x => x.ValueString).ToArray())}
-Affected users:
-{string.Join(", ",listUsers.Select(x => x.UserName))}
-Click OK to remove the DoseSpot ID(s) from all other users. Only the current user, {UserodCur.UserName}, will have the listed ID(s). Click Cancel to manually remove the listed ID(s) from the current user before continuing.";
-				if(!MsgBox.Show(MsgBoxButtons.OKCancel,message,"Duplicate DoseSpot IDs found")) {
-					return;
-				}
+			if(listUserOdPrefsSameID.Count>0) {//OK was clicked above
 				//Clear the IDs from other users
 				isUserOdPrefCacheInvalid=true;
 				List<UserOdPref> listOtherUsersCleared=listUserOdPrefsSameID.Select(x => x.Clone()).ToList();
@@ -503,15 +518,9 @@ Click OK to remove the DoseSpot ID(s) from all other users. Only the current use
 				SecurityLogs.MakeLogEntry(EnumPermType.SecurityAdmin,0,logText+$"The DoseSpot ID(s) have been added to {UserodCur.UserName}.");
 			}
 			//DoseSpot User ID Insert/Update/Delete
-			if(_userOdPrefDoseSpotDefault.ValueString!=textDoseSpotUserID.Text) {
-				if(string.IsNullOrWhiteSpace(textDoseSpotUserID.Text)) {
-					UserOdPrefs.DeleteMany(_userOdPrefDoseSpotDefault.UserNum,_userOdPrefDoseSpotDefault.Fkey,UserOdFkeyType.Program);
-				}
-				else {
-					_userOdPrefDoseSpotDefault.ValueString=textDoseSpotUserID.Text.Trim();
-				}
-				isUserOdPrefCacheInvalid=true;
-			}
+			_userOdPrefDoseSpotDefault.ValueString=textDoseSpotUserID.Text.Trim();
+			//Only IDs are stored. The sync below deletes the row of one that was cleared; the user's IDs for other clinics stay.
+			_listUserOdPrefsDoseSpotNew.RemoveAll(x => string.IsNullOrWhiteSpace(x.ValueString));
 			DataValid.SetInvalid(InvalidType.Security);
 			//List of AlertTypes that are selected.
 			List<long> listAlertCatagoryNumsUser=new List<long>();

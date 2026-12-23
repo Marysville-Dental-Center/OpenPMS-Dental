@@ -1137,6 +1137,9 @@ namespace OpenPmsDental{
 						else {//not using eCW in tight integration mode
 							//So present logon screen
 							ShowLogOn();
+							if(Security.CurUser==null) {
+								return;//Cancelled: the program is closing.
+							}
 							userod=Security.CurUser.Copy();
 						}
 					}
@@ -1144,6 +1147,9 @@ namespace OpenPmsDental{
 					if(passHash!=userod.PasswordHash || !Programs.UsingEcwTightOrFullMode()) {//password not accepted or not using eCW
 						//So present logon screen
 						ShowLogOn();
+						if(Security.CurUser==null) {
+							return;//Cancelled: the program is closing.
+						}
 					}
 					else {//password accepted and using eCW tight.
 						//this part usually happens in the logon window
@@ -5281,7 +5287,7 @@ namespace OpenPmsDental{
 			//clinics is enabled
 			long clinicNumOld=Clinics.ClinicNum;
 			if(Security.CurUser.ClinicIsRestricted) {
-				Clinics.SetClinicNum(Security.CurUser.ClinicNum);
+				Clinics.SetClinicNum(Clinics.GetDefaultClinicNum(Security.CurUser));
 			}
 			Text=PatientL.GetMainTitle(Patients.GetPat(PatNumCur),Clinics.ClinicNum);
 			RefreshMenuClinics();//this calls ModuleSelected, so no need to call RefreshCurrentModule
@@ -6767,7 +6773,9 @@ namespace OpenPmsDental{
 		private void LogOnOpenDentalUser(string odUser,string odPassword,string domainUserFromCmd) {
 			//CurUser will be set if using web service because login from ChooseDatabase window.
 			if(Security.CurUser!=null) {
-				CheckForPasswordReset();
+				if(!CheckForPasswordReset()) {
+					return;
+				}
 				Security.IsUserLoggedIn=true;
 				SecurityLogs.MakeLogEntry(EnumPermType.UserLogOnOff,0,Lan.g(this,"User:")+" "+Security.CurUser.UserName+" "+Lan.g(this,"has logged on."));
 				return;
@@ -6813,7 +6821,9 @@ namespace OpenPmsDental{
 				long userNumFirstAdminNoPass=Userods.GetFirstSecurityAdminUserNumNoPasswordNoCache();
 				if(userNumFirstAdminNoPass > 0) {
 					Security.CurUser=Userods.GetUserNoCache(userNumFirstAdminNoPass);
-					CheckForPasswordReset();
+					if(!CheckForPasswordReset()) {
+						return;
+					}
 					SecurityLogs.MakeLogEntry(EnumPermType.UserLogOnOff,0,Lan.g(this,"User:")+" "+Security.CurUser.UserName+" "+Lan.g(this,"has logged on."));
 				}
 				#endregion
@@ -6831,21 +6841,15 @@ namespace OpenPmsDental{
 							Prefs.UpdateString(PrefName.DomainObjectGuid,domainGuid);
 							domainGuidPref=domainGuid;
 						}
-						string domainUser=DomainLogin.BuildDomainUser(domainGuidPref,Environment.UserName);
 						//All LDAP servers must expose a special entry, called the root DSE. This gets the current user's domain path.
 						DirectoryEntry directoryEntryRootDSE=new DirectoryEntry("LDAP://RootDSE");
 						string defaultNamingContext=directoryEntryRootDSE.Properties["defaultNamingContext"].Value.ToString();
 						Logger.LogToPath("Domain Login",LogPath.Startup,LogPhase.End);
-						if(!string.IsNullOrEmpty(domainUserFromCmd)) {
-							domainUser=domainUserFromCmd;
-						}
-						else if(//If the domain of the current user doesn't match the provided LDAP Path
-							!distinguishedName.ToLower().Contains(defaultNamingContext.ToLower()) ||
-							//Or the domain's ObjectGuid does not match what's in the database
-							domainGuid!=domainGuidPref) 
-						{
+						//The Windows user who runs the program, in the domain of the LDAP Path. The Central Manager's DomainUser signs in that user only.
+						string domainUser=DomainLogin.GetStartupDomainUser(domainUserFromCmd,Environment.UserName,distinguishedName,defaultNamingContext,domainGuid,domainGuidPref);
+						if(domainUser=="") {
 							ShowLogOn();
-							Security.IsUserLoggedIn=true;
+							Security.IsUserLoggedIn=Security.CurUser!=null;
 							return;
 						}
 						SerializableDictionary<long,string> dictDomainUserNumsAndNames=Userods.GetUsersByDomainUserNameNoCache(domainUser);
@@ -6857,7 +6861,9 @@ namespace OpenPmsDental{
 							inputBox.ShowDialog();
 							if(inputBox.IsDialogOK) {
 								Security.CurUser=Userods.GetUserNoCache(dictDomainUserNumsAndNames.Keys.ElementAt(inputBox.SelectedIndex));
-								CheckForPasswordReset();
+								if(!CheckForPasswordReset()) {
+									return;
+								}
 								SecurityLogs.MakeLogEntry(EnumPermType.UserLogOnOff,0,Lan.g(this,"User:")+" "+Security.CurUser.UserName+" "
 									+Lan.g(this,"has logged on automatically via ActiveDirectory."));
 							}
@@ -6867,7 +6873,9 @@ namespace OpenPmsDental{
 						}
 						else { //log on automatically if only one user is linked to current domain user
 							Security.CurUser=Userods.GetUserNoCache(dictDomainUserNumsAndNames.Keys.First());
-							CheckForPasswordReset();
+							if(!CheckForPasswordReset()) {
+								return;
+							}
 							SecurityLogs.MakeLogEntry(EnumPermType.UserLogOnOff,0,Lan.g(this,"User:")+" "+Security.CurUser.UserName+" "
 									+Lan.g(this,"has logged on automatically via ActiveDirectory."));
 						}
@@ -6875,7 +6883,7 @@ namespace OpenPmsDental{
 					catch(Exception ex) {
 						Logger.LogToPath("Domain Login Failed: "+ex.Message,LogPath.Startup,LogPhase.Unspecified);
 						ShowLogOn();
-						Security.IsUserLoggedIn=true;
+						Security.IsUserLoggedIn=Security.CurUser!=null;
 						return;
 					}
 				}
@@ -6887,7 +6895,7 @@ namespace OpenPmsDental{
 				#endregion
 			}
 			#endregion
-			Security.IsUserLoggedIn=true;//User is guaranteed to be logged in at this point.
+			Security.IsUserLoggedIn=Security.CurUser!=null;//Logged in at this point, unless the log on window was cancelled: the program is closing then.
 		}
 
 		///<summary>Show the log on window.</summary>
@@ -6911,46 +6919,57 @@ namespace OpenPmsDental{
 			Logger.LogToPath("ShowLogOn",LogPath.Startup,LogPhase.End);
 		}
 
-		///<summary>Checks to see if the currently logged-in user needs to reset their password.  If they do, then this method will force the user to reset the password otherwise the program will exit.</summary>
-		private void CheckForPasswordReset() {
+		///<summary>Shows the window for a new password. Null when it is cancelled.</summary>
+		private NewPassword AskNewPassword() {
+			using FormUserPassword formUserPassword=new FormUserPassword(false,Security.CurUser.UserName,isPasswordReset:true);
+			formUserPassword.ShowDialog();
+			if(formUserPassword.DialogResult!=DialogResult.OK) {
+				return null;
+			}
+			return new NewPassword { Container=formUserPassword.PasswordContainer_,IsStrong=formUserPassword.IsPasswordStrong,Typed=formUserPassword.PasswordTyped };
+		}
+
+		///<summary>Checks to see if the currently logged-in user needs to reset their password.  If they do, then this method will force the user to reset the password otherwise the program will exit.
+		///False when the user cancelled: nobody is logged in then, and the program is closing.</summary>
+		private bool CheckForPasswordReset() {
 			if(Security.CurUser==null) {
-				return;
+				return true;
 			}
+			string passwordTyped="";
+			PasswordResetStatus passwordResetStatus=UserLogOn.ResetPasswordIfRequired(Security.CurUser,() => {
+				NewPassword newPassword=AskNewPassword();
+				passwordTyped=newPassword?.Typed;
+				return newPassword;
+			},out string message);
+			if(passwordResetStatus==PasswordResetStatus.Cancelled) {
+				CloseOpenForms(isForceClose:true);//as when the log on window is cancelled, so that no other window can keep the program open
+				Security.CurUser=null;
+				Security.IsUserLoggedIn=false;
+				Cursor=Cursors.Default;
+				Application.Exit();
+				return false;
+			}
+			if(passwordResetStatus==PasswordResetStatus.Changed) {
+				AccessLog.PasswordChanged(Security.CurUser.UserName);
+				DataValid.SetInvalid(InvalidType.Security);
+				Security.PasswordTyped=passwordTyped;//Update the last typed in for middle tier refresh
+				Security.CurUser=Userods.GetUserNoCache(Security.CurUser.UserNum);//UpdatePassword() changes multiple fields.  Refresh from db.
+			}
+			if(passwordResetStatus==PasswordResetStatus.NotSaved) {
+				MessageBox.Show(message);//They are asked again at the next log on.
+			}
+			//Record last login time always, regardless of if we are changing password or not.
+			//This catches domain logins, middle-tier, regular login, and logging in with passwords disabled.
 			try {
-				if(Security.CurUser.IsPasswordResetRequired) {
-					using FormUserPassword formUserPassword=new FormUserPassword(false,Security.CurUser.UserName,isPasswordReset:true);
-					formUserPassword.ShowDialog();
-					if(formUserPassword.DialogResult!=DialogResult.OK) {
-						Cursor=Cursors.Default;
-						Application.Exit();
-					}
-					bool isPasswordStrong=formUserPassword.IsPasswordStrong;
-					try {
-						Security.CurUser.IsPasswordResetRequired=false;
-						Userods.Update(Security.CurUser);
-						Userods.UpdatePassword(Security.CurUser,formUserPassword.PasswordContainer_,isPasswordStrong);
-						DataValid.SetInvalid(InvalidType.Security);
-						Security.PasswordTyped=formUserPassword.PasswordTyped;//Update the last typed in for middle tier refresh
-						Security.CurUser=Userods.GetUserNoCache(Security.CurUser.UserNum);//UpdatePassword() changes multiple fields.  Refresh from db.
-					}
-					catch(Exception ex) {
-						MessageBox.Show(ex.Message);
-					}
-				}
+				Security.CurUser.DateTLastLogin=DateTime.Now;
+				Userods.UpdateDateTLastLogin(Security.CurUser);
+				//Do not send a Signalod with DataValid.SetInvalid because that creates too much network traffic in a large org.
+				//It's ok if DateTLastLogin is stale on other workstations because it's not used for anything.
 			}
-			finally {
-				//Record last login time always, regardless of if we are changing password or not.
-				//This catches domain logins, middle-tier, regular login, and logging in with passwords disabled.
-				try {
-					Security.CurUser.DateTLastLogin=DateTime.Now;
-					Userods.Update(Security.CurUser);//Unfortunately there is no update(new,old) for Userods yet due to comlexity.
-					//Do not send a Signalod with DataValid.SetInvalid because that creates too much network traffic in a large org.
-					//It's ok if DateTLastLogin is stale on other workstations because it's not used for anything.
-				}
-				catch(Exception ex) {
-					MessageBox.Show(ex.Message);
-				}
+			catch(Exception ex) {
+				MessageBox.Show(ex.Message);
 			}
+			return true;
 		}
 		#endregion LogOn
 
@@ -7199,6 +7218,9 @@ namespace OpenPmsDental{
 			SetTimersAndThreads(false);//Safe to stop timers since this method was invoked on the main thread if required.
 			userControlDashboard.CloseDashboard(true);
 			ShowLogOn(doClearCaches:true);//Clear all caches upon showing the login window, so that there's no stale data sitting in them while logged off or right after logging in.
+			if(Security.CurUser==null) {
+				return;//Cancelled: nobody is logged in and the program is closing.
+			}
 			SignalsTick(isAllInvalidTypes:false); //Update SignalLastRefreshed and only refresh high priority caches
 			//If a different user logs on and they have clinics enabled, and they don't want data to persist, then clear the patient drop down history
 			//since the current user may not have permission to access patients from the same clinic(s) as the old user

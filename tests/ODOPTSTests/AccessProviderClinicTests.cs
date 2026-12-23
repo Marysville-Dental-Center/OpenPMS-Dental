@@ -1,0 +1,356 @@
+﻿// BUGS-ACCESS: providers, and the clinics a user is restricted to. On this run's scratch database (ScratchDb) with made-up rows.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Linq;
+using System.Windows.Forms;
+using CodeBase;
+using DataConnectionBase;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDental;
+using OpenPmsDentalBusiness;
+using UnitTestsCore;
+
+namespace ODOPTSTests {
+	[TestClass]
+	public class AccessProviderClinicTests {
+		[TestInitialize]
+		public void TestInitialize() {
+			ScratchDb.Begin();
+			Security.CurUser=AccessRig.NewUser("Synthetic-9",null,AccessRig.NewGroup(EnumPermType.SecurityAdmin,EnumPermType.Setup,EnumPermType.ClinicEdit,
+				EnumPermType.ProviderAdd,EnumPermType.ProviderEdit));
+		}
+
+		#region Restriction to clinics (12)
+		private static long NewClinic(bool isHidden=false) {
+			return ClinicT.CreateClinic(AccessRig.NewName("Clinic "),isHidden:isHidden).ClinicNum;
+		}
+
+		private static Userod NewClinicUser(bool isRestricted,long clinicNumDefault,params long[] arrayClinicNums) {
+			Userod userod=AccessRig.NewUser(actionFill:x => { x.ClinicIsRestricted=isRestricted; x.ClinicNum=clinicNumDefault; });
+			foreach(long clinicNum in arrayClinicNums) {
+				UserClinics.Insert(new UserClinic(clinicNum,userod.UserNum));
+			}
+			UserClinics.RefreshCache();
+			return userod;
+		}
+
+		///<summary>Which of the test's clinics the user may use, then the same with the hidden ones: "A / A", "AB+HQ / ABC".</summary>
+		private static string Sees(Userod userod,long clinicNumA,long clinicNumB,long clinicNumC) {
+			List<long> listClinicNums=Clinics.GetForUserod(userod,doIncludeHQ:true).Select(x => x.ClinicNum).ToList();
+			List<long> listClinicNumsAll=Clinics.GetAllForUserod(userod).Select(x => x.ClinicNum).ToList();
+			string Letters(List<long> listNums) {
+				return (listNums.Contains(clinicNumA) ? "A" : "")+(listNums.Contains(clinicNumB) ? "B" : "")+(listNums.Contains(clinicNumC) ? "C" : "")
+					+(listNums.Contains(0) ? "+HQ" : "");
+			}
+			return Letters(listClinicNums)+" / "+Letters(listClinicNumsAll);
+		}
+
+		[TestMethod]
+		public void Clinics_EachKindOfUser_SeesTheirOwn() {
+			using PrefsFor prefsFor=new PrefsFor((PrefName.EasyNoClinics,"0"));
+			long a=NewClinic();
+			long b=NewClinic();
+			long c=NewClinic(isHidden:true);
+			//The same as before BUGS-ACCESS, but for the two rows marked, which were "AB+HQ / ABC".
+			Assert.AreEqual("AB+HQ / ABC",Sees(NewClinicUser(false,0),a,b,c),"Not restricted.");
+			Assert.AreEqual("AB+HQ / ABC",Sees(NewClinicUser(false,a),a,b,c),"Not restricted, with a default clinic.");
+			Assert.AreEqual("AB+HQ / ABC",Sees(NewClinicUser(false,a,a),a,b,c),"Not restricted, with a clinic's row left from before.");
+			Assert.AreEqual("A / A",Sees(NewClinicUser(true,a,a),a,b,c),"Restricted to one clinic.");
+			Assert.AreEqual("AB / ABC",Sees(NewClinicUser(true,a,a,b,c),a,b,c),"Restricted to several.");
+			Assert.AreEqual(" / ",Sees(NewClinicUser(true,a),a,b,c),"Restricted, without a clinic's row.");
+			Assert.AreEqual("B / B",Sees(NewClinicUser(true,0,b),a,b,c),"Marked: restricted, without a default clinic.");
+			Assert.AreEqual(" / ",Sees(NewClinicUser(true,0),a,b,c),"Marked: restricted, without a default clinic and without a clinic's row.");
+		}
+
+		[TestMethod]
+		public void Clinics_TurnedOff_RestrictNobody() {
+			using PrefsFor prefsFor=new PrefsFor((PrefName.EasyNoClinics,"1"));
+			long a=NewClinic();
+			long b=NewClinic();
+			Assert.AreEqual("AB+HQ / AB",Sees(NewClinicUser(true,0,b),a,b,-1));
+		}
+
+		[TestMethod]
+		public void Clinics_AtLogOn_ARestrictedUserStartsInOneOfTheirs() {
+			using PrefsFor prefsFor=new PrefsFor((PrefName.EasyNoClinics,"0"),(PrefName.ClinicTrackLast,"None"));
+			long a=NewClinic();
+			long b=NewClinic();
+			long c=NewClinic(isHidden:true);
+			long ClinicAtLogOn(Userod userod) {
+				Security.CurUser=userod;
+				Clinics.LoadClinicNumForUser();
+				return Clinics.ClinicNum;
+			}
+			try {
+				foreach(string track in new[] { "None","User","Workstation" }) {
+					ScratchDb.SetPrefRaw("ClinicTrackLast",track);
+					Assert.AreEqual(a,ClinicAtLogOn(NewClinicUser(true,a,a,b)),track+": the default clinic.");
+					Assert.AreEqual(0,ClinicAtLogOn(NewClinicUser(false,0)),track+": not restricted.");
+					Assert.AreEqual(b,ClinicAtLogOn(NewClinicUser(true,0,b)),track+": no default clinic.");
+					Assert.AreEqual(b,ClinicAtLogOn(NewClinicUser(true,c,b,c)),track+": the default clinic is hidden.");
+				}
+			}
+			finally {
+				Clinics.LoadClinicNumForUser("0");
+			}
+		}
+
+		[TestMethod]
+		public void RecordNames_OfARestrictedUserWithoutADefaultClinic_AreThoseOfTheirClinics() {
+			using PrefsFor prefsFor=new PrefsFor((PrefName.EasyNoClinics,"0"));
+			long a=NewClinic();
+			long b=NewClinic();
+			CollectionAssert.AreEquivalent(new[] { a,b },RecordNameReader.GetClinicNumsSeen(NewClinicUser(true,a,a,b)));
+			Assert.IsNull(RecordNameReader.GetClinicNumsSeen(NewClinicUser(false,0)));
+			List<long>? listClinicNums=RecordNameReader.GetClinicNumsSeen(NewClinicUser(true,0,b));
+			Assert.IsNotNull(listClinicNums);
+			Assert.IsTrue(listClinicNums!.Contains(b));
+			Assert.IsFalse(listClinicNums.Contains(a));
+		}
+
+		private static string UserClinicState(Userod userod) {
+			return AccessRig.UserValue("ClinicNum",userod.UserNum)+" "+AccessRig.UserValue("ClinicIsRestricted",userod.UserNum);
+		}
+
+		[TestMethod]
+		public void DatabaseMaintenance_KeepsTheRestriction_AndPicksADefaultClinic() {
+			DataCore.NonQ("UPDATE userod SET ClinicNum=0,ClinicIsRestricted=0");//what the other tests left
+			long a=NewClinic();
+			long b=NewClinic();
+			long clinicNumGone=b+1000;
+			Userod userodGone=NewClinicUser(true,clinicNumGone,b,clinicNumGone);
+			Userod userodNoDefault=NewClinicUser(true,0,a);
+			Userod userodNoClinic=NewClinicUser(true,0);
+			Userod userodFree=NewClinicUser(false,clinicNumGone);
+			DatabaseMaintenances.UserodInvalidClinicNum(false,DbmMode.Fix);
+			string log=DatabaseMaintenances.UserodInvalidRestrictedClinic(false,DbmMode.Fix);
+			Assert.AreEqual(POut.Long(b)+" 1",UserClinicState(userodGone));
+			Assert.AreEqual(POut.Long(a)+" 1",UserClinicState(userodNoDefault));
+			Assert.AreEqual("0 1",UserClinicState(userodNoClinic),"Nothing to pick from: the user stays restricted.");
+			StringAssert.Contains(log,userodNoClinic.UserName);
+			Assert.AreEqual("0 0",UserClinicState(userodFree));
+			//A second run finds only the user whom an administrator must give a clinic.
+			Assert.AreEqual("",DatabaseMaintenances.UserodInvalidClinicNum(false,DbmMode.Check));
+			StringAssert.Contains(DatabaseMaintenances.UserodInvalidRestrictedClinic(false,DbmMode.Check),userodNoClinic.UserName);
+			DataCore.NonQ("UPDATE userod SET ClinicIsRestricted=0 WHERE UserNum="+POut.Long(userodNoClinic.UserNum));
+			Assert.AreEqual("",DatabaseMaintenances.UserodInvalidRestrictedClinic(false,DbmMode.Check));
+		}
+
+		[TestMethod]
+		public void EditUser_ARestrictedUserWithoutADefaultClinic_KeepsTheRestriction() {
+			using PrefsFor prefsFor=new PrefsFor((PrefName.EasyNoClinics,"0"));
+			long a=NewClinic();
+			Userod userod=NewClinicUser(true,0,a);
+			List<string> listMessages=AccessRig.Run(() => {
+				using FormUserEdit formUserEdit=new FormUserEdit(userod);
+				AccessRig.Call(formUserEdit,"FormUserEdit_Load");
+				AccessRig.Call(formUserEdit,"butSave_Click");
+			});
+			Assert.AreEqual("0 1",UserClinicState(userod),string.Join("\r\n",listMessages));
+			Assert.AreEqual(1,listMessages.Count);
+			StringAssert.Contains(listMessages[0],"Default Clinic");
+			UserClinics.RefreshCache();
+			Assert.AreEqual(a,UserClinics.GetForUser(userod.UserNum).Single().ClinicNum);
+		}
+		#endregion Restriction to clinics (12)
+
+		#region Clinics (22, 29)
+		private static void AddSpecialty(Form form,long defNum) {
+			((FormClinicEdit)form).ListDefLinksSpecialties.Add(new DefLink { DefNum=defNum,LinkType=DefLinkType.ClinicSpecialty });
+			AccessRig.Call(form,"butSave_Click");
+		}
+
+		private static string GetSpecialties(long clinicNum) {
+			return string.Join(",",DefLinks.GetDefLinksForClinicSpecialties(clinicNum).Select(x => x.DefNum));
+		}
+
+		[TestMethod]
+		public void EditClinic_FromTheSetupWizard_SavesTheSpecialties() {
+			long defNum=DefT.CreateDefinition(DefCat.ClinicSpecialty,AccessRig.NewName("Specialty ")).DefNum;
+			long clinicNum=NewClinic();
+			string abbrNew=AccessRig.NewName("New ");
+			AccessRig.Run(() => {
+				using OpenPmsDental.User_Controls.SetupWizard.UserControlSetupWizClinic userControl=new OpenPmsDental.User_Controls.SetupWizard.UserControlSetupWizClinic();
+				AccessRig.Call(userControl,"FillGrid");
+				OpenPmsDental.UI.GridOD gridMain=AccessRig.Get<OpenPmsDental.UI.GridOD>(userControl,"gridMain");
+				int idx=gridMain.ListGridRows.ToList().FindIndex(x => ((Clinic)x.Tag).ClinicNum==clinicNum);
+				AccessRig.Call(userControl,"gridMain_CellDoubleClick",null,new OpenPmsDental.UI.ODGridClickEventArgs(0,idx,MouseButtons.Left));
+				AccessRig.Call(userControl,"butAdd_Click");
+			},actionWindow:form => {
+				if(((FormClinicEdit)form).ClinicCur.ClinicNum==0) {
+					AccessRig.Get<Control>(form,"textDescription").Text=abbrNew;
+					AccessRig.Get<Control>(form,"textClinicAbbr").Text=abbrNew;
+				}
+				AddSpecialty(form,defNum);
+			});
+			Assert.AreEqual(POut.Long(defNum),GetSpecialties(clinicNum));
+			long clinicNumNew=PIn.Long(DataCore.GetScalar("SELECT ClinicNum FROM clinic WHERE Abbr='"+POut.String(abbrNew)+"'"));
+			Assert.IsTrue(clinicNumNew>0);
+			Assert.AreEqual(POut.Long(defNum),GetSpecialties(clinicNumNew));
+		}
+
+		[TestMethod]
+		public void EditClinic_FromTheDoseSpotWindow_SavesTheSpecialties() {
+			long defNum=DefT.CreateDefinition(DefCat.ClinicSpecialty,AccessRig.NewName("Specialty ")).DefNum;
+			long clinicNum=NewClinic();
+			AccessRig.Run(() => {
+				using FormDoseSpotPropertyEdit formDoseSpotPropertyEdit=new FormDoseSpotPropertyEdit(Clinics.GetClinic(clinicNum),"","",new List<ProgramProperty>());
+				AccessRig.Call(formDoseSpotPropertyEdit,"menuItemSetup_Click");
+			},actionWindow:form => AddSpecialty(form,defNum));
+			Assert.AreEqual(POut.Long(defNum),GetSpecialties(clinicNum));
+		}
+
+		[TestMethod]
+		public void ClinicThatCannotBeDeleted_IsLeftAsItIs() {
+			long clinicNum=NewClinic();
+			Patient patient=PatientT.CreatePatient(AccessRig.NewName("Pat"));
+			Procedure procedure=ProcedureT.CreateProcedure(patient,"D0120",ProcStat.D,"",10);
+			DataCore.NonQ("UPDATE procedurelog SET ClinicNum="+POut.Long(clinicNum)+" WHERE ProcNum="+POut.Long(procedure.ProcNum));
+			Userod userod=NewClinicUser(true,clinicNum,clinicNum);
+			Clinic clinic=Clinics.GetClinic(clinicNum);
+			Assert.ThrowsExactly<Exception>(() => Clinics.Delete(clinic));
+			Assert.AreEqual(POut.Long(clinicNum),AccessRig.Value("procedurelog","ClinicNum","ProcNum",procedure.ProcNum));
+			DataCore.NonQ("UPDATE userod SET ClinicNum=0,ClinicIsRestricted=0 WHERE UserNum="+POut.Long(userod.UserNum));
+			UserClinics.DeleteForClinic(clinicNum);
+			Clinics.Delete(clinic);
+			Assert.AreEqual("0",AccessRig.Value("procedurelog","ClinicNum","ProcNum",procedure.ProcNum));
+			Assert.AreEqual("0",DataCore.GetScalar("SELECT COUNT(*) FROM clinic WHERE ClinicNum="+POut.Long(clinicNum)));
+			Clinics.RefreshCache();
+			UserClinics.RefreshCache();
+		}
+
+		[TestMethod]
+		public void HasPermission_FromAListOfGrants_CountsOnlyTheUsersOwn() {
+			long userGroupNum=AccessRig.NewGroup();
+			long userGroupNumOther=AccessRig.NewGroup();
+			Userod userod=AccessRig.NewUser("Synthetic-1",null,userGroupNum);
+			List<GroupPermission> listGroupPermissions=new List<GroupPermission> {
+				new GroupPermission { UserGroupNum=userGroupNumOther,PermType=EnumPermType.Reports,FKey=0 },//another group's
+				new GroupPermission { UserGroupNum=userGroupNum,PermType=EnumPermType.DashboardWidget,FKey=0 },//another permission
+			};
+			Assert.IsFalse(GroupPermissions.HasPermission(userod,EnumPermType.Reports,5,listGroupPermissions));
+			Assert.AreEqual(2,listGroupPermissions.Count,"The caller's list is the caller's.");
+			listGroupPermissions.Add(new GroupPermission { UserGroupNum=userGroupNum,PermType=EnumPermType.Reports,FKey=5 });
+			Assert.IsTrue(GroupPermissions.HasPermission(userod,EnumPermType.Reports,5,listGroupPermissions));
+			Assert.IsFalse(GroupPermissions.HasPermission(userod,EnumPermType.Reports,6,listGroupPermissions));
+		}
+		#endregion Clinics (22, 29)
+
+		#region Providers (5, 6, 9, 21)
+		private static long NewProvider(int itemOrder=0) {
+			long provNum=ProviderT.CreateProvider(AccessRig.NewName("P"),"Pat","Provider");
+			DataCore.NonQ("UPDATE provider SET ItemOrder="+POut.Int(itemOrder)+" WHERE ProvNum="+POut.Long(provNum));
+			Providers.RefreshCache();
+			return provNum;
+		}
+
+		private static string GetOrders() {
+			return string.Join(" ",DataCore.GetTable("SELECT ProvNum,ItemOrder FROM provider ORDER BY ProvNum").Select().Select(x => x["ProvNum"]+":"+x["ItemOrder"]));
+		}
+
+		[TestMethod]
+		public void ProviderSetup_Opened_WritesNothing_AndUpAndDownMoveOnePlace() {
+			using PrefsFor prefsFor=new PrefsFor((PrefName.EasyHideDentalSchools,"1"));
+			long provNumFirst=NewProvider(900);
+			long provNumSecond=NewProvider(900);//two with one place in the list
+			string orders=GetOrders();
+			DataCore.NonQ("UPDATE provider SET NationalProvID='1234567893' WHERE ProvNum="+POut.Long(provNumSecond));//another computer
+			AccessRig.Run(() => {
+				using FormProviderSetup formProviderSetup=new FormProviderSetup();
+				AccessRig.Call(formProviderSetup,"FormProviderSetup_Load");
+				AccessRig.Call(formProviderSetup,"RefreshTable",0);
+				AccessRig.Call(formProviderSetup,"FillGrid",false);
+				Assert.AreEqual(orders,GetOrders());
+				Assert.AreEqual("1234567893",AccessRig.Value("provider","NationalProvID","ProvNum",provNumSecond));
+				OpenPmsDental.UI.GridOD gridMain=AccessRig.Get<OpenPmsDental.UI.GridOD>(formProviderSetup,"gridMain");
+				List<long> ProvNums() {
+					return gridMain.ListGridRows.Select(x => ((Provider)x.Tag).ProvNum).ToList();
+				}
+				List<long> listProvNums=ProvNums();
+				int idxLower=Math.Max(listProvNums.IndexOf(provNumFirst),listProvNums.IndexOf(provNumSecond));
+				long provNumLower=listProvNums[idxLower];
+				gridMain.SetAll(false);
+				gridMain.SetSelected(idxLower,true);
+				AccessRig.Call(formProviderSetup,"butUp_Click");
+				Assert.AreEqual(idxLower-1,ProvNums().IndexOf(provNumLower));
+				AccessRig.Call(formProviderSetup,"RefreshTable",0);//as the database has it now
+				AccessRig.Call(formProviderSetup,"FillGrid",false);
+				Assert.AreEqual(idxLower-1,ProvNums().IndexOf(provNumLower));
+				gridMain.SetAll(false);
+				gridMain.SetSelected(idxLower-1,true);
+				AccessRig.Call(formProviderSetup,"butDown_Click");
+				AccessRig.Call(formProviderSetup,"RefreshTable",0);
+				AccessRig.Call(formProviderSetup,"FillGrid",false);
+				CollectionAssert.AreEqual(listProvNums,ProvNums());
+			});
+			Assert.AreEqual("1234567893",AccessRig.Value("provider","NationalProvID","ProvNum",provNumSecond));
+		}
+
+		[TestMethod]
+		public void CreateUsers_LooksAtEachProvider() {
+			long provNumWithout=NewProvider();
+			long provNumWithout2=NewProvider();
+			long provNumWith=NewProvider();
+			AccessRig.NewUser(actionFill:x => x.ProvNum=provNumWith);
+			Assert.IsFalse(Providers.IsAnyAttachedToUser(new List<long> { provNumWithout,provNumWithout2 }));
+			Assert.IsTrue(Providers.IsAnyAttachedToUser(new List<long> { provNumWith,provNumWithout }));
+			Assert.IsTrue(Providers.IsAnyAttachedToUser(new List<long> { provNumWithout,provNumWith }));
+			Assert.IsFalse(Providers.IsAnyAttachedToUser(new List<long>()));
+		}
+
+		[TestMethod]
+		public void ProviderHidden_TheScheduleGoesOnlyWithTheSave() {
+			long provNum=NewProvider();
+			ScheduleT.CreateSchedule(DateTime.Today.AddDays(7),TimeSpan.FromHours(8),TimeSpan.FromHours(9),ScheduleType.Provider,provNum:provNum);
+			string CountSchedules() {
+				return DataCore.GetScalar("SELECT COUNT(*) FROM schedule WHERE ProvNum="+POut.Long(provNum));
+			}
+			foreach(bool isValid in new[] { false,true }) {
+				List<string> listMessages=AccessRig.Run(() => {
+					using FormProvEdit formProvEdit=new FormProvEdit { ProviderCur=Providers.GetProv(provNum) };
+					AccessRig.Call(formProvEdit,"FormProvEdit_Load");
+					AccessRig.Get<OpenPmsDental.UI.CheckBox>(formProvEdit,"checkIsHidden").Checked=true;
+					if(!isValid) {//a check that comes after the question about the schedule
+						AccessRig.Get<OpenPmsDental.UI.ComboBox>(formProvEdit,"comboProv").SetSelectedProvNum(provNum);
+					}
+					AccessRig.Call(formProvEdit,"butSave_Click");
+				});
+				Assert.AreEqual(isValid ? "1" : "0",AccessRig.Value("provider","IsHidden","ProvNum",provNum),string.Join("\r\n",listMessages));
+				Assert.AreEqual(isValid ? "0" : "1",CountSchedules(),string.Join("\r\n",listMessages));
+			}
+		}
+
+		[TestMethod]
+		public void StudentsInBulk_OnlyTheSelectedGetTheColour() {
+			using PrefsFor prefsFor=new PrefsFor((PrefName.EasyHideDentalSchools,"0"));
+			long schoolClassNum=SchoolClasses.Insert(new SchoolClass { GradYear=2031,Descript=AccessRig.NewName("Class ") });
+			SchoolClasses.RefreshCache();
+			for(int i=0;i<3;i++) {
+				DataCore.NonQ("UPDATE provider SET SchoolClassNum="+POut.Long(schoolClassNum)+",ProvColor=-1 WHERE ProvNum="+POut.Long(NewProvider()));
+			}
+			Providers.RefreshCache();
+			long provNumSelected=0;
+			Color color=Color.FromArgb(255,10,20,30);
+			AccessRig.Run(() => {
+				using FormProvStudentBulkEdit formProvStudentBulkEdit=new FormProvStudentBulkEdit();
+				AccessRig.Call(formProvStudentBulkEdit,"FormProvStudentBulkEdit_Load");
+				OpenPmsDental.UI.GridOD gridStudents=AccessRig.Get<OpenPmsDental.UI.GridOD>(formProvStudentBulkEdit,"gridStudents");
+				int idx=gridStudents.ListGridRows.Count-1;
+				provNumSelected=PIn.Long(gridStudents.ListGridRows[idx].Cells[0].Text);
+				gridStudents.SetAll(false);
+				gridStudents.SetSelected(idx,true);
+				AccessRig.Get<Control>(formProvStudentBulkEdit,"butColor").BackColor=color;
+				DataCore.NonQ("UPDATE provider SET NationalProvID='1234567893' WHERE ProvNum="+POut.Long(provNumSelected));//another computer
+				AccessRig.Call(formProvStudentBulkEdit,"butBulkEdit_Click");
+			});
+			List<long> listProvNumsChanged=DataCore.GetTable("SELECT ProvNum FROM provider WHERE ProvColor="+POut.Int(color.ToArgb()))
+				.Select().Select(x => PIn.Long(x["ProvNum"].ToString())).ToList();
+			CollectionAssert.AreEqual(new[] { provNumSelected },listProvNumsChanged);
+			Assert.AreEqual("1234567893",AccessRig.Value("provider","NationalProvID","ProvNum",provNumSelected));
+		}
+		#endregion Providers (5, 6, 9, 21)
+	}
+}

@@ -36,7 +36,7 @@ namespace OpenPmsDental {
 
 		private void butSave_Click(object sender, System.EventArgs e) {
 			UserodCur.BadgeId=textBadgeID.Text;
-			Userods.Update(UserodCur);
+			Userods.UpdateBadgeId(UserodCur);
 			SecurityLogs.MakeLogEntry(EnumPermType.BadgeIdEdit,0,"The BadgeId for "+UserodCur.UserName+" was edited.");
 			IsDialogOK=true;
 			DataValid.SetInvalid(InvalidType.Security);

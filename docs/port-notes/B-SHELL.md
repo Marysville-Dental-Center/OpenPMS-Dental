@@ -14,7 +14,7 @@ Sources used: the public 25.1, 25.2 and 25.3 release-note pages named in the fea
 | `v25_3-chart-orthochart-nonmodal` | built (one optional item not built) | Ortho Chart opens non-modal, one window per patient |
 | `v25_2-chart-medical-rows-bold` | built | Med Urgent and Medical Summary labels are bold |
 | `v25_2-bridges-dxc-credit-score-removed` | built | Bridge deleted; program row disabled and its buttons removed by a fork migration step |
-| Backlog note: main window uses the A-SIG domain-login helper | built | Startup domain login reads `DomainLogin.IsEnabled()` and `DomainLogin.BuildDomainUser` |
+| Backlog note: main window uses the A-SIG domain-login helper | built | Startup domain login reads `DomainLogin.IsEnabled()` and `DomainLogin.GetStartupDomainUser` ([BUGS-ACCESS](BUGS-ACCESS.md)) |
 
 ### v25_1-setup-programlink-selectedprocnums (built)
 
@@ -81,7 +81,7 @@ Sources used: the public 25.1, 25.2 and 25.3 release-note pages named in the fea
 
 ### Main window: domain login through the A-SIG helper (built)
 
-`FormOpenDental` startup domain login now uses `DomainLogin.IsEnabled()` (domain login on and a non-blank path, the same rule as before) and `DomainLogin.BuildDomainUser(guid,Environment.UserName)` (the same "{guid}\{user}" key). Behaviour is unchanged; the rules now live in one place with the change-user prompts.
+`FormOpenDental` startup domain login now uses `DomainLogin.IsEnabled()` (domain login on and a non-blank path, the same rule as before) and `DomainLogin.BuildDomainUser(guid,Environment.UserName)` (the same "{guid}\{user}" key). Behaviour is unchanged; the rules now live in one place with the change-user prompts. Since [BUGS-ACCESS](BUGS-ACCESS.md) the rule for program start is there as well (`DomainLogin.GetStartupDomainUser`).
 
 ## Files touched
 

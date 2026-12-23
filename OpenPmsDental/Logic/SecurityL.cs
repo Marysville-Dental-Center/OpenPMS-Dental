@@ -35,6 +35,7 @@ namespace OpenPmsDental {
 				MessageBox.Show(ex.Message);
 				return false;
 			}
+			AccessLog.PasswordChanged(Security.CurUser.UserName);
 			Security.CurUser.PasswordIsStrong=formUserPassword.IsPasswordStrong;
 			Security.CurUser.SetPassword(formUserPassword.PasswordContainer_);
 			Security.PasswordTyped=formUserPassword.PasswordTyped;

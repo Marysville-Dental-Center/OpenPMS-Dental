@@ -105,20 +105,29 @@ namespace OpenPmsDentalBusiness {
 			return dictNonHiddenUsers;
 		}
 
-		/// <summary>Gets Domain Users</summary>
+		/// <summary>Gets Domain Users. For the Central Manager's start: none when domain login is off.</summary>
 		public static SerializableDictionary<long,string> GetDomainUsers() { //return dict of matched users
 			Meth.NoCheckMiddleTierRole();
+			if(!DomainLogin.IsEnabled()) {
+				return new SerializableDictionary<long,string>();
+			}
 			string loginPath=PrefC.GetString(PrefName.DomainLoginPath);
 			try {
-				DirectoryEntry directoryEntry=new DirectoryEntry(loginPath);
+				using DirectoryEntry directoryEntry=new DirectoryEntry(loginPath);
 				string distinguishedName=directoryEntry.Properties["distinguishedName"].Value.ToString();
 				string domainGuid=directoryEntry.Guid.ToString();
 				string domainGuidPref=PrefC.GetString(PrefName.DomainObjectGuid);
-				string domainUser=DomainLogin.BuildDomainUser(domainGuidPref,Environment.UserName);
 				if(domainGuidPref.IsNullOrEmpty()) {
 					//Domain login was setup before we started recording the domain's ObjectGuid. We will save it now for future use.
 					Prefs.UpdateString(PrefName.DomainObjectGuid,domainGuid);
 					domainGuidPref=domainGuid;
+				}
+				//As program start: the Windows user, whose domain must be the one at the login path.
+				using DirectoryEntry directoryEntryRootDSE=new DirectoryEntry("LDAP://RootDSE");
+				string defaultNamingContext=directoryEntryRootDSE.Properties["defaultNamingContext"].Value.ToString();
+				string domainUser=DomainLogin.GetStartupDomainUser("",Environment.UserName,distinguishedName,defaultNamingContext,domainGuid,domainGuidPref);
+				if(domainUser=="") {
+					return new SerializableDictionary<long,string>();
 				}
 				return Userods.GetUsersByDomainUserNameNoCache(domainUser);
 			}
@@ -362,15 +371,15 @@ namespace OpenPmsDentalBusiness {
 			return GetFirstOrDefault(x => x.EmployeeNum==employeeNum);
 		}
 
-		///<summary>Gets the first user with the matching badgeId passed in. Expecting int with 4 digits or less.  Returns null if not found.</summary>
-		public static Userod GetUserByBadgeId(string badgeId) {
+		///<summary>Gets the users who are not hidden and have the badgeId passed in. Expecting int with 4 digits or less. More than one means that the badge
+		///says nothing about who holds it.  UserLogOn.CheckBadge decides who signs in.  "0" is no badge.</summary>
+		public static List<Userod> GetUsersByBadgeId(string badgeId) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetObject<Userod>(MethodBase.GetCurrentMethod(),badgeId);
+				return Meth.GetObject<List<Userod>>(MethodBase.GetCurrentMethod(),badgeId);
 			}
-			string command="SELECT * FROM userod WHERE BadgeId <> '' AND BadgeId = RIGHT('"+POut.String(badgeId)+"', LENGTH(BadgeId))";
+			string command="SELECT * FROM userod WHERE IsHidden=0 AND BadgeId NOT IN ('','0') AND BadgeId = RIGHT('"+POut.String(badgeId)+"', LENGTH(BadgeId))";
 			//Example BadgeId in db="123". Select compares "123" with RIGHT('00000123',3)
-			List<Userod> listUserods=Crud.UserodCrud.TableToList(Db.GetTable(command));
-			return listUserods.FirstOrDefault();
+			return Crud.UserodCrud.TableToList(Db.GetTable(command));
 		}
 
 		///<summary>Returns all users that are associated to the employee passed in.  Returns empty list if no matches found.</summary>
@@ -759,6 +768,87 @@ namespace OpenPmsDentalBusiness {
 			UserGroupAttaches.SyncForUser(userod,listUserGroupNums);
 		}
 
+		///<summary>Update() for a window that edits a user: only what differs from userodOld, the user as the window opened, is written, so what another computer
+		///changed meanwhile stays.  Surround with try/catch because it can throw exceptions.</summary>
+		public static void UpdateChanged(Userod userod,Userod userodOld,List<long> listUserGroupNums=null) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),userod,userodOld,listUserGroupNums);
+				return;
+			}
+			Validate(false,userod,false,listUserGroupNums);
+			Crud.UserodCrud.Update(userod,userodOld);
+			if(listUserGroupNums==null) {
+				return;
+			}
+			UserGroupAttaches.SyncForUser(userod,listUserGroupNums);
+		}
+
+		///<summary>Reads the user again and writes only the columns that actionChange changes. False when there is no such user.</summary>
+		private static bool UpdateColumns(long userNum,Action<Userod> actionChange) {
+			Userod userodOld=Crud.UserodCrud.SelectOne(userNum);
+			if(userodOld==null) {
+				return false;
+			}
+			Userod userod=userodOld.Copy();
+			actionChange(userod);
+			Crud.UserodCrud.Update(userod,userodOld);
+			return true;
+		}
+
+		///<summary>Stores the user's badge ID, and nothing else of the user.</summary>
+		public static void UpdateBadgeId(Userod userod) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),userod);
+				return;
+			}
+			UpdateColumns(userod.UserNum,x => x.BadgeId=userod.BadgeId);
+		}
+
+		///<summary>Stores the user's task inbox, and nothing else of the user.</summary>
+		public static void UpdateTaskListInBox(Userod userod) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),userod);
+				return;
+			}
+			UpdateColumns(userod.UserNum,x => x.TaskListInBox=userod.TaskListInBox);
+		}
+
+		///<summary>Forgets the user's failed log on attempts. Nothing else of the user passed in is stored.</summary>
+		public static void Unlock(Userod userod) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),userod);
+				return;
+			}
+			UpdateColumns(userod.UserNum,x => {
+				x.DateTFail=DateTime.MinValue;
+				x.FailedAttempts=0;
+			});
+		}
+
+		///<summary>Stores when the user last signed in, and nothing else of the user.</summary>
+		public static void UpdateDateTLastLogin(Userod userod) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),userod);
+				return;
+			}
+			UpdateColumns(userod.UserNum,x => x.DateTLastLogin=userod.DateTLastLogin);
+		}
+
+		///<summary>For the windows of students and instructors: stores the user name, and the password when one was typed; an empty box keeps the stored one.
+		///Returns true when the password was changed.  Surround with try/catch because it can throw exceptions.</summary>
+		public static bool UpdateNameAndPassword(Userod userod,string userName,string passwordTyped) {
+			Meth.NoCheckMiddleTierRole();
+			Userod userodNew=userod.Copy();
+			userodNew.UserName=userName;
+			bool isPasswordChanged=!string.IsNullOrEmpty(passwordTyped);
+			if(isPasswordChanged) {
+				userodNew.SetPassword(Authentication.GenerateLoginDetailsSHA512(passwordTyped));
+				userodNew.PasswordIsStrong=IsPasswordStrong(passwordTyped)=="";
+			}
+			UpdateChanged(userodNew,userod);
+			return isPasswordChanged;
+		}
+
 		///<summary>Update for CEMT only.  Used when updating Remote databases with information from the CEMT.  Because of potentially different primary keys we have to update based on UserNumCEMT.</summary>
 		public static void UpdateCEMT(Userod userod) {
 			//This should never happen, but is a failsafe to prevent the overwriting of all non-CEMT users in the remote database.
@@ -779,21 +869,28 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>Surround with try/catch because it can throw exceptions.
-		///Same as Update(), only the Validate call skips checking duplicate names for hidden users.</summary>
-		public static void UpdatePassword(Userod userod,PasswordContainer passwordContainer,bool isPasswordStrong, bool includeCEMT = false) {
+		///Stores the password and whether it is strong, and nothing else of the user; with isResetDone, in the same save, that the user has done the change an
+		///administrator asked for.  The Validate call skips checking duplicate names for hidden users.</summary>
+		public static void UpdatePassword(Userod userod,PasswordContainer passwordContainer,bool isPasswordStrong, bool includeCEMT = false,bool isResetDone=false) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),userod,passwordContainer,isPasswordStrong,includeCEMT);
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),userod,passwordContainer,isPasswordStrong,includeCEMT,isResetDone);
 				return;
 			}
-			Userod userodToUpdate=userod.Copy();
-			userodToUpdate.SetPassword(passwordContainer);
-			userodToUpdate.PasswordIsStrong=isPasswordStrong;
-			List<UserGroup> listUserGroups=userodToUpdate.GetGroups(includeCEMT);
+			List<UserGroup> listUserGroups=userod.GetGroups(includeCEMT);
 			if(listUserGroups.Count < 1) {
 				throw new Exception(Lans.g("Userods","The current user must be in at least one user group."));
 			}
-			Validate(false,userodToUpdate,true,listUserGroups.Select(x => x.UserGroupNum).ToList());
-			Crud.UserodCrud.Update(userodToUpdate);
+			Validate(false,userod,true,listUserGroups.Select(x => x.UserGroupNum).ToList());
+			bool isFound=UpdateColumns(userod.UserNum,x => {
+				x.SetPassword(passwordContainer);
+				x.PasswordIsStrong=isPasswordStrong;
+				if(isResetDone) {
+					x.IsPasswordResetRequired=false;
+				}
+			});
+			if(!isFound) {
+				throw new ApplicationException(Lans.g("Userods","The user was not found."));
+			}
 		}
 
 		///<summary>Sets the TaskListInBox to 0 for any users that have this as their inbox.</summary>

@@ -1,0 +1,344 @@
+﻿// BUGS-ACCESS: the windows that change users and user groups, driven unseen on this run's scratch database (ScratchDb) with made-up users.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Windows.Forms;
+using CodeBase;
+using DataConnectionBase;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDental;
+using OpenPmsDentalBusiness;
+using UnitTestsCore;
+
+namespace ODOPTSTests {
+	[TestClass]
+	public class AccessUserTests {
+		private static readonly DialogResult[] _arrayCancel=new[] { DialogResult.Cancel,DialogResult.No };
+		private long _securityLogNum;
+
+		[TestInitialize]
+		public void TestInitialize() {
+			ScratchDb.Begin();
+			Security.CurUser=AccessRig.NewUser("Synthetic-9",null,AccessRig.NewGroup(EnumPermType.SecurityAdmin,EnumPermType.Setup));
+			_securityLogNum=AccessRig.MaxNum("securitylog","SecurityLogNum");
+		}
+
+		private static FormUserEdit OpenUserEdit(Userod userod,bool isNew=false) {
+			FormUserEdit formUserEdit=new FormUserEdit(userod);
+			formUserEdit.IsNew=isNew;
+			AccessRig.Call(formUserEdit,"FormUserEdit_Load");
+			return formUserEdit;
+		}
+
+		private List<string> LogTexts() {
+			return AccessRig.LogTexts(_securityLogNum);
+		}
+
+		#region Edit User (5, 13, 15, 16)
+		[TestMethod]
+		public void EditUser_SavesWhatWasChanged_AndKeepsTheRest() {
+			Userod userod=AccessRig.NewUser("Synthetic-1");
+			AccessRig.Run(() => {
+				using FormUserEdit formUserEdit=OpenUserEdit(userod);
+				//Meanwhile, on another computer: the user changed their password and mistyped it since.
+				DataCore.NonQ("UPDATE userod SET Password='"+POut.String(Authentication.GenerateLoginDetailsSHA512("Synthetic-2").ToString())
+					+"',FailedAttempts=2 WHERE UserNum="+POut.Long(userod.UserNum));
+				AccessRig.Get<Control>(formUserEdit,"textBadgeId").Text="4720";
+				AccessRig.Call(formUserEdit,"butSave_Click");
+				Assert.AreEqual(DialogResult.OK,formUserEdit.DialogResult);
+			});
+			Userod userodDb=Userods.GetUserNoCache(userod.UserNum);
+			Assert.AreEqual("4720",userodDb.BadgeId);
+			Assert.AreEqual(2,userodDb.FailedAttempts);
+			Assert.IsTrue(Authentication.CheckPassword(userodDb,"Synthetic-2"));
+		}
+
+		[TestMethod]
+		public void EditUser_ANewPassword_IsStoredAndLogged_WithoutThePassword() {
+			Userod userod=AccessRig.NewUser("Synthetic-1");
+			AccessRig.Run(() => {
+				using FormUserEdit formUserEdit=OpenUserEdit(userod);
+				AccessRig.Call(formUserEdit,"butPassword_Click");
+				AccessRig.Call(formUserEdit,"butSave_Click");
+			},actionWindow:form => {
+				AccessRig.Get<Control>(form,"textPassword").Text="Synthetic-2";
+				AccessRig.Call(form,"butSave_Click");
+			});
+			Assert.IsTrue(Authentication.CheckPassword(Userods.GetUserNoCache(userod.UserNum),"Synthetic-2"));
+			CollectionAssert.AreEqual(new[] { "Password changed for user '"+userod.UserName+"'" },LogTexts());
+		}
+
+		[TestMethod]
+		public void EditUser_Unlock_StoresNoPasswordThatWasNotSaved() {
+			Userod userod=AccessRig.NewUser("Synthetic-1");
+			DataCore.NonQ("UPDATE userod SET FailedAttempts=5,DateTFail=NOW() WHERE UserNum="+POut.Long(userod.UserNum));
+			List<string> listMessages=AccessRig.Run(() => {
+				using FormUserEdit formUserEdit=OpenUserEdit(Userods.GetUserNoCache(userod.UserNum));
+				AccessRig.Call(formUserEdit,"butPassword_Click");
+				AccessRig.Call(formUserEdit,"butUnlock_Click");
+			},actionWindow:form => {
+				AccessRig.Get<Control>(form,"textPassword").Text="Synthetic-2";
+				AccessRig.Call(form,"butSave_Click");
+			});
+			Userod userodDb=Userods.GetUserNoCache(userod.UserNum);
+			Assert.AreEqual(0,userodDb.FailedAttempts,string.Join("\r\n",listMessages));
+			Assert.IsTrue(Authentication.CheckPassword(userodDb,"Synthetic-1"));
+			CollectionAssert.AreEqual(new[] { "User '"+userod.UserName+"' unlocked" },LogTexts());
+		}
+
+		[TestMethod]
+		public void EditUser_HiddenAndShown_AreLogged() {
+			Userod userod=AccessRig.NewUser("Synthetic-1");
+			foreach(bool isHidden in new[] { true,false }) {
+				AccessRig.Run(() => {
+					using FormUserEdit formUserEdit=OpenUserEdit(Userods.GetUserNoCache(userod.UserNum));
+					AccessRig.Get<OpenPmsDental.UI.CheckBox>(formUserEdit,"checkIsHidden").Checked=isHidden;
+					AccessRig.Call(formUserEdit,"butSave_Click");
+				});
+				Assert.AreEqual(isHidden,Userods.GetUserNoCache(userod.UserNum).IsHidden);
+			}
+			CollectionAssert.AreEqual(new[] { "User '"+userod.UserName+"' hidden","User '"+userod.UserName+"' shown" },LogTexts());
+		}
+
+		[TestMethod]
+		public void EditUser_LeavesTheUsersProviderAlone() {
+			long provNum=ProviderT.CreateProvider(AccessRig.NewName("P"));
+			Providers.RefreshCache();
+			Userod userod=AccessRig.NewUser(actionFill:x => x.ProvNum=provNum);
+			DataCore.NonQ("UPDATE provider SET NationalProvID='1234567893',IsInstructor=1 WHERE ProvNum="+POut.Long(provNum));//another computer
+			AccessRig.Run(() => {
+				using FormUserEdit formUserEdit=OpenUserEdit(userod);
+				AccessRig.Call(formUserEdit,"butSave_Click");
+			});
+			Assert.AreEqual("1234567893",AccessRig.Value("provider","NationalProvID","ProvNum",provNum));
+			Assert.AreEqual("1",AccessRig.Value("provider","IsInstructor","ProvNum",provNum));
+			Assert.AreEqual(POut.Long(provNum),AccessRig.UserValue("ProvNum",userod.UserNum));
+			AccessRig.Run(() => {
+				using FormUserEdit formUserEdit=OpenUserEdit(userod);
+				AccessRig.Get<OpenPmsDental.UI.ListBox>(formUserEdit,"listProv").SelectedIndex=0;//none
+				AccessRig.Call(formUserEdit,"butSave_Click");
+			});
+			Assert.AreEqual("0",AccessRig.Value("provider","IsInstructor","ProvNum",provNum),"No longer an instructor without a user.");
+			Assert.AreEqual("1234567893",AccessRig.Value("provider","NationalProvID","ProvNum",provNum));
+			Assert.AreEqual("0",AccessRig.UserValue("ProvNum",userod.UserNum));
+		}
+
+		[TestMethod]
+		public void EditUser_AHiddenProviderAndEmployee_StayWithTheUser() {
+			long provNum=ProviderT.CreateProvider(AccessRig.NewName("P"),isHidden:true);
+			Providers.RefreshCache();
+			Employee employee=new Employee { FName="Emma",LName=AccessRig.NewName("E"),IsHidden=true };
+			employee.EmployeeNum=Employees.Insert(employee);
+			Employees.RefreshCache();
+			Userod userod=AccessRig.NewUser(actionFill:x => { x.ProvNum=provNum; x.EmployeeNum=employee.EmployeeNum; });
+			AccessRig.Run(() => {
+				using FormUserEdit formUserEdit=OpenUserEdit(userod);
+				AccessRig.Call(formUserEdit,"butSave_Click");
+			});
+			Assert.AreEqual(POut.Long(provNum),AccessRig.UserValue("ProvNum",userod.UserNum));
+			Assert.AreEqual(POut.Long(employee.EmployeeNum),AccessRig.UserValue("EmployeeNum",userod.UserNum));
+		}
+
+		private static long DoseSpotProgramNum() {
+			return Programs.GetCur(ProgramName.eRx).ProgramNum;
+		}
+
+		private static void InsertDoseSpotId(long userNum,long clinicNum,string id) {
+			UserOdPrefs.Insert(new UserOdPref { UserNum=userNum,Fkey=DoseSpotProgramNum(),FkeyType=UserOdFkeyType.Program,ClinicNum=clinicNum,ValueString=id });
+			UserOdPrefs.RefreshCache();
+		}
+
+		///<summary>The user's DoseSpot ids as stored, "clinic:id".</summary>
+		private static List<string> GetDoseSpotIds(long userNum) {
+			return DataCore.GetTable("SELECT ClinicNum,ValueString FROM userodpref WHERE UserNum="+POut.Long(userNum)+" AND Fkey="+POut.Long(DoseSpotProgramNum())
+				+" AND FkeyType="+POut.Int((int)UserOdFkeyType.Program)+" ORDER BY ClinicNum").Select().Select(x => x["ClinicNum"]+":"+x["ValueString"]).ToList();
+		}
+
+		[TestMethod]
+		public void EditUser_WithoutADoseSpotId_StoresNone() {
+			Userod userod=AccessRig.NewUser();
+			AccessRig.Run(() => {
+				using FormUserEdit formUserEdit=OpenUserEdit(userod);
+				AccessRig.Call(formUserEdit,"butSave_Click");
+			});
+			Assert.AreEqual(0,GetDoseSpotIds(userod.UserNum).Count);
+		}
+
+		[TestMethod]
+		public void EditUser_DoseSpotId_EnteredChangedAndCleared() {
+			Userod userod=AccessRig.NewUser();
+			string id=AccessRig.NewName("d");
+			foreach(string text in new[] { id,id+"2","" }) {
+				AccessRig.Run(() => {
+					using FormUserEdit formUserEdit=OpenUserEdit(userod);
+					AccessRig.Get<Control>(formUserEdit,"textDoseSpotUserID").Text=text;
+					AccessRig.Call(formUserEdit,"butSave_Click");
+				});
+				CollectionAssert.AreEqual(text=="" ? new string[0] : new[] { "0:"+text },GetDoseSpotIds(userod.UserNum),text);
+				UserOdPrefs.RefreshCache();
+			}
+		}
+
+		[TestMethod]
+		public void EditUser_DefaultDoseSpotIdCleared_KeepsTheClinics() {
+			long clinicNum=ClinicT.CreateClinic(AccessRig.NewName("Clinic ")).ClinicNum;
+			Userod userod=AccessRig.NewUser();
+			string id=AccessRig.NewName("d");
+			InsertDoseSpotId(userod.UserNum,0,id);
+			InsertDoseSpotId(userod.UserNum,clinicNum,id+"c");
+			AccessRig.Run(() => {
+				using FormUserEdit formUserEdit=OpenUserEdit(userod);
+				AccessRig.Get<Control>(formUserEdit,"textDoseSpotUserID").Text="";
+				AccessRig.Call(formUserEdit,"butSave_Click");
+			});
+			CollectionAssert.AreEqual(new[] { clinicNum+":"+id+"c" },GetDoseSpotIds(userod.UserNum));
+		}
+
+		[TestMethod]
+		public void EditUser_DoseSpotIdOfAnotherUser_IsAskedBeforeAnythingIsSaved() {
+			Userod userodOther=AccessRig.NewUser();
+			string id=AccessRig.NewName("d");
+			InsertDoseSpotId(userodOther.UserNum,0,id);
+			string userName=AccessRig.NewName("new ");
+			string CountUsers() {
+				return DataCore.GetScalar("SELECT COUNT(*) FROM userod WHERE UserName='"+POut.String(userName)+"'");
+			}
+			FormUserEdit? formUserEdit=null;
+			List<string> listMessages=AccessRig.Run(() => {
+				formUserEdit=OpenUserEdit(new Userod(),isNew:true);
+				AccessRig.Get<Control>(formUserEdit,"textUserName").Text=userName;
+				AccessRig.Get<Control>(formUserEdit,"textDoseSpotUserID").Text=id;
+				AccessRig.Call(formUserEdit,"butSave_Click");
+				Assert.AreEqual(DialogResult.None,formUserEdit.DialogResult);
+			},_arrayCancel);
+			Assert.AreEqual(1,listMessages.Count,string.Join("\r\n",listMessages));
+			Assert.AreEqual("0",CountUsers());
+			CollectionAssert.AreEqual(new[] { "0:"+id },GetDoseSpotIds(userodOther.UserNum));
+			AccessRig.Run(() => {
+				formUserEdit=OpenUserEdit(new Userod(),isNew:true);
+				AccessRig.Get<Control>(formUserEdit,"textUserName").Text=userName;
+				AccessRig.Get<Control>(formUserEdit,"textDoseSpotUserID").Text=id;
+				AccessRig.Call(formUserEdit,"butSave_Click");
+			});
+			Assert.AreEqual("1",CountUsers());
+			CollectionAssert.AreEqual(new[] { "0:"+id },GetDoseSpotIds(formUserEdit!.UserodCur.UserNum));
+			Assert.IsFalse(GetDoseSpotIds(userodOther.UserNum).Contains("0:"+id));
+		}
+		#endregion Edit User (5, 13, 15, 16)
+
+		#region The other windows (4, 13)
+		[TestMethod]
+		public void CopyUser_KeepsGroupsAndClinics_AndIsLogged() {
+			Userod userod=AccessRig.NewUser("Synthetic-1");
+			AccessRig.Run(() => {
+				using FormSecurity formSecurity=new FormSecurity();
+				AccessRig.Call(formSecurity,"UserControlSecurityTabs_CopyUserClick",null,new SecurityEventArgs(userod));
+			},actionWindow:form => {
+				AccessRig.Get<Control>(form,"textPassword").Text="Synthetic-2";
+				AccessRig.Call(form,"butSave_Click");
+			});
+			Userod userodCopy=Userods.GetUserByNameNoCache(userod.UserName+"(Copy)");
+			Assert.IsNotNull(userodCopy);
+			Assert.IsTrue(Authentication.CheckPassword(userodCopy,"Synthetic-2"));
+			CollectionAssert.AreEqual(new[] { "User '"+userodCopy.UserName+"' copied from '"+userod.UserName+"'" },LogTexts());
+		}
+
+		[TestMethod]
+		public void UserGroup_AddedRenamedAndDeleted_IsLogged() {
+			string name=AccessRig.NewName("Group ");
+			UserGroup userGroup=new UserGroup();
+			AccessRig.Run(() => {
+				FrmUserGroupEdit frmUserGroupEdit=new FrmUserGroupEdit(userGroup) { IsNew=true };
+				frmUserGroupEdit.ShowDialog();
+				Assert.IsTrue(frmUserGroupEdit.IsDialogOK);
+				frmUserGroupEdit=new FrmUserGroupEdit(userGroup);
+				frmUserGroupEdit.ShowDialog();
+				frmUserGroupEdit=new FrmUserGroupEdit(userGroup);
+				frmUserGroupEdit.ShowDialog();
+			},actionWindow:NextGroupStep(name,userGroup));
+			CollectionAssert.AreEqual(new[] { "User group '"+name+"' added","User group '"+name+" 2' renamed from '"+name+"'","User group '"+name+" 2' deleted" },LogTexts());
+		}
+
+		private static Action<Form> NextGroupStep(string name,UserGroup userGroup) {
+			int step=0;
+			return form => {
+				object frmUserGroupEdit=FrmOf(form);
+				step++;
+				if(step==3) {
+					AccessRig.Call(frmUserGroupEdit,"butDelete_Click");
+					return;
+				}
+				object textDescription=AccessRig.Get<object>(frmUserGroupEdit,"textDescription");
+				textDescription.GetType().GetProperty("Text")!.SetValue(textDescription,step==1 ? name : name+" 2");
+				AccessRig.Call(frmUserGroupEdit,"butSave_Click");
+			};
+		}
+
+		///<summary>The WPF window a frame shows.</summary>
+		private static object FrmOf(Form form) {
+			return AccessRig.Get<System.Windows.Forms.Integration.ElementHost>(form,"ElementHostUI").Child;
+		}
+
+		[TestMethod]
+		public void SetAllAndSetNone_AreLogged() {
+			long userGroupNum=AccessRig.NewGroup();
+			string description=UserGroups.GetGroup(userGroupNum).Description;
+			AccessRig.Run(() => {
+				using UserControlSecurityTree userControlSecurityTree=new UserControlSecurityTree();
+				userControlSecurityTree.FillTreePermissionsInitial();
+				userControlSecurityTree.FillForUserGroup(userGroupNum);
+				userControlSecurityTree.SetAll();
+				userControlSecurityTree.SetNone();
+			});
+			CollectionAssert.AreEqual(new[] { "All permissions granted to '"+description+"'","All permissions revoked from '"+description+"'" },LogTexts());
+		}
+
+		[TestMethod]
+		public void Student_EmptyPasswordBox_KeepsThePassword() {
+			using PrefsFor prefsFor=new PrefsFor((PrefName.EasyHideDentalSchools,"0"));
+			long schoolClassNum=SchoolClasses.Insert(new SchoolClass { GradYear=2030,Descript="Synthetic" });
+			SchoolClasses.RefreshCache();
+			long provNum=ProviderT.CreateProvider(AccessRig.NewName("S"),"Sam","Student");
+			DataCore.NonQ("UPDATE provider SET SchoolClassNum="+POut.Long(schoolClassNum)+" WHERE ProvNum="+POut.Long(provNum));
+			Providers.RefreshCache();
+			Userod userod=AccessRig.NewUser("Synthetic-1",x => x.ProvNum=provNum);
+			foreach(string typed in new[] { "","Synthetic-2" }) {
+				AccessRig.Run(() => {
+					using FormProvStudentEdit formProvStudentEdit=new FormProvStudentEdit { ProviderStudent=Providers.GetProv(provNum) };
+					AccessRig.Call(formProvStudentEdit,"FormProvStudentEdit_Load");
+					AccessRig.Get<Control>(formProvStudentEdit,"textPassword").Text=typed;
+					AccessRig.Call(formProvStudentEdit,"butSave_Click");
+					Assert.AreEqual(DialogResult.OK,formProvStudentEdit.DialogResult);
+				});
+				Userod userodDb=Userods.GetUserNoCache(userod.UserNum);
+				Assert.IsTrue(Authentication.CheckPassword(userodDb,typed=="" ? "Synthetic-1" : typed),"Typed: "+(typed!=""));
+				Assert.IsFalse(Authentication.CheckPassword(userodDb,""));
+			}
+			CollectionAssert.AreEqual(new[] { "Password changed for user '"+userod.UserName+"'" },LogTexts());
+		}
+
+		[TestMethod]
+		public void Instructor_EmptyPasswordBox_KeepsThePassword() {
+			using PrefsFor prefsFor=new PrefsFor((PrefName.EasyHideDentalSchools,"0"));
+			long provNum=ProviderT.CreateProvider(AccessRig.NewName("I"),"Ira","Instructor");
+			DataCore.NonQ("UPDATE provider SET IsInstructor=1 WHERE ProvNum="+POut.Long(provNum));
+			Providers.RefreshCache();
+			Userod userod=AccessRig.NewUser("Synthetic-1",x => x.ProvNum=provNum);
+			foreach(string typed in new[] { "","Synthetic-2" }) {
+				List<string> listMessages=AccessRig.Run(() => {
+					using FormProvEdit formProvEdit=new FormProvEdit { ProviderCur=Providers.GetProv(provNum) };
+					AccessRig.Call(formProvEdit,"FormProvEdit_Load");
+					AccessRig.Get<Control>(formProvEdit,"textPassword").Text=typed;
+					AccessRig.Call(formProvEdit,"butSave_Click");
+				});
+				Userod userodDb=Userods.GetUserNoCache(userod.UserNum);
+				Assert.IsTrue(Authentication.CheckPassword(userodDb,typed=="" ? "Synthetic-1" : typed),string.Join("\r\n",listMessages));
+				Assert.IsFalse(Authentication.CheckPassword(userodDb,""));
+			}
+			CollectionAssert.AreEqual(new[] { "Password changed for user '"+userod.UserName+"'" },LogTexts());
+		}
+		#endregion The other windows (4, 13)
+	}
+}

@@ -14,11 +14,14 @@ namespace CentralManager {
 		private bool _isFillingList;
 		///<summary>The password that was entered in FormCentralUserPasswordEdit.</summary>
 		private string _passwordTyped;
+		///<summary>The user as the window opened. OK writes only what differs from it.</summary>
+		private Userod _userodOld;
 
 		public FormCentralUserEdit(Userod user) {
 			InitializeComponent();
 			UiPlainWindow.Attach(this);//UI-PLAIN: the look of the program's windows (docs/port-notes/UI-PLAIN.md)
 			UserCur=user.Copy();
+			_userodOld=user.Copy();
 		}		
 
 		private void FormCentralUserEdit_Load(object sender,EventArgs e) {
@@ -128,10 +131,9 @@ namespace CentralManager {
 			{
 				return;
 			}
-			UserCur.DateTFail=DateTime.MinValue;
-			UserCur.FailedAttempts=0;
 			try {
-				Userods.Update(UserCur);//This will also commit other things about the user if they've changed.  Oh well.
+				Userods.Unlock(UserCur);//what else was changed here waits for OK
+				AccessLog.UserUnlocked(_userodOld.UserName);
 				MsgBox.Show(this,"User has been unlocked.");
 			}
 			catch(Exception) {
@@ -168,7 +170,13 @@ namespace CentralManager {
 					long userNum=Userods.Insert(UserCur,listUserGroup.GetListSelected<UserGroup>().Select(x => x.UserGroupNum).ToList(),true);
 				}
 				else{
-					Userods.Update(UserCur,listUserGroup.GetListSelected<UserGroup>().Select(x => x.UserGroupNum).ToList());
+					Userods.UpdateChanged(UserCur,_userodOld,listUserGroup.GetListSelected<UserGroup>().Select(x => x.UserGroupNum).ToList());
+					if(UserCur.IsHidden!=_userodOld.IsHidden) {
+						AccessLog.UserHiddenOrShown(UserCur.UserName,UserCur.IsHidden);
+					}
+					if(_passwordTyped!=null) {
+						AccessLog.PasswordChanged(UserCur.UserName);
+					}
 					if(UserCur.UserNum==Security.CurUser.UserNum) {
 						Security.CurUser=UserCur.Copy();
 						if(_passwordTyped!=null) {

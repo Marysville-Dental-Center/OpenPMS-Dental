@@ -137,6 +137,34 @@ namespace OpenPmsDentalBusiness {
 			return (domainObjectGuid??"")+"\\"+(accountName??"");
 		}
 
+		///<summary>The userod.DomainUser value program start signs in without asking for a password, or "" for the log-on window: always the Windows user who
+		///runs the program (windowsUserName), and only when their domain (defaultNamingContext) is the domain at the domain login path (distinguishedName).
+		///domainUserFromCmd is the command line's DomainUser, which the Central Manager passes with the user signed in there: it signs in only when it names
+		///that same Windows user, under the guid of the domain login path (domainGuid); another one gets the log-on window. Without it, the stored guid
+		///(domainGuidPref) must be that of the path.</summary>
+		public static string GetStartupDomainUser(string domainUserFromCmd,string windowsUserName,string distinguishedName,string defaultNamingContext,
+			string domainGuid,string domainGuidPref)
+		{
+			Meth.NoCheckMiddleTierRole();
+			string domain=GetDomainOfName(defaultNamingContext);
+			if(string.IsNullOrEmpty(windowsUserName) || string.IsNullOrEmpty(domainGuid) || domain=="" || GetDomainOfName(distinguishedName)!=domain) {
+				return "";
+			}
+			string domainUser=BuildDomainUser(domainGuid,windowsUserName);
+			if(string.IsNullOrEmpty(domainUserFromCmd)) {
+				return domainGuid==domainGuidPref ? domainUser : "";
+			}
+			return string.Equals(domainUserFromCmd,domainUser,StringComparison.OrdinalIgnoreCase) ? domainUser : "";
+		}
+
+		///<summary>The domain in a distinguished name: "OU=Staff,DC=Example,DC=local" gives "example.local". Empty when it names none.</summary>
+		private static string GetDomainOfName(string distinguishedName) {
+			return string.Join(".",(distinguishedName??"").Split(',')
+				.Select(x => x.Trim())
+				.Where(x => x.StartsWith("DC=",StringComparison.OrdinalIgnoreCase))
+				.Select(x => x.Substring(3).Trim().ToLowerInvariant()));
+		}
+
 		///<summary>Splits a DomainLoginPath into the arguments of a domain PrincipalContext. Accepts "LDAP://DC=a,DC=b", "LDAP://server/DC=a,DC=b"
 		///and "LDAP://a.b". The name is the server when one is given, otherwise the DC components joined with dots. Returns false when the path does not
 		///name a domain, so the check can never fall back to the local machine.</summary>
