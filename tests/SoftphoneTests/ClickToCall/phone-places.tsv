@@ -152,6 +152,7 @@ OpenPmsDental/Forms/FormSheetImport.cs	.WkPhone	value	exempt	the import comparis
 OpenPmsDental/Forms/FormSheetImport.cs	TelephoneNumbers.AutoFormat	formatting	exempt	the import comparison: values being imported, compared with the chart before they are saved (A.3)
 OpenPmsDental/Forms/FormSheetImport.cs	ValidPhone	field	exempt	the import comparison: values being imported, compared with the chart before they are saved (A.3)
 OpenPmsDental/Forms/FormSheetImport.cs	textPhone	field	exempt	the import comparison: values being imported, compared with the chart before they are saved (A.3)
+OpenPmsDental/Forms/FormSheetImport.Routed.cs	.ICEPhone	value	exempt	the import window's save: the value goes to the OpenPMS API; nothing is shown here (A.3)
 OpenPmsDental/Forms/FormSupplierEdit.Designer.cs	ValidPhone	field	covered	
 OpenPmsDental/Forms/FormSupplierEdit.Designer.cs	textPhone	field	covered	
 OpenPmsDental/Forms/FormSupplierEdit.cs	.Phone	value	covered	
