@@ -298,6 +298,22 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 - A refused save in Edit Provider no longer removes the provider's future schedule.
 - Setting colours for students changes the selected ones; a clinic's specialties are saved from the Setup Wizard and the DoseSpot window too.
 
+### Card payments: voids, approvals and declines
+
+([port note](../port-notes/ANS-LEDGER.md))
+
+- **Voided card payments have the day of the void**, for every card company, not the payment's: a month that is closed doesn't change. A payment in locked time can be voided too, today.
+- **An approved card charge is on the account at once**, with its amount and splits, not when Save is clicked. Cancel voids it, and both stay on the account.
+- **A declined card leaves no $0 payment.** The try is in the Audit Trail, and for Global Payments V1's web page in X-Web Transactions. After a decline you can select another payment type and save the
+  payment with its amount; before, it was saved as $0, and a stored payment of $50.00 became one of $0.
+- **A card is never run for a payment that can't be saved:** the lock date, the date limit of Payment Create and the accounting lock are checked first. If the books are locked while the card is run, the
+  payment is saved without its accounting transaction, and you are told to enter it by hand.
+- **Voids by X-Charge, PaySimple and Global Payments of a payment opened from the account have its whole amount.** Before, the void was a payment of $0 with splits of -$50.00.
+- **A card charged and then voided in the same window** shows both; a PayConnect refund is negative; a void that Global Payments V1 refuses is not recorded; a PayConnect surcharge goes back with its
+  void.
+- **Audit Trail:** changes of installment plans, and of saved cards and their recurring charges wherever they are made, have a line. Delete Pending Charge needs the Payment Create permission. Card
+  tokens in older entries are removed by the update (step 2026122310).
+
 ### Payments, deposits and payment plans
 
 ([port note](../port-notes/BUGS-LEDGER.md))

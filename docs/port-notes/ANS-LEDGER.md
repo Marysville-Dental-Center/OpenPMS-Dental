@@ -54,19 +54,9 @@ skipped), ReportTests 54, S3aM1Tests 68, StatementTests 15 (1 skipped), Syntheti
 VendorDirectTests 876, VGPTests 78. BPAYTests 158 of 159 in that run: the lines of an installment plan carried its number where a payment plan's is looked up; corrected,
 and run again: 159.
 
-## Proposed release-note lines
+## Release notes
 
-- **Voided card payments have the day of the void**, for every card company, not the payment's: a month that is closed doesn't change. A payment in locked time can be voided too, today.
-- **An approved card charge is on the account at once**, with its amount and splits, not when Save is clicked. Cancel voids it, and both stay on the account.
-- **A declined card leaves no $0 payment.** The try is in the Audit Trail, and for Global Payments V1's web page in X-Web Transactions. After a decline you can select another payment type and save the
-  payment with its amount; before, it was saved as $0, and a stored payment of $50.00 became one of $0.
-- **A card is never run for a payment that can't be saved:** the lock date, the date limit of Payment Create and the accounting lock are checked first. If the books are locked while the card is run, the
-  payment is saved without its accounting transaction, and you are told to enter it by hand.
-- **Voids by X-Charge, PaySimple and Global Payments of a payment opened from the account have its whole amount.** Before, the void was a payment of $0 with splits of -$50.00.
-- **A card charged and then voided in the same window** shows both; a PayConnect refund is negative; a void that Global Payments V1 refuses is not recorded; a PayConnect surcharge goes back with its
-  void.
-- **Audit Trail:** changes of installment plans, and of saved cards and their recurring charges wherever they are made, have a line. Delete Pending Charge needs the Payment Create permission. Card
-  tokens in older entries are removed by the update (step 2026122310).
+In [the next version's release notes](../release-notes/next.md), "Card payments: voids, approvals and declines".
 
 ## New texts
 
