@@ -16,6 +16,8 @@ namespace OpenPmsDental {
 		private readonly Dictionary<string,string> _dictAnswers=new Dictionary<string,string>(StringComparer.Ordinal);
 		///<summary>The carrier typed that does not exist yet: the API makes it with the save.</summary>
 		private Carrier? _carrierTyped;
+		///<summary>With IsNewPatPlan: addSuperFamilyInsurance wrote the audit entry of the new coverage, one for the family.</summary>
+		public bool IsCoverageLogged;
 		private InsPlanEditResult? _insPlanEditResult;
 
 		///<summary>Whether a new carrier, employer or fee schedule is left to the API, which makes it with the save.</summary>
@@ -47,6 +49,7 @@ namespace OpenPmsDental {
 			request.ListSubstitutionLinks=_listSubstitutionLinks;
 			request.ListSubstitutionLinksOriginal=_listSubstitutionLinksOld;
 			request.CarrierTyped=_carrierTyped;
+			request.CarrierNumShown=_carrier.CarrierNum;
 			request.EmployerName=textEmployer.Text;
 			if(PIn.Date(textDateLastVerifiedBenefits.Text).Date!=_dateTimeInsPlanLastVerified.Date) {
 				request.DateBenefitsVerified=PIn.Date(textDateLastVerifiedBenefits.Text);
@@ -56,6 +59,7 @@ namespace OpenPmsDental {
 			}
 			request.IsNewPlan=IsNewPlan;
 			request.IsNewPatPlan=IsNewPatPlan;
+			request.IsCoverageLogged=IsCoverageLogged;
 			request.IsForAll=radioChangeAll.Checked;
 			request.HasInsHist=_didAddInsHistCP;
 			request.CanEditPlan=Security.IsAuthorized(EnumPermType.InsPlanEdit,true);
@@ -91,6 +95,17 @@ namespace OpenPmsDental {
 				InsPlanEditCalls.CancelNew(_patPlan.PatPlanNum,IsNewPlan);
 			}
 			catch(ApplicationException ex) {
+				//The API kept it and wrote so. Why, in the words of the program's own checks, unless they find nothing.
+				try {
+					if(IsNewPlan) {
+						InsSubs.ThrowIfInUse(_insSub.InsSubNum);
+						InsPlans.ThrowIfCannotDelete(_insPlanOld.PlanNum,canDeleteInsSub:false);
+					}
+				}
+				catch(ApplicationException exCheck) {
+					MessageBox.Show(exCheck.Message);
+					return;
+				}
 				InsuranceL.ShowRefusal(ex);
 			}
 		}

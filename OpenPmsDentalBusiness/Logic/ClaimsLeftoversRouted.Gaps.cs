@@ -75,7 +75,8 @@ namespace OpenPmsDentalBusiness {
 				Api.ClaimProc claimProcApi;
 				try {
 					claimProcApi=ApiClaims.CreateInsuranceAdjustment(new CreateInsuranceAdjustmentRequest { PatNum=claimProc.PatNum,PlanNum=claimProc.PlanNum,
-						InsSubNum=claimProc.InsSubNum,ProcDate=dateProc,InsPayAmt=insPayAmt,DedApplied=dedApplied });
+						InsSubNum=claimProc.InsSubNum,ProcDate=dateProc,InsPayAmt=insPayAmt,DedApplied=dedApplied,
+						InsEditLog=IsInsAdjustmentLogged() ? true : (bool?)null });
 				}
 				catch(ApiException ex) {
 					return Refused("createInsuranceAdjustment","plan "+Num(claimProc.PlanNum),ex,out errorText);
@@ -84,7 +85,8 @@ namespace OpenPmsDentalBusiness {
 				return true;
 			}
 			try {
-				ApiClaims.UpdateClaimProc(claimProc.ClaimProcNum,new ClaimProcUpdate { ProcDate=dateProc,InsPayAmt=insPayAmt,DedApplied=dedApplied });
+				ApiClaims.UpdateClaimProc(claimProc.ClaimProcNum,new ClaimProcUpdate { ProcDate=dateProc,InsPayAmt=insPayAmt,DedApplied=dedApplied },
+					isInsEditLog:IsInsAdjustmentLogged());
 				return true;
 			}
 			catch(ApiException ex) {

@@ -29,7 +29,8 @@ namespace OpenPmsDental {
 			return feeToolRunStart;
 		}
 
-		///<summary>Starts the tool and shows its progress until it has ended. Null when it was refused, stopped or did not end well, which was shown.</summary>
+		///<summary>Starts the tool and shows its progress until it has ended. Null when it was cancelled, which says nothing more, as the tools never did, and when it was refused
+		///or did not end well, which was shown.</summary>
 		private FeeToolRun? RunTool(FeeToolRunStart feeToolRunStart,string progressText,Dictionary<string,string>? answers=null,Func<ApiQuestion,string?>? funcAsk=null) {
 			FeeToolRun? feeToolRun=null;
 			if(!InsuranceL.TrySave(() => feeToolRun=FeeTools.Start(feeToolRunStart,answers,funcAsk??(x => InsuranceL.Ask(x) ? InsuranceCalls.Yes : null)))) {
@@ -37,7 +38,7 @@ namespace OpenPmsDental {
 			}
 			ProgressWin progressWin=new ProgressWin();
 			progressWin.ActionMain=() => feeToolRun=FeeTools.Follow(feeToolRun!,x => {
-				int percent=x.Total==0 ? 0 : (int)Math.Min(100,x.Done*100L/x.Total);
+				int percent=FeeTools.GetPercent(x);
 				ODEvent.Fire(ODEventType.ProgressBar,new ProgressBarHelper(progressText,percent+"%",blockValue:percent,progressStyle:ProgBarStyle.Blocks));
 			},() => progressWin.CancellationToken.IsCancellationRequested);
 			progressWin.StartingMessage=progressText;
@@ -46,12 +47,12 @@ namespace OpenPmsDental {
 			if(!InsuranceL.TrySave(progressWin.ShowDialog)) {//The run goes on without the program.
 				return null;
 			}
-			string textStopped=FeeTools.GetStoppedText(feeToolRun!);
+			if(progressWin.IsCancelled || feeToolRun!.State==InsuranceRuns.Cancelled) {
+				return null;
+			}
+			string textStopped=FeeTools.GetStoppedText(feeToolRun);
 			if(textStopped=="") {
 				return feeToolRun;
-			}
-			if(feeToolRun!.State==InsuranceRuns.Running) {
-				textStopped=Lan.g(this,"The tool is still running.");
 			}
 			MessageBox.Show(this,textStopped);
 			return null;
@@ -59,7 +60,10 @@ namespace OpenPmsDental {
 
 		///<summary>Clears the fees chosen and says when it is done.</summary>
 		private void ClearRouted(long feeSchedNum,long clinicNum,long provNum) {
-			if(RunTool(MakeStart(FeeTools.Clear,feeSchedNum,clinicNum,provNum),Lan.g(this,"Clearing fees")+"...")!=null) {
+			Cursor=Cursors.WaitCursor;
+			bool isCleared=InsuranceL.TrySave(() => FeeTools.Run(MakeStart(FeeTools.Clear,feeSchedNum,clinicNum,provNum)));
+			Cursor=Cursors.Default;
+			if(isCleared) {
 				MsgBox.Show(this,"Done");
 			}
 		}
@@ -91,8 +95,14 @@ namespace OpenPmsDental {
 		private bool ImportRouted(string[] arrayLines,long feeSchedNum,long clinicNum,long provNum,DateTime dateEffective) {
 			FeeToolRunStart feeToolRunStart=MakeStart(FeeTools.Import,feeSchedNum,clinicNum,provNum);
 			feeToolRunStart.DateEffective=InsuranceCalls.ToDay(dateEffective);
-			feeToolRunStart.Lines=FeeTools.ToLines(arrayLines);
-			return feeToolRunStart.Lines.Count==0 || RunTool(feeToolRunStart,Lan.g(this,"Importing fees..."))!=null;
+			List<FeeToolRunStartLinesItem> listLines=FeeTools.ToLines(arrayLines,dateEffective);
+			for(int i=0;i<listLines.Count;i+=FeeTools.LinesMax) {
+				feeToolRunStart.Lines=listLines.Skip(i).Take(FeeTools.LinesMax).ToList();
+				if(RunTool(feeToolRunStart,"Importing fees...")==null) {
+					return false;
+				}
+			}
+			return true;
 		}
 
 		private FeeCodeCopyResult? CopyCodeRouted(long codeNumFrom,long codeNumTo,long feeSchedNum) {
@@ -100,28 +110,6 @@ namespace OpenPmsDental {
 				Lan.g(this,"Copying fees")+"...");
 			return feeToolRun==null ? null : new FeeCodeCopyResult { CountFeeScheds=feeToolRun.FeeScheds,CountInserted=feeToolRun.Inserted,CountUpdated=feeToolRun.Updated,
 				CountDeleted=feeToolRun.Deleted,CountUnchanged=feeToolRun.Unchanged };
-		}
-
-		private void UpdateFeesRouted() {
-			FeeToolRun? feeToolRun=RunTool(new FeeToolRunStart { Kind=FeeTools.UpdateFees,ClinicNums=comboGlobalUpdateClinics.ListClinicNumsSelected },
-				Lan.g(this,"Updating..."));
-			if(feeToolRun!=null) {
-				MessageBox.Show(this,Lan.g(this,"Treatment planned procedure fees changed:")+" "+feeToolRun.Procedures+"\r\n"+Lan.g(this,"Done."));
-			}
-		}
-
-		///<summary>With every clinic chosen, the API keeps the last one that was finished, and asks whether to go on from it.</summary>
-		private void UpdateWriteoffsRouted() {
-			FeeToolRun? feeToolRun=RunTool(new FeeToolRunStart { Kind=FeeTools.UpdateWriteoffs,ClinicNums=comboGlobalUpdateClinics.ListClinicNumsSelected.OrderBy(x => x).ToList(),
-				AllClinics=comboGlobalUpdateClinics.IsAllSelected },Lan.g(this,"Updating..."),funcAsk:x => {
-					if(x.Code!=FeeTools.CodeResume) {
-						return InsuranceL.Ask(x) ? InsuranceCalls.Yes : null;
-					}
-					return AskResume() switch { DialogResult.Yes => InsuranceCalls.Yes,DialogResult.No => InsuranceCalls.No,_ => null };
-				});
-			if(feeToolRun!=null) {
-				MsgBox.Show(this,"Done.");
-			}
 		}
 	}
 }

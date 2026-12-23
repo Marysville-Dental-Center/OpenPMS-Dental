@@ -23,12 +23,12 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 			discountPlanSub.IsNew=false;
 		}
 
-		///<summary>Takes the patient off the plan. isNoteKept: the subscriber's note, when there is one, becomes a commlog. Nothing is done for one dropped
-		///already.</summary>
-		public static void DropSub(long discountSubNum,bool isNoteKept) {
+		///<summary>Takes the patient off the plan. isNoteKept: the subscriber's note, when there is one, becomes a commlog; subNote: the note as it is typed in the window,
+		///null for the one stored. Nothing is done for one dropped already.</summary>
+		public static void DropSub(long discountSubNum,bool isNoteKept,string? subNote=null) {
 			try {
-				InsuranceCalls.Post<ApiEmpty>(ApiOperations.DropDiscountPlanSub,new DropDiscountPlanSubRequest { SaveNote=isNoteKept },nameof(DiscountPlanSub.DiscountSubNum),
-					discountSubNum);
+				InsuranceCalls.Post<ApiEmpty>(ApiOperations.DropDiscountPlanSub,new DropDiscountPlanSubRequest { SaveNote=isNoteKept,SubNote=isNoteKept ? subNote : null },
+					nameof(DiscountPlanSub.DiscountSubNum),discountSubNum);
 			}
 			catch(ApiException ex) when(ex.Status==404) {
 				//The operation that added insurance dropped it.
@@ -52,9 +52,11 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 				Note=note });
 		}
 
-		///<summary>The coverage or the plan's benefits were verified today; a history row keeps who had it, its status and note.</summary>
-		public static void Verify(InsVerify insVerify) {
-			InsuranceCalls.Post<JsonObject>(ApiOperations.VerifyInsVerify,new VerifyInsVerifyRequest { AptNum=SetupListCalls.ToKey(insVerify.AptNum) },
+		///<summary>The coverage or the plan's benefits were verified today; a history row keeps who had it, its status and note, and the hours there were for it, counted with
+		///the days as they are typed in the list.</summary>
+		public static void Verify(InsVerify insVerify,int appointmentScheduledDays,int patientEnrollmentDays,int benefitEligibilityDays) {
+			InsuranceCalls.Post<JsonObject>(ApiOperations.VerifyInsVerify,new VerifyInsVerifyRequest { AptNum=SetupListCalls.ToKey(insVerify.AptNum),
+				AppointmentScheduledDays=appointmentScheduledDays,PatientEnrollmentDays=patientEnrollmentDays,BenefitEligibilityDays=benefitEligibilityDays },
 				nameof(InsVerify.InsVerifyNum),insVerify.InsVerifyNum);
 		}
 

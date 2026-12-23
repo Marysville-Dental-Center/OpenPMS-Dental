@@ -171,6 +171,34 @@ namespace OpenPmsApi.Tests {
 			Assert.IsFalse(new[] { "Plan","InsSub","PatPlan","Benefits","SubstitutionLinks" }.Any(x => body.ContainsKey(x)),"Nothing was changed: only the plan's window says it is done.");
 		}
 
+		///<summary>A carrier picked and then typed over: the new one takes the fields the window does not show from the one picked, so that goes along.</summary>
+		[TestMethod]
+		public void PlanSave_ANewCarrier_NamesTheOneShownBefore() {
+			InsPlanEditRequest request=MakeEdit();
+			request.CarrierTyped=new Carrier { CarrierName="Example Dental",Address="2 Test St" };
+			request.CarrierNumShown=30;
+			Assert.AreEqual("{\"CarrierNum\":30}",SaveAndTakeBody(request)["Plan"]!.ToJsonString());
+			request=MakeEdit();
+			request.CarrierTyped=new Carrier { CarrierName="Example Dental",Address="2 Test St" };
+			request.CarrierNumShown=3;
+			Assert.IsFalse(SaveAndTakeBody(request).ContainsKey("Plan"),"The plan's own.");
+		}
+
+		///<summary>A family that joins a super family has one audit entry for its new coverage, which the operation that made it wrote.</summary>
+		[TestMethod]
+		public void PlanSave_CoverageLoggedAlready_SaysSo_ForNewCoverageAlone() {
+			InsPlanEditRequest request=MakeEdit();
+			request.IsNewPatPlan=true;
+			Assert.IsFalse(SaveAndTakeBody(request).ContainsKey("CoverageLogged"));
+			request=MakeEdit();
+			request.IsNewPatPlan=true;
+			request.IsCoverageLogged=true;
+			Assert.IsTrue((bool)SaveAndTakeBody(request)["CoverageLogged"]!);
+			request=MakeEdit();
+			request.IsCoverageLogged=true;
+			Assert.IsFalse(SaveAndTakeBody(request).ContainsKey("CoverageLogged"));
+		}
+
 		[TestMethod]
 		public void PlanSave_WithoutTheRightToEditThePlan_SendsNothingOfIt() {
 			InsPlanEditRequest request=MakeEdit();
@@ -266,5 +294,21 @@ namespace OpenPmsApi.Tests {
 			InsuranceKit.AssertSays("A claim was made with this insurance.",ex);
 		}
 		#endregion Edit Insurance Plan
+
+		///<summary>Staff read the program's own refusals, which name what is in the way: the program checks before it sends anything.</summary>
+		[TestMethod]
+		public void ProgramsOwnChecks_ComeBeforeTheRequest() {
+			InsuranceCalls.IsCheckFirstSkipped=false;
+			foreach((string what,Action action) in new (string,Action)[] { ("carrier",() => Carriers.Delete(InsuranceKit.Filled(new Carrier { CarrierNum=3 }))),
+				("fee",() => Fees.Insert(new Fee { FeeSched=4,CodeNum=1,Amount=10 })),("subscription",() => InsSubs.DeleteAndUpdateAppts(7)),
+				("plan",() => InsPlans.DeleteAndUpdateAppts(InsuranceKit.Filled(new InsPlan { PlanNum=5 }))),("subscribers",() => InsSubs.MoveSubscribers(5,6)) })
+			{
+				InsuranceKit.AssertTouchesTheDatabase(action,what);
+				Assert.AreEqual(0,_kit.TakeRequests().Count,what+": sent before it was checked.");
+			}
+			ApplicationException ex=Assert.Throws<ApplicationException>(() => CovSpans.Insert(new CovSpan { CovCatNum=2,FromCode="D2",ToCode="D1" }));
+			StringAssert.StartsWith(ex.Message,"From Code must be less than To Code.");
+			_kit.AssertRequests();
+		}
 	}
 }

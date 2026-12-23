@@ -173,6 +173,17 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 		#endregion Values
 
 		#region Refusals
+		///<summary>Tests only: there is no database to check in.</summary>
+		public static bool IsCheckFirstSkipped { get; set; }
+
+		///<summary>What the program checks before such a save, in its own words, before anything is sent: staff read what they always read. The API checks the same again,
+		///and its words are only read when something changed in between. actionCheck reads, and throws ApplicationException.</summary>
+		public static void CheckFirst(Action actionCheck) {
+			if(!IsCheckFirstSkipped) {
+				actionCheck();
+			}
+		}
+
 		///<summary>Runs a save whose callers know a refusal as an ApplicationException (a delete, a move, a combine). Its message has no name in it (a crash report
 		///and the logs write it); what staff read is GetUserText of it. The API away, or no permission, is a refusal too.</summary>
 		public static T Refusing<T>(Func<T> funcSave) {

@@ -682,11 +682,11 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),listFeesNew,listFeesDb,doCheckFeeSchedGroups);
 			}
+			//Two rows with the same key and start date are not allowed, but legacy duplicates that this sync leaves untouched don't block it.
+			ValidateNoDuplicateDatesForSync(listFeesNew,listFeesDb);
 			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
 				return FeeCalls.SaveList(listFeesNew,listFeesDb);//the group's other clinics too
 			}
-			//Two rows with the same key and start date are not allowed, but legacy duplicates that this sync leaves untouched don't block it.
-			ValidateNoDuplicateDatesForSync(listFeesNew,listFeesDb);
 			if(PrefC.GetBool(PrefName.ShowFeeSchedGroups) && doCheckFeeSchedGroups) {
 				FeeSchedGroups.SyncGroupFees(listFeesNew,listFeesDb);
 			}
@@ -816,18 +816,23 @@ namespace OpenPmsDentalBusiness{
 				return fee.FeeNum;
 			}
 			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				InsuranceCalls.CheckFirst(() => ThrowIfDuplicateInDb(fee));
 				return InsuranceCalls.Refusing(() => InsuranceCalls.Rows<Fee>().Insert(fee));
 			}
-			//Two rows with the same key and start date are not allowed.
-			if(IsDuplicateInDb(fee)) {
-				throw new ApplicationException(GetDuplicateMessage(fee));
-			}
+			ThrowIfDuplicateInDb(fee);
 			//Security.CurUser.UserNum gets set on MT by the DtoProcessor so it matches the user from the client WS.
 			fee.SecUserNumEntry=Security.CurUser.UserNum;
 			if(PrefC.GetBool(PrefName.ShowFeeSchedGroups) && doCheckFeeSchedGroups) {
 				FeeSchedGroups.UpsertGroupFees(new List<Fee>() { fee });
 			}
 			return Crud.FeeCrud.Insert(fee);
+		}
+
+		///<summary>Two rows with the same key and start date are not allowed.</summary>
+		private static void ThrowIfDuplicateInDb(Fee fee) {
+			if(IsDuplicateInDb(fee)) {
+				throw new ApplicationException(GetDuplicateMessage(fee));
+			}
 		}
 
 		///<summary>True if another row with the fee's schedule, code, clinic, provider and start date is in the database.</summary>

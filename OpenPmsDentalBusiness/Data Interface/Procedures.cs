@@ -3025,6 +3025,10 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetLong(MethodBase.GetCurrentMethod(),listFeesHQ,clinicNumGlobal,progressText);
 			}
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				int batches=GetProcNumMaxForGroups(ROWS_BATCH_MAX_SIZE,new List<ProcStat>() { ProcStat.TP,ProcStat.TPi },clinicNumGlobal).Count;//sets _totCount, for the progress window
+				return batches==0 || _totCount==0 ? 0 : FeeTools.UpdateFeesOfClinic(clinicNumGlobal,progressText,batches,_totCount);
+			}
 			//There are three parts to this:
 			//1. Spawn multiple threads to queue up DataTables, each with 10,000 procedures.
 			//2. In the main thread, process the DataTables and calculate new fees.

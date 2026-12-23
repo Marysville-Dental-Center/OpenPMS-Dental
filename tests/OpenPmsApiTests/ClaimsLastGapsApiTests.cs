@@ -108,6 +108,7 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(6L,(long)body["InsSubNum"]!);
 			Assert.AreEqual("2026-03-04",(string)body["ProcDate"]!);
 			Assert.AreEqual(120.25m,(decimal)body["InsPayAmt"]!);
+			Assert.IsFalse(body.ContainsKey("InsEditLog"),"A field an installed server may not know.");
 			Assert.AreEqual(50m,(decimal)body["DedApplied"]!);
 		}
 
@@ -131,6 +132,26 @@ namespace OpenPmsApi.Tests {
 			Assert.IsTrue(B.ClaimsLeftoversRouted.DeleteInsAdjustment(new B.ClaimProc { ClaimProcNum=31,Status=B.ClaimProcStatus.Adjustment },out string errorText),
 				errorText);
 			Assert.AreEqual("?Context=InsuranceAdjustment",Fake.Calls.Last().Query);
+		}
+
+		///<summary>MA-ROUTE-INS: the edit log of the coverage is insurance setup's: until that area is on, the API is not asked for it and the program writes it (the three
+		///tests above, whose calls are those of an installed program); on, the API is asked with each of the three saves.</summary>
+		[TestMethod]
+		public void InsAdjustment_TheEditLogIsAskedFor_OnlyOnceInsuranceSetupIsOn() {
+			Assert.IsFalse(B.ClaimsLeftoversRouted.IsInsAdjustmentLogged());
+			ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.Claims || x==ApiArea.InsuranceSetup;
+			Assert.IsTrue(B.ClaimsLeftoversRouted.IsInsAdjustmentLogged());
+			Fake.AnswerJson("createInsuranceAdjustment",new ClaimProc { ClaimProcNum=701 });
+			Fake.AnswerJson("getClaimProc",new ClaimProc { ClaimProcNum=701 },"\"4\"");
+			Fake.AnswerJson("updateClaimProc",new ClaimProc { ClaimProcNum=701 });
+			AnswerNoContent("deleteClaimProc");
+			B.ClaimProc claimProc=new B.ClaimProc { PatNum=12,PlanNum=5,InsSubNum=6,InsPayAmt=10,Status=B.ClaimProcStatus.Adjustment };
+			Assert.IsTrue(B.ClaimsLeftoversRouted.SaveInsAdjustment(claimProc,true,out string errorText),errorText);
+			Assert.IsTrue((bool)Fake.Calls.Last().BodyJson!["InsEditLog"]!);
+			Assert.IsTrue(B.ClaimsLeftoversRouted.SaveInsAdjustment(claimProc,false,out errorText),errorText);
+			Assert.AreEqual("?InsEditLog=true",Fake.Calls.Last().Query,"No context: the operation refuses it with one.");
+			Assert.IsTrue(B.ClaimsLeftoversRouted.DeleteInsAdjustment(claimProc,out errorText),errorText);
+			Assert.AreEqual("?Context=InsuranceAdjustment&InsEditLog=true",Fake.Calls.Last().Query);
 		}
 		#endregion Insurance adjustments (G28)
 

@@ -490,7 +490,8 @@ namespace OpenPmsDental {
 		private bool SaveFeesRouted(string messageNotSaved) {
 			string refusal="";
 			try {
-				Fees.SynchList(_listFees,_listFeesDb);
+				Fees.ValidateNoDuplicateDatesForSync(_listFees,_listFeesDb);
+				FeeCalls.SaveList(_listFees,_listFeesDb,_listFeesForLogs);
 				_listSecurityLogs.Clear();//The API wrote them.
 				_listFeesForLogs.Clear();
 			}

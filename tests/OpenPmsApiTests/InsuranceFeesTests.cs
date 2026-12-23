@@ -50,6 +50,16 @@ namespace OpenPmsApi.Tests {
 			Assert.IsNull(_kit.Get<Fee>(fee.FeeNum));
 		}
 
+		///<summary>Edit Fee opened from Edit Claim Procedure: its two audit entries, and no fee is stored for a code without one.</summary>
+		[TestMethod]
+		public void FeeWindowOpened_IsLogged_AndStoresNoFee() {
+			_kit.Serve(ApiOperations.LogFeeWindowOpened,"{\"FeeNum\":0}");
+			FeeCalls.LogWindowOpened(2,4,0,3);
+			Assert.AreEqual("{\"CodeNum\":2,\"FeeSched\":4,\"ProvNum\":3}",InsuranceKit.Sorted(_kit.GetBody()));
+			_kit.AssertRequests("POST /fees/WindowOpened");
+			CollectionAssert.Contains(ApiRouting.GetOperationIds(ApiArea.InsuranceSetup).ToList(),"logFeeWindowOpened");
+		}
+
 		///<summary>The fees typed in the Procedure Codes window: new, changed and deleted in one request, all or none.</summary>
 		[TestMethod]
 		public void FeesOfTheGrid_GoInOneRequest_AndANewOneGetsItsKey() {
@@ -66,6 +76,25 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(71,listFeesNew[2].FeeNum);
 			Assert.IsFalse(Fees.SynchList(listFeesDb.Select(x => x.Copy()).ToList(),listFeesDb),"Nothing changed.");
 			_kit.AssertRequests();
+		}
+
+		///<summary>With a fee schedule group the window changes the group's other clinics' rows along with the fee typed. The API does that itself and logs each fee it is sent,
+		///so only the ones typed go, in the order they were typed: the audit trail has the entries it always had.</summary>
+		[TestMethod]
+		public void FeesOfTheGrid_WithAGroup_OnlyTheTypedOnesGo_InTheirOrder() {
+			List<JsonObject> listBodies=_kit.Serve(ApiOperations.SaveFees,"{\"Deleted\":1,\"FeeNums\":[71,21,null],\"Inserted\":1,\"Updated\":1}");
+			Fee MakeOfClinic(long feeNum,long codeNum,double amount,long clinicNum) {
+				Fee fee=MakeFee(feeNum,codeNum,amount);
+				fee.ClinicNum=clinicNum;
+				return fee;
+			}
+			List<Fee> listFeesDb=new List<Fee> { MakeOfClinic(21,2,20,1),MakeOfClinic(22,2,20,2),MakeOfClinic(23,3,30,1),MakeOfClinic(24,3,30,2) };
+			List<Fee> listFeesNew=new List<Fee> { MakeOfClinic(21,2,25,1),MakeOfClinic(22,2,25,2),MakeOfClinic(0,4,40,1),MakeOfClinic(0,4,40,2) };
+			Assert.IsTrue(FeeCalls.SaveList(listFeesNew,listFeesDb,new List<Fee> { listFeesNew[2],listFeesNew[0],listFeesDb[2] }));
+			JsonArray fees=listBodies.Single()["Fees"]!.AsArray();
+			Assert.AreEqual(3,fees.Count,"Not the second clinic's.");
+			Assert.AreEqual((40d,25d,23L),(fees[0]!["Amount"]!.GetValue<double>(),fees[1]!["Amount"]!.GetValue<double>(),fees[2]!["FeeNum"]!.GetValue<long>()));
+			Assert.IsFalse(FeeCalls.SaveList(listFeesNew,listFeesNew.Select(x => x.Copy()).ToList(),new List<Fee> { listFeesNew[0] }),"Typed and changed back.");
 		}
 
 		[TestMethod]
@@ -166,11 +195,11 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void Tool_AsksWhatTheApiAsks_AndNoStartsNothing() {
 			_kit.Serve(ApiOperations.StartFeeToolRun,MakeRun("Done"));
-			_kit.Lists.RefusalNext=InsuranceKit.Question(FeeTools.CodeResume,"A run was stopped. Go on with it?");
+			_kit.Lists.RefusalNext=InsuranceKit.Question(FeeTools.CodeOnlyOverrides,"Only one fee is the clinic's own. Go on?");
 			Assert.ThrowsExactly<ApiConfirmDeclinedException>(() => FeeTools.Start(new FeeToolRunStart { Kind=FeeTools.UpdateFees },null,x => null));
-			_kit.Lists.RefusalNext=InsuranceKit.Question(FeeTools.CodeResume,"A run was stopped. Go on with it?");
+			_kit.Lists.RefusalNext=InsuranceKit.Question(FeeTools.CodeOnlyOverrides,"Only one fee is the clinic's own. Go on?");
 			FeeTools.Start(new FeeToolRunStart { Kind=FeeTools.UpdateFees },null,x => "No");
-			Assert.AreEqual("{\"resume\":\"No\"}",JsonNode.Parse(_kit.GetBody())!["Answers"]!.ToJsonString());
+			Assert.AreEqual("{\""+FeeTools.CodeOnlyOverrides+"\":\"No\"}",JsonNode.Parse(_kit.GetBody())!["Answers"]!.ToJsonString());
 			//A failed run without a window
 			_kit.Serve(ApiOperations.StartFeeToolRun,MakeRun("Failed",message:"The practice's database did not answer."));
 			ApplicationException ex=Assert.Throws<ApplicationException>(() => FeeTools.Run(new FeeToolRunStart { Kind=FeeTools.Copy }));
@@ -183,6 +212,44 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(2,listLines.Count,"A line without a code is no fee.");
 			Assert.AreEqual(("D0120",(decimal?)55.5m),(listLines[0].ProcCode,listLines[0].Amount));
 			Assert.AreEqual(("D0140",(decimal?)null),(listLines[1].ProcCode,listLines[1].Amount));
+			listLines=FeeTools.ToLines(new[] { "D0120\t55.50","D0120\t60","D0140\t5" },new DateTime(2026,1,1));
+			Assert.AreEqual("D0120 55.5, D0140 5",string.Join(", ",listLines.Select(x => x.ProcCode+" "+x.Amount!.Value.ToString("0.##",System.Globalization.CultureInfo.InvariantCulture))),
+				"The first of a code and date counts, also when a long file goes in several runs.");
+		}
+
+		///<summary>Global Update Fees: the progress window says what it always said, and the run is the clinic's.</summary>
+		[TestMethod]
+		public void UpdateFees_OfAClinic_ReportsInTheToolsOwnWords() {
+			List<JsonObject> listBodies=_kit.Serve(ApiOperations.StartFeeToolRun,MakeRun("Running"));
+			_kit.Lists.Documents["/fees/ToolRuns/91"]=JsonNode.Parse(MakeRun("Done").Replace("\"Procedures\":0","\"Procedures\":7"))!.AsObject();
+			List<string> listShown=new List<string>();
+			void Show(CodeBase.ODEventArgs e) => listShown.Add(e.Tag is CodeBase.ProgressBarHelper helper ? helper.LabelTop+"|"+helper.LabelValue+"|"+helper.PercentValue : "");
+			CodeBase.ODEvent.Fired+=Show;
+			try {
+				Assert.AreEqual(7L,FeeTools.UpdateFeesOfClinic(3,"NORTH",3,25000));
+			}
+			finally {
+				CodeBase.ODEvent.Fired-=Show;
+			}
+			Assert.AreEqual("{\"ClinicNums\":[3],\"Kind\":\"UpdateFees\"}",InsuranceKit.Sorted(listBodies.Single()));
+			CollectionAssert.AreEqual(new[] { "|Getting table of fees to update...|","Batch 2/3|NORTH|50%","Batch 3/3|NORTH|100%","|Procedure fees processed NORTH 25000/25000|",
+				"|Updating fees...|","|Fees Updated Successfully|" },listShown);
+		}
+
+		///<summary>One run a clinic, in the window with Pause that the tool always had: a pause stops the run between two patients, and nothing was finished.</summary>
+		[TestMethod]
+		public void Writeoffs_AreRunClinicByClinic_AndAPauseStopsTheRun() {
+			List<JsonObject> listBodies=_kit.Serve(ApiOperations.StartFeeToolRun,MakeRun("Running"));
+			_kit.Lists.Documents["/fees/ToolRuns/91"]=JsonNode.Parse(MakeRun("Done"))!.AsObject();
+			List<int> listPercents=new List<int>();
+			Assert.AreEqual(0L,FeeTools.UpdateWriteoffsOfClinic(3,listPercents.Add,() => false));
+			Assert.AreEqual("{\"ClinicNums\":[3],\"Kind\":\"UpdateWriteoffs\"}",InsuranceKit.Sorted(listBodies.Single()));
+			CollectionAssert.AreEqual(new[] { 50 },listPercents);
+			_kit.Serve(ApiOperations.CancelFeeToolRun,MakeRun("Cancelled"));
+			Assert.IsNull(FeeTools.UpdateWriteoffsOfClinic(3,listPercents.Add,() => true));
+			_kit.Serve(ApiOperations.StartFeeToolRun,MakeRun("Failed",message:"The practice's database did not answer."));
+			StringAssert.Contains(InsuranceCalls.GetUserText(Assert.Throws<ApplicationException>(() => FeeTools.UpdateWriteoffsOfClinic(3,listPercents.Add,() => false))),
+				"The practice's database did not answer.");
 		}
 		#endregion The fee tools
 	}

@@ -30,12 +30,17 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 		public List<SubstitutionLink>? ListSubstitutionLinksOriginal;
 		///<summary>The carrier typed that does not exist yet; null when the plan's CarrierNum says which.</summary>
 		public Carrier? CarrierTyped;
+		///<summary>With CarrierTyped: the carrier that was shown before it was typed over, the plan's or one picked. The new one takes what the window does not show from
+		///it.</summary>
+		public long CarrierNumShown;
 		public string EmployerName="";
 		///<summary>The two "last verified" dates (none is DateTime.MinValue); null when the user did not change them.</summary>
 		public DateTime? DateBenefitsVerified;
 		public DateTime? DateEligibilityVerified;
 		public bool IsNewPlan;
 		public bool IsNewPatPlan;
+		///<summary>With IsNewPatPlan: the audit trail has the coverage already (one entry for a family whose super family's insurance was added).</summary>
+		public bool IsCoverageLogged;
 		public bool IsForAll;
 		///<summary>Insurance history was entered in the window, on the plan it opened on.</summary>
 		public bool HasInsHist;
@@ -126,6 +131,7 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 			JsonObject jsonObjectBody=new JsonObject { [nameof(SaveInsPlanEditRequest.PlanNum)]=request.Plan.PlanNum,
 				[nameof(SaveInsPlanEditRequest.PatPlanNum)]=SetupListsApi.Key(request.PatPlan?.PatPlanNum??0) };
 			foreach((string name,bool isSet) in new[] { (nameof(SaveInsPlanEditRequest.IsNewPlan),request.IsNewPlan),(nameof(SaveInsPlanEditRequest.IsNewPatPlan),request.IsNewPatPlan),
+				(nameof(SaveInsPlanEditRequest.CoverageLogged),request.IsNewPatPlan && request.IsCoverageLogged),
 				(nameof(SaveInsPlanEditRequest.ForAll),request.IsForAll),(nameof(SaveInsPlanEditRequest.HasInsHist),request.HasInsHist) })
 			{
 				if(isSet) {
@@ -173,7 +179,7 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 			insPlan.SecDateEntry=request.PlanOriginal.SecDateEntry;
 			insPlan.SecDateTEdit=request.PlanOriginal.SecDateTEdit;
 			if(request.CarrierTyped!=null) {
-				insPlan.CarrierNum=request.PlanOriginal.CarrierNum;
+				insPlan.CarrierNum=request.CarrierNumShown==0 ? request.PlanOriginal.CarrierNum : request.CarrierNumShown;
 				jsonObjectBody[nameof(SaveInsPlanEditRequest.Carrier)]=InsuranceCalls.ToBody(CarrierCalls.ToDetails(request.CarrierTyped));
 			}
 			List<ApiRowField> listChanged=PatientCalls.GetChanged(apiRowTable,insPlan,request.PlanOriginal);

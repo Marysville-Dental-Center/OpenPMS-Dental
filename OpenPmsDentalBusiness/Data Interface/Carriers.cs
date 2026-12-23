@@ -202,10 +202,6 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),carrier,carrierOld,userNum);
 				return;
 			}
-			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
-				InsuranceCalls.Refusing(() => InsuranceCalls.Rows<Carrier>().Update(carrier,carrierOld));
-				return;
-			}
 			string command;
 			DataTable table;
 			if(CultureInfo.CurrentCulture.Name.EndsWith("CA")) {//Canadian. en-CA or fr-CA
@@ -231,6 +227,10 @@ namespace OpenPmsDentalBusiness{
 					}
 				}
 			}
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				InsuranceCalls.Refusing(() => InsuranceCalls.Rows<Carrier>().Update(carrier,carrierOld));
+				return;
+			}
 			Crud.CarrierCrud.Update(carrier,carrierOld);
 			InsEditLogs.MakeLogEntry(carrier,carrierOld,InsEditLogType.Carrier,userNum);
 		}
@@ -240,9 +240,6 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				carrier.CarrierNum=Meth.GetLong(MethodBase.GetCurrentMethod(),carrier,carrierOld,useExistingPriKey);
 				return carrier.CarrierNum;
-			}
-			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
-				return InsuranceCalls.Refusing(() => InsuranceCalls.Rows<Carrier>().Insert(carrier));
 			}
 			//Security.CurUser.UserNum gets set on MT by the DtoProcessor so it matches the user from the client WS.
 			carrier.SecUserNumEntry=Security.CurUser.UserNum;
@@ -256,6 +253,9 @@ namespace OpenPmsDentalBusiness{
 						throw new ApplicationException(Lans.g("Carriers","Carrier Identification Number must be exactly 6 numbers."));
 					}
 				}
+			}
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				return InsuranceCalls.Refusing(() => InsuranceCalls.Rows<Carrier>().Insert(carrier));
 			}
 			if(carrierOld==null) {
 				carrierOld=carrier.Copy();
@@ -278,9 +278,19 @@ namespace OpenPmsDentalBusiness{
 				return;
 			}
 			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				InsuranceCalls.CheckFirst(() => ThrowIfInUse(carrier));
 				InsuranceCalls.Refusing(() => InsuranceCalls.Delete<Carrier>(carrier.CarrierNum));
 				return;
 			}
+			ThrowIfInUse(carrier);
+			string command="DELETE from carrier WHERE CarrierNum = "+POut.Long(carrier.CarrierNum);
+			Db.NonQ(command);
+			//Security.CurUser.UserNum gets set on MT by the DtoProcessor so it matches the user from the client WS.
+			InsEditLogs.MakeLogEntry(null,carrier,InsEditLogType.Carrier,Security.CurUser.UserNum);
+		}
+
+		///<summary>The two refusals of Delete.</summary>
+		private static void ThrowIfInUse(Carrier carrier) {
 			//look for dependencies in insplan table.
 			string command="SELECT insplan.PlanNum,CONCAT(CONCAT(LName,', '),FName) FROM insplan "
 				+"LEFT JOIN inssub ON insplan.PlanNum=inssub.PlanNum "
@@ -313,10 +323,6 @@ namespace OpenPmsDentalBusiness{
 				}
 				throw new ApplicationException(Lans.g("Carriers","Not allowed to delete carrier because it is in use in the etrans table.  Dates of claim sent history include ")+strInUse);
 			}
-			command="DELETE from carrier WHERE CarrierNum = "+POut.Long(carrier.CarrierNum);
-			Db.NonQ(command);
-			//Security.CurUser.UserNum gets set on MT by the DtoProcessor so it matches the user from the client WS.
-			InsEditLogs.MakeLogEntry(null,carrier,InsEditLogType.Carrier,Security.CurUser.UserNum);
 		}
 
 		///<summary>Returns a list of insplans that are dependent on the Cur carrier. Used to display in carrier edit.</summary>

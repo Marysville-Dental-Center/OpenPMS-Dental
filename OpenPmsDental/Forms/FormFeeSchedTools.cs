@@ -750,10 +750,6 @@ namespace OpenPmsDental {
 				+"estimate.  It might take a few minutes.  Continue?")) {
 				return;
 			}
-			if(InsuranceCalls.IsOn()) {//MA-ROUTE-INS
-				UpdateFeesRouted();
-				return;
-			}
 			ProgressBarHelper progressBarHelper=new ProgressBarHelper("Fee Schedule Update Progress",progressBarEventType:ProgBarEventType.Header);
 			ODProgressExtended progressExtended=new ODProgressExtended(this,tag:progressBarHelper,cancelButtonText:Lan.g(this,"Close"));
 			Cursor=Cursors.WaitCursor;
@@ -789,7 +785,7 @@ namespace OpenPmsDental {
 					catch(ApplicationException ex) {
 						Cursor=Cursors.Default;
 						progressExtended.Close();
-						MessageBox.Show(ex.Message);
+						MessageBox.Show(InsuranceCalls.GetUserText(ex));
 						return;	
 					}
 					if(progressExtended.IsPaused) {
@@ -811,7 +807,7 @@ namespace OpenPmsDental {
 				catch(ApplicationException ex) {
 					Cursor=Cursors.Default;
 					progressExtended.Close();
-					MessageBox.Show(ex.Message);
+					MessageBox.Show(InsuranceCalls.GetUserText(ex));
 					return;	
 				}
 			}
@@ -831,10 +827,6 @@ namespace OpenPmsDental {
 				+"be run if you have updated fee schedules and want to run reports on write-off estimates for patients that have not been viewed."
 				+"\r\n\r\nThis could take a very long time.  Continue?"))
 			{
-				return;
-			}
-			if(InsuranceCalls.IsOn()) {//MA-ROUTE-INS
-				UpdateWriteoffsRouted();
 				return;
 			}
 			List<long> listWriteoffClinics=comboGlobalUpdateClinics.ListClinicNumsSelected;
@@ -886,7 +878,7 @@ namespace OpenPmsDental {
 			catch(ApplicationException ex) {
 				Cursor=Cursors.Default;
 				progressExtended.Close();
-				MessageBox.Show(ex.Message);
+				MessageBox.Show(InsuranceCalls.GetUserText(ex));
 			}
 			finally {
 				if(progressExtended.IsCanceled) {

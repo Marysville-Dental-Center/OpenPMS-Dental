@@ -56,7 +56,11 @@ namespace OpenPmsApi.Tests {
 			listBodies=_kit.Serve(ApiOperations.DropDiscountPlanSub);
 			DiscountPlanSubs.DropForInsurance(discountPlanSub);
 			_kit.AssertRequests("POST /discountplansubs/71/Drop");
-			Assert.AreEqual("{\"SaveNote\":true}",listBodies.Single().ToJsonString());
+			Assert.AreEqual("{\"SaveNote\":true}",listBodies.Single().ToJsonString(),"The note as it is stored.");
+			DiscountPlanCalls.DropSub(71,isNoteKept:true,"Typed, not saved.");
+			Assert.AreEqual("{\"SaveNote\":true,\"SubNote\":\"Typed, not saved.\"}",InsuranceKit.Sorted(listBodies[1]));
+			DiscountPlanCalls.DropSub(71,isNoteKept:false,"Not to keep.");
+			Assert.AreEqual("{\"SaveNote\":false}",listBodies[2].ToJsonString());
 			_kit.Lists.RefusalNext=new FakeSetupListsApi.Refusal(404,"not_found","No such item.");
 			DiscountPlanSubs.DropForInsurance(discountPlanSub);//adding insurance dropped it
 			_kit.Lists.RefusalNext=InsuranceKit.Refused(403,"forbidden","");
@@ -75,8 +79,8 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(1,listBodies.Count,"Nothing to assign.");
 			_kit.TakeRequests();
 			_kit.Serve(ApiOperations.VerifyInsVerify,"{}");
-			VerifyCalls.Verify(insVerify);
-			Assert.AreEqual("{\"AptNum\":600}",_kit.GetBody());
+			VerifyCalls.Verify(insVerify,appointmentScheduledDays:7,patientEnrollmentDays:30,benefitEligibilityDays:0);
+			Assert.AreEqual("{\"AppointmentScheduledDays\":7,\"AptNum\":600,\"BenefitEligibilityDays\":0,\"PatientEnrollmentDays\":30}",InsuranceKit.Sorted(_kit.GetBody()));
 			_kit.AssertRequests("POST /insverifies/51/Verify");
 			_kit.Serve(ApiOperations.ClearExpiredInsVerifies,"{\"Count\":0}");
 			InsVerifies.CleanupInsVerifyRows(DateTime.Today,DateTime.Today,DateTime.Today);

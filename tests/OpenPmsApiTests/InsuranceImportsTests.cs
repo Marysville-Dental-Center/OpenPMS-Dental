@@ -58,6 +58,21 @@ namespace OpenPmsApi.Tests {
 			ApplicationException ex=Assert.Throws<ApplicationException>(() => InsPendings.Convert(new InsPending { InsPendingNum=41 },3,0,2));
 			InsuranceKit.AssertSays("The patient has this insurance already.",ex);
 		}
+
+		[TestMethod]
+		public void PendingInsurance_ItsNotesNameThePatient_AsTheProgramsOwn() {
+			List<string> listNotes=ImportCalls.NamePatients(new List<string> { "patient #12: already had this insurance; pending row removed.","patient #13: already had this insurance.",
+				"A note about patient #12." },x => x==12 ? "Alex Sampleton" : "");
+			CollectionAssert.AreEqual(new[] { "Alex Sampleton: already had this insurance; pending row removed.","patient #13: already had this insurance.","A note about patient #12." },listNotes);
+		}
+
+		[TestMethod]
+		public void PendingInsurance_IsCheckedInTheProgramsWords_BeforeAnythingIsSent() {
+			InsuranceCalls.IsCheckFirstSkipped=false;
+			ApplicationException ex=Assert.Throws<ApplicationException>(() => InsPendings.Convert(new InsPending { InsPendingNum=41 },3,0,2));
+			Assert.AreEqual("A patient is required.",ex.Message);
+			_kit.AssertRequests();
+		}
 		#endregion Pending insurance
 
 		#region 834

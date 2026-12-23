@@ -76,11 +76,11 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),covSpan);
 				return;
 			}
+			Validate(covSpan);
 			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
 				InsuranceCalls.Refusing(() => InsuranceCalls.Rows<CovSpan>().Update(covSpan));
 				return;
 			}
-			Validate(covSpan);
 			Crud.CovSpanCrud.Update(covSpan);
 			return;
 		}
@@ -91,10 +91,10 @@ namespace OpenPmsDentalBusiness{
 				covSpan.CovSpanNum=Meth.GetLong(MethodBase.GetCurrentMethod(),covSpan);
 				return covSpan.CovSpanNum;
 			}
+			Validate(covSpan);
 			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
 				return InsuranceCalls.Refusing(() => InsuranceCalls.Rows<CovSpan>().Insert(covSpan));
 			}
-			Validate(covSpan);
 			return Crud.CovSpanCrud.Insert(covSpan);
 		}
 

@@ -37,7 +37,8 @@ namespace OpenPmsDental{
 			if(!MsgBox.Show("All",MsgBoxButtons.OKCancel,"Delete?")) {
 				return;
 			}
-			//CLAIMS-MOVE-10 (E3): with the claims area served, the row through deleteClaimProc; the insurance edit log stays the program's.
+			//CLAIMS-MOVE-10 (E3): with the claims area served, the row through deleteClaimProc. MA-ROUTE-INS: the API writes the insurance edit
+			//log with it once insurance setup is on, else the program.
 			bool isServed=OpenPmsDentalBusiness.Api.ApiClaims.IsClaimsAreaServed();
 			if(isServed && !ClaimsLeftoversRouted.DeleteInsAdjustment(_claimProcCur,out string errorText)) {
 				MessageBox.Show(this,errorText);
@@ -46,7 +47,9 @@ namespace OpenPmsDental{
 			if(!isServed) {
 				ClaimProcs.Delete(_claimProcCur);
 			}
-			InsEditPatLogs.MakeLogEntry(null,_claimProcCur,InsEditPatLogType.Adjustment);
+			if(!isServed || !ClaimsLeftoversRouted.IsInsAdjustmentLogged()) {
+				InsEditPatLogs.MakeLogEntry(null,_claimProcCur,InsEditPatLogType.Adjustment);
+			}
 			DialogResult=DialogResult.OK;
 		}
 
@@ -62,7 +65,7 @@ namespace OpenPmsDental{
 			_claimProcCur.InsPayAmt=PIn.Double(textInsUsed.Text);
 			_claimProcCur.DedApplied=PIn.Double(textDedUsed.Text);
 			//CLAIMS-MOVE-11 (G28): with the claims area served, the row through createInsuranceAdjustment (Add) or updateClaimProc (its three values);
-			//a refusal is shown in the API's words and the window stays open. The insurance edit log stays the program's.
+			//a refusal is shown in the API's words and the window stays open. The insurance edit log as for Delete.
 			bool isServed=OpenPmsDentalBusiness.Api.ApiClaims.IsClaimsAreaServed();
 			if(isServed && !ClaimsLeftoversRouted.SaveInsAdjustment(_claimProcCur,IsNew,out string errorText)) {
 				MessageBox.Show(this,errorText);
@@ -72,14 +75,18 @@ namespace OpenPmsDental{
 				if(!isServed) {
 					ClaimProcs.Insert(_claimProcCur);
 				}
-				InsEditPatLogs.MakeLogEntry(_claimProcCur,null,InsEditPatLogType.Adjustment);
+				if(!isServed || !ClaimsLeftoversRouted.IsInsAdjustmentLogged()) {
+					InsEditPatLogs.MakeLogEntry(_claimProcCur,null,InsEditPatLogType.Adjustment);
+				}
 				DialogResult=DialogResult.OK;
 				return;
 			}
 			if(!isServed) {
 				ClaimProcs.Update(_claimProcCur);
 			}
-			InsEditPatLogs.MakeLogEntry(_claimProcCur,_claimProcOld,InsEditPatLogType.Adjustment);
+			if(!isServed || !ClaimsLeftoversRouted.IsInsAdjustmentLogged()) {
+				InsEditPatLogs.MakeLogEntry(_claimProcCur,_claimProcOld,InsEditPatLogType.Adjustment);
+			}
 			DialogResult=DialogResult.OK;
 		}
 

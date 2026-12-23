@@ -63,6 +63,7 @@ namespace OpenPmsDental {
 				using FormInsPlan formInsPlan=new FormInsPlan(insPlan,patPlan,insSub);
 				formInsPlan.IsNewPlan=false;
 				formInsPlan.IsNewPatPlan=true;
+				formInsPlan.IsCoverageLogged=true;
 				formInsPlan.ShowDialog();
 			}
 		}

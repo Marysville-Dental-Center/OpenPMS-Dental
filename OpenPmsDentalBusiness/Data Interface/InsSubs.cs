@@ -228,12 +228,7 @@ namespace OpenPmsDentalBusiness{
 				return;
 			}
 			InsuranceCalls.CheckDirect("InsSubs.Delete");
-			try {
-				ValidateNoKeys(insSubNum,true);
-			}
-			catch(ApplicationException ex) {
-				throw new ApplicationException(Lans.g("FormInsPlan","Not allowed to delete: ")+ex.Message);
-			}
+			ThrowIfInUse(insSubNum);
 			string command;
 			DataTable table;
 			//CLAIMS-MOVE-9 (G8): reassignClaimReferences (SubscriberDeleted), which checks ValidateNoKeys again. CLAIMS-MOVE-12 (F1): before the coverage
@@ -257,11 +252,23 @@ namespace OpenPmsDentalBusiness{
 			Crud.InsSubCrud.Delete(insSubNum);
 		}
 
+		///<summary>The refusals of Delete.</summary>
+		public static void ThrowIfInUse(long insSubNum) {
+			Meth.NoCheckMiddleTierRole();
+			try {
+				ValidateNoKeys(insSubNum,true);
+			}
+			catch(ApplicationException ex) {
+				throw new ApplicationException(Lans.g("FormInsPlan","Not allowed to delete: ")+ex.Message);
+			}
+		}
+
 		///<summary>Delete, then brings the plans of the appointments of every patient the subscription covered up to date. They are found first: once it is
 		///deleted nothing says whom it covered. Throws as Delete does.</summary>
 		public static void DeleteAndUpdateAppts(long insSubNum) {
 			Meth.NoCheckMiddleTierRole();
 			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				InsuranceCalls.CheckFirst(() => ThrowIfInUse(insSubNum));
 				CoverageCalls.DeleteSubscription(insSubNum);//the appointments too
 				return;
 			}
@@ -454,15 +461,8 @@ namespace OpenPmsDentalBusiness{
 			Db.NonQ(command);
 		}
 
-		///<summary>Returns the number of subscribers moved.</summary>
-		public static long MoveSubscribers(long insPlanNumFrom,long insPlanNumTo) {
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetLong(MethodBase.GetCurrentMethod(),insPlanNumFrom,insPlanNumTo);
-			}
-			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
-				return PlanTools.MoveSubscribers(insPlanNumFrom,insPlanNumTo);
-			}
-			List<InsSub> listInsSubsFrom=GetListForPlanNum(insPlanNumFrom);
+		///<summary>The refusal of MoveSubscribers: a patient of a subscriber moved has a claim for the plan dated today.</summary>
+		private static void ThrowIfClaimsToday(List<InsSub> listInsSubsFrom,long insPlanNumFrom) {
 			List<long> listBlockedPatNums=new List<long>();
 			//Perform the same validation as when the user manually drops insplans from FormInsPlan using the Drop button.
 			for(int i=0;i<listInsSubsFrom.Count;i++){
@@ -499,6 +499,19 @@ namespace OpenPmsDentalBusiness{
 				}
 				throw new ApplicationException(Lans.g("InsSubs","Before changing the subscribers on the insurance plan being moved from, please delete all of today's claims related to the insurance plan being moved from for the following patients")+":"+stringBuilder.ToString());
 			}
+		}
+
+		///<summary>Returns the number of subscribers moved.</summary>
+		public static long MoveSubscribers(long insPlanNumFrom,long insPlanNumTo) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetLong(MethodBase.GetCurrentMethod(),insPlanNumFrom,insPlanNumTo);
+			}
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				InsuranceCalls.CheckFirst(() => ThrowIfClaimsToday(GetListForPlanNum(insPlanNumFrom),insPlanNumFrom));
+				return PlanTools.MoveSubscribers(insPlanNumFrom,insPlanNumTo);
+			}
+			List<InsSub> listInsSubsFrom=GetListForPlanNum(insPlanNumFrom);
+			ThrowIfClaimsToday(listInsSubsFrom,insPlanNumFrom);
 			//This loop mimics some of the logic in PatPlans.Delete().
 			int insSubMovedCount=0;
 			for(int i=0;i<listInsSubsFrom.Count;i++){

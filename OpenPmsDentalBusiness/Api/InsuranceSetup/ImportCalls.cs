@@ -5,8 +5,10 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using OpenPmsDentalBusiness.Api.PatientsArea;
 using OpenPmsDentalBusiness.Api.Rows;
 using OpenPmsDentalBusiness.Api.SetupLists;
@@ -79,6 +81,15 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 				InsSubNum=SetupListsApi.GetLong(jsonObject["InsSubNum"]),IsCarrierCreated=(bool?)jsonObject["IsCarrierCreated"]??false,
 				IsPlanCreated=(bool?)jsonObject["IsPlanCreated"]??false,IsInsSubCreated=(bool?)jsonObject["IsInsSubCreated"]??false,ListPatPlanNums=ToKeys("PatPlanNums"),
 				ListPatNumsChanged=ToKeys("PatNumsChanged"),ListNotes=(jsonObject["Notes"] as JsonArray??new JsonArray()).Select(x => (string?)x??"").ToList() };
+		}
+
+		///<summary>The API's answers name a patient by number ("patient #12: ..."); staff read the name, as the program's own notes have it. funcGetName:
+		///Patients.GetNameFL.</summary>
+		public static List<string> NamePatients(List<string> listNotes,Func<long,string> funcGetName) {
+			return listNotes.Select(x => Regex.Replace(x,@"^patient #(\d{1,18})(?=:)",match => {
+				string name=funcGetName(long.Parse(match.Groups[1].Value,CultureInfo.InvariantCulture));
+				return string.IsNullOrEmpty(name) ? match.Value : name;
+			},RegexOptions.IgnoreCase|RegexOptions.CultureInvariant)).ToList();
 		}
 	}
 

@@ -339,7 +339,7 @@ namespace OpenPmsDental{
 					return;
 				}
 				_discountPlanSub=formDiscountPlanSubEdit.DiscountPlanSubCur;
-				if(_discountPlanSub==null) {
+				if(_discountPlanSub==null && !InsuranceCalls.IsOn()) {//MA-ROUTE-INS: else the API did, with the drop
 					TreatPlansL.TrySave(this,() => TreatPlans.UpdateTreatmentPlanType(_patient));
 				}
 				ModuleSelected(_patient.PatNum);
@@ -2635,7 +2635,9 @@ namespace OpenPmsDental{
 				_discountPlanSub=formDiscountPlanSubEdit.DiscountPlanSubCur;
 			}
 			//Update all active and inactive treatment plans regardless if the user added or dropped a discount plan.
-			TreatPlansL.TrySave(this,() => TreatPlans.UpdateTreatmentPlanType(_patient));
+			if(!InsuranceCalls.IsOn()) {//MA-ROUTE-INS: else the API did, with the save or the drop
+				TreatPlansL.TrySave(this,() => TreatPlans.UpdateTreatmentPlanType(_patient));
+			}
 			FillInsData();
 		}
 

@@ -716,13 +716,13 @@ namespace OpenPmsDental {
 				//SecurityLog is updated in FormFeeEdit.
 				formFeeEdit.IsNew=true;
 			}
-			DateTime datePrevious=fee.SecDateTEdit;
-			//Make an audit entry that the user manually launched the Fee Edit window from this location.
-			SecurityLogs.MakeLogEntry(EnumPermType.ProcFeeEdit,0,Lan.g(this,"Procedure")+": "+ProcedureCodes.GetStringProcCode(fee.CodeNum)
-				+", "+Lan.g(this,"Fee")+": "+fee.Amount.ToStringNetFx("c")+", "+Lan.g(this,"Fee Schedule")+": "+FeeScheds.GetDescription(fee.FeeSched)
-				+". "+Lan.g(this,"Manually launched Edit Fee window via Edit Claim Procedure window."),fee.CodeNum,DateTime.MinValue);
-			if(fee.FeeNum!=0) {
-				SecurityLogs.MakeLogEntry(EnumPermType.LogFeeEdit,0,Lan.g(this,"Fee Inserted"),fee.FeeNum,datePrevious);
+			if(InsuranceCalls.IsOn()) {//MA-ROUTE-INS: the two audit entries
+				if(!InsuranceL.TrySave(() => FeeCalls.LogWindowOpened(_procedure.CodeNum,feeSchedNum,_procedure.ClinicNum,_procedure.ProvNum))) {
+					return;
+				}
+			}
+			else {
+				LogFeeWindowOpened(fee);
 			}
 			formFeeEdit.FeeCur=fee;
 			formFeeEdit.ShowDialog();
@@ -731,6 +731,15 @@ namespace OpenPmsDental {
 				FillAllowed();
 				ComputeAmounts();//?
 			}
+		}
+
+		private void LogFeeWindowOpened(Fee fee) {
+			DateTime datePrevious=fee.SecDateTEdit;
+			//Make an audit entry that the user manually launched the Fee Edit window from this location.
+			SecurityLogs.MakeLogEntry(EnumPermType.ProcFeeEdit,0,Lan.g(this,"Procedure")+": "+ProcedureCodes.GetStringProcCode(fee.CodeNum)
+				+", "+Lan.g(this,"Fee")+": "+fee.Amount.ToStringNetFx("c")+", "+Lan.g(this,"Fee Schedule")+": "+FeeScheds.GetDescription(fee.FeeSched)
+				+". "+Lan.g(this,"Manually launched Edit Fee window via Edit Claim Procedure window."),fee.CodeNum,DateTime.MinValue);
+			SecurityLogs.MakeLogEntry(EnumPermType.LogFeeEdit,0,Lan.g(this,"Fee Inserted"),fee.FeeNum,datePrevious);
 		}
 
 		private void ComputeAmounts(){

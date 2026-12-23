@@ -315,11 +315,13 @@ namespace OpenPmsDentalBusiness {
 		public static InsPendingConvertResult Convert(InsPending insPending,long carrierNum,long planNum,int ordinal,List<InsPending> listInsPendingsAlso=null) {
 			Meth.NoCheckMiddleTierRole();
 			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				InsuranceCalls.CheckFirst(() => ThrowIfCannotConvert(insPending,carrierNum,planNum));
 				InsPendingConvertResult insPendingConvertResult=ImportCalls.ConvertPending(insPending.InsPendingNum,carrierNum,planNum,ordinal,
 					(listInsPendingsAlso??new List<InsPending>()).Select(x => x.InsPendingNum).ToList());
 				if(insPendingConvertResult.IsCarrierCreated) {
 					Carriers.RefreshCache();
 				}
+				insPendingConvertResult.ListNotes=ImportCalls.NamePatients(insPendingConvertResult.ListNotes,Patients.GetNameFL);
 				return insPendingConvertResult;
 			}
 			listInsPendingsAlso=listInsPendingsAlso??new List<InsPending>();
@@ -411,6 +413,35 @@ namespace OpenPmsDentalBusiness {
 				RecomputeForPatient(result.ListPatNumsChanged[i]);
 			}
 			return result;
+		}
+
+		///<summary>The refusals of Convert, all before anything is sent.</summary>
+		private static void ThrowIfCannotConvert(InsPending insPending,long carrierNum,long planNum) {
+			string error=Validate(insPending);
+			if(error!="") {
+				throw new ApplicationException(error);
+			}
+			if(GetOne(insPending.InsPendingNum)==null) {
+				throw new ApplicationException(Lans.g("InsPendings","This pending insurance was already converted or deleted by another user."));
+			}
+			if(carrierNum==0 && insPending.CarrierName.Trim()=="") {
+				throw new ApplicationException(Lans.g("InsPendings","A carrier name is required to create a carrier."));
+			}
+			if(carrierNum!=0) {
+				Carrier carrier=Carriers.GetCarrier(carrierNum);
+				if(carrier==null || carrier.CarrierNum==0) {
+					throw new ApplicationException(Lans.g("InsPendings","The selected carrier no longer exists."));
+				}
+			}
+			if(planNum!=0) {
+				InsPlan insPlan=InsPlans.GetPlan(planNum,null);
+				if(insPlan==null) {
+					throw new ApplicationException(Lans.g("InsPendings","The selected plan no longer exists."));
+				}
+				if(insPlan.CarrierNum!=carrierNum) {
+					throw new ApplicationException(Lans.g("InsPendings","The selected plan belongs to a different carrier."));
+				}
+			}
 		}
 
 		///<summary>Adds the patplan for one pending row on the subscription (unless the patient already has one on it) and deletes the pending row.</summary>

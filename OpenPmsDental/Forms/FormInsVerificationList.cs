@@ -538,19 +538,6 @@ namespace OpenPmsDental {
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Are you sure you want to verify the selected "+verifyType+"?")) {
 				return;
 			}
-			if(InsuranceCalls.IsOn()) {//MA-ROUTE-INS
-				InsuranceL.TrySave(() => {
-					if(planToVerifyEnum!=PlanToVerify.InsuranceBenefits) {
-						VerifyCalls.Verify(insVerifyGridObject.InsVerifyPat);
-					}
-					if(planToVerifyEnum!=PlanToVerify.PatientEligibility) {
-						VerifyCalls.Verify(insVerifyGridObject.InsVerifyPlan);
-					}
-				});
-				FillDisplayInfo(null);
-				FillControls();
-				return;
-			}
 			string appointmentScheduledDays=textAppointmentScheduledDaysStandard.Text;
 			string patientEnrollmentDays=textPatientEnrollmentDaysStandard.Text;
 			string insBenefitEligibilityDays=textInsBenefitEligibilityDaysStandard.Text;
@@ -558,6 +545,21 @@ namespace OpenPmsDental {
 				appointmentScheduledDays=textAppointmentScheduledDaysMedicaid.Text;
 				patientEnrollmentDays=textPatientEnrollmentDaysMedicaid.Text;
 				insBenefitEligibilityDays=textInsBenefitEligibilityDaysMedicaid.Text;
+			}
+			if(InsuranceCalls.IsOn()) {//MA-ROUTE-INS
+				InsuranceL.TrySave(() => {
+					if(planToVerifyEnum!=PlanToVerify.InsuranceBenefits) {
+						VerifyCalls.Verify(insVerifyGridObject.InsVerifyPat,appointmentScheduledDays:PIn.Int(appointmentScheduledDays),
+							patientEnrollmentDays:PIn.Int(patientEnrollmentDays),benefitEligibilityDays:PIn.Int(insBenefitEligibilityDays));
+					}
+					if(planToVerifyEnum!=PlanToVerify.PatientEligibility) {
+						VerifyCalls.Verify(insVerifyGridObject.InsVerifyPlan,appointmentScheduledDays:PIn.Int(appointmentScheduledDays),
+							patientEnrollmentDays:PIn.Int(patientEnrollmentDays),benefitEligibilityDays:PIn.Int(insBenefitEligibilityDays));
+					}
+				});
+				FillDisplayInfo(null);
+				FillControls();
+				return;
 			}
 			if(planToVerifyEnum==PlanToVerify.Both || planToVerifyEnum==PlanToVerify.PatientEligibility) {
 				insVerifyGridObject.InsVerifyPat=InsVerifies.SetTimeAvailableForVerify(insVerifyGridObject.InsVerifyPat,PlanToVerify.PatientEligibility,

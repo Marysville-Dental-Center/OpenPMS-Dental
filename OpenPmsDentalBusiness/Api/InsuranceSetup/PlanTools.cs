@@ -90,9 +90,10 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 		///ended.</summary>
 		public static T Follow<T>(T run,Func<T,string> funcGetState,Func<T,T> funcRead,Action<T>? actionProgress=null) where T:class {
 			int countFailures=0;
+			int countAsked=0;
 			while(funcGetState(run)==Running) {
 				actionProgress?.Invoke(run);
-				Thread.Sleep(Interval);
+				Thread.Sleep(countAsked++<5 ? Interval/5 : Interval);//most tools take less than a second, and staff wait for them
 				try {
 					run=funcRead(run);
 					countFailures=0;

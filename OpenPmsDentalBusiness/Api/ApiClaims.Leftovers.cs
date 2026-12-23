@@ -10,12 +10,13 @@ namespace OpenPmsDentalBusiness.Api {
 		#region Claim procedures, the close audit's writers
 		///<summary>updateClaimProc with the row's ETag read now (getClaimProc): only the fields set in claimProcUpdate change. context (CLAIMS-MOVE-11):
 		///the caller's case when the program checks other permissions in it (ContextPreauthClaimCheck); null for the update as published. Throws
-		///ApiException (403 without the permission, 422 for a row the operation does not change).</summary>
-		public static ClaimProc? UpdateClaimProc(long claimProcNum,ClaimProcUpdate claimProcUpdate,string? context=null) {
+		///ApiException (403 without the permission, 422 for a row the operation does not change). isInsEditLog (MA-ROUTE-INS): the API writes the coverage's edit log too,
+		///for an insurance adjustment without a context alone.</summary>
+		public static ClaimProc? UpdateClaimProc(long claimProcNum,ClaimProcUpdate claimProcUpdate,string? context=null,bool isInsEditLog=false) {
 			Dictionary<string,long> dictPath=PathClaimProc(claimProcNum);
 			string eTag=Send<ClaimProc>(new ApiCall(ApiOperations.GetClaimProc) { PathValues=dictPath }).ETag;
 			return Send<ClaimProc>(new ApiCall(ApiOperations.UpdateClaimProc) { PathValues=dictPath,IfMatch=eTag,Body=claimProcUpdate,
-				Query=QueryContext(context) }).Value;
+				Query=QueryContext(context,isInsEditLog:isInsEditLog) }).Value;
 		}
 
 		///<summary>setPendingSupplementalClaimProc on claimProcNum: on the payment's own row it makes the pending row of an over- or underpayment, on a
@@ -71,14 +72,17 @@ namespace OpenPmsDentalBusiness.Api {
 		///(InsSubs.ValidatePlanNum); no permission.</summary>
 		public const string ContextPlanRepair="PlanRepair";
 
-		///<summary>The query of an operation's optional Context (and deleteClaimProc's Opener); null when there is none.</summary>
-		private static IReadOnlyList<KeyValuePair<string,string>>? QueryContext(string? context,string? opener=null) {
+		///<summary>The query of an operation's optional Context (and deleteClaimProc's Opener, and InsEditLog when it is asked for); null when there is none.</summary>
+		private static IReadOnlyList<KeyValuePair<string,string>>? QueryContext(string? context,string? opener=null,bool isInsEditLog=false) {
 			List<KeyValuePair<string,string>> listQuery=new List<KeyValuePair<string,string>>();
 			if(!string.IsNullOrEmpty(context)) {
 				listQuery.Add(new KeyValuePair<string,string>("Context",context!));
 			}
 			if(!string.IsNullOrEmpty(opener)) {
 				listQuery.Add(new KeyValuePair<string,string>("Opener",opener!));
+			}
+			if(isInsEditLog) {
+				listQuery.Add(new KeyValuePair<string,string>("InsEditLog","true"));
 			}
 			return listQuery.Count==0 ? null : listQuery;
 		}

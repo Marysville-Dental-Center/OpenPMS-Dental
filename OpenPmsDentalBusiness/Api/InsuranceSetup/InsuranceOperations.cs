@@ -30,7 +30,7 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 			//Carriers
 			ApiOperations.FindOrCreateCarrier,ApiOperations.CombineCarriers,
 			//Fees
-			ApiOperations.SaveFees,ApiOperations.StartFeeToolRun,ApiOperations.GetFeeToolRun,ApiOperations.CancelFeeToolRun,ApiOperations.SaveFeeSchedGroup,
+			ApiOperations.SaveFees,ApiOperations.LogFeeWindowOpened,ApiOperations.StartFeeToolRun,ApiOperations.GetFeeToolRun,ApiOperations.CancelFeeToolRun,ApiOperations.SaveFeeSchedGroup,
 			ApiOperations.ReorderFeeScheds,ApiOperations.CleanUpFeeScheds,ApiOperations.HideUnusedFeeScheds,ApiOperations.GenerateAllowedFeeScheds,
 			//Discount plans, verification and the setup lists
 			ApiOperations.SaveDiscountPlanSub,ApiOperations.DropDiscountPlanSub,ApiOperations.MergeDiscountPlans,

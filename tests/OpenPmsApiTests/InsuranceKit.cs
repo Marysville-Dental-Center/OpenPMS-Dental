@@ -41,11 +41,13 @@ namespace OpenPmsApi.Tests {
 				.Select((x,i) => new GroupPermission { GroupPermNum=i+1,UserGroupNum=3,PermType=x }).ToList(),"GroupPermission"));
 			Security.CurUser=new Userod { UserNum=77,UserName="Synthetic" };
 			InsuranceRuns.Interval=TimeSpan.FromMilliseconds(1);
+			InsuranceCalls.IsCheckFirstSkipped=true;
 			Server.ClearRequests();
 		}
 
 		public void Dispose() {
 			InsuranceRuns.Interval=_intervalWas;
+			InsuranceCalls.IsCheckFirstSkipped=false;
 			ApiRouting.FuncIsRoutedOverride=null;
 			ApiRows.FuncGetSessionOverride=null;
 			Security.CurUser=_userodWas;

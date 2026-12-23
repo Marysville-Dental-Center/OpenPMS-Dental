@@ -90,11 +90,12 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>deleteClaimProc with the row's ETag read now. context (CLAIMS-MOVE-11): the caller's case when the program checks other permissions
 		///in it (ContextAddEstimateCancel, ContextOverpaidUnderpaid, ContextNewClaimIncompleteProcedures, ContextInsuranceAdjustment); null for the
 		///delete as published. opener (CLAIMS-MOVE-13): with ContextClaimProcWindow, ContextProcEdit for the window opened from Edit Procedure's
-		///insurance grid. Throws ApiException (409 with the program's words when refused).</summary>
-		public static void DeleteClaimProc(long claimProcNum,string? context=null,string? opener=null) {
+		///insurance grid. isInsEditLog (MA-ROUTE-INS): with ContextInsuranceAdjustment, the API writes the coverage's edit log too. Throws ApiException (409 with the
+		///program's words when refused).</summary>
+		public static void DeleteClaimProc(long claimProcNum,string? context=null,string? opener=null,bool isInsEditLog=false) {
 			Dictionary<string,long> dictPath=PathClaimProc(claimProcNum);
 			string eTag=Send<ClaimProc>(new ApiCall(ApiOperations.GetClaimProc) { PathValues=dictPath }).ETag;
-			Send<ApiEmpty>(new ApiCall(ApiOperations.DeleteClaimProc) { PathValues=dictPath,IfMatch=eTag,Query=QueryContext(context,opener) });
+			Send<ApiEmpty>(new ApiCall(ApiOperations.DeleteClaimProc) { PathValues=dictPath,IfMatch=eTag,Query=QueryContext(context,opener,isInsEditLog) });
 		}
 		#endregion Claim procedures
 

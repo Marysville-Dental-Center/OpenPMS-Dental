@@ -1319,46 +1319,12 @@ namespace OpenPmsDentalBusiness {
 			}
 			InsuranceCalls.CheckDirect("InsPlans.Delete");
 			#region Validation
-			//Claims
-			string command="SELECT 1 FROM claim WHERE PlanNum="+POut.Long(insPlan.PlanNum)+" "+DbHelper.LimitAnd(1);
-			if(!string.IsNullOrEmpty(Db.GetScalar(command))) {
-				throw new ApplicationException(Lans.g("FormInsPlan","Not allowed to delete a plan with existing claims."));
-			}
-			//Claimprocs
-			command="SELECT 1 FROM claimproc "
-				+"WHERE PlanNum="+POut.Long(insPlan.PlanNum)+" AND Status!="+POut.Int((int)ClaimProcStatus.Estimate)+" "//ignore estimates
-				+DbHelper.LimitAnd(1);
-			if(!string.IsNullOrEmpty(Db.GetScalar(command))) {
-				throw new ApplicationException(Lans.g("FormInsPlan","Not allowed to delete a plan attached to procedures."));
-			}
-			//Appointments
-			command="SELECT 1 FROM appointment "
-				+"WHERE (InsPlan1="+POut.Long(insPlan.PlanNum)+" OR InsPlan2="+POut.Long(insPlan.PlanNum)+") "
-				+"AND AptStatus IN ("+POut.Int((int)ApptStatus.Complete)+","
-					+POut.Int((int)ApptStatus.Broken)+","
-					+POut.Int((int)ApptStatus.PtNote)+","
-					+POut.Int((int)ApptStatus.PtNoteCompleted)+") "//We only care about appt statuses that are excluded in Appointments.UpdateInsPlansForPat()
-					+DbHelper.LimitAnd(1);
-			if(!string.IsNullOrEmpty(Db.GetScalar(command))) {
-				throw new ApplicationException(Lans.g("FormInsPlan","Not allowed to delete a plan attached to appointments."));
-			}
-			//PayPlans
-			command="SELECT 1 FROM payplan WHERE PlanNum="+POut.Long(insPlan.PlanNum)+" "+DbHelper.LimitAnd(1);
-			if(!string.IsNullOrEmpty(Db.GetScalar(command))) {
-				throw new ApplicationException(Lans.g("FormInsPlan","Not allowed to delete a plan attached to payment plans."));
-			}
-			//InsSubs
-			//we want the InsSubNum if only 1, otherwise only need to know there's more than one.
-			command="SELECT InsSubNum FROM inssub WHERE PlanNum="+POut.Long(insPlan.PlanNum)+" "+DbHelper.LimitAnd(2);
-			List<long> listInsSubNums=Db.GetListLong(command);
-			if(listInsSubNums.Count>1) {
-				throw new ApplicationException(Lans.g("FormInsPlan","Not allowed to delete a plan with more than one subscriber."));
-			}
-			else if(listInsSubNums.Count==1 && canDeleteInsSub) {//if there's only one inssub, delete it.
+			List<long> listInsSubNums=ThrowIfInUse(insPlan.PlanNum);
+			if(listInsSubNums.Count==1 && canDeleteInsSub) {//if there's only one inssub, delete it.
 				InsSubs.Delete(listInsSubNums[0]);//Checks dependencies first;  If none, deletes the inssub, claimprocs, patplans, and recomputes all estimates.
 			}
 			#endregion Validation
-			command="SELECT * FROM benefit WHERE PlanNum="+POut.Long(insPlan.PlanNum);
+			string command="SELECT * FROM benefit WHERE PlanNum="+POut.Long(insPlan.PlanNum);
 			List<Benefit> listBenefits=Crud.BenefitCrud.SelectMany(command);
 			if(listBenefits.Count>0) {
 				command="DELETE FROM benefit WHERE PlanNum="+POut.Long(insPlan.PlanNum);
@@ -1380,11 +1346,61 @@ namespace OpenPmsDentalBusiness {
 			InsVerifies.DeleteByFKey(insPlan.PlanNum,VerifyTypes.InsuranceBenefit);
 		}
 
+		///<summary>The plan's own refusals of Delete. Returns its subscriptions: none or one.</summary>
+		private static List<long> ThrowIfInUse(long planNum) {
+			//Claims
+			string command="SELECT 1 FROM claim WHERE PlanNum="+POut.Long(planNum)+" "+DbHelper.LimitAnd(1);
+			if(!string.IsNullOrEmpty(Db.GetScalar(command))) {
+				throw new ApplicationException(Lans.g("FormInsPlan","Not allowed to delete a plan with existing claims."));
+			}
+			//Claimprocs
+			command="SELECT 1 FROM claimproc "
+				+"WHERE PlanNum="+POut.Long(planNum)+" AND Status!="+POut.Int((int)ClaimProcStatus.Estimate)+" "//ignore estimates
+				+DbHelper.LimitAnd(1);
+			if(!string.IsNullOrEmpty(Db.GetScalar(command))) {
+				throw new ApplicationException(Lans.g("FormInsPlan","Not allowed to delete a plan attached to procedures."));
+			}
+			//Appointments
+			command="SELECT 1 FROM appointment "
+				+"WHERE (InsPlan1="+POut.Long(planNum)+" OR InsPlan2="+POut.Long(planNum)+") "
+				+"AND AptStatus IN ("+POut.Int((int)ApptStatus.Complete)+","
+					+POut.Int((int)ApptStatus.Broken)+","
+					+POut.Int((int)ApptStatus.PtNote)+","
+					+POut.Int((int)ApptStatus.PtNoteCompleted)+") "//We only care about appt statuses that are excluded in Appointments.UpdateInsPlansForPat()
+					+DbHelper.LimitAnd(1);
+			if(!string.IsNullOrEmpty(Db.GetScalar(command))) {
+				throw new ApplicationException(Lans.g("FormInsPlan","Not allowed to delete a plan attached to appointments."));
+			}
+			//PayPlans
+			command="SELECT 1 FROM payplan WHERE PlanNum="+POut.Long(planNum)+" "+DbHelper.LimitAnd(1);
+			if(!string.IsNullOrEmpty(Db.GetScalar(command))) {
+				throw new ApplicationException(Lans.g("FormInsPlan","Not allowed to delete a plan attached to payment plans."));
+			}
+			//InsSubs
+			//we want the InsSubNum if only 1, otherwise only need to know there's more than one.
+			command="SELECT InsSubNum FROM inssub WHERE PlanNum="+POut.Long(planNum)+" "+DbHelper.LimitAnd(2);
+			List<long> listInsSubNums=Db.GetListLong(command);
+			if(listInsSubNums.Count>1) {
+				throw new ApplicationException(Lans.g("FormInsPlan","Not allowed to delete a plan with more than one subscriber."));
+			}
+			return listInsSubNums;
+		}
+
+		///<summary>The refusals of Delete, a plan's own and its only subscription's (canDeleteInsSub).</summary>
+		public static void ThrowIfCannotDelete(long planNum,bool canDeleteInsSub=true) {
+			Meth.NoCheckMiddleTierRole();
+			List<long> listInsSubNums=ThrowIfInUse(planNum);
+			if(listInsSubNums.Count==1 && canDeleteInsSub) {
+				InsSubs.ThrowIfInUse(listInsSubNums[0]);
+			}
+		}
+
 		///<summary>Delete, then brings the plans of the appointments of every patient the plan covered up to date. They are found first: once the
 		///coverage is deleted nothing says whom it covered. Throws as Delete does.</summary>
 		public static void DeleteAndUpdateAppts(InsPlan insPlan) {
 			Meth.NoCheckMiddleTierRole();
 			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				InsuranceCalls.CheckFirst(() => ThrowIfCannotDelete(insPlan.PlanNum));
 				CoverageCalls.DeletePlan(insPlan.PlanNum);//the appointments too
 				return;
 			}

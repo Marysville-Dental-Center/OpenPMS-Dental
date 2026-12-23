@@ -314,7 +314,9 @@ namespace OpenPmsDentalBusiness{
 		///for pausing/resuming the process.</summary>
 		public static long GlobalUpdateWriteoffs(List<long> listClinicNumsWriteoff,ODProgressExtended progressExtended,bool doUpdatePrevClinicPref=false) {
 			Meth.NoCheckMiddleTierRole();
-			InsuranceCalls.CheckDirect("FeeScheds.GlobalUpdateWriteoffs");
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				return GlobalUpdateWriteoffsRouted(listClinicNumsWriteoff,progressExtended,doUpdatePrevClinicPref);
+			}
 			long totalWriteoffsUpdated=0;
 			List<Fee> listFeesHQ=Fees.GetByClinicNum(0);//All HQ fees
 			Dictionary<long,List<Procedure>> dictPatProcs;
@@ -507,6 +509,50 @@ namespace OpenPmsDentalBusiness{
 			progressExtended.OnProgressDone();
 			progressExtended.Fire(ODEventType.FeeSched,new ProgressBarHelper("Writeoffs updated. "+totalWriteoffsUpdated+" procedures processed.\r\nDone.",
 				progressBarEventType: ProgBarEventType.TextMsg));
+			return totalWriteoffsUpdated;
+		}
+
+		///<summary>MA-ROUTE-INS: the same clinic by clinic, each a run of the API. A pause stops the run between two patients, and the clinic is begun again when the user goes
+		///on. The preference for a later run is written here, as above.</summary>
+		private static long GlobalUpdateWriteoffsRouted(List<long> listClinicNumsWriteoff,ODProgressExtended progressExtended,bool doUpdatePrevClinicPref) {
+			long totalWriteoffsUpdated=0;
+			for(int i=0;i<listClinicNumsWriteoff.Count;i++) {
+				string clinicAbbr=Clinics.GetAbbr(listClinicNumsWriteoff[i]);
+				void ShowPercent(int percent) => progressExtended.Fire(ODEventType.FeeSched,
+					new ProgressBarHelper(clinicAbbr,percent+"%",percent,100,ProgBarStyle.Blocks,"WriteoffProgress"));
+				ShowPercent(0);
+				progressExtended.Fire(ODEventType.FeeSched,new ProgressBarHelper(Lans.g("FeeSchedEvent","Updating write-off estimates for patients..."),
+					progressBarEventType:ProgBarEventType.TextMsg));
+				long? countProcs=null;
+				while(countProcs==null && !progressExtended.IsCanceled) {
+					if(progressExtended.IsPaused) {
+						progressExtended.AllowResume();
+						System.Threading.Thread.Sleep(100);
+						continue;
+					}
+					countProcs=FeeTools.UpdateWriteoffsOfClinic(listClinicNumsWriteoff[i],ShowPercent,() => progressExtended.IsPaused || progressExtended.IsCanceled);
+				}
+				if(countProcs==null) {
+					break;//cancelled
+				}
+				ShowPercent(100);
+				if(listClinicNumsWriteoff.Count>1) {
+					progressExtended.Fire(ODEventType.FeeSched,new ProgressBarHelper(countProcs+" "+Lans.g("FeeSchedTools","procedures processed from")+" "+clinicAbbr,
+						progressBarEventType:ProgBarEventType.TextMsg));
+				}
+				totalWriteoffsUpdated+=countProcs.Value;
+				if(doUpdatePrevClinicPref && countProcs>0) {
+					bool isLast=i==listClinicNumsWriteoff.Count-1;
+					Prefs.UpdateString(PrefName.GlobalUpdateWriteOffLastClinicCompleted,isLast ? "" : POut.Long(listClinicNumsWriteoff[i]));
+					Signalods.SetInvalid(InvalidType.Prefs);
+				}
+				if(progressExtended.IsCanceled) {
+					break;
+				}
+			}
+			progressExtended.OnProgressDone();
+			progressExtended.Fire(ODEventType.FeeSched,new ProgressBarHelper("Writeoffs updated. "+totalWriteoffsUpdated+" procedures processed.\r\nDone.",
+				progressBarEventType:ProgBarEventType.TextMsg));
 			return totalWriteoffsUpdated;
 		}
 

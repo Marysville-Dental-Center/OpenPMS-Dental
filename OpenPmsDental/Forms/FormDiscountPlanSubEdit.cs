@@ -87,11 +87,12 @@ namespace OpenPmsDental {
 			}
 			bool isNoteKept=!string.IsNullOrWhiteSpace(textSubNote.Text) && MsgBox.Show(MsgBoxButtons.YesNo,Lan.g("Commlogs","Save Subscriber Note to Commlog?"));
 			if(InsuranceCalls.IsOn()) {//MA-ROUTE-INS
-				bool isNoteTyped=textSubNote.Text!=DiscountPlanSubCur.SubNote;//the API keeps the note as it is stored
-				if(!InsuranceL.TrySave(() => DiscountPlanCalls.DropSub(DiscountPlanSubCur.DiscountSubNum,isNoteKept && !isNoteTyped))) {
+				if(!InsuranceL.TrySave(() => DiscountPlanCalls.DropSub(DiscountPlanSubCur.DiscountSubNum,isNoteKept,textSubNote.Text))) {
 					return;
 				}
-				isNoteKept&=isNoteTyped;
+				DiscountPlanSubCur=null;
+				DialogResult=DialogResult.OK;
+				return;
 			}
 			if(isNoteKept) {
 				Commlog commlog=new Commlog();
@@ -102,11 +103,6 @@ namespace OpenPmsDental {
 				commlog.Note+=textSubNote.Text;
 				commlog.UserNum=Security.CurUser.UserNum;
 				Commlogs.Insert(commlog);
-			}
-			if(InsuranceCalls.IsOn()) {
-				DiscountPlanSubCur=null;
-				DialogResult=DialogResult.OK;
-				return;
 			}
 			DiscountPlanSubs.UpdateAssociatedDiscountPlanAmts(new List<DiscountPlanSub>{ DiscountPlanSubCur },true);
 			DiscountPlanSubs.Delete(DiscountPlanSubCur.DiscountSubNum);

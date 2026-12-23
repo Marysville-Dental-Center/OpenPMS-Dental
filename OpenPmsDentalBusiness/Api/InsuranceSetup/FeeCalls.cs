@@ -9,6 +9,7 @@ using System.Globalization;
 using System.Linq;
 using System.Text.Json.Nodes;
 using OpenPmsDentalBusiness.Api.Email;
+using CodeBase;
 using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
@@ -19,14 +20,24 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 		#region Fees
 		///<summary>Fees.SynchList: the fees typed since listFeesDb was read: new, changed and deleted. Saves them all or, refused, none of up to FeesMax; the new keys are
 		///put into the rows. listFeesNew stands for the save: tried again after a lost answer, nothing is written twice. Returns whether anything was
-		///sent. Throws ApplicationException when it was refused (a fee changed elsewhere, or there twice).</summary>
-		public static bool SaveList(List<Fee> listFeesNew,List<Fee> listFeesDb) {
+		///sent. Throws ApplicationException when it was refused (a fee changed elsewhere, or there twice). listFeesTyped: the fees staff typed, in that order; null when every
+		///difference was typed. The rows of a group's other clinics, which the window changed along with a fee typed, are then left out: the API writes them with it, and
+		///logs the fee typed alone, as the window does.</summary>
+		public static bool SaveList(List<Fee> listFeesNew,List<Fee> listFeesDb,List<Fee>? listFeesTyped=null) {
 			Dictionary<long,Fee> dictDb=listFeesDb.ToDictionary(x => x.FeeNum);
 			HashSet<long> hashSetKept=listFeesNew.Select(x => x.FeeNum).ToHashSet();
 			List<(Fee? row,JsonObject item)> listItems=listFeesNew.Where(x => x.FeeNum==0).Select(x => ((Fee?)x,ToNew(x))).ToList();
 			listItems.AddRange(listFeesNew.Where(x => x.FeeNum!=0 && dictDb.TryGetValue(x.FeeNum,out Fee? feeDb) && feeDb.Amount!=x.Amount)
 				.Select(x => ((Fee?)x,ToChange(dictDb[x.FeeNum],x.Amount))));
 			listItems.AddRange(listFeesDb.Where(x => !hashSetKept.Contains(x.FeeNum)).Select(x => ((Fee?)null,ToChange(x,null))));
+			if(listFeesTyped!=null) {
+				Dictionary<(long,long,long,long,DateTime),int> dictPlaces=new Dictionary<(long,long,long,long,DateTime),int>();
+				for(int i=0;i<listFeesTyped.Count;i++) {
+					dictPlaces[GetPlaceKey(listFeesTyped[i])]=i;
+				}
+				int GetPlace((Fee? row,JsonObject item) item) => dictPlaces.TryGetValue(GetPlaceKey(item.row??dictDb[(long)item.item[nameof(Fee.FeeNum)]!]),out int place) ? place : -1;
+				listItems=listItems.Where(x => GetPlace(x)>=0).OrderBy(GetPlace).ToList();
+			}
 			if(listItems.Count==0) {
 				return false;
 			}
@@ -45,6 +56,16 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 				}
 			}
 			return true;
+		}
+
+		private static (long,long,long,long,DateTime) GetPlaceKey(Fee fee) {
+			return (fee.FeeSched,fee.CodeNum,fee.ClinicNum,fee.ProvNum,fee.DateEffective.Date);
+		}
+
+		///<summary>Edit Claim Procedure opens Edit Fee: the two entries of the audit trail, about the fee that applies to the code there today. No fee is stored.</summary>
+		public static void LogWindowOpened(long codeNum,long feeSchedNum,long clinicNum,long provNum) {
+			InsuranceCalls.Post<FeeWindowOpened>(ApiOperations.LogFeeWindowOpened,new LogFeeWindowOpenedRequest { CodeNum=codeNum,FeeSched=feeSchedNum,
+				ClinicNum=SetupListCalls.ToKey(clinicNum),ProvNum=SetupListCalls.ToKey(provNum) });
 		}
 
 		private static JsonObject ToNew(Fee fee) {
@@ -113,8 +134,9 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 		public const string CopyCode="CopyCode";
 		public const string UpdateFees="UpdateFees";
 		public const string UpdateWriteoffs="UpdateWriteoffs";
+		///<summary>The most lines of a fee file one run takes.</summary>
+		public const int LinesMax=20000;
 		public const string CodeOnlyOverrides="only_overrides";
-		public const string CodeResume="resume";
 
 		///<summary>Starts a tool. saved: the click, so that a second try after a lost answer starts nothing twice. answers: what the window asked already. funcAsk: any
 		///other question; null stops, and nothing is started.</summary>
@@ -144,12 +166,58 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 		}
 
 		///<summary>Runs a tool without a progress window. Throws ApplicationException when it was refused or did not end well.</summary>
-		public static FeeToolRun Run(FeeToolRunStart feeToolRunStart) {
+		public static FeeToolRun Run(FeeToolRunStart feeToolRunStart,Action<FeeToolRun>? actionProgress=null) {
 			return InsuranceCalls.Refusing(() => {
-				FeeToolRun feeToolRun=Follow(Start(feeToolRunStart));
-				string text=GetStoppedText(feeToolRun);
-				return text=="" ? feeToolRun : throw new ApiException(ApiOperations.GetFeeToolRun.OperationId,200,"run_"+feeToolRun.State.ToLowerInvariant(),"",text);
+				FeeToolRun feeToolRun=Follow(Start(feeToolRunStart),actionProgress);
+				ThrowIfStopped(feeToolRun);
+				return feeToolRun;
 			});
+		}
+
+		///<summary>Procedures.GlobalUpdateFees of a clinic (0 with clinics off): the planned procedures' fees. Its progress goes to the window that asks, in the tool's own words:
+		///batches and countProcs are the program's count of what there is. Returns the number of procedures changed. Throws ApplicationException.</summary>
+		public static long UpdateFeesOfClinic(long clinicNum,string progressText,int batches,int countProcs) {
+			void Say(string text) => ODEvent.Fire(ODEventType.FeeSched,new ProgressBarHelper(text,progressBarEventType:ProgBarEventType.TextMsg));
+			void ShowPercent(int percent) {
+				int batch=Math.Min(batches,percent*batches/100+1);
+				int percentOfBatch=percent>=100 ? 100 : percent*batches%100;
+				ODEvent.Fire(ODEventType.FeeSched,new ProgressBarHelper(progressText,percentOfBatch+"%",percentOfBatch,100,ProgBarStyle.Blocks,"Clinic",
+					labelTop:"Batch "+batch+"/"+batches));
+			}
+			Say("Getting table of fees to update...");
+			FeeToolRun feeToolRun=Run(new FeeToolRunStart { Kind=UpdateFees,ClinicNums=new List<long> { clinicNum } },x => ShowPercent(GetPercent(x)));
+			ShowPercent(100);
+			Say("Procedure fees processed "+progressText+" "+countProcs+"/"+countProcs);
+			if(feeToolRun.Procedures>0) {
+				Say("Updating fees...");
+				Say("Fees Updated Successfully");
+			}
+			return feeToolRun.Procedures;
+		}
+
+		///<summary>FeeScheds.GlobalUpdateWriteoffs' work for one clinic. funcIsStopped: whether the user paused or cancelled, which stops it between two patients; after a pause
+		///the caller starts it again, and what was done already is worked out to the same. Null when it was stopped, else the number of procedures. Throws
+		///ApplicationException.</summary>
+		public static long? UpdateWriteoffsOfClinic(long clinicNum,Action<int> actionPercent,Func<bool> funcIsStopped) {
+			return InsuranceCalls.Refusing(() => {
+				FeeToolRun feeToolRun=Follow(Start(new FeeToolRunStart { Kind=UpdateWriteoffs,ClinicNums=new List<long> { clinicNum } }),x => actionPercent(GetPercent(x)),funcIsStopped);
+				if(feeToolRun.State==InsuranceRuns.Cancelled) {
+					return (long?)null;
+				}
+				ThrowIfStopped(feeToolRun);
+				return feeToolRun.Procedures;
+			});
+		}
+
+		public static int GetPercent(FeeToolRun feeToolRun) {
+			return feeToolRun.Total==0 ? 0 : (int)Math.Min(100,feeToolRun.Done*100L/feeToolRun.Total);
+		}
+
+		private static void ThrowIfStopped(FeeToolRun feeToolRun) {
+			string text=GetStoppedText(feeToolRun);
+			if(text!="") {
+				throw new ApiException(ApiOperations.GetFeeToolRun.OperationId,200,"run_"+feeToolRun.State.ToLowerInvariant(),"",text);
+			}
 		}
 
 		///<summary>What to say of a run that did not end well, with how many fees it had written; "" for one that is done.</summary>
@@ -169,8 +237,11 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 		}
 
 		///<summary>The lines of a fee file as Fees.ImportFees reads them: a blank amount deletes the fee of that day.</summary>
-		public static List<FeeToolRunStartLinesItem> ToLines(IEnumerable<string> enumerableLines) {
-			return Fees.ParseImportLines(enumerableLines).Where(x => x.ProcCode!="").Select(x => new FeeToolRunStartLinesItem { ProcCode=x.ProcCode,
+		public static List<FeeToolRunStartLinesItem> ToLines(IEnumerable<string> enumerableLines,DateTime dateEffectiveDefault=default) {
+			HashSet<(string,DateTime)> hashSetSeen=new HashSet<(string,DateTime)>();//the first of a code and date counts, also when the file goes in several runs
+			return Fees.ParseImportLines(enumerableLines)
+				.Where(x => x.ProcCode!="" && hashSetSeen.Add((x.ProcCode,x.HasDate ? x.DateEffective.Date : dateEffectiveDefault.Date)))
+				.Select(x => new FeeToolRunStartLinesItem { ProcCode=x.ProcCode,
 				Amount=x.AmountText=="" ? (decimal?)null : (decimal)PIn.Double(x.AmountText),DateEffective=x.HasDate ? InsuranceCalls.ToDay(x.DateEffective) : null }).ToList();
 		}
 	}

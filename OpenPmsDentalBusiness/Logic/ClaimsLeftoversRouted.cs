@@ -165,16 +165,23 @@ namespace OpenPmsDentalBusiness {
 
 		#region Insurance Plan's adjustments
 		///<summary>E3: Edit Insurance Adjustment's Delete (ClaimProcs.Delete) through deleteClaimProc, the case InsuranceAdjustment (no permission, as
-		///the Insurance Plan window checks none). False with errorText when refused.</summary>
+		///the Insurance Plan window checks none). False with errorText when refused. MA-ROUTE-INS: with insurance setup on too, the API writes the coverage's edit log
+		///(IsInsAdjustmentLogged).</summary>
 		public static bool DeleteInsAdjustment(ClaimProc claimProc,out string errorText) {
 			errorText="";
 			try {
-				ApiClaims.DeleteClaimProc(claimProc.ClaimProcNum,ApiClaims.ContextInsuranceAdjustment);
+				ApiClaims.DeleteClaimProc(claimProc.ClaimProcNum,ApiClaims.ContextInsuranceAdjustment,isInsEditLog:IsInsAdjustmentLogged());
 				return true;
 			}
 			catch(ApiException ex) {
 				return Refused("deleteClaimProc","claim procedure "+Num(claimProc.ClaimProcNum),ex,out errorText);
 			}
+		}
+
+		///<summary>MA-ROUTE-INS: whether the API writes the edit log (inseditpatlog) of an adjustment it saves. It is asked to once insurance setup is on, whose table that
+		///is; until then the program writes it.</summary>
+		public static bool IsInsAdjustmentLogged() {
+			return Api.InsuranceSetup.InsuranceCalls.IsOn();
 		}
 		#endregion Insurance Plan's adjustments
 
