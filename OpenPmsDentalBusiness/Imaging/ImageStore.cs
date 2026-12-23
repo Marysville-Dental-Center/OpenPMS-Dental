@@ -498,6 +498,21 @@ namespace OpenPmsDentalBusiness {
 			return buffer;
 		}
 
+		///<summary>An image's size in pixels, read from its file, for its AI drawings and a grid's slots. 1 x 1 when it cannot be read.</summary>
+		public static Size GetImageSize(Document document,string patFolder,bool isRotated) {
+			try {
+				using Bitmap bitmap=OpenImage(document,patFolder);
+				if(bitmap==null) {
+					return new Size(1,1);
+				}
+				return isRotated ? MountRegroup.GetRotatedSize(bitmap.Size,document.DegreesRotated) : bitmap.Size;
+			}
+			catch(Exception ex) when(ex is IOException || ex is ArgumentException || ex is OutOfMemoryException || ex is ODException) {
+				Logger.WriteLine("FB-2b-2: the size of DocNum "+document.DocNum+" was not read: "+ex.GetType().Name,"MountRegroup");
+				return new Size(1,1);
+			}
+		}
+
 		///<summary>The document's file bytes wherever they are stored: the patient's folder, cloud storage, or the row's RawBase64 when images are
 		///stored in the database. Empty if there is no file. Used for chart letters, whose hash and signature are bound to these bytes.</summary>
 		public static byte[] GetDocumentFileBytes(Document doc,string patFolder) {
@@ -616,6 +631,43 @@ namespace OpenPmsDentalBusiness {
 			catch {
 				ODCancellation.RunUncancellable(() => Documents.Delete(doc));//A cleanup in a catch: also after a cancel, as under the old abort (S3a-1b).
 				throw;//keeps the stack trace of the failure (S3a-1c; was "throw ex;")
+			}
+			return doc;
+		}
+
+		///<summary>BUGS-IMAGES 6: imports a document the program made (a sheet's or treatment plan's PDF, a merged letter) under a name of its own: funcDescription gives the description for the new document's number, and the file is named after it, with "x" added while the patient's folder has a file of that name. As Import: the row with its name, then the file, then the log line; when the file cannot be saved, or the save is cancelled, the row is deleted again and the reason thrown.</summary>
+		public static Document ImportArchive(string pathImportFrom,long docCategory,Patient pat,Func<long,string> funcDescription,string extension=".pdf") {
+			string patFolder="";
+			if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ || CloudStorage.IsCloudStorage) {
+				patFolder=GetPatientFolder(pat,GetPreferredAtoZpath());
+			}
+			Document doc=new Document();
+			doc.ImgType=ImageType.Document;
+			doc.DateCreated=DateTime.Now;
+			doc.PatNum=pat.PatNum;
+			doc.DocCategory=docCategory;
+			try {
+				ODCancellation.RunUncancellable(() => {
+					Documents.Insert(doc);
+					doc=Documents.GetByNum(doc.DocNum);
+					doc.Description=funcDescription(doc.DocNum);
+					string fileName=ODFileUtils.CleanFileName(doc.Description);
+					while(patFolder!="" && FileAtoZ.Exists(FileAtoZ.CombinePaths(patFolder,fileName+extension))) {
+						fileName+="x";
+					}
+					doc.FileName=fileName+extension;
+					Documents.Update(doc);
+				});
+				SaveDocument(doc,pathImportFrom,patFolder);//Makes log entry
+				if(PrefC.AtoZfolderUsed==DataStorageType.InDatabase) {
+					Documents.Update(doc);//Because SaveDocument() modified doc.RawBase64
+				}
+			}
+			catch {
+				if(doc.DocNum!=0) {
+					ODCancellation.RunUncancellable(() => Documents.Delete(doc));//A cleanup in a catch: also after a cancel, as in Import.
+				}
+				throw;
 			}
 			return doc;
 		}

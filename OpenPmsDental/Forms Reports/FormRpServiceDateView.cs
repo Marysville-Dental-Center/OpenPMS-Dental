@@ -116,26 +116,15 @@ namespace OpenPmsDental {
 			string tempFile=PrefC.GetRandomTempFile(".pdf");
 			CreatePDF(tempFile);
 			Patient patCur=_fam.GetPatient(PatNum);
-			string rawBase64="";
-			if(PrefC.AtoZfolderUsed==DataStorageType.InDatabase) {
-				rawBase64=Convert.ToBase64String(File.ReadAllBytes(tempFile));
+			try {
+				DateTime dateNow=DateTime.Now;
+				ImageStore.ImportArchive(tempFile,listImageCatDefs.FirstOrDefault().DefNum,patCur,
+					docNum => "ServiceDateView"+docNum+$"{dateNow.Year}_{dateNow.Month}_{dateNow.Day}");
 			}
-			Document docSave=new Document();
-			docSave.DocNum=Documents.Insert(docSave);
-			docSave.ImgType=ImageType.Document;
-			docSave.DateCreated=DateTime.Now;
-			docSave.PatNum=PatNum;
-			docSave.DocCategory=listImageCatDefs.FirstOrDefault().DefNum;
-			docSave.Description=$"ServiceDateView"+docSave.DocNum+$"{docSave.DateCreated.Year}_{docSave.DateCreated.Month}_{docSave.DateCreated.Day}";
-			docSave.RawBase64=rawBase64;//blank if using AtoZfolder
-			string fileName=ODFileUtils.CleanFileName(docSave.Description);
-			string filePath=ImageStore.GetPatientFolder(patCur,ImageStore.GetPreferredAtoZpath());
-			while(FileAtoZ.Exists(FileAtoZ.CombinePaths(filePath,fileName+".pdf"))) {
-				fileName+="x";
+			catch(Exception ex) {
+				FriendlyException.Show(Lan.g(this,"The PDF could not be saved to Images:")+" "+ex.Message,ex);
+				return;
 			}
-			FileAtoZ.Copy(tempFile,ODFileUtils.CombinePaths(filePath,fileName+".pdf"),FileAtoZSourceDestination.LocalToAtoZ);
-			docSave.FileName=fileName+".pdf";//file extension used for both DB images and AtoZ images
-			Documents.Update(docSave);
 			try {
 				File.Delete(tempFile); //cleanup the temp file.
 			}

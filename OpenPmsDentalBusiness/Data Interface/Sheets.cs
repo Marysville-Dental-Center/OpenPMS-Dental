@@ -300,6 +300,20 @@ namespace OpenPmsDentalBusiness{
 			return Crud.SheetCrud.SelectMany(command);
 		}
 
+		///<summary>The sheets, not deleted, that show this mount in a patient image field ("MountNum:" and its number).</summary>
+		public static List<Sheet> GetForMount(long mountNum) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetObject<List<Sheet>>(MethodBase.GetCurrentMethod(),mountNum);
+			}
+			string command="SELECT sheet.* FROM sheetfield "
+				+"INNER JOIN sheet ON sheet.SheetNum=sheetfield.SheetNum "
+				+"WHERE sheet.IsDeleted=0 "
+				+"AND sheetfield.FieldType="+POut.Int((int)SheetFieldType.PatImage)+" "
+				+"AND sheetfield.FieldValue='MountNum:"+POut.Long(mountNum)+"' "
+				+"GROUP BY sheet.SheetNum";
+			return Crud.SheetCrud.SelectMany(command);
+		}
+
 		///<summary>Gets the most recent Exam Sheet based on description to fill a patient letter.</summary>
 		public static Sheet GetMostRecentExamSheet(long patNum,string examDescript) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
@@ -470,6 +484,28 @@ namespace OpenPmsDentalBusiness{
 				return;
 			}
 			Crud.SheetCrud.Update(sheet);
+		}
+
+		///<summary>True when somebody else saved the sheet since this copy of it was read (or last saved here), so that saving it writes over their changes. False for a new sheet, or one that is gone.</summary>
+		public static bool IsChangedSinceRead(Sheet sheet) {
+			Meth.NoCheckMiddleTierRole();
+			if(sheet.IsNew || sheet.SheetNum==0) {
+				return false;
+			}
+			Sheet sheetDb=GetOne(sheet.SheetNum);
+			//The DB sheet may not have truly had any changes for current sheet, but someone opened the sheet and clicked OK.
+			return sheetDb!=null && sheetDb.DateTSheetEdited>sheet.DateTSheetEdited;
+		}
+
+		///<summary>BUGS-IMAGES 13: the two Audit Trail lines of a sheet saved for another patient than before, one in each patient's chart. Call after the save. Nothing when the patient is the same.</summary>
+		public static void MakeMovedLogEntries(Sheet sheet,long patNumOld) {
+			Meth.NoCheckMiddleTierRole();
+			if(sheet.PatNum==patNumOld) {
+				return;
+			}
+			string textSheet=RecordReferenceText.Capitalize(RecordReferenceText.Of(RecordKind.Sheet,sheet.SheetNum));
+			SecurityLogs.MakeLogEntry(EnumPermType.SheetEdit,patNumOld,textSheet+" "+Lans.g("FormSheetFillEdit","moved to")+" "+RecordReferenceText.Of(RecordKind.Patient,sheet.PatNum));
+			SecurityLogs.MakeLogEntry(EnumPermType.SheetEdit,sheet.PatNum,textSheet+" "+Lans.g("FormSheetFillEdit","moved from")+" "+RecordReferenceText.Of(RecordKind.Patient,patNumOld));
 		}
 
 		///<summary>Sets the IsDeleted flag to true (1) for the specified sheetNum.  The sheet and associated sheetfields are not deleted.</summary>

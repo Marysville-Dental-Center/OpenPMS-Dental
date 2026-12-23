@@ -948,14 +948,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 			else {//Using AtoZ folder (or Cloud)--------------------------------------------------------------------
 				string embeddedFile="";
 				try {
-					string embeddedFilePath=ODFileUtils.CombinePaths(ImageStore.GetPreferredAtoZpath(),"MedLabEmbeddedFiles");
-					if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ && !Directory.Exists(embeddedFilePath)) {
-						Directory.CreateDirectory(embeddedFilePath);
-					}
-					else {//Cloud, create random temp folder
-						embeddedFilePath=PrefC.GetTempFolderPath();
-					}
-					embeddedFile=ODFileUtils.CreateRandomFile(embeddedFilePath,".pdf");
+					embeddedFile=ODFileUtils.CreateRandomFile(GetEmbeddedFilesFolder(),".pdf");
 					byte[] byteArray=Convert.FromBase64String(sb.ToString());
 					File.WriteAllBytes(embeddedFile,byteArray);
 					if(_patCur==null) {
@@ -984,6 +977,18 @@ namespace OpenPmsDentalBusiness.HL7 {
 				}
 			}
 			_medLabResultCur.DocNum=doc.DocNum;
+		}
+
+		///<summary>Where the PDF of a lab result is written: MedLabEmbeddedFiles in the image folder, made when it is missing, which is where Edit MedLab looks for the PDF of a lab no patient was found for. With cloud storage a temporary folder.</summary>
+		public static string GetEmbeddedFilesFolder() {
+			if(PrefC.AtoZfolderUsed!=DataStorageType.LocalAtoZ) {
+				return PrefC.GetTempFolderPath();
+			}
+			string folder=ODFileUtils.CombinePaths(ImageStore.GetPreferredAtoZpath(),"MedLabEmbeddedFiles");
+			if(!Directory.Exists(folder)) {
+				Directory.CreateDirectory(folder);
+			}
+			return folder;
 		}
 
 		///<summary>Inserts any MedLabFacility objects not in the database.  Creates a dictionary linking the facilityIDs to a list of MedLabFacilityNums.

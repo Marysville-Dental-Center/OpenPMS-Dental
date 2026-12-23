@@ -257,6 +257,18 @@ namespace OpenPmsDentalBusiness{
 			Crud.SheetFieldCrud.Sync(listSheetFieldsSigOnlyNew,listSheetFieldsSigOnlyDB);
 		}
 
+		///<summary>What the patient image's window edits, from its copy of the field back to the field: the image and its place.</summary>
+		public static void CopyPatImage(SheetField sheetFieldFrom,SheetField sheetFieldTo) {
+			Meth.NoCheckMiddleTierRole();
+			sheetFieldTo.FieldName=sheetFieldFrom.FieldName;
+			sheetFieldTo.FieldValue=sheetFieldFrom.FieldValue;
+			sheetFieldTo.XPos=sheetFieldFrom.XPos;
+			sheetFieldTo.YPos=sheetFieldFrom.YPos;
+			sheetFieldTo.Width=sheetFieldFrom.Width;
+			sheetFieldTo.Height=sheetFieldFrom.Height;
+			sheetFieldTo.IsNew=sheetFieldFrom.IsNew;
+		}
+
 		public static string GetComboSelectedOption(SheetField sheetField){
 			Meth.NoCheckMiddleTierRole();
 			List<string> listOptions=sheetField.FieldValue.Split(';').ToList();

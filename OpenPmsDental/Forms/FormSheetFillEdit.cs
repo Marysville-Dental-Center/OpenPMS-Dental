@@ -27,6 +27,10 @@ namespace OpenPmsDental {
 		///<summary>When user clicks on text, we calculate the idx within the string where they clicked.  It's class level so that we can draw it during debugging.</summary>
 		private int _idxSelectedChar=-1;
 		private bool _isMouseDown;
+		///<summary>A signed sheet in the kiosk: the answers cannot be changed and there is no Unlock, but the signature boxes nobody signed yet can be signed.</summary>
+		private bool _isLockedInKiosk;
+		///<summary>The patient the sheet belongs to in the database: SheetCur.PatNum when the window opened or after any save. Change Patient sets only SheetCur.PatNum.</summary>
+		private long _patNumOld;
 		///<summary>True if the user is auto-saving a sheet as a document in the Imaging module. This is set in Def edit with a "U" on that Image Category and SheetDef.AutoCheckSave...</summary>
 		private bool _isAutoSave;
 		///<summary>A list of points for a pen drawing currently being drawn.  Once the mouse is raised, this list gets cleared.</summary>
@@ -120,6 +124,10 @@ namespace OpenPmsDental {
 
 		#region Methods - Event Handlers
 		private void butAddField_Click(object sender,EventArgs e) {
+			if(IsLocked()) {
+				MsgBox.Show(this,"This form is signed. Unlock it first; its signatures are then cleared.");
+				return;
+			}
 			using FormSheetFieldAdd formSheetFieldAdd=new FormSheetFieldAdd();
 			formSheetFieldAdd.SheetCur=SheetCur;//the field gets added to the sheet inside this form
 			//It remains flagged as IsNew, which causes it to be saved to the database when OK button is clicked in this form.
@@ -138,9 +146,7 @@ namespace OpenPmsDental {
 			FrmPatientSelect frmPatientSelect=new FrmPatientSelect();
 			frmPatientSelect.ShowDialog();
 			if(frmPatientSelect.IsDialogOK) {
-				SecurityLogs.MakeLogEntry(EnumPermType.SheetEdit,SheetCur.PatNum,RecordReferenceText.Capitalize(RecordReferenceText.Of(RecordKind.Sheet,SheetCur.SheetNum))+" "+Lan.g(this,"moved to")+" "+RecordReferenceText.Of(RecordKind.Patient,frmPatientSelect.PatNumSelected));
-				SecurityLogs.MakeLogEntry(EnumPermType.SheetEdit,frmPatientSelect.PatNumSelected,RecordReferenceText.Capitalize(RecordReferenceText.Of(RecordKind.Sheet,SheetCur.SheetNum))+" "+Lan.g(this,"moved from")+" "+RecordReferenceText.Of(RecordKind.Patient,SheetCur.PatNum));
-				SheetCur.PatNum=frmPatientSelect.PatNumSelected;
+				SheetCur.PatNum=frmPatientSelect.PatNumSelected;//saved, and logged in both charts, by TryToSaveData
 			}
 		}
 
@@ -162,7 +168,7 @@ namespace OpenPmsDental {
 				SaveSignaturePayPlan();
 			}
 			else {
-				if(!TryToSaveData()) {
+				if(!OkToSaveBecauseNoOtherEdits() || !TryToSaveData()) {
 					return;
 				}
 				if(hasSheetFromDb) {
@@ -242,7 +248,7 @@ namespace OpenPmsDental {
 				SaveSignaturePayPlan();
 			}
 			else {
-				if(!TryToSaveData()) {
+				if(!OkToSaveBecauseNoOtherEdits() || !TryToSaveData()) {
 					return;
 				}
 				if(hasSheetFromDb && SheetCur.SheetType!=SheetTypeEnum.TreatmentPlan) {
@@ -297,7 +303,7 @@ namespace OpenPmsDental {
 				SaveSignaturePayPlan();
 			}
 			else {
-				if(!TryToSaveData()) {
+				if(!OkToSaveBecauseNoOtherEdits() || !TryToSaveData()) {
 					return;
 				}
 				if(hasSheetFromDb) {
@@ -349,7 +355,7 @@ namespace OpenPmsDental {
 				SaveSignaturePayPlan();
 			}
 			else {
-				if(!TryToSaveData()) {
+				if(!OkToSaveBecauseNoOtherEdits() || !TryToSaveData()) {
 					return;
 				}
 				if(hasSheetFromDb) {
@@ -521,6 +527,9 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"This sheet type cannot be sent to the kiosk.");
 				return;//Since we're saving this as a PDF, there wouldn't be anything to show in the kiosk.
 			}
+			if(!OkToSaveBecauseNoOtherEdits()) {
+				return;
+			}
 			//Sets terminal view number to max(ViewNumber)+1
 			int terminalNum=Sheets.GetMaxTerminalNum(SheetCur.PatNum)+1;
 			//If terminalNum>255, an exception will be thrown when it's saved because it's stored as a byte.
@@ -594,6 +603,7 @@ namespace OpenPmsDental {
 			_isAutoSave=Defs.GetDefsForCategory(DefCat.ImageCats,isShort:true).Any(x => x.ItemValue.Contains("U"));
 			//25.1: no "Autosave to Images" box. A save that changed the sheet copies it to Imaging when its layout says so, in a kiosk or terminal too (IsAutoSaveCopyDue).
 			_listPoints=new List<Point>();
+			_patNumOld=SheetCur.PatNum;
 			_uniqueFormIdentifier=MiscUtils.CreateRandomAlphaNumericString(15);//Thread safe random
 			Sheets.SetPageMargin(SheetCur,_marginsPrint);
 			if(SheetCur.IsNew || IsInTerminal) {
@@ -713,7 +723,8 @@ namespace OpenPmsDental {
 			}
 			List<SheetField> listSheetFieldsPositiveTabOrder=SheetCur.SheetFields.FindAll(x=>x.TabOrder>0).ToList();
 			//TabOrder is 1-indexed
-			if(listSheetFieldsPositiveTabOrder.Count>0) {
+			//Not on a signed sheet, which opens locked: the text box would write its text back into the field, with its own line ends.
+			if(listSheetFieldsPositiveTabOrder.Count>0 && !IsSignedAsLoaded()) {
 				_tabCurrent=listSheetFieldsPositiveTabOrder.Select(x=>x.TabOrder).ToList().Min();
 				SheetField sheetFieldFirstTab=listSheetFieldsPositiveTabOrder.Find(x=>x.TabOrder==_tabCurrent);
 				if(sheetFieldFirstTab!=null) {//probably can't be null
@@ -748,18 +759,11 @@ namespace OpenPmsDental {
 				panelMain.Enabled=false;
 				butOK.Enabled=false;
 				butChangePat.Enabled=false;
+				butAddField.Enabled=false;
 				return;
 			}
 			//So user has permission
-			bool isSigned=false;
-			for(int i=0;i<SheetCur.SheetFields.Count;i++) {
-				if(SheetCur.SheetFields[i].FieldType.In(SheetFieldType.SigBox,SheetFieldType.SigBoxPractice)
-					&& SheetCur.SheetFields[i].FieldValue.Length>1) 
-				{
-					isSigned=true;
-					break;
-				}
-			}
+			bool isSigned=IsSignedAsLoaded();
 			if(SheetCur.SheetType==SheetTypeEnum.PaymentPlan) {
 				PayPlan payPlan=(PayPlan)SheetParameter.GetParamByName(SheetCur.Parameters,"payplan").ParamValue;
 				if(payPlan.Signature!="" && (payPlan.Signature!=null || !payPlan.IsNew)) {
@@ -779,7 +783,10 @@ namespace OpenPmsDental {
 					}
 				}
 			}
-			if(isSigned) {
+			if(isSigned && IsInTerminal) {
+				LockInKiosk();
+			}
+			else if(isSigned) {
 				panelMain.Enabled=false;
 				butUnlock.Visible=true;
 			}
@@ -810,35 +817,39 @@ namespace OpenPmsDental {
 			if(sheetField.FieldType!=SheetFieldType.PatImage){
 				return;
 			}
-			if(IsInTerminal) {
+			if(IsInTerminal || IsLocked()) {
 				return;
 			}
 			int pageCount=Sheets.CalculatePageCount(SheetCur,_marginsPrint);
 			using FormSheetFieldEditPatImage formSheetFieldEditPatImage=new FormSheetFieldEditPatImage();
-			formSheetFieldEditPatImage.SheetFieldCur=sheetField;
+			SheetField sheetFieldEdited=sheetField.Copy();//so that Cancel in that window changes nothing
+			formSheetFieldEditPatImage.SheetFieldCur=sheetFieldEdited;
 			formSheetFieldEditPatImage.SheetCur=SheetCur;
 			formSheetFieldEditPatImage.BottomYLimit=GetBottomOfPage(pageCount)-1;
 			formSheetFieldEditPatImage.ShowDialog();
 			if(formSheetFieldEditPatImage.DialogResult!=DialogResult.OK){
 				return;
 			}
-			if(formSheetFieldEditPatImage.SheetFieldCur is null){
-				SheetFields.DeleteObject(sheetField.SheetFieldNum);
-				SheetCur.SheetFields.Remove(sheetField);
-			}
-			else{
-				SheetFields.Update(sheetField);
-			}
+			//Kept or deleted in the database with the sheet (SheetFields.Sync), so Cancel of the sheet cancels it too, and a stored signature is only ever changed together with what it was made over.
 			ClearSigs();
 			sheetField.BitmapLoaded?.Dispose();
 			sheetField.BitmapLoaded=null;
-			LoadImageOnePat(sheetField);
+			if(formSheetFieldEditPatImage.SheetFieldCur is null){
+				SheetCur.SheetFields.Remove(sheetField);
+			}
+			else{
+				SheetFields.CopyPatImage(sheetFieldEdited,sheetField);
+				LoadImageOnePat(sheetField);
+			}
 			//Refresh panel view because PatImage location might have changed to be off the screen.
 			LayoutFields();
 			panelMain.Invalidate();
 		}
 
 		private void panelMain_MouseDown(object sender,MouseEventArgs e) {
+			if(IsLocked()) {
+				return;
+			}
 			_isMouseDown=true;
 			if(checkErase.Checked){
 				return;
@@ -888,6 +899,9 @@ namespace OpenPmsDental {
 		}
 
 		private void panelMain_MouseMove(object sender,MouseEventArgs e) {
+			if(IsLocked()) {
+				return;
+			}
 			Point pointSheet=new Point(LayoutManager.Unscale(e.X),LayoutManager.Unscale(e.Y));
 			if(!_isMouseDown) {
 				SheetField sheetField=HitTest(pointSheet);
@@ -930,6 +944,7 @@ namespace OpenPmsDental {
 							dist=(float)Math.Sqrt(Math.Pow(Math.Abs(x-pointFEraser.X),2)+Math.Pow(Math.Abs(y-pointFEraser.Y),2));
 							if(dist<=radius){//testing circle intersection here
 								SheetCur.SheetFields.Remove(SheetCur.SheetFields[i]);
+								ClearSigs();//the drawing was part of what was signed
 								panelMain.Invalidate();
 								return;
 							}
@@ -1038,7 +1053,7 @@ namespace OpenPmsDental {
 				Rectangle rectangle=new Rectangle(SheetCur.SheetFields[i].XPos,SheetCur.SheetFields[i].YPos,SheetCur.SheetFields[i].Width,SheetCur.SheetFields[i].Height);
 				if(SheetCur.SheetFields[i].FieldType==SheetFieldType.InputField){
 					Color colorBack=Color.FromArgb(245,245,200);
-					if(!panelMain.Enabled) {
+					if(IsLocked()) {
 						colorBack=Color.FromArgb(240,240,240);//light gray for disabled
 					}
 					using Brush brushBack=new SolidBrush(colorBack);
@@ -1104,7 +1119,7 @@ namespace OpenPmsDental {
 				}
 				Rectangle rectangle=new Rectangle(SheetCur.SheetFields[i].XPos,SheetCur.SheetFields[i].YPos,SheetCur.SheetFields[i].Width,SheetCur.SheetFields[i].Height);
 				Color colorBack=Color.FromArgb(245,245,200);
-				if(!panelMain.Enabled) {
+				if(IsLocked()) {
 					colorBack=Color.FromArgb(240,240,240);//light gray for disabled
 				}
 				using Brush brushBack=new SolidBrush(colorBack);
@@ -1268,6 +1283,9 @@ namespace OpenPmsDental {
 
 		private void PanelMain_PreviewKeyDown(object sender,PreviewKeyDownEventArgs e)	{
 			//preview is used because Tab doesn't hit KeyDown because it's intercepted by Windows to select the next control
+			if(IsLocked()) {
+				return;
+			}
 			if(e.KeyCode==Keys.Space) {
 				SheetField sheetField=SheetCur.SheetFields.Find(x=>x.TabOrder==_tabCurrent);
 				if(sheetField==null) {
@@ -2037,6 +2055,32 @@ namespace OpenPmsDental {
 			RepositionControls();
 		}
 
+		///<summary>True when a signature box held a signature when the sheet was read: it opens locked.</summary>
+		private bool IsSignedAsLoaded() {
+			return SheetCur.SheetFields.Any(x => x.FieldType.In(SheetFieldType.SigBox,SheetFieldType.SigBoxPractice) && x.FieldValue.Length>1);
+		}
+
+		///<summary>True while the answers cannot be changed: a signed sheet nobody unlocked, or no permission.</summary>
+		private bool IsLocked() {
+			return _isLockedInKiosk || !panelMain.Enabled;
+		}
+
+		///<summary>A signed sheet in the kiosk: no Unlock (the patient must not change what was signed), but a signature box that is still empty can be signed, for example the patient's after the practice's.</summary>
+		private void LockInKiosk() {
+			if(_listSignatureBoxWrappers.All(x => ((SheetField)x.Tag).FieldValue.Length>1)) {
+				panelMain.Enabled=false;
+				return;
+			}
+			_isLockedInKiosk=true;
+			for(int i=0;i<panelMain.Controls.Count;i++) {
+				if(!(panelMain.Controls[i] is SignatureBoxWrapper signatureBoxWrapper) || ((SheetField)signatureBoxWrapper.Tag).FieldValue.Length>1) {
+					panelMain.Controls[i].Enabled=false;
+				}
+			}
+			checkErase.Enabled=false;
+			panelMain.Invalidate();
+		}
+
 		///<summary>For all the combo boxes on the form, selects the first option if nothing is already selected.</summary>
 		private void SelectFirstOptionComboBoxes() {
 			for(int i=0;i<panelMain.Controls.Count;i++){
@@ -2197,7 +2241,9 @@ namespace OpenPmsDental {
 			}
 			else {
 				Sheets.Update(SheetCur);
+				Sheets.MakeMovedLogEntries(SheetCur,_patNumOld);
 			}
+			_patNumOld=SheetCur.PatNum;
 			DidChangeSheet=true;
 			for(int i=0;i<SheetCur.SheetFields.Count;i++){//Set all sheetfield.SheetNums
 				SheetCur.SheetFields[i].SheetNum=SheetCur.SheetNum;
@@ -2400,6 +2446,9 @@ namespace OpenPmsDental {
 		}
 
 		private void FillFieldsFromScreenings(){
+			if(IsLocked()) {
+				return;//nothing can have been changed, and what was signed stays exactly as it is
+			}
 			for(int i=0;i<panelMain.Controls.Count;i++){
 				if(panelMain.Controls[i].GetType()!=typeof(ScreenToothChart)) {
 					continue;
@@ -2428,7 +2477,12 @@ namespace OpenPmsDental {
 					}
 					value+=String.Join(",",listUserControlScreenTeeth[j].GetSelected());
 				}
-				((SheetField)panelMain.Controls[i].Tag).FieldValue=value;
+				SheetField sheetField=(SheetField)panelMain.Controls[i].Tag;
+				if(sheetField.FieldValue!=value) {
+					//The chart is part of what was signed: signatures made before this opening go, as with every other answer. One made just now is read after this.
+					_listSignatureBoxWrappers.FindAll(x => !x.GetSigChanged()).ForEach(x => x.ClearSignature(clearTopazTablet:false));
+				}
+				sheetField.FieldValue=value;
 			}
 		}
 
@@ -2622,11 +2676,7 @@ namespace OpenPmsDental {
 			}
 			Patient patient=Patients.GetPat(SheetCur.PatNum);
 			string tempFile=PrefC.GetRandomTempFile(".pdf");
-			string rawBase64="";
 			SheetPrinting.CreatePdf(SheetCur,tempFile,StatementCur);
-			if(PrefC.AtoZfolderUsed!=DataStorageType.LocalAtoZ) {
-				rawBase64=Convert.ToBase64String(System.IO.File.ReadAllBytes(tempFile));//Todo test this
-			}
 			//Check for an explicit image category to potentially override the autosave category.
 			SheetDef sheetDef=SheetDefs.GetSheetDef(SheetCur.SheetDefNum, hasExceptions:false);//this is wrong
 			if(charUsage=='U' && sheetDef!=null && sheetDef.AutoCheckSaveImageDocCategory!=0) {
@@ -2637,34 +2687,19 @@ namespace OpenPmsDental {
 			//This is wrong. It clearly says in FormDefEditImages that U should be "only one".
 			//But maybe someone is already using multiple for some reason, so we won't fix it.
 			for(int i=0;i<listDefsImageCat.Count;i++) {//usually only one, but do allow them to be saved once per image category.
-				OpenPmsDentalBusiness.Document documentSave=new Document();
-				documentSave.DocNum=Documents.Insert(documentSave);
-				string fileName=genericFileName+documentSave.DocNum;
-				documentSave.ImgType=ImageType.Document;
-				documentSave.DateCreated=DateTime.Now;
-				documentSave.PatNum=patient.PatNum;
-				documentSave.DocCategory=listDefsImageCat[i].DefNum;
-				documentSave.Description=fileName;//no extension.
-				documentSave.RawBase64=rawBase64;//blank if using AtoZfolder
-				if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ) {
-					string filePath=ImageStore.GetPatientFolder(patient,ImageStore.GetPreferredAtoZpath());
-					while(File.Exists(filePath+"\\"+fileName+".pdf")) {
-						fileName+="x";
-					}
-					File.Copy(tempFile,filePath+"\\"+fileName+".pdf");
-				}
-				else if(CloudStorage.IsCloudStorage) {
+				long defNumCategory=listDefsImageCat[i].DefNum;
+				if(CloudStorage.IsCloudStorage) {
 					//Upload file to patient's AtoZ folder
 					UI.ProgressWin progressWin=new UI.ProgressWin();
-					progressWin.StartingMessage="Uploading Treatment Plan...";
-					progressWin.ActionMain=() => CloudStorage.Upload(ImageStore.GetPatientFolder(patient,""),fileName+".pdf",File.ReadAllBytes(tempFile));
+					progressWin.StartingMessage="Uploading...";
+					progressWin.ActionMain=() => ImageStore.ImportArchive(tempFile,defNumCategory,patient,docNum => genericFileName+docNum);
 					progressWin.ShowDialog();
 					if(progressWin.IsCancelled){
 						break;
 					}
+					continue;
 				}
-				documentSave.FileName=fileName+".pdf";//file extension used for both DB images and AtoZ images
-				Documents.Update(documentSave);
+				ImageStore.ImportArchive(tempFile,defNumCategory,patient,docNum => genericFileName+docNum);
 			}
 			try {
 				File.Delete(tempFile); //cleanup the temp file.
@@ -2695,6 +2730,7 @@ namespace OpenPmsDental {
 			if(SheetCur.SheetType==SheetTypeEnum.Screening) {
 				Screens.DeleteForSheet(SheetCur.SheetNum);
 			}
+			SheetCur.PatNum=_patNumOld;//a Change Patient that was not saved: the sheet is deleted from the chart it is in, and logged there
 			Sheets.Delete(SheetCur.SheetNum,SheetCur.PatNum,SheetCur.ShowInTerminal);
 			SecurityLogs.MakeLogEntry(EnumPermType.SheetEdit,SheetCur.PatNum,SheetCur.Description
 				+" "+Lan.g(this,"deleted from")+" "+SheetCur.DateTimeSheet.ToShortDateString());
@@ -2725,18 +2761,10 @@ namespace OpenPmsDental {
 
 		///<summary>Checks to see if edits have been made by another user. If so, user must confirm before saving changes.</summary>
 		private bool OkToSaveBecauseNoOtherEdits() {
-			//The DB sheet may not have truly had any changes for current sheet, but someone opened the sheet and clicked OK.
-			if(SheetCur.IsNew){
-				return true;
+			if(IsStatement || !butOK.Enabled) {
+				return true;//TryToSaveData saves nothing
 			}
-			if(SheetCur.SheetNum==0){
-				return true;
-			}
-			Sheet sheet=Sheets.GetOne(SheetCur.SheetNum);
-			if(sheet==null){
-				return true;
-			}
-			if(sheet.DateTSheetEdited<=SheetCur.DateTSheetEdited){
+			if(!Sheets.IsChangedSinceRead(SheetCur)){
 				return true;
 			}
 			if(MsgBox.Show(this,MsgBoxButtons.OKCancel,"There have been changes to this sheet since it was loaded.  If you continue those changes will be overwritten.  Continue anyway?")) {

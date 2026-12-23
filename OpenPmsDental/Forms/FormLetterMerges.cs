@@ -474,23 +474,8 @@ namespace OpenPmsDental{
 			if(letterMerge.ImageFolder==0) {//This shouldn't happen
 				return new Document();
 			}
-			string rawBase64="";
-			if(PrefC.AtoZfolderUsed==DataStorageType.InDatabase) {
-				rawBase64=Convert.ToBase64String(File.ReadAllBytes(fileSourcePath));
-			}
-			Document documentSave=new Document();
-			documentSave.DocNum=Documents.Insert(documentSave);
-			documentSave.ImgType=ImageType.Document;
-			documentSave.DateCreated=DateTime.Now;
-			documentSave.PatNum=_patient.PatNum;
-			documentSave.DocCategory=letterMerge.ImageFolder;
-			documentSave.Description=letterMerge.Description+documentSave.DocNum;//no extension.
-			documentSave.RawBase64=rawBase64;//blank if using AtoZfolder
-			documentSave.FileName=ODFileUtils.CleanFileName(documentSave.Description)+GetFileExtensionForWordDoc(fileSourcePath);
-			string fileDestPath=ImageStore.GetFilePath(documentSave,ImageStore.GetPatientFolder(_patient,ImageStore.GetPreferredAtoZpath()));
-			FileAtoZ.Copy(fileSourcePath,fileDestPath,FileAtoZSourceDestination.LocalToAtoZ);
-			Documents.Update(documentSave);
-			return documentSave;
+			return ImageStore.ImportArchive(fileSourcePath,letterMerge.ImageFolder,_patient,docNum => letterMerge.Description+docNum,
+				GetFileExtensionForWordDoc(fileSourcePath));
 		}
 
 		private void butEditTemplate_Click(object sender, System.EventArgs e) {

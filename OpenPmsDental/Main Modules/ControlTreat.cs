@@ -2438,12 +2438,8 @@ namespace OpenPmsDental{
 			//Gauranteed to have at least one image category at this point.
 			//Saving pdf to tempfile first simplifies this code, but can use extra bandwidth copying the file to and from the temp directory/Open Dent imgs.
 			string tempFile=PrefC.GetRandomTempFile(".pdf");
-			string rawBase64="";
 			if(DoPrintUsingSheets()) {
 				SheetPrinting.CreatePdf(sheet,tempFile,null);
-				if(PrefC.AtoZfolderUsed!=DataStorageType.LocalAtoZ) {
-					rawBase64=Convert.ToBase64String(System.IO.File.ReadAllBytes(tempFile));//Todo test this
-				}
 			}
 			else {//classic TPs
 				MigraDoc.Rendering.PdfDocumentRenderer pdfDocumentRenderer;
@@ -2451,42 +2447,23 @@ namespace OpenPmsDental{
 				pdfDocumentRenderer.Document=CreateDocument();
 				pdfDocumentRenderer.RenderDocument();
 				pdfDocumentRenderer.Save(tempFile);
-				if(PrefC.AtoZfolderUsed!=DataStorageType.LocalAtoZ) {
-					//The saved file's bytes: PDFsharp 6 saves a document only once.
-					rawBase64=Convert.ToBase64String(System.IO.File.ReadAllBytes(tempFile));
-				}
 			}
 			for(int i=0;i< listNumsCategories.Count;i++) {//usually only one, but do allow them to be saved once per image category.
-				OpenPmsDentalBusiness.Document documentSave=new Document();
-				documentSave.DocNum=Documents.Insert(documentSave);
-				string fileName="TPArchive"+documentSave.DocNum;
-				documentSave.ImgType=ImageType.Document;
-				documentSave.DateCreated=DateTime.Now;
-				documentSave.PatNum=PatientCur.PatNum;
-				documentSave.DocCategory=listNumsCategories[i];
-				documentSave.Description=fileName;//no extension.
-				documentSave.RawBase64=rawBase64;//blank if using AtoZfolder
-				if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ) {
-					string filePath=ImageStore.GetPatientFolder(PatientCur,ImageStore.GetPreferredAtoZpath());
-					while(File.Exists(filePath+"\\"+fileName+".pdf")) {
-						fileName+="x";
-					}
-					File.Copy(tempFile,filePath+"\\"+fileName+".pdf");
-				}
-				else if(CloudStorage.IsCloudStorage) {
+				long defNumCategory=listNumsCategories[i];
+				Document documentSave=null;
+				if(CloudStorage.IsCloudStorage) {
 					//Upload file to patient's AtoZ folder
 					UI.ProgressWin progressWin=new UI.ProgressWin();
 					progressWin.StartingMessage="Uploading Treatment Plan....";
-					progressWin.ActionMain=() => {
-						CloudStorage.Upload(ImageStore.GetPatientFolder(PatientCur,""),fileName+".pdf",File.ReadAllBytes(tempFile));
-					};
+					progressWin.ActionMain=() => documentSave=ImageStore.ImportArchive(tempFile,defNumCategory,PatientCur,docNum => "TPArchive"+docNum);
 					progressWin.ShowDialog();
-					if(progressWin.IsCancelled){
+					if(progressWin.IsCancelled || documentSave==null){
 						break;
 					}
 				}
-				documentSave.FileName=fileName+".pdf";//file extension used for both DB images and AtoZ images
-				Documents.Update(documentSave);
+				else {
+					documentSave=ImageStore.ImportArchive(tempFile,defNumCategory,PatientCur,docNum => "TPArchive"+docNum);
+				}
 				listDocumentsRetVals.Add(documentSave);
 			}
 			try {
