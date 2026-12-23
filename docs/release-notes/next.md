@@ -115,6 +115,22 @@ the program sends, and when, in the [privacy statement](../privacy.md).
 - A patient who has images or eForms can no longer be deleted; the message says how many there are. Pending insurance is deleted with the patient.
 - HL7: a message with another patient's e-mail address is no longer refused; the address is left out and the message's note says so.
 
+### Treatment plans, insurance and setup
+
+([design](../specs/inventory-answers.md); [port note](../port-notes/RULES-B.md))
+
+- Scheduled Processes: adding, changing and deleting a time needs the Setup permission; everyone can still look.
+- Insurance Plans, Hide Unused, and Import Ins Plans 834 need the Insurance Plan Edit permission.
+- Import Ins Plans 834: when the file has another group number, filing code or employer than the patient's plan, nothing is changed, and the result lists the patients and what differs.
+- X-Charge setup: changing the Auth Key needs Manage High Security Program Properties, and the key no longer shows.
+- XDR setup: a user restricted to clinics no longer sees Headquarters.
+- Treatment plans: a saved plan signed by the practice alone is locked, as one the patient signed, and Clear Signature shows for it.
+- Treatment plans: changing the note of a saved plan needs the Treatment Plan Edit permission, and is in the Audit Trail.
+- Treatment plans: a signed plan can be deleted only after its signature is cleared.
+- Check Insurance Plan Fees and Database Maintenance's plan type tools no longer ask for a password; they say how many plans will change, or which.
+- When a patient gets insurance and the discount plan is dropped, its subscriber note is kept as a commlog.
+- Definitions: unused Auto Deposit Accounts, Task Categories and Operatory Types can be deleted.
+
 ## Fixes
 
 Found while the program's saves were listed for their move to the OpenPMS API, most of them in Open Dental's own code.
@@ -160,6 +176,7 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 
 ([port note](../port-notes/BUGS-SETUP.md))
 
+- XDR setup: a clinic without a location ID of its own is no longer saved with a blank one, and Save no longer puts back IDs changed on another computer.
 - Deleting an auto note no longer deletes the form fields of other auto notes.
 - Cancel in Edit Automation and in Quick Paste Notes now really cancels; new quick paste notes stay where you put them.
 - A renamed patient field keeps its column in the super family list.
@@ -202,6 +219,7 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 
 ([port note](../port-notes/BUGS-INSURANCE.md))
 
+- Import Ins Plans 834: a file without a group number no longer empties the plan's.
 - Edit Insurance Plan: "Create new plan if needed" now also gives the patient their own plan when only benefits or substitution codes were changed; the other subscribers' plan stays as it was.
 - Edit Insurance Plan: picking a plan that one other person has no longer changes, or deletes, that person's plan.
 - Edit Insurance Plan: "Blank Plan" after picking another plan no longer deletes that plan's benefits.
