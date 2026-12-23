@@ -80,3 +80,14 @@ Four tables are the program's to write: `treatplan`, `proctp`, `treatplanattach`
 - Gaps 1, 2, 7, 8, 10 and 11, and what [the design](../specs/api-treatment-plans.md#71-as-built-switched-off-ma-route-tp-2026-12-23) says is to be tried against the real service.
 - `DirectWriters.tsv`: these tables become `routed`.
 
+## Tests
+
+New: `TreatPlansSaveTests` (25) and `TreatPlansSignTests` (14) in `OpenPmsApiTests`, against the stand-in, whose bodies are read by the generated request types. The stand-in seals signatures as the service's source does, and one test
+holds its key, the program's and the service's golden one to the same bytes: a signature the stand-in stored is valid in the program's own signature box, and one the program made before stays valid. The windows themselves were built and
+their source rules checked; none was driven against the stand-in, and no signature pad was tried.
+
+Found by these tests and fixed: `FakeApiServer` could wait for ever when a test had made a window on its thread.
+
+Gate of 2026-12-23, a full build with analyzers and 37 suites: 7,363 tests, 7,164 passed, 199 skipped (galleries, devices), none failed. Among them: `OpenPmsApiTests` 2,037 passed, 24 skipped of 2,061; `UnitTests` 1,722, 3 skipped of
+1,725; `UiRefreshTests` 476, 119 skipped of 595; `ProjectFileTests` 171, 1 skipped of 172 (`DirectWriters.tsv` is unchanged); `MiddleTierMockTests` 152; `NoHqTests` 147; `BPROCTests` 119; `BINBTests` 100, 7 skipped of 107;
+`SignatureTests` 55; `BTPTests` 51, 1 skipped of 52; `GoldenOutputTests` 41; `FormatParityTests` 21. Not run: `WindowChecksTests`, and `-Mode Full`.
