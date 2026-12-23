@@ -92,8 +92,10 @@
 # (docs/specs/api-patients.md and api-procedures.md, section 5).
 # MA-ROUTE-4 to 682c7be with insurance setup saved by whole windows (docs/specs/api-insurance-setup.md, section 5), appointments round one
 # (docs/specs/api-appointments.md), the patients' imports and maintenance checks, and Problem's Reason.
+# MA-ROUTE-5 to 720d4db with treatment plans whole (docs/specs/api-treatment-plans.md, section 5), the patients' gaps closed and the operations of the Legacy
+# claims' sending described (docs/specs/legacy-claims-sending.md).
 # Move the pin to the first tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
-commit=682c7bef02879359c2db0fcde789b2e91751f99c
+commit=720d4db07979af778e680e65e1404e22626e2ecf
 version=1.0.0-draft
-bundle-sha256=67d0312a574a6a06ddda842cb6062366254e703ed1446cc326f0e1aeb13e8784
+bundle-sha256=fe2699c229df34a8d002f21c42e87ed363edaab47eca62a13c276833a3450063

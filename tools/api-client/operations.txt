@@ -889,3 +889,42 @@ unscheduleAppointment
 updateAppointment
 updateBlockout
 updateSchedule
+# Appointments: what round one reads by hand until now (docs/port-notes/MA-ROUTE-APPT.md).
+getScheduleDay
+getScheduleBlock
+getApptViewWhole
+getLabCaseWhole
+getLaboratoryWhole
+# Patients: the image folder of a chart without one (docs/port-notes/MA-ROUTE-PAT.md).
+ensurePatientImageFolder
+# Treatment plans (docs/specs/api-treatment-plans.md, section 5).
+createProcTP
+createTreatPlan
+createTreatPlanAttach
+deleteProcTP
+deleteTreatPlan
+deleteTreatPlanAttach
+getProcTP
+getTreatPlan
+getTreatPlanAttach
+listProcTPs
+listTreatPlanAttaches
+listTreatPlans
+replaceTreatPlanNotes
+saveTreatPlan
+saveTreatPlanEdit
+setTreatPlanPriorities
+signTreatPlan
+synchronizeTreatPlans
+updateProcTP
+updateTreatPlan
+updateTreatPlanAttach
+# Legacy Open Dental claims, sending (docs/specs/legacy-claims-sending.md, section 6); described, served with the feature ClaimsLegacySending.
+beginLegacyClaimSend
+finishLegacyClaimSend
+listLegacyClaimSends
+getLegacyClaimSend
+settleLegacyClaimSend
+beginLegacyRequest
+finishLegacyRequest
+importLegacyReport

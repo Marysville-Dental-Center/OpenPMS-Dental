@@ -69,7 +69,9 @@ CLASS_NAMES = {"Patient": "ApiPatient", "PayPlanCharge": "ApiPayPlanCharge", "Re
                 "InsPlanMergeResult": "ApiInsPlanMergeResult", "InsPlanSubstitution": "ApiInsPlanSubstitution",
                 "InsVerify": "ApiInsVerify", "LabCase": "ApiLabCase", "LabCaseProduct": "ApiLabCaseProduct",
                 "LabTurnaround": "ApiLabTurnaround", "Laboratory": "ApiLaboratory", "Operatory": "ApiOperatory", "Schedule": "ApiSchedule",
-                "UserodApptView": "ApiUserodApptView"}
+                "UserodApptView": "ApiUserodApptView",
+                # MA-ROUTE-5: the treatment plans' tables.
+                "ProcTP": "ApiProcTP", "TreatPlan": "ApiTreatPlan", "TreatPlanAttach": "ApiTreatPlanAttach", "TreatPlanSignBox": "ApiTreatPlanSignBox"}
 
 
 def read_pin():
