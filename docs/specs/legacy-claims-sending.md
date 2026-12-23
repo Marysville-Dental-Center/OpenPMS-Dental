@@ -565,7 +565,7 @@ The program's run against the stand-in API and stand-in connections; none reache
 | LS-1 | The specification: section 6, the feature, the changed texts of `ClaimsOwner`, the jobs and the question's `Send` | the answers of 12 |
 | LS-2 | The service: the two questions "owns" and "sends", the second row, the area answered with the setting on, the jobs of section 10, A2 to A4 | LS-1 |
 | LS-3 | The service: sends, settling, evidence, the import | LS-1 |
-| LS-4 | The program: the two switches, the connections' three results, Begin and Result, the journal, the validations' requests | LS-1, the stand-in API |
+| LS-4 | The program: the two switches, the connections' three results, Begin and Result, the journal, the validations' requests. An answer of `submitClearinghouseBatch` with `Replayed` is another batch's unless the program repeated its own request: it counts as not sent | LS-1, the stand-in API |
 | LS-5 | The program: reports, attachments' saves, eligibility | LS-4 |
 | LS-6 | The windows, the texts, the alert, the how-to guide, the gallery | LS-4 |
 | LS-7 | Canada: the service's rules, then sending, answers, reversal, outstanding transactions | its own step, later (section 11, 1) |
