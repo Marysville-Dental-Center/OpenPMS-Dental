@@ -1,0 +1,387 @@
+// BUGS-TASKS (docs/specs/api-tasks-commlog.md, section 9): the bugs of the tasks area whose cure is in the business layer, against the scratch
+// database of TaskFilterDb: the unread marks and the save, read-only tasks, repeating reminders, subscriptions, filters in a tree of lists, and
+// the task history. Each test names the bug it holds. Synthetic data only.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDentalBusiness;
+using UnitTestsCore;
+
+namespace BTASKTests {
+	[TestClass]
+	public class TaskBugDbTests {
+		private const string ALTERED="Not allowed to save changes because the task has been altered by someone else.";
+		private Userod _userBefore=null!;
+		///<summary>The signed-in user of each test, with no permission at all.</summary>
+		private Userod _user=null!;
+		private Userod _userAuthor=null!;
+		private Userod _userReader=null!;
+		///<summary>A list of this test's own: the shared set of TaskFilterDb stays as it is.</summary>
+		private long _taskListNum;
+
+		[TestInitialize]
+		public void TestInitialize() {
+			TaskFilterDb.Begin();
+			_userBefore=Security.CurUser;
+			_user=NewUser();
+			_userAuthor=NewUser();
+			_userReader=NewUser();
+			_taskListNum=TaskListT.CreateTaskList("BTASK bugs").TaskListNum;
+			Security.CurUser=_user;
+			Prefs.UpdateBool(PrefName.TasksNewTrackedByUser,true);
+		}
+
+		[TestCleanup]
+		public void TestCleanup() {
+			if(TaskFilterDb.SkipReason!=null) {
+				return;
+			}
+			Prefs.UpdateBool(PrefName.TasksNewTrackedByUser,false);
+			Security.CurUser=_userBefore;
+		}
+
+		#region Helpers
+		private static Userod NewUser(params EnumPermType[] arrayPermTypes) {
+			long userGroupNum=UserGroupT.CreateUserGroup("BTASK "+Guid.NewGuid().ToString("N").Substring(0,8));
+			foreach(EnumPermType permType in arrayPermTypes) {
+				GroupPermissions.Insert(new GroupPermission { UserGroupNum=userGroupNum,PermType=permType,NewerDate=DateTime.MinValue,NewerDays=0 });
+			}
+			GroupPermissions.RefreshCache();
+			return UserodT.CreateUser(userGroupNumbers:new List<long> { userGroupNum });
+		}
+
+		///<summary>A task by the author, read back from the database as a window opens it.</summary>
+		private Task NewTask(long taskListNum,Action<Task>? action=null) {
+			Task task=new Task { TaskListNum=taskListNum,Descript="Synthetic: call the lab",UserNum=_userAuthor.UserNum,DateTimeEntry=DateTime.Now.AddDays(-1) };
+			action?.Invoke(task);
+			Tasks.Insert(task);
+			return Tasks.GetOne(task.TaskNum);
+		}
+
+		private static List<long> GetMarkedUserNums(long taskNum) {
+			return DataCore.GetTable("SELECT UserNum FROM taskunread WHERE TaskNum="+taskNum).Rows.Cast<System.Data.DataRow>().Select(x => PIn.Long(x[0].ToString())).ToList();
+		}
+
+		private static string GetRefusal(Action action) {
+			try {
+				action();
+			}
+			catch(Exception ex) {
+				return ex.Message;
+			}
+			return "";
+		}
+		#endregion Helpers
+
+		#region The save and its marks (bugs 1, 2, 4, 18, 20)
+		[TestMethod]
+		public void Bug1_AChangedDescription_PopsUp_TheShortOneDoesNot() {
+			Task taskOld=NewTask(_taskListNum);
+			Task task=taskOld.Copy();
+			Assert.IsFalse(Tasks.IsPopupNeeded(task,taskOld,isNew:false,didNotesChange:false),"saved unchanged");
+			task.DescriptOverride="Lab";
+			Assert.IsFalse(Tasks.IsPopupNeeded(task,taskOld,isNew:false,didNotesChange:false),"the short description");
+			task.Descript="Synthetic: call the lab today";
+			Assert.IsTrue(Tasks.IsPopupNeeded(task,taskOld,isNew:false,didNotesChange:false),"the description");
+			task.TaskStatus=TaskStatusEnum.Done;
+			Assert.IsFalse(Tasks.IsPopupNeeded(task,taskOld,isNew:false,didNotesChange:false),"finished with the same save");
+			Assert.IsTrue(Tasks.IsPopupNeeded(taskOld,taskOld,isNew:true,didNotesChange:false),"a new task");
+		}
+
+		[TestMethod]
+		public void Bug2_ARefusedSave_LeavesEverybodysMarks() {
+			Task taskOld=NewTask(_taskListNum);
+			TaskUnreads.SetUnread(_user.UserNum,taskOld.Copy());
+			TaskUnreads.SetUnread(_userReader.UserNum,taskOld.Copy());
+			DataCore.NonQ("UPDATE task SET Descript='Synthetic: changed elsewhere' WHERE TaskNum="+taskOld.TaskNum);
+			Task task=taskOld.Copy();
+			task.TaskStatus=TaskStatusEnum.Done;
+			Assert.AreEqual(ALTERED,GetRefusal(() => Tasks.SaveFromTaskEdit(task,taskOld,isNewChecked:false,isInOthersInbox:false)));
+			CollectionAssert.AreEquivalent(new[] { _user.UserNum,_userReader.UserNum },GetMarkedUserNums(taskOld.TaskNum),"Done");
+			task=taskOld.Copy();
+			task.PriorityDefNum=1;
+			Assert.AreEqual(ALTERED,GetRefusal(() => Tasks.SaveFromTaskEdit(task,taskOld,isNewChecked:false,isInOthersInbox:false)));
+			CollectionAssert.AreEquivalent(new[] { _user.UserNum,_userReader.UserNum },GetMarkedUserNums(taskOld.TaskNum),"read");
+		}
+
+		[TestMethod]
+		public void Bug2_ASave_WritesTheMarksAfterTheTask() {
+			Task taskOld=NewTask(_taskListNum);
+			TaskUnreads.SetUnread(_user.UserNum,taskOld.Copy());
+			TaskUnreads.SetUnread(_userReader.UserNum,taskOld.Copy());
+			Task task=taskOld.Copy();
+			Assert.IsFalse(Tasks.SaveFromTaskEdit(task,taskOld,isNewChecked:false,isInOthersInbox:false));
+			CollectionAssert.AreEquivalent(new[] { _userReader.UserNum },GetMarkedUserNums(task.TaskNum),"saved unchanged is read, for this user");
+			Tasks.SaveFromTaskEdit(task,taskOld,isNewChecked:true,isInOthersInbox:false);
+			CollectionAssert.AreEquivalent(new[] { _user.UserNum,_userReader.UserNum },GetMarkedUserNums(task.TaskNum),"New ticked");
+			Assert.IsTrue(Tasks.SaveFromTaskEdit(task,taskOld,isNewChecked:false,isInOthersInbox:true),"read in someone else's inbox: the lists refresh");
+			CollectionAssert.AreEquivalent(new[] { _userReader.UserNum },GetMarkedUserNums(task.TaskNum));
+			task.TaskStatus=TaskStatusEnum.Done;
+			Tasks.SaveFromTaskEdit(task,taskOld,isNewChecked:false,isInOthersInbox:false);
+			Assert.AreEqual(0,GetMarkedUserNums(task.TaskNum).Count,"Done");
+			Assert.AreEqual(TaskStatusEnum.Done,Tasks.GetOne(task.TaskNum).TaskStatus);
+		}
+
+		[TestMethod]
+		public void Bug2_AFutureReminder_StaysUnreadForTheUserWhoSavesIt_AlsoInAnotherInbox() {
+			Task taskOld=NewTask(_taskListNum,x => {
+				x.ReminderGroupId="Synthetic2Future";
+				x.ReminderType=TaskReminderType.Once;
+				x.DateTimeEntry=DateTime.Today.AddDays(3);
+			});
+			Task task=taskOld.Copy();
+			task.IsUnread=true;//the inbox owner's mark, which the window reads there
+			Assert.IsFalse(Tasks.SaveFromTaskEdit(task,taskOld,isNewChecked:false,isInOthersInbox:true));
+			CollectionAssert.AreEquivalent(new[] { _user.UserNum },GetMarkedUserNums(task.TaskNum));
+		}
+
+		[TestMethod]
+		public void Bug4_AddUnreads_TheAuthorsMarkIsNotTheActingUsers() {
+			Task task=NewTask(_taskListNum);
+			Assert.IsFalse(TaskUnreads.AddUnreads(task,_user.UserNum));
+			Assert.IsFalse(task.IsUnread,"the lists show the flag as the signed-in user's own");
+			CollectionAssert.AreEquivalent(new[] { _userAuthor.UserNum },GetMarkedUserNums(task.TaskNum));
+		}
+
+		[TestMethod]
+		public void Bug18_AReopenedTask_HasNoFinishedTime_AndItsNextFinishIsNow() {
+			DateTime dateTimeNow=new DateTime(2026,5,6,7,8,9).AddMilliseconds(123);
+			DateTime dateTimeFirst=new DateTime(2026,1,2,3,4,5);
+			Task taskDone=new Task { TaskStatus=TaskStatusEnum.Done,DateTimeFinished=dateTimeFirst };
+			Assert.AreEqual(DateTime.MinValue,Tasks.GetDateTimeFinished(TaskStatusEnum.Viewed,taskDone,dateTimeFirst,dateTimeNow),"opened again");
+			Assert.AreEqual(dateTimeFirst,Tasks.GetDateTimeFinished(TaskStatusEnum.Done,taskDone,dateTimeFirst,dateTimeNow),"still done");
+			Task taskOpen=new Task { TaskStatus=TaskStatusEnum.Viewed,DateTimeFinished=dateTimeFirst };//reopened by an earlier release
+			Assert.AreEqual(new DateTime(2026,5,6,7,8,9),Tasks.GetDateTimeFinished(TaskStatusEnum.Done,taskOpen,dateTimeFirst,dateTimeNow),"finished now");
+			DateTime dateTimeTyped=new DateTime(2026,5,1,12,0,0);
+			Assert.AreEqual(dateTimeTyped,Tasks.GetDateTimeFinished(TaskStatusEnum.Done,taskOpen,dateTimeTyped,dateTimeNow),"a time that was typed");
+		}
+
+		[TestMethod]
+		public void Bug20_AChangeElsewhereToAnyField_RefusesTheSave_InsteadOfBeingOverwritten() {
+			Task taskOld=NewTask(_taskListNum);
+			string[] arrayChanges={ "PriorityDefNum=77","Category=78","DescriptOverride='Lab'","IsReadOnly=1","ReminderGroupId='Synthetic20'","ReminderType=1",
+				"ReminderFrequency=2" };
+			foreach(string change in arrayChanges) {
+				Assert.IsFalse(Tasks.WasTaskAltered(taskOld),"before "+change);
+				DataCore.NonQ("UPDATE task SET "+change+" WHERE TaskNum="+taskOld.TaskNum);
+				Task task=taskOld.Copy();
+				task.Descript="Synthetic: my change";
+				Assert.AreEqual(ALTERED,GetRefusal(() => Tasks.Update(task,taskOld)),change);
+				Assert.AreEqual("1",DataCore.GetScalar("SELECT COUNT(*) FROM task WHERE TaskNum="+taskOld.TaskNum+" AND "+change),change+" is kept");
+				Tasks.Update(taskOld);
+			}
+			Task taskNew=new Task { TaskListNum=-1 };//as the windows make a new task, whose short description is null until it is read back
+			Tasks.Insert(taskNew);
+			Assert.IsFalse(Tasks.WasTaskAltered(taskNew));
+		}
+		#endregion The save and its marks (bugs 1, 2, 4, 18, 20)
+
+		#region Read-only tasks
+		[TestMethod]
+		public void ReadOnly_FinishedOnlyByItsAuthor_TheInboxItIsIn_OrThePermission() {
+			TaskList taskListInbox=TaskListT.CreateTaskList("BTASK inbox");
+			Task task=NewTask(taskListInbox.TaskListNum,x => x.IsReadOnly=true);
+			//Another user added a note: that decides who may edit the task, not who may finish it.
+			TaskNotes.Insert(new TaskNote { TaskNum=task.TaskNum,UserNum=_userReader.UserNum,Note="Synthetic" });
+			Assert.IsFalse(Tasks.IsFinishAllowed(task),"anyone else");
+			Task taskNoList=task.Copy();
+			taskNoList.TaskListNum=0;
+			Assert.IsFalse(Tasks.IsFinishAllowed(taskNoList),"a task in no list is not in the inbox of a user who has none");
+			Security.CurUser=_userAuthor;
+			Assert.IsTrue(Tasks.IsFinishAllowed(task),"the author");
+			Security.CurUser=_user;
+			_user.TaskListInBox=taskListInbox.TaskListNum;
+			Assert.IsTrue(Tasks.IsFinishAllowed(task),"in the user's inbox");
+			Security.CurUser=NewUser(EnumPermType.EditReadOnlyTasks);
+			Assert.IsTrue(Tasks.IsFinishAllowed(task),"Edit Read Only Tasks");
+			Security.CurUser=NewUser();
+			task.IsReadOnly=false;
+			Assert.IsTrue(Tasks.IsFinishAllowed(task),"not read only");
+		}
+
+		[TestMethod]
+		public void ReadOnly_MarkDone_RefusedWithTheProgramsWords_NothingWritten() {
+			Task task=NewTask(_taskListNum,x => x.IsReadOnly=true);
+			TaskUnreads.SetUnread(_userReader.UserNum,task.Copy());
+			string refusal=GetRefusal(() => Tasks.MarkDone(task));
+			StringAssert.StartsWith(refusal,"Not authorized.");
+			StringAssert.EndsWith(refusal,"Edit Read Only Tasks");
+			Assert.AreEqual(TaskStatusEnum.New,task.TaskStatus,"the task on screen is as it was");
+			Assert.AreEqual(TaskStatusEnum.New,Tasks.GetOne(task.TaskNum).TaskStatus);
+			CollectionAssert.AreEquivalent(new[] { _userReader.UserNum },GetMarkedUserNums(task.TaskNum));
+			Assert.AreEqual(0,TaskHists.GetArchivesForTask(task.TaskNum).Count);
+			//The task window saves through the same check.
+			Task taskDone=task.Copy();
+			taskDone.TaskStatus=TaskStatusEnum.Done;
+			Assert.AreEqual(refusal,GetRefusal(() => Tasks.SaveFromTaskEdit(taskDone,task,isNewChecked:false,isInOthersInbox:false)));
+			//Reading it is anyone's.
+			Task taskViewed=task.Copy();
+			taskViewed.TaskStatus=TaskStatusEnum.Viewed;
+			Assert.AreEqual("",GetRefusal(() => Tasks.Update(taskViewed,task)));
+		}
+
+		[TestMethod]
+		public void MarkDone_WritesTheTaskTheMarksAndTheHistory() {
+			Task task=NewTask(_taskListNum,x => x.DateTimeFinished=new DateTime(2026,1,2,3,4,5));
+			TaskUnreads.SetUnread(_userReader.UserNum,task.Copy());
+			Tasks.MarkDone(task);
+			Assert.IsFalse(Tasks.WasTaskAltered(task),"the task on screen is the one in the database");
+			Task taskDb=Tasks.GetOne(task.TaskNum);
+			Assert.AreEqual(TaskStatusEnum.Done,taskDb.TaskStatus);
+			Assert.AreEqual(DateTime.Today,taskDb.DateTimeFinished.Date,"not the time left from an earlier finish (bug 18)");
+			Assert.AreEqual(0,GetMarkedUserNums(task.TaskNum).Count);
+			TaskHist taskHist=TaskHists.GetArchivesForTask(task.TaskNum).Single();
+			Assert.AreEqual(_user.UserNum,taskHist.UserNumHist);
+			Assert.AreEqual(_userAuthor.UserNum,taskHist.UserNum);
+		}
+		#endregion Read-only tasks
+
+		#region Subscriptions and lists (bugs 3, 7)
+		[TestMethod]
+		public void Bug3_AUserSubscribedToAListAndTheListAboveIt_GetsATaskOnce() {
+			TaskList taskListTop=TaskListT.CreateTaskList("BTASK top");
+			TaskList taskListBelow=TaskListT.CreateTaskList("BTASK below",parent:taskListTop.TaskListNum);
+			TaskSubscriptionT.CreateTaskSubscription(_user.UserNum,taskListTop.TaskListNum);
+			TaskSubscriptionT.CreateTaskSubscription(_user.UserNum,taskListBelow.TaskListNum);
+			Task task=NewTask(taskListBelow.TaskListNum);
+			TaskUnreads.SetUnread(_user.UserNum,task.Copy());
+			List<Task> listTasks=Tasks.GetNewTasksThisUser(_user.UserNum,0);
+			Assert.AreEqual(1,listTasks.Count(x => x.TaskNum==task.TaskNum));
+			Assert.IsTrue(listTasks.Single(x => x.TaskNum==task.TaskNum).IsUnread);
+		}
+
+		[TestMethod]
+		public void Bug7_AFilterInTheTree_IsLookedForInTheListsBelow_AndOnlyThere() {
+			TaskList taskListTop=TaskListT.CreateTaskList("BTASK filter top");
+			TaskList taskListMiddle=TaskListT.CreateTaskList("BTASK filter middle",parent:taskListTop.TaskListNum);
+			TaskList taskListLeaf=TaskListT.CreateTaskList("BTASK filter leaf",parent:taskListMiddle.TaskListNum);
+			TaskListT.CreateTaskList("BTASK filter elsewhere",globalTaskFilterType:EnumTaskFilterType.Clinic);
+			Assert.IsFalse(TaskLists.HasGlobalFilterTypeInTree(taskListTop),"none below; one elsewhere does not count");
+			Assert.IsFalse(TaskLists.HasGlobalFilterTypeInTree(taskListTop,TaskLists.GetAll()));
+			taskListLeaf.GlobalTaskFilterType=EnumTaskFilterType.Clinic;
+			TaskLists.Update(taskListLeaf);
+			Assert.IsTrue(TaskLists.HasGlobalFilterTypeInTree(taskListTop),"two lists down");
+			//Lists that are each other's parent (Database Maintenance repairs them) end the walk too.
+			List<TaskList> listTaskListsRing=new List<TaskList> { new TaskList { TaskListNum=1,Parent=2 },new TaskList { TaskListNum=2,Parent=1 } };
+			listTaskListsRing.ForEach(x => x.GlobalTaskFilterType=EnumTaskFilterType.None);
+			Assert.IsFalse(TaskLists.HasGlobalFilterTypeInTree(listTaskListsRing[0],listTaskListsRing));
+		}
+		#endregion Subscriptions and lists (bugs 3, 7)
+
+		#region Repeating reminders (bugs 10, 11)
+		[TestMethod]
+		[Timeout(60000)]
+		public void Bug10_AFrequencyOfZero_CountsAsOne_AndNoWeekday_AsTheTasksOwn() {
+			foreach(TaskReminderType taskReminderType in new[] { TaskReminderType.Daily,TaskReminderType.Monthly,TaskReminderType.Yearly,
+				TaskReminderType.Weekly|TaskReminderType.Wednesday,TaskReminderType.Weekly })
+			{
+				DateTime dateTimeStart=DateTime.Today.AddDays(-20).AddHours(9);
+				DateTime dateTimeZero=Tasks.CalcTaskForwardDate(new Task { ReminderType=taskReminderType,ReminderFrequency=0,DateTimeEntry=dateTimeStart });
+				DateTime dateTimeOne=Tasks.CalcTaskForwardDate(new Task { ReminderType=taskReminderType,ReminderFrequency=1,DateTimeEntry=dateTimeStart });
+				Assert.AreEqual(dateTimeOne,dateTimeZero,taskReminderType.ToString());
+				Assert.IsTrue(dateTimeZero.Date>DateTime.Today,taskReminderType.ToString());
+				if(taskReminderType==TaskReminderType.Weekly) {
+					Assert.AreEqual(dateTimeStart.DayOfWeek,dateTimeZero.DayOfWeek,"its own weekday");
+				}
+			}
+		}
+
+		[TestMethod]
+		public void Bug11_AMonthlyReminderOnTheLastDays_GoesBackToItsDay() {
+			int year=DateTime.Today.Year+1;//in the future, so each step is one month
+			while(DateTime.IsLeapYear(year)) {
+				year++;
+			}
+			foreach(int day in new[] { 31,30,29,28 }) {
+				string reminderGroupId="Synthetic11Day"+day;
+				DateTime dateTimeDue=new DateTime(year,1,day,8,30,0);
+				List<int> listDays=new List<int>();
+				for(int month=1;month<=5;month++) {
+					Task task=NewTask(_taskListNum,x => {
+						x.ReminderGroupId=reminderGroupId;
+						x.ReminderType=TaskReminderType.Monthly;
+						x.ReminderFrequency=1;
+						x.DateTimeEntry=dateTimeDue;
+					});
+					dateTimeDue=Tasks.CalcTaskForwardDate(task);
+					Assert.AreEqual(month+1,dateTimeDue.Month);
+					Assert.AreEqual(new TimeSpan(8,30,0),dateTimeDue.TimeOfDay);
+					listDays.Add(dateTimeDue.Day);
+				}
+				CollectionAssert.AreEqual(new[] { 28,Math.Min(day,31),Math.Min(day,30),Math.Min(day,31),Math.Min(day,30) },listDays,"day "+day);
+			}
+		}
+
+		[TestMethod]
+		public void Bug11_AYearlyReminderOf29February_GoesBackToIt() {
+			int year=DateTime.Today.Year+1;
+			while(!DateTime.IsLeapYear(year)) {
+				year++;
+			}
+			DateTime dateTimeDue=new DateTime(year,2,29);
+			for(int i=1;i<=4;i++) {
+				Task task=NewTask(_taskListNum,x => {
+					x.ReminderGroupId="Synthetic11Leap";
+					x.ReminderType=TaskReminderType.Yearly;
+					x.ReminderFrequency=1;
+					x.DateTimeEntry=dateTimeDue;
+				});
+				dateTimeDue=Tasks.CalcTaskForwardDate(task);
+				Assert.AreEqual(new DateTime(year+i,2,DateTime.DaysInMonth(year+i,2)),dateTimeDue);
+			}
+		}
+
+		[TestMethod]
+		public void Bug11_ALateFinish_CatchesUpWithoutLosingTheDay() {
+			//Last due on the 31st of a month at least a year back: the months stepped over do not cut the day of the one it lands on.
+			DateTime dateTimeEntry=new DateTime(DateTime.Today.Year-1,1,31,10,0,0);
+			DateTime dateTimeDue=Tasks.CalcTaskForwardDate(new Task { ReminderType=TaskReminderType.Monthly,ReminderFrequency=1,DateTimeEntry=dateTimeEntry });
+			Assert.AreEqual(DateTime.DaysInMonth(dateTimeDue.Year,dateTimeDue.Month),dateTimeDue.Day);
+			Assert.IsTrue(dateTimeDue.Date>DateTime.Today);
+		}
+		#endregion Repeating reminders (bugs 10, 11)
+
+		#region History, sorting and attachments (bugs 12, 16, 37)
+		[TestMethod]
+		public void Bug12_APriorityFromOrToNone_IsNamed_InsteadOfAnError() {
+			Def defHigh=DefT.CreateDefinition(DefCat.TaskPriorities,"Synthetic High");
+			TaskHist taskHist=new TaskHist(new Task { DateTimeEntry=DateTime.Today });
+			TaskHist taskHistNext=new TaskHist(new Task { DateTimeEntry=DateTime.Today,PriorityDefNum=defHigh.DefNum });
+			Assert.AreEqual("Task priority changed from none to Synthetic High.\r\n",TaskHists.GetChangesDescription(taskHist,taskHistNext));
+			taskHist.PriorityDefNum=999999;
+			Assert.AreEqual("Task priority changed from (DELETED) to Synthetic High.\r\n",TaskHists.GetChangesDescription(taskHist,taskHistNext));
+		}
+
+		[TestMethod]
+		public void Bug37_AListWithATaskOfNoPriority_IsStillSorted_WhenNoneIsTheDefault() {
+			TaskList taskList=TaskListT.CreateTaskList("BTASK priorities");
+			Def defHigh=DefT.CreateDefinition(DefCat.TaskPriorities,"Synthetic Sorted");
+			DataCore.NonQ("UPDATE definition SET ItemValue='' WHERE Category="+(int)DefCat.TaskPriorities);
+			Cache.Refresh(InvalidType.Defs);
+			long taskNumNone=NewTask(taskList.TaskListNum).TaskNum;
+			long taskNumDeleted=NewTask(taskList.TaskListNum,x => x.PriorityDefNum=999999).TaskNum;
+			long taskNumHigh=NewTask(taskList.TaskListNum,x => x.PriorityDefNum=defHigh.DefNum).TaskNum;
+			List<long> listTaskNums=Tasks.RefreshChildren(taskList.TaskListNum,true,DateTime.MinValue,_user.UserNum,0,TaskType.All).Select(x => x.TaskNum).ToList();
+			Assert.AreEqual(3,listTaskNums.Count);
+			Assert.AreEqual(taskNumHigh,listTaskNums[0],"the one with a priority first");
+			CollectionAssert.AreEquivalent(new[] { taskNumNone,taskNumDeleted },listTaskNums.Skip(1).ToList());
+		}
+
+		[TestMethod]
+		public void Bug16_AnAttachmentsDescription_GoesToItsDocument_AndNothingElse() {
+			TaskAttachments.UpdateDocumentDescription(null,"Synthetic");//the document was deleted: no error
+			Document document=new Document { PatNum=TaskFilterDb.PatA.PatNum,FileName="synthetic.txt",Description="Before",DateCreated=DateTime.Today };
+			Documents.Insert(document,TaskFilterDb.PatA);
+			document=Documents.GetByNum(document.DocNum);
+			DataCore.NonQ("UPDATE document SET Note='Written meanwhile' WHERE DocNum="+document.DocNum);
+			TaskAttachments.UpdateDocumentDescription(document,"After");
+			Document documentDb=Documents.GetByNum(document.DocNum);
+			Assert.AreEqual("After",documentDb.Description);
+			Assert.AreEqual("Written meanwhile",documentDb.Note);
+		}
+		#endregion History, sorting and attachments (bugs 12, 16, 37)
+	}
+}

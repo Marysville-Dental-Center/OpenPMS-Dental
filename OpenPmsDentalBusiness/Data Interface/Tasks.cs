@@ -49,6 +49,33 @@ namespace OpenPmsDentalBusiness{
 			return true;
 		}
 
+		///<summary>Whether the signed-in user may finish this task (mark it done). Anyone may, but a read-only task is finished only by its author, by
+		///the user whose inbox holds it, or with Edit Read Only Tasks (owner, 2026-12-22). The one rule for the task window, the task lists, the Chart
+		///and the reminders in the Appointments module; Tasks.Update refuses the rest. Pass in the task as it is in the database.</summary>
+		public static bool IsFinishAllowed(Task task) {
+			Meth.NoCheckMiddleTierRole();
+			if(!task.IsReadOnly || task.IsNew) {
+				return true;
+			}
+			if(Security.CurUser==null) {
+				return false;
+			}
+			if(task.UserNum==Security.CurUser.UserNum) {
+				return true;
+			}
+			if(Security.CurUser.TaskListInBox!=0 && task.TaskListNum==Security.CurUser.TaskListInBox) {
+				return true;
+			}
+			return Security.IsAuthorized(EnumPermType.EditReadOnlyTasks,suppressMessage:true);
+		}
+
+		///<summary>The words of the refusal when IsFinishAllowed says no: the program's own for a missing Edit Read Only Tasks.</summary>
+		private static string GetFinishRefusal() {
+			string refusal="";
+			Security.IsAuthorized(EnumPermType.EditReadOnlyTasks,DateTime.MinValue,actionNotAuthorized:x => refusal=x);
+			return refusal;
+		}
+
 		///<summary>Returns true if task does not exist in the database.</summary>
 		public static bool IsTaskDeleted(long taskNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
@@ -607,7 +634,8 @@ namespace OpenPmsDentalBusiness{
 				command+=TaskLists.BuildFilterJoins(clinicNum);
 				command+=" WHERE TRUE "+TaskLists.BuildFilterWhereClause(userNum,clinicNum,Clinics.GetClinic(clinicNum)?.Region??0);
 			}
-			List<Task> listTasks=TableToList(Db.GetTable(command));//This is how we set the IsUnread column.
+			List<Task> listTasks=TableToList(Db.GetTable(command))//This is how we set the IsUnread column.
+				.DistinctBy(x => x.TaskNum).ToList();//One row per subscription: a user subscribed to a list and to a list above it gets the task once.
 			Logger.LogToPath("",LogPath.Signals,LogPhase.End);
 			return listTasks;
 		}
@@ -1163,6 +1191,84 @@ namespace OpenPmsDentalBusiness{
 			TaskAncestors.Synch(task);
 		}
 
+		///<summary>Marks an existing task done, for the task lists, the reminders in the Appointments module and the Chart: the task, everyone's unread
+		///marks and a history row. The caller sends the signals. Throws, with the words for the user and nothing written, when the task was changed by
+		///someone else or is read only and not this user's to finish (IsFinishAllowed); the task passed in is then as it was.</summary>
+		public static void MarkDone(Task task) {
+			Meth.NoCheckMiddleTierRole();
+			Task taskOld=task.Copy();
+			task.TaskStatus=TaskStatusEnum.Done;//global even if new status is tracked by user
+			task.DateTimeFinished=GetDateTimeFinished(TaskStatusEnum.Done,taskOld,taskOld.DateTimeFinished,DateTime.Now);
+			try {
+				Update(task,taskOld);
+			}
+			catch {
+				task.TaskStatus=taskOld.TaskStatus;
+				task.DateTimeFinished=taskOld.DateTimeFinished;
+				throw;
+			}
+			TaskUnreads.DeleteForTask(task);//clear out taskunreads. We have too many tasks to read the done ones.
+			TaskHist taskHist=new TaskHist(taskOld);
+			taskHist.UserNumHist=Security.CurUser.UserNum;
+			TaskHists.Insert(taskHist);
+		}
+
+		///<summary>The finished time a task is saved with. A task opened again has none; a task finished now gets now, unless another time than the one it
+		///already had was entered (a time left from an earlier finish does not count). Otherwise the time entered.</summary>
+		public static DateTime GetDateTimeFinished(TaskStatusEnum taskStatusNew,Task taskOld,DateTime dateTimeEntered,DateTime dateTimeNow) {
+			Meth.NoCheckMiddleTierRole();
+			if(taskStatusNew!=TaskStatusEnum.Done) {
+				return taskOld.TaskStatus==TaskStatusEnum.Done ? DateTime.MinValue : dateTimeEntered;
+			}
+			if(dateTimeEntered.Year<1880 || (taskOld.TaskStatus!=TaskStatusEnum.Done && dateTimeEntered==taskOld.DateTimeFinished)) {
+				return dateTimeNow.AddTicks(-(dateTimeNow.Ticks%TimeSpan.TicksPerSecond));//as the database keeps it, so the task on screen still equals its row
+			}
+			return dateTimeEntered;
+		}
+
+		///<summary>Saves a task from Edit Task: the task, when it is new or changed, then the unread marks. Throws, with the words for the user and nothing
+		///written, when the save is refused; the marks are written only after it. Returns true when a task in someone else's inbox was marked read for
+		///the signed-in user.</summary>
+		public static bool SaveFromTaskEdit(Task task,Task taskOld,bool isNewChecked,bool isInOthersInbox) {
+			Meth.NoCheckMiddleTierRole();
+			if(task.IsNew || !task.Equals(taskOld)) {//If user clicks OK without making any changes, then skip.
+				Update(task,taskOld);//if task has already been altered, then this is where it will fail.
+			}
+			if(task.TaskStatus==TaskStatusEnum.Done) {
+				TaskUnreads.DeleteForTask(task);//clear out taskunreads. We have too many tasks to read the done ones.
+				return false;
+			}
+			if(!PrefC.GetBool(PrefName.TasksNewTrackedByUser)) {
+				return false;//tracked globally, by the task's status
+			}
+			if(IsReminderTask(task) && task.DateTimeEntry>DateTime.Now) {
+				TaskUnreads.SetUnread(Security.CurUser.UserNum,task);//Future Reminders need to stay Unread for this user so they popup at due time.
+				return false;
+			}
+			if(isNewChecked && !isInOthersInbox) {
+				TaskUnreads.SetUnread(Security.CurUser.UserNum,task);
+				return false;
+			}
+			if(isNewChecked) {//Just in case, checkbox should not be enabled or checked in someone else's inbox.
+				return false;
+			}
+			//Also in someone else's inbox: a task was sent to a tasklist I'm subscribed to, but before I had a chance to open it, it was sent to someone
+			//else's inbox.  If I open this task, I've read it, so it should still be marked as read for me.
+			TaskUnreads.SetRead(Security.CurUser.UserNum,task);
+			return isInOthersInbox;
+		}
+
+		///<summary>Whether a plain Save of Edit Task marks the task unread for its readers and pops it up for them: a new task; a changed description, not the
+		///short one (owner, 2026-12-22: as a new note does); a note on a task that was done, since saving the note marked nobody; a task that became a
+		///reminder.</summary>
+		public static bool IsPopupNeeded(Task task,Task taskOld,bool isNew,bool didNotesChange) {
+			Meth.NoCheckMiddleTierRole();
+			return isNew
+				|| (task.Descript!=taskOld.Descript && task.TaskStatus!=TaskStatusEnum.Done)//a task finished with the same save has nothing left to read
+				|| (didNotesChange && taskOld.TaskStatus==TaskStatusEnum.Done)
+				|| (taskOld.ReminderType==TaskReminderType.NoReminder && task.ReminderType!=TaskReminderType.NoReminder);//Add taskunread for when "due"
+		}
+
 		///<summary>Creates a copy of reminderTask with DateTimeEntry set to the next date due in the future.  Ensures new copy is marked new.
 		///Returns the newly created task, or null if the new task could not be created.</summary>
 		public static Task CopyReminderToNextDueDate(Task taskReminder) {
@@ -1189,8 +1295,30 @@ namespace OpenPmsDentalBusiness{
 			return taskNext;
 		}
 
-		///<summary>Calculates the forward date for the task's DateTimeEntry field based on its ReminderType. Returns the forwarded date.</summary>
+		///<summary>The highest day of the month among a reminder group's tasks, 0 when there are none.</summary>
+		private static int GetReminderGroupDayMax(string reminderGroupId) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetInt(MethodBase.GetCurrentMethod(),reminderGroupId);
+			}
+			string command="SELECT COALESCE(MAX(DAY(DateTimeEntry)),0) FROM task WHERE ReminderGroupId='"+POut.String(reminderGroupId)+"'";
+			return PIn.Int(Db.GetScalar(command));
+		}
+
+		///<summary>The day of the month a monthly or yearly reminder is meant for. When its date is its month's last day, it may have been cut to a short
+		///month: the highest day of its group's tasks. Otherwise its own day.</summary>
+		private static int GetReminderDay(Task task) {
+			int day=task.DateTimeEntry.Day;
+			if(string.IsNullOrEmpty(task.ReminderGroupId) || day!=DateTime.DaysInMonth(task.DateTimeEntry.Year,task.DateTimeEntry.Month)) {
+				return day;
+			}
+			return Math.Max(day,GetReminderGroupDayMax(task.ReminderGroupId));
+		}
+
+		///<summary>Calculates the forward date for the task's DateTimeEntry field based on its ReminderType. Returns the forwarded date.
+		///A frequency below 1 counts as 1, and a weekly reminder without a weekday repeats on its own weekday: Edit Task saves neither, but a row made
+		///elsewhere may have them.</summary>
 		public static DateTime CalcTaskForwardDate(Task task) {
+			int frequency=Math.Max(1,task.ReminderFrequency);
 			DateTime dateMin=DateTime.Today;
 			if(task.DateTimeEntry.Date>DateTime.Today) {
 				dateMin=task.DateTimeEntry.Date;
@@ -1201,17 +1329,22 @@ namespace OpenPmsDentalBusiness{
 					if(task.DateTimeEntry.Date>dateMin) {
 						break;
 					}
-					task.DateTimeEntry=task.DateTimeEntry.AddDays(task.ReminderFrequency);
+					task.DateTimeEntry=task.DateTimeEntry.AddDays(frequency);
 				}
 			}
 			else if(task.ReminderType.HasFlag(TaskReminderType.Weekly)) {
 				//Find the first day in the schedule which is also in the future.
+				bool hasWeekDay=EnumTools.HasAnyFlag(task.ReminderType,TaskReminderType.Monday,TaskReminderType.Tuesday,TaskReminderType.Wednesday
+					,TaskReminderType.Thursday,TaskReminderType.Friday,TaskReminderType.Saturday,TaskReminderType.Sunday);
+				DayOfWeek dayOfWeekOwn=task.DateTimeEntry.DayOfWeek;
 				while(true) {
-					if(task.DateTimeEntry.Date>dateMin && IsWeekDayFound(task.DateTimeEntry,task.ReminderType)) {
+					if(task.DateTimeEntry.Date>dateMin
+						&& (hasWeekDay ? IsWeekDayFound(task.DateTimeEntry,task.ReminderType) : task.DateTimeEntry.DayOfWeek==dayOfWeekOwn))
+					{
 						break;
 					}
 					if(task.DateTimeEntry.DayOfWeek==DayOfWeek.Sunday) {
-						task.DateTimeEntry=task.DateTimeEntry.AddDays(-6 + 7*task.ReminderFrequency);//Increment to monday of next week in schedule.
+						task.DateTimeEntry=task.DateTimeEntry.AddDays(-6 + 7*frequency);//Increment to monday of next week in schedule.
 					}
 					else {
 						task.DateTimeEntry=task.DateTimeEntry.AddDays(1);
@@ -1220,18 +1353,20 @@ namespace OpenPmsDentalBusiness{
 			}
 			else if(task.ReminderType.HasFlag(TaskReminderType.Monthly)) {
 				//Find the first day in the schedule which is also in the future.
+				int day=GetReminderDay(task);
 				while(true) {
 					if(task.DateTimeEntry.Date>dateMin) {
 						break;
 					}
 					DateTime dateTimeMonthStart=new DateTime(task.DateTimeEntry.Year,task.DateTimeEntry.Month,1);
-					DateTime dateTimeMonthNext=dateTimeMonthStart.AddMonths(task.ReminderFrequency);
-					int dayNext=Math.Min(task.DateTimeEntry.Day,DateTime.DaysInMonth(dateTimeMonthNext.Year,dateTimeMonthNext.Month));
+					DateTime dateTimeMonthNext=dateTimeMonthStart.AddMonths(frequency);
+					int dayNext=Math.Min(day,DateTime.DaysInMonth(dateTimeMonthNext.Year,dateTimeMonthNext.Month));
 					task.DateTimeEntry=dateTimeMonthNext.AddDays(dayNext-1).AddTicks(task.DateTimeEntry.TimeOfDay.Ticks);//-1 day since already on 1st.
 				}
 			}
 			else if(task.ReminderType.HasFlag(TaskReminderType.Yearly)) {
 				//Find the first day in the schedule which is also in the future.
+				int day=GetReminderDay(task);
 				while(true) {
 					if(task.DateTimeEntry.Date>dateMin) {
 						break;
@@ -1239,8 +1374,8 @@ namespace OpenPmsDentalBusiness{
 					//We use the following algorithm to handle the edge case when the task was created on 02/29 of a leap year.
 					//For this case, the task should be copied to 02/28 in a future year, unless that future year is also a leap year.
 					DateTime dateTimeYearMonthStart=new DateTime(task.DateTimeEntry.Year,task.DateTimeEntry.Month,1);
-					DateTime dateTimeYearMonthNext=dateTimeYearMonthStart.AddYears(task.ReminderFrequency);
-					int dayNext=Math.Min(task.DateTimeEntry.Day,DateTime.DaysInMonth(dateTimeYearMonthNext.Year,dateTimeYearMonthNext.Month));
+					DateTime dateTimeYearMonthNext=dateTimeYearMonthStart.AddYears(frequency);
+					int dayNext=Math.Min(day,DateTime.DaysInMonth(dateTimeYearMonthNext.Year,dateTimeYearMonthNext.Month));
 					task.DateTimeEntry=dateTimeYearMonthNext.AddDays(dayNext-1).AddTicks(task.DateTimeEntry.TimeOfDay.Ticks);//-1 day since already on 1st.
 				}
 			}
@@ -1286,6 +1421,9 @@ namespace OpenPmsDentalBusiness{
 			}
 			if(WasTaskAltered(taskOld)){
 				throw new Exception(Lans.g("Tasks","Not allowed to save changes because the task has been altered by someone else."));
+			}
+			if(task.TaskStatus==TaskStatusEnum.Done && taskOld.TaskStatus!=TaskStatusEnum.Done && !IsFinishAllowed(taskOld)) {
+				throw new Exception(GetFinishRefusal());
 			}
 			if(task.IsNew) {
 				TaskEditCreateLog(Lans.g("Tasks","New task added"),task);
@@ -1401,7 +1539,8 @@ namespace OpenPmsDentalBusiness{
 			return task.TaskNum;
 		}
 
-		///<summary></summary>
+		///<summary>Whether the task in the database is no longer the one passed in (deleted, or any of its fields changed): saving would undo someone
+		///else's change, since the whole row is written.</summary>
 		public static bool WasTaskAltered(Task task){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),task);
@@ -1420,7 +1559,14 @@ namespace OpenPmsDentalBusiness{
 				|| taskOld.TaskStatus!=task.TaskStatus
 				|| taskOld.UserNum!=task.UserNum
 				|| taskOld.DateTimeEntry!=task.DateTimeEntry
-				|| taskOld.DateTimeFinished!=task.DateTimeFinished)
+				|| taskOld.DateTimeFinished!=task.DateTimeFinished
+				|| taskOld.PriorityDefNum!=task.PriorityDefNum
+				|| taskOld.Category!=task.Category
+				|| (taskOld.DescriptOverride??"")!=(task.DescriptOverride??"")
+				|| taskOld.IsReadOnly!=task.IsReadOnly
+				|| (taskOld.ReminderGroupId??"")!=(task.ReminderGroupId??"")
+				|| taskOld.ReminderType!=task.ReminderType
+				|| taskOld.ReminderFrequency!=task.ReminderFrequency)
 			{
 				return true;
 			}
@@ -1581,7 +1727,10 @@ namespace OpenPmsDentalBusiness{
 					yTaskPriorityDefNum=_defaultTaskPriorityDefNum;
 				}
 				//x.ItemOrder.CompareTo(y.ItemOrder)
-				return Defs.GetDef(DefCat.TaskPriorities,xTaskPriorityDefNum,taskCompareObjX.ListDefsTaskPriority).ItemOrder.CompareTo(Defs.GetDef(DefCat.TaskPriorities,yTaskPriorityDefNum,taskCompareObjX.ListDefsTaskPriority).ItemOrder);
+				//A task without a priority when none is the default, or whose priority was deleted, sorts below the others.
+				int orderX=Defs.GetDef(DefCat.TaskPriorities,xTaskPriorityDefNum,taskCompareObjX.ListDefsTaskPriority)?.ItemOrder??int.MaxValue;
+				int orderY=Defs.GetDef(DefCat.TaskPriorities,yTaskPriorityDefNum,taskCompareObjX.ListDefsTaskPriority)?.ItemOrder??int.MaxValue;
+				return orderX.CompareTo(orderY);
 			}
 			//3)Sort by Date Time
 			return CompareTimes(taskCompareObjX.DataRowTask,taskCompareObjY.DataRowTask);

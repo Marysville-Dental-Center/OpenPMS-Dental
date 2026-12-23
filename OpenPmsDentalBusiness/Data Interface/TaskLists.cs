@@ -517,14 +517,20 @@ namespace OpenPmsDentalBusiness{
 			}
 		}
 
-		///<summary>Returns true if taskList or one of its children TaskLists have a GlobalFilterType.</summary>
+		///<summary>Returns true if taskList or one of the TaskLists below it, at any depth, has a GlobalFilterType.</summary>
 		public static bool HasGlobalFilterTypeInTree(TaskList taskList,List<TaskList> listTaskListsAll=null) {
 			if(taskList.GlobalTaskFilterType!=EnumTaskFilterType.None) {
 				return true;
 			}
-			List<TaskList> listTaskListsChild=(listTaskListsAll??GetAll()).FindAll(x => x.Parent==taskList.TaskListNum).ToList();
-			for(int i=0;i<listTaskListsAll.Count;i++) {
-				return HasGlobalFilterTypeInTree(listTaskListsAll[i],listTaskListsAll);
+			listTaskListsAll=listTaskListsAll??GetAll();
+			List<long> listTaskListNumsInTree=new List<long>() { taskList.TaskListNum };
+			for(int i=0;i<listTaskListNumsInTree.Count;i++) {//grows as lists are found below
+				List<TaskList> listTaskListsChild=listTaskListsAll.FindAll(x => x.Parent==listTaskListNumsInTree[i] 
+					&& !listTaskListNumsInTree.Contains(x.TaskListNum));//each list once, also in lists that are each other's parent
+				if(listTaskListsChild.Exists(x => x.GlobalTaskFilterType!=EnumTaskFilterType.None)) {
+					return true;
+				}
+				listTaskListNumsInTree.AddRange(listTaskListsChild.Select(x => x.TaskListNum));
 			}
 			return false;
 		}

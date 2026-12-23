@@ -391,16 +391,6 @@ namespace OpenPmsDental {
 			if(this.DesignMode){
 				return;
 			}
-			if(!PrefC.GetBool(PrefName.TaskAncestorsAllSetInVersion55)) {
-				if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"A one-time routine needs to be run.  It will take a few minutes.  Do you have time right now?")){
-					return;
-				}
-				Cursor=Cursors.WaitCursor;
-				TaskAncestors.SynchAll();
-				Prefs.UpdateBool(PrefName.TaskAncestorsAllSetInVersion55,true);
-				DataValid.SetInvalid(InvalidType.Prefs);
-				Cursor=Cursors.Default;
-			}
 			ODEvent.Fired+=PatientChangedEvent_Fired;
 		}
 
@@ -1876,27 +1866,13 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please select a valid task.");
 				return;
 			}
-			Task taskOld=task.Copy();
-			task.TaskStatus=TaskStatusEnum.Done;
-			if(task.DateTimeFinished.Year<1880) {
-				task.DateTimeFinished=DateTime.Now;
-			}
 			try {
-				Tasks.Update(task,taskOld);
+				Tasks.MarkDone(task);
 			}
 			catch(Exception ex) {
-				//We manipulated the TaskStatus and need to set it back to what it was because something went wrong.
-				int idx=_listTasks.FindIndex(x => x.TaskNum==taskOld.TaskNum);
-				if(idx>-1) {
-					_listTasks[idx]=taskOld;
-				}
-				MessageBox.Show(ex.Message);
+				MessageBox.Show(ex.Message);//the task is as it was
 				return;
 			}
-			TaskUnreads.DeleteForTask(task);
-			TaskHist taskHist=new TaskHist(taskOld);
-			taskHist.UserNumHist=Security.CurUser.UserNum;
-			TaskHists.Insert(taskHist);
 			long signalNum=Signalods.SetInvalid(InvalidType.Task,KeyType.Task,task.TaskNum);//Only needs to send signal for the one task.
 			RefillLocalTaskGrids(task,_listTaskNotes.FindAll(x => x.TaskNum==task.TaskNum),new List<long>() { signalNum });//No db call.
 		}
@@ -2181,7 +2157,7 @@ namespace OpenPmsDental {
 				}
 				TaskHist taskHist=new TaskHist(taskNew);
 				taskHist.Descript=descriptHist;
-				taskHist.UserNum=Security.CurUser.UserNum;
+				taskHist.UserNumHist=Security.CurUser.UserNum;
 				TaskHists.Insert(taskHist);
 				Signalods.SetInvalid(InvalidType.TaskPopup,KeyType.Task,taskNew.TaskNum);//Popup
 				TaskUnreads.AddUnreads(taskNew,Security.CurUser.UserNum);//we also need to tell the database about all the users with unread tasks
@@ -2346,7 +2322,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			//26.1: non-modal; an attachment that already has an edit window open is brought to the front.
-			TaskAttachmentWindows.ShowAttachmentEdit(FindForm(),task,taskAttachment,isReadOnly:false,actionSaved:() => {
+			TaskAttachmentWindows.ShowAttachmentEdit(FindForm(),task,taskAttachment,isReadOnly:task.IsReadOnly,actionSaved:() => {
 				if(IsDisposed) {
 					return;
 				}
@@ -2405,12 +2381,7 @@ namespace OpenPmsDental {
 			//get all children:
 			List<TaskList> listTaskListChildren=TaskLists.RefreshChildren(taskListNew.TaskListNum,Security.CurUser.UserNum,0,TaskType.All);
 			List<Task> listTasksChild=Tasks.RefreshChildren(taskListNew.TaskListNum,true,DateTime.MinValue,Security.CurUser.UserNum,0,TaskType.All);//No filtering, because all child tasks should duplicate regardless of filtration.
-			if(_wasCut) { //Not making a new TaskList, just moving an old one
-				TaskLists.Update(taskListNew);
-			}
-			else {//copied -- We are making a new TaskList, we're keeping the old one as well
-				TaskLists.Insert(taskListNew);
-			}
+			TaskLists.Insert(taskListNew);//Always a new TaskList, we're keeping the old one as well. What is on the clipboard has nothing to do with it.
 			//now we have a new taskListNum to work with
 			for(int i=0;i<listTaskListChildren.Count;i++) { //updates all the child tasklists and recursively calls this method for each of their children lists.
 				listTaskListChildren[i].Parent=taskListNew.TaskListNum;
@@ -2428,36 +2399,31 @@ namespace OpenPmsDental {
 				}
 				DuplicateExistingList(listTaskListChildren[i],isInMainOrUser);//delete any existing subscriptions
 			}
-			for(int i = 0;i<listTasksChild.Count;i++) { //updates all the child tasks. If the task list was cut, then just update the child tasks' ancestors.
-				if(_wasCut) {
-					TaskAncestors.Synch(listTasksChild[i]);
+			for(int i = 0;i<listTasksChild.Count;i++) { //copies all the child tasks.
+				listTasksChild[i].TaskListNum=taskListNew.TaskListNum;
+				if(taskListNew.IsRepeating) {
+					listTasksChild[i].IsRepeating=true;
+					listTasksChild[i].DateTask=DateTime.MinValue;//never a date
 				}
-				else {//copied
-					listTasksChild[i].TaskListNum=taskListNew.TaskListNum;
-					if(taskListNew.IsRepeating) {
-						listTasksChild[i].IsRepeating=true;
-						listTasksChild[i].DateTask=DateTime.MinValue;//never a date
-					}
-					else {
-						listTasksChild[i].IsRepeating=false;
-					}
-					listTasksChild[i].FromNum=0;
-					if(!isInMainOrUser) {
-						listTasksChild[i].DateTask=DateTime.MinValue;
-						listTasksChild[i].DateType=TaskDateType.None;
-					}
-					if(!String.IsNullOrEmpty(listTasksChild[i].ReminderGroupId)) {
-						//Any reminder tasks duplicated to another task list must have a brand new ReminderGroupId
-						//so that they do not affect the original reminder task chain.
-						Tasks.SetReminderGroupId(listTasksChild[i]);
-					}
-					List<TaskNote> noteList=TaskNotes.GetForTask(listTasksChild[i].TaskNum);
-					long taskNumNew=Tasks.Insert(listTasksChild[i]);
-					for(int t=0;t<noteList.Count;t++) {
-						noteList[t].TaskNum=taskNumNew;
-						TaskNotes.Insert(noteList[t]);//Creates the new note with the current datetime stamp.
-						TaskNotes.Update(noteList[t]);//Restores the historical datetime for the note.
-					}
+				else {
+					listTasksChild[i].IsRepeating=false;
+				}
+				listTasksChild[i].FromNum=0;
+				if(!isInMainOrUser) {
+					listTasksChild[i].DateTask=DateTime.MinValue;
+					listTasksChild[i].DateType=TaskDateType.None;
+				}
+				if(!String.IsNullOrEmpty(listTasksChild[i].ReminderGroupId)) {
+					//Any reminder tasks duplicated to another task list must have a brand new ReminderGroupId
+					//so that they do not affect the original reminder task chain.
+					Tasks.SetReminderGroupId(listTasksChild[i]);
+				}
+				List<TaskNote> noteList=TaskNotes.GetForTask(listTasksChild[i].TaskNum);
+				long taskNumNew=Tasks.Insert(listTasksChild[i]);
+				for(int t=0;t<noteList.Count;t++) {
+					noteList[t].TaskNum=taskNumNew;
+					TaskNotes.Insert(noteList[t]);//Creates the new note with the current datetime stamp.
+					TaskNotes.Update(noteList[t]);//Restores the historical datetime for the note.
 				}
 			}
 		}
@@ -2545,7 +2511,7 @@ namespace OpenPmsDental {
 				RefillLocalTaskGrids(task,_listTaskNotes.FindAll(x => x.TaskNum==task.TaskNum),listSignalNums,false);
 				TaskHist taskHist = new TaskHist(task);
 				taskHist.IsNoteChange=false;
-				taskHist.UserNum=Security.CurUser.UserNum;
+				taskHist.UserNumHist=Security.CurUser.UserNum;
 				TaskHists.Insert(taskHist);
 				SecurityLogs.MakeLogEntry(EnumPermType.TaskDelete,0,RecordReferenceText.Capitalize(RecordReferenceText.Of(RecordKind.Task,task.TaskNum))+" deleted",0);
 			}
@@ -2762,10 +2728,11 @@ namespace OpenPmsDental {
 					menuItemDone.Enabled=false;
 					menuItemSendToMe.Enabled=false;
 					menuItemSendAndGoto.Enabled=false;
-					//If the task is in  the current users task list, the current user created the task, or they have permission to modify read only tasks, allow them to mark it as done.
-					if(Tasks.IsAuthorizedOrOwner(task) ||  task.TaskListNum==Security.CurUser.TaskListInBox) {
+					menuItemDone.Enabled=Tasks.IsFinishAllowed(task);
+					if(Tasks.IsAuthorizedOrOwner(task)
+						|| (Security.CurUser.TaskListInBox!=0 && task.TaskListNum==Security.CurUser.TaskListInBox))//a task in no list is in nobody's inbox
+					{
 						menuItemSendToMe.Enabled=true;
-						menuItemDone.Enabled=true;
 						//Check if task has patient attached
 						if(task.ObjectType==TaskObjectType.Patient) {
 							menuItemSendAndGoto.Enabled=true;

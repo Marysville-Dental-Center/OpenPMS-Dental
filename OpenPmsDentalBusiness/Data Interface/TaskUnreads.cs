@@ -58,6 +58,8 @@ namespace OpenPmsDentalBusiness{
 			Db.NonQ(command);
 		}
 
+		///<summary>Marks the task unread for its author and for everyone subscribed to its list or to a list above it, but not for userNumOrig, the user who
+		///acts, unless it is a reminder due in the future. task.IsUnread stays the acting user's own: only a mark of theirs sets it.</summary>
 		public static bool AddUnreads(Task task,long userNumOrig) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				task.IsUnread=Meth.GetBool(MethodBase.GetCurrentMethod(),task,userNumOrig);
@@ -77,7 +79,7 @@ namespace OpenPmsDentalBusiness{
 			}
 			//Set it unread for the original owner of the task.
 			if(userNumOwner!=userNumOrig) {//but only if it's some other user
-				SetUnread(userNumOwner,task);
+				SetUnread(userNumOwner,task.Copy());//a copy: the author's mark says nothing about the user whose lists show this task
 			}
 			//Set it for this user if a future repeating task, so it will be new when "due".  Doing this here so we don't check every row below.
 			//Only for future dates because we don't want to mark as new if it was already "due" and you added a note or something.

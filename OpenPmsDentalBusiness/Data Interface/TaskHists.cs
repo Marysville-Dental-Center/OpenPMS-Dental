@@ -73,9 +73,9 @@ namespace OpenPmsDentalBusiness{
 			}
 			if(taskHistNext.PriorityDefNum!=taskHist.PriorityDefNum){
 				stringBuilder.Append(Lans.g("TaskHists","Task priority changed from")+" "
-					+Defs.GetDef(DefCat.TaskPriorities,taskHist.PriorityDefNum).ItemName
+					+GetPriorityName(taskHist.PriorityDefNum)
 					+" "+Lans.g("TaskHists","to")+" "
-					+Defs.GetDef(DefCat.TaskPriorities,taskHistNext.PriorityDefNum).ItemName+".\r\n");
+					+GetPriorityName(taskHistNext.PriorityDefNum)+".\r\n");
 			}
 			if(taskHist.IsNoteChange) { //Using taskOld because the notes changed from the old one to the new one.
 				stringBuilder.Append(Lans.g("TaskHists","Task notes changed."));
@@ -87,6 +87,14 @@ namespace OpenPmsDentalBusiness{
 					+taskHistNext.IsReadOnly.ToString()+".\r\n");
 			}
 			return stringBuilder.ToString();
+		}
+
+		///<summary>A priority's name: "none" for a task without one, "(DELETED)" when its definition is gone.</summary>
+		private static string GetPriorityName(long priorityDefNum) {
+			if(priorityDefNum==0) {
+				return Lans.g("TaskHists","none");
+			}
+			return Defs.GetDef(DefCat.TaskPriorities,priorityDefNum)?.ItemName??Lans.g("TaskHists","(DELETED)");
 		}
 
 		///<summary>Retrieves a user's name based on the passed userNum, otherwise return INVALID.</summary>

@@ -68,6 +68,9 @@ namespace OpenPmsDental {
 		private long _patNum;
 		///<summary>Modal window</summary>
 		private FormTaskNoteEdit _formTaskNoteEdit;
+		///<summary>True once Delete in this window deleted the task. The window then closes with OK, as after a save: a caller that copies the task to
+		///other lists or goes on with it looks here first (SaveCopy does).</summary>
+		public bool IsDeletedHere { get; private set; }
 
 		///<summary>This is used to make the task window not steal focus when opening as a popup.</summary>
 		protected override bool ShowWithoutActivation{
@@ -221,6 +224,7 @@ namespace OpenPmsDental {
 			_storedTextBoxBindingDescript??=new StoredTextBoxBinding(textDescript);
 			_storedTextNamer.IsShowingPaymentNums=StoredTextNamer.GetIsShowingPaymentNums();
 			_storedTextBoxBindingDescript.SetStored(TaskCur.Descript,_storedTextNamer);
+			textDescriptOverride.MaxLength=255;//what its column holds
 			textDescriptOverride.Text=TaskCur.DescriptOverride;
 			if(!IsPopup) {//otherwise, TextUser is selected, and it cannot accept input.  This prevents a popup from accepting using input accidentally.
 				textDescript.Select();//Focus does not work for some reason.
@@ -1004,35 +1008,14 @@ namespace OpenPmsDental {
 				TaskCur.TaskStatus=TaskStatusEnum.Viewed;
 				checkDone.Checked=false;
 			}
+			//The unread marks are written with the task, once its save was not refused (SaveTaskAndMarks).
 			if(checkDone.Checked) {
 				TaskCur.TaskStatus=TaskStatusEnum.Done;//global even if new status is tracked by user
-				TaskUnreads.DeleteForTask(TaskCur);//clear out taskunreads. We have too many tasks to read the done ones.
 			}
 			else {//because it can't be both new and done.
 				if(PrefC.GetBool(PrefName.TasksNewTrackedByUser)) {
 					if(TaskCur.TaskStatus==TaskStatusEnum.Done) {
 						TaskCur.TaskStatus=TaskStatusEnum.Viewed;
-					}
-					if(Tasks.IsReminderTask(TaskCur) && TaskCur.DateTimeEntry>DateTime.Now) {//Future Reminder.
-						if(!TaskCur.IsUnread) {
-							TaskUnreads.SetUnread(Security.CurUser.UserNum,TaskCur);//Future Reminders need to stay Unread for this user so they popup at due time.
-						}
-					}
-					else if(!_startedInOthersInbox) {
-						//Because the task could have been modified by another user at this point
-						//RefreshTask();
-						if(checkNew.Checked) {
-							TaskUnreads.SetUnread(Security.CurUser.UserNum,TaskCur);
-						}
-						else {
-							TaskUnreads.SetRead(Security.CurUser.UserNum,TaskCur);
-						}
-					}
-					else if(!checkNew.Checked) {//Just in case, checkbox should not be enabled or checked when _startedInOthersInbox is true.
-						//A task was sent to a tasklist I'm subscribed to, but before I had a chance to open it, it was sent to someone else's inbox.
-						//If I open this task, I've read it, so it should still be marked as read for me.
-						TaskUnreads.SetRead(Security.CurUser.UserNum,TaskCur);
-						_hasStatusChanged=true;
 					}
 				}
 				else {//tracked globally, the old way
@@ -1048,12 +1031,7 @@ namespace OpenPmsDental {
 			//if(resetUser && TaskCur.Descript!=textDescript.Text){
 			//	TaskCur.UserNum=Security.CurUser.UserNum;
 			//}
-			if(TaskCur.TaskStatus==TaskStatusEnum.Done && textDateTimeFinished.Text=="") {
-				TaskCur.DateTimeFinished=DateTime.Now;
-			}
-			else {
-				TaskCur.DateTimeFinished=PIn.DateT(textDateTimeFinished.Text);
-			}
+			TaskCur.DateTimeFinished=Tasks.GetDateTimeFinished(TaskCur.TaskStatus,_taskOld,PIn.DateT(textDateTimeFinished.Text),DateTime.Now);
 			TaskCur.Descript=GetDescriptStored();
 			TaskCur.DescriptOverride=textDescriptOverride.Text;
 			TaskCur.DateTask=PIn.Date(textDateTask.Text);
@@ -1072,15 +1050,7 @@ namespace OpenPmsDental {
 			TaskCur.PriorityDefNum=_defNumPrioritySelected;
 			if(IsNew) {
 				TaskCur.IsNew=true;
-				try {
-					Tasks.Update(TaskCur,_taskOld);
-				}
-				catch(Exception ex) {
-					Cursor=Cursors.Default;
-					MessageBox.Show(ex.Message);
-					return false;
-				}
-				return true;
+				return SaveTaskAndMarks();
 			}
 			if(butRefresh.Visible) {
 				//force them to refresh before pressing ok.
@@ -1091,17 +1061,8 @@ namespace OpenPmsDental {
 				}
 				return false;
 			}
-			if(!TaskCur.Equals(_taskOld)) {//If user clicks OK without making any changes, then skip.
-				Cursor=Cursors.WaitCursor;
-				try {
-					Tasks.Update(TaskCur,_taskOld);//if task has already been altered, then this is where it will fail.
-				}	
-				catch(Exception ex) {
-					Cursor=Cursors.Default;
-					MessageBox.Show(ex.Message);
-					return false;
-				}
-				Cursor=Cursors.Default;
+			if(!SaveTaskAndMarks()) {
+				return false;
 			}
 			if(TaskCur.Equals(_taskOld) && !DidNotesChange) {
 				return true;
@@ -1121,6 +1082,24 @@ namespace OpenPmsDental {
 			return true;
 		}
 
+		///<summary>Writes the task, when it is new or changed, and then the unread marks. False, with the message shown and nothing written, when the save is
+		///refused.</summary>
+		private bool SaveTaskAndMarks() {
+			Cursor=Cursors.WaitCursor;
+			try {
+				if(Tasks.SaveFromTaskEdit(TaskCur,_taskOld,checkNew.Checked,_startedInOthersInbox)) {
+					_hasStatusChanged=true;
+				}
+			}
+			catch(Exception ex) {
+				Cursor=Cursors.Default;
+				MessageBox.Show(ex.Message);
+				return false;
+			}
+			Cursor=Cursors.Default;
+			return true;
+		}
+
 		///<summary>Tries to save the task based on the current state of the window. Warns the user if anything is wrong.
 		///Sets the DialogResult correctly and sends task signals if necessary.
 		///Returns true if the calling method should close the window. Otherwise false, which indicates that the window should stay open.</summary>
@@ -1136,10 +1115,7 @@ namespace OpenPmsDental {
 				DialogResult=DialogResult.OK;
 				return true;
 			}
-			if(IsNew || GetDescriptStored()!=TaskCur.Descript //notes or descript changed
-				|| (DidNotesChange && _taskOld.TaskStatus==TaskStatusEnum.Done) //Because the taskunread would not have been inserted when saving the note
-				|| (_taskOld.ReminderType==TaskReminderType.NoReminder && TaskCur.ReminderType!=TaskReminderType.NoReminder)) //Add taskunread for when "due"
-			{
+			if(Tasks.IsPopupNeeded(TaskCur,_taskOld,IsNew,DidNotesChange)) {
 				Signalods.SetInvalid(InvalidType.TaskPopup,KeyType.Task,TaskCur.TaskNum);//popup
 				TaskUnreads.AddUnreads(TaskCur,Security.CurUser.UserNum);//we also need to tell the database about all the users with unread tasks
 			}
@@ -1210,13 +1186,14 @@ namespace OpenPmsDental {
 			}
 			int countDocuments=TaskAttachments.GetCountDocumentForTaskNum(TaskCur.TaskNum);
 			Tasks.Delete(TaskCur.TaskNum);//always do it this way to clean up all five tables (six if hq)
+			IsDeletedHere=true;
 			if(countDocuments>0) { 
 				MsgBox.Show(this,"This task has linked document(s). The task attachments have been deleted and the documents can be deleted via the imaging module, if desired.");
 			}
 			SendSignalsRefillLocal(TaskCur,TaskCur.TaskListNum,false);
 			TaskHist taskHist=new TaskHist(_taskOld);
 			taskHist.IsNoteChange=DidNotesChange;
-			taskHist.UserNum=Security.CurUser.UserNum;
+			taskHist.UserNumHist=Security.CurUser.UserNum;
 			TaskHists.Insert(taskHist);
 			SecurityLogs.MakeLogEntry(EnumPermType.TaskDelete,0,RecordReferenceText.Capitalize(RecordReferenceText.Of(RecordKind.Task,TaskCur.TaskNum))+" deleted",0);
 			DialogResult=DialogResult.OK;
@@ -1231,9 +1208,7 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"One or more task note edit windows are open and must be closed.");
 				return;
 			}
-			long taskListNum=TaskCur.TaskListNum;
-			long inbox=Userods.GetInbox(_userNumReplyTo);
-			if(inbox==0) {
+			if(Userods.GetInbox(_userNumReplyTo)==0) {
 				MsgBox.Show(this,"No inbox has been set up for this user yet.");
 				return;
 			}
@@ -1249,9 +1224,22 @@ namespace OpenPmsDental {
 				_formTaskNoteEdit.Show(this);//non-modal subwindow, but if the parent is closed by the user when the child is open, then the child is forced closed along with the parent and after the parent.;
 				return;
 			}
-			TaskCur.TaskListNum=inbox;
+			SendReply();
+		}
+
+		///<summary>Sends the task to the inbox of the person replied to and closes the window. When the save is refused the window stays open with the task in
+		///the list it was in: Reply does not show the inbox, so a later Save must not send it there. Returns whether it was sent.</summary>
+		private bool SendReply() {
+			Task taskStart=TaskCur;
+			long taskListNum=TaskCur.TaskListNum;
+			bool isDone=checkDone.Checked;
+			TaskCur.TaskListNum=Userods.GetInbox(_userNumReplyTo);
 			if(!SaveCur()) {
-				return;
+				if(ReferenceEquals(TaskCur,taskStart)) {//else the user refreshed: the window shows the task as it is in the database
+					TaskCur.TaskListNum=taskListNum;
+					checkDone.Checked=isDone;//SaveCur opens a done task that changes lists
+				}
+				return false;
 			}
 			Signalods.SetInvalid(InvalidType.TaskPopup,KeyType.Task,TaskCur.TaskNum);//popup
 			TaskUnreads.AddUnreads(TaskCur,Security.CurUser.UserNum);//we also need to tell the database about all the users with unread tasks
@@ -1259,23 +1247,27 @@ namespace OpenPmsDental {
 			SendSignalsRefillLocal(TaskCur,taskListNum);
 			DialogResult=DialogResult.OK;
 			Close();
+			return true;
 		}
 
 		private void FormTaskNoteEdit_FormClosed_Reply(object sender,EventArgs e) {
 			if(_formTaskNoteEdit.DialogResult!=DialogResult.OK) {
 				return;
 			}
-			long taskListNum=TaskCur.TaskListNum;
-			TaskCur.TaskListNum=Userods.GetInbox(_userNumReplyTo);
-			if(!SaveCur()) {
+			//The note is saved whatever becomes of the reply, so the window counts and shows it as any other new note.
+			DidNotesChange=true;
+			if(_taskOld.TaskStatus==TaskStatusEnum.Done) {//If task was marked Done when opened, we uncheck the Done checkbox so people can see the changes.
+				checkDone.Checked=false;
+			}
+			FillGrid();
+			_formTaskNoteEdit.FormClosed-=FormTaskNoteEdit_FormClosed_Reply;
+			if(SendReply() || TaskCur==null) {//null: the save found the task deleted
 				return;
 			}
+			//Not sent, but the note is saved: its readers are told, as after Add Note.
 			Signalods.SetInvalid(InvalidType.TaskPopup,KeyType.Task,TaskCur.TaskNum);//popup
 			TaskUnreads.AddUnreads(TaskCur,Security.CurUser.UserNum);//we also need to tell the database about all the users with unread tasks
-			SendSignalsRefillLocal(TaskCur,taskListNum);
-			_formTaskNoteEdit.FormClosed-=FormTaskNoteEdit_FormClosed_Reply;
-			DialogResult=DialogResult.OK;
-			Close();
+			SendSignalsRefillLocal(TaskCur);
 		}
 
 		///<summary>Send to another user.</summary>
@@ -1309,8 +1301,11 @@ namespace OpenPmsDental {
 			Close();
 		}
 
-		///<summary>Copies/Inserts task and sends to inboxes if multiple lists were selected.</summary>
+		///<summary>Copies/Inserts task and sends to inboxes if multiple lists were selected. A task deleted in this window is not copied.</summary>
 		public bool SaveCopy(List<long> listTaskListNums) {
+			if(IsDeletedHere) {
+				return false;
+			}
 			for(int i=0;i< listTaskListNums.Count;i++) {
 				Task taskCopy=TaskCur.Copy();
 				taskCopy.TaskListNum=listTaskListNums[i];
@@ -1388,9 +1383,9 @@ namespace OpenPmsDental {
 			if(!Security.IsAuthorized(EnumPermType.TaskDelete,suppressMessage: true)){
 				butDelete.Enabled=false;
 			}
-			//If this task is in the current users task list, or they created it, or they have permission, allow them to mark it done.
+			checkDone.Enabled=!TaskCur.IsRepeating && (!doSetReadOnly || Tasks.IsFinishAllowed(TaskCur));
+			//If this task is in the current users task list, or they created it, or they have permission, nothing more is off.
 			if((TaskCur.TaskListNum==taskListNum && taskListNum!=0) || Tasks.IsAuthorizedOrOwner(TaskCur)) {
-				checkDone.Enabled=true;
 				return;
 			}
 			//Otherwise we know it's not in their list, and that they didn't create it, so check their permission.
@@ -1401,10 +1396,6 @@ namespace OpenPmsDental {
 				textDescript.BackColor=System.Drawing.SystemColors.Window;
 				textDescriptOverride.ReadOnly=true;
 				textDescriptOverride.BackColor=System.Drawing.SystemColors.Window;
-			}
-			if(checkIsReadOnly.Checked) {
-				//Only disable the done checkbox if the task is read only, isn't in the current user's task list, and wasn't created by the current user.
-				checkDone.Enabled=false;
 			}
 		}
 
@@ -1525,13 +1516,20 @@ namespace OpenPmsDental {
 			if(checkDone.Checked) {//Will happen when the Done checkbox has been manually re-checked by the user or refreshing the task checked the box.
 				return;
 			}
-			TaskCur.TaskStatus=TaskStatusEnum.Viewed;
+			//Only that: whatever else was changed in the window (its author, patient or appointment, or fields of a refused save) is not saved on Cancel.
+			Task taskReopened=_taskOld.Copy();
+			taskReopened.TaskStatus=TaskStatusEnum.Viewed;
+			taskReopened.DateTimeFinished=Tasks.GetDateTimeFinished(TaskStatusEnum.Viewed,_taskOld,DateTime.MinValue,DateTime.Now);
 			try {
-				Tasks.Update(TaskCur,_taskOld);//if task has already been altered, then this is where it will fail.
+				Tasks.Update(taskReopened,_taskOld);//if task has already been altered, then this is where it will fail.
 			}
 			catch {
 				return;//Silently leave because the user could be trying to cancel out of a task that had been edited by another user.
 			}
+			taskReopened.IsUnread=TaskCur.IsUnread;
+			taskReopened.ParentDesc=TaskCur.ParentDesc;
+			taskReopened.PatientName=TaskCur.PatientName;
+			TaskCur=taskReopened;
 			Signalods.SetInvalid(InvalidType.TaskPopup,KeyType.Task,TaskCur.TaskNum);//popup
 			TaskUnreads.AddUnreads(TaskCur,Security.CurUser.UserNum);//we also need to tell the database about all the users with unread tasks
 			SendSignalsRefillLocal(TaskCur);

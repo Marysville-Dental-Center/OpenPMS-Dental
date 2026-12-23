@@ -327,7 +327,7 @@ namespace OpenPmsDental {
 			using FormTaskEdit formTaskEdit = new FormTaskEdit(task,taskOld);
 			formTaskEdit.IsNew=true;
 			formTaskEdit.ShowDialog();//modal
-			if(formTaskEdit.DialogResult!=DialogResult.OK) {
+			if(formTaskEdit.DialogResult!=DialogResult.OK || formTaskEdit.IsDeletedHere) {//its Delete closes it as Save does
 				return;
 			}
 			TaskNumSelected=task.TaskNum;

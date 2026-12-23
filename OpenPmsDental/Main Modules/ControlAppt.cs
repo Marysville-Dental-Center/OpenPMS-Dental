@@ -75,6 +75,7 @@ namespace OpenPmsDental {
 			PayerHistoryInitialize();//PAYER-FREQ: the payer history marks, in ControlAppt.PayerHistory.cs
 			Font=LayoutManagerForms.FontInitial;
 			gridReminders.ContextMenuStrip=menuReminderEdit;
+			menuReminderEdit.Opening+=(sender,e) => menuItemReminderDone.Enabled=gridReminders.SelectedTag<Task>() is Task taskSelected && Tasks.IsFinishAllowed(taskSelected);
 			toolBarMain.SetImageListIcons(ArrayIconsImageList);//UI-9b-1: the list of icons (program links and plug-ins add to it)
 			Disposed+=(sender,e) => _imageListTasks?.Dispose();
 			gridReminders.DoAddGridItemsToContextMenuStrip=true;//Copy Cell Text, Copy Rows and the links after the menu's items, as before
@@ -1906,6 +1907,13 @@ namespace OpenPmsDental {
 			Task taskReminder=((Task)row.Tag);
 			//It's important to grab the task directly from the db because the status in this list is fake, being the "unread" status instead.
 			Task task=Tasks.GetOne(taskReminder.TaskNum);
+			if(task==null) {
+				MsgBox.Show(this,"Task already deleted.");
+				gridReminders.BeginUpdate();
+				gridReminders.ListGridRows.Remove(row);
+				gridReminders.EndUpdate();
+				return;
+			}
 			FormTaskEdit formTaskEdit=new FormTaskEdit(task);
 			formTaskEdit.Show();//non-modal
 		}
@@ -1971,25 +1979,13 @@ namespace OpenPmsDental {
 				return;
 			}
 			Task task=(Task)gridReminders.ListGridRows[gridReminders.GetSelectedIndex()].Tag;
-			Task oldTask=task.Copy();
-			task.TaskStatus=TaskStatusEnum.Done;
-			if(task.DateTimeFinished.Year<1880) {
-				task.DateTimeFinished=DateTime.Now;
-			}
 			try {
-				Tasks.Update(task,oldTask);
+				Tasks.MarkDone(task);
 			}
 			catch(Exception ex) {
-				//Revert the changes to the task because something went wrong.
-				task.TaskStatus=oldTask.TaskStatus;
-				task.DateTimeFinished=oldTask.DateTimeFinished;
-				MessageBox.Show(ex.Message);
+				MessageBox.Show(ex.Message);//the task is as it was
 				return;
 			}
-			TaskUnreads.DeleteForTask(task);
-			TaskHist taskHist=new TaskHist(oldTask);
-			taskHist.UserNumHist=Security.CurUser.UserNum;
-			TaskHists.Insert(taskHist);
 			long signalNum=Signalods.SetInvalid(InvalidType.Task,KeyType.Task,task.TaskNum);
 			UserControlTasks.RefillLocalTaskGrids(task,TaskNotes.GetForTask(task.TaskNum),new List<long>() { signalNum });
 			gridReminders.BeginUpdate();

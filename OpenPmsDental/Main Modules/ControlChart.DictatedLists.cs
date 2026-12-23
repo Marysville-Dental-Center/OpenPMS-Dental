@@ -249,7 +249,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			formTaskEdit.SaveCopy(formTaskListSelect.ListSelectedLists.Skip(1).ToList());//Skip one because tasks was saved to first task list
-			if(Tasks.GetOne(task.TaskNum)!=null) {//its Delete closes it as Save does
+			if(!formTaskEdit.IsDeletedHere) {//its Delete closes it as Save does
 				actionDone();
 			}
 			if(!IsPatientNull()) {

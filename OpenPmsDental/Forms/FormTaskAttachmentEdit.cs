@@ -95,7 +95,7 @@ namespace OpenPmsDental {
 			string importFilePath;
 			using OpenFileDialog openFileDialog=new OpenFileDialog();
 			openFileDialog.Multiselect=false;
-			if(!TaskAttachmentCur.IsNew && TaskAttachmentCur.DocNum>0) { 
+			if(!TaskAttachmentCur.IsNew && TaskAttachmentCur.DocNum>0 && _document!=null) {//null: the document was deleted
 				openFileDialog.FileName=Documents.GetPath(_document.DocNum);
 			}
 			if(openFileDialog.ShowDialog()==DialogResult.Cancel){
@@ -214,8 +214,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			if(TaskAttachmentCur.DocNum>0) { 
-				_document.Description=textDescription.Text;
-				Documents.Update(_document);
+				TaskAttachments.UpdateDocumentDescription(_document,textDescription.Text);
 			}
 			TaskAttachmentCur.Description=textDescription.Text;
 			TaskAttachmentCur.TextValue=textValue.Text;

@@ -1338,16 +1338,17 @@ namespace OpenPmsDental {
 				}
 				long taskNum=PIn.Long(listDataRowsSelected[0]["TaskNum"].ToString());
 				Task task=Tasks.GetOne(taskNum);
-				Task taskOld=task.Copy();
-				task.TaskStatus=TaskStatusEnum.Done;//global even if new status is tracked by user
-				if(taskOld.TaskStatus!=TaskStatusEnum.Done) {
-					task.DateTimeFinished=DateTime.Now;
+				if(task==null) {//deleted while the question was open
+					MsgBox.Show(this,"The task has been deleted or moved.  Try again.");
+					return;
 				}
-				TaskUnreads.DeleteForTask(task);//clear out taskunreads. We have too many tasks to read the done ones.
-				Tasks.Update(task,taskOld);
-				TaskHist taskHist=new TaskHist(taskOld);
-				taskHist.UserNumHist=Security.CurUser.UserNum;
-				TaskHists.Insert(taskHist);
+				try {
+					Tasks.MarkDone(task);
+				}
+				catch(Exception ex) {
+					MessageBox.Show(ex.Message);
+					return;
+				}
 				long signalNum=Signalods.SetInvalid(InvalidType.Task,KeyType.Task,task.TaskNum);
 				UserControlTasks.RefillLocalTaskGrids(task,TaskNotes.GetForTask(task.TaskNum),new List<long>() { signalNum });
 				ModuleSelected(Pd.PatNum);

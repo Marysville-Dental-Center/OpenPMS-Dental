@@ -178,6 +178,18 @@ namespace OpenPmsDentalBusiness{
 			return Crud.TaskAttachmentCrud.Update(taskAttachment,taskAttachmentOld);
 		}
 
+		///<summary>Gives the document linked to an attachment the attachment's description, and changes nothing else of it: the window that saves this is open
+		///beside the program, so the document may have been edited since. document is as it was read; null when it was deleted, then nothing is written.</summary>
+		public static void UpdateDocumentDescription(Document document,string description) {
+			Meth.NoCheckMiddleTierRole();
+			if(document==null) {
+				return;
+			}
+			Document documentOld=document.Copy();
+			document.Description=description;
+			Documents.Update(document,documentOld);
+		}
+
 		///<summary></summary>
 		public static void Delete(long taskAttachmentNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
