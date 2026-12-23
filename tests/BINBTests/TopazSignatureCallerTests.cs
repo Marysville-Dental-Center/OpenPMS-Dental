@@ -147,7 +147,7 @@ namespace BINBTests {
 			Assert.AreEqual(3,countSaves,"The lock timer, OK and FormClosing (update this test if that changed).");
 			string textOk=GetMethodText(source,"private void butSave_Click(object sender,EventArgs e) {");
 			AssertInHelperTry(textOk,"SaveSignatureToDict(gridMain.SelectedCell.Y);","return;","FormOrthoChart.butSave_Click");
-			AssertBefore(textOk,"SaveSignatureToDict(gridMain.SelectedCell.Y);",new[] { "PatientNotes.SetUserNumOrthoLocked(","SaveToDb(isSignatureInDict:true);" },
+			AssertBefore(textOk,"SaveSignatureToDict(gridMain.SelectedCell.Y);",new[] { "FreeLock();","SaveToDb(isSignatureInDict:true);" },
 				"FormOrthoChart.butSave_Click");
 		}
 

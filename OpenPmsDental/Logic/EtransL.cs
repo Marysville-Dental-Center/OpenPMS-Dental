@@ -464,6 +464,7 @@ namespace OpenPmsDental {
 		///<param name="actionShowStatus">An optional action to take that shows the status of the process to the user via the UI. The current row/index of
 		///the patient is the first parameter to the action. The second is the current patient.</param>
 		public static ImportInsurancePlansReturnData ImportInsurancePlansUsingPatientLimited(X834 x834,List<PatientFor834Import> listPatientsFor834ImportsLimited,bool doCreatePatient,bool doCreateEmployer,bool doDropExistingInsurance, Action<int,Patient> actionShowStatus = null){
+			using IDisposable keptDirect=OpenPmsDentalBusiness.Api.PatientsArea.PatientCalls.KeepDirect();//MA-ROUTE-PAT: with importInsPlanMember, insurance setup
 			ImportInsurancePlansReturnData importInsurancePlansReturnData=new ImportInsurancePlansReturnData();
 			int rowIndex=1;
 			importInsurancePlansReturnData.stringBuilderErrorMessages=new StringBuilder();

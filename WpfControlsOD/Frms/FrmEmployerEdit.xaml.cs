@@ -52,11 +52,15 @@ namespace OpenPmsDental {
 			Employer employerOld=EmployerCur.Copy();
 			EmployerCur.EmpName=textEmp.Text;
 			if(IsNew){
-				Employers.Insert(EmployerCur);
+				if(!SetupListsL.TrySave(() => Employers.Insert(EmployerCur))) {
+					return;
+				}
 				Employers.MakeLog(EmployerCur);
 			}
 			else{
-				Employers.Update(EmployerCur,employerOld);
+				if(!SetupListsL.TrySave(() => Employers.Update(EmployerCur,employerOld),EmployerCur,employerOld)) {
+					return;
+				}
 			}
 			IsDialogOK=true;
 		}

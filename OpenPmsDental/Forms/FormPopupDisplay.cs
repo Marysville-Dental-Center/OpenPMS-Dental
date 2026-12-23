@@ -58,14 +58,11 @@ namespace OpenPmsDental{
 		private void butSave_Click(object sender,System.EventArgs e) {
 			if(PopupCur.Description.Replace("\r","")!=textDescription.Text.Replace("\r","")) {//if user changed the note. remove "\r" to homogenize line returns because "\r\n" is the same as "\n"
 				if(MsgBox.Show(this,MsgBoxButtons.OKCancel,"Save changes to note?")) {
-					Popup popupArchive=PopupCur.Copy();
-					popupArchive.IsArchived=true;
-					popupArchive.PopupNumArchive=PopupCur.PopupNum;
-					Popups.Insert(popupArchive);
+					Popup popupOld=PopupCur.Copy();
 					PopupCur.Description=textDescription.Text;
-					PopupCur.DateTimeEntry=DateTime.Now;
-					PopupCur.UserNum=Security.CurUser.UserNum;
-					Popups.Update(PopupCur);
+					if(!SetupListsL.TrySave(() => Popups.SaveChanges(PopupCur,popupOld,isFromDisplay:true),PopupCur,popupOld)) {
+						return;
+					}
 				}
 			}
 			else {

@@ -55,22 +55,28 @@ namespace OpenPmsDental {
 			// Value changed to blank, i.e. user hit clear then save.
 			if(listBoxPick.SelectedIndex==-1) {
 				//guaranteed to be not new.
+				if(!SetupListsL.TrySave(() => PatFields.Delete(_patField))) {
+					return;
+				}
 				PatFields.MakeDeleteLogEntry(_patFieldOld);
-				PatFields.Delete(_patField);
 				DialogResult=DialogResult.OK;
 				return;
 			}
 			// A selection was made/changed.
 			_patField.FieldValue=((PatFieldPickItem)listBoxPick.SelectedItem).Name;
 			if(_patField.IsNew) {
-				PatFields.Insert(_patField);
+				if(!SetupListsL.TrySave(() => PatFields.Insert(_patField))) {
+					return;
+				}
 				DialogResult=DialogResult.OK;
 				return;
 			}
 			if(_patFieldPickItem.IsHidden && !MsgBox.Show(this,MsgBoxButtons.OKCancel,"You will not be able to revert this change because the previous value is hidden.  Continue?")) {
 				return;
 			}
-			PatFields.Update(_patField);
+			if(!SetupListsL.TrySave(() => PatFields.Update(_patField,_patFieldOld))) {
+				return;
+			}
 			PatFields.MakeEditLogEntry(_patFieldOld,_patField);
 			DialogResult=DialogResult.OK;
 		}

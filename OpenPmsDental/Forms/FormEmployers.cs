@@ -102,7 +102,7 @@ namespace OpenPmsDental{
 			if(MessageBox.Show(Lan.g(this,"Delete Employer?"),"",MessageBoxButtons.OKCancel)!=DialogResult.OK){
 				return;
 			}
-			Employers.Delete(_listEmployers[listEmp.SelectedIndices[0]]);
+			SetupListsL.TrySave(() => Employers.Delete(_listEmployers[listEmp.SelectedIndices[0]]));
 			FillGrid();
 		}
 
@@ -132,7 +132,7 @@ namespace OpenPmsDental{
 			for(int i=0;i<listEmp.SelectedIndices.Count;i++) {
 				listEmployerNums.Add(_listEmployers[listEmp.SelectedIndices[i]].EmployerNum);
 			}
-			Employers.Combine(listEmployerNums);
+			SetupListsL.TrySave(() => Employers.Combine(listEmployerNums));
 			FillGrid();
 		}
 
@@ -150,7 +150,12 @@ namespace OpenPmsDental{
 				//update the other computers:
 				//DataValid.SetInvalid();//not needed due to intelligent refreshing
 			}*/
-			DataValid.SetInvalid(InvalidType.Employers);
+			if(OpenPmsDentalBusiness.Api.PatientsArea.PatientCalls.IsDirect()) {
+				DataValid.SetInvalid(InvalidType.Employers);
+			}
+			else {//MA-ROUTE-PAT: the API told the other computers with each save
+				DataValid.SetInvalidNoSignal(InvalidType.Employers);
+			}
 			DialogResult=DialogResult.OK;
 		}
 

@@ -32,7 +32,14 @@ namespace OpenPmsDental{
 					return;
 				}
 			}
-			Patients.ReformatAllPhoneNumbers();
+			if(!SetupListsL.TrySave(() => Patients.ReformatAllPhoneNumbers())) {
+				return;
+			}
+			if(!OpenPmsDentalBusiness.Api.PatientsArea.PatientCalls.IsDirect()) {//MA-ROUTE-PAT: the API wrote the line and told the other computers
+				DataValid.SetInvalidNoSignal(InvalidType.Carriers);
+				MessageBox.Show(Lan.g(this,"Telephone numbers reformatted."));
+				return;
+			}
 			//refresh carriers:
 			DataValid.SetInvalid(InvalidType.Carriers);
 			MessageBox.Show(Lan.g(this,"Telephone numbers reformatted."));

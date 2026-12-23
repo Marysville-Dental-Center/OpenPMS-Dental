@@ -7,6 +7,7 @@ using System.Windows.Forms;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.UI;
+using OpenPmsDentalBusiness.Api.PatientsArea;
 using OpenPmsDentalBusiness.HL7;
 using CodeBase;
 using OpenPmsDentalBusiness.Softphone;
@@ -498,24 +499,12 @@ namespace OpenPmsDental {
 				if(operatory!=null) {
 					if(operatory.SetProspective && _patient.PatStatus!=PatientStatus.Prospective) { //Don't need to prompt if patient is already prospective.
 						if(MsgBox.Show(this,MsgBoxButtons.OKCancel,"Patient's status will be set to Prospective.")) {
-							Patient patOld=_patient.Copy();
-							_patient.PatStatus=PatientStatus.Prospective;
-							Patients.Update(_patient,patOld);
-							Patients.UpdateRecalls(_patient,patOld,"Appointment Module, Patient appointment created in prospective operatory");//SP-RECALL: after the save (the API reads the status)
-							string logEntry=Lan.g(this,"Patient's status changed from ")+patOld.PatStatus.GetDescription()+Lan.g(this," to ")
-								+_patient.PatStatus.GetDescription()+Lan.g(this," by making an appointment from the Other Appointments window.");
-							SecurityLogs.MakeLogEntry(EnumPermType.PatientEdit,_patient.PatNum,logEntry);
+							PatientL.SaveStatusOfAppointment(_patient,PatientStatus.Prospective,PatientStatusReason.OtherAppointments);
 						}
 					}
 					else if(!operatory.SetProspective && _patient.PatStatus==PatientStatus.Prospective) {
 						if(MsgBox.Show(this,MsgBoxButtons.OKCancel,"Patient's status will change from Prospective to Patient.")) {
-							Patient patientOld=_patient.Copy();
-							_patient.PatStatus=PatientStatus.Patient;
-							Patients.Update(_patient,patientOld);
-							Patients.UpdateRecalls(_patient,patientOld,"Appointment Module, Prospective Patient appointment created in non-prospective operatory");//SP-RECALL: after the save (the API reads the status)
-							string logEntry=Lan.g(this,"Patient's status changed from ")+patientOld.PatStatus.GetDescription()+Lan.g(this," to ")
-								+_patient.PatStatus.GetDescription()+Lan.g(this," by making an appointment from the Other Appointments window.");
-							SecurityLogs.MakeLogEntry(EnumPermType.PatientEdit,_patient.PatNum,logEntry);
+							PatientL.SaveStatusOfAppointment(_patient,PatientStatus.Patient,PatientStatusReason.OtherAppointments);
 						}
 					}
 				}
@@ -580,8 +569,11 @@ namespace OpenPmsDental {
 		private void UpdateTextApptModNote() {
 			if(textApptModNote.Text!=_patient.ApptModNote) {
 				Patient patientOld=_patient.Copy();
-				_patient.ApptModNote=textApptModNote.Text;
-				Patients.Update(_patient,patientOld);
+				Patient patient=_patient.Copy();
+				patient.ApptModNote=textApptModNote.Text;
+				if(SetupListsL.TrySave(() => Patients.Update(patient,patientOld))) {
+					_patient.ApptModNote=patient.ApptModNote;//else the text stays in the box, to be saved when it is left again
+				}
 			}
 		}
 

@@ -341,16 +341,12 @@ namespace OpenPmsDental {
 				return;
 			}
 			try {
-				Referrals.Delete(ReferralCur);
+				Referrals.DeleteWithCommlogs(ReferralCur);
 			}
 			catch(Exception ex) {
 				MessageBox.Show(ex.Message);
 				return;
 			}
-			//Referrals.Delete verified there were no attached patients, claims or procedures, so it's safe to delete any attached referral commlogs.
-			Commlogs.DeleteForReferral(ReferralCur.ReferralNum);
-			string secLogText="Referral '"+ReferralCur.LName+", "+ReferralCur.FName+"' deleted";
-			SecurityLogs.MakeLogEntry(EnumPermType.ReferralEdit,ReferralCur.PatNum,secLogText); //ReferralCur.PatNum should be 0 if not a patient.
 			IsDialogOK=true;
 		}
 
@@ -420,35 +416,31 @@ namespace OpenPmsDental {
 				ReferralCur.IsDoctor=checkIsDoctor.Checked==true;
 				ReferralCur.Specialty=comboSpecialty.GetSelectedKey<Def>(x=>x.DefNum); //Specialty will be set to 0 if "None" or does not exist.
 			}
-			if(IsNew){
-				if(Referrals.GetExists(x => x.LName+x.FName==ReferralCur.LName+ReferralCur.FName)) {
-					if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"Referral of same name exists. Add anyway?")) {
-						_cancelSave=true;
-						IsDialogOK=false;
-						return;
-					}
-				}
-				string secLogText="Referral '"+ReferralCur.LName+", "+ReferralCur.FName+"' created";
-				SecurityLogs.MakeLogEntry(EnumPermType.ReferralAdd,ReferralCur.PatNum,secLogText);
-				Referrals.Insert(ReferralCur);
-				Signalods.SetInvalid(InvalidType.Referral);//Make sure other instances have the new referral in their cache.
-				ReferralClinicLinks.InsertClinicLinksForReferral(ReferralCur.ReferralNum,comboClinicPicker.ListClinicNumsSelected,false);
-				//Referral IsNew and may have commlog entries, so update all the associated commlogs with the correct ReferralNum.
-				for(int i=0;i<_listCommlogIsNews.Count;i++) {
-					Commlog commlogOld=_listCommlogIsNews[i].Copy();
-					_listCommlogIsNews[i].ReferralNum=ReferralCur.ReferralNum;
-					Commlogs.Update(_listCommlogIsNews[i],commlogOld);
-				}
+			bool AskDuplicate() {
+				return MsgBox.Show(this,MsgBoxButtons.YesNo,"Referral of same name exists. Add anyway?");
 			}
-			else{
-				string secLogText="Referral '"+ReferralCur.LName+", "+ReferralCur.FName+"' edited";
-				SecurityLogs.MakeLogEntry(EnumPermType.ReferralEdit,ReferralCur.PatNum,secLogText);
-				Referrals.Update(ReferralCur,_referralOld);
-				if(PrefC.HasClinicsEnabled) {//Without clinics the picker is not shown and gives back none: the links stay as they are.
-					ReferralClinicLinks.InsertClinicLinksForReferral(ReferralCur.ReferralNum,ReferralClinicLinks.GetClinicNumsToSave(
-						comboClinicPicker.ListClinicNumsSelected,comboClinicPicker.ListClinics.Select(x => x.ClinicNum).ToList(),
-						_listReferralClinicLinks.Select(x => x.ClinicNum).ToList()),true);
-				}
+			bool isDuplicate=IsNew && Referrals.GetExists(x => x.LName+x.FName==ReferralCur.LName+ReferralCur.FName);
+			if(isDuplicate && !AskDuplicate()) {
+				_cancelSave=true;
+				IsDialogOK=false;
+				return;
+			}
+			List<long> listClinicNums=comboClinicPicker.ListClinicNumsSelected;
+			if(!IsNew) {//Without clinics the picker is not shown and gives back none: the links stay as they are.
+				listClinicNums=!PrefC.HasClinicsEnabled ? null : ReferralClinicLinks.GetClinicNumsToSave(
+					comboClinicPicker.ListClinicNumsSelected,comboClinicPicker.ListClinics.Select(x => x.ClinicNum).ToList(),
+					_listReferralClinicLinks.Select(x => x.ClinicNum).ToList());
+			}
+			try {
+				Referrals.Save(ReferralCur,IsNew ? null : _referralOld,listClinicNums,IsNew ? new List<long>() : _listReferralClinicLinks.Select(x => x.ClinicNum).ToList(),
+					_listCommlogIsNews,isDuplicate,AskDuplicate);
+			}
+			catch(OpenPmsDentalBusiness.Api.SetupLists.ApiConfirmDeclinedException) {
+				return;
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				SetupListsL.ShowRefusal(ex);
+				return;
 			}
 			Referrals.RefreshCache();//We might want to enhance this to call DataValid.SetInvalid(InvalidType.Referral); eventually.
 			//MessageBox.Show(ReferralCur.ReferralNum.ToString());

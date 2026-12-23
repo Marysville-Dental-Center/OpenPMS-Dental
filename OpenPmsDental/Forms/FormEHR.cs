@@ -260,8 +260,10 @@ namespace OpenPmsDental {
 								}
 							}
 							refAttach.ItemOrder=order+1;
-							RefAttaches.Insert(refAttach);
-							SecurityLogs.MakeLogEntry(EnumPermType.RefAttachAdd,PatNum,"Referred From "+Referrals.GetNameFL(refAttach.ReferralNum));
+							if(!SetupListsL.TrySave(() => RefAttaches.Insert(refAttach))) {
+								return;
+							}
+							RefAttaches.MakeAddLogEntry(PatNum,"Referred From "+Referrals.GetNameFL(refAttach.ReferralNum));
 						}
 						else if(compare==-1) {//The referral count is greater than the reconcile count.
 							//So we do not need to show the referral window, we just need to reconcile below.
@@ -433,8 +435,10 @@ namespace OpenPmsDental {
 									}
 								}
 								refAttach.ItemOrder=order+1;
-								RefAttaches.Insert(refAttach);
-								SecurityLogs.MakeLogEntry(EnumPermType.RefAttachAdd,PatNum,"Referred From "+Referrals.GetNameFL(refAttach.ReferralNum));
+								if(!SetupListsL.TrySave(() => RefAttaches.Insert(refAttach))) {
+									return;
+								}
+								RefAttaches.MakeAddLogEntry(PatNum,"Referred From "+Referrals.GetNameFL(refAttach.ReferralNum));
 								using FormMedicationReconcile formMedicationReconcile=new FormMedicationReconcile();
 								formMedicationReconcile.PatientCur=_patient;
 								formMedicationReconcile.ShowDialog();

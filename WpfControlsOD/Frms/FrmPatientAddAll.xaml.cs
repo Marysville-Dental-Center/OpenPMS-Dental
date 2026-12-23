@@ -2779,6 +2779,7 @@ namespace OpenPmsDental {
 				}
 				refAttach.ItemOrder=1;
 			}
+			Patient[] patientArrayNew=new Patient[patientArrayInFam.Length];//as they are to be added; null for an empty line of the window
 			for(int i=0;i<patientArrayInFam.Length;i++) {
 				//this is just in case, since we are using the same Patient object for every family member inserted
 				//probably not necessary since inserting will assign a new PatNum
@@ -2930,6 +2931,29 @@ namespace OpenPmsDental {
 						patient.BillingType=_listDefsBillingType[comboBillType5.SelectedIndex].DefNum;
 						break;
 				}
+				patientArrayNew[i]=patient.Copy();
+			}
+			bool isFamilyByApi=!OpenPmsDentalBusiness.Api.PatientsArea.PatientCalls.IsDirect();
+			if(isFamilyByApi) {//MA-ROUTE-PAT: the whole family with its referral, commlog and lines of the Audit Trail in one save
+				Patient[] patientArrayAdded=null;
+				if(!SetupListsL.TrySave(() => patientArrayAdded=Patients.AddFamily(this,patientArrayNew,_referral?.ReferralNum??0,_commlog?.CommlogNum??0,hasSavedMissingFields))) {
+					return;
+				}
+				patientArrayInFam=patientArrayAdded;
+				for(int i=0;i<patientArrayInFam.Length;i++) {
+					if(patientArrayInFam[i]!=null) {
+						ImageStore.GetPatientFolder(patientArrayInFam[i],ImageStore.GetPreferredAtoZpath());
+					}
+				}
+			}
+			for(int i=0;i<patientArrayInFam.Length;i++) {
+				if(isFamilyByApi || patientArrayNew[i]==null) {
+					continue;
+				}
+				patient=patientArrayNew[i];
+				if(i>0) {
+					patient.Guarantor=patientArrayInFam[0].PatNum;
+				}
 				long patNum=Patients.Insert(patient,false);
 				EhrPatients.Refresh(patNum);
 				ImageStore.GetPatientFolder(patient,ImageStore.GetPreferredAtoZpath());
@@ -2950,7 +2974,7 @@ namespace OpenPmsDental {
 				if(_referral!=null) {
 					refAttach.PatNum=patient.PatNum;
 					RefAttaches.Insert(refAttach);
-					SecurityLogs.MakeLogEntry(EnumPermType.RefAttachAdd,patient.PatNum,"Referred From "+Referrals.GetNameFL(refAttach.ReferralNum));
+					RefAttaches.MakeAddLogEntry(patient.PatNum,"Referred From "+Referrals.GetNameFL(refAttach.ReferralNum));
 				}
 				CustReference custReference=new CustReference();
 				custReference.PatNum=patient.PatNum;
@@ -3254,7 +3278,7 @@ namespace OpenPmsDental {
 			#endregion Create PatPlans
 			#endregion Insurance
 			PatNumSelected=patientArrayInFam[0].PatNum;//Guarantor
-			if(hasSavedMissingFields) {
+			if(hasSavedMissingFields && !isFamilyByApi) {
 				SecurityLogs.MakeLogEntry(EnumPermType.RequiredFields,PatNumSelected,"Saved patient with required fields missing.");
 			}
 			#region Send HL7 if Applicable
@@ -3283,7 +3307,7 @@ namespace OpenPmsDental {
 			}
 			#endregion Send HL7 if Applicable
 			#region Insert HieQueue if Applicable
-			if(HieClinics.IsEnabled()) {
+			if(HieClinics.IsEnabled() && !isFamilyByApi) {
 				for(int i=0;i<5;i++) {
 					if(patientArrayInFam[i]==null) {
 						continue;

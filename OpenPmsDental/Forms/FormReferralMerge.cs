@@ -90,6 +90,10 @@ namespace OpenPmsDental {
 				MessageBox.Show(ex.GetUserText());//NAMES-API: the records named
 				return;
 			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				SetupListsL.ShowRefusal(ex);
+				return;
+			}
 			if(!isMerged) {
 				MsgBox.Show(this,"Referrals failed to merge.");
 				return;
@@ -99,7 +103,9 @@ namespace OpenPmsDental {
 				+" "+Referrals.GetNameLF(_referralNumFrom)+" "+Lan.g(this,"to")+" "+Referrals.GetNameLF(_referralNumInto)+"\r\n"
 				+Lan.g(this,"Patients attached to this referral")+": "+countPatAttach.ToString();
 			//Make log entry here not in parent form because we can merge multiple referrals at a time.
-			SecurityLogs.MakeLogEntry(EnumPermType.ReferralMerge,0,logText);
+			if(OpenPmsDentalBusiness.Api.PatientsArea.PatientCalls.IsDirect()) {//MA-ROUTE-PAT: else the API wrote the line
+				SecurityLogs.MakeLogEntry(EnumPermType.ReferralMerge,0,logText);
+			}
 			textReferralNameFrom.Text="";
 			textTitleFrom.Text="";
 			checkIsPersonFrom.Checked=false;

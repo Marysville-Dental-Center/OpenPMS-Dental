@@ -28,7 +28,9 @@ namespace OpenPmsDental {
 
 		private void butSave_Click(object sender,EventArgs e) {
 			PatCur.PreferContactConfidential=(ContactMethod)comboConfidentialContact.SelectedIndex;
-			Patients.Update(PatCur,PatOld);
+			if(!SetupListsL.TrySave(() => Patients.Update(PatCur,PatOld),PatCur,PatOld)) {
+				return;
+			}
 			DialogResult=DialogResult.OK;
 		}
 

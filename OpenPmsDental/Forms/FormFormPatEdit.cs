@@ -116,8 +116,9 @@ namespace OpenPmsDental{
 			InputBox inputBox=new InputBox(inputBoxParam);
 			inputBox.ShowDialog();
 			if(inputBox.IsDialogOK){
+				Question questionOld=SetupListsL.Copy(FormPatCur.QuestionList[e.Row]);
 				FormPatCur.QuestionList[e.Row].Answer=inputBox.StringResult;
-				Questions.Update(FormPatCur.QuestionList[e.Row]);
+				SetupListsL.TrySave(() => Questions.Update(FormPatCur.QuestionList[e.Row]),FormPatCur.QuestionList[e.Row],questionOld);
 			}
 			FillGrid();
 		}
@@ -127,7 +128,9 @@ namespace OpenPmsDental{
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete this questionnaire?")){
 				return;
 			}
-			FormPats.Delete(FormPatCur.FormPatNum);
+			if(!SetupListsL.TrySave(() => FormPats.Delete(FormPatCur.FormPatNum))) {
+				return;
+			}
 			DialogResult=DialogResult.OK;
 		}
 

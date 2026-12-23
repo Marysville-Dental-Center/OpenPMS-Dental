@@ -220,8 +220,12 @@ namespace OpenPmsDental {
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Detach Referral?")) {
 				return;
 			}
-			SecurityLogs.MakeLogEntry(EnumPermType.RefAttachDelete,RefAttachCur.PatNum,"Referral attachment deleted for "+Referrals.GetNameFL(RefAttachCur.ReferralNum));
-			RefAttaches.Delete(RefAttachCur);
+			if(!SetupListsL.TrySave(() => RefAttaches.Delete(RefAttachCur))) {
+				return;
+			}
+			if(OpenPmsDentalBusiness.Api.PatientsArea.PatientCalls.IsDirect()) {//MA-ROUTE-PAT: else the API wrote the line
+				SecurityLogs.MakeLogEntry(EnumPermType.RefAttachDelete,RefAttachCur.PatNum,"Referral attachment deleted for "+Referrals.GetNameFL(RefAttachCur.ReferralNum));
+			}
 			IsDialogOK=true;
 		}
 
@@ -260,6 +264,10 @@ namespace OpenPmsDental {
 			}
 			catch(ApplicationException ex){
 				MessageBox.Show(ex.Message);
+				return;
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				SetupListsL.ShowRefusal(ex);
 				return;
 			}
 			IsDialogOK=true;

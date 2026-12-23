@@ -1154,6 +1154,7 @@ namespace OpenPmsDental {
 			listPatRowTagsSent=listPatRowTagsSent??_grid.SelectedTags<PatRowTag>();
 			int countStatusNotSet=0;
 			string messageStatusNotSet="";
+			List<PatRowTag> listPatRowTagsReact=new List<PatRowTag>();
 			for(int i=0;i<listPatRowTagsSent.Count;i++) {
 				Commlogs.InsertForRecallOrReactivation(listPatRowTagsSent[i].PatNum,commItemMode,listPatRowTagsSent[i].NumReminders,status,commItemTypeAuto);
 				if(commItemTypeAuto==CommItemTypeAuto.RECALL) { //RECALL
@@ -1169,8 +1170,9 @@ namespace OpenPmsDental {
 					continue;
 				}
 				//REACTIVATION
-				Reactivations.SetStatus(listPatRowTagsSent[i].PatNum,listPatRowTagsSent[i].PriKeyNum,status);
+				listPatRowTagsReact.Add(listPatRowTagsSent[i]);
 			}
+			SetupListsL.TrySave(() => Reactivations.SetStatuses(listPatRowTagsReact.Select(x => (x.PatNum,x.PriKeyNum)).ToList(),status));
 			if(countStatusNotSet>0) {
 				Cursor=Cursors.Default;
 				MessageBox.Show(this,Lan.g(this,"The commlogs were made, but the status of this many recalls was not set:")+" "+countStatusNotSet
@@ -1652,8 +1654,8 @@ namespace OpenPmsDental {
 				return;
 			}
 			List<PatRowTag> listPatRowTags=gridReactivations.SelectedTags<PatRowTag>();
-			for(int i=0;i<listPatRowTags.Count;i++) {
-				Reactivations.SetStatus(listPatRowTags[i].PatNum,listPatRowTags[i].PriKeyNum,status);
+			if(!SetupListsL.TrySave(() => Reactivations.SetStatuses(listPatRowTags.Select(x => (x.PatNum,x.PriKeyNum)).ToList(),status))) {
+				return;
 			}
 			CommCreate(CommItemTypeAuto.REACT,doIncludeNote:true);
 		}

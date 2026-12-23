@@ -165,14 +165,14 @@ namespace OpenPmsDental {
 			//Setting OrthoMonthsTreatOverride locks this value into place just in case it the pref changes down the road.
 			PatientNote patientNoteOld=_patientNote.Copy();
 			_patientNote.OrthoMonthsTreatOverride=PrefC.GetByte(PrefName.OrthoDefaultMonthsTreat);
-			PatientNotes.Update(_patientNote,patientNoteOld,_patient.Guarantor);
+			SetupListsL.TrySave(() => PatientNotes.Update(_patientNote,patientNoteOld,_patient.Guarantor),_patientNote,patientNoteOld);
 			FillAutoOrtho();
 		}
 
 		private void butAutoOrthoDefaultPlacement_Click(object sender,EventArgs e) {
 			PatientNote patientNoteOld=_patientNote.Copy();
 			_patientNote.DateOrthoPlacementOverride=DateTime.MinValue;
-			PatientNotes.Update(_patientNote,patientNoteOld,_patient.Guarantor);
+			SetupListsL.TrySave(() => PatientNotes.Update(_patientNote,patientNoteOld,_patient.Guarantor),_patientNote,patientNoteOld);
 			FillAutoOrtho();
 		}
 
@@ -187,7 +187,7 @@ namespace OpenPmsDental {
 			}
 			PatientNote patientNoteOld=_patientNote.Copy();
 			_patientNote.OrthoMonthsTreatOverride=txMonths;
-			PatientNotes.Update(_patientNote,patientNoteOld,_patient.Guarantor);
+			SetupListsL.TrySave(() => PatientNotes.Update(_patientNote,patientNoteOld,_patient.Guarantor),_patientNote,patientNoteOld);
 			FillAutoOrtho();
 		}
 
@@ -213,7 +213,7 @@ namespace OpenPmsDental {
 			}
 			PatientNote patientNoteOld=_patientNote.Copy();
 			_patientNote.DateOrthoPlacementOverride=dateOrthoPlacement;
-			PatientNotes.Update(_patientNote,patientNoteOld,_patient.Guarantor);
+			SetupListsL.TrySave(() => PatientNotes.Update(_patientNote,patientNoteOld,_patient.Guarantor),_patientNote,patientNoteOld);
 			FillAutoOrtho();
 		}
 
@@ -2691,8 +2691,8 @@ namespace OpenPmsDental {
 
 		///<summary></summary>
 		public void ModuleUnselected() {
-			UpdateUrgFinNote();
-			UpdateFinNote();
+			UpdateUrgFinNote(EnumNoteSave.BoxReplaced);
+			UpdateFinNote(EnumNoteSave.BoxReplaced);
 			_family=null;
 			_repeatChargeArray=null;
 			_patNumLast=0;//Clear out the last pat num so that a security log gets entered that the module was "visited" or "refreshed".
@@ -2710,16 +2710,22 @@ namespace OpenPmsDental {
 			return true;
 		}
 
-		public void UpdateFinNote() {
+		public void UpdateFinNote(EnumNoteSave noteSave=EnumNoteSave.BoxLeft) {
 			if(_family==null) {
 				return;
 			}
 
 			if(IsFinNoteChanged) {
 				PatientNote patientNoteOld=_patientNote.Copy();
+				PatientNote patientNoteShown=_patientNote;
+				long guarantor=_patient.Guarantor;
 				_patientNote.FamFinancial=textFinNote.Text;
-				PatientNotes.Update(_patientNote,patientNoteOld,_patient.Guarantor);
+				PatientNote patientNote=_patientNote.Copy();
 				IsFinNoteChanged=false;
+				PatientNoteL.Save(this,noteSave,textFinNote.Text,() => PatientNotes.Update(patientNote,patientNoteOld,guarantor),() => {
+					patientNoteShown.FamFinancial=patientNoteOld.FamFinancial;
+					IsFinNoteChanged|=_patientNote==patientNoteShown;
+				});
 			}
 		}
 
@@ -2734,16 +2740,21 @@ namespace OpenPmsDental {
 			return true;
 		}
 
-		public void UpdateUrgFinNote() {
+		public void UpdateUrgFinNote(EnumNoteSave noteSave=EnumNoteSave.BoxLeft) {
 			if(_family==null) {
 				return;
 			}
 
 			if(IsUrgFinNoteChanged) {
+				Family familyShown=_family;
 				Patient patientOld=_family.ListPats[0].Copy();
 				_family.ListPats[0].FamFinUrgNote=textUrgFinNote.Text;
-				Patients.Update(_family.ListPats[0],patientOld);
+				Patient patientNew=_family.ListPats[0].Copy();
 				IsUrgFinNoteChanged=false;
+				PatientNoteL.Save(this,noteSave,textUrgFinNote.Text,() => Patients.Update(patientNew,patientOld),() => {
+					familyShown.ListPats[0].FamFinUrgNote=patientOld.FamFinUrgNote;
+					IsUrgFinNoteChanged|=_family==familyShown;
+				});
 			}
 		}
 		#endregion Methods - Public
@@ -2941,8 +2952,8 @@ namespace OpenPmsDental {
 		#region Methods - Private Refresh
 		///<summary></summary>
 		private void RefreshModuleData(long patNum,bool isSelectingFamily) {
-			UpdateUrgFinNote();
-			UpdateFinNote();
+			UpdateUrgFinNote(EnumNoteSave.BoxReplaced);
+			UpdateFinNote(EnumNoteSave.BoxReplaced);
 			if(patNum==0) {
 				_patient=null;
 				_family=null;
@@ -4750,7 +4761,7 @@ namespace OpenPmsDental {
 			}
 			Patient patientNew=patientOld.Copy();
 			patientNew.BillingCycleDay=DateTime.Today.Day;
-			Patients.Update(patientNew,patientOld);
+			SetupListsL.TrySave(() => Patients.Update(patientNew,patientOld));
 		}
 		#endregion Methods - Private Other
 

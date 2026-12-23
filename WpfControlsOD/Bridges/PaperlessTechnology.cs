@@ -341,7 +341,12 @@ namespace OpenPmsDental.Bridges{
 			if(PatientEmailRule.KeepEmailIfTaken(pat,patOld.Email)) {//UNIQUE-EMAIL: the file is already deleted, so the rest must be saved
 				note+="Email (not imported, it is already on another patient's chart): "+GetVal("PAT_EMAIL")+"\r\n";
 			}
-			Patients.Update(pat,patOld);
+			try {
+				Patients.Update(pat,patOld);
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {//MA-ROUTE-PAT: the file is already deleted, so staff must know
+				MessageBox.Show("The patient of "+e.FullPath+" was not updated: "+ex.Message);
+			}
 			if(File.Exists(dir+"\\"+importMedCsv)) {
 				lines=File.ReadAllLines(dir+"\\"+importMedCsv);
 				try {

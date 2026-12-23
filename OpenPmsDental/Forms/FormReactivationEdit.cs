@@ -50,8 +50,8 @@ namespace OpenPmsDental {
 			if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"Delete this Reactivation?")) {
 				return;
 			}
-			if(!ReactivationCur.IsNew) {
-				Reactivations.Delete(ReactivationCur.ReactivationNum);
+			if(!ReactivationCur.IsNew && !SetupListsL.TrySave(() => Reactivations.Delete(ReactivationCur.ReactivationNum))) {
+				return;
 			}
 			ReactivationCur=null;
 			DialogResult=DialogResult.Abort;
@@ -59,15 +59,20 @@ namespace OpenPmsDental {
 
 		private void butSave_Click(object sender, System.EventArgs e) {
 			Def defSelectedStatus=comboStatus.GetSelected<Def>();//Null when 'None' is selected.
+			Reactivation reactivationOld=SetupListsL.Copy(ReactivationCur);
 			bool didStatusChange=(ReactivationCur.ReactivationStatus!=(defSelectedStatus?.DefNum??0));
 			ReactivationCur.ReactivationStatus=defSelectedStatus==null?0:defSelectedStatus.DefNum;
 			ReactivationCur.ReactivationNote=textNote.Text;
 			ReactivationCur.DoNotContact=checkBoxDNC.Checked;
 			if(ReactivationCur.IsNew) {
-				Reactivations.Insert(ReactivationCur);
+				if(!SetupListsL.TrySave(() => Reactivations.Insert(ReactivationCur),ReactivationCur,reactivationOld)) {
+					return;
+				}
 			}
 			else {
-				Reactivations.Update(ReactivationCur);
+				if(!SetupListsL.TrySave(() => Reactivations.Update(ReactivationCur),ReactivationCur,reactivationOld)) {
+					return;
+				}
 			}
 			if(didStatusChange){
 				//If the reactivation status is changing, we need to create a reactivation commlog. Rather than repeating

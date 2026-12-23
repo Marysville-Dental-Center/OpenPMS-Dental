@@ -2815,7 +2815,9 @@ namespace OpenPmsDental{
 				}
 				Patient patientOld=patient.Copy();
 				patient.TxtMsgOk=YN.Yes;
-				Patients.Update(patient,patientOld);
+				if(!SetupListsL.TrySave(() => Patients.Update(patient,patientOld),patient,patientOld)) {
+					return false;
+				}
 				Patients.InsertAddressChangeSecurityLogEntry(patientOld,patient);// track change in securitylog for TxtOK Field
 			}
 			using FormTxtMsgEdit formTxtMsgEdit2=new FormTxtMsgEdit();
@@ -7339,14 +7341,14 @@ namespace OpenPmsDental{
 			//We need to save the Treatment Note in the chart module because the "on leave" event might not get fired for the text box.
 			//FB-2c (5.7): a module window saves its own module's notes (ModuleWindows_SaveNotes)
 			if(!ModuleWindows_IsInWindow(EnumModuleType.Chart) && controlChart.IsTreatmentNoteChanged) {
-				controlChart.UpdateTreatmentNote();
+				controlChart.UpdateTreatmentNote(EnumNoteSave.Unasked);
 			}
 			if(!ModuleWindows_IsInWindow(EnumModuleType.Account)) {
 				if(controlAccount.canUpdateUrgFinNote()) {
-					controlAccount.UpdateUrgFinNote();
+					controlAccount.UpdateUrgFinNote(EnumNoteSave.Unasked);
 				}
 				if(controlAccount.canUpdateFinNote()) {
-					controlAccount.UpdateFinNote();
+					controlAccount.UpdateFinNote(EnumNoteSave.Unasked);
 				}
 			}
 			if(!ModuleWindows_IsInWindow(EnumModuleType.TreatPlan) && controlTreat.HasNoteChanged) {

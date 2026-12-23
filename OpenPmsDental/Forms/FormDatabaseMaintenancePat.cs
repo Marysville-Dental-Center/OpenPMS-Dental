@@ -202,6 +202,7 @@ namespace OpenPmsDental {
 				}
 			}
 			try {
+				using IDisposable keptDirect=OpenPmsDentalBusiness.Api.PatientsArea.PatientCalls.KeepDirect();//MA-ROUTE-PAT: runPatientsMaintenanceCheck is not specified yet
 				return (string)(methodInfo.Invoke(null,listObjectsParameters.ToArray()));
 			}
 			catch(Exception ex) {
@@ -320,6 +321,7 @@ namespace OpenPmsDental {
 				listObjParameters.Add(_patNum);
 			}
 			Cursor=Cursors.WaitCursor;
+			using IDisposable keptDirect=OpenPmsDentalBusiness.Api.PatientsArea.PatientCalls.KeepDirect();//MA-ROUTE-PAT: runPatientsMaintenanceCheck is not specified yet
 			string strResult=(string)methodInfo.Invoke(null,listObjParameters.ToArray());
 			if(strResult=="") {//Only possible if running a check / fix in non-verbose mode and nothing happened or needs to happen.
 				strResult=Lan.g("FormDatabaseMaintenance","Done.  No maintenance needed.");
@@ -400,6 +402,7 @@ namespace OpenPmsDental {
 				listObjectsParameters.Add(_patNum);
 			}
 			Cursor=Cursors.WaitCursor;
+			using IDisposable keptDirect=OpenPmsDentalBusiness.Api.PatientsArea.PatientCalls.KeepDirect();//MA-ROUTE-PAT: runPatientsMaintenanceCheck is not specified yet
 			string strResult=(string)_listMethodInfosOld[e.Row].Invoke(null,listObjectsParameters.ToArray());
 			if(strResult=="") {//Only possible if running a check / fix in non-verbose mode and nothing happened or needs to happen.
 				strResult=Lan.g("FormDatabaseMaintenance","Done.  No maintenance needed.");

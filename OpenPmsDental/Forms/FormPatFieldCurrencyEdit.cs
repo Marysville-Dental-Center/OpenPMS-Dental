@@ -37,7 +37,9 @@ namespace OpenPmsDental {
 					DialogResult=DialogResult.Cancel;
 					return;
 				}
-				PatFields.Delete(_patField);
+				if(!SetupListsL.TrySave(() => PatFields.Delete(_patField))) {
+					return;
+				}
 				if(_patFieldOld.FieldValue!="") {//We don't need to make a log for field values that were blank because the user simply clicked cancel.
 					PatFields.MakeDeleteLogEntry(_patFieldOld);
 				}
@@ -45,10 +47,14 @@ namespace OpenPmsDental {
 				return;
 			}
 			if(IsNew){
-				PatFields.Insert(_patField);
+				if(!SetupListsL.TrySave(() => PatFields.Insert(_patField))) {
+					return;
+				}
 			}
 			else{
-				PatFields.Update(_patField);
+				if(!SetupListsL.TrySave(() => PatFields.Update(_patField,_patFieldOld))) {
+					return;
+				}
 				PatFields.MakeEditLogEntry(_patFieldOld,_patField);
 			}
 			DialogResult=DialogResult.OK;

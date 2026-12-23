@@ -13,6 +13,7 @@ using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api.Procs;
+using OpenPmsDentalBusiness.Api.PatientsArea;
 using OpenPmsDentalBusiness.HL7;
 using System.Windows.Interop;
 using OpenPmsDentalBusiness.Softphone;
@@ -226,13 +227,7 @@ namespace OpenPmsDental {
 				//New patient. Set to prospective if operatory is set to set prospective.
 				if(operatory.SetProspective) {
 					if(MsgBox.Show(this,MsgBoxButtons.OKCancel,"Patient's status will be set to Prospective.")) {
-						Patient patientOld=_patient.Copy();
-						_patient.PatStatus=PatientStatus.Prospective;
-						Patients.Update(_patient,patientOld);
-						Patients.UpdateRecalls(_patient,patientOld,"Appointment Module, New Patient appointment created in prospective operatory");//SP-RECALL: after the save (the API reads the status)
-						string logEntry=Lan.g(this,"Patient's status changed from ")+patientOld.PatStatus.GetDescription()+Lan.g(this," to ")
-							+_patient.PatStatus.GetDescription()+Lan.g(this," by creating an appointment in a prospective operatory.");
-						SecurityLogs.MakeLogEntry(EnumPermType.PatientEdit,_patient.PatNum,logEntry);
+						PatientL.SaveStatusOfAppointment(_patient,PatientStatus.Prospective,PatientStatusReason.NewAppointment);
 					}
 				}
 				using FormApptEdit formApptEdit=new FormApptEdit(appointment.AptNum);//this is where security log entry is made
@@ -618,7 +613,7 @@ namespace OpenPmsDental {
 			if(_patient==null || _patient.PatNum!=e.PatNumNew){//patient changed
 				RefreshModuleDataPatient(e.PatNumNew);//this clears selected appt because pt changed.
 				contrApptPanel.SelectedAptNum=e.AptNumNew;//reselect appt
-				if(_patient.PatStatus==PatientStatus.Deleted && Patients.ArchiveDeletedPatient(e.PatNumNew)) {
+				if(_patient.PatStatus==PatientStatus.Deleted && PatientL.ArchiveDeletedPatient(e.PatNumNew)) {
 					_patient.PatStatus=PatientStatus.Archived;
 					MsgBox.Show("Patient has been set to archived because they were deleted by another user while making this appointment.");
 				}
@@ -1690,25 +1685,13 @@ namespace OpenPmsDental {
 			if(opOld==null||operatory.SetProspective!=opOld.SetProspective) {
 				if(operatory.SetProspective && _patient.PatStatus!=PatientStatus.Prospective) { //Don't need to prompt if patient is already prospective.
 					if(MsgBox.Show(this,MsgBoxButtons.OKCancel,"Patient's status will be set to Prospective.")) {
-						Patient patientOld=_patient.Copy();
-						_patient.PatStatus=PatientStatus.Prospective;
-						Patients.Update(_patient,patientOld);
-						Patients.UpdateRecalls(_patient,patientOld,"Appointment Module, Appointment moved to prospective operatory");//SP-RECALL: after the save (the API reads the status)
-						string logEntry=Lan.g(this,"Patient's status changed from ")+patientOld.PatStatus.GetDescription()+Lan.g(this," to ")
-							+_patient.PatStatus.GetDescription()+Lan.g(this," by moving the patient appointment to a prospective operatory.");
-						SecurityLogs.MakeLogEntry(EnumPermType.PatientEdit,_patient.PatNum,logEntry);
+						PatientL.SaveStatusOfAppointment(_patient,PatientStatus.Prospective,PatientStatusReason.AppointmentMoved);
 					}
 				}
 				else if(!operatory.SetProspective && _patient.PatStatus==PatientStatus.Prospective) {
 					//Do we need to warn about changing FROM prospective? Assume so for now.
 					if(MsgBox.Show(this,MsgBoxButtons.OKCancel,"Patient's status will change from Prospective to Patient.")) {
-						Patient patientOld=_patient.Copy();
-						_patient.PatStatus=PatientStatus.Patient;
-						Patients.Update(_patient,patientOld);
-						Patients.UpdateRecalls(_patient,patientOld,"Appointment Module, Appointment moved from prospective operatory");//SP-RECALL: after the save (the API reads the status)
-						string logEntry=Lan.g(this,"Patient's status changed from ")+patientOld.PatStatus.GetDescription()+Lan.g(this," to ")
-							+_patient.PatStatus.GetDescription()+Lan.g(this," by moving the patient appointment from a prospective operatory.");
-						SecurityLogs.MakeLogEntry(EnumPermType.PatientEdit,_patient.PatNum,logEntry);
+						PatientL.SaveStatusOfAppointment(_patient,PatientStatus.Patient,PatientStatusReason.AppointmentMoved);
 					}
 				}
 			}
@@ -4306,25 +4289,13 @@ namespace OpenPmsDental {
 				if(operatoryOld==null||operatory2.SetProspective!=operatoryOld.SetProspective) {
 					if(operatory2.SetProspective&&patient.PatStatus!=PatientStatus.Prospective) { //Don't need to prompt if patient is already prospective.
 						if(MsgBox.Show(this,MsgBoxButtons.OKCancel,"Patient's status will be set to Prospective.")) {
-							Patient patientOld=patient.Copy();
-							patient.PatStatus=PatientStatus.Prospective;
-							Patients.Update(patient,patientOld);
-							Patients.UpdateRecalls(patient,patientOld,"Appointment Module, Appointment moved to prospective operatory");//SP-RECALL: after the save (the API reads the status)
-							string logEntry=Lan.g(this,"Patient's status changed from ")+patientOld.PatStatus.GetDescription()+Lan.g(this," to ")
-								+patient.PatStatus.GetDescription()+Lan.g(this," by moving the patient appointment to a prospective operatory.");
-							SecurityLogs.MakeLogEntry(EnumPermType.PatientEdit,patient.PatNum,logEntry);
+							PatientL.SaveStatusOfAppointment(patient,PatientStatus.Prospective,PatientStatusReason.AppointmentMoved);
 						}
 					}
 					else if(!operatory2.SetProspective&&patient.PatStatus==PatientStatus.Prospective) {
 						//Do we need to warn about changing FROM prospective? Assume so for now.
 						if(MsgBox.Show(this,MsgBoxButtons.OKCancel,"Patient's status will change from Prospective to Patient.")) {
-							Patient patientOld=patient.Copy();
-							patient.PatStatus=PatientStatus.Patient;
-							Patients.Update(patient,patientOld);
-							Patients.UpdateRecalls(patient,patientOld,"Appointment Module, Appointment moved from prospective operatory");//SP-RECALL: after the save (the API reads the status)
-							string logEntry=Lan.g(this,"Patient's status changed from ")+patientOld.PatStatus.GetDescription()+Lan.g(this," to ")
-								+patient.PatStatus.GetDescription()+Lan.g(this," by moving the patient appointment from a prospective operatory.");
-							SecurityLogs.MakeLogEntry(EnumPermType.PatientEdit,patient.PatNum,logEntry);
+							PatientL.SaveStatusOfAppointment(patient,PatientStatus.Patient,PatientStatusReason.AppointmentMoved);
 						}
 					}
 				}

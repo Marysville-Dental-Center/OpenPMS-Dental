@@ -234,10 +234,13 @@ namespace OpenPmsDental {
 				clinicNum=comboClinic.GetSelected<Clinic>().ClinicNum;
 			}
 			defNum=comboSpecialty.GetSelected<Def>().DefNum;
-			Patient patientClone=Patients.AddClone(_patientMaster,_family,_listInsPlans,_listInsSubs,_listBenefits,_provNumSelected,clinicNum);
+			Patient patientClone=null;
+			if(!SetupListsL.TrySave(() => patientClone=Patients.AddClone(_patientMaster,_family,_listInsPlans,_listInsSubs,_listBenefits,_provNumSelected,clinicNum,defNum))) {
+				return;
+			}
 			if(patientClone!=null) {
 				PatNumClone=patientClone.PatNum;
-				if(defNum!=0) {
+				if(defNum!=0 && OpenPmsDentalBusiness.Api.PatientsArea.PatientCalls.IsDirect()) {//MA-ROUTE-PAT: else saved with the clone
 					SetupSaveL.TrySave(() => DefLinks.SetLinks(DefLinkType.Patient,PatNumClone,new List<long> { defNum },new List<DefLink>()));
 				}
 			}

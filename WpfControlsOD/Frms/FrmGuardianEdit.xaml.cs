@@ -57,6 +57,11 @@ End of Checklist================================================================
 		private Family _family;
 		private List<string> _listGuardianRelationshipNames;
 
+		///<summary>MA-ROUTE-PAT: Edit Patient saves the relationships itself, with the patient: nothing is written here, and the caller takes the guardian it gave as it is
+		///now, or removes it when IsDeleted.</summary>
+		public bool IsSavedByCaller;
+		public bool IsDeleted;
+
 		public FrmGuardianEdit(Guardian guardian,Family family){
 			InitializeComponent();
 			_guardian=guardian;
@@ -116,7 +121,12 @@ End of Checklist================================================================
 				IsDialogCancel=true;
 			}
 			else {
-				Guardians.Delete(_guardian.GuardianNum);
+				if(IsSavedByCaller) {
+					IsDeleted=true;
+				}
+				else {
+					Guardians.Delete(_guardian.GuardianNum);
+				}
 				IsDialogOK=true;
 			}
 		}
@@ -124,6 +134,10 @@ End of Checklist================================================================
 		private void butSave_Click(object sender,EventArgs e) {
 			//PatNumChild already set
 			//PatNumGuardian already set
+			if(IsSavedByCaller && _guardian.PatNumGuardian==0) {
+				MsgBox.Show(this,"Please select a family member.");
+				return;
+			}
 			_guardian.IsGuardian=checkIsGuardian.Checked==true;
 			if(comboRelationship.SelectedIndex<0) {
 				MsgBox.Show(this,"Please select a relationship.");
@@ -133,6 +147,10 @@ End of Checklist================================================================
 			//position in the list is not the enum value.
 			string guardianRelationshipName=_listGuardianRelationshipNames[comboRelationship.SelectedIndex];
 			_guardian.Relationship=(GuardianRelationship)Enum.Parse(typeof(GuardianRelationship),guardianRelationshipName);
+			if(IsSavedByCaller) {
+				IsDialogOK=true;
+				return;
+			}
 			if(_guardian.IsNew) {
 				Guardians.Insert(_guardian);
 			}

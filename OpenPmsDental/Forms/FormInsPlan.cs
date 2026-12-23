@@ -3382,7 +3382,9 @@ namespace OpenPmsDental {
 					if(patient.BillingType!=_insPlan.BillingType) {
 						Patient patNew=patient.Copy();
 						patNew.BillingType=_insPlan.BillingType;
-						Patients.Update(patNew,patient);
+						if(!SetupListsL.TrySave(() => Patients.Update(patNew,patient))) {
+							return;//The plan is saved, the billing type is not.
+						}
 						//This needs to be the last call due to automation possibily leaving the form in a closing limbo.
 						AutomationL.Trigger(EnumAutomationTrigger.BillingTypeSet,null,patNew.PatNum);
 						Patients.InsertBillTypeChangeSecurityLogEntry(patient,patNew);

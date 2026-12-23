@@ -147,11 +147,16 @@ namespace OpenPmsDental {
 			}
 			StringBuilder stringBuilder=new StringBuilder();
 			List<Patient> listPatients=gridMain.SelectedIndices.Select(x => (Patient)gridMain.ListGridRows[x].Tag).ToList();
-			PatientStatusChangeResult patientStatusChangeResult=Patients.ChangeStatuses(listPatients,_patientStatusTo,"Patient Status Tool",
+			PatientStatusChangeResult patientStatusChangeResult=null;
+			if(!SetupListsL.TrySave(() => patientStatusChangeResult=Patients.ChangeStatuses(listPatients,_patientStatusTo,"Patient Status Tool",
 				Lans.g(this,"Patient status changed from")+" "
 				+patientStatusFrom+" "
 				+Lans.g(this,"to")+" "+patientStatusTo
-				+Lans.g(this," by the Patient Status Setter tool."));
+				+Lans.g(this," by the Patient Status Setter tool."))))
+			{
+				FillGrid();
+				return;
+			}
 			if(patientStatusChangeResult.ListRefused.Count>0) {
 				stringBuilder.AppendLine(Lans.g(this,"Not changed:"));
 				for(int i=0;i<patientStatusChangeResult.ListRefused.Count;i++) {

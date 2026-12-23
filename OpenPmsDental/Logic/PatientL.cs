@@ -5,6 +5,7 @@ using System.Linq;
 using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.PatientsArea;
 
 namespace OpenPmsDental{
 	
@@ -260,10 +261,28 @@ namespace OpenPmsDental{
 				}
 				Patient patientOld=patient.Copy();
 				patient.TxtMsgOk=YN.Yes;
-				Patients.Update(patient,patientOld);
+				if(!SetupListsL.TrySave(() => Patients.Update(patient,patientOld),patient,patientOld)) {
+					return false;
+				}
+				if(!PatientCalls.IsDirect()) {
+					return true;//MA-ROUTE-PAT: the API wrote the line
+				}
 				SecurityLogs.MakeLogEntry(EnumPermType.PatientEdit,patient.PatNum,$"Patient TxtMsgOK changed from {patientOld.TxtMsgOk} to {patient.TxtMsgOk}",0,LogSources.None,DateTime.Now,Security.CurUser.UserNum);
 			}
 			return true;
+		}
+
+		///<summary>The status an appointment brings (Patients.SaveStatusOfAppointment), which staff just agreed to. Refused, that is shown and the patient keeps their status; the
+		///appointment goes on, as it does when staff say no.</summary>
+		public static void SaveStatusOfAppointment(Patient patient,PatientStatus patientStatus,PatientStatusReason patientStatusReason) {
+			SetupListsL.TrySave(() => Patients.SaveStatusOfAppointment(patient,patientStatus,patientStatusReason));
+		}
+
+		///<summary>Patients.ArchiveDeletedPatient; a refusal is shown.</summary>
+		public static bool ArchiveDeletedPatient(long patNum) {
+			bool isArchived=false;
+			SetupListsL.TrySave(() => isArchived=Patients.ArchiveDeletedPatient(patNum));
+			return isArchived;
 		}
 
 		///<summary>Returns true when customer is in the USA, has address verification enabled, and the USPS address validation program link is enabled

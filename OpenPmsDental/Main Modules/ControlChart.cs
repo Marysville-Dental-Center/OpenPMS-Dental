@@ -2973,12 +2973,12 @@ namespace OpenPmsDental {
 					Appointments.DeletePlanned(_tablePlannedAll.Select().Select(x => PIn.Long(x["AptNum"].ToString())).ToList());
 				}
 				Pd.Patient.PlannedIsDone=true;
-				Patients.Update(Pd.Patient,patientOld);
+				SetupListsL.TrySave(() => Patients.Update(Pd.Patient,patientOld),Pd.Patient,patientOld);
 				ModuleSelected(Pd.PatNum);
 				return;
 			}
 			Pd.Patient.PlannedIsDone=false;
-			Patients.Update(Pd.Patient,patientOld);
+			SetupListsL.TrySave(() => Patients.Update(Pd.Patient,patientOld),Pd.Patient,patientOld);
 			ModuleSelected(Pd.PatNum);
 		}
 
@@ -3428,7 +3428,7 @@ namespace OpenPmsDental {
 		}
 
 		private void textTreatmentNotes_MouseLeave(object sender,EventArgs e) {
-			UpdateTreatmentNote();
+			UpdateTreatmentNote(EnumNoteSave.Unasked);
 		}
 		#endregion Methods - Event Handlers - Text Fields
 
@@ -5224,7 +5224,7 @@ namespace OpenPmsDental {
 			BeginInvoke((Action)(() => CodeBase.Controls.WebView2Policy.OpenInSystemBrowser(uri)));
 		}
 
-		public void UpdateTreatmentNote() {
+		public void UpdateTreatmentNote(EnumNoteSave noteSave=EnumNoteSave.BoxLeft) {
 			//revisit and test this. Since Pd will not necessarily be cleared when ModuleUnselected,
 			//this test is probably not valid. This gets called from
 			if(!_isModuleSelected) {
@@ -5232,9 +5232,15 @@ namespace OpenPmsDental {
 			}
 			if(IsTreatmentNoteChanged) {
 				PatientNote patientNoteOld=Pd.PatientNote.Copy();
+				PatientNote patientNoteShown=Pd.PatientNote;
+				long guarantor=Pd.Patient.Guarantor;
 				Pd.PatientNote.Treatment=textTreatmentNotes.Text;
-				PatientNotes.Update(Pd.PatientNote,patientNoteOld,Pd.Patient.Guarantor);
+				PatientNote patientNote=Pd.PatientNote.Copy();
 				IsTreatmentNoteChanged=false;
+				PatientNoteL.Save(this,noteSave,textTreatmentNotes.Text,() => PatientNotes.Update(patientNote,patientNoteOld,guarantor),() => {
+					patientNoteShown.Treatment=patientNoteOld.Treatment;
+					IsTreatmentNoteChanged|=Pd.PatientNote==patientNoteShown;
+				});
 			}
 		}
 		#endregion Methods - Public

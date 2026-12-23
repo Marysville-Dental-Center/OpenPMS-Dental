@@ -10,6 +10,7 @@ using OpenPmsDentalBusiness.HL7;
 using System.Diagnostics;
 using System.Linq;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.PatientsArea;
 using OpenPmsDentalBusiness.Softphone;
 
 namespace OpenPmsDental{
@@ -93,6 +94,11 @@ End of Checklist================================================================
 		private List<Guardian> _listGuardians;
 		///<summary>If the user presses cancel, use this list to revert any changes to the guardians for all family members.</summary>
 		private List<Guardian> _listGuardiansForFamOld;
+		///<summary>MA-ROUTE-PAT: the family's relationships as they are to be saved, when the OpenPMS API saves them with the patient; null when each is written at
+		///once.</summary>
+		private List<Guardian> _listGuardiansForFamNew;
+		private List<string> _listRacesOld;
+		private bool _isRestrictSchedOld;
 		///<summary>Will include the languages setup in the settings, and also the language of this patient if that language is not on the selection list.</summary>
 		private List<string> _listLanguages;
 		private List<PatientRace> _listPatientRaces;
@@ -254,6 +260,7 @@ End of Checklist================================================================
 				Patient.PatStatus=PatientStatus.Patient;
 			}
 			checkRestrictSched.Checked=PatRestrictionL.IsRestricted(Patient.PatNum,PatRestrict.ApptSchedule,true);
+			_isRestrictSchedOld=checkRestrictSched.Checked;
 			textPatNum.Text=Patient.PatNum.ToString();
 			textLName.Text=Patient.LName;
 			textFName.Text=Patient.FName;
@@ -296,8 +303,11 @@ End of Checklist================================================================
 			listGender.SetSelectedEnum(Patient.Gender);
 			listPosition.Items.AddEnums<PatientPosition>();
 			listPosition.SetSelectedEnum(Patient.Position);
-			FillGuardians();
 			_listGuardiansForFamOld=Family.ListPats.SelectMany(x => Guardians.Refresh(x.PatNum)).ToList();
+			if(!PatientCalls.IsDirect()) {
+				_listGuardiansForFamNew=_listGuardiansForFamOld.Select(x => x.Clone()).ToList();
+			}
+			FillGuardians();
 			odDatePickerBirthDate.SetDateTime(Patient.Birthdate);
 			textBirthdateMask.Text=Patients.DOBFormatHelper(Patient.Birthdate,doMask:true);//If birthdate is not set this will set text to empty string.
 			if(PrefC.GetBool(PrefName.PatientDOBMasked) || !Security.IsAuthorized(EnumPermType.PatientDOBView,true)) {
@@ -459,6 +469,7 @@ End of Checklist================================================================
 			}
 			if(_isUsingNewRaceFeature) {
 				_listPatientRaces=PatientRaces.GetForPatient(Patient.PatNum);
+				_listRacesOld=_listPatientRaces.Select(x => x.CdcrecCode).ToList();
 				textRace.Text=PatientRaces.GetRaceDescription(_listPatientRaces);
 				textEthnicity.Text=PatientRaces.GetEthnicityDescription(_listPatientRaces);
 				comboBoxMultiRace.Visible=false;
@@ -473,6 +484,7 @@ End of Checklist================================================================
 				List<string> listEthnicities=Patients.GetEthinicities();
 				comboEthnicity.Items.AddList(listEthnicities,x => Lan.g(this, x.ToString()));
 				List<PatientRace> listPatientRaces=PatientRaces.GetForPatient(Patient.PatNum);
+				_listRacesOld=listPatientRaces.Select(x => x.CdcrecCode).ToList();
 				comboEthnicity.SelectedIndex=0;//none
 				for(int i=0;i<listPatientRaces.Count;i++) {
 					switch(listPatientRaces[i].CdcrecCode) {
@@ -712,7 +724,8 @@ End of Checklist================================================================
 		}
 
 		private void FillGuardians(){
-			_listGuardians=Guardians.Refresh(Patient.PatNum);
+			_listGuardians=_listGuardiansForFamNew==null ? Guardians.Refresh(Patient.PatNum)
+				: _listGuardiansForFamNew.FindAll(x => x.PatNumChild==Patient.PatNum).OrderBy(x => (int)x.Relationship).ToList();
 			listRelationships.Items.Clear();
 			listRelationships.Items.AddList(Patients.GetRelationships(Family,_listGuardians),x => x);
 		}
@@ -2193,6 +2206,10 @@ End of Checklist================================================================
 				return;
 			}
 			UpdateLocalNameHelper();
+			if(_listGuardiansForFamNew!=null) {
+				EditGuardianInMemory(_listGuardians[listRelationships.SelectedIndex]);
+				return;
+			}
 			FrmGuardianEdit frmGuardianEdit=new FrmGuardianEdit(_listGuardians[listRelationships.SelectedIndex],Family);
 			frmGuardianEdit.ShowDialog();
 			if(frmGuardianEdit.IsDialogOK) {
@@ -2207,6 +2224,10 @@ End of Checklist================================================================
 			guardian.IsNew=true;
 			guardian.PatNumChild=Patient.PatNum;
 			//no patnumGuardian set
+			if(_listGuardiansForFamNew!=null) {
+				EditGuardianInMemory(guardian);
+				return;
+			}
 			FrmGuardianEdit frmGuardianEdit=new FrmGuardianEdit(guardian,Family);
 			frmGuardianEdit.ShowDialog();
 			if(frmGuardianEdit.IsDialogOK) {
@@ -2215,17 +2236,42 @@ End of Checklist================================================================
 			}
 		}
 
+		///<summary>MA-ROUTE-PAT: adds, changes or deletes a relationship of the list that is saved with the patient. Cancel has nothing to put back.</summary>
+		private void EditGuardianInMemory(Guardian guardian) {
+			Guardian guardianEdited=guardian.Clone();
+			guardianEdited.IsNew=guardian.IsNew;
+			FrmGuardianEdit frmGuardianEdit=new FrmGuardianEdit(guardianEdited,Family);
+			frmGuardianEdit.IsSavedByCaller=true;
+			frmGuardianEdit.ShowDialog();
+			if(!frmGuardianEdit.IsDialogOK) {
+				return;
+			}
+			_listGuardiansForFamNew.Remove(guardian);
+			if(!frmGuardianEdit.IsDeleted) {
+				guardianEdited.IsNew=false;//in the list now; its key is 0 until it is saved
+				_listGuardiansForFamNew.Add(guardianEdited);
+			}
+			FillGuardians();
+		}
+
 		private void butGuardianDefaults_Click(object sender,EventArgs e) {
-			if(Guardians.ExistForFamily(Patient.Guarantor)) {
+			if(_listGuardiansForFamNew==null ? Guardians.ExistForFamily(Patient.Guarantor) : _listGuardiansForFamNew.Count>0) {
 				if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Replace existing relationships with default relationships for entire family?")) {
 					return;
 				}
 				//don't delete existing guardians for family until we are certain we can replace them with the defaults
 				//Guardians.DeleteForFamily(PatCur.Guarantor);
 			}
-			Result result=Patients.SetDefaultRelationships(Patient,Family,(PatientPosition)listPosition.SelectedIndex);
+			List<Guardian> listGuardiansDefault=null;
+			Result result=_listGuardiansForFamNew==null ? Patients.SetDefaultRelationships(Patient,Family,(PatientPosition)listPosition.SelectedIndex)
+				: Patients.GetDefaultRelationships(Patient,Family,(PatientPosition)listPosition.SelectedIndex,out listGuardiansDefault);
 			if(result.IsFailure()) {
 				MsgBox.Show(this,result.Msg);
+				return;
+			}
+			if(_listGuardiansForFamNew!=null) {
+				_listGuardiansForFamNew=listGuardiansDefault;
+				FillGuardians();
 				return;
 			}
 			_hasGuardiansChanged=true;
@@ -2382,8 +2428,10 @@ End of Checklist================================================================
 				refAttach.IsTransitionOfCare=true;
 			}
 			refAttach.ItemOrder=RefAttaches.Refresh(Patient.PatNum).Select(x => x.ItemOrder).DefaultIfEmpty().Max()+1;
-			RefAttaches.Insert(refAttach);
-			SecurityLogs.MakeLogEntry(EnumPermType.RefAttachAdd,Patient.PatNum,"Referred From "+Referrals.GetNameFL(refAttach.ReferralNum));
+			if(!SetupListsL.TrySave(() => RefAttaches.Insert(refAttach))) {
+				return;
+			}
+			RefAttaches.MakeAddLogEntry(Patient.PatNum,"Referred From "+Referrals.GetNameFL(refAttach.ReferralNum));
 			FillReferrals();
 		}
 
@@ -2531,6 +2579,7 @@ End of Checklist================================================================
 					}
 				}
 			}
+			bool isSavedWithRequiredFieldsMissing=_isMissingRequiredFields;
 			if(_isMissingRequiredFields) {
 				if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Required fields are missing or incorrect.  Click OK to save anyway or Cancel to return and "
 						+"finish editing patient information.")) {
@@ -2538,7 +2587,9 @@ End of Checklist================================================================
 					SetRequiredFields();
 					return;
 				}
-				SecurityLogs.MakeLogEntry(EnumPermType.RequiredFields,Patient.PatNum,"Saved patient with required fields missing.");
+				if(PatientCalls.IsDirect()) {//MA-ROUTE-PAT: else the API writes it with the save, and not for one that is refused
+					SecurityLogs.MakeLogEntry(EnumPermType.RequiredFields,Patient.PatNum,"Saved patient with required fields missing.");
+				}
 			}
 			#endregion UI Validation
 			#region FillFromUI
@@ -2555,22 +2606,9 @@ End of Checklist================================================================
 			List<long> listAptNumsToDelete=null;//deleted with the save, once it went through (Patients.SavePatientEdit)
 			Patient.PatStatus=_listPatientStatuses[listStatus.SelectedIndex];//1:1
 			if(Patient.PatStatus==PatientStatus.Deceased && _patientOld.PatStatus!=PatientStatus.Deceased) {
-				List<Appointment> listAppointmentsFuture=Appointments.GetFutureSchedApts(Patient.PatNum);
-				if(listAppointmentsFuture.Count>0) {
-					string apptDates=string.Join("\r\n",listAppointmentsFuture.Take(10).Select(x => x.AptDateTime.ToString()));
-					if(listAppointmentsFuture.Count>10) {
-						apptDates+="(...)";
-					}
-					if(MessageBox.Show(Lan.g(this,"This patient has scheduled appointments in the future")+":\r\n"
-							+apptDates+"\r\n"
-							+Lan.g(this,"Would you like to delete them and set the patient to Deceased?"),Lan.g(this,"Delete future appointments?"),MessageBoxButtons.YesNo)==DialogResult.Yes) 
-					{
-						listAptNumsToDelete=listAppointmentsFuture.Select(x => x.AptNum).ToList();
-					}
-					else {
-						Patient.PatStatus=_patientOld.PatStatus;
-						return;
-					}
+				if(!AskToDeleteFutureAppts(out listAptNumsToDelete)) {
+					Patient.PatStatus=_patientOld.PatStatus;
+					return;
 				}
 			}
 			Patient.Gender=listGender.GetSelected<PatientGender>();
@@ -2597,6 +2635,7 @@ End of Checklist================================================================
 					Patient.SSN=textSSN.Text;
 				}
 			}
+			bool isDuplicateOk=false;
 			if(IsNew) {//Check if patient already exists.
 				List<Patient> listPatients=Patients.GetListByName(Patient.LName,Patient.FName,Patient.PatNum);
 				for(int i=0;i<listPatients.Count;i++) {
@@ -2604,9 +2643,10 @@ End of Checklist================================================================
 					if(listPatients[i].Birthdate==Patient.Birthdate
 					|| listPatients[i].Birthdate.Year<1880
 					|| Patient.Birthdate.Year<1880) {
-						if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"This patient might already exist.  Continue anyway?")) {
+						if(!AskIfDuplicate()) {
 							return;
 						}
+						isDuplicateOk=true;
 						break;
 					}
 				}
@@ -2728,7 +2768,9 @@ End of Checklist================================================================
 			Patient.Zip=textZip.Text.Trim();
 			Patient.CreditType=textCreditType.Text;
 			Patient.HasSuperBilling=checkSuperBilling.Checked;
-			Patient.EmployerNum=Patients.GetEmployerNumForPatient(Patient,textEmployer.Text);
+			if(PatientCalls.IsDirect()) {//MA-ROUTE-PAT: else the employer is found or added, by its name, with the save
+				Patient.EmployerNum=Patients.GetEmployerNumForPatient(Patient,textEmployer.Text);
+			}
 			//PatCur.EmploymentNote=textEmploymentNote.Text;
 			if(comboLanguage.SelectedIndex==0){
 				Patient.Language="";
@@ -2846,6 +2888,13 @@ End of Checklist================================================================
 			}
 			#endregion
 			#region Save
+			if(!PatientCalls.IsDirect()) {//MA-ROUTE-PAT: one save
+				if(!SaveRouted(isTextAllChosen,isEmailAllChosen,isDuplicateOk,isSavedWithRequiredFieldsMissing,listAptNumsToDelete)) {
+					return;
+				}
+				FinishSave();
+				return;
+			}
 			//OS-OPTOUT: a changed box goes to the OpenPMS API first (updatePatientCommOptOuts); refused or changed meanwhile, nothing is saved.
 			CommOptOut commOptOutDirect=null;
 			try {
@@ -2870,6 +2919,11 @@ End of Checklist================================================================
 				MsgBox.Show(this,result.Msg);
 			}
 			#endregion Save
+			FinishSave();
+		}
+
+		///<summary>What follows a save, and closes the window.</summary>
+		private void FinishSave() {
 			if(Patient.BillingType!=_patientOld.BillingType) {
 				AutomationL.Trigger(EnumAutomationTrigger.BillingTypeSet,null,Patient.PatNum);
 			}
@@ -2877,6 +2931,78 @@ End of Checklist================================================================
 			PatientL.InvalidateSelectedPatSpecialty();
 			Plugins.HookAddCode(this,"FormPatientEdit.butOK_Click_end",Patient,_patientOld);
 			DialogResult=DialogResult.OK;
+		}
+
+		///<summary>Whether to delete the scheduled appointments of a patient who is set to Deceased. False for No. listAptNumsToDelete is null when there are none.</summary>
+		private bool AskToDeleteFutureAppts(out List<long> listAptNumsToDelete) {
+			listAptNumsToDelete=null;
+			List<Appointment> listAppointmentsFuture=Appointments.GetFutureSchedApts(Patient.PatNum);
+			if(listAppointmentsFuture.Count==0) {
+				return true;
+			}
+			string apptDates=string.Join("\r\n",listAppointmentsFuture.Take(10).Select(x => x.AptDateTime.ToString()));
+			if(listAppointmentsFuture.Count>10) {
+				apptDates+="(...)";
+			}
+			if(MessageBox.Show(Lan.g(this,"This patient has scheduled appointments in the future")+":\r\n"
+				+apptDates+"\r\n"
+				+Lan.g(this,"Would you like to delete them and set the patient to Deceased?"),Lan.g(this,"Delete future appointments?"),MessageBoxButtons.YesNo)!=DialogResult.Yes) 
+			{
+				return false;
+			}
+			listAptNumsToDelete=listAppointmentsFuture.Select(x => x.AptNum).ToList();
+			return true;
+		}
+
+		private bool AskIfDuplicate() {
+			return MsgBox.Show(this,MsgBoxButtons.OKCancel,"This patient might already exist.  Continue anyway?");
+		}
+
+		///<summary>MA-ROUTE-PAT: everything the window has, saved in one call of the OpenPMS API. False when it was refused: the refusal is shown, nothing was saved, and the
+		///window stays open.</summary>
+		private bool SaveRouted(bool isTextAllChosen,bool isEmailAllChosen,bool isDuplicateOk,bool isSavedWithRequiredFieldsMissing,List<long> listAptNumsToDelete) {
+			PatientEditRequest patientEditRequest=new PatientEditRequest {
+				Patient=Patient,PatientOld=_patientOld,EmployerName=textEmployer.Text,EmployerNameOld=Employers.GetName(_patientOld.EmployerNum),
+				PatientNote=_patientNote,PatientNoteOld=_patientNoteOld,EhrPatient=_ehrPatient,EhrPatientOld=_ehrPatientOld,
+				ListRaces=_listPatientRaces.Select(x => x.CdcrecCode).ToList(),ListRacesOld=_listRacesOld,
+				ListGuardians=_listGuardiansForFamNew??_listGuardiansForFamOld,ListGuardiansOld=_listGuardiansForFamOld,
+				IsRestricted=checkRestrictSched.Checked,IsRestrictedOld=_isRestrictSchedOld,
+				SpecialtyDefNum=comboSpecialty.GetSelectedDefNum(),SpecialtyDefNumOld=_defLinkPatient?.DefNum??0,
+				IsTextOptOutAll=isTextAllChosen,IsTextOptOutAllOld=_commOptOutEdit.IsTextAll,IsEmailOptOutAll=isEmailAllChosen,IsEmailOptOutAllOld=_commOptOutEdit.IsEmailAll,
+				IsNew=IsNew,IsDuplicateOk=isDuplicateOk,IsDeletingFutureAppts=listAptNumsToDelete!=null,IsSavedWithRequiredFieldsMissing=isSavedWithRequiredFieldsMissing,
+			};
+			patientEditRequest.SameForFamily.ArriveEarly=checkArriveEarlySame.Checked;
+			patientEditRequest.SameForFamily.Address=checkAddressSame.Checked;
+			patientEditRequest.SameForFamily.AddressSuperFamily=checkAddressSameForSuperFam.Checked;
+			patientEditRequest.SameForFamily.BillingAndProviders=checkBillProvSame.Checked;
+			patientEditRequest.SameForFamily.Notes=checkNotesSame.Checked;
+			patientEditRequest.SameForFamily.Phones=checkEmailPhoneSame.Checked;
+			//Asked by the API only for what was added on another computer since the window asked.
+			bool Ask(string code) {
+				return code==PatientEditRouted.CodeDuplicate ? AskIfDuplicate() : AskToDeleteFutureAppts(out listAptNumsToDelete);
+			}
+			try {
+				Cursor=Cursors.WaitCursor;
+				string messageHL7=Patients.SavePatientEditRouted(patientEditRequest,Ask,() => listAptNumsToDelete);
+				if(messageHL7!="" && ODBuild.IsDebug()) {
+					MsgBox.Show(this,messageHL7);
+				}
+				return true;
+			}
+			catch(OpenPmsDentalBusiness.Api.SetupLists.ApiConfirmDeclinedException) {
+				return false;
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				SetupListsL.ShowRefusal(ex);
+				return false;
+			}
+			catch(ODException ex) {//UNIQUE-EMAIL
+				MsgBox.Show(ex.Message);
+				return false;
+			}
+			finally {
+				Cursor=Cursors.Default;
+			}
 		}
 
 		///<summary>OS-OPTOUT: selects Text and Email in the "Exclude from" box as the patient's opt-outs are (all of that mode), else None.</summary>
@@ -2897,21 +3023,9 @@ End of Checklist================================================================
 				return;
 			}
 			if(IsNew){
-				List<RefAttach> listRefAttaches=RefAttaches.GetRefAttaches(new List<long> { Patient.PatNum });
-				for(int i=0;i<listRefAttaches.Count;i++) {
-					RefAttaches.Delete(listRefAttaches[i]);
-				}
-				if(_patientOld.SuperFamily!=0) {
-					//Only the super family: what was typed before the cancel is not saved.
-					Patient patientCanceled=_patientOld.Copy();
-					patientCanceled.SuperFamily=0;
-					Patients.Update(patientCanceled,_patientOld);
-					Patient.SuperFamily=0;
-				}
-				Patients.Delete(Patient);
-				SecurityLogs.MakeLogEntry(EnumPermType.PatientEdit,Patient.PatNum,Lan.g(this,"Canceled creating new patient. Deleting patient record."));
+				SetupListsL.TrySave(() => Patients.CancelNewPatient(Patient,_patientOld,Lan.g(this,"Canceled creating new patient. Deleting patient record.")));
 			}
-			if(_hasGuardiansChanged) {  //If guardian information was changed, and user canceled.
+			if(_hasGuardiansChanged && _listGuardiansForFamNew==null) {  //If guardian information was changed, and user canceled.
 				//revert any changes to the guardian list for all family members
 				Guardians.RevertChanges(_listGuardiansForFamOld,Family.ListPats.Select(x => x.PatNum).ToList());
 			}

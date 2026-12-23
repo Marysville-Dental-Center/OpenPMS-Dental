@@ -10,6 +10,7 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.PatientsArea;
 
 namespace OpenPmsDental {
 	public partial class FormOrthoChart:FormODBase {
@@ -145,7 +146,18 @@ namespace OpenPmsDental {
 			if(_isReadOnly){//Don't bother using locking logic, locking ability has been disabled.
 				return;
 			}
-			_userNumLocked=PatientNotes.GetUserNumOrthoLocked(_patient.PatNum);
+			try {
+				_userNumLocked=PatientNotes.GetUserNumOrthoLocked(_patient.PatNum);
+				if(_userNumLocked==0) {
+					SetLock(_userodCurUser.UserNum);
+				}
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {//MA-ROUTE-PAT: it opens to read; Take Control tries again
+				LockControls();
+				labelLocked.Text="Locked by: Nobody";
+				SetupListsL.ShowRefusal(ex);
+				return;
+			}
 			if(_userNumLocked==0){
 				OrthoChartLogs.Log("FillLockedInitial(), _userNumLocked=0 indicating not locked by anyone else and I will take control.",Environment.MachineName,_patient.PatNum,_userodCurUser.UserNum);
 				//Nobody else has control, so we will take control.
@@ -153,7 +165,6 @@ namespace OpenPmsDental {
 				_userNumLocked=_userodCurUser.UserNum;
 				buttonTakeControl.Visible=false;//No need to display take control button if we are in control.
 				labelLocked.Text="Locked by: "+Userods.GetName(_userNumLocked);
-				PatientNotes.SetUserNumOrthoLocked(_patient.PatNum,_userodCurUser.UserNum);
 			}
 			else{
 				OrthoChartLogs.Log("FillLockedInitial(), _userNumLocked="+_userNumLocked.ToString()+" so I am locked out.",Environment.MachineName,_patient.PatNum,_userodCurUser.UserNum);
@@ -164,13 +175,34 @@ namespace OpenPmsDental {
 			}
 		}
 
+		///<summary>Counts the changes of the lock made here, so that an older answer to the timer's question is not taken for someone else's change.</summary>
+		private int _countLockChanges;
+		private bool _isReadingLock;
+
+		///<summary>Writes the lock and returns the user who has it then. Surround with try/catch (ApiException) or SetupListsL.TrySave.</summary>
+		private long SetLock(long userNum) {
+			_countLockChanges++;
+			return PatientNotes.SetUserNumOrthoLocked(_patient.PatNum,userNum);
+		}
+
+		///<summary>Gives the lock back as the window closes. Through the OpenPMS API nobody waits for it.</summary>
+		private void FreeLock() {
+			if(PatientCalls.IsDirect()) {
+				SetLock(PatientNotes.ORTHO_LOCK_NONE);
+				return;
+			}
+			long patNum=_patient.PatNum;
+			_countLockChanges++;
+			BackgroundSaves.Shared.Run(() => PatientNotes.SetUserNumOrthoLocked(patNum,PatientNotes.ORTHO_LOCK_NONE));
+		}
+
 		///<summary>There are 4 possible states. userNum checks the DB every 4 seconds.
 		/// 1. userNum = -5. A user changed users locally on their form to sign, do nothing.
 		/// 2. userNum = _userNumLocked. Current userNum is in control, do nothing.
 		/// 3. userNum = 0. An instance of OD has closed their form which sets the DB state to 0. (Locked by: Nobody)
 		/// 4. userNum = anything else. 2 different users are attempting to edit the form and a different user took control.
 		/// Note: userNum is set to -1 when another user with the same username took control. This is handled the same as userNum = anything else.</summary>
-		private void timerLocked_Tick(object sender, EventArgs e){
+		private async void timerLocked_Tick(object sender, EventArgs e){
 			//Every 4 seconds.
 			if(CloseIfPatientGone()) {
 				return;
@@ -178,7 +210,32 @@ namespace OpenPmsDental {
 			if(_isReadOnly){//Don't bother using timer logic, locking ability has been disabled.
 				return;
 			}
-			long userNum=PatientNotes.GetUserNumOrthoLocked(_patient.PatNum);
+			if(PatientCalls.IsDirect()) {
+				ApplyLock(PatientNotes.GetUserNumOrthoLocked(_patient.PatNum));
+				return;
+			}
+			//MA-ROUTE-PAT: the window does not wait for the API's answer.
+			if(_isReadingLock) {
+				return;
+			}
+			_isReadingLock=true;
+			try {
+				long patNum=_patient.PatNum;
+				int countLockChanges=_countLockChanges;
+				long userNum=await System.Threading.Tasks.Task.Run(() => PatientNotes.GetUserNumOrthoLocked(patNum));
+				if(!IsDisposed && !_isReadOnly && countLockChanges==_countLockChanges && patNum==_patient?.PatNum) {
+					ApplyLock(userNum);
+				}
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException) {//The API is away: logged by it, and asked again in 4 seconds. Whoever has the lock keeps it.
+			}
+			finally {
+				_isReadingLock=false;
+			}
+		}
+
+		///<summary>What the lock is now, against what it was when the window last looked.</summary>
+		private void ApplyLock(long userNum) {
 			if(userNum==PatientNotes.ORTHO_LOCK_LOCAL_SWITCH){//-5 indicates that an instance of OD changed users locally to that form.
 				if(_userNumLogging!=userNum) {
 					OrthoChartLogs.Log($"timerLocked_Tick(), _userNum=-5, indicating that an instance of OD changed from '{_userNumLogging}' to '{userNum}' user locally.",Environment.MachineName,_patient.PatNum,_userodCurUser.UserNum);
@@ -275,7 +332,10 @@ namespace OpenPmsDental {
 
 		private void buttonTakeControl_Click(object sender, EventArgs e){
 			//It's been a few seconds since we looked at the db, so check again
-			long userNum=PatientNotes.GetUserNumOrthoLocked(_patient.PatNum);
+			long userNum=0;
+			if(!SetupListsL.TrySave(() => userNum=PatientNotes.GetUserNumOrthoLocked(_patient.PatNum))) {
+				return;
+			}
 			if(userNum==PatientNotes.ORTHO_LOCK_LOCAL_SWITCH) {//We are taking control from a workstation that changed users to sign an orthochartrow.
 				OrthoChartLogs.Log("buttonTakeControl_Click(), userNum=-5, so we are taking control from a workstation that changed users to sign an orthochartrow. Changing userNum to "+_userNumLocked.ToString(),
 					Environment.MachineName,_patient.PatNum,_userodCurUser.UserNum);
@@ -297,17 +357,23 @@ namespace OpenPmsDental {
 			}
 			if(userNum==_userodCurUser.UserNum) {//Current user already has lock on different workstation.
 				OrthoChartLogs.Log("buttonTakeControl_Click(), Current user already has lock on different workstation.",Environment.MachineName,_patient.PatNum,_userodCurUser.UserNum);
-				PatientNotes.SetUserNumOrthoLocked(_patient.PatNum,-1);//Set lock to -1 momentarily.
+				if(!SetupListsL.TrySave(() => SetLock(-1))) {//Set lock to -1 momentarily.
+					return;
+				}
 				Cursor=Cursors.WaitCursor;
 				System.Threading.Thread.Sleep(5500);
 				//continue below
 			}
-			_isLockedByMe=true;
 			//take control
-			PatientNotes.SetUserNumOrthoLocked(_patient.PatNum,_userodCurUser.UserNum);
+			long userNumStored=0;
+			if(!SetupListsL.TrySave(() => userNumStored=SetLock(_userodCurUser.UserNum))) {
+				Cursor=Cursors.Default;
+				return;
+			}
+			_isLockedByMe=true;
 			OrthoChartLogs.Log("buttonTakeControl_Click(), Took control from userNum "+_userNumLocked.ToString(),Environment.MachineName,_patient.PatNum,_userodCurUser.UserNum);
-			_userNumLocked=_userodCurUser.UserNum;			
-			labelLocked.Text="Locked by: "+Userods.GetName(_userodCurUser.UserNum);
+			_userNumLocked=userNumStored;
+			labelLocked.Text="Locked by: "+Userods.GetName(userNumStored);
 			//Refresh this form with the changed data from the other user
 			//It could take 4 seconds for other user to save their changes, which we need before we can take control
 			Cursor=Cursors.WaitCursor;
@@ -1095,7 +1161,9 @@ namespace OpenPmsDental {
 			//Current user had a lock and lost it
 			//so we need to also change the userLocked here and in db
 			//-5 means user changed locally on form, and is held while the switch is in effect (25.1). Do not call SaveToDb() on other instance of OD.
-			PatientNotes.SetUserNumOrthoLocked(_patient.PatNum,PatientNotes.ORTHO_LOCK_LOCAL_SWITCH);
+			if(!SetupListsL.TrySave(() => SetLock(PatientNotes.ORTHO_LOCK_LOCAL_SWITCH))) {
+				return;
+			}
 			_userNumLocked=_userodCurUser.UserNum;			
 			labelLocked.Text="Locked by: "+Userods.GetName(_userodCurUser.UserNum);
 			_isLockedByMe=true;//Changed user now has a lock.
@@ -1289,13 +1357,13 @@ namespace OpenPmsDental {
 			//The only way you can click ok is if you have a lock control. It is given back last: a user who takes it loads the chart then, and must get what is saved here.
 			if(!_hasChanged && !signatureBoxWrapper.SigChanged) {
 				DeleteRowsIfEmpty();
-				PatientNotes.SetUserNumOrthoLocked(_patient.PatNum,0);//Unlock
+				FreeLock();
 				DialogResult=DialogResult.OK;
 				CloseIfNonModal();
 				return;
 			}
 			SaveToDb(isSignatureInDict:true);//the signature was put in the row above
-			PatientNotes.SetUserNumOrthoLocked(_patient.PatNum,0);//Unlock
+			FreeLock();
 			DialogResult=DialogResult.OK;
 			OrthoChartSaved?.Invoke(_patient.PatNum);
 			CloseIfNonModal();
@@ -1358,7 +1426,7 @@ namespace OpenPmsDental {
 				}
 				if(_isLockedByMe) {
 					DeleteRowsIfEmpty();
-					PatientNotes.SetUserNumOrthoLocked(_patient.PatNum,0);//Unlock
+					FreeLock();
 				}
 			}
 			signatureBoxWrapper?.SetTabletState(0);
@@ -1389,7 +1457,7 @@ namespace OpenPmsDental {
 				DeleteRowsIfEmpty();
 			}
 			if(orthoChartCloseActions.DoReleaseLock) {
-				PatientNotes.SetUserNumOrthoLocked(_patient.PatNum,0);//Unlock
+				FreeLock();
 				_isLockedByMe=false;//Windows asks before it ends the session; if it then does not, the window stays open and no longer holds the lock.
 			}
 		}

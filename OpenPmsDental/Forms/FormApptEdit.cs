@@ -2780,7 +2780,7 @@ namespace OpenPmsDental{
 			}
 			if(IsNew) {
 				//Checks if PatStatus has changed since the window opened, and writes only the status.
-				if(Patients.ArchiveDeletedPatient(_patient.PatNum)) {
+				if(PatientL.ArchiveDeletedPatient(_patient.PatNum)) {
 					_patient.PatStatus=PatientStatus.Archived;
 					MsgBox.Show("Patient has been set to archived because they were deleted by another user while making this appointment.");
 				}

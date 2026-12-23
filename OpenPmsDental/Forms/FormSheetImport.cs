@@ -3011,6 +3011,7 @@ namespace OpenPmsDental {
 		}
 
 		private void butImport_Click(object sender,EventArgs e) {
+			using IDisposable keptDirect=OpenPmsDentalBusiness.Api.PatientsArea.PatientCalls.KeepDirect();//MA-ROUTE-PAT: importPatientForm is not specified yet
 			if(!_listImportRows.Any(x => x.DoImport)) {
 				MsgBox.Show(this,"No rows are set for import.");
 				return;

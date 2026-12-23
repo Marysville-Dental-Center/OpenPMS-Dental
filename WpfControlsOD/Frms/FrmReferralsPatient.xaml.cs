@@ -181,8 +181,10 @@ namespace OpenPmsDental {
 			refattach.RefDate=DateTime.Today;
 			refattach.IsTransitionOfCare=frmReferralSelect.ReferralSelected.IsDoctor;
 			refattach.ItemOrder=_listRefAttaches.Select(x=>x.ItemOrder+1).OrderByDescending(x=>x).FirstOrDefault();//Max+1 or 0
-			RefAttaches.Insert(refattach);
-			SecurityLogs.MakeLogEntry(EnumPermType.RefAttachAdd,PatNum,"Referred From "+Referrals.GetNameFL(refattach.ReferralNum));
+			if(!SetupListsL.TrySave(() => RefAttaches.Insert(refattach))) {
+				return;
+			}
+			RefAttaches.MakeAddLogEntry(PatNum,"Referred From "+Referrals.GetNameFL(refattach.ReferralNum));
 			FillGrid();
 			for(int i=0;i<_listRefAttaches.Count;i++){
 				if(_listRefAttaches[i].RefAttachNum==refattach.RefAttachNum) {
@@ -286,8 +288,10 @@ namespace OpenPmsDental {
 				return;
 			}
 			RefAttach refattach=MakeReferredTo(frmReferralSelect.ReferralSelected);
-			RefAttaches.Insert(refattach);
-			SecurityLogs.MakeLogEntry(EnumPermType.RefAttachAdd,PatNum,"Referred To "+Referrals.GetNameFL(refattach.ReferralNum));
+			if(!SetupListsL.TrySave(() => RefAttaches.Insert(refattach))) {
+				return;
+			}
+			RefAttaches.MakeAddLogEntry(PatNum,"Referred To "+Referrals.GetNameFL(refattach.ReferralNum));
 			if(PrefC.GetBool(PrefName.AutomaticSummaryOfCareWebmail)) {
 				FrmRefAttachEdit frmRefAttachEdit=new FrmRefAttachEdit();
 				frmRefAttachEdit.RefAttachCur=refattach;
@@ -367,7 +371,7 @@ namespace OpenPmsDental {
 				return;//cancelled, or detached in its window
 			}
 			RefAttachNumNew=refattach.RefAttachNum;
-			SecurityLogs.MakeLogEntry(EnumPermType.RefAttachAdd,PatNum,"Referred To "+Referrals.GetNameFL(refattach.ReferralNum));
+			RefAttaches.MakeAddLogEntry(PatNum,"Referred To "+Referrals.GetNameFL(refattach.ReferralNum));
 			gridMain.SetSelected(index,true);
 			if(PrefC.GetBool(PrefName.AutomaticSummaryOfCareWebmail) && refattach.RefType==ReferralType.RefTo && refattach.IsTransitionOfCare) {//as Refer To does after that window
 				sendSummaryOfCare(Referrals.GetReferral(refattach.ReferralNum)??referral,refattach.RefAttachNum);
@@ -391,8 +395,10 @@ namespace OpenPmsDental {
 			refattach.RefDate=DateTime.Today;
 			refattach.IsTransitionOfCare=false;
 			refattach.ItemOrder=_listRefAttaches.Select(x=>x.ItemOrder+1).OrderByDescending(x=>x).FirstOrDefault();//Max+1 or 0
-			RefAttaches.Insert(refattach);
-			SecurityLogs.MakeLogEntry(EnumPermType.RefAttachAdd,PatNum,"Referred (custom) "+Referrals.GetNameFL(refattach.ReferralNum));
+			if(!SetupListsL.TrySave(() => RefAttaches.Insert(refattach))) {
+				return;
+			}
+			RefAttaches.MakeAddLogEntry(PatNum,"Referred (custom) "+Referrals.GetNameFL(refattach.ReferralNum));
 			FillGrid();
 			for(int i=0;i<_listRefAttaches.Count;i++){
 				if(_listRefAttaches[i].RefAttachNum==refattach.RefAttachNum) {
@@ -461,7 +467,9 @@ namespace OpenPmsDental {
 			}
 			RefAttach refAttachSource=((RefAttach)gridMain.ListGridRows[selectedIndex].Tag);
 			RefAttach refAttachDest=((RefAttach)gridMain.ListGridRows[selectedIndex-1].Tag);
-			RefAttaches.SwapOrder(refAttachSource,refAttachDest);
+			if(!SetupListsL.TrySave(() => RefAttaches.SwapOrder(refAttachSource,refAttachDest))) {
+				return;
+			}
 			if(!gridMain.SwapRows(selectedIndex,selectedIndex-1)) {
 				MsgBox.Show(this,"Unable to change order.");
 				return;
@@ -483,7 +491,9 @@ namespace OpenPmsDental {
 			}
 			RefAttach refAttachSource=((RefAttach)gridMain.ListGridRows[selectedIndex].Tag);
 			RefAttach refAttachDest=((RefAttach)gridMain.ListGridRows[selectedIndex+1].Tag);
-			RefAttaches.SwapOrder(refAttachSource,refAttachDest);
+			if(!SetupListsL.TrySave(() => RefAttaches.SwapOrder(refAttachSource,refAttachDest))) {
+				return;
+			}
 			if(!gridMain.SwapRows(selectedIndex,selectedIndex+1)) {
 				MsgBox.Show(this,"Unable to change order.");
 				return;

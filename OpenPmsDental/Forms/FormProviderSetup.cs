@@ -7,6 +7,7 @@ using System.ComponentModel;
 using System.Windows.Forms;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.PatientsArea;
 using System.Linq;
 using CodeBase;
 
@@ -513,6 +514,7 @@ namespace OpenPmsDental{
 				return;
 			}
 			int patsMoved=0;
+			System.Collections.Concurrent.ConcurrentQueue<OpenPmsDentalBusiness.Api.ApiException> queueRefusals=new System.Collections.Concurrent.ConcurrentQueue<OpenPmsDentalBusiness.Api.ApiException>();
 			progressOD=new ProgressWin();
 			progressOD.ActionMain=() => {
 				//Each provider's move is one unit with its security log entry (S3a-1b): after a cancel the moves under way finish with their entries,
@@ -520,15 +522,27 @@ namespace OpenPmsDental{
 				List<Action> listActions = lookupPriProvPats.Select(x => new Action(() => ODCancellation.RunUncancellable(() => {
 					patsMoved+=x.Count();
 					ODEvent.Fire(ODEventType.ProgressBar,Lan.g(this,"Moving patients")+": "+patsMoved+" out of "+patCountTotal);
-					Patients.ChangePrimaryProviders(x.Key,provider.ProvNum);//update all priprovs to new provider
+					try {
+						Patients.ChangePrimaryProviders(x.Key,provider.ProvNum);//update all priprovs to new provider
+					}
+					catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+						queueRefusals.Enqueue(ex);
+						return;
+					}
+					if(!PatientCalls.IsDirect()) {
+						return;//MA-ROUTE-PAT: the API wrote the line
+					}
 					SecurityLogs.MakeLogEntry(EnumPermType.PatPriProvEdit,0,"Primary provider changed for "+x.Count()+" patients from "
 						+Providers.GetLongDesc(x.Key)+" to "+provider.GetLongDesc()+".");
 				}))).ToList();
-				ODThread.RunParallel(listActions,TimeSpan.FromMinutes(2));
+				ODThread.RunParallel(listActions,PatientCalls.IsDirect() ? TimeSpan.FromMinutes(2) : PatientCalls.TimeoutMany);
 			};
 			progressOD.StartingMessage=Lan.g(this,"Moving patients")+"...";
 			progressOD.TestSleep=true;
 			progressOD.ShowDialog();
+			if(queueRefusals.TryPeek(out OpenPmsDentalBusiness.Api.ApiException apiException)) {
+				SetupListsL.ShowRefusal(apiException);
+			}
 			//if(!progressOD.IsSuccess){//it might be partly done, so we will continue.
 			_hasChanged=true;
 			FillGrid();
@@ -557,15 +571,25 @@ namespace OpenPmsDental{
 			if(MessageBox.Show(msg,"",MessageBoxButtons.OKCancel)!=DialogResult.OK) {
 				return;
 			}
+			System.Collections.Concurrent.ConcurrentQueue<OpenPmsDentalBusiness.Api.ApiException> queueRefusals=new System.Collections.Concurrent.ConcurrentQueue<OpenPmsDentalBusiness.Api.ApiException>();
 			ProgressWin progressOD=new ProgressWin();
 			progressOD.ActionMain=() => { 
-				List<Action> listActions=listProvidersFrom.Select(x => new Action(() => { Patients.ChangeSecondaryProviders(x.ProvNum,
-					provider?.ProvNum??0); })).ToList();
-				ODThread.RunParallel(listActions,TimeSpan.FromMinutes(2));//each group of actions gets 2 minutes
+				List<Action> listActions=listProvidersFrom.Select(x => new Action(() => {
+					try {
+						Patients.ChangeSecondaryProviders(x.ProvNum,provider?.ProvNum??0);
+					}
+					catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+						queueRefusals.Enqueue(ex);
+					}
+				})).ToList();
+				ODThread.RunParallel(listActions,PatientCalls.IsDirect() ? TimeSpan.FromMinutes(2) : PatientCalls.TimeoutMany);//each group of actions gets 2 minutes
 			};
 			progressOD.StartingMessage=Lan.g(this,"Reassigning patients")+"...";
 			progressOD.TestSleep=true;
 			progressOD.ShowDialog();
+			if(queueRefusals.TryPeek(out OpenPmsDentalBusiness.Api.ApiException apiException)) {
+				SetupListsL.ShowRefusal(apiException);
+			}
 			_hasChanged=true;
 			FillGrid();
 		}
@@ -633,8 +657,18 @@ namespace OpenPmsDental{
 			}
 			//display the progress bar, updated by odThread.ProgressLog.UpdateProgress()
 			Cursor=Cursors.WaitCursor;
+			OpenPmsDentalBusiness.Api.ApiException apiExceptionReassign=null;
 			progressOD=new ProgressWin();
 			progressOD.ActionMain=() => {
+				if(!PatientCalls.IsDirect()) {//MA-ROUTE-PAT: all in one call, with a line for each patient. It looks again who saw whom most.
+					try {
+						Patients.ReassignPrimaryProviders(listProvNumsFrom);
+					}
+					catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+						apiExceptionReassign=ex;
+					}
+					return;
+				}
 				for(int i=0;i<listPatProvsSeen.Count;i++){
 					progressOD.CancellationToken.ThrowIfCancellationRequested();//The user cancelled: reassign no further patient (S3a-1b).
 					long patNum=listPatProvsSeen[i].PatNum;
@@ -649,6 +683,10 @@ namespace OpenPmsDental{
 			FillGrid();
 			if(progressOD.IsCancelled) {
 				return;//S3a-1c: not "Done" after a cancel; the grid shows the patients reassigned before it.
+			}
+			if(apiExceptionReassign!=null) {
+				SetupListsL.ShowRefusal(apiExceptionReassign);
+				return;
 			}
 			MsgBox.Show(this,"Done");
 		}

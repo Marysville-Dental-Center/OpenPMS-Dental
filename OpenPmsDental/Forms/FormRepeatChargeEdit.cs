@@ -392,14 +392,18 @@ namespace OpenPmsDental{
 			}
 			if(PrefC.GetBool(PrefName.BillingUseBillingCycleDay) && textBillingDay.Text!="") {
 				patientNewChange.BillingCycleDay=PIn.Int(textBillingDay.Text);
-				Patients.Update(patientNewChange,patientOldChange);
+				if(!SetupListsL.TrySave(() => Patients.Update(patientNewChange,patientOldChange))) {
+					return;
+				}
 			}
 			if(IsNew) {
 				if(!RepeatCharges.ActiveRepeatChargeExists(_repeatCharge.PatNum) 
 					&& (textBillingDay.Text=="" || textBillingDay.Text=="0"))
 				{
 					patientNewChange.BillingCycleDay=PIn.Date(textDateStart.Text).Day;
-					Patients.Update(patientNewChange,patientOldChange);
+					if(!SetupListsL.TrySave(() => Patients.Update(patientNewChange,patientOldChange))) {
+						return;
+					}
 				}
 				_repeatCharge.RepeatChargeNum=RepeatCharges.Insert(_repeatCharge);
 				RepeatCharges.InsertRepeatChargeChangeSecurityLogEntry(_repeatCharge,EnumPermType.RepeatChargeCreate,patientOldChange,isAutomated:false);

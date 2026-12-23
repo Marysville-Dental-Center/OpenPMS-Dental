@@ -121,9 +121,13 @@ namespace OpenPmsDental {
 				return;
 			}
 			//don't ask user to make it go faster.
+			Popup popupLoaded=PopupCur.Copy();
 			PopupCur.IsArchived=true;
 			PopupCur.PopupNumArchive=0;
-			Popups.Update(PopupCur);//Runs an update to "archive" the popup, but allows it to be shown under the deleted section.
+			//Runs an update to "archive" the popup, but allows it to be shown under the deleted section.
+			if(!SetupListsL.TrySave(() => Popups.SaveChanges(PopupCur,popupLoaded),PopupCur,popupLoaded)) {
+				return;
+			}
 			IsDialogOK=true;
 		}
 
@@ -138,6 +142,7 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please enter text first");
 				return;
 			}
+			Popup popupOld=PopupCur.Copy();
 			//If DateDisabled is populated and a valid date
 			if(String.IsNullOrWhiteSpace(textDateTimeDisabled.Text)) {
 				PopupCur.DateTimeDisabled=DateTime.MinValue;
@@ -158,20 +163,17 @@ namespace OpenPmsDental {
 				//PopupCur.IsDisabled=checkIsDisabled.Checked;
 				PopupCur.Description=textDescription.Text;
 				PopupCur.UserNum=Security.CurUser.UserNum;
-				Popups.Insert(PopupCur);
+				if(!SetupListsL.TrySave(() => Popups.Insert(PopupCur),PopupCur,popupOld)) {
+					return;
+				}
 			}
 			else {
-				if(PopupCur.Description!=textDescription.Text) {//if user changed the description
-					Popup popupArchive=PopupCur.Copy();
-					popupArchive.IsArchived=true;
-					popupArchive.PopupNumArchive=PopupCur.PopupNum;
-					Popups.Insert(popupArchive);
-					PopupCur.Description=textDescription.Text;
-					PopupCur.UserNum=Security.CurUser.UserNum;
-				}//No need to make an archive entry for changes to PopupLevel or IsDisabled so they get set on every OK Click.
+				PopupCur.Description=textDescription.Text;
 				PopupCur.PopupLevel=(EnumPopupLevel)comboPopupLevel.SelectedIndex;
 				//PopupCur.IsDisabled=checkIsDisabled.Checked;
-				Popups.Update(PopupCur);
+				if(!SetupListsL.TrySave(() => Popups.SaveChanges(PopupCur,popupOld),PopupCur,popupOld)) {//with an archived copy when the description changed
+					return;
+				}
 			}
 			IsDialogOK=true;
 		}

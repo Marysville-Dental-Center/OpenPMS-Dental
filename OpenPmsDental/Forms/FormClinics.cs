@@ -256,6 +256,7 @@ namespace OpenPmsDental {
 			if(MessageBox.Show(msg,"",MessageBoxButtons.YesNo)!=DialogResult.Yes) {
 				return;
 			}
+			System.Collections.Concurrent.ConcurrentQueue<OpenPmsDentalBusiness.Api.ApiException> queueRefusals=new System.Collections.Concurrent.ConcurrentQueue<OpenPmsDentalBusiness.Api.ApiException>();
 			ProgressWin progressOD=new ProgressWin();
 			progressOD.ActionMain=() => { 
 				int patsMoved=0;
@@ -263,16 +264,25 @@ namespace OpenPmsDental {
 				//Each clinic's move is one unit with its Audit Trail entries (S3a-1b): after a cancel the moves under way finish with their entries,
 				//RunParallel starts no further clinic and then throws, so the action stops there.
 				List<Action> listActions=listClinicCountsSelected.Select(x => new Action(() => ODCancellation.RunUncancellable(() => {
-					Patients.ChangeClinicsForAll(x.ClinicNum,clinicTo.ClinicNum);//update all clinicNums to newClinic
-					SecurityLogs.MakeLogEntry(EnumPermType.PatientEdit,0,"Clinic changed for "+x.Count.ToString()+" patients from "
-						+Clinics.GetAbbr(x.ClinicNum)+" to "+clinicTo.Abbr+".");
+					try {
+						Patients.ChangeClinicsForAll(x.ClinicNum,clinicTo.ClinicNum);//update all clinicNums to newClinic
+					}
+					catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+						queueRefusals.Enqueue(ex);
+						return;
+					}
+					if(OpenPmsDentalBusiness.Api.PatientsArea.PatientCalls.IsDirect()) {//MA-ROUTE-PAT: else the API wrote the line
+						SecurityLogs.MakeLogEntry(EnumPermType.PatientEdit,0,"Clinic changed for "+x.Count.ToString()+" patients from "
+							+Clinics.GetAbbr(x.ClinicNum)+" to "+clinicTo.Abbr+".");
+					}
 					patsMoved+=x.Count;
 					ODEvent.Fire(ODEventType.ProgressBar,Lan.g(this,"Moved patients")+": "+patsMoved+" "+Lan.g(this,"out of total")+" "
 						+countTotal.ToString());
 				}))).ToList();
 				//Each move also writes one Audit Trail entry per patient (Patients.ChangeClinicsForAll), so a large clinic needs longer than the
 				//old 2 minutes. The timeout stops the threads, which would leave patients moved without their entries.
-				ODThread.RunParallel(listActions,TimeSpan.FromMinutes(10));
+				ODThread.RunParallel(listActions,OpenPmsDentalBusiness.Api.PatientsArea.PatientCalls.IsDirect() ? TimeSpan.FromMinutes(10)
+					: OpenPmsDentalBusiness.Api.PatientsArea.PatientCalls.TimeoutMany);
 			};
 			progressOD.StartingMessage=Lan.g(this,"Moving patients")+"...";
 			progressOD.TestSleep=true;
@@ -281,6 +291,10 @@ namespace OpenPmsDental {
 			FillGrid();
 			if(progressOD.IsCancelled){
 				return;//we already refreshed in the lines above, just in case some patients had been moved.
+			}
+			if(queueRefusals.TryPeek(out OpenPmsDentalBusiness.Api.ApiException apiException)) {
+				SetupListsL.ShowRefusal(apiException);
+				return;
 			}
 			MsgBox.Show(this,"Done");
 		}

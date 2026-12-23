@@ -54,7 +54,9 @@ namespace OpenPmsDental {
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete entry?")) {
 				return;
 			}
-			PayorTypes.Delete(_payorType.PayorTypeNum);
+			if(!SetupListsL.TrySave(() => PayorTypes.Delete(_payorType.PayorTypeNum))) {
+				return;
+			}
 			DialogResult=DialogResult.OK;//Causes grid to refresh in case this amendment is not new.
 		}
 
@@ -88,10 +90,14 @@ namespace OpenPmsDental {
 			_payorType.Note=textNote.Text;
 			_payorType.DateStart=PIn.Date(textDate.Text);
 			if(IsNew) {
-				PayorTypes.Insert(_payorType);
+				if(!SetupListsL.TrySave(() => PayorTypes.Insert(_payorType))) {
+					return;
+				}
 			}
 			else {
-				PayorTypes.Update(_payorType);
+				if(!SetupListsL.TrySave(() => PayorTypes.Update(_payorType))) {
+					return;
+				}
 			}
 			DialogResult=DialogResult.OK;
 		}

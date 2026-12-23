@@ -435,7 +435,7 @@ namespace OpenPmsDental{
 			Appointments.SetPlannedHygienist(appointment.AptNum,patient);
 			Patient patientOld=patient.Copy();
 			patient.PlannedIsDone=false;
-			Patients.Update(patient,patientOld);
+			SetupListsL.TrySave(() => Patients.Update(patient,patientOld),patient,patientOld);
 			GlobalFormOpenDental.RefreshCurrentModule(isClinicRefresh:false);//if procs were added in appt, then this will display them
 			return PlannedApptStatus.Success;
 		}

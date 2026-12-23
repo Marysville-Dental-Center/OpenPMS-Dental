@@ -419,14 +419,14 @@ namespace OpenPmsDental {
 			}
 			if(moduleType==EnumModuleType.Account) {
 				if(controlAccount.canUpdateUrgFinNote()) {
-					controlAccount.UpdateUrgFinNote();
+					controlAccount.UpdateUrgFinNote(EnumNoteSave.Unasked);
 				}
 				if(controlAccount.canUpdateFinNote()) {
-					controlAccount.UpdateFinNote();
+					controlAccount.UpdateFinNote(EnumNoteSave.Unasked);
 				}
 			}
 			else if(moduleType==EnumModuleType.Chart && controlChart.IsTreatmentNoteChanged) {
-				controlChart.UpdateTreatmentNote();
+				controlChart.UpdateTreatmentNote(EnumNoteSave.Unasked);
 			}
 			else if(moduleType==EnumModuleType.TreatPlan && controlTreat.HasNoteChanged) {
 				controlTreat.UpdateTPNoteIfNeeded();

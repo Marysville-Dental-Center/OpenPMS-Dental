@@ -57,7 +57,7 @@ namespace SignatureTests {
 		[TestMethod]
 		public void OrthoChart_WritesTheLocalSwitchValue() {
 			string source=Form("FormOrthoChart");
-			StringAssert.Contains(source,"PatientNotes.SetUserNumOrthoLocked(_patient.PatNum,PatientNotes.ORTHO_LOCK_LOCAL_SWITCH)");
+			StringAssert.Contains(source,"SetLock(PatientNotes.ORTHO_LOCK_LOCAL_SWITCH)");
 			StringAssert.Contains(source,"PatientNotes.GetOrthoLockedByText(");
 		}
 

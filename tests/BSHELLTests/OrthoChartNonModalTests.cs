@@ -109,7 +109,7 @@ namespace BSHELLTests {
 			string save=TestPaths.GetMethodBody(Form(),"private void butSave_Click(object sender,EventArgs e)");
 			Assert.AreEqual(2,TestPaths.Count(save,"CloseIfNonModal();"),"Both ways out of Save close the window.");
 			StringAssert.Contains(save,"OrthoChartSaved?.Invoke(_patient.PatNum);");
-			StringAssert.Contains(save,"PatientNotes.SetUserNumOrthoLocked(_patient.PatNum,0);//Unlock");
+			StringAssert.Contains(save,"FreeLock();");
 		}
 
 		[TestMethod]
@@ -131,7 +131,7 @@ namespace BSHELLTests {
 			int indexPrompt=closeOpen.IndexOf("if(!isForceClose && !FormOrthoChart.PromptCloseAllForLogOff()) {",StringComparison.Ordinal);
 			int indexGetForms=closeOpen.IndexOf("List<Form> listFormsToClose=GetOpenForms();",StringComparison.Ordinal);
 			Assert.IsTrue(indexPrompt>0 && indexPrompt<indexGetForms,"Asked about unsaved edits before any window closes; Cancel stops the log off.");
-			string timer=TestPaths.GetMethodBody(Form(),"private void timerLocked_Tick(object sender, EventArgs e)");
+			string timer=TestPaths.GetMethodBody(Form(),"private async void timerLocked_Tick(object sender, EventArgs e)");
 			Assert.IsTrue(Regex.IsMatch(timer,@"^\{\s*//Every 4 seconds\.\s*if\(CloseIfPatientGone\(\)\) \{"),"Checked first, also for read-only windows.");
 			string gone=TestPaths.GetMethodBody(Form(),"private bool CloseIfPatientGone()");
 			StringAssert.Contains(gone,"_orthoChartCloseKind=OrthoChartCloseKind.PatientGone;");
@@ -141,7 +141,7 @@ namespace BSHELLTests {
 		[TestMethod]
 		public void SignatureWiring_FromASig_Kept() {
 			string source=Form();
-			StringAssert.Contains(source,"PatientNotes.SetUserNumOrthoLocked(_patient.PatNum,PatientNotes.ORTHO_LOCK_LOCAL_SWITCH)");
+			StringAssert.Contains(source,"SetLock(PatientNotes.ORTHO_LOCK_LOCAL_SWITCH)");
 			StringAssert.Contains(source,"DomainLogin.GetSwitchLogText(");
 		}
 	}

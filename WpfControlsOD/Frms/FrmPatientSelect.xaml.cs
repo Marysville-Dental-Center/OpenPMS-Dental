@@ -941,8 +941,12 @@ namespace OpenPmsDental {
 					}
 				}
 			}
-			Patient patient=Patients.CreateNewPatient(textLName.Text,textFName.Text,PIn.Date(textBirthdate.Text),priProv,Clinics.ClinicNum
-				,Lang.g(this,"Created from Select Patient window."),patStatus:PatientStatus.Deleted);
+			Patient patient=null;
+			if(!SetupListsL.TrySave(() => patient=Patients.StartNewPatient(textLName.Text,textFName.Text,PIn.Date(textBirthdate.Text),priProv,Clinics.ClinicNum
+				,Lang.g(this,"Created from Select Patient window."))))
+			{
+				return;
+			}
 			Family family=Patients.GetFamily(patient.PatNum);
 			if(Plugins.HookMethod(this,"FormPatientSelect.butAddPt_Click_showForm",patient,family)) {
 				return;

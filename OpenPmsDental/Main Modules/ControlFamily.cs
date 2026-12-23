@@ -1377,12 +1377,10 @@ namespace OpenPmsDental{
 			//These accounts are acceptable to add because HQ understands they are not accounts designed to be managed by the Reseller Portal.
 			//In the family from the start, but with the status Deleted until Edit Patient is saved: incomplete patients of a closed or crashed window do not
 			//show up, and the window knows the family (its boxes, relationships and HL7 message).
-			Patient patientTemp=Patients.GetNewFamilyMember(_patient,Patients.GetPat(_patient.Guarantor),PrefC.GetBool(PrefName.PriProvDefaultToSelectProv));
-			Patients.Insert(patientTemp,false);
-			SecurityLogs.MakeLogEntry(EnumPermType.PatientCreate,patientTemp.PatNum,"Created from Family Module Add button.");
-			CustReference custReference=new CustReference();
-			custReference.PatNum=patientTemp.PatNum;
-			CustReferences.Insert(custReference);
+			Patient patientTemp=null;
+			if(!SetupListsL.TrySave(() => patientTemp=Patients.StartFamilyMember(_patient))) {
+				return;
+			}
 			//add the tempPat to the FamCur list, but ModuleSelected below will refill the FamCur list in case the user cancels and tempPat is deleted
 			//This would be a faster way to add to the array, but since it is not a pattern that is used anywhere we will use the alternate method of
 			//creating a list, adding the patient, and converting back to an array
@@ -1426,7 +1424,19 @@ namespace OpenPmsDental{
 				return;
 			}
 			Patient patientOld=_patient.Copy();
-			if(!Patients.DeleteFromFamily(_patient)) {//does not delete notes, etc.
+			bool isDeleted=false;
+			try {
+				isDeleted=Patients.DeleteFromFamily(_patient);//does not delete notes, etc.
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiInUseException ex) {//Something was added on another computer since the check above.
+				MessageBox.Show(ex.Message+"\r"+string.Join("\r",Patients.GetDeleteBlockers(_patient,_family))+"\r");
+				return;
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				SetupListsL.ShowRefusal(ex);
+				return;
+			}
+			if(!isDeleted) {
 				return;
 			}
 			if(isGuarantor) {
@@ -1452,7 +1462,7 @@ namespace OpenPmsDental{
 				,"",MessageBoxButtons.OKCancel)!=DialogResult.OK) {
 				return;
 			}
-			Patients.MakeGuarantor(_family,_patient);
+			SetupListsL.TrySave(() => Patients.MakeGuarantor(_family,_patient));
 			ModuleSelected(_patient.PatNum);
 		}
 
@@ -1501,7 +1511,11 @@ namespace OpenPmsDental{
 				case DialogResult.Cancel:
 					return;
 				case DialogResult.Yes://new family (split)
-					Patients.MoveToNewFamily(_patient);//keeps the current superfamily
+					bool isMoved=false;
+					SetupListsL.TrySave(() => isMoved=Patients.MoveToNewFamily(_patient,_isMoveWithTsiConfirmed));//keeps the current superfamily
+					if(!isMoved) {
+						return;
+					}
 					//if moving a superfamily non-guar family member out as guar of their own family within the sf, and pref is set, add ins to family members if necessary
 					if(_patient.SuperFamily>0 && PrefC.GetBool(PrefName.SuperFamNewPatAddIns)) {
 						AddSuperGuarPriInsToFam(_patient.Guarantor);
@@ -1517,7 +1531,9 @@ namespace OpenPmsDental{
 						return;
 					}
 					Patient patientInNewFam=Patients.GetPat(frmPatientSelect.PatNumSelected);
-					if(!Patients.MoveToFamily(_patient,patientInNewFam)) {
+					bool isMovedToFamily=false;
+					SetupListsL.TrySave(() => isMovedToFamily=Patients.MoveToFamily(_patient,patientInNewFam,_isMoveWithTsiConfirmed));
+					if(!isMovedToFamily) {
 						return;// Patient is already a part of the family.
 					}
 					break;
@@ -1771,9 +1787,8 @@ namespace OpenPmsDental{
 				}
 				hasPatPlanAdded=true;
 				if(family.ListPats[i].HasIns!="I") {
-					Patient patientOld=family.ListPats[i].Copy();
 					family.ListPats[i].HasIns="I";
-					Patients.Update(family.ListPats[i],patientOld);
+					Patients.SetHasIns(family.ListPats[i].PatNum);//from the plan just added
 				}
 				Appointments.UpdateInsPlansForPat(family.ListPats[i].PatNum);
 			}
@@ -1926,7 +1941,7 @@ namespace OpenPmsDental{
 			//Instead, they contact the conversions department and conversions creates a new account for them and adds them to the superfamily.
 			//These accounts are acceptable to add because HQ understands they are not accounts designed to be managed by the Reseller Portal.
 			if(_patient.SuperFamily==0) {
-				Patients.StartSuperFamily(_patient);
+				SetupListsL.TrySave(() => Patients.StartSuperFamily(_patient));
 				ModuleSelected(_patient.PatNum);
 				return;
 			}
@@ -1962,8 +1977,8 @@ namespace OpenPmsDental{
 				return;//don't need to do ModuleSelected, just return
 			}
 			if(diagResult==DialogResult.Yes) {
-				Patients.JoinSuperFamilies(patientSelected.SuperFamily,_patient.SuperFamily);
-				if(PrefC.GetBool(PrefName.SuperFamNewPatAddIns)) {
+				if(SetupListsL.TrySave(() => Patients.JoinSuperFamilies(patientSelected.SuperFamily,_patient.SuperFamily))
+					&& PrefC.GetBool(PrefName.SuperFamNewPatAddIns)) {
 					listPatientsSuperFam.Select(x => x.Guarantor).Distinct().ForEach(x => AddSuperGuarPriInsToFam(x));
 				}
 				ModuleSelected(_patient.PatNum);
@@ -1974,8 +1989,8 @@ namespace OpenPmsDental{
 				return;
 			}
 			//None = the fam doesn't belong to another super fam, just move into this super fam
-			Patients.AddToSuperFamily(patientSelected,_patient.SuperFamily,isPreviousDisbanded:diagResult==DialogResult.No);
-			if(PrefC.GetBool(PrefName.SuperFamNewPatAddIns)) {
+			if(SetupListsL.TrySave(() => Patients.AddToSuperFamily(patientSelected,_patient.SuperFamily,isPreviousDisbanded:diagResult==DialogResult.No))
+				&& PrefC.GetBool(PrefName.SuperFamNewPatAddIns)) {
 				AddSuperGuarPriInsToFam(patientSelected.Guarantor);
 			}
 			ModuleSelected(_patient.PatNum);
@@ -1992,7 +2007,7 @@ namespace OpenPmsDental{
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Would you like to disband and remove all members in the super family of "+patientSuperHead.GetNameFL()+"?")) {
 				return;
 			}
-			Patients.DisbandSuperFamilyOf(_patient);
+			SetupListsL.TrySave(() => Patients.DisbandSuperFamilyOf(_patient));
 			ModuleSelected(_patient.PatNum);
 		}
 
@@ -2007,7 +2022,7 @@ namespace OpenPmsDental{
 			if(_patient.SuperFamily==0) {
 				return;
 			}
-			Patients.RemoveFromSuperFamily(_family,_patient);
+			SetupListsL.TrySave(() => Patients.RemoveFromSuperFamily(_family,_patient));
 			ModuleSelected(_patient.PatNum);
 		}
 		#endregion Methods - Private - GridSuperFam
@@ -2849,7 +2864,7 @@ namespace OpenPmsDental{
 				if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"Break the currently selected clone from the current clone group?")) {
 					return;
 				}
-				Patients.BreakClones(_patient);
+				SetupListsL.TrySave(() => Patients.BreakClones(_patient));
 				ModuleSelected(_patient.PatNum);
 				return;
 			}
@@ -2859,7 +2874,7 @@ namespace OpenPmsDental{
 			{
 				return;
 			}
-			Patients.BreakClones(_patient);
+			SetupListsL.TrySave(() => Patients.BreakClones(_patient));
 			ModuleSelected(_patient.PatNum);
 		}
 
@@ -2880,6 +2895,11 @@ namespace OpenPmsDental{
 			catch(ODException ex) {//UNIQUE-EMAIL: a clone's own e-mail address is on another patient's chart, and the copied status brings the clone under the rule
 				ModuleSelected(_patient.PatNum);
 				MsgBox.Show(ex.Message);
+				return;
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				ModuleSelected(_patient.PatNum);
+				SetupListsL.ShowRefusal(ex);
 				return;
 			}
 			ModuleSelected(_patient.PatNum);
@@ -2919,14 +2939,19 @@ namespace OpenPmsDental{
 			}
 		}
 
+		///<summary>Staff were told, for the move that is being made, that the guarantor has been sent to TSI, and went on.</summary>
+		private bool _isMoveWithTsiConfirmed;
+
 		///<summary>Shows warning if the patient's guarantor has been sent to TSI. Returns true if the patient has been sent to TSI and the user wants to cancel the move. Otherwise, returns false.</summary>
 		private bool IsGuarantorTSI() {
+			_isMoveWithTsiConfirmed=false;
 			if(!TsiTransLogs.HasGuarBeenSentToTSI(_family.Guarantor)) {
 				return false;
 			}
-			return !MsgBox.Show(this,MsgBoxButtons.OKCancel,"The guarantor of this family has been sent to TSI for a past due balance. "
+			_isMoveWithTsiConfirmed=MsgBox.Show(this,MsgBoxButtons.OKCancel,"The guarantor of this family has been sent to TSI for a past due balance. "
 				+"Moving a family member could change the balance and result in a charge by TSI. "
 				+"We recommend canceling TSI professional collection before moving a family member.\r\nContinue with the move?");
+			return !_isMoveWithTsiConfirmed;
 		}
 
 		///<summary>Moves the guarantor, with any merged members of the family, to another family. False when it was cancelled or is the same family.</summary>
@@ -2949,10 +2974,9 @@ namespace OpenPmsDental{
 			Patient patientInNewFam=Patients.GetPat(frmPatientSelect.PatNumSelected);
 			//The family has only the guarantor and any merged pats at this point: those are moved silently.
 			List<Patient> listPatientsMerged=_family.ListPats.ToList().FindAll(x => x.PatNum!=_patient.PatNum);
-			if(!Patients.MoveGuarantorToFamily(_patient,listPatientsMerged,patientInNewFam)) {
-				return false;//already a part of the family
-			}
-			return true;
+			bool isMoved=false;
+			SetupListsL.TrySave(() => isMoved=Patients.MoveGuarantorToFamily(_patient,listPatientsMerged,patientInNewFam,_isMoveWithTsiConfirmed));
+			return isMoved;//false: already a part of the family, or refused
 		}
 
 		private void RefreshModuleData(long patNum) {

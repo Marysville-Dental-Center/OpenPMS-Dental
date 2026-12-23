@@ -813,30 +813,20 @@ namespace OpenPmsDental {
 				return;
 			}
 			PatAging aging=listPatAgingsAll[(int)pAgeIndex];
+			long billingTypeNew=gridCur==gridUnsent ? _excludedBilltype.DefNum : PrefC.GetLong(PrefName.TransworldPaidInFullBillingType);
+			if(!SetupListsL.TrySave(() => Patients.SetFamilyExcluded(aging.Guarantor,billingTypeNew,isExcluded:gridCur==gridUnsent))) {
+				return;
+			}
 			listPatAgingsAll.Remove(aging);
 			//If the current grid is the Unsent grid, then they're marking the entry as Excluded.  Otherwise it's the Excluded grid and they're marking it Unsent
 			//Add the aging entry to the proper list, set its defnum, and refill grids.
-			string strNot="";
 			if(gridCur==gridUnsent) {
 				_listPatAgingExcludedAll.Add(aging);
-				aging.BillingType=_excludedBilltype.DefNum;
 			}
 			else {
 				_listPatAgingUnsentAll.Add(aging);
-				aging.BillingType=PrefC.GetLong(PrefName.TransworldPaidInFullBillingType);
-				strNot="not ";
 			}
-			Family famCur=Patients.GetFamily(aging.Guarantor);
-			Patients.UpdateFamilyBillingType(aging.BillingType,aging.Guarantor);
-			foreach(Patient pat in famCur.ListPats) {
-				if(pat.BillingType==aging.BillingType) {
-					continue;
-				}
-				string logTxt="Patient billing type changed from '"+Defs.GetName(DefCat.BillingTypes,pat.BillingType)+"' to '"
-					+Defs.GetName(DefCat.BillingTypes,aging.BillingType)+"' due to the account being marked as "+strNot+"excluded from being sent to "
-					+"Transworld from the A/R Manager.";
-				SecurityLogs.MakeLogEntry(EnumPermType.PatientBillingEdit,pat.PatNum,logTxt);
-			}
+			aging.BillingType=billingTypeNew;
 			FillGridExcluded(false);
 			FillGridUnsent(false);
 		}
@@ -1482,9 +1472,11 @@ namespace OpenPmsDental {
 				string message=Lan.g(this,"Would you like to restrict appointment scheduling for the patients with outstanding claims?");
 				if(MsgBox.Show(MsgBoxButtons.YesNo,message)) {
 					List<long> listPatNumsRestricted=new List<long>();
-					for(int i=0;i<listFamiliesOutstanding.Count;i++) { //Restrict each family member and keep track of which PatNums were restricted
-						listPatNumsRestricted.AddRange(PatRestrictions.InsertForFam(listFamiliesOutstanding[i],PatRestrict.ApptSchedule));
-					}
+					SetupListsL.TrySave(() => {
+						for(int i=0;i<listFamiliesOutstanding.Count;i++) { //Restrict each family member and keep track of which PatNums were restricted
+							listPatNumsRestricted.AddRange(PatRestrictions.InsertForFam(listFamiliesOutstanding[i],PatRestrict.ApptSchedule));
+						}
+					});
 					for(int i=0;i<listPatNumsRestricted.Count;i++) { //Log each restriction. Since this is after inserting, this only changes the restriction from false to true.
 						PatRestrictions.InsertPatRestrictApptChangeSecurityLog(listPatNumsRestricted[i],isPatRestrictedOld:false,isPatRestrictedNew:true);
 					}
