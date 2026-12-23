@@ -3746,3 +3746,8 @@ goes on storing it; C, people sign in with their domain (Active Directory) accou
   whose, accepts a hash from nobody as a sign-in, and never logs or returns one. The common rule in CLAUDE.md, "Identity and permissions", says so now.
 - **Domain sign-in stays** as it is: at the start of the program, in the log-on window, and in Change User and the signature boxes. A domain password is checked against the practice's directory; no hash of it is made.
 - A slower hash, in a table of the program's own, is planned after users have moved.
+
+## Parity when an area moves to the API (2026-12-23)
+
+**"We want pairty for area move to API, unless it's a bug in the program"**. It confirms the common rule "A move keeps the program's logic" and makes it a condition: each difference between the routed area and the
+program is a bug of the program, a decision of the owner, or closed before the area is switched on ([api-migration.md](../specs/api-migration.md)).

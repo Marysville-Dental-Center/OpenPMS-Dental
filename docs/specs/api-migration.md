@@ -117,6 +117,9 @@ Not designed yet. It needs its own plan, because it is a different problem: wind
 - `GrantablePermissionTests`: every permission the program checks can be given in the Security window; the specification checks its own the same way.
 - Per area: every writer has a route; with the area on, any direct database write of its tables fails the test; every field maps both ways; the refusals in the program's words.
 - The service's own tests per area, on a synthetic database, and the program's rule tests run against both where they can.
+- **Parity** (owner, 2026-12-23: "We want pairty for area move to API, unless it's a bug in the program"): a routed area does what the program does, to the staff and in the database: the same rows, amounts, dates, log lines,
+  permissions, questions and texts. Each difference found has one of three verdicts in the area's port note: **a bug of the program** that the move fixes (named, with its number in the design's section 9), **a decision of the
+  owner** (linked), or **to close**, by the API or by the program. "Different when routed" without a verdict is not one. An area with a row "to close" is not switched on.
 - Before an area is switched on: the step-by-step review, and the program against the real service on a scratch database.
 
 ## 9. For the owner
