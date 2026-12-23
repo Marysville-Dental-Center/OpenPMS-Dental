@@ -876,6 +876,9 @@ Found while routing (2026-12-22):
 42. `WPF/Bridges/PaperlessTechnology.cs` (found by the API's builder): the import deleted the file before it saved it, so a save that failed lost what the patient had filled in, an unexpected error ended the program,
     and a file written while the program was closed was deleted at the next start. **Fixed**: the files go after everything is saved, else they are kept under another name and staff are told
     (`PaperlessImportFiles`). Routed, a refusal of the API is handled the same way.
+43. `DI/Providers.cs:962` (found by the API's builder; it had the same): Merge Providers changed `claim.ReferringProv` too, which is a **referral**, not a provider: a claim whose referral had, by chance, the number of the
+    provider that goes got another referral, with its name and NPI. **Fixed**: the column is left alone (`ProviderMergeDbTests`). The same mix-up in `X12/X837_5010.cs:1260, 2813`: an institutional claim's referring
+    provider was left out when its number was the treating provider's; now the two are compared by NPI (`ClaimReferring`).
 
 In the service: 5.2 rows 2, 5, 6 and 12, and `createRefAttach`'s text for a custom referral.
 

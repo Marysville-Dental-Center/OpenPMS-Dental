@@ -142,6 +142,8 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 - **Social Security numbers out of the Audit Trail.** Importing a patient form wrote the old and the new number there. It no longer does: the line now says only "SSN changed". The update also changes the lines already
   stored, once; the date, the user, the patient and the rest of each entry stay. That cannot be undone except from a backup. Copies kept elsewhere are not changed: backups, and an archive database made when old data
   was removed or archived (step 2026122220, [AUDIT-SSN](../port-notes/AUDIT-SSN.md)).
+- **Merge Providers no longer changes the referral on claims.** A claim whose referral had, by chance, the same number as the provider merged away got another referral. If providers were merged before (Audit Trail, Provider
+  Merge), look at the claims that name a referring provider.
 - Moving a guarantor to their own family no longer erases the family's notes.
 - Paperless Technology: what a patient filled in is no longer lost when it cannot be saved. The file is kept, and Open PMS says where.
 - Provider setup, Reassign: a patient who already has the provider they saw most is no longer moved to the one they saw second most.

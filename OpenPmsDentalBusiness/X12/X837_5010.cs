@@ -1257,7 +1257,8 @@ namespace OpenPmsDentalBusiness
 						//2310E REF: ZZ (institutional) Service Facility Location Secondary Identificiation. Situational. We do not use.
 					}
 					//2310F NM1: DN (institutional) Referring Provider Name. Situational. Required when referring provider is different from attending provider.
-					if(claim.ReferringProv!=claim.ProvTreat) {
+					Referrals.TryGetReferral(claim.ReferringProv,out Referral referralInst);
+					if(ClaimReferring.IsAnother(referralInst,provTreat)) {
 						WriteNM1_DN(sw,claim.ReferringProv);
 					}
 					//2310F REF: (institutional) Referring Provider Secondary Identification. Situational. 
@@ -2810,7 +2811,7 @@ namespace OpenPmsDentalBusiness
 				}
 			}
 			else if(claim.MedType==EnumClaimMedType.Institutional) {
-				if(referral!=null && referral.IsDoctor && referral.NotPerson && claim.ReferringProv!=claim.ProvTreat) {
+				if(referral!=null && referral.IsDoctor && referral.NotPerson && ClaimReferring.IsAnother(referral,treatProv)) {
 					Comma(strb);
 					strb.Append("Referring Prov must be a person.");
 				}

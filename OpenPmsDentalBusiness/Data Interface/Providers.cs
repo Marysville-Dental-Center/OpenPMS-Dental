@@ -959,7 +959,7 @@ namespace OpenPmsDentalBusiness{
 				"apptviewitem.ProvNum",
 				"claim.ProvTreat",
 				"claim.ProvBill",
-				"claim.ReferringProv",
+				//claim.ReferringProv is a referral, not a provider
 				"claim.ProvOrderOverride",
 				"claimproc.ProvNum",
 				"clinic.DefaultProv",
