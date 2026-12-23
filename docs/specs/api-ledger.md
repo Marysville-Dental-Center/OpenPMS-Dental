@@ -1,0 +1,846 @@
+# The ledger onto the OpenPMS API (M-J): inventory and design
+
+Status: inventory for review (track M-J of [api-migration.md](api-migration.md), wave 4). Read against the program's `main` of 2026-12-22, the specification at `682c7be`
+(`tools/catalog`) and the service at `55c67c6` (`crates/api/src/routes/core`, `crates/core/src`). Paths: `DI/` is `OpenPmsDentalBusiness/Data Interface/`, `PE` is
+`OpenPmsDentalBusiness/Db Multi Table/PaymentEdit.cs`, `PPE` is `OpenPmsDentalBusiness/Db Multi Table/PayPlanEdit.cs`, `B/` is `OpenPmsDentalBusiness/`, `F/` is
+`OpenPmsDental/Forms/`, `MM/` is `OpenPmsDental/Main Modules/`, `Frm/` is `WpfControlsOD/Frms/`, `L/` is `OpenPmsDental/Logic/`. `C` after an amount means the currency format of
+the computer (`ToStringNetFx("c")`).
+
+## 1. Summary
+
+1. 18 tables: 16 to move, 1 already the API's (`carecreditwebresponse`), 1 dead (`payconnectresponseweb`). About 90 writer methods, some 270 calls; 49 saves.
+2. The service already writes most of these tables for its own jobs and holds the allocation rules in Rust (`paysplit.rs`, `paysplit/ledger.rs`, `paysplit/transfer.rs`,
+   `income.rs`, `payplans.rs`, `payments.rs`). What is missing is the desk's side: none of the ledger's writes is served to a window.
+3. Hardest: card payments at the desk. The payment row a charge belongs to is made before the window opens, the result lives in the window's memory until Save, and closing the
+   window deletes the row: a card can be charged and nothing on the account says so (section 4.2). The answer is an attempt recorded before the charge, and the payment
+   written by the API with the answer.
+4. Hard: Edit Payment's one Save (10 steps, 7 tables, two of them accounting's), and the dynamic payment plan, whose window writes from nine places before and beside its Save.
+5. The allocation rules have three settings that change them (Rigorous Accounting, Rigorous Adjustments, Allow prepayments to providers) and an order that decides who gets the
+   money. Section 3.19 states them with numbers; the program keeps computing what a window shows, the API computes what it writes by itself.
+6. Four permissions the specification asks for (`PayPlanChargeEdit`, `RepeatChargeCreate`, `...Update`, `...Delete`) can't be granted in the program: they would refuse everyone
+   (5.1).
+7. Build in this order: (a) adjustments and installment plans; (b) card attempts and saved cards; (c) payments, refunds, transfers; (d) deposits; (e) static, then dynamic plans,
+   then templates and signatures; (f) repeating charges, finance and late charges, terminals, X-Charge import, maintenance. (b) comes before (c): a payment window routed without
+   it would keep the gap.
+
+## 2. Tables
+
+| Table | State | Note |
+|---|---|---|
+| `adjustment` | kept | also written by completing a procedure (M-B), breaking an appointment (M-D) and the API's own jobs |
+| `payment` | kept | also `ClaimProcs` transfers (claims), M-B's prepayment transfer, the API's recurring charges, Family Balancer, patient-facing payments |
+| `paysplit` | kept | the same; splits carry `ProcNum`, `AdjNum`, `PayPlanNum`, `PayPlanChargeNum`, `UnearnedType` |
+| `payplan` | kept | static, insurance, dynamic; `InsSubNum` and `PlanNum` are also changed by InsPlans and InsSubs (M-F) |
+| `payplancharge` | kept | dynamic plans' due charges are already issued by the API (`issueDynamicPayPlanCharges`); the program still writes the rest |
+| `payplanlink` | kept | dynamic plans' production; also `OrthoCaseProcedureLinker` (M-B) |
+| `payplantemplate` | kept | hidden, never deleted |
+| `deposit` | kept | also the automatic deposit of a claim payment and of an ERA (claims) |
+| `installmentplan` | kept | |
+| `creditcard` | kept | holds processors' tokens: never in a list answer, a log line or an event |
+| `recurringcharge` | kept | the API's job writes them; the program writes one row for a payment entered as a recurring charge, and deletes pending ones |
+| `repeatcharge` | kept | the run is the API's (`runRepeatingCharges`); the rows are the program's |
+| `payterminal` | kept | PayConnect's and Global Payments V2's terminals |
+| `tsitranslog` | kept | the API's Transworld sending writes most; the program writes the lines that keep adjustments and payments out of the next file |
+| `xwebresponse` | kept | X-Web and Global Payments V1 (EdgeExpress) requests: the program's only attempt record today |
+| `xchargetransaction` | kept | an imported report, for reconciling; nothing else reads it |
+| `carecreditwebresponse` | **the API's** | every writer in `DI/CareCreditWebResponses.cs` has no caller left. Left out below, except the window's part (4.2) |
+| `payconnectresponseweb` | **dead** | `PayConnectResponseWebs.Insert` and `Update` have no caller; `L/PayConnectL.cs:15` only says that the portal's voids were removed. Two windows still list old rows. Reads stay |
+
+### 2.1 What already goes through the API (left out; the seams)
+
+| Area | Where | The seam with this track |
+|---|---|---|
+| Statements, invoices, stored aging | [scheduled-processes-api.md](scheduled-processes-api.md) section 4 | the API's invoice sets `StatementNum` on adjustments and plan charges; `setStatementProdsLateCharge`, `clearStatementProdsLateCharge` for late charges; `updateAccountAging` after a save |
+| Repeating charges' run, dynamic plans' due charges, recurring card charges, Family Balancer | [od-service-jobs-api.md](od-service-jobs-api.md) sections 5 and 7 | the job and these saves lock the same plan, card and family (the service's `UnitLock`). `RepeatCharges.RunRepeatingCharges`, `RecurringChargerator`, `FamilyBalancer` and `IssueChargesDueForDynamicPaymentPlans` are reached only from the program's tests |
+| Quarterly repeating charge adds 4 months | the service's `docs/billing-charges.md` section 3 | known, kept on purpose; not a new bug |
+| Transworld sending and its log | [od-service-jobs-api.md](od-service-jobs-api.md) section 7 | 3.15 |
+| Claims, insurance payments, transfer of payments by total, insurance overpayments | [claims-move-program.md](claims-move-program.md) | `updateClaimPayment` for the deposit number; `detachClaimProcsFromPayPlan`; `transferClaimsPayAsTotal`; `transferInsuranceOverpayments` |
+| Dynamic plans' future charges | [payplan-projection.md](payplan-projection.md) | the window shows `listProjectedPayPlanCharges` and must not compute them again |
+| CareCredit | [od-service-jobs-api.md](od-service-jobs-api.md) section 7 | the page, the pull-back and the refund are the API's; the payment row is still the program's |
+
+### 2.2 Dead writers (delete with the move, nothing calls them)
+
+`Adjustments.DetachFromInvoice` 503 and `DetachAllFromInvoices` 512; `Payments.InsertMany` 322, `InsertFromPayConnect` 371, `InsertFromCareCredit` 401, `InsertFromPaySimple`
+426; `PaySplits.Delete` 478 and `DeleteForPayment` 501; `PayPlans.InsertMany`, `RemoveMobileAppDeviceNum`, `UpdateMobileAppDeviceNum`, `TrySignPaymentPlan`,
+`UpdatePaymentPlanSignatures`; `PayPlanLinks.Update` 124; `CreditCards.InsertFromPayConnect` 99; `RepeatCharges.UpdateChargeAmt`; `TsiTransLogs.Update` and `DeleteMany`; `PE`
+3369 `CreateAndInsertUnallocatedPayment`; `Adjustments.CreateOrUpdateSalesTaxIfNeeded` (always off: `AvaTax.IsEnabled` is false). Owner's rule "nothing is cut": these are
+unreachable, not features; the tests that call them go with them only when the API has the same test.
+
+## 3. Writers
+
+"Log" is the security log: permission type, then the text. `BillingList` is the refresh signal of the Billing window (`InvalidType.BillingList`). `<ref>` is the record reference
+(`RecordReferenceText`), shown as a name in the Audit Trail. No writer of this area queues an HL7 or HIE message, or an event.
+
+### 3.1 The rules every date meets (`B/Db Multi Table/Security.cs:186-345`)
+
+| Check | Permissions | Words |
+|---|---|---|
+| Not granted | all | "Not authorized." + "A user with the SecurityAdmin permission must grant you access for:" + the permission |
+| Global lock by date or by days (`SecurityLockDate`, `SecurityLockDays`): `AdjustmentCreate`, `AdjustmentEdit`, `PaymentCreate`, `PaymentEdit`, `InsPayCreate`, `InsPayEdit`, `PayPlanEdit` | not an administrator unless `SecurityLockIncludesAdmin`; not for the date 1/1/0001 | "Locked by Administrator before <date>", "Locked by Administrator before <N> days." |
+| The group's own date or days: `PaymentCreate`, `PaymentEdit`, `AdjustmentCreate`, `AdjustmentEdit`, `DepositSlips`, `ProcCompleteAddAdj` | the least strict of the user's groups | "Not authorized for" + the permission + "Date limitation" |
+
+- `PayPlanEdit` has the global lock and no date of its own; the preference `PayPlansIncludeInGlobalLock` off takes it out of the lock (`PayPlanGlobalLock`).
+- `DepositSlips` has its own date and **not** the global lock.
+- Which date: a new payment its `PayDate`; an existing one both the stored and the new date (`F/FormPayment.cs:2924`, load); an adjustment `AdjDate`; a deposit `DateDeposit`; a
+  plan `PayPlanDate`.
+- Future dates: `FutureTransDatesAllowed` or, for payments, `AccountAllowFutureDebits` lets them through.
+- The API's permission check knows these rules already for claims and procedures (`perms.rs`); `PayPlansIncludeInGlobalLock` and the two dates of an existing payment are to be
+  added.
+
+### 3.2 `adjustment` (`DI/Adjustments.cs`)
+
+| Writer | Called by | What it does; log |
+|---|---|---|
+| `Insert` 353 | FormAdjust 454, FormAdjMulti 609, FormFinanceCharges 473 and 490, FormPayPlan 1252, FormProcEdit 2663 and 2969, the ones below | sets `SecUserNumEntry`; the row |
+| `Update` 494 | FormAdjust 467, FormProcEdit 2664, ControlAccount 1461 and 1473 (invoice, only without the statements area) | the whole row as read earlier |
+| `Delete` 527 | FormAdjust 503, FormPayPlan, ControlAccount 1176, FormProcEdit 2969 | the row; `paysplit.AdjNum` 0 (`PaySplits.UnlinkForAdjust`); `statementprod.LateChargeAdjNum` 0. The caller logs |
+| `DeleteForProcedure` 539 | completing undone, procedure deleted (M-B), FormProcBroken 127, RepeatCharges 601 | per row `AdjustmentEdit` "Delete adjustment for <ref>, <C>"; rows; late charge numbers. The splits keep the number (bug 24) |
+| `CreateAdjustmentForDiscount` 366, `CreateAdjustmentForDiscountPlan` 383, `CreateAdjustmentForSalesTax` 433 | M-B (api-procedures.md 3.4); sales tax also Account module, Add Sales Tax (4.13) | "Adjustment made for discount plan: <f>", "Adjustment made for sales tax: <amount>" (`AdjustmentCreate`) |
+| `CreateLateChargeAdjustment` 472 | FormLateCharges 232 | type `LateChargeAdjustmentType`, note "Late charge for statement sent on <date>."; log `AdjustmentCreate` "Adjustment for late charge for statement sent on <date>, Amount: <C>"; `statementprod.LateChargeAdjNum` of the items |
+| `UndoFinanceOrBillingCharges` 660 | FormFinanceCharges 215 | rows of the type and date; those with a split or a plan link are skipped and listed; log `AdjustmentEdit` "Delete adjustment for patient, undo finance charges: <ref>, <C>" ("billing charges") |
+| `UndoLateCharges` 722 | FormLateCharges 311 | the same; log "Late charges dated <date> undone, Adjustment deleted, Amount: <C>" |
+| `CreateNegativeAdjustmentsForRefund` | ControlAccount 1159 | makes objects only, for FormAdjMulti |
+
+Validation in the windows: 4.10, 4.11. Delete checks: a split, a plan link. After each: a line in `tsitranslog` when the guarantor is in collections (3.15).
+
+### 3.3 `payment` (`DI/Payments.cs`)
+
+| Writer | Called by | What it does; log |
+|---|---|---|
+| `Insert` 286 | the pre-made row: ControlAccount 2857 (Payment, Prepay, Allocate Unearned, a payment from collections), ClaimL 412 (allocate unearned to a new claim), FormClaimEdit 2593 (provider transfer) | sets `SecUserNumEntry`; the row, `DepositNum` included. No log until Save |
+| `Insert(payment, splits)` 308 | transfers, refund | writes nothing and answers 0 when there are no splits; `IsSplit`; splits get `PayNum` |
+| `MakeNegativePaymentsRefund` 535 | ControlAccount 1169 (Refund) | a payment dated today of −amount, same type, clinic and patient, and a negative copy of every split |
+| `InsertVoidPayment` 505 | X-Charge, Global Payments V1 and V2, PayConnect, PaySimple | copy of the original with −amount, receipt, note, `IsCcCompleted`; negative copies of the splits. **Keeps the original's date and deposit** (bug 7, question 1) |
+| `InsertReturnXWebPayment` 461 | FormPayment 3578, FormXWebTransactions 319 | the same dated now; a partial return cuts the splits in their order |
+| `InsertFromXWeb` 336 | EdgeExpress.cs:1239, XWebs.cs:489, 546 | payment for an answer without a window; splits by `ProcessPaymentForWeb` 1097; log `PaymentCreate` |
+| `Update(pay, excludeDepositNum)` 570 | FormPayment (2), FormDepositEdit 661 | "Payment Date must not be a future date.", "Invalid Payment Date"; the whole row, then `DepositNum` unless excluded |
+| `Delete` 613 | FormPayment 2998, 4490, 4550; ControlAccount 1174 | "Not allowed to delete a payment attached to a deposit." (only when the amount is not 0); payment, then splits, then `recurringcharge.PayNum` 0 |
+| `CreateTransferForTpProcs` 1042 | M-B (TP to complete), breaking an appointment (`BrokenApptPrepayments`, M-D) | payment of 0, type 0, note "Automatic transfer from treatment planned procedure prepayment.", pairs of splits, the original's `ProcNum` 0; log `PaymentCreate` "Automatic transfer of funds for treatment plan procedure pre-payments." |
+| `AlterLinkedEntries` 846 | FormPayment save | `transaction`, `journalentry` (M-L; 8) |
+| `PE` 3448 (claim received), 2375, 3851; `PPE` 1357, 1366, 1600; `ClaimProcs` 324 | transfers made by other saves | "Income transfer automatically created upon claim received.", others in their rows below |
+
+Log of a save (`GetSecuritylogEntryText` 1001): new `PaymentCreate` "Payment created for <name> with payment type '<type>', clinic '<abbr>', amount '<C>'"; changed `PaymentEdit`
+"Payment edited for <name>" + per change "\r\n amount|clinic|payment date|payment type changed from '<old>' to '<new>'". Type 0 reads "Income Transfer". The patient's **name**
+is stored (bug 9); the service's own `log_text_new` has the reference. Delete: `PaymentEdit` "Delete for: <ref>, <C>, with payment type '<type>'".
+
+### 3.4 `paysplit` (`DI/PaySplits.cs`)
+
+| Writer | Called by | Note |
+|---|---|---|
+| `Sync` 466 | FormPayment save | the payment's list against the list read at load: insert, update, delete |
+| `InsertMany` 135, 143 | refunds, voids, transfers, claims' transfers | |
+| `Insert` 398, `Update` 411 | web payments, `BrokenApptPrepayments` 80 | |
+| `DeleteMany` 488 | `PE` 2275 (`ReAutoSplit...`, Family Balancer) | reached only from tests |
+| `UpdateAttachedPaySplits` 430 | FormProcEdit 2658, Procedures 1678 (M-B) | `ProvNum` of every split of the procedure |
+| `UpdateProvForAdjust` 448, `UnlinkForAdjust` 439 | FormAdjust | |
+| `PaySplitPayPlanAttach` 295, `Procedures` 2224 (forced delete), `DatabaseMaintenances` | tools | raw SQL (7.3) |
+
+The window for one split (`F/FormPaySplitEdit.cs`) writes nothing but its **log**, at once (792, 670), before the payment is saved: "Paysplit created" [" using Edit Anyway"] + "
+with provider <abbr>" or " without a provider" + ", clinic <abbr>" + ", amount <F>" + ", payment plan <ref>"; "Paysplit edited" + changes of provider, clinic, amount, patient,
+payment plan; "Paysplit deleted for: <name>, <C>, with payment type '<type>'". Cancel of the payment then writes more lines to take them back: "New paysplit canceled.", "Payment
+changes canceled:" with the changes. In the move the lines are written by the save, once, for what was saved; the cancel lines end.
+
+### 3.5 `payplan` (`DI/PayPlans.cs`)
+
+| Writer | Called by | Note |
+|---|---|---|
+| `Insert` 516 | ControlAccount 4899 (dynamic), 4905 (insurance), FormOrthoCase 968 | the pre-made row; permission `PayPlanEdit` before |
+| `Update` 594 | FormPayPlan 1263, `PPE` 2107, FormSheetFillEdit 2618 (signature), AutoClose 827 | the whole row |
+| `UpdateTreatmentCompletedAmt` 545, `UpdateTreatmentCompletedAmtForDynamicPaymentPlan` 574 | completing a procedure (M-B) and charge changes | `CompletedAmt`; log `PayPlanEdit` "Payment Plan Tx Completed Amt changed from A to B (+C), after procedure <code> was set complete." |
+| `Delete` 605 | FormPayPlan, FormPayPlanDynamic, FormOrthoCase 942, 1123 | checks and order: 4.18 |
+| `AutoClose` 749 | `Frm/FrmPayPlansClose` | 4.19 |
+| `InsPlans` 1475, `InsSubs` 428, `SheetDefs` 304 | plan merged, subscriber deleted, sheet deleted | raw SQL (M-F, M-H) |
+
+Log of a save (`L/PayPlanL.cs:216`), all `PayPlanEdit` with the plan as FKey, first match for a new plan, else each that applies; the prefix is "Patient ", "Insurance " or
+nothing for a dynamic one: "Payment Plan created.", "reopened.", "signed.", "signature invalidated.", "guarantor changed from <ref> to <ref>.", "Tx Completed Amt changed ...",
+"Down Payment Changed from A to B (...), payment plan #N." (`PayPlanAudits`), "ins plan changed.", "note changed.", "closed.". Printing writes none. `PayPlanUnlock`: "Payment
+plan unlocked."
+
+### 3.6 `payplancharge` (`DI/PayPlanCharges.cs`)
+
+| Writer | Called by | Log |
+|---|---|---|
+| `Sync` 339 | FormPayPlan 1281 (static, insurance) | `PayPlanChargeEdit` "Added.", "Deleted.", "<X>, and <Y> changed." |
+| `Insert` 247, `InsertMany` 256 | `PPE` 1259, 1569, 2086, 2140, 2174; FormPayPlanDynamic 1096 (next charge early); FormPayPlanChargeSelection 85; FormRpDPPOvercharged 296 | the dynamic ones: 4.17 |
+| `Update` 321, 330 | FormPayPlanDynamic 303, 306, 997, 1000; FormPayPlanChargeSelection 88, 108, 128; ControlAccount 1219; `PPE` 2181 | the changes; "Principal and interest zeroed out." |
+| `Delete` 392, `DeleteMany` 402, `DeleteDebitsWithoutPayments` 366 | the same windows; `PPE` 2244 | "Deleted." |
+| `UpdateAttachedPayPlanCharges` 273, `DeleteForProc` 351 | M-B | static plans: a credit's date is the procedure's when complete, else the last date there is |
+| `UpdateInsPlanPayPlanCharges` 307 | FormPayPlan | insurance plans' claim procedures |
+
+`PayPlanChargeDateEdit` is asked only when the plan has an APR (`F/FormPayPlanChargeEdit.cs:89`); opening the window then logs "... Payment Plan Charge with amount due of <C>
+was viewed." (99).
+
+### 3.7 `payplanlink`, `payplantemplate`
+
+- `payplanlink`: `Sync` 100 (`PPE` 2108), `Delete` 135 (`PPE` 2245), `Insert` 112 (`OrthoCaseProcedureLinker` 328, M-B). No log.
+- `payplantemplate`: `F/FormPayPlanTemplateEdit.cs` 208, 212, from Setup (`Setup`; "Pay Plan Templates" logged when the list opens) and from the dynamic plan. "Please fix data
+  entry errors first.", "Please enter a name first.", "Please add values to either Payment Amount or Number of Payments.", "You can not have values for both Payment Amount and
+  Number of Payments." No signal. `SheetDefs` 305 clears `SheetDefNum`.
+
+### 3.8 `deposit` (`DI/Deposits.cs`)
+
+`Insert`, `Update`, `Delete` 113 ("Cannot delete deposit because it is attached to a transaction."), `DetachFromDeposit`: FormDepositEdit 539, 646, 650, 692, 699, 900, 960;
+FormClaimPayEdit 621, 671; ClaimPayments 279; Etranss 1566 (claims). Permission `DepositSlips` on the deposit's date. Log `DepositSlips` "<date> New <C>", "<date> <C>".
+
+### 3.9 `installmentplan` (`F/FormInstallmentPlanEdit.cs` 38, 61, 64)
+
+One per family: "Family already has an installment plan." (`MM/ControlAccount.cs:2768`). "Please enter valid dates.", "Please enter a valid monthly payment.", "Please enter a
+valid annual percentage rate (APR)."; "Are you sure you would like to delete this installment plan?". No permission, no log, no signal. Used by finance charges (its APR instead
+of the run's) and statements.
+
+### 3.10 `creditcard` (`DI/CreditCards.cs`)
+
+| Writer | Called by | Log (`CreditCardEdit`) |
+|---|---|---|
+| `Insert` | FormCreditCardEdit 724, 876; FormCreditCardManage 463; FormPayConnect2 512; FormPaySimple 419; GlobalPaymentsV2.cs 432 | "Credit Card Added"; "Global Payments V2 card added, ending <last 4>" |
+| `CreateNewOpenEdgeCard` 1005 | FormPayment 2557, 4310; Manage 280, 397 | "Credit Card Added" (twice from Manage 397, 399) |
+| `InsertFromXWeb` 113 | EdgeExpress.cs:1227 | none; an existing token is not saved again |
+| `Update` | FormCreditCardEdit 880 + `InsertAuditTrailEntry` 158; Manage 84 (renumbers `ItemOrder` **while filling its grid**), 506 (move), 534, 563 (order); PayConnect2 519; PaySimple 423; FormPayment 4305, 4331; FormRepeatChargeEdit 219; PaySimple.cs 444; XWebs.cs 496 | old and new address, ZIP, **tokens** (bug 10); move: `CreditCardMove` "Credit card moved to <ref>", "... from <ref>" on both patients |
+| `DeleteAndRefresh` 261 | FormCreditCardEdit 578, XWebs.cs 602 | "Credit Card Removed"; renumbers |
+| `SyncDefaultProcs` 307 | FormDefaultCCProcs 38 (Setup) | every card not `ExcludeProcSync`: `Procedures`; "Default CC Procedures" (Setup) |
+| `RemoveRecurringCharges` 1024 | a plan closed or deleted | amount, dates, frequency, plan number cleared |
+
+Checks: 4.23.
+
+### 3.11 `recurringcharge`
+
+- FormPayment 3062: a new payment marked as a recurring charge gets a row, `ChargeSuccessful`, with the family's and the plan's balance and the user.
+- `F/FormRecurringChargesHistory.cs:224`: Delete Pending. "Delete this pending recurring charge?\r\n\r\nAnother user or service may be processing this card right now."; "This
+  recurring charge is no longer pending. Unable to delete." No permission, no log.
+- `Payments.Delete`: `PayNum` 0. Everything else is the API's run.
+
+### 3.12 `repeatcharge` (`DI/RepeatCharges.cs`)
+
+`Insert`, `Update`, `Delete` from FormRepeatChargeEdit 408, 413, 301, FormRepeatChargeEditMulti 88, and three menu items of the Account module (`MM/ControlAccount.cs` 1919 to
+1968) whose menu, `contextMenuRepeat`, is on no button: unreachable. Log (`InsertRepeatChargeChangeSecurityLogEntry` 86): `RepeatChargeCreate`, `RepeatChargeUpdate` ("<field>
+'<old>' changed to '<new>'", "Note Edited"), `RepeatChargeDelete`. These three types are in the log only; no permission is asked.
+
+### 3.13 `payterminal`
+
+FormPayTerminalEdit 52, 66, 69 ("Terminal ID is required.", "Are you sure you would like to delete this payment terminal?"), the setup windows of PayConnect (379) and Global
+Payments V2 (211). No permission of its own (the setup windows need `Setup`), no log, no signal. `BackfillPayConnectIntegration` 199 runs when Global Payments V2 is prepared;
+the service does it at start (`setup_program_rows.rs`): the program's goes.
+
+### 3.14 `xwebresponse`, `xchargetransaction`
+
+- `xwebresponse`: EdgeExpress.cs 742 (a row for every web request: page made, alias, void, return), 1220 and 1317 (`TrySettle`, `TryClaim`: one conditional statement each, the
+  program's safe way against two workers), 1267; XWebs.cs 234; FormPayment 3580; FormXWebTransactions 321.
+- `xchargetransaction`: `F/FormXChargeReconcile.cs:93-97`, permission `Accounting`: a CSV report of X-Charge; a row that is there already with the same batch, item, patient,
+  time, type and amount is replaced. No log.
+
+### 3.15 `tsitranslog` (`DI/TsiTransLogs.cs`)
+
+- `CheckAndInsertLogsIfAdjTypeExcluded` 153, after every adjustment insert: only when Transworld is on for the guarantor's clinic and the guarantor is in collections. The
+  adjustment's type is one of the two excluded types: type `Excluded`, "Adjustment type is set to excluded type from transworld program properties."; or staff answered that it
+  came from Transworld: type `None`, "This was not a message sent to Transworld.  This adjustment was entered due to a payment received from Transworld." Amount: the
+  adjustment's less what is already logged for it.
+- `MM/ControlAccount.cs:2903`, after a payment entered "from TSI": one line per split, "This was not a message sent to Transworld.  This paysplit was entered due to a payment
+  received from Transworld.", −split − already logged.
+- `AccountBalance` in both comes from the guarantor's stored aging before the change.
+- In the move: `IsFromCollections` in the request; the API writes the line after the row it is about.
+
+### 3.16 Finance, billing and late charges
+
+| | Finance or billing charge (`F/FormFinanceCharges.cs`) | Late charge (`F/FormLateCharges.cs`) |
+|---|---|---|
+| Permission | `Setup` (menu) | `Setup` (menu; "Late Charges window" logged on closing) |
+| Aging | on opening unless done today; after a run or an undo | the same |
+| Who | `Patients.GetAgingList` with the window's filters | statements sent in the chosen days, not paid, `StatementData.GetListStatementDataForLateCharges` |
+| Amount | finance: `Math.Round(APR/100/12 × overdue, 2)`; nothing when 0 or below "only if over"; at least "at least". Without compounding the earlier finance charges are taken off the overdue balance. Billing: the fixed amount | percent × what the statement's items still owe, between minimum and maximum; percent 0: the minimum |
+| Log | `FinanceChargeAudit` (window opened; each run with its settings and result) | one line per adjustment |
+| Preferences | the run's settings and last run date, only when it was not stopped | the date; Save Defaults writes nine |
+| Stop | "<N> Finance charges added out of <M>"; what was made stays | "Some Late Charges may have been made before you cancelled. ..." |
+
+### 3.17 Database maintenance (`DI/DatabaseMaintenances*.cs`)
+
+`InsPayPlanWithNonZeroGuarantor`, `InsPayPlanWithPatientPayments`, `InsSubNumMismatchPlanNum` (payplan), `PaymentDetachMissingDeposit`, `PaymentMissingPaySplit`,
+`PayPlanChargeWithInvalidPayPlanNum` (charges, cards), `PaySplitAttachedToDeletedProc`, `PaySplitAttachedToItself`, `PaySplitTransfersWithNoUnearnedType`,
+`PaySplitUnearnedAttachedToCompletedProcedures`, `PaySplitWithInvalidPayNum` (makes a payment), `PaySplitWithInvalidPayPlanChargeNum`, `PaySplitWithInvalidPayPlanNum`,
+`DetachInvalidPaymentPlanPayments`, `DatabaseMaintenances.ConversionPayments.cs:136`, `DatabaseMaintenances.IncomeTransfers.cs:119`. Sixteen checks; each moves as a maintenance
+operation of the API with the check's name, as the other areas' do.
+
+### 3.18 Deleting the patient, the procedure, the claim
+
+Not this area's: Delete Patient refuses adjustments, splits, plans, repeating charges and cards (api-patients.md 4.3); Delete Procedure refuses splits, adjustments and plan rows
+(api-procedures.md 3.3). Both read these tables only. Merging patients moves their rows (`mergePatients`, served).
+
+### 3.19 The allocation rules, with numbers
+
+**One rule for all:** amounts are compared with a tolerance of 0.0000001 (`CompareDecimal`, `CompareDouble`), not of a cent. The service has the same rule and .NET's number
+formats (`paysplit/num.rs`).
+
+**Rigorous Accounting** (`RigorousAccounting`): 0 Enforce Fully, 1 Auto-Split Only, 2 Don't Enforce. **Rigorous Adjustments** (`RigorousAdjustments`): 0 Enforce Fully, 1 Link
+Only, 2 Don't Enforce.
+
+| | Enforce Fully | Auto-Split Only / Link Only | Don't Enforce |
+|---|---|---|---|
+| Payment without splits | auto split | auto split | patient first, then family (`Allocate`) |
+| A split without procedure, adjustment, plan or unearned type | refused | allowed | allowed |
+| Income transfer by FIFO | not offered | offered | offered |
+| Adjustment without a procedure | "You must attach a procedure to the adjustment." | the procedure's provider and clinic are proposed | nothing |
+
+1. **What is owed** (`PE` 290 `ConstructListCharges`). Completed procedures at the patient's portion (`GetPatPortion` 644: fee × quantity less write-offs, insurance paid and
+   estimated; estimates left out with `BalancesDontSubtractIns`), treatment planned ones only with `PrePayAllowedForTpProcs` and not for a transfer, adjustments without a
+   procedure, plan charges as two entries, interest and principal. A fee of 200.00 with 120.00 insurance estimate and 30.00 write-off estimate owes 50.00.
+2. **The order** (`AccountEntrySort` 2286): date; on one date procedures, adjustments, then plan charges with interest first.
+3. **Explicit links** (1105): an adjustment to its procedure when patient, provider and clinic are the same; then each split to what it names, in the groups patient, provider,
+   clinic: procedure, plan charge, plan, adjustment; adjustments that cancel each other when `AdjustmentsOffsetEachOther`; unearned against unearned.
+4. **Implicit links** (1448, not for transfers): what is left is spread first in, first out through eight layers: provider + patient + clinic; provider + patient; provider +
+   clinic; patient + clinic; provider; patient; clinic; anything. Within a layer: payments by total, plan splits, splits that cancel each other, splits to charges, negative
+   adjustments.
+   *Example:* procedure 1 of January 5, provider 1, 100.00; procedure 2 of February 1, provider 2, 120.00; an old split of 60.00 with provider 2 and no procedure. The older
+   charge is procedure 1, but the first layer keeps the money with provider 2: procedure 2 owes 60.00, procedure 1 still 100.00.
+5. **Auto split** (2050, `CreatePaySplitHelper` 1983): the charges chosen in the account first, then the order of 2; per charge the smaller of what is left and what is owed; the
+   rest one split to `PrepaymentUnearnedType` with no provider. Nothing for a negative amount.
+   *Example:* a payment of 250.00 against 100.00 (January 5), 120.00 and an adjustment of 15.00 (both February 1): 100.00, 120.00, 15.00, and 15.00 unearned.
+6. **Treatment planned prepayment:** a split on a planned procedure always gets `TpUnearnedType` (hidden), with the procedure's provider. When the procedure is completed the
+   API's completion moves it (3.3, `CreateTransferForTpProcs`): a payment of 0 with −80.00 (`TpUnearnedType`, no procedure) and +80.00 on the procedure. A primary PPO plan never
+   has a prepayment taken for a missed visit, also when prepayments are non-refundable (owner, 2026-12-22: stays as it is): that is breaking an appointment, M-D's.
+7. **Allocate unearned** (1810; `CreateUnearnedTransfer` 3179): unearned with the charge's own provider first, then any. *Example:* 100.00 unearned without a provider, a charge
+   of 80.00: a payment of 0 with −80.00 unearned (provider none, or the original's with `AllowPrepayProvider`) and +80.00 on the charge; 20.00 stays.
+8. **Income transfer, rigorous** (2397): explicit links only. Refused for the whole family when a static plan's credits are not its debits, a dynamic plan has no, negative,
+   missing or overcharged production, or plan charges are set not to count ("Transfers cannot be made for this family at this time." and the plans). Then plans' wrong splits,
+   unearned and unallocated by the layers of 4, plan charges twice, other charges, plan charges; what is over goes to unearned. With
+   `IncomeTransfersTreatNegativeProductionAsIncome` off: "Negative production needs to be manually allocated before making an income transfer:". With `AllowPrepayProvider` off
+   and money left with a provider: "One or more transfers were not created due to 'Allow prepayments to providers' being turned off.\r\nPlease create them manually."
+9. **Income transfer, FIFO** (3458): the family's whole credit against its charges by date, whoever's they are. *Example:* unearned 100.00, charges 70.00 (January) and 50.00
+   (February): −100.00, +70.00, +30.00; 20.00 owed in February.
+10. **A manual transfer's limit** (`IncomeTransfersLimitToPatPayments`, `DI/IncomeTransferLimits.cs`): a source may give no more than the other payments put on it, half a cent
+    tolerance, unless the stored transfer already took it. *Example:* a procedure with 60.00 of patient splits; a transfer taking 75.00: "Manual income transfers are limited to
+    the amount of patient payments.\r\nThese sources do not hold enough patient payments for this transfer:\r\n  Procedure ... : takes $75.00, available $60.00".
+11. **Percent adjustments** (`DI/Adjustments.cs:833-940`): of the procedure's fee total, two decimals, half a cent away from zero: 10% of 125.25 is 12.53. "Percent of remaining
+    balance" in Add Multiple (`F/FormAdjMulti.cs:331`) rounds to the even cent: 12.52. Finance and late charges round to even too. The API must keep each as it is.
+12. **Payment plans** (`PPE` 125, 186, 586, 1912): period rate APR/52, /26, /12, /4; interest = principal left × rate, two decimals; payment = P·r / (1 − (1 + r)^−n), **up** to
+    the cent; the last charge takes the principal left; at most 2,000 charges. *Example:* 1,000.00 at 12%, 12 monthly payments: 88.85 a month (exactly 88.8488); first charge
+    10.00 interest and 78.85 principal, second 9.21 and 79.64, last 0.88 and 87.96, together 88.84. A fifth weekday of a month is treated as the fourth (186).
+13. **Several unearned types, the "plan prepay" type and closed plans:** `B/Db Multi Table/PaySplitPayPlanAttach.cs`; a plan prepayment never names a charge, a procedure or an
+    adjustment.
+14. **After a claim payment** (3410): with `IncomeTransfersMadeUponClaimReceived` on, a transfer for the claim's procedures; the claims area's receive does it.
+
+**Who computes after the move.** The window computes what it proposes (5, 7, 10's warning) with the program's engine, because staff change it on screen; the API checks what
+comes back and stores it. What no person edits (8, 9, 6, web payments, closing a plan) the API computes with its own port. The two engines are kept equal by the same test data
+(11).
+
+## 4. Saves
+
+**All tables are MyISAM: nothing rolls back.** Each operation checks everything first, then writes in the order given, and keeps its steps under the request's `Idempotency-Key`,
+so the same request sent again writes only what is missing. "Stop" says what a stop part-way leaves until then. Every operation that changes a balance ends with the aging of the
+families concerned (the code of `updateAccountAging`) and the `BillingList` signal, and takes `UnitLock` on the family, and on the plan or the card it touches.
+
+### 4.1 Edit Payment, OK (`F/FormPayment.cs:2837` `SavePaymentToDb`) → `savePayment`
+
+**The window's load:** `PE` 15 `GetLoadData`: the payment, its splits, the family or super family, the outstanding charges by 3.19 with this payment's own splits left out,
+plans, cards, the accounts for deposits. A new payment proposes the auto split; "Prepay" (666) replaces all splits by one unearned split ("This will replace all Payment Splits
+with one split for the total amount.  Continue?"). The family balances shown afterwards come from the stored aging. Reads stay the program's until reads move.
+
+**Checks, in this order** (the questions are the window's; the API checks again what it can and answers 422 with the same words, or 409 `question` with the question's name when
+the answer is missing):
+
+| Check | Words |
+|---|---|
+| Fields | "Please fix data entry errors first." |
+| Future date | "Payment date cannot be in the future." |
+| Type None with an amount | "Amount must be zero for a transfer." |
+| Neither amount nor splits | "Please enter an amount or create payment splits." |
+| No type | "A payment type must be selected." |
+| Enforce Fully, a split without a target | "A procedure, adjustment, unearned type, or payment plan must be selected for each of the payment splits. In order to save this payment, verify that all attached payment splits meet this criteria." |
+| Unearned below 0 | question "You are attempting to create a negative unearned amount. Continue?" |
+| Transfer over its limit (3.19, 10) | the message there |
+| Transfer from a procedure that still owes | question "You are attempting to transfer value away from a procedure with a remaining amount. Continue?" |
+| Permission | new: `PaymentCreate` at the date; existing: `PaymentEdit` at the stored and the new date; without it, new splits only with `SplitCreatePastLockDate` |
+| Amount, date or account changed with an accounting entry (`Payments.ValidateLinkedEntries` 774) | "Not allowed to change a transaction that is attached to a locked accounting reconcile."; "Not allowed to change amount that is more than 48 hours old.  This payment is already attached to an accounting transaction.  You will need to detach it from within the accounting section of the program."; "Not allowed to change amount.  This payment is attached to an accounting transaction that has been reconciled.  You will need to detach it from within the accounting section of the program."; "Not able to automatically make changes in the accounting section to match the change made here.  You will need to detach it from within the accounting section."; "Could not locate linked transaction.  You will need to detach it manually from within the accounting section of the program."; "Not able to automatically change the amount in the accounting section to match the change made here.  You will need to detach it from within the accounting section." |
+| Splits' sum | "Split totals must equal payment amount." |
+| Dynamic plan overpaid | question, Yes, No or Cancel: "One or more Current Payment Splits are overpaying interest or principal for payment plan charges.\r\n\r\nDo you want to re-apply the overpayment to principal? ..." |
+| Nothing left | "Please create payment splits." (zero splits of a new payment are dropped first) |
+
+Without splits, by Rigorous Accounting: auto split; or "Apply part of payment to other family members?"; or one split, asking for the plan. An income transfer without splits
+deletes the payment (2998, bug 20). A declined card saves amount 0 and splits of 0. Per split (`F/FormPaySplitEdit.cs:676`): "Treatment planned unearned cannot be applied to
+payment plans."; "A payment plan prepayment cannot also be attached to a procedure or an adjustment."; "Hidden split is no longer attached to a procedure. Change unearned type
+to default?"; "Cannot have an unallocated split that also has an attached procedure."; "Cannot have a paysplit with both a procedure and an adjustment."; "Remaining amount is
+negative.  Continue?"; "You must attach a procedure, adjustment, or payment plan to this payment."; "Please select an unearned type or a provider."; "Having a provider of
+\"None\" will mark this paysplit as a prepayment.  Continue?".
+
+**Writes today:** (0) the pre-made payment row, before the window opens; (1) the plan's rebalance: a transfer payment, splits and changed charges, **before** the payment (bug
+21); (2) `recurringcharge`; (3) `payment`; (4) every split's `DatePay` = the payment's date, `paysplit` sync; (5) log lines of deleted splits; (6) `transaction` and two
+`journalentry` rows; (7) the payment's log line; (8) aging of other families paid; (9) signal; then the module ages the family. Payment from collections: (10) `tsitranslog`.
+
+**`savePayment`:** `PayNum` or none; the payment's fields **without** those a card transaction owns (`PaymentSource`, `ExternalId`, `IsCcCompleted`, `MerchantFee`, `Receipt`,
+`ProcessStatus`: 4.2 writes them); `Splits` whole, at least one, each with `SplitNum` or none (missing key refused, never "delete all"); `Answers`; `DepositAccountNum`;
+`IsRecurringCharge` with `CreditCardNum`; `IsFromCollections`; `PlanOverpayment`: `Principal` or `Prepayment`. `If-Match` for an existing one.
+**Order:** new: payment row, splits in one `INSERT`, `recurringcharge`, plan's rebalance, accounting, `tsitranslog`, log lines (payment, and each split created, edited,
+deleted). Existing: splits, then the payment row, then the rest. *Stop:* a new payment without all its splits is found by `PaymentMissingPaySplit` and completed by the same
+request again. **There is no pre-made row any more:** a window closed or crashed leaves nothing, and `startPayment` isn't needed (CareCredit: 4.2).
+
+**The answer** has the payment, the splits, and the family's balances after aging, so the window and the module show them without another run.
+
+### 4.2 Card payments made at the desk → the attempt operations
+
+The owner decided (2026-12-12): the program charges the card, on the computer the terminal is on; card numbers never reach the API; a charge in doubt is never retried and waits
+for a person.
+
+**What happens today,** for each processor (P = the pre-made payment row of amount 0 or the typed amount; W = the window's memory):
+
+| Processor (`F/FormPayment.cs`) | Before the charge | The answer | Written at the answer | A lost answer |
+|---|---|---|---|---|
+| **X-Charge** 3991 | P | a result file of the X-Charge program | nothing: note, receipt, amount in W; a saved card is a `creditcard` row | the file can't be read: log `CreditCardTerminal` "Invalid response, an exception was thrown while reading the file.", a message; nothing else. No lookup |
+| **Global Payments V1, terminal** 2541 | P | the terminal's service on this computer | W; `creditcard` | log `CreditCardTerminal` "No response received."; "A payment was initiated but no response was received. The payment may or may not have processed. Verify payment with your Credit Card merchant." No number, no lookup |
+| **Global Payments V1, web page** 2605 | P, `xwebresponse` pending with `PaymentNum` | asked by `OrderId`, several times | `xwebresponse`, `creditcard`; the payment in W | stays pending; the service's reconcile job asks later and alerts: "... was approved after the payment window closed and was not entered automatically. If no payment shows it, attach it or void it." **The best of today's** |
+| **Global Payments V2** (`F/FormPayment.GlobalPaymentsV2.cs`) | P | terminal polled, or the saved card | log `CreditCardTerminal` with outcome and transaction; the payment in W | outcome unknown, logged with the terminal's command; "Check the terminal and the Global Payments merchant portal before trying again, so the card isn't charged twice."; the window stays open. Can be looked up by reference |
+| **PayConnect** 3621, `F/FormPayConnect2.cs` | P | terminal, hosted page, or token | `creditcard`; then the program saves the **old** payment row (bug 1); W | looked up by invoice number (terminal, token) or order (page); not found: log with the invoice number, a message; the payment counts as **declined** (bug 2) |
+| **PaySimple**, card and ACH 3846 | P | its service | the payment row at once (3970): note, source, ACH payment ID; splits in W; `creditcard`, `patientlink` | looked up by `OrderId`; not found: a message with the order number, **no log** (bug 3); counts as declined |
+| **X-Web** (portal cards) 3405, `F/FormXWebTransactions.cs` | - | direct | `xwebresponse` + payment + splits in the same call; a void or return the same | an exception and a message; no row. No lookup |
+| **CareCredit** 426 | the whole payment saved **as if paid**, then the page opened with its `PayNum` | the API's pull-back | Completed: note, source, fee on the payment; else "CareCredit transaction could not be completed or was sent to the patient. This payment will not be associated to the CareCredit Transactions." and the payment **stays** | pull-back fails: the window stays open; closing a new payment then deletes it (bug 5); the API's job looks at the row again |
+| **An insurer's card in the insurance payment window** (`F/FormClaimPayEdit.cs:260-420`, all four) | nothing; a payment object that is never saved | as above | the note's text put in the claim payment's note, saved with it | as above; Cancel leaves nothing |
+
+**What a stop leaves** (the program or the computer ends, or the network does):
+
+| When | Today | With the attempt |
+|---|---|---|
+| Before the charge is sent | a payment of 0 without splits | attempt `Prepared`: never sent; the API ends it by itself |
+| Sent, no answer yet | **card charged; a payment of 0, and nothing that says so** (Global Payments V1's page: a pending row) | `Sent`: looked up where the processor can, else `InDoubt` with an alert naming patient, amount, processor and time |
+| Answered, before Save | **the same** (PaySimple: a payment with a note and no splits) | the payment and its splits are written with the answer |
+| Window closed with Cancel | asks "This will void the transaction that has just been completed. Are you sure you want to continue?"; saves the payment, voids, writes a negative one. The void not made: the payment stays, a message | the payment exists already; the void is an attempt of its own |
+| Voided at the processor, before the negative payment | **money given back, the account still shows it paid** | the void's attempt writes the negative payment with its answer |
+
+**The operations** (feature `CardTransactions`; the model is `legacy-claims-sending.md` section 6 for claims and the service's `api_recurring_charge_attempt`):
+
+| Operation | What it does |
+|---|---|
+| **`startCardTransaction`** | *Request:* `Kind` (`Sale`, `Authorize`, `Force`, `DebitSale`, `Refund`, `Void`, `SaveCard`), `ProcessorName`, `ClinicNum`, `Amount`, `TerminalID` (stored on it), `CreditCardNum`, `ComputerName`; `Payment`: the payment as it would be saved, **with its splits** (as `savePayment`), or `PayNum` of a stored one, or `ClaimPaymentCarrier` for an insurer's card; for `Void` and `Refund` the `OriginalTransactionNum` or `PayNum`. *Checks:* everything `savePayment` checks, now, before money moves; `PaymentCreate` today; no attempt of the same patient, processor and amount `Sent` or `InDoubt` (409 `card_transaction_open`, with the one there is); the same amount charged today already: question `same_amount_today` (Global Payments V2's rule, for all). *Answer:* `CardTransactionNum`, and `Reference`, the number the program gives the processor (`OrderId`, `InvoiceNumber`, reference: at most 20 characters). State `Prepared` |
+| **`sendCardTransaction`** | just before the request goes out: `Prepared` → `Sent`, once (409 otherwise). The program sends nothing without this answer |
+| **`recordCardTransactionResult`** | *Request:* `Result` `Approved`, `Declined`, `NotSent`, `Unknown`; approved amount, surcharge, transaction ID, authorisation code, masked number, brand, receipt, note, card token to keep. *Approved:* the `payment` row (note, `PaymentSource`, `ExternalId`, `Receipt`, `IsCcCompleted`, `MerchantFee`, ACH status) and its splits, the `creditcard` row, `xwebresponse` for the two X-Web kinds, the log line, aging. *Less approved than asked:* the splits are cut from the last one, and the answer says so. *Void, refund:* the negative payment and splits. *Declined:* the attempt only; no payment of 0 (question 3). *Unknown:* `InDoubt`, an alert. The same answer sent again gives the payment that was made |
+| **`listCardTransactions`**, **`getCardTransaction`** | by state, patient, payment. Never a token |
+| **`settleCardTransaction`** | a person, after looking at the processor's portal: `Charged` with the transaction ID and amount (writes as `Approved`), or `NotCharged`. `PaymentCreate`. A result that arrives later wins over `NotCharged` and raises an alert |
+
+Rules: (1) the program keeps the number, the reference and the step in a small journal on the computer, IDs only, and finishes an open attempt at the next start: a result it had
+and could not deliver is delivered then. (2) An attempt `Sent` for longer than the processor's limit (2 minutes for a terminal, the page's life for a page) becomes `InDoubt` by
+the API's own clock. (3) Lookup by reference: the program's, for PayConnect, PaySimple, Global Payments V1's page and V2; X-Charge, X-Web and Global Payments V1's terminal have
+none, a person decides. The API may do it itself for the processors whose credentials it holds (it does for recurring charges). (4) A void takes its transaction ID from
+`payment.ExternalId` or the attempt, never from the note's text (bug 6); the old reading of the note stays for payments made before. (5) An answer kept by the API has every
+token and any number longer than four digits removed. (6) The reconcile job of Global Payments V1 writes the payment itself once its request came from an attempt, instead of
+only alerting.
+**CareCredit:** `openCareCreditPage` gets the same `Payment` draft instead of a stored `PayNum` (an added, optional field; today's `payNum` stays accepted), and the API writes
+the payment when the purchase is `Completed`, in the window or by its job. A page the patient never finishes leaves no payment.
+**The existing `/payments/Intents` part** of the specification (patient-facing payments) isn't this: it charges at the API. Its sentence that ledger writes stay in the client is
+out of date with this track.
+
+### 4.3 Payment, Delete (`F/FormPayment.cs:4459`) → `deletePayment`
+
+`PaymentEdit` at the payment's date. "This payment is attached to a deposit.  Not allowed to delete."; "This will delete the entire payment and all splits."; "Not allowed to
+delete.  This payment is already attached to an accounting transaction.  You will need to detach it from within the accounting section of the program."; "... This payment is
+attached to an accounting transaction that has been reconciled. ...". Added, 409 `card_transaction`: an approved card payment that was not voided (today deleted silently; the
+window's question goes on: void it, or delete with `ConfirmedCardKept`). Order: splits' log lines, splits, `recurringcharge.PayNum` 0, unlocked accounting entry, payment, log.
+*Stop:* a payment without splits; the request again removes it.
+
+### 4.4 Refund from the account (`MM/ControlAccount.cs:1121`) → `refundPayment`
+
+"Payment is invalid."; "Cannot refund payments that have negative splits."; "Cannot refund payments attached to payment plans."; for work not performed "Refund adjustment type
+has not been set. Please go to Setup | Account to fix this.". Today: adjustments saved in FormAdjMulti, then the refund payment and splits, then Edit Payment; Cancel deletes the
+payment and the adjustments, without a log line. In the move the windows show drafts, and one `refundPayment` `{PayNum, Payment, Splits, Adjustments}` writes both at Save:
+adjustments, payment, splits. The specification's version (amount and type only) lacks the adjustments and staff's own splits.
+
+### 4.5 Income Transfer Manager (`F/FormIncomeTransferManage.cs`) → `createIncomeTransfer`
+
+Load: transfers of payments by total (served: `transferClaimsPayAsTotal`), when `PaymentCreate` today. Checks: `PaymentCreate` at the as-of date; the maintenance check
+`ProcedurelogDeletedWithAttachedIncome`; the refusals of 3.19, 8. Writes: a payment of 0, type 0, clinic by `PaymentClinicSetting`, splits, log "... from Income Transfer Manager
+using Rigorous logic." or "FIFO". `{PatNum, DateAsOf, Logic: Rigorous | Fifo, PreviewOnly}`; the answer has the splits, warnings and errors, with records as references; the
+window lists the preview, then sends it again with the preview's ETag (412: the account changed). *Stop:* `savePayment`'s. `reallocatePayment` of the specification is something
+else (one payment's splits replaced) and isn't used by the program.
+
+### 4.6 Allocate Unearned, Provider Transfer → `savePayment`
+
+The same window with `IsIncomeTransfer`: ControlAccount 1190, ClaimL 412, and FormClaimEdit 2593 after an insurance payment (`ProviderIncomeTransferShows`). No row before.
+
+### 4.7 One split, the splits of a procedure or an adjustment
+
+FormPaySplitEdit opens only from Edit Payment (`F/FormPayment.cs:409, 813`): no save of its own. `updatePaySplit` of the specification has no caller in the program.
+
+### 4.8 X-Web Transactions, Void and Return (`F/FormXWebTransactions.cs:245-345`) → 4.2
+
+`PaymentCreate` today. "Void this payment?"; "This credit card is no longer stored in the database. Return cannot be processed."; "There is more than one card in the database
+with this token. Return cannot be processed due to the risk of charging the incorrect card.". Attempt of kind `Void` or `Refund` on the `xwebresponse` row.
+
+### 4.9 Emailed and printed receipts
+
+`payment.Receipt` is read; a statement of type receipt is the statements area's. Nothing to move.
+
+### 4.10 Edit Adjustment (`F/FormAdjust.cs:317`, Delete 480) → `createAdjustment`, `updateAdjustment`, `deleteAdjustment`
+
+| Check, in order | Words |
+|---|---|
+| Fields | "Please fix data entry error first." |
+| Percent | "Percent of Fee needs an attached procedure."; "Percent must be from 0 to 1000, with at most 2 decimal places." |
+| Lock | global lock for `AdjustmentEdit`, new ones too |
+| New | `AdjustmentCreate` at the date, unless amount 0 and `AdjustmentEditZero` |
+| Future | "Adjustment date can not be in the future." |
+| Amount, type | "Please enter an amount."; "Please select a type first."; the type allowed to the user (`AdjustmentTypeDeny`, `GroupPermissions.HasPermissionForAdjType`) |
+| Procedure | "You must attach a procedure to the adjustment." (Rigorous Adjustments 0) |
+| Dynamic plan | "This adjustment is attached to a payment plan and it cannot be negative." |
+| More than the patient owes (`AdjustmentBlockNegativeExceedingPatPortion`) | question "Remaining amount is negative.  Continue?" or refusal "Cannot create a negative adjustment exceeding the remaining amount on the procedure." |
+| Existing | `AdjustmentEdit` at the stored and the new date; 0 only: "Amount has to be 0.00 due to security permission." |
+| Provider changed with splits | `PaymentEdit` at each split's payment date; question "The provider for the associated payment splits will be changed to match the provider on the adjustment." |
+| Attaching a procedure | `ProcCompleteAddAdj`; "Adjustments cannot be attached to a procedure that is linked to an ortho case."; not while a split or a plan holds the adjustment |
+| Delete | "Cannot delete adjustment while a payment split is attached."; "Cannot delete adjustment that is attached to a payment plan." |
+
+Order: adjustment, `paysplit.ProvNum`, `tsitranslog` (new), log `AdjustmentCreate` or `AdjustmentEdit` "<ref>, <C> (N% of fee)", delete "Delete for <ref>, <C>". The sign follows
+the type, as the window sets it from the two lists. *Stop:* splits with the old provider; the same request sets them. The checks on splits read the database at the save, not at
+the load (bug 18).
+
+### 4.11 Add Multiple Adjustments (`F/FormAdjMulti.cs:543`) → `createAdjustments`
+
+Per procedure: "Not allowed to add adjustments to completed procedures exceeding date limitation."; "You must select a procedure to add the adjustment to."; "Please pick an
+adjustment type.", "Please pick a provider.", "Please pick a clinic.", "Please enter a valid date.", "Adjustments cannot be made for future dates", "Please enter a valid
+amount."; ortho case refusal; negative remaining: a question or "N procedure(s) cannot have their adjustments updated due to negative remaining values. Please fix to save". N
+rows, their `tsitranslog`, **one** log line "Adjustment(s) created from Add Multiple Adjustments window: <C>,<C>". List of 1 to 500, checked whole, refused whole; one multi-row
+`INSERT`.
+
+### 4.12 Adjustment made with a broken appointment
+
+`breakAppointment` answers what the window must ask (M-D); the adjustment is `createAdjustment`.
+
+### 4.13 Add Sales Tax (`MM/ControlAccount.cs:1973`) → `createSalesTaxAdjustments`
+
+"Please select at least one procedure."; "One or more of the selected procedures cannot be adjusted because it is attached to an ortho case. Please deselect these items and try
+again.". `{ProcNums}`; the rules of M-B's sales tax step (once per procedure). It asks for no permission now: `AccountModule`, so that nobody who can do it today is refused.
+
+### 4.14 Billing/Finance Charges and Late Charges → `runFinanceCharges`, `undoFinanceCharges`, `runLateCharges`, `undoLateCharges`
+
+Bulk runs that staff start: jobs of the billing lane, never beside a statement run or a recurring run (the lane's rule), with progress and Stop as the Billing window has.
+Requests: the window's settings; `PreviewOnly` for the count. Each family: adjustment, `tsitranslog`, statement products, log; a run stopped keeps what it made **and its last
+run date**, so Undo finds it (today the date is stored only for a complete run). The rules of 3.16, 3.19, 11. *Stop:* the run goes on at the next family; the run's record names
+the families done.
+
+### 4.15 Static and insurance payment plan (`F/FormPayPlan.cs:1171`, `SaveData` 1215) → `saveStaticPayPlan`
+
+`PayPlanEdit`; new: also the question for a guarantor in collections (ControlAccount 4863: "Creating a payment plan for this guarantor would cause the account to be suspended
+..."), after which the program asks the API to suspend the account (`updateTransworldAccountStatus`, served). Checks: "An amortization schedule must be created first."; "A
+provider must be selected first."; "Payment plan date cannot be set for the future."; "An insurance plan must be selected."; "All treatment credits (excluding adjustments) must
+have a procedure."; "Not allowed to change the guarantor because payments are attached."; "Not allowed to change the guarantor without first clearing the amortization
+schedule."; questions "Tx Completed Amt and Total Amount do not match, continue?", "Total Tx Amt and Total Amount do not match, continue?", "Change term Total Amount to match
+Total Tx Amount?"; lock. Schedule: "Please enter an amount first."; "Please enter a term or payment amount first."; "Payment cannot be 0."; "Please choose either Number of
+Payments or Payment Amt."; "Term cannot be less than 1."; "Down payment must be less than or equal to total amount."; "Replace existing amortization schedule?"; "This payment
+plan will never be paid off. ...". Recalculate: "Insurance payment plans can't be recalculated."; "The payment plan has been completely paid and can't be recalculated.".
+
+**Writes today:** the pre-made row; adjustments of the plan (`Adjustments.Insert`, `tsitranslog`, log "Adjustment created from payment plan for <ref>, <C>"), again at every
+print (bug 11); signal; "This payment plan has been deleted by another user."; plan; log lines (3.5); sheet change log; charges with the plan's provider and clinic; `Sync`;
+charge log lines. **`saveStaticPayPlan`** `{PayPlanNum or none, the plan's fields, Charges (whole list, key required), Adjustments (new ones only)}`: check; new: plan first;
+charges; adjustments; plan; log. *Stop:* a plan whose charges are the old ones; the same request ends it. **No pre-made row:** production, templates and Sign & Print save first
+and get the number. The ortho case window does the same (M-B's `saveOrthoCase` takes `PayPlanNum`).
+
+### 4.16 Dynamic payment plan (`F/FormPayPlanDynamic.cs:1494`, `PPE` 2057) → `saveDynamicPayPlan`
+
+Load: `issueDynamicPayPlanCharges` and `listProjectedPayPlanCharges` (served). Terms (`PPE` 1988, each line that applies): "Please enter a payment amount."; "Please enter a term
+or payment amount first."; "Payment plan date cannot be set for the future."; "Payment cannot be 0."; "Please choose either Number of Payments or Payment Amt."; "Term cannot be
+less than 1."; "Down payment must be less than or equal to total amount."; "Payment plans with APR must be locked. Remove the APR or check the Locked box."
+(`PayPlanRequireLockForAPR`); the global lock's words. "The payment plan terms have been changed. You should use the Create Schedule button before saving. Continue anyway?";
+`PayPlanUnlock` to unlock: "Not authorized to unlock payment plans."; "Not allowed to change the guarantor when charges have been created."
+
+**Order today:** new: down payment charges; the charges due until today; then `AmountOverride` on every link when locking; plan; links `Sync`; completed amount's log; unlock's
+log; the plan's log lines. **`saveDynamicPayPlan`** `{PayPlanNum or none, terms, Links (whole, key required), IsLocked, TemplateNum}`: check; new: plan, then links, down payment
+charges, charges due; existing: links, then plan. The charges are the API's own calculation, as its job's. *Stop:* a new plan without its first charges: the nightly run issues
+those due; the down payment only the same request (the job must also issue a missing down payment).
+
+### 4.17 A dynamic plan's production and charges
+
+| Window step | Today | Operation |
+|---|---|---|
+| Remove production (`PPE` 2218) | "The selected item will be permanently deleted from the Payment Plan.\r\n..."; charges and links deleted at once; "Some production was not able to be removed due to having patient payments attached. Remove those first."; no log (bug 13) | `removePayPlanProduction` `{PayPlanLinkNums}`: only this plan's charges of each item without splits; `PayPlanChargeEdit` log |
+| Issue the next charge early (1096) | "No more charges can be created."; log | `createPayPlanCharge` with `Next` true: the API's projected charge, one per call |
+| Edit a charge (303, 997; account 1193; FormPayPlanChargeSelection) | "The selected charge hasn't been posted yet. Only posted charges can be edited."; "Charges with payments attached cannot be edited."; "Down payment charges cannot be altered. To make changes to the down payment, the current payment plan will need to be deleted and a new payment plan created in its place."; "Principal cannot be greater than the remaining production value of $<x>."; "The phrase 'Down Payment' cannot be used in the notes."; "Payment plan adjustments cannot have negative principal." | `updatePayPlanCharge`; `PayPlanChargeDateEdit` only for the date and an APR |
+| Delete charges (241, 294; account 1224) | "Cannot delete[ down payment charges, or] charges with payments attached." | `deletePayPlanCharges` `{PayPlanChargeNums}`, those that can't be named in the answer |
+| Zero out a date (FormPayPlanChargeSelection 99) | "You are about to zero out all charges for this charge date. Do you still want to continue?" | `updatePayPlanCharge` for each is N calls: `zeroPayPlanCharges` `{PayPlanNum, ChargeDate}` |
+| Overcharged plans report (`OpenPmsDental/Forms Reports/FormRpDPPOvercharged.cs:296`) | negative charges "Offsetting overcharge.", `IsOffset`; **no log** (bug 22) | `offsetOverchargedPayPlans` `{list of plan, link}`: the amount worked out again by the API |
+
+### 4.18 Delete a payment plan (`DI/PayPlans.cs:605`) → `deletePayPlan`
+
+`PayPlanEdit`. "You cannot delete a payment plan with patient payments attached.  Unattach the payments first."; "... insurance payments attached ...". Question "Delete payment
+plan? All debits and credits will also be deleted, and all recurring charges associated to the payment plan will stop and their settings will be cleared." Order: prepayments
+taken off (log), claim procedures (`detachClaimProcsFromPayPlan`, the service's own code), charges, links, `orthoplanlink`, cards' recurring settings, then the plan last (today
+before `orthoplanlink`); log "Payment Plan deleted.".
+
+### 4.19 Closing → `closePayPlan`, `closePaidPayPlans`
+
+- **Static** (854): "Interest will be removed from future charges and they will be made due immediately. Would you like to continue?", with "Credits for treatment planned
+  procedures will be removed and total principal may be reduced." when there are any. `CalculatePatPayPlanCloseoutCharge` 523: charges after today go, one closing charge of what
+  is left.
+- **Insurance**: "Closing out an insurance payment plan will change the Tx Completed Amt to match the amount insurance actually paid.  Do you want to continue?"
+- **Dynamic** (`PPE` 2150): closing charges worked out; prepayments applied by a transfer; plan, links; closing charges inserted; charges after today dated today; the card's
+  recurring settings cleared.
+- `closePayPlan` `{TermsETag}` does the three by the plan's kind, after a save with the window's changes. Order: closing charges, transfer (the splits then name their charges,
+  which today they don't), dates, plan. *Stop:* charges without `IsClosed`; the same request finishes.
+- The tool **Close Payment Plans** (`Setup`): `closePaidPayPlans`: "There were no plans to close.", "Success.  N plan(s) closed."; per plan `PayPlanEdit` "Patient Payment Plan
+  closed using Close Payment Plan tool.".
+
+### 4.20 Signature (`F/FormSheetFillEdit.cs:2596`) → `signPayPlan`
+
+The sheet's window saves the signature on the plan and files the PDF in the images category marked A, else the first (M-H). The key today: MD5 over APR, number of payments,
+payment amount, frequency, the patient's and the guarantor's names (`DI/PayPlans.cs:656, 871-890`), so a renamed patient makes the signature invalid. Decided (owner,
+2026-12-22): the API seals; the present key and format are kept for older ones. `signPayPlan` `{Signature (points), IsTopaz, DocNum}` or clearing; the terms sealed are the
+stored ones, so Sign & Print saves first; `mobileappdevice` signing has no caller.
+
+### 4.21 Templates → `createPayPlanTemplate`, `updatePayPlanTemplate`; 4.22 Installment plan → three generic operations
+
+Checks: 3.7 and 3.9. "One per family" becomes the API's check (409 `duplicate`), as specified.
+
+### 4.23 Saved cards → `createCreditCard`, `updateCreditCard`, `deleteCreditCard`, `moveCreditCard`, `setCreditCardOrder`, `setDefaultCardProcedures`
+
+- **Edit** (`F/FormCreditCardEdit.cs:179-425, 691`): "Invalid Card Number."; "Expiration format invalid."; "Please enter a Date Start first."; "You need a positive charge amount
+  for recurring charges."; "You need a start date for recurring charges."; "You must select at least one date for recurring charges when Fixed day(s) of month is checked.";
+  "Start date is invalid. Must be today or later."; question "The recurring charge start date is after the stop date.  Continue?". The processor's alias is changed first, by the
+  program, then the row. PayConnect and PaySimple tokens are dropped when the expiry (or ZIP) changes.
+- **Delete** (519): the processor's alias first ("Are you sure you want to delete this credit card?"), unless another row has the same token. A refusal must keep the row;
+  X-Charge's doesn't (bug 14).
+- **Move** (483): refused with recurring charges: "Cannot move a credit card with active recurring charges. Please clear recurring charges before moving the card to another
+  patient."
+- **Order**: `setCreditCardOrder` `{PatNum, CreditCardNums}` whole. Filling the grid no longer writes.
+- `updateCreditCard` sends only what the window changed, never a token it read; the token is set only by a card attempt or `createCreditCard`. `UnitLock` `card.<n>`, so a
+  running recurring charge isn't changed under it. The answer: masked number, expiry, source, and whether a token exists. **The token itself goes only to a program that is about
+  to charge:** `startCardTransaction` answers it for the chosen card.
+
+### 4.24 Repeating charge (`F/FormRepeatChargeEdit.cs:378`; Add Manual 226; Edit Multi) → `saveRepeatCharge`, `deleteRepeatCharge`, `addRepeatChargeNow`, `updateRepeatChargeAmounts`
+
+"Procedure codes that require tooth numbers are not allowed."; "Creates Claim cannot be checked while Charge Amout is less than zero." (sic); "Start date cannot be left blank.";
+"Start date cannot be more than three days in the past.  You should enter previous charges manually in the account."; question "The start date is after the stop
+date.  Continue?"; "Patient has been deleted by another user.". Writes today: the patient's `BillingCycleDay` (`updatePatient`, already routed or refused by itself), then the
+charge, its log; **before the save** the code may go on a card ("There is one active credit card on this patient's account. ..."). One save:
+`{RepeatCharge, BillingCycleDay, AddToCreditCardNum}`: card, patient, charge, log. The rows for texting, eRx and mass e-mail in the window need the distributor's key: not a
+practice's.
+**Add Manual:** `ProcComplCreate`; "Please click 'OK' to save the repeat charge before adding a manual charge."; a completed procedure, unearned money used (`AllocateUnearned`
+616), recalls: the API's run has the code for one charge. **Edit Multi** (a maintenance tool): code, old and new amount, super family, start date; a commlog and a log line per
+charge; the list as a file, by the program from the answer.
+
+### 4.25 Deposit (`F/FormDepositEdit.cs:583`) → `saveDeposit`, `deleteDeposit`
+
+"Please fix data entry errors first."; `DepositSlips` at the date; "Please select at least one payment for this deposit first."; questions "No more than 18 items will fit on a
+QuickBooks deposit slip. Continue anyway?", "No more than 32 items will fit on a deposit slip. Continue anyway?"; "N patient payments are already attached to another deposit.",
+"N insurance payments ...". **Today:** QuickBooks first; `deposit`; each `payment` whole row; each claim payment (`updateClaimPayment`); the deselected detached; a new, linked
+one: `transaction` and two `journalentry` rows; log. A refusal on the way makes a second deposit at the next Save (bug 16).
+**`saveDeposit`** `{DepositNum or none, fields, PayNums, ClaimPaymentNums (new ones only; key required), AccountNum}`: every payment checked for another deposit first;
+`deposit`; `UPDATE payment SET DepositNum` with the condition that it is still 0; `claimpayment` likewise; accounting; log. *Stop:* a deposit with some of its payments; the same
+request attaches the rest. QuickBooks stays the program's and comes **after** the save (`IsSentToQuickBooksOnline` by a second call): today a deposit can be in QuickBooks and
+not in Open PMS. Its question on failure stays: "keep the deposit?". Delete: "Delete?"; "Not allowed to delete.  This deposit is already attached to an accounting transaction.
+..."; "... has been reconciled. ..."; payments and claim payments detached, then the row, then an unlocked accounting entry. The automatic deposit with an insurance payment
+stays in the claims area's `createClaimPayment` and calls the same code.
+
+### 4.26 Terminals → `savePayTerminal`, `deletePayTerminal`; 4.27 X-Charge report → `importXChargeTransactions`
+
+Terminals: `Setup`; cache: read by query, no signal. The import: `Accounting`; the program reads the file, the API takes at most 5,000 rows, a bad row refuses the file with its
+line number (today an exception ends half-way).
+
+### 4.28 Delete Pending recurring charge → `deletePendingRecurringCharge`
+
+Only `NotYetCharged` rows without an attempt of the API's; under the card's lock, so "Another user or service may be processing this card right now" is no longer possible.
+
+## 5. Operations needed
+
+### 5.1 Permissions that do not fit
+
+| Specification | The program | Do |
+|---|---|---|
+| `payplancharges` create, update, delete: `PayPlanChargeEdit` | a log type; not in the security tree (`OpenPmsDental/User Controls/UserControlSecurityTree.cs:420-424` has `PayPlanEdit`, `PayPlanUnlock`, `PayPlanChargeDateEdit`) | `PayPlanEdit`; from the Account module's menu `AccountModule`, as today |
+| `payplancharges` update: also `PayPlanChargeDateEdit` | only when the date changes and the plan has an APR | the same |
+| `repeatcharges`: `RepeatChargeCreate`, `...Update`, `...Delete` | log types only | `AccountModule` (question 4) |
+| `updatePayment`: amount and date can't change | they can, with `PaymentEdit` and the accounting checks | as the program |
+| `refundPayment`: refused for plan splits and negative splits | the same | keep |
+| `createAdjustment`: "sign must match the type"; future refused | the window sets the sign; future with `FutureTransDatesAllowed` | as the program; `AdjustmentTypeDeny` and `AdjustmentEditZero` missing |
+| `createPayment`: `ProcNums`, `IsPrepayment`, no `Splits` | the window always sends splits | `savePayment` for the program; `createPayment` stays for callers without a window |
+| `deposits`: `Amount` read-only, no payments in the request | the deposit is made with its payments | `saveDeposit` |
+| `payplantemplates` delete `Setup` | hidden only | not needed |
+| Excluded: `CreditCard`, `RecurringCharge`, `PayTerminal`, `TsiTransLog`, `XWebResponse`, `XChargeTransaction`, `PayConnectResponseWeb` (`_excluded-*.yaml`) | the program writes six of them | card, terminal and import operations as below; tokens still never in an answer but one (4.23) |
+
+### 5.2 The list
+
+S = served; N = specified, not served; X = missing (or the specified one is not enough: said).
+
+| Operation | State | Section |
+|---|---|---|
+| `getPayment`, `listPayments`, `getPaySplit`, `listPaySplits`, `getAdjustment`, `listAdjustments`, `listProjectedPayPlanCharges` | S | reads |
+| `issueDynamicPayPlanCharges`, `runRepeatingCharges`, `listDueRecurringCharges`, `runRecurringCharges`, `resolveRecurringChargeInDoubt`, `runFamilyBalancer`, `getBillingChargeRun` | S | jobs |
+| `transferClaimsPayAsTotal`, `transferInsuranceOverpayments`, `detachClaimProcsFromPayPlan`, `updateClaimPayment` | S | claims |
+| `updateAccountAging`, `setStatementProdsLateCharge`, `clearStatementProdsLateCharge`, `updateTransworldAccountStatus`, `sendTransworldPlacements`, `openCareCreditPage`, `pullbackCareCreditResponse`, `clearCareCreditResponsePayment`, `checkPaySimpleAchPayment`, `setPaySimpleCustomer`, `deletePaySimpleCustomer` | S (`openCareCreditPage` + `Payment`) | 4.2 |
+| `savePayment` | X | 4.1, 4.6 |
+| `startCardTransaction`, `sendCardTransaction`, `recordCardTransactionResult`, `settleCardTransaction`, `listCardTransactions`, `getCardTransaction` | X (6) | 4.2, 4.8 |
+| `deletePayment` | N | 4.3 |
+| `refundPayment` | N, + splits, adjustments | 4.4 |
+| `createIncomeTransfer` | X | 4.5 |
+| `createAdjustment`, `updateAdjustment`, `deleteAdjustment` | N (3), + 4.10's checks | 4.10 |
+| `createAdjustments`, `createSalesTaxAdjustments` | X (2) | 4.11, 4.13 |
+| `runFinanceCharges`, `undoFinanceCharges`, `runLateCharges`, `undoLateCharges` | X (4) | 4.14 |
+| `saveStaticPayPlan`, `saveDynamicPayPlan` | X (2); `createPayPlan`, `updatePayPlan` stay for others | 4.15, 4.16 |
+| `removePayPlanProduction`, `deletePayPlanCharges`, `zeroPayPlanCharges`, `offsetOverchargedPayPlans` | X (4) | 4.17 |
+| `createPayPlanCharge`, `updatePayPlanCharge` | N (2), + `Next` | 4.17 |
+| `deletePayPlan`, `closePayPlan` | N (2) | 4.18, 4.19 |
+| `closePaidPayPlans`, `signPayPlan` | X (2) | 4.19, 4.20 |
+| `createPayPlanTemplate`, `updatePayPlanTemplate` | N (2) | 4.21 |
+| `createInstallmentPlan`, `updateInstallmentPlan`, `deleteInstallmentPlan` | N (3) | 4.22 |
+| `createCreditCard`, `updateCreditCard`, `deleteCreditCard`, `moveCreditCard`, `setCreditCardOrder`, `setDefaultCardProcedures` | X (6) | 4.23 |
+| `saveRepeatCharge`, `addRepeatChargeNow`, `updateRepeatChargeAmounts` | X (3); `createRepeatCharge`, `updateRepeatCharge` stay for others | 4.24 |
+| `deleteRepeatCharge` | N | 4.24 |
+| `saveDeposit` | X; `createDeposit`, `updateDeposit` not needed | 4.25 |
+| `deleteDeposit` | N | 4.25 |
+| `savePayTerminal`, `deletePayTerminal`, `importXChargeTransactions`, `deletePendingRecurringCharge` | X (4) | 4.26 to 4.28 |
+| the 16 maintenance checks | X, one operation with the check's name | 3.17 |
+
+Not needed by the program: `reallocatePayment`, `updatePaySplit`, `createPayPlanLink`, `updatePayPlanLink`, `deletePayPlanLink`, `deletePayPlanCharge`, `deletePayPlanTemplate`.
+
+Events: `payment.created`, `.updated`, `.deleted`, `.refunded`, `adjustment.*`, `payplan.*`, `deposit.*`, `creditcard.*` (numbers only), `cardtransaction.in_doubt`. Alert:
+`card_transaction_in_doubt.<number>`, in the Alerts menu, opening the settle window.
+
+## 6. Generic or by hand
+
+| Table | Permission (create / update / delete) | Required | In-use check | Log | Signal |
+|---|---|---|---|---|---|
+| `installmentplan` | `[]` with `AccountModule` | `PatNum` (a guarantor), dates, `MonthlyPayment`, `APR`; one per family (hook) | none | none | none |
+| `payplantemplate` | `Setup`, or `PayPlanEdit` from a plan / the same / - | `PayPlanTemplateName`; amount or number, not both (hook) | - | none | none |
+| `payterminal` | `Setup` | `TerminalID` | none | none (add `Setup` line) | none |
+
+By hand: every other table; each is written only inside the saves of section 4. `payplancharge`, `paysplit`, `payplanlink`, `recurringcharge`, `tsitranslog` and `xwebresponse`
+have no write operation of their own row by row, except the plan charge ones of 4.17.
+
+## 7. Program side
+
+### 7.1 Routing
+
+- **Area:** `ApiArea.Ledger`, outside `ApiRouting.AreasInThisBuild` until every operation of 5.2 the program calls is served. `CardTransactions` is part of it: no payment window
+  is routed without it.
+- **In the business classes:** `InstallmentPlans`, `PayPlanTemplates`, `PayTerminals` (generic rows). `Adjustments`, `Payments`, `PaySplits`, `PayPlans`, `PayPlanCharges`,
+  `PayPlanLinks`, `Deposits`, `CreditCards`, `RepeatCharges`: their row writers call a `CheckDirect` guard (as `ProceduresArea.CheckDirect`), so a forgotten caller shows in a
+  test; the windows call a client of their own, `B/Api/Ledger/LedgerClient.cs`.
+- **The program's own transfers** in the business layer (`PE` 2375, 3448, 3851, `PPE` 1357, 1366, 1600, `BrokenApptPrepayments`, `ClaimProcs` 324) each belong to a save that is
+  one operation by then; the class methods stay for tests of the calculation.
+
+### 7.2 Windows
+
+| Window | Change |
+|---|---|
+| `F/FormPayment.cs` (4,700 lines, `.GlobalPaymentsV2.cs`) | opened with no row; `SavePaymentToDb` becomes checks + one call; the seven processors go through one path: start, send, charge, record; Cancel after a charge: a void attempt; Prepay, Auto Split unchanged |
+| `F/FormPayConnect2.cs`, `F/FormPaySimple.cs`, `F/FormGlobalPaymentsV2.cs`, `L/EdgeExpressL.cs`, the X-Charge part | take the attempt's reference instead of making one; give back a result, no `creditcard` write |
+| new: `F/FormCardTransactionsInDoubt.cs`, from the alert and beside CC Recurring Charges' in-doubt list (one window for both) | list, look up, settle; needs its own design and gallery |
+| `F/FormPaySplitEdit.cs` | returns the split; writes no log |
+| `F/FormClaimPayEdit.cs` | card buttons through the same path |
+| `F/FormAdjust.cs`, `F/FormAdjMulti.cs`, `F/FormFinanceCharges.cs`, `F/FormLateCharges.cs`, `F/FormIncomeTransferManage.cs`, `F/FormDepositEdit.cs` | section 4 |
+| `F/FormPayPlan.cs`, `F/FormPayPlanDynamic.cs`, `F/FormPayPlanChargeSelection.cs`, `F/FormOrthoCase.cs` | no row before; Print of an unsaved plan writes nothing |
+| `MM/ControlAccount.cs` | seven places: new payment, refund, plan charge menus, new plan, sales tax, installment, collections lines |
+| `F/FormCreditCardEdit.cs`, `F/FormCreditCardManage.cs`, `F/FormRepeatChargeEdit.cs`, `F/FormXWebTransactions.cs`, `F/FormRecurringChargesHistory.cs`, `F/FormXChargeReconcile.cs` | one call each |
+| Edit Payment and Edit Claim side by side, a payment window beside the program (`BesideProgramWindows.ShowPayment`) | the ETag makes the second save of the same payment a 412: "changed meanwhile", the window reloads and keeps what was typed |
+
+### 7.3 Raw SQL outside the classes
+
+`DI/Procedures.cs:2224`, `DI/Statements.cs:520, 522` (statements area), `DI/InsPlans.cs:1475`, `DI/InsSubs.cs:428`, `DI/SheetDefs.cs:304, 305`,
+`B/Db Multi Table/PaySplitPayPlanAttach.cs:295`, `DI/DatabaseMaintenances.cs` (7370, 7379, 7418, 7490, 7540, 7595, 7712, 7749, 7791, 11969, 4954, 5002, 6059),
+`DI/Payments.cs:632` (`recurringcharge`), the merges (`mergePatients`, `mergeProviders`: served).
+
+### 7.4 Caches, signals, timers
+
+No cache holds these tables but the definitions and preferences. The one signal is `BillingList`. Reads that write and must stop: FormCreditCardManage's grid (3.10), the dynamic
+plan's Print (bug 12). Timers: none in the program; the reconcile job of Global Payments V1 is the service's already (`crates/api/src/workflow/edgeexpress_reconcile.rs`), so
+`EdgeExpress.ReconcilePending` 1305 has no work left at a practice.
+
+## 8. Ties to other areas
+
+| Save | Other area | Until it has moved |
+|---|---|---|
+| Payment, deposit with an account | `transaction`, `journalentry`, `reconcile` (**M-L**, the same wave) | the API writes the two entries itself inside `savePayment`, `deletePayment`, `saveDeposit`, `deleteDeposit`; the accounting windows keep theirs. Each insert is its own row. The locks (`AccountingLockDate`, reconciled, 48 hours) are checked by the API from the start |
+| Completing, reopening, deleting a procedure | M-B | writes these tables inside its own operations, through the same service functions (`procsteps.rs`); the provider change of splits and adjustments is `saveProcedureEdit`'s |
+| Breaking an appointment | M-D | prepayment transfers in `breakAppointment` (`apptbreak.rs`); the adjustment window is 4.12 |
+| Payment plan of an ortho case | M-B | `saveOrthoCase` gets the plan's number after `saveDynamicPayPlan` |
+| Signature, PDF of a plan | M-H | the program files the PDF by the images area's operation, then `signPayPlan` with its `DocNum` |
+| Insurance plan or subscriber merged | M-F | those operations write `payplan` in the service |
+| `patient.BillingCycleDay` | M-C | written by `saveRepeatCharge`, only that column |
+| `patientlink` of PaySimple customers | M-C | `setPaySimpleCustomer`, served; moves with this area's card code |
+| Commlog of Edit Multi | M-I | the operation writes it |
+| Merged or changed statement items | statements | served |
+
+## 9. Bugs found
+
+All read in the code; none tried on a running program. **P** = in a window or a calculation: fixed in the program. **A** = only in saving code the API replaces: fixed there,
+with a test. 7, 11, 13, 16 and 17 sit in saving code but lose money or data: by the owner's rule of 2026-12-22 (what loses money is fixed now) they are fixed in the program too.
+
+Money and card charges:
+1. **P** `F/FormPayment.cs:3823`: after a PayConnect charge the window saves `_paymentOld`, not `_payment`: note, source, completed mark and receipt are not stored. A stop
+   before Save leaves a payment of 0 with no trace of a charged card. *Rule:* save the changed row, as PaySimple's branch (3970) does.
+2. **P** `F/FormPayment.cs:3686-3694`: the charge has a reference number, but reading its status fails: the payment counts as declined and Save stores 0. The same after a lost
+   answer (3670-3680). *Rule:* "not known" is not "declined": keep the amount, ask to check, don't allow a second charge without it.
+3. **P** `F/FormPaySimple.cs:564-567`: a PaySimple charge whose result is unknown leaves only a message box: no log line, unlike PayConnect and Global Payments. *Rule:*
+   `CreditCardTerminal` line with the order number.
+4. **P/A** `F/FormPayment.cs:2549-2553`, 4183-4188 with 4548-4555: a charge without an answer (Global Payments V1's terminal, X-Charge), then Cancel: the new payment is deleted,
+   and only a log line without amount or number is left. Fixed by the attempt (4.2); until then the log line gets amount, processor and terminal.
+5. **P** `F/FormPayment.cs:485-488` with 4548-4555: CareCredit's result could not be read; closing the new payment deletes the payment the page was opened for, though the
+   purchase may be complete. *Rule:* don't delete a payment that has a CareCredit row still open.
+6. **P** `F/FormPayment.cs:4642-4677`: the transaction to void is read from the note's text, which staff can edit. *Rule:* `ExternalId` first, stored for every processor.
+7. **A** `DI/Payments.cs:505, 461`: a void or an X-Web return is a copy with the original's `DepositNum`, which `PaymentCrud.Insert` writes: the negative payment joins a deposit
+   that is already made, and the deposit's payments no longer add up to it. *Rule:* `DepositNum` 0. The splits aren't cut either when the voided amount differs (523-530).
+8. **P** `F/FormPayment.cs:2353-2366`: "The amount will be changed to reflect the approved amount charged." on a void at closing: the amount is set after the insert and never
+   saved; only the log line has it, without its minus sign.
+9. **A** `DI/Payments.cs:1008, 1016`, `DI/PaySplits.cs:526`: patients' names stored in the security log. *Rule:* the reference, as elsewhere in the same window.
+10. **A** `DI/CreditCards.cs:167, 194, 212`, `B/WebTypes/Shared/XWeb/XWebs.cs:601`: card tokens in clear in the audit trail and, as JSON of the whole card, in
+    `xwebresponse.PayNote`. *Rule:* "token changed", never the value.
+11. **A** `F/FormPayPlan.cs:1250-1254`: the plan's new adjustments are inserted at every save of the open window and the list is never emptied: Print, then OK, adjusts the
+    account twice. They are also inserted before the check that the plan still exists.
+12. **P** `F/FormPayPlanDynamic.cs:1253` (`PPE` 2131-2145): printing a plan with "await completion" that was never saved inserts its down payment charges; a down payment changed
+    afterwards never reaches them. *Rule:* a print calculates only.
+13. **A** `B/Db Multi Table/PayPlanEdit.cs:2226-2244`: removing several items: for each item without payments the charges of **all** the chosen items are deleted, also those
+    with payments, and also charges of the same procedure on another plan; no log line.
+14. **P** `F/FormCreditCardEdit.cs:570-578, 646-648`: X-Charge refuses to delete a card: "There was a problem deleting this card within X-Charge.  Please try again.", and the
+    card is deleted in Open PMS all the same (the method returns nothing).
+15. **P** `PE` 4261 with `F/FormLateCharges.cs:241`: a late charge looks an adjustment up by the adjustment's **procedure** number: an adjustment on a statement is never counted
+    (or, by chance, another one is). And 4268-4275: an entry is removed while counting on, so of a plan charge's interest and principal only the first is counted. *Rule:*
+    compare `AdjNum`; go backwards.
+16. **A** `F/FormDepositEdit.cs:673-680`: an insurance payment refused half-way: the deposit is already stored, but the window doesn't know; the next Save makes a second deposit
+    with a new number, and the first stays with some or none of the payments.
+17. **A** `F/FormDepositEdit.cs:658-661`: every chosen payment's whole row is written as read when the window opened: another person's change since then is undone; a payment
+    with a future date throws an error nobody catches.
+
+Smaller:
+18. **A** `F/FormAdjust.cs:88, 487`: Delete checks the splits read at load: a split added meanwhile loses its adjustment without a word. The question at 496 can't be reached.
+19. **P** `PPE` 2515: `!A || !B` where `!A && !B` is meant: a down payment counts as one of the payments when a plan is recalculated, so the rest is spread over one payment too
+    few. *Example:* 10 payments and a down payment made: 9 are left, not 10.
+20. **A** `F/FormPayment.cs:2997-2999`: an existing payment changed to an income transfer without splits is deleted without a question or a log line.
+21. **A** `F/FormPayment.cs:3020`: the plan's rebalance (a transfer payment and charges) is written before the payment itself; what stops the save after it leaves them. The API
+    does it last.
+22. **P** `OpenPmsDental/Forms Reports/FormRpDPPOvercharged.cs:296`: charges are offset without a log line; and `F/FormPayment.cs:2340, 3803, 3945`: the void of a stored payment
+    writes none (Global Payments V2's does).
+23. **P** `DI/Adjustments.cs:483-486`: a late charge's Transworld line is written before the adjustment has its number: it carries number 0, and from the second one on its
+    amount is reduced by all earlier lines with 0 (`DI/TsiTransLogs.cs:120`).
+24. **A** `DI/Adjustments.cs:539-560`: adjustments deleted with their procedure's completion leave `paysplit.AdjNum` pointing at them; `Delete` clears it. (The procedure's own
+    splits stop it first in the usual case.)
+25. **P** `PPE` 764-777: increased interest isn't rounded: fractions of a cent in `payplancharge.Interest`. *Rule:* two decimals, as 586.
+26. **P** `PPE` 1003-1008, 1049-1056: production and links are paired by position; a link to a procedure that is gone is left out of one list only, so the plan charges or waits
+    by the wrong procedure's status.
+27. **P** `DI/CreditCards.cs:783`: the format "MMYYYYY" has no year in it: cards with the same last four digits and month count as one card.
+28. **P** `F/FormAdjust.cs:328`: saving an adjustment of 0 without `AdjustmentEditZero` shows "Not authorized", then goes on and saves when `AdjustmentCreate` allows it.
+29. **P** `F/FormCreditCardManage.cs:397-399`: "Credit Card Added" is logged twice for an X-Charge card.
+
+Looked at and not a bug: a fifth weekday treated as the fourth; quarterly charges (2.1); the spelling "Amout" (a message, for the texts' own pass).
+
+## 10. Questions for the owner
+
+1. **The date of a void.** A card payment voided on a later day gets a negative payment with the **original's** date for X-Charge, Global Payments, PayConnect and PaySimple, and
+   today's for X-Web. The original's date changes a month that may be closed and skips the lock date. *Recommendation:* today, for all.
+2. **An approved card is recorded at once,** as soon as the processor answers, and not when staff press OK; Cancel then voids it as an entry of its own. CareCredit payments
+   appear when CareCredit says they are complete, not before. *Recommendation:* yes: it is what closes the gap in 4.2.
+3. **Declined cards.** Today a declined card saved with OK leaves a payment of 0 on the account. *Recommendation:* keep the attempt in the list of card transactions, not a
+   payment on the account.
+4. **Who may do it.** Saved cards (delete, move, recurring settings), repeating charges, installment plans and Delete Pending ask for no permission today. *Recommendation:*
+   leave them open to whoever has the Account module, and log all of them; Delete Pending needs Payment Create.
+5. **Who settles a card transaction in doubt.** *Recommendation:* Payment Create, as for the payment itself.
+
+Open already in [owner-questions.md](../decisions/owner-questions.md) and not asked again: B-PAY 3 and 4 (which plans a split may join), B-ACCT 5 (sales tax), M2-ADJ 1, 2 and 4
+(percentages). The API copies today's behaviour in each.
+
+## 11. Tests to keep or add
+
+- **Keep:** the program's allocation, transfer, plan, deposit and card tests: `tests/M2PAYWTests` (income transfer, limits), `tests/BPAYTests` (splits and plans),
+  `tests/PayPlanTests`, `tests/M2ADJTests`, `tests/ODOPTSTests`, `tests/P262BillingTests`, `tests/VendorDirectTests` (each processor's lost answer), and Open Dental's own
+  payment, plan and adjustment tests. The calculation stays in the program; the tests of row writers get a twin in the service before the program's go.
+- **The same data for both engines:** a file of accounts (procedures, estimates, adjustments, splits, plans; clinics on and off; the three settings of 3.19) with the splits each
+  engine must give, to the cent, run by the program's test and the service's. The seven examples of 3.19 are its first cases.
+- **Card attempts,** for each processor with a fake one: approved, declined, no answer, an answer that can't be read, the program ended before sending, after sending, after the
+  answer; the same result twice; a result after `NotCharged`; a void and a refund of each; less approved than asked; an insurer's card. After every one: how many payments, how
+  many charges at the fake processor, what staff see.
+- **Every operation stopped after each of its writes** and sent again with the same key: the same rows as without the stop, nothing twice.
+- **Refusals:** each message of section 4 word for word; lock date, days, administrators, plans outside the lock; two dates of a changed payment.
+- **Concurrency:** Save against a recurring charge of the same card, against the nightly plan charges, two windows on one payment, two deposits taking the same payment.
+- **Lists:** `Splits`, `Charges`, `Links`, `PayNums` missing or null refused; empty only where section 4 allows it.
+- **Bugs:** one test for each number of section 9 that fails without its fix.
+- **No names or tokens** in the log, events, alerts' stored text and the attempt's answer.
