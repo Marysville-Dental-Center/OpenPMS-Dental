@@ -775,6 +775,7 @@ createCarrier
 createDiscountPlan
 createDiscountPlanSub
 createFee
+logFeeWindowOpened
 createInsPlan
 createInsSub
 createPatPlan
