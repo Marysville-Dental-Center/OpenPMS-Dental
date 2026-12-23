@@ -1601,6 +1601,12 @@ namespace OpenPmsDentalBusiness {
 			return;
 		}
 
+		///<summary>Every tooth of a procedure's range, for Edit Procedure's line in the security log (FormProcEditUpdate); "" for a procedure without one.</summary>
+		public static string GetTeethForLog(Procedure procedure) {
+			Meth.NoCheckMiddleTierRole();
+			return string.IsNullOrWhiteSpace(procedure.ToothRange) ? "" : string.Join(",",procedure.ToothRange.Split(',').Select(x => Tooth.Display(x)));
+		}
+
 		///<summary>Edit Claim's place of service, on those of the claim's procedures that have another. Routed, it is one call, which may be refused (Api.ApiException):
 		///then they stay as they are.</summary>
 		public static void UpdatePlaceServiceOfClaim(List<Procedure> listProcedures,PlaceOfService placeOfService) {

@@ -30,11 +30,6 @@ namespace OpenPmsDental {
 			listBoxMain.Items.Clear();
 			_listMountDefs=MountDefs.GetDeepCopy();
 			for(int i=0;i<_listMountDefs.Count;i++){
-				if(_listMountDefs[i].ItemOrder!=i && !SetupListsApi.IsOn()){//through the API nothing is saved while the list is only read
-					_listMountDefs[i].ItemOrder=i;
-					MountDefs.Update(_listMountDefs[i]);
-					_isChanged=true;
-				}
 				listBoxMain.Items.Add(_listMountDefs[i].Description);
 			}
 		}
@@ -45,9 +40,7 @@ namespace OpenPmsDental {
 			mountDef.Description="Mount";
 			mountDef.Width=600;
 			mountDef.Height=400;
-			if(_listMountDefs.Count>0){
-				mountDef.ItemOrder=_listMountDefs.Count;
-			}
+			mountDef.ItemOrder=ListOrder.GetNext(_listMountDefs.ConvertAll(x => x.ItemOrder));
 			if(!SetupListsApi.IsOn()){//else it is saved with its slots
 				MountDefs.Insert(mountDef);//Insert mount here instead of inside edit window so that we have an object to add items to
 			}

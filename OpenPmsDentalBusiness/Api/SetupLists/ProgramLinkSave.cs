@@ -40,6 +40,8 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 		///</summary>
 		private readonly List<ProgramProperty> _listRowsOfWindow=new List<ProgramProperty>();
 		private readonly List<Action> _listActionsLog=new List<Action>();
+		///<summary>Lines the API writes with the save: the program's when there was nothing to send, so that nothing wrote them.</summary>
+		private readonly List<Action> _listActionsLogOfApi=new List<Action>();
 		private List<ToolButItem>? _listToolButItems;
 		private string? _pathOverride;
 		private DbProgram? _programNew;
@@ -53,11 +55,13 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 
 		#region Collecting
 		///<summary>Runs the writes of one window's save of a program link. Routed, they are collected and sent as one request, whose refusal (ApiException)
-		///leaves everything as it was; the caller refreshes the caches after it. Else they are the writes they always were.</summary>
-		public static void Run(DbProgram program,Action actionWrites) {
+		///leaves everything as it was; the caller refreshes the caches after it. Else they are the writes they always were. Returns whether the API saved it: it then
+		///wrote the save's lines in the security log too, those of the link's own setup window; false: the caller writes them, also when nothing had to be sent.
+		///</summary>
+		public static bool Run(DbProgram program,Action actionWrites) {
 			if(!ApiRouting.IsRouted(ApiArea.SetupLists)) {
 				actionWrites();
-				return;
+				return false;
 			}
 			if(_current!=null) {
 				throw new InvalidOperationException("A program link is being saved already.");
@@ -70,8 +74,9 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 			finally {
 				_current=null;
 			}
+			bool isSent;
 			try {
-				programLinkSave.Send();
+				isSent=programLinkSave.Send();
 			}
 			catch(ApiException) {
 				foreach(ProgramProperty programProperty in programLinkSave._listRowsOfWindow) {
@@ -81,26 +86,33 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 				throw;
 			}
 			programLinkSave._listActionsLog.ForEach(x => x());
+			if(!isSent) {
+				programLinkSave._listActionsLogOfApi.ForEach(x => x());
+			}
+			return isSent;
 		}
 
 		///<summary>The same for a writer that has the link's number alone.</summary>
-		public static void Run(long programNum,Action actionWrites) {
-			Run(Programs.GetFirstOrDefault(x => x.ProgramNum==programNum)??new DbProgram { ProgramNum=programNum },actionWrites);
+		public static bool Run(long programNum,Action actionWrites) {
+			return Run(Programs.GetFirstOrDefault(x => x.ProgramNum==programNum)??new DbProgram { ProgramNum=programNum },actionWrites);
 		}
 
-		///<summary>Several writes that belong together, made where no window's save is collected: routed, one request.</summary>
-		public static void RunTogether(long programNum,Action actionWrites) {
+		///<summary>Several writes that belong together, made where no window's save is collected: routed, one request. Returns whether the API writes their lines
+		///in the security log, for Log: as Run does, and true for writes that a window's save collects, whose lines Log keeps until it is known.</summary>
+		public static bool RunTogether(long programNum,Action actionWrites) {
 			if(_current!=null || !SetupListsApi.IsOn()) {
 				actionWrites();
-				return;
+				return _current!=null;
 			}
-			Run(programNum,actionWrites);
+			return Run(programNum,actionWrites);
 		}
 
-		///<summary>A line of the security log of a program link's save. Routed, the API writes the lines of credentials and high security settings
-		///(isWrittenByApi), so they are not written here; any other waits until the save it is part of is done.</summary>
+		///<summary>A line of the security log of a program link's save. Routed, the API writes with the save the lines of credentials and high security settings, and those
+		///of a link's own setup window (isWrittenByApi), so they are not written here, unless the save had nothing to send; any other waits until the save it is part of
+		///is done.</summary>
 		public static void Log(Action actionLog,bool isWrittenByApi) {
 			if(isWrittenByApi && SetupListsApi.IsOn()) {
+				_current?._listActionsLogOfApi.Add(actionLog);
 				return;
 			}
 			if(_current!=null) {
@@ -216,12 +228,13 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 		#endregion Collecting
 
 		#region Sending
-		private void Send() {
+		///<summary>Returns false when nothing differs from what is stored: nothing is sent then.</summary>
+		private bool Send() {
 			ApiSession apiSession=SetupListsApi.GetSession();
 			ApiResponse<JsonObject>? apiResponseRead=_program.ProgramNum==0 ? null : SetupListsApi.Read(apiSession,_apiWhole,_program.ProgramNum);
 			JsonObject jsonObjectBody=MakeBody(apiResponseRead?.Value);
 			if(jsonObjectBody.Count==0) {
-				return;
+				return false;
 			}
 			jsonObjectBody[nameof(SaveProgramLinkRequest.ProgramNum)]=SetupListsApi.Key(_program.ProgramNum);
 			ApiCall apiCall=new ApiCall(ApiOperations.SaveProgramLink) { Body=jsonObjectBody,IfMatch=apiResponseRead?.ETag,IsCreatingWithoutIfMatch=apiResponseRead==null };
@@ -240,6 +253,7 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 			}
 			_program.ProgramNum=programNum;
 			apiSession.KeptSaves.Forget(_program);
+			return true;
 		}
 
 		///<summary>What differs from the caches and is not what the API has already. Throws ApiPreconditionFailedException when the API has another value

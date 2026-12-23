@@ -701,12 +701,12 @@ namespace OpenPmsDental {
 					Programs.Update(_program);
 				}
 				ProgramProperties.Sync(_listProgramProperties,_program.ProgramNum);
-			});
+			},out bool isLoggedByApi);
 			if(!isSaved) {
 				return;
 			}
 			#endregion
-			if(listDestinationChanges.Count>0) {
+			if(listDestinationChanges.Count>0 && !isLoggedByApi) {
 				SecurityLogs.MakeLogEntry(EnumPermType.ManageHighSecurityProgProperties,0,_program.ProgDesc+"'s connection settings were altered. "
 					+string.Join("; ",listDestinationChanges),_program.ProgramNum,DateTime.Now);
 			}

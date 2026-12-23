@@ -257,9 +257,8 @@ namespace OpenPmsDental{
 			}
 			Procedures.SetDateFirstVisit(DateTime.Today,1,Patients.GetPat(_repeatCharge.PatNum));
 			Procedure procedure;
-			OrthoCaseProcedureLinker orthoCaseProcedureLinker=OrthoCaseProcedureLinker.CreateOneForPatient(_repeatCharge.PatNum);
 			try {
-				procedure=RepeatCharges.AddProcForRepeatCharge(chargeManual,DateTime.Today,DateTime.Today,orthoCaseProcedureLinker:orthoCaseProcedureLinker);
+				procedure=RepeatCharges.AddManualCharge(chargeManual);
 			}
 			catch(ODException ex) {
 				MessageBox.Show(ex.Message);

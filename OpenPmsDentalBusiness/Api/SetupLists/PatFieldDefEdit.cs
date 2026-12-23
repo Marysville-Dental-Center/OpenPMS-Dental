@@ -22,7 +22,7 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 		private readonly Dictionary<long,string> _dictNamesStored=new Dictionary<long,string>();
 		private long _keyNew;
 		public bool IsInMemory { get; }
-		///<summary>The super family grid's columns were renamed with the field (Save): their list changed too.</summary>
+		///<summary>The super family grid's columns were renamed with the field (Save), or may have been: this computer reads its display fields again.</summary>
 		public bool IsDisplayFieldRenamed { get; private set; }
 
 		public PatFieldDefEdit(DbPatFieldDef patFieldDef) {
@@ -159,13 +159,12 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 				PatFieldDefs.Update(_patFieldDef);
 				if(isRenamed) {
 					PatFields.UpdateFieldName(_patFieldDef.FieldName,fieldNameOld);
+					IsDisplayFieldRenamed=DisplayFields.RenamePatField(_patFieldDef.FieldName,fieldNameOld);
 				}
 			}
 			else {
 				_patFieldDef.PatFieldDefNum=SetupListsApi.SaveWhole(Whole,this,MakeBody(),_jsonObjectOld);
-			}
-			if(isRenamed) {
-				IsDisplayFieldRenamed=DisplayFields.RenamePatField(_patFieldDef.FieldName,fieldNameOld);
+				IsDisplayFieldRenamed=isRenamed;//with the field, by the API, which does not say whether there were any: they are read again
 			}
 		}
 

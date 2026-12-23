@@ -110,13 +110,10 @@ namespace OpenPmsDentalBusiness {
 					Api.SetupLists.SetupListsApi.Moved(listMountDefs,index,isUp),x => x.MountDefNum,x => x.ItemOrder,(x,place) => x.ItemOrder=place);
 				return;
 			}
-			int step=isUp ? -1 : 1;
-			MountDef mountDef=listMountDefs[index];
-			mountDef.ItemOrder+=step;
-			Update(mountDef);
-			MountDef mountDefOther=listMountDefs[index+step];
-			mountDefOther.ItemOrder-=step;
-			Update(mountDefOther);
+			ListOrder.Number(ListOrder.GetMoved(listMountDefs,index,isUp),x => x.ItemOrder,(mountDef,place) => {
+				mountDef.ItemOrder=place;
+				Update(mountDef);
+			});
 		}
 
 		public static string SetScale(float scale,int decimals,string units){

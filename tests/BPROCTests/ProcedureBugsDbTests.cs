@@ -234,6 +234,50 @@ namespace BPROCTests {
 		}
 		#endregion
 
+		#region Repeating charges and the teeth of a range
+		///<summary>Procedures 32: the manual charge of a repeating charge whose code belongs to an orthodontic case is linked to the case, with its fee.</summary>
+		[TestMethod]
+		public void ManualRepeatingCharge_OfAnOrthodonticCode_IsOnItsCase() {
+			PrefT.UpdateString(PrefName.OrthoBandingCodes,"Z7310");
+			PrefT.UpdateString(PrefName.OrthoVisitCodes,"Z7311");
+			PrefT.UpdateString(PrefName.OrthoDebondCodes,"Z7312");
+			ProcedureCodeT.CreateProcCode("Z7311");
+			Patient patient=NewPatient("OrthoRepeat");
+			Procedure procedureBanding=ProcedureT.CreateProcedure(patient,"Z7310",ProcStat.C,"",0);
+			long orthoCaseNum=OrthoCaseT.CreateOrthoCase(patient.PatNum,2000,1200,0,800,DateTime.Today,false,DateTime.Today.AddMonths(12),1000,400,60,procedureBanding);
+			RepeatCharge repeatCharge=new RepeatCharge { PatNum=patient.PatNum,ProcCode="Z7311",ChargeAmt=75,DateStart=DateTime.Today,IsEnabled=true };
+			repeatCharge.RepeatChargeNum=RepeatCharges.Insert(repeatCharge);
+			Procedure procedure=RepeatCharges.AddManualCharge(repeatCharge);
+			Assert.AreEqual(orthoCaseNum,OrthoProcLinks.GetByProcNum(procedure.ProcNum).OrthoCaseNum);
+			Assert.AreEqual((ProcStat.C,60d),(Procedures.GetOneProc(procedure.ProcNum,false).ProcStatus,Procedures.GetOneProc(procedure.ProcNum,false).ProcFee));
+			//Any other code: the charge as it is, on no case.
+			ProcedureCodeT.CreateProcCode("Z7313");
+			repeatCharge=new RepeatCharge { PatNum=patient.PatNum,ProcCode="Z7313",ChargeAmt=75,DateStart=DateTime.Today,IsEnabled=true };
+			repeatCharge.RepeatChargeNum=RepeatCharges.Insert(repeatCharge);
+			procedure=RepeatCharges.AddManualCharge(repeatCharge);
+			Assert.IsNull(OrthoProcLinks.GetByProcNum(procedure.ProcNum));
+			Assert.AreEqual(75,Procedures.GetOneProc(procedure.ProcNum,false).ProcFee);
+		}
+
+		///<summary>Procedures 31: the Audit Trail's line of a completed procedure that was changed names every tooth of its range, of both jaws.</summary>
+		[TestMethod]
+		public void EditProcedure_ALineOfAToothRange_NamesEveryTooth() {
+			ProcedureCodeT.CreateProcCode("Z7303",treatmentArea:TreatmentArea.ToothRange);
+			Patient patient=NewPatient("RangeLog");
+			Procedure procedure=ProcedureT.CreateProcedure(patient,"Z7303",ProcStat.C,"",50,provNum:PrefC.GetLong(PrefName.PracticeDefaultProv));
+			Procedure procedureOld=procedure.Copy();
+			procedure.ToothRange="2,3,19";
+			Procedures.Update(procedure,procedureOld);
+			EditProcedure(patient,procedure,formProcEdit => {
+				WindowRig.Get<System.Windows.Forms.Control>(formProcEdit,"textProcFee").Text="65";
+				WindowRig.Call(formProcEdit,"SaveAndClose");
+				Assert.AreEqual(System.Windows.Forms.DialogResult.OK,formProcEdit.DialogResult);
+			});
+			SecurityLog securityLog=GetLogs(patient.PatNum).Single(x => x.PermType==EnumPermType.ProcCompleteEdit);
+			StringAssert.Contains(securityLog.LogText,"Teeth: 2,3,19, Fee: 65.00");
+		}
+		#endregion
+
 		#region Multi-visit groups
 		private static Claim NewClaim(Patient patient,Procedure procedure,string claimType) {
 			Claim claim=new Claim { PatNum=patient.PatNum,ClaimType=claimType,ClaimStatus="W",DateService=DateTime.Today,DateSent=DateTime.Today };

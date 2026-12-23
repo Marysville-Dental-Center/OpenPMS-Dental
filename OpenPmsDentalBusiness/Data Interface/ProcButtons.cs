@@ -118,13 +118,11 @@ namespace OpenPmsDentalBusiness{
 					Api.SetupLists.SetupListsApi.Moved(listProcButtons,index,isUp),x => x.ProcButtonNum,x => x.ItemOrder,(x,place) => x.ItemOrder=place);
 				return;
 			}
-			int step=isUp ? -1 : 1;
-			ProcButton procButton=listProcButtons[index].Copy();
-			procButton.ItemOrder+=step;
-			Update(procButton);
-			procButton=listProcButtons[index+step].Copy();
-			procButton.ItemOrder-=step;
-			Update(procButton);
+			ListOrder.Number(ListOrder.GetMoved(listProcButtons,index,isUp),x => x.ItemOrder,(procButtonCached,place) => {
+				ProcButton procButton=procButtonCached.Copy();
+				procButton.ItemOrder=place;
+				Update(procButton);
+			});
 		}
 
 		///<summary></summary>

@@ -428,7 +428,7 @@ namespace OpenPmsDental {
 					_program.Enabled=checkEnabled.Checked;
 					Programs.Update(_program);
 					ProgramLinkSave.Log(() => SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,GlobalPaymentsV2.DisplayName+" "
-						+(checkEnabled.Checked ? Lan.g(this,"program link enabled.") : Lan.g(this,"program link disabled."))),isWrittenByApi:false);
+						+(checkEnabled.Checked ? Lan.g(this,"program link enabled.") : Lan.g(this,"program link disabled."))),isWrittenByApi:true);
 				}
 			});
 			if(!isEncrypted) {

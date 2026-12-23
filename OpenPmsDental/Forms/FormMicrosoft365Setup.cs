@@ -93,14 +93,16 @@ namespace OpenPmsDental {
 				_program.Enabled=checkEnabled.Checked;
 				Programs.Update(_program,programOld);
 				Microsoft365Program.SaveConfig(config);
-			});
+			},out bool isLoggedByApi);
 			if(!isSaved) {
 				return;
 			}
 			SetupListsL.SetInvalid(InvalidType.Programs);
 			//A new client ID or tenant means new sessions; drop the old ones so nothing keeps using the previous registration.
 			Microsoft365Session.ForgetAll();
-			SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Microsoft 365 email setup saved. Enabled: "+(checkEnabled.Checked ? "yes" : "no")+".");
+			if(!isLoggedByApi) {
+				SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Microsoft 365 email setup saved. Enabled: "+(checkEnabled.Checked ? "yes" : "no")+".");
+			}
 			DialogResult=DialogResult.OK;
 		}
 	}

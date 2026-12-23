@@ -15,7 +15,11 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Used when initially loading GetForLocalComputer(). Lets us display the warning about duplicate computer names only once.</summary>
 		private static bool _didShowError=false;
 		///<summary>MA-ROUTE-1: this computer's settings on their way to the OpenPMS API.</summary>
-		private static readonly Api.SetupLists.WorkstationSettingsQueue _workstationSettingsQueue=new Api.SetupLists.WorkstationSettingsQueue();
+		private static readonly Api.SetupLists.WorkstationSettingsQueue _workstationSettingsQueue=new Api.SetupLists.WorkstationSettingsQueue(null,
+			(computerPrefSent,computerPrefStored) => _tupleSaved=Tuple.Create(computerPrefSent,computerPrefStored));
+		///<summary>MA-ROUTE-1: the last save of this computer's settings, as they were sent and as they are stored now, until LocalComputer is asked for next: the
+		///background save never changes what a window is using.</summary>
+		private static volatile Tuple<ComputerPref,ComputerPref> _tupleSaved;
 
 		public static ComputerPref LocalComputer{
 			get {
@@ -23,11 +27,25 @@ namespace OpenPmsDentalBusiness {
 					_computerPrefLocal=GetForLocalComputer();
 					_computerPrefLocalOld=_computerPrefLocal.Copy();
 				}
+				TakeSaved();
 				return _computerPrefLocal;
 			}
 			//set {
 				//I don't think this gets used.
 			//}
+		}
+
+		///<summary>MA-ROUTE-1: what another computer changed in this one's settings (Reset Zoom, simple graphics) is taken over after a save, as the program that saves
+		///them itself reads them again. What this computer changed since that save stays.</summary>
+		private static void TakeSaved() {
+			Meth.NoCheckMiddleTierRole();
+			Tuple<ComputerPref,ComputerPref> tupleSaved=_tupleSaved;
+			if(tupleSaved==null || _computerPrefLocal==null) {
+				return;
+			}
+			_tupleSaved=null;
+			Api.SetupLists.ApiWorkstations.TakeStored(_computerPrefLocal,tupleSaved.Item1,tupleSaved.Item2);
+			_computerPrefLocalOld=tupleSaved.Item2.Copy();
 		}
 
 		public static bool IsLocalComputerNull(){
@@ -243,11 +261,14 @@ namespace OpenPmsDentalBusiness {
 				Api.SetupLists.ApiWorkstations.CreateSettings(computerPrefStored);
 				computerPrefNew.ComputerPrefNum=computerPrefStored.ComputerPrefNum;
 			}
-			bool hadChanges=Api.SetupLists.ApiWorkstations.UpdateSettings(computerPrefNew,computerPrefOld,isBackground:false);
+			ComputerPref computerPrefStoredNow=Api.SetupLists.ApiWorkstations.UpdateSettings(computerPrefNew,computerPrefOld,isBackground:false);
 			if(isThisComputer) {
 				_workstationSettingsQueue.NoteStored(computerPrefNew,computerPrefOld);
+				if(computerPrefStoredNow!=null) {
+					_tupleSaved=Tuple.Create(computerPrefNew.Copy(),computerPrefStoredNow);
+				}
 			}
-			return hadChanges;
+			return computerPrefStoredNow!=null;
 		}
 
 		///<summary>MA-ROUTE-1: the keys of the computer's settings (one, but for an old duplicate); none when it has none yet.</summary>

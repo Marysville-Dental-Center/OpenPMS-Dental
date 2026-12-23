@@ -66,22 +66,32 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 			}
 		}
 
-		///<summary>Saves the columns that differ from computerPrefOld, whatever another computer changed in the others. Returns whether any did.</summary>
-		public static bool UpdateSettings(ComputerPref computerPref,ComputerPref computerPrefOld,bool isBackground) {
+		///<summary>Saves the columns that differ from computerPrefOld, whatever another computer changed in the others. Returns the row as it is stored now, with what
+		///another computer changed in it; null when nothing differs.</summary>
+		public static ComputerPref? UpdateSettings(ComputerPref computerPref,ComputerPref computerPrefOld,bool isBackground) {
 			JsonObject jsonObjectBody=GetColumns(computerPref,computerPrefOld,ApiRowUse.Update);
 			if(jsonObjectBody.Count==0) {
-				return false;
+				return null;
 			}
 			Dictionary<string,long> dictPath=SetupListCalls.Path("ComputerPrefNum",computerPref.ComputerPrefNum);
 			for(int i=0;true;i++) {
 				ApiResponse<JsonObject> apiResponse=SetupListCalls.Send<JsonObject>(new ApiCall(ApiOperations.GetComputerPref) { PathValues=dictPath,IsBackground=isBackground });
 				try {
-					SetupListCalls.Send<JsonObject>(new ApiCall(ApiOperations.UpdateComputerPref) { PathValues=dictPath,Body=jsonObjectBody,IfMatch=apiResponse.ETag,
+					apiResponse=SetupListCalls.Send<JsonObject>(new ApiCall(ApiOperations.UpdateComputerPref) { PathValues=dictPath,Body=jsonObjectBody,IfMatch=apiResponse.ETag,
 						IsBackground=isBackground });
-					return true;
+					return (ComputerPref)ApiRowValues.FromJson(ApiRowTables.Get(typeof(ComputerPref)),apiResponse.Value!,ApiOperations.UpdateComputerPref.OperationId);
 				}
 				catch(ApiPreconditionFailedException) when(i==0) {
 					//Another column changed between the read and the save: only ours is written, so it is read again, once.
+				}
+			}
+		}
+
+		///<summary>Puts into computerPref what is stored in each column it did not change since it was sent.</summary>
+		public static void TakeStored(ComputerPref computerPref,ComputerPref computerPrefSent,ComputerPref computerPrefStored) {
+			foreach(ApiRowField apiRowField in ApiRowTables.Get(typeof(ComputerPref)).Fields) {
+				if(Equals(apiRowField.GetValue(computerPref),apiRowField.GetValue(computerPrefSent))) {
+					apiRowField.FieldInfo.SetValue(computerPref,apiRowField.GetValue(computerPrefStored));
 				}
 			}
 		}
@@ -119,15 +129,18 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 	public sealed class WorkstationSettingsQueue {
 		private readonly object _lock=new object();
 		private readonly Action<Action> _actionStartWorker;
+		private readonly Action<ComputerPref,ComputerPref>? _actionSaved;
 		///<summary>As the API has them; null until something was read or saved.</summary>
 		private ComputerPref? _computerPrefStored;
 		///<summary>As this computer has them now; null when nothing waits.</summary>
 		private ComputerPref? _computerPrefWanted;
 		private bool _isRunning;
 
-		///<summary>actionStartWorker is for the tests (default: a thread-pool thread).</summary>
-		public WorkstationSettingsQueue(Action<Action>? actionStartWorker=null) {
+		///<summary>actionStartWorker is for the tests (default: a thread-pool thread). actionSaved is told of each save, on the thread that made it: the settings as this
+		///computer had them, and the row as it is stored now.</summary>
+		public WorkstationSettingsQueue(Action<Action>? actionStartWorker=null,Action<ComputerPref,ComputerPref>? actionSaved=null) {
 			_actionStartWorker=actionStartWorker??(action => System.Threading.Tasks.Task.Run(action));
+			_actionSaved=actionSaved;
 		}
 
 		///<summary>Queues computerPref as it is now. computerPrefOld is what was stored when this computer read it, which counts for the first save only; one
@@ -195,8 +208,11 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 						}
 						computerPrefSent.ComputerPrefNum=computerPrefStored.ComputerPrefNum;
 						computerPrefSent.ComputerName=computerPrefStored.ComputerName;
-						ApiWorkstations.UpdateSettings(computerPrefSent,computerPrefStored,isBackground:true);
-						computerPrefStored=computerPrefSent;
+						ComputerPref? computerPrefNow=ApiWorkstations.UpdateSettings(computerPrefSent,computerPrefStored,isBackground:true);
+						computerPrefStored=computerPrefSent;//not computerPrefNow: a change waiting already holds the values from before it, and would undo another computer's
+						if(computerPrefNow!=null) {
+							_actionSaved?.Invoke(computerPrefSent,computerPrefNow.Copy());
+						}
 					}
 				}
 				catch(ApiException ex) {

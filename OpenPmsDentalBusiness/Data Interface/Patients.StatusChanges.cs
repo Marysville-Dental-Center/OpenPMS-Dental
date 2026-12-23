@@ -68,10 +68,14 @@ namespace OpenPmsDentalBusiness {
 			}
 		}
 
-		///<summary>Provider Setup's Reassign through the OpenPMS API (MA-ROUTE-PAT): each patient of the providers gets the provider they saw most.</summary>
-		public static void ReassignPrimaryProviders(List<long> listProvNumsFrom) {
+		///<summary>Provider Setup's Reassign through the OpenPMS API (MA-ROUTE-PAT): each patient of the providers gets the provider they saw most. One request for each
+		///provider, so that a cancel stops it between two: throws OperationCanceledException then, and the patients of the providers before it are reassigned.</summary>
+		public static void ReassignPrimaryProviders(List<long> listProvNumsFrom,System.Threading.CancellationToken cancellationToken=default) {
 			Meth.NoCheckMiddleTierRole();
-			PatientsManySaves.ReassignPrimaryProviders(listProvNumsFrom);
+			foreach(long provNumFrom in listProvNumsFrom) {
+				cancellationToken.ThrowIfCancellationRequested();
+				PatientsManySaves.ReassignPrimaryProviders(provNumFrom);
+			}
 		}
 
 		///<summary>The words for a patient whom the Patient Status tool left alone (setPatientStatuses' codes).</summary>

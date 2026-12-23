@@ -259,7 +259,7 @@ namespace OpenPmsDental {
 			using FormChartView formChartView=new FormChartView();
 			formChartView.ChartViewCur=new ChartView();
 			formChartView.ChartViewCur.IsNew=true;
-			formChartView.ChartViewCur.ItemOrder=int.MaxValue;
+			formChartView.ChartViewCur.ItemOrder=ListOrder.GetNext(ChartViews.GetDeepCopy().ConvertAll(x => x.ItemOrder));
 			if(checkAppt.Checked) {
 				formChartView.ChartViewCur.ObjectTypes+=1;
 			}
@@ -440,23 +440,6 @@ namespace OpenPmsDental {
 			}
 			RefreshModuleScreen(false);//Update UI to reflect any changed dynamic SheetDefs.
 			LayoutControls();
-		}
-
-		private bool SyncChartViewItemOrders() {
-			bool isChanged=false;
-			if(!OpenPmsDentalBusiness.Api.SetupLists.SetupListCalls.IsDirect()) {
-				return isChanged;//The OpenPMS API keeps the places without holes itself: filling the list writes nothing.
-			}
-			for(int i=0;i<_listChartViews.Count;i++) {
-				ChartView chartView=_listChartViews[i];
-				if(chartView.ItemOrder==i) {
-					continue;
-				}
-				ChartView chartViewOld=chartView.Copy();
-				chartView.ItemOrder=i;
-				isChanged|=ChartViews.Update(chartView,chartViewOld);
-			}
-			return isChanged;
 		}
 		#endregion Methods - Event Handlers - ChartViews Clicked
 
@@ -6132,10 +6115,6 @@ namespace OpenPmsDental {
 				DataValid.SetInvalid(InvalidType.DisplayFields);
 			}
 			_listChartViews=ChartViews.GetDeepCopy();
-			if(SyncChartViewItemOrders()) {
-				DataValid.SetInvalid(InvalidType.DisplayFields);
-				_listChartViews=ChartViews.GetDeepCopy();
-			}
 			for(int i=0;i<_listChartViews.Count;i++) {
 				row=new GridRow();
 				//assign hot keys F1-F12
@@ -8206,9 +8185,9 @@ namespace OpenPmsDental {
 			contextMenuConsent.Show(this,new Point(odToolBarButton.Bounds.X,odToolBarButton.Bounds.Y+odToolBarButton.Bounds.Height));
 		}
 
-		///<summary>Keeps the local eRx access records in step, with no network call. This replaces the sync with Open Dental's servers, which used
+		///<summary>Reads the local eRx access records, with no network call. This replaces the sync with Open Dental's servers, which used
 		///to grant each provider and clinic access and doubled as their monthly billing check.
-		///NewCrop: makes sure the provider's NPI has a providererx row (Disabled until eRx Setup enables it), so the office can enable it there.
+		///NewCrop: looks again for the provider's providererx row, which eRx Setup on another computer may just have stored. Stores nothing.
 		///DoseSpot: nothing to sync. Access is the provider's eRx setting (Lists > Providers) plus the clinic and user credentials, and DoseSpot itself
 		///decides whether the clinician may prescribe; providererx and clinicerx are no longer read for DoseSpot.
 		///Fails silently.</summary>
@@ -8217,7 +8196,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			try {
-				NewCropConfig.EnsureProviderErx(npi);
+				NewCropConfig.GetProviderErx(npi);
 			}
 			catch(Exception ex) {
 				ex.DoNothing();

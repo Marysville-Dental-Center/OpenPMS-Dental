@@ -377,8 +377,8 @@ namespace VendorDirectTests.Email {
 			Assert.AreEqual(4,_handler.Requests.Count);
 			Assert.AreEqual(3,_handler.Requests.Count(IsListRequest));
 			Assert.AreEqual(2,_listSleeps.Count);
-			Assert.IsTrue(_listSleeps[0]>=TimeSpan.FromSeconds(1) && _listSleeps[0]<TimeSpan.FromSeconds(2));
-			Assert.IsTrue(_listSleeps[1]>=TimeSpan.FromSeconds(2) && _listSleeps[1]<TimeSpan.FromSeconds(3),"Exponential: 1 s, then 2 s.");
+			Assert.IsTrue(_listSleeps[0]>=TimeSpan.FromSeconds(1) && _listSleeps[0]<=TimeSpan.FromSeconds(2));//the part of a second added is rounded, so it can be all of it
+			Assert.IsTrue(_listSleeps[1]>=TimeSpan.FromSeconds(2) && _listSleeps[1]<=TimeSpan.FromSeconds(3),"Exponential: 1 s, then 2 s.");
 			CollectionAssert.AreEqual(new List<string> { "msgB1" },listImported);
 		}
 

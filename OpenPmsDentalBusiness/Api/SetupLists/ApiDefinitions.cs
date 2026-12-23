@@ -35,7 +35,7 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 			return def.DefNum;
 		}
 
-		///<summary>Saves what differs from the definition as the window loaded it. Its place is SetOrder's. funcConfirm answers the API's questions (Reason).
+		///<summary>Saves what differs from the definition as the window loaded it, and is logged by the API also when nothing does. Its place is SetOrder's. funcConfirm answers the API's questions (Reason).
 		///</summary>
 		public static void Update(Def def,Def defOld,Func<string,bool>? funcConfirm) {
 			if(def.DefNum!=defOld.DefNum || def.Category!=defOld.Category) {
@@ -48,8 +48,9 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 				IsHidden=def.IsHidden==defOld.IsHidden ? (bool?)null : def.IsHidden,
 				Supp=(def.Supp??"")==(defOld.Supp??"") ? null : def.Supp??"",
 			};
-			if(defUpdate.ItemName==null && defUpdate.ItemValue==null && defUpdate.ItemColor==null && defUpdate.IsHidden==null && defUpdate.Supp==null) {
-				return;
+			bool isUnchanged=defUpdate.ItemName==null && defUpdate.ItemValue==null && defUpdate.ItemColor==null && defUpdate.IsHidden==null && defUpdate.Supp==null;
+			if(isUnchanged) {//OK is logged all the same: a field as it is, the one that every category takes
+				defUpdate.ItemColor=def.ItemColor.ToArgb();
 			}
 			SetupListCalls.Save(new SetupListSave<ApiDef>(def,System.Text.Json.JsonSerializer.Serialize(defUpdate,ApiJson.Options),"definition",
 				ApiOperations.UpdateDefinition,
@@ -57,7 +58,7 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 			{
 				OperationRead=ApiOperations.GetDefinition,
 				PathValues=SetupListCalls.Path("DefNum",def.DefNum),
-				FuncIsAsWanted=x => IsSame(x,def),
+				FuncIsAsWanted=x => !isUnchanged && IsSame(x,def),
 				FuncIsAsLoaded=x => IsSame(x,defOld),
 				FuncConfirm=funcConfirm,
 			});

@@ -105,11 +105,10 @@ namespace OpenPmsDentalBusiness {
 					Api.SetupLists.SetupListsApi.Moved(listPatFieldDefs,index,isUp),x => x.PatFieldDefNum,x => x.ItemOrder,(x,place) => x.ItemOrder=place);
 				return;
 			}
-			int step=isUp ? -1 : 1;
-			listPatFieldDefs[index].ItemOrder+=step;
-			listPatFieldDefs[index+step].ItemOrder-=step;
-			Update(listPatFieldDefs[index]);
-			Update(listPatFieldDefs[index+step]);
+			ListOrder.Number(ListOrder.GetMoved(listPatFieldDefs,index,isUp),x => x.ItemOrder,(patFieldDef,place) => {
+				patFieldDef.ItemOrder=place;
+				Update(patFieldDef);
+			});
 		}
 
 		///<summary>Why a patient field cannot have this name, or "". patFieldDefNum is the field's own number. Names are compared without case, as the

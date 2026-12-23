@@ -82,8 +82,11 @@ namespace OpenPmsApi.Tests {
 			B.Defs.Update(def,MakeDef(),null);
 			Assert.AreEqual("{\"ItemColor\":"+Color.FromArgb(255,1,2,3).ToArgb()+",\"ItemName\":\"Regular\"}",_kit.GetBody().ToJsonString());
 			AssertRequests("GET /definitions/5","PUT /definitions/5");
+			//OK with nothing changed is in the Audit Trail too, as the program has it: one field goes as it is, which the API logs.
+			Documents["/definitions/5"]["ItemValue"]=MakeDef().ItemValue;
 			B.Defs.Update(MakeDef(),MakeDef(),null);
-			Assert.AreEqual(0,_kit.TakeRequests().Count,"Nothing changed.");
+			Assert.AreEqual("{\"ItemColor\":"+MakeDef().ItemColor.ToArgb()+"}",_kit.GetBody().ToJsonString());
+			AssertRequests("GET /definitions/5","PUT /definitions/5");
 			Documents["/definitions/5"]["ItemValue"]="C";
 			Assert.AreEqual("This definition was changed on another computer. Close it and open it again to see the change.",
 				Assert.ThrowsExactly<ApiPreconditionFailedException>(() => B.Defs.Update(def,MakeDef(),null)).Message);
@@ -246,6 +249,38 @@ namespace OpenPmsApi.Tests {
 			workstationSettingsQueue.Save(computerPref,computerPrefOld);
 			actionWaiting!();
 			Assert.AreEqual("{\"TaskDock\":1}",_kit.GetBody().ToJsonString());
+		}
+
+		///<summary>Parity: the program reads this computer's settings again after each save, so what another computer changed in them counts at once.</summary>
+		[TestMethod]
+		public void Settings_AfterASave_WhatAnotherComputerChangedIsTakenOver_WhatThisOneChangedSinceStays() {
+			long key=AddSettings();
+			_kit.Rows.ChangeElsewhere(ApiRowTables.Get(typeof(B.ComputerPref)),key,"Zoom",110);
+			B.ComputerPref computerPref=MakeSettings(key);
+			computerPref.Zoom=110;
+			B.ComputerPref computerPrefOld=computerPref.Copy();
+			Action? actionWaiting=null;
+			B.ComputerPref? computerPrefSent=null;
+			B.ComputerPref? computerPrefStored=null;
+			WorkstationSettingsQueue workstationSettingsQueue=new WorkstationSettingsQueue(x => actionWaiting=x,(sent,stored) => {
+				computerPrefSent=sent;
+				computerPrefStored=stored;
+			});
+			computerPref.TaskDock=1;
+			workstationSettingsQueue.Save(computerPref,computerPrefOld);
+			_kit.Rows.ChangeElsewhere(ApiRowTables.Get(typeof(B.ComputerPref)),key,"Zoom",0);//Reset Zoom
+			_kit.Rows.ChangeElsewhere(ApiRowTables.Get(typeof(B.ComputerPref)),key,"GraphicsSimple","Simple2D");
+			actionWaiting!();
+			computerPref.TaskX=50;//here, since the save
+			ApiWorkstations.TakeStored(computerPref,computerPrefSent!,computerPrefStored!);
+			Assert.AreEqual((0,B.DrawingMode.Simple2D,1,50),(computerPref.Zoom,computerPref.GraphicsSimple,computerPref.TaskDock,computerPref.TaskX));
+			//A change that waited since before the save still has the old zoom, and does not bring it back.
+			B.ComputerPref computerPrefWaited=computerPrefOld.Copy();
+			computerPrefWaited.TaskDock=1;
+			computerPrefWaited.TaskY=60;
+			workstationSettingsQueue.Save(computerPrefWaited,computerPrefOld);
+			actionWaiting!();
+			Assert.AreEqual("{\"TaskY\":60}",_kit.GetBody().ToJsonString());
 		}
 
 		[TestMethod]

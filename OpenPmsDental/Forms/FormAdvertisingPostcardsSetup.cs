@@ -295,13 +295,13 @@ namespace OpenPmsDental {
 					string confirmed=checkBaaOnFile.Checked ? (Security.CurUser.UserName+", "+DateTime.Now.ToString()) : "";
 					PostcardManiaProgram.SaveSetting(PostcardManiaProgram.PropertyDescs.BaaConfirmed,confirmed);
 					ProgramLinkSave.Log(() => SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"PostcardMania: business associate agreement "
-						+(checkBaaOnFile.Checked ? "recorded as on file." : "no longer recorded as on file.")),isWrittenByApi:false);
+						+(checkBaaOnFile.Checked ? "recorded as on file." : "no longer recorded as on file.")),isWrittenByApi:true);
 				}
 				if(checkEnabled.Checked!=_program.Enabled) {
 					Program programOld=_program.Copy();
 					_program.Enabled=checkEnabled.Checked;
 					Programs.Update(_program,programOld);
-					ProgramLinkSave.Log(() => SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"PostcardMania program link "+(_program.Enabled ? "enabled." : "disabled.")),isWrittenByApi:false);
+					ProgramLinkSave.Log(() => SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"PostcardMania program link "+(_program.Enabled ? "enabled." : "disabled.")),isWrittenByApi:true);
 				}
 			});
 			if(!isEncrypted) {

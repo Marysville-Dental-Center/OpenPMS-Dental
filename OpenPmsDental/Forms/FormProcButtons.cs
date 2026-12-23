@@ -124,13 +124,6 @@ namespace OpenPmsDental{
 			}
 			ProcButtons.RefreshCache();
 			_procButtonArray=ProcButtons.GetForCat(_catSelected);
-			//first check and fix any order problems
-			for(int i=0;i<_procButtonArray.Length;i++) {
-				if(_procButtonArray[i].ItemOrder!=i && !SetupListsApi.IsOn()) {//through the API nothing is saved while the list is only read
-					_procButtonArray[i].ItemOrder=i;
-					ProcButtons.Update(_procButtonArray[i]);
-				}
-			}
 			ListViewItem listViewItem;
 			for(int i=0;i<_procButtonArray.Length;i++) {
 				if(_procButtonArray[i].ButtonImage!=""){
@@ -222,7 +215,7 @@ namespace OpenPmsDental{
 			}
 			ProcButton procButton=new ProcButton();
 			procButton.Category=_catSelected;
-			procButton.ItemOrder=listViewButtons.Items.Count;
+			procButton.ItemOrder=ListOrder.GetNext(Array.ConvertAll(_procButtonArray,x => x.ItemOrder));
 			using FormProcButtonEdit formProcButtonEdit=new FormProcButtonEdit(procButton);
 			formProcButtonEdit.IsNew=true;
 			formProcButtonEdit.ShowDialog();

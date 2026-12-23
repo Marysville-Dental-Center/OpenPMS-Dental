@@ -253,7 +253,7 @@ namespace OpenPmsDentalBusiness {
 			using(X509Certificate2 certificate=Import(arrayPfxBytes,password,DateTime.UtcNow)) {
 				description=Describe(certificate);
 			}
-			Api.SetupLists.ProgramLinkSave.RunTogether(programNum,() => {
+			bool isWrittenByApi=Api.SetupLists.ProgramLinkSave.RunTogether(programNum,() => {
 				if(!VendorCredentials.WriteSecret(programNum,PdmpProperty.BambooAuthToken,clinicNum,Convert.ToBase64String(arrayPfxBytes))
 					|| !VendorCredentials.WriteSecret(programNum,PdmpProperty.BambooAuthPassword,clinicNum,password??""))
 				{
@@ -261,7 +261,7 @@ namespace OpenPmsDentalBusiness {
 				}
 				VendorCredentials.WriteSetting(programNum,PdmpProperty.BambooClientCertThumbprint,clinicNum,"");
 			});
-			MakeLog(programNum,clinicNum,"Client certificate imported: "+description);
+			Api.SetupLists.ProgramLinkSave.Log(() => MakeLog(programNum,clinicNum,"Client certificate imported: "+description),isWrittenByApi);
 			return description;
 		}
 
@@ -269,21 +269,21 @@ namespace OpenPmsDentalBusiness {
 		public static void SaveThumbprint(long programNum,long clinicNum,string thumbprint) {
 			Meth.NoCheckMiddleTierRole();
 			string thumbprintNormal=NormalizeThumbprint(thumbprint);
-			Api.SetupLists.ProgramLinkSave.RunTogether(programNum,() => {
+			bool isWrittenByApi=Api.SetupLists.ProgramLinkSave.RunTogether(programNum,() => {
 				VendorCredentials.WriteSetting(programNum,PdmpProperty.BambooClientCertThumbprint,clinicNum,thumbprintNormal);
 				ClearImported(programNum,clinicNum);
 			});
-			MakeLog(programNum,clinicNum,"Client certificate set to the Windows store certificate "+thumbprintNormal+".");
+			Api.SetupLists.ProgramLinkSave.Log(() => MakeLog(programNum,clinicNum,"Client certificate set to the Windows store certificate "+thumbprintNormal+"."),isWrittenByApi);
 		}
 
 		///<summary>Clears the imported file, its password and the thumbprint for the program and clinic. Writes a security log entry.</summary>
 		public static void Remove(long programNum,long clinicNum) {
 			Meth.NoCheckMiddleTierRole();
-			Api.SetupLists.ProgramLinkSave.RunTogether(programNum,() => {
+			bool isWrittenByApi=Api.SetupLists.ProgramLinkSave.RunTogether(programNum,() => {
 				ClearImported(programNum,clinicNum);
 				VendorCredentials.WriteSetting(programNum,PdmpProperty.BambooClientCertThumbprint,clinicNum,"");
 			});
-			MakeLog(programNum,clinicNum,"Client certificate removed.");
+			Api.SetupLists.ProgramLinkSave.Log(() => MakeLog(programNum,clinicNum,"Client certificate removed."),isWrittenByApi);
 		}
 
 		private static void ClearImported(long programNum,long clinicNum) {

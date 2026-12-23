@@ -203,6 +203,60 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(1,countLogged,"The API writes the lines of credentials itself.");
 		}
 
+		///<summary>Parity: the lines the API writes with a save are there once, also when there was nothing to save.</summary>
+		[TestMethod]
+		public void TheApisLines_AreItsOwn_AndTheProgramsWhenNothingWasSent() {
+			B.Program program=GetProgram(NUM_PAYCONNECT);
+			int countLogged=0;
+			Assert.IsTrue(SetupListsL.TrySaveProgramLink(program,() => {
+				program.Enabled=true;
+				Programs.Update(program);
+				ProgramLinkSave.Log(() => countLogged++,isWrittenByApi:true);
+			},out bool isLoggedByApi));
+			Assert.AreEqual((true,0),(isLoggedByApi,countLogged));
+			FillCaches();//the link again, as it is stored here
+			program=GetProgram(NUM_PAYCONNECT);
+			Assert.IsTrue(SetupListsL.TrySaveProgramLink(program,() => {
+				Programs.Update(program);
+				ProgramLinkSave.Log(() => countLogged++,isWrittenByApi:true);
+			},out isLoggedByApi));
+			Assert.AreEqual((false,1),(isLoggedByApi,countLogged),"Nothing to save: the API was not asked, so the line is the program's.");
+			//Writes made together outside a window's save, whose line follows them.
+			bool isWrittenByApi=ProgramLinkSave.RunTogether(NUM_PAYCONNECT,() => VendorCredentials.WriteSetting(NUM_PAYCONNECT,"Program Version",0,"7"));
+			ProgramLinkSave.Log(() => countLogged++,isWrittenByApi);
+			Assert.AreEqual((true,1),(isWrittenByApi,countLogged));
+			ApiRouting.FuncIsRoutedOverride=null;
+			isWrittenByApi=ProgramLinkSave.RunTogether(NUM_PAYCONNECT,() => { });
+			ProgramLinkSave.Log(() => countLogged++,isWrittenByApi);
+			Assert.AreEqual((false,2),(isWrittenByApi,countLogged),"The area off: as ever.");
+		}
+
+		///<summary>Every line of a setup window that the service writes with the save (setup_programs.rs) waits for what the save says; none is written beside it.</summary>
+		[TestMethod]
+		public void TheWindowsThatTheApiWritesFor_WriteNoLineBesideIt() {
+			string root=FrontDeskTests.FindRoot();
+			foreach((string file,string[] arrayTexts) in new[] {
+				("FormAdvertisingPostcardsSetup.cs",new[] { "PostcardMania API secret changed for ","PostcardMania: business associate agreement ","PostcardMania program link " }),
+				("FormGlidewellSetup.cs",new[] { "_program.ProgDesc+\" \"+(_program.Enabled ? \"enabled.\"","Glidewell lab cases: business associate agreement " }),
+				("FormGlobalPaymentsV2Setup.cs",new[] { "GlobalPaymentsV2.DisplayName+\" \"" }) })
+			{
+				string text=System.IO.File.ReadAllText(System.IO.Path.Combine(root,"OpenPmsDental","Forms",file));
+				foreach(string line in arrayTexts) {
+					int index=text.IndexOf(line,StringComparison.Ordinal);
+					Assert.IsTrue(index>0,line);
+					int indexFlag=text.IndexOf("isWrittenByApi:",index,StringComparison.Ordinal);
+					Assert.IsTrue(text.Substring(indexFlag).StartsWith("isWrittenByApi:true",StringComparison.Ordinal),line);
+				}
+			}
+			foreach((string file,string line) in new[] { ("FormMicrosoft365Setup.cs","Microsoft 365 email setup saved. Enabled: "),
+				("FormCareCreditSetup.cs","'s connection settings were altered. ") })
+			{
+				string text=System.IO.File.ReadAllText(System.IO.Path.Combine(root,"OpenPmsDental","Forms",file));
+				int index=text.IndexOf(line,StringComparison.Ordinal);
+				StringAssert.Contains(text.Substring(index-250,250),"!isLoggedByApi",line);
+			}
+		}
+
 		[TestMethod]
 		public void ChangedElsewhere_IsRefused_ButNotAnotherSettingsChange() {
 			B.Program program=GetProgram(NUM_PAYCONNECT);

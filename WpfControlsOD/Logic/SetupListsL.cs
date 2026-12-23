@@ -37,7 +37,16 @@ namespace OpenPmsDental {
 		///<summary>Runs the writes of a program link's setup window as one save of that link (ProgramLinkSave.Run). Refused, the refusal is shown, program is as
 		///it was, and false is returned: the window stays open and Save can be pressed again.</summary>
 		public static bool TrySaveProgramLink(Program program,Action actionWrites) {
-			return TrySave(() => ProgramLinkSave.Run(program,actionWrites),program,Copy(program));
+			return TrySaveProgramLink(program,actionWrites,out _);
+		}
+
+		///<summary>isLoggedByApi: the API wrote the lines of this window in the security log with the save; the window writes them itself otherwise, also when nothing had to be
+		///sent.</summary>
+		public static bool TrySaveProgramLink(Program program,Action actionWrites,out bool isLoggedByApi) {
+			bool isSent=false;
+			bool isSaved=TrySave(() => isSent=ProgramLinkSave.Run(program,actionWrites),program,Copy(program));
+			isLoggedByApi=isSent;
+			return isSaved;
 		}
 
 		public static void ShowRefusal(ApiException apiException) {

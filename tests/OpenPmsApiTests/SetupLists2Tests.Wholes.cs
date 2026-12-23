@@ -331,6 +331,22 @@ namespace OpenPmsApi.Tests {
 			Assert.IsNull(Fake.Get("patfielddefs",patFieldDef.PatFieldDefNum));
 		}
 
+		///<summary>Parity: the API renames the super family grid's columns with the field; the program writes none of them (no database is here), and reads them again.
+		///</summary>
+		[TestMethod]
+		public void PatField_Renamed_TheGridsColumnsFollowWithIt_AndAreReadAgain() {
+			PatFieldDef patFieldDef=new PatFieldDef { FieldName="Referred by",FieldType=PatFieldType.PickList };
+			PatFieldDefEdit patFieldDefEdit=OpenPatField(patFieldDef,"Friend");
+			patFieldDefEdit.Save("Referred by");
+			Assert.IsFalse(patFieldDefEdit.IsDisplayFieldRenamed);
+			patFieldDef.FieldName="Sent by";
+			TakeRequests();
+			patFieldDefEdit.Save("Referred by");
+			Assert.IsTrue(patFieldDefEdit.IsDisplayFieldRenamed);
+			Assert.AreEqual("Sent by",(string)GetBodySent()["FieldName"]!);
+			CollectionAssert.AreEqual(new[] { "GET /patfielddefs/"+patFieldDef.PatFieldDefNum+"/Whole","POST /patfielddefs/Save" },TakeRequests());
+		}
+
 		[TestMethod]
 		public void PatField_Merge_IsSavedAtOnce_AndTheRestCanStillBeSaved() {
 			PatFieldDef patFieldDef=new PatFieldDef { FieldName="Referred by",FieldType=PatFieldType.PickList };

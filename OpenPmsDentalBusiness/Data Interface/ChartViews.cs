@@ -148,13 +148,15 @@ namespace OpenPmsDentalBusiness{
 			}
 			listChartViews[indexTo]=listChartViewsNew[indexTo];
 			listChartViews[indexFrom]=listChartViewsNew[indexFrom];
-			listChartViews[indexTo].ItemOrder=indexTo;
-			listChartViews[indexFrom].ItemOrder=indexFrom;
 			if(isRouted) {
+				listChartViews[indexTo].ItemOrder=indexTo;
+				listChartViews[indexFrom].ItemOrder=indexFrom;
 				return;
 			}
-			Update(listChartViews[indexTo]);
-			Update(listChartViews[indexFrom]);
+			ListOrder.Number(listChartViews,x => x.ItemOrder,(chartView,place) => {
+				chartView.ItemOrder=place;
+				Update(chartView);
+			});
 			LogMoved(listChartViews[indexTo],indexFrom,indexTo);
 		}
 

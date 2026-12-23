@@ -304,9 +304,9 @@ namespace OpenPmsDentalBusiness {
 			return providerErx!=null && providerErx.IsEnabled==ErxStatus.Enabled;
 		}
 
-		///<summary>Inserts a Disabled NewCrop providererx row for the NPI if none exists, so eRx Setup lists the provider. No network call.
-		///Returns the row, or null for an NPI that isn't 10 digits.</summary>
-		public static ProviderErx EnsureProviderErx(string npi) {
+		///<summary>The NewCrop providererx row of the NPI, or a Disabled one that is not stored (ProviderErxNum 0): a missing row counts as disabled, and eRx Setup, which
+		///lists the providers themselves, stores it when it enables one (SetProviderEnabled). No network call. Null for an NPI that isn't 10 digits.</summary>
+		public static ProviderErx GetProviderErx(string npi) {
 			Meth.NoCheckMiddleTierRole();
 			npi=NormalizeNpi(npi);
 			if(npi.Length!=10) {
@@ -330,12 +330,6 @@ namespace OpenPmsDentalBusiness {
 			providerErx.ErxType=ErxOption.NewCrop;
 			providerErx.UserId="";
 			providerErx.AccountId="";
-			if(Api.SetupLists.SetupListsApi.IsOn()) {//The API adds it when the provider is enabled (SetProviderEnabled); a missing one counts as disabled.
-				return providerErx;
-			}
-			ProviderErxs.Insert(providerErx);
-			Signalods.SetInvalid(InvalidType.ProviderErxs);
-			ProviderErxs.RefreshCache();
 			return providerErx;
 		}
 
@@ -343,7 +337,7 @@ namespace OpenPmsDentalBusiness {
 		///permission. Returns true if the row changed.</summary>
 		public static bool SetProviderEnabled(string npi,bool isEnabled) {
 			Meth.NoCheckMiddleTierRole();
-			ProviderErx providerErx=EnsureProviderErx(npi);
+			ProviderErx providerErx=GetProviderErx(npi);
 			if(providerErx==null) {
 				return false;
 			}
@@ -357,8 +351,14 @@ namespace OpenPmsDentalBusiness {
 				ProviderErxs.RefreshCache();
 				return true;
 			}
-			if(!ProviderErxs.Update(providerErx,providerErxOld)) {
+			if(providerErx.IsEnabled==providerErxOld.IsEnabled) {
 				return false;
+			}
+			if(providerErx.ProviderErxNum==0) {
+				ProviderErxs.Insert(providerErx);
+			}
+			else {
+				ProviderErxs.Update(providerErx,providerErxOld);
 			}
 			Signalods.SetInvalid(InvalidType.ProviderErxs);
 			ProviderErxs.RefreshCache();

@@ -66,8 +66,7 @@ For the whole area, [part 2](MA-ROUTE-2.md) included. Read through save by save 
 | 10 | Patient field or program link deleted | Its pick items, its settings go with it | BUGS 4, 6 of part 2 |
 | 11 | Procedure colours | The other computers are told | BUG 15 of part 2 |
 | 12 | The program's settings | One colon in the log line, not two | BUG 17 of part 2 |
-| 13 | Every list | The other computers are told at each save. The program tells them when the list window closes, so until then, or for good when it ends first, they work with the old list | BUG, no number |
-| 14 | Lists with an order (certifications, chart views, mounts, buttons, fields), and the Chart's NewCrop check | Showing them writes nothing; a move numbers the list. The program writes places, and a disabled `providererx` row, whenever somebody looks, also for a user without the permission | BUG, no number |
+| 13 | Every list | The other computers are told at each save. The program tells them when the list window closes, so until then, or for good when it ends first, they work with the old list | BUG 24 of part 2 |
 | 15 | Edit Auto Note: new, changed, deleted, dragged | **Refused:** `createAutoNote`, `updateAutoNote` and `deleteAutoNote` are not served, nor a note's procedure codes | CLOSE (API): with the table `autonoteproccode`, in the program's next release; the delete takes the codes and the sheet fields that name the note with it (`setup_lists.rs`). The program then sends the codes (BI/AutoNotes.cs:132) |
 | 16 | QuickBooks Online, any use by a user without Setup | The new expiry of the connection is refused, and with it the call to QuickBooks: `saveProgramLink` and its read ask for Setup | CLOSE (API): the expiry in `rotateProgramLinkSecret`, which any user may call (`setup_programs.rs:1277`; `QboTokenManager.cs:172`) |
 | 17 | A credential of a program link that is not marked high security (CallFire, DentalTek, DemandForce, Divvy, Pearl), and the SFTP password in Data Paths | Asks for Edit High Security Program Properties, marks the row high security and logs it; the program asks for Setup alone and logs nothing | CLOSE (API): ask it, mark and log only for a row that is marked (`setup_programs.rs:541`, `743`), and Setup for the SFTP password (F/FormPath.cs:356) |
@@ -77,12 +76,19 @@ For the whole area, [part 2](MA-ROUTE-2.md) included. Read through save by save 
 | 21 | Definitions, Alphabetize | A line for each definition that moves; the program writes one for every definition of the category | CLOSE (API): a line for each one sent, when it is asked (`definitions.rs:996`) |
 | 22 | Database Maintenance: automations without a sheet, computer settings twice, quick notes without a category | The fix changes nothing and says so | CLOSE (API): add the three checks (`setup_programs.rs:1562`; BI/DatabaseMaintenances.cs:1473, 4057, 9893) |
 | 23 | The orthodontic chart's display fields | Still written by the program | CLOSE (API): with their tabs, in the chart's area; `setDisplayFields` refuses that category (`setup_whole.rs:424`) |
-| 24 | PostcardMania, Glidewell, Global Payments V2, Microsoft 365 and CareCredit setup, the Bamboo certificate, Transworld's high security settings | Their Audit Trail lines are there **twice**: the API writes them now, and the program still does | CLOSE (program): not when routed (F/FormAdvertisingPostcardsSetup.cs:297, 304; F/FormGlidewellSetup.cs:107, 114; F/FormGlobalPaymentsV2Setup.cs:430; F/FormMicrosoft365Setup.cs:103; F/FormCareCreditSetup.cs:710; `PdmpCertificate.cs:303`; F/FormTransworldSetup.cs:482, 502) |
 | 25 | A computer at the log-on window | It sends no heartbeat, so it is not counted among the running ones (BI/Computers.cs:175), and a new computer is not in the list before somebody signs in | CLOSE (API): take `recordComputerHeartbeat` from the computer's certificate alone (`workstations.rs:85` needs a session); the program then sends it without a user (BI/Computers.cs:221) |
-| 26 | Edit Definition, OK with nothing changed | No line "Definition edited"; the program writes one, and so does the API when it is asked | CLOSE (program): send it (`ApiDefinitions.cs:51`) |
-| 27 | This computer's settings (zoom, docks, the last clinic and view) | What another computer changed in them (Reset Zoom, simple graphics) is read at the next start; the program reads them again after each save | CLOSE (program): take the row the save answers (`ApiWorkstations.cs:198`, BI/ComputerPrefs.cs:189) |
-| 28 | A patient field renamed | The super family grid's column is renamed by the API, then once more by the program, which finds nothing to do and so does not read the columns again | CLOSE (program): leave out the second write and read the display fields again (`PatFieldDefEdit.cs:168`) |
-| 29 | The lease of the predetermination catch-up; the HL7 Windows service | Still written by the program | CLOSE (program): the first when the catch-up runs in the API (`PredetCatchUp.cs:107`), the second with the HL7 design |
+| 29 | The HL7 Windows service | Still written by the program | CLOSE (program): with the HL7 design |
+| 30 | The lease of the predetermination catch-up | Still written by the program (`PredetCatchUp.cs:107`): the API lists the claims due, takes the decisions and the reports, and has neither an operation for the lease nor a job that runs the catch-up | CLOSE (API): a job of its workflow that runs the catch-up; the program's run and its lease then go |
+| 31 | Transworld's settings marked high security, a clinic that gets its own | A line for each, also when the value is Headquarters'; the program writes one only for a value that differs | CLOSE (API): compare a new clinic's row with Headquarters' (`setup_programs.rs`). None of these is marked at the start but the SFTP password |
+
+Closed on 2026-12-23 in the program (their numbers are left out above):
+
+- 14: showing a list writes nothing in the program either (bug 25 of part 2).
+- 24: a line the API writes with the save is left to it, and the program writes it only when there was nothing to send (`ProgramLinkSave.Log`, `SetupListsL.TrySaveProgramLink`). One is still the program's, as the API writes none: a Transworld
+  clinic that gives up its own settings.
+- 26: OK with nothing changed sends the definition's colour as it is, and the API writes the line.
+- 27: the row a save answers is taken over by this computer, without undoing what it changed meanwhile (`ApiWorkstations.TakeStored`).
+- 28: no second write, and the columns are read again.
 
 The bugs of the designs' section 9 ([part 1](../specs/api-setup-lists-1.md#9-bugs-found), [part 2](../specs/api-setup-lists-2.md#9-bugs-found)) that are fixed in the program too are no difference, nor are the owner's answers it has already
 ([RULES-B](RULES-B.md)). Not differences either: a letter merge keeps the rows of its fields while their order allows it; definitions, display fields and patient fields are signalled by the API and by the
@@ -103,3 +109,6 @@ program, whose other areas still write some of them, and a list signalled twice 
 - `OpenPmsApiTests` 1,758 passed, 24 skipped (galleries) of 1,782; `ProjectFileTests` 171 of 172, 1 skipped (`DirectWriters.tsv` is unchanged); `NoHqTests` 147; `FormatParityTests` 21; `ODOPTSTests` 109;
   `UiRefreshTests` 476, 118 skipped (galleries) of 594. No window's layout changed.
 - Not run: `WindowChecksTests`, and `-Mode Full`, which the batch's one full run covers.
+- The program's side of "Parity" (2026-12-23): `SetupListOrderDbTests` (5, `BPROCTests`, a scratch database), four more in `OpenPmsApiTests`, two in `ProcedureBugsDbTests`; each fails with the code as it was. A full build with
+  analyzers and 46 suites: 10,176 tests, 9,980 passed, 194 skipped, 2 failed: the list of the operations that take a signer, which the client's update had left behind, and a wait of an e-mail test that was rounded up to
+  the limit it had to stay under (it may now reach it). The setup windows' own lines are checked in their source; none of those windows was driven against the stand-in.

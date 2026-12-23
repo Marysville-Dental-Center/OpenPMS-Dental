@@ -97,12 +97,11 @@ Read through save by save on 2026-12-23: the program's own path, the routed one,
 | 14 | The orthodontic chart taken after a local change of user | It is the signed-in user's; the program gives it to the user changed to (F/FormOrthoChart.cs:152) | CLOSE (API): take `Openpms-Signer` in `setOrthoChartLock` (`patient_notes.rs:374`) |
 | 15 | Import of a filled sheet | Two lines in the Audit Trail: the API's for the patient, the program's for insurance and allergies | CLOSE (API): take the program's own lines in the request and write one (`patient_imports.rs:660`) |
 | 16 | Database Maintenance: `DatesNoZeros`, `TablesWithClinicNumNegative`, removal of special characters | Still written by the program, for the area's tables too | CLOSE (API): with the last areas, as they write nearly every table |
-| 17 | Provider Setup, Reassign | One call, which cannot be cancelled part way; the program stops after the patient it is at | CLOSE (program): one call for each provider picked, with Cancel between them (F/FormProviderSetup.cs:668) |
+| 17 | Provider Setup, Reassign | One call for each provider picked, so Cancel stops between two providers, and the API looks again who saw whom most: a patient who was not shown can be changed. The program stops between two patients, and changes those shown | CLOSE (API): take the rows shown in `reassignPrimaryProviders` (`Patients`; the specification at `831d0d4` has only `From` and `Run`). The program then sends them in batches, with Cancel between two (`Patients.ReassignPrimaryProviders`) |
 | 18 | HL7 messages | Still written by the program; `importHl7Patient` is served. Bugs 35 and 36 go with it | CLOSE (program): with the HL7 design (`HL7/MessageParser.cs:23`, `HL7old/EcwADT.cs:10`, `EcwSIU.cs:9`) |
 
 The bugs of the design's [section 9](../specs/api-patients.md#9-bugs-found) that are fixed in the program too are no difference, nor are the owner's answers it has already (the family commands' permission and lines, the refused delete:
-[RULES-A](RULES-A.md)). Not differences either: relationships are saved with the patient, and Cancel leaves them as they were, as before; a popup keeps its entry date, as the program's own update never writes that column; the A/R Manager restricts a family without asking who is restricted already, with the same rows;
-Reassign works its list out again by the same rule; Clinics is opened with Edit Clinic, which Move Patients asks too.
+[RULES-A](RULES-A.md)). Not differences either: relationships are saved with the patient, and Cancel leaves them as they were, as before; a popup keeps its entry date, as the program's own update never writes that column; the A/R Manager restricts a family without asking who is restricted already, with the same rows; Clinics is opened with Edit Clinic, which Move Patients asks too.
 
 ## Tests
 

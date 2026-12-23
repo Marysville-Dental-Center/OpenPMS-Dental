@@ -487,8 +487,7 @@ catalog entries. `updateUserProgramSetting` changes only the caller's own three 
 | Bamboo certificate `B/WebBridges/PDMP/PdmpCertificate.cs:250-300` | certificate and its password, or a thumbprint | `<ProgName>[ (<clinic>)]: Client certificate set to ...` / `removed.` |
 
 **Rows made at run time.** Opening Program Links runs `ProgramLinkSetupRegistry.EnsureAllPrograms` (`F/FormProgramLinks.cs:24`): built-in links of later packages and their properties are inserted if missing, disabled.
-The same `Ensure...` methods run when their windows open; from **Edit E-mail Address** (`F/FormEmailAddressEdit.cs:62`), from the **PDMP check in the Chart** (`B/WebBridges/PDMP/PDMP.cs:56`) and when NewCrop opens in the
-Chart (`MM/ControlChart.cs:8061`, a disabled `providererx` row; NPI of 10 digits), so users without Setup write too. `IapLink` also turns off a link that holds an old desktop path (55).
+The same `Ensure...` methods run when their windows open; from **Edit E-mail Address** (`F/FormEmailAddressEdit.cs:62`) and from the **PDMP check in the Chart** (`B/WebBridges/PDMP/PDMP.cs:56`), so users without Setup write too. `IapLink` also turns off a link that holds an old desktop path (55).
 
 **Other writers of `programproperty`**: `Clinics.Delete` (`DI/Clinics.cs:504`, the clinic's rows); Clinics' window closing (`F/FormClinics.cs:444-453`, PayConnect's and X-Charge's rows copied to clinics that have none,
 `API Key` left out); merging billing types (`DI/Defs.cs:658`, TrojanExpressCollect `BillingType`) and image categories (695, XVWeb `ImageCategory`); three maintenance checks (`DI/DatabaseMaintenances.cs:9429,9467,9502`).
@@ -771,8 +770,13 @@ do what the entry says) or **Not a bug** (owner, 2026-12-22: "avoid fixing bugs 
 22. `PatFieldPickItems.GetPatFieldPickItemForApi` and `DeleteForPatFieldDef` went on to the database after the Middle Tier call (no `return`). **Fixed.**
 23. `F/FormHL7MsgEdit.cs:40`: the message window edits the note alone and wrote the whole row: a message the HL7 service sent while the window was open went back to pending, and was sent again.
     **Fixed**: the note alone (`HL7Msgs.UpdateNote`), directly and through `setHL7MsgNote`.
+24. **The other computers are told of a change only when the list window closes** (`SetupListsL.SetInvalid` and `DataValid.SetInvalid` in the windows' `FormClosing`, some forty of them): until then, or for good when the
+    program ends first, they work with the old list. **Fixed in the API**, which signals each save. The direct path stays as it is until the area is switched on: every one of those windows would change.
+25. **Showing a list wrote rows, whoever looked**: mounts, procedure buttons, patient and appointment fields, certifications and the Chart's views saved their places again when they had a hole or one place twice, and the
+    Chart's NewCrop check stored a disabled `providererx` row. **Fixed**: showing writes nothing; a move numbers the whole list (`ListOrder`), a new row goes last, and eRx Setup, which lists every provider itself, stores
+    the row it enables. The same is still so in lists of other areas (appointment views, insurance filing codes, orthodontic hardware and prescriptions, problems, supplies) and at the close of Definitions.
 
-All but the parts marked **Fixed in the API** (4's and 6's leftover rows, 15, 16's signal, 17) are in the program; the API reproduces the program as it is now and adds those.
+All but the parts marked **Fixed in the API** (4's and 6's leftover rows, 15, 16's signal, 17, 24) are in the program; the API reproduces the program as it is now and adds those.
 
 ## 10. Questions for the owner
 

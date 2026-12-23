@@ -994,6 +994,10 @@ API is built and tested from that line (owner, 2026-12-22: "avoid fixing bugs tw
     procedure on a day to come. **Fixed**: the message's status is checked. The API: 409 `future_date`.
 30. FormProcEdit.cs (`checkNoBillIns_Click`): Do Not Bill to Ins is stored when it is clicked, and Cancel left it so: the procedure was not billed to insurance though the window was cancelled.
    **Fixed** (parity audit, 2026-12-23): Cancel puts back the procedure's mark, its estimates and their amounts, with an entry "(the window was cancelled)". The automation of the click has run by then. The API: the click goes with Save.
+31. `F/FormProcEdit.cs:2684`: the Audit Trail's line of a changed procedure named one tooth of a range, the first one picked of the upper jaw, and none for a range of the lower jaw. **Fixed**: every tooth
+    (`Procedures.GetTeethForLog`), as the API has it.
+32. `F/FormRepeatChargeEdit.cs`: Manual, on a repeating charge whose code belongs to the patient's orthodontic case, left out the discount because the case has its own fees, and then did not link the procedure to the
+    case. **Fixed**: linked, with the case's fee (`RepeatCharges.AddManualCharge`), as the API does.
 
 ## 10. Questions for the owner
 

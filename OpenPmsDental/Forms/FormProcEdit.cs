@@ -2700,7 +2700,7 @@ namespace OpenPmsDental {
 				//Update Canadian Lab Fees because they do not get updated singly in Procedures.FormProcEditUpdate
 				Procedures.Update(_procedure,_procedureOld,false,isProcLinkedToOrthoCase:isProcLinkedToOrthoCase);
 			}
-			Procedures.FormProcEditUpdate(_procedure,_procedureOld,_procedureCode,isProcLinkedToOrthoCase,IsNew,listBoxTeeth.Text);
+			Procedures.FormProcEditUpdate(_procedure,_procedureOld,_procedureCode,isProcLinkedToOrthoCase,IsNew,Procedures.GetTeethForLog(_procedure));
 			if(_procedureCode.TreatArea==TreatmentArea.Surf) {
 				ProcLingualClassVs.SetFromDisplay(_procedure.ProcNum,_procedure.Surf,textSurfaces.Text);//LINGUAL-V: L5 marks it, L or no L clears it
 			}

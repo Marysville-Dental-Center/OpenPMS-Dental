@@ -559,6 +559,16 @@ namespace OpenPmsDentalBusiness {
 			return procedure;
 		}
 
+		///<summary>The manual charge of a repeating charge's window: its procedure for today, on the patient's orthodontic case when its code belongs to one, which then
+		///says its fee. Throws ODException for a code in a hidden category.</summary>
+		public static Procedure AddManualCharge(RepeatCharge repeatCharge) {
+			Meth.NoCheckMiddleTierRole();
+			OrthoCaseProcedureLinker orthoCaseProcedureLinker=OrthoCaseProcedureLinker.CreateOneForPatient(repeatCharge.PatNum);
+			Procedure procedure=AddProcForRepeatCharge(repeatCharge,DateTime.Today,DateTime.Today,orthoCaseProcedureLinker);
+			orthoCaseProcedureLinker.LinkProcedureToActiveOrthoCaseIfNeeded(procedure,doUpdateProcedure:true);
+			return procedure;
+		}
+
 		///<summary>The procedure of a repeating charge, not stored. Throws ODException for a code in a hidden category.</summary>
 		public static Procedure MakeProcForRepeatCharge(RepeatCharge repeatCharge,DateTime billingDate,DateTime dateNow,bool isNewCropInitial=false,
 			bool isNewCropFutureDated=false)

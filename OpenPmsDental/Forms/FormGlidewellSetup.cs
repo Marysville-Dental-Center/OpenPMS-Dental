@@ -104,7 +104,7 @@ namespace OpenPmsDental {
 					Program programOld=_program.Copy();
 					_program.Enabled=checkEnabled.Checked;
 					Programs.Update(_program,programOld);
-					ProgramLinkSave.Log(() => SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,_program.ProgDesc+" "+(_program.Enabled ? "enabled." : "disabled.")),isWrittenByApi:false);
+					ProgramLinkSave.Log(() => SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,_program.ProgDesc+" "+(_program.Enabled ? "enabled." : "disabled.")),isWrittenByApi:true);
 				}
 				//Owner decision of 2026-11-07: no patient data goes to Glidewell until this is recorded (the postcard service's rule).
 				if(checkBaaOnFile.Checked!=GlidewellProgram.IsBaaOnFile()) {
@@ -112,7 +112,7 @@ namespace OpenPmsDental {
 					string confirmed=checkBaaOnFile.Checked ? (Security.CurUser.UserName+", "+DateTime.Now.ToString()) : "";
 					GlidewellProgram.SaveSetting(GlidewellProgram.PropertyDescs.BaaConfirmed,confirmed);
 					ProgramLinkSave.Log(() => SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Glidewell lab cases: business associate agreement "
-						+(checkBaaOnFile.Checked ? "recorded as on file." : "no longer recorded as on file.")),isWrittenByApi:false);
+						+(checkBaaOnFile.Checked ? "recorded as on file." : "no longer recorded as on file.")),isWrittenByApi:true);
 				}
 			});
 			if(!isSaved) {

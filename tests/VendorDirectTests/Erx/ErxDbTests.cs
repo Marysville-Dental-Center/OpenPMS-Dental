@@ -296,10 +296,13 @@ namespace VendorDirectTests.Erx {
 		[TestMethod]
 		public void ProviderGate_IsLocalAndStartsDisabled() {
 			Assert.IsFalse(NewCropConfig.IsProviderEnabled(NPI));
-			ProviderErx providerErx=NewCropConfig.EnsureProviderErx("123-456-7893");
+			ProviderErx providerErx=NewCropConfig.GetProviderErx("123-456-7893");
 			Assert.AreEqual(ErxStatus.Disabled,providerErx.IsEnabled);
 			Assert.AreEqual(ErxOption.NewCrop,providerErx.ErxType);
-			Assert.IsNull(NewCropConfig.EnsureProviderErx("12345"),"An NPI that isn't 10 digits gets no row.");
+			Assert.IsNull(NewCropConfig.GetProviderErx("12345"),"An NPI that isn't 10 digits gets no row.");
+			ProviderErxs.RefreshCache();
+			Assert.AreEqual(0,ProviderErxs.GetWhere(x => x.NationalProviderID==NPI).Count,"Looking stores nothing.");
+			Assert.IsFalse(NewCropConfig.SetProviderEnabled(NPI,false),"It is not enabled.");
 			Assert.IsTrue(NewCropConfig.SetProviderEnabled(NPI,true));
 			Assert.IsTrue(NewCropConfig.IsProviderEnabled(NPI));
 			Assert.IsFalse(NewCropConfig.SetProviderEnabled(NPI,true),"No change.");

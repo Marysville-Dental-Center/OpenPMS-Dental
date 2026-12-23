@@ -133,7 +133,7 @@ namespace OpenPmsDental{
 
 		private void butAdd_Click(object sender, EventArgs e) {
 			PatFieldDef patFieldDef = new PatFieldDef();
-			patFieldDef.ItemOrder=_listPatFieldDefs.Count;
+			patFieldDef.ItemOrder=ListOrder.GetNext(_listPatFieldDefs.ConvertAll(x => x.ItemOrder));
 			if(!SetupListsApi.IsOn()) {//else it is saved with its pick list
 				PatFieldDefs.Insert(patFieldDef);//because the patFieldDef will have child objects and we need a valid FK
 			}
@@ -155,15 +155,6 @@ namespace OpenPmsDental{
 		private void FormPatFieldDefs_FormClosing(object sender,FormClosingEventArgs e) {
 			if(Prefs.UpdateBool(PrefName.DisplayRenamedPatFields,checkDisplayRenamed.Checked)) {
 				DataValid.SetInvalid(InvalidType.Prefs);
-			}
-			//Fix the item order just in case there was a duplicate.
-			for(int i=0;i<_listPatFieldDefs.Count;i++) {
-				if(_listPatFieldDefs[i].ItemOrder!=i && !SetupListsApi.IsOn()) {//through the API a move numbers the whole list
-					_listPatFieldDefs[i].ItemOrder=i;
-					PatFieldDefs.Update(_listPatFieldDefs[i]);
-					PatFieldDefs.RefreshCache();
-					_hasChanged=true;
-				}
 			}
 			if(_hasChanged) {
 				SetupListsL.SetInvalid(InvalidType.PatFields);

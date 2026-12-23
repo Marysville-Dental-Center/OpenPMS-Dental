@@ -13,6 +13,8 @@ namespace OpenPmsDental{
 	/// <summary>
 	/// </summary>
 	public partial class FormApptFieldDefs:FormODBase {
+		///<summary>A field was moved or added: the places shown are to be saved.</summary>
+		private bool _isOrderChanged;
 		private List<ApptFieldDef> _listApptFieldDefs;
 		///<summary></summary>
 		public FormApptFieldDefs()
@@ -41,7 +43,6 @@ namespace OpenPmsDental{
 		private void FillListMain(){
 			listMain.Items.Clear();
 			_listApptFieldDefs.Sort(CompareItemOrder);
-			bool needsUpdate=false;
 			for(int i=0;i<_listApptFieldDefs.Count;i++) {
 				if(FieldDefLinks.GetExists(x => x.FieldDefType==FieldDefTypes.Appointment && x.FieldDefNum==_listApptFieldDefs[i].ApptFieldDefNum)) {
 					listMain.Items.Add(_listApptFieldDefs[i].FieldName+" (Hidden)");
@@ -49,13 +50,9 @@ namespace OpenPmsDental{
 				else {
 					listMain.Items.Add(_listApptFieldDefs[i].FieldName);
 				}
-				if(_listApptFieldDefs[i].ItemOrder!=i && !SetupListsApi.IsOn()) {//through the API nothing is saved while the list is only read
-					_listApptFieldDefs[i].ItemOrder=i;
-					needsUpdate=true;
+				if(!SetupListsApi.IsOn()) {
+					_listApptFieldDefs[i].ItemOrder=i;//here only: saved once a field was moved or added (SaveOrder)
 				}
-			}
-			if(needsUpdate) {
-				ApptFieldDefs.UpdateItemOrders(_listApptFieldDefs);//Some of the ItemOrders were incorrect.
 			}
 		}
 
@@ -69,10 +66,16 @@ namespace OpenPmsDental{
 			listMain.SetSelected(isUp ? idx-1 : idx+1);
 		}
 
-		private void menuItemSetup_Click(object sender,EventArgs e) {
-			if(!SetupListsApi.IsOn()) {
+		///<summary>The places as they are shown, when this window changed them. Through the API each move is saved at once.</summary>
+		private void SaveOrder() {
+			if(_isOrderChanged && !SetupListsApi.IsOn()) {
 				ApptFieldDefs.UpdateItemOrders(_listApptFieldDefs);
 			}
+			_isOrderChanged=false;
+		}
+
+		private void menuItemSetup_Click(object sender,EventArgs e) {
+			SaveOrder();
 			ApptFieldDefs.RefreshCache();//Must refresh in case new fields were added
 			using FormFieldDefLink formFieldDefLink=new FormFieldDefLink(FieldLocations.AppointmentEdit);
 			formFieldDefLink.ShowDialog();
@@ -106,6 +109,7 @@ namespace OpenPmsDental{
 			frmApptFieldDefEdit.ShowDialog();
 			if(frmApptFieldDefEdit.IsDialogOK) {
 				_listApptFieldDefs.Add(frmApptFieldDefEdit.ApptFieldDef);
+				_isOrderChanged=true;//last, whatever holes the places had
 				FillListMain();
 			}
 		}
@@ -128,6 +132,7 @@ namespace OpenPmsDental{
 			_listApptFieldDefs[idx].ItemOrder--;
 			_listApptFieldDefs[idx+1]=apptFieldDefTemp;
 			_listApptFieldDefs[idx+1].ItemOrder++;
+			_isOrderChanged=true;
 			FillListMain();
 			listMain.SetSelected(idx+1);
 		}
@@ -150,14 +155,13 @@ namespace OpenPmsDental{
 			_listApptFieldDefs[idx].ItemOrder++;
 			_listApptFieldDefs[idx-1]=apptFieldDefTemp;
 			_listApptFieldDefs[idx-1].ItemOrder--;
+			_isOrderChanged=true;
 			FillListMain();
 			listMain.SetSelected(idx-1);
 		}
 
 		private void FormApptFieldDefs_FormClosing_1(object sender,FormClosingEventArgs e) {
-			if(!SetupListsApi.IsOn()) {
-				ApptFieldDefs.UpdateItemOrders(_listApptFieldDefs);
-			}
+			SaveOrder();
 			SetupListsL.SetInvalid(InvalidType.PatFields);
 			SetupListsL.SetInvalid(InvalidType.Views);
 		}

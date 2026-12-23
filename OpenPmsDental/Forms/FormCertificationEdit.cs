@@ -49,7 +49,7 @@ namespace OpenPmsDental {
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Are you sure you want to delete this certification?")) {
 				return;
 			}
-			//ItemOrder will be automatically fixed on next fillgrid
+			//The hole it leaves is closed by the next move (Certs.SetOrder).
 			//Update the other Certs ItemOrder information based on the category that it belongs to
 			/*
 			List<Cert> listCerts=Certs.GetAll(true).Where(x=> x.CertCategoryNum==listBoxCategories.GetSelected<Def>().DefNum).ToList();
@@ -82,8 +82,8 @@ namespace OpenPmsDental {
 			CertCur.CertCategoryNum=def.DefNum;
 			//If user changes category, update the itemOrder based on the last cert's itemOrder in the new category
 			if(CertCur.CertCategoryNum!=categoryNumOld) {//Only run if they switch
-				CertCur.ItemOrder=Certs.GetAll(true).FindAll(x => x.CertCategoryNum==listBoxCategories.GetSelected<Def>().DefNum).Count();
-				//This doesn't fix the hole in old category, but that will get fixed they next time they view that category.
+				CertCur.ItemOrder=ListOrder.GetNext(Certs.GetAll(true).FindAll(x => x.CertCategoryNum==listBoxCategories.GetSelected<Def>().DefNum).ConvertAll(x => x.ItemOrder));
+				//This doesn't fix the hole in old category, but the next move there does.
 			}
 			bool isSaved=SetupSaveL.TrySave(() => {
 				if(CertCur.IsNew) {

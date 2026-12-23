@@ -309,14 +309,20 @@ namespace OpenPmsApi.Tests {
 			Patients.ChangeSecondaryProviders(1,0);
 			Assert.AreEqual("{\"From\":[1],\"Kind\":\"Secondary\",\"To\":null}",_kit.GetBody().ToJsonString());
 			Patients.ReassignPrimaryProviders(new List<long> { 1,3 });
-			Assert.AreEqual("{\"From\":[1,3],\"Run\":true}",_kit.GetBody().ToJsonString());
+			Assert.AreEqual("{\"From\":[3],\"Run\":true}",_kit.GetBody().ToJsonString(),"One call for each provider.");
+			//Cancelled between two of them: those before it are done, and nothing more is asked.
+			using System.Threading.CancellationTokenSource cancellationTokenSource=new System.Threading.CancellationTokenSource();
+			_kit.Lists.ActionBeforeWrite=cancellationTokenSource.Cancel;
+			Assert.ThrowsExactly<OperationCanceledException>(() => Patients.ReassignPrimaryProviders(new List<long> { 5,6 },cancellationTokenSource.Token));
+			Assert.AreEqual("{\"From\":[5],\"Run\":true}",_kit.GetBody().ToJsonString());
 			Patients.ChangeClinicsForAll(5,6);
 			Assert.AreEqual("{\"From\":[5],\"To\":6}",_kit.GetBody().ToJsonString());
 			Patients.SetFamilyExcluded(10,40,isExcluded:false);
 			Assert.AreEqual("{\"BillingType\":40,\"Reason\":\"MarkedNotExcluded\"}",_kit.GetBody().ToJsonString());
 			Patients.ReformatAllPhoneNumbers();
 			PhoneNumbers.SyncAllPats();
-			_kit.AssertRequests("POST /patients/MoveToProvider","POST /patients/MoveToProvider","POST /patients/ReassignPrimaryProviders","POST /patients/MoveToClinic",
+			_kit.AssertRequests("POST /patients/MoveToProvider","POST /patients/MoveToProvider","POST /patients/ReassignPrimaryProviders","POST /patients/ReassignPrimaryProviders",
+				"POST /patients/ReassignPrimaryProviders","POST /patients/MoveToClinic",
 				"POST /patients/10/SetFamilyBillingType","POST /patients/ReformatPhoneNumbers","POST /patients/RebuildPhoneIndex");
 		}
 		#endregion Many patients

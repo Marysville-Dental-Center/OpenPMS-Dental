@@ -36,9 +36,9 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 				nullField:provNumTo==0 ? nameof(MovePatientsToProviderRequest.To) : "");
 		}
 
-		///<summary>Gives each patient of the providers the provider they saw most, and returns those changed.</summary>
-		public static List<long> ReassignPrimaryProviders(List<long> listProvNumsFrom) {
-			return PatientCalls.Post<PatientProviderChanges>(ApiOperations.ReassignPrimaryProviders,new ReassignPrimaryProvidersRequest { From=listProvNumsFrom,Run=true },
+		///<summary>Gives each patient of the provider the provider they saw most, and returns those changed.</summary>
+		public static List<long> ReassignPrimaryProviders(long provNumFrom) {
+			return PatientCalls.Post<PatientProviderChanges>(ApiOperations.ReassignPrimaryProviders,new ReassignPrimaryProvidersRequest { From=new List<long> { provNumFrom },Run=true },
 				timeout:PatientCalls.TimeoutMany).Patients.Select(x => x.PatNum).ToList();
 		}
 

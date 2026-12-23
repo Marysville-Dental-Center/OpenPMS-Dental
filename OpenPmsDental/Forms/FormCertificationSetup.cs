@@ -41,9 +41,6 @@ namespace OpenPmsDental {
 			col=new GridColumn(Lan.g("FormCertificationSetup","Hidden"),66,HorizontalAlignment.Center);
 			gridMain.Columns.Add(col);
 			gridMain.ListGridRows.Clear();
-			if(SetupListCalls.IsDirect()) {//the OpenPMS API keeps the places without holes itself
-				Certs.SetOrder(_listCertsFiltered);
-			}
 			for(int i=0;i<_listCertsFiltered.Count;i++) {
 				GridRow row=new GridRow();
 				row.Cells.Add(_listCertsFiltered[i].Description);
@@ -103,7 +100,7 @@ namespace OpenPmsDental {
 			formCertificationEdit.CertCur=new Cert();
 			formCertificationEdit.CertCur.IsNew=true;
 			formCertificationEdit.CertCur.CertCategoryNum=listBoxCategories.GetSelected<Def>().DefNum;
-			formCertificationEdit.CertCur.ItemOrder=_listCertsFiltered.Count;
+			formCertificationEdit.CertCur.ItemOrder=ListOrder.GetNext(_listCertsFiltered.ConvertAll(x => x.ItemOrder));
 			formCertificationEdit.ShowDialog();
 			if(formCertificationEdit.DialogResult!=DialogResult.OK) {
 				return;
@@ -118,7 +115,6 @@ namespace OpenPmsDental {
 			if(formCertificationEdit.DialogResult!=DialogResult.OK) {
 				return;
 			}
-			//Category may have changed, we will fix the item orders in the FillGrid
 			FillGrid();
 		}
 

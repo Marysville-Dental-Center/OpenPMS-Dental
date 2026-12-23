@@ -451,7 +451,7 @@ namespace OpenPmsDental {
 					Programs.Update(_program);
 				}
 				ProgramProperties.Sync(_dictionaryClinicListProgProps.Where(x => _listClinicNumsUser.Contains(x.Key)).SelectMany(x => x.Value).ToList(),_program.ProgramNum,_listClinicNumsUser);
-			});
+			},out bool isLoggedByApi);
 			if(!isSaved) {
 				return;
 			}
@@ -471,6 +471,9 @@ namespace OpenPmsDental {
 			for(int i=0;i<_listProgramProperties.Count;i++){//Iterates through the original properties for each clinic as found when we load this form
 				if(_listProgramProperties[i].IsHighSecurity) { 
 					List<ProgramProperty> listProgramPropertiesClinic;
+					if(isLoggedByApi && _dictionaryClinicListProgProps.ContainsKey(_listProgramProperties[i].ClinicNum)) {
+						continue;//The OpenPMS API logged what was changed; not that a clinic lost its own settings.
+					}
 					//Checks if the clinic still has its own set of properties, if so uses those to check if any properties have changed. 
 					if(!_dictionaryClinicListProgProps.TryGetValue(_listProgramProperties[i].ClinicNum,out listProgramPropertiesClinic)) {
 						//Otherwise, if the clinic no longer has its own set of properties, and uses the HQ properties, we will check against the HQ properties for any changes. 
@@ -492,7 +495,7 @@ namespace OpenPmsDental {
 			List<ProgramProperty> listProgramPropertiesNew=_dictionaryClinicListProgProps.Where(x => x.Key!=0).SelectMany(x=> x.Value).ToList();
 			_dictionaryClinicListProgProps.TryGetValue(0,out List<ProgramProperty> listProgramPropertiesHQ); //Get the HQ clinic set of properties.
 			for(int i=0;i<listProgramPropertiesNew.Count;i++) {
-				if(listProgramPropertiesHQ.IsNullOrEmpty()) {
+				if(isLoggedByApi || listProgramPropertiesHQ.IsNullOrEmpty()) {
 					break;
 				}
 				// If the high security property value is different than the HQ property value, then we create the logtext and make log entry.
