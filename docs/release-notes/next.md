@@ -223,6 +223,22 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 - Edit Claim: OK no longer undoes what the program did to the claim while the window was open, such as marking it Sent or Received or filing the payer's claim number.
   When you changed the same field, it says so and saves nothing.
 
+### Sending claims with Legacy Open Dental claims on
+
+([port note](../port-notes/LEGACY-LS0.md))
+
+- **MercuryDE and Denti-Cal:** after a failed send, the next one no longer sends the failed batch's claims a second time. Old claim files found in the export folder are moved to its NotSent folder and named: look whether their claims still wait.
+- **ClaimConnect:** when DentalXChange took the claims but its answer was lost or unclear, Open PMS says that it does not know, instead of "Error sending", and does not count an unclear answer as sent. ERAs already fetched are kept when the
+  connection breaks off.
+- **WebMD (ChangeHealthcare):** claims are marked sent only when its program ends well.
+- **EDS and Emdeon Medical:** the same when an answer is lost.
+- **Renaissance:** a claim whose file could not be saved is no longer marked sent.
+- **RAMQ:** Open PMS cannot upload to RAMQ, and says so now. It makes the file for you to upload, and the claims wait until you set them to Sent. **Claims it marked sent before were not sent by it: check them with RAMQ.**
+- **CDAnet:** when no answer comes, the claim's message is taken back and Open PMS says that it does not know whether it went; a rejected reversal is told.
+- **MercuryDE and Denti-Cal reports:** one that fails to download is fetched the next time, and none is imported twice because of it.
+- **Every connection:** a claim that may have been sent has a warning in Send Claims, and Open PMS asks before it is sent again.
+- **Edit Claim:** the log says "Claim sent" only when it was, and a resent claim gets its new dates only then.
+
 ### Insurance plans and fees
 
 ([port note](../port-notes/BUGS-INSURANCE.md))
