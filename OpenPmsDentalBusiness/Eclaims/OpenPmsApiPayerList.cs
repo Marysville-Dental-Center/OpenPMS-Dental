@@ -11,6 +11,7 @@ using System.Globalization;
 using System.Linq;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Clearinghouse;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDentalBusiness.Eclaims {
 	///<summary>The window a payer list opens: Open Dental's Payer IDs (electid) or Clearinghouse Payers (the API's payers).</summary>
@@ -150,6 +151,12 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		///the cache, so another computer's change is seen. Signals the other computers when a row changed. Carrier Edit is checked by the window.
 		///</summary>
 		public static void SaveMedicaid(long payerNum,List<string> listPayerIds,string payerName,bool isMedicaid) {
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				if(InsuranceListCalls.MarkMedicaid(payerNum,listPayerIds.Distinct(),payerName,isMedicaid)) {
+					ElectIDs.RefreshCache();
+				}
+				return;
+			}
 			ElectIDs.RefreshCache();
 			MedicaidChanges medicaidChanges=GetMedicaidChanges(listPayerIds,payerName,isMedicaid,ElectIDs.GetDeepCopy());
 			if(medicaidChanges.IsEmpty()) {

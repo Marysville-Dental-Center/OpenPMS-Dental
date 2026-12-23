@@ -6,6 +6,7 @@ using OpenPmsDentalBusiness;
 using OpenPmsDental.UI;
 using CodeBase;
 using System.Linq;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 
 namespace OpenPmsDental {
@@ -160,21 +161,53 @@ namespace OpenPmsDental {
 			gridInsBlueBookRules.SetSelected(indexToSwap,true);
 		}
 
+		private InsBlueBookAnonShareEnable GetAnonShareEnable() {
+			if(checkEnableAnonFeeShare.Checked) {
+				return InsBlueBookAnonShareEnable.On;
+			}
+			if(listBlueBookFeature.GetSelected<AllowedFeeSchedsAutomate>()==AllowedFeeSchedsAutomate.BlueBook) {
+				//The box is not checked, and blue book is selected, so we set the preference so that they don't get prompted to turn it on again.
+				return InsBlueBookAnonShareEnable.OffNoPrompt;
+			}
+			//The box is not checked and they are selecting a setting other than the blue book feature.
+			//Sharing is turned off but if blue book is turned on again, they may be prompted to turn this pref on.
+			return InsBlueBookAnonShareEnable.Off;
+		}
+
+		///<summary>MA-ROUTE-INS: the settings, the rules in their order and, when the user agrees, the missing out of network fee schedules, in one request. False when it
+		///was refused, which was shown.</summary>
+		private bool SaveRouted() {
+			BlueBookSettings blueBookSettings=new BlueBookSettings { AllowedFeeSchedsAutomate=(AllowedFeeSchedsAutomate)listBlueBookFeature.SelectedIndex,
+				UcrFeePercent=PIn.Int(textUcrFeePercent.Text,false),IsPlanNumUsed=checkUsePlanNumInHierarchy.Checked,AllowedFeeMethod=listAllowedFeeMethod.SelectedIndex,
+				AnonShareEnable=GetAnonShareEnable() };
+			blueBookSettings.IsGenerating=blueBookSettings.AllowedFeeSchedsAutomate==AllowedFeeSchedsAutomate.LegacyBlueBook && AskGenerate();
+			List<InsBlueBookRule> listInsBlueBookRules=new List<InsBlueBookRule>();
+			for(int i=0;i<gridInsBlueBookRules.ListGridRows.Count;i++) {
+				listInsBlueBookRules.Add((InsBlueBookRule)gridInsBlueBookRules.ListGridRows[i].Tag);
+			}
+			long countPlans=0;
+			Cursor=Cursors.WaitCursor;
+			bool isSaved=InsuranceL.TrySave(() => countPlans=InsuranceListCalls.SaveBlueBook(this,blueBookSettings,listInsBlueBookRules));
+			Cursor=Cursors.Default;
+			if(!isSaved) {
+				return false;
+			}
+			if(blueBookSettings.IsGenerating) {
+				MessageBox.Show(Lan.g(this,"Done.  Allowed fee schedules added: ")+countPlans.ToString());
+			}
+			DataValid.SetInvalidNoSignal(InvalidType.Prefs,InvalidType.FeeScheds);
+			return true;
+		}
+
+		private bool AskGenerate() {
+			return MsgBox.Show(this,MsgBoxButtons.OKCancel,"Allowed fee schedules will now be set up for all insurance plans that do not already have one." +
+				"\r\nThe name of each fee schedule will exactly match the name of the carrier." +
+				"\r\nOnce created, allowed fee schedules can be easily managed from the fee schedules window.\r\nContinue?");
+		}
+
 		///<summary>Updates prefs and cache as needed.</summary>
 		private void UpdatePrefs() {
-			InsBlueBookAnonShareEnable insBlueBookAnonShareEnable;
-			if(checkEnableAnonFeeShare.Checked) {
-				insBlueBookAnonShareEnable=InsBlueBookAnonShareEnable.On;
-			}
-			else if(listBlueBookFeature.GetSelected<AllowedFeeSchedsAutomate>()==AllowedFeeSchedsAutomate.BlueBook) {
-				//The box is not checked, and blue book is selected, so we set the preference so that they don't get prompted to turn it on again.
-				insBlueBookAnonShareEnable=InsBlueBookAnonShareEnable.OffNoPrompt;
-			}
-			else {
-				//The box is not checked and they are selecting a setting other than the blue book feature.
-				//Sharing is turned off but if blue book is turned on again, they may be prompted to turn this pref on.
-				insBlueBookAnonShareEnable=InsBlueBookAnonShareEnable.Off;
-			}
+			InsBlueBookAnonShareEnable insBlueBookAnonShareEnable=GetAnonShareEnable();
 			bool changed=false;
 			changed|=Prefs.UpdateInt(PrefName.InsBlueBookAnonShareEnable,(int)insBlueBookAnonShareEnable);
 			changed|=Prefs.UpdateBool(PrefName.InsBlueBookUsePlanNumOverride,checkUsePlanNumInHierarchy.Checked);
@@ -198,10 +231,7 @@ namespace OpenPmsDental {
 
 		///<summary>Creates Out of Network fee schedules for insurance plans when the Legacy Blue Book feature is turned on.<summary>
 		private void GenerateAllowedFeeSchedules() {
-			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Allowed fee schedules will now be set up for all insurance plans that do not already have one." +
-				"\r\nThe name of each fee schedule will exactly match the name of the carrier." +
-				"\r\nOnce created, allowed fee schedules can be easily managed from the fee schedules window.\r\nContinue?"))
-			{
+			if(!AskGenerate()) {
 				return;
 			}
 			Cursor=Cursors.WaitCursor;
@@ -216,7 +246,7 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please enter a Standard Provider Fee Percent between 0 and 100.");
 				return;
 			}
-			if(listBlueBookFeature.GetSelected<AllowedFeeSchedsAutomate>()==AllowedFeeSchedsAutomate.LegacyBlueBook) {
+			if(listBlueBookFeature.GetSelected<AllowedFeeSchedsAutomate>()==AllowedFeeSchedsAutomate.LegacyBlueBook && !InsuranceCalls.IsOn()) {
 				GenerateAllowedFeeSchedules();
 			}
 			if(listBlueBookFeature.GetSelected<AllowedFeeSchedsAutomate>()==AllowedFeeSchedsAutomate.BlueBook
@@ -225,6 +255,12 @@ namespace OpenPmsDental {
 			{
 				checkEnableAnonFeeShare.Checked=MsgBox.Show(this,MsgBoxButtons.YesNo,
 					"Would you like to anonymously share insurance payment data to help us improve the Blue Book feature?");
+			}
+			if(InsuranceCalls.IsOn()) {//MA-ROUTE-INS
+				if(SaveRouted()) {
+					DialogResult=DialogResult.OK;
+				}
+				return;
 			}
 			UpdatePrefs();
 			UpdateRules();

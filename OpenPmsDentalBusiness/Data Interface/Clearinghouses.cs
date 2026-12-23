@@ -11,6 +11,7 @@ using System.Diagnostics;
 using OpenPmsDentalBusiness.Eclaims;
 using System.Threading;
 using System.Text;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDentalBusiness {
 	///<summary></summary>
@@ -255,6 +256,7 @@ namespace OpenPmsDentalBusiness {
 				clearinghouse.HqClearinghouseNum=clearinghouse.ClearinghouseNum;
 				return clearinghouse.ClearinghouseNum;
 			}
+			InsuranceCalls.CheckDirect("Clearinghouses.Insert");
 			long clearinghouseNum=Crud.ClearinghouseCrud.Insert(clearinghouse);
 			clearinghouse.HqClearinghouseNum=clearinghouseNum;
 			Crud.ClearinghouseCrud.Update(clearinghouse);
@@ -272,6 +274,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),clearinghouse);
 				return;
 			}
+			InsuranceCalls.CheckDirect("Clearinghouses.Update");
 			Crud.ClearinghouseCrud.Update(clearinghouse);
 		}
 
@@ -280,6 +283,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),clearinghouse,clearinghouseOld);
 				return;
 			}
+			InsuranceCalls.CheckDirect("Clearinghouses.Update");
 			Crud.ClearinghouseCrud.Update(clearinghouse,clearinghouseOld);
 		}
 
@@ -289,6 +293,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listClearinghousesNew,listClearinghousesOld);
 				return;
 			}
+			InsuranceCalls.CheckDirect("Clearinghouses.Sync");
 			Crud.ClearinghouseCrud.Sync(listClearinghousesNew,listClearinghousesOld);
 		}
 		#endregion
@@ -298,6 +303,10 @@ namespace OpenPmsDentalBusiness {
 		public static void Delete(Clearinghouse clearinghouseHq) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),clearinghouseHq);
+				return;
+			}
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				ClearinghouseCalls.Delete(clearinghouseHq.ClearinghouseNum);//the defaults too
 				return;
 			}
 			string command="DELETE FROM clearinghouse WHERE ClearinghouseNum = '"+POut.Long(clearinghouseHq.ClearinghouseNum)+"'";

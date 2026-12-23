@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Windows.Forms;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDental {
 	/// <summary></summary>
@@ -31,7 +32,10 @@ namespace OpenPmsDental {
 			}
 			_listInsFilingCodes=InsFilingCodes.GetDeepCopy();
 			//synch the itemorders just in case
-			for(int i=0;i<_listInsFilingCodes.Count;i++) {
+			if(InsuranceCalls.IsOn() && Security.IsAuthorized(EnumPermType.Setup,true)) {//MA-ROUTE-INS: only tidies, so opening the list never fails on it
+				changed|=OpenPmsDentalBusiness.Api.SetupLists.SetupListRefusal.TrySave(() => InsuranceListCalls.SetFilingCodeOrder(_listInsFilingCodes),out _);
+			}
+			for(int i=0;!InsuranceCalls.IsOn() && i<_listInsFilingCodes.Count;i++) {
 			  if(_listInsFilingCodes[i].ItemOrder!=i) {
 			    _listInsFilingCodes[i].ItemOrder=i;
 			    InsFilingCodes.Update(_listInsFilingCodes[i]);
@@ -126,6 +130,10 @@ namespace OpenPmsDental {
 			if(idx==0) {
 				return;
 			}
+			if(InsuranceCalls.IsOn()) {//MA-ROUTE-INS
+				MoveRouted(idx,idx-1);
+				return;
+			}
 			//swap the orders.
 			int order1=_listInsFilingCodes[idx-1].ItemOrder;
 			int order2=_listInsFilingCodes[idx].ItemOrder;
@@ -147,6 +155,10 @@ namespace OpenPmsDental {
 			if(idx==_listInsFilingCodes.Count-1) {
 				return;
 			}
+			if(InsuranceCalls.IsOn()) {//MA-ROUTE-INS
+				MoveRouted(idx,idx+1);
+				return;
+			}
 			int order1=_listInsFilingCodes[idx].ItemOrder;
 			int order2=_listInsFilingCodes[idx+1].ItemOrder;
 			_listInsFilingCodes[idx].ItemOrder=order2;
@@ -158,9 +170,20 @@ namespace OpenPmsDental {
 			gridMain.SetSelected(idx+1,true);
 		}
 
+		///<summary>MA-ROUTE-INS: two codes trade their places, in one request.</summary>
+		private void MoveRouted(int index,int indexOther) {
+			List<InsFilingCode> listInsFilingCodes=OpenPmsDentalBusiness.Api.SetupLists.SetupListsApi.Moved(_listInsFilingCodes,Math.Max(index,indexOther),isUp:true);
+			if(!InsuranceL.TrySave(() => InsuranceListCalls.SetFilingCodeOrder(listInsFilingCodes))) {
+				return;
+			}
+			changed=true;
+			FillGrid();
+			gridMain.SetSelected(indexOther,true);
+		}
+
 		private void FormInsFilingCodes_FormClosing(object sender,FormClosingEventArgs e) {
 			if(changed) {
-				DataValid.SetInvalid(InvalidType.InsFilingCodes);
+				InsuranceL.SetInvalid(InvalidType.InsFilingCodes);
 			}
 		}
 		

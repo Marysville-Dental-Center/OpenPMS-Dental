@@ -10,6 +10,7 @@ using OpenPmsDentalBusiness;
 using CodeBase;
 using System.Collections.Generic;
 using System.Linq;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDental{
 	/// <summary>
@@ -578,7 +579,7 @@ namespace OpenPmsDental{
 				return;
 			}
 			if(formClaimFormItemEdit.IsDeleted) {
-				_claimForm.Items.RemoveAll(x => x.ClaimFormItemNum == claimFormItemSelected.ClaimFormItemNum);
+				_claimForm.Items.Remove(claimFormItemSelected);//the row itself: through the API a new one has no number yet
 			}
 			FillListItems();
 			pictureBoxClaimForm.Invalidate();
@@ -947,6 +948,12 @@ namespace OpenPmsDental{
 			if(!ValidateFields()) {
 				return;
 			}
+			if(InsuranceCalls.IsOn()) {//MA-ROUTE-INS: new or changed, with its items, in one request
+				if(InsuranceL.TrySave(() => ClaimFormCalls.Save(_claimForm,_claimFormOld.IsNew ? null : _claimFormOld))) {
+					DialogResult=DialogResult.OK;
+				}
+				return;
+			}
 			ClaimForms.Update(_claimForm);
 			DialogResult=DialogResult.OK;
 		}
@@ -958,7 +965,7 @@ namespace OpenPmsDental{
 			if(DialogResult==DialogResult.OK) {
 				return;
 			}
-			if(_claimFormOld.IsNew) {
+			if(_claimFormOld.IsNew && !InsuranceCalls.IsOn()) {
 				ClaimForms.Delete(_claimForm);
 			}
 		}

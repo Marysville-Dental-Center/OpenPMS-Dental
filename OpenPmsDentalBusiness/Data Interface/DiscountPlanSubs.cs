@@ -5,6 +5,7 @@ using System.Linq;
 using System.Reflection;
 using System.Text;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 
 namespace OpenPmsDentalBusiness {
@@ -101,12 +102,14 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),discountPlanSub);
 				return;
 			}
+			InsuranceCalls.CheckDirect("DiscountPlanSubs.Update");
 			Crud.DiscountPlanSubCrud.Update(discountPlanSub);
 		}
 
 		///<summary>Updates all TP procedures.DiscountPlanAmt in the associated DiscountPlanSub date range. Order priority is based on TreatPlanPriority.</summary>
 		public static void UpdateAssociatedDiscountPlanAmts(List<DiscountPlanSub> listDiscountPlanSubs,bool isDiscountPlanSubBeingDeleted=false) {
 			Meth.NoCheckMiddleTierRole();
+			InsuranceCalls.CheckDirect("DiscountPlanSubs.UpdateAssociatedDiscountPlanAmts");
 			if(listDiscountPlanSubs.IsNullOrEmpty()) {
 				return;
 			}
@@ -154,6 +157,7 @@ namespace OpenPmsDentalBusiness {
 				discountPlanSub.DiscountSubNum=Meth.GetLong(MethodBase.GetCurrentMethod(),discountPlanSub);
 				return discountPlanSub.DiscountSubNum;
 			}
+			InsuranceCalls.CheckDirect("DiscountPlanSubs.Insert");
 			return Crud.DiscountPlanSubCrud.Insert(discountPlanSub);
 		}
 
@@ -163,6 +167,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),discountSubNum);
 				return;
 			}
+			InsuranceCalls.CheckDirect("DiscountPlanSubs.Delete");
 			Crud.DiscountPlanSubCrud.Delete(discountSubNum);
 		}
 
@@ -170,6 +175,10 @@ namespace OpenPmsDentalBusiness {
 		///dropping it by hand does, keeps a note of the subscriber as a commlog (RULES-B, B10), then deletes it and logs that.</summary>
 		public static void DropForInsurance(DiscountPlanSub discountPlanSub) {
 			Meth.NoCheckMiddleTierRole();
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				DiscountPlanCalls.DropSub(discountPlanSub.DiscountSubNum,isNoteKept:true);
+				return;
+			}
 			UpdateAssociatedDiscountPlanAmts(new List<DiscountPlanSub> { discountPlanSub },isDiscountPlanSubBeingDeleted:true);
 			//As it is now: the caller's copy may be older than the note, or another computer may have dropped the plan and kept the note already.
 			List<DiscountPlanSub> listDiscountPlanSubs=GetSubsForPats(new List<long> { discountPlanSub.PatNum });
@@ -196,6 +205,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),patNum);
 				return;
 			}
+			InsuranceCalls.CheckDirect("DiscountPlanSubs.DeleteForPatient");
 			string command="DELETE FROM discountplansub WHERE PatNum = "+POut.Long(patNum);
 			Db.NonQ(command);
 		}

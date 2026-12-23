@@ -14,6 +14,7 @@ using CodeBase;
 using System.Resources;
 using System.Globalization;
 using System.Text;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDental{
 	/// <summary>
@@ -99,7 +100,9 @@ namespace OpenPmsDental{
 			}
 			//just insert it into the db.
 			ClaimForm claimFormInternal = (ClaimForm)gridInternal.ListGridRows[gridInternal.GetSelectedIndex()].Tag;
-			ClaimForms.Insert(claimFormInternal,includeClaimFormItems:true);
+			if(!InsuranceL.TrySave(() => ClaimForms.Insert(claimFormInternal,includeClaimFormItems:true))) {
+				return;
+			}
 			FillGridCustom();
 		}
 
@@ -130,7 +133,9 @@ namespace OpenPmsDental{
 		///<summary>Add a custom claim form.</summary>
 		private void butAdd_Click(object sender, System.EventArgs e) {
 			ClaimForm claimForm=new ClaimForm();
-			ClaimForms.Insert(claimForm,false);
+			if(!InsuranceCalls.IsOn()) {//MA-ROUTE-INS: through the API the window makes it
+				ClaimForms.Insert(claimForm,false);
+			}
 			claimForm.IsNew=true;
 			using FormClaimFormEdit formClaimFormEdit=new FormClaimFormEdit(claimForm);
 			formClaimFormEdit.ShowDialog();
@@ -151,7 +156,11 @@ namespace OpenPmsDental{
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete custom claim form?")) {
 				return;
 			}
-			if(!ClaimForms.Delete(claimForm)){
+			bool isDeleted=false;
+			if(!InsuranceL.TrySave(() => isDeleted=ClaimForms.Delete(claimForm))) {
+				return;
+			}
+			if(!isDeleted){
 				//26.2: it can also be a provider's default claim form; name those providers.
 				List<string> listProvAbbrs=ClaimFormDefaults.GetProviderAbbrsUsing(claimForm.ClaimFormNum);
 				if(listProvAbbrs.Count>0) {
@@ -174,7 +183,9 @@ namespace OpenPmsDental{
 			}
 			ClaimForm claimForm=(ClaimForm)gridCustom.ListGridRows[gridCustom.GetSelectedIndex()].Tag;
 			//claimFormCur.UniqueID="";//designates it as a user added claimform
-			ClaimForms.Insert(claimForm,includeClaimFormItems:true);//this duplicates the original claimform, but no items.
+			if(!InsuranceL.TrySave(() => ClaimForms.Insert(claimForm,includeClaimFormItems:true))) {//this duplicates the original claimform, but no items.
+				return;
+			}
 			changed=true;
 			FillGridCustom();
 		}
@@ -224,7 +235,9 @@ namespace OpenPmsDental{
 				MessageBox.Show(ex.Message);
 				return;
 			}
-			ClaimForms.Insert(claimForm,includeClaimFormItems:true);//now we have a primary key.
+			if(!InsuranceL.TrySave(() => ClaimForms.Insert(claimForm,includeClaimFormItems:true))) {//now we have a primary key.
+				return;
+			}
 			MsgBox.Show(this,"Imported");
 			changed=true;
 			FillGridCustom();
@@ -255,13 +268,16 @@ namespace OpenPmsDental{
 			}
 			ClaimForm claimFormCur = (ClaimForm)gridCustom.ListGridRows[gridCustom.GetSelectedIndex()].Tag;
 			ClaimForm claimFormNew = comboReassign.GetSelected<ClaimForm>();
-			long result=ClaimForms.Reassign(claimFormCur.ClaimFormNum,claimFormNew.ClaimFormNum);
+			long result=0;
+			if(!InsuranceL.TrySave(() => result=ClaimForms.Reassign(claimFormCur.ClaimFormNum,claimFormNew.ClaimFormNum))) {
+				return;
+			}
 			MessageBox.Show(result.ToString()+Lan.g(this," plans changed."));
 		}
 
 		private void FormClaimForms_Closing(object sender, System.ComponentModel.CancelEventArgs e) {
 			if(changed){
-				DataValid.SetInvalid(InvalidType.ClaimForms);
+				InsuranceL.SetInvalid(InvalidType.ClaimForms);
 			}
 		}
 	}

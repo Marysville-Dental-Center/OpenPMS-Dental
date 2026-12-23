@@ -5,6 +5,8 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
+using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDental {
 	/// <summary></summary>
@@ -60,7 +62,7 @@ namespace OpenPmsDental {
 				InsFilingCodeSubtypes.DeleteForInsFilingCode(InsFilingCodeCur.InsFilingCodeNum);
 			}
 			catch(Exception ex) {
-				MessageBox.Show(ex.Message);
+				MessageBox.Show(InsuranceCalls.GetUserText(ex));
 			}
 			return;
 		}
@@ -77,7 +79,7 @@ namespace OpenPmsDental {
 				InsFilingCodeSubtypes.Update(frmInsFilingCodeSubtypeEdit.InsFilingCodeSubtypeCur);
 			} 
 			catch(Exception ex){
-				MessageBox.Show(ex.Message);
+				MessageBox.Show(InsuranceCalls.GetUserText(ex));
 				return;
 			}
 			FillGrid();
@@ -96,14 +98,16 @@ namespace OpenPmsDental {
 				//save the filing code to the database to generate the InsFilingCodeNum,
 				//so that we can then save the InsFilingCodeSubtype record with the correct
 				//foreign key.
-				SaveFilingCode();
+				if(!InsuranceL.TrySave(SaveFilingCode)) {
+					return;
+				}
 			}
 			frmInsFilingCodeSubtypeEdit.InsFilingCodeSubtypeCur.InsFilingCodeNum=InsFilingCodeCur.InsFilingCodeNum;
 			try {
 				InsFilingCodeSubtypes.Insert(frmInsFilingCodeSubtypeEdit.InsFilingCodeSubtypeCur);
 			} 
 			catch(Exception ex) {
-				MessageBox.Show(ex.Message);
+				MessageBox.Show(InsuranceCalls.GetUserText(ex));
 				return;
 			}
 			FillGrid();
@@ -122,6 +126,7 @@ namespace OpenPmsDental {
 		}
 
 		private void SaveFilingCode(){
+			InsFilingCode insFilingCodeOld=SetupListRefusal.CopyOf(InsFilingCodeCur);
 			InsFilingCodeCur.Descript=textDescription.Text;
 			InsFilingCodeCur.EclaimCode=textEclaimCode.Text;
 			InsFilingCodeCur.GroupType=comboGroup.GetSelectedDefNum();
@@ -130,7 +135,7 @@ namespace OpenPmsDental {
 				InsFilingCodeCur.InsFilingCodeNum=InsFilingCodes.Insert(InsFilingCodeCur);
 				return;
 			}
-			InsFilingCodes.Update(InsFilingCodeCur);
+			InsFilingCodes.Update(InsFilingCodeCur,insFilingCodeOld);
 		}
 
 		private void CheckSubtypeButtonEnabled(){

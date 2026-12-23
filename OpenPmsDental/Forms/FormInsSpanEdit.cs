@@ -6,6 +6,7 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDental{
 ///<summary></summary>
@@ -48,7 +49,7 @@ namespace OpenPmsDental{
 				}
 			}
 			catch(ApplicationException ex){
-				MessageBox.Show(ex.Message);
+				MessageBox.Show(InsuranceCalls.GetUserText(ex));
 				return;
 			}
 			DialogResult=DialogResult.OK;
@@ -59,7 +60,9 @@ namespace OpenPmsDental{
 				DialogResult=DialogResult.Cancel;
 				return;
 			}
-			CovSpans.Delete(_covSpan);
+			if(!InsuranceL.TrySave(() => CovSpans.Delete(_covSpan))) {
+				return;
+			}
 			DialogResult=DialogResult.OK;
 
 		}

@@ -12,6 +12,7 @@ using CodeBase;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Eclaims;
 using OpenPmsDentalBusiness.VendorDirect.DentalXChange;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDental{
 	/// <summary>
@@ -721,7 +722,15 @@ namespace OpenPmsDental{
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"This clearinghouse will be deleted for all clinics.  Continue?")){
 				return;
 			}
-			Clearinghouses.Delete(ClearinghouseHq);
+			if(!InsuranceL.TrySave(() => Clearinghouses.Delete(ClearinghouseHq))) {
+				return;
+			}
+			if(InsuranceCalls.IsOn()) {//MA-ROUTE-INS: the API took it out of the practice's defaults
+				DataValid.SetInvalidNoSignal(InvalidType.Prefs);
+				ClearinghouseCur=null;
+				DialogResult=DialogResult.OK;
+				return;
+			}
 			if(Clearinghouses.ClearDefaults(ClearinghouseHq.ClearinghouseNum)) {
 				DataValid.SetInvalid(InvalidType.Prefs);
 			}
@@ -732,6 +741,13 @@ namespace OpenPmsDental{
 		private void butSave_Click(object sender,System.EventArgs e) {
 			if(!SaveToCache()) {//Validation failed.
 				return;//Block user from leaving.
+			}
+			if(InsuranceCalls.IsOn()) {//MA-ROUTE-INS
+				if(SaveRouted()) {
+					SavePreferences();
+					DialogResult=DialogResult.OK;
+				}
+				return;
 			}
 			//When saving, hash all passwords.
 			ConcealClearinghousePass(ClearinghouseHq);
@@ -767,6 +783,18 @@ namespace OpenPmsDental{
 			for(int i=0;i<ListClearinghousesClinOld.Count;i++) {
 				RevealClearinghousePass(ListClearinghousesClinOld[i]);
 			}
+			SavePreferences();
+			DialogResult=DialogResult.OK;
+		}
+
+		///<summary>MA-ROUTE-INS: the practice's row and the clinics' in one request, with the passwords that were typed. The API stores them concealed and writes the lines
+		///about XConnect. False when it was refused, which was shown.</summary>
+		private bool SaveRouted() {
+			return InsuranceL.TrySave(() => ClearinghouseCalls.Save(ClearinghouseHq,ClearinghouseHqOld,ListClearinghousesClin,ListClearinghousesClinOld,IsNew));
+		}
+
+		///<summary>The window's settings that are no part of the clearinghouse.</summary>
+		private void SavePreferences() {
 			//If the DXC attachment saving preferences changed send a signal to have all clients update their preference cache.
 			bool hasPrefChanged=Prefs.UpdateBool(PrefName.SaveDXCSOAPAsXML,checkSaveDXCSoap.Checked);//Can't do this in the if check or we risk not running the right side of the OR.
 			//The partner identity is a setting of the program's own: ForkSettings.Save writes its security-log entry (no values) and the signal.
@@ -782,7 +810,6 @@ namespace OpenPmsDental{
   		if(hasPrefChanged) {
 				DataValid.SetInvalid(InvalidType.Prefs);
 			}
-			DialogResult=DialogResult.OK;
 		}
 
 	}

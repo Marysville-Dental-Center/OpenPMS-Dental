@@ -5,6 +5,7 @@ using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDental {
 	public partial class FormDiscountPlanSubEdit:FormODBase {
@@ -84,7 +85,15 @@ namespace OpenPmsDental {
 			if(!MsgBox.Show(MsgBoxButtons.OKCancel,"Drop Discount Plan?")) {
 				return;
 			}
-			if(!string.IsNullOrWhiteSpace(textSubNote.Text) && MsgBox.Show(MsgBoxButtons.YesNo,Lan.g("Commlogs","Save Subscriber Note to Commlog?"))) {
+			bool isNoteKept=!string.IsNullOrWhiteSpace(textSubNote.Text) && MsgBox.Show(MsgBoxButtons.YesNo,Lan.g("Commlogs","Save Subscriber Note to Commlog?"));
+			if(InsuranceCalls.IsOn()) {//MA-ROUTE-INS
+				bool isNoteTyped=textSubNote.Text!=DiscountPlanSubCur.SubNote;//the API keeps the note as it is stored
+				if(!InsuranceL.TrySave(() => DiscountPlanCalls.DropSub(DiscountPlanSubCur.DiscountSubNum,isNoteKept && !isNoteTyped))) {
+					return;
+				}
+				isNoteKept&=isNoteTyped;
+			}
+			if(isNoteKept) {
 				Commlog commlog=new Commlog();
 				commlog.PatNum=DiscountPlanSubCur.PatNum;
 				commlog.CommDateTime=DateTime.Now;
@@ -93,6 +102,11 @@ namespace OpenPmsDental {
 				commlog.Note+=textSubNote.Text;
 				commlog.UserNum=Security.CurUser.UserNum;
 				Commlogs.Insert(commlog);
+			}
+			if(InsuranceCalls.IsOn()) {
+				DiscountPlanSubCur=null;
+				DialogResult=DialogResult.OK;
+				return;
 			}
 			DiscountPlanSubs.UpdateAssociatedDiscountPlanAmts(new List<DiscountPlanSub>{ DiscountPlanSubCur },true);
 			DiscountPlanSubs.Delete(DiscountPlanSubCur.DiscountSubNum);
@@ -115,6 +129,16 @@ namespace OpenPmsDental {
 				return;
 			}
 			DiscountPlanSubCur.SubNote=textSubNote.Text;
+			if(InsuranceCalls.IsOn()) {//MA-ROUTE-INS
+				DiscountPlanSubCur.PatNum=PatNum;
+				string planNote=DiscountPlanCur.PlanNote==textPlanNote.Text ? null : textPlanNote.Text;
+				if(!InsuranceL.TrySave(() => DiscountPlanCalls.SaveSub(DiscountPlanSubCur,planNote))) {
+					return;
+				}
+				DiscountPlanCur.PlanNote=textPlanNote.Text;
+				DialogResult=DialogResult.OK;
+				return;
+			}
 			DiscountPlanSub discountPlanSub=DiscountPlanSubs.GetSubForPat(PatNum);
 			if(discountPlanSub!=null) {
 				DiscountPlanSubs.Update(DiscountPlanSubCur);

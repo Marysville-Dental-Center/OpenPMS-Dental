@@ -7,6 +7,7 @@ using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Softphone;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDental {
 	public partial class FormInsVerificationList:FormODBase {
@@ -537,6 +538,19 @@ namespace OpenPmsDental {
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Are you sure you want to verify the selected "+verifyType+"?")) {
 				return;
 			}
+			if(InsuranceCalls.IsOn()) {//MA-ROUTE-INS
+				InsuranceL.TrySave(() => {
+					if(planToVerifyEnum!=PlanToVerify.InsuranceBenefits) {
+						VerifyCalls.Verify(insVerifyGridObject.InsVerifyPat);
+					}
+					if(planToVerifyEnum!=PlanToVerify.PatientEligibility) {
+						VerifyCalls.Verify(insVerifyGridObject.InsVerifyPlan);
+					}
+				});
+				FillDisplayInfo(null);
+				FillControls();
+				return;
+			}
 			string appointmentScheduledDays=textAppointmentScheduledDaysStandard.Text;
 			string patientEnrollmentDays=textPatientEnrollmentDaysStandard.Text;
 			string insBenefitEligibilityDays=textInsBenefitEligibilityDaysStandard.Text;
@@ -721,6 +735,11 @@ namespace OpenPmsDental {
 		}
 
 		#region Assigning Logic
+		///<summary>The verifications of the lines: the coverage's, the plan's or both of each.</summary>
+		private static IEnumerable<InsVerify> GetRows(List<InsVerifyGridObject> listInsVerifyGridObjects) {
+			return listInsVerifyGridObjects.SelectMany(x => new[] { x.InsVerifyPat,x.InsVerifyPlan });
+		}
+
 		private void butAssignUser_Click(object sender,EventArgs e) {
 			GridOD grid=GetVisibleGrid();
 			if(!grid.In(gridAssignStandard,gridAssignMedicaid)) { //Shouldn't happen.
@@ -736,6 +755,11 @@ namespace OpenPmsDental {
 				}
 			}
 			List<InsVerifyGridObject> listInsVerifyGridObjects=GetSelectedInsVerifyList();
+			if(InsuranceCalls.IsOn()) {//MA-ROUTE-INS
+				InsuranceL.TrySave(() => VerifyCalls.Assign(GetRows(listInsVerifyGridObjects),userNum:_userNumAssign,note:GetInsVerifyNote()));
+				FillControls();
+				return;
+			}
 			DateTime dateTimeAssigned=DateTime.Now;//datetime since Open Dental 25.4: the time of day is kept.
 			for(int i=0;i<listInsVerifyGridObjects.Count;i++) {
 				if(listInsVerifyGridObjects[i].InsVerifyPat!=null) {
@@ -982,6 +1006,11 @@ namespace OpenPmsDental {
 				statusNote=inputBox.StringResult;
 				hasChanged=true;
 			}
+			if(InsuranceCalls.IsOn()) {//MA-ROUTE-INS
+				InsuranceL.TrySave(() => VerifyCalls.Assign(GetRows(isVerifyGrid ? new List<InsVerifyGridObject> { _insVerifyGridObjectRowSelected } : GetSelectedInsVerifyList()),
+					defNum:statusDefNum,note:hasChanged ? statusNote : null));
+				return;
+			}
 			DateTime dateTimeAssigned=DateTime.Now;//datetime since Open Dental 25.4: the time of day is kept.
 			if(isVerifyGrid) {
 				if(_insVerifyGridObjectRowSelected.InsVerifyPat!=null) {
@@ -1039,6 +1068,12 @@ namespace OpenPmsDental {
 
 		private void menuItemAssignUserDropDown_Click(object sender, EventArgs e) {
 			Userod userod=(Userod)((ToolStripMenuItem)sender).Tag;
+			if(InsuranceCalls.IsOn()) {//MA-ROUTE-INS
+				InsuranceL.TrySave(() => VerifyCalls.Assign(GetRows(tabControl1.SelectedTab==tabVerify ? new List<InsVerifyGridObject> { _insVerifyGridObjectRowSelected }
+					: GetSelectedInsVerifyList()),userNum:userod.UserNum));
+				FillControls();
+				return;
+			}
 			DateTime dateTimeAssigned=DateTime.Now;//datetime since Open Dental 25.4: the time of day is kept.
 			if(tabControl1.SelectedTab==tabVerify) {
 				if(_insVerifyGridObjectRowSelected.InsVerifyPat!=null) {

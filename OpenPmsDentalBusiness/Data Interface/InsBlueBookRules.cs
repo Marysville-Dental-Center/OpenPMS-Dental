@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Data;
 using System.Reflection;
 using System.Text;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -26,6 +27,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),insBlueBookRule,insBlueBookRuleOld);
 				return;
 			}
+			InsuranceCalls.CheckDirect("InsBlueBookRules.Update");
 			Crud.InsBlueBookRuleCrud.Update(insBlueBookRule,insBlueBookRuleOld);
 		}
 		#endregion Modification Methods

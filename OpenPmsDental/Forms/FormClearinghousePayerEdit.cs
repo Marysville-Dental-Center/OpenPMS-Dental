@@ -402,7 +402,8 @@ namespace OpenPmsDental {
 			if(!OpenPmsApiPayerList.IsMedicaidSaveNeeded(_payerEditOriginal.ListPayerIds,_isMedicaidOriginal,listPayerIds,checkMedicaid.Checked)) {
 				return;
 			}
-			OpenPmsApiPayerList.SaveMedicaid(clearinghousePayer?.PayerNum??PayerNum,listPayerIds,clearinghousePayer?.Name??payerEdit.Name,checkMedicaid.Checked);
+			//The payer is saved; a refusal here is shown, and the box is still to be set when the payer is opened again.
+			InsuranceL.TrySave(() => OpenPmsApiPayerList.SaveMedicaid(clearinghousePayer?.PayerNum??PayerNum,listPayerIds,clearinghousePayer?.Name??payerEdit.Name,checkMedicaid.Checked));
 		}
 	}
 }

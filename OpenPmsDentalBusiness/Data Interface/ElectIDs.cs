@@ -6,6 +6,7 @@ using System.Drawing;
 using System.Linq;
 using System.Reflection;
 using System.Xml;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDentalBusiness{
 
@@ -76,12 +77,19 @@ namespace OpenPmsDentalBusiness{
 				electID.ElectIDNum=Meth.GetLong(MethodBase.GetCurrentMethod(),electID);
 				return electID.ElectIDNum;
 			}
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				return InsuranceCalls.Rows<ElectID>().Insert(electID);
+			}
 			return Crud.ElectIDCrud.Insert(electID);
 		}
 
 		public static void Update(ElectID electID) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),electID);
+				return;
+			}
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				InsuranceCalls.Rows<ElectID>().Update(electID);
 				return;
 			}
 			Crud.ElectIDCrud.Update(electID);
@@ -91,6 +99,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),electIDNew,electIDOld);
 			}
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				return InsuranceCalls.Rows<ElectID>().Update(electIDNew,electIDOld);
+			}
 			return Crud.ElectIDCrud.Update(electIDNew,electIDOld);
 		}
 
@@ -98,6 +109,11 @@ namespace OpenPmsDentalBusiness{
 		public static void UpsertFromDentalXChange(List<Dentalxchange2016.supportedTransPayer> listSupportedTransPayers) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listSupportedTransPayers);
+				return;
+			}
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				InsuranceListCalls.UpsertElectIDs("ClaimConnect",listSupportedTransPayers.Select(x => new Api.UpsertElectIDsRequestPayersItem { PayorID=x.PayerIDCode??"",
+					CarrierName=x.Name??"",Attributes=String.Join(",",Eclaims.ClaimConnect.GetAttributes(x).Select(y => (int)y)) }));
 				return;
 			}
 			bool hasChanged=false;
@@ -127,6 +143,11 @@ namespace OpenPmsDentalBusiness{
 		public static void UpsertFromEDS(List<IdNameAttributes> listIdNameAttributess) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listIdNameAttributess);
+				return;
+			}
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				InsuranceListCalls.UpsertElectIDs("EDS",listIdNameAttributess.Select(x => new Api.UpsertElectIDsRequestPayersItem { PayorID=x.ID??"",CarrierName=x.Name??"",
+					Attributes=x.Attributes??"" }));
 				return;
 			}
 			bool hasChanged=false;

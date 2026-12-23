@@ -3,6 +3,7 @@ using System.IO;
 using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDental {
 	public partial class FormDiscountPlanMerge:FormODBase {
@@ -60,9 +61,14 @@ namespace OpenPmsDental {
 				return;//The user chose not to merge.
 			}
 			Cursor=Cursors.WaitCursor;
-			DiscountPlans.MergeTwoPlans(_discountPlanInto,_discountPlanFrom);
+			bool isMerged=InsuranceL.TrySave(() => DiscountPlans.MergeTwoPlans(_discountPlanInto,_discountPlanFrom));
 			Cursor=Cursors.Default;
-			SecurityLogs.MakeLogEntry(EnumPermType.DiscountPlanMerge,0,$"{_discountPlanFrom.Description} merged into {_discountPlanInto.Description}");
+			if(!isMerged) {
+				return;
+			}
+			if(!InsuranceCalls.IsOn()) {//else the API wrote the log
+				SecurityLogs.MakeLogEntry(EnumPermType.DiscountPlanMerge,0,$"{_discountPlanFrom.Description} merged into {_discountPlanInto.Description}");
+			}
 			MsgBox.Show(this,"Plans merged successfully.");
 			_discountPlanFrom=null;
 			textDescriptionFrom.Text="";

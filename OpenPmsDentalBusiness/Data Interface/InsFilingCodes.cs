@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Data;
 using System.Reflection;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -93,6 +94,9 @@ namespace OpenPmsDentalBusiness{
 			insFilingCode.Descript=descript;
 			insFilingCode.EclaimCode=eclaimCode;
 			insFilingCode.ItemOrder=(itemOrderMax+1);
+			if(InsuranceCalls.IsOn()) {//MA-ROUTE-INS: only read here; importInsPlanMember makes it, for a plan that needs it
+				return insFilingCode;
+			}
 			Insert(insFilingCode);
 			//Into the cache here and at the other computers: an 834 asks for the same code for every member and would make one for each.
 			RefreshCache();
@@ -114,13 +118,31 @@ namespace OpenPmsDentalBusiness{
 				insFilingCode.InsFilingCodeNum=Meth.GetLong(MethodBase.GetCurrentMethod(),insFilingCode);
 				return insFilingCode.InsFilingCodeNum;
 			}
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				return InsuranceCalls.Rows<InsFilingCode>().Insert(insFilingCode);
+			}
 			return Crud.InsFilingCodeCrud.Insert(insFilingCode);
+		}
+
+		///<summary>The same for a window that keeps the row as it was loaded: through the OpenPMS API, a change made elsewhere meanwhile is then refused instead of
+		///overwritten.</summary>
+		public static void Update(InsFilingCode insFilingCode,InsFilingCode insFilingCodeOld) {
+			Meth.NoCheckMiddleTierRole();
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				InsuranceCalls.Rows<InsFilingCode>().Update(insFilingCode,insFilingCodeOld);
+				return;
+			}
+			Update(insFilingCode);
 		}
 
 		///<summary></summary>
 		public static void Update(InsFilingCode insFilingCode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),insFilingCode);
+				return;
+			}
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				InsuranceCalls.Rows<InsFilingCode>().Update(insFilingCode);
 				return;
 			}
 			Crud.InsFilingCodeCrud.Update(insFilingCode);
@@ -130,6 +152,15 @@ namespace OpenPmsDentalBusiness{
 		public static void Delete(long insFilingCodeNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),insFilingCodeNum);
+				return;
+			}
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				try {
+					InsuranceCalls.Delete<InsFilingCode>(insFilingCodeNum);//its subtypes too
+				}
+				catch(Api.ApiInUseException ex) {
+					throw new ApplicationException(Lans.g("InsFilingCode","Already in use by insplans."),ex);
+				}
 				return;
 			}
 			string command="SELECT COUNT(*) FROM insplan WHERE FilingCode="+POut.Long(insFilingCodeNum);

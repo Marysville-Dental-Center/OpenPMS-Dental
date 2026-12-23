@@ -10,6 +10,7 @@ using System.Resources;
 using System.Windows.Forms;
 using System.Xml;
 using System.Xml.Serialization;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -89,6 +90,9 @@ namespace OpenPmsDentalBusiness{
 				claimForm.ClaimFormNum=Meth.GetLong(MethodBase.GetCurrentMethod(),claimForm,includeClaimFormItems);
 				return claimForm.ClaimFormNum;
 			}
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				return ClaimFormCalls.Save(claimForm,null,isNew:true,hasItems:includeClaimFormItems);
+			}
 			long claimFormNum=Crud.ClaimFormCrud.Insert(claimForm);
 			if(includeClaimFormItems) {
 				for(int i=0;i<claimForm.Items.Count;i++){
@@ -138,6 +142,10 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),claimForm);
 				return;
 			}
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				ClaimFormCalls.Save(claimForm,null);
+				return;
+			}
 			//Synch the claim form items associated to this claim form first.
 			ClaimFormItems.DeleteAllForClaimForm(claimForm.ClaimFormNum);
 			for(int i=0;i<claimForm.Items.Count;i++){
@@ -151,6 +159,9 @@ namespace OpenPmsDentalBusiness{
 		public static bool Delete(ClaimForm claimForm){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),claimForm);
+			}
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				return ClaimFormCalls.Delete(claimForm.ClaimFormNum);
 			}
 			//first, do dependency testing
 			string command="SELECT * FROM insplan WHERE claimformnum = '"
@@ -239,6 +250,9 @@ namespace OpenPmsDentalBusiness{
 		public static long Reassign(long claimFormNumOld,long claimFormNumNew) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetLong(MethodBase.GetCurrentMethod(),claimFormNumOld,claimFormNumNew);
+			}
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				return ClaimFormCalls.Reassign(claimFormNumOld,claimFormNumNew);
 			}
 			string command="UPDATE insplan SET ClaimFormNum="+POut.Long(claimFormNumNew)
 				+" WHERE ClaimFormNum="+POut.Long(claimFormNumOld);

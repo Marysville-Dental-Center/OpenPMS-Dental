@@ -5,6 +5,7 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Eclaims;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDental {
 	/// <summary>
@@ -372,7 +373,10 @@ namespace OpenPmsDental {
 			else{
 				ClaimFormItemCur.FieldName=FieldNames[listFieldName.SelectedIndex];
 			}
-			if(IsNew)
+			if(InsuranceCalls.IsOn()) {
+				//MA-ROUTE-INS: saved with the form
+			}
+			else if(IsNew)
 				ClaimFormItems.Insert(ClaimFormItemCur);
 			else
 				ClaimFormItems.Update(ClaimFormItemCur);

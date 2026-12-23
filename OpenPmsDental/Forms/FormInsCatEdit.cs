@@ -6,6 +6,7 @@ using System.Windows.Forms;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 using System.Globalization;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDental {
 	///<summary></summary>
@@ -47,6 +48,7 @@ namespace OpenPmsDental {
 				MessageBox.Show(Lan.g(this,"Please fix data entry errors first."));
 				return;
 			}
+			CovCat covCatOld=_covCat.Copy();
 			_covCat.Description=textDescription.Text;
 			if(textPercent.Text=="") {
 				_covCat.DefaultPercent=-1;
@@ -56,11 +58,15 @@ namespace OpenPmsDental {
 			}
 			_covCat.IsHidden=checkHidden.Checked;
 			_covCat.EbenefitCat=(EbenefitCategory)comboCat.SelectedIndex;
-			if(IsNew){
-				CovCats.Insert(_covCat);
-			}
-			else{
-				CovCats.Update(_covCat);
+			if(!InsuranceL.TrySave(() => {
+				if(IsNew){
+					CovCats.Insert(_covCat);
+				}
+				else{
+					CovCats.Update(_covCat,covCatOld);
+				}
+			},_covCat,covCatOld)) {
+				return;
 			}
 			DialogResult=DialogResult.OK;
 		}

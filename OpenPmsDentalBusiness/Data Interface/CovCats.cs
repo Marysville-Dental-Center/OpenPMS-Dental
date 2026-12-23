@@ -6,6 +6,7 @@ using System.Globalization;
 using System.Reflection;
 using System.Linq;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDentalBusiness {
 	///<summary></summary>
@@ -49,6 +50,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),covCat);
 				return;
 			}
+			InsuranceCalls.CheckDirect("CovCats.Delete");
 			string command="DELETE FROM covcat "
 				+"WHERE CovCatNum = '"+POut.Long(covCat.CovCatNum)+"'";
 			Db.NonQ(command);
@@ -135,10 +137,25 @@ namespace OpenPmsDentalBusiness {
 		}
 		#endregion
 
+		///<summary>The same for a window that keeps the row as it was loaded: through the OpenPMS API, a change made elsewhere meanwhile is then refused instead of
+		///overwritten.</summary>
+		public static void Update(CovCat covcat,CovCat covcatOld) {
+			Meth.NoCheckMiddleTierRole();
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				InsuranceCalls.Rows<CovCat>().Update(covcat,covcatOld);
+				return;
+			}
+			Update(covcat);
+		}
+
 		///<summary></summary>
 		public static void Update(CovCat covcat) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),covcat);
+				return;
+			}
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				InsuranceCalls.Rows<CovCat>().Update(covcat);
 				return;
 			}
 			Crud.CovCatCrud.Update(covcat);
@@ -149,6 +166,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				covcat.CovCatNum=Meth.GetLong(MethodBase.GetCurrentMethod(),covcat);
 				return covcat.CovCatNum;
+			}
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				return InsuranceCalls.Rows<CovCat>().Insert(covcat);
 			}
 			return Crud.CovCatCrud.Insert(covcat);
 		}
@@ -161,6 +181,10 @@ namespace OpenPmsDentalBusiness {
 			if(oldOrder==0 || oldOrder==-1) {
 				return;
 			}
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				InsuranceListCalls.SwapCovCats(covcat.CovCatNum,oldOrder,listCovCats[oldOrder-1].CovCatNum,oldOrder-1);
+				return;
+			}
 			SetOrder(listCovCats[oldOrder],oldOrder-1);
 			SetOrder(listCovCats[oldOrder-1],oldOrder);
 		}
@@ -171,6 +195,10 @@ namespace OpenPmsDentalBusiness {
 			List<CovCat> listCovCats=CovCats.GetDeepCopy();
 			int oldOrder=listCovCats.FindIndex(x => x.CovCatNum==covcat.CovCatNum);
 			if(oldOrder==listCovCats.Count-1 || oldOrder==-1) {
+				return;
+			}
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				InsuranceListCalls.SwapCovCats(covcat.CovCatNum,oldOrder,listCovCats[oldOrder+1].CovCatNum,oldOrder+1);
 				return;
 			}
 			SetOrder(listCovCats[oldOrder],oldOrder+1);
@@ -273,6 +301,7 @@ namespace OpenPmsDentalBusiness {
 		public static void SetOrdersToDefault() {
 			//This can only be run if the validation checks have been run first.
 			Meth.NoCheckMiddleTierRole();
+			InsuranceCalls.CheckDirect("CovCats.SetOrdersToDefault");
 			if(CultureInfo.CurrentCulture.Name.EndsWith("CA")) {
 				SetOrder(GetForEbenCat(EbenefitCategory.General),0);
 				SetOrder(GetForEbenCat(EbenefitCategory.Diagnostic),1);
@@ -330,6 +359,7 @@ namespace OpenPmsDentalBusiness {
 
 		public static void SetSpansToDefault() {
 			Meth.NoCheckMiddleTierRole();
+			InsuranceCalls.CheckDirect("CovCats.SetSpansToDefault");
 			if(CultureInfo.CurrentCulture.Name.EndsWith("CA")) {//Canadian. en-CA or fr-CA
 				SetSpansToDefaultCanada();
 			}

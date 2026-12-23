@@ -192,7 +192,7 @@ namespace OpenPmsDental{
 			}
 			formClearinghouseEdit.ShowDialog();
 			if(formClearinghouseEdit.DialogResult==DialogResult.OK) {
-				DataValid.SetInvalid(InvalidType.ClearHouses);
+				InsuranceL.SetInvalid(InvalidType.ClearHouses);
 			}
 			return true;
 		}
@@ -531,7 +531,7 @@ namespace OpenPmsDental{
 			}
 			if(_listHasChanged) {
 				//update all computers including this one:
-				DataValid.SetInvalid(InvalidType.ClearHouses);  //This needs to be done before the cache calls below.
+				InsuranceL.SetInvalid(InvalidType.ClearHouses);  //This needs to be done before the cache calls below.
 			}
 			//validate that the default dental clearinghouse is not type mismatched.
 			Clearinghouse clearinghouseDent=Clearinghouses.GetClearinghouse(PrefC.GetLong(PrefName.ClearinghouseDefaultDent));

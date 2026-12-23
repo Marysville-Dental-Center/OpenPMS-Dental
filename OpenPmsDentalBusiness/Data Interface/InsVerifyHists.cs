@@ -5,6 +5,7 @@ using System.Reflection;
 using System.Text;
 using System.Linq;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -33,6 +34,7 @@ namespace OpenPmsDentalBusiness{
 				insVerifyHist.InsVerifyHistNum=Meth.GetLong(MethodBase.GetCurrentMethod(),insVerifyHist);
 				return insVerifyHist.InsVerifyHistNum;
 			}
+			InsuranceCalls.CheckDirect("InsVerifyHists.Insert");
 			return Crud.InsVerifyHistCrud.Insert(insVerifyHist);
 		}
 

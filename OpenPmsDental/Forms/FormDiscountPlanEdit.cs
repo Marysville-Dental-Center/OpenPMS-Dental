@@ -7,6 +7,7 @@ using CodeBase;
 using OpenPmsDental.UI;
 using System.Drawing;
 using System.Text;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDental {
 	public partial class FormDiscountPlanEdit:FormODBase {
@@ -200,6 +201,7 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please fix data entry errors first.");
 				return;
 			}
+			DiscountPlan discountPlanBefore=SetupListsL.Copy(DiscountPlanCur);
 			DiscountPlanCur.AnnualMax=PIn.Double(textAnnualMax.Text);
 			if(string.IsNullOrWhiteSpace(textAnnualMax.Text)) {
 				DiscountPlanCur.AnnualMax=-1;
@@ -216,6 +218,19 @@ namespace OpenPmsDental {
 			DiscountPlanCur.DefNum=_listDefsAdjTypes[comboBoxAdjType.SelectedIndex].DefNum;
 			DiscountPlanCur.IsHidden=checkHidden.Checked;
 			DiscountPlanCur.PlanNote=textPlanNote.Text;
+			if(InsuranceCalls.IsOn()) {//MA-ROUTE-INS: the API writes the log
+				if(InsuranceL.TrySave(() => {
+						if(DiscountPlanCur.IsNew) {
+							DiscountPlans.Insert(DiscountPlanCur);
+							return;
+						}
+						DiscountPlans.Update(DiscountPlanCur,discountPlanBefore);
+					},DiscountPlanCur,discountPlanBefore))
+				{
+					DialogResult=DialogResult.OK;
+				}
+				return;
+			}
 			EnumPermType permissionsType;
 			if(DiscountPlanCur.IsNew) {
 				DiscountPlans.Insert(DiscountPlanCur);

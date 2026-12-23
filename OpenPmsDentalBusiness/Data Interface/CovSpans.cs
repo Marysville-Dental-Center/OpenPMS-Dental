@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Data;
 using System.Reflection;
 using System.Linq;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -75,6 +76,10 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),covSpan);
 				return;
 			}
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				InsuranceCalls.Refusing(() => InsuranceCalls.Rows<CovSpan>().Update(covSpan));
+				return;
+			}
 			Validate(covSpan);
 			Crud.CovSpanCrud.Update(covSpan);
 			return;
@@ -85,6 +90,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				covSpan.CovSpanNum=Meth.GetLong(MethodBase.GetCurrentMethod(),covSpan);
 				return covSpan.CovSpanNum;
+			}
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				return InsuranceCalls.Refusing(() => InsuranceCalls.Rows<CovSpan>().Insert(covSpan));
 			}
 			Validate(covSpan);
 			return Crud.CovSpanCrud.Insert(covSpan);
@@ -107,6 +115,10 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),covSpan);
 				return;
 			}
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				InsuranceCalls.Delete<CovSpan>(covSpan.CovSpanNum);
+				return;
+			}
 			string command="DELETE FROM covspan"
 				+" WHERE CovSpanNum = '"+POut.Long(covSpan.CovSpanNum)+"'";
 			Db.NonQ(command);
@@ -118,6 +130,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),covCatNum);
 				return;
 			}
+			InsuranceCalls.CheckDirect("CovSpans.DeleteForCat");
 			string command="DELETE FROM covspan WHERE CovCatNum = "+POut.Long(covCatNum);
 			Db.NonQ(command);
 		}

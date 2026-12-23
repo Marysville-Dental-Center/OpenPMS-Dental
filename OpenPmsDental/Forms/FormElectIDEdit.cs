@@ -9,6 +9,7 @@ using OpenPmsDentalBusiness;
 using OpenPmsDental.UI;
 using System.Linq;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDental {
 	public partial class FormElectIDEdit:FormODBase {
@@ -88,10 +89,24 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Carrier name cannot be blank.");
 				return;
 			}
+			ElectID electIDOld=ElectIDCur.Copy();
 			ElectIDCur.PayorID=textPayerID.Text;
 			ElectIDCur.CarrierName=textCarrierName.Text;
 			ElectIDCur.Comments=textComments.Text;
 			ElectIDCur.IsMedicaid=checkIsMedicaid.Checked;
+			if(InsuranceCalls.IsOn()) {//MA-ROUTE-INS
+				if(InsuranceL.TrySave(() => {
+						if(ElectIDCur.ElectIDNum==0) {
+							ElectIDs.Insert(ElectIDCur);
+							return;
+						}
+						ElectIDs.Update(ElectIDCur,electIDOld);
+					},ElectIDCur,electIDOld))
+				{
+					DialogResult=DialogResult.OK;
+				}
+				return;
+			}
 			if(ElectIDCur.ElectIDNum==0) {
 				ElectIDs.Insert(ElectIDCur);
 			}

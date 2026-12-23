@@ -7,6 +7,7 @@ using System.Text;
 using System.Linq;
 using CodeBase;
 using OpenPmsDentalBusiness.Eclaims;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -153,6 +154,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetLong(MethodBase.GetCurrentMethod(),fKey,verifyType);
 			}
+			InsuranceCalls.CheckDirect("InsVerifies.Upsert");
 			InsVerify insVerifyExists=GetOneByFKey(fKey,verifyType);
 			if(insVerifyExists==null) {
 				if(verifyType==VerifyTypes.InsuranceBenefit) {
@@ -173,6 +175,7 @@ namespace OpenPmsDentalBusiness{
 		///it assigned, then the row with the date and no assignment. A plan or coverage without a row gets one.</summary>
 		public static void SetDateLastVerified(long fKey,VerifyTypes verifyType,DateTime date) {
 			Meth.NoCheckMiddleTierRole();
+			InsuranceCalls.CheckDirect("InsVerifies.SetDateLastVerified");
 			InsVerify insVerify=GetOneByFKey(fKey,verifyType);
 			if(insVerify==null) {
 				Upsert(fKey,verifyType);
@@ -188,6 +191,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),insVerify);
 				return;
 			}
+			InsuranceCalls.CheckDirect("InsVerifies.Update");
 			Crud.InsVerifyCrud.Update(insVerify);
 		}
 		
@@ -197,6 +201,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetLong(MethodBase.GetCurrentMethod(),patPlanNum);
 			}
+			InsuranceCalls.CheckDirect("InsVerifies.InsertForPatPlanNum");
 			InsVerify insVerify=new InsVerify();
 			insVerify.VerifyType=VerifyTypes.PatientEnrollment;
 			insVerify.FKey=patPlanNum;
@@ -209,6 +214,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetLong(MethodBase.GetCurrentMethod(),planNum);
 			}
+			InsuranceCalls.CheckDirect("InsVerifies.InsertForPlanNum");
 			InsVerify insVerify=new InsVerify();
 			insVerify.VerifyType=VerifyTypes.InsuranceBenefit;
 			insVerify.FKey=planNum;
@@ -221,6 +227,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),fkey,verifyType);
 				return;
 			}
+			InsuranceCalls.CheckDirect("InsVerifies.DeleteByFKey");
 			string command="DELETE FROM insverify WHERE FKey="+POut.Long(fkey)+" AND VerifyType="+POut.Int((int)verifyType);
 			Db.NonQ(command);
 		}
@@ -538,6 +545,10 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),dateStart,dateEndStandard,dateEndMedicaid);
 				return;
 			}
+			if(InsuranceCalls.IsOn()) {//MA-ROUTE-INS
+				VerifyCalls.ClearExpired();
+				return;
+			}
 			//Nathan OK'd the necessity for a complex update query like this to avoid looping through update statements.  This will be changed to a crud update method sometime in the future.
 			List<long> listInsVerifyNums=Db.GetListLong(GetInsVerifyCleanupQuery(dateStart,dateEndStandard,dateEndMedicaid));
 			if(listInsVerifyNums.Count==0) {
@@ -554,6 +565,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listInsVerifyNums);
 				return;
 			}
+			InsuranceCalls.CheckDirect("InsVerifies.ClearAssignments");
 			if(listInsVerifyNums==null || listInsVerifyNums.Count==0) {
 				return;
 			}
@@ -624,6 +636,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<InsVerify>>(MethodBase.GetCurrentMethod(),logWriter);
 			}
+			InsuranceCalls.CheckDirect("InsVerifies.TryBatchPatInsVerify");
 			//CH-API (docs/specs/clearinghouse-openpms-api.md, 5): with the OpenPMS API as the eligibility clearinghouse, the API verifies in batches
 			//itself (its InsuranceCheck workflow job writes insverify and insverifyhist), so this does nothing: one writer.
 			Clearinghouse clearinghouseEligibility=Clearinghouses.GetDefaultEligibility();

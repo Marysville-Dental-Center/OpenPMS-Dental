@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Data;
 using System.Reflection;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDentalBusiness {
 	///<summary></summary>
@@ -75,6 +76,9 @@ namespace OpenPmsDentalBusiness {
 				insFilingCodeSubtype.InsFilingCodeSubtypeNum=Meth.GetLong(MethodBase.GetCurrentMethod(),insFilingCodeSubtype);
 				return insFilingCodeSubtype.InsFilingCodeSubtypeNum;
 			}
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				return InsuranceCalls.Rows<InsFilingCodeSubtype>().Insert(insFilingCodeSubtype);
+			}
 			return Crud.InsFilingCodeSubtypeCrud.Insert(insFilingCodeSubtype);
 		}
 
@@ -84,6 +88,10 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),insFilingCodeSubtype);
 				return;
 			}
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				InsuranceCalls.Rows<InsFilingCodeSubtype>().Update(insFilingCodeSubtype);
+				return;
+			}
 			Crud.InsFilingCodeSubtypeCrud.Update(insFilingCodeSubtype);
 		}
 
@@ -91,6 +99,15 @@ namespace OpenPmsDentalBusiness {
 		public static void Delete(long insFilingCodeSubtypeNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),insFilingCodeSubtypeNum);
+				return;
+			}
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				try {
+					InsuranceCalls.Delete<InsFilingCodeSubtype>(insFilingCodeSubtypeNum);
+				}
+				catch(Api.ApiInUseException ex) {
+					throw new ApplicationException(Lans.g("InsFilingCodeSubtype","Already in use by insplans."),ex);
+				}
 				return;
 			}
 			string command="SELECT COUNT(*) FROM insplan WHERE FilingCodeSubtype="+POut.Long(insFilingCodeSubtypeNum);
@@ -108,6 +125,9 @@ namespace OpenPmsDentalBusiness {
 		public static void DeleteForInsFilingCode(long insFilingCodeNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),insFilingCodeNum);
+				return;
+			}
+			if(InsuranceCalls.IsOn()) {//MA-ROUTE-INS: they went with their code
 				return;
 			}
 			string command="DELETE FROM insfilingcodesubtype "+

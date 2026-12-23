@@ -5,6 +5,7 @@ using System.Reflection;
 using System.Text;
 using System.Linq;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -15,6 +16,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
 				discountPlan.DiscountPlanNum=Meth.GetLong(MethodBase.GetCurrentMethod(),discountPlan);
 				return discountPlan.DiscountPlanNum;
+			}
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				return InsuranceCalls.Rows<DiscountPlan>().Insert(discountPlan);
 			}
 			return Crud.DiscountPlanCrud.Insert(discountPlan);
 		}
@@ -229,10 +233,25 @@ namespace OpenPmsDentalBusiness{
 		#endregion
 		#region Methods - Update
 
+		///<summary>The same for a window that keeps the row as it was loaded: through the OpenPMS API, a change made elsewhere meanwhile is then refused instead of
+		///overwritten.</summary>
+		public static void Update(DiscountPlan discountPlan,DiscountPlan discountPlanOld) {
+			Meth.NoCheckMiddleTierRole();
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				InsuranceCalls.Rows<DiscountPlan>().Update(discountPlan,discountPlanOld);
+				return;
+			}
+			Update(discountPlan);
+		}
+
 		///<summary></summary>
 		public static void Update(DiscountPlan discountPlan){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),discountPlan);
+				return;
+			}
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				InsuranceCalls.Rows<DiscountPlan>().Update(discountPlan);
 				return;
 			}
 			Crud.DiscountPlanCrud.Update(discountPlan);
@@ -242,6 +261,10 @@ namespace OpenPmsDentalBusiness{
 		public static void MergeTwoPlans(DiscountPlan discountPlanInto,DiscountPlan discountPlanFrom) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),discountPlanInto,discountPlanFrom);
+				return;
+			}
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				DiscountPlanCalls.Merge(discountPlanInto.DiscountPlanNum,discountPlanFrom.DiscountPlanNum);
 				return;
 			}
 			string command="UPDATE discountplansub SET DiscountPlanNum="+POut.Long(discountPlanInto.DiscountPlanNum)

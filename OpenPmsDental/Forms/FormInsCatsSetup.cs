@@ -7,6 +7,7 @@ using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 using System.Collections.Generic;
 using System.Globalization;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDental {
 	///<summary></summary>
@@ -149,7 +150,9 @@ namespace OpenPmsDental {
 				return;
 			}
 			long catNum=((CovCat)gridMain.ListGridRows[gridMain.SelectedIndices[0]].Tag).CovCatNum;
-			CovCats.MoveUp((CovCat)gridMain.ListGridRows[gridMain.SelectedIndices[0]].Tag);
+			if(!InsuranceL.TrySave(() => CovCats.MoveUp((CovCat)gridMain.ListGridRows[gridMain.SelectedIndices[0]].Tag))) {
+				return;
+			}
 			changed=true;
 			FillSpans();
 			for(int i=0;i<gridMain.ListGridRows.Count;i++) {
@@ -169,7 +172,9 @@ namespace OpenPmsDental {
 				return;
 			}
 			long catNum=((CovCat)gridMain.ListGridRows[gridMain.SelectedIndices[0]].Tag).CovCatNum;
-			CovCats.MoveDown((CovCat)gridMain.ListGridRows[gridMain.SelectedIndices[0]].Tag);
+			if(!InsuranceL.TrySave(() => CovCats.MoveDown((CovCat)gridMain.ListGridRows[gridMain.SelectedIndices[0]].Tag))) {
+				return;
+			}
 			changed=true;
 			FillSpans();
 			for(int i=0;i<gridMain.ListGridRows.Count;i++) {
@@ -232,15 +237,22 @@ namespace OpenPmsDental {
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Reset orders and spans to default?")) {
 				return;
 			}
-			CovCats.SetSpansToDefault();
-			CovCats.SetOrdersToDefault();
+			if(InsuranceCalls.IsOn()) {//MA-ROUTE-INS: both, in one request
+				if(!InsuranceL.TrySave(InsuranceListCalls.ResetCovCats)) {
+					return;
+				}
+			}
+			else {
+				CovCats.SetSpansToDefault();
+				CovCats.SetOrdersToDefault();
+			}
 			FillSpans();
 			MsgBox.Show(this,"Done.");
 		}
 
 		private void FormInsCatsSetup_Closing(object sender, System.ComponentModel.CancelEventArgs e) {
 			if(changed){
-				DataValid.SetInvalid(InvalidType.InsCats);
+				InsuranceL.SetInvalid(InvalidType.InsCats);
 			}
 		}
 

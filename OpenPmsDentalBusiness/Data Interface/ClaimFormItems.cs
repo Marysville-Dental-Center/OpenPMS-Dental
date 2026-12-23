@@ -4,6 +4,7 @@ using System.Data;
 using System.Reflection;
 using System.Collections.Generic;
 using System.Linq;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -80,6 +81,7 @@ namespace OpenPmsDentalBusiness{
 				claimFormItem.ClaimFormItemNum=Meth.GetLong(MethodBase.GetCurrentMethod(),claimFormItem);
 				return claimFormItem.ClaimFormItemNum;
 			}
+			InsuranceCalls.CheckDirect("ClaimFormItems.Insert");
 			return Crud.ClaimFormItemCrud.Insert(claimFormItem);
 		}
 
@@ -89,6 +91,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),claimFormItem);
 				return;
 			}
+			InsuranceCalls.CheckDirect("ClaimFormItems.Update");
 			Crud.ClaimFormItemCrud.Update(claimFormItem);
 		}
 
@@ -109,6 +112,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),claimFormNum);
 				return;
 			}
+			InsuranceCalls.CheckDirect("ClaimFormItems.DeleteAllForClaimForm");
 			string command="DELETE FROM claimformitem WHERE ClaimFormNum = '"+POut.Long(claimFormNum)+"'";
 			Db.NonQ(command);
 		}

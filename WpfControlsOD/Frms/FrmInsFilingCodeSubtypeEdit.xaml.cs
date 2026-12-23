@@ -9,6 +9,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using OpenPmsDentalBusiness;
 using WpfControls.UI;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDental {
 	/// <summary></summary>
@@ -41,7 +42,7 @@ namespace OpenPmsDental {
 				IsDialogOK=true;
 			}
 			catch(Exception ex){
-				MessageBox.Show(ex.Message);
+				MessageBox.Show(InsuranceCalls.GetUserText(ex));
 			}
 		}
 
