@@ -41,7 +41,7 @@ namespace AdoptionValidation {
 	///- the audit trail step (the SQL step 2026122220, AUDIT-SSN) removes the Social Security numbers that importing a form wrote into audit trail
 	///  entries, and deletes those entries' old hashes (AuditSsnPlan; counts only).
 	///- the card token step (the SQL step 2026122310, ANS-LEDGER) removes saved cards' tokens from audit trail entries, with those entries' old hashes, and
-	///  the whole card from the notes of X-Web answers (CardTokenPlan; counts only).
+	///  the whole card from the notes of X-Web answers, and a deleted card's token from their Alias (CardTokenPlan; counts only).
 	///adopt's row check (AdoptionRowCheck) holds the adopted copy to the same plans, made from the original. Two lines are about settings
 	///(docs/port-notes/SWMAP.md): the settings this program reads under Open Dental's own names, with what it will show (adoption keeps those rows
 	///as they are; runbook step 7.1 checks them), and the rows of release v0.0 the settings step (OdSettingNamesStep) would move, which an Open

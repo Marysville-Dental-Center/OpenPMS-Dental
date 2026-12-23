@@ -1,6 +1,6 @@
 // ANS-LEDGER (docs/port-notes/ANS-LEDGER.md; owner, 2026-12-23: "Remove the tokens only"): fork migration step 2026122310 takes the tokens of saved cards out of the audit trail entries that
 // Edit Credit Card wrote ("XChargeToken changed from: <old> to <new>." becomes "XChargeToken changed."), deletes those entries' old hashes, leaves only the card's number in the notes of the
-// X-Web answers that deleted a card, and touches nothing else. The scratch database is named cardtoken_<run>_<purpose> and dropped afterwards. Synthetic rows and tokens only.
+// X-Web answers that deleted a card, takes the token out of those answers (Alias; "Yes, remove") where the card is gone, and touches nothing else. The scratch database is named cardtoken_<run>_<purpose> and dropped afterwards. Synthetic rows and tokens only.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -66,10 +66,12 @@ namespace ForkMigrationTests {
 			Assert.AreEqual("2026122310_card_tokens_removed.sql",step.FileName);
 			ForkMigrationRunner.ValidateStep(step);
 			ForkMigrationRunner.ValidateLevelsUnique(ForkMigrationRunner.GetSteps());
-			Assert.AreEqual(3,step.ListStatements.Count,"The hashes first, then the texts, then the notes.");
+			Assert.AreEqual(4,step.ListStatements.Count,"The hashes first, then the texts, then the notes, then the tokens.");
 			StringAssert.StartsWith(step.ListStatements[0],"DELETE `securityloghash`");
 			StringAssert.StartsWith(step.ListStatements[1],"UPDATE `securitylog` SET `LogText`=");
 			StringAssert.StartsWith(step.ListStatements[2],"UPDATE `xwebresponse` SET `PayNote`=");
+			StringAssert.StartsWith(step.ListStatements[3],"UPDATE `xwebresponse` SET `Alias`=''");
+			StringAssert.Contains(step.ListStatements[3],"`TransactionStatus`="+(int)XWebTransactionStatus.DtgAliasDeleted+" ");
 			Assert.AreEqual(213,(int)EnumPermType.CreditCardEdit);
 			Assert.IsTrue(step.ListStatements.Take(2).All(x => x.Contains("`PermType`=213")));
 			StringAssert.Contains(File.ReadAllText(TestDb.FindRepoFile(@"OpenPmsDentalBusiness\Misc\ForkMigrations\README.md")),"| 2026122310 | `db/migrations/"+step.FileName+"`");
@@ -107,7 +109,7 @@ namespace ForkMigrationTests {
 				//The log says how many, never a text.
 				CollectionAssert.AreEqual(new[] { "Deleted the old hashes of the audit trail entries below ("+_arrayCases.Length+" rows)",
 					"Removed the card tokens from the audit trail entries of credit cards ("+_arrayCases.Length+" rows)",
-					"Removed the card from the notes of the X-Web answers that deleted one (3 rows)" },listLog);
+					"Removed the card from the notes of the X-Web answers that deleted one (5 rows)","Removed the card's token from the X-Web answers that deleted one (5 rows)" },listLog);
 				Assert.AreEqual(0,RunStep(database).Count,"A second run finds nothing to change.");
 			});
 		}
@@ -116,11 +118,24 @@ namespace ForkMigrationTests {
 		public void Step_LeavesOnlyTheCardsNumberInTheXWebNotes() {
 			Run("notes",database => {
 				InsertAll();
-				List<string> listBefore=GetRows("XWebResponseNum,PatNum,DateTUpdate,TransactionStatus,TransactionID,Alias,Amount,DebugError","xwebresponse");
+				List<string> listBefore=GetRows("XWebResponseNum,PatNum,DateTUpdate,TransactionStatus,TransactionID,Amount,DebugError","xwebresponse");
 				RunStep(database);
 				CollectionAssert.AreEqual(new[] { "1|Deleted CreditCard: 31","2|Deleted CreditCard: 1234567890","3|Deleted CreditCard: ","4|Deleted CreditCard: 32","5|Deleting CreditCard: 33",
-					"6|Synthetic payment {\"CreditCardNum\":5}","7|" },GetRows("XWebResponseNum,PayNote","xwebresponse"));
-				CollectionAssert.AreEqual(listBefore,GetRows("XWebResponseNum,PatNum,DateTUpdate,TransactionStatus,TransactionID,Alias,Amount,DebugError","xwebresponse"));
+					"6|Synthetic payment {\"CreditCardNum\":5}","7|","8|Deleted CreditCard: 34","9|Deleted CreditCard: 35","10|Deleted CreditCard: 37","11|Deleted CreditCard: 38" },
+					GetRows("XWebResponseNum,PayNote","xwebresponse"));
+				CollectionAssert.AreEqual(listBefore,GetRows("XWebResponseNum,PatNum,DateTUpdate,TransactionStatus,TransactionID,Amount,DebugError","xwebresponse"));
+			});
+		}
+
+		///<summary>The token of a deleted card goes from the answer that deleted it (8: its token too, though a saved card's is almost the same). It stays where the card's row is still there (9), where
+		///a saved card still has it (10), and in every other answer: a deletion that is not recorded as done (5), a payment (6, 7), and one whose note only has the words (11).</summary>
+		[TestMethod]
+		public void Step_TakesTheTokenOfADeletedCard_AndNoOther() {
+			Run("alias",database => {
+				InsertAll();
+				RunStep(database);
+				CollectionAssert.AreEqual(new[] { "1|","2|","3|","4|","5|XAWtok5","6|XAWtok6","7|XAWtok7","8|","9|XAWtok9","10|XAWtok10","11|XAWtok11" },GetRows("XWebResponseNum,Alias","xwebresponse"));
+				CollectionAssert.AreEqual(new[] { "35|XAWtok9new","36|XAWtok10","39|XAWtok88" },GetRows("CreditCardNum,XChargeToken","creditcard"),"Saved cards keep theirs.");
 			});
 		}
 
@@ -145,7 +160,7 @@ namespace ForkMigrationTests {
 				Assert.AreEqual(_arrayCases[0].Before,GetText(1));
 				DataCore.NonQ("UPDATE securitylog SET LogText='"+POut.String(_arrayCases[0].After)+"' WHERE SecurityLogNum=1");//the second statement, cut off after a row
 				CollectionAssert.AreEqual(new[] { "Removed the card tokens from the audit trail entries of credit cards ("+(_arrayCases.Length-1)+" rows)",
-					"Removed the card from the notes of the X-Web answers that deleted one (3 rows)" },RunStep(database));
+					"Removed the card from the notes of the X-Web answers that deleted one (5 rows)","Removed the card's token from the X-Web answers that deleted one (5 rows)" },RunStep(database));
 				for(int i=0;i<_arrayCases.Length;i++) {
 					Assert.AreEqual(_arrayCases[i].After,GetText(i+1),_arrayCases[i].What);
 				}
@@ -165,11 +180,17 @@ namespace ForkMigrationTests {
 			}
 			DataCore.NonQ("INSERT INTO securityloghash (SecurityLogNum,LogHash) VALUES (999,'c3ludGhldGlj')");
 			string[] arrayNotes={ GetNoteBefore(31),GetNoteBefore(1234567890),"Deleted CreditCard: {\"PatNum\":4,\"XChargeToken\":\"XAWtok4\"",
-				"Deleted CreditCard: 32","Deleting CreditCard: 33","Synthetic payment {\"CreditCardNum\":5}","" };
+				"Deleted CreditCard: 32","Deleting CreditCard: 33","Synthetic payment {\"CreditCardNum\":5}","","Deleted CreditCard: 34",GetNoteBefore(35),GetNoteBefore(37),"Deleted CreditCard: 38" };
+			//35: the card's row is still there, with another token. 36: another saved card with the token of the deleted 37. 39: a token that only starts like 8's.
+			foreach(string card in new[] { "35,'XAWtok9new'","36,'XAWtok10'","39,'XAWtok88'" }) {
+				DataCore.NonQ("SET STATEMENT sql_mode='' FOR INSERT INTO creditcard (CreditCardNum,XChargeToken,PatNum,Address,Zip,CCNumberMasked,Note,PayConnectToken,Procedures,PaySimpleToken,ChargeFrequency) VALUES ("+card
+					+",7,'','00000','XXXXXXXXXXXX1111','','','','','')");
+			}
 			for(int i=0;i<arrayNotes.Length;i++) {
 				DataCore.NonQ("INSERT INTO xwebresponse (XWebResponseNum,PatNum,ProvNum,ClinicNum,PaymentNum,DateTUpdate,TransactionStatus,ResponseCode,XWebResponseCode,ResponseDescription,OTK,HpfUrl,"
 					+"TransactionID,TransactionType,Alias,CardType,CardBrand,CardBrandShort,MaskedAcctNum,Amount,ApprovalCode,CardCodeResponse,ReceiptID,ExpDate,EntryMethod,ProcessorResponse,"
-					+"BatchNum,BatchAmount,DebugError,PayNote,CCSource,OrderId,EmailResponse) VALUES ("+(i+1)+",7,0,0,0,'2026-05-04 09:30:00',9,0,'','','','','T"+i+"','','','','','','',12.5,'','',0,"
+					+"BatchNum,BatchAmount,DebugError,PayNote,CCSource,OrderId,EmailResponse) VALUES ("+(i+1)+",7,0,0,0,'2026-05-04 09:30:00',"+(i==5 || i==6 || i==10 ? 6 : i==4 ? 1 : 9)
+					+",0,'','','','','T"+i+"','','XAWtok"+(i+1)+"','','','','',12.5,'','',0,"
 					+"'','','',0,0,'','"+POut.String(arrayNotes[i])+"',0,'','')");
 			}
 		}
@@ -201,7 +222,7 @@ namespace ForkMigrationTests {
 			return context.ListChanges.ToList();
 		}
 
-		///<summary>Runs a test on a scratch database with the three tables as db/init/new-database.sql creates them, and drops it.</summary>
+		///<summary>Runs a test on a scratch database with the four tables as db/init/new-database.sql creates them, and drops it.</summary>
 		private static void Run(string purpose,Action<string> action) {
 			string? skipReason=TestDb.GetSkipReason();
 			if(skipReason!=null) {
@@ -214,7 +235,7 @@ namespace ForkMigrationTests {
 			try {
 				TestDb.Connect(database);
 				string sql=File.ReadAllText(TestDb.FindRepoFile(Path.Combine("db","init","new-database.sql")),new UTF8Encoding(false)).Replace("\r\n","\n");
-				foreach(string table in new[] { "securitylog","securityloghash","xwebresponse" }) {
+				foreach(string table in new[] { "securitylog","securityloghash","xwebresponse","creditcard" }) {
 					int index=sql.IndexOf("CREATE TABLE `"+table+"` (",StringComparison.Ordinal);
 					Assert.IsTrue(index>=0,table);
 					DataCore.NonQ(sql.Substring(index,sql.IndexOf(";\n",index,StringComparison.Ordinal)-index));

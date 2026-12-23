@@ -24,7 +24,7 @@ namespace AdoptionValidation {
 	///- securitylog: add adoption's entry; an existing entry of an imported form that holds a Social Security number has exactly the text fork step
 	///  2026122220 makes of the original's (AuditSsnPlan), and one of a credit card that holds a card token exactly the text step 2026122310 makes of it
 	///  (CardTokenPlan), their other columns as they were; no other row may change, and none may go;
-	///- xwebresponse: only the note (PayNote) of the X-Web answers that hold a deleted card changes, to what step 2026122310 makes of it (CardTokenPlan);
+	///- xwebresponse: only the note (PayNote) and the token (Alias) of the X-Web answers that deleted a card change, to what step 2026122310 makes of them (CardTokenPlan);
 	///- securityloghash: exactly the hashes of those entries are gone; no other row may change, be added or go (the program no longer writes the
 	///  security log's hash, SECLOGHASH);
 	///- displayreport: rename the rows that the fork migration's report rows step renames (ReportRows25_3.PlanRenames on the original's rows, what
@@ -437,20 +437,24 @@ namespace AdoptionValidation {
 			result.ListLines.Add("securityloghash: identical row by row (the program no longer writes it).");
 		}
 
-		///<summary>Step 2026122310 leaves the card's number, and nothing else of the card, in the note of the X-Web answers that deleted one. No other row or column changes.</summary>
+		///<summary>Step 2026122310 leaves the card's number, and nothing else of the card, in the note of the X-Web answers that deleted one, and takes its token out of their Alias where the card
+		///is gone. No other row or column changes.</summary>
 		private static void CheckXWebResponse(Db db,string original,string adopted,Result result) {
 			RowComparer.TableDiff diff=RowComparer.Compare(db,original,adopted,CardTokenPlan.TABLE_XWEBRESPONSE);
 			long countPlanned=result.PlanCardToken.CountNotes;
-			long countOther=RowComparer.Compare(db,original,adopted,CardTokenPlan.TABLE_XWEBRESPONSE,new[] { CardTokenPlan.COLUMN_PAYNOTE }).CountChanged
+			long countAliases=result.PlanCardToken.CountAliases;
+			long countOther=RowComparer.Compare(db,original,adopted,CardTokenPlan.TABLE_XWEBRESPONSE,new[] { CardTokenPlan.COLUMN_PAYNOTE,CardTokenPlan.COLUMN_ALIAS }).CountChanged
 				+db.ScalarLong("SELECT COUNT(*) FROM `"+original+"`."+CardTokenPlan.TABLE_XWEBRESPONSE+" a INNER JOIN `"+adopted+"`."+CardTokenPlan.TABLE_XWEBRESPONSE+" b "
-					+"ON a.XWebResponseNum=b.XWebResponseNum WHERE NOT (BINARY b.PayNote <=> BINARY "+CardTokenPlan.GetSqlNoteAfter("a")+")");
+					+"ON a.XWebResponseNum=b.XWebResponseNum WHERE NOT (BINARY b.PayNote <=> BINARY "+CardTokenPlan.GetSqlNoteAfter("a")+" AND BINARY b.Alias <=> BINARY "
+					+CardTokenPlan.GetSqlAliasAfter("a",original)+")");
 			if(diff.CountOnlyFirst>0 || diff.CountOnlySecond>0 || countOther>0 || diff.ListColumnsInOneOnly.Count>0) {
-				result.ListFailures.Add("xwebresponse changed; fork step "+CardTokenPlan.STEP_LEVEL+" changes only the note of "+countPlanned+" X-Web answer(s) that deleted a card: "
+				result.ListFailures.Add("xwebresponse changed; fork step "+CardTokenPlan.STEP_LEVEL+" changes only the note of "+countPlanned+" X-Web answer(s) that deleted a card, and the "
+					+"token (Alias) of "+countAliases+": "
 					+diff.Describe());
 				return;
 			}
-			result.ListLines.Add("xwebresponse: "+(countPlanned==0 ? "identical row by row." : "only the card's number left in the note of the "+countPlanned
-				+" answer(s) migration-preview counts; no other row or column changed, none added or removed."));
+			result.ListLines.Add("xwebresponse: "+(countPlanned==0 && countAliases==0 ? "identical row by row." : "only the card's number left in the note of the "+countPlanned
+				+" answer(s) migration-preview counts, and no token in "+countAliases+"; no other row or column changed, none added or removed."));
 		}
 
 		///<summary>What the fork migration may change in one existing displayreport row: its InternalName (a planned rename), its ItemOrder (a Public Health

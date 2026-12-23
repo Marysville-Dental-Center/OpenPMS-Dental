@@ -62,10 +62,10 @@ namespace AdoptionValidation.Tests {
 			List<AllowedRule> listRulesPatient=allowed.Rules.Where(x => x.Table=="patient").ToList();
 			Assert.AreEqual("ColumnChanged "+SchemaVerifier.PortalActiveEmailColumn,string.Join(", ",listRulesPatient.Select(x => x.Kind+" "+x.Column)));
 			StringAssert.Contains(listRulesPatient[0].Reason,PatientEmailRule.STEP_LEVEL);
-			//xwebresponse: the note of the X-Web answers that deleted a card, fork step 2026122310's (ANS-LEDGER), checked row by row by adopt.
+			//xwebresponse: the note and the token of the X-Web answers that deleted a card, fork step 2026122310's (ANS-LEDGER), checked row by row by adopt.
 			List<AllowedRule> listRulesXWeb=allowed.Rules.Where(x => x.Table==CardTokenPlan.TABLE_XWEBRESPONSE).ToList();
-			Assert.AreEqual("ColumnChanged "+CardTokenPlan.COLUMN_PAYNOTE,string.Join(", ",listRulesXWeb.Select(x => x.Kind+" "+x.Column)));
-			StringAssert.Contains(listRulesXWeb[0].Reason,CardTokenPlan.STEP_LEVEL.ToString());
+			Assert.AreEqual("ColumnChanged "+CardTokenPlan.COLUMN_PAYNOTE+", ColumnChanged "+CardTokenPlan.COLUMN_ALIAS,string.Join(", ",listRulesXWeb.Select(x => x.Kind+" "+x.Column)));
+			Assert.IsTrue(listRulesXWeb.All(x => x.Reason.Contains(CardTokenPlan.STEP_LEVEL.ToString())));
 			List<string> listColumnsChanged=allowed.Rules.Where(x => x.Kind=="ColumnChanged" && x.Table!="displayreport" && x.Table!="patient"
 				&& x.Table!=DxcCreditScorePlan.TABLE_PROGRAM && x.Table!=ProgramPropertyDescPlan.TABLE_PROGRAMPROPERTY && x.Table!=CardTokenPlan.TABLE_XWEBRESPONSE).Select(x => x.Table+"."+x.Column).ToList();
 			CollectionAssert.AreEqual(Sorted(Migration26_1Plan.ArrayValueChangingColumns),Sorted(listColumnsChanged));

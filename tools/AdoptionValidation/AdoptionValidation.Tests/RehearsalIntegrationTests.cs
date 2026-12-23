@@ -1360,8 +1360,8 @@ namespace AdoptionValidation.Tests {
 			}
 		}
 
-		///<summary>ANS-LEDGER (fork step 2026122310; owner, 2026-12-23: "Remove the tokens only"): the same for card tokens in the audit trail entries of credit cards and in the notes of
-		///X-Web answers: a token left, another line, another column or another row fails the row check, which names counts and row numbers, never a text.</summary>
+		///<summary>ANS-LEDGER (fork step 2026122310; owner, 2026-12-23: "Remove the tokens only"): the same for card tokens in the audit trail entries of credit cards and in the
+		///X-Web answers that deleted a card (note and Alias): a token left, another line, another column or another row fails the row check, which names counts and row numbers, never a text.</summary>
 		[TestMethod]
 		public void RowCheck_HoldsTheCopyToTheTextsTheCardTokenStepLeaves() {
 			SkipIfNeeded();
@@ -1373,13 +1373,15 @@ namespace AdoptionValidation.Tests {
 					Convert.ToString(db.Scalar("SELECT GROUP_CONCAT(LogText ORDER BY SecurityLogNum SEPARATOR '') FROM `"+Adopted(2)+"`.securitylog WHERE CompName='SYNTHETIC-CARD'")));
 				Assert.AreEqual("Deleted CreditCard: 31|"+OfficeFixture.ArrayXWebNotes[1],
 					Convert.ToString(db.Scalar("SELECT GROUP_CONCAT(PayNote ORDER BY XWebResponseNum SEPARATOR '|') FROM `"+Adopted(2)+"`.xwebresponse WHERE TransactionID='SYNTHETIC-CARD'")));
+				Assert.AreEqual("|XAWsynthetic4",
+					Convert.ToString(db.Scalar("SELECT GROUP_CONCAT(Alias ORDER BY XWebResponseNum SEPARATOR '|') FROM `"+Adopted(2)+"`.xwebresponse WHERE TransactionID='SYNTHETIC-CARD'")));
 				CardTokenPlan.Plan plan=CardTokenPlan.Make(db,Source(2));
-				Assert.AreEqual("1 1 1",plan.CountEntries+" "+plan.CountHashes+" "+plan.CountNotes);
+				Assert.AreEqual("1 1 1 1",plan.CountEntries+" "+plan.CountHashes+" "+plan.CountNotes+" "+plan.CountAliases);
 				StringAssert.Contains(string.Join("\r\n",plan.Lines()),"removes them from 1 audit trail entry of credit cards");
 				StringAssert.Contains(string.Join("\r\n",CardTokenPlan.Make(db,Adopted(2)).Lines()),"changes nothing");
 				AdoptionRowCheck.Result result=AdoptionRowCheck.Run(db,Source(2),tampered);
 				Assert.IsTrue(result.Passed,string.Join("\r\n",result.ListFailures));
-				StringAssert.Contains(string.Join("\r\n",result.ListLines),"xwebresponse: only the card's number left in the note of the 1 answer(s) migration-preview counts");
+				StringAssert.Contains(string.Join("\r\n",result.ListLines),"xwebresponse: only the card's number left in the note of the 1 answer(s) migration-preview counts, and no token in 1");
 				db.Use(tampered);
 				long logNum=db.ScalarLong("SELECT MIN(SecurityLogNum) FROM securitylog WHERE CompName='SYNTHETIC-CARD'");
 				long responseNum=db.ScalarLong("SELECT MIN(XWebResponseNum) FROM xwebresponse WHERE TransactionID='SYNTHETIC-CARD'");
@@ -1390,7 +1392,7 @@ namespace AdoptionValidation.Tests {
 					Assert.IsFalse(resultTampered.Passed,what);
 					StringAssert.Contains(failures,expected,what);
 					string all=failures+string.Join("\r\n",resultTampered.ListLines);
-					Assert.IsFalse(all.Contains("synthetic1") || all.Contains("synthetic3"),what+": no text is shown.");
+					Assert.IsFalse(all.Contains("synthetic1") || all.Contains("synthetic3") || all.Contains("synthetic4"),what+": no text is shown.");
 					db.Use(tampered);
 					Assert.AreEqual(1,db.Execute(sqlUndo),what+": undone");
 				}
@@ -1401,6 +1403,10 @@ namespace AdoptionValidation.Tests {
 					"UPDATE securitylog SET LogText=REPLACE(LogText,'00002','00001') WHERE SecurityLogNum="+logNum,CHANGED);
 				AssertCaught("a card left in the note","UPDATE xwebresponse SET PayNote='Deleted CreditCard: {\"CreditCardNum\":31,\"XChargeToken\":\"XAWsynthetic3\"}' WHERE XWebResponseNum="+responseNum,
 					"UPDATE xwebresponse SET PayNote='Deleted CreditCard: 31' WHERE XWebResponseNum="+responseNum,"xwebresponse changed");
+				AssertCaught("a token left in the answer","UPDATE xwebresponse SET Alias='XAWsynthetic3' WHERE XWebResponseNum="+responseNum,
+					"UPDATE xwebresponse SET Alias='' WHERE XWebResponseNum="+responseNum,"xwebresponse changed");
+				AssertCaught("a payment's token taken","UPDATE xwebresponse SET Alias='' WHERE Alias='XAWsynthetic4'",
+					"UPDATE xwebresponse SET Alias='XAWsynthetic4' WHERE TransactionID='SYNTHETIC-CARD' AND XWebResponseNum<>"+responseNum,"xwebresponse changed");
 				AssertCaught("another column","UPDATE xwebresponse SET Amount=1 WHERE XWebResponseNum="+responseNum,"UPDATE xwebresponse SET Amount=0 WHERE XWebResponseNum="+responseNum,
 					"xwebresponse changed");
 				Assert.IsTrue(AdoptionRowCheck.Run(db,Source(2),tampered).Passed,"Each undone, the copy passes again.");

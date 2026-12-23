@@ -164,7 +164,8 @@ namespace AdoptionValidation {
 		};
 		///<summary>How many of ArrayAuditCardTexts hold a token.</summary>
 		public const int CountAuditCardToken=1;
-		///<summary>Notes of X-Web answers: of a card's deletion, with the whole card as Open Dental wrote it, and of a payment. (CreditCardNum 31.)</summary>
+		///<summary>Notes of X-Web answers: of a card's deletion, with the whole card as Open Dental wrote it, and of a payment. (CreditCardNum 31.) Both have a token (Alias); the step takes the
+		///deleted card's.</summary>
 		public static readonly string[] ArrayXWebNotes={
 			"Deleted CreditCard: {\"CreditCardNum\":31,\"PatNum\":1,\"Address\":\"\",\"Zip\":\"00000\",\"XChargeToken\":\"XAWsynthetic3\",\"CCNumberMasked\":\"XXXXXXXXXXXX1111\"}",
 			"Synthetic payment",
@@ -212,7 +213,7 @@ namespace AdoptionValidation {
 					+TrojanProgramNum+") disabled, with "+TrojanProperties+" properties and its Account module button (ToolButItemNum "+TrojanButtonNum+"), as Open "
 					+"Dental's 19.2.29 conversion left it, of which the P262-LINKS step deletes the button only; "+AuditImportRows+" audit trail entries of imported forms "
 					+"with their hash rows, "+CountAuditSsn+" of them with a synthetic Social Security number, which step 2026122220 removes; "+ArrayAuditCardTexts.Length+" audit trail entries of credit cards, "+CountAuditCardToken
-					+" of them with synthetic card tokens, and "+ArrayXWebNotes.Length+" X-Web answers, one with a deleted card in its note, which step 2026122310 removes.";
+					+" of them with synthetic card tokens, and "+ArrayXWebNotes.Length+" X-Web answers, one with a deleted card in its note and that card's token, which step 2026122310 removes.";
 			}
 		}
 
@@ -295,7 +296,8 @@ namespace AdoptionValidation {
 			}
 			foreach(string note in ArrayXWebNotes) {
 				sink.Insert(CardTokenPlan.TABLE_XWEBRESPONSE,new Row { ["XWebResponseNum"]=sink.NextId(CardTokenPlan.TABLE_XWEBRESPONSE),["PatNum"]=1,
-					["DateTUpdate"]=new DateTime(2026,5,4,9,41,0),["PayNote"]=note,["Amount"]=0,["TransactionID"]="SYNTHETIC-CARD" });
+					["DateTUpdate"]=new DateTime(2026,5,4,9,41,0),["PayNote"]=note,["Amount"]=0,["TransactionID"]="SYNTHETIC-CARD",
+					["Alias"]=note==ArrayXWebNotes[0] ? "XAWsynthetic3" : "XAWsynthetic4",["TransactionStatus"]=note==ArrayXWebNotes[0] ? CardTokenPlan.STATUS_CARD_DELETED : 6 });
 			}
 			//A bridge with a password Open Dental encrypted, and a clearinghouse password in Open Dental's concealed form.
 			long programNum=sink.NextId("program");
