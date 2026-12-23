@@ -1388,7 +1388,10 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>The refusals of Delete, a plan's own and its only subscription's (canDeleteInsSub).</summary>
 		public static void ThrowIfCannotDelete(long planNum,bool canDeleteInsSub=true) {
-			Meth.NoCheckMiddleTierRole();
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),planNum,canDeleteInsSub);
+				return;
+			}
 			List<long> listInsSubNums=ThrowIfInUse(planNum);
 			if(listInsSubNums.Count==1 && canDeleteInsSub) {
 				InsSubs.ThrowIfInUse(listInsSubNums[0]);
