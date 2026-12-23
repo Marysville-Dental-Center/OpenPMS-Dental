@@ -125,4 +125,5 @@ against their classes.
   `ProjectFileTests` 171, 1 skipped of 172 (`DirectWriters.tsv` is unchanged); `NoHqTests` 147; `BPROCTests` 119; `BAUDITTests` 87; `M2APPTTests` 94; `M2INSPLANTests` 82; `BCLAIMTests` 158, 1 skipped of 159; `GoldenOutputTests` 41; `FormatParityTests` 21;
   `UnitTests` 1,722, 3 skipped of 1,725; `UiRefreshTests` 476, 119 skipped of 595. No window was driven against the stand-in: Change User, Lock, the lab fees, the screening and the account's charges are tested by the calls they make, and the windows' code was built and read through.
   Nothing was tried against the real service.
+- The parity round (2026-12-23): `ParityProceduresTests`; its gate is in [MA-ROUTE-APPT](MA-ROUTE-APPT.md#tests).
 - MA-ROUTE-ROWS (2026-12-23): the N Codes in `ProceduresListsTests`; its gate is in [MA-ROUTE-PAT](MA-ROUTE-PAT.md#tests).

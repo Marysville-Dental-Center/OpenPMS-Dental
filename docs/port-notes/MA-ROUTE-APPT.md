@@ -136,3 +136,7 @@ Appointment's group note on arrival have no test of their own.
 Gate of 2026-12-23, a full build with analyzers and 47 suites: 10,008 tests, 9,819 passed, 188 skipped (galleries, devices), 1 failed: `M2APPTTests`, `Drag_RefusedOrCancelled_LeavesTheProceduresAlone`, which reads the module's source and found the
 routed part's `return` first; it now looks after that part, and the suite passes (94 of 94). Among them: `OpenPmsApiTests` 1,926 passed, 24 skipped of 1,950; `UnitTests` 1,722, 3 skipped of 1,725; `UiRefreshTests` 476, 119 skipped of 595;
 `ProjectFileTests` 171, 1 skipped of 172 (`DirectWriters.tsv` is unchanged); `NoHqTests` 147; `FormatParityTests` 21; `BAUDITTests` 86; `MiddleTierMockTests` 152. Not run: `WindowChecksTests`, and `-Mode Full`.
+
+The parity round (2026-12-23): `ParityAppointmentsTests` and `ParityProceduresTests` (17) against the stand-in; on a database `AnAppointmentWhoseStartIsTaken_KeepsItsLength` and `EditProcedure_DoNotBillToIns_ThenCancel_IsAsItWas`, the second in the
+window itself. The routed windows' own steps (the draft before Edit Appointment, the four buttons of a new procedure) are checked in the source (`BugsWiringTests`); none was driven against the stand-in or the real service. Gate: a full build with analyzers
+and 26 suites, 4,924 tests, 4,777 passed, 147 skipped (galleries, devices), none failed: `OpenPmsApiTests` 2,096, 24 skipped of 2,120; `ProjectFileTests` 171, 1 skipped of 172 (`DirectWriters.tsv` is unchanged); `M2APPTTests` 97; `BPROCTests` 122.
