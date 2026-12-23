@@ -47,7 +47,9 @@ namespace OpenPmsDental {
 				DialogResult=DialogResult.Cancel;
 				return;
 			}
-			OrthoHardwares.Delete(OrthoHardwareCur.OrthoHardwareNum);
+			if(!ClinicalL.TrySave(() => OrthoHardwares.Delete(OrthoHardwareCur.OrthoHardwareNum))) {//MA-ROUTE-CHART
+				return;
+			}
 			DialogResult=DialogResult.OK;
 		}
 
@@ -64,6 +66,7 @@ namespace OpenPmsDental {
 			if(!textDateExam.IsValid()){
 				return;
 			}
+			OrthoHardware orthoHardwareOld=OrthoHardwareCur.Clone();
 			OrthoHardwareCur.DateExam=textDateExam.Value;
 			ToothNumberingNomenclature toothNumberingNomenclature=(ToothNumberingNomenclature)PrefC.GetInt(PrefName.UseInternationalToothNumbers);
 			if(toothNumberingNomenclature==ToothNumberingNomenclature.Universal){
@@ -96,6 +99,12 @@ namespace OpenPmsDental {
 			}
 			OrthoHardwareCur.Note=textNote.Text;
 			OrthoHardwareCur.IsHidden=checkIsHidden.Checked;
+			if(OpenPmsDentalBusiness.Api.Clinical.ClinicalCalls.IsOn()) {//MA-ROUTE-CHART
+				if(ClinicalL.TrySave(() => OpenPmsDentalBusiness.Api.Clinical.HealthSaves.SaveRow(OrthoHardwareCur,orthoHardwareOld,OrthoHardwareCur.IsNew),OrthoHardwareCur,orthoHardwareOld)) {
+					DialogResult=DialogResult.OK;
+				}
+				return;
+			}
 			if(OrthoHardwareCur.IsNew){
 				OrthoHardwares.Insert(OrthoHardwareCur);
 			}

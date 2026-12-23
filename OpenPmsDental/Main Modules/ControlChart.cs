@@ -20,6 +20,7 @@ using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api.AppointmentsArea;
+using OpenPmsDentalBusiness.Api.Clinical;
 using OpenPmsDentalBusiness.Api.Procs;
 using OpenPmsDentalBusiness.HL7;
 using SparksToothChart;
@@ -2507,11 +2508,19 @@ namespace OpenPmsDental {
 		#endregion Methods - Event Handlers - Tab EnterTx
 
 		#region Methods - Event Handlers - Tab MissingTeeth
+		///<summary>What one button does to the marks of the teeth: through the OpenPMS API in one save (MA-ROUTE-CHART); refused, the user is told and the chart shows what is
+		///stored.</summary>
+		private void SaveToothMarks(Action actionWrites) {
+			ClinicalL.TrySave(() => ToothSaves.Run(Pd.PatNum,actionWrites));
+		}
+
 		private void butEdentulous_Click(object sender,EventArgs e) {
-			ToothInitials.ClearAllValuesForType(Pd.PatNum,ToothInitialType.Missing);
-			for(int i=1;i<=32;i++) {
-				ToothInitials.SetValueQuick(Pd.PatNum,i.ToString(),ToothInitialType.Missing,0);
-			}
+			SaveToothMarks(() => {
+				ToothInitials.ClearAllValuesForType(Pd.PatNum,ToothInitialType.Missing);
+				for(int i=1;i<=32;i++) {
+					ToothInitials.SetValueQuick(Pd.PatNum,i.ToString(),ToothInitialType.Missing,0);
+				}
+			});
 			Pd.ClearAndFill(EnumPdTable.ToothInitial);
 			FillToothChart(false);
 		}
@@ -2521,9 +2530,11 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please select teeth first.");
 				return;
 			}
-			for(int i=0;i<_toothChartRelay.SelectedTeeth.Count;i++) {
-				ToothInitials.SetValue(Pd.PatNum,_toothChartRelay.SelectedTeeth[i],ToothInitialType.Hidden);
-			}
+			SaveToothMarks(() => {
+				for(int i=0;i<_toothChartRelay.SelectedTeeth.Count;i++) {
+					ToothInitials.SetValue(Pd.PatNum,_toothChartRelay.SelectedTeeth[i],ToothInitialType.Hidden);
+				}
+			});
 			Pd.ClearAndFill(EnumPdTable.ToothInitial);
 			FillToothChart(false);
 		}
@@ -2533,9 +2544,11 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please select teeth first.");
 				return;
 			}
-			for(int i=0;i<_toothChartRelay.SelectedTeeth.Count;i++) {
-				ToothInitials.SetValue(Pd.PatNum,_toothChartRelay.SelectedTeeth[i],ToothInitialType.Missing);
-			}
+			SaveToothMarks(() => {
+				for(int i=0;i<_toothChartRelay.SelectedTeeth.Count;i++) {
+					ToothInitials.SetValue(Pd.PatNum,_toothChartRelay.SelectedTeeth[i],ToothInitialType.Missing);
+				}
+			});
 			Pd.ClearAndFill(EnumPdTable.ToothInitial);
 			FillToothChart(false);
 		}
@@ -2545,9 +2558,11 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please select teeth first.");
 				return;
 			}
-			for(int i=0;i<_toothChartRelay.SelectedTeeth.Count;i++) {
-				ToothInitials.ClearValue(Pd.PatNum,_toothChartRelay.SelectedTeeth[i],ToothInitialType.Missing);
-			}
+			SaveToothMarks(() => {
+				for(int i=0;i<_toothChartRelay.SelectedTeeth.Count;i++) {
+					ToothInitials.ClearValue(Pd.PatNum,_toothChartRelay.SelectedTeeth[i],ToothInitialType.Missing);
+				}
+			});
 			Pd.ClearAndFill(EnumPdTable.ToothInitial);
 			FillToothChart(false);
 		}
@@ -2557,7 +2572,9 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please select an item from the list first.");
 				return;
 			}
-			ToothInitials.ClearValue(Pd.PatNum,(string)_listHiddenTeeth[listHidden.SelectedIndex],ToothInitialType.Hidden);
+			SaveToothMarks(() => {
+				ToothInitials.ClearValue(Pd.PatNum,(string)_listHiddenTeeth[listHidden.SelectedIndex],ToothInitialType.Hidden);
+			});
 			Pd.ClearAndFill(EnumPdTable.ToothInitial);
 			FillToothChart(false);
 		}		
@@ -2575,26 +2592,28 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please fix errors first.");
 				return;
 			}
-			for(int i=0;i<_toothChartRelay.SelectedTeeth.Count;i++) {
-				if(textShiftM.Text!=""){
-					ToothInitials.SetValue(Pd.PatNum,_toothChartRelay.SelectedTeeth[i],ToothInitialType.ShiftM,PIn.Float(textShiftM.Text));
+			SaveToothMarks(() => {
+				for(int i=0;i<_toothChartRelay.SelectedTeeth.Count;i++) {
+					if(textShiftM.Text!=""){
+						ToothInitials.SetValue(Pd.PatNum,_toothChartRelay.SelectedTeeth[i],ToothInitialType.ShiftM,PIn.Float(textShiftM.Text));
+					}
+					if(textShiftO.Text!="") {
+						ToothInitials.SetValue(Pd.PatNum,_toothChartRelay.SelectedTeeth[i],ToothInitialType.ShiftO,PIn.Float(textShiftO.Text));
+					}
+					if(textShiftB.Text!="") {
+						ToothInitials.SetValue(Pd.PatNum,_toothChartRelay.SelectedTeeth[i],ToothInitialType.ShiftB,PIn.Float(textShiftB.Text));
+					}
+					if(textRotate.Text!="") {
+						ToothInitials.SetValue(Pd.PatNum,_toothChartRelay.SelectedTeeth[i],ToothInitialType.Rotate,PIn.Float(textRotate.Text));
+					}
+					if(textTipM.Text!="") {
+						ToothInitials.SetValue(Pd.PatNum,_toothChartRelay.SelectedTeeth[i],ToothInitialType.TipM,PIn.Float(textTipM.Text));
+					}
+					if(textTipB.Text!="") {
+						ToothInitials.SetValue(Pd.PatNum,_toothChartRelay.SelectedTeeth[i],ToothInitialType.TipB,PIn.Float(textTipB.Text));
+					}
 				}
-				if(textShiftO.Text!="") {
-					ToothInitials.SetValue(Pd.PatNum,_toothChartRelay.SelectedTeeth[i],ToothInitialType.ShiftO,PIn.Float(textShiftO.Text));
-				}
-				if(textShiftB.Text!="") {
-					ToothInitials.SetValue(Pd.PatNum,_toothChartRelay.SelectedTeeth[i],ToothInitialType.ShiftB,PIn.Float(textShiftB.Text));
-				}
-				if(textRotate.Text!="") {
-					ToothInitials.SetValue(Pd.PatNum,_toothChartRelay.SelectedTeeth[i],ToothInitialType.Rotate,PIn.Float(textRotate.Text));
-				}
-				if(textTipM.Text!="") {
-					ToothInitials.SetValue(Pd.PatNum,_toothChartRelay.SelectedTeeth[i],ToothInitialType.TipM,PIn.Float(textTipM.Text));
-				}
-				if(textTipB.Text!="") {
-					ToothInitials.SetValue(Pd.PatNum,_toothChartRelay.SelectedTeeth[i],ToothInitialType.TipB,PIn.Float(textTipB.Text));
-				}
-			}
+			});
 			Pd.ClearAndFill(EnumPdTable.ToothInitial);
 			FillToothChart(true);
 		}
@@ -2603,25 +2622,29 @@ namespace OpenPmsDental {
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Clear all movements on all teeth for this patient?")) {
 				return;
 			}
-			ToothInitials.ClearAllValuesForType(Pd.PatNum,ToothInitialType.Rotate);
-			ToothInitials.ClearAllValuesForType(Pd.PatNum,ToothInitialType.ShiftB);
-			ToothInitials.ClearAllValuesForType(Pd.PatNum,ToothInitialType.ShiftM);
-			ToothInitials.ClearAllValuesForType(Pd.PatNum,ToothInitialType.ShiftO);
-			ToothInitials.ClearAllValuesForType(Pd.PatNum,ToothInitialType.TipB);
-			ToothInitials.ClearAllValuesForType(Pd.PatNum,ToothInitialType.TipM);
+			SaveToothMarks(() => {
+				ToothInitials.ClearAllValuesForType(Pd.PatNum,ToothInitialType.Rotate);
+				ToothInitials.ClearAllValuesForType(Pd.PatNum,ToothInitialType.ShiftB);
+				ToothInitials.ClearAllValuesForType(Pd.PatNum,ToothInitialType.ShiftM);
+				ToothInitials.ClearAllValuesForType(Pd.PatNum,ToothInitialType.ShiftO);
+				ToothInitials.ClearAllValuesForType(Pd.PatNum,ToothInitialType.TipB);
+				ToothInitials.ClearAllValuesForType(Pd.PatNum,ToothInitialType.TipM);
+			});
 			Pd.ClearAndFill(EnumPdTable.ToothInitial);
 			FillToothChart(true);
 		}
 
 		private void butClearSelectedMovements_Click(object sender, EventArgs e) {
-			for(int i=0;i<_toothChartRelay.SelectedTeeth.Count;i++) {
-				ToothInitials.ClearValue(Pd.PatNum,_toothChartRelay.SelectedTeeth[i],ToothInitialType.Rotate);
-				ToothInitials.ClearValue(Pd.PatNum,_toothChartRelay.SelectedTeeth[i],ToothInitialType.ShiftB);
-				ToothInitials.ClearValue(Pd.PatNum,_toothChartRelay.SelectedTeeth[i],ToothInitialType.ShiftM);
-				ToothInitials.ClearValue(Pd.PatNum,_toothChartRelay.SelectedTeeth[i],ToothInitialType.ShiftO);
-				ToothInitials.ClearValue(Pd.PatNum,_toothChartRelay.SelectedTeeth[i],ToothInitialType.TipB);
-				ToothInitials.ClearValue(Pd.PatNum,_toothChartRelay.SelectedTeeth[i],ToothInitialType.TipM);
-			}
+			SaveToothMarks(() => {
+				for(int i=0;i<_toothChartRelay.SelectedTeeth.Count;i++) {
+					ToothInitials.ClearValue(Pd.PatNum,_toothChartRelay.SelectedTeeth[i],ToothInitialType.Rotate);
+					ToothInitials.ClearValue(Pd.PatNum,_toothChartRelay.SelectedTeeth[i],ToothInitialType.ShiftB);
+					ToothInitials.ClearValue(Pd.PatNum,_toothChartRelay.SelectedTeeth[i],ToothInitialType.ShiftM);
+					ToothInitials.ClearValue(Pd.PatNum,_toothChartRelay.SelectedTeeth[i],ToothInitialType.ShiftO);
+					ToothInitials.ClearValue(Pd.PatNum,_toothChartRelay.SelectedTeeth[i],ToothInitialType.TipB);
+					ToothInitials.ClearValue(Pd.PatNum,_toothChartRelay.SelectedTeeth[i],ToothInitialType.TipM);
+				}
+			});
 			Pd.ClearAndFill(EnumPdTable.ToothInitial);
 			FillToothChart(true);
 		}
@@ -2631,9 +2654,11 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please select teeth first.");
 				return;
 			}
-			for(int i=0;i<_toothChartRelay.SelectedTeeth.Count;i++) {
-				ToothInitials.AddMovement(Pd.ListToothInitials,Pd.PatNum,_toothChartRelay.SelectedTeeth[i],ToothInitialType.Rotate,-20);
-			}
+			SaveToothMarks(() => {
+				for(int i=0;i<_toothChartRelay.SelectedTeeth.Count;i++) {
+					ToothInitials.AddMovement(Pd.ListToothInitials,Pd.PatNum,_toothChartRelay.SelectedTeeth[i],ToothInitialType.Rotate,-20);
+				}
+			});
 			Pd.ClearAndFill(EnumPdTable.ToothInitial);
 			FillToothChart(true);
 		}
@@ -2643,9 +2668,11 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please select teeth first.");
 				return;
 			}
-			for(int i=0;i<_toothChartRelay.SelectedTeeth.Count;i++) {
-				ToothInitials.AddMovement(Pd.ListToothInitials,Pd.PatNum,_toothChartRelay.SelectedTeeth[i],ToothInitialType.Rotate,20);
-			}
+			SaveToothMarks(() => {
+				for(int i=0;i<_toothChartRelay.SelectedTeeth.Count;i++) {
+					ToothInitials.AddMovement(Pd.ListToothInitials,Pd.PatNum,_toothChartRelay.SelectedTeeth[i],ToothInitialType.Rotate,20);
+				}
+			});
 			Pd.ClearAndFill(EnumPdTable.ToothInitial);
 			FillToothChart(true);
 		}
@@ -2655,9 +2682,11 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please select teeth first.");
 				return;
 			}
-			for(int i=0;i<_toothChartRelay.SelectedTeeth.Count;i++) {
-				ToothInitials.AddMovement(Pd.ListToothInitials,Pd.PatNum,_toothChartRelay.SelectedTeeth[i],ToothInitialType.ShiftB,-2);
-			}
+			SaveToothMarks(() => {
+				for(int i=0;i<_toothChartRelay.SelectedTeeth.Count;i++) {
+					ToothInitials.AddMovement(Pd.ListToothInitials,Pd.PatNum,_toothChartRelay.SelectedTeeth[i],ToothInitialType.ShiftB,-2);
+				}
+			});
 			Pd.ClearAndFill(EnumPdTable.ToothInitial);
 			FillToothChart(true);
 		}
@@ -2667,9 +2696,11 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please select teeth first.");
 				return;
 			}
-			for(int i=0;i<_toothChartRelay.SelectedTeeth.Count;i++) {
-				ToothInitials.AddMovement(Pd.ListToothInitials,Pd.PatNum,_toothChartRelay.SelectedTeeth[i],ToothInitialType.ShiftB,2);
-			}
+			SaveToothMarks(() => {
+				for(int i=0;i<_toothChartRelay.SelectedTeeth.Count;i++) {
+					ToothInitials.AddMovement(Pd.ListToothInitials,Pd.PatNum,_toothChartRelay.SelectedTeeth[i],ToothInitialType.ShiftB,2);
+				}
+			});
 			Pd.ClearAndFill(EnumPdTable.ToothInitial);
 			FillToothChart(true);
 		}
@@ -2679,9 +2710,11 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please select teeth first.");
 				return;
 			}
-			for(int i=0;i<_toothChartRelay.SelectedTeeth.Count;i++) {
-				ToothInitials.AddMovement(Pd.ListToothInitials,Pd.PatNum,_toothChartRelay.SelectedTeeth[i],ToothInitialType.ShiftM,-2);
-			}
+			SaveToothMarks(() => {
+				for(int i=0;i<_toothChartRelay.SelectedTeeth.Count;i++) {
+					ToothInitials.AddMovement(Pd.ListToothInitials,Pd.PatNum,_toothChartRelay.SelectedTeeth[i],ToothInitialType.ShiftM,-2);
+				}
+			});
 			Pd.ClearAndFill(EnumPdTable.ToothInitial);
 			FillToothChart(true);
 		}
@@ -2691,9 +2724,11 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please select teeth first.");
 				return;
 			}
-			for(int i=0;i<_toothChartRelay.SelectedTeeth.Count;i++) {
-				ToothInitials.AddMovement(Pd.ListToothInitials,Pd.PatNum,_toothChartRelay.SelectedTeeth[i],ToothInitialType.ShiftM,2);
-			}
+			SaveToothMarks(() => {
+				for(int i=0;i<_toothChartRelay.SelectedTeeth.Count;i++) {
+					ToothInitials.AddMovement(Pd.ListToothInitials,Pd.PatNum,_toothChartRelay.SelectedTeeth[i],ToothInitialType.ShiftM,2);
+				}
+			});
 			Pd.ClearAndFill(EnumPdTable.ToothInitial);
 			FillToothChart(true);
 		}
@@ -2703,9 +2738,11 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please select teeth first.");
 				return;
 			}
-			for(int i=0;i<_toothChartRelay.SelectedTeeth.Count;i++) {
-				ToothInitials.AddMovement(Pd.ListToothInitials,Pd.PatNum,_toothChartRelay.SelectedTeeth[i],ToothInitialType.ShiftO,-2);
-			}
+			SaveToothMarks(() => {
+				for(int i=0;i<_toothChartRelay.SelectedTeeth.Count;i++) {
+					ToothInitials.AddMovement(Pd.ListToothInitials,Pd.PatNum,_toothChartRelay.SelectedTeeth[i],ToothInitialType.ShiftO,-2);
+				}
+			});
 			Pd.ClearAndFill(EnumPdTable.ToothInitial);
 			FillToothChart(true);
 		}
@@ -2715,9 +2752,11 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please select teeth first.");
 				return;
 			}
-			for(int i=0;i<_toothChartRelay.SelectedTeeth.Count;i++) {
-				ToothInitials.AddMovement(Pd.ListToothInitials,Pd.PatNum,_toothChartRelay.SelectedTeeth[i],ToothInitialType.ShiftO,2);
-			}
+			SaveToothMarks(() => {
+				for(int i=0;i<_toothChartRelay.SelectedTeeth.Count;i++) {
+					ToothInitials.AddMovement(Pd.ListToothInitials,Pd.PatNum,_toothChartRelay.SelectedTeeth[i],ToothInitialType.ShiftO,2);
+				}
+			});
 			Pd.ClearAndFill(EnumPdTable.ToothInitial);
 			FillToothChart(true);
 		}
@@ -2727,9 +2766,11 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please select teeth first.");
 				return;
 			}
-			for(int i=0;i<_toothChartRelay.SelectedTeeth.Count;i++) {
-				ToothInitials.AddMovement(Pd.ListToothInitials,Pd.PatNum,_toothChartRelay.SelectedTeeth[i],ToothInitialType.TipB,-10);
-			}
+			SaveToothMarks(() => {
+				for(int i=0;i<_toothChartRelay.SelectedTeeth.Count;i++) {
+					ToothInitials.AddMovement(Pd.ListToothInitials,Pd.PatNum,_toothChartRelay.SelectedTeeth[i],ToothInitialType.TipB,-10);
+				}
+			});
 			Pd.ClearAndFill(EnumPdTable.ToothInitial);
 			FillToothChart(true);
 		}
@@ -2739,9 +2780,11 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please select teeth first.");
 				return;
 			}
-			for(int i=0;i<_toothChartRelay.SelectedTeeth.Count;i++) {
-				ToothInitials.AddMovement(Pd.ListToothInitials,Pd.PatNum,_toothChartRelay.SelectedTeeth[i],ToothInitialType.TipB,10);
-			}
+			SaveToothMarks(() => {
+				for(int i=0;i<_toothChartRelay.SelectedTeeth.Count;i++) {
+					ToothInitials.AddMovement(Pd.ListToothInitials,Pd.PatNum,_toothChartRelay.SelectedTeeth[i],ToothInitialType.TipB,10);
+				}
+			});
 			Pd.ClearAndFill(EnumPdTable.ToothInitial);
 			FillToothChart(true);
 		}
@@ -2751,9 +2794,11 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please select teeth first.");
 				return;
 			}
-			for(int i=0;i<_toothChartRelay.SelectedTeeth.Count;i++) {
-				ToothInitials.AddMovement(Pd.ListToothInitials,Pd.PatNum,_toothChartRelay.SelectedTeeth[i],ToothInitialType.TipM,-10);
-			}
+			SaveToothMarks(() => {
+				for(int i=0;i<_toothChartRelay.SelectedTeeth.Count;i++) {
+					ToothInitials.AddMovement(Pd.ListToothInitials,Pd.PatNum,_toothChartRelay.SelectedTeeth[i],ToothInitialType.TipM,-10);
+				}
+			});
 			Pd.ClearAndFill(EnumPdTable.ToothInitial);
 			FillToothChart(true);
 		}
@@ -2763,9 +2808,11 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please select teeth first.");
 				return;
 			}
-			for(int i=0;i<_toothChartRelay.SelectedTeeth.Count;i++) {
-				ToothInitials.AddMovement(Pd.ListToothInitials,Pd.PatNum,_toothChartRelay.SelectedTeeth[i],ToothInitialType.TipM,10);
-			}
+			SaveToothMarks(() => {
+				for(int i=0;i<_toothChartRelay.SelectedTeeth.Count;i++) {
+					ToothInitials.AddMovement(Pd.ListToothInitials,Pd.PatNum,_toothChartRelay.SelectedTeeth[i],ToothInitialType.TipM,10);
+				}
+			});
 			Pd.ClearAndFill(EnumPdTable.ToothInitial);
 			FillToothChart(true);
 		}
@@ -2773,27 +2820,33 @@ namespace OpenPmsDental {
 
 		#region Methods - Event Handlers - Tab Primary
 		private void butAllPerm_Click(object sender,EventArgs e) {
-			ToothInitials.ClearAllValuesForType(Pd.PatNum,ToothInitialType.Primary);
+			SaveToothMarks(() => {
+				ToothInitials.ClearAllValuesForType(Pd.PatNum,ToothInitialType.Primary);
+			});
 			Pd.ClearAndFill(EnumPdTable.ToothInitial);
 			FillToothChart(false);
 		}
 
 		private void butAllPrimary_Click(object sender,EventArgs e) {
-			ToothInitials.ClearAllValuesForType(Pd.PatNum,ToothInitialType.Primary);
-			for(int i=1;i<=32;i++){
-				ToothInitials.SetValueQuick(Pd.PatNum,i.ToString(),ToothInitialType.Primary,0);
-			}
+			SaveToothMarks(() => {
+				ToothInitials.ClearAllValuesForType(Pd.PatNum,ToothInitialType.Primary);
+				for(int i=1;i<=32;i++){
+					ToothInitials.SetValueQuick(Pd.PatNum,i.ToString(),ToothInitialType.Primary,0);
+				}
+			});
 			Pd.ClearAndFill(EnumPdTable.ToothInitial);
 			FillToothChart(false);
 		}
 
 		private void butMixed_Click(object sender,EventArgs e) {
-			ToothInitials.ClearAllValuesForType(Pd.PatNum,ToothInitialType.Primary);
-			string[] stringArrayPriTeeth=new string[] 
-				{"1","2","4","5","6","11","12","13","15","16","17","18","20","21","22","27","28","29","31","32"};
-			for(int i=0;i<stringArrayPriTeeth.Length;i++) {
-				ToothInitials.SetValueQuick(Pd.PatNum,stringArrayPriTeeth[i],ToothInitialType.Primary,0);
-			}
+			SaveToothMarks(() => {
+				ToothInitials.ClearAllValuesForType(Pd.PatNum,ToothInitialType.Primary);
+				string[] stringArrayPriTeeth=new string[] 
+					{"1","2","4","5","6","11","12","13","15","16","17","18","20","21","22","27","28","29","31","32"};
+				for(int i=0;i<stringArrayPriTeeth.Length;i++) {
+					ToothInitials.SetValueQuick(Pd.PatNum,stringArrayPriTeeth[i],ToothInitialType.Primary,0);
+				}
+			});
 			Pd.ClearAndFill(EnumPdTable.ToothInitial);
 			FillToothChart(false);
 		}
@@ -2803,15 +2856,17 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please select teeth first.");
 				return;
 			}
-			for(int i=0;i<_toothChartRelay.SelectedTeeth.Count;i++) {
-				if(Tooth.IsPrimary(_toothChartRelay.SelectedTeeth[i])){
-					ToothInitials.ClearValue(Pd.PatNum,Tooth.PriToPerm(_toothChartRelay.SelectedTeeth[i])
+			SaveToothMarks(() => {
+				for(int i=0;i<_toothChartRelay.SelectedTeeth.Count;i++) {
+					if(Tooth.IsPrimary(_toothChartRelay.SelectedTeeth[i])){
+						ToothInitials.ClearValue(Pd.PatNum,Tooth.PriToPerm(_toothChartRelay.SelectedTeeth[i])
+							,ToothInitialType.Primary);
+						continue;
+					}
+					ToothInitials.ClearValue(Pd.PatNum,_toothChartRelay.SelectedTeeth[i]
 						,ToothInitialType.Primary);
-					continue;
 				}
-				ToothInitials.ClearValue(Pd.PatNum,_toothChartRelay.SelectedTeeth[i]
-					,ToothInitialType.Primary);
-			}
+			});
 			Pd.ClearAndFill(EnumPdTable.ToothInitial);
 			FillToothChart(false);
 		}
@@ -2821,9 +2876,11 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please select teeth first.");
 				return;
 			}
-			for(int i=0;i<_toothChartRelay.SelectedTeeth.Count;i++) {
-				ToothInitials.SetValue(Pd.PatNum,_toothChartRelay.SelectedTeeth[i],ToothInitialType.Primary);
-			}
+			SaveToothMarks(() => {
+				for(int i=0;i<_toothChartRelay.SelectedTeeth.Count;i++) {
+					ToothInitials.SetValue(Pd.PatNum,_toothChartRelay.SelectedTeeth[i],ToothInitialType.Primary);
+				}
+			});
 			Pd.ClearAndFill(EnumPdTable.ToothInitial);
 			FillToothChart(false);
 		}
@@ -3319,7 +3376,9 @@ namespace OpenPmsDental {
 			toothInitial.InitialType=ToothInitialType.Text;
 			toothInitial.PatNum=Pd.PatNum;
 			toothInitial.ColorDraw=panelDrawColor.BackColor;
-			ToothInitials.Insert(toothInitial);
+			if(!ClinicalL.TrySave(() => ToothInitials.Insert(toothInitial))) {//MA-ROUTE-CHART
+				return;
+			}
 			radioMoveText.Checked=true;
 			_toothChartRelay.CursorTool=CursorTool.MoveText;
 			Pd.ClearAndFill(EnumPdTable.ToothInitial);
@@ -3341,7 +3400,7 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please select an item above, first.");
 				return;
 			}
-			ToothInitials.Delete(listBoxText.GetSelected<ToothInitial>());
+			ClinicalL.TrySave(() => ToothInitials.Delete(listBoxText.GetSelected<ToothInitial>()));//refused, the chart shows what is stored
 			Pd.ClearAndFill(EnumPdTable.ToothInitial);
 			FillToothChart(true);
 		}
@@ -3356,8 +3415,9 @@ namespace OpenPmsDental {
 			if(inputBox.IsDialogCancel){
 				return;
 			}
+			ToothInitial toothInitialOld=toothInitial.Copy();
 			toothInitial.SetText(toothInitial.GetTextPoint(),inputBox.StringResult);
-			ToothInitials.Update(toothInitial);
+			ClinicalL.TrySave(() => ToothInitials.Update(toothInitial,toothInitialOld),toothInitial,toothInitialOld);
 			Pd.ClearAndFill(EnumPdTable.ToothInitial);
 			FillToothChart(true);
 		}
@@ -3534,7 +3594,7 @@ namespace OpenPmsDental {
 				toothInitial.InitialType=ToothInitialType.Drawing;
 				toothInitial.PatNum=Pd.PatNum;
 				toothInitial.ColorDraw=panelDrawColor.BackColor;
-				ToothInitials.Insert(toothInitial);
+				ClinicalL.TrySave(() => ToothInitials.Insert(toothInitial));//refused, the chart shows what is stored
 				Pd.ClearAndFill(EnumPdTable.ToothInitial);
 				FillToothChart(true);
 				return;
@@ -3552,7 +3612,10 @@ namespace OpenPmsDental {
 					if(Pd.ListToothInitials[i].DrawingSegment!=stringSegment) {
 						continue;
 					}
-					ToothInitials.Delete(Pd.ListToothInitials[i]);
+					if(!ClinicalL.TrySave(() => ToothInitials.Delete(Pd.ListToothInitials[i]))) {
+						FillToothChart(true);//it is still there
+						return;
+					}
 					Pd.ListToothInitials.RemoveAt(i);
 					//no need to refresh since that's handled by the toothchart.
 				}
@@ -3568,8 +3631,9 @@ namespace OpenPmsDental {
 				if(Pd.ListToothInitials[i].DrawingSegment!=stringSegment) {
 					continue;
 				}
+				ToothInitial toothInitialOld=Pd.ListToothInitials[i].Copy();
 				Pd.ListToothInitials[i].ColorDraw=panelDrawColor.BackColor;
-				ToothInitials.Update(Pd.ListToothInitials[i]);
+				ClinicalL.TrySave(() => ToothInitials.Update(Pd.ListToothInitials[i],toothInitialOld),Pd.ListToothInitials[i],toothInitialOld);
 				FillToothChart(true);//this annoyingly changes the cursor to pointer, but there is not a simple solution because the cursors are embedded in the chart.
 			}
 		}
@@ -3592,8 +3656,9 @@ namespace OpenPmsDental {
 			if(toothInitial==null) {
 				return;
 			}
+			ToothInitial toothInitialOld=toothInitial.Copy();
 			ToothChartRelay.MoveTextLabel(toothInitial,e.Location);
-			ToothInitials.Update(toothInitial);
+			ClinicalL.TrySave(() => ToothInitials.Update(toothInitial,toothInitialOld),toothInitial,toothInitialOld);
 			FillToothChart(retainSelection:true);
 		}
 
@@ -3607,8 +3672,9 @@ namespace OpenPmsDental {
 			if(toothInitial==null) {
 				return;
 			}
+			ToothInitial toothInitialOld=toothInitial.Copy();
 			toothInitial.ColorDraw=panelDrawColor.BackColor;
-			ToothInitials.Update(toothInitial);
+			ClinicalL.TrySave(() => ToothInitials.Update(toothInitial,toothInitialOld),toothInitial,toothInitialOld);
 			FillToothChart(retainSelection:true);
 		}
 
@@ -7750,6 +7816,10 @@ namespace OpenPmsDental {
 			erxLogDoseSpot.MsgText=Erx.RedactForLog(queryString,ErxOption.DoseSpot);//Never the SSO code or user verification.
 			erxLogDoseSpot.ProvNum=provider.ProvNum;
 			erxLogDoseSpot.UserNum=Security.CurUser.UserNum;
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: with its line in the security log
+				ClinicalL.TrySave(() => PrescriptionSaves.RecordErxOpened(erxLogDoseSpot.PatNum,erxLogDoseSpot.ProvNum,ErxOption.DoseSpot,erxLogDoseSpot.MsgText));
+				return;
+			}
 			SecurityLogs.MakeLogEntry(EnumPermType.RxCreate,erxLogDoseSpot.PatNum,Lan.g(this,"eRx DoseSpot entry made for provider")+" "+Providers.GetAbbr(erxLogDoseSpot.ProvNum));
 			ErxLogs.Insert(erxLogDoseSpot);
 		}
@@ -7878,6 +7948,10 @@ namespace OpenPmsDental {
 			erxLog.MsgText=redactedXml;
 			erxLog.ProvNum=provider.ProvNum;
 			erxLog.UserNum=Security.CurUser.UserNum;
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: with its line in the security log
+				ClinicalL.TrySave(() => PrescriptionSaves.RecordErxOpened(erxLog.PatNum,erxLog.ProvNum,ErxOption.NewCrop,erxLog.MsgText));
+				return;
+			}
 			SecurityLogs.MakeLogEntry(EnumPermType.RxCreate,erxLog.PatNum,Lan.g(this,"eRx entry made for provider")+" "+Providers.GetAbbr(erxLog.ProvNum));
 			ErxLogs.Insert(erxLog);
 		}
@@ -8772,7 +8846,10 @@ namespace OpenPmsDental {
 						+PIn.Double(listDataRowsSelected[i]["procFee"].ToString()).ToStringNetFx("c"));
 					continue;
 				}
-				if(rxNum!=0) {
+				if(rxNum!=0 && ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: the API writes the security log
+					ClinicalL.TrySave(() => RxPats.Delete(rxNum));
+				}
+				else if(rxNum!=0) {
 					RxPat rxPat=RxPats.GetRx(rxNum);
 					SecurityLogs.MakeLogEntry(EnumPermType.RxEdit,Pd.PatNum,"FROM("+rxPat.RxDate.ToShortDateString()+","+rxPat.Drug+","+RecordReferenceText.Of(RecordKind.Provider,rxPat.ProvNum)+","
 						+rxPat.Disp+","+rxPat.Refills+")"+"\r\nTO('deleted')",rxPat.RxNum,rxPat.DateTStamp);
@@ -9969,7 +10046,11 @@ namespace OpenPmsDental {
 			if(formOrthoHardwareAdd.DialogResult!=DialogResult.OK){
 				return;
 			}
-			for(int p=0;p<formOrthoHardwareAdd.ListOrthoHardwareSpecsSelected.Count;p++){
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: all kinds on all teeth in one save
+				ClinicalL.TrySave(() => OrthoSaves.AddHardware(Pd.PatNum,formOrthoHardwareAdd.ListOrthoHardwareSpecsSelected.Select(x => x.OrthoHardwareSpecNum).ToList(),
+					_toothChartRelay.SelectedTeeth.ToList()));
+			}
+			for(int p=0;p<formOrthoHardwareAdd.ListOrthoHardwareSpecsSelected.Count && !ClinicalCalls.IsOn();p++){
 				if(formOrthoHardwareAdd.ListOrthoHardwareSpecsSelected[p].OrthoHardwareType==EnumOrthoHardwareType.Bracket){
 					for(int i=0;i<_toothChartRelay.SelectedTeeth.Count;i++) {
 						OrthoHardware orthoHardware=new OrthoHardware();
@@ -10072,7 +10153,14 @@ namespace OpenPmsDental {
 				}
 			}
 			//because of how the date combo works, there are always guaranteed to be hardware items for the selected date.
-			if(gridOrtho.SelectedIndices.Length>0){
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: all of them in one save
+				List<OrthoHardware> listOrthoHardwaresToCopy=gridOrtho.SelectedIndices.Length>0 ? gridOrtho.SelectedTags<OrthoHardware>() : gridOrtho.GetTags<OrthoHardware>();
+				if(!ClinicalL.TrySave(() => OrthoSaves.CopyHardware(Pd.PatNum,listOrthoHardwaresToCopy))) {
+					ModuleSelected(Pd.PatNum);//without an answer they may be there
+					return;
+				}
+			}
+			else if(gridOrtho.SelectedIndices.Length>0){
 				for(int i=0;i<gridOrtho.SelectedIndices.Length;i++){
 					OrthoHardware orthoHardware=(OrthoHardware)gridOrtho.ListGridRows[gridOrtho.SelectedIndices[i]].Tag;
 					orthoHardware.DateExam=DateTime.Today;
@@ -10114,10 +10202,15 @@ namespace OpenPmsDental {
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,prepend+" selected?")){
 				return;
 			}
+			if(ClinicalCalls.IsOn() && !ClinicalL.TrySave(() => OrthoSaves.SetHardwareHidden(gridOrtho.SelectedTags<OrthoHardware>(),isHidden))) {//MA-ROUTE-CHART
+				return;
+			}
 			for(int i=0;i<gridOrtho.SelectedIndices.Length;i++) {
 				OrthoHardware orthoHardware=(OrthoHardware)gridOrtho.ListGridRows[gridOrtho.SelectedIndices[i]].Tag;
 				orthoHardware.IsHidden=isHidden;
-				OrthoHardwares.Update(orthoHardware);
+				if(!ClinicalCalls.IsOn()) {
+					OrthoHardwares.Update(orthoHardware);
+				}
 			}
 			FillGridOrthoHardware();
 			FillToothChart(true);
@@ -10139,7 +10232,10 @@ namespace OpenPmsDental {
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete selected?")){
 				return;
 			}
-			for(int i=0;i<gridOrtho.SelectedIndices.Length;i++){
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: all of them in one save
+				ClinicalL.TrySave(() => OrthoSaves.DeleteHardware(gridOrtho.SelectedTags<OrthoHardware>()));
+			}
+			for(int i=0;i<gridOrtho.SelectedIndices.Length && !ClinicalCalls.IsOn();i++){
 				OrthoHardware orthoHardware=(OrthoHardware)gridOrtho.ListGridRows[gridOrtho.SelectedIndices[i]].Tag;
 				OrthoHardwares.Delete(orthoHardware.OrthoHardwareNum);
 			}
@@ -10163,7 +10259,10 @@ namespace OpenPmsDental {
 			if(formOrthoRxSelect.DialogResult!=DialogResult.OK){
 				return;
 			}
-			for(int i=0;i<formOrthoRxSelect.ListOrthoRxsSelected.Count;i++){
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: all of them in one save
+				ClinicalL.TrySave(() => OrthoSaves.AddHardwareOfRxs(Pd.PatNum,formOrthoRxSelect.ListOrthoRxsSelected.Select(x => x.OrthoRxNum).ToList()));
+			}
+			for(int i=0;i<formOrthoRxSelect.ListOrthoRxsSelected.Count && !ClinicalCalls.IsOn();i++){
 				OrthoHardwareSpec orthoHardwareSpec=OrthoHardwareSpecs.GetFirstOrDefault(x=>x.OrthoHardwareSpecNum==formOrthoRxSelect.ListOrthoRxsSelected[i].OrthoHardwareSpecNum);
 				if(orthoHardwareSpec is null){
 					continue;
@@ -10560,7 +10659,10 @@ namespace OpenPmsDental {
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete?")){
 				return;
 			}
-			for(int i=0;i<gridOrtho.SelectedIndices.Length;i++){
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: all of them in one save
+				ClinicalL.TrySave(() => OrthoSaves.DeleteHardware(gridOrtho.SelectedTags<OrthoHardware>()));
+			}
+			for(int i=0;i<gridOrtho.SelectedIndices.Length && !ClinicalCalls.IsOn();i++){
 				OrthoHardware orthoHardware=(OrthoHardware)gridOrtho.ListGridRows[gridOrtho.SelectedIndices[i]].Tag;
 				OrthoHardwares.Delete(orthoHardware.OrthoHardwareNum);
 			}

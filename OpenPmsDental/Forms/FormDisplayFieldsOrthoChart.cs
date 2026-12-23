@@ -434,6 +434,13 @@ namespace OpenPmsDental{
 			listAvailable.SelectedIndex=-1;
 		}
 
+		///<summary>The width the column has on this tab instead of its own, 0 for its own.</summary>
+		private int GetWidthOnTab(long orthoChartTabNum,DisplayField displayField) {
+			OrthoChartTabLink orthoChartTabLink=_listOrthoChartTabLinks.Find(x => x.OrthoChartTabNum==orthoChartTabNum
+				&& (x.IsNew ? ((DisplayField)x.TagOD).Description==displayField.Description : displayField.DisplayFieldNum!=0 && x.DisplayFieldNum==displayField.DisplayFieldNum));
+			return orthoChartTabLink==null ? 0 : orthoChartTabLink.ColumnWidthOverride;
+		}
+
 		private void butSave_Click(object sender,EventArgs e) {
 			OrthoChartTabFields orthoChartTabFieldsOrphaned=_listOrthoChartTabDisplayFields.Find(x => x.OrthoChartTab==null);
 			//No need to do anything if nothing changed and there are no 'orphaned' display fields to delete.
@@ -447,6 +454,18 @@ namespace OpenPmsDental{
 			if(listDisplayFieldsAll.Count(x=>x.InternalName=="Signature") > 1) {
 				MessageBox.Show(Lan.g(this,"Only one display field can be a signature field.  Fields that have the signature field checkbox checked:")+" "
 					+string.Join(", ",listDisplayFieldsAll.FindAll(x => x.InternalName=="Signature").Select(x => x.Description)));
+				return;
+			}
+			if(OpenPmsDentalBusiness.Api.Clinical.ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: the columns and the tabs' links are one save
+				if(!ClinicalL.TrySave(() => OpenPmsDentalBusiness.Api.Clinical.OrthoSaves.SaveColumns(this,listDisplayFieldsAll,
+					orthoChartTabFieldsOrphaned==null ? new List<long>() : orthoChartTabFieldsOrphaned.ListDisplayFields.FindAll(x => x.DisplayFieldNum!=0).ConvertAll(x => x.DisplayFieldNum),
+					_listOrthoChartTabDisplayFields.FindAll(x => x.OrthoChartTab!=null).ConvertAll(x => (x.OrthoChartTab.OrthoChartTabNum,
+						x.ListDisplayFields.ConvertAll(y => (y.Description,GetWidthOnTab(x.OrthoChartTab.OrthoChartTabNum,y))))))))
+				{
+					return;
+				}
+				ClinicalL.SetInvalid(InvalidType.OrthoChartTabs,InvalidType.DisplayFields);
+				DialogResult=DialogResult.OK;
 				return;
 			}
 			//Ensure all new displayfields have a primary key so that tab links can be created below.  Update existing displayfields.

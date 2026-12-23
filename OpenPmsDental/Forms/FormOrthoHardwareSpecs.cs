@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Drawing;
+using System.Linq;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
@@ -44,7 +45,7 @@ namespace OpenPmsDental {
 			gridMain.Columns.Add(col);
 			gridMain.ListGridRows.Clear();
 			for(int i=0;i<_listOrthoHardwareSpecsOneType.Count;i++){
-				if(_listOrthoHardwareSpecsOneType[i].ItemOrder!=i){
+				if(_listOrthoHardwareSpecsOneType[i].ItemOrder!=i && !OpenPmsDentalBusiness.Api.Clinical.ClinicalCalls.IsOn()){//MA-ROUTE-CHART: through the API, Up and Down save the whole order
 					_listOrthoHardwareSpecsOneType[i].ItemOrder=i;
 					OrthoHardwareSpecs.Update(_listOrthoHardwareSpecsOneType[i]);//fixes any item order bugs
 				}
@@ -86,6 +87,16 @@ namespace OpenPmsDental {
 			FillGrid(formOrthoHardwareSpecEdit.OrthoHardwareSpecCur.ItemOrder);
 		}
 
+		///<summary>MA-ROUTE-CHART: Up and Down through the OpenPMS API: the order of the whole list in one save.</summary>
+		private void MoveRouted(int idx,int idxTo) {
+			List<OrthoHardwareSpec> listMoved=_listOrthoHardwareSpecsOneType.ToList();
+			(listMoved[idx],listMoved[idxTo])=(listMoved[idxTo],listMoved[idx]);
+			if(ClinicalL.TrySave(() => OpenPmsDentalBusiness.Api.Clinical.OrthoSaves.SaveOrder(listMoved))) {
+				_isChanged=true;
+			}
+			FillGrid(idxTo);
+		}
+
 		private void butUp_Click(object sender, System.EventArgs e) {
 			if(gridMain.GetSelectedIndex()==-1){
 				MessageBox.Show(Lan.g(this,"Please select an item first."));
@@ -95,6 +106,10 @@ namespace OpenPmsDental {
 				return;
 			}
 			int idx=gridMain.GetSelectedIndex();
+			if(OpenPmsDentalBusiness.Api.Clinical.ClinicalCalls.IsOn()) {
+				MoveRouted(idx,idx-1);
+				return;
+			}
 			OrthoHardwareSpec orthoHardwareSpecSelected=_listOrthoHardwareSpecsOneType[idx];
 			orthoHardwareSpecSelected.ItemOrder--;
 			OrthoHardwareSpecs.Update(orthoHardwareSpecSelected);
@@ -115,6 +130,10 @@ namespace OpenPmsDental {
 				return;
 			}
 			int idx=gridMain.GetSelectedIndex();
+			if(OpenPmsDentalBusiness.Api.Clinical.ClinicalCalls.IsOn()) {
+				MoveRouted(idx,idx+1);
+				return;
+			}
 			OrthoHardwareSpec orthoHardwareSpecSelected=_listOrthoHardwareSpecsOneType[idx];
 			orthoHardwareSpecSelected.ItemOrder++;
 			OrthoHardwareSpecs.Update(orthoHardwareSpecSelected);
@@ -127,7 +146,7 @@ namespace OpenPmsDental {
 
 		private void FormOrthoHardwareSpecs_FormClosing(object sender,FormClosingEventArgs e) {
 			if(_isChanged){
-				DataValid.SetInvalid(InvalidType.OrthoChartTabs);
+				ClinicalL.SetInvalid(InvalidType.OrthoChartTabs);
 			}
 		}
 

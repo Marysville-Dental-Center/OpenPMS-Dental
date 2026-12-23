@@ -6,6 +6,8 @@ using System.Drawing;
 using System.Linq;
 using System.Reflection;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.Clinical;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -27,6 +29,9 @@ namespace OpenPmsDentalBusiness{
 				toothInitial.ToothInitialNum=Meth.GetLong(MethodBase.GetCurrentMethod(),toothInitial);
 				return toothInitial.ToothInitialNum;
 			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				return ApiRows.Insert(toothInitial);
+			}
 			return Crud.ToothInitialCrud.Insert(toothInitial);
 		}
 
@@ -36,13 +41,31 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),toothInitial);
 				return;
 			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				ApiRows.Update(toothInitial);
+				return;
+			}
 			Crud.ToothInitialCrud.Update(toothInitial);
+		}
+
+		///<summary>As Update, with the row as it was loaded (MA-ROUTE-CHART): saved through the OpenPMS API, a change made elsewhere is not written over.</summary>
+		public static void Update(ToothInitial toothInitial,ToothInitial toothInitialOld) {
+			Meth.NoCheckMiddleTierRole();
+			if(ClinicalCalls.IsRouted()) {
+				ApiRows.Update(toothInitial,toothInitialOld);
+				return;
+			}
+			Update(toothInitial);
 		}
 
 		///<summary></summary>
 		public static void Delete(ToothInitial toothInitial) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),toothInitial);
+				return;
+			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				HealthSaves.DeleteRow<ToothInitial>(toothInitial.ToothInitialNum);
 				return;
 			}
 			string command= "DELETE FROM toothinitial WHERE ToothInitialNum="+POut.Long(toothInitial.ToothInitialNum);
@@ -58,6 +81,10 @@ namespace OpenPmsDentalBusiness{
 		///<summary>Sets teeth missing, or sets primary, or sets movement values.  It first clears the value from the database, then adds a new row to represent that value.  Movements require an amount.  If movement amt is 0, then no row gets added.</summary>
 		public static void SetValue(long patNum,string toothId,ToothInitialType toothInitialType,float moveAmt) {
 			Meth.NoCheckMiddleTierRole();
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				ToothSaves.Set(patNum,toothId,toothInitialType,moveAmt);
+				return;
+			}
 			ClearValue(patNum,toothId,toothInitialType);
 			SetValueQuick(patNum,toothId,toothInitialType,moveAmt);
 		}
@@ -72,6 +99,10 @@ namespace OpenPmsDentalBusiness{
 			{
 				return;
 			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				ToothSaves.Set(patNum,toothId,toothInitialType,moveAmt);
+				return;
+			}
 			ToothInitial toothInitial=new ToothInitial();
 			toothInitial.PatNum=patNum;
 			toothInitial.ToothNum=toothId;
@@ -84,6 +115,10 @@ namespace OpenPmsDentalBusiness{
 		public static void AddMovement(List<ToothInitial> listToothInitials,long patNum,string toothId,ToothInitialType toothInitialType,float moveAmt) {
 			Meth.NoCheckMiddleTierRole();
 			if(moveAmt==0) {
+				return;
+			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				ToothSaves.Add(patNum,toothId,toothInitialType,moveAmt);
 				return;
 			}
 			ToothInitial toothInitial=listToothInitials.Find(x => x.ToothNum==toothId && x.InitialType==toothInitialType)?.Copy();
@@ -110,6 +145,10 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),patNum,toothId,toothInitialType);
 				return;
 			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				ToothSaves.Clear(patNum,toothId,toothInitialType);
+				return;
+			}
 			string command="DELETE FROM toothinitial WHERE PatNum="+POut.Long(patNum)
 				+" AND ToothNum='"+POut.String(toothId)
 				+"' AND InitialType="+POut.Long((int)toothInitialType);
@@ -120,6 +159,10 @@ namespace OpenPmsDentalBusiness{
 		public static void ClearAllValuesForType(long patNum,ToothInitialType toothInitialType) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),patNum,toothInitialType);
+				return;
+			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				ToothSaves.ClearType(patNum,toothInitialType);
 				return;
 			}
 			string command="DELETE FROM toothinitial WHERE PatNum="+POut.Long(patNum)

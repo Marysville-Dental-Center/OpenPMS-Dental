@@ -76,6 +76,10 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),listNew,listOld);
 			}
+			if(Api.Clinical.ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				Api.Clinical.OrthoSaves.SaveTabs(listNew,listOld);
+				return true;
+			}
 			return Crud.OrthoChartTabCrud.Sync(listNew,listOld);
 		}
 

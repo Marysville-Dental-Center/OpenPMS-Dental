@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Drawing;
+using System.Linq;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
@@ -41,7 +42,7 @@ namespace OpenPmsDental {
 			gridMain.Columns.Add(col);
 			gridMain.ListGridRows.Clear();
 			for(int i=0;i<_listOrthoRxs.Count;i++){
-				if(_listOrthoRxs[i].ItemOrder!=i){
+				if(_listOrthoRxs[i].ItemOrder!=i && !OpenPmsDentalBusiness.Api.Clinical.ClinicalCalls.IsOn()){//MA-ROUTE-CHART: through the API, Up and Down save the whole order
 					_listOrthoRxs[i].ItemOrder=i;
 					OrthoRxs.Update(_listOrthoRxs[i]);//fixes any item order bugs
 				}
@@ -94,6 +95,16 @@ namespace OpenPmsDental {
 			FillGrid(formOrthoRxEdit.OrthoRxCur.ItemOrder);
 		}
 
+		///<summary>MA-ROUTE-CHART: Up and Down through the OpenPMS API: the order of the whole list in one save.</summary>
+		private void MoveRouted(int idx,int idxTo) {
+			List<OrthoRx> listMoved=_listOrthoRxs.ToList();
+			(listMoved[idx],listMoved[idxTo])=(listMoved[idxTo],listMoved[idx]);
+			if(ClinicalL.TrySave(() => OpenPmsDentalBusiness.Api.Clinical.OrthoSaves.SaveOrder(listMoved))) {
+				_isChanged=true;
+			}
+			FillGrid(idxTo);
+		}
+
 		private void butUp_Click(object sender, System.EventArgs e) {
 			if(gridMain.GetSelectedIndex()==-1){
 				MessageBox.Show(Lan.g(this,"Please select an item first."));
@@ -103,6 +114,10 @@ namespace OpenPmsDental {
 				return;
 			}
 			int idx=gridMain.GetSelectedIndex();
+			if(OpenPmsDentalBusiness.Api.Clinical.ClinicalCalls.IsOn()) {
+				MoveRouted(idx,idx-1);
+				return;
+			}
 			OrthoRx orthoRxSelected=_listOrthoRxs[idx];
 			orthoRxSelected.ItemOrder--;
 			OrthoRxs.Update(orthoRxSelected);
@@ -123,6 +138,10 @@ namespace OpenPmsDental {
 				return;
 			}
 			int idx=gridMain.GetSelectedIndex();
+			if(OpenPmsDentalBusiness.Api.Clinical.ClinicalCalls.IsOn()) {
+				MoveRouted(idx,idx+1);
+				return;
+			}
 			OrthoRx orthoRxSelected=_listOrthoRxs[idx];
 			orthoRxSelected.ItemOrder++;
 			OrthoRxs.Update(orthoRxSelected);
@@ -135,7 +154,7 @@ namespace OpenPmsDental {
 
 		private void FormOrthoHardwareSpecs_FormClosing(object sender,FormClosingEventArgs e) {
 			if(_isChanged){
-				DataValid.SetInvalid(InvalidType.OrthoChartTabs);
+				ClinicalL.SetInvalid(InvalidType.OrthoChartTabs);
 			}
 		}
 

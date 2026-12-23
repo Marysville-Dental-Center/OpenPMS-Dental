@@ -505,7 +505,7 @@ namespace BPROCTests {
 		}
 		#endregion Labs and amendments (bugs 19, 21)
 
-		#region Orthodontic chart (bug 28)
+		#region Orthodontic chart (bugs 28, 54)
 		///<summary>A trigger notes who holds the chart at the moment the cell is written.</summary>
 		[TestMethod]
 		public void OrthoChart_Save_WritesBeforeTheLockIsGivenBack() {
@@ -533,7 +533,84 @@ namespace BPROCTests {
 				DataCore.NonQ("DROP TABLE clinicallock");
 			}
 		}
-		#endregion Orthodontic chart (bug 28)
+
+		///<summary>Two rows of one day, the first unsigned, the second signed, each entered by the signed-in user or by another person. The signed-in user has Ortho Chart Edit (same user,
+		///signed) alone. actionBefore runs once the window shows them; then the second row's cell is changed. Returns the second row and what was shown.</summary>
+		private static (OrthoChartRow orthoChartRow,List<string> listMessages) ChangeTheSecondRow(bool isFirstMine,bool isSecondMine,Action<FormOrthoChart,long> actionBefore) {
+			long patNum=NewPatient();
+			Userod? userodBefore=Security.CurUser;
+			long userGroupNum=UserGroupT.CreateUserGroup(Unique("Ortho"));
+			GroupPermissions.Insert(new GroupPermission { UserGroupNum=userGroupNum,PermType=EnumPermType.OrthoChartEditUser,NewerDate=DateTime.MinValue });
+			GroupPermissions.RefreshCache();
+			Userod userod=UserodT.CreateUser(userGroupNumbers:new List<long> { userGroupNum });
+			long userNumOther=UserodT.CreateUser(userGroupNumbers:new List<long> { userGroupNum }).UserNum;
+			string column=Unique("Wire");
+			List<long> listDisplayFieldNums=new List<long> {
+				DisplayFields.Insert(new DisplayField { Category=DisplayFieldCategory.OrthoChart,Description=column,InternalName="",ColumnWidth=100 }),
+				DisplayFields.Insert(new DisplayField { Category=DisplayFieldCategory.OrthoChart,Description=Unique("Sig"),InternalName="Signature",ColumnWidth=100,ItemOrder=1 }) };
+			long orthoChartTabNum=OrthoChartTabs.GetDeepCopy(true)[0].OrthoChartTabNum;
+			OrthoChartTabLinks.Sync(OrthoChartTabLinks.GetDeepCopy().Concat(listDisplayFieldNums.Select((x,i) =>
+				new OrthoChartTabLink { OrthoChartTabNum=orthoChartTabNum,DisplayFieldNum=x,ItemOrder=i })).ToList(),OrthoChartTabLinks.GetDeepCopy());
+			Cache.Refresh(InvalidType.DisplayFields,InvalidType.OrthoChartTabs);
+			foreach((long userNum,string signature) in new[] { (isFirstMine ? userod.UserNum : userNumOther,""),(isSecondMine ? userod.UserNum : userNumOther,"0:synthetic") }) {
+				OrthoChartRow orthoChartRowNew=new OrthoChartRow { PatNum=patNum,DateTimeService=_dateYesterday,UserNum=userNum,Signature=signature };
+				orthoChartRowNew.OrthoChartRowNum=OrthoChartRows.Insert(orthoChartRowNew);
+				OrthoCharts.Insert(new OrthoChart { PatNum=patNum,OrthoChartRowNum=orthoChartRowNew.OrthoChartRowNum,FieldName=column,FieldValue="14",DateService=_dateYesterday });
+			}
+			Security.CurUser=userod;
+			try {
+				OrthoChartRow orthoChartRow=new OrthoChartRow();
+				List<string> listMessages=WindowRig.Run(() => {
+					using FormOrthoChart formOrthoChart=new FormOrthoChart(Patients.GetPat(patNum));
+					Load(formOrthoChart,"FormOrthoChart_Load");
+					GridOD gridOD=WindowRig.Get<GridOD>(formOrthoChart,"gridMain");
+					int idxRow=gridOD.ListGridRows.FindIndex(x => ((OrthoChartRow)x.Tag).Signature!="");
+					orthoChartRow=(OrthoChartRow)gridOD.ListGridRows[idxRow].Tag;
+					Assert.AreEqual(1,idxRow,"The signed row is the second of its day.");
+					actionBefore(formOrthoChart,userNumOther);
+					gridOD.ListGridRows[idxRow].Cells[1].Text="18";
+					typeof(FormOrthoChart).GetMethod("gridMain_CellLeave",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!
+						.Invoke(formOrthoChart,new object?[] { null,new ODGridClickEventArgs(1,idxRow,MouseButtons.None) });
+				});
+				return (orthoChartRow,listMessages);
+			}
+			finally {
+				Security.CurUser=userodBefore;
+				DataCore.NonQ("DELETE FROM displayfield WHERE DisplayFieldNum IN ("+string.Join(",",listDisplayFieldNums)+")");
+				DataCore.NonQ("DELETE FROM orthocharttablink WHERE DisplayFieldNum IN ("+string.Join(",",listDisplayFieldNums)+")");
+				Cache.Refresh(InvalidType.DisplayFields,InvalidType.OrthoChartTabs);
+			}
+		}
+
+		///<summary>Bug 54: the first row of a day answered for all of them.</summary>
+		[TestMethod]
+		public void OrthoChart_ARowAnotherPersonSigned_IsNotChanged_WhateverTheFirstRowOfTheDayIs() {
+			foreach(bool isFirstMine in new[] { true,false }) {
+				(OrthoChartRow orthoChartRow,List<string> listMessages)=ChangeTheSecondRow(isFirstMine,isSecondMine:false,(formOrthoChart,userNumOther) => { });
+				Assert.AreEqual("14",orthoChartRow.ListOrthoCharts.Single().FieldValue);
+				Assert.AreEqual("0:synthetic",orthoChartRow.Signature);
+				StringAssert.Contains(listMessages.Single(),"You need either Ortho Chart Edit (full)");
+			}
+		}
+
+		///<summary>Bug 54: the answer was kept for the life of the window, also after Change User.</summary>
+		[TestMethod]
+		public void OrthoChart_AfterChangeUser_ARowTheFirstUserSigned_IsNotChanged() {
+			(OrthoChartRow orthoChartRow,List<string> listMessages)=ChangeTheSecondRow(isFirstMine:true,isSecondMine:true,(formOrthoChart,userNumOther) =>
+				WindowRig.Set(formOrthoChart,"_userodCurUser",Userods.GetUser(userNumOther)));
+			Assert.AreEqual("14",orthoChartRow.ListOrthoCharts.Single().FieldValue);
+			Assert.AreEqual("0:synthetic",orthoChartRow.Signature);
+			StringAssert.Contains(listMessages.Single(),"You need either Ortho Chart Edit (full)");
+		}
+
+		///<summary>What was right stays: the user's own signed row is changed, which takes its signature off.</summary>
+		[TestMethod]
+		public void OrthoChart_TheUsersOwnSignedRow_IsChanged() {
+			(OrthoChartRow orthoChartRow,List<string> listMessages)=ChangeTheSecondRow(isFirstMine:false,isSecondMine:true,(formOrthoChart,userNumOther) => { });
+			Assert.AreEqual("18",orthoChartRow.ListOrthoCharts.Single().FieldValue);
+			Assert.AreEqual(0,listMessages.Count);
+		}
+		#endregion Orthodontic chart (bugs 28, 54)
 
 		#region Imports and prescriptions (bugs 23, 24, 25)
 		private static EForm NewEForm(long patNum,string allergy,string problem) {

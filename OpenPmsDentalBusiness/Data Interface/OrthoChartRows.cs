@@ -56,6 +56,7 @@ namespace OpenPmsDentalBusiness {
 				orthoChartRow.OrthoChartRowNum=Meth.GetLong(MethodBase.GetCurrentMethod(),orthoChartRow);
 				return orthoChartRow.OrthoChartRowNum;
 			}
+			Api.Clinical.ClinicalCalls.CheckDirect("OrthoChartRows.Insert");
 			return Crud.OrthoChartRowCrud.Insert(orthoChartRow);
 		}
 		///<summary></summary>
@@ -64,6 +65,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),orthoChartRow);
 				return;
 			}
+			Api.Clinical.ClinicalCalls.CheckDirect("OrthoChartRows.Update");
 			Crud.OrthoChartRowCrud.Update(orthoChartRow);
 		}
 		///<summary></summary>
@@ -72,6 +74,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),orthoChartRowNum);
 				return;
 			}
+			Api.Clinical.ClinicalCalls.CheckDirect("OrthoChartRows.Delete");
 			Crud.OrthoChartRowCrud.Delete(orthoChartRowNum);
 		}
 		#endregion
@@ -80,6 +83,7 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),listNew,patNum);
 			}
+			Api.Clinical.ClinicalCalls.CheckDirect("OrthoChartRows.Sync");
 			List<OrthoChartRow> listDB=GetAllForPatient(patNum,doIncludeOrthoCharts:false);
 			//This code is just a straight copy of the Crud sync.  It's here in preparation for possibly adding logging for signature.
 			//Adding items to lists changes the order of operation. All inserts are completed first, then updates, then deletes.

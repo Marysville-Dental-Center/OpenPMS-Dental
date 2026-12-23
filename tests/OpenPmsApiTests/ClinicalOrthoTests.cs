@@ -1,0 +1,253 @@
+// MA-ROUTE-CHART (docs/specs/api-chart-clinical.md, section 11): the tooth chart's marks, the orthodontic chart with its hardware, and Database Maintenance's checks
+// through the OpenPMS API.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Linq;
+using System.Text.Json.Nodes;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Clinical;
+using OpenPmsDentalBusiness.Api.Rows;
+using B=OpenPmsDentalBusiness;
+
+namespace OpenPmsApi.Tests {
+	[TestClass]
+	public class ClinicalOrthoTests {
+		private static readonly List<B.DisplayField> _listDisplayFields=new List<B.DisplayField> { new B.DisplayField { Description="Wire",InternalName="" },
+			new B.DisplayField { Description="Elastics",InternalName="" },new B.DisplayField { Description="Signature",InternalName="Signature" } };
+		private ClinicalKit _kit=null!;
+
+		[TestInitialize]
+		public void TestInitialize() {
+			_kit=new ClinicalKit();
+		}
+
+		[TestCleanup]
+		public void TestCleanup() {
+			_kit.Dispose();
+		}
+
+		#region Tooth marks
+		private void ServeMarks() {
+			_kit.Api.Serve(ApiOperations.SetToothMarks,call => new JsonObject { ["Items"]=new JsonArray() });
+		}
+
+		private static List<string> ToChanges(JsonObject body) {
+			return body["Changes"]!.AsArray().Select(x => x!["Do"]+" "+x["InitialType"]+" "+x["ToothNum"]+" "+x["Movement"]).ToList();
+		}
+
+		[TestMethod]
+		public void OneClick_IsOneRequest_ClearedFirst() {
+			ServeMarks();
+			ToothSaves.Run(5,() => {//Mixed
+				B.ToothInitials.ClearAllValuesForType(5,B.ToothInitialType.Primary);
+				B.ToothInitials.SetValueQuick(5,"1",B.ToothInitialType.Primary,0);
+				B.ToothInitials.SetValueQuick(5,"2",B.ToothInitialType.Primary,0);
+			});
+			ClinicalKit.AssertJson("[\"Primary\"]",_kit.GetBody()["ClearTypes"]);
+			CollectionAssert.AreEqual(new[] { "Set Primary 1 ","Set Primary 2 " },ToChanges(_kit.GetBody()));
+			CollectionAssert.AreEqual(new[] { "POST /toothinitials/SetMarks" },_kit.TakeRequests());
+		}
+
+		[TestMethod]
+		public void Movements_SetAddedAndCleared_WithNoRead() {
+			ServeMarks();
+			ToothSaves.Run(5,() => {
+				B.ToothInitials.SetValue(5,"8",B.ToothInitialType.ShiftM,2.5f);
+				B.ToothInitials.AddMovement(new List<B.ToothInitial>(),5,"8",B.ToothInitialType.Rotate,-20);
+				B.ToothInitials.ClearValue(5,"9",B.ToothInitialType.TipB);
+			});
+			CollectionAssert.AreEqual(new[] { "Set ShiftM 8 2.5","Add Rotate 8 -20","Clear TipB 9 " },ToChanges(_kit.GetBody()));
+			_kit.TakeRequests();
+			B.ToothInitials.SetValue(5,"14",B.ToothInitialType.Missing);//a dictated missing tooth
+			CollectionAssert.AreEqual(new[] { "Set Missing 14 " },ToChanges(_kit.GetBody()));
+			ToothSaves.Run(5,() => { });
+			Assert.AreEqual(1,_kit.TakeRequests().Count,"Nothing marked: nothing is sent.");
+		}
+
+		[TestMethod]
+		public void AClickThatFailsHalfWay_SendsNothing() {
+			ServeMarks();
+			Assert.ThrowsExactly<FormatException>(() => ToothSaves.Run(5,() => {
+				B.ToothInitials.SetValue(5,"8",B.ToothInitialType.Missing);
+				throw new FormatException();
+			}));
+			Assert.AreEqual(0,_kit.TakeRequests().Count);
+		}
+
+		[TestMethod]
+		public void DrawingsAndTexts_ArePlainRows() {
+			B.ToothInitial toothInitial=new B.ToothInitial { PatNum=5,InitialType=B.ToothInitialType.Drawing,DrawingSegment="45,68;48,70",ColorDraw=Color.Red };
+			B.ToothInitials.Insert(toothInitial);
+			Assert.AreEqual("Drawing",(string)_kit.GetBody()["InitialType"]!);
+			B.ToothInitial toothInitialOld=toothInitial.Copy();
+			toothInitial.ColorDraw=Color.Blue;
+			B.ToothInitials.Update(toothInitial,toothInitialOld);
+			CollectionAssert.AreEqual(new[] { "ColorDraw" },_kit.GetBody().Select(x => x.Key).ToList());
+			B.ToothInitials.Delete(toothInitial);
+			Assert.IsNull(_kit.Rows.Get(ApiRowTables.Get<B.ToothInitial>(),toothInitial.ToothInitialNum));
+		}
+		#endregion Tooth marks
+
+		#region Orthodontic chart
+		private static B.OrthoChartRow MakeRow(long orthoChartRowNum,DateTime dateTime,params (string name,string value)[] arrayCells) {
+			return new B.OrthoChartRow { OrthoChartRowNum=orthoChartRowNum,PatNum=5,DateTimeService=dateTime,ProvNum=3,UserNum=7,Signature="",
+				ListOrthoCharts=arrayCells.Select(x => new B.OrthoChart { OrthoChartRowNum=orthoChartRowNum,PatNum=5,FieldName=x.name,FieldValue=x.value }).ToList() };
+		}
+
+		private JsonObject SaveChart(List<B.OrthoChartRow> listNow,List<B.OrthoChartRow> listLoaded,bool isTakenOver=false) {
+			_kit.Api.Serve(ApiOperations.SaveOrthoChart,call => new JsonObject { ["PatNum"]=5,["Rows"]=new JsonArray() });
+			OrthoSaves.SaveChart(new object(),5,listNow,listLoaded,_listDisplayFields,isTakenOver);
+			return _kit.GetBody();
+		}
+
+		[TestMethod]
+		public void OnlyTheCellsThatChanged_OfColumnsThereAreNow() {
+			List<B.OrthoChartRow> listLoaded=new List<B.OrthoChartRow> { MakeRow(1,new DateTime(2026,1,5),("Wire","14 NiTi"),("Elastics","Class II"),("Gone","old")),
+				MakeRow(2,new DateTime(2026,2,5),("Wire","16 NiTi")),MakeRow(3,new DateTime(2026,3,5),("Wire","18")) };
+			List<B.OrthoChartRow> listNow=OrthoSaves.CopyRows(listLoaded);
+			listNow[0].ListOrthoCharts[0].FieldValue="16 SS";
+			listNow[0].ListOrthoCharts.RemoveAll(x => x.FieldName!="Wire");//Delete, of a tab's columns
+			listNow.RemoveAt(2);
+			JsonObject body=SaveChart(listNow,listLoaded);
+			ClinicalKit.AssertJson("[3]",body["DeletedRows"]);
+			Assert.AreEqual(1,body["Rows"]!.AsArray().Count);
+			CollectionAssert.AreEqual(new[] { "Wire=16 SS","Elastics=" },body["Rows"]![0]!["Cells"]!.AsArray().Select(x => x!["FieldName"]+"="+x["FieldValue"]).ToList());
+			Assert.AreEqual("14 NiTi",listLoaded[0].ListOrthoCharts[0].FieldValue,"The copy has cells of its own.");
+		}
+
+		[TestMethod]
+		public void ANewRow_WithItsDate_AndNoneWithoutAValue() {
+			List<B.OrthoChartRow> listNow=new List<B.OrthoChartRow> { MakeRow(-1,new DateTime(2026,3,6),("Wire","14")),MakeRow(-2,new DateTime(2026,3,7)) };
+			JsonObject body=SaveChart(listNow,new List<B.OrthoChartRow>(),isTakenOver:true);
+			JsonObject jsonObjectRow=body["Rows"]!.AsArray().Single()!.AsObject();
+			Assert.IsFalse(jsonObjectRow.ContainsKey("OrthoChartRowNum"));
+			StringAssert.StartsWith((string)jsonObjectRow["DateTimeService"]!,"2026-03-06T00:00:00");
+			Assert.AreEqual(3,(long)jsonObjectRow["ProvNum"]!);
+			Assert.IsTrue((bool)body["TakenOver"]!);
+		}
+
+		[TestMethod]
+		public void Signatures_AsTheBoxMadeThem_AndCleared() {
+			List<B.OrthoChartRow> listLoaded=new List<B.OrthoChartRow> { MakeRow(1,new DateTime(2026,1,5),("Wire","14")),MakeRow(2,new DateTime(2026,1,6),("Wire","14")),
+				MakeRow(3,new DateTime(2026,1,7),("Wire","14")) };
+			listLoaded[2].Signature="0:abc";
+			List<B.OrthoChartRow> listNow=OrthoSaves.CopyRows(listLoaded);
+			listNow[0].Signature="0:xyz";
+			listNow[1].Signature="1:5222";
+			listNow[2].Signature="";
+			JsonArray jsonArray=SaveChart(listNow,listLoaded)["Rows"]!.AsArray();
+			Assert.AreEqual("xyz",(string)jsonArray[0]!["Signature"]!["Sealed"]!);
+			Assert.IsFalse((bool)jsonArray[0]!["Signature"]!["SigIsTopaz"]!);
+			Assert.AreEqual("5222",(string)jsonArray[1]!["Signature"]!["Sealed"]!);
+			Assert.IsTrue((bool)jsonArray[1]!["Signature"]!["SigIsTopaz"]!);
+			ClinicalKit.AssertJson("{\"Clear\":true}",jsonArray[2]!["Signature"]);
+		}
+
+		[TestMethod]
+		public void ATopazSignature_IsReadAsOne() {
+			OpenPmsDental.FormOrthoChart.OrthoSignature orthoSignature=new OpenPmsDental.FormOrthoChart.OrthoSignature("1:5222");
+			Assert.IsTrue(orthoSignature.IsTopaz);
+			Assert.AreEqual("5222",orthoSignature.SigString);
+			Assert.AreEqual("1:5222",orthoSignature.ToString());
+			Assert.IsFalse(new OpenPmsDental.FormOrthoChart.OrthoSignature("0:abc").IsTopaz);
+		}
+
+		[TestMethod]
+		public void NotTheUsersChart_IsRefused() {
+			_kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(409,"not_locked_by_you","Another user has this orthodontic chart");
+			ApiException ex=Assert.ThrowsExactly<ApiException>(() => SaveChart(new List<B.OrthoChartRow> { MakeRow(-1,new DateTime(2026,3,6),("Wire","14")) },
+				new List<B.OrthoChartRow>()));
+			Assert.AreEqual("Another user has this orthodontic chart",ex.Message);
+		}
+
+		[TestMethod]
+		public void TheDay_TabsAndColumns_AreOneSaveEach() {
+			_kit.Api.Serve(ApiOperations.StartOrthoChartDay,call => new JsonObject { ["PatNum"]=5,["Rows"]=new JsonArray() });
+			OrthoSaves.OpenDay(5,new List<string> { "Wire" });
+			Assert.AreEqual("Open",(string)_kit.GetBody()["Do"]!);
+			ClinicalKit.AssertJson("[\"Wire\"]",_kit.GetBody()["FieldNames"]);
+			OrthoSaves.CloseDay(5);
+			Assert.AreEqual("Close",(string)_kit.GetBody()["Do"]!);
+			_kit.Api.Serve(ApiOperations.ReplaceOrthoChartTabs,call => new JsonObject { ["Items"]=new JsonArray(new JsonObject { ["OrthoChartTabNum"]=2,["TabName"]="B" },
+				new JsonObject { ["OrthoChartTabNum"]=9,["TabName"]="New" }) });
+			List<B.OrthoChartTab> listOrthoChartTabs=new List<B.OrthoChartTab> { new B.OrthoChartTab { OrthoChartTabNum=2,TabName="B" },new B.OrthoChartTab { TabName="New",IsHidden=true } };
+			B.OrthoChartTabs.Sync(listOrthoChartTabs,new List<B.OrthoChartTab> { new B.OrthoChartTab { OrthoChartTabNum=1 },new B.OrthoChartTab { OrthoChartTabNum=2 } });
+			ClinicalKit.AssertJson("[1,2]",_kit.GetBody()["Known"]);
+			Assert.AreEqual(9,listOrthoChartTabs[1].OrthoChartTabNum);
+			_kit.Api.Serve(ApiOperations.SaveOrthoChartColumns,call => new JsonObject { ["Fields"]=new JsonArray(),["Links"]=new JsonArray() });
+			OrthoSaves.SaveColumns(new object(),_listDisplayFields,new List<long> { 77 },new List<(long,List<(string,int)>)> { (2,new List<(string,int)> { ("Wire",0),("Elastics",60) }) });
+			JsonNode jsonNodeTab=_kit.GetBody()["Tabs"]![0]!;
+			Assert.AreEqual(2,(long)jsonNodeTab["OrthoChartTabNum"]!);
+			CollectionAssert.AreEqual(new[] { "Wire 0","Elastics 60" },jsonNodeTab["Columns"]!.AsArray().Select(x => x!["Description"]+" "+x["ColumnWidthOverride"]).ToList());
+			ClinicalKit.AssertJson("[77]",_kit.GetBody()["DeletedFields"]);
+		}
+
+		[TestMethod]
+		public void Hardware_IsChartedHiddenAndDeleted_InOneSaveEach() {
+			foreach(ApiOperation apiOperation in new[] { ApiOperations.AddOrthoHardwares,ApiOperations.SetOrthoHardwaresHidden }) {
+				_kit.Api.Serve(apiOperation,call => new JsonObject { ["Items"]=new JsonArray() });
+			}
+			foreach(ApiOperation apiOperation in new[] { ApiOperations.DeleteOrthoHardwares,ApiOperations.ReorderOrthoHardwareSpecs,ApiOperations.ReorderOrthoRxs }) {
+				_kit.Api.Serve(apiOperation,call => null);
+			}
+			OrthoSaves.AddHardware(5,new List<long> { 3,4 },new List<string> { "7","8" });
+			ClinicalKit.AssertJson("[3,4]",_kit.GetBody()["OrthoHardwareSpecNums"]);
+			ClinicalKit.AssertJson("[\"7\",\"8\"]",_kit.GetBody()["Teeth"]);
+			OrthoSaves.AddHardwareOfRxs(5,new List<long> { 6 });
+			ClinicalKit.AssertJson("[6]",_kit.GetBody()["OrthoRxNums"]);
+			List<B.OrthoHardware> listOrthoHardwares=new List<B.OrthoHardware> { new B.OrthoHardware { OrthoHardwareNum=11 },new B.OrthoHardware { OrthoHardwareNum=12 } };
+			OrthoSaves.CopyHardware(5,listOrthoHardwares);
+			ClinicalKit.AssertJson("[11,12]",_kit.GetBody()["CopyFrom"]);
+			OrthoSaves.SetHardwareHidden(listOrthoHardwares,isHidden:true);
+			Assert.IsTrue((bool)_kit.GetBody()["IsHidden"]!);
+			OrthoSaves.DeleteHardware(listOrthoHardwares);
+			ClinicalKit.AssertJson("{\"OrthoHardwareNums\":[11,12]}",_kit.GetBody());
+			OrthoSaves.SaveOrder(new List<B.OrthoHardwareSpec> { new B.OrthoHardwareSpec { OrthoHardwareSpecNum=2 },new B.OrthoHardwareSpec { OrthoHardwareSpecNum=1 } });
+			ClinicalKit.AssertJson("{\"OrthoHardwareSpecNums\":[2,1]}",_kit.GetBody());
+			OrthoSaves.SaveOrder(new List<B.OrthoRx> { new B.OrthoRx { OrthoRxNum=4 } });
+			ClinicalKit.AssertJson("{\"OrthoRxNums\":[4]}",_kit.GetBody());
+			Assert.AreEqual(7,_kit.TakeRequests().Count);
+		}
+
+		[TestMethod]
+		public void KindsAndPrescriptions_ArePlainRows() {
+			B.OrthoHardwareSpec orthoHardwareSpec=new B.OrthoHardwareSpec { Description="Bracket",ItemColor=Color.Silver };
+			B.OrthoHardwareSpecs.Insert(orthoHardwareSpec);
+			B.OrthoRx orthoRx=new B.OrthoRx { Description="Upper",OrthoHardwareSpecNum=orthoHardwareSpec.OrthoHardwareSpecNum,ToothRange="7,8" };
+			B.OrthoRxs.Insert(orthoRx);
+			B.OrthoRx orthoRxOld=orthoRx.Copy();
+			orthoRx.ToothRange="7,8,9";
+			HealthSaves.SaveRow(orthoRx,orthoRxOld,isNew:false);
+			ClinicalKit.AssertJson("{\"ToothRange\":\"7,8,9\"}",_kit.GetBody());
+			_kit.Rows.DictInUse[orthoHardwareSpec.OrthoHardwareSpecNum]=new JsonArray();
+			Assert.ThrowsExactly<ApiInUseException>(() => B.OrthoHardwareSpecs.Delete(orthoHardwareSpec.OrthoHardwareSpecNum));
+			B.OrthoRxs.Delete(orthoRx.OrthoRxNum);
+			Assert.IsNull(_kit.Rows.Get(ApiRowTables.Get<B.OrthoRx>(),orthoRx.OrthoRxNum));
+		}
+		#endregion Orthodontic chart
+
+		#region Database Maintenance
+		[TestMethod]
+		public void EveryFix_IsTheApis_AndARefusalIsALine() {
+			_kit.Api.Serve(ApiOperations.RunClinicalMaintenanceCheck,call => new JsonObject { ["Check"]=call.Body["Check"]!.DeepClone(),["Mode"]="Fix",["NumberFound"]=2,
+				["Log"]="Fixed "+call.Body["Check"]+"\r\n" });
+			Func<bool,B.DbmMode,string>[] arrayChecks=new Func<bool,B.DbmMode,string>[] { B.DatabaseMaintenances.AllergyWithInvalidAllergyDef,
+				B.DatabaseMaintenances.PerioMeasureDuplicateMissingTeeth,B.DatabaseMaintenances.PerioMeasureWithInvalidIntTooth,B.DatabaseMaintenances.ToothChartInvalidInitialTypes,
+				B.DatabaseMaintenances.OrthoChartFieldsWithoutValues,B.DatabaseMaintenances.EduResourceInvalidDiseaseDefNum };
+			foreach(Func<bool,B.DbmMode,string> funcCheck in arrayChecks) {
+				Assert.AreEqual("Fixed "+funcCheck.Method.Name+"\r\n",funcCheck(false,B.DbmMode.Fix));
+			}
+			Assert.AreEqual("Fixed ToothChartInvalidDrawingSegments\r\n",B.DatabaseMaintenances.ToothChartInvalidDrawingSegments(true,B.DbmMode.Fix,5));
+			Assert.AreEqual(5,(long)_kit.GetBody()["PatNum"]!);
+			Assert.IsTrue((bool)_kit.GetBody()["Verbose"]!);
+			Assert.AreEqual("Fixed OrthoChartDeleteDuplicates\r\n",B.DatabaseMaintenances.OrthoChartDeleteDuplicates());
+			_kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(422,"refused","It cannot be run now");
+			StringAssert.StartsWith(B.DatabaseMaintenances.OrthoChartDeleteDuplicates(),"OrthoChartDeleteDuplicates: not fixed:");
+		}
+		#endregion Database Maintenance
+	}
+}

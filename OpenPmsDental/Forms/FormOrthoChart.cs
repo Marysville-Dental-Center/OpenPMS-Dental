@@ -10,6 +10,8 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Clinical;
 using OpenPmsDentalBusiness.Api.PatientsArea;
 
 namespace OpenPmsDental {
@@ -38,6 +40,10 @@ namespace OpenPmsDental {
 		private int _indexInitialTab;
 		///<summary>Users can temporarily log in on this form.  Defaults to Security.CurUser.</summary>
 		private Userod _userodCurUser=Security.CurUser;
+		///<summary>MA-ROUTE-CHART: the rows as they were read, to send what changed through the OpenPMS API.</summary>
+		private List<OrthoChartRow> _listOrthoChartRowsLoaded=new List<OrthoChartRow>();
+		///<summary>MA-ROUTE-CHART: the number of the last row added here and not saved yet: -1, -2, and so on.</summary>
+		private long _orthoChartRowNumNew;
 		///<summary>UserNum that has locked this form. Should match database.</summary>
 		private long _userNumLocked;
 		///<summary>The userNum pulled from the db so that we only take action if it changes.</summary>
@@ -48,8 +54,9 @@ namespace OpenPmsDental {
 		private bool _changedUser;
 		///<summary>True if user that opened the form does not have OrthoChartEditFull and OrthoChartEditUser permissions. Form is read only so ignore locking logic.</summary>
 		private bool _isReadOnly;
-		///<summary>Each item is a DateTime_CanEdit type. Used to keep track of a list of dates as well as if they can be edited or not</summary>
-		private List<DateTime_CanEdit> _listDateTime_CanEdits=new List<DateTime_CanEdit>();
+		///<summary>What the signed-in user may do with rows of a date: Ortho Chart Edit (full), and Ortho Chart Edit (same user, signed). Whose row it is, and whether it is
+		///signed, is asked of each row (CanEditRow).</summary>
+		private Dictionary<DateTime,(bool isFull,bool isSameUser)> _dictPermissionsByDate=new Dictionary<DateTime,(bool isFull,bool isSameUser)>();
 
 		public FormOrthoChart(Patient patient) : this(patient,0) {
 		}
@@ -102,19 +109,27 @@ namespace OpenPmsDental {
 				if(orthoChartRowToday==null
 					|| !orthoChartRowToday.ListOrthoCharts.Any(x => _listDisplayFieldNames.Contains(x.FieldName)))//Orthocharts fieldnames are not showing
 				{
-					OrthoChartRow orthoChartRow=new OrthoChartRow();
-					orthoChartRow.PatNum=_patient.PatNum;
-					orthoChartRow.ProvNum=_patient.PriProv;
-					orthoChartRow.DateTimeService=DateTime.Today;
-					orthoChartRow.UserNum=_userodCurUser.UserNum;
-					orthoChartRow.Signature="";
-					orthoChartRow.IsNew=true;
-					OrthoChartRows.Insert(orthoChartRow);
-					_listOrthoChartRows.Add(orthoChartRow);
-					OrthoChartLogs.Log("FormOrthoChart_Load(), orthoChartRow added",Environment.MachineName,orthoChartRow);
+					if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART
+						if(ClinicalL.TrySave(() => OrthoSaves.OpenDay(_patient.PatNum,_listDisplayFieldNames))) {
+							_listOrthoChartRows=OrthoChartRows.GetAllForPatient(_patient.PatNum);
+						}
+					}
+					else {
+						OrthoChartRow orthoChartRow=new OrthoChartRow();
+						orthoChartRow.PatNum=_patient.PatNum;
+						orthoChartRow.ProvNum=_patient.PriProv;
+						orthoChartRow.DateTimeService=DateTime.Today;
+						orthoChartRow.UserNum=_userodCurUser.UserNum;
+						orthoChartRow.Signature="";
+						orthoChartRow.IsNew=true;
+						OrthoChartRows.Insert(orthoChartRow);
+						_listOrthoChartRows.Add(orthoChartRow);
+						OrthoChartLogs.Log("FormOrthoChart_Load(), orthoChartRow added",Environment.MachineName,orthoChartRow);
+					}
 				}
 			}
 			_listOrthoChartRows=_listOrthoChartRows.OrderBy(x=>x.DateTimeService).ToList();
+			_listOrthoChartRowsLoaded=OrthoSaves.CopyRows(_listOrthoChartRows);
 			FillDateRange();
 			if(_indexInitialTab!=tabControl.SelectedIndex) {
 				tabControl.SelectedIndex=_indexInitialTab;//triggers FillGrid()
@@ -259,6 +274,7 @@ namespace OpenPmsDental {
 				//Refresh this form with the changed data from the other user
 				_listOrthoChartRows=OrthoChartRows.GetAllForPatient(_patient.PatNum);
 				_listOrthoChartRows=_listOrthoChartRows.OrderBy(x=>x.DateTimeService).ToList();
+				_listOrthoChartRowsLoaded=OrthoSaves.CopyRows(_listOrthoChartRows);
 				LogRefreshOrthoChartRowsInMemory();
 				FillGrid();
 				FillGridPat();
@@ -275,7 +291,10 @@ namespace OpenPmsDental {
 			_isLockedByMe=false;//Another user took control.
 			string errorTopaz=null;
 			try {
-				SaveToDb();//so that other user can see our changes.
+				SaveToDb(isTakenOver:true);//so that other user can see our changes.
+			}
+			catch(ApiException ex) {//MA-ROUTE-CHART: refused, or the API is away
+				errorTopaz=SetupListsL.GetText(ex);
 			}
 			catch(Helper32Exception ex) {
 				//S3a-14g: a Topaz signature the 32-bit helper lost: nothing was written (SaveToDb reads the signature first). Told below, once the
@@ -285,6 +304,7 @@ namespace OpenPmsDental {
 			//Remember that the above changes can happen up to 4 seconds after the other user took control
 			_listOrthoChartRows=OrthoChartRows.GetAllForPatient(_patient.PatNum);
 			_listOrthoChartRows=_listOrthoChartRows.OrderBy(x=>x.DateTimeService).ToList();
+			_listOrthoChartRowsLoaded=OrthoSaves.CopyRows(_listOrthoChartRows);
 			LogRefreshOrthoChartRowsInMemory();
 			FillGrid();//This will show us true db state, including deleting any empty row.
 			LockControls();
@@ -382,6 +402,7 @@ namespace OpenPmsDental {
 			//We already sent the message, so if we allow cancel, we would still need to wait to refresh.
 			_listOrthoChartRows=OrthoChartRows.GetAllForPatient(_patient.PatNum);
 			_listOrthoChartRows=_listOrthoChartRows.OrderBy(x=>x.DateTimeService).ToList();
+			_listOrthoChartRowsLoaded=OrthoSaves.CopyRows(_listOrthoChartRows);
 			LogRefreshOrthoChartRowsInMemory();
 			FillGrid();
 			FillGridPat();
@@ -477,7 +498,7 @@ namespace OpenPmsDental {
 				col.Tag=listDisplayFields[i].Description;
 				gridMain.Columns.Add(col);
 			}
-			_showSigBox=_listDisplayFieldsOrth.Any(x => x.InternalName=="Signature");//Must be set before CanEditRow(...)
+			_showSigBox=_listDisplayFieldsOrth.Any(x => x.InternalName=="Signature");
 			gridMain.ListGridRows.Clear();
 			GridRow row;
 			DateTime dateTimeFrom=_dateTimeFrom;
@@ -531,7 +552,6 @@ namespace OpenPmsDental {
 					row.Tag=_listOrthoChartRows[r];
 					gridMain.ListGridRows.Add(row);
 				}
-				CanEditRow(_listOrthoChartRows[r].DateTimeService);//Function uses _showSigBox, must be set prior to calling.
 			}
 			gridMain.EndUpdate();
 			if(gridMainScrollValue==0) {
@@ -745,12 +765,10 @@ namespace OpenPmsDental {
 		private void gridMain_CellLeave(object sender,ODGridClickEventArgs e) {
 			OrthoChartRow orthoChartRow=(OrthoChartRow)gridMain.ListGridRows[e.Row].Tag;
 			//Get the date for the ortho chart that was just edited.
-			DateTime dateTime=orthoChartRow.DateTimeService;
-			long provNum=orthoChartRow.ProvNum;
 			string oldText=GetValueFromList(orthoChartRow,(string)gridMain.Columns[e.Col].Tag);
 			string newText=gridMain.ListGridRows[e.Row].Cells[e.Col].Text;
 			Logger.LogAction("gridMain_CellLeave",LogPath.OrthoChart,() => {
-				if(CanEditRow(dateTime)) {
+				if(CanEditRow(orthoChartRow)) {
 					if(newText != oldText) {
 						SetValueInList(orthoChartRow,newText,(string)gridMain.Columns[e.Col].Tag);
 						//Cannot be placed in if statement below as we only want to clear the signature when the grid text has changed.
@@ -862,8 +880,7 @@ namespace OpenPmsDental {
 
 		///<summary>Removes the Sign Topaz button and the Clear Signature button from the signature box if the user does not have OrthoChartEdit permissions for that date.</summary>
 		private void SetSignatureButtonVisibility(int idxRow) {
-			DateTime dateTime=((OrthoChartRow)gridMain.ListGridRows[idxRow].Tag).DateTimeService;
-			signatureBoxWrapper.SetButtonVisibility(CanEditRow(dateTime));
+			signatureBoxWrapper.SetButtonVisibility(CanEditRow((OrthoChartRow)gridMain.ListGridRows[idxRow].Tag));
 		}
 
 		///<summary>Saves the signature to the dictionary. The signature is hashed using the patient name, the date of service, and all ortho chart fields (even the ones not showing).</summary>
@@ -878,8 +895,7 @@ namespace OpenPmsDental {
 				orthoChartRow.UserNum=_userNumLocked;
 				_changedUser=false;
 			}
-			long provNum=orthoChartRow.ProvNum;
-			if(!CanEditRow(dateTime)) {
+			if(!CanEditRow(orthoChartRow)) {
 				return;
 			}			
 			if(!signatureBoxWrapper.GetSigChanged() || !signatureBoxWrapper.IsValid) {
@@ -905,51 +921,22 @@ namespace OpenPmsDental {
 			}
 		}
 
-		private bool CanEditRow(DateTime dateTime) {
-			//If the dateTime exists in _listDateTime_CanEdits, return the corresponding boolean value CanEdit.
-			if(_listDateTime_CanEdits.Any(x => x.DateTime_==dateTime)) {
-				return _listDateTime_CanEdits.Find(x => x.DateTime_==dateTime).CanEdit;
+		///<summary>Asked of the row itself: a day can have rows of several people, and Change User changes whose rows are one's own.</summary>
+		private bool CanEditRow(OrthoChartRow orthoChartRow) {
+			DateTime dateTime=orthoChartRow.DateTimeService;
+			if(!_dictPermissionsByDate.TryGetValue(dateTime,out (bool isFull,bool isSameUser) permissions)) {
+				permissions.isFull=Security.IsAuthorized(EnumPermType.OrthoChartEditFull,dateTime,true);
+				permissions.isSameUser=permissions.isFull || Security.IsAuthorized(EnumPermType.OrthoChartEditUser,dateTime,true);
+				_dictPermissionsByDate[dateTime]=permissions;
 			}
-			DateTime_CanEdit dateTime_CanEdit=new DateTime_CanEdit();
-			if(Security.IsAuthorized(EnumPermType.OrthoChartEditFull,dateTime,true)) {
-				dateTime_CanEdit.DateTime_=dateTime;
-				dateTime_CanEdit.CanEdit=true;
-				_listDateTime_CanEdits.Add(dateTime_CanEdit);
+			if(permissions.isFull) {
 				return true;
-			} 
-			if(!Security.IsAuthorized(EnumPermType.OrthoChartEditUser,dateTime,true)) {
-				dateTime_CanEdit.DateTime_=dateTime;
-				dateTime_CanEdit.CanEdit=false;
-				_listDateTime_CanEdits.Add(dateTime_CanEdit);
+			}
+			if(!permissions.isSameUser) {
 				return false;//User doesn't have permission
 			}
 			//User has permission to edit the ones that they have signed or ones that no one has signed.
-			if(!_showSigBox) {
-				dateTime_CanEdit.DateTime_=dateTime;
-				dateTime_CanEdit.CanEdit=true;
-				_listDateTime_CanEdits.Add(dateTime_CanEdit);
-				return true;
-			}
-			OrthoChartRow orthoChartRow=gridMain.GetTags<OrthoChartRow>().FirstOrDefault(x => x.DateTimeService==dateTime);
-			if(orthoChartRow is null){
-				dateTime_CanEdit.DateTime_=dateTime;
-				dateTime_CanEdit.CanEdit=true;
-				_listDateTime_CanEdits.Add(dateTime_CanEdit);
-				return true;
-			}
-			if(orthoChartRow.UserNum==_userodCurUser.UserNum) {
-				dateTime_CanEdit.DateTime_=dateTime;
-				dateTime_CanEdit.CanEdit=true;
-				_listDateTime_CanEdits.Add(dateTime_CanEdit);
-				return true;
-			}
-			bool canEditRow;
-			OrthoSignature orthoSignature=new OrthoSignature(orthoChartRow.Signature);
-			canEditRow=string.IsNullOrEmpty(orthoSignature.SigString);//User has partial permission and somebody else signed it.
-			dateTime_CanEdit.DateTime_=dateTime;
-			dateTime_CanEdit.CanEdit=canEditRow;
-			_listDateTime_CanEdits.Add(dateTime_CanEdit);
-			return canEditRow;
+			return !_showSigBox || orthoChartRow.UserNum==_userodCurUser.UserNum || string.IsNullOrEmpty(new OrthoSignature(orthoChartRow.Signature).SigString);
 		}
 
 		///<summary>Gets the value from _listOrthoChartRows for the specified date and column heading.  Returns empty string if not found.  Note that the column name showing within the ODGrid could be different than the column heading within _listOrthoChartRows.  Use gridMain.Columns[x].Tag to get the corresponding column header that _listOrthoChartRows uses (displayfield.Description).</summary>
@@ -1022,8 +1009,7 @@ namespace OpenPmsDental {
 		}
 
 		private void gridMain_CellSelectionCommitted(object sender,ODGridClickEventArgs e) {
-			DateTime dateTime=((OrthoChartRow)gridMain.ListGridRows[gridMain.SelectedCell.Y].Tag).DateTimeService;
-			if(!CanEditRow(dateTime)) {
+			if(!CanEditRow((OrthoChartRow)gridMain.ListGridRows[gridMain.SelectedCell.Y].Tag)) {
 				return;
 			}
 			_hasChanged=true;
@@ -1075,7 +1061,12 @@ namespace OpenPmsDental {
 			orthoChartRow.UserNum=_userodCurUser.UserNum;
 			orthoChartRow.Signature="";
 			orthoChartRow.IsNew=true;
-			OrthoChartRows.Insert(orthoChartRow);
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: added with Save
+				orthoChartRow.OrthoChartRowNum=--_orthoChartRowNumNew;
+			}
+			else {
+				OrthoChartRows.Insert(orthoChartRow);
+			}
 			_listOrthoChartRows.Add(orthoChartRow);
 			_listOrthoChartRows=_listOrthoChartRows.OrderBy(x => x.DateTimeService).ToList();
 			OrthoChartLogs.Log($"butAdd_click() New OrthoChartRow was added to the in memory list with OrthoChartNum: {orthoChartRow.OrthoChartRowNum}",Environment.MachineName,_patient.PatNum,_userodCurUser.UserNum);
@@ -1134,14 +1125,16 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please select a ortho chart first.");//This shouldn't happen.
 				return;
 			}
-			DateTime date=((OrthoChartRow)gridMain.ListGridRows[idxRow].Tag).DateTimeService;
-			if(!CanEditRow(date)) {
+			if(!CanEditRow((OrthoChartRow)gridMain.ListGridRows[idxRow].Tag)) {
 				MsgBox.Show(this,"You need either Ortho Chart Edit (full) or Ortho Chart Edit (same user, signed) to edit this ortho chart.");
 				return;
 			}
 			using FormLogOn formLogOnChangeUser=new FormLogOn(isSimpleSwitch:true,isSigBox:true);
 			formLogOnChangeUser.ShowDialog();
 			if(formLogOnChangeUser.DialogResult!=DialogResult.OK) {
+				return;
+			}
+			if(!CanSignerChange(formLogOnChangeUser.UserodSimpleSwitch)) {
 				return;
 			}
 			if(formLogOnChangeUser.IsDomainAuthenticated) {
@@ -1171,6 +1164,18 @@ namespace OpenPmsDental {
 			//controls are already unlocked
 			//SaveToDb();//So that other users can see the changes.
 			//Decided that the above line was too complex.  Because then we would need to FillGrid followed by adding new OrthoChartRow.
+		}
+
+		///<summary>MA-ROUTE-CHART: whether this user can sign here from now on. The OpenPMS API does not take a second person on the orthodontic chart yet
+		///(docs/port-notes/MA-ROUTE-CHART.md, "To close by the API", 1), so another user is refused. Once it does, this is the place: with rows changed here since the chart was
+		///loaded, save them first (one save names one such person); then SignerL.TryChange with the window's ApiSigners. OrthoSaves.SaveChart, OpenDay and the lock put that signer on
+		///their call, and a row the signed-in user entered before goes with IsSigners false.</summary>
+		private bool CanSignerChange(Userod userod) {
+			if(!ClinicalCalls.IsOn() || userod.UserNum==_userodCurUser.UserNum) {
+				return true;
+			}
+			MsgBox.Show(this,"Another user cannot sign this chart here. Save it, and let the other user log on and sign it.");
+			return false;
 		}
 
 		private void EnableSignatureBox(Userod userodCurUser) {
@@ -1356,13 +1361,17 @@ namespace OpenPmsDental {
 			}
 			//The only way you can click ok is if you have a lock control. It is given back last: a user who takes it loads the chart then, and must get what is saved here.
 			if(!_hasChanged && !signatureBoxWrapper.SigChanged) {
-				DeleteRowsIfEmpty();
+				if(!ClinicalL.TrySave(DeleteRowsIfEmpty)) {
+					return;
+				}
 				FreeLock();
 				DialogResult=DialogResult.OK;
 				CloseIfNonModal();
 				return;
 			}
-			SaveToDb(isSignatureInDict:true);//the signature was put in the row above
+			if(!ClinicalL.TrySave(() => SaveToDb(isSignatureInDict:true))) {//the signature was put in the row above
+				return;
+			}
 			FreeLock();
 			DialogResult=DialogResult.OK;
 			OrthoChartSaved?.Invoke(_patient.PatNum);
@@ -1372,9 +1381,14 @@ namespace OpenPmsDental {
 		///<summary>Used in 4 places: timerLock_tick (if someone took control from us), OK_click, and FormClosing. It the first case, where the form remains open, it's immediately followed by OrthoChartRows.GetAllForPatient to get data from from db.
 		///Throws a Helper32Exception for a Topaz signature the 32-bit helper lost, before anything is written (S3a-14g); isSignatureInDict when the
 		///caller already put the selected row's signature in its row (SaveSignatureToDict).</summary>
-		private void SaveToDb(bool isSignatureInDict=false){
+		private void SaveToDb(bool isSignatureInDict=false,bool isTakenOver=false){
 			if(_showSigBox && gridMain.SelectedCell.Y != -1 && !isSignatureInDict) {
 				SaveSignatureToDict(gridMain.SelectedCell.Y);
+			}
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: what changed, in one save; the API keeps no row without a value. Taken over, the window is not held longer than this.
+				OrthoSaves.SaveChart(this,_patient.PatNum,_listOrthoChartRows,_listOrthoChartRowsLoaded,_listDisplayFieldsOrth,isTakenOver,
+					isTakenOver ? TimeSpan.FromSeconds(10) : (TimeSpan?)null);
+				return;
 			}
 			List<OrthoChart> listOrthoChartsNew=new List<OrthoChart>();
 			List<long> listOrthChartRowNumsToDelete=new List<long>();
@@ -1394,6 +1408,12 @@ namespace OpenPmsDental {
 
 		///<summary>Used when user clicks cancel or [X], so a full sync is not done, but we still need to get rid of any empty rows.</summary>
 		private void DeleteRowsIfEmpty() {
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART
+				if(_listOrthoChartRowsLoaded.Exists(x => x.DateTimeService.Date==DateTime.Today && x.ListOrthoCharts.All(y => string.IsNullOrEmpty(y.FieldValue)))) {
+					OrthoSaves.CloseDay(_patient.PatNum);
+				}
+				return;
+			}
 			if(_listOrthoChartRows.Count==0) {
 				return;
 			}
@@ -1425,7 +1445,7 @@ namespace OpenPmsDental {
 					}
 				}
 				if(_isLockedByMe) {
-					DeleteRowsIfEmpty();
+					ClinicalL.TrySave(DeleteRowsIfEmpty);//refused, the window closes all the same: nothing entered is lost
 					FreeLock();
 				}
 			}
@@ -1452,9 +1472,12 @@ namespace OpenPmsDental {
 				catch(Helper32Exception ex) {
 					MessageBox.Show(this,ex.Message);//S3a-14g: a Topaz signature the 32-bit helper lost; nothing was written
 				}
+				catch(ApiException ex) {//MA-ROUTE-CHART
+					SetupListsL.ShowRefusal(ex);
+				}
 			}
 			if(orthoChartCloseActions.DoDeleteEmptyRows) {
-				DeleteRowsIfEmpty();
+				ClinicalL.TrySave(DeleteRowsIfEmpty);
 			}
 			if(orthoChartCloseActions.DoReleaseLock) {
 				FreeLock();
@@ -1683,7 +1706,7 @@ namespace OpenPmsDental {
 					return;
 				}
 				IsTopaz=false;
-				if(dbString[0]==1) {
+				if(dbString[0]=='1') {
 					IsTopaz=true;
 				}
 				SigString=dbString.Substring(2);
@@ -1708,12 +1731,6 @@ namespace OpenPmsDental {
 			public override string ToString() {
 				return (IsTopaz ? "1" : "0")+":"+SigString;
 			}
-		}
-
-		///<summary>Nested private class used in place of a dictionary. It is used to keep track of a given date can be edited.</summary>
-		private class DateTime_CanEdit {
-			public DateTime DateTime_;
-			public bool CanEdit;
 		}
 		
 	}

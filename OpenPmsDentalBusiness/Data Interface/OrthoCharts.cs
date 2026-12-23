@@ -63,6 +63,7 @@ namespace OpenPmsDentalBusiness{
 				orthoChart.OrthoChartNum=Meth.GetLong(MethodBase.GetCurrentMethod(),orthoChart);
 				return orthoChart.OrthoChartNum;
 			}
+			Api.Clinical.ClinicalCalls.CheckDirect("OrthoCharts.Insert");
 			return Crud.OrthoChartCrud.Insert(orthoChart);
 		}
 
@@ -72,6 +73,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),orthoChart);
 				return;
 			}
+			Api.Clinical.ClinicalCalls.CheckDirect("OrthoCharts.Update");
 			Crud.OrthoChartCrud.Update(orthoChart);
 		}
 
@@ -105,6 +107,7 @@ namespace OpenPmsDentalBusiness{
 			if(command==""){
 				return;
 			}
+			Api.Clinical.ClinicalCalls.CheckDirect("OrthoCharts.Update");
 			command="UPDATE orthochart SET "+command
 				+" WHERE OrthoChartNum = "+POut.Long(oldOrthoChart.OrthoChartNum);
 			Db.NonQ(command);
@@ -117,6 +120,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),orthoChartNum);
 				return;
 			}
+			Api.Clinical.ClinicalCalls.CheckDirect("OrthoCharts.Delete");
 			string command= "DELETE FROM orthochart WHERE OrthoChartNum = "+POut.Long(orthoChartNum);
 			Db.NonQ(command);
 		}
@@ -128,6 +132,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),patCur,listOrthoChartRows,listNew,listOrthDisplayFields);
 				return;
 			}
+			Api.Clinical.ClinicalCalls.CheckDirect("OrthoCharts.Sync");
 			List<OrthoChartRow> listOrthChartRowsForPat=OrthoChartRows.GetAllForPatient(patCur.PatNum,doIncludeOrthoCharts:false);
 			List<OrthoChart> listDB=GetByOrthoChartRowNums(listOrthChartRowsForPat.Select(x => x.OrthoChartRowNum).ToList());
 			OrthoChartLogs.Log("OrthoCharts.Sync() - orthocharts after getting from the database.",listDB,0,Environment.MachineName,patCur.PatNum,Security.CurUser.UserNum);

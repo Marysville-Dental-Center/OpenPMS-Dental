@@ -17,7 +17,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),logData,computerName,patNum,userNum);
 				return;
 			}
-			if(!PrefC.GetBool(PrefName.OrthoChartLoggingOn)) {
+			if(!PrefC.GetBool(PrefName.OrthoChartLoggingOn) || Api.Clinical.ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: the API traces what it saves
 				return;
 			}
 			OrthoChartLog orthoChartLog=new OrthoChartLog();
@@ -34,7 +34,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),logData,computerName,orthoChartRow,userNum);
 				return;
 			}
-			if(!PrefC.GetBool(PrefName.OrthoChartLoggingOn)) {
+			if(!PrefC.GetBool(PrefName.OrthoChartLoggingOn) || Api.Clinical.ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: the API traces what it saves
 				return;
 			}
 			OrthoChartLog orthoChartLog=new OrthoChartLog();
@@ -55,7 +55,7 @@ namespace OpenPmsDentalBusiness{
 		}
 
 		public static void Log(string logData,List<OrthoChart> listOrthoCharts,long orthoChartRowNum,string computerName,long patNum,long userNum) {
-			if(!PrefC.GetBool(PrefName.OrthoChartLoggingOn)) {
+			if(!PrefC.GetBool(PrefName.OrthoChartLoggingOn) || Api.Clinical.ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: the API traces what it saves
 				return;
 			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
@@ -81,7 +81,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),logData,computerName,orthoChartRowNum,userNum);
 				return;
 			}
-			if(!PrefC.GetBool(PrefName.OrthoChartLoggingOn)) {
+			if(!PrefC.GetBool(PrefName.OrthoChartLoggingOn) || Api.Clinical.ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: the API traces what it saves
 				return;
 			}
 			//unfortunately, we don't have the OrthoChartRow object here to be able to save
@@ -99,7 +99,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),logData,computerName,orthoChartRow,userNum);
 				return;
 			}
-			if(!PrefC.GetBool(PrefName.OrthoChartLoggingOn)) {
+			if(!PrefC.GetBool(PrefName.OrthoChartLoggingOn) || Api.Clinical.ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: the API traces what it saves
 				return;
 			}
 			OrthoChartLog orthoChartLog=new OrthoChartLog();

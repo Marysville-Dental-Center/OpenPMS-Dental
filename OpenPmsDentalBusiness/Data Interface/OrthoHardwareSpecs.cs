@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Data;
 using System.Reflection;
 using System.Text;
+using OpenPmsDentalBusiness.Api.Clinical;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -135,6 +137,9 @@ namespace OpenPmsDentalBusiness{
 				orthoHardwareSpec.OrthoHardwareSpecNum=Meth.GetLong(MethodBase.GetCurrentMethod(),orthoHardwareSpec);
 				return orthoHardwareSpec.OrthoHardwareSpecNum;
 			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				return ApiRows.Insert(orthoHardwareSpec);
+			}
 			return Crud.OrthoHardwareSpecCrud.Insert(orthoHardwareSpec);
 		}
 
@@ -144,6 +149,10 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),orthoHardwareSpec);
 				return;
 			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				ApiRows.Update(orthoHardwareSpec);
+				return;
+			}
 			Crud.OrthoHardwareSpecCrud.Update(orthoHardwareSpec);
 		}
 
@@ -151,6 +160,10 @@ namespace OpenPmsDentalBusiness{
 		public static void Delete(long orthoHardwareSpecNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),orthoHardwareSpecNum);
+				return;
+			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				HealthSaves.DeleteRow<OrthoHardwareSpec>(orthoHardwareSpecNum);
 				return;
 			}
 			string command="SELECT COUNT(*) FROM orthohardware WHERE OrthoHardwareSpecNum="+POut.Long(orthoHardwareSpecNum);

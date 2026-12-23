@@ -54,9 +54,16 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please enter a description.");
 				return;
 			}
+			OrthoHardwareSpec orthoHardwareSpecOld=OrthoHardwareSpecCur.Copy();
 			OrthoHardwareSpecCur.Description=textDescription.Text;
 			OrthoHardwareSpecCur.ItemColor=butColor.BackColor;
 			OrthoHardwareSpecCur.IsHidden=checkHidden.Checked;
+			if(OpenPmsDentalBusiness.Api.Clinical.ClinicalCalls.IsOn()) {//MA-ROUTE-CHART
+				if(ClinicalL.TrySave(() => OpenPmsDentalBusiness.Api.Clinical.HealthSaves.SaveRow(OrthoHardwareSpecCur,orthoHardwareSpecOld,OrthoHardwareSpecCur.IsNew),OrthoHardwareSpecCur,orthoHardwareSpecOld)) {
+					DialogResult=DialogResult.OK;
+				}
+				return;
+			}
 			if(OrthoHardwareSpecCur.IsNew){
 				OrthoHardwareSpecs.Insert(OrthoHardwareSpecCur);
 			}

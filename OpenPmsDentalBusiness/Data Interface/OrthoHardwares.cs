@@ -6,6 +6,8 @@ using System.Linq;
 using System.Reflection;
 using System.Text;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.Clinical;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -70,6 +72,9 @@ namespace OpenPmsDentalBusiness{
 				orthoHardware.OrthoHardwareNum=Meth.GetLong(MethodBase.GetCurrentMethod(),orthoHardware);
 				return orthoHardware.OrthoHardwareNum;
 			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				return ApiRows.Insert(orthoHardware);
+			}
 			return Crud.OrthoHardwareCrud.Insert(orthoHardware);
 		}
 
@@ -79,6 +84,10 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),orthoHardware);
 				return;
 			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				ApiRows.Update(orthoHardware);
+				return;
+			}
 			Crud.OrthoHardwareCrud.Update(orthoHardware);
 		}
 
@@ -86,6 +95,10 @@ namespace OpenPmsDentalBusiness{
 		public static void Delete(long orthoHardwareNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),orthoHardwareNum);
+				return;
+			}
+			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
+				HealthSaves.DeleteRow<OrthoHardware>(orthoHardwareNum);
 				return;
 			}
 			Crud.OrthoHardwareCrud.Delete(orthoHardwareNum);

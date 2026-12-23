@@ -104,8 +104,10 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"At least one tab must not be hidden.");
 				return;
 			}
-			OrthoChartTabs.Sync(_listOrthoChartTabsNew,_listOrthoChartTabsDb);
-			DataValid.SetInvalid(InvalidType.OrthoChartTabs);
+			if(!ClinicalL.TrySave(() => OrthoChartTabs.Sync(_listOrthoChartTabsNew,_listOrthoChartTabsDb))) {//MA-ROUTE-CHART
+				return;
+			}
+			ClinicalL.SetInvalid(InvalidType.OrthoChartTabs);
 			DialogResult=DialogResult.OK;
 		}
 

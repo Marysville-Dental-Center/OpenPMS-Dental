@@ -142,6 +142,7 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please enter a description first.");
 				return;
 			}
+			OrthoRx orthoRxOld=OrthoRxCur.Copy();
 			OrthoRxCur.Description=textDescription.Text;
 			OrthoHardwareSpec orthoHardwareSpec=comboHardwareSpec.GetSelected<OrthoHardwareSpec>();
 			if(orthoHardwareSpec.OrthoHardwareSpecNum==0){
@@ -170,6 +171,12 @@ namespace OpenPmsDental {
 					MsgBox.Show(ex.Message);
 					return;
 				}
+			}
+			if(OpenPmsDentalBusiness.Api.Clinical.ClinicalCalls.IsOn()) {//MA-ROUTE-CHART
+				if(ClinicalL.TrySave(() => OpenPmsDentalBusiness.Api.Clinical.HealthSaves.SaveRow(OrthoRxCur,orthoRxOld,OrthoRxCur.IsNew),OrthoRxCur,orthoRxOld)) {
+					DialogResult=DialogResult.OK;
+				}
+				return;
 			}
 			if(OrthoRxCur.IsNew){
 				OrthoRxs.Insert(OrthoRxCur);
