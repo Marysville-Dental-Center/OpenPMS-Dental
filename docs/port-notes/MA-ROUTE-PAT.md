@@ -1,6 +1,6 @@
 # Port note: MA-ROUTE-PAT, patients and families through the OpenPMS API, switched off
 
-Design: [api-patients.md](../specs/api-patients.md), part of the [migration plan](../specs/api-migration.md); rows go through the [adapter](API-ROWS.md). A feature of the fork's own. Specification: OpenPMS-Dental-API `b6429d1`; `682c7be` for the imports, the maintenance checks and the masked numbers.
+Design: [api-patients.md](../specs/api-patients.md), part of the [migration plan](../specs/api-migration.md); rows go through the [adapter](API-ROWS.md). A feature of the fork's own. Specification: OpenPMS-Dental-API `b6429d1`; `682c7be` for the imports, the maintenance checks and the masked numbers, `720d4db` for the image folder, the family's note and the order of a procedure's referrals.
 **The program is unchanged:** `ApiArea.Patients` is not in `ApiRouting.AreasInThisBuild`, so every save below still runs the program's own code. It is switched on together with insurance plans, and only when no `PatientCalls.KeepDirect` is left.
 
 Routed, a save makes no direct write, signals nothing and writes no log line that the API writes. A refusal is shown and the window stays open; nothing unsaved is shown as saved. Someone else's change of the same field is refused with the
@@ -30,6 +30,7 @@ The code is in `OpenPmsDentalBusiness/Api/Patients`. The tests are in `tests/Ope
 | Clinics, Move Patients | `Patients.ChangeClinicsForAll` | `movePatientsToClinic` | E |
 | A/R Manager, Mark Excluded and Mark Unsent | `Patients.SetFamilyExcluded` | `setFamilyBillingType` | E |
 | Telephone, Reformat; the phone table filled again | `Patients.ReformatAllPhoneNumbers`, `PhoneNumbers.SyncAllPats` | `reformatPhoneNumbers`, `rebuildPatientPhoneIndex` | E |
+| `patient.ImageFolder`, named at the first use of a chart without one | `ImageStore.GetNewImageFolderName`: `GetPatientFolder`, the Guru bridge | `ensurePatientImageFolder` | P |
 | `patfield` | `PatFields.Insert`, `Update`, `Delete`, `Upsert` | `createPatField`, `updatePatField`, `deletePatField` | E |
 | `popup` | `Popups.Insert`, `Update`, `SaveChanges` | `createPopup`, `updatePopup` | E |
 | `referral` with `referralcliniclink` and its commlogs | `Referrals.Save`, `DeleteWithCommlogs`, `Delete`, `MergeReferrals` | `createReferral`, `updateReferral`, `deleteReferral`, `mergeReferrals` | E |
@@ -56,7 +57,6 @@ Each of these keeps writing the tables itself, inside `PatientCalls.KeepDirect`,
 |---|---|
 | HL7 messages (`MessageParser.Process`, `EcwADT`, `EcwSIU`) | `importHl7Patient` is there, but not a call away: the HL7 service is a Windows service where nobody signs in, so it has no session with the API, and it saves the patient after each segment (a new one before it has a name), where the operation takes the message whole. It moves with the HL7 area, with the appointment, problem, allergy and procedure rows the same message writes |
 | 834 import (`EtransL.ImportInsurancePlansUsingPatientLimited`) | `updatePatient` or `createPatient` with its source, then `importInsPlanMember` (insurance setup) |
-| `patient.ImageFolder` (`ImageStore.GetPatientFolder`, the Guru bridge) | an operation that takes it |
 
 Also direct, and theirs to route: `HasIns` (`Patients.SetHasIns`, insurance); `DateFirstVisit` and the `refattach` rows of a deleted procedure (procedures); a renamed county, merged billing types and renamed pick items (setup lists, whose operations
 do both); the checks of Database Maintenance that write any table (`DatesNoZeros`, `TablesWithClinicNumNegative`) and its removal of special characters, which `runPatientsMaintenanceCheck` does not have.
@@ -86,24 +86,21 @@ What is written directly beside the API's part, always after it. None is live: t
 - A status an appointment brings that is refused is shown, and the appointment goes on.
 - A masked number stays masked when its line in the Audit Trail cannot be written, as while the API is away.
 - An import's Audit Trail has two lines of what changed: the API's for the patient, the program's for the rest (insurance, allergies). When the patient's part is refused the window stays open, and Import can be pressed again: insurance imported by then is not imported twice.
+- The images of a chart without an image folder cannot be opened or added to while the API is away: a file in a folder that nobody stored would be lost. A chart that has its folder needs no call.
 - An eForm whose auto import is refused is saved, and the refusal is listed with what was not imported.
 
 ## Gaps in the specification or the service
 
-1. No operation stores `patient.ImageFolder` for a chart that has none (the service does it only for its own uploads).
-2. Nothing stores `patient.EstBalance` any more: `updateAccountAging` does not, and the program stops writing it on a read.
-3. A birth date needs `PatientDOBView` also on a chart that has none (`startPatient`, `savePatientEdit` of a new patient, `addFamily`, `updatePatient`): staff without it cannot enter a new patient's birth date, which the program allows.
-4. `savePatientEdit` checks every relationship sent, also one that is stored and unchanged: a family with an old row whose guardian does not exist can change none of its relationships.
-5. `updatePopup` cannot give a popup changed from its own window a new entry date (`KeepEntryDate` of the design).
-6. `logPatientFieldView` writes "Social Security Number" in Canada too, where the program's line says "Social Insurance Number".
-7. `updatePatient` and the note's update ask `ArchivedPatientEdit` for any field of an archived chart; the program asks it in Edit Patient only.
-8. `setPatientNoteFamilyFinancial` takes no `If-Match`: the program reads the note first.
-9. `moveRefAttach` swaps with the neighbour in the whole list; the window can show the referrals of one procedure only.
-10. `addFamily` that stops part way keeps the members made: the same request again would add them twice. The answer names them in `PatNums`, which the client type does not have.
-11. The area's feature (`PatientsArea` on `/patients`) is this program's name for it; the specification has none yet.
-12. `runPatientsMaintenanceCheck` has neither `DatesNoZeros` nor `TablesWithClinicNumNegative`, which write `patient` among other tables.
+1. `updatePopup` cannot give a popup changed from its own window a new entry date (`KeepEntryDate` of the design).
+2. `logPatientFieldView` writes "Social Security Number" in Canada too, where the program's line says "Social Insurance Number".
+3. The area's feature (`PatientsArea` on `/patients`) is this program's name for it; the specification has none yet.
+4. `runPatientsMaintenanceCheck` has neither `DatesNoZeros` nor `TablesWithClinicNumNegative`, which write `patient` among other tables.
 
 Closed by `682c7be`: `createPatient` names the eForm in its log line (`EFormNum`), and the client has the reads the saves need.
+
+Closed by `720d4db`: `ensurePatientImageFolder` names a chart's image folder. `updateAccountAging` stores each member's `EstBalance`; the Account module calls it when it opens, so nothing more is sent. `PatientDOBView` is asked only for changing a
+birth date the chart has, and `ArchivedPatientEdit` by `updatePatient` only for what Edit Patient changes, and not by the note's update. `savePatientEdit` checks new and changed relationships only. `setPatientNoteFamilyFinancial` takes the note's `ETag`, which the program sends: a
+note written between the read and the save is not overwritten. `moveRefAttach` takes the `ProcNum` of the list shown. `addFamily` adds the family whole or not at all.
 
 ## Tests
 
@@ -117,3 +114,7 @@ writes; they now look for `PatientL.SaveStatusOfAppointment(`, in the same place
 MA-ROUTE-ROWS (2026-12-23): `PatientImportsTests` (10). The generic tests of the adapter (`ApiRowTableTests`, `ApiRowsTests`) walk the area's tables too. Gate: a full build with analyzers and 17 suites, 4,640 tests, 4,611 passed, 29 skipped
 (galleries, devices), none failed at the end; the first run had one failure, in the walk over every table, which did not know a table with an update and no create. Among them: `OpenPmsApiTests` 1,888 passed, 24 skipped of 1,912; `ProjectFileTests` 171,
 1 skipped of 172 (`DirectWriters.tsv` is unchanged); `NoHqTests` 147; `BAUDITTests` 86; `BPROCTests` 114; `FormatParityTests` 21; `UnitTests` 1,722, 3 skipped. The import window's routed branch is built and read through; no test drives the window.
+
+MA-ROUTE-ROWS-2 (2026-12-23), with the tables of appointments and of insurance setup: one new test for the image folder; the family's note, the order of referrals and the patient's update have more in theirs. Gate: a full build with analyzers and 10
+suites, 3,017 tests, 2,992 passed, 25 skipped, none failed: `OpenPmsApiTests` 1,998, 24 skipped of 2,022; `ProjectFileTests` 171, 1 skipped of 172; `NoHqTests` 147; `M2APPTTests` 94; `M2INSPLANTests` 82; `FeeTests` 53; `BPROCTests` 119;
+`BAUDITTests` 87; `ImagingTests` 220; `FormatParityTests` 21. The windows that open a chart's images were not driven against the stand-in.

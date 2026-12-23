@@ -1,5 +1,5 @@
-// MA-ROUTE-APPT (docs/specs/api-appointments.md, sections 5 and 7): the appointments area through the OpenPMS API: its feature, the operations its saves call, and
-// the reads the generated client does not have yet, written here as the specification has them (682c7be).
+// MA-ROUTE-APPT (docs/specs/api-appointments.md, sections 5 and 7): the appointments area through the OpenPMS API: its feature, and the operations its saves
+// call.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -14,21 +14,8 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 		public const string ResourcePath="/appointments";
 		public const string FeatureAppointmentsArea="AppointmentsArea";
 
-		#region To be generated: tools/api-client/operations.txt does not name these yet
-		public static ApiOperation GetScheduleDay { get; }=new ApiOperation("getScheduleDay","GET","/schedules/Day","1.0",needsToken:true,takesIdempotencyKey:false,
-			requiresIfMatch:false,permission:"AppointmentsModule,Schedules",typeRequest:null,typeResponse:typeof(JsonObject));
-		public static ApiOperation GetScheduleBlock { get; }=new ApiOperation("getScheduleBlock","GET","/schedules/{ScheduleNum}/Block","1.0",needsToken:true,
-			takesIdempotencyKey:false,requiresIfMatch:false,permission:"AppointmentsModule,Schedules",typeRequest:null,typeResponse:typeof(JsonObject));
-		public static ApiOperation GetApptViewWhole { get; }=new ApiOperation("getApptViewWhole","GET","/apptviews/{ApptViewNum}/Whole","1.0",needsToken:true,
-			takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject));
-		public static ApiOperation GetLabCaseWhole { get; }=new ApiOperation("getLabCaseWhole","GET","/labcases/{LabCaseNum}/Whole","1.0",needsToken:true,
-			takesIdempotencyKey:false,requiresIfMatch:false,permission:"AppointmentsModule,ChartModule,TPModule",typeRequest:null,typeResponse:typeof(JsonObject));
-		public static ApiOperation GetLaboratoryWhole { get; }=new ApiOperation("getLaboratoryWhole","GET","/laboratories/{LaboratoryNum}/Whole","1.0",needsToken:true,
-			takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject));
-		#endregion To be generated
-
 		///<summary>The area's plain rows and lists saved whole.</summary>
-		private static readonly Lazy<ApiRowTable[]> _lazyTables=new Lazy<ApiRowTable[]>(() => new[] { AppointmentTables.AppointmentRule });
+		private static readonly Lazy<ApiRowTable[]> _lazyTables=new Lazy<ApiRowTable[]>(() => new[] { ApiRowTables.Get<AppointmentRule>() });
 
 		private static readonly Lazy<string[]> _lazyOperationIds=new Lazy<string[]>(() => new[] {
 			//One appointment
@@ -41,14 +28,14 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 			ApiOperations.SetPlannedAppointmentsDone,ApiOperations.ReorderPlannedAppointments,ApiOperations.SyncAppointmentInsPlans,
 			ApiOperations.RefreshAppointmentDescriptions,
 			//Hours and blockouts
-			GetScheduleDay,ApiOperations.SaveScheduleDay,ApiOperations.ClearSchedules,ApiOperations.CopySchedules,GetScheduleBlock,ApiOperations.CreateBlockout,
+			ApiOperations.GetScheduleDay,ApiOperations.SaveScheduleDay,ApiOperations.ClearSchedules,ApiOperations.CopySchedules,ApiOperations.GetScheduleBlock,ApiOperations.CreateBlockout,
 			ApiOperations.UpdateBlockout,ApiOperations.MoveBlockout,ApiOperations.DeleteBlockout,ApiOperations.LogBlockoutCopied,ApiOperations.ClearBlockouts,
 			ApiOperations.CopyBlockouts,
 			//Views, operatories, types and laboratories
-			GetApptViewWhole,ApiOperations.SaveApptView,ApiOperations.CopyApptView,ApiOperations.DeleteApptView,ApiOperations.ReorderApptViews,
-			ApiOperations.SetUserApptView,AppointmentTables.Operatory.GetAll!,AppointmentTables.Operatory.ReplaceAll!,ApiRowTables.Get(typeof(AppointmentType)).GetAll!,
-			ApiRowTables.Get(typeof(AppointmentType)).ReplaceAll!,GetLabCaseWhole,ApiOperations.SaveLabCase,ApiOperations.DeleteLabCase,
-			ApiOperations.AttachLabCases,GetLaboratoryWhole,ApiOperations.SaveLaboratory,ApiOperations.DeleteLaboratory,
+			ApiOperations.GetApptViewWhole,ApiOperations.SaveApptView,ApiOperations.CopyApptView,ApiOperations.DeleteApptView,ApiOperations.ReorderApptViews,
+			ApiOperations.SetUserApptView,ApiRowTables.Get<Operatory>().GetAll!,ApiRowTables.Get<Operatory>().ReplaceAll!,ApiRowTables.Get(typeof(AppointmentType)).GetAll!,
+			ApiRowTables.Get(typeof(AppointmentType)).ReplaceAll!,ApiOperations.GetLabCaseWhole,ApiOperations.SaveLabCase,ApiOperations.DeleteLabCase,
+			ApiOperations.AttachLabCases,ApiOperations.GetLaboratoryWhole,ApiOperations.SaveLaboratory,ApiOperations.DeleteLaboratory,
 		}.Concat(_lazyTables.Value.SelectMany(x => x.GetOperations())).Select(x => x.OperationId).Distinct().ToArray());
 
 		private static readonly Lazy<HashSet<string>> _lazyWithWords=new Lazy<HashSet<string>>(() => new HashSet<string>(OperationIds,StringComparer.Ordinal));

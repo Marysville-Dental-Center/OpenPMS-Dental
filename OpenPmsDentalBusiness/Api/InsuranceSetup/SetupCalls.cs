@@ -75,7 +75,7 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 	}
 
 	public static class ClaimFormCalls {
-		public static ApiWhole Whole { get; }=new ApiWhole(InsuranceOperations.GetClaimFormWhole,ApiOperations.SaveClaimForm,ApiOperations.DeleteClaimForm,
+		public static ApiWhole Whole { get; }=new ApiWhole(ApiOperations.GetClaimFormWhole,ApiOperations.SaveClaimForm,ApiOperations.DeleteClaimForm,
 			nameof(ClaimForm.ClaimFormNum),"claim form");
 
 		///<summary>Saves a form with its fields. claimFormOld: as the window loaded it, null for a new one or when it is not known. The new key is put into the
@@ -129,7 +129,7 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 	}
 
 	public static class ClearinghouseCalls {
-		public static ApiWhole Whole { get; }=new ApiWhole(InsuranceOperations.GetClearinghouseEdit,ApiOperations.SaveClearinghouse,ApiOperations.DeleteClearinghouse,
+		public static ApiWhole Whole { get; }=new ApiWhole(ApiOperations.GetClearinghouseEdit,ApiOperations.SaveClearinghouse,ApiOperations.DeleteClearinghouse,
 			nameof(DbClearinghouse.ClearinghouseNum),"clearinghouse");
 
 		///<summary>Saves the practice's row with those of its clinics. The passwords are the readable ones the window shows, and one goes with the save only when it is
@@ -252,7 +252,7 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 
 		///<summary>Marks a clearinghouse payer's IDs as Medicaid, or not. Returns whether anything changed.</summary>
 		public static bool MarkMedicaid(long payerNum,IEnumerable<string> enumerablePayerIds,string payerName,bool isMedicaid) {
-			JsonObject jsonObject=InsuranceCalls.Post<JsonObject>(InsuranceOperations.MarkElectIDsMedicaid,new JsonObject { ["PayerNum"]=payerNum,
+			JsonObject jsonObject=InsuranceCalls.Post<JsonObject>(ApiOperations.MarkElectIDsMedicaid,new JsonObject { ["PayerNum"]=payerNum,
 				["PayerIds"]=new JsonArray(enumerablePayerIds.Select(x => (JsonNode?)JsonValue.Create(x)).ToArray()),["PayerName"]=payerName,["IsMedicaid"]=isMedicaid });
 			return SetupListsApi.GetLong(jsonObject["Created"])+SetupListsApi.GetLong(jsonObject["Updated"])>0;
 		}

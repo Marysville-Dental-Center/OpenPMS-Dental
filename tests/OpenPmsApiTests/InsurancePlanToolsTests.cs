@@ -10,6 +10,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.InsuranceSetup;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsApi.Tests {
 	[TestClass]
@@ -68,11 +69,11 @@ namespace OpenPmsApi.Tests {
 
 		[TestMethod]
 		public void Clone_AndSuperFamily_ByTheirOperations() {
-			_kit.Serve(InsuranceOperations.CopyCoverageToClone,"{\"Changed\":true,\"Lines\":[\"Coverage added\",\"Coverage dropped\"]}");
+			_kit.Serve(ApiOperations.CopyCoverageToClone,"{\"Changed\":true,\"Lines\":[\"Coverage added\",\"Coverage dropped\"]}");
 			PatientClonePatPlanChanges patientClonePatPlanChanges=CoverageCalls.CopyToClone(10,11);
 			Assert.AreEqual((true,"Coverage added\r\nCoverage dropped\r\n"),(patientClonePatPlanChanges.PatPlansChanged,patientClonePatPlanChanges.StrDataUpdated));
 			Assert.AreEqual("{\"PatNum\":10,\"PatNumClone\":11}",_kit.GetBody());
-			_kit.Serve(InsuranceOperations.AddSuperFamilyInsurance,"{\"PatNumsNeedingID\":[12],\"Added\":[{\"PatNum\":11,\"PatPlanNum\":31},{\"PatNum\":12,\"PatPlanNum\":32}]}");
+			_kit.Serve(ApiOperations.AddSuperFamilyInsurance,"{\"PatNumsNeedingID\":[12],\"Added\":[{\"PatNum\":11,\"PatPlanNum\":31},{\"PatNum\":12,\"PatPlanNum\":32}]}");
 			CollectionAssert.AreEqual(new[] { 32L },CoverageCalls.AddSuperFamilyInsurance(10));
 			Assert.AreEqual("{\"Guarantor\":10}",_kit.GetBody());
 		}
@@ -101,7 +102,7 @@ namespace OpenPmsApi.Tests {
 			carrier.City="Sampletown";
 			Carriers.Update(carrier,carrierOld);
 			Assert.AreEqual("{\"City\":\"Sampletown\"}",_kit.GetBody());
-			_kit.Rows.ChangeElsewhere(InsuranceTables.Carrier,carrier.CarrierNum,"City","Othertown");
+			_kit.Rows.ChangeElsewhere(ApiRowTables.Get<Carrier>(),carrier.CarrierNum,"City","Othertown");
 			carrierOld=carrier.Copy();
 			carrier.City="Newtown";
 			Assert.Throws<ApplicationException>(() => Carriers.Update(carrier,carrierOld),"Changed elsewhere.");

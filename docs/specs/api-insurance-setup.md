@@ -747,7 +747,7 @@ By hand: `insplan`, `inssub`, `patplan`, `benefit`, `substitutionlink`, `insveri
 
 ### 7.1 Where the routing goes
 
-Built in `OpenPmsDentalBusiness/Api/InsuranceSetup` and called at the top of the business methods (`InsuranceCalls.IsRouted`): plain rows by the adapter (`InsuranceTables`), each save with rules by a call of its own
+Built in `OpenPmsDentalBusiness/Api/InsuranceSetup` and called at the top of the business methods (`InsuranceCalls.IsRouted`): plain rows by the adapter (`Generated/ApiRowTables.g.cs`), each save with rules by a call of its own
 (`InsPlanEditCalls`, `CoverageCalls`, `CarrierCalls`, `PlanTools`, `FeeCalls`, `FeeTools`, `SetupCalls.cs`, `ImportCalls`). As with claims, a business method keeps its signature and its own code stays for the tests.
 
 - **In the business method:** `Carriers.Insert`, `Update`, `Delete`, `Combine`, `GetIdentical`; `InsPlans.Delete`, `ChangeFeeScheds`, `ChangeInsPlanTypes`,

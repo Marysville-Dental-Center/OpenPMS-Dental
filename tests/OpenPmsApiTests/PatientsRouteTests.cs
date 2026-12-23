@@ -228,13 +228,36 @@ namespace OpenPmsApi.Tests {
 
 		[TestMethod]
 		public void Update_OfWhatOtherOperationsWrite_IsAMistakeOfTheProgram() {
-			foreach(Action<Patient> action in new Action<Patient>[] { x => x.Guarantor=11,x => x.SuperFamily=11,x => x.HasIns="I",x => x.EstBalance=5,x => x.BalTotal=5,x => x.ImageFolder="ExampleAnn10",
+			foreach(Action<Patient> action in new Action<Patient>[] { x => x.Guarantor=11,x => x.SuperFamily=11,x => x.HasIns="I",x => x.EstBalance=5,x => x.BalTotal=5,
 				x => x.DiscountPlanNum=3 })
 			{
 				Patient patient=_patientOld.Copy();
 				action(patient);
 				Assert.ThrowsExactly<InvalidOperationException>(() => Patients.Update(patient,_patientOld));
 			}
+			//Named by the first use of the chart's images while the window was open: no change of the window's. Another name is one.
+			_patient.ImageFolder="ExampleAnn10";
+			Assert.IsFalse(Patients.Update(_patient,_patientOld));
+			_patientOld.ImageFolder="ExampleAnn10";
+			_patient.ImageFolder="Other10";
+			Assert.ThrowsExactly<InvalidOperationException>(() => Patients.Update(_patient,_patientOld));
+			_kit.AssertRequests();
+		}
+
+		[TestMethod]
+		public void ImageFolder_OfAChartWithoutOne_IsNamedByTheApi() {
+			_kit.Serve(ApiOperations.EnsurePatientImageFolder,new JsonObject { ["PatNum"]=10,["ImageFolder"]="ExampleAnna10" });//named elsewhere, before the first name changed
+			Assert.AreEqual("ExampleAnna10",ImageStore.GetNewImageFolderName(_patient));
+			_kit.AssertRequests("POST /patients/10/ImageFolder");
+			foreach(string name in new[] { "","..","Example/10","Example\\10" }) {//it becomes a part of a path
+				_kit.Serve(ApiOperations.EnsurePatientImageFolder,new JsonObject { ["PatNum"]=10,["ImageFolder"]=name });
+				Assert.ThrowsExactly<ApplicationException>(() => ImageStore.GetNewImageFolderName(_patient),name);
+			}
+			_kit.Lists.RefusalNext=new FakeSetupListsApi.Refusal(404,"not_found","No such patient");
+			Assert.IsInstanceOfType<ApiException>(Assert.ThrowsExactly<ApplicationException>(() => ImageStore.GetNewImageFolderName(_patient)).InnerException);
+			_kit.TakeRequests();
+			ApiRouting.FuncIsRoutedOverride=x => false;
+			Assert.AreEqual("ExampleAnn10",ImageStore.GetNewImageFolderName(_patient),"The program's own name.");
 			_kit.AssertRequests();
 		}
 
@@ -274,12 +297,19 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("{\"Treatment\":\"Crown next.\"}",_kit.GetBody().ToJsonString());
 			_kit.AssertRequests("GET /patientnotes/10","PUT /patientnotes/10");
 			//The family's note
-			List<JsonObject> listBodies=_kit.Serve(ApiOperations.SetPatientNoteFamilyFinancial,stored);
+			List<JsonObject> listBodies=new List<JsonObject>();
+			_kit.Lists.Serve(ApiOperations.SetPatientNoteFamilyFinancial,call => {
+				listBodies.Add(call.Body);
+				return stored.DeepClone();
+			},call => "/patientnotes/10");//with the note's ETag
 			patientNoteOld=patientNote.Copy();
 			patientNote.FamFinancial="Pays weekly.";
 			PatientNotes.Update(patientNote,patientNoteOld,9);
 			Assert.AreEqual("{\"FamFinancial\":\"Pays weekly.\"}",listBodies.Single().ToJsonString());
 			_kit.AssertRequests("GET /patientnotes/10","POST /patientnotes/10/FamilyFinancial");
+			_kit.Lists.ActionBeforeWrite=() => stored["Medical"]="Written elsewhere.";//another part of it, between the read and the save
+			PatientNotes.Update(patientNote,patientNoteOld,9);
+			_kit.AssertRequests("GET /patientnotes/10","POST /patientnotes/10/FamilyFinancial","GET /patientnotes/10","POST /patientnotes/10/FamilyFinancial");
 			stored["FamFinancial"]="Written elsewhere.";
 			StringAssert.Contains(Assert.ThrowsExactly<ApiPreconditionFailedException>(() => PatientNotes.Update(patientNote,patientNoteOld,9)).Message,"(family financial note)");
 			_kit.AssertRequests("GET /patientnotes/10");

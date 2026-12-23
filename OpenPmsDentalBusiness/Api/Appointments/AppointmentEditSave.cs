@@ -88,11 +88,11 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 
 		private static JsonObject MakeNew(Appointment appointment) {
 			JsonObject jsonObject=new JsonObject();
-			foreach(ApiRowField apiRowField in AppointmentTables.Appointment.Fields.Where(x => x.Column.Uses.HasFlag(ApiRowUse.Create))) {
+			foreach(ApiRowField apiRowField in ApiRowTables.Get<Appointment>().Fields.Where(x => x.Column.Uses.HasFlag(ApiRowUse.Create))) {
 				if(apiRowField.Column.Name==nameof(Appointment.NextAptNum)) {
 					continue;
 				}
-				JsonNode? jsonNode=ApiRowValues.ToSend(AppointmentTables.Appointment,apiRowField,appointment);
+				JsonNode? jsonNode=ApiRowValues.ToSend(ApiRowTables.Get<Appointment>(),apiRowField,appointment);
 				//No status, no time and no operatory are the API's to fill in, as an insert of the program's fills them in.
 				if(jsonNode!=null || !apiRowField.Column.Name.In(nameof(Appointment.Confirmed),nameof(Appointment.AptDateTime),nameof(Appointment.Op))) {
 					jsonObject[apiRowField.Column.Name]=jsonNode;
@@ -110,11 +110,11 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 				throw new InvalidOperationException("Appointment: the OpenPMS API's saveAppointmentEdit does not take a changed patient, time or operatory.");
 			}
 			JsonObject jsonObject=new JsonObject();
-			foreach(ApiRowField apiRowField in AppointmentTables.Appointment.Fields.Where(x => x.Column.Uses.HasFlag(ApiRowUse.Update)
+			foreach(ApiRowField apiRowField in ApiRowTables.Get<Appointment>().Fields.Where(x => x.Column.Uses.HasFlag(ApiRowUse.Update)
 				&& !_arrayColumnsKept.Contains(x.Column.Name)))
 			{
 				if(!ApiRowValues.AreEqual(apiRowField,ApiRowValues.FromField(apiRowField,appointment),ApiRowValues.FromField(apiRowField,appointmentStored))) {
-					jsonObject[apiRowField.Column.Name]=ApiRowValues.ToSend(AppointmentTables.Appointment,apiRowField,appointment);
+					jsonObject[apiRowField.Column.Name]=ApiRowValues.ToSend(ApiRowTables.Get<Appointment>(),apiRowField,appointment);
 				}
 			}
 			return jsonObject;

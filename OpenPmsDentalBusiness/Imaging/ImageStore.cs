@@ -33,7 +33,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			Patient PatOld=pat.Copy();
 			if(string.IsNullOrEmpty(pat.ImageFolder)) {//creates new folder for patient if none present
-				pat.ImageFolder=GetImageFolderName(pat);
+				pat.ImageFolder=GetNewImageFolderName(pat);
 			}
 			if(CloudStorage.IsCloudStorage) {
 				retVal=ODFileUtils.CombinePaths(AtoZpath,
@@ -63,11 +63,26 @@ namespace OpenPmsDentalBusiness {
 					throw new ApplicationException(Lans.g("ContrDocs","Error.  Could not create folder for patient:")+" "+retVal,ex);
 				}
 			}
-			if(string.IsNullOrEmpty(PatOld.ImageFolder)) {
-				using IDisposable disposable=Api.PatientsArea.PatientCalls.KeepDirect();//MA-ROUTE-PAT: no operation takes ImageFolder
+			if(string.IsNullOrEmpty(PatOld.ImageFolder) && Api.PatientsArea.PatientCalls.IsDirect()) {
 				Patients.Update(pat,PatOld);
 			}
 			return retVal;
+		}
+
+		///<summary>The name for a chart that has none. With the patients saved through the OpenPMS API it is stored by this call and is the API's (another computer may
+		///have named it meanwhile); else the caller stores it. Throws ApplicationException, as a folder that cannot be made does, when the API does not answer: a file
+		///saved in a folder nobody knows would be lost.</summary>
+		public static string GetNewImageFolderName(Patient pat) {
+			if(pat.PatNum==0 || Api.PatientsArea.PatientCalls.IsDirect()) {
+				return GetImageFolderName(pat);
+			}
+			try {
+				Api.PatientsArea.PatientCalls.IsRouted();//throws when the API cannot be used
+				return Api.PatientsArea.PatientSaves.EnsureImageFolder(pat.PatNum);
+			}
+			catch(Api.ApiException ex) {
+				throw new ApplicationException(Lans.g("ContrDocs","Error.  Could not create folder for patient:")+" "+ex.Message,ex);
+			}
 		}
 
 		///<summary>Returns the name of the ImageFolder. Removes any non letter to the patient's name.</summary>

@@ -35,9 +35,9 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 			return InsuranceCalls.Refusing(() => {
 				InsPlanMoveRun insPlanMoveRun=InsuranceCalls.Post<InsPlanMoveRun>(ApiOperations.MoveInsPlanSubscribers,new MoveInsPlanSubscribersRequest { IntoPlanNum=planNumInto },
 					nameof(InsPlan.PlanNum),planNumFrom);
-				insPlanMoveRun=InsuranceRuns.Follow(insPlanMoveRun,x => x.State,x => InsuranceRuns.Read<InsPlanMoveRun>(InsuranceOperations.GetInsPlanMoveRun,x.RunNum));
+				insPlanMoveRun=InsuranceRuns.Follow(insPlanMoveRun,x => x.State,x => InsuranceRuns.Read<InsPlanMoveRun>(ApiOperations.GetInsPlanMoveRun,x.RunNum));
 				if(insPlanMoveRun.State!=InsuranceRuns.Done) {
-					throw new ApiException(InsuranceOperations.GetInsPlanMoveRun.OperationId,200,"run_"+insPlanMoveRun.State.ToLowerInvariant(),"",
+					throw new ApiException(ApiOperations.GetInsPlanMoveRun.OperationId,200,"run_"+insPlanMoveRun.State.ToLowerInvariant(),"",
 						insPlanMoveRun.Message=="" ? "The move stopped. Start it again to move the subscribers left." : insPlanMoveRun.Message);
 				}
 				return (long)insPlanMoveRun.SubscribersMoved;

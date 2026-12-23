@@ -68,7 +68,7 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 
 		///<summary>The coverage of a clone made the same as the patient's. The lines are for staff.</summary>
 		public static PatientClonePatPlanChanges CopyToClone(long patNum,long patNumClone) {
-			JsonObject jsonObject=InsuranceCalls.Post<JsonObject>(InsuranceOperations.CopyCoverageToClone,new JsonObject { ["PatNum"]=patNum,["PatNumClone"]=patNumClone });
+			JsonObject jsonObject=InsuranceCalls.Post<JsonObject>(ApiOperations.CopyCoverageToClone,new JsonObject { ["PatNum"]=patNum,["PatNumClone"]=patNumClone });
 			return new PatientClonePatPlanChanges { PatPlansChanged=(bool?)jsonObject["Changed"]??false,
 				StrDataUpdated=string.Concat((jsonObject["Lines"] as JsonArray??new JsonArray()).Select(x => (string?)x+"\r\n")) };
 		}
@@ -76,7 +76,7 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 		///<summary>The super family guarantor's primary insurance for each member of a family who does not have it. Returns the coverage made for members without a
 		///member ID, for Edit Insurance Plan to complete.</summary>
 		public static List<long> AddSuperFamilyInsurance(long guarantor) {
-			JsonObject jsonObject=InsuranceCalls.Post<JsonObject>(InsuranceOperations.AddSuperFamilyInsurance,new JsonObject { ["Guarantor"]=guarantor });
+			JsonObject jsonObject=InsuranceCalls.Post<JsonObject>(ApiOperations.AddSuperFamilyInsurance,new JsonObject { ["Guarantor"]=guarantor });
 			List<long> listPatNums=(jsonObject["PatNumsNeedingID"] as JsonArray??new JsonArray()).Select(x => SetupListsApi.GetLong(x)).ToList();
 			return (jsonObject["Added"] as JsonArray??new JsonArray()).Where(x => listPatNums.Contains(SetupListsApi.GetLong(x?["PatNum"])))
 				.Select(x => SetupListsApi.GetLong(x?["PatPlanNum"])).ToList();

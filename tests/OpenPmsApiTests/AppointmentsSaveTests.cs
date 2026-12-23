@@ -40,15 +40,6 @@ namespace OpenPmsApi.Tests {
 
 		#region The area
 		[TestMethod]
-		public void Tables_AgreeWithTheClasses() {
-			foreach(ApiRowTable apiRowTable in new[] { AppointmentTables.Appointment,AppointmentTables.Schedule,AppointmentTables.Operatory,AppointmentTables.LabCase,
-				AppointmentTables.LabCaseProduct,AppointmentTables.LabTurnaround,AppointmentTables.AppointmentRule })
-			{
-				Assert.AreEqual("",string.Join("\n",ApiRowTableTests.FindDisagreements(apiRowTable)),apiRowTable.TableName);
-			}
-		}
-
-		[TestMethod]
 		public void Area_ItsOperationsAreServed_OnlyWithItsFeature_AndItIsOff() {
 			SystemPart systemPart=new SystemPart { Name="core",Enabled=true };
 			systemPart.Resources.Add(new SystemPartResourcesItem { Path=AppointmentOperations.ResourcePath,Since="1.0",

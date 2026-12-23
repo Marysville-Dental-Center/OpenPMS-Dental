@@ -590,8 +590,8 @@ By hand: everything else. No list of this area is a plain "replace the list": ea
    one, without writing; the old crop is converted in memory and saved with the next display change.
 4. **Caches:** `sheetdef`, `sheetfielddef`, `eformdef`, `eformfielddef` follow `sheetdef.*`, `eformdef.*` events as `InvalidType.Sheets` does. An open image, mount or form that
    another computer changed: `document.updated`, `mount.updated`; the module reloads when nothing is being drawn.
-5. **`patient.ImageFolder`** is written by `IS` 67 and by the service (`documents.rs:125`), also for reads of the folder: with the area on, only the API makes it (M-C lists the
-   column).
+5. **`patient.ImageFolder`** is written by `IS` 67 and by the service (`documents.rs:125`), also for reads of the folder: with the patients area on, only the API makes it
+   (`ensurePatientImageFolder`, [api-patients.md](api-patients.md), 7.1).
 6. **On a timer or at start-up:** Enhance (300 ms), the kiosk's 4 s check (a read), auto import folder (a file watcher: it stops with a message when an import fails; the file
    stays in its folder, so nothing is lost), the analysis poll (3.7), the capture sender (new), orphaned chart letter edits (when the Chart opens).
 7. **SQL outside its class:** `DI/Defs.cs:688-745`, `DI/DatabaseMaintenances.cs`, `B/EForms/EFormPatFields.cs:411-413`, conversions. `DirectWriters.tsv` needs the area for

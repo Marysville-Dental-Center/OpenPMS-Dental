@@ -61,7 +61,7 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 				JsonObject jsonObjectItem=new JsonObject { ["ScheduleNum"]=AppointmentCalls.ToKey(scheduleOld?.ScheduleNum??0) };
 				foreach(ApiRowField apiRowField in GetFields(_arrayItemColumns)) {
 					if(scheduleOld==null || !ApiRowValues.AreEqual(apiRowField,ApiRowValues.FromField(apiRowField,schedule),ApiRowValues.FromField(apiRowField,scheduleOld))) {
-						jsonObjectItem[apiRowField.Column.Name]=ApiRowValues.ToSend(AppointmentTables.Schedule,apiRowField,schedule);
+						jsonObjectItem[apiRowField.Column.Name]=ApiRowValues.ToSend(ApiRowTables.Get<Schedule>(),apiRowField,schedule);
 					}
 				}
 				if(scheduleOld==null || !AreOpsEqual(schedule.Ops,scheduleOld.Ops)) {
@@ -87,7 +87,7 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 		}
 
 		private static string ReadDayETag(DateTime dateSched,ScheduleScope scheduleScope,List<Schedule> listSchedulesOld) {
-			ApiOperation apiOperation=AppointmentOperations.GetScheduleDay;
+			ApiOperation apiOperation=ApiOperations.GetScheduleDay;
 			List<KeyValuePair<string,string>> listQuery=new List<KeyValuePair<string,string>> {
 				new KeyValuePair<string,string>("SchedDate",AppointmentCalls.ToDate(dateSched)),
 				new KeyValuePair<string,string>("ClinicNum",AppointmentCalls.ToText(scheduleScope.ClinicNum)),
@@ -271,7 +271,7 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 
 		#region Compare
 		private static IEnumerable<ApiRowField> GetFields(string[] arrayColumns) {
-			return AppointmentTables.Schedule.Fields.Where(x => arrayColumns.Contains(x.Column.Name));
+			return ApiRowTables.Get<Schedule>().Fields.Where(x => arrayColumns.Contains(x.Column.Name));
 		}
 
 		private static bool AreOpsEqual(List<long> listOps,List<long> listOpsOther) {
@@ -280,13 +280,13 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 
 		///<summary>Whether the API has the block as the program loaded it.</summary>
 		private static bool IsSame(Schedule schedule,JsonObject jsonObjectStored,string operationId) {
-			return AppointmentTables.Schedule.Fields.Where(x => !x.IsStamp).All(x => ApiRowValues.AreEqual(x,ApiRowValues.FromField(x,schedule),
+			return ApiRowTables.Get<Schedule>().Fields.Where(x => !x.IsStamp).All(x => ApiRowValues.AreEqual(x,ApiRowValues.FromField(x,schedule),
 					ApiRowValues.FromAnswer(x,jsonObjectStored,operationId)))
 				&& AreOpsEqual(schedule.Ops,AppointmentCalls.GetNums(jsonObjectStored,"OperatoryNums",operationId));
 		}
 
 		private static string ReadBlockETag(Schedule scheduleOld,ApiOperation apiOperationSave) {
-			ApiOperation apiOperation=AppointmentOperations.GetScheduleBlock;
+			ApiOperation apiOperation=ApiOperations.GetScheduleBlock;
 			ApiResponse<JsonObject> apiResponse=AppointmentCalls.Read(apiOperation,AppointmentCalls.Path("ScheduleNum",scheduleOld.ScheduleNum));
 			return IsSame(scheduleOld,apiResponse.Value!,apiOperation.OperationId) ? apiResponse.ETag
 				: throw SetupListCalls.MakeChangedElsewhere(apiOperationSave,"blockout");

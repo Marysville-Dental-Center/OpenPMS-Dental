@@ -43,7 +43,7 @@ namespace OpenPmsApi.Tests {
 		}
 
 		private static JsonObject ToStored(B.Schedule schedule) {
-			JsonObject jsonObject=ApiRowValues.ToJson(AppointmentTables.Schedule,schedule);
+			JsonObject jsonObject=ApiRowValues.ToJson(ApiRowTables.Get<B.Schedule>(),schedule);
 			jsonObject["OperatoryNums"]=Nums(schedule.Ops.ToArray());
 			return jsonObject;
 		}
@@ -250,13 +250,13 @@ namespace OpenPmsApi.Tests {
 				return new B.Operatory { OpName=name,Abbrev=name };
 			}
 			B.Operatory operatory=MakeOp("Op 1");
-			operatory.OperatoryNum=_kit.Rows.Add(AppointmentTables.Operatory,ApiRowValues.ToJson(AppointmentTables.Operatory,operatory));
+			operatory.OperatoryNum=_kit.Rows.Add(ApiRowTables.Get<B.Operatory>(),ApiRowValues.ToJson(ApiRowTables.Get<B.Operatory>(),operatory));
 			List<B.Operatory> listOld=new List<B.Operatory> { operatory };
 			List<B.Operatory> listNew=new List<B.Operatory> { MakeOp("Op 2"),operatory.Copy() };
 			listNew[1].ItemOrder=1;
 			AppointmentSetupSaves.SaveOperatories(listNew,listOld);
 			Assert.AreNotEqual(0,listNew[0].OperatoryNum);
-			CollectionAssert.AreEqual(new[] { "Op 2","Op 1" },_kit.Rows.GetAll(AppointmentTables.Operatory).OrderBy(x => (int)x["ItemOrder"]!).Select(x => (string?)x["OpName"]).ToArray());
+			CollectionAssert.AreEqual(new[] { "Op 2","Op 1" },_kit.Rows.GetAll(ApiRowTables.Get<B.Operatory>()).OrderBy(x => (int)x["ItemOrder"]!).Select(x => (string?)x["OpName"]).ToArray());
 			_kit.AssertRequests("GET /operatories/All","PUT /operatories");
 		}
 
@@ -285,13 +285,13 @@ namespace OpenPmsApi.Tests {
 			B.AppointmentRule appointmentRuleOld=appointmentRule.Clone();
 			appointmentRule.IsEnabled=false;
 			B.AppointmentRules.Update(appointmentRule,appointmentRuleOld);
-			Assert.IsFalse((bool)_kit.Rows.Get(AppointmentTables.AppointmentRule,appointmentRuleNum)!["IsEnabled"]!);
-			_kit.Rows.ChangeElsewhere(AppointmentTables.AppointmentRule,appointmentRuleNum,"RuleDesc","Another");
+			Assert.IsFalse((bool)_kit.Rows.Get(ApiRowTables.Get<B.AppointmentRule>(),appointmentRuleNum)!["IsEnabled"]!);
+			_kit.Rows.ChangeElsewhere(ApiRowTables.Get<B.AppointmentRule>(),appointmentRuleNum,"RuleDesc","Another");
 			appointmentRuleOld=appointmentRule.Clone();
 			appointmentRule.RuleDesc="Mine";
 			Assert.ThrowsExactly<ApiPreconditionFailedException>(() => B.AppointmentRules.Update(appointmentRule,appointmentRuleOld));
 			B.AppointmentRules.Delete(appointmentRule);
-			Assert.IsNull(_kit.Rows.Get(AppointmentTables.AppointmentRule,appointmentRuleNum));
+			Assert.IsNull(_kit.Rows.Get(ApiRowTables.Get<B.AppointmentRule>(),appointmentRuleNum));
 		}
 		#endregion Lists
 
@@ -301,8 +301,8 @@ namespace OpenPmsApi.Tests {
 		}
 
 		private static JsonObject ToStored(B.LabCase labCase,params B.LabCaseProduct[] arrayLabCaseProducts) {
-			JsonObject jsonObject=ApiRowValues.ToJson(AppointmentTables.LabCase,labCase);
-			jsonObject["Products"]=new JsonArray(arrayLabCaseProducts.Select(x => (JsonNode?)ApiRowValues.ToJson(AppointmentTables.LabCaseProduct,x)).ToArray());
+			JsonObject jsonObject=ApiRowValues.ToJson(ApiRowTables.Get<B.LabCase>(),labCase);
+			jsonObject["Products"]=new JsonArray(arrayLabCaseProducts.Select(x => (JsonNode?)ApiRowValues.ToJson(ApiRowTables.Get<B.LabCaseProduct>(),x)).ToArray());
 			return jsonObject;
 		}
 

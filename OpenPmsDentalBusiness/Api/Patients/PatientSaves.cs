@@ -51,6 +51,16 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 		private static void SaveColumns(Patient patient,List<ApiRowField> listChanged,Patient patientOld) {
 			PatientCalls.SaveChanged(ApiRowTables.Get<Patient>(),patient,listChanged,patientOld,PATIENT,new JsonObject { ["SameForFamily"]=new JsonArray() });
 		}
+
+		///<summary>The name of the patient's image folder; a chart without one gets it, by the letters of the name and the number.</summary>
+		public static string EnsureImageFolder(long patNum) {
+			string imageFolder=PatientCalls.Post<PatientImageFolder>(ApiOperations.EnsurePatientImageFolder,null,"PatNum",patNum).ImageFolder;
+			//It becomes a part of a path: one folder's name and nothing else.
+			if(imageFolder.Trim(' ','.')=="" || imageFolder.IndexOfAny(System.IO.Path.GetInvalidFileNameChars())>=0) {
+				throw ApiRowValues.MakeInvalidAnswer(ApiOperations.EnsurePatientImageFolder.OperationId,nameof(Patient.ImageFolder));
+			}
+			return imageFolder;
+		}
 		#endregion The patient's row
 
 		#region Notes
@@ -71,17 +81,28 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 			}
 		}
 
-		///<summary>The operation takes no If-Match, so what is stored is read first: someone else's note is not overwritten.</summary>
+		///<summary>Someone else's note is not overwritten, also not one written between the read and the save. Another part of the patient's note that was changed then
+		///is no obstacle.</summary>
 		private static void SaveFamFinancial(long patNum,string? textNew,string? textOld) {
-			JsonObject jsonObject=PatientCalls.Read(ApiRowTables.Get<PatientNote>().Get!,SetupListCalls.Path("PatNum",patNum)).Value!;
-			string textStored=(string?)jsonObject[nameof(PatientNote.FamFinancial)]??"";
-			if(IsSameText(textStored,textNew)) {
-				return;
+			Dictionary<string,long> dictPath=SetupListCalls.Path("PatNum",patNum);
+			for(int i=1;true;i++) {
+				ApiResponse<JsonObject> apiResponse=PatientCalls.Read(ApiRowTables.Get<PatientNote>().Get!,dictPath);
+				string textStored=(string?)apiResponse.Value![nameof(PatientNote.FamFinancial)]??"";
+				if(IsSameText(textStored,textNew)) {
+					return;
+				}
+				if(!IsSameText(textStored,textOld)) {
+					throw PatientCalls.MakeChangedElsewhere(ApiOperations.SetPatientNoteFamilyFinancial,"patient's note",new[] { nameof(PatientNote.FamFinancial) });
+				}
+				try {
+					SetupListCalls.Send<JsonObject>(new ApiCall(ApiOperations.SetPatientNoteFamilyFinancial) { PathValues=dictPath,IfMatch=apiResponse.ETag,
+						Body=new SetPatientNoteFamilyFinancialRequest { FamFinancial=textNew??"" } });
+					return;
+				}
+				catch(ApiPreconditionFailedException) when(i<PatientCalls.READS_MAX) {
+					//Changed between the read and the save: read again, which tells whether it was this text.
+				}
 			}
-			if(!IsSameText(textStored,textOld)) {
-				throw PatientCalls.MakeChangedElsewhere(ApiOperations.SetPatientNoteFamilyFinancial,"patient's note",new[] { nameof(PatientNote.FamFinancial) });
-			}
-			PatientCalls.PostPat<JsonObject>(ApiOperations.SetPatientNoteFamilyFinancial,patNum,new SetPatientNoteFamilyFinancialRequest { FamFinancial=textNew??"" });
 		}
 
 		private static bool IsSameText(string? text1,string? text2) {

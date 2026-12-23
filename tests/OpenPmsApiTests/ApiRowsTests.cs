@@ -114,7 +114,8 @@ namespace OpenPmsApi.Tests {
 				Assert.AreEqual(0,TakeRequests().Count,what+": nothing changed, nothing is asked or sent.");
 			}
 			if(apiRowTable.Delete==null) {
-				CollectionAssert.Contains(new[] { typeof(B.ComputerPref),typeof(B.ProcedureCode),typeof(B.EhrPatient),typeof(B.Question),typeof(B.Popup),typeof(B.PatientNote) },typeof(T),
+				CollectionAssert.Contains(new[] { typeof(B.ComputerPref),typeof(B.ProcedureCode),typeof(B.EhrPatient),typeof(B.Question),typeof(B.Popup),typeof(B.PatientNote),
+					typeof(B.Operatory),typeof(B.FeeSched),typeof(B.DiscountPlan),typeof(B.CovCat),typeof(B.ElectID),typeof(B.InsVerify) },typeof(T),
 					"A table no one deletes from.");
 				return;
 			}

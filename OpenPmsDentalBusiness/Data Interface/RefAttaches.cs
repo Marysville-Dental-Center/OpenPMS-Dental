@@ -200,8 +200,8 @@ namespace OpenPmsDentalBusiness{
 		}
 
 		///<summary>Up and Down in the list of a patient's referrals: the two trade places. Needs the permission of UpdateAsUser. Only the order is
-		///written, with no Audit Trail line.</summary>
-		public static bool SwapOrder(RefAttach attach,RefAttach attachOther) {
+		///written, with no Audit Trail line. procNumShown: the procedure whose referrals alone the list shows, 0 when it shows all of the patient's.</summary>
+		public static bool SwapOrder(RefAttach attach,RefAttach attachOther,long procNumShown=0) {
 			Meth.NoCheckMiddleTierRole();
 			if(!Security.IsAuthorized(EnumPermType.RefAttachAdd,suppressMessage:true)) {
 				return false;
@@ -209,7 +209,7 @@ namespace OpenPmsDentalBusiness{
 			RefAttach attachOld=attach.Copy();
 			RefAttach attachOtherOld=attachOther.Copy();
 			if(Api.PatientsArea.PatientCalls.IsRouted()) {//MA-ROUTE-PAT: one call for the two
-				Api.PatientsArea.ReferralSaves.MoveAttach(attach.RefAttachNum,isUp:attachOther.ItemOrder<attach.ItemOrder);
+				Api.PatientsArea.ReferralSaves.MoveAttach(attach.RefAttachNum,isUp:attachOther.ItemOrder<attach.ItemOrder,procNumShown);
 				attach.ItemOrder=attachOtherOld.ItemOrder;
 				attachOther.ItemOrder=attachOld.ItemOrder;
 				return true;

@@ -11,6 +11,7 @@ using Newtonsoft.Json;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.InsuranceSetup;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsApi.Tests {
 	[TestClass]
@@ -37,7 +38,7 @@ namespace OpenPmsApi.Tests {
 			insPendingNew.GroupNum="100";
 			InsPendings.Update(insPendingNew,insPending);
 			Assert.AreEqual("{\"GroupNum\":\"100\"}",_kit.GetBody());
-			_kit.Rows.ChangeElsewhere(InsuranceTables.InsPending,insPending.InsPendingNum,"GroupNum","300");
+			_kit.Rows.ChangeElsewhere(ApiRowTables.Get<InsPending>(),insPending.InsPendingNum,"GroupNum","300");
 			InsPending insPendingNewer=insPendingNew.Copy();
 			insPendingNewer.GroupNum="200";
 			Assert.Throws<ApiPreconditionFailedException>(() => InsPendings.Update(insPendingNewer,insPendingNew));

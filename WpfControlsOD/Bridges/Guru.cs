@@ -114,9 +114,16 @@ namespace OpenPmsDental.Bridges {
 			}
 			if(pat.ImageFolder=="") {//Could happen if the images module has not been visited for a new patient.
 				Patient patOld=pat.Copy();
-				pat.ImageFolder=ImageStore.GetImageFolderName(pat);
-				using System.IDisposable disposable=OpenPmsDentalBusiness.Api.PatientsArea.PatientCalls.KeepDirect();//MA-ROUTE-PAT: no operation takes ImageFolder
-				Patients.Update(pat,patOld);
+				try {
+					pat.ImageFolder=ImageStore.GetNewImageFolderName(pat);
+				}
+				catch(ApplicationException ex) {
+					MessageBox.Show(ex.Message);
+					return;
+				}
+				if(OpenPmsDentalBusiness.Api.PatientsArea.PatientCalls.IsDirect()) {
+					Patients.Update(pat,patOld);
+				}
 			}
 			string imagePath=CodeBase.ODFileUtils.CombinePaths(ProgramProperties.GetPropVal(ProgramCur.ProgramNum,"Guru image path"),pat.ImageFolder);
 			mvPatient.Directory = Tidy(imagePath,259);

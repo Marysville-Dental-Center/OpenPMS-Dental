@@ -10,6 +10,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.InsuranceSetup;
+using OpenPmsDentalBusiness.Api.Rows;
 using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsApi.Tests {
@@ -40,7 +41,7 @@ namespace OpenPmsApi.Tests {
 			fee.Amount=60;
 			Fees.Update(fee,feeOld);
 			Assert.AreEqual("{\"Amount\":60}",_kit.GetBody());
-			_kit.Rows.ChangeElsewhere(InsuranceTables.Fee,fee.FeeNum,"Amount",61m);
+			_kit.Rows.ChangeElsewhere(ApiRowTables.Get<Fee>(),fee.FeeNum,"Amount",61m);
 			feeOld=fee.Copy();
 			fee.Amount=62;
 			Assert.Throws<ApplicationException>(() => Fees.Update(fee,feeOld),"Changed elsewhere.");

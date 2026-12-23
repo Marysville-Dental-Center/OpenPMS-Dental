@@ -153,7 +153,7 @@ namespace OpenPmsApi.Tests {
 			InsuranceListCalls.UpsertElectIDs("EDS",new[] { new UpsertElectIDsRequestPayersItem { PayorID="00002",CarrierName="Another",Attributes="" } });
 			InsuranceListCalls.UpsertElectIDs("EDS",Array.Empty<UpsertElectIDsRequestPayersItem>());
 			Assert.AreEqual("EDS",(string?)listBodies.Single()["Source"]);
-			listBodies=_kit.Serve(InsuranceOperations.MarkElectIDsMedicaid,"{\"Created\":0,\"Updated\":0}");
+			listBodies=_kit.Serve(ApiOperations.MarkElectIDsMedicaid,"{\"Created\":0,\"Updated\":0}");
 			Assert.IsFalse(InsuranceListCalls.MarkMedicaid(9,new[] { "00001" },"Example Dental",true),"Nothing changed, so the list is not read again.");
 			Assert.AreEqual("{\"IsMedicaid\":true,\"PayerIds\":[\"00001\"],\"PayerName\":\"Example Dental\",\"PayerNum\":9}",InsuranceKit.Sorted(listBodies.Single()));
 		}

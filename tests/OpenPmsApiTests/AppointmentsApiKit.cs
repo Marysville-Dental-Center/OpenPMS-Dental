@@ -32,7 +32,7 @@ namespace OpenPmsApi.Tests {
 				B.Prefs.FillCacheFromTable(B.Crud.PrefCrud.ListToTable(Enum.GetNames(typeof(B.PrefName)).Select(x => new B.Pref { PrefName=x,ValueString="0" }).ToList()));
 			}
 			Server=ApiTestKit.StartServer();
-			Rows=new FakeRowsApi(AppointmentTables.AppointmentRule,AppointmentTables.Operatory,ApiRowTables.Get(typeof(B.AppointmentType)));
+			Rows=new FakeRowsApi(ApiRowTables.Get<B.AppointmentRule>(),ApiRowTables.Get<B.Operatory>(),ApiRowTables.Get(typeof(B.AppointmentType)));
 			Api=new FakeSetupListsApi();
 			Server.Rows=Rows;
 			Server.SetupLists=Api;
@@ -75,7 +75,7 @@ namespace OpenPmsApi.Tests {
 		///<summary>The appointment stored, as the window or the schedule loaded it, and the copy the user changes.</summary>
 		public (B.Appointment appointment,B.Appointment appointmentOld) Open(long aptNum=61,Action<B.Appointment>? action=null) {
 			B.Appointment appointment=MakeAppointment(aptNum,action);
-			Api.Documents[PathOf(aptNum)]=ApiRowValues.ToJson(AppointmentTables.Appointment,appointment);
+			Api.Documents[PathOf(aptNum)]=ApiRowValues.ToJson(ApiRowTables.Get<B.Appointment>(),appointment);
 			return (appointment.Copy(),appointment);
 		}
 
@@ -92,7 +92,7 @@ namespace OpenPmsApi.Tests {
 			}
 			Api.Serve(apiOperation,call => {
 				long aptNum=GetAptNum(call);
-				JsonObject jsonObject=(aptNum==0 ? ApiRowValues.ToJson(AppointmentTables.Appointment,MakeAppointment(0)) : Api.Documents[PathOf(aptNum)]).DeepClone().AsObject();
+				JsonObject jsonObject=(aptNum==0 ? ApiRowValues.ToJson(ApiRowTables.Get<B.Appointment>(),MakeAppointment(0)) : Api.Documents[PathOf(aptNum)]).DeepClone().AsObject();
 				foreach(KeyValuePair<string,JsonNode?> keyValuePair in (call.Body["Appointment"] as JsonObject??call.Body).Where(x => jsonObject.ContainsKey(x.Key))) {
 					jsonObject[keyValuePair.Key]=keyValuePair.Value?.DeepClone();
 				}

@@ -86,7 +86,7 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 	///program.</summary>
 	public static class InsuranceMaintenance {
 		///<summary>The area's tables, whose rows only the API writes once the area is routed.</summary>
-		private static readonly string[] _arrayAreaTables=InsuranceTables.All.Select(x => x.TableName).Concat(new[] { "clearinghouse","insbluebook","insbluebookrule",
+		private static readonly string[] _arrayAreaTables=InsuranceOperations.Tables.Select(x => x.TableName).Concat(new[] { "clearinghouse","insbluebook","insbluebookrule",
 			"inseditlog","inseditpatlog","insverifyhist","insplanpreference" }).ToArray();
 
 		public static bool IsAreaTable(string tableName) {

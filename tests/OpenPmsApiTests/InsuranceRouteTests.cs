@@ -44,11 +44,6 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
-		public void EveryTable_ClassAndSpecification_Agree() {
-			Assert.AreEqual("",string.Join(Environment.NewLine,InsuranceTables.All.SelectMany(ApiRowTableTests.FindDisagreements)));
-		}
-
-		[TestMethod]
 		public void WithTheAreaOff_TheProgramWritesItself_AndNeverAsksTheApi() {
 			ApiRouting.FuncIsRoutedOverride=x => false;
 			foreach((string name,Action action) in new (string,Action)[] {

@@ -93,3 +93,43 @@ Patient+Source what made the chart, for its log line (PatientSaves)
 Patient+EFormNum the eForm that made the chart, for its log line (PatientSaves)
 Patient+WhenEmailTaken what happens when another patient has the address (PatientSaves)
 Patient+SameForFamily the columns copied to the family (PatientSaves)
+# MA-ROUTE-APPT: appointments, the schedule, operatories, lab cases and the double booking rules (docs/specs/api-appointments.md, section 6). An appointment, a
+# block of the schedule, a lab case and a laboratory's times are never saved as plain rows.
+Appointment
+Appointment.SecurityHash a checksum of the program's, which nothing reads
+Schedule
+Operatory
+Operatory.IsNewPatAppt read by nothing since the Web Sched links replaced it
+LabCase
+LabCaseProduct
+LabCaseProduct.GlidewellProduct a value of the vendor's list, which is not published: the API leaves it as it is
+LabTurnaround
+AppointmentRule
+# MA-ROUTE-INS: insurance setup and fees (docs/specs/api-insurance-setup.md, section 6). A plan with its benefits and coverage, a claim form and a group of
+# clinics are saved whole.
+InsPlan
+InsSub
+InsSub.SecurityHash the hash is no longer checked; no window changes it
+PatPlan
+Benefit
+SubstitutionLink
+Carrier
+Fee
+Fee.OldCode replaced by CodeNum; no window changes it
+FeeSched
+FeeSchedGroup
+FeeSchedNote
+DiscountPlan
+DiscountPlanSub
+CovCat
+CovSpan
+InsFilingCode
+InsFilingCodeSubtype
+ElectID
+ElectID.CommBridge set by the payer lists of a connection (upsertElectIDs)
+ElectID.Attributes set by the payer lists of a connection (upsertElectIDs)
+InsPending
+InsVerify
+InsVerify.SecurityHash the hash is no longer checked; no window changes it
+ClaimFormItem
+ClaimForm

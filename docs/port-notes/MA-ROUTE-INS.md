@@ -1,6 +1,6 @@
 # Port note: MA-ROUTE-INS, insurance setup and fees through the OpenPMS API, switched off
 
-Design: [api-insurance-setup.md](../specs/api-insurance-setup.md), part of the [migration plan](../specs/api-migration.md); rows go through the [adapter](API-ROWS.md). A feature of the fork's own. Specification: OpenPMS-Dental-API `682c7be`.
+Design: [api-insurance-setup.md](../specs/api-insurance-setup.md), part of the [migration plan](../specs/api-migration.md); rows go through the [adapter](API-ROWS.md). A feature of the fork's own. Specification: OpenPMS-Dental-API `682c7be`; the client is at `720d4db`.
 **The program is unchanged:** `ApiArea.InsuranceSetup` is not in `ApiRouting.AreasInThisBuild`, so every save below still runs the program's own code. It is switched on together with [patients](MA-ROUTE-PAT.md).
 
 Routed, a save makes no direct write, signals nothing and writes no log line that the API writes; this computer reads its own lists again. A refusal is shown in the API's words and the window stays open; nothing unsaved is shown as saved.
@@ -47,7 +47,8 @@ The code is in `OpenPmsDentalBusiness/Api/InsuranceSetup` and, for the windows, 
 - **Reads that wrote** never fail because the API is away: the repair of a subscription, the clean-up of old verifications, the numbering of the filing codes and the automatic drop of a discount plan are logged and tried again at the next read.
 - **A clearinghouse's password** goes with a save only when it was changed, and is never in a log, a message or an answer. The window shows it as before: it reads the database.
 - **Questions of the program** go to the API as answers; one the API asks besides is shown in its words, and No saves nothing.
-- `InsuranceTables` describes 21 tables as the generator does from the specification; they belong in `tools/api-client/rows.txt`.
+- The 21 tables and the 6 operations first written by hand are generated since MA-ROUTE-ROWS-2 (`tools/api-client/rows.txt`, `operations.txt`). Compared column by column and operation by operation the tables were the same.
+  `InsuranceOperations.Tables` names them.
 
 ## Not routed, and why
 
@@ -102,7 +103,6 @@ recompute nothing: `Procedures.ComputeEstimates` and the claims' new references 
 9. `importInsPlanMember` can make a filing code (`MedicarePart`), which `createInsFilingCode` allows only with Setup: say in the specification that the import does not ask it.
 10. `runInsuranceMaintenanceCheck` has no check for negative clinic numbers in this area's tables (`TablesWithClinicNumNegative`).
 11. The area's feature (`InsuranceSetupArea` on `/insplans`) is this program's name for it; the specification has none yet.
-12. The generated client lacks `addSuperFamilyInsurance`, `copyCoverageToClone`, `markElectIDsMedicaid`, `getInsPlanMoveRun`, `getClaimFormWhole` and `getClearinghouseEdit` (written by hand in `InsuranceOperations`), and the area's row descriptions.
 
 ## Tests
 

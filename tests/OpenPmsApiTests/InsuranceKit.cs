@@ -25,7 +25,7 @@ namespace OpenPmsApi.Tests {
 
 		public InsuranceKit() {
 			Server=ApiTestKit.StartServer();
-			Rows=new FakeRowsApi(InsuranceTables.All.Where(x => x.Create!=null || x.Update!=null || x.Delete!=null).ToArray());
+			Rows=new FakeRowsApi(InsuranceOperations.Tables.Where(x => x.Create!=null || x.Update!=null || x.Delete!=null).ToArray());
 			Lists=new FakeSetupListsApi();
 			Server.Rows=Rows;
 			Server.SetupLists=Lists;
@@ -81,13 +81,13 @@ namespace OpenPmsApi.Tests {
 
 		///<summary>Adds a stored row and returns it as the program reads it.</summary>
 		public T Add<T>(T row) where T:TableBase {
-			ApiRowTable apiRowTable=InsuranceTables.Get(typeof(T));
+			ApiRowTable apiRowTable=ApiRowTables.Get<T>();
 			long key=Rows.Add(apiRowTable,ToJson(row));
 			return Filled((T)ApiRowValues.FromJson(apiRowTable,Rows.Get(apiRowTable,key)!,"test"));
 		}
 
 		public JsonObject? Get<T>(long key) where T:TableBase {
-			return Rows.Get(InsuranceTables.Get(typeof(T)),key);
+			return Rows.Get(ApiRowTables.Get<T>(),key);
 		}
 
 		///<summary>A row as the database gives one: no text is null.</summary>
@@ -99,7 +99,7 @@ namespace OpenPmsApi.Tests {
 		}
 
 		public static JsonObject ToJson<T>(T row) where T:TableBase {
-			return ApiRowValues.ToJson(InsuranceTables.Get(typeof(T)),Filled(row));
+			return ApiRowValues.ToJson(ApiRowTables.Get<T>(),Filled(row));
 		}
 
 		///<summary>409 question, as the service asks it.</summary>

@@ -141,10 +141,10 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 				if(jsonObjectStored!=null && SetupListsApi.GetLong(jsonObjectStored["InsSub"]?["PlanNum"])!=request.SubOld.PlanNum) {
 					throw MakeChanged("InsSub.PlanNum");
 				}
-				AddRow(jsonObjectBody,"InsSub",InsuranceTables.InsSub,insSub,request.SubOld,jsonObjectStored,SUBSCRIPTION);
+				AddRow(jsonObjectBody,"InsSub",ApiRowTables.Get<InsSub>(),insSub,request.SubOld,jsonObjectStored,SUBSCRIPTION);
 			}
 			if(request.PatPlan!=null) {
-				AddRow(jsonObjectBody,"PatPlan",InsuranceTables.PatPlan,request.PatPlan,request.PatPlanOld!,jsonObjectStored,COVERAGE);
+				AddRow(jsonObjectBody,"PatPlan",ApiRowTables.Get<PatPlan>(),request.PatPlan,request.PatPlanOld!,jsonObjectStored,COVERAGE);
 			}
 			if(request.DateBenefitsVerified!=null) {
 				jsonObjectBody[nameof(SaveInsPlanEditRequest.DateBenefitsVerified)]=InsuranceCalls.ToDayJson(request.DateBenefitsVerified.Value);
@@ -160,7 +160,7 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 		}
 
 		private static void AddPlan(InsPlanEditRequest request,JsonObject? jsonObjectStored,JsonObject jsonObjectBody) {
-			ApiRowTable apiRowTable=InsuranceTables.InsPlan;
+			ApiRowTable apiRowTable=ApiRowTables.Get<InsPlan>();
 			if(jsonObjectStored!=null) {
 				InsPlan insPlanStored=InsuranceCalls.FromJson<InsPlan>(jsonObjectStored["Plan"],ApiOperations.GetInsPlanEdit);
 				if(PatientCalls.GetChanged(apiRowTable,insPlanStored,request.PlanOriginal).Count>0) {
@@ -225,7 +225,7 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 		///<summary>Benefits as the API takes and answers them: whether each is the patient's own instead of whose it is, and none of an amount or percentage as null.
 		///</summary>
 		public static JsonArray ToJson(IEnumerable<Benefit> enumerableBenefits) {
-			ApiRowTable apiRowTable=InsuranceTables.Benefit;
+			ApiRowTable apiRowTable=ApiRowTables.Get<Benefit>();
 			List<ApiRowField> listFields=apiRowTable.Fields.Where(x => _arrayBenefitColumns.Contains(x.Column.Name)).ToList();
 			return SetupListsApi.Rows(enumerableBenefits,x => {
 				JsonObject jsonObject=new JsonObject { [nameof(Benefit.BenefitNum)]=SetupListsApi.Key(x.BenefitNum),[nameof(InsPlanEditBenefit.IsPatientOwn)]=x.PatPlanNum!=0 };

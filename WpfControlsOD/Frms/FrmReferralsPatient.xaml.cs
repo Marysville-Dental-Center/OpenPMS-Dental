@@ -453,6 +453,11 @@ namespace OpenPmsDental {
 			DocumentDesk.Find()?.WriteLetter(refAttach);
 		}
 
+		///<summary>The procedure whose referrals alone the list shows, 0 when it shows all of the patient's.</summary>
+		private long GetProcNumShown() {
+			return checkShowAll.Checked==true ? 0 : ProcNum;
+		}
+
 		private void butUp_Click(object sender,EventArgs e) {
 			if(!Security.IsAuthorized(EnumPermType.RefAttachAdd)) {
 				return;
@@ -467,7 +472,7 @@ namespace OpenPmsDental {
 			}
 			RefAttach refAttachSource=((RefAttach)gridMain.ListGridRows[selectedIndex].Tag);
 			RefAttach refAttachDest=((RefAttach)gridMain.ListGridRows[selectedIndex-1].Tag);
-			if(!SetupListsL.TrySave(() => RefAttaches.SwapOrder(refAttachSource,refAttachDest))) {
+			if(!SetupListsL.TrySave(() => RefAttaches.SwapOrder(refAttachSource,refAttachDest,GetProcNumShown()))) {
 				return;
 			}
 			if(!gridMain.SwapRows(selectedIndex,selectedIndex-1)) {
@@ -491,7 +496,7 @@ namespace OpenPmsDental {
 			}
 			RefAttach refAttachSource=((RefAttach)gridMain.ListGridRows[selectedIndex].Tag);
 			RefAttach refAttachDest=((RefAttach)gridMain.ListGridRows[selectedIndex+1].Tag);
-			if(!SetupListsL.TrySave(() => RefAttaches.SwapOrder(refAttachSource,refAttachDest))) {
+			if(!SetupListsL.TrySave(() => RefAttaches.SwapOrder(refAttachSource,refAttachDest,GetProcNumShown()))) {
 				return;
 			}
 			if(!gridMain.SwapRows(selectedIndex,selectedIndex+1)) {

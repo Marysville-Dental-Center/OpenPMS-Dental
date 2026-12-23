@@ -36,7 +36,7 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 			}).ToArray());
 			SetupListSave<JsonObject> setupListSave=new SetupListSave<JsonObject>(apptView,body.ToJsonString(),"appointment view",ApiOperations.SaveApptView,x => body);
 			if(apptViewOld!=null) {
-				setupListSave.OperationRead=AppointmentOperations.GetApptViewWhole;
+				setupListSave.OperationRead=ApiOperations.GetApptViewWhole;
 				setupListSave.PathValues=AppointmentCalls.Path("ApptViewNum",apptViewOld.ApptViewNum);
 				setupListSave.IsPathOfReadOnly=true;
 				setupListSave.FuncIsAsLoaded=x => IsAsLoaded(apptViewOld,listOld,x);
@@ -46,7 +46,7 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 		}
 
 		private static bool IsAsLoaded(ApptView apptViewOld,List<ApptViewItem> listItemsOld,JsonObject jsonObjectStored) {
-			string operationId=AppointmentOperations.GetApptViewWhole.OperationId;
+			string operationId=ApiOperations.GetApptViewWhole.OperationId;
 			if(TableView.Fields.Any(x => x.Column.Uses.HasFlag(ApiRowUse.Update) && x.Column.Name!=nameof(ApptView.ItemOrder)
 				&& !ApiRowValues.AreEqual(x,ApiRowValues.FromField(x,apptViewOld),ApiRowValues.FromAnswer(x,jsonObjectStored,operationId))))
 			{
@@ -82,7 +82,7 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 		}
 
 		public static void DeleteView(long apptViewNum) {
-			SetupListCalls.Delete(AppointmentOperations.GetApptViewWhole,ApiOperations.DeleteApptView,"ApptViewNum",apptViewNum);
+			SetupListCalls.Delete(ApiOperations.GetApptViewWhole,ApiOperations.DeleteApptView,"ApptViewNum",apptViewNum);
 		}
 
 		///<summary>A copy of the view with all of its rows, after it in its clinic's list, and its line in the Audit Trail.</summary>
@@ -117,7 +117,7 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 		#region Lists saved whole
 		///<summary>All operatories, in their order; new ones get their numbers. None may be left out: one no longer used is hidden.</summary>
 		public static void SaveOperatories(List<Operatory> listNew,List<Operatory> listOld) {
-			new ApiRowAdapter<Operatory>(AppointmentTables.Operatory,SetupListCalls.GetSession).Sync(listNew,listOld,null,null);
+			new ApiRowAdapter<Operatory>(ApiRowTables.Get<Operatory>(),SetupListCalls.GetSession).Sync(listNew,listOld,null,null);
 		}
 
 		///<summary>All appointment types with the window's two preferences. hashSetRecolored: the types whose appointments from today on take the new color, as the user
@@ -130,7 +130,7 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 				x => listRecolored.Contains(x) ? new JsonObject { ["UpdateFutureAppointmentColor"]=true } : null);
 		}
 
-		public static ApiRowAdapter<AppointmentRule> Rules => new ApiRowAdapter<AppointmentRule>(AppointmentTables.AppointmentRule,SetupListCalls.GetSession);
+		public static ApiRowAdapter<AppointmentRule> Rules => new ApiRowAdapter<AppointmentRule>(ApiRowTables.Get<AppointmentRule>(),SetupListCalls.GetSession);
 		#endregion Lists saved whole
 	}
 }

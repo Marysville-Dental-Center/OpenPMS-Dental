@@ -645,7 +645,7 @@ S served, N specified but not served, X missing. "Change" says what the specific
 | `setPatientTextingOk` | X, optional | or `updatePatient` with `TxtMsgOk`; needs `PatientEdit` |
 | `getOrthoChartLock`, `setOrthoChartLock` | X | 3.2. A read that writes nothing; set `{Holder: Me, Free, SameUserTakeover, LocalSwitch}`; must answer in a few milliseconds |
 | `replacePatientRaces` | X | |
-| `moveRefAttach` `{Direction}` | X | swaps two rows in one call |
+| `moveRefAttach` `{Direction, ProcNum}` | X | swaps two rows in one call |
 | `combineEmployers`, `findOrCreateEmployer` `{EmpName}` | X | used by insurance (M-F) too |
 | `setReactivationStatus` | X | 4.9 |
 | `restrictFamilySchedules` `{Guarantors}` | X | A/R Manager; answers the patients restricted |
@@ -724,7 +724,7 @@ Built as below, with these differences ([port note](../port-notes/MA-ROUTE-PAT.m
 
 ### 7.1 Imports, maintenance and masked numbers (MA-ROUTE-ROWS, 2026-12-23)
 
-Built against `682c7be`, in `Api/Patients/PatientImports.cs`, switched off with the area.
+Built against `682c7be`, in `Api/Patients/PatientImports.cs`, switched off with the area; the image folder, the family's note and the order of referrals against `720d4db`, in `PatientSaves.cs` and `ReferralSaves.cs`.
 
 - **A filled form** (`importPatientForm`). The import window sends one save for the patient, the patient fields, the referral source, the address of the family and the emergency contact, after the insurance and the pending insurance and before the
   vital signs and the medical history. The patient is read just before: a field someone else changed since the window opened is refused with its name, one that is stored already is not sent. A medical history sheet sends its emergency contact alone,
@@ -733,6 +733,9 @@ Built against `682c7be`, in `Api/Patients/PatientImports.cs`, switched off with 
 - **An eForm's auto import** sends `EFormAuto` with the referral source it found; a taken e-mail address is left out by the API (`IsEmailLeftOut`) and listed as before. A refusal is listed with what was not imported, since the form is saved by then.
 - **Database Maintenance** (`runPatientsMaintenanceCheck`): the fix of each check that writes patients. A check, and a breakdown that only reads, stay the program's. A check the API cannot run answers with a line that says so, as the claims' checks do.
 - **Masked numbers** (`logPatientFieldView`): the line is written before the number is shown, on both paths, so nothing is seen without it.
+- **The image folder** (`ensurePatientImageFolder`, `720d4db`): the first use of a chart without one asks the API for its name, before a folder is made on the disk, since another computer may have named it. The name is one folder's, or it is refused.
+  While the API is away such a chart's images cannot be used. A window that holds an older copy of the patient does not count the name as its own change.
+- **The family's financial note** goes with the `ETag` of the note read; the program reads again when another part of the note was changed in between. **Up and Down** in the list of one procedure's referrals send its `ProcNum`.
 - **HL7 stays direct** although `importHl7Patient` is there ([port note](../port-notes/MA-ROUTE-PAT.md), "Not routed"), and the 834 import goes with insurance setup (`importInsPlanMember`).
 
 ## 8. Ties to other areas

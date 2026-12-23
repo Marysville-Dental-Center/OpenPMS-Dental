@@ -1,6 +1,6 @@
 # Port note: MA-ROUTE-APPT, appointments and schedules through the OpenPMS API, switched off
 
-Design: [api-appointments.md](../specs/api-appointments.md) (7.1 says how it was built), part of the [migration plan](../specs/api-migration.md); rows go through the [adapter](API-ROWS.md). A feature of the fork's own. Specification: OpenPMS-Dental-API `682c7be`.
+Design: [api-appointments.md](../specs/api-appointments.md) (7.1 says how it was built), part of the [migration plan](../specs/api-migration.md); rows go through the [adapter](API-ROWS.md). A feature of the fork's own. Specification: OpenPMS-Dental-API `682c7be`; the client is at `720d4db`.
 **The program is unchanged:** `ApiArea.Appointments` is not in `ApiRouting.AreasInThisBuild`, so every save below still runs the program's own code. It is switched on together with procedures and treatment plans, and only when no `AppointmentCalls.KeepDirect` is left:
 the API says so itself, by listing `AppointmentsArea` once its second round (lab cases inside Edit Appointment, the maintenance checks, HL7, the operatory tools) is served.
 
@@ -51,7 +51,8 @@ Routed, a save makes no direct write of these tables, signals nothing and writes
 - **A move waits as before**: one read and one save, and the module shows what is stored. Only the view a user opened is stored behind the module.
 - **Claims, dictation and recorded visits** go by the appointment's times and by the `Appointment` signal, which the API writes; the status answer puts the seat time into the program's own row at once.
 - **Found by the tests and fixed**: a question of the API whose code has capitals (`ScheduleReplace`) was read as a plain refusal (`ApiTransport.CleanQuestionCode`).
-- `AppointmentTables` describes 7 tables as the generator does from the specification; they belong in `tools/api-client/rows.txt`, and the 5 reads of `AppointmentOperations` in `operations.txt`.
+- The 7 tables first described by hand, and the 5 whole reads, are generated since MA-ROUTE-ROWS-2 (`tools/api-client/rows.txt`, `operations.txt`). Compared column by column they were the same; the generated ones also have the plain creates, updates
+  and deletes of `appointment`, `schedule`, `labcase`, `labcaseproduct` and `labturnaround`, and the create and update of one `operatory`, which the area leaves to its own saves.
 
 ## Not routed, and why
 
@@ -106,7 +107,6 @@ What the program does beside the API's part, always after it:
 10. `getAppointment` needs the Appointments module's permission: Edit Appointment opened from the Chart by a user without it cannot be saved.
 11. `copyApptView` enters its line at once; there is no way to take a cancelled copy back without a second line.
 12. `replaceOperatorys` does not take the two Web Sched links of an operatory.
-13. The generated client lacks `getScheduleDay`, `getScheduleBlock`, `getApptViewWhole`, `getLabCaseWhole`, `getLaboratoryWhole`, and the rows of `appointment`, `schedule`, `operatory`, `labcase`, `labcaseproduct`, `labturnaround` and `appointmentrule`.
 
 ## Tests
 

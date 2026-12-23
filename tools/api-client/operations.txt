@@ -928,3 +928,10 @@ settleLegacyClaimSend
 beginLegacyRequest
 finishLegacyRequest
 importLegacyReport
+# Insurance setup: what the program read and called by hand until now (docs/port-notes/MA-ROUTE-INS.md).
+addSuperFamilyInsurance
+copyCoverageToClone
+markElectIDsMedicaid
+getInsPlanMoveRun
+getClaimFormWhole
+getClearinghouseEdit

@@ -66,7 +66,7 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 
 		#region Requests
 		public static ApiRowAdapter<T> Rows<T>() where T:TableBase {
-			return new ApiRowAdapter<T>(InsuranceTables.Get(typeof(T)),SetupListCalls.GetSession);
+			return new ApiRowAdapter<T>(ApiRowTables.Get<T>(),SetupListCalls.GetSession);
 		}
 
 		///<summary>A generated request as JSON, without its members left null; a request that is JSON already is itself.</summary>
@@ -133,13 +133,13 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 
 		///<summary>The ETag of a row, for an operation of it that is no plain save.</summary>
 		public static string ReadETag<T>(long key) where T:TableBase {
-			ApiRowTable apiRowTable=InsuranceTables.Get(typeof(T));
+			ApiRowTable apiRowTable=ApiRowTables.Get<T>();
 			return PatientsArea.PatientCalls.Read(apiRowTable.Get!,SetupListCalls.Path(apiRowTable.Key,key)).ETag;
 		}
 
 		///<summary>Deletes a row the program knows only by its key. Nothing is done for one that is gone already.</summary>
 		public static void Delete<T>(long key) where T:TableBase {
-			ApiRowTable apiRowTable=InsuranceTables.Get(typeof(T));
+			ApiRowTable apiRowTable=ApiRowTables.Get<T>();
 			string eTag;
 			try {
 				eTag=ReadETag<T>(key);
@@ -167,7 +167,7 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 
 		///<summary>A row of an answer.</summary>
 		public static T FromJson<T>(JsonNode? jsonNode,ApiOperation apiOperation) where T:TableBase {
-			return jsonNode is JsonObject jsonObject ? (T)ApiRowValues.FromJson(InsuranceTables.Get(typeof(T)),jsonObject,apiOperation.OperationId)
+			return jsonNode is JsonObject jsonObject ? (T)ApiRowValues.FromJson(ApiRowTables.Get<T>(),jsonObject,apiOperation.OperationId)
 				: throw ApiRowValues.MakeInvalidAnswer(apiOperation.OperationId,typeof(T).Name);
 		}
 		#endregion Values

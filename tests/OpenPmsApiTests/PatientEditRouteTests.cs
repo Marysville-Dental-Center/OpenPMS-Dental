@@ -373,6 +373,9 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("{\"Direction\":\"Up\"}",_kit.GetBody().ToJsonString());
 			Assert.AreEqual((1,2),(refAttach.ItemOrder,refAttachOther.ItemOrder));
 			_kit.AssertRequests("POST /refattaches/"+refAttachNum+"/Move");
+			Assert.IsTrue(RefAttaches.SwapOrder(refAttach,refAttachOther,procNumShown:41));//the list of one procedure's referrals
+			Assert.AreEqual("{\"Direction\":\"Down\",\"ProcNum\":41}",_kit.GetBody().ToJsonString());
+			_kit.TakeRequests();
 			RefAttaches.Delete(refAttach);
 			_kit.AssertRequests("GET /refattaches/"+refAttachNum,"DELETE /refattaches/"+refAttachNum);
 			RefAttaches.MakeAddLogEntry(10,"Referred From ");//the API's line

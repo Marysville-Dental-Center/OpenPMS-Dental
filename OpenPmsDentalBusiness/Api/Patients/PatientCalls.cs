@@ -15,7 +15,7 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 	///<summary>The patients area's calls, in the signed-in user's session, the one ApiRows uses. Each throws ApiException.</summary>
 	public static class PatientCalls {
 		///<summary>A change made between the read and the save is looked at again this many times.</summary>
-		private const int READS_MAX=3;
+		public const int READS_MAX=3;
 		///<summary>The tools for all patients answer when they are done.</summary>
 		public static readonly TimeSpan TimeoutMany=TimeSpan.FromMinutes(30);
 		private static readonly Regex _regexMaskedSsn=new Regex(@"^x+.{0,4}$",RegexOptions.CultureInvariant);
@@ -105,7 +105,7 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 		///<summary>The columns of a row that a save would write and that differ from the row as it was loaded. A column the update does not take is refused: the
 		///program's own update would have written it, so it must not be dropped in silence.</summary>
 		public static List<ApiRowField> GetChanged(ApiRowTable apiRowTable,TableBase rowNew,TableBase rowOld) {
-			List<ApiRowField> listChanged=apiRowTable.Fields.Where(x => x.Column.Name!=apiRowTable.Key && !x.IsStamp && !x.IsExcludedFromUpdate
+			List<ApiRowField> listChanged=apiRowTable.Fields.Where(x => x.Column.Name!=apiRowTable.Key && !x.IsStamp && !x.IsExcludedFromUpdate && !IsNamedMeanwhile(x,rowOld)
 				&& !ApiRowValues.AreEqual(x,ApiRowValues.FromField(x,rowNew),ApiRowValues.FromField(x,rowOld))).ToList();
 			List<string> listNotTaken=listChanged.Where(x => !x.Column.Uses.HasFlag(ApiRowUse.Update)).Select(x => x.Column.Name)
 				.Concat(apiRowTable.FieldsNotServed.Where(x => !Equals(ToComparable(x.GetValue(rowNew)),ToComparable(x.GetValue(rowOld)))).Select(x => x.Column.Name)).ToList();
@@ -113,6 +113,12 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 				throw new InvalidOperationException(apiRowTable.TypeRow.Name+": the OpenPMS API's update does not take the changed "+string.Join(", ",listNotTaken)+".");
 			}
 			return listChanged;
+		}
+
+		///<summary>The first use of a chart's image folder names it (PatientSaves.EnsureImageFolder) and puts the name into the window's own patient, whose copy from
+		///before has none: that is no change of the window's.</summary>
+		private static bool IsNamedMeanwhile(ApiRowField apiRowField,TableBase rowOld) {
+			return apiRowField.Column.Name==nameof(Patient.ImageFolder) && rowOld is Patient patientOld && string.IsNullOrEmpty(patientOld.ImageFolder);
 		}
 
 		private static object ToComparable(object? value) {

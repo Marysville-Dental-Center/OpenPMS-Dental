@@ -93,11 +93,11 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 		///<summary>The appointment's ETag. Throws ApiPreconditionFailedException when one of the columns is no longer what the program loaded, nor what it is to
 		///be: someone else changed it, and nothing is sent.</summary>
 		internal static string ReadETag(Appointment appointmentLoaded,IEnumerable<string> enumerableColumns,ApiOperation apiOperationSave,Appointment? appointmentWanted=null) {
-			ApiResponse<JsonObject> apiResponse=AppointmentCalls.Read(AppointmentTables.Appointment.Get!,AppointmentCalls.Path("AptNum",appointmentLoaded.AptNum));
+			ApiResponse<JsonObject> apiResponse=AppointmentCalls.Read(ApiRowTables.Get<Appointment>().Get!,AppointmentCalls.Path("AptNum",appointmentLoaded.AptNum));
 			HashSet<string> hashSetColumns=new HashSet<string>(enumerableColumns,StringComparer.Ordinal);
 			List<string> listElsewhere=new List<string>();
-			foreach(ApiRowField apiRowField in AppointmentTables.Appointment.Fields.Where(x => hashSetColumns.Contains(x.Column.Name))) {
-				object? valueStored=ApiRowValues.FromAnswer(apiRowField,apiResponse.Value!,AppointmentTables.Appointment.Get!.OperationId);
+			foreach(ApiRowField apiRowField in ApiRowTables.Get<Appointment>().Fields.Where(x => hashSetColumns.Contains(x.Column.Name))) {
+				object? valueStored=ApiRowValues.FromAnswer(apiRowField,apiResponse.Value!,ApiRowTables.Get<Appointment>().Get!.OperationId);
 				if(ApiRowValues.AreEqual(apiRowField,valueStored,ApiRowValues.FromField(apiRowField,appointmentLoaded))
 					|| (appointmentWanted!=null && ApiRowValues.AreEqual(apiRowField,valueStored,ApiRowValues.FromField(apiRowField,appointmentWanted))))
 				{
@@ -349,7 +349,7 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 
 		///<summary>Puts the stored row into the appointment's columns.</summary>
 		internal static void TakeStored(Appointment appointment,JsonObject jsonObject,string operationId) {
-			CopyInto(appointment,(Appointment)ApiRowValues.FromJson(AppointmentTables.Appointment,jsonObject,operationId));
+			CopyInto(appointment,(Appointment)ApiRowValues.FromJson(ApiRowTables.Get<Appointment>(),jsonObject,operationId));
 		}
 
 		///<summary>Gives the appointment the columns of another: a window's own object put back as it was, or as it is stored.</summary>
