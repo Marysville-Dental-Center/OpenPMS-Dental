@@ -19,12 +19,9 @@ closes itself in Load, under .NET 10. The number is kept in the list, struck.
 - `Fees.DeleteFeesOnOrAfter` has no caller any more. It stays until the list of direct writes (`tests/ProjectFileTests/DirectWriters.tsv`) is next made shorter.
 - The API logs a fee that a copy left as it was; the program does not any more. It is number 10 of the differences to close in [MA-ROUTE-INS](MA-ROUTE-INS.md#to-close).
 
-## Proposed release notes
+## Release notes
 
-- **Fee Tools, Copy:** a copy that is cancelled or fails no longer leaves the fee schedule without fees. The fees that are the same keep their place and are not in the Audit Trail.
-- **Fee Tools, Global Updates:** a procedure completed while the tool runs keeps its fee and its estimate.
-- **Appointments** show the right insurance plans at once after insurance comes from a sheet, a pending insurance, an 834 file or a clone's sync, and after Move Subscribers and plans dropped by Trojan.
-- **Trojan:** a plan whose drop was interrupted is dropped at the next try.
+In [the next version's release notes](../release-notes/next.md), "Insurance and fees: copies, global updates and appointments".
 
 ## Tests
 

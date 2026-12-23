@@ -288,6 +288,15 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 - A deleted clearinghouse is no longer kept as the one for eligibility checks.
 - When a patient gets insurance, the discount plan's discounts are taken off the treatment plan.
 
+### Insurance and fees: copies, global updates and appointments
+
+([port note](../port-notes/BUGS-INSURANCE-2.md))
+
+- **Fee Tools, Copy:** a copy that is cancelled or fails no longer leaves the fee schedule without fees. The fees that are the same keep their place and are not in the Audit Trail.
+- **Fee Tools, Global Updates:** a procedure completed while the tool runs keeps its fee and its estimate.
+- **Appointments** show the right insurance plans at once after insurance comes from a sheet, a pending insurance, an 834 file or a clone's sync, and after Move Subscribers and plans dropped by Trojan.
+- **Trojan:** a plan whose drop was interrupted is dropped at the next try.
+
 ### Signing in, users and security
 
 ([port note](../port-notes/BUGS-ACCESS.md))
