@@ -19,13 +19,13 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 		#region 834
 		///<summary>A member of an 834 file who is a patient already: the columns the file changes, logged as the import's. Nothing is sent when none does.</summary>
 		public static void SavePatient(Patient patient,Patient patientOld) {
-			PatientCalls.SaveChanged(PatientTables.Patient,patient,PatientCalls.GetChanged(PatientTables.Patient,patient,patientOld),patientOld,"patient",
+			PatientCalls.SaveChanged(ApiRowTables.Get<Patient>(),patient,PatientCalls.GetChanged(ApiRowTables.Get<Patient>(),patient,patientOld),patientOld,"patient",
 				new JsonObject { ["SameForFamily"]=new JsonArray(),["Source"]=SOURCE_834,["WhenEmailTaken"]=LEAVE_OUT });
 		}
 
 		///<summary>A member of an 834 file who is new: a patient who heads a family of their own. The answer is put into the patient.</summary>
 		public static void CreatePatient(Patient patient) {
-			ApiRowTable apiRowTable=PatientTables.Patient;
+			ApiRowTable apiRowTable=ApiRowTables.Get<Patient>();
 			Patient patientEmpty=new Patient();
 			JsonObject jsonObjectBody=PatientCalls.ToBody(apiRowTable,patient,apiRowTable.Fields.Where(x => x.Column.Uses.HasFlag(ApiRowUse.Create)
 				&& !ApiRowValues.AreEqual(x,ApiRowValues.FromField(x,patient),ApiRowValues.FromField(x,patientEmpty))));
