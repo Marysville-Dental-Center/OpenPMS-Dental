@@ -98,7 +98,8 @@ namespace M2CANTests {
 			string code=TestPaths.ReadRepoFile("OpenPmsDental","Forms","FormProcCodesOther.cs");
 			//The list holds every code system, in the enum's order.
 			StringAssert.Contains(code,"foreach(EnumOtherCodeSystem codeSystem in Enum.GetValues(typeof(EnumOtherCodeSystem)))");
-			StringAssert.Contains(code,"DataValid.SetInvalid(InvalidType.Defs,InvalidType.ProcCodes);");
+			//DataValid.SetInvalid, unless the OpenPMS API signals it (MA-ROUTE-PROC).
+			StringAssert.Contains(code,"ProceduresQuestionL.SetInvalid(InvalidType.Defs,InvalidType.ProcCodes);");
 			Assert.IsFalse(code.Contains("http") || code.Contains("WebClient"),"Codes come from a file the office supplies, never a download.");
 		}
 

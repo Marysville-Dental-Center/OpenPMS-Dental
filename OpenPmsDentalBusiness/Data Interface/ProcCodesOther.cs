@@ -93,6 +93,8 @@ namespace OpenPmsDentalBusiness {
 		public int CountRefused;
 		public bool IsCategoryCreated;
 		public long DefNumCategory;
+		///<summary>Codes the OpenPMS API did not take, each with its reason (MA-ROUTE-PROC); empty when the program writes them itself.</summary>
+		public List<string> ListRefused=new List<string>();
 	}
 
 	///<summary>Other Procedure Codes (Procedure Code Tools, Canada). Open Dental downloads these code lists from its own servers; this program reads a
@@ -595,6 +597,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<OtherCodeImportResult>(MethodBase.GetCurrentMethod(),otherCodeImportPlan);
 			}
+			if(Api.Procs.ProceduresArea.IsRouted()) {
+				return ApplyRouted(otherCodeImportPlan);
+			}
 			OtherCodeImportResult otherCodeImportResult=new OtherCodeImportResult();
 			otherCodeImportResult.CountSkipped=otherCodeImportPlan.CountSkipped;
 			otherCodeImportResult.CountNotFound=otherCodeImportPlan.CountNotFound;
@@ -641,6 +646,20 @@ namespace OpenPmsDentalBusiness {
 			}
 			SecurityLogs.MakeLogEntry(EnumPermType.ProcCodeEdit,0,GetLogText(otherCodeImportPlan,otherCodeImportResult));
 			return otherCodeImportResult;
+		}
+
+		///<summary>MA-ROUTE-PROC (docs/specs/api-procedures.md, 3.11): Apply through the OpenPMS API, which writes the log. A code it does not take counts as refused.</summary>
+		private static OtherCodeImportResult ApplyRouted(OtherCodeImportPlan otherCodeImportPlan) {
+			Api.Procs.ProcedureCodeImportDone procedureCodeImportDone=Api.Procs.ProcedureCodesApi.ApplyImport(otherCodeImportPlan);
+			return new OtherCodeImportResult {
+				CountAdded=procedureCodeImportDone.Result.CountAdded,
+				CountUpdated=procedureCodeImportDone.Result.CountUpdated,
+				CountSkipped=procedureCodeImportDone.Result.CountSkipped,
+				CountNotFound=otherCodeImportPlan.CountNotFound,
+				CountRefused=otherCodeImportPlan.ListErrors.Count+procedureCodeImportDone.ListRefused.Count,
+				IsCategoryCreated=procedureCodeImportDone.Result.CategoriesCreated.Contains(otherCodeImportPlan.CategoryName),
+				ListRefused=procedureCodeImportDone.ListRefused,
+			};
 		}
 
 		///<summary>One log entry per changed code: each changed field, old and new value.</summary>

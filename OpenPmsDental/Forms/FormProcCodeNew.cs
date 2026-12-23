@@ -5,6 +5,7 @@ using System.ComponentModel;
 using System.Globalization;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Procs;
 using System.Collections.Generic;
 
 namespace OpenPmsDental{
@@ -346,9 +347,13 @@ namespace OpenPmsDental{
 			procedureCode.TreatArea=(TreatmentArea)comboTreatArea.SelectedIndex;
 			//if(comboCategory.SelectedIndex!=-1)
 			procedureCode.ProcCat=_listDefsProcCodeCat[comboCategory.SelectedIndex].DefNum;
-			ProcedureCodes.Insert(procedureCode);
+			if(!ProceduresQuestionL.TrySave(this,() => ProcedureCodes.Insert(procedureCode))) {
+				return false;
+			}
 			IsChanged=true;
-			SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Added Procedure Code: "+procedureCode.ProcCode);
+			if(!ProceduresArea.IsOn()) {//MA-ROUTE-PROC: else the API wrote it
+				SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Added Procedure Code: "+procedureCode.ProcCode);
+			}
 			return true;
 		}
 

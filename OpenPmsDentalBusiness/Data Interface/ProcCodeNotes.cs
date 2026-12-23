@@ -81,7 +81,20 @@ namespace OpenPmsDentalBusiness{
 				note.ProcCodeNoteNum=Meth.GetLong(MethodBase.GetCurrentMethod(),note);
 				return note.ProcCodeNoteNum;
 			}
+			if(Api.Procs.ProceduresArea.IsRouted()) {
+				return Api.Procs.ProcedureCodesApi.InsertNote(note);
+			}
 			return Crud.ProcCodeNoteCrud.Insert(note);
+		}
+
+		///<summary>noteOld: the row as the window loaded it.</summary>
+		public static void Update(ProcCodeNote note,ProcCodeNote noteOld) {
+			Meth.NoCheckMiddleTierRole();
+			if(Api.Procs.ProceduresArea.IsRouted()) {
+				Api.Procs.ProcedureCodesApi.UpdateNote(note,noteOld);
+				return;
+			}
+			Update(note);
 		}
 
 		///<summary></summary>
@@ -90,12 +103,17 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),note);
 				return;
 			}
+			Api.Procs.ProceduresArea.CheckDirect("ProcCodeNotes.Update without the row as it was loaded");
 			Crud.ProcCodeNoteCrud.Update(note);
 		}
 
 		public static void Delete(long procCodeNoteNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),procCodeNoteNum);
+				return;
+			}
+			if(Api.Procs.ProceduresArea.IsRouted()) {
+				Api.Procs.ProcedureCodesApi.DeleteNote(procCodeNoteNum);
 				return;
 			}
 			string command="DELETE FROM proccodenote WHERE ProcCodeNoteNum = "+POut.Long(procCodeNoteNum);

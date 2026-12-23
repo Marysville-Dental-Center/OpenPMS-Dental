@@ -6,6 +6,7 @@ using System.Linq;
 using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Procs;
 
 namespace OpenPmsDental{
 	/// <summary>
@@ -113,9 +114,14 @@ namespace OpenPmsDental{
 				return false;
 			}
 			Cursor=Cursors.WaitCursor;
-			ProcCodeImportResult procCodeImportResult=ProcCodeImports.Apply(procCodeImportPlan);
+			ProcCodeImportResult procCodeImportResult=null;
+			bool isApplied=ProceduresQuestionL.TrySave(this,() => { procCodeImportResult=ProcCodeImports.Apply(procCodeImportPlan); });
 			Cursor=Cursors.Default;
-			DataValid.SetInvalid(InvalidType.Defs,InvalidType.ProcCodes);
+			if(!isApplied) {
+				return false;
+			}
+			ProceduresQuestionL.SetInvalid(InvalidType.Defs,InvalidType.ProcCodes);
+			ProceduresQuestionL.ShowCodesRefused(procCodeImportResult.ListRefused);
 			MessageBox.Show(this,ProcCodeImports.GetLogText(codeSystem,procCodeImportResult));
 			return true;
 		}
@@ -149,14 +155,17 @@ namespace OpenPmsDental{
 			if(MessageBox.Show(this,msg,Lan.g(this,"Code Groups"),MessageBoxButtons.OKCancel)!=DialogResult.OK) {
 				return false;
 			}
-			CodeGroupResetResult codeGroupResetResult=CodeGroupResets.Reset(codeSystem,doKeepUnmatched:hasUnmatched);
+			CodeGroupResetResult codeGroupResetResult=null;
+			if(!ProceduresQuestionL.TrySave(this,() => { codeGroupResetResult=CodeGroupResets.Reset(codeSystem,doKeepUnmatched:hasUnmatched); })) {
+				return false;
+			}
 			if(!codeGroupResetResult.IsDone) {
 				//Benefits started using a group that matches no default after the summary was shown.
 				MsgBox.Show(this,"Code groups were changed by someone else. Nothing was reset. Please run the tool again.");
 				return false;
 			}
 			CodeGroups.RefreshCache();
-			DataValid.SetInvalid(InvalidType.CodeGroups);
+			ProceduresQuestionL.SetInvalid(InvalidType.CodeGroups);
 			MessageBox.Show(this,CodeGroupResets.GetLogText(codeGroupResetResult));
 			return true;
 		}
@@ -194,7 +203,7 @@ namespace OpenPmsDental{
 					MessageBox.Show(ex.Message);
 				}
 				Changed=true;
-				DataValid.SetInvalid(InvalidType.Defs, InvalidType.ProcCodes);
+				ProceduresQuestionL.SetInvalid(InvalidType.Defs, InvalidType.ProcCodes);
 				MessageBox.Show("Procedure codes inserted: "+rowsInserted);
 			}
 			#endregion
@@ -293,16 +302,21 @@ namespace OpenPmsDental{
 			//data, kept as reviewed SQL, and the OpenPMS API is the one writer of recall types and triggers (docs/port-notes/SP-RECALL.md).
 			#region T Codes
 			if(checkTcodes.Checked){//Even though this is first in the interface, we need to run it last, since other regions need the T codes above.
-				ProcedureCodes.TcodesClear();
-				Changed=true;
-				//yes, this really does refresh before moving on.
-				DataValid.SetInvalid(InvalidType.Defs, InvalidType.ProcCodes);
-				SecurityLogs.MakeLogEntry(EnumPermType.ProcCodeEdit,0,"T Codes deleted.");
+				if(ProceduresQuestionL.TrySave(this,ProcedureCodes.TcodesClear)) {
+					Changed=true;
+					//yes, this really does refresh before moving on.
+					ProceduresQuestionL.SetInvalid(InvalidType.Defs, InvalidType.ProcCodes);
+					if(!ProceduresArea.IsOn()) {//MA-ROUTE-PROC: else the API wrote it
+						SecurityLogs.MakeLogEntry(EnumPermType.ProcCodeEdit,0,"T Codes deleted.");
+					}
+				}
 			}
 			#endregion
 			if(Changed) {
 				MessageBox.Show(Lan.g(this,"Done."));
-				SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"New Customer Procedure codes tool was run.");
+				if(!ProceduresArea.IsOn() || !(checkCodeImport.Checked || checkCodeGroups.Checked || checkTcodes.Checked)) {//MA-ROUTE-PROC: these three operations write it
+					SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"New Customer Procedure codes tool was run.");
+				}
 			}
 		}
 

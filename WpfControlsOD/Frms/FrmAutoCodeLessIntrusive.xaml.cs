@@ -89,6 +89,10 @@ namespace OpenPmsDental {
 				frmMsgBoxCopyPaste.Show();//Use .Show() to make it easy for the user to keep this window open while they call in.
 				return;
 			}
+			if(OpenPmsDentalBusiness.Api.Procs.ProceduresArea.IsOn()) {//MA-ROUTE-PROC: the window answers the API's question; the save changes the code
+				IsDialogOK=true;
+				return;
+			}
 			//Don't change code if proc is linked to OrthoCase
 			if(OrthoProcLinks.IsProcLinked(ProcedureCur.ProcNum)) {
 				MsgBox.Show("This procedure is attached to an ortho case and its code cannot be changed.");

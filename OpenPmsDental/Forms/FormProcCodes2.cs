@@ -11,6 +11,7 @@ using System.Xml.Serialization;
 using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Procs;
 
 namespace OpenPmsDental {
 	///<summary></summary>
@@ -1192,17 +1193,19 @@ namespace OpenPmsDental {
 				rowsInserted=ImportProcCodes(importFilePath,null,"");
 			}
 			catch(ApplicationException ex) {
-				MessageBox.Show(ex.Message);
+				MessageBox.Show(ProcedureCalls.GetTextShown(ex));
 				FillGrid();
 				return;
 			}
 			MessageBox.Show(Lan.g(this,"Procedure codes inserted")+": "+rowsInserted);
-			DataValid.SetInvalid(InvalidType.Defs,InvalidType.ProcCodes);
+			ProceduresQuestionL.SetInvalid(InvalidType.Defs,InvalidType.ProcCodes);
 			ProcedureCodes.RefreshCache();
 			FillCats();
 			SynchAndFillListFees(false);//just in case there is a new fee?
 			FillGrid();
-			SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,Lan.g(this,"Imported Procedure Codes"));
+			if(!ProceduresArea.IsOn()) {//else the API wrote it
+				SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,Lan.g(this,"Imported Procedure Codes"));
+			}
 		}
 
 		///<summary>Can be called externally.  Surround with try catch.  Returns number of codes inserted. 
@@ -1262,6 +1265,17 @@ namespace OpenPmsDental {
 				msgBoxCopyPasteRefused.ShowDialog();
 			}
 			listProcedureCodes=ProcedureCodes.GetWithoutRepeats(listProcedureCodes);
+			if(ProceduresArea.IsOn()) {//MA-ROUTE-PROC: the API makes the categories, leaves out the codes that are there and writes the log
+				try {
+					ProceduresArea.IsRouted();
+					ProcedureCodeImportDone procedureCodeImportDone=ProcedureCodesApi.ApplyImport(listProcedureCodes);
+					ProceduresQuestionL.ShowCodesRefused(procedureCodeImportDone.ListRefused);
+					return procedureCodeImportDone.Result.CountAdded;
+				}
+				catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+					throw new ApplicationException(ProcedureCalls.GetPlainText(ex),ex);
+				}
+			}
 			for(int i=0;i<listProcedureCodes.Count;i++) {
 				if(ProcedureCodes.GetContainsKey(listProcedureCodes[i].ProcCode)) {
 					continue;//don't import duplicates.

@@ -343,6 +343,7 @@ namespace OpenPmsDentalBusiness {
 				codeGroup.CodeGroupNum=Meth.GetLong(MethodBase.GetCurrentMethod(),codeGroup);
 				return codeGroup.CodeGroupNum;
 			}
+			Api.Procs.ProceduresArea.CheckDirect("CodeGroups.Insert");
 			return Crud.CodeGroupCrud.Insert(codeGroup);
 		}
 
@@ -350,6 +351,9 @@ namespace OpenPmsDentalBusiness {
 		public static bool Sync(List<CodeGroup> listCodeGroups,List<CodeGroup> listCodeGroupsOld) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),listCodeGroups,listCodeGroupsOld);
+			}
+			if(Api.Procs.ProceduresArea.IsRouted()) {
+				return Api.Procs.ProcedureCodesApi.SyncCodeGroups(listCodeGroups,listCodeGroupsOld);
 			}
 			return Crud.CodeGroupCrud.Sync(listCodeGroups,listCodeGroupsOld);
 		}
@@ -360,6 +364,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),codeGroup);
 				return;
 			}
+			Api.Procs.ProceduresArea.CheckDirect("CodeGroups.Update");
 			Crud.CodeGroupCrud.Update(codeGroup);
 		}
 		#endregion Methods - Modify

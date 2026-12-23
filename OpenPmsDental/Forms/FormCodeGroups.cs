@@ -175,9 +175,24 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
-			if(CodeGroups.Sync(_listCodeGroups,_listCodeGroupsOld)) {
-				MakeLogEntries();
-				DataValid.SetInvalid(InvalidType.CodeGroups);
+			bool isChanged=false;
+			try {
+				isChanged=CodeGroups.Sync(_listCodeGroups,_listCodeGroupsOld);
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiInUseException ex) {//MA-ROUTE-PROC: benefits began to use a group deleted here since its window checked
+				MessageBox.Show(this,Lan.g(this,"A code group deleted here is used by benefits on")+" "+ex.Count+" "
+					+Lan.g(this,"insurance plan(s) and can not be deleted.")+"\r\n"+Lan.g(this,"Close this window, open it again, and hide the group instead."));
+				return;
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				ProceduresQuestionL.ShowRefusal(this,ex);
+				return;
+			}
+			if(isChanged) {
+				if(!OpenPmsDentalBusiness.Api.Procs.ProceduresArea.IsOn()) {//else the API wrote them
+					MakeLogEntries();
+				}
+				ProceduresQuestionL.SetInvalid(InvalidType.CodeGroups);
 			}
 			DialogResult=DialogResult.OK;
 		}

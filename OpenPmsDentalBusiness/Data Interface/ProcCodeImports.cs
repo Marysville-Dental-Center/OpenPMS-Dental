@@ -91,6 +91,8 @@ namespace OpenPmsDentalBusiness {
 		public int CountDescriptionsUpdated;
 		public int CountAbbrsFilled;
 		public int CountMovedToObsolete;
+		///<summary>Codes the OpenPMS API did not take, each with its reason (MA-ROUTE-PROC); empty when the program writes them itself.</summary>
+		public List<string> ListRefused=new List<string>();
 	}
 
 	///<summary>Procedure Code Tools: the D Codes option (CDT, Open Dental 25.3 adds the 2026 set) and the CDA Codes option (Canada: the 2025 set
@@ -643,6 +645,12 @@ namespace OpenPmsDentalBusiness {
 		public static ProcCodeImportResult Apply(ProcCodeImportPlan procCodeImportPlan) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<ProcCodeImportResult>(MethodBase.GetCurrentMethod(),procCodeImportPlan);
+			}
+			if(Api.Procs.ProceduresArea.IsRouted()) {
+				Api.Procs.ProcedureCodeImportDone procedureCodeImportDone=Api.Procs.ProcedureCodesApi.ApplyImport(procCodeImportPlan);
+				return new ProcCodeImportResult { CountAdded=procedureCodeImportDone.Result.CountAdded,
+					CountDescriptionsUpdated=procedureCodeImportDone.Result.CountDescriptionsUpdated,CountAbbrsFilled=procedureCodeImportDone.Result.CountAbbrsFilled,
+					CountMovedToObsolete=procedureCodeImportDone.Result.CountMovedToObsolete,ListRefused=procedureCodeImportDone.ListRefused };
 			}
 			ProcCodeImportResult procCodeImportResult=new ProcCodeImportResult();
 			string source=procCodeImportPlan.CodeSystem==EnumDentalCodeSystem.CDA ? "CDA" : "CDT";

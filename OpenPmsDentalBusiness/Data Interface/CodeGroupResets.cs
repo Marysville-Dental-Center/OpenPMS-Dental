@@ -198,6 +198,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<CodeGroupResetResult>(MethodBase.GetCurrentMethod(),codeSystem,doKeepUnmatched);
 			}
+			if(Api.Procs.ProceduresArea.IsRouted()) {
+				return Api.Procs.ProcedureCodesApi.ResetCodeGroups(codeSystem,doKeepUnmatched);
+			}
 			CodeGroupResetPlan codeGroupResetPlan=CreatePlanFromDb(codeSystem);
 			CodeGroupResetResult codeGroupResetResult=new CodeGroupResetResult();
 			codeGroupResetResult.CodeSystem=codeSystem;

@@ -8,6 +8,7 @@ using System.Text;
 using System.Windows.Forms;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Procs;
 using OpenPmsDentalBusiness.UI;
 using CodeBase;
 using System.Linq;
@@ -474,6 +475,17 @@ namespace OpenPmsDental{
 			}
 			_procedureCode.DiagnosticCodes=textDiagnosticCodes.Text;
 			_procedureCode.AreaAlsoToothRange=checkToothRange.Checked;
+			if(ProceduresArea.IsOn()) {//MA-ROUTE-PROC: the API writes the log line
+				bool isSaved=false;
+				if(!ProceduresQuestionL.TrySave(this,() => { isSaved=ProcedureCodes.Update(_procedureCode,_procedureCodeOld); },_procedureCode,_procedureCodeOld)) {
+					return;
+				}
+				if(isSaved) {
+					ProceduresQuestionL.SetInvalid(InvalidType.ProcCodes);
+				}
+				DialogResult=DialogResult.OK;
+				return;
+			}
 			if(ProcedureCodes.Update(_procedureCode,_procedureCodeOld)) {//whether new or not.
 				string secLog="";
 				secLog+=SecurityLogEntryHelper(_procedureCodeOld.AlternateCode1,_procedureCode.AlternateCode1,"alt code");

@@ -133,10 +133,15 @@ namespace OpenPmsDental {
 				return;
 			}
 			Cursor=Cursors.WaitCursor;
-			OtherCodeImportResult otherCodeImportResult=ProcCodesOther.Apply(otherCodeImportPlan);
+			OtherCodeImportResult otherCodeImportResult=null;
+			bool isApplied=ProceduresQuestionL.TrySave(this,() => { otherCodeImportResult=ProcCodesOther.Apply(otherCodeImportPlan); });
 			Cursor=Cursors.Default;
+			if(!isApplied) {
+				return;
+			}
 			IsChanged=true;
-			DataValid.SetInvalid(InvalidType.Defs,InvalidType.ProcCodes);
+			ProceduresQuestionL.SetInvalid(InvalidType.Defs,InvalidType.ProcCodes);
+			ProceduresQuestionL.ShowCodesRefused(otherCodeImportResult.ListRefused);
 			MessageBox.Show(this,ProcCodesOther.GetLogText(otherCodeImportPlan,otherCodeImportResult));
 			DialogResult=DialogResult.OK;
 		}

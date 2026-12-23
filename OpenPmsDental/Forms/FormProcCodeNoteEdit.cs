@@ -127,7 +127,9 @@ namespace OpenPmsDental{
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete?")){
 				return;
 			}
-			ProcCodeNotes.Delete(ProcCodeNoteCur.ProcCodeNoteNum);
+			if(!ProceduresQuestionL.TrySave(this,() => ProcCodeNotes.Delete(ProcCodeNoteCur.ProcCodeNoteNum))) {
+				return;
+			}
 			_hasChanged=true;
 			DialogResult=DialogResult.OK;
 		}
@@ -137,6 +139,7 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"Please select a provider first.");
 				return;
 			}
+			ProcCodeNote procCodeNoteOld=ProcCodeNoteCur.Copy();//as it was loaded, or as a refused save left it
 			ProcCodeNoteCur.ProcTime=_stringBuilderTime.ToString();
 			ProcCodeNoteCur.ProvNum=_listProviders[listProv.SelectedIndex].ProvNum;
 			ProcCodeNoteCur.Note=textNote.Text;
@@ -146,11 +149,16 @@ namespace OpenPmsDental{
 			else{
 				ProcCodeNoteCur.ProcStatus=ProcStat.C;
 			}
-			if(IsNew){
-				ProcCodeNotes.Insert(ProcCodeNoteCur);
-			}
-			else{
-				ProcCodeNotes.Update(ProcCodeNoteCur);
+			bool isSaved=ProceduresQuestionL.TrySave(this,() => {
+				if(IsNew){
+					ProcCodeNotes.Insert(ProcCodeNoteCur);
+				}
+				else{
+					ProcCodeNotes.Update(ProcCodeNoteCur,procCodeNoteOld);
+				}
+			},ProcCodeNoteCur,procCodeNoteOld);
+			if(!isSaved) {
+				return;
 			}
 			_hasChanged=true;
 			DialogResult=DialogResult.OK;
@@ -158,7 +166,7 @@ namespace OpenPmsDental{
 
 		private void FormProcCodeNoteEdit_FormClosing(object sender,FormClosingEventArgs e) {
 			if(_hasChanged) {
-				DataValid.SetInvalid(InvalidType.ProcCodes);
+				ProceduresQuestionL.SetInvalid(InvalidType.ProcCodes);
 			}
 		}
 

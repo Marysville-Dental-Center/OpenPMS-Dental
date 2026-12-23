@@ -237,12 +237,16 @@ namespace OpenPmsDentalBusiness{
 				procedureCode.CodeNum=Meth.GetLong(MethodBase.GetCurrentMethod(),procedureCode);
 				return procedureCode.CodeNum;
 			}
+			if(Api.Procs.ProceduresArea.IsRouted()) {
+				return Api.Procs.ProcedureCodesApi.InsertCode(procedureCode);
+			}
 			//must have already checked procCode for nonduplicate.
 			return Crud.ProcedureCodeCrud.Insert(procedureCode);
 		}
 
 		///<summary></summary>
 		public static void InsertMany(List<ProcedureCode> listProcedureCodes) {
+			Api.Procs.ProceduresArea.CheckDirect("ProcedureCodes.InsertMany");
 			if(listProcedureCodes.IsNullOrEmpty()) {
 				return;
 			}
@@ -260,6 +264,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),procedureCode);
 				return;
 			}
+			Api.Procs.ProceduresArea.CheckDirect("ProcedureCodes.Update");
 			Crud.ProcedureCodeCrud.Update(procedureCode);
 		}
 
@@ -267,6 +272,9 @@ namespace OpenPmsDentalBusiness{
 		public static bool Update(ProcedureCode procCode,ProcedureCode procCodeOld) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),procCode,procCodeOld);
+			}
+			if(Api.Procs.ProceduresArea.IsRouted()) {
+				return Api.Procs.ProcedureCodesApi.UpdateCode(procCode,procCodeOld);
 			}
 			return Crud.ProcedureCodeCrud.Update(procCode,procCodeOld);
 		}
@@ -807,6 +815,10 @@ namespace OpenPmsDentalBusiness{
 		public static void TcodesClear() {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod());
+				return;
+			}
+			if(Api.Procs.ProceduresArea.IsRouted()) {
+				Api.Procs.ProcedureCodesApi.ClearTCodes();
 				return;
 			}
 			//first delete any unused T codes
