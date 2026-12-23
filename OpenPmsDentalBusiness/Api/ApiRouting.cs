@@ -51,6 +51,9 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>MA-ROUTE-INS: insurance plans, subscribers, coverage, benefits, carriers, fees and what their setup lists are (docs/specs/api-insurance-setup.md,
 		///saves in Api/InsuranceSetup). Not in AreasInThisBuild: switched on together with patients (docs/specs/api-migration.md).</summary>
 		InsuranceSetup,
+		///<summary>MA-ROUTE-TP: treatment plans, active, inactive and saved, with their procedures, rows and signatures (docs/specs/api-treatment-plans.md, saves in
+		///Api/TreatPlans). Not in AreasInThisBuild: switched on together with procedures and appointments.</summary>
+		TreatmentPlans,
 	}
 
 	///<summary>Whether a business method's area goes to the API (3.1): every area this build has does, on every computer, from the release that
@@ -151,6 +154,7 @@ namespace OpenPmsDentalBusiness.Api {
 				case ApiArea.Patients:
 				case ApiArea.Appointments:
 				case ApiArea.InsuranceSetup:
+				case ApiArea.TreatmentPlans:
 					return "";
 				default:
 					throw new ArgumentOutOfRangeException(nameof(apiArea),apiArea,"An area without its step.");
@@ -183,6 +187,8 @@ namespace OpenPmsDentalBusiness.Api {
 					return "appointments and schedules";
 				case ApiArea.InsuranceSetup:
 					return "insurance setup and fees";
+				case ApiArea.TreatmentPlans:
+					return "treatment plans";
 				default:
 					return apiArea.ToString();
 			}
@@ -216,6 +222,8 @@ namespace OpenPmsDentalBusiness.Api {
 					return AppointmentsArea.AppointmentOperations.OperationIds;
 				case ApiArea.InsuranceSetup:
 					return InsuranceSetup.InsuranceOperations.OperationIds;
+				case ApiArea.TreatmentPlans:
+					return TreatPlansArea.TreatPlanOperations.OperationIds;
 				default:
 					return Array.Empty<string>();
 			}
@@ -247,6 +255,8 @@ namespace OpenPmsDentalBusiness.Api {
 					return (AppointmentsArea.AppointmentOperations.ResourcePath,AppointmentsArea.AppointmentOperations.FeatureAppointmentsArea);
 				case ApiArea.InsuranceSetup://the same
 					return (InsuranceSetup.InsuranceOperations.ResourcePath,InsuranceSetup.InsuranceOperations.FeatureInsuranceSetupArea);
+				case ApiArea.TreatmentPlans://the same
+					return (TreatPlansArea.TreatPlanOperations.ResourcePath,TreatPlansArea.TreatPlanOperations.FeatureTreatmentPlansArea);
 				default:
 					return null;
 			}

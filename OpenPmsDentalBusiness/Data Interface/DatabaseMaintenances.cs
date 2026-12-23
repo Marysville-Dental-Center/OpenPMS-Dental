@@ -15,6 +15,7 @@ using DataConnectionBase;
 using OpenPmsDentalBusiness.Crud;
 using OpenPmsDentalBusiness.FileIO;
 using OpenPmsDentalBusiness.Api.InsuranceSetup;
+using OpenPmsDentalBusiness.Api.TreatPlansArea;
 
 namespace OpenPmsDentalBusiness {
 	public partial class DatabaseMaintenances {
@@ -10928,6 +10929,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(TreatPlanSaves.IsMaintenanceRouted(dbmMode)) {//MA-ROUTE-TP: the fix through runTreatPlansMaintenanceCheck
+				return TreatPlanSaves.RunMaintenance(nameof(TreatPlansInvalid),verbose);
+			}
 			string command="SELECT treatplan.PatNum FROM procedurelog	"//procs for 1 pat attached to a treatplan for another
 					+"INNER JOIN treatplanattach ON treatplanattach.ProcNum=procedurelog.ProcNum "
 					+"INNER JOIN treatplan ON treatplan.TreatPlanNum=treatplanattach.TreatPlanNum AND procedurelog.PatNum!=treatplan.PatNum "
@@ -10964,6 +10968,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			if(TreatPlanSaves.IsMaintenanceRouted(dbmMode)) {//MA-ROUTE-TP: the fix through runTreatPlansMaintenanceCheck
+				return TreatPlanSaves.RunMaintenance(nameof(TreatPlanAttachDuplicateProc),verbose);
+			}
 			string command="SELECT treatplanattach.TreatPlanNum, MIN(treatplanattach.TreatPlanAttachNum) AS OriginalTPANum, "
 			+ " ProcNum, "
 			+ " COUNT(ProcNum) NumDupes "
@@ -10998,6 +11005,9 @@ namespace OpenPmsDentalBusiness {
 		public static string TreatPlanOrphanedProcTps(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
+			}
+			if(TreatPlanSaves.IsMaintenanceRouted(dbmMode)) {//MA-ROUTE-TP: the fix through runTreatPlansMaintenanceCheck
+				return TreatPlanSaves.RunMaintenance(nameof(TreatPlanOrphanedProcTps),verbose);
 			}
 			string command=@"SELECT proctp.PatNum,proctp.TreatPlanNum 
 				FROM proctp
@@ -11869,6 +11879,9 @@ HAVING cnt>1";
 			}
 			if(listProceduresTp.Count==0) {//should never happen, won't get called if the list is empty, but just in case
 				return "";
+			}
+			if(TreatPlanSaves.IsMaintenanceRouted(DbmMode.Fix)) {//MA-ROUTE-TP: the API finds the patients itself
+				return TreatPlanSaves.RunMaintenance(nameof(CreateMissingActiveTPs),verbose:true).TrimEnd();
 			}
 			listProceduresTp=listProceduresTp.OrderBy(x => x.PatNum).ToList();//code below relies of patients being grouped.
 																																		//listTpTpiProcs.Sort((x,y) => { return x.PatNum.CompareTo(y.PatNum); });//possibly more efficient

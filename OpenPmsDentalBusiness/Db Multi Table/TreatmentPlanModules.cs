@@ -34,7 +34,7 @@ namespace OpenPmsDentalBusiness {
 			tpData.DiscountPlanSub=DiscountPlanSubs.GetSubForPat(patNum);
 			tpData.DiscountPlan=DiscountPlans.GetForPats(new List<long>{ patNum }).FirstOrDefault();
 			TreatPlanType tpTypeCur=(tpData.DiscountPlanSub==null?TreatPlanType.Insurance:TreatPlanType.Discount);
-			TreatPlans.AuditPlans(patNum,tpTypeCur);
+			tpData.TextPlansNotInStep=TreatPlans.AuditPlans(patNum,tpTypeCur);
 			tpData.ListProcedures=Procedures.Refresh(patNum);
 			tpData.ListTreatPlans=TreatPlans.GetAllForPat(patNum);
 			tpData.ListProcTPs=ProcTPs.Refresh(patNum);
@@ -713,6 +713,8 @@ namespace OpenPmsDentalBusiness {
 		public List<ProcTP>	ListProcTPs;
 		public DiscountPlan DiscountPlan;
 		public DiscountPlanSub DiscountPlanSub;
+		///<summary>Why the plans may not be up to date, for the title of the plan list (TreatPlans.AuditPlans), or "".</summary>
+		public string TextPlansNotInStep="";
 	}
 
 	[Serializable]

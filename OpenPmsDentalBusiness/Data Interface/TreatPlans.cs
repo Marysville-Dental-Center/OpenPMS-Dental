@@ -10,6 +10,7 @@ using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.TreatPlansArea;
 using OpenPmsDentalBusiness.UI;
 using OpenPmsDentalBusiness.WebTypes;
 using PdfSharp.Pdf;
@@ -21,6 +22,10 @@ namespace OpenPmsDentalBusiness{
 		///<summmary>Updates all active and inactive TP's to match the patients current treatment plan type.</summmary>
 		public static void UpdateTreatmentPlanType(Patient patient) {
 			Meth.NoCheckMiddleTierRole();
+			if(TreatPlanCalls.IsRouted()) {//MA-ROUTE-TP
+				TreatPlanSaves.SetTypes(patient.PatNum,DiscountPlanSubs.HasDiscountPlan(patient.PatNum) ? TreatPlanType.Discount : TreatPlanType.Insurance);
+				return;
+			}
 			List<TreatPlan> listTreatPlans=TreatPlans.GetAllForPat(patient.PatNum);
 			listTreatPlans.RemoveAll(x => x.TPStatus==TreatPlanStatus.Saved);	//keep active and inactive tp's, not saved ones.
 			TreatPlanType treatPlanType=TreatPlanType.Insurance;
@@ -130,6 +135,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),treatPlan);
 				return;
 			}
+			TreatPlanCalls.CheckDirect("TreatPlans.Update");
 			Crud.TreatPlanCrud.Update(treatPlan);
 		}
 
@@ -140,18 +146,16 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),treatPlanNum,note);
 			}
+			if(TreatPlanCalls.IsRouted()) {//MA-ROUTE-TP: the API writes the log line
+				return TreatPlanSaves.SaveNote(treatPlanNum,note,GetNoteProblem);
+			}
 			TreatPlan treatPlanOld=Crud.TreatPlanCrud.SelectOne(treatPlanNum);
 			if(treatPlanOld==null || treatPlanOld.Note==note) {
 				return "";//deleted meanwhile, for example the audit's "Unassigned" plan: no note to keep
 			}
-			if(treatPlanOld.TPStatus==TreatPlanStatus.Saved) {
-				if(TreatPlanSigning.IsSigned(treatPlanOld)) {
-					return Lans.g("ControlTreat","This treatment plan was signed while its note was open here, so the note was not changed.");
-				}
-				if(!Security.IsAuthorized(EnumPermType.TreatPlanEdit,treatPlanOld.DateTP,true)) {
-					return Lans.g("ControlTreat","The note was not changed. Changing the note of a saved treatment plan needs the permission")+" "
-						+GroupPermissions.GetDesc(EnumPermType.TreatPlanEdit)+".";
-				}
+			string messageProblem=GetNoteProblem(treatPlanOld);
+			if(messageProblem!="") {
+				return messageProblem;
 			}
 			TreatPlan treatPlan=treatPlanOld.Copy();
 			treatPlan.Note=note;
@@ -162,19 +166,43 @@ namespace OpenPmsDentalBusiness{
 			return "";
 		}
 
+		///<summary>Why the note of this plan, as it is stored now, may not be changed, or "": a saved plan that is signed, or that the user may not edit.</summary>
+		internal static string GetNoteProblem(TreatPlan treatPlan) {
+			Meth.NoCheckMiddleTierRole();
+			if(treatPlan.TPStatus!=TreatPlanStatus.Saved) {
+				return "";
+			}
+			if(TreatPlanSigning.IsSigned(treatPlan)) {
+				return Lans.g("ControlTreat","This treatment plan was signed while its note was open here, so the note was not changed.");
+			}
+			if(!Security.IsAuthorized(EnumPermType.TreatPlanEdit,treatPlan.DateTP,true)) {
+				return Lans.g("ControlTreat","The note was not changed. Changing the note of a saved treatment plan needs the permission")+" "
+					+GroupPermissions.GetDesc(EnumPermType.TreatPlanEdit)+".";
+			}
+			return "";
+		}
+
+		internal static string GetTextDeleted() {
+			return Lans.g("TreatPlans","This treatment plan was deleted by someone else, so nothing was saved.");
+		}
+
+		internal static string GetTextSignaturesChanged() {
+			return Lans.g("TreatPlans","This treatment plan was signed, or its signature was cleared, while it was open here, so nothing was saved. "
+				+"Close this window and open the plan again.");
+		}
+
 		///<summary>Why what a window changed on a saved plan cannot be stored, or "": the plan was deleted, or its signatures changed since the window read
 		///it (treatPlanOld). A patient may sign on a tablet or the website while the plan is open here.</summary>
 		public static string GetSaveProblem(TreatPlan treatPlanOld) {
 			Meth.NoCheckMiddleTierRole();
 			TreatPlan treatPlanDb=GetOne(treatPlanOld.TreatPlanNum);
 			if(treatPlanDb==null) {
-				return Lans.g("TreatPlans","This treatment plan was deleted by someone else, so nothing was saved.");
+				return GetTextDeleted();
 			}
 			if(treatPlanDb.Signature!=treatPlanOld.Signature || treatPlanDb.SignatureText!=treatPlanOld.SignatureText
 				|| treatPlanDb.SignaturePractice!=treatPlanOld.SignaturePractice || treatPlanDb.SignaturePracticeText!=treatPlanOld.SignaturePracticeText)
 			{
-				return Lans.g("TreatPlans","This treatment plan was signed, or its signature was cleared, while it was open here, so nothing was saved. "
-					+"Close this window and open the plan again.");
+				return GetTextSignaturesChanged();
 			}
 			return "";
 		}
@@ -185,6 +213,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),treatPlan,treatPlanOld);
 				return;
 			}
+			TreatPlanCalls.CheckDirect("TreatPlans.Update");
 			Crud.TreatPlanCrud.Update(treatPlan,treatPlanOld);
 		}
 
@@ -194,6 +223,7 @@ namespace OpenPmsDentalBusiness{
 				treatPlan.TreatPlanNum=Meth.GetLong(MethodBase.GetCurrentMethod(),treatPlan);
 				return treatPlan.TreatPlanNum;
 			}
+			TreatPlanCalls.CheckDirect("TreatPlans.Insert");
 			treatPlan.SecUserNumEntry=Security.CurUser.UserNum;
 			return Crud.TreatPlanCrud.Insert(treatPlan);
 		}
@@ -202,6 +232,15 @@ namespace OpenPmsDentalBusiness{
 		///and saved first. Returns why nothing was deleted, or "". Surround with try/catch, as Delete.</summary>
 		public static string DeleteSaved(TreatPlan treatPlan) {
 			Meth.NoCheckMiddleTierRole();
+			if(TreatPlanCalls.IsOn()) {//MA-ROUTE-TP: the plan with its rows, and the log line; the API refuses a signed one in the same words
+				try {
+					TreatPlanSaves.Delete(treatPlan.TreatPlanNum);
+				}
+				catch(Api.ApiException ex) {
+					return TreatPlanCalls.GetUserText(ex);
+				}
+				return "";
+			}
 			TreatPlan treatPlanDb=GetOne(treatPlan.TreatPlanNum);//as it is now: it may have been signed since the caller read it
 			if(treatPlanDb!=null && TreatPlanSigning.IsSigned(treatPlanDb)) {
 				return Lans.g("TreatPlans","Clear the signature first.");
@@ -218,6 +257,10 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),treatPlan);
 				return;
 			}
+			if(TreatPlanCalls.IsRouted()) {//MA-ROUTE-TP: an inactive plan with its links to procedures, which the direct delete leaves behind
+				TreatPlanSaves.Delete(treatPlan.TreatPlanNum);
+				return;
+			}
 			//check proctp for dependencies
 			string command="SELECT * FROM proctp WHERE TreatPlanNum ="+POut.Long(treatPlan.TreatPlanNum);
 			DataTable table=Db.GetTable(command);
@@ -230,8 +273,14 @@ namespace OpenPmsDentalBusiness{
 		}
 
 		///<summary>Inserts the passed in Treatment plan. Inserts all ProcTP's passed in.</summary>
-		public static long CreateArchivedTreatPlan(TreatPlan treatPlan,Patient patient,List<ProcTP> listProcTPsSelected,List<TreatPlanAttach> listTreatPlanAttaches) {
+		///<param name="treatPlanNumSource">The active or inactive plan that is saved, which the OpenPMS API must be told once treatment plans are routed.</param>
+		public static long CreateArchivedTreatPlan(TreatPlan treatPlan,Patient patient,List<ProcTP> listProcTPsSelected,List<TreatPlanAttach> listTreatPlanAttaches,
+			long treatPlanNumSource=0)
+		{
 			Meth.NoCheckMiddleTierRole();
+			if(TreatPlanCalls.IsRouted()) {//MA-ROUTE-TP: the rows as shown; the API takes the tooth, surface, code and priority as they are now, as below
+				return TreatPlanSaves.SaveCopy(treatPlan,treatPlanNumSource,listProcTPsSelected.FindAll(x => x!=null));//null: a subtotal row
+			}
 			long retVal=TreatPlans.Insert(treatPlan);
 			ProcTP procTP;
 			Procedure procedure;
@@ -329,6 +378,13 @@ namespace OpenPmsDentalBusiness{
 		///This is done seperate of the hashing so that new line replacements can be done when validating signatures before hashing.</summary>
 		public static string GetKeyDataForSignatureHash(TreatPlan treatPlan,List<ProcTP> listProcTPs) {
 			Meth.NoCheckMiddleTierRole();
+			return GetKeyDataForSignatureHash(treatPlan,listProcTPs,CultureInfo.CurrentCulture);
+		}
+
+		///<summary>The same with the amounts written in cultureInfo: the invariant one is what the OpenPMS API signs with (the website's and the tablet's signatures).
+		///</summary>
+		public static string GetKeyDataForSignatureHash(TreatPlan treatPlan,List<ProcTP> listProcTPs,CultureInfo cultureInfo) {
+			Meth.NoCheckMiddleTierRole();
 			//the key data is a concatenation of the following:
 			//tp: Note, DateTP, SignatureText, SignaturePracticeText
 			//each proctp: Descript,PatAmt
@@ -342,7 +398,7 @@ namespace OpenPmsDentalBusiness{
 			stringBuilder.Append(treatPlan.SignaturePracticeText);
 			for(int i = 0;i<listProcTPs.Count;i++) {
 				stringBuilder.Append(listProcTPs[i].Descript);
-				stringBuilder.Append(ODNumberText.ToStringNoNegativeZero(listProcTPs[i].PatAmt,"F2",CultureInfo.CurrentCulture));
+				stringBuilder.Append(ODNumberText.ToStringNoNegativeZero(listProcTPs[i].PatAmt,"F2",cultureInfo));
 			}
 			return stringBuilder.ToString();
 		}
@@ -404,11 +460,14 @@ namespace OpenPmsDentalBusiness{
 		///<para>Ensures patients only have one active treatplan, marks extras inactive and creates an active if necessary.</para>
 		///<para>Attaches procedures to the active plan if the proc status is TP or status is TPi and the proc is attached to a sched/planned appt.</para>
 		///<para>Creates an unassigned treatplan if necessary and attaches any unassigned procedures to it.</para>
-		///<para>Also maintains priorities of treatplanattaches and procedures and updates the procstatus of TP and TPi procs if necessary.</para></summary>
-		public static void AuditPlans(long patNum,TreatPlanType treatPlanType) {
+		///<para>Also maintains priorities of treatplanattaches and procedures and updates the procstatus of TP and TPi procs if necessary.</para>
+		///<para>Returns why the plans may not be in step, for the title of the list that shows them, or "": the OpenPMS API, once it keeps them, could not be used.</para></summary>
+		public static string AuditPlans(long patNum,TreatPlanType treatPlanType) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),patNum,treatPlanType);
-				return;
+				return Meth.GetString(MethodBase.GetCurrentMethod(),patNum,treatPlanType);
+			}
+			if(TreatPlanCalls.IsOn()) {//MA-ROUTE-TP: synchronizeTreatPlans; never throws, since it runs at every reading of a module
+				return TreatPlanSaves.Synchronize(patNum);
 			}
 			#region Pseudo Code
 			//Get all treatplans for the patient
@@ -593,11 +652,13 @@ namespace OpenPmsDentalBusiness{
 				}
 			}
 			#endregion Sync and Clean-Up TreatPlanAttach List
+			return "";
 		}
 
 		/// <summary>Syncs various related tables with treat plan status. When isMarkingActive is true, will set all other TPs inactive.</summary>
 		public static void SyncTreatPlanStatusWithProcs(TreatPlan TreatPlan, bool isMarkingActive, List<TreatPlanAttach> listTreatPlanAttaches, List<TreatPlanAttach> listTreatPlanAttachesAll,List<Procedure> listProceduresTpProcs) {
 			Meth.NoCheckMiddleTierRole();
+			TreatPlanCalls.CheckDirect("TreatPlans.SyncTreatPlanStatusWithProcs");//routed: TreatPlanSaves.SaveCurrent
 			//get all TPAttaches for this TP where there is either a procedure with a TPAttach linking it to this TP
 			//or, if this TP is active, a procedure linked to an appt by AptNum or PlannedAptNun
 			List<TreatPlanAttach> listTreatPlanAttachesNew=listTreatPlanAttaches.FindAll(x => listProceduresTpProcs.Any(y => x.ProcNum==y.ProcNum));
@@ -627,6 +688,13 @@ namespace OpenPmsDentalBusiness{
 		///<summary>Sets the appropriate priority for a given list of procnums corresponding ProcTP or TreatPlanAttaches.</summary>
 		public static void SetPriorityForProcs(TreatPlan treatPlan,long priorityDefNum,List<long> listProcNums,int treatPlanCount,bool suppressSecMessage=false) {
 			Meth.NoCheckMiddleTierRole();
+			if(TreatPlanCalls.IsOn()) {//MA-ROUTE-TP: the plan's links, or a saved plan's rows
+				if(treatPlan.TPStatus==TreatPlanStatus.Saved && !Security.IsAuthorized(EnumPermType.TreatPlanEdit,treatPlan.DateTP,suppressSecMessage)) {
+					return;
+				}
+				TreatPlanSaves.SetPriorities(treatPlan.PatNum,priorityDefNum,new List<(long,List<long>)> { (treatPlan.TreatPlanNum,listProcNums) });
+				return;
+			}
 			if(treatPlanCount>0
 				 && (treatPlan.TPStatus==TreatPlanStatus.Active || treatPlan.TPStatus==TreatPlanStatus.Inactive)) 
 			{
@@ -666,6 +734,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),treatPlan);
 				return;
 			}
+			TreatPlanCalls.CheckDirect("TreatPlans.SetOtherActiveTPsToInactive");
 			string command="SELECT * FROM treatplan "
 				+"WHERE PatNum="+POut.Long(treatPlan.PatNum)+" "
 				+"AND TPStatus="+POut.Int((int)TreatPlanStatus.Active)+" "
@@ -710,6 +779,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),noteNew,listTreatPlanNums);
 				return;
 			}
+			TreatPlanCalls.CheckDirect("TreatPlans.UpdateNotes");//routed: TreatPlanSaves.ReplaceNotes
 			if(listTreatPlanNums==null || listTreatPlanNums.Count==0) {
 				return;
 			}
@@ -763,6 +833,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),mobileAppDeviceNum);
 				return;
 			}
+			TreatPlanCalls.CheckDirect("TreatPlans.RemoveMobileAppDeviceNum");
 			string command=$@"
 				UPDATE treatplan
 				SET MobileAppDeviceNum=0

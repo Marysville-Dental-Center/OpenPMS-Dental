@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Data;
 using System.Reflection;
 using System.Text;
+using OpenPmsDentalBusiness.Api.TreatPlansArea;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -52,6 +53,7 @@ namespace OpenPmsDentalBusiness{
 				treatPlanParam.TreatPlanParamNum=Meth.GetLong(MethodBase.GetCurrentMethod(),treatPlanParam);
 				return treatPlanParam.TreatPlanParamNum;
 			}
+			TreatPlanCalls.CheckDirect("TreatPlanParams.Insert");
 			return Crud.TreatPlanParamCrud.Insert(treatPlanParam);
 		}
 
@@ -60,6 +62,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),treatPlanParam);
 				return;
 			}
+			TreatPlanCalls.CheckDirect("TreatPlanParams.Update");
 			Crud.TreatPlanParamCrud.Update(treatPlanParam);
 		}
 
@@ -68,6 +71,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),treatPlanParamNum);
 				return;
 			}
+			TreatPlanCalls.CheckDirect("TreatPlanParams.Delete");
 			Crud.TreatPlanParamCrud.Delete(treatPlanParamNum);
 		}
 
@@ -77,6 +81,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),treatPlanNum);
 				return;
 			}
+			TreatPlanCalls.CheckDirect("TreatPlanParams.DeleteByTreatPlanNum");
 			string command=$"DELETE FROM treatplanparam WHERE TreatPlanNum={POut.Long(treatPlanNum)}";
 			Db.NonQ(command);
 		}
@@ -87,6 +92,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),patNum);
 				return;
 			}
+			TreatPlanCalls.CheckDirect("TreatPlanParams.RemoveAllByPatNum");
 			string command=$"DELETE FROM treatplanparam WHERE PatNum={POut.Long(patNum)}";
 			Db.NonQ(command);
 		}

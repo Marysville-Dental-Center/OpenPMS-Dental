@@ -6,6 +6,7 @@ using System.Data;
 using System.Globalization;
 using System.Linq;
 using System.Reflection;
+using OpenPmsDentalBusiness.Api.TreatPlansArea;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -21,6 +22,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),priority,treatPlanNum,listProcNums);
 				return;
 			}
+			TreatPlanCalls.CheckDirect("ProcTPs.SetPriorityForTreatPlanProcs");
 			Db.NonQ($@"UPDATE proctp SET Priority = {POut.Long(priority)}
 				WHERE TreatPlanNum = {POut.Long(treatPlanNum)}
 				AND ProcNumOrig IN({string.Join(",",listProcNums.Select(x => POut.Long(x)))})");
@@ -57,6 +59,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),proc);
 				return;
 			}
+			TreatPlanCalls.CheckDirect("ProcTPs.Update");//routed: TreatPlanSaves.SaveRow
 			Crud.ProcTPCrud.Update(proc);
 		}
 
@@ -66,6 +69,7 @@ namespace OpenPmsDentalBusiness{
 				proc.ProcTPNum=Meth.GetLong(MethodBase.GetCurrentMethod(),proc);
 				return proc.ProcTPNum;
 			}
+			TreatPlanCalls.CheckDirect("ProcTPs.Insert");
 			//Security.CurUser.UserNum gets set on MT by the DtoProcessor so it matches the user from the client WS.
 			proc.SecUserNumEntry=Security.CurUser.UserNum;
 			return Crud.ProcTPCrud.Insert(proc);
@@ -88,6 +92,10 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),proc);
 				return;
 			}
+			if(TreatPlanCalls.IsRouted()) {//MA-ROUTE-TP: the API writes the log line
+				TreatPlanSaves.DeleteRow(proc);
+				return;
+			}
 			string command= "DELETE from proctp WHERE ProcTPNum = '"+POut.Long(proc.ProcTPNum)+"'";
  			Db.NonQ(command);
 		}
@@ -98,6 +106,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),treatPlanNum);
 				return;
 			}
+			TreatPlanCalls.CheckDirect("ProcTPs.DeleteForTP");//routed: they go with their plan
 			string command="DELETE FROM proctp "
 				+"WHERE TreatPlanNum="+POut.Long(treatPlanNum);
 			Db.NonQ(command);

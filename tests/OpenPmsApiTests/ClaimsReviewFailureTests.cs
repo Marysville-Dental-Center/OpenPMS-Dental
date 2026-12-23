@@ -299,6 +299,7 @@ namespace OpenPmsApi.Tests {
 
 		[TestMethod]
 		public void TreatPlanSave_OutageAnd422_TheModuleKeepsThePreviewsValues() {
+			using PrefsFilled prefsFilled=new PrefsFilled();//a new Procedure reads a preference
 			B.ClaimProc claimProcKept=new B.ClaimProc { ClaimProcNum=0,ProcNum=31,InsEstTotal=55 };
 			B.ClaimProc claimProcDeleted=new B.ClaimProc { ClaimProcNum=5,ProcNum=31,DoDelete=true };
 			List<B.ClaimProc> listClaimProcs=new List<B.ClaimProc> { claimProcKept,claimProcDeleted };

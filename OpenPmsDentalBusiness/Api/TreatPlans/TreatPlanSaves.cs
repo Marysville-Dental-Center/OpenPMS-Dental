@@ -1,0 +1,303 @@
+// MA-ROUTE-TP (docs/specs/api-treatment-plans.md, sections 4 to 7): the saves of treatment plans through the OpenPMS API: the audit, a current plan with its
+// procedures, priorities, the note, a plan saved as a copy, a saved plan and its rows, the default note and the maintenance checks. The API makes every check
+// first, writes the plan, its links and the procedures that go with it, puts the plans in step, and writes the security log. Signing is TreatPlanSignCalls.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using System.Text.Json.Nodes;
+using OpenPmsDentalBusiness.Api.Procs;
+using OpenPmsDentalBusiness.Api.Rows;
+using OpenPmsDentalBusiness.Api.SetupLists;
+
+namespace OpenPmsDentalBusiness.Api.TreatPlansArea {
+	public static class TreatPlanSaves {
+		private const string LAN="TreatPlans";
+		private const int COUNT_PAGE=100;
+		///<summary>A change of every plan, or a check of all patients, answers when it is done.</summary>
+		private static readonly TimeSpan _timeoutMany=TimeSpan.FromMinutes(30);
+		private static readonly FieldInfo[] _arrayFields=ApiRowTable.GetDbFields(typeof(TreatPlan)).ToArray();
+
+		#region The audit
+		///<summary>TreatPlans.AuditPlans through the API. Runs at every reading of a module, so a failure never throws: it is logged, the module shows the plans as
+		///they are stored, and the text returned, for the list's title, says so. "" when they are in step.</summary>
+		public static string Synchronize(long patNum) {
+			TreatPlansInStep treatPlansInStep;
+			try {
+				treatPlansInStep=TreatPlanCalls.Save<TreatPlansInStep>(new object(),ApiOperations.SynchronizeTreatPlans,new JsonObject { ["PatNum"]=patNum }).Value!;
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("MA-ROUTE-TP: the plans of patient "+ProcedureCalls.ToText(patNum)+" were not put in step: "+ex.ToLogLine());
+				return Lans.g(LAN,"not up to date, changes are not available now");
+			}
+			if(treatPlansInStep.Changed) {
+				ProcedureSaves.RefreshMultiVisits();
+			}
+			return "";
+		}
+
+		///<summary>TreatPlans.UpdateTreatmentPlanType: every active and inactive plan of the patient gets the type.</summary>
+		public static void SetTypes(long patNum,TreatPlanType treatPlanType) {
+			string type=treatPlanType.ToString();
+			List<ApiTreatPlan> listApiTreatPlans=new List<ApiTreatPlan>();
+			TreatPlanList treatPlanList;
+			do {
+				treatPlanList=TreatPlanCalls.GetSession().Send<TreatPlanList>(new ApiCall(ApiOperations.ListTreatPlans) { Query=new[] {
+					new KeyValuePair<string,string>("PatNum",ProcedureCalls.ToText(patNum)),
+					new KeyValuePair<string,string>("Limit",ProcedureCalls.ToText(COUNT_PAGE)),
+					new KeyValuePair<string,string>("Offset",ProcedureCalls.ToText(listApiTreatPlans.Count)) } }).Value!;
+				listApiTreatPlans.AddRange(treatPlanList.Items);
+			} while(treatPlanList.Items.Count>=COUNT_PAGE);
+			foreach(ApiTreatPlan apiTreatPlan in listApiTreatPlans.Where(x => x.TPStatus!=nameof(TreatPlanStatus.Saved) && x.TPType!=type)) {
+				long treatPlanNum=apiTreatPlan.TreatPlanNum??0;
+				TreatPlanCalls.Save<JsonObject>(new object(),ApiOperations.UpdateTreatPlan,new JsonObject { ["TPType"]=type },treatPlanNum,
+					() => TreatPlanCalls.Read(treatPlanNum).eTag);
+			}
+		}
+		#endregion The audit
+
+		#region An active or inactive plan
+		///<summary>Edit Treatment Plan's Save of an active or inactive plan: a new one (treatPlanOld null) or one the window read (treatPlanOld), with all its
+		///procedures, and Make Active. The plan's columns, and a new one's key, are set to what is stored. Throws ApiPreconditionFailedException when someone else
+		///changed what this save changes: nothing is saved then.</summary>
+		public static void SaveCurrent(TreatPlan treatPlan,TreatPlan? treatPlanOld,bool isMakingActive,List<Procedure> listProcedures) {
+			JsonObject body=new JsonObject();
+			if(treatPlanOld==null || isMakingActive || treatPlan.Heading!=treatPlanOld.Heading) {
+				body["Heading"]=treatPlan.Heading;//with MakeActive always: the API would give a plan named by the program its new name again
+			}
+			if(treatPlanOld==null || treatPlan.Note!=treatPlanOld.Note) {
+				body["Note"]=treatPlan.Note??"";
+			}
+			if(treatPlanOld==null || treatPlan.TPType!=treatPlanOld.TPType) {
+				body["TPType"]=treatPlan.TPType.ToString();
+			}
+			if(isMakingActive) {
+				body["MakeActive"]=true;
+			}
+			body["ProcNums"]=ProcedureSaves.ToArray(listProcedures.Select(x => x.ProcNum).Distinct());
+			JsonObject jsonObjectAnswer;
+			ApiOperation apiOperation;
+			if(treatPlanOld==null) {
+				apiOperation=ApiOperations.CreateTreatPlan;
+				body["PatNum"]=treatPlan.PatNum;
+				jsonObjectAnswer=TreatPlanCalls.Save<JsonObject>(treatPlan,apiOperation,body,isCreating:true).Value!;
+			}
+			else {
+				apiOperation=ApiOperations.SaveTreatPlanEdit;
+				jsonObjectAnswer=TreatPlanCalls.Save<JsonObject>(treatPlan,apiOperation,body,treatPlanOld.TreatPlanNum,() => {
+					(TreatPlan treatPlanStored,string eTag)=TreatPlanCalls.Read(treatPlanOld.TreatPlanNum);
+					if(treatPlanStored.TPStatus!=treatPlanOld.TPStatus || !IsOneOf(treatPlanStored.Heading,treatPlan.Heading,treatPlanOld.Heading)
+						|| !IsOneOf(treatPlanStored.Note,treatPlan.Note??"",treatPlanOld.Note) || !IsOneOf(treatPlanStored.TPType,treatPlan.TPType,treatPlanOld.TPType))
+					{
+						throw SetupListCalls.MakeChangedElsewhere(apiOperation,TreatPlanCalls.What);
+					}
+					return eTag;
+				}).Value!;
+			}
+			TakeStored(treatPlan,TreatPlanCalls.ToPlan(jsonObjectAnswer,apiOperation));
+			ProcedureSaves.RefreshMultiVisits();//planned and inactive planned procedures can have changed places
+		}
+
+		private static bool IsOneOf<T>(T valueStored,T valueNew,T valueOld) {
+			return Equals(valueStored,valueOld) || Equals(valueStored,valueNew);
+		}
+
+		///<summary>Deletes a plan: an inactive one with its links to procedures, a saved one with its rows. One that is gone already is no failure. Throws
+		///ApiException when the API refuses: the active plan, a signed one.</summary>
+		public static void Delete(long treatPlanNum) {
+			try {
+				string eTag=TreatPlanCalls.Read(treatPlanNum).eTag;
+				TreatPlanCalls.GetSession().Send<ApiEmpty>(new ApiCall(ApiOperations.DeleteTreatPlan) { PathValues=SetupListCalls.Path("TreatPlanNum",treatPlanNum),IfMatch=eTag });
+			}
+			catch(ApiException ex) when(ex.Status==404) {
+				return;//deleted by someone else, or by the try before whose answer was lost
+			}
+		}
+
+		///<summary>The priority of procedures on plans of a patient, each plan with its own procedures: a click in the priority list of the Treatment Plan module or
+		///the Chart. priority: a TxPriorities DefNum, 0 for none.</summary>
+		public static void SetPriorities(long patNum,long priority,List<(long treatPlanNum,List<long> listProcNums)> listPlans) {
+			JsonArray jsonArrayPlans=new JsonArray();
+			foreach((long treatPlanNum,List<long> listProcNums) in listPlans) {
+				List<long> listProcNumsPlan=listProcNums.Where(x => x>0).Distinct().ToList();
+				if(listProcNumsPlan.Count>0) {
+					jsonArrayPlans.Add((JsonNode)new JsonObject { ["TreatPlanNum"]=treatPlanNum,["ProcNums"]=ProcedureSaves.ToArray(listProcNumsPlan) });
+				}
+			}
+			if(jsonArrayPlans.Count==0) {
+				return;
+			}
+			TreatPlanCalls.Save<TreatPlansInStep>(new object(),ApiOperations.SetTreatPlanPriorities,
+				new JsonObject { ["PatNum"]=patNum,["Priority"]=priority==0 ? null : JsonValue.Create(priority),["Plans"]=jsonArrayPlans });
+		}
+		#endregion An active or inactive plan
+
+		#region The note
+		///<summary>TreatPlans.UpdateNote through the API: the note alone. funcGetProblem: why the note of the plan as it is stored may not change, or "". Returns why
+		///nothing was written, or "". Throws ApiException when the API cannot be used or refuses for another reason.</summary>
+		public static string SaveNote(long treatPlanNum,string note,Func<TreatPlan,string> funcGetProblem) {
+			for(int i=0;;i++) {
+				try {
+					(TreatPlan treatPlan,string eTag)=TreatPlanCalls.Read(treatPlanNum);
+					if(treatPlan.Note==note) {
+						return "";
+					}
+					string problem=funcGetProblem(treatPlan);
+					if(problem!="") {
+						return problem;
+					}
+					TreatPlanCalls.Save<JsonObject>(new object(),ApiOperations.UpdateTreatPlan,new JsonObject { ["Note"]=note },treatPlanNum,() => eTag);
+					return "";
+				}
+				catch(ApiException ex) when(ex.Status==404) {
+					return "";//deleted meanwhile, for example the audit's "Unassigned" plan: no note to keep
+				}
+				catch(ApiPreconditionFailedException) when(i==0) {
+					//Changed between the read and the save, perhaps signed: read once more, which says so.
+				}
+			}
+		}
+
+		///<summary>How many active and inactive plans have this note, whatever its line ends.</summary>
+		public static int CountNotes(string noteOld) {
+			return TreatPlanCalls.Save<ReplaceTreatPlanNotesResponse>(new object(),ApiOperations.ReplaceTreatPlanNotes,
+				new JsonObject { ["NoteOld"]=noteOld,["CountOnly"]=true },timeout:_timeoutMany).Value!.Count;
+		}
+
+		///<summary>Puts the new default note on the active and inactive plans that have the old one.</summary>
+		public static void ReplaceNotes(string noteOld,string noteNew) {
+			TreatPlanCalls.Save<ReplaceTreatPlanNotesResponse>(new object(),ApiOperations.ReplaceTreatPlanNotes,
+				new JsonObject { ["NoteOld"]=noteOld,["NoteNew"]=noteNew },timeout:_timeoutMany);
+		}
+		#endregion The note
+
+		#region Saved plans
+		///<summary>Save TP: the rows as the module shows them, frozen into a new saved plan with this heading. treatPlanNumSource: the active or inactive plan they
+		///are shown of, from which the API takes the note and the type. Returns the new plan's key, which treatPlan gets with what is stored.</summary>
+		public static long SaveCopy(TreatPlan treatPlan,long treatPlanNumSource,List<ProcTP> listProcTPs) {
+			if(treatPlanNumSource<=0) {
+				throw new ArgumentException("The plan that is saved must be named.",nameof(treatPlanNumSource));
+			}
+			SaveTreatPlanRequest saveTreatPlanRequest=new SaveTreatPlanRequest { Heading=treatPlan.Heading };
+			if(listProcTPs.Count==0) {
+				saveTreatPlanRequest.ProcNums=new List<long>();//only a subtotal was selected: a plan without rows, as before
+			}
+			else {
+				saveTreatPlanRequest.Rows=listProcTPs.Select(ToRowShown).ToList();
+			}
+			ApiOperation apiOperation=ApiOperations.SaveTreatPlan;
+			JsonObject jsonObjectAnswer=TreatPlanCalls.Save<JsonObject>(treatPlan,apiOperation,ProcedureCalls.ToBody(saveTreatPlanRequest),treatPlanNumSource,isCreating:true).Value!;
+			TakeStored(treatPlan,TreatPlanCalls.ToPlan(jsonObjectAnswer,apiOperation));
+			return treatPlan.TreatPlanNum;
+		}
+
+		private static TreatPlanRowShown ToRowShown(ProcTP procTP) {
+			return new TreatPlanRowShown {
+				ProcNum=procTP.ProcNumOrig,Descript=procTP.Descript??"",FeeAmt=(decimal)procTP.FeeAmt,PriInsAmt=(decimal)procTP.PriInsAmt,SecInsAmt=(decimal)procTP.SecInsAmt,
+				Discount=(decimal)procTP.Discount,PatAmt=(decimal)procTP.PatAmt,Prognosis=procTP.Prognosis??"",Dx=procTP.Dx??"",ProcAbbr=procTP.ProcAbbr??"",
+				FeeAllowed=(decimal)procTP.FeeAllowed,TaxAmt=(decimal)procTP.TaxAmt,ProvNum=procTP.ProvNum,DateTP=DateOnly.FromDateTime(procTP.DateTP),
+				ClinicNum=procTP.ClinicNum,CatPercUCR=(decimal)procTP.CatPercUCR,
+			};
+		}
+
+		///<summary>Edit Treatment Plan's Save of a saved plan: what the user changed, and the signatures cleared when the user cleared them. Nothing is sent when
+		///nothing changed. Throws ApiException, with the program's message when the plan was deleted, signed or cleared since the window read it.</summary>
+		public static void SaveSaved(TreatPlan treatPlan,TreatPlan treatPlanOld) {
+			ApiOperation apiOperation=ApiOperations.UpdateTreatPlan;
+			List<ApiRowField> listChanged=TreatPlanTables.TreatPlan.Fields.Where(x => x.Column.Uses.HasFlag(ApiRowUse.Update)
+				&& !ApiRowValues.AreEqual(x,ApiRowValues.FromField(x,treatPlan),ApiRowValues.FromField(x,treatPlanOld))).ToList();
+			bool isCleared=HasSignature(treatPlanOld) && !HasSignature(treatPlan);
+			if(listChanged.Count==0 && !isCleared) {
+				return;
+			}
+			TreatPlan treatPlanStored;
+			string eTag;
+			try {
+				(treatPlanStored,eTag)=TreatPlanCalls.Read(treatPlanOld.TreatPlanNum);
+			}
+			catch(ApiException ex) when(ex.Status==404) {
+				throw TreatPlanCalls.MakeRefused(apiOperation,"not_found",TreatPlans.GetTextDeleted());
+			}
+			if(IsSameSignatures(treatPlanStored,treatPlan) && listChanged.All(x => IsStored(x,treatPlanStored,treatPlan))) {
+				return;//saved already: the answer of the try before was lost
+			}
+			if(!IsSameSignatures(treatPlanStored,treatPlanOld)) {
+				throw TreatPlanCalls.MakeRefused(apiOperation,"signature_changed",TreatPlans.GetTextSignaturesChanged());
+			}
+			if(listChanged.Any(x => !IsStored(x,treatPlanStored,treatPlanOld) && !IsStored(x,treatPlanStored,treatPlan))) {
+				throw SetupListCalls.MakeChangedElsewhere(apiOperation,TreatPlanCalls.What);
+			}
+			JsonObject body=new JsonObject();
+			foreach(ApiRowField apiRowField in listChanged) {
+				body[apiRowField.Column.Name]=ApiRowValues.ToSend(TreatPlanTables.TreatPlan,apiRowField,treatPlan);
+			}
+			if(isCleared) {
+				body["ClearSignatures"]=true;
+			}
+			TreatPlanCalls.Save<JsonObject>(treatPlan,apiOperation,body,treatPlanOld.TreatPlanNum,() => eTag);
+		}
+
+		private static bool IsStored(ApiRowField apiRowField,TreatPlan treatPlanStored,TreatPlan treatPlan) {
+			return ApiRowValues.AreEqual(apiRowField,ApiRowValues.FromField(apiRowField,treatPlanStored),ApiRowValues.FromField(apiRowField,treatPlan));
+		}
+
+		///<summary>A signature or a typed name, which clearing takes away.</summary>
+		private static bool HasSignature(TreatPlan treatPlan) {
+			return TreatPlanSigning.IsSigned(treatPlan) || !string.IsNullOrEmpty(treatPlan.SignatureText) || !string.IsNullOrEmpty(treatPlan.SignaturePracticeText);
+		}
+
+		///<summary>Whether both plans have the same two signatures and typed names (TreatPlans.GetSaveProblem).</summary>
+		internal static bool IsSameSignatures(TreatPlan treatPlan1,TreatPlan treatPlan2) {
+			return (treatPlan1.Signature??"")==(treatPlan2.Signature??"") && (treatPlan1.SignatureText??"")==(treatPlan2.SignatureText??"")
+				&& (treatPlan1.SignaturePractice??"")==(treatPlan2.SignaturePractice??"") && (treatPlan1.SignaturePracticeText??"")==(treatPlan2.SignaturePracticeText??"");
+		}
+
+		///<summary>A row of a saved plan, as its window has it and as it was read. The API refuses it once the plan is signed.</summary>
+		public static void SaveRow(ProcTP procTP,ProcTP procTPOld) {
+			GetRowAdapter().Update(procTP,procTPOld);
+		}
+
+		///<summary>One that is gone already is no failure.</summary>
+		public static void DeleteRow(ProcTP procTP) {
+			try {
+				GetRowAdapter().Delete(procTP);
+			}
+			catch(ApiException ex) when(ex.Status==404) {
+				return;
+			}
+		}
+
+		private static ApiRowAdapter<ProcTP> GetRowAdapter() {
+			return new ApiRowAdapter<ProcTP>(TreatPlanTables.ProcTP,TreatPlanCalls.GetSession);
+		}
+
+		internal static void TakeStored(TreatPlan treatPlan,TreatPlan treatPlanStored) {
+			foreach(FieldInfo fieldInfo in _arrayFields) {
+				fieldInfo.SetValue(treatPlan,fieldInfo.GetValue(treatPlanStored));
+			}
+		}
+		#endregion Saved plans
+
+		#region Database maintenance
+		///<summary>Whether a check of Database Maintenance that writes these tables goes to the API. A check that only counts reads the database, as before.</summary>
+		public static bool IsMaintenanceRouted(DbmMode dbmMode) {
+			return dbmMode==DbmMode.Fix && TreatPlanCalls.IsOn();
+		}
+
+		///<summary>runTreatPlansMaintenanceCheck in Fix mode: the program's log text as the API answers it, or, when the API cannot run it, a line that says so.</summary>
+		public static string RunMaintenance(string checkName,bool verbose) {
+			try {
+				JsonObject jsonObjectAnswer=TreatPlanCalls.Save<JsonObject>(new object(),TreatPlanOperations.RunTreatPlansMaintenanceCheck,
+					new JsonObject { ["Check"]=checkName,["Mode"]=nameof(DbmMode.Fix),["Verbose"]=verbose },timeout:_timeoutMany).Value!;
+				return (string?)jsonObjectAnswer["Log"]??"";
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("MA-ROUTE-TP: "+checkName+" refused: "+ex.ToLogLine());
+				return checkName+": "+Lans.g("FormDatabaseMaintenance","not fixed:")+" "+ex.Message+"\r\n";
+			}
+		}
+		#endregion Database maintenance
+	}
+}

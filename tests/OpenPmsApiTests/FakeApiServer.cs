@@ -179,7 +179,8 @@ namespace OpenPmsApi.Tests {
 			});
 			_webApplication=webApplicationBuilder.Build();
 			_webApplication.Run(HandleAsync);
-			_webApplication.StartAsync().GetAwaiter().GetResult();
+			//On the pool: a test that made a window left its thread a context whose continuations wait for this very thread.
+			System.Threading.Tasks.Task.Run(() => _webApplication.StartAsync()).GetAwaiter().GetResult();
 			string url=_webApplication.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.First();
 			Address="127.0.0.1:"+new Uri(url).Port;
 		}
@@ -685,7 +686,7 @@ namespace OpenPmsApi.Tests {
 			}
 			_isStopped=true;
 			Events?.EndAll();//API-EVENTS: the open streams end, so stopping does not wait for them
-			_webApplication.StopAsync().GetAwaiter().GetResult();
+			System.Threading.Tasks.Task.Run(() => _webApplication.StopAsync()).GetAwaiter().GetResult();//on the pool, as the start
 		}
 
 		public void Dispose() {

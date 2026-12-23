@@ -6,6 +6,8 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Drawing;
+using System.Globalization;
 using OpenPmsDental.UI;
 
 namespace OpenPmsDentalBusiness {
@@ -22,6 +24,9 @@ namespace OpenPmsDentalBusiness {
 		///<summary>The box's signature under the hashed key; "" for an empty box.</summary>
 		public Func<string,string> FuncGetSignature=x => "";
 		public Func<bool> FuncGetIsTopaz=() => false;
+		///<summary>What was drawn in the program's own box, a list of points for each stroke, and the box's size: for the OpenPMS API, which encrypts it itself. Null for
+		///an electronic signature, which is no drawing.</summary>
+		public Func<(List<List<PointF>>? listStrokes,SizeF sizeBox)> FuncGetStrokes=() => (new List<List<PointF>>(),SizeF.Empty);
 	}
 
 	public static class TreatPlanSigning {
@@ -29,6 +34,17 @@ namespace OpenPmsDentalBusiness {
 		///docs/specs/inventory-answers.md).</summary>
 		public static bool IsSigned(TreatPlan treatPlan) {
 			return !string.IsNullOrEmpty(treatPlan.Signature) || !string.IsNullOrEmpty(treatPlan.SignaturePractice);
+		}
+
+		///<summary>Shows a stored signature of the plan in the box, valid or not. The signature is bound to each row's amount as text. Signatures made by the OpenPMS API
+		///(the website, a tablet) are bound to it with a decimal point, so a computer that writes a decimal comma tries that too.</summary>
+		public static void FillSignature(SignatureBoxWrapper signatureBoxWrapper,bool isTopaz,TreatPlan treatPlan,List<ProcTP> listProcTPs,string signature) {
+			string keyData=TreatPlans.GetKeyDataForSignatureHash(treatPlan,listProcTPs);
+			signatureBoxWrapper.FillSignature(isTopaz,keyData,signature);
+			string keyDataInvariant=TreatPlans.GetKeyDataForSignatureHash(treatPlan,listProcTPs,CultureInfo.InvariantCulture);
+			if(keyDataInvariant!=keyData && !signatureBoxWrapper.IsValid) {
+				signatureBoxWrapper.FillSignature(isTopaz,keyDataInvariant,signature);
+			}
 		}
 
 		///<summary>Why Delete of Edit Treatment Plan stops before anything is deleted, or "". treatPlanOld is the plan as the window read it, treatPlanWindow

@@ -1734,13 +1734,12 @@ namespace OpenPmsDentalBusiness {
 			if(field.FieldType==SheetFieldType.SigBox && treatPlan.Signature!="") {
 				using SignatureBoxWrapper sigBoxWrapper=new SignatureBoxWrapper();
 				sigBoxWrapper.SignatureMode=SignatureBoxWrapper.SigMode.TreatPlan;
-				string keyData=TreatPlans.GetKeyDataForSignatureHash(treatPlan,treatPlan.ListProcTPs);
-				sigBoxWrapper.FillSignature(sigIsTopaz,keyData,treatPlan.Signature);
+				TreatPlanSigning.FillSignature(sigBoxWrapper,sigIsTopaz,treatPlan,treatPlan.ListProcTPs,treatPlan.Signature);
 				//There are two signature boxes and only one SigIsTopaz column.
 				//The patient and the practice could have signed the treatment plan using different mediums so attempt to load both just in case.
 				if(!sigBoxWrapper.IsValid) {
 					sigIsTopaz=!sigIsTopaz;
-					sigBoxWrapper.FillSignature(sigIsTopaz,keyData,treatPlan.Signature);
+					TreatPlanSigning.FillSignature(sigBoxWrapper,sigIsTopaz,treatPlan,treatPlan.ListProcTPs,treatPlan.Signature);
 				}
 				if(sigBoxWrapper.GetNumberOfTabletPoints(sigIsTopaz)!=0) {
 					return sigBoxWrapper.GetSigImage();
@@ -1749,13 +1748,12 @@ namespace OpenPmsDentalBusiness {
 			else if(field.FieldType==SheetFieldType.SigBoxPractice && treatPlan.SignaturePractice!="") {
 				using SignatureBoxWrapper sigBoxWrapper=new SignatureBoxWrapper();
 				sigBoxWrapper.SignatureMode=SignatureBoxWrapper.SigMode.TreatPlan;
-				string keyData=TreatPlans.GetKeyDataForSignatureHash(treatPlan,treatPlan.ListProcTPs);
-				sigBoxWrapper.FillSignature(sigIsTopaz,keyData,treatPlan.SignaturePractice);
+				TreatPlanSigning.FillSignature(sigBoxWrapper,sigIsTopaz,treatPlan,treatPlan.ListProcTPs,treatPlan.SignaturePractice);
 				//There are two signature boxes and only one SigIsTopaz column.
 				//The patient and the practice could have signed the treatment plan using different mediums so attempt to load both just in case.
 				if(!sigBoxWrapper.IsValid) {
 					sigIsTopaz=!sigIsTopaz;
-					sigBoxWrapper.FillSignature(sigIsTopaz,keyData,treatPlan.SignaturePractice);
+					TreatPlanSigning.FillSignature(sigBoxWrapper,sigIsTopaz,treatPlan,treatPlan.ListProcTPs,treatPlan.SignaturePractice);
 				}
 				if(sigBoxWrapper.GetNumberOfTabletPoints(sigIsTopaz)!=0) {
 					return sigBoxWrapper.GetSigImage();
