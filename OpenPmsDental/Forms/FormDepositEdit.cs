@@ -593,6 +593,10 @@ namespace OpenPmsDental{
 			if(!Security.IsAuthorized(EnumPermType.DepositSlips,dateTime)) {
 				return false;
 			}
+			if(IsNew && IsTransactionNeeded() && Transactions.IsDateLocked(dateTime)) {//Save would make an accounting transaction of that date
+				MessageBox.Show(this,Lan.g("Security","Locked by Administrator."));
+				return false;
+			}
 			_depositCur.DateDeposit=dateTime;
 			//amount already handled.
 			_depositCur.BankAccountInfo=PIn.String(textBankAccountInfo.Text);
@@ -859,7 +863,14 @@ namespace OpenPmsDental{
 			//If deposit is attached to a transaction which is more than 48 hours old, then not allowed to delete.
 			//This is hard coded.  User would have to delete or detach from within transaction rather than here.
 			Transaction transaction=Transactions.GetAttachedToDeposit(_depositCur.DepositNum);
-			if(transaction!=null){
+			if(transaction!=null) {
+				try {
+					Transactions.ValidateAccountingLock(transaction.TransactionNum);
+				}
+				catch(ApplicationException ex) {
+					MessageBox.Show(ex.Message);
+					return;
+				}
 				if(transaction.DateTimeEntry < MiscData.GetNowDateTime().AddDays(-2) ){
 					MsgBox.Show(this,"Not allowed to delete.  This deposit is already attached to an accounting transaction.  You will need to detach it from within the accounting section of the program.");
 					return;
@@ -897,9 +908,7 @@ namespace OpenPmsDental{
 				return;
 			}
 			//New deposit, but has faulty deposit criteria or is Quickbooks/Quickbooks Online, can't make transaction, deposit and income entry.
-			bool meetsDepositCriteria=Accounts.DepositsLinked() && _depositCur.Amount>0;
-			bool isQbOrQbo=IsQuickBooks() || IsQuickBooksOnline();
-			if(!meetsDepositCriteria || isQbOrQbo) {
+			if(!IsTransactionNeeded()) {
 				return;
 			}
 			//New deposit not through Quickbooks/Quickbooks Online.
@@ -912,7 +921,7 @@ namespace OpenPmsDental{
 			JournalEntry journalEntry=new JournalEntry();
 			journalEntry.AccountNum=_listDepositAccounts[comboDepositAccount.SelectedIndex];
 			journalEntry.CheckNumber=Lan.g(this,"DEP");
-			journalEntry.DateDisplayed=_depositCur.DateDeposit;//it would be nice to add security here.
+			journalEntry.DateDisplayed=_depositCur.DateDeposit;//not in the locked time (SaveToDB)
 			journalEntry.DebitAmt=_depositCur.Amount;
 			journalEntry.Memo=Lan.g(this,"Deposit");
 			journalEntry.Splits=Accounts.GetDescript(PrefC.GetLong(PrefName.AccountingIncomeAccount));
@@ -922,7 +931,7 @@ namespace OpenPmsDental{
 			journalEntry=new JournalEntry();
 			journalEntry.AccountNum=PrefC.GetLong(PrefName.AccountingIncomeAccount);
 			//journalEntry.CheckNumber=;
-			journalEntry.DateDisplayed=_depositCur.DateDeposit;//it would be nice to add security here.
+			journalEntry.DateDisplayed=_depositCur.DateDeposit;//not in the locked time (SaveToDB)
 			journalEntry.CreditAmt=_depositCur.Amount;
 			journalEntry.Memo=Lan.g(this,"Deposit");
 			journalEntry.Splits=Accounts.GetDescript(_listDepositAccounts[comboDepositAccount.SelectedIndex]);
@@ -930,6 +939,11 @@ namespace OpenPmsDental{
 			JournalEntries.Insert(journalEntry);
 			SecurityLogs.MakeLogEntry(EnumPermType.DepositSlips,0,_depositCur.DateDeposit.ToShortDateString()+" New "+_depositCur.Amount.ToStringNetFx("c"));
 			Signalods.SetInvalid(InvalidType.BillingList);
+		}
+
+		///<summary>True when saving this deposit as a new one makes a transaction in the program's own accounting; QuickBooks has its own books.</summary>
+		private bool IsTransactionNeeded() {
+			return Accounts.DepositsLinked() && _depositCur.Amount>0 && !IsQuickBooks() && !IsQuickBooksOnline();
 		}
 
 		private void FormDepositEdit_Closing(object sender, System.ComponentModel.CancelEventArgs e) {

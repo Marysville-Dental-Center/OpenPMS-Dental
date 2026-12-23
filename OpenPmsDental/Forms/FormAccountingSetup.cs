@@ -133,6 +133,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(!AccountingAccess.IsEditAllowed()) {
+				return;
+			}
 			string accountingDepositAccounts="";
 			for(int i=0;i<_listDepAccountNums.Count;i++) {
 				if(i>0) {

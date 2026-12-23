@@ -88,6 +88,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),transaction);
 				return;
 			}
+			ValidateAccountingLock(transaction.TransactionNum);
 			if(IsTransactionLocked(transaction.TransactionNum)) {
 				throw new ApplicationException(Lans.g("Transactions","Not allowed to delete transactions because it is attached to a reconcile that is locked."));
 			}
@@ -110,6 +111,30 @@ namespace OpenPmsDentalBusiness{
 				return true;
 			}
 			return false;
+		}
+
+		///<summary>True for a date on or before the accounting lock date (Accounting, Lock): no accounting transaction may be made, changed or deleted there.</summary>
+		public static bool IsDateLocked(DateTime date) {
+			Meth.NoCheckMiddleTierRole();
+			DateTime dateLock=PrefC.GetDate(PrefName.AccountingLockDate);
+			return dateLock.Year>1880 && date.Date<=dateLock.Date;
+		}
+
+		///<summary>Throws "Locked by Administrator." for a date in the locked time (IsDateLocked), as Security.IsAuthorized does for Accounting Create and Edit.
+		///For the transactions the program makes itself, of deposits and payments: they need no accounting permission, but the lock holds for them too.</summary>
+		public static void ValidateAccountingLock(DateTime date) {
+			Meth.NoCheckMiddleTierRole();
+			if(IsDateLocked(date)) {
+				throw new ApplicationException(Lans.g("Security","Locked by Administrator."));
+			}
+		}
+
+		///<summary>The same for a transaction that exists: by the dates its entries show.</summary>
+		public static void ValidateAccountingLock(long transactionNum) {
+			Meth.NoCheckMiddleTierRole();
+			foreach(JournalEntry journalEntry in JournalEntries.GetForTrans(transactionNum)) {
+				ValidateAccountingLock(journalEntry.DateDisplayed);
+			}
 		}
 
 		public static bool IsAttachedToLockedReconcile(Transaction transaction) {

@@ -58,16 +58,25 @@ namespace OpenPmsDental{
 		}
 
 		private void menuItemOpenDental_Click(Object sender, EventArgs e) {
+			if(!AccountingAccess.IsEditAllowed()) {
+				return;
+			}
 			using FormAccountingSetup formAccountingSetup=new FormAccountingSetup();
 			formAccountingSetup.ShowDialog();
 		}
 
 		private void menuItemQuickBooks_Click(Object sender, EventArgs e) {
+			if(!AccountingAccess.IsEditAllowed()) {
+				return;
+			}
 			using FormQuickBooksSetup formQuickBooksSetup=new FormQuickBooksSetup();
 			formQuickBooksSetup.ShowDialog();
 		}
 
 		private void menuItemQuickBooksOnline_Click(Object sender, EventArgs e) {
+			if(!AccountingAccess.IsEditAllowed()) {
+				return;
+			}
 			if(!Programs.IsEnabled(ProgramName.QuickBooksOnline)) {
 				MsgBox.Show(this,"QuickBooks Online must be enabled in Program Links first.");
 				return;
@@ -168,6 +177,9 @@ namespace OpenPmsDental{
 		}
 
 		private void Add_Click() {
+			if(!AccountingAccess.IsEditAllowed()) {
+				return;
+			}
 			Account account=new Account();
 			account.AcctType=AccountType.Asset;
 			account.AccountColor=Color.White;
@@ -178,6 +190,9 @@ namespace OpenPmsDental{
 		}
 
 		private void Edit_Click() {
+			if(!AccountingAccess.IsEditAllowed()) {
+				return;
+			}
 			if(gridMain.GetSelectedIndex()==-1){
 				MsgBox.Show(this,"Please pick an account first.");
 				return;

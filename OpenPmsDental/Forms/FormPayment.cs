@@ -2993,6 +2993,9 @@ namespace OpenPmsDental {
 				accountingNewAcct=0;
 			}
 			try {
+				if(!checkPayTypeNone.Checked) {//an income transfer makes and changes no accounting transaction (below)
+					Payments.ValidateAccountingLock(accountingOldAmt,PIn.Double(textAmount.Text),_payment.PayNum,accountingNewAcct,PIn.Date(textDate.Text));
+				}
 				isAccountingSynchRequired=Payments.ValidateLinkedEntries(accountingOldAmt,PIn.Double(textAmount.Text),IsNew,
 					_payment.PayNum,accountingNewAcct);
 			}
@@ -4550,6 +4553,13 @@ namespace OpenPmsDental {
 			//This is hard coded.  User would have to delete or detach from within transaction rather than here.
 			Transaction transaction=Transactions.GetAttachedToPayment(_payment.PayNum);
 			if(transaction != null) {
+				try {
+					Transactions.ValidateAccountingLock(transaction.TransactionNum);
+				}
+				catch(ApplicationException ex) {
+					MessageBox.Show(ex.Message);
+					return;
+				}
 				if(transaction.DateTimeEntry < MiscData.GetNowDateTime().AddDays(-2)) {
 					MsgBox.Show(this,"Not allowed to delete.  This payment is already attached to an accounting transaction.  You will need to detach it from "
 						+"within the accounting section of the program.");

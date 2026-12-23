@@ -66,6 +66,9 @@ namespace OpenPmsDental {
 			if(IsNew){
 				return;
 			}
+			if(!AccountingAccess.IsEditAllowed()) {
+				return;
+			}
 			try{
 				Accounts.Delete(_account);
 			}
@@ -83,6 +86,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender, EventArgs e) {
+			if(!AccountingAccess.IsEditAllowed()) {
+				return;
+			}
 			if(textDescription.Text==""){
 				MsgBox.Show(this,"Description is required.");
 				return;

@@ -63,6 +63,9 @@ namespace OpenPmsDental{
 
 		///<summary></summary>
 		private void butAdd_Click(object sender, System.EventArgs e) {
+			if(!AccountingAccess.IsEditAllowed()) {
+				return;
+			}
 			Reconcile reconcile=new Reconcile();
 			reconcile.DateReconcile=DateTime.Today;
 			reconcile.AccountNum=_accountNum;

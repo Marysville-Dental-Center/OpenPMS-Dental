@@ -206,6 +206,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(!AccountingAccess.IsEditAllowed()) {
+				return;
+			}
 			string depStr="";
 			for(int i=0;i<listBoxDepositAccountsQB.Items.Count;i++) {
 				if(i>0) {

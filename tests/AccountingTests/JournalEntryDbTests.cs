@@ -52,7 +52,7 @@ namespace AccountingTests {
 				{
 					Exec(connection,table.ToDdl());
 				}
-				Exec(connection,"INSERT INTO preference (PrefName,ValueString) VALUES ('RandomPrimaryKeys','0'),('DataBaseVersion','25.3.48.0')");
+				Exec(connection,"INSERT INTO preference (PrefName,ValueString) VALUES ('RandomPrimaryKeys','0'),('DataBaseVersion','25.3.48.0'),('AccountingLockDate','')");
 			}
 			Connect();
 			_accountChecking=InsertAccount("Checking (synthetic)",AccountType.Asset);

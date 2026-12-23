@@ -806,6 +806,27 @@ namespace OpenPmsDentalBusiness{
 			return retVal;
 		}
 
+		///<summary>Throws "Locked by Administrator." when saving the payment would make, change or delete an accounting transaction in the locked time. A new
+		///transaction gets the payment's date; one that exists keeps its own. Does nothing for a payment that leaves accounting alone. The parameters are those
+		///of ValidateLinkedEntries; call this first.</summary>
+		public static void ValidateAccountingLock(double oldAmt,double newAmt,long payNum,long newAcct,DateTime datePay) {
+			Meth.NoCheckMiddleTierRole();
+			if(!Accounts.PaymentsLinked()) {
+				return;
+			}
+			Transaction transaction=Transactions.GetAttachedToPayment(payNum);
+			if(transaction==null) {
+				if(newAcct>0) {//one will be made
+					Transactions.ValidateAccountingLock(datePay);
+				}
+				return;
+			}
+			bool isAccountChanged=newAcct!=-1 && !JournalEntries.GetForTrans(transaction.TransactionNum).Exists(x => x.AccountNum==newAcct);//0: it is deleted
+			if(oldAmt!=newAmt || isAccountChanged) {
+				Transactions.ValidateAccountingLock(transaction.TransactionNum);
+			}
+		}
+
 		///<summary>This does all the validation before calling AlterLinkedEntries.  It had to be separated like this because of the complexity of saving a payment.  Surround with try-catch.  Will throw an exception if user is trying to change, but not allowed.  Will return false if no synch with accounting is needed.  Use -1 for newAcct to indicate no change.</summary>
 		public static bool ValidateLinkedEntries(double oldAmt, double newAmt, bool isNew, long payNum, long newAcct){
 			Meth.NoCheckMiddleTierRole();
@@ -917,7 +938,7 @@ namespace OpenPmsDentalBusiness{
 				JournalEntry je=new JournalEntry();
 				je.AccountNum=newAcct;//DepositAccounts[comboDepositAccount.SelectedIndex];
 				je.CheckNumber=Lans.g("Payments","DEP");
-				je.DateDisplayed=payDate;//it would be nice to add security here.
+				je.DateDisplayed=payDate;//not in the locked time (ValidateAccountingLock)
 				if(absNew==newAmt){//amount is positive
 					je.DebitAmt=newAmt;
 				}
@@ -932,7 +953,7 @@ namespace OpenPmsDentalBusiness{
 				je=new JournalEntry();
 				je.AccountNum=PrefC.GetLong(PrefName.AccountingCashIncomeAccount);
 				je.CheckNumber=Lans.g("Payments","DEP");
-				je.DateDisplayed=payDate;//it would be nice to add security here.
+				je.DateDisplayed=payDate;//not in the locked time (ValidateAccountingLock)
 				if(absNew==newAmt) {//amount is positive
 					je.CreditAmt=newAmt;
 				}

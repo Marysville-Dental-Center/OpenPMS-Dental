@@ -563,6 +563,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(!AccountingAccess.IsEditAllowed()) {
+				return;
+			}
 			if(checkEnabled.Checked) {
 				if(!ValidateConnectionFields(isForConnect:false) || !SaveConnectionFields()) {
 					return;

@@ -433,6 +433,10 @@ namespace OpenPmsDental{
 		}
 
 		private void butAttachInvoice_Click(object sender,EventArgs e) {
+			//The invoice is stored at once, not at Save, so the permission and the lock date are asked here too.
+			if(!IsNew && !Security.IsAuthorized(EnumPermType.AccountingEdit,_listJournalEntriesOld[0].DateDisplayed)) {
+				return;
+			}
 			if(_transaction.TransactionInvoiceNum!=0) {
 				if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"Detach invoice file?")) {
 					return;

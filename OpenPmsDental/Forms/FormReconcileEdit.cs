@@ -15,6 +15,8 @@ namespace OpenPmsDental {
 		private List <JournalEntry> _listJournalEntries;
 		///<summary></summary>
 		public bool IsNew;
+		///<summary>Accounting Edit, asked when the window opens. Without it nothing here can be changed.</summary>
+		private bool _isEditAllowed;
 
 		///<summary></summary>
 		public FormReconcileEdit(Reconcile reconcile)
@@ -39,6 +41,15 @@ namespace OpenPmsDental {
 			if(checkLocked.Checked) {
 				textStart.Enabled=false;
 				textEnd.Enabled=false;
+			}
+			_isEditAllowed=AccountingAccess.IsEditAllowed();
+			if(!_isEditAllowed) {//The reconcile can still be read, printed and exported.
+				textDate.Enabled=false;
+				textStart.Enabled=false;
+				textEnd.Enabled=false;
+				checkLocked.Enabled=false;
+				butDelete.Enabled=false;
+				butSave.Enabled=false;
 			}
 			FillGrid();
 		}
@@ -112,7 +123,7 @@ namespace OpenPmsDental {
 			if(e.Col != 4){
 				return;
 			}
-			if(checkLocked.Checked){
+			if(checkLocked.Checked || !_isEditAllowed){
 				return;
 			}
 			if(_listJournalEntries[e.Row].ReconcileNum==0){
@@ -141,6 +152,10 @@ namespace OpenPmsDental {
 		}
 
 		private void checkLocked_Click(object sender,EventArgs e) {
+			if(!AccountingAccess.IsEditAllowed()) {//locking and unlocking save the entries at once
+				checkLocked.Checked=!checkLocked.Checked;
+				return;
+			}
 			if(checkLocked.Checked){
 				if(textTarget.Text != textSum.Text){
 					MsgBox.Show(this,"Target change must match sum of transactions.");
@@ -154,9 +169,6 @@ namespace OpenPmsDental {
 				textStart.Enabled=true;
 				textEnd.Enabled=true;
 			}
-			//else{//unchecking
-				//need to check permissions here.
-			//}
 			SaveList();
 			bool doIncludeUncleared=!checkLocked.Checked;
 			_listJournalEntries=JournalEntries.GetForReconcile(ReconcileCur.AccountNum,doIncludeUncleared,ReconcileCur.ReconcileNum);
@@ -169,6 +181,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butDelete_Click(object sender,EventArgs e) {
+			if(!AccountingAccess.IsEditAllowed()) {
+				return;
+			}
 			if(checkLocked.Checked) {
 				MsgBox.Show(this, "Reconcile is locked. Unlock first to delete.");
 				return;
@@ -188,6 +203,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			if(!AccountingAccess.IsEditAllowed()) {
+				return;
+			}
 			if(!textDate.IsValid()
 				|| !textStart.IsValid()
 				|| !textEnd.IsValid()) 

@@ -77,7 +77,7 @@ namespace AccountingTests {
 				DataCore.NonQ("DELETE FROM "+table);
 			}
 			DataCore.NonQ("INSERT INTO preference (PrefName,ValueString) VALUES('RandomPrimaryKeys','0'),('AgingProcLifo','0'),('PayPlansBillInAdvanceDays','0'),"
-				+"('PayPlansVersion','1'),('PayPlanItemDateShowProc','0'),('EasyNoClinics','1')");
+				+"('PayPlansVersion','1'),('PayPlanItemDateShowProc','0'),('EasyNoClinics','1'),('AccountingLockDate','')");
 			_accountChecking=InsertAccount("Checking (synthetic)",AccountType.Asset);
 			_accountSavings=InsertAccount("Savings (synthetic)",AccountType.Asset);
 			_accountIncome=InsertAccount("Patient income (synthetic)",AccountType.Income);
