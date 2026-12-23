@@ -139,3 +139,23 @@ TreatPlan+MakeActive the new plan becomes the active one
 TreatPlan+ProcNums its procedures
 TreatPlan+ClearSignatures takes both signatures away
 ProcTP
+# MA-ROUTE-CHART: chart and clinical (docs/specs/api-chart-clinical.md, section 6). An exam, a prescription and a set of vital signs are never added as plain rows.
+Allergy
+AllergyDef
+Disease
+DiseaseDef
+DiseaseDef+AllowSameName names may repeat, as in the program (HealthSaves)
+MedicationPat
+FamilyHealth
+Vitalsign
+RxPat
+RxPat+RxDefNum the template it is made from (PrescriptionSaves)
+PerioExam
+PerioExam+Kind Add, Default or Copy Previous (PerioSaves)
+PerioExam+CopyFrom the exam copied (PerioSaves)
+PerioExam+SkippedTeeth its skipped teeth, rows of periomeasure (PerioSaves)
+PerioExam+Measures its readings, rows of periomeasure (PerioSaves)
+ToothInitial
+OrthoHardware
+OrthoHardwareSpec
+OrthoRx

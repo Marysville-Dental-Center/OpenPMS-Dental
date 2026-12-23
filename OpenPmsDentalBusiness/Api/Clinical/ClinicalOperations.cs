@@ -1,0 +1,44 @@
+// MA-ROUTE-CHART (docs/specs/api-chart-clinical.md, section 5): the operations the chart and clinical area calls, which the server must list all before the area is
+// served, and its feature.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using OpenPmsDentalBusiness.Api.Rows;
+
+namespace OpenPmsDentalBusiness.Api.Clinical {
+	public static class ClinicalOperations {
+		///<summary>Where the capabilities list the area's feature, which says that the API does every write of it.</summary>
+		public const string ResourcePath="/chartmodules";
+		public const string FeatureClinicalArea="ClinicalArea";
+
+		///<summary>The tables whose rows are saved one by one, or as a list, by the one adapter.</summary>
+		private static readonly Type[] _arrayTypesRows=new[] { typeof(Allergy),typeof(AllergyDef),typeof(Disease),typeof(DiseaseDef),typeof(MedicationPat),typeof(Medication),
+			typeof(FamilyHealth),typeof(RxPat),typeof(ToothInitial),typeof(OrthoHardware),typeof(OrthoHardwareSpec),typeof(OrthoRx) };
+
+		private static readonly ApiOperation[] _arrayOperations=new[] {
+			//Health history
+			ApiOperations.SaveMedicalHistory,ApiOperations.ImportHealthHistory,ApiOperations.ReconcilePatientAllergies,ApiOperations.ReconcilePatientProblems,
+			ApiOperations.ReconcilePatientMedications,ApiOperations.ConvertPatientAllergy,ApiOperations.ConvertPatientProblem,ApiOperations.MergeAllergyDefs,
+			ApiOperations.MergeDiseaseDefs,ApiOperations.FillDiseaseDefSnomedCodes,ApiOperations.MergeMedications,ApiOperations.ImportMedications,
+			ApiOperations.FindOrCreateMedication,ApiOperations.SaveVitalsign,ApiRowTables.Get<Vitalsign>().Get!,ApiRowTables.Get<Vitalsign>().Delete!,
+			//Prescriptions
+			ApiOperations.PrintRxPats,ApiOperations.SyncErxPrescriptions,ApiOperations.SetErxGuids,ApiOperations.RecordErxOpened,ApiOperations.RecordPdmpAccess,
+			ApiOperations.SetOidExternal,
+			ApiOperations.SetToothMarks,
+			//Orthodontics
+			ApiOperations.StartOrthoChartDay,ApiOperations.SaveOrthoChart,ApiOperations.ReplaceOrthoChartTabs,ApiOperations.SaveOrthoChartColumns,ApiOperations.AddOrthoHardwares,
+			ApiOperations.SetOrthoHardwaresHidden,ApiOperations.DeleteOrthoHardwares,ApiOperations.ReorderOrthoHardwareSpecs,ApiOperations.ReorderOrthoRxs,
+			//Database Maintenance
+			ApiOperations.RunClinicalMaintenanceCheck,
+			//Perio
+			ApiOperations.CreatePerioExam,ApiOperations.SavePerioExam,ApiOperations.SetPerioExamSkippedTeeth,ApiRowTables.Get<PerioExam>().Get!,
+			ApiRowTables.Get<PerioExam>().Update!,ApiRowTables.Get<PerioExam>().Delete!,
+		};
+
+		///<summary>The operations the area's saves use; the server must list them all.</summary>
+		public static IReadOnlyList<string> OperationIds { get; }=_arrayOperations.Concat(_arrayTypesRows.SelectMany(x => ApiRowTables.Get(x).GetOperations()))
+			.Select(x => x.OperationId).Distinct().ToArray();
+	}
+}

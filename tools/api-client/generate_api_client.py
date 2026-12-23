@@ -71,7 +71,15 @@ CLASS_NAMES = {"Patient": "ApiPatient", "PayPlanCharge": "ApiPayPlanCharge", "Re
                 "LabTurnaround": "ApiLabTurnaround", "Laboratory": "ApiLaboratory", "Operatory": "ApiOperatory", "Schedule": "ApiSchedule",
                 "UserodApptView": "ApiUserodApptView",
                 # MA-ROUTE-5: the treatment plans' tables.
-                "ProcTP": "ApiProcTP", "TreatPlan": "ApiTreatPlan", "TreatPlanAttach": "ApiTreatPlanAttach", "TreatPlanSignBox": "ApiTreatPlanSignBox"}
+                "ProcTP": "ApiProcTP", "TreatPlan": "ApiTreatPlan", "TreatPlanAttach": "ApiTreatPlanAttach", "TreatPlanSignBox": "ApiTreatPlanSignBox",
+                # MA-ROUTE-CHART: the chart and clinical tables.
+                "Allergy": "ApiAllergy", "AllergyDef": "ApiAllergyDef", "Disease": "ApiDisease", "DiseaseDef": "ApiDiseaseDef",
+                "DiseaseDefMergeResult": "ApiDiseaseDefMergeResult",
+                "Medication": "ApiMedication", "MedicationPat": "ApiMedicationPat", "OrthoChart": "ApiOrthoChart",
+                "OrthoChartRow": "ApiOrthoChartRow", "OrthoChartTab": "ApiOrthoChartTab",
+                "OrthoChartTabLink": "ApiOrthoChartTabLink", "OrthoHardware": "ApiOrthoHardware", "PerioExam": "ApiPerioExam",
+                "PerioReading": "ApiPerioReading", "RxPat": "ApiRxPat", "ToothInitial": "ApiToothInitial",
+                "Vitalsign": "ApiVitalsign"}
 
 
 def read_pin():
@@ -494,7 +502,7 @@ class RowTables:
             left_out = [x for x in fields["Update"] if x not in fields["Replace"]]
             if left_out not in ([], ["ItemOrder"]):  # ItemOrder is the item's place; any other column would be lost
                 sys.exit("rows.txt: " + name + ": an item of " + ops["ReplaceAll"]["id"] + " does not take " + ", ".join(left_out) + ".")
-            place = "".join(left_out)
+            place = "ItemOrder" if "ItemOrder" in props and "ItemOrder" not in fields["Replace"] else ""
         columns = []
         for column, column_schema in props.items():
             where = name + "." + column
