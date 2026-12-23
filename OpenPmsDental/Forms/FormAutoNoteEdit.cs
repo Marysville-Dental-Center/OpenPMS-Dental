@@ -14,6 +14,10 @@ namespace OpenPmsDental {
 		private List<AutoNoteControl> _listAutoNoteControls;
 		///<summary>AUTONOTE-ARRIVE: says how to type the procedure codes; disposed when the window closes.</summary>
 		private readonly ToolTip _toolTip=new ToolTip();
+		///<summary>As loaded.</summary>
+		private AutoNote _autoNoteOld;
+		///<summary>As loaded.</summary>
+		private string _procCodesOld="";
 
 		public FormAutoNoteEdit() {
 			//
@@ -40,10 +44,12 @@ namespace OpenPmsDental {
 				textProcCodes.ReadOnly=true;
 				textProcCodes.BackColor=CodeBase.UiTheme.SurfaceRaised;//as the boxes above (SystemColors.Window, SurfaceRaised's partner)
 			}
+			_autoNoteOld=OpenPmsDentalBusiness.Api.SetupLists.SetupListRefusal.CopyOf(AutoNoteCur);
 			textBoxAutoNoteName.Text=AutoNoteCur.AutoNoteName;
 			//AUTONOTE-ARRIVE: the procedure codes this auto note goes with; the visit's group note gets it when the patient arrives
 			if(!IsNew) {
-				textProcCodes.Text=AutoNoteProcCodes.GetForAutoNote(AutoNoteCur.AutoNoteNum);
+				_procCodesOld=AutoNoteProcCodes.GetForAutoNote(AutoNoteCur.AutoNoteNum);
+				textProcCodes.Text=_procCodesOld;
 			}
 			_toolTip.SetToolTip(textProcCodes,Lan.g(this,"Codes and ranges separated by commas, like D2330-D2394, D2950. When a patient with one of "
 				+"these procedures is marked arrived, this auto note goes into the visit's group note, once."));
@@ -140,7 +146,7 @@ namespace OpenPmsDental {
 				if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"There are sheet field definitions associated with this autonote. Delete this autonote and the associated fields?")) {
 					return;
 				}
-				for(int i=0;i<listSheetFieldDefs.Count;i++) {
+				for(int i=0;i<listSheetFieldDefs.Count && OpenPmsDentalBusiness.Api.SetupLists.SetupListCalls.IsDirect();i++) {//else the OpenPMS API, with the note
 					SheetFieldDefs.Delete(listSheetFieldDefs[i].SheetFieldDefNum);
 				}
 			}
@@ -151,7 +157,9 @@ namespace OpenPmsDental {
 				DialogResult=DialogResult.Cancel;
 				return;
 			}
-			AutoNotes.Delete(AutoNoteCur.AutoNoteNum);
+			if(!SetupSaveL.TrySave(() => AutoNotes.Delete(AutoNoteCur.AutoNoteNum))) {
+				return;
+			}
 			DataValid.SetInvalid(InvalidType.AutoNotes);
 			if(listSheetFieldDefs.Count>0) {
 				DataValid.SetInvalid(InvalidType.Sheets);//Otherwise a sheet filled here before the next refresh still has the deleted field.
@@ -168,13 +176,10 @@ namespace OpenPmsDental {
 			}
 			AutoNoteCur.AutoNoteName=textBoxAutoNoteName.Text;
 			AutoNoteCur.MainText=textMain.Text;
-			if(IsNew) {
-				AutoNotes.Insert(AutoNoteCur);
+			//AUTONOTE-ARRIVE: with its procedure codes
+			if(!SetupSaveL.TrySave(() => AutoNotes.SaveWithProcCodes(AutoNoteCur,IsNew ? null : _autoNoteOld,procCodes,_procCodesOld),AutoNoteCur,_autoNoteOld)) {
+				return;
 			}
-			else {
-				AutoNotes.Update(AutoNoteCur);
-			}
-			AutoNoteProcCodes.Save(AutoNoteCur.AutoNoteNum,procCodes);//AUTONOTE-ARRIVE
 			DataValid.SetInvalid(InvalidType.AutoNotes);
 			DialogResult=DialogResult.OK;
 		}

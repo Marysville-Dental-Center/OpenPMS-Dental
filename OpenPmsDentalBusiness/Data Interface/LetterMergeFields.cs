@@ -67,6 +67,7 @@ namespace OpenPmsDentalBusiness{
 				letterMergeField.FieldNum=Meth.GetLong(MethodBase.GetCurrentMethod(),letterMergeField);
 				return letterMergeField.FieldNum;
 			}
+			Api.SetupLists.SetupListCalls.CheckDirect("lettermergefield");
 			return Crud.LetterMergeFieldCrud.Insert(letterMergeField);
 		}
 
@@ -102,6 +103,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),letterMergeNum);
 				return;
 			}
+			Api.SetupLists.SetupListCalls.CheckDirect("lettermergefield");
 			string command="DELETE FROM lettermergefield "
 				+"WHERE LetterMergeNum = "+POut.Long(letterMergeNum);
 			Db.NonQ(command);

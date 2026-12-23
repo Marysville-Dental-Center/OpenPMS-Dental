@@ -44,13 +44,20 @@ namespace OpenPmsDentalBusiness{
 				equip.EquipmentNum=Meth.GetLong(MethodBase.GetCurrentMethod(),equip);
 				return equip.EquipmentNum;
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				return Api.Rows.ApiRows.Insert(equip);
+			}
 			return Crud.EquipmentCrud.Insert(equip);
 		}
 
-		///<summary></summary>
-		public static void Update(Equipment equip) {
+		///<summary>equipOld is the row as the window loaded it: a routed save (MA-ROUTE-1) is refused when someone else changed it since.</summary>
+		public static void Update(Equipment equip,Equipment equipOld) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),equip);
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),equip,equipOld);
+				return;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.Rows.ApiRows.Update(equip,equipOld);
 				return;
 			}
 			Crud.EquipmentCrud.Update(equip);
@@ -60,6 +67,10 @@ namespace OpenPmsDentalBusiness{
 		public static void Delete(Equipment equip) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),equip);
+				return;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.Rows.ApiRows.Delete(equip);
 				return;
 			}
 			string command="DELETE FROM equipment" 

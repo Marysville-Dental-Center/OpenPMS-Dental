@@ -6,6 +6,7 @@ using System.Linq;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDental {
 	public partial class FormCertEmployee:FormODBase {
@@ -45,7 +46,9 @@ namespace OpenPmsDental {
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete Certification Completion?")) {
 				return;
 			}
-			CertEmployees.Delete(CertEmployee.CertEmployeeNum);
+			if(!SetupSaveL.TrySave(() => CertEmployees.Delete(CertEmployee.CertEmployeeNum))) {
+				return;
+			}
 			DialogResult=DialogResult.OK;
 		}
 
@@ -58,16 +61,22 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Date can not be greater than today.");
 				return;
 			}
+			CertEmployee certEmployeeOld=SetupListRefusal.CopyOf(CertEmployee);//nothing changes it before here
 			CertEmployee.DateCompleted=PIn.Date(textDateCompleted.Text);
 			CertEmployee.Note=PIn.String(textNote.Text);
 			CertEmployee.UserNum=Security.CurUser.UserNum;
-			if(CertEmployee.IsNew) {
-				CertEmployee.CertNum=Cert.CertNum;
-				CertEmployee.EmployeeNum=Employee.EmployeeNum;				
-				CertEmployees.Insert(CertEmployee);				
-			}
-			else {
-				CertEmployees.Update(CertEmployee);
+			bool isSaved=SetupSaveL.TrySave(() => {
+				if(CertEmployee.IsNew) {
+					CertEmployee.CertNum=Cert.CertNum;
+					CertEmployee.EmployeeNum=Employee.EmployeeNum;				
+					CertEmployees.Insert(CertEmployee);				
+				}
+				else {
+					CertEmployees.Update(CertEmployee,certEmployeeOld);
+				}
+			},CertEmployee,certEmployeeOld);
+			if(!isSaved) {
+				return;
 			}
 			DialogResult=DialogResult.OK;
 		}

@@ -5,6 +5,7 @@ using System.Collections;
 using System.ComponentModel;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDental{
 	/// <summary></summary>
@@ -12,6 +13,8 @@ namespace OpenPmsDental{
 		///<summary></summary>
 		public bool IsNew;
 		public Letter LetterCur;
+		///<summary>As loaded.</summary>
+		private Letter _letterOld;
 
 		///<summary></summary>
 		public FormLetterEdit()
@@ -25,6 +28,7 @@ namespace OpenPmsDental{
 		}
 
 		private void FormLetterEdit_Load(object sender, System.EventArgs e) {
+			_letterOld=SetupListRefusal.CopyOf(LetterCur);
 			textDescription.Text=LetterCur.Description;
 			textBody.Text=LetterCur.BodyText;
 		}
@@ -32,12 +36,16 @@ namespace OpenPmsDental{
 		private void butSave_Click(object sender, System.EventArgs e) {
 			LetterCur.Description=textDescription.Text;
 			LetterCur.BodyText=textBody.Text;
-			if(IsNew){
-				Letters.Insert(LetterCur);
-				DialogResult=DialogResult.OK;
+			bool isSaved=SetupSaveL.TrySave(() => {
+				if(IsNew){
+					Letters.Insert(LetterCur);
+					return;
+				}
+				Letters.Update(LetterCur,_letterOld);
+			},LetterCur,_letterOld);
+			if(!isSaved) {
 				return;
 			}
-			Letters.Update(LetterCur);
 			DialogResult=DialogResult.OK;
 		}
 

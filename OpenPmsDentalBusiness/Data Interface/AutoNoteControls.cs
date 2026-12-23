@@ -74,6 +74,9 @@ namespace OpenPmsDentalBusiness {
 				autoNoteControl.AutoNoteControlNum=Meth.GetLong(MethodBase.GetCurrentMethod(),autoNoteControl);
 				return autoNoteControl.AutoNoteControlNum;
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				return Api.Rows.ApiRows.Insert(autoNoteControl);
+			}
 			return Crud.AutoNoteControlCrud.Insert(autoNoteControl);
 		}
 
@@ -94,12 +97,18 @@ namespace OpenPmsDentalBusiness {
 				autoNoteControl.Descript=listSerializableAutoNoteControls[i].Descript;
 				listAutoNoteControls.Add(autoNoteControl);
 			}
+			Api.SetupLists.SetupListCalls.CheckDirect("autonotecontrol");
 			Crud.AutoNoteControlCrud.InsertMany(listAutoNoteControls);
 		}
 
-		public static void Update(AutoNoteControl autoNoteControl) {
+		///<summary>autoNoteControlOld is the row as the window loaded it: a routed save (MA-ROUTE-1) is refused when someone else changed it since.</summary>
+		public static void Update(AutoNoteControl autoNoteControl,AutoNoteControl autoNoteControlOld) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),autoNoteControl);
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),autoNoteControl,autoNoteControlOld);
+				return;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.Rows.ApiRows.Update(autoNoteControl,autoNoteControlOld);
 				return;
 			}
 			Crud.AutoNoteControlCrud.Update(autoNoteControl);
@@ -108,6 +117,10 @@ namespace OpenPmsDentalBusiness {
 		public static void Delete(long autoNoteControlNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),autoNoteControlNum);
+				return;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.Rows.ApiRows.Delete(new AutoNoteControl { AutoNoteControlNum=autoNoteControlNum });
 				return;
 			}
 			//no validation for now.

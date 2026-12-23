@@ -313,7 +313,9 @@ namespace OpenPmsDental{
 		
 		///<summary>Updates the preference value directly if practice's language is selected. If an alternate language is selected, a translation in LanguagePat is either updated if it exists or created if it doesn't yet exist. Updates cache</summary>
 		private void UpsertPrefTranslation(PrefName prefName,string message) {
-			LanguagePats.UpsertPrefTranslation(prefName,_languageSelected,message);
+			if(!SetupSaveL.TrySave(() => LanguagePats.UpsertPrefTranslation(prefName,_languageSelected,message))) {
+				return;
+			}
 			Signalods.SetInvalid(InvalidType.Languages);
 			LanguagePats.RefreshCache();
 		}

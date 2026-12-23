@@ -443,9 +443,12 @@ namespace OpenPmsDental{
 				return;
 			}
 			//Update DefLinks if any Restricted-To Blockouts changed
-			DefLinks.DeleteAllForFKey(RecallTypeCur.RecallTypeNum,DefLinkType.RecallType);//Remove all blockout restrictions before inserting the new set
 			List<long> listRestrictionBlockoutDefNums=_listDefsCur.Select(x => x.DefNum).ToList();
-			DefLinks.InsertDefLinksForDefs(listRestrictionBlockoutDefNums,RecallTypeCur.RecallTypeNum,DefLinkType.RecallType);//Add blockout restrictions to this recall type
+			bool isSaved=SetupSaveL.TrySave(() => DefLinks.SetLinks(DefLinkType.RecallType,RecallTypeCur.RecallTypeNum,listRestrictionBlockoutDefNums,
+				DefLinks.GetListByFKey(RecallTypeCur.RecallTypeNum,DefLinkType.RecallType)));
+			if(!isSaved) {
+				return;//the recall type itself is saved; the window stays open to save its blockouts again
+			}
 			DialogResult=DialogResult.OK;
 		}
 

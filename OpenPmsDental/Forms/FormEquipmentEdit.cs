@@ -6,12 +6,15 @@ using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.SetupLists;
 using CodeBase;
 
 namespace OpenPmsDental {
 	public partial class FormEquipmentEdit:FormODBase {
 		public Equipment EquipmentCur;
 		public bool IsNew;
+		///<summary>As loaded.</summary>
+		private Equipment _equipmentOld;
 
 		public FormEquipmentEdit() {
 			InitializeComponent();
@@ -20,6 +23,7 @@ namespace OpenPmsDental {
 		}
 
 		private void FormEquipmentEdit_Load(object sender,EventArgs e) {
+			_equipmentOld=SetupListRefusal.CopyOf(EquipmentCur);
 			textDateEntry.Text=EquipmentCur.DateEntry.ToShortDateString();
 			textDescription.Text=EquipmentCur.Description;
 			textSerialNumber.Text=EquipmentCur.SerialNumber;
@@ -52,7 +56,9 @@ namespace OpenPmsDental {
 				return;
 			}
 			try{
-				Equipments.Delete(EquipmentCur);
+				if(!SetupSaveL.TrySave(() => Equipments.Delete(EquipmentCur))) {
+					return;
+				}
 			}
 			catch(ApplicationException ex){
 				MessageBox.Show(ex.Message);
@@ -101,11 +107,16 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Serial number already in use.  Please enter another.");
 				return;
 			}
-			if(IsNew) {
-				Equipments.Insert(EquipmentCur);
-			}
-			else {
-				Equipments.Update(EquipmentCur);
+			bool isSaved=SetupSaveL.TrySave(() => {
+				if(IsNew) {
+					Equipments.Insert(EquipmentCur);
+				}
+				else {
+					Equipments.Update(EquipmentCur,_equipmentOld);
+				}
+			},EquipmentCur,_equipmentOld);
+			if(!isSaved) {
+				return;
 			}
 			DialogResult=DialogResult.OK;
 		}

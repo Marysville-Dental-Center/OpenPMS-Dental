@@ -78,6 +78,7 @@ namespace OpenPmsDentalBusiness{
 				cat.QuickPasteCatNum=Meth.GetLong(MethodBase.GetCurrentMethod(),cat);
 				return cat.QuickPasteCatNum;
 			}
+			Api.SetupLists.SetupListCalls.CheckDirect("quickpastecat");
 			return Crud.QuickPasteCatCrud.Insert(cat);
 		}
 
@@ -87,6 +88,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),cat);
 				return;
 			}
+			Api.SetupLists.SetupListCalls.CheckDirect("quickpastecat");
 			Crud.QuickPasteCatCrud.Update(cat);
 		}
 
@@ -96,6 +98,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),cat);
 				return;
 			}
+			Api.SetupLists.SetupListCalls.CheckDirect("quickpastecat");
 			string command="DELETE from quickpastecat WHERE QuickPasteCatNum = '"
 				+POut.Long(cat.QuickPasteCatNum)+"'";
  			Db.NonQ(command);
@@ -146,6 +149,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),listNew,listOld);
 			}
+			Api.SetupLists.SetupListCalls.CheckDirect("quickpastecat");
 			return Crud.QuickPasteCatCrud.Sync(listNew.Select(x=>x.Copy()).ToList(),listOld.Select(x=>x.Copy()).ToList());
 		}
 
@@ -157,6 +161,9 @@ namespace OpenPmsDentalBusiness{
 		{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),listQuickPasteCatsNew,listQuickPasteCatsOld,listQuickPasteNotesNew,listQuickPasteNotesOld);
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				return Api.SetupLists.ApiSetupWholeLists.SaveQuickPaste(listQuickPasteCatsNew,listQuickPasteCatsOld,listQuickPasteNotesNew,listQuickPasteNotesOld);
 			}
 			List<QuickPasteCat> listQuickPasteCats=listQuickPasteCatsNew.Select(x => x.Copy()).ToList();
 			List<QuickPasteCat> listQuickPasteCatsDb=listQuickPasteCatsOld.Select(x => x.Copy()).ToList();

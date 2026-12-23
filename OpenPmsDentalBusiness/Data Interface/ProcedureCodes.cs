@@ -854,7 +854,7 @@ namespace OpenPmsDentalBusiness{
 					Defs.RefreshCache();
 					string logText=Lans.g("Defintions","Definition edited:")+" "+def.ItemName+" "
 						+Lans.g("Defintions","with category:")+" "+def.Category.GetDescription();
-					SecurityLogs.MakeLogEntry(EnumPermType.DefEdit,0,logText);
+					Defs.MakeLogEntry(logText);
 				}
 			}
 			if(catNum==0) {
@@ -868,7 +868,7 @@ namespace OpenPmsDentalBusiness{
 				Defs.RefreshCache();
 				string logText=Lans.g("Defintions","Definition created:")+" "+def.ItemName+" "
 					+Lans.g("Defintions","with category:")+" "+def.Category.GetDescription();
-				SecurityLogs.MakeLogEntry(EnumPermType.DefEdit,0,logText);
+				Defs.MakeLogEntry(logText);
 				catNum=def.DefNum;
 			}
 			for(int i=0;i<table.Rows.Count;i++) {
@@ -888,7 +888,7 @@ namespace OpenPmsDentalBusiness{
 					Defs.RefreshCache();
 					string logText=Lans.g("Defintions","Definition edited:")+" "+def.ItemName+" "
 						+Lans.g("Defintions","with category:")+" "+def.Category.GetDescription();
-					SecurityLogs.MakeLogEntry(EnumPermType.DefEdit,0,logText);
+					Defs.MakeLogEntry(logText);
 				}
 			}
 		}
@@ -945,7 +945,7 @@ namespace OpenPmsDentalBusiness{
 				Defs.Insert(def);
 				string logText=Lans.g("Defintions","Definition created:")+" "+def.ItemName+" "
 					+Lans.g("Defintions","with category:")+" "+def.Category.GetDescription();
-				SecurityLogs.MakeLogEntry(EnumPermType.DefEdit,0,logText);
+				Defs.MakeLogEntry(logText);
 				itemorder++;
 			}
 		}
@@ -1004,7 +1004,7 @@ namespace OpenPmsDentalBusiness{
 				Defs.Insert(def);
 				string logText=Lans.g("Defintions","Definition created:")+" "+def.ItemName+" "
 					+Lans.g("Defintions","with category:")+" "+def.Category.GetDescription();
-				SecurityLogs.MakeLogEntry(EnumPermType.DefEdit,0,logText);
+				Defs.MakeLogEntry(logText);
 			}
 		}
 

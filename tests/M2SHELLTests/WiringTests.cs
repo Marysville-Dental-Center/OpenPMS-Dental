@@ -92,17 +92,24 @@ namespace M2SHELLTests {
 		[TestMethod]
 		public void ChartViewWindow_LogsAddEditDelete() {
 			string form=TestPaths.ReadRepoFile("OpenPmsDental","Forms","FormChartView.cs");
-			StringAssert.Contains(GetMethod(form,"private void butDelete_Click("),"ChartViews.LogDeleted(ChartViewCur);");
+			string business=TestPaths.ReadRepoFile("OpenPmsDentalBusiness","Data Interface","ChartViews.cs");
+			//The window saves and deletes in one call of the business class, which logs (MA-ROUTE-1; through the OpenPMS API, the API does).
+			StringAssert.Contains(GetMethod(form,"private void butDelete_Click("),"ChartViews.DeleteWithDisplayFields(ChartViewCur)");
+			StringAssert.Contains(GetMethod(business,"public static void DeleteWithDisplayFields("),"LogDeleted(chartView);");
 			string save=GetMethod(form,"private void butSave_Click(");
-			StringAssert.Contains(save,"ChartViews.LogAdded(ChartViewCur);");
-			StringAssert.Contains(save,"ChartViews.LogEdited(_chartViewOld,ChartViewCur,_listDisplayFieldsOld,_listDisplayFieldsShowing);");
+			StringAssert.Contains(save,"ChartViews.SaveWithDisplayFields(ChartViewCur,ChartViewCur.IsNew ? null : _chartViewOld,_listDisplayFieldsShowing,");
+			StringAssert.Contains(GetMethod(business,"public static void SaveWithDisplayFields("),"LogAdded(chartView);");
+			StringAssert.Contains(GetMethod(business,"public static void SaveWithDisplayFields("),
+				"LogEdited(chartViewOld,chartView,listDisplayFieldsOld,listDisplayFields);");
 			StringAssert.Contains(GetMethod(form,"private void FormChartView_Load("),"_chartViewOld=ChartViewCur.Copy();");
 		}
 
 		[TestMethod]
 		public void ChartModule_LogsMoves() {
 			string source=TestPaths.ReadRepoFile("OpenPmsDental","Main Modules","ControlChart.cs");
-			StringAssert.Contains(GetMethod(source,"private void SwapChartViews("),"ChartViews.LogMoved(_listChartViews[newIdx],oldIdx,newIdx);");
+			StringAssert.Contains(GetMethod(source,"private void SwapChartViews("),"ChartViews.Move(_listChartViews,oldIdx,newIdx)");
+			StringAssert.Contains(GetMethod(TestPaths.ReadRepoFile("OpenPmsDentalBusiness","Data Interface","ChartViews.cs"),"public static void Move("),
+				"LogMoved(listChartViews[indexTo],indexFrom,indexTo);");
 		}
 		#endregion
 	}

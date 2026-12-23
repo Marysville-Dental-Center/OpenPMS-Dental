@@ -172,7 +172,7 @@ namespace OpenPmsDentalBusiness {
 				Def def=new Def { Category=DefCat.TxPriorities,ItemName=name,ItemOrder=itemOrder };
 				Defs.Insert(def);
 				itemOrder++;
-				SecurityLogs.MakeLogEntry(EnumPermType.DefEdit,0,Lans.g("Defintions","Definition created:")+" "+def.ItemName+" "
+				Defs.MakeLogEntry(Lans.g("Defintions","Definition created:")+" "+def.ItemName+" "
 					+Lans.g("Defintions","with category:")+" "+def.Category.GetDescription()+" (FB-3e: a procedure button's visit)");
 			}
 			Defs.RefreshCache();//the caller tells the other computers (DataValid.SetInvalid(InvalidType.Defs))

@@ -85,6 +85,9 @@ namespace OpenPmsDentalBusiness {
 				autoNote.AutoNoteNum=Meth.GetLong(MethodBase.GetCurrentMethod(),autoNote);
 				return autoNote.AutoNoteNum;
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				return Api.SetupLists.SetupListOperations.GetAdapter<AutoNote>(Api.SetupLists.SetupListOperations.TableAutoNote).Insert(autoNote);
+			}
 			return Crud.AutoNoteCrud.Insert(autoNote);
 		}
 
@@ -104,22 +107,53 @@ namespace OpenPmsDentalBusiness {
 				newNote.MainText=listSerializableAutoNotes[i].MainText;
 				listAutoNotes.Add(newNote);
 			}
+			Api.SetupLists.SetupListCalls.CheckDirect("autonote");
 			Crud.AutoNoteCrud.InsertMany(listAutoNotes);
 		}
 
-		///<summary></summary>
-		public static void Update(AutoNote autoNote) {
+		///<summary>autoNoteOld is the row as the window loaded it: a routed save (MA-ROUTE-1) is refused when someone else changed it since.</summary>
+		public static void Update(AutoNote autoNote,AutoNote autoNoteOld) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),autoNote);
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),autoNote,autoNoteOld);
+				return;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.SetupLists.SetupListOperations.GetAdapter<AutoNote>(Api.SetupLists.SetupListOperations.TableAutoNote).Update(autoNote,autoNoteOld);
 				return;
 			}
 			Crud.AutoNoteCrud.Update(autoNote);
+		}
+
+		///<summary>Saves the auto note with its procedure codes (tidied by AutoNoteProcCodes.Tidy), as Edit Auto Note does. autoNoteOld and procCodesOld are
+		///what the window loaded; autoNoteOld is null for a new note.</summary>
+		public static void SaveWithProcCodes(AutoNote autoNote,AutoNote autoNoteOld,string procCodes,string procCodesOld) {
+			Meth.NoCheckMiddleTierRole();
+			bool isDirect=Api.SetupLists.SetupListCalls.IsDirect();
+			if(!isDirect && procCodes!=procCodesOld) {
+				//MA-ROUTE-1: the OpenPMS API does not serve autonoteproccode yet. Refused before anything is saved, not dropped in silence.
+				throw new Api.ApiException("updateAutoNote",0,"not_served","",Lans.g("FormAutoNoteEdit","The procedure codes of an auto note cannot be changed through the "
+					+"OpenPMS API yet. Nothing was saved."));
+			}
+			if(autoNoteOld==null) {
+				Insert(autoNote);
+			}
+			else {
+				Update(autoNote,autoNoteOld);
+			}
+			if(isDirect) {
+				AutoNoteProcCodes.Save(autoNote.AutoNoteNum,procCodes);
+			}
 		}
 
 		///<summary></summary>
 		public static void Delete(long autoNoteNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),autoNoteNum);
+				return;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				//The API deletes the note's procedure codes and the sheet fields that name it too.
+				Api.SetupLists.SetupListOperations.GetAdapter<AutoNote>(Api.SetupLists.SetupListOperations.TableAutoNote).Delete(new AutoNote { AutoNoteNum=autoNoteNum });
 				return;
 			}
 			string command="DELETE FROM autonote "
@@ -144,10 +178,31 @@ namespace OpenPmsDentalBusiness {
 			return autoNoteNum;
 		}
 
+		///<summary>Adds the auto notes and prompts of a file, logged, and returns how many of each were new. A prompt that is there already is left out, and one
+		///that only has the name of one is renamed, with the notes that use it (AutoNoteControls.RemoveDuplicatesFromList; the OpenPMS API does the same).
+		///</summary>
+		public static (int countAutoNotes,int countAutoNoteControls) Import(TransferableAutoNotes transferableAutoNotes) {
+			Meth.NoCheckMiddleTierRole();
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				return Api.SetupLists.ApiSetupRecords.ImportAutoNotes(transferableAutoNotes,transferableAutoNotes.AutoNotes,transferableAutoNotes.AutoNoteControls);
+			}
+			AutoNoteControls.RemoveDuplicatesFromList(transferableAutoNotes.AutoNoteControls,transferableAutoNotes.AutoNotes);
+			AutoNoteControls.InsertBatch(transferableAutoNotes.AutoNoteControls);
+			InsertBatch(transferableAutoNotes.AutoNotes);
+			int countAutoNotes=transferableAutoNotes.AutoNotes.Count;
+			int countAutoNoteControls=transferableAutoNotes.AutoNoteControls.Count;
+			SecurityLogs.MakeLogEntry(EnumPermType.AutoNoteQuickNoteEdit,0,$"Auto Note Import. {countAutoNotes} new Auto Notes, {countAutoNoteControls} new Prompts");
+			return (countAutoNotes,countAutoNoteControls);
+		}
+
 		///<summary>Changes only the category of an auto note, so a text another computer changed since the list was filled is kept.</summary>
 		public static void UpdateCategory(long autoNoteNum,long category) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),autoNoteNum,category);
+				return;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.SetupLists.ApiSetupRecords.UpdateAutoNoteCategory(autoNoteNum,category);
 				return;
 			}
 			string command="UPDATE autonote SET Category="+POut.Long(category)+" WHERE AutoNoteNum="+POut.Long(autoNoteNum);
@@ -239,6 +294,7 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetLong(MethodBase.GetCurrentMethod(),autoNoteCatDefNum);
 			}
+			Api.SetupLists.SetupListCalls.CheckDirect("autonote");
 			string command="UPDATE autonote SET Category=0 WHERE Category="+POut.Long(autoNoteCatDefNum);
 			return Db.NonQ(command);
 		}

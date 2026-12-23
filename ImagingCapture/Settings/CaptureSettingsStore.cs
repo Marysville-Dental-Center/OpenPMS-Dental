@@ -85,7 +85,7 @@ namespace ImagingCapture.Settings {
 				IsHidden=false,
 				ItemOrder=Defs.GetDefsForCategory(DefCat.ImageCats).Count,
 			};
-			SecurityLogs.MakeLogEntry(EnumPermType.DefEdit,0,"Definition created: "+def.ItemName+" with category: "+def.Category.GetDescription());
+			Defs.MakeLogEntry("Definition created: "+def.ItemName+" with category: "+def.Category.GetDescription());
 			long defNum=Defs.Insert(def);
 			Signalods.SetInvalid(InvalidType.Defs);
 			Defs.RefreshCache();

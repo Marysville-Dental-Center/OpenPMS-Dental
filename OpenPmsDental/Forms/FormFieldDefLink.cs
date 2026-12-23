@@ -13,6 +13,9 @@ namespace OpenPmsDental {
 		private List<PatFieldDef> _listPatFieldDefs;
 		private FieldLocations _fieldLocation;
 
+		///<summary>As loaded.</summary>
+		private List<FieldDefLink> _listFieldDefLinksOld;
+
 		public FormFieldDefLink(FieldLocations fieldLocation=FieldLocations.Account) {
 			InitializeComponent();
 			InitializeLayoutManager();
@@ -29,6 +32,7 @@ namespace OpenPmsDental {
 				}
 			}
 			_listFieldDefLinks=FieldDefLinks.GetDeepCopy();
+			_listFieldDefLinksOld=_listFieldDefLinks.ConvertAll(x => x.Clone());
 			_listApptFieldDefs=ApptFieldDefs.GetDeepCopy();
 			_listPatFieldDefs=PatFieldDefs.GetDeepCopy(true);
 			FillGridDisplayed();
@@ -213,7 +217,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
-			FieldDefLinks.Sync(_listFieldDefLinks);
+			if(!SetupSaveL.TrySave(() => FieldDefLinks.Sync(_listFieldDefLinks,_listFieldDefLinksOld))) {
+				return;
+			}
 			DataValid.SetInvalid(InvalidType.PatFields);
 			DialogResult=DialogResult.OK;
 		}

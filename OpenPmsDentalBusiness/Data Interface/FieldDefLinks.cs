@@ -67,9 +67,14 @@ namespace OpenPmsDentalBusiness{
 		}
 		#endregion
 
-		public static bool Sync(List<FieldDefLink> listFieldDefLinksNew) {
+		///<summary>Saves the whole list. listFieldDefLinksOld is the list as the window loaded it: a routed save (MA-ROUTE-1) is refused when someone else
+		///changed it since; the program's own compares with the database as it is now.</summary>
+		public static bool Sync(List<FieldDefLink> listFieldDefLinksNew,List<FieldDefLink> listFieldDefLinksOld) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetBool(MethodBase.GetCurrentMethod(),listFieldDefLinksNew);
+				return Meth.GetBool(MethodBase.GetCurrentMethod(),listFieldDefLinksNew,listFieldDefLinksOld);
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				return Api.SetupLists.ApiSetupWholeLists.SaveFieldDefLinks(listFieldDefLinksNew,listFieldDefLinksOld);
 			}
 			string command="SELECT * FROM fielddeflink";
 			List<FieldDefLink> listFieldDefLinksDb=Crud.FieldDefLinkCrud.SelectMany(command);

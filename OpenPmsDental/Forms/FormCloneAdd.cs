@@ -238,11 +238,7 @@ namespace OpenPmsDental {
 			if(patientClone!=null) {
 				PatNumClone=patientClone.PatNum;
 				if(defNum!=0) {
-					DefLinks.Insert(new DefLink() {
-						DefNum=defNum,
-						FKey=PatNumClone,
-						LinkType=DefLinkType.Patient,
-					});
+					SetupSaveL.TrySave(() => DefLinks.SetLinks(DefLinkType.Patient,PatNumClone,new List<long> { defNum },new List<DefLink>()));
 				}
 			}
 			DialogResult=DialogResult.OK;

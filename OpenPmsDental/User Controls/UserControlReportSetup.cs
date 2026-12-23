@@ -13,6 +13,8 @@ namespace OpenPmsDental.User_Controls {
 	///setting of 26.1 is kept; the rules are in ReportSetupLayout and ReportPermissionEdit.</summary>
 	public partial class UserControlReportSetup:UserControl {
 		public List<DisplayReport> ListDisplayReportAll;
+		///<summary>As loaded.</summary>
+		public List<DisplayReport> ListDisplayReportsOld;
 		public List<GroupPermission> ListGroupPermissionsForReports;
 		public List<GroupPermission> ListGroupPermissionsOld;
 		private List<UserGroup> _listUserGroups;
@@ -56,6 +58,7 @@ namespace OpenPmsDental.User_Controls {
 			labelAllowedCount.Visible=_isPermissionMode;
 			if(refreshData) {
 				ListDisplayReportAll=DisplayReports.GetAll(true);
+				ListDisplayReportsOld=ListDisplayReportAll.ConvertAll(x => x.Copy());
 				if(_isCEMT) {//CEMT can only synchronize display reports with internal names.
 					ListDisplayReportAll.RemoveAll(x => string.IsNullOrWhiteSpace(x.InternalName));
 				}

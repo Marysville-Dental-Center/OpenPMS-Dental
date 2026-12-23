@@ -321,13 +321,13 @@ namespace OpenPmsDental {
 			if(listAvailableFields.SelectedIndices.Count==0) {
 				return;
 			}
-			RequiredField requiredField;
+			List<RequiredFieldName> listRequiredFieldNames=new List<RequiredFieldName>();
 			for(int i=0;i<listAvailableFields.SelectedIndices.Count;i++) {
-				requiredField=new RequiredField();
-				requiredField.FieldType=(RequiredFieldType)comboFieldTypes.SelectedIndex;
-				requiredField.FieldName=_listRequiredFieldNames[listAvailableFields.SelectedIndices[i]];
-				RequiredFields.Insert(requiredField);
-			}			
+				listRequiredFieldNames.Add(_listRequiredFieldNames[listAvailableFields.SelectedIndices[i]]);
+			}
+			if(!SetupSaveL.TrySave(() => RequiredFields.InsertMany((RequiredFieldType)comboFieldTypes.SelectedIndex,listRequiredFieldNames))) {
+				return;
+			}
 			RequiredFields.RefreshCache();
 			FillAvailable();
 			FillMain();
@@ -348,13 +348,15 @@ namespace OpenPmsDental {
 			{
 				return;
 			}
-			RequiredField requiredField;
+			List<RequiredField> listRequiredFieldsRemoved=new List<RequiredField>();
 			for(int i=0;i<gridMain.SelectedIndices.Length;i++) {
-				requiredField=_listRequiredFields[gridMain.SelectedIndices[i]];
-				if(requiredField.FieldName==RequiredFieldName.MedicaidState) {
-					checkMedicaidLength.Checked=false;
-				}
-				RequiredFields.Delete(requiredField.RequiredFieldNum);
+				listRequiredFieldsRemoved.Add(_listRequiredFields[gridMain.SelectedIndices[i]]);
+			}
+			if(!SetupSaveL.TrySave(() => RequiredFields.DeleteMany(listRequiredFieldsRemoved.ConvertAll(x => x.RequiredFieldNum)))) {
+				return;
+			}
+			if(listRequiredFieldsRemoved.Exists(x => x.FieldName==RequiredFieldName.MedicaidState)) {
+				checkMedicaidLength.Checked=false;
 			}
 			RequiredFields.RefreshCache();
 			FillAvailable();
@@ -401,8 +403,12 @@ namespace OpenPmsDental {
 			for(int i=0;i<gridConditions.SelectedIndices.Length;i++) {
 				//Delete all the conditions of the same type
 				requiredFieldNameSelectedType=(RequiredFieldName)gridConditions.ListGridRows[gridConditions.SelectedIndices[i]].Tag;
-				RequiredFieldConditions.DeleteAll(_requiredField.ListRequiredFieldConditions.FindAll(x => x.ConditionType==requiredFieldNameSelectedType)
-					.Select(x => x.RequiredFieldConditionNum).ToList());
+				List<RequiredFieldCondition> listRequiredFieldConditions=_requiredField.ListRequiredFieldConditions.FindAll(x => x.ConditionType==requiredFieldNameSelectedType);
+				if(!SetupSaveL.TrySave(() => RequiredFieldConditions.SetConditions(_requiredField.RequiredFieldNum,requiredFieldNameSelectedType,
+					new List<RequiredFieldCondition>(),listRequiredFieldConditions)))
+				{
+					break;//those deleted before it are shown so below
+				}
 			}
 			_requiredField.RefreshConditions();
 			FillConditions();

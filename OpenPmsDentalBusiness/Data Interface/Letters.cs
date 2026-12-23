@@ -62,10 +62,14 @@ namespace OpenPmsDentalBusiness{
 		}
 		#endregion
 
-		///<summary></summary>
-		public static void Update(Letter letter){
+		///<summary>letterOld is the row as the window loaded it: a routed save (MA-ROUTE-1) is refused when someone else changed it since.</summary>
+		public static void Update(Letter letter,Letter letterOld){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),letter);
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),letter,letterOld);
+				return;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.Rows.ApiRows.Update(letter,letterOld);
 				return;
 			}
 			Crud.LetterCrud.Update(letter);
@@ -77,6 +81,9 @@ namespace OpenPmsDentalBusiness{
 				letter.LetterNum=Meth.GetLong(MethodBase.GetCurrentMethod(),letter);
 				return letter.LetterNum;
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				return Api.Rows.ApiRows.Insert(letter);
+			}
 			return Crud.LetterCrud.Insert(letter);
 		}
 
@@ -84,6 +91,10 @@ namespace OpenPmsDentalBusiness{
 		public static void Delete(Letter letter){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),letter);
+				return;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.Rows.ApiRows.Delete(letter);
 				return;
 			}
 			string command="DELETE from letter WHERE LetterNum = '"+letter.LetterNum.ToString()+"'";

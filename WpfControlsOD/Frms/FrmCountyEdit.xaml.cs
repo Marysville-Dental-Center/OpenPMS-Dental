@@ -54,13 +54,19 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,nameProblem);
 				return;
 			}
+			County countyOld=OpenPmsDentalBusiness.Api.SetupLists.SetupListRefusal.CopyOf(CountyCur);
 			CountyCur.CountyName=textCountyName.Text;
 			CountyCur.CountyCode=textCountyCode.Text;
-			if(IsNew){
-				Counties.Insert(CountyCur);
-			}
-			else{//existing County
-				Counties.Update(CountyCur);
+			bool isSaved=SetupSaveL.TrySave(() => {
+				if(IsNew){
+					Counties.Insert(CountyCur);
+				}
+				else{//existing County
+					Counties.Update(CountyCur,countyOld);
+				}
+			},CountyCur,countyOld);
+			if(!isSaved) {
+				return;
 			}
 			IsDialogOK=true;
 		}

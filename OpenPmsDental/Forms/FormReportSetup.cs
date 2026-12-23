@@ -291,6 +291,12 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			userControlReportSetup.CommitPendingEdit();//A display name still being typed when Save is clicked.
+			bool isReportsChanged=false;
+			//First, since the OpenPMS API can refuse it: then nothing of this window is saved.
+			if(!SetupSaveL.TrySave(() => isReportsChanged=DisplayReports.Sync(userControlReportSetup.ListDisplayReportAll,userControlReportSetup.ListDisplayReportsOld))) {
+				return;
+			}
 			List<string> listAllExcludeCodes=GetIncompleteProcsExcludeCodes();
 			_hasChanged |=Prefs.UpdateInt(PrefName.ReportsPPOwriteoffDefaultToProcDate,comboReportWriteoff.SelectedIndex);
 			_hasChanged |=Prefs.UpdateBool(PrefName.ReportsShowPatNum,checkReportsShowPatNum.Checked);
@@ -317,14 +323,13 @@ namespace OpenPmsDental {
 				DataValid.SetInvalid(InvalidType.Prefs);
 				SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Report settings have been changed.");
 			}
-			userControlReportSetup.CommitPendingEdit();//A display name still being typed when Save is clicked.
 			if(Security.IsAuthorized(EnumPermType.SecurityAdmin,true)) {
 				if(GroupPermissions.Sync(userControlReportSetup.ListGroupPermissionsForReports,userControlReportSetup.ListGroupPermissionsOld)) {
 					SecurityLogs.MakeLogEntry(EnumPermType.SecurityAdmin,0,"Report permissions have been changed.");
 				}
 				DataValid.SetInvalid(InvalidType.Security);
 			}
-			if(DisplayReports.Sync(userControlReportSetup.ListDisplayReportAll)) {
+			if(isReportsChanged) {
 				DataValid.SetInvalid(InvalidType.DisplayReports);
 			}
 			DialogResult=DialogResult.OK;

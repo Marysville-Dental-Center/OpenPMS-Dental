@@ -971,7 +971,7 @@ namespace OpenPmsDental{
 			butColorBleed.BackColor=colorDialog1.Color;
 			Def defMiscColors=_listDefsMiscColors[(int)DefCatMiscColors.PerioBleeding].Copy();
 			defMiscColors.ItemColor=colorDialog1.Color;
-			DefL.Update(defMiscColors);
+			SetupSaveL.TrySave(() => DefL.Update(defMiscColors));
 			Cache.Refresh(InvalidType.Defs);
 			_isLocalDefsChanged=true;
 			contrPerio.SetColors();
@@ -992,7 +992,7 @@ namespace OpenPmsDental{
 			butColorCalculus.BackColor=colorDialog1.Color;
 			Def defMiscColors=_listDefsMiscColors[(int)DefCatMiscColors.PerioCalculus].Copy();
 			defMiscColors.ItemColor=colorDialog1.Color;
-			DefL.Update(defMiscColors);
+			SetupSaveL.TrySave(() => DefL.Update(defMiscColors));
 			Cache.Refresh(InvalidType.Defs);
 			_isLocalDefsChanged=true;
 			contrPerio.SetColors();
@@ -1013,7 +1013,7 @@ namespace OpenPmsDental{
 			butColorPlaque.BackColor=colorDialog1.Color;
 			Def defMiscColors=_listDefsMiscColors[(int)DefCatMiscColors.PerioPlaque].Copy();
 			defMiscColors.ItemColor=colorDialog1.Color;
-			DefL.Update(defMiscColors);
+			SetupSaveL.TrySave(() => DefL.Update(defMiscColors));
 			Cache.Refresh(InvalidType.Defs);
 			_isLocalDefsChanged=true;
 			contrPerio.SetColors();
@@ -1034,7 +1034,7 @@ namespace OpenPmsDental{
 			butColorPus.BackColor=colorDialog1.Color;
 			Def defMiscColors=_listDefsMiscColors[(int)DefCatMiscColors.PerioSuppuration].Copy();
 			defMiscColors.ItemColor=colorDialog1.Color;
-			DefL.Update(defMiscColors);
+			SetupSaveL.TrySave(() => DefL.Update(defMiscColors));
 			Cache.Refresh(InvalidType.Defs);
 			_isLocalDefsChanged=true;
 			contrPerio.SetColors();

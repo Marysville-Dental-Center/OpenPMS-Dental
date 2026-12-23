@@ -371,9 +371,9 @@ namespace OpenPmsDental{
 				return;
 			}
 			try {
-				ChartViews.Delete(ChartViewCur.ChartViewNum);
-				DisplayFields.DeleteForChartView(ChartViewCur.ChartViewNum);
-				ChartViews.LogDeleted(ChartViewCur);
+				if(!SetupSaveL.TrySave(() => ChartViews.DeleteWithDisplayFields(ChartViewCur))) {
+					return;
+				}
 				DialogResult=DialogResult.OK;
 			}
 			catch(Exception ex) {
@@ -443,20 +443,12 @@ namespace OpenPmsDental{
 			ChartViewCur.ShowProcNotes=checkNotes.Checked;
 			ChartViewCur.IsAudit=checkAudit.Checked;
 			ChartViewCur.IsTpCharting=checkTPChart.Checked;		
-			if(ChartViewCur.IsNew) {
-				ChartViews.Insert(ChartViewCur);
+			bool isSaved=SetupSaveL.TrySave(() => ChartViews.SaveWithDisplayFields(ChartViewCur,ChartViewCur.IsNew ? null : _chartViewOld,_listDisplayFieldsShowing,
+				_listDisplayFieldsOld),ChartViewCur,_chartViewOld);
+			if(!isSaved) {
+				return;
 			}
-			else {
-				ChartViews.Update(ChartViewCur);
-			}
-			DisplayFields.SaveListForChartView(_listDisplayFieldsShowing,ChartViewCur.ChartViewNum);
 			DisplayFields.RefreshCache();
-			if(ChartViewCur.IsNew) {
-				ChartViews.LogAdded(ChartViewCur);
-			}
-			else {
-				ChartViews.LogEdited(_chartViewOld,ChartViewCur,_listDisplayFieldsOld,_listDisplayFieldsShowing);
-			}
 			DialogResult=DialogResult.OK;
 		}
 

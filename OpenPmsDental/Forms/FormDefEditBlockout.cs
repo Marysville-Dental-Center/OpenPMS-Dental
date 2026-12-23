@@ -15,6 +15,8 @@ namespace OpenPmsDental{
 		///<summary></summary>
 		public bool IsNew;
 		private Def _def;
+		///<summary>As loaded.</summary>
+		private readonly Def _defOld;
 		
 		///<summary></summary>
 		public FormDefEditBlockout(Def defCur) {
@@ -22,6 +24,7 @@ namespace OpenPmsDental{
 			InitializeLayoutManager(); 
 			Lan.F(this);
 			_def=defCur.Copy();
+			_defOld=defCur.Copy();
 		}
 
 		private void FormDefEdit_Load(object sender,System.EventArgs e) {
@@ -47,8 +50,9 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"Name required.");
 				return;
 			}
+			List<string> listReasonsAsked=new List<string>();
 			if(checkHidden.Checked && !IsNew
-				&& !DefL.CanHideDef(_def,DefL.GetOptionsForDefCats(new List<DefCat> { DefCat.BlockoutTypes }).First()))
+				&& !DefL.CanHideDef(_def,DefL.GetOptionsForDefCats(new List<DefCat> { DefCat.BlockoutTypes }).First(),listReasonsAsked))
 			{
 				return;//CanHideDef() showed why it cannot be hidden, as the Hide button does.
 			}
@@ -63,11 +67,16 @@ namespace OpenPmsDental{
 			_def.ItemValue=string.Join(",", listDescriptions);
 			_def.IsHidden=checkHidden.Checked;
 			_def.ItemColor=butColor.BackColor;
-			if(IsNew){
-				DefL.Insert(_def);
-			}
-			else{
-				DefL.Update(_def);
+			bool isSaved=SetupSaveL.TrySave(() => {
+				if(IsNew){
+					DefL.Insert(_def);
+				}
+				else{
+					DefL.Update(_def,_defOld,listReasonsAsked);
+				}
+			},_def,_defOld);
+			if(!isSaved) {
+				return;
 			}
 			DialogResult=DialogResult.OK;
 		}

@@ -92,6 +92,7 @@ namespace OpenPmsDentalBusiness{
 				pharmacy.PharmacyNum=Meth.GetLong(MethodBase.GetCurrentMethod(),pharmacy);
 				return pharmacy.PharmacyNum;
 			}
+			Api.SetupLists.SetupListCalls.CheckDirect("pharmacy");
 			return Crud.PharmacyCrud.Insert(pharmacy);
 		}
 
@@ -101,6 +102,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),pharmacy);
 				return;
 			}
+			Api.SetupLists.SetupListCalls.CheckDirect("pharmacy");
 			Crud.PharmacyCrud.Update(pharmacy);
 		}
 
@@ -110,7 +112,33 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),pharmacyNum);
 				return;
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.SetupLists.ApiSetupRecords.DeletePharmacy(pharmacyNum);//with its links to clinics
+				return;
+			}
 			Crud.PharmacyCrud.Delete(pharmacyNum);
+		}
+
+		///<summary>Saves the pharmacy with its links to clinics, all at once when Edit Pharmacy is saved. listPharmClinicsOld are the links the window loaded,
+		///only those of clinics the user may see: the others stay. pharmacyOld is null for a new one.</summary>
+		public static void SaveWithClinics(Pharmacy pharmacy,Pharmacy pharmacyOld,List<long> listClinicNums,List<PharmClinic> listPharmClinicsOld) {
+			Meth.NoCheckMiddleTierRole();
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.SetupLists.ApiSetupRecords.SavePharmacy(pharmacy,pharmacyOld,listClinicNums,listPharmClinicsOld.Select(x => x.ClinicNum).ToList());
+				return;
+			}
+			if(pharmacyOld==null) {
+				Insert(pharmacy);
+			}
+			else {
+				Update(pharmacy);
+			}
+			List<PharmClinic> listPharmClinicsNew=new List<PharmClinic>();
+			for(int i=0;i<listClinicNums.Count;i++) {
+				//if it existed before, add it to the list, otherwise create a new link.
+				listPharmClinicsNew.Add(listPharmClinicsOld.Find(x => x.ClinicNum==listClinicNums[i])??new PharmClinic(pharmacy.PharmacyNum,listClinicNums[i]));
+			}
+			PharmClinics.Sync(listPharmClinicsNew,listPharmClinicsOld);
 		}
 
 		public static string GetDescription(long PharmacyNum) {

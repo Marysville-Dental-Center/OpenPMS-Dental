@@ -74,6 +74,7 @@ namespace OpenPmsDentalBusiness{
 				automationCondition.AutomationConditionNum=Meth.GetLong(MethodBase.GetCurrentMethod(),automationCondition);
 				return automationCondition.AutomationConditionNum;
 			}
+			Api.SetupLists.SetupListCalls.CheckDirect("automationcondition");
 			return Crud.AutomationConditionCrud.Insert(automationCondition);
 		}
 
@@ -83,6 +84,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),automationCondition);
 				return;
 			}
+			Api.SetupLists.SetupListCalls.CheckDirect("automationcondition");
 			Crud.AutomationConditionCrud.Update(automationCondition);
 		}
 
@@ -92,6 +94,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),automationConditionNum);
 				return;
 			}
+			Api.SetupLists.SetupListCalls.CheckDirect("automationcondition");
 			string command= "DELETE FROM automationcondition WHERE AutomationConditionNum = "+POut.Long(automationConditionNum);
 			Db.NonQ(command);
 		}
@@ -101,6 +104,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),automationNum);
 				return;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				return;//Automations.Delete, which follows, deletes them with their automation in one call
 			}
 			string command= "DELETE FROM automationcondition WHERE AutomationNum = "+POut.Long(automationNum);
 			Db.NonQ(command);

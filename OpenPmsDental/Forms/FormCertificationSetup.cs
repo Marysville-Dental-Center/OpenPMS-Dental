@@ -6,6 +6,7 @@ using System.Linq;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.SetupLists;
 using OpenPmsDental.UI;
 
 namespace OpenPmsDental {
@@ -40,11 +41,10 @@ namespace OpenPmsDental {
 			col=new GridColumn(Lan.g("FormCertificationSetup","Hidden"),66,HorizontalAlignment.Center);
 			gridMain.Columns.Add(col);
 			gridMain.ListGridRows.Clear();
+			if(SetupListCalls.IsDirect()) {//the OpenPMS API keeps the places without holes itself
+				Certs.SetOrder(_listCertsFiltered);
+			}
 			for(int i=0;i<_listCertsFiltered.Count;i++) {
-				if(_listCertsFiltered[i].ItemOrder!=i) {
-					_listCertsFiltered[i].ItemOrder=i;
-					Certs.Update(_listCertsFiltered[i]);
-				}
 				GridRow row=new GridRow();
 				row.Cells.Add(_listCertsFiltered[i].Description);
 				row.Cells.Add(_listCertsFiltered[i].WikiPageLink);
@@ -67,10 +67,11 @@ namespace OpenPmsDental {
 			if(idx==0){
 				return;
 			}
-			_listCertsFiltered[idx].ItemOrder=idx-1;
-			Certs.Update(_listCertsFiltered[idx]);
-			_listCertsFiltered[idx-1].ItemOrder=idx;//oldItemOrder;
-			Certs.Update(_listCertsFiltered[idx-1]);
+			_listCertsFiltered.Reverse(idx-1,2);
+			if(!SetupSaveL.TrySave(() => Certs.SetOrder(_listCertsFiltered))) {
+				FillGrid();
+				return;
+			}
 			FillGrid();
 			gridMain.SetSelected(idx-1,true);
 		}
@@ -84,10 +85,11 @@ namespace OpenPmsDental {
 			if(idx==_listCertsFiltered.Count-1) {
 				return;
 			}
-			_listCertsFiltered[idx].ItemOrder=idx+1;
-			Certs.Update(_listCertsFiltered[idx]);
-			_listCertsFiltered[idx+1].ItemOrder=idx;//oldItemOrder;
-			Certs.Update(_listCertsFiltered[idx+1]);
+			_listCertsFiltered.Reverse(idx,2);
+			if(!SetupSaveL.TrySave(() => Certs.SetOrder(_listCertsFiltered))) {
+				FillGrid();
+				return;
+			}
 			FillGrid();
 			gridMain.SetSelected(idx+1,true);
 		}

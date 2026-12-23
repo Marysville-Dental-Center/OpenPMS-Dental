@@ -7,6 +7,7 @@ using System.Data;
 using System.Globalization;
 using System.IO;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDental{
 ///<summary></summary>
@@ -55,18 +56,26 @@ namespace OpenPmsDental{
 					{
 						return;
 					}
-					LanguageForeigns.Delete(_languageForeign);
+					if(!SetupSaveL.TrySave(() => LanguageForeigns.Delete(_languageForeign))) {
+						return;
+					}
 				}
 				DialogResult=DialogResult.OK;
 				return;
 			}
+			LanguageForeign languageForeignOld=SetupListRefusal.CopyOf(_languageForeign);//nothing changes it before here
 			_languageForeign.Translation=textTranslation.Text;
 			_languageForeign.Comments=textComments.Text;
-			if(_isNew){
-				LanguageForeigns.Insert(_languageForeign);
-			}
-			else{
-				LanguageForeigns.Update(_languageForeign);
+			bool isSaved=SetupSaveL.TrySave(() => {
+				if(_isNew){
+					LanguageForeigns.Insert(_languageForeign);
+				}
+				else{
+					LanguageForeigns.Update(_languageForeign,languageForeignOld);
+				}
+			},_languageForeign,languageForeignOld);
+			if(!isSaved) {
+				return;
 			}
 			DialogResult=DialogResult.OK;
 		}

@@ -87,13 +87,20 @@ namespace OpenPmsDentalBusiness{
 				dictCustom.DictCustomNum=Meth.GetLong(MethodBase.GetCurrentMethod(),dictCustom);
 				return dictCustom.DictCustomNum;
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				return Api.Rows.ApiRows.Insert(dictCustom);
+			}
 			return Crud.DictCustomCrud.Insert(dictCustom);
 		}
 
-		///<summary></summary>
-		public static void Update(DictCustom dictCustom){
+		///<summary>dictCustomOld is the row as the window loaded it: a routed save (MA-ROUTE-1) is refused when someone else changed it since.</summary>
+		public static void Update(DictCustom dictCustom,DictCustom dictCustomOld){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),dictCustom);
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),dictCustom,dictCustomOld);
+				return;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.Rows.ApiRows.Update(dictCustom,dictCustomOld);
 				return;
 			}
 			Crud.DictCustomCrud.Update(dictCustom);
@@ -103,6 +110,10 @@ namespace OpenPmsDentalBusiness{
 		public static void Delete(long dictCustomNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),dictCustomNum);
+				return;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.Rows.ApiRows.Delete(new DictCustom { DictCustomNum=dictCustomNum });
 				return;
 			}
 			Crud.DictCustomCrud.Delete(dictCustomNum);

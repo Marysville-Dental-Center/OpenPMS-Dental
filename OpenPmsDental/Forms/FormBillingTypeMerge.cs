@@ -60,18 +60,15 @@ namespace OpenPmsDental {
 				return;
 			}
 			try {
-				Defs.MergeBillingTypeDefNums(_defNumFrom,_defNumInto);
+				if(!SetupSaveL.TrySave(() => Defs.MergeBillingTypes(_defNumFrom,_defNumInto))) {
+					return;
+				}
 			}
 			catch(Exception ex) {
 				FriendlyException.Show(Lans.g(this,"Billing Types failed to merge."),ex);
 				return;
 			}
-			DefL.HideDef(Defs.GetDef(DefCat.BillingTypes,_defNumFrom));
 			DataValid.SetInvalid(InvalidType.Defs,InvalidType.ClinicPrefs,InvalidType.Prefs,InvalidType.Programs);
-			string logText=Lan.g(this,"Billing Type Merge from")
-				+" "+Defs.GetName(DefCat.BillingTypes,_defNumFrom)+" "+Lan.g(this,"to")+" "+Defs.GetName(DefCat.BillingTypes,_defNumInto);
-			//Make log entry here.
-			SecurityLogs.MakeLogEntry(EnumPermType.DefEdit,0,logText);
 			MsgBox.Show(this,"Billing Types merged successfully.");
 			textDefNumFrom.Clear();
 			textNameFrom.Clear();

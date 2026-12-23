@@ -74,13 +74,22 @@ namespace OpenPmsDentalBusiness{
 				county.CountyNum=Meth.GetLong(MethodBase.GetCurrentMethod(),county);
 				return county.CountyNum;
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				return Api.Rows.ApiRows.Insert(county);
+			}
 			return Crud.CountyCrud.Insert(county);
 		}
 
-		///<summary>Updates the Countyname and code in the County table, and also updates all patients that were using the oldCounty name.</summary>
-		public static void Update(County county){
+		///<summary>Updates the Countyname and code in the County table, and also updates all patients that were using the oldCounty name.
+		///countyOld is the row as the window loaded it: a routed save (MA-ROUTE-1) is refused when someone else changed it since; the OpenPMS API updates the
+		///patients too.</summary>
+		public static void Update(County county,County countyOld){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),county);
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),county,countyOld);
+				return;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.Rows.ApiRows.Update(county,countyOld);
 				return;
 			}
 			//Can't use CRUD here because we're updating by the OldCountyName
@@ -103,6 +112,17 @@ namespace OpenPmsDentalBusiness{
 		public static void Delete(County county){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),county);
+				return;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				try {
+					Api.Rows.ApiRows.Delete(county);
+				}
+				catch(Api.ApiInUseException ex) {//a patient moved there since UsedBy
+					throw new Api.ApiException(ex.OperationId,ex.Status,ex.Code,ex.RequestId,
+						Lans.g("FormCounties","Cannot delete County because it is already in use by the following patients: \r")
+						+Api.SetupLists.SetupListRefusal.GetUsedBy(ex,"\r"),null,ex);
+				}
 				return;
 			}
 			string command= "DELETE from county WHERE CountyName = '"+POut.String(county.CountyName)+"'";

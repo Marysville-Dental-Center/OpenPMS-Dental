@@ -545,6 +545,9 @@ namespace OpenPmsDentalBusiness {
 				return;
 			}
 			for(int i=0;i<invalidTypeArray.Length;i++) {
+				if(Api.SetupLists.SetupListSignals.IsSentByApi(invalidTypeArray[i])) {//MA-ROUTE-1
+					continue;
+				}
 				Signalod signalod=new Signalod();
 				signalod.IType=invalidTypeArray[i];
 				signalod.DateViewing=DateTime.MinValue;

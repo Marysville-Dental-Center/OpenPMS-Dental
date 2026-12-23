@@ -5086,7 +5086,11 @@ namespace OpenPmsDentalBusiness {
 			if(HieClinics.IsEnabled()) {
 				HieQueues.Insert(new HieQueue(patient.PatNum));
 			}
-			if(defLink!=null) {
+			if(!Api.SetupLists.SetupListCalls.IsDirect()) {//MA-ROUTE-1: the patient is saved above, the link through the OpenPMS API
+				DefLinks.SetLinks(DefLinkType.Patient,patient.PatNum,specialtyDefNum==0 ? new List<long>() : new List<long> { specialtyDefNum },
+					defLink==null ? new List<DefLink>() : new List<DefLink> { defLink });
+			}
+			else if(defLink!=null) {
 				if(specialtyDefNum==0) {
 					DefLinks.Delete(defLink.DefLinkNum);
 				}

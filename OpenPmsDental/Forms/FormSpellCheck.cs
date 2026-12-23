@@ -6,6 +6,7 @@ using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.SetupLists;
 using OpenPmsDental.UI;
 using System.Text.RegularExpressions;
 
@@ -64,7 +65,9 @@ namespace OpenPmsDental {
 			}
 			DictCustom dictCustomWord=new DictCustom();
 			dictCustomWord.WordText=newWord;
-			DictCustoms.Insert(dictCustomWord);
+			if(!SetupSaveL.TrySave(() => DictCustoms.Insert(dictCustomWord))) {
+				return;
+			}
 			DataValid.SetInvalid(InvalidType.DictCustoms);
 			textCustom.Clear();
 			FillGrid();
@@ -85,7 +88,9 @@ namespace OpenPmsDental {
 				return;
 			}
 			if(inputBoxEditWord.StringResult=="") {
-				DictCustoms.Delete(dictCustomOrigWord.DictCustomNum);
+				if(!SetupSaveL.TrySave(() => DictCustoms.Delete(dictCustomOrigWord.DictCustomNum))) {
+					return;
+				}
 				DataValid.SetInvalid(InvalidType.DictCustoms);
 				FillGrid();
 				return;
@@ -102,8 +107,11 @@ namespace OpenPmsDental {
 					return;
 				}
 			}
+			DictCustom dictCustomOld=SetupListRefusal.CopyOf(dictCustomOrigWord);
 			dictCustomOrigWord.WordText=newWord;
-			DictCustoms.Update(dictCustomOrigWord);
+			if(!SetupSaveL.TrySave(() => DictCustoms.Update(dictCustomOrigWord,dictCustomOld),dictCustomOrigWord,dictCustomOld)) {
+				return;
+			}
 			DataValid.SetInvalid(InvalidType.DictCustoms);
 			FillGrid();
 		}
@@ -113,7 +121,9 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Select a word to delete first.");
 				return;
 			}
-			DictCustoms.Delete(_listDictCustoms[gridMain.GetSelectedIndex()].DictCustomNum);
+			if(!SetupSaveL.TrySave(() => DictCustoms.Delete(_listDictCustoms[gridMain.GetSelectedIndex()].DictCustomNum))) {
+				return;
+			}
 			DataValid.SetInvalid(InvalidType.DictCustoms);
 			FillGrid();
 		}

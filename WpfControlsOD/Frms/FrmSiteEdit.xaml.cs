@@ -206,6 +206,7 @@ namespace OpenPmsDental {
 				MessageBox.Show(Lang.g(this,"Description cannot be blank."));
 				return;
 			}
+			Site siteOld=OpenPmsDentalBusiness.Api.SetupLists.SetupListRefusal.CopyOf(SiteCur);//nothing changes it before here
 			SiteCur.Description=textDescription.Text;
 			SiteCur.PlaceService=(PlaceOfService)comboPlaceService.SelectedIndex;
 			SiteCur.ProvNum=comboProv.GetSelectedProvNum();
@@ -216,11 +217,16 @@ namespace OpenPmsDental {
 			SiteCur.Zip=textZip.Text;
 			SiteCur.Note=textNote.Text;
 			try{
-				if(SiteCur.IsNew) {
-					Sites.Insert(SiteCur);
-				}
-				else {
-					Sites.Update(SiteCur);
+				bool isSaved=SetupSaveL.TrySave(() => {
+					if(SiteCur.IsNew) {
+						Sites.Insert(SiteCur);
+					}
+					else {
+						Sites.Update(SiteCur,siteOld);
+					}
+				},SiteCur,siteOld);
+				if(!isSaved) {
+					return;
 				}
 			}
 			catch(Exception ex){

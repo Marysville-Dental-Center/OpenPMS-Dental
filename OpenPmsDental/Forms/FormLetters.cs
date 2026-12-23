@@ -172,7 +172,7 @@ namespace OpenPmsDental{
 				!=DialogResult.OK){
 				return;
 			}
-			Letters.Delete(listLetters.GetSelected<Letter>());
+			SetupSaveL.TrySave(() => Letters.Delete(listLetters.GetSelected<Letter>()));
 			FillList();
 		}
 

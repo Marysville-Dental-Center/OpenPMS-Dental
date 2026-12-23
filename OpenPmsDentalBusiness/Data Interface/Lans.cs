@@ -124,7 +124,12 @@ namespace OpenPmsDentalBusiness {
 			language.ClassType=classType;
 			language.English=text;
 			if(_languageCache.AddValueForKey(classType+text,language)) {
-				Insert(language);
+				if(Api.SetupLists.SetupListCalls.IsDirect()) {
+					Insert(language);
+				}
+				else {
+					_phraseQueue.Add(language);//MA-ROUTE-1: showing a phrase never waits for the OpenPMS API
+				}
 				return text;
 			}
 			if(LanguageForeigns.GetContainsKey(classType+text)) {
@@ -145,6 +150,7 @@ namespace OpenPmsDentalBusiness {
 				language.LanguageNum=Meth.GetLong(MethodBase.GetCurrentMethod(),language);
 				return language.LanguageNum;
 			}
+			Api.SetupLists.SetupListCalls.CheckDirect("language");
 			return Crud.LanguageCrud.Insert(language);
 		}
 
@@ -159,10 +165,18 @@ namespace OpenPmsDentalBusiness {
 			NonQ(false);
 		}*/
 
+		///<summary>MA-ROUTE-1: the phrases shown for the first time, on their way to the OpenPMS API.</summary>
+		private static readonly Api.SetupLists.PhraseQueue _phraseQueue=new Api.SetupLists.PhraseQueue();
+
 		///<summary>No need to refresh after this.</summary>
 		public static void DeleteItems(string classType,List<string> listEnglish) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),classType,listEnglish);
+				return;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.SetupLists.ApiLanguages.DeletePhrases(classType,listEnglish);
+				listEnglish.ForEach(x => _languageCache.RemoveKey(classType+x));
 				return;
 			}
 			string command="DELETE FROM language WHERE ClassType='"+POut.String(classType)+"' AND (";

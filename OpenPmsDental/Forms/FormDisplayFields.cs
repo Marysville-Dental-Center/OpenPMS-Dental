@@ -18,6 +18,8 @@ namespace OpenPmsDental{
 		///<summary>This is the list of all possible display fields.  Once the grids on the form are filled, this AvailList is only the items showing in
 		///the list at the right.</summary>
 		private List<DisplayField> _listDisplayFieldsAvail;
+		///<summary>As loaded.</summary>
+		private List<DisplayField> _listDisplayFieldsOld;
 
 		public FormDisplayFields() {
 			InitializeComponent();
@@ -29,6 +31,7 @@ namespace OpenPmsDental{
 			labelCategory.Text=DisplayFieldCategoryCur.ToString();
 			DisplayFields.RefreshCache();
 			_listDisplayFieldsShowing=DisplayFields.GetForCategory(DisplayFieldCategoryCur);
+			_listDisplayFieldsOld=_listDisplayFieldsShowing.ConvertAll(x => x.Copy());
 			if(DisplayFieldCategoryCur==DisplayFieldCategory.ChartPatientInformation
 				&& !PrefC.GetBool(PrefName.ShowFeatureEhr)
 				&& _listDisplayFieldsShowing.Any(x => x.InternalName=="Tobacco Use"))
@@ -203,7 +206,9 @@ namespace OpenPmsDental{
 				DialogResult=DialogResult.OK;
 				return;
 			}
-			DisplayFields.SaveListForCategory(_listDisplayFieldsShowing,DisplayFieldCategoryCur);
+			if(!SetupSaveL.TrySave(() => DisplayFields.SaveListForCategory(_listDisplayFieldsShowing,DisplayFieldCategoryCur,_listDisplayFieldsOld))) {
+				return;
+			}
 			DataValid.SetInvalid(InvalidType.DisplayFields);
 			DialogResult=DialogResult.OK;
 		}

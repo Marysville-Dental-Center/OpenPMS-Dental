@@ -360,11 +360,19 @@ namespace OpenPmsDental {
 				return;
 			}
 			//setup. The only place anything is written: Cancel, the picker and a user without the permission change nothing.
-			if(Security.IsAuthorized(EnumPermType.AutoNoteQuickNoteEdit,true)
-				&& QuickPasteCats.SaveWithNotes(_listQuickPasteCats,_listQuickPasteCatsOld,_listQuickPasteNotes,_listQuickPasteNotesOld))
-			{
-				SecurityLogs.MakeLogEntry(EnumPermType.AutoNoteQuickNoteEdit,0,"Quick Paste Notes/Cats Changed");
-				DataValid.SetInvalid(InvalidType.QuickPaste);
+			if(Security.IsAuthorized(EnumPermType.AutoNoteQuickNoteEdit,true)) {
+				bool isChanged=false;
+				bool isSaved=SetupSaveL.TrySave(() =>
+					isChanged=QuickPasteCats.SaveWithNotes(_listQuickPasteCats,_listQuickPasteCatsOld,_listQuickPasteNotes,_listQuickPasteNotesOld));
+				if(!isSaved) {
+					return;
+				}
+				if(isChanged) {
+					if(OpenPmsDentalBusiness.Api.SetupLists.SetupListCalls.IsDirect()) {//else the OpenPMS API logs it
+						SecurityLogs.MakeLogEntry(EnumPermType.AutoNoteQuickNoteEdit,0,"Quick Paste Notes/Cats Changed");
+					}
+					DataValid.SetInvalid(InvalidType.QuickPaste);
+				}
 			}
 			IsDialogOK=true;
 		}

@@ -61,7 +61,7 @@ namespace P262ReportsTests {
 		public void ReportSetup_SaveTakesTheNameBeingTyped() {
 			string source=Read("OpenPmsDental","Forms","FormReportSetup.cs");
 			int indexCommit=source.IndexOf("userControlReportSetup.CommitPendingEdit();",StringComparison.Ordinal);
-			int indexSync=source.IndexOf("DisplayReports.Sync(userControlReportSetup.ListDisplayReportAll)",StringComparison.Ordinal);
+			int indexSync=source.IndexOf("DisplayReports.Sync(userControlReportSetup.ListDisplayReportAll,",StringComparison.Ordinal);
 			Assert.IsTrue(indexCommit>0 && indexSync>indexCommit);
 		}
 

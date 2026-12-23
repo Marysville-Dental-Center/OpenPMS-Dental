@@ -4,6 +4,7 @@ using System.Collections;
 using System.ComponentModel;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.SetupLists;
 using System.Collections.Generic;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness.Softphone;
@@ -17,6 +18,8 @@ namespace OpenPmsDental{
 		public bool IsNew;
 		public Contact ContactCur;
 		private List<Def> _listDefsContactCategories;
+		///<summary>As loaded.</summary>
+		private Contact _contactOld;
 
 		///<summary></summary>
 		public FormContactEdit()
@@ -32,6 +35,7 @@ namespace OpenPmsDental{
 		}
 
 		private void FormContactEdit_Load(object sender, System.EventArgs e) {
+			_contactOld=SetupListRefusal.CopyOf(ContactCur);
 			_listDefsContactCategories=Defs.GetDefsForCategory(DefCat.ContactCategories,true);
 			for(int i=0;i<_listDefsContactCategories.Count;i++){
 				listCategory.Items.Add(_listDefsContactCategories[i].ItemName);
@@ -54,7 +58,9 @@ namespace OpenPmsDental{
 				DialogResult=DialogResult.Cancel;
 			}
 			else{
-				Contacts.Delete(ContactCur);
+				if(!SetupSaveL.TrySave(() => Contacts.Delete(ContactCur))) {
+					return;
+				}
 				DialogResult=DialogResult.OK;
 			}
 		}
@@ -85,11 +91,16 @@ namespace OpenPmsDental{
 			ContactCur.WkPhone=textWkPhone.Text;
 			ContactCur.Fax=textFax.Text;
 			ContactCur.Notes=textNotes.Text;
-			if(IsNew){
-				Contacts.Insert(ContactCur);
-			}
-			else{
-				Contacts.Update(ContactCur);
+			bool isSaved=SetupSaveL.TrySave(() => {
+				if(IsNew){
+					Contacts.Insert(ContactCur);
+				}
+				else{
+					Contacts.Update(ContactCur,_contactOld);
+				}
+			},ContactCur,_contactOld);
+			if(!isSaved) {
+				return;
 			}
 			DialogResult=DialogResult.OK;
 		}

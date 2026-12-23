@@ -214,11 +214,11 @@ namespace OpenPmsDental {
 				}
 			}
 			if(treeNodeSource.Tag is Def) {
-				DefL.Update((Def)treeNodeSource.Tag);
+				SetupSaveL.TrySave(() => DefL.Update((Def)treeNodeSource.Tag));//refused, the tree is filled again below, as it is stored
 				DataValid.SetInvalid(InvalidType.Defs);
 			}
 			else {//must be an AutoNote
-				AutoNotes.UpdateCategory(((AutoNote)treeNodeSource.Tag).AutoNoteNum,((AutoNote)treeNodeSource.Tag).Category);
+				SetupSaveL.TrySave(() => AutoNotes.UpdateCategory(((AutoNote)treeNodeSource.Tag).AutoNoteNum,((AutoNote)treeNodeSource.Tag).Category));
 				DataValid.SetInvalid(InvalidType.AutoNotes);
 			}
 			treeNotes.TopNode=treeNodeTop;//if sourceNode was the TopNode and was moved, make the TopNode the previous visible node
@@ -281,15 +281,15 @@ namespace OpenPmsDental {
 				return;
 			}
 			TransferableAutoNotes transferableAutoNotesImport=JsonConvert.DeserializeObject<TransferableAutoNotes>(fileContents);
-			AutoNoteControls.RemoveDuplicatesFromList(transferableAutoNotesImport.AutoNoteControls,transferableAutoNotesImport.AutoNotes);
-			AutoNoteControls.InsertBatch(transferableAutoNotesImport.AutoNoteControls);
-			AutoNotes.InsertBatch(transferableAutoNotesImport.AutoNotes);
+			int countAutoNotes=0;
+			int countAutoNoteControls=0;
+			if(!SetupSaveL.TrySave(() => (countAutoNotes,countAutoNoteControls)=AutoNotes.Import(transferableAutoNotesImport))) {
+				return;
+			}
 			DataValid.SetInvalid(InvalidType.AutoNotes);
 			AutoNoteL.FillListTree(treeNotes,_userOdPref);
-			SecurityLogs.MakeLogEntry(EnumPermType.AutoNoteQuickNoteEdit,0,
-				$"Auto Note Import. {transferableAutoNotesImport.AutoNotes.Count} new Auto Notes, {transferableAutoNotesImport.AutoNoteControls.Count} new Prompts");
-			MsgBox.Show(Lans.g(this,"Auto Notes successfully imported!")+"\r\n"+transferableAutoNotesImport.AutoNotes.Count+" "+Lans.g(this,"new Auto Notes")
-				+"\r\n"+transferableAutoNotesImport.AutoNoteControls.Count+" "+Lans.g(this,"new Prompts"));
+			MsgBox.Show(Lans.g(this,"Auto Notes successfully imported!")+"\r\n"+countAutoNotes+" "+Lans.g(this,"new Auto Notes")
+				+"\r\n"+countAutoNoteControls+" "+Lans.g(this,"new Prompts"));
 		}
 
 		private void FormAutoNotes_FormClosing(object sender,FormClosingEventArgs e) {

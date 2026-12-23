@@ -78,11 +78,21 @@ Double-click tab header to rename tab.";
 			this.KeyDown+=FormDashboardEditTab_KeyDown;
 		}
 
+		///<summary>The group as it was read last.</summary>
+		private List<DashboardLayout> _listDashboardLayoutsOld;
+
 		private void RefreshData(bool invalidateFirst) {
 			if(_onSetDb!=null) {
 				_onSetDb(this,new EventArgs());
 			}
-			dashboardTabControl.SetDashboardLayout(DashboardLayouts.GetDashboardLayout(DashboardGroupName),invalidateFirst);
+			List<DashboardLayout> listDashboardLayouts=DashboardLayouts.GetDashboardLayout(DashboardGroupName);
+			_listDashboardLayoutsOld=new List<DashboardLayout>();
+			for(int i=0;i<listDashboardLayouts.Count;i++) {
+				DashboardLayout dashboardLayoutOld=listDashboardLayouts[i].Copy();
+				dashboardLayoutOld.Cells=listDashboardLayouts[i].Cells.ConvertAll(x => x.Copy());
+				_listDashboardLayoutsOld.Add(dashboardLayoutOld);
+			}
+			dashboardTabControl.SetDashboardLayout(listDashboardLayouts,invalidateFirst);
 		}
 				
 		private void SetTitle() {
@@ -146,7 +156,12 @@ Double-click tab header to rename tab.";
 		private void butSaveChanges_Click(object sender,EventArgs e) {
 			List<DashboardLayout> layouts;
 			dashboardTabControl.GetDashboardLayout(out layouts);
-			DashboardLayouts.SetDashboardLayout(layouts,DashboardGroupName);
+			if(!OpenPmsDentalBusiness.Api.SetupLists.SetupListRefusal.TrySave(() => DashboardLayouts.SetDashboardLayout(layouts,DashboardGroupName,_listDashboardLayoutsOld),
+				out string refusal))
+			{
+				MessageBox.Show(refusal);
+				return;
+			}
 			//Save occurred. Let the tab control know that there are no changes remaining before refreshing data below. 
 			//Omitting this step would cause the tab control to prompt user to save changes before continuing.
 			dashboardTabControl.HasUnsavedChanges=false;

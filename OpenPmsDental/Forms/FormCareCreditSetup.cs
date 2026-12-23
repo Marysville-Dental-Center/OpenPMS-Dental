@@ -450,13 +450,17 @@ namespace OpenPmsDental {
 					ItemName="CareCredit",
 					IsHidden=false,
 				};
-				DefL.Insert(defCareCredit);
+				if(!SetupSaveL.TrySave(() => DefL.Insert(defCareCredit))) {
+					return;
+				}
 				DataValid.SetInvalid(InvalidType.Defs);
 			}
 			else {
 				if(defCareCredit.IsHidden) {
 					defCareCredit.IsHidden=false;
-					DefL.Update(defCareCredit);
+					if(!SetupSaveL.TrySave(() => DefL.Update(defCareCredit))) {
+						return;
+					}
 					DataValid.SetInvalid(InvalidType.Defs);
 				}
 			}

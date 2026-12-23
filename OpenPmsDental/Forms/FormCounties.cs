@@ -76,7 +76,7 @@ namespace OpenPmsDental{
 				MessageBox.Show(Lan.g(this,"Cannot delete County because it is already in use by the following patients: \r")+usedBy);
 				return;
 			}
-			Counties.Delete(county);
+			SetupSaveL.TrySave(() => Counties.Delete(county));
 			FillList();
 		}
 

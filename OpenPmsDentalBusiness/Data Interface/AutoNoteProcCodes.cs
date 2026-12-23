@@ -70,6 +70,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),autoNoteNum,procCodes);
 				return;
 			}
+			Api.SetupLists.SetupListCalls.CheckDirect("autonoteproccode");
 			string procCodesTrimmed=(procCodes??"").Trim();
 			if(procCodesTrimmed=="") {
 				DeleteForAutoNote(autoNoteNum);
@@ -86,6 +87,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),autoNoteNum);
 				return;
 			}
+			Api.SetupLists.SetupListCalls.CheckDirect("autonoteproccode");
 			DataCore.NonQ("DELETE FROM autonoteproccode WHERE AutoNoteNum="+POut.Long(autoNoteNum));
 		}
 	}

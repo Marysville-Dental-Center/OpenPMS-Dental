@@ -18,6 +18,8 @@ namespace OpenPmsDental {
 		///<summary></summary>
 		public bool IsNew;
 		private Def _def;
+		///<summary>As loaded.</summary>
+		private readonly Def _defOld;
 		//private Def 
 		private DefCatOptions _defCatOptions;
 		private string _strSelectedValue;
@@ -31,6 +33,7 @@ namespace OpenPmsDental {
 			InitializeLayoutManager();
 			Lan.F(this);
 			_def=defCur;
+			_defOld=defCur.Copy();
 			_defCatOptions=defCatOptions;
 			_listDefs=listDefs;
 		}
@@ -160,14 +163,18 @@ namespace OpenPmsDental {
 				return;
 			}
 			bool isAutoNoteRefresh=false;
+			List<string> listReasonsAsked=new List<string>();
 			if(_def.Category==DefCat.AutoNoteCats && AutoNotes.GetExists(x => x.Category==_def.DefNum)) {
-				if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"Deleting this Auto Note Category will uncategorize some auto notes.  Delete anyway?")) {
+				if(!MsgBox.Show(this,MsgBoxButtons.YesNo,DefL.TEXT_AUTO_NOTES_UNCATEGORIZED)) {
 					return;
 				}
 				isAutoNoteRefresh=true;
+				listReasonsAsked.Add(OpenPmsDentalBusiness.Api.SetupLists.ApiDefinitions.ReasonAutoNotesUncategorized);
 			}
 			try{
-				Defs.Delete(_def);
+				if(!SetupSaveL.TrySave(() => Defs.Delete(_def,DefL.GetConfirm(listReasonsAsked)))) {
+					return;
+				}
 			}
 			catch(ApplicationException ex){
 				MessageBox.Show(ex.Message);
@@ -181,8 +188,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
+			List<string> listReasonsAsked=new List<string>();
 			if(checkHidden.Checked && !IsNew) {
-				if(!DefL.CanHideDef(_def,_defCatOptions)) {
+				if(!DefL.CanHideDef(_def,_defCatOptions,listReasonsAsked)) {
 					return;//CanHideDef() shows error message if def cannot be hidden, then we kick out here.
 				}
 			}
@@ -326,12 +334,18 @@ namespace OpenPmsDental {
 				}
 			}
 			_def.IsHidden=checkHidden.Checked;
-			if(IsNew){
-				DefL.Insert(_def);
+			bool isSaved=SetupSaveL.TrySave(() => {
+				if(IsNew){
+					DefL.Insert(_def);
+				}
+				else{
+					DefL.Update(_def,_defOld,listReasonsAsked);
+				}
+			},_def,_defOld);
+			if(!isSaved) {
+				return;
 			}
-			else{
-				DefL.Update(_def);
-			}
+			DefL.RefreshPrefsAfterHide(_def);
 			if(_def.Category==DefCat.MiscColors){
 				if(_def.ItemOrder==(int)DefCatMiscColors.MainBorder){
 					SetBorderColor(DefCatMiscColors.MainBorder,_def.ItemColor);

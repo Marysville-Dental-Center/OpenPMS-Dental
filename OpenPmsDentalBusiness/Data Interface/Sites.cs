@@ -95,13 +95,20 @@ namespace OpenPmsDentalBusiness{
 				site.SiteNum=Meth.GetLong(MethodBase.GetCurrentMethod(),site);
 				return site.SiteNum;
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				return Api.Rows.ApiRows.Insert(site);
+			}
 			return Crud.SiteCrud.Insert(site);
 		}
 
-		///<summary></summary>
-		public static void Update(Site site) {
+		///<summary>siteOld is the row as the window loaded it: a routed save (MA-ROUTE-1) is refused when someone else changed it since.</summary>
+		public static void Update(Site site,Site siteOld) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),site);
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),site,siteOld);
+				return;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.Rows.ApiRows.Update(site,siteOld);
 				return;
 			}
 			Crud.SiteCrud.Update(site);
@@ -111,6 +118,16 @@ namespace OpenPmsDentalBusiness{
 		public static void DeleteObject(long siteNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),siteNum);
+				return;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				try {
+					Api.Rows.ApiRows.Delete(new Site { SiteNum=siteNum });
+				}
+				catch(Api.ApiInUseException ex) {
+					throw new ApplicationException(Lans.g("Sites","Site is already in use by patient(s). Not allowed to delete. ")
+						+Api.SetupLists.SetupListRefusal.GetUsedBy(ex,", "));
+				}
 				return;
 			}
 			//validate that not already in use.

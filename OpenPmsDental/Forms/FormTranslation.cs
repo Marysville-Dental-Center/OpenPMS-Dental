@@ -104,7 +104,7 @@ namespace OpenPmsDental{
 			for(int i=0;i<gridLan.SelectedIndices.Length;i++){
 				listStrings_.Add(_listLanguages[gridLan.SelectedIndices[i]].English);
 			}
-			Lans.DeleteItems(_classType,listStrings_);
+			SetupSaveL.TrySave(() => Lans.DeleteItems(_classType,listStrings_));
 			FillGrid();
 		}
 
@@ -123,7 +123,7 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"All unused rows have already been deleted.");
 				return;
 			}
-			Lans.DeleteItems(_classType,listStrings_);
+			SetupSaveL.TrySave(() => Lans.DeleteItems(_classType,listStrings_));
 			FillGrid();
 		}
 

@@ -357,7 +357,7 @@ namespace ToothChartImageTests {
 			SourceText.AssertInOrder(SourceText.GetMethod(code,"private void butSave_Click(object sender,System.EventArgs e) {"),"FormGraphics.butSave_Click",
 				"ComputerPref computerPrefOld=ComputerPrefCur.Copy();",
 				"ToothChartRelay.SetGraphicsChoice(ComputerPrefCur,_isChart3DOnAllComputersLoaded,isChart3DOnAllComputers,GetChart3DThisComputerChosen(),",
-				"ComputerPrefs.Update(ComputerPrefCur,computerPrefOld);",
+				"ComputerPrefs.Update(ComputerPrefCur,computerPrefOld)",
 				"if(ToothChartRelay.SetChart3DOnAllComputers(isChart3DOnAllComputers)) {",
 				"SecurityLogs.MakeLogEntry(EnumPermType.GraphicsEdit,0,",
 				"DataValid.SetInvalid(InvalidType.Prefs);",

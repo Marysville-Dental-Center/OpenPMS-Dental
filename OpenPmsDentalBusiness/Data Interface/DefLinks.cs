@@ -115,6 +115,24 @@ namespace OpenPmsDentalBusiness{
 		}
 		#endregion
 
+		///<summary>The record's links of the type become exactly these definitions, by the difference; listDefLinksOld are its links now. The record is saved before
+		///(MA-ROUTE-1: through the OpenPMS API this is one call). True when anything changed.</summary>
+		public static bool SetLinks(DefLinkType defLinkType,long fKey,List<long> listDefNums,List<DefLink> listDefLinksOld) {
+			Meth.NoCheckMiddleTierRole();
+			List<DefLink> listDefLinksRemoved=listDefLinksOld.FindAll(x => !listDefNums.Contains(x.DefNum));
+			List<long> listDefNumsAdded=listDefNums.FindAll(x => !listDefLinksOld.Exists(y => y.DefNum==x));
+			if(listDefLinksRemoved.Count==0 && listDefNumsAdded.Count==0) {
+				return false;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.SetupLists.ApiDefinitions.SetLinks(defLinkType,fKey,listDefNums);
+				return true;
+			}
+			DeleteDefLinks(listDefLinksRemoved.Select(x => x.DefLinkNum).ToList());
+			InsertDefLinksForDefs(listDefNumsAdded,fKey,defLinkType);
+			return true;
+		}
+
 		#region Insert
 		///<summary></summary>
 		public static long Insert(DefLink defLink) {
@@ -122,6 +140,7 @@ namespace OpenPmsDentalBusiness{
 				defLink.DefLinkNum=Meth.GetLong(MethodBase.GetCurrentMethod(),defLink);
 				return defLink.DefLinkNum;
 			}
+			Api.SetupLists.SetupListCalls.CheckDirect("deflink");
 			return Crud.DefLinkCrud.Insert(defLink);
 		}
 
@@ -206,6 +225,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),defLink);
 				return;
 			}
+			Api.SetupLists.SetupListCalls.CheckDirect("deflink");
 			Crud.DefLinkCrud.Update(defLink);
 		}
 
@@ -237,6 +257,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),defLinkNum);
 				return;
 			}
+			Api.SetupLists.SetupListCalls.CheckDirect("deflink");
 			Crud.DefLinkCrud.Delete(defLinkNum);
 		}
 
@@ -246,6 +267,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),fKey,defLinkType);
 				return;
 			}
+			Api.SetupLists.SetupListCalls.CheckDirect("deflink");
 			string command="DELETE FROM deflink "
 				+"WHERE LinkType="+POut.Int((int)defLinkType)+" "
 				+"AND FKey="+POut.Long(fKey);
@@ -262,6 +284,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listFKeys,defLinkType);
 				return;
 			}
+			Api.SetupLists.SetupListCalls.CheckDirect("deflink");
 			string command="DELETE FROM deflink "
 				+"WHERE LinkType="+POut.Int((int)defLinkType)+" "
 				+"AND FKey IN("+string.Join(",",listFKeys.Select(x => POut.Long(x)))+")";
@@ -303,6 +326,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listDefLinkNums);
 				return;
 			}
+			Api.SetupLists.SetupListCalls.CheckDirect("deflink");
 			string command="DELETE FROM deflink WHERE DefLinkNum IN ("+string.Join(",",listDefLinkNums)+")";
 			Db.NonQ(command);
 		}

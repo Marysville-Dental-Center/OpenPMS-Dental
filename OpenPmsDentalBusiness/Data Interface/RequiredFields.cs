@@ -108,6 +108,7 @@ namespace OpenPmsDentalBusiness{
 				requiredField.RequiredFieldNum=Meth.GetLong(MethodBase.GetCurrentMethod(),requiredField);
 				return requiredField.RequiredFieldNum;
 			}
+			Api.SetupLists.SetupListCalls.CheckDirect("requiredfield");
 			return Crud.RequiredFieldCrud.Insert(requiredField);
 		}
 		
@@ -117,6 +118,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),requiredField);
 				return;
 			}
+			Api.SetupLists.SetupListCalls.CheckDirect("requiredfield");
 			Crud.RequiredFieldCrud.Update(requiredField);
 		}
 
@@ -126,9 +128,34 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),requiredFieldNum);
 				return;
 			}
+			Api.SetupLists.SetupListCalls.CheckDirect("requiredfield");
 			string command="DELETE FROM requiredfieldcondition WHERE RequiredFieldNum="+POut.Long(requiredFieldNum);
 			Db.NonQ(command);
 			Crud.RequiredFieldCrud.Delete(requiredFieldNum);
+		}
+
+		///<summary>Makes these fields required, all at once.</summary>
+		public static void InsertMany(RequiredFieldType requiredFieldType,List<RequiredFieldName> listRequiredFieldNames) {
+			Meth.NoCheckMiddleTierRole();
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.SetupLists.ApiSetupWholeLists.AddRequiredFields(requiredFieldType,listRequiredFieldNames);
+				return;
+			}
+			for(int i=0;i<listRequiredFieldNames.Count;i++) {
+				Insert(new RequiredField { FieldType=requiredFieldType,FieldName=listRequiredFieldNames[i] });
+			}
+		}
+
+		///<summary>Deletes the required fields with their conditions, all at once.</summary>
+		public static void DeleteMany(List<long> listRequiredFieldNums) {
+			Meth.NoCheckMiddleTierRole();
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.SetupLists.ApiSetupWholeLists.RemoveRequiredFields(listRequiredFieldNums);
+				return;
+			}
+			for(int i=0;i<listRequiredFieldNums.Count;i++) {
+				Delete(listRequiredFieldNums[i]);
+			}
 		}
 
 		///<summary>Fills a list of RequiredFields from the cache with required fields that are visible on the PatientEdit form.</summary>

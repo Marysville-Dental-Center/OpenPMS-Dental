@@ -73,13 +73,20 @@ namespace OpenPmsDentalBusiness{
 				stateAbbr.StateAbbrNum=Meth.GetLong(MethodBase.GetCurrentMethod(),stateAbbr);
 				return stateAbbr.StateAbbrNum;
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				return Api.Rows.ApiRows.Insert(stateAbbr);
+			}
 			return Crud.StateAbbrCrud.Insert(stateAbbr);
 		}
 
-		///<summary></summary>
-		public static void Update(StateAbbr stateAbbr) {
+		///<summary>stateAbbrOld is the row as the window loaded it: a routed save (MA-ROUTE-1) is refused when someone else changed it since.</summary>
+		public static void Update(StateAbbr stateAbbr,StateAbbr stateAbbrOld) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),stateAbbr);
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),stateAbbr,stateAbbrOld);
+				return;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.Rows.ApiRows.Update(stateAbbr,stateAbbrOld);
 				return;
 			}
 			Crud.StateAbbrCrud.Update(stateAbbr);
@@ -89,6 +96,10 @@ namespace OpenPmsDentalBusiness{
 		public static void Delete(long stateAbbrNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),stateAbbrNum);
+				return;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.Rows.ApiRows.Delete(new StateAbbr { StateAbbrNum=stateAbbrNum });
 				return;
 			}
 			Crud.StateAbbrCrud.Delete(stateAbbrNum);

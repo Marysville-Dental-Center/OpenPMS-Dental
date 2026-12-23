@@ -73,6 +73,7 @@ namespace OpenPmsDentalBusiness{
 				automation.AutomationNum=Meth.GetLong(MethodBase.GetCurrentMethod(),automation);
 				return automation.AutomationNum;
 			}
+			Api.SetupLists.SetupListCalls.CheckDirect("automation");
 			return Crud.AutomationCrud.Insert(automation);
 		}
 
@@ -82,14 +83,25 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),automation);
 				return;
 			}
+			Api.SetupLists.SetupListCalls.CheckDirect("automation");
 			Crud.AutomationCrud.Update(automation);
 		}
 
 		///<summary>Saves an automation with its conditions, all at once when Edit Automation is saved. listOld is what the window loaded (empty for a new
-		///automation); a condition without a key is new, and one that is in listOld alone was deleted.</summary>
-		public static long SaveWithConditions(Automation automation,bool isNew,List<AutomationCondition> listNew,List<AutomationCondition> listOld) {
+		///automation); a condition without a key is new, and one that is in listOld alone was deleted. automationOld is the automation as loaded: a routed
+		///save (MA-ROUTE-1) is refused when someone else changed it since; without it the automation itself is not compared.</summary>
+		public static long SaveWithConditions(Automation automation,bool isNew,List<AutomationCondition> listNew,List<AutomationCondition> listOld,
+			Automation automationOld=null)
+		{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				automation.AutomationNum=Meth.GetLong(MethodBase.GetCurrentMethod(),automation,isNew,listNew,listOld);
+				automation.AutomationNum=Meth.GetLong(MethodBase.GetCurrentMethod(),automation,isNew,listNew,listOld,automationOld);
+				return automation.AutomationNum;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				if(!isNew && automationOld==null) {
+					throw new ArgumentNullException(nameof(automationOld));
+				}
+				Api.SetupLists.ApiSetupRecords.SaveAutomation(automation,isNew ? null : automationOld,listNew,listOld);
 				return automation.AutomationNum;
 			}
 			if(isNew) {
@@ -120,6 +132,10 @@ namespace OpenPmsDentalBusiness{
 		public static void Delete(Automation automation) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),automation);
+				return;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.SetupLists.ApiSetupRecords.DeleteAutomation(automation.AutomationNum);//with its conditions
 				return;
 			}
 			string command="DELETE FROM automation" 

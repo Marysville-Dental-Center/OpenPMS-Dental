@@ -251,7 +251,7 @@ namespace ODOPTSTests {
 			Assert.AreEqual("",Counties.UsedBy(nameOld),"So it can be deleted: the patients without a county do not use it.");
 			county.CountyNameOld=nameOld;
 			county.CountyName=SetupBugKit.NewName("Marion ");
-			Counties.Update(county);
+			Counties.Update(county,county);
 			string countyPat=SetupBugKit.Scalar("SELECT County FROM patient WHERE PatNum="+POut.Long(patNum));
 			string countyDb=SetupBugKit.Scalar("SELECT CountyName FROM county WHERE CountyNum="+POut.Long(county.CountyNum));
 			DataCore.NonQ("DELETE FROM county WHERE CountyNum="+POut.Long(county.CountyNum));

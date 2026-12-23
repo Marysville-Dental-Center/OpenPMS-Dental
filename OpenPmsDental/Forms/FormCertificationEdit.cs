@@ -6,6 +6,7 @@ using System.Linq;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDental {
 	public partial class FormCertificationEdit:FormODBase {
@@ -60,7 +61,9 @@ namespace OpenPmsDental {
 					}
 				}
 			}*/
-			Certs.Delete(CertCur.CertNum);
+			if(!SetupSaveL.TrySave(() => Certs.Delete(CertCur.CertNum))) {
+				return;
+			}
 			DialogResult=DialogResult.OK;
 		}
 
@@ -69,6 +72,7 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Description cannot be blank.");
 				return;
 			}
+			Cert certOld=SetupListRefusal.CopyOf(CertCur);//nothing changes it before here
 			CertCur.Description=PIn.String(textDescription.Text);
 			CertCur.WikiPageLink=PIn.String(textWikiPage.Text);
 			CertCur.IsHidden=checkIsHidden.Checked;
@@ -81,11 +85,16 @@ namespace OpenPmsDental {
 				CertCur.ItemOrder=Certs.GetAll(true).FindAll(x => x.CertCategoryNum==listBoxCategories.GetSelected<Def>().DefNum).Count();
 				//This doesn't fix the hole in old category, but that will get fixed they next time they view that category.
 			}
-			if(CertCur.IsNew) {
-				Certs.Insert(CertCur);
-			}
-			else {
-				Certs.Update(CertCur);
+			bool isSaved=SetupSaveL.TrySave(() => {
+				if(CertCur.IsNew) {
+					Certs.Insert(CertCur);
+				}
+				else {
+					Certs.Update(CertCur,certOld);
+				}
+			},CertCur,certOld);
+			if(!isSaved) {
+				return;
 			}
 			DialogResult=DialogResult.OK;
 		}

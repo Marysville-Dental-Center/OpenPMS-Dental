@@ -112,7 +112,11 @@ namespace OpenPmsDental {
 			if(comboPrinter.SelectedIndex>0){
 				printerName=GetPrinterNameSelected();
 			}
-			Printers.PutForSit(_printSituation,compName,printerName,isChecked,isVirtual:checkVirtualPrinter.Checked,fileExtension:textFileExtension.Text);
+			bool isSaved=SetupSaveL.TrySave(() => Printers.PutForSit(_printSituation,compName,printerName,isChecked,isVirtual:checkVirtualPrinter.Checked,
+				fileExtension:textFileExtension.Text));
+			if(!isSaved) {
+				return;
+			}
 			DataValid.SetInvalid(InvalidType.Computers);
 			Printers.RefreshCache();//the other computers don't care
 			DialogResult=DialogResult.OK;

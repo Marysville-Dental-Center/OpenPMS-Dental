@@ -230,11 +230,25 @@ namespace OpenPmsDental.User_Controls.SetupWizard {
 			return true;
 		}
 
+		///<summary>The simple interface on or off. Through the OpenPMS API (MA-ROUTE-1) with its preference, in one call; else ControlDone saves the preference.
+		///</summary>
+		private void SetSimple(bool isSimple,string compName,string printerName) {
+			bool isDone=false;
+			if(!SetupSaveL.TrySave(() => isDone=Printers.SetSimpleThroughApi(isSimple,compName,printerName))) {
+				return;
+			}
+			if(isDone) {
+				Cache.Refresh(InvalidType.Prefs);
+				return;
+			}
+			Printers.ClearAll();
+			Printers.RefreshCache();
+			Printers.PutForSit(PrintSituation.Default,compName,printerName,true);
+		}
+
 		private void ControlDone(object sender,EventArgs e) {
 			string compName=ODEnvironment.MachineName;
 			if(checkSimple.Checked && !PrefC.GetBool(PrefName.EasyHidePrinters)) {
-				Printers.ClearAll();
-				Printers.RefreshCache();
 				string printerName = "";
 				if(comboDefault.SelectedIndex==0) {
 					printerName="";
@@ -242,7 +256,7 @@ namespace OpenPmsDental.User_Controls.SetupWizard {
 				else {
 					printerName=PrinterSettings.InstalledPrinters[comboDefault.SelectedIndex-1];
 				}
-				Printers.PutForSit(PrintSituation.Default,compName,printerName,true);
+				SetSimple(isSimple:true,compName,printerName);
 			}
 			else for(int i = 0;i<Enum.GetValues(typeof(PrintSituation)).Length;i++) {
 				//loop through each printSituation
@@ -279,10 +293,15 @@ namespace OpenPmsDental.User_Controls.SetupWizard {
 						isChecked=((UI.CheckBox)control).Checked;
 					}
 				}
-				Printers.PutForSit((PrintSituation)i,compName,printerName,isChecked);
+				if(!SetupSaveL.TrySave(() => Printers.PutForSit((PrintSituation)i,compName,printerName,isChecked))) {
+					break;//refused for one, refused for all: said once
+				}
+			}
+			if(!checkSimple.Checked && PrefC.GetBool(PrefName.EasyHidePrinters) && !OpenPmsDentalBusiness.Api.SetupLists.SetupListCalls.IsDirect()) {
+				SetSimple(isSimple:false,compName,"");
 			}
 			DataValid.SetInvalid(InvalidType.Computers);
-			if(checkSimple.Checked!=PrefC.GetBool(PrefName.EasyHidePrinters)) {
+			if(OpenPmsDentalBusiness.Api.SetupLists.SetupListCalls.IsDirect() && checkSimple.Checked!=PrefC.GetBool(PrefName.EasyHidePrinters)) {
 				Prefs.UpdateBool(PrefName.EasyHidePrinters,checkSimple.Checked);
 				DataValid.SetInvalid(InvalidType.Prefs);
 			}

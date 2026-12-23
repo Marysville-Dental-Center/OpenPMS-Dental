@@ -164,6 +164,7 @@ namespace OpenPmsDentalBusiness{
 				languagePat.LanguagePatNum=Meth.GetLong(MethodBase.GetCurrentMethod(),languagePat);
 				return languagePat.LanguagePatNum;
 			}
+			Api.SetupLists.SetupListCalls.CheckDirect("languagepat");
 			return Crud.LanguagePatCrud.Insert(languagePat);
 		}
 
@@ -173,6 +174,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),languagePat);
 				return;
 			}
+			Api.SetupLists.SetupListCalls.CheckDirect("languagepat");
 			Crud.LanguagePatCrud.Update(languagePat);
 		}
 		///<summary>Updates a preference translation if it exists, otherwise inserts a new one. If language matches the practice's language, the preference value will be updated instead of a LanguagePat.</summary>
@@ -183,6 +185,10 @@ namespace OpenPmsDentalBusiness{
 			}
 			if(language==PrefC.GetLanguageAndRegion().ThreeLetterISOLanguageName) {
 				Prefs.UpdateString(prefName,translation);//If default language, update pref value directly.
+				return;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.SetupLists.ApiLanguages.SetPrefTranslation(prefName.ToString(),language,translation);
 				return;
 			}
 			LanguagePat languagePatNew=LanguagePats.GetPrefTranslationFromDb(prefName,language);
@@ -205,6 +211,11 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),eFormFieldDefNum);
 				return;
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				List<LanguagePat> listLanguagePats=_languagePatCache.GetWhere(x => x.EFormFieldDefNum==eFormFieldDefNum && eFormFieldDefNum!=0);
+				listLanguagePats.ForEach(x => Api.SetupLists.ApiLanguages.SetEFormFieldTranslation(eFormFieldDefNum,x.Language,""));//empty deletes it
+				return;
+			}
 			string command="DELETE FROM languagepat WHERE EFormFieldDefNum="+POut.Long(eFormFieldDefNum);
 			long count=Db.NonQ(command);
 		}
@@ -214,6 +225,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),languagePatNum);
 				return;
 			}
+			Api.SetupLists.SetupListCalls.CheckDirect("languagepat");
 			string command="DELETE FROM languagepat WHERE LanguagePatNum="+POut.Long(languagePatNum);
 			long count=Db.NonQ(command);
 		}
@@ -246,6 +258,14 @@ namespace OpenPmsDentalBusiness{
 				return false;
 			}
 			LanguagePat languagePat=GetFirstOrDefault(x=>x.EFormFieldDefNum==eFormFieldDefNum && x.Language==threeLetterISO);
+			bool isChanged=languagePat==null ? foreignText!="" : foreignText=="" || languagePat.Translation!=foreignText;
+			if(!isChanged){
+				return false;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.SetupLists.ApiLanguages.SetEFormFieldTranslation(eFormFieldDefNum,threeLetterISO,foreignText);//empty deletes it
+				return true;
+			}
 			if(foreignText==""){
 				if(languagePat==null){
 					return false;
@@ -343,7 +363,12 @@ namespace OpenPmsDentalBusiness{
 						strTranslationsNew+=listLangOrig[k];
 					}
 				}
-				isChangedLanCache|=SaveTranslationEFormField(eFormField.EFormFieldDefNum,listDisplayLanguages[i],strTranslationsNew);
+				try{
+					isChangedLanCache|=SaveTranslationEFormField(eFormField.EFormFieldDefNum,listDisplayLanguages[i],strTranslationsNew);
+				}
+				catch(Api.ApiException ex){//MA-ROUTE-1: nobody asked for this save (a form is filled or closed): it is tried again the next time
+					Api.ApiLog.Write("MA-ROUTE-1: an eForm field's translations were not made to match its buttons: "+ex.ToLogLine());
+				}
 			}
 			if(isChangedLanCache){
 				RefreshCache();

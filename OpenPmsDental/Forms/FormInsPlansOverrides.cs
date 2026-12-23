@@ -161,8 +161,12 @@ namespace OpenPmsDental {
 			if(!MsgBox.Show(MsgBoxButtons.YesNo,message)) {
 				return;
 			}
-			InsPlanPreferences.DeleteMany(_codeNum,InsPlanPrefFKeyType.ProcCodeNoBillIns,listPlanNums);//Delete all NoBillIns overrides for the selected PlanNums from the db
+			//Delete all NoBillIns overrides for the selected PlanNums from the db
+			bool isDeleted=SetupSaveL.TrySave(() => InsPlanPreferences.DeleteMany(_codeNum,InsPlanPrefFKeyType.ProcCodeNoBillIns,listPlanNums));
 			FillGrid();
+			if(!isDeleted) {
+				return;
+			}
 			MsgBox.Show(this,"Done");
 		}
 
@@ -179,8 +183,12 @@ namespace OpenPmsDental {
 				return;
 			}
 			//Inserts or updates the NoBillIns override for the selected PlanNums. Does not delete. User must click butDelete to delete any overrides. 
-			InsPlanPreferences.UpsertMany(_codeNum,InsPlanPrefFKeyType.ProcCodeNoBillIns,listPlanNums,POut.Enum<NoBillInsOverride>(noBillInsOverride));
+			bool isSaved=SetupSaveL.TrySave(() => InsPlanPreferences.UpsertMany(_codeNum,InsPlanPrefFKeyType.ProcCodeNoBillIns,listPlanNums,
+				POut.Enum<NoBillInsOverride>(noBillInsOverride)));
 			FillGrid();
+			if(!isSaved) {
+				return;
+			}
 			MsgBox.Show(this,"Done");
 		}
 

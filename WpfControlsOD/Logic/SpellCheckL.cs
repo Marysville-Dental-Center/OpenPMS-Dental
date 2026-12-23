@@ -159,7 +159,9 @@ namespace WpfControls {
 			}
 			DictCustom dictCustom=new DictCustom();
 			dictCustom.WordText=word;
-			DictCustoms.Insert(dictCustom);
+			if(!SetupSaveL.TrySave(() => DictCustoms.Insert(dictCustom))) {
+				return;
+			}
 			DataValid.SetInvalid(InvalidType.DictCustoms);
 		}
 	}

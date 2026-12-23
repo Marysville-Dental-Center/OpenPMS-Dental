@@ -110,6 +110,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),chartViewNum);
 				return;
 			}
+			Api.SetupLists.SetupListCalls.CheckDirect("displayfield");
 			string command="DELETE FROM displayfield WHERE ChartViewNum = "+POut.Long(chartViewNum);
 			Db.NonQ(command);
 		}
@@ -1152,9 +1153,14 @@ namespace OpenPmsDentalBusiness {
 			return listDisplayFields;
 		}
 
-		public static void SaveListForCategory(List<DisplayField> listDisplayFieldsShowing,DisplayFieldCategory displayFieldCategory){
+		///<summary>Saves the columns a category shows, in their order; none when they are the default ones. listDisplayFieldsOld are the columns the window
+		///loaded: a routed save (MA-ROUTE-1) is refused when someone else changed them since. The Central Manager's own category is never routed: it is in
+		///another database.</summary>
+		public static void SaveListForCategory(List<DisplayField> listDisplayFieldsShowing,DisplayFieldCategory displayFieldCategory,
+			List<DisplayField> listDisplayFieldsOld)
+		{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),listDisplayFieldsShowing,displayFieldCategory);
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),listDisplayFieldsShowing,displayFieldCategory,listDisplayFieldsOld);
 				return;
 			}
 			bool isDefault=true;
@@ -1178,6 +1184,10 @@ namespace OpenPmsDentalBusiness {
 					}
 				}
 			}
+			if(displayFieldCategory!=DisplayFieldCategory.CEMTSearchPatients && Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.SetupLists.ApiSetupWholeLists.SaveDisplayFields(displayFieldCategory,listDisplayFieldsShowing,isDefault,listDisplayFieldsOld);
+				return;
+			}
 			string command="DELETE FROM displayfield WHERE Category="+POut.Long((int)displayFieldCategory);
 			Db.NonQ(command);
 			if(isDefault){
@@ -1194,6 +1204,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listDisplayFieldsShowing,chartViewNum);
 				return;
 			}
+			Api.SetupLists.SetupListCalls.CheckDirect("displayfield");
 			//Odds are, that if they are creating a custom view, that the fields are not default. If they are default, this code still works.
 			string command="DELETE FROM displayfield WHERE ChartViewNum="+POut.Long((long)chartViewNum);
 			Db.NonQ(command);

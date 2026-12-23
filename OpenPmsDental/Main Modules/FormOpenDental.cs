@@ -2955,6 +2955,9 @@ namespace OpenPmsDental{
 			}
 			ODEvent.Fire(ODEventType.Cache,suffix+Lan.g(nameof(Cache),"Inserting Signals"));
 			for(int i=0;i<e.ITypes.Length;i++) {
+				if(OpenPmsDentalBusiness.Api.SetupLists.SetupListSignals.IsSentByApi(e.ITypes[i])) {//MA-ROUTE-1: this computer alone reads the list again
+					continue;
+				}
 				Signalod signalod=new Signalod();
 				signalod.IType=e.ITypes[i];
 				switch(e.ITypes[i]) {
@@ -6050,11 +6053,7 @@ namespace OpenPmsDental{
 			}
 			//turn off signal reception for 5 seconds so this workstation will not shut down.
 			Signalods.DateTHighPrioritySignalLastRefreshed=MiscData.GetNowDateTime().AddSeconds(5);
-			Signalod signalod=new Signalod();
-			signalod.IType=InvalidType.ShutDownNow;
-			Signalods.Insert(signalod);
-			Computers.ClearAllHeartBeats(ODEnvironment.MachineName);//always assume success
-			SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Shutdown all workstations.");
+			SetupSaveL.TrySave(() => Computers.ShutDownOthers(ODEnvironment.MachineName));
 		}
 		
 		private void menuTelephone_Click(object sender, System.EventArgs e) {
@@ -7414,6 +7413,7 @@ namespace OpenPmsDental{
 				Computers.ClearHeartBeat(ODEnvironment.MachineName);
 			}
 			catch { }
+			ODException.SwallowAnyException(Clinics.SaveClinicOfComputerBeforeSessionEnds);//MA-ROUTE-1
 			//CRM-1: the CRM stops before the session it uses ends (docs/specs/crm.md, 11.1).
 			StopCrm();
 			ODException.SwallowAnyException(StopDictation);//SCRIBE-1c

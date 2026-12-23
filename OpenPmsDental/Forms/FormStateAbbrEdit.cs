@@ -1,13 +1,17 @@
 using System;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDental {
 	public partial class FormStateAbbrEdit:FormODBase {
 		private StateAbbr _stateAbbr;
+		///<summary>As loaded.</summary>
+		private readonly StateAbbr _stateAbbrOld;
 
 		public FormStateAbbrEdit(StateAbbr stateAbbr) {
 			_stateAbbr=stateAbbr;
+			_stateAbbrOld=SetupListRefusal.CopyOf(stateAbbr);
 			InitializeComponent();
 			InitializeLayoutManager();
 			Lan.F(this);
@@ -36,7 +40,9 @@ namespace OpenPmsDental {
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete State Abbr?")) {
 				return;
 			}
-			StateAbbrs.Delete(_stateAbbr.StateAbbrNum);
+			if(!SetupSaveL.TrySave(() => StateAbbrs.Delete(_stateAbbr.StateAbbrNum))) {
+				return;
+			}
 			DialogResult=DialogResult.OK;
 		}
 
@@ -61,11 +67,16 @@ namespace OpenPmsDental {
 					_stateAbbr.MedicaidIDLength=PIn.Int(textMedIDLength.Text);
 				}
 			}
-			if(_stateAbbr.IsNew) {
-				StateAbbrs.Insert(_stateAbbr);
-			}
-			else {
-				StateAbbrs.Update(_stateAbbr);
+			bool isSaved=SetupSaveL.TrySave(() => {
+				if(_stateAbbr.IsNew) {
+					StateAbbrs.Insert(_stateAbbr);
+				}
+				else {
+					StateAbbrs.Update(_stateAbbr,_stateAbbrOld);
+				}
+			},_stateAbbr,_stateAbbrOld);
+			if(!isSaved) {
+				return;
 			}
 			DialogResult=DialogResult.OK;
 		}

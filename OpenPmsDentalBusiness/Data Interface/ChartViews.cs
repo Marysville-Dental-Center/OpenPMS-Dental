@@ -71,6 +71,7 @@ namespace OpenPmsDentalBusiness{
 				chartView.ChartViewNum=Meth.GetLong(MethodBase.GetCurrentMethod(),chartView);
 				return chartView.ChartViewNum;
 			}
+			Api.SetupLists.SetupListCalls.CheckDirect("chartview");
 			return Crud.ChartViewCrud.Insert(chartView);
 		}
 
@@ -79,6 +80,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),chartView,chartViewOld);
 			}
+			Api.SetupLists.SetupListCalls.CheckDirect("chartview");
 			if(chartViewOld is null) { 
 				Crud.ChartViewCrud.Update(chartView);
 				return true;
@@ -94,8 +96,66 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),chartViewNum);
 				return;
 			}
+			Api.SetupLists.SetupListCalls.CheckDirect("chartview");
 			string command= "DELETE FROM chartview WHERE ChartViewNum = "+POut.Long(chartViewNum);
 			Db.NonQ(command);
+		}
+
+		///<summary>Saves the view with its columns, logged, all at once when Edit Chart View is saved. chartViewOld and listDisplayFieldsOld are what the window
+		///loaded; chartViewOld is null for a new view.</summary>
+		public static void SaveWithDisplayFields(ChartView chartView,ChartView chartViewOld,List<DisplayField> listDisplayFields,List<DisplayField> listDisplayFieldsOld) {
+			Meth.NoCheckMiddleTierRole();
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.SetupLists.ApiSetupRecords.SaveChartView(chartView,chartViewOld,listDisplayFields,listDisplayFieldsOld);
+				return;
+			}
+			if(chartViewOld==null) {
+				Insert(chartView);
+			}
+			else {
+				Update(chartView);
+			}
+			DisplayFields.SaveListForChartView(listDisplayFields,chartView.ChartViewNum);
+			if(chartViewOld==null) {
+				LogAdded(chartView);
+			}
+			else {
+				LogEdited(chartViewOld,chartView,listDisplayFieldsOld,listDisplayFields);
+			}
+		}
+
+		///<summary>Deletes the view with its columns, logged.</summary>
+		public static void DeleteWithDisplayFields(ChartView chartView) {
+			Meth.NoCheckMiddleTierRole();
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.SetupLists.ApiSetupRecords.DeleteChartView(chartView.ChartViewNum);
+				return;
+			}
+			Delete(chartView.ChartViewNum);
+			DisplayFields.DeleteForChartView(chartView.ChartViewNum);
+			LogDeleted(chartView);
+		}
+
+		///<summary>Moves a view one place in the list of all views, logged: the two views trade places in the list and in the database.</summary>
+		public static void Move(List<ChartView> listChartViews,int indexFrom,int indexTo) {
+			Meth.NoCheckMiddleTierRole();
+			List<ChartView> listChartViewsNew=new List<ChartView>(listChartViews);
+			listChartViewsNew[indexTo]=listChartViews[indexFrom];
+			listChartViewsNew[indexFrom]=listChartViews[indexTo];
+			bool isRouted=Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists);
+			if(isRouted) {
+				Api.SetupLists.ApiSetupRecords.SetChartViewOrder(listChartViewsNew,listChartViewsNew[indexTo].ChartViewNum);
+			}
+			listChartViews[indexTo]=listChartViewsNew[indexTo];
+			listChartViews[indexFrom]=listChartViewsNew[indexFrom];
+			listChartViews[indexTo].ItemOrder=indexTo;
+			listChartViews[indexFrom].ItemOrder=indexFrom;
+			if(isRouted) {
+				return;
+			}
+			Update(listChartViews[indexTo]);
+			Update(listChartViews[indexFrom]);
+			LogMoved(listChartViews[indexTo],indexFrom,indexTo);
 		}
 
 		#region Audit Trail (Open Dental 26.1)

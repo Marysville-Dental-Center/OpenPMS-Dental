@@ -610,7 +610,7 @@ namespace OpenPmsDentalBusiness {
 					def.ItemName=otherCodeImportPlan.CategoryName;
 					def.ItemOrder=listDefs.Count==0 ? 0 : listDefs.Max(x => x.ItemOrder)+1;
 					Defs.Insert(def);
-					SecurityLogs.MakeLogEntry(EnumPermType.DefEdit,0,Lans.g("Defintions","Definition created:")+" "+def.ItemName+" "
+					Defs.MakeLogEntry(Lans.g("Defintions","Definition created:")+" "+def.ItemName+" "
 						+Lans.g("Defintions","with category:")+" "+def.Category.GetDescription());
 					otherCodeImportResult.IsCategoryCreated=true;
 				}

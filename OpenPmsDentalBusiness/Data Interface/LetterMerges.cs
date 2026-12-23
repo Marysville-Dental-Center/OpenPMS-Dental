@@ -238,6 +238,7 @@ namespace OpenPmsDentalBusiness{
 				letterMerge.LetterMergeNum=Meth.GetLong(MethodBase.GetCurrentMethod(),letterMerge);
 				return letterMerge.LetterMergeNum;
 			}
+			Api.SetupLists.SetupListCalls.CheckDirect("lettermerge");
 			return Crud.LetterMergeCrud.Insert(letterMerge);
 		}
 
@@ -247,6 +248,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),letterMerge);
 				return;
 			}
+			Api.SetupLists.SetupListCalls.CheckDirect("lettermerge");
 			Crud.LetterMergeCrud.Update(letterMerge);
 		}
 
@@ -256,9 +258,33 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),letterMerge);
 				return;
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.SetupLists.ApiSetupRecords.DeleteLetterMerge(letterMerge.LetterMergeNum);//with its fields
+				return;
+			}
 			string command="DELETE FROM lettermerge "
 				+"WHERE LetterMergeNum = "+POut.Long(letterMerge.LetterMergeNum);
 			Db.NonQ(command);
+		}
+
+		///<summary>Saves the letter merge with its fields, all at once when Edit Letter Merge is saved. listFieldNames are the fields' names in their order,
+		///listFieldNamesOld those the window loaded. letterMergeOld is null for a new one.</summary>
+		public static void SaveWithFields(LetterMerge letterMerge,LetterMerge letterMergeOld,List<string> listFieldNames,List<string> listFieldNamesOld) {
+			Meth.NoCheckMiddleTierRole();
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.SetupLists.ApiSetupRecords.SaveLetterMerge(letterMerge,letterMergeOld,listFieldNames,listFieldNamesOld);
+				return;
+			}
+			if(letterMergeOld==null) {
+				Insert(letterMerge);
+			}
+			else {
+				Update(letterMerge);
+			}
+			LetterMergeFields.DeleteForLetter(letterMerge.LetterMergeNum);
+			for(int i=0;i<listFieldNames.Count;i++) {
+				LetterMergeFields.Insert(new LetterMergeField { LetterMergeNum=letterMerge.LetterMergeNum,FieldName=listFieldNames[i] });
+			}
 		}
 
 		///<summary>Supply the index of the cat within Defs.Short.</summary>

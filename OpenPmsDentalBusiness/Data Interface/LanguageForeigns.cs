@@ -94,13 +94,20 @@ namespace OpenPmsDentalBusiness{
 				languageForeign.LanguageForeignNum=Meth.GetLong(MethodBase.GetCurrentMethod(),languageForeign);
 				return languageForeign.LanguageForeignNum;
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				return Api.Rows.ApiRows.Insert(languageForeign);
+			}
 			return Crud.LanguageForeignCrud.Insert(languageForeign);
 		}
 
-		///<summary></summary>
-		public static void Update(LanguageForeign languageForeign) {
+		///<summary>languageForeignOld is the row as the window loaded it: a routed save (MA-ROUTE-1) is refused when someone else changed it since.</summary>
+		public static void Update(LanguageForeign languageForeign,LanguageForeign languageForeignOld) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),languageForeign);
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),languageForeign,languageForeignOld);
+				return;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.Rows.ApiRows.Update(languageForeign,languageForeignOld);
 				return;
 			}
 			Crud.LanguageForeignCrud.Update(languageForeign);
@@ -110,6 +117,10 @@ namespace OpenPmsDentalBusiness{
 		public static void Delete(LanguageForeign languageForeign){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),languageForeign);
+				return;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.Rows.ApiRows.Delete(languageForeign);
 				return;
 			}
 			Crud.LanguageForeignCrud.Delete(languageForeign.LanguageForeignNum);

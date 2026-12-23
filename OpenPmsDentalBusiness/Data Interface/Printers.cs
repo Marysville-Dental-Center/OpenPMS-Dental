@@ -125,6 +125,10 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),sit,computerName,printerName,displayPrompt,isVirtual,fileExtension);
 				return;
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.SetupLists.ApiWorkstations.SetPrinter(sit,computerName,printerName,displayPrompt,isVirtual,fileExtension);
+				return;
+			}
 			//Computer[] compList=Computers.Refresh();
 			//Computer compCur=Computers.GetCur();
 			string command="SELECT ComputerNum FROM computer "
@@ -161,12 +165,25 @@ namespace OpenPmsDentalBusiness{
 			}
 		}
 
+		///<summary>MA-ROUTE-1: turns the simple interface on or off through the OpenPMS API, which clears every computer's printers, gives this one the default sent and
+		///saves the preference EasyHidePrinters, in one call; this computer then reads its preferences again. False, with nothing done, while the program saves
+		///them itself.</summary>
+		public static bool SetSimpleThroughApi(bool isSimple,string computerName,string printerName,bool isVirtual=false,string fileExtension="") {
+			Meth.NoCheckMiddleTierRole();
+			if(!Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				return false;
+			}
+			Api.SetupLists.ApiWorkstations.UseSimplePrinterSetup(isSimple,computerName,printerName,isVirtual,fileExtension);
+			return true;
+		}
+
 		///<summary>Called from FormPrinterSetup if user selects the easy option.  Since the other options will be hidden, we have to clear them.  User should be sternly warned before this happens.</summary>
 		public static void ClearAll(){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod());
 				return;
 			}
+			Api.SetupLists.SetupListCalls.CheckDirect("printer");
 			//first, delete all entries
 			string command="DELETE FROM printer";
  			Db.NonQ(command);

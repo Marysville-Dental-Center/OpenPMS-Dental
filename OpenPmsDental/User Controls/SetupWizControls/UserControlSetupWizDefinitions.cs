@@ -138,17 +138,9 @@ namespace OpenPmsDental.User_Controls.SetupWizard {
 		
 		private void ControlDone(object sender, EventArgs e) {
 			//Correct the item orders of all definition categories.
-			List<Def> listDefUpdates=new List<Def>();
-			foreach(KeyValuePair<DefCat,List<Def>> kvp in Defs.GetDeepCopy()) {
-				for(int i=0;i<kvp.Value.Count;i++) {
-					if(kvp.Value[i].ItemOrder!=i) {
-						kvp.Value[i].ItemOrder=i;
-						listDefUpdates.Add(kvp.Value[i]);
-					}
-				}
-			}
-			listDefUpdates.ForEach(x => DefL.Update(x));
-			if(_isDefChanged || listDefUpdates.Count>0) {
+			bool isOrderChanged=false;
+			SetupSaveL.TrySave(() => isOrderChanged=Defs.FixItemOrders());//refused, the holes stay until the page is left again
+			if(_isDefChanged || isOrderChanged) {
 				DataValid.SetInvalid(InvalidType.Defs);
 			}
 		}

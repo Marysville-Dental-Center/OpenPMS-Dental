@@ -87,6 +87,10 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),fKey,insPlanPrefFKeyType,listPlanNums,valueString);
 				return;
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.SetupLists.ApiSetupRecords.SetInsPlanPreferences(fKey,insPlanPrefFKeyType,listPlanNums,valueString);
+				return;
+			}
 			List<InsPlanPreference> listInsPlanPreferences=GetManyForPlanNums(fKey,insPlanPrefFKeyType,listPlanNums);
 			for(int i=0;i<listPlanNums.Count;i++) {
 				InsPlanPreference insPlanPreference=listInsPlanPreferences.Find(x => x.PlanNum==listPlanNums[i]);
@@ -154,6 +158,10 @@ namespace OpenPmsDentalBusiness{
 			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),fKey,insPlanPrefFKeyType,listPlanNums);
+				return;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.SetupLists.ApiSetupRecords.SetInsPlanPreferences(fKey,insPlanPrefFKeyType,listPlanNums,null);
 				return;
 			}
 			string command=$@"DELETE FROM insplanpreference 

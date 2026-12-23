@@ -14,6 +14,8 @@ namespace OpenPmsDental{
 		///<summary></summary>
 		public bool IsNew;
 		private Def _def;
+		///<summary>As loaded.</summary>
+		private readonly Def _defOld;
 		
 		///<summary></summary>
 		public FormDefEditImages(Def defCur) {
@@ -21,6 +23,7 @@ namespace OpenPmsDental{
 			InitializeLayoutManager();
 			Lan.F(this);
 			_def=defCur.Copy();
+			_defOld=defCur.Copy();
 		}
 
 		private void FormDefEdit_Load(object sender,System.EventArgs e) {
@@ -221,22 +224,22 @@ namespace OpenPmsDental{
 			}
 			long taskAttachmentCategoryDefNum=PrefC.GetLong(PrefName.TaskAttachmentCategory);
 			bool isTaskAttachmentCategoryCleared=false;
+			List<string> listReasonsAsked=new List<string>();
 			if(taskAttachmentCategoryDefNum!=0 && _def.DefNum==taskAttachmentCategoryDefNum) {
 				if(!checkTaskAttachments.Checked) {
-					if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"This image category is currently being used to store task attachments. "+
-						"You will have to select a new image category in Setup->Tasks to continue using task attachments. Continue?"))
-					{
+					if(!MsgBox.Show(this,MsgBoxButtons.YesNo,DefL.TEXT_TASK_ATTACHMENTS)) {
 						return;
 					}
 					isTaskAttachmentCategoryCleared=true;
+					listReasonsAsked.Add(OpenPmsDentalBusiness.Api.SetupLists.ApiDefinitions.ReasonTaskAttachmentCategory);
 				}
 			}
 			if(checkHidden.Checked && !IsNew
-				&& !DefL.CanHideDef(_def,DefL.GetOptionsForDefCats(new List<DefCat> { DefCat.ImageCats }).First()))
+				&& !DefL.CanHideDef(_def,DefL.GetOptionsForDefCats(new List<DefCat> { DefCat.ImageCats }).First(),listReasonsAsked))
 			{
 				return;//CanHideDef() showed why it cannot be hidden, as the Hide button does.
 			}
-			if(isTaskAttachmentCategoryCleared) {//only once nothing above can stop the save
+			if(isTaskAttachmentCategoryCleared && OpenPmsDentalBusiness.Api.SetupLists.SetupListCalls.IsDirect()) {//only once nothing above can stop the save; the OpenPMS API clears it itself
 				Prefs.UpdateLong(PrefName.TaskAttachmentCategory,0);
 			}
 			_def.ItemName=textName.Text;
@@ -285,12 +288,18 @@ namespace OpenPmsDental{
 			}
 			_def.ItemValue=itemVal;
 			_def.IsHidden=checkHidden.Checked;
-			if(IsNew){
-				DefL.Insert(_def);
+			bool isSaved=SetupSaveL.TrySave(() => {
+				if(IsNew){
+					DefL.Insert(_def);
+				}
+				else{
+					DefL.Update(_def,_defOld,listReasonsAsked);
+				}
+			},_def,_defOld);
+			if(!isSaved) {
+				return;
 			}
-			else{
-				DefL.Update(_def);
-			}
+			DefL.RefreshPrefsAfterHide(_def);
 			try {
 				ClaimAttachImageCats.SaveShown(_def.DefNum,checkClaimAttachShow.Checked);//FB-4c
 			}

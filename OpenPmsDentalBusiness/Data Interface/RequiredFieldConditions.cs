@@ -74,6 +74,7 @@ namespace OpenPmsDentalBusiness{
 				requiredFieldCondition.RequiredFieldConditionNum=Meth.GetLong(MethodBase.GetCurrentMethod(),requiredFieldCondition);
 				return requiredFieldCondition.RequiredFieldConditionNum;
 			}
+			Api.SetupLists.SetupListCalls.CheckDirect("requiredfieldcondition");
 			return Crud.RequiredFieldConditionCrud.Insert(requiredFieldCondition);
 		}
 
@@ -83,6 +84,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),requiredFieldCondition);
 				return;
 			}
+			Api.SetupLists.SetupListCalls.CheckDirect("requiredfieldcondition");
 			Crud.RequiredFieldConditionCrud.Update(requiredFieldCondition);
 		}
 
@@ -94,6 +96,7 @@ namespace OpenPmsDentalBusiness{
 			if(listRequiredFieldConditionNums.Count<1) {
 				return;
 			}
+			Api.SetupLists.SetupListCalls.CheckDirect("requiredfieldcondition");
 			string command="DELETE FROM requiredfieldcondition WHERE RequiredFieldConditionNum IN("+string.Join(",",listRequiredFieldConditionNums)+")";
 			Db.NonQ(command);
 		}
@@ -108,6 +111,22 @@ namespace OpenPmsDentalBusiness{
 			for(int i=0;i<listRequiredFieldConditionsNew.Count;i++) {
 				Insert(listRequiredFieldConditionsNew[i]);
 			}
+		}
+
+		///<summary>The conditions of one type of a required field become listNew, all at once when Edit Required Field Condition is saved; an empty list deletes
+		///them. listOld are the rows the window loaded, of the type it was opened for, which is another one when the user changed the type.</summary>
+		public static void SetConditions(long requiredFieldNum,RequiredFieldName conditionType,List<RequiredFieldCondition> listNew,List<RequiredFieldCondition> listOld) {
+			Meth.NoCheckMiddleTierRole();
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				List<RequiredFieldCondition> listOldOther=listOld.FindAll(x => x.ConditionType!=conditionType);
+				Api.SetupLists.ApiSetupWholeLists.SetConditions(requiredFieldNum,conditionType,listNew,listOld.FindAll(x => x.ConditionType==conditionType),
+					isAdded:listOldOther.Count>0);
+				if(listOldOther.Count>0) {//Only once the new ones are saved: a refusal leaves the condition as it was.
+					Api.SetupLists.ApiSetupWholeLists.SetConditions(requiredFieldNum,listOldOther[0].ConditionType,new List<RequiredFieldCondition>(),listOldOther);
+				}
+				return;
+			}
+			Replace(listOld.Select(x => x.RequiredFieldConditionNum).ToList(),listNew);
 		}
 
 		///<summary>The one or two conditions on an age (Birthdate) or a date (the other types) as Edit Required Field Condition shows them. The indexes

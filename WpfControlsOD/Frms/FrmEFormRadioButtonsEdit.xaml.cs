@@ -678,7 +678,9 @@ Any or all items are allowed to have no label by leaving that value in the first
 				}
 				strTranslations+=_listVisDbLangs[i].Lang;//ex: "ValueLabel|Button1|Button2"
 			}
-			IsChangedLanCache=LanguagePats.SaveTranslationEFormField(EFormFieldCur.EFormFieldDefNum,LanguageShowing,strTranslations);
+			if(!SetupSaveL.TrySave(() => IsChangedLanCache=LanguagePats.SaveTranslationEFormField(EFormFieldCur.EFormFieldDefNum,LanguageShowing,strTranslations))){
+				return;
+			}
 			if(IsChangedLanCache){
 				LanguagePats.RefreshCache();
 			}

@@ -123,6 +123,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),listNew,listOld);
 			}
+			Api.SetupLists.SetupListCalls.CheckDirect("quickpastenote");
 			//Eventually we may want to change this to not be passing in listOld.
 			return Crud.QuickPasteNoteCrud.Sync(listNew.Select(x=>x.Copy()).ToList(),listOld.Select(x=>x.Copy()).ToList());
 		}

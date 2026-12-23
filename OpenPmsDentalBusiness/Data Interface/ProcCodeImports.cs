@@ -725,7 +725,7 @@ namespace OpenPmsDentalBusiness {
 					def.IsHidden=true;
 					Defs.Update(def);
 					Defs.RefreshCache();
-					SecurityLogs.MakeLogEntry(EnumPermType.DefEdit,0,Lans.g("Defintions","Definition edited:")+" "+def.ItemName+" "
+					Defs.MakeLogEntry(Lans.g("Defintions","Definition edited:")+" "+def.ItemName+" "
 						+Lans.g("Defintions","with category:")+" "+def.Category.GetDescription());
 				}
 				return def.DefNum;
@@ -737,7 +737,7 @@ namespace OpenPmsDentalBusiness {
 			def.IsHidden=isHidden;
 			Defs.Insert(def);
 			Defs.RefreshCache();
-			SecurityLogs.MakeLogEntry(EnumPermType.DefEdit,0,Lans.g("Defintions","Definition created:")+" "+def.ItemName+" "
+			Defs.MakeLogEntry(Lans.g("Defintions","Definition created:")+" "+def.ItemName+" "
 				+Lans.g("Defintions","with category:")+" "+def.Category.GetDescription());
 			return def.DefNum;
 		}

@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.SetupLists;
 using CodeBase;
 using System.Globalization;
 
@@ -512,13 +513,17 @@ namespace OpenPmsDental {
 				return false;
 			}
 			Def defSelected=(Def)gridDefs.ListGridRows[gridDefs.GetSelectedIndex()].Tag;
-			if(!CanHideDef(defSelected,selectedDefCatOpt)) {
+			List<string> listReasonsAsked=new List<string>();
+			if(!CanHideDef(defSelected,selectedDefCatOpt,listReasonsAsked)) {
 				return false;
 			}
 			if(defSelected.Category==DefCat.PaySplitUnearnedType) {
 				MoveTpUnearnedType(defSelected,gridDefs.ListGridRows.Select(x => (Def)x.Tag).ToList());//as Edit Definition does when Hidden is ticked
 			}
-			DefL.HideDef(defSelected);
+			if(!SetupSaveL.TrySave(() => DefL.HideDef(defSelected,listReasonsAsked))) {
+				return false;
+			}
+			RefreshPrefsAfterHide(defSelected);
 			return true;
 		}
 
@@ -528,14 +533,55 @@ namespace OpenPmsDental {
 			if(PrefC.GetLong(PrefName.TpUnearnedType)!=defToHide.DefNum) {
 				return;
 			}
+			if(!SetupListCalls.IsDirect()) {
+				return;//MA-ROUTE-1: the OpenPMS API moves it with the hiding (RefreshPrefsAfterHide)
+			}
 			long defNumNew=Defs.GetTpUnearnedTypeAfterHiding(defToHide.DefNum,listDefs);
 			if(defNumNew!=0) {
 				Prefs.UpdateLong(PrefName.TpUnearnedType,defNumNew);//the database and this computer's cache
 			}
 		}
 
-		///<summary>Returns true if definition can be hidden or is already hidden. Displays error message and returns false if not.</summary>
-		public static bool CanHideDef(Def def,DefCatOptions defCatOptions) {
+		///<summary>MA-ROUTE-1: the OpenPMS API moved a preference with the definition it saved (MoveTpUnearnedType; the category of task attachments): this computer
+		///reads its preferences again. The other computers are told by the API.</summary>
+		public static void RefreshPrefsAfterHide(Def def) {
+			if(!SetupListCalls.IsDirect() && def.DefNum.In(PrefC.GetLong(PrefName.TpUnearnedType),PrefC.GetLong(PrefName.TaskAttachmentCategory))) {
+				Cache.Refresh(InvalidType.Prefs);
+			}
+		}
+
+		///<summary>Answers a question the OpenPMS API asks before it saves a definition (ApiDefinitions.Reason...). What the window asked already
+		///(listReasonsAsked) is yes; else, since the API knows more than this computer did, the user is asked in the program's words.</summary>
+		public static Func<string,bool> GetConfirm(List<string> listReasonsAsked) {
+			return reason => {
+				if(listReasonsAsked.Contains(reason)) {
+					return true;
+				}
+				switch(reason) {
+					case ApiDefinitions.ReasonDefinitionInUse:
+						return MsgBox.Show(_lanThis,MsgBoxButtons.OKCancel,TEXT_IN_USE);
+					case ApiDefinitions.ReasonBillingTypeInUse:
+						return MsgBox.Show(_lanThis,MsgBoxButtons.OKCancel,TEXT_BILLING_TYPE_IN_USE);
+					case ApiDefinitions.ReasonAutoNotesUncategorized:
+						return MsgBox.Show("FormDefEdit",MsgBoxButtons.YesNo,TEXT_AUTO_NOTES_UNCATEGORIZED);
+					case ApiDefinitions.ReasonTaskAttachmentCategory:
+						return MsgBox.Show("FormDefEditImages",MsgBoxButtons.YesNo,TEXT_TASK_ATTACHMENTS);
+					default:
+						MsgBox.Show(_lanThis,"The OpenPMS API asks something this version of the program does not know. Nothing was saved.");
+						return false;
+				}
+			};
+		}
+
+		public const string TEXT_IN_USE="Warning: This definition is currently in use within the program.";
+		public const string TEXT_BILLING_TYPE_IN_USE="Warning: Billing type is currently in use by patients, insurance plans, or preferences.";
+		public const string TEXT_AUTO_NOTES_UNCATEGORIZED="Deleting this Auto Note Category will uncategorize some auto notes.  Delete anyway?";
+		public const string TEXT_TASK_ATTACHMENTS="This image category is currently being used to store task attachments. "
+			+"You will have to select a new image category in Setup->Tasks to continue using task attachments. Continue?";
+
+		///<summary>Returns true if definition can be hidden or is already hidden. Displays error message and returns false if not. listReasonsAsked, when given, gets
+		///the questions the user answered yes, by the OpenPMS API's names (GetConfirm).</summary>
+		public static bool CanHideDef(Def def,DefCatOptions defCatOptions,List<string> listReasonsAsked=null) {
 			if(def.IsHidden) {//Return true if Def is already hidden.
 				return true;
 			}
@@ -604,9 +650,10 @@ namespace OpenPmsDental {
 					return false;
 				}
 				else {
-					if(!MsgBox.Show(_lanThis,MsgBoxButtons.OKCancel,"Warning: This definition is currently in use within the program.")) {
+					if(!MsgBox.Show(_lanThis,MsgBoxButtons.OKCancel,TEXT_IN_USE)) {
 						return false;
 					}
+					listReasonsAsked?.Add(ApiDefinitions.ReasonDefinitionInUse);
 				}
 			}
 			if(def.Category==DefCat.PaySplitUnearnedType) {
@@ -617,11 +664,10 @@ namespace OpenPmsDental {
 			}
 			//Warn the user if they are about to hide a billing type currently in use.
 			if(defCatOptions.DefCat==DefCat.BillingTypes && Patients.IsBillingTypeInUse(def.DefNum)) {
-				if(!MsgBox.Show(_lanThis,MsgBoxButtons.OKCancel,
-					"Warning: Billing type is currently in use by patients, insurance plans, or preferences.")) 
-				{
+				if(!MsgBox.Show(_lanThis,MsgBoxButtons.OKCancel,TEXT_BILLING_TYPE_IN_USE)) {
 					return false;
 				}
+				listReasonsAsked?.Add(ApiDefinitions.ReasonBillingTypeInUse);
 			}
 			return true;
 		}
@@ -636,6 +682,9 @@ namespace OpenPmsDental {
 			}
 			Def defSelected=(Def)gridDefs.ListGridRows[gridDefs.GetSelectedIndex()].Tag;
 			Def defAbove=(Def)gridDefs.ListGridRows[gridDefs.GetSelectedIndex()-1].Tag;
+			if(!SetupListCalls.IsDirect()) {
+				return SwapOrder(gridDefs,defAbove,defSelected);
+			}
 			int indexDefSelectedItemOrder=defSelected.ItemOrder;
 			defSelected.ItemOrder=defAbove.ItemOrder;
 			defAbove.ItemOrder=indexDefSelectedItemOrder;
@@ -654,6 +703,9 @@ namespace OpenPmsDental {
 			}
 			Def defSelected=(Def)gridDefs.ListGridRows[gridDefs.GetSelectedIndex()].Tag;
 			Def defBelow=(Def)gridDefs.ListGridRows[gridDefs.GetSelectedIndex()+1].Tag;
+			if(!SetupListCalls.IsDirect()) {
+				return SwapOrder(gridDefs,defSelected,defBelow);
+			}
 			int indexDefSelectedItemOrder=defSelected.ItemOrder;
 			defSelected.ItemOrder=defBelow.ItemOrder;
 			defBelow.ItemOrder=indexDefSelectedItemOrder;
@@ -662,28 +714,44 @@ namespace OpenPmsDental {
 			return true;
 		}
 
+		///<summary>MA-ROUTE-1: Up and Down through the OpenPMS API, which takes the whole category in order. defFirst, defSecond: two rows of the grid, one below the
+		///other, that trade places. The grid leaves out a definition the program keeps for itself; it stays where it is.</summary>
+		private static bool SwapOrder(GridOD gridDefs,Def defFirst,Def defSecond) {
+			List<Def> listDefs=gridDefs.ListGridRows.Select(x => (Def)x.Tag).ToList();
+			List<Def> listDefsCached=Defs.GetDefsForCategory(defFirst.Category);
+			for(int i=0;i<listDefsCached.Count;i++) {
+				if(!listDefs.Exists(x => x.DefNum==listDefsCached[i].DefNum)) {
+					listDefs.Insert(Math.Min(i,listDefs.Count),listDefsCached[i]);
+				}
+			}
+			listDefs[listDefs.IndexOf(defFirst)]=defSecond;
+			listDefs[listDefs.LastIndexOf(defSecond)]=defFirst;
+			return SetupSaveL.TrySave(() => Defs.SetOrder(defFirst.Category,listDefs));
+		}
+
 		///<summary>Also handles a security log entry.</summary>
 		public static long Insert(Def def) {
-			string logText=Lan.g("Defintions","Definition created:")+" "+def.ItemName+" "
-				+Lan.g("Defintions","with category:")+" "+def.Category.GetDescription();
-			SecurityLogs.MakeLogEntry(EnumPermType.DefEdit,0,logText);
+			Defs.MakeLogEntry(Defs.GetLogText(def,"Definition created:"));
 			return Defs.Insert(def);
 		}
 
 		///<summary>Also handles a security log entry.</summary>
 		public static void Update(Def def) {
-			string logText=Lan.g("Defintions","Definition edited:")+" "+def.ItemName+" "
-				+Lan.g("Defintions","with category:")+" "+def.Category.GetDescription();
-			SecurityLogs.MakeLogEntry(EnumPermType.DefEdit,0,logText);
+			Defs.MakeLogEntry(Defs.GetLogText(def,"Definition edited:"));
 			Defs.Update(def);
 		}
 
-		///<summary>Also handles a security log entry.</summary>
-		public static void HideDef(Def def) {
-			string logText=Lan.g("Defintions","Definition hidden:")+" "+def.ItemName+" "
-				+Lan.g("Defintions","with category:")+" "+def.Category.GetDescription();
-			SecurityLogs.MakeLogEntry(EnumPermType.DefEdit,0,logText);
-			Defs.HideDef(def);
+		///<summary>Also handles a security log entry. defOld is the definition as the window loaded it (Defs.Update); listReasonsAsked what the window asked
+		///(GetConfirm).</summary>
+		public static void Update(Def def,Def defOld,List<string> listReasonsAsked) {
+			Defs.MakeLogEntry(Defs.GetLogText(def,"Definition edited:"));
+			Defs.Update(def,defOld,GetConfirm(listReasonsAsked));
+		}
+
+		///<summary>Also handles a security log entry. listReasonsAsked: what the window asked (GetConfirm).</summary>
+		public static void HideDef(Def def,List<string> listReasonsAsked=null) {
+			Defs.MakeLogEntry(Defs.GetLogText(def,"Definition hidden:"));
+			Defs.HideDef(def,GetConfirm(listReasonsAsked??new List<string>()));
 		}
 	}
 }

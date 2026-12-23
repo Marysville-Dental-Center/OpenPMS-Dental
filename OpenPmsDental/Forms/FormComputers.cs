@@ -56,8 +56,13 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"You must select a computer name first.");
 				return;
 			}
-			ComputerPrefs.SetToSimpleGraphics(listComputer.GetSelected<Computer>().CompName);
+			if(!SetupSaveL.TrySave(() => ComputerPrefs.SetToSimpleGraphics(listComputer.GetSelected<Computer>().CompName))) {
+				return;
+			}
 			MsgBox.Show(this,"Done.");
+			if(!OpenPmsDentalBusiness.Api.SetupLists.SetupListCalls.IsDirect()) {
+				return;//logged by the OpenPMS API
+			}
 			SecurityLogs.MakeLogEntry(EnumPermType.GraphicsEdit,0,"Set the graphics for computer "+listComputer.GetSelected<Computer>().CompName+" to simple");
 		}
 
@@ -67,8 +72,13 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"You must select a computer name first.");
 				return;
 			}
-			ComputerPrefs.ResetZoom(listComputer.GetSelected<Computer>().CompName);
+			if(!SetupSaveL.TrySave(() => ComputerPrefs.ResetZoom(listComputer.GetSelected<Computer>().CompName))) {
+				return;
+			}
 			MsgBox.Show(this,"Done.");
+			if(!OpenPmsDentalBusiness.Api.SetupLists.SetupListCalls.IsDirect()) {
+				return;//logged by the OpenPMS API
+			}
 			SecurityLogs.MakeLogEntry(EnumPermType.GraphicsEdit,0,"Reset zoom for computer "+listComputer.GetSelected<Computer>().CompName+" to 0.");
 		}
 
@@ -76,7 +86,9 @@ namespace OpenPmsDental{
 			if(listComputer.SelectedIndex==-1) {
 				return;
 			}
-			Computers.Delete(listComputer.GetSelected<Computer>());
+			if(!SetupSaveL.TrySave(() => Computers.Delete(listComputer.GetSelected<Computer>()))) {
+				return;
+			}
 			_changed=true;
 			FillList();
 		}

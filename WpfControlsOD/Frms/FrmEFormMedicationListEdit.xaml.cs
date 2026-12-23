@@ -204,7 +204,9 @@ namespace OpenPmsDental {
 			//end of validation
 			string strTranslations=textTitleTranslated.Text+"|"+textHeaderCol1Translated.Text+"|"+textHeaderCol2Translated.Text
 				+"|"+textDeleteTranslated.Text+"|"+textAddTranslated.Text+"|"+textNoneTranslated.Text;
-			IsChangedLanCache=LanguagePats.SaveTranslationEFormField(EFormFieldCur.EFormFieldDefNum,LanguageShowing,strTranslations);
+			if(!SetupSaveL.TrySave(() => IsChangedLanCache=LanguagePats.SaveTranslationEFormField(EFormFieldCur.EFormFieldDefNum,LanguageShowing,strTranslations))){
+				return;
+			}
 			if(IsChangedLanCache){
 				LanguagePats.RefreshCache();
 			}

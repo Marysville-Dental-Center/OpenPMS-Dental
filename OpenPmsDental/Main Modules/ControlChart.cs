@@ -355,14 +355,10 @@ namespace OpenPmsDental {
 			if(!newIdx.Between(0,_listChartViews.Count-1)) {
 				return;//can't move up or down any more
 			}
-			ChartView chartViewTemp=_listChartViews[newIdx];
-			_listChartViews[newIdx]=_listChartViews[oldIdx];
-			_listChartViews[oldIdx]=chartViewTemp;
-			_listChartViews[newIdx].ItemOrder=newIdx;
-			_listChartViews[oldIdx].ItemOrder=oldIdx;
-			ChartViews.Update(_listChartViews[newIdx]);
-			ChartViews.Update(_listChartViews[oldIdx]);
-			ChartViews.LogMoved(_listChartViews[newIdx],oldIdx,newIdx);
+			if(!SetupSaveL.TrySave(() => ChartViews.Move(_listChartViews,oldIdx,newIdx))) {
+				FillChartViewsGrid();
+				return;
+			}
 			FillChartViewsGrid();
 			gridChartViews.SetSelected(newIdx,true);
 			SetChartView(_listChartViews[newIdx]);
@@ -445,6 +441,9 @@ namespace OpenPmsDental {
 
 		private bool SyncChartViewItemOrders() {
 			bool isChanged=false;
+			if(!OpenPmsDentalBusiness.Api.SetupLists.SetupListCalls.IsDirect()) {
+				return isChanged;//The OpenPMS API keeps the places without holes itself: filling the list writes nothing.
+			}
 			for(int i=0;i<_listChartViews.Count;i++) {
 				ChartView chartView=_listChartViews[i];
 				if(chartView.ItemOrder==i) {

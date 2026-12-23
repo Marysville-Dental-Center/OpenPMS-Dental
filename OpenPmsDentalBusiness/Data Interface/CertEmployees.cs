@@ -69,13 +69,23 @@ namespace OpenPmsDentalBusiness{
 				certEmployee.CertEmployeeNum=Meth.GetLong(MethodBase.GetCurrentMethod(),certEmployee);
 				return certEmployee.CertEmployeeNum;
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				return Api.Rows.ApiRows.Insert(certEmployee);
+			}
 			return Crud.CertEmployeeCrud.Insert(certEmployee);
 		}
 
-		///<summary></summary>
-		public static void Update(CertEmployee certEmployee){
+		///<summary>certEmployeeOld is the row as the window loaded it: a routed save (MA-ROUTE-1) is refused when someone else changed it since.</summary>
+		public static void Update(CertEmployee certEmployee,CertEmployee certEmployeeOld){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),certEmployee);
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),certEmployee,certEmployeeOld);
+				return;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				//The user who saves it is the API's to write (UserNum), as Update does here for every save.
+				CertEmployee certEmployeeSent=certEmployee.Copy();
+				certEmployeeSent.UserNum=certEmployeeOld.UserNum;
+				Api.Rows.ApiRows.Update(certEmployeeSent,certEmployeeOld);
 				return;
 			}
 			Crud.CertEmployeeCrud.Update(certEmployee);
@@ -85,6 +95,10 @@ namespace OpenPmsDentalBusiness{
 		public static void Delete(long certEmployeeNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),certEmployeeNum);
+				return;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.Rows.ApiRows.Delete(new CertEmployee { CertEmployeeNum=certEmployeeNum });
 				return;
 			}
 			Crud.CertEmployeeCrud.Delete(certEmployeeNum);

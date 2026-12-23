@@ -15,6 +15,8 @@ namespace OpenPmsDental{
 		///<summary></summary>
 		public bool IsNew;
 		private Automation _automation;
+		///<summary>As loaded.</summary>
+		private Automation _automationOld;
 		///<summary>As shown. Written with the automation when it is saved, so Cancel leaves the stored conditions as they were.</summary>
 		private List<AutomationCondition> _listAutomationConditions=new List<AutomationCondition>();
 		///<summary>As loaded.</summary>
@@ -33,6 +35,7 @@ namespace OpenPmsDental{
 			// Required for Windows Form Designer support
 			//
 			_automation=automation.Copy();
+			_automationOld=automation.Copy();
 			InitializeComponent();
 			InitializeLayoutManager();
 			Lan.F(this);
@@ -240,8 +243,13 @@ namespace OpenPmsDental{
 				DialogResult=DialogResult.Cancel;//nothing was saved yet
 			}
 			else {
-				AutomationConditions.DeleteByAutomationNum(_automation.AutomationNum);
-				Automations.Delete(_automation);
+				bool isDeleted=SetupSaveL.TrySave(() => {
+					AutomationConditions.DeleteByAutomationNum(_automation.AutomationNum);
+					Automations.Delete(_automation);
+				});
+				if(!isDeleted) {
+					return;
+				}
 				DialogResult=DialogResult.OK;
 			}
 		}
@@ -341,7 +349,9 @@ namespace OpenPmsDental{
 					break;
 			}
 			#endregion Automation Action
-			Automations.SaveWithConditions(_automation,IsNew,_listAutomationConditions,_listAutomationConditionsOld);
+			if(!SetupSaveL.TrySave(() => Automations.SaveWithConditions(_automation,IsNew,_listAutomationConditions,_listAutomationConditionsOld,_automationOld))) {
+				return;
+			}
 			AutomationConditions.RefreshCache();
 			DialogResult=DialogResult.OK;
 		}

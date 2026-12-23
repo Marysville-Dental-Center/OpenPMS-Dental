@@ -254,6 +254,15 @@ namespace OpenPmsDentalBusiness{
 			//This needs to happen after the sync call so that the PKs have been correctly set for listNew.
 			List<DefLink> listDefLinksWSNPA=DefLinks.GetOperatoryDefLinksForCategory(DefCat.WebSchedNewPatApptTypes);
 			List<DefLink> listDefLinkWSEP=DefLinks.GetOperatoryDefLinksForCategory(DefCat.WebSchedExistingApptTypes);
+			if(!Api.SetupLists.SetupListCalls.IsDirect()) {//MA-ROUTE-1: the operatories are saved above, their links through the OpenPMS API, both kinds of an operatory together
+				foreach(Operatory operatory in listNew) {
+					List<DefLink> listDefLinksOld=listDefLinksWSNPA.Concat(listDefLinkWSEP).Where(x => x.FKey==operatory.OperatoryNum).ToList();
+					List<long> listDefNums=(operatory.ListWSNPAOperatoryDefNums??listDefLinksWSNPA.Where(x => x.FKey==operatory.OperatoryNum).Select(x => x.DefNum))
+						.Concat(operatory.ListWSEPOperatoryDefNums??listDefLinkWSEP.Where(x => x.FKey==operatory.OperatoryNum).Select(x => x.DefNum)).ToList();
+					DefLinks.SetLinks(DefLinkType.Operatory,operatory.OperatoryNum,listDefNums,listDefLinksOld);
+				}
+				return;//No operatory is ever deleted (docs/specs/api-setup-lists-1.md, 3.12), so no link is left behind.
+			}
 			foreach(Operatory operatory in listNew) {
 				DefLinks.SyncWebSchedOpLinks(operatory,DefCat.WebSchedNewPatApptTypes,listDefLinksWSNPA);
 				DefLinks.SyncWebSchedOpLinks(operatory,DefCat.WebSchedExistingApptTypes,listDefLinkWSEP);

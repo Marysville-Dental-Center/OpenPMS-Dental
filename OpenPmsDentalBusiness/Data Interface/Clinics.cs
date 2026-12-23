@@ -268,6 +268,18 @@ namespace OpenPmsDentalBusiness{
 			}
 		}
 
+		///<summary>MA-ROUTE-1: closing the program ends the OpenPMS API's session before LogOff: this computer's clinic is saved before it. Nothing while the program
+		///saves it itself.</summary>
+		public static void SaveClinicOfComputerBeforeSessionEnds() {
+			Meth.NoCheckMiddleTierRole();
+			if(Security.CurUser==null || Api.SetupLists.SetupListCalls.IsDirect() || !PrefC.HasClinicsEnabled || PrefC.GetString(PrefName.ClinicTrackLast)!="Workstation") {
+				return;
+			}
+			ComputerPrefs.LocalComputer.ClinicNum=Clinics.ClinicNum;
+			ComputerPrefs.Update(ComputerPrefs.LocalComputer);
+			ComputerPrefs.FinishSaves();
+		}
+
 		///<summary>Called when logging user off or closing opendental.</summary>
 		public static void LogOff() {
 			Meth.NoCheckMiddleTierRole();
@@ -280,6 +292,7 @@ namespace OpenPmsDentalBusiness{
 				//"User" is handled below.
 				ComputerPrefs.LocalComputer.ClinicNum=Clinics.ClinicNum;
 				ComputerPrefs.Update(ComputerPrefs.LocalComputer);
+				ComputerPrefs.FinishSaves();//before the OpenPMS API's session ends (MA-ROUTE-1)
 			}
 			//We want to always upsert a user pref for the user because we will be looking at it for MobileWeb regardless of the preference for 
 			//ClinicTrackLast.

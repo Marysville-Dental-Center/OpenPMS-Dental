@@ -300,7 +300,7 @@ namespace OpenPmsDental{
 			}
 			//If there is not a link for the current PharmClinic combo, make one.
 			if(Pharmacies.GetOne(_rxPat.PharmacyNum)!=null && PharmClinics.GetOneForPharmacyAndClinic(_rxPat.PharmacyNum,_rxPat.ClinicNum)==null) {
-				PharmClinics.Insert(new PharmClinic(_rxPat.PharmacyNum,_rxPat.ClinicNum));
+				SetupSaveL.TrySave(() => PharmClinics.Insert(new PharmClinic(_rxPat.PharmacyNum,_rxPat.ClinicNum)));//refused, the prescription is saved all the same
 			}
 			IsNew=false;//so that we can save it again after printing if needed.
 			return true;

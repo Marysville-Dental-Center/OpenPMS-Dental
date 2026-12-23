@@ -119,10 +119,14 @@ namespace OpenPmsDentalBusiness{
 
 		}
 
-		///<summary>Must pass in a list of all current display reports, even hidden ones.</summary>
-		public static bool Sync(List<DisplayReport> listDisplayReports) {
+		///<summary>Must pass in a list of all current display reports, even hidden ones. listDisplayReportsOld is the list as the window loaded it: a routed save
+		///(MA-ROUTE-1) is refused when someone else changed it since; the program's own compares with this computer's cache.</summary>
+		public static bool Sync(List<DisplayReport> listDisplayReports,List<DisplayReport> listDisplayReportsOld) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetBool(MethodBase.GetCurrentMethod(),listDisplayReports);
+				return Meth.GetBool(MethodBase.GetCurrentMethod(),listDisplayReports,listDisplayReportsOld);
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				return Api.SetupLists.ApiSetupWholeLists.SaveDisplayReports(listDisplayReports,listDisplayReportsOld);
 			}
 			return Crud.DisplayReportCrud.Sync(listDisplayReports,GetAll(true));//TODO: cache?
 		}

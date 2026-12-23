@@ -25,10 +25,15 @@ namespace OpenPmsDentalBusiness{
 			return listDashboardLayouts;
 		}
 
-		///<summary>Inserts the given dashboard layouts and cells into the database.</summary>
-		public static void SetDashboardLayout(List<DashboardLayout> listDashboardLayouts,string dashboardGroupName) {
+		///<summary>Inserts the given dashboard layouts and cells into the database. listDashboardLayoutsOld is the group as the window loaded it: a routed save
+		///(MA-ROUTE-1) is refused when someone else saved it since.</summary>
+		public static void SetDashboardLayout(List<DashboardLayout> listDashboardLayouts,string dashboardGroupName,List<DashboardLayout> listDashboardLayoutsOld) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),listDashboardLayouts,dashboardGroupName);
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),listDashboardLayouts,dashboardGroupName,listDashboardLayoutsOld);
+				return;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.SetupLists.ApiSetupWholeLists.SaveDashboardGroup(dashboardGroupName,listDashboardLayouts,listDashboardLayoutsOld);
 				return;
 			}
 			//Get all old layouts.

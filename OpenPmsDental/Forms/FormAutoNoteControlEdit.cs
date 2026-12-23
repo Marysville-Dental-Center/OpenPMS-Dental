@@ -7,6 +7,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDental {
 	public partial class FormAutoNoteControlEdit:FormODBase {
@@ -191,7 +192,9 @@ namespace OpenPmsDental {
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Completely delete this prompt?  It will not be available from any AutoNote.")) {
 				return;
 			}
-			AutoNoteControls.Delete(AutoNoteControlCur.AutoNoteControlNum);
+			if(!SetupSaveL.TrySave(() => AutoNoteControls.Delete(AutoNoteControlCur.AutoNoteControlNum))) {
+				return;
+			}
 			DialogResult=DialogResult.OK;
 		}
 		
@@ -219,15 +222,21 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Completed Procedures is a built-in prompt.");
 				return;
 			}
+			AutoNoteControl autoNoteControlOld=SetupListRefusal.CopyOf(AutoNoteControlCur);//nothing changes it before here
 			AutoNoteControlCur.Descript=textBoxControlDescript.Text.ToString();
 			AutoNoteControlCur.ControlLabel=textBoxControlLabel.Text.ToString();
 			AutoNoteControlCur.ControlType=comboType.GetSelected<string>();
 			AutoNoteControlCur.ControlOptions=textOptions.Text;
-			if(IsNew) {
-				AutoNoteControls.Insert(AutoNoteControlCur);
-			}
-			else {
-				AutoNoteControls.Update(AutoNoteControlCur);
+			bool isSaved=SetupSaveL.TrySave(() => {
+				if(IsNew) {
+					AutoNoteControls.Insert(AutoNoteControlCur);
+				}
+				else {
+					AutoNoteControls.Update(AutoNoteControlCur,autoNoteControlOld);
+				}
+			},AutoNoteControlCur,autoNoteControlOld);
+			if(!isSaved) {
+				return;
 			}
 			DialogResult=DialogResult.OK;
 		}

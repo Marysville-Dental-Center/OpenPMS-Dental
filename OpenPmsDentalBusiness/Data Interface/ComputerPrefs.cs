@@ -14,6 +14,8 @@ namespace OpenPmsDentalBusiness {
 		private static ComputerPref _computerPrefLocalOld;
 		///<summary>Used when initially loading GetForLocalComputer(). Lets us display the warning about duplicate computer names only once.</summary>
 		private static bool _didShowError=false;
+		///<summary>MA-ROUTE-1: this computer's settings on their way to the OpenPMS API.</summary>
+		private static readonly Api.SetupLists.WorkstationSettingsQueue _workstationSettingsQueue=new Api.SetupLists.WorkstationSettingsQueue();
 
 		public static ComputerPref LocalComputer{
 			get {
@@ -83,8 +85,49 @@ namespace OpenPmsDentalBusiness {
 				//There is not a ComputerPref entry for this DNS host name. Use the default preferences.
 				computerPref=GetDefaultComputerPref(computerName);
 			}
+			if(!Api.SetupLists.SetupListCalls.IsDirect()) {//MA-ROUTE-1
+				CreateThroughApi(computerPref);
+				return computerPref;
+			}
 			Insert(computerPref);//Create default prefs for the specified computer. Also sets primary key in our computerPref object.
 			return computerPref;
+		}
+
+		private static bool IsThisComputer(string computerName) {
+			Meth.NoCheckMiddleTierRole();
+			return string.Equals(computerName,ODEnvironment.MachineName,StringComparison.OrdinalIgnoreCase);
+		}
+
+		///<summary>MA-ROUTE-1: computerPref as the program starts with it. This computer's are added in the background (after sign-in, if nobody is signed in yet);
+		///another's, asked for by a window, at once, and stay without a key when the OpenPMS API cannot add them.</summary>
+		private static void CreateThroughApi(ComputerPref computerPref) {
+			Meth.NoCheckMiddleTierRole();
+			computerPref.ComputerPrefNum=0;//not the key of the host's, whose settings it may start with
+			if(IsThisComputer(computerPref.ComputerName)) {
+				_workstationSettingsQueue.Save(computerPref,computerPref);
+				return;
+			}
+			try {
+				if(Api.SetupLists.SetupListCalls.IsRouted()) {
+					Api.SetupLists.ApiWorkstations.CreateSettings(computerPref);
+				}
+			}
+			catch(Api.ApiException ex) {
+				Api.ApiLog.Write("MA-ROUTE-1: a workstation's settings were not added: "+ex.ToLogLine());
+			}
+		}
+
+		///<summary>MA-ROUTE-1: this computer's settings that could not be saved are tried again.</summary>
+		public static void RetrySaves() {
+			Meth.NoCheckMiddleTierRole();
+			_workstationSettingsQueue.Retry();
+		}
+
+		///<summary>MA-ROUTE-1: waits a moment for this computer's settings to be saved, before the sign-in's session ends. Nothing to wait for while the program
+		///saves them itself.</summary>
+		public static void FinishSaves() {
+			Meth.NoCheckMiddleTierRole();
+			_workstationSettingsQueue.Finish(Api.SetupLists.ApiWorkstations.TimeoutClosing);
 		}
 
 		///<summary>Returns a ComputerPref object with the default preferences and the given computer name.</summary>
@@ -134,6 +177,7 @@ namespace OpenPmsDentalBusiness {
 				computerPref.ComputerPrefNum=Meth.GetLong(MethodBase.GetCurrentMethod(),computerPref);
 				return computerPref.ComputerPrefNum;
 			}
+			Api.SetupLists.SetupListCalls.CheckDirect("computerpref");
 			return Crud.ComputerPrefCrud.Insert(computerPref);
 		}
 
@@ -141,6 +185,10 @@ namespace OpenPmsDentalBusiness {
 		///It will have already been changed for local use, and this saves it for next time.</summary>
 		public static void Update(ComputerPref computerPref) {
 			Meth.NoCheckMiddleTierRole();
+			if(!Api.SetupLists.SetupListCalls.IsDirect()) {//MA-ROUTE-1: in the background; a setting of this computer never stops work
+				_workstationSettingsQueue.Save(computerPref,_computerPrefLocalOld??computerPref);
+				return;
+			}
 			Update(computerPref,_computerPrefLocalOld);
 		}
 
@@ -158,6 +206,9 @@ namespace OpenPmsDentalBusiness {
 				_computerPrefLocal=GetForLocalComputer();
 				_computerPrefLocalOld=_computerPrefLocal.Copy();
 				return wasUpdateNeeded;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				return UpdateThroughApi(computerPrefNew,computerPrefOld);
 			}
 			bool hadChanges=false;
 			if(computerPrefOld==null) {
@@ -177,6 +228,36 @@ namespace OpenPmsDentalBusiness {
 			_computerPrefLocal=GetForLocalComputer();
 			_computerPrefLocalOld=_computerPrefLocal.Copy();
 			return hadChanges;
+		}
+
+		///<summary>MA-ROUTE-1: the columns that differ, at once, for a window (Graphics, also another computer's). Throws ApiException.</summary>
+		private static bool UpdateThroughApi(ComputerPref computerPrefNew,ComputerPref computerPrefOld) {
+			Meth.NoCheckMiddleTierRole();
+			bool isThisComputer=IsThisComputer(computerPrefNew.ComputerName);
+			if(computerPrefNew.ComputerPrefNum==0 && isThisComputer) {
+				computerPrefNew.ComputerPrefNum=_workstationSettingsQueue.GetComputerPrefNum();
+			}
+			if(computerPrefNew.ComputerPrefNum==0) {
+				ComputerPref computerPrefStored=computerPrefOld.Copy();
+				Api.SetupLists.ApiWorkstations.CreateSettings(computerPrefStored);
+				computerPrefNew.ComputerPrefNum=computerPrefStored.ComputerPrefNum;
+			}
+			bool hadChanges=Api.SetupLists.ApiWorkstations.UpdateSettings(computerPrefNew,computerPrefOld,isBackground:false);
+			if(isThisComputer) {
+				_workstationSettingsQueue.NoteStored(computerPrefNew,computerPrefOld);
+			}
+			return hadChanges;
+		}
+
+		///<summary>MA-ROUTE-1: the keys of the computer's settings (one, but for an old duplicate); none when it has none yet.</summary>
+		private static List<long> GetComputerPrefNums(string computerName) {
+			Meth.NoCheckMiddleTierRole();
+			List<long> listComputerPrefNums=new List<long>();
+			DataTable table=GetPrefsForComputer(computerName);
+			for(int i=0;table!=null && i<table.Rows.Count;i++) {
+				listComputerPrefNums.Add(PIn.Long(table.Rows[i]["ComputerPrefNum"].ToString()));
+			}
+			return listComputerPrefNums;
 		}
 
 		///<summary>Sets the GraphicsSimple column to 1.  Added to fix machines (lately tablets) that are having graphics problems and cannot start OpenPmsDental.</summary>
@@ -212,6 +293,10 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),computerName);
 				return;
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				GetComputerPrefNums(computerName).ForEach(x => Api.SetupLists.ApiWorkstations.SimplifyGraphics(x));//logged by the API
+				return;
+			}
 			string command="UPDATE computerpref SET GraphicsSimple=1,GraphicsUseDirectX11="+POut.Int((int)YN.No)
 				+" WHERE ComputerName='"+POut.String(computerName)+"'";
 			Db.NonQ(command);
@@ -220,6 +305,10 @@ namespace OpenPmsDentalBusiness {
 		public static void ResetZoom(string computerName) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),computerName);
+				return;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				GetComputerPrefNums(computerName).ForEach(x => Api.SetupLists.ApiWorkstations.ResetZoom(x));//logged by the API
 				return;
 			}
 			string command="UPDATE computerpref SET Zoom=0 WHERE ComputerName='"+POut.String(computerName)+"'";
@@ -231,6 +320,13 @@ namespace OpenPmsDentalBusiness {
 			Meth.NoCheckMiddleTierRole();
 			string stringPlatformId=POut.String(Environment.OSVersion.Platform.ToString());
 			if(LocalComputer.ComputerOS.ToString()==stringPlatformId) {//We only want to update this column if there is indeed a difference between values.
+				return;
+			}
+			if(!Api.SetupLists.SetupListCalls.IsDirect()) {//MA-ROUTE-1
+				if(Enum.TryParse(stringPlatformId,out PlatformOD platformOD)) {
+					LocalComputer.ComputerOS=platformOD;
+					Update(LocalComputer);
+				}
 				return;
 			}
 			UpdateComputerOS(stringPlatformId,ComputerPrefs.LocalComputer.ComputerPrefNum);
@@ -245,6 +341,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),platformId,computerPrefNum);
 				return;
 			}
+			Api.SetupLists.SetupListCalls.CheckDirect("computerpref");
 			//We have to use a query and not the normal Update(computerPref) method because the 
 			//Environment.OSVersion.Platform enum is different than the computerpref.ComputerOS enum.
 			string command="UPDATE computerpref SET ComputerOS = '"+POut.String(platformId)+"' "

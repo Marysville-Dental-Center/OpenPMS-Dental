@@ -144,7 +144,9 @@ namespace OpenPmsDental{
 			//view's value for "Draw in software" unticked. Nothing is tested first: the 3D chart falls back to the 2D chart on its own, logged once.
 			ToothChartRelay.SetGraphicsChoice(ComputerPrefCur,_isChart3DOnAllComputersLoaded,isChart3DOnAllComputers,GetChart3DThisComputerChosen(),
 				checkDrawInSoftware.Checked);
-			ComputerPrefs.Update(ComputerPrefCur,computerPrefOld);
+			if(!SetupSaveL.TrySave(() => ComputerPrefs.Update(ComputerPrefCur,computerPrefOld),ComputerPrefCur,computerPrefOld)) {
+				return;
+			}
 			if(ToothChartRelay.SetChart3DOnAllComputers(isChart3DOnAllComputers)) {
 				SecurityLogs.MakeLogEntry(EnumPermType.GraphicsEdit,0,"3D Tooth Chart on all computers set to "
 					+(isChart3DOnAllComputers ? "Use if available" : "Do not use"));

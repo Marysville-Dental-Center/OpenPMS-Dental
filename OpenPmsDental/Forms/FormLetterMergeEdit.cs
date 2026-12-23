@@ -7,6 +7,7 @@ using System.Drawing.Printing;
 using System.IO;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.SetupLists;
 using CodeBase;
 using System.Collections.Generic;
 
@@ -30,7 +31,11 @@ namespace OpenPmsDental{
 			Lan.F(this);
 		}
 
+		///<summary>As loaded.</summary>
+		private List<string> _listFieldNamesOld;
+
 		private void FormLetterMergeEdit_Load(object sender, System.EventArgs e) {
+			_listFieldNamesOld=_letterMerge.Fields;//read from the cache
 			textDescription.Text=_letterMerge.Description;
 			mergePath=PrefC.GetString(PrefName.LetterMergePath);
 			textPath.Text=mergePath;
@@ -270,7 +275,9 @@ namespace OpenPmsDental{
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete?")){
 				return;
 			}
-			LetterMerges.Delete(_letterMerge);
+			if(!SetupSaveL.TrySave(() => LetterMerges.Delete(_letterMerge))) {
+				return;
+			}
 			DialogResult=DialogResult.OK;
 		}
 
@@ -296,38 +303,28 @@ namespace OpenPmsDental{
 				return;
 			}
 			Cursor.Current=Cursors.WaitCursor;
+			LetterMerge letterMergeOld=SetupListRefusal.CopyOf(_letterMerge);//nothing changes it before here
 			_letterMerge.Description=textDescription.Text;
 			_letterMerge.TemplateName=textTemplateName.Text;
 			_letterMerge.DataFileName=textDataFileName.Text;
 			_letterMerge.Category=_listDefsLetterMergeCat[comboCategory.SelectedIndex].DefNum;
 			_letterMerge.ImageFolder=comboImageFolder.GetSelectedDefNum();
-			if(IsNew){
-				LetterMerges.Insert(_letterMerge);
-			}
-			else{
-				LetterMerges.Update(_letterMerge);
-			}
-			LetterMergeFields.DeleteForLetter(_letterMerge.LetterMergeNum);
-			LetterMergeField letterMergeField;
+			List<string> listFieldNames=new List<string>();
 			for(int i=0;i<listPatSelect.SelectedIndices.Count;i++){
-				letterMergeField=new LetterMergeField();
-				letterMergeField.LetterMergeNum=_letterMerge.LetterMergeNum;
-				letterMergeField.FieldName=listPatSelect.Items.GetTextShowingAt(listPatSelect.SelectedIndices[i]);
-				LetterMergeFields.Insert(letterMergeField);
+				listFieldNames.Add(listPatSelect.Items.GetTextShowingAt(listPatSelect.SelectedIndices[i]));
 			}
 			for(int i=0;i<listReferral.SelectedIndices.Count;i++){
-				letterMergeField=new LetterMergeField();
-				letterMergeField.LetterMergeNum=_letterMerge.LetterMergeNum;
-				letterMergeField.FieldName="referral."+listReferral.Items.GetTextShowingAt(listReferral.SelectedIndices[i]);
-				LetterMergeFields.Insert(letterMergeField);
+				listFieldNames.Add("referral."+listReferral.Items.GetTextShowingAt(listReferral.SelectedIndices[i]));
 			}
 			for(int i=0;i<listOther.SelectedIndices.Count;i++){
-				letterMergeField=new LetterMergeField();
-				letterMergeField.LetterMergeNum=_letterMerge.LetterMergeNum;
-				letterMergeField.FieldName=listOther.Items.GetTextShowingAt(listOther.SelectedIndices[i]);
-				LetterMergeFields.Insert(letterMergeField);
+				listFieldNames.Add(listOther.Items.GetTextShowingAt(listOther.SelectedIndices[i]));
 			}
+			bool isSaved=SetupSaveL.TrySave(() => LetterMerges.SaveWithFields(_letterMerge,IsNew ? null : letterMergeOld,listFieldNames,_listFieldNamesOld),
+				_letterMerge,letterMergeOld);
 			Cursor.Current=Cursors.Default;
+			if(!isSaved) {
+				return;
+			}
 			DialogResult=DialogResult.OK;
 		}
 

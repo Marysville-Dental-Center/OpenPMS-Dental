@@ -60,6 +60,9 @@ namespace OpenPmsDentalBusiness{
 				pharmClinic.PharmClinicNum=Meth.GetLong(MethodBase.GetCurrentMethod(),pharmClinic);
 				return pharmClinic.PharmClinicNum;
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				return Api.Rows.ApiRows.Insert(pharmClinic);//a link that is there already is answered
+			}
 			return Crud.PharmClinicCrud.Insert(pharmClinic);
 		}
 
@@ -73,6 +76,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),pharmClinic);
 				return;
 			}
+			Api.SetupLists.SetupListCalls.CheckDirect("pharmclinic");
 			Crud.PharmClinicCrud.Update(pharmClinic);
 		}
 
@@ -87,6 +91,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listPharmClinicsNew,listPharmClinicsOld);
 				return;
 			}
+			Api.SetupLists.SetupListCalls.CheckDirect("pharmclinic");
 			Crud.PharmClinicCrud.Sync(listPharmClinicsNew,listPharmClinicsOld);
 		}
 
@@ -99,6 +104,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),pharmClinicNum);
 				return;
 			}
+			Api.SetupLists.SetupListCalls.CheckDirect("pharmclinic");
 			Crud.PharmClinicCrud.Delete(pharmClinicNum);
 		}
 		#endregion

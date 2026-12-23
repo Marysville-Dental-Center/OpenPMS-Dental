@@ -329,8 +329,27 @@ namespace OpenPmsDental {
 				DialogResult=DialogResult.Cancel;
 				return;
 			}
-			RequiredFieldConditions.DeleteAll(ListRequiredFieldConditions.Select(x => x.RequiredFieldConditionNum).ToList());
+			if(!SaveConditions(RequiredFieldName_,new List<RequiredFieldCondition>())) {
+				return;
+			}
 			DialogResult=DialogResult.OK;
+		}
+
+		///<summary>The conditions this window was opened for become these, in one save. False when it was refused, which was shown.</summary>
+		private bool SaveConditions(RequiredFieldName requiredFieldName,List<RequiredFieldCondition> listRequiredFieldConditions) {
+			List<RequiredFieldCondition> listRequiredFieldConditionsOld=ListRequiredFieldConditions??new List<RequiredFieldCondition>();
+			return SetupSaveL.TrySave(() => RequiredFieldConditions.SetConditions(RequiredField_.RequiredFieldNum,requiredFieldName,listRequiredFieldConditions,
+				listRequiredFieldConditionsOld));
+		}
+
+		///<summary>One condition for each value, all 'Is' or all 'Is not' as selected.</summary>
+		private List<RequiredFieldCondition> MakeConditions(RequiredFieldName requiredFieldName,List<string> listValues) {
+			return listValues.ConvertAll(x => new RequiredFieldCondition {
+				RequiredFieldNum=RequiredField_.RequiredFieldNum,
+				ConditionType=requiredFieldName,
+				Operator=listRelationships.SelectedIndex==0 ? ConditionOperator.Equals : ConditionOperator.NotEquals,//'Is', or 'Is not'
+				ConditionValue=x,
+			});
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
@@ -339,7 +358,6 @@ namespace OpenPmsDental {
 				return;
 			}
 			RequiredFieldName requiredFieldNameSelected=_listRequiredFieldNames[listConditionType.SelectedIndex];
-			RequiredFieldCondition requiredFieldCondition;
 			switch(requiredFieldNameSelected) {
 				//Types that are continuous values
 				case RequiredFieldName.Birthdate:
@@ -354,7 +372,9 @@ namespace OpenPmsDental {
 						MsgBox.Show(this,problem);
 						return;
 					}
-					RequiredFieldConditions.Replace(ListRequiredFieldConditions.Select(x => x.RequiredFieldConditionNum).ToList(),listRequiredFieldConditionsRange);
+					if(!SaveConditions(requiredFieldNameSelected,listRequiredFieldConditionsRange)) {
+						return;
+					}
 					break;
 				//Types that store the foreign key of the value
 				case RequiredFieldName.BillingType:
@@ -389,21 +409,8 @@ namespace OpenPmsDental {
 							}
 						}
 					}
-					//Delete the original conditions
-					RequiredFieldConditions.DeleteAll(ListRequiredFieldConditions.Select(x => x.RequiredFieldConditionNum).ToList());
-					//Insert the new conditions
-					requiredFieldCondition=new RequiredFieldCondition();
-					requiredFieldCondition.RequiredFieldNum=RequiredField_.RequiredFieldNum;
-					requiredFieldCondition.ConditionType=requiredFieldNameSelected;
-					if(listRelationships.SelectedIndex==0) {//'Is' is selected
-						requiredFieldCondition.Operator=ConditionOperator.Equals;
-					}
-					else {//'Is not' is selected
-						requiredFieldCondition.Operator=ConditionOperator.NotEquals;
-					}
-					for(int i=0;i<listFkNums.Count;i++) {
-						requiredFieldCondition.ConditionValue=listFkNums[i].ToString();
-						RequiredFieldConditions.Insert(requiredFieldCondition);
+					if(!SaveConditions(requiredFieldNameSelected,MakeConditions(requiredFieldNameSelected,listFkNums.ConvertAll(x => x.ToString())))) {
+						return;
 					}
 					break;
 				//Types that store the value of listConditionValues
@@ -422,21 +429,12 @@ namespace OpenPmsDental {
 						MsgBox.Show(this,"Please select a value.");
 						return;
 					}
-					//Delete the original conditions
-					RequiredFieldConditions.DeleteAll(ListRequiredFieldConditions.Select(x => x.RequiredFieldConditionNum).ToList());
-					//Insert the new conditions
-					requiredFieldCondition=new RequiredFieldCondition();
-					requiredFieldCondition.RequiredFieldNum=RequiredField_.RequiredFieldNum;
-					requiredFieldCondition.ConditionType=requiredFieldNameSelected;
-					if(listRelationships.SelectedIndex==0) {//'Is' is selected
-						requiredFieldCondition.Operator=ConditionOperator.Equals;
-					}
-					else {//'Is not' is selected
-						requiredFieldCondition.Operator=ConditionOperator.NotEquals;
-					}
+					List<string> listValues=new List<string>();
 					for(int i=0;i<listConditionValues.SelectedIndices.Count;i++) {
-						requiredFieldCondition.ConditionValue=listConditionValues.Items.GetTextShowingAt(listConditionValues.SelectedIndices[i]);
-						RequiredFieldConditions.Insert(requiredFieldCondition);
+						listValues.Add(listConditionValues.Items.GetTextShowingAt(listConditionValues.SelectedIndices[i]));
+					}
+					if(!SaveConditions(requiredFieldNameSelected,MakeConditions(requiredFieldNameSelected,listValues))) {
+						return;
 					}
 					break;
 			}

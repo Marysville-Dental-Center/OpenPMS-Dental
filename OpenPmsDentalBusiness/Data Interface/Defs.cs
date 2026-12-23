@@ -119,9 +119,7 @@ namespace OpenPmsDentalBusiness {
 				def.ItemName=itemName;
 				Defs.Insert(def);
 				Defs.RefreshCache();
-				string logText=Lans.g("Defintions","Definition created:")+" "+def.ItemName+" "
-					+Lans.g("Defintions","with category:")+" "+def.Category.GetDescription();
-				SecurityLogs.MakeLogEntry(EnumPermType.DefEdit,0,logText);
+				MakeLogEntry(GetLogText(def,"Definition created:"));
 				return def.DefNum;
 			}
 			//From this point on, we know our list of definitions contains at least one def.
@@ -289,7 +287,18 @@ namespace OpenPmsDentalBusiness {
 				def.DefNum=Meth.GetLong(MethodBase.GetCurrentMethod(),def);
 				return def.DefNum;
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				return Api.SetupLists.ApiDefinitions.Create(def);
+			}
 			return Crud.DefCrud.Insert(def);
+		}
+
+		///<summary>The DefEdit log line of a definition the program saves itself. MA-ROUTE-1: the OpenPMS API writes its own, so nothing here then.</summary>
+		public static void MakeLogEntry(string logText) {
+			Meth.NoCheckMiddleTierRole();
+			if(Api.SetupLists.SetupListCalls.IsDirect()) {
+				SecurityLogs.MakeLogEntry(EnumPermType.DefEdit,0,logText);
+			}
 		}
 		#endregion
 
@@ -300,22 +309,117 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),def);
 				return;
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				//What this computer knows of it, for a caller without the old row.
+				Def defOld=GetDef(def.Category,def.DefNum)??throw Api.SetupLists.SetupListCalls.MakeChangedElsewhere(Api.ApiOperations.UpdateDefinition,"definition");
+				Api.SetupLists.ApiDefinitions.Update(def,defOld,null);
+				return;
+			}
 			Crud.DefCrud.Update(def);
 		}
 
-		///<summary>Make sure to also do a security log entry. Use DefL for that if in the UI layer.</summary>
-		public static void HideDef(Def def) {
+		///<summary>As Update, for a window: defOld is the definition as it was loaded, and a routed save (MA-ROUTE-1) is refused when someone else changed it
+		///since. funcConfirm answers a question the OpenPMS API asks (ApiDefinitions.Reason...), null for none. Its place is saved by SetOrder.</summary>
+		public static void Update(Def def,Def defOld,Func<string,bool> funcConfirm) {
 			Meth.NoCheckMiddleTierRole();
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.SetupLists.ApiDefinitions.Update(def,defOld,funcConfirm);
+				return;
+			}
+			Update(def);
+		}
+
+		///<summary>Make sure to also do a security log entry. Use DefL for that if in the UI layer. funcConfirm: as for Update.</summary>
+		public static void HideDef(Def def,Func<string,bool> funcConfirm=null) {
+			Meth.NoCheckMiddleTierRole();
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.SetupLists.ApiDefinitions.Hide(def,funcConfirm);
+				return;
+			}
 			def.IsHidden=true;
 			Defs.Update(def);
+		}
+
+		///<summary>The categories whose rows are the program's own and are never moved (ItemOrder is what a row of MiscColors is).</summary>
+		public static bool IsFixedCategory(DefCat defCat) {
+			Meth.NoCheckMiddleTierRole();
+			switch(defCat) {
+				case DefCat.AccountColors:
+				case DefCat.ProgNoteColors:
+				case DefCat.AppointmentColors:
+				case DefCat.MiscColors:
+				case DefCat.ChartGraphicColors:
+				case DefCat.FeeColors:
+					return true;
+				default:
+					return false;
+			}
+		}
+
+		///<summary>MA-ROUTE-1: the category's definitions, all of them in their new order, through the OpenPMS API, which logs those that move. The rows get their
+		///places. Not called while the program saves definitions itself.</summary>
+		public static void SetOrder(DefCat defCat,List<Def> listDefs) {
+			Meth.NoCheckMiddleTierRole();
+			Api.SetupLists.ApiDefinitions.SetOrder(defCat,listDefs.Select(x => x.DefNum).ToList());
+			for(int i=0;i<listDefs.Count;i++) {
+				listDefs[i].ItemOrder=i;
+			}
+		}
+
+		///<summary>Gives every category whose places have holes the places 0 to n-1, logged for each definition that moves, as closing Setup, Definitions does.
+		///True when anything was saved.</summary>
+		public static bool FixItemOrders() {
+			Meth.NoCheckMiddleTierRole();
+			bool isDirect=Api.SetupLists.SetupListCalls.IsDirect();
+			bool isChanged=false;
+			foreach(KeyValuePair<DefCat,List<Def>> keyValuePair in GetDeepCopy()) {
+				List<Def> listDefs=keyValuePair.Value;
+				if(!isDirect) {
+					if(!IsFixedCategory(keyValuePair.Key) && Enumerable.Range(0,listDefs.Count).Any(x => listDefs[x].ItemOrder!=x)) {
+						SetOrder(keyValuePair.Key,listDefs);
+						isChanged=true;
+					}
+					continue;
+				}
+				for(int i=0;i<listDefs.Count;i++) {
+					if(listDefs[i].ItemOrder==i) {
+						continue;
+					}
+					listDefs[i].ItemOrder=i;
+					MakeLogEntry(GetLogText(listDefs[i],"Definition edited:"));
+					Update(listDefs[i]);
+					isChanged=true;
+				}
+			}
+			return isChanged;
+		}
+
+		///<summary>action: "Definition created:", "Definition edited:" or "Definition hidden:".</summary>
+		public static string GetLogText(Def def,string action) {
+			Meth.NoCheckMiddleTierRole();
+			return Lans.g("Defintions",action)+" "+def.ItemName+" "+Lans.g("Defintions","with category:")+" "+def.Category.GetDescription();
 		}
 		#endregion
 
 		#region Delete
+		///<summary>As Delete below, for the window: funcConfirm answers a question the OpenPMS API asks (ApiDefinitions.Reason...).</summary>
+		public static void Delete(Def def,Func<string,bool> funcConfirm) {
+			Meth.NoCheckMiddleTierRole();
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.SetupLists.ApiDefinitions.Delete(def,funcConfirm);
+				return;
+			}
+			Delete(def);
+		}
+
 		///<summary>CAUTION.  This does not perform all validations.  Throws exceptions.</summary>
 		public static void Delete(Def def) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),def);
+				return;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.SetupLists.ApiDefinitions.Delete(def,null);
 				return;
 			}
 			string command;
@@ -619,12 +723,49 @@ namespace OpenPmsDentalBusiness {
 			return listStrDefNums;
 		}
 
+		///<summary>Merge Billing Types: everything that names the one names the other, and the one is hidden; logged.</summary>
+		public static void MergeBillingTypes(long defNumFrom,long defNumTo) {
+			Meth.NoCheckMiddleTierRole();
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.SetupLists.ApiDefinitions.Merge(defNumFrom,defNumTo,null);
+				return;
+			}
+			MergeBillingTypeDefNums(defNumFrom,defNumTo);
+			HideMerged(DefCat.BillingTypes,defNumFrom);
+			SecurityLogs.MakeLogEntry(EnumPermType.DefEdit,0,Lans.g("FormBillingTypeMerge","Billing Type Merge from")+" "+GetName(DefCat.BillingTypes,defNumFrom)+" "
+				+Lans.g("FormBillingTypeMerge","to")+" "+GetName(DefCat.BillingTypes,defNumTo));
+		}
+
+		///<summary>Merge Image Categories: everything that files images in the one files them in the other, and the one is hidden; logged. True when the folders
+		///shown for claims (ClaimAttachImageCats) are still to be changed by the caller: the OpenPMS API changes them too. funcConfirm answers its question about
+		///the category of task attachments.</summary>
+		public static bool MergeImageCats(long defNumFrom,long defNumTo,Func<string,bool> funcConfirm) {
+			Meth.NoCheckMiddleTierRole();
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.SetupLists.ApiDefinitions.Merge(defNumFrom,defNumTo,funcConfirm);
+				return false;
+			}
+			MergeImageCatDefNums(defNumFrom,defNumTo);
+			HideMerged(DefCat.ImageCats,defNumFrom);
+			SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,Lans.g("FormImageCatMerge","Image Category Merge from")+" "+GetName(DefCat.ImageCats,defNumFrom)+" "
+				+Lans.g("FormImageCatMerge","to")+" "+GetName(DefCat.ImageCats,defNumTo));
+			return true;
+		}
+
+		private static void HideMerged(DefCat defCat,long defNumFrom) {
+			Meth.NoCheckMiddleTierRole();
+			Def def=GetDef(defCat,defNumFrom);
+			MakeLogEntry(GetLogText(def,"Definition hidden:"));
+			HideDef(def);
+		}
+
 		///<summary>Merges old Billing Type(FK DefNum) into the new Billing Type(FK DefNum).</summary>
 		public static void MergeBillingTypeDefNums(long defNumFrom, long defNumTo) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),defNumFrom,defNumTo);
 				return;
 			}
+			Api.SetupLists.SetupListCalls.CheckDirect("definition");
 			string strDefNumTo=POut.Long(defNumTo);
 			string strDefNumFrom=POut.Long(defNumFrom);
 			#region Tables with FK to Billing Type DefNum
@@ -691,6 +832,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),defNumFrom,defNumTo);
 				return;
 			}
+			Api.SetupLists.SetupListCalls.CheckDirect("definition");
 			string command="UPDATE document"
 				+" SET DocCategory="+POut.Long(defNumTo)
 				+" WHERE DocCategory="+POut.Long(defNumFrom);

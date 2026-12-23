@@ -56,7 +56,9 @@ namespace OpenPmsDentalBusiness{
 		public static DataTable GetTableFromCache(bool doRefreshCache) {
 			//It is important to call EnsureComputerInDB prior to the remoting role check.
 			//Get MachineName before the remoting role check so Environment.MachineName is not the middle tier server.
-			EnsureComputerInDB(ODEnvironment.MachineName,Environment.MachineName);//ODEnvironment.MachineName and Environment.MachineName are different in RDP.
+			if(Api.SetupLists.SetupListCalls.IsDirect()) {//MA-ROUTE-1: else reading writes nothing; the first heartbeat after sign-in adds the computer
+				EnsureComputerInDB(ODEnvironment.MachineName,Environment.MachineName);//ODEnvironment.MachineName and Environment.MachineName are different in RDP.
+			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				DataTable table=Meth.GetTable(MethodBase.GetCurrentMethod(),doRefreshCache);
 				_computerCache.FillCacheFromTable(table);
@@ -111,6 +113,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),computerNum,hostComputerName);
 				return;
 			}
+			Api.SetupLists.SetupListCalls.CheckDirect("printer");
 			//computerName is the client computer of a remote connection.
 			string command=$"SELECT ComputerNum FROM computer WHERE CompName='{POut.String(hostComputerName)}'";
 			long computerNumHost=Db.GetLong(command);
@@ -129,6 +132,7 @@ namespace OpenPmsDentalBusiness{
 				computer.ComputerNum=Meth.GetLong(MethodBase.GetCurrentMethod(),computer);
 				return computer.ComputerNum;
 			}
+			Api.SetupLists.SetupListCalls.CheckDirect("computer");
 			return Crud.ComputerCrud.Insert(computer);
 		}
 
@@ -148,6 +152,10 @@ namespace OpenPmsDentalBusiness{
 		public static void Delete(Computer computer){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),computer);
+				return;
+			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.SetupLists.ApiWorkstations.DeleteComputer(computer.ComputerNum);//with its printers
 				return;
 			}
 			//Delete any accociated printer settings from the printer table
@@ -182,6 +190,14 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),computerName,isStartup);
 				return;
 			}
+			if(!Api.SetupLists.SetupListCalls.IsDirect()) {//MA-ROUTE-1
+				if(isStartup) {//Starting never waits for the OpenPMS API.
+					System.Threading.Tasks.Task.Run(() => ODException.SwallowAnyException(() => RecordHeartBeat(computerName)));
+					return;
+				}
+				RecordHeartBeat(computerName);
+				return;
+			}
 			string command;
 			if(isStartup) {
 				command="UPDATE computer SET LastHeartBeat="+DbHelper.Now()+" WHERE CompName = '"+POut.String(computerName)+"'";
@@ -200,13 +216,46 @@ namespace OpenPmsDentalBusiness{
 			Db.NonQ(command);
 		}
 
+		///<summary>MA-ROUTE-1: the heartbeat through the OpenPMS API, which adds a new computer; its settings that wait go with it. Throws ApiException when nobody
+		///is signed in or the API is away: the next one comes in three minutes.</summary>
+		private static void RecordHeartBeat(string computerName) {
+			Meth.NoCheckMiddleTierRole();
+			if(!Api.SetupLists.SetupListCalls.IsRouted()) {
+				return;
+			}
+			Api.SetupLists.ApiWorkstations.RecordHeartbeat(computerName,Environment.MachineName);
+			ComputerPrefs.RetrySaves();
+			if(!_computerCache.ListIsNull() && !_computerCache.GetExists(x => x.CompName.ToLower()==computerName.ToLower())) {
+				RefreshCache();//it was new
+				Printers.RefreshCache();
+			}
+		}
+
 		public static void ClearHeartBeat(string computerName) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),computerName);
 				return;
 			}
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.SetupLists.ApiWorkstations.RecordHeartbeat(computerName,Environment.MachineName,isStopping:true);
+				return;
+			}
 			string command= "UPDATE computer SET LastHeartBeat="+POut.Date(new DateTime(0001,1,1),true)+" WHERE CompName = '"+POut.String(computerName)+"'";
 			Db.NonQ(command);
+		}
+
+		///<summary>Shutdown Workstations: tells every other computer's program to close and clears their heartbeats; logged.</summary>
+		public static void ShutDownOthers(string machineNameException) {
+			Meth.NoCheckMiddleTierRole();
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+				Api.SetupLists.ApiWorkstations.ShutDownOthers(machineNameException);
+				return;
+			}
+			Signalod signalod=new Signalod();
+			signalod.IType=InvalidType.ShutDownNow;
+			Signalods.Insert(signalod);
+			ClearAllHeartBeats(machineNameException);//always assume success
+			SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Shutdown all workstations.");
 		}
 
 		public static void ClearAllHeartBeats(string machineNameException) {
@@ -214,6 +263,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),machineNameException);
 				return;
 			}
+			Api.SetupLists.SetupListCalls.CheckDirect("computer");
 			string command= "UPDATE computer SET LastHeartBeat="+POut.Date(new DateTime(0001,1,1),true)+" "
 				+"WHERE CompName != '"+POut.String(machineNameException)+"'";
 			Db.NonQ(command);

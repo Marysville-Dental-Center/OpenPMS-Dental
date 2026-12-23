@@ -281,7 +281,7 @@ namespace OpenPmsDental.Bridges {
 				def.ItemOrder=listImageCatDefs.Count;
 				string logText=Lang.g("Defintions","Definition created:")+" "+def.ItemName+" "
 					+Lang.g("Defintions","with category:")+" "+def.Category.GetDescription();
-				SecurityLogs.MakeLogEntry(EnumPermType.DefEdit,0,logText);
+				Defs.MakeLogEntry(logText);
 				imageCatDefNum=Defs.Insert(def);
 				Cache.Refresh(InvalidType.Defs);
 			}
