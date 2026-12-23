@@ -9,6 +9,7 @@ using System.Reflection;
 using OpenPmsDentalBusiness;
 using System.IO;
 using System.Windows.Forms;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -97,6 +98,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),feeSchedFrom,clinicNumFrom,provNumFrom,feeSchedTo,listClinicNumsTo,provNumTo,dateEffective);
 				return;
 			}
+			InsuranceCalls.CheckDirect("FeeScheds.CopyFeeSchedule");
 			if(listClinicNumsTo==null) {
 				listClinicNumsTo=new List<long>();
 			}
@@ -226,6 +228,18 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),feeSched,newItemOrder);
 				return;
 			}
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				//The list without the schedule, then the schedule at its new place: what the statements below do to a list without gaps.
+				List<FeeSched> listFeeScheds=GetDeepCopy().OrderBy(x => x.ItemOrder).ToList();
+				FeeSched feeSchedMoved=listFeeScheds.Find(x => x.FeeSchedNum==feeSched.FeeSchedNum);
+				if(feeSchedMoved==null) {
+					return;
+				}
+				listFeeScheds.Remove(feeSchedMoved);
+				listFeeScheds.Insert(Math.Min(newItemOrder,listFeeScheds.Count),feeSchedMoved);
+				FeeCalls.SetOrder(listFeeScheds);
+				return;
+			}
 			string command;
 			//change specific row in question.
 			command="UPDATE feesched SET ItemOrder="+POut.Int(newItemOrder)+" WHERE FeeSchedNum="+POut.Long(feeSched.FeeSchedNum);
@@ -240,10 +254,28 @@ namespace OpenPmsDentalBusiness{
 			Db.NonQ(command);
 		}
 
+		///<summary>Two fee schedules trade their places in the list. feeSched is the one that moves.</summary>
+		public static void SwapItemOrder(FeeSched feeSched,FeeSched feeSchedOther) {
+			Meth.NoCheckMiddleTierRole();
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				FeeCalls.Swap(feeSched,feeSchedOther);
+				return;
+			}
+			int oldItemOrder=feeSched.ItemOrder;
+			feeSched.ItemOrder=feeSchedOther.ItemOrder;
+			Update(feeSched);
+			feeSchedOther.ItemOrder=oldItemOrder;
+			Update(feeSchedOther);
+		}
+
 		///<summary>Used for sorting feesched based on FeeSchedType followed by Description.</summary>
 		public static void SortFeeSched() {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod());
+				return;
+			}
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				FeeCalls.SetOrder(GetDeepCopy().OrderBy(x => x.FeeSchedType).ThenBy(x => x.Description,StringComparer.OrdinalIgnoreCase));
 				return;
 			}
 			//Jordan Bad pattern
@@ -262,6 +294,10 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod());
 				return;
 			}
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				FeeCalls.SetOrder(GetDeepCopy().OrderBy(x => x.ItemOrder));
+				return;
+			}
 			//Jordan Bad pattern
 			string command=@"UPDATE feesched,(SELECT @neworder:=-1) a,
 				(SELECT FeeSchedNum,(@neworder := @neworder+1) AS NewOrderCol
@@ -278,6 +314,7 @@ namespace OpenPmsDentalBusiness{
 		///for pausing/resuming the process.</summary>
 		public static long GlobalUpdateWriteoffs(List<long> listClinicNumsWriteoff,ODProgressExtended progressExtended,bool doUpdatePrevClinicPref=false) {
 			Meth.NoCheckMiddleTierRole();
+			InsuranceCalls.CheckDirect("FeeScheds.GlobalUpdateWriteoffs");
 			long totalWriteoffsUpdated=0;
 			List<Fee> listFeesHQ=Fees.GetByClinicNum(0);//All HQ fees
 			Dictionary<long,List<Procedure>> dictPatProcs;
@@ -557,15 +594,33 @@ namespace OpenPmsDentalBusiness{
 				feeSched.FeeSchedNum=Meth.GetLong(MethodBase.GetCurrentMethod(),feeSched);
 				return feeSched.FeeSchedNum;
 			}
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				return InsuranceCalls.Rows<FeeSched>().Insert(feeSched);
+			}
 			//Security.CurUser.UserNum gets set on MT by the DtoProcessor so it matches the user from the client WS.
 			feeSched.SecUserNumEntry=Security.CurUser.UserNum;
 			return Crud.FeeSchedCrud.Insert(feeSched);
+		}
+
+		///<summary>The same for a window that keeps the row as it was loaded: through the OpenPMS API, a change made elsewhere meanwhile is then refused instead of
+		///overwritten.</summary>
+		public static void Update(FeeSched feeSched,FeeSched feeSchedOld) {
+			Meth.NoCheckMiddleTierRole();
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				InsuranceCalls.Rows<FeeSched>().Update(feeSched,feeSchedOld);
+				return;
+			}
+			Update(feeSched);
 		}
 
 		///<summary></summary>
 		public static void Update(FeeSched feeSched) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),feeSched);
+				return;
+			}
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				InsuranceCalls.Rows<FeeSched>().Update(feeSched);
 				return;
 			}
 			Crud.FeeSchedCrud.Update(feeSched);
@@ -576,6 +631,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),listFeeSchedsNew,listFeeSchedsOld);
 			}
+			InsuranceCalls.CheckDirect("FeeScheds.Sync");
 			//Security.CurUser.UserNum gets set on MT by the DtoProcessor so it matches the user from the client WS.
 			return Crud.FeeSchedCrud.Sync(listFeeSchedsNew,listFeeSchedsOld,Security.CurUser.UserNum);
 		}
@@ -638,6 +694,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetLong(MethodBase.GetCurrentMethod());
 			}
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				return FeeCalls.CleanUp();
+			}
 			long countDeleted;
 			//Detach allowed FeeSchedules from any hidden InsPlans.
 			string command="UPDATE insplan "
@@ -663,6 +722,9 @@ namespace OpenPmsDentalBusiness{
 		public static long HideUnusedScheds() {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetLong(MethodBase.GetCurrentMethod());
+			}
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				return FeeCalls.HideUnused();
 			}
 			ODEvent.Fire(ODEventType.HideUnusedFeeSchedules,Lans.g("FormFeeScheds","Finding unused fee schedules..."));
 			string command= @"SELECT feesched.FeeSchedNum 

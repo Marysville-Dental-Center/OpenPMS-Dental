@@ -8,6 +8,8 @@ using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 using System.Linq;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
+using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDental{
 	/// <summary>
@@ -97,7 +99,12 @@ namespace OpenPmsDental{
 				break;
 			}
 			if(ordersChanges) {
-				FeeScheds.CorrectFeeSchedOrder();
+				if(!InsuranceCalls.IsOn()) {
+					FeeScheds.CorrectFeeSchedOrder();
+				}
+				else if(Security.IsAuthorized(EnumPermType.FeeSchedEdit,true)) {//MA-ROUTE-INS: only tidies, so opening the list never fails on it
+					SetupListRefusal.TrySave(FeeScheds.CorrectFeeSchedOrder,out _);
+				}
 				FeeScheds.RefreshCache();
 				_listFeeScheds=FeeScheds.GetDeepCopy(_isSelectionMode);
 			}
@@ -170,7 +177,9 @@ namespace OpenPmsDental{
 			if(!_IsMovingToOrder) {
 				return;
 			}
-			FeeScheds.RepositionFeeSched(_feeSchedToMove,((FeeSched)gridMain.ListGridRows[e.Row].Tag).ItemOrder);
+			if(!InsuranceL.TrySave(() => FeeScheds.RepositionFeeSched(_feeSchedToMove,((FeeSched)gridMain.ListGridRows[e.Row].Tag).ItemOrder))) {
+				return;
+			}
 			FeeScheds.RefreshCache();
 			_listFeeScheds=FeeScheds.GetDeepCopy();
 			FillGrid();
@@ -230,11 +239,9 @@ namespace OpenPmsDental{
 			}
 			//swap the orders.  This makes it work no matter which types are being viewed.
 			_hasChanged=true;
-			int oldItemOrder=((FeeSched)gridMain.ListGridRows[idx].Tag).ItemOrder;
-			((FeeSched)gridMain.ListGridRows[idx].Tag).ItemOrder=((FeeSched)gridMain.ListGridRows[idx-1].Tag).ItemOrder;
-			FeeScheds.Update((FeeSched)gridMain.ListGridRows[idx].Tag);
-			((FeeSched)gridMain.ListGridRows[idx-1].Tag).ItemOrder=oldItemOrder;
-			FeeScheds.Update((FeeSched)gridMain.ListGridRows[idx-1].Tag);
+			if(!InsuranceL.TrySave(() => FeeScheds.SwapItemOrder((FeeSched)gridMain.ListGridRows[idx].Tag,(FeeSched)gridMain.ListGridRows[idx-1].Tag))) {
+				return;
+			}
 			FillGrid();
 			gridMain.SetSelected(idx-1,true);
 		}
@@ -249,11 +256,9 @@ namespace OpenPmsDental{
 				return;
 			}
 			_hasChanged=true;
-			int oldItemOrder=((FeeSched)gridMain.ListGridRows[idx].Tag).ItemOrder;
-			((FeeSched)gridMain.ListGridRows[idx].Tag).ItemOrder=((FeeSched)gridMain.ListGridRows[idx+1].Tag).ItemOrder;
-			FeeScheds.Update((FeeSched)gridMain.ListGridRows[idx].Tag);
-			((FeeSched)gridMain.ListGridRows[idx+1].Tag).ItemOrder=oldItemOrder;
-			FeeScheds.Update((FeeSched)gridMain.ListGridRows[idx+1].Tag);
+			if(!InsuranceL.TrySave(() => FeeScheds.SwapItemOrder((FeeSched)gridMain.ListGridRows[idx].Tag,(FeeSched)gridMain.ListGridRows[idx+1].Tag))) {
+				return;
+			}
 			FillGrid();
 			gridMain.SetSelected(idx+1,true);
 		}
@@ -271,7 +276,9 @@ namespace OpenPmsDental{
 
 		private void butSort_Click(object sender,EventArgs e) {
 			//only enabled if viewing all types
-			FeeScheds.SortFeeSched();
+			if(!InsuranceL.TrySave(FeeScheds.SortFeeSched)) {
+				return;
+			}
 			FeeScheds.RefreshCache();
 			_listFeeScheds=FeeScheds.GetDeepCopy();
 			FillGrid();
@@ -311,7 +318,10 @@ namespace OpenPmsDental{
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete allowed fee schedules that are not in use or that are attached to hidden insurance plans?")) {
 				return;
 			}
-			long changed=FeeScheds.CleanupAllowedScheds();
+			long changed=0;
+			if(!InsuranceL.TrySave(() => changed=FeeScheds.CleanupAllowedScheds())) {
+				return;
+			}
 			MessageBox.Show(changed.ToString()+" "+Lan.g(this,"unused fee schedules deleted."));
 			if(changed==0) {
 				return;
@@ -339,7 +349,15 @@ namespace OpenPmsDental{
 				return;
 			}
 			ODEvent.Fire(ODEventType.ProgressBar,Lans.g(this,"Hiding unused fee schedules..."));
-			long countChanged=FeeScheds.HideUnusedScheds();
+			long countChanged;
+			try {
+				countChanged=FeeScheds.HideUnusedScheds();
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {//MA-ROUTE-INS
+				actionProgress?.Invoke();
+				InsuranceL.ShowRefusal(ex);
+				return;
+			}
 			actionProgress?.Invoke();
 			MessageBox.Show(countChanged.ToString()+" "+Lans.g(this,"unused fee schedules hidden."));
 			if(countChanged==0) {
@@ -366,7 +384,7 @@ namespace OpenPmsDental{
 				SelectedFeeSchedNum=0;
 			}
 			if(_hasChanged){
-				DataValid.SetInvalid(InvalidType.FeeScheds);
+				InsuranceL.SetInvalid(InvalidType.FeeScheds);
 			}
 		}
 

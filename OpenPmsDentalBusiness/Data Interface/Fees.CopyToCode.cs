@@ -7,6 +7,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDentalBusiness {
 	public partial class Fees {
@@ -35,6 +36,7 @@ namespace OpenPmsDentalBusiness {
 		///entry (FKey: the fee), like the other fee tools. Throws an ApplicationException for an invalid pair of codes.</summary>
 		public static FeeCodeCopyResult CopyFeesToCode(long codeNumFrom,long codeNumTo,long feeSchedNum=0) {
 			Meth.NoCheckMiddleTierRole();
+			InsuranceCalls.CheckDirect("Fees.CopyFeesToCode");
 			if(codeNumFrom==0 || codeNumTo==0) {
 				throw new ApplicationException(Lans.g("Fees","Select the procedure code to copy from and the one to copy to."));
 			}

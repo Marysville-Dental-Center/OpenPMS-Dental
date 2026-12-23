@@ -8,6 +8,7 @@ using OpenPmsDentalBusiness;
 using System.Linq;
 using CodeBase;
 using OpenPmsDental.UI;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDental {
 	///<summary>Clinics are assumed to be unrestricted by the time we get to this form.  If the user is restricted to a subset of clinics, bad things could occur.</summary>
@@ -208,8 +209,10 @@ namespace OpenPmsDental {
 
 		private void butDelete_Click(object sender,EventArgs e) {
 			//This button is hidden if the user is adding a new FeeSchedGroup.
-			if(MsgBox.Show(this,MsgBoxButtons.YesNo,"Are you sure you want to delete this Fee Schedule Group?")) {
-				FeeSchedGroups.Delete(_feeSchedGroup.FeeSchedGroupNum);
+			if(MsgBox.Show(this,MsgBoxButtons.YesNo,"Are you sure you want to delete this Fee Schedule Group?")
+				&& !InsuranceL.TrySave(() => FeeSchedGroups.Delete(_feeSchedGroup.FeeSchedGroupNum)))
+			{
+				return;
 			}
 			DialogResult=DialogResult.Cancel;
 			this.Close();
@@ -221,6 +224,7 @@ namespace OpenPmsDental {
 			}
 			FeeSched feeSched=comboFeeSched.GetSelected<FeeSched>();
 			List<long> listClinicNumsNew=_listClinicsInGroup.Select(x => x.ClinicNum).ToList();
+			long clinicNumFrom=0;//MA-ROUTE-INS: whose fees a new group gets, copied by the API with the save of the group
 			//Initial fee sync for new groups or groups that were created without any clinics in the group, or if we just changed the Fee Schedule for the group.
 			//If editing an existing fee schedule group that contains no clinic associations, treat it like a new group and set the initial fees.
 			if(_feeSchedGroup.IsNew || _feeSchedGroup.ListClinicNumsAll.Count()<1 || _feeSchedGroup.FeeSchedNum!=feeSched.FeeSchedNum) {
@@ -250,6 +254,7 @@ namespace OpenPmsDental {
 					if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"Fees are about to be updated.  Continue?")) {
 						return;
 					}
+					clinicNumFrom=clinicNumMaster;
 					ProgressWin progressOD=new ProgressWin();
 					progressOD.ActionMain=() => {
 						listClinicNumsNew.Remove(clinicNumMaster);
@@ -257,7 +262,9 @@ namespace OpenPmsDental {
 						listClinicNumsNew.Add(clinicNumMaster);
 					};
 					progressOD.StartingMessage=Lans.g(this,"Creating Group, Please Wait...");
-					progressOD.ShowDialog();
+					if(!InsuranceCalls.IsOn()) {
+						progressOD.ShowDialog();
+					}
 					if(progressOD.IsCancelled){
 						return;//fees could be partially copied which is no big deal.
 					}
@@ -270,7 +277,9 @@ namespace OpenPmsDental {
 					ProgressWin progressOD=new ProgressWin();
 					progressOD.ActionMain=() => FeeScheds.CopyFeeSchedule(feeSched,0,0,feeSched,listClinicNumsNew,0);
 					progressOD.StartingMessage=Lans.g(this,"Creating Group, Please Wait...");
-					progressOD.ShowDialog();
+					if(!InsuranceCalls.IsOn()) {
+						progressOD.ShowDialog();
+					}
 					if(progressOD.IsCancelled){
 						return;
 					}
@@ -289,10 +298,19 @@ namespace OpenPmsDental {
 					//use a ClinicNum that used to be in the group as the fees will still be in sync at this point.
 					//Only update the fees for clinics that were just added to the group, don't attempt to update fess already in the group.
 					List<long> listClinicNumsToSync=listClinicNumsNew.Where(x => !_feeSchedGroup.ListClinicNumsAll.Contains(x)).ToList();
-					if(listClinicNumsToSync.Count>0) {
+					if(listClinicNumsToSync.Count>0 && !InsuranceCalls.IsOn()) {
 						FeeScheds.CopyFeeSchedule(feeSched,_feeSchedGroup.ListClinicNumsAll.First(),0,feeSched,listClinicNumsToSync,0);
 					}
 				}
+			}
+			if(InsuranceCalls.IsOn()) {//MA-ROUTE-INS: the fees and the group, one request
+				Cursor=Cursors.WaitCursor;
+				bool isSaved=InsuranceL.TrySave(() => FeeCalls.SaveGroup(_feeSchedGroup,textDescription.Text,feeSched.FeeSchedNum,listClinicNumsNew,clinicNumFrom));
+				Cursor=Cursors.Default;
+				if(isSaved) {
+					DialogResult=DialogResult.OK;
+				}
+				return;
 			}
 			_feeSchedGroup.Description=textDescription.Text;
 			_feeSchedGroup.FeeSchedNum=feeSched.FeeSchedNum;

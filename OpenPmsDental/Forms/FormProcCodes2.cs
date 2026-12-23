@@ -12,6 +12,7 @@ using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api.Procs;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDental {
 	///<summary></summary>
@@ -393,6 +394,7 @@ namespace OpenPmsDental {
 		private void SynchAndFillListFees(bool doIncludeSynch){
 			//first, synch the old list
 			Cursor=Cursors.WaitCursor;
+			bool isUnsaved=false;//MA-ROUTE-INS: refused by the API: what was typed is kept, and saved with the next try
 			if(doIncludeSynch && _listFeesDb!=null){
 				//An edited fee can have the same fee schedule, code, clinic, provider and effective date as another row, when it is itself one of a pair of
 				//duplicates left over from before fee effective dates. Those edits are not saved; the others are.
@@ -404,7 +406,11 @@ namespace OpenPmsDental {
 						+string.Join("\r\n",listFeesNotSaved.Select(x => Fees.GetDescript(x)))+"\r\n"
 						+Lan.g(this,"Run Database Maintenance to remove duplicate fees (FeeDeleteDuplicates), then enter these fees again.");
 				}
-				try {
+				if(InsuranceCalls.IsOn()) {//MA-ROUTE-INS
+					isUnsaved=!SaveFeesRouted(messageNotSaved);
+					messageNotSaved="";
+				}
+				else try {
 					Fees.SynchList(_listFees,_listFeesDb);
 				}
 				catch(ApplicationException ex) {//Nothing was written, so nothing is logged.
@@ -417,7 +423,7 @@ namespace OpenPmsDental {
 					MessageBox.Show(messageNotSaved);
 					Cursor=Cursors.WaitCursor;
 				}
-				_needsSynch=false;
+				_needsSynch=isUnsaved;
 			}
 			//Then, fill a new list
 			long feeSched1=0;
@@ -466,10 +472,45 @@ namespace OpenPmsDental {
 					}
 				}
 			}
-			_listFees=Fees.GetListForSchedsAndClinics(feeSched1,listClinicNums1,provider1Num,feeSched2,listClinicNums2,provider2Num,feeSched3,listClinicNums3,provider3Num);
+			List<Fee> listFees=Fees.GetListForSchedsAndClinics(feeSched1,listClinicNums1,provider1Num,feeSched2,listClinicNums2,provider2Num,feeSched3,listClinicNums3,provider3Num);
+			if(isUnsaved) {
+				listFees.RemoveAll(x => _listFeesDb.Exists(y => y.FeeNum==x.FeeNum));//as it was typed, or as it was read
+				_listFees.AddRange(listFees);
+				_listFeesDb.AddRange(listFees.Select(x => x.Copy()));
+				Cursor=Cursors.Default;
+				return;
+			}
+			_listFees=listFees;
 			_listFeesDb=_listFees.Select(x => x.Copy()).ToList();
 			SaveLogs();//two entires for each fee.  There could be a lot.
 			Cursor=Cursors.Default;
+		}
+
+		///<summary>MA-ROUTE-INS: sends the fees typed since the list was read. False when they were refused, which was shown.</summary>
+		private bool SaveFeesRouted(string messageNotSaved) {
+			string refusal="";
+			try {
+				Fees.SynchList(_listFees,_listFeesDb);
+				_listSecurityLogs.Clear();//The API wrote them.
+				_listFeesForLogs.Clear();
+			}
+			catch(ApplicationException ex) {
+				refusal=Lan.g(this,"Fee changes could not be saved.")+"\r\n"+InsuranceCalls.GetUserText(ex);
+			}
+			Cursor=Cursors.Default;
+			if(messageNotSaved!="") {
+				MessageBox.Show(messageNotSaved);
+			}
+			if(refusal!="") {
+				MessageBox.Show(refusal);
+			}
+			Cursor=Cursors.WaitCursor;
+			return refusal=="";
+		}
+
+		///<summary>MA-ROUTE-INS: whether typed fees are still unsaved after a try to save them, so what comes next, which reads or changes fees, has to wait.</summary>
+		private bool AreFeesUnsaved() {
+			return InsuranceCalls.IsOn() && _needsSynch;
 		}
 
 		private void SaveLogs() {
@@ -702,6 +743,9 @@ namespace OpenPmsDental {
 		private void gridMain_CellDoubleClick(object sender,ODGridClickEventArgs e) {
 			if(_needsSynch){
 				SynchAndFillListFees(true);
+				if(AreFeesUnsaved()) {
+					return;
+				}
 			}
 			if(IsSelectionMode) {
 				CodeNumSelected=((ProcedureCode)gridMain.ListGridRows[e.Row].Tag).CodeNum;
@@ -1109,6 +1153,9 @@ namespace OpenPmsDental {
 		private void butEditFeeSched_Click(object sender,System.EventArgs e) {
 			if(_needsSynch){
 				SynchAndFillListFees(true);
+				if(AreFeesUnsaved()) {
+					return;
+				}
 			}
 			//We are launching in edit mode thus we must check the FeeSchedEdit permission type.
 			if(!Security.IsAuthorized(EnumPermType.FeeSchedEdit)) {
@@ -1128,6 +1175,9 @@ namespace OpenPmsDental {
 			}
 			if(_needsSynch){
 				SynchAndFillListFees(true);
+				if(AreFeesUnsaved()) {
+					return;
+				}
 			}
 			long schedNum=_listFeeScheds[comboFeeSched1.SelectedIndex].FeeSchedNum;
 			using FormFeeSchedTools formFeeSchedTools=new FormFeeSchedTools(schedNum,_listFeeScheds,_listProviders,_listClinics);
@@ -1180,6 +1230,9 @@ namespace OpenPmsDental {
 			}
 			if(_needsSynch){
 				SynchAndFillListFees(true);
+				if(AreFeesUnsaved()) {
+					return;
+				}
 			}
 			string importFilePath;
 			using OpenFileDialog openFileDialog=new OpenFileDialog();
@@ -1306,6 +1359,9 @@ namespace OpenPmsDental {
 			}
 			if(_needsSynch){
 				SynchAndFillListFees(true);
+				if(AreFeesUnsaved()) {
+					return;
+				}
 			}
 			using FormProcTools formProcTools=new FormProcTools();
 			formProcTools.ShowDialog();
@@ -1323,6 +1379,9 @@ namespace OpenPmsDental {
 			//won't be visible if no permission
 			if(_needsSynch){
 				SynchAndFillListFees(true);
+				if(AreFeesUnsaved()) {
+					return;
+				}
 			}
 			using FormProcCodeNew formProcCodeNew=new FormProcCodeNew();
 			formProcCodeNew.ShowDialog();
@@ -1610,6 +1669,9 @@ namespace OpenPmsDental {
 			}
 			if(_needsSynch) {
 				SynchAndFillListFees(true);
+				if(AreFeesUnsaved()) {
+					return;
+				}
 			}
 			_dateFeesAsOf=dateAsOf;
 			FillGrid();
@@ -1698,6 +1760,10 @@ namespace OpenPmsDental {
 				Cursor=Cursors.WaitCursor;
 				SynchAndFillListFees(true);
 				Cursor=Cursors.Default;
+				if(AreFeesUnsaved() && !MsgBox.Show(this,MsgBoxButtons.YesNo,"Close without saving the fees typed?")) {
+					e.Cancel=true;
+					return;
+				}
 			}
 			if(_doSetInvalidProcCodes) {
 				DataValid.SetInvalid(InvalidType.ProcCodes);

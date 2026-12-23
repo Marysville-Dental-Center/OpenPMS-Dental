@@ -12,6 +12,7 @@ using OpenPmsDentalBusiness.Api.Procs;
 using OpenPmsDentalBusiness.UI;
 using CodeBase;
 using System.Linq;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDental{
 ///<summary></summary>
@@ -162,7 +163,9 @@ namespace OpenPmsDental{
 				fee=new Fee();
 				fee.FeeSched=_listFeeScheds[e.Row].FeeSchedNum;
 				fee.CodeNum=_procedureCode.CodeNum;
-				Fees.Insert(fee);
+				if(!InsuranceCalls.IsOn()) {//MA-ROUTE-INS: through the API the window makes it
+					Fees.Insert(fee);
+				}
 				//SecurityLog is updated in FormFeeEdit.
 				formFeeEdit.IsNew=true;
 			}

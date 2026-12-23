@@ -8,6 +8,7 @@ using OpenPmsDentalBusiness;
 using OpenPmsDental.UI;
 using System.Linq;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDental {
 	public partial class FormProcCodeEditMore:FormODBase {
@@ -145,7 +146,9 @@ namespace OpenPmsDental {
 			if(fee.FeeNum==0) {
 				formFeeEdit.IsNew=true;
 				fee.CodeNum=_procedureCode.CodeNum;
-				Fees.Insert(fee);//Pre-insert the fee before opening the edit window.
+				if(!InsuranceCalls.IsOn()) {//MA-ROUTE-INS: through the API the window makes it
+					Fees.Insert(fee);//Pre-insert the fee before opening the edit window.
+				}
 			}
 			formFeeEdit.FeeCur=fee;
 			formFeeEdit.ShowDialog();

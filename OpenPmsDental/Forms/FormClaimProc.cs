@@ -9,6 +9,7 @@ using System.Globalization;
 using CodeBase;
 using OpenPmsDentalBusiness.Crud;
 using OpenPmsDentalBusiness.Eclaims;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDental {
 	///<summary>Summary description for FormClaimProcEdit.</summary>
@@ -709,7 +710,9 @@ namespace OpenPmsDental {
 				fee.CodeNum=_procedure.CodeNum;
 				fee.ClinicNum=(feeSched.IsGlobal) ? 0 : _procedure.ClinicNum;
 				fee.ProvNum=(feeSched.IsGlobal) ? 0 : _procedure.ProvNum;
-				Fees.Insert(fee);
+				if(!InsuranceCalls.IsOn()) {//MA-ROUTE-INS: through the API the window makes it
+					Fees.Insert(fee);
+				}
 				//SecurityLog is updated in FormFeeEdit.
 				formFeeEdit.IsNew=true;
 			}
@@ -718,7 +721,9 @@ namespace OpenPmsDental {
 			SecurityLogs.MakeLogEntry(EnumPermType.ProcFeeEdit,0,Lan.g(this,"Procedure")+": "+ProcedureCodes.GetStringProcCode(fee.CodeNum)
 				+", "+Lan.g(this,"Fee")+": "+fee.Amount.ToStringNetFx("c")+", "+Lan.g(this,"Fee Schedule")+": "+FeeScheds.GetDescription(fee.FeeSched)
 				+". "+Lan.g(this,"Manually launched Edit Fee window via Edit Claim Procedure window."),fee.CodeNum,DateTime.MinValue);
-			SecurityLogs.MakeLogEntry(EnumPermType.LogFeeEdit,0,Lan.g(this,"Fee Inserted"),fee.FeeNum,datePrevious);
+			if(fee.FeeNum!=0) {
+				SecurityLogs.MakeLogEntry(EnumPermType.LogFeeEdit,0,Lan.g(this,"Fee Inserted"),fee.FeeNum,datePrevious);
+			}
 			formFeeEdit.FeeCur=fee;
 			formFeeEdit.ShowDialog();
 			//The Fees cache is updated in the closing of FormFeeEdit if there were any changes made.  Simply refresh our window.

@@ -5,6 +5,7 @@ using System.Linq;
 using System.Reflection;
 using System.Text;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDentalBusiness {
 	///<summary></summary>
@@ -53,6 +54,7 @@ namespace OpenPmsDentalBusiness {
 				feeSchedGroup.FeeSchedGroupNum=Meth.GetLong(MethodBase.GetCurrentMethod(),feeSchedGroup);
 				return feeSchedGroup.FeeSchedGroupNum;
 			}
+			InsuranceCalls.CheckDirect("FeeSchedGroups.Insert");
 			return Crud.FeeSchedGroupCrud.Insert(feeSchedGroup);
 		}
 		#endregion
@@ -65,6 +67,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),feeSchedGroup);
 				return;
 			}
+			InsuranceCalls.CheckDirect("FeeSchedGroups.Update");
 			Crud.FeeSchedGroupCrud.Update(feeSchedGroup);
 		}
 
@@ -76,6 +79,10 @@ namespace OpenPmsDentalBusiness {
 		public static void Delete(long feeSchedGroupNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),feeSchedGroupNum);
+				return;
+			}
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				InsuranceCalls.Delete<FeeSchedGroup>(feeSchedGroupNum);
 				return;
 			}
 			Crud.FeeSchedGroupCrud.Delete(feeSchedGroupNum);
@@ -260,6 +267,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listFeeNumsToUpdate,newAmount);
 				return;
 			}
+			InsuranceCalls.CheckDirect("FeeSchedGroups.UpdateFeeAmounts");
 			string command="UPDATE fee SET Amount="+POut.Double(newAmount)
 				+" WHERE fee.FeeNum IN("+string.Join(",",listFeeNumsToUpdate.Select(x => POut.Long(x)))+")";
 			Db.NonQ(command);

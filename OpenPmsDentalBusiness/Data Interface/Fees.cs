@@ -7,6 +7,7 @@ using System.Linq;
 using System.Reflection;
 using System.Threading;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDentalBusiness{
 	///<summary>Fees for procedure codes, by fee schedule, clinic and provider. Since Open Dental 24.4 a fee row also has a start date (fee.DateEffective):
@@ -681,6 +682,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),listFeesNew,listFeesDb,doCheckFeeSchedGroups);
 			}
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				return FeeCalls.SaveList(listFeesNew,listFeesDb);//the group's other clinics too
+			}
 			//Two rows with the same key and start date are not allowed, but legacy duplicates that this sync leaves untouched don't block it.
 			ValidateNoDuplicateDatesForSync(listFeesNew,listFeesDb);
 			if(PrefC.GetBool(PrefName.ShowFeeSchedGroups) && doCheckFeeSchedGroups) {
@@ -811,6 +815,9 @@ namespace OpenPmsDentalBusiness{
 				fee.FeeNum=Meth.GetLong(MethodBase.GetCurrentMethod(),fee,doCheckFeeSchedGroups);
 				return fee.FeeNum;
 			}
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				return InsuranceCalls.Refusing(() => InsuranceCalls.Rows<Fee>().Insert(fee));
+			}
 			//Two rows with the same key and start date are not allowed.
 			if(IsDuplicateInDb(fee)) {
 				throw new ApplicationException(GetDuplicateMessage(fee));
@@ -841,6 +848,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listFees,doCheckFeeSchedGroups);
 				return;
 			}
+			InsuranceCalls.CheckDirect("Fees.InsertMany");
 			//Two rows with the same key and start date are not allowed, within the batch or against rows already in the database.
 			ValidateNoDuplicateDates(listFees);
 			List<IGrouping<string,Fee>> listGroupings=listFees.GroupBy(x => x.FeeSched+","+x.ClinicNum+","+x.ProvNum).ToList();
@@ -877,6 +885,10 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),fee,feeOld,doCheckFeeSchedGroups);
 				return;
 			}
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				InsuranceCalls.Refusing(() => feeOld==null ? InsuranceCalls.Rows<Fee>().Update(fee) : InsuranceCalls.Rows<Fee>().Update(fee,feeOld));
+				return;
+			}
 			//Check if this fee is associated to a FeeSchedGroup and update the rest of the group as needed.
 			if(PrefC.GetBool(PrefName.ShowFeeSchedGroups) && doCheckFeeSchedGroups) {
 				FeeSchedGroups.UpsertGroupFees(new List<Fee>() { fee });
@@ -898,6 +910,10 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),fee,doCheckFeeSchedGroups);
 				return;
 			}
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				InsuranceCalls.Refusing(() => InsuranceCalls.Delete<Fee>(fee.FeeNum));
+				return;
+			}
 			if(PrefC.GetBool(PrefName.ShowFeeSchedGroups) && doCheckFeeSchedGroups) {
 				//If this fee isn't in a group don't bother checking.
 				if(FeeSchedGroups.GetOneForFeeSchedAndClinic(fee.FeeSched,fee.ClinicNum)!=null) {
@@ -913,6 +929,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),feeNum);
 				return;
 			}
+			InsuranceCalls.CheckDirect("Fees.Delete by number");
 			ClearFkey(feeNum);
 			string command="DELETE FROM fee WHERE FeeNum="+feeNum;
 			Db.NonQ(command);
@@ -927,6 +944,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listFeeNums,doCheckFeeSchedGroups);
 				return;
 			}
+			InsuranceCalls.CheckDirect("Fees.DeleteMany");
 			if(PrefC.GetBool(PrefName.ShowFeeSchedGroups) && doCheckFeeSchedGroups) {
 				FeeSchedGroups.DeleteGroupFees(listFeeNums);
 			}
@@ -954,6 +972,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),feeSched,clinicNum,provNum,dateFrom);
 				return;
 			}
+			InsuranceCalls.CheckDirect("Fees.DeleteFeesOnOrAfter");
 			string command="DELETE FROM fee WHERE "
 				+"FeeSched="+POut.Long(feeSched)+" AND ClinicNum="+POut.Long(clinicNum)+" AND ProvNum="+POut.Long(provNum);
 			if(dateFrom.Year>1880) {
@@ -968,6 +987,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),feeSched,clinicNum,provNum);
 				return;
 			}
+			InsuranceCalls.CheckDirect("Fees.DeleteFees");
 			string command="DELETE FROM fee WHERE "
 				+"FeeSched="+POut.Long(feeSched)+" AND ClinicNum="+POut.Long(clinicNum)+" AND ProvNum="+POut.Long(provNum);
 			Db.NonQ(command);
@@ -1025,6 +1045,7 @@ namespace OpenPmsDentalBusiness{
 		///import. Fires progress events. Returns the number of fees inserted, updated or deleted.</summary>
 		public static int ImportFees(List<string> listLines,long feeSchedNum,long clinicNum,long provNum,DateTime dateEffectiveDefault) {
 			Meth.NoCheckMiddleTierRole();
+			InsuranceCalls.CheckDirect("Fees.ImportFees");
 			List<FeeImportLine> listFeeImportLines=ParseImportLines(listLines);
 			List<Fee> listFeesDb=GetListExactAllDates(feeSchedNum,clinicNum,provNum);
 			HashSet<string> hashSetDone=new HashSet<string>();
@@ -1111,6 +1132,7 @@ namespace OpenPmsDentalBusiness{
 		///</summary>
 		public static List<Fee> SaveIncrease(List<Fee> listFeesBase,int percent,int round,DateTime dateEffectiveNew,Action<Fee> actionSaved=null) {
 			Meth.NoCheckMiddleTierRole();
+			InsuranceCalls.CheckDirect("Fees.SaveIncrease");
 			List<Fee> listFeesIncreased=IncreaseNew(0,percent,round,listFeesBase,0,0).FindAll(x => x.Amount!=0 && x.Amount!=-1);
 			List<Fee> listFeesSaved=new List<Fee>();
 			Dictionary<string,List<Fee>> dictFeesByCombo=new Dictionary<string,List<Fee>>();

@@ -6,6 +6,7 @@ using OpenPmsDentalBusiness;
 using CodeBase;
 using OpenPmsDental.UI;
 using System.Linq;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDental {
 	public partial class FormFeeSchedGroups:FormODBase {
@@ -122,7 +123,7 @@ namespace OpenPmsDental {
 			FeeSchedGroup feeSchedGroup=(FeeSchedGroup)gridGroups.ListGridRows[e.Row].Tag;
 			using FormFeeSchedGroupEdit formFeeSchedGroupEdit=new FormFeeSchedGroupEdit(feeSchedGroup);
 			formFeeSchedGroupEdit.ShowDialog();
-			if(formFeeSchedGroupEdit.DialogResult==DialogResult.OK) {
+			if(formFeeSchedGroupEdit.DialogResult==DialogResult.OK && !InsuranceCalls.IsOn()) {//MA-ROUTE-INS: else the window saved it
 				FeeSchedGroups.Update(feeSchedGroup);
 			}
 			//Still need to refresh incase the user deleted the FeeSchedGroup, since it returns DialogResult.Cancel.
@@ -136,7 +137,9 @@ namespace OpenPmsDental {
 			using FormFeeSchedGroupEdit formFeeSchedGroupEdit=new FormFeeSchedGroupEdit(feeSchedGroup);
 			formFeeSchedGroupEdit.ShowDialog();
 			if(formFeeSchedGroupEdit.DialogResult==DialogResult.OK) {
-				FeeSchedGroups.Insert(feeSchedGroup);
+				if(!InsuranceCalls.IsOn()) {//MA-ROUTE-INS: else the window saved it
+					FeeSchedGroups.Insert(feeSchedGroup);
+				}
 				_listFeeSchedGroups.Add(feeSchedGroup);
 				_listFeeSchedGroups=_listFeeSchedGroups.OrderBy(x => x.Description).ToList();
 				FilterFeeSchedGroups();

@@ -10,6 +10,8 @@ using System.Windows.Media.Imaging;
 using CodeBase;
 using OpenPmsDentalBusiness;
 using WpfControls.UI;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
+using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDental {
 	/// <summary></summary>
@@ -172,6 +174,19 @@ namespace OpenPmsDental {
 			FeeSchedCur.FeeSchedType=(FeeScheduleType)listType.SelectedIndex;
 			FeeSchedCur.IsHidden=(bool)checkIsHidden.Checked;
 			FeeSchedCur.IsGlobal=(bool)checkIsGlobal.Checked;
+			if(InsuranceCalls.IsOn()) {//MA-ROUTE-INS: the API writes the log
+				if(InsuranceL.TrySave(() => {
+						if(FeeSchedCur.IsNew) {
+							FeeScheds.Insert(FeeSchedCur);
+							return;
+						}
+						FeeScheds.Update(FeeSchedCur,feeSchedOld);
+					},FeeSchedCur,feeSchedOld))
+				{
+					IsDialogOK=true;
+				}
+				return;
+			}
 			if(FeeSchedCur.IsNew) {
 				FeeScheds.Insert(FeeSchedCur);
 			}

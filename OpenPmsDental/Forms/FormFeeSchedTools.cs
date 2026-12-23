@@ -12,6 +12,7 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDental {
 	///<summary></summary>
@@ -261,6 +262,10 @@ namespace OpenPmsDental {
 			if(comboProvider.SelectedIndex!=0) {
 				provNum=_listProviders[comboProvider.SelectedIndex-1].ProvNum;
 			}
+			if(InsuranceCalls.IsOn()) {//MA-ROUTE-INS
+				ClearRouted(feeSchedNum,listClinicNums[0],provNum);
+				return;
+			}
 			//ODProgress.ShowAction(() => {
 			string logText="";
 			for(int i=0; i<listClinicNums.Count;i++)  {
@@ -350,13 +355,20 @@ namespace OpenPmsDental {
 			if(MessageBox.Show(msgCopy,"",MessageBoxButtons.OKCancel)!=DialogResult.OK){
 				return;
 			}
-			ProgressWin progressOD=new ProgressWin();
-			progressOD.ActionMain=() => FeeScheds.CopyFeeSchedule(feeSched,fromClinicNum,fromProvNum,feeSchedTo,listClinicNumsTo,toProvNum,dateEffectiveCopy);
-			progressOD.StartingMessage="Preparing to copy fees...";
-			progressOD.IsBlocks=true;
-			progressOD.ShowDialog();
-			if(progressOD.IsCancelled){
-				return;
+			if(InsuranceCalls.IsOn()) {//MA-ROUTE-INS
+				if(!CopyRouted(feeSched,fromClinicNum,fromProvNum,feeSchedTo,listClinicNumsTo,toProvNum,dateEffectiveCopy)) {
+					return;
+				}
+			}
+			else {
+				ProgressWin progressOD=new ProgressWin();
+				progressOD.ActionMain=() => FeeScheds.CopyFeeSchedule(feeSched,fromClinicNum,fromProvNum,feeSchedTo,listClinicNumsTo,toProvNum,dateEffectiveCopy);
+				progressOD.StartingMessage="Preparing to copy fees...";
+				progressOD.IsBlocks=true;
+				progressOD.ShowDialog();
+				if(progressOD.IsCancelled){
+					return;
+				}
 			}
 			//After finishing, clear the Copy To section, but leave the Copy From section as is.
 			comboFeeSchedTo.SelectedIndex=0;
@@ -474,6 +486,12 @@ namespace OpenPmsDental {
 			}
 			if(radioPenny.Checked){
 				round=2;
+			}
+			if(InsuranceCalls.IsOn()) {//MA-ROUTE-INS
+				if(IncreaseRouted(feeSchedNum,clinicNum,provNum,dateAsOf,dateEffectiveNew,percent,round)) {
+					MsgBox.Show(this,"Done.");
+				}
+				return;
 			}
 			ProgressWin progressOD=new ProgressWin();
 			progressOD.ActionMain=() => {
@@ -703,6 +721,12 @@ namespace OpenPmsDental {
 			if(comboProvider.SelectedIndex!=0) {
 				provNum=_listProviders[comboProvider.SelectedIndex-1].ProvNum;
 			}
+			if(InsuranceCalls.IsOn()) {//MA-ROUTE-INS
+				if(ImportRouted(File.ReadAllLines(importFilePath),feeSched.FeeSchedNum,clinicNum,provNum,dateEffectiveImport)) {
+					MsgBox.Show(this,"Fee schedule imported.");
+				}
+				return;
+			}
 			ProgressWin progressOD=new ProgressWin();
 			progressOD.ActionMain=() => Fees.ImportFees(File.ReadAllLines(importFilePath).ToList(),feeSched.FeeSchedNum,clinicNum,provNum,dateEffectiveImport);
 			progressOD.StartingMessage="Importing fees...";
@@ -724,6 +748,10 @@ namespace OpenPmsDental {
 			long rowsChanged=0;
 			if(!MsgBox.Show(MsgBoxButtons.OKCancel,"All treatment planned procedures for all patients will be updated.  Only the fee will be updated, not the insurance "
 				+"estimate.  It might take a few minutes.  Continue?")) {
+				return;
+			}
+			if(InsuranceCalls.IsOn()) {//MA-ROUTE-INS
+				UpdateFeesRouted();
 				return;
 			}
 			ProgressBarHelper progressBarHelper=new ProgressBarHelper("Fee Schedule Update Progress",progressBarEventType:ProgBarEventType.Header);
@@ -805,6 +833,10 @@ namespace OpenPmsDental {
 			{
 				return;
 			}
+			if(InsuranceCalls.IsOn()) {//MA-ROUTE-INS
+				UpdateWriteoffsRouted();
+				return;
+			}
 			List<long> listWriteoffClinics=comboGlobalUpdateClinics.ListClinicNumsSelected;
 			bool doUpdatePrevClinicPref=comboGlobalUpdateClinics.IsAllSelected;//keeps track of current ClinicNum in db to resume if interrupted
 			//MUST be in primary key order so that we will resume on the correct clinic and update the remaining clinics in the list
@@ -831,11 +863,7 @@ namespace OpenPmsDental {
 			if(indexPrevClinic>-1 //only true if clinics are enabled, the user is not restricted, updating all clinics, and the pref has been set from previous run
 				&& listWriteoffClinics.Count>indexPrevClinic+1) //we will skip indexPrevClinic+1 items and there needs to be at least one more clinic to process
 			{
-				string msgText=Lan.g(this,"This tool was paused or interrupted during a previous run.  Would you like to resume the previous run?")+"\r\n\r\n"
-					+Lan.g(this,"Yes - Run the tool beginning where the previous run left off.")+"\r\n\r\n"
-					+Lan.g(this,"No - Run the tool for all clinics and replace the previous run progress with the progress of this run.")+"\r\n\r\n"
-					+Lan.g(this,"Cancel - Don't run the tool and retain the previous run progress.");
-				DialogResult dialogResult=MessageBox.Show(this,msgText,"",MessageBoxButtons.YesNoCancel);
+				DialogResult dialogResult=AskResume();
 				if(dialogResult==DialogResult.Cancel) {
 					return;
 				}
@@ -866,6 +894,15 @@ namespace OpenPmsDental {
 				}
 				Cursor=Cursors.Default;
 			}
+		}
+
+		///<summary>Yes to go on from where the last run for every clinic was stopped, No to begin again.</summary>
+		private DialogResult AskResume() {
+			string msgText=Lan.g(this,"This tool was paused or interrupted during a previous run.  Would you like to resume the previous run?")+"\r\n\r\n"
+				+Lan.g(this,"Yes - Run the tool beginning where the previous run left off.")+"\r\n\r\n"
+				+Lan.g(this,"No - Run the tool for all clinics and replace the previous run progress with the progress of this run.")+"\r\n\r\n"
+				+Lan.g(this,"Cancel - Don't run the tool and retain the previous run progress.");
+			return MessageBox.Show(this,msgText,"",MessageBoxButtons.YesNoCancel);
 		}
 
 		private void butPickFeeSched_Click(object sender,EventArgs e) {
@@ -1042,18 +1079,26 @@ namespace OpenPmsDental {
 				return;
 			}
 			FeeCodeCopyResult feeCodeCopyResult=null;
-			ProgressWin progressOD=new ProgressWin();
-			progressOD.ActionMain=() => feeCodeCopyResult=Fees.CopyFeesToCode(codeNumFrom,codeNumTo,feeSchedNum);
-			progressOD.StartingMessage=Lan.g(this,"Copying fees")+"...";
-			try {
-				progressOD.ShowDialog();
+			if(InsuranceCalls.IsOn()) {//MA-ROUTE-INS
+				feeCodeCopyResult=CopyCodeRouted(codeNumFrom,codeNumTo,feeSchedNum);
+				if(feeCodeCopyResult==null) {
+					return;
+				}
 			}
-			catch(Exception ex) {
-				FriendlyException.Show(Lan.g(this,"Error copying fees."),ex);
-				return;
-			}
-			if(progressOD.IsCancelled || feeCodeCopyResult==null) {
-				return;
+			else {
+				ProgressWin progressOD=new ProgressWin();
+				progressOD.ActionMain=() => feeCodeCopyResult=Fees.CopyFeesToCode(codeNumFrom,codeNumTo,feeSchedNum);
+				progressOD.StartingMessage=Lan.g(this,"Copying fees")+"...";
+				try {
+					progressOD.ShowDialog();
+				}
+				catch(Exception ex) {
+					FriendlyException.Show(Lan.g(this,"Error copying fees."),ex);
+					return;
+				}
+				if(progressOD.IsCancelled || feeCodeCopyResult==null) {
+					return;
+				}
 			}
 			if(feeCodeCopyResult.CountFeeScheds==0) {
 				MessageBox.Show(procCodeFrom+" "+Lan.g(this,"has no fees in")+" "+schedsText+". "+Lan.g(this,"Nothing was changed."));

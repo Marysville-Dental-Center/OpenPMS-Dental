@@ -6,6 +6,7 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDentalBusiness;
 using System.Linq;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDental {
 	///<summary></summary>
@@ -13,6 +14,13 @@ namespace OpenPmsDental {
 
 		///<summary></summary>
 		public static void ImportFees(string fileName,long feeSchedNum,long clinicNum,long provNum) {
+			if(InsuranceCalls.IsOn()) {//MA-ROUTE-INS
+				List<OpenPmsDentalBusiness.Api.FeeToolRunStartLinesItem> listLines=FeeTools.ToLines(File.ReadAllLines(fileName));
+				if(listLines.Count>0) {
+					FeeTools.Run(new OpenPmsDentalBusiness.Api.FeeToolRunStart { Kind=FeeTools.Import,FeeSched=feeSchedNum,ClinicNum=clinicNum,ProvNum=provNum,Lines=listLines });
+				}
+				return;
+			}
 			List<Fee> listFees=Fees.GetListExact(feeSchedNum,clinicNum,provNum);
 			List<Fee> listFeesAdded=new List<Fee>();
 			string[] fields;
@@ -117,6 +125,18 @@ namespace OpenPmsDental {
 			return false;
 		}
 
+		///<summary>MA-ROUTE-INS: false when the OpenPMS API refused the fee, which was shown.</summary>
+		private static bool TrySaveFee(Action actionSave) {
+			try {
+				actionSave();
+				return true;
+			}
+			catch(ClaimsAreaFailedException ex) {
+				InsuranceL.ShowRefusal(ex);
+				return false;
+			}
+		}
+
 		///<summary>The list of ClaimProcs passed in must all be for the same insurance plan.
 		///Updates fee schedules with the AllowedOverrides from the list of ClaimProcs.</summary>
 		public static void SaveAllowedFeesFromClaimPayment(List<ClaimProc> listClaimProcs,List<InsPlan> listInsPlans) {
@@ -166,12 +186,19 @@ namespace OpenPmsDental {
 					fee.ClinicNum=(FeeScheds.GetFirst(x => x.FeeSchedNum==allowedFeeSchedNum).IsGlobal) ? 0 : procedure.ClinicNum;
 					fee.ProvNum=(FeeScheds.GetFirst(x => x.FeeSchedNum==allowedFeeSchedNum).IsGlobal) ? 0 : procedure.ProvNum;
 					fee.Amount=listClaimProcs[i].AllowedOverride;
-					Fees.Insert(fee);
+					if(!TrySaveFee(() => Fees.Insert(fee))) {
+						return;
+					}
 				}
 				else {
 					fee.Amount=listClaimProcs[i].AllowedOverride;
 					datePrevious=fee.SecDateTEdit;
-					Fees.Update(fee);
+					if(!TrySaveFee(() => Fees.Update(fee))) {
+						return;
+					}
+				}
+				if(InsuranceCalls.IsOn()) {
+					continue;//MA-ROUTE-INS: the API wrote the audit trail
 				}
 				SecurityLogs.MakeLogEntry(EnumPermType.ProcFeeEdit,0,Lan.g("FormClaimPayTotal","Procedure")+": "+ProcedureCodes.GetStringProcCode(fee.CodeNum)
 					+", "+Lan.g("FormClaimPayTotal","Fee")+": "+fee.Amount.ToStringNetFx("c")+", "+Lan.g("FormClaimPayTotal","Fee Schedule")+" "+FeeScheds.GetDescription(fee.FeeSched)

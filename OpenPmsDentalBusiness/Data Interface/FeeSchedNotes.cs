@@ -4,6 +4,7 @@ using System.Data;
 using System.Linq;
 using System.Reflection;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDentalBusiness {
 	///<summary>Dated notes on fee schedules (table feeschednote, added in Open Dental 24.4). Offices use them to record why and when fees changed. A note
@@ -42,6 +43,9 @@ namespace OpenPmsDentalBusiness {
 				feeSchedNote.FeeSchedNoteNum=Meth.GetLong(MethodBase.GetCurrentMethod(),feeSchedNote);
 				return feeSchedNote.FeeSchedNoteNum;
 			}
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				return InsuranceCalls.Rows<FeeSchedNote>().Insert(feeSchedNote);
+			}
 			//Security.CurUser.UserNum gets set on MT by the DtoProcessor so it matches the user from the client WS.
 			feeSchedNote.SecUserNumEntry=Security.CurUser?.UserNum??0;
 			feeSchedNote.ClinicNums=feeSchedNote.ClinicNums??"";
@@ -49,10 +53,25 @@ namespace OpenPmsDentalBusiness {
 			return Crud.FeeSchedNoteCrud.Insert(feeSchedNote);
 		}
 
+		///<summary>The same for a window that keeps the row as it was loaded: through the OpenPMS API, a change made elsewhere meanwhile is then refused instead of
+		///overwritten.</summary>
+		public static void Update(FeeSchedNote feeSchedNote,FeeSchedNote feeSchedNoteOld) {
+			Meth.NoCheckMiddleTierRole();
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				InsuranceCalls.Rows<FeeSchedNote>().Update(feeSchedNote,feeSchedNoteOld);
+				return;
+			}
+			Update(feeSchedNote);
+		}
+
 		///<summary>SecUserNumEntry and SecDateEntry are never changed by an update.</summary>
 		public static void Update(FeeSchedNote feeSchedNote) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),feeSchedNote);
+				return;
+			}
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				InsuranceCalls.Rows<FeeSchedNote>().Update(feeSchedNote);
 				return;
 			}
 			feeSchedNote.ClinicNums=feeSchedNote.ClinicNums??"";
@@ -65,6 +84,10 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),feeSchedNoteNum);
 				return;
 			}
+			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
+				InsuranceCalls.Delete<FeeSchedNote>(feeSchedNoteNum);
+				return;
+			}
 			Crud.FeeSchedNoteCrud.Delete(feeSchedNoteNum);
 		}
 
@@ -73,6 +96,7 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetLong(MethodBase.GetCurrentMethod(),feeSchedNum);
 			}
+			InsuranceCalls.CheckDirect("FeeSchedNotes.DeleteForFeeSched");
 			string command="DELETE FROM feeschednote WHERE FeeSchedNum="+POut.Long(feeSchedNum);
 			return Db.NonQ(command);
 		}
@@ -82,6 +106,7 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetLong(MethodBase.GetCurrentMethod());
 			}
+			InsuranceCalls.CheckDirect("FeeSchedNotes.DeleteOrphans");
 			string command="DELETE FROM feeschednote WHERE FeeSchedNum NOT IN (SELECT FeeSchedNum FROM feesched)";
 			return Db.NonQ(command);
 		}
@@ -160,6 +185,9 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Makes the FeeSchedEdit security log entry for a note: "Fee schedule note added for Standard" and the like. action is "added",
 		///"edited" or "deleted".</summary>
 		public static void MakeLogEntry(FeeSchedNote feeSchedNote,string action) {
+			if(InsuranceCalls.IsOn()) {
+				return;//MA-ROUTE-INS: the API wrote it with the save
+			}
 			Meth.NoCheckMiddleTierRole();
 			string log=Lans.g("FeeSchedNotes","Fee schedule note")+" "+action+" "+Lans.g("FeeSchedNotes","for")+" "
 				+FeeScheds.GetDescription(feeSchedNote.FeeSchedNum)

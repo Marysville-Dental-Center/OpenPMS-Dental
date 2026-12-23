@@ -12,6 +12,7 @@ using OpenPmsDental.UI;
 using OpenPmsDental;
 using OpenPmsDentalBusiness;
 using System.IO;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 
 namespace OpenPmsDental.User_Controls.SetupWizard {
@@ -122,6 +123,9 @@ namespace OpenPmsDental.User_Controls.SetupWizard {
 			try { 
 				FeeL.ImportFees(Dlg.FileName,feeSched.FeeSchedNum,clinicNum,provNum);
 				_isChanged=true;
+			}
+			catch(ClaimsAreaFailedException ex) {//MA-ROUTE-INS
+				InsuranceL.ShowRefusal(ex);
 			}
 			catch(Exception ex) {
 				FriendlyException.Show("Error importing fees.",ex);

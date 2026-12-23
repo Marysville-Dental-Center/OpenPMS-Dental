@@ -3,6 +3,7 @@ using System.Drawing;
 using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDental {
 	///<summary></summary>
@@ -42,6 +43,10 @@ namespace OpenPmsDental {
 				MessageBox.Show(Lan.g(this,"Please fix data entry error first."));
 				return;
 			}
+			if(InsuranceCalls.IsOn()) {//MA-ROUTE-INS
+				SaveRouted();
+				return;
+			}
 			DateTime datePrevious=FeeCur.SecDateTEdit;
 			if(textFee.Text==""){
 				Fees.Delete(FeeCur);
@@ -62,8 +67,37 @@ namespace OpenPmsDental {
 			DialogResult=DialogResult.OK;
 		}
 
+		///<summary>MA-ROUTE-INS: a new fee is made here, not before the window opened, and the API writes the audit trail. Refused, the window stays open.</summary>
+		private void SaveRouted() {
+			Fee feeNew=FeeCur.Copy();
+			feeNew.Amount=PIn.Double(textFee.Text);
+			bool isBlank=textFee.Text=="";
+			try {
+				if(FeeCur.FeeNum==0) {
+					if(!isBlank) {
+						Fees.Insert(feeNew);
+					}
+				}
+				else if(isBlank) {
+					Fees.Delete(FeeCur);
+				}
+				else {
+					Fees.Update(feeNew,FeeCur);
+				}
+			}
+			catch(ApplicationException ex) {
+				InsuranceL.ShowRefusal(ex);
+				return;
+			}
+			if(!isBlank) {
+				FeeCur.FeeNum=feeNew.FeeNum;
+				FeeCur.Amount=feeNew.Amount;
+			}
+			DialogResult=DialogResult.OK;
+		}
+
 		private void FormFeeEdit_Closing(object sender, System.ComponentModel.CancelEventArgs e) {
-			if(DialogResult==DialogResult.OK) {
+			if(DialogResult==DialogResult.OK || InsuranceCalls.IsOn()) {
 				return;
 			}
 			if(IsNew){

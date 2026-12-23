@@ -4,6 +4,8 @@ using System.Linq;
 using System.Windows.Input;
 using OpenPmsDentalBusiness;
 using WpfControls.UI;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
+using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDental {
 	///<summary>Adds, edits or deletes one fee schedule note. Needs FeeSchedEdit to save or delete. The entering user and entry date are set when the
@@ -72,7 +74,9 @@ namespace OpenPmsDental {
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete this fee schedule note?")) {
 				return;
 			}
-			FeeSchedNotes.Delete(FeeSchedNoteCur.FeeSchedNoteNum);
+			if(!InsuranceL.TrySave(() => FeeSchedNotes.Delete(FeeSchedNoteCur.FeeSchedNoteNum))) {
+				return;
+			}
 			FeeSchedNotes.MakeLogEntry(FeeSchedNoteCur,Lans.g(this,"deleted"));
 			IsDialogOK=true;
 		}
@@ -100,15 +104,20 @@ namespace OpenPmsDental {
 			if(PrefC.HasClinicsEnabled) {
 				listClinicNums.AddRange(comboClinics.ListClinicNumsSelected);
 			}
+			FeeSchedNote feeSchedNoteOld=FeeSchedNoteCur.Copy();
 			FeeSchedNoteCur.DateEntry=PIn.Date(textVDateEntry.Text);
 			FeeSchedNoteCur.ClinicNums=FeeSchedNotes.ClinicNumsToString(listClinicNums);
 			FeeSchedNoteCur.Note=textNote.Text;
 			if(IsNew) {
-				FeeSchedNotes.Insert(FeeSchedNoteCur);
+				if(!InsuranceL.TrySave(() => FeeSchedNotes.Insert(FeeSchedNoteCur))) {
+					return;
+				}
 				FeeSchedNotes.MakeLogEntry(FeeSchedNoteCur,Lans.g(this,"added"));
 			}
 			else {
-				FeeSchedNotes.Update(FeeSchedNoteCur);
+				if(!InsuranceL.TrySave(() => FeeSchedNotes.Update(FeeSchedNoteCur,feeSchedNoteOld),FeeSchedNoteCur,feeSchedNoteOld)) {
+					return;
+				}
 				FeeSchedNotes.MakeLogEntry(FeeSchedNoteCur,Lans.g(this,"edited"));
 			}
 			IsDialogOK=true;
