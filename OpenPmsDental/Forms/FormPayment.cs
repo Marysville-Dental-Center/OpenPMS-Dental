@@ -2348,7 +2348,7 @@ namespace OpenPmsDental {
 				Reinitialize();
 			}
 			_payment.IsSplit=_listPaySplits.Count>1;
-			LogVoidPayment(Payments.InsertVoidPayment(GetPaymentToVoid(),_listPaySplits,receipt,payNote,creditCardSource));
+			LogVoidPayment(InsertVoidPayment(GetPaymentToVoid(),_listPaySplits,receipt,payNote,creditCardSource));
 			if(_doPrintReceipt && receipt!="") {
 				PrintReceipt(receipt,Lan.g(this,creditCardSource==CreditCardSource.EdgeExpressRCM ? "Global Payments V1 receipt printed" : "X-Charge receipt printed"));
 			}
@@ -2364,7 +2364,7 @@ namespace OpenPmsDental {
 			CreditCardSource creditCardSource) {
 			//The amount given back, which may not be the whole payment. The payment's own sign does not count: a refund is stored as a negative amount.
 			bool isOtherAmount=showApprovedAmtNotice && !CompareDouble.IsZero(approvedAmt) && !CompareDouble.IsEqual(Math.Abs(approvedAmt),Math.Abs(_payment.PayAmt));
-			Payment paymentVoid=Payments.InsertVoidPayment(_payment,_listPaySplits,receipt,payNote,creditCardSource,payAmt:isOtherAmount ? approvedAmt : 0);
+			Payment paymentVoid=InsertVoidPayment(_payment,_listPaySplits,receipt,payNote,creditCardSource,payAmt:isOtherAmount ? approvedAmt : 0);
 			if(isOtherAmount) {
 				MessageBox.Show(Lan.g(this,"The amount of the original transaction")+": "+_payment.PayAmt.ToStringNetFx("C")+"\r\n"+Lan.g(this,"does not match "
 					+"the approved amount returned")+": "+approvedAmt.ToStringNetFx("C")+".\r\n"+Lan.g(this,"The amount will be changed to reflect the approved "
@@ -3443,7 +3443,7 @@ namespace OpenPmsDental {
 				+Lan.g(this,"Ref Number")+": "+payConnectResponse.RefNumber;
 			Payment paymentToVoid=_payment.Clone();
 			paymentToVoid.MerchantFee=-_payment.MerchantFee;//the surcharge goes back too, as when a stored payment is voided
-			Payment paymentVoid=Payments.InsertVoidPayment(paymentToVoid,_listPaySplits,receiptStr,payNote,CreditCardSource.PayConnect,payAmt:amountCharged);
+			Payment paymentVoid=InsertVoidPayment(paymentToVoid,_listPaySplits,receiptStr,payNote,CreditCardSource.PayConnect,payAmt:amountCharged);
 			SecurityLogs.MakeLogEntry(EnumPermType.PaymentCreate,paymentVoid.PatNum,
 				RecordReferenceText.Of(RecordKind.Patient,paymentVoid.PatNum)+", "+paymentVoid.PayAmt.ToStringNetFx("c"));
 		}
@@ -3500,7 +3500,7 @@ namespace OpenPmsDental {
 			apiResponse.BuildReceiptString(ccNum,expMonth,expYear,nameOnCard,_payment.ClinicNum);
 			receiptStr=apiResponse.TransactionReceipt;
 			Cursor=Cursors.Default;
-			Payment paymentVoid=Payments.InsertVoidPayment(_payment,_listPaySplits,receiptStr,apiResponse.ToNoteString(),CreditCardSource.PaySimple);
+			Payment paymentVoid=InsertVoidPayment(_payment,_listPaySplits,receiptStr,apiResponse.ToNoteString(),CreditCardSource.PaySimple);
 			SecurityLogs.MakeLogEntry(EnumPermType.PaymentCreate,paymentVoid.PatNum,
 				RecordReferenceText.Of(RecordKind.Patient,paymentVoid.PatNum)+", "+paymentVoid.PayAmt.ToStringNetFx("c"));
 		}
@@ -3668,8 +3668,9 @@ namespace OpenPmsDental {
 			}
 			Cursor=Cursors.WaitCursor;
 			string payNote=Lan.g(this,"Void XWeb payment made from within Open PMS - Dental");
+			XWebResponse xWebResponseVoid;
 			try {
-				XWebs.VoidPayment(_patient.PatNum,payNote,_xWebResponse.XWebResponseNum);
+				xWebResponseVoid=XWebs.VoidPayment(_patient.PatNum,payNote,_xWebResponse.XWebResponseNum);
 			}
 			catch(ODException ex) {
 				Cursor=Cursors.Default;
@@ -3677,6 +3678,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			Cursor=Cursors.Default;
+			CardVoidL.MakeAccountingTransaction(_xWebResponse.PaymentNum,Payments.GetPayment(xWebResponseVoid.PaymentNum));
 			MsgBox.Show(this,"Void successful. A new payment has been created for this void transaction.");
 		}
 		#endregion
@@ -3879,7 +3881,7 @@ namespace OpenPmsDental {
 								textSplitTotal.Text=textAmount.Text;
 							}
 							_payment.IsSplit=_listPaySplits.Count>1;
-							LogVoidPayment(Payments.InsertVoidPayment(GetPaymentToVoid(),_listPaySplits,receipt,resultNote,CreditCardSource.PayConnect,payAmt:amountCharged));
+							LogVoidPayment(InsertVoidPayment(GetPaymentToVoid(),_listPaySplits,receipt,resultNote,CreditCardSource.PayConnect,payAmt:amountCharged));
 							string strErrorMsg=Ledgers.ComputeAgingForPaysplitsAllocatedToDiffPats(_patient.PatNum,_listPaySplits);
 							if(!string.IsNullOrEmpty(strErrorMsg)) {
 								MessageBox.Show(strErrorMsg);
@@ -4044,7 +4046,7 @@ namespace OpenPmsDental {
 						Reinitialize();
 					}
 					_payment.IsSplit=_listPaySplits.Count>1;
-					LogVoidPayment(Payments.InsertVoidPayment(GetPaymentToVoid(),_listPaySplits,formPaySimple.ApiResponseOut.TransactionReceipt,resultNote,CreditCardSource.PaySimple));
+					LogVoidPayment(InsertVoidPayment(GetPaymentToVoid(),_listPaySplits,formPaySimple.ApiResponseOut.TransactionReceipt,resultNote,CreditCardSource.PaySimple));
 					string strErrorMsg=Ledgers.ComputeAgingForPaysplitsAllocatedToDiffPats(_patient.PatNum,_listPaySplits);
 					if(!string.IsNullOrEmpty(strErrorMsg)) {
 						MessageBox.Show(strErrorMsg);

@@ -102,7 +102,7 @@ namespace OpenPmsDental {
 					Reinitialize();
 				}
 				_payment.IsSplit=_listPaySplits.Count>1;
-				Payment paymentVoid=Payments.InsertVoidPayment(GetPaymentToVoid(),_listPaySplits,receipt,note,CreditCardSource.MeetInTheCloudTerminal);
+				Payment paymentVoid=InsertVoidPayment(GetPaymentToVoid(),_listPaySplits,receipt,note,CreditCardSource.MeetInTheCloudTerminal);
 				SecurityLogs.MakeLogEntry(EnumPermType.PaymentCreate,paymentVoid.PatNum,RecordReferenceText.Of(RecordKind.Patient,paymentVoid.PatNum)+", "
 					+paymentVoid.PayAmt.ToStringNetFx("c")+", "+GlobalPaymentsV2.DisplayName+" "+Lan.g(this,"void"));
 				if(config.PrintReceipt && receipt!="") {
@@ -207,7 +207,7 @@ namespace OpenPmsDental {
 				return true;
 			}
 			string receipt=GlobalPaymentsV2.BuildReceipt(result,CreditCardUtils.AddClinicToReceipt(_payment.ClinicNum),_patient.GetNameFLnoPref(),DateTime.Now);
-			Payment paymentVoid=Payments.InsertVoidPayment(_payment,_listPaySplits,receipt,GlobalPaymentsV2.BuildPayNote(result),
+			Payment paymentVoid=InsertVoidPayment(_payment,_listPaySplits,receipt,GlobalPaymentsV2.BuildPayNote(result),
 				CreditCardSource.MeetInTheCloudTerminal);
 			SecurityLogs.MakeLogEntry(EnumPermType.PaymentCreate,paymentVoid.PatNum,RecordReferenceText.Of(RecordKind.Patient,paymentVoid.PatNum)+", "
 				+paymentVoid.PayAmt.ToStringNetFx("c"));

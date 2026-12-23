@@ -597,7 +597,7 @@ namespace OpenPmsDentalBusiness.WebTypes.Shared.XWeb {
 			protected override void PostProcessOutput(XWebResponse response) {
 				//Verify result and set response.PayNote.
 				base.PostProcessOutput(response);
-				response.Alias=_cc.XChargeToken;
+				response.Alias="";//the token of a card that is gone (owner, 2026-12-23: "Yes, remove"); older rows: fork step 2026122310
 				response.PayNote="Deleted CreditCard: "+_cc.CreditCardNum.ToString();//not the card itself: it holds the token
 				CreditCards.DeleteAndRefresh(_cc,_logSource);
 			}

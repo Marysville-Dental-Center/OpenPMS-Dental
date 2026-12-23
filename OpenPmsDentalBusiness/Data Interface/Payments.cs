@@ -1038,6 +1038,56 @@ namespace OpenPmsDentalBusiness{
 			JournalEntries.Update(jeCredit);
 		}
 
+		///<summary>The void of a card payment that has a transaction in the program's own accounting gets the opposite one (owner, 2026-12-23: "Yes, make it"): the same accounts, the amount voided, the
+		///day of the void, attached to the void payment as AlterLinkedEntries attaches one to a payment. The payment's own transaction stays as it is. Returns why none could be made, for staff to
+		///enter it by hand, or "" when it was made or none is needed. Call it once the void payment is stored; it never refuses the void.</summary>
+		public static string InsertEntriesForVoid(long payNumVoided,Payment paymentVoid) {
+			Meth.NoCheckMiddleTierRole();
+			//PayNum 0 is every transaction that isn't a payment's
+			if(payNumVoided==0 || paymentVoid==null || paymentVoid.PayNum==0 || payNumVoided==paymentVoid.PayNum || CompareDouble.IsZero(paymentVoid.PayAmt)) {
+				return "";
+			}
+			Transaction transaction=Transactions.GetAttachedToPayment(payNumVoided);
+			if(transaction==null) {
+				return "";//the payment was never linked
+			}
+			if(Transactions.IsDateLocked(paymentVoid.PayDate)) {
+				return Lans.g("Security","Locked by Administrator.");
+			}
+			double amtVoid=Math.Abs(paymentVoid.PayAmt);
+			double amtPayment=Math.Abs(GetPayment(payNumVoided)?.PayAmt??0);
+			List<JournalEntry> listJournalEntries=JournalEntries.GetForTrans(transaction.TransactionNum);
+			JournalEntry journalEntryDebit=listJournalEntries.Find(x => CompareDouble.IsEqual(x.DebitAmt,amtPayment) && CompareDouble.IsZero(x.CreditAmt));
+			JournalEntry journalEntryCredit=listJournalEntries.Find(x => CompareDouble.IsEqual(x.CreditAmt,amtPayment) && CompareDouble.IsZero(x.DebitAmt));
+			if(listJournalEntries.Count!=2 || journalEntryDebit==null || journalEntryCredit==null || CompareDouble.IsGreaterThan(amtVoid,amtPayment)) {
+				return Lans.g("Payments","The payment's accounting transaction no longer has two entries of the payment's amount.");
+			}
+			if(listJournalEntries.Exists(x => Accounts.GetAccount(x.AccountNum)?.Inactive??true)) {
+				return Lans.g("Payments","An account of the payment's accounting transaction is inactive or no longer exists.");
+			}
+			Transaction transactionVoid=new Transaction();
+			transactionVoid.PayNum=paymentVoid.PayNum;
+			transactionVoid.UserNum=Security.CurUser.UserNum;
+			Transactions.Insert(transactionVoid);//sets entry date
+			for(int i=0;i<listJournalEntries.Count;i++) {
+				JournalEntry journalEntry=new JournalEntry();
+				journalEntry.TransactionNum=transactionVoid.TransactionNum;
+				journalEntry.AccountNum=listJournalEntries[i].AccountNum;
+				journalEntry.CheckNumber=Lans.g("Payments","DEP");
+				journalEntry.DateDisplayed=paymentVoid.PayDate.Date;
+				if(listJournalEntries[i]==journalEntryDebit) {
+					journalEntry.CreditAmt=amtVoid;
+				}
+				else {
+					journalEntry.DebitAmt=amtVoid;
+				}
+				journalEntry.Memo=Lans.g("Payments","Void -")+" "+listJournalEntries[i].Memo;
+				journalEntry.Splits=Accounts.GetDescript(listJournalEntries[1-i].AccountNum);
+				JournalEntries.Insert(journalEntry);
+			}
+			return "";
+		}
+
 		private static PaySplit CreateSinglePaySplitForWeb(Payment odbPayment,Patient odbPatient,double paymentAmount) {
 			PaySplit paySplit=new PaySplit();
 			paySplit.PatNum=odbPatient.PatNum;

@@ -117,6 +117,13 @@ namespace OpenPmsDental {
 				+"Accounting."));
 		}
 
+		///<summary>Every void this window makes of a stored payment: the void payment and, where the payment has an accounting transaction, the opposite one.</summary>
+		private static Payment InsertVoidPayment(Payment payment,List<PaySplit> listPaySplits,string receipt,string payNote,CreditCardSource creditCardSource,double payAmt=0) {
+			Payment paymentVoid=Payments.InsertVoidPayment(payment,listPaySplits,receipt,payNote,creditCardSource,payAmt:payAmt);
+			CardVoidL.MakeAccountingTransaction(payment.PayNum,paymentVoid);
+			return paymentVoid;
+		}
+
 		///<summary>The new payment is a void: its date is the day of the void (owner, 2026-12-23), whatever was typed.</summary>
 		private void SetDateToday() {
 			textDate.Text=DateTime.Today.ToShortDateString();

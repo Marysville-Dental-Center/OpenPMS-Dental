@@ -269,14 +269,17 @@ namespace OpenPmsDental {
 					+Lan.g(this,"Transaction ID:")+" "+_tableTrans.Rows[gridMain.SelectedIndices[0]]["TransactionID"].ToString()+"\r\n"
 					+Lan.g(this,"Card Number:")+" "+_tableTrans.Rows[gridMain.SelectedIndices[0]]["MaskedAcctNum"].ToString()+"\r\n"
 					+Lan.g(this,"Processed:")+" "+DateTime.Now.ToShortDateString()+" "+DateTime.Now.ToShortTimeString();
+				XWebResponse xWebResponseVoid;
 				try {
-					XWebs.VoidPayment(patNum,payNote,responseNum); 
+					xWebResponseVoid=XWebs.VoidPayment(patNum,payNote,responseNum); 
 				}
 				catch(ODException ex) {
 					Cursor=Cursors.Default;
 					MessageBox.Show(ex.Message);
 					return;
 				}
+				Cursor=Cursors.Default;
+				CardVoidL.MakeAccountingTransaction(PIn.Long(_tableTrans.Rows[gridMain.SelectedIndices[0]]["PaymentNum"].ToString()),Payments.GetPayment(xWebResponseVoid.PaymentNum));
 			}
 			else {
 				Payment payment=Payments.GetPayment(PIn.Long(_tableTrans.Rows[gridMain.SelectedIndices[0]]["PaymentNum"].ToString()));
