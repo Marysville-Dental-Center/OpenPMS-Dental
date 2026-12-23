@@ -886,7 +886,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			#endif
 			#endregion Construct Outgoing Message
 			string errorMsg="";
-			string result=PassToIca(strb.ToString(),clearinghouseClin,network,isAutomatic,out errorMsg);
+			string result=PassToIca(strb.ToString(),clearinghouseClin,network,isAutomatic,out errorMsg,out bool isUnconfirmed);
 			//Attach an ack to the etrans
 			Etrans etransAck=new Etrans();
 			string embeddedMsg="";//Will be set later on and checked to see if a second claim needs to be created
@@ -902,6 +902,10 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				etransAck.Etype=EtransType.AckError;
 				etransAck.Note=errorMsg;
 				etrans.Note="failed";
+				if(isUnconfirmed) {//LEGACY-SEND: the claim is not marked sent, and a person is asked before it goes again (UnconfirmedSends).
+					etrans.Note=UnconfirmedSends.GetNote("Look with the carrier or the network before sending again.");
+					errorMsg=GetUnconfirmedMessage(errorMsg);
+				}
 			}
 			else{
 				fieldInputter=new CCDFieldInputter(result);
@@ -1566,6 +1570,27 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		///The errorMsg will provide translated error details if an error occurred, otherwise errorMsg will be blank to indicate success.
 		///Set network to null for ITRANS.  Set the network to Alberta Blue Cross (ABC), Telus A, or Telus B for ClaimStream.</summary>
 		public static string PassToIca(string msgText,Clearinghouse clearinghouseClin,CanadianNetwork network,bool isAutomatic,out string errorMsg) {
+			return PassToIca(msgText,clearinghouseClin,network,isAutomatic,out errorMsg,out bool _);
+		}
+
+		///<summary>How long PassToIca waits for the answer: 120 seconds. Responses can take up to 95 seconds and we need some extra time to be sure.</summary>
+		internal static TimeSpan TimeSpanWaitForAnswer=TimeSpan.FromSeconds(120);
+
+		///<summary>LEGACY-SEND: what staff read when a claim's answer is missing or cannot be read.</summary>
+		private static string GetUnconfirmedMessage(string error) {
+			return Lans.g("Canadian","It is not known whether this claim was sent.")+"\r\n"+error+"\r\n\r\n"
+				+Lans.g("Canadian","Do not send it again yet. First ask the carrier or the network, or look with Outstanding in Send Claims.")+"\r\n"
+				+Lans.g("Canadian","If they have it: open the claim and set Claim Status to Sent.")+"\r\n"
+				+Lans.g("Canadian","If they do not: send it again.");
+		}
+
+		///<summary>PassToIca. LEGACY-SEND: isUnconfirmed when there is an error and the message may have been sent all the same: no answer came in time, or
+		///one that could not be read. The service renames a file only once it has processed it, so a file still there may be in its hands; it is removed,
+		///so that it is not sent later, when the claim may have been sent again.</summary>
+		public static string PassToIca(string msgText,Clearinghouse clearinghouseClin,CanadianNetwork network,bool isAutomatic,out string errorMsg,
+			out bool isUnconfirmed)
+		{
+			isUnconfirmed=false;
 			errorMsg="";
 			if(clearinghouseClin==null){
 				errorMsg=Lans.g("Canadian","A CDAnet compatible clearinghouse could not be found.");
@@ -1631,13 +1656,13 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					return "";//Return empty response, since we never received one.
 				}
 			}
+			string inputFile=ODFileUtils.CombinePaths(saveFolder,"input."+fileNum.ToString().PadLeft(3,'0'));
 			try {
 				//create the input file with data:
 				string tempInputFile=ODFileUtils.CombinePaths(saveFolder,"tempinput."+fileNum.ToString().PadLeft(3,'0'));
 				//First, write to a temp file so that the clearinghouse software does not try to send the file while it is still being written.
 				File.WriteAllText(tempInputFile,msgText,Encoding.GetEncoding(850));
 				//Now that the file is completely written, rename it to the input format that the clearinghouse will recognize and process.
-				string inputFile=ODFileUtils.CombinePaths(saveFolder,"input."+fileNum.ToString().PadLeft(3,'0'));
 				File.Move(tempInputFile,inputFile);//The input file should not exist, because the clearinghouse software should process input files promptly, unless the clearinghouse service is off for 1000 transactions in a row. We want an exception to be thrown if this file already exists.
 			}
 			catch(Exception ex) {
@@ -1645,7 +1670,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				return "";//Return empty response, since we never received one.
 			}
 			DateTime start=DateTime.Now;
-			while(DateTime.Now<start.AddSeconds(120)){//We wait for up to 120 seconds. Responses can take up to 95 seconds and we need some extra time to be sure.
+			while(DateTime.Now<start.Add(TimeSpanWaitForAnswer)){//We wait for up to 120 seconds. Responses can take up to 95 seconds and we need some extra time to be sure.
 				if(File.Exists(outputFile)){
 					break;
 				}
@@ -1670,6 +1695,15 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				else {//Other clearinghouses, if we ever support them.
 					errorMsg=Lans.g("Canadian","No response from clearinghouse service. Ensure that the clearinghouse service is started and the export folder has the necessary permissions.");
 				}
+				isUnconfirmed=true;
+				if(File.Exists(inputFile)) {
+					if(ClaimExportFolder.TryDelete(inputFile)) {
+						errorMsg+="\r\n"+Lans.g("Canadian","The service had not finished with the message, which is usual when it is not running. The message was removed, so it is not sent later.");
+					}
+					else {
+						errorMsg+="\r\n"+Lans.g("Canadian","This file could not be removed. Delete it, so it is not sent later:")+" "+inputFile;
+					}
+				}
 				return "";//Return empty response, since we never received one.
 			}
 			byte[] resultBytes=null;
@@ -1678,6 +1712,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			}
 			catch(Exception ex) {
 				errorMsg=Lans.g("Canadian","Failed to read response from file.")+"  "+ex.Message;
+				isUnconfirmed=true;
 				return "";//Return empty response, since we never received one.
 			}
 			string result=Encoding.GetEncoding(850).GetString(resultBytes);
@@ -1710,6 +1745,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				if(responses.Length >= 2) {
 					errorCode=responses[1];
 				}
+				isUnconfirmed=IsAnswerLost(errorCode);
 				errorMsg=Lans.g("Canadian","Error")+" "+errorCode+"\r\n\r\n"+Lans.g("Canadian","Raw Response")+":\r\n"+resultPrefix+result+"\r\n\r\n";
 				if(isItrans) {
 					if(errorCode=="1013") {
@@ -1761,9 +1797,17 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				}
 				catch(Exception ex) {
 					errorMsg+=Lans.g("Canadian","Response is not formatted according to message standards.")+"\r\n"+ex.Message;
+					isUnconfirmed=true;
 				}
 			}
 			return result;
+		}
+
+		///<summary>LEGACY-SEND: whether the service's code says that it lost the answer (a time out, a connection dropped, an answer it could not read, a
+		///server error), or says nothing: the carrier may have the message then. Its other codes come before the message leaves, or are a refusal.</summary>
+		public static bool IsAnswerLost(string errorCode) {
+			return !int.TryParse(errorCode,NumberStyles.None,CultureInfo.InvariantCulture,out int code)
+				|| code.In(0,1001,1042,1043,1045,7098,7099,7408,7500,7502,7504);
 		}
 
 		///<summary>Examines the errorCode passed in and returns a short not translated error message string and sets the errorDescription.

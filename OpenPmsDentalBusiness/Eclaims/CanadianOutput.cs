@@ -698,6 +698,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			etransAck.CarrierNum=etrans.CarrierNum;
 			etransAck.DateTimeTrans=DateTime.Now;
 			etransAck.UserNum=Security.CurUser.UserNum;
+			bool isAnswerRead=true;
 			if(errorMsg!="") {
 				etransAck.AckCode="R";//To allow the user to try and reverse the claim again.
 				etransAck.Etype=EtransType.AckError;
@@ -717,6 +718,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					etransAck.AckCode="R";//To allow the user to try and reverse the claim again.
 					etransAck.Etype=EtransType.AckError;
 					etrans.Note="Could not parse response from ITRANS.";
+					isAnswerRead=false;
 				}
 			}
 			Etranss.Insert(etransAck);
@@ -730,10 +732,23 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			if(!isAutomatic && printCCD != null) {
 				printCCD(etrans,result,true);//Physically print the form.
 			}
-			if(etrans.AckCode=="R") {
-				throw new ApplicationException(Lans.g("CanadianOutput","Reversal was rejected by clearinghouse. The claim must be reversed manually."));
+			string reversalProblem=GetReversalProblem(etransAck.AckCode,isAnswerRead);
+			if(reversalProblem!="") {
+				throw new ApplicationException(reversalProblem);
 			}
 			return etransAck.EtransNum;
+		}
+
+		///<summary>LEGACY-SEND: what staff are told when a reversal was not accepted; "" when it was. ackCode is the answer's. The request's was tested, which
+		///is always empty, so nobody was told of a rejected reversal.</summary>
+		public static string GetReversalProblem(string ackCode,bool isAnswerRead) {
+			if(!isAnswerRead) {
+				return Lans.g("CanadianOutput","The answer to the reversal could not be read, so it is not known whether the claim was reversed. Ask the carrier.");
+			}
+			if(ackCode=="R") {
+				return Lans.g("CanadianOutput","Reversal was rejected by clearinghouse. The claim must be reversed manually.");
+			}
+			return "";
 		}
 
 		///<summary>Can throw exceptions. Returns a list of file info for each attachmentBase64 in descending order by size.</summary>
