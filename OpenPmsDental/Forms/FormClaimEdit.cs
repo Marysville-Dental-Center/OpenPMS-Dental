@@ -104,6 +104,7 @@ namespace OpenPmsDental{
 			_family=family;
 			_claim=claim;
 			_claimOld=claim.Copy();
+			_claimSeen=new ClaimSeen(claim);
 			_isForOrthoAutoPay=isForOrthoAutoPay;
 			//setting to empty list to prevent a UE claiming this was used while null
 			_listClaimProcsForClaim=new List<ClaimProc>();
@@ -2301,7 +2302,9 @@ namespace OpenPmsDental{
 			bool isServed=IsClaimsAreaServedNow();
 			Claim claimSplit;
 			if(isServed) {//CLAIMS-MOVE-7: splitClaim
+				_claimSeen.BeforeOwnWrite(Claims.GetClaim(_claim.ClaimNum));
 				claimSplit=ClaimsEditRouted.SplitClaim(_claim,listClaimProcsToSplit,out string errorText);
+				_claimSeen.AfterOwnWrite(Claims.GetClaim(_claim.ClaimNum));
 				if(claimSplit==null) {
 					MessageBox.Show(this,errorText);
 					return;
@@ -3114,6 +3117,7 @@ namespace OpenPmsDental{
 				CloseIfBesideProgram();//FB-2d-1 part C: DialogResult alone closes only a blocking window
 				return;
 			}
+			_claimSeen=new ClaimSeen(_claim);
 			_listClaimProcs=ClaimProcs.Refresh(_patient.PatNum);
 			FillForm();
 			//no need to FillCanadian.  Nothing has changed.
@@ -3474,6 +3478,7 @@ namespace OpenPmsDental{
 			formEtransEdit.EtransCur=listETrans[0];
 			formEtransEdit.ShowDialog();
 			_claim=Claims.GetClaim(_claim.ClaimNum);
+			_claimSeen=new ClaimSeen(_claim);
 			_listClaimProcs=ClaimProcs.Refresh(_patient.PatNum);
 			FillForm();
 		}

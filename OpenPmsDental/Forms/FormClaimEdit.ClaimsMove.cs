@@ -33,6 +33,9 @@ namespace OpenPmsDental {
 		private bool _isClaimSaveRefused;
 		///<summary>CLAIMS-MOVE-7: true during OK's save, which tells saveClaimEdit IsNew for a new claim (the API logs "New claim created").</summary>
 		private bool _isOkSave;
+		///<summary>CLAIM-SEEN: what the window knows of the claim's row, so that its save undoes nothing the API's own work wrote meanwhile. Made again
+		///whenever the claim is read again and the form filled from it.</summary>
+		private ClaimSeen _claimSeen;
 
 		///<summary>CLAIMS-MOVE-7: whether the claims area is served now (ApiClaims.IsClaimsAreaServed).</summary>
 		private static bool IsClaimsAreaServedNow() {
@@ -63,7 +66,10 @@ namespace OpenPmsDental {
 
 		///<summary>CLAIMS-MOVE-13: the entry through receiveClaimPayment, its questions asked; a refusal shown in the API's words.</summary>
 		private bool ReceivePaymentRouted(ClaimPaymentEntry claimPaymentEntry) {
-			if(!ClaimsPaymentRouted.ReceiveClaimPayment(_claim.ClaimNum,claimPaymentEntry,ClaimsApiQuestionL.Ask,out string errorText)) {
+			_claimSeen.BeforeOwnWrite(Claims.GetClaim(_claim.ClaimNum));
+			bool isReceived=ClaimsPaymentRouted.ReceiveClaimPayment(_claim.ClaimNum,claimPaymentEntry,ClaimsApiQuestionL.Ask,out string errorText);
+			_claimSeen.AfterOwnWrite(Claims.GetClaim(_claim.ClaimNum));
+			if(!isReceived) {
 				if(errorText!="") {
 					MessageBox.Show(this,errorText);
 				}
@@ -87,7 +93,8 @@ namespace OpenPmsDental {
 				dictClaimProcs[claimProc.ClaimProcNum].ClinicNum=_claim.ClinicNum;//ClaimProcs.UpdateClinicNumForClaim
 			}
 			if(!ClaimsEditRouted.SaveClaim(_claim,_listClaimValCodeLogs,_claimCondCodeLog,dictClaimProcs.Values.ToList(),_dictImageTypesPending,
-				ClaimsApiQuestionL.Ask,out string errorText,out _eTagSaved,isNew:IsNew && _isOkSave))
+				ClaimsApiQuestionL.Ask,out string errorText,out _eTagSaved,isNew:IsNew && _isOkSave,
+				claimSeen:_claimSeen))
 			{
 				if(errorText!="") {
 					MessageBox.Show(this,errorText);
@@ -114,7 +121,7 @@ namespace OpenPmsDental {
 		private bool SaveClaimRouted(Claim claim,bool isRecalculate=false,string? context=null) {
 			bool isThisClaim=claim.ClaimNum==_claim.ClaimNum;
 			if(!ClaimsEditRouted.SaveClaim(claim,null,null,null,isThisClaim ? _dictImageTypesPending : null,ClaimsApiQuestionL.Ask,out string errorText,
-				isRecalculate:isRecalculate,context:context))
+				out _,isRecalculate:isRecalculate,context:context,claimSeen:isThisClaim ? _claimSeen : null))
 			{
 				if(errorText!="") {
 					MessageBox.Show(this,errorText);

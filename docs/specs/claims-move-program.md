@@ -138,6 +138,21 @@ without an operation, and the operation the specification gave it (section 8). W
 | Edit Claim's Print (`SetClaimSentOrPrinted`), Claim Print's two prints | **markClaimsPrinted**; built (CLAIMS-MOVE-5, in `Etranss.SetClaimSentOrPrinted`) |
 | ClaimConnect (DentalXChange) attachment windows (`FormClaimAttachment`, `FormClaimAttachPasteDXC`, `FormClaimAttachSnipDXC`, `FormImagePickerDXC`, `FormClaimAttachHistory`), `ClaimConnect.ValidateClaim` | not reached: ClaimConnect is not offered with the switch true (section 5) |
 
+#### The claim changed meanwhile (CLAIM-SEEN, 2026-12-22)
+
+Edit Claim saves the whole row. The edit lock keeps a second person out of the claim, but not the API's own work (the sending job, an ERA, a report), which can write the claim while its window is
+open; until now OK read the ETag just before the save and so wrote the window's old values over it. `ClaimSeen` knows, for each column, the values the window showed or its own payments, sends and
+splits made. At a save it reads the ETag, then the row, and compares:
+
+| The column in the database | In the window | The save |
+|---|---|---|
+| a value the window knows | any | as before: the window's value |
+| another value | as shown | keeps the database's value |
+| another value | changed too, to something else | refused, naming the column; nothing written |
+
+Attachments, value codes and condition codes are written whole, as before. With Legacy Open Dental claims on, the program writes the row itself as before, until the claims area is the API's
+([legacy-claims-sending.md](legacy-claims-sending.md)).
+
 ### 4.4 Sending
 
 | Writer | Operation |

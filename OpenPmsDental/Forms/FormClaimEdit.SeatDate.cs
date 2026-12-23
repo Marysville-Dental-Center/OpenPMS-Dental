@@ -297,6 +297,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			_claim=claim;
+			_claimSeen=new ClaimSeen(claim);
 			//the status stored now (a release changed it): kept until the hold read after it locks or unlocks the list again
 			_claimStatusSeatStored=ClaimsSeatDate.GetStatusStored(claim.ClaimStatus,null);
 			if(_claimStatusSeatLocked!=null) {

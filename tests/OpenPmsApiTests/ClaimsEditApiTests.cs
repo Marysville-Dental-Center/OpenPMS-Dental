@@ -122,6 +122,92 @@ namespace OpenPmsApi.Tests {
 			Assert.IsTrue((bool)Fake.Calls.Last().BodyJson!["IsNew"]!,"OK on a new claim: the API logs New claim created (G14).");
 		}
 
+		private bool SaveSeen(B.Claim claim,B.ClaimSeen claimSeen,out string errorText) {
+			return B.ClaimsEditRouted.SaveClaim(claim,null,null,null,null,Ask,out errorText,out _,claimSeen:claimSeen);
+		}
+
+		[TestMethod]
+		public void SaveClaim_ChangedMeanwhileByOtherWork_NotTouchedInTheWindow_IsKept_AtTheNextSaveToo() {
+			B.Claim claim=MakeClaim();
+			B.ClaimSeen claimSeen=new B.ClaimSeen(claim);
+			_dictClaimsDb[81]=claim.Copy();
+			_dictClaimsDb[81].ClaimStatus="S";//the sending job, while the window was open
+			_dictClaimsDb[81].DateSent=new DateTime(2026,12,22);
+			_dictClaimsDb[81].OrigRefNum="PAYER-0001";//a report
+			claim.ClaimNote="Typed in the window";
+			Fake.AnswerJson("getClaim",new Claim { ClaimNum=81 },"\"6\"");
+			Fake.AnswerJson("saveClaimEdit",new Claim { ClaimNum=81 });
+			Assert.IsTrue(SaveSeen(claim,claimSeen,out string errorText),errorText);
+			JsonObject body=Fake.Calls.Last().BodyJson!.AsObject();
+			Assert.AreEqual("\"6\"",Fake.Calls.Last().IfMatch);
+			Assert.AreEqual("S",(string)body["Claim"]!["ClaimStatus"]!);
+			Assert.AreEqual("2026-12-22",(string)body["Claim"]!["DateSent"]!);
+			Assert.AreEqual("PAYER-0001",(string)body["OrigRefNum"]!);
+			Assert.AreEqual("Typed in the window",(string)body["Claim"]!["ClaimNote"]!);
+			Assert.AreEqual("S",claim.ClaimStatus,"What follows the save in the window goes by the status stored.");
+			//The window's boxes still show W and no date: its next save must not write them either.
+			claim.ClaimStatus="W";
+			claim.DateSent=DateTime.MinValue;
+			claim.OrigRefNum="";
+			_dictClaimsDb[81].ClaimNote="Typed in the window";
+			Assert.IsTrue(SaveSeen(claim,claimSeen,out errorText),errorText);
+			body=Fake.Calls.Last().BodyJson!.AsObject();
+			Assert.AreEqual("S",(string)body["Claim"]!["ClaimStatus"]!);
+			Assert.AreEqual("PAYER-0001",(string)body["OrigRefNum"]!);
+		}
+
+		[TestMethod]
+		public void SaveClaim_ChangedMeanwhileAndInTheWindow_RefusedByName_NothingSent_TheWindowsClaimAsItWas() {
+			B.Claim claim=MakeClaim();
+			B.ClaimSeen claimSeen=new B.ClaimSeen(claim);
+			_dictClaimsDb[81]=claim.Copy();
+			_dictClaimsDb[81].ClaimStatus="R";
+			_dictClaimsDb[81].DateReceived=new DateTime(2026,12,22);
+			claim.ClaimStatus="S";
+			Fake.AnswerJson("getClaim",new Claim { ClaimNum=81 },"\"6\"");
+			Assert.IsFalse(SaveSeen(claim,claimSeen,out string errorText));
+			StringAssert.Contains(errorText,"Claim Status");
+			Assert.IsFalse(errorText.Contains("Date Received"),"Not changed in the window: no reason to refuse.");
+			Assert.IsFalse(Fake.Calls.Any(x => x.OperationId=="saveClaimEdit"));
+			Assert.AreEqual("S",claim.ClaimStatus);
+			Assert.AreEqual(DateTime.MinValue,claim.DateReceived,"A refused save changes nothing in the window.");
+			claim.ClaimStatus="R";//the same as stored now: nothing to refuse
+			Fake.AnswerJson("saveClaimEdit",new Claim { ClaimNum=81 });
+			Assert.IsTrue(SaveSeen(claim,claimSeen,out errorText),errorText);
+		}
+
+		[TestMethod]
+		public void SaveClaim_ChangedByTheWindowsOwnPayment_TheWindowDecides_WhatChangedBeforeThePaymentIsStillKept() {
+			B.Claim claim=MakeClaim();
+			B.ClaimSeen claimSeen=new B.ClaimSeen(claim);
+			B.Claim claimDb=claim.Copy();
+			_dictClaimsDb[81]=claimDb;
+			claimDb.OrigRefNum="PAYER-0001";//other work, before the payment
+			claimSeen.BeforeOwnWrite(claimDb.Copy());
+			claimDb.ClaimStatus="R";//the payment
+			claimDb.DateReceived=new DateTime(2026,12,22);
+			claimSeen.AfterOwnWrite(claimDb.Copy());
+			claim.ClaimStatus="S";
+			claim.DateReceived=new DateTime(2026,12,21);
+			Fake.AnswerJson("getClaim",new Claim { ClaimNum=81 },"\"6\"");
+			Fake.AnswerJson("saveClaimEdit",new Claim { ClaimNum=81 });
+			Assert.IsTrue(SaveSeen(claim,claimSeen,out string errorText),errorText);
+			JsonObject body=Fake.Calls.Last().BodyJson!.AsObject();
+			Assert.AreEqual("S",(string)body["Claim"]!["ClaimStatus"]!);
+			Assert.AreEqual("2026-12-21",(string)body["Claim"]!["DateReceived"]!);
+			Assert.AreEqual("PAYER-0001",(string)body["OrigRefNum"]!);
+		}
+
+		[TestMethod]
+		public void ClaimSeen_EveryColumnItKeepsIsAFieldOfTheClaim() {
+			B.Claim claim=MakeClaim();
+			foreach(string column in B.ClaimsEditRouted.MakeClaimUpdateJson(claim).Select(x => x.Key)
+				.Concat(new[] { "CorrectionType","ClaimIdentifier","OrigRefNum","AttachedImages","AttachedModels" }))
+			{
+				Assert.IsNotNull(typeof(B.Claim).GetField(column),column);
+			}
+		}
+
 		[TestMethod]
 		public void SaveClaim_TheColumnsClaimUpdateDoesNotCarry_BesideIt_RecalculateOnlyWhenAsked() {
 			B.Claim claim=MakeClaim();

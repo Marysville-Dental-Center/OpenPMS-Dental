@@ -191,17 +191,35 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>SaveClaim, with the claim's ETag the save answered in eTagSaved ("" when nothing was saved): SEAT-DATE-2, Edit Claim's seat buttons
-		///make their call with it (docs/specs/seat-date-claims.md, section 9).</summary>
+		///make their call with it (docs/specs/seat-date-claims.md, section 9). claimSeen (CLAIM-SEEN): what the window knows of the row, so that a column
+		///other work changed meanwhile is kept (in claim too), or the save refused when the window changed it as well.</summary>
 		public static bool SaveClaim(Claim claim,List<ClaimValCodeLog>? listClaimValCodeLogs,ClaimCondCodeLog? claimCondCodeLog,List<ClaimProc>? listClaimProcs,
 			IReadOnlyDictionary<string,ImageType>? dictImageTypes,Func<ApiQuestion,string?> funcAsk,out string errorText,out string eTagSaved,bool isNew=false,
-			bool isRecalculate=false,string? context=null)
+			bool isRecalculate=false,string? context=null,ClaimSeen? claimSeen=null)
 		{
 			errorText="";
 			eTagSaved="";
 			Api.Claim? claimApi;
+			Claim claimShown=claim.Copy();
 			try {
+				string? eTagRead=null;
+				if(claimSeen!=null) {
+					eTagRead=ApiClaims.GetClaimETag(claim.ClaimNum);//first: a change after the row is read below is then refused by the API
+					Claim? claimNow=ClaimsAreaRouted.ReadClaim(claim.ClaimNum);
+					if(claimNow!=null) {//gone: the API says so
+						List<string> listBoth=claimSeen.Merge(claim,claimNow);
+						if(listBoth.Count>0) {
+							ApiLog.Write("CLAIM-SEEN: claim "+claim.ClaimNum.ToString(CultureInfo.InvariantCulture)+" not saved: changed meanwhile and in the window: "
+								+string.Join(", ",listBoth));
+							errorText=Lans.g("FormClaimEdit","Nothing was saved. While this window was open, the program changed this too:")+" "
+								+string.Join(", ",listBoth)+".\r\n"+Lans.g("FormClaimEdit","Close the window without saving and open the claim again to see the change.");
+							return false;
+						}
+						claimSeen.BeforeOwnWrite(claimNow);
+					}
+				}
 				ApiResponse<Api.Claim>? apiResponse=ApiClaims.SaveClaimEditAnswered(claim.ClaimNum,MakeClaimEditSaveJson(claim,listClaimValCodeLogs,
-					claimCondCodeLog,listClaimProcs,dictImageTypes,isNew,isRecalculate),funcAsk,context);
+					claimCondCodeLog,listClaimProcs,dictImageTypes,isNew,isRecalculate),funcAsk,context,eTagRead);
 				claimApi=apiResponse==null ? null : (apiResponse.Value ?? new Api.Claim());
 				eTagSaved=apiResponse?.ETag??"";
 			}
@@ -212,6 +230,10 @@ namespace OpenPmsDentalBusiness {
 			}
 			if(claimApi==null) {
 				return false;//A question cancelled: nothing saved.
+			}
+			if(claimSeen!=null) {
+				claimSeen.Saved(claimShown,claim);
+				claimSeen.AfterOwnWrite(ClaimsAreaRouted.ReadClaim(claim.ClaimNum));
 			}
 			foreach(ClaimAttach claimAttach in claim.Attachments??new List<ClaimAttach>()) {
 				claimAttach.ClaimNum=claim.ClaimNum;

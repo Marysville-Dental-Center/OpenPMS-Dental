@@ -14,7 +14,7 @@ namespace OpenPmsDentalBusiness.Api {
 	public static partial class ApiClaims {
 		#region Edit Claim
 		///<summary>The claim's ETag, read now (getClaim).</summary>
-		private static string GetClaimETag(long claimNum) {
+		internal static string GetClaimETag(long claimNum) {
 			return Send<Claim>(new ApiCall(ApiOperations.GetClaim) { PathValues=PathClaim(claimNum) }).ETag;
 		}
 
@@ -29,9 +29,12 @@ namespace OpenPmsDentalBusiness.Api {
 		}
 
 		///<summary>SaveClaimEdit with the whole answer, its ETag among it (SEAT-DATE-2: Edit Claim's seat buttons make their call with the ETag the
-		///save answered, section 9). Null when staff cancelled a question. Throws ApiException.</summary>
-		public static ApiResponse<Claim>? SaveClaimEditAnswered(long claimNum,JsonObject jsonObjectSave,Func<ApiQuestion,string?> funcAsk,string? context=null) {
-			string eTag=GetClaimETag(claimNum);
+		///save answered, section 9). Null when staff cancelled a question. Throws ApiException.
+		///eTagRead: the ETag of the row the caller compared its own with (CLAIM-SEEN); null reads it now.</summary>
+		public static ApiResponse<Claim>? SaveClaimEditAnswered(long claimNum,JsonObject jsonObjectSave,Func<ApiQuestion,string?> funcAsk,string? context=null,
+			string? eTagRead=null)
+		{
+			string eTag=eTagRead??GetClaimETag(claimNum);
 			return SendAnswering(dictAnswers => {
 				JsonObject jsonObjectBody=(JsonObject)jsonObjectSave.DeepClone();
 				if(dictAnswers!=null) {
