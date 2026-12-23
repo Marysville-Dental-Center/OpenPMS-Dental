@@ -1,6 +1,6 @@
 # Patients and family onto the OpenPMS API (M-C): inventory and design
 
-Status (2026-12-22): inventory and design from the code, nothing built. The bugs of section 9 are being fixed in the program (owner, 2026-12-22: "fix all bugs as you find them"), and the API builds the fixed behaviour. The questions of section 10 are answered (owner, 2026-12-22): as recommended.
+Status (2026-12-22): **the program's side is built and switched off** ([port note MA-ROUTE-PAT](../port-notes/MA-ROUTE-PAT.md): what is routed, what is not and why, the gaps), against specification `b6429d1`, which serves section 5 but for the three imports and the maintenance check. The bugs of section 9 are being fixed in the program (owner, 2026-12-22: "fix all bugs as you find them"), and the API builds the fixed behaviour. The questions of section 10 are answered (owner, 2026-12-22): as recommended.
 
 Read against the program at `bb3c95a45`, the specification's `tools/catalog` and the service's `crates/api/src/routes/core/patients.rs`, `setup.rs`, `commoptouts.rs`. Paths:
 `DI/` is `OpenPmsDentalBusiness/Data Interface/`, `F/` is `OpenPmsDental/Forms/`, `MM/` is `OpenPmsDental/Main Modules/`, `Frm/` is `WpfControlsOD/Frms/`, `B/` is
@@ -13,8 +13,8 @@ Read against the program at `bb3c95a45`, the specification's `tools/catalog` and
    must never take a whole row.
 3. Hard: Edit Patient's Save (15 tables with the log and the phone index, up to a whole super family, 6 other areas), family and super family moves
    (popups, notes, insurance), clones (demographics, coverage and estimates).
-4. The served `createPatient` and `updatePatient` do not do what the program does (section 5.2). The worst difference: `updatePatient` copies the e-mail address to the family,
-   which the rule of 2026-12-05 forbids and the unique key refuses, so the family's address or phone copy in the same request is lost.
+4. `createPatient` and `updatePatient` did not do what the program does (section 5.2); the service has corrected both. `updatePatient` still copies what a family shares unless `SameForFamily`
+   is sent, so the program always sends it, empty.
 5. Three permissions the specification asks for (`PatientCreate`, `PatientFieldEdit`, `EmployerCreate`) are not in the program's security tree. They would refuse most users
    (5.1).
 6. `PatientNotes.Update` writes only the columns a window changed, since 2026-12-22 (bug 1): the API's per-field update is the same.
@@ -553,6 +553,12 @@ then the members through the API and the insurance after it (section 8).
 
 ## 5. Operations
 
+**The specification at `b6429d1` is what is served; where this section differs, it is right.** The differences that matter to the program: the tools for many patients (`movePatientsToProvider`,
+`movePatientsToClinic`, `reassignPrimaryProviders`, `reformatPhoneNumbers`, `rebuildPatientPhoneIndex`) are calls that answer when they are done, not jobs with progress, so the program sends one for each
+provider or clinic; `setPatientStatuses` changes one patient after the other and answers those refused, with a code; `addToSuperFamily` and `movePatient` add no insurance; `updatePopup` has no
+`KeepEntryDate`; `reassignPrimaryProviders` takes no list of patients; `setOrthoChartLock` knows `User`, `Free`, `SameUserTakeover` and `LocalSwitch`; `setPatientTextingOk` is `updatePatient` with `TxtMsgOk`;
+`importPatientForm`, `importHl7Patient`, `runPatientsMaintenanceCheck` and `logPatientFieldView` are to come, and an 834 file will use `updatePatient` or the new patient's operations.
+
 S served, N specified but not served, X missing. "Change" says what the specification or the service must change; **the program is right** unless a bug of section 9 is named.
 
 ### 5.1 Permissions that do not fit
@@ -672,6 +678,14 @@ By hand: `patient`, `patientnote`, `guardian` (within saves), `patientlink`, `po
 send `patient.updated` (or the table's own event with the patient) for every one of these, as the module on another screen shows them.
 
 ## 7. Program side
+
+Built as below, with these differences ([port note](../port-notes/MA-ROUTE-PAT.md)):
+
+- **Edit Patient reads `getPatientEdit` when it saves, not when it opens.** The window reads the database itself for now, so its own old rows say what it loaded: each part it changed is compared with what the API has, a part changed
+  elsewhere is refused with the field's name, and any other change elsewhere is kept. Opening the window never waits for the API.
+- `Patients.Update` and `PatientNotes.Update` do the same: only the changed columns are compared and sent.
+- The tables are described in `Api/Patients/PatientTables.cs` until `rows.txt` has them; the namespace is `OpenPmsDentalBusiness.Api.PatientsArea`, since `Patients` is a class.
+- An import without an operation runs inside `PatientCalls.KeepDirect`, which must be gone before the area is switched on.
 
 - **Area**: `ApiArea.Patients`, outside `AreasInThisBuild` until every operation the program calls is served.
 - **Routing in the business classes** (as `docs/specs/api-rows.md` section 4): `PatFields`, `PatRestrictions`, `EhrPatients`, `Employers`, `PayorTypes`, `Questions`, `FormPats`,
@@ -837,6 +851,13 @@ Found while fixing:
     **Fixed**: `SSN changed`, as the automatic import and Edit Patient do (`PatientFormsList.GetImportLogLine`). The API: the same. The rows written before are changed to the same words, once, by fork step 2026122220 (owner, 2026-12-22: "Remove the numbers"; [AUDIT-SSN](../port-notes/AUDIT-SSN.md)).
 38. `DI/DatabaseMaintenances.cs:6637`: `PatientInvalidSuperFamilyHead` takes from the number fixed every patient who joins, among them those who had the invalid head, so it can report 0 fixed and then writes no `dbmlog` rows.
     **Fixed in the API** (`runPatientsMaintenanceCheck`), not in the program: each patient is counted once, and the log rows are written whenever something was changed.
+
+Found while routing (2026-12-22):
+
+39. `Frm/FrmGuardianEdit.xaml.cs`: a relationship can be saved without a family member picked: a row with guardian 0, which shows a nameless relative.
+    **Fixed in the API** (`savePatientEdit` refuses a relationship whose guardian does not exist), and in the window when it does not write itself. Rows stored so must not stop a save that leaves them as they are.
+40. `B/WebBridges/PaySimple.cs:661`: a payment without a patient stores the customer's number for patient 0, and the next one without a patient is charged to the same customer.
+    **Fixed in the API** (`setPaySimpleCustomer` needs a patient); routed, the program keeps none.
 
 In the service: 5.2 rows 2, 5, 6 and 12, and `createRefAttach`'s text for a custom referral.
 
