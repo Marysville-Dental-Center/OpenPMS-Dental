@@ -6,8 +6,9 @@ using OpenPmsDentalBusiness;
 
 namespace CentralManager {
 	public static class CentralPasswordReset {
-		///<summary>For Security.CurUser, whose password was just checked. False when the user cancelled: the caller signs nobody in.</summary>
-		public static bool Run() {
+		///<summary>For Security.CurUser, whose password was just checked; or isAdminWithoutPassword, an administrator without one (Userods.GetAdminWithoutPassword), who
+		///must choose one. False when the user cancelled, or that password could not be stored: the caller signs nobody in.</summary>
+		public static bool Run(bool isAdminWithoutPassword=false) {
 			string passwordTyped="";
 			PasswordResetStatus passwordResetStatus=UserLogOn.ResetPasswordIfRequired(Security.CurUser,() => {
 				using FormCentralUserPasswordEdit formCentralUserPasswordEdit=new FormCentralUserPasswordEdit(isCreate:false,Security.CurUser.UserName);
@@ -17,15 +18,17 @@ namespace CentralManager {
 				}
 				passwordTyped=formCentralUserPasswordEdit.PasswordTyped;
 				return new NewPassword { Container=formCentralUserPasswordEdit.LoginDetails,IsStrong=formCentralUserPasswordEdit.IsPassWordStrong,Typed=passwordTyped };
-			},out string message,isCentralManager:true);
+			},out string message,isCentralManager:true,isAdminWithoutPassword:isAdminWithoutPassword);
 			if(passwordResetStatus==PasswordResetStatus.Changed) {
 				Security.PasswordTyped=passwordTyped;//for the Middle Tier, before the next call
-				AccessLog.PasswordChanged(Security.CurUser.UserName);
 				Security.CurUser=Userods.GetUserNoCache(Security.CurUser.UserNum);
 				Cache.Refresh(InvalidType.Security);
 			}
 			if(passwordResetStatus==PasswordResetStatus.NotSaved) {
 				OpenPmsDental.MessageBox.Show(message);
+			}
+			if(isAdminWithoutPassword) {
+				return passwordResetStatus==PasswordResetStatus.Changed;
 			}
 			return passwordResetStatus!=PasswordResetStatus.Cancelled;
 		}

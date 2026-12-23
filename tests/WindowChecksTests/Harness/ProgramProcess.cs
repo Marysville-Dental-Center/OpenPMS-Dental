@@ -39,9 +39,9 @@ namespace WindowChecksTests {
 			return programProcess;
 		}
 
-		///<summary>The command line of the program for this run's copy of the database: Admin with no password, patient #1, the module named.</summary>
+		///<summary>The command line of the program for this run's copy of the database: Admin with the copy's password, patient #1, the module named.</summary>
 		public static string ProgramArgs(string module) {
-			string args="ServerName="+ScratchDb.Server+" DatabaseName="+ScratchDb.Name+" MySqlUser=root MySqlPassword= UserName=Admin OdPassword= PatNum=1";
+			string args="ServerName="+ScratchDb.Server+" DatabaseName="+ScratchDb.Name+" MySqlUser=root MySqlPassword= UserName=Admin OdPassword="+ScratchDb.PASSWORD+" PatNum=1";
 			if(!string.IsNullOrEmpty(module)) {
 				args+=" Module="+module;
 			}

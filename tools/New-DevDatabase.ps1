@@ -17,7 +17,7 @@ date, and runs it to:
      Open Dental 26.2.0 (OpenPmsDentalBusiness\Misc\ForkMigrations\Reference\OdSchema-26.2.0.sql) apart from the documented exceptions.
 
 The tool talks only to the database server. Outbound HTTP is blocked, and any attempt is reported with exit code 3.
-The default user Admin has a blank password.
+The default user Admin has a blank password. With -WithSampleData the first log-on asks for a new one.
 
 -Force refuses to drop a database holding more than 200 patients, and the tool refuses any server other than
 localhost/127.0.0.1 unless you pass -AllowRemoteServer.
@@ -248,7 +248,7 @@ if ($WriteConfig) {
 }
 if (-not $VerifyOnly) {
 	Write-Host ''
-	Write-Host "Dev database '$Name' is ready on ${Server}:$Port. Log in as Admin with a blank password."
+	Write-Host "Dev database '$Name' is ready on ${Server}:$Port. The program opens as Admin; with sample data, log on as Admin with an empty password box and choose a password."
 	if (-not $WriteConfig) {
 		Write-Host 'To point OpenPmsDental.exe at it, rerun with -WriteConfig (add -VerifyOnly to skip rebuilding the database), or copy'
 		Write-Host "tools\FreeDentalConfig.dev.xml to OpenPmsDental\bin\$Configuration\FreeDentalConfig.xml and set <Database> to $Name."

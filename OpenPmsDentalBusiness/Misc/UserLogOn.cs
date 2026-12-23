@@ -83,11 +83,14 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Has the user choose a new password when an administrator asked for it, and stores it. funcAskNewPassword shows the window and returns null
 		///when it was cancelled. message is set when the password could not be stored, or not here. isCentralManager: the Central Manager calls, in whose database
-		///its users' passwords are kept.</summary>
-		public static PasswordResetStatus ResetPasswordIfRequired(Userod userod,Func<NewPassword?> funcAskNewPassword,out string message,bool isCentralManager=false) {
+		///its users' passwords are kept. isAdminWithoutPassword: Userods.GetAdminWithoutPassword gave the user. They must choose a password whether or not somebody asked
+		///for it, and only Changed logs them on. userod is Security.CurUser then, for the log.</summary>
+		public static PasswordResetStatus ResetPasswordIfRequired(Userod userod,Func<NewPassword?> funcAskNewPassword,out string message,bool isCentralManager=false,
+			bool isAdminWithoutPassword=false)
+		{
 			Meth.NoCheckMiddleTierRole();
 			message="";
-			if(!userod.IsPasswordResetRequired) {
+			if(!userod.IsPasswordResetRequired && !isAdminWithoutPassword) {
 				return PasswordResetStatus.NotRequired;
 			}
 			if(userod.UserNumCEMT!=0 && !isCentralManager) {
@@ -99,13 +102,25 @@ namespace OpenPmsDentalBusiness {
 				return PasswordResetStatus.Cancelled;
 			}
 			try {
-				Userods.UpdatePassword(userod,newPassword.Container,newPassword.IsStrong,includeCEMT:isCentralManager,isResetDone:true);
+				if(isAdminWithoutPassword) {
+					Userods.SetPasswordOfAdminWithoutPassword(userod,newPassword.Container,newPassword.IsStrong,isCentralManager);
+				}
+				else {
+					Userods.UpdatePassword(userod,newPassword.Container,newPassword.IsStrong,includeCEMT:isCentralManager,isResetDone:true);
+				}
 			}
 			catch(Exception ex) {//Validation and database failures alike: the row is as it was. The text goes to the user, as for every other save of a user.
 				message=ex.Message;
 				return PasswordResetStatus.NotSaved;
 			}
 			userod.IsPasswordResetRequired=false;
+			Security.PasswordTyped=newPassword.Typed;//the Middle Tier checks it at the next call
+			if(isAdminWithoutPassword) {
+				AccessLog.AdminWithoutPasswordLoggedOn(userod.UserName);
+			}
+			else {
+				AccessLog.PasswordChanged(userod.UserName);
+			}
 			return PasswordResetStatus.Changed;
 		}
 	}

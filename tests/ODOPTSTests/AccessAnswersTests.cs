@@ -11,6 +11,7 @@ using System.Windows.Forms;
 using CodeBase;
 using DataConnectionBase;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Microsoft.Win32;
 using OpenPmsDental;
 using OpenPmsDentalBusiness;
 using UnitTestsCore;
@@ -191,9 +192,9 @@ namespace ODOPTSTests {
 
 		#region Blank passwords (2)
 		///<summary>Runs the action in a database in which only these users have a password, and puts every password back.</summary>
-		private static void WithPasswords(Action action,params Userod[] arrayUserods) {
+		internal static void WithPasswords(Action action,params Userod[] arrayUserods) {
 			DataCore.NonQ("DROP TABLE IF EXISTS answerspassword");
-			DataCore.NonQ("CREATE TABLE answerspassword AS SELECT UserNum,Password,IsHidden FROM userod");
+			DataCore.NonQ("CREATE TABLE answerspassword AS SELECT UserNum,Password,IsHidden,DomainUser,IsPasswordResetRequired FROM userod");
 			try {
 				DataCore.NonQ("UPDATE userod SET Password=''"
 					+(arrayUserods.Length==0 ? "" : " WHERE UserNum NOT IN("+string.Join(",",arrayUserods.Select(x => POut.Long(x.UserNum)))+")"));
@@ -201,13 +202,37 @@ namespace ODOPTSTests {
 			}
 			finally {
 				DataCore.NonQ("UPDATE userod INNER JOIN answerspassword ON answerspassword.UserNum=userod.UserNum SET userod.Password=answerspassword.Password,"
-					+"userod.IsHidden=answerspassword.IsHidden");
+					+"userod.IsHidden=answerspassword.IsHidden,userod.DomainUser=answerspassword.DomainUser,"
+					+"userod.IsPasswordResetRequired=answerspassword.IsPasswordResetRequired");
 				DataCore.NonQ("DROP TABLE answerspassword");
 			}
 		}
 
-		///<summary>An administrator whose name comes first.</summary>
-		private static Userod NewFirstAdmin() {
+		///<summary>Runs the action in a database like a new one: nobody has a password or a Windows account, domain login is off, and there is no patient. All of
+		///it is put back.</summary>
+		internal static void InANewDatabase(Action action) {
+			using PrefsFor prefsFor=new PrefsFor((PrefName.DomainLoginEnabled,"0"),(PrefName.DomainLoginPath,""));
+			WithPasswords(() => {
+				DataCore.NonQ("UPDATE userod SET DomainUser='',IsPasswordResetRequired=0");
+				DataCore.NonQ("RENAME TABLE patient TO answerspatient");
+				try {
+					DataCore.NonQ("CREATE TABLE patient LIKE answerspatient");
+					action();
+				}
+				finally {
+					DataCore.NonQ("DROP TABLE IF EXISTS patient");
+					DataCore.NonQ("RENAME TABLE answerspatient TO patient");
+				}
+			});
+		}
+
+		internal static void AddPatient() {
+			DataCore.NonQ("INSERT INTO patient (LName,FName) VALUES('Sampleton','Alex')");
+		}
+
+		///<summary>An administrator whose name comes first; an earlier test's is hidden.</summary>
+		internal static Userod NewFirstAdmin() {
+			DataCore.NonQ("UPDATE userod SET IsHidden=1 WHERE UserName LIKE ' A%'");
 			Userod userod=AccessRig.NewUser("",x => x.UserName=" A"+AccessRig.NewName("admin"),AccessRig.NewGroup(EnumPermType.SecurityAdmin));
 			return userod;
 		}
@@ -228,7 +253,7 @@ namespace ODOPTSTests {
 			Userod userodAdmin=NewFirstAdmin();
 			Userod userodStaff=AccessRig.NewUser("Synthetic-1");
 			Userod userodBlank=AccessRig.NewUser("");
-			WithPasswords(() => {
+			InANewDatabase(() => {
 				foreach(string stored in new[] { "","None$$" }) {
 					DataCore.NonQ("UPDATE userod SET Password='"+stored+"' WHERE UserNum="+POut.Long(userodAdmin.UserNum));
 					Assert.AreEqual(userodAdmin.UserNum,Userods.GetFirstSecurityAdminUserNumNoPasswordNoCache(),stored);
@@ -242,15 +267,156 @@ namespace ODOPTSTests {
 				finally {
 					RemotingClient.MiddleTierRole=MiddleTierRole.ClientDirect;
 				}
-			});
-			WithPasswords(() => {
+				DataCore.NonQ("UPDATE userod SET Password='"+POut.String(userodStaff.Password)+"' WHERE UserNum="+POut.Long(userodStaff.UserNum));
 				Assert.AreEqual(0,Userods.GetFirstSecurityAdminUserNumNoPasswordNoCache());
 				Assert.IsFalse(CanLogOn(userodAdmin.UserName,""));
 				Assert.IsTrue(CanLogOn(userodStaff.UserName,"Synthetic-1"));
 				//A hidden user cannot log on, so their password does not count.
 				DataCore.NonQ("UPDATE userod SET IsHidden=1 WHERE UserNum="+POut.Long(userodStaff.UserNum));
 				Assert.IsTrue(CanLogOn(userodAdmin.UserName,""));
+			});
+		}
+
+		///<summary>What the program's start does when nothing is given on the command line: the windows it opens, in order. The log-on window gets the action, or is
+		///left with nobody logged on; the window for a new password gets a password.</summary>
+		private static List<string> StartProgram(Action<Form>? actionLogOn=null) {
+			List<string> listWindows=new List<string>();
+			Security.CurUser=null;
+			Security.IsUserLoggedIn=false;
+			AccessRig.Run(() => {
+				//The main window listens to events for as long as the program runs: here only until the test is over.
+				List<FieldInfo> listFieldInfos=new[] { typeof(DataValid),typeof(GlobalFormOpenDental),typeof(FormLauncher) }
+					.SelectMany(x => x.GetFields(BindingFlags.Static|BindingFlags.Public|BindingFlags.NonPublic)).Where(x => typeof(Delegate).IsAssignableFrom(x.FieldType)).ToList();
+				listFieldInfos.Add(typeof(FormOpenDental).GetField("_formOpenDentalSingleton",BindingFlags.Static|BindingFlags.Public|BindingFlags.NonPublic)!);
+				List<object?> listValues=listFieldInfos.Select(x => x.GetValue(null)).ToList();
+				using FormOpenDental formOpenDental=new FormOpenDental(new[] { "PatNum=0" });//an argument: no splash window
+				try {
+					AccessRig.Call(formOpenDental,"LayoutMenu");
+					listFieldInfos.Single(x => x.Name=="EventInvalid").SetValue(null,null);//its modules are not loaded, so there is nothing to refresh
+					AccessRig.Call(formOpenDental,"LogOnOpenDentalUser","","","");
+				}
+				finally {
+					for(int i=0;i<listFieldInfos.Count;i++) {
+						listFieldInfos[i].SetValue(null,listValues[i]);
+					}
+					SystemEvents.SessionSwitch-=(SessionSwitchEventHandler)Delegate.CreateDelegate(typeof(SessionSwitchEventHandler),formOpenDental,"SystemEvents_SessionSwitch");
+					SystemEvents.PowerModeChanged-=(PowerModeChangedEventHandler)Delegate.CreateDelegate(typeof(PowerModeChangedEventHandler),formOpenDental,
+						"Visits_PowerModeChanged");
+					Userods.SetIsCacheAllowed(true);
+				}
+			},actionWindow:form => {
+				listWindows.Add(form.GetType().Name+(Security.CurUser==null ? "" : " "+Security.CurUser.UserName));
+				if(form is FormUserPassword) {
+					AccessRig.Get<Control>(form,"textCurrent").Text="Synthetic-7";
+					AccessRig.Get<Control>(form,"textPassword").Text="Synthetic-7";
+					AccessRig.Call(form,"butSave_Click");
+					return;
+				}
+				if(actionLogOn!=null) {
+					actionLogOn(form);
+					return;
+				}
+				form.DialogResult=DialogResult.OK;
+			});
+			return listWindows;
+		}
+
+		[TestMethod]
+		public void ProgramStart_DomainLogin_NobodyHasAPassword_TheLogOnWindow() {
+			Userod userodAdmin=NewFirstAdmin();
+			Userod userodStaff=AccessRig.NewUser("");
+			InANewDatabase(() => {
+				DataCore.NonQ("UPDATE userod SET DomainUser=CONCAT('guid\\\\user',UserNum)");
+				ScratchDb.SetPrefRaw("DomainLoginPath","LDAP://127.0.0.1:1/DC=example,DC=local");//no directory answers there
+				ScratchDb.SetPrefRaw("DomainLoginEnabled","1");
+				List<string> listWindows=StartProgram();
+				CollectionAssert.AreEqual(new[] { "FormLogOn" },listWindows,string.Join(", ",listWindows));
+				Assert.IsNull(Security.CurUser);
+				Assert.IsFalse(Security.IsUserLoggedIn);
+			});
+			DataCore.NonQ("UPDATE userod SET IsHidden=1 WHERE UserNum="+POut.Long(userodAdmin.UserNum));
+		}
+
+		[TestMethod]
+		public void ProgramStart_ADatabaseWithAPatient_NobodyHasAPassword_TheLogOnWindow_ThenAPassword() {
+			Userod userodAdmin=NewFirstAdmin();
+			InANewDatabase(() => {
+				AddPatient();
+				List<string> listWindows=StartProgram(form => {
+					OpenPmsDental.UI.ListBox listUser=AccessRig.Get<OpenPmsDental.UI.ListBox>(form,"listUser");
+					listUser.SelectedIndex=listUser.Items.GetAll<string>().IndexOf(userodAdmin.UserName);
+					AccessRig.Get<Control>(form,"textPassword").Text="";
+					AccessRig.Call(form,"butOK_Click");
+				});
+				CollectionAssert.AreEqual(new[] { "FormLogOn","FormUserPassword "+userodAdmin.UserName },listWindows,string.Join(", ",listWindows));
+				Assert.AreEqual(userodAdmin.UserNum,Security.CurUser!.UserNum);
+				Assert.IsTrue(Security.IsUserLoggedIn);
+				Assert.IsTrue(CanLogOn(userodAdmin.UserName,"Synthetic-7"));
+				Assert.IsFalse(CanLogOn(userodAdmin.UserName,""));
+			});
+			DataCore.NonQ("UPDATE userod SET IsHidden=1 WHERE UserNum="+POut.Long(userodAdmin.UserNum));
+		}
+
+		[TestMethod]
+		public void ProgramStart_ANewDatabase_OpensAsTheAdministrator() {
+			Userod userodAdmin=NewFirstAdmin();
+			InANewDatabase(() => {
+				List<string> listWindows=StartProgram();
+				Assert.AreEqual(0,listWindows.Count,string.Join(", ",listWindows));
+				Assert.AreEqual(userodAdmin.UserNum,Security.CurUser!.UserNum);
+				Assert.IsTrue(Security.IsUserLoggedIn);
+				//As the file for a new database has it: they choose a password at once.
+				DataCore.NonQ("UPDATE userod SET IsPasswordResetRequired=1 WHERE UserNum="+POut.Long(userodAdmin.UserNum));
+				listWindows=StartProgram();
+				CollectionAssert.AreEqual(new[] { "FormUserPassword "+userodAdmin.UserName },listWindows,string.Join(", ",listWindows));
+			});
+			DataCore.NonQ("UPDATE userod SET IsHidden=1 WHERE UserNum="+POut.Long(userodAdmin.UserNum));
+		}
+
+		///<summary>The log-on window with this user picked and the box left empty. Returns the messages shown.</summary>
+		private static List<string> LogOnWithoutAPassword(string userName,bool isSimpleSwitch,out DialogResult dialogResult,out bool isWithoutPassword) {
+			DialogResult dialogResultNow=DialogResult.None;
+			bool isWithoutPasswordNow=false;
+			Security.CurUser=null;
+			Security.IsUserLoggedIn=false;
+			List<string> listMessages=AccessRig.Run(() => {
+				using FormLogOn formLogOn=new FormLogOn(isSimpleSwitch:isSimpleSwitch);
+				AccessRig.Call(formLogOn,"FormLogOn_Load");
+				OpenPmsDental.UI.ListBox listUser=AccessRig.Get<OpenPmsDental.UI.ListBox>(formLogOn,"listUser");
+				listUser.SelectedIndex=listUser.Items.GetAll<string>().IndexOf(userName);
+				AccessRig.Get<Control>(formLogOn,"textPassword").Text="";
+				AccessRig.Call(formLogOn,"butOK_Click");
+				dialogResultNow=formLogOn.DialogResult;
+				FieldInfo? fieldInfo=typeof(FormLogOn).GetField("IsAdminWithoutPassword");
+				isWithoutPasswordNow=fieldInfo!=null && (bool)fieldInfo.GetValue(formLogOn)!;
+			});
+			dialogResult=dialogResultNow;
+			isWithoutPassword=isWithoutPasswordNow;
+			return listMessages;
+		}
+
+		[TestMethod]
+		public void LogOnWindow_AnAdministratorWithoutAPassword_WhenNoAdministratorHasAWayIn() {
+			Userod userodAdmin=AccessRig.NewUser("",null,AccessRig.NewGroup(EnumPermType.SecurityAdmin));
+			Userod userodAdmin2=AccessRig.NewUser("Synthetic-1",null,AccessRig.NewGroup(EnumPermType.SecurityAdmin));
+			Userod userodStaff=AccessRig.NewUser("Synthetic-1");
+			WithPasswords(() => {
+				List<string> listMessages=LogOnWithoutAPassword(userodAdmin.UserName,false,out DialogResult dialogResult,out bool isWithoutPassword);
+				Assert.AreEqual(DialogResult.OK,dialogResult,string.Join("\r\n",listMessages));
+				Assert.IsTrue(isWithoutPassword,"The main window asks for a password at once.");
+				Assert.AreEqual(userodAdmin.UserNum,Security.CurUser!.UserNum);
+				Assert.IsFalse(Security.IsUserLoggedIn,"Not before that.");
+				//Not for a signature or Change User.
+				listMessages=LogOnWithoutAPassword(userodAdmin.UserName,true,out dialogResult,out _);
+				Assert.AreEqual(DialogResult.None,dialogResult);
+				Assert.AreEqual(1,listMessages.Count);
 			},userodStaff);
+			WithPasswords(() => {
+				List<string> listMessages=LogOnWithoutAPassword(userodAdmin.UserName,false,out DialogResult dialogResult,out _);
+				Assert.AreEqual(DialogResult.None,dialogResult);
+				StringAssert.Contains(listMessages.Single(),"security admin");
+				Assert.IsNull(Security.CurUser);
+			},userodAdmin2);
 		}
 
 		[TestMethod]

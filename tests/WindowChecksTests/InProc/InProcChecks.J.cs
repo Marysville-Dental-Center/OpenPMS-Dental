@@ -1,7 +1,7 @@
 // Group J's scripts that need the checklist's 0.4 test users (J4 to J13) and the Setup Wizard (J2, J17), in process. The two test groups and users
 // are made in the scratch copy by the business layer as Setup > Security's Set All and the tree's unticking make them (UserControlSecurityTree.SetAll's
 // own rules), and removed again at the end of group J. Log Off and log on run as a person's would: the main menu's Log Off item, the "Are you sure"
-// box answered OK, and the log-on window's user list, blank password and OK.
+// box answered OK, and the log-on window's user list, password and OK.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
@@ -85,7 +85,7 @@ namespace WindowChecksTests.InProc {
 			return ui.Invoke(() => Security.CurUser?.UserName??"");
 		}
 
-		///<summary>Log Off (the main menu's item, its "Are you sure" box answered OK) and log on as the user with a blank password in the log-on
+		///<summary>Log Off (the main menu's item, its "Are you sure" box answered OK) and log on as the user with the copy's password in the log-on
 		///window. True when the user is logged on with patient #1 selected.</summary>
 		public static bool LogOffAndOn(Ui ui,CheckResult checkResult,string userName) {
 			string userBefore=CurUserName(ui);
@@ -134,7 +134,7 @@ namespace WindowChecksTests.InProc {
 				listUser.SetSelected(index,true);
 				//With UserNameManualEntry on, OK reads the typed name instead of the list.
 				((TextBox)Ui.GetField(formLogOn,"textUser")).Text=listNames[index];
-				((TextBox)Ui.GetField(formLogOn,"textPassword")).Text="";
+				((TextBox)Ui.GetField(formLogOn,"textPassword")).Text=ScratchDb.PASSWORD;
 				return string.Join(", ",listNames);
 			});
 			if(!checkResult.Expect(listed!="","The log-on window lists "+userName,listed)) {
@@ -164,14 +164,14 @@ namespace WindowChecksTests.InProc {
 			}
 			string userAfter=CurUserName(ui);
 			bool isPatient=ui.Invoke(() => FormOpenDental.PatNumCur==1);
-			return checkResult.Expect(userAfter==userName && isPatient,"Log Off, log on as "+userName+" (blank password): logged on, patient #1 still selected",
+			return checkResult.Expect(userAfter==userName && isPatient,"Log Off, log on as "+userName+": logged on, patient #1 still selected",
 				"user "+userAfter+", patient #1 "+isPatient);
 		}
 
 		///<summary>The way out of a log-on window the harness cannot use. It is never cancelled: a log-on window closed with anything but OK makes
 		///FormOpenDental.ShowLogOn call Application.Exit, and the main window's FormClosed then ends the process with Environment.Exit, which in
 		///process is the test host (no later check, no AssemblyCleanup, no Z, the scratch copy left behind). Instead the message boxes a failed OK left
-		///over it are answered, Admin is selected with a blank password (the harness's own start-up log-on) and OK is clicked, so the program goes
+		///over it are answered, Admin is selected with the copy's password (the harness's own start-up log-on) and OK is clicked, so the program goes
 		///back to a known user. Returns whether the log-on window went; when it did not, it is left open for Stop, which detaches the main window's
 		///closing first.</summary>
 		public static bool LogOnAsAdmin(Ui ui,IntPtr hwndLogOn,CheckResult checkResult) {
@@ -199,7 +199,7 @@ namespace WindowChecksTests.InProc {
 				}
 				listUser.SetSelected(index,true);
 				((TextBox)Ui.GetField(formLogOn,"textUser")).Text=listNames[index];
-				((TextBox)Ui.GetField(formLogOn,"textPassword")).Text="";
+				((TextBox)Ui.GetField(formLogOn,"textPassword")).Text=ScratchDb.PASSWORD;
 				return "";
 			});
 			if(problem=="the log-on window is gone") {
@@ -219,10 +219,10 @@ namespace WindowChecksTests.InProc {
 					}
 					ui.WaitGone(hwnd);
 				}
-				checkResult?.Fail("Log on as Admin (blank password) did not close the log-on window; left open (never cancelled)");
+				checkResult?.Fail("Log on as Admin did not close the log-on window; left open (never cancelled)");
 				return false;
 			}
-			checkResult?.Note("The log-on window went back to Admin (blank password) instead of being cancelled; user now "+CurUserName(ui));
+			checkResult?.Note("The log-on window went back to Admin instead of being cancelled; user now "+CurUserName(ui));
 			return true;
 		}
 
@@ -317,7 +317,7 @@ namespace WindowChecksTests.InProc {
 
 		#region 0.4 test users
 		///<summary>0.4: the groups "Gate Setup" (Set All, Problem Definition Edit unticked) and "Gate NoSetup" (Set All, Setup and Problem Definition
-		///Edit unticked), and the users gate-setup and gate-nosetup (patient #1's provider) with no password; checks their effective permissions.</summary>
+		///Edit unticked), and the users gate-setup and gate-nosetup (patient #1's provider) with the copy's password; checks their effective permissions.</summary>
 		public static void CheckJUSERS(Ui ui,CheckResult checkResult) {
 			ui.Invoke(() => {
 				foreach(string[] arrayGroup in new[] { new[] { GROUP_SETUP,USER_SETUP },new[] { GROUP_NOSETUP,USER_NOSETUP } }) {
@@ -341,6 +341,7 @@ namespace WindowChecksTests.InProc {
 						GroupPermissions.Insert(new GroupPermission { PermType=permType,UserGroupNum=userGroupNum });
 					}
 					Userod userod=new Userod { UserName=arrayGroup[1] };
+					userod.SetPassword(Authentication.GenerateLoginDetailsSHA512(ScratchDb.PASSWORD));
 					if(arrayGroup[1]==USER_NOSETUP) {
 						userod.ProvNum=PIn.Long(DataCore.GetScalar("SELECT PriProv FROM patient WHERE PatNum=1"));
 					}

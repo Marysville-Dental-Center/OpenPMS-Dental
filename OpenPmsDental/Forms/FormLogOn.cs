@@ -19,6 +19,9 @@ namespace OpenPmsDental {
 		///<summary>True when UserodSimpleSwitch was chosen through domain (Active Directory) credentials instead of an Open Dental password.
 		///Callers say so in their security log entries.</summary>
 		public bool IsDomainAuthenticated;
+		///<summary>True when Security.CurUser is an administrator without a password, let in because no administrator has a way to log on
+		///(Userods.GetAdminWithoutPassword). The caller has them choose a password; they are not logged on before that.</summary>
+		public bool IsAdminWithoutPassword;
 		///<summary>If set AND available, this will be the user automatically selected when the form opens.</summary>
 		private string _userNameAutoSelect;
 		///<summary>This form will not always be able to directly refresh the userod cache (Security) so it will be up to calling methods.
@@ -269,6 +272,15 @@ namespace OpenPmsDental {
 				}
 			}
 			else {//Directly connected to the database.  This code will give a more accurate error message to the user when failing to log in.
+				if(!_isSimpleSwitch && textPassword.Text=="") {
+					userod=Userods.GetAdminWithoutPassword(userName);
+					if(userod!=null) {
+						Security.CurUser=userod;
+						IsAdminWithoutPassword=true;
+						DialogResult=DialogResult.OK;
+						return;
+					}
+				}
 				try {
 					userod=Userods.CheckUserAndPassword(userName,passwordTyped,isEcw);
 				}

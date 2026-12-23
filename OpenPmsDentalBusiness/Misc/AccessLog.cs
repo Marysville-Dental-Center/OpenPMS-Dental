@@ -15,6 +15,11 @@ namespace OpenPmsDentalBusiness {
 			Log("Password changed for user '"+userName+"'");
 		}
 
+		public static void AdminWithoutPasswordLoggedOn(string userName) {
+			Meth.NoCheckMiddleTierRole();
+			Log("User '"+userName+"' logged on without a password, because no administrator had one, and has now set one");
+		}
+
 		public static void UserHiddenOrShown(string userName,bool isHidden) {
 			Meth.NoCheckMiddleTierRole();
 			Log("User '"+userName+"' "+(isHidden ? "hidden" : "shown"));

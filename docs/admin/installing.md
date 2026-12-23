@@ -62,18 +62,11 @@ Silent installs, the setup's switches and the uninstall are described in the rel
 ## Users and passwords
 
 - **A new user** gets a start password unless one is typed: the program makes it, shows it once, and the user must change it at the first log on.
-- **A blank password** signs in only the first administrator of a database in which nobody has a password yet, so that a new database can be opened. Give every user a password; Tools, Database
-  Maintenance names those without one.
-- **An administrator needs a password before anyone else gets one.** Before an update, check that at least one user with Security Admin has one:
-
-  ```sql
-  SELECT DISTINCT userod.UserName FROM userod INNER JOIN usergroupattach ON usergroupattach.UserNum=userod.UserNum
-  INNER JOIN grouppermission ON grouppermission.UserGroupNum=usergroupattach.UserGroupNum AND grouppermission.PermType=24
-  WHERE userod.IsHidden=0 AND COALESCE(userod.Password,'') NOT IN ('','None$$');
-  ```
-
-- **No administrator can log on?** Whoever administers the database server can give one a password, with the database client on the server. Write a password in place of the text, and the
-  administrator's user name if it is not `Admin`. It must be changed at the first log on:
+- **A new database** opens as its first administrator, without the log-on window. It is new while no user has a password or a Windows account, domain login is off, and there is no patient.
+- **A blank password** signs in nobody else but an administrator in the case below. Give every user a password; Tools, Database Maintenance names those without one.
+- **An administrator without a password** can log on as long as no administrator has a way to: they leave the box empty and must choose a password at once. The Audit Trail says so.
+- **No administrator can log on,** because the password is forgotten or cannot be read any more, or the Windows account is gone? Whoever administers the database server can give one a password, with the database client on
+  the server. Write a password in place of the text, and the administrator's user name if it is not `Admin`. It must be changed at the first log on:
 
   ```sql
   UPDATE userod SET Password=TO_BASE64(UNHEX(MD5(CONVERT('write a password here' USING utf16le)))),IsPasswordResetRequired=1,

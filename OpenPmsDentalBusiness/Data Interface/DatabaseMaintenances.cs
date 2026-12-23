@@ -11335,9 +11335,8 @@ namespace OpenPmsDentalBusiness {
 		//	return log;
 		//}
 
-		///<summary>Names the shown users without a password: a blank one signs nobody in but the first administrator of a database in which nobody has a password yet
-		///(Userods.GetFirstSecurityAdminUserNumNoPasswordNoCache). Not the users of a Windows account while domain login is on. Nothing is changed: an administrator gives
-		///each a password.</summary>
+		///<summary>Names the shown users without a password, but not the first administrator of a new database (Userods.GetFirstSecurityAdminUserNumNoPasswordNoCache),
+		///nor the users of a Windows account while domain login is on. Nothing is changed: an administrator gives each a password.</summary>
 		[DbmMethodAttr]
 		public static string UserodWithoutPassword(bool verbose,DbmMode dbmMode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {

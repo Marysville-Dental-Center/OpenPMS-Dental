@@ -64,15 +64,144 @@ namespace ODOPTSTests {
 			Assert.IsNotNull(Userods.CheckUserAndPassword(userod.UserName,"Synthetic-4",isEcw:false));
 			Assert.IsTrue(Userods.GetUserNoCache(userod.UserNum).IsPasswordResetRequired);
 			StringAssert.StartsWith(AccessRig.UserValue("Password",userod.UserNum),"SHA3_512$");
-			//The question of the same page: which administrators have a password.
-			Match matchSelect=Regex.Match(text,@"SELECT DISTINCT userod\.UserName.*?;",RegexOptions.Singleline);
-			Assert.IsTrue(matchSelect.Success);
-			Userod userodBlank=AccessRig.NewUser("",null,AccessRig.NewGroup(EnumPermType.SecurityAdmin));
-			List<string> listUserNames=DataCore.GetTable(matchSelect.Value.TrimEnd(';')).Select().Select(x => x["UserName"].ToString()!).ToList();
-			CollectionAssert.Contains(listUserNames,userod.UserName);
-			CollectionAssert.DoesNotContain(listUserNames,userodBlank.UserName);
 		}
 		#endregion Blank passwords (2)
+
+		#region An administrator without a password, when no administrator has a way to log on
+		private static Userod NewAdmin(string password="",Action<Userod>? actionFill=null) {
+			return AccessRig.NewUser(password,actionFill,AccessRig.NewGroup(EnumPermType.SecurityAdmin));
+		}
+
+		private static bool IsLetIn(Userod userod,bool isCentralManager=false) {
+			return Userods.GetAdminWithoutPassword(userod.UserName.ToUpperInvariant(),isCentralManager)?.UserNum==userod.UserNum;
+		}
+
+		private static void Set(Userod userod,string assignment) {
+			DataCore.NonQ("UPDATE userod SET "+assignment+" WHERE UserNum="+POut.Long(userod.UserNum));
+		}
+
+		[TestMethod]
+		public void AdminWithoutPassword_IsLetIn_OnlyWhileNoAdministratorHasAWayIn() {
+			Userod userodBlank=NewAdmin();
+			Userod userodOther=NewAdmin();
+			Userod userodCentral=NewAdmin(actionFill:x => x.UserNumCEMT=700001);
+			Userod userodStaff=AccessRig.NewUser("Synthetic-1");
+			Userod userodStaffBlank=AccessRig.NewUser("");
+			string hash=Authentication.GenerateLoginDetailsSHA512("Synthetic-1").ToString();
+			using PrefsFor prefsFor=new PrefsFor((PrefName.DomainLoginEnabled,"0"),(PrefName.DomainLoginPath,"LDAP://DC=example,DC=local"));
+			AccessAnswersTests.WithPasswords(() => {
+				Assert.IsTrue(IsLetIn(userodBlank));
+				Set(userodBlank,"Password='None$$'");
+				Assert.IsTrue(IsLetIn(userodBlank));
+				Assert.IsFalse(IsLetIn(userodStaffBlank),"No administrator.");
+				Assert.IsFalse(IsLetIn(userodStaff));
+				Assert.IsFalse(IsLetIn(userodCentral),"A central user, in a practice.");
+				Assert.IsTrue(IsLetIn(userodCentral,isCentralManager:true),"The same in the Central Manager.");
+				Set(userodBlank,"IsHidden=1");
+				Assert.IsFalse(IsLetIn(userodBlank),"Hidden.");
+				Set(userodBlank,"IsHidden=0,FailedAttempts=5,DateTFail=NOW()");
+				Assert.IsFalse(IsLetIn(userodBlank),"Locked.");
+				Set(userodBlank,"FailedAttempts=0,DateTFail='0001-01-01'");
+				RemotingClient.MiddleTierRole=MiddleTierRole.ServerMT;
+				try {
+					Assert.IsNull(Userods.GetAdminWithoutPassword(userodBlank.UserName),"The Middle Tier's server.");
+				}
+				finally {
+					RemotingClient.MiddleTierRole=MiddleTierRole.ClientDirect;
+				}
+				//Another administrator with a password this program reads.
+				Set(userodOther,"Password='"+POut.String(hash)+"'");
+				Assert.IsFalse(IsLetIn(userodBlank));
+				Set(userodOther,"FailedAttempts=5,DateTFail=NOW()");
+				Assert.IsFalse(IsLetIn(userodBlank),"Locked for five minutes, they still have a password.");
+				Set(userodOther,"IsHidden=1");
+				Assert.IsTrue(IsLetIn(userodBlank),"A hidden one has no way in.");
+				Set(userodOther,"IsHidden=0,Password='text'");
+				Assert.IsTrue(IsLetIn(userodBlank),"Nor one whose password cannot be read.");
+				Set(userodOther,"Password='',DomainUser='guid\\\\jsmith'");
+				Assert.IsTrue(IsLetIn(userodBlank),"Nor one with a Windows account, while domain login is off.");
+				ScratchDb.SetPrefRaw("DomainLoginEnabled","1");
+				Assert.IsFalse(IsLetIn(userodBlank),"Domain login is on.");
+				Set(userodOther,"DomainUser=''");
+				Set(userodCentral,"Password='"+POut.String(hash)+"'");
+				Assert.IsTrue(IsLetIn(userodBlank),"A central user does not count in a practice.");
+				Assert.IsFalse(IsLetIn(userodBlank,isCentralManager:true));
+			},userodStaff);
+			Set(userodBlank,"FailedAttempts=0,DateTFail='0001-01-01',DomainUser=''");
+		}
+
+		[TestMethod]
+		public void AdminWithoutPassword_MustChooseOne_AndThenTheDoorIsClosed() {
+			Userod userodBlank=NewAdmin();
+			Userod userodOther=NewAdmin();
+			Userod userodStaff=AccessRig.NewUser("Synthetic-1");
+			string hash=Authentication.GenerateLoginDetailsSHA512("Synthetic-5").ToString();
+			AccessAnswersTests.WithPasswords(() => {
+				PasswordResetStatus Choose(Userod userod,NewPassword? newPassword) {
+					Security.CurUser=userod;
+					return UserLogOn.ResetPasswordIfRequired(userod,() => newPassword,out _,isAdminWithoutPassword:true);
+				}
+				long securityLogNum=AccessRig.MaxNum("securitylog","SecurityLogNum");
+				Userod userod=Userods.GetAdminWithoutPassword(userodBlank.UserName);
+				Assert.IsFalse(userod.IsPasswordResetRequired,"Nobody asked for a change.");
+				Assert.AreEqual(PasswordResetStatus.Cancelled,Choose(userod,null));
+				Assert.AreEqual(PasswordResetStatus.NotSaved,Choose(userod,new NewPassword { Container=Authentication.GenerateLoginDetailsSHA512("") }),"A blank one.");
+				Assert.AreEqual("",AccessRig.UserValue("Password",userod.UserNum));
+				Assert.AreEqual(0,AccessRig.LogTexts(securityLogNum).Count);
+				Assert.IsTrue(IsLetIn(userodBlank),"Nothing has changed.");
+				RemotingClient.MiddleTierRole=MiddleTierRole.ServerMT;
+				try {
+					Assert.ThrowsExactly<ApplicationException>(() => Userods.SetPasswordOfAdminWithoutPassword(userod,Typed("Synthetic-5").Container,true),"Over the Middle Tier.");
+				}
+				finally {
+					RemotingClient.MiddleTierRole=MiddleTierRole.ClientDirect;
+				}
+				Assert.AreEqual("",AccessRig.UserValue("Password",userod.UserNum));
+				//Two at the same moment: both are asked, the first saves.
+				Userod userodSecond=Userods.GetAdminWithoutPassword(userodOther.UserName);
+				Assert.IsNotNull(userodSecond);
+				Assert.AreEqual(PasswordResetStatus.Changed,Choose(userod,Typed("Synthetic-5")));
+				Assert.AreEqual(PasswordResetStatus.NotSaved,Choose(userodSecond,Typed("Synthetic-6")));
+				Assert.AreEqual("",AccessRig.UserValue("Password",userodSecond.UserNum));
+				Assert.IsFalse(IsLetIn(userodOther));
+				Assert.IsFalse(IsLetIn(userodBlank));
+				Assert.IsNotNull(Userods.CheckUserAndPassword(userodBlank.UserName,"Synthetic-5",isEcw:false));
+				CollectionAssert.AreEqual(new[] { "User '"+userodBlank.UserName+"' logged on without a password, because no administrator had one, and has now set one" },
+					AccessRig.LogTexts(securityLogNum));
+			},userodStaff);
+		}
+
+		[TestMethod]
+		public void NobodyHasAPassword_OnlyInANewDatabaseTheFirstAdministratorLogsOnAsTheyAre() {
+			Userod userodFirst=AccessAnswersTests.NewFirstAdmin();
+			Userod userodOther=NewAdmin();
+			Userod userodStaff=AccessRig.NewUser("");
+			AccessAnswersTests.InANewDatabase(() => {
+				void AssertIsNew(bool isNew,string reason) {
+					Assert.AreEqual(isNew ? userodFirst.UserNum : 0,Userods.GetFirstSecurityAdminUserNumNoPasswordNoCache(),reason);
+					Assert.AreEqual(isNew,Userods.CheckUserAndPassword(userodFirst.UserName,"",isEcw:false,hasExceptions:false)!=null,reason);
+					Assert.AreEqual(!isNew,IsLetIn(userodFirst),reason);
+					Assert.IsTrue(IsLetIn(userodFirst,isCentralManager:true),"The Central Manager always asks for a password. "+reason);
+					Assert.IsTrue(IsLetIn(userodOther),reason);
+					string listed=DatabaseMaintenances.UserodWithoutPassword(false,DbmMode.Check);
+					Assert.AreEqual(!isNew,listed.Contains(userodFirst.UserName),reason);
+					StringAssert.Contains(listed,userodOther.UserName);
+				}
+				AssertIsNew(true,"New.");
+				Set(userodStaff,"DomainUser='guid\\\\jsmith'");
+				AssertIsNew(false,"A user has a Windows account.");
+				Set(userodStaff,"IsHidden=1");
+				AssertIsNew(true,"A hidden user does not count.");
+				ScratchDb.SetPrefRaw("DomainLoginEnabled","1");
+				AssertIsNew(false,"Domain login is on, also before its path is entered.");
+				ScratchDb.SetPrefRaw("DomainLoginEnabled","0");
+				AssertIsNew(true,"Domain login is off again.");
+				AccessAnswersTests.AddPatient();
+				AssertIsNew(false,"There is a patient.");
+			});
+			DataCore.NonQ("UPDATE userod SET IsHidden=1 WHERE UserNum="+POut.Long(userodFirst.UserNum));
+		}
+		#endregion An administrator without a password, when no administrator has a way to log on
 
 		#region Badges (3)
 		private static List<string?> Send(BadgeSwipe badgeSwipe,SetTime setTime,string characters,int millisecondsBetween) {

@@ -212,8 +212,15 @@ namespace CentralManager{
 				else { 
 					selectedUsersName=listUser.SelectedItem.ToString();
 				}
+				bool isAdminWithoutPassword=false;
+				if(textPassword.Text=="" && RemotingClient.MiddleTierRole==MiddleTierRole.ClientDirect) {
+					selectedUser=Userods.GetAdminWithoutPassword(selectedUsersName,isCentralManager:true);
+					isAdminWithoutPassword=selectedUser!=null;
+				}
 				try {
-					selectedUser=Userods.CheckUserAndPassword(selectedUsersName,textPassword.Text,false);
+					if(!isAdminWithoutPassword) {
+						selectedUser=Userods.CheckUserAndPassword(selectedUsersName,textPassword.Text,false);
+					}
 				}
 				catch(Exception ex) {
 					MessageBox.Show(ex.Message);
@@ -227,7 +234,7 @@ namespace CentralManager{
 				Userod userodBefore=Security.CurUser;
 				Security.CurUser=selectedUser.Copy();
 				Security.PasswordTyped=textPassword.Text;
-				if(!CentralPasswordReset.Run()) {
+				if(!CentralPasswordReset.Run(isAdminWithoutPassword)) {
 					Security.CurUser=userodBefore;
 					Userods.SetIsCacheAllowed(false);
 					return;

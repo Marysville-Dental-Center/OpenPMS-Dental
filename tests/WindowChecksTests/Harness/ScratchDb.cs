@@ -21,6 +21,8 @@ namespace WindowChecksTests {
 		public const string PREFIX="winchk_";
 		public const string Server="127.0.0.1";
 		public const int Port=3306;
+		///<summary>The password of every user of the copy: the program asks an administrator without one to choose one, and lets in nobody else without.</summary>
+		public const string PASSWORD="Synthetic-1";
 		private static string _name;
 		private static string _atoZFolder;
 		private static string _skipReason;
@@ -178,6 +180,9 @@ namespace WindowChecksTests {
 				//The monthly Backup Reminder (FormOpenDental's start-up, a dialog nothing answers) waits for no one once the dump is a month old:
 				//the copy says it was answered today.
 				Exec(connection,"UPDATE preference SET ValueString=DATE_FORMAT(CURDATE(),'%Y-%m-%d') WHERE PrefName='BackupReminderLastDateRun'");
+				//The statement of docs/admin/installing.md: the program stores its own hash at the first log on.
+				Exec(connection,"UPDATE userod SET Password=TO_BASE64(UNHEX(MD5(CONVERT('"+PASSWORD+"' USING utf16le)))),IsPasswordResetRequired=0,"
+					+"FailedAttempts=0,DateTFail='0001-01-01 00:00:00'");
 			}
 		}
 

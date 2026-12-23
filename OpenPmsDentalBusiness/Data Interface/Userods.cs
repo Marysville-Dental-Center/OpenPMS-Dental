@@ -21,11 +21,12 @@ namespace OpenPmsDentalBusiness {
 	public class Userods {
 		#region Get Methods
 
-		///<summary>The one user a blank password signs in: the UserNum of the first non-hidden admin user if they have no password set and no other
-		///non-hidden user has one either, as in a new database.
+		///<summary>The one user a blank password signs in as they are: the UserNum of the first non-hidden admin user of a new database. It is new while no
+		///non-hidden user has a password or a Windows account, domain login is off, and there is no patient. In every other database an administrator without a
+		///password chooses one first (GetAdminWithoutPassword).
 		///It is very important to order by UserName in order to preserve old behavior of only considering the first Admin user we come across.
 		///This method does not simply return the first admin user with no password.  It is explicit in only considering the FIRST admin user.
-		///Returns 0 if there are no admin users, the first admin user found has a password set, or another user has one.</summary>
+		///Returns 0 if there are no admin users, or the database is not new.</summary>
 		public static long GetFirstSecurityAdminUserNumNoPasswordNoCache() {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetLong(MethodBase.GetCurrentMethod());
@@ -42,13 +43,24 @@ namespace OpenPmsDentalBusiness {
 				LIMIT 1";
 			DataTable table=Db.GetTable(command);
 			long userNumAdminNoPass=0;
-			if(table!=null && table.Rows.Count > 0 && Authentication.IsNoPassword(table.Rows[0]["Password"].ToString())
-				&& Db.GetListString("SELECT Password FROM userod WHERE IsHidden=0").TrueForAll(x => Authentication.IsNoPassword(x)))
-			{
+			if(table!=null && table.Rows.Count > 0 && Authentication.IsNoPassword(table.Rows[0]["Password"].ToString()) && IsNewDatabase()) {
 				//The first admin user in the database does NOT have a password set.  Return their UserNum.
 				userNumAdminNoPass=PIn.Long(table.Rows[0]["UserNum"].ToString());
 			}
 			return userNumAdminNoPass;
+		}
+
+		///<summary>No shown user has a password or a Windows account, domain login is off (whether or not it has a path), and there is no patient, not even a
+		///deleted one.</summary>
+		private static bool IsNewDatabase() {
+			if(PrefC.GetBool(PrefName.DomainLoginEnabled)) {
+				return false;
+			}
+			DataTable table=Db.GetTable("SELECT Password,DomainUser FROM userod WHERE IsHidden=0");
+			if(table.Select().Any(x => !Authentication.IsNoPassword(x["Password"].ToString()) || x["DomainUser"].ToString()!="")) {
+				return false;
+			}
+			return Db.GetTable("SELECT PatNum FROM patient LIMIT 1").Rows.Count==0;
 		}
 
 		///<summary>Gets the corresponding user for the userNum passed in without using the cache.</summary>
@@ -560,10 +572,73 @@ namespace OpenPmsDentalBusiness {
 			return null;
 		}
 
-		///<summary>A blank password signs in the first administrator of a database in which nobody has a password yet, so that a new database can be opened; never
-		///over the Middle Tier.</summary>
+		///<summary>A blank password signs in the first administrator of a new database, so that it can be opened; never over the Middle Tier.</summary>
 		private static bool IsBlankPasswordAccepted(Userod userod) {
 			return RemotingClient.MiddleTierRole!=MiddleTierRole.ServerMT && GetFirstSecurityAdminUserNumNoPasswordNoCache()==userod.UserNum;
+		}
+
+		///<summary>The shown users with Security Admin, straight from the database; in a practice's database without the Central Manager's users.</summary>
+		private static List<Userod> GetSecurityAdminsNoCache(bool isCentralManager) {
+			return Crud.UserodCrud.SelectMany("SELECT * FROM userod WHERE "+GetWhereSecurityAdmin(isCentralManager));
+		}
+
+		private static string GetWhereSecurityAdmin(bool isCentralManager) {
+			return "userod.IsHidden=0 "+(isCentralManager ? "" : "AND userod.UserNumCEMT=0 ")
+				+"AND userod.UserNum IN(SELECT usergroupattach.UserNum FROM usergroupattach "
+				+"INNER JOIN grouppermission ON grouppermission.UserGroupNum=usergroupattach.UserGroupNum "
+				+"WHERE grouppermission.PermType="+POut.Int((int)EnumPermType.SecurityAdmin)+")";
+		}
+
+		///<summary>The administrator with this name when they have no password and no administrator has a way to log on: a stored password this program can read, or a
+		///Windows account while domain login is on. Null otherwise, also while the user is locked. An administrator who is locked still has their way in: a lock is over
+		///after minutes. Read from the database at each call. Only on a direct connection. The caller has the user choose a password before they are logged on
+		///(UserLogOn.ResetPasswordIfRequired). isCentralManager: this is the Central Manager's own database.</summary>
+		public static Userod GetAdminWithoutPassword(string userName,bool isCentralManager=false) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetObject<Userod>(MethodBase.GetCurrentMethod(),userName,isCentralManager);
+			}
+			if(RemotingClient.MiddleTierRole!=MiddleTierRole.ClientDirect) {
+				return null;//the Middle Tier's server never lets anyone in without a password
+			}
+			List<Userod> listUserodAdmins=GetSecurityAdminsNoCache(isCentralManager);
+			bool isDomainLoginOn=DomainLogin.IsEnabled();
+			if(listUserodAdmins.Exists(x => x.GetPasswordContainer().HashType!=HashTypes.None || (isDomainLoginOn && !string.IsNullOrEmpty(x.DomainUser)))) {
+				return null;
+			}
+			Userod userod=listUserodAdmins.Find(x => string.Equals(x.UserName,userName,StringComparison.OrdinalIgnoreCase) && Authentication.IsNoPassword(x.Password));
+			if(userod==null || IsLockedOut(userod,MiscData.GetNowDateTime())) {
+				return null;
+			}
+			if(!isCentralManager && GetFirstSecurityAdminUserNumNoPasswordNoCache()==userod.UserNum) {
+				return null;//a new database: they log on as they are. The Central Manager's own database never has patients, so it always asks.
+			}
+			return userod;
+		}
+
+		///<summary>Stores the password of GetAdminWithoutPassword's user, if they are still that. Throws an ApplicationException when another administrator has a
+		///password by now, or for a blank one.</summary>
+		public static void SetPasswordOfAdminWithoutPassword(Userod userod,PasswordContainer passwordContainer,bool isPasswordStrong,bool isCentralManager=false) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {//which the server refuses: GetAdminWithoutPassword finds nobody there
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),userod,passwordContainer,isPasswordStrong,isCentralManager);
+				return;
+			}
+			string password=passwordContainer.ToString();
+			if(Authentication.IsNoPassword(password)) {
+				throw new ApplicationException(Lans.g("Userods","Password may not be blank."));
+			}
+			long countChanged=0;
+			if(GetAdminWithoutPassword(userod.UserName,isCentralManager)?.UserNum==userod.UserNum) {
+				//One statement, which locks the table: of two administrators who save at the same moment, the second finds the first one's password. The kinds are
+				//those this program stores.
+				countChanged=Db.NonQ("UPDATE userod SET Password="+DbHelper.ParamChar+"paramPassword,PasswordIsStrong="+POut.Bool(isPasswordStrong)+",IsPasswordResetRequired=0 "
+					+"WHERE UserNum="+POut.Long(userod.UserNum)+" AND COALESCE(Password,'') IN('','None$$') AND NOT EXISTS(SELECT * FROM ("
+					+"SELECT userod.UserNum FROM userod WHERE "+GetWhereSecurityAdmin(isCentralManager)
+					+" AND (userod.Password LIKE 'SHA3\\\\_512$%$_%' OR userod.Password LIKE 'MD5\\\\_ECW$%$_%')) adminwithpassword)",
+					new OdSqlParameter("paramPassword",OdDbType.Text,password));
+			}
+			if(countChanged==0) {
+				throw new ApplicationException(Lans.g("Userods","An administrator has a password now. Ask them to give you one."));
+			}
 		}
 
 		///<summary>True when the user has failed to log on 5 or more times and the last failure was less than 5 minutes before dateTimeNow.

@@ -47,6 +47,8 @@ empty database `od_253_schema`.
 
 Or run the program directly (`tools\SyntheticData\bin\Debug\SyntheticData.exe --help`):
 
+The users have no password. When the program opens a generated database, the first log-on asks for one: choose `synth.admin`, leave the box empty, and type a new password. The other users get theirs in Setup > Security.
+
 | Command | What it does |
 |---|---|
 | `generate` | Creates the database from the 25.3.48 schema (`--force` drops it first), verifies it against `od_253_schema` when that exists, fills it, then runs `coverage` and `validate`. Exit code 4 if a consistency check or the coverage fails. |

@@ -109,7 +109,7 @@ The program is `OpenPmsDental\bin\Debug\OpenPmsDental.exe`. Run the tests (they 
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\run-tests.ps1 -Mode Core -Platform x64 -RequireBuildOutput
 ```
 
-Create a development database (the seed's fictional demo practice; log in as `Admin`, blank password) and point the program at it:
+Create a development database (the seed's fictional demo practice; log on as `Admin` with an empty box, and choose a password) and point the program at it:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools\New-DevDatabase.ps1 -WithSampleData -WriteConfig

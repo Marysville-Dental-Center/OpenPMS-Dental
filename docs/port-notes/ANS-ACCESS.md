@@ -14,12 +14,23 @@ Built on the owner's answers (owner, 2026-12-23). This note says what the progra
 
 ## Blank passwords
 
-- A blank password signs in one user only: the first administrator of a database in which no shown user has a password, so that a new database can be opened
-  (`Userods.GetFirstSecurityAdminUserNumNoPasswordNoCache`), and never over the Middle Tier. The rule is in `Userods.CheckUserAndPassword`, which the log-on window, the change of user for a signature, the command line, the
-  Middle Tier and the Central Manager all use.
+- A new database opens as its first administrator, who has no password yet, without the log-on window; in that window a blank password signs them in too, but never over the Middle Tier. A database is new while no
+  shown user has a password or a Windows account, domain login is off, and there is no patient. The rule is `Userods.GetFirstSecurityAdminUserNumNoPasswordNoCache`; who uses it:
+
+  | Where | In a new database | In every other |
+  |---|---|---|
+  | The program's start (`FormOpenDental.LogOnOpenDentalUser`) | opens as the first administrator, who chooses a password when that is asked for (in `new-database.sql` it is) | domain login when it is on, else the log-on window |
+  | A blank password (`Userods.CheckUserAndPassword`: the log-on window, Change User and signatures, the Middle Tier, the Central Manager) | signs in the first administrator, not over the Middle Tier | signs in nobody |
+  | An administrator without a password, below (`Userods.GetAdminWithoutPassword`) | does not ask the first administrator; the Central Manager, whose own database has no patients, always asks | asks for a password at once |
+  | Database Maintenance (`UserodWithoutPassword`) | does not name the first administrator | names every shown user without a password |
+
+- In every other database an administrator without a password is let in while no administrator has a way to log on, so that somebody can manage the users: in the log-on window and in the Central Manager's, on a direct connection, never by a
+  badge, for a signature or for Change User. A way to log on is a stored password the program can read, or a Windows account while domain login is on; hidden users do not count, nor in a practice's database the Central
+  Manager's; a lock is over after minutes, so an administrator who is locked still counts, and does not get in. They must choose a password at once. Cancel logs nobody on and changes nothing. The save looks again, in one
+  statement, so of two at the same moment only the first is let in, and the Audit Trail has a line (`Userods.GetAdminWithoutPassword`, `SetPasswordOfAdminWithoutPassword`, `UserLogOn.ResetPasswordIfRequired`).
 - Another user without a password is told to ask their security admin. Database Maintenance names those users (`UserodWithoutPassword`, under Checks).
 - Nobody can change their password to a blank one.
-- When no administrator can log on: [Installing in an office](../admin/installing.md#users-and-passwords).
+- When no administrator can log on for another reason: [Installing in an office](../admin/installing.md#users-and-passwords).
 
 ## Badges
 
@@ -43,16 +54,17 @@ user is told which procedures are not in the chart and why, in the words the pro
 
 ## Tests
 
-- **New:** `tests/ODOPTSTests/AccessAnswersTests` (17, the windows and saves) and `AccessAnswersRulesTests` (9, the rules), two in `tests/BPROCTests/ProcedureBugsDbTests` (screenings) and one in `tests/InitSqlTests`.
-- **Failing first:** 16 of the 17 and one of the two screenings failed on the code before; the other two are the ordinary cases (a typed password, a user with the permission). The rules' tests use what is new.
+- **New:** `tests/ODOPTSTests/AccessAnswersTests` (21, the windows and saves) and `AccessAnswersRulesTests` (12, the rules), two in `tests/BPROCTests/ProcedureBugsDbTests` (screenings) and one in `tests/InitSqlTests`.
+- **Failing first:** 19 of the 21 and one of the two screenings failed on the code before; the other three are the ordinary cases (a typed password, a new database, a user with the permission). The rules' tests use what is new.
 - Changed with the rules: `AccessLogOnTests` (a badge's whole number; a blank password), `SecurityLogNoHashDbTests` (who deletes).
-- **Gate** (2026-12-23): the full build with analyzers, then 30 suites: 7,861 tests, 7,655 passed, 204 skipped, 2 failed. `ProjectFileTests.DirectWrites_...`: one more write to `userod` (the sync of central users) is not in
+- **Gate** (2026-12-23): the full build with analyzers, then 30 suites: 7,911 tests, 7,704 passed, 204 skipped, 3 failed. `MiddleTierMockTests.MiddleTier_PathToError`: names `InsPlans.ThrowIfCannotDelete`, which is not of this package. `ProjectFileTests.DirectWrites_...`: two more writes to `userod` (the sync of central users, an administrator's first password) are not in
   `tests/ProjectFileTests/DirectWriters.tsv` yet. `ReleaseFlowTests.BuiltOwnFiles_...`: `opms_sip.dll`, which `tools/Build-Softphone.ps1` makes, was not built in this tree.
+- **The window checks** (`WindowChecksTests`, opt-in) give the users of their copy of the database a password and start the program with it: groups A and J ran, with every start and log-on passed.
 - **Not tested by a run:** the badge reader itself, and the Central Manager's windows.
 
-## Before and after the update, an administrator checks
+## After the update, an administrator checks
 
-- **Before:** at least one administrator has a password ([how](../admin/installing.md#users-and-passwords)), and who else has none.
+- **Administrators:** each has a password, or a Windows account while domain login is on. If none has, the program now opens with the log-on window: an administrator logs on with an empty box and chooses a password at once.
 - **Database Maintenance:** the users named as having no password. Give each a start password in Edit User (Change Password, leave the box empty).
 - **Badges:** each number is entered whole. Swipe each card once in the user's Badge ID box.
 - **Central Manager:** sync the users after a new central user has changed the start password.
@@ -62,7 +74,8 @@ user is told which procedures are not in the chart and why, in the words the pro
 ## For the release notes
 
 - New users get a random start password, shown once, which they must change at the first log on.
-- Every user needs a password: a blank one works only for the first administrator of a new database. Database Maintenance lists users without one.
+- Every user needs a password. The program opens by itself, as the first administrator, only in a new database: no passwords, no Windows accounts, no patients. In every other an administrator without a password is let in only while
+  no administrator has a way to log on, and must choose one at once. Database Maintenance lists users without one.
 - Badges: the whole number of the card must be entered. Swipe the card in Edit User to fill the box.
 - Deleting old Audit Trail entries needs Security Admin, keeps the last 12 months, and is itself logged.
 - Screenings: completing procedures needs the same permission as in the Chart.

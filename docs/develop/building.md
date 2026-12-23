@@ -156,7 +156,7 @@ powershell -ExecutionPolicy Bypass -File tools\New-DevDatabase.ps1 -WithSampleDa
 6. With `-WithSampleData`, adds a few fictional providers, operatories, patients, schedules and appointments.
 7. Checks the result: `DataBaseVersion` and `ProgramVersion` match the program version, no conversion is left half-done, and every table and column declared by the code's table types exists. HQ-only tables are skipped.
 
-It takes about a minute. The database starts as the seed's fictional demo practice, with two providers and six operatories. The only user is **`Admin`, with a blank password**.
+It takes about a minute. The database starts as the seed's fictional demo practice, with two providers and six operatories. The only user is **`Admin`, with a blank password**. Without patients the program opens as `Admin` by itself. With `-WithSampleData` the first log-on asks for a password: choose `Admin`, leave the box empty, and type a new one.
 
 The tool talks only to the database server. It sends all .NET web requests to a dead local proxy, so if anything tries to call out over HTTP, the tool lists the addresses and exits with code 3. By default it refuses servers other than `localhost`/`127.0.0.1`. `-Force` refuses to drop a database that holds more than 200 patients.
 
@@ -181,4 +181,4 @@ The tool talks only to the database server. It sends all .NET web requests to a 
 - Copy `tools/FreeDentalConfig.dev.xml` to `OpenPmsDental\bin\Debug\FreeDentalConfig.xml` and set `<Database>` if you used `-Name`.
 - Pass the connection on the command line: `OpenPmsDental.exe ServerName=127.0.0.1 DatabaseName=opendental_dev MySqlUser=root`.
 
-Then build the solution (see [Build](#build)), start `OpenPmsDental\bin\Debug\OpenPmsDental.exe`, and log in as `Admin` with a blank password.
+Then build the solution (see [Build](#build)), start `OpenPmsDental\bin\Debug\OpenPmsDental.exe`, and log on as `Admin` (above).

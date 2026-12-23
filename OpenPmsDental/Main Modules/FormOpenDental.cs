@@ -6913,7 +6913,7 @@ namespace OpenPmsDental{
 				Cursor=Cursors.Default;
 				Application.Exit();
 			}
-			CheckForPasswordReset();
+			CheckForPasswordReset(formLogOn.IsAdminWithoutPassword);
 			Userods.SetIsCacheAllowed(true);
 			if(formLogOn.RefreshSecurityCache) {//Refresh the cache if we need to since cache allowed was just set to true
 				DataValid.SetInvalid(InvalidType.Security);
@@ -6933,8 +6933,9 @@ namespace OpenPmsDental{
 		}
 
 		///<summary>Checks to see if the currently logged-in user needs to reset their password.  If they do, then this method will force the user to reset the password otherwise the program will exit.
+		///isAdminWithoutPassword: the log on window let in an administrator without a password, who must choose one whatever else is stored.
 		///False when the user cancelled: nobody is logged in then, and the program is closing.</summary>
-		private bool CheckForPasswordReset() {
+		private bool CheckForPasswordReset(bool isAdminWithoutPassword=false) {
 			if(Security.CurUser==null) {
 				return true;
 			}
@@ -6943,11 +6944,13 @@ namespace OpenPmsDental{
 				NewPassword newPassword=AskNewPassword();
 				passwordTyped=newPassword?.Typed;
 				return newPassword;
-			},out string message);
-			if(passwordResetStatus==PasswordResetStatus.ChangeInCentralManager) {
+			},out string message,isAdminWithoutPassword:isAdminWithoutPassword);
+			bool isNotLoggedOn=passwordResetStatus==PasswordResetStatus.Cancelled || passwordResetStatus==PasswordResetStatus.ChangeInCentralManager
+				|| (isAdminWithoutPassword && passwordResetStatus!=PasswordResetStatus.Changed);
+			if(isNotLoggedOn && message!="") {
 				MessageBox.Show(message);
 			}
-			if(passwordResetStatus==PasswordResetStatus.Cancelled || passwordResetStatus==PasswordResetStatus.ChangeInCentralManager) {
+			if(isNotLoggedOn) {
 				CloseOpenForms(isForceClose:true);//as when the log on window is cancelled, so that no other window can keep the program open
 				Security.CurUser=null;
 				Security.IsUserLoggedIn=false;
@@ -6956,10 +6959,13 @@ namespace OpenPmsDental{
 				return false;
 			}
 			if(passwordResetStatus==PasswordResetStatus.Changed) {
-				AccessLog.PasswordChanged(Security.CurUser.UserName);
 				DataValid.SetInvalid(InvalidType.Security);
 				Security.PasswordTyped=passwordTyped;//Update the last typed in for middle tier refresh
 				Security.CurUser=Userods.GetUserNoCache(Security.CurUser.UserNum);//UpdatePassword() changes multiple fields.  Refresh from db.
+			}
+			if(isAdminWithoutPassword) {//the log on window leaves both to this method
+				Security.IsUserLoggedIn=true;
+				SecurityLogs.MakeLogEntry(EnumPermType.UserLogOnOff,0,Lan.g(this,"User:")+" "+Security.CurUser.UserName+" "+Lan.g(this,"has logged on."));
 			}
 			if(passwordResetStatus==PasswordResetStatus.NotSaved) {
 				MessageBox.Show(message);//They are asked again at the next log on.
