@@ -1324,8 +1324,8 @@ namespace AdoptionValidation.Tests {
 				AdoptionRowCheck.Result result=AdoptionRowCheck.Run(db,Source(2),tampered);
 				Assert.IsTrue(result.Passed,string.Join("\r\n",result.ListFailures));
 				StringAssert.Contains(string.Join("\r\n",result.ListLines),"the Social Security numbers removed from the 2 entries migration-preview counts, nothing else "
-					+"in them changed; no other existing row changed or removed.");
-				StringAssert.Contains(string.Join("\r\n",result.ListLines),"securityloghash: the 2 hash row(s) of those entries deleted");
+					+"in them changed; the card tokens removed from the 1 entry migration-preview counts, nothing else in them changed; no other existing row changed or removed.");
+				StringAssert.Contains(string.Join("\r\n",result.ListLines),"securityloghash: the 3 hash row(s) of those entries deleted");
 				db.Use(tampered);
 				long numFirst=db.ScalarLong("SELECT MIN(SecurityLogNum) FROM securitylog WHERE CompName='SYNTHETIC'");
 				void AssertCaught(string what,string sqlTamper,string sqlUndo,string expected) {
@@ -1356,6 +1356,53 @@ namespace AdoptionValidation.Tests {
 				long hashNumPlanned=db.ScalarLong("SELECT SecurityLogHashNum FROM `"+Source(2)+"`.securityloghash WHERE SecurityLogNum="+numFirst);
 				AssertCaught("a hash left","INSERT INTO securityloghash (SecurityLogHashNum,SecurityLogNum,LogHash) VALUES ("+hashNumPlanned+","+numFirst+",'c3ludGhldGlj')",
 					"DELETE FROM securityloghash WHERE SecurityLogHashNum="+hashNumPlanned,"securityloghash changed");
+				Assert.IsTrue(AdoptionRowCheck.Run(db,Source(2),tampered).Passed,"Each undone, the copy passes again.");
+			}
+		}
+
+		///<summary>ANS-LEDGER (fork step 2026122310; owner, 2026-12-23: "Remove the tokens only"): the same for card tokens in the audit trail entries of credit cards and in the notes of
+		///X-Web answers: a token left, another line, another column or another row fails the row check, which names counts and row numbers, never a text.</summary>
+		[TestMethod]
+		public void RowCheck_HoldsTheCopyToTheTextsTheCardTokenStepLeaves() {
+			SkipIfNeeded();
+			string tampered=Rehearsal.DbPrefix+Tag+"_token";
+			List<string> listLog=new List<string>();
+			Assert.AreEqual(Program.ExitPass,Program.Run(new[] { "copy","--original",Adopted(2),"--database",tampered },listLog.Add),string.Join("\r\n",listLog));
+			using(Db db=Db.Open(_server)) {
+				Assert.AreEqual("Zip changed from: 00000 to 00001.\r\nXChargeToken changed.\r\nPayConnectToken changed.\r\nPaySimpleToken changed.\r\n"+OfficeFixture.ArrayAuditCardTexts[1],
+					Convert.ToString(db.Scalar("SELECT GROUP_CONCAT(LogText ORDER BY SecurityLogNum SEPARATOR '') FROM `"+Adopted(2)+"`.securitylog WHERE CompName='SYNTHETIC-CARD'")));
+				Assert.AreEqual("Deleted CreditCard: 31|"+OfficeFixture.ArrayXWebNotes[1],
+					Convert.ToString(db.Scalar("SELECT GROUP_CONCAT(PayNote ORDER BY XWebResponseNum SEPARATOR '|') FROM `"+Adopted(2)+"`.xwebresponse WHERE TransactionID='SYNTHETIC-CARD'")));
+				CardTokenPlan.Plan plan=CardTokenPlan.Make(db,Source(2));
+				Assert.AreEqual("1 1 1",plan.CountEntries+" "+plan.CountHashes+" "+plan.CountNotes);
+				StringAssert.Contains(string.Join("\r\n",plan.Lines()),"removes them from 1 audit trail entry of credit cards");
+				StringAssert.Contains(string.Join("\r\n",CardTokenPlan.Make(db,Adopted(2)).Lines()),"changes nothing");
+				AdoptionRowCheck.Result result=AdoptionRowCheck.Run(db,Source(2),tampered);
+				Assert.IsTrue(result.Passed,string.Join("\r\n",result.ListFailures));
+				StringAssert.Contains(string.Join("\r\n",result.ListLines),"xwebresponse: only the card's number left in the note of the 1 answer(s) migration-preview counts");
+				db.Use(tampered);
+				long logNum=db.ScalarLong("SELECT MIN(SecurityLogNum) FROM securitylog WHERE CompName='SYNTHETIC-CARD'");
+				long responseNum=db.ScalarLong("SELECT MIN(XWebResponseNum) FROM xwebresponse WHERE TransactionID='SYNTHETIC-CARD'");
+				void AssertCaught(string what,string sqlTamper,string sqlUndo,string expected) {
+					Assert.AreEqual(1,db.Execute(sqlTamper),what);
+					AdoptionRowCheck.Result resultTampered=AdoptionRowCheck.Run(db,Source(2),tampered);
+					string failures=string.Join("\r\n",resultTampered.ListFailures);
+					Assert.IsFalse(resultTampered.Passed,what);
+					StringAssert.Contains(failures,expected,what);
+					string all=failures+string.Join("\r\n",resultTampered.ListLines);
+					Assert.IsFalse(all.Contains("synthetic1") || all.Contains("synthetic3"),what+": no text is shown.");
+					db.Use(tampered);
+					Assert.AreEqual(1,db.Execute(sqlUndo),what+": undone");
+				}
+				const string CHANGED="Existing securitylog rows were removed or changed";
+				AssertCaught("a token left","UPDATE securitylog SET LogText=REPLACE(LogText,'XChargeToken changed.','XChargeToken changed from: XAWsynthetic1 to XAWsynthetic2.') WHERE SecurityLogNum="
+					+logNum,"UPDATE securitylog SET LogText=REPLACE(LogText,' from: XAWsynthetic1 to XAWsynthetic2.','.') WHERE SecurityLogNum="+logNum,CHANGED);
+				AssertCaught("another line changed","UPDATE securitylog SET LogText=REPLACE(LogText,'00001','00002') WHERE SecurityLogNum="+logNum,
+					"UPDATE securitylog SET LogText=REPLACE(LogText,'00002','00001') WHERE SecurityLogNum="+logNum,CHANGED);
+				AssertCaught("a card left in the note","UPDATE xwebresponse SET PayNote='Deleted CreditCard: {\"CreditCardNum\":31,\"XChargeToken\":\"XAWsynthetic3\"}' WHERE XWebResponseNum="+responseNum,
+					"UPDATE xwebresponse SET PayNote='Deleted CreditCard: 31' WHERE XWebResponseNum="+responseNum,"xwebresponse changed");
+				AssertCaught("another column","UPDATE xwebresponse SET Amount=1 WHERE XWebResponseNum="+responseNum,"UPDATE xwebresponse SET Amount=0 WHERE XWebResponseNum="+responseNum,
+					"xwebresponse changed");
 				Assert.IsTrue(AdoptionRowCheck.Run(db,Source(2),tampered).Passed,"Each undone, the copy passes again.");
 			}
 		}

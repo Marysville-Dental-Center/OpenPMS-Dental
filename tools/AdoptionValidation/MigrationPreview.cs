@@ -40,6 +40,8 @@ namespace AdoptionValidation {
 	///  and makes it the dental and eligibility default (OpenPmsApiClearinghousePlan).
 	///- the audit trail step (the SQL step 2026122220, AUDIT-SSN) removes the Social Security numbers that importing a form wrote into audit trail
 	///  entries, and deletes those entries' old hashes (AuditSsnPlan; counts only).
+	///- the card token step (the SQL step 2026122310, ANS-LEDGER) removes saved cards' tokens from audit trail entries, with those entries' old hashes, and
+	///  the whole card from the notes of X-Web answers (CardTokenPlan; counts only).
 	///adopt's row check (AdoptionRowCheck) holds the adopted copy to the same plans, made from the original. Two lines are about settings
 	///(docs/port-notes/SWMAP.md): the settings this program reads under Open Dental's own names, with what it will show (adoption keeps those rows
 	///as they are; runbook step 7.1 checks them), and the rows of release v0.0 the settings step (OdSettingNamesStep) would move, which an Open
@@ -76,6 +78,8 @@ namespace AdoptionValidation {
 			public OpenPmsApiClearinghousePlan.Plan PlanApiClearinghouse=new OpenPmsApiClearinghousePlan.Plan();
 			///<summary>What the audit trail's Social Security number step changes.</summary>
 			public AuditSsnPlan.Plan PlanAuditSsn=new AuditSsnPlan.Plan();
+			///<summary>What the card token step changes.</summary>
+			public CardTokenPlan.Plan PlanCardToken=new CardTokenPlan.Plan();
 			///<summary>What the UDS+ report row step changes.</summary>
 			public UdsPlusRowPlan.Plan PlanUdsPlus=new UdsPlusRowPlan.Plan();
 			///<summary>What the Insurance History step changes.</summary>
@@ -149,6 +153,7 @@ namespace AdoptionValidation {
 				listLines.AddRange(PlanPropertyDescs.Lines());
 				listLines.AddRange(PlanApiClearinghouse.Lines());
 				listLines.AddRange(PlanAuditSsn.Lines());
+				listLines.AddRange(PlanCardToken.Lines());
 				listLines.Add(GetReservedGrantsLine(ListReservedGrants));
 				listLines.Add(GetPluginLine(ListPluginRows));
 				return listLines;
@@ -336,6 +341,7 @@ namespace AdoptionValidation {
 			result.PlanPropertyDescs=ProgramPropertyDescPlan.Make(db,database);
 			result.PlanApiClearinghouse=OpenPmsApiClearinghousePlan.Make(db,database);
 			result.PlanAuditSsn=AuditSsnPlan.Make(db,database);
+			result.PlanCardToken=CardTokenPlan.Make(db,database);
 			result.ListReservedGrants=ReadReservedGrants(db,database,result.Plan26_1.IsFromBefore25_4);
 			result.ListPluginRows=ReadPluginRows(db,database);
 			return result;

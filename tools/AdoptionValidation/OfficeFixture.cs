@@ -155,6 +155,20 @@ namespace AdoptionValidation {
 		};
 		///<summary>How many of ArrayAuditImportTexts hold a Social Security number.</summary>
 		public const int CountAuditSsn=2;
+		///<summary>Audit trail entries as Open Dental's Edit Credit Card wrote them (EnumPermType.CreditCardEdit), with synthetic tokens: the first holds three, which fork step
+		///2026122310 removes; the second holds none and stays. Both have a hash row.</summary>
+		public static readonly string[] ArrayAuditCardTexts={
+			"Zip changed from: 00000 to 00001.\r\nXChargeToken changed from: XAWsynthetic1 to XAWsynthetic2.\r\nPayConnectToken changed from: 9000001 to .\r\n"
+				+"PaySimpleToken changed from:  to 7300009.\r\n",
+			"ItemOrder changed from: 1 to 2.\r\n",
+		};
+		///<summary>How many of ArrayAuditCardTexts hold a token.</summary>
+		public const int CountAuditCardToken=1;
+		///<summary>Notes of X-Web answers: of a card's deletion, with the whole card as Open Dental wrote it, and of a payment. (CreditCardNum 31.)</summary>
+		public static readonly string[] ArrayXWebNotes={
+			"Deleted CreditCard: {\"CreditCardNum\":31,\"PatNum\":1,\"Address\":\"\",\"Zip\":\"00000\",\"XChargeToken\":\"XAWsynthetic3\",\"CCNumberMasked\":\"XXXXXXXXXXXX1111\"}",
+			"Synthetic payment",
+		};
 
 		public class Summary {
 			public int AuditImportRows;
@@ -197,7 +211,8 @@ namespace AdoptionValidation {
 					+"B-SHELL step disables and deletes, and "+OtherButtons+" XVWeb toolbar button it keeps; the Trojan Express Collect program link (ProgramNum "
 					+TrojanProgramNum+") disabled, with "+TrojanProperties+" properties and its Account module button (ToolButItemNum "+TrojanButtonNum+"), as Open "
 					+"Dental's 19.2.29 conversion left it, of which the P262-LINKS step deletes the button only; "+AuditImportRows+" audit trail entries of imported forms "
-					+"with their hash rows, "+CountAuditSsn+" of them with a synthetic Social Security number, which step 2026122220 removes.";
+					+"with their hash rows, "+CountAuditSsn+" of them with a synthetic Social Security number, which step 2026122220 removes; "+ArrayAuditCardTexts.Length+" audit trail entries of credit cards, "+CountAuditCardToken
+					+" of them with synthetic card tokens, and "+ArrayXWebNotes.Length+" X-Web answers, one with a deleted card in its note, which step 2026122310 removes.";
 			}
 		}
 
@@ -269,6 +284,18 @@ namespace AdoptionValidation {
 				sink.Insert("securityloghash",new Row { ["SecurityLogHashNum"]=sink.NextId("securityloghash"),["SecurityLogNum"]=securityLogNum,
 					["LogHash"]="c3ludGhldGlj" });
 				summary.AuditImportRows++;
+			}
+			//Those of credit cards, and the X-Web answers.
+			foreach(string logText in ArrayAuditCardTexts) {
+				long securityLogNum=sink.NextId("securitylog");
+				sink.Insert("securitylog",new Row { ["SecurityLogNum"]=securityLogNum,["PermType"]=CardTokenPlan.PERM_CREDIT_CARD_EDIT,["UserNum"]=1,
+					["LogDateTime"]=new DateTime(2026,5,4,9,40,0),["LogText"]=logText,["PatNum"]=1,["CompName"]="SYNTHETIC-CARD" });
+				sink.Insert("securityloghash",new Row { ["SecurityLogHashNum"]=sink.NextId("securityloghash"),["SecurityLogNum"]=securityLogNum,
+					["LogHash"]="c3ludGhldGlj" });
+			}
+			foreach(string note in ArrayXWebNotes) {
+				sink.Insert(CardTokenPlan.TABLE_XWEBRESPONSE,new Row { ["XWebResponseNum"]=sink.NextId(CardTokenPlan.TABLE_XWEBRESPONSE),["PatNum"]=1,
+					["DateTUpdate"]=new DateTime(2026,5,4,9,41,0),["PayNote"]=note,["Amount"]=0,["TransactionID"]="SYNTHETIC-CARD" });
 			}
 			//A bridge with a password Open Dental encrypted, and a clearinghouse password in Open Dental's concealed form.
 			long programNum=sink.NextId("program");
