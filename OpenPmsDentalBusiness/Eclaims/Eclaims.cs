@@ -34,16 +34,18 @@ namespace OpenPmsDentalBusiness.Eclaims
 		///The queueItems must contain at least one item.  Each item in queueItems must have the same ClinicNum.  Cannot include Canadian.</summary>
 		///True when the claims were marked sent.
 		public static bool SendBatch(Clearinghouse clearinghouseClin,List<ClaimSendQueueItem> queueItems,EnumClaimMedType medType,
-			IFormClaimFormItemEdit formClaimFormItemEdit,Renaissance.FillRenaissanceDelegate fillRenaissance)
+			IFormClaimFormItemEdit formClaimFormItemEdit,Renaissance.FillRenaissanceDelegate fillRenaissance,ClaimLaunchReport claimLaunchReport=null)
 		{
-			return SendBatch(clearinghouseClin,queueItems,medType,formClaimFormItemEdit,fillRenaissance,x => MessageBox.Show(x),false);
+			return SendBatch(clearinghouseClin,queueItems,medType,formClaimFormItemEdit,fillRenaissance,x => MessageBox.Show(x),false,claimLaunchReport);
 		}
 
 		///<summary>SendBatch with where its messages go: actionShow gets each one (Send Claims shows them in a message box). isAutomatic (PREDET-2, a
 		///predetermination the program sends by itself): the 837 file is named without asking and a missing sender is not shown. True when the claims
-		///were marked sent; false when the batch stopped, after its message.</summary>
+		///were marked sent; false when the batch stopped, after its message: claimLaunchReport.IsUnconfirmed then says whether nobody knows if it went.
+		///</summary>
 		public static bool SendBatch(Clearinghouse clearinghouseClin,List<ClaimSendQueueItem> queueItems,EnumClaimMedType medType,
-			IFormClaimFormItemEdit formClaimFormItemEdit,Renaissance.FillRenaissanceDelegate fillRenaissance,Action<string> actionShow,bool isAutomatic)
+			IFormClaimFormItemEdit formClaimFormItemEdit,Renaissance.FillRenaissanceDelegate fillRenaissance,Action<string> actionShow,bool isAutomatic,
+			ClaimLaunchReport claimLaunchReport=null)
 		{
 			bool isClaimsAreaServed;
 			try {
@@ -55,10 +57,10 @@ namespace OpenPmsDentalBusiness.Eclaims
 			}
 			if(isClaimsAreaServed) {
 				//CLAIMS-MOVE-5: every batch (Send Claims, Edit Claim's Send, the predeterminations the program sends) goes through sendClaims.
-				return ClaimsSendRouted.SendBatch(queueItems,actionShow);
+				return ClaimsSendRouted.SendBatch(queueItems,actionShow,claimLaunchReport:claimLaunchReport);
 			}
 			string messageText="";
-			ClaimLaunchReport claimLaunchReport=new ClaimLaunchReport();//LEGACY-SEND: on which side of the hand-over a failed send failed
+			claimLaunchReport=claimLaunchReport??new ClaimLaunchReport();//LEGACY-SEND: on which side of the hand-over a failed send failed
 			if(clearinghouseClin.Eformat==ElectronicClaimFormat.Canadian){
 				actionShow(Lans.g("Eclaims","Cannot send Canadian claims as part of Eclaims.SendBatch."));
 				return false;

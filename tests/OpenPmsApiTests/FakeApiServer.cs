@@ -413,7 +413,7 @@ namespace OpenPmsApi.Tests {
 			if(Claims!=null && FakeClaimsApi.IsPath(path)) {
 				string queryClaims=recordedRequest.PathAndQuery.Contains('?') ? recordedRequest.PathAndQuery.Substring(recordedRequest.PathAndQuery.IndexOf('?')) : "";
 				FakeAnswer fakeAnswer=Claims.Answer(method,path,recordedRequest.Body,recordedRequest.GetHeader("If-Match"),queryClaims);
-				return (fakeAnswer.Status,fakeAnswer.Body,fakeAnswer.ETag,fakeAnswer.ContentType,false,false);
+				return (fakeAnswer.Status,fakeAnswer.Body,fakeAnswer.ETag,fakeAnswer.ContentType,false,fakeAnswer.IsAbort);
 			}
 			if(path.StartsWith("/workflow/",StringComparison.Ordinal)) {
 				string query=recordedRequest.PathAndQuery.Contains('?') ? recordedRequest.PathAndQuery.Substring(recordedRequest.PathAndQuery.IndexOf('?')) : "";

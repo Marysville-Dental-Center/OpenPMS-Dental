@@ -5,9 +5,12 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
 using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Clearinghouse;
+using OpenPmsDentalBusiness.Eclaims;
 
 namespace OpenPmsDentalBusiness {
 	public static class ClaimsSendRouted {
@@ -68,11 +71,19 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Eclaims.SendBatch: sendClaims sends the batch (the 837, its number, transactions and the claims marked sent), receives the sent claims
 		///as no payment when needed and asks the next insurance question before anything is written (G15); the queue items are then marked sent in
-		///memory as the program's code marks them. A refusal goes to actionShow in the API's words and nothing is sent. True when sent.</summary>
-		public static bool SendBatch(List<ClaimSendQueueItem> listClaimSendQueueItems,Action<string> actionShow,Func<ApiQuestion,string?>? funcAsk=null) {
+		///memory as the program's code marks them. A refusal goes to actionShow in the API's words and nothing is sent. True when sent. LEGACY-SEND: a
+		///lost answer is looked into (IsTakenAnyway); false with claimLaunchReport.IsUnconfirmed when nobody knows.</summary>
+		public static bool SendBatch(List<ClaimSendQueueItem> listClaimSendQueueItems,Action<string> actionShow,Func<ApiQuestion,string?>? funcAsk=null,
+			ClaimLaunchReport? claimLaunchReport=null)
+		{
+			List<long> listClaimNums=listClaimSendQueueItems.Select(x => x.ClaimNum).ToList();
+			Stopwatch stopwatch=Stopwatch.StartNew();
 			try {
-				ClaimSendResult? claimSendResult=ClaimsNextInsurance.SendAsking(funcAskUsed => ApiClaims.SendClaims(
-					listClaimSendQueueItems.Select(x => x.ClaimNum).ToList(),funcAskUsed),funcAsk);
+				ClaimSendResult? claimSendResult=ClaimsNextInsurance.SendAsking(funcAskUsed => ApiClaims.SendClaims(listClaimNums,x => {
+					string? answer=funcAskUsed(x);
+					stopwatch.Restart();//nothing was written before the answer
+					return answer;
+				}),funcAsk);
 				if(claimSendResult==null) {
 					ApiLog.Write("CLAIMS-MOVE: sendClaims for "+listClaimSendQueueItems.Count.ToString(CultureInfo.InvariantCulture)
 						+" claims not sent: its question was cancelled.");
@@ -80,15 +91,100 @@ namespace OpenPmsDentalBusiness {
 				}
 			}
 			catch(ApiException ex) {
-				ApiLog.Write("CLAIMS-MOVE: sendClaims for "+listClaimSendQueueItems.Count.ToString(CultureInfo.InvariantCulture)+" claims refused: "+ex.ToLogLine());
-				actionShow(GetRefusalText(ex));
-				return false;
+				ApiLog.Write("CLAIMS-MOVE: sendClaims for "+listClaimSendQueueItems.Count.ToString(CultureInfo.InvariantCulture)+" claims failed: "+ex.ToLogLine());
+				if(!IsTakenAnyway(ex,listClaimNums,stopwatch.Elapsed,actionShow,claimLaunchReport)) {
+					return false;
+				}
 			}
 			for(int i=0;i<listClaimSendQueueItems.Count;i++) {
 				listClaimSendQueueItems[i].ClaimStatus="S";
 			}
 			return true;
 		}
+
+		///<summary>Edit Claim's Resend: resendClaim, its question asked, a refusal to actionShow in the API's words. True when it was sent. LEGACY-SEND: it
+		///used to say nothing about a refusal, so the window logged and closed as after a send; a lost answer as for SendBatch.</summary>
+		public static bool Resend(long claimNum,bool isReplacement,Action<string> actionShow,Func<ApiQuestion,string?>? funcAsk=null,
+			ClaimLaunchReport? claimLaunchReport=null)
+		{
+			Stopwatch stopwatch=Stopwatch.StartNew();
+			try {
+				return ClaimsNextInsurance.SendAsking(funcAskUsed => ApiClaims.ResendClaim(claimNum,isReplacement,x => {
+					string? answer=funcAskUsed(x);
+					stopwatch.Restart();
+					return answer;
+				}),funcAsk)!=null;
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("CLAIMS-MOVE: resendClaim for claim "+claimNum.ToString(CultureInfo.InvariantCulture)+" failed: "+ex.ToLogLine());
+				return IsTakenAnyway(ex,new List<long> { claimNum },stopwatch.Elapsed,actionShow,claimLaunchReport);
+			}
+		}
+
+		#region A send whose answer is missing
+		///<summary>Tests only: the claims with a sent transaction of the last seconds, instead of the database (Etranss.GetClaimNumsSentWithin).</summary>
+		public static Func<List<long>,int,List<long>>? FuncReadSentWithinOverride { get; set; }
+		///<summary>Tests only: reads a claim's newest delivery instead of asking the API of this computer.</summary>
+		public static Func<long,ClearinghouseDelivery?>? FuncReadDeliveryOverride { get; set; }
+		///<summary>How far this computer's clock and the API server's may be apart.</summary>
+		private static readonly TimeSpan _timeSpanClocks=TimeSpan.FromMinutes(5);
+
+		///<summary>Whether a failed send may have been done all the same: it went out and no answer came, the API failed while it worked (it hands the
+		///batch over before it marks the claims), or its answer cannot be read. A refusal, and a call that never went out, are not.</summary>
+		private static bool MayHaveBeenTaken(ApiException apiException) {
+			if(apiException.OperationId!=ApiOperations.SendClaims.OperationId && apiException.OperationId!=ApiOperations.ResendClaim.OperationId) {
+				return false;//getClaim before a Resend, the session: the send itself was not made
+			}
+			return apiException is ApiUnavailableException apiUnavailableException ? apiUnavailableException.MayHaveReachedApi
+				: apiException.Status>=500 || (apiException.Status>=200 && apiException.Status<300);
+		}
+
+		///<summary>After a failed send of the claims, timeSpan ago: true when they went all the same (the send is all or nothing). A refusal is shown and
+		///false. When it cannot be known, that is shown, and claimLaunchReport says so.</summary>
+		private static bool IsTakenAnyway(ApiException apiException,List<long> listClaimNums,TimeSpan timeSpan,Action<string> actionShow,
+			ClaimLaunchReport? claimLaunchReport)
+		{
+			if(!MayHaveBeenTaken(apiException)) {
+				actionShow(GetRefusalText(apiException));
+				return false;
+			}
+			int seconds=(int)Math.Ceiling(timeSpan.TotalSeconds)+1;
+			List<long> listClaimNumsSent=FuncReadSentWithinOverride!=null ? FuncReadSentWithinOverride(listClaimNums,seconds)
+				: Etranss.GetClaimNumsSentWithin(listClaimNums,seconds);
+			if(listClaimNumsSent.Count>0) {
+				ApiLog.Write("CLAIMS-MOVE: the send was done: its transaction is there.");
+				return true;
+			}
+			bool isDeliveryRead=true;
+			try {
+				ClearinghouseDelivery? clearinghouseDelivery=FuncReadDeliveryOverride!=null ? FuncReadDeliveryOverride(listClaimNums[0])
+					: OpenPmsApiClaimsToSend.CreateClient().GetNewestDelivery(listClaimNums[0]);
+				if(clearinghouseDelivery!=null && clearinghouseDelivery.State!=OpenPmsApiClaimDelivery.StateCancelled
+					&& clearinghouseDelivery.DateTimeCreated>=DateTimeOffset.UtcNow-timeSpan-_timeSpanClocks)
+				{
+					ApiLog.Write("CLAIMS-MOVE: the send was taken: delivery "+clearinghouseDelivery.DeliveryNum.ToString(CultureInfo.InvariantCulture)+" is there.");
+					actionShow(Lans.g("Eclaims","The OpenPMS API has the claims and is sending them, although its answer did not come. Do not send them again."));
+					return true;
+				}
+			}
+			catch(Exception ex) when(ex is ApiException || ex is ClearinghouseApiNotServedException) {
+				ApiLog.Write("CLAIMS-MOVE: the delivery after a lost answer was not read: "+ex.GetType().Name);
+				isDeliveryRead=false;
+			}
+			if(apiException.Status>=500 && apiException.Status!=502 && apiException.Status!=504 && isDeliveryRead) {
+				actionShow(GetRefusalText(apiException));//The API itself answered, so it is not still at work, and nothing went.
+				return false;
+			}
+			if(claimLaunchReport!=null) {
+				claimLaunchReport.IsUnconfirmed=true;
+			}
+			actionShow((listClaimNums.Count==1 ? Lans.g("Eclaims","It is not known whether this claim was sent.")
+				: Lans.g("Eclaims","It is not known whether these claims were sent."))+"\r\n"+ClaimsAreaRouted.GetUserText(apiException)+"\r\n\r\n"
+				+Lans.g("Eclaims","Do not send again yet. Wait a few minutes, then look at Claim Status: it is Sent when the OpenPMS API took the claim.")+"\r\n"
+				+Lans.g("Eclaims","If it is still Waiting to Send then, send it again."));
+			return false;
+		}
+		#endregion A send whose answer is missing
 
 		///<summary>Tests only: reads a claim and its rows instead of the database (Claims.GetClaim, ClaimProcs.RefreshForClaims).</summary>
 		public static Func<long,(Claim? claim,List<ClaimProc> listClaimProcs)>? FuncReadClaimWithProcsOverride { get; set; }

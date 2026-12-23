@@ -1,0 +1,212 @@
+// LEGACY-SEND, slice LS-0 (docs/port-notes/LEGACY-LS0.md, "Edit Claim, whoever sends"): what the program makes of a send through the OpenPMS API that did not
+// answer "sent": a refusal and a cancelled question are not sent; a lost answer is looked into (the claim's transaction, then its delivery) before
+// anything is said, and is "not known" when neither tells. Resend the same: it said nothing, so Edit Claim logged and closed as after a send. On the
+// fake API; no database. Synthetic data only.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Net.Http;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Clearinghouse;
+using OpenPmsDentalBusiness.Eclaims;
+using B=OpenPmsDentalBusiness;
+
+namespace OpenPmsApi.Tests {
+	[TestClass]
+	public class ClaimsSendOutcomeTests {
+		private FakeApiServer _server=null!;
+		private ApiTransport _transport=null!;
+		private ApiSession _session=null!;
+		private readonly List<string> _listShown=new List<string>();
+		private int _countDeliveryReads;
+		private FakeClaimsApi Fake => _server.Claims!;
+
+		[TestInitialize]
+		public void TestInitialize() {
+			_server=ApiTestKit.StartServer();
+			_server.Claims=new FakeClaimsApi();
+			_transport=ApiTestKit.CreateTransport(_server.Address,new List<string>());
+			_session=ApiSession.Open(_transport,TimeProvider.System,7,ApiAuthMethod.Password,"WORKSTATION-1",null);
+			ApiClaims.FuncGetSessionOverride=() => _session;
+			ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.Claims;
+			_listShown.Clear();
+			_countDeliveryReads=0;
+			B.ClaimsSendRouted.FuncReadSentWithinOverride=(listClaimNums,seconds) => new List<long>();
+			SetDelivery(() => null);
+		}
+
+		[TestCleanup]
+		public void TestCleanup() {
+			B.ClaimsSendRouted.FuncReadSentWithinOverride=null;
+			B.ClaimsSendRouted.FuncReadDeliveryOverride=null;
+			ApiRouting.FuncIsRoutedOverride=null;
+			ApiClaims.FuncGetSessionOverride=null;
+			_transport.Dispose();
+			_server.Dispose();
+		}
+
+		private void SetDelivery(Func<ClearinghouseDelivery?> funcDelivery) {
+			B.ClaimsSendRouted.FuncReadDeliveryOverride=claimNum => {
+				_countDeliveryReads++;
+				return funcDelivery();
+			};
+		}
+
+		///<summary>Sends claim 81 as Send does (Eclaims.SendBatch) or as Edit Claim's Resend does. The outcome as Edit Claim takes it.</summary>
+		private ClaimSendOutcome Send(bool isResend,out string claimStatus) {
+			_listShown.Clear();
+			ClaimLaunchReport claimLaunchReport=new ClaimLaunchReport();
+			List<B.ClaimSendQueueItem> listClaimSendQueueItems=new List<B.ClaimSendQueueItem> { new B.ClaimSendQueueItem { ClaimNum=81,ClaimStatus="W" } };
+			bool isSent=isResend ? B.ClaimsSendRouted.Resend(81,true,_listShown.Add,x => null,claimLaunchReport)
+				: B.Eclaims.Eclaims.SendBatch(new B.Clearinghouse(),listClaimSendQueueItems,B.EnumClaimMedType.Dental,null,null,_listShown.Add,false,claimLaunchReport);
+			claimStatus=listClaimSendQueueItems[0].ClaimStatus;
+			return ClaimSendDecision.GetOutcome(isSent,claimLaunchReport.IsUnconfirmed);
+		}
+
+		private static string GetOperation(bool isResend) {
+			return isResend ? "resendClaim" : "sendClaims";
+		}
+
+		[TestMethod]
+		[DataRow(false)]
+		[DataRow(true)]
+		public void ARefusal_IsNotSent_AndIsShown(bool isResend) {
+			Fake.AnswerProblem(GetOperation(isResend),409,ApiClaims.CodeAttachmentsIncomplete,"An attachment is not completed.");
+			B.ClaimsSendRouted.FuncReadSentWithinOverride=(listClaimNums,seconds) => throw new AssertFailedException("A refusal is not looked into.");
+			Assert.AreEqual(ClaimSendOutcome.NotSent,Send(isResend,out string claimStatus));
+			Assert.AreEqual("W",claimStatus);
+			StringAssert.StartsWith(_listShown.Single(),"An attachment is not completed.");
+		}
+
+		[TestMethod]
+		[DataRow(false)]
+		[DataRow(true)]
+		public void AQuestionCancelled_IsNotSent(bool isResend) {
+			Fake.AnswerProblem(GetOperation(isResend),409,ApiClaims.CodeQuestion,"A question.",new ProblemQuestion { Code="next_insurance_claims",Text="Synthetic?",
+				Choices=new List<ProblemQuestionChoicesItem> { new ProblemQuestionChoicesItem { Label="Send",Value="Send" } } });
+			Assert.AreEqual(ClaimSendOutcome.NotSent,Send(isResend,out _));
+			Assert.AreEqual(0,_listShown.Count);
+			Assert.AreEqual(1,Fake.Calls.Count(x => x.OperationId==GetOperation(isResend)));
+		}
+
+		[TestMethod]
+		public void Resend_Taken_IsSent_AndAFailedReadBeforeIt_IsNot() {
+			Fake.AnswerJson("resendClaim",new Claim { ClaimNum=81 });
+			Assert.AreEqual(ClaimSendOutcome.Sent,Send(true,out _));
+			Assert.AreEqual(0,_listShown.Count);
+			Fake.Answer("getClaim",call => new FakeAnswer { IsAbort=true });
+			Assert.AreEqual(ClaimSendOutcome.NotSent,Send(true,out _),"The send itself was never made.");
+			Assert.AreEqual(1,Fake.Calls.Count(x => x.OperationId=="resendClaim"));
+			Assert.AreEqual(1,_listShown.Count);
+		}
+
+		[TestMethod]
+		[DataRow(false)]
+		[DataRow(true)]
+		public void AnAnswerThatIsLost_IsLookedInto(bool isResend) {
+			Fake.Answer(GetOperation(isResend),call => new FakeAnswer { IsAbort=true });
+			//Its transaction is there: it went, and there is nothing to say.
+			List<long> listAsked=new List<long>();
+			B.ClaimsSendRouted.FuncReadSentWithinOverride=(listClaimNums,seconds) => {
+				Assert.IsTrue(seconds>=1 && seconds<120);
+				listAsked.AddRange(listClaimNums);
+				return listClaimNums;
+			};
+			Assert.AreEqual(ClaimSendOutcome.Sent,Send(isResend,out string claimStatus));
+			Assert.AreEqual(0,_listShown.Count);
+			CollectionAssert.AreEqual(new long[] { 81 },listAsked);
+			Assert.AreEqual(0,_countDeliveryReads);
+			Assert.IsTrue(isResend || claimStatus=="S","Send Claims takes it off its list.");
+			//Not marked yet, but the API has a delivery made just now: never offered as unsent.
+			B.ClaimsSendRouted.FuncReadSentWithinOverride=(listClaimNums,seconds) => new List<long>();
+			SetDelivery(() => new ClearinghouseDelivery { DeliveryNum=501,State="Pending",DateTimeCreated=DateTimeOffset.UtcNow });
+			Assert.AreEqual(ClaimSendOutcome.Sent,Send(isResend,out _));
+			StringAssert.Contains(_listShown.Single(),"Do not send them again.");
+			//Nothing tells: an older delivery is an earlier send's, a cancelled one goes nowhere, and one that cannot be read says nothing.
+			foreach(Func<ClearinghouseDelivery?> funcDelivery in new Func<ClearinghouseDelivery?>[] { () => null,
+				() => new ClearinghouseDelivery { DeliveryNum=500,State="Confirmed",DateTimeCreated=DateTimeOffset.UtcNow.AddDays(-3) },
+				() => new ClearinghouseDelivery { DeliveryNum=502,State="Cancelled",DateTimeCreated=DateTimeOffset.UtcNow },
+				() => throw new ApiUnavailableException("listClearinghouseDeliveries","The synthetic API is not answering.") })
+			{
+				SetDelivery(funcDelivery);
+				Assert.AreEqual(ClaimSendOutcome.NotKnown,Send(isResend,out claimStatus));
+				Assert.AreEqual("W",claimStatus);
+				StringAssert.StartsWith(_listShown.Single(),"It is not known whether this claim was sent.");
+				StringAssert.Contains(_listShown.Single(),"look at Claim Status");
+			}
+		}
+
+		///<summary>The API hands the batch over before it marks the claims: an error of its own may come after that.</summary>
+		[TestMethod]
+		public void AnErrorOfTheApi_IsNotSent_OnlyWhenNothingIsThere() {
+			Fake.AnswerProblem("sendClaims",500,"internal","Something went wrong.");
+			Assert.AreEqual(ClaimSendOutcome.NotSent,Send(false,out _));
+			StringAssert.StartsWith(_listShown.Single(),"Something went wrong.");
+			SetDelivery(() => new ClearinghouseDelivery { DeliveryNum=501,State="Held",DateTimeCreated=DateTimeOffset.UtcNow });
+			Assert.AreEqual(ClaimSendOutcome.Sent,Send(false,out _));
+			SetDelivery(() => throw new ApiUnavailableException("listClearinghouseDeliveries","The synthetic API is not answering."));
+			Assert.AreEqual(ClaimSendOutcome.NotKnown,Send(false,out _));
+		}
+
+		[TestMethod]
+		public void AnApiThatIsNotThere_IsNotSent() {
+			_server.Dispose();
+			B.ClaimsSendRouted.FuncReadSentWithinOverride=(listClaimNums,seconds) => throw new AssertFailedException("It never went out.");
+			Assert.AreEqual(ClaimSendOutcome.NotSent,Send(false,out string claimStatus));
+			Assert.AreEqual("W",claimStatus);
+			Assert.AreEqual(1,_listShown.Count);
+		}
+
+		private class ScriptedHandler:HttpMessageHandler {
+			public readonly Queue<HttpRequestError> QueueErrors=new Queue<HttpRequestError>();
+
+			protected override HttpResponseMessage Send(HttpRequestMessage httpRequestMessage,CancellationToken cancellationToken) {
+				throw new HttpRequestException(QueueErrors.Dequeue(),"synthetic");
+			}
+
+			protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage httpRequestMessage,CancellationToken cancellationToken) {
+				throw new HttpRequestException(QueueErrors.Dequeue(),"synthetic");
+			}
+		}
+
+		///<summary>The transport tries once more: when the first try's answer is lost and the second one is refused, the first may have been done.</summary>
+		[TestMethod]
+		[DataRow(HttpRequestError.ConnectionError,HttpRequestError.ConnectionError,false)]
+		[DataRow(HttpRequestError.ResponseEnded,HttpRequestError.ConnectionError,true)]
+		[DataRow(HttpRequestError.ConnectionError,HttpRequestError.ResponseEnded,true)]
+		public void TheFirstTryCountsToo(HttpRequestError httpRequestError1,HttpRequestError httpRequestError2,bool isExpected) {
+			ScriptedHandler scriptedHandler=new ScriptedHandler();
+			scriptedHandler.QueueErrors.Enqueue(httpRequestError1);
+			scriptedHandler.QueueErrors.Enqueue(httpRequestError2);
+			using ApiTransport apiTransport=new ApiTransport(ApiAddress.Parse(_server.Address),new HttpClient(scriptedHandler),null,line => { },true);
+			ApiUnavailableException ex=Assert.ThrowsExactly<ApiUnavailableException>(() => apiTransport.Send<SystemHealth>(new ApiCall(ApiOperations.GetHealth)));
+			Assert.AreEqual(isExpected,ex.MayHaveReachedApi);
+			Assert.AreEqual(0,scriptedHandler.QueueErrors.Count);
+		}
+
+		private static string Read(params string[] arrayParts) {
+			DirectoryInfo? directoryInfo=new DirectoryInfo(AppContext.BaseDirectory);
+			while(directoryInfo!=null && !File.Exists(Path.Combine(directoryInfo.FullName,"OpenDental.Local.slnf"))) {
+				directoryInfo=directoryInfo.Parent;
+			}
+			return File.ReadAllText(Path.Combine(directoryInfo!.FullName,Path.Combine(arrayParts))).Replace("\r\n","\n");
+		}
+
+		///<summary>The API writes "Claim sent from ..." itself for each claim it sends: the windows wrote it a second time.</summary>
+		[TestMethod]
+		public void TheWindows_LogOnlyWhatTheProgramSent() {
+			string sendClaims=Read("OpenPmsDental","Forms","FormClaimsSend.cs");
+			Assert.IsTrue(Regex.IsMatch(sendClaims,@"if\(!isSentByProgram\) \{[^\n]*\n\t+continue;\n\t+\}\n[^\n]*\n\t+SecurityLogs\.MakeLogEntry\(EnumPermType\.ClaimSend,[^\n]*Claim sent from Claims Send Window\."));
+			string editClaim=Read("OpenPmsDental","Forms","FormClaimEdit.cs");
+			Assert.IsTrue(Regex.IsMatch(editClaim,@"if\(claimSendNext\.IsLogged\) \{\n\t+SecurityLogs\.MakeLogEntry\(EnumPermType\.ClaimSend,[^\n]*Claim sent from Claim Edit Window\."));
+			Assert.AreEqual(1,Regex.Matches(editClaim,"Claim sent from Claim Edit Window").Count);
+		}
+	}
+}

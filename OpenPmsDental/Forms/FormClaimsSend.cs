@@ -856,6 +856,7 @@ namespace OpenPmsDental{
 			}
 			List<ClaimSendQueueItem> listClaimSendQueueItemsSelected=gridMain.SelectedTags<ClaimSendQueueItem>();
 			Cursor=Cursors.WaitCursor;
+			bool isSentByProgram=!OpenPmsApiClearinghouse.IsClaimsAreaTheApis();
 			List<ClaimSendQueueItem> listClaimSendQueueItems=ClaimL.SendClaimSendQueueItems(listClaimSendQueueItemsSelected,hqClearinghouseNum);
 			List<long> listClaimNums=new List<long>();
 			for(int i=0;i<listClaimSendQueueItems.Count;i++) {
@@ -876,6 +877,9 @@ namespace OpenPmsDental{
 					//Find the claim in the unfiltered list that was just sent and remove it.
 					//(Find the index of listTempQueueItem c where c.ClaimNum is the same as the ClaimNum of the item just sent.)
 					listClaimSendQueueItemsTemps.RemoveAt(listClaimSendQueueItemsTemps.FindIndex(c => c.ClaimNum==listClaimSendQueueItems[i].ClaimNum));
+					if(!isSentByProgram) {//LEGACY-SEND: the OpenPMS API wrote the same line as it sent the claim; each send was logged twice
+						continue;
+					}
 					//one securitylog entry for each sent claim
 					SecurityLogs.MakeLogEntry(EnumPermType.ClaimSend,listClaimSendQueueItems[i].PatNum,Lan.g(this,"Claim sent from Claims Send Window."),
 						listClaimSendQueueItems[i].ClaimNum,listClaimSendQueueItems[i].SecDateTEdit);

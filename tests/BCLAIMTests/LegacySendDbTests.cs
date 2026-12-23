@@ -356,6 +356,21 @@ namespace BCLAIMTests {
 		}
 		#endregion A claim that may have gone out
 
+		///<summary>After a lost answer of the OpenPMS API: only a send of the last seconds counts, neither an older one nor a print.</summary>
+		[TestMethod]
+		public void GetClaimNumsSentWithin_OnlyASendOfTheLastSeconds() {
+			Claim claimNow=InsertClaim();
+			Claim claimOld=InsertClaim();
+			Claim claimPrinted=InsertClaim();
+			Etranss.SetClaimSentOrPrinted(claimNow.ClaimNum,"W",claimNow.PatNum,0,EtransType.ClaimSent,1,1);
+			Etrans etransOld=Etranss.SetClaimSentOrPrinted(claimOld.ClaimNum,"W",claimOld.PatNum,0,EtransType.ClaimSent,1,1);
+			DataCore.NonQ("UPDATE etrans SET DateTimeTrans=NOW()-INTERVAL 10 MINUTE WHERE EtransNum="+etransOld.EtransNum);
+			Etranss.SetClaimSentOrPrinted(claimPrinted.ClaimNum,"W",claimPrinted.PatNum,0,EtransType.ClaimPrinted,0,1);
+			CollectionAssert.AreEqual(new[] { claimNow.ClaimNum },
+				Etranss.GetClaimNumsSentWithin(new List<long> { claimNow.ClaimNum,claimOld.ClaimNum,claimPrinted.ClaimNum },60));
+			Assert.AreEqual(0,Etranss.GetClaimNumsSentWithin(new List<long>(),60).Count);
+		}
+
 		///<summary>Bug 25: the dates of a claim sent again, written once it went.</summary>
 		[TestMethod]
 		public void SetDatesResent_DateSentAlways_DateResentOnlyAsTheOriginal() {

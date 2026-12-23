@@ -529,6 +529,8 @@ and how a claim is marked of which nobody knows whether it went: [port note](../
 | 31 **!** | Lantek.cs:17-23; VyneDental.cs:18-24 | their program does not start: the claims wait and the file stays for its next start: **twice** | **Fixed (LS-0):** the file is removed |
 | 32 | ClaimConnect.cs:894-898 | an approved answer without a payment crashed the fetch, and staff read that their password might be wrong | **Fixed (LS-0)** |
 | 33 | Ramq.cs:78 | a claim whose plan was dropped from the patient since stopped the whole batch halfway | **Fixed (LS-0)** |
+| 34 **!** | FormClaimEdit.cs (SendClaim); FormClaimEdit.ClaimsMove.cs (ResendClaimRouted) | setting off: the API refuses the claim or its answer is lost, and Edit Claim dates it, logs "Claim sent ..." and closes | **Fixed (LS-0):** one table decides; a lost answer is looked into first |
+| 35 | FormClaimsSend.cs:880; FormClaimEdit.cs | setting off: the API logs each claim it sends, and the window logged it again | **Fixed (LS-0):** only what the program sent |
 | A1 | `era_posting.rs` | no second importer, as this design first said: the specification's words were wrong and are corrected. What was wrong: `EraPosting` did not look at Edit Claim's record lock, so with the setting on the window's save could take a posted payment back | API: written, it waits until the window closes |
 | A2 | `claims_edit.rs` (`owner_view`) | every waiting claim counts as in flight: the setting can hardly be turned on | API, LS-2: only a claim waiting for its seat counts |
 | A3 | `claims/x837/validate.rs` (`missing_for_new_claim`) | with "require no missing data", a new claim for any format but 5010 is refused, always | API, LS-2 |
@@ -559,7 +561,7 @@ The program's run against the stand-in API and stand-in connections; none reache
 
 | Slice | What | Needs |
 |---|---|---|
-| LS-0 | **Built** ([port note](../port-notes/LEGACY-LS0.md)), in the released paths: bugs 1 to 4, 8 to 11, 15, 16, 18, 25, 28 to 33 and the window's part of 5, each with its test. They needed no new operation | - |
+| LS-0 | **Built** ([port note](../port-notes/LEGACY-LS0.md)), in the released paths: bugs 1 to 4, 8 to 11, 15, 16, 18, 25, 28 to 35 and the window's part of 5, each with its test. They needed no new operation | - |
 | LS-1 | The specification: section 6, the feature, the changed texts of `ClaimsOwner`, the jobs and the question's `Send` | the answers of 12 |
 | LS-2 | The service: the two questions "owns" and "sends", the second row, the area answered with the setting on, the jobs of section 10, A2 to A4 | LS-1 |
 | LS-3 | The service: sends, settling, evidence, the import | LS-1 |

@@ -14,6 +14,7 @@ using System.Linq;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Eclaims;
 using Claim=OpenPmsDentalBusiness.Claim;
 using ClaimProc=OpenPmsDentalBusiness.ClaimProc;
 using Procedure=OpenPmsDentalBusiness.Procedure;
@@ -143,8 +144,10 @@ namespace OpenPmsDental {
 		///<summary>CLAIMS-MOVE-5: Resend's send with the claims area served: resendClaim (its ETag read with getClaim) sets the correction type or the
 		///dates resent and sends the claim as sendClaims does. False for a plain Send or the area not served (Eclaims.SendBatch runs, routed itself).
 		///A refusal is shown in the API's words. CLAIMS-MOVE-13 (S14): the API then receives the claim as no payment when the practice does that, and
-		///asks the next insurance's question, asked here as Send Claims asks it (a Print answer's claims printed by the program).</summary>
-		private bool ResendClaimRouted() {
+		///asks the next insurance's question, asked here as Send Claims asks it (a Print answer's claims printed by the program). LEGACY-SEND: isSent and
+		///claimLaunchReport say what became of it.</summary>
+		private bool ResendClaimRouted(ClaimLaunchReport claimLaunchReport,out bool isSent) {
+			isSent=false;
 			if(_isResendReplacement==null) {
 				return false;
 			}
@@ -152,13 +155,12 @@ namespace OpenPmsDental {
 				if(!ApiClaims.IsClaimsAreaServed()) {
 					return false;
 				}
-				bool isReplacement=_isResendReplacement.Value;
-				ClaimsNextInsurance.SendAsking(funcAskUsed => ApiClaims.ResendClaim(_claim.ClaimNum,isReplacement,funcAskUsed),ClaimsApiQuestionL.Ask);
 			}
-			catch(ApiException ex) {
-				ApiLog.Write("CLAIMS-MOVE: resendClaim for claim "+_claim.ClaimNum+" refused: "+ex.ToLogLine());
+			catch(ApiException ex) {//The API owns the claims area and does not answer: nothing is sent.
 				MessageBox.Show(this,ClaimsSendRouted.GetRefusalText(ex));
+				return true;
 			}
+			isSent=ClaimsSendRouted.Resend(_claim.ClaimNum,_isResendReplacement.Value,x => MessageBox.Show(this,x),ClaimsApiQuestionL.Ask,claimLaunchReport);
 			return true;
 		}
 

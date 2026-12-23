@@ -485,6 +485,19 @@ namespace OpenPmsDentalBusiness{
 			Etrans835Attaches.DeleteMany(-1,etrans.EtransNum);
 		}
 
+		///<summary>LEGACY-SEND: those of the claims with a sent transaction of the last seconds, by the database's clock, which wrote it.</summary>
+		public static List<long> GetClaimNumsSentWithin(List<long> listClaimNums,int seconds) {
+			if(listClaimNums.Count==0) {
+				return new List<long>();
+			}
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetObject<List<long>>(MethodBase.GetCurrentMethod(),listClaimNums,seconds);
+			}
+			string command="SELECT DISTINCT ClaimNum FROM etrans WHERE ClaimNum IN ("+string.Join(",",listClaimNums.Select(x => POut.Long(x)))+") "
+				+"AND Etype="+POut.Int((int)EtransType.ClaimSent)+" AND DateTimeTrans>=NOW()-INTERVAL "+POut.Int(seconds)+" SECOND";
+			return Db.GetListLong(command);
+		}
+
 		///<summary>Sets the status of the claim to sent (if not already received), usually as part of printing.  Also makes an entry in etrans.  If this is Canadian eclaims, then this function gets run first.  If the claim is to be sent elecronically, then the messagetext is created after this method and an attempt is made to send the claim.  Finally, the messagetext is added to the etrans.  This is necessary because the transaction numbers must be incremented and assigned to each claim before creating the message and attempting to send.  For Canadians, it will always record the attempt as an etrans even if claim is not set to status of sent.</summary>
 		public static Etrans SetClaimSentOrPrinted(long claimNum,string claimStatus,long patNum,long clearinghouseNum,EtransType etype,int batchNumber,long userNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {

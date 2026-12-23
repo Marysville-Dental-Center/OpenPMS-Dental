@@ -320,7 +320,7 @@ namespace OpenPmsApi.Tests {
 				(string)listResends[1].BodyJson!["Answers"]![B.ClaimsNextInsurance.CodeNextInsuranceClaims]!);
 			Assert.IsTrue((bool)listResends[1].BodyJson!["AsReplacement"]!);
 			StringAssert.Contains(MethodBody(ReadSource("OpenPmsDental","Forms","FormClaimEdit.ClaimsMove.cs"),"private bool ResendClaimRouted("),
-				"ClaimsNextInsurance.SendAsking(funcAskUsed => ApiClaims.ResendClaim(_claim.ClaimNum,isReplacement,funcAskUsed),ClaimsApiQuestionL.Ask);");
+				"isSent=ClaimsSendRouted.Resend(_claim.ClaimNum,_isResendReplacement.Value,x => MessageBox.Show(this,x),ClaimsApiQuestionL.Ask,claimLaunchReport);");
 		}
 
 		[TestMethod]

@@ -100,6 +100,10 @@ namespace OpenPmsDentalBusiness.Api {
 	///<summary>The API could not be reached: not answering, the connection broke, the answer timed out, or the TLS handshake failed (the server's
 	///certificate refused, with the reason). A routed area is unavailable until the API is back; nothing falls back to the database (3.3).</summary>
 	public class ApiUnavailableException:ApiException {
+		///<summary>LEGACY-SEND: the request, or an earlier try of it, went out before the connection failed, so the API may have done what it asked. False
+		///when no try ever reached the API.</summary>
+		public bool MayHaveReachedApi { get; internal set; }
+
 		public ApiUnavailableException(string operationId,string message,Exception? inner=null)
 			:base(operationId,0,"","",message,null,inner)
 		{

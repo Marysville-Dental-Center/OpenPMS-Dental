@@ -278,7 +278,7 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(2,Regex.Matches(tracking,Regex.Escape("MessageBox.Show(this,ClaimsAreaRouted.GetUserText(ex));")).Count);
 			Assert.IsFalse(tracking.Contains("MessageBox.Show(this,ex.Message);"));
 			string bodySave=MethodBody(ReadSource("OpenPmsDental","Forms","FormClaimEdit.cs"),"private void SaveCleanup(");
-			AssertBefore(bodySave,"if(!IsClaimsAreaServedNow()) {//CLAIMS-MOVE-12 (F31)","\"Claim saved for \"");
+			AssertBefore(bodySave,"if(!OpenPmsApiClearinghouse.IsClaimsAreaTheApis()) {//CLAIMS-MOVE-12 (F31)","\"Claim saved for \"");
 			AssertBefore(bodySave,"\"Claim saved for \"","Delivery_LogOnSave(dateTimeClaimSecEdit);");
 		}
 		#endregion F29 to F31

@@ -1926,7 +1926,7 @@ namespace OpenPmsDentalBusiness{
 		///Fields that have financial impact other than write-off are set to $0. Ignores preauths.
 		///Returns true if the claim and claimprocs are received in this method.</summary>
 		public static bool ReceiveAsNoPaymentIfNeeded(long claimNum) {
-			if(Api.ApiClaims.IsClaimsAreaServed()) {
+			if(Eclaims.OpenPmsApiClearinghouse.IsClaimsAreaTheApis()) {//LEGACY-SEND: also while the API does not answer: this only reads
 				//CLAIMS-MOVE-5 follow-up (G15 of docs/specs/claims-move-program.md): the API's send and print received the claim as no payment when the
 				//practice auto-receives claims without assignment, and asked the next insurance question; true when the claim is so received.
 				return ClaimsSendRouted.IsReceivedAsNoPayment(claimNum,DateTime.Today);

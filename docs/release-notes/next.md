@@ -225,6 +225,7 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 - Adding a procedure for a patient who already has planned procedures no longer makes second insurance estimates for them, which stopped their claim.
 - Edit Claim: OK no longer undoes what the program did to the claim while the window was open, such as marking it Sent or Received or filing the payer's claim number.
   When you changed the same field, it says so and saves nothing.
+- Edit Claim: when a claim could not be sent, the window stays open and nothing says it was sent; when the OpenPMS API's answer is lost, Open PMS looks whether the claim went and tells you ([port note](../port-notes/LEGACY-LS0.md)).
 
 ### Sending claims with Legacy Open Dental claims on
 

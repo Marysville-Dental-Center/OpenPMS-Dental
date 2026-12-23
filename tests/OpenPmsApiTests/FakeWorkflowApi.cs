@@ -15,6 +15,8 @@ using OpenPmsDentalBusiness.Api;
 namespace OpenPmsApi.Tests {
 	///<summary>The answer the fake gives: status, body, ETag, media type.</summary>
 	public sealed class FakeAnswer {
+		///<summary>The connection is cut after the request came: the claims area's fake only.</summary>
+		public bool IsAbort;
 		public int Status;
 		public string Body="";
 		public string ETag="";

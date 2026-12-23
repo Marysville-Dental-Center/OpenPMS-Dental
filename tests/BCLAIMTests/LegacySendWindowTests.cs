@@ -7,6 +7,7 @@ using System.IO;
 using System.Text.RegularExpressions;
 using ForkMigrationTests;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDentalBusiness.Eclaims;
 
 namespace BCLAIMTests {
 	[TestClass]
@@ -35,19 +36,49 @@ namespace BCLAIMTests {
 		[TestMethod]
 		public void EditClaim_WhatWasNotSent_IsNotLoggedAsSent() {
 			string sendClaim=GetMethod(EDIT_CLAIM,"private void SendClaim() {","\n\t\t}\n");
-			AssertOrder(sendClaim,"ClaimL.ConfirmUnconfirmed(","isSent=Eclaims.SendBatch(","finally {","Cursor=Cursors.Default;","if(!isSent && isSentByProgram) {",
-				"UnconfirmedSends.GetForClaims(","SaveCleanup();","return;","Claims.SetDatesResent(","\"Claim sent from Claim Edit Window.\"");
+			AssertOrder(sendClaim,"ClaimL.ConfirmUnconfirmed(","isSentByProgram=isCanadian || !OpenPmsApiClearinghouse.IsClaimsAreaTheApis();","isSent=Eclaims.SendBatch(",
+				"claimSendOutcome=ClaimSendDecision.GetOutcome(isSent,claimLaunchReport.IsUnconfirmed);","finally {","Cursor=Cursors.Default;","ClaimSendDecision.GetNext(",
+				"if(claimSendNext.IsDated) {","SaveDatesResent(","if(claimSendNext.IsLogged) {","\"Claim sent from Claim Edit Window.\"","if(claimSendNext.IsReadAgain) {",
+				"ReadClaimAgain();","if(claimSendNext.IsClosed) {","SaveCleanup();");
+			Assert.AreEqual(1,Regex.Matches(sendClaim,Regex.Escape("SaveCleanup();")).Count-Regex.Matches(sendClaim,Regex.Escape("//	SaveCleanup();")).Count);
 		}
 
 		///<summary>Bug 25: the dates of a claim sent again are not in the save before the send.</summary>
 		[TestMethod]
 		public void EditClaim_TheDatesResent_WaitForTheSend() {
 			string sendClaim=GetMethod(EDIT_CLAIM,"private void SendClaim() {","\n\t\t}\n");
-			AssertOrder(sendClaim,"bool isSentByProgram=!OpenPmsApiClearinghouse.IsClaimsAreaTheApis();","if(comboCorrectionType.SelectedIndex!=0 && !isSentByProgram) {",
-				"textDateSent.Text=DateTime.Now.ToShortDateString();","UpdateClaim();");
 			string resend=GetMethod(EDIT_CLAIM,"private void butResend_Click(","\n\t\t}\n");
-			AssertOrder(resend,"if(OpenPmsApiClearinghouse.IsClaimsAreaTheApis()) {","_claim.DateResent=DateTime.Now;","SendClaim();");
-			Assert.AreEqual(1,Regex.Matches(resend,Regex.Escape("_claim.DateResent=")).Count);
+			foreach(string body in new[] { sendClaim,resend }) {
+				Assert.IsFalse(body.Contains("textDateSent.Text=") || body.Contains("_claim.DateResent=") || body.Contains("_claim.DateSent="));
+			}
+		}
+
+		///<summary>What Edit Claim does after every kind of send (ClaimSendDecision): never a log line, a date or the end of the window for a claim that was
+		///refused; nothing logged twice.</summary>
+		[TestMethod]
+		//outcome, by the program, resend, correction, read-only, received before: logged, dated, read again, closed
+		[DataRow(ClaimSendOutcome.Sent,true,false,false,false,false,true,false,false,true)]
+		[DataRow(ClaimSendOutcome.Sent,true,true,false,false,false,true,true,false,true)]//resent as the original
+		[DataRow(ClaimSendOutcome.Sent,true,true,true,false,false,true,true,false,true)]
+		[DataRow(ClaimSendOutcome.Sent,true,false,true,false,false,true,true,false,true)]
+		[DataRow(ClaimSendOutcome.Sent,true,true,true,true,false,true,false,false,true)]//the user may not change the claim
+		[DataRow(ClaimSendOutcome.Sent,false,false,false,false,false,false,false,false,true)]//the API logs and dates its own sends
+		[DataRow(ClaimSendOutcome.Sent,false,true,true,false,true,false,false,false,true)]
+		[DataRow(ClaimSendOutcome.Sent,false,false,true,false,false,false,false,false,true)]
+		[DataRow(ClaimSendOutcome.Sent,false,false,true,false,true,false,true,false,true)]//but not a Received claim's plain send
+		[DataRow(ClaimSendOutcome.Sent,false,false,true,true,true,false,false,false,true)]
+		[DataRow(ClaimSendOutcome.NotKnown,true,true,true,false,true,false,false,false,true)]
+		[DataRow(ClaimSendOutcome.NotKnown,false,true,true,false,true,false,false,false,true)]
+		[DataRow(ClaimSendOutcome.NotSent,true,true,true,false,true,false,false,false,false)]
+		[DataRow(ClaimSendOutcome.NotSent,false,true,true,false,true,false,false,true,false)]
+		public void EditClaim_AfterASend(ClaimSendOutcome claimSendOutcome,bool isSentByProgram,bool isResend,bool isCorrection,bool isReadOnly,bool isReceived,
+			bool isLogged,bool isDated,bool isReadAgain,bool isClosed)
+		{
+			ClaimSendNext claimSendNext=ClaimSendDecision.GetNext(claimSendOutcome,isSentByProgram,isResend,isCorrection,isReadOnly,isReceived);
+			Assert.AreEqual((isLogged,isDated,isReadAgain,isClosed),(claimSendNext.IsLogged,claimSendNext.IsDated,claimSendNext.IsReadAgain,claimSendNext.IsClosed));
+			Assert.AreEqual(ClaimSendOutcome.Sent,ClaimSendDecision.GetOutcome(isSent:true,isUnconfirmed:false));
+			Assert.AreEqual(ClaimSendOutcome.NotKnown,ClaimSendDecision.GetOutcome(isSent:false,isUnconfirmed:true));
+			Assert.AreEqual(ClaimSendOutcome.NotSent,ClaimSendDecision.GetOutcome(isSent:false,isUnconfirmed:false));
 		}
 
 		///<summary>Bug 16: Cancel at the warnings left the window's "sending" mark set, and the wait cursor.</summary>

@@ -350,15 +350,18 @@ namespace OpenPmsDentalBusiness.Api {
 			bool isRetrySafe=apiCall.IsRetryAllowed && (apiOperation.Method=="GET" || idempotencyKey!="");
 			int countAttempts=isRetrySafe ? 2 : 1;
 			TimeSpan timeout=apiCall.Timeout??DefaultTimeout;
+			bool mayHaveReachedApi=false;//by any try: the first one's answer may be lost and the second one refused
 			for(int attempt=1;;attempt++) {
 				try {
 					return funcSendOnce(uri,idempotencyKey,timeout);
 				}
 				catch(ApiConnectionFailedException ex) when(attempt<countAttempts && ex.IsRetryable) {
+					mayHaveReachedApi|=!Eclaims.ClaimHandOver.IsNotReached(ex);
 					_actionLog(apiOperation.OperationId+": the connection failed before an answer; trying once more.");
 				}
 				catch(ApiConnectionFailedException ex) {
-					ApiUnavailableException apiUnavailableException=new ApiUnavailableException(apiOperation.OperationId,ex.Message,ex.InnerException);
+					ApiUnavailableException apiUnavailableException=new ApiUnavailableException(apiOperation.OperationId,ex.Message,ex.InnerException) {
+						MayHaveReachedApi=mayHaveReachedApi || !Eclaims.ClaimHandOver.IsNotReached(ex) };
 					_actionLog(apiUnavailableException.ToLogLine()+(ex.Reason=="" ? "" : " "+ex.Reason));
 					_apiFailFast?.NoteFailure();
 					throw apiUnavailableException;

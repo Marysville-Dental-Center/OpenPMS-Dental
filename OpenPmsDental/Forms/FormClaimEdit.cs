@@ -3283,13 +3283,6 @@ namespace OpenPmsDental{
 			if(HasIcd9Codes()) {
 				return;
 			}
-			//LEGACY-SEND: when the program sends the claim itself, the dates resent are saved once it went (Claims.SetDatesResent), not before. While the
-			//OpenPMS API sends, they are saved here as before.
-			bool isSentByProgram=!OpenPmsApiClearinghouse.IsClaimsAreaTheApis();
-			if(comboCorrectionType.SelectedIndex!=0 && !isSentByProgram) { //not original (replacement or void)
-				textDateSent.Text=DateTime.Now.ToShortDateString();
-				labelDateSent.Text="Date Resent";
-			}
 			DateTime dateTimeClaimCurSectEdit=_claim.SecDateTEdit;//Preserve the date prior to any claim updates effecting it.
 			UpdateClaim();
 			if(_isClaimSaveRefused) {//CLAIMS-MOVE-7: the save was refused (shown)
@@ -3374,39 +3367,85 @@ namespace OpenPmsDental{
 			if(!ClaimL.ConfirmUnconfirmed(new List<ClaimSendQueueItem> { claimSendQueueItemsArrayCA[0] })) {//LEGACY-SEND
 				return;
 			}
-			bool isSent=true;
+			//LEGACY-SEND: Canadian claims always go through the program's own connection. The OpenPMS API logs and dates what it sends itself.
+			bool isCanadian=clearinghouseHq.Eformat==ElectronicClaimFormat.Canadian;
+			bool isSentByProgram=isCanadian || !OpenPmsApiClearinghouse.IsClaimsAreaTheApis();
+			ClaimSendOutcome claimSendOutcome=ClaimSendOutcome.NotSent;
 			Cursor=Cursors.WaitCursor;
 			try {
-				if(clearinghouseHq.Eformat==ElectronicClaimFormat.Canadian) {
-					isSent=SendClaimCanadian(clearinghouseClin,claimSendQueueItemsArrayCA[0]) || WasSentBeforeTheError();
+				if(isCanadian) {
+					DateTime dateTimeUnconfirmedOld=GetDateTimeUnconfirmed();
+					bool isSent=SendClaimCanadian(clearinghouseClin,claimSendQueueItemsArrayCA[0]) || WasSentBeforeTheError();
+					claimSendOutcome=ClaimSendDecision.GetOutcome(isSent,isUnconfirmed:!isSent && GetDateTimeUnconfirmed()>dateTimeUnconfirmedOld);
 				}
 				else {
 					List<ClaimSendQueueItem> listClaimSendQueueItems=new List<ClaimSendQueueItem>();
 					listClaimSendQueueItems.Add(claimSendQueueItemsArrayCA[0]);
 					EnumClaimMedType enumClaimMedType=claimSendQueueItemsArrayCA[0].MedType;
 					using FormClaimFormItemEdit formClaimFormItemEdit=new FormClaimFormItemEdit();
-					if(!ResendClaimRouted()) {
+					ClaimLaunchReport claimLaunchReport=new ClaimLaunchReport();
+					bool isSent;
+					if(!ResendClaimRouted(claimLaunchReport,out isSent)) {
 						isSent=Eclaims.SendBatch(clearinghouseClin,listClaimSendQueueItems,enumClaimMedType,formClaimFormItemEdit,
-							FormClaimPrint.FillRenaissance);//this also calls SetClaimSentOrPrinted which creates the etrans entry.
+							FormClaimPrint.FillRenaissance,claimLaunchReport);//this also calls SetClaimSentOrPrinted which creates the etrans entry.
 					}
+					claimSendOutcome=ClaimSendDecision.GetOutcome(isSent,claimLaunchReport.IsUnconfirmed);
 				}
 			}
 			finally {
 				Cursor=Cursors.Default;//LEGACY-SEND: also when it was not sent
 			}
-			if(!isSent && isSentByProgram) {
-				//LEGACY-SEND: the reason was shown. Not sent: no line in the security log says it was, and the window stays open. When nobody knows, it closes:
-				//a new claim must not be cancelled, which deletes it, while the insurance may have it.
-				if(UnconfirmedSends.GetForClaims(new List<long> { _claim.ClaimNum }).Count>0) {
-					SaveCleanup();
-				}
+			//LEGACY-SEND: what follows is decided outside the window (ClaimSendDecision). What stopped or lost the send was shown.
+			ClaimSendNext claimSendNext=ClaimSendDecision.GetNext(claimSendOutcome,isSentByProgram,isResend:_isResendReplacement!=null,
+				isCorrection:comboCorrectionType.SelectedIndex!=0,isReadOnly:_isNotAuthorized,isReceived:_claim.ClaimStatus==ClaimStatus.Received.GetDescription(true));
+			if(claimSendNext.IsDated) {
+				SaveDatesResent(isOriginal:_isResendReplacement==false);
+			}
+			if(claimSendNext.IsLogged) {
+				SecurityLogs.MakeLogEntry(EnumPermType.ClaimSend,_patient.PatNum,Lan.g(this,"Claim sent from Claim Edit Window."),_claim.ClaimNum,dateTimeClaimCurSectEdit);
+			}
+			if(claimSendNext.IsReadAgain) {
+				ReadClaimAgain();
+			}
+			if(claimSendNext.IsClosed) {
+				SaveCleanup();
+			}
+		}
+
+		///<summary>LEGACY-SEND: when a send of this claim was last noted as not confirmed (UnconfirmedSends); MinValue for never.</summary>
+		private DateTime GetDateTimeUnconfirmed() {
+			UnconfirmedSends.GetForClaims(new List<long> { _claim.ClaimNum }).TryGetValue(_claim.ClaimNum,out DateTime dateTime);
+			return dateTime;
+		}
+
+		///<summary>LEGACY-SEND: the dates of a claim sent again, once it went.</summary>
+		private void SaveDatesResent(bool isOriginal) {
+			if(!OpenPmsApiClearinghouse.IsClaimsAreaTheApis()) {
+				Claims.SetDatesResent(_claim.ClaimNum,isOriginal);
 				return;
 			}
-			if(isSentByProgram && !_isNotAuthorized && (_isResendReplacement!=null || comboCorrectionType.SelectedIndex!=0)) {
-				Claims.SetDatesResent(_claim.ClaimNum,isOriginal:_isResendReplacement==false);
+			Claim claim=Claims.GetClaim(_claim.ClaimNum);
+			if(claim==null) {
+				return;
 			}
-			SecurityLogs.MakeLogEntry(EnumPermType.ClaimSend,_patient.PatNum,Lan.g(this,"Claim sent from Claim Edit Window."),_claim.ClaimNum,dateTimeClaimCurSectEdit);
-			SaveCleanup();
+			claim.DateSent=DateTime.Today;
+			if(isOriginal) {
+				claim.DateResent=DateTime.Today;
+			}
+			SaveClaimRouted(claim);
+		}
+
+		///<summary>LEGACY-SEND: the claim as it is stored now, shown in the window, which stays open.</summary>
+		private void ReadClaimAgain() {
+			_claim=Claims.GetClaim(_claim.ClaimNum);
+			if(_claim==null) {
+				FillForm();//says that the claim was deleted, and closes
+				return;
+			}
+			_claimSeen=new ClaimSeen(_claim);
+			_listClaimProcs=ClaimProcs.Refresh(_patient.PatNum);
+			FillForm();
+			Delivery_RequestRead();
 		}
 
 		///<summary>Helper method that only allows one Canadian claim to be sent at a time. Returns true if the claim was sent, otherwise false.</summary>
@@ -3494,12 +3533,7 @@ namespace OpenPmsDental{
 					comboCorrectionType.SelectedIndex=1;//replacement
 				}
 				else {
-					comboCorrectionType.SelectedIndex=0;//original
-					if(OpenPmsApiClearinghouse.IsClaimsAreaTheApis()) {//LEGACY-SEND: otherwise once it went (SendClaim)
-						textDateSent.Text=DateTime.Now.ToShortDateString();
-						_claim.DateResent=DateTime.Now;
-						labelDateSent.Text="Date Resent";
-					}
+					comboCorrectionType.SelectedIndex=0;//original. LEGACY-SEND: the dates are saved once it went.
 				}
 				SendClaim();
 				_isResendReplacement=null;
@@ -4412,7 +4446,7 @@ namespace OpenPmsDental{
 			Claim claim=Claims.GetClaim(_claim.ClaimNum);
 			//CLAIMS-MOVE-5 follow-up (G15): with the claims area served, the API's send or print in this window already received the claim as no
 			//payment (it is Received now, not Sent); Claims.ReceiveAsNoPaymentIfNeeded then says whether it did, and the window refreshes as below.
-			bool isReceivedByApi=claim!=null && claim.ClaimStatus=="R" && _claimOld.ClaimStatus!="R" && IsClaimsAreaServedNow();
+			bool isReceivedByApi=claim!=null && claim.ClaimStatus=="R" && _claimOld.ClaimStatus!="R" && OpenPmsApiClearinghouse.IsClaimsAreaTheApis();
 			//Kick out if status hasn't changed to "Sent" from some other status.
 			if(_claimOld.ClaimStatus=="S" || (claim.ClaimStatus!="S" && !isReceivedByApi)) {
 				return false;
@@ -4619,13 +4653,13 @@ namespace OpenPmsDental{
 			}
 			InsBlueBooks.SynchForClaimNums(_claim.ClaimNum);
 			if(IsNew) {
-				if(!IsClaimsAreaServedNow()) {//CLAIMS-MOVE-7: saveClaimEdit with IsNew wrote it (G14)
+				if(!OpenPmsApiClearinghouse.IsClaimsAreaTheApis()) {//CLAIMS-MOVE-7: saveClaimEdit with IsNew wrote it (G14)
 					SecurityLogs.MakeLogEntry(PermissionClaimEdit,_patient.PatNum,"New claim created for "+RecordReferenceText.Of(RecordKind.Patient,_patient.PatNum),
 						_claim.ClaimNum,dateTimeClaimSecEdit);
 				}
 			}
 			else {//save for all except Delete
-				if(!IsClaimsAreaServedNow()) {//CLAIMS-MOVE-12 (F31): saveClaimEdit wrote it, as the program writes it
+				if(!OpenPmsApiClearinghouse.IsClaimsAreaTheApis()) {//CLAIMS-MOVE-12 (F31): saveClaimEdit wrote it, as the program writes it
 					SecurityLogs.MakeLogEntry(PermissionClaimEdit,_patient.PatNum,"Claim saved for "+RecordReferenceText.Of(RecordKind.Patient,_patient.PatNum),
 						_claim.ClaimNum,dateTimeClaimSecEdit);
 				}
@@ -4652,7 +4686,7 @@ namespace OpenPmsDental{
 				//Open Dental 26.1: recalculate the next insurance's claims after a claim of any ordinal is received, not only after a primary claim.
 				//CLAIMS-MOVE-5 follow-up (G15): a receive as no payment by the API's send or print recalculated the next insurance's claims itself.
 				if(ClaimReceiveRelated.IsRecalcNextInsuranceNeeded(_claim,receivedAsNoPay,PrefC.GetBool(PrefName.ClaimPrimaryReceivedRecalcSecondary))
-					&& !(receivedAsNoPay && IsClaimsAreaServedNow()))
+					&& !(receivedAsNoPay && OpenPmsApiClearinghouse.IsClaimsAreaTheApis()))
 				{
 					List<Claim> listClaims=Claims.GetNextOrdinalClaimsNotReceived(_listClaimProcsForClaim,includeHoldForInProcess:true);
 					List<Benefit> listBenefits=Benefits.GetAllForPatPlans(_listPatPlans,_listInsSubs);

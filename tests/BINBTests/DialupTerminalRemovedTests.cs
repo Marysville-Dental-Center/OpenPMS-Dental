@@ -78,14 +78,14 @@ namespace BINBTests {
 			string refusal=source.Substring(indexRefuse,indexSender-indexRefuse);
 			//PREDET-2: the refusal goes to actionShow, which Send Claims' overload makes a message box.
 			StringAssert.Contains(refusal,"actionShow(Lans.g(\"Eclaims\",\"The claims were not sent.\")+\"\\r\\n\"+Lans.g(\"Eclaims\",BCBSGA_NOT_AVAILABLE_MESSAGE));");
-			StringAssert.Contains(source,"x => MessageBox.Show(x),false);");
+			StringAssert.Contains(source,"x => MessageBox.Show(x),false,claimLaunchReport);");
 			StringAssert.Contains(refusal,"return false;");//PREDET-2: SendBatch tells its caller whether the batch went
 			Assert.IsFalse(source.Contains("BCBSGA.Launch"));
 			StringAssert.Contains(OpenPmsDentalBusiness.Eclaims.Eclaims.BCBSGA_NOT_AVAILABLE_MESSAGE,"was removed from Open PMS - Dental.");
 			StringAssert.Contains(OpenPmsDentalBusiness.Eclaims.Eclaims.BCBSGA_NOT_AVAILABLE_MESSAGE,"Choose another Comm Bridge");
 			foreach(string relative in new[] { @"OpenPmsDental\Forms\FormClaimEdit.cs",@"OpenPmsDental\Logic\ClaimL.cs" }) {
 				string caller=TestPaths.ReadSource(relative);
-				StringAssert.Contains(caller,"FormClaimPrint.FillRenaissance);//this also calls SetClaimSentOrPrinted",relative);
+				StringAssert.Matches(caller,new System.Text.RegularExpressions.Regex(@"FormClaimPrint\.FillRenaissance(,claimLaunchReport)?\);//this also calls SetClaimSentOrPrinted"),relative);
 			}
 		}
 
