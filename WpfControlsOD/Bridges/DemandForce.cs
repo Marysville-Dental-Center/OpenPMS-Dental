@@ -53,7 +53,7 @@ namespace OpenPmsDental.Bridges {
 			string extract=CodeBase.ODFileUtils.CombinePaths(dir,"extract.xml");
 			CheckCreatedFile(extract);
 			double linesProcessedCount=0;
-			string licenseKey=ProgramProperties.GetPropVal(Programs.GetProgramNum(ProgramName.DemandForce),"Enter your DemandForce license key (required)");
+			string licenseKey=OpenPmsDentalBusiness.VendorDirect.ProgramLinks.ProgramLinkSecrets.GetDemandForceLicenseKey();
 			//The management system version DemandForce reads: the Open Dental compatibility version, not the release version ("0.0").
 			string versionCur=ForkVersions.CompatVersion.ToString();
 			string extractDateTime=DateTime.Now.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss.fffK");

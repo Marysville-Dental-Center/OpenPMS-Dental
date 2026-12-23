@@ -25,7 +25,7 @@ namespace OpenPmsDental.Bridges {
 		///Returns false if unsuccessful or a phone number wasn't passed in.</summary>
 		public static bool PlaceCall(string phoneNumber) {
 			phoneNumber=new string(phoneNumber.Where(x => char.IsDigit(x)).ToArray());
-			string apiToken=ProgramProperties.GetPropVal(Programs.GetProgramNum(ProgramName.DentalTekSmartOfficePhone),"Enter your API Token");
+			string apiToken=OpenPmsDentalBusiness.VendorDirect.ProgramLinks.ProgramLinkSecrets.GetDentalTekApiToken();
 			string request="";
 			if(phoneNumber=="") {
 				return false;

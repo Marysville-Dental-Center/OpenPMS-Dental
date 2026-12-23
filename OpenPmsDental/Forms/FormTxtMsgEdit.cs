@@ -100,7 +100,7 @@ namespace OpenPmsDental {
 
 		///<summary>Sends text message to callfire.  If patNum=0 will not create commlog entry.</summary>
 		private bool SendCallFire(long patNum,string wirelessPhone,string message) {
-			string key=ProgramProperties.GetPropVal(ProgramName.CallFire,"Key From CallFire");
+			string key=OpenPmsDentalBusiness.VendorDirect.ProgramLinks.ProgramLinkSecrets.GetCallFireKey();
 			string msg=wirelessPhone+","+message.Replace(",","");//ph#,msg Commas in msg cause error.
 			try {
 				CallFireService.SMSService sMSService=new CallFireService.SMSService();

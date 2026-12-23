@@ -48,7 +48,7 @@ namespace OpenPmsDentalBusiness.Pearl {
 				return null;
 			}
 			string clientId=ProgramProperties.GetPropVal(ProgramName.Pearl,Bridges.Pearl.PEARL_CLIENT_ID_PROPERTY);
-			string clientSecret=ProgramProperties.GetPropVal(ProgramName.Pearl,Bridges.Pearl.PEARL_CLIENT_SECRET_PROPERTY);
+			string clientSecret=VendorDirect.ProgramLinks.ProgramLinkSecrets.GetPearlClientSecret();
 			string officeId=ProgramProperties.GetPropVal(ProgramName.Pearl,Bridges.Pearl.PEARL_OFFICE_ID_PROPERTY);
 			string organizationId=ProgramProperties.GetPropVal(ProgramName.Pearl,Bridges.Pearl.PEARL_ORGANIZATION_ID_PROPERTY);
 			string requestId=Guid.NewGuid().ToString();
@@ -95,7 +95,7 @@ namespace OpenPmsDentalBusiness.Pearl {
 			string organizationId=ProgramProperties.GetPropVal(ProgramName.Pearl,Bridges.Pearl.PEARL_ORGANIZATION_ID_PROPERTY);
 			//V-PEARL1: a request polled again (timed out, processing failed) may not have been uploaded in this session, so there may be no token yet.
 			RefreshAuthTokenIfNeeded(ProgramProperties.GetPropVal(ProgramName.Pearl,Bridges.Pearl.PEARL_CLIENT_ID_PROPERTY),
-				ProgramProperties.GetPropVal(ProgramName.Pearl,Bridges.Pearl.PEARL_CLIENT_SECRET_PROPERTY));
+				VendorDirect.ProgramLinks.ProgramLinkSecrets.GetPearlClientSecret());
 			Result result=GetImageByRequestId(organizationId,requestId).result;
 			return result;
 		}
