@@ -44,7 +44,9 @@ namespace M2APPTTests {
 
 		[TestMethod]
 		public void Drag_RefusedOrCancelled_LeavesTheProceduresAlone() {
-			AssertInOrder(ControlAppt("contrApptPanel_ApptMoved"),"if(!MoveAppointment(","return;","Procedures.SetProvidersInAppointment(");
+			string methodMoved=ControlAppt("contrApptPanel_ApptMoved");
+			//MA-ROUTE-APPT: after the part for appointments saved through the OpenPMS API, which returns.
+			AssertInOrder(methodMoved.Substring(Math.Max(methodMoved.IndexOf("if(!MoveAppointment(",StringComparison.Ordinal),0)),"if(!MoveAppointment(","return;","Procedures.SetProvidersInAppointment(");
 			string method=ControlAppt("MoveAppointment");
 			//RULES-A: double booking is checked once the provider the appointment gets is known.
 			AssertInOrder(method,"IsDialogOK","CheckApptProvidersTermDates(","if(IsDoubleBooked(appointmentDropped)) {","ShowAppointmentBlockoutMessage(","TryAdjustAppointmentOp(","CheckFrequency(",

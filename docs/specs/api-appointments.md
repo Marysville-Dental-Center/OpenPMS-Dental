@@ -1,6 +1,6 @@
 # M-D: appointments and schedule through the OpenPMS API (inventory and design)
 
-Status (2026-12-22): inventory and design from the code, nothing built. Each bug of section 9 is fixed once (owner, 2026-12-22: "avoid fixing bugs twice, but they do need to be fixed in the end"): in the program ([port note BUGS-APPTS](../port-notes/BUGS-APPTS.md)) or in the API, as its entry says. The API builds the fixed behaviour of all of them. The questions of section 10 are answered (owner, 2026-12-22): as recommended. Line numbers are those of the reading, before the fixes.
+Status (2026-12-23): inventory and design from the code. The program side of the API's first round is built and switched off ([MA-ROUTE-APPT](../port-notes/MA-ROUTE-APPT.md)): 7.1 says how, and is right where the sections before it differ. Each bug of section 9 is fixed once (owner, 2026-12-22: "avoid fixing bugs twice, but they do need to be fixed in the end"): in the program ([port note BUGS-APPTS](../port-notes/BUGS-APPTS.md)) or in the API, as its entry says. The API builds the fixed behaviour of all of them. The questions of section 10 are answered (owner, 2026-12-22): as recommended. Line numbers are those of the reading, before the fixes.
 
 Read on 2026-12-22 from the program's source on `main`, the specification `fdd89c4` and the service `f506c03`. Track of
 [api-migration.md](api-migration.md). Everything below was read in the code; what was not is marked "not verified".
@@ -673,6 +673,28 @@ each answer. After a call the program reads the appointment back, as claims do.
 
 **When the API is away**: no appointment, schedule or lab case can be changed; the schedule still shows (reads are direct). Dragging must say so at once, not after a time limit: the drag asks
 the session's last known state first.
+
+### 7.1 As built, switched off (MA-ROUTE-APPT, 2026-12-23)
+
+`ApiArea.Appointments`, not in `AreasInThisBuild`; its feature is `AppointmentsArea` on `/appointments`, which the API lists once its second round is served. The code is in `OpenPmsDentalBusiness/Api/Appointments` (namespace
+`OpenPmsDentalBusiness.Api.AppointmentsArea`, since `Appointments` is a class): `AppointmentEdits` (Edit Appointment), `AppointmentSaves`, `AppointmentProcedures`, `ScheduleSaves`, `AppointmentSetupSaves`, `LabSaves`; the windows' routed parts are the
+`*.Routed.cs` files beside them. What is saved by which operation, and what is not routed: the [port note](../port-notes/MA-ROUTE-APPT.md).
+
+Where it differs from the design above:
+
+- **Edit Appointment** (4.1): `saveAppointmentEdit` takes no patient, time nor operatory of a stored appointment. What the window sends is `ProcNums`, `Broken` with `Then`, `FitPlace` and `IsDraft` (not `ProcNumsAttached`, `BrokenCode`, `Placement`, `Log`). Only
+  the columns the user changed are sent, and only they, the status, the time and the operatory are compared with what is stored, so another's change of the confirmation is neither in the way nor overwritten.
+- **New appointments** (4.2): nothing is inserted before Edit Appointment's save, on the schedule, for a patient note and for a planned one alike, so `createAppointment` and `createPlannedAppointment` are not used. Lab, Requirements, a custom field and a task
+  store a draft; Cancel then sends `cancelNewAppointment`.
+- **The three checks after a save** are `FitPlace`; the program words what happened from the answer's `Placement`, since the API gives no reason.
+- **Two people, one appointment** (4.3, 4.4): the row the schedule drew is compared with the stored one before any question; then the ETag goes with the save. Both ways the second person is told and the schedule is read again.
+- **Moves, drops and breaks** (4.3 to 4.6): the module no longer asks about double booking, overlap, frequency, specialty, prospective status, the confirmation's reset and provider fees; the API does, in the same words. Term dates and the choices of provider and
+  length are still the module's. The broken procedure's window comes before the save, the adjustment, the commlog entry and the automation after it.
+- **Hours** (4.11, 4.12): one save per day with the day's ETag; a paste and a repeat are one `copySchedules`.
+- **Lists saved when their window closes** (operatories, appointment types): a refusal asks whether to close and lose the changes.
+- **Lab cases** (4.15): `createLabCase` is not used; the slip's Save is `saveLabCase`. The two electronic lab tables stay the program's.
+- **The view a user opened** is sent behind the module; every other save is waited for, as before.
+- **Provider and employee areas** (section 8): `Providers.RemoveProvsFromFutureSchedule`, `Providers.Merge` and `Employees.Delete` still write these tables; they are not refused, and have to move, or be refused, before the area is switched on.
 
 ## 8. Ties to other areas
 
