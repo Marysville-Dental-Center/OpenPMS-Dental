@@ -286,13 +286,45 @@ namespace OpenPmsDentalBusiness{
 				popup.PopupNum=Meth.GetLong(MethodBase.GetCurrentMethod(),popup);
 				return popup.PopupNum;
 			}
+			if(Api.PatientsArea.PatientCalls.IsRouted()) {//MA-ROUTE-PAT
+				return Api.PatientsArea.PatientCalls.Rows<Popup>().Insert(popup);
+			}
 			return Crud.PopupCrud.Insert(popup);
+		}
+
+		///<summary>Saves a changed popup. When its text changed, the old one is kept first as an archived copy, and the popup is then this user's. isFromDisplay: changed
+		///in the popup itself, which also gives it a new entry date (the OpenPMS API keeps the date).</summary>
+		public static void SaveChanges(Popup popup,Popup popupOld,bool isFromDisplay=false) {
+			Meth.NoCheckMiddleTierRole();
+			if(Api.PatientsArea.PatientCalls.IsRouted()) {//MA-ROUTE-PAT
+				Api.PatientsArea.ReferralSaves.UpdatePopup(popup,popupOld);
+				if(popup.Description!=popupOld.Description) {
+					popup.UserNum=Security.CurUser.UserNum;
+				}
+				return;
+			}
+			if(popup.Description!=popupOld.Description) {//No archive for changes of the level or the end date.
+				Popup popupArchive=popupOld.Copy();
+				popupArchive.IsArchived=true;
+				popupArchive.PopupNumArchive=popupOld.PopupNum;
+				popupArchive.DateTimeDisabled=popup.DateTimeDisabled;
+				Insert(popupArchive);
+				popup.UserNum=Security.CurUser.UserNum;
+				if(isFromDisplay) {
+					popup.DateTimeEntry=DateTime.Now;
+				}
+			}
+			Update(popup);
 		}
 
 		///<summary>Create an archive of the pop up before updating.</summary>
 		public static void Update(Popup popup) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),popup);
+				return;
+			}
+			if(Api.PatientsArea.PatientCalls.IsRouted()) {//MA-ROUTE-PAT
+				Api.PatientsArea.PatientCalls.Rows<Popup>().Update(popup);
 				return;
 			}
 			Crud.PopupCrud.Update(popup);
@@ -304,6 +336,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),popup);
 				return;
 			}
+			Api.PatientsArea.PatientCalls.CheckDirect("A popup");//MA-ROUTE-PAT
 			Crud.PopupCrud.Delete(popup.PopupNum);
 		}
 	}

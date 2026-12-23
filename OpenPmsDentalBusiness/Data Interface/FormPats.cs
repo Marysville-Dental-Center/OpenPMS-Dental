@@ -14,6 +14,7 @@ namespace OpenPmsDentalBusiness{
 				formPat.FormPatNum=Meth.GetLong(MethodBase.GetCurrentMethod(),formPat);
 				return formPat.FormPatNum;
 			}
+			Api.PatientsArea.PatientCalls.CheckDirect("A new questionnaire");//MA-ROUTE-PAT
 			return Crud.FormPatCrud.Insert(formPat);
 		}
 
@@ -35,6 +36,10 @@ namespace OpenPmsDentalBusiness{
 		public static void Delete(long formPatNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),formPatNum);
+				return;
+			}
+			if(Api.PatientsArea.PatientCalls.IsRouted()) {//MA-ROUTE-PAT: its answers go with it
+				Api.PatientsArea.PatientCalls.Rows<FormPat>().Delete(new FormPat { FormPatNum=formPatNum });
 				return;
 			}
 			string command="DELETE FROM formpat WHERE FormPatNum="+POut.Long(formPatNum);

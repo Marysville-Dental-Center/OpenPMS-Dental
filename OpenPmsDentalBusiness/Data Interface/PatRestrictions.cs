@@ -33,6 +33,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
 				return Meth.GetLong(MethodBase.GetCurrentMethod(),patNum,patRestrictType);
 			}
+			if(Api.PatientsArea.PatientCalls.IsRouted()) {//MA-ROUTE-PAT
+				return Api.PatientsArea.PatientSaves.Restrict(patNum,patRestrictType);
+			}
 			List<PatRestriction> listPatRestricts=GetAllForPat(patNum).FindAll(x => x.PatRestrictType==patRestrictType);
 			if(listPatRestricts.Count>0) {
 				return listPatRestricts[0].PatRestrictionNum;
@@ -45,6 +48,9 @@ namespace OpenPmsDentalBusiness {
 		public static List<long> InsertForFam(Family fam,PatRestrict patRestrictType) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
 				return Meth.GetObject<List<long>>(MethodBase.GetCurrentMethod(),fam,patRestrictType);
+			}
+			if(Api.PatientsArea.PatientCalls.IsRouted()) {//MA-ROUTE-PAT: scheduling is the only kind there is, with a line for each
+				return Api.PatientsArea.PatientSaves.RestrictFamily(fam.ListPats[0].Guarantor);
 			}
 			List<long> listFamPatNums=fam.ListPats.Select(x => x.PatNum).ToList();
 			string command=$@"SELECT PatNum FROM patrestriction
@@ -113,6 +119,10 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),patNum,patRestrictType);
 				return;
 			}
+			if(Api.PatientsArea.PatientCalls.IsRouted()) {//MA-ROUTE-PAT
+				Api.PatientsArea.PatientSaves.RemoveRestriction(patNum,patRestrictType);
+				return;
+			}
 			string command="DELETE FROM patrestriction WHERE PatNum="+POut.Long(patNum)+" AND PatRestrictType="+POut.Int((int)patRestrictType);
 			Db.NonQ(command);
 			return;
@@ -121,7 +131,7 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Inserts a security log message when a PatRestrict.ApptSchedule value is changed.</summary>
 		public static void InsertPatRestrictApptChangeSecurityLog(long patNum,bool isPatRestrictedOld,bool isPatRestrictedNew) {
 			Meth.NoCheckMiddleTierRole();
-			if(isPatRestrictedOld!=isPatRestrictedNew) {
+			if(isPatRestrictedOld!=isPatRestrictedNew && Api.PatientsArea.PatientCalls.IsDirect()) {//MA-ROUTE-PAT: else the API wrote it with the save
 				SecurityLogs.MakeLogEntry(EnumPermType.PatientApptRestrict,patNum,"Patient restriction type changed from " +isPatRestrictedOld +" to " +isPatRestrictedNew);
 			}
 		}

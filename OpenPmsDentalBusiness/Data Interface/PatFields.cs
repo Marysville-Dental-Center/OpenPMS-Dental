@@ -98,9 +98,18 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary></summary>
-		public static void Update(PatField patField) {
+		public static void Update(PatField patField,PatField patFieldOld=null) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),patField);
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),patField,patFieldOld);
+				return;
+			}
+			if(Api.PatientsArea.PatientCalls.IsRouted()) {//MA-ROUTE-PAT
+				if(patFieldOld==null) {
+					Api.PatientsArea.PatientCalls.Rows<PatField>().Update(patField);
+				}
+				else {//as the window loaded it: a value changed elsewhere meanwhile is refused
+					Api.PatientsArea.PatientCalls.Rows<PatField>().Update(patField,patFieldOld);
+				}
 				return;
 			}
 			Crud.PatFieldCrud.Update(patField);
@@ -135,6 +144,9 @@ namespace OpenPmsDentalBusiness {
 				patField.PatFieldNum=Meth.GetLong(MethodBase.GetCurrentMethod(),patField);
 				return patField.PatFieldNum;
 			}
+			if(Api.PatientsArea.PatientCalls.IsRouted()) {//MA-ROUTE-PAT
+				return Api.PatientsArea.PatientCalls.Rows<PatField>().Insert(patField);
+			}
 			//Security.CurUser.UserNum gets set on MT by the DtoProcessor so it matches the user from the client WS.
 			patField.SecUserNumEntry=Security.CurUser.UserNum;
 			return Crud.PatFieldCrud.Insert(patField);
@@ -144,6 +156,10 @@ namespace OpenPmsDentalBusiness {
 		public static void Delete(PatField pf) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),pf);
+				return;
+			}
+			if(Api.PatientsArea.PatientCalls.IsRouted()) {//MA-ROUTE-PAT
+				Api.PatientsArea.PatientCalls.Rows<PatField>().Delete(pf);
 				return;
 			}
 			string command="DELETE FROM patfield WHERE PatFieldNum ="+POut.Long(pf.PatFieldNum);
@@ -163,11 +179,17 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>A helper method to make a security log entry for deletion.  Because we have several patient field edit windows, this will allow us to change them all at once.</summary>
 		public static void MakeDeleteLogEntry(PatField patField) {
+			if(!Api.PatientsArea.PatientCalls.IsDirect()) {
+				return;//MA-ROUTE-PAT: the API wrote it with the delete
+			}
 			SecurityLogs.MakeLogEntry(EnumPermType.PatientFieldEdit,patField.PatNum,"Deleted patient field "+patField.FieldName+".  Value before deletion: \""+patField.FieldValue+"\"");
 		}
 
 		///<summary>A helper method to make a security log entry for an edit.  Because we have several patient field edit windows, this will allow us to change them all at once.</summary>
 		public static void MakeEditLogEntry(PatField patFieldOld,PatField patFieldCur) {
+			if(!Api.PatientsArea.PatientCalls.IsDirect()) {
+				return;//MA-ROUTE-PAT: the API wrote it with the save
+			}
 			SecurityLogs.MakeLogEntry(EnumPermType.PatientFieldEdit,patFieldCur.PatNum
 					,"Edited patient field "+patFieldCur.FieldName+"\r\n"
 					+"Old value"+": \""+patFieldOld.FieldValue+"\"  New value: \""+patFieldCur.FieldValue+"\"");

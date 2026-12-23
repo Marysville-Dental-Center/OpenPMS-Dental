@@ -56,6 +56,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),referralNum,listClinicNums,doDeleteOldLinks);
 				return;
 			}
+			Api.PatientsArea.PatientCalls.CheckDirect("A referral's clinics");//MA-ROUTE-PAT
 			if(doDeleteOldLinks) {
 				string command="DELETE FROM referralcliniclink WHERE ReferralNum="+POut.Long(referralNum);
 				Db.NonQ(command);

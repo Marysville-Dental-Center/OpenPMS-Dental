@@ -20,6 +20,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 		//And parsing should also not fail if expected items are missing.
 
 		public static void Process(MessageHL7 msg,bool isVerboseLogging) {
+			using IDisposable keptDirect=Api.PatientsArea.PatientCalls.KeepDirect();//MA-ROUTE-PAT: importHl7Patient is not specified yet
 			_hl7MsgCur=new HL7Msg();
 			_hl7MsgCur.HL7Status=HL7MessageStatus.InFailed;//it will be marked InProcessed once data is inserted.
 			_hl7MsgCur.MsgText=msg.ToString();

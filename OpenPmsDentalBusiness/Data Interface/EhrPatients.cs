@@ -15,6 +15,10 @@ namespace OpenPmsDentalBusiness{
 			}
 			string command="SELECT COUNT(*) FROM ehrpatient WHERE patnum='"+POut.Long(patNum)+"'";
 			if(Db.GetCount(command)=="0") {//A record does not exist for this patient yet.
+				if(!Api.PatientsArea.PatientCalls.IsDirect()) {
+					return new EhrPatient { PatNum=patNum,MotherMaidenFname="",MotherMaidenLname="",MedicaidState="",SexualOrientation="",GenderIdentity="",
+						SexualOrientationNote="",GenderIdentityNote="" };//MA-ROUTE-PAT: a read makes no row; the API makes it with the first save
+				}
 				Insert(patNum);//Create a new record.
 			}
 			command ="SELECT * FROM ehrpatient WHERE patnum ='"+POut.Long(patNum)+"'";
@@ -26,6 +30,10 @@ namespace OpenPmsDentalBusiness{
 		public static void Update(EhrPatient ehrPatient,EhrPatient ehrPatientOld) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),ehrPatient,ehrPatientOld);
+				return;
+			}
+			if(Api.PatientsArea.PatientCalls.IsRouted()) {//MA-ROUTE-PAT
+				Api.PatientsArea.PatientSaves.UpdateEhr(ehrPatient,ehrPatientOld);
 				return;
 			}
 			Crud.EhrPatientCrud.Update(ehrPatient,ehrPatientOld);

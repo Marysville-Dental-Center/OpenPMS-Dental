@@ -7,6 +7,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 	///<summary>ADT messages are known as Patient Administration messages.  There are around 60 different kinds of ADT messages.  ADT messages are the most common message type, and I always think of them as "demographics" messages.  Not sure what ADT stands for; probably "admit/discharge/transfer" since many of the kinds of ADTs have to do with handling incoming and outgoing patients.</summary>
 	public class EcwADT {
 		public static void ProcessMessage(MessageHL7 message,bool isStandalone,bool isVerboseLogging) {
+			using System.IDisposable keptDirect=Api.PatientsArea.PatientCalls.KeepDirect();//MA-ROUTE-PAT: importHl7Patient is not specified yet
 			/*string triggerevent=message.Segments[0].GetFieldComponent(8,1);
 			switch(triggerevent) {
 				case "A01"://Admit/Visit Information

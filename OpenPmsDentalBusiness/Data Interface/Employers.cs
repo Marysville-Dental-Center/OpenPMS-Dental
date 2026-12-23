@@ -107,6 +107,10 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),employerNew,employerOld);
 				return;
 			}
+			if(Api.PatientsArea.PatientCalls.IsRouted()) {//MA-ROUTE-PAT
+				Api.PatientsArea.ReferralSaves.UpdateEmployer(employerNew,employerOld);
+				return;
+			}
 			Crud.EmployerCrud.Update(employerNew,employerOld);
 			//Security.CurUser.UserNum gets set on MT by the DtoProcessor so it matches the user from the client WS.
 			InsEditLogs.MakeLogEntry(employerNew,employerOld,InsEditLogType.Employer,Security.CurUser.UserNum);
@@ -116,6 +120,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				employer.EmployerNum=Meth.GetLong(MethodBase.GetCurrentMethod(),employer);
 				return employer.EmployerNum;
+			}
+			if(Api.PatientsArea.PatientCalls.IsRouted()) {//MA-ROUTE-PAT: with the insurance edit log and its line in the Audit Trail (MakeLog)
+				return Api.PatientsArea.PatientCalls.Rows<Employer>().Insert(employer);
 			}
 			//Security.CurUser.UserNum gets set on MT by the DtoProcessor so it matches the user from the client WS.
 			InsEditLogs.MakeLogEntry(employer,null,InsEditLogType.Employer,Security.CurUser.UserNum);
@@ -127,6 +134,10 @@ namespace OpenPmsDentalBusiness{
 		public static void Delete(Employer employer) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),employer);
+				return;
+			}
+			if(Api.PatientsArea.PatientCalls.IsRouted()) {//MA-ROUTE-PAT
+				Api.PatientsArea.PatientCalls.Rows<Employer>().Delete(employer);
 				return;
 			}
 			string command="DELETE from employer WHERE EmployerNum = '"+employer.EmployerNum.ToString()+"'";
@@ -225,6 +236,9 @@ namespace OpenPmsDentalBusiness{
 			if(empName==""){
 				return 0;
 			}
+			if(Api.PatientsArea.PatientCalls.IsRouted()) {//MA-ROUTE-PAT: found or added in one call
+				return Api.PatientsArea.ReferralSaves.GetEmployerNum(empName);
+			}
 			string command="SELECT EmployerNum FROM employer" 
 				+" WHERE EmpName = '"+POut.String(empName)+"'";
 			DataTable table=Db.GetTable(command);
@@ -264,6 +278,9 @@ namespace OpenPmsDentalBusiness{
 		}
 		
 		public static void MakeLog(Employer employer,LogSources logSources=LogSources.None) {
+			if(!Api.PatientsArea.PatientCalls.IsDirect()) {
+				return;//MA-ROUTE-PAT: the API wrote it with the insert
+			}
 			string retVal="";
 			retVal="Creating 'EmployerNum #"+employer.EmployerNum+":\r\n";
 			retVal+="   Employer Name: "+employer.EmpName+"\r\n";
@@ -283,6 +300,11 @@ namespace OpenPmsDentalBusiness{
 		public static void Combine(List<long> listEmployerNums) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listEmployerNums);
+				return;
+			}
+			if(Api.PatientsArea.PatientCalls.IsRouted()) {//MA-ROUTE-PAT
+				Api.PatientsArea.ReferralSaves.CombineEmployers(listEmployerNums);
+				RefreshCache();
 				return;
 			}
 			long newNum=listEmployerNums[0];

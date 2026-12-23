@@ -148,6 +148,15 @@ namespace OpenPmsDentalBusiness{
 				patientLink.PatientLinkNum=Meth.GetLong(MethodBase.GetCurrentMethod(),patientLink);
 				return patientLink.PatientLinkNum;
 			}
+			if(Api.PatientsArea.PatientCalls.IsRouted()) {//MA-ROUTE-PAT: the clones' and the merges' are the API's own
+				if(patientLink.LinkType!=PatientLinkType.PaySimple) {
+					throw new InvalidOperationException("A link of the kind "+patientLink.LinkType+" is made with its clone or merge, by the OpenPMS API.");
+				}
+				if(patientLink.PatNumFrom>0) {//A payment without a patient: the customer is not kept.
+					Api.PatientsArea.PatientSaves.SetPaySimpleCustomer(patientLink.PatNumFrom,patientLink.PatNumTo);
+				}
+				return 0;
+			}
 			return Crud.PatientLinkCrud.Insert(patientLink);
 		}
 		#endregion
@@ -162,6 +171,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),patNumFrom,patLinkType);
 				return;
 			}
+			Api.PatientsArea.PatientCalls.CheckDirect("A patient's link");//MA-ROUTE-PAT
 			string command="DELETE FROM patientlink "
 				+"WHERE PatNumFrom="+POut.Long(patNumFrom)+" "
 				+"AND LinkType="+POut.Int((int)patLinkType);
@@ -174,6 +184,11 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),patNumTo,patLinkType);
 				return;
 			}
+			if(Api.PatientsArea.PatientCalls.IsRouted() && patLinkType==PatientLinkType.PaySimple) {//MA-ROUTE-PAT: a customer PaySimple no longer knows
+				Api.PatientsArea.PatientSaves.DeletePaySimpleCustomer(patNumTo);
+				return;
+			}
+			Api.PatientsArea.PatientCalls.CheckDirect("A patient's link");//MA-ROUTE-PAT
 			string command="DELETE FROM patientlink "
 				+"WHERE PatNumTo="+POut.Long(patNumTo)+" "
 				+"AND LinkType="+POut.Int((int)patLinkType);

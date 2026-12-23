@@ -1,0 +1,31 @@
+// MA-ROUTE-PAT (docs/specs/api-patients.md, section 5): the operations the patients area calls, which the server must list all before the area is served, and its
+// feature.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System.Collections.Generic;
+using System.Linq;
+
+namespace OpenPmsDentalBusiness.Api.PatientsArea {
+	public static class PatientOperations {
+		///<summary>Where the capabilities list the area's feature, which says that the API does every write of it.</summary>
+		public const string ResourcePath="/patients";
+		public const string FeaturePatientsArea="PatientsArea";
+
+		public static IReadOnlyList<string> OperationIds => new[] {
+			//One patient
+			ApiOperations.GetPatientEdit,ApiOperations.SavePatientEdit,ApiOperations.StartPatient,ApiOperations.CancelNewPatient,ApiOperations.CreatePatient,
+			ApiOperations.SetPatientStatus,ApiOperations.SetPatientNoteFamilyFinancial,ApiOperations.GetOrthoChartLock,ApiOperations.SetOrthoChartLock,
+			ApiOperations.ReplacePatientRaces,PatientSaves.ListPatRestrictions,ApiOperations.SetPaySimpleCustomer,ApiOperations.DeletePaySimpleCustomer,
+			//Families
+			ApiOperations.DeletePatient,ApiOperations.SetPatientGuarantor,ApiOperations.MovePatient,ApiOperations.AddToSuperFamily,ApiOperations.RemoveFromSuperFamily,
+			ApiOperations.DisbandSuperFamily,ApiOperations.CreatePatientClone,ApiOperations.SyncPatientClones,ApiOperations.BreakPatientClones,ApiOperations.AddFamily,
+			//Many patients
+			ApiOperations.SetPatientStatuses,ApiOperations.SetFamilyBillingType,ApiOperations.RestrictFamilySchedules,ApiOperations.MovePatientsToProvider,
+			ApiOperations.ReassignPrimaryProviders,ApiOperations.MovePatientsToClinic,ApiOperations.ReformatPhoneNumbers,ApiOperations.RebuildPatientPhoneIndex,
+			//What is kept beside them
+			ApiOperations.CreateReferral,ApiOperations.MergeReferrals,ApiOperations.MoveRefAttach,ApiOperations.FindOrCreateEmployer,ApiOperations.CombineEmployers,
+			ApiOperations.SetReactivationStatus,
+		}.Concat(PatientTables.All.Where(x => x!=PatientTables.Guardian).SelectMany(x => x.GetOperations()))//relationships are saved with Edit Patient
+			.Select(x => x.OperationId).Distinct().ToArray();
+	}
+}

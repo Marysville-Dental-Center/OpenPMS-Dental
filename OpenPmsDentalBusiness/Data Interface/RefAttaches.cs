@@ -154,6 +154,9 @@ namespace OpenPmsDentalBusiness{
 				attach.RefAttachNum=Meth.GetLong(MethodBase.GetCurrentMethod(),attach);
 				return attach.RefAttachNum;
 			}
+			if(Api.PatientsArea.PatientCalls.IsRouted()) {//MA-ROUTE-PAT: last on the patient's list, with its line in the Audit Trail
+				return Api.PatientsArea.PatientCalls.Rows<RefAttach>().Insert(attach);
+			}
 			return Crud.RefAttachCrud.Insert(attach);
 		}
 		#endregion
@@ -164,7 +167,18 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),attach,attachOld);
 			}
+			if(Api.PatientsArea.PatientCalls.IsRouted()) {//MA-ROUTE-PAT
+				return Api.PatientsArea.PatientCalls.Rows<RefAttach>().Update(attach,attachOld);
+			}
 			return Crud.RefAttachCrud.Update(attach,attachOld);
+		}
+
+		///<summary>The Audit Trail line of a referral added to a patient ("Referred To "); once the OpenPMS API adds it, the API writes the line.</summary>
+		public static void MakeAddLogEntry(long patNum,string logText) {
+			Meth.NoCheckMiddleTierRole();
+			if(Api.PatientsArea.PatientCalls.IsDirect()) {
+				SecurityLogs.MakeLogEntry(EnumPermType.RefAttachAdd,patNum,logText);
+			}
 		}
 
 		///<summary>RULES-A: a user's change of a patient's referral, which needs Referral, Add to Patient, as adding one does, with its Audit Trail line.
@@ -174,7 +188,7 @@ namespace OpenPmsDentalBusiness{
 			if(!Security.IsAuthorized(EnumPermType.RefAttachAdd,suppressMessage:true)) {
 				return false;
 			}
-			if(!Update(attach,attachOld)) {
+			if(!Update(attach,attachOld) || !Api.PatientsArea.PatientCalls.IsDirect()) {//MA-ROUTE-PAT: the API writes the line
 				return true;
 			}
 			string logText="Referral attachment edited for referral #"+attach.ReferralNum.ToString(CultureInfo.InvariantCulture);
@@ -194,6 +208,12 @@ namespace OpenPmsDentalBusiness{
 			}
 			RefAttach attachOld=attach.Copy();
 			RefAttach attachOtherOld=attachOther.Copy();
+			if(Api.PatientsArea.PatientCalls.IsRouted()) {//MA-ROUTE-PAT: one call for the two
+				Api.PatientsArea.ReferralSaves.MoveAttach(attach.RefAttachNum,isUp:attachOther.ItemOrder<attach.ItemOrder);
+				attach.ItemOrder=attachOtherOld.ItemOrder;
+				attachOther.ItemOrder=attachOld.ItemOrder;
+				return true;
+			}
 			attach.ItemOrder=attachOtherOld.ItemOrder;
 			Update(attach,attachOld);
 			attachOther.ItemOrder=attachOld.ItemOrder;
@@ -207,6 +227,10 @@ namespace OpenPmsDentalBusiness{
 		public static void Delete(RefAttach attach){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),attach);
+				return;
+			}
+			if(Api.PatientsArea.PatientCalls.IsRouted()) {//MA-ROUTE-PAT: those after it move up one
+				Api.PatientsArea.PatientCalls.Rows<RefAttach>().Delete(attach);
 				return;
 			}
 			string command="UPDATE refattach SET ItemOrder=ItemOrder-1 WHERE PatNum="+POut.Long(attach.PatNum)

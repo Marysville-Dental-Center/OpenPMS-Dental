@@ -2953,7 +2953,7 @@ namespace OpenPmsDentalBusiness {
 					//we don't have all the rows, so we don't want to try to compute balance
 				}
 				else {
-					if((double)bal!=fam.ListPats[p].EstBalance) {
+					if((double)bal!=fam.ListPats[p].EstBalance && Api.PatientsArea.PatientCalls.IsDirect()) {//MA-ROUTE-PAT: a read writes nothing beside the API
 						Patient patnew=fam.ListPats[p].Copy();
 						patnew.EstBalance=(double)bal;
 						Patients.Update(patnew,fam.ListPats[p]);

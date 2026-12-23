@@ -31,6 +31,7 @@ namespace OpenPmsDentalBusiness {
 				phoneNumber.PhoneNumberNum=Meth.GetLong(MethodBase.GetCurrentMethod(),phoneNumber);
 				return phoneNumber.PhoneNumberNum;
 			}
+			Api.PatientsArea.PatientCalls.CheckDirect("The index of patients' phones");//MA-ROUTE-PAT
 			return Crud.PhoneNumberCrud.Insert(phoneNumber);
 		}
 
@@ -40,12 +41,17 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),phoneNumber);
 				return;
 			}
+			Api.PatientsArea.PatientCalls.CheckDirect("The index of patients' phones");//MA-ROUTE-PAT
 			Crud.PhoneNumberCrud.Update(phoneNumber);
 		}
 
 		public static void SyncAllPats() {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod());
+				return;
+			}
+			if(Api.PatientsArea.PatientCalls.IsRouted()) {//MA-ROUTE-PAT
+				Api.PatientsArea.PatientsManySaves.RebuildPhoneIndex();
 				return;
 			}
 			//Get all PhoneNumbers we will delete later, anything except 'Other' that has a PhoneNumberVal.
@@ -130,6 +136,7 @@ namespace OpenPmsDentalBusiness {
 			if(listPats.Count==0) {
 				return;
 			}
+			Api.PatientsArea.PatientCalls.CheckDirect("The index of patients' phones");//MA-ROUTE-PAT
 			string command=$@"DELETE FROM phonenumber
 				WHERE PatNum IN ({string.Join(",",listPats.Select(x => POut.Long(x.PatNum)))}) AND PhoneType!={(int)PhoneType.Other}";
 			Db.NonQ(command);
@@ -155,6 +162,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),phoneNumberNum);
 				return;
 			}
+			Api.PatientsArea.PatientCalls.CheckDirect("The index of patients' phones");//MA-ROUTE-PAT
 			Crud.PhoneNumberCrud.Delete(phoneNumberNum);
 		}
 

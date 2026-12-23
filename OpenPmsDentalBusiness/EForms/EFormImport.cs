@@ -247,6 +247,7 @@ namespace OpenPmsDentalBusiness {
 		///entry while EFormImportAllergiesAsOther or EFormImportProblemsAsOther is off (ODOPTS). Those lines go in the form's EFormImport Audit Trail
 		///entry, apart from its count of changes, so a skipped entry is never dropped without a trace; the caller shows them to the user.</summary>
 		public static List<string> ImportAutoFields(EForm eForm,out List<string> listNotImported) {
+			using IDisposable keptDirect=Api.PatientsArea.PatientCalls.KeepDirect();//MA-ROUTE-PAT: importPatientForm is not specified yet
 			listNotImported=new List<string>();
 			List<string> listChangesAll=new List<string>();
 			List<EFormField> listEFormFields=GetAutoImportFields(eForm);

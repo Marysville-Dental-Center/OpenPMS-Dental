@@ -23,6 +23,10 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),quest);
 				return;
 			}
+			if(Api.PatientsArea.PatientCalls.IsRouted()) {//MA-ROUTE-PAT
+				Api.PatientsArea.PatientCalls.Rows<Question>().Update(quest);
+				return;
+			}
 			Crud.QuestionCrud.Update(quest);
 		}
 
@@ -32,6 +36,7 @@ namespace OpenPmsDentalBusiness {
 				quest.QuestionNum=Meth.GetLong(MethodBase.GetCurrentMethod(),quest);
 				return quest.QuestionNum;
 			}
+			Api.PatientsArea.PatientCalls.CheckDirect("A new questionnaire");//MA-ROUTE-PAT
 			return Crud.QuestionCrud.Insert(quest);
 		}	
 	}

@@ -128,6 +128,7 @@ namespace OpenPmsDentalBusiness {
 		public static void FinishSaves() {
 			Meth.NoCheckMiddleTierRole();
 			_workstationSettingsQueue.Finish(Api.SetupLists.ApiWorkstations.TimeoutClosing);
+			Api.PatientsArea.BackgroundSaves.Shared.WaitForClosing(Api.SetupLists.ApiWorkstations.TimeoutClosing);//MA-ROUTE-PAT: a note saved as the program closed
 		}
 
 		///<summary>Returns a ComputerPref object with the default preferences and the given computer name.</summary>

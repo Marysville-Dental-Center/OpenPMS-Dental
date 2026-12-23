@@ -64,6 +64,7 @@ namespace OpenPmsDentalBusiness {
 				}
 			}
 			if(string.IsNullOrEmpty(PatOld.ImageFolder)) {
+				using IDisposable disposable=Api.PatientsArea.PatientCalls.KeepDirect();//MA-ROUTE-PAT: no operation takes ImageFolder
 				Patients.Update(pat,PatOld);
 			}
 			return retVal;

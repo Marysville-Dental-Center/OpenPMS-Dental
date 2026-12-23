@@ -28,7 +28,7 @@ namespace OpenPmsDentalBusiness{
 			}
 			PatientNote patientNote=GetOne(patNum);
 			if(patientNote==null) {
-				InsertRow(patNum);
+				InsertRowIfDirect(patNum);
 				//Do NOT go back to the database to get the newly inserted row because there could be replication delay for larger customers.
 				//Instead, just fill in the patientNote object with default values.
 				patientNote=new PatientNote();
@@ -44,7 +44,7 @@ namespace OpenPmsDentalBusiness{
 			else {//Guarantor is a different patient than the patNum passed in.
 				patientNoteGuarantor=GetOne(guarantor);
 				if(patientNoteGuarantor==null) {
-					InsertRow(guarantor);
+					InsertRowIfDirect(guarantor);
 					//Do NOT go back to the database to get the newly inserted row because there could be replication delay for larger customers.
 					//Instead, just fill in the patientNote object with default values.
 					patientNoteGuarantor=new PatientNote();
@@ -62,6 +62,10 @@ namespace OpenPmsDentalBusiness{
 		public static void Update(PatientNote patientNote,PatientNote patientNoteOld,long guarantor) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),patientNote,patientNoteOld,guarantor);
+				return;
+			}
+			if(Api.PatientsArea.PatientCalls.IsRouted()) {//MA-ROUTE-PAT: the family's financial note goes to the row of the patient's guarantor
+				Api.PatientsArea.PatientSaves.UpdateNote(patientNote,patientNoteOld);
 				return;
 			}
 			PatientNote patientNoteNew=patientNote.Copy();
@@ -98,6 +102,13 @@ namespace OpenPmsDentalBusiness{
 			Meth.NoCheckMiddleTierRole();//Private static method.
 			string command="SELECT * FROM patientnote WHERE PatNum = "+POut.Long(patNum);
 			return Crud.PatientNoteCrud.SelectOne(command);
+		}
+
+		///<summary>MA-ROUTE-PAT: a read makes no row once the OpenPMS API writes the table: the API makes it with the first note.</summary>
+		private static void InsertRowIfDirect(long patNum) {
+			if(Api.PatientsArea.PatientCalls.IsDirect()) {
+				InsertRow(patNum);
+			}
 		}
 
 		///<summary></summary>
@@ -155,6 +166,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetLong(MethodBase.GetCurrentMethod(),patNum);
 			}
+			if(Api.PatientsArea.PatientCalls.IsRouted()) {//MA-ROUTE-PAT: writes nothing. Never on a window's own thread (OrthoChartLockWatch).
+				return Api.PatientsArea.PatientSaves.GetOrthoLock(patNum);
+			}
 			string command = "SELECT UserNumOrthoLocked FROM patientnote "
 				+" WHERE PatNum = '"+POut.Long (patNum)+"'";
 			string raw=Db.GetScalar(command);
@@ -165,16 +179,19 @@ namespace OpenPmsDentalBusiness{
 			return PIn.Long(raw);
 		}
 
-		///<summary></summary>
-		public static void SetUserNumOrthoLocked(long patNum,long userNum){
+		///<summary>Returns what is stored then: userNum, but through the OpenPMS API the signed-in user for any user.</summary>
+		public static long SetUserNumOrthoLocked(long patNum,long userNum){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),patNum,userNum);
-				return;
+				return Meth.GetLong(MethodBase.GetCurrentMethod(),patNum,userNum);
+			}
+			if(Api.PatientsArea.PatientCalls.IsRouted()) {//MA-ROUTE-PAT
+				return Api.PatientsArea.PatientSaves.SetOrthoLock(patNum,userNum);
 			}
 			string command = "UPDATE patientnote "
 				+" SET UserNumOrthoLocked= '"+POut.Long (userNum)+"'"
 				+" WHERE PatNum = '"+POut.Long (patNum)+"'";
 			Db.NonQ(command);
+			return userNum;
 		}
 
 

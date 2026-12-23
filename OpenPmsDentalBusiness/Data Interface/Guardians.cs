@@ -23,6 +23,7 @@ namespace OpenPmsDentalBusiness{
 				guardian.GuardianNum=Meth.GetLong(MethodBase.GetCurrentMethod(),guardian);
 				return guardian.GuardianNum;
 			}
+			Api.PatientsArea.PatientCalls.CheckDirect("A relationship");//MA-ROUTE-PAT: savePatientEdit, with the family's whole list
 			return Crud.GuardianCrud.Insert(guardian);
 		}
 
@@ -32,6 +33,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),guardian);
 				return;
 			}
+			Api.PatientsArea.PatientCalls.CheckDirect("A relationship");//MA-ROUTE-PAT: savePatientEdit, with the family's whole list
 			Crud.GuardianCrud.Update(guardian);
 		}
 
@@ -41,6 +43,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),guardianNum);
 				return;
 			}
+			Api.PatientsArea.PatientCalls.CheckDirect("A relationship");//MA-ROUTE-PAT: savePatientEdit, with the family's whole list
 			Crud.GuardianCrud.Delete(guardianNum);
 		}
 
@@ -50,6 +53,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),patNumGuar);
 				return;
 			}
+			Api.PatientsArea.PatientCalls.CheckDirect("A relationship");//MA-ROUTE-PAT: savePatientEdit, with the family's whole list
 			string command="DELETE FROM guardian "
 				+"WHERE PatNumChild IN (SELECT p.PatNum FROM patient p WHERE p.Guarantor="+POut.Long(patNumGuar)+")";
 			Db.NonQ(command);
@@ -106,6 +110,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listGuardiansNew,listPatNumsFam);//never pass DB list through the web service
 				return;
 			}
+			Api.PatientsArea.PatientCalls.CheckDirect("A relationship");//MA-ROUTE-PAT: savePatientEdit, with the family's whole list
 			List<Guardian> listGuardiansDb=listPatNumsFam.SelectMany(x => Guardians.Refresh(x)).ToList();
 			//Usually we don't like using a DB list for sync because of potential deletions of newer entries.  However I am leaving this function alone 
 			//because it would be a lot of work to rewrite FormPatientEdit to only undo the changes that this instance of the window specifically made.
@@ -118,6 +123,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listGuardiansNew,listGuardiansOld);//never pass DB list through the web service
 				return;
 			}
+			Api.PatientsArea.PatientCalls.CheckDirect("A relationship");//MA-ROUTE-PAT: savePatientEdit, with the family's whole list
 			Crud.GuardianCrud.Sync(listGuardiansNew,listGuardiansOld);
 		}
 

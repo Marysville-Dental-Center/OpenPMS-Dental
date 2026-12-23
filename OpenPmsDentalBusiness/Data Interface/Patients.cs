@@ -743,12 +743,16 @@ namespace OpenPmsDentalBusiness {
 					//At once, so a clone changed before one that is refused has its line.
 					SecurityLogs.MakeLogEntry(EnumPermType.PatientEdit,patientSynch.PatNum,
 						"Demographics and insurance plans synchronized from "+RecordReferenceText.Of(RecordKind.Patient,patient.PatNum)+" of the same clone group.");
-					stringBuilder.AppendLine(Lans.g("ContrFamily","The following changes were made to the patient")
-							+" "+patientSynch.PatNum+" - "+Patients.GetNameFL(patientSynch.LName,patientSynch.FName,patientSynch.Preferred,patientSynch.MiddleI)
-							+":\r\n"+changes);
+					stringBuilder.AppendLine(GetCloneChangesText(patientSynch,changes));
 				}
 			}
 			return stringBuilder.ToString();
+		}
+
+		private static string GetCloneChangesText(Patient patientSynch,string changes) {
+			return Lans.g("ContrFamily","The following changes were made to the patient")
+				+" "+patientSynch.PatNum+" - "+Patients.GetNameFL(patientSynch.LName,patientSynch.FName,patientSynch.Preferred,patientSynch.MiddleI)
+				+":\r\n"+changes;
 		}
 
 		///<summary>Synchs current information for patient to patientSynch passed in.  Returns a string representing what happened.
@@ -769,6 +773,13 @@ namespace OpenPmsDentalBusiness {
 			}
 			InsertBillTypeChangeSecurityLogEntry(patCloneOld,patientSynch);
 			InsertPreferredAndClinicChangeSecurityLogEntry(patCloneOld,patientSynch,"clone synch with patient #"+patient.PatNum);
+			string strDataUpdated=GetDemographicChangesText(patientCloneDemoChanges);
+			strDataUpdated+=SynchCloneCoverage(patient,patientSynch,familyCur,listInsPlans,listInsSubs,listBenefits,listPatPlans,listPatPlansForSynch);
+			return strDataUpdated;
+		}
+
+		///<summary>A line for each field that changed: "Address changed from 'x' to 'y'", without the quotes.</summary>
+		private static string GetDemographicChangesText(PatientCloneDemographicChanges patientCloneDemoChanges) {
 			string strDataUpdated="";
 			string strChngFrom=" "+Lans.g("ContrFamily","changed from")+" ";
 			string strChngTo=" "+Lans.g("ContrFamily","to")+" ";
@@ -780,6 +791,13 @@ namespace OpenPmsDentalBusiness {
 				strDataUpdated+=(string.IsNullOrEmpty(patientCloneField.NewValue)) ? strBlank : patientCloneField.NewValue;
 				strDataUpdated+="\r\n";
 			}
+			return strDataUpdated;
+		}
+
+		///<summary>The clone gets the patient's coverage, with its estimates; returns what changed.</summary>
+		private static string SynchCloneCoverage(Patient patient,Patient patientSynch,Family familyCur,List<InsPlan> listInsPlans,List<InsSub> listInsSubs,
+			List<Benefit> listBenefits,List<PatPlan> listPatPlans,List<PatPlan> listPatPlansForSynch=null)
+		{
 			if(familyCur==null) {
 				familyCur=Patients.GetFamily(patient.PatNum);
 			}
@@ -794,8 +812,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			PatientClonePatPlanChanges patientClonePatPlanChanges=SynchClonePatPlans(patient,patientSynch,familyCur,listInsPlans,listInsSubs,listBenefits
 				,listPatPlans,listPatPlansForSynch);
-			strDataUpdated+=patientClonePatPlanChanges.StrDataUpdated;
-			return strDataUpdated;
+			return patientClonePatPlanChanges.StrDataUpdated;
 		}
 
 		///<summary>Synchs the demographics from patient to patientSynch.
@@ -1396,6 +1413,7 @@ namespace OpenPmsDentalBusiness {
 			long patNum=0,bool setTxtOk=false)
 		{
 			Meth.NoCheckMiddleTierRole();
+			Api.PatientsArea.PatientCalls.CheckDirect("A new patient");//MA-ROUTE-PAT: StartNewPatient and StartFamilyMember, or createPatient
 			Patient patient=new Patient();
 			patient.LName=CreateNewPatientNameHelper(lName);
 			patient.FName=CreateNewPatientNameHelper(fName);
@@ -1428,7 +1446,7 @@ namespace OpenPmsDentalBusiness {
 		}
 		
 		///<summary>Helper method to address the situation where a patient's first or last name is only one character long but is still saved to the DB.</summary>
-		private static string CreateNewPatientNameHelper(string name) {
+		internal static string CreateNewPatientNameHelper(string name) {
 			if(name.Length==1) {
 				return name.ToUpper();
 			}
@@ -1729,6 +1747,7 @@ namespace OpenPmsDentalBusiness {
 				pat.PatNum=Meth.GetLong(MethodBase.GetCurrentMethod(),pat,useExistingPK);
 				return pat.PatNum;
 			}
+			Api.PatientsArea.PatientCalls.CheckDirect("A new patient");//MA-ROUTE-PAT: startPatient, createPatient and the like
 			//Security.CurUser.UserNum gets set on MT by the DtoProcessor so it matches the user from the client WS.
 			pat.SecUserNumEntry=Security.CurUser.UserNum;
 			try {
@@ -1749,6 +1768,9 @@ namespace OpenPmsDentalBusiness {
 		public static bool Update(Patient patient,Patient oldPatient) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),patient,oldPatient);
+			}
+			if(Api.PatientsArea.PatientCalls.IsRouted()) {//MA-ROUTE-PAT: with its log lines and the phone index
+				return Api.PatientsArea.PatientSaves.Update(patient,oldPatient);
 			}
 			bool retval;
 			try {
@@ -1776,6 +1798,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),pat);
 				return;
 			}
+			Api.PatientsArea.PatientCalls.CheckDirect("A new patient given up");//MA-ROUTE-PAT: cancelNewPatient
 			string command="UPDATE patient SET PatStatus="+POut.Long((int)PatientStatus.Deleted)+", "
 				+"Guarantor=PatNum "
 				+"WHERE PatNum ="+pat.PatNum.ToString();
@@ -2429,6 +2452,7 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary></summary>
 		public static void ChangeGuarantorToCur(Family Fam,Patient patientOld){
+			Api.PatientsArea.PatientCalls.CheckDirect("A guarantor");//MA-ROUTE-PAT
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),Fam,patientOld);
 				return;
@@ -2466,6 +2490,7 @@ namespace OpenPmsDentalBusiness {
 		
 		///<summary></summary>
 		public static void CombineGuarantors(Family Fam,Patient Pat){
+			Api.PatientsArea.PatientCalls.CheckDirect("A move to another family");//MA-ROUTE-PAT
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),Fam,Pat);
 				return;
@@ -2621,6 +2646,7 @@ namespace OpenPmsDentalBusiness {
 		///super family(patient.SuperFamily). True indicates to sync the information to the super family.</param>
 		///<param name="isAuthArchivedEdit">Indicates whether Archived patients in the family/superfamily should be synced.</param>
 		public static void UpdateAddressForFam(Patient pat,bool isSuperFam,bool isAuthArchivedEdit) {
+			Api.PatientsArea.PatientCalls.CheckDirect("A copy to the family");//MA-ROUTE-PAT
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),pat,isSuperFam,isAuthArchivedEdit);
 				return;
@@ -2667,6 +2693,9 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Adds a securitylog entry if any of the patient's information (patient name, status, or address) is changed.</summary>
 		public static void InsertAddressChangeSecurityLogEntry(Patient patOld,Patient patCur) {
+			if(!Api.PatientsArea.PatientCalls.IsDirect()) {
+				return;//MA-ROUTE-PAT: the API wrote the line with the save
+			}
 			Meth.NoCheckMiddleTierRole();
 			StringBuilder secLogText=new StringBuilder();
 			secLogText.Append(SecurityLogEntryHelper(patOld.PatStatus.GetDescription(),patCur.PatStatus.GetDescription(),"status"));
@@ -2691,6 +2720,9 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Adds a PatientBillingEdit securitylog entry if the patient's billing type is changed.</summary>
 		public static void InsertBillTypeChangeSecurityLogEntry(Patient patOld,Patient patCur) {
+			if(!Api.PatientsArea.PatientCalls.IsDirect()) {
+				return;//MA-ROUTE-PAT: the API wrote the line with the save
+			}
 			Meth.NoCheckMiddleTierRole();
 			string strLog=SecurityLogEntryHelper(Defs.GetName(DefCat.BillingTypes,patOld.BillingType),Defs.GetName(DefCat.BillingTypes,patCur.BillingType),
 				"billing type");
@@ -2702,6 +2734,9 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Adds a PatPriProvEdit securitylog entry if the patient's primary provider is changed.</summary>
 		public static void InsertPrimaryProviderChangeSecurityLogEntry(Patient patOld,Patient patCur) {
+			if(!Api.PatientsArea.PatientCalls.IsDirect()) {
+				return;//MA-ROUTE-PAT: the API wrote the line with the save
+			}
 			Meth.NoCheckMiddleTierRole();
 			string strLog=SecurityLogEntryHelper(patOld.PriProv==0?"'blank'":Providers.GetLongDesc(patOld.PriProv),
 				patCur.PriProv==0?"'blank'":Providers.GetLongDesc(patCur.PriProv),
@@ -2722,6 +2757,7 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		public static void UpdateBillingProviderForFam(Patient pat,bool isAuthPriProvEdit,bool isAuthArchivedEdit) {
+			Api.PatientsArea.PatientCalls.CheckDirect("A copy to the family");//MA-ROUTE-PAT
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),pat,isAuthPriProvEdit,isAuthArchivedEdit);
 				return;
@@ -2779,6 +2815,7 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Updates the 'AskToArriveEarly' field for all members of this patient's family.</summary>
 		///<param name="isAuthArchivedEdit">Indicates whether Archived patients in the family should be synced.</param>
 		public static void UpdateArriveEarlyForFam(Patient pat,bool isAuthArchivedEdit){
+			Api.PatientsArea.PatientCalls.CheckDirect("A copy to the family");//MA-ROUTE-PAT
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),pat,isAuthArchivedEdit);
 				return;
@@ -2794,6 +2831,7 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary></summary>
 		public static void UpdateNotesForFam(Patient pat,bool isAuthArchivedEdit){
+			Api.PatientsArea.PatientCalls.CheckDirect("A copy to the family");//MA-ROUTE-PAT
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),pat,isAuthArchivedEdit);
 				return;
@@ -2809,6 +2847,7 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Updates every family members' Email, WirelessPhone, WkPhone, and TxtMsgOk to the passed in patient object.</summary>
 		public static void UpdateEmailPhoneForFam(Patient pat,bool isAuthArchivedEdit) {
+			Api.PatientsArea.PatientCalls.CheckDirect("A copy to the family");//MA-ROUTE-PAT
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),pat,isAuthArchivedEdit);
 				return;
@@ -3361,6 +3400,10 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod());
 				return;
 			}
+			if(Api.PatientsArea.PatientCalls.IsRouted()) {//MA-ROUTE-PAT: the carriers' and the emergency contacts' phones too, with the line of the Audit Trail
+				Api.PatientsArea.PatientsManySaves.ReformatPhoneNumbers();
+				return;
+			}
 			string oldTel;
 			string newTel;
 			string idNum;
@@ -3727,6 +3770,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),billingType,Guarantor);
 				return;
 			}
+			Api.PatientsArea.PatientCalls.CheckDirect("A family's billing type");//MA-ROUTE-PAT: setFamilyBillingType, SetFamilyExcluded
 			string command="UPDATE patient SET BillingType="+POut.Long(billingType)+
 				" WHERE Guarantor="+POut.Long(Guarantor);
 			Db.NonQ(command);
@@ -4078,6 +4122,10 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),provNumFrom,provNumTo);
 				return;
 			}
+			if(Api.PatientsArea.PatientCalls.IsRouted()) {//MA-ROUTE-PAT
+				Api.PatientsArea.PatientsManySaves.MoveToProvider(provNumFrom,provNumTo,isPrimary:true);
+				return;
+			}
 			string command="UPDATE patient SET PriProv="+POut.Long(provNumTo)+" WHERE PriProv="+POut.Long(provNumFrom);
 			Db.NonQ(command);
 		}
@@ -4086,6 +4134,10 @@ namespace OpenPmsDentalBusiness {
 		public static void ChangeSecondaryProviders(long provNumFrom,long provNumTo) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),provNumFrom,provNumTo);
+				return;
+			}
+			if(Api.PatientsArea.PatientCalls.IsRouted()) {//MA-ROUTE-PAT
+				Api.PatientsArea.PatientsManySaves.MoveToProvider(provNumFrom,provNumTo,isPrimary:false);
 				return;
 			}
 			string command="UPDATE patient " 
@@ -4137,6 +4189,10 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),clinicNumFrom,clinicNumTo);
 				return;
 			}
+			if(Api.PatientsArea.PatientCalls.IsRouted()) {//MA-ROUTE-PAT: with a line for each patient and one for the clinic
+				Api.PatientsArea.PatientsManySaves.MoveToClinic(clinicNumFrom,clinicNumTo);
+				return;
+			}
 			List<long> listPatNumsMoved=GetPatNumsForClinicChange(clinicNumFrom,clinicNumTo);//For one Audit Trail entry per patient (OD 25.2)
 			string command="UPDATE patient SET ClinicNum="+POut.Long(clinicNumTo)+" WHERE ClinicNum="+POut.Long(clinicNumFrom);
 			Db.NonQ(command);
@@ -4179,6 +4235,7 @@ namespace OpenPmsDentalBusiness {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),patNum,provNumNew);
 				return;
 			}
+			Api.PatientsArea.PatientCalls.CheckDirect("A reassigned primary provider");//MA-ROUTE-PAT: reassignPrimaryProviders
 			string command="UPDATE patient SET PriProv ="+POut.Long(provNumNew)+" WHERE PatNum = "+POut.Long(patNum);
 			Db.NonQ(command);
 		}
@@ -4345,6 +4402,7 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		public static void AssignToSuperfamily(long guarantor,long superFamilyNum) {
+			Api.PatientsArea.PatientCalls.CheckDirect("A super family");//MA-ROUTE-PAT
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),guarantor,superFamilyNum);
 				return;
@@ -4354,6 +4412,7 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		public static void MoveSuperFamily(long oldSuperFamilyNum,long newSuperFamilyNum) {
+			Api.PatientsArea.PatientCalls.CheckDirect("A super family");//MA-ROUTE-PAT
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),oldSuperFamilyNum,newSuperFamilyNum);
 				return;
@@ -4366,6 +4425,7 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		public static void DisbandSuperFamily(long SuperFamilyNum) {
+			Api.PatientsArea.PatientCalls.CheckDirect("A super family");//MA-ROUTE-PAT
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),SuperFamilyNum);
 				return;
@@ -5060,28 +5120,9 @@ namespace OpenPmsDentalBusiness {
 			}
 			//if patient is inactive, deceased, etc., then disable any recalls
 			UpdateRecalls(patient,patientOld,"Edit Patient Window");
-			//If there is an existing HL7 def enabled, send an ADT message if there is an outbound ADT message defined
-			if(HL7Defs.IsExistingHL7Enabled()) {
-				//new patients get the A04 ADT, updating existing patients we send an A08
-				MessageHL7 messageHL7=null;
-				if(isNew) {
-					messageHL7=MessageConstructor.GenerateADT(patient,GetPat(patient.Guarantor),EventTypeHL7.A04);
-				}
-				else {
-					messageHL7=MessageConstructor.GenerateADT(patient,GetPat(patient.Guarantor),EventTypeHL7.A08);
-				}
-				//Will be null if there is no outbound ADT message defined, so do nothing
-				if(messageHL7!=null) {
-					HL7Msg hl7Msg=new HL7Msg();
-					hl7Msg.AptNum=0;
-					hl7Msg.HL7Status=HL7MessageStatus.OutPending;//it will be marked outSent by the HL7 service.
-					hl7Msg.MsgText=messageHL7.ToString();
-					hl7Msg.PatNum=patient.PatNum;
-					HL7Msgs.Insert(hl7Msg);
-					if(ODBuild.IsDebug()) {
-						result.Msg=messageHL7.ToString();
-					}
-				}
+			string messageHL7=SendAdtHL7(patient,isNew);
+			if(messageHL7!="" && ODBuild.IsDebug()) {
+				result.Msg=messageHL7;
 			}
 			if(HieClinics.IsEnabled()) {
 				HieQueues.Insert(new HieQueue(patient.PatNum));
@@ -5114,7 +5155,44 @@ namespace OpenPmsDentalBusiness {
 			return result;
 		}
 
+		///<summary>If there is an existing HL7 def enabled, sends an ADT message if there is an outbound ADT message defined; returns its text, else "". The program
+		///sends it after Edit Patient's save also when the OpenPMS API saved the patient: the definitions are the practice's own.</summary>
+		public static string SendAdtHL7(Patient patient,bool isNew) {
+			if(!HL7Defs.IsExistingHL7Enabled()) {
+				return "";
+			}
+			//new patients get the A04 ADT, updating existing patients we send an A08
+			MessageHL7 messageHL7=MessageConstructor.GenerateADT(patient,GetPat(patient.Guarantor),isNew ? EventTypeHL7.A04 : EventTypeHL7.A08);
+			//Will be null if there is no outbound ADT message defined, so do nothing
+			if(messageHL7==null) {
+				return "";
+			}
+			HL7Msg hl7Msg=new HL7Msg();
+			hl7Msg.AptNum=0;
+			hl7Msg.HL7Status=HL7MessageStatus.OutPending;//it will be marked outSent by the HL7 service.
+			hl7Msg.MsgText=messageHL7.ToString();
+			hl7Msg.PatNum=patient.PatNum;
+			HL7Msgs.Insert(hl7Msg);
+			return hl7Msg.MsgText;
+		}
+
 		public static Result SetDefaultRelationships(Patient patient,Family family,PatientPosition patientPositionCur) {
+			Result result=GetDefaultRelationships(patient,family,patientPositionCur,out List<Guardian> listGuardians);
+			if(!result.IsSuccess) {
+				return result;
+			}
+			if(Guardians.ExistForFamily(patient.Guarantor)) {
+				//delete all guardians for the family, original family relationships are saved on load so this can be undone if the user presses cancel.
+				Guardians.DeleteForFamily(patient.Guarantor);
+			}
+			listGuardians.ForEach(x => Guardians.Insert(x));
+			return result;
+		}
+
+		///<summary>The relationships of Edit Patient's Defaults button, which take the place of all the family has: each child with the eldest female and the eldest male
+		///adult, both ways. Nothing is written here.</summary>
+		public static Result GetDefaultRelationships(Patient patient,Family family,PatientPosition patientPositionCur,out List<Guardian> listGuardians) {
+			listGuardians=new List<Guardian>();
 			Result result=new Result() { IsSuccess=false };
 			List<Patient> listPatientsAdults=new List<Patient>();
 			List<Patient> listPatientsChildren=new List<Patient>();
@@ -5160,10 +5238,6 @@ namespace OpenPmsDentalBusiness {
 				result.Msg="No male or female adults found.\r\nFamily relationships will not be changed.";
 				return result;
 			}
-			if(Guardians.ExistForFamily(patient.Guarantor)) {
-				//delete all guardians for the family, original family relationships are saved on load so this can be undone if the user presses cancel.
-				Guardians.DeleteForFamily(patient.Guarantor);
-			}
 			for(int i=0;i<listPatientsChildren.Count;i++) {
 				if(patientEldestFemaleAdult!=null) {
 					//Create Parent=>Child relationship
@@ -5171,14 +5245,14 @@ namespace OpenPmsDentalBusiness {
 					guardianMother.PatNumChild=patientEldestFemaleAdult.PatNum;
 					guardianMother.PatNumGuardian=listPatientsChildren[i].PatNum;
 					guardianMother.Relationship=GuardianRelationship.Child;
-					Guardians.Insert(guardianMother);
+					listGuardians.Add(guardianMother);
 					//Create Child=>Parent relationship
 					Guardian guardianChild=new Guardian();
 					guardianChild.PatNumChild=listPatientsChildren[i].PatNum;
 					guardianChild.PatNumGuardian=patientEldestFemaleAdult.PatNum;
 					guardianChild.Relationship=GuardianRelationship.Mother;
 					guardianChild.IsGuardian=true;
-					Guardians.Insert(guardianChild);
+					listGuardians.Add(guardianChild);
 				}
 				if(patientEldestMaleAdult!=null) {
 					//Create Parent=>Child relationship
@@ -5186,14 +5260,14 @@ namespace OpenPmsDentalBusiness {
 					guardianFather.PatNumChild=patientEldestMaleAdult.PatNum;
 					guardianFather.PatNumGuardian=listPatientsChildren[i].PatNum;
 					guardianFather.Relationship=GuardianRelationship.Child;
-					Guardians.Insert(guardianFather);
+					listGuardians.Add(guardianFather);
 					//Create Child=>Parent relationship
 					Guardian guardianChild=new Guardian();
 					guardianChild.PatNumChild=listPatientsChildren[i].PatNum;
 					guardianChild.PatNumGuardian=patientEldestMaleAdult.PatNum;
 					guardianChild.Relationship=GuardianRelationship.Father;
 					guardianChild.IsGuardian=true;
-					Guardians.Insert(guardianChild);
+					listGuardians.Add(guardianChild);
 				}
 			}
 			result.IsSuccess=true;

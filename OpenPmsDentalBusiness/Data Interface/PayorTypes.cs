@@ -51,6 +51,9 @@ namespace OpenPmsDentalBusiness{
 				payorType.PayorTypeNum=Meth.GetLong(MethodBase.GetCurrentMethod(),payorType);
 				return payorType.PayorTypeNum;
 			}
+			if(Api.PatientsArea.PatientCalls.IsRouted()) {//MA-ROUTE-PAT
+				return Api.PatientsArea.PatientCalls.Rows<PayorType>().Insert(payorType);
+			}
 			return Crud.PayorTypeCrud.Insert(payorType);
 		}
 
@@ -60,6 +63,10 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),payorType);
 				return;
 			}
+			if(Api.PatientsArea.PatientCalls.IsRouted()) {//MA-ROUTE-PAT
+				Api.PatientsArea.PatientCalls.Rows<PayorType>().Update(payorType);
+				return;
+			}
 			Crud.PayorTypeCrud.Update(payorType);
 		}
 
@@ -67,6 +74,10 @@ namespace OpenPmsDentalBusiness{
 		public static void Delete(long payorTypeNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),payorTypeNum);
+				return;
+			}
+			if(Api.PatientsArea.PatientCalls.IsRouted()) {//MA-ROUTE-PAT
+				Api.PatientsArea.PatientCalls.Rows<PayorType>().Delete(new PayorType { PayorTypeNum=payorTypeNum });
 				return;
 			}
 			string command= "DELETE FROM payortype WHERE PayorTypeNum = "+POut.Long(payorTypeNum);

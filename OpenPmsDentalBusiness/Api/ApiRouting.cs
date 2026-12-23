@@ -198,6 +198,8 @@ namespace OpenPmsDentalBusiness.Api {
 					return Rows.ApiSetupLists.OperationIds;
 				case ApiArea.Procedures:
 					return Procs.ProceduresArea.OperationIds;
+				case ApiArea.Patients:
+					return PatientsArea.PatientOperations.OperationIds;
 				default:
 					return Array.Empty<string>();
 			}
@@ -223,6 +225,8 @@ namespace OpenPmsDentalBusiness.Api {
 					return (Rows.ApiSetupLists.ResourcePath,Rows.ApiSetupLists.FeatureSetupListsArea);
 				case ApiArea.Procedures://MA-ROUTE-PROC: ProceduresArea on /procedurelogs, listed once the API does every write of the area
 					return (Procs.ProceduresArea.ResourcePath,Procs.ProceduresArea.FeatureProceduresArea);
+				case ApiArea.Patients://listed once the API does every write of the area
+					return (PatientsArea.PatientOperations.ResourcePath,PatientsArea.PatientOperations.FeaturePatientsArea);
 				default:
 					return null;
 			}

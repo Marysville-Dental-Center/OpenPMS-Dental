@@ -59,6 +59,9 @@ namespace OpenPmsDentalBusiness {
 		///clone synch. The optional source is added as a last line, "From [source].", so the Audit Trail shows where the change came from.</summary>
 		public static void InsertPreferredAndClinicChangeSecurityLogEntry(Patient patOld,Patient patCur,string source="") {
 			Meth.NoCheckMiddleTierRole();
+			if(!Api.PatientsArea.PatientCalls.IsDirect()) {
+				return;//MA-ROUTE-PAT: the API wrote the line with the save
+			}
 			string logText=GetPreferredAndClinicChangeLogText(patOld,patCur);
 			if(logText=="") {
 				return;

@@ -407,6 +407,18 @@ namespace OpenPmsDentalBusiness{
 								listAptNumsToDelete=listFutureAppts.Select(x => x.AptNum).ToList();
 								break;
 						}
+						if(Api.PatientsArea.PatientCalls.IsRouted()) {//MA-ROUTE-PAT: with the Audit Trail line and the recalls
+							try {
+								Api.PatientsArea.PatientSaves.SetStatus(patNum,pat.PatStatus,Api.PatientsArea.PatientStatusReason.Automation,listAptNumsToDelete!=null);
+							}
+							catch(Api.ApiException ex) {
+								actionShowMsg?.Invoke(ex.Message);
+								continue;
+							}
+							Patients.DeleteConfirmedFutureAppts(patNum,listAptNumsToDelete);
+							didAutomationHappen=true;
+							continue;
+						}
 						if(Patients.Update(pat,patOld)) {
 							SecurityLogs.MakeLogEntry(EnumPermType.PatientEdit,patNum,"Patient status changed from "+patOld.PatStatus.GetDescription()+
 								" to "+listAutomations[i].PatStatus.GetDescription()+" through ChangePatStatus automation.");

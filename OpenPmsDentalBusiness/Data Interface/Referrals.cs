@@ -85,6 +85,10 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),refer,referOld);
 				return;
 			}
+			if(Api.PatientsArea.PatientCalls.IsRouted()) {//MA-ROUTE-PAT
+				Api.PatientsArea.ReferralSaves.Update(refer,referOld,null,null);
+				return;
+			}
 			Crud.ReferralCrud.Update(refer,referOld);
 		}
 
@@ -94,6 +98,7 @@ namespace OpenPmsDentalBusiness{
 				refer.ReferralNum=Meth.GetLong(MethodBase.GetCurrentMethod(),refer);
 				return refer.ReferralNum;
 			}
+			Api.PatientsArea.PatientCalls.CheckDirect("A new referral source");//MA-ROUTE-PAT
 			return Crud.ReferralCrud.Insert(refer);
 		}
 
@@ -101,6 +106,10 @@ namespace OpenPmsDentalBusiness{
 		public static void Delete(Referral refer) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),refer);
+				return;
+			}
+			if(Api.PatientsArea.PatientCalls.IsRouted()) {//MA-ROUTE-PAT
+				Api.PatientsArea.ReferralSaves.Delete(refer);
 				return;
 			}
 			if(RefAttaches.IsReferralAttached(refer.ReferralNum)) {
@@ -115,6 +124,58 @@ namespace OpenPmsDentalBusiness{
 			string command="DELETE FROM referral "
 				+"WHERE ReferralNum = '"+POut.Long(refer.ReferralNum)+"'";
 			Db.NonQ(command);
+		}
+
+		///<summary>Edit Referral's Delete: the referral, unless something names it (an exception with the program's words), its commlogs, and the Audit Trail line.
+		///</summary>
+		public static void DeleteWithCommlogs(Referral referral) {
+			Meth.NoCheckMiddleTierRole();
+			bool isDirect=Api.PatientsArea.PatientCalls.IsDirect();
+			Delete(referral);
+			if(!isDirect) {
+				return;//MA-ROUTE-PAT: the API deleted them with it
+			}
+			//Referrals.Delete verified there were no attached patients, claims or procedures, so it's safe to delete any attached referral commlogs.
+			Commlogs.DeleteForReferral(referral.ReferralNum);
+			SecurityLogs.MakeLogEntry(EnumPermType.ReferralEdit,referral.PatNum,"Referral '"+referral.LName+", "+referral.FName+"' deleted");//PatNum should be 0 if not a patient.
+		}
+
+		///<summary>Edit Referral's Save. referralOld: as it was loaded, null for a new one. listClinicNums: the clinics it is to have, null to leave them;
+		///listClinicNumsOld those it had. listCommlogs: made in the window of a new referral, which get its number. isDuplicateOk: staff said to add one of the same name;
+		///funcAskDuplicate asks them when another computer added one since (OpenPMS API only). Surround with try/catch.</summary>
+		public static void Save(Referral referral,Referral referralOld,List<long> listClinicNums,List<long> listClinicNumsOld,List<Commlog> listCommlogs,bool isDuplicateOk,
+			Func<bool> funcAskDuplicate)
+		{
+			Meth.NoCheckMiddleTierRole();
+			string name="Referral '"+referral.LName+", "+referral.FName+"'";
+			if(Api.PatientsArea.PatientCalls.IsRouted()) {//MA-ROUTE-PAT: one save
+				if(referralOld==null) {
+					Api.PatientsArea.ReferralSaves.Insert(referral,listClinicNums??new List<long>(),listCommlogs.Select(x => x.CommlogNum).ToList(),isDuplicateOk,funcAskDuplicate);
+					listCommlogs.ForEach(x => x.ReferralNum=referral.ReferralNum);
+				}
+				else {
+					Api.PatientsArea.ReferralSaves.Update(referral,referralOld,listClinicNums,listClinicNumsOld);
+				}
+				return;
+			}
+			if(referralOld==null) {
+				SecurityLogs.MakeLogEntry(EnumPermType.ReferralAdd,referral.PatNum,name+" created");
+				Insert(referral);
+				Signalods.SetInvalid(InvalidType.Referral);//Make sure other instances have the new referral in their cache.
+				ReferralClinicLinks.InsertClinicLinksForReferral(referral.ReferralNum,listClinicNums,false);
+				//The new referral may have commlog entries, so update all the associated commlogs with the correct ReferralNum.
+				for(int i=0;i<listCommlogs.Count;i++) {
+					Commlog commlogOld=listCommlogs[i].Copy();
+					listCommlogs[i].ReferralNum=referral.ReferralNum;
+					Commlogs.Update(listCommlogs[i],commlogOld);
+				}
+				return;
+			}
+			SecurityLogs.MakeLogEntry(EnumPermType.ReferralEdit,referral.PatNum,name+" edited");
+			Update(referral,referralOld);
+			if(listClinicNums!=null) {
+				ReferralClinicLinks.InsertClinicLinksForReferral(referral.ReferralNum,listClinicNums,true);
+			}
 		}
 
 		///<summary>Get all matching rows where input email is found in the Email column.</summary>
@@ -401,6 +462,10 @@ namespace OpenPmsDentalBusiness{
 			if(refNumInto==refNumFrom) {
 				//Do not merge the same referral onto itself.
 				return false;
+			}
+			if(Api.PatientsArea.PatientCalls.IsRouted()) {//MA-ROUTE-PAT: claims, procedures, commlogs and attachments, with the line in the Audit Trail
+				Api.PatientsArea.ReferralSaves.Merge(refNumInto,refNumFrom);
+				return true;
 			}
 			string command;
 			//CLAIMS-MOVE-9 (G8): with the claims area served, claim.ReferringProv through reassignClaimReferences (Referral). CLAIMS-MOVE-12 (F2): first

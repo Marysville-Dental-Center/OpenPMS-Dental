@@ -6,6 +6,7 @@ using System.Text;
 namespace OpenPmsDentalBusiness.HL7 {
 	public class EcwSIU {
 		public static void ProcessMessage(MessageHL7 message,bool isVerboseLogging) {
+			using System.IDisposable keptDirect=Api.PatientsArea.PatientCalls.KeepDirect();//MA-ROUTE-PAT: importHl7Patient is not specified yet
 			SegmentHL7 seg=message.GetSegment(SegmentNameHL7.PID,true);
 			long patNum=PIn.Long(seg.GetFieldFullText(2));
 			Patient pat=Patients.GetPat(patNum);

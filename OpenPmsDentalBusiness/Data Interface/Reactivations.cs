@@ -335,6 +335,9 @@ namespace OpenPmsDentalBusiness{
 				reactivation.ReactivationNum=Meth.GetLong(MethodBase.GetCurrentMethod(),reactivation);
 				return reactivation.ReactivationNum;
 			}
+			if(Api.PatientsArea.PatientCalls.IsRouted()) {//MA-ROUTE-PAT
+				return Api.PatientsArea.PatientCalls.Rows<Reactivation>().Insert(reactivation);
+			}
 			return Crud.ReactivationCrud.Insert(reactivation);
 		}
 		#endregion Insert
@@ -346,6 +349,10 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),reactivation);
 				return;
 			}
+			if(Api.PatientsArea.PatientCalls.IsRouted()) {//MA-ROUTE-PAT
+				Api.PatientsArea.PatientCalls.Rows<Reactivation>().Update(reactivation);
+				return;
+			}
 			Crud.ReactivationCrud.Update(reactivation);
 		}
 
@@ -354,14 +361,31 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),reactivationNum,statusDefNum);
 				return;
 			}
+			Api.PatientsArea.PatientCalls.CheckDirect("A reactivation's status");//MA-ROUTE-PAT
 			string cmd="UPDATE reactivation SET ReactivationStatus="+POut.Long(statusDefNum) +" WHERE ReactivationNum="+POut.Long(reactivationNum);
 			Db.NonQ(cmd);
+		}
+
+		///<summary>SetStatus for several patients: their number and that of their reactivation (0 for none yet).</summary>
+		public static void SetStatuses(List<(long patNum,long reactivationNum)> listPatients,long statusDefNum) {
+			Meth.NoCheckMiddleTierRole();
+			if(listPatients.Count>0 && Api.PatientsArea.PatientCalls.IsRouted()) {//MA-ROUTE-PAT: one call
+				Api.PatientsArea.ReferralSaves.SetReactivationStatus(listPatients.Select(x => x.patNum).Distinct().ToList(),statusDefNum);
+				return;
+			}
+			for(int i=0;i<listPatients.Count;i++) {
+				SetStatus(listPatients[i].patNum,listPatients[i].reactivationNum,statusDefNum);
+			}
 		}
 
 		///<summary>Sets the status of a patient's reactivation; makes the reactivation when the patient has none yet (reactivationNum 0, as in a row of
 		///the Reactivation list).</summary>
 		public static void SetStatus(long patNum,long reactivationNum,long statusDefNum) {
 			Meth.NoCheckMiddleTierRole();
+			if(Api.PatientsArea.PatientCalls.IsRouted()) {//MA-ROUTE-PAT
+				Api.PatientsArea.ReferralSaves.SetReactivationStatus(new List<long> { patNum },statusDefNum);
+				return;
+			}
 			if(reactivationNum==0) {
 				List<Reactivation> listReactivations=Refresh(patNum);//made since the list was filled
 				if(listReactivations.Count>0) {
@@ -382,6 +406,10 @@ namespace OpenPmsDentalBusiness{
 		public static void Delete(long reactivationNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),reactivationNum);
+				return;
+			}
+			if(Api.PatientsArea.PatientCalls.IsRouted()) {//MA-ROUTE-PAT
+				Api.PatientsArea.PatientCalls.Rows<Reactivation>().Delete(new Reactivation { ReactivationNum=reactivationNum });
 				return;
 			}
 			Crud.ReactivationCrud.Delete(reactivationNum);

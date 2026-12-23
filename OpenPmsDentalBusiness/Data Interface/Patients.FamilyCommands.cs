@@ -6,6 +6,7 @@
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using OpenPmsDentalBusiness.Api.PatientsArea;
 
 namespace OpenPmsDentalBusiness {
 	public partial class Patients {
@@ -17,6 +18,10 @@ namespace OpenPmsDentalBusiness {
 			if(!CanEditFamilies()) {
 				return false;
 			}
+			if(PatientCalls.IsRouted()) {//MA-ROUTE-PAT
+				FamilySaves.SetGuarantor(patient.PatNum);
+				return true;
+			}
 			long guarantorOld=patient.Guarantor;
 			if(patient.SuperFamily==guarantorOld) {//guarantor is also the head of a super family
 				MoveSuperFamily(patient.SuperFamily,patient.PatNum);
@@ -26,11 +31,17 @@ namespace OpenPmsDentalBusiness {
 			return true;
 		}
 
-		///<summary>Move, not the guarantor, to a family of their own. They stay in the super family.</summary>
-		public static bool MoveToNewFamily(Patient patient) {
+		///<summary>Move, not the guarantor, to a family of their own. They stay in the super family. isCollectionsConfirmed, here and in the other moves: staff
+		///were told that the family is with a collection agency and went on; the API asks for it.</summary>
+		public static bool MoveToNewFamily(Patient patient,bool isCollectionsConfirmed=false) {
 			Meth.NoCheckMiddleTierRole();
 			if(!CanEditFamilies()) {
 				return false;
+			}
+			if(PatientCalls.IsRouted()) {//MA-ROUTE-PAT
+				FamilySaves.Move(patient.PatNum,0,isCollectionsConfirmed);
+				patient.Guarantor=patient.PatNum;
+				return true;
 			}
 			Patient patientOld=patient.Copy();
 			Popups.CopyForMovingFamilyMember(patient);//Family level popups. Those of the super family stay with it.
@@ -41,10 +52,16 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>Move, not the guarantor, to the family of patientInNewFamily. False, with nothing written, when it is the family they are in.</summary>
-		public static bool MoveToFamily(Patient patient,Patient patientInNewFamily) {
+		public static bool MoveToFamily(Patient patient,Patient patientInNewFamily,bool isCollectionsConfirmed=false) {
 			Meth.NoCheckMiddleTierRole();
 			if(!CanEditFamilies() || patientInNewFamily.Guarantor==patient.Guarantor) {
 				return false;
+			}
+			if(PatientCalls.IsRouted()) {//MA-ROUTE-PAT
+				FamilySaves.Move(patient.PatNum,patientInNewFamily.PatNum,isCollectionsConfirmed);
+				patient.Guarantor=patientInNewFamily.Guarantor;
+				patient.SuperFamily=patientInNewFamily.SuperFamily;
+				return true;
 			}
 			Patient patientOld=patient.Copy();
 			Popups.CopyForMovingFamilyMember(patient);
@@ -56,10 +73,17 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Move, the guarantor, to the family of patientInNewFamily: the two families become one, with the notes of both on the new guarantor.
 		///Members who were merged into another chart go along; listPatientsMerged has them (empty when the guarantor is alone). False, with nothing written, when it is
 		///the guarantor's own family: joining a family to itself would erase its notes.</summary>
-		public static bool MoveGuarantorToFamily(Patient patient,List<Patient> listPatientsMerged,Patient patientInNewFamily) {
+		public static bool MoveGuarantorToFamily(Patient patient,List<Patient> listPatientsMerged,Patient patientInNewFamily,bool isCollectionsConfirmed=false)
+		{
 			Meth.NoCheckMiddleTierRole();
 			if(!CanEditFamilies() || patientInNewFamily.Guarantor==patient.Guarantor) {
 				return false;
+			}
+			if(PatientCalls.IsRouted()) {//MA-ROUTE-PAT
+				FamilySaves.Move(patient.PatNum,patientInNewFamily.PatNum,isCollectionsConfirmed);
+				patient.Guarantor=patientInNewFamily.Guarantor;
+				patient.SuperFamily=patientInNewFamily.SuperFamily;
+				return true;
 			}
 			for(int i=0;i<listPatientsMerged.Count;i++) {
 				Patient patientMergedOld=listPatientsMerged[i].Copy();
@@ -93,6 +117,10 @@ namespace OpenPmsDentalBusiness {
 			if(!CanEditFamilies()) {
 				return false;
 			}
+			if(PatientCalls.IsRouted()) {//MA-ROUTE-PAT
+				FamilySaves.AddToSuperFamily(patient.PatNum,0);
+				return true;
+			}
 			AssignToSuperfamily(patient.Guarantor,patient.Guarantor);
 			LogAddedToSuperFamily(patient.PatNum,0,patient.Guarantor);
 			return true;
@@ -104,6 +132,10 @@ namespace OpenPmsDentalBusiness {
 			Meth.NoCheckMiddleTierRole();
 			if(!CanEditFamilies()) {
 				return false;
+			}
+			if(PatientCalls.IsRouted()) {//MA-ROUTE-PAT
+				FamilySaves.AddToSuperFamily(patientAdded.PatNum,superFamily,isPreviousDisbanded ? "Disband" : "");
+				return true;
 			}
 			if(isPreviousDisbanded) {
 				List<long> listPatNums=GetAllFamilyPatNumsForSuperFam(new List<long> { patientAdded.SuperFamily });
@@ -121,6 +153,10 @@ namespace OpenPmsDentalBusiness {
 			if(!CanEditFamilies()) {
 				return false;
 			}
+			if(PatientCalls.IsRouted()) {//MA-ROUTE-PAT
+				FamilySaves.AddToSuperFamily(superFamilyFrom,superFamilyTo,"MoveAll");
+				return true;
+			}
 			List<long> listPatNums=GetAllFamilyPatNumsForSuperFam(new List<long> { superFamilyFrom });
 			MoveSuperFamily(superFamilyFrom,superFamilyTo);
 			for(int i=0;i<listPatNums.Count;i++) {
@@ -134,6 +170,10 @@ namespace OpenPmsDentalBusiness {
 			Meth.NoCheckMiddleTierRole();
 			if(!CanEditFamilies()) {
 				return false;
+			}
+			if(PatientCalls.IsRouted()) {//MA-ROUTE-PAT
+				FamilySaves.RemoveFromSuperFamily(patient.PatNum);
+				return true;
 			}
 			Popups.CopyForFamilyLeavingSuperFamily(patient.Guarantor,patient.SuperFamily);//once for the family, not once for each member
 			for(int i=0;i<family.ListPats.Length;i++) {
@@ -152,6 +192,10 @@ namespace OpenPmsDentalBusiness {
 			if(!CanEditFamilies() || !Security.IsAuthorized(EnumPermType.SuperFamilyDisband,suppressMessage:true)) {
 				return false;
 			}
+			if(PatientCalls.IsRouted()) {//MA-ROUTE-PAT
+				FamilySaves.DisbandSuperFamily(patient.PatNum);
+				return true;
+			}
 			DisbandSuperFamilyHelper(patient,GetAllFamilyPatNumsForSuperFam(new List<long> { patient.SuperFamily }));
 			SecurityLogs.MakeLogEntry(EnumPermType.SuperFamilyDisband,patient.PatNum,Lans.g("ControlFamily","The super family for")+" "+RefPat(patient.PatNum)
 				+" "+Lans.g("ControlFamily","was disbanded."));
@@ -169,13 +213,19 @@ namespace OpenPmsDentalBusiness {
 		#endregion Super family
 
 		#region Clones
-		///<summary>Add a clone. Null, with nothing written, without the permission.</summary>
+		///<summary>Add a clone. Null, with nothing written, without the permission. specialtyDefNum is saved with a clone made by the OpenPMS API only; else the
+		///window saves it.</summary>
 		public static Patient? AddClone(Patient patientMaster,Family? family,List<InsPlan>? listInsPlans,List<InsSub>? listInsSubs,List<Benefit>? listBenefits,
-			long provNum,long clinicNum)
+			long provNum,long clinicNum,long specialtyDefNum=0)
 		{
 			Meth.NoCheckMiddleTierRole();
 			if(!CanEditFamilies()) {
 				return null;
+			}
+			if(PatientCalls.IsRouted()) {//MA-ROUTE-PAT: the demographics are the API's, the coverage is written after them until insurance has moved
+				Patient patientMade=FamilySaves.CreateClone(patientMaster.PatNum,provNum,clinicNum,specialtyDefNum);
+				SynchCloneCoverage(patientMaster,patientMade,family,listInsPlans,listInsSubs,listBenefits,null);
+				return patientMade;
 			}
 			Patient patientClone=CreateCloneAndSynch(patientMaster,family,listInsPlans,listInsSubs,listBenefits,provNum,clinicNum);
 			LogFamilyChange(patientClone.PatNum,"Patient added as a clone of "+RefPat(patientMaster.PatNum)+".");
@@ -187,6 +237,10 @@ namespace OpenPmsDentalBusiness {
 			Meth.NoCheckMiddleTierRole();
 			if(!CanEditFamilies()) {
 				return false;
+			}
+			if(PatientCalls.IsRouted()) {//MA-ROUTE-PAT
+				FamilySaves.BreakClones(patient.PatNum);
+				return true;
 			}
 			if(PatientLinks.IsPatientAClone(patient.PatNum)) {
 				long patNumOriginal=PatientLinks.GetOriginalPatNumFromClone(patient.PatNum);
@@ -211,8 +265,33 @@ namespace OpenPmsDentalBusiness {
 			if(!CanEditFamilies()) {
 				return false;
 			}
+			if(PatientCalls.IsRouted()) {//MA-ROUTE-PAT: as in AddClone
+				result=SynchClonesRouted(patient,family,listInsPlans,listInsSubs,listBenefits,listPatPlans);
+				return true;
+			}
 			result=SynchClonesWithPatient(patient,family,listInsPlans,listInsSubs,listBenefits,listPatPlans);
 			return true;
+		}
+
+		///<summary>The API copies the demographics to every chart of the clone group; the coverage follows, chart by chart. What changed is worded as when the
+		///program copied them: from the charts as they were before.</summary>
+		private static string SynchClonesRouted(Patient patient,Family family,List<InsPlan> listInsPlans,List<InsSub> listInsSubs,List<Benefit> listBenefits,
+			List<PatPlan> listPatPlans)
+		{
+			long patNumOriginal=PatientLinks.IsPatientAClone(patient.PatNum) ? PatientLinks.GetOriginalPatNumFromClone(patient.PatNum) : patient.PatNum;
+			List<long> listPatNums=PatientLinks.GetPatNumsLinkedFromRecursive(patNumOriginal,PatientLinkType.Clone).FindAll(x => x!=patient.PatNum);
+			Patient[] arrayPatients=GetMultPats(listPatNums);
+			HashSet<long> hashSetChanged=FamilySaves.SyncClones(patient.PatNum);
+			System.Text.StringBuilder stringBuilder=new System.Text.StringBuilder();
+			for(int i=0;i<arrayPatients.Length;i++) {
+				string changes=GetDemographicChangesText(SynchCloneDemographics(patient,arrayPatients[i]));//in memory: the API has written them
+				changes=hashSetChanged.Contains(arrayPatients[i].PatNum) ? changes : "";
+				changes+=SynchCloneCoverage(patient,arrayPatients[i],family,listInsPlans,listInsSubs,listBenefits,listPatPlans);
+				if(!string.IsNullOrWhiteSpace(changes)) {
+					stringBuilder.AppendLine(GetCloneChangesText(arrayPatients[i],changes));
+				}
+			}
+			return stringBuilder.ToString();
 		}
 		#endregion Clones
 
@@ -266,6 +345,16 @@ namespace OpenPmsDentalBusiness {
 			Meth.NoCheckMiddleTierRole();
 			if(!CanEditFamilies()) {
 				return false;
+			}
+			if(PatientCalls.IsRouted()) {//MA-ROUTE-PAT
+				FamilySaves.Delete(patient.PatNum);
+				patient.PatStatus=PatientStatus.Deleted;
+				patient.ChartNumber="";
+				patient.ClinicNum=0;
+				patient.FeeSched=0;
+				patient.Guarantor=patient.PatNum;
+				patient.SuperFamily=0;
+				return true;
 			}
 			Patient patientOld=patient.Copy();
 			patient.PatStatus=PatientStatus.Deleted;
