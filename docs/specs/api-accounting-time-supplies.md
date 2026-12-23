@@ -856,6 +856,8 @@ fixes. Nothing recalculates stored time cards: 1 to 4 and 27 take effect at the 
 
 ## 10. Questions only the owner can answer
 
+All are answered, each as recommended (owner, 2026-12-23; [owner-questions.md](../decisions/owner-questions.md#card-payments-time-cards-accounting-and-screenings-2026-12-23)).
+
 1. **Log every change of a time card?** Today an employee who may edit their own card can change times without an entry in the audit trail; only deletes and future clock-outs are
    logged (open since M2-EMP, question 3). *Recommended: yes*, old and new times, by whom, for every change of a clock event, and one line for Clear Manual, which wipes the
    overrides of a whole period and leaves no trace today.

@@ -874,6 +874,8 @@ Looked at and not a bug: a fifth weekday treated as the fourth; quarterly charge
 
 ## 10. Questions for the owner
 
+All are answered, each as recommended (owner, 2026-12-23; [owner-questions.md](../decisions/owner-questions.md#card-payments-time-cards-accounting-and-screenings-2026-12-23)).
+
 1. **The date of a void.** A card payment voided on a later day gets a negative payment with the **original's** date for X-Charge, Global Payments, PayConnect and PaySimple, and
    today's for X-Web. The original's date changes a month that may be closed and skips the lock date. *Recommendation:* today, for all.
 2. **An approved card is recorded at once,** as soon as the processor answers, and not when staff press OK; Cancel then voids it as an entry of its own. CareCredit payments

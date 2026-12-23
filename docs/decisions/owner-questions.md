@@ -3717,3 +3717,22 @@ undone except from a backup. This is a one-time change of rows of Open Dental's 
   api-service-impl should build it"**. So the wiki leaves the program, and the API's session designs and builds the site; the program only links to it.
 - **When the wiki leaves the program:** **"When the new site is ready"**. **Its present pages:** **"No, start fresh"**: nothing is brought over; the wiki's tables and files stay in the database and the image folder,
   unread.
+
+## Card payments, time cards, accounting and screenings (2026-12-23)
+
+Asked as cards after the inventories of the ledger ([api-ledger.md](../specs/api-ledger.md), section 10) and of accounting and the time clock
+([api-accounting-time-supplies.md](../specs/api-accounting-time-supplies.md), section 10).
+
+- **The date of a void** of a card payment, for every card company: **"The day of the void"**.
+- **An approved card charge** is recorded as soon as the processor approves it, not when staff click Save; Cancel then voids it as an entry of its own; CareCredit payments appear when CareCredit says they are
+  complete: **"Yes, record it at once"**.
+- **A declined card** leaves no payment of $0 on the account; the try stays in the list of card transactions: **"Only in the card list"**.
+- **Who may do it:** **"Open, but logged"**: saved cards, repeating charges and installment plans stay open to whoever has the Account module, and each change is logged; Delete Pending, and settling a card
+  transaction in doubt, need Payment Create.
+- **Card tokens in older Audit Trail lines**, and patients' names in payment and card lines: **"Remove the tokens only"**. Names stay: records of what happened stay as written.
+- **Every change of a time card** is logged, old and new times and by whom, and Clear Manual leaves a line: **"Yes, log every change"**.
+- **The accounting lock** also refuses a deposit or payment that would make or change an accounting transaction in the locked time: **"Yes, refuse it"**.
+- **Permissions, two at once: "Yes, both"**: the pay period's note needs the same right as the card's rows; reconciles, the chart of accounts and the accounting setup need Accounting Edit.
+- **A punch made while the API is away**, with that computer's time: **"Accept it, marked"**: it counts as made, and the Audit Trail says so.
+- **Screenings:** completing exams, cleanings and sealants from a public health screening needs the same permission as completing work in the Chart: **"Yes, same permission"**. Without it the screening can still be
+  filled in, and its procedures are not marked complete.
