@@ -1,6 +1,7 @@
 # Setup lists, part 2: inventory and design for the move to the OpenPMS API (track M-A, A2)
 
-Status (2026-12-22): inventory and design from the code, nothing built. The bugs of section 9 are fixed, in the program or, where the entry says so, in the API that replaces its saving code (owner, 2026-12-22), and the API builds the fixed behaviour. The questions of section 10 are answered (owner, 2026-12-22): as recommended.
+Status (2026-12-22): **the program's side is built, switched off** ([port note MA-ROUTE-2](../port-notes/MA-ROUTE-2.md)): every table and save of this document but the wiki, which stays direct, and what section 7.1 lists. The practice database is still written
+by the program until a release switches the area on. The bugs of section 9 are fixed, in the program or, where the entry says so, in the API that replaces its saving code (owner, 2026-12-22), and the API builds the fixed behaviour. The questions of section 10 are answered (owner, 2026-12-22): as recommended.
 
 Program links, HL7 setup, auto codes, procedure buttons, prescription templates, questionnaire, mount layouts, imaging devices, patient and appointment
 field definitions, message buttons, saved queries, scheduled processes, the wiki and the program's own settings (`forksetting`).
@@ -513,6 +514,23 @@ Chart (`MM/ControlChart.cs:8061`, a disabled `providererx` row; NPI of 10 digits
 | XVWeb, PreXion | password | `osd1$` | no |
 | SFTP for the image folder | password | `osd1$` (`EncryptSftp`) | no |
 
+**Credentials the API stores as they were typed, and who reads each** (checked in the code, 2026-12-22). A reader of the program takes both forms now, `osd1$` and plain text (`VendorDirect/ProgramLinks/ProgramLinkSecrets.cs`, tested), so the API
+may encrypt them:
+
+| Link | Credential | Read by |
+|---|---|---|
+| CallFire | `Key From CallFire` | Send a text message (`FormTxtMsgEdit`), either form |
+| DemandForce | `Enter your DemandForce license key (required)` | the bridge (`Bridges/DemandForce.cs`), either form |
+| DentalTek | `Enter your API Token` | placing a call (`Bridges/DentalTek.cs`), either form |
+| Divvy | `API Key`, `Password` | postcards from the Recall List (`FormRecallList`), either form (the password already was) |
+| Pearl | `Client Secret` | the Pearl client (`PearlApiClient`), either form; the log's scrubber reads both forms too |
+| PayConnect | `Patient Portal Payments Token` | only `ProgramProperties.GetPayConnectPatPortalCreds`, which nothing calls; either form |
+| Dropbox | `Dropbox API Token` | **nothing** |
+
+Of the others asked about: DentalStudio's `UserPassword` is read, in either form (`Bridges/DentalStudio.cs`). **Nothing reads** PayConnect's `Password`, Trojan Express Collect's `Password` (a discontinued link), UAppoint's `Password`,
+AvaTax's `Password` and EdgeExpress's `EdgeExpressXWebAuthKey`. That last row is the one a new database has; the program reads and writes another, `EdgeExpressAuthKey` (and `EdgeExpressTerminalID`, not `EdgeExpressXWebTerminalID`), which
+its setup window adds. A key held only in the old row has to be typed again.
+
 ## 4. Saves: one operation each
 
 | Window and button | Writes today | Operation |
@@ -655,6 +673,18 @@ The eight `reorder` lists share one generic operation; mount slots are ordered i
   `tools/DevDbTool/DevDatabase.cs:145` (makes the new database with the two resets: keep the program's lists there until `db/init/new-database.sql` is the only source).
 - **When the API is away:** setup windows open to read and refuse to save. Capture sessions only read settings. Wiki: text kept in the window; the save at shutdown must keep a local copy when the API does not answer.
 - **Dictation, camera and tooth chart** read `forksetting` from the cache on hot paths: unchanged.
+
+### 7.1 As built, and what stays direct
+
+- **Editors.** `Api/SetupLists/` has one class for each record saved whole (`AutoCodeEdit`, `ProcButtonEdit`, `RxDefEdit`, `MountDefEdit`, `PatFieldDefEdit`, `HL7DefEdit`). Not routed, it writes each inner row at once, as before; routed, it keeps
+  them in memory and saves once. `ProgramLinkSave` collects what a setup window's existing writers write (`Programs`, `ProgramProperties`, `ToolButItems`, `VendorCredentials`) into one `saveProgramLink`; a writer outside a window is a save of its own.
+- **A writer this inventory missed, twice:** the capture window's *Always rotate this slot* changes one `mountitemdef`, and *Add standard templates* inserts whole layouts (`ImagingCapture/Templates/StandardTemplateInstaller.cs`). Both are saves of the layout.
+- **Not routed:** the wiki; an HL7 message's note (`setHL7MsgNote` needs an `If-Match`, and nothing served reads one message); the lease of the predetermination catch-up in `forksetting`, which is no setting; the HL7 Windows service, which
+  has no session of the API and must never be routed; the old `clinicerx` keys eRx Setup blanks (another area); merges of definitions, allergies and problems that touch `programproperty` or `rxalert` (their areas).
+- **The super family grid's columns** (`displayfield`) are renamed with a patient field by a second write of the program, as `savePatFieldDef` does not say that it does it.
+- **Part of a clinic's settings cannot be taken away:** `RemoveClinicNums` removes all of a clinic's rows of the link. No window asks for less; a writer that would is refused as a mistake.
+- **Setup lines of the log** (a link turned on or off, an agreement on file, a certificate, CareCredit's and Transworld's connection settings) are still written by the program, after the save succeeded; the API writes those of high security values.
+- **Merging two pick items** works on the stored items, at once; while one of them is new or renamed, the window asks to save first.
 
 ## 8. Ties to other areas
 
