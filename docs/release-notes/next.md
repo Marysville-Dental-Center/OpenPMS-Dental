@@ -197,6 +197,7 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 - A county's name can be corrected in upper and lower case, and must not be blank.
 - Wiki: renaming a page keeps a colleague's latest edit; reverting a list brings back its pick lists and hidden columns, and needs the wiki list setup permission, as renaming does.
 - A program link's protected settings stay protected after they are edited, a new link keeps this computer's path, and X-Charge's Auth Key is stored encrypted.
+- Cancel in a progress window no longer freezes it for a second when the work was just reporting its progress.
 - XDR setup opens on your own clinic.
 - The default procedure buttons and auto codes had three wrong codes and, in Canada, no Amalgam button; a reset now gives the right ones.
 

@@ -364,6 +364,51 @@ namespace M2MISCTests {
 			});
 		}
 
+		///<summary>The cancel comes while the action's progress report waits for the main thread: the report is let go, so the action stops at once. Before, the window
+		///waited for the action and the action for the window, until the window's wait was over.</summary>
+		[TestMethod]
+		public void Cancel_WhileAProgressReportWaitsForTheWindow_TheActionStopsAtOnce() {
+			CheckCancelWhileWaiting(() => {
+				ODEvent.Fire(ODEventType.ProgressBar,"One step");
+				ODCancellation.ThrowIfCancellationRequested();
+			});
+		}
+
+		///<summary>The same when a RunParallel pool thread reports.</summary>
+		[TestMethod]
+		public void Cancel_WhileAPoolThreadsReportWaitsForTheWindow_TheActionStopsAtOnce() {
+			CheckCancelWhileWaiting(() => ODThread.RunParallel(new List<Action> { () => ODEvent.Fire(ODEventType.ProgressBar,"One step") },_timeSpanWait,numThreads:1));
+		}
+
+		///<summary>The same when the action has just ended, or failed, and tells the window.</summary>
+		[TestMethod]
+		public void Cancel_WhileTheActionTellsTheWindowThatItEnded_IsACancel() {
+			CheckCancelWhileWaiting(() => { });
+			CheckCancelWhileWaiting(() => throw new ApplicationException("Failed as the user cancelled."));
+		}
+
+		///<summary>Runs actionLast on the worker while the main thread is busy, so that what it says to the window waits, and cancels then.</summary>
+		private static void CheckCancelWhileWaiting(Action actionLast) {
+			ProgressWinTests.RunSta(() => {
+				using ManualResetEventSlim manualResetEventSlim=new ManualResetEventSlim(false);
+				ProgressWin progressWin=new ProgressWin();
+				progressWin.WorkerStopWaitMS=STOP_WAIT_MS;
+				progressWin.StartingMessage="S3a-1b waiting report";
+				progressWin.ActionMain=() => {
+					manualResetEventSlim.Wait(_timeSpanWait);
+					actionLast();
+				};
+				Exception exception=ProgressWinTests.ShowAndCloseWhen(progressWin,x => {
+					manualResetEventSlim.Set();
+					Thread.Sleep(500);//the main thread does nothing else: the worker's call waits for it
+					return true;
+				});
+				Assert.IsNull(exception,"Nothing is thrown to the caller: "+exception);
+				Assert.IsTrue(progressWin.IsCancelled);
+				Assert.IsFalse(progressWin.IsWorkerStillRunning,"The action ended within the window's wait.");
+			});
+		}
+
 		///<summary>A loop that writes files (FormBackup's copies of the database and the A to Z folder, DemandForce's extract): it checks before each
 		///file, so no file is written after the cancel beyond the one under way.</summary>
 		[TestMethod]

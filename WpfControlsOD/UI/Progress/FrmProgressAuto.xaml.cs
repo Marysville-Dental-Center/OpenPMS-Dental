@@ -123,7 +123,7 @@ namespace WpfControls.UI {
 			if(eventArgs.Tag is string str){
 				ProgressBarHelper progressBarHelper2=new ProgressBarHelper(str);
 				try {
-					Dispatcher.Invoke(delegate() { UpdateProgress(str,progressBarHelper2); });
+					InvokeUnlessCancelled(() => UpdateProgress(str,progressBarHelper2));
 				}
 				catch(Exception ex) {
 					ex.DoNothing();//It's just progress...
@@ -131,10 +131,23 @@ namespace WpfControls.UI {
 			}
 			if(eventArgs.Tag is ProgressBarHelper progressBarHelper){
 				try {
-					Dispatcher.Invoke(delegate() { UpdateProgress(progressBarHelper.LabelValue,progressBarHelper); });
+					InvokeUnlessCancelled(() => UpdateProgress(progressBarHelper.LabelValue,progressBarHelper));
 				}
 				catch(Exception ex) {
 					ex.DoNothing();//It's just progress...
+				}
+			}
+		}
+
+		///<summary>Runs action on the main thread and waits for it, unless the user cancels first. The main thread waits for the worker while it cancels (CancelWorker), so a thread
+		///that already waits here for the main thread must be let go by the cancel, or the two wait for each other until WorkerStopWaitMS is over.</summary>
+		private void InvokeUnlessCancelled(Action action) {
+			try {
+				Dispatcher.Invoke(action,System.Windows.Threading.DispatcherPriority.Send,CancellationTokenSource.Token);//Send: as Invoke(action)
+			}
+			catch(OperationCanceledException) {
+				if(!_isCancelRequested) {
+					Dispatcher.Invoke(action);//Someone else cancelled the token: the window is still open and must learn what happened.
 				}
 			}
 		}
@@ -210,7 +223,7 @@ namespace WpfControls.UI {
 			}
 			catch(Exception ex) {//normal exception
 				bool isReported=false;
-				Dispatcher.Invoke(() => {
+				InvokeUnlessCancelled(() => {
 					if(_isCancelRequested) {
 						return;//The user's cancel reached the window first, so the window closed as cancelled.
 					}
@@ -229,7 +242,7 @@ namespace WpfControls.UI {
 				return "finished";//The action finished after the user cancelled: the window has closed as cancelled.
 			}
 			if(HasHistory && !HistoryClose){
-				Dispatcher.Invoke(() => {
+				InvokeUnlessCancelled(() => {
 					if(_isCancelRequested) {
 						return;
 					}
@@ -242,7 +255,7 @@ namespace WpfControls.UI {
 				//do not close form
 			}
 			else{
-				Dispatcher.Invoke(() => {
+				InvokeUnlessCancelled(() => {
 					if(_isCancelRequested) {
 						return;
 					}
