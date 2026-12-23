@@ -13,5 +13,6 @@ Design: [account-claim-delivery.md](../specs/account-claim-delivery.md). Asked f
 ## Tests
 
 - `OpenPmsApiTests.AccountClaimDeliveryTests` (6): each line of the design's table, the lines left as today, the claims asked for, the read against the fake API, an API that does not answer.
-- `UiRefreshTests.AccountClaimDeliveryGallery`: the module on a scratch database: the rows' words, the selection and the scroll position kept, the account's data without the words, an answer for another patient dropped,
-  a refresh that shows them at once; and, opt-in, the pictures.
+- `FB2Tests.AccountClaimDeliveryDbTests`: the module on the scratch database: the rows' words, the selection and the scroll position kept, the account's data without the words, an answer for another patient dropped, a
+  refresh that shows them at once.
+- `UiRefreshTests.AccountClaimDeliveryGallery` (opt-in): the pictures.
