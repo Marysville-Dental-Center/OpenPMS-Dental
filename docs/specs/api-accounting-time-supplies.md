@@ -1,7 +1,8 @@
 # Accounting, time clock and supplies onto the OpenPMS API (M-L): inventory and design
 
 Status (2026-12-23): inventory and design from the code; nothing built in the API. The program's part of the bugs of section 9 is fixed
-([BUGS-TIME](../port-notes/BUGS-TIME.md)), and sections 3 to 5 say what the program does since then; line numbers are those of the commit below. Read against the program at `b2bde0ac1`, the specification at `682c7be` (`tools/catalog`,
+([BUGS-TIME](../port-notes/BUGS-TIME.md)), and so is what the owner answered to section 10
+([ANS-TIME](../port-notes/ANS-TIME.md)); sections 3 to 5 say what the program does since then; line numbers are those of the commit below. Read against the program at `b2bde0ac1`, the specification at `682c7be` (`tools/catalog`,
 `dist/openapi.yaml`) and the service at `55c67c6`. Paths: `DI/` is `OpenPmsDentalBusiness/Data Interface/`, `B/` is `OpenPmsDentalBusiness/`, `F/` is `OpenPmsDental/Forms/`, `MM/`
 is `OpenPmsDental/Main Modules/`, `Frm/` is `WpfControlsOD/Frms/`. Dates written `<short date>` are the computer's short date. The examples of 3.3 were worked through with a small
 copy of the two calculations.
@@ -59,9 +60,11 @@ caller: ledger type 6 is never written.
 
 ### 3.1 Accounting: who may, what is logged
 
-The Accounting window needs `Accounting` (`MM/ControlManage.cs:62`), and **nothing inside it asks for more** but: transactions (`AccountingCreate`, `AccountingEdit`, both dated),
-and the lock date (`SecurityAdmin`). Chart of accounts, setup, reconciling, locking and unlocking a reconcile: any user who can open the window. No log line, no signal unless
-named.
+The Accounting window needs `Accounting` (`MM/ControlManage.cs:62`). Inside it (owner, 2026-12-23): transactions need `AccountingCreate` or `AccountingEdit`, both dated (3.1.1); the lock
+date `SecurityAdmin`; and **`AccountingEdit`, without a date** (neither its date limit nor the lock date is looked at: a locked month is still reconciled), is needed to add, change,
+lock, unlock and delete a reconcile, to add, change and delete an account, and for the Setup menu (the accounting setup, QuickBooks, QuickBooks Online). It is asked before the window
+lets the user type and again at every save (`AccountingAccess.IsEditAllowed`): "Not authorized.\r\nA user with the SecurityAdmin permission must grant you access for:\r\n<permission>".
+A reconcile still opens without it, to read, print and export. Reading the chart of accounts, journals and reports needs `Accounting` alone. No log line, no signal unless named.
 
 | Table | Writer | Called by | Rule |
 |---|---|---|---|
@@ -91,8 +94,10 @@ global lock date (`SecurityLockDate`) does not apply to them (`IsGlobalDateLock`
 - A new transaction: `AccountingCreate` for today when the window opens, and for the date typed when it is saved (`F/FormTransactionEdit.cs:38,769`).
 - An existing one: `AccountingEdit` for the old date (else Save and Delete are off), and for the new date at Save (47, 775). So nothing goes into, out of, or changes within the
   locked time.
-- Deposits and payments make and change their transactions **without** either check (`F/FormDepositEdit.cs:937`, `DI/Payments.cs:873`: "it would be nice to add security here"):
-  question 2.
+- **The transactions the program makes itself, for deposits and payments** (8.1): no accounting permission is asked, but the lock date holds (owner, 2026-12-23): one that would be
+  made, changed or deleted on or before `AccountingLockDate` is refused with "Locked by Administrator." before anything of the deposit or payment is written
+  (`Transactions.ValidateAccountingLock`, `Payments.ValidateAccountingLock`; `Transactions.Delete` refuses it too).
+- The invoice of a transaction is stored when it is attached or detached: both are asked `AccountingEdit` for the transaction's date.
 - Reconciling, and a transaction's `ReconcileNum`, do not look at the lock date.
 
 #### 3.1.2 The Splits text
@@ -180,7 +185,7 @@ T11. Nothing for an exempt employee: automatic overtime they already have stays 
 while someone is clocked in, their week is not calculated. Then:
 
 1. Every adjustment in the range with `IsAuto` is deleted, also one a user marked "Automatically entered" by hand; one log line each (`TimeAdjustEdit`):
-   `Weekly overtime was calculated. Time Card Adjustment deleted for Employee: <name>.`
+   `Weekly overtime was calculated. ` and the line of a deleted adjustment (3.4).
 2. Spans and the remaining adjustments are put in order of time (a span before an adjustment at the same moment) and cut into weeks that start on `TimeCardOvertimeFirstDayOfWeek`
    (0 Sunday).
 3. A week's hours: spans, plus their adjustment (override or automatic), **less** their overtime (override or automatic), plus `RegHours` of adjustments. Protected leave and paid
@@ -189,7 +194,7 @@ while someone is clocked in, their week is not calculated. Then:
 4. Over **40:00** (fixed), the overtime is found by adding the parts in order: each part that goes past 40 is overtime of its clinic; a negative part takes away overtime found so
    far, its own clinic's first (the newest first), then other clinics'.
 5. One adjustment for each clinic with overtime: `IsAuto` 1, `TimeEntry` the week's last date with a row at **20:00**, `OTimeHours` the hours, `RegHours` minus the hours,
-   `SecuUserNumEntry` the user. Log: `Weekly overtime was calculated. Time Card Adjustment created for Employee: <name>.`
+   `SecuUserNumEntry` the user. Log: `Weekly overtime was calculated. ` and the line of a created one.
 
 Examples. Five spans of 9:12 (46:00): one adjustment, +6:00 and -6:00: regular 40:00. Five of 10:00 with a daily limit of 8:00: 40:00 regular after daily overtime, so none more.
 The same and Saturday 5:00: 5:00. Clinic 1 three spans of 10:00, then clinic 2 two of 7:30: 5:00, all clinic 2's. Clinic 1 24:00, clinic 2 22:00, then -3:00 by hand in clinic 1:
@@ -215,10 +220,10 @@ last two count only with the first. "Own" is the employee of the signed-in user.
 | Calc Daily on a time card | the two messages above; then security off: `TimecardsEditAll`; on: whoever could open the card (737) |
 | Calc Weekly on a time card | the two messages above, then `TimecardsEditAll`; an exempt employee: "This employee is marked as exempt from receiving overtime hours." |
 | Manage Time Cards: calculate, clear, export, print, and its Setup menu | `TimecardsEditAll` (the button, `MM/ControlManage.cs:872`); **not** `Setup` |
-| The pay period's note | nothing is asked (question 3) |
+| The pay period's note | as the rows of the card (`TimeCardAccess.GetRefusal`): one's own, unless the two settings above forbid it, with their messages; another's `TimecardsEditAll`. Without it the box is read only |
 
-An employee with security off, or on without the two limits, may therefore change the times of their own card. The change shows in red (displayed differs from entered) and is **not
-logged** (question 1).
+An employee with security off, or on without the two limits, may therefore change the times of their own card. The change shows in red (displayed differs from entered) and **every
+change is logged** (3.5; owner, 2026-12-23).
 
 #### 3.3.4 Manage Time Cards' figures and the export files
 
@@ -249,15 +254,19 @@ They read and write nothing in the database: they stay the program's, from the A
 
 A time of exactly midnight becomes 00:01, because **a row at 00:00:00 of a period's first day, with `IsAuto` 0 and all hours 0, is the pay period's note** of the employee
 (`DI/TimeAdjusts.cs:14-30`). The note is saved, when the text is not blank or a row exists, on Save, Print, and every step to another period or employee (`F/FormTimeCard.cs:949`),
-without a permission or a log line. It is shown in Manage Time Cards in place of the first span's note.
+with the right of 3.3.3 and only when the text changed; logged (`TimeAdjustEdit`):
+`Pay period note added|changed|removed for employee #<n>, pay period starting <short date>.` It is shown in Manage Time Cards in place of the first span's note.
 
 `IsAuto` decides what is protected: Calc Weekly and Clear Auto delete only automatic ones; "Manually entered" is "(protected from auto deletion)".
 
-Log lines: `TimeAdjustEdit`: `Time Card Adjustment created|edited|deleted for Employee: <name>.` When it is, or was, protected leave, `ProtectedLeaveAdjustmentEdit` instead
-(96-135): `Protected Leave Time Card Adjustment Created. ` (or `Deleted. `)
-`TimeAdjustNum: <n>, Employee: <name>, Date/Time Entry: <date and time>, Hours: <hours>, Note: "<note>"`; an edit begins `Protected Leave Time Card Adjustment Edited. `,
-`Protected Leave status removed from Time Card Adjustment. ` or `Protected Leave status added to Time Card Adjustment. `, without a comma after the employee's and with
-` changed to <new>` after each of date, hours and note that changed. An edit is logged also when nothing changed.
+**Log lines** (`TimeCardLog`; owner, 2026-12-23: "Yes, log every change"), here and in 3.5: the employee and the row by number, never a name; the old and the new value of each field that
+changed and of no other; that the note changed, never what it says; **no line when nothing changed**. The row's number is also the line's `FKey`. Dates and times are the computer's, hours
+`h:mm`, with seconds when there are any, `none` for a value that is not there, `#<n>` for a number.
+
+- `TimeAdjustEdit`, or `ProtectedLeaveAdjustmentEdit` when it is, or was, protected leave (the text then begins `Protected Leave `):
+  `Time Card Adjustment created|edited|deleted for employee #<n> (TimeAdjustNum: <n>). Date: <time>. Regular hours: 2:30 -> 1:00. Note changed.`
+  The fields: Date (always there), Regular hours, Overtime, PTO, PTO type, Protected leave, Automatically entered, Clinic. Created and deleted name every field that has a value.
+- Calc Weekly and Clear Auto log their automatic adjustments the same way, after a sentence of their own.
 
 ### 3.5 Clock events: punches and corrections
 
@@ -281,9 +290,11 @@ second before first: "Clock out time cannot be earlier than clock in time." or "
 more than the time clocked with the adjustment typed); "Please enter valid Rate 2 hours." or "... Rate 3 hours."; then the
 question "Clock-out is in the future. Save anyway?\r\n\r\nThe entry spans more than one day, which Calc Daily reports as an error until the clock-out is corrected." `TimeEntered2`
 becomes now when a second time is typed where there was none, and is blanked by Clear. Rate 2 and Rate 3 by hand exclude each other: a value above 0 in one puts 0 in the other.
-Spans may overlap: nothing refuses it. Only a clock-out after today is logged (`TimecardsEditAll`):
-`Clock event edited with a future clock-out for <name>. Clock-in: <old> -> <new>. Clock-out: <old or none> -> <new>.` Delete asks "Delete this clock event?" and logs
-(`TimecardDeleteEntry`) `Original entry: <TimeEntered1>`. Then `UpdateClockStatus` (`DI/Employees.cs:41`): from the row that started by now and has the latest end (or start, when
+Spans may overlap: nothing refuses it. **Every change is logged** (`TimecardsEditAll`), compared with what the row held just before the save:
+`Clock event edited for employee #<n> (ClockEventNum: <n>). Clock-in: <old> -> <new>. Clock-out: none -> <new>. Overtime: none -> 1:15. Note changed.` (Clock-in always there; for a break
+Break start and Break end; then Status, Adjustment, Overtime, Rate 2, Rate 3, Working from home, Clinic); with a new clock-out after today it begins
+`Clock event edited with a future clock-out for`. The automatic hours are not named. Delete asks "Delete this clock event?" and logs
+(`TimecardDeleteEntry`) `Original entry: <TimeEntered1>. Clock event deleted for employee #<n> (ClockEventNum: <n>). ` and what it held. Then `UpdateClockStatus` (`DI/Employees.cs:41`): from the row that started by now and has the latest end (or start, when
 open): an end ahead: "Manual Entry"; none, or closed for Home: "Home"; "Lunch"; an open break: "Break"; else "Working".
 
 **The other cases asked about**
@@ -294,7 +305,7 @@ open): an end ahead: "Manual Entry"; none, or closed for Home: "Home"; "Lunch"; 
 | **Daylight saving** | local times without an offset, and hours are their difference: 1:00 to 9:00 on the day the clock goes forward is 8:00, though 7:00 was worked; on the day back it is an hour short. A shift outside the change is right. Kept |
 | **A forgotten clock-out** | the span stays open; the next day's Clock In is off, and clocking out then makes a span over midnight. Calc Daily and Weekly name the day; the manager types the time. Nobody is told by themselves |
 | **Two computers at once** | each reads the last event, then writes: two open spans, or two closes, of which the last wins (bug 15) |
-| **Clear Manual**, **Clear Auto** (Manage) | "This cannot be undone. Would you like to continue?": every span and break of the chosen employees: overrides to none. "This cannot be undone, but you can run the Calc buttons again later.  Would you like to continue?": the four automatic columns to 0, automatic adjustments deleted, each logged `Automatic Time Card Adjustments were cleared. Adjustment deleted for Employee: <name>.` (`TimeAdjustEdit`) |
+| **Clear Manual**, **Clear Auto** (Manage) | "This cannot be undone. Would you like to continue?": every span and break of the chosen employees: overrides to none. "This cannot be undone, but you can run the Calc buttons again later.  Would you like to continue?": the four automatic columns to 0, automatic adjustments deleted, each logged (`TimeAdjustEdit`): `Automatic Time Card Adjustments were cleared. ` and 3.4's line. **Clear Manual leaves one line for each employee** who had something to clear (`TimeAdjustEdit`): `Hours entered by hand were cleared for employee #<n>, <first day> to <last day>. <clock-in> (ClockEventNum: <n>): Overtime 2:00, Rate 2 1:30. <the next>.` |
 | **Calc in Manage** | "No employees selected. Would you like to run calculations for all employees?"; each employee on their own; at the end "Done." or "Time cards were not calculated for some Employees for the following reasons:\r\n" and the messages |
 
 ### 3.6 Pay periods and time card rules
@@ -418,6 +429,8 @@ People stand in line to start or go home, so a punch is never refused because th
   certificate vouches, as for a waiting X-ray). The file goes only when the answer names the row.
 - **Each once:** the key for 24 hours, and after that the time itself: a row of the employee with that `TimeEntered1` or `TimeEntered2` is the answer. The key alone would not
   survive a long weekend.
+- **It counts as made** (owner, 2026-12-23: "Accept it, marked"). The time of that computer's clock is taken as it is; nobody is asked to approve it, and it is no alert. Only the log line
+  (below) says where the time comes from.
 - **Rules for a late punch**, after the test for one already recorded: `TimeEntered` and `TimeDisplayed` are the time it happened, not the time it arrived. It must be later than
   the employee's last stored time, and not more than 2 minutes ahead of the API's clock. The earliest clock-in time is checked against its own time. The log line ends
   `It waited on a computer without a connection and was recorded at <date and time>.`, so a manager sees which times come from a computer's clock and not from the server's.
@@ -431,13 +444,13 @@ People stand in line to start or go home, so a punch is never refused because th
 ### 4.3 Time card corrections
 
 - **Edit Clock Event, Save** → `updateClockEvent`: 3.5's checks and messages in order, 3.3.3's permissions; the fields the user changed; `TimeEntered2` set to now when
-  `TimeDisplayed2` is given where there was none, and blanked with it (clearing needs `TimecardDeleteEntry`); then the log line, `ClockStatus`, signal `Employees`. A stale ETag is
+  `TimeDisplayed2` is given where there was none, and blanked with it (clearing needs `TimecardDeleteEntry`); then 3.5's log line (none when nothing changed), `ClockStatus`, signal `Employees`. A stale ETag is
   refused (bug 16): the window reads again and shows what changed.
 - **Delete** → `deleteClockEvent`: row, `ClockStatus`, log.
 - **Adjustment** → `createTimeAdjust`, `updateTimeAdjust`, `deleteTimeAdjust`: 3.4's table applied by the API, which refuses a combination it does not know; `IsAuto` is sent (a
   user may set it); a time at midnight becomes 00:01; logs of 3.4.
 - **The period's note** → `setPayPeriodNote` `{EmployeeNum, PayPeriodNum, Note}`: finds the note's row by 3.4's description, updates or adds it; a blank note on no row writes
-  nothing. Two windows at once can make two rows today; the employee's lock stops that.
+  nothing. 3.3.3's right, 3.4's line, and nothing for a text that is as stored. Two windows at once can make two rows today; the employee's lock stops that.
 
 ### 4.4 The calculations
 
@@ -445,8 +458,8 @@ People stand in line to start or go home, so a punch is never refused because th
   the writes; an employee with an error keeps everything as it was, and the answer has the message for each. It writes **only the automatic columns** (T10) and `IsAuto` adjustments
   (T11). Weekly computes everything first, then deletes, then inserts; the log lines as today. A stop part-way leaves a week without its overtime until it is run again: running it
   again always gives the right result.
-- **Clear Manual, Clear Auto** → `clearClockEventCalculations` `{DateStart, DateEnd, EmployeeNums, Which: Manual | Auto}`: 3.5's last table. Clear Manual is not logged today and
-  cannot be undone (question 1).
+- **Clear Manual, Clear Auto** → `clearClockEventCalculations` `{DateStart, DateEnd, EmployeeNums, Which: Manual | Auto}`: 3.5's last table, with its lines. Clear Manual
+  cannot be undone: the line has what was cleared.
 
 ### 4.5 Time clock setup
 
@@ -488,7 +501,7 @@ itself.
 
 ### 4.7 An account → `createAccount`, `updateAccount`, `deleteAccount`
 
-`updateAccount` with a new description also rewrites the Splits of transactions after the lock date (3.1.2), in the save's form. The question before it is the program's. Event
+`AccountingEdit`, without its dates (3.1), for these three and for 4.8 and 4.9. `updateAccount` with a new description also rewrites the Splits of transactions after the lock date (3.1.2), in the save's form. The question before it is the program's. Event
 `account.updated`: other computers read the list again (bug 21).
 
 ### 4.8 Accounting Setup, Save (`F/FormAccountingSetup.cs:135`) → `saveAccountingSetup`
@@ -582,7 +595,7 @@ included), 5 served, 109 not; 26 missing.
 
 - `TimeAdjustEdit`, `SupplyPurchases`: not in the security tree. Adjustments: 3.3.3. Supplies, their settings, orders, items, receiving, and the reads: `[]`, as the program asks
   nothing (`ManageModule` would refuse the Chart's and Materials used windows).
-- `accounts`, `accountingautopays`, `reconciles`: `Setup` and `AccountingEdit` in the specification; the program: `Accounting` (question 4). Its deposit windows read the lists:
+- `accounts`, `accountingautopays`, `reconciles`: `Setup` and `AccountingEdit` in the specification; the program: `Accounting` to read, `AccountingEdit` without its dates to write (3.1). Its deposit windows read the lists:
   read `[]`.
 - `clockevents`: read, create and update `TimecardsEditAll` in the specification. An employee reads and corrects their own card, and with security off anyone reads any: 3.3.3 as
   code, on the server.
@@ -600,7 +613,7 @@ included), 5 served, 109 not; 26 missing.
 | entries single: `createJournalEntry`, `updateJournalEntry`, `deleteJournalEntry` | never one alone: a single change cannot balance. Leave them unserved |
 | `createClockEvent` "adds a span by hand" | no such button: a missed punch is entered as an adjustment, or the employee clocks in and the time is corrected. Not needed by the program; leave unserved, so that the punch is the only creator |
 | a span must not overlap another (409) | not checked |
-| "Corrections are entered in the security log" | only future clock-outs and deletes (question 1) |
+| "Corrections are entered in the security log" | every change, 3.4 and 3.5 |
 | `calculateClockEventOvertime`: `ClearManual`, both parts together | two buttons; clearing is its own (4.4) |
 | `timeadjusts`: `IsAuto` read-only | a user may set it |
 | `getClockEventTimecard`: `Worked` "breaks taken out" | breaks are paid; only the adjustment takes out what is over 30 minutes. Its totals must be those of `TimeCardTotals.Calculate` (`DI/TimeCardTotals.cs:60`), which the window shows |
@@ -734,6 +747,19 @@ and delete of a payment write both sides**; every check of the accounting side r
 | Its date changed | the entries keep their date |
 | Payment deleted (`F/FormPayment.cs:4469`) | as a deposit, with "payment" for "deposit" |
 
+**The lock date** (owner, 2026-12-23), before any write of either side, "Locked by Administrator.", and before the refusals above:
+
+| Case | Looked at |
+|---|---|
+| new deposit | the deposit's date, when it makes a transaction; not for a deposit of 0, without deposit accounts, or with QuickBooks or QuickBooks Online as `AccountingSoftware` (their books have their own closing date). Print, PDF and E-mail of a new deposit store it, so they are refused too |
+| deposit changed | nothing: its transaction stays as it is |
+| deposit or payment deleted | the dates of its transaction's entries |
+| new payment with an account, or an old one that gets its first | the payment's date |
+| payment's amount or account changed, or its type to one without an account | the dates of its transaction's entries |
+| anything else of a payment (note, date, splits), an income transfer, a payment whose type has no account | nothing |
+| voids, refunds, repeating charges, payment plans, insurance payments, transfers made by the program | nothing: they make no accounting transaction |
+| a transaction edited or deleted in Accounting | 3.1.1 |
+
 None of them writes an accounting log line. Match the entries by what they are (the asset account's, and the other), not by their amount (the program does so only at an old amount of 0, bug 22). **Until M-J has moved:**
 Accounting may be switched on before it only if the program's deposit and payment windows call the API for the linked transaction after their own save: `saveTransaction` and
 `deleteTransaction` then take `Origin: Deposit | Payment`, which checks that area's permission instead of `Accounting...`. Recommended: **switch Accounting on in M-J's release**,
@@ -854,21 +880,15 @@ fixes. Nothing recalculates stored time cards: 1 to 4 and 27 take effect at the 
     *Program and API.* Rule: only what the user changed is written.
     **Fixed.** Hours whose text is still what the window shows for the stored ones stay as they are (`TypedHours.KeepIfUnchanged`).
 
-## 10. Questions only the owner can answer
+## 10. Questions the owner answered
 
-All are answered, each as recommended (owner, 2026-12-23; [owner-questions.md](../decisions/owner-questions.md#card-payments-time-cards-accounting-and-screenings-2026-12-23)).
+All as recommended (owner, 2026-12-23; [owner-questions.md](../decisions/owner-questions.md#card-payments-time-cards-accounting-and-screenings-2026-12-23)).
 
-1. **Log every change of a time card?** Today an employee who may edit their own card can change times without an entry in the audit trail; only deletes and future clock-outs are
-   logged (open since M2-EMP, question 3). *Recommended: yes*, old and new times, by whom, for every change of a clock event, and one line for Clear Manual, which wipes the
-   overrides of a whole period and leaves no trace today.
-2. **The accounting lock and automatic transactions.** A deposit or payment dated in the locked time still adds to the locked books. *Recommended:* refuse it with
-   "Locked by Administrator." when it would make or change an accounting transaction there.
-3. **The pay period's note.** Anyone who can open a time card can change its note, also with "cannot edit own time card" on, and without a log line. *Recommended:* the same right
-   as the card's rows.
-4. **Reconciles and the chart of accounts.** Whoever has Accounting can lock, unlock and delete a reconcile, and change accounts and the setup; Create and Edit limit only
-   transactions. *Recommended:* Accounting Edit for all of these.
-5. **Times from a computer without a connection.** A punch made while the API is away carries that computer's clock and is marked in the audit trail. *Recommended:* accept it as
-   made. The other way is to send every one to a manager for approval.
+1. **Log every change of a time card?** Yes: 3.4, 3.5. Built.
+2. **The accounting lock and automatic transactions.** Refused: 3.1.1, 8.1. Built.
+3. **The pay period's note.** The same right as the card's rows, and logged: 3.3.3, 3.4. Built.
+4. **Reconciles and the chart of accounts.** Accounting Edit, also for the accounting setup: 3.1. Built.
+5. **Times from a computer without a connection.** Accepted as made, and marked in the Audit Trail: 4.2. With the API.
 
 Decided here: no rounding is added; overlapping spans are not refused; daylight saving stays as it is; exports stay the program's; accounting switches on with M-J, supplies with or
 before M-B, the time clock by itself.
