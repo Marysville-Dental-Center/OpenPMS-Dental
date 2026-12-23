@@ -273,6 +273,27 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 - A deleted clearinghouse is no longer kept as the one for eligibility checks.
 - When a patient gets insurance, the discount plan's discounts are taken off the treatment plan.
 
+### Time cards and accounting
+
+([port note](../port-notes/BUGS-TIME.md))
+
+- **Time cards: check your overtime.** Hours entered by hand with "Overtime Adjustment" were counted a second time by Calc Weekly. Example: 46 hours worked, 5 of them moved to overtime by hand: the program paid 11 hours of overtime and
+  35 regular, and now 6 and 40. Overtime entered on the clock event itself was right.
+- **Time cards: Rate 2 and Rate 3.** With three or more clock events in a day, Rate 2 of the third and later ones included the others' (2:00 instead of 1:30 in a day with 1:30 after 17:00). A long break in the hours before the Rate 2 time was
+  not taken off (2:00 instead of 1:40), and with "Calc Daily button makes adjustments if breaks over 30 minutes." off, long breaks still lowered Rate 2 and Rate 3 although they were paid. On weekends, breaks in two clock events of a day were
+  not taken off Rate 3.
+- These corrections take effect the next time Calc Daily or Calc Weekly is run for a pay period. Time cards already calculated are not changed: to correct one, run Calc Daily, then Calc Weekly, for its pay period.
+- Manage Time Cards and the payroll exports: when a pay period ends on the day the work week starts (Monday to Sunday, with weeks from Sunday), its last day is no longer counted in the week before when hours are split by rate.
+- **Look at your time card rules** (Time Card Setup): editing a rule of a hidden employee, or of one of another clinic, turned it into a rule for All Employees, and so did Database Maintenance for a rule of a deleted employee. Both are corrected,
+  but the program cannot tell such a rule from one you meant: check that each rule for All Employees is right for everyone, above all "Overtime Exempt" and weekend Rate 3.
+- Edit Clock Event: a clock event that is overtime as a whole can be saved, and more overtime than the time clocked is refused. Rate 2 or Rate 3 hours that cannot be read are refused, and so are hours like 8:75. Adding a note no longer cuts the
+  seconds off hours entered by hand.
+- Pay periods: one that lies inside another is refused as overlapping, and one with a clock event on its last day cannot be deleted with Delete Selected.
+- Printed time cards show the week of January 1 as one week.
+- Accounting: a transaction needs at least two entries. A transaction with any entry on a locked reconcile cannot be deleted, and a payment linked to one cannot be moved to another account. A payment changed to 0.00 and back keeps its debit and
+  its credit in their own entries.
+- The receivables graph computes the running month each time. Months that were stored too early by an earlier version are corrected once you use "refresh your AR reports" on that graph.
+
 ### Chart and clinical
 
 ([port note](../port-notes/BUGS-CHART.md))

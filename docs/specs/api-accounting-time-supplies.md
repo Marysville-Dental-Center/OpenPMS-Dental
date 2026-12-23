@@ -1,6 +1,7 @@
 # Accounting, time clock and supplies onto the OpenPMS API (M-L): inventory and design
 
-Status (2026-12-23): inventory and design from the code; nothing built. Read against the program at `b2bde0ac1`, the specification at `682c7be` (`tools/catalog`,
+Status (2026-12-23): inventory and design from the code; nothing built in the API. The program's part of the bugs of section 9 is fixed
+([BUGS-TIME](../port-notes/BUGS-TIME.md)), and sections 3 to 5 say what the program does since then; line numbers are those of the commit below. Read against the program at `b2bde0ac1`, the specification at `682c7be` (`tools/catalog`,
 `dist/openapi.yaml`) and the service at `55c67c6`. Paths: `DI/` is `OpenPmsDentalBusiness/Data Interface/`, `B/` is `OpenPmsDentalBusiness/`, `F/` is `OpenPmsDental/Forms/`, `MM/`
 is `OpenPmsDental/Main Modules/`, `Frm/` is `WpfControlsOD/Frms/`. Dates written `<short date>` are the computer's short date. The examples of 3.3 were worked through with a small
 copy of the two calculations.
@@ -11,7 +12,7 @@ copy of the two calculations.
 2. Three parts that share nothing but the employee and the user: **accounting** (6 tables), **time clock** (5), **supplies** (12). They can be built and switched on apart.
 3. The specification has 114 operations for them; the service serves 5 (`suppliers`). 26 are missing. **No operation for clocking in or out may be used today**: the front desk's is
    deprecated.
-4. Hard: (a) pay, 3.3: two calculations with exact rules, seven faults that change pay (section 9, 1 to 7), and a rule a move must not disturb; (b) clocking in at once, and with
+4. Hard: (a) pay, 3.3: two calculations with exact rules, faults that changed pay (section 9, 1 to 7 and 27, fixed in the program), and a rule a move must not disturb; (b) clocking in at once, and with
    the API away (4.2); (c) one save for a transaction with its entries, always in balance (4.6), which deposits and payments (M-J) must use too.
 5. `TimeAdjustEdit` and `SupplyPurchases`, which the specification asks for, are not in the program's security tree
    (`OpenPmsDental/User Controls/UserControlSecurityTree.cs:535-580`): no administrator can give them. They are only the types of log lines. Asking for them would refuse nearly
@@ -145,7 +146,7 @@ T5. **Checks first; any error stops the employee and writes nothing.** While the
 | heading of the spans' errors | `Clock event errors :` |
 | a span not closed; one that ends on another date | `  <short date> : the employee did not clock out.`; `  <short date> : entry spans multiple days.` |
 | heading of the breaks' errors | `Break event errors :` |
-| a break without its return; one that ends on another date | `  <short date> : the employee did not clock in from break.`; `  <short date> : break spans multiple days.` (bug 13: each is followed by the span's sentence) |
+| a break without its return; one that ends on another date | `  <short date> : the employee did not clock in from break.`; `  <short date> : break spans multiple days.` |
 | a break that does not start after a span starts and end before that span ends | `  <date and time> : break found during non-working hours.` |
 
 From the time card the button first runs `ValidateOvertimeRules` ("Please fix the following timecard rule errors first:\r\n" and T4's) and then `ValidatePayPeriod` (163), whose
@@ -163,10 +164,11 @@ minutes in 8:00 to 18:00: `OTimeAuto` 1:45, `AdjustAuto` -0:15: regular 8:00, ov
 
 T8. **Rate 2, by time of day** (615-701): hours of a span before `BeforeTimeOfDay` and after `AfterTimeOfDay`, both when both are set. It is a part of the hours worked, not hours
 more. Example, before 6:00 and after 18:00, a span 5:00 to 19:00: `Rate2Auto` 2:00 of 14:00. Break time beyond 30 minutes that falls in those hours is taken off: after 17:00, a
-span 12:00 to 20:00, break 18:00 to 18:50: 2:40. Bugs 1, 2 and 3 are in this step; section 9 says what the API builds.
+span 12:00 to 20:00, break 18:00 to 18:50: 2:40. Each span's hours
+are its own, and only unpaid break time (T6) that falls in them is taken off (bugs 1, 2 and 3).
 
-T9. **Rate 3, weekends** (588-611), with `HasWeekendRate3`: a span on Saturday or Sunday is Rate 3 whole, less the minutes its breaks exceed 30 (counted for each span, from 30 and
-not 31), and its Rate 2 is 0. Example, Saturday 8:00 to 14:00 with a 40 minute break: `Rate3Auto` 5:50. Any other span gets `Rate3Auto` 0.
+T9. **Rate 3, weekends** (588-611), with `HasWeekendRate3`: a span on Saturday or Sunday is Rate 3 whole, less the unpaid break time (T6) in it,
+and its Rate 2 is 0. Example, Saturday 8:00 to 14:00 with a 40 minute break: `Rate3Auto` 5:50. Any other span gets `Rate3Auto` 0.
 
 T10. **What it overwrites:** `OTimeAuto`, `AdjustAuto`, `Rate2Auto`, `Rate3Auto` of **every** span in the range, and with the preference `AdjustAuto` of every break. Never the
 overrides by hand (`OTimeHours`, `Rate2Hours`, `Rate3Hours`: -1 hour means none; `Adjust` with `AdjustIsOverridden`), which win wherever hours are added up. No log line. It writes
@@ -223,7 +225,7 @@ logged** (question 1).
 `GetTimeCardManage` (`DI/ClockEvents.cs:548`): one row for each employee not hidden (with a clinic chosen: only spans and adjustments of that clinic, and employees assigned to it).
 An employee with an open span, or one over midnight, has the error in Note and no figures. For each week of the period: regular = spans + adjustments - overtime + `RegHours`;
 overtime = overrides or automatic + `OTimeHours`. **The hours of each rate are the same share of regular and of overtime**: 30 at rate 1, 5 at rate 2, 15 at rate 3, 10 of the 50
-overtime: 24, 4, 12 regular and 6, 1, 3 overtime. The total is regular + overtime. Paid time off and protected leave are beside it. Bug 5 puts the last day into the wrong week.
+overtime: 24, 4, 12 regular and 6, 1, 3 overtime. The total is regular + overtime. Paid time off and protected leave are beside it.
 
 | File (`F/FormTimeCardManage.cs`) | Content |
 |---|---|
@@ -275,7 +277,8 @@ in the Manage module also adds a `childroomlog` row (leaving) and both signal `C
 places); the first time after today: "Clock-in date cannot be a future date."; the second after today: allowed only as in 3.3.3, else "Clock-out date cannot be a future date.";
 second before first: "Clock out time cannot be earlier than clock in time." or "Break end time cannot be earlier than break start time.";
 "A date and time must be entered in the second box, or use the Clear button."; the period; "Please enter a valid overtime amount."; "Overtime must be positive.";
-"Please enter a valid adjustment amount."; "Cannot enter overtime or adjustments while clocked in."; "Overtime and adjustments cannot exceed the total time." (bug 8); then the
+"Please enter a valid adjustment amount."; "Cannot enter overtime or adjustments while clocked in."; "Overtime and adjustments cannot exceed the total time." (overtime typed is
+more than the time clocked with the adjustment typed); "Please enter valid Rate 2 hours." or "... Rate 3 hours."; then the
 question "Clock-out is in the future. Save anyway?\r\n\r\nThe entry spans more than one day, which Calc Daily reports as an error until the clock-out is corrected." `TimeEntered2`
 becomes now when a second time is typed where there was none, and is blanked by Clear. Rate 2 and Rate 3 by hand exclude each other: a value above 0 in one puts 0 in the other.
 Spans may overlap: nothing refuses it. Only a clock-out after today is logged (`TimecardsEditAll`):
@@ -298,12 +301,12 @@ open): an end ahead: "Manual Entry"; none, or closed for Home: "Home"; "Lunch"; 
 
 | Writer | Called by | Rule |
 |---|---|---|
-| `PayPeriods.Insert`, `Update` | `F/FormPayPeriodEdit.cs:97,100` | "Please fix data entry errors first."; "Start and end dates are required."; "The End Date cannot be before the Start Date.  Please change the date range."; "The Paycheck Date must be on or after the End Date.  Please change the End Date or the Paycheck Date." (so it is required); "This pay period overlaps with existing pay periods. Please fix this pay period first." (bug 10) |
+| `PayPeriods.Insert`, `Update` | `F/FormPayPeriodEdit.cs:97,100` | "Please fix data entry errors first."; "Start and end dates are required."; "The End Date cannot be before the Start Date.  Please change the date range."; "The Paycheck Date must be on or after the End Date.  Please change the End Date or the Paycheck Date." (so it is required); "This pay period overlaps with existing pay periods. Please fix this pay period first.": any day in common |
 | `Delete` | same, 52 (no question, no check) | |
-| `Delete` of many | `F/FormTimeCardSetup.cs:268` | "Please select one or more Pay Periods to delete."; "Are you sure you want to delete all selected pay periods?"; one that ended before today: "You may not delete past pay periods from here. Delete them individually by double clicking them instead."; one with a clock event that no other period covers: "You may not delete all pay periods where a clock event exists." (bug 11) |
+| `Delete` of many | `F/FormTimeCardSetup.cs:268` | "Please select one or more Pay Periods to delete."; "Are you sure you want to delete all selected pay periods?"; one that ended before today: "You may not delete past pay periods from here. Delete them individually by double clicking them instead."; one with a clock event that no other period covers: "You may not delete all pay periods where a clock event exists." |
 | `Insert` of many | `F/FormPayPeriodManager.cs:524` | made on screen (weekly, every two weeks, monthly, twice a month; pay day), each can be changed; "Pay periods must be generated first."; "You have created pay periods that would overlap with existing pay periods. Please fix those pay periods first." Then preferences `PayPeriodIntervalSetting`, `PayPeriodPayDay`, `PayPeriodPayAfterNumberOfDays`, `PayPeriodPayDateExcludesWeekends`, `PayPeriodPayDateBeforeWeekend` |
 | `TimeCardRules.InsertMany` | `F/FormTimeCardRuleEdit.cs:200`: one rule for each employee chosen | "Please select an employee."; "Cannot select both 'All Employees' and individual employees."; "Over hours per day invalid." (0, or 24 hours and more); "After time of day invalid.", "Before time of day invalid.", "Earliest Clock in Time invalid." (midnight); "At least one Time Card Rule option must be specified." |
-| `Update`, `Delete` | same, 213, 98 ("Are you sure you want to delete this time card rule?", no signal of its own) | bug 6 |
+| `Update`, `Delete` | same, 213, 98 ("Are you sure you want to delete this time card rule?", no signal of its own) | the rule's employee is always in the list |
 | `DeleteMany` | `F/FormTimeCardSetup.cs:230` | "Please select one or more Rules to delete."; "Are you sure you want to delete all selected Rules?" |
 
 Time Card Setup: `Setup` from the Setup menu, `TimecardsEditAll` from Manage Time Cards; logs "Time Card Setup" (`Setup`) when it closes. It does not close while the rules
@@ -370,7 +373,7 @@ A failure after the stock is written (dates, log lines) is logged and never answ
 | Check | Fix |
 |---|---|
 | `ClockEventInFuture` (3989) | a first time, or a break's second, more than 15 minutes ahead becomes now |
-| `TimeCardRuleEmployeeNumInvalid` (10735) | a rule of an employee that is gone becomes a rule for **All Employees** (bug 7) |
+| `TimeCardRuleEmployeeNumInvalid` (10735) | a rule of an employee that is gone is deleted |
 | `EmployeeMissingSupervisor` (`DI/DatabaseMaintenances.EmployeeSupervisor.cs:30`) | `ReportsTo` 0 |
 | `PreferenceTimeCardOvertimeFirstDayOfWeek` (8104) | outside 0 to 6: 0 |
 | `JournalEntryInvalidAccountNum` (6080) | entries without an account go to an active account "UNKNOWN", made as an Asset when missing |
@@ -727,84 +730,129 @@ and delete of a payment write both sides**; every check of the accounting side r
 | Deposit deleted (871) | its transaction is older than 48 hours: "Not allowed to delete.  This deposit is already attached to an accounting transaction.  You will need to detach it from within the accounting section of the program."; reconciled: "Not allowed to delete.  This deposit is attached to an accounting transaction that has been reconciled.  You will need to detach it from within the accounting section of the program."; else the transaction is deleted, then the deposit |
 | New payment (`DI/Payments.cs:863-899`) | when there is any `accountingautopay` and `AccountingCashIncomeAccount` is set, and the payment's type has a pick list: the account chosen (the first by default), debit the amount, and the cash income account, credit; both `DEP`, memo `Payment - <patient's name>`, the payment's date. A negative amount swaps debit and credit |
 | Payment's amount changed (`ValidateLinkedEntries`, 774) | transaction older than 48 hours: "Not allowed to change amount that is more than 48 hours old.  This payment is already attached to an accounting transaction.  You will need to detach it from within the accounting section of the program."; reconciled: "Not allowed to change amount.  This payment is attached to an accounting transaction that has been reconciled.  You will need to detach it from within the accounting section of the program."; not two entries of the old amount: "Not able to automatically make changes in the accounting section to match the change made here.  You will need to detach it from within the accounting section."; no asset account: "Could not locate linked transaction.  You will need to detach it manually from within the accounting section of the program."; more than two entries: "Not able to automatically change the amount in the accounting section to match the change made here.  You will need to detach it from within the accounting section." Else both entries get the new amount |
-| Its type changed to one with other accounts | the asset entry gets the new account; to one without: the transaction is deleted, unless on a locked reconcile: "Not allowed to change a transaction that is attached to a locked accounting reconcile." (bug 18) |
+| Its type changed to one with other accounts | the asset entry gets the new account; to one without: the transaction is deleted. Both refused when an entry is on a locked reconcile: "Not allowed to change a transaction that is attached to a locked accounting reconcile." |
 | Its date changed | the entries keep their date |
 | Payment deleted (`F/FormPayment.cs:4469`) | as a deposit, with "payment" for "deposit" |
 
-None of them writes an accounting log line. Match the entries by what they are (the asset account's, and the other), not by their amount (bug 22). **Until M-J has moved:**
+None of them writes an accounting log line. Match the entries by what they are (the asset account's, and the other), not by their amount (the program does so only at an old amount of 0, bug 22). **Until M-J has moved:**
 Accounting may be switched on before it only if the program's deposit and payment windows call the API for the linked transaction after their own save: `saveTransaction` and
 `deleteTransaction` then take `Origin: Deposit | Payment`, which checks that area's permission instead of `Accounting...`. Recommended: **switch Accounting on in M-J's release**,
 and spare that.
 
 ## 9. Bugs found
 
-Each says where it is and the rule proposed. *Program*: in a window or a calculation. *API*: only in saving code the operation replaces.
+Each says where it is and the rule proposed. *Program*: in a window or a calculation. *API*: only in saving code the operation replaces. **Fixed** is in the program, with a test, and says what the program
+does now, which the API keeps ([port note BUGS-TIME](../port-notes/BUGS-TIME.md)); **In the API** is still wrong in the program, and the rule is what the operation must do. Line numbers are those of before the
+fixes. Nothing recalculates stored time cards: 1 to 4 and 27 take effect at the next Calc Daily or Calc Weekly.
 
 **Pay**
 
 1. `DI/TimeCardRules.cs:616-618,711`: Rate 2 of the day's **third** work span and later includes the spans between: the running total is set back only at the day's first span.
    After 17:00, spans 8:00 to 12:00, 13:00 to 17:30, 18:00 to 19:00: 0:00, 0:30, **1:30**; the day has 1:30 and gets 2:00. *Program.* Rule: each span gets its own.
+   **Fixed.** A span's Rate 2 and Rate 3 hours are its own, less exactly the unpaid break time that falls in them (`UnpaidBreakTime`): only with the option on, and only once the day's breaks are over 31 minutes
+   (T6), the last minutes of the break that goes over 30 and all of every break after it. One rule for bugs 1, 2, 3 and 27.
 2. `DI/TimeCardRules.cs:640`: Rate 2 **before** a time: the test for the break is the wrong way round (compare 679): a long break inside the span is not taken off, one of another
    span is. Before 6:00, a span 4:00 to 12:00, a break 5:00 to 5:50: 2:00, should be 1:40. *Program.*
+   **Fixed**, by the rule of 1.
 3. Same, 594-605, 625-657, 664-692: Rate 2 and Rate 3 are lowered by breaks over 30 minutes also with "Calc Daily button makes adjustments if breaks over 30 minutes." **off**,
    against the note at 582. Saturday, 8:00 worked, a 50 minute break, option off: 8:00 paid, of which only 7:40 at Rate 3. *Program.* Rule: only with the option on.
+   **Fixed**, by the rule of 1.
 4. Same, 1161-1175 with 944-998: **overtime entered by hand is counted again by Calc Weekly**. An "Overtime Adjustment" of 5:00 (regular -5:00, overtime +5:00) in a week of 46:00:
    the week's total is 41:00, but the overtime found is 6:00 and not 1:00: 11:00 overtime and 35:00 regular are paid, instead of 6:00 and 40:00. *Program.* Rule: `OTimeHours` of an
    adjustment is no part of the week's hours, as in step 3 of T11.
+   **Fixed.** `OTimeHours` of an adjustment adds nothing to the week's hours; its negative `RegHours` takes them away. The check "Clock events for employee total a negative number of hours for a clinic." still
+   counts them back in, so overtime entered by hand under a clinic where the employee did not work that week is not refused, as before.
 5. `DI/ClockEvents.cs:834` (`<` for `<=`): when a pay period ends on the day a week starts (a two week period Monday to Sunday, weeks from Sunday), its last day is counted in the
    week before, and the shares of the rates are wrong. 45 hours at rate 1 in the last week, 5 at Rate 3 on the last Sunday: rate 1 40.5 + 4.5 overtime and Rate 3 4.5 + 0.5, instead
    of 40 + 5 and 5. Only Manage Time Cards and the exports. *Program.*
+   **Fixed.** A week that starts on the period's last day is a week (`WeekStartHelper`).
 6. `F/FormTimeCardRuleEdit.cs:39-46,203-206`: a rule whose employee is not in the list (hidden, or of another clinic) opens with "All Employees" chosen, and Save makes it
    **everyone's rule**. *Program.* Rule: the employee is added to the list.
+   **Fixed.** The rule's own employee is in the list ("(hidden)" beside the name of a hidden one). For a rule of a deleted employee nobody is chosen, and Save says "Please select an employee.".
 7. `DI/DatabaseMaintenances.cs:10752`: maintenance turns a rule of a deleted employee into a rule for all. *Program and API.* Rule: delete the rule.
+   **Fixed.** The check deletes the rule: "Time card rules removed due to invalid employee number: ".
 8. `F/FormClockEventEdit.cs:476`: the check that adjustments fit the time looks whether Regular is **blank**. It is blank when regular time is exactly 0, so a span that is overtime
    whole (a second shift past the daily limit) cannot be saved, not even its note: "Overtime and adjustments cannot exceed the total time."; and a negative regular time is
    accepted. *Program and API.* Rule: refused below 0.
+   **Fixed.** What is refused is overtime typed that is more than the time clocked with the adjustment typed. The automatic hours never refuse a save: they are those of the last Calc Daily, and the times may
+   be corrected after it.
 9. Hours typed: `DI/ClockEvents.cs:515` tests the minutes before it reads them, so `8:75` is 9:15 (adjustments, Rate 2 and 3); `F/FormClockEventEdit.cs:273-321,516-521`: a Rate 2
    or Rate 3 text that cannot be read is dropped without a message, and what was typed before it is saved. *Program.*
+   **Fixed.** Minutes and seconds are 0 to 59, else the hours are refused. Rate 2 or Rate 3 that cannot be read, or is below 0: "Please enter valid Rate 2 hours." (or 3), and nothing is saved.
 
 **Time clock, other**
 
 10. `DI/PayPeriods.cs:165-177`: a new pay period that lies wholly **inside** an existing one is not seen as overlapping. *Program and API.* Rule: any day in common.
+    **Fixed.**
 11. `F/FormTimeCardSetup.cs:136`: a clock event on the period's **last day** is not found (its end is compared with midnight), so the period can be deleted. *Program and API.*
+    **Fixed.** A clock event belongs to the period its first time's date is in, both ends included (`PayPeriods.IsAnyEventOnlyInSelected`).
 12. No signal, so other computers keep the old list until something else sends Employees (any punch does): pay periods after Generate Many and Delete Selected (`F/FormTimeCardSetup.cs:186,250`), employees after
     Delete All (`F/FormEmployeeSelect.cs:165`). *API*: every write signals Employees.
+    **In the API.**
 13. `DI/ClockEvents.cs:112-122`: a break without its return, or over midnight, gives two lines ("... did not clock in from break." and "the employee did not clock out.");
     `DI/TimeCardRules.cs:192-199`: an unfinished break is also "One break spans multiple days." *Program.* Rule: one line each.
+    **Fixed.**
 14. Small ones in windows, *Program*: from Manage Time Cards, a time card of the **first** pay period opens on today's (`F/FormTimeCard.cs:115`: 0 is taken for "not set"); Calc
     Weekly on a time card with rules that contradict each other ends in an unhandled error (712, outside the `try`); Delete on a new supplier goes on to ask "Delete?"
     (`F/FormSupplierEdit.cs:35`, no `return`).
+    **Fixed**, all three; Calc Weekly shows the rules' error.
 15. `DI/ClockEvents.cs:291-388`: two punches at once from two computers make two open spans. And the earliest clock-in time is compared with **this computer's** clock (295),
     although the server's counts. *API.*
+    **In the API.**
 16. `DI/ClockEvents.cs:229`: a whole row is written by Edit Clock Event and by both calculations: a clock-out made while the window is open is lost at Save. *API*: If-Match, and
     the calculations write only their columns.
+    **In the API.**
 
 **Accounting**
 
 17. `F/FormTransactionEdit.cs:792-803`: with no entries (all deleted in the grid) "0.00" equals "0.00" and the transaction is saved without entries: no journal shows it again.
     *Program and API.* Rule: two entries at least.
+    **Fixed.** Fewer than two: "A transaction needs at least two entries. To remove it, use Delete.".
 18. Locked reconciles are not safe: `DI/Transactions.cs:104-112` looks at the **first** entry's reconcile only, so a transaction whose other entry is on a locked one can be
     deleted; and changing a payment's type to one with another account rewrites the entry on a locked reconcile (`DI/Payments.cs:790`: tested only when the new type has no
     account). *Program* (the check) *and API.* Rule: any entry on a locked reconcile refuses both.
+    **Fixed.** Any entry counts, and a payment's change of account is refused with the message for a payment type without one (8.1).
 19. `DI/JournalEntries.cs:313-326`: saving a reconcile sets `ReconcileNum` 0 on every unticked entry **by its number alone**: with two reconciles of an account open, entries the
     other took, also a locked one's, are freed. And ticking Locked saves the entries at once (`F/FormReconcileEdit.cs:160`), which Cancel does not take back. *API.*
+    **In the API.**
 20. `DI/Accounts.cs:145-159`: after a rename the Splits text has one blank and a last line break where the save writes two and none; and when the account is twice in a transaction,
     the text repeats itself (the join doubles the rows), and that account's own entries are not updated. *API*: the save's function.
+    **In the API.**
 21. Accounts have no refresh signal: another computer's lists (deposits, payments) show old names until its Accounting window opens. `DI/AccountingAutoPays.cs:129`: the pick lists
     are all deleted, then inserted; a stop leaves none. *API.*
+    **In the API.**
 22. `DI/Payments.cs:917-928`: a linked payment set to 0.00 (a declined card) and then to an amount again: both entries match 0, so one entry gets the debit **and** the credit, the
     other nothing. *Program* until M-J moves. Also `F/FormTransactionEdit.cs:440,470`: an invoice attached or detached is stored or deleted at once, and Cancel does not bring it
     back. *API.*
+    **Fixed**, the payment: at an old amount of 0 the asset account's entry is the debit and the other the credit, and a negative new amount swaps them. A transaction whose entries this bug has already merged
+    is refused with "Not able to automatically make changes in the accounting section ...". The invoice: **in the API.**
 23. `OpenPmsDentalGraph/Cache/DashboardCacheAR.cs:9` with `B/Db Multi Table/DashboardQueries.cs:311-339`: the running month is computed the first time someone opens the graph,
     stored as the month's end, and never again: the graph shows that day's receivables for the month for good. *Program.* Rule: the running month is not stored.
+    **Fixed.** Only months that have ended are stored; a stored row of a month that has not is deleted when it is met.
 
 **Supplies**
 
 24. `InventoryTracking.cs:292-378`: the same procedure's materials confirmed on two workstations at the same moment are deducted twice: both read the ledger before either writes.
     *API* (4.12).
+    **In the API.**
 25. `DI/SupplyLots.cs:89`: a lot can be given the number of another lot of the supply; later receipts then find the first of the two. The log line has only the new number. *API*:
     refused, with "This supply already has a lot with this number."; the log line gets the old values.
+    **In the API.**
 26. `DI/Employees.cs:221-224`: the employee is deleted before their rules, and those who reported to them keep the number. *API*: rules first, `ReportsTo` 0, the employee last.
+    **In the API.**
+
+**Found while fixing them**
+
+27. `DI/TimeCardRules.cs:594-605`: Rate 3 counted the 30 minutes for each span, so breaks in two spans of a weekend day were taken off the pay but not off Rate 3: 8:00 to 12:00 and 12:30 to 16:30 with a 25
+    minute break in each has 7:40 paid and 8:00 at Rate 3, and rate 1 was -0:20. *Program.*
+    **Fixed**, by the rule of 1.
+28. `F/FormTimeCardSetup.cs:110`: Time Card Setup stopped with an error while a rule of a deleted employee was there (bug 26 can leave one). *Program.*
+    **Fixed.** The rule shows as "(deleted employee)".
+29. `F/FormTimeCardManage.cs:304`: the printed time card cut the week of January 1 in two, with a total for each half, where the screen and Calc Weekly have one week. *Program.*
+    **Fixed.**
+30. `F/FormClockEventEdit.cs`, `F/FormTimeAdjustEdit.cs`: the windows show hours without seconds (or with two decimals) and saved what they showed: a note added to an adjustment of 2:13:40 made it 2:13:00.
+    *Program and API.* Rule: only what the user changed is written.
+    **Fixed.** Hours whose text is still what the window shows for the stored ones stay as they are (`TypedHours.KeepIfUnchanged`).
 
 ## 10. Questions only the owner can answer
 
