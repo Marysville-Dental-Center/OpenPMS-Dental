@@ -102,12 +102,12 @@ namespace OpenPmsDentalBusiness {
 			//Remove any PayPlanNums from list that are for plans that aren't overcharged.
 			listPayPlanNumsInTable.RemoveAll(x =>
 				result.AsEnumerable().Where(y => y.Field<long>("PayPlanNum").Equals(x)).Sum(y => y.Field<double>("planDebits")) <=
-				result.AsEnumerable().Where(z => z.Field<long>("PayPlanNum").Equals(x)).Sum(z => z.Field<double>("patPortionOnPlan")));
+				result.AsEnumerable().Where(z => z.Field<long>("PayPlanNum").Equals(x)).Sum(z => z.Field<double?>("patPortionOnPlan")??0));//null for a procedure or an adjustment that is gone
 			//Keep only the rows that are for overcharged pay plans and for production entries that pass the clinic and provider filters.
 			List<DataRow> listRows=result.AsEnumerable().Where(x => listPayPlanNumsInTable.Contains(x.Field<long>("PayPlanNum"))
-				&& CompareDecimal.IsGreaterThanZero(x.Field<double>("amtOvercharged"))
+				&& CompareDecimal.IsGreaterThanZero(x.Field<double?>("amtOvercharged")??0)
 				&& (listClinicNums.IsNullOrEmpty() || listClinicNums.Contains(x.Field<long>("ClinicNum"))) 
-				&& (listProvNums.IsNullOrEmpty() || listProvNums.Contains(x.Field<long>("ProvNum"))))
+				&& (listProvNums.IsNullOrEmpty() || listProvNums.Contains(x.Field<long?>("ProvNum")??0)))
 				.OrderBy(x => x.Field<DateTime>("DatePayPlanStart")).ThenBy(x => x.Field<long>("PayPlanNum")).ToList();
 			if(listRows.Any()) {//Need to make sure we have rows before copying to data table, otherwise error occurs.
 				result=listRows.CopyToDataTable();

@@ -763,7 +763,7 @@ namespace OpenPmsDentalBusiness {
 		///if the plan is not paid off.</summary>
 		private static void HandleIncreasedInterest(PayPlanRecalculationData recalcData,PayPlanTerms terms) {
 			if(CompareDouble.IsLessThanZero(recalcData.OverpaidAmt)) {
-				double interest=((recalcData.PrincipalRemaining+Math.Abs(recalcData.OverpaidAmt))*recalcData.PeriodRate);
+				double interest=Math.Round((recalcData.PrincipalRemaining+Math.Abs(recalcData.OverpaidAmt))*recalcData.PeriodRate,terms.RoundDec);
 				if(recalcData.ListChargesToAdd.Count!=0 && recalcData.ListChargesToAdd[0].ChargeDate>=terms.DateInterestStart) {
 					double increasedInterestAmt=interest-recalcData.ListChargesToAdd[0].Interest;
 					recalcData.ListChargesToAdd[0].Interest=interest;
@@ -1003,7 +1003,7 @@ namespace OpenPmsDentalBusiness {
 				for(int i = 0;i<payPlanProductionEntries.Count;i++) {
 					Procedure proc=null;
 					if(payPlanProductionEntries[i].LinkType==PayPlanLinkType.Procedure) {
-						proc=Procedures.GetOneProc((long)listPayPlanLinks[i].FKey,false);
+						proc=Procedures.GetOneProc(payPlanProductionEntries[i].PriKey,false);
 					}
 					if(proc!=null && proc.ProcStatus!=ProcStat.C) {
 						listExpectedChargesIncludingTP.FindAll(x=>x.LinkType==PayPlanLinkType.Procedure && x.FKey==proc.ProcNum).ForEach(x=>x.ChargeDate=DateTime.MaxValue);
@@ -1050,7 +1050,7 @@ namespace OpenPmsDentalBusiness {
 				for(int i = 0;i<payPlanProductionEntries.Count;i++) {
 					Procedure proc=null;
 					if(payPlanProductionEntries[i].LinkType==PayPlanLinkType.Procedure) {
-						proc=Procedures.GetOneProc((long)listPayPlanLinks[i].FKey,false);
+						proc=Procedures.GetOneProc(payPlanProductionEntries[i].PriKey,false);
 					}
 					if(proc!=null && proc.ProcStatus!=ProcStat.C) {//TP procs don't really have value yet until they're complete
 						sumPrincipalNotYetCharged-=payPlanProductionEntries[i].GetAmountAttached();
@@ -2131,18 +2131,21 @@ namespace OpenPmsDentalBusiness {
 		public static List<PayPlanCharge> GetDownPaymentCharges(PayPlan payPlan,PayPlanTerms payPlanTerms,List<PayPlanLink> listPayPlanLinks) {
 			Meth.NoCheckMiddleTierRole();
 			Family family=Patients.GetFamily(payPlan.PatNum);
-			List<PayPlanCharge> listPayPlanChargesDownPayment=new List<PayPlanCharge>();
-			if(!CompareDouble.IsZero(payPlanTerms.DownPayment)) {
-				//insert down payment(s) if none exist. Get a new copy from DB so we can guarantee no one else has made this payment plan yet. 
-				if(PayPlanCharges.GetForPayPlan(payPlan.PayPlanNum).Count==0) {
-					List<PayPlanCharge> listPayPlanChargesDownPayments=PayPlanCharges.GetForDownPayment(payPlanTerms,family,listPayPlanLinks,payPlan);
-					for(int i=0;i<listPayPlanChargesDownPayments.Count;i++) {
-						PayPlanCharges.Insert(listPayPlanChargesDownPayments[i]);
-						listPayPlanChargesDownPayment.Add(listPayPlanChargesDownPayments[i]);
-					}
-				}
+			List<PayPlanCharge> listPayPlanChargesDownPayment=GetDownPaymentChargesExpected(payPlan,payPlanTerms,listPayPlanLinks,family);
+			for(int i=0;i<listPayPlanChargesDownPayment.Count;i++) {
+				PayPlanCharges.Insert(listPayPlanChargesDownPayment[i]);
 			}
 			return listPayPlanChargesDownPayment;
+		}
+
+		///<summary>BUGS-LEDGER: the down payment charges the plan gets when it is saved, without storing them (a print). None when the plan has charges already.</summary>
+		public static List<PayPlanCharge> GetDownPaymentChargesExpected(PayPlan payPlan,PayPlanTerms payPlanTerms,List<PayPlanLink> listPayPlanLinks,Family family) {
+			Meth.NoCheckMiddleTierRole();
+			//Get a new copy from DB so we can guarantee no one else has made this payment plan yet.
+			if(CompareDouble.IsZero(payPlanTerms.DownPayment) || PayPlanCharges.GetForPayPlan(payPlan.PayPlanNum).Count>0) {
+				return new List<PayPlanCharge>();
+			}
+			return PayPlanCharges.GetForDownPayment(payPlanTerms,family,listPayPlanLinks,payPlan);
 		}
 
 		///<summary>Closes out the passed in Dynamic payment plan. Creates and inserts all of the closeout charges for any production that cannot be unlinked from the plan. 
@@ -2218,7 +2221,7 @@ namespace OpenPmsDentalBusiness {
 		public static DynamicPaymentPlanModuleData RemoveProductionFromDynamicPaymentPlan(List<PayPlanProductionEntry> listPayPlanProductionEntriesToRemove,DynamicPaymentPlanModuleData dynamicPaymentPlanModuleData) {
 			Meth.NoCheckMiddleTierRole();
 			//The return value needs to be items from listPayPlanProductionEntriesToRemove.
-			List<PayPlanLinkType> listPayPlanLinkTypes=listPayPlanProductionEntriesToRemove.Select(x => x.LinkType).ToList();
+			List<PayPlanLinkType> listPayPlanLinkTypes=listPayPlanProductionEntriesToRemove.Select(x => x.LinkType).Distinct().ToList();
 			List<PayPlanCharge> listPayPlanChargesForEntry = new List<PayPlanCharge>();
 			for(int i=0;i<listPayPlanLinkTypes.Count;i++) {
 				List<PayPlanProductionEntry> listPayPlanProductionEntriesFiltered=listPayPlanProductionEntriesToRemove.FindAll(x => x.LinkType==listPayPlanLinkTypes[i]);
@@ -2240,8 +2243,16 @@ namespace OpenPmsDentalBusiness {
 					default:
 						continue;//Unknown link type, play it safe and do not delete the charges.
 				}
-				List<long> listPayPlanChargeNumsDeleting=listPayPlanChargesForEntry.Select(x => x.PayPlanChargeNum).ToList();
-				PayPlanCharges.DeleteMany(listPayPlanChargeNumsDeleting);
+				//This production's charges of this plan: the others chosen may have payments, and another plan may hold the same production.
+				List<PayPlanCharge> listPayPlanChargesDeleting=listPayPlanChargesForEntry.FindAll(x => x.PayPlanNum==dynamicPaymentPlanModuleData.PayPlan.PayPlanNum
+					&& x.LinkType==listPayPlanProductionEntriesToRemove[i].LinkType && x.FKey==listPayPlanProductionEntriesToRemove[i].PriKey);
+				if(dynamicPaymentPlanModuleData.ListPaySplitsForCharges.Any(x => x.PayPlanChargeNum>0 && listPayPlanChargesDeleting.Exists(y => y.PayPlanChargeNum==x.PayPlanChargeNum))) {
+					continue;//patient payments are attached to a charge, not valid for deletion.
+				}
+				PayPlanCharges.DeleteMany(listPayPlanChargesDeleting.Select(x => x.PayPlanChargeNum).ToList());
+				SecurityLogs.MakeLogEntry(EnumPermType.PayPlanChargeEdit,dynamicPaymentPlanModuleData.PayPlan.PatNum,"Production removed from "
+					+RecordReferenceText.Of(RecordKind.PayPlan,dynamicPaymentPlanModuleData.PayPlan.PayPlanNum)+", with "+listPayPlanChargesDeleting.Count+" charge(s) of "
+					+listPayPlanChargesDeleting.Sum(x => x.Principal+x.Interest).ToStringNetFx("c")+" in all.",dynamicPaymentPlanModuleData.PayPlan.PayPlanNum,DateTime.MinValue);
 				PayPlanLinks.Delete(listPayPlanProductionEntriesToRemove[i].LinkedCredit.PayPlanLinkNum);
 				dynamicPaymentPlanModuleData.ListPayPlanLinks.Remove(listPayPlanProductionEntriesToRemove[i].LinkedCredit);
 				dynamicPaymentPlanModuleData.ListPayPlanProductionEntries.Remove(listPayPlanProductionEntriesToRemove[i]);
@@ -2512,7 +2523,7 @@ namespace OpenPmsDentalBusiness {
 				recalcData.ListChargesToAdd=new List<PayPlanCharge>();
 				recalcData.PaymentRemainingCount=terms.PayCount-recalcData.ListPastDebits
 					.Where(x => !x.Note.Trim().ToLower().Contains("recalculated based on") 
-						&& (!x.Note.Trim().ToLower().Contains("downpayment") || !x.Note.Trim().ToLower().Contains("down payment")))
+						&& !x.IsDownPayment && !x.Note.Trim().ToLower().Contains("downpayment") && !x.Note.Trim().ToLower().Contains("down payment"))
 					.Count();
 				recalcData.ChargesWithInterestCount=recalcData.PaymentRemainingCount;
 				recalcData.ListPaySplits=listPaySplits;

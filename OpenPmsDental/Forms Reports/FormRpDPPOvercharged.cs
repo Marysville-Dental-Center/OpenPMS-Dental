@@ -294,6 +294,10 @@ namespace OpenPmsDental {
 				listChargesToInsert.Add(payPlanChargeOffset);
 			}
 			PayPlanCharges.InsertMany(listChargesToInsert);
+			for(int i=0;i<listChargesToInsert.Count;i++) {
+				SecurityLogs.MakeLogEntry(EnumPermType.PayPlanChargeEdit,listChargesToInsert[i].PatNum,"Overcharge of "+(-listChargesToInsert[i].Principal).ToStringNetFx("c")+" offset on "
+					+RecordReferenceText.Of(RecordKind.PayPlan,listChargesToInsert[i].PayPlanNum)+".",listChargesToInsert[i].PayPlanNum,DateTime.MinValue);
+			}
 			FillGrid();
 		}
 

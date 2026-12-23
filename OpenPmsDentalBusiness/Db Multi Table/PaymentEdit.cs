@@ -4258,7 +4258,7 @@ namespace OpenPmsDentalBusiness {
 						}
 						break;
 					case ProductionType.Adjustment:
-						if(_listAccountEntries[i].GetType()==typeof(Adjustment) && _listAccountEntries[i].ProcNum==statementProd.FKey){
+						if(_listAccountEntries[i].GetType()==typeof(Adjustment) && _listAccountEntries[i].AdjNum==statementProd.FKey){
 							amount=_listAccountEntries[i].AmountEnd;
 							// remove AccountEntry once found
 							_listAccountEntries.Remove(_listAccountEntries[i]);
@@ -4271,7 +4271,8 @@ namespace OpenPmsDentalBusiness {
 							&& _listAccountEntries[i].PayPlanChargeNum==statementProd.FKey)
 						{//There can be multiple FauxAccountEntries for a single PayPlanCharge, so we sum the AmountEnds as we iterate over the list.
 							amount+=_listAccountEntries[i].AmountEnd;
-							_listAccountEntries.Remove(_listAccountEntries[i]);
+							_listAccountEntries.RemoveAt(i);
+							i--;//the next entry, often the same charge's principal or interest, has moved here
 						}
 						break;
 				}

@@ -47,8 +47,6 @@ namespace OpenPmsDental{
 		///<summary>A list of claimPaymentNum already attached to the deposit.  When printing or showing PDF these were attached to the deposit.
 		///Used on OK click to make sure we detach any procedures that might have been unselected after they've been attached in the DB.</summary>
 		private List<long> _listClaimPaymentNumsAttached=new List<long>();
-		///<summary>Used in UpdateToDB to detach any payments that were attached to deposit but have been deselected before clicking OK.</summary>
-		private bool _isOnOKClick=false;
 		///<summary>True if the accounting software pref is set to QuickBooks.</summary>
 		private bool IsQuickBooks() {
 			return _accountingSoftware==AccountingSoftware.QuickBooks;
@@ -635,6 +633,15 @@ namespace OpenPmsDental{
 					return false;
 				}
 			}
+			List<Payment> listPaymentsSelected=gridPat.SelectedIndices.OfType<int>().Select(x => _listPaymentsPat[x]).ToList();
+			List<ClaimPayment> listClaimPaymentsSelected=gridIns.SelectedIndices.OfType<int>().Select(x => _listClaimPayments[x]).ToList();
+			if(IsNew) {
+				string changedMeanwhile=DepositPayments.GetChangedMeanwhile(listPaymentsSelected,listClaimPaymentsSelected);
+				if(changedMeanwhile!="") {
+					MessageBox.Show(this,changedMeanwhile);
+					return false;
+				}
+			}
 			if(IsNew && !_hasBeenSavedToDB){
 				//Create a deposit in QuickBooks or QuickBooks Online
 				bool hasDepositInfo=Accounts.DepositsLinked();
@@ -644,6 +651,7 @@ namespace OpenPmsDental{
 					return false;
 				}
 				Deposits.Insert(_depositCur);
+				_hasBeenSavedToDB=true;//from here on: a payment refused below doesn't make the next Save a second deposit
 				_depositOld=_depositCur.Copy();//fresh copy to old so if changes are made they will be saved to db
 			}
 			else{
@@ -655,52 +663,24 @@ namespace OpenPmsDental{
 				return true;
 			}
 			//IsNew, never allowed to change or attach more checks after initial creation of deposit slip
-			for(int i=0;i<gridPat.SelectedIndices.Length;i++){
-				Payment paymentSelected=_listPaymentsPat[gridPat.SelectedIndices[i]];
-				paymentSelected.DepositNum=_depositCur.DepositNum;
-				Payments.Update(paymentSelected,false);//This could be enhanced with a multi row update.
-				if(!_isOnOKClick) {//Print/Create PDF
-					if(!_listPayNumsAttached.Contains(paymentSelected.PayNum)) {
-						_listPayNumsAttached.Add(paymentSelected.PayNum);//Add this payment to list to check when clicking OK.
-					}
-				}
-				else {//OK Click
-					_listPayNumsAttached.Remove(paymentSelected.PayNum);//Remove from the list because we don't need to detach.
-				}
+			//Only the deposit's number is written: another user may have changed the payments meanwhile (BUGS-LEDGER).
+			DepositAttachResult depositAttachResult=DepositPayments.Attach(_depositCur.DepositNum,listPaymentsSelected,listClaimPaymentsSelected,
+				claimPaymentSelected => {
+					ClaimPaymentsRouted.UpdateDeposit(claimPaymentSelected,IsNew);//CLAIMS-MOVE-7 follow-up (G21); CLAIMS-MOVE-13 (S8): Context DepositEdit
+				});
+			_listPayNumsAttached=_listPayNumsAttached.Union(depositAttachResult.ListPayNums).ToList();
+			_listClaimPaymentNumsAttached=_listClaimPaymentNumsAttached.Union(depositAttachResult.ListClaimPaymentNums).ToList();
+			//Detach any payments or claimpayments that were attached in the DB but are no longer selected.
+			List<long> listPayNumsDeselected=_listPayNumsAttached.Except(listSelectedPayNums).ToList();
+			List<long> listClaimPaymentNumsDeselected=_listClaimPaymentNumsAttached.Except(listSelectedClaimPaymentNums).ToList();
+			if(listPayNumsDeselected.Count>0 || listClaimPaymentNumsDeselected.Count>0) {
+				Deposits.DetachFromDeposit(_depositCur.DepositNum,listPayNumsDeselected,listClaimPaymentNumsDeselected);
+				_listPayNumsAttached=_listPayNumsAttached.Except(listPayNumsDeselected).ToList();
+				_listClaimPaymentNumsAttached=_listClaimPaymentNumsAttached.Except(listClaimPaymentNumsDeselected).ToList();
 			}
-			for(int i=0;i<gridIns.SelectedIndices.Length;i++){
-				ClaimPayment claimPaymentSelected=_listClaimPayments[gridIns.SelectedIndices[i]];
-				claimPaymentSelected.DepositNum=_depositCur.DepositNum;
-				try {
-					ClaimPaymentsRouted.UpdateDeposit(claimPaymentSelected,IsNew);//This could be enhanced with a multi row update. CLAIMS-MOVE-7 follow-up (G21); CLAIMS-MOVE-13 (S8): Context DepositEdit
-				}
-				catch(ApplicationException ex) {
-					MessageBox.Show(ex.Message);
-					return false;
-				}
-				if(!_isOnOKClick) {//Print/Create PDF
-					if(!_listClaimPaymentNumsAttached.Contains(claimPaymentSelected.ClaimPaymentNum)) {
-						_listClaimPaymentNumsAttached.Add(claimPaymentSelected.ClaimPaymentNum);//Add this payment to list to check when clicking OK.
-					}
-				}
-				else {//OK Click
-					_listClaimPaymentNumsAttached.Remove(claimPaymentSelected.ClaimPaymentNum);//Remove from the list because we don't need to detach.
-				}
-			}
-			if(_isOnOKClick && (_listPayNumsAttached.Count!=0 || _listClaimPaymentNumsAttached.Count!=0)) {
-				//Detach any payments or claimpayments that were attached in the DB but no longer selected.
-				Deposits.DetachFromDeposit(_depositCur.DepositNum,_listPayNumsAttached,_listClaimPaymentNumsAttached);
-			}
-			if(!_isOnOKClick) {
-				//The user has not saved the deposit. Check for payments that are no longer selected.
-				List<long> listPayNumsDeselected=_listPayNumsAttached.Except(listSelectedPayNums).ToList();
-				List<long> listClaimPaymentNumsDelected=_listClaimPaymentNumsAttached.Except(listSelectedClaimPaymentNums).ToList();
-				if(!listPayNumsDeselected.IsNullOrEmpty() || !listClaimPaymentNumsDelected.IsNullOrEmpty()) {
-					Deposits.DetachFromDeposit(_depositCur.DepositNum,listPayNumsDeselected,listClaimPaymentNumsDelected);
-					//The deselected payments are no longer attached. Remove from class wide list.
-					listPayNumsDeselected.ForEach(x => _listPayNumsAttached.Remove(x));
-					listClaimPaymentNumsDelected.ForEach(x => _listClaimPaymentNumsAttached.Remove(x));
-				}
+			if(depositAttachResult.Error!="") {
+				MessageBox.Show(this,depositAttachResult.Error);
+				return false;//the deposit stays, and the next Save goes on with it
 			}
 			_hasBeenSavedToDB=true;//So that we don't insert the deposit slip again when clicking Print or PDF or OK
 			return true;
@@ -907,9 +887,7 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
-			_isOnOKClick=true;
 			if(!SaveToDB()){
-				_isOnOKClick=false;
 				return;
 			}
 			DialogResult=DialogResult.OK;

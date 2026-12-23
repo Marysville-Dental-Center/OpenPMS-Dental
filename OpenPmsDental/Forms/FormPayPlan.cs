@@ -53,6 +53,8 @@ namespace OpenPmsDental{
 		public bool IsNew;
 		///<summary>List of Negative adjustments. Will be inserted into DB as negative adjustment. </summary>
 		private List<Adjustment> _listAdjustments=new List<Adjustment>();
+		///<summary>BUGS-LEDGER: the ones a print or a signature has inserted already. They go with a new plan that is then cancelled.</summary>
+		private List<Adjustment> _listAdjustmentsInserted=new List<Adjustment>();
 		///<summary>List of Audit Trail log messages to be inserted if changes are finalized.</summary>
 		private List<string> _listLogs=new List<string>();
 		///<summary>25.2: sum of the down payment charges when the plan was loaded or last logged, for the "Down Payment Changed" entry.</summary>
@@ -1247,19 +1249,21 @@ namespace OpenPmsDental{
 				//addCharge.ClinicNum=0; //handled below
 				_listPayPlanCharges.Add(payPlanChargeAdd);
 			}
+			if(PayPlans.GetOne(_payPlan.PayPlanNum)==null) {
+				//The payment plan no longer exists in the database. 
+				MsgBox.Show(this,"This payment plan has been deleted by another user.");
+				return;
+			}
 			if(_listAdjustments.Count>0) {
 				for(int i=0;i<_listAdjustments.Count;i++) {
 					Adjustments.Insert(_listAdjustments[i]);
 					TsiTransLogs.CheckAndInsertLogsIfAdjTypeExcluded(_listAdjustments[i]);
 					SecurityLogs.MakeLogEntry(EnumPermType.AdjustmentCreate,_patient.PatNum,Lan.g(this,"Adjustment created from payment plan for ")+RecordReferenceText.Of(RecordKind.Patient,_patient.PatNum)+", "+_listAdjustments[i].AdjAmt.ToStringNetFx("c"));
 				}
+				_listAdjustmentsInserted.AddRange(_listAdjustments);
+				_listAdjustments.Clear();//In case we save multiple times.
 			}
 			Signalods.SetInvalid(InvalidType.BillingList);
-			if(PayPlans.GetOne(_payPlan.PayPlanNum)==null) {
-				//The payment plan no longer exists in the database. 
-				MsgBox.Show(this,"This payment plan has been deleted by another user.");
-				return;
-			}
 			PayPlans.Update(_payPlan);//always saved to db before opening this form
 			double downPaymentCharges=PayPlanAudits.SumDownPaymentCharges(_listPayPlanCharges);
 			PayPlanL.MakeSecLogEntries(_payPlan,_payPlanOld,signatureBoxWrapper.GetSigChanged(),
@@ -1331,6 +1335,14 @@ namespace OpenPmsDental{
 				MessageBox.Show(ex.Message);
 				e.Cancel=true;
 				return;
+			}
+			for(int i=0;i<_listAdjustmentsInserted.Count;i++) {//printed, so saved, and now cancelled with its plan
+				SecurityLogs.MakeLogEntry(EnumPermType.AdjustmentEdit,_listAdjustmentsInserted[i].PatNum,"Delete for "+RecordReferenceText.Of(RecordKind.Patient,_listAdjustmentsInserted[i].PatNum)
+					+", "+_listAdjustmentsInserted[i].AdjAmt.ToStringNetFx("c")+", new payment plan canceled");
+				Adjustments.Delete(_listAdjustmentsInserted[i]);
+			}
+			if(_listAdjustmentsInserted.Count>0) {
+				Signalods.SetInvalid(InvalidType.BillingList);
 			}
 		}
 

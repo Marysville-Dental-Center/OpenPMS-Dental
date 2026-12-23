@@ -480,10 +480,10 @@ namespace OpenPmsDentalBusiness{
 			adjustmentLateCharge.AdjType=PrefC.GetLong(PrefName.LateChargeAdjustmentType);
 			adjustmentLateCharge.ProvNum=provNum;
 			adjustmentLateCharge.AdjNote=Lans.g("Adjustment","Late charge for statement sent on")+$" {dateStatementSent.ToShortDateString()}.";
-			TsiTransLogs.CheckAndInsertLogsIfAdjTypeExcluded(adjustmentLateCharge);
+			long adjNum=Insert(adjustmentLateCharge);
+			TsiTransLogs.CheckAndInsertLogsIfAdjTypeExcluded(adjustmentLateCharge);//after the insert: the line names the adjustment
 			SecurityLogs.MakeLogEntry(EnumPermType.AdjustmentCreate,patNum,
 				$"Adjustment for late charge for statement sent on {dateStatementSent.ToShortDateString()}, Amount: {adjustmentLateCharge.AdjAmt.ToStringNetFx("c")}");
-			long adjNum=Insert(adjustmentLateCharge);
 			StatementProds.UpdateLateChargeAdjNumForMany(adjNum,listProcNums,listAdjNums,listPayPlanChargeNums,dateMaxUpdateStmtProd);
 			return adjNum;
 		}

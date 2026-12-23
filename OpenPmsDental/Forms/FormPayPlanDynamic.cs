@@ -1250,7 +1250,8 @@ namespace OpenPmsDental {
 				section.Height=yPos+30;
 				List<PayPlanCharge> listExpectedPayPlanChargesAwaitingCompletion=new List<PayPlanCharge>();
 				if(terms.DynamicPayPlanTPOption==DynamicPayPlanTPOptions.AwaitComplete) {
-					List<PayPlanCharge> listPayPlanChargesExpectedDownPayment=PayPlanEdit.GetDownPaymentCharges(_dynamicPaymentPlanData.PayPlan,terms,_dynamicPaymentPlanData.ListPayPlanLinks);
+					List<PayPlanCharge> listPayPlanChargesExpectedDownPayment=PayPlanEdit.GetDownPaymentChargesExpected(_dynamicPaymentPlanData.PayPlan,terms,
+						_dynamicPaymentPlanData.ListPayPlanLinks,_dynamicPaymentPlanData.Family);//a print stores nothing
 					listExpectedPayPlanChargesAwaitingCompletion=PayPlanEdit.GetListExpectedChargesAwaitingCompletion(_dynamicPaymentPlanData.ListPayPlanChargesDb,terms,_dynamicPaymentPlanData.Family,_dynamicPaymentPlanData.ListPayPlanLinks,
 						_dynamicPaymentPlanData.PayPlan,isNextPeriodOnly:false,listPaySplits:_dynamicPaymentPlanData.ListPaySplits,
 						listExpectedChargesDownPayment:listPayPlanChargesExpectedDownPayment);

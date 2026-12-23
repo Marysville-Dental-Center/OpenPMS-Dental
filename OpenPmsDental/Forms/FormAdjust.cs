@@ -325,7 +325,7 @@ namespace OpenPmsDental {
 			if(Security.IsGlobalDateLock(EnumPermType.AdjustmentEdit,textAdjDate.Value)) {
 				return;
 			}
-			if(GetAmountEntered()!=0 || !Security.IsAuthorized(EnumPermType.AdjustmentEditZero)) {//if it's a $0 adjustment and they have that permission we don't care about AdjustmentCreate
+			if(GetAmountEntered()!=0 || !Security.IsAuthorized(EnumPermType.AdjustmentEditZero,true)) {//no message: who may create adjustments may create one of $0. If it's a $0 adjustment and they have that permission we don't care about AdjustmentCreate
 				if(IsNew && !Security.IsAuthorized(EnumPermType.AdjustmentCreate,textAdjDate.Value,false)) {
 					return;
 				}
