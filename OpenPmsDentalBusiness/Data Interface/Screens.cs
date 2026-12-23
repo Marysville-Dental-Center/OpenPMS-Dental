@@ -164,7 +164,8 @@ namespace OpenPmsDentalBusiness{
 		///Processing will create treatment planned or completed procedures for the patient.
 		///Supply the sheet and then a bitwise enum of screen chart types to digest.
 		///listSheetFieldsProcOrig, nulls are allowed, the first represents the fluoride field, second is assessment field, all others are other procs.
-		///Returns the procedures the OpenPMS API refused and why, for the user; "" for none, and always while the program saves them itself.</summary>
+		///A procedure is made complete only by a user who may complete it in the Chart (ProcComplCreate, with its date limit).
+		///Returns the procedures that were refused and why, for the user; "" for none.</summary>
 		public static string ProcessScreenChart(Sheet sheet,ScreenChartType screenChartTypes,long provNum,long sheetNum,List<SheetField> listSheetFieldsChartOrig
 			,List<SheetField> listSheetFieldsProcOrig) 
 		{
@@ -173,6 +174,7 @@ namespace OpenPmsDentalBusiness{
 				return "";//An invalid screening sheet was passed in.
 			}
 			List<ScreeningProcedure> listScreeningProcedures=ProceduresArea.IsOn() ? new List<ScreeningProcedure>() : null;//MA-ROUTE-PROC: entered together at the end
+			List<(string name,string reason)> listRefused=new List<(string,string)>();//by the program; the API refuses for itself
 			List<string> listToothVals=new List<string>();
 			List<string> listToothValsOld=new List<string>();
 			//Process treatment planned sealants.
@@ -191,7 +193,7 @@ namespace OpenPmsDentalBusiness{
 						listToothValsOld.RemoveAt(0);//Remove the toothchart type value
 					}
 					ScreenChartType screenChartType=ScreenChartType.TP;
-					ProcessScreenChartHelper(sheet.PatNum,listToothVals,screenChartType,provNum,sheetNum,listToothValsOld,listScreeningProcedures);
+					ProcessScreenChartHelper(sheet.PatNum,listToothVals,screenChartType,provNum,sheetNum,listToothValsOld,listScreeningProcedures,listRefused);
 					break;
 				}
 			}
@@ -212,7 +214,7 @@ namespace OpenPmsDentalBusiness{
 						listToothValsOld.RemoveAt(0);//Remove the toothchart type value
 					}
 					ScreenChartType screenChartType=ScreenChartType.C;
-					ProcessScreenChartHelper(sheet.PatNum,listToothVals,screenChartType,provNum,sheetNum,listToothValsOld,listScreeningProcedures);
+					ProcessScreenChartHelper(sheet.PatNum,listToothVals,screenChartType,provNum,sheetNum,listToothValsOld,listScreeningProcedures,listRefused);
 					break;
 				}
 			}
@@ -249,22 +251,40 @@ namespace OpenPmsDentalBusiness{
 					listScreeningProcedures.Add(new ScreeningProcedure(strProcCode,ProcStat.C));
 					continue;
 				}
+				if(!CanComplete(new ScreeningProcedure(strProcCode,ProcStat.C),0,listRefused)) {
+					continue;
+				}
 				Procedure proc=Procedures.CreateProcForPatNum(sheet.PatNum,ProcedureCodes.GetCodeNum(strProcCode),"","",ProcStat.C,provNum);
 				if(proc!=null) {
 					SecurityLogs.MakeLogEntry(EnumPermType.ProcComplCreate,sheet.PatNum,strProcCode+" "+Lans.g("Screens","set complete during screening."));
 				}
 			}
 			if(listScreeningProcedures==null) {
-				return "";
+				return ScreeningApi.GetTextRefused(listRefused);
 			}
 			return ScreeningApi.Enter(sheet.PatNum,provNum,Clinics.ClinicNum,listScreeningProcedures,
 				x => Procedures.GetProcForPatByToothSurfStat(sheet.PatNum,PIn.Int(x.ToothNum),x.Surf,ProcStat.TP),x => ProcedureCodes.GetCodeNum(x));
 		}
 
+		///<summary>Whether the signed-in user may complete this procedure in the Chart today; if not, it is added to listRefused with the reason. procFee: as the Chart
+		///asks, 0 for a new one.</summary>
+		private static bool CanComplete(ScreeningProcedure screeningProcedure,double procFee,List<(string name,string reason)> listRefused) {
+			long codeNum=ProcedureCodes.GetCodeNum(screeningProcedure.ProcCode);
+			if(codeNum<1) {
+				return true;//not a code of the practice: nothing is made of it
+			}
+			string reason="";
+			if(Security.IsAuthorized(EnumPermType.ProcComplCreate,DateTime.Today,codeNum,procFee,x => reason=x)) {
+				return true;
+			}
+			listRefused.Add((screeningProcedure.GetName(),reason));
+			return false;
+		}
+
 		///<summary>Helper method so that we do not have to duplicate code.  The length of toothValues must match the length of chartOrigVals.
 		///listScreeningProcedures: when not null the sealants go into it and nothing is saved.</summary>
 		private static void ProcessScreenChartHelper(long patNum,List<string> listToothValues,ScreenChartType screenChartType,long provNum,long sheetNum
-			,List<string> listChartOrigVals,List<ScreeningProcedure> listScreeningProcedures) 
+			,List<string> listChartOrigVals,List<ScreeningProcedure> listScreeningProcedures,List<(string name,string reason)> listRefused) 
 		{
 			Meth.NoCheckMiddleTierRole();
 			for(int i=0;i<listToothValues.Count;i++) {//toothValues is in the order from low to high tooth number in the chart
@@ -393,6 +413,9 @@ namespace OpenPmsDentalBusiness{
 				}
 				else if(screenChartType==ScreenChartType.C) {
 					Procedure procedure=Procedures.GetProcForPatByToothSurfStat(patNum,toothNum,surf,ProcStat.TP);
+					if(!CanComplete(new ScreeningProcedure("D1351",ProcStat.C,tooth,surf),procedure?.ProcFee??0,listRefused)) {
+						continue;
+					}
 					if(procedure==null) {//A TP procedure does not already exist.
 						procedure=Procedures.CreateProcForPatNum(patNum,ProcedureCodes.GetCodeNum("D1351"),surf,tooth,ProcStat.C,provNum);
 					}

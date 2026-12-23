@@ -389,6 +389,77 @@ namespace BPROCTests {
 			Assert.AreEqual("Z7360 set complete during screening.",securityLog.LogText);
 		}
 
+		///<summary>A screening of one patient with two procedures ticked, one sealant that is planned already on tooth 4, one new on tooth 5, and one planned on tooth 3
+		///(surface D). Returns what the user is told.</summary>
+		private static string ScreenWithEverything(Patient patient) {
+			string valueOld="0;"+string.Join(";",Enumerable.Repeat("None,None,None",16));
+			string valueNew="0;"+string.Join(";",Enumerable.Range(0,16).Select(x => x==2 || x==3 ? "None,None,S" : "None,None,None"));
+			string valueNewPlanned="0;"+string.Join(";",Enumerable.Range(0,16).Select(x => x==1 ? "S,None,None" : "None,None,None"));
+			SheetField Chart(string fieldName,string fieldValue) => new SheetField { FieldType=SheetFieldType.ScreenChart,FieldName=fieldName,FieldValue=fieldValue };
+			SheetField Box(string fieldName,string fieldValue) => new SheetField { FieldType=SheetFieldType.CheckBox,FieldName=fieldName,FieldValue=fieldValue };
+			return Screens.ProcessScreenChart(NewScreening(patient,Chart("ChartSealantTreatment",valueNewPlanned),Chart("ChartSealantComplete",valueNew),Box("AssessmentProc","X"),
+				Box("Proc:Z7361","X")),ScreenChartType.TP|ScreenChartType.C,patient.PriProv,0,
+				new List<SheetField> { Chart("ChartSealantTreatment",valueOld),Chart("ChartSealantComplete",valueOld) },
+				new List<SheetField> { Box("AssessmentProc",""),Box("Proc:Z7361","") });
+		}
+
+		private static List<string> GetProcs(Patient patient) {
+			return Procedures.Refresh(patient.PatNum).Select(x => ProcedureCodes.GetStringProcCode(x.CodeNum)+" "+x.ToothNum+" "+x.ProcStatus).OrderBy(x => x,StringComparer.Ordinal).ToList();
+		}
+
+		private static Patient NewScreeningPatient(string suffix) {
+			ProcedureCodeT.CreateProcCode("Z7361");
+			ProcedureCodeT.CreateProcCode("D0191");
+			ProcedureCodeT.CreateProcCode("D1351");
+			Patient patient=NewPatient(suffix);
+			ProcedureT.CreateProcedure(patient,"D1351",ProcStat.TP,"4",40,surf:"O");
+			return patient;
+		}
+
+		///<summary>ANS-ACCESS (owner, 2026-12-23): completing work from a screening needs the permission completing it in the Chart needs.</summary>
+		[TestMethod]
+		public void Screening_WithoutTheChartsPermission_CompletesNothing_AndSaysWhat() {
+			Patient patient=NewScreeningPatient("NoPerm");
+			Patient patientLimited=NewScreeningPatient("Limited");
+			Userod userod=Security.CurUser;
+			try {
+				long userGroupNum=UserGroupT.CreateUserGroup("Synthetic screening");
+				Security.CurUser=UserodT.CreateUser("",userGroupNumbers:new List<long> { userGroupNum });
+				string text=ScreenWithEverything(patient);
+				CollectionAssert.AreEqual(new[] { "D1351 3 TP","D1351 4 TP" },GetProcs(patient),"The planned sealants as always.");
+				StringAssert.Contains(text,"The screening is saved, but these procedures were not entered in the chart.");
+				StringAssert.Contains(text,"D1351 #4 O, D1351 #5 O, D0191, Z7361");
+				StringAssert.Contains(text,"Not authorized");
+				Assert.IsFalse(GetLogs(patient.PatNum).Any(x => x.PermType==EnumPermType.ProcComplCreate));
+				//A date limit that today is past.
+				GroupPermissions.Insert(new GroupPermission { UserGroupNum=userGroupNum,PermType=EnumPermType.ProcComplCreate,NewerDate=DateTime.Today.AddDays(1) });
+				GroupPermissions.RefreshCache();
+				text=ScreenWithEverything(patientLimited);
+				CollectionAssert.AreEqual(new[] { "D1351 3 TP","D1351 4 TP" },GetProcs(patientLimited));
+				StringAssert.Contains(text,"Date limitation");
+			}
+			finally {
+				Security.CurUser=userod;
+			}
+		}
+
+		[TestMethod]
+		public void Screening_WithTheChartsPermission_CompletesEverything() {
+			Patient patient=NewScreeningPatient("Perm");
+			Userod userod=Security.CurUser;
+			try {
+				long userGroupNum=UserGroupT.CreateUserGroup("Synthetic screening");
+				GroupPermissions.Insert(new GroupPermission { UserGroupNum=userGroupNum,PermType=EnumPermType.ProcComplCreate });
+				GroupPermissions.RefreshCache();
+				Security.CurUser=UserodT.CreateUser("",userGroupNumbers:new List<long> { userGroupNum });
+				Assert.AreEqual("",ScreenWithEverything(patient));
+				CollectionAssert.AreEqual(new[] { "D0191  C","D1351 3 TP","D1351 4 C","D1351 5 C","Z7361  C" },GetProcs(patient));
+			}
+			finally {
+				Security.CurUser=userod;
+			}
+		}
+
 		///<summary>Procedures 15: a planned sealant completed by a screening gets the code's default note in the visit's group note.</summary>
 		[TestMethod]
 		public void Screening_PlannedSealantCompleted_GetsTheDefaultNote() {

@@ -61,6 +61,12 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 					}
 				}
 			}
+			return GetTextRefused(listRefused);
+		}
+
+		///<summary>What the user is told of the procedures that are not in the chart, by reason; "" for none. The same words for the API's refusals and the program's
+		///own (Screens.ProcessScreenChart).</summary>
+		public static string GetTextRefused(List<(string name,string reason)> listRefused) {
 			if(listRefused.Count==0) {
 				return "";
 			}

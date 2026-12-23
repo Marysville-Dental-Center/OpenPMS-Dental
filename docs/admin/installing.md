@@ -59,6 +59,27 @@ Steps:
 
 Silent installs, the setup's switches and the uninstall are described in the release notes.
 
+## Users and passwords
+
+- **A new user** gets a start password unless one is typed: the program makes it, shows it once, and the user must change it at the first log on.
+- **A blank password** signs in only the first administrator of a database in which nobody has a password yet, so that a new database can be opened. Give every user a password; Tools, Database
+  Maintenance names those without one.
+- **An administrator needs a password before anyone else gets one.** Before an update, check that at least one user with Security Admin has one:
+
+  ```sql
+  SELECT DISTINCT userod.UserName FROM userod INNER JOIN usergroupattach ON usergroupattach.UserNum=userod.UserNum
+  INNER JOIN grouppermission ON grouppermission.UserGroupNum=usergroupattach.UserGroupNum AND grouppermission.PermType=24
+  WHERE userod.IsHidden=0 AND COALESCE(userod.Password,'') NOT IN ('','None$$');
+  ```
+
+- **No administrator can log on?** Whoever administers the database server can give one a password, with the database client on the server. Write a password in place of the text, and the
+  administrator's user name if it is not `Admin`. It must be changed at the first log on:
+
+  ```sql
+  UPDATE userod SET Password=TO_BASE64(UNHEX(MD5(CONVERT('write a password here' USING utf16le)))),IsPasswordResetRequired=1,
+  FailedAttempts=0,DateTFail='0001-01-01 00:00:00' WHERE UserName='Admin';
+  ```
+
 ## Updates
 
 A new build reaches the office through the release channel described in [docs/develop/release-process.md](../develop/release-process.md): install it on the update server with its setup (as an administrator) and start it (as any Windows user); it publishes the release into the database, and every other workstation updates to it, without asking, at its next start or when it becomes active again after the idle time, through the updater service when the release is signed with the office's release key and the computer's updater trusts that key (no

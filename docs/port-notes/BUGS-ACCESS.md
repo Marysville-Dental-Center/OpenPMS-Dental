@@ -8,8 +8,8 @@ Fixes of the owner's rule of 2026-12-22, "fix all bugs as you find them", in the
 |---|---|---|---|
 | Domain sign-in at program start | signs in the Windows user who runs the program, when their domain is the one at the domain login path; else the log-on window. The user the Central Manager passes on is signed in when it is that same Windows user | `DomainLogin.GetStartupDomainUser`, `FormOpenDental` | `AccessLogOnTests.Startup_...` (5) |
 | Domain sign-in of the Central Manager | follows the same rule, and is off when domain login is off | `Userods.GetDomainUsers` | the rule: the same five; the call needs a domain |
-| Badge | signs in one user who is shown and not locked; a number that more than one shown user answers to signs in nobody and says why. `0` is no badge | `UserLogOn.CheckBadge`, `Userods.GetUsersByBadgeId`, `FormLogOn` | `AccessLogOnTests.Badge_...` (7) |
-| Password | blank is right only for a user without a stored password; a stored one the program cannot read is never blank | `Authentication.CheckPassword` | `AccessLogOnTests.Password_...` (5) |
+| Badge | signs in one user who is shown and not locked, and has the whole number ([ANS-ACCESS](ANS-ACCESS.md)); a number that more than one shown user has signs in nobody and says why. `0` is no badge | `UserLogOn.CheckBadge`, `Userods.GetUsersByBadgeId`, `FormLogOn` | `AccessLogOnTests.Badge_...` (7) |
+| Password | a stored one the program cannot read is never blank; who can log on with a blank one: [ANS-ACCESS](ANS-ACCESS.md) | `Authentication.CheckPassword` | `AccessLogOnTests.Password_...` (5) |
 | Password an administrator asks to change | the new password and "done" are stored in one save. A save that fails keeps the old password and asks again next time. Cancel changes nothing, signs nobody in and closes the program | `UserLogOn.ResetPasswordIfRequired`, `FormOpenDental` | `AccessLogOnTests.PasswordReset_...` (4) |
 | Last sign-in, new password, badge, inbox, unlock | each writes its own columns only | `Userods` | `AccessLogOnTests` (4), `AccessUserTests` |
 | Clinic at log-on | a user restricted to clinics starts in one of theirs: the last used, else their default clinic, else the first | `Clinics.LoadClinicNumForUser` | `AccessProviderClinicTests.Clinics_AtLogOn_...` |
@@ -65,7 +65,7 @@ Tests: `AccessProviderClinicTests` (`Clinics_...`, `RecordNames_...`, `DatabaseM
 
 ## Left
 
-- What is a practice's choice about badges and passwords is asked of the owner.
+- What the owner decided about start passwords, blank passwords, badges and old Audit Trail entries is built in [ANS-ACCESS](ANS-ACCESS.md).
 - The rest of the area is saved by the OpenPMS API's operations, which take these rules over ([the plan](../specs/api-migration.md)).
 
 ## Tests
