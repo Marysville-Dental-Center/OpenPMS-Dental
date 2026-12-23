@@ -682,5 +682,203 @@ namespace BPROCTests {
 			StringAssert.Contains(logText,",10,0)");
 		}
 		#endregion Imports and prescriptions (bugs 23, 24, 25)
+
+		#region Wrong and missing records (bugs 43, 44, 46, 47, 48, 56, 58)
+		///<summary>Bug 43: it became the first medication that has no code either.</summary>
+		[TestMethod]
+		public void Reconcile_AMedicationWithoutACode_IsFoundByItsName_ElseAdded() {
+			Patient patient=Patients.GetPat(NewPatient());
+			MedicationT.CreateMedication(Unique("AAA another without a code"));
+			Medication medicationSame=MedicationT.CreateMedication(Unique("Listed"));
+			string nameNew=Unique("Not listed");
+			WindowRig.Run(() => {
+				using FormReconcileMedication formReconcileMedication=new FormReconcileMedication(patient) { ListMedicationPatsNew=new List<MedicationPat> {
+					new MedicationPat { PatNum=patient.PatNum,MedDescript=medicationSame.MedName.ToUpper(),PatNote="",IsNew=true },
+					new MedicationPat { PatNum=patient.PatNum,MedDescript=nameNew,PatNote="",IsNew=true } } };
+				Load(formReconcileMedication,"FormReconcileMedication_Load");
+				WindowRig.Call(formReconcileMedication,"butSave_Click");
+				Assert.AreEqual(DialogResult.OK,formReconcileMedication.DialogResult);
+			});
+			Medications.RefreshCache();
+			CollectionAssert.AreEquivalent(new[] { medicationSame.MedName,nameNew },
+				MedicationPats.Refresh(patient.PatNum,true).Select(x => Medications.GetMedication(x.MedicationNum).MedName).ToList());
+		}
+
+		///<summary>Bug 58: without a code it was taken for any other one without a code, and left out of the list the window proposes.</summary>
+		[TestMethod]
+		public void Reconcile_WhatComesWithoutACode_IsProposed_UnlessThePatientHasItByName() {
+			Patient patient=Patients.GetPat(NewPatient());
+			NewMedicationPat(patient.PatNum,null,"Own medication");
+			AllergyT.CreateAllergy(patient.PatNum,AllergyDefT.CreateAllergyDef("Own allergy").AllergyDefNum,"");
+			DiseaseDef diseaseDef=new DiseaseDef { DiseaseName="Own problem",ICD9Code="",Icd10Code="",SnomedCode="" };
+			DiseaseDefs.Insert(diseaseDef);
+			DiseaseDefs.RefreshCache();
+			Diseases.Insert(new Disease { PatNum=patient.PatNum,DiseaseDefNum=diseaseDef.DiseaseDefNum,PatNote="",ProbStatus=ProblemStatus.Active });
+			WindowRig.Run(() => {
+				using FormReconcileMedication formReconcileMedication=new FormReconcileMedication(patient) { ListMedicationPatsNew=new[] { "OWN MEDICATION","New medication" }
+					.Select(x => new MedicationPat { PatNum=patient.PatNum,MedDescript=x,PatNote="",IsNew=true }).ToList() };
+				Load(formReconcileMedication,"FormReconcileMedication_Load");
+				List<MedicationPat> listMedicationPats=WindowRig.Get<List<MedicationPat>>(formReconcileMedication,"_listMedicationPatsReconcile");
+				CollectionAssert.AreEqual(new[] { "Own medication","New medication" },listMedicationPats.Select(x => x.MedDescript).ToList());
+				WindowRig.Get<GridOD>(formReconcileMedication,"gridMedReconcile").SetSelected(0,true);
+				WindowRig.Call(formReconcileMedication,"butRemoveRec_Click");
+				Assert.AreEqual(1,listMedicationPats.Count);
+				WindowRig.Get<GridOD>(formReconcileMedication,"gridMedExisting").SetSelected(0,true);
+				WindowRig.Call(formReconcileMedication,"butAddExist_Click");
+				Assert.AreEqual(2,listMedicationPats.Count,"One that is not in the medication list is put back.");
+				using FormReconcileAllergy formReconcileAllergy=new FormReconcileAllergy(patient) { ListAllergiesNew=new List<Allergy> { new Allergy { IsNew=true },new Allergy { IsNew=true } },
+					ListAllergyDefsNew=new List<AllergyDef> { new AllergyDef { Description="OWN ALLERGY" },new AllergyDef { Description="New allergy" } } };
+				Load(formReconcileAllergy,"FormReconcileAllergy_Load");
+				List<Allergy> listAllergies=WindowRig.Get<List<Allergy>>(formReconcileAllergy,"_listAllergiesReconcile");
+				Assert.IsFalse(listAllergies.Contains(formReconcileAllergy.ListAllergiesNew[0]));
+				Assert.IsTrue(listAllergies.Contains(formReconcileAllergy.ListAllergiesNew[1]));
+				WindowRig.Get<GridOD>(formReconcileAllergy,"gridAllergyReconcile").SetSelected(0,true);
+				WindowRig.Call(formReconcileAllergy,"butRemoveRec_Click");
+				Assert.AreEqual(1,listAllergies.Count);
+				WindowRig.Get<GridOD>(formReconcileAllergy,"gridAllergyExisting").SetSelected(0,true);
+				WindowRig.Call(formReconcileAllergy,"butAddExist_Click");
+				Assert.AreEqual(2,listAllergies.Count,"One without a medication is put back.");
+				using FormReconcileProblem formReconcileProblem=new FormReconcileProblem(patient) { ListDiseasesNew=new List<Disease> { new Disease { IsNew=true },new Disease { IsNew=true } },
+					ListDiseaseDefsNew=new List<DiseaseDef> { new DiseaseDef { DiseaseName="OWN PROBLEM",SnomedCode="" },new DiseaseDef { DiseaseName="New problem",SnomedCode="" } } };
+				Load(formReconcileProblem,"FormReconcileProblem_Load");
+				List<Disease> listDiseases=WindowRig.Get<List<Disease>>(formReconcileProblem,"_listDiseasesReconcile");
+				Assert.IsFalse(listDiseases.Contains(formReconcileProblem.ListDiseasesNew[0]));
+				Assert.IsTrue(listDiseases.Contains(formReconcileProblem.ListDiseasesNew[1]));
+			});
+		}
+
+		private static void Import(EForm eForm) {
+			WindowRig.Run(() => {
+				using FormSheetImport formSheetImport=new FormSheetImport { EFormCur=eForm };
+				Load(formSheetImport,"FormSheetImport_Load");
+				WindowRig.Call(formSheetImport,"butImport_Click");
+				Assert.AreEqual(DialogResult.OK,formSheetImport.DialogResult);
+			});
+		}
+
+		///<summary>Bug 44: typed in another case, or twice, it was added beside the one the patient has.</summary>
+		[TestMethod]
+		public void EFormImport_WhatThePatientHas_IsNotAddedAgain() {
+			long patNum=NewPatient();
+			AllergyDef allergyDef=AllergyDefT.CreateAllergyDef(Unique("Latex"));
+			Allergy allergy=AllergyT.CreateAllergy(patNum,allergyDef.AllergyDefNum,"Rash");
+			DiseaseDef diseaseDef=new DiseaseDef { DiseaseName=Unique("Asthma"),ICD9Code="",Icd10Code="",SnomedCode="" };
+			DiseaseDefs.Insert(diseaseDef);
+			DiseaseDefs.Insert(new DiseaseDef { DiseaseName="Other",ICD9Code="",Icd10Code="",SnomedCode="" });//here, because no main window refreshes the list when the import adds it
+			DiseaseDefs.RefreshCache();
+			Disease disease=new Disease { PatNum=patNum,DiseaseDefNum=diseaseDef.DiseaseDefNum,PatNote="Since childhood",ProbStatus=ProblemStatus.Active };
+			Diseases.Insert(disease);
+			string allergyTyped=Unique("Pollen");
+			string problemTyped=Unique("Migraine");
+			Import(new EForm { PatNum=patNum,ListEFormFields=new List<EFormField> {
+				new EFormField { FieldType=EnumEFormFieldType.TextField,DbLink="allergiesOther",ValueString=allergyDef.Description.ToUpper()+", "+allergyTyped+", "+allergyTyped,ValueLabel="" },
+				new EFormField { FieldType=EnumEFormFieldType.TextField,DbLink="problemsOther",ValueString=diseaseDef.DiseaseName.ToUpper()+", "+problemTyped+", "+problemTyped,
+					ValueLabel="" } } });
+			List<Allergy> listAllergies=Allergies.GetAll(patNum,true);
+			Assert.AreEqual(2,listAllergies.Count);
+			Assert.IsTrue(listAllergies.Exists(x => x.AllergyNum==allergy.AllergyNum && x.StatusIsActive && x.Reaction=="Rash"));
+			Assert.IsTrue(listAllergies.Exists(x => x.Reaction==allergyTyped));
+			List<Disease> listDiseases=Diseases.Refresh(patNum);
+			Assert.AreEqual(2,listDiseases.Count);
+			Assert.IsTrue(listDiseases.Exists(x => x.DiseaseNum==disease.DiseaseNum && x.ProbStatus==ProblemStatus.Active && x.PatNote=="Since childhood"));
+			Assert.IsTrue(listDiseases.Exists(x => x.PatNote==problemTyped));
+		}
+
+		///<summary>Bug 44: in another case it was stopped and added as a new one.</summary>
+		[TestMethod]
+		public void EFormImport_AMedicationThePatientTakes_StaysAsItIs() {
+			long patNum=NewPatient();
+			Medication medication=MedicationT.CreateMedication(Unique("Taken"));
+			Medications.RefreshCache();
+			MedicationPat medicationPat=NewMedicationPat(patNum,medication);
+			string name=medication.MedName;
+			string nameTyped=Unique("Typed twice");
+			Import(new EForm { PatNum=patNum,ListEFormFields=new List<EFormField> { new EFormField { FieldType=EnumEFormFieldType.MedicationList,DbLink="",
+				ValueLabel=Newtonsoft.Json.JsonConvert.SerializeObject(new EFormMedListLayout { ImportCol1=true }),
+				ValueString=Newtonsoft.Json.JsonConvert.SerializeObject(new[] { name.ToUpper(),nameTyped,nameTyped }.Select(x => new EFormMed { MedName=x }).ToList()) } } });
+			List<MedicationPat> listMedicationPats=MedicationPats.Refresh(patNum,true);
+			Assert.AreEqual(2,listMedicationPats.Count);
+			Assert.IsTrue(MedicationPats.IsMedActive(listMedicationPats.Single(x => x.MedicationPatNum==medicationPat.MedicationPatNum)));
+			Assert.AreEqual(nameTyped,listMedicationPats.Single(x => x.MedicationPatNum!=medicationPat.MedicationPatNum).MedDescript);
+		}
+
+		///<summary>Bug 46: Print Patient Instructions saves the prescription; after Cancel its medication was missing. What is changed after it goes into the same medication.</summary>
+		[TestMethod]
+		public void Prescription_OfATemplate_SavedByPrinting_HasItsMedication_AndOneOnly() {
+			long provNum=NewProvider("ClinRx");
+			Patient patient=Patients.GetPat(NewPatient());
+			RxPat rxPat=new RxPat { PatNum=patient.PatNum,RxDate=DateTime.Today,Drug="Drug B",Sig="1 daily",Disp="10",Refills="0",Notes="",ProvNum=provNum };
+			string CountOrdered() {
+				return Scalar("SELECT COUNT(*) FROM ehrmeasureevent WHERE EventType="+(int)EhrMeasureEventType.CPOE_MedOrdered+" AND PatNum="+patient.PatNum);
+			}
+			WindowRig.Run(() => {
+				using FormRxEdit formRxEdit=new FormRxEdit(patient,rxPat) { IsNew=true,RxDefNum=1 };
+				Load(formRxEdit,"FormRxEdit_Load");
+				WindowRig.Call(formRxEdit,"SaveRx");
+				Assert.AreNotEqual(0,rxPat.RxNum);
+				Assert.AreEqual("1 daily",MedicationPats.Refresh(patient.PatNum,true).Single().PatNote);
+				Assert.AreEqual("1",CountOrdered());
+				WindowRig.Get<Control>(formRxEdit,"textSig").Text="2 daily";
+				WindowRig.Call(formRxEdit,"SaveRx");
+			});
+			MedicationPat medicationPat=MedicationPats.Refresh(patient.PatNum,true).Single();
+			Assert.AreEqual("2 daily",medicationPat.PatNote);
+			Assert.AreEqual(RxPats.GetRx(rxPat.RxNum).ErxGuid,medicationPat.ErxGuid);
+			Assert.AreEqual("1",CountOrdered());
+		}
+
+		///<summary>Bug 47: its medication entry was deleted, then made again.</summary>
+		[TestMethod]
+		public void DoseSpot_APrescriptionDeletedThere_LeavesTheMedicationListToo() {
+			Patient patient=Patients.GetPat(NewPatient());
+			patient.PriProv=NewProvider("ClinDs");
+			UserOdPrefs.Insert(new UserOdPref { UserNum=1,Fkey=Programs.GetCur(ProgramName.eRx).ProgramNum,FkeyType=UserOdFkeyType.Program,ValueString="7001" });
+			UserOdPrefs.RefreshCache();
+			RxPats.Insert(new RxPat { PatNum=patient.PatNum,RxDate=_dateYesterday,Drug="Example",Sig="",Disp="",Refills="",Notes="",ProvNum=patient.PriProv,ErxGuid="9001" });
+			MedicationPats.Insert(new MedicationPat { PatNum=patient.PatNum,MedDescript="Example",PatNote="",RxCui=723,ErxGuid="9001" });
+			List<RxPat> listRxPatsNew=new List<RxPat>();
+			Assert.IsTrue(DoseSpot.SyncDirect(patient,new List<DoseSpotMedicationWrapper> { new DoseSpotMedicationWrapper(new DoseSpotPrescription { PrescriptionId=9001,PrescriberId=7001,
+				Status=DoseSpotREST.PrescriptionStatus.Deleted,MedicationStatus=DoseSpotREST.MedicationStatus.Inactive,DisplayName="Example",Directions="",Quantity="0",RxCUI="723",
+				WrittenDate=_dateYesterday },null) },x => "",x => listRxPatsNew.AddRange(x)));
+			Assert.AreEqual("0",Scalar("SELECT COUNT(*) FROM rxpat WHERE PatNum="+patient.PatNum));
+			Assert.AreEqual(0,MedicationPats.Refresh(patient.PatNum,true).Count);
+			Assert.AreEqual(0,listRxPatsNew.Count);
+		}
+
+		///<summary>Bug 48: without a number the first provider who has no NPI was named as the prescriber.</summary>
+		[TestMethod]
+		public void NewCrop_APrescriptionWithoutAPrescriber_IsNobodysRealPrescription() {
+			long patNum=NewPatient();
+			long provNumWithoutNpi=NewProvider("ClinNoNpi");
+			Assert.AreEqual("",Providers.GetProv(provNumWithoutNpi).NationalProvID??"");
+			long provNumWithNpi=NewProvider("ClinNpi");
+			DataCore.NonQ("UPDATE provider SET NationalProvID='1234567893' WHERE ProvNum="+provNumWithNpi);
+			Providers.RefreshCache();
+			long GetProvNum(string strProvNumOrNpi) {
+				RxPat rxPat=new RxPat { PatNum=patNum,RxDate=_dateYesterday };
+				OpenPmsDentalBusiness.NewCrop.SetProvNum(rxPat,null,strProvNumOrNpi);
+				return rxPat.ProvNum;
+			}
+			Assert.AreEqual("ERX UNKNOWN",Providers.GetProv(GetProvNum("")).FName+" "+Providers.GetProv(GetProvNum("")).LName);
+			Assert.AreEqual(provNumWithNpi,GetProvNum("1234567893"));
+			Assert.AreEqual(provNumWithoutNpi,GetProvNum(provNumWithoutNpi.ToString()),"An older prescription has the provider's own number.");
+		}
+
+		///<summary>Bug 56: a wire or an elastic was charted on no tooth.</summary>
+		[TestMethod]
+		public void OrthoRx_WithoutTeeth_ChartsNothing() {
+			foreach(EnumOrthoHardwareType orthoHardwareType in Enum.GetValues(typeof(EnumOrthoHardwareType))) {
+				Assert.AreEqual(0,OrthoHardwares.MakeFromRx(5,new OrthoRx { OrthoHardwareSpecNum=3,ToothRange="" },new OrthoHardwareSpec { OrthoHardwareType=orthoHardwareType },out _).Count,
+					orthoHardwareType.ToString());
+			}
+			List<string> Make(EnumOrthoHardwareType orthoHardwareType,string toothRange) {
+				return OrthoHardwares.MakeFromRx(5,new OrthoRx { OrthoHardwareSpecNum=3,ToothRange=toothRange },new OrthoHardwareSpec { OrthoHardwareType=orthoHardwareType },out _)
+					.Select(x => x.OrthoHardwareType+" "+x.ToothRange).ToList();
+			}
+			CollectionAssert.AreEqual(new[] { "Bracket 7","Bracket 8" },Make(EnumOrthoHardwareType.Bracket,"7,8"));
+			CollectionAssert.AreEqual(new[] { "Wire 2-15" },Make(EnumOrthoHardwareType.Wire,"2-15"));
+			CollectionAssert.AreEqual(new[] { "Elastic 6,27" },Make(EnumOrthoHardwareType.Elastic,"6,27"));
+		}
+		#endregion Wrong and missing records (bugs 43, 44, 46, 47, 48, 56, 58)
 	}
 }

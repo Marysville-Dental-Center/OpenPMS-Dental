@@ -187,7 +187,7 @@ namespace OpenPmsDental {
 					//	isValid=false;
 					//	break;
 					//}
-					if(_listAllergyDefs[j].MedicationNum==ListAllergyDefsNew[i].MedicationNum) {//Check Medications to determine if the Reconcile list already has that MedicationNum
+					if(IsSameAllergy(_listAllergyDefs[j],ListAllergyDefsNew[i])) {//Check Medications to determine if the Reconcile list already has that MedicationNum
 						isValid=false;
 						break;
 					}
@@ -198,6 +198,12 @@ namespace OpenPmsDental {
 			}
 			FillImportGrid();
 			FillReconcileGrid();
+		}
+
+		///<summary>By their medication; one that comes without a medication by its name.</summary>
+		private static bool IsSameAllergy(AllergyDef allergyDef,AllergyDef allergyDefNew) {
+			return allergyDefNew.MedicationNum!=0 ? allergyDef.MedicationNum==allergyDefNew.MedicationNum
+				: string.Equals((allergyDef.Description??"").Trim(),(allergyDefNew.Description??"").Trim(),StringComparison.OrdinalIgnoreCase);
 		}
 
 		private void FillImportGrid() {
@@ -422,7 +428,7 @@ namespace OpenPmsDental {
 							continue;//This should not happen
 						}
 						allergyDefNew=ListAllergyDefsNew[index];//Incoming allergy and allergy def lists are 1 to 1 so we can use the same index.
-						if(allergyDefNew!=null && allergyDefNew.MedicationNum==allergyDef.MedicationNum) {
+						if(allergyDefNew!=null && IsSameAllergy(allergyDef,allergyDefNew)) {
 							isValid=false;
 							skipCount++;
 							break;

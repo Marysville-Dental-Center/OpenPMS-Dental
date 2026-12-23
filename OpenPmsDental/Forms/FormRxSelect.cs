@@ -163,27 +163,12 @@ namespace OpenPmsDental{
 			using FormRxEdit formRxEdit=new FormRxEdit(_patient,rxPat);
 			formRxEdit.IsNew=true;
 			formRxEdit.RxDefNum=rxDef.RxDefNum;
+			formRxEdit.RxCui=rxDef.RxCui;//can be 0
 			formRxEdit.ShowDialog();
 			if(formRxEdit.DialogResult!=DialogResult.OK){
 				return;
 			}
-			if(OpenPmsDentalBusiness.Api.Clinical.ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: the medication and the count were saved with the prescription
-				MedOrderNum=formRxEdit.MedOrderNum;
-				DialogResult=DialogResult.OK;
-				return;
-			}
-			bool isProvOrder=false;
-			if(Security.CurUser.ProvNum!=0) {//The user who is currently logged in is a provider.
-				isProvOrder=true;
-			}
-			MedOrderNum=MedicationPats.InsertOrUpdateMedOrderForRx(rxPat,rxDef.RxCui,isProvOrder);//RxDefCur.RxCui can be 0.
-			EhrMeasureEvent ehrMeasureEvent=new EhrMeasureEvent();
-			ehrMeasureEvent.DateTEvent=DateTime.Now;
-			ehrMeasureEvent.EventType=EhrMeasureEventType.CPOE_MedOrdered;
-			ehrMeasureEvent.PatNum=_patient.PatNum;
-			ehrMeasureEvent.MoreInfo="";
-			ehrMeasureEvent.FKey=MedOrderNum;
-			EhrMeasureEvents.Insert(ehrMeasureEvent);
+			MedOrderNum=formRxEdit.MedOrderNum;//saved there, with the prescription
 			DialogResult=DialogResult.OK;
 		}
 

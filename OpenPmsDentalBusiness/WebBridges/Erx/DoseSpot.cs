@@ -106,11 +106,7 @@ namespace OpenPmsDentalBusiness {
 				return false;//We don't have a PatID from DoseSpot for this patient.  Therefore there is nothing to sync with.
 			}
 			DoseSpotCredentials doseSpotCredentials=DoseSpotCredentials.FromConfig(clinicID,clinicKey,userID);
-			bool hasChangedPrescriptions=false;
 			Patient patient=Patients.GetPat(patNum);
-			List<long> listMedicationPatNumsActive=new List<long>();
-			Dictionary<int,string> dictPharmacyIdToPharmacyName=new Dictionary<int,string>();
-			List<RxPat> listRxPats=new List<RxPat>();
 			//Get rid of any deleted prescriptions.
 			List<DoseSpotPrescription> listDoseSpotPerscriptions=DoseSpotRESTV2.GetPrescriptions(doseSpotCredentials,oIDExternal.IDExternal,isInteractive);
 			List<DoseSpotMedicationWrapper> listDoseSpotMedicationWrappers=listDoseSpotPerscriptions.Select(x => new DoseSpotMedicationWrapper(x,null)).ToList();
@@ -120,6 +116,19 @@ namespace OpenPmsDentalBusiness {
 			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART: the API matches, stores and writes the security log
 				return SyncRouted(patient,listDoseSpotMedicationWrappers,x => DoseSpotRESTV2.GetPharmacyName(doseSpotCredentials,x,isInteractive),GetPrescriber,onRxAdd);
 			}
+			return SyncDirect(patient,listDoseSpotMedicationWrappers,x => DoseSpotRESTV2.GetPharmacyName(doseSpotCredentials,x,isInteractive),onRxAdd);
+		}
+
+		///<summary>Stores what DoseSpot answered in the practice database. Returns true if changes were made to prescriptions.</summary>
+		public static bool SyncDirect(Patient patient,List<DoseSpotMedicationWrapper> listDoseSpotMedicationWrappers,Func<int,string> funcGetPharmacyName,
+			Action<List<RxPat>> onRxAdd=null)
+		{
+			Meth.NoCheckMiddleTierRole();
+			long patNum=patient.PatNum;
+			bool hasChangedPrescriptions=false;
+			List<long> listMedicationPatNumsActive=new List<long>();
+			Dictionary<int,string> dictPharmacyIdToPharmacyName=new Dictionary<int,string>();
+			List<RxPat> listRxPats=new List<RxPat>();
 			foreach(DoseSpotMedicationWrapper doseSpotMedicationWrapper in listDoseSpotMedicationWrappers.Where(x=>x.MedicationStatus!=DoseSpotREST.MedicationStatus.Deleted)) {
 				RxPat rxPatOld=null;
 				if(doseSpotMedicationWrapper.IsSelfReported) {
@@ -183,7 +192,7 @@ namespace OpenPmsDentalBusiness {
 							securityLog.SecurityLogNum=0;//Reset primary key to guarantee insert will work no matter what changes get made to securitylog code.
 							SecurityLogs.MakeLogEntry(securityLog);
 						}
-						break;
+						continue;//Both are gone: what follows would make the medication again.
 					case DoseSpotREST.PrescriptionStatus.Error:
 					case DoseSpotREST.PrescriptionStatus.EpcsError:
 						continue;//Skip these medications since DoseSpot is saying that they are invalid
@@ -202,8 +211,7 @@ namespace OpenPmsDentalBusiness {
 				if(doseSpotMedicationWrapper.PharmacyId.HasValue) {
 					try {
 						if(!dictPharmacyIdToPharmacyName.ContainsKey(doseSpotMedicationWrapper.PharmacyId.Value)) {
-							dictPharmacyIdToPharmacyName.Add(doseSpotMedicationWrapper.PharmacyId.Value,
-								DoseSpotRESTV2.GetPharmacyName(doseSpotCredentials,doseSpotMedicationWrapper.PharmacyId.Value,isInteractive));
+							dictPharmacyIdToPharmacyName.Add(doseSpotMedicationWrapper.PharmacyId.Value,funcGetPharmacyName(doseSpotMedicationWrapper.PharmacyId.Value));
 						}
 						rxPat.ErxPharmacyInfo=dictPharmacyIdToPharmacyName[doseSpotMedicationWrapper.PharmacyId.Value];
 					}

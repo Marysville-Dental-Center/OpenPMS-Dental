@@ -12,9 +12,11 @@ namespace OpenPmsDental{
 	public partial class FormRxEdit : FormODBase {
 		///<summary></summary>
 		public bool IsNew;
-		///<summary>MA-ROUTE-CHART: the template a new prescription is made from, 0 for a blank one.</summary>
+		///<summary>The template a new prescription is made from, 0 for a blank one.</summary>
 		public long RxDefNum;
-		///<summary>MA-ROUTE-CHART: the medication saved with a new prescription through the OpenPMS API, 0 for none.</summary>
+		///<summary>The template's RxNorm code, 0 for none.</summary>
+		public long RxCui;
+		///<summary>The medication saved with a new prescription of a template, 0 for none.</summary>
 		public long MedOrderNum;
 		private Patient _patient;
 		//private User user;
@@ -325,6 +327,9 @@ namespace OpenPmsDental{
 			if(!isPharmClinicSaved && Pharmacies.GetOne(_rxPat.PharmacyNum)!=null && PharmClinics.GetOneForPharmacyAndClinic(_rxPat.PharmacyNum,_rxPat.ClinicNum)==null) {
 				SetupSaveL.TrySave(() => PharmClinics.Insert(new PharmClinic(_rxPat.PharmacyNum,_rxPat.ClinicNum)));//refused, the prescription is saved all the same
 			}
+			if(!ClinicalCalls.IsOn() && RxDefNum!=0 && (IsNew || MedOrderNum!=0)) {
+				SaveMedication();
+			}
 			IsNew=false;//so that we can save it again after printing if needed.
 			//The next save and its log line start from what is saved now.
 			RxPat rxPatSaved=RxPats.GetRx(_rxPat.RxNum);
@@ -333,6 +338,22 @@ namespace OpenPmsDental{
 			}
 			_rxPatOld=_rxPat.Copy();
 			return true;
+		}
+
+		///<summary>A template's prescription goes into the patient's medications with its first save, which printing can be, and is counted once; a later save in this window
+		///brings the medication up to date.</summary>
+		private void SaveMedication() {
+			MedOrderNum=MedicationPats.InsertOrUpdateMedOrderForRx(_rxPat,RxCui,isProvOrder:Security.CurUser.ProvNum!=0);
+			if(!IsNew) {
+				return;
+			}
+			EhrMeasureEvent ehrMeasureEvent=new EhrMeasureEvent();
+			ehrMeasureEvent.DateTEvent=DateTime.Now;
+			ehrMeasureEvent.EventType=EhrMeasureEventType.CPOE_MedOrdered;
+			ehrMeasureEvent.PatNum=_patient.PatNum;
+			ehrMeasureEvent.MoreInfo="";
+			ehrMeasureEvent.FKey=MedOrderNum;
+			EhrMeasureEvents.Insert(ehrMeasureEvent);
 		}
 
 		private void butDelete_Click(object sender, System.EventArgs e) {

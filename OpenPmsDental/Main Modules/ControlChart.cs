@@ -10246,39 +10246,12 @@ namespace OpenPmsDental {
 				if(orthoHardwareSpec is null){
 					continue;
 				}
-				if(orthoHardwareSpec.OrthoHardwareType==EnumOrthoHardwareType.Bracket){
-					string[] stringArrayTeeth=formOrthoRxSelect.ListOrthoRxsSelected[i].ToothRange.Split(',');
-					for(int t=0;t<stringArrayTeeth.Length;t++){
-						if(!Tooth.IsValidDB(stringArrayTeeth[t])){
-							MsgBox.Show(this,"");
-							break;
-						}
-						OrthoHardware orthoHardware=new OrthoHardware();
-						orthoHardware.PatNum=Pd.PatNum;
-						orthoHardware.OrthoHardwareType=EnumOrthoHardwareType.Bracket;
-						orthoHardware.DateExam=DateTime.Today;
-						orthoHardware.OrthoHardwareSpecNum=formOrthoRxSelect.ListOrthoRxsSelected[i].OrthoHardwareSpecNum;
-						orthoHardware.ToothRange=stringArrayTeeth[t];
-						OrthoHardwares.Insert(orthoHardware);
-					}
+				List<OrthoHardware> listOrthoHardwares=OrthoHardwares.MakeFromRx(Pd.PatNum,formOrthoRxSelect.ListOrthoRxsSelected[i],orthoHardwareSpec,out bool isToothInvalid);
+				if(isToothInvalid) {
+					MsgBox.Show(this,"");
 				}
-				if(orthoHardwareSpec.OrthoHardwareType==EnumOrthoHardwareType.Elastic){
-					OrthoHardware orthoHardware=new OrthoHardware();
-					orthoHardware.PatNum=Pd.PatNum;
-					orthoHardware.OrthoHardwareType=orthoHardwareSpec.OrthoHardwareType;
-					orthoHardware.DateExam=DateTime.Today;
-					orthoHardware.OrthoHardwareSpecNum=formOrthoRxSelect.ListOrthoRxsSelected[i].OrthoHardwareSpecNum;
-					orthoHardware.ToothRange=formOrthoRxSelect.ListOrthoRxsSelected[i].ToothRange;//already in correct format with commas
-					OrthoHardwares.Insert(orthoHardware);
-				}
-				if(orthoHardwareSpec.OrthoHardwareType==EnumOrthoHardwareType.Wire){
-					OrthoHardware orthoHardware=new OrthoHardware();
-					orthoHardware.PatNum=Pd.PatNum;
-					orthoHardware.OrthoHardwareType=EnumOrthoHardwareType.Wire;
-					orthoHardware.DateExam=DateTime.Today;
-					orthoHardware.OrthoHardwareSpecNum=formOrthoRxSelect.ListOrthoRxsSelected[i].OrthoHardwareSpecNum;
-					orthoHardware.ToothRange=formOrthoRxSelect.ListOrthoRxsSelected[i].ToothRange;//already in correct format with hypen
-					OrthoHardwares.Insert(orthoHardware);
+				for(int h=0;h<listOrthoHardwares.Count;h++) {
+					OrthoHardwares.Insert(listOrthoHardwares[h]);
 				}
 			}
 			Pd.ClearAndFill(EnumPdTable.OrthoHardware);

@@ -174,7 +174,10 @@ namespace OpenPmsDental {
 			for(int i=0;i<ListDiseasesNew.Count;i++) {
 				isValid=true;
 				for(int j=0;j<_listDiseaseDefs.Count;j++) {
-					if(_listDiseaseDefs[j].SnomedCode==ListDiseaseDefsNew[i].SnomedCode) {
+					//By their code; one that comes without a code by its name.
+					if(!string.IsNullOrEmpty(ListDiseaseDefsNew[i].SnomedCode) ? _listDiseaseDefs[j].SnomedCode==ListDiseaseDefsNew[i].SnomedCode
+						: string.Equals((_listDiseaseDefs[j].DiseaseName??"").Trim(),(ListDiseaseDefsNew[i].DiseaseName??"").Trim(),StringComparison.OrdinalIgnoreCase))
+					{
 						isValid=false;
 						break;
 					}

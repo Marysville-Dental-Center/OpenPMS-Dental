@@ -2,8 +2,9 @@
 
 Design: [api-chart-clinical.md](../specs/api-chart-clinical.md) (7.1 says how it was built), part of the [migration plan](../specs/api-migration.md); rows go through the [adapter](API-ROWS.md). A feature of the
 fork's own. Specification: OpenPMS-Dental-API `f5ad32b`, compared with the service at `cbf697d`.
-**The program is unchanged:** `ApiArea.Clinical` is not in `ApiRouting.AreasInThisBuild`, so every save below still runs the program's own code. It is switched on together with procedures, which also write the tooth marks. Two
-bugs of the orthodontic chart are fixed with the area off too: a signature of a Topaz pad is read as one (bug 39), and a row another person signed cannot be changed through another row of its day (bug 54).
+**The program is unchanged:** `ApiArea.Clinical` is not in `ApiRouting.AreasInThisBuild`, so every save below still runs the program's own code. It is switched on together with procedures, which also write the tooth marks. Fixed
+with the area off too: a signature of a Topaz pad on the orthodontic chart is read as one (bug 39), a row another person signed there cannot be changed through another row of its day (bug 54), and bugs 43, 44, 46, 47,
+48, 56 and 58 ([section 9](../specs/api-chart-clinical.md#9-bugs-found)).
 
 Routed, a save makes no direct write of these tables, signals nothing and writes no log line but where the table of differences says so. A refusal is shown in the API's words, nothing is saved, and the window stays open.
 
@@ -90,19 +91,13 @@ Each is a **bug** the move fixes (its number in section 9 of the [design](../spe
 | Add in the problem list while a problem is picked | no log line | `<name> added.` | bug 40 |
 | The RxNorm column of the medication list | takes a code another medication has | refused, as in the medication's window | bug 41 |
 | Reconcile, an allergy without a medication | adds a second definition of the same name | the one of that name | bug 42 |
-| Reconcile, a medication without a code | becomes the first medication without a code | the one of its name, else a new one | bug 43 |
-| Import of an allergy, problem or medication the patient has | added again | left as it is | bug 44 |
 | Vital signs, Pregnant ticked and then cancelled | the default definition stays in the problem list | nothing is added before Save | bug 45 |
-| A template's prescription, printed or its instructions printed, then Cancel | stored without its medication and count | with them | bug 46 |
-| DoseSpot deleted a prescription | deleted, then its medication is added again | both deleted | bug 47 |
-| A NewCrop prescription without a prescriber | the first provider without an NPI | ERX UNKNOWN | bug 48 |
 | A second DoseSpot number for a patient | two rows | the new one replaces the old one | bug 49 |
 | A date added to the orthodontic chart, then Cancel | an empty row stays | nothing is stored | bug 50 |
 | A problem or hardware list with gaps in its order | numbered when the window opens | with its next save; the order shown is the same | bug 51 |
 | A problem definition made on the way (reconcile, import, Other) | gets place 0 of the list | the last place | bug 52 |
 | The default pregnancy definition, when the code is of a system the list has no column for | made, without a code | not made | bug 53 |
 | An orthodontic column taken off one tab and deleted while another tab shows it | gone from both | stays on the other | bug 55 |
-| A wire or elastic prescription without teeth | charts hardware on no tooth | charts nothing | bug 56 |
 | Database Maintenance, educational resources without a problem | the first definition there is, also a hidden one | the first that is not hidden | bug 57 |
 | Change User on the orthodontic chart | the other user signs there | refused with a text: the other user logs on | to close, 1 |
 | Other changed to a listed definition, with other changes in the window | one line in the Audit Trail | two saves, with `... edited` before the conversion's line | to close, 2 |
@@ -115,6 +110,8 @@ Each is a **bug** the move fixes (its number in section 9 of the [design](../spe
 | Taking a "not performed" reason off an exam | the link alone changes | the exam's percentile and codes are worked out again too | to close, 8 |
 | Several prescriptions printed at once | `Printed as`, then the changed status | the other way round, in the same second | to close, 9 |
 | Audit Trail, every line | the computer's name; words and dates in the computer's language | the name of the client; English, month/day/year | to close, as in [treatment plans](MA-ROUTE-TP.md#to-close-by-the-api), 3 |
+
+Bugs 43, 44, 46, 47, 48 and 56 put a wrong record into a patient's chart, or left one out; they are fixed in the program's direct code too, so they are no difference any more.
 
 Everything else was compared and is the same: rows and their order, defaults, dates (yesterday for what is stopped), questions, permissions and date limits, the refusals' words, the log lines, what an import skips, how eRx results are
 matched. Three things are done another way for that:
@@ -167,5 +164,8 @@ touches, 7 suites, none failed: `OpenPmsApiTests` 2,120 passed, 24 skipped of 2,
 595; `FB2Tests` 421, 2 skipped of 423; `EhrTests` 328, 2 skipped of 330; `ODOPTSTests` 180; `ProjectFileTests` 171, 1 skipped of 172 (`DirectWriters.tsv` is unchanged); `MiddleTierMockTests` 152; `BAUDITTests` 87;
 `EFormTests` 75; `BPERIOTests` 57; `SignatureTests` 55; `P262PerioTests` 36; `FormatParityTests` 21. Not run: `WindowChecksTests`, and `-Mode Full`.
 
-Proposed for the release notes: *Ortho Chart: with only Ortho Chart Edit (same user, signed), a row another person signed can no longer be changed through another row of the same day, or after Change User. A signature made
-on a Topaz pad shows as valid again.*
+**The fixes in the direct code** (bugs 43, 44, 46, 47, 48, 56 and 58, the last found on the way: the three reconcile windows): eight tests in `BPROCTests`, each of which failed before. Gate of 2026-12-23, a full build with
+analyzers and 20 suites: 6,816 tests, 6,667 passed, 149 skipped, none failed; `BPROCTests` 131, `BMEDTests` 31, `VendorDirectTests` 876, `UnitTests` 1,722, 3 skipped of 1,725, `OpenPmsApiTests` 2,120, 24 skipped of 2,144,
+`ProjectFileTests` 171, 1 skipped of 172. DoseSpot and NewCrop were tried from their answer on, not over their services.
+
+The release-note lines are in [next.md](../release-notes/next.md).

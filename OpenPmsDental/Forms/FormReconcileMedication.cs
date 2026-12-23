@@ -107,7 +107,7 @@ namespace OpenPmsDental {
 			for(int i=0;i<ListMedicationPatsNew.Count;i++) {
 				isValid=true;
 				for(int j=0;j<_listMedicationPatsReconcile.Count;j++) {
-					if(_listMedicationPatsReconcile[j].RxCui==ListMedicationPatsNew[i].RxCui) {
+					if(IsSameMedication(_listMedicationPatsReconcile[j],ListMedicationPatsNew[i])) {
 						isValid=false;
 						break;
 					}
@@ -118,6 +118,15 @@ namespace OpenPmsDental {
 			}
 			FillImportGrid();
 			FillReconcileGrid();
+		}
+
+		///<summary>By their code; one that comes without a code by its name.</summary>
+		private static bool IsSameMedication(MedicationPat medicationPat,MedicationPat medicationPatNew) {
+			if(medicationPatNew.RxCui!=0) {
+				return medicationPat.RxCui==medicationPatNew.RxCui;
+			}
+			string name=medicationPat.IsNew ? medicationPat.MedDescript??"" : GetMedName(medicationPat,Medications.GetMedication(medicationPat.MedicationNum));
+			return string.Equals(name.Trim(),(medicationPatNew.MedDescript??"").Trim(),StringComparison.OrdinalIgnoreCase);
 		}
 
 		private void FillImportGrid() {
@@ -311,7 +320,9 @@ namespace OpenPmsDental {
 						skipCount++;
 						break;
 					}
-					if(medicationPat.MedicationNum==_listMedicationPatsReconcile[j].MedicationNum) {
+					if(medicationPat.MedicationPatNum==_listMedicationPatsReconcile[j].MedicationPatNum
+						|| (medicationPat.MedicationNum!=0 && medicationPat.MedicationNum==_listMedicationPatsReconcile[j].MedicationNum))
+					{
 						isValid=false;
 						skipCount++;
 						break;
@@ -374,7 +385,12 @@ namespace OpenPmsDental {
 				if(_listMedicationPatsReconcile[i]!=ListMedicationPatsNew[index]) {
 					continue;
 				}
-				medication=Medications.GetMedicationFromDbByRxCui(_listMedicationPatsReconcile[i].RxCui);
+				if(_listMedicationPatsReconcile[i].RxCui!=0) {
+					medication=Medications.GetMedicationFromDbByRxCui(_listMedicationPatsReconcile[i].RxCui);
+				}
+				else {//Without a code there is only the name to find it by.
+					medication=Medications.GetMedicationFromDbByName((_listMedicationPatsReconcile[i].MedDescript??"").Trim());
+				}
 				if(medication==null) {
 					medication=new Medication();
 					medication.MedName=ListMedicationPatsNew[index].MedDescript;

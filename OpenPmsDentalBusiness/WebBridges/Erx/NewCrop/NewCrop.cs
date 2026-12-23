@@ -272,59 +272,7 @@ namespace OpenPmsDentalBusiness {
 					}
 					continue;
 				}
-				//Determine the provider. This is a mess, because we used to send ProvNum in the outgoing XML LicensedPrescriber.ID,
-				//but now we send NPI to avoid multiple billing charges for two provider records with the same NPI
-				//(the same doctor entered multiple times, for example, one provider for each clinic).
-				ErxLog erxLog=ErxLogs.GetLatestForPat(rx.PatNum,rx.RxDate);//Locate the original request corresponding to this prescription.
-				if(erxLog!=null && erxLog.ProvNum!=0 && erxLog.DateTStamp.Date==rx.RxDate.Date) {
-					Provider provErxLog=Providers.GetFirstOrDefault(x => x.ProvNum==erxLog.ProvNum);
-					if((strProvNumOrNpi.Length==10 && provErxLog.NationalProvID==strProvNumOrNpi) || erxLog.ProvNum.ToString()==strProvNumOrNpi) {
-						rx.ProvNum=erxLog.ProvNum;
-					}
-				}
-				if(rx.ProvNum==0) {//Not found or the provnum is unknown.
-					//The erxLog.ProvNum will be 0 for prescriptions fetched from NewCrop before version 13.3. Could also happen if
-					//prescriptions were created when NewCrop was brand new (right before ErxLog was created),
-					//or if someone lost a database and they are downloading all the prescriptions from scratch again.
-					if(rxOld==null) {//The prescription is being dowloaded for the first time, or is being downloaded again after it was deleted manually by the user.
-						List<Provider> listProviders=Providers.GetDeepCopy(true);
-						for(int j=0;j<listProviders.Count;j++) {//Try to locate a visible provider matching the NPI on the prescription.
-							if(strProvNumOrNpi.Length==10 && listProviders[j].NationalProvID==strProvNumOrNpi) {
-								rx.ProvNum=listProviders[j].ProvNum;
-								break;
-							}
-						}
-						if(rx.ProvNum==0) {//No visible provider found matching the NPI on the prescription.
-							//Try finding a hidden provider matching the NPI on the prescription, or a matching provnum.
-							Provider provider=Providers.GetFirstOrDefault(x => x.NationalProvID==strProvNumOrNpi);
-							if(provider==null) {
-								provider=Providers.GetFirstOrDefault(x => x.ProvNum.ToString()==strProvNumOrNpi);
-							}
-							if(provider!=null) {
-								rx.ProvNum=provider.ProvNum;
-							}
-						}
-						//If rx.ProvNum is still zero, then that means the provider NPI/ProvNum has been modified or somehow deleted (for example, database was lost) for the provider record originally used.
-						if(rx.ProvNum==0) {//Catch all
-							Provider provUnknown=Providers.GetFirstOrDefault(x => x.FName=="ERX" && x.LName=="UNKNOWN");
-							if(provUnknown!=null) {
-								rx.ProvNum=provUnknown.ProvNum;
-							}
-							if(provUnknown==null) {
-								provUnknown=new Provider();
-								provUnknown.Abbr="UNK";
-								provUnknown.FName="ERX";
-								provUnknown.LName="UNKNOWN";
-								provUnknown.IsHidden=true;
-								rx.ProvNum=Providers.Insert(provUnknown);
-								Providers.RefreshCache();
-							}
-						}
-					}
-					else {//The prescription has already been downloaded in the past.
-						rx.ProvNum=rxOld.ProvNum;//Preserve the provnum if already in the database, because it may have already been corrected by the user after the previous download.
-					}
-				}
+				SetProvNum(rx,rxOld,strProvNumOrNpi);
 				long medicationPatNum=Erx.InsertOrUpdateErxMedication(rxOld,rx,rxCui,strDrugName,strGenericName,isProv);
 				listActiveMedicationPatNums.Add(medicationPatNum);
 				if(rxOld==null) {//Only add the rx if it is new.  We don't want to trigger automation for existing prescriptions.
@@ -349,6 +297,64 @@ namespace OpenPmsDentalBusiness {
 				MedicationPats.Update(medication);//Discontinue the medication inside OD to match what shows in the eRx interface.
 			}//end foreach
 			return true;
+		}
+
+		///<summary>Sets who wrote a prescription NewCrop answered. rxOld: as it is stored, null when it is not. strProvNumOrNpi: what NewCrop sends back as the prescriber.</summary>
+		public static void SetProvNum(RxPat rx,RxPat rxOld,string strProvNumOrNpi) {
+			Meth.NoCheckMiddleTierRole();
+			//Determine the provider. This is a mess, because we used to send ProvNum in the outgoing XML LicensedPrescriber.ID,
+			//but now we send NPI to avoid multiple billing charges for two provider records with the same NPI
+			//(the same doctor entered multiple times, for example, one provider for each clinic).
+			ErxLog erxLog=ErxLogs.GetLatestForPat(rx.PatNum,rx.RxDate);//Locate the original request corresponding to this prescription.
+			if(erxLog!=null && erxLog.ProvNum!=0 && erxLog.DateTStamp.Date==rx.RxDate.Date) {
+				Provider provErxLog=Providers.GetFirstOrDefault(x => x.ProvNum==erxLog.ProvNum);
+				if((strProvNumOrNpi.Length==10 && provErxLog.NationalProvID==strProvNumOrNpi) || erxLog.ProvNum.ToString()==strProvNumOrNpi) {
+					rx.ProvNum=erxLog.ProvNum;
+				}
+			}
+			if(rx.ProvNum==0) {//Not found or the provnum is unknown.
+				//The erxLog.ProvNum will be 0 for prescriptions fetched from NewCrop before version 13.3. Could also happen if
+				//prescriptions were created when NewCrop was brand new (right before ErxLog was created),
+				//or if someone lost a database and they are downloading all the prescriptions from scratch again.
+				if(rxOld==null) {//The prescription is being dowloaded for the first time, or is being downloaded again after it was deleted manually by the user.
+					List<Provider> listProviders=Providers.GetDeepCopy(true);
+					for(int j=0;j<listProviders.Count;j++) {//Try to locate a visible provider matching the NPI on the prescription.
+						if(strProvNumOrNpi.Length==10 && listProviders[j].NationalProvID==strProvNumOrNpi) {
+							rx.ProvNum=listProviders[j].ProvNum;
+							break;
+						}
+					}
+					if(rx.ProvNum==0 && strProvNumOrNpi!="") {//No visible provider found matching the NPI on the prescription. Without one, any provider without an NPI would match.
+						//Try finding a hidden provider matching the NPI on the prescription, or a matching provnum.
+						Provider provider=Providers.GetFirstOrDefault(x => x.NationalProvID==strProvNumOrNpi);
+						if(provider==null) {
+							provider=Providers.GetFirstOrDefault(x => x.ProvNum.ToString()==strProvNumOrNpi);
+						}
+						if(provider!=null) {
+							rx.ProvNum=provider.ProvNum;
+						}
+					}
+					//If rx.ProvNum is still zero, then that means the provider NPI/ProvNum has been modified or somehow deleted (for example, database was lost) for the provider record originally used.
+					if(rx.ProvNum==0) {//Catch all
+						Provider provUnknown=Providers.GetFirstOrDefault(x => x.FName=="ERX" && x.LName=="UNKNOWN");
+						if(provUnknown!=null) {
+							rx.ProvNum=provUnknown.ProvNum;
+						}
+						if(provUnknown==null) {
+							provUnknown=new Provider();
+							provUnknown.Abbr="UNK";
+							provUnknown.FName="ERX";
+							provUnknown.LName="UNKNOWN";
+							provUnknown.IsHidden=true;
+							rx.ProvNum=Providers.Insert(provUnknown);
+							Providers.RefreshCache();
+						}
+					}
+				}
+				else {//The prescription has already been downloaded in the past.
+					rx.ProvNum=rxOld.ProvNum;//Preserve the provnum if already in the database, because it may have already been corrected by the user after the previous download.
+				}
+			}
 		}
 
 		public static PersonNameType GetPersonNameForProvider(Provider prov) {

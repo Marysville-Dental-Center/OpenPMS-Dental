@@ -20,7 +20,7 @@ Short names: `DI/` = `OpenPmsDentalBusiness/Data Interface/`, `B/` = `OpenPmsDen
    (5.2).
 6. Permissions of the specification that would lock staff out: `PatFamilyHealthEdit` (only a log type, not in the security tree) and `AppointmentEdit` for the school's
    requirements (5.1).
-7. 57 bugs (section 9, from 39 on found while routing); those of the windows are fixed in the program. The worst were: editing an allergy whose definition was hidden turned it into another allergy; reconciling
+7. 58 bugs (section 9, from 39 on found while routing); those of the windows are fixed in the program. The worst were: editing an allergy whose definition was hidden turned it into another allergy; reconciling
    stopped every medication without an RxNorm code.
 
 ## 2. Tables
@@ -743,19 +743,25 @@ What the program does now, and the files and tests: [port note BUGS-CHART](../po
 37. **W** `F/FormEhrAmendmentEdit.cs:68`: after Scan, a new amendment counts as saved: Cancel leaves it, empty. Rule: new until Save. **Fixed.**
 38. **W** `DI/EhrLabs.cs:753`: the order number of an incoming lab message goes into the SQL as it came. Rule: a value. **Fixed.**
 
-Found while routing (MA-ROUTE-CHART); the ones marked S are right in the API and stay in the program's direct code until the area is switched on:
+Found while routing (MA-ROUTE-CHART); the ones marked S are right in the API and stay in the program's direct code until the area is switched on. One that puts a wrong record into a patient's chart, or leaves one out, is fixed
+in the direct code too (`BPROCTests`, `ClinicalBugsDbTests`; each test failed before):
 
 39. **W** `F/FormOrthoChart.cs`, `OrthoSignature`: a stored signature's first character is compared with the number 1, not with the digit, so a signature made on a Topaz pad is never read as one
    and shows as invalid. Rule: `1:` is a Topaz signature. **Fixed** (`ClinicalOrthoTests.ATopazSignature_IsReadAsOne`).
 40. **S** `F/FormDiseaseDefs.cs`: Add while a problem is being picked writes no `<name> added.` line. Rule: as in the list's own window.
 41. **S** `F/FormMedications.cs`: the RxNorm column takes a code another medication has. Rule: refused, as in the medication's window.
 42. **S** `F/FormReconcileAllergy.cs`: an allergy without a medication always gets a new definition, also when one of the same name is there. Rule: the one of that name.
-43. **S** `F/FormReconcileMedication.cs`: a medication without a code is matched with the first medication that has none either. Rule: by its name, else a new one.
-44. **S** `F/FormSheetImport.cs`: an allergy, problem or medication the patient already has is added again. Rule: left as it is.
+43. **W** `F/FormReconcileMedication.cs`: a medication without a code is matched with the first medication that has none either, so a wrong medication is charted. Rule: by its name, else a new one. **Fixed**
+   (`Reconcile_AMedicationWithoutACode_IsFoundByItsName_ElseAdded`).
+44. **W** `F/FormSheetImport.cs`: an allergy, problem or medication of an eForm the patient already has is added again when it is typed in another case, or twice in the form; a problem or medication typed in another
+   case is also stopped first, and loses its start and note. Rule: left as it is. **Fixed** (`EFormImport_WhatThePatientHas_IsNotAddedAgain`, `EFormImport_AMedicationThePatientTakes_StaysAsItIs`).
 45. **S** `F/FormVitalsignEdit2014.cs`: ticking Pregnant adds the default definition to the problem list, also when the exam is then cancelled. Rule: with Save only.
-46. **S** `F/FormRxEdit.cs`: a template's prescription stored by Print or Print Patient Instructions and then cancelled has no medication entry and is not counted. Rule: both are written with the prescription.
-47. **S** `B/WebBridges/Erx/DoseSpot.cs`: a prescription deleted at DoseSpot is deleted, then its medication entry is made again. Rule: both are gone.
-48. **S** `B/WebBridges/Erx/NewCrop.cs`: a prescription without a prescriber's number goes to the first provider without an NPI. Rule: the unknown provider (ERX UNKNOWN).
+46. **W** `F/FormRxEdit.cs`: a template's prescription stored by Print or Print Patient Instructions and then cancelled has no medication entry and is not counted. Rule: both are written with the prescription; a
+   later save in the window brings the entry up to date. **Fixed** (`Prescription_OfATemplate_SavedByPrinting_HasItsMedication_AndOneOnly`).
+47. **W** `B/WebBridges/Erx/DoseSpot.cs`: a prescription deleted at DoseSpot is deleted, then its medication entry is made again. Rule: both are gone. **Fixed**
+   (`DoseSpot_APrescriptionDeletedThere_LeavesTheMedicationListToo`).
+48. **W** `B/WebBridges/Erx/NewCrop/NewCrop.cs`: a prescription without a prescriber's number goes to the first provider without an NPI, who did not write it. Rule: the unknown provider (ERX UNKNOWN). **Fixed**
+   (`NewCrop_APrescriptionWithoutAPrescriber_IsNobodysRealPrescription`).
 49. **S** `DI/OIDExternals.cs`: a second DoseSpot number of a patient is stored beside the first. Rule: it replaces it.
 50. **S** `F/FormOrthoChart.cs`: a date added, then Cancel, leaves an empty row. Rule: rows are stored by Save.
 51. **S** `DI/DiseaseDefs.cs`, `F/FormOrthoHardwareSpecs.cs`, `F/FormOrthoRxSetup.cs`: opening a list with gaps in its order writes the order. Rule: opening writes nothing.
@@ -766,8 +772,11 @@ Found while routing (MA-ROUTE-CHART); the ones marked S are right in the API and
    Rule: the row itself is asked each time, for the user who signs now. **Fixed** (`BPROCTests`, `ClinicalBugsDbTests.OrthoChart_ARowAnotherPersonSigned_IsNotChanged_WhateverTheFirstRowOfTheDayIs`,
    `..._AfterChangeUser_ARowTheFirstUserSigned_IsNotChanged`).
 55. **S** `F/FormDisplayFieldsOrthoChart.cs`: a column deleted from one tab is deleted though another tab shows it. Rule: it stays there.
-56. **S** `MM/ControlChart.cs`, Ortho, Rx: a wire or elastic prescription without teeth charts hardware on no tooth. Rule: nothing.
+56. **W** `MM/ControlChart.cs`, Ortho, Rx: a wire or elastic prescription without teeth charts hardware on no tooth. Rule: nothing. **Fixed** (`OrthoRx_WithoutTeeth_ChartsNothing`).
 57. **S** `DI/DatabaseMaintenances.cs`, `EduResourceInvalidDiseaseDefNum`: takes the first definition, also a hidden one. Rule: the first that is not hidden.
+58. **W** `F/FormReconcileMedication.cs`, `F/FormReconcileAllergy.cs`, `F/FormReconcileProblem.cs`: a medication without an RxNorm code, an allergy without a medication or a problem without a SNOMED CT code that comes in
+   is taken for any other one without, and is left out of the list the window proposes; Add under the existing ones refuses to put such a one back. Rule: without a code, by the name. **Fixed**
+   (`Reconcile_WhatComesWithoutACode_IsProposed_UnlessThePatientHasItByName`).
 
 ## 10. Questions for the owner
 

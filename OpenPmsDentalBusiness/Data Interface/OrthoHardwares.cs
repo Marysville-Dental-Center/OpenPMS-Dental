@@ -64,6 +64,27 @@ namespace OpenPmsDentalBusiness{
 			}
 			return Crud.OrthoHardwareCrud.SelectOne(orthoHardwareNum);
 		}*/
+
+		///<summary>The hardware an orthodontic prescription charts today, not stored. isToothInvalid: a bracket's tooth is not a tooth; the ones after it are left out.</summary>
+		public static List<OrthoHardware> MakeFromRx(long patNum,OrthoRx orthoRx,OrthoHardwareSpec orthoHardwareSpec,out bool isToothInvalid) {
+			Meth.NoCheckMiddleTierRole();
+			isToothInvalid=false;
+			List<OrthoHardware> listOrthoHardwares=new List<OrthoHardware>();
+			if(string.IsNullOrWhiteSpace(orthoRx.ToothRange)) {
+				return listOrthoHardwares;//a prescription can be kept without teeth, but hardware is on some
+			}
+			//A bracket for each tooth; an elastic or a wire over the whole range, which is stored as they keep it (commas, a hyphen).
+			string[] stringArrayRanges=orthoHardwareSpec.OrthoHardwareType==EnumOrthoHardwareType.Bracket ? orthoRx.ToothRange.Split(',') : new string[] { orthoRx.ToothRange };
+			for(int i=0;i<stringArrayRanges.Length;i++) {
+				if(orthoHardwareSpec.OrthoHardwareType==EnumOrthoHardwareType.Bracket && !Tooth.IsValidDB(stringArrayRanges[i])) {
+					isToothInvalid=true;
+					break;
+				}
+				listOrthoHardwares.Add(new OrthoHardware { PatNum=patNum,OrthoHardwareType=orthoHardwareSpec.OrthoHardwareType,DateExam=DateTime.Today,
+					OrthoHardwareSpecNum=orthoRx.OrthoHardwareSpecNum,ToothRange=stringArrayRanges[i] });
+			}
+			return listOrthoHardwares;
+		}
 		#endregion Methods - Get
 
 		///<summary></summary>

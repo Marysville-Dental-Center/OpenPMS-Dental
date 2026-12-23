@@ -414,6 +414,16 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 - Prescriptions: saving after printing the patient instructions no longer logs a change from an empty prescription.
 - Amendments: the request and answer dates filled in by themselves are saved.
 - Orthodontic chart: a user who takes the chart while it is being saved gets the saved chart.
+- Orthodontic chart: with only Ortho Chart Edit (same user, signed), a row another person signed can no longer be changed through another row of the same day, or after Change User. A signature made on a
+  Topaz pad is recognised as one again.
+- Orthodontic chart, Hardware: a prescription for a wire or an elastic without teeth no longer charts hardware on no tooth.
+- Reconcile Medications: a medication that comes without an RxNorm code is found by its name, or added; it was charted as another medication. Check the medications of patients whose lists were reconciled with such
+  a medication.
+- Reconcile Medications, Allergies and Problems: what comes without a code is proposed too, unless the patient has it by that name; it was left out when the patient had any other one without a code.
+- Prescriptions: one made from a template is in the patient's medications also when you print it, or its patient instructions, and then press Cancel.
+- DoseSpot: a prescription deleted there no longer comes back in the patient's medications.
+- NewCrop: a prescription that comes without a prescriber is shown under ERX UNKNOWN, no longer under a provider who did not write it. Check older prescriptions of providers without an NPI.
+- Importing an eForm: an allergy, problem or medication the patient already has stays as it is, also when it is typed in capitals or twice.
 - Importing a form: looking at it no longer adds allergies and problems to the lists, and a medication answered with No is no longer active the same day.
 - Importing medications no longer skips one whose name, generic and code belong to different medications in the list.
 

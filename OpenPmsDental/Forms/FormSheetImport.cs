@@ -1670,7 +1670,7 @@ namespace OpenPmsDental {
 					List<string> listStrAllergiesChecks=EFormCur.ListEFormFields.FindAll(x=>x.DbLink.StartsWith("allergy:")).Select(x=>x.DbLink.Substring(8)).ToList();
 					//First loop is to consider which ones to add based on user input
 					for(int a=0;a<listStrsInput.Count;a++){
-						if(listStringsPat.Contains(listStrsInput[a])){
+						if(listStringsPat.Contains(listStrsInput[a],StringComparer.OrdinalIgnoreCase)){
 							continue;
 							//The patient already has this as an active allergy, so there's no action for us to take.
 							//This is common because of prefill.
@@ -1687,7 +1687,7 @@ namespace OpenPmsDental {
 							//So we have to check if it exists as an "Other" allergy
 							AllergyDef allergyDefOther=listAllergyDefs.Find(x=>x.Description=="Other");
 							if(allergyDefOther!=null){
-								if(listAllergiesPat.Exists(x=>x.AllergyDefNum==allergyDefOther.AllergyDefNum && x.Reaction==listStrsInput[a])){
+								if(listAllergiesPat.Exists(x=>x.AllergyDefNum==allergyDefOther.AllergyDefNum && IsSameName(x.Reaction,listStrsInput[a]))){
 									//this is common because of prefill
 									continue;
 								}
@@ -1831,7 +1831,7 @@ namespace OpenPmsDental {
 						if(medication!=null){
 							strMed=medication.MedName;
 						}
-						if(strMed==listEFormMeds[m].MedName){
+						if(IsSameName(strMed,listEFormMeds[m].MedName)){
 							medicationPat=listMedicationPats[a];
 							break;
 						}
@@ -1922,7 +1922,7 @@ namespace OpenPmsDental {
 					if(medication!=null){
 						strMed=medication.MedName;
 					}
-					EFormMed eFormMed=listEFormMeds.Find(x=>x.MedName==strMed);
+					EFormMed eFormMed=listEFormMeds.Find(x=>IsSameName(x.MedName,strMed));
 					if(eFormMed!=null){//in the import list
 						continue;
 					}
@@ -1994,7 +1994,7 @@ namespace OpenPmsDental {
 					List<string> listStrProblemChecks=EFormCur.ListEFormFields.FindAll(x=>x.DbLink.StartsWith("problem:")).Select(x=>x.DbLink.Substring(8)).ToList();
 					//First loop is to consider which ones to add based on user input
 					for(int a=0;a<listStrsInput.Count;a++){
-						if(listStringsPat.Contains(listStrsInput[a])){
+						if(listStringsPat.Contains(listStrsInput[a],StringComparer.OrdinalIgnoreCase)){
 							continue;
 							//The patient already has this as an active problem, so there's no action for us to take.
 							//This is common because of prefill.
@@ -2011,7 +2011,7 @@ namespace OpenPmsDental {
 							//So we have to check if it exists as an "Other" problem
 							DiseaseDef diseaseDefOther=DiseaseDefs.GetFirstOrDefault(x=>x.DiseaseName=="Other");
 							if(diseaseDefOther!=null){
-								if(listDiseasesPat.Exists(x=>x.DiseaseDefNum==diseaseDefOther.DiseaseDefNum && x.PatNote==listStrsInput[a])){
+								if(listDiseasesPat.Exists(x=>x.DiseaseDefNum==diseaseDefOther.DiseaseDefNum && IsSameName(x.PatNote,listStrsInput[a]))){
 									//this is common because of prefill
 									continue;
 								}
@@ -2045,13 +2045,13 @@ namespace OpenPmsDental {
 							continue;
 						}
 						if(diseaseDef.DiseaseName=="Other"){
-							if(listStrsInput.Contains(listDiseasesPat[a].PatNote)){
+							if(listStrsInput.Contains(listDiseasesPat[a].PatNote,StringComparer.OrdinalIgnoreCase)){
 								//This Other disease is still present in the typed box.
 								//This is common because of prefill.
 								continue;
 							}
 						}
-						else if(listStrsInput.Contains(diseaseDef.DiseaseName)){
+						else if(listStrsInput.Contains(diseaseDef.DiseaseName,StringComparer.OrdinalIgnoreCase)){
 							//This disease is still present in the typed box.
 							//This is common because of prefill.
 							continue;
@@ -3017,6 +3017,11 @@ namespace OpenPmsDental {
 				+createNewPlanMsg,Lan.g(this,"Import ")+insStr+importValue,msgBoxButton);
 		}
 
+		///<summary>Whether what was typed names what the patient has: a patient types "latex" for "Latex".</summary>
+		private static bool IsSameName(string name,string nameTyped) {
+			return string.Equals((name??"").Trim(),(nameTyped??"").Trim(),StringComparison.OrdinalIgnoreCase);
+		}
+
 		private void butImport_Click(object sender,EventArgs e) {
 			if(!_listImportRows.Any(x => x.DoImport)) {
 				MsgBox.Show(this,"No rows are set for import.");
@@ -3378,6 +3383,7 @@ namespace OpenPmsDental {
 						Allergy allergy=_listImportRows[i].OldValObj as Allergy;
 						allergy.StatusIsActive=false;
 						Allergies.Update(allergy);
+						listAllergiesPat.RemoveAll(x=>x.AllergyNum==allergy.AllergyNum);
 						continue;
 					}
 					if(_listImportRows[i].DoAdd){
@@ -3401,7 +3407,7 @@ namespace OpenPmsDental {
 								//DataValid.SetInvalid would be used instead if this was cached.
 							}
 							//allergyDefOther is now guaranteed to be valid
-							Allergy allergyOther=listAllergiesPat.Find(x=>x.AllergyDefNum==allergyDefOther.AllergyDefNum && x.Reaction==_listImportRows[i].NewValDisplay);
+							Allergy allergyOther=listAllergiesPat.Find(x=>x.AllergyDefNum==allergyDefOther.AllergyDefNum && IsSameName(x.Reaction,_listImportRows[i].NewValDisplay));
 							if(allergyOther==null){
 								//This patient does not have an active "Other" allergy representing the allergy that was typed in
 								allergyOther=new Allergy();
@@ -3410,18 +3416,23 @@ namespace OpenPmsDental {
 								allergyOther.Reaction=_listImportRows[i].NewValDisplay;
 								allergyOther.StatusIsActive=true;
 								Allergies.Insert(allergyOther);
+								listAllergiesPat.Add(allergyOther);
 								continue;
 							}
 							//This patient already has an active "Other" allergy representing the allergy that was typed in
 							//so db will not need to change.
 							continue;
 						}//allergyDef==null
+						if(listAllergiesPat.Exists(x=>x.StatusIsActive && x.AllergyDefNum==allergyDef.AllergyDefNum)){
+							continue;//the patient has it already
+						}
 						//adding an allergy with known defNum
 						Allergy allergy=new Allergy();
 						allergy.PatNum=_patient.PatNum;
 						allergy.AllergyDefNum=allergyDef.AllergyDefNum;
 						allergy.StatusIsActive=true;
 						Allergies.Insert(allergy);
+						listAllergiesPat.Add(allergy);
 						continue;
 					}
 				}
@@ -3446,6 +3457,7 @@ namespace OpenPmsDental {
 					if(_listImportRows[i].DoRemove){
 						MedicationPat medicationPat=_listImportRows[i].OldValObj as MedicationPat;
 						MedicationPats.Discontinue(medicationPat);
+						listMedicationPats.RemoveAll(x=>x.MedicationPatNum==medicationPat.MedicationPatNum);
 						continue;
 					}
 					if(_listImportRows[i].DoAdd){
@@ -3460,10 +3472,16 @@ namespace OpenPmsDental {
 						else{
 							medicationPat.MedicationNum=medication.MedicationNum;
 						}
+						if(listMedicationPats.Exists(x=>x.MedicationNum==medicationPat.MedicationNum
+							&& (medicationPat.MedicationNum!=0 || IsSameName(x.MedDescript,medicationPat.MedDescript))))
+						{
+							continue;//the patient takes it already
+						}
 						if(_listImportRows[i].MedDoImportCol2){
 							medicationPat.PatNote=_listImportRows[i].MedStrengthFreq;
 						}
 						MedicationPats.Insert(medicationPat);
+						listMedicationPats.Add(medicationPat);
 					}
 				}
 			}
@@ -3483,6 +3501,7 @@ namespace OpenPmsDental {
 						disease.ProbStatus=ProblemStatus.Inactive;
 						disease.DateStop=DateTime.Today.AddDays(-1);//yesterday
 						Diseases.Update(disease);
+						listDiseasesPat.RemoveAll(x=>x.DiseaseNum==disease.DiseaseNum);
 						continue;
 					}
 					if(_listImportRows[i].DoAdd){
@@ -3505,7 +3524,7 @@ namespace OpenPmsDental {
 								DataValid.SetInvalid(InvalidType.Diseases);
 							}
 							//diseaseDefOther is now guaranteed to be valid
-							Disease diseaseOther=listDiseasesPat.Find(x=>x.DiseaseDefNum==diseaseDefOther.DiseaseDefNum && x.PatNote==_listImportRows[i].NewValDisplay);
+							Disease diseaseOther=listDiseasesPat.Find(x=>x.DiseaseDefNum==diseaseDefOther.DiseaseDefNum && IsSameName(x.PatNote,_listImportRows[i].NewValDisplay));
 							if(diseaseOther==null){
 								//This patient does not have an active "Other" disease representing the disease that was typed in
 								diseaseOther=new Disease();
@@ -3514,18 +3533,23 @@ namespace OpenPmsDental {
 								diseaseOther.PatNote=_listImportRows[i].NewValDisplay;
 								diseaseOther.ProbStatus=ProblemStatus.Active;
 								Diseases.Insert(diseaseOther);
+								listDiseasesPat.Add(diseaseOther);
 								continue;
 							}
 							//This patient already has an active "Other" disease representing the disease that was typed in
 							//so db will not need to change.
 							continue;
 						}//diseaseDef==null
+						if(listDiseasesPat.Exists(x=>x.DiseaseDefNum==diseaseDef.DiseaseDefNum)){
+							continue;//the patient has it already
+						}
 						//adding an disease with known defNum
 						Disease disease=new Disease();
 						disease.PatNum=_patient.PatNum;
 						disease.DiseaseDefNum=diseaseDef.DiseaseDefNum;
 						disease.ProbStatus=ProblemStatus.Active;
 						Diseases.Insert(disease);
+						listDiseasesPat.Add(disease);
 						continue;
 					}
 				}
