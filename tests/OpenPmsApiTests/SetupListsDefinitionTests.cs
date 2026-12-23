@@ -1,0 +1,355 @@
+// MA-ROUTE-1 (docs/specs/api-setup-lists-1.md, sections 3.1, 3.4, 3.11, 3.12 and 7): definitions, workstations and languages through the business classes
+// against the fake API: what goes out, the API's questions, refusals in the program's words, and what the program saves on its own, in the background. No
+// database exists in this suite, so a routed writer that touches one fails. Synthetic data only.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Linq;
+using System.Text.Json.Nodes;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.SetupLists;
+using B=OpenPmsDentalBusiness;
+
+namespace OpenPmsApi.Tests {
+	[TestClass]
+	public class SetupListsDefinitionTests {
+		private SetupListsKit _kit=null!;
+		private FakeSetupListsApi Lists => _kit.Lists;
+		private Dictionary<string,JsonObject> Documents => Lists.Documents;
+
+		[TestInitialize]
+		public void TestInitialize() {
+			_kit=new SetupListsKit();
+			Documents["/definitions/5"]=new JsonObject { ["DefNum"]=5,["Category"]="BillingTypes",["ItemOrder"]=1,["ItemName"]="Standard",["ItemValue"]="E",["ItemColor"]=-1,
+				["IsHidden"]=false,["Supp"]="" };
+		}
+
+		[TestCleanup]
+		public void TestCleanup() {
+			_kit.Dispose();
+		}
+
+		private static B.Def MakeDef() {
+			return new B.Def { DefNum=5,Category=B.DefCat.BillingTypes,ItemOrder=1,ItemName="Standard",ItemValue="E",ItemColor=Color.FromArgb(-1),Supp="" };
+		}
+
+		private void AssertRequests(params string[] arrayRequests) {
+			CollectionAssert.AreEqual(arrayRequests,_kit.TakeRequests());
+		}
+
+		private static FakeSetupListsApi.Refusal Question(string reason) {
+			return new FakeSetupListsApi.Refusal(409,"confirm_required","This needs an answer.",x => x["Reason"]=reason);
+		}
+
+		#region Definitions
+		[TestMethod]
+		public void Insert_IsLastInItsCategory_AndLoggedByTheApi() {
+			Lists.Serve(ApiOperations.CreateDefinition,call => {
+				JsonObject jsonObject=call.Body.DeepClone().AsObject();
+				jsonObject["DefNum"]=8;
+				jsonObject["ItemOrder"]=6;
+				return jsonObject;
+			});
+			B.Def def=new B.Def { Category=B.DefCat.ImageCats,ItemName="Xray",ItemValue="X",ItemOrder=2 };
+			B.Defs.MakeLogEntry(B.Defs.GetLogText(def,"Definition created:"));//no database: a line of the program's own would fail
+			Assert.AreEqual(8L,B.Defs.Insert(def));
+			Assert.AreEqual(6,def.ItemOrder);
+			Assert.AreEqual("{\"Category\":\"ImageCats\",\"IsHidden\":false,\"ItemColor\":0,\"ItemName\":\"Xray\",\"ItemValue\":\"X\",\"Supp\":\"\"}",_kit.GetBody().ToJsonString());
+		}
+
+		[TestMethod]
+		public void Update_SendsWhatChanged_AndRefusesSomeoneElsesChange() {
+			Lists.Serve(ApiOperations.UpdateDefinition,call => Documents["/definitions/5"].DeepClone(),x => "/definitions/5");
+			B.Def def=MakeDef();
+			def.ItemName="Regular";
+			def.ItemColor=Color.FromArgb(255,1,2,3);
+			B.Defs.Update(def,MakeDef(),null);
+			Assert.AreEqual("{\"ItemColor\":"+Color.FromArgb(255,1,2,3).ToArgb()+",\"ItemName\":\"Regular\"}",_kit.GetBody().ToJsonString());
+			AssertRequests("GET /definitions/5","PUT /definitions/5");
+			B.Defs.Update(MakeDef(),MakeDef(),null);
+			Assert.AreEqual(0,_kit.TakeRequests().Count,"Nothing changed.");
+			Documents["/definitions/5"]["ItemValue"]="C";
+			Assert.AreEqual("This definition was changed on another computer. Close it and open it again to see the change.",
+				Assert.ThrowsExactly<ApiPreconditionFailedException>(() => B.Defs.Update(def,MakeDef(),null)).Message);
+			AssertRequests("GET /definitions/5");
+		}
+
+		[TestMethod]
+		public void Update_HiddenWhileInUse_AsksOnce_AndSendsTheAnswerWithTheSameETag() {
+			Lists.Serve(ApiOperations.UpdateDefinition,call => {
+				if(!call.Confirm.Contains("definition_in_use")) {
+					throw Question("definition_in_use");
+				}
+				if(!call.Confirm.Contains("billing_type_in_use")) {
+					throw Question("billing_type_in_use");
+				}
+				return Documents["/definitions/5"].DeepClone();
+			},x => "/definitions/5");
+			B.Def def=MakeDef();
+			def.IsHidden=true;
+			List<string> listAsked=new List<string>();
+			B.Defs.Update(def,MakeDef(),x => { listAsked.Add(x); return true; });
+			CollectionAssert.AreEqual(new[] { "definition_in_use","billing_type_in_use" },listAsked);
+			AssertRequests("GET /definitions/5","PUT /definitions/5","PUT /definitions/5?Confirm=definition_in_use",
+				"PUT /definitions/5?Confirm="+Uri.EscapeDataString("definition_in_use,billing_type_in_use"));
+			//No: nothing is saved and nothing more is said.
+			Assert.IsFalse(SetupListRefusal.TrySave(() => B.Defs.Update(def,MakeDef(),x => false),def,MakeDef(),out string refusal));
+			Assert.AreEqual("",refusal);
+			Assert.IsFalse(def.IsHidden);
+			AssertRequests("GET /definitions/5","PUT /definitions/5");
+		}
+
+		[TestMethod]
+		public void AQuestionWithoutAReason_IsARefusalLikeAnother() {
+			Lists.Serve(ApiOperations.HideDefinition,x => throw new FakeSetupListsApi.Refusal(409,"confirm_required","This needs an answer."));
+			Assert.IsFalse(SetupListRefusal.TrySave(() => B.Defs.HideDef(MakeDef(),x => true),out string refusal));
+			Assert.AreEqual("This needs an answer.",refusal);
+			AssertRequests("POST /definitions/5/Hide");
+		}
+
+		[TestMethod]
+		public void Hide_ByTheApisRules() {
+			Lists.Serve(ApiOperations.HideDefinition,x => Documents["/definitions/5"].DeepClone());
+			B.Def def=MakeDef();
+			B.Defs.HideDef(def);
+			Assert.IsTrue(def.IsHidden);
+			AssertRequests("POST /definitions/5/Hide");
+			def=MakeDef();
+			Lists.RefusalNext=new FakeSetupListsApi.Refusal(409,"last_one","You cannot hide the last definition in this category.");
+			Assert.AreEqual("You cannot hide the last definition in this category.",Assert.ThrowsExactly<ApiException>(() => B.Defs.HideDef(def)).Message);
+			Assert.IsFalse(def.IsHidden);
+		}
+
+		[TestMethod]
+		public void Delete_RefusalsAreTheProgramsMessages() {
+			Lists.Serve(ApiOperations.DeleteDefinition,x => null,x => "/definitions/5");
+			Dictionary<string,string> dictMessages=new Dictionary<string,string> {
+				{ "in_use","Def is in use.  Not allowed to delete." },
+				{ "last_one","Cannot delete the last definition from this category." },
+				{ "not_allowed_for_category","NOT Allowed to delete this type of def." },
+			};
+			foreach(KeyValuePair<string,string> keyValuePair in dictMessages) {
+				Lists.RefusalNext=new FakeSetupListsApi.Refusal(409,keyValuePair.Key,"The API's own words.");
+				Assert.AreEqual(keyValuePair.Value,Assert.ThrowsExactly<ApplicationException>(() => B.Defs.Delete(MakeDef(),x => true)).Message);
+			}
+			_kit.TakeRequests();
+			Lists.RefusalNext=Question("auto_notes_uncategorized");
+			B.Defs.Delete(MakeDef(),x => x==ApiDefinitions.ReasonAutoNotesUncategorized);
+			AssertRequests("GET /definitions/5","DELETE /definitions/5","DELETE /definitions/5?Confirm=auto_notes_uncategorized");
+		}
+
+		[TestMethod]
+		public void OrderAndMerge_OneRequestEach() {
+			Lists.Serve(ApiOperations.SetDefinitionOrder,x => null);
+			Lists.Serve(ApiOperations.MergeDefinitions,x => null);
+			List<B.Def> listDefs=new List<B.Def> { new B.Def { DefNum=6,ItemOrder=1 },new B.Def { DefNum=5,ItemOrder=0 } };
+			B.Defs.SetOrder(B.DefCat.BillingTypes,listDefs);
+			Assert.AreEqual("{\"Category\":\"BillingTypes\",\"DefNums\":[6,5]}",_kit.GetBody().ToJsonString());
+			CollectionAssert.AreEqual(new[] { 0,1 },listDefs.Select(x => x.ItemOrder).ToList());
+			B.Defs.MergeBillingTypes(5,6);
+			Assert.AreEqual("{\"DefNumFrom\":5,\"DefNumInto\":6}",_kit.GetBody().ToJsonString());
+			Assert.IsFalse(B.Defs.MergeImageCats(7,8,x => true),"The folders shown for claims are done too.");
+			AssertRequests("POST /definitions/SetOrder","POST /definitions/Merge","POST /definitions/Merge");
+		}
+
+		[TestMethod]
+		public void DefLinks_BecomeExactlyThese_NothingChanged_NothingSent() {
+			Lists.Serve(ApiOperations.SetDefLinks,x => new JsonObject { ["Items"]=new JsonArray() });
+			List<B.DefLink> listOld=new List<B.DefLink> { new B.DefLink { DefLinkNum=1,DefNum=11,FKey=3 },new B.DefLink { DefLinkNum=2,DefNum=12,FKey=3 } };
+			Assert.IsTrue(B.DefLinks.SetLinks(B.DefLinkType.ClinicSpecialty,3,new List<long> { 12,13 },listOld));
+			Assert.AreEqual("{\"DefNums\":[12,13],\"FKey\":3,\"LinkType\":\"ClinicSpecialty\"}",_kit.GetBody().ToJsonString());
+			AssertRequests("POST /deflinks/Set");
+			Assert.IsFalse(B.DefLinks.SetLinks(B.DefLinkType.ClinicSpecialty,3,new List<long> { 12,11 },listOld));
+			Assert.AreEqual(0,_kit.TakeRequests().Count);
+			Assert.ThrowsExactly<InvalidOperationException>(() => B.DefLinks.Insert(new B.DefLink()),"A single link would be written beside the API.");
+		}
+		#endregion Definitions
+
+		#region Workstations
+		private const string COMPUTER="WORKSTATION-1";
+
+		[TestMethod]
+		public void Heartbeat_IsBackground_AndSaysWhoseComputerItIs() {
+			Lists.Serve(ApiOperations.RecordComputerHeartbeat,x => new JsonObject { ["ComputerNum"]=3,["CompName"]=COMPUTER });
+			ApiWorkstations.RecordHeartbeat(COMPUTER,"workstation-1");
+			Assert.AreEqual("{\"CompName\":\"WORKSTATION-1\"}",_kit.GetBody().ToJsonString());
+			ApiWorkstations.RecordHeartbeat(COMPUTER,"APPSERVER-1");
+			Assert.AreEqual("{\"CompName\":\"WORKSTATION-1\",\"CopyPrintersFrom\":\"APPSERVER-1\"}",_kit.GetBody().ToJsonString(),"A remote-desktop client.");
+			B.Computers.ClearHeartBeat(COMPUTER);
+			Assert.AreEqual("{\"CompName\":\"WORKSTATION-1\",\"Stopping\":true}",_kit.GetBody().ToJsonString());
+			Assert.IsTrue(_kit.Server.GetRequests().All(x => x.GetHeader("Openpms-Background")=="true"),"None is the user's activity.");
+		}
+
+		[TestMethod]
+		public void ComputerAndPrinters_OneRequestEach() {
+			Documents["/computers/3"]=new JsonObject { ["ComputerNum"]=3,["CompName"]=COMPUTER };
+			Lists.Serve(ApiOperations.DeleteComputer,x => null,x => "/computers/3");
+			Lists.Serve(ApiOperations.ClearComputerHeartbeats,x => null);
+			Lists.Serve(ApiOperations.SetPrinter,x => null);
+			Lists.Serve(ApiOperations.UseSimplePrinterSetup,x => null);
+			B.Computers.Delete(new B.Computer { ComputerNum=3,CompName=COMPUTER });
+			B.Computers.ShutDownOthers(COMPUTER);
+			Assert.AreEqual("{\"ExceptCompName\":\"WORKSTATION-1\"}",_kit.GetBody().ToJsonString());
+			B.Printers.PutForSit(CodeBase.PrintSituation.TPPerio,COMPUTER,"Example Printer",true);
+			Assert.AreEqual("{\"CompName\":\"WORKSTATION-1\",\"DisplayPrompt\":true,\"FileExtension\":\"\",\"IsVirtualPrinter\":false,\"PrintSit\":\"TPPerio\",\"PrinterName\":"
+				+"\"Example Printer\"}",_kit.GetBody().ToJsonString());
+			Assert.IsTrue(B.Printers.SetSimpleThroughApi(true,COMPUTER,"Example Printer"));
+			Assert.IsTrue((bool)_kit.GetBody()["IsSimple"]!);
+			AssertRequests("GET /computers/3","DELETE /computers/3","POST /computers/ClearHeartbeats","POST /printers/Set","POST /printers/UseSimple");
+		}
+
+		private static B.ComputerPref MakeSettings(long computerPrefNum) {
+			return new B.ComputerPref { ComputerPrefNum=computerPrefNum,ComputerName=COMPUTER,SensorType="D",TaskX=900,TaskY=625,ScanDocResolution=150,ScanDocQuality=40 };
+		}
+
+		private long AddSettings() {
+			return _kit.Rows.Add(SetupListOperations.TableComputerPref,new JsonObject { ["ComputerName"]=COMPUTER,["TaskX"]=900,["TaskY"]=625,["ScanDocResolution"]=150,
+				["ScanDocQuality"]=40 });
+		}
+
+		[TestMethod]
+		public void Settings_InTheBackground_OnlyWhatChanged_TheLastValueWins() {
+			long key=AddSettings();
+			Action? actionWaiting=null;
+			WorkstationSettingsQueue workstationSettingsQueue=new WorkstationSettingsQueue(x => actionWaiting=x);
+			B.ComputerPref computerPrefOld=MakeSettings(key);
+			B.ComputerPref computerPref=MakeSettings(key);
+			computerPref.Zoom=110;
+			workstationSettingsQueue.Save(computerPref,computerPrefOld);
+			computerPref.Zoom=120;
+			workstationSettingsQueue.Save(computerPref,computerPrefOld);
+			Assert.AreEqual(0,_kit.TakeRequests().Count,"The window that changed it does not wait.");
+			_kit.Rows.ChangeElsewhere(SetupListOperations.TableComputerPref,key,"GraphicsSimple","Simple2D");
+			actionWaiting!();
+			AssertRequests("GET /computerprefs/"+key,"PUT /computerprefs/"+key);
+			JsonObject jsonObjectStored=_kit.Rows.Get(SetupListOperations.TableComputerPref,key)!;
+			Assert.AreEqual(120,(int)jsonObjectStored["Zoom"]!);
+			Assert.AreEqual("Simple2D",(string)jsonObjectStored["GraphicsSimple"]!,"What another computer set stays.");
+			//The next change sends itself alone.
+			computerPref.TaskDock=1;
+			workstationSettingsQueue.Save(computerPref,computerPrefOld);
+			actionWaiting!();
+			Assert.AreEqual("{\"TaskDock\":1}",_kit.GetBody().ToJsonString());
+		}
+
+		[TestMethod]
+		public void Settings_WhileTheApiIsAway_WaitForTheNextHeartbeat_ARefusalIsDropped() {
+			long key=AddSettings();
+			Action? actionWaiting=null;
+			WorkstationSettingsQueue workstationSettingsQueue=new WorkstationSettingsQueue(x => actionWaiting=x);
+			B.ComputerPref computerPref=MakeSettings(key);
+			computerPref.Zoom=120;
+			ApiRouting.FuncIsRoutedOverride=x => throw ApiAreaUnavailableException.MakeNotAnswering(x,"");
+			//A build whose area is routed and whose API does not answer: the window's call returns, and nothing is lost.
+			workstationSettingsQueue.Save(computerPref,MakeSettings(key));
+			actionWaiting!();
+			Assert.AreEqual(0,_kit.TakeRequests().Count);
+			ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.SetupLists;
+			workstationSettingsQueue.Retry();
+			actionWaiting!();
+			Assert.AreEqual(120,(int)_kit.Rows.Get(SetupListOperations.TableComputerPref,key)!["Zoom"]!);
+			//Refused: said in the log, and it does not come back with the next change.
+			Lists.RefusalNext=new FakeSetupListsApi.Refusal(403,"forbidden","Not permitted.");
+			Lists.Serve(ApiOperations.UpdateComputerPref,x => new JsonObject());
+			Documents["/computerprefs/"+key]=_kit.Rows.Get(SetupListOperations.TableComputerPref,key)!;
+			computerPref.GraphicsSimple=B.DrawingMode.Simple2D;
+			workstationSettingsQueue.Save(computerPref,MakeSettings(key));
+			actionWaiting!();
+			Lists.Serve(ApiOperations.UpdateComputerPref,x => x.Body.DeepClone(),x => "/computerprefs/"+key);
+			computerPref.TaskDock=1;
+			workstationSettingsQueue.Save(computerPref,MakeSettings(key));
+			actionWaiting!();
+			Assert.AreEqual("{\"TaskDock\":1}",_kit.GetBody().ToJsonString());
+		}
+
+		[TestMethod]
+		public void Settings_OfAComputerThatHasNone_AreAdded_ThenChanged() {
+			Action? actionWaiting=null;
+			WorkstationSettingsQueue workstationSettingsQueue=new WorkstationSettingsQueue(x => actionWaiting=x);
+			B.ComputerPref computerPref=MakeSettings(0);
+			workstationSettingsQueue.Save(computerPref,computerPref);
+			B.ComputerPref computerPrefZoomed=MakeSettings(0);
+			computerPrefZoomed.Zoom=120;
+			workstationSettingsQueue.Save(computerPrefZoomed,computerPref);
+			actionWaiting!();
+			long key=workstationSettingsQueue.GetComputerPrefNum();
+			AssertRequests("POST /computerprefs","GET /computerprefs/"+key,"PUT /computerprefs/"+key);
+			JsonObject jsonObjectStored=_kit.Rows.Get(SetupListOperations.TableComputerPref,key)!;
+			Assert.AreEqual(COMPUTER,(string)jsonObjectStored["ComputerName"]!);
+			Assert.AreEqual(900,(int)jsonObjectStored["TaskX"]!);
+			Assert.AreEqual(120,(int)jsonObjectStored["Zoom"]!);
+		}
+
+		[TestMethod]
+		public void Settings_AWindowSavedSomeOfThem_WhatWaits_NeitherUndoesThem_NorIsLost() {
+			long key=AddSettings();
+			Action? actionWaiting=null;
+			WorkstationSettingsQueue workstationSettingsQueue=new WorkstationSettingsQueue(x => actionWaiting=x);
+			B.ComputerPref computerPref=MakeSettings(key);
+			computerPref.Zoom=120;
+			workstationSettingsQueue.Save(computerPref,MakeSettings(key));
+			B.ComputerPref computerPrefBefore=computerPref.Copy();
+			computerPref.GraphicsSimple=B.DrawingMode.Simple2D;
+			_kit.Rows.ChangeElsewhere(SetupListOperations.TableComputerPref,key,"GraphicsSimple","Simple2D");//as Graphics saved it
+			workstationSettingsQueue.NoteStored(computerPref,computerPrefBefore);
+			actionWaiting!();
+			Assert.AreEqual("{\"Zoom\":120}",_kit.GetBody().ToJsonString());
+			Assert.AreEqual("Simple2D",(string)_kit.Rows.Get(SetupListOperations.TableComputerPref,key)!["GraphicsSimple"]!);
+		}
+
+		[TestMethod]
+		public void Settings_OfAnotherComputer_AreSavedAtOnce_AndRefusedToItsWindow() {
+			long key=AddSettings();
+			B.ComputerPref computerPref=MakeSettings(key);
+			computerPref.ComputerName="WORKSTATION-2";
+			B.ComputerPref computerPrefOld=computerPref.Copy();
+			computerPref.GraphicsUseDirectX11=B.YN.No;
+			Assert.IsTrue(B.ComputerPrefs.Update(computerPref,computerPrefOld));
+			Assert.AreEqual("{\"GraphicsUseDirectX11\":\"No\"}",_kit.GetBody().ToJsonString());
+			_kit.Rows.DeleteElsewhere(SetupListOperations.TableComputerPref,key);
+			computerPref.GraphicsUseDirectX11=B.YN.Yes;
+			Assert.AreEqual(404,Assert.ThrowsExactly<ApiException>(() => B.ComputerPrefs.Update(computerPref,computerPrefOld)).Status);
+		}
+		#endregion Workstations
+
+		#region Languages
+		[TestMethod]
+		public void Phrases_AreCollected_AndSentTogether_AndWaitWhileTheApiIsAway() {
+			Lists.Serve(ApiOperations.CreateLanguages,x => null);
+			PhraseQueue phraseQueue=new PhraseQueue(new ManualTimeProvider());
+			for(int i=0;i<ApiLanguages.PhrasesMax+1;i++) {
+				phraseQueue.Add(new B.Language { ClassType="FormExample",English="Phrase "+i });
+			}
+			ApiRouting.FuncIsRoutedOverride=x => throw ApiAreaUnavailableException.MakeNotAnswering(x,"");
+			phraseQueue.Send();
+			Assert.AreEqual(ApiLanguages.PhrasesMax+1,phraseQueue.CountQueued());
+			ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.SetupLists;
+			phraseQueue.Send();
+			Assert.AreEqual(0,phraseQueue.CountQueued());
+			Assert.AreEqual("{\"Items\":[{\"ClassType\":\"FormExample\",\"English\":\"Phrase 500\"}]}",_kit.GetBody().ToJsonString());
+			AssertRequests("POST /languages/Add","POST /languages/Add");
+			//Refused: dropped, not sent every half minute for ever.
+			phraseQueue.Add(new B.Language { ClassType="FormExample",English="Phrase" });
+			Lists.RefusalNext=new FakeSetupListsApi.Refusal(400,"validation_failed","The request is invalid.");
+			phraseQueue.Send();
+			Assert.AreEqual(0,phraseQueue.CountQueued());
+		}
+
+		[TestMethod]
+		public void PhrasesDeleted_AndTranslationsSet() {
+			Lists.Serve(ApiOperations.DeleteLanguages,x => null);
+			Lists.Serve(ApiOperations.SetLanguagePat,x => null);
+			ApiLanguages.DeletePhrases("FormExample",new List<string> { "Save","Cancel" });
+			Assert.AreEqual("{\"Items\":[{\"ClassType\":\"FormExample\",\"English\":\"Save\"},{\"ClassType\":\"FormExample\",\"English\":\"Cancel\"}]}",_kit.GetBody().ToJsonString());
+			ApiLanguages.SetPrefTranslation("RecallPostcardMessage","spa","");
+			Assert.AreEqual("{\"Language\":\"spa\",\"PrefName\":\"RecallPostcardMessage\",\"Translation\":\"\"}",_kit.GetBody().ToJsonString(),"An empty message is kept.");
+			ApiLanguages.SetEFormFieldTranslation(9,"spa","Nombre");
+			Assert.AreEqual("{\"EFormFieldDefNum\":9,\"Language\":\"spa\",\"Translation\":\"Nombre\"}",_kit.GetBody().ToJsonString());
+			AssertRequests("POST /languages/Delete","POST /languagepats/Set","POST /languagepats/Set");
+		}
+		#endregion Languages
+	}
+}

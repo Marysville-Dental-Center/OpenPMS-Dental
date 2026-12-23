@@ -1,8 +1,9 @@
 # Setup lists, part 1, onto the OpenPMS API (API-MIGRATE, track M-A, part A1)
 
-Status (2026-12-22): inventory and design from the code, nothing built. The bugs of section 9 are fixed, in the program or, where the entry says so, in the API that replaces its saving code (owner, 2026-12-22), and the API builds the fixed behaviour. The questions of section 10 are answered (owner, 2026-12-22): as recommended.
+Status (2026-12-22): **the program's side is built** (sections 5 and 7; [port note MA-ROUTE-1](../port-notes/MA-ROUTE-1.md)) against the specification `940405e`, and **switched off**: the area is
+in no release, so the program still saves these lists itself. Sections 3 and 4 say what each save does. The bugs of section 9 are fixed, in the program or, where the entry says so, in the API that replaces its saving code (owner, 2026-12-22), and the API builds the fixed behaviour. The questions of section 10 are answered (owner, 2026-12-22): as recommended.
 
-Inventory and design, from the program's code of 2026-12-22 (`bb3c95a45`). The service reproduces the program's behaviour from this file. Nothing here is built.
+Inventory from the program's code of 2026-12-22 (`bb3c95a45`). The service reproduces the program's behaviour from this file.
 
 Paths are repo-relative. Short forms: **BI/** = `OpenPmsDentalBusiness/Data Interface/`, **F/** = `OpenPmsDental/Forms/`, **W/** = `WpfControlsOD/Frms/` (its files end in `.xaml.cs`), **MM/** =
 `OpenPmsDental/Main Modules/`. Messages in quotes are exact. "Signal" is `InvalidType` (name and number); "log" is the security log (permission type: text).
@@ -10,7 +11,7 @@ Paths are repo-relative. Short forms: **BI/** = `OpenPmsDentalBusiness/Data Inte
 ## 1. Summary
 
 - 39 tables: 37 kept, 1 whose writer has no caller (`dispsupply`), 1 written only by other areas' saves (`deflink`). About 125 reachable writer methods, raw SQL included.
-- The specification has 179 operations for 38 of them (`autonoteproccode` has none). The service serves 2: `listDefinitions` and `getDefinition`.
+- The specification has the operations of section 5 for 38 of them; `autonoteproccode` has none.
 - **Most tables are plain rows** and fit one generic layer (section 6). Only definitions, chart views, quick paste, auto note import and Setup > Computers write a log line with
   the write itself.
 - **Hard 1: definitions.** One table, 58 categories, each with its own value, hide and delete rule; 20 source files insert or change them, most outside this area.
@@ -18,9 +19,6 @@ Paths are repo-relative. Short forms: **BI/** = `OpenPmsDentalBusiness/Data Inte
   merge with its fields.
 - **Hard 3: writes with no user action:** the workstation's row and heartbeat (before sign-in today), workstation settings, untranslated phrases, chart view order, eForm
   translation repair.
-- **The specification asks for permissions the program does not** (5.3). One, `RequiredFields`, is an audit-only type nobody can be granted: as specified, no one could edit
-  that list.
-- Build order: plain rows (contact, site, equipment, then the rest), replace-the-list (quick paste, field links), definitions, the composite saves, computers last.
 
 ## 2. Tables
 
@@ -33,7 +31,7 @@ Paths are repo-relative. Short forms: **BI/** = `OpenPmsDentalBusiness/Data Inte
 | `displayfield`, `chartview` | kept | lists saved whole; the ortho chart's fields are saved with `orthocharttablink` (M-G) |
 | `displayreport` | kept | a fixed set of rows; only name, order, hidden and submenu change |
 | `automation`, `automationcondition` | kept | one save |
-| `autonote`, `autonotecontrol`, `autonoteproccode` | kept | `autonoteproccode` is a fork table, **missing in the specification** |
+| `autonote`, `autonotecontrol`, `autonoteproccode` | kept | `autonoteproccode` is a fork table, **missing in the specification** (5.4) |
 | `quickpastecat`, `quickpastenote` | kept | one save of two lists |
 | `dictcustom` | kept | |
 | `dashboardlayout`, `dashboardcell` | kept | the Graphic Reports window, not the patient dashboards |
@@ -550,19 +548,19 @@ One operation each. A question the server asks is described in 5.2.
 | S3 | Merge Billing Types | below | `mergeDefinitions` |
 | S4 | Merge Image Categories | below | `mergeDefinitions` |
 | S5 | Definitions: Up, Down, Alphabetize, closing | `definition.ItemOrder`, a log line each | `setDefinitionOrder` |
-| S6 | Automation OK | `automationcondition` rows (today at once), `automation` | `createAutomation`, `updateAutomation`, with `Conditions` |
-| S7 | Chart view OK | `chartview`, `displayfield`, log | `createChartView`, `updateChartView`, with `DisplayFields` |
+| S6 | Automation OK | `automationcondition` rows (today at once), `automation` | `saveAutomation` |
+| S7 | Chart view OK | `chartview`, `displayfield`, log | `saveChartView` |
 | S8 | Display Fields OK | `displayfield` of the category | `setDisplayFields` |
-| S9 | Ortho chart fields OK | `displayfield` inserts, updates, deletes; `orthocharttablink` | `setOrthoChartFields` |
+| S9 | Ortho chart fields OK | `displayfield` inserts, updates, deletes; `orthocharttablink` | none yet: stays direct, with M-G |
 | S10 | Quick Paste OK, and closing | `quickpastecat`, `quickpastenote`, log | `setQuickPasteNotes` |
 | S11 | Printer Setup OK, turning the simple interface on | every computer's `printer` rows; this one's Default; preference `EasyHidePrinters` | `useSimplePrinterSetup` |
-| S12 | Auto Note OK; Delete | `autonote`, `autonoteproccode`; [`sheetfielddef`] | `createAutoNote`, `updateAutoNote`, with `ProcCodes`; `deleteAutoNote` |
+| S12 | Auto Note OK; Delete | `autonote`, `autonoteproccode`; [`sheetfielddef`] | `createAutoNote`, `updateAutoNote`; `deleteAutoNote` |
 | S13 | Auto Note import | `autonotecontrol`, `autonote`, log | `importAutoNotes` |
-| S14 | Letter merge OK | `lettermerge`, `lettermergefield` | `createLetterMerge`, `updateLetterMerge`, with `FieldNames` |
-| S15 | Pharmacy OK | `pharmacy`, `pharmclinic` | `createPharmacy`, `updatePharmacy`, with `ClinicNums` |
+| S14 | Letter merge OK | `lettermerge`, `lettermergefield` | `saveLetterMerge` |
+| S15 | Pharmacy OK | `pharmacy`, `pharmclinic` | `savePharmacy` |
 | S16 | Graphic Reports Save | `dashboardcell`, `dashboardlayout` of a group | `setDashboardGroup` |
 | S17 | Required fields: add, remove; condition OK | `requiredfield`; `requiredfieldcondition` | `addRequiredFields`, `removeRequiredFields`, `setRequiredFieldConditions` |
-| S18 | Field links OK | `fielddeflink`, the whole table | `setFieldDefLinks` |
+| S18 | Field links OK | `fielddeflink`, the whole table | `replaceFieldDefLinks` |
 | S19 | Report Setup OK | 17 settings; the reporting server's settings and log; `grouppermission` of reports; `displayreport` | `setDisplayReports` for the last; the rest stays direct until M-K |
 | S20 | Computer first seen; heartbeat; shutdown | `computer`, `printer` | `recordComputerHeartbeat`, `clearComputerHeartbeats` |
 
@@ -580,81 +578,64 @@ this image category but the category will be marked hidden by this tool. Continu
 
 Neither merge applies the hide rules.
 
-## 5. Operations needed
+## 5. The operations
+
+As specified at `940405e` and called by the program (`Api/SetupLists/SetupListOperations.cs` lists them; the plain tables' come from `Api/Rows/ApiRowTables`). What the service does not serve is not called.
 
 ### 5.1 The list
 
-"Exists" = in the specification, not served by the service. Reads (`list...`, `get...`) exist for every table but `autonoteproccode`.
-
-| Operation | State | What must change |
+| Lists | Operations | Notes |
 |---|---|---|
-| `listDefinitions`, `getDefinition` | **served** | the list also answers an `ETag` for one `Category` |
-| `createDefinition`, `updateDefinition` | exists | the rules of 3.1; `IsShownForClaimAttach` (image categories); `Confirm` (5.2). `Category`, and an adjustment type's `ItemValue`, never change; `ItemOrder` is not taken (a new row goes last) |
-| `hideDefinition` `POST /definitions/{DefNum}/Hide` | **missing** | `Confirm`; the log line "Definition hidden:" |
-| `deleteDefinition` | exists | the rules of 3.1.2; `Confirm` |
-| `setDefinitionOrder` `POST /definitions/SetOrder` | **missing** | `Category`, `DefNums` (all, hidden included), `If-Match` of the category's list; fixed categories refused; a log line for each row that moved |
-| `mergeDefinitions` `POST /definitions/Merge` | **missing** | `DefNumFrom`, `DefNumInto`, `Confirm`; categories 4 and 18 only |
-| `setDefLinks` `POST /deflinks/Set` | **missing** | `LinkType`, `FKey`, `DefNums`: the links become exactly these; the permission by link type (3.12) |
-| create, update, delete of `Site`, `ZipCode`, `StateAbbr`, `Letter`, `Contact`, `DictCustom`, `Equipment`, `LanguageForeign`, `CertEmployee`, `AutoNoteControl` | exists | the permissions of 5.3, the checks of 3.2 and 3.3 |
-| `createCounty`, `updateCounty`, `deleteCounty` | exists | the rename reaches `patient.County`; the delete checks `patient` only |
-| `createCert`, `updateCert`, `deleteCert` | exists | `ItemOrder` by the server |
-| `setCertOrder` `POST /certs/SetOrder` | **missing** | `CertCategoryNum`, `CertNums` |
-| `createLetterMerge`, `updateLetterMerge`, `deleteLetterMerge` | not enough | `FieldNames` in the body and the answer |
-| `createPharmacy`, `updatePharmacy`, `deletePharmacy` | not enough | `ClinicNums` |
-| `createPharmClinic` | exists | no permission (a prescription's save); an existing link is answered with 200, not 409 |
-| `createAutomation`, `updateAutomation`, `deleteAutomation` | not enough | `Conditions`, the whole list; the single conditions' operations stay unused |
-| `createAutoNote`, `updateAutoNote`, `deleteAutoNote` | not enough | `ProcCodes`; the delete's `Confirm`, with the sheet fields it would delete |
-| `importAutoNotes` `POST /autonotes/Import` | **missing** | `AutoNotes` (name, text), `AutoNoteControls` (name, type, label, options); answers the two counts |
-| `createChartView`, `updateChartView`, `deleteChartView` | not enough | `DisplayFields`; the log lines |
-| `setChartViewOrder` `POST /chartviews/SetOrder` | **missing** | all `ChartViewNums`, and `MovedChartViewNum` for the log line |
-| `setDisplayFields` `PUT /displayfields/Categories/{Category}` | **missing** | the rows in order, or `IsDefault`: only the program knows its default lists |
-| `setOrthoChartFields` | **missing** | with M-G |
-| `setDisplayReports` `PUT /displayreports` | **missing** | the rows shown; `updateDisplayReport` stays unused |
-| `setQuickPasteNotes` `PUT /quickpastecats` | **missing** | categories in order, each with its notes in order; a new one has no key; answers the saved lists |
-| `setDashboardGroup` `PUT /dashboardlayouts/Groups/{DashboardGroupName}` | **missing** | the tabs with their cells |
-| `addRequiredFields` `POST /requiredfields/Add`, `removeRequiredFields` `POST /requiredfields/Remove` | **missing** | several at once |
-| `setRequiredFieldConditions` `PUT /requiredfields/{RequiredFieldNum}/Conditions/{ConditionType}` | **missing** | an empty list removes the condition |
-| `setFieldDefLinks` `PUT /fielddeflinks` | **missing** | the whole list |
-| `setInsPlanPreferences` `POST /insplanpreferences/Set` | **missing** | `PlanNums`, `FKeyType`, `FKey`, `ValueString`, or null to delete |
-| `createLanguages` `POST /languages/Add`, `deleteLanguages` `POST /languages/Delete` | **missing** | up to 500 phrases a call; those already there are skipped |
-| `setLanguagePat` `POST /languagepats/Set` | **missing** | one of `PrefName` and `EFormFieldDefNum`; `Language`; `Translation` (empty deletes an eForm field's row, and is kept for a preference) |
-| `recordComputerHeartbeat` | not enough | `CopyPrintersFrom` (the host's name) for a remote-desktop client; the Default printer row under `EasyHidePrinters` |
-| `clearComputerHeartbeats` `POST /computers/ClearHeartbeats` | **missing** | `ExceptCompName`; writes the ShutDownNow signal and "Shutdown all workstations." |
-| `deleteComputer` | exists | deletes its printers too |
-| `createComputerPref`, `updateComputerPref` | exists | create answers the row when the name is there; the defaults of 3.4; another computer's row needs GraphicsEdit and takes only the two graphics columns |
-| `simplifyComputerGraphics`, `resetComputerZoom` `POST /computerprefs/{ComputerPrefNum}/...` | **missing** | the two log lines |
-| `setPrinter` `POST /printers/Set`, `useSimplePrinterSetup` `POST /printers/UseSimple` | **missing** | by `CompName` and `PrintSit`; the row is deleted when none is needed; S11 |
+| `contact`, `stateabbr`, `zipcode`, `letter`, `site`, `county`, `dictcustom`, `equipment`, `languageforeign`, `cert`, `certemployee`, `autonotecontrol` | get, create, update, delete | plain rows ([api-rows.md](api-rows.md)); the rename of a county reaches its patients |
+| `autonote` | `getAutoNote`, `createAutoNote`, `updateAutoNote`, `deleteAutoNote`, `importAutoNotes` | plain rows; without the procedure codes and without the question about sheet fields (5.4) |
+| `cert`, order | `reorderCerts` | the certifications that move and their places |
+| `pharmclinic` | `createPharmClinic` | a prescription's save; a link that is there is answered |
+| `insplanpreference` | `setInsPlanPreferences` | up to 1,000 plans; `ValueString` null removes |
+| `lettermerge`, `pharmacy`, `automation`, `chartview`, with their rows | `get...Whole`, `save...`, `delete...` | one `ETag` for the record and its rows; the delete takes the rows with it |
+| `chartview`, order | `setChartViewOrder` | every view, and the one moved, for the log |
+| `definition` | `getDefinition`, `createDefinition`, `updateDefinition`, `hideDefinition`, `deleteDefinition`, `setDefinitionOrder`, `mergeDefinitions` | the rules of 3.1; questions by 5.2 |
+| `deflink` | `setDefLinks` | the record's links of a type become exactly these |
+| `quickpastecat`, `quickpastenote` | `getAllQuickPasteNotes`, `setQuickPasteNotes` | the categories in order, each with its notes |
+| `fielddeflink` | `getAllFieldDefLinks`, `replaceFieldDefLinks` | the whole list |
+| `displayfield` of a category | `getDisplayFieldsOfCategory`, `setDisplayFields` | the rows, or `IsDefault` |
+| `displayreport` | `getAllDisplayReports`, `setDisplayReports` | only the reports that changed are sent |
+| `dashboardlayout`, `dashboardcell` | `getDashboardGroup`, `setDashboardGroup` | by the group's name |
+| `requiredfield`, `requiredfieldcondition` | `addRequiredFields`, `removeRequiredFields`, `getRequiredFieldConditions`, `setRequiredFieldConditions` | conditions by field and type |
+| `computer` | `getComputer`, `deleteComputer`, `recordComputerHeartbeat`, `clearComputerHeartbeats` | |
+| `computerpref` | `getComputerPref`, `createComputerPref`, `updateComputerPref`, `simplifyComputerGraphics`, `resetComputerZoom` | |
+| `printer` | `setPrinter`, `useSimplePrinterSetup` | the second also saves `EasyHidePrinters`, turned on or off |
+| `language` | `createLanguages`, `deleteLanguages` | up to 500 phrases |
+| `languagepat` | `setLanguagePat` | one of `PrefName` and `EFormFieldDefNum` |
 
-Counts: 179 specified for these tables, of which 2 served; 25 to add; 16 of the existing not enough as they are.
+The permissions are the program's (3.2 to 3.12).
 
 ### 5.2 Questions, lists and refusals
 
 - **A question that depends on the server's data.** The first call answers 409 with code `confirm_required` and a `Reason`; the program shows its own text and repeats the call
-  with `Confirm: [Reason]`. Reasons: `definition_in_use`, `billing_type_in_use`, `auto_notes_uncategorized`, `task_attachment_category`, `sheet_fields_deleted`,
-  `abbreviation_in_use`. A question the window can ask by itself ("Delete Site?", a future date) stays in the window.
-- **A list replaced whole** needs the version it was read at. The read answers an `ETag` over the rows of that list, the write needs `If-Match`, a stale one answers 412. The
-  specification does this already (`listSpeechDevices`, `setSpeechDevices`). So a row missing from an old list is never deleted by mistake; the program reloads and says so.
-- **Codes for refusals:** `required`, `invalid`, `too_long`, `in_use`, `duplicate`, `last_one`, `not_allowed_for_category`, each with the program's words and no patient names.
+  with `Confirm=<Reason>` in the query, more than one with commas. Reasons: `definition_in_use`, `billing_type_in_use`, `auto_notes_uncategorized`, `task_attachment_category`,
+  `abbreviation_in_use`. A question the window asks by itself before it saves is answered yes without asking twice; a question the window did not foresee (the API knows more than
+  this computer) is asked in the program's words. No leaves the window open and saves nothing.
+- **A list replaced whole, and a record with its rows,** need the version they were read at. The program's windows still read the database, so each save reads the list or record from
+  the API first, compares it with what the window loaded, and is refused when someone else changed it (`FuncIsAsLoaded`); then it goes with that read's `ETag`, and a stale one answers
+  412. So a row missing from an old list is never deleted by mistake.
+- **Codes for refusals:** `required`, `invalid`, `too_long`, `in_use`, `duplicate`, `last_one`, `not_allowed_for_category`, `list_changed`, each with the program's words and no patient names. Where the program
+  has a message of its own (a site, county, certification or definition in use), it is shown, with the names of the API's references.
 
-### 5.3 Where the specification differs from the program (the program is right)
+### 5.3 Where the specification differed from the program
 
-| Resource | Specification | Program |
-|---|---|---|
-| `requiredfields`, `requiredfieldconditions` | RequiredFields | **Setup**. RequiredFields (98) is an audit type with no box in Security: nobody can hold it |
-| `dashboardlayouts`, `dashboardcells` | DashboardWidget | read GraphicalReports; write GraphicalReportSetup |
-| `zipcodes`, `letters`, `lettermerges`, `lettermergefields`, `pharmacies` | Setup | **none**, any signed-in user (ZIP codes are added while entering a patient) |
-| `pharmclinics` | Setup | none (a prescription's save adds one) |
-| `dictcustoms`, update and delete | Setup | none |
-| `insplanpreferences` | ProcCodeEdit or InsPlanEdit | none of its own; keep the specification's |
-| `deflinks` | Setup, no update | by link type (3.12) |
-| `equipments`, delete | EquipmentDelete | the same, **dated by `DateEntry`** (the service has `Caller::require_dated`) |
-| `equipments`, create | an empty serial number gets a new one | an empty one is saved; the program proposes one |
-| `quickpastenotes.Abbreviation` | unique | a repeat is allowed after a question |
-| `counties`, delete | refused also for a screening group | `patient.County` only |
-| `definitions` | "only a few categories allow deleting an unused one" | exactly the table of 3.1.2 |
-| `computerprefs` | any user, own workstation | also another workstation's graphics and zoom |
-| `languagepats` | one for a text and language, else 409 | insert or update |
-| `languages` | no delete | deleted from Setup > Translations |
+The specification took the program's side in all of it (`940405e`): the permissions of required fields, graphic reports, ZIP codes, letters, pharmacies and custom words, an empty serial number, an abbreviation used
+twice, a county's delete, and rows that are there already.
+
+### 5.4 What it cannot carry yet
+
+| Gap | What the program does meanwhile, routed |
+|---|---|
+| `autonoteproccode` has no operation | An auto note is saved without them; when its procedure codes were changed the save is refused before anything is sent, and says so |
+| `deleteAutoNote` asks nothing (no `Confirm`), and does not say that it deletes the note's procedure codes and the sheet fields that name it | The window asks as before; the program deletes neither itself |
+| `Problem` does not list `Reason`, which the operations describe | It is read from the answer as they describe it; without one, a question is shown as a refusal |
+| The `If-Match` of `deleteAutomation`, `deleteChartView`, `deleteLetterMerge` and `deletePharmacy` is not said to be the record's own `ETag` or that of `get...Whole` | That of `get...Whole` is sent |
+| `ChartView.OrionStatusFlags` is not served | A changed one stops the save before it is sent; no window changes it |
+| The unused columns of `computerpref` (the sensor's, the old OpenGL chart's) are not served | A new row has the API's defaults for them |
 
 ## 6. Generic, or by hand
 
@@ -761,49 +742,49 @@ If only three: `contact`, `site`, quick paste. Definitions come right after, as 
 
 **Area.** One `ApiArea.SetupLists` for all of M-A (parts A1 and A2), with a feature `SetupListsArea` listed on `/definitions`; it lands switched off.
 
-**The routing goes in the business method**, one line after the Middle Tier check, for `Sites`, `ZipCodes`, `StateAbbrs`, `Letters`, `Contacts`, `Counties`, `DictCustoms`,
-`Equipments`, `LanguageForeigns`, `Certs`, `CertEmployees`, `AutoNoteControls`, `InsPlanPreferences`, `FieldDefLinks.Sync`, `DisplayReports.Sync`,
-`DisplayFields.SaveListForCategory`, `DashboardLayouts.SetDashboardLayout`, `Computers`, `ComputerPrefs` and `Printers`.
+**Where the routing is.** In the business methods, one line after the Middle Tier check, so that every caller follows; the direct code stays below. The calls themselves are in `OpenPmsDentalBusiness/Api/SetupLists/`:
 
-**Windows that must change**, where a chain of calls becomes one:
-
-| Window | Change |
+| File | What |
 |---|---|
-| F/FormAutomationEdit, F/FormAutomationConditionEdit, F/FormAutomation | no insert at Add; conditions kept in memory; one save (bug 13) |
-| F/FormAutoNoteEdit; F/FormAutoNotes | save with the codes; the delete's question from the server's answer; import in one call; Import and dragging need the permission (bug 12) |
-| F/FormChartView | view, columns and log in one call: a new `ChartViews.Save(view,listDisplayFields)` |
-| F/FormLetterMergeEdit, F/FormPharmacyEdit | the same, with their children |
-| W/FrmQuickPaste | Add Category in memory; one save at OK; closing writes nothing (bugs 15, 16) |
-| F/FormReqFieldCondEdit | one call for a condition (bug 17) |
-| F/FormDefEdit, FormDefEditImages, FormDefEditBlockout; OpenPmsDental/Logic/DefL.cs | the log line and the preference move to the server; `CanHideDef` shows what the server answers. New `Defs.Save`, `Defs.Hide`, `Defs.SetOrder` |
-| F/FormDefinitions, `UserControlSetupWizDefinitions` | on closing, `setDefinitionOrder` only for a category that is out of order |
-| F/FormBillingTypeMerge, F/FormImageCatMerge | one call |
-| F/FormPrinterSetup, `UserControlSetupWizPrinter` | `useSimplePrinterSetup`; the wizard's other `PutForSit` calls, one for each situation, stay single |
+| `SetupListCalls.cs` | the save of a record with its rows or of a whole list (read, compare, send, a lost answer sent again), a question asked, `IsDirect` |
+| `SetupListRefusal.cs`, and `SetupSaveL` for the windows | a refused save: the row as it is stored again, the text for the user, the window open |
+| `SetupListOperations.cs` | the operations of the area; the descriptions of auto notes and workstation settings |
+| `SetupListSignals.cs` | the signals the API sends, which the program no longer does |
+| `ApiSetupRecords.cs`, `ApiSetupWholeLists.cs`, `ApiDefinitions.cs`, `ApiWorkstations.cs`, `ApiLanguages.cs` | the saves |
 
-**Caches and signals.** Every cached table here keeps its cache, refreshed by today's signal, which the API writes. After its own write the program refreshes that cache at
-once, as `DataValid.SetInvalid` does. The windows' `SetInvalid` calls for these types only refresh locally when the area is routed, so the signal is not written twice. Later
-the events replace the signals.
+**A chain of calls became one save** in the business class, which routes it or runs the chain: `LetterMerges.SaveWithFields`, `Pharmacies.SaveWithClinics`, `ChartViews.SaveWithDisplayFields`, `DeleteWithDisplayFields`
+and `Move`, `AutoNotes.SaveWithProcCodes` and `Import`, `RequiredFields.InsertMany` and `DeleteMany`, `RequiredFieldConditions.SetConditions`, `Certs.SetOrder`, `Defs.SetOrder`, `FixItemOrders`,
+`MergeBillingTypes` and `MergeImageCats`, `DefLinks.SetLinks`, `Computers.ShutDownOthers`. A writer of single rows that a routed window no longer calls refuses to run beside the API (`CheckDirect`).
+
+**The old row.** An update takes the row as the window loaded it, for the comparison of 5.2. Definitions saved by a caller that has none (the perio colours, an auto note category dragged) are compared with what this computer's
+cache has.
+
+**Reads never need the API.** What only reads, opens a window or fills a list asks `IsDirect`, which answers without a call; so nothing stops working in a window that is only looked at while the API is away.
+
+**Caches and signals.** Every cached table here keeps its cache. After its own save a window refreshes this computer's cache as before (`DataValid.SetInvalid`); the signal to the others is left to the API, for the lists only the API
+writes. `Defs`, `DisplayFields` and `PatFields` are still signalled by the program too, because it writes some of their rows itself (imports of procedure codes, the ortho chart's fields, part 2): those lists are read twice.
 
 **Written with no user action, or before sign-in:**
 
-| What | Today | Routed |
+| What | Direct | Routed |
 |---|---|---|
-| The `computer` row and its printers | in the cache's own read, before sign-in | the cache read stops writing; `recordComputerHeartbeat` right after sign-in adds the row; until then the workstation has no `ComputerNum` and prints to the Windows default |
-| Heartbeat, every 3 minutes and at closing | errors swallowed | `recordComputerHeartbeat`; skipped while nobody is signed in; `Stopping` at closing, before the session ends |
-| The `computerpref` row, inserted on read | at first use, also on the sign-in screen (zoom) | defaults in memory until sign-in, then `createComputerPref` |
-| `ComputerPrefs.Update`, from 17 places | at once | one queue, sent in the background, the last value wins; a failure is logged and dropped: a zoom or a dock position never stops work |
-| `ClinicNum` at sign-out (BI/Clinics.cs:282) | direct | before the session is closed |
-| `language` phrases (not en-US) | one insert for each phrase shown | collected and sent as `createLanguages`, every 30 seconds while signed in |
-| Chart view and certification renumbering when a list is filled | a write | removed: the server keeps the order whole |
-| eForm radio button translations, on closing or filling a form | a write | with M-H; until then `setLanguagePat` |
+| The `computer` row and its printers | in the cache's own read, before sign-in | the cache read writes nothing; the first heartbeat after sign-in adds the row; until then the workstation has no `ComputerNum` and prints to the Windows default |
+| Heartbeat, at start, every 3 minutes and at closing | errors swallowed | `recordComputerHeartbeat`, not counted as the user's activity: at start in the background, then on its thread; none while nobody is signed in; `Stopping` at closing, before the session ends, for at most 5 seconds |
+| The `computerpref` row, inserted on read | at first use, also on the sign-in screen (zoom) | the defaults in memory; added in the background once somebody is signed in |
+| `ComputerPrefs.Update` of this computer | at once | one queue in the background (`WorkstationSettingsQueue`): only the columns that changed, the last value wins. While the API is away they wait for the next change or heartbeat; a refusal is logged and dropped |
+| `ClinicNum` at sign-out and closing | direct | the same queue, given at most 5 seconds before the session ends |
+| `language` phrases (not en-US) | one insert for each phrase shown | collected and sent as `createLanguages`, every 30 seconds while there are any |
+| Chart view and certification places when a list is filled | a write | none: the server keeps the places whole |
+| eForm radio button translations, on closing or filling a form | a write | `setLanguagePat` until M-H; a refusal is logged |
 
 **Written outside the class that owns the table:** `lettermerge` (BI/Defs.cs:681); `definition` (BI/ProcButtons.cs:134 and 15 inserts from 167 to 1820;
 BI/ProcedureCodes.cs:901, 958); `automation`, `computerpref`, `quickpastenote` (BI/DatabaseMaintenances.cs:1467, 4065, 9761); `automationcondition`
 (BI/AutomationDoNotBillIns.cs:94); `printer` (BI/Computers.cs:121, 154); `dashboardcell` (BI/DashboardLayouts.cs:41-61); `dispsupply` and `equipment` (BI/Providers.cs:958, 962:
 the merge builds its statements from a list of columns, so a search for `UPDATE equipment` misses them). F/FormTranslationCat.cs:60 writes such statements only **into a file**
-the user exports: not a writer.
+the user exports: not a writer. The definitions that `BI/ProcedureCodes.cs` deletes and inserts by SQL (`ResetApptProcsQuickAdd`) are still direct when this area is routed: they are M-B's, and `BI/ProcButtons.cs` part 2's.
 
-**Never routed:** the Central Manager's display fields (its own database). The area is routed only in a process that has a practice session.
+**Never routed:** the Central Manager's display fields (its own category, `CEMTSearchPatients`, in its own database). The area is routed only in a process that has a practice session: before it is switched on, the Central
+Manager's process must answer `IsDirect`.
 
 ## 8. Ties to other areas
 
@@ -814,16 +795,16 @@ the user exports: not a writer.
 | S3, billing types | `patient` (M-C), `procedurelog` (M-B), `insplan` (M-F), `preference`, `clinicpref` (M-K), `programproperty` (A2); `dunning`, **already the API's** and written directly today | **the API writes them all in `mergeDefinitions`** from the start: a merge is rare, one short statement for each table, and splitting it could leave half moved. A recorded exception to one writer per table |
 | S4, image categories | `document`, `mount`, `sheetfielddef`, `sheetfield` (M-H), `programproperty` (A2) | the same |
 | `updateCounty` | `patient.County` (M-C) | the same: one statement, no other rule |
-| `deleteAutoNote` | `sheetfielddef` (M-H) | the same, with the Sheets signal (31) |
+| `deleteAutoNote` | `sheetfielddef` (M-H) | the same, with the Sheets signal (31); the specification does not say so yet (5.4) |
 | S9, ortho chart fields | `orthocharttablink` (M-G) | stays direct, whole, until M-G, because a new field's key is needed for its link: the one part of `displayfield` not routed here |
-| S19, report setup | `preference`, `grouppermission` (M-K) | `setDisplayReports` first; the program's own writes after it, and it says what was not saved |
-| `deflink` | clinics (M-K), patients (M-C), operatories (M-D) | the parent must exist first, so `setDefLinks` follows the program's own save; each area then takes the links into its save. Recall types are routed already: add `BlockoutDefNums` to `createRecallType` and `updateRecallType` |
+| S19, report setup | `preference`, `grouppermission` (M-K) | `setDisplayReports` first: refused, nothing of the window is saved; then the program's own writes |
+| `deflink` | clinics (M-K), patients (M-C), operatories (M-D), recall types | the parent must exist first, so `setDefLinks` follows the program's own save, and says when it was refused; each area then takes the links into its save (`BlockoutDefNums` of a recall type) |
 | `fielddeflink`, cleared by a field definition's delete | `patfielddef`, `apptfielddef` (A2) | part of A2's delete operations |
-| `pharmclinic`, added by a prescription | `rxpat` (M-G) | `createPharmClinic` after the save |
-| `languagepat` of eForm fields | `eformfielddef` (M-H) | `setLanguagePat`; a deleted field clears its rows in M-H's operation |
+| `pharmclinic`, added by a prescription | `rxpat` (M-G) | `createPharmClinic` after the save; refused, the prescription is saved all the same |
+| `languagepat` of eForm fields | `eformfielddef` (M-H) | `setLanguagePat`; a deleted field's translations are cleared by it, one call for each language, until M-H's operation does |
 | Combine carriers (M-F); provider merge (M-K) | `automationcondition`; `equipment`, `dispsupply` | these merges stay whole in their own areas. Until those move, the service offers nothing and the program's one statement stays, listed by F0-1 as a known direct writer |
-| Database maintenance (three methods, 3.4, 3.6, 3.8) | | not run while the area is routed; the server's checks prevent new cases, and it refuses a second row for a `ComputerName` |
-| Definitions added by others (3.1.5) | | by that area's operation; until it moves, `createDefinition` before the program's own write |
+| Database maintenance (three methods, 3.4, 3.6, 3.8) | | routed, their check counts and their fix changes nothing and says so; the server's checks prevent new cases, and it refuses a second row for a `ComputerName` |
+| Definitions added by others (3.1.5) | | by that area's operation; until it moves, `Defs.Insert` goes through `createDefinition`, and the log line is the API's (without the suffix of a procedure button's visit) |
 
 ## 9. Bugs found
 
@@ -938,7 +919,7 @@ All but the parts marked **Fixed in the API** (2's log line, 5, 6, 7, 10, 11) ar
   `dashboardcell.CellType`, `computerpref.ComputerOS`), blank and null.
 - **Lists:** two computers edit quick paste, the second gets 412 and nothing is lost; a list equal to the default leaves no `displayfield` row; category None is refused.
 - **One test for each bug fixed** (section 9), first shown failing on the direct code.
-- **Program:** with the area on, any direct write of these tables fails the test; a cancelled Automation, Quick Paste or Required Field edit writes nothing; start, sign-in,
-  sign-out and heartbeat with the API away.
+- **Program (built):** `SetupListsRowsTests`, `SetupListsSavesTests` and `SetupListsDefinitionTests` in `tests/OpenPmsApiTests`, with no database, so that any direct write fails: every writer routed, what goes out,
+  what the window's objects hold, someone else's change, questions, refusals, lost answers, and the direct code with the area off.
 - **Keep:** `tests/M202Tests` and `tests/M2EMPTests` (deleting titles), `tests/M2ADJTests` (adjustment percent), `tests/P262ReportsTests` (report layout),
   `tests/LibSpellTests`, `tests/InventoryTests`, `tests/ToothChartHostTests` (Graphics window), and the `UnitTests` that use `Defs`.

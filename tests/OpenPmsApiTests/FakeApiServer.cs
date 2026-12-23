@@ -148,6 +148,8 @@ namespace OpenPmsApi.Tests {
 		public FakeClaimsApi? Claims { get; set; }
 		///<summary>API-ROWS: the plain resources this server serves, any described tables (FakeRowsApi), or null (none).</summary>
 		public FakeRowsApi? Rows { get; set; }
+		///<summary>MA-ROUTE-1: the setup lists that are more than plain rows (FakeSetupListsApi), or null (none).</summary>
+		public FakeSetupListsApi? SetupLists { get; set; }
 		///<summary>SCRIBE-1: the speech part (dictation jobs, the transcription computer, the devices) this server serves, or null (none).</summary>
 		public FakeSpeechApi? Speech { get; set; }
 
@@ -359,6 +361,10 @@ namespace OpenPmsApi.Tests {
 				}
 				Speech?.AddToCapabilities(systemCapabilities);
 				return Json(200,systemCapabilities);
+			}
+			//MA-ROUTE-1: what a test gave the server of the other setup lists (FakeSetupListsApi), before the plain resources beside them.
+			if(SetupLists!=null && SetupLists.IsPath(path)) {
+				return SetupLists.Answer(recordedRequest,method,path);
 			}
 			//API-ROWS: the plain resources, when a test gave the server some (FakeRowsApi).
 			if(Rows!=null && Rows.IsPath(path)) {
