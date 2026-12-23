@@ -3694,3 +3694,7 @@ Asked as cards after the inventories of chart and clinical, images and forms, an
 - **Who reads what:** **"By folder"**: everyone reads most of it; some folders are only for the user groups the practice chooses.
 - **Where:** **"Only in a browser"**: a web page that Open PMS links to, not a window of the program.
 - **What is wrong with the present one:** all four of the reasons offered: hard to write in, hard to find things, can't hold files well, looks outdated.
+- **Built, not adopted.** Offered an existing open-source wiki on the practice's own server, the owner answered: **"Just remove the wiki entirely. revamp it as an internal site. It'd run on rust, so the
+  api-service-impl should build it"**. So the wiki leaves the program, and the API's session designs and builds the site; the program only links to it.
+- **When the wiki leaves the program:** **"When the new site is ready"**. **Its present pages:** **"No, start fresh"**: nothing is brought over; the wiki's tables and files stay in the database and the image folder,
+  unread.

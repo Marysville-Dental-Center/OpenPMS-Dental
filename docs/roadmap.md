@@ -11,10 +11,11 @@ Status on 2026-12-20.
 Not scheduled yet; the owner sets the order. The designs of work that is already built (the CRM, PREDET, SREL) are under "Built from
 these designs", below.
 
-### A new wiki that holds the practice's documents
+### The wiki becomes an internal site
 
-Owner, 2026-12-22: "Completely revamp wiki actually. OD's wiki is not very good. We also want to have all of the clinic's documents in the wiki." The present wiki stays as it is until the new one is designed with
-the owner and built; it is not moved to the OpenPMS API ([decision](decisions/owner-questions.md#the-questions-of-wave-3-the-wiki-and-image-storage-2026-12-22)).
+Owner, 2026-12-22: "Completely revamp wiki actually. OD's wiki is not very good. We also want to have all of the clinic's documents in the wiki." and "Just remove the wiki entirely. revamp it as an internal site."
+A site used in a browser, for how-to pages and policies, the practice's files, and licenses and contracts with a reminder before they expire; who reads what is set by folder; no patient documents. It is built beside the
+OpenPMS API, not in this repository; the program loses its wiki one release after the site is in use and links to it ([design](specs/wiki-removal.md); [decision](decisions/owner-questions.md#the-new-wiki-first-answers-2026-12-22)).
 
 ### A patient transfer between practices that works
 
