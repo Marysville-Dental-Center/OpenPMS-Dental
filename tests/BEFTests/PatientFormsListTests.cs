@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.Data;
+using System.IO;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness;
@@ -55,6 +56,16 @@ namespace BEFTests {
 
 		private static PatientFormActionState State(List<PatientFormActionState> listStates,EnumPatientFormAction action) {
 			return listStates.Single(x => x.Action==action);
+		}
+
+		[TestMethod]
+		public void GetImportLogLine_NamesTheField_NeverTheSocialSecurityNumber() {
+			Assert.AreEqual("SSN changed\r\n",PatientFormsList.GetImportLogLine("SSN","000001234","000005678"));
+			Assert.AreEqual("City changed from 'Oldtown' to 'Newtown'\r\n",PatientFormsList.GetImportLogLine("City","Oldtown","Newtown"));
+			//The window writes its lines with it, and no other way.
+			string source=File.ReadAllText(TestDb.FindRepoFile(Path.Combine("OpenPmsDental","Forms","FormSheetImport.cs")));
+			StringAssert.Contains(source,"PatientFormsList.GetImportLogLine(");
+			Assert.IsFalse(source.Contains(" changed from '"));
 		}
 
 		[TestMethod]

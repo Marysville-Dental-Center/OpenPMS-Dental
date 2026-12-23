@@ -139,6 +139,8 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 
 ([port note](../port-notes/BUGS-PATIENTS.md))
 
+- **Importing a form no longer writes the Social Security number into the Audit Trail.** The import window wrote the old and the new number; the line now says only that it changed. Lines written before stay in the
+  Audit Trail, which staff with the Audit Trail permission can read.
 - Moving a guarantor to their own family no longer erases the family's notes.
 - Provider setup, Reassign: a patient who already has the provider they saw most is no longer moved to the one they saw second most.
 - Provider setup, Reassign: of providers a patient saw equally often, their present one stays.
@@ -216,6 +218,8 @@ Found while the program's saves were listed for their move to the OpenPMS API, m
 ([port note](../port-notes/CLAIMS-MOVE-8.md))
 
 - Adding a procedure for a patient who already has planned procedures no longer makes second insurance estimates for them, which stopped their claim.
+- Edit Claim: OK no longer undoes what the program did to the claim while the window was open, such as marking it Sent or Received or filing the payer's claim number.
+  When you changed the same field, it says so and saves nothing.
 
 ### Insurance plans and fees
 

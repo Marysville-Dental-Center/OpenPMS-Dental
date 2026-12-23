@@ -828,6 +828,15 @@ Found while fixing:
 34. `DI/Popups.cs:147` (found by the API's builder): a super family's head who leaves it alone gets a second copy of each of their own popups: `CopyForMovingSuperFamily` copies a leaving patient's popup to the head, who is
     the same patient.
     **Fixed in the API**, not in the program: no copy when the patient is the head; the level changes as before.
+35. `OpenPmsDentalBusiness/HL7/MessageParser.cs:1227` (35 to 38 found by the API's builder): the guarantor of a GT1 segment becomes the patient's guarantor as they are, also when they have a guarantor of their own, and
+    also when the patient heads a family: a chain of guarantors, with members no family shows.
+    **Fixed in the API** (`importHl7Patient`), not in the program: every guarantor stored heads their own family.
+36. `HL7/MessageParser.cs:657` and `:2131`: the line of a changed primary provider is worded after the change, so it names the new provider twice.
+    **Fixed in the API**, not in the program: from the provider before to the new one.
+37. `F/FormSheetImport.cs:3590`: the import window's line in the Audit Trail quoted every changed field as its grid shows it, the old and the new Social Security number too.
+    **Fixed**: `SSN changed`, as the automatic import and Edit Patient do (`PatientFormsList.GetImportLogLine`). The API: the same. The rows written before stay as they are until the owner decides.
+38. `DI/DatabaseMaintenances.cs:6637`: `PatientInvalidSuperFamilyHead` takes from the number fixed every patient who joins, among them those who had the invalid head, so it can report 0 fixed and then writes no `dbmlog` rows.
+    **Fixed in the API** (`runPatientsMaintenanceCheck`), not in the program: each patient is counted once, and the log rows are written whenever something was changed.
 
 In the service: 5.2 rows 2, 5, 6 and 12, and `createRefAttach`'s text for a custom referral.
 

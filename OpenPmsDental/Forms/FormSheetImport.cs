@@ -3602,8 +3602,8 @@ namespace OpenPmsDental {
 				return "";
 			}
 			for(int i = 0;i<listGridRowsEdited.Count;i++) {
-				stringBuilder.Append($"{listGridRowsEdited[i].Cells[indexFieldName].Text} changed from '{listGridRowsEdited[i].Cells[indexCurrentValue].Text}'");
-				stringBuilder.Append($" to '{listGridRowsEdited[i].Cells[indexImportValue].Text}'\r\n");
+				stringBuilder.Append(PatientFormsList.GetImportLogLine(listGridRowsEdited[i].Cells[indexFieldName].Text,
+					listGridRowsEdited[i].Cells[indexCurrentValue].Text,listGridRowsEdited[i].Cells[indexImportValue].Text));
 			}
 			return stringBuilder.ToString();
 		}

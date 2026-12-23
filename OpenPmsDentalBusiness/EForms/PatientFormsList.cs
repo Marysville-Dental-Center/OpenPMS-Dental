@@ -279,6 +279,15 @@ namespace OpenPmsDentalBusiness {
 		}
 		#endregion Status text
 
+		///<summary>The Audit Trail's line for a field the import window changed. The Social Security number is named only: neither the old nor the new one is
+		///ever written to the audit trail, as EFormImport and Edit Patient do.</summary>
+		public static string GetImportLogLine(string fieldName,string valueOld,string valueNew) {
+			if(fieldName=="SSN") {
+				return "SSN changed\r\n";
+			}
+			return fieldName+" changed from '"+valueOld+"' to '"+valueNew+"'\r\n";
+		}
+
 		#region Import audit entries
 		///<summary>The audit entry text (permission SheetEdit, FKey SheetNum) that records a sheet import from the Import window.</summary>
 		public static string GetImportLogTextSheet(long sheetNum,string description) {

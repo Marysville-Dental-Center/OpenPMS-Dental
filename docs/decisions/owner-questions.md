@@ -3662,6 +3662,13 @@ What it means: the setting decides only who sends claims. On, the program sends 
 and the rest of the claims work, which since 2026-12-16 stayed in the program with the setting on. So claims have one writer everywhere, the API. How it is reached, and what belongs to sending:
 [legacy-claims-sending.md](../specs/legacy-claims-sending.md).
 
+Asked as cards the same day, for the full design ([legacy-claims-sending.md](../specs/legacy-claims-sending.md)):
+
+- **Canada** comes later, as a step of its own; until then the new version does not start at a Canadian practice with the setting on, and says why: **"Yes, later"**.
+- **Reports and ERAs** are fetched automatically under whoever is signed in, named on each record: **"Yes, anyone"**.
+- **Eligibility checks** stay on the practice's own connection; the API keeps the results: **"Yes, keep it"**.
+- **Claims waiting for a provider's attachments** are held at these practices too: **"Yes, hold them"**.
+
 ## The Account's claim deliveries, the arrival time, and the code imports (2026-12-22)
 
 - **G-ACCT-DELIVERY** (a claim's delivery in the Account, asked for by staff; the owner on building it: "yes"): **"Approve"**. The words for a delivered claim's number, in the Account and in Edit Claim: **"claim
