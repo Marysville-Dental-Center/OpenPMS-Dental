@@ -40,7 +40,17 @@ RX_HEX64 = re.compile(r"^[0-9a-f]{64}$")
 # The C# name of a schema whose own name is a table class of the program that most files use beside OpenPmsDentalBusiness.Api: the same
 # name there would make every such use ambiguous (SP-STMT: mergePatients answers with the Patient schema; PAYPLAN-PROJ:
 # listProjectedPayPlanCharges answers with PayPlanCharge; NAMES: RecordReference, the program's own in OpenPmsDentalBusiness).
-CLASS_NAMES = {"Patient": "ApiPatient", "PayPlanCharge": "ApiPayPlanCharge", "RecordReference": "ApiRecordReference"}
+CLASS_NAMES = {"Patient": "ApiPatient", "PayPlanCharge": "ApiPayPlanCharge", "RecordReference": "ApiRecordReference",
+               # MA-ROUTE: the setup lists' tables.
+                "AutoNote": "ApiAutoNote", "AutomationCondition": "ApiAutomationCondition", "Cert": "ApiCert", "Computer": "ApiComputer",
+                "ComputerPref": "ApiComputerPref", "County": "ApiCounty", "DashboardCell": "ApiDashboardCell", "Def": "ApiDef",
+                "DefLink": "ApiDefLink", "DisplayField": "ApiDisplayField", "DisplayReport": "ApiDisplayReport", "FieldDefLink": "ApiFieldDefLink",
+                "HL7DefField": "ApiHL7DefField", "HL7Msg": "ApiHL7Msg", "ImagingDeviceSettings": "ApiImagingDeviceSettings",
+                "LetterMergeField": "ApiLetterMergeField", "MountItemDefGuide": "ApiMountItemDefGuide", "PatFieldPickItem": "ApiPatFieldPickItem",
+                "PharmClinic": "ApiPharmClinic", "Program": "ApiProgram", "ProgramProperty": "ApiProgramProperty", "ProviderErx": "ApiProviderErx",
+                "QuickPasteNote": "ApiQuickPasteNote", "RequiredField": "ApiRequiredField", "RequiredFieldCondition": "ApiRequiredFieldCondition",
+                "RxAlert": "ApiRxAlert", "RxDef": "ApiRxDef", "ScheduledProcess": "ApiScheduledProcess", "UserQuery": "ApiUserQuery",
+                "WikiListHist": "ApiWikiListHist", "WikiPage": "ApiWikiPage"}
 
 
 def read_pin():

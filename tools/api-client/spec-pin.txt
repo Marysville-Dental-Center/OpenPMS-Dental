@@ -85,8 +85,11 @@
 # Idempotency-Key on some single updates, Problem.count and the kinds of record a 409 in_use names (docs/specs/api-rows.md); fdd89c4 before them adds only
 # the permission SpeechDictate to the core's enum, and 38569f3, 3f31ad9 and ccb6131 after them correct x-permission of claims, recall and appointment
 # type operations to what the program's windows check.
+# MA-ROUTE to 940405e with the setup lists, scheduling and procedures of the migration's first wave (128 operations new; 52 for single rows of lists
+# that are saved whole are gone, which no service served; a chart view is saved whole, so rows.txt no longer has it); 3b5c912 and 4dece86 (rows moved
+# by one operation; dates that were called times), 8e375d1 (a claim goes to its payer once) and what is between them.
 # Move the pin to the first tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
-commit=ccb6131f0c81b1acca3a8f228c30bba5d8020288
+commit=940405eea0deadc69fd1bdf8a184f9038ffcc025
 version=1.0.0-draft
-bundle-sha256=781a7a0e381aae95c8a980f80e4d64fc25f4e3543e2af7875919f8fd51b055dc
+bundle-sha256=4b6e90c69a55d0de4f4d36aa7e9094560bb0772df4d494614237680498e7aba9

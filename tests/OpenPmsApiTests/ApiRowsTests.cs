@@ -112,7 +112,7 @@ namespace OpenPmsApi.Tests {
 			Assert.IsTrue(jsonObjectBody.ContainsKey("ProvNumCheckedOut") && jsonObjectBody["ProvNumCheckedOut"]==null,"No key is null.");
 			Assert.AreEqual("\"\"",jsonObjectBody["Location"]!.ToJsonString(),"Null text is empty text.");
 			Assert.AreEqual("1234.5",jsonObjectBody["PurchaseCost"]!.ToJsonString());
-			Assert.AreEqual("10.13",jsonObjectBody["MarketValue"]!.ToJsonString(),"A number that is not money, as the program's writers round it.");
+			Assert.AreEqual("10.126",jsonObjectBody["MarketValue"]!.ToJsonString(),"Money: the API rounds it to cents.");
 			Assert.IsFalse(jsonObjectBody.ContainsKey("DateEntry"),"The API's own to write.");
 			ApiRows.Insert(new B.TimeAdjust { EmployeeNum=3,TimeEntry=new DateTime(2026,7,1,9,30,15,500),RegHours=new TimeSpan(-26,-5,-6) });
 			jsonObjectBody=GetBody("POST");
@@ -124,8 +124,10 @@ namespace OpenPmsApi.Tests {
 			jsonObjectBody=GetBody("POST");
 			Assert.AreEqual("Income",(string)jsonObjectBody["AcctType"]!);
 			Assert.AreEqual(Color.FromArgb(255,1,2,3).ToArgb(),(int)jsonObjectBody["AccountColor"]!);
-			ApiRows.Insert(new B.ChartView { ProcStatuses=B.ChartViewProcStat.TP|B.ChartViewProcStat.C });
-			CollectionAssert.AreEquivalent(new[] { "TP","C" },GetBody("POST")["ProcStatuses"]!.AsArray().Select(x => (string)x!).ToList());
+			ApiRows.Insert(new B.ImageAdjustPreset { Description="Bitewing",Gamma=1.236 });
+			Assert.AreEqual("1.24",GetBody("POST")["Gamma"]!.ToJsonString(),"A number that is not money, as the program's writers round it.");
+			ApiRows.Insert(new B.HieClinic { SupportedCarrierFlags=B.HieCarrierFlags.Medicaid });
+			CollectionAssert.AreEquivalent(new[] { "Medicaid" },GetBody("POST")["SupportedCarrierFlags"]!.AsArray().Select(x => (string)x!).ToList());
 			//Refused before anything is sent, by the column's name and never its value.
 			TakeRequests();
 			ArgumentException ex=Assert.ThrowsExactly<ArgumentException>(() => ApiRows.Insert(new B.Equipment { ProvNumCheckedOut=-41 }));
@@ -424,13 +426,13 @@ namespace OpenPmsApi.Tests {
 
 		[TestMethod]
 		public void Update_AnswerLost_SavedAgain_IsSeenAsSaved() {
-			B.ZipCode zipCodeOld=AddZip();
-			B.ZipCode zipCode=zipCodeOld.Copy();
-			zipCode.City="New Example";
-			MakeUnanswered(() => ApiRows.Update(zipCode,zipCodeOld));
-			CollectionAssert.AreEqual(new[] { "GET /zipcodes/"+zipCode.ZipCodeNum,"PUT /zipcodes/"+zipCode.ZipCodeNum },TakeRequests(),"No key, no second try.");
-			Assert.IsTrue(ApiRows.Update(zipCode,zipCodeOld),"Not taken for someone else's change.");
-			CollectionAssert.AreEqual(new[] { "GET /zipcodes/"+zipCode.ZipCodeNum },TakeRequests());
+			long keyHie=Fake.Add(ApiRowTables.Get(typeof(B.HieClinic)),new JsonObject { ["PathExportCCD"]="A" });
+			B.HieClinic hieClinicOld=new B.HieClinic { HieClinicNum=keyHie,PathExportCCD="A" };
+			B.HieClinic hieClinic=new B.HieClinic { HieClinicNum=keyHie,PathExportCCD="B" };
+			MakeUnanswered(() => ApiRows.Update(hieClinic,hieClinicOld));
+			CollectionAssert.AreEqual(new[] { "GET /hieclinics/"+keyHie,"PUT /hieclinics/"+keyHie },TakeRequests(),"No key, no second try.");
+			Assert.IsTrue(ApiRows.Update(hieClinic,hieClinicOld),"Not taken for someone else's change.");
+			CollectionAssert.AreEqual(new[] { "GET /hieclinics/"+keyHie },TakeRequests());
 			//An update that takes an Idempotency-Key is sent again by the transport itself.
 			ApiRowTable apiRowTable=ApiRowTables.Get(typeof(B.Contact));
 			long key=Fake.Add(apiRowTable,new JsonObject { ["LName"]="Sampleton" });

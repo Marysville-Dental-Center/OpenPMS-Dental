@@ -19,8 +19,7 @@ Def
 # update that takes an Idempotency-Key.
 Account
 ApptView
-ChartView
-ChartView.OrionStatusFlags the specification leaves it out: only the Orion bridge's statuses used it
+HieClinic
 Equipment
 Medication
 PayPeriod
@@ -28,3 +27,21 @@ TimeAdjust
 TimeCardRule
 SupplyOrder
 Contact
+# MA-ROUTE: the other plain tables of the setup lists (docs/specs/api-setup-lists-1.md and api-setup-lists-2.md, section 6).
+StateAbbr
+Letter
+DictCustom
+LanguageForeign
+CertEmployee
+Cert
+AutoNoteControl
+InsPlanPreference
+PharmClinic
+ProcApptColor
+QuestionDef
+SigElementDef
+SigButDef
+ProcButtonQuick
+ImageAdjustPreset
+ImagingDevice
+UserQuery
