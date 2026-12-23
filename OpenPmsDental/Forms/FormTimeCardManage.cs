@@ -301,7 +301,8 @@ namespace OpenPmsDental {
 			TimeSpan timeSpanRate2=new TimeSpan(0);//rate2 hours total
 			TimeSpan timeSpanRate3=new TimeSpan(0);//rate3 hours total
 			Calendar calendar=CultureInfo.CurrentCulture.Calendar;
-			CalendarWeekRule calendarWeekRule=CultureInfo.CurrentCulture.DateTimeFormat.CalendarWeekRule;
+			//As the time card and Calc Weekly do: with the culture's own rule the week of January 1 was printed as two.
+			CalendarWeekRule calendarWeekRule=CalendarWeekRule.FirstFullWeek;
 			DateTime dateTimeCurrent=DateTime.MinValue;
 			DateTime dateTimePrevious=DateTime.MinValue;
 			for(int i=0;i<arrayListMerged.Count;i++){

@@ -17,7 +17,8 @@ namespace OpenPmsDental{
 		///<summary>Server time minus local computer time, usually +/- 1 or 2 minutes</summary>
 		private TimeSpan _timeSpanDelta;
 		private List<ClockEvent> _listClockEvents;
-		public int IdxPayPeriodSelected;
+		///<summary>The pay period to open on, by its place in the cached list. Today's while it is -1.</summary>
+		public int IdxPayPeriodSelected=-1;
 		private List<TimeAdjust> _listTimeAdjusts;
 		private int _linesPrinted;
 		//private OpenPmsDental.UI.PrintPreview printPreview;
@@ -112,7 +113,7 @@ namespace OpenPmsDental{
 
 		public void Initialize(DateTime dateInitial){
 			_timeSpanDelta=MiscData.GetNowDateTime()-DateTime.Now;
-			if(IdxPayPeriodSelected==0) {
+			if(IdxPayPeriodSelected==-1) {
 				IdxPayPeriodSelected=PayPeriods.GetForDate(dateInitial);
 			}
 			if(!PrefC.GetBool(PrefName.ClockEventAllowBreak)) {//Breaks turned off, Lunch is now "Break", but maintains Lunch functionality.
@@ -709,12 +710,12 @@ namespace OpenPmsDental{
 			if(!Security.IsAuthorized(EnumPermType.TimecardsEditAll)) {
 				return;
 			}
-			TimeCardRule timeCardRule=TimeCardRules.GetTimeCardRule(EmployeeCur);
-			if(timeCardRule!=null && timeCardRule.IsOvertimeExempt) {
-				MsgBox.Show(this,"This employee is marked as exempt from receiving overtime hours.");
-				return;
-			}
 			try {
+				TimeCardRule timeCardRule=TimeCardRules.GetTimeCardRule(EmployeeCur);//throws when the rules contradict each other
+				if(timeCardRule!=null && timeCardRule.IsOvertimeExempt) {
+					MsgBox.Show(this,"This employee is marked as exempt from receiving overtime hours.");
+					return;
+				}
 				TimeCardRules.CalculateWeeklyOvertime(EmployeeCur,PIn.Date(textDateStart.Text),PIn.Date(textDateStop.Text));
 			}
 			catch(Exception ex) {

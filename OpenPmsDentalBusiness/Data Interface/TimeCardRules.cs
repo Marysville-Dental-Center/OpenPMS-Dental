@@ -19,6 +19,9 @@ namespace OpenPmsDentalBusiness{
 		private class ClinicNumTimeSpan {
 			public long ClinicNum;
 			public TimeSpan TimeSpan;
+			///<summary>Of a time adjustment that moves hours to overtime (TimeSpan is then those hours, negative): the hours moved. They were worked at
+			///the clinic, but they are overtime already, so they are no part of the hours that can go over 40.</summary>
+			public TimeSpan TimeSpanOTMoved;
 			//public DateTime Date;//Jordan need to add this so that we don't have to do any grouping at all.
 
 			public ClinicNumTimeSpan(){
@@ -193,7 +196,7 @@ namespace OpenPmsDentalBusiness{
 					retVal+="  "+listClockEventsBreak[i].TimeDisplayed1.ToShortDateString()+" : Employee not clocked in from break.\r\n";
 					hasError=true;
 				}
-				if(listClockEventsBreak[i].TimeDisplayed1.Date!=listClockEventsBreak[i].TimeDisplayed2.Date) {
+				else if(listClockEventsBreak[i].TimeDisplayed1.Date!=listClockEventsBreak[i].TimeDisplayed2.Date) {
 					retVal+="  "+listClockEventsBreak[i].TimeDisplayed1.ToShortDateString()+" : One break spans multiple days.\r\n";
 					hasError=true;
 				}
@@ -577,10 +580,13 @@ namespace OpenPmsDentalBusiness{
 			TimeSpan timeSpanDailyBreaksTotal=new TimeSpan();//used in calculating breaks per day.
 			TimeSpan timeSpanDailyBreaksCalc=new TimeSpan();//used in calculating breaks per day.
 			TimeSpan timeSpanDailyHoursMinusBreaksTotal=new TimeSpan();//used in calculating breaks per day.
-			TimeSpan timeSpanDailyRate2Total=new TimeSpan(); //hours before and after AM/PM Rate2 rules. Adjusted for overbreaks.
-			TimeSpan timeSpanDailyRate3Total=new TimeSpan(); //hours worked on weekend for Rate3. Adjusted for overbreaks.
-			//Note: If TimeCardsMakesAdjustmentsForOverBreaks is true, only the first 30 minutes of break per day are paid. 
+			//Note: If TimeCardsMakesAdjustmentsForOverBreaks is true, only the first 30 minutes of break per day are paid.
 			//All breaktime thereafter will be calculated as if the employee was clocked out at that time.
+			//The Rate2 and Rate3 hours of a clock event are lowered by the unpaid break time that falls in them, and by nothing else.
+			List<UnpaidBreakTime> listUnpaidBreakTimes=new List<UnpaidBreakTime>();
+			if(PrefC.GetBool(PrefName.TimeCardsMakesAdjustmentsForOverBreaks)) {
+				listUnpaidBreakTimes=UnpaidBreakTime.GetForBreaks(listClockEventsBreak);
+			}
 			for(int i=0;i<listClockEvents.Count;i++) {
 				#region  Rate3 pay (including overbreak adjustments)--------------------------------------------------------------
 				//Determine if using Rate3 rule and hours worked are on the weekend.
@@ -590,113 +596,41 @@ namespace OpenPmsDentalBusiness{
 					|| (listClockEvents[i].TimeDisplayed1.DayOfWeek==DayOfWeek.Sunday   && listClockEvents[i].TimeDisplayed2.DayOfWeek==DayOfWeek.Sunday  )))
 				{
 					//All time worked on weekend qualifies for Rate3
-					timeSpanDailyRate3Total=listClockEvents[i].TimeDisplayed2-listClockEvents[i].TimeDisplayed1;
-					TimeSpan timeSpanRate3BreakTimeCounter=new TimeSpan();
-					//Subtract overbreaks
-					for(int b=0;b<listClockEventsBreak.Count;b++) {
-						//sum breaks that occur during this clock event
-						if(timeClockEventsOverlapHelper(listClockEvents[i],listClockEventsBreak[b])) {
-							timeSpanRate3BreakTimeCounter+=listClockEventsBreak[b].TimeDisplayed2-listClockEventsBreak[b].TimeDisplayed1;
-						}
-					}
-					TimeSpan timeSpanRate3AdjustAmount=timeSpanRate3BreakTimeCounter-System.TimeSpan.FromMinutes(30); //Overbreak
-					if(timeSpanRate3AdjustAmount>TimeSpan.Zero) {
-						timeSpanDailyRate3Total-=timeSpanRate3AdjustAmount;
-					}
-					if(timeSpanDailyRate3Total<TimeSpan.Zero) {
+					TimeSpan timeSpanRate3=UnpaidBreakTime.GetPaidHours(listUnpaidBreakTimes,listClockEvents[i].TimeDisplayed1,listClockEvents[i].TimeDisplayed2);
+					if(timeSpanRate3<TimeSpan.Zero) {
 						//this should never happen. If it ever does, we need to know about it, because that means some math has been miscalculated.
 						throw new Exception(" - "+listClockEvents[i].TimeDisplayed1.Date.ToShortDateString()+", "+employee.FName+" "+employee.LName+" : calculated Rate3 hours was negative.");
 					}
-					listClockEvents[i].Rate3Auto=timeSpanDailyRate3Total;//should be zero or greater.
+					listClockEvents[i].Rate3Auto=timeSpanRate3;//should be zero or greater.
 					listClockEvents[i].Rate2Auto=new TimeSpan(0); //No ClockEvent can have both Rate2 and Rate3 hours. Zero out in case modifications were made.
 				}
 				#endregion
 				#region  Rate2 pay (including overbreak adjustments)--------------------------------------------------------------
 				else {
-					if(i==0||listClockEvents[i].TimeDisplayed1.Date!=listClockEvents[i-1].TimeDisplayed1.Date) {
-						timeSpanDailyRate2Total=TimeSpan.Zero;
-					}
+					TimeSpan timeSpanRate2=TimeSpan.Zero;//of this clock event only
 					//AM-----------------------------------
 					if(listClockEvents[i].TimeDisplayed1.TimeOfDay<timeSpanRate2AMRule) {//clocked in before Rate2 AM rule
-						timeSpanDailyRate2Total+=timeSpanRate2AMRule-listClockEvents[i].TimeDisplayed1.TimeOfDay;
-						if(listClockEvents[i].TimeDisplayed2.TimeOfDay<timeSpanRate2AMRule) {//clocked out before Rate2 AM rule also
-							timeSpanDailyRate2Total+=listClockEvents[i].TimeDisplayed2.TimeOfDay-timeSpanRate2AMRule;//add a negative timespan
+						DateTime dateTimeAMRule=listClockEvents[i].TimeDisplayed1.Date+timeSpanRate2AMRule;
+						DateTime dateTimeStop=listClockEvents[i].TimeDisplayed2;
+						if(dateTimeStop>dateTimeAMRule) {//clocked out after the rule: only the hours before it
+							dateTimeStop=dateTimeAMRule;
 						}
-						//Adjust Rate2 AM by overbreaks-----
-						TimeSpan timeSpanAMBreakTimeCounter=new TimeSpan();//tracks all break time for use in calculating overages.
-						TimeSpan timeSpanAMBreakDuringRate2=new TimeSpan();//tracks only the portion of breaks that occurred during Rate2 hours.
-						for(int b = 0;b<listClockEventsBreak.Count;b++) {
-							if(timeSpanAMBreakTimeCounter>TimeSpan.FromMinutes(30)) {
-								timeSpanAMBreakTimeCounter=TimeSpan.FromMinutes(30);//reset overages for next calculation.
-							}
-							if(listClockEventsBreak[b].TimeDisplayed1.Date!=listClockEvents[i].TimeDisplayed1.Date) {
-								continue;//skip breaks for other days.
-							}
-							timeSpanAMBreakTimeCounter+=listClockEventsBreak[b].TimeDisplayed2-listClockEventsBreak[b].TimeDisplayed1;
-							timeSpanAMBreakDuringRate2+=calcRate2Portion(timeSpanRate2AMRule,TimeSpan.FromHours(24),listClockEventsBreak[b]);
-							if(timeSpanAMBreakTimeCounter<TimeSpan.FromMinutes(30)) {
-								continue;//not over thirty minutes yet.
-							}
-							if(timeClockEventsOverlapHelper(listClockEvents[i],listClockEventsBreak[b])) {
-								continue;//There must be multiple clock events for this day, and we have gone over breaks during a later clock event period
-							}
-							if(listClockEventsBreak[b].TimeDisplayed1.TimeOfDay>timeSpanRate2AMRule) {
-								continue;//this break started after the Rate2 AM rule so there is nothing left to do in this loop. break out of the entire loop.
-							}
-							if(listClockEventsBreak[b].TimeDisplayed2.TimeOfDay-(timeSpanAMBreakTimeCounter-TimeSpan.FromMinutes(30))>timeSpanRate2AMRule) {
-								continue;//entirety of break overage occurred after Rate2 AM rule time.
-							}
-							//Make adjustments because: 30+ minutes of break, break occurred during clockEvent, break started before the AM rule.
-							TimeSpan timeSpanAMAdjustAmount=System.TimeSpan.FromMinutes(30)-timeSpanAMBreakTimeCounter;
-							if(timeSpanAMAdjustAmount<-timeSpanAMBreakDuringRate2) {
-								timeSpanAMAdjustAmount=-timeSpanAMBreakDuringRate2;//cannot adjust off more break overage time than we have had breaks during this time.
-							}
-							timeSpanDailyRate2Total+=timeSpanAMAdjustAmount;//adjust down
-							timeSpanAMBreakDuringRate2+=timeSpanAMAdjustAmount;//adjust down
-						}
+						timeSpanRate2+=UnpaidBreakTime.GetPaidHours(listUnpaidBreakTimes,listClockEvents[i].TimeDisplayed1,dateTimeStop);
 					}
 					//PM-------------------------------------
 					if(listClockEvents[i].TimeDisplayed2.TimeOfDay>timeSpanRate2PMRule) {//clocked out after Rate2 PM rule
-						timeSpanDailyRate2Total+=listClockEvents[i].TimeDisplayed2.TimeOfDay-timeSpanRate2PMRule;
-						if(listClockEvents[i].TimeDisplayed1.TimeOfDay>timeSpanRate2PMRule) {//clocked in after Rate2 PM rule also
-							timeSpanDailyRate2Total+=timeSpanRate2PMRule-listClockEvents[i].TimeDisplayed1.TimeOfDay;//add a negative timespan
+						DateTime dateTimeStart=listClockEvents[i].TimeDisplayed1.Date+timeSpanRate2PMRule;
+						if(dateTimeStart<listClockEvents[i].TimeDisplayed1) {//clocked in after Rate2 PM rule also
+							dateTimeStart=listClockEvents[i].TimeDisplayed1;
 						}
-						//Adjust Rate2 PM by overbreaks-----
-						TimeSpan timeSpanPMBreakTimeCounter=new TimeSpan();//tracks all break time for use in calculating overages.
-						TimeSpan timeSpanPMBreakDuringRate2=new TimeSpan();//tracks only the portion of breaks that occurred during Rate2 hours.
-						for(int b = 0;b<listClockEventsBreak.Count;b++) {
-							if(timeSpanPMBreakTimeCounter>TimeSpan.FromMinutes(30)) {
-								timeSpanPMBreakTimeCounter=TimeSpan.FromMinutes(30);//reset overages for next calculation.
-							}
-							if(listClockEventsBreak[b].TimeDisplayed1.Date!=listClockEvents[i].TimeDisplayed1.Date) {
-								continue;//skip breaks for other days.
-							}
-							timeSpanPMBreakTimeCounter+=listClockEventsBreak[b].TimeDisplayed2-listClockEventsBreak[b].TimeDisplayed1;
-							timeSpanPMBreakDuringRate2+=calcRate2Portion(TimeSpan.Zero,timeSpanRate2PMRule,listClockEventsBreak[b]);
-							if(timeSpanPMBreakTimeCounter<TimeSpan.FromMinutes(30)) {
-								continue;//not over thirty minutes yet.
-							}
-							if(!timeClockEventsOverlapHelper(listClockEvents[i],listClockEventsBreak[b])) {
-								continue;//There must be multiple clock events for this day, and we have gone over breaks during a different clock event period
-							}
-							if(listClockEventsBreak[b].TimeDisplayed2.TimeOfDay<timeSpanRate2PMRule) {
-								continue;//entirety of break overage occurred before Rate2 PM time.
-							}
-							//Make adjustments because: 30+ minutes of break, break occurred during clockEvent, break ended after the PM rule.
-							TimeSpan timeSpanPMAdjustAmount=System.TimeSpan.FromMinutes(30)-timeSpanPMBreakTimeCounter;//tsPMBreakTimeCounter is always > 30 at this point in time
-							if(timeSpanPMAdjustAmount<-timeSpanPMBreakDuringRate2) {
-								timeSpanPMAdjustAmount=-timeSpanPMBreakDuringRate2;//cannot adjust off more break overage time than we have had breaks during this time.
-							}
-							timeSpanDailyRate2Total+=timeSpanPMAdjustAmount;//adjust down
-							timeSpanPMBreakDuringRate2+=timeSpanPMAdjustAmount;//adjust down
-						}
+						timeSpanRate2+=UnpaidBreakTime.GetPaidHours(listUnpaidBreakTimes,dateTimeStart,listClockEvents[i].TimeDisplayed2);
 					}
 					//Apply Rate2 to clock event-----------------------------------------------------------------------------------
-					if(timeSpanDailyRate2Total<TimeSpan.Zero) {
+					if(timeSpanRate2<TimeSpan.Zero) {
 						//this should never happen. If it ever does, we need to know about it, because that means some math has been miscalculated.
 						throw new Exception(" - "+listClockEvents[i].TimeDisplayed1.Date.ToShortDateString()+", "+employee.FName+" "+employee.LName+" : calculated Rate2 hours was negative.");
 					}
-					listClockEvents[i].Rate2Auto=timeSpanDailyRate2Total;//should be zero or greater.
+					listClockEvents[i].Rate2Auto=timeSpanRate2;//should be zero or greater.
 					listClockEvents[i].Rate3Auto=new TimeSpan(0); //No ClockEvent can have both Rate2 and Rate3 hours. Zero out in case modifications were made.
 				}
 				#endregion
@@ -708,8 +642,6 @@ namespace OpenPmsDentalBusiness{
 					timeSpanDailyBreaksAdjustTotal=TimeSpan.Zero;
 					timeSpanDailyBreaksCalc=TimeSpan.Zero;
 					timeSpanDailyBreaksTotal=TimeSpan.Zero;
-					timeSpanDailyRate2Total=TimeSpan.Zero;
-					timeSpanDailyRate3Total=TimeSpan.Zero;
 				}
 				timeSpanHoursWorkedTotal+=listClockEvents[i].TimeDisplayed2-listClockEvents[i].TimeDisplayed1;//Hours worked
 				if(timeSpanHoursWorkedTotal>timeSpanOTHoursRule) {//if OverHoursPerDay then make AutoOTAdjustments.
@@ -757,31 +689,6 @@ namespace OpenPmsDentalBusiness{
 				#endregion
 				ClockEvents.Update(listClockEvents[i]);
 			}//end clockEvent loop.
-		}
-
-		private static TimeSpan calcRate2Portion(TimeSpan timeSpanRate2AMRule,TimeSpan timeSpanRate2PMRule,ClockEvent clockEventBreak) {
-			TimeSpan timeSpan=new TimeSpan();
-			//AM overlap==========================================================
-			//Visual representation
-			//AM Rule      :           X
-			//Entire Break :o-------o  |             Stop-Start == Entire Break
-			//Partial Break:      o----|---o         Rule-Start == Partial Break
-			//No Break     :           |  o------o   Rule-Rule  == No break (won't actually happen in this block)
-			timeSpan+=TimeSpan.FromTicks(
-				Math.Min(clockEventBreak.TimeDisplayed2.TimeOfDay.Ticks,timeSpanRate2AMRule.Ticks)//min of stop or rule
-				-Math.Min(clockEventBreak.TimeDisplayed1.TimeOfDay.Ticks,timeSpanRate2AMRule.Ticks)//min of start or rule
-				);//equals the entire break, part of the break, or non of the break.
-			//PM overlap==========================================================
-			//Visual representation
-			//PM Rule      :           X
-			//Entire Break :o-------o  |             Rule-Rule   == No Break
-			//Partial Break:      o----|---o         Stop-Rule   == Partial Break
-			//No Break     :           |  o------o   Stop-Start  == Entire break
-			timeSpan+=TimeSpan.FromTicks(
-				Math.Max(clockEventBreak.TimeDisplayed2.TimeOfDay.Ticks,timeSpanRate2PMRule.Ticks)//max of stop or rule
-				-Math.Max(clockEventBreak.TimeDisplayed1.TimeOfDay.Ticks,timeSpanRate2PMRule.Ticks)//max of start or rule
-				);//equals the entire break, part of the break, or non of the break.
-			return timeSpan;
 		}
 
 		///<summary>Returns true if two clock events overlap. Useful for determining if a break applies to a given clock event.  
@@ -945,7 +852,7 @@ namespace OpenPmsDentalBusiness{
 				//found a weekly total over 40 hours
 				List<ClinicNumTimeSpan> listClinicNumTimeSpans=_listEvents[weekIdx];//stores all worked hours per clinic in the order they were worked, sans dates, for a week.
 				//validate the list of clock events.
-				if(listClinicNumTimeSpans.GroupBy(x=>x.ClinicNum).Any(x=>x.Select(y=>y.TimeSpan.TotalHours).Sum()<0)) {
+				if(listClinicNumTimeSpans.GroupBy(x=>x.ClinicNum).Any(x=>x.Select(y=>(y.TimeSpan+y.TimeSpanOTMoved).TotalHours).Sum()<0)) {
 					//should never happen.
 					throw new ApplicationException("Clock events for employee total a negative number of hours for a clinic.");
 				}
@@ -1165,14 +1072,11 @@ namespace OpenPmsDentalBusiness{
 						timeSpanPeriod+=timeAdjust.RegHours;
 						timeSpanOneAdj=timeAdjust.RegHours;
 						if(timeSpanOneAdj!=TimeSpan.Zero) {
-							listClinicNumTimeSpansWeek.Add(new ClinicNumTimeSpan(timeAdjust.ClinicNum,timeSpanOneAdj));
+							listClinicNumTimeSpansWeek.Add(new ClinicNumTimeSpan(timeAdjust.ClinicNum,timeSpanOneAdj) { TimeSpanOTMoved=timeAdjust.OTimeHours });
 						}
 						//Overtime------------------------------
+						//Overtime entered by hand is not added to the week's hours: it is paid as overtime already (RegHours took it away above).
 						timeSpanOT+=timeAdjust.OTimeHours;
-						timeSpanOneOT=timeAdjust.OTimeHours;
-						if(timeSpanOneOT!=TimeSpan.Zero) {
-							listClinicNumTimeSpansWeek.Add(new ClinicNumTimeSpan(timeAdjust.ClinicNum,timeSpanOneOT));
-						}
 					}
 					//Daily-----------------------------------
 					//if this is the last entry for a given date

@@ -10840,13 +10840,13 @@ namespace OpenPmsDentalBusiness {
 					}
 					break;
 				case DbmMode.Fix:
-					command="UPDATE timecardrule "
-						+"SET timecardrule.EmployeeNum=0 "
-						+"WHERE timecardrule.EmployeeNum!=0 " //don't set to 0 if already 0
+					//Removed, never given to All Employees: a rule of one employee (exempt from overtime, for example) would change everyone's pay.
+					command="DELETE FROM timecardrule "
+						+"WHERE timecardrule.EmployeeNum!=0 " //0 is all employees, so it is a 'valid' employee number
 						+"AND timecardrule.EmployeeNum NOT IN(SELECT employee.EmployeeNum FROM employee)";
 					int numberFixed=(int)Db.NonQ(command);
 					if(numberFixed>0 || verbose) {
-						log+=Lans.g("FormDatabaseMaintenance","Time card rules applied to All Employees due to invalid employee number: ")+numberFixed.ToString()+"\r\n";
+						log+=Lans.g("FormDatabaseMaintenance","Time card rules removed due to invalid employee number: ")+numberFixed.ToString()+"\r\n";
 					}
 					break;
 			}

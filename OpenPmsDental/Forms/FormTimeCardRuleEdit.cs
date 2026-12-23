@@ -36,10 +36,14 @@ namespace OpenPmsDental {
 				_listEmployees=Employees.GetForTimeCard();
 				
 			}
+			//The rule's own employee is always in the list, also when hidden or of another clinic: Save would make the rule everyone's otherwise.
+			_listEmployees=TimeCardRuleEmployees.GetForEdit(_listEmployees,_timeCardRule.EmployeeNum,Employees.GetEmp);
 			listEmp.Items.Add(Lan.g(this,"All Employees"));
-			listEmp.SetSelected(0);
+			if(_timeCardRule.EmployeeNum==0) {
+				listEmp.SetSelected(0);
+			}
 			for(int i=0;i<_listEmployees.Count;i++) {
-				listEmp.Items.Add(_listEmployees[i].FName+" "+_listEmployees[i].LName);
+				listEmp.Items.Add(_listEmployees[i].FName+" "+_listEmployees[i].LName+(_listEmployees[i].IsHidden ? " "+Lan.g(this,"(hidden)") : ""));
 				if(_listEmployees[i].EmployeeNum==_timeCardRule.EmployeeNum) {
 					listEmp.SelectedIndex=listEmp.Items.Count-1;
 				}

@@ -440,6 +440,8 @@ namespace OpenPmsDental{
 			}
 			TimeSpan timeSpanOvertime=TimeSpan.Zero;
 			TimeSpan timeSpanAdjust=TimeSpan.Zero;
+			TimeSpan timeSpanRate2=TypedHours.TimeSpanNone;
+			TimeSpan timeSpanRate3=TypedHours.TimeSpanNone;
 			if(_clockEvent.ClockStatus!=TimeClockStatus.Break) {
 				if(textOTimeHours.Text!="") {
 					try {
@@ -473,17 +475,24 @@ namespace OpenPmsDental{
 						return;
 					}
 				}
-				if(textRegTime.Text=="") {//Must be invalid calc.
-					if(textTimeEntered2.Text=="") {//They haven't clocked out yet.	Invalid calc is expected.
-						if(textAdjust.Text.Trim()!=""||textOTimeHours.Text.Trim()!="") {//They're entering in overtime or adjustments.
-							MsgBox.Show(this,"Cannot enter overtime or adjustments while clocked in.");//To this timespan is implied.
-							return;
-						}
-					}
-					else {//They have clocked out.
-						MsgBox.Show(this,"Overtime and adjustments cannot exceed the total time.");
+				//Only what was typed counts: the automatic hours are those of the last Calc Daily, which the times may have been corrected after.
+				if(textTimeDisplayed2.Text=="") {//They haven't clocked out yet.
+					if(textAdjust.Text.Trim()!=""||textOTimeHours.Text.Trim()!="") {//They're entering in overtime or adjustments.
+						MsgBox.Show(this,"Cannot enter overtime or adjustments while clocked in.");//To this timespan is implied.
 						return;
 					}
+				}
+				else if(TypedHours.IsMoreThanClocked(timeDisplayed2-timeDisplayed1,timeSpanAdjust,timeSpanOvertime)) {
+					MsgBox.Show(this,"Overtime and adjustments cannot exceed the total time.");
+					return;
+				}
+				if(!TypedHours.TryParseRate(textRate2Hours.Text,out timeSpanRate2)) {
+					MsgBox.Show(this,"Please enter valid Rate 2 hours.");
+					return;
+				}
+				if(!TypedHours.TryParseRate(textRate3Hours.Text,out timeSpanRate3)) {
+					MsgBox.Show(this,"Please enter valid Rate 3 hours.");
+					return;
 				}
 			}
 			if(clockEventFutureDate==EnumClockEventFutureDate.ClockOutConfirm
@@ -505,20 +514,16 @@ namespace OpenPmsDental{
 			}
 			else {
 				_clockEvent.AdjustIsOverridden=true;
-				_clockEvent.Adjust=timeSpanAdjust;
+				_clockEvent.Adjust=TypedHours.KeepIfUnchanged(textAdjust.Text,timeSpanAdjust,_clockEventOld.Adjust);
 			}
 			if(textOTimeHours.Text=="") {//no override
 				_clockEvent.OTimeHours=TimeSpan.FromHours(-1d);
 			}
 			else {
-				_clockEvent.OTimeHours=timeSpanOvertime;
+				_clockEvent.OTimeHours=TypedHours.KeepIfUnchanged(textOTimeHours.Text,timeSpanOvertime,_clockEventOld.OTimeHours);
 			}
-			if(textRate2Hours.Text=="") {
-				_clockEvent.Rate2Hours=TimeSpan.FromHours(-1);
-			}
-			if(textRate3Hours.Text=="") {
-				_clockEvent.Rate3Hours=TimeSpan.FromHours(-1);
-			}
+			_clockEvent.Rate2Hours=TypedHours.KeepIfUnchanged(textRate2Hours.Text,timeSpanRate2,_clockEventOld.Rate2Hours);
+			_clockEvent.Rate3Hours=TypedHours.KeepIfUnchanged(textRate3Hours.Text,timeSpanRate3,_clockEventOld.Rate3Hours);
 			//The two auto fields are only set externally.
 			_clockEvent.Note=textNote.Text;
 			_clockEvent.IsWorkingHome=checkIsWorkingHome.Checked;

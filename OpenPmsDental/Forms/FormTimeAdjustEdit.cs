@@ -186,6 +186,8 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"Please enter valid Hours and Minutes.");
 				return;
 			}
+			//Hours the user did not change stay exact.
+			timeSpanHoursEntered=TypedHours.KeepIfUnchanged(textHours.Text,timeSpanHoursEntered,TypedHours.GetShown(_timeAdjustOld));
 			if(PayPeriods.CannotEditPayPeriodOfDate(dateTimeEntry,_timeAdjust.EmployeeNum)) {
 				MsgBox.Show(this,"You only have permission to edit your time card for the current pay period. "
 					+"The date you have entered does not fall within the current pay period.");

@@ -112,14 +112,18 @@ namespace OpenPmsDentalBusiness {
 					if(isBreaks) {
 						errors+="the employee did not clock in from break.\r\n";
 					}
-					errors+="the employee did not clock out.\r\n";
+					else {
+						errors+="the employee did not clock out.\r\n";
+					}
 				}
 				else if(listClockEvents[i].TimeDisplayed1.Date!=listClockEvents[i].TimeDisplayed2.Date) {
 					errors+="  "+listClockEvents[i].TimeDisplayed1.ToShortDateString()+" : ";
 					if(isBreaks) {
 						errors+="break spans multiple days.\r\n";
 					}
-					errors+="entry spans multiple days.\r\n";
+					else {
+						errors+="entry spans multiple days.\r\n";
+					}
 				}
 			}
 			if(errors=="") {
@@ -512,13 +516,13 @@ namespace OpenPmsDentalBusiness {
 			//Minutes
 			if(listParts.Count>=2) {
 				int minutes=0;
-				if(minutes>=60 || minutes<0) {
-					throw new Exception("Invalid format");
-				}
 				try {
 					minutes=int.Parse(listParts[1]);
 				}
 				catch {
+					throw new Exception("Invalid format");
+				}
+				if(minutes>=60 || minutes<0) {
 					throw new Exception("Invalid format");
 				}
 				timeSpan+=CodeBase.ODTimeSpan.FromMinutes(minutes);
@@ -526,13 +530,13 @@ namespace OpenPmsDentalBusiness {
 			//Seconds
 			if(listParts.Count==3) {
 				double seconds=0;
-				if(seconds>=60 && seconds<0){
-					throw new Exception("Invalid format");
-				}
 				try{
 					seconds=double.Parse(listParts[2]);
 				}
 				catch{
+					throw new Exception("Invalid format");
+				}
+				if(seconds>=60 || seconds<0){
 					throw new Exception("Invalid format");
 				}
 				timeSpan+=CodeBase.ODTimeSpan.FromSeconds(seconds);
@@ -831,7 +835,7 @@ namespace OpenPmsDentalBusiness {
 					break;
 				}
 			}
-			while(listDateTimes[listDateTimes.Count-1].AddDays(7)<dateTimeStop) {//add start of each workweek until we are past the dateStop
+			while(listDateTimes[listDateTimes.Count-1].AddDays(7)<=dateTimeStop) {//add start of each workweek until we are past the dateStop (inclusive: a week can start on it)
 				listDateTimes.Add(listDateTimes[listDateTimes.Count-1].AddDays(7));
 			}
 			return listDateTimes;

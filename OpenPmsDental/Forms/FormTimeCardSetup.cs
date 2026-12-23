@@ -108,7 +108,7 @@ namespace OpenPmsDental{
 				}
 				else {
 					Employee emp=Employees.GetEmp(listTimeCardRules[i].EmployeeNum);
-					row.Cells.Add(emp.FName+" "+emp.LName);
+					row.Cells.Add(emp==null ? Lan.g(this,"(deleted employee)") : emp.FName+" "+emp.LName);
 				}
 				row.Cells.Add(listTimeCardRules[i].BeforeTimeOfDay.ToStringHmm());
 				row.Cells.Add(listTimeCardRules[i].AfterTimeOfDay.ToStringHmm());
@@ -132,23 +132,9 @@ namespace OpenPmsDental{
 				return false;
 			}
 			List<ClockEvent> listClockEventsAll = ClockEvents.GetAllForPeriod(listPayPeriodsSelected.Min(x => x.DateStart), listPayPeriodsSelected.Max(x => x.DateStop));
-			for(int i=0;i<listPayPeriodsSelected.Count;i++) {
-				List<ClockEvent> listClockEventsForPeriod = listClockEventsAll.FindAll(x => x.TimeDisplayed1 >= listPayPeriodsSelected[i].DateStart 
-					&& x.TimeDisplayed2 <= listPayPeriodsSelected[i].DateStop);
-				if(listClockEventsForPeriod.Count() == 0) {
-					continue;
-				}
-				//there ARE clock events for this period. now are there other periods that are *not* in the selected list?
-				for(int j=0;j<listClockEventsForPeriod.Count;j++) {
-					if(_listPayPeriods.FindAll(x => x.DateStart <= listClockEventsForPeriod[j].TimeDisplayed1
-						&& x.DateStop >= listClockEventsForPeriod[j].TimeDisplayed1
-						&& !listPayPeriodsSelected.Contains(x)).Count() < 1)
-					{
-						//if no, then kick out.
-						MsgBox.Show(this,"You may not delete all pay periods where a clock event exists.");
-						return false;
-					}
-				}
+			if(PayPeriods.IsAnyEventOnlyInSelected(_listPayPeriods,listPayPeriodsSelected,listClockEventsAll)) {
+				MsgBox.Show(this,"You may not delete all pay periods where a clock event exists.");
+				return false;
 			}
 			return true;
 		}

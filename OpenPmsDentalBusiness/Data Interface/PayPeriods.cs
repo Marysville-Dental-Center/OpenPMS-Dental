@@ -166,14 +166,25 @@ namespace OpenPmsDentalBusiness{
 			Meth.NoCheckMiddleTierRole();
 			foreach(PayPeriod payPeriodFirst in listFirst) {
 				if(listSecond.Where(payPeriodSecond => !payPeriodSecond.IsSame(payPeriodFirst)
-					&& ((payPeriodFirst.DateStop >= payPeriodSecond.DateStart && payPeriodFirst.DateStop <= payPeriodSecond.DateStop) //the bottom of first overlaps
-					|| (payPeriodFirst.DateStart >= payPeriodSecond.DateStart && payPeriodFirst.DateStart <= payPeriodSecond.DateStop))) //the top of first overlaps
+					&& payPeriodFirst.DateStart.Date<=payPeriodSecond.DateStop.Date && payPeriodFirst.DateStop.Date>=payPeriodSecond.DateStart.Date) //any day in common
 				.Count() > 0) 
 				{
 					return true;
 				}
 			}
 			return false;
+		}
+
+		///<summary>True when a clock event that starts in one of the selected pay periods would be in no pay period without them. Both the first and the
+		///last day belong to a pay period, as on the time card (ClockEvents.Refresh).</summary>
+		public static bool IsAnyEventOnlyInSelected(List<PayPeriod> listPayPeriodsAll,List<PayPeriod> listPayPeriodsSelected,List<ClockEvent> listClockEvents) {
+			Meth.NoCheckMiddleTierRole();
+			List<PayPeriod> listPayPeriodsOther=listPayPeriodsAll.FindAll(x => !listPayPeriodsSelected.Contains(x));
+			return listClockEvents.Any(x => listPayPeriodsSelected.Any(y => IsInPeriod(y,x)) && !listPayPeriodsOther.Any(y => IsInPeriod(y,x)));
+		}
+
+		private static bool IsInPeriod(PayPeriod payPeriod,ClockEvent clockEvent) {
+			return clockEvent.TimeDisplayed1.Date>=payPeriod.DateStart.Date && clockEvent.TimeDisplayed1.Date<=payPeriod.DateStop.Date;
 		}
 	}
 
